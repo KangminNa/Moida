@@ -260,11 +260,12 @@ describe('ProposeSettingInput', () => {
   });
 
   test('결재 칸: 동작 task.setting.change, 만들기면 대상은 공간 · 판 0', () => {
-    const create = propose({
-      setting: 'agent',
-      op: 'create',
-      fields: { name: '코더', tool: 'claude' },
-    });
+    const create = propose({ setting: 'goal', op: 'create', fields: { title: '분기 목표' } });
+    assert.throws(
+      () => propose({ setting: 'agent', op: 'create', fields: { name: '코더', tool: 'claude' } }),
+      InvalidRequest,
+      '일꾼은 대화로 만들지 않는다 (2026-11-28)',
+    );
     assert.deepEqual(create.approvalFields(SPACE), {
       action: Approval.SETTING_CHANGE,
       target_kind: 'space',

@@ -26,9 +26,9 @@ export interface SettledLine {
 }
 
 // 대화의 소식 (task.chat_updates, 2차 1-1 · docs/API설계.md 4장 agent_updates). 무엇이 소식이 되는지 한 곳에서 정한다.
-//   팀원(하위 작업)이 끝남 · 실패 → member_done · member_failed, 회차가 끝남 · 실패 → final · failed,
+//   일꾼(하위 작업)이 끝남 · 실패 → member_done · member_failed, 회차가 끝남 · 실패 → final · failed,
 //   덧붙인 말에 상대가 답함 → reply, 검토자 짝이 결과를 검토함 → review (2차 2단계),
-//   맡을 에이전트를 물음 → question, 맡음 → routed (2차 1-5, 맡기 전에 글로 한 답은 appended),
+//   대표의 목표 확인 질문(ask_brief) → question (O-2 전의 배정 질문 · routed는 옛 기록으로만 남는다),
 //   에이전트가 post_update로 남김 → progress · decision · assumption, 덧붙인 말 → appended.
 // 글은 AI가 쓴 결과 · 관리자의 말을 자르기만 한다 (설명 문장을 코드에서 덧붙이지 않는다). 취소는 소식이 아니다
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. Chat · ChatRepository · Query가 함께 쓴다
@@ -41,10 +41,8 @@ export class ChatUpdates {
   static readonly REVIEW = 'review';
   /** 회차의 최종 답 (알림이 된다) */
   static readonly FINAL = 'final';
-  /** 맡을 에이전트를 묻는 질문 (2차 1-5, O-2에서 지움. 그 전 대화의 기록으로만 남는다) */
+  /** 대표의 목표 확인 질문 (ask_brief, 2026-11-20). O-2 전의 배정 질문도 같은 종류로 기록에 남아 있다 */
   static readonly QUESTION = 'question';
-  /** 에이전트가 대화를 맡았다 (agent_id, 글은 고른 까닭이나 이름) */
-  static readonly ROUTED = 'routed';
   /** ask_agent가 기다리는 답 (덧붙인 말의 답 · 최종 답 · 실패 · 대표의 목표 확인 질문 ask_brief) */
   static readonly ANSWERS: readonly ChatUpdateKind[] = ['reply', 'final', 'failed', 'question'];
   /** 에이전트가 post_update로 남기는 종류 (작업마다 POST_MAX개) */

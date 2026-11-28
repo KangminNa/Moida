@@ -14,7 +14,6 @@ import { Approval } from '../approval/approval';
 import { approvals, taskRuns, tasks } from '../task.schema';
 import type { GoalRow, OutputRow, TaskEventRow, TaskRow, TaskRunRow } from '../task.tables';
 import { RunLineage } from './run-lineage.policy';
-import { SubtaskWait } from './subtask-wait.policy';
 import { Task } from './task';
 import type { ListTasksInput, TaskIdInput } from './task.input';
 import {
@@ -320,8 +319,8 @@ export class TaskQuery extends BaseQuery {
   }
 
   /**
-   * 하위 작업마다 최근 진행 기록 (팀원 기다리기, 2026-11-20): 마지막 PROGRESS_LINES줄과 도움 요청 줄(SubtaskWait.HELP_PREFIX) 전부,
-   * 오래된 것부터. 깨어난 팀장이 끝나지 않은 일이 어디까지 됐는지 보고 나눠 맡기고, ask_help가 도움 요청 수를 센다
+   * 하위 작업마다 최근 진행 기록 (일꾼 기다리기, 2026-11-20): 마지막 PROGRESS_LINES줄, 오래된 것부터.
+   * 깨어난 위 작업이 끝나지 않은 일이 어디까지 됐는지 보고 나눠 맡긴다
    */
   async progressOf(
     actor: Actor,
@@ -336,7 +335,7 @@ export class TaskQuery extends BaseQuery {
         FROM task.task_events e JOIN task.tasks t ON t.id = e.task_id
         WHERE t.space_id = ${spaceId} AND e.task_id = ANY(${taskIds as string[]}::uuid[]) AND e.body <> ''
       ) recent
-      WHERE n <= ${TaskQuery.PROGRESS_LINES} OR body LIKE ${`${SubtaskWait.HELP_PREFIX}%`}
+      WHERE n <= ${TaskQuery.PROGRESS_LINES}
       ORDER BY task_id, id`;
     for (const r of rows) lines.set(r.task_id, [...(lines.get(r.task_id) ?? []), r.body]);
     return lines;

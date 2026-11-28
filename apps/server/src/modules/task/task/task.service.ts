@@ -24,9 +24,8 @@ import { Lessons } from './lesson.policy';
 import { LessonQuery } from './lesson.query';
 import { SubtaskAfter } from './subtask-after.policy';
 import type { SubtaskOrder } from './subtask-order.input';
-import type { AskHelpInput, WaitSubtasksInput } from './subtask-wait.input';
+import type { WaitSubtasksInput } from './subtask-wait.input';
 import { SubtaskWait } from './subtask-wait.policy';
-import { HelpAskedView } from './subtask-wait.view';
 import { Task } from './task';
 import { CreateTaskInput, type DelegateTaskInput, type TaskIdInput } from './task.input';
 import { TaskQuery } from './task.query';
@@ -223,31 +222,6 @@ export class TaskService extends BaseService {
       parent.waitForSubtasks(`하위 작업 ${open.length}개를 더 기다려요`, until, now);
       await tasks.save(parent);
       return open;
-    });
-  }
-
-  /**
-   * 팀원이 나눌 부분을 적어 도움을 청한다 (MCP ask_help, 2026-11-20): 실행 기록 한 줄을 남기고, 팀장(위 작업)이 하위 작업을
-   * 기다리는 중이면 먼저 깨운다 (SubtaskWait.HELP). 일 하나에 HELP_MAX번. 잠그는 순서는 위 작업 → 아래 작업
-   */
-  async askHelp(actor: Actor, req: AskHelpInput): Promise<HelpAskedView> {
-    actor.assertCan(Actor.AGENT);
-    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
-    const { spaceId, agentId, taskId } = actor;
-    const asked = (await this.query.progressOf(actor, [taskId])).get(taskId) ?? [];
-    SubtaskWait.assertHelpLeft(asked.filter((l) => l.startsWith(SubtaskWait.HELP_PREFIX)).length);
-    const now = new Date();
-    return this.transaction(async (tx) => {
-      const tasks = new TaskRepository(tx);
-      const parentId = await tasks.parentOf(taskId);
-      const parent = parentId === null ? null : await tasks.lockById(parentId);
-      const task = await tasks.lock(spaceId, taskId);
-      task.askHelp(agentId, SubtaskWait.helpLine(req.part), now);
-      await tasks.save(task);
-      if (!parent?.waitingForSubtasks) return new HelpAskedView(false);
-      parent.wakeAfterSubtasks(SubtaskWait.HELP, now);
-      await tasks.save(parent);
-      return new HelpAskedView(true);
     });
   }
 

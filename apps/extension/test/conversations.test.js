@@ -129,15 +129,15 @@ describe('기다리는 결재 배지', () => {
     assert.equal(badgeText(150), '99+');
   });
 
-  it('결재 + 질문 수를 배지에 적는다', async () => {
+  it('결재 수를 배지에 적는다', async () => {
     const badges = [];
     const inbox = new Inbox({
-      mcp: fakeMcp({ approvals: 2, questions: 1 }),
+      mcp: fakeMcp({ approvals: 2 }),
       connection: online,
       badge: async (text) => badges.push(text),
     });
-    assert.deepEqual(await inbox.refresh(), { approvals: 2, questions: 1 });
-    assert.deepEqual(badges, ['3']);
+    assert.deepEqual(await inbox.refresh(), { approvals: 2 });
+    assert.deepEqual(badges, ['2']);
   });
 
   it('연결이 없거나 끊기면 배지를 비운다', async () => {

@@ -401,11 +401,11 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   }
 
   /**
-   * 팀원이 나눌 부분을 적어 팀장에게 도움을 청한다 (2026-11-20, SubtaskWait.assertHelpable): 맡긴 일 · 살아 있는 임대 ·
-   * 이 에이전트의 일만. 요청은 실행 기록 한 줄로 남아 깨어난 팀장의 진행 기록(subtask_results[].progress)에 보인다
+   * 일꾼이 맡긴 쪽에 묻는다 (ask_lead, SubtaskWait.assertAskable): 맡긴 일 · 살아 있는 임대 · 이 에이전트의 일만.
+   * 질문은 실행 기록 한 줄로도 남는다
    */
-  askHelp(agentId: string, line: string, now: Date): void {
-    SubtaskWait.assertHelpable(this.row, agentId, this.leaseAlive(now));
+  noteAsk(agentId: string, line: string, now: Date): void {
+    SubtaskWait.assertAskable(this.row, agentId, this.leaseAlive(now));
     this.log(Task.LOG_WRITE, line, 0, now);
   }
 
