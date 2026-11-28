@@ -4,9 +4,10 @@ import { RenameSpaceInput } from './space.input';
 import { SpaceRepository } from './space.repository';
 
 /**
- * 블로그 이름 · 소개 · 스토어 소개(한 줄 · 글, 2026-11-26) 바꾸기 한 번을 부르는 쪽의 트랜잭션에서 (2026-11-15 D, task의 AgentEdit과 같은 모양).
+ * 블로그 이름 · 소개 바꾸기 한 번을 부르는 쪽의 트랜잭션에서 (2026-11-15 D, task의 AgentEdit과 같은 모양).
  * 설정 바꾸기 제안의 미리 해 보기와 승인 뒤 적용이 같은 줄을 지난다 (규칙은 관리자의 이름 바꾸기와 같은 Space.edit · describe).
- * 사이트 주소 · 앱 연결 허용 · 로고는 대화로 바꾸지 않는다 (로그인 · 바깥 연결이 걸려 화면에서만). 저장은 부르는 쪽이 정한다
+ * 사이트 주소 · 앱 연결 허용 · 로고는 대화로 바꾸지 않는다 (로그인 · 바깥 연결이 걸려 화면에서만). 저장은 부르는 쪽이 정한다.
+ * 옛 스토어 첫 화면의 소개 칸(한 줄 · 글 · 한눈에 · 이름의 뜻)은 어디에도 보이지 않아 대화의 칸에서 뺐다 (2026-11-28, 저장된 값과 REST는 그대로)
  */
 export class SpaceEdit {
   /** 대화로 바꾸는 사이트 (get_settings site · propose_setting site) */
@@ -14,7 +15,7 @@ export class SpaceEdit {
     setting: 'site',
     list: 'site',
     ops: ['edit'],
-    fields: ['name', 'description', 'tagline', 'about', 'highlights', 'naming'],
+    fields: ['name', 'description'],
     target: 'one',
     versioned: true,
     grants: [],
@@ -30,26 +31,10 @@ export class SpaceEdit {
     if (!space || space.id !== this.spaceId) throw new NotFound('블로그 공간을 찾을 수 없어요');
     space.assertVersion(change.version);
     const now = space.view().toJSON();
-    const {
-      name = now.name,
-      description = now.description,
-      tagline = now.tagline,
-      about = now.about,
-      highlights = now.highlights,
-      naming = now.naming,
-    } = change.body;
-    const req = RenameSpaceInput.from({
-      name,
-      description,
-      tagline,
-      about,
-      highlights,
-      naming,
-      version: change.version,
-    });
+    const { name = now.name, description = now.description } = change.body;
+    const req = RenameSpaceInput.from({ name, description, version: change.version });
     space.edit(req.changes);
     space.describe(req.description, null);
-    space.introduce(req);
     return space;
   }
 }

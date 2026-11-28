@@ -11,7 +11,8 @@ export class ArchiveFile {
   private static readonly PLAIN = /^\p{L}[\p{L}\p{N} _./-]*(?<![ ])$/u;
   private static readonly RESERVED = /^(?:null|true|false|yes|no|on|off|y|n)$/i;
   /** 쌓인 내용을 담는 경로. 나머지(moida.json, 빈 카테고리 목록, 빈 선 목록)만 있으면 빈 Moida이다 */
-  private static readonly CONTENT = /^(?:vault\/wikis|vault\/sessions|blog\/posts|assets)\//;
+  private static readonly CONTENT =
+    /^(?:vault\/wikis|vault\/sessions|blog\/posts|blog\/pages|assets)\//;
   /** 모르는 앞부분 키를 보관하는 meta 칸 */
   private static readonly META_KEY = 'frontmatter';
 
@@ -67,7 +68,7 @@ export class ArchiveFile {
     return Object.fromEntries((pairs ?? []) as [string, string][]);
   }
 
-  /** 쌓인 내용이 든 경로인가 (세션·wiki·글·사진) */
+  /** 쌓인 내용이 든 경로인가 (세션·wiki·글·페이지·사진) */
   static holdsContent(path: string): boolean {
     return ArchiveFile.CONTENT.test(path);
   }

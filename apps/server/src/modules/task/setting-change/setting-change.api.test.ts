@@ -527,6 +527,20 @@ describe('설정 바꾸기: 다른 모듈의 설정 (D)', () => {
       note: '왜',
     });
     assert.equal(url.body.code, 'invalid_request', '사이트 주소는 대화로 바꾸지 않는다');
+    assert.deepEqual(Object.keys(site).sort(), ['description', 'name', 'version']);
+    const intro = await tool(other, 'propose_setting', {
+      request_id: randomUUID(),
+      setting: 'site',
+      op: 'edit',
+      version: site.version,
+      fields: { tagline: '아무 데도 보이지 않는 칸' },
+      note: '왜',
+    });
+    assert.equal(
+      intro.body.code,
+      'invalid_request',
+      '옛 스토어 소개 칸은 대화로 바꾸지 않는다 (2026-11-28)',
+    );
     await decide(proposed.approval_id);
     assert.equal(ok(await api.get('/api/space', owner)).description, description);
   });

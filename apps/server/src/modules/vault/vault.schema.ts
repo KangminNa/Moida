@@ -271,15 +271,6 @@ export const tidySettings = vaultSchema.table('tidy_settings', {
   daily_at: timestamp('daily_at', { withTimezone: true }),
 });
 
-/** vault.wiki_aliases */
-export const wikiAliases = vaultSchema.table('wiki_aliases', {
-  old_id: uuid('old_id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  new_id: uuid('new_id').notNull(),
-  change_set_id: uuid('change_set_id'),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-});
-
 /** vault.wiki_revisions */
 export const wikiRevisions = vaultSchema.table('wiki_revisions', {
   id: uuid('id').notNull(),
