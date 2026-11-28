@@ -49,7 +49,11 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
    */
   async lockNext(
     spaceId: string,
-    ready: readonly Agent[],
+    {
+      ready,
+      able,
+      work,
+    }: { ready: readonly Agent[]; able: readonly Agent[]; work: readonly string[] },
     limit: number,
     tools: {
       testTools: readonly string[] | null;
@@ -61,24 +65,18 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
       sandbox: boolean;
     },
   ): Promise<readonly Task[]> {
-    const agentIds = ready.map((a) => a.id);
     const rows = await this.sql<TaskRow[]>`
       SELECT * FROM task.tasks
       WHERE space_id = ${spaceId} AND status = ${Task.QUEUED}
         AND (kind = ANY(${Task.AGENTLESS as string[]}::text[])
-          OR agent_id = ANY(${agentIds}::uuid[])
+          OR (agent_id = ANY(${ready.map((a) => a.id)}::uuid[]) AND payload->'runtime'->>'tool' IS NULL)
+          OR (agent_id = ANY(${able.map((a) => a.id)}::uuid[]) AND payload->'runtime'->>'tool' = ANY(${work}::text[]))
           OR (agent_id IS NULL AND ${ready.some((a) => !a.lead)}))
-        ${this.scoped(ready)}
-        ${this.byTool(Task.AI_TEST, tools.testTools)}
-        ${this.byTool(Task.SESSION_NOTE, tools.testTools)}
-        ${this.byTool(Task.AI_SIGNIN, tools.signinTools)}
+        ${this.scoped(able)} ${this.byTool([Task.AI_TEST, Task.SESSION_NOTE], tools.testTools)}
+        ${this.byTool([Task.AI_SIGNIN], tools.signinTools)}
         ${tools.browser ? this.sql`` : this.sql`AND kind <> ${Task.BROWSE}`}
         ${tools.connectorCheck ? this.sql`` : this.sql`AND kind <> ${Task.TOOL_CHECK}`}
-        ${
-          tools.sandbox
-            ? this.sql`AND kind = ANY(${Task.SANDBOXED as string[]}::text[])`
-            : this.sql`AND kind <> ALL(${Task.SANDBOXED as string[]}::text[])`
-        }
+        AND (kind = ANY(${Task.SANDBOXED as string[]}::text[])) = ${tools.sandbox}
       ORDER BY priority DESC, id
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED`;
@@ -111,16 +109,17 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
   }
 
   /** 에이전트 없는 일의 종류 하나를 payload의 도구로 거른다 */
-  private byTool(kind: string, tools: readonly string[] | null) {
+  private byTool(kinds: readonly string[], tools: readonly string[] | null) {
     return tools === null
       ? this.sql``
-      : this.sql`AND (kind <> ${kind} OR payload->>'tool' = ANY(${tools as string[]}::text[]))`;
+      : this
+          .sql`AND (kind <> ALL(${kinds as string[]}::text[]) OR payload->>'tool' = ANY(${tools as string[]}::text[]))`;
   }
 
   /** 지금 도는 에이전트 일의 도구들 (갱신 토큰이 바뀌는 도구를 한 번에 하나만 돌리려고) */
   async runningAgentTools(spaceId: string): Promise<readonly string[]> {
     const rows = await this.sql<{ tool: string }[]>`
-      SELECT DISTINCT a.tool FROM task.tasks t JOIN task.agents a ON a.id = t.agent_id
+      SELECT DISTINCT coalesce(t.payload->'runtime'->>'tool', a.tool) AS tool FROM task.tasks t JOIN task.agents a ON a.id = t.agent_id
       WHERE t.space_id = ${spaceId} AND t.status = ${Task.RUNNING}`;
     return rows.map((r) => r.tool);
   }

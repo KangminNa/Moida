@@ -177,12 +177,14 @@ describe('설정 판', () => {
 });
 
 describe('맡기기 (Agent.manages)', () => {
-  test('대표만 맡긴다: 지운 에이전트 · 다른 대표에게는 맡기지 않는다. 일꾼은 맡기지 않는다', () => {
+  test('대표 · 일꾼 모두 맡긴다: 자기 자신 · 대표 · 지운 에이전트에게는 맡기지 않는다', () => {
     const lead = Agent.openLead('space', 'claude', NOW);
     const worker = Agent.open('space', { name: '일꾼', tool: 'codex' }, NOW);
     const other = Agent.open('space', { name: '다른 일꾼', tool: 'claude' }, NOW);
     assert.equal(lead.manages(worker), true);
-    assert.equal(worker.manages(other), false);
+    assert.equal(worker.manages(other), true);
+    assert.equal(worker.manages(worker), false);
+    assert.equal(worker.manages(lead), false);
     assert.equal(lead.manages(lead), false);
     other.delete(NOW);
     assert.equal(lead.manages(other), false);

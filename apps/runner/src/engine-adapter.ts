@@ -2,6 +2,7 @@ import type { ChildExit } from './ai-process';
 import type { AiTool } from './ai-tool';
 import { ClaudeEngine } from './claude-cli';
 import { CodexEngine } from './codex-cli';
+import { GeminiEngine } from './gemini-cli';
 import type { PhotoSight } from './job-photos';
 import type { RunnerConfig } from './runner-config';
 
@@ -16,8 +17,11 @@ export interface SigninPrompt {
  * 화면은 비밀이다: 정해진 모양의 값만 꺼내고, 화면의 글은 어디에도 보내거나 적지 않는다.
  */
 export interface EngineSignin {
-  /** engines.json의 login.flow. paste_code: 주인이 받은 코드를 붙여 넣는다, device_code: 주인이 주소에서 코드를 넣는다 */
-  readonly flow: 'paste_code' | 'device_code';
+  /**
+   * engines.json의 login.flow. paste_code: 주인이 받은 코드를 붙여 넣는다, device_code: 주인이 주소에서 코드를 넣는다,
+   * token: 웹 로그인 없이 API 키만 (TokenOnlySignin, 2026-11-28 gemini)
+   */
+  readonly flow: 'paste_code' | 'device_code' | 'token';
   /** 로그인 명령의 인자 */
   readonly args: readonly string[];
   /** 로그인 명령을 띄우기 전에 빈 설정 폴더에 쓸 것 */
@@ -63,7 +67,11 @@ export interface EngineAdapter {
 // biome-ignore lint/complexity/noStaticOnlyClass: 엔진 이름에서 어댑터를 고르는 한 곳
 export class EngineAdapters {
   /** engines.json과 같은 순서 */
-  private static readonly ALL: readonly EngineAdapter[] = [new ClaudeEngine(), new CodexEngine()];
+  private static readonly ALL: readonly EngineAdapter[] = [
+    new ClaudeEngine(),
+    new CodexEngine(),
+    new GeminiEngine(),
+  ];
 
   /** 모르는 엔진이면 null */
   static of(name: string): EngineAdapter | null {
@@ -81,5 +89,10 @@ export class EngineAdapters {
 
   static list(): readonly EngineAdapter[] {
     return EngineAdapters.ALL;
+  }
+
+  /** 러너가 로그인 명령을 대신 돌리는 웹 로그인이 있는가 (token 흐름은 없다) */
+  static signsIn(engine: EngineAdapter): boolean {
+    return engine.signin.flow !== 'token';
   }
 }

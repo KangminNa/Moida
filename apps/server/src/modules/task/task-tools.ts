@@ -13,6 +13,7 @@ import { PublishAppTool } from './chat/chat-publish.tool';
 import {
   AgentUpdatesTool,
   AskBriefTool,
+  NoteProgressTool,
   PostUpdateTool,
   SetDeliverTool,
 } from './chat/chat-update.tool';
@@ -26,6 +27,8 @@ import {
   ListOutputsTool,
 } from './output/output.tool';
 import { GetSettingsTool, ProposeSettingTool } from './setting-change/setting-change.tool';
+import { ProposeSkillTool } from './skill-draft/skill-draft.tool';
+import { UseSkillTool } from './skill-use/skill-use.tool';
 import { AskHelpTool, DelegateTaskTool, SetPlanTool, WaitSubtasksTool } from './task/delegate.tool';
 import { AskLeadTool, ReplyWorkerTool } from './task/lead-talk.tool';
 import {
@@ -69,6 +72,7 @@ export class TaskTools {
     PostUpdateTool,
     SetDeliverTool,
     AskBriefTool,
+    NoteProgressTool,
     PublishAppTool,
     ProposeToolTool,
     FindToolTool,
@@ -78,6 +82,8 @@ export class TaskTools {
     ApiCallTool,
     GetSettingsTool,
     ProposeSettingTool,
+    UseSkillTool,
+    ProposeSkillTool,
   ] as const;
   readonly tools: readonly BaseTool[];
   /** 도구의 설명 · 칸 설명 (AI가 읽는 글). 코드가 아니라 설명서 파일이 기본이다 */
@@ -110,6 +116,7 @@ export class TaskTools {
     postUpdate: PostUpdateTool,
     setDeliver: SetDeliverTool,
     askBrief: AskBriefTool,
+    noteProgress: NoteProgressTool,
     publishApp: PublishAppTool,
     proposeTool: ProposeToolTool,
     findTool: FindToolTool,
@@ -119,6 +126,8 @@ export class TaskTools {
     apiCall: ApiCallTool,
     getSettings: GetSettingsTool,
     proposeSetting: ProposeSettingTool,
+    useSkill: UseSkillTool,
+    proposeSkill: ProposeSkillTool,
   ) {
     this.tools = [
       nextJobs,
@@ -147,6 +156,7 @@ export class TaskTools {
       postUpdate,
       setDeliver,
       askBrief,
+      noteProgress,
       publishApp,
       proposeTool,
       findTool,
@@ -156,6 +166,8 @@ export class TaskTools {
       apiCall,
       getSettings,
       proposeSetting,
+      useSkill,
+      proposeSkill,
     ];
   }
 }

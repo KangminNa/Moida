@@ -10,41 +10,19 @@ import { SettingChangeService } from './setting-change.service';
 // 대화 상대(관리자 바로 아래)는 따로 켜지 않아도 되고, 팀원은 승인 동작에 task.setting.change를 넣어 준 경우만. 브라우저 · 커넥터 에이전트는 못 한다.
 // 바꿀 수 있는 설정은 그 설정을 가진 모듈이 platform SettingKinds에 등록한 것 (kind 없는 get_settings가 목록을 준다)
 
-/** get_settings의 kind (등록한 설정의 list). 도구 모양을 정하는 곳이라 이름을 적어 둔다 */
-const LISTS = [
-  'team',
-  'schedules',
-  'goals',
-  'menus',
-  'site',
-  'notices',
-  'tidy',
-  'projects',
-  'plugins',
-];
-/** propose_setting의 setting */
-const SETTINGS = [
-  'agent',
-  'schedule',
-  'goal',
-  'menu',
-  'site',
-  'notice',
-  'tidy',
-  'projects',
-  'plugin',
-];
-
 @Injectable()
 export class GetSettingsTool extends BaseTool {
   readonly name = 'get_settings';
   readonly scope = Actor.AGENT;
   readonly readOnly = true;
-  readonly inputSchema = {
-    properties: {
-      kind: { type: 'string', enum: LISTS },
-    },
-  };
+  /** kind의 값은 모듈이 등록한 설정에서 그때마다 읽는다 (손으로 적은 목록은 새 설정이 빠졌다, 2026-11-28) */
+  get inputSchema() {
+    return {
+      properties: {
+        kind: { type: 'string', enum: this.kinds.all().map((k) => k.list) },
+      },
+    };
+  }
 
   constructor(
     private readonly settings: SettingQuery,
@@ -64,20 +42,23 @@ export class ProposeSettingTool extends BaseTool {
   readonly scope = Actor.AGENT;
   readonly readOnly = false;
   override readonly idempotent = true;
-  readonly inputSchema = {
-    properties: {
-      request_id: { type: 'string', format: 'uuid' },
-      setting: { type: 'string', enum: SETTINGS },
-      op: { type: 'string', enum: ['create', 'edit', 'pause', 'resume'] },
-      target_id: { type: 'string', format: 'uuid' },
-      target_name: { type: 'string', maxLength: 64 },
-      version: { type: 'integer', minimum: 0 },
-      fields: { type: 'object' },
-      note: { type: 'string', maxLength: 4000 },
-      continue: { type: 'boolean' },
-    },
-    required: ['request_id', 'setting', 'op', 'note'],
-  };
+  /** setting의 값은 모듈이 등록한 설정에서 그때마다 읽는다 */
+  get inputSchema() {
+    return {
+      properties: {
+        request_id: { type: 'string', format: 'uuid' },
+        setting: { type: 'string', enum: this.kinds.all().map((k) => k.setting) },
+        op: { type: 'string', enum: ['create', 'edit', 'pause', 'resume'] },
+        target_id: { type: 'string', format: 'uuid' },
+        target_name: { type: 'string', maxLength: 64 },
+        version: { type: 'integer', minimum: 0 },
+        fields: { type: 'object' },
+        note: { type: 'string', maxLength: 4000 },
+        continue: { type: 'boolean' },
+      },
+      required: ['request_id', 'setting', 'op', 'note'],
+    };
+  }
 
   constructor(
     private readonly changes: SettingChangeService,

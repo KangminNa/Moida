@@ -15,7 +15,7 @@ describe('러너 설정', () => {
   test('주소의 끝 슬래시를 떼고 기본값을 채운다', () => {
     const config = RunnerConfig.fromEnv(env);
     assert.equal(config.mcpUrl, 'https://blog.example/mcp');
-    assert.deepEqual(config.bins, { claude: 'claude', codex: 'codex' });
+    assert.deepEqual(config.bins, { claude: 'claude', codex: 'codex', gemini: 'gemini' });
     assert.ok(config.skillsDir.endsWith('/skills'));
   });
 
@@ -24,9 +24,14 @@ describe('러너 설정', () => {
       ...env,
       MOIDA_RUNNER_CLI: '/opt/claude',
       MOIDA_RUNNER_CODEX_CLI: ' /opt/codex ',
+      MOIDA_RUNNER_GEMINI_CLI: '/opt/gemini',
       MOIDA_SKILLS_DIR: '/opt/skills',
     });
-    assert.deepEqual(config.bins, { claude: '/opt/claude', codex: '/opt/codex' });
+    assert.deepEqual(config.bins, {
+      claude: '/opt/claude',
+      codex: '/opt/codex',
+      gemini: '/opt/gemini',
+    });
     assert.equal(config.skillsDir, '/opt/skills');
   });
 

@@ -14,9 +14,9 @@ import {
 } from '../../platform';
 import { AgentRepository } from '../agent/agent.repository';
 import { ApprovalRepository } from '../approval/approval.repository';
-import { ChatRepository } from '../chat/chat.repository';
 import { GoalRepository } from '../goal/goal.repository';
 import { OutputQuery } from '../output/output.query';
+import { RunnerRepository } from '../runner/runner.repository';
 import { SkillQuery } from '../skill/skill.query';
 import { CodeScope } from './code-scope';
 import { DelegationPolicy } from './delegation.policy';
@@ -31,10 +31,8 @@ import { Task } from './task';
 import { CreateTaskInput, type DelegateTaskInput, type TaskIdInput } from './task.input';
 import { TaskQuery } from './task.query';
 import { TaskRepository } from './task.repository';
+import { TaskEngine } from './task-engine.policy';
 import { TaskKinds } from './task-kinds';
-import type { SetPlanInput } from './task-plan.input';
-import { TaskPlan } from './task-plan.policy';
-import { PlanSetView } from './task-plan.view';
 
 // 작업 쓰기: 만들기와 취소(주인), 일 요청(이벤트), 위임(에이전트가 작업 토큰으로)과 하위 작업이 끝났을 때 위 작업 깨우기(일꾼).
 // 팀원 기다리기 (2026-11-19, SubtaskWait): 기한 · 실패 · 관리자 재촉으로 먼저 깨우기, 더 기다리기(wait_subtasks).
@@ -79,7 +77,7 @@ export class TaskService extends BaseService {
     if (!Lessons.due(last, notes.length)) return null;
     const instruction = (await this.skills.prompts(actor, spaceId)).fill(
       'lessons',
-      Lessons.fields(notes),
+      Lessons.fields(notes, await this.lessons.rules(actor, spaceId)),
     );
     const req = CreateTaskInput.from({
       requestId: Lessons.requestId(spaceId, new Date()),
@@ -132,6 +130,15 @@ export class TaskService extends BaseService {
         await agents.loads(spaceId),
         req.subtasks,
       );
+      // 고른 엔진(2026-11-28)은 지금 그 엔진으로 일할 러너가 있어야 한다 (runners.engines)
+      const chosen = orders.map((s) =>
+        TaskEngine.forSubtask(s.engine, org.find((a) => a.id === s.toAgentId)?.tool ?? ''),
+      );
+      if (chosen.some((e) => e !== null))
+        TaskEngine.assertLive(
+          chosen,
+          await new RunnerRepository(tx).liveEngines(spaceId, TaskEngine.liveSince(now)),
+        );
       // 순서가 있는 위임 (D2): after가 있는 하위 작업은 앞 단계가 끝나면 서버가 만든다 (SubtaskService)
       const { now: first, later } = SubtaskAfter.split(orders);
       const kinds = orders.map((s) => String(s.fields.kind ?? Task.GENERAL));
@@ -241,34 +248,6 @@ export class TaskService extends BaseService {
       parent.wakeAfterSubtasks(SubtaskWait.HELP, now);
       await tasks.save(parent);
       return new HelpAskedView(true);
-    });
-  }
-
-  /**
-   * 맡은 일의 계획 (MCP set_plan, 2026-11-20 큰 일은 계획 먼저): 끝나기 전에 한 번만 (TaskPlan). 대화의 일이면 그 대화에
-   * 소식(정한 것)으로도 남겨 관리자가 바로 본다. 대화 줄은 잠그지 않는다 (소식은 추가만, ChatUpdateService와 같다)
-   */
-  async setPlan(actor: Actor, req: SetPlanInput): Promise<PlanSetView> {
-    actor.assertCan(Actor.AGENT);
-    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
-    const { spaceId, agentId, taskId } = actor;
-    const now = new Date();
-    return this.transaction(async (tx) => {
-      const tasks = new TaskRepository(tx);
-      const task = await tasks.lock(spaceId, taskId);
-      if (task.agentId !== agentId) throw new Forbidden(Actor.AGENT, '맡은 일의 계획만 정해요');
-      if (!task.open) throw new Conflict('끝난 일이에요');
-      task.declare((payload) => TaskPlan.declare(payload, req.plan));
-      await tasks.save(task);
-      const chats = new ChatRepository(tx);
-      const place = await chats.placeOf(taskId);
-      if (place) {
-        const chat = await chats.load(spaceId, place.chat_id);
-        chat.note('decision', TaskPlan.note(req.plan), taskId, agentId, now);
-        await chats.save(chat);
-      }
-      const { steps, criteria, mustNot } = req.plan;
-      return new PlanSetView(steps, criteria, mustNot);
     });
   }
 

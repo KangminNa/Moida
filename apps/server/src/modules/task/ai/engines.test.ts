@@ -36,8 +36,21 @@ describe('engines.json', () => {
         assert.equal(typeof model.value, 'string');
         assert.ok(model.label.length > 0);
       }
-      assert.ok([EngineLogin.PASTE_CODE, EngineLogin.DEVICE_CODE].includes(view.login.flow));
+      assert.ok(
+        [EngineLogin.PASTE_CODE, EngineLogin.DEVICE_CODE, EngineLogin.TOKEN_ONLY].includes(
+          view.login.flow,
+        ),
+      );
+      // 웹 로그인이 없는 엔진은 토큰을 직접 넣는다
+      if (!engine.login.signsIn) assert.ok(engine.login.takesToken, engine.name);
     }
+  });
+
+  test('gemini: 웹 로그인 없이 API 키 모양만', () => {
+    const login = Engines.of('gemini').login;
+    assert.equal(login.signsIn, false);
+    login.assertCredential('AIza' + 'x'.repeat(35));
+    assert.throws(() => login.assertCredential('sk-ant-oat01-abc'), /Gemini API 키 모양/);
   });
 
   test('기본은 첫 줄, 모르는 이름은 RuleViolation · find는 null', () => {

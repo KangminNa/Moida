@@ -106,7 +106,8 @@ ARG MOIDA_RUNNER_BUILD=unknown
 ENV NODE_ENV=production \
     MOIDA_RUNNER_BUILD=$MOIDA_RUNNER_BUILD
 WORKDIR /app/apps/runner
-RUN npm install -g @anthropic-ai/claude-code@2.1.302 @openai/codex@0.164.0
+# Gemini CLI (2026-11-28): API 키로만 돈다 (GEMINI_API_KEY 또는 콘솔 AI 메뉴의 키)
+RUN npm install -g @anthropic-ai/claude-code@2.1.302 @openai/codex@0.164.0 @google/gemini-cli@0.71.1
 # 러너의 런타임 의존은 @playwright/mcp 하나 (브라우저 작업의 Playwright MCP, 사이트 도구의 playwright-core는 그 안의 것).
 # 컴파일한 JS가 createRequire로 찾으므로 /app/apps/runner/node_modules에 둔다. 판은 package.json 그대로
 COPY apps/runner/package.json /app/apps/runner/package.json

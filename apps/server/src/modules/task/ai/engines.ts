@@ -42,6 +42,8 @@ interface EngineSpec {
 export class EngineLogin {
   static readonly PASTE_CODE = 'paste_code';
   static readonly DEVICE_CODE = 'device_code';
+  /** 웹 로그인 없이 토큰(API 키)을 넣기만 하는 엔진 (gemini, 2026-11-28) */
+  static readonly TOKEN_ONLY = 'token';
   private static readonly TOKEN = 'token';
   /** 사람이 브라우저에서 붙여 넣는 코드: 공백 없는 보이는 글자 */
   private static readonly BROWSER_CODE = /^[\x21-\x7E]{4,1024}$/;
@@ -55,6 +57,11 @@ export class EngineLogin {
   /** 사람이 브라우저에 나온 코드를 붙여 넣는 로그인인가 (아니면 사람이 주소에서 코드를 입력하고 CLI가 스스로 끝난다) */
   get pastesCode(): boolean {
     return this.spec.flow === EngineLogin.PASTE_CODE;
+  }
+
+  /** 러너가 로그인 명령을 대신 돌리는 웹 로그인이 있는가 (토큰만 넣는 엔진은 없다) */
+  get signsIn(): boolean {
+    return this.spec.flow !== EngineLogin.TOKEN_ONLY;
   }
 
   /** 관리자가 토큰을 직접 넣을 수 있는가 (자격이 토큰 한 줄) */

@@ -221,6 +221,8 @@ describe('AI CLI 부르기', () => {
 });
 
 describe('지시문', () => {
+  /** 대표의 일 (agent.lead): 지시문 틀 team의 "나누는 법" */
+  const LEAD = { id: 'lead', name: '아리', role: '', tool: 'claude', lead: true };
   const job = (more: object = {}) =>
     Job.from(
       Json.of({
@@ -315,6 +317,7 @@ describe('지시문', () => {
 
   test('일꾼 정보(일 수 · 최근 결과 · 도구 · 커넥터)와 나누는 법, 결과 형식을 담는다', () => {
     const prompt = job({
+      agent: LEAD,
       team: [
         {
           agent_id: 'm1',
@@ -382,16 +385,29 @@ describe('지시문', () => {
     const plan = { steps: ['조사 → 리서처'], criteria: ['표에 5개'], mustNot: ['메일 보내기'] };
     const task = { id: 't', title: '비교', payload: { plan } };
     const prompt = job({ task }).prompt(REPO_PROMPTS, false);
-    assert.ok(prompt.includes('# 내 계획 (set_plan으로 정함, 바꿀 수 없음)'));
+    assert.ok(prompt.includes('# 내 계획 (set_plan으로 정함, 완료 조건은 바꿀 수 없음)'));
     assert.ok(prompt.includes('## 완료 조건\n- 표에 5개'));
     assert.ok(prompt.includes('## 하지 말 것\n- 메일 보내기'));
     assert.equal(job({}).prompt(REPO_PROMPTS, false).includes('내 계획'), false);
     // 팀이 있으면 큰 일은 맡기기 전에 계획을 정하라고 한다
     const lead = job({
+      agent: LEAD,
       team: [{ agent_id: 'm', name: '팀원', role: '', status: 'active', kinds: [] }],
       rounds_left: 1,
     });
     assert.ok(lead.prompt(REPO_PROMPTS, false).includes('set_plan으로 계획을 한 번 정합니다'));
+  });
+
+  test('위임받은 일꾼에게는 "맡길 때"를 싣는다 (2026-11-28 일꾼도 맡김)', () => {
+    const team = [{ agent_id: 'm', name: '팀원', role: '', status: 'active', kinds: [] }];
+    const worker = job({ team, rounds_left: 2 }).prompt(REPO_PROMPTS, false);
+    assert.ok(worker.includes('## 맡길 때 (위임받은 일)'));
+    assert.ok(worker.includes('나와 대표는 목록에 없습니다'));
+    assert.ok(worker.includes('받은 지시를 통째로 넘기지 않습니다'));
+    assert.ok(worker.includes('남은 위임 · 기다리기 횟수: 2'));
+    assert.equal(worker.includes('## 나누는 법'), false, '대표의 나누는 법은 싣지 않는다');
+    const lead = job({ agent: LEAD, team, rounds_left: 2 }).prompt(REPO_PROMPTS, false);
+    assert.equal(lead.includes('맡길 때 (위임받은 일)'), false);
   });
 
   test('먼저 깬 일 (팀원 기다리기): 깬 까닭, 끝나지 않은 일의 상태 · 몇 분째 · task_id, 고르는 법. 관리자가 재촉했으면 마무리만', () => {

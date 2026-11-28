@@ -16,7 +16,7 @@ function org() {
 }
 
 /** 성적표가 없는 일꾼 (2026-11-20) */
-const ZERO = { scorecard: null };
+const ZERO = { scorecard: null, engines: [] };
 
 describe('일꾼 정보 (TeamRoster)', () => {
   test('대표는 일꾼마다 일 수 · 도구 · 커넥터 · 성적표를 본다. 맡길 수 있는 일은 모두 같다', () => {
@@ -67,9 +67,10 @@ describe('일꾼 정보 (TeamRoster)', () => {
     assert.equal(second?.scorecard, null);
   });
 
-  test('일꾼은 맡기지 않는다: 일꾼의 목록은 비어 있다', () => {
-    const { writer, all } = org();
-    assert.deepEqual(new TeamRoster(all, []).members(writer), []);
+  test('일꾼도 맡긴다 (2026-11-28): 일꾼의 목록에는 자기 자신 · 대표가 없다', () => {
+    const { writer, finder, all } = org();
+    const ids = new TeamRoster(all, []).members(writer).map((m) => m.toJSON().agent_id);
+    assert.deepEqual(ids, [finder.id]);
   });
 
   test('에이전트 없는 일은 비어 있고, 이름은 지운 에이전트면 null', () => {

@@ -1,4 +1,5 @@
 import { BaseEntity, NotFound, RuleViolation, TableEntity } from '../../platform';
+import { TaskKinds } from '../task/task-kinds';
 import type { SkillNew, SkillRevisionNew, SkillRow } from '../task.tables';
 import { PromptTemplates } from './prompt-templates';
 import { SkillSavedView } from './skill.view';
@@ -8,6 +9,8 @@ import type { SkillFiles } from './skill-files';
 // 저장소 판(서버 이미지의 skills/) 위에 주인이 고친 판을 얹는다. 판은 추가만 하고(트리거), 지금 쓰는 판(active_revision)만 바뀐다.
 // 비어 있으면 저장소 판을 쓴다. 되돌리기도 지금 쓰는 판을 옮기는 것이다 (판 자체는 그대로).
 // 스킬은 AI에게 주는 지시일 뿐이라 권한 · 결재 · 격리를 넓히지 못한다. 고치는 것은 주인만 (SkillService).
+// 일꾼이 만든 스킬(2026-11-28, 받아들인 제안)은 저장소 판이 없다: 콘솔 판만 있고 바탕(based_on)이 비어 있다.
+// 내린 스킬(retired_at)은 일꾼의 스킬 목록 · use_skill에서 빠진다. 판 · 기록은 그대로라 되살리면 다시 쓴다
 export class Skill extends TableEntity<SkillRow, SkillNew> {
   static readonly NOTE_MAX = 500;
   /** 이번에 쌓을 판 (saveParts가 넣는다) */
@@ -22,6 +25,7 @@ export class Skill extends TableEntity<SkillRow, SkillNew> {
         name,
         active_revision: null,
         revisions: 0,
+        retired_at: null,
         created_at: now,
         updated_at: now,
       },
@@ -43,13 +47,13 @@ export class Skill extends TableEntity<SkillRow, SkillNew> {
   }
 
   /**
-   * 주인이 고친 새 판을 쌓고 바로 그 판을 쓴다. based_on은 그때 저장소 판(repo)의 해시.
+   * 주인이 고친 새 판을 쌓고 바로 그 판을 쓴다. based_on은 그때 저장소 판(repo)의 해시 (일꾼이 만든 스킬은 저장소 판이 없어 null).
    * 지시문 틀(moida-runner)은 저장소 판과 틀 이름 · 자리가 맞아야 한다: 러너와 서버가 이름으로 찾고 아는 자리만 채운다
    */
-  addRevision(files: SkillFiles, repo: SkillFiles, note: string, now: Date): void {
+  addRevision(files: SkillFiles, repo: SkillFiles | null, note: string, now: Date): void {
     const text = note.trim();
     if (text.length > Skill.NOTE_MAX) throw new RuleViolation(`메모는 ${Skill.NOTE_MAX}자까지예요`);
-    if (this.row.name === PromptTemplates.SKILL) PromptTemplates.assertFits(files, repo);
+    if (this.row.name === PromptTemplates.SKILL && repo) PromptTemplates.assertFits(files, repo);
     const revision = this.row.revisions + 1;
     this.put('revisions', revision);
     this.put('active_revision', revision);
@@ -60,7 +64,7 @@ export class Skill extends TableEntity<SkillRow, SkillNew> {
       revision,
       files: files.toRecord(),
       hash: files.hash,
-      based_on: repo.hash,
+      based_on: repo?.hash ?? null,
       note: text,
       created_at: now,
     };
@@ -73,6 +77,24 @@ export class Skill extends TableEntity<SkillRow, SkillNew> {
     if (revision === this.row.active_revision) return;
     this.put('active_revision', revision);
     this.put('updated_at', now);
+  }
+
+  get retired(): boolean {
+    return this.row.retired_at !== null;
+  }
+
+  /** 내리기 · 되살리기. 같으면 그대로. 일 종류의 기본 스킬과 지시문 틀은 내리지 않는다 (일이 늘 그것으로 돈다) */
+  setRetired(retired: boolean, now: Date): void {
+    if (retired && Skill.fixed(this.row.name))
+      throw new RuleViolation(`${this.row.name}은(는) 일 종류의 기본 스킬이라 내리지 않아요`);
+    if (retired === this.retired) return;
+    this.put('retired_at', retired ? now : null);
+    this.put('updated_at', now);
+  }
+
+  /** 내리지 못하는 스킬 (일 종류의 기본 스킬 · 지시문 틀) */
+  static fixed(name: string): boolean {
+    return name === PromptTemplates.SKILL || Object.values(TaskKinds.SKILLS).includes(name);
   }
 
   /** 저장할 새 판 (Repository가 부른다) */

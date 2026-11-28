@@ -1,4 +1,11 @@
-import type { AgentRow, ChatUpdateRow, ExternalToolRow, OutputRow, TaskRow } from '../task.tables';
+import type {
+  AgentRow,
+  ChatUpdateRow,
+  ExternalToolRow,
+  LearnedRuleRow,
+  OutputRow,
+  TaskRow,
+} from '../task.tables';
 
 // 러너 · 에이전트가 MCP로 받는 작업의 모양 (next_jobs · report_progress · submit_result · delegate_task). 도구의 모양이라 snake_case.
 // 화면이 받는 모양은 task.view.ts. view끼리는 서로 가져오지 않는다 (경계 검사: view는 표 인터페이스만)
@@ -6,9 +13,20 @@ import type { AgentRow, ChatUpdateRow, ExternalToolRow, OutputRow, TaskRow } fro
 /** 하위 작업이 만든 결과물 한 줄 (깨어난 위 작업에게 보인다) */
 export type SubtaskOutputRow = Pick<OutputRow, 'id' | 'task_id' | 'name' | 'kind'>;
 
-/** 일에 실린 모델 · 생각 강도 (payload.runtime): 대화의 회차, 모델을 정해 맡긴 하위 작업 */
-function runtimeOf(r: Readonly<TaskRow>): { model?: string; effort?: string } | null {
-  return (r.payload as { runtime?: { model?: string; effort?: string } } | null)?.runtime ?? null;
+/** 일에 실린 모델 · 생각 강도 · 엔진 (payload.runtime): 대화의 회차, 모델 · 엔진을 정해 맡긴 하위 작업 */
+/** 일꾼의 도구와 다른 엔진으로 도는가 */
+function swapped(r: Readonly<TaskRow>, tool: string): boolean {
+  const chosen = runtimeOf(r)?.tool;
+  return chosen !== undefined && chosen !== '' && chosen !== tool;
+}
+
+function runtimeOf(
+  r: Readonly<TaskRow>,
+): { model?: string; effort?: string; tool?: string } | null {
+  return (
+    (r.payload as { runtime?: { model?: string; effort?: string; tool?: string } } | null)
+      ?.runtime ?? null
+  );
 }
 
 /** 위 작업이 정한 결과 형식 (payload.deliver, delegate_task의 deliver, D1). 맡긴 일이 아니거나 없으면 null */
@@ -43,6 +61,8 @@ export interface TeamStatRow {
    * tokens_per_done. 러너가 이름으로 읽는다. 없으면 null
    */
   scorecard: Readonly<Record<string, number | null>> | null;
+  /** 엔진마다 (2026-11-28): engine · live(지금 고를 수 있음) · 최근 30일 done · failed · revised · tokens_per_done · minutes_per_done */
+  engines: readonly Readonly<Record<string, string | number | boolean | null>>[];
 }
 
 /** next_jobs의 일꾼 한 명: 대표가 일을 맡길 수 있는 에이전트 (팀원 정보 D1, TeamRoster. 팀은 2026-11-21에 없앴다) */
@@ -79,6 +99,7 @@ export class JobTeamMemberView {
       open: s?.open ?? 0,
       recent: { done: s?.done ?? 0, failed: s?.failed ?? 0, revised: s?.revised ?? 0 },
       scorecard: s?.scorecard ?? null,
+      engines: s?.engines ?? [],
       connectors: s?.connectors ?? [],
     };
   }
@@ -189,6 +210,16 @@ export class JobRunView {
   }
 }
 
+/** 일꾼의 지시문에 실을 "쓸 수 있는 스킬" 한 줄 (SkillChoices.pick, 2026-11-28 역할마다 스킬을 키운다) */
+export interface JobSkillChoice {
+  name: string;
+  description: string;
+  /** 이 일꾼의 역할을 키우는 스킬인가 (아니면 이름만 짧게 뒤에) */
+  mine: boolean;
+  /** 이 역할에서 한 번에 통과한 몫(%). 끝난 일이 적으면 null (판단 보류) */
+  score: number | null;
+  tasks: number;
+}
 /**
  * 러너가 빌려 간 일 하나 (next_jobs). MCP 도구의 모양이라 snake_case. run_token은 여기서 한 번만 나간다.
  * 연결 확인(task.kind가 ai_test)에는 에이전트도 run_token도 없다. 어느 도구인지는 task.payload.tool에 있다.
@@ -258,6 +289,22 @@ export class JobView {
     return this;
   }
 
+  /** 이 일에 맞는 배운 규칙 (2026-11-28, 러너가 틀 rules로 그린다) */
+  private rules: readonly Pick<LearnedRuleRow, 'seq' | 'body'>[] = [];
+
+  withRules(rules: readonly Pick<LearnedRuleRow, 'seq' | 'body'>[]): this {
+    this.rules = rules;
+    return this;
+  }
+
+  /** 일꾼이 더 고를 수 있는 스킬 (2026-11-28 역할마다 스킬을 키운다, 러너가 틀 skill-choices로 그린다) */
+  private skillChoices: readonly JobSkillChoice[] = [];
+
+  withSkillChoices(choices: readonly JobSkillChoice[]): this {
+    this.skillChoices = choices;
+    return this;
+  }
+
   /** 이번 실행의 세션 키 · CLI 세션 (2026-11-17). 기록하지 않는 일은 null */
   private run: JobRunView | null = null;
 
@@ -299,9 +346,10 @@ export class JobView {
               id: a.id,
               name: a.name,
               role: a.role,
-              tool: a.tool,
-              model: runtimeOf(r)?.model || a.model,
-              effort: runtimeOf(r)?.effort || a.effort,
+              // 엔진을 고른 일(2026-11-28)은 그 엔진으로, 일꾼의 모델 · 강도는 다른 엔진의 값이라 넘기지 않는다
+              tool: runtimeOf(r)?.tool || a.tool,
+              model: runtimeOf(r)?.model || (swapped(r, a.tool) ? '' : a.model),
+              effort: runtimeOf(r)?.effort || (swapped(r, a.tool) ? '' : a.effort),
               bound: a.bound,
               lead: a.lead,
             },
@@ -319,6 +367,8 @@ export class JobView {
       })),
       rounds_left: this.roundsLeft,
       tools: this.tools.map((t) => t.toJSON()),
+      rules: this.rules.map((r) => ({ seq: r.seq, body: r.body })),
+      skill_choices: this.skillChoices.map((c) => ({ ...c })),
       run: this.run?.toJSON() ?? null,
     };
   }
@@ -333,55 +383,6 @@ export class NextJobsView {
 
   toJSON() {
     return { jobs: this.jobs.map((j) => j.toJSON()), concurrency: this.concurrency };
-  }
-}
-
-/** 진행 보고의 답 (report_progress). cancelled면 러너가 작업을 멈춘다 */
-export class ProgressView {
-  constructor(
-    private readonly row: Readonly<TaskRow>,
-    private readonly cancelled: boolean,
-    /** 에이전트가 멈췄는가 (한도를 넘겼거나 주인이 멈춤). 러너는 release_job으로 돌려줄 수 있다 */
-    private readonly paused: boolean,
-  ) {}
-
-  toJSON() {
-    return {
-      status: this.row.status,
-      cancelled: this.cancelled,
-      paused: this.paused,
-      lease_until: this.row.lease_until?.toISOString() ?? null,
-    };
-  }
-}
-
-/** submit_result · release_job의 답 */
-export class JobStateView {
-  constructor(private readonly row: Readonly<TaskRow>) {}
-
-  toJSON() {
-    return { task_id: this.row.id, status: this.row.status };
-  }
-}
-
-/** delegate_task의 답. 작업은 하위 작업을 기다리므로 에이전트는 여기서 멈춘다 */
-export class DelegatedView {
-  constructor(
-    private readonly subtasks: readonly Readonly<TaskRow>[],
-    /** 위 작업이 기다리는 것 (subtasks) */
-    private readonly waiting: string,
-  ) {}
-
-  toJSON() {
-    return {
-      subtasks: this.subtasks.map((r) => ({
-        task_id: r.id,
-        to_agent_id: r.agent_id,
-        title: r.title,
-        status: r.status,
-      })),
-      waiting: this.waiting,
-    };
   }
 }
 

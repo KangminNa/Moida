@@ -14,13 +14,17 @@ import { AppApproval } from '../approval/app-approval.policy';
 import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
 import { OutputRepository } from '../output/output.repository';
+import { LearnedRuleRepository } from '../rule/rule.repository';
+import { RunnerRepository } from '../runner/runner.repository';
 import { SkillQuery } from '../skill/skill.query';
 import { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
+import { TaskEngine } from '../task/task-engine.policy';
 import { TaskPlan } from '../task/task-plan.policy';
 import type { AppCodeAddedInput } from './chat.input';
 import { ChatRepository } from './chat.repository';
 import { ChatInspect } from './chat-inspect.policy';
+import { ChatRequest } from './chat-request.policy';
 import { ChatResult } from './chat-result.policy';
 import { ChatReview } from './chat-review.policy';
 import { TurnDeliver } from './turn-deliver.policy';
@@ -156,14 +160,26 @@ export class ChatResultService extends BaseService {
         await tasks.insertOnce(task);
       } else if (step === ChatResult.REVIEW && reviewer) {
         const items = [...actions.map((a) => a.action), ...made.map((o) => o.name)];
+        // 팀이 따른 배운 규칙 (2026-11-28): 검토자가 규칙마다 도움 · 해로움을 적는다 (RuleMarks.fromReview)
+        const followed = await new LearnedRuleRepository(tx).followedInTurn(
+          spaceId,
+          ChatRequest.turn(chat.id, chat.turns),
+        );
         const instruction = prompts.fill('result-review', {
+          rules: followed.map((r) => `- [R${r.seq}] ${r.body}`).join('\n') || null,
           goal: chat.goal,
           message: turn.instruction ?? '',
           answer: ChatResult.textOf(turn.result) || '-',
           items: items.map((name) => `- ${name}`).join('\n') || null,
           ...TaskPlan.fields(TaskPlan.inTurns(previous)),
         });
-        await tasks.insertOnce(chat.review(reviewer, instruction, now));
+        const check = chat.review(reviewer, instruction, now);
+        // 검토는 만든 쪽(대표)과 다른 엔진으로 (2026-11-28): 검토자가 대표와 같은 도구이고 다른 엔진으로 일할 러너가 있으면
+        const live = await new RunnerRepository(tx).liveEngines(spaceId, TaskEngine.liveSince(now));
+        const other =
+          reviewer.tool === partner?.tool ? TaskEngine.other(reviewer.tool, live) : null;
+        if (other) check.declare((p) => ({ ...p, runtime: { tool: other } }));
+        await tasks.insertOnce(check);
       } else if (step === ChatResult.CARD) {
         const card = open ?? Approval.forChat(spaceId, chat.id, chat.partnerId, chat.turns, now);
         if (open) open.grew(chat.turns);

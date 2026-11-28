@@ -28,6 +28,6 @@ test('엔진마다 생각 강도와 로그인 방식이 엔진 목록과 같다'
 test('실행 파일의 환경 변수는 엔진마다 다르고, 모르는 이름은 어댑터가 없다', () => {
   const envs = EngineAdapters.list().map((engine) => engine.bin.env);
   assert.equal(new Set(envs).size, envs.length);
-  assert.equal(EngineAdapters.of('gemini'), null);
+  assert.equal(EngineAdapters.of('copilot'), null);
   assert.equal(EngineAdapters.of('constructor'), null);
 });

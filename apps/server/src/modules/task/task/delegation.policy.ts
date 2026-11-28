@@ -5,21 +5,39 @@ import { ModelTier } from '../agent/model-tier.policy';
 import { TurnBrief } from '../chat/turn-brief.policy';
 import type { TaskNew, TaskRow } from '../task.tables';
 import { CodeScope } from './code-scope';
+import { DelegationChain } from './delegation-chain.policy';
 import type { SubtaskOrder } from './subtask-order.input';
 import { SubtaskWait } from './subtask-wait.policy';
+import { TaskEngine } from './task-engine.policy';
 import { TaskKinds } from './task-kinds';
 import { TaskRefs } from './task-refs.policy';
 
 // 위임 하나의 판단 (Task.assertCanDelegate · subtask가 부른다): 한도와 하위 작업의 모양. 받는 쪽 · 종류는 코드가 막고 LLM에게 맡기지 않는다.
-// 팀 없는 같은 일꾼 (2026-11-21, 사용자 결정 "비공개도 그냥 읽어"): 대표만 맡기고 일꾼은 모두 같은 권한이다.
+// 팀 없는 같은 일꾼 (2026-11-21, 사용자 결정 "비공개도 그냥 읽어"): 일꾼은 모두 같은 권한이다.
+// 일꾼도 맡긴다 (2026-11-28, 사용자 "일이 또 필요하면 에이전트를 사용할 수 있도록"): 위임받은 일(깊이 1 이상)은 더 작은 한도(NESTED)로,
+// 자기 자신 · 대표에게는 맡기지 않고(Agent.manages), 같은 일을 되돌려 맡기거나 받은 지시를 통째로 넘기지 않는다(DelegationChain).
+// 검토 · 검증 일과 도구 목록을 정해 둔 일(신고 검토)은 맡기지 않는다 (mayDelegate).
 // 비공개를 읽은 대화에서 브라우저 일을 막던 규칙은 없앴다. 바깥을 바꾸는 동작은 원칙 7대로 승인 뒤, 비밀값은 원칙 8대로 AI 밖
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳
 export class DelegationPolicy {
-  /** 위임 한도: 깊이(주인이 맡긴 작업이 0), 작업 하나가 위임하는 횟수, 한 번에, 작업 하나에 */
+  /** 위임 한도: 깊이(주인이 맡긴 작업이 0), 작업 하나가 위임하는 횟수, 한 번에, 작업 하나에 (맨 위 일: 대표 · 관리자가 맡긴 일) */
   static readonly DEPTH_MAX = 3;
   static readonly ROUNDS_MAX = 3;
   static readonly DELEGATE_AT_ONCE = 5;
   static readonly SUBTASKS_MAX = 10;
+  /** 위임받은 일(깊이 1 이상)이 다시 맡길 때의 한도: 라운드 · 한 번에 · 작업 하나에 (2026-11-28 일꾼도 맡김) */
+  static readonly NESTED = { rounds: 2, atOnce: 3, subtasks: 5 } as const;
+
+  /** 이 일에서 맡길 수 있는가 (깊이 한도 안, 검토 · 검증 일이 아님, 도구 목록을 정해 둔 종류가 아님). 아니면 러너에 일꾼 목록을 싣지 않는다 */
+  static mayDelegate(task: Pick<TaskRow, 'kind' | 'depth' | 'payload'>): boolean {
+    const p = (task.payload ?? {}) as { verifyOf?: unknown; chat?: { review?: unknown } };
+    return (
+      task.depth < DelegationPolicy.DEPTH_MAX &&
+      TaskKinds.toolsOf(task.kind) === null &&
+      p.verifyOf === undefined &&
+      p.chat?.review !== true
+    );
+  }
 
   /** 이 권한을 가진 에이전트에게 맡길 수 있는 일의 종류 (팀원 정보의 kinds) */
   static kindsFor(scopes: readonly string[]): readonly string[] {
@@ -39,8 +57,9 @@ export class DelegationPolicy {
     delegable: readonly string[],
     needs: readonly string[],
   ): asserts worker is Agent {
-    if (worker === null || !manager.manages(worker))
-      throw new Forbidden(Actor.AGENT, '대표만 일꾼에게 맡길 수 있어요');
+    if (worker === null) throw new Forbidden(Actor.AGENT, '맡을 일꾼이 없어요');
+    if (!manager.manages(worker))
+      throw new Forbidden(Actor.AGENT, '자기 자신 · 대표 · 지운 일꾼에게는 맡기지 않아요');
     if (!delegable.includes(kind))
       throw new RuleViolation(`맡길 수 있는 일은 ${delegable.join(' · ')}예요: ${kind}`);
     if (!needs.every((scope) => worker.scopes.includes(scope)))
@@ -52,26 +71,35 @@ export class DelegationPolicy {
    * 한 번에 DELEGATE_AT_ONCE개, 작업 하나에 SUBTASKS_MAX개(made는 이미 맡긴 수), 깊이 DEPTH_MAX, 라운드 ROUNDS_MAX까지
    */
   static assertLimits(
-    parent: Pick<TaskRow, 'depth' | 'rounds' | 'payload'>,
+    parent: Pick<TaskRow, 'kind' | 'depth' | 'rounds' | 'payload'>,
     count: number,
     made: number,
   ): void {
     const P = DelegationPolicy;
+    const { atOnce, subtasks, rounds } = P.limitsOf(parent);
     SubtaskWait.assertNotHurried(parent.payload);
     if (TurnBrief.asked(parent.payload))
       throw new RuleViolation('목표 확인 질문을 했어요. 관리자의 답이 오는 다음 회차에서 맡겨요');
-    if (count < 1 || count > P.DELEGATE_AT_ONCE)
-      throw new RuleViolation(`한 번에 1~${P.DELEGATE_AT_ONCE}개를 맡길 수 있어요 (한도)`);
-    if (made + count > P.SUBTASKS_MAX)
+    if (count < 1 || count > atOnce)
+      throw new RuleViolation(`한 번에 1~${atOnce}개를 맡길 수 있어요 (한도)`);
+    if (made + count > subtasks)
       throw new RuleViolation(
-        `작업 하나가 맡길 수 있는 하위 작업은 ${P.SUBTASKS_MAX}개예요 (한도, 이미 ${made}개)`,
+        `작업 하나가 맡길 수 있는 하위 작업은 ${subtasks}개예요 (한도, 이미 ${made}개)`,
       );
     if (parent.depth + 1 > P.DEPTH_MAX)
       throw new RuleViolation(`위임은 ${P.DEPTH_MAX}단계까지예요 (한도)`);
-    if (parent.rounds + 1 > P.ROUNDS_MAX)
+    if (!P.mayDelegate(parent)) throw new RuleViolation('검토 · 검증 일에서는 맡기지 않아요');
+    if (parent.rounds + 1 > rounds)
       throw new RuleViolation(
-        `작업 하나가 위임하거나 더 기다릴 수 있는 횟수는 ${P.ROUNDS_MAX}번이에요 (한도)`,
+        `작업 하나가 위임하거나 더 기다릴 수 있는 횟수는 ${rounds}번이에요 (한도)`,
       );
+  }
+
+  /** 이 일의 한도: 맨 위 일은 그대로, 위임받은 일은 NESTED */
+  private static limitsOf(parent: Pick<TaskRow, 'depth'>) {
+    const P = DelegationPolicy;
+    if (parent.depth > 0) return P.NESTED;
+    return { rounds: P.ROUNDS_MAX, atOnce: P.DELEGATE_AT_ONCE, subtasks: P.SUBTASKS_MAX };
   }
 
   /**
@@ -122,6 +150,10 @@ export class DelegationPolicy {
   ): string | null {
     const def = AgentRoles.find(role);
     if (!def) return null;
+    if (def.key === manager.preset)
+      throw new RuleViolation(
+        `자기 역할(${def.name})에는 맡기지 않아요. 다른 역할에 맡기거나 직접 해요`,
+      );
     AgentRoles.assertTakes(def, kind);
     const agent = org.find((a) => a.preset === def.key && manager.manages(a));
     if (!agent) throw new RuleViolation(`${def.name} 일꾼이 아직 없어요 (서버를 다시 켜면 생겨요)`);
@@ -133,9 +165,10 @@ export class DelegationPolicy {
     return `delegate:${parentId}:${requestId}`;
   }
 
-  /** 이 작업이 아직 위임할 수 있는 횟수 (러너가 일과 함께 받는다) */
-  static roundsLeft(parent: Pick<TaskRow, 'rounds'>): number {
-    return Math.max(0, DelegationPolicy.ROUNDS_MAX - parent.rounds);
+  /** 이 작업이 아직 위임할 수 있는 횟수 (러너가 일과 함께 받는다). 맡길 수 없는 일이면 0 */
+  static roundsLeft(parent: Pick<TaskRow, 'kind' | 'depth' | 'rounds' | 'payload'>): number {
+    if (!DelegationPolicy.mayDelegate(parent)) return 0;
+    return Math.max(0, DelegationPolicy.limitsOf(parent).rounds - parent.rounds);
   }
 
   /**
@@ -155,17 +188,22 @@ export class DelegationPolicy {
     const { kind } = fields;
     const needs = TaskKinds.SCOPES[kind] ?? [];
     DelegationPolicy.assert(manager, worker, kind, TaskKinds.DELEGABLE, needs);
+    DelegationChain.assertNew(parent, worker.id, fields.instruction);
     // 모델 상한: 맡기는 일이 쓰는 모델(대화가 정한 것 → 맡기는 에이전트의 설정) 이하에서 (ModelTier)
+    // 엔진을 고르면(2026-11-28 TaskEngine) 그 엔진으로 돌고 일꾼의 모델은 넘기지 않는다 (다른 엔진의 이름)
+    const engine = TaskEngine.forSubtask(order.engine, worker.tool);
     const model = ModelTier.forSubtask(
       DelegationPolicy.modelOf(parent) || manager.model,
       order.model,
-      worker,
+      engine === null ? worker : { tool: engine, model: '' },
     );
     return {
       ...fields,
       agent_id: worker.id,
       payload: {
         delegatedBy: parent.id,
+        // 위 작업들의 담당 · 지시 (되돌려 맡기기 막기, DelegationChain)
+        chain: DelegationChain.next(parent),
         ...CodeScope.forSubtask(kind, paths, parentScope),
         ...TaskRefs.of(parent.payload).handOn(refs).payload,
         ...(order.deliver ? { deliver: order.deliver } : {}),
@@ -176,7 +214,9 @@ export class DelegationPolicy {
         // 앱 코드를 고치는 make 일 (스토어 1-6b): 어느 앱인지만 물려준다. make 일이 아니면 MakeOrder가 막는다
         ...(order.appId ? { appCode: { appId: order.appId } } : {}),
         // 고른 모델 · 낮춘 모델: JobView가 팀원의 설정 대신 보내고, 이 일이 다시 맡기면 그 상한이 된다
-        ...(model ? { runtime: { model } } : {}),
+        ...(model || engine
+          ? { runtime: { ...(model ? { model } : {}), ...(engine ? { tool: engine } : {}) } }
+          : {}),
       },
       priority: parent.priority,
       goal_id: parent.goal_id,

@@ -197,6 +197,7 @@ describe('누가 쓸 수 있나', () => {
       tools: [
         { tool: 'claude', ...empty },
         { tool: 'codex', ...empty },
+        { tool: 'gemini', ...empty },
       ],
     });
   });
@@ -216,11 +217,24 @@ describe('엔진 목록 (리팩토링 E1)', () => {
       [
         ['claude', 'paste_code', true, false],
         ['codex', 'device_code', false, true],
+        ['gemini', 'token', true, true],
       ],
     );
     assert.deepEqual(engines[1]?.efforts, ['low', 'medium', 'high']);
     assert.deepEqual(engines[0]?.models[0], { value: '', label: '에이전트 설정' });
     assert.equal(JSON.stringify(engines).includes('oauth'), false, '로그인 주소는 싣지 않는다');
+  });
+
+  test('웹 로그인이 없는 엔진(gemini)은 로그인을 시작하지 않고, API 키는 직접 넣는다', async () => {
+    const start = await api.request('POST', '/api/ai/gemini/signin', owner);
+    assert.equal(start.status, 422);
+    assert.match(start.text, /웹 로그인이 없는 엔진이에요/);
+    const bad = await api.request('PUT', '/api/ai/gemini/token', owner, { token: newToken() });
+    assert.equal(bad.status, 400);
+    const key = `AIza${'k'.repeat(35)}`;
+    const put = await api.request('PUT', '/api/ai/gemini/token', owner, { token: key });
+    assert.ok(put.status < 300, put.text);
+    assert.equal(put.text.includes(key), false, '키를 돌려주지 않는다');
   });
 
   test('토큰을 받지 않는 엔진 · 목록에 없는 엔진은 422, 코드 붙여 넣기도 그 흐름의 엔진만', async () => {

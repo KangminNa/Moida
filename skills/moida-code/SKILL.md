@@ -1,6 +1,7 @@
 ---
 name: moida-code
 moida-where: runner
+moida-roles: developer
 description: 코드 러너 칸에서 저장소의 코드를 고친다. 러너가 code 작업을 맡기면 쓴다. 지시문의 "고칠 수 있는 곳" 안에서만 고치고, 검사 명령을 돌려 본 뒤, 무엇을 바꿨는지 요약을 답으로 남긴다. 일이 크면 겹치지 않는 경로로 나눠 다른 일꾼에게 맡긴다. 커밋 · push · PR · 결재는 러너가 한다.
 ---
 

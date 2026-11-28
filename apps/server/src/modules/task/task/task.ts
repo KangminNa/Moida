@@ -16,15 +16,10 @@ import type { Goal } from '../goal/goal';
 import type { OutputRow, TaskEventRow, TaskNew, TaskRow, TaskRunNew } from '../task.tables';
 import { TASK_EVENT_KIND, type TaskWaitReason } from '../task.tables';
 import { CodeScope } from './code-scope';
+import { DelegatedView } from './delegated.view';
 import { DelegationPolicy } from './delegation.policy';
-import {
-  DelegatedView,
-  type JobSkillView,
-  JobStateView,
-  JobSubtaskResultView,
-  JobView,
-  ProgressView,
-} from './job.view';
+import { type JobSkillView, JobSubtaskResultView, JobView } from './job.view';
+import { JobStateView, ProgressView } from './job-state.view';
 import { LeadTalk } from './lead-talk.policy';
 import { MakeMaterials } from './make-materials';
 import { MakeOrder } from './make-order';
@@ -32,6 +27,7 @@ import type { RunRecord } from './run-record';
 import type { SubtaskOrder } from './subtask-order.input';
 import { SubtaskWait } from './subtask-wait.policy';
 import { TaskView } from './task.view';
+import { TaskEngine } from './task-engine.policy';
 import { type TaskKind, TaskKinds } from './task-kinds';
 import { TaskRefs } from './task-refs.policy';
 import { TaskSignin } from './task-signin';
@@ -238,10 +234,9 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
    * 하위 작업을 기다리는 위 작업은 저장소를 쥐고 있지 않다. PR이 열린 동안 막는 것은 먼저 연 PR이 머지되면 뒤 PR이 부딪쳐서다
    */
   get holdsCode(): boolean {
-    const r = this.row;
+    const { kind, status, wait_reason: why } = this.row;
     // 결재를 기다리는 것(wait_reason approval)은 늘 waiting이다 (DB CHECK)
-    const holding = r.status === Task.RUNNING || r.wait_reason === Task.WAIT_APPROVAL;
-    return r.kind === Task.CODE && holding;
+    return kind === Task.CODE && (status === Task.RUNNING || why === Task.WAIT_APPROVAL);
   }
 
   /** 결과를 내고 끝났는가. 취소는 결과가 없어서 뺀다 */
@@ -251,8 +246,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
 
   /** 실패한 이유 */
   get failure(): string | null {
-    const error = this.result?.error;
-    return typeof error === 'string' ? error : null;
+    return typeof this.result?.error === 'string' ? String(this.result?.error) : null;
   }
 
   /** 연결 확인이 이 판의 로그인을 보는가. 그사이 토큰을 바꿨으면 아니다 */
@@ -585,7 +579,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
       agent,
       runToken,
       goals.map((g) => g.title),
-      roster.members(agent),
+      roster.members(DelegationPolicy.mayDelegate(this.row) ? agent : null),
       children.map((c) => c.resultView(roster.nameOf(c.row.agent_id))),
       DelegationPolicy.roundsLeft(this.row),
       skill,
@@ -626,7 +620,12 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
     return this.row.kind === Task.TOOL_CHECK ? String(this.payload.toolId ?? '') || null : null;
   }
 
-  get payloadTool(): string | null {
+  /**
+   * 이 일의 AI 도구: 에이전트 일은 맡길 때 고른 엔진(2026-11-28 TaskEngine), 없으면 일꾼의 도구(agentTool).
+   * 에이전트 없는 일(agentTool null: 연결 확인 · 웹 로그인 · 세션 노트)은 payload.tool
+   */
+  toolFor(agentTool: string | null): string | null {
+    if (agentTool !== null) return TaskEngine.effective(this.payload, agentTool);
     return typeof this.payload.tool === 'string' ? this.payload.tool : null;
   }
 

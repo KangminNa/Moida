@@ -299,7 +299,7 @@ describe('일꾼 돕기 (2026-11-20)', () => {
     const job = (await take(1)).get(String(solo.id)) as Json;
     const refused = await tool(String(job.run_token), 'ask_help', { part: '절반' });
     assert.equal(refused.ok, false);
-    assert.match(JSON.stringify(refused.body), /대표가 맡긴 일에서만/);
+    assert.match(JSON.stringify(refused.body), /맡겨진 일에서만|대표가 맡긴 일에서만/);
   });
 });
 
@@ -426,7 +426,7 @@ describe('대표 ↔ 일꾼 대화 (2026-11-24)', () => {
     const job = (await take(1)).get(String(solo.id)) as Json;
     const refused = await tool(String(job.run_token), 'ask_lead', { question: '어떻게 할까요' });
     assert.equal(refused.ok, false);
-    assert.match(JSON.stringify(refused.body), /대표가 맡긴 일에서만/);
+    assert.match(JSON.stringify(refused.body), /맡겨진 일에서만|대표가 맡긴 일에서만/);
 
     const { members, children } = await delegated(30);
     const asker = children.get(String((members[0] as Json).id)) as Json;

@@ -346,9 +346,12 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
     this.pendingRevision = { id: BaseEntity.newId(), agent_id: this.id, revision, settings: after };
   }
 
-  /** 이 에이전트가 other에게 맡길 수 있는가: 대표만, 지우지 않은 일꾼 누구에게나 (일꾼끼리는 맡기지 않는다) */
+  /**
+   * 이 에이전트가 other에게 맡길 수 있는가: 지우지 않은 일꾼 누구에게나, 대표와 자기 자신은 빼고.
+   * 일꾼도 맡긴다 (2026-11-28 사용자 "일이 또 필요하면 에이전트를 사용할 수 있도록"). 어느 일에서 몇 개까지는 DelegationPolicy
+   */
   manages(other: Agent): boolean {
-    return this.lead && AgentLead.leads(other);
+    return !this.deleted && AgentLead.leads(other) && other.id !== this.id;
   }
 
   /** 멈춘다. 새 일을 빌려주지 않는다. 이미 멈췄으면 그대로 */

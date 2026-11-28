@@ -89,7 +89,7 @@ export class SigninRun {
     this.log.info(`${this.job.taskId}: ${tool} 로그인을 시작해요`);
     const engine = EngineAdapters.of(tool);
     if (this.stop.aborted) return this.conclude(SigninEnding.release(SigninRun.STOPPING));
-    if (engine === null)
+    if (engine === null || !EngineAdapters.signsIn(engine))
       return this.conclude(SigninEnding.failed(`${tool} 로그인은 지원하지 않아요`));
     if (!SigninTerminal.supported)
       return this.conclude(

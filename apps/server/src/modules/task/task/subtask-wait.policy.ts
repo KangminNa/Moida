@@ -116,7 +116,7 @@ export class SubtaskWait {
     if (row.status !== 'running' || !leaseAlive)
       throw new Conflict(`실행 중인 작업이 아니에요 (${row.status})`);
     if (row.parent_id === null)
-      throw new RuleViolation('대표가 맡긴 일에서만 도움을 청해요. 맨 위 일은 직접 나눠 맡겨요');
+      throw new RuleViolation('맡겨진 일에서만 도움을 청해요. 맨 위 일은 직접 나눠 맡겨요');
   }
 
   /** 이미 청한 수가 한도면 RuleViolation */

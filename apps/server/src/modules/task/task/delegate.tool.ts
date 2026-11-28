@@ -2,9 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
 import { AgentRoles } from '../agent/agent-roles';
 import { ModelTier } from '../agent/model-tier.policy';
+import { Engines } from '../ai/engines';
 import { CodeScope } from './code-scope';
+import type { DelegatedView } from './delegated.view';
 import { DelegationPolicy } from './delegation.policy';
-import type { DelegatedView } from './job.view';
 import { SubtaskOrder } from './subtask-order.input';
 import { AskHelpInput, WaitSubtasksInput } from './subtask-wait.input';
 import { SubtaskWait } from './subtask-wait.policy';
@@ -14,6 +15,7 @@ import { DelegateTaskInput } from './task.input';
 import { TaskService } from './task.service';
 import { SetPlanInput } from './task-plan.input';
 import { TaskPlan } from './task-plan.policy';
+import { TaskPlanService } from './task-plan.service';
 import type { PlanSetView } from './task-plan.view';
 import { TaskRefs } from './task-refs.policy';
 
@@ -72,6 +74,7 @@ export class DelegateTaskTool extends BaseTool {
             },
             app_id: { type: 'string', format: 'uuid' },
             model: { type: 'string', enum: [...ModelTier.CHOICES] },
+            engine: { type: 'string', enum: [...Engines.names()] },
             route: { type: 'string', enum: [...SubtaskOrder.ROUTES] },
             verify: { type: 'boolean' },
           },
@@ -137,7 +140,8 @@ export class AskHelpTool extends BaseTool {
   }
 }
 
-// MCP 도구 set_plan (2026-11-20 큰 일은 계획 먼저): 맡은 일의 단계 · 완료 조건 · 하지 말 것을 한 번 정한다. 바꿀 수 없다
+// MCP 도구 set_plan (2026-11-20 큰 일은 계획 먼저): 맡은 일의 단계 · 완료 조건 · 하지 말 것을 한 번 정한다. 완료 조건은 바꿀 수 없다
+// (진전 없음이 이어지면 단계 · 하지 말 것만 다시, 2026-11-28 진행 장부). 처음 정할 때 완료 조건이 없으면 TaskPlan이 거절한다
 @Injectable()
 export class SetPlanTool extends BaseTool {
   readonly name = 'set_plan';
@@ -146,10 +150,9 @@ export class SetPlanTool extends BaseTool {
   readonly inputSchema = {
     properties: {
       steps: SetPlanTool.list(TaskPlan.STEPS_MAX),
-      criteria: { ...SetPlanTool.list(TaskPlan.CRITERIA_MAX), minItems: 1 },
+      criteria: SetPlanTool.list(TaskPlan.CRITERIA_MAX),
       must_not: SetPlanTool.list(TaskPlan.MUST_NOT_MAX),
     },
-    required: ['criteria'],
   };
 
   private static list(max: number) {
@@ -160,11 +163,11 @@ export class SetPlanTool extends BaseTool {
     };
   }
 
-  constructor(private readonly tasks: TaskService) {
+  constructor(private readonly plans: TaskPlanService) {
     super();
   }
 
   handle(actor: Actor, raw: unknown): Promise<PlanSetView> {
-    return this.tasks.setPlan(actor, SetPlanInput.from(raw));
+    return this.plans.setPlan(actor, SetPlanInput.from(raw));
   }
 }
