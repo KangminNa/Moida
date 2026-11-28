@@ -104,7 +104,7 @@ before(async () => {
       version: space.version,
     }),
   );
-  writerDevice = { authorization: `Bearer ${await api.writeDevice(owner, 'rule-writer')}` };
+  writerDevice = { authorization: `Bearer ${await api.writeDevice(owner, 'learned-rule-writer')}` };
   runner = await api.connectDevice(owner, 'rule-runner');
   const { devices } = ok(await api.get('/api/devices', owner));
   const device = (devices as Json[]).find((d) => d.name === 'rule-runner') as Json;
