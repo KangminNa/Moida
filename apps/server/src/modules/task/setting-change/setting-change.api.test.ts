@@ -143,6 +143,22 @@ after(async () => {
 });
 
 describe('설정 바꾸기: 읽기와 제안', () => {
+  test('도구 모양의 kind · setting 목록은 모듈이 등록한 설정과 같다 (빠지면 그 설정을 제안할 수 없다)', async () => {
+    const { token } = await partner();
+    const catalog = (await call(token, 'get_settings')).kinds as Json[];
+    const listed = (await api.mcp(token, 'tools/list', {})).json().result as { tools: Json[] };
+    const schema = (name: string, field: string) => {
+      const found = listed.tools.find((t) => t.name === name) as Json;
+      const props = (found.inputSchema as Json).properties as Record<string, Json>;
+      return [...((props[field]?.enum ?? []) as string[])].sort();
+    };
+    assert.deepEqual(schema('get_settings', 'kind'), catalog.map((k) => String(k.kind)).sort());
+    assert.deepEqual(
+      schema('propose_setting', 'setting'),
+      catalog.map((k) => String(k.setting)).sort(),
+    );
+  });
+
   test('대표는 팀을 읽고, 바꿀 값을 제안하면 결재가 바뀔 칸과 함께 올라온다. 승인 전에는 바뀌지 않는다', async () => {
     const { lead: boss, member, job, token } = await partner();
     const team = await call(token, 'get_settings', { kind: 'team' });
