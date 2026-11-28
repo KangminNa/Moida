@@ -1,4 +1,6 @@
 import { RuleViolation } from '../../platform';
+import type { PageFiles } from '../page/page-files';
+import { AppFunctionsSpec } from './app-function-spec';
 
 /** 그리는 법 (moida.json의 render): 파일 그대로(정적 앱)뿐이다. 템플릿 앱은 2026-11-28에 없앴다 (스토어 14 A5) */
 export type AppCodeRender = 'static';
@@ -19,8 +21,10 @@ export interface AppThemeSpec {
 }
 
 // 앱의 선언서 moida.json (스토어 9.2 · 9.13 · 12.1). 앱이 Moida에게 바라는 것을 적는 한 장이다:
-// 그리는 법(render) · 바깥 주소(hosts) · 회원(members) · 브라우저 권한(permissions) · 고정 화면의 테마(theme) · 표(tables).
-// 앱 코드는 SQL · 서버 코드를 갖지 않는다: 표는 여기 적은 선언으로만 생기고 community가 맞춘다 (12.4).
+// 그리는 법(render) · 바깥 주소(hosts) · 회원(members) · 브라우저 권한(permissions) · 고정 화면의 테마(theme) · 표(tables)
+// · 함수(functions · outbound · secrets, docs/앱함수.md).
+// 앱 코드는 SQL을 갖지 않는다: 표는 여기 적은 선언으로만 생기고 community가 맞춘다 (12.4). 서버 코드는 함수뿐이고
+// 서버 본체가 아니라 함수 칸에서만 돈다 (원칙 11).
 // 버전을 쌓을 때 모양을 검사하고, 보이는 버전의 것은 정리한 모양(toJSON)으로 blog.apps.code_manifest에 둔다.
 export class AppManifest {
   static readonly FILE = 'moida.json';
@@ -48,7 +52,15 @@ export class AppManifest {
   private static readonly HOST =
     /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
   /** moida.json이 없는 묶음: 정적 앱, 바깥 주소 · 회원 · 표 없음 */
-  static readonly NONE = new AppManifest([], AppManifest.STATIC, false, [], null, {});
+  static readonly NONE = new AppManifest(
+    [],
+    AppManifest.STATIC,
+    false,
+    [],
+    null,
+    {},
+    AppFunctionsSpec.NONE,
+  );
 
   private constructor(
     readonly hosts: readonly string[],
@@ -57,6 +69,8 @@ export class AppManifest {
     readonly permissions: readonly string[],
     readonly theme: Readonly<AppThemeSpec> | null,
     readonly tables: Readonly<Record<string, AppTableSpec>>,
+    /** 함수 · 나갈 주소 · 비밀의 이름 (함수가 없으면 AppFunctionsSpec.NONE) */
+    readonly functions: AppFunctionsSpec,
   ) {}
 
   /** moida.json의 글에서. 모양이 틀리면 RuleViolation */
@@ -82,13 +96,15 @@ export class AppManifest {
     if (raw.members !== undefined && typeof raw.members !== 'boolean')
       throw new RuleViolation('회원(members)은 true · false로 적어요');
     const members = raw.members === true;
+    const tables = AppManifest.tablesOf(raw.tables ?? {});
     return new AppManifest(
       AppManifest.hostsOf(raw.hosts ?? []),
       render as AppCodeRender,
       members,
       AppManifest.permissionsOf(raw.permissions ?? []),
       AppManifest.themeOf(raw.theme),
-      AppManifest.tablesOf(raw.tables ?? {}),
+      tables,
+      AppFunctionsSpec.of(raw, Object.keys(tables), (h) => AppManifest.HOST.test(h)),
     );
   }
 
@@ -156,6 +172,20 @@ export class AppManifest {
     }
   }
 
+  /** 묶음의 파일에 붙인다: 함수마다 코드 파일이 있는지 보고 functions/ 아래 파일의 해시를 모은다. 아니면 RuleViolation */
+  withCode(files: PageFiles): AppManifest {
+    if (this.functions.empty) return this;
+    return new AppManifest(
+      this.hosts,
+      this.render,
+      this.members,
+      this.permissions,
+      this.theme,
+      this.tables,
+      this.functions.bind(files),
+    );
+  }
+
   /** 정리한 모양 (apps.code_manifest · 이벤트 · 응답) */
   toJSON() {
     return {
@@ -170,6 +200,7 @@ export class AppManifest {
           { columns: { ...t.columns }, read: t.read, write: t.write },
         ]),
       ),
+      ...this.functions.toJSON(),
     };
   }
 

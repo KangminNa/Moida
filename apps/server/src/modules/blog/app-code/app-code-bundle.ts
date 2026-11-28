@@ -1,5 +1,6 @@
 import { RuleViolation } from '../../platform';
 import { type PageFileEntry, PageFiles } from '../page/page-files';
+import { AppFunctionsSpec } from './app-function-spec';
 import { AppManifest } from './app-manifest';
 
 // 앱 코드 버전 하나의 파일 묶음 (스토어 1-6, docs/스토어.md 9.2). 파일 규칙(폴더 없는 이름 · 100개 · index.html · 형식)은
@@ -73,7 +74,15 @@ export class AppCodeBundle {
       throw new RuleViolation(
         `HTML 파일 하나는 ${AppCodeBundle.mb(AppCodeBundle.HTML_BYTES_MAX)}까지예요: ${big.name}`,
       );
-    return new AppCodeBundle(files, declared);
+    return new AppCodeBundle(files, declared.withCode(files));
+  }
+
+  /**
+   * 방문자에게 내보내지 않는 파일인가: 디자인 문서와 함수의 코드(functions/, 함수 칸만 받는다, docs/앱함수.md).
+   * 함수 코드에는 비밀값이 없지만(값은 콘솔에) 웹훅 검사 같은 서버 쪽 규칙을 방문자에게 보이지 않는다
+   */
+  static isPrivate(name: string): boolean {
+    return name === AppCodeBundle.DESIGN || name.startsWith(AppFunctionsSpec.FOLDER);
   }
 
   /** 화면으로만 나가는 파일인가 (웹이 데이터 블록을 넣는다) */

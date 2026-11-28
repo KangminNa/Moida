@@ -276,7 +276,7 @@ export class AppCodeQuery extends BaseQuery {
     const text = await this.manifestTextOf(actor, code);
     if (text === null) return AppManifest.NONE;
     try {
-      return AppCodeBundle.manifestOf(text);
+      return AppCodeBundle.manifestOf(text).withCode(code.files);
     } catch {
       return AppManifest.NONE;
     }
