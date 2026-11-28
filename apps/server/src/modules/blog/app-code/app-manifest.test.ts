@@ -68,3 +68,67 @@ describe('AppManifest 모듈 (modules)', () => {
       assert.throws(() => AppManifest.of(bad), /모듈/, bad);
   });
 });
+
+// 앱 함수 (docs/앱함수.md): functions · outbound · secrets의 모양과 코드 파일
+describe('AppManifest 함수', () => {
+  const of = (raw: object) => AppManifest.of(JSON.stringify(raw));
+
+  test('함수 · 나갈 주소 · 비밀 이름을 읽고 기본 call은 member다', () => {
+    const m = of({
+      tables: { orders: { columns: { total: 'int' }, read: 'owner', write: 'owner' } },
+      functions: {
+        pay: { call: 'member' },
+        nightly: { call: false, schedule: { daily: '03:10', time_zone: 'Asia/Seoul' } },
+        sync: { on: ['orders.insert'], webhook: true },
+      },
+      outbound: ['api.toss.im'],
+      secrets: ['TOSS_KEY'],
+    });
+    const json = m.toJSON();
+    assert.equal(json.functions.sync?.call, 'member');
+    assert.deepEqual(json.functions.nightly?.schedule, { daily: '03:10', time_zone: 'Asia/Seoul' });
+    assert.deepEqual(json.outbound, ['api.toss.im']);
+    assert.deepEqual(json.secrets, ['TOSS_KEY']);
+  });
+
+  test('틀린 선언은 거절한다', () => {
+    assert.throws(() => of({ functions: { Pay: {} } }), /함수 이름/);
+    assert.throws(() => of({ functions: { a: { call: 'anyone' } } }), /call/);
+    assert.throws(() => of({ functions: { a: { schedule: { every_minutes: 1 } } } }), /schedule/);
+    assert.throws(() => of({ functions: { a: { schedule: { daily: '25:00' } } } }), /schedule/);
+    assert.throws(
+      () => of({ functions: { a: { schedule: { daily: '01:00', time_zone: 'Mars/Base' } } } }),
+      /time_zone/,
+    );
+    assert.throws(() => of({ functions: { a: { on: ['ghost.insert'] } } }), /선언하지 않은 표/);
+    assert.throws(() => of({ functions: { a: {} }, outbound: ['*.example.com'] }), /outbound/);
+    assert.throws(() => of({ functions: { a: {} }, outbound: ['10.0.0.1'] }), /outbound/);
+    assert.throws(() => of({ functions: { a: {} }, secrets: ['lower'] }), /secrets/);
+    assert.throws(() => of({ outbound: ['api.example.com'] }), /함수\(functions\)가 있을 때만/);
+  });
+
+  test('묶음에 함수 코드 파일이 있어야 하고, functions/ 아래 파일의 해시를 모은다', () => {
+    const entry = (name: string) => ({
+      name,
+      blobHash: 'a'.repeat(64),
+      mime: 'text/plain',
+      sizeBytes: 10,
+    });
+    const manifest = '{"functions":{"pay":{}}}';
+    const missing = AppCodeBundle.files([entry('index.html'), entry('moida.json')]);
+    assert.throws(() => AppCodeBundle.of(missing, manifest), /functions\/pay\.ts/);
+    const files = AppCodeBundle.files([
+      entry('index.html'),
+      entry('moida.json'),
+      entry('functions/pay.ts'),
+      entry('functions/lib/money.ts'),
+    ]);
+    const bundle = AppCodeBundle.of(files, manifest);
+    assert.deepEqual(Object.keys(bundle.manifest.functions.code).sort(), [
+      'functions/lib/money.ts',
+      'functions/pay.ts',
+    ]);
+    assert.equal(AppCodeBundle.isPrivate('functions/pay.ts'), true);
+    assert.equal(AppCodeBundle.isPrivate('index.html'), false);
+  });
+});

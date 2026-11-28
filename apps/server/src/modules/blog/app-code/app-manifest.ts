@@ -1,4 +1,7 @@
 import { RuleViolation } from '../../platform';
+import type { PageFiles } from '../page/page-files';
+import { AppFunctionsSpec } from './app-function-spec';
+import { AppModulesSpec, type AppModuleValue } from './app-module-spec';
 
 /** 그리는 법 (moida.json의 render): 파일 그대로(정적 앱)뿐이다. 템플릿 앱은 2026-11-28에 없앴다 (스토어 14 A5) */
 export type AppCodeRender = 'static';
@@ -9,9 +12,6 @@ export interface AppTableSpec {
   read: string;
   write: string;
 }
-
-/** 모듈 설정의 값 하나 (moida.json의 modules.<플러그인>.<칸>) */
-export type AppModuleValue = string | number | boolean;
 
 /** 고정 화면에 입히는 테마 (moida.json의 theme): 색은 #rrggbb, 로고는 묶음의 파일 이름 */
 export interface AppThemeSpec {
@@ -24,8 +24,10 @@ export interface AppThemeSpec {
 // 앱의 선언서 moida.json (스토어 9.2 · 9.13 · 12.1). 앱이 Moida에게 바라는 것을 적는 한 장이다:
 // 그리는 법(render) · 바깥 주소(hosts) · 회원(members) · 회원 글(community) · 브라우저 권한(permissions) · 고정 화면의 테마(theme) · 표(tables)
 // · 붙일 모듈(modules: 플러그인 이름 → 앱마다 설정, 2026-11-28 docs/스토어.md 15장).
+// · 함수(functions · outbound · secrets, docs/앱함수.md).
 // 회원 글 · 댓글 · 신고(community 모듈의 글)는 앱 종류가 아니라 이 선언으로 받는다 (2026-11-28): "community": true는 "members": true와 함께.
-// 앱 코드는 SQL · 서버 코드를 갖지 않는다: 표는 여기 적은 선언으로만 생기고 community가 맞춘다 (12.4).
+// 앱 코드는 SQL을 갖지 않는다: 표는 여기 적은 선언으로만 생기고 community가 맞춘다 (12.4). 서버 코드는 함수뿐이고
+// 서버 본체가 아니라 함수 칸에서만 돈다 (원칙 11).
 // 버전을 쌓을 때 모양을 검사하고, 보이는 버전의 것은 정리한 모양(toJSON)으로 blog.apps.code_manifest에 둔다.
 export class AppManifest {
   static readonly FILE = 'moida.json';
@@ -33,7 +35,6 @@ export class AppManifest {
   static readonly CONTRACT = 1;
   static readonly HOSTS_MAX = 10;
   static readonly TABLES_MAX = 20;
-  static readonly MODULES_MAX = 20;
   static readonly COLUMNS_MAX = 30;
   static readonly STATIC: AppCodeRender = 'static';
   /** 없앤 그리는 법 (템플릿 앱): 새 버전에서는 거절한다 */
@@ -49,15 +50,23 @@ export class AppManifest {
   /** 표 · 칸 이름: SQL의 이름이 된다. 영문 소문자로 시작하는 소문자 · 숫자 · _ 40자까지 */
   private static readonly NAME = /^[a-z][a-z0-9_]{0,39}$/;
   /** 모듈 이름 = 플러그인 이름 (PluginManifest.NAME과 같은 모양), 설정 칸 이름 */
-  private static readonly MODULE = /^[a-z][a-z0-9-]{1,39}$/;
-  private static readonly SETTING = /^[a-zA-Z][a-zA-Z0-9]{0,39}$/;
   private static readonly COLOR = /^#[0-9a-f]{6}$/i;
   private static readonly LOGO = /^(?!\.)[^/\\\p{Cc}]{1,120}$/u;
   /** 정확한 호스트 이름만: 소문자 글자 · 숫자 · 하이픈 마디 둘 이상, 와일드카드 · IP · 포트 없음 */
   private static readonly HOST =
     /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
   /** moida.json이 없는 묶음: 정적 앱, 바깥 주소 · 회원 · 표 없음 */
-  static readonly NONE = new AppManifest([], AppManifest.STATIC, false, false, [], null, {}, null);
+  static readonly NONE = new AppManifest(
+    [],
+    AppManifest.STATIC,
+    false,
+    false,
+    [],
+    null,
+    {},
+    null,
+    AppFunctionsSpec.NONE,
+  );
 
   private constructor(
     readonly hosts: readonly string[],
@@ -73,6 +82,8 @@ export class AppManifest {
      * 칸이 없으면 null: 그 전에 만든 앱이라 켜진 플러그인을 모두 붙인다 (옛 앱이 깨지지 않게)
      */
     readonly modules: Readonly<Record<string, Readonly<Record<string, AppModuleValue>>>> | null,
+    /** 함수 · 나갈 주소 · 비밀의 이름 (함수가 없으면 AppFunctionsSpec.NONE) */
+    readonly functions: AppFunctionsSpec,
   ) {}
 
   /** moida.json의 글에서. 모양이 틀리면 RuleViolation */
@@ -103,6 +114,7 @@ export class AppManifest {
     const community = raw.community === true;
     if (community && !members)
       throw new RuleViolation('회원 글(community)은 회원(members)과 함께 적어요 ("members": true)');
+    const tables = AppManifest.tablesOf(raw.tables ?? {});
     return new AppManifest(
       AppManifest.hostsOf(raw.hosts ?? []),
       render as AppCodeRender,
@@ -110,8 +122,9 @@ export class AppManifest {
       community,
       AppManifest.permissionsOf(raw.permissions ?? []),
       AppManifest.themeOf(raw.theme),
-      AppManifest.tablesOf(raw.tables ?? {}),
-      raw.modules === undefined ? null : AppManifest.modulesOf(raw.modules),
+      tables,
+      raw.modules === undefined ? null : AppModulesSpec.of(raw.modules),
+      AppFunctionsSpec.of(raw, Object.keys(tables), (h) => AppManifest.HOST.test(h)),
     );
   }
 
@@ -197,6 +210,22 @@ export class AppManifest {
     }
   }
 
+  /** 묶음의 파일에 붙인다: 함수마다 코드 파일이 있는지 보고 functions/ 아래 파일의 해시를 모은다. 아니면 RuleViolation */
+  withCode(files: PageFiles): AppManifest {
+    if (this.functions.empty) return this;
+    return new AppManifest(
+      this.hosts,
+      this.render,
+      this.members,
+      this.community,
+      this.permissions,
+      this.theme,
+      this.tables,
+      this.modules,
+      this.functions.bind(files),
+    );
+  }
+
   /** 정리한 모양 (apps.code_manifest · 이벤트 · 응답) */
   toJSON() {
     return {
@@ -216,6 +245,7 @@ export class AppManifest {
         this.modules === null
           ? null
           : Object.fromEntries(Object.entries(this.modules).map(([n, v]) => [n, { ...v }])),
+      ...this.functions.toJSON(),
     };
   }
 
@@ -277,32 +307,6 @@ export class AppManifest {
       text: color('text'),
       logo: logo as string | null,
     };
-  }
-
-  /** modules: 플러그인 이름 → 설정 객체 (칸 20개 · 값은 글자(500자) · 수 · 참거짓). 20개까지 */
-  private static modulesOf(raw: unknown): Record<string, Record<string, AppModuleValue>> {
-    if (raw === null || typeof raw !== 'object' || Array.isArray(raw))
-      throw new RuleViolation('모듈(modules)은 플러그인 이름 → 설정 객체로 적어요');
-    const entries = Object.entries(raw as Record<string, unknown>);
-    if (entries.length > AppManifest.MODULES_MAX)
-      throw new RuleViolation(`모듈은 ${AppManifest.MODULES_MAX}개까지예요`);
-    const modules: Record<string, Record<string, AppModuleValue>> = {};
-    for (const [name, value] of entries) {
-      const settings = value ?? {};
-      if (!AppManifest.MODULE.test(name) || typeof settings !== 'object' || Array.isArray(settings))
-        throw new RuleViolation(`모듈 ${name}: 이름은 플러그인 이름, 값은 설정 객체예요`);
-      const pairs = Object.entries(settings as Record<string, unknown>);
-      const fits = (v: unknown) =>
-        typeof v === 'number' ||
-        typeof v === 'boolean' ||
-        (typeof v === 'string' && v.length <= 500);
-      if (pairs.length > 20 || !pairs.every(([k, v]) => AppManifest.SETTING.test(k) && fits(v)))
-        throw new RuleViolation(
-          `모듈 ${name}의 설정은 칸 20개까지, 값은 글자(500자) · 수 · 참거짓이에요`,
-        );
-      modules[name] = Object.fromEntries(pairs) as Record<string, AppModuleValue>;
-    }
-    return modules;
   }
 
   private static tablesOf(raw: unknown): Record<string, AppTableSpec> {

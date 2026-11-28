@@ -100,7 +100,7 @@ export class AppSiteQuery extends BaseQuery {
   private static staticFile(code: AppCodeFiles, path: readonly string[]): string | null {
     const named = path.join('/');
     if (named === '') return PageFiles.ENTRY;
-    if (named === AppCodeBundle.DESIGN) return null;
+    if (AppCodeBundle.isPrivate(named)) return null;
     if (code.files.find(named)) return named;
     const index = `${named}/${PageFiles.ENTRY}`;
     if (code.files.find(index)) return index;
@@ -117,7 +117,7 @@ export class AppSiteQuery extends BaseQuery {
   /** 파일 하나 (HTML은 내보내지 않는다: 데이터 블록 · <base>를 넣는 화면으로만 나간다) */
   async file(actor: Actor, req: AppFileInput, now: Date): Promise<AppFileAnswer> {
     const found = await this.visible(actor, req.slug, req.ticket, now);
-    if (found instanceof AppScreenRedirectView || req.isHtml || req.name === AppCodeBundle.DESIGN)
+    if (found instanceof AppScreenRedirectView || req.isHtml || AppCodeBundle.isPrivate(req.name))
       throw new NotFound('없는 파일이에요');
     const { app, ticket } = found;
     const code = await this.code.filesOf(actor, app, ticket?.seq ?? null);

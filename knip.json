@@ -15,6 +15,10 @@
       "ignoreDependencies": ["@playwright/mcp"]
     },
     "apps/egress": { "entry": ["src/**/*.test.ts"], "project": ["src/**/*.ts"] },
+    "apps/functions": {
+      "entry": ["src/**/*.test.ts", "runtime/*.js"],
+      "project": ["src/**/*.ts", "runtime/*.js"]
+    },
     "apps/extension": {
       "entry": [
         "src/background.js",

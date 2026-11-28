@@ -2,10 +2,14 @@ import { lookup } from 'node:dns/promises';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import { type AddressInfo, BlockList, connect, isIP, type Socket } from 'node:net';
 import type { Duplex } from 'node:stream';
-import type { AllowList } from './allow-list';
 
 /** 허용 목록에는 있지만 나가면 안 되는 곳 (내부 주소로 풀림). 403으로 거절한다 */
 export class Refused extends Error {}
+
+/** 나가도 되는 호스트의 규칙: 허용 목록 파일(AllowList, 코드 러너 칸) · 앱 함수의 outbound(AppOutbound, 인증으로 앱을 안다) */
+export interface HostRule {
+  allows(host: string, authorization?: string): boolean | Promise<boolean>;
+}
 
 /** 목적지에 TCP로 붙는다. 시험은 가짜 목적지로 바꿔 끼운다 */
 export type Dial = (host: string, port: number) => Promise<Socket>;
@@ -30,7 +34,7 @@ export class EgressProxy {
   private readonly server: Server;
 
   constructor(
-    private readonly allow: AllowList,
+    private readonly allow: HostRule,
     private readonly log: (line: string) => void,
     private readonly dial: Dial = EgressProxy.dialPublic,
   ) {
@@ -40,7 +44,7 @@ export class EgressProxy {
     });
     this.server.maxConnections = EgressProxy.MAX_CONNECTIONS;
     this.server.on('connect', (req: IncomingMessage, client: Duplex, head: Buffer) => {
-      void this.tunnel(req.url ?? '', client, head);
+      void this.tunnel(req.url ?? '', client, head, req.headers['proxy-authorization']);
     });
   }
 
@@ -71,11 +75,11 @@ export class EgressProxy {
     return { host: match[1], port };
   }
 
-  /** 거절할 이유. 없으면 null (이름이 어디로 풀리는지는 붙을 때 본다) */
-  refusal(host: string, port: number): string | null {
+  /** 거절할 이유. 없으면 null (이름이 어디로 풀리는지는 붙을 때 본다). authorization: Proxy-Authorization 머리글 */
+  async refusal(host: string, port: number, authorization?: string): Promise<string | null> {
     if (port !== EgressProxy.PORT) return `${EgressProxy.PORT} 포트만 열어요`;
     if (isIP(host) !== 0) return 'IP 주소로 직접은 안 돼요';
-    if (!this.allow.allows(host)) return '허용 목록에 없어요';
+    if (!(await this.allow.allows(host, authorization))) return '허용 목록에 없어요';
     return null;
   }
 
@@ -106,10 +110,17 @@ export class EgressProxy {
     });
   }
 
-  private async tunnel(url: string, client: Duplex, head: Buffer): Promise<void> {
+  private async tunnel(
+    url: string,
+    client: Duplex,
+    head: Buffer,
+    authorization: string | undefined,
+  ): Promise<void> {
     client.on('error', () => client.destroy());
     const target = EgressProxy.target(url);
-    const why = target ? this.refusal(target.host, target.port) : '주소 모양이 틀려요';
+    const why = target
+      ? await this.refusal(target.host, target.port, authorization)
+      : '주소 모양이 틀려요';
     if (!target || why) return this.refuse(client, target ? 403 : 400, url, why ?? '');
     let upstream: Socket;
     try {

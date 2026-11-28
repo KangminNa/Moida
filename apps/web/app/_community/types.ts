@@ -7,6 +7,10 @@ import type {
   AppTablesView,
 } from '../../../server/src/modules/community/data/app-data.view';
 import type {
+  AppFunctionsView,
+  FunctionCallView,
+} from '../../../server/src/modules/community/function/app-function.view';
+import type {
   AccountSelfView,
   MemberMeView,
   MemberSelfView,
@@ -72,3 +76,9 @@ export type AppTableList = ReturnType<AppTablesView['toJSON']>;
 export type AppTableLine = AppTableList['tables'][number];
 /** GET /api/community/admin/:appId/data/:table: 줄 (관리자에게는 쓴 회원까지) */
 export type AppRowPage = ReturnType<AppRowsView['toJSON']>;
+
+/** GET /api/community/admin/:appId/functions: 앱 함수 탭 (함수 · 계기 · 나갈 주소 · 비밀 이름과 값이 있는지 · 최근 호출, docs/앱함수.md) */
+export type AppFunctions = ReturnType<AppFunctionsView['toJSON']>;
+export type AppFunctionLine = AppFunctions['functions'][number];
+/** 함수 하나를 부른 답 (시험 호출 · moida.fn) */
+export type FunctionCallResult = ReturnType<FunctionCallView['toJSON']>;

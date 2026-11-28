@@ -1,5 +1,12 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
-import { CoreWorkers, EventCatalog, HostGate, Lookups, PasswordHasher } from '../platform';
+import {
+  CoreWorkers,
+  EventCatalog,
+  HostGate,
+  Lookups,
+  PasswordHasher,
+  SecretRotation,
+} from '../platform';
 import { AccountAdminController, AccountController } from './account/account.api';
 import { AccountQuery } from './account/account.query';
 import { AccountService } from './account/account.service';
@@ -20,6 +27,23 @@ import { AppDataQuery } from './data/app-data.query';
 import { AppDataService } from './data/app-data.service';
 import { AppRemovedHandler } from './data/app-removed.handler';
 import { AppTablesHandler } from './data/app-tables.handler';
+import {
+  FunctionAdminController,
+  FunctionHookController,
+  FunctionScreenController,
+} from './function/app-function.api';
+import {
+  AppDataChangedHandler,
+  AppFunctionsRemovedHandler,
+  AppFunctionsShownHandler,
+} from './function/app-function.handler';
+import { AppFunctionCallTrimJob, AppFunctionDueJob } from './function/app-function.job';
+import { AppFunctionQuery } from './function/app-function.query';
+import { AppFunctionService } from './function/app-function.service';
+import { FunctionGateController } from './function/fn-gate.api';
+import { FunctionCallService } from './function/function-call.service';
+import { FunctionRunnerGateway } from './function/function-runner.gateway';
+import { FunctionGuard } from './guard/function.guard';
 import { MemberGuard } from './guard/member.guard';
 import { MemberController } from './member/member.api';
 import { MemberQuery } from './member/member.query';
@@ -77,6 +101,16 @@ import { TopicService } from './topic/topic.service';
     TermsQuery,
     TermsService,
     { provide: TermsDraftGateway, useFactory: () => TermsDraftGateway.fromEnv() },
+    FunctionGuard,
+    FunctionRunnerGateway,
+    AppFunctionQuery,
+    AppFunctionService,
+    FunctionCallService,
+    AppFunctionsShownHandler,
+    AppFunctionsRemovedHandler,
+    AppDataChangedHandler,
+    AppFunctionDueJob,
+    AppFunctionCallTrimJob,
   ],
   controllers: [
     AccountController,
@@ -94,6 +128,10 @@ import { TopicService } from './topic/topic.service';
     StoreSessionController,
     StoreAccountController,
     TermsAdminController,
+    FunctionScreenController,
+    FunctionHookController,
+    FunctionAdminController,
+    FunctionGateController,
   ],
   exports: [CommunityTools],
 })
@@ -102,6 +140,7 @@ export class CommunityModule implements OnModuleInit {
   static readonly MEMBER_PATHS = /^\/api\/community\/(?!admin(?:\/|$))/;
   /** 스토어 가입 · 공통 약관: 공통 앱 도메인에서도 연다 (2026-11-27, 앱마다의 도메인에서는 StorePlace가 404) */
   static readonly STORE_PATHS = /^\/api\/store\//;
+  // 앱 함수 (docs/앱함수.md)의 함수 칸 입구(api/fn) · 웹훅(api/fn-hooks)은 기본 도메인에만 둔다 (여기 적지 않아 앱 도메인에는 404)
 
   constructor(
     private readonly gate: HostGate,
@@ -113,6 +152,13 @@ export class CommunityModule implements OnModuleInit {
     private readonly data: AppDataQuery,
     private readonly unsubscribed: NewsUnsubscribedHandler,
     private readonly accountQuery: AccountQuery,
+    private readonly functionsShown: AppFunctionsShownHandler,
+    private readonly functionsRemoved: AppFunctionsRemovedHandler,
+    private readonly dataChanged: AppDataChangedHandler,
+    private readonly functionDue: AppFunctionDueJob,
+    private readonly callTrim: AppFunctionCallTrimJob,
+    private readonly functions: AppFunctionService,
+    private readonly rotation: SecretRotation,
   ) {}
 
   onModuleInit(): void {
@@ -130,5 +176,12 @@ export class CommunityModule implements OnModuleInit {
     // 소식 메일 (2026-11-27): 동의한 계정의 주소는 메일 플러그인이 이벤트를 받을 때만 묻고, 해지 링크로 끊으면 동의를 지운다
     this.lookups.provide('news-address', (a, ids) => this.accountQuery.newsAddresses(a, ids));
     this.workers.on(NewsUnsubscribedHandler.TOPIC, this.unsubscribed);
+    // 앱 함수 (docs/앱함수.md, 원칙 11): 보이는 버전의 함수에 맞추기 · 지운 앱 치우기 · 데이터 이벤트 · 스케줄 · 기록 보관 기간 · 비밀값 다시 잠그기
+    this.workers.on(AppFunctionsShownHandler.TOPIC, this.functionsShown);
+    this.workers.on(AppFunctionsRemovedHandler.TOPIC, this.functionsRemoved);
+    this.workers.on(AppDataChangedHandler.TOPIC, this.dataChanged);
+    this.workers.due(this.functionDue);
+    this.workers.every(this.callTrim, AppFunctionCallTrimJob.EVERY_MS);
+    this.rotation.register('community.app_secrets', (actor) => this.functions.resealSecrets(actor));
   }
 }

@@ -51,6 +51,8 @@ function check(files, only) {
   const hosts = manifestHosts(files, add);
   for (const f of files) {
     if (only && !only.has(f.name)) continue;
+    // 앱 함수(functions/)는 브라우저가 아니라 함수 칸에서 돈다 (docs/앱함수.md): 화면 규칙을 대지 않는다
+    if (f.name.startsWith('functions/')) continue;
     if (IMAGE.test(f.name) && f.size > LIMITS.image)
       add('warn', 'image-size', f.name, '그림이 1MB를 넘어요: 폰에서 느려요 (줄이거나 WebP로)');
     if (typeof f.text !== 'string') continue;

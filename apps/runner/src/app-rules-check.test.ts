@@ -68,4 +68,14 @@ describe('AppRulesCheck: 앱 코드 규칙', () => {
     const inside = [old, file('index.html', page('<p>앱</p>')), tokens, file('design.md', '#')];
     assert.equal(rules(AppCodeCheck.packed(before, inside))?.ok, false);
   });
+
+  test('앱 함수(functions/)에는 화면 규칙을 대지 않는다 (함수 칸에서 돈다, docs/앱함수.md)', () => {
+    const made = [
+      file('index.html', page('<p>앱</p>')),
+      file('functions/lib/pay.js', "fetch('https://api.toss.im/v1/payments')"),
+      tokens,
+      file('design.md', '#'),
+    ];
+    assert.equal(rules(AppCodeCheck.checks(base([]), made))?.ok, true);
+  });
 });

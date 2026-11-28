@@ -11,6 +11,7 @@ const TABS: readonly AppTab[] = [
   'code',
   'data',
   'modules',
+  'functions',
   'settings',
 ];
 

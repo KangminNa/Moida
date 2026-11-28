@@ -13,6 +13,7 @@ import { UI_PLACES } from './moida-ui-places';
 //   moida.login(돌아올 곳?) · moida.join(돌아올 곳?) · moida.logout()     가입 · 로그인은 Moida의 고정 화면이 한다 (비밀번호는 앱 코드를 거치지 않는다)
 //   moida.from('표').select().eq('칸', 값).order('칸', 'desc').limit(10)   → { rows, more }  (조건: eq neq gt gte lt lte, 내 줄만: .mine())
 //   moida.from('표').insert({…}) · .update(id, {…}) · .delete(id)
+//   moida.fn('함수', 입력?)            → 앱 함수의 결과 (moida.json의 functions, 함수 칸에서 돈다, docs/앱함수.md). 실패면 Error (code: 결과)
 //   moida.community.topics(cursor?) · topic(id) · write({title, body}) · edit(id, {version, title, body}) · remove(id, version)
 //                  · comment(topicId, body) · removeComment(id, version) · report({topicId | commentId, reason, note?})
 //   moida.page                         이 화면 주소의 데이터 (화면에 실려 온 moida-data 블록, 없으면 null)
@@ -111,6 +112,12 @@ const SOURCE = String.raw`(() => {
     removeComment: (id, version) => call('DELETE', '/comments/' + id, { version }),
     report: (report) => call('POST', '/reports', report),
   };
+  async function fn(name, input) {
+    const answer = await call('POST', '/fn/' + encodeURIComponent(name), input === undefined ? {} : input);
+    if (!answer || answer.result !== 'ok')
+      throw fail((answer && answer.error) || '함수가 실패했어요', 0, answer ? answer.result : 'error');
+    return answer.output;
+  }
   // 화면에 실려 온 데이터. 앱의 주소 앞부분(base)도 여기서 안다
   const page = (() => {
     try {
@@ -141,6 +148,7 @@ const SOURCE = String.raw`(() => {
       csrf = null;
     },
     from,
+    fn,
     community,
     // 플러그인 조각이 자기 API를 부르는 길 (moida-plugins.ts의 api 인자). 앱 코드는 moida.<모듈>을 쓴다
     plugin: (name) => (method, path, body) => call(method, path, body, '/api/p/' + name + '/'),

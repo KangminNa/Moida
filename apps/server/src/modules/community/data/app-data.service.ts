@@ -3,10 +3,13 @@ import {
   type Actor,
   BaseService,
   Database,
+  DomainEvent,
   Forbidden,
+  FunctionActor,
   Lookups,
   MemberActor,
   NotFound,
+  Outbox,
   RuleViolation,
   SettingActor,
   type SettingChangeInput,
@@ -48,6 +51,8 @@ export class AppDataService extends BaseService {
     grants: 'all',
   };
   private static readonly MISSING = '없는 표예요';
+  /** 회원이 앱 데이터의 줄을 넣거나 고쳤다 (그 바뀜을 듣는 앱 함수가 있을 때만, docs/앱함수.md 4장) */
+  static readonly CHANGED = 'community.app_data.changed';
 
   constructor(
     db: Database,
@@ -94,20 +99,9 @@ export class AppDataService extends BaseService {
     const me = MemberActor.require(actor, place.appId);
     await this.assertApp(actor, place);
     const now = new Date();
-    return this.transaction(async (tx) => {
-      const member = await new MemberRepository(tx).lock(place.appId, me.id ?? '');
-      member.assertActive(now);
-      const tables = new AppTableRepository(tx);
-      const table = await tables.openOf(place.appId, req.table);
-      if (!table?.memberInserts) throw new NotFound(AppDataService.MISSING);
-      const values = table.checked(req.values);
-      const [all, own] = await tables.countRows(table, member.id);
-      if (all >= AppTable.ROWS_MAX) throw new RuleViolation('표가 가득 찼어요');
-      if (own >= AppTable.ROWS_PER_MEMBER)
-        throw new RuleViolation(`한 회원은 이 표에 ${AppTable.ROWS_PER_MEMBER}줄까지 둘 수 있어요`);
-      await tables.asMember(member.id);
-      return new AppRowView(await tables.insertRow(table, member.id, values, now), member.id);
-    });
+    return this.transaction((tx) =>
+      AppDataService.memberInsert(tx, place.spaceId, place.appId, me.id ?? '', req, now, true),
+    );
   }
 
   /** 회원이 자기 줄을 고친다 (쓰기 규칙 owner). 남의 줄 · 없는 줄은 404 */
@@ -115,34 +109,161 @@ export class AppDataService extends BaseService {
     const me = MemberActor.require(actor, place.appId);
     await this.assertApp(actor, place);
     const now = new Date();
-    return this.transaction(async (tx) => {
-      const member = await new MemberRepository(tx).lock(place.appId, me.id ?? '');
-      member.assertActive(now);
-      const tables = new AppTableRepository(tx);
-      const table = await tables.openOf(place.appId, req.table);
-      if (!table?.memberInserts) throw new NotFound(AppDataService.MISSING);
-      if (!table.memberEdits) throw new Forbidden('data', '고칠 수 없는 표예요');
-      const values = table.checked(req.values);
-      await tables.asMember(member.id);
-      if ((await tables.updateRow(table, req.id, values, now)) === 0)
-        throw new NotFound('없는 줄이에요');
-      const row = await tables.readRow(table, req.id);
-      return new AppRowView(row ?? { id: req.id, owner: member.id, ...values }, member.id);
-    });
+    return this.transaction((tx) =>
+      AppDataService.memberUpdate(tx, place.spaceId, place.appId, me.id ?? '', req, now, true),
+    );
   }
 
   /** 회원이 자기 줄을 지운다 (쓰기 규칙 owner). 차단 중이어도 자기 줄은 지울 수 있다 */
   async delete(actor: Actor, place: MemberPlace, req: DataRowInput): Promise<void> {
     const me = MemberActor.require(actor, place.appId);
     await this.assertApp(actor, place);
-    await this.transaction(async (tx) => {
+    await this.transaction((tx) => AppDataService.memberDelete(tx, place.appId, me.id, req));
+  }
+
+  /**
+   * 앱 함수의 쓰기 (api/fn/data, docs/앱함수.md 4장). 회원이 부른 호출이면 그 회원의 쓰기와 같은 규칙 · 행 수준 보안,
+   * 앱 자신(스케줄 · 이벤트 · 웹훅 · 관리자)이면 관리자의 넣기 · 지우기처럼 역할을 바꾸지 않고 그 앱의 열린 표에만 쓴다 (owner 없음).
+   * 함수의 쓰기는 앱 데이터 이벤트를 남기지 않는다 (이벤트 함수가 자기를 다시 부르는 고리를 막는다)
+   */
+  async fnInsert(actor: Actor, req: DataWriteInput): Promise<AppRowView> {
+    const fn = FunctionActor.require(actor);
+    const now = new Date();
+    return this.transaction(async (tx) => {
+      if (fn.id !== null)
+        return AppDataService.memberInsert(tx, fn.appSpaceId, fn.appId, fn.id, req, now, false);
       const tables = new AppTableRepository(tx);
-      const table = await tables.openOf(place.appId, req.table);
-      if (!table?.memberInserts) throw new NotFound(AppDataService.MISSING);
-      if (!table.memberEdits) throw new Forbidden('data', '지울 수 없는 표예요');
-      await tables.asMember(me.id);
+      const table = await AppDataService.openTable(tables, fn.appId, req.table);
+      const values = table.checked(req.values);
+      const [all] = await tables.countRows(table, null);
+      if (all >= AppTable.ROWS_MAX) throw new RuleViolation('표가 가득 찼어요');
+      await tables.asApp();
+      return new AppRowView(await tables.insertRow(table, null, values, now), null);
+    });
+  }
+
+  async fnUpdate(actor: Actor, req: DataEditInput): Promise<AppRowView> {
+    const fn = FunctionActor.require(actor);
+    const now = new Date();
+    return this.transaction(async (tx) => {
+      if (fn.id !== null)
+        return AppDataService.memberUpdate(tx, fn.appSpaceId, fn.appId, fn.id, req, now, false);
+      const tables = new AppTableRepository(tx);
+      const table = await AppDataService.openTable(tables, fn.appId, req.table);
+      const values = table.checked(req.values);
+      await tables.asApp();
+      if ((await tables.updateRow(table, req.id, values, now)) === 0)
+        throw new NotFound('없는 줄이에요');
+      return new AppRowView(
+        (await tables.readRow(table, req.id)) ?? { id: req.id, ...values },
+        null,
+      );
+    });
+  }
+
+  async fnDelete(actor: Actor, req: DataRowInput): Promise<void> {
+    const fn = FunctionActor.require(actor);
+    await this.transaction(async (tx) => {
+      if (fn.id !== null) return AppDataService.memberDelete(tx, fn.appId, fn.id, req);
+      const tables = new AppTableRepository(tx);
+      const table = await AppDataService.openTable(tables, fn.appId, req.table);
+      await tables.asApp();
       if ((await tables.deleteRow(table, req.id)) === 0) throw new NotFound('없는 줄이에요');
     });
+  }
+
+  /** 회원의 넣기: 회원 행을 잠가 차단 · 한도를 보고 역할 moida_app으로 넣는다. signal이면 듣는 함수가 있을 때 이벤트를 남긴다 */
+  private static async memberInsert(
+    tx: Sql,
+    spaceId: string,
+    appId: string,
+    memberId: string,
+    req: DataWriteInput,
+    now: Date,
+    signal: boolean,
+  ): Promise<AppRowView> {
+    const member = await new MemberRepository(tx).lock(appId, memberId);
+    member.assertActive(now);
+    const tables = new AppTableRepository(tx);
+    const table = await tables.openOf(appId, req.table);
+    if (!table?.memberInserts) throw new NotFound(AppDataService.MISSING);
+    const values = table.checked(req.values);
+    const [all, own] = await tables.countRows(table, member.id);
+    if (all >= AppTable.ROWS_MAX) throw new RuleViolation('표가 가득 찼어요');
+    if (own >= AppTable.ROWS_PER_MEMBER)
+      throw new RuleViolation(`한 회원은 이 표에 ${AppTable.ROWS_PER_MEMBER}줄까지 둘 수 있어요`);
+    const listened = signal && (await tables.listened(appId, `${table.name}.insert`));
+    await tables.asMember(member.id);
+    const row = await tables.insertRow(table, member.id, values, now);
+    if (listened)
+      await AppDataService.announce(tables, tx, spaceId, appId, table.name, 'insert', row);
+    return new AppRowView(row, member.id);
+  }
+
+  /** 회원의 고치기 (쓰기 규칙 owner, 자기 줄인지는 행 수준 보안이 본다) */
+  private static async memberUpdate(
+    tx: Sql,
+    spaceId: string,
+    appId: string,
+    memberId: string,
+    req: DataEditInput,
+    now: Date,
+    signal: boolean,
+  ): Promise<AppRowView> {
+    const member = await new MemberRepository(tx).lock(appId, memberId);
+    member.assertActive(now);
+    const tables = new AppTableRepository(tx);
+    const table = await tables.openOf(appId, req.table);
+    if (!table?.memberInserts) throw new NotFound(AppDataService.MISSING);
+    if (!table.memberEdits) throw new Forbidden('data', '고칠 수 없는 표예요');
+    const values = table.checked(req.values);
+    const listened = signal && (await tables.listened(appId, `${table.name}.update`));
+    await tables.asMember(member.id);
+    if ((await tables.updateRow(table, req.id, values, now)) === 0)
+      throw new NotFound('없는 줄이에요');
+    const row = (await tables.readRow(table, req.id)) ?? {
+      id: req.id,
+      owner: member.id,
+      ...values,
+    };
+    if (listened)
+      await AppDataService.announce(tables, tx, spaceId, appId, table.name, 'update', row);
+    return new AppRowView(row, member.id);
+  }
+
+  private static async memberDelete(
+    tx: Sql,
+    appId: string,
+    memberId: string | null,
+    req: DataRowInput,
+  ): Promise<void> {
+    const tables = new AppTableRepository(tx);
+    const table = await tables.openOf(appId, req.table);
+    if (!table?.memberInserts) throw new NotFound(AppDataService.MISSING);
+    if (!table.memberEdits) throw new Forbidden('data', '지울 수 없는 표예요');
+    await tables.asMember(memberId);
+    if ((await tables.deleteRow(table, req.id)) === 0) throw new NotFound('없는 줄이에요');
+  }
+
+  /** 회원의 넣기 · 고치기를 듣는 함수에 알린다 (서버 역할로 돌아가 outbox에 남긴다) */
+  private static async announce(
+    tables: AppTableRepository,
+    tx: Sql,
+    spaceId: string,
+    appId: string,
+    table: string,
+    op: 'insert' | 'update',
+    row: Readonly<Record<string, unknown>>,
+  ): Promise<void> {
+    await tables.asServer();
+    const data = { appId, table, op, rowId: String(row.id) };
+    await new Outbox(tx).publish([new DomainEvent(AppDataService.CHANGED, 1, spaceId, data)]);
+  }
+
+  private static async openTable(tables: AppTableRepository, appId: string, name: string) {
+    const table = await tables.openOf(appId, name);
+    if (!table) throw new NotFound(AppDataService.MISSING);
+    return table;
   }
 
   /** 관리자가 줄을 넣는다 (레슨 · 단어 같은 내용). 줄 하나라도 틀리면 아무것도 넣지 않는다. owner는 비운다 */

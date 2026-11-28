@@ -16,6 +16,7 @@ import { type RequestLogSink, RequestTrace } from './request-trace';
 // - JSON 본문은 512KB까지 (save_session 한 번의 최대 크기가 들어가게).
 // - zip 본문은 주소가 /code/versions로 끝날 때만 그대로(Buffer) 받고 20MB까지 (스토어 1-6, 앱 코드 올리기).
 // - 이미지 본문은 주소가 /assets로 끝날 때만 그대로(Buffer) 받고 10MB까지. 다른 주소로 큰 본문을 보내 서버 메모리를 쓰게 두지 않는다. multipart는 쓰지 않는다. 형식은 머리글이 아니라 파일의 앞부분으로 받는 쪽이 본다.
+// - 앱 함수의 웹훅 본문(/api/fn-hooks/…)은 형식과 상관없이 그대로(Buffer) 256KB까지: 보낸 쪽의 서명은 바이트 그대로에 걸려 있다 (docs/앱함수.md 4장).
 // - 본문이 한도를 넘으면 다른 오류와 같은 모양으로 413.
 /** 본문을 읽을지 고를 때 보는 요청 (Node의 IncomingMessage) */
 type UploadRequest = { url?: string; headers: Record<string, string | string[] | undefined> };
@@ -25,6 +26,7 @@ export class HttpSetup {
   static readonly JSON_LIMIT = '512kb';
   static readonly IMAGE_LIMIT = '10mb';
   static readonly ZIP_LIMIT = '20mb';
+  static readonly HOOK_LIMIT = '256kb';
 
   static apply(app: INestApplication, log?: RequestLogSink): void {
     const express = app.getHttpAdapter().getInstance() as {
@@ -63,6 +65,8 @@ export class HttpSetup {
         options: { limit: string; type?: (req: UploadRequest) => boolean },
       ): void;
     };
+    // 웹훅은 JSON 읽기보다 먼저: 서명 확인에 쓰는 바이트를 그대로 넘긴다
+    parsers.useBodyParser('raw', { limit: HttpSetup.HOOK_LIMIT, type: HttpSetup.isWebhook });
     parsers.useBodyParser('json', { limit: HttpSetup.JSON_LIMIT });
     parsers.useBodyParser('raw', { limit: HttpSetup.IMAGE_LIMIT, type: HttpSetup.isImageUpload });
     parsers.useBodyParser('raw', { limit: HttpSetup.ZIP_LIMIT, type: HttpSetup.isZipUpload });
@@ -91,6 +95,10 @@ export class HttpSetup {
     const type = String(req.headers['content-type'] ?? '');
     // 그림을 받는 경로: 글의 사진(…/assets), 사이트 로고(…/logo), 앱 아이콘(…/icon, 스토어 1단계)
     return type.startsWith('image/') && /\/(?:assets|logo|icon)(?:\?|$)/.test(req.url ?? '');
+  }
+
+  private static isWebhook(req: UploadRequest): boolean {
+    return /^\/api\/fn-hooks\//.test(req.url ?? '');
   }
 
   private static isZipUpload(req: UploadRequest): boolean {

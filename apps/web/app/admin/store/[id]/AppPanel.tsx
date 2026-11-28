@@ -13,6 +13,7 @@ import { STORE_HREF } from '../../menu';
 import { AppCodeTab } from './AppCodeTab';
 import { AppCommunityTab } from './AppCommunityTab';
 import { AppDataTab } from './AppDataTab';
+import { AppFunctionsTab } from './AppFunctionsTab';
 import { AppMenus } from './AppMenus';
 import { AppModulesTab } from './AppModulesTab';
 import { AppOverview } from './AppOverview';
@@ -30,6 +31,7 @@ export type AppTab =
   | 'code'
   | 'data'
   | 'modules'
+  | 'functions'
   | 'settings';
 
 const TAB_NAMES: Record<AppTab, string> = {
@@ -41,6 +43,7 @@ const TAB_NAMES: Record<AppTab, string> = {
   code: '코드',
   data: '데이터',
   modules: '모듈',
+  functions: '함수',
   settings: '설정',
 };
 
@@ -56,6 +59,7 @@ const TABS: readonly AppTab[] = [
   'code',
   'data',
   'modules',
+  'functions',
   'settings',
 ];
 const COMMUNITY_TABS: readonly AppTab[] = [
@@ -64,6 +68,7 @@ const COMMUNITY_TABS: readonly AppTab[] = [
   'code',
   'data',
   'modules',
+  'functions',
   'settings',
 ];
 
@@ -183,6 +188,7 @@ export function AppPanel({ id, tab: asked }: { id: string; tab: AppTab }) {
       {tab === 'code' && <AppCodeTab app={app} />}
       {tab === 'data' && <AppDataTab app={app} />}
       {tab === 'modules' && <AppModulesTab app={app} />}
+      {tab === 'functions' && <AppFunctionsTab app={app} />}
       {tab === 'settings' && <AppSettings app={app} onChanged={apps.reload} />}
     </>
   );
