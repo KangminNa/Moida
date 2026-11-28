@@ -125,9 +125,9 @@ export class AppEdit {
     );
   }
 
-  /** 옛 종류를 준 만들기의 시작 메뉴: 이름을 주면 그 이름들의 글 목록 메뉴, 아니면 종류의 기본. 페이지 앱 · 커뮤니티 앱은 없다 */
+  /** 옛 종류를 준 만들기의 시작 메뉴: 이름을 주면 그 이름들의 글 목록 메뉴, 아니면 종류의 기본. 페이지 앱은 이름을 준 것만, 커뮤니티 앱은 없다 */
   private starters(app: App, names: readonly string[] | null, now: Date): Menu[] {
-    if (app.kind === App.PAGE) return [];
+    if (app.kind === App.PAGE) return this.named(app, names, now);
     if (app.kind === App.COMMUNITY) {
       if (names !== null) app.assertHoldsMenus();
       return [];
