@@ -1,6 +1,7 @@
 ---
 name: moida-browse
 moida-where: runner
+moida-roles: browser
 description: 서버 브라우저로 일한다. 러너가 browse 작업을 맡기면 쓴다. 사이트 일은 로그인된 브라우저에서 등록한 사이트의 양식을 채우고, 마지막 버튼(제출 · 결제 · 게시) 앞에서 browser-stop.json을 남기고 끝낸다. 누르기는 결재 뒤 러너가 한다. 둘러보기는 로그인 없는 새 창으로 공개 사이트를 조사만 한다.
 ---
 

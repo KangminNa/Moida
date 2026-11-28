@@ -75,6 +75,7 @@ describe('PromptTemplates', () => {
       'result-inspect',
       'result-review',
       'setting-continue',
+      'skill-review',
     ])
       assert.doesNotThrow(() => t.fill(name, {}), name);
     assert.match(

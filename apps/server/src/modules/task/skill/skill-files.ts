@@ -1,5 +1,6 @@
 import { createHash } from 'node:crypto';
 import { RuleViolation } from '../../platform';
+import { AgentRoles } from '../agent/agent-roles';
 
 // 러너 스킬 한 판의 파일들 (SKILL.md와 references/*.md). 경로 규칙과 해시를 한 곳에 둔다:
 // 주인이 콘솔에서 판을 쌓을 때, 서버가 저장소 판을 읽을 때, 러너에게 실어 보낼 때, 실행을 기록할 때 같은 해시를 쓴다.
@@ -66,6 +67,21 @@ export class SkillFiles {
     return /^description: (.*)$/m.exec(head)?.[1]?.trim() ?? '';
   }
 
+  /**
+   * 이 스킬을 키우는 역할 (SKILL.md 앞부분의 moida-roles: agent-roles.json의 키를 쉼표로, 2026-11-28 역할마다 스킬을 키운다).
+   * 비어 있으면 모든 역할의 스킬
+   */
+  get roles(): readonly string[] {
+    return SkillFiles.rolesOf(
+      SkillFiles.FRONT.exec(this.files.get(SkillFiles.ENTRY) ?? '')?.[1] ?? '',
+    );
+  }
+
+  /** 파일 하나 (없으면 null) */
+  file(path: string): string | null {
+    return this.files.get(path) ?? null;
+  }
+
   /** 저장 · 응답의 모양 */
   toRecord(): Readonly<Record<string, string>> {
     return Object.fromEntries(this.files);
@@ -79,5 +95,18 @@ export class SkillFiles {
       throw new RuleViolation(`SKILL.md 앞부분의 name은 ${name}이어야 해요`);
     if (!SkillFiles.RUNNER.test(head))
       throw new RuleViolation('SKILL.md 앞부분에 moida-where: runner를 남겨 두어야 해요');
+    const unknown = SkillFiles.rolesOf(head).filter((r) => !AgentRoles.KEYS.includes(r));
+    if (unknown.length > 0)
+      throw new RuleViolation(
+        `moida-roles는 ${AgentRoles.KEYS.join(' · ')} 중에서 골라요: ${unknown.join(', ')}`,
+      );
+  }
+
+  private static rolesOf(head: string): string[] {
+    const line = /^moida-roles: (.*)$/m.exec(head)?.[1] ?? '';
+    return line
+      .split(',')
+      .map((r) => r.trim())
+      .filter((r) => r !== '');
   }
 }

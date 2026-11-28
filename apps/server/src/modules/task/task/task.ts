@@ -18,13 +18,8 @@ import { TASK_EVENT_KIND, type TaskWaitReason } from '../task.tables';
 import { CodeScope } from './code-scope';
 import { DelegatedView } from './delegated.view';
 import { DelegationPolicy } from './delegation.policy';
-import {
-  type JobSkillView,
-  JobStateView,
-  JobSubtaskResultView,
-  JobView,
-  ProgressView,
-} from './job.view';
+import { type JobSkillView, JobSubtaskResultView, JobView } from './job.view';
+import { JobStateView, ProgressView } from './job-state.view';
 import { LeadTalk } from './lead-talk.policy';
 import { MakeMaterials } from './make-materials';
 import { MakeOrder } from './make-order';

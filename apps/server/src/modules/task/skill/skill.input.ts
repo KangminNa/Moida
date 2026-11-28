@@ -58,3 +58,27 @@ export class ActivateSkillInput extends BaseRequest {
     });
   }
 }
+
+/** PUT api/runner-skills/:name/retired: 내리기 · 되살리기 { retired, version } (콘솔 줄이 없으면 version 0) */
+export class RetireSkillInput extends BaseRequest {
+  private static readonly VERSION_MAX = 2_147_483_647;
+
+  private constructor(
+    readonly name: string,
+    readonly retired: boolean,
+    readonly version: number,
+  ) {
+    super();
+  }
+
+  static from(name: string, raw: unknown): RetireSkillInput {
+    return BaseRequest.read(raw, (f) => {
+      if (!NAME.test(name)) f.reject('name', '스킬 이름이 틀려요');
+      return new RetireSkillInput(
+        name,
+        f.boolean('retired'),
+        f.integer('version', 0, RetireSkillInput.VERSION_MAX),
+      );
+    });
+  }
+}

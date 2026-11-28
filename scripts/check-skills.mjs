@@ -1,6 +1,7 @@
 // 스킬 · 지침 문서 검사 (2026-11-24, 규칙은 agnix의 스킬 · 지침 검사에서 골라 다시 씀). pnpm check가 돌린다.
 //
-//   1. skills/<이름>/SKILL.md의 앞부분: name은 폴더 이름과 같고, 칸은 name · description · moida-where만 (moida-where는 runner만)
+//   1. skills/<이름>/SKILL.md의 앞부분: name은 폴더 이름과 같고, 칸은 name · description · moida-where · moida-roles만 (moida-where는 runner만,
+//      moida-roles는 그 스킬로 키우는 역할: agent-roles.json의 키를 쉼표로, 2026-11-28 역할마다 스킬을 키운다)
 //   2. description은 1~1024자, `<` `>` 없음 (Codex에도 깔린다), 언제 쓰는지("쓴다")가 들어 있다 (지시문 틀 moida-runner는 빼고).
 //      모든 description을 합쳐 8000자 안 (AI 도구가 스킬 목록을 늘 싣는다)
 //   3. SKILL.md는 500줄까지 (Codex는 스킬 글 전체를 지시문에 싣는다: 길이가 곧 토큰)
@@ -20,7 +21,12 @@ const skillsDir = join(root, 'skills');
 const problems = [];
 const rel = (p) => relative(root, p);
 
-const KEYS = new Set(['name', 'description', 'moida-where']);
+const KEYS = new Set(['name', 'description', 'moida-where', 'moida-roles']);
+const ROLES = new Set(
+  Object.keys(
+    JSON.parse(readFileSync(join(root, 'apps/server/src/modules/task/agent-roles.json'), 'utf8')),
+  ),
+);
 const TEMPLATE_SKILLS = new Set(['moida-runner']);
 const OLD_WORDS = ['팀원', '팀장'];
 const SECRET = [/sk-ant-[A-Za-z0-9_-]{8}/, /ghp_[A-Za-z0-9]{20}/, /AKIA[0-9A-Z]{16}/];
@@ -71,6 +77,9 @@ for (const name of readdirSync(skillsDir).filter((n) =>
     if (!KEYS.has(key)) problems.push(`${rel(skillPath)}: 모르는 앞부분 칸 ${key}`);
   if (head['moida-where'] !== undefined && head['moida-where'] !== 'runner')
     problems.push(`${rel(skillPath)}: moida-where는 runner만 써요`);
+  for (const role of (head['moida-roles'] ?? '').split(',').map((r) => r.trim()))
+    if (role !== '' && !ROLES.has(role))
+      problems.push(`${rel(skillPath)}: moida-roles의 ${role}은(는) 역할 키가 아니에요`);
   const description = head.description ?? '';
   descriptions += description.length;
   if (description.length < 1 || description.length > 1024)
