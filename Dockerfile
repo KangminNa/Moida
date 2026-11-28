@@ -56,6 +56,8 @@ WORKDIR /app/apps/server
 COPY --from=server-build /deploy/node_modules /app/node_modules
 COPY plugins /app/plugins
 COPY skills /app/skills
+# 앱 코드 규칙 검사 (docs/스토어.md 15장): 서버 · 러너 · CLI가 함께 쓰는 한 파일. 올릴 때 서버가 읽는다
+COPY packages/app-rules /app/packages/app-rules
 # 앱 종류의 시작 코드 (스토어 1-6): 서버가 apps/server/starters를 읽는다 (서버는 /app/apps/server에서 돈다)
 COPY apps/server/starters /app/apps/server/starters
 COPY --from=server-build /repo/apps/server/dist /app
@@ -114,6 +116,8 @@ COPY apps/runner/package.json /app/apps/runner/package.json
 RUN npm install --omit=dev --no-package-lock --ignore-scripts --no-audit --no-fund \
  && npm cache clean --force
 COPY skills /app/skills
+# 앱 코드 규칙 검사: 만들기 일 끝에 러너가 읽는다 (서버와 같은 파일)
+COPY packages/app-rules /app/packages/app-rules
 COPY --from=runner-build /repo/apps/runner/dist /app/apps/runner/src
 USER node
 CMD ["node", "src/main.js"]

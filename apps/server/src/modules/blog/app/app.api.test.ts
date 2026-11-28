@@ -132,6 +132,8 @@ describe('앱 (/api/apps)', () => {
       members: false,
       community: false,
       theme: null,
+      // 모듈을 선언하지 않은 앱 (2026-11-28 앱 모듈): moida.js가 켜진 플러그인을 모두 붙인다
+      modules: null,
     });
     const listed = (ok(await api.get('/api/apps')).apps as Json[]).find((a) => a.slug === app.slug);
     assert.deepEqual(listed, seen);

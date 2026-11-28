@@ -159,6 +159,28 @@ describe('PluginManifest', () => {
       (e: Error) => e.message.includes('client.file') && e.message.includes('client.provides'),
     );
   });
+
+  test('app: 앱 모듈로서의 칸 (플러그인 API 0.17). 앱마다 설정 칸 · 하루 한도 · 사용량 경로(api의 GET)', () => {
+    const root = mkdtempSync(join(tmpdir(), 'moida-plugins-'));
+    const base = { version: '0.1.0', moida: '>=0.17' };
+    const read = (name: string, app: unknown) =>
+      PluginManifest.read(makePlugin(root, name, { ...base, name, app }));
+    const ok = read('test-app-a', {
+      settings: { from: { label: '보내는 이름' } },
+      limits: { perHour: 10 },
+    });
+    assert.deepEqual(ok.app, {
+      settings: [{ key: 'from', label: '보내는 이름', type: 'text', options: [], help: '' }],
+      limits: { perHour: 10 },
+      usage: null,
+    });
+    assert.equal(read('test-app-b', undefined).app, null);
+    // 사용량 경로는 목록 파일 api에 적은 GET이어야 한다 (email의 GET /apps/:app/usage)
+    assert.throws(
+      () => read('test-app-c', { limits: { perHour: -1 }, usage: 'GET /none' }),
+      (e: Error) => e.message.includes('app.limits') && e.message.includes('app.usage'),
+    );
+  });
 });
 
 describe('SecretBox', () => {

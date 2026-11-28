@@ -14,6 +14,7 @@ import { AppCodeTab } from './AppCodeTab';
 import { AppCommunityTab } from './AppCommunityTab';
 import { AppDataTab } from './AppDataTab';
 import { AppMenus } from './AppMenus';
+import { AppModulesTab } from './AppModulesTab';
 import { AppOverview } from './AppOverview';
 import { AppPosts } from './AppPosts';
 import { AppSettings } from './AppSettings';
@@ -28,6 +29,7 @@ export type AppTab =
   | 'posts'
   | 'code'
   | 'data'
+  | 'modules'
   | 'settings';
 
 const TAB_NAMES: Record<AppTab, string> = {
@@ -38,6 +40,7 @@ const TAB_NAMES: Record<AppTab, string> = {
   posts: '글',
   code: '코드',
   data: '데이터',
+  modules: '모듈',
   settings: '설정',
 };
 
@@ -52,9 +55,17 @@ const TABS: readonly AppTab[] = [
   'posts',
   'code',
   'data',
+  'modules',
   'settings',
 ];
-const COMMUNITY_TABS: readonly AppTab[] = ['overview', 'community', 'code', 'data', 'settings'];
+const COMMUNITY_TABS: readonly AppTab[] = [
+  'overview',
+  'community',
+  'code',
+  'data',
+  'modules',
+  'settings',
+];
 
 /** 이 앱에 보일 탭: 회원 탭은 회원을 받는 앱에만 (커뮤니티의 회원은 커뮤니티 탭 안에 있다, 스토어 12.3) */
 function tabsOf(app: AdminApp): readonly AppTab[] {
@@ -171,6 +182,7 @@ export function AppPanel({ id, tab: asked }: { id: string; tab: AppTab }) {
       )}
       {tab === 'code' && <AppCodeTab app={app} />}
       {tab === 'data' && <AppDataTab app={app} />}
+      {tab === 'modules' && <AppModulesTab app={app} />}
       {tab === 'settings' && <AppSettings app={app} onChanged={apps.reload} />}
     </>
   );

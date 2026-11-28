@@ -19,7 +19,8 @@ apps/runner/   러너. 서버에서 일을 빌려 AI CLI로 처리한다. MCP로
 apps/egress/   코드 러너 칸의 나가는 프록시. 허용 목록(egress/allow.txt)의 호스트로만 HTTPS 터널을 연다 (docs/코드작업.md)
 apps/extension/ 브라우저 확장 (Chrome MV3, 번들러 없음). 웹 AI 대화 모으기 · 페이지 보관 · 맡기기 · 결재 배지. OAuth scope=extension으로 연결하고 MCP로만 서버와 이야기한다
 db/            DB 이미지(Postgres 17 + pgvector + pg_bigm)와 SQL 마이그레이션(dbmate)
-packages/cli/  연결 명령 moida connect · status (스킬 넣기 + MCP 등록 + 로그인 + 소식 · 세션 저장 훅), 앱 올리기 moida app deploy. 배포 전에는 pnpm moida
+packages/cli/  연결 명령 moida connect · status (스킬 넣기 + MCP 등록 + 로그인 + 소식 · 세션 저장 훅), 앱 moida app new · check · deploy. 배포 전에는 pnpm moida
+packages/app-rules/  앱 코드 규칙 검사 한 파일 (서버 · 러너 · CLI가 함께 쓴다, 스토어 15장)
 plugins/       플러그인 (comments-giscus · sync-github · browser-tabs · code-github · map · email · messenger-telegram). 규칙은 plugins/CLAUDE.md, 객체설계 12장
 scripts/       모듈 경계 검사, 구조 검사, 규칙 검사(+ 예외 목록 ratchet.json), 묶음 생성기(templates/), 플러그인 화면 맞추기
 skills/        AI 도구와 러너의 스킬 (moida-save · moida-recall · moida-team, 러너 전용 moida-work(general 일) · moida-write · moida-tidy · moida-browse · moida-code · moida-make, 지시문 틀 moida-runner). 도구 입력 모양을 바꾸면 스킬도 함께 고친다
@@ -43,7 +44,9 @@ docs/          기획 문서 (기획서 · 서브 나 · 스토어 · 테이블 
 | `pnpm run owner reset-password` | 주인 비밀번호 다시 정하기 (표준 입력으로). 모든 로그인이 끝난다 |
 | `pnpm plugin …` | 플러그인 상태·켜기·끄기·설정·동작 (`plugins/CLAUDE.md`). 관리 화면 전까지 쓰는 길 |
 | `pnpm moida connect <블로그 주소>` | 이 컴퓨터의 Claude Code(`--tool codex`면 Codex)를 블로그에 연결 (스킬·검토자 넣기 · MCP 등록 · 브라우저 로그인 · 연결 확인). `pnpm moida status`로 상태 |
-| `pnpm moida app deploy <앱 주소> <폴더> [--site <블로그 주소>]` | 빌드한 폴더를 앱 코드의 새 버전으로 올린다 (처음에는 브라우저로 배포 기기 승인. 공개 앱은 콘솔에서 공개해야 보인다, 스토어 12.5) |
+| `pnpm moida app new <이름> [--use map,email] [--vite]` | 앱 코드 규칙대로 뼈대를 만든다 (`moida.json`의 모듈 · `design.md` 틀 · `tokens.css` · `moida.js` 쓰는 예, `--vite`면 Vite `base: './'`. 스토어 15장) |
+| `pnpm moida app check <폴더>` | 앱 코드 규칙 검사 (`packages/app-rules/app-check.cjs`, 서버 · 러너와 같은 검사. 오류는 꼭, 경고는 권장. Vite 앱은 `dist/`) |
+| `pnpm moida app deploy <앱 주소> <폴더> [--site <블로그 주소>]` | 검사한 뒤 빌드한 폴더를 앱 코드의 새 버전으로 올린다 (처음에는 브라우저로 배포 기기 승인. 공개 앱은 콘솔에서 공개해야 보인다, 스토어 12.5) |
 | `pnpm runner start` | 이 컴퓨터에서 러너 실행. 설정은 `apps/runner/.env` (`.env.example` 참고). 서버 러너는 compose에 함께 뜨고 스스로 연결한다 |
 | `pnpm run restore` | 표준 입력의 백업 zip을 빈 Moida에 복원. 기본은 미리 보기, `--apply`로 반영 (`docs/보관형식.md`) |
 | `pnpm run events failed` · `retry <번호\|--all>` | 8번 실패해 멈춘 이벤트 보기 · 다시 시도 (웹은 설정 › 일 › 처리 실패) |

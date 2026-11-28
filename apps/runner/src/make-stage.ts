@@ -3,6 +3,7 @@ import type { AgentUser, FolderEntry } from './agent-user';
 import type { AppCodeBase } from './app-code-base';
 import { AppCodeCheck, AppCodeEntry } from './app-code-check';
 import { AppManifestCheck } from './app-manifest-check';
+import { AppRulesCheck } from './app-rules-check';
 import { DesignCheck } from './design-check';
 import { DesignDocCheck } from './design-doc-check';
 import type { Job } from './job';
@@ -270,7 +271,9 @@ export class MakeStage implements SandboxStage {
               ? zip.text(e.name, MakeStage.MANIFEST_MAX)
               : e.name === DesignDocCheck.FILE
                 ? zip.text(e.name, DesignDocCheck.BYTES_MAX)
-                : null,
+                : AppRulesCheck.TEXT.test(e.name)
+                  ? zip.text(e.name, AppCodeCheck.HTML_BYTES_MAX)
+                  : null,
           ),
       ),
     );
@@ -284,9 +287,9 @@ export class MakeStage implements SandboxStage {
     const made: AppCodeEntry[] = [];
     for (const { name, size } of files) {
       const path = join(dir, name);
-      // CSS도 글로 읽는다: 디자인 기준 검사가 색 토큰 · 포커스 · 움직임을 본다
+      // CSS도 글로 읽는다: 디자인 기준 검사가 색 토큰 · 포커스 · 움직임을 본다. JS는 앱 코드 규칙이 본다
       const max =
-        AppCodeCheck.isHtml(name) || DesignCheck.isStyle(name)
+        AppCodeCheck.isHtml(name) || DesignCheck.isStyle(name) || AppRulesCheck.TEXT.test(name)
           ? AppCodeCheck.HTML_BYTES_MAX
           : AppManifestCheck.isManifest(name)
             ? MakeStage.MANIFEST_MAX

@@ -104,6 +104,11 @@ export class Work extends TableWriter {
     /** 코어의 읽기 (플러그인 API 0.13, uses의 lookup:<종류>) */
     private readonly lookups: LookupPort = () =>
       Promise.reject(new Error('코어의 읽기를 쓰려면 목록 파일의 uses에 lookup:<종류>를 적어요')),
+    /**
+     * 부른 앱 (플러그인 API 0.17, 2026-11-28 앱 모듈): 앱 도메인 · 공통 앱 도메인으로 온 요청이면 그 앱의 id
+     * (코어의 HostGate가 Host · x-moida-app으로 정한다, 공개 앱만). 기본 도메인 · MCP · 이벤트로 돈 일은 null
+     */
+    readonly appId: string | null = null,
   ) {
     super();
   }

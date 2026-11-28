@@ -1,5 +1,6 @@
 import type { AppCodeBase } from './app-code-base';
 import { AppManifestCheck } from './app-manifest-check';
+import { AppRulesCheck } from './app-rules-check';
 import { DesignCheck } from './design-check';
 import { DesignDocCheck } from './design-doc-check';
 import { MapCreditCheck } from './map-credit-check';
@@ -46,7 +47,11 @@ export class AppCodeCheck {
     const all = new Map<string, AppCodeEntry>();
     for (const f of base.files) all.set(f.name, new AppCodeEntry(f.name, f.size, f.text));
     for (const f of made) all.set(f.name, f);
-    const checks = [AppCodeCheck.bundle([...all.values()], made)];
+    const checks = [
+      AppCodeCheck.bundle([...all.values()], made),
+      // 앱 코드 규칙 (references/app-rules.md): 이번에 낸 파일만 따진다 (앞 버전의 파일을 다시 따지지 않는다)
+      AppRulesCheck.check([...all.values()], new Set(made.map((f) => f.name))),
+    ];
     // 디자인 기준 (references/design.md): 낸 HTML · CSS가 있을 때만
     const design = DesignCheck.check(made, [...all.values()]);
     if (design) checks.push(design);
@@ -78,7 +83,10 @@ export class AppCodeCheck {
     const kept = base.files
       .filter((f) => f.text === null && !inside.has(f.name))
       .map((f) => new AppCodeEntry(f.name, f.size, null));
-    const checks = [AppCodeCheck.bundle([...kept, ...entries], entries)];
+    const checks = [
+      AppCodeCheck.bundle([...kept, ...entries], entries),
+      AppRulesCheck.check([...kept, ...entries], null),
+    ];
     const doc = DesignDocCheck.check(entries, [
       ...base.files
         .map((f) => new AppCodeEntry(f.name, f.size, f.text))
@@ -89,9 +97,13 @@ export class AppCodeCheck {
     return checks;
   }
 
-  /** 일을 실패로 끝낼 검사(묶음)가 떨어졌는가 */
+  /** 일을 실패로 끝낼 검사(묶음 · 앱 코드 규칙)가 떨어졌는가 */
   static fatal(checks: readonly StageCheck[]): StageCheck | null {
-    return checks.find((c) => !c.ok && c.name === AppCodeCheck.BUNDLE) ?? null;
+    return (
+      checks.find(
+        (c) => !c.ok && (c.name === AppCodeCheck.BUNDLE || c.name === AppRulesCheck.NAME),
+      ) ?? null
+    );
   }
 
   private static bundle(all: readonly AppCodeEntry[], made: readonly AppCodeEntry[]): StageCheck {

@@ -109,6 +109,20 @@ export class StaleVersion extends Conflict {
 export class RuleViolation extends DomainError {
   readonly code = 'rule_violation';
   readonly status = 422;
+
+  /** problems: 어긋난 곳 목록 (앱 코드 규칙처럼 한 번에 여럿을 알릴 때). 비면 응답에 싣지 않는다 */
+  constructor(
+    message: string,
+    readonly problems: readonly string[] = [],
+  ) {
+    super(message);
+  }
+
+  override toJSON(): object {
+    return this.problems.length === 0
+      ? super.toJSON()
+      : { ...super.toJSON(), problems: this.problems };
+  }
 }
 
 /** ⑥ 저장: DB가 시간 제한에 걸림 (잠금 대기 · 긴 쿼리, Database.LIMITS). 잠시 뒤 다시 하면 된다 */

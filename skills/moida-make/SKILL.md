@@ -30,7 +30,9 @@ description: 코드 러너 칸에서 발표 · 표 · 문서 · 도표 · 영상
 - 정해진 이름의 토큰(색 · 간격 · 글자 · 모서리)을 채우고 체크리스트를 지킨다. 색 · 크기를 화면 코드에 직접 적지 않는다.
 - 참고하되 베끼지 않는다: 로고 · 상표 · 문구 · 사진 · 그림 · 코드는 가져오지 않는다.
 
-앱 코드는 러너가 "디자인 기준" 검사(디자인 문서 · 대비 · viewport · lang · 포커스 · 작은 글자 · alt · 움직임)로 본다.
+앱 코드는 러너가 "디자인 기준" 검사(디자인 문서 · 대비 · viewport · lang · 포커스 · 작은 글자 · alt · 움직임)와 "앱 코드 규칙" 검사([references/app-rules.md](references/app-rules.md))로 본다.
+
+**앱 코드의 순서: 디자인 조사 → 규칙대로 만들기 → 검사 → 비교.** 러너 검사가 알려 준 오류는 모두 고친다 (남으면 새 버전이 되지 않는다). 지도 · 메일 구독은 `moida.json`의 `modules`로 붙인다.
 
 **참고 화면과 비교한다.** 참고는 `.moida/refs/`에 메모한다. 러너가 찍은 결과 화면(`.moida/shots/`)을 다음 실행에서 참고와 비교해 적고(앱은 `design.md`의 `## 비교`, 그 밖은 `.moida/compare.md`: 가져온 것 · 다른 점 · 고친 것) 고친다.
 
@@ -53,6 +55,7 @@ description: 코드 러너 칸에서 발표 · 표 · 문서 · 도표 · 영상
 | 받은 영상 편집 (자르기 · 무음 빼기 · 세로로 · 자막 · 소리) | ffmpeg · ffprobe | [references/video.md](references/video.md)의 "받은 영상 편집" |
 | 웹 페이지 (index.html) | 손으로 쓰는 HTML · CSS · JS | [references/page.md](references/page.md) |
 | 앱 코드 (스토어의 앱 화면) | 정적 앱: HTML · CSS · JS (화면은 앱 JS가 데이터로 그린다) | [references/app-code.md](references/app-code.md) |
+| 앱 코드 규칙 · 검사 (모든 앱) | 폴더 · 토큰 · 상대 주소 · moida.js · Vite | [references/app-rules.md](references/app-rules.md) |
 | 앱에서 쓰는 Moida 기능 (부품 · 함수) | moida.js의 태그 · `moida.*` | [references/library.md](references/library.md) |
 | 화면의 디자인 (웹 페이지 · 앱 화면 모두) | 디자인 문서 + 토큰 + 체크리스트 | [references/design.md](references/design.md) |
 | 새 앱의 디자인 조사 | 웹 검색 · `browser_read` 화면 그림 · `design.md` | [references/design-research.md](references/design-research.md) |

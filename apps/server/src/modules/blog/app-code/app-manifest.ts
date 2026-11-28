@@ -10,6 +10,9 @@ export interface AppTableSpec {
   write: string;
 }
 
+/** 모듈 설정의 값 하나 (moida.json의 modules.<플러그인>.<칸>) */
+export type AppModuleValue = string | number | boolean;
+
 /** 고정 화면에 입히는 테마 (moida.json의 theme): 색은 #rrggbb, 로고는 묶음의 파일 이름 */
 export interface AppThemeSpec {
   accent: string | null;
@@ -19,7 +22,8 @@ export interface AppThemeSpec {
 }
 
 // 앱의 선언서 moida.json (스토어 9.2 · 9.13 · 12.1). 앱이 Moida에게 바라는 것을 적는 한 장이다:
-// 그리는 법(render) · 바깥 주소(hosts) · 회원(members) · 회원 글(community) · 브라우저 권한(permissions) · 고정 화면의 테마(theme) · 표(tables).
+// 그리는 법(render) · 바깥 주소(hosts) · 회원(members) · 회원 글(community) · 브라우저 권한(permissions) · 고정 화면의 테마(theme) · 표(tables)
+// · 붙일 모듈(modules: 플러그인 이름 → 앱마다 설정, 2026-11-28 docs/스토어.md 15장).
 // 회원 글 · 댓글 · 신고(community 모듈의 글)는 앱 종류가 아니라 이 선언으로 받는다 (2026-11-28): "community": true는 "members": true와 함께.
 // 앱 코드는 SQL · 서버 코드를 갖지 않는다: 표는 여기 적은 선언으로만 생기고 community가 맞춘다 (12.4).
 // 버전을 쌓을 때 모양을 검사하고, 보이는 버전의 것은 정리한 모양(toJSON)으로 blog.apps.code_manifest에 둔다.
@@ -29,6 +33,7 @@ export class AppManifest {
   static readonly CONTRACT = 1;
   static readonly HOSTS_MAX = 10;
   static readonly TABLES_MAX = 20;
+  static readonly MODULES_MAX = 20;
   static readonly COLUMNS_MAX = 30;
   static readonly STATIC: AppCodeRender = 'static';
   /** 없앤 그리는 법 (템플릿 앱): 새 버전에서는 거절한다 */
@@ -43,13 +48,16 @@ export class AppManifest {
   static readonly BUILT_IN: readonly string[] = ['id', 'owner', 'created_at', 'updated_at'];
   /** 표 · 칸 이름: SQL의 이름이 된다. 영문 소문자로 시작하는 소문자 · 숫자 · _ 40자까지 */
   private static readonly NAME = /^[a-z][a-z0-9_]{0,39}$/;
+  /** 모듈 이름 = 플러그인 이름 (PluginManifest.NAME과 같은 모양), 설정 칸 이름 */
+  private static readonly MODULE = /^[a-z][a-z0-9-]{1,39}$/;
+  private static readonly SETTING = /^[a-zA-Z][a-zA-Z0-9]{0,39}$/;
   private static readonly COLOR = /^#[0-9a-f]{6}$/i;
   private static readonly LOGO = /^(?!\.)[^/\\\p{Cc}]{1,120}$/u;
   /** 정확한 호스트 이름만: 소문자 글자 · 숫자 · 하이픈 마디 둘 이상, 와일드카드 · IP · 포트 없음 */
   private static readonly HOST =
     /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
   /** moida.json이 없는 묶음: 정적 앱, 바깥 주소 · 회원 · 표 없음 */
-  static readonly NONE = new AppManifest([], AppManifest.STATIC, false, false, [], null, {});
+  static readonly NONE = new AppManifest([], AppManifest.STATIC, false, false, [], null, {}, null);
 
   private constructor(
     readonly hosts: readonly string[],
@@ -60,6 +68,11 @@ export class AppManifest {
     readonly permissions: readonly string[],
     readonly theme: Readonly<AppThemeSpec> | null,
     readonly tables: Readonly<Record<string, AppTableSpec>>,
+    /**
+     * 붙일 모듈 (moida.json의 modules): 플러그인 이름 → 앱마다 설정. moida.js에는 적은 것 가운데 켜진 플러그인만 붙는다.
+     * 칸이 없으면 null: 그 전에 만든 앱이라 켜진 플러그인을 모두 붙인다 (옛 앱이 깨지지 않게)
+     */
+    readonly modules: Readonly<Record<string, Readonly<Record<string, AppModuleValue>>>> | null,
   ) {}
 
   /** moida.json의 글에서. 모양이 틀리면 RuleViolation */
@@ -98,6 +111,7 @@ export class AppManifest {
       AppManifest.permissionsOf(raw.permissions ?? []),
       AppManifest.themeOf(raw.theme),
       AppManifest.tablesOf(raw.tables ?? {}),
+      raw.modules === undefined ? null : AppManifest.modulesOf(raw.modules),
     );
   }
 
@@ -198,6 +212,10 @@ export class AppManifest {
           { columns: { ...t.columns }, read: t.read, write: t.write },
         ]),
       ),
+      modules:
+        this.modules === null
+          ? null
+          : Object.fromEntries(Object.entries(this.modules).map(([n, v]) => [n, { ...v }])),
     };
   }
 
@@ -259,6 +277,32 @@ export class AppManifest {
       text: color('text'),
       logo: logo as string | null,
     };
+  }
+
+  /** modules: 플러그인 이름 → 설정 객체 (칸 20개 · 값은 글자(500자) · 수 · 참거짓). 20개까지 */
+  private static modulesOf(raw: unknown): Record<string, Record<string, AppModuleValue>> {
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw))
+      throw new RuleViolation('모듈(modules)은 플러그인 이름 → 설정 객체로 적어요');
+    const entries = Object.entries(raw as Record<string, unknown>);
+    if (entries.length > AppManifest.MODULES_MAX)
+      throw new RuleViolation(`모듈은 ${AppManifest.MODULES_MAX}개까지예요`);
+    const modules: Record<string, Record<string, AppModuleValue>> = {};
+    for (const [name, value] of entries) {
+      const settings = value ?? {};
+      if (!AppManifest.MODULE.test(name) || typeof settings !== 'object' || Array.isArray(settings))
+        throw new RuleViolation(`모듈 ${name}: 이름은 플러그인 이름, 값은 설정 객체예요`);
+      const pairs = Object.entries(settings as Record<string, unknown>);
+      const fits = (v: unknown) =>
+        typeof v === 'number' ||
+        typeof v === 'boolean' ||
+        (typeof v === 'string' && v.length <= 500);
+      if (pairs.length > 20 || !pairs.every(([k, v]) => AppManifest.SETTING.test(k) && fits(v)))
+        throw new RuleViolation(
+          `모듈 ${name}의 설정은 칸 20개까지, 값은 글자(500자) · 수 · 참거짓이에요`,
+        );
+      modules[name] = Object.fromEntries(pairs) as Record<string, AppModuleValue>;
+    }
+    return modules;
   }
 
   private static tablesOf(raw: unknown): Record<string, AppTableSpec> {

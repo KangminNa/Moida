@@ -82,6 +82,14 @@ export const LIBRARY: readonly LibraryEntry[] = [
     types: 'readonly map: MoidaMap;',
   },
   {
+    name: 'moida.mail',
+    group: 'moida',
+    plugin: 'email',
+    use: 'await moida.mail.subscribe(form.email.value) // 확인 메일을 보냈어요',
+    does: '앱 소식 메일 구독 (모듈 mail): 확인 메일의 링크를 눌러야 구독된다. 보내기는 관리자가 콘솔에서 한다',
+    types: 'readonly mail: { subscribe(address: string): Promise<unknown> };',
+  },
+  {
     name: '<moida-place-list>',
     group: 'component',
     plugin: 'map',

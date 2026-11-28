@@ -1,12 +1,13 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Database } from '../base/database';
+import { type PluginApp, PluginAppSide, type PluginClient } from './plugin-app';
 
 // 플러그인 목록 파일(moida-plugin.json). 플러그인이 무엇을 쓰는지 여기에 적힌 것만 허락된다.
 // 서버를 시작할 때 들어 있는 플러그인을 모두 읽고 검사한다. 틀리면 시작하지 않는다.
 
 /** 플러그인이 지원하는 Moida 플러그인 API 버전 */
-const MOIDA_PLUGIN_API = '0.16';
+const MOIDA_PLUGIN_API = '0.17';
 
 /** 웹 화면 자리. 늘릴 때는 웹의 <Slot>과 문서를 함께 고친다 */
 const WEB_SLOTS: readonly string[] = ['post.after', 'store.after'];
@@ -72,15 +73,6 @@ export interface PackageMenu {
   readonly page: string;
 }
 
-/**
- * 앱 라이브러리에 더하는 것 (목록 파일 client, 2026-11-28): 앱 코드의 moida.js에 붙는 브라우저 스크립트(file, client/ 안, 없어도 된다)와
- * 그것이 주는 이름(provides: moida.<모듈> · <moida-부품>). 켜진 플러그인의 것만 moida.js에 붙고 앱 코드 일의 "쓸 수 있는 라이브러리"에 적힌다
- */
-export interface PluginClient {
-  readonly file: string | null;
-  readonly provides: readonly string[];
-}
-
 /** 설정 항목 하나. 설치 마법사·관리 화면의 칸이 이것으로 만들어진다 */
 export class PluginSettingSpec {
   constructor(
@@ -139,6 +131,8 @@ export class PluginManifest {
     readonly guideSetup: readonly string[] = [],
     /** 앱 라이브러리에 더하는 것 (목록 파일 client). 없으면 null */
     readonly client: PluginClient | null = null,
+    /** 앱 모듈로서의 칸 (목록 파일 app, 플러그인 API 0.17). 없으면 null */
+    readonly app: PluginApp | null = null,
   ) {}
 
   /** guide의 목록 하나: 글자만, 한 줄 300자 · 12줄까지 (넘으면 목록 파일 문제) */
@@ -335,7 +329,8 @@ export class PluginManifest {
     const guideDoes = PluginManifest.lines(guide.does, 'does', problems);
     const guideSetup = PluginManifest.lines(guide.setup, 'setup', problems);
 
-    const client = PluginManifest.clientOf(raw.client, dir, problems);
+    const client = PluginAppSide.clientOf(raw.client, dir, problems);
+    const app = PluginAppSide.appOf(raw.app, api, problems);
 
     if (problems.length > 0) {
       throw new Error(`플러그인 ${name || dir} 목록 파일 문제:\n- ${problems.join('\n- ')}`);
@@ -356,24 +351,8 @@ export class PluginManifest {
       guideDoes,
       guideSetup,
       client,
+      app,
     );
-  }
-
-  /** 목록 파일 client: file은 client/ 안의 .js, provides는 moida.<이름> · <moida-이름>의 목록 (1~20개) */
-  private static clientOf(raw: unknown, dir: string, problems: string[]): PluginClient | null {
-    if (raw === undefined) return null;
-    const c = (raw ?? {}) as Record<string, unknown>;
-    const file = typeof c.file === 'string' ? c.file : null;
-    if (
-      c.file !== undefined &&
-      (!file?.startsWith('client/') || !file.endsWith('.js') || !existsSync(join(dir, file)))
-    )
-      problems.push(`client.file이 client/ 안의 .js가 아니에요: ${String(c.file)}`);
-    const provides = Array.isArray(c.provides) ? c.provides.map(String) : [];
-    const name = /^(moida\.[a-z][a-zA-Z0-9.]*|<moida-[a-z][a-z0-9-]*>)$/;
-    if (provides.length === 0 || provides.length > 20 || !provides.every((p) => name.test(p)))
-      problems.push('client.provides는 moida.<이름> · <moida-이름> 1~20개예요');
-    return { file, provides };
   }
 
   /** 지금은 ">=0.1" 형태만 받는다 */

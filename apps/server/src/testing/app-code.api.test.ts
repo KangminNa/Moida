@@ -510,6 +510,23 @@ describe('앱 코드 (/api/apps/:id/code)', () => {
       201,
     );
     assert.equal(wrapped.latest, 1);
+    // 앱 코드 규칙 (스토어 15장, packages/app-rules/app-check.cjs): 오류는 422와 어긋난 곳 목록, 경고는 막지 않는다
+    const ruled = await upload(
+      app,
+      zipOf({
+        'index.html': '<img src="/logo.png"><script src="https://cdn.example.com/a.js"></script>',
+        'app.js': "fetch('/api/posts')",
+      }),
+    );
+    assert.equal(ruled.status, 422, ruled.text);
+    const body = ruled.json() as { code: string; problems: string[] };
+    assert.equal(body.code, 'rule_violation');
+    assert.deepEqual(
+      body.problems.map((p) => /\[([\w-]+)\]$/.exec(p)?.[1]),
+      ['relative', 'host', 'server-api'],
+    );
+    const warned = ok(await upload(app, zipOf({ 'index.html': '<img src="logo.png">' })), 201);
+    assert.equal(warned.latest, 2);
   });
 
   test('관리자만: 방문자 · write 기기는 읽지도 올리지도 공개하지도 못한다', async () => {
