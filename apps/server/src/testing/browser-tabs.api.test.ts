@@ -1360,12 +1360,14 @@ describe('브라우저 일의 위임', () => {
     assert.equal(after.ok, true, JSON.stringify(after.body));
   });
 
-  test('일꾼은 브라우저 일을 맡기지 못한다: 맡기기는 대표만 (forbidden)', async () => {
-    const { run, member, site } = await jobOf(await newAgent('맡기려는 일꾼'));
-    const refused = await tool(run, 'delegate_task', { subtasks: [subtask(member, site)] });
-    assert.equal(refused.ok, false, JSON.stringify(refused.body));
-    assert.equal(refused.body.code, 'forbidden');
-    assert.match(String(refused.body.message), /대표만 일꾼에게 맡길 수 있어요/);
+  test('일꾼도 다른 일꾼에게 브라우저 일을 맡긴다 (2026-11-28), 자기 자신에게는 못 맡긴다', async () => {
+    const worker = await newAgent('맡기려는 일꾼');
+    const { run, member, site } = await jobOf(worker);
+    const handed = await tool(run, 'delegate_task', { subtasks: [subtask(member, site)] });
+    assert.equal(handed.ok, true, JSON.stringify(handed.body));
+    const { run: again, site: other } = await jobOf(worker);
+    const self = await tool(again, 'delegate_task', { subtasks: [subtask(worker, other)] });
+    assert.equal(self.ok, false, JSON.stringify(self.body));
   });
 });
 
