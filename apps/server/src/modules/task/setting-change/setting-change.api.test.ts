@@ -316,7 +316,7 @@ describe('설정 바꾸기: 읽기와 제안', () => {
   });
 });
 
-describe('설정 바꾸기: 목록과 목표 (D)', () => {
+describe('설정 바꾸기: 목록 (D)', () => {
   test('kind 없이 읽으면 바꿀 수 있는 설정의 목록 (모듈이 등록한 것)', async () => {
     const { token } = await partner();
     const { kinds } = await call(token, 'get_settings');
@@ -324,7 +324,6 @@ describe('설정 바꾸기: 목록과 목표 (D)', () => {
     for (const kind of [
       'team',
       'schedules',
-      'goals',
       'menus',
       'site',
       'notices',
@@ -333,64 +332,7 @@ describe('설정 바꾸기: 목록과 목표 (D)', () => {
       'plugins',
     ])
       assert.ok(lists.includes(kind), kind);
-    const goal = (kinds as Json[]).find((k) => k.kind === 'goals') as Json;
-    assert.deepEqual([goal.setting, goal.target], ['goal', 'id']);
-  });
-
-  test('목표 만들기 · 끝내기 제안은 승인 뒤에 적용된다. 상위 목표는 만들 때만', async () => {
-    const { token } = await partner();
-    const title = `분기 목표 ${randomUUID().slice(0, 6)}`;
-    const made = await call(token, 'propose_setting', {
-      request_id: randomUUID(),
-      setting: 'goal',
-      op: 'create',
-      fields: { title, description: '이번 분기' },
-      note: '목표를 세워요',
-    });
-    assert.deepEqual(
-      (made.changes as Json[]).map((c) => c.field),
-      ['title', 'description'],
-    );
-    assert.equal(
-      (ok(await api.get('/api/goals', owner)).goals as Json[]).some((g) => g.title === title),
-      false,
-      '승인 전에는 없다',
-    );
-    await decide(made.approval_id);
-    // 승인으로 앞 작업은 끝났다: 다음 제안은 새 대화 상대의 일에서
-    const { token: next } = await partner();
-    const { goals } = await call(next, 'get_settings', { kind: 'goals' });
-    const goal = (goals as Json[]).find((g) => g.title === title) as Json;
-    assert.equal(goal.status, 'active');
-
-    const moved = await tool(next, 'propose_setting', {
-      request_id: randomUUID(),
-      setting: 'goal',
-      op: 'edit',
-      target_id: goal.id,
-      version: goal.version,
-      fields: { parent_id: randomUUID() },
-      note: '옮겨요',
-    });
-    assert.equal(moved.body.code, 'rule_violation');
-    const done = await call(next, 'propose_setting', {
-      request_id: randomUUID(),
-      setting: 'goal',
-      op: 'edit',
-      target_id: goal.id,
-      version: goal.version,
-      fields: { status: 'done' },
-      note: '끝났어요',
-    });
-    assert.deepEqual(
-      (done.changes as Json[]).map((c) => [c.field, c.before, c.after]),
-      [['status', 'active', 'done']],
-    );
-    await decide(done.approval_id);
-    const after = (ok(await api.get('/api/goals', owner)).goals as Json[]).find(
-      (g) => g.id === goal.id,
-    ) as Json;
-    assert.equal(after.status, 'done');
+    assert.ok(!lists.includes('goals'), '목표는 없앴다 (2026-11-28)');
   });
 });
 

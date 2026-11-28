@@ -12,14 +12,13 @@ import {
 } from '../../platform';
 import { Approval } from '../approval/approval';
 import { approvals, taskRuns, tasks } from '../task.schema';
-import type { GoalRow, OutputRow, TaskEventRow, TaskRow, TaskRunRow } from '../task.tables';
+import type { OutputRow, TaskEventRow, TaskRow, TaskRunRow } from '../task.tables';
 import { RunLineage } from './run-lineage.policy';
 import { Task } from './task';
 import type { ListTasksInput, TaskIdInput } from './task.input';
 import {
   TaskDetailView,
   TaskEventView,
-  TaskGoalView,
   TaskOutputView,
   TaskPageView,
   TaskRunView,
@@ -86,7 +85,6 @@ export class TaskQuery extends BaseQuery {
       WHERE t.space_id = ${actor.spaceId}
         AND t.deleted_at IS ${req.trash ? this.sql`NOT NULL` : this.sql`NULL`}
         ${req.status === null ? this.sql`` : this.sql`AND t.status = ${req.status}`}
-        ${req.goalId === null ? this.sql`` : this.sql`AND t.goal_id = ${req.goalId}`}
         ${req.cursor === null ? this.sql`` : this.sql`AND t.id < ${req.cursor}`}
       ORDER BY t.id DESC
       LIMIT ${TaskQuery.PAGE + 1}`;
@@ -105,7 +103,6 @@ export class TaskQuery extends BaseQuery {
       SELECT * FROM (
         SELECT * FROM task.task_events WHERE task_id = ${req.id} ORDER BY id DESC LIMIT ${TaskQuery.EVENTS}
       ) e ORDER BY id`;
-    const goals = row.goal_id === null ? [] : await this.goalChain(row.goal_id);
     const children = await this.rows(tasks, { parent_id: req.id }, { order: ['id'] });
     const runs = await this.rows(taskRuns, { task_id: req.id }, { order: ['seq'] });
     const made = await this.sql<(OutputRow & { run_seq: number })[]>`
@@ -115,7 +112,6 @@ export class TaskQuery extends BaseQuery {
       row,
       TaskSignin.shownOf(row.kind, row.payload),
       events.map((e) => new TaskEventView(e)),
-      goals,
       children.map((c) => new TaskView(c)),
       runs.map((r) => new TaskRunView(r)),
       made.map((o) => new TaskOutputView(o, o.run_seq)),
@@ -297,19 +293,6 @@ export class TaskQuery extends BaseQuery {
     );
     if (!run) throw new RuleViolation('이 러너의 실행 기록이 없는 작업이에요');
     return run;
-  }
-
-  /** 회사 목표부터 이 목표까지. 목표의 부모는 바뀌지 않는다 */
-  private async goalChain(goalId: string): Promise<readonly TaskGoalView[]> {
-    const rows = await this.sql<Pick<GoalRow, 'id' | 'title' | 'status'>[]>`
-      WITH RECURSIVE up AS (
-        SELECT id, parent_id, title, status, 0 AS step FROM task.goals WHERE id = ${goalId}
-        UNION ALL
-        SELECT g.id, g.parent_id, g.title, g.status, up.step + 1 FROM task.goals g
-        JOIN up ON g.id = up.parent_id
-      )
-      SELECT * FROM up ORDER BY step DESC`;
-    return rows.map((r) => new TaskGoalView(r));
   }
 
   /**

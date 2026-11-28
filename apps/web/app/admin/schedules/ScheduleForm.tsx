@@ -1,8 +1,6 @@
 'use client';
 
 import { type FormEvent, useId, useRef, useState } from 'react';
-import { flatTree } from '../../_task/labels';
-import { useGoals } from '../../_task/live';
 import type { Agent, Schedule } from '../../_task/types';
 import { type Period, PeriodFields, periodBody, periodOf, runsPerDay } from './PeriodFields';
 import { type Recipe, RecipeFields, recipeOf, TriggerFields } from './RecipeFields';
@@ -33,7 +31,6 @@ export type ScheduleBody = {
   runAt?: string;
   timeZone: string;
   instruction: string;
-  goalId: string | null;
   /** 레시피 (2차 5단계): 어디로 · 페이지 · 받을 것 · 지킬 것 · 계기 · 앞 레시피 */
   destination: string;
   pageId: string | null;
@@ -82,13 +79,11 @@ export function ScheduleForm({
   onClose: () => void;
 }) {
   const id = useId();
-  const goals = useGoals();
   const [title, setTitle] = useState(schedule?.title ?? '정기 확인');
   const [agentId, setAgentId] = useState(schedule?.agentId ?? presetAgent ?? '');
   const [enabled, setEnabled] = useState(schedule?.enabled ?? true);
   const [period, setPeriod] = useState<Period>(presetPeriod ?? periodOf(schedule));
   const [timeZone, setTimeZone] = useState(schedule?.timeZone ?? browserZone());
-  const [goalId, setGoalId] = useState(schedule?.goalId ?? '');
   const [recipe, setRecipe] = useState<Recipe>(recipeOf(schedule));
   const [instruction, setInstruction] = useState(schedule?.instruction ?? '');
   const [dailyMax, setDailyMax] = useState(schedule?.dailyMax ?? 3);
@@ -96,9 +91,6 @@ export function ScheduleForm({
   const perDay = runsPerDay(period);
   // 만들기: 같은 내용을 다시 보내면 같은 requestId (응답을 놓쳐 다시 눌러도 스케줄은 하나)
   const requestId = useRef<string | null>(null);
-  const goalRows = flatTree(goals.data?.goals ?? [], (g) => g.parentId).filter(
-    ({ item }) => item.status === 'active' || item.id === goalId,
-  );
 
   function edit(apply: () => void) {
     requestId.current = null;
@@ -115,7 +107,6 @@ export function ScheduleForm({
       ...periodBody(period),
       timeZone: timeZone.trim(),
       instruction: instruction.trim(),
-      goalId: goalId || null,
       destination: recipe.destination,
       pageId: recipe.pageId || null,
       deliver: recipe.deliver || null,
@@ -214,24 +205,6 @@ export function ScheduleForm({
         />
         <small>IANA 이름 (예: Asia/Seoul)</small>
       </div>
-      {goalRows.length > 0 && (
-        <div className="field">
-          <label htmlFor={`${id}-goal`}>목표</label>
-          <select
-            id={`${id}-goal`}
-            className="input"
-            value={goalId}
-            onChange={(e) => edit(() => setGoalId(e.target.value))}
-          >
-            <option value="">없음</option>
-            {goalRows.map(({ item, depth }) => (
-              <option key={item.id} value={item.id}>
-                {`${'  '.repeat(depth)}${item.title}`}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
       <div className="field">
         <label htmlFor={`${id}-text`}>지시</label>
         <textarea

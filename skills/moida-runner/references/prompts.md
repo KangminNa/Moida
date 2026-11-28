@@ -1,7 +1,7 @@
 # 지시문 틀
 
 AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도 자기가 만드는 지시(read-url-note · read-url-shell)를 채운다. 표시 줄부터 다음 표시 줄 전까지가 틀 하나이고, 이 설명은 첫 표시 앞이라 쓰지 않는다.
-문법은 SKILL.md의 "고칠 때". 지시문은 대개 (resumed) · intro · task · (deliver) · (chat) · (target) · (goal) · (revision) · (subtasks) · (site) · (단락들) · (team) · (skill) · work · (tools) · (refs) · (memos) · (memo) 순이다.
+문법은 SKILL.md의 "고칠 때". 지시문은 대개 (resumed) · intro · task · (deliver) · (chat) · (target) · (revision) · (subtasks) · (site) · (단락들) · (team) · (skill) · work · (tools) · (refs) · (memos) · (memo) 순이다.
 
 <!-- intro -->
 당신은 Moida의 에이전트 "{{agent}}"입니다.
@@ -61,11 +61,6 @@ AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도
 <!-- target -->
 # 대상
 {{kind}} {{id}}{{#version}}, 판 {{version}}{{/version}}
-
-<!-- goal -->
-# 목표
-{{chain}}
-이 일은 위 목표를 위한 것입니다.
 
 <!-- revision -->
 # 주인이 고쳐 달라고 한 말

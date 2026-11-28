@@ -1,5 +1,4 @@
 import { BaseEntity, RuleViolation, TableEntity, type Unchecked, ValueList } from '../../platform';
-import type { Goal } from '../goal/goal';
 import { Task } from '../task/task';
 import {
   SCHEDULE_DESTINATION,
@@ -103,10 +102,6 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
     return this.row.agent_id;
   }
 
-  get goalId(): string | null {
-    return this.row.goal_id;
-  }
-
   get title(): string {
     return this.row.title;
   }
@@ -153,7 +148,6 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
       run_at: runAt = null,
       time_zone: timeZone = '',
       instruction = '',
-      goal_id: goalId = null,
       page_id: pageId = null,
       destination = pageId === null ? Schedule.TASK : Schedule.PAGE,
       deliver = null,
@@ -211,7 +205,6 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
     this.put('run_at', once ? runAt : null);
     this.put('time_zone', timeZone);
     this.put('instruction', instruction);
-    this.put('goal_id', goalId);
     // 회차를 쌓는 대화는 대화로 보내는 동안 그대로 둔다 (O-4: 상대는 늘 대표, 받을 것은 회차마다 싣는다).
     // 대화가 아닌 곳으로 보내게 바뀌면 놓는다 (다시 대화로 보내면 다음 차례에 새 대화를 연다)
     if (recipe.destination !== Schedule.CHAT) this.put('chat_id', null);
@@ -295,10 +288,10 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
   }
 
   /**
-   * 이 시각에 만드는 작업. 목표가 닫혔으면 목표 없이. 담당이 없으면 빌릴 때 자동 배정.
+   * 이 시각에 만드는 작업. 담당이 없으면 빌릴 때 자동 배정.
    * 페이지를 가리키면 그 페이지의 새 판을 만드는 만들기 일 (make 권한이 있는 에이전트가 맡는다)
    */
-  wake(slot: Date, goal: Goal | null, instruction: string, now: Date): Task {
+  wake(slot: Date, instruction: string, now: Date): Task {
     const pageId = this.row.page_id;
     const schedule = { id: this.id, at: slot.toISOString() };
     return Task.open(
@@ -310,7 +303,6 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
         title: this.titleFor(slot),
         instruction,
         payload: pageId ? { schedule, page: { pageId } } : { schedule },
-        goal_id: goal?.active ? goal.id : null,
       },
       now,
     );

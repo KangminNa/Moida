@@ -219,7 +219,6 @@ export class DelegationPolicy {
           : {}),
       },
       priority: parent.priority,
-      goal_id: parent.goal_id,
       parent_id: parent.id,
       depth: parent.depth + 1,
     };

@@ -14,7 +14,6 @@ import {
 } from '../../platform';
 import { AgentRepository } from '../agent/agent.repository';
 import { ApprovalRepository } from '../approval/approval.repository';
-import { GoalRepository } from '../goal/goal.repository';
 import { OutputQuery } from '../output/output.query';
 import { RunnerRepository } from '../runner/runner.repository';
 import { SkillQuery } from '../skill/skill.query';
@@ -277,10 +276,8 @@ export class TaskService extends BaseService {
       materials.assertLive(await this.outputs.liveIds(actor, spaceId, materials.outputs));
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);
-      const { agent_id: agentId = null, goal_id: goalId = null } = req.fields;
+      const { agent_id: agentId = null } = req.fields;
       if (agentId !== null) await new AgentRepository(tx).load(spaceId, agentId);
-      // 목표는 진행 중이어야 한다. 잠그지 않는다: 그사이 끝나도 이어진 작업은 그대로 가는 것과 같다
-      if (goalId !== null) (await new GoalRepository(tx).load(spaceId, goalId)).assertActive();
       return (await tasks.insertOnce(task)) ? task : tasks.findByRequest(spaceId, req.requestId);
     });
   }

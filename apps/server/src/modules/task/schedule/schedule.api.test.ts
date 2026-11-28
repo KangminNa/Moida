@@ -156,27 +156,11 @@ describe('스케줄 (/api/schedules)', () => {
     assert.equal((await create({ ...DAILY, mode: 'hourly' })).status, 422);
     assert.equal((await create({ ...DAILY, instruction: '' })).status, 422, '담당도 지시도 없음');
     assert.equal((await create({ ...DAILY, agentId: randomUUID() })).status, 404);
-
-    const goal = ok(
-      await api.request('POST', '/api/goals', owner, { requestId: randomUUID(), title: '닫힘' }),
-      201,
-    );
-    ok(
-      await api.request('POST', `/api/goals/${goal.id}/status`, owner, {
-        status: 'dropped',
-        version: goal.version,
-      }),
-    );
-    assert.equal((await create({ ...DAILY, goalId: goal.id })).status, 422, '닫힌 목표');
   });
 
   test('때가 되면 일꾼이 작업 하나를 만들고 다음 시각으로 넘긴다. 두 번 돌아도 하나', async () => {
-    const goal = ok(
-      await api.request('POST', '/api/goals', owner, { requestId: randomUUID(), title: '블로그' }),
-      201,
-    );
     const agent = await newAgent();
-    const schedule = ok(await create({ ...DAILY, agentId: agent.id, goalId: goal.id }), 201);
+    const schedule = ok(await create({ ...DAILY, agentId: agent.id }), 201);
     await makeDue(schedule);
 
     await Promise.all([job.run(), job.run()]);
@@ -184,7 +168,6 @@ describe('스케줄 (/api/schedules)', () => {
     assert.equal(tasks.length, 1);
     assert.equal(tasks[0]?.status, 'queued');
     assert.equal(tasks[0]?.instruction, DAILY.instruction);
-    assert.equal(tasks[0]?.goal_id, goal.id);
     assert.equal(tasks[0]?.agent_id, agent.id);
     assert.match(String(tasks[0]?.title), /^아침 확인 \(/);
     const [after] = (await list()).filter((s) => s.id === schedule.id);
