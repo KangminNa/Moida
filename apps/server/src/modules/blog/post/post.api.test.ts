@@ -156,6 +156,15 @@ describe('공개 범위', () => {
     assert.equal(counts.unlisted, 1);
     assert.ok((counts.draft ?? 0) >= 1);
   });
+
+  test('주인 목록: outside=1이면 앱에 넣지 않은 글만 (콘솔 글 목록), app과 함께는 400', async () => {
+    const loose = await create('앱 밖 글', { appId: null });
+    const outside = slugsOf(await api.get('/api/posts?outside=1', owner));
+    assert.ok(outside.includes(loose.slug));
+    assert.ok(!outside.includes('링크만-글'), '앱에 든 글은 빠진다');
+    const both = await api.get('/api/posts?outside=1&app=blog', owner);
+    assert.equal(both.status, 400);
+  });
 });
 
 describe('휴지통', () => {

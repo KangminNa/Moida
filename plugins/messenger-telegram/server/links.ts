@@ -11,7 +11,7 @@ import { links, pairings } from './schema';
 import { TelegramBot } from './telegram-bot';
 import { DoneView, LinkListView, LinkView, PairingView } from './views';
 
-// 관리자가 콘솔(운영 › 텔레그램)에서 하는 일: 이어 둔 계정 보기 · 연결 코드 받기 · 연결 끊기.
+// 관리자가 콘솔(일 › 텔레그램)에서 하는 일: 이어 둔 계정 보기 · 연결 코드 받기 · 연결 끊기.
 
 /** GET /api/p/messenger-telegram/links: 이어 둔 계정과 봇 설정이 갖춰졌는지 (관리자) */
 export class ListLinks extends Read<Record<string, never>> {

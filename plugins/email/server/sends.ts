@@ -13,7 +13,7 @@ import type { SendRow, UsageKind } from './tables';
 import { MailLimits } from './usage';
 import { DoneView, OverviewView, SendView, SubscriberView, UsageView } from './views';
 
-// 새 글 소식 (2026-11-26): 앱의 글이 공개되면 소식(ready)이 생기고, 관리자가 콘솔(운영 › 메일 구독)에서
+// 새 글 소식 (2026-11-26): 앱의 글이 공개되면 소식(ready)이 생기고, 관리자가 콘솔(일 › 메일 구독)에서
 // 보내기를 눌러야 받는 사람마다 한 줄씩 대기열에 올라 일꾼이 보낸다 (원칙 7: 바깥 전송은 사람이 정한다).
 // 글 하나에 소식은 한 번 (다시 공개돼도, post_id UNIQUE).
 

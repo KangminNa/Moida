@@ -18,7 +18,7 @@ const OPEN = ['queued', 'running', 'waiting'];
  * 회차가 남긴 질문(목표 확인, 2026-11-20)은 회차의 과정에 둔다 (질문 자체는 패널의 카드가 보인다)
  */
 const BEFORE = ['question', 'routed'];
-/** 회차의 과정 (접어 둔다): 팀이 남긴 소식. 덧붙인 말 · 짧은 답은 말풍선으로, 최종 답 · 실패는 답 자체라 뺀다 */
+/** 회차의 과정 (접어 둔다): 일꾼이 남긴 소식. 덧붙인 말 · 짧은 답은 말풍선으로, 최종 답 · 실패는 답 자체라 뺀다 */
 const PROCESS = [
   'progress',
   'decision',
@@ -35,7 +35,7 @@ const isBefore = (n: ChatNews, turns: readonly ChatTurn[]) =>
 
 // 대화의 주고받음 (2차 1-5, ChatGPT · Claude 같은 모양): 관리자의 말풍선(오른쪽)과 답(왼쪽).
 // 맡기 전에는 첫 메시지(pending)와 질문 · 답, 맡은 뒤에는 회차마다 메시지 → 덧붙인 말 · 짧은 답 → 받을 것 · 과정(접힘) → 답.
-// 팀이 무엇을 하는지는 과정을 펼쳐야 보인다. 결과 카드에 싣지 않는 승인(사이트 로그인 등)만 답 아래에 둔다.
+// 일꾼이 무엇을 하는지는 과정을 펼쳐야 보인다. 결과 카드에 싣지 않는 승인(사이트 로그인 등)만 답 아래에 둔다.
 // 결과물 중심 (O-3): 서버가 연 회차는 지시문 원문 대신 한 줄(note), 결과물을 내는 회차의 긴 답은 세 줄까지 접는다
 export function ChatTurns({
   chatId,
@@ -132,7 +132,7 @@ export function ChatTurns({
                 받을 것 · {DELIVER_LABELS[want] ?? want}
               </p>
             )}
-            {/* 팀의 판단 (L1): 모양이 있는 판단은 접지 않고 보이고 바꿀 수 있다 */}
+            {/* 일꾼의 판단 (L1): 모양이 있는 판단은 접지 않고 보이고 바꿀 수 있다 */}
             <ChatDecisions items={within} busy={changing} onChange={onChangeDecision} />
             <Process
               turn={t}
@@ -240,7 +240,7 @@ function Before({ items, me }: { items: readonly ChatNews[]; me: string }) {
 }
 
 /**
- * 회차의 과정: 접어 둔다. 돌면 "일하는 중", 끝나면 "과정". 펼치면 팀이 남긴 소식과 작업.
+ * 회차의 과정: 접어 둔다. 돌면 "일하는 중", 끝나면 "과정". 펼치면 일꾼이 남긴 소식과 작업.
  * 이 회차가 쓴 토큰(O-1)은 머리에 합계, 펼치면 에이전트별 (일하는 동안 늘어난다)
  */
 function Process({

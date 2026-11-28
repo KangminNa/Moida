@@ -170,7 +170,7 @@ export class PostVersionInput extends BaseRequest {
   }
 }
 
-/** 글 목록 (GET /api/posts?status=&cursor=&app=&menu=). status: draft · published · unlisted · trash, 없으면 휴지통 말고 전부 */
+/** 글 목록 (GET /api/posts?status=&cursor=&app=&menu=&outside=1). status: draft · published · unlisted · trash, 없으면 휴지통 말고 전부 */
 export class ListPostsInput extends BaseRequest {
   static readonly TRASH = 'trash';
   private static readonly FILTERS: readonly string[] = [...POST_STATUS, ListPostsInput.TRASH];
@@ -184,6 +184,8 @@ export class ListPostsInput extends BaseRequest {
     readonly menu: string | null = null,
     /** 이 앱(주소)에 든 글만 (스토어 1단계, 앱 첫 화면) */
     readonly app: string | null = null,
+    /** 앱에 넣지 않은 글만 (2026-11-28 보관함 정리: 콘솔 글 목록은 앱 밖 글 · 휴지통) */
+    readonly outside = false,
   ) {
     super();
   }
@@ -193,6 +195,8 @@ export class ListPostsInput extends BaseRequest {
       const menu = f.optionalText('menu', 200);
       const app = f.optionalText('app', 200);
       const status = f.optionalText('status', 20);
+      const outside = f.optionalText('outside', 1) === '1';
+      if (outside && app !== null) f.reject('outside', 'app과 함께 쓰지 않아요');
       if (status !== null && !ListPostsInput.FILTERS.includes(status))
         f.reject('status', `${ListPostsInput.FILTERS.join(' · ')} 중 하나예요`);
       const cursor = f.optionalText('cursor', 200);
@@ -204,6 +208,7 @@ export class ListPostsInput extends BaseRequest {
         match?.[1] && match[2] ? [new Date(match[1]), match[2]] : null,
         menu,
         app,
+        outside,
       );
     });
   }
