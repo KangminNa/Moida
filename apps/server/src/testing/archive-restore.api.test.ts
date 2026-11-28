@@ -1098,8 +1098,11 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
         source: 'restore',
       })),
     );
+    // 템플릿 앱 시절의 백업 (2026-11-28 전): 파일 그대로 버전 1이고, 서버가 시작할 때 전환이 정적 버전 2를 쌓는다
+    const [app] = await target.sql`SELECT code_manifest FROM blog.apps WHERE slug = 'blog'`;
+    assert.equal((app?.code_manifest as Json | undefined)?.render, 'template', '전환이 알아보는 표시');
     const screen = ok(await target.api.get('/api/apps/site/blog/screen?path='));
-    assert.equal((screen.templates as Json)['index.html'], '<p>{{app.name}}</p>');
+    assert.equal((screen.static as Json).text, '<p>{{app.name}}</p>');
     assert.deepEqual(screen.hosts, []);
   });
 

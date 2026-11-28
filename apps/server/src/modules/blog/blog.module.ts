@@ -1,4 +1,4 @@
-import { Module, type OnModuleInit } from '@nestjs/common';
+import { Logger, Module, type OnApplicationBootstrap, type OnModuleInit } from '@nestjs/common';
 import {
   ActionChecks,
   BlobStore,
@@ -8,6 +8,7 @@ import {
   LibraryQuery,
   LibraryTrashService,
   Lookups,
+  SystemActor,
 } from '../platform';
 import { App } from './app/app';
 import { AppController, AppDomainController } from './app/app.api';
@@ -19,6 +20,7 @@ import { AppCodeQuery } from './app-code/app-code.query';
 import { AppCodeService } from './app-code/app-code.service';
 import { AppCodeBaseTool, AppCodeUploadTool } from './app-code/app-code.tool';
 import { AppCodeBuiltHandler } from './app-code/app-code-built.handler';
+import { AppCodeConvertService } from './app-code/app-code-convert.service';
 import { AppCodeShowHandler } from './app-code/app-code-show.handler';
 import { AppScreenQuery } from './app-code/app-screen.query';
 import { AppSiteQuery } from './app-code/app-site.query';
@@ -98,6 +100,7 @@ import { PublishApprovedHandler } from './post/publish-approved.handler';
     AppCodeQuery,
     AppSiteQuery,
     AppScreenQuery,
+    AppCodeConvertService,
     AppCodeBaseTool,
     AppCodeUploadTool,
     AppCodeBuiltHandler,
@@ -120,7 +123,7 @@ import { PublishApprovedHandler } from './post/publish-approved.handler';
   ],
   exports: [BlogTools],
 })
-export class BlogModule implements OnModuleInit {
+export class BlogModule implements OnModuleInit, OnApplicationBootstrap {
   constructor(
     private readonly workers: CoreWorkers,
     private readonly approved: PublishApprovedHandler,
@@ -144,7 +147,18 @@ export class BlogModule implements OnModuleInit {
     private readonly appCode: AppCodeQuery,
     private readonly lookups: Lookups,
     private readonly gate: HostGate,
+    private readonly convert: AppCodeConvertService,
   ) {}
+
+  /**
+   * 템플릿 앱 전환 (2026-11-28, 스토어 14 A5): 템플릿 버전이 보이는 앱을 정적 버전으로. 전환할 앱이 없으면 아무것도 하지 않는다.
+   * 기다리지 않는다: 서버는 바로 요청을 받는다 (전환이 끝나기 전 잠깐은 템플릿 버전의 index.html이 그대로 보인다)
+   */
+  onApplicationBootstrap(): void {
+    this.convert
+      .convertAll(new SystemActor())
+      .catch((error: unknown) => new Logger('템플릿 앱 전환').error('전환하지 못했어요', error));
+  }
 
   onModuleInit(): void {
     EventCatalog.define('blog', events);

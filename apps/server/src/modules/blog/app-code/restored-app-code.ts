@@ -3,6 +3,7 @@ import { ArchiveBlob, type ArchiveFile, BaseEntity, RuleViolation } from '../../
 import type { AppCodeVersionNew } from '../blog.tables';
 import { type PageFileEntry, PageFiles } from '../page/page-files';
 import { AppCodeBundle } from './app-code-bundle';
+import { AppManifest } from './app-manifest';
 
 // 보관 파일의 앱 코드 (스토어 1-6c, docs/보관형식.md): blog/apps/<앱 주소>/code/<파일>은 백업할 때 방문자에게 보이던 버전의 파일이다.
 // 복원하면 그 앱의 버전 1(source restore)이 되어 바로 보인다. 버전 기록과 확인 대기 버전은 싣지 않는다 (코드는 지금 모양이 곧 앱이다).
@@ -53,8 +54,15 @@ export class RestoredAppCode {
     }
     try {
       const files = AppCodeBundle.files(entries.sort((a, b) => (a.name < b.name ? -1 : 1)));
-      const bundle = AppCodeBundle.of(files, manifest);
-      return new RestoredAppCode(slug, files, blobs, bundle.manifest.toJSON());
+      // 템플릿 앱 시절의 백업 (2026-11-28 전): 선언서의 render만 static으로 읽고 파일은 그대로 넣는다.
+      // 서버가 시작할 때 템플릿 앱 전환(AppCodeConvertService)이 같은 데이터를 그리는 정적 버전을 쌓는다
+      const legacy = AppManifest.isLegacy(manifest);
+      const bundle = AppCodeBundle.of(files, legacy ? AppManifest.legacy(manifest) : manifest);
+      // 앱 줄의 render를 template으로 두어 전환이 알아본다 (선언서를 읽을 때는 render를 보지 않는다)
+      const shown = legacy
+        ? { ...bundle.manifest.toJSON(), render: AppManifest.TEMPLATED }
+        : bundle.manifest.toJSON();
+      return new RestoredAppCode(slug, files, blobs, shown);
     } catch (error) {
       if (error instanceof RuleViolation)
         throw new RuleViolation(`앱 ${slug}의 코드: ${error.message}`);
