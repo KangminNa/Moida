@@ -59,13 +59,14 @@ async function legacy(app: Json, manifest: Json | null): Promise<void> {
     ...(manifest ? [await entry('moida.json', JSON.stringify(manifest), 'application/json')] : []),
   ].sort((a, b) => (a.name < b.name ? -1 : 1));
   const { sql } = api.service(Database);
+  const appId = String(app.id);
   await sql`
     INSERT INTO blog.app_code_versions (id, app_id, space_id, seq, files, source)
-    SELECT ${randomUUID()}, id, space_id, 1, ${sql.json(files)}, 'upload' FROM blog.apps WHERE id = ${String(app.id)}`;
+    SELECT ${randomUUID()}, id, space_id, 1, ${sql.json(files)}, 'upload' FROM blog.apps WHERE id = ${appId}`;
   await sql`
     UPDATE blog.apps SET code_seq = 1, code_versions = 1,
       code_manifest = ${sql.json({ ...(manifest ?? {}), render: 'template' })}
-    WHERE id = ${String(app.id)}`;
+    WHERE id = ${appId}`;
 }
 
 describe('템플릿 앱 전환', () => {

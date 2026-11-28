@@ -25,7 +25,6 @@ import type {
   TermView,
 } from '../../../server/src/modules/community/terms/terms.view';
 import type {
-  TopicListView,
   TopicSavedView,
   TopicView,
 } from '../../../server/src/modules/community/topic/topic.view';
@@ -37,8 +36,6 @@ export type MemberMe = ReturnType<MemberMeView['toJSON']>;
 export type MemberSelf = ReturnType<MemberSelfView['toJSON']>;
 /** 스토어 계정 (2026-11-26): 메일 · 아이디 · 채우지 않은 것(needs) */
 export type AccountSelf = ReturnType<AccountSelfView['toJSON']>;
-/** GET /api/community/topics */
-export type TopicList = ReturnType<TopicListView['toJSON']>;
 /** GET /api/community/topics/:id (보이는 댓글과 함께) */
 export type TopicDetail = ReturnType<TopicView['toJSON']>;
 export type TopicSaved = ReturnType<TopicSavedView['toJSON']>;
