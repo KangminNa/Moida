@@ -1,6 +1,7 @@
 import { AiLogins } from './ai-login';
 import { Backoff } from './backoff';
 import { BrowseStage } from './browse-stage';
+import { BrowserDoorbell } from './browser-doorbell';
 import { BrowserMcp } from './browser-mcp';
 import { BrowserPages } from './browser-page';
 import { BrowserSlot } from './browser-slot';
@@ -136,18 +137,22 @@ export class Runner {
       this.stopper.abort();
       this.pollCutter.abort();
     };
+    // 자주 묻는 것은 탭 읽기 하나이고, 그 답이 다른 고리를 깨운다 (BrowserDoorbell, 2026-11-28 정리 B14)
     const { browserUrl } = this.config;
+    const bell = new BrowserDoorbell();
     const tabs = browserUrl
-      ? new TabReader(this.server, new BrowserTabs(browserUrl), this.log).run(stop).catch(aside)
+      ? new TabReader(this.server, new BrowserTabs(browserUrl), this.log, bell)
+          .run(stop)
+          .catch(aside)
       : null;
     const clicks =
       this.pages && this.ability.browser
-        ? new ClickRunner(this.server, this.pages, this.slot, this.log).run(stop).catch(aside)
+        ? new ClickRunner(this.server, this.pages, this.slot, this.log, bell).run(stop).catch(aside)
         : null;
     // 로그인 카드 (2026-11-19): 관리자가 카드의 칸에 넣은 값을 AI 없이 로그인 화면에 넣는다. 결재된 클릭과 같은 러너만
     const logins =
       this.pages && this.ability.browser
-        ? new LoginRunner(this.server.logins, this.pages, this.slot, this.log)
+        ? new LoginRunner(this.server.logins, this.pages, this.slot, this.log, bell)
             .run(stop)
             .catch(aside)
         : null;
@@ -160,6 +165,7 @@ export class Runner {
             this.slot,
             this.log,
             this.redactor,
+            bell,
           )
             .run(stop)
             .catch(aside)

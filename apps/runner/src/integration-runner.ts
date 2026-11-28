@@ -1,4 +1,5 @@
 import { Backoff, pause } from './backoff';
+import type { BrowserDoorbell } from './browser-doorbell';
 import type { BrowserSlot } from './browser-slot';
 import type { IntegrationExec } from './integration-exec';
 import { AccessDenied, ServerUnreachable, ToolRefused } from './mcp-client';
@@ -23,6 +24,8 @@ export class IntegrationRunner {
     private readonly slot: BrowserSlot,
     private readonly log: RunLog,
     private readonly redactor: Redactor,
+    /** 탭 읽기가 꺼낼 것이 있다고 알려 줄 때 깨운다 (없으면 IDLE_MS마다 묻는다, 2026-11-28 정리 B14) */
+    private readonly doorbell: BrowserDoorbell | null = null,
   ) {}
 
   /** stop까지 돈다. 토큰이 거절되면 AccessDenied를 그대로 던진다 (러너가 다시 연결한다) */
@@ -34,7 +37,10 @@ export class IntegrationRunner {
         this.off = false;
         this.backoff.reset();
         if (run) await this.perform(run, stop);
-        else await pause(IntegrationRunner.IDLE_MS, stop);
+        else
+          await (this.doorbell
+            ? this.doorbell.wait('runs', stop)
+            : pause(IntegrationRunner.IDLE_MS, stop));
       } catch (error) {
         if (stop.aborted) break;
         if (error instanceof AccessDenied) throw error;

@@ -69,7 +69,7 @@ export default class BrowserTabsPlugin extends BasePlugin {
     for (const operation of [
       new ListReads(),
       new RequestRead(),
-      new PendingReads(),
+      new PendingReads(logins),
       new SaveRead(),
       new AskPageReads(),
       new PageReadResults(),

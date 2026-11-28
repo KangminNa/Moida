@@ -36,7 +36,10 @@ export class ReadListView {
 
 /** browser_tab_pending의 답 (러너에게). blank: 일꾼의 읽기라 로그인 없는 새 빈 컨텍스트에서 내부 주소를 막고 읽는다 */
 export class PendingView {
-  constructor(private readonly rows: readonly Readonly<ReadRow>[]) {}
+  constructor(
+    private readonly rows: readonly Readonly<ReadRow>[],
+    private readonly waiting: { clicks: boolean; logins: boolean; runs: boolean },
+  ) {}
 
   toJSON() {
     return {
@@ -47,6 +50,8 @@ export class PendingView {
         /** 첫 화면을 그림으로도 떠 달라 (browser_read의 shot) */
         shot: r.want_shot,
       })),
+      /** 이 러너가 꺼낼 다른 일이 있는가 (있을 때만 browser_click_next · browser_login_next · site_run_next를 부른다) */
+      waiting: this.waiting,
     };
   }
 }

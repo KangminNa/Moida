@@ -1413,6 +1413,13 @@ describe('일꾼의 화면 읽기 browser_read (2026-11-24)', () => {
       [true, true],
       '일꾼의 읽기는 로그인 없는 빈 창으로',
     );
+    const waiting = pending.body.waiting as Json;
+    assert.deepEqual(
+      Object.keys(waiting).sort(),
+      ['clicks', 'logins', 'runs'],
+      '러너가 다른 고리를 깨울지 알도록 꺼낼 일이 있는지도 싣는다 (2026-11-28)',
+    );
+    assert.ok(Object.values(waiting).every((v) => typeof v === 'boolean'));
     ok(await api.request('POST', `${BASE}/reads`, owner, { url: 'https://owner.example/' }));
     const ownerRead = ((await tool(runner, 'browser_tab_pending')).body.reads as Json[]).find(
       (r) => r.url === 'https://owner.example/',
