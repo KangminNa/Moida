@@ -14,7 +14,6 @@ before(async () => {
   owner = await api.signIn();
   await api.request('POST', '/api/plugins/comments-giscus/disable', owner);
   await api.request('POST', '/api/plugins/sync-github/disable', owner);
-  await api.request('POST', '/api/plugins/login-github/disable', owner);
   await api.request('POST', '/api/plugins/browser-tabs/disable', owner);
 });
 after(() => api.close());
@@ -35,10 +34,8 @@ describe('GET /api/plugins', () => {
         'code-github',
         'comments-giscus',
         'email',
-        'login-github',
         'map',
         'messenger-telegram',
-        'office',
         'sync-github',
       ],
     );

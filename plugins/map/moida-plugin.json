@@ -106,7 +106,7 @@
     }
   },
   "menu": {
-    "group": "운영",
+    "group": "일",
     "name": "지도",
     "icon": "compass",
     "page": "web/MapPage.tsx"

@@ -59,7 +59,6 @@ import type {
 import type {
   SkillDetailView,
   SkillListView,
-  SkillRoleView,
   SkillSavedView,
 } from '../../../server/src/modules/task/skill/skill.view';
 import type {
@@ -105,7 +104,6 @@ export type SkillList = ReturnType<SkillListView['toJSON']>;
 export type SkillDetail = ReturnType<SkillDetailView['toJSON']>;
 export type SkillSaved = ReturnType<SkillSavedView['toJSON']>;
 /** 역할마다 스킬을 키운다 (2026-11-28): 역할의 스킬과 버전마다 점수 · 일꾼이 제안한 스킬 */
-export type SkillRole = ReturnType<SkillRoleView['toJSON']>;
 export type SkillDraftList = ReturnType<SkillDraftListView['toJSON']>;
 export type SkillDraft = SkillDraftList['drafts'][number];
 export type SkillDraftDecided = ReturnType<SkillDraftDecidedView['toJSON']>;

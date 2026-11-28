@@ -39,7 +39,7 @@ export function LinkedLogins({ onMessage }: { onMessage: (text: string) => void 
       <span>연결된 로그인</span>
       {action.problem && <p className="error">{action.problem}</p>}
       {methods.length === 0 ? (
-        <small>로그인 플러그인(예: login-github)을 켜면 그 계정으로도 로그인할 수 있어요</small>
+        <small>로그인 플러그인을 켜면 그 계정으로도 로그인할 수 있어요</small>
       ) : (
         methods.map((m) => {
           const link = links.find((l) => l.method === m.method);

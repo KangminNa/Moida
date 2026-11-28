@@ -1,7 +1,7 @@
 # 플러그인
 
 코어가 몰라도 되는 기능은 플러그인으로 만든다 (기획서 결정 기록 2026-10-10, 객체설계 12장).
-지금 있는 플러그인: `comments-giscus`(글 아래 giscus 댓글), `sync-github`(보관 형식을 GitHub에 동기화), `login-github`(GitHub 계정으로 로그인), `office`(콘솔의 픽셀 사무실), `browser-tabs`(서버 브라우저, 기능 패키지), `code-github`(코드 작업을 GitHub와 잇기, 기능 패키지), `map`(지도 API 등록 · 장소 · 주소 찾기: 앱 코드의 `moida.map`이 쓴다, 회사 정보는 `providers.json`, 찾기는 서버 키로 `/api/p/map/…`, 콘솔 › 운영 › 지도에 오늘 찾기 횟수 · 한도, 일꾼 도구 `map_geocode`(주소 확인, `AGENT_OUT`), docs/지도.md), `messenger-telegram`(텔레그램 봇으로 대표와 대화, 기능 패키지, 대화 입구 `uses: chat`), `email`(콘솔의 알림과 "메일로 받기"를 켠 자동화의 결과를 관리자 메일로 · 방문자의 앱 소식 구독(스토어의 `store.after`, 두 번 확인, 관리자가 보내기) · 코어의 인증코드 메일(`uses: mail`, `provideMail`) · 메일 사용량과 하루 · 한 달 상한(`email.usage`), SMTP 465, docs/이메일.md).
+지금 있는 플러그인: `comments-giscus`(글 아래 giscus 댓글), `sync-github`(보관 형식을 GitHub에 동기화), `browser-tabs`(서버 브라우저, 기능 패키지), `code-github`(코드 작업을 GitHub와 잇기, 기능 패키지), `map`(지도 API 등록 · 장소 · 주소 찾기: 앱 코드의 `moida.map`이 쓴다, 회사 정보는 `providers.json`, 찾기는 서버 키로 `/api/p/map/…`, 콘솔 › 운영 › 지도에 오늘 찾기 횟수 · 한도, 일꾼 도구 `map_geocode`(주소 확인, `AGENT_OUT`), docs/지도.md), `messenger-telegram`(텔레그램 봇으로 대표와 대화, 기능 패키지, 대화 입구 `uses: chat`, 테스트는 테스트용 Bot API로 `apps/server/src/testing/telegram.api.test.ts`), `email`(콘솔의 알림과 "메일로 받기"를 켠 자동화의 결과를 관리자 메일로 · 방문자의 앱 소식 구독(스토어의 `store.after`, 두 번 확인, 관리자가 보내기) · 코어의 인증코드 메일(`uses: mail`, `provideMail`) · 메일 사용량과 하루 · 한 달 상한(`email.usage`), SMTP 465, docs/이메일.md).
 
 ## 폴더 하나 = 플러그인 하나
 
@@ -21,7 +21,7 @@ plugins/<이름>/
   설치 마법사·관리 화면의 칸이 이것으로 만들어진다. 값은 DB(`platform.plugin_settings`)에 저장되고, `secret`은 서버 키로 암호화된다.
   `public: true`인 값만 웹으로 내려간다 (비밀값은 공개할 수 없다)
 - `guide`: 쉬운 말 안내 (2026-11-26). `does`(하는 일) · `setup`(설정 순서), 한 줄 300자 · 12줄까지. 콘솔의 플러그인 카드에 보이고, 켜면 허락하는 기술 목록(`uses`)은 "자세히"로 접힌다. 새 플러그인은 꼭 적는다
-- `web`: 화면 자리 → 파일. 지금 자리는 `post.after`(글 아래), `task.office`(콘솔의 오피스), `store.after`(스토어 화면 아래: 공개 앱의 주소 · 이름, 메일 링크의 `mail` · `token`)
+- `web`: 화면 자리 → 파일. 지금 자리는 `post.after`(글 아래), `store.after`(스토어 화면 아래: 공개 앱의 주소 · 이름, 메일 링크의 `mail` · `token`)
 - `client`: 앱 라이브러리(`moida.js`)에 붙이는 것 (2026-11-28). `provides`는 이 플러그인이 주는 이름(`moida.<이름>` · `<moida-이름>`, 1~20개)이고, `file`(있으면 `client/` 안의 `.js`)은 `function (moida, settings) { … }`의 몸통이다: 켜진 동안 웹이 `moida.js` 뒤에 그 플러그인의 공개 설정과 함께 붙인다(`_blog/moida-plugins.ts`, 생성 파일 `_plugins/clients.generated.ts`). 켜진 플러그인의 `provides`는 앱 코드 일의 지시문에 "쓸 수 있는 라이브러리"로 적힌다. 이름마다 웹 `_blog/moida-catalog.ts`에 설명 한 줄을 적는다 (테스트가 맞춰 본다, 스킬 `library.md`가 거기서 나온다). `map`은 파일 없이 `moida.map` · `<moida-map>` · `<moida-place-list>`를 적었다 (코드는 웹에 있다)
 - `server`, `uses`: 서버 코드와 쓰는 확장 지점 (`event:<무늬>`, `job:<이름>`, `action:<이름>`, `archive:read`, `archive:restore`, `login:<이름>`, `delegate:<대상 종류>`). 객체설계 12장
 
@@ -51,7 +51,7 @@ pnpm plugin sync-github check                 관리 동작
 - 외부 서비스 호출은 `BaseGateway`를 상속한 클래스 하나에 모은다. 테스트는 가짜 서버로 (예: `sync-github/server/fake-github.ts`)
 - 화면이 받는 값은 `settings`(공개 설정)와 `context`(자리마다 정해진 값, `post.after`는 글 id·주소·제목)뿐이다
 - 설정이 비어 있으면 방문자에게는 아무것도 보이지 않게 한다 (`context.preview`일 때만 안내)
-- 로그인 플러그인은 "누구인지"만 알려준다. 주인인지는 코어가 정하므로, 주인이 계정 화면에서 연결한 계정으로만 로그인된다
+- 로그인 플러그인은 "누구인지"만 알려준다. 주인인지는 코어가 정하므로, 주인이 계정 화면에서 연결한 계정으로만 로그인된다 (확장 지점 `login:<이름>`은 플러그인 API 약속이라 남겨 둔다. 쓰던 `login-github`은 2026-11-28에 지웠다: 관리자 로그인은 메일 + 비밀번호)
 - 기능 패키지(자기 표 · API · MCP 도구 · 콘솔 메뉴)는 아래 "기능 패키지"를 따른다
 
 ## 기능 패키지

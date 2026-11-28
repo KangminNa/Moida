@@ -23,9 +23,6 @@
     "apps/web/app/_vault/graph-scene.ts": 701,
     "apps/web/app/admin/posts/PostEditor.tsx": 489,
     "apps/web/app/admin/wiki/WikiPanel.tsx": 637,
-    "plugins/code-github/server/operations.ts": 382,
-    "plugins/office/web/pixel/engine/characters.ts": 303,
-    "plugins/office/web/pixel/engine/officeState.ts": 921,
-    "plugins/office/web/pixel/engine/renderer.ts": 797
+    "plugins/code-github/server/operations.ts": 382
   }
 }

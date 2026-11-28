@@ -982,7 +982,7 @@
     }
   },
   "menu": {
-    "group": "운영",
+    "group": "일",
     "name": "브라우저",
     "icon": "site",
     "page": "web/BrowserPage.tsx"
