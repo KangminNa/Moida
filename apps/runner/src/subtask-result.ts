@@ -23,7 +23,7 @@ export class SubtaskResult {
     readonly status: string,
     readonly summary: string | null,
     readonly error: string | null,
-    /** 그 작업이 만든 결과물 (이름 · id). 보고(report_round)의 근거로 output_id를 건다 */
+    /** 그 작업이 만든 결과물 (이름 · id) */
     readonly outputs: readonly string[] = [],
     /** 맡길 때 정한 결과 형식 (delegate_task의 deliver). 받은 결과를 이것과 견준다 */
     readonly deliver: string | null = null,

@@ -50,10 +50,6 @@ import { OAuthGateway } from './external-tool/oauth.gateway';
 import { GoalController } from './goal/goal.api';
 import { GoalQuery } from './goal/goal.query';
 import { GoalService } from './goal/goal.service';
-import { GoalRunController } from './goal-run/goal-run.api';
-import { GoalRunHandler } from './goal-run/goal-run.handler';
-import { GoalRunQuery } from './goal-run/goal-run.query';
-import { GoalRunService } from './goal-run/goal-run.service';
 import { InboxQuery } from './inbox/inbox.query';
 import { OutputController } from './output/output.api';
 import { OutputPolicy } from './output/output.policy';
@@ -152,9 +148,6 @@ import { WebPageGateway } from './web/web-page.gateway';
     OutputService,
     OutputShareQuery,
     OutputShareService,
-    // 목표 실행: 회차 루프와 결재 (GoalRunHandler가 회차 끝 · 결재를 받는다)
-    GoalRunQuery,
-    GoalRunService,
     ChatQuery,
     ChatService,
     // 대화의 소식 (2차 1-1): 끝난 작업 → 소식(ChatUpdateHandler), agent_updates · post_update
@@ -176,7 +169,6 @@ import { WebPageGateway } from './web/web-page.gateway';
     AppCodeCardHandler,
     // 승인 뒤 이어서 (O-2): 대표가 continue로 올린 설정 바꾸기가 적용되어 끝난 회차 → 같은 대화의 다음 회차
     ChatContinueHandler,
-    GoalRunHandler,
     // 주소 읽기 (read_url): 서버가 AI 대신 연다. 목줄은 WebReach
     WebPageGateway,
     WebQuery,
@@ -217,7 +209,6 @@ import { WebPageGateway } from './web/web-page.gateway';
     ...TaskSkills.CONTROLLERS,
     OutputController,
     OutputShareController,
-    GoalRunController,
     ChatController,
     ExternalToolController,
     ExternalToolOAuthController,
@@ -248,7 +239,6 @@ export class TaskModule implements OnModuleInit {
     private readonly leaseChecks: Leases,
     private readonly pluginChats: PluginChats,
     private readonly tasks: TaskQuery,
-    private readonly goalRuns: GoalRunHandler,
     private readonly chatResults: ChatResultHandler,
     private readonly chatInspections: ChatInspectHandler,
     private readonly verdicts: VerdictHandler,
@@ -274,8 +264,6 @@ export class TaskModule implements OnModuleInit {
     this.workers.on(AgentlessRequestHandler.TOPIC, this.agentless);
     this.workers.on(Task.CHANGED, this.settled);
     this.workers.on(Task.CHANGED, this.chatUpdates);
-    this.workers.on(Task.CHANGED, this.goalRuns);
-    for (const topic of GoalRunHandler.DECIDED) this.workers.on(topic, this.goalRuns);
     for (const topic of ChatResultHandler.TOPICS) this.workers.on(topic, this.chatResults);
     this.workers.on(Task.CHANGED, this.chatInspections);
     this.workers.on(Task.CHANGED, this.verdicts);

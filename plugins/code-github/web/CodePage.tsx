@@ -1,9 +1,13 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 
+/** 이 저장소의 일을 채운 새 대화 (콘솔의 /admin?draft=, 웹 _task/chat-draft.ts와 같은 주소) */
+const chatAbout = (repo: { name: string }) =>
+  `/admin?${new URLSearchParams({ draft: `${repo.name} 저장소에서 고쳐 주세요: ` }).toString()}`;
+
 // code-github의 콘솔 화면 (운영 › 코드). 코드 작업을 GitHub와 잇는다.
 //   저장소: 등록 · 고치기 · 보관. 칸이 돌리는 명령(setup · checks)은 여기 적은 것만 쓴다
-//   일 맡기기: 저장소 · 고칠 곳(paths) · 지시 · 담당. 코드 러너 칸이 고쳐 draft PR을 열고 승인을 올린다.
-//     담당은 어느 에이전트든 된다 (모든 일꾼이 같은 권한, 2026-11-21 팀 없는 에이전트)
+//   일 맡기기: 대화로 (2026-11-28 정리). 저장소 이름을 채운 새 대화를 열고, 대표가 code_ask_task로 코드 작업을 올린다.
+//     코드 러너 칸이 고쳐 draft PR을 열고 승인을 올린다
 //   PR: 러너가 연 PR. 주인이 GitHub에서 머지한 뒤 승인하면 작업이 끝난다
 // 화면은 react와 이 폴더만 가져온다: 서버 호출(call)과 알림(notify)은 콘솔이 넘겨 준다.
 
@@ -21,8 +25,6 @@ type Repo = {
   checks: string[];
   version: number;
 };
-/** 코어의 에이전트 (GET /api/agents, 코어 읽기). 담당 고르기에 쓰는 칸만 */
-type Agent = { id: string; name: string };
 type Pull = {
   id: string;
   repoName: string;
@@ -47,19 +49,13 @@ const lines = (text: string): string[] =>
 export default function CodePage({ call, notify }: Props) {
   const [repos, setRepos] = useState<Repo[] | null>(null);
   const [pulls, setPulls] = useState<Pull[] | null>(null);
-  const [coders, setCoders] = useState<Agent[]>([]);
 
   const load = useCallback(async () => {
-    const [r, p, a] = await Promise.all([
-      call('GET', 'repos'),
-      call('GET', 'pulls'),
-      call('GET', '/api/agents'),
-    ]);
+    const [r, p] = await Promise.all([call('GET', 'repos'), call('GET', 'pulls')]);
     if (r.ok) setRepos((r.data as { repos: Repo[] }).repos);
     else notify(r.message);
     if (p.ok) setPulls((p.data as { pulls: Pull[] }).pulls);
     else notify(p.message);
-    if (a.ok) setCoders((a.data as { agents: Agent[] }).agents);
   }, [call, notify]);
 
   useEffect(() => {
@@ -80,14 +76,7 @@ export default function CodePage({ call, notify }: Props) {
       ) : (
         <ul className="list" aria-label="저장소">
           {repos.map((r) => (
-            <RepoItem
-              key={r.id}
-              repo={r}
-              coders={coders}
-              call={call}
-              notify={notify}
-              onChanged={load}
-            />
+            <RepoItem key={r.id} repo={r} call={call} notify={notify} onChanged={load} />
           ))}
         </ul>
       )}
@@ -167,34 +156,13 @@ function AddRepo({ call, notify, onAdded }: Props & { onAdded: () => void }) {
   );
 }
 
-/** 저장소 하나: 일 맡기기와 보관 */
+/** 저장소 하나: 대화로 맡기기와 보관 */
 function RepoItem({
   repo,
-  coders,
   call,
   notify,
   onChanged,
-}: Props & { repo: Repo; coders: Agent[]; onChanged: () => void }) {
-  const [instruction, setInstruction] = useState('');
-  const [paths, setPaths] = useState('');
-  const [agentId, setAgentId] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function ask(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    const reply = await call('POST', `repos/${repo.id}/tasks`, {
-      requestId: crypto.randomUUID(),
-      instruction,
-      paths: lines(paths),
-      agentId: agentId || null,
-    });
-    setBusy(false);
-    if (!reply.ok) return notify(reply.message);
-    setInstruction('');
-    notify('일을 맡겼어요. 작업 메뉴에서 진행을 볼 수 있어요');
-  }
-
+}: Props & { repo: Repo; onChanged: () => void }) {
   async function archive() {
     if (
       !window.confirm(
@@ -216,47 +184,16 @@ function RepoItem({
         {repo.setup ? ` · setup: ${repo.setup}` : ''}
         {repo.checks.length > 0 ? ` · checks: ${repo.checks.join(' / ')}` : ''}
       </span>
-      <form className="stack" onSubmit={ask} aria-label={`${repo.name}에 작업 맡기기`}>
-        <label className="field">
-          <span>맡길 일</span>
-          <textarea
-            required
-            rows={5}
-            value={instruction}
-            placeholder="무엇을 왜 고칠지. 완료 기준이 있으면 함께"
-            onChange={(e) => setInstruction(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          <span>고칠 수 있는 곳 (한 줄에 하나, 저장소 전체는 .)</span>
-          <textarea
-            required
-            rows={2}
-            value={paths}
-            placeholder={'src/billing\ndocs'}
-            onChange={(e) => setPaths(e.target.value)}
-          />
-        </label>
-        <label className="field">
-          <span>담당</span>
-          <select value={agentId} onChange={(e) => setAgentId(e.target.value)}>
-            <option value="">자동 배정</option>
-            {coders.map((c) => (
-              <option key={c.id} value={c.id}>
-                {c.name}
-              </option>
-            ))}
-          </select>
-        </label>
+      <div className="stack">
         <div className="row">
-          <button type="submit" className="cta small" disabled={busy}>
-            작업 맡기기
-          </button>
+          <a className="cta small" href={chatAbout(repo)}>
+            대화로 맡기기
+          </a>
           <button type="button" className="ghost" onClick={archive}>
             보관
           </button>
         </div>
-      </form>
+      </div>
     </li>
   );
 }

@@ -3,7 +3,7 @@ import type { RunMemoRow, SessionRow } from '../vault.tables';
 // 콘솔의 세션 화면이 받는 모양 (camelCase). 러너가 받는 메모는 run-record.view.ts
 
 /**
- * 작업 세션 화면 (S2): 요청의 열쇠(source_session_id: chat:<대화> · goal-run:<실행> · task:<작업>), 정리할 판(끝난 요청까지)과
+ * 작업 세션 화면 (S2): 요청의 열쇠(source_session_id: chat:<대화> · task:<작업>, 옛 목표 실행은 goal-run:<실행>), 정리할 판(끝난 요청까지)과
  * 정리를 요청한 판, 인수인계 메모 (새것부터)
  */
 export class WorkSessionView {

@@ -1,13 +1,12 @@
 import { RuleViolation } from '../../platform';
-import { GoalRun } from '../goal-run/goal-run';
 import type { TaskRow, TaskRunNew, TaskRunRow } from '../task.tables';
 import { TaskKinds } from './task-kinds';
 
 // 세션 키와 작업 세션 (기획서 결정 2026-11-17 "에이전트 실행의 기록은 작업 세션이다" · "CLI 세션은 세션 키마다 재개한다").
 // 세션 키: 같은 키의 실행이 CLI 세션과 인수인계 메모를 이어 받는다.
-//   대화의 일(회차 · 덧붙인 말의 답 · 검토 · 다시 맡김)은 chat:<대화>:<에이전트>, 목표 실행의 회차는 goal-run:<실행>,
+//   대화의 일(회차 · 덧붙인 말의 답 · 검토 · 다시 맡김)은 chat:<대화>:<에이전트>,
 //   나머지(하위 작업 포함)는 task:<작업>. 하위 작업이 끝나 깨어난 위 작업은 같은 작업이라 같은 키다.
-// 작업 세션의 키 (vault의 세션 하나 = 요청 하나): 맨 위 작업의 chat:<대화> · goal-run:<실행> · task:<맨 위 작업>.
+// 작업 세션의 키 (vault의 세션 하나 = 요청 하나): 맨 위 작업의 chat:<대화> · task:<맨 위 작업> (옛 목표 실행의 goal-run:<실행>은 기록에만).
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. RunRecord · JobService · TaskQuery가 함께 쓴다
 export class RunLineage {
   /** 세션 키. 기록하지 않는 일(에이전트 없는 일 · 세션 정리)은 null */
@@ -15,16 +14,14 @@ export class RunLineage {
     if (TaskKinds.UNRECORDED.includes(task.kind)) return null;
     const chat = RunLineage.chatOf(task);
     if (chat !== null && task.agent_id !== null) return `chat:${chat}:${task.agent_id}`;
-    const run = GoalRun.runIdOfRequest(task.request_id);
-    return run === null ? `task:${task.id}` : `goal-run:${run}`;
+    return `task:${task.id}`;
   }
 
   /** 작업 세션의 키. root는 맨 위 작업 */
   static flowOf(root: TaskRow): string {
     const chat = RunLineage.chatOf(root);
     if (chat !== null) return RunLineage.chatFlow(chat);
-    const run = GoalRun.runIdOfRequest(root.request_id);
-    return run === null ? `task:${root.id}` : `goal-run:${run}`;
+    return `task:${root.id}`;
   }
 
   /** 대화 하나의 작업 세션 키 (결과 카드는 대화에 묶인다) */

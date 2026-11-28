@@ -6,14 +6,20 @@ import { useMe } from '../../_account/live';
 import { api, uploadFile } from '../../_lib/client-api';
 import { SHRINK, shrinkImage } from '../../_lib/image-shrink';
 import { useAction } from '../../_lib/use-action';
+import type { DraftRef } from '../../_task/chat-draft';
 import type { Chat, OutputSaved } from '../../_task/types';
 import { ChatForm, type ChatMessageBody } from './ChatForm';
 import type { RefChoice } from './ChatRefs';
 import { PHOTO_TYPES } from './chat-photos';
 
 // 새 대화 (2차 1-5, 처음 화면): 인사와 입력 하나. 상대 · 프로젝트 · 받을 것은 고르지 않는다:
-// 대표가 받아 일꾼에게 나눠 맡긴다 (O-2). 보내면 그 대화로 간다
-export function ChatNewPanel() {
+// 대표가 받아 일꾼에게 나눠 맡긴다 (O-2). 보내면 그 대화로 간다.
+// draft: 콘솔의 "대화로 맡기기"가 채워 온 글 · 참조 (2026-11-28, 주소 ?draft= · ?refs=)
+export function ChatNewPanel({
+  draft = { text: '', refs: [] },
+}: {
+  draft?: { text: string; refs: readonly DraftRef[] };
+}) {
   const me = useMe();
   const action = useAction();
   const uploading = useAction();
@@ -67,6 +73,15 @@ export function ChatNewPanel() {
         refsEnabled
         onUpload={upload}
         onSubmit={start}
+        initialMessage={draft.text}
+        initialRefs={draft.refs.map((r) => ({
+          kind: r.kind,
+          id: r.id,
+          title: r.title,
+          url: null,
+          browser: false,
+          image: r.image === true,
+        }))}
       />
       <p className="note">
         대표가 받아 일꾼에게 나눠 맡기고 결과를 모아 답해요. + 단추나 @로 위키 · 파일 · 주소를 함께

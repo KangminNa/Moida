@@ -105,8 +105,6 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/external-tools/oauth/callback': 403,
   'GET /api/external-tools/presets': 403,
   'GET /api/goals': 403,
-  'GET /api/goal-runs': 403,
-  'GET /api/goal-runs/:id': 403,
   'GET /api/graph': 403,
   'GET /api/notice-settings': 403,
   'GET /api/notifications': 403,

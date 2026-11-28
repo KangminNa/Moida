@@ -17,8 +17,6 @@ import type {
   EngineList,
   ExternalToolList,
   GoalList,
-  GoalRunDetail,
-  GoalRunList,
   RuleList,
   Runner,
   RunnerList,
@@ -34,7 +32,6 @@ export const TASK_TOPICS = ['task.task.changed'];
 export const TASK_LOG_TOPICS = [...TASK_TOPICS, 'task.event.added'];
 export const APPROVAL_TOPICS = ['task.approval.*'];
 /** 목표 실행의 상태 · 회차가 바뀜 (회차 보고는 회차 작업이 끝날 때 함께 보인다) */
-export const GOAL_RUN_TOPICS = ['task.goal_run.changed'];
 /** 대화 목록: 보내면(task.chat.changed) · 회차 작업이 바뀌면 다시 읽는다 */
 export const CHAT_TOPICS = ['task.chat.changed', 'task.task.changed'];
 /** 대화의 소식이 쌓임 (변경 신호, agent_updates와 같은 것: 질문 · 맡음도) */
@@ -140,25 +137,6 @@ export function useRules() {
     'task.rule.changed',
     'task.approval.*',
   ]);
-}
-
-/** 목표 실행 목록 (최근부터) */
-export function useGoalRuns() {
-  return useLiveValue(
-    'goal-runs',
-    () => api<GoalRunList>('GET', '/api/goal-runs'),
-    GOAL_RUN_TOPICS,
-  );
-}
-
-/** 목표 실행 하나와 회차 보고 전부 */
-export function useGoalRun(id: string) {
-  return useLiveValue(
-    `goal-run:${id}`,
-    () => api<GoalRunDetail>('GET', `/api/goal-runs/${id}`),
-    GOAL_RUN_TOPICS,
-    id,
-  );
 }
 
 export function useUsage() {
