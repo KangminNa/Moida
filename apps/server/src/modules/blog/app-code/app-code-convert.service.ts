@@ -55,20 +55,53 @@ export class AppCodeConvertService extends EntityService<AppCode> {
       return false;
     const old = await this.code.filesOf(actor, app, app.code_seq);
     if (!(await this.code.templatedOf(actor, old))) return false;
-    const bundle = await this.bundleOf(actor, app, old);
+    return this.stack(app, await this.bundleOf(actor, app, old), AppCode.CONVERTED_NOTE);
+  }
+
+  /**
+   * 옛 커뮤니티 종류 앱(apps.kind = community)에 회원 · 회원 글을 켠 선언서(AppManifest.withCommunity)의 버전을 쌓아 바로 보인다
+   * (2026-11-28: 회원 글은 앱 종류가 아니라 선언서의 community로 받는다). 파일은 보이는 버전(없으면 시작 코드) 그대로다.
+   * 템플릿 전환(convertAll) 뒤에 부른다: 아직 템플릿이 보이는 앱은 다음 시작 때. 전환한 앱 수
+   */
+  async markCommunities(actor: Actor): Promise<number> {
+    actor.assertOwnerOrSystem();
+    let marked = 0;
+    for (const app of await this.code.formerCommunities(actor)) {
+      try {
+        if (await this.mark(actor, app)) marked += 1;
+      } catch (error) {
+        this.log.error(`앱 ${app.slug}의 선언서에 회원 글을 켜지 못했어요`, error);
+      }
+    }
+    return marked;
+  }
+
+  private async mark(actor: Actor, app: Readonly<AppRow>): Promise<boolean> {
+    const shown = (app.code_manifest as { render?: unknown } | null)?.render;
+    if (app.code_seq !== null && shown !== AppManifest.STATIC) return false;
+    const old = await this.code.filesOf(actor, app, app.code_seq);
+    const manifest = AppManifest.withCommunity(await this.code.manifestTextOf(actor, old));
+    const kept = old.files
+      .toJSON()
+      .filter((f) => f.name !== AppCodeBundle.MANIFEST && f.name !== AppCodeBundle.LEGACY_MANIFEST);
+    const bundle = await this.pack(old, kept, manifest);
+    return this.stack(app, bundle, AppCode.COMMUNITY_NOTE);
+  }
+
+  /** 버전 하나를 쌓아 바로 보인다. 그사이 다른 버전이 생겼거나 보이는 버전이 바뀌었으면 false (다음 시작 때 다시 본다) */
+  private stack(app: Readonly<AppRow>, bundle: AppCodeBundle, note: string): Promise<boolean> {
     return this.transaction(async (tx) => {
       const codes = this.store(tx);
       const code = await codes.lockOrNull(app.space_id, app.id);
-      // 그사이 다른 버전이 생겼거나 보이는 버전이 바뀌었다: 다음 시작 때 다시 본다
       if (code === null || code.latestSeq !== app.code_versions || !code.shows(app.code_seq))
         return false;
-      code.convert(bundle, new Date());
+      code.convert(bundle, new Date(), note);
       await codes.save(code);
       return true;
     });
   }
 
-  /** 시작 코드 + 앞 버전의 HTML 아닌 파일 + 옮긴 선언서. 파일은 트랜잭션 전에 BlobStore에 쓴다 */
+  /** 시작 코드 + 앞 버전의 HTML 아닌 파일 + 옮긴 선언서 */
   private async bundleOf(
     actor: Actor,
     app: Readonly<AppRow>,
@@ -76,7 +109,6 @@ export class AppCodeConvertService extends EntityService<AppCode> {
   ): Promise<AppCodeBundle> {
     const starter = await this.code.filesOf(actor, app, 0);
     const manifest = AppManifest.legacy(await this.code.manifestTextOf(actor, old));
-    const manifestBytes = Buffer.from(manifest, 'utf8');
     const kept = old.files
       .toJSON()
       .filter(
@@ -87,11 +119,27 @@ export class AppCodeConvertService extends EntityService<AppCode> {
           !AppCodeConvertService.OWN.includes(f.name),
       );
     const names = new Set(kept.map((f) => f.name));
-    const entries: PageFileEntry[] = [
+    const entries = [
       ...starter.files
         .toJSON()
         .filter((f) => !names.has(f.name) && f.name !== AppCodeBundle.MANIFEST),
       ...kept,
+    ];
+    return this.pack(starter, entries, manifest);
+  }
+
+  /**
+   * 파일 목록 + 선언서 글의 묶음. 파일은 트랜잭션 전에 BlobStore에 쓴다: source가 시작 코드면 그 파일
+   * (같은 내용이면 같은 해시라 목록이 그대로 맞는다), 그리고 선언서
+   */
+  private async pack(
+    source: AppCodeFiles,
+    files: readonly PageFileEntry[],
+    manifest: string,
+  ): Promise<AppCodeBundle> {
+    const manifestBytes = Buffer.from(manifest, 'utf8');
+    const entries: PageFileEntry[] = [
+      ...files,
       {
         name: AppCodeBundle.MANIFEST,
         blobHash: createHash('sha256').update(manifestBytes).digest('hex'),
@@ -99,8 +147,8 @@ export class AppCodeConvertService extends EntityService<AppCode> {
         sizeBytes: manifestBytes.length,
       },
     ];
-    for (const f of starter.files.toJSON()) {
-      const bytes = starter.starterBytes(f.name);
+    for (const f of source.files.toJSON()) {
+      const bytes = source.starterBytes(f.name);
       if (bytes) await this.blobs.save(bytes, f.mime);
     }
     await this.blobs.save(manifestBytes, PageFiles.typeOf(AppCodeBundle.MANIFEST));

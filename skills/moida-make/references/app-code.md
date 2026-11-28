@@ -31,7 +31,7 @@ Moida가 모든 앱에 주는 것은 데이터와 그 읽기 · 쓰기뿐이다 
 | `title` | 모두 | 이 화면의 제목 (`document.title`에) |
 | `base` · `files` | 모두 | 앱 첫 화면 주소 · 이 묶음의 파일 주소 앞부분 |
 | `site` | 모두 | `{ name, home, store, loginUrl, graphUrl }` (`graphUrl`은 공개 글이 없으면 null. "모든 앱" 링크는 `store`) |
-| `app` | 모두 | `{ name, description, kind, url, iconUrl, rssUrl, members }` (`rssUrl`은 글 목록 메뉴가 있을 때만, `members`는 회원을 받는 앱인지) |
+| `app` | 모두 | `{ name, description, kind, url, iconUrl, rssUrl, members, community }` (`rssUrl`은 글 목록 메뉴가 있을 때만, `members`는 회원을 받는 앱인지, `community`는 회원 글 · 댓글을 받는 앱인지. `kind`는 옛 칸이라 화면을 나누는 데 쓰지 않는다) |
 | `apps` · `others` | 모두 | 공개 앱 `[{ name, url, iconUrl, current }]`, `others`는 이 앱을 뺀 것 |
 | `menus` | 모두 | `[{ name, url, kind, active }]` |
 | `menu` | 메뉴 · 호 · 호 목록 메뉴가 있는 첫 화면 | `{ name, url, kind, isPosts, isIssues, isPages, isPage, rssUrl }` |
@@ -74,7 +74,8 @@ Moida가 모든 앱에 주는 것은 데이터와 그 읽기 · 쓰기뿐이다 
 ```
 
 - `hosts`는 정확한 호스트 이름만 10개까지 (와일드카드 · IP · 포트 없이). 지시가 바깥 서비스(글꼴 · 댓글)를 요구할 때만 더한다. 지도는 `hosts`에 적지 않고 `moida.map`을 쓴다 (아래 "지도": 지도 회사의 주소는 Moida가 열어 준다).
-- `members`: 가입 · 로그인을 받는다 (커뮤니티 앱은 적지 않아도 늘 받는다).
+- `members`: 가입 · 로그인을 받는다.
+- `community`: 회원 글 · 댓글 · 신고를 받는다 (`moida.community`, `members`와 함께 적는다). 앱 종류가 아니라 이 선언으로 정한다 (2026-11-28).
 - `permissions`: 브라우저 권한. `microphone` · `camera` · `geolocation` 가운데 쓰는 것만. 적지 않은 권한은 막힌다.
 - `theme`: Moida가 그리는 가입 · 로그인 화면에 입힐 색(`#rrggbb`)과 로고(묶음 바로 아래의 파일 이름).
 - `tables`: 이 앱의 데이터. 아래 "회원 · 데이터 · 권한".
@@ -110,7 +111,7 @@ Moida가 모든 앱에 주는 것은 데이터와 그 읽기 · 쓰기뿐이다 
 - 회원 한 명이 표 하나에 넣는 줄은 1,000개까지, 표 하나는 10만 줄까지다. 자주 바뀌는 값은 줄을 새로 넣지 않고 `update`로 고친다.
 - 비밀번호 · 가입 폼은 앱 코드에 두지 않는다: `moida.login()` · `moida.join()`이 Moida의 화면으로 보낸다 (원칙 8).
 - 읽기 규칙에 맞지 않는 줄은 오류 없이 빠져서 온다 (로그인하지 않은 방문자가 `member` · `owner` 표를 읽으면 빈 목록). 쓰기가 실패하면 `Error`를 던진다 (`status` · `code` · `message`): 401은 로그인이 필요하다는 뜻이고, 남의 줄을 고치려 하면 없는 줄(404)이다.
-- 커뮤니티 앱: `moida.community.topics(cursor?)` · `topic(id)` · `write({ title, body })` · `edit(id, { version, title, body })` · `remove(id, version)` · `comment(topicId, body)` · `removeComment(id, version)` · `report({ topicId | commentId, reason, note? })`. 글 · 댓글은 회원이 쓴 글자다: `textContent`로 넣고 `innerHTML`에 그대로 넣지 않는다 (`topic.html`만 서버가 거른 HTML이다).
+- 회원 글 앱(`"community": true`): `moida.community.topics(cursor?)` · `topic(id)` · `write({ title, body })` · `edit(id, { version, title, body })` · `remove(id, version)` · `comment(topicId, body)` · `removeComment(id, version)` · `report({ topicId | commentId, reason, note? })`. 글 · 댓글은 회원이 쓴 글자다: `textContent`로 넣고 `innerHTML`에 그대로 넣지 않는다 (`topic.html`만 서버가 거른 HTML이다).
 - 처음 채울 내용(레슨 · 단어 목록 같은 `write: "admin"` 표의 줄)은 앱 코드에 넣지 않는다. 답에 "넣을 줄"을 적으면 대표가 승인을 받아 넣는다. 바뀌지 않는 작은 내용은 묶음의 `data.json`에 두어도 된다.
 
 ## 지도 (moida.map, 지도 플러그인)

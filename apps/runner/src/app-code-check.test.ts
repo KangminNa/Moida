@@ -248,7 +248,7 @@ describe('정적 앱 검사 (AppCodeCheck.checks · packed)', () => {
       assert.match(lines, pattern);
     assert.equal(AppCodeCheck.fatal(bad)?.name, AppCodeCheck.BUNDLE);
 
-    // 커뮤니티 앱은 늘 회원이 있다: members 없이도 회원 규칙을 쓴다
+    // 회원 규칙 · 회원 글은 선언서로만 정한다 (2026-11-28): 옛 커뮤니티 종류 앱도 members를 적어야 하고, community는 members와 함께
     const community = AppCodeBase.from(
       Json.of({
         app_id: id(3),
@@ -267,11 +267,28 @@ describe('정적 앱 검사 (AppCodeCheck.checks · packed)', () => {
         100,
         JSON.stringify({
           render: 'static',
+          members: true,
+          community: true,
           tables: { likes: { columns: { topic: 'text' }, read: 'member', write: 'owner' } },
         }),
       ),
     ]);
     assert.deepEqual(short(club), [[AppCodeCheck.BUNDLE, true, '2개 · 200B']]);
+    const lonely = AppCodeCheck.checks(community, [
+      new AppCodeEntry('index.html', 100, '<div id="app"></div>'),
+      new AppCodeEntry(
+        'moida.json',
+        100,
+        JSON.stringify({
+          render: 'static',
+          community: true,
+          tables: { likes: { columns: { topic: 'text' }, read: 'member', write: 'owner' } },
+        }),
+      ),
+    ]);
+    const said = tail(lonely);
+    assert.match(said, /회원 글\(community\)은 회원\(members\)과 함께/);
+    assert.match(said, /표 likes의 규칙\(member · owner\)은 회원이 있는 앱에서만/);
   });
 
   test('app.zip은 묶음 전체다: 정적 앱이어야 하고, 폴더 · 이름 · 개수 규칙을 본다. 받지 못한 파일은 남는다', () => {
@@ -526,9 +543,6 @@ describe('AppManifestCheck: 옛 이름의 선언서', () => {
     assert.equal(AppManifestCheck.pick(named('cairn.json', 'moida.json'))?.name, 'moida.json');
     assert.equal(AppManifestCheck.pick(named('index.html')), undefined);
     assert.ok(AppManifestCheck.isManifest('cairn.json'));
-    assert.deepEqual(
-      AppManifestCheck.problems('{"cairn":1,"render":"static"}', 'page', new Set()),
-      [],
-    );
+    assert.deepEqual(AppManifestCheck.problems('{"cairn":1,"render":"static"}', new Set()), []);
   });
 });

@@ -5,10 +5,9 @@ import {
   type SettingShape,
   type Sql,
 } from '../../platform';
+import type { MenuKind } from '../blog.tables';
 import { Menu } from '../menu/menu';
 import { MenuRepository } from '../menu/menu.repository';
-import type { Page } from '../page/page';
-import { PageRepository } from '../page/page.repository';
 import { App } from './app';
 import { CreateAppInput, UpdateAppInput } from './app.input';
 import { AppRepository } from './app.repository';
@@ -16,8 +15,8 @@ import { AppRepository } from './app.repository';
 /**
  * 앱 만들기 · 고치기 한 번을 부르는 쪽의 트랜잭션에서 (MenuEdit과 같은 모양).
  * 관리자의 만들기 · 고치기(AppService), 설정 바꾸기 제안의 미리 해 보기, 승인 뒤 적용이 같은 줄을 지난다.
- * 만들기는 시작 메뉴와 페이지 앱의 페이지까지 한 번에 준비하고, 저장은 save가 한다 (미리 해 보기는 부르지 않는다).
- * 앱과 메뉴 · 페이지를 한 번에 만드는 이 줄만 메뉴 · 페이지의 Repository를 함께 쓴다 (IssueService와 같은 예외)
+ * 만들기는 시작 메뉴까지 한 번에 준비하고, 저장은 save가 한다 (미리 해 보기는 부르지 않는다).
+ * 앱과 메뉴를 한 번에 만드는 이 줄만 메뉴의 Repository를 함께 쓴다 (IssueService와 같은 예외)
  */
 export class AppEdit {
   /**
@@ -33,14 +32,14 @@ export class AppEdit {
     versioned: true,
     grants: [],
   };
-  /** 종류마다 시작 메뉴 (menus를 보내지 않았을 때): 블로그는 글 목록, 매거진은 호 목록 */
-  private static readonly BLOG_STARTER = ['글', 'posts', Menu.POSTS] as const;
-  private static readonly MAGAZINE_STARTER = ['호', 'issues', Menu.ISSUES] as const;
+
+  /** 옛 종류를 주고 메뉴 이름은 주지 않은 만들기의 시작 메뉴: 블로그는 글 목록, 매거진은 호 목록 */
+  private static readonly STARTERS: Readonly<Record<string, readonly [string, string, MenuKind]>> =
+    { blog: ['글', 'posts', Menu.POSTS], magazine: ['호', 'issues', Menu.ISSUES] };
 
   private readonly apps: AppRepository;
   private app: App | null = null;
   private menus: Menu[] = [];
-  private page: Page | null = null;
 
   constructor(
     private readonly tx: Sql,
@@ -51,21 +50,18 @@ export class AppEdit {
     this.apps = new AppRepository(tx);
   }
 
-  /** 새 앱(비공개)과 시작 메뉴, 페이지 앱의 페이지 (아직 저장 전) */
+  /**
+   * 새 앱(비공개)과 시작 메뉴 (아직 저장 전). 종류는 칸에 적고 시작 메뉴의 기본만 정한다 (2026-11-28: 기능은 선언서로,
+   * 만든 뒤에는 종류 칸을 읽지 않는다)
+   */
   async create(req: CreateAppInput, now: Date): Promise<App> {
     const app = App.open(this.spaceId, req.kind ?? App.PLAIN, req.fields, now);
     await this.assertFree(app.slug, null);
-    if (app.kind === App.PAGE) {
-      // 페이지 없이도 만든다: 화면은 앱 코드다 (스토어 2-6). 주면 그 페이지를 앱에 넣는다
-      if (req.pageId !== null) {
-        this.page = await new PageRepository(this.tx).lockForApp(this.spaceId, req.pageId);
-        this.page.moveToApp(app.id, now);
-      }
-    } else if (req.pageId !== null) {
-      throw new RuleViolation('페이지는 페이지 앱에만 넣어요');
-    }
+    const starter = AppEdit.STARTERS[req.kind ?? ''];
     this.menus =
-      req.kind === null ? this.named(app, req.menus, now) : this.starters(app, req.menus, now);
+      req.menus === null && starter
+        ? [Menu.open(this.spaceId, app.id, starter[2], { name: starter[0], slug: starter[1] }, now)]
+        : this.named(app, req.menus, now);
     this.app = app;
     return app;
   }
@@ -103,13 +99,12 @@ export class AppEdit {
     );
   }
 
-  /** 준비한 앱과 시작 메뉴 · 페이지를 저장한다 (앱이 먼저: 메뉴 · 페이지가 앱을 가리킨다) */
+  /** 준비한 앱과 시작 메뉴를 저장한다 (앱이 먼저: 메뉴가 앱을 가리킨다) */
   async save(): Promise<void> {
     if (!this.app) throw new Error('저장할 앱이 없어요');
     await this.apps.save(this.app);
     const menus = new MenuRepository(this.tx);
     for (const menu of this.menus) await menus.save(menu);
-    if (this.page) await new PageRepository(this.tx).save(this.page);
   }
 
   /** 다른 앱이 쓰는 주소면 409 (저장 때의 UNIQUE와 같은 판단을 미리 해 보기에서도 하려고) */
@@ -118,26 +113,9 @@ export class AppEdit {
       throw new Conflict('이미 쓰는 앱 주소예요');
   }
 
-  /** 종류 없는 앱의 시작 메뉴 (2026-11-28): 이름을 준 글 목록 메뉴만, 주지 않으면 없다 */
+  /** 시작 메뉴 (2026-11-28): 이름을 준 글 목록 메뉴만, 주지 않으면 없다 (종류로 정하던 기본 메뉴는 없앴다) */
   private named(app: App, names: readonly string[] | null, now: Date): Menu[] {
     return (names ?? []).map((name, sort) =>
-      Menu.open(this.spaceId, app.id, Menu.POSTS, { name, sort }, now),
-    );
-  }
-
-  /** 옛 종류를 준 만들기의 시작 메뉴: 이름을 주면 그 이름들의 글 목록 메뉴, 아니면 종류의 기본. 페이지 앱은 이름을 준 것만, 커뮤니티 앱은 없다 */
-  private starters(app: App, names: readonly string[] | null, now: Date): Menu[] {
-    if (app.kind === App.PAGE) return this.named(app, names, now);
-    if (app.kind === App.COMMUNITY) {
-      if (names !== null) app.assertHoldsMenus();
-      return [];
-    }
-    if (names === null) {
-      const [name, slug, kind] =
-        app.kind === 'magazine' ? AppEdit.MAGAZINE_STARTER : AppEdit.BLOG_STARTER;
-      return [Menu.open(this.spaceId, app.id, kind, { name, slug }, now)];
-    }
-    return names.map((name, sort) =>
       Menu.open(this.spaceId, app.id, Menu.POSTS, { name, sort }, now),
     );
   }

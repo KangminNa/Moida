@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
+import { CommunitySite } from '../../../testing/community-site';
 import { Database, OutboxWorker, SystemActor } from '../../platform';
 import { AppCodeAddedInput } from './chat.input';
 import { ChatResultService } from './chat-result.service';
@@ -60,7 +61,7 @@ async function chatTurn(message: string): Promise<{ chatId: string; job: Json }>
 
 async function newApp(kind: string, visibility: 'private' | 'public' = 'private'): Promise<Json> {
   const slug = `pub-${randomUUID().slice(0, 8)}`;
-  const app = ok(
+  const made = ok(
     await api.request('POST', '/api/apps', owner, {
       requestId: randomUUID(),
       kind,
@@ -69,6 +70,8 @@ async function newApp(kind: string, visibility: 'private' | 'public' = 'private'
     }),
     201,
   );
+  // 회원 글은 선언서로 받는다 (2026-11-28)
+  const app = kind === 'community' ? await CommunitySite.declare(api, owner, made) : made;
   if (visibility === 'private') return app;
   return ok(
     await api.request('PATCH', `/api/apps/${app.id}`, owner, {

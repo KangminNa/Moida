@@ -7,6 +7,7 @@ import {
   type Unchecked,
   ValueList,
 } from '../../platform';
+import { AppManifest } from '../app-code/app-manifest';
 import {
   APP_KIND,
   APP_VISIBILITY,
@@ -18,16 +19,14 @@ import {
 import { AppView } from './app.view';
 import type { AppDomainProof } from './app-domain.policy';
 
-// 앱 하나 (blog.apps, 스토어 1단계, docs/스토어.md). 앱 종류(blog · magazine · page)로 만든 서비스 하나이고 바깥 주소는 /<slug>다.
+// 앱 하나 (blog.apps, 스토어 1단계, docs/스토어.md). 바깥 주소는 /<slug>다. 종류 칸(kind)은 원칙 2로 남기지만 읽지 않는다 (2026-11-28):
+// 무엇을 받는지는 보이는 코드의 선언서(apps.code_manifest, 회원 글은 "community")로 정한다.
 // 비공개로 만들어지고 관리자가 공개로 바꾼다. 방문자에게 앱의 글 · 메뉴 · 호 · 페이지가 보이려면 앱도 공개여야 한다
-// (각 Query의 방문자 조건). 종류는 만들 때만 정한다. 공개 여부가 바뀌거나 지우면 blog.app.changed로 알린다 (vault의 그래프 사본).
+// (각 Query의 방문자 조건). 공개 여부가 바뀌거나 지우면 blog.app.changed로 알린다 (vault의 그래프 사본).
 export class App extends TableEntity<AppRow, AppNew> {
   static readonly PUBLIC: AppVisibility = 'public';
-  static readonly PAGE: AppKind = 'page';
   /** 종류를 고르지 않은 새 앱이 받는 칸 값 (2026-11-28: 종류로 나누지 않는다, 기능은 선언서로. 칸은 원칙 2로 남긴다) */
   static readonly PLAIN: AppKind = 'blog';
-  /** 커뮤니티 (스토어 3-1): 회원 · 글 · 댓글은 community 모듈에 있다. 메뉴 · 블로그 글 · 페이지를 두지 않고 지우지 않는다 */
-  static readonly COMMUNITY: AppKind = 'community';
   /** 관리자가 대화에서 요청한 배포 (2026-11-24, task가 바로 승인한 결재로 온다: AppPublishHandler) */
   static readonly PUBLISH_ACTION = 'blog.app.publish';
   static readonly NAME_MAX = 40;
@@ -176,10 +175,6 @@ export class App extends TableEntity<AppRow, AppNew> {
     return this.row.space_id;
   }
 
-  get kind(): AppKind {
-    return this.row.kind;
-  }
-
   get slug(): string {
     return this.row.slug;
   }
@@ -203,10 +198,10 @@ export class App extends TableEntity<AppRow, AppNew> {
     this.accept(changes, App.RULES);
     if (this.row === before) return;
     if (this.row.visibility !== App.PUBLIC) this.put('home', false);
-    // 커뮤니티는 회원 가입 · 쓰기가 앱 도메인에서만 되어, 확인한 도메인 없이 공개하면 아무도 가입하지 못한다 (스토어 3-2).
+    // 회원 글을 받는 앱(선언서 community)은 회원 가입 · 쓰기가 앱 도메인에서만 되어, 확인한 도메인 없이 공개하면 아무도 가입하지 못한다 (스토어 3-2).
     // 공개로 바꿀 때만 본다 (복원한 공개 커뮤니티는 도메인이 없어도 다른 칸을 고칠 수 있다)
     if (
-      this.row.kind === App.COMMUNITY &&
+      this.community &&
       this.row.visibility === App.PUBLIC &&
       before.visibility !== App.PUBLIC &&
       this.row.domain_checked_at === null &&
@@ -242,11 +237,7 @@ export class App extends TableEntity<AppRow, AppNew> {
     if (domain === this.row.domain) return;
     // 공개 중인 커뮤니티의 확인한 도메인을 바꾸면 확인이 비워져 회원이 들어오지 못한다 (스토어 3-2): 비공개로 바꾼 뒤에.
     // 확인한 도메인이 없는 공개 커뮤니티(도메인은 백업에 없어 복원한 앱)는 그대로 정하고 확인한다
-    if (
-      this.row.kind === App.COMMUNITY &&
-      this.row.visibility === App.PUBLIC &&
-      this.row.domain_checked_at !== null
-    )
+    if (this.community && this.row.visibility === App.PUBLIC && this.row.domain_checked_at !== null)
       throw new RuleViolation('공개 중인 커뮤니티는 비공개로 바꾼 뒤에 도메인을 바꿔요');
     this.put('domain', domain);
     this.put('domain_checked_at', null);
@@ -271,38 +262,22 @@ export class App extends TableEntity<AppRow, AppNew> {
   }
 
   /**
-   * 메뉴를 둘 수 있는가: 커뮤니티 앱은 회원의 글이 앱의 전부라 메뉴가 없다.
-   * 옛 페이지 앱도 메뉴를 둘 수 있다 (2026-11-28: 앱 종류로 기능을 나누지 않는다)
-   */
-  assertHoldsMenus(): void {
-    if (this.row.kind === App.COMMUNITY)
-      throw new RuleViolation('커뮤니티 앱에는 메뉴를 둘 수 없어요');
-  }
-
-  /** 블로그 글을 넣을 수 있는가: 커뮤니티 앱의 글은 회원의 글이다 (community) */
-  assertHoldsPosts(): void {
-    if (this.row.kind === App.COMMUNITY)
-      throw new RuleViolation('커뮤니티 앱에는 블로그 글을 넣을 수 없어요');
-  }
-
-  /** 페이지를 넣고 뺄 수 있는 앱인가: 페이지 앱의 페이지는 만들 때 정하고 앱을 지울 때까지 그대로다 */
-  assertLoosePages(): void {
-    if (this.row.kind === App.PAGE)
-      throw new RuleViolation('페이지 앱의 페이지는 바꿀 수 없어요. 앱을 지운 뒤 옮겨 주세요');
-  }
-
-  /**
    * 지우기 전에 (Service가 안이 비었는지 본 뒤): 그래프 사본이 이 앱의 글을 숨기게 알린다.
-   * 커뮤니티 앱은 지우지 않는다: 회원 · 글이 community에 남아 있다 (비공개로 둔다, 스토어 3-1)
+   * 회원 글을 받는 앱은 지우지 않는다: 회원 · 글이 community에 남아 있다 (비공개로 둔다, 스토어 3-1)
    */
   remove(): void {
-    if (this.row.kind === App.COMMUNITY)
-      throw new RuleViolation('커뮤니티 앱은 지울 수 없어요. 비공개로 바꿔 주세요');
+    if (this.community)
+      throw new RuleViolation('회원 글을 받는 앱은 지울 수 없어요. 비공개로 바꿔 주세요');
     this.record(this.changed(true));
   }
 
   view(): AppView {
     return new AppView(this.row);
+  }
+
+  /** 회원 글 · 댓글 · 신고를 받는 앱인가: 보이는 코드의 선언서에 community (2026-11-28, 종류 칸 대신) */
+  private get community(): boolean {
+    return AppManifest.communityOf(this.row.code_manifest);
   }
 
   /** vault의 사본이 순서를 맞추도록 저장 뒤의 앱 버전을 함께 보낸다 */

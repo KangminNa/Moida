@@ -150,14 +150,9 @@ export class PostRestore extends ArchivePart {
     const icons = new Set(this.apps.flatMap((a) => (a.icon === null ? [] : [a.icon])));
     const lost = [...attached, ...icons].filter((hash) => !this.photos.has(hash)).length;
     const loose = [...this.photos.keys()].filter((h) => !attached.has(h) && !icons.has(h)).length;
-    // 페이지가 없는 묶음(2026-11-28 전의 백업)의 페이지 앱
-    const pageApps = this.places.pages.length > 0 ? 0 : this.apps.filter((a) => a.isPage).length;
     return [
       ...(lost > 0 ? [`글 · 앱이 쓰는데 묶음에 없는 사진 ${lost}개는 빠져요`] : []),
       ...(loose > 0 ? [`어느 글에도 붙지 않은 사진 ${loose}개는 다음 내보내기에서 빠져요`] : []),
-      ...(pageApps > 0
-        ? [`이 묶음에는 페이지가 없어 페이지 앱 ${pageApps}개는 페이지 없이 들어와요`]
-        : []),
     ];
   }
 

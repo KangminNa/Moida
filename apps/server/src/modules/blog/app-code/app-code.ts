@@ -1,11 +1,5 @@
 import { BaseEntity, DomainEvent, NotFound, TableEntity } from '../../platform';
-import type {
-  AppCodeVersionNew,
-  AppCodeVersionSource,
-  AppKind,
-  AppNew,
-  AppRow,
-} from '../blog.tables';
+import type { AppCodeVersionNew, AppCodeVersionSource, AppNew, AppRow } from '../blog.tables';
 import { AppCodeStateView } from './app-code.view';
 import type { AppCodeBundle } from './app-code-bundle';
 import type { AppManifest } from './app-manifest';
@@ -26,18 +20,15 @@ export class AppCode extends TableEntity<AppRow, AppNew> {
   static readonly NOTE_MAX = 2000;
   /** 템플릿 앱 전환으로 쌓은 버전 (2026-11-28): 시작 코드 위에 앞 버전의 그림 · 파일과 선언서를 얹은 것 */
   static readonly CONVERTED_NOTE = '템플릿 앱 전환: 같은 데이터를 그리는 정적 앱';
+  /** 옛 커뮤니티 종류 앱의 선언서에 회원 글을 켠 버전 (2026-11-28, AppCodeConvertService.markCommunities) */
+  static readonly COMMUNITY_NOTE = '회원 글 선언: 옛 커뮤니티 앱의 선언서에 members · community';
   private static readonly CONVERTED_SOURCE: AppCodeVersionSource = 'starter';
   private static readonly PUBLIC = 'public';
-  private static readonly COMMUNITY = 'community';
   /** 이번에 쌓을 버전 (saveParts가 넣는다) */
   private added: AppCodeVersionNew | null = null;
 
   static restore(row: AppRow): AppCode {
     return new AppCode(row);
-  }
-
-  get kind(): AppKind {
-    return this.row.kind;
   }
 
   get spaceId(): string {
@@ -75,18 +66,10 @@ export class AppCode extends TableEntity<AppRow, AppNew> {
   /**
    * 템플릿 앱 전환 (2026-11-28, 스토어 14 A5): 템플릿 버전이 보이던 앱에 같은 데이터를 그리는 정적 버전을 쌓아 바로 보인다.
    * 공개 앱도 확인을 기다리지 않는다: 공개 상태와 보이는 데이터는 그대로이고 그리는 법만 바뀐다 (템플릿은 더 그려지지 않아
-   * 기다리면 화면이 깨진다). 기다리던 템플릿 버전도 함께 풀린다
+   * 기다리면 화면이 깨진다). 기다리던 템플릿 버전도 함께 풀린다. 옛 커뮤니티 앱에 회원 글 선언을 켤 때도 같다 (note가 다르다)
    */
-  convert(bundle: AppCodeBundle, now: Date): void {
-    const seq = this.stack(
-      bundle,
-      AppCode.CONVERTED_SOURCE,
-      null,
-      null,
-      AppCode.CONVERTED_NOTE,
-      now,
-      false,
-    );
+  convert(bundle: AppCodeBundle, now: Date, note: string): void {
+    const seq = this.stack(bundle, AppCode.CONVERTED_SOURCE, null, null, note, now, false);
     this.put('code_seq', seq);
     this.announceShown(seq, true, bundle.manifest);
   }
@@ -101,7 +84,7 @@ export class AppCode extends TableEntity<AppRow, AppNew> {
     now: Date,
     held: boolean,
   ): number {
-    bundle.assertFits(this.row.kind);
+    bundle.assertFits();
     const seq = this.row.code_versions + 1;
     this.put('code_versions', seq);
     if (held) this.put('code_pending_seq', seq);
@@ -201,7 +184,7 @@ export class AppCode extends TableEntity<AppRow, AppNew> {
         appId: this.id,
         seq,
         settled,
-        members: members || this.row.kind === AppCode.COMMUNITY,
+        members,
         tables,
       }),
     );

@@ -12,6 +12,7 @@ import {
   SettingActor,
   type SettingChangeInput,
 } from '../../platform';
+import { AppManifest } from '../app-code/app-manifest';
 import { apps } from '../blog.schema';
 import type { AppRow } from '../blog.tables';
 import { App } from './app';
@@ -100,20 +101,21 @@ export class AppQuery extends BaseQuery {
 
   /**
    * 다른 모듈이 platform Lookups 'app'으로 묻는 앱 이름 (스토어 2단계: 대화의 앱). 관리자는 공간의 앱, 그 밖은 공개 앱만.
-   * 볼 수 없거나 없는 앱은 빠진다. kind를 주면 그 종류의 앱만 (Lookups 'community-app', 스토어 3-1: 커뮤니티가 공개된 커뮤니티 앱인지 묻는다)
+   * 볼 수 없거나 없는 앱은 빠진다. community면 회원 글을 받는 앱만 (Lookups 'community-app', 스토어 3-1:
+   * 커뮤니티가 묻는다. 보이는 코드의 선언서에 community, 2026-11-28 종류 대신)
    */
   async names(
     actor: Actor,
     ids: readonly string[],
-    kind: AppRow['kind'] | null = null,
+    community = false,
   ): Promise<ReadonlyMap<string, string>> {
     const where =
       actor.kind === 'owner'
         ? this.sql`AND space_id = ${actor.requireSpace()}`
         : this.sql`AND visibility = ${App.PUBLIC}`;
-    const ofKind = kind === null ? this.sql`` : this.sql`AND kind = ${kind}`;
+    const only = community ? this.sql`AND code_manifest->>'community' = 'true'` : this.sql``;
     const rows = await this.sql<Pick<AppRow, 'id' | 'name'>[]>`
-      SELECT id, name FROM blog.apps WHERE id = ANY(${ids as string[]}::uuid[]) ${where} ${ofKind}`;
+      SELECT id, name FROM blog.apps WHERE id = ANY(${ids as string[]}::uuid[]) ${where} ${only}`;
     return new Map(rows.map((r) => [r.id, r.name]));
   }
 
@@ -146,7 +148,7 @@ export class AppQuery extends BaseQuery {
   }
 
   /**
-   * 대화에서 요청한 배포 전에 빠진 점 (platform ActionChecks, 2026-11-24 blog.app.publish): 없는 앱 · 도메인을 확인하지 않은 커뮤니티.
+   * 대화에서 요청한 배포 전에 빠진 점 (platform ActionChecks, 2026-11-24 blog.app.publish): 없는 앱 · 도메인을 확인하지 않은 회원 글 앱.
    * 요청한 에이전트의 공간에서 찾는다. 빠진 점이 없으면 null
    */
   async publishProblem(actor: Actor, appId: string): Promise<string | null> {
@@ -155,7 +157,7 @@ export class AppQuery extends BaseQuery {
     const shared = this.gate.appsHost() !== null;
     if (
       app.visibility !== App.PUBLIC &&
-      app.kind === App.COMMUNITY &&
+      AppManifest.communityOf(app.code_manifest) &&
       !app.domain_checked_at &&
       !shared
     )
@@ -164,7 +166,7 @@ export class AppQuery extends BaseQuery {
   }
 
   /**
-   * 회원을 받는 앱 (Lookups 'member-app', 스토어 12.3): 커뮤니티 앱이거나 보이는 코드의 선언서에 members가 참인 앱.
+   * 회원을 받는 앱 (Lookups 'member-app', 스토어 12.3): 보이는 코드의 선언서에 members가 참인 앱 (community는 members와 함께다).
    * 관리자는 공간의 그런 앱, 그 밖은 공개했고 도메인 연결을 확인한 앱만 (회원 가입 · 로그인은 앱 도메인에서만 된다).
    * 공통 앱 도메인이 있으면(2026-11-27) 모든 공개 앱이 그 도메인에서 회원을 받는다
    */
@@ -178,7 +180,7 @@ export class AppQuery extends BaseQuery {
     const rows = await this.sql<Pick<AppRow, 'id' | 'name'>[]>`
       SELECT id, name FROM blog.apps
       WHERE id = ANY(${ids as string[]}::uuid[]) ${where}
-        AND (kind = ${App.COMMUNITY} OR code_manifest->>'members' = 'true')`;
+        AND code_manifest->>'members' = 'true'`;
     return new Map(rows.map((r) => [r.id, r.name]));
   }
 
