@@ -69,7 +69,7 @@ const COMMUNITY_TABS: readonly AppTab[] = [
 
 /** 이 앱에 보일 탭: 회원 탭은 회원을 받는 앱에만 (커뮤니티의 회원은 커뮤니티 탭 안에 있다, 스토어 12.3) */
 function tabsOf(app: AdminApp): readonly AppTab[] {
-  if (app.kind === 'community') return COMMUNITY_TABS;
+  if (app.community) return COMMUNITY_TABS;
   return TABS.filter((t) => t !== 'members' || app.members);
 }
 
@@ -95,7 +95,7 @@ export function AppPanel({ id, tab: asked }: { id: string; tab: AppTab }) {
 
   const tabs = tabsOf(app);
   const tab = tabs.includes(asked) ? asked : 'overview';
-  const community = app.kind === 'community';
+  const community = app.community;
   /** 커뮤니티는 연결을 확인한 도메인이 있어야 공개된다 (스토어 3-2, 서버 App.edit) */
   const needsDomain = community && app.visibility !== 'public' && !app.domainCheckedAt;
 
@@ -133,7 +133,7 @@ export function AppPanel({ id, tab: asked }: { id: string; tab: AppTab }) {
         <div>
           <h1>{app.name}</h1>
           <p>
-            {app.kind === 'community' ? `${APP_KIND_LABELS.community} · ` : ''}
+            {community ? `${APP_KIND_LABELS.community} · ` : ''}
             {open ? (
               <NewTabLink href={app.url}>{app.url}</NewTabLink>
             ) : (

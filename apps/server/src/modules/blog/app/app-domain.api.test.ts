@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, ApiResult, TestUser } from '../../../testing/api-client';
+import { CommunitySite } from '../../../testing/community-site';
 import { Database, HostGate } from '../../platform';
 
 // 앱마다 도메인 (스토어 3-0, docs/스토어.md 11장): 도메인 정하기(관리자) · 앱 도메인으로 온 요청(HostGate) ·
@@ -32,7 +33,7 @@ function viaHost(
 }
 
 async function newApp(slug: string, kind = 'blog'): Promise<Json> {
-  return ok(
+  const made = ok(
     await api.request('POST', '/api/apps', owner, {
       requestId: randomUUID(),
       kind,
@@ -41,6 +42,8 @@ async function newApp(slug: string, kind = 'blog'): Promise<Json> {
     }),
     201,
   );
+  // 회원 글은 선언서로 받는다 (2026-11-28)
+  return kind === 'community' ? CommunitySite.declare(api, owner, made) : made;
 }
 
 const patch = (app: Json, body: Json, as = owner, headers: Record<string, string> = {}) =>

@@ -158,6 +158,18 @@ export class AppCodeQuery extends BaseQuery {
 
   /** 앱 한 줄 (쓰기 전에 읽기: 일꾼 · 관리자 · 승인한 앱 화면 공개). 없거나 다른 공간이면 null */
   /** 코드 버전이 보이는 모든 앱 (템플릿 앱 전환, 서버가 부른다) */
+  /**
+   * 옛 커뮤니티 종류 앱 가운데 보이는 선언서에 회원 글(community)이 없는 앱 (2026-11-28 전환, AppCodeConvertService).
+   * 앱 종류 칸(apps.kind)을 읽는 곳은 이 전환 하나뿐이다
+   */
+  async formerCommunities(actor: Actor): Promise<AppRow[]> {
+    actor.assertOwnerOrSystem();
+    return this.sql<AppRow[]>`
+      SELECT * FROM blog.apps
+      WHERE kind = 'community' AND (code_manifest->>'community') IS DISTINCT FROM 'true'
+      ORDER BY created_at, id`;
+  }
+
   async codedApps(actor: Actor): Promise<AppRow[]> {
     actor.assertOwnerOrSystem();
     const all = await this.rows(apps, {}, { order: ['created_at', 'id'] });

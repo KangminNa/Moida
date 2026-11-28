@@ -41,10 +41,10 @@ export async function memberPlace(rawApp: string): Promise<MemberPlace> {
   return { app, host, base, appHeader, account: me.account, member: me.member, csrf: me.csrf };
 }
 
-/** 커뮤니티 앱만 여는 화면 (글쓰기 · 댓글 · 신고): 회원만 받는 다른 앱에서는 없는 주소 (스토어 12.3) */
+/** 회원 글을 받는 앱(선언서의 community)만 여는 화면 (글쓰기 · 댓글 · 신고): 회원만 받는 다른 앱에서는 없는 주소 (스토어 12.3) */
 export async function communityPlace(rawApp: string): Promise<MemberPlace> {
   const place = await memberPlace(rawApp);
-  if (place.app.kind !== 'community') notFound();
+  if (!place.app.community) notFound();
   return place;
 }
 

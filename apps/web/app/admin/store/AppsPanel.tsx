@@ -15,7 +15,6 @@ import { StoreTermsNotice } from './StoreTermsNotice';
 function summary(app: AdminApp): string {
   const c = app.counts;
   if (!c) return '';
-  if (app.kind === 'page') return `페이지 ${c.pages}`;
   return [`공개 글 ${c.published}`, c.drafts > 0 ? `초안 ${c.drafts}` : '', `메뉴 ${c.menus}`]
     .filter(Boolean)
     .join(' · ');
@@ -60,7 +59,8 @@ export function AppsPanel() {
               <AppIcon app={a} size="small" />
               <div className="item-main">
                 <b>
-                  {a.name} <span className="pill">{APP_KIND_LABELS[a.kind]}</span>{' '}
+                  {a.name}{' '}
+                  {a.community && <span className="pill">{APP_KIND_LABELS.community}</span>}{' '}
                   <span className="pill">{a.visibility === 'public' ? '공개' : '비공개'}</span>
                   {waiting(a) > 0 && <span className="pill on">승인 대기 {waiting(a)}</span>}
                 </b>

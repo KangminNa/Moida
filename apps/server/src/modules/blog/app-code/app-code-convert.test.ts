@@ -120,3 +120,48 @@ describe('템플릿 앱 전환', () => {
     assert.deepEqual(shown.hosts, []);
   });
 });
+
+describe('옛 커뮤니티 종류 앱 (2026-11-28: 회원 글은 선언서의 community)', () => {
+  test('종류만 community인 앱에 members · community를 켠 버전을 쌓아 바로 보이고, 한 번만 한다', async () => {
+    // 코드가 없는 앱 (시작 코드 위에) · 코드가 있는 앱 (보이는 버전 위에)
+    const bare = ok(
+      await api.request('POST', '/api/apps', owner, {
+        requestId: randomUUID(),
+        kind: 'community',
+        name: '옛 모임',
+        slug: `old-club-${mark}`,
+      }),
+      201,
+    );
+    const coded = ok(
+      await api.request('POST', '/api/apps', owner, {
+        requestId: randomUUID(),
+        kind: 'community',
+        name: '옛 모임 코드',
+        slug: `old-coded-${mark}`,
+      }),
+      201,
+    );
+    ok(
+      await api.request('POST', `/api/apps/${coded.id}/code/starter`, owner, {
+        version: coded.version,
+      }),
+    );
+    const listed = async () =>
+      (ok(await api.get('/api/apps', owner)).apps as Json[]).filter(
+        (a) => a.id === bare.id || a.id === coded.id,
+      );
+    for (const app of await listed()) assert.equal(app.community, false, '선언 전에는 받지 않는다');
+
+    const convert = api.service(AppCodeConvertService);
+    assert.ok((await convert.markCommunities(new SystemActor())) >= 2);
+    for (const app of await listed()) {
+      assert.deepEqual([app.members, app.community], [true, true], String(app.slug));
+      const detail = ok(await api.get(`/api/apps/${app.id}/code`, owner));
+      assert.equal(detail.current, detail.latest);
+      const top = (detail.versions as Json[]).find((v) => v.seq === detail.current) as Json;
+      assert.equal(top.note, AppCode.COMMUNITY_NOTE);
+    }
+    assert.equal(await convert.markCommunities(new SystemActor()), 0, '다시 돌려도 쌓지 않는다');
+  });
+});

@@ -24,14 +24,17 @@ function ok(res: ApiResult, status = 200): Json {
 /** 약관 없이 공개한 커뮤니티 앱 (CommunitySite.link는 약관을 먼저 공개한다) */
 async function bareApp(slug: string): Promise<{ id: string; host: string }> {
   const host = `${slug}.example.com`;
-  const app = ok(
-    await api.request('POST', '/api/apps', owner, {
-      requestId: randomUUID(),
-      kind: 'community',
-      name: `빈 약관 ${slug}`,
-      slug,
-    }),
-    201,
+  const app = await CommunitySite.declare(
+    api,
+    owner,
+    ok(
+      await api.request('POST', '/api/apps', owner, {
+        requestId: randomUUID(),
+        name: `빈 약관 ${slug}`,
+        slug,
+      }),
+      201,
+    ),
   );
   const set = ok(
     await api.request('PATCH', `/api/apps/${app.id}`, owner, {

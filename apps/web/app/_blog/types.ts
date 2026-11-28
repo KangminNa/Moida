@@ -12,7 +12,6 @@ import type {
   AppCodeView,
 } from '../../../server/src/modules/blog/app-code/app-code.view';
 import type {
-  AppScreenPageView,
   AppScreenRedirectView,
   AppScreenStaticView,
 } from '../../../server/src/modules/blog/app-code/app-screen.view';
@@ -103,7 +102,6 @@ export type AppDomainList = ReturnType<AppDomainListView['toJSON']>;
 
 /** 앱 화면 하나 (스토어 1-6, 방문자). 다른 주소로 보낼 때는 redirect만 */
 export type AppScreenRedirect = ReturnType<AppScreenRedirectView['toJSON']>;
-export type AppScreenPage = ReturnType<AppScreenPageView['toJSON']>;
 /** 앱의 화면 (스토어 9.13, 2026-11-28부터 앱은 모두 정적 앱): 묶음의 파일 하나와 그 주소의 데이터 (moida: 1) */
 export type AppScreenStatic = ReturnType<AppScreenStaticView['toJSON']>;
 export type AppScreenData = NonNullable<AppScreenStatic['data']>;

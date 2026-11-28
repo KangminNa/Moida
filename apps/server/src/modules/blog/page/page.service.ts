@@ -56,11 +56,8 @@ export class PageService extends EntityService<Page> {
       const now = new Date();
       page.edit(req.title, req.visibility, req.direction, now);
       if (req.appId !== undefined) {
-        // 페이지 앱의 페이지는 앱과 함께 정해져 옮기지 않는다 (앱을 지우면 풀린다)
-        const apps = new AppRepository(tx);
-        if (page.appId !== null) (await apps.holder(spaceId, page.appId)).assertLoosePages();
-        const app = req.appId === null ? null : await apps.holder(spaceId, req.appId);
-        app?.assertLoosePages();
+        const app =
+          req.appId === null ? null : await new AppRepository(tx).holder(spaceId, req.appId);
         page.moveToApp(app?.id ?? null, now);
       }
       if (req.menuId !== undefined) {

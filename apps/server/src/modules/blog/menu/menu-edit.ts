@@ -31,10 +31,9 @@ export class MenuEdit {
     private readonly spaceId: string,
   ) {}
 
-  /** 새 메뉴 (아직 저장 전). 넣을 앱은 메뉴를 저장하는 동안 지워지지 않게 공유 잠금 (페이지 앱에는 메뉴가 없다) */
+  /** 새 메뉴 (아직 저장 전). 넣을 앱은 메뉴를 저장하는 동안 지워지지 않게 공유 잠금 (어느 앱이든 메뉴를 둔다, 2026-11-28) */
   async open(req: CreateMenuInput, now: Date): Promise<Menu> {
     const app = await new AppRepository(this.tx).holder(this.spaceId, req.appId);
-    app.assertHoldsMenus();
     return Menu.open(this.spaceId, app.id, req.kind, req.fields, now);
   }
 

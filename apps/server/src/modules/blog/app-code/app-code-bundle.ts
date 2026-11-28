@@ -27,7 +27,6 @@ export class AppCodeBundle {
       : AppCodeBundle.MANIFEST;
   }
 
-  private static readonly COMMUNITY = 'community';
   private constructor(
     readonly files: PageFiles,
     /** 선언서 (moida.json. 없으면 AppManifest.NONE) */
@@ -43,9 +42,9 @@ export class AppCodeBundle {
     return PageFiles.of(raw, true);
   }
 
-  /** 이 묶음을 그 종류의 앱에 둘 수 있는가. 아니면 RuleViolation */
-  assertFits(kind: string): void {
-    this.manifest.assertFits(kind, AppCodeBundle.COMMUNITY);
+  /** 선언서의 규칙에 맞는가 (회원 규칙의 표는 회원을 받는 앱에서만). 아니면 RuleViolation */
+  assertFits(): void {
+    this.manifest.assertFits();
   }
 
   /**
