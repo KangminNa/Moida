@@ -1,10 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, AgentActor, BaseService, Conflict, Database, Forbidden } from '../../platform';
 import { ChatRepository } from '../chat/chat.repository';
+import { TaskRepository } from './task.repository';
 import type { SetPlanInput } from './task-plan.input';
 import { TaskPlan } from './task-plan.policy';
 import { PlanSetView } from './task-plan.view';
-import { TaskRepository } from './task.repository';
 
 // 맡은 일의 계획 쓰기 (MCP set_plan, 2026-11-20 큰 일은 계획 먼저). TaskService에서 나눴다 (2026-11-28, 300줄)
 @Injectable()

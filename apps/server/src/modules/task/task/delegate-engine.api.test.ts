@@ -164,7 +164,7 @@ describe('delegate_task의 engine', () => {
     const rows = await db.sql<{ title: string; payload: Json }[]>`
       SELECT title, payload FROM task.tasks WHERE parent_id = ${String((job.task as Json).id)} ORDER BY title`;
     const byTitle = new Map(rows.map((r) => [r.title, r.payload]));
-    assert.equal((byTitle.get('gemini로')?.runtime as Json).tool, 'gemini');
+    assert.equal((byTitle.get('gemini로')?.runtime as Json | undefined)?.tool, 'gemini');
     // 일꾼의 도구와 같은 엔진은 적지 않는다
     assert.equal((byTitle.get('그대로')?.runtime as Json | undefined)?.tool, undefined);
 
