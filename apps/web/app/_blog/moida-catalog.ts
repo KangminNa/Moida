@@ -74,6 +74,14 @@ export const LIBRARY: readonly LibraryEntry[] = [
     types: 'readonly community: MoidaCommunity;',
   },
   {
+    name: 'moida.fn',
+    group: 'moida',
+    plugin: null,
+    use: "const total = await moida.fn('pay', { orderId })",
+    does: '앱 함수 부르기 (moida.json의 functions, docs/앱함수.md): 함수 칸에서 돈 결과(output)를 돌려준다. 실패하면 Error (code: error · timeout · oom · refused). call 규칙(visitor · member · admin)보다 낮으면 404',
+    types: 'fn<T = unknown>(name: string, input?: unknown): Promise<T>;',
+  },
+  {
     name: 'moida.map',
     group: 'moida',
     plugin: 'map',
