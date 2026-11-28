@@ -52,7 +52,7 @@ description: 코드 러너 칸에서 발표 · 표 · 문서 · 도표 · 영상
 | 영상 (.mp4) | ffmpeg (+ 슬라이드를 그린 PNG) | [references/video.md](references/video.md) |
 | 받은 영상 편집 (자르기 · 무음 빼기 · 세로로 · 자막 · 소리) | ffmpeg · ffprobe | [references/video.md](references/video.md)의 "받은 영상 편집" |
 | 웹 페이지 (index.html) | 손으로 쓰는 HTML · CSS · JS | [references/page.md](references/page.md) |
-| 앱 코드 (스토어의 앱 화면) | Mustache 템플릿 · CSS · JS | [references/app-code.md](references/app-code.md) |
+| 앱 코드 (스토어의 앱 화면) | 정적 앱: HTML · CSS · JS (화면은 앱 JS가 데이터로 그린다) | [references/app-code.md](references/app-code.md) |
 | 앱에서 쓰는 Moida 기능 (부품 · 함수) | moida.js의 태그 · `moida.*` | [references/library.md](references/library.md) |
 | 화면의 디자인 (웹 페이지 · 앱 화면 모두) | 디자인 문서 + 토큰 + 체크리스트 | [references/design.md](references/design.md) |
 | 새 앱의 디자인 조사 | 웹 검색 · `browser_read` 화면 그림 · `design.md` | [references/design-research.md](references/design-research.md) |
@@ -101,18 +101,17 @@ description: 코드 러너 칸에서 발표 · 표 · 문서 · 도표 · 영상
 
 ## 앱 코드를 고치는 일
 
-지시문에 `# 고칠 앱` 단락이 있으면 결과는 끝나는 즉시 그 앱(블로그 · 매거진 · 페이지 앱) 코드의 새 버전이 된다 ([references/app-code.md](references/app-code.md)).
+지시문에 `# 고칠 앱` 단락이 있으면 결과는 끝나는 즉시 그 앱 코드의 새 버전이 된다 ([references/app-code.md](references/app-code.md)).
 
 - 적힌 폴더의 지금 코드에서 시작해 **바뀐 파일만** 낸다. 내지 않은 파일은 그대로 남는다. 같은 이름으로 낸 파일은 통째로 바뀐다.
 - **먼저 moida.js의 라이브러리로 짠다** ([references/library.md](references/library.md)): 장소 목록 · 지도 `<moida-place-list>`, 로그인 줄 `<moida-account>`, 앱 데이터 목록 `<moida-rows>`처럼 태그 한 줄로 되는 것은 직접 짜지 않는다. 지시문의 "이 서버에서 켜진 플러그인이 주는 것"도 쓸 수 있다. 부품으로 안 되는 것만 직접 짜고, 그때도 `moida.*` 함수를 쓴다.
-- `.html`은 웹이 데이터를 채우는 Mustache 템플릿이다. 화면마다 쓰는 템플릿과 데이터 이름은 references의 표를 그대로 따른다. 없는 이름을 지어내지 않는다.
-- 페이지 · 커뮤니티 앱은 템플릿 없이 **정적 앱**으로 만들 수 있다 (`moida.json`에 `"render": "static"`): `.html`이 그대로 나가고 폴더를 쓸 수 있다. 스크립트가 화면을 그리는 앱(도구 · 지도 · 대시보드)과 빌드한 결과는 정적 앱으로 만든다. 폴더가 든 결과는 `app.zip` 하나로 낸다 (references의 "정적 앱").
-- 링크는 `{{base}}` · 데이터의 `url`에서, 같은 묶음의 파일은 `{{files}}/<이름>`으로 연다. 사이트 주소를 직접 적지 않는다.
+- 앱은 모두 **정적 앱**이다 (2026-11-28 템플릿 앱 없앰): `.html`이 그대로 나가고 화면은 앱 JS가 그 주소의 데이터(`moida.page` · `moida.data`)로 그린다. 데이터 이름은 references의 표를 그대로 따르고 없는 이름을 지어내지 않는다. 폴더가 든 결과는 `app.zip` 하나로 낸다.
+- 주소는 모두 상대 주소로 쓴다 (`app.js` · `_/moida.js`). 웹이 `<base>`를 넣는다. 사이트 주소를 직접 적지 않는다.
 - 바깥 서비스는 지시에 있을 때만 `moida.json`의 `hosts`에 더한다.
 - 가입 · 저장이 필요한 앱은 `moida.json`에 `members` · `tables`를 선언하고 화면에서 `moida.js`로 읽고 쓴다 (references의 "회원 · 데이터 · 권한"). 서버 코드 · SQL은 쓰지 않는다. 회원 · 데이터 · 쿠키 · `localStorage`는 그 앱의 도메인으로 연 공개 화면에서만 되고, 미리 보기는 격리되어 열린다: `moida.open`이 거짓일 때도 첫 화면이 그려지게 한다.
 - 마이크 · 카메라 · 위치는 `moida.json`의 `permissions`에 적은 것만 쓸 수 있다.
-- 끝나면 러너가 묶음 · 템플릿 문법 · 데이터 이름을 검사한다 (정적 앱은 묶음만). 떨어지면 무엇이 틀렸는지 받아 한 번 더 고친다. 묶음 · 문법이 그래도 틀리면 새 버전이 되지 않는다.
-- 정적 앱은 결과 화면도 찍힌다 (예시 데이터, 지도는 격자). 바깥 글꼴 · 지도가 막혀 생긴 차이는 고치지 않는다.
+- 끝나면 러너가 묶음 · 디자인 기준 · 디자인 문서를 검사한다. 떨어지면 무엇이 틀렸는지 받아 한 번 더 고친다. 묶음이 그래도 틀리면 새 버전이 되지 않는다.
+- 결과 화면도 찍힌다 (예시 데이터, 지도는 격자). 바깥 글꼴 · 지도가 막혀 생긴 차이는 고치지 않는다.
 
 ## 고쳐 달라는 일
 

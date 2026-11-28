@@ -89,14 +89,13 @@ describe('결과 화면의 서버 (ShotSite)', () => {
 });
 
 describe('찍을 묶음 (ShotBundle)', () => {
-  test('템플릿으로 그리는 앱은 찍지 않고 까닭을 남긴다. 정적 앱은 앞 버전 위에 낸 파일을 얹는다', async () => {
-    const r = await room({ 'list.html': '{{#posts}}{{title}}{{/posts}}' });
+  test('앱은 모두 정적 앱이라 앞 버전 위에 낸 파일을 얹어 찍는다 (render가 없어도, 2026-11-28)', async () => {
+    const r = await room({ 'list.html': '<p>목록</p>' });
     try {
-      const template = await ShotBundle.gather(agent, r.outputs, r.made, {
-        app: app([{ name: 'index.html', text: '<p>{{name}}</p>' }]),
+      const plain = await ShotBundle.gather(agent, r.outputs, r.made, {
+        app: app([{ name: 'index.html', text: '<p>앞</p>' }]),
       });
-      assert.equal(template.entry, null);
-      assert.match(template.skip ?? '', /템플릿/);
+      assert.deepEqual([plain.entry, plain.skip], ['index.html', null]);
       const fixed = await ShotBundle.gather(agent, r.outputs, r.made, {
         app: app([
           { name: 'moida.json', text: '{"render":"static"}' },

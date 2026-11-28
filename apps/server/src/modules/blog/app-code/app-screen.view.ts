@@ -1,6 +1,6 @@
 import type { AppRow, IssueRow, MenuRow, PageRow, PostRow } from '../blog.tables';
 
-// 앱 화면 하나의 데이터 (스토어 1-6, 데이터 약속 moida: 1, docs/스토어.md 9.3). 웹이 앱 코드의 템플릿(Mustache)에 채우고,
+// 앱 화면 하나의 데이터 (스토어 1-6, 데이터 약속 moida: 1, docs/스토어.md 9.3). 웹이 앱의 HTML에
 // 같은 값을 <script id="moida-data">로 싣는다. 약속은 이름을 더하기만 한다 (빼거나 바꾸면 moida: 2).
 // 방문자 데이터만 담는다: 누가 보든(관리자 · 미리 보기 토큰도) 같은 모양이고, 보이는지는 Query가 앱을 정할 때 이미 걸렀다.
 // 웹이 더하는 것: 날짜 글자(dateText), 글 본문의 HTML(post.html), 사이트 이름(site.name).

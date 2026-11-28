@@ -286,8 +286,8 @@ export class MakeStage implements SandboxStage {
       const path = join(dir, name);
       // CSS도 글로 읽는다: 디자인 기준 검사가 색 토큰 · 포커스 · 움직임을 본다
       const max =
-        AppCodeCheck.isTemplate(name) || DesignCheck.isStyle(name)
-          ? AppCodeCheck.TEMPLATE_BYTES_MAX
+        AppCodeCheck.isHtml(name) || DesignCheck.isStyle(name)
+          ? AppCodeCheck.HTML_BYTES_MAX
           : AppManifestCheck.isManifest(name)
             ? MakeStage.MANIFEST_MAX
             : name === DesignDocCheck.FILE
