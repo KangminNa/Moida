@@ -75,10 +75,6 @@ import { ScheduleFollowHandler } from './schedule/schedule-follow.handler';
 import { SettingApplyHandler } from './setting-change/setting-apply.handler';
 import { SettingQuery } from './setting-change/setting-change.query';
 import { SettingChangeService } from './setting-change/setting-change.service';
-import { RepoSkillGateway } from './skill/repo-skill.gateway';
-import { SkillController } from './skill/skill.api';
-import { SkillQuery } from './skill/skill.query';
-import { SkillService } from './skill/skill.service';
 import { AgentlessService } from './task/agentless.service';
 import { AgentlessRequestHandler } from './task/agentless-request.handler';
 import { JobService } from './task/job.service';
@@ -98,6 +94,7 @@ import { TaskConnectors } from './task-connectors';
 import { TaskNotices } from './task-notices';
 import { TaskRules } from './task-rules';
 import { TaskSettings } from './task-settings';
+import { TaskSkills } from './task-skills';
 import { TaskTools } from './task-tools';
 import { UsageController } from './usage/usage.api';
 import { UsageQuery } from './usage/usage.query';
@@ -145,10 +142,8 @@ import { WebPageGateway } from './web/web-page.gateway';
     LeaseJob,
     SubtaskWaitJob,
     DecisionLapseJob,
-    // 저장소 skills/의 러너 스킬 (서버 이미지에 함께 든 판). 처음 한 번 읽는다
-    { provide: RepoSkillGateway, useFactory: () => RepoSkillGateway.fromEnv() },
-    SkillQuery,
-    SkillService,
+    // 러너 스킬과 역할마다 스킬을 키우기 (2026-11-28). 잇기는 TaskSkills
+    ...TaskSkills.PROVIDERS,
     // 결과물의 공간 한도 · 디스크 여유 (MOIDA_OUTPUTS_MAX_GB · MOIDA_DISK_RESERVE_GB)
     { provide: OutputPolicy, useFactory: () => OutputPolicy.fromEnv() },
     OutputQuery,
@@ -217,7 +212,7 @@ import { WebPageGateway } from './web/web-page.gateway';
     GoalController,
     ScheduleController,
     RunnerController,
-    SkillController,
+    ...TaskSkills.CONTROLLERS,
     OutputController,
     OutputShareController,
     GoalRunController,

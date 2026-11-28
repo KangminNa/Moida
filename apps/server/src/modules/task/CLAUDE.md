@@ -70,12 +70,14 @@
 - `skill/`: 러너 스킬의 콘솔 판 (`Skill`, 파일 규칙과 해시 `SkillFiles`, 쓸 판 고르기 `SkillPackage`, 저장소 판 읽기 `RepoSkillGateway`). `api/runner-skills`. `next_jobs`의 `skill_package`로 러너에게 간다. 스킬 하나의 응답에는 버전마다의 성적표가 있다 (`SkillScore`, 2026-11-24: `task_runs`의 처음 실행으로 버전을 정하고 끝냄 · 수정 요청 · 반려 · 실행 수 · 토큰을 센다. 끝난 일이 적으면 판단 보류).
   지시문 틀 (`moida-runner`, 2차 1-0 · 기획서 결정 2026-11-14): AI에게 가는 지시문의 글. 에이전트의 일마다 `prompt_package`로 지금 판을 보내고(러너가 채운다), 서버가 만드는 글(목표 실행의 회차 지시 `goal-round` · 앞 회차 보고 `goal-report`, `read_url`의 알림 `read-url-note`)은 `SkillQuery.prompts` → `PromptTemplates.fill`로 채운다 (콘솔 판에 없는 틀은 저장소 판에서). 콘솔 판은 저장소 판과 틀 이름 · 자리 · 여닫는 표시가 맞아야 쌓인다 (`PromptTemplates.assertFits`, `Skill.addRevision`). 실행 기록에 판(`prompt_source` · `prompt_revision` · `prompt_hash`)을 남긴다
 
+- `skill-use/` · `skill-draft/`: 역할마다 스킬을 키운다 (2026-11-28, 기획서 결정, 잇기는 `task-skills.ts`의 `TaskSkills`: 스킬 묶음의 provider · controller · 점검 핸들러). 스킬의 역할은 SKILL.md 앞부분의 `moida-roles`(`SkillFiles.roles`, 역할 키만, 비면 모든 역할). 고르기: 일을 빌려 줄 때 `SkillUseQuery.forJob`이 저장소 판 위에 콘솔 판을 얹은 스킬(지시문 틀 · 그 일 종류의 기본 스킬 · 내린 스킬 빼고)을 `SkillChoices.pick`(자기 역할 것을 점수순으로 먼저, 다른 역할 것은 이름만)으로 골라 `JobView.withSkillChoices`(대표의 일에는 없다). MCP `use_skill`(`SkillUseService.use`)이 본문을 주고 `task.skill_uses`(`SkillUse`, 추가만)에 한 번 남긴다. 점수(`SkillUseQuery.scores`): 최근 `SkillScore.DAYS`일에 기본 스킬로 돈 일(`task_runs`의 처음 실행)과 고른 일을 스킬 × 역할(`agents.preset`) × 버전으로 묶어 끝냄 · 실패 · 한 번에 통과(관리자의 수정 요청 · 반려 없이), `SkillChoices.rate`(적으면 판단 보류). 스킬 메뉴의 `roleScores` · `api/skill-roles/:role`(일꾼 카드의 "스킬 · 성장")이 같은 줄을 보인다. 만들기: MCP `propose_skill`(`SkillDraftService.propose`, `SkillDraft`, 검사 `SkillRisks`)은 결재가 아니라 제안이라 일은 기다리지 않는다. 관리자가 `api/skill-drafts/:id/adopt`(그 일이 done일 때만 · 제안 때 본 지금 판의 해시가 그대로일 때만)로 받아들이면 같은 트랜잭션에서 스킬 묶음의 `Skill`에 새 콘솔 판(`addRevision`, 저장소 판이 없으면 바탕 null)을 쌓거나 내린다(`setRetired`, 기본 스킬 · 지시문 틀은 `Skill.fixed`라 안 된다). 잠그는 순서는 제안 → 스킬. 성장 점검: `SkillReviewHandler`(`task.task.changed` done) → `SkillReviewQuery`가 역할 일꾼의 끝낸 일이 지난 점검 뒤로 `SkillReviews.EVERY_DONE`(10)개면 `TaskService.request`로 그 일꾼에게 일반 작업 하나(request_id `skill-review:<공간>:<역할>:<날>`, 틀 `skill-review`: 그 역할 스킬의 점수 · 최근 수정 요청 메모, 우선순위 -6)
+
 파일 구조 (객체설계 6장): `<이름>.ts` · `.view.ts` · `.input.ts` · `.service.ts` · `.query.ts` · `.api.ts` · `.tool.ts` · `.repository.ts`.
 엔티티는 `TableEntity`(platform)로 표 한 줄을 들고 바뀐 칸을 기억하고, Repository(`TableRepository`)는 그 칸만 저장한다. 칼럼을 아는 곳은 `task.tables.ts`, Entity의 `RULES`, Input의 `COLUMNS`, View의 `toJSON`이다.
 도구 모양은 docs/API설계.md 4장이 원본이다. `report_progress`는 기록을 모아 받고, 러너가 쓰므로 바꾸면 `apps/runner`도 함께 고친다.
 
 ## 소유 데이터
-스키마 `task`: agents, agent_revisions(추가만), verdicts(추가만), learned_rules(글 · 대상은 고치지 않음), rule_marks(추가만), external_tools, api_connectors, api_calls, chats, chat_updates(추가만), goals, schedules, tasks, task_events(추가만), task_runs(추가만, model · cli_session · resumed만 한 번), approvals, plan_usage, ai_logins, runners, skills, skill_revisions(추가만), outputs, output_shares, goal_runs, goal_rounds(추가만)
+스키마 `task`: agents, agent_revisions(추가만), verdicts(추가만), learned_rules(글 · 대상은 고치지 않음), rule_marks(추가만), external_tools, api_connectors, api_calls, chats, chat_updates(추가만), goals, schedules, tasks, task_events(추가만), task_runs(추가만, model · cli_session · resumed만 한 번), approvals, plan_usage, ai_logins, runners, skills, skill_revisions(추가만), skill_uses(추가만), skill_drafts(글은 고치지 않음), outputs, output_shares, goal_runs, goal_rounds(추가만)
 
 ## 데이터 묶음
 - 에이전트: agents + agent_revisions (설정 판은 `settings_revision`. 보고 라인 `reports_to`는 2026-11-21에 지웠다)
@@ -86,6 +88,8 @@
 - 스케줄: schedules (에이전트 하나에 여럿, 담당 없이 자동 배정도)
 - 작업: tasks + task_events + task_runs (빌려 줄 때마다 규칙 판 한 줄)
 - 스킬: skills + skill_revisions
+- 고른 스킬: skill_uses (점수의 근거, 일 하나 · 스킬 하나에 한 줄)
+- 스킬 제안: skill_drafts (받아들이면 스킬 묶음에 콘솔 판을 같은 트랜잭션에서 쌓는다)
 - 결과물: outputs (파일은 platform.blobs를 값으로)
 - 결과물 공유: output_shares (결과물을 바로 지우면 함께 지워진다, 외래키 CASCADE)
 - 목표 실행: goal_runs + goal_rounds (회차 작업은 tasks의 줄, 결재는 approvals의 줄이라 각자의 묶음에 저장한다)
@@ -136,6 +140,7 @@
 - `task.task.changed` · `task.approval.requested` · `task.approval.inspected`(자기 이벤트): 대화의 일이 가라앉았으면 다시 맡김 · 검수 · 검토 · 결과 카드 (`ChatResultHandler`, 2차 2단계)
 - `task.task.changed`(자기 이벤트): 끝난 검수 작업의 결정을 결재에 적는다 (`ChatInspectHandler`, 2026-11-20)
 - `task.task.changed`(자기 이벤트): 끝난 검토 · 검수 작업의 판정을 `task.verdicts`에 (`VerdictHandler`), 실패한 레시피의 일이면 건강 검사 (`ScheduleFollowHandler`) (2026-11-20 평가가 남는 팀)
+- `task.task.changed`(자기 이벤트): 역할 일꾼이 일을 끝낸 수가 쌓였으면 그 일꾼에게 스킬 점검 일 (`SkillReviewHandler`, 2026-11-28)
 - `task.approval.revision_requested`(자기 이벤트): 관리자의 수정 요청 메모가 쌓였으면 대표에게 피드백에서 배우기 일 (`LessonHandler`, 2026-11-20), 그 일이 따른 배운 규칙의 해로움 (`RuleHarmHandler`, 2026-11-28)
 - `blog.app_code.added`: 대화의 make 일이 만든 확인 대기 버전이면 그 대화의 결과 카드에 공개 승인 (`AppCodeCardHandler`, 스토어 1-6b). 그 밖은 넘어간다
 - `task.agentless.requested`: 에이전트 없이 서버의 로그인으로 돌 일 (2차 4단계, 지금은 vault의 세션 노트). 내용 `requestId, kind, title, targetKind, targetId, baseVersion?`. 같은 `requestId`는 작업 하나 (`AgentlessRequestHandler`)

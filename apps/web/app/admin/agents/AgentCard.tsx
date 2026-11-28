@@ -155,6 +155,12 @@ export function AgentCard({
         <Link className="text-button" href={`/admin/schedules?agent=${agent.id}`}>
           {agent.schedules > 0 ? `스케줄 ${agent.schedules}개` : '스케줄 추가'}
         </Link>
+        {/* 역할마다 스킬을 키운다 (2026-11-28): 그 역할의 스킬과 버전마다 점수 */}
+        {agent.preset && (
+          <Link className="text-button" href={`/admin/skills?role=${agent.preset}`}>
+            스킬 · 성장
+          </Link>
+        )}
         <span className="grow" />
         {/* 역할 일꾼은 지우지 않는다 (2026-11-28): 서버가 늘 갖춘다 */}
         {!agent.preset && (

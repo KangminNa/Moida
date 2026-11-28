@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Put } from '@nestjs/common';
 import { type Actor, CurrentActor } from '../../platform';
-import { ActivateSkillInput, SaveSkillRevisionInput } from './skill.input';
+import { ActivateSkillInput, RetireSkillInput, SaveSkillRevisionInput } from './skill.input';
 import { SkillQuery } from './skill.query';
 import { SkillService } from './skill.service';
 import type {
@@ -57,5 +57,16 @@ export class SkillController {
     @Body() body: unknown,
   ): Promise<SkillSavedView> {
     return (await this.service.activate(actor, ActivateSkillInput.from(name, body))).view();
+  }
+
+  /** 내리기 · 되살리기 { retired, version } (2026-11-28): 내린 스킬은 일꾼의 스킬 목록에서 빠진다 */
+  @HttpCode(200)
+  @Put(':name/retired')
+  async retire(
+    @CurrentActor() actor: Actor,
+    @Param('name') name: string,
+    @Body() body: unknown,
+  ): Promise<SkillSavedView> {
+    return (await this.service.setRetired(actor, RetireSkillInput.from(name, body))).view();
   }
 }

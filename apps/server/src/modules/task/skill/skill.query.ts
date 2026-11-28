@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, Database, Forbidden, NotFound } from '../../platform';
+import { SkillUseQuery } from '../skill-use/skill-use.query';
 import type { SkillRevisionRow, SkillRow } from '../task.tables';
 import { PromptTemplates } from './prompt-templates';
 import { RepoSkillGateway } from './repo-skill.gateway';
@@ -14,18 +15,21 @@ import {
 import { SkillFiles } from './skill-files';
 import { SkillScore } from './skill-score.policy';
 
-/** 스킬 줄과 지금 쓰는 콘솔 판의 해시 · 바탕 */
+/** 스킬 줄과 지금 쓰는 콘솔 판의 해시 · 바탕 · 파일 */
 interface SkillWithActive extends SkillRow {
   active_hash: string | null;
   active_based_on: string | null;
+  active_files: unknown;
 }
 
-// 콘솔 "스킬" 메뉴의 읽기 (주인만). 목록은 저장소의 러너 스킬마다 한 줄이고, 콘솔 판이 있으면 그 판을 보인다.
+// 콘솔 "스킬" 메뉴의 읽기 (주인만). 목록은 저장소의 러너 스킬과 일꾼이 만들어 받아들인 스킬(콘솔 판만, 2026-11-28)마다 한 줄이고,
+// 콘솔 판이 있으면 그 판을 보인다. 스킬 하나에는 버전마다의 성적과 역할마다의 점수(SkillUseQuery)를 싣는다
 @Injectable()
 export class SkillQuery extends BaseQuery {
   constructor(
     db: Database,
     private readonly repo: RepoSkillGateway,
+    private readonly uses: SkillUseQuery,
   ) {
     super(db);
   }
@@ -33,18 +37,22 @@ export class SkillQuery extends BaseQuery {
   async list(actor: Actor): Promise<SkillListView> {
     actor.assertOwner();
     const rows = await this.rowsOf(actor.requireSpace());
+    const names = [...new Set([...this.repo.all().keys(), ...rows.keys()])].sort();
     return new SkillListView(
-      [...this.repo.all()].map(([name, files]) =>
-        this.summary(name, files, rows.get(name) ?? null),
-      ),
+      names.flatMap((name) => {
+        const row = rows.get(name) ?? null;
+        const repo = this.repo.get(name);
+        return repo || row?.active_files ? [this.summary(name, repo, row)] : [];
+      }),
     );
   }
 
   async detail(actor: Actor, name: string): Promise<SkillDetailView> {
     actor.assertOwner();
     const spaceId = actor.requireSpace();
-    const repo = this.runnerSkill(name);
+    const repo = this.repo.get(name);
     const row = (await this.rowsOf(spaceId, name)).get(name) ?? null;
+    if (!repo && !row?.active_files) throw new NotFound(`러너 스킬이 아니에요: ${name}`);
     const revisions = row
       ? await this.sql<SkillRevisionRow[]>`
           SELECT * FROM task.skill_revisions WHERE skill_id = ${row.id} ORDER BY revision DESC`
@@ -52,14 +60,14 @@ export class SkillQuery extends BaseQuery {
     const active = revisions.find((r) => r.revision === row?.active_revision);
     return new SkillDetailView(
       this.summary(name, repo, row),
-      active ? (active.files as Record<string, string>) : repo.toRecord(),
-      repo.hash,
-      repo.toRecord(),
+      active ? (active.files as Record<string, string>) : (repo?.toRecord() ?? {}),
+      repo ? { hash: repo.hash, files: repo.toRecord() } : null,
       revisions,
       (await this.scores(spaceId, name, new Date())).map(
         (r) => new SkillScoreView(r, SkillScore.settled(r.done + r.failed)),
       ),
       { days: SkillScore.DAYS, minFinished: SkillScore.MIN_FINISHED },
+      await this.uses.ofSkill(actor, spaceId, name),
     );
   }
 
@@ -109,7 +117,6 @@ export class SkillQuery extends BaseQuery {
 
   async revision(actor: Actor, name: string, revision: number): Promise<SkillRevisionView> {
     actor.assertOwner();
-    this.runnerSkill(name);
     if (!Number.isInteger(revision) || revision < 1)
       throw new NotFound(`없는 버전이에요: ${revision}`);
     const [row] = await this.sql<SkillRevisionRow[]>`
@@ -126,14 +133,24 @@ export class SkillQuery extends BaseQuery {
     return files;
   }
 
-  private summary(name: string, repo: SkillFiles, row: SkillWithActive | null): SkillSummaryView {
-    const consoleActive = row?.active_revision != null && row.active_hash !== null;
+  /** 목록의 한 줄: 설명 · 역할은 지금 쓰는 판에서 (저장소 판이 없으면 콘솔 판만) */
+  private summary(
+    name: string,
+    repo: SkillFiles | null,
+    row: SkillWithActive | null,
+  ): SkillSummaryView {
+    const active = row?.active_files
+      ? SkillFiles.trusted(row.active_files as Record<string, string>)
+      : null;
+    const now = active ?? (repo as SkillFiles);
     return new SkillSummaryView(
       name,
-      repo.description,
+      now.description,
+      now.roles,
       row,
-      consoleActive ? (row.active_hash as string) : repo.hash,
-      consoleActive && row.active_based_on !== repo.hash,
+      now.hash,
+      active !== null && repo !== null && row?.active_based_on !== repo.hash,
+      repo !== null,
     );
   }
 
@@ -158,7 +175,7 @@ export class SkillQuery extends BaseQuery {
     name?: string,
   ): Promise<ReadonlyMap<string, SkillWithActive>> {
     const rows = await this.sql<SkillWithActive[]>`
-      SELECT s.*, r.hash AS active_hash, r.based_on AS active_based_on
+      SELECT s.*, r.hash AS active_hash, r.based_on AS active_based_on, r.files AS active_files
       FROM task.skills s
       LEFT JOIN task.skill_revisions r ON r.skill_id = s.id AND r.revision = s.active_revision
       WHERE s.space_id = ${spaceId} ${name === undefined ? this.sql`` : this.sql`AND s.name = ${name}`}`;

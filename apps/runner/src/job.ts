@@ -191,7 +191,7 @@ export class Job {
       agent.flag('lead'),
       raw.optionalText('wake'),
       Boolean(payload.optionalText('delegatedBy')),
-      JobNotes.from(payload, raw.list('rules')),
+      JobNotes.from(payload, raw),
     );
   }
 

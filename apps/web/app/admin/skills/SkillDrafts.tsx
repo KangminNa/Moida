@@ -1,0 +1,121 @@
+'use client';
+
+import { useState } from 'react';
+import { api } from '../../_lib/client-api';
+import { useAction } from '../../_lib/use-action';
+import { useLiveValue } from '../../_lib/use-live';
+import type { SkillDraft, SkillDraftDecided, SkillDraftList } from '../../_task/types';
+
+const CONFLICT = '이미 정한 제안이에요. 최신 목록을 다시 읽었어요';
+const dateOf = (iso: string) => new Date(iso).toLocaleDateString('ko-KR');
+
+/** 제안한 일의 상태: 받아들이는 것은 그 일이 끝난 뒤 (확인을 통과한 방법만) */
+function taskLine(d: SkillDraft): string {
+  if (d.task.status !== 'done') return '일이 끝나기를 기다림';
+  return d.task.passed ? '일이 수정 요청 없이 끝남' : '일이 끝남 · 수정 요청이 있었음';
+}
+
+// 일꾼이 제안한 스킬 (2026-11-28 역할마다 스킬을 키운다): 새 스킬 · 새 버전 · 내리기. 받아들이면 바로 콘솔 버전이 생기거나 내려진다.
+// 서버 검사의 주의(비밀값을 묻는 말 · 승인을 건너뛰는 말 · 바깥으로 보내는 말)와 출처를 함께 보인다
+export function SkillDrafts({ onChanged }: { onChanged: () => Promise<void> }) {
+  const read = useLiveValue(
+    'skill-drafts',
+    () => api<SkillDraftList>('GET', '/api/skill-drafts'),
+    [],
+  );
+  const action = useAction();
+  const [open, setOpen] = useState<string | null>(null);
+  const drafts = read.data?.drafts ?? [];
+  const waiting = drafts.filter((d) => d.status === 'open');
+  const reload = () => Promise.all([read.reload(), onChanged()]);
+
+  const decide = (d: SkillDraft, verb: 'adopt' | 'dismiss') =>
+    action.run(
+      `${verb}:${d.id}`,
+      () =>
+        api<SkillDraftDecided>('POST', `/api/skill-drafts/${d.id}/${verb}`, {
+          version: d.version,
+        }),
+      {
+        done: `${d.name}: ${verb === 'adopt' ? '받아들임' : '버림'}`,
+        reload,
+        conflict: CONFLICT,
+      },
+    );
+
+  if (read.error) return <p className="error">{read.error}</p>;
+  if (waiting.length === 0) return null;
+  return (
+    <section aria-label="일꾼이 제안한 스킬">
+      <h2 className="label-mono">일꾼이 제안한 스킬 · {waiting.length}</h2>
+      {action.problem && <p className="error">{action.problem}</p>}
+      <ol className="list">
+        {waiting.map((d) => (
+          <li key={d.id} className="list-cell stack">
+            <div className="row">
+              <b>{d.name}</b>
+              <span className="label-mono">
+                {d.action === 'retire' ? '내리기' : d.isNew ? '새 스킬' : '새 버전'}
+                {d.roleName ? ` · ${d.roleName}` : ''} · {d.agentName ?? '일꾼'} ·{' '}
+                {dateOf(d.createdAt)}
+              </span>
+            </div>
+            <p>{d.description}</p>
+            {d.note && <p className="note">{d.note}</p>}
+            {d.sourceUrl && (
+              <a href={d.sourceUrl} target="_blank" rel="noopener noreferrer">
+                출처 {d.sourceUrl}
+              </a>
+            )}
+            <span className="label-mono">
+              {d.task.title} · {taskLine(d)}
+            </span>
+            {d.risks.map((r) => (
+              <p key={r} className="warn">
+                주의: {r}
+              </p>
+            ))}
+            {d.stale && <p className="warn">제안한 뒤 이 스킬이 바뀌었어요. 버리고 다시 받아요</p>}
+            {d.body && (
+              <button
+                type="button"
+                className="ghost"
+                aria-expanded={open === d.id}
+                onClick={() => setOpen(open === d.id ? null : d.id)}
+              >
+                {open === d.id ? '본문 닫기' : '본문 보기'}
+              </button>
+            )}
+            {open === d.id && d.body && (
+              <textarea
+                className="input"
+                rows={14}
+                readOnly
+                aria-label={`${d.name} 본문`}
+                value={d.body}
+              />
+            )}
+            <div className="row">
+              <button
+                type="button"
+                className="cta small"
+                disabled={action.busy !== null || d.task.status !== 'done' || d.stale}
+                onClick={() => decide(d, 'adopt')}
+              >
+                받아들이기
+              </button>
+              <button
+                type="button"
+                className="ghost"
+                disabled={action.busy !== null}
+                onClick={() => decide(d, 'dismiss')}
+              >
+                버리기
+              </button>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </section>
+  );
+}
