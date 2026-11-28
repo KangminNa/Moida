@@ -27,6 +27,8 @@ export interface AppListRow extends AppRow {
 function shown(r: Readonly<AppRow>): {
   members?: boolean;
   tables?: Record<string, unknown>;
+  /** 붙일 모듈 (2026-11-28, 스토어 15장): 플러그인 이름 → 앱마다 설정. 칸이 없는 옛 선언서는 null */
+  modules?: Record<string, Record<string, string | number | boolean>> | null;
   theme?: {
     accent: string | null;
     background: string | null;
@@ -76,6 +78,10 @@ export class AppView {
       theme: shown(r).theme ?? null,
       /** 보이는 코드가 선언한 표 이름 (앱 데이터, 스토어 12.4) */
       tables: Object.keys(shown(r).tables ?? {}),
+      /** 보이는 코드가 붙인 모듈의 이름 (moida.json의 modules). 선언하지 않은 옛 앱이면 null: 켜진 플러그인 모두 */
+      modules: shown(r).modules ? Object.keys(shown(r).modules ?? {}) : null,
+      /** 모듈마다 앱이 적은 설정 (앱 관리 › 모듈 탭). 없으면 빈 객체 */
+      moduleSettings: shown(r).modules ?? {},
       /** 방문자에게 보이는 코드의 버전. 없으면 null (시작 코드) */
       codeSeq: r.code_seq,
       /** 공개 글 · 임시 글(휴지통 제외) · 메뉴 · 페이지의 수 */
@@ -125,6 +131,8 @@ export class PublicAppView {
       members: r.kind === 'community' || shown(r).members === true,
       /** 고정 화면에 입힐 테마 (보이는 코드의 선언서). 없으면 null. logo는 앱 코드의 파일 이름 */
       theme: shown(r).theme ?? null,
+      /** 붙인 모듈의 이름 (moida.js가 이것만 붙인다). 선언하지 않은 옛 앱이면 null: 켜진 플러그인 모두 */
+      modules: shown(r).modules ? Object.keys(shown(r).modules ?? {}) : null,
     };
   }
 }

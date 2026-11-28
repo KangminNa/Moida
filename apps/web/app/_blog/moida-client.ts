@@ -39,7 +39,8 @@ const SOURCE = String.raw`(() => {
     const h = Array.from(b, (x) => x.toString(16).padStart(2, '0')).join('');
     return [h.slice(0, 8), h.slice(8, 12), h.slice(12, 16), h.slice(16, 20), h.slice(20)].join('-');
   };
-  async function call(method, path, body) {
+  // base: 회원 · 커뮤니티 API, 플러그인 조각은 /api/p/<플러그인>/ (moida.plugin, 플러그인 API 0.17)
+  async function call(method, path, body, base = API) {
     if (!OPEN) return closed();
     const headers = {};
     if (APP) headers['x-moida-app'] = APP;
@@ -48,7 +49,7 @@ const SOURCE = String.raw`(() => {
       if (csrf === null) await me();
       if (csrf) headers['x-moida-csrf'] = csrf;
     }
-    const res = await fetch(API + path, {
+    const res = await fetch(base + path, {
       method,
       headers,
       credentials: 'same-origin',
@@ -141,6 +142,8 @@ const SOURCE = String.raw`(() => {
     },
     from,
     community,
+    // 플러그인 조각이 자기 API를 부르는 길 (moida-plugins.ts의 api 인자). 앱 코드는 moida.<모듈>을 쓴다
+    plugin: (name) => (method, path, body) => call(method, path, body, '/api/p/' + name + '/'),
   };
 })();
 `;
@@ -148,13 +151,14 @@ const SOURCE = String.raw`(() => {
 /**
  * moida.js의 글자. open: 격리를 푼 화면에서 싣는가 (그 앱의 도메인 · 공통 앱 도메인, 미리 보기 아님).
  * app: 공통 앱 도메인이면 이 앱의 주소 (2026-11-27). 뒤에 지도(moida.map, 지도 플러그인: 격리된 화면이면 키가 필요 없는 OpenStreetMap),
- * 화면 부품, 켜진 플러그인의 조각(clients)을 차례로 붙인다
+ * 화면 부품, 켜진 플러그인의 조각(clients)을 차례로 붙인다. 앱이 모듈을 선언했으면(modules) 지도는 map을 적은 앱에만 (2026-11-28)
  */
 function moidaScript(
   open: boolean,
   map: MapChoice,
   app: string | null,
   clients: readonly string[],
+  withMap: boolean,
 ): string {
   const source = SOURCE.replace('__OPEN__', open ? 'true' : 'false').replace(
     '__APP__',
@@ -162,12 +166,21 @@ function moidaScript(
   );
   const ui = `(() => {${UI_BASE}${UI_PLACES}${UI_ACCOUNT}})();`;
   // 옛 이름(2026-11-28 전에 만든 앱 코드의 window.cairn)도 같은 것을 가리킨다
-  return [source, moidaMapScript(map), ui, ...clients, 'window.cairn = window.moida;'].join('\n');
+  const parts = [source, withMap ? moidaMapScript(map) : '', ui, ...clients];
+  return [...parts, 'window.cairn = window.moida;'].join('\n');
 }
 
-/** moida.js의 응답. 버전마다 바뀔 수 있어 오래 담아 두지 않는다 */
-export async function moidaAnswer(open: boolean, app: string | null = null): Promise<Response> {
-  const script = moidaScript(open, await mapFor(open), app, await pluginClients());
+/**
+ * moida.js의 응답. 버전마다 바뀔 수 있어 오래 담아 두지 않는다.
+ * modules: 앱이 moida.json에 선언한 모듈 (null: 선언하지 않은 옛 앱 · 모르는 앱이라 켜진 것 모두)
+ */
+export async function moidaAnswer(
+  open: boolean,
+  app: string | null = null,
+  modules: readonly string[] | null = null,
+): Promise<Response> {
+  const withMap = modules === null || modules.includes('map');
+  const script = moidaScript(open, await mapFor(open), app, await pluginClients(modules), withMap);
   return new Response(script, {
     status: 200,
     headers: {

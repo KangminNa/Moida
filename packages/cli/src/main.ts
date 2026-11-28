@@ -23,7 +23,7 @@ const HELP = `moida: 작업하는 컴퓨터의 AI 도구를 Moida 블로그에 �
       세션 자동 저장도: 세션 저장 기기(세션 올리기만) + 세션이 끝나면 블로그에 올리는 훅
       --review-with: 다른 회사 모델로 교차 검토할 때 쓸 명령줄
   moida status [--tool claude-code|codex]   넣은 스킬과 연결 상태, 소식 · 세션 저장 기기와 훅
-  moida app new <이름> [--use map,mail] [--vite]
+  moida app new <이름> [--use map,email] [--vite]
       앱 코드 규칙대로 뼈대 만들기 (moida.json · design.md · index.html · tokens.css · moida.js 쓰는 예). --vite면 Vite(base './')
   moida app check <폴더>
       앱 코드 규칙 검사 (오류는 꼭 고칠 것, 경고는 권장). vite.config가 있으면 빌드한 dist/를 본다

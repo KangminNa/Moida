@@ -26,7 +26,10 @@ const TOKEN = /^[A-Za-z0-9_-]{43}$/;
 
 type SubscribeInput = { apps: readonly string[]; address: string; agree: boolean };
 
-/** POST /api/p/email/subscribe: 메일 주소와 앱 주소들 (방문자). 공개 앱만, 곳마다 시간당 10번 */
+/**
+ * POST /api/p/email/subscribe: 메일 주소와 앱 주소들 (방문자). 공개 앱만, 곳마다 시간당 10번.
+ * 앱 화면의 moida.mail.subscribe(앱 모듈, 플러그인 API 0.17)는 앱 주소 없이 부른다: 앱 도메인 · 공통 앱 도메인이 정한 앱(work.appId)
+ */
 export class Subscribe extends Command<SubscribeInput> {
   readonly name = 'subscribe';
   readonly allow = Operation.ANYONE;
@@ -42,7 +45,6 @@ export class Subscribe extends Command<SubscribeInput> {
   input(raw: unknown): SubscribeInput {
     return this.fields(raw, (f) => {
       const apps = f.optionalTextList('apps', Subscribe.APPS_MAX, 60) ?? [];
-      if (apps.length === 0) f.reject('apps', '앱을 하나 이상 골라요');
       for (const slug of apps)
         if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) f.reject('apps', '앱 주소 모양이 아니에요');
       return {
@@ -58,8 +60,14 @@ export class Subscribe extends Command<SubscribeInput> {
     if (!input.agree) throw new RuleViolation('메일 주소를 새 글 소식에 쓰는 데 동의해야 구독돼요');
     if (!MailMessage.isAddress(input.address)) throw new RuleViolation('메일 주소 모양이 아니에요');
     if (work.place) Subscribe.places.hit(work.place);
-    const ids = await work.lookup('app-id', input.apps);
-    const names = await work.lookup('app', [...ids.values()]);
+    // 앱 주소가 없으면 부른 앱 (앱 모듈 moida.mail, 0.17). 둘 다 없으면 고를 앱이 없다
+    if (input.apps.length === 0 && work.appId === null)
+      throw new RuleViolation('앱을 하나 이상 골라요');
+    const ids =
+      input.apps.length > 0
+        ? [...(await work.lookup('app-id', input.apps)).values()]
+        : [work.appId ?? ''];
+    const names = await work.lookup('app', ids);
     if (names.size === 0) throw new NotFound('구독할 공개 앱이 없어요');
     const token = newToken();
     const now = Date.now();

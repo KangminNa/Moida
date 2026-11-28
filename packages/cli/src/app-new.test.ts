@@ -27,9 +27,9 @@ describe('moida app new · check', () => {
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
 
   test('뼈대: moida.json의 모듈 · design.md · tokens.css · moida.js 쓰는 예, 그대로 검사를 지난다', () => {
-    const made = new AppNewCommand(terminal, dir).run('shop', 'map,mail', false);
+    const made = new AppNewCommand(terminal, dir).run('shop', 'map,email', false);
     const manifest = JSON.parse(readFileSync(join(made, 'moida.json'), 'utf8'));
-    assert.deepEqual(manifest, { moida: 1, render: 'static', modules: { map: {}, mail: {} } });
+    assert.deepEqual(manifest, { moida: 1, render: 'static', modules: { map: {}, email: {} } });
     const html = readFileSync(join(made, 'index.html'), 'utf8');
     assert.match(html, /<script src="_\/moida\.js"><\/script>/);
     assert.match(html, /href="tokens\.css"/);

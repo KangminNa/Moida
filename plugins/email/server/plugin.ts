@@ -1,4 +1,5 @@
 import { BasePlugin, type PluginContext } from '../../../apps/server/src/plugin-api';
+import { AppUsage } from './app-usage';
 import { ChatSaidHandler } from './chat-said.handler';
 import { CodeMailer } from './code-mailer';
 import { DeliverJob } from './deliver.job';
@@ -47,6 +48,7 @@ export default class EmailPlugin extends BasePlugin {
     moida.addOperation(new Subscribe(open));
     moida.addOperation(new Confirm());
     moida.addOperation(new Unsubscribe());
+    moida.addOperation(new AppUsage());
     moida.addOperation(new Overview(smtp !== null, open, limits));
     moida.addOperation(new RemoveSubscriber());
     moida.addOperation(new StartSend());

@@ -60,7 +60,7 @@ tokens.css의 :root가 원본이다. 화면 CSS는 var(--이름)만 쓴다.
     const js = vite
       ? '<script type="module" src="./src/main.js"></script>'
       : '<script src="app.js"></script>';
-    const mail = uses.includes('mail')
+    const mail = uses.includes('email')
       ? `\n  <form class="subscribe" id="subscribe">
     <label>소식 받기 <input type="email" name="email" required autocomplete="email"></label>
     <button>구독</button>
@@ -96,9 +96,9 @@ const places = [{ address: '서울 중구 세종대로 110', name: '서울시청
 moida.map.create('#map', { places }).catch(() => document.getElementById('map').remove());
 `
       : '';
-    const mail = uses.includes('mail')
+    const mail = uses.includes('email')
       ? `
-// 메일 모듈 (moida.json의 modules.mail): 구독은 받은 사람이 메일로 한 번 더 확인해야 된다
+// 메일 모듈 (moida.json의 modules.email): 구독은 받은 사람이 메일로 한 번 더 확인해야 된다
 const form = document.getElementById('subscribe');
 form?.addEventListener('submit', async (event) => {
   event.preventDefault();
