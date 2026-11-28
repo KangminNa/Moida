@@ -77,11 +77,17 @@ function ToolCard({ tool, reload }: { tool: AiTool; reload: () => Promise<void> 
           <dd>{stateOf(tool)}</dd>
         </dl>
       )}
-      <SigninBox tool={tool} engine={engine} reload={reload} />
+      {engine?.login.flow === 'token' ? (
+        <p className="note">
+          웹 로그인 없이 API 키로만 일해요. 아래에 키를 넣거나 러너의 환경 변수에 적어 주세요
+        </p>
+      ) : (
+        <SigninBox tool={tool} engine={engine} reload={reload} />
+      )}
       {engine?.login.token ? (
         <details className="more">
           <summary>토큰 직접 넣기</summary>
-          <TokenForm tool={tool} reload={reload} />
+          <TokenForm tool={tool} apiKey={engine.login.flow === 'token'} reload={reload} />
         </details>
       ) : (
         <p className="note">에이전트의 AI 도구를 {name}로 고르면 이 로그인으로 일해요</p>
@@ -154,7 +160,16 @@ function TokenState({ tool }: { tool: AiTool }) {
 }
 
 /** 직접 만든 토큰 (토큰으로 로그인하는 엔진, 예: claude setup-token) */
-function TokenForm({ tool, reload }: { tool: AiTool; reload: () => Promise<void> }) {
+function TokenForm({
+  tool,
+  apiKey,
+  reload,
+}: {
+  tool: AiTool;
+  /** API 키로만 로그인하는 엔진 (login.flow token) */
+  apiKey: boolean;
+  reload: () => Promise<void>;
+}) {
   const action = useAction();
   const [token, setToken] = useState('');
 
@@ -186,7 +201,7 @@ function TokenForm({ tool, reload }: { tool: AiTool; reload: () => Promise<void>
           onChange={(e) => setToken(e.target.value)}
           required
         />
-        <small>claude setup-token의 값. 끊긴 곳 없이 한 줄로</small>
+        <small>{apiKey ? 'API 키' : 'claude setup-token의 값'}. 끊긴 곳 없이 한 줄로</small>
       </label>
       <button
         className="cta small fit"

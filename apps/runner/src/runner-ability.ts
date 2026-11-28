@@ -46,7 +46,7 @@ export class RunnerAbility {
       SigninTerminal.supported && has('script') && (process.platform !== 'linux' || has('timeout'));
     return new RunnerAbility(
       names,
-      pty ? names : [],
+      pty ? clis.filter((engine) => EngineAdapters.signsIn(engine)).map((e) => e.name) : [],
       EngineAdapters.names().filter((name) => Object.hasOwn(config.ownLogins, name)),
       config.browserUrl !== null && config.pairingFile !== null && config.slot === null,
       config.slot,

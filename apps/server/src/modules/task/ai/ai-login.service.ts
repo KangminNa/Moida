@@ -110,6 +110,8 @@ export class AiLoginService extends BaseService {
     actor.assertOwner();
     const spaceId = actor.requireSpace();
     AiLogin.assertTool(req.tool);
+    if (!Engines.of(req.tool).login.signsIn)
+      throw new RuleViolation('웹 로그인이 없는 엔진이에요. API 키를 직접 넣어 주세요');
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);
       await tasks.lockSigninSlot(spaceId, req.tool);

@@ -20,6 +20,7 @@ import { REPO_PROMPTS } from './testing/repo-prompts';
 const RUN_TOKEN = 'run-token-abcdef123456';
 const HEADER_VALUE = 'Bearer tool-secret-987654';
 const CLAUDE_TOKEN = 'sk-ant-oat01-contract-token';
+const GEMINI_KEY = 'AIzaContractKey0123456789abcdefghijklm';
 const CODEX_AUTH = JSON.stringify({
   OPENAI_API_KEY: null,
   tokens: { access_token: 'access-contract-1234', refresh_token: 'refresh-contract-1234' },
@@ -50,6 +51,17 @@ const SAMPLES: Readonly<Record<string, Sample>> = {
       JSON.stringify({
         type: 'item.started',
         item: { id: 'i1', type: 'mcp_tool_call', server, tool: 'search' },
+      }),
+  },
+  gemini: {
+    credential: GEMINI_KEY,
+    secret: GEMINI_KEY,
+    serverLine: (server) =>
+      JSON.stringify({
+        type: 'tool_use',
+        tool_name: `mcp_${server}_search`,
+        tool_id: 'g1',
+        parameters: {},
       }),
   },
 };
@@ -151,7 +163,8 @@ describe('AI CLI 어댑터의 계약', () => {
     const tool = engine.name;
     const spec = SAMPLES[tool] as Sample;
     /** 그 엔진이 받는 가장 강한 생각 강도 */
-    const strongest = engine.efforts.at(-1) as string;
+    // 강도를 받지 않는 엔진(gemini)은 빈 글: 강도는 넘기지 않는다
+    const strongest = engine.efforts.at(-1) ?? '';
     describe(tool, () => {
       test('설정 홈은 작업마다 새 폴더: 사용자의 홈 · 설정을 물려받지 않는다', async () => {
         const seen = await launch(make(engine), job(tool));
@@ -210,7 +223,7 @@ describe('AI CLI 어댑터의 계약', () => {
         );
         const given = `${tuned.argv.join(' ')}\n${tuned.config}`;
         assert.ok(given.includes('contract-model-1'), '모델');
-        assert.ok(given.includes(strongest), '강도');
+        if (strongest) assert.ok(given.includes(strongest), '강도');
         const plain = await launch(make(engine), job(tool, { effort: 'ultra' }));
         const none = `${plain.argv.join(' ')}\n${plain.config}`;
         assert.equal(none.includes('ultra'), false, '모르는 강도');

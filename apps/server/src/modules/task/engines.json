@@ -1,5 +1,5 @@
 {
-  "$comment": "엔진 목록 (리팩토링 E1): 일하는 구독 CLI마다 한 줄. 순서가 고르는 순서이고 첫 줄이 기본이다. 이름은 DB 값 목록(agents.tool · ai_logins.tool · plan_usage.tool)과 같아야 한다 (engines.test). 로그인 주소 · 코드 · 자격의 모양은 실제 CLI 화면으로 확인한 값이다 (Paperclip의 setup-token-parse · device-login-parse, MIT). 엔진을 더하면: 이 파일 한 줄 + 값 목록을 넓히는 마이그레이션 + 러너 어댑터",
+  "$comment": "엔진 목록 (리팩토링 E1): 일하는 구독 CLI마다 한 줄. 순서가 고르는 순서이고 첫 줄이 기본이다. 이름은 DB 값 목록(agents.tool · ai_logins.tool · plan_usage.tool)과 같아야 한다 (engines.test). 로그인 주소 · 코드 · 자격의 모양은 실제 CLI 화면으로 확인한 값이다 (Paperclip의 setup-token-parse · device-login-parse, MIT). 엔진을 더하면: 이 파일 한 줄 + 값 목록을 넓히는 마이그레이션 + 러너 어댑터. gemini(2026-11-28)는 웹 로그인 없이 API 키(flow token: 콘솔에 넣거나 러너의 GEMINI_API_KEY)만, 키 모양은 Gemini CLI가 지우는 키의 모양(AIza…)",
   "engines": {
     "claude": {
       "label": "Claude Code",
@@ -40,6 +40,27 @@
         },
         "termYears": null,
         "rotating": true
+      }
+    },
+    "gemini": {
+      "label": "Gemini CLI",
+      "efforts": [],
+      "models": null,
+      "windows": [],
+      "login": {
+        "flow": "token",
+        "urls": [],
+        "query": false,
+        "userCode": null,
+        "leak": null,
+        "credential": {
+          "kind": "token",
+          "prefix": "AIza",
+          "pattern": "^AIza[0-9A-Za-z_-]{35}$",
+          "label": "Gemini API 키"
+        },
+        "termYears": null,
+        "rotating": false
       }
     }
   }

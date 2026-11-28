@@ -13,7 +13,7 @@ export interface AgentRevisionRow {
 export type AgentRevisionNew = Partial<AgentRevisionRow> & Pick<AgentRevisionRow, 'id' | 'agent_id' | 'revision' | 'settings'>;
 
 /** task.agents.tool (값 목록 CHECK) */
-export const AGENT_TOOL = ['claude', 'codex'] as const;
+export const AGENT_TOOL = ['claude', 'codex', 'gemini'] as const;
 export type AgentTool = (typeof AGENT_TOOL)[number];
 /** task.agents.scopes (값 목록 CHECK) */
 export const AGENT_SCOPE = ['upload', 'read_public', 'read_all', 'tidy', 'write', 'browse', 'code', 'make'] as const;
@@ -54,7 +54,7 @@ export interface AgentRow {
 export type AgentNew = Partial<AgentRow> & Pick<AgentRow, 'id' | 'space_id' | 'name' | 'tool'>;
 
 /** task.ai_logins.tool (값 목록 CHECK) */
-export const AI_LOGIN_TOOL = ['claude', 'codex'] as const;
+export const AI_LOGIN_TOOL = ['claude', 'codex', 'gemini'] as const;
 export type AiLoginTool = (typeof AI_LOGIN_TOOL)[number];
 /** task.ai_logins */
 export interface AiLoginRow {
@@ -384,7 +384,7 @@ export interface OutputRow {
 export type OutputNew = Partial<OutputRow> & Pick<OutputRow, 'id' | 'space_id' | 'name' | 'kind' | 'mime' | 'size_bytes' | 'blob_hash'>;
 
 /** task.plan_usage.tool (값 목록 CHECK) */
-export const PLAN_USAGE_TOOL = ['claude', 'codex'] as const;
+export const PLAN_USAGE_TOOL = ['claude', 'codex', 'gemini'] as const;
 export type PlanUsageTool = (typeof PLAN_USAGE_TOOL)[number];
 /** task.plan_usage.period (값 목록 CHECK) */
 export const PLAN_USAGE_PERIOD = ['five_hour', 'seven_day'] as const;
