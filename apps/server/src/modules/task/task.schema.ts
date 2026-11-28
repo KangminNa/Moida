@@ -342,6 +342,7 @@ export const runners = taskSchema.table('runners', {
   sandbox: boolean('sandbox').notNull(),
   browser: boolean('browser').notNull(),
   concurrency: smallint('concurrency'),
+  engines: text('engines').array().notNull(),
 });
 
 /** task.schedules */

@@ -35,6 +35,8 @@ export class SubtaskOrder extends BaseRequest {
     readonly appId: string | null,
     /** 이 일의 모델 (haiku · sonnet · opus, 맡기는 일의 모델 이하, ModelTier). 없으면 팀원의 설정 */
     readonly model: string | null,
+    /** 이 일을 돌릴 엔진 (2026-11-28, engines.json의 이름). 없으면 일꾼의 도구. 지금 돌릴 러너가 있는지는 TaskService가 본다 (TaskEngine) */
+    readonly engine: string | null,
     /** 앞 단계 (D2, 2026-11-21): 같은 호출의 앞 하위 작업 request_id. 그것들이 끝나면 서버가 이 일을 시작한다 (SubtaskAfter) */
     readonly after: readonly string[],
     /** 이 일의 방법 (ROUTES). 없으면 순서대로 (공식 MCP → 사이트 도구 → read_url → 브라우저) */
@@ -77,6 +79,7 @@ export class SubtaskOrder extends BaseRequest {
       f.optionalText('deliver', SubtaskOrder.DELIVER_MAX),
       f.optionalText('app_id', 36) === null ? null : f.uuid('app_id'),
       f.optionalText('model', 20),
+      f.optionalText('engine', 20),
       f.optionalTextList('after', SubtaskOrder.AFTER_MAX, 200) ?? [],
       SubtaskOrder.routeOf(f.optionalText('route', 10)),
       (raw as { verify?: unknown } | null)?.verify === undefined ? false : f.boolean('verify'),

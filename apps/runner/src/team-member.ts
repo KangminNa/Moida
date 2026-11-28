@@ -27,6 +27,8 @@ export class TeamMember {
     readonly score: string | null = null,
     /** 역할 일꾼의 열쇠 (delegate_task의 role, 2026-11-28). 예전 일꾼은 null */
     readonly preset: string | null = null,
+    /** 엔진별 최근 30일 한 줄 (2026-11-28 대표가 엔진을 고른다, 예: "gemini(지금 가능) 끝냄 3 · 실패 0 · 고쳐 달라 1 · 일 하나에 토큰 1200 · 12분"). 없으면 null */
+    readonly engines: string | null = null,
   ) {}
 
   static from(raw: Json): TeamMember {
@@ -46,7 +48,33 @@ export class TeamMember {
       raw.texts('connectors'),
       TeamMember.scoreLine(raw.child('scorecard')),
       raw.optionalText('preset'),
+      TeamMember.engineLine(raw.list('engines')),
     );
+  }
+
+  /**
+   * 엔진별 성적 (서버가 이 일꾼의 일을 실제로 돈 엔진으로 나눠 셈, 2026-11-28): 지금 돌릴 러너가 있는지 · 끝냄 · 실패 ·
+   * 고쳐 달라거나 반려 · 끝낸 일 하나의 토큰 · 걸린 분. 기록이 없는 엔진은 "기록 없음"
+   */
+  private static engineLine(rows: readonly Json[]): string | null {
+    const lines = rows.map((row) => {
+      const live = row.flag('live') ? '(지금 가능)' : '(러너 없음)';
+      const done = row.number('done');
+      const failed = row.number('failed');
+      if (done + failed === 0) return `${row.text('engine')}${live} 기록 없음`;
+      const tokens = row.optionalNumber('tokens_per_done');
+      const minutes = row.optionalNumber('minutes_per_done');
+      return [
+        `${row.text('engine')}${live} 끝냄 ${done}`,
+        `실패 ${failed}`,
+        `고쳐 달라 · 반려 ${row.number('revised')}`,
+        tokens !== null ? `일 하나에 토큰 ${tokens}` : '',
+        minutes !== null ? `${minutes}분` : '',
+      ]
+        .filter(Boolean)
+        .join(' · ');
+    });
+    return lines.length > 0 ? lines.join('; ') : null;
   }
 
   /**
@@ -82,6 +110,7 @@ export class TeamMember {
       revised: this.revised,
       connectors: this.connectors.join(', '),
       score: this.score,
+      engines: this.engines,
       paused: this.status === 'paused',
       bound: this.bound,
     });

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
 import { AgentRoles } from '../agent/agent-roles';
 import { ModelTier } from '../agent/model-tier.policy';
+import { Engines } from '../ai/engines';
 import { CodeScope } from './code-scope';
 import type { DelegatedView } from './delegated.view';
 import { DelegationPolicy } from './delegation.policy';
@@ -14,6 +15,7 @@ import { DelegateTaskInput } from './task.input';
 import { TaskService } from './task.service';
 import { SetPlanInput } from './task-plan.input';
 import { TaskPlan } from './task-plan.policy';
+import { TaskPlanService } from './task-plan.service';
 import type { PlanSetView } from './task-plan.view';
 import { TaskRefs } from './task-refs.policy';
 
@@ -72,6 +74,7 @@ export class DelegateTaskTool extends BaseTool {
             },
             app_id: { type: 'string', format: 'uuid' },
             model: { type: 'string', enum: [...ModelTier.CHOICES] },
+            engine: { type: 'string', enum: [...Engines.names()] },
             route: { type: 'string', enum: [...SubtaskOrder.ROUTES] },
             verify: { type: 'boolean' },
           },
@@ -160,11 +163,11 @@ export class SetPlanTool extends BaseTool {
     };
   }
 
-  constructor(private readonly tasks: TaskService) {
+  constructor(private readonly plans: TaskPlanService) {
     super();
   }
 
   handle(actor: Actor, raw: unknown): Promise<PlanSetView> {
-    return this.tasks.setPlan(actor, SetPlanInput.from(raw));
+    return this.plans.setPlan(actor, SetPlanInput.from(raw));
   }
 }

@@ -1,12 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseService, RuleViolation, type Sql } from '../../platform';
 import { AgentRepository } from '../agent/agent.repository';
+import { RunnerRepository } from '../runner/runner.repository';
 import { type AfterOrderRow, SubtaskAfter } from './subtask-after.policy';
 import { SubtaskOrder } from './subtask-order.input';
 import { SubtaskVerify } from './subtask-verify.policy';
 import { SubtaskWait } from './subtask-wait.policy';
 import { Task } from './task';
 import { TaskRepository } from './task.repository';
+import { TaskEngine } from './task-engine.policy';
 
 // 하위 작업이 끝났을 때 위 작업 쪽에서 할 일 (일꾼, SubtaskSettledHandler). TaskService에서 옮겼다 (2026-11-21, 줄 수).
 //   1. 순서가 있는 위임 (D2 after): 앞 단계가 모두 끝난 적어 둔 하위 작업을 만들고 앞 결과를 넘긴다 (SubtaskAfter)
@@ -87,6 +89,19 @@ export class SubtaskService extends BaseService {
     try {
       const child = parent.subtask(manager, worker, order, now);
       child.declare((p) => ({ ...p, ...step.seed }));
+      // 검증은 만든 쪽과 다른 엔진으로 (2026-11-28): 검증할 일꾼이 만든 엔진과 같은 도구이고 다른 엔진으로 일할 러너가 있으면
+      const made = TaskEngine.effective(
+        done.payload,
+        org.find((a) => a.id === done.agent_id)?.tool ?? '',
+      );
+      if (step.kind === 'verify' && worker?.tool === made) {
+        const live = await new RunnerRepository(tx).liveEngines(
+          parent.spaceId,
+          TaskEngine.liveSince(now),
+        );
+        const other = TaskEngine.other(made, live);
+        if (other) child.declare((p) => ({ ...p, runtime: { tool: other } }));
+      }
       await tasks.insertOnce(child);
     } catch (error) {
       if (!(error instanceof RuleViolation)) throw error;

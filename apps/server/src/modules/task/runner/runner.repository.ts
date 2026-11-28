@@ -35,4 +35,19 @@ export class RunnerRepository extends TableRepository<RunnerRow, Runner> {
     if (!row) throw new Error('러너 줄을 남기지 못했어요');
     return row;
   }
+
+  /** 이번에 빌릴 때 이 러너가 돌릴 수 있는 엔진 (LeasePolicy.workTools). 바뀔 때만 적고 version은 올리지 않는다 */
+  async noteEngines(deviceId: string, engines: readonly string[]): Promise<void> {
+    await this.sql`
+      UPDATE task.runners SET engines = ${[...engines]}::text[]
+      WHERE device_id = ${deviceId} AND engines <> ${[...engines]}::text[]`;
+  }
+
+  /** 최근(since 뒤)에 닿았고 일을 받는 러너들이 돌릴 수 있는 엔진 (대표의 엔진 고르기 · 다른 엔진으로 검토) */
+  async liveEngines(spaceId: string, since: Date): Promise<readonly string[]> {
+    const rows = await this.sql<{ engine: string }[]>`
+      SELECT DISTINCT unnest(engines) AS engine FROM task.runners
+      WHERE space_id = ${spaceId} AND accepting AND last_seen_at > ${since}`;
+    return rows.map((r) => r.engine).sort();
+  }
 }

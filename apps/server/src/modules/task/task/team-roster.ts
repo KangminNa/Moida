@@ -24,6 +24,18 @@ export class TeamRoster {
     this.stats = new Map(stats.map((s) => [s.agent_id, s]));
   }
 
+  /**
+   * 일꾼 한 명의 엔진 줄 (2026-11-28 대표가 엔진을 고른다): 최근 30일 기록이 있는 엔진 + 지금 고를 수 있는 엔진(live,
+   * 최근에 닿은 러너가 돌릴 수 있다고 알린 것). 기록이 없는 엔진은 0으로 싣는다
+   */
+  static withLive(scores: TeamStatRow['engines'], live: readonly string[]): TeamStatRow['engines'] {
+    const seen = scores.map((s) => ({ ...s, live: live.includes(String(s.engine)) }));
+    const fresh = live
+      .filter((engine) => !scores.some((s) => s.engine === engine))
+      .map((engine) => ({ engine, live: true, done: 0, failed: 0, revised: 0 }));
+    return [...seen, ...fresh];
+  }
+
   /** 최근 기간의 시작 (끝냄 · 실패 · 고쳐 달라를 이때부터 센다) */
   static since(now: Date): Date {
     return new Date(now.getTime() - TeamRoster.RECENT_DAYS * TeamRoster.DAY_MS);

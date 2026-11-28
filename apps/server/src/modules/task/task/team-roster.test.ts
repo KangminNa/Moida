@@ -16,7 +16,7 @@ function org() {
 }
 
 /** 성적표가 없는 일꾼 (2026-11-20) */
-const ZERO = { scorecard: null };
+const ZERO = { scorecard: null, engines: [] };
 
 describe('일꾼 정보 (TeamRoster)', () => {
   test('대표는 일꾼마다 일 수 · 도구 · 커넥터 · 성적표를 본다. 맡길 수 있는 일은 모두 같다', () => {

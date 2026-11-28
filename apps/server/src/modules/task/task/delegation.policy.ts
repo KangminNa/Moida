@@ -8,6 +8,7 @@ import { CodeScope } from './code-scope';
 import { DelegationChain } from './delegation-chain.policy';
 import type { SubtaskOrder } from './subtask-order.input';
 import { SubtaskWait } from './subtask-wait.policy';
+import { TaskEngine } from './task-engine.policy';
 import { TaskKinds } from './task-kinds';
 import { TaskRefs } from './task-refs.policy';
 
@@ -189,10 +190,12 @@ export class DelegationPolicy {
     DelegationPolicy.assert(manager, worker, kind, TaskKinds.DELEGABLE, needs);
     DelegationChain.assertNew(parent, worker.id, fields.instruction);
     // 모델 상한: 맡기는 일이 쓰는 모델(대화가 정한 것 → 맡기는 에이전트의 설정) 이하에서 (ModelTier)
+    // 엔진을 고르면(2026-11-28 TaskEngine) 그 엔진으로 돌고 일꾼의 모델은 넘기지 않는다 (다른 엔진의 이름)
+    const engine = TaskEngine.forSubtask(order.engine, worker.tool);
     const model = ModelTier.forSubtask(
       DelegationPolicy.modelOf(parent) || manager.model,
       order.model,
-      worker,
+      engine === null ? worker : { tool: engine, model: '' },
     );
     return {
       ...fields,
@@ -211,7 +214,9 @@ export class DelegationPolicy {
         // 앱 코드를 고치는 make 일 (스토어 1-6b): 어느 앱인지만 물려준다. make 일이 아니면 MakeOrder가 막는다
         ...(order.appId ? { appCode: { appId: order.appId } } : {}),
         // 고른 모델 · 낮춘 모델: JobView가 팀원의 설정 대신 보내고, 이 일이 다시 맡기면 그 상한이 된다
-        ...(model ? { runtime: { model } } : {}),
+        ...(model || engine
+          ? { runtime: { ...(model ? { model } : {}), ...(engine ? { tool: engine } : {}) } }
+          : {}),
       },
       priority: parent.priority,
       goal_id: parent.goal_id,

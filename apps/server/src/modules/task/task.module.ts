@@ -91,6 +91,7 @@ import { Task } from './task/task';
 import { TaskController } from './task/task.api';
 import { TaskQuery } from './task/task.query';
 import { TaskService } from './task/task.service';
+import { TaskPlanService } from './task/task-plan.service';
 import { TaskRequestedHandler } from './task/task-requested.handler';
 import { TaskTrashService } from './task/task-trash.service';
 import events from './task.events.json';
@@ -118,6 +119,7 @@ import { WebPageGateway } from './web/web-page.gateway';
     AgentService,
     TaskQuery,
     TaskService,
+    TaskPlanService,
     TaskTrashService,
     LeadTalkService,
     JobService,

@@ -431,6 +431,7 @@ export interface RunnerRow {
   sandbox: boolean;
   browser: boolean;
   concurrency: number | null;
+  engines: readonly string[];
 }
 export type RunnerNew = Partial<RunnerRow> & Pick<RunnerRow, 'id' | 'space_id' | 'device_id'>;
 

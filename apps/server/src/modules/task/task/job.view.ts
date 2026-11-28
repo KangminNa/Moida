@@ -13,9 +13,20 @@ import type {
 /** 하위 작업이 만든 결과물 한 줄 (깨어난 위 작업에게 보인다) */
 export type SubtaskOutputRow = Pick<OutputRow, 'id' | 'task_id' | 'name' | 'kind'>;
 
-/** 일에 실린 모델 · 생각 강도 (payload.runtime): 대화의 회차, 모델을 정해 맡긴 하위 작업 */
-function runtimeOf(r: Readonly<TaskRow>): { model?: string; effort?: string } | null {
-  return (r.payload as { runtime?: { model?: string; effort?: string } } | null)?.runtime ?? null;
+/** 일에 실린 모델 · 생각 강도 · 엔진 (payload.runtime): 대화의 회차, 모델 · 엔진을 정해 맡긴 하위 작업 */
+/** 일꾼의 도구와 다른 엔진으로 도는가 */
+function swapped(r: Readonly<TaskRow>, tool: string): boolean {
+  const chosen = runtimeOf(r)?.tool;
+  return chosen !== undefined && chosen !== '' && chosen !== tool;
+}
+
+function runtimeOf(
+  r: Readonly<TaskRow>,
+): { model?: string; effort?: string; tool?: string } | null {
+  return (
+    (r.payload as { runtime?: { model?: string; effort?: string; tool?: string } } | null)
+      ?.runtime ?? null
+  );
 }
 
 /** 위 작업이 정한 결과 형식 (payload.deliver, delegate_task의 deliver, D1). 맡긴 일이 아니거나 없으면 null */
@@ -50,6 +61,8 @@ export interface TeamStatRow {
    * tokens_per_done. 러너가 이름으로 읽는다. 없으면 null
    */
   scorecard: Readonly<Record<string, number | null>> | null;
+  /** 엔진마다 (2026-11-28): engine · live(지금 고를 수 있음) · 최근 30일 done · failed · revised · tokens_per_done · minutes_per_done */
+  engines: readonly Readonly<Record<string, string | number | boolean | null>>[];
 }
 
 /** next_jobs의 일꾼 한 명: 대표가 일을 맡길 수 있는 에이전트 (팀원 정보 D1, TeamRoster. 팀은 2026-11-21에 없앴다) */
@@ -86,6 +99,7 @@ export class JobTeamMemberView {
       open: s?.open ?? 0,
       recent: { done: s?.done ?? 0, failed: s?.failed ?? 0, revised: s?.revised ?? 0 },
       scorecard: s?.scorecard ?? null,
+      engines: s?.engines ?? [],
       connectors: s?.connectors ?? [],
     };
   }
@@ -314,9 +328,10 @@ export class JobView {
               id: a.id,
               name: a.name,
               role: a.role,
-              tool: a.tool,
-              model: runtimeOf(r)?.model || a.model,
-              effort: runtimeOf(r)?.effort || a.effort,
+              // 엔진을 고른 일(2026-11-28)은 그 엔진으로, 일꾼의 모델 · 강도는 다른 엔진의 값이라 넘기지 않는다
+              tool: runtimeOf(r)?.tool || a.tool,
+              model: runtimeOf(r)?.model || (swapped(r, a.tool) ? '' : a.model),
+              effort: runtimeOf(r)?.effort || (swapped(r, a.tool) ? '' : a.effort),
               bound: a.bound,
               lead: a.lead,
             },

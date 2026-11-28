@@ -8,10 +8,12 @@ import {
   Idempotency,
   SecretBox,
   type Sql,
+  ValueList,
 } from '../../platform';
 import type { Agent } from '../agent/agent';
 import { AgentRepository } from '../agent/agent.repository';
 import { AiLoginRepository } from '../ai/ai-login.repository';
+import { Engines } from '../ai/engines';
 import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
 import { ChatUpdateQuery } from '../chat/chat-update.query';
@@ -24,7 +26,7 @@ import { PromptTemplates } from '../skill/prompt-templates';
 import { RepoSkillGateway } from '../skill/repo-skill.gateway';
 import { SkillRepository } from '../skill/skill.repository';
 import type { SkillPackage } from '../skill/skill-package';
-import type { RunnerRow } from '../task.tables';
+import { PLAN_USAGE_TOOL, type RunnerRow } from '../task.tables';
 import { PlanUsage } from '../usage/plan-usage';
 import { PlanUsageRepository } from '../usage/plan-usage.repository';
 import { type JobView, NextJobsView, type ProgressView } from './job.view';
@@ -35,6 +37,7 @@ import { Task } from './task';
 import type { NextJobsInput, ReleaseJobInput, ReportProgressInput } from './task.input';
 import { TaskQuery } from './task.query';
 import { TaskRepository } from './task.repository';
+import { TaskEngine } from './task-engine.policy';
 import type { TeamRoster } from './team-roster';
 
 // 러너 쪽 작업 쓰기: 빌리기 · 진행 · 끝내기 · 돌려주기(러너), 끝난 임대 되돌리기(일꾼).
@@ -177,14 +180,20 @@ export class JobService extends BaseService {
       const usable = await new AiLoginRepository(tx).usableTools(spaceId, now);
       const running = await tasks.runningAgentTools(spaceId);
       const workTools = LeasePolicy.workTools(req.tools, req.ownLogins, usable, running);
+      // 대표가 엔진을 고를 때 볼 수 있게 이 러너가 돌릴 수 있는 엔진을 적는다 (runners.engines, 2026-11-28).
+      // 지금 도는 일로 잠깐 막힌 엔진(바뀌는 자격)도 돌릴 수 있는 엔진이라 도는 일을 빼고 센다
+      const engines = LeasePolicy.workTools(req.tools, req.ownLogins, usable, []);
+      if (engines !== null) await new RunnerRepository(tx).noteEngines(runnerId, engines);
       // 쉬는지는 작업을 잠그기 전에 따진다: 쉬는 에이전트의 일은 빌렸다가 돌려주지 않고 처음부터 건너뛴다
       const usage = await agents.usage(spaceId, now);
       // 다른 러너에 묶인 에이전트의 일은 이 러너가 빌리지 않는다 (자동 배정도 그 에이전트를 고르지 않는다). 칸은 칸의 일만이라 묶임을 보지 않는다
-      const ready = usage
+      const able = usage
         .filter((u) => u.ready && u.agent.runsOn(runner.id, sandbox))
-        .filter((u) => workTools === null || workTools.includes(u.agent.tool))
         .map((u) => u.agent);
-      const roster = await agents.roster(spaceId, usage, now);
+      // 담당 없는 일은 도구가 맞는 일꾼만 집는다. 담당이 있는 일은 그 일의 엔진(고른 엔진 · 일꾼의 도구)으로 거른다 (lockNext)
+      const ready = able.filter((a) => workTools === null || workTools.includes(a.tool));
+      const live = await new RunnerRepository(tx).liveEngines(spaceId, TaskEngine.liveSince(now));
+      const roster = await agents.roster(spaceId, usage, now, live);
       const jobs: JobView[] = [];
       // 칸: 공간을 잠그고(두 칸이 동시에 겹치는 일을 받지 않게) 저장소를 쥔 code 작업과 겹치는 일은 건너뛴다.
       // 건너뛸 수 있으니 후보를 넉넉히 잠근다
@@ -193,11 +202,16 @@ export class JobService extends BaseService {
         ? (await tasks.holdingCode(spaceId)).flatMap((t) => t.codeScope ?? [])
         : [];
       const look = sandbox ? req.limit + JobService.CODE_LOOKAHEAD : req.limit;
-      const picked = await tasks.lockNext(spaceId, ready, look, {
-        testTools: LeasePolicy.testTools(req.tools, usable),
-        ...req.leaseFilter,
-        sandbox,
-      });
+      const picked = await tasks.lockNext(
+        spaceId,
+        { ready, able, work: workTools ?? Engines.names() },
+        look,
+        {
+          testTools: LeasePolicy.testTools(req.tools, usable),
+          ...req.leaseFilter,
+          sandbox,
+        },
+      );
       const busy = [...running];
       const skills = new SkillRepository(tx);
       const packageOf = (name: string) => skills.current(spaceId, name, this.repoSkills.get(name));
@@ -210,17 +224,19 @@ export class JobService extends BaseService {
         // 담당을 정하지 않은 일은 그 일의 권한이 있는 에이전트 중 가장 먼저 만든, 일을 받을 수 있는 에이전트가 맡는다.
         // 대표(O-2)는 대화만 맡는다: 담당 없는 일을 집어 가지 않는다
         const worker = task.agentId
-          ? ready.find((a) => a.id === task.agentId)
+          ? able.find((a) => a.id === task.agentId)
           : ready.find((a) => !a.lead && task.doableWith(a.scopes));
         const agent = task.agentless ? null : worker;
         if (agent === undefined) continue;
-        if (agent && !LeasePolicy.canStart(agent.tool, req.ownLogins, busy)) continue;
-        if (agent) busy.push(agent.tool);
+        const engine = agent ? task.toolFor(agent.tool) : null;
+        if (engine !== null && workTools !== null && !workTools.includes(engine)) continue;
+        if (engine !== null && !LeasePolicy.canStart(engine, req.ownLogins, busy)) continue;
+        if (engine !== null) busy.push(engine);
         if (scope) held.push(scope);
         task.lease(runnerId, agent?.id ?? null, now);
         const skill = task.skill === null ? null : await packageOf(task.skill);
         const prompt = agent || task.writesNote ? prompts : null;
-        const cli = req.cliVersions.get(agent?.tool ?? task.payloadTool ?? '') ?? null;
+        const cli = req.cliVersions.get(engine ?? task.toolFor(null) ?? '') ?? null;
         const record = new RunRecord(agent ?? null, skill, prompt, req.runnerBuild, cli);
         task.recordRun(runnerId, record, now);
         await tasks.save(task);
@@ -277,7 +293,7 @@ export class JobService extends BaseService {
   private async noteAiTest(tx: Sql, task: Task, now: Date): Promise<void> {
     if (!task.is(Task.AI_TEST) || !task.ended) return;
     const logins = new AiLoginRepository(tx);
-    const login = await logins.lockTool(task.spaceId, task.payloadTool ?? '');
+    const login = await logins.lockTool(task.spaceId, task.toolFor(null) ?? '');
     if (login === null || !task.tests(login.version)) return;
     login.noteTest(task.failure, now);
     await logins.save(login);
@@ -298,7 +314,11 @@ export class JobService extends BaseService {
   /** 구독 사용률을 남긴다. 어느 도구의 값인지는 러너의 말이 아니라 작업의 에이전트로 정한다. 모르는 창은 뺀다 */
   private async notePlan(tx: Sql, task: Task, req: ReportProgressInput, now: Date): Promise<void> {
     if (req.planUsage.length === 0 || task.agentId === null) return;
-    const { tool } = await new AgentRepository(tx).load(task.spaceId, task.agentId);
+    // 엔진을 고른 일은 그 엔진의 사용률이다 (2026-11-28)
+    const tool = task.toolFor(
+      (await new AgentRepository(tx).load(task.spaceId, task.agentId)).tool,
+    );
+    if (tool === null || !ValueList.has(PLAN_USAGE_TOOL, tool)) return;
     const seen = PlanUsage.WINDOWS.flatMap((window) => {
       const last = req.planUsage.findLast((p) => p.fields.period === window);
       return last ? [PlanUsage.seen(task.spaceId, tool, last.fields, now)] : [];

@@ -15,9 +15,11 @@ import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
 import { OutputRepository } from '../output/output.repository';
 import { LearnedRuleRepository } from '../rule/rule.repository';
+import { RunnerRepository } from '../runner/runner.repository';
 import { SkillQuery } from '../skill/skill.query';
 import { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
+import { TaskEngine } from '../task/task-engine.policy';
 import { TaskPlan } from '../task/task-plan.policy';
 import type { AppCodeAddedInput } from './chat.input';
 import { ChatRepository } from './chat.repository';
@@ -171,7 +173,13 @@ export class ChatResultService extends BaseService {
           items: items.map((name) => `- ${name}`).join('\n') || null,
           ...TaskPlan.fields(TaskPlan.inTurns(previous)),
         });
-        await tasks.insertOnce(chat.review(reviewer, instruction, now));
+        const check = chat.review(reviewer, instruction, now);
+        // 검토는 만든 쪽(대표)과 다른 엔진으로 (2026-11-28): 검토자가 대표와 같은 도구이고 다른 엔진으로 일할 러너가 있으면
+        const live = await new RunnerRepository(tx).liveEngines(spaceId, TaskEngine.liveSince(now));
+        const other =
+          reviewer.tool === partner?.tool ? TaskEngine.other(reviewer.tool, live) : null;
+        if (other) check.declare((p) => ({ ...p, runtime: { tool: other } }));
+        await tasks.insertOnce(check);
       } else if (step === ChatResult.CARD) {
         const card = open ?? Approval.forChat(spaceId, chat.id, chat.partnerId, chat.turns, now);
         if (open) open.grew(chat.turns);
