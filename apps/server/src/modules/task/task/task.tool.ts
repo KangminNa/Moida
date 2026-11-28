@@ -3,7 +3,8 @@ import { Actor, BaseTool } from '../../platform';
 import { PLAN_USAGE_STATUS } from '../task.tables';
 import { PlanUsage } from '../usage/plan-usage';
 import { JobService } from './job.service';
-import type { JobStateView, NextJobsView, ProgressView } from './job.view';
+import type { NextJobsView } from './job.view';
+import type { JobStateView, ProgressView } from './job-state.view';
 import { SubmitResultInput } from './submit-result.input';
 import { NextJobsInput, ReleaseJobInput, ReportProgressInput } from './task.input';
 

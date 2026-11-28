@@ -2,6 +2,7 @@
 name: moida-moderate
 description: 커뮤니티 신고를 검토한다. 러너가 community_review 일을 맡기면 쓴다. 신고된 글 · 댓글을 community_case로 읽고 운영 기준에 맞춰 판단해 propose_setting(setting moderation)으로 결정 하나를 제안한다. 직접 가리거나 지우지 않는다. 실행은 관리자가 승인한 뒤 서버가 한다.
 moida-where: runner
+moida-roles: reviewer
 ---
 
 # 커뮤니티 신고 검토

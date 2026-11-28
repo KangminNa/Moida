@@ -5,7 +5,9 @@ import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { useLiveValue } from '../../_lib/use-live';
 import type { SkillDetail, SkillList, SkillSaved } from '../../_task/types';
-import { SkillScores } from './SkillScores';
+import { RoleGrowth } from './RoleGrowth';
+import { SkillDrafts } from './SkillDrafts';
+import { RoleScores, SkillScores } from './SkillScores';
 
 const CONFLICT = '이미 바뀐 스킬이에요. 최신 내용을 다시 읽었어요';
 
@@ -16,7 +18,8 @@ const dateOf = (iso: string) => new Date(iso).toLocaleString('ko-KR');
 
 // 스킬: 러너가 일할 때 따르는 지침(moida-write 등). 저장소 판 위에 콘솔 판을 쌓고, 쓸 판을 골라 되돌린다.
 // 저장하면 다음 작업부터 모든 러너가 그 판을 받는다 (서버가 일과 함께 실어 보낸다).
-export function SkillPanel() {
+// 역할마다 스킬을 키운다 (2026-11-28): 일꾼이 제안한 스킬을 받아들이고, 역할별 점수를 보고, 안 쓰는 스킬을 내린다
+export function SkillPanel({ role }: { role: string | null }) {
   const skills = useLiveValue(
     'runner-skills',
     () => api<SkillList>('GET', '/api/runner-skills'),
@@ -32,9 +35,12 @@ export function SkillPanel() {
         <h1>스킬</h1>
       </header>
       <p className="note">
-        러너가 일할 때 따르는 지침. 저장하면 다음 작업부터 모든 러너가 그 버전을 써요. 권한 · 승인 ·
-        격리는 스킬로 바뀌지 않아요.
+        러너가 일할 때 따르는 지침. 저장하면 다음 작업부터 모든 러너가 그 버전을 써요. 일꾼은 자기
+        역할의 스킬을 점수순으로 골라 쓰고, 새 스킬을 제안해요. 권한 · 승인 · 격리는 스킬로 바뀌지
+        않아요.
       </p>
+      {role && <RoleGrowth role={role} />}
+      <SkillDrafts onChanged={skills.reload} />
       {error && <p className="error">{error}</p>}
       {list === null
         ? !error && <p className="label-mono loading">불러오는 중…</p>
@@ -45,6 +51,8 @@ export function SkillPanel() {
                   <b>{skill.name}</b>{' '}
                   <span className="label-mono">
                     {sourceOf(skill)} · {short(skill.hash)}
+                    {skill.roles.length > 0 && ` · ${skill.roles.join(', ')}`}
+                    {skill.retired && ' · 내림'}
                   </span>
                   <p>{skill.description}</p>
                 </div>
@@ -172,10 +180,12 @@ function SkillEditor({ name, onChanged }: { name: string; onChanged: () => Promi
           </button>
         )}
       </div>
-      <button type="button" className="ghost" onClick={() => setShowRepo(!showRepo)}>
-        {showRepo ? '저장소 버전 닫기' : '저장소 버전 보기'}
-      </button>
-      {showRepo && (
+      {detail.repo && (
+        <button type="button" className="ghost" onClick={() => setShowRepo(!showRepo)}>
+          {showRepo ? '저장소 버전 닫기' : '저장소 버전 보기'}
+        </button>
+      )}
+      {showRepo && detail.repo && (
         <>
           <p className="label-mono">
             저장소 버전 · {short(detail.repo.hash)} · {file}
@@ -191,16 +201,18 @@ function SkillEditor({ name, onChanged }: { name: string; onChanged: () => Promi
       )}
       <h2 className="label-mono">버전</h2>
       <ol className="list">
-        <li className="list-cell row">
-          <b>저장소 버전</b> <span className="label-mono">{short(detail.repo.hash)}</span>{' '}
-          {detail.source === 'console' ? (
-            <button type="button" className="ghost" disabled={busy} onClick={() => use(null)}>
-              이 버전 사용
-            </button>
-          ) : (
-            <span className="label-mono">쓰는 중</span>
-          )}
-        </li>
+        {detail.repo && (
+          <li className="list-cell row">
+            <b>저장소 버전</b> <span className="label-mono">{short(detail.repo.hash)}</span>{' '}
+            {detail.source === 'console' ? (
+              <button type="button" className="ghost" disabled={busy} onClick={() => use(null)}>
+                이 버전 사용
+              </button>
+            ) : (
+              <span className="label-mono">쓰는 중</span>
+            )}
+          </li>
+        )}
         {detail.revisionList.map((r) => (
           <li key={r.revision} className="list-cell row">
             <b>콘솔 버전 {r.revision}</b>{' '}
@@ -224,6 +236,32 @@ function SkillEditor({ name, onChanged }: { name: string; onChanged: () => Promi
         ))}
       </ol>
       <SkillScores scores={detail.scores} days={detail.scoreDays} min={detail.scoreMinFinished} />
+      <RoleScores scores={detail.roleScores} min={detail.scoreMinFinished} />
+      <button
+        type="button"
+        className="ghost"
+        disabled={busy}
+        onClick={() => {
+          if (
+            !detail.retired &&
+            !window.confirm(
+              `${name}을(를) 내릴까요? 일꾼의 스킬 목록에서 빠져요 (되살릴 수 있어요)`,
+            )
+          )
+            return;
+          void action.run(
+            'retire',
+            () =>
+              api<SkillSaved>('PUT', `/api/runner-skills/${name}/retired`, {
+                retired: !detail.retired,
+                version,
+              }),
+            { done: `${name}: ${detail.retired ? '되살림' : '내림'}`, reload, conflict: CONFLICT },
+          );
+        }}
+      >
+        {detail.retired ? '되살리기' : '내리기'}
+      </button>
     </div>
   );
 }

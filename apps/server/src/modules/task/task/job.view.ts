@@ -210,6 +210,16 @@ export class JobRunView {
   }
 }
 
+/** 일꾼의 지시문에 실을 "쓸 수 있는 스킬" 한 줄 (SkillChoices.pick, 2026-11-28 역할마다 스킬을 키운다) */
+export interface JobSkillChoice {
+  name: string;
+  description: string;
+  /** 이 일꾼의 역할을 키우는 스킬인가 (아니면 이름만 짧게 뒤에) */
+  mine: boolean;
+  /** 이 역할에서 한 번에 통과한 몫(%). 끝난 일이 적으면 null (판단 보류) */
+  score: number | null;
+  tasks: number;
+}
 /**
  * 러너가 빌려 간 일 하나 (next_jobs). MCP 도구의 모양이라 snake_case. run_token은 여기서 한 번만 나간다.
  * 연결 확인(task.kind가 ai_test)에는 에이전트도 run_token도 없다. 어느 도구인지는 task.payload.tool에 있다.
@@ -287,6 +297,14 @@ export class JobView {
     return this;
   }
 
+  /** 일꾼이 더 고를 수 있는 스킬 (2026-11-28 역할마다 스킬을 키운다, 러너가 틀 skill-choices로 그린다) */
+  private skillChoices: readonly JobSkillChoice[] = [];
+
+  withSkillChoices(choices: readonly JobSkillChoice[]): this {
+    this.skillChoices = choices;
+    return this;
+  }
+
   /** 이번 실행의 세션 키 · CLI 세션 (2026-11-17). 기록하지 않는 일은 null */
   private run: JobRunView | null = null;
 
@@ -350,6 +368,7 @@ export class JobView {
       rounds_left: this.roundsLeft,
       tools: this.tools.map((t) => t.toJSON()),
       rules: this.rules.map((r) => ({ seq: r.seq, body: r.body })),
+      skill_choices: this.skillChoices.map((c) => ({ ...c })),
       run: this.run?.toJSON() ?? null,
     };
   }
@@ -364,34 +383,6 @@ export class NextJobsView {
 
   toJSON() {
     return { jobs: this.jobs.map((j) => j.toJSON()), concurrency: this.concurrency };
-  }
-}
-
-/** 진행 보고의 답 (report_progress). cancelled면 러너가 작업을 멈춘다 */
-export class ProgressView {
-  constructor(
-    private readonly row: Readonly<TaskRow>,
-    private readonly cancelled: boolean,
-    /** 에이전트가 멈췄는가 (한도를 넘겼거나 주인이 멈춤). 러너는 release_job으로 돌려줄 수 있다 */
-    private readonly paused: boolean,
-  ) {}
-
-  toJSON() {
-    return {
-      status: this.row.status,
-      cancelled: this.cancelled,
-      paused: this.paused,
-      lease_until: this.row.lease_until?.toISOString() ?? null,
-    };
-  }
-}
-
-/** submit_result · release_job의 답 */
-export class JobStateView {
-  constructor(private readonly row: Readonly<TaskRow>) {}
-
-  toJSON() {
-    return { task_id: this.row.id, status: this.row.status };
   }
 }
 

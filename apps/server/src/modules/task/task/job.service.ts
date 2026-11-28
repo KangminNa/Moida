@@ -26,10 +26,12 @@ import { PromptTemplates } from '../skill/prompt-templates';
 import { RepoSkillGateway } from '../skill/repo-skill.gateway';
 import { SkillRepository } from '../skill/skill.repository';
 import type { SkillPackage } from '../skill/skill-package';
+import { SkillUseQuery } from '../skill-use/skill-use.query';
 import { PLAN_USAGE_TOOL, type RunnerRow } from '../task.tables';
 import { PlanUsage } from '../usage/plan-usage';
 import { PlanUsageRepository } from '../usage/plan-usage.repository';
-import { type JobView, NextJobsView, type ProgressView } from './job.view';
+import { type JobView, NextJobsView } from './job.view';
+import type { ProgressView } from './job-state.view';
 import { LeasePolicy } from './lease.policy';
 import { RunRecord } from './run-record';
 import type { SubmitResultInput } from './submit-result.input';
@@ -64,6 +66,7 @@ export class JobService extends BaseService {
     private readonly tools: ExternalToolQuery,
     private readonly progress: TaskQuery,
     private readonly rules: LearnedRuleQuery,
+    private readonly skillUses: SkillUseQuery,
   ) {
     super(db);
   }
@@ -270,6 +273,11 @@ export class JobService extends BaseService {
     view.withChat(await this.chats.forJob(actor, task.id));
     // 배운 규칙 (2026-11-28): 일꾼의 일에만, 모든 일꾼 · 그 역할 · 그 일의 앱에 맞는 것
     if (agent) view.withRules(await this.rules.forJob(actor, task.spaceId, task.id, agent.preset));
+    // 역할마다 스킬을 키운다 (2026-11-28): 일꾼이 더 고를 스킬 (자기 역할 것을 점수순으로 먼저, 대표는 맡기기만 해서 뺀다)
+    if (agent && !agent.lead)
+      view.withSkillChoices(
+        await this.skillUses.forJob(actor, task.spaceId, agent.preset, task.skill),
+      );
     // 외부 도구 (2차 7단계): 이 에이전트에게 허락한 것만, 토큰은 여기서 풀려 이 일과 함께만 나간다
     const tools = await this.tools.forJob(actor, agent, task.checkedToolId);
     return view.withPrompt(prompt?.jobView() ?? null).withTools(tools);

@@ -481,6 +481,36 @@ export interface ScheduleRow {
 }
 export type ScheduleNew = Partial<ScheduleRow> & Pick<ScheduleRow, 'id' | 'space_id' | 'title' | 'mode' | 'time_zone'>;
 
+/** task.skill_drafts.action (값 목록 CHECK) */
+export const SKILL_DRAFT_ACTION = ['write', 'retire'] as const;
+export type SkillDraftAction = (typeof SKILL_DRAFT_ACTION)[number];
+/** task.skill_drafts.status (값 목록 CHECK) */
+export const SKILL_DRAFT_STATUS = ['open', 'adopted', 'dismissed'] as const;
+export type SkillDraftStatus = (typeof SKILL_DRAFT_STATUS)[number];
+/** task.skill_drafts */
+export interface SkillDraftRow {
+  id: string;
+  space_id: string;
+  task_id: string;
+  agent_id: string;
+  request_id: string;
+  action: SkillDraftAction;
+  name: string;
+  roles: readonly string[];
+  description: string;
+  body: string | null;
+  source_url: string | null;
+  base_hash: string | null;
+  note: string;
+  status: SkillDraftStatus;
+  revision: number | null;
+  decided_at: Date | null;
+  version: number;
+  created_at: Date;
+  updated_at: Date;
+}
+export type SkillDraftNew = Partial<SkillDraftRow> & Pick<SkillDraftRow, 'id' | 'space_id' | 'task_id' | 'agent_id' | 'request_id' | 'action' | 'name' | 'description'>;
+
 /** task.skill_revisions */
 export interface SkillRevisionRow {
   id: string;
@@ -488,11 +518,28 @@ export interface SkillRevisionRow {
   revision: number;
   files: unknown;
   hash: string;
-  based_on: string;
+  based_on: string | null;
   note: string;
   created_at: Date;
 }
-export type SkillRevisionNew = Partial<SkillRevisionRow> & Pick<SkillRevisionRow, 'id' | 'skill_id' | 'revision' | 'files' | 'hash' | 'based_on'>;
+export type SkillRevisionNew = Partial<SkillRevisionRow> & Pick<SkillRevisionRow, 'id' | 'skill_id' | 'revision' | 'files' | 'hash'>;
+
+/** task.skill_uses.source (값 목록 CHECK) */
+export const SKILL_USE_SOURCE = ['repo', 'console'] as const;
+export type SkillUseSource = (typeof SKILL_USE_SOURCE)[number];
+/** task.skill_uses */
+export interface SkillUseRow {
+  id: string;
+  space_id: string;
+  task_id: string;
+  agent_id: string;
+  skill: string;
+  source: SkillUseSource;
+  revision: number | null;
+  hash: string;
+  created_at: Date;
+}
+export type SkillUseNew = Partial<SkillUseRow> & Pick<SkillUseRow, 'id' | 'space_id' | 'task_id' | 'agent_id' | 'skill' | 'source' | 'hash'>;
 
 /** task.skills */
 export interface SkillRow {
@@ -504,6 +551,7 @@ export interface SkillRow {
   version: number;
   created_at: Date;
   updated_at: Date;
+  retired_at: Date | null;
 }
 export type SkillNew = Partial<SkillRow> & Pick<SkillRow, 'id' | 'space_id' | 'name'>;
 
