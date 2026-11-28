@@ -30,6 +30,7 @@ import { AppCodeQuery } from './app-code.query';
 import { AppCodeRepository } from './app-code.repository';
 import { AppCodeBundle } from './app-code-bundle';
 import type { AppCodeFiles } from './app-code-files';
+import { AppCodeRulesPolicy } from './app-code-rules.policy';
 import type { AppManifest } from './app-manifest';
 
 // 앱 코드 쓰기 (스토어 1-6): 새 버전 쌓기(AI 작업의 결과 · zip 올리기 · 시작 코드로)와 보이는 버전 옮기기.
@@ -39,6 +40,8 @@ import type { AppManifest } from './app-manifest';
 export class AppCodeService extends EntityService<AppCode> {
   /** AI 작업의 결과물에서 묶음 전체로 읽는 zip의 이름 (폴더가 있는 빌드 결과) */
   static readonly BUILD_ZIP = 'app.zip';
+  /** 앱 코드 규칙이 글로 읽는 파일 (app-check.cjs의 TEXT와 같다) */
+  private static readonly TEXT = /\.(html?|css|m?js|json|md)$/i;
   /** zip에서 건너뛰는 이름: 운영체제가 몰래 넣는 파일 */
   private static readonly JUNK = /(^|\/)(__MACOSX\/|\.DS_Store$|Thumbs\.db$|desktop\.ini$)/i;
 
@@ -149,6 +152,17 @@ export class AppCodeService extends EntityService<AppCode> {
     const manifest = files.get(AppCodeBundle.manifestName((n) => files.has(n)));
     const bundle = AppCodeBundle.of(listed, manifest ? manifest.toString('utf8') : null);
     if (kind !== undefined) bundle.assertFits(kind);
+    // 앱 코드 규칙 (스토어 15장): 올린 묶음 전체를 본다. 남긴 앞 버전의 파일은 이름 · 크기만
+    AppCodeRulesPolicy.assertFits([
+      ...kept
+        .filter((f) => !files.has(f.name))
+        .map((f) => ({ name: f.name, size: f.sizeBytes, text: null })),
+      ...[...files].map(([name, data]) => ({
+        name,
+        size: data.length,
+        text: AppCodeService.TEXT.test(name) ? data.toString('utf8') : null,
+      })),
+    ]);
     for (const [name, data] of files) await this.blobs.save(data, PageFiles.typeOf(name));
     return bundle;
   }

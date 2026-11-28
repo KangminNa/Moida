@@ -9,6 +9,7 @@ import { AgentUser } from './agent-user';
 import { AppCodeBase } from './app-code-base';
 import { AppCodeCheck, AppCodeEntry } from './app-code-check';
 import { AppManifestCheck } from './app-manifest-check';
+import { AppRulesCheck } from './app-rules-check';
 import { DesignCheck } from './design-check';
 import { DesignDocCheck } from './design-doc-check';
 import { Job } from './job';
@@ -49,10 +50,16 @@ const codeOf = (files: object[], hosts: string[] = [], library: object[] = []) =
       library,
     }),
   ) as AppCodeBase;
-// 디자인 기준 · 디자인 문서 검사는 design-check.test · design-doc-check.test에서 본다: 여기 본보기 코드는 화면 조각이다
+// 디자인 기준 · 디자인 문서 검사는 design-check.test · design-doc-check.test에서, 앱 코드 규칙은 app-rules-check.test에서 본다:
+// 여기 본보기 코드는 화면 조각이다
 const short = (checks: readonly StageCheck[]) =>
   checks
-    .filter((c) => c.name !== DesignCheck.NAME && c.name !== DesignDocCheck.NAME)
+    .filter(
+      (c) =>
+        c.name !== DesignCheck.NAME &&
+        c.name !== DesignDocCheck.NAME &&
+        c.name !== AppRulesCheck.NAME,
+    )
     .map((c) => [c.name, c.ok, c.how]);
 
 /** 테스트용 zip 만들기: 파일마다 deflate (packed가 false면 그대로 담는다). 러너에는 zip을 쓰는 코드가 없다 */
