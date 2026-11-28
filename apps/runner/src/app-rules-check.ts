@@ -20,9 +20,9 @@ interface AppRuleScript {
   check(files: readonly AppRuleFile[], only?: ReadonlySet<string>): AppRuleProblem[];
 }
 
-// 앱 코드 규칙 (docs/스토어.md 15장, skills/moida-make/references/app-rules.md). 규칙은 저장소의 skills/moida-make/scripts/app-check.cjs
-// 한 파일이고 서버(올릴 때 422) · CLI(moida app check)도 같은 파일을 쓴다. 러너 이미지에도 skills/가 /app/skills에 든다 (Dockerfile).
-// 서버가 보낸 스킬 버전이 아니라 저장소 판을 읽는다: AI가 고친 스킬이 검사를 바꾸지 못한다.
+// 앱 코드 규칙 (docs/스토어.md 15장, skills/moida-make/references/app-rules.md). 규칙은 저장소의 packages/app-rules/app-check.cjs
+// 한 파일이고 서버(올릴 때 422) · CLI(moida app check)도 같은 파일을 쓴다. 러너 이미지에도 /app/packages/app-rules로 든다 (Dockerfile).
+// 스킬 폴더 밖에 두어 콘솔에서 고치는 스킬 버전이 검사를 바꾸지 못한다.
 // 오류가 있으면 떨어져 JobRun이 AI에게 한 번 더 맡기고, 그래도 떨어지면 MakeStage가 일을 실패로 끝낸다 (서버도 같은 오류로 버전을 만들지 않는다).
 // biome-ignore lint/complexity/noStaticOnlyClass: 앱 코드 규칙 검사 한 곳. AppCodeCheck가 부른다
 export class AppRulesCheck {
@@ -30,10 +30,7 @@ export class AppRulesCheck {
   static readonly NAME = '앱 코드 규칙';
   /** 글로 읽어 검사하는 파일 (app-check.cjs의 TEXT와 같다) */
   static readonly TEXT = /\.(html?|css|m?js|json|md)$/i;
-  private static readonly SCRIPT = resolve(
-    __dirname,
-    '../../../skills/moida-make/scripts/app-check.cjs',
-  );
+  private static readonly SCRIPT = resolve(__dirname, '../../../packages/app-rules/app-check.cjs');
   /** AI에게 보일 문제 줄 수 */
   private static readonly SHOWN = 20;
   private static loaded: AppRuleScript | null = null;

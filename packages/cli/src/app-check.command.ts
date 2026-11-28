@@ -16,14 +16,11 @@ interface AppRuleScript {
 }
 
 // moida app check <폴더> (docs/스토어.md 15장): 앱 코드 규칙(skills/moida-make/references/app-rules.md)대로인지 본다.
-// 규칙은 저장소의 skills/moida-make/scripts/app-check.cjs 한 파일이고 서버(올릴 때 422) · 러너(만들기 일 끝)가 같은 것을 쓴다.
+// 규칙은 저장소의 packages/app-rules/app-check.cjs 한 파일이고 서버(올릴 때 422) · 러너(만들기 일 끝)가 같은 것을 쓴다.
 // vite.config가 있는 폴더면 빌드한 dist/를 본다. 오류가 있으면 CliError, 경고는 보여 주기만 한다.
 // moida app deploy도 올리기 전에 이것을 돌린다 (서버가 받지 않을 묶음을 올리지 않게).
 export class AppCheckCommand {
-  private static readonly SCRIPT = resolve(
-    __dirname,
-    '../../../skills/moida-make/scripts/app-check.cjs',
-  );
+  private static readonly SCRIPT = resolve(__dirname, '../../app-rules/app-check.cjs');
   private static loaded: AppRuleScript | null = null;
 
   constructor(private readonly terminal: Terminal) {}

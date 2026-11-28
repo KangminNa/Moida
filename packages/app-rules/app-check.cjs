@@ -1,13 +1,13 @@
 'use strict';
-// 앱 코드 규칙 검사 (references/app-rules.md). 규칙은 이 파일 하나이고 네 곳이 같은 것을 쓴다:
-//   서버(올릴 때 · AppCodeBundle, 오류가 있으면 422) · 러너(만들기 일 끝에 · AppCodeCheck, 오류면 AI에게 한 번 더)
-//   · CLI(moida app check · moida app deploy 앞) · AI(일하는 중에 직접)
+// 앱 코드 규칙 검사 (skills/moida-make/references/app-rules.md, docs/스토어.md 15장). 규칙은 이 파일 하나이고 세 곳이 같은 것을 쓴다:
+//   서버(올릴 때 · AppCodeRulesPolicy, 오류가 있으면 422) · 러너(만들기 일 끝에 · AppRulesCheck, 오류면 AI에게 한 번 더)
+//   · CLI(moida app check · moida app deploy 앞). 스킬 폴더 밖에 둔다: 콘솔에서 고치는 스킬 버전이 검사를 바꾸지 못하게
 //
 //   node app-check.cjs <폴더> [--json]
 //
 // 폴더에 vite.config가 있으면 빌드한 폴더(dist/)를 검사하고, 설정의 base도 본다.
 // 결과: 어긋난 곳 [{ level: 'error' | 'warn', rule, file, message }]. 오류(꼭 지킬 것)가 있으면 종료 코드 1, 경고(권장)만이면 0.
-// 바깥 패키지 없이 node 내장 모듈만 쓴다 (서버 · 러너 이미지 · 내 컴퓨터 어디서나 돈다).
+// 바깥 패키지 없이 node 내장 모듈만 쓴다 (서버 · 러너 이미지(/app/packages/app-rules) · 내 컴퓨터 어디서나 돈다).
 const { existsSync, readFileSync, readdirSync, statSync } = require('node:fs');
 const { join, relative, sep } = require('node:path');
 

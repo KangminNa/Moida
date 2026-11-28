@@ -3,7 +3,7 @@
 앱은 모두 **정적 앱**이다 (2026-11-28 템플릿 앱 없앰): 앱마다 자기 코드(HTML · CSS · JS · 그림)를 그대로 내보내고, 화면은 앱 JS가 그린다.
 Moida가 모든 앱에 주는 것은 데이터와 그 읽기 · 쓰기뿐이다 (글 · 메뉴 · 호 · 페이지 · 회원 · 커뮤니티 글 · 앱 데이터의 표). 웹은 HTML에 `<base>`와 그 주소의 데이터 블록만 더하고, 코드는 서버에서 실행되지 않는다.
 지시문의 `# 고칠 앱` 단락에 지금 코드(가장 새 버전, 없으면 시작 코드)가 적힌 폴더가 있다.
-**모든 앱은 [app-rules.md](app-rules.md)의 앱 코드 규칙대로 만들고, 끝내기 전에 `node <스킬 폴더>/scripts/app-check.cjs <폴더>`로 검사한다** (서버 · 러너가 같은 검사로 받는다: 오류가 있으면 버전이 생기지 않는다).
+**모든 앱은 [app-rules.md](app-rules.md)의 앱 코드 규칙대로 만든다** (러너 · 서버가 같은 검사로 받는다: 오류가 남으면 버전이 생기지 않는다).
 
 ## 파일과 주소
 
@@ -113,6 +113,21 @@ Moida가 모든 앱에 주는 것은 데이터와 그 읽기 · 쓰기뿐이다 
 - 읽기 규칙에 맞지 않는 줄은 오류 없이 빠져서 온다 (로그인하지 않은 방문자가 `member` · `owner` 표를 읽으면 빈 목록). 쓰기가 실패하면 `Error`를 던진다 (`status` · `code` · `message`): 401은 로그인이 필요하다는 뜻이고, 남의 줄을 고치려 하면 없는 줄(404)이다.
 - 커뮤니티 앱: `moida.community.topics(cursor?)` · `topic(id)` · `write({ title, body })` · `edit(id, { version, title, body })` · `remove(id, version)` · `comment(topicId, body)` · `removeComment(id, version)` · `report({ topicId | commentId, reason, note? })`. 글 · 댓글은 회원이 쓴 글자다: `textContent`로 넣고 `innerHTML`에 그대로 넣지 않는다 (`topic.html`만 서버가 거른 HTML이다).
 - 처음 채울 내용(레슨 · 단어 목록 같은 `write: "admin"` 표의 줄)은 앱 코드에 넣지 않는다. 답에 "넣을 줄"을 적으면 대표가 승인을 받아 넣는다. 바뀌지 않는 작은 내용은 묶음의 `data.json`에 두어도 된다.
+
+## 모듈 (지도 · 메일 구독 같은 기능, 2026-11-28)
+
+앱의 기능은 플러그인이 모듈로 준다. `moida.json`의 `modules`에 **플러그인 이름**과 그 앱의 설정을 적은 것만 `moida.js`에 붙는다:
+
+```json
+{ "moida": 1, "modules": { "map": {}, "email": {} } }
+```
+
+| 모듈 (플러그인) | 앱에서 | 하는 일 |
+|---|---|---|
+| `map` | `moida.map` · `<moida-map>` · `<moida-place-list>` | 지도 · 장소 · 주소 찾기 (아래 "지도") |
+| `email` | `moida.mail.subscribe(메일 주소)` | 앱 소식 구독. 확인 메일의 링크를 눌러야 구독되고(두 번 확인), 보내기는 관리자가 콘솔에서 승인 뒤에 한다 |
+
+- `modules`가 없는 옛 앱은 켜진 플러그인이 모두 붙는다. 꺼진 플러그인은 적어도 붙지 않는다: 없어도 화면이 깨지지 않게 (`if (moida.mail)`).
 
 ## 지도 (moida.map, 지도 플러그인)
 

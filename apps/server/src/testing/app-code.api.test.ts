@@ -595,7 +595,7 @@ describe('앱 코드 (/api/apps/:id/code)', () => {
       201,
     );
     assert.equal(wrapped.latest, 1);
-    // 앱 코드 규칙 (스토어 15장, skills/moida-make/scripts/app-check.cjs): 오류는 422와 어긋난 곳 목록, 경고는 막지 않는다
+    // 앱 코드 규칙 (스토어 15장, packages/app-rules/app-check.cjs): 오류는 422와 어긋난 곳 목록, 경고는 막지 않는다
     const ruled = await upload(
       app,
       zipOf({

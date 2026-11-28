@@ -22,15 +22,12 @@ interface AppRuleScript {
 }
 
 // 앱 코드 규칙 (docs/스토어.md 15장, skills/moida-make/references/app-rules.md). 규칙은 저장소의
-// skills/moida-make/scripts/app-check.cjs 한 파일이고 러너 · CLI · AI도 같은 파일을 쓴다. 서버 이미지에도 skills/가 함께 든다 (Dockerfile).
+// packages/app-rules/app-check.cjs 한 파일이고 러너 · CLI도 같은 파일을 쓴다. 서버 이미지에도 그 폴더가 함께 든다 (Dockerfile).
 // 서버는 오류(꼭 지킬 것)만 막는다: 경고(디자인 · 접근성)는 이미 만든 앱이 깨지지 않게 막지 않는다.
-// 콘솔에서 쌓은 스킬 버전이 아니라 저장소 판을 읽는다: AI가 고친 검사가 서버의 검사를 바꾸지 못한다.
+// 스킬 폴더 밖에 두어 콘솔에서 고치는 스킬 버전이 검사를 바꾸지 못한다.
 // biome-ignore lint/complexity/noStaticOnlyClass: 앱 코드 규칙 판단 한 곳
 export class AppCodeRulesPolicy {
-  private static readonly SCRIPT = resolve(
-    process.cwd(),
-    '../../skills/moida-make/scripts/app-check.cjs',
-  );
+  private static readonly SCRIPT = resolve(process.cwd(), '../../packages/app-rules/app-check.cjs');
   /** 422에 싣는 어긋난 곳 수 */
   private static readonly SHOWN = 30;
   private static loaded: AppRuleScript | null = null;

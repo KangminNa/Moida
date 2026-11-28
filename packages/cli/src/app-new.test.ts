@@ -16,7 +16,7 @@ class FakeTerminal extends Terminal {
 }
 
 // moida app new · check (docs/스토어.md 15장): 뼈대는 규칙대로라 바로 검사를 지나고, 어긋난 코드는 오류 목록과 함께 거절한다.
-// 검사는 서버 · 러너와 같은 skills/moida-make/scripts/app-check.cjs다
+// 검사는 서버 · 러너와 같은 packages/app-rules/app-check.cjs다
 describe('moida app new · check', () => {
   let dir: string;
   let terminal: FakeTerminal;
