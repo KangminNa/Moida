@@ -19,7 +19,8 @@ export interface AppThemeSpec {
 }
 
 // 앱의 선언서 moida.json (스토어 9.2 · 9.13 · 12.1). 앱이 Moida에게 바라는 것을 적는 한 장이다:
-// 그리는 법(render) · 바깥 주소(hosts) · 회원(members) · 브라우저 권한(permissions) · 고정 화면의 테마(theme) · 표(tables).
+// 그리는 법(render) · 바깥 주소(hosts) · 회원(members) · 회원 글(community) · 브라우저 권한(permissions) · 고정 화면의 테마(theme) · 표(tables).
+// 회원 글 · 댓글 · 신고(community 모듈의 글)는 앱 종류가 아니라 이 선언으로 받는다 (2026-11-28): "community": true는 "members": true와 함께.
 // 앱 코드는 SQL · 서버 코드를 갖지 않는다: 표는 여기 적은 선언으로만 생기고 community가 맞춘다 (12.4).
 // 버전을 쌓을 때 모양을 검사하고, 보이는 버전의 것은 정리한 모양(toJSON)으로 blog.apps.code_manifest에 둔다.
 export class AppManifest {
@@ -48,12 +49,14 @@ export class AppManifest {
   private static readonly HOST =
     /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
   /** moida.json이 없는 묶음: 정적 앱, 바깥 주소 · 회원 · 표 없음 */
-  static readonly NONE = new AppManifest([], AppManifest.STATIC, false, [], null, {});
+  static readonly NONE = new AppManifest([], AppManifest.STATIC, false, false, [], null, {});
 
   private constructor(
     readonly hosts: readonly string[],
     readonly render: AppCodeRender,
     readonly members: boolean,
+    /** 회원 글 · 댓글 · 신고를 받는가 (community 모듈의 글, 2026-11-28 앱 종류 대신) */
+    readonly community: boolean,
     readonly permissions: readonly string[],
     readonly theme: Readonly<AppThemeSpec> | null,
     readonly tables: Readonly<Record<string, AppTableSpec>>,
@@ -82,10 +85,16 @@ export class AppManifest {
     if (raw.members !== undefined && typeof raw.members !== 'boolean')
       throw new RuleViolation('회원(members)은 true · false로 적어요');
     const members = raw.members === true;
+    if (raw.community !== undefined && typeof raw.community !== 'boolean')
+      throw new RuleViolation('회원 글(community)은 true · false로 적어요');
+    const community = raw.community === true;
+    if (community && !members)
+      throw new RuleViolation('회원 글(community)은 회원(members)과 함께 적어요 ("members": true)');
     return new AppManifest(
       AppManifest.hostsOf(raw.hosts ?? []),
       render as AppCodeRender,
       members,
+      community,
       AppManifest.permissionsOf(raw.permissions ?? []),
       AppManifest.themeOf(raw.theme),
       AppManifest.tablesOf(raw.tables ?? {}),
@@ -131,11 +140,29 @@ export class AppManifest {
   }
 
   /**
-   * 이 선언을 그 종류의 앱에 둘 수 있는가. 회원이 쓰는 규칙(member · owner)은 회원을 받는 앱에서만
-   * (커뮤니티 앱은 늘 회원이 있다). 아니면 RuleViolation
+   * 옛 커뮤니티 종류 앱(apps.kind = community)의 선언서 글로: 회원 · 회원 글을 켜고 나머지는 그대로 둔다 (2026-11-28 전환).
+   * JSON이 아니면 빈 선언서에 켠다
    */
-  assertFits(kind: string, community: string): void {
-    if (this.members || kind === community) return;
+  static withCommunity(text: string | null): string {
+    let raw: unknown = {};
+    try {
+      raw = text === null ? {} : JSON.parse(text);
+    } catch {
+      raw = {};
+    }
+    const kept = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const merged = { ...kept, render: AppManifest.STATIC, members: true, community: true };
+    return `${JSON.stringify(merged, null, 2)}\n`;
+  }
+
+  /** 앱 줄에 둔 선언(apps.code_manifest)이 회원 글을 받는가 (쌓을 때 검사한 값) */
+  static communityOf(stored: unknown): boolean {
+    return (stored as { community?: unknown } | null)?.community === true;
+  }
+
+  /** 회원이 쓰는 규칙(member · owner)의 표는 회원을 받는 앱에서만. 아니면 RuleViolation */
+  assertFits(): void {
+    if (this.members) return;
     for (const [name, spec] of Object.entries(this.tables))
       if ([spec.read, spec.write].some((rule) => AppManifest.BY_MEMBER.includes(rule)))
         throw new RuleViolation(
@@ -162,6 +189,7 @@ export class AppManifest {
       render: this.render,
       hosts: [...this.hosts],
       members: this.members,
+      community: this.community,
       permissions: [...this.permissions],
       theme: this.theme === null ? null : { ...this.theme },
       tables: Object.fromEntries(

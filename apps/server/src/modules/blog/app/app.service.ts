@@ -182,12 +182,12 @@ export class AppService extends EntityService<App> {
       const apps = this.store(tx);
       const app = await apps.lock(spaceId, req.id);
       app.assertVersion(req.version);
+      // 앱에 든 페이지는 앱 밖으로 푼다: AI가 만든 결과물이라 /pages/<이름>으로 남는다 (2026-11-28, 옛 페이지 앱만 하던 것을 모든 앱에)
       const pages = new PageRepository(tx);
-      if (app.kind === 'page')
-        for (const page of await pages.lockInApp(spaceId, app.id)) {
-          page.moveToApp(null, new Date());
-          await pages.save(page);
-        }
+      for (const page of await pages.lockInApp(spaceId, app.id)) {
+        page.moveToApp(null, new Date());
+        await pages.save(page);
+      }
       // 휴지통의 글은 앱에서 빼 둔다 (휴지통에는 그대로): 옮길 수 없는 글이 지우기를 막지 않게
       const posts = new PostRepository(tx);
       for (const post of await posts.lockTrashedIn(spaceId, { appId: app.id })) {
@@ -195,12 +195,12 @@ export class AppService extends EntityService<App> {
         await posts.save(post);
       }
       const left = await apps.contents(app.id);
-      if (left.posts + left.pages + left.issues > 0)
+      if (left.posts + left.issues > 0)
         throw new Conflict(
-          `앱에 글 ${left.posts}개 · 페이지 ${left.pages}개 · 호 ${left.issues}개가 있어 지우지 못해요. 다른 앱으로 옮기거나 지운 뒤 지워요`,
+          `앱에 글 ${left.posts}개 · 호 ${left.issues}개가 있어 지우지 못해요. 다른 앱으로 옮기거나 지운 뒤 지워요`,
         );
       app.remove();
-      // 커뮤니티 앱은 위의 remove가 먼저 막는다 (그쪽 문구가 맞다). 여기서 던지면 위의 옮기기도 모두 되돌아간다
+      // 회원 글을 받는 앱은 위의 remove가 먼저 막는다 (그쪽 문구가 맞다). 여기서 던지면 위의 옮기기도 모두 되돌아간다
       if (members)
         throw new Conflict(`앱에 ${members}이 남아 있어 지우지 못해요. 비공개로 바꿔 주세요`);
       if (rows)

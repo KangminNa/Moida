@@ -72,8 +72,8 @@ export class AppCodeService extends EntityService<AppCode> {
       // AI가 내용을 받지 못한 앞 버전의 파일(그림 · 큰 파일)은 zip에 없어도 남긴다. 없으면 가장 새 버전 위에 이번 파일을 얹는다
       const zipped = await this.zippedOf(req.files);
       bundle = zipped
-        ? await this.unzipped(zipped, app.kind, AppCodeService.keptOf(base))
-        : await this.fitting(AppCodeBundle.files(base.files.overlay(req.files)), base, app.kind);
+        ? await this.unzipped(zipped, AppCodeService.keptOf(base))
+        : await this.fitting(AppCodeBundle.files(base.files.overlay(req.files)), base);
       bundle.manifest.assertExtends(before);
     } catch (error) {
       if (!(error instanceof RuleViolation)) throw error;
@@ -98,7 +98,7 @@ export class AppCodeService extends EntityService<AppCode> {
     actor.assertOwner();
     const app = await this.code.appOf(actor, actor.requireSpace(), req.id);
     if (app === null) throw new NotFound('앱을 찾을 수 없어요');
-    const bundle = await this.unzipped(req.zip, app.kind);
+    const bundle = await this.unzipped(req.zip);
     const latest = await this.code.filesOf(actor, app, app.code_versions);
     bundle.manifest.assertExtends(await this.code.manifestOf(actor, latest));
     return this.add(actor, req, bundle, 'upload', req.note);
@@ -118,7 +118,7 @@ export class AppCodeService extends EntityService<AppCode> {
     const system = new SystemActor();
     const app = await this.code.appOf(system, ticket.spaceId, ticket.appId);
     if (app === null) throw new NotFound('앱을 찾을 수 없어요');
-    const bundle = await this.unzipped(req.zip, app.kind);
+    const bundle = await this.unzipped(req.zip);
     const latest = await this.code.filesOf(system, app, app.code_versions);
     bundle.manifest.assertExtends(await this.code.manifestOf(system, latest));
     return this.transaction(async (tx) => {
@@ -134,13 +134,9 @@ export class AppCodeService extends EntityService<AppCode> {
 
   /**
    * zip 하나를 묶음으로: 규칙에 맞는 묶음만 파일로 쓴다 (트랜잭션 밖에서, 파일이 먼저고 행이 나중이다).
-   * kind를 주면 그 종류의 앱에 둘 수 있는지도 파일을 쓰기 전에 본다. kept: zip에 없으면 그대로 남길 앞 버전의 파일
+   * 선언서의 규칙(assertFits)도 파일을 쓰기 전에 본다. kept: zip에 없으면 그대로 남길 앞 버전의 파일
    */
-  private async unzipped(
-    zip: Buffer,
-    kind?: string,
-    kept: readonly PageFileEntry[] = [],
-  ): Promise<AppCodeBundle> {
+  private async unzipped(zip: Buffer, kept: readonly PageFileEntry[] = []): Promise<AppCodeBundle> {
     const files = AppCodeService.unzip(zip);
     const listed = AppCodeBundle.files([
       ...kept.filter((f) => !files.has(f.name)),
@@ -148,7 +144,7 @@ export class AppCodeService extends EntityService<AppCode> {
     ]);
     const manifest = files.get(AppCodeBundle.manifestName((n) => files.has(n)));
     const bundle = AppCodeBundle.of(listed, manifest ? manifest.toString('utf8') : null);
-    if (kind !== undefined) bundle.assertFits(kind);
+    bundle.assertFits();
     for (const [name, data] of files) await this.blobs.save(data, PageFiles.typeOf(name));
     return bundle;
   }
@@ -248,14 +244,10 @@ export class AppCodeService extends EntityService<AppCode> {
     );
   }
 
-  /** bundleOf + 그 종류의 앱에 둘 수 있는지 (맞지 않으면 RuleViolation, 묶음을 돌려주지 않는다) */
-  private async fitting(
-    files: PageFiles,
-    base: AppCodeFiles,
-    kind: string,
-  ): Promise<AppCodeBundle> {
+  /** bundleOf + 선언서의 규칙 (맞지 않으면 RuleViolation, 묶음을 돌려주지 않는다) */
+  private async fitting(files: PageFiles, base: AppCodeFiles): Promise<AppCodeBundle> {
     const bundle = await this.bundleOf(files, base);
-    bundle.assertFits(kind);
+    bundle.assertFits();
     return bundle;
   }
 

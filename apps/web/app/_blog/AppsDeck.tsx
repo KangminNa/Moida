@@ -10,25 +10,23 @@ import {
 } from 'react';
 import './apps-deck.css';
 import { AppArt } from './AppArt';
-import type { PublicApp } from './types';
 
 // 공통 앱 도메인 첫 화면의 앱 보기 (D1 "넘겨 보는 앱 카드", 사용자 시안 2026-11-28): 소개와 같은 어두운 점 바탕 위에
 // 밝은 카드가 옆으로 늘어서고, 손가락 · 트랙패드로 넘기면 한 장씩 멈춘다(scroll-snap). 보는 카드만 밝고 나머지는 옅다.
 // 아래의 번호 단계(넓은 화면) · 점(폰)과 화살표 · 키보드 ←→로도 넘긴다. 넘길 때마다 onTurn으로 점 그림을 그쪽으로 한 번 민다.
-// 카드에는 그 앱의 최근 공개 글 셋(없으면 종류 그림)과 마지막 소식. 위의 "최근 소식"은 앱을 가리지 않은 최근 글 셋
+// 카드에는 그 앱의 최근 공개 글 셋(없으면 그림)과 마지막 소식. 위의 "최근 소식"은 앱을 가리지 않은 최근 글 셋
 
-const KIND_NAMES: Record<PublicApp['kind'], string> = {
-  page: '페이지',
-  community: '커뮤니티',
-  blog: '블로그',
-  magazine: '매거진',
-};
+/** 카드의 꼬리표: 회원 글을 받는 앱(선언서의 community)만 따로 적는다 (2026-11-28, 앱 종류로 나누지 않는다) */
+function tagOf(app: DeckApp): string {
+  return app.community ? '커뮤니티' : '앱';
+}
 
 /** 카드 하나: 주소는 이 도메인의 /<앱>이거나 확인한 자기 도메인. 지난 때(when)는 서버에서 글로 만들어 온다 */
 export type DeckApp = {
   slug: string;
   name: string;
-  kind: PublicApp['kind'];
+  /** 회원 글 · 댓글을 받는 앱 (선언서의 community) */
+  community: boolean;
   description: string;
   href: string;
   /** 화면에 적는 주소 (프로토콜 없이) */
@@ -45,7 +43,7 @@ export type DeckNews = { key: string; app: string; title: string; when: string }
 function foot(app: DeckApp): string {
   if (app.ownDomain && app.members) return '그 주소에서 같은 계정으로 한 번 더 로그인해요';
   const [last] = app.posts;
-  return last ? `새 글 ${last.when}` : `${KIND_NAMES[app.kind]} 앱`;
+  return last ? `새 글 ${last.when}` : app.community ? '커뮤니티 앱' : '새 글이 아직 없어요';
 }
 
 function Arrow({ d }: { d: string }) {
@@ -177,7 +175,7 @@ export function AppsDeck({
               >
                 <span className="dk-row">
                   <span className="dk-tags">
-                    <span className="dk-tag">{KIND_NAMES[a.kind]}</span>
+                    <span className="dk-tag">{tagOf(a)}</span>
                     {a.ownDomain && <span className="dk-tag">자기 도메인</span>}
                     {a.members && <span className="dk-tag">회원</span>}
                   </span>
@@ -198,7 +196,7 @@ export function AppsDeck({
                   </span>
                 ) : (
                   <span className="dk-peek is-art">
-                    <AppArt kind={a.kind} />
+                    <AppArt community={a.community} />
                   </span>
                 )}
                 <span className="dk-foot">

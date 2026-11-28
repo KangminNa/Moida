@@ -144,10 +144,10 @@ export class AppScreenDataView {
         iconUrl: iconOf(app),
         /** 글 목록 메뉴가 있는 앱만 RSS를 낸다 (앱 종류로 나누지 않는다, 2026-11-28) */
         rssUrl: this.menus.some((m) => m.kind === 'posts') ? `${this.feedBase()}/rss.xml` : null,
-        /** 회원을 받는 앱인가 (커뮤니티 앱이거나 선언서의 members): 앱 JS가 커뮤니티 글 · 로그인 칸을 그릴지 정한다 */
-        members:
-          app.kind === 'community' ||
-          (app.code_manifest as { members?: boolean } | null)?.members === true,
+        /** 회원을 받는 앱인가 (선언서의 members): 앱 JS가 로그인 칸을 그릴지 정한다 */
+        members: (app.code_manifest as { members?: boolean } | null)?.members === true,
+        /** 회원 글 · 댓글을 받는 앱인가 (선언서의 community, 2026-11-28): 앱 JS가 커뮤니티 글을 그릴지 정한다 */
+        community: (app.code_manifest as { community?: boolean } | null)?.community === true,
       },
       apps,
       others: apps.filter((a) => !a.current),
@@ -311,26 +311,7 @@ export class AppScreenStaticView {
       console: this.access.console,
       data: this.data === null ? null : this.data.toJSON(),
       redirect: null,
-      page: null,
     };
-  }
-}
-
-/**
- * 화면이 페이지다 (페이지 앱 P1 ④, 2026-11-20): 앱 코드를 만든 적이 없는 페이지 앱에 공개 페이지가 있으면 그 페이지가 앱의 화면이다.
- * 웹이 첫 화면을 <base>/index.html로 보내(페이지 안의 상대 주소가 앱 주소 아래로 풀리게) 페이지의 파일을 앱 주소 아래로 내보낸다
- */
-export class AppScreenPageView {
-  constructor(
-    private readonly name: string,
-    /** 연 파일 (/<앱>/<파일>). 첫 화면이면 null */
-    private readonly file: string | null,
-    /** 이 앱의 주소 앞부분 (/<앱>, 앱 도메인이면 ""). 끝에 / 없이 */
-    private readonly base: string,
-  ) {}
-
-  toJSON() {
-    return { redirect: null, page: { name: this.name, file: this.file, base: this.base } };
   }
 }
 

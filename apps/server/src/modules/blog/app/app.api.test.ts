@@ -130,6 +130,7 @@ describe('앱 (/api/apps)', () => {
       home: false,
       url: `/${app.slug}`,
       members: false,
+      community: false,
       theme: null,
     });
     const listed = (ok(await api.get('/api/apps')).apps as Json[]).find((a) => a.slug === app.slug);
@@ -274,7 +275,7 @@ describe('앱 (/api/apps)', () => {
     });
     assert.equal(full.status, 409);
     assert.equal(full.json().stale, undefined);
-    assert.match(full.text, /글 1개 · 페이지 0개/);
+    assert.match(full.text, /글 1개 · 호 0개/);
     // 휴지통의 글은 막지 않는다 (옮길 수 없는 글이라): 앱에서 빠져 휴지통에 그대로 남는다
     const trashed = ok(
       await api.request('DELETE', `/api/posts/${post.id}`, owner, { version: post.version }),

@@ -85,10 +85,6 @@ export class RestoredApp extends BaseEntity {
     return this.fields.home === true;
   }
 
-  get isPage(): boolean {
-    return this.fields.kind === App.PAGE;
-  }
-
   /** 이 공간에 넣을 앱 행. icon: 파일이 들어온 아이콘만 */
   rowIn(spaceId: string, icon: string | null): AppNew {
     return { ...this.fields, space_id: spaceId, icon_blob_hash: icon };

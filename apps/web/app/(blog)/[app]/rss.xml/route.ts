@@ -14,7 +14,7 @@ export async function GET(
   const site = await siteNow();
   if (!site) return new Response('', { status: 503 });
   const app = appIn(site, decodeURIComponent((await params).app));
-  if (!app || app.kind === 'page') return new Response('', { status: 404 });
+  if (!app) return new Response('', { status: 404 });
   const list = await serverGet<PostList>(`/api/posts?app=${encodeURIComponent(app.slug)}`, true);
   if (!list) return new Response('', { status: 503 });
   const { space } = site;

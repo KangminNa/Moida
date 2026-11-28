@@ -11,7 +11,7 @@ import { mapSearchAnswer } from '../../../_blog/map-search';
 import { moidaAnswer } from '../../../_blog/moida-client';
 import { hostOf, originOf } from '../../../_blog/request-host';
 import { missingAnswer, unreachableAnswer } from '../../../_blog/site-answer';
-import type { AppScreenPage, AppScreenRedirect, AppScreenStatic } from '../../../_blog/types';
+import type { AppScreenRedirect, AppScreenStatic } from '../../../_blog/types';
 import { serverFetch, serverGet, serverRaw } from '../../../_lib/server-api';
 
 // 앱 화면 (/<앱>/…, 스토어 9.4 · 9.13). 앱은 모두 정적 앱이다 (2026-11-28 템플릿 앱 없앰): 주소가 곧 묶음의 파일이다.
@@ -110,20 +110,6 @@ function passOn(res: Response, policy: string | null = null): Response {
   return new Response(res.body, { status: 200, headers });
 }
 
-/** 화면이 페이지인 페이지 앱 (페이지 앱 P1 ④): 첫 화면은 <앱>/index.html로, 파일은 페이지의 바깥 주소에서 받아 넘긴다 */
-async function pageScreen(
-  request: NextRequest,
-  { name, file, base }: NonNullable<AppScreenPage['page']>,
-): Promise<Response> {
-  if (file === null) return Response.redirect(new URL(`${base}/index.html`, request.url), 307);
-  const res = await serverRaw(
-    `/api/pages/site/${encodeURIComponent(name)}/${encodeURIComponent(file)}`,
-  );
-  if (!res) return unreachableAnswer();
-  if (!res.ok) return missingAnswer();
-  return passOn(res);
-}
-
 async function screen(
   request: NextRequest,
   app: string,
@@ -137,7 +123,7 @@ async function screen(
   const host = hostOf(request.headers);
   if (host) query.set('host', host);
   // 쿠키를 넘긴다: 관리자가 비공개 앱을 열면 서버가 미리 보기 토큰 주소로 보낸다 (데이터는 누구든 방문자 데이터다)
-  const reply = await serverFetch<AppScreenRedirect | AppScreenPage | AppScreenStatic>(
+  const reply = await serverFetch<AppScreenRedirect | AppScreenStatic>(
     `/api/apps/site/${encodeURIComponent(app)}/screen?${query}`,
   );
   if (reply.status === 0) return unreachableAnswer();
@@ -145,7 +131,6 @@ async function screen(
   const answer = reply.data;
   if (answer.redirect !== null)
     return Response.redirect(new URL(answer.redirect, request.url), answer.permanent ? 308 : 307);
-  if (answer.page !== null) return pageScreen(request, answer.page);
   return staticScreen(request, app, answer, ticket, host);
 }
 

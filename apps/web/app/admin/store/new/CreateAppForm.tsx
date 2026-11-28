@@ -1,7 +1,6 @@
 'use client';
 
 import { type FormEvent, useId, useRef, useState } from 'react';
-import type { AdminApp } from '../../../_blog/types';
 
 /** 칸의 길이 (서버 App의 값과 같다) */
 const NAME_MAX = 40;
@@ -10,12 +9,8 @@ const DESCRIPTION_MAX = 200;
 /** 서버가 받는 아이콘 형식 (UploadIconInput). SVG는 받지 않는다 */
 const ICON_TYPES = 'image/png,image/jpeg,image/webp,image/gif';
 
-/** 회원 글 · 댓글을 받는 앱 (community 모듈의 글이 이 칸 값의 앱에만 든다). 그 밖의 앱은 종류를 보내지 않는다 */
-const COMMUNITY: AdminApp['kind'] = 'community';
-
 /** 만들 때 보내는 본문 (POST /api/apps). requestId는 패널이 붙인다 */
 export type CreateAppBody = {
-  kind?: AdminApp['kind'];
   name: string;
   slug: string;
   description: string;
@@ -24,7 +19,8 @@ export type CreateAppBody = {
 
 // 앱 만들기 시트 (스토어 1-5 → 2026-11-28 템플릿 앱 없앰): 이름 · 주소 · 무엇을 하는 앱인지 · 글 메뉴 · 아이콘.
 // 앱 종류는 고르지 않는다: 앱은 모두 정적 앱이고 공통인 것은 데이터(글 · 메뉴 · 호 · 회원 · 앱 데이터)뿐이다. 새 앱은 시작 코드에서
-// 시작해 대화에서 맡기면 일꾼이 참고할 화면을 찾아 디자인 문서를 쓰고 만든다 (스킬 moida-make). 회원 글 · 댓글을 받을 앱만 표시한다.
+// 시작해 대화에서 맡기면 일꾼이 참고할 화면을 찾아 디자인 문서를 쓰고 만든다 (스킬 moida-make). 회원 글 · 댓글을 받을 앱만 표시한다:
+// 그러면 패널이 선언서에 community가 든 시작 화면을 첫 코드로 둔다 (2026-11-28, 앱 종류 대신 선언서).
 // 비공개로 만들어진다. 저장(만들기 → 아이콘 올리기)은 패널이 한다.
 export function CreateAppForm({
   origin,
@@ -39,7 +35,12 @@ export function CreateAppForm({
   busy: boolean;
   problem: string | null;
   /** 만들기. 됐으면 true */
-  onSubmit: (body: CreateAppBody, icon: File | null, requestId: string) => Promise<boolean>;
+  onSubmit: (
+    body: CreateAppBody,
+    community: boolean,
+    icon: File | null,
+    requestId: string,
+  ) => Promise<boolean>;
   onEdit: () => void;
   onClose: () => void;
 }) {
@@ -68,10 +69,10 @@ export function CreateAppForm({
       name: name.trim(),
       slug: slug.trim(),
       description: description.trim(),
-      ...(community ? { kind: COMMUNITY } : names.length > 0 ? { menus: names } : {}),
+      ...(!community && names.length > 0 ? { menus: names } : {}),
     };
     requestId.current ??= crypto.randomUUID();
-    if (await onSubmit(body, icon, requestId.current)) requestId.current = null;
+    if (await onSubmit(body, community, icon, requestId.current)) requestId.current = null;
   }
 
   return (
@@ -136,7 +137,7 @@ export function CreateAppForm({
           checked={community}
           onChange={(e) => edit(() => setCommunity(e.target.checked))}
         />
-        회원 글 · 댓글 받기 (가입 · 글 · 댓글 · 신고, 나중에 바꿀 수 없음)
+        회원 글 · 댓글 받기 (가입 · 글 · 댓글 · 신고, 앱 선언서의 community)
       </label>
       <div className="field">
         <span>아이콘 (공개 첫 화면의 앱 목록에 보임)</span>

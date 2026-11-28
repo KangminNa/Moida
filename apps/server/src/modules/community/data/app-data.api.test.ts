@@ -374,12 +374,21 @@ describe('앱 지우기 (2026-11-23, 함께 지우기 2026-11-27)', () => {
 });
 
 describe('커뮤니티 앱의 화면 자유화 (스토어 12.6)', () => {
-  test('커뮤니티 앱도 정적 앱이 되고, 회원 규칙의 표를 members 없이 쓴다. 글은 회원 API 그대로다', async () => {
+  test('회원 글 앱도 정적 앱이고, 회원 규칙의 표 · 회원 글은 선언서(members · community)로 쓴다. 글은 회원 API 그대로다', async () => {
     const club = await CommunitySite.open(api, owner, `club-${mark}`);
+    // 선언서에서 members를 빼면 회원 규칙의 표를 받지 않는다 (앱 종류로 풀어 주지 않는다, 2026-11-28)
+    await club.deploy(
+      owner,
+      { tables: { likes: { columns: { topic: 'text' }, read: 'member', write: 'owner' } } },
+      422,
+    );
     const app = await club.deploy(owner, {
+      members: true,
+      community: true,
       tables: { likes: { columns: { topic: 'text' }, read: 'member', write: 'owner' } },
     });
-    assert.equal(app.members, true, '커뮤니티 앱은 늘 회원을 받는다');
+    assert.equal(app.members, true);
+    assert.equal(app.community, true);
     assert.deepEqual(app.tables, ['likes']);
 
     // 화면은 묶음의 파일 그대로 (템플릿을 채우지 않는다), 그 앱의 도메인에서는 격리를 푼다

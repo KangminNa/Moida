@@ -48,7 +48,8 @@ async function newApp(kind: string, slug: string, domain: string, open = true): 
     }),
     201,
   );
-  return CommunitySite.link(api, owner, made, domain, open);
+  const app = kind === 'community' ? await CommunitySite.declare(api, owner, made) : made;
+  return CommunitySite.link(api, owner, app, domain, open);
 }
 
 /** 앱 도메인으로 보내는 요청. 쓰기는 이 도메인의 화면에서 보낸 것처럼 Origin을 붙인다 */
@@ -427,26 +428,32 @@ describe('회원은 관리자가 아니다 (원칙 10)', () => {
   });
 });
 
-describe('커뮤니티 앱 (blog의 앱 종류)', () => {
-  test('메뉴를 둘 수 없고, 블로그 글을 넣을 수 없고, 지울 수 없다', async () => {
-    const made = await api.request('POST', '/api/apps', owner, {
-      requestId: randomUUID(),
-      kind: 'community',
-      name: '메뉴 있는 커뮤니티',
-      slug: `menu-${mark}`,
-      menus: ['공지'],
-    });
-    assert.equal(made.status, 422, made.text);
-    const post = await api.request('POST', '/api/posts', owner, {
-      requestId: randomUUID(),
-      title: '커뮤니티에 넣을 글',
-      body: '본문',
-      appId,
-    });
-    assert.equal(post.status, 422, post.text);
+describe('회원 글 앱 (선언서의 community, 2026-11-28)', () => {
+  test('앱 종류로 나누지 않는다: 메뉴 · 블로그 글을 함께 두고, 회원 글을 받는 앱은 지울 수 없다', async () => {
     const removed = await api.request('POST', `/api/apps/${appId}/delete`, owner, {
       version: appVersion,
     });
     assert.equal(removed.status, 422, removed.text);
+    const made = ok(
+      await api.request('POST', '/api/apps', owner, {
+        requestId: randomUUID(),
+        name: '메뉴 있는 커뮤니티',
+        slug: `menu-${mark}`,
+        menus: ['공지'],
+      }),
+      201,
+    );
+    const declared = await CommunitySite.declare(api, owner, made);
+    const listed = (ok(await api.get('/api/apps', owner)).apps as Json[]).find(
+      (a) => a.id === declared.id,
+    );
+    assert.deepEqual([listed?.members, listed?.community], [true, true]);
+    const post = await api.request('POST', '/api/posts', owner, {
+      requestId: randomUUID(),
+      title: '커뮤니티에 넣을 글',
+      body: '본문',
+      appId: declared.id,
+    });
+    assert.equal(post.status, 201, post.text);
   });
 });

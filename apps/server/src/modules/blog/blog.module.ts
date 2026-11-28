@@ -151,12 +151,15 @@ export class BlogModule implements OnModuleInit, OnApplicationBootstrap {
   ) {}
 
   /**
-   * 템플릿 앱 전환 (2026-11-28, 스토어 14 A5): 템플릿 버전이 보이는 앱을 정적 버전으로. 전환할 앱이 없으면 아무것도 하지 않는다.
-   * 기다리지 않는다: 서버는 바로 요청을 받는다 (전환이 끝나기 전 잠깐은 템플릿 버전의 index.html이 그대로 보인다)
+   * 템플릿 앱 전환 (2026-11-28, 스토어 14 A5): 템플릿 버전이 보이는 앱을 정적 버전으로, 그 뒤 옛 커뮤니티 종류 앱의 선언서에
+   * 회원 글(community)을 켠다. 전환할 앱이 없으면 아무것도 하지 않는다.
+   * 기다리지 않는다: 서버는 바로 요청을 받는다 (전환이 끝나기 전 잠깐은 앞 버전이 그대로 보인다)
    */
   onApplicationBootstrap(): void {
+    const system = new SystemActor();
     this.convert
-      .convertAll(new SystemActor())
+      .convertAll(system)
+      .then(() => this.convert.markCommunities(system))
       .catch((error: unknown) => new Logger('템플릿 앱 전환').error('전환하지 못했어요', error));
   }
 
@@ -188,7 +191,7 @@ export class BlogModule implements OnModuleInit, OnApplicationBootstrap {
     this.lookups.provide('app-url', (a, ids) => this.apps.urls(a, ids));
     this.lookups.provide('app-id', (a, slugs) => this.apps.idsBySlug(a, slugs));
     // 커뮤니티 앱 (스토어 3-1): community가 공개된 커뮤니티 앱인지 묻는다 (관리자는 공간의 커뮤니티 앱)
-    this.lookups.provide('community-app', (a, ids) => this.apps.names(a, ids, App.COMMUNITY));
+    this.lookups.provide('community-app', (a, ids) => this.apps.names(a, ids, true));
     // 회원을 받는 앱 (스토어 12.3): 커뮤니티 앱과 선언서에 members를 적은 앱. community의 회원 API가 묻는다
     this.lookups.provide('member-app', (a, ids) => this.apps.memberApps(a, ids));
     // 앱마다 도메인 (스토어 3-0): blog가 앱 도메인에서 여는 경로는 글의 사진 · 앱 아이콘 · 연결 확인 값뿐이다

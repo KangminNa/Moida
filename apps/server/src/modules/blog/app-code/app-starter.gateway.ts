@@ -15,8 +15,12 @@ export class AppStarterGateway extends BaseGateway {
   /**
    * 이름 있는 시작 화면 (2026-11-26): 시작 코드 대신 고를 수 있는 완성된 화면.
    *   intro: Moida 소개 페이지 (사이트 이름 · 이 서버의 공개 앱을 moida-data에서 읽는다). 설치하면 첫 화면으로 만든다
+   *   community: 시작 코드에 회원 · 회원 글을 켠 선언서(moida.json의 members · community)만 얹은 것 (2026-11-28,
+   *     스토어의 "회원 글 · 댓글 받기": 앱 종류 대신 선언서로 정한다)
    */
-  static readonly NAMED: readonly string[] = ['intro'];
+  static readonly NAMED: readonly string[] = ['intro', 'community'];
+  /** 다른 시작 폴더 위에 얹는 이름 있는 시작 화면: 그 폴더의 파일에 자기 파일을 덮는다 */
+  private static readonly ON: Readonly<Record<string, string>> = { community: 'app' };
   private starter: ReadonlyMap<string, Buffer> | null = null;
   private readonly named = new Map<string, ReadonlyMap<string, Buffer>>();
 
@@ -39,13 +43,18 @@ export class AppStarterGateway extends BaseGateway {
     if (!AppStarterGateway.NAMED.includes(name)) return null;
     const cached = this.named.get(name);
     if (cached) return cached;
-    const files = this.sorted(name);
+    const base = AppStarterGateway.ON[name];
+    const files = this.sorted(name, base === undefined ? [] : [...this.read(base)]);
     this.named.set(name, files);
     return files;
   }
 
-  private sorted(folder: string): ReadonlyMap<string, Buffer> {
-    return new Map([...this.read(folder)].sort(([a], [b]) => a.localeCompare(b)));
+  private sorted(
+    folder: string,
+    under: readonly (readonly [string, Buffer])[] = [],
+  ): ReadonlyMap<string, Buffer> {
+    const files = new Map([...under, ...this.read(folder)]);
+    return new Map([...files].sort(([a], [b]) => a.localeCompare(b)));
   }
 
   private read(folder: string): Map<string, Buffer> {

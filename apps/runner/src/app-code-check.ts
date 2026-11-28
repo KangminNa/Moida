@@ -46,7 +46,7 @@ export class AppCodeCheck {
     const all = new Map<string, AppCodeEntry>();
     for (const f of base.files) all.set(f.name, new AppCodeEntry(f.name, f.size, f.text));
     for (const f of made) all.set(f.name, f);
-    const checks = [AppCodeCheck.bundle([...all.values()], made, base.kind)];
+    const checks = [AppCodeCheck.bundle([...all.values()], made)];
     // 디자인 기준 (references/design.md): 낸 HTML · CSS가 있을 때만
     const design = DesignCheck.check(made, [...all.values()]);
     if (design) checks.push(design);
@@ -78,7 +78,7 @@ export class AppCodeCheck {
     const kept = base.files
       .filter((f) => f.text === null && !inside.has(f.name))
       .map((f) => new AppCodeEntry(f.name, f.size, null));
-    const checks = [AppCodeCheck.bundle([...kept, ...entries], entries, base.kind)];
+    const checks = [AppCodeCheck.bundle([...kept, ...entries], entries)];
     const doc = DesignDocCheck.check(entries, [
       ...base.files
         .map((f) => new AppCodeEntry(f.name, f.size, f.text))
@@ -94,12 +94,7 @@ export class AppCodeCheck {
     return checks.find((c) => !c.ok && c.name === AppCodeCheck.BUNDLE) ?? null;
   }
 
-  /** kind: 앱의 종류 (커뮤니티 앱은 늘 회원이 있다) */
-  private static bundle(
-    all: readonly AppCodeEntry[],
-    made: readonly AppCodeEntry[],
-    kind: string,
-  ): StageCheck {
+  private static bundle(all: readonly AppCodeEntry[], made: readonly AppCodeEntry[]): StageCheck {
     const problems: string[] = [];
     const bytes = all.reduce((sum, f) => sum + f.size, 0);
     if (all.length > AppCodeCheck.FILES_MAX)
@@ -125,9 +120,7 @@ export class AppCodeCheck {
       problems.push(`${AppCodeCheck.ENTRY}가 없어요 (앱의 첫 화면)`);
     const manifest = AppManifestCheck.pick(made);
     if (manifest)
-      problems.push(
-        ...AppManifestCheck.problems(manifest.text, kind, new Set(all.map((f) => f.name))),
-      );
+      problems.push(...AppManifestCheck.problems(manifest.text, new Set(all.map((f) => f.name))));
     const size = bytes < 1024 ? `${bytes}B` : `${Math.round(bytes / 1024)}KB`;
     return AppCodeCheck.seen(AppCodeCheck.BUNDLE, problems, `${all.length}개 · ${size}`, '');
   }
