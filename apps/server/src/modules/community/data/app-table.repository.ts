@@ -87,6 +87,32 @@ export class AppTableRepository extends TableRepository<AppTableRow, AppTable> {
     await this.sql.unsafe(`SET LOCAL ROLE ${AppTableRepository.ROLE}`);
   }
 
+  /** asMember 뒤에 서버의 역할로 돌아간다 (같은 트랜잭션에서 outbox에 남길 때) */
+  async asServer(): Promise<void> {
+    await this.sql.unsafe('RESET ROLE');
+  }
+
+  /**
+   * 앱 함수가 앱 자신으로 쓸 때 (스케줄 · 이벤트 · 웹훅 · 관리자의 호출, docs/앱함수.md 4장): 역할을 바꾸지 않고(관리자의 넣기 · 지우기와 같다)
+   * 쿼리만 5초로 막는다. 이름은 여전히 선언 목록에서만 온다
+   */
+  async asApp(): Promise<void> {
+    await this.sql.unsafe(`SET LOCAL statement_timeout = 5000`);
+  }
+
+  /**
+   * 이 앱의 보이는 버전에 이 표 · 바뀜("<표>.insert")을 듣는 함수가 있는가 (같은 모듈의 함수 묶음 표를 읽기만 한다):
+   * 듣는 함수가 있을 때만 community.app_data.changed를 남겨 이벤트가 쓸데없이 쌓이지 않게
+   */
+  async listened(appId: string, event: string): Promise<boolean> {
+    const [row] = await this.sql<{ yes: boolean }[]>`
+      SELECT EXISTS (
+        SELECT 1 FROM community.app_functions f, jsonb_each(f.functions) e
+        WHERE f.app_id = ${appId} AND e.value -> 'on' ? ${event}
+      ) AS yes`;
+    return row?.yes === true;
+  }
+
   /** 줄 읽기: 조건(AND) · 정렬 · 개수. 한 개 더 읽어 뒤가 있는지 알린다 (부르는 쪽이 자른다) */
   readRows(
     table: AppTable,

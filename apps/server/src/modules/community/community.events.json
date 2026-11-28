@@ -17,6 +17,9 @@
     },
     "community.setting.changed": {
       "fields": ["approvalId", "outcome", "error?"]
+    },
+    "community.app_data.changed": {
+      "fields": ["appId", "table", "op", "rowId"]
     }
   }
 }

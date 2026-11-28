@@ -98,7 +98,13 @@ export class CommunitySite {
    * 앱 코드의 새 버전을 올린다 (관리자의 zip 올리기). 공개 앱이면 그 버전을 바로 공개하고, 일꾼을 돌려 표를 맞춘다.
    * 답은 앱의 마지막 모습. 올리기가 거절되면 그 응답을 던지지 않고 status로 돌려준다 (expect로 받는다)
    */
-  async deploy(owner: TestUser, manifest: object, expect = 201): Promise<Record<string, unknown>> {
+  async deploy(
+    owner: TestUser,
+    manifest: object,
+    expect = 201,
+    /** 묶음에 더할 파일 (앱 함수의 functions/… 등), show: 공개 앱의 확인 대기 버전을 바로 공개하는가 */
+    extra: { files?: Record<string, string>; show?: boolean } = {},
+  ): Promise<Record<string, unknown>> {
     const appOf = async () => {
       const list = (await this.api.get('/api/apps', owner)).json().apps as Record<
         string,
@@ -109,6 +115,7 @@ export class CommunitySite {
     const zip = new ZipFile();
     zip.add('index.html', '<!doctype html><html><head></head><body>앱</body></html>');
     zip.add('moida.json', JSON.stringify({ moida: 1, render: 'static', ...manifest }));
+    for (const [name, text] of Object.entries(extra.files ?? {})) zip.add(name, text);
     const before = await appOf();
     const res = await fetch(
       `${this.api.baseUrl}/api/apps/${this.appId}/code/versions?version=${before.version}&note=test`,
@@ -122,7 +129,7 @@ export class CommunitySite {
     assert.equal(res.status, expect, text);
     if (res.status !== 201) return { status: res.status, text };
     const state = JSON.parse(text) as { version: number; pending: number | null };
-    if (state.pending !== null) {
+    if (state.pending !== null && extra.show !== false) {
       const shown = await this.api.request('POST', `/api/apps/${this.appId}/code/current`, owner, {
         version: state.version,
         seq: state.pending,

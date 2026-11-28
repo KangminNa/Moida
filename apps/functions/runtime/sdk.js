@@ -122,5 +122,3 @@ export const moida = Object.freeze({
   db: Object.freeze({ from }),
   module,
 });
-
-export default moida;
