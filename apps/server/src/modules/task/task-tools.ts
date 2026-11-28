@@ -18,7 +18,6 @@ import {
   SetDeliverTool,
 } from './chat/chat-update.tool';
 import { ProposeToolTool } from './external-tool/external-tool.tool';
-import { ReportRoundTool } from './goal-run/goal-run.tool';
 import { InboxTool } from './inbox/inbox.tool';
 import {
   BeginDownloadTool,
@@ -65,7 +64,6 @@ export class TaskTools {
     ListOutputsTool,
     GetOutputTool,
     ReadUrlTool,
-    ReportRoundTool,
     AskAgentTool,
     InboxTool,
     AgentUpdatesTool,
@@ -109,7 +107,6 @@ export class TaskTools {
     listOutputs: ListOutputsTool,
     getOutput: GetOutputTool,
     readUrl: ReadUrlTool,
-    reportRound: ReportRoundTool,
     askAgent: AskAgentTool,
     inbox: InboxTool,
     agentUpdates: AgentUpdatesTool,
@@ -149,7 +146,6 @@ export class TaskTools {
       listOutputs,
       getOutput,
       readUrl,
-      reportRound,
       askAgent,
       inbox,
       agentUpdates,

@@ -74,18 +74,11 @@ export const START_CODE = 'code.task.start';
 export const SHOW_APP_CODE = 'blog.app_code.show';
 /** 대화에서 요청한 배포 (2026-11-24): 관리자가 대화에 쓴 배포 · 수정 요청을 대표가 인용해 바로 승인된 기록 (서버의 Approval.PUBLISH_APP) */
 export const PUBLISH_APP = 'blog.app.publish';
-/** 목표 실행의 승인: 다음 회차로 갈지, 목표 실행을 완료로 닫을지 (서버의 Approval.GOAL_*) */
-export const GOAL_CONTINUE = 'task.goal.continue';
-export const GOAL_COMPLETE = 'task.goal.complete';
-/** 목표 실행 승인의 대상 종류 (서버의 Approval.GOAL_RUN) */
-export const GOAL_RUN = 'goal_run';
 
-/** 승인 버튼의 말이 다른 동작. 승인이 곧 실행인 것(누르기), 관리자가 직접 하는 것, 목표 실행의 다음 걸음 */
+/** 승인 버튼의 말이 다른 동작. 승인이 곧 실행인 것(누르기), 관리자가 직접 하는 것 */
 export const APPROVE_LABELS: Record<string, string> = {
   [PUBLISH_SITE]: '누르기',
   [MERGE_PULL]: '머지했어요',
-  [GOAL_CONTINUE]: '다음 회차로',
-  [GOAL_COMPLETE]: '완료로 닫기',
 };
 
 export const ACTION_LABELS: Record<string, string> = {
@@ -103,8 +96,8 @@ export const ACTION_LABELS: Record<string, string> = {
   [SHOW_APP_CODE]: '앱 코드 공개',
   [PUBLISH_APP]: '대화로 배포',
   [RAISE_LIMIT]: '한도 변경',
-  [GOAL_CONTINUE]: '목표 실행 중간 승인',
-  [GOAL_COMPLETE]: '목표 실행 최종 승인',
+  'task.goal.continue': '목표 실행 중간 승인 (없앤 기능)',
+  'task.goal.complete': '목표 실행 최종 승인 (없앤 기능)',
   'task.chat.result': '결과 확인',
 };
 
@@ -121,7 +114,7 @@ export const TARGET_LABELS: Record<string, string> = {
   browser_click: '브라우저 버튼',
   browser_click_plan: '누르기 계획',
   pull_request: 'PR',
-  [GOAL_RUN]: '목표 실행',
+  goal_run: '목표 실행',
   chat: '대화',
   schedule: '스케줄',
   goal: '목표',
@@ -130,20 +123,6 @@ export const TARGET_LABELS: Record<string, string> = {
   /** 새로 만들기, 또는 공간에 하나인 설정(알림 · 사이트 · 세션 정리 …)의 바꾸기 (2026-11-15 D) */
   space: '공간',
   code_github_ask: '코드 작업 요청',
-};
-
-export const GOAL_RUN_STATUS: Record<string, string> = {
-  running: '회차 진행 중',
-  waiting: '승인 대기',
-  done: '완료',
-  stopped: '멈춤',
-};
-
-/** 승인을 올리는 때 (서버의 GoalRun.CHECKPOINTS) */
-export const CHECKPOINTS: Record<string, string> = {
-  every: '회차마다',
-  milestone: '중요 단계마다',
-  final: '끝에만',
 };
 
 export const EVENT_KINDS: Record<string, string> = {

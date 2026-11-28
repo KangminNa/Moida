@@ -6,6 +6,7 @@ import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { useLiveValue } from '../../_lib/use-live';
 import { BrowserShots } from '../../_task/BrowserShots';
+import { chatDraftHref } from '../../_task/chat-draft';
 import {
   bytes,
   CANCELLABLE,
@@ -169,8 +170,8 @@ export function TaskDetailPanel({ id }: { id: string }) {
             취소
           </button>
         )}
-        <Link className="ghost" href="/admin/tasks?ask=1">
-          후속 작업
+        <Link className="ghost" href={chatDraftHref(`"${t.title}" 작업에 이어서: `)}>
+          대화로 이어서 맡기기
         </Link>
       </div>
     </>

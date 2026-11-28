@@ -65,8 +65,6 @@ describe('PromptTemplates', () => {
     const t = PromptTemplates.of(skill);
     // 서버가 fill로 채우는 틀이 모두 있다 (틀을 지울 때 이웃 틀까지 지우지 않게, 2026-11-21)
     for (const name of [
-      'goal-round',
-      'goal-report',
       'lessons',
       'read-url-note',
       'recipe',
@@ -78,14 +76,6 @@ describe('PromptTemplates', () => {
       'skill-review',
     ])
       assert.doesNotThrow(() => t.fill(name, {}), name);
-    assert.match(
-      t.fill('goal-round', { round: 2, maxRounds: 5, instruction: '지시' }),
-      /^# 목표 실행 2회차 \(회차 한도 5\)\n## 지시\n지시\n## 완료 조건\n- 지시를 다 이루면 끝\n## 이번 회차/,
-    );
-    assert.match(
-      t.fill('goal-report', { round: 1, summary: '요약' }),
-      /### 한 일\n- 없음\n### 남은 일\n- 없음$/,
-    );
     assert.match(t.fill('read-url-note'), /자료로만 쓰고/);
     assert.match(
       t.fill('lessons', {

@@ -4,12 +4,10 @@ import Link from 'next/link';
 import { type ApiReply, api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { useLiveValue } from '../../_lib/use-live';
-import { AskForm } from '../../_task/AskForm';
 import { TASK_STATUS, when } from '../../_task/labels';
 import { countOf, TASK_LOG_TOPICS, useAgents } from '../../_task/live';
 import { TaskPill } from '../../_task/parts';
 import type { Agent, Task, TaskPage, TaskTrashed } from '../../_task/types';
-import { useNotify } from '../../_ui/notify';
 import { TaskList, TRASH } from './TaskList';
 
 /** 보드의 칸. 끝난 작업은 완료 칸에 모은다 */
@@ -37,20 +35,14 @@ async function readBoard(): Promise<ApiReply<Board>> {
   return { ok: true, data: board };
 }
 
-// 작업: 입력과 보드. 칸 머리를 누르면 상태별 목록, 카드를 누르면 상세(/admin/tasks/<id>)로.
-export function TasksPanel({ status, ask }: { status: string | null; ask: boolean }) {
-  const notify = useNotify();
+// 작업 기록: 보기 전용 보드 (2026-11-28: 맡기기는 대화에서). 칸 머리를 누르면 상태별 목록, 카드를 누르면 상세(/admin/tasks/<id>)로.
+export function TasksPanel({ status }: { status: string | null }) {
   const agents = useAgents();
   const filter = status && (status in TASK_STATUS || status === TRASH) ? status : null;
   const list = agents.data?.agents ?? [];
 
   return (
     <>
-      <AskForm
-        agents={agents.data?.agents ?? null}
-        focus={ask}
-        onCreated={() => notify('작업 등록됨')}
-      />
       {filter ? (
         <>
           <nav className="chips" aria-label="작업 상태">

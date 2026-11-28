@@ -34,7 +34,6 @@ type SettledRootRow = TaskRow & { recorded: boolean; open: boolean };
 /** 실행 기록의 자리: 맨 위 작업의 줄에 대화 · 목표 실행의 제목과 일한 에이전트를 더한 모양 */
 type RecordRootRow = TaskRow & {
   chat_title: string | null;
-  run_title: string | null;
   agent_name: string | null;
   agent_tool: string | null;
 };
@@ -192,11 +191,8 @@ export class TaskQuery extends BaseQuery {
         WHERE up.step < 10
       )
       SELECT CASE WHEN up.payload -> 'chat' ->> 'via' = 'device' THEN ''
-                  WHEN r.id IS NULL THEN up.title || E'\n' || up.instruction
-                  ELSE r.title || E'\n' || r.instruction END AS text
+                  ELSE up.title || E'\n' || up.instruction END AS text
       FROM up
-      LEFT JOIN task.goal_runs r
-        ON r.space_id = ${spaceId} AND r.id::text = up.payload -> 'goalRun' ->> 'runId'
       WHERE up.parent_id IS NULL ORDER BY up.step DESC LIMIT 1`;
     return root?.text ?? '';
   }
@@ -221,14 +217,12 @@ export class TaskQuery extends BaseQuery {
         SELECT t.id, t.parent_id, up.step + 1 FROM task.tasks t JOIN up ON t.id = up.parent_id
         WHERE up.step < 10
       )
-      SELECT root.*, c.title AS chat_title, g.title AS run_title,
+      SELECT root.*, c.title AS chat_title,
         a.name AS agent_name, a.tool AS agent_tool
       FROM (SELECT id FROM up ORDER BY step DESC LIMIT 1) top
       JOIN task.tasks root ON root.id = top.id
       LEFT JOIN task.chats c
         ON c.space_id = root.space_id AND c.id::text = root.payload->'chat'->>'chatId'
-      LEFT JOIN task.goal_runs g
-        ON g.space_id = root.space_id AND root.request_id LIKE 'goal-run:' || g.id || ':%'
       LEFT JOIN task.agents a ON a.id = ${run.agent_id}`;
     if (!root) throw new NotFound('작업을 찾을 수 없어요');
     return new RunRecordTarget(
@@ -236,7 +230,7 @@ export class TaskQuery extends BaseQuery {
       run.seq,
       run.lineage,
       RunLineage.flowOf(root),
-      root.chat_title ?? root.run_title ?? root.title,
+      root.chat_title ?? root.title,
       task.title,
       run.agent_id,
       root.agent_name ?? '에이전트',

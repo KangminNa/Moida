@@ -79,7 +79,6 @@ describe('RunLineage', () => {
       payload: { chat: { chatId: CHAT, review: true } },
     });
     assert.equal(RunLineage.of(review), `chat:${CHAT}:reviewer`, '검토자는 따로');
-    assert.equal(RunLineage.of(task({ request_id: `goal-run:${RUN}:3` })), `goal-run:${RUN}`);
     const sub = task({ parent_id: 'p', request_id: 'delegate:p:x' });
     assert.equal(RunLineage.of(sub), `task:${sub.id}`, '하위 작업은 그 작업마다');
   });
@@ -90,9 +89,8 @@ describe('RunLineage', () => {
     assert.equal(RunLineage.of(task({ kind: 'tidy_session' })), null);
   });
 
-  test('작업 세션: 맨 위 작업의 대화 · 목표 실행 · 그 작업', () => {
+  test('작업 세션: 맨 위 작업의 대화 · 그 작업', () => {
     assert.equal(RunLineage.flowOf(task({ payload: { chat: { chatId: CHAT } } })), `chat:${CHAT}`);
-    assert.equal(RunLineage.flowOf(task({ request_id: `goal-run:${RUN}:1` })), `goal-run:${RUN}`);
     const root = task();
     assert.equal(RunLineage.flowOf(root), `task:${root.id}`);
   });

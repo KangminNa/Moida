@@ -9,7 +9,6 @@ import { useLiveValue } from '../_lib/use-live';
 import { Stamps } from './ApprovalStamps';
 import {
   AskTarget,
-  GoalRunTarget,
   LimitTarget,
   NewsTarget,
   OtherTarget,
@@ -24,7 +23,6 @@ import {
   APPROVE_LABELS,
   actionLabel,
   DECIDE,
-  GOAL_RUN,
   LOGIN_SITE,
   MERGE_PULL,
   PUBLISH_POST,
@@ -157,8 +155,6 @@ function Loaded({
         <LoginTarget approval={a} reload={reload} />
       ) : a.action === DECIDE ? (
         <DecisionTarget approval={a} />
-      ) : a.target.kind === GOAL_RUN ? (
-        <GoalRunTarget approval={a} />
       ) : a.target.kind === 'chat' ? (
         // 결과 카드 (2차 2단계): 항목을 골라 여기서 정한다 (2026-11-25, 칸반에서 대화로 가지 않게)
         <ChatCardApproval approval={a} />

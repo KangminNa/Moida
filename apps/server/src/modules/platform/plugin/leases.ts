@@ -32,7 +32,7 @@ export class RunRecordTarget {
     readonly runSeq: number,
     /** 세션 키: 같은 키의 실행들이 CLI 세션 · 인수인계 메모를 이어 받는다 */
     readonly lineage: string,
-    /** 작업 세션의 열쇠: chat:<대화> · goal-run:<실행> · task:<맨 위 작업> */
+    /** 작업 세션의 열쇠: chat:<대화> · task:<맨 위 작업> (옛 목표 실행은 goal-run:<실행>) */
     readonly flow: string,
     readonly flowTitle: string,
     readonly taskTitle: string,

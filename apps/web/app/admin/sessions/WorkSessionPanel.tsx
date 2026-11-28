@@ -8,12 +8,11 @@ import type { WorkSession } from '../../_vault/types';
 /** 에이전트 실행의 기록인 세션의 도구 이름 (작업 세션, 2026-11-17) */
 export const WORK_TOOL = 'moida-agent';
 
-/** 요청의 열쇠(chat:<대화> · goal-run:<실행> · task:<작업>) → 콘솔 주소와 이름 */
+/** 요청의 열쇠(chat:<대화> · task:<작업>) → 콘솔 주소와 이름. 옛 목표 실행(goal-run:)은 열 화면이 없다 */
 function requestLink(flow: string): [string, string] | null {
   const [kind, id] = flow.split(':');
   if (!id) return null;
   if (kind === 'chat') return [`/admin/chats/${id}`, '대화 열기'];
-  if (kind === 'goal-run') return [`/admin/goals/runs/${id}`, '목표 실행 열기'];
   return kind === 'task' ? [`/admin/tasks/${id}`, '작업 열기'] : null;
 }
 
