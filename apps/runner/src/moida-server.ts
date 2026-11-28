@@ -1,5 +1,6 @@
 import { AppCodeBase } from './app-code-base';
 import { ApprovedClick, BrowseJob } from './browse-job';
+import { BrowserDoorbell, type DeskWaiting } from './browser-doorbell';
 import type { HeldButton, PressResult } from './browser-page';
 import { Job } from './job';
 import { RunMemo } from './job-lineage';
@@ -345,16 +346,19 @@ export class MoidaServer {
 
   /** 읽어 달라는 브라우저 탭 주소들 (browser-tabs 패키지). 패키지가 꺼져 있으면 도구가 없어 ToolRefused */
   /** 읽어 달라는 주소들. blank면 일꾼의 읽기라 로그인 없는 새 빈 컨텍스트에서 내부 주소를 막고 읽는다 */
-  async pendingTabs(
-    stop: AbortSignal,
-  ): Promise<readonly { id: string; url: string; blank: boolean; shot: boolean }[]> {
+  /** 읽을 주소들과, 이 러너가 꺼낼 다른 일이 있는지 (waiting, 옛 서버면 null: BrowserDoorbell) */
+  async pendingTabs(stop: AbortSignal): Promise<{
+    reads: readonly { id: string; url: string; blank: boolean; shot: boolean }[];
+    waiting: DeskWaiting;
+  }> {
     const body = await this.mcp.call('browser_tab_pending', {}, 0, stop);
-    return body.list('reads').map((r) => ({
+    const reads = body.list('reads').map((r) => ({
       id: r.text('id'),
       url: r.text('url'),
       blank: r.flag('blank'),
       shot: r.flag('shot'),
     }));
+    return { reads, waiting: BrowserDoorbell.waitingOf(body.child('waiting')) };
   }
 
   /** 읽은 탭을 남긴다. 읽지 못했으면 error만 */

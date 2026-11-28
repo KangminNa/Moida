@@ -9,7 +9,8 @@ import {
   RuleViolation,
   type Work,
 } from '../../../apps/server/src/plugin-api';
-import { reads } from './schema';
+import type { LoginInbox } from './login-inbox';
+import { clicks, reads, runs } from './schema';
 import { PendingView, ReadListView, ReadView, SavedView } from './views';
 
 // browser-tabs의 동작 가운데 탭 읽기 (AI 없음). 입구(REST · MCP)는 목록 파일이 정하고, 순서(권한 → 입력 → 일 → View)는 코어가 지킨다.
@@ -74,11 +75,18 @@ export class RequestRead extends Command<{ url: string }> {
   }
 }
 
-/** MCP browser_tab_pending: 읽어 달라는 주소들, 오래된 것부터 (러너) */
+/**
+ * MCP browser_tab_pending: 읽어 달라는 주소들, 오래된 것부터 (러너). 답에 이 러너가 꺼낼 다른 일이 있는지(waiting: 결재된 클릭 · 로그인 카드 · 사이트 도구 실행)도
+ * 함께 싣는다 (2026-11-28 정리 B14): 러너는 이 하나만 자주 묻고 나머지는 있다고 할 때만(과 1분마다 한 번) 꺼낸다
+ */
 export class PendingReads extends Read<null> {
   static readonly LIMIT = 5;
   readonly name = 'pending';
   readonly allow = Actor.RUN;
+
+  constructor(private readonly logins: LoginInbox) {
+    super();
+  }
 
   input(): null {
     return null;
@@ -90,7 +98,19 @@ export class PendingReads extends Read<null> {
       { space_id: actor.requireSpace(), status: REQUESTED },
       { order: ['id'], limit: PendingReads.LIMIT },
     );
-    return new PendingView(rows);
+    const space = actor.requireSpace();
+    const runner = actor.id ?? '';
+    const click = await work.row(clicks, {
+      space_id: space,
+      runner_id: runner,
+      status: 'approved',
+    });
+    const run = await work.row(runs, { space_id: space, status: 'queued' });
+    return new PendingView(rows, {
+      clicks: click !== null,
+      logins: this.logins.waiting(space, runner),
+      runs: run !== null,
+    });
   }
 }
 

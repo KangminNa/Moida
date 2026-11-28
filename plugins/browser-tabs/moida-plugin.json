@@ -71,7 +71,7 @@
     "browser_tab_pending": {
       "polled": true,
       "operation": "pending",
-      "description": "읽어 달라고 한 주소들을 오래된 것부터 받는다. 러너가 브라우저 탭으로 열어 읽고 browser_tab_save로 남긴다. 읽기만 하고 클릭 · 입력 · 전송은 하지 않는다. blank면 일꾼의 읽기라 로그인 없는 새 빈 창에서 내부 주소를 막고 읽고, shot이면 첫 화면 그림도 함께 남긴다.",
+      "description": "읽어 달라고 한 주소들을 오래된 것부터 받는다. 러너가 브라우저 탭으로 열어 읽고 browser_tab_save로 남긴다. 읽기만 하고 클릭 · 입력 · 전송은 하지 않는다. blank면 일꾼의 읽기라 로그인 없는 새 빈 창에서 내부 주소를 막고 읽고, shot이면 첫 화면 그림도 함께 남긴다. waiting은 이 러너가 꺼낼 다른 일(clicks 결재된 클릭 · logins 로그인 카드 · runs 사이트 도구 실행)이 있는지다: 있을 때만 browser_click_next · browser_login_next · site_run_next를 부른다.",
       "input": {
         "properties": {}
       }

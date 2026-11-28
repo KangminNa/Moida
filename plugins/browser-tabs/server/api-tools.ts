@@ -19,6 +19,8 @@ import type { EndpointRow, SiteRow } from './tables';
 //     읽기 사이트 도구를 저절로 굳히기 시작한다 (사이트마다 한 번, 설정 autoApiTools). 시험을 통과하면 바로 켜지고(B0),
 //     다음부터 에이전트는 브라우저 대신 그 도구(site_run)로 일한다. 이번 일은 브라우저로 끝까지 한다 (기다리게 하지 않는다)
 //   승인한 누르기 계획으로 누른 일에서 쓰기 API가 기록되면 바로 쓰기 도구 제안을 연다 (2026-11-21, repeats.suggestWriteTool)
+// API 커넥터(task의 propose_api)로 옮기지 않는다 (2026-11-28 정리): 기록한 요청은 서버 브라우저의 로그인 쿠키로 불리는데 API 커넥터는
+// 서버가 키 머리글로만 부른다. 기록에 쿠키 · 키가 없어(원칙 8) 로그인 없이 되는지 알 수 없다. 경계는 docs/MCP.md 9장
 
 const METHOD = /^[A-Z]{3,7}$/;
 const ORIGIN = /^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/;
