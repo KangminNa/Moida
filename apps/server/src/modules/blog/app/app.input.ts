@@ -54,7 +54,8 @@ export class CreateAppInput extends BaseRequest {
 
   private constructor(
     readonly requestId: string,
-    readonly kind: string,
+    /** 옛 종류 (blog · magazine · page). 없으면 null: 종류 없는 앱 (2026-11-28, 기능은 선언서로) */
+    readonly kind: string | null,
     readonly fields: Partial<Unchecked<AppRow>>,
     readonly menus: readonly string[] | null,
     readonly pageId: string | null,
@@ -69,7 +70,7 @@ export class CreateAppInput extends BaseRequest {
       (f) =>
         new CreateAppInput(
           f.uuid('requestId'),
-          f.text('kind', 20),
+          f.optionalText('kind', 20),
           {
             name: f.text('name', App.NAME_MAX * 2),
             slug: f.text('slug', App.SLUG_MAX * 2),

@@ -47,18 +47,11 @@ export class AppScreenQuery extends BaseQuery {
     const [first, second, third, ...rest] = path;
     if (rest.length > 0) return this.frame(actor, AppScreenQuery.MISSING, app, base, site);
     if (first === undefined) return this.home(actor, app, base, site, cursor);
-    // 커뮤니티 (스토어 3-2): 목록과 글 하나의 틀만 준다. 글 · 댓글은 community에 있어 웹이 회원 API로 채운다
-    if (app.kind === App.COMMUNITY)
-      return first === 't' &&
-        second !== undefined &&
-        third === undefined &&
-        AppScreenQuery.ID.test(second)
+    // 앱 종류로 나누지 않는다 (2026-11-28, 템플릿 앱 없앰): 어느 앱이든 같은 주소 규칙이고 데이터가 없으면 빈 칸이다.
+    // 커뮤니티 글 하나 t/<글> (스토어 3-2): 글 · 댓글은 community에 있어 앱 JS가 moida.js로 채운다
+    if (first === 't' && second !== undefined && third === undefined)
+      return AppScreenQuery.ID.test(second)
         ? this.frame(actor, AppScreenQuery.TOPIC, app, base, site)
-        : this.frame(actor, AppScreenQuery.MISSING, app, base, site);
-    // 페이지 앱 (P1): 글 · 메뉴가 없고, 한 칸짜리 주소가 그 이름의 템플릿이다
-    if (app.kind === App.PAGE)
-      return second === undefined && AppScreenQuery.VIEW_NAME.test(first)
-        ? (await this.frame(actor, AppScreenQuery.VIEW, app, base, site)).withView(first)
         : this.frame(actor, AppScreenQuery.MISSING, app, base, site);
     if (first === 'posts' && second !== undefined && third === undefined)
       return this.post(actor, app, base, site, second);
@@ -68,11 +61,18 @@ export class AppScreenQuery extends BaseQuery {
       if (third === undefined) return this.menu(actor, app, base, site, menu, cursor);
       if (menu.kind === 'issues' && AppScreenQuery.NUMBER.test(third))
         return this.issue(actor, app, base, site, menu, Number(third));
+      return this.frame(actor, AppScreenQuery.MISSING, app, base, site);
     }
+    // 한 칸짜리 다른 주소: 앱 안의 화면 이름 (앱 JS가 그린다, 데이터는 화면 이름만)
+    if (second === undefined && AppScreenQuery.VIEW_NAME.test(first))
+      return (await this.frame(actor, AppScreenQuery.VIEW, app, base, site)).withView(first);
     return this.frame(actor, AppScreenQuery.MISSING, app, base, site);
   }
 
-  /** 첫 화면: 블로그는 글 목록, 매거진은 첫 호 메뉴의 최신 호, 페이지 앱은 공개 페이지 */
+  /**
+   * 첫 화면: 앱의 공개 글 한 쪽 · 앱에 든 공개 페이지, 호 목록 메뉴가 있으면 첫 메뉴의 발행한 호와 최신 호.
+   * 무엇을 그릴지는 앱 JS가 정한다
+   */
   private async home(
     actor: Actor,
     app: Readonly<AppRow>,
@@ -81,22 +81,17 @@ export class AppScreenQuery extends BaseQuery {
     cursor: string | null,
   ) {
     const view = await this.frame(actor, AppScreenQuery.HOME, app, base, site);
-    if (app.kind === App.COMMUNITY) return view;
-    if (app.kind === App.PAGE) return view.withPages(await this.pagesOf(app.id, null));
-    if (app.kind === 'magazine') {
-      const [menu] = await this.rows(
-        menus,
-        { app_id: app.id, kind: 'issues' },
-        { order: ['sort', 'created_at', 'id'] },
-      );
-      if (!menu) return view;
-      const list = await this.publishedIssues(menu.id);
-      const [latest] = list;
-      view.withMenu(menu).withIssues(list);
-      return latest ? view.withIssue(latest, await this.issuePosts(latest.id)) : view;
-    }
-    const [rows, next] = await this.postsOf(app.id, null, cursor);
-    return view.withPosts(rows, next);
+    const [[rows, next], shownPages, [menu]] = await Promise.all([
+      this.postsOf(app.id, null, cursor),
+      this.pagesOf(app.id, null),
+      this.rows(menus, { app_id: app.id, kind: 'issues' }, { order: ['sort', 'created_at', 'id'] }),
+    ]);
+    view.withPosts(rows, next).withPages(shownPages);
+    if (!menu) return view;
+    const list = await this.publishedIssues(menu.id);
+    const [latest] = list;
+    view.withMenu(menu).withIssues(list);
+    return latest ? view.withIssue(latest, await this.issuePosts(latest.id)) : view;
   }
 
   private async post(

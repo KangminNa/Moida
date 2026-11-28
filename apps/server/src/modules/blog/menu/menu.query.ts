@@ -57,7 +57,7 @@ export class MenuQuery extends BaseQuery {
   }
 
   /**
-   * blog_menus: 글을 쓸 AI가 고를 앱 · 메뉴와 편집 방침 (write 권한). 페이지 앱은 글을 담지 않아 뺀다.
+   * blog_menus: 글을 쓸 AI가 고를 앱 · 메뉴와 편집 방침 (write 권한). 회원 글만 받는 커뮤니티 앱은 뺀다 (앱 종류로 나누지 않는다, 2026-11-28).
    * 운영 팀은 없앴다 (2026-11-21): 쓰기 권한이 있으면 어느 앱 · 메뉴에나 놓는다 (can_write는 늘 true)
    */
   async forTool(actor: Actor, req: ToolMenusInput): Promise<ToolMenuView> {
@@ -65,7 +65,7 @@ export class MenuQuery extends BaseQuery {
     const spaceId = actor.requireSpace();
     const only = req.appId === null ? this.sql`` : this.sql`AND id = ${req.appId}`;
     const apps = await this.sql<AppRow[]>`
-      SELECT * FROM blog.apps WHERE space_id = ${spaceId} AND kind <> ${App.PAGE} ${only}
+      SELECT * FROM blog.apps WHERE space_id = ${spaceId} AND kind <> ${App.COMMUNITY} ${only}
       ORDER BY sort, created_at, id`;
     if (req.appId !== null && apps.length === 0) throw new NotFound('앱을 찾을 수 없어요');
     const where =

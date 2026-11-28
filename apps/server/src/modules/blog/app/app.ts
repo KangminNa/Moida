@@ -24,6 +24,8 @@ import type { AppDomainProof } from './app-domain.policy';
 export class App extends TableEntity<AppRow, AppNew> {
   static readonly PUBLIC: AppVisibility = 'public';
   static readonly PAGE: AppKind = 'page';
+  /** 종류를 고르지 않은 새 앱이 받는 칸 값 (2026-11-28: 종류로 나누지 않는다, 기능은 선언서로. 칸은 원칙 2로 남긴다) */
+  static readonly PLAIN: AppKind = 'blog';
   /** 커뮤니티 (스토어 3-1): 회원 · 글 · 댓글은 community 모듈에 있다. 메뉴 · 블로그 글 · 페이지를 두지 않고 지우지 않는다 */
   static readonly COMMUNITY: AppKind = 'community';
   /** 관리자가 대화에서 요청한 배포 (2026-11-24, task가 바로 승인한 결재로 온다: AppPublishHandler) */
@@ -268,9 +270,11 @@ export class App extends TableEntity<AppRow, AppNew> {
     this.put('updated_at', now);
   }
 
-  /** 메뉴를 둘 수 있는가: 페이지 앱은 페이지 하나가 앱의 전부라, 커뮤니티 앱은 회원의 글이 앱의 전부라 메뉴가 없다 */
+  /**
+   * 메뉴를 둘 수 있는가: 커뮤니티 앱은 회원의 글이 앱의 전부라 메뉴가 없다.
+   * 옛 페이지 앱도 메뉴를 둘 수 있다 (2026-11-28: 앱 종류로 기능을 나누지 않는다)
+   */
   assertHoldsMenus(): void {
-    if (this.row.kind === App.PAGE) throw new RuleViolation('페이지 앱에는 메뉴를 둘 수 없어요');
     if (this.row.kind === App.COMMUNITY)
       throw new RuleViolation('커뮤니티 앱에는 메뉴를 둘 수 없어요');
   }

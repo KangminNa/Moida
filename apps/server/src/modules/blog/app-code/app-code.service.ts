@@ -12,7 +12,6 @@ import {
   RuleViolation,
   type Sql,
   SystemActor,
-  type VersionInput,
   type VersionTarget,
   ZipLimits,
   ZipReader,
@@ -171,8 +170,8 @@ export class AppCodeService extends EntityService<AppCode> {
   }
 
   /**
-   * 종류의 시작 코드를 새 버전으로 (처음으로 되돌리기, 기록은 남는다). template이면 그 이름의 시작 화면으로
-   * (2026-11-26, 페이지 앱의 intro: Moida 소개 페이지). 관리자만
+   * 시작 코드를 새 버전으로 (처음으로 되돌리기, 기록은 남는다). template이면 그 이름의 시작 화면으로
+   * (2026-11-26, intro: Moida 소개 페이지). 관리자만
    */
   async starter(actor: Actor, req: StarterCodeInput): Promise<AppCode> {
     actor.assertOwner();
@@ -201,7 +200,12 @@ export class AppCodeService extends EntityService<AppCode> {
     const spaceId = actor.requireSpace();
     const app = await this.code.appOf(actor, spaceId, appId);
     if (app === null || seq < 1 || seq > app.code_versions) return;
-    const manifest = await this.manifestAt(actor, app, seq);
+    // 템플릿 앱 시절의 버전은 공개하지 않는다 (승인은 이미 끝났다: 던지면 일꾼이 되풀이한다)
+    const manifest = await this.manifestAt(actor, app, seq).catch((error: unknown) => {
+      if (error instanceof RuleViolation) return null;
+      throw error;
+    });
+    if (manifest === null) return;
     await this.transaction(async (tx) => {
       const codes = this.store(tx);
       const code = await codes.lockOrNull(spaceId, appId);
@@ -220,9 +224,16 @@ export class AppCodeService extends EntityService<AppCode> {
     return this.changeAsOwner(actor, req, (code) => code.show(req.seq, new Date(), manifest));
   }
 
-  /** 버전 하나의 선언서 (보이게 할 때 앱 줄에 함께 둔다). 없는 버전이면 NotFound */
+  /**
+   * 버전 하나의 선언서 (보이게 할 때 앱 줄에 함께 둔다). 없는 버전이면 NotFound,
+   * 템플릿 앱 시절의 템플릿 버전이면 422 (2026-11-28: 더 그려지지 않는다)
+   */
   private async manifestAt(actor: Actor, app: Readonly<AppRow>, seq: number): Promise<AppManifest> {
-    return this.code.manifestOf(actor, await this.code.filesOf(actor, app, seq));
+    const code = await this.code.filesOf(actor, app, seq);
+    const converted = await this.code.convertedSeq(actor, app.id);
+    if (converted !== null && seq < converted && (await this.code.templatedOf(actor, code)))
+      throw new RuleViolation('템플릿 앱 시절의 버전이라 공개할 수 없어요');
+    return this.code.manifestOf(actor, code);
   }
 
   private add(

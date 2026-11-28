@@ -58,6 +58,8 @@ export class AppCodeQuery extends BaseQuery {
   private static readonly BASE_TEXT_MAX = 300 * 1024;
   /** 앱 화면 공개의 승인 동작 (검수하는 일이 이 동작이면 그 앱을 읽는다) */
   private static readonly SHOW = 'blog.app_code.show';
+  /** 템플릿 앱 전환 버전의 메모 (AppCode.CONVERTED_NOTE) */
+  private static readonly CONVERTED_NOTE = '템플릿 앱 전환: 같은 데이터를 그리는 정적 앱';
 
   constructor(
     db: Database,
@@ -155,6 +157,13 @@ export class AppCodeQuery extends BaseQuery {
   }
 
   /** 앱 한 줄 (쓰기 전에 읽기: 일꾼 · 관리자 · 승인한 앱 화면 공개). 없거나 다른 공간이면 null */
+  /** 코드 버전이 보이는 모든 앱 (템플릿 앱 전환, 서버가 부른다) */
+  async codedApps(actor: Actor): Promise<AppRow[]> {
+    actor.assertOwnerOrSystem();
+    const all = await this.rows(apps, {}, { order: ['created_at', 'id'] });
+    return all.filter((a) => a.code_seq !== null);
+  }
+
   async appOf(actor: Actor, spaceId: string, id: string): Promise<AppRow | null> {
     const approved = actor instanceof ApprovedActor && actor.action === AppCodeQuery.SHOW;
     if (!approved) actor.assertOwnerOrSystem();
@@ -192,10 +201,10 @@ export class AppCodeQuery extends BaseQuery {
   }
 
   /**
-   * 이름 있는 시작 화면 한 벌 (StarterCodeInput.template). 페이지 앱에만, 없는 이름이면 422
+   * 이름 있는 시작 화면 한 벌 (StarterCodeInput.template). 없는 이름이면 422
    */
-  templateOf(_actor: Actor, app: Readonly<AppRow>, name: string): AppCodeFiles {
-    const files = app.kind === 'page' ? this.starters.template(name) : null;
+  templateOf(_actor: Actor, _app: Readonly<AppRow>, name: string): AppCodeFiles {
+    const files = this.starters.template(name);
     if (!files) throw new RuleViolation('이 앱에 쓸 수 없는 시작 화면이에요');
     return AppCodeFiles.starter(files);
   }
@@ -206,7 +215,7 @@ export class AppCodeQuery extends BaseQuery {
    */
   async filesOf(_actor: Actor, app: Readonly<AppRow>, seq: number | null): Promise<AppCodeFiles> {
     const wanted = seq ?? app.code_seq ?? AppCodeFiles.STARTER;
-    if (wanted === AppCodeFiles.STARTER) return AppCodeFiles.starter(this.starters.files(app.kind));
+    if (wanted === AppCodeFiles.STARTER) return AppCodeFiles.starter(this.starters.files());
     const row: Pick<AppCodeVersionRow, 'files'> | null = await this.row(
       appCodeVersions,
       { app_id: app.id, seq: wanted },
@@ -234,14 +243,37 @@ export class AppCodeQuery extends BaseQuery {
     return (await this.manifestOf(actor, code)).hosts;
   }
 
-  /** 이 코드의 선언서 moida.json (없거나 읽을 수 없으면 AppManifest.NONE: 바깥 주소 없음 · 템플릿) */
-  async manifestOf(actor: Actor, code: AppCodeFiles): Promise<AppManifest> {
-    const text = await this.textOf(
-      actor,
-      code,
-      AppCodeBundle.manifestName((n) => code.files.find(n) !== null),
-      AppCodeBundle.MANIFEST_BYTES_MAX,
+  /** 이 코드의 선언서 글 (moida.json, 옛 이름 cairn.json). 없으면 null */
+  manifestTextOf(actor: Actor, code: AppCodeFiles): Promise<string | null> {
+    const name = AppCodeBundle.manifestName((n) => code.files.find(n) !== null);
+    return this.textOf(actor, code, name, AppCodeBundle.MANIFEST_BYTES_MAX);
+  }
+
+  /**
+   * 템플릿 버전처럼 생겼는가: 선언서가 정적 앱이라고 적지 않았고 첫 화면에 Mustache 칸({{)이 있다. 시작 코드는 아니다.
+   * 지금은 render가 없어도 정적 앱이라, 템플릿 앱 시절(2026-11-28 전)에 쌓은 버전에만 묻는다:
+   * 보이는 버전이면 앱 줄의 code_manifest가 정적 앱이 아닐 때, 다른 버전이면 전환 버전(convertedSeq)보다 앞일 때
+   */
+  async templatedOf(actor: Actor, code: AppCodeFiles): Promise<boolean> {
+    if (code.isStarter || !AppManifest.isLegacy(await this.manifestTextOf(actor, code)))
+      return false;
+    const entry = await this.textOf(actor, code, 'index.html', AppCodeBundle.HTML_BYTES_MAX);
+    return entry?.includes('{{') === true;
+  }
+
+  /** 템플릿 앱 전환으로 쌓은 버전 (없으면 null). 그보다 앞의 템플릿 버전은 다시 공개하지 않는다 */
+  async convertedSeq(_actor: Actor, appId: string): Promise<number | null> {
+    const rows = await this.rows(
+      appCodeVersions,
+      { app_id: appId, note: AppCodeQuery.CONVERTED_NOTE },
+      { columns: ['seq'] },
     );
+    return rows.length === 0 ? null : Math.max(...rows.map((r) => r.seq));
+  }
+
+  /** 이 코드의 선언서 moida.json (없거나 읽을 수 없으면 AppManifest.NONE: 바깥 주소 없음) */
+  async manifestOf(actor: Actor, code: AppCodeFiles): Promise<AppManifest> {
+    const text = await this.manifestTextOf(actor, code);
     if (text === null) return AppManifest.NONE;
     try {
       return AppCodeBundle.manifestOf(text);

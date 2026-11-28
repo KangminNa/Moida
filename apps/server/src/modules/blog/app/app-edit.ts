@@ -53,10 +53,9 @@ export class AppEdit {
 
   /** 새 앱(비공개)과 시작 메뉴, 페이지 앱의 페이지 (아직 저장 전) */
   async create(req: CreateAppInput, now: Date): Promise<App> {
-    const app = App.open(this.spaceId, req.kind, req.fields, now);
+    const app = App.open(this.spaceId, req.kind ?? App.PLAIN, req.fields, now);
     await this.assertFree(app.slug, null);
     if (app.kind === App.PAGE) {
-      if (req.menus !== null) throw new RuleViolation('페이지 앱에는 메뉴를 둘 수 없어요');
       // 페이지 없이도 만든다: 화면은 앱 코드다 (스토어 2-6). 주면 그 페이지를 앱에 넣는다
       if (req.pageId !== null) {
         this.page = await new PageRepository(this.tx).lockForApp(this.spaceId, req.pageId);
@@ -65,7 +64,8 @@ export class AppEdit {
     } else if (req.pageId !== null) {
       throw new RuleViolation('페이지는 페이지 앱에만 넣어요');
     }
-    this.menus = this.starters(app, req.menus, now);
+    this.menus =
+      req.kind === null ? this.named(app, req.menus, now) : this.starters(app, req.menus, now);
     this.app = app;
     return app;
   }
@@ -118,7 +118,14 @@ export class AppEdit {
       throw new Conflict('이미 쓰는 앱 주소예요');
   }
 
-  /** 시작 메뉴: 이름을 주면 그 이름들의 글 목록 메뉴, 아니면 종류의 기본. 페이지 앱 · 커뮤니티 앱은 없다 */
+  /** 종류 없는 앱의 시작 메뉴 (2026-11-28): 이름을 준 글 목록 메뉴만, 주지 않으면 없다 */
+  private named(app: App, names: readonly string[] | null, now: Date): Menu[] {
+    return (names ?? []).map((name, sort) =>
+      Menu.open(this.spaceId, app.id, Menu.POSTS, { name, sort }, now),
+    );
+  }
+
+  /** 옛 종류를 준 만들기의 시작 메뉴: 이름을 주면 그 이름들의 글 목록 메뉴, 아니면 종류의 기본. 페이지 앱 · 커뮤니티 앱은 없다 */
   private starters(app: App, names: readonly string[] | null, now: Date): Menu[] {
     if (app.kind === App.PAGE) return [];
     if (app.kind === App.COMMUNITY) {

@@ -7,11 +7,11 @@ import type { OutputRow, TaskRow } from '../task.tables';
 // 바꾼 파일만 내도 된다. 크기가 한도를 넘으면 버전이 될 수 없어 작업을 실패로 끝낸다 (나머지 규칙은 blog가 본다).
 export class AppCodeOrder {
   static readonly BUILT = 'task.app_code.built';
-  /** 버전 하나의 파일 수 · 크기 합 · 템플릿(.html) 크기 합 (blog의 AppCodeBundle과 같은 한도) */
+  /** 버전 하나의 파일 수 · 크기 합 · HTML 파일 하나의 크기 (blog의 AppCodeBundle과 같은 한도) */
   static readonly FILES_MAX = 100;
   private static readonly BYTES_MAX = 20 * 1024 * 1024;
-  private static readonly TEMPLATE_BYTES_MAX = 1024 * 1024;
-  private static readonly TEMPLATE = /\.html$/i;
+  private static readonly HTML_BYTES_MAX = 1024 * 1024;
+  private static readonly HTML = /\.html$/i;
   private static readonly UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
   private constructor(
@@ -26,10 +26,10 @@ export class AppCodeOrder {
       return `앱 코드의 파일은 ${AppCodeOrder.FILES_MAX}개까지예요 (지금 ${outputs.length}개)`;
     const bytes = outputs.reduce((sum, o) => sum + Number(o.size_bytes), 0);
     if (bytes > AppCodeOrder.BYTES_MAX) return '앱 코드는 합쳐 20MB까지예요';
-    const templates = outputs
-      .filter((o) => AppCodeOrder.TEMPLATE.test(o.name))
-      .reduce((sum, o) => sum + Number(o.size_bytes), 0);
-    if (templates > AppCodeOrder.TEMPLATE_BYTES_MAX) return '템플릿(.html)은 합쳐 1MB까지예요';
+    const big = outputs.find(
+      (o) => AppCodeOrder.HTML.test(o.name) && Number(o.size_bytes) > AppCodeOrder.HTML_BYTES_MAX,
+    );
+    if (big) return `HTML 파일 하나는 1MB까지예요: ${big.name}`;
     return null;
   }
 

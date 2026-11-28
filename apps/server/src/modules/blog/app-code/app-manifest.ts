@@ -1,7 +1,7 @@
 import { RuleViolation } from '../../platform';
 
-/** 그리는 법 (moida.json의 render): 템플릿을 채우거나(기본), 파일 그대로(정적 앱, 스토어 9.13) */
-export type AppCodeRender = 'template' | 'static';
+/** 그리는 법 (moida.json의 render): 파일 그대로(정적 앱)뿐이다. 템플릿 앱은 2026-11-28에 없앴다 (스토어 14 A5) */
+export type AppCodeRender = 'static';
 
 /** 선언한 표 하나 (moida.json의 tables, 스토어 12.1): 칸 이름 → 타입, 읽기 · 쓰기 규칙 */
 export interface AppTableSpec {
@@ -29,8 +29,9 @@ export class AppManifest {
   static readonly HOSTS_MAX = 10;
   static readonly TABLES_MAX = 20;
   static readonly COLUMNS_MAX = 30;
-  static readonly TEMPLATED: AppCodeRender = 'template';
   static readonly STATIC: AppCodeRender = 'static';
+  /** 없앤 그리는 법 (템플릿 앱): 새 버전에서는 거절한다 */
+  static readonly TEMPLATED = 'template';
   static readonly PERMISSIONS: readonly string[] = ['microphone', 'camera', 'geolocation'];
   static readonly TYPES: readonly string[] = ['text', 'int', 'number', 'bool', 'time', 'json'];
   static readonly READS: readonly string[] = ['anyone', 'member', 'owner', 'admin'];
@@ -46,8 +47,8 @@ export class AppManifest {
   /** 정확한 호스트 이름만: 소문자 글자 · 숫자 · 하이픈 마디 둘 이상, 와일드카드 · IP · 포트 없음 */
   private static readonly HOST =
     /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-  /** moida.json이 없는 묶음: 템플릿 앱, 바깥 주소 · 회원 · 표 없음 */
-  static readonly NONE = new AppManifest([], AppManifest.TEMPLATED, false, [], null, {});
+  /** moida.json이 없는 묶음: 정적 앱, 바깥 주소 · 회원 · 표 없음 */
+  static readonly NONE = new AppManifest([], AppManifest.STATIC, false, [], null, {});
 
   private constructor(
     readonly hosts: readonly string[],
@@ -70,11 +71,10 @@ export class AppManifest {
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed))
       throw new RuleViolation(`${file}은 객체여야 해요`);
     const raw = parsed as Record<string, unknown>;
-    const render = raw.render ?? AppManifest.TEMPLATED;
-    if (render !== AppManifest.TEMPLATED && render !== AppManifest.STATIC)
-      throw new RuleViolation(
-        `그리는 법(render)은 ${AppManifest.TEMPLATED} · ${AppManifest.STATIC} 중 하나예요`,
-      );
+    const render = raw.render ?? AppManifest.STATIC;
+    if (render === AppManifest.TEMPLATED)
+      throw new RuleViolation('템플릿 앱은 없어졌어요. render는 static만 써요');
+    if (render !== AppManifest.STATIC) throw new RuleViolation('그리는 법(render)은 static이에요');
     // 데이터 약속의 칸 이름은 moida (옛 선언서는 cairn, 2026-11-28 이름 바꾸기 전)
     const contract = raw.moida ?? raw.cairn;
     if (contract !== undefined && contract !== AppManifest.CONTRACT)
@@ -92,10 +92,39 @@ export class AppManifest {
     );
   }
 
-  /** blog.apps.code_manifest에 둔 값에서 (쌓을 때 검사한 값이라 틀리면 없는 것으로 읽는다) */
+  /**
+   * 템플릿 앱 시절(2026-11-28 전)에 쌓은 선언서인가: render가 static이 아니다 (그때는 선언서가 없거나 render가 없으면 템플릿).
+   * 그때 쌓은 버전에만 묻는다: 지금 쌓는 버전은 render가 없어도 정적 앱이다
+   */
+  static isLegacy(text: string | null): boolean {
+    if (text === null) return true;
+    try {
+      return (JSON.parse(text) as { render?: unknown } | null)?.render !== AppManifest.STATIC;
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * 옛 선언서를 정적 앱의 선언서 글로: render만 static으로 바꾸고 나머지(바깥 주소 · 회원 · 권한 · 테마 · 표)는 그대로 둔다.
+   * JSON이 아니면 빈 선언서. 나머지 칸의 모양은 묶음 규칙(AppCodeBundle)이 본다 (템플릿 앱 전환 · 옛 백업 복원)
+   */
+  static legacy(text: string | null): string {
+    let raw: unknown = {};
+    try {
+      raw = text === null ? {} : JSON.parse(text);
+    } catch {
+      raw = {};
+    }
+    const kept = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    return `${JSON.stringify({ ...kept, render: AppManifest.STATIC }, null, 2)}\n`;
+  }
+
+  /** blog.apps.code_manifest에 둔 값에서 (쌓을 때 검사한 값이라 틀리면 없는 것으로 읽는다. 옛 render는 보지 않는다) */
   static stored(raw: unknown): AppManifest {
     try {
-      return AppManifest.of(JSON.stringify(raw ?? {}));
+      const kept = raw !== null && typeof raw === 'object' ? raw : {};
+      return AppManifest.of(JSON.stringify({ ...kept, render: AppManifest.STATIC }));
     } catch {
       return AppManifest.NONE;
     }

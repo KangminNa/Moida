@@ -101,7 +101,7 @@ export class AppScreenDataView {
     return this;
   }
 
-  /** 페이지 앱의 다른 화면 이름 (/<앱>/<이름> → <이름>.html, 페이지 앱 P1) */
+  /** 앱 안의 다른 화면 이름 (/<앱>/<이름>, 앱 JS가 그린다) */
   withView(name: string): this {
     this.view = name;
     return this;
@@ -142,8 +142,12 @@ export class AppScreenDataView {
         kind: app.kind,
         url: this.appUrl(app),
         iconUrl: iconOf(app),
-        rssUrl:
-          app.kind === 'page' || app.kind === 'community' ? null : `${this.feedBase()}/rss.xml`,
+        /** 글 목록 메뉴가 있는 앱만 RSS를 낸다 (앱 종류로 나누지 않는다, 2026-11-28) */
+        rssUrl: this.menus.some((m) => m.kind === 'posts') ? `${this.feedBase()}/rss.xml` : null,
+        /** 회원을 받는 앱인가 (커뮤니티 앱이거나 선언서의 members): 앱 JS가 커뮤니티 글 · 로그인 칸을 그릴지 정한다 */
+        members:
+          app.kind === 'community' ||
+          (app.code_manifest as { members?: boolean } | null)?.members === true,
       },
       apps,
       others: apps.filter((a) => !a.current),
@@ -279,40 +283,8 @@ export interface AppScreenAccess {
   console: string | null;
 }
 
-/** 화면 하나: 템플릿(.html 전부) · 고른 템플릿 · 바깥 주소 · 데이터. 앱 안의 없는 주소는 status 404 */
-export class AppScreenView {
-  constructor(
-    private readonly status: number,
-    /** 그린 코드의 버전. 0이면 종류의 시작 코드 */
-    private readonly seq: number,
-    /** 채울 템플릿. 없으면(앱 안의 없는 주소인데 404.html이 없다) 웹이 Moida의 404를 그린다 */
-    private readonly template: string | null,
-    private readonly templates: ReadonlyMap<string, string>,
-    private readonly hosts: readonly string[],
-    private readonly data: AppScreenDataView,
-    /** 격리를 푼 화면인가 · 그때 여는 브라우저 권한 (스토어 12.2) */
-    private readonly access: AppScreenAccess,
-  ) {}
-
-  toJSON() {
-    return {
-      status: this.status,
-      seq: this.seq,
-      template: this.template,
-      templates: Object.fromEntries(this.templates),
-      hosts: [...this.hosts],
-      open: this.access.open,
-      permissions: [...this.access.permissions],
-      console: this.access.console,
-      data: this.data.toJSON(),
-      redirect: null,
-      page: null,
-    };
-  }
-}
-
 /**
- * 정적 앱의 화면 (스토어 9.13, moida.json의 "render": "static"): 템플릿을 채우지 않고 묶음의 파일을 그대로 내보낸다.
+ * 앱 화면 (스토어 9.13, 앱은 모두 정적 앱): 묶음의 파일을 그대로 내보낸다.
  * file은 이 주소가 가리키는 파일 (없는 주소 중 확장자가 없는 것은 index.html: 앱 안의 화면 전환), 없는 파일이면 null(404).
  * HTML이면 글(text)을 함께 준다: 웹이 주소 기준(<base>)과 데이터 블록을 넣어 격리 머리글과 함께 보낸다.
  * 그 밖의 파일은 웹이 파일 주소(files/<경로>)에서 받아 넘긴다
