@@ -5,7 +5,7 @@ import type { AgentRow } from '../task.tables';
 import type { ListAgentsInput } from './agent.input';
 import { AgentLeadView, AgentListView, AgentRevisionListView, AgentView } from './agent.view';
 
-// 에이전트 읽기. 주인만. 이번 달 사용량은 실행 기록에서 더하고, 하트비트를 함께 싣는다.
+// 에이전트 읽기. 주인만. 이번 달 사용량은 실행 기록에서 더한다.
 // 대표(O-2)는 목록 · 다른 모듈의 카드에 보이지 않고 lead로만 읽는다
 @Injectable()
 export class AgentQuery extends BaseQuery {

@@ -8,7 +8,6 @@ export interface InboxApprovalRow
 
 /**
  * inbox의 답 (브라우저 확장의 배지, 2차 4단계): 기다리는 결재의 수와 최근 것 몇 개.
- * questions는 O-2에서 늘 비어 있다 (맡을 에이전트를 묻는 질문을 없앴다. 확장이 읽어 모양만 둔다, O-3에서 지운다).
  * 주소(link)는 콘솔 안의 경로다 (확장이 블로그 주소에 붙여 연다). 결재는 콘솔에서만 한다
  */
 export class InboxView {
@@ -35,7 +34,6 @@ export class InboxView {
               : `/admin/approvals/${a.id}`,
         })),
       },
-      questions: { count: 0, items: [] },
     };
   }
 }

@@ -927,7 +927,6 @@ describe('작업 토큰', () => {
       'request_approval',
       'delegate_task',
       'wait_subtasks',
-      'ask_help',
       'ask_lead',
       'reply_worker',
       'set_plan',
@@ -1092,7 +1091,7 @@ describe('에이전트', () => {
 });
 
 describe('위임', () => {
-  /** 대표와 일꾼 둘 (글쓰기, 정리). 맡기기는 대표만 하고, 일꾼은 모두 같은 권한이다 (2026-11-21) */
+  /** 대표와 일꾼 둘 (글쓰기, 정리). 일꾼은 모두 같은 권한이다 (2026-11-21), 2026-11-28부터 일꾼도 맡긴다 */
   async function team(): Promise<{ lead: Json; writer: Json; tidier: Json }> {
     const lead = await leadAgent();
     const writer = await newAgent({ name: '글쓰기 일꾼' });

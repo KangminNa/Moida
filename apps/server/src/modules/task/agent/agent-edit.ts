@@ -10,7 +10,7 @@ import { ExternalToolRepository } from '../external-tool/external-tool.repositor
 import { RunnerRepository } from '../runner/runner.repository';
 import { LeasePolicy } from '../task/lease.policy';
 import { Agent } from './agent';
-import { CreateAgentInput, UpdateAgentInput } from './agent.input';
+import { type CreateAgentInput, UpdateAgentInput } from './agent.input';
 import { AgentRepository } from './agent.repository';
 import { AgentRoster } from './agent-roster';
 
@@ -20,11 +20,14 @@ import { AgentRoster } from './agent-roster';
  * 필요한 것만 잠그고 읽어 엔티티 메서드를 부른다. 저장은 부르는 쪽이 정한다 (미리 해 보기는 저장하지 않는다)
  */
 export class AgentEdit {
-  /** 대화로 바꾸는 에이전트 (get_settings team · propose_setting agent, 2026-11-15 C). 굵게: 권한을 더하는 칸 */
+  /**
+   * 대화로 바꾸는 에이전트 (get_settings team · propose_setting agent, 2026-11-15 C). 굵게: 권한을 더하는 칸.
+   * 만들기는 없다 (2026-11-28: 일꾼은 서버가 갖추는 역할 일꾼이다, 관리자의 POST api/agents만 남김)
+   */
   static readonly SETTING: SettingShape = {
     setting: 'agent',
     list: 'team',
-    ops: ['create', 'edit', 'pause', 'resume'],
+    ops: ['edit', 'pause', 'resume'],
     fields: [
       'name',
       'role',
@@ -95,13 +98,11 @@ export class AgentEdit {
 
   /**
    * 설정 바꾸기 하나 (2026-11-15 C): 제안의 미리 해 보기와 승인 뒤 적용이 같은 줄.
-   * body는 관리자 REST(POST · PATCH api/agents)와 같은 본문, key는 만들기의 requestId (결재 id)
+   * body는 관리자 REST(PATCH api/agents)와 같은 본문
    */
   async apply(change: SettingChangeInput, now: Date): Promise<Agent> {
     const { op, body, version } = change;
     const id = String(change.targetId);
-    if (op === 'create')
-      return this.open(CreateAgentInput.from({ ...body, requestId: change.key }), now);
     const agent =
       op === 'edit'
         ? await this.update(UpdateAgentInput.from(id, { ...body, version }))

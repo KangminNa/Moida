@@ -9,7 +9,7 @@ const ANSWERS = {
   save_transcript: () => ({ session_id: 'session-1', status: 'saved', seq: 1, warnings: [] }),
   keep_page: () => ({ item_id: 'item-1', status: 'saved' }),
   ask_agent: () => ({ id: 'chat-1', title: '맡긴 일' }),
-  inbox: () => ({ approvals: 2, questions: 1 }),
+  inbox: () => ({ approvals: 2 }),
 };
 
 export class FakeMoida {

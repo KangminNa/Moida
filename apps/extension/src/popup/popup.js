@@ -56,11 +56,7 @@ async function showInbox() {
   try {
     const { counts } = await call('inbox');
     const approvals = counts?.approvals ?? 0;
-    const questions = counts?.questions ?? 0;
-    $('count').textContent =
-      approvals + questions === 0
-        ? '기다리는 결재 · 질문 없음'
-        : `결재 ${approvals} · 질문 ${questions}`;
+    $('count').textContent = approvals === 0 ? '기다리는 결재 없음' : `결재 ${approvals}`;
   } catch (error) {
     $('count').textContent = error.message;
   }

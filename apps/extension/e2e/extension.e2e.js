@@ -183,8 +183,8 @@ describe('확장 (Chromium)', { skip: playwright ? false : 'Playwright · Chromi
       chrome.storage.local.get('connectProblem'),
     );
     assert.equal(connectProblem, undefined);
-    await until(async () => (await popup.textContent('#count')) === '결재 2 · 질문 1', '결재 수');
-    assert.equal(await worker.evaluate(() => chrome.action.getBadgeText({})), '3');
+    await until(async () => (await popup.textContent('#count')) === '결재 2', '결재 수');
+    assert.equal(await worker.evaluate(() => chrome.action.getBadgeText({})), '2');
     const alarm = await worker.evaluate(() => chrome.alarms.get('inbox'));
     assert.equal(alarm?.periodInMinutes, 1);
 

@@ -68,26 +68,20 @@ describe('재촉 · 더 기다리기', () => {
   });
 });
 
-describe('도움 요청 (ask_help, 2026-11-20)', () => {
+describe('맡긴 쪽에 묻기 (ask_lead)', () => {
   const row = { agent_id: 'a', status: 'running' as const, parent_id: 'p' };
-  test('팀장이 맡긴, 지금 도는 내 일에서만', () => {
-    SubtaskWait.assertHelpable(row, 'a', true);
-    assert.throws(() => SubtaskWait.assertHelpable(row, 'b', true), Forbidden);
-    assert.throws(() => SubtaskWait.assertHelpable(row, 'a', false), Conflict, '임대가 끝남');
+  test('맡겨진, 지금 도는 내 일에서만', () => {
+    SubtaskWait.assertAskable(row, 'a', true);
+    assert.throws(() => SubtaskWait.assertAskable(row, 'b', true), Forbidden);
+    assert.throws(() => SubtaskWait.assertAskable(row, 'a', false), Conflict, '임대가 끝남');
     assert.throws(
-      () => SubtaskWait.assertHelpable({ ...row, status: 'waiting' }, 'a', true),
+      () => SubtaskWait.assertAskable({ ...row, status: 'waiting' }, 'a', true),
       Conflict,
     );
     assert.throws(
-      () => SubtaskWait.assertHelpable({ ...row, parent_id: null }, 'a', true),
+      () => SubtaskWait.assertAskable({ ...row, parent_id: null }, 'a', true),
       RuleViolation,
       '맨 위 일',
     );
-  });
-
-  test('일 하나에 HELP_MAX번, 기록 줄은 머리말로 알아본다', () => {
-    SubtaskWait.assertHelpLeft(SubtaskWait.HELP_MAX - 1);
-    assert.throws(() => SubtaskWait.assertHelpLeft(SubtaskWait.HELP_MAX), RuleViolation);
-    assert.ok(SubtaskWait.helpLine('  절반  ').startsWith(SubtaskWait.HELP_PREFIX));
   });
 });

@@ -29,7 +29,7 @@ import {
 import { GetSettingsTool, ProposeSettingTool } from './setting-change/setting-change.tool';
 import { ProposeSkillTool } from './skill-draft/skill-draft.tool';
 import { UseSkillTool } from './skill-use/skill-use.tool';
-import { AskHelpTool, DelegateTaskTool, SetPlanTool, WaitSubtasksTool } from './task/delegate.tool';
+import { DelegateTaskTool, SetPlanTool, WaitSubtasksTool } from './task/delegate.tool';
 import { AskLeadTool, ReplyWorkerTool } from './task/lead-talk.tool';
 import {
   NextJobsTool,
@@ -53,7 +53,6 @@ export class TaskTools {
     RequestApprovalTool,
     DelegateTaskTool,
     WaitSubtasksTool,
-    AskHelpTool,
     AskLeadTool,
     ReplyWorkerTool,
     SetPlanTool,
@@ -97,7 +96,6 @@ export class TaskTools {
     requestApproval: RequestApprovalTool,
     delegateTask: DelegateTaskTool,
     waitSubtasks: WaitSubtasksTool,
-    askHelp: AskHelpTool,
     askLead: AskLeadTool,
     replyWorker: ReplyWorkerTool,
     setPlan: SetPlanTool,
@@ -137,7 +135,6 @@ export class TaskTools {
       requestApproval,
       delegateTask,
       waitSubtasks,
-      askHelp,
       askLead,
       replyWorker,
       setPlan,
