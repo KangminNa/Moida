@@ -5,9 +5,6 @@ import { AgentEdit } from './agent/agent-edit';
 import { ConnectorEdit } from './external-tool/connector-edit';
 import { ExternalToolQuery } from './external-tool/external-tool.query';
 import { ExternalToolService } from './external-tool/external-tool.service';
-import { GoalQuery } from './goal/goal.query';
-import { GoalService } from './goal/goal.service';
-import { GoalEdit } from './goal/goal-edit';
 import { ScheduleService } from './schedule/schedule.service';
 import { ScheduleEdit } from './schedule/schedule-edit';
 import { SettingChanges } from './setting-change/setting-change.policy';
@@ -22,8 +19,6 @@ export class TaskSettings implements OnModuleInit {
     private readonly settings: SettingQuery,
     private readonly agents: AgentService,
     private readonly schedules: ScheduleService,
-    private readonly goals: GoalService,
-    private readonly goalQuery: GoalQuery,
     private readonly connectors: ExternalToolService,
     private readonly connectorQuery: ExternalToolQuery,
   ) {}
@@ -47,13 +42,6 @@ export class TaskSettings implements OnModuleInit {
       // 고치기는 설정 전부를 받으므로 지금 값 위에 얹는다
       bodyOf: (fields, now) =>
         SettingChanges.restBodyOver(ScheduleEdit.SETTING.fields ?? [], fields, now),
-    });
-    this.kinds.register({
-      ...GoalEdit.SETTING,
-      read: (a) => this.goalQuery.settings(a),
-      current: async (a, c) => (await this.goalQuery.settingNow(a, c))?.toJSON() ?? null,
-      rehearse: (a, c) => this.goals.rehearseSetting(a, c),
-      apply: (a, c) => this.goals.applySetting(a, c),
     });
     this.kinds.register({
       ...ConnectorEdit.SETTING,

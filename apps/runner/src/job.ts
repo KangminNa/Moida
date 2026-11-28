@@ -102,8 +102,6 @@ export class Job {
     readonly tool: string,
     readonly runToken: string | null,
     readonly leaseUntil: Date | null,
-    /** 회사 목표부터 이 일의 목표까지 (제목) */
-    readonly goalChain: readonly string[] = [],
     /** 바로 아래 팀. 있으면 delegate_task로 일을 나눠 맡길 수 있다 */
     readonly team: readonly TeamMember[] = [],
     /** 맡긴 하위 작업의 결과 (깨어난 일) */
@@ -167,10 +165,6 @@ export class Job {
       agent.text('tool') || payload.text('tool'),
       raw.optionalText('run_token'),
       lease === null ? null : new Date(lease),
-      raw
-        .list('goal_chain')
-        .map((g) => g.text('title'))
-        .filter(Boolean),
       raw.list('team').map((m) => TeamMember.from(m)),
       raw.list('subtask_results').map((r) => SubtaskResult.from(r)),
       raw.number('rounds_left'),
@@ -240,7 +234,6 @@ export class Job {
       this.tool,
       this.runToken,
       this.leaseUntil,
-      this.goalChain,
       this.team,
       this.subtaskResults,
       this.roundsLeft,
@@ -339,8 +332,6 @@ export class Job {
         prompts.fill('target', { kind, id, version: version === null ? null : String(version) }),
       );
     }
-    if (this.goalChain.length > 0)
-      parts.push(prompts.fill('goal', { chain: this.goalChain.join(' › ') }));
     if (this.revisionNote) parts.push(prompts.fill('revision', { note: this.revisionNote }));
     for (const note of this.notes) parts.push(note.part(prompts));
     if (this.subtaskResults.length > 0)

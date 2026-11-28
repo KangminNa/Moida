@@ -33,7 +33,6 @@ import type {
   ExternalToolListView,
   OAuthStartView,
 } from '../../../server/src/modules/task/external-tool/external-tool.view';
-import type { GoalListView, GoalView } from '../../../server/src/modules/task/goal/goal.view';
 import type {
   OutputPageView,
   OutputSavedView,
@@ -88,8 +87,6 @@ export type OutputUsage = OutputPage['usage'];
 export type OutputSaved = ReturnType<OutputSavedView['toJSON']>;
 export type OutputShare = ReturnType<OutputShareView['toJSON']>;
 export type OutputShareList = ReturnType<OutputShareListView['toJSON']>;
-export type Goal = ReturnType<GoalView['toJSON']>;
-export type GoalList = ReturnType<GoalListView['toJSON']>;
 export type RuleList = ReturnType<RuleListView['toJSON']>;
 export type Rule = RuleList['rules'][number];
 export type SkillList = ReturnType<SkillListView['toJSON']>;

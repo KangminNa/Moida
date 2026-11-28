@@ -52,7 +52,7 @@ function queued(): Task {
 
 /** 러너가 받는 일의 모양 */
 const job = (task: Task) =>
-  task.jobView(null, SecretBox.fromEnv({}), [], new TeamRoster([], []), []).toJSON();
+  task.jobView(null, SecretBox.fromEnv({}), new TeamRoster([], []), []).toJSON();
 
 function running(): Task {
   const task = queued();
@@ -270,7 +270,7 @@ describe('위임', () => {
     const task = Task.open(
       'space',
       randomUUID(),
-      { agent_id: lead.id, kind: 'general', title: '이번 달 글', priority: 7, goal_id: 'goal-1' },
+      { agent_id: lead.id, kind: 'general', title: '이번 달 글', priority: 7 },
       NOW,
     );
     task.lease(RUNNER, lead.id, NOW);
@@ -304,7 +304,6 @@ describe('위임', () => {
     assert.equal(child.agentId, writer.id);
     assert.equal(child.unsaved.parent_id, parent.id);
     assert.equal(child.unsaved.depth, 1);
-    assert.equal(child.unsaved.goal_id, 'goal-1');
     assert.equal(child.unsaved.priority, 7);
     assert.match(String(child.requestId), new RegExp(`^delegate:${parent.id}:`));
 

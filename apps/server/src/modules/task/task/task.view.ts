@@ -1,4 +1,4 @@
-import type { GoalRow, OutputRow, TaskEventRow, TaskRow, TaskRunRow } from '../task.tables';
+import type { OutputRow, TaskEventRow, TaskRow, TaskRunRow } from '../task.tables';
 
 // 작업의 읽기 모양 (REST, 화면). 웹이 `import type`으로 가져온다 (객체설계 6장).
 // 러너 · 에이전트가 MCP로 받는 모양(next_jobs · report_progress · delegate_task)은 job.view.ts.
@@ -46,8 +46,6 @@ export class TaskView {
       createdAt: r.created_at.toISOString(),
       finishedAt: r.finished_at?.toISOString() ?? null,
       lastEvent: this.lastEvent,
-      /** 이 작업이 향하는 목표 */
-      goalId: r.goal_id,
       /** 이 작업을 맡긴 위 작업 (위임). 주인이 맡긴 작업은 null */
       parentId: r.parent_id,
       /** waiting이면 무엇을 기다리는지: approval · subtasks */
@@ -76,16 +74,7 @@ export class TaskEventView {
   }
 }
 
-/** 목표 사슬의 한 칸 */
-export class TaskGoalView {
-  constructor(private readonly row: Readonly<Pick<GoalRow, 'id' | 'title' | 'status'>>) {}
-
-  toJSON() {
-    return { id: this.row.id, title: this.row.title, status: this.row.status };
-  }
-}
-
-/** 작업 하나: 목록 정보 + 지시, 입력, 결과, 실행 기록, 목표 사슬 */
+/** 작업 하나: 목록 정보 + 지시, 입력, 결과, 실행 기록 */
 /**
  * 실행 한 번 (임대 하나): 어떤 규칙 판으로 돌았는지. 결과가 바뀌었을 때 무엇을 바꿔서인지 비교한다.
  * 스킬은 콘솔 판이면 판 번호, 저장소 판이면 해시로 가린다
@@ -146,8 +135,6 @@ export class TaskDetailView extends TaskView {
     /** 상세에 보일 입력. 웹 로그인의 코드는 암호문이어도 뺀다 (TaskSignin.shownOf) */
     private readonly payload: unknown,
     private readonly events: readonly TaskEventView[],
-    /** 회사 목표부터 이 작업의 목표까지. 목표가 없으면 비어 있다 */
-    private readonly goalChain: readonly TaskGoalView[],
     /** 이 작업이 맡긴 하위 작업 (맡긴 순서) */
     private readonly children: readonly TaskView[],
     /** 실행마다 규칙 판 (처음부터) */
@@ -165,7 +152,6 @@ export class TaskDetailView extends TaskView {
       payload: this.payload,
       result: this.detail.result,
       events: this.events.map((e) => e.toJSON()),
-      goalChain: this.goalChain.map((g) => g.toJSON()),
       children: this.children.map((c) => c.toJSON()),
       runs: this.runs.map((r) => r.toJSON()),
       outputs: this.outputs.map((o) => o.toJSON()),

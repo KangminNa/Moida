@@ -269,9 +269,8 @@ describe('지시문', () => {
     assert.equal(skilled.prompt(REPO_PROMPTS, false).includes('moida-write'), false);
   });
 
-  test('목표 사슬, 내 팀과 위임하는 법, 하위 작업의 결과를 담는다', () => {
+  test('내 팀과 위임하는 법, 하위 작업의 결과를 담는다', () => {
     const prompt = job({
-      goal_chain: [{ title: '회사' }, { title: '이번 달 글 4편' }],
       team: [
         {
           agent_id: 'w1',
@@ -300,7 +299,6 @@ describe('지시문', () => {
       ],
       rounds_left: 2,
     }).prompt(REPO_PROMPTS, false);
-    assert.ok(prompt.includes('회사 › 이번 달 글 4편'));
     assert.ok(
       prompt.includes(
         '글쓰기 팀원 (agent_id: w1): 초안을 쓴다 · 맡길 수 있는 일: general, draft_post',

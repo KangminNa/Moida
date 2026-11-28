@@ -1113,23 +1113,11 @@ describe('위임', () => {
 
   test('대표 → 일꾼 둘 → 모두 끝나면 결과를 싣고 대표에게 돌아온다', async () => {
     const { lead, writer, tidier } = await team();
-    const company = ok(
-      await api.request('POST', '/api/goals', owner, { requestId: randomUUID(), title: '회사' }),
-      201,
-    );
-    const goal = ok(
-      await api.request('POST', '/api/goals', owner, {
-        requestId: randomUUID(),
-        title: '이번 달 글 4편',
-        parentId: company.id,
-      }),
-      201,
-    );
-    const parent = await newTask(lead, { kind: 'general', goalId: goal.id });
+    const parent = await newTask(lead, { kind: 'general' });
 
     const job = (await take()) as Awaited<ReturnType<typeof take>> & Json;
     assert.equal(job.task.id, parent.id);
-    assert.deepEqual(job.goal_chain, [{ title: '회사' }, { title: '이번 달 글 4편' }]);
+    assert.equal(job.goal_chain, undefined, '목표 사슬은 없앴다 (2026-11-28)');
     // 모든 일꾼이 같은 권한이라 맡길 수 있는 일도 같다
     const kinds = ['general', 'draft_post', 'tidy_session', 'browse', 'code', 'make'];
     assert.deepEqual(
@@ -1199,9 +1187,8 @@ describe('위임', () => {
     const progress = await tool(runner, 'report_progress', { task_id: parent.id, events: [] });
     assert.equal(progress.body.status, 'waiting');
 
-    // 일꾼의 일: 목표를 물려받고, 글쓰기는 끝내고 정리는 실패한다. 같은 때 만든 둘은 어느 쪽이 먼저 나올지 정하지 않는다
+    // 일꾼의 일: 글쓰기는 끝내고 정리는 실패한다. 같은 때 만든 둘은 어느 쪽이 먼저 나올지 정하지 않는다
     const first = (await take()) as Awaited<ReturnType<typeof take>> & Json;
-    assert.deepEqual(first.goal_chain, job.goal_chain);
     assert.ok(
       !(first.team as Json[]).some((m) => m.agent_id === first.agent.id),
       '일꾼의 일에도 일꾼 목록이 있고 자기 자신은 없다 (2026-11-28)',

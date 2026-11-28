@@ -120,7 +120,6 @@ export const MENU = [
     label: '일',
     advanced: true,
     items: [
-      { href: '/admin/goals', name: '목표', icon: 'goal' },
       { href: '/admin/schedules', name: '스케줄', icon: 'clock' },
       { href: '/admin/events', name: '처리 실패', icon: 'warn' },
     ],

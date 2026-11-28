@@ -12,7 +12,6 @@ import {
 } from '../../platform';
 import type { Agent } from '../agent/agent';
 import { AiSigninRelayView, AiTestView } from '../ai/ai-login.view';
-import type { Goal } from '../goal/goal';
 import type { OutputRow, TaskEventRow, TaskNew, TaskRow, TaskRunNew } from '../task.tables';
 import { TASK_EVENT_KIND, type TaskWaitReason } from '../task.tables';
 import { CodeScope } from './code-scope';
@@ -173,10 +172,6 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   }
 
   /** 이 작업이 향하는 목표. 만들 때 정하고 바꾸지 않는다 */
-  get goalId(): string | null {
-    return this.row.goal_id;
-  }
-
   get requestId(): string | null {
     return this.row.request_id;
   }
@@ -561,12 +556,11 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
 
   /**
    * 빌려 준 일 하나. 맡은 에이전트의 작업 토큰을 여기서 만든다.
-   * 목표 사슬(goals), 바로 아래 팀(roster: 팀원 정보, D1), 깨어난 일이면 하위 작업(children)의 결과를 함께 싣는다
+   * 바로 아래 팀(roster: 팀원 정보, D1), 깨어난 일이면 하위 작업(children)의 결과를 함께 싣는다
    */
   jobView(
     agent: Agent | null,
     box: SecretBox,
-    goals: readonly Goal[],
     roster: TeamRoster,
     children: readonly Task[],
     skill: JobSkillView | null = null,
@@ -578,7 +572,6 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
       this.revisionNote,
       agent,
       runToken,
-      goals.map((g) => g.title),
       roster.members(DelegationPolicy.mayDelegate(this.row) ? agent : null),
       children.map((c) => c.resultView(roster.nameOf(c.row.agent_id))),
       DelegationPolicy.roundsLeft(this.row),

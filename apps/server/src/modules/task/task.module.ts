@@ -47,9 +47,6 @@ import { ExternalToolPlugHandler } from './external-tool/external-tool-plug.hand
 import { ExternalToolRefreshJob } from './external-tool/external-tool-refresh.job';
 import { ExternalToolTaskHandler } from './external-tool/external-tool-task.handler';
 import { OAuthGateway } from './external-tool/oauth.gateway';
-import { GoalController } from './goal/goal.api';
-import { GoalQuery } from './goal/goal.query';
-import { GoalService } from './goal/goal.service';
 import { InboxQuery } from './inbox/inbox.query';
 import { OutputController } from './output/output.api';
 import { OutputPolicy } from './output/output.policy';
@@ -119,8 +116,6 @@ import { WebPageGateway } from './web/web-page.gateway';
     ApprovalQuery,
     ApprovalService,
     UsageQuery,
-    GoalQuery,
-    GoalService,
     ScheduleQuery,
     ScheduleService,
     ScheduleJob,
@@ -203,7 +198,6 @@ import { WebPageGateway } from './web/web-page.gateway';
     ApprovalController,
     UsageController,
     AiLoginController,
-    GoalController,
     ScheduleController,
     RunnerController,
     ...TaskSkills.CONTROLLERS,
