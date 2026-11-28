@@ -67,9 +67,10 @@ describe('일꾼 정보 (TeamRoster)', () => {
     assert.equal(second?.scorecard, null);
   });
 
-  test('일꾼은 맡기지 않는다: 일꾼의 목록은 비어 있다', () => {
-    const { writer, all } = org();
-    assert.deepEqual(new TeamRoster(all, []).members(writer), []);
+  test('일꾼도 맡긴다 (2026-11-28): 일꾼의 목록에는 자기 자신 · 대표가 없다', () => {
+    const { writer, finder, all } = org();
+    const ids = new TeamRoster(all, []).members(writer).map((m) => m.toJSON().agent_id);
+    assert.deepEqual(ids, [finder.id]);
   });
 
   test('에이전트 없는 일은 비어 있고, 이름은 지운 에이전트면 null', () => {

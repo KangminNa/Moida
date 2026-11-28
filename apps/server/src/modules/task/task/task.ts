@@ -585,7 +585,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
       agent,
       runToken,
       goals.map((g) => g.title),
-      roster.members(agent),
+      roster.members(DelegationPolicy.mayDelegate(this.row) ? agent : null),
       children.map((c) => c.resultView(roster.nameOf(c.row.agent_id))),
       DelegationPolicy.roundsLeft(this.row),
       skill,

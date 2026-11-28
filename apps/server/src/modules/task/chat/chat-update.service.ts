@@ -104,7 +104,7 @@ export class ChatUpdateService extends BaseService {
   }
 
   /**
-   * 진행 장부 (2026-11-28, Magentic-One의 progress ledger, MCP note_progress, 작업 토큰): 대표가 맡은 일에서 하위 작업 결과를
+   * 진행 장부 (2026-11-28, Magentic-One의 progress ledger, MCP note_progress, 작업 토큰): 맡은 일(대표 · 맡긴 일꾼)에서 하위 작업 결과를
    * 받고 깬 실행마다 끝났나 · 나아지나 · 맴도나 · 다음을 한 줄로. 진전 없음이 이어진 수는 작업의 payload.ledger에
    * (ProgressLedger), 대화의 일이면 소식(progress, data.ledger)으로도 남겨 화면의 상태 한 줄에 보인다. 잠그는 순서는 작업 → (대화는 쓰기만)
    */
@@ -117,9 +117,9 @@ export class ChatUpdateService extends BaseService {
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);
       const task = await tasks.lockById(taskId);
-      const lead = await new AgentRepository(tx).findLead(spaceId);
-      if (task?.spaceId !== spaceId || task.agentId !== agentId || lead?.id !== agentId)
-        throw new Forbidden(Actor.AGENT, '맡은 일을 하는 대표만 남겨요');
+      // 맡긴 하위 작업을 기다렸다 깬 일이면 대표든 일꾼이든 (2026-11-28 일꾼도 맡김)
+      if (task?.spaceId !== spaceId || task.agentId !== agentId)
+        throw new Forbidden(Actor.AGENT, '맡은 일에서만 남겨요');
       if (!task.open) throw new Conflict('끝난 일이에요');
       let stalled = 0;
       task.declare((p) => {

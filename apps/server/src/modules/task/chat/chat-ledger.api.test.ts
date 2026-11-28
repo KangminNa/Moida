@@ -147,7 +147,7 @@ describe('진행 장부', () => {
     assert.ok(after.news.some((n: Json) => /계획을 다시 세웠어요/.test(n.text)));
   });
 
-  test('대표가 아닌 에이전트는 남기지 못한다', async () => {
+  test('일꾼도 자기 일에서 남긴다 (2026-11-28 일꾼도 맡김)', async () => {
     const agent = ok(
       await api.request('POST', '/api/agents', owner, {
         requestId: randomUUID(),
@@ -170,7 +170,8 @@ describe('진행 장부', () => {
     const jobs: Json[] = (await tool(runner, 'next_jobs', { limit: 5 })).jobs ?? [];
     const job = jobs.find((j) => j.task.id === task.id);
     assert.ok(job);
-    assert.match(await refused(job.run_token, 'note_progress', stall), /대표만/);
+    const noted = await tool(job.run_token, 'note_progress', stall);
+    assert.equal(noted.stalled, 1, JSON.stringify(noted));
     await db.sql`UPDATE task.agents SET deleted_at = now() WHERE id = ${agent.id}`;
   });
 });

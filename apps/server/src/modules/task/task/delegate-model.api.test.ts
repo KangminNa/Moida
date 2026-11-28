@@ -7,7 +7,7 @@ import { Database } from '../../platform';
 // 모델 상한 (2026-11-19 사용자 결정): 관리자가 정한 모델이 상한이고, 그 아래 팀의 모델은 맡기는 쪽이 일마다 상한 이하에서
 // 고른다 (delegate_task의 model, 승인 없음). 고른 모델 · 낮춘 모델은 하위 작업의 payload.runtime.model에 실린다.
 // Fable 계열(fable · claude-fable-* · best)은 어디서도 받지 않는다.
-// 맡기는 쪽은 대표 하나다 (2026-11-21 팀 없는 같은 일꾼): 일꾼은 다시 맡기지 못해 상한은 대표의 일의 모델 한 층이다.
+// 일꾼도 맡긴다 (2026-11-28): 낮춘 모델을 받은 일꾼이 다시 맡기면 그 모델이 다음 층의 상한이다.
 
 type Json = Record<string, unknown>;
 
@@ -124,7 +124,7 @@ describe('Fable은 쓰지 않는다', () => {
 });
 
 describe('맡길 때 모델 고르기 (상한 = 맡기는 일의 모델)', () => {
-  test('상한 이하에서 고르고, 고르지 않으면 일꾼의 설정을 상한으로 낮춘다. 일꾼은 다시 맡기지 못한다', async () => {
+  test('상한 이하에서 고르고, 고르지 않으면 일꾼의 설정을 상한으로 낮춘다. 일꾼이 다시 맡기면 낮춘 모델이 상한이다', async () => {
     const lead = await leadAgent();
     const quick = ok(await newAgent('빠른 일꾼'), 201);
     const small = ok(await newAgent('작은 일꾼', { model: 'haiku' }), 201);
@@ -167,10 +167,19 @@ describe('맡길 때 모델 고르기 (상한 = 맡기는 일의 모델)', () =>
     assert.equal(modelOf(small), 'haiku', '설정이 상한보다 낮으면 그대로');
     assert.equal(modelOf(big), 'sonnet', '설정(opus)이 상한보다 높으면 상한으로');
 
-    // 맡기기는 대표만 (2026-11-21): 낮춘 모델을 받은 일꾼도 다른 일꾼에게 다시 맡기지 못한다
+    // 일꾼도 맡긴다 (2026-11-28): 낮춘 모델(sonnet)을 받은 일꾼이 다시 맡기면 그 모델이 상한이다
     const bigToken = String((children.get(String(big.id)) as Json).run_token);
-    const again = await tool(bigToken, 'delegate_task', { subtasks: [order(under)] });
-    assert.equal(again.ok, false);
-    assert.equal(again.body.code, 'forbidden');
+    const part = { instruction: '떼어 낸 작은 부분을 해 주세요' };
+    const higher = await tool(bigToken, 'delegate_task', {
+      subtasks: [order(under, { ...part, model: 'opus' })],
+    });
+    assert.equal(higher.ok, false);
+    assert.match(JSON.stringify(higher.body), /sonnet보다 높은 모델로 맡길 수 없어요/);
+    const again = await tool(bigToken, 'delegate_task', {
+      subtasks: [order(under, { ...part, model: 'haiku' })],
+    });
+    assert.equal(again.ok, true, JSON.stringify(again.body));
+    const grand = (await takeAll(1)).get(String(under.id)) as Json;
+    assert.equal((grand.agent as Json).model, 'haiku');
   });
 });

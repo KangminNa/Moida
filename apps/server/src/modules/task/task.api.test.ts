@@ -1203,7 +1203,10 @@ describe('위임', () => {
     // 일꾼의 일: 목표를 물려받고, 글쓰기는 끝내고 정리는 실패한다. 같은 때 만든 둘은 어느 쪽이 먼저 나올지 정하지 않는다
     const first = (await take()) as Awaited<ReturnType<typeof take>> & Json;
     assert.deepEqual(first.goal_chain, job.goal_chain);
-    assert.deepEqual(first.team, [], '일꾼의 일에는 일꾼 목록이 없다 (맡기기는 대표만)');
+    assert.ok(
+      !(first.team as Json[]).some((m) => m.agent_id === first.agent.id),
+      '일꾼의 일에도 일꾼 목록이 있고 자기 자신은 없다 (2026-11-28)',
+    );
     assert.equal(
       first.deliver,
       first.agent.name === '글쓰기 일꾼' ? '초안 한 편과 제목 후보 3개' : null,
@@ -1331,16 +1334,20 @@ describe('위임', () => {
     assert.equal(approval.ok, false, '하위 작업을 기다리는 중에는 결재도 올리지 못한다');
   });
 
-  test('일꾼은 맡기지 못하고(forbidden), 기기에게는 위임 도구가 보이지 않는다', async () => {
+  test('일꾼도 맡기지만 자기 자신에게는 못 맡기고(forbidden), 기기에게는 위임 도구가 보이지 않는다 (2026-11-28)', async () => {
     const { writer, tidier } = await team();
     await newTask(writer, { kind: 'general' });
     const job = await take();
     assert.ok((await toolNames(job.run_token)).includes('delegate_task'));
     const refused = await tool(job.run_token, 'delegate_task', {
-      subtasks: [order('a', tidier)],
+      subtasks: [order('a', writer)],
     });
     assert.equal(refused.body.code, 'forbidden');
-    assert.match(JSON.stringify(refused.body), /대표만 일꾼에게 맡길 수 있어요/);
+    assert.match(JSON.stringify(refused.body), /자기 자신/);
+    const sent = await tool(job.run_token, 'delegate_task', {
+      subtasks: [order('b', tidier)],
+    });
+    assert.equal(sent.ok, true, JSON.stringify(sent.body));
     assert.equal((await toolNames(runner)).includes('delegate_task'), false);
     assert.equal((await toolNames(laptop)).includes('delegate_task'), false);
   });

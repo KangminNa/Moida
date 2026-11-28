@@ -332,11 +332,13 @@ describe('위임', () => {
     assert.equal((plain.unsaved.payload as Record<string, unknown> | null)?.deliver, undefined);
   });
 
-  test('없거나 지운 에이전트, 일꾼끼리, 맡길 수 없는 종류는 막는다. 일꾼은 모든 일을 받는다', () => {
+  test('없거나 지운 에이전트, 자기 자신, 맡길 수 없는 종류는 막는다. 일꾼끼리도 맡긴다 (2026-11-28)', () => {
     const { lead, writer, tidier } = org();
     const parent = leadTask(lead);
     assert.throws(() => order(parent, lead, null), Forbidden);
-    assert.throws(() => order(parent, writer, tidier), Forbidden, '일꾼끼리는 맡기지 못한다');
+    assert.equal(order(parent, writer, tidier).agentId, tidier.id, '일꾼끼리도 맡긴다');
+    assert.throws(() => order(parent, writer, writer), Forbidden, '자기 자신에게는 맡기지 못한다');
+    assert.throws(() => order(parent, writer, lead), Forbidden, '대표에게는 맡기지 못한다');
     assert.throws(() => order(parent, lead, writer, 'ai_test'), RuleViolation);
     assert.equal(order(parent, lead, writer, 'tidy_session').unsaved.kind, 'tidy_session');
     assert.equal(order(parent, lead, tidier, 'browse').unsaved.kind, 'browse');
@@ -462,7 +464,9 @@ describe('코드 일 나눠 맡기기 (코드 작업 5단계)', () => {
     const { lead, coder } = team();
     const parent = leadTask(lead);
     const child = order(parent, lead, coder, ['src/billing/', './src/tax']);
-    assert.deepEqual(child.unsaved.payload, {
+    // 위임 사슬(chain, 2026-11-28)은 따로 본다 (delegation-chain.policy.test)
+    const { chain: _chain, ...payload } = child.unsaved.payload as Record<string, unknown>;
+    assert.deepEqual(payload, {
       delegatedBy: parent.id,
       code: { ...CODE, paths: ['src/billing', 'src/tax'] },
     });

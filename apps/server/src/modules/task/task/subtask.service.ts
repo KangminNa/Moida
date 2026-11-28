@@ -75,7 +75,11 @@ export class SubtaskService extends BaseService {
     const done = await tasks.verifyRow(taskId);
     if (!done) return;
     const org = await new AgentRepository(tx).all(parent.spaceId);
-    const step = SubtaskVerify.next(done, org);
+    // 검증할 일꾼은 위 작업의 담당이 아니어야 한다 (일꾼이 맡긴 일이면 그 일꾼 자신에게는 맡기지 못한다)
+    const step = SubtaskVerify.next(
+      done,
+      org.filter((a) => a.id !== parent.agentId),
+    );
     const manager = org.find((a) => a.id === parent.agentId);
     if (step.kind === 'none' || !manager) return;
     const order = SubtaskOrder.saved(step.order);
