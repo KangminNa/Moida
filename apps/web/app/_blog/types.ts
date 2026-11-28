@@ -15,7 +15,6 @@ import type {
   AppScreenPageView,
   AppScreenRedirectView,
   AppScreenStaticView,
-  AppScreenView,
 } from '../../../server/src/modules/blog/app-code/app-screen.view';
 import type { AssetView } from '../../../server/src/modules/blog/asset/asset.view';
 import type {
@@ -102,13 +101,12 @@ export type AdminAppList = ReturnType<AppListView['toJSON']>;
 /** 도메인으로 여는 공개 앱 (스토어 3-0): 연결을 확인한 도메인 → 앱 주소 */
 export type AppDomainList = ReturnType<AppDomainListView['toJSON']>;
 
-/** 앱 화면 하나 (스토어 1-6, 방문자): 템플릿 · 바깥 주소 · 데이터. 다른 주소로 보낼 때는 redirect만 */
-export type AppScreen = ReturnType<AppScreenView['toJSON']>;
+/** 앱 화면 하나 (스토어 1-6, 방문자). 다른 주소로 보낼 때는 redirect만 */
 export type AppScreenRedirect = ReturnType<AppScreenRedirectView['toJSON']>;
 export type AppScreenPage = ReturnType<AppScreenPageView['toJSON']>;
-/** 정적 앱의 화면 (moida.json의 "render": "static", 스토어 9.13): 묶음의 파일 하나 */
+/** 앱의 화면 (스토어 9.13, 2026-11-28부터 앱은 모두 정적 앱): 묶음의 파일 하나와 그 주소의 데이터 (moida: 1) */
 export type AppScreenStatic = ReturnType<AppScreenStaticView['toJSON']>;
-export type AppScreenData = AppScreen['data'];
+export type AppScreenData = NonNullable<AppScreenStatic['data']>;
 /** 앱 코드 (스토어 1-6, 관리자): 코드 탭 · 버전 한 줄 · 바뀐 점 · 미리 보기 주소 · 쓰기 결과 */
 export type AppCode = ReturnType<AppCodeView['toJSON']>;
 export type AppCodeVersion = AppCode['versions'][number];

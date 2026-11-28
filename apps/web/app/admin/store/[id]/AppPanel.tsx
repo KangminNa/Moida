@@ -41,18 +41,25 @@ const TAB_NAMES: Record<AppTab, string> = {
   settings: '설정',
 };
 
-/** 앱 종류마다의 탭: 커뮤니티(스토어 3-2)는 블로그 글 · 메뉴 대신 커뮤니티 탭 */
-const BLOG_TABS: readonly AppTab[] = ['overview', 'menus', 'posts', 'code', 'data', 'settings'];
-const TABS_OF: Record<AdminApp['kind'], readonly AppTab[]> = {
-  blog: BLOG_TABS,
-  magazine: BLOG_TABS,
-  page: ['overview', 'members', 'menus', 'posts', 'code', 'data', 'settings'],
-  community: ['overview', 'community', 'code', 'data', 'settings'],
-};
+/**
+ * 앱의 탭: 앱 종류로 나누지 않는다 (2026-11-28, 앱은 모두 정적 앱이고 공통인 것은 데이터뿐).
+ * 회원 글 · 댓글을 받는 앱(커뮤니티, 스토어 3-2)만 블로그 글 · 메뉴 대신 커뮤니티 탭
+ */
+const TABS: readonly AppTab[] = [
+  'overview',
+  'members',
+  'menus',
+  'posts',
+  'code',
+  'data',
+  'settings',
+];
+const COMMUNITY_TABS: readonly AppTab[] = ['overview', 'community', 'code', 'data', 'settings'];
 
-/** 이 앱에 보일 탭: 회원 탭은 회원을 받는 페이지 앱에만 (커뮤니티의 회원은 커뮤니티 탭 안에 있다, 스토어 12.3) */
+/** 이 앱에 보일 탭: 회원 탭은 회원을 받는 앱에만 (커뮤니티의 회원은 커뮤니티 탭 안에 있다, 스토어 12.3) */
 function tabsOf(app: AdminApp): readonly AppTab[] {
-  return TABS_OF[app.kind].filter((t) => t !== 'members' || app.members);
+  if (app.kind === 'community') return COMMUNITY_TABS;
+  return TABS.filter((t) => t !== 'members' || app.members);
 }
 
 const CONFLICT = '이미 바뀐 앱이에요. 최신 내용을 다시 읽었어요';
@@ -115,7 +122,7 @@ export function AppPanel({ id, tab: asked }: { id: string; tab: AppTab }) {
         <div>
           <h1>{app.name}</h1>
           <p>
-            {APP_KIND_LABELS[app.kind]} ·{' '}
+            {app.kind === 'community' ? `${APP_KIND_LABELS.community} · ` : ''}
             {open ? (
               <NewTabLink href={app.url}>{app.url}</NewTabLink>
             ) : (
@@ -154,12 +161,7 @@ export function AppPanel({ id, tab: asked }: { id: string; tab: AppTab }) {
       </nav>
       {tab === 'overview' && <AppOverview app={app} />}
       {tab === 'community' && <AppCommunityTab app={app} />}
-      {tab === 'menus' &&
-        (app.kind === 'page' ? (
-          <p className="rows-empty">페이지 앱에는 메뉴가 없음 · 첫 화면은 앱의 페이지나 앱 코드</p>
-        ) : (
-          <AppMenus app={app} />
-        ))}
+      {tab === 'menus' && <AppMenus app={app} />}
       {tab === 'posts' && <AppPosts app={app} />}
       {tab === 'members' && (
         <>

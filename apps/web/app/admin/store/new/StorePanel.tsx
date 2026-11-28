@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef } from 'react';
 import { useSpace } from '../../../_account/live';
-import { useApps, usePages } from '../../../_blog/live';
+import { useApps } from '../../../_blog/live';
 import type { AdminApp } from '../../../_blog/types';
 import { api, uploadFile } from '../../../_lib/client-api';
 import { SHRINK, shrinkImage } from '../../../_lib/image-shrink';
@@ -22,7 +22,6 @@ const STORE_NEW_HREF = `${STORE_HREF}/new`;
 export function StorePanel({ make }: { make: string | null }) {
   const router = useRouter();
   const apps = useApps();
-  const pages = usePages();
   const save = useAction();
   const sheet = make !== null;
   /** 이 화면에서 시트를 열었는가 (닫을 때 뒤로 갈 수 있는지) */
@@ -83,7 +82,6 @@ export function StorePanel({ make }: { make: string | null }) {
       {sheet && (
         <CreateAppForm
           origin={origin}
-          pages={(pages.data?.pages ?? []).filter((p) => p.appId === null)}
           busy={save.busy !== null}
           problem={save.problem}
           onSubmit={create}

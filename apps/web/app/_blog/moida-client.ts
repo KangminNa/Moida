@@ -110,7 +110,7 @@ const SOURCE = String.raw`(() => {
     removeComment: (id, version) => call('DELETE', '/comments/' + id, { version }),
     report: (report) => call('POST', '/reports', report),
   };
-  // 화면에 실려 온 데이터 (정적 앱 · 템플릿 앱 모두). 앱의 주소 앞부분(base)도 여기서 안다
+  // 화면에 실려 온 데이터. 앱의 주소 앞부분(base)도 여기서 안다
   const page = (() => {
     try {
       const block = document.getElementById('moida-data');
