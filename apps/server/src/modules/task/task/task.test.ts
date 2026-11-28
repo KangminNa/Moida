@@ -27,6 +27,7 @@ function subtaskOrder(
     deliver,
     appId: null,
     model: null,
+    engine: null,
   } as unknown as SubtaskOrder;
 }
 

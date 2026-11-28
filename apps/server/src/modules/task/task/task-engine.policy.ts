@@ -40,7 +40,7 @@ export class TaskEngine {
 
   /** 맡길 때 고른 엔진: 모르는 이름은 RuleViolation. 일꾼의 도구와 같거나 고르지 않았으면 null (그대로) */
   static forSubtask(chosen: string | null, workerTool: string): string | null {
-    if (chosen === null || chosen === workerTool) return null;
+    if (!chosen || chosen === workerTool) return null;
     if (Engines.find(chosen) === null)
       throw new RuleViolation(`engine은 ${Engines.names().join(' · ')} 가운데 하나예요`);
     return chosen;
