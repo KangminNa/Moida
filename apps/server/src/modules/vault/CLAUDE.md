@@ -47,7 +47,7 @@ AI 작업 세션과 그래프. 세션·wiki 저장(판 쌓기), 카테고리와 
 - wiki · 카테고리의 View는 보는 사람마다 둘이다: 비공개까지 보는 요청자는 `WikiPageView` · `WikiDetailView` · `CategoryListView`, 아니면 `Public…` (`WikiQuery` · `CategoryQuery`가 고른다)
 
 ## 소유 데이터
-스키마 `vault`: node_kinds, edge_kinds, nodes, sessions, session_revisions, session_transcripts, run_memos, categories, wikis, wiki_revisions, wiki_aliases,
+스키마 `vault`: node_kinds, edge_kinds, nodes, sessions, session_revisions, session_transcripts, run_memos, categories, wikis, wiki_revisions,
 edges, project_rules, graph_views, node_layout, post_marks, app_marks,
 change_sets, change_ops, review_rules, changes, tidy_settings, stale_wikis
 
@@ -55,7 +55,7 @@ change_sets, change_ops, review_rules, changes, tidy_settings, stale_wikis
 - 세션: nodes(세션) + sessions + session_revisions + session_transcripts + run_memos(작업 세션의 인수인계 메모)
 - 프로젝트 규칙: project_rules
 - 카테고리: nodes(카테고리) + categories
-- wiki: nodes(wiki) + wikis + wiki_revisions + wiki_aliases
+- wiki: nodes(wiki) + wikis + wiki_revisions
 - 연결선: edges(`material`·`link`·`replaces`·`similar`)
 - 변경 묶음: change_sets + change_ops (+ 실제로 바뀐 행 changes). 승인함은 검토를 기다리는 change_ops
 - 검토 규칙: review_rules

@@ -356,16 +356,6 @@ export interface TidySettingRow {
 }
 export type TidySettingNew = Partial<TidySettingRow> & Pick<TidySettingRow, 'space_id'>;
 
-/** vault.wiki_aliases */
-export interface WikiAliasRow {
-  old_id: string;
-  space_id: string;
-  new_id: string;
-  change_set_id: string | null;
-  created_at: Date;
-}
-export type WikiAliasNew = Partial<WikiAliasRow> & Pick<WikiAliasRow, 'old_id' | 'space_id' | 'new_id'>;
-
 /** vault.wiki_revisions.kind (값 목록 CHECK) */
 export const WIKI_REVISION_KIND = ['ai', 'human', 'merge'] as const;
 export type WikiRevisionKind = (typeof WIKI_REVISION_KIND)[number];

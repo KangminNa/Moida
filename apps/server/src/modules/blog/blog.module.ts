@@ -43,10 +43,12 @@ import { MenuController } from './menu/menu.api';
 import { MenuQuery } from './menu/menu.query';
 import { MenuService } from './menu/menu.service';
 import { BlogMenusTool } from './menu/menu.tool';
+import { MenuArchiveQuery } from './menu/menu-archive.query';
 import { PageController } from './page/page.api';
 import { PageQuery } from './page/page.query';
 import { PageService } from './page/page.service';
 import { PageBaseTool } from './page/page.tool';
+import { PageArchiveQuery } from './page/page-archive.query';
 import { PageBuiltHandler } from './page/page-built.handler';
 import { PostController } from './post/post.api';
 import { PostQuery } from './post/post.query';
@@ -65,6 +67,8 @@ import { PublishApprovedHandler } from './post/publish-approved.handler';
     PostService,
     PostQuery,
     PostArchiveQuery,
+    MenuArchiveQuery,
+    PageArchiveQuery,
     AssetService,
     AssetQuery,
     BasketService,
