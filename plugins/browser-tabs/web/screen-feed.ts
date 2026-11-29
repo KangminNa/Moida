@@ -30,6 +30,8 @@ const STREAM = '/api/p/browser-tabs/screen/stream';
 const HIDDEN_MS = 1000;
 const MIN_MS = 100;
 const OFF_MS = 10_000;
+/** 흘려받기가 열렸는데 이만큼 그림이 없으면 긴 물음으로 (앞단이 모아 두거나 흘려보내기가 멈춘 곳) */
+const FIRST_FRAME_MS = 6_000;
 /** 그림 폭을 끊는 단위 (서버 ScreenCastGateway와 같게: 창을 조금 바꿀 때마다 다시 열지 않게) */
 const WIDTH_STEP = 160;
 
@@ -150,7 +152,13 @@ export function useScreenFeed(
     }
     const source = new EventSource(`${STREAM}?${queryOf()}`);
     let opened = false;
+    let framed = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const watchdog = setTimeout(() => {
+      if (framed) return;
+      source.close();
+      setWay('poll');
+    }, FIRST_FRAME_MS);
     source.onopen = () => {
       opened = true;
     };
@@ -160,6 +168,7 @@ export function useScreenFeed(
     });
     source.addEventListener('frame', (e) => {
       const data = JSON.parse(e.data) as FrameEvent;
+      framed = true;
       if (data.tab === tab.current) takeFrame(data, data);
     });
     source.addEventListener('problem', (e) => {
@@ -177,6 +186,7 @@ export function useScreenFeed(
     return () => {
       source.close();
       clearTimeout(timer);
+      clearTimeout(watchdog);
     };
   }, [open, hidden, way, round, width, queryOf, takeTabs, takeFrame]);
 

@@ -25,9 +25,16 @@ export type CastFit = { size: number; quality: number };
 type Want = { fit: CastFit; until: number };
 
 export class Cast {
+  /** 흘려보내기가 그림을 주지 않을 때 찍는 간격 · 찍기 하나의 한도 */
+  private static readonly FALLBACK_MS = 1_000;
+  private static readonly CAPTURE_MS = 5_000;
   frame: CastFrame | null = null;
   usedAt = Date.now();
   closed = false;
+  /** Chrome의 흘려보내기에서 그림을 한 번이라도 받았는가. 못 받는 동안은 찍기로 대신한다 */
+  private screencasting = false;
+  /** 찍는 중 (겹쳐 찍지 않게) */
+  private capturing = false;
   private seq = 0;
   private next = 0;
   private readonly waiting = new Map<
@@ -72,9 +79,7 @@ export class Cast {
         cast.send('Page.startScreencast', Cast.settings(fit)).then(() => {
           signal.removeEventListener('abort', giveUp);
           resolve(cast);
-          setTimeout(() => {
-            if (!cast.frame && !cast.closed) void cast.capture().catch(() => undefined);
-          }, firstMs);
+          setTimeout(() => cast.fallback(), firstMs);
         }, reject);
       };
     });
@@ -148,7 +153,29 @@ export class Cast {
       .catch(() => undefined);
   }
 
-  /** 지금 보이는 자리를 한 번 찍어 그림으로 둔다 (흘려보내기가 아직 그림을 주지 않을 때) */
+  /**
+   * 흘려보내기가 그림을 주지 않는 동안(가려진 창 · 창 관리자가 없는 화면 등, 2026-11-29 배포에서 화면이 비었다)
+   * 1초마다 찍어 그림을 둔다 (예전 긴 물음과 같은 길). 첫 흘려보내기 그림이 오면 멈춘다
+   */
+  private fallback(): void {
+    if (this.closed || this.screencasting) return;
+    if (!this.capturing) {
+      this.capturing = true;
+      void Promise.race([
+        this.capture(),
+        new Promise((_, fail) =>
+          setTimeout(() => fail(new Error('찍기가 늦어요')), Cast.CAPTURE_MS),
+        ),
+      ])
+        .catch(() => undefined)
+        .finally(() => {
+          this.capturing = false;
+        });
+    }
+    setTimeout(() => this.fallback(), Cast.FALLBACK_MS);
+  }
+
+  /** 지금 보이는 자리를 한 번 찍어 그림으로 둔다 (흘려보내기가 그림을 주지 않을 때, 같은 그림이면 두지 않는다) */
   private async capture(): Promise<void> {
     const metrics = await this.send('Page.getLayoutMetrics');
     const view = metrics.cssVisualViewport as {
@@ -168,7 +195,9 @@ export class Cast {
         scale: 1,
       },
     });
-    if (!this.frame) this.keep(String(picture.data), view.clientWidth, view.clientHeight, null);
+    const image = String(picture.data);
+    if (this.screencasting || image === this.frame?.image) return;
+    this.keep(image, view.clientWidth, view.clientHeight, null);
   }
 
   private receive(text: string): void {
@@ -188,6 +217,7 @@ export class Cast {
       };
       // 받았다고 알려야 다음 그림이 온다 (콘솔이 느리면 Chrome도 천천히 보낸다)
       void this.send('Page.screencastFrameAck', { sessionId: p.sessionId }).catch(() => undefined);
+      this.screencasting = true;
       const shotAt = typeof meta.timestamp === 'number' ? Math.round(meta.timestamp * 1000) : null;
       this.keep(String(p.data), meta.deviceWidth ?? 0, meta.deviceHeight ?? 0, shotAt);
       return;
