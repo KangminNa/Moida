@@ -1446,11 +1446,9 @@ describe('코드 작업 (작업 공간)', () => {
       const checks = resultOf(task).checks as Json[];
       assert.deepEqual(
         checks.map((c) => [c.name, c.ok, c.retried]),
-        ['결과물 파일', '앱 코드 묶음', '앱 코드 규칙', '디자인 기준', '디자인 문서'].map((n) => [
-          n,
-          true,
-          false,
-        ]),
+        ['결과물 파일', '앱 코드 묶음', '앱 코드 규칙', '디자인 기준', '디자인 문서', '앱 QA'].map(
+          (n) => [n, true, false],
+        ),
       );
       const bodies = events(task).map((e) => String(e.body));
       assert.ok(bodies.includes('고칠 앱 코드(시작 코드)를 받았어요'), bodies.join(' | '));
@@ -1495,6 +1493,70 @@ describe('코드 작업 (작업 공간)', () => {
         [null, []],
         '규칙에 떨어진 코드는 버전이 되지 않는다',
       );
+      await roomsLeft();
+    });
+
+    // 앱 QA (2026-11-29, 스토어 16장): 표 · 함수를 선언한 앱은 기능 목록(qa/features.json)과 데이터 길 · 바뀐 파일을 러너가 본다.
+    // 이 시험의 러너는 Chromium을 끄고 돌아(MOIDA_SHOT_CHROMIUM=off) 기능은 "확인 못 함"이고, 코드 읽기 · 바뀐 파일이 떨어뜨린다
+    test('앱 QA: 화면이 관리자 전용 표에 바로 쓰고 app.zip에서 파일이 사라지면 한 번 더 맡기고, 고치면 버전에 QA가 남는다', async () => {
+      const app = await newApp(`e2e-qa-${randomUUID().slice(0, 6)}`);
+      const runs = new Runs();
+      const created = await appTask(`[fake:app-qa] [fake:app-qa-fix] ${runs.mark}`, app);
+      const task = await taskIn(created.id, 'done');
+      assert.equal(runs.count(), 2);
+      const qaCheck = (resultOf(task).checks as Json[]).find((c) => c.name === '앱 QA');
+      assert.deepEqual([qaCheck?.ok, qaCheck?.retried], [true, true], JSON.stringify(qaCheck));
+      assert.match(String(qaCheck?.how), /추가 \d+ · 바뀜 \d+ · 삭제 1/);
+
+      const code = await codeOf(app);
+      assert.equal(code.current, 1);
+      assert.ok(
+        !(code.files as Json[]).some((f) => f.name === 'icon.svg'),
+        '일부러 지운 파일은 새 버전에 없다',
+      );
+      const qa = (code.versions as Json[])[0]?.qa as Json;
+      assert.equal(qa.status, 'partial', '누르지 못한 기능은 통과로 치지 않는다');
+      assert.deepEqual(
+        (qa.features as Json[]).map((f) => [f.id, f.data, f.result]),
+        [
+          ['note', 'notes 직접 쓰기', 'untested'],
+          ['pay', 'spend 함수 (points 쓰기)', 'untested'],
+          ['visitor-note', '', 'untested'],
+        ],
+      );
+      assert.deepEqual((qa.files as Json).removed, ['icon.svg']);
+      assert.ok(
+        !(qa.findings as Json[]).some((f) => f.level === 'error'),
+        JSON.stringify(qa.findings),
+      );
+      // qa/는 방문자에게 나가지 않는다 (design.md · functions/와 같다)
+      const { url } = ok(await api.request('POST', `/api/apps/${app.id}/code/preview`, owner, {}));
+      const ticket = String(url).split('~')[1];
+      const css = await api.get(`/api/apps/site/${app.slug}/files/app.css?ticket=${ticket}`);
+      assert.equal(css.status, 200, '토큰으로는 묶음의 파일이 열린다');
+      const file = await api.get(
+        `/api/apps/site/${app.slug}/files/qa/features.json?ticket=${ticket}`,
+      );
+      assert.equal(file.status, 404);
+
+      const broken = await newApp(`e2e-qa-bad-${randomUUID().slice(0, 6)}`);
+      const again = new Runs();
+      const failed = await taskIn(
+        (await appTask(`[fake:app-qa] ${again.mark}`, broken)).id,
+        'failed',
+      );
+      assert.equal(again.count(), 2);
+      assert.match(
+        String(resultOf(failed).error),
+        /앱 코드의 앱 QA 검사에 떨어져 새 버전을 만들지 않았어요/,
+      );
+      const tail = String(
+        (resultOf(failed).qa as Json).findings &&
+          JSON.stringify((resultOf(failed).qa as Json).findings),
+      );
+      assert.match(tail, /관리자 전용 표 points/);
+      assert.match(tail, /사라지는 파일: icon\.svg/);
+      assert.deepEqual((await codeOf(broken)).versions, []);
       await roomsLeft();
     });
 

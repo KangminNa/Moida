@@ -16,6 +16,9 @@ export class SubmitResultInput extends BaseRequest {
 
   /** 하네스 검사(result.checks)의 수 (검증 고리 V) */
   private static readonly CHECKS_MAX = 20;
+  /** 앱 QA 결과(result.qa)의 기능 수 · 크기 */
+  private static readonly QA_FEATURES_MAX = 30;
+  private static readonly QA_BYTES_MAX = 64 * 1024;
 
   static from(raw: unknown): SubmitResultInput {
     return BaseRequest.read(raw, (f) => {
@@ -31,6 +34,22 @@ export class SubmitResultInput extends BaseRequest {
           c.text('how', 80);
           c.boolean('retried');
         }
+      }
+      // 앱 QA 결과 (2026-11-29, 스토어 16장): 앱 관리 › QA가 읽으므로 모양 · 크기를 본다 (내용은 러너가 만든 그대로)
+      if (result.qa !== undefined) {
+        const qa = result.qa as { features?: unknown } | null;
+        if (qa === null || typeof qa !== 'object' || Array.isArray(qa))
+          f.reject('result.qa', 'QA 결과는 객체예요');
+        else if (
+          !Array.isArray(qa.features) ||
+          qa.features.length > SubmitResultInput.QA_FEATURES_MAX
+        )
+          f.reject(
+            'result.qa',
+            `QA 결과의 features는 ${SubmitResultInput.QA_FEATURES_MAX}개까지의 목록이에요`,
+          );
+        else if (JSON.stringify(qa).length > SubmitResultInput.QA_BYTES_MAX)
+          f.reject('result.qa', 'QA 결과는 64KB까지예요');
       }
       return new SubmitResultInput(
         f.uuid('task_id'),

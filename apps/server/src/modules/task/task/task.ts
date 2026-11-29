@@ -14,6 +14,7 @@ import type { Agent } from '../agent/agent';
 import { AiSigninRelayView, AiTestView } from '../ai/ai-login.view';
 import type { OutputRow, TaskEventRow, TaskNew, TaskRow, TaskRunNew } from '../task.tables';
 import { TASK_EVENT_KIND, type TaskWaitReason } from '../task.tables';
+import { AppCodeOrder } from './app-code-order';
 import { CodeScope } from './code-scope';
 import { DelegatedView } from './delegated.view';
 import { DelegationPolicy } from './delegation.policy';
@@ -446,7 +447,12 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
     else if (status === Task.DONE) this.finish(result, now);
     else if (status === Task.FAILED) this.fail(error ?? '러너가 실패로 끝냈어요', now, result);
     else throw new RuleViolation(`결과는 ${Task.DONE} · ${Task.FAILED} 중 하나예요`);
-    if (refusal === null && page && made) this.record(page.built(this.row, made));
+    if (refusal === null && page && made)
+      this.record(
+        page instanceof AppCodeOrder
+          ? page.built(this.row, made, status === Task.DONE ? (result.qa ?? null) : null)
+          : page.built(this.row, made),
+      );
   }
 
   /**

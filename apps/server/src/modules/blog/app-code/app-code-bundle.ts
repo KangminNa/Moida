@@ -14,6 +14,8 @@ export class AppCodeBundle {
   static readonly LEGACY_MANIFEST = 'cairn.json';
   /** 앱의 디자인 문서 (2026-11-25, 스킬 moida-make의 design-research.md): 일꾼이 읽고 고치는 파일이라 방문자에게 내보내지 않는다 */
   static readonly DESIGN = 'design.md';
+  /** 앱 QA의 기능 목록 폴더 (qa/features.json, 2026-11-29 스토어 16장): 방문자에게 내보내지 않는다 */
+  static readonly QA_FOLDER = 'qa/';
   /** 버전 하나의 크기 합 · HTML 파일 하나의 크기 */
   static readonly BYTES_MAX = 20 * 1024 * 1024;
   static readonly HTML_BYTES_MAX = 1024 * 1024;
@@ -78,10 +80,15 @@ export class AppCodeBundle {
 
   /**
    * 방문자에게 내보내지 않는 파일인가: 디자인 문서와 함수의 코드(functions/, 함수 칸만 받는다, docs/앱함수.md).
-   * 함수 코드에는 비밀값이 없지만(값은 콘솔에) 웹훅 검사 같은 서버 쪽 규칙을 방문자에게 보이지 않는다
+   * 함수 코드에는 비밀값이 없지만(값은 콘솔에) 웹훅 검사 같은 서버 쪽 규칙을 방문자에게 보이지 않는다.
+   * 앱 QA의 기능 목록(qa/features.json, 2026-11-29 스토어 16장)도 다음 사람이 고칠 때 쓰는 문서라 내보내지 않는다
    */
   static isPrivate(name: string): boolean {
-    return name === AppCodeBundle.DESIGN || name.startsWith(AppFunctionsSpec.FOLDER);
+    return (
+      name === AppCodeBundle.DESIGN ||
+      name.startsWith(AppFunctionsSpec.FOLDER) ||
+      name.startsWith(AppCodeBundle.QA_FOLDER)
+    );
   }
 
   /** 화면으로만 나가는 파일인가 (웹이 데이터 블록을 넣는다) */

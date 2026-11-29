@@ -3,6 +3,7 @@ import type { AgentUser, FolderEntry } from './agent-user';
 import type { AppCodeBase } from './app-code-base';
 import { AppCodeCheck, AppCodeEntry } from './app-code-check';
 import { AppManifestCheck } from './app-manifest-check';
+import { AppQa } from './app-qa';
 import { AppRulesCheck } from './app-rules-check';
 import { DesignCheck } from './design-check';
 import { DesignDocCheck } from './design-doc-check';
@@ -59,6 +60,8 @@ export class MakeStage implements SandboxStage {
   /** 고칠 앱의 지금 코드와 그 글 파일을 둔 폴더 (앱 코드 일만, 스토어 1-6) */
   private app: { code: AppCodeBase; dir: string } | null = null;
   private unreached = false;
+  /** 앱 QA의 마지막 결과 (result.qa, 2026-11-29) */
+  private qa: object | null = null;
 
   constructor(
     private readonly job: Job,
@@ -237,10 +240,16 @@ export class MakeStage implements SandboxStage {
     // 결과 화면 찍기 · 참고 화면과 비교 (2026-11-28): 앞 버전 위에 낸 파일을 얹은 묶음을 찍는다
     const base = this.app ? { app: this.app.code } : this.base ? { page: this.base.page } : null;
     const bundle = await ShotBundle.gather(this.agent, dir, files, base);
-    return [
-      ...checks,
-      ...(await new ResultShots(this.agent, this.room).checks(bundle, signal, note)),
-    ];
+    checks.push(...(await new ResultShots(this.agent, this.room).checks(bundle, signal, note)));
+    // 앱 QA (2026-11-29, docs/스토어.md 16장): 바뀐 파일 · 기능 목록 · 데이터 길 · 동작
+    // 묶음이 틀렸으면(읽지 못한 app.zip 등) 바뀐 파일 · 기능을 보지 않는다: 묶음 검사가 고칠 것을 말한다
+    if (this.app === null || checks.some((c) => !c.ok && c.name === AppCodeCheck.BUNDLE))
+      return checks;
+    const qa = new AppQa(this.agent, this.room);
+    const packed = files.some((f) => f.name === AppCodeCheck.PACKED);
+    checks.push(await qa.check(this.app.code, bundle, packed, signal, note));
+    this.qa = qa.report;
+    return checks;
   }
 
   /**
@@ -312,13 +321,19 @@ export class MakeStage implements SandboxStage {
     // 결과물을 모으기 전에: AI가 띄워 둔 변환기 · 서버가 파일을 쥐고 있지 않게
     await this.agent.killAll();
     // 앱 코드의 묶음 · 문법이 한 번 더 고친 뒤에도 틀리면 올리지 않는다 (틀린 템플릿이 버전이 되지 않게)
-    const broken = this.app === null ? null : AppCodeCheck.fatal(checks);
+    const broken =
+      this.app === null
+        ? null
+        : (AppCodeCheck.fatal(checks) ??
+          checks.find((c) => !c.ok && c.name === AppQa.NAME) ??
+          null);
+    const qa = this.qa === null ? {} : { qa: this.qa };
     if (broken) {
       const error = `앱 코드의 ${broken.name} 검사에 떨어져 새 버전을 만들지 않았어요 (${broken.how})`;
-      return RunEnding.submit(error, RunResult.failed(error, redactor));
+      return RunEnding.submit(error, RunResult.failed(error, redactor).with(qa));
     }
     const brief = summary.trim().slice(0, MakeStage.SUMMARY_MAX) || '(요약 없음)';
-    return RunEnding.submit('만들었어요', RunResult.done(brief, redactor));
+    return RunEnding.submit('만들었어요', RunResult.done(brief, redactor).with(qa));
   }
 
   async requestApproval(): Promise<RunEnding | null> {
