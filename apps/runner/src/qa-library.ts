@@ -1,6 +1,7 @@
 // 앱 QA의 moida.js (2026-11-29, docs/스토어.md 16장). 진짜 moida.js(웹 _blog/moida-client.ts)와 같은 이름 · 모양으로,
 // 서버 대신 QA 사이트(QaSite)의 /_qa/api/…를 부른다: 데이터는 러너 메모리의 QaStore가 서버와 같은 규칙으로 답하고,
-// 회원은 테스트 회원 A · B (기능의 as 순서로 바뀐다). moida.login()은 A로 들어온다. 지도 · 커뮤니티는 빈 답이다
+// 회원은 테스트 회원 A · B (기능의 as 순서로 바뀐다). moida.login()은 A로 들어온다. 지도 · 플러그인 · 커뮤니티는 빈 답이고,
+// 지도 · 플러그인을 부른 것은 QA 사이트에 남긴다 (QaOutside: "테스트용 응답으로 확인")
 export const QA_LIBRARY = `(() => {
   const API = '/_qa/api';
   const fail = (message, status, code) => Object.assign(new Error(message), { status, code });
@@ -60,6 +61,9 @@ export const QA_LIBRARY = `(() => {
     }
   })();
   const empty = async () => ({});
+  const stub = (kind, name) => {
+    call('POST', '/stub', { kind, name: String(name) }).catch(() => {});
+  };
   window.moida = {
     open: true,
     page,
@@ -83,14 +87,19 @@ export const QA_LIBRARY = `(() => {
       topic: async () => null,
       write: empty, edit: empty, remove: empty, comment: empty, removeComment: empty, report: empty,
     },
+    // 지도 · 플러그인은 테스트용 빈 답이다: 부른 것을 QA 사이트에 남겨 "배포 뒤 확인할 것"이 된다
     map: {
       provider: 'qa',
-      create: async () => ({ provider: 'qa', map: null, sdk: null, select: () => false, update: async () => 0, pinned: () => [] }),
-      search: async () => [],
-      geocode: async () => [],
-      reverse: async () => null,
+      create: async (_at, options) => {
+        stub('map', 'create');
+        let list = (options && options.places) || [];
+        return { provider: 'qa', map: null, sdk: null, select: () => false, update: async (p) => ((list = p || []), list.length), pinned: () => list.map((_, i) => i) };
+      },
+      search: async () => (stub('map', 'search'), []),
+      geocode: async () => (stub('map', 'geocode'), []),
+      reverse: async () => (stub('map', 'reverse'), null),
     },
-    plugin: () => async () => ({}),
+    plugin: (name) => async () => (stub('plugin', name), {}),
   };
 })();
 `;

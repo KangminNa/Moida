@@ -53,6 +53,33 @@ describe('ChatGate', () => {
     assert.deepEqual(failed, ['결과 화면: 찍지 못함', '앱 QA: 미검증 2개']);
   });
 
+  test('앱 QA의 배포 뒤 확인할 것: 떨어진 것이 아니라 QA 단계의 메모 · 대표 확인의 자리로 간다', () => {
+    const results = [
+      {
+        checks: [{ name: '앱 QA', ok: true, how: '기능 3/3 통과 · 배포 뒤 확인할 것 2개' }],
+        qa: {
+          afterDeploy: [
+            'api.example.com의 실제 응답 (QA는 테스트용 응답)',
+            '비밀값 API_KEY: 앱 관리 › 함수에서 넣은 실제 값 (QA는 테스트용 값)',
+          ],
+        },
+      },
+      { checks: [], qa: { afterDeploy: ['api.example.com의 실제 응답 (QA는 테스트용 응답)'] } },
+    ];
+    assert.deepEqual(ChatGate.qaOf(results), [], '배포 뒤 확인할 것은 1단계를 떨어뜨리지 않는다');
+    const after = ChatGate.afterDeployOf(results);
+    assert.equal(after.length, 2, '같은 것은 한 번');
+    const judged = ChatGate.judge({ ...base, afterDeploy: after });
+    assert.deepEqual(judged.stages[0], { stage: ChatGate.QA, ok: true, notes: after, score: null });
+    assert.match(ChatGate.acceptFields([], null, after).afterDeploy ?? '', /^- api\.example\.com/);
+    assert.equal(ChatGate.acceptFields([], null).afterDeploy, null);
+    assert.equal(
+      ChatGate.askedAdmin('배포 뒤 확인할 것: api.example.com의 실제 응답'),
+      null,
+      '목록으로 적는 것은 관리자에게 맡기는 말이 아니다',
+    );
+  });
+
   test('관리자에게 테스트를 맡기는 말을 찾는다 (실제 답) · 승인 안내는 아니다', () => {
     const real =
       '앱에서 삭제를 눌러 본 적은 없어서 실제로 지워지는지 확인하지 못했습니다. 새로고침해서 삭제해 보시고 알려 주세요';
