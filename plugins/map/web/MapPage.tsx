@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-// map의 콘솔 화면 (운영 › 지도, docs/지도.md MP-3): 장소 · 주소 찾기를 오늘 몇 번 불렀는지와 하루 한도.
+// map의 콘솔 화면 (일 › 지도, docs/지도.md MP-3): 장소 · 주소 찾기를 오늘 몇 번 불렀는지와 하루 한도.
 // 같은 질문 10분 안의 다시 묻기는 세지 않는다. 지도 회사 · 키는 설정 › 플러그인 › map.
 // 화면은 react와 이 폴더만 가져온다 (call · notify는 콘솔이 넘긴다).
 

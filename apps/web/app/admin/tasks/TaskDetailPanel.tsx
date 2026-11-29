@@ -6,6 +6,7 @@ import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { useLiveValue } from '../../_lib/use-live';
 import { BrowserShots } from '../../_task/BrowserShots';
+import { chatDraftHref } from '../../_task/chat-draft';
 import {
   bytes,
   CANCELLABLE,
@@ -169,8 +170,8 @@ export function TaskDetailPanel({ id }: { id: string }) {
             취소
           </button>
         )}
-        <Link className="ghost" href="/admin/tasks?ask=1">
-          후속 작업
+        <Link className="ghost" href={chatDraftHref(`"${t.title}" 작업에 이어서: `)}>
+          대화로 이어서 맡기기
         </Link>
       </div>
     </>
@@ -200,14 +201,6 @@ function Facts({ task }: { task: TaskDetail }) {
           '없음'
         )}
       </dd>
-      {task.goalChain.length > 0 && (
-        <>
-          <dt>목표</dt>
-          <dd>
-            <Link href="/admin/goals">{task.goalChain.map((g) => g.title).join(' › ')}</Link>
-          </dd>
-        </>
-      )}
       <Materials payload={task.payload} />
       <dt>시도</dt>
       <dd>

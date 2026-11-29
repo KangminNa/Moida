@@ -1,7 +1,7 @@
 // 서비스 워커: 팝업과 콘텐츠 스크립트의 요청을 받아 블로그(MCP)를 부른다. 토큰은 여기서만 쓴다.
 //   팝업(확장의 페이지)     status · inbox · connect · disconnect · sites · keep · ask
 //   콘텐츠 스크립트(웹 AI)  watch(기다릴 시간) · transcript(대화 하나)
-// 알람으로 1분마다 기다리는 결재 · 질문 수를 읽어 배지에 적는다.
+// 알람으로 1분마다 기다리는 결재 수를 읽어 배지에 적는다.
 import { Connection } from './connection.js';
 import { Conversations } from './conversations.js';
 import { Inbox } from './inbox.js';

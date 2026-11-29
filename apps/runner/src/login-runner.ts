@@ -1,4 +1,5 @@
 import { Backoff, pause } from './backoff';
+import type { BrowserDoorbell } from './browser-doorbell';
 import type { BrowserPages, BrowserTab } from './browser-page';
 import type { BrowserSlot } from './browser-slot';
 import { BrowserUnavailable } from './browser-tabs';
@@ -31,6 +32,8 @@ export class LoginRunner {
     private readonly pages: BrowserPages,
     private readonly slot: BrowserSlot,
     private readonly log: RunLog,
+    /** 탭 읽기가 꺼낼 것이 있다고 알려 줄 때 깨운다 (없으면 IDLE_MS마다 묻는다, 2026-11-28 정리 B14) */
+    private readonly doorbell: BrowserDoorbell | null = null,
   ) {}
 
   /** stop까지 돈다. 토큰이 거절되면 AccessDenied를 그대로 던진다 (러너가 다시 연결한다) */
@@ -41,7 +44,10 @@ export class LoginRunner {
         this.off = false;
         this.backoff.reset();
         if (login) await this.signIn(login, stop);
-        else await pause(LoginRunner.IDLE_MS, stop);
+        else
+          await (this.doorbell
+            ? this.doorbell.wait('logins', stop)
+            : pause(LoginRunner.IDLE_MS, stop));
       } catch (error) {
         if (stop.aborted) break;
         if (error instanceof AccessDenied) throw error;

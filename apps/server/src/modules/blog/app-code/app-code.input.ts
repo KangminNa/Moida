@@ -272,9 +272,9 @@ export class AppFileInput extends BaseRequest {
     );
   }
 
-  /** 웹이 템플릿으로 채우는 파일은 파일로 내보내지 않는다 (채우지 않은 템플릿이 그대로 보이지 않게) */
-  get isTemplate(): boolean {
-    return AppCodeBundle.isTemplate(this.name);
+  /** HTML은 파일로 내보내지 않는다 (데이터 블록 · <base>를 넣는 화면으로만) */
+  get isHtml(): boolean {
+    return AppCodeBundle.isHtml(this.name);
   }
 }
 
@@ -290,8 +290,8 @@ export class AppCodeBaseInput extends BaseRequest {
 }
 
 /**
- * 시작 코드로 (POST api/apps/:id/code/starter): { version, template? }. template이 없으면 앱 종류의 시작 코드,
- * 있으면 이름 있는 시작 화면 (2026-11-26, 지금은 intro: Moida 소개 페이지, 페이지 앱만). 이름은 AppStarterGateway.TEMPLATES 안에서만
+ * 시작 코드로 (POST api/apps/:id/code/starter): { version, template? }. template이 없으면 시작 코드(모든 앱에 하나),
+ * 있으면 이름 있는 시작 화면 (2026-11-26, 지금은 intro: Moida 소개 페이지). 이름은 AppStarterGateway.NAMED 안에서만
  */
 export class StarterCodeInput extends BaseRequest {
   private constructor(

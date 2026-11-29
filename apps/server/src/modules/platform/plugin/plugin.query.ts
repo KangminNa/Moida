@@ -127,6 +127,7 @@ export class PluginQuery extends BaseQuery {
         .filter((a) => a.plugin === m.name)
         .map((a) => new PluginActionView(a.name, a.action.label)),
       { does: m.guideDoes, setup: m.guideSetup },
+      m.client || m.app ? { provides: m.client?.provides ?? [], app: m.app } : null,
     );
   }
 }

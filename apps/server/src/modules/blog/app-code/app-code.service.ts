@@ -12,7 +12,6 @@ import {
   RuleViolation,
   type Sql,
   SystemActor,
-  type VersionInput,
   type VersionTarget,
   ZipLimits,
   ZipReader,
@@ -31,6 +30,7 @@ import { AppCodeQuery } from './app-code.query';
 import { AppCodeRepository } from './app-code.repository';
 import { AppCodeBundle } from './app-code-bundle';
 import type { AppCodeFiles } from './app-code-files';
+import { AppCodeRulesPolicy } from './app-code-rules.policy';
 import type { AppManifest } from './app-manifest';
 
 // 앱 코드 쓰기 (스토어 1-6): 새 버전 쌓기(AI 작업의 결과 · zip 올리기 · 시작 코드로)와 보이는 버전 옮기기.
@@ -40,6 +40,8 @@ import type { AppManifest } from './app-manifest';
 export class AppCodeService extends EntityService<AppCode> {
   /** AI 작업의 결과물에서 묶음 전체로 읽는 zip의 이름 (폴더가 있는 빌드 결과) */
   static readonly BUILD_ZIP = 'app.zip';
+  /** 앱 코드 규칙이 글로 읽는 파일 (app-check.cjs의 TEXT와 같다) */
+  private static readonly TEXT = /\.(html?|css|m?js|json|md)$/i;
   /** zip에서 건너뛰는 이름: 운영체제가 몰래 넣는 파일 */
   private static readonly JUNK = /(^|\/)(__MACOSX\/|\.DS_Store$|Thumbs\.db$|desktop\.ini$)/i;
 
@@ -73,8 +75,8 @@ export class AppCodeService extends EntityService<AppCode> {
       // AI가 내용을 받지 못한 앞 버전의 파일(그림 · 큰 파일)은 zip에 없어도 남긴다. 없으면 가장 새 버전 위에 이번 파일을 얹는다
       const zipped = await this.zippedOf(req.files);
       bundle = zipped
-        ? await this.unzipped(zipped, app.kind, AppCodeService.keptOf(base))
-        : await this.fitting(AppCodeBundle.files(base.files.overlay(req.files)), base, app.kind);
+        ? await this.unzipped(zipped, AppCodeService.keptOf(base))
+        : await this.fitting(AppCodeBundle.files(base.files.overlay(req.files)), base);
       bundle.manifest.assertExtends(before);
     } catch (error) {
       if (!(error instanceof RuleViolation)) throw error;
@@ -99,7 +101,7 @@ export class AppCodeService extends EntityService<AppCode> {
     actor.assertOwner();
     const app = await this.code.appOf(actor, actor.requireSpace(), req.id);
     if (app === null) throw new NotFound('앱을 찾을 수 없어요');
-    const bundle = await this.unzipped(req.zip, app.kind);
+    const bundle = await this.unzipped(req.zip);
     const latest = await this.code.filesOf(actor, app, app.code_versions);
     bundle.manifest.assertExtends(await this.code.manifestOf(actor, latest));
     return this.add(actor, req, bundle, 'upload', req.note);
@@ -119,7 +121,7 @@ export class AppCodeService extends EntityService<AppCode> {
     const system = new SystemActor();
     const app = await this.code.appOf(system, ticket.spaceId, ticket.appId);
     if (app === null) throw new NotFound('앱을 찾을 수 없어요');
-    const bundle = await this.unzipped(req.zip, app.kind);
+    const bundle = await this.unzipped(req.zip);
     const latest = await this.code.filesOf(system, app, app.code_versions);
     bundle.manifest.assertExtends(await this.code.manifestOf(system, latest));
     return this.transaction(async (tx) => {
@@ -135,13 +137,9 @@ export class AppCodeService extends EntityService<AppCode> {
 
   /**
    * zip 하나를 묶음으로: 규칙에 맞는 묶음만 파일로 쓴다 (트랜잭션 밖에서, 파일이 먼저고 행이 나중이다).
-   * kind를 주면 그 종류의 앱에 둘 수 있는지도 파일을 쓰기 전에 본다. kept: zip에 없으면 그대로 남길 앞 버전의 파일
+   * 선언서의 규칙(assertFits)도 파일을 쓰기 전에 본다. kept: zip에 없으면 그대로 남길 앞 버전의 파일
    */
-  private async unzipped(
-    zip: Buffer,
-    kind?: string,
-    kept: readonly PageFileEntry[] = [],
-  ): Promise<AppCodeBundle> {
+  private async unzipped(zip: Buffer, kept: readonly PageFileEntry[] = []): Promise<AppCodeBundle> {
     const files = AppCodeService.unzip(zip);
     const listed = AppCodeBundle.files([
       ...kept.filter((f) => !files.has(f.name)),
@@ -149,7 +147,18 @@ export class AppCodeService extends EntityService<AppCode> {
     ]);
     const manifest = files.get(AppCodeBundle.manifestName((n) => files.has(n)));
     const bundle = AppCodeBundle.of(listed, manifest ? manifest.toString('utf8') : null);
-    if (kind !== undefined) bundle.assertFits(kind);
+    bundle.assertFits();
+    // 앱 코드 규칙 (스토어 15장): 올린 묶음 전체를 본다. 남긴 앞 버전의 파일은 이름 · 크기만
+    AppCodeRulesPolicy.assertFits([
+      ...kept
+        .filter((f) => !files.has(f.name))
+        .map((f) => ({ name: f.name, size: f.sizeBytes, text: null })),
+      ...[...files].map(([name, data]) => ({
+        name,
+        size: data.length,
+        text: AppCodeService.TEXT.test(name) ? data.toString('utf8') : null,
+      })),
+    ]);
     for (const [name, data] of files) await this.blobs.save(data, PageFiles.typeOf(name));
     return bundle;
   }
@@ -171,8 +180,8 @@ export class AppCodeService extends EntityService<AppCode> {
   }
 
   /**
-   * 종류의 시작 코드를 새 버전으로 (처음으로 되돌리기, 기록은 남는다). template이면 그 이름의 시작 화면으로
-   * (2026-11-26, 페이지 앱의 intro: Moida 소개 페이지). 관리자만
+   * 시작 코드를 새 버전으로 (처음으로 되돌리기, 기록은 남는다). template이면 그 이름의 시작 화면으로
+   * (2026-11-26, intro: Moida 소개 페이지). 관리자만
    */
   async starter(actor: Actor, req: StarterCodeInput): Promise<AppCode> {
     actor.assertOwner();
@@ -201,7 +210,12 @@ export class AppCodeService extends EntityService<AppCode> {
     const spaceId = actor.requireSpace();
     const app = await this.code.appOf(actor, spaceId, appId);
     if (app === null || seq < 1 || seq > app.code_versions) return;
-    const manifest = await this.manifestAt(actor, app, seq);
+    // 템플릿 앱 시절의 버전은 공개하지 않는다 (승인은 이미 끝났다: 던지면 일꾼이 되풀이한다)
+    const manifest = await this.manifestAt(actor, app, seq).catch((error: unknown) => {
+      if (error instanceof RuleViolation) return null;
+      throw error;
+    });
+    if (manifest === null) return;
     await this.transaction(async (tx) => {
       const codes = this.store(tx);
       const code = await codes.lockOrNull(spaceId, appId);
@@ -220,9 +234,16 @@ export class AppCodeService extends EntityService<AppCode> {
     return this.changeAsOwner(actor, req, (code) => code.show(req.seq, new Date(), manifest));
   }
 
-  /** 버전 하나의 선언서 (보이게 할 때 앱 줄에 함께 둔다). 없는 버전이면 NotFound */
+  /**
+   * 버전 하나의 선언서 (보이게 할 때 앱 줄에 함께 둔다). 없는 버전이면 NotFound,
+   * 템플릿 앱 시절의 템플릿 버전이면 422 (2026-11-28: 더 그려지지 않는다)
+   */
   private async manifestAt(actor: Actor, app: Readonly<AppRow>, seq: number): Promise<AppManifest> {
-    return this.code.manifestOf(actor, await this.code.filesOf(actor, app, seq));
+    const code = await this.code.filesOf(actor, app, seq);
+    const converted = await this.code.convertedSeq(actor, app.id);
+    if (converted !== null && seq < converted && (await this.code.templatedOf(actor, code)))
+      throw new RuleViolation('템플릿 앱 시절의 버전이라 공개할 수 없어요');
+    return this.code.manifestOf(actor, code);
   }
 
   private add(
@@ -237,14 +258,10 @@ export class AppCodeService extends EntityService<AppCode> {
     );
   }
 
-  /** bundleOf + 그 종류의 앱에 둘 수 있는지 (맞지 않으면 RuleViolation, 묶음을 돌려주지 않는다) */
-  private async fitting(
-    files: PageFiles,
-    base: AppCodeFiles,
-    kind: string,
-  ): Promise<AppCodeBundle> {
+  /** bundleOf + 선언서의 규칙 (맞지 않으면 RuleViolation, 묶음을 돌려주지 않는다) */
+  private async fitting(files: PageFiles, base: AppCodeFiles): Promise<AppCodeBundle> {
     const bundle = await this.bundleOf(files, base);
-    bundle.assertFits(kind);
+    bundle.assertFits();
     return bundle;
   }
 

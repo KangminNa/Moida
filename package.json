@@ -32,7 +32,6 @@
     "restore": "docker compose exec -T server moida-admin restore",
     "events": "docker compose exec -T server moida-admin events",
     "moida": "pnpm --silent --filter @moida/cli moida",
-    "cairn": "pnpm --silent --filter @moida/cli moida",
     "runner": "pnpm --silent --filter @moida/runner",
     "secret:new": "node -e \"console.log(require('node:crypto').randomBytes(32).toString('base64'))\"",
     "secret:rotate": "docker compose exec -T server moida-admin secret rotate",

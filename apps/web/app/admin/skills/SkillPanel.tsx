@@ -5,9 +5,8 @@ import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { useLiveValue } from '../../_lib/use-live';
 import type { SkillDetail, SkillList, SkillSaved } from '../../_task/types';
-import { RoleGrowth } from './RoleGrowth';
 import { SkillDrafts } from './SkillDrafts';
-import { RoleScores, SkillScores } from './SkillScores';
+import { SkillScores } from './SkillScores';
 
 const CONFLICT = '이미 바뀐 스킬이에요. 최신 내용을 다시 읽었어요';
 
@@ -26,7 +25,10 @@ export function SkillPanel({ role }: { role: string | null }) {
     [],
   );
   const [open, setOpen] = useState<string | null>(null);
-  const list = skills.data?.skills ?? null;
+  const all = skills.data?.skills ?? null;
+  // ?role=: 그 역할을 키우는 스킬만 (역할을 정하지 않은 스킬은 모든 역할의 것)
+  const list =
+    all && role ? all.filter((s) => s.roles.length === 0 || s.roles.includes(role)) : all;
   const error = skills.error;
 
   return (
@@ -39,7 +41,11 @@ export function SkillPanel({ role }: { role: string | null }) {
         역할의 스킬을 점수순으로 골라 쓰고, 새 스킬을 제안해요. 권한 · 승인 · 격리는 스킬로 바뀌지
         않아요.
       </p>
-      {role && <RoleGrowth role={role} />}
+      {role && (
+        <p className="note">
+          {role} 역할의 스킬만 · <a href="/admin/skills">모든 스킬</a>
+        </p>
+      )}
       <SkillDrafts onChanged={skills.reload} />
       {error && <p className="error">{error}</p>}
       {list === null
@@ -70,7 +76,9 @@ export function SkillPanel({ role }: { role: string | null }) {
                   저장소 버전이 바뀌었어요 (배포). 비교해서 필요한 것을 옮겨 주세요
                 </p>
               )}
-              {open === skill.name && <SkillEditor name={skill.name} onChanged={skills.reload} />}
+              {open === skill.name && (
+                <SkillEditor name={skill.name} role={role} onChanged={skills.reload} />
+              )}
             </section>
           ))}
     </>
@@ -78,7 +86,15 @@ export function SkillPanel({ role }: { role: string | null }) {
 }
 
 /** 스킬 하나: 지금 판 고치기, 저장소 판 보기, 판 목록과 되돌리기 */
-function SkillEditor({ name, onChanged }: { name: string; onChanged: () => Promise<void> }) {
+function SkillEditor({
+  name,
+  role,
+  onChanged,
+}: {
+  name: string;
+  role: string | null;
+  onChanged: () => Promise<void>;
+}) {
   const id = useId();
   const read = useLiveValue(
     `runner-skill:${name}`,
@@ -235,8 +251,13 @@ function SkillEditor({ name, onChanged }: { name: string; onChanged: () => Promi
           </li>
         ))}
       </ol>
-      <SkillScores scores={detail.scores} days={detail.scoreDays} min={detail.scoreMinFinished} />
-      <RoleScores scores={detail.roleScores} min={detail.scoreMinFinished} />
+      <SkillScores
+        scores={detail.scores}
+        roleScores={detail.roleScores}
+        days={detail.scoreDays}
+        min={detail.scoreMinFinished}
+        role={role}
+      />
       <button
         type="button"
         className="ghost"

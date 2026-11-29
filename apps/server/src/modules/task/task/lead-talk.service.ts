@@ -18,7 +18,7 @@ export class LeadTalkService extends BaseService {
   }
 
   /**
-   * 일꾼이 묻는다: 맡긴 일 · 살아 있는 임대 · 이 에이전트의 일만 (ask_help와 같은 조건, Task.askHelp가 본다). 그 일은 답을
+   * 일꾼이 묻는다: 맡긴 일 · 살아 있는 임대 · 이 에이전트의 일만 (Task.noteAsk가 본다). 그 일은 답을
    * 기다리고(waiting lead) 대표가 하위 작업을 기다리는 중이면 먼저 깨운다 (SubtaskWait.QUESTION)
    */
   async ask(actor: Actor, req: AskLeadInput): Promise<LeadAskedView> {
@@ -29,7 +29,7 @@ export class LeadTalkService extends BaseService {
       const parentId = await tasks.parentOf(taskId);
       const parent = parentId === null ? null : await tasks.lockById(parentId);
       const task = await tasks.lock(spaceId, taskId);
-      task.askHelp(agentId, LeadTalk.askLine(req.question), now);
+      task.noteAsk(agentId, LeadTalk.askLine(req.question), now);
       task.declare((p) => LeadTalk.asked(p, req.question));
       task.waitFor(now, LeadTalk.WAIT);
       await tasks.save(task);

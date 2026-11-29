@@ -11,7 +11,6 @@ import type { ExternalTool } from '../../_task/types';
 /** 고를 수 있는 승인 동작: 승인 뒤 실행하는 모듈이 있는 것만. 없으면 작업이 끝나지 않는다. 한도 변경은 서버만 올린다 */
 const ACTIONS = [PUBLISH_POST, PUBLISH_SITE, LOGIN_SITE, MERGE_PULL, PLUG_TOOL];
 /** 새 일꾼의 처음 승인 동작: 모든 일꾼이 브라우저를 써서 러너가 이 일꾼의 이름으로 클릭 · 로그인 승인을 올린다 */
-export const BROWSE_ACTIONS: readonly string[] = [PUBLISH_SITE, LOGIN_SITE];
 
 /** 승인 동작 · 커넥터 칸의 값 */
 export type Access = {

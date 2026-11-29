@@ -18,7 +18,6 @@ import {
   SetDeliverTool,
 } from './chat/chat-update.tool';
 import { ProposeToolTool } from './external-tool/external-tool.tool';
-import { ReportRoundTool } from './goal-run/goal-run.tool';
 import { InboxTool } from './inbox/inbox.tool';
 import {
   BeginDownloadTool,
@@ -29,7 +28,7 @@ import {
 import { GetSettingsTool, ProposeSettingTool } from './setting-change/setting-change.tool';
 import { ProposeSkillTool } from './skill-draft/skill-draft.tool';
 import { UseSkillTool } from './skill-use/skill-use.tool';
-import { AskHelpTool, DelegateTaskTool, SetPlanTool, WaitSubtasksTool } from './task/delegate.tool';
+import { DelegateTaskTool, SetPlanTool, WaitSubtasksTool } from './task/delegate.tool';
 import { AskLeadTool, ReplyWorkerTool } from './task/lead-talk.tool';
 import {
   NextJobsTool,
@@ -53,7 +52,6 @@ export class TaskTools {
     RequestApprovalTool,
     DelegateTaskTool,
     WaitSubtasksTool,
-    AskHelpTool,
     AskLeadTool,
     ReplyWorkerTool,
     SetPlanTool,
@@ -65,7 +63,6 @@ export class TaskTools {
     ListOutputsTool,
     GetOutputTool,
     ReadUrlTool,
-    ReportRoundTool,
     AskAgentTool,
     InboxTool,
     AgentUpdatesTool,
@@ -97,7 +94,6 @@ export class TaskTools {
     requestApproval: RequestApprovalTool,
     delegateTask: DelegateTaskTool,
     waitSubtasks: WaitSubtasksTool,
-    askHelp: AskHelpTool,
     askLead: AskLeadTool,
     replyWorker: ReplyWorkerTool,
     setPlan: SetPlanTool,
@@ -109,7 +105,6 @@ export class TaskTools {
     listOutputs: ListOutputsTool,
     getOutput: GetOutputTool,
     readUrl: ReadUrlTool,
-    reportRound: ReportRoundTool,
     askAgent: AskAgentTool,
     inbox: InboxTool,
     agentUpdates: AgentUpdatesTool,
@@ -137,7 +132,6 @@ export class TaskTools {
       requestApproval,
       delegateTask,
       waitSubtasks,
-      askHelp,
       askLead,
       replyWorker,
       setPlan,
@@ -149,7 +143,6 @@ export class TaskTools {
       listOutputs,
       getOutput,
       readUrl,
-      reportRound,
       askAgent,
       inbox,
       agentUpdates,

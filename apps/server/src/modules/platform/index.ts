@@ -10,6 +10,7 @@ export {
   AgentActor,
   ApprovedActor,
   DeviceActor,
+  FunctionActor,
   MemberActor,
   OwnerActor,
   SettingActor,

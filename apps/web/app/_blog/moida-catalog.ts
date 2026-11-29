@@ -74,12 +74,28 @@ export const LIBRARY: readonly LibraryEntry[] = [
     types: 'readonly community: MoidaCommunity;',
   },
   {
+    name: 'moida.fn',
+    group: 'moida',
+    plugin: null,
+    use: "const total = await moida.fn('pay', { orderId })",
+    does: '앱 함수 부르기 (moida.json의 functions, docs/앱함수.md): 함수 칸에서 돈 결과(output)를 돌려준다. 실패하면 Error (code: error · timeout · oom · refused). call 규칙(visitor · member · admin)보다 낮으면 404',
+    types: 'fn<T = unknown>(name: string, input?: unknown): Promise<T>;',
+  },
+  {
     name: 'moida.map',
     group: 'moida',
     plugin: 'map',
     use: "const map = await moida.map.create('#map', { places, cluster: true, onSelect })",
     does: '지도 그리기 → { select(i), update(places), pinned() }. 찾기 search · geocode · reverse. 플러그인 map이 꺼져 있어도 OpenStreetMap으로 그린다',
     types: 'readonly map: MoidaMap;',
+  },
+  {
+    name: 'moida.mail',
+    group: 'moida',
+    plugin: 'email',
+    use: 'await moida.mail.subscribe(form.email.value) // 확인 메일을 보냈어요',
+    does: '앱 소식 메일 구독 (모듈 mail): 확인 메일의 링크를 눌러야 구독된다. 보내기는 관리자가 콘솔에서 한다',
+    types: 'readonly mail: { subscribe(address: string): Promise<unknown> };',
   },
   {
     name: '<moida-place-list>',

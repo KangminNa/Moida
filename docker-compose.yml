@@ -63,6 +63,8 @@ services:
     networks:
       default:
         aliases: [moida-server]
+      fn-internal:
+        aliases: [moida-server]   # 앱 함수(함수 칸의 Deno)가 moida.*로 서버에 닿는 길 (docs/앱함수.md)
     command: ["pnpm", "--filter", "@moida/server", "dev"]
     env_file:
       - path: .env          # 서버 키(MOIDA_SECRET_KEY) 등 인프라 설정. 플러그인 설정은 DB에
@@ -72,6 +74,7 @@ services:
       PORT: 4000
       MOIDA_WEB_URL: ${MOIDA_WEB_URL:-${CAIRN_WEB_URL:-http://localhost:${WEB_PORT:-3000}}}   # 사람이 여는 웹 주소 (설치 코드 안내에 씀)
       MOIDA_APPS_URL: ${MOIDA_APPS_URL:-${CAIRN_APPS_URL:-}}   # 공통 앱 도메인 (비우면 앱은 기본 도메인의 /<앱>, 격리). .env.example
+      MOIDA_FUNCTIONS_URL: ${MOIDA_FUNCTIONS_URL:-http://functions:4100}   # 앱 함수 칸 (docs/앱함수.md). 서버 · 일꾼이 호출을 맡긴다
       MOIDA_BLOBS_DIR: /data/blobs   # 올린 사진. 파일 이름은 내용의 sha256
       MOIDA_OUTPUTS_MAX_GB: ${MOIDA_OUTPUTS_MAX_GB:-${CAIRN_OUTPUTS_MAX_GB:-80}}   # 결과물을 모두 더한 한도
       MOIDA_DISK_RESERVE_GB: ${MOIDA_DISK_RESERVE_GB:-${CAIRN_DISK_RESERVE_GB:-5}}  # 디스크에 늘 남길 몫 (개발 컴퓨터는 작게)
@@ -102,6 +105,7 @@ services:
     image: moida-app:${MOIDA_IMAGE_TAG:-${CAIRN_IMAGE_TAG:-dev}}          # 일꾼: 이벤트 넘기기와 플러그인 반복 작업. 하나만 띄운다
     pull_policy: never
     command: ["pnpm", "--filter", "@moida/server", "worker"]
+    networks: [default, fn-internal]   # 스케줄 · 이벤트의 앱 함수 호출을 함수 칸에 맡긴다
     env_file:
       - path: .env
         required: false
@@ -110,6 +114,7 @@ services:
       MOIDA_SECRET_KEY: ${MOIDA_SECRET_KEY:-${CAIRN_SECRET_KEY:-}}
       MOIDA_WEB_URL: ${MOIDA_WEB_URL:-${CAIRN_WEB_URL:-http://localhost:${WEB_PORT:-3000}}}   # 브라우저 푸시의 연락처 (https일 때)
       MOIDA_APPS_URL: ${MOIDA_APPS_URL:-${CAIRN_APPS_URL:-}}   # 공통 앱 도메인 (비우면 앱은 기본 도메인의 /<앱>, 격리). .env.example
+      MOIDA_FUNCTIONS_URL: ${MOIDA_FUNCTIONS_URL:-http://functions:4100}   # 앱 함수 칸 (docs/앱함수.md). 서버 · 일꾼이 호출을 맡긴다
       MOIDA_BLOBS_DIR: /data/blobs   # 서버와 같은 파일 저장소: 이벤트를 받는 쪽이 파일을 읽고 쓴다 (앱 코드 버전 · 페이지 · 안 쓰는 파일 지우기)
     volumes:
       - ./apps/server/src:/repo/apps/server/src
@@ -175,6 +180,57 @@ services:
     depends_on:
       server:
         condition: service_started
+
+  # 앱 함수 칸 (docs/앱함수.md, 원칙 11): 앱의 서버 코드(functions/)를 호출마다 Deno 프로세스 하나로 돌린다.
+  # 바깥으로 나가는 길이 없는 내부망(fn-internal)에만 있다: 서버(moida-server)와 나가는 프록시(fn-egress)만 보인다.
+  # 바깥에는 fn-egress를 거쳐 그 앱이 moida.json의 outbound에 적은 호스트로만. DB · 웹 · 러너는 이 망에 없다.
+  functions:
+    build:
+      context: .
+      target: functions
+    image: moida-functions:${MOIDA_IMAGE_TAG:-${CAIRN_IMAGE_TAG:-dev}}
+    restart: unless-stopped
+    init: true                # 감독이 놓친 손자 프로세스를 거둔다
+    read_only: true
+    tmpfs:
+      - /tmp:size=256m,mode=1777   # 코드 자리 · Deno가 바꾼 TS (다시 뜨면 비고 처음 호출 때 다시 받는다)
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 1g             # 호출마다 V8 힙 128MB, 동시에 4개 (FN_CONCURRENCY)
+    cpus: 2
+    pids_limit: 256
+    # runtime: runsc          # gVisor가 깔린 서버면 커널까지 한 겹 더 막는다 (docs/앱함수.md 5장)
+    networks: [fn-internal]
+    environment:
+      FN_SERVER_URL: http://moida-server:4000
+      FN_PROXY_URL: http://fn-egress:3128
+    depends_on:
+      server:
+        condition: service_started
+
+  # 앱 함수의 나가는 프록시: 코드 러너 칸의 egress와 같은 이미지, 규칙만 다르다 (EGRESS_MODE=app: 호출 토큰을 서버에 물어 그 앱의 outbound로만)
+  fn-egress:
+    build:
+      context: .
+      target: egress
+    image: moida-egress:${MOIDA_IMAGE_TAG:-${CAIRN_IMAGE_TAG:-dev}}
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 64
+    networks: [default, fn-internal]   # 두 망에 붙는 유일한 문
+    environment:
+      EGRESS_MODE: app
+      EGRESS_CHECK_URL: http://moida-server:4000/api/fn/egress
+    depends_on:
+      server:
+        condition: service_started
+
+networks:
+  fn-internal:
+    internal: true   # 바깥으로 나가는 길이 없는 망 (앱 함수 칸)
 
 volumes:
   db-data:

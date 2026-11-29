@@ -2,7 +2,6 @@ import { join } from 'node:path';
 import type { AgentUser, FolderEntry } from './agent-user';
 import type { AppCodeBase } from './app-code-base';
 import { AppCodeCheck } from './app-code-check';
-import { AppManifestCheck } from './app-manifest-check';
 import { DesignDocCheck } from './design-doc-check';
 import type { PageBase } from './page-base';
 import { ZipIndex } from './zip-index';
@@ -58,20 +57,6 @@ export class ShotBundle {
     const screens = names.some((n) => ShotBundle.SCREEN.test(n));
     const app = base !== null && 'app' in base;
     const has = (name: string) => files.has(name) || known.has(name);
-    if (app) {
-      const manifest = AppManifestCheck.pick(
-        [...files].map(([name, body]) => ({ name, text: body.toString('utf8') })),
-      );
-      if (!AppManifestCheck.isStatic(manifest?.text ?? null))
-        return new ShotBundle(
-          files,
-          known,
-          null,
-          '템플릿으로 그리는 앱은 서버가 데이터를 채워야 그려져 찍지 않았어요',
-          screens,
-          app,
-        );
-    }
     if (base !== null)
       return has(ShotBundle.ENTRY)
         ? new ShotBundle(files, known, ShotBundle.ENTRY, null, screens, app)

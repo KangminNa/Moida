@@ -33,11 +33,6 @@ import type {
   ExternalToolListView,
   OAuthStartView,
 } from '../../../server/src/modules/task/external-tool/external-tool.view';
-import type { GoalListView, GoalView } from '../../../server/src/modules/task/goal/goal.view';
-import type {
-  GoalRunDetailView,
-  GoalRunListView,
-} from '../../../server/src/modules/task/goal-run/goal-run.view';
 import type {
   OutputPageView,
   OutputSavedView,
@@ -59,7 +54,6 @@ import type {
 import type {
   SkillDetailView,
   SkillListView,
-  SkillRoleView,
   SkillSavedView,
 } from '../../../server/src/modules/task/skill/skill.view';
 import type {
@@ -93,19 +87,12 @@ export type OutputUsage = OutputPage['usage'];
 export type OutputSaved = ReturnType<OutputSavedView['toJSON']>;
 export type OutputShare = ReturnType<OutputShareView['toJSON']>;
 export type OutputShareList = ReturnType<OutputShareListView['toJSON']>;
-export type Goal = ReturnType<GoalView['toJSON']>;
-export type GoalList = ReturnType<GoalListView['toJSON']>;
 export type RuleList = ReturnType<RuleListView['toJSON']>;
 export type Rule = RuleList['rules'][number];
-export type GoalRunList = ReturnType<GoalRunListView['toJSON']>;
-export type GoalRun = GoalRunList['runs'][number];
-export type GoalRunDetail = ReturnType<GoalRunDetailView['toJSON']>;
-export type GoalRound = GoalRunDetail['rounds'][number];
 export type SkillList = ReturnType<SkillListView['toJSON']>;
 export type SkillDetail = ReturnType<SkillDetailView['toJSON']>;
 export type SkillSaved = ReturnType<SkillSavedView['toJSON']>;
 /** 역할마다 스킬을 키운다 (2026-11-28): 역할의 스킬과 버전마다 점수 · 일꾼이 제안한 스킬 */
-export type SkillRole = ReturnType<SkillRoleView['toJSON']>;
 export type SkillDraftList = ReturnType<SkillDraftListView['toJSON']>;
 export type SkillDraft = SkillDraftList['drafts'][number];
 export type SkillDraftDecided = ReturnType<SkillDraftDecidedView['toJSON']>;

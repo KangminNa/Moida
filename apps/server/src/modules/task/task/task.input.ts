@@ -11,7 +11,7 @@ const VERSION_MAX = 2_147_483_647;
 const PRIORITY_MAX = 1000;
 
 /**
- * 작업 하나를 만드는 입력. 콘솔(POST /api/tasks)은 requestId · instruction · agentId? · goalId?를 보내고,
+ * 작업 하나를 만드는 입력. 콘솔(POST /api/tasks)은 requestId · instruction · agentId?를 보내고,
  * 만들기(kind: make)는 재료 materials { outputIds, wikiIds }를 더한다 (payload.make가 된다).
  * 일 요청 이벤트(task.task.requested)는 종류, 제목, 대상까지 적는다.
  * 만들 때만 받는 칸이라 하나씩 읽는다 (제목은 지시에서 정하고, 빠지면 기본값이 들어간다).
@@ -22,7 +22,6 @@ export class CreateTaskInput extends BaseRequest {
 
   private constructor(
     readonly requestId: string,
-    /** goal_id: 이 작업이 향하는 목표 (진행 중이어야 한다) */
     readonly fields: Omit<TaskNew, 'id' | 'space_id'>,
   ) {
     super();
@@ -41,7 +40,6 @@ export class CreateTaskInput extends BaseRequest {
         target_id: CreateTaskInput.optionalUuid(f, raw, 'targetId'),
         base_version: f.optionalInteger('baseVersion', 0, VERSION_MAX),
         priority: f.optionalInteger('priority', -PRIORITY_MAX, PRIORITY_MAX) ?? 0,
-        goal_id: CreateTaskInput.optionalUuid(f, raw, 'goalId'),
       });
     });
   }
@@ -94,12 +92,10 @@ export class CreateTaskInput extends BaseRequest {
   }
 }
 
-/** GET /api/tasks: ?status= · ?goalId= · ?cursor= */
+/** GET /api/tasks: ?status= · ?cursor= */
 export class ListTasksInput extends BaseRequest {
   private constructor(
     readonly status: string | null,
-    /** 이 목표에 이어진 작업만 */
-    readonly goalId: string | null,
     /** 앞 응답의 next */
     readonly cursor: string | null,
     /** 작업 기록의 휴지통만 (2026-11-23) */
@@ -115,7 +111,6 @@ export class ListTasksInput extends BaseRequest {
       (f) =>
         new ListTasksInput(
           f.optionalText('status', 20),
-          query.goalId ? f.uuid('goalId') : null,
           query.cursor ? f.uuid('cursor') : null,
           query.trash === '1',
         ),

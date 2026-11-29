@@ -12,7 +12,6 @@ import {
 } from '../../platform';
 import type { Agent } from '../agent/agent';
 import { AiSigninRelayView, AiTestView } from '../ai/ai-login.view';
-import type { Goal } from '../goal/goal';
 import type { OutputRow, TaskEventRow, TaskNew, TaskRow, TaskRunNew } from '../task.tables';
 import { TASK_EVENT_KIND, type TaskWaitReason } from '../task.tables';
 import { CodeScope } from './code-scope';
@@ -173,10 +172,6 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   }
 
   /** 이 작업이 향하는 목표. 만들 때 정하고 바꾸지 않는다 */
-  get goalId(): string | null {
-    return this.row.goal_id;
-  }
-
   get requestId(): string | null {
     return this.row.request_id;
   }
@@ -401,11 +396,11 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   }
 
   /**
-   * 팀원이 나눌 부분을 적어 팀장에게 도움을 청한다 (2026-11-20, SubtaskWait.assertHelpable): 맡긴 일 · 살아 있는 임대 ·
-   * 이 에이전트의 일만. 요청은 실행 기록 한 줄로 남아 깨어난 팀장의 진행 기록(subtask_results[].progress)에 보인다
+   * 일꾼이 맡긴 쪽에 묻는다 (ask_lead, SubtaskWait.assertAskable): 맡긴 일 · 살아 있는 임대 · 이 에이전트의 일만.
+   * 질문은 실행 기록 한 줄로도 남는다
    */
-  askHelp(agentId: string, line: string, now: Date): void {
-    SubtaskWait.assertHelpable(this.row, agentId, this.leaseAlive(now));
+  noteAsk(agentId: string, line: string, now: Date): void {
+    SubtaskWait.assertAskable(this.row, agentId, this.leaseAlive(now));
     this.log(Task.LOG_WRITE, line, 0, now);
   }
 
@@ -561,12 +556,11 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
 
   /**
    * 빌려 준 일 하나. 맡은 에이전트의 작업 토큰을 여기서 만든다.
-   * 목표 사슬(goals), 바로 아래 팀(roster: 팀원 정보, D1), 깨어난 일이면 하위 작업(children)의 결과를 함께 싣는다
+   * 바로 아래 팀(roster: 팀원 정보, D1), 깨어난 일이면 하위 작업(children)의 결과를 함께 싣는다
    */
   jobView(
     agent: Agent | null,
     box: SecretBox,
-    goals: readonly Goal[],
     roster: TeamRoster,
     children: readonly Task[],
     skill: JobSkillView | null = null,
@@ -578,7 +572,6 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
       this.revisionNote,
       agent,
       runToken,
-      goals.map((g) => g.title),
       roster.members(DelegationPolicy.mayDelegate(this.row) ? agent : null),
       children.map((c) => c.resultView(roster.nameOf(c.row.agent_id))),
       DelegationPolicy.roundsLeft(this.row),

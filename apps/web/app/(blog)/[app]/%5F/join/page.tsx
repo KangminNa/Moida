@@ -26,7 +26,7 @@ export default async function JoinPage({ params, searchParams }: Props) {
         base={place.base}
         csrf={place.csrf}
         returnTo={back}
-        community={place.app.kind === 'community'}
+        community={place.app.community}
         terms={terms}
       />
     </MemberFrame>

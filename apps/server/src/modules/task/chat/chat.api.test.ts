@@ -644,7 +644,7 @@ describe('내 컴퓨터의 AI 도구가 서버 팀에 맡기기 (MCP ask_agent �
     assert.equal(tools.includes('agent_reply'), false, 'agent_reply는 없다 (세션을 묶지 않는다)');
     // 설명 · 칸 설명은 코드가 아니라 설명서(task.tools.ko.json)에서 얹힌다. 형식 · 길이는 코드의 것
     const ask = (names.json().result as Json).tools.find((t: Json) => t.name === 'ask_agent');
-    assert.match(ask.description, /에이전트 팀/);
+    assert.match(ask.description, /서버의 에이전트에게/);
     assert.equal(ask.inputSchema.properties.message.description, '보낼 메시지');
     assert.equal(ask.inputSchema.properties.message.maxLength, 8000);
 

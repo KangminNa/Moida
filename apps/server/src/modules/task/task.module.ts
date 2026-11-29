@@ -47,13 +47,6 @@ import { ExternalToolPlugHandler } from './external-tool/external-tool-plug.hand
 import { ExternalToolRefreshJob } from './external-tool/external-tool-refresh.job';
 import { ExternalToolTaskHandler } from './external-tool/external-tool-task.handler';
 import { OAuthGateway } from './external-tool/oauth.gateway';
-import { GoalController } from './goal/goal.api';
-import { GoalQuery } from './goal/goal.query';
-import { GoalService } from './goal/goal.service';
-import { GoalRunController } from './goal-run/goal-run.api';
-import { GoalRunHandler } from './goal-run/goal-run.handler';
-import { GoalRunQuery } from './goal-run/goal-run.query';
-import { GoalRunService } from './goal-run/goal-run.service';
 import { InboxQuery } from './inbox/inbox.query';
 import { OutputController } from './output/output.api';
 import { OutputPolicy } from './output/output.policy';
@@ -106,7 +99,7 @@ import { LinkPreviewQuery } from './web/link-preview.query';
 import { WebQuery } from './web/web.query';
 import { WebPageGateway } from './web/web-page.gateway';
 
-// 에이전트가 일하고 주인이 결재하는 구조: 에이전트(조직도 · 하트비트), 목표, 작업(실행 기록 · 위임), 결재. platform에만 의존한다.
+// 에이전트가 일하고 주인이 결재하는 구조: 에이전트(대표 · 역할 일꾼), 스케줄, 목표, 작업(실행 기록 · 위임), 결재. platform에만 의존한다.
 // 결재 뒤 실행은 대상을 가진 모듈이 이벤트로 한다. task.approval.granted를 받는 모듈이 expect도 적는다 (지금은 blog).
 @Module({
   providers: [
@@ -123,8 +116,6 @@ import { WebPageGateway } from './web/web-page.gateway';
     ApprovalQuery,
     ApprovalService,
     UsageQuery,
-    GoalQuery,
-    GoalService,
     ScheduleQuery,
     ScheduleService,
     ScheduleJob,
@@ -152,9 +143,6 @@ import { WebPageGateway } from './web/web-page.gateway';
     OutputService,
     OutputShareQuery,
     OutputShareService,
-    // 목표 실행: 회차 루프와 결재 (GoalRunHandler가 회차 끝 · 결재를 받는다)
-    GoalRunQuery,
-    GoalRunService,
     ChatQuery,
     ChatService,
     // 대화의 소식 (2차 1-1): 끝난 작업 → 소식(ChatUpdateHandler), agent_updates · post_update
@@ -176,7 +164,6 @@ import { WebPageGateway } from './web/web-page.gateway';
     AppCodeCardHandler,
     // 승인 뒤 이어서 (O-2): 대표가 continue로 올린 설정 바꾸기가 적용되어 끝난 회차 → 같은 대화의 다음 회차
     ChatContinueHandler,
-    GoalRunHandler,
     // 주소 읽기 (read_url): 서버가 AI 대신 연다. 목줄은 WebReach
     WebPageGateway,
     WebQuery,
@@ -211,13 +198,11 @@ import { WebPageGateway } from './web/web-page.gateway';
     ApprovalController,
     UsageController,
     AiLoginController,
-    GoalController,
     ScheduleController,
     RunnerController,
     ...TaskSkills.CONTROLLERS,
     OutputController,
     OutputShareController,
-    GoalRunController,
     ChatController,
     ExternalToolController,
     ExternalToolOAuthController,
@@ -248,7 +233,6 @@ export class TaskModule implements OnModuleInit {
     private readonly leaseChecks: Leases,
     private readonly pluginChats: PluginChats,
     private readonly tasks: TaskQuery,
-    private readonly goalRuns: GoalRunHandler,
     private readonly chatResults: ChatResultHandler,
     private readonly chatInspections: ChatInspectHandler,
     private readonly verdicts: VerdictHandler,
@@ -274,8 +258,6 @@ export class TaskModule implements OnModuleInit {
     this.workers.on(AgentlessRequestHandler.TOPIC, this.agentless);
     this.workers.on(Task.CHANGED, this.settled);
     this.workers.on(Task.CHANGED, this.chatUpdates);
-    this.workers.on(Task.CHANGED, this.goalRuns);
-    for (const topic of GoalRunHandler.DECIDED) this.workers.on(topic, this.goalRuns);
     for (const topic of ChatResultHandler.TOPICS) this.workers.on(topic, this.chatResults);
     this.workers.on(Task.CHANGED, this.chatInspections);
     this.workers.on(Task.CHANGED, this.verdicts);

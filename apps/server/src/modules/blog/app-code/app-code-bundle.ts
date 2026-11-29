@@ -1,12 +1,12 @@
 import { RuleViolation } from '../../platform';
 import { type PageFileEntry, PageFiles } from '../page/page-files';
-import { type AppCodeRender, AppManifest } from './app-manifest';
+import { AppFunctionsSpec } from './app-function-spec';
+import { AppManifest } from './app-manifest';
 
 // 앱 코드 버전 하나의 파일 묶음 (스토어 1-6, docs/스토어.md 9.2). 파일 규칙(폴더 없는 이름 · 100개 · index.html · 형식)은
-// 페이지와 같아 PageFiles를 그대로 쓰고, 앱 코드만의 규칙을 더한다: 크기 한도와 moida.json(바깥 주소 목록).
-// 템플릿(.html)은 웹이 Mustache로 채워 그린다. 코드는 우리 서버에서 실행되지 않는다.
-// 정적 앱 (스토어 9.13, 2026-11-21 사용자 결정 "템플릿 없는 자유로운 앱"): moida.json에 "render": "static"이면 템플릿을 거치지 않고
-// 파일 그대로 내보낸다. 폴더가 든 이름(`assets/app.js`) · 파일 500개까지, 어느 종류의 앱이든 (2026-11-25 A4). 버전 · 확인 대기 · 격리는 같다.
+// 페이지와 같아 PageFiles를 그대로 쓰고, 앱 코드만의 규칙을 더한다: 크기 한도와 moida.json(선언서).
+// 앱은 모두 정적 앱이다 (스토어 9.13 · 14 A5, 2026-11-28 사용자 결정 "템플릿 앱은 이제 없어"): 파일을 그대로 내보내고 웹은
+// <base>와 데이터 블록만 더한다. 폴더가 든 이름(`assets/app.js`) · 파일 500개까지. 코드는 우리 서버에서 실행되지 않는다.
 export class AppCodeBundle {
   /** 묶음의 설정 파일. 없으면 바깥 주소 없음 */
   static readonly MANIFEST = 'moida.json';
@@ -14,11 +14,11 @@ export class AppCodeBundle {
   static readonly LEGACY_MANIFEST = 'cairn.json';
   /** 앱의 디자인 문서 (2026-11-25, 스킬 moida-make의 design-research.md): 일꾼이 읽고 고치는 파일이라 방문자에게 내보내지 않는다 */
   static readonly DESIGN = 'design.md';
-  /** 버전 하나의 크기 합 · 템플릿(.html)의 크기 합 */
+  /** 버전 하나의 크기 합 · HTML 파일 하나의 크기 */
   static readonly BYTES_MAX = 20 * 1024 * 1024;
-  static readonly TEMPLATE_BYTES_MAX = 1024 * 1024;
+  static readonly HTML_BYTES_MAX = 1024 * 1024;
   static readonly MANIFEST_BYTES_MAX = 16 * 1024;
-  private static readonly TEMPLATE = /\.html$/i;
+  private static readonly HTML = /\.html$/i;
 
   /** 묶음의 설정 파일 이름: moida.json, 그것이 없고 옛 cairn.json이 있으면 그것 (has: 묶음에 그 이름이 있는가) */
   static manifestName(has: (name: string) => boolean): string {
@@ -27,10 +27,6 @@ export class AppCodeBundle {
       : AppCodeBundle.MANIFEST;
   }
 
-  /** 그리는 법 (moida.json의 render): 템플릿을 채우거나(기본), 파일 그대로(정적 앱, 스토어 9.13) */
-  static readonly TEMPLATED: AppCodeRender = AppManifest.TEMPLATED;
-  static readonly STATIC: AppCodeRender = AppManifest.STATIC;
-  private static readonly COMMUNITY = 'community';
   private constructor(
     readonly files: PageFiles,
     /** 선언서 (moida.json. 없으면 AppManifest.NONE) */
@@ -41,18 +37,14 @@ export class AppCodeBundle {
     return this.manifest.hosts;
   }
 
-  get render(): AppCodeRender {
-    return this.manifest.render;
-  }
-
-  /** 앱 코드의 파일 목록: 폴더가 든 이름까지 읽는다 (폴더를 써도 되는지는 of가 render로 본다) */
+  /** 앱 코드의 파일 목록: 폴더가 든 이름까지 읽는다 */
   static files(raw: unknown): PageFiles {
     return PageFiles.of(raw, true);
   }
 
-  /** 이 묶음을 그 종류의 앱에 둘 수 있는가. 아니면 RuleViolation */
-  assertFits(kind: string): void {
-    this.manifest.assertFits(kind, AppCodeBundle.COMMUNITY);
+  /** 선언서의 규칙에 맞는가 (회원 규칙의 표는 회원을 받는 앱에서만). 아니면 RuleViolation */
+  assertFits(): void {
+    this.manifest.assertFits();
   }
 
   /**
@@ -70,37 +62,31 @@ export class AppCodeBundle {
     const listed = files.find(name);
     if (listed !== null && manifest === null) throw new RuleViolation(`${name}을 읽을 수 없어요`);
     const declared = listed === null ? AppManifest.NONE : AppManifest.of(manifest ?? '');
-    const { render } = declared;
     const logo = declared.theme?.logo ?? null;
     if (logo !== null && files.find(logo) === null)
       throw new RuleViolation(`테마의 로고 파일이 묶음에 없어요: ${logo}`);
-    const pages = entries.filter((f) => AppCodeBundle.isTemplate(f.name));
-    if (render === AppCodeBundle.STATIC) {
-      // 정적 앱: HTML은 웹이 주소 기준 · 데이터를 넣어 보내므로 파일 하나의 크기만 본다
-      const big = pages.find((f) => f.sizeBytes > AppCodeBundle.TEMPLATE_BYTES_MAX);
-      if (big)
-        throw new RuleViolation(
-          `HTML 파일 하나는 ${AppCodeBundle.mb(AppCodeBundle.TEMPLATE_BYTES_MAX)}까지예요: ${big.name}`,
-        );
-      return new AppCodeBundle(files, declared);
-    }
-    const folder = entries.find((f) => PageFiles.isNested(f.name));
-    if (folder)
+    // HTML은 웹이 주소 기준 · 데이터를 넣어 보내므로 파일 하나의 크기만 본다
+    const big = entries.find(
+      (f) => AppCodeBundle.isHtml(f.name) && f.sizeBytes > AppCodeBundle.HTML_BYTES_MAX,
+    );
+    if (big)
       throw new RuleViolation(
-        `폴더 없이 파일만 넣어 주세요: ${folder.name} (폴더를 쓰려면 ${AppCodeBundle.MANIFEST}에 "render": "static")`,
+        `HTML 파일 하나는 ${AppCodeBundle.mb(AppCodeBundle.HTML_BYTES_MAX)}까지예요: ${big.name}`,
       );
-    if (entries.length > PageFiles.MAX)
-      throw new RuleViolation(`앱 코드의 파일은 ${PageFiles.MAX}개까지예요`);
-    if (pages.reduce((sum, f) => sum + f.sizeBytes, 0) > AppCodeBundle.TEMPLATE_BYTES_MAX)
-      throw new RuleViolation(
-        `템플릿(.html)은 합쳐 ${AppCodeBundle.mb(AppCodeBundle.TEMPLATE_BYTES_MAX)}까지예요`,
-      );
-    return new AppCodeBundle(files, declared);
+    return new AppCodeBundle(files, declared.withCode(files));
   }
 
-  /** 웹이 템플릿으로 채우는 파일인가 */
-  static isTemplate(name: string): boolean {
-    return AppCodeBundle.TEMPLATE.test(name);
+  /**
+   * 방문자에게 내보내지 않는 파일인가: 디자인 문서와 함수의 코드(functions/, 함수 칸만 받는다, docs/앱함수.md).
+   * 함수 코드에는 비밀값이 없지만(값은 콘솔에) 웹훅 검사 같은 서버 쪽 규칙을 방문자에게 보이지 않는다
+   */
+  static isPrivate(name: string): boolean {
+    return name === AppCodeBundle.DESIGN || name.startsWith(AppFunctionsSpec.FOLDER);
+  }
+
+  /** 화면으로만 나가는 파일인가 (웹이 데이터 블록을 넣는다) */
+  static isHtml(name: string): boolean {
+    return AppCodeBundle.HTML.test(name);
   }
 
   /** moida.json의 글 → 선언서. 모양이 틀리면 RuleViolation */

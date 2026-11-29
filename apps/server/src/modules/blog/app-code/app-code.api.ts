@@ -11,13 +11,7 @@ import {
   Res,
   StreamableFile,
 } from '@nestjs/common';
-import {
-  type Actor,
-  CurrentActor,
-  type HttpRequest,
-  type HttpResponse,
-  VersionInput,
-} from '../../platform';
+import { type Actor, CurrentActor, type HttpRequest, type HttpResponse } from '../../platform';
 import { PageSiteAnswer } from '../page/page.query';
 import {
   AppCodeIdInput,
@@ -38,12 +32,7 @@ import type {
   AppCodeStateView,
   AppCodeView,
 } from './app-code.view';
-import type {
-  AppScreenPageView,
-  AppScreenRedirectView,
-  AppScreenStaticView,
-  AppScreenView,
-} from './app-screen.view';
+import type { AppScreenRedirectView, AppScreenStaticView } from './app-screen.view';
 import { AppSiteQuery } from './app-site.query';
 import { DeployTicket } from './deploy-ticket';
 
@@ -157,7 +146,7 @@ export class AppSiteController {
     @CurrentActor() actor: Actor,
     @Param('slug') slug: string,
     @Query() query: unknown,
-  ): Promise<AppScreenView | AppScreenRedirectView | AppScreenPageView | AppScreenStaticView> {
+  ): Promise<AppScreenRedirectView | AppScreenStaticView> {
     return this.site.screen(actor, AppScreenInput.from(slug, query), new Date());
   }
 

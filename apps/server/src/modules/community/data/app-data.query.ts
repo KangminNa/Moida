@@ -3,6 +3,7 @@ import {
   type Actor,
   BaseQuery,
   Database,
+  FunctionActor,
   Lookups,
   MemberActor,
   NotFound,
@@ -50,6 +51,30 @@ export class AppDataQuery extends BaseQuery {
       await tables.asMember(memberId);
       const rows = await tables.readRows(table, filters, req.order, req.limit, req.offset);
       return new AppRowsView(rows.slice(0, req.limit), rows.length > req.limit, memberId);
+    });
+  }
+
+  /**
+   * 앱 함수의 읽기 (api/fn/data, docs/앱함수.md 4장): 회원이 부른 호출이면 그 회원으로(행 수준 보안), 앱 자신이면 그 앱의 열린 표의
+   * 모든 줄을 (관리자의 읽기처럼). 조건 · 정렬 · 개수는 회원 쪽과 같다
+   */
+  async fnList(actor: Actor, req: DataListInput): Promise<AppRowsView> {
+    const fn = FunctionActor.require(actor);
+    return this.db.transaction(async (tx) => {
+      const tables = new AppTableRepository(tx);
+      const table = await tables.openOf(fn.appId, req.table);
+      if (!table || (fn.id !== null && !table.memberReadable))
+        throw new NotFound(AppDataQuery.MISSING);
+      const filters = AppDataQuery.filtersOf(table, req, fn.id);
+      if (fn.id !== null) await tables.asMember(fn.id);
+      else await tables.asApp();
+      const rows = await tables.readRows(table, filters, req.order, req.limit, req.offset);
+      return new AppRowsView(
+        rows.slice(0, req.limit),
+        rows.length > req.limit,
+        fn.id,
+        fn.id === null,
+      );
     });
   }
 

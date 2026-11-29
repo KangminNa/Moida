@@ -1,9 +1,10 @@
 // 자동으로 만든 파일이라 고치지 않는다. 마이그레이션 뒤 pnpm db:rows로 다시 만든다 (scripts/db-rows.mjs).
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
-import { boolean, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { AppTableReadRule, AppTableWriteRule, CommentHiddenBy, CommentState, DecisionAction, DecisionByKind, ReportReason, ReportState, TermByKind, TermKind, TopicHiddenBy, TopicState } from './community.tables';
+import { boolean, customType, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import type { AppFunctionCallResult, AppFunctionCallTrigger, AppTableReadRule, AppTableWriteRule, CommentHiddenBy, CommentState, DecisionAction, DecisionByKind, ReportReason, ReportState, TermByKind, TermKind, TopicHiddenBy, TopicState } from './community.tables';
 
+const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const communitySchema = pgSchema('community');
 
 /** community.account_sessions */
@@ -35,6 +36,52 @@ export const accounts = communitySchema.table('accounts', {
   left_at: timestamp('left_at', { withTimezone: true }),
   version: integer('version').notNull(),
   news_agreed_at: timestamp('news_agreed_at', { withTimezone: true }),
+});
+
+/** community.app_function_calls */
+export const appFunctionCalls = communitySchema.table('app_function_calls', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  app_id: uuid('app_id').notNull(),
+  fn: text('fn').notNull(),
+  trigger: text('trigger').$type<AppFunctionCallTrigger>().notNull(),
+  seq: integer('seq').notNull(),
+  result: text('result').$type<AppFunctionCallResult>().notNull(),
+  started_at: timestamp('started_at', { withTimezone: true }).notNull(),
+  ms: integer('ms').notNull(),
+  log: text('log').notNull(),
+  error: text('error'),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** community.app_functions */
+export const appFunctions = communitySchema.table('app_functions', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  app_id: uuid('app_id').notNull(),
+  applied_seq: integer('applied_seq').notNull(),
+  functions: jsonb('functions').notNull(),
+  outbound: text('outbound').array().notNull(),
+  secrets: text('secrets').array().notNull(),
+  code: jsonb('code').notNull(),
+  due: jsonb('due').notNull(),
+  next_due_at: timestamp('next_due_at', { withTimezone: true }),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  version: integer('version').notNull(),
+});
+
+/** community.app_secrets */
+export const appSecrets = communitySchema.table('app_secrets', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  app_id: uuid('app_id').notNull(),
+  name: text('name').notNull(),
+  ciphertext: byteaColumn('ciphertext').notNull(),
+  nonce: byteaColumn('nonce').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  version: integer('version').notNull(),
 });
 
 /** community.app_tables */

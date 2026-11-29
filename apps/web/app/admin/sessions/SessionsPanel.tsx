@@ -5,10 +5,8 @@ import { useDevices } from '../../_account/live';
 import { useLiveValue } from '../../_lib/use-live';
 import { readPages } from '../../_task/live';
 import type { SessionPage } from '../../_vault/types';
-import { ProjectsPanel } from './ProjectsPanel';
 import { SESSION_TOPICS, SessionPanel, when } from './SessionPanel';
 import { SessionTrashPanel } from './SessionTrashPanel';
-import { TidyPanel } from './TidyPanel';
 import { WORK_TOOL } from './WorkSessionPanel';
 
 function mergePages(before: SessionPage, more: SessionPage): SessionPage {
@@ -16,7 +14,7 @@ function mergePages(before: SessionPage, more: SessionPage): SessionPage {
 }
 
 // 세션: AI 도구가 저장하거나 수집 훅 · 확장이 올린 세션 목록(최근 순, 프로젝트로 거르기) → 세션 하나 (SessionPanel).
-// 위에 자동 정리(TidyPanel)와 프로젝트별 원문 모으기(ProjectsPanel)
+// 자동 정리 · 프로젝트별 원문 모으기는 설정 › 세션 정리(/admin/session-tidy, 2026-11-28 보관함 정리)
 export function SessionsPanel({ initialId }: { initialId: string | null }) {
   const [project, setProject] = useState<string | null>(null);
   const [openId, setOpenId] = useState<string | null>(initialId);
@@ -75,8 +73,6 @@ export function SessionsPanel({ initialId }: { initialId: string | null }) {
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-      <TidyPanel />
-      <ProjectsPanel />
       {trashChip}
       {projects.length > 1 && (
         <fieldset className="row" style={{ border: 0, margin: 0, padding: 0 }}>

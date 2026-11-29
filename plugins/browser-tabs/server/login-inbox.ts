@@ -109,6 +109,15 @@ export class LoginInbox {
     return attempt?.status === 'opened' ? attempt.providerForm : null;
   }
 
+  /** 이 러너가 꺼낼 것이 있는가 (꺼내지 않는다: browser_tab_pending의 waiting) */
+  waiting(spaceId: string, runnerId: string, now = Date.now()): boolean {
+    this.sweep(now);
+    for (const entry of this.entries.values())
+      if (entry.spaceId === spaceId && entry.runnerId === runnerId && entry.status === 'sent')
+        return true;
+    return false;
+  }
+
   /** 이 러너가 넣을 값 하나를 꺼낸다 (꺼내면 메모리에서 지운다). 없으면 null */
   take(
     spaceId: string,

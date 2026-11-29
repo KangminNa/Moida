@@ -130,7 +130,10 @@ describe('앱 (/api/apps)', () => {
       home: false,
       url: `/${app.slug}`,
       members: false,
+      community: false,
       theme: null,
+      // 모듈을 선언하지 않은 앱 (2026-11-28 앱 모듈): moida.js가 켜진 플러그인을 모두 붙인다
+      modules: null,
     });
     const listed = (ok(await api.get('/api/apps')).apps as Json[]).find((a) => a.slug === app.slug);
     assert.deepEqual(listed, seen);
@@ -163,7 +166,7 @@ describe('앱 (/api/apps)', () => {
     }
   });
 
-  test('주소: 형식 · 못 쓰는 이름은 422, 겹치면 409. 종류가 틀리면 422, 페이지 앱은 페이지 없이도 만든다 (스토어 2-6)', async () => {
+  test('주소: 형식 · 못 쓰는 이름은 422, 겹치면 409. 종류가 틀리면 422, 종류 없이도 · 페이지 앱도 메뉴와 함께 만든다', async () => {
     for (const slug of ['A', 'x', 'has space', '한글', '-dash', 'admin', 'posts', 'api'])
       assert.equal((await createApp({ kind: 'blog', name: '틀림', slug })).status, 422, slug);
     await newApp(`taken-${mark}`);
@@ -176,14 +179,19 @@ describe('앱 (/api/apps)', () => {
     const page = ok(await createApp({ kind: 'page', name: '지도', slug: `map-${mark}` }), 201);
     assert.equal(page.kind, 'page');
     assert.deepEqual(ok(await api.get(`/api/menus?app=${page.slug}`, owner)).menus, []);
-    const menus = await createApp({
-      kind: 'page',
-      name: '메뉴',
-      slug: `pm-${mark}`,
-      menus: ['글'],
-    });
-    assert.equal(menus.status, 422);
-    assert.match(menus.text, /메뉴를 둘 수 없어요/);
+    // 앱 종류로 기능을 나누지 않는다 (2026-11-28): 페이지 앱도 메뉴를 둔다
+    const menus = ok(
+      await createApp({ kind: 'page', name: '메뉴', slug: `pm-${mark}`, menus: ['글'] }),
+      201,
+    );
+    assert.equal(
+      (ok(await api.get(`/api/menus?app=${menus.slug}`, owner)).menus as Json[]).length,
+      1,
+    );
+    // 종류를 보내지 않으면 기본값 칸에 시작 메뉴 없이 (메뉴는 이름을 줄 때만)
+    const plain = ok(await createApp({ name: '그냥 앱', slug: `plain-${mark}` }), 201);
+    assert.equal(plain.kind, 'blog');
+    assert.deepEqual(ok(await api.get(`/api/menus?app=${plain.slug}`, owner)).menus, []);
   });
 
   test('비공개 앱의 글 · 메뉴 · 호는 방문자에게 없는 것과 같다. 공개로 바꾸면 보인다', async () => {
@@ -269,7 +277,7 @@ describe('앱 (/api/apps)', () => {
     });
     assert.equal(full.status, 409);
     assert.equal(full.json().stale, undefined);
-    assert.match(full.text, /글 1개 · 페이지 0개/);
+    assert.match(full.text, /글 1개 · 호 0개/);
     // 휴지통의 글은 막지 않는다 (옮길 수 없는 글이라): 앱에서 빠져 휴지통에 그대로 남는다
     const trashed = ok(
       await api.request('DELETE', `/api/posts/${post.id}`, owner, { version: post.version }),

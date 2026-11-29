@@ -68,8 +68,8 @@ describe('도구 부르기', () => {
   }
 
   it('JSON-RPC tools/call을 Bearer 토큰으로 보낸다', async () => {
-    const { blog, mcp } = setup([{ body: ok({ approvals: 2, questions: 1 }) }]);
-    assert.deepEqual(await mcp.call('inbox', {}), { approvals: 2, questions: 1 });
+    const { blog, mcp } = setup([{ body: ok({ approvals: 2 }) }]);
+    assert.deepEqual(await mcp.call('inbox', {}), { approvals: 2 });
     const [call] = blog.to(`${SITE}/mcp`);
     assert.equal(call.headers.authorization, 'Bearer access-0');
     assert.deepEqual(call.json, {

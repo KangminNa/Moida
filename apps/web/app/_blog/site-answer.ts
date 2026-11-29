@@ -45,11 +45,6 @@ export function missingAnswer(): Response {
   return page(404, '없는 페이지', null);
 }
 
-/** 앱 코드의 템플릿을 채우지 못함 (500). detail은 미리 보기에만: 방문자에게는 앱 코드의 오류를 보이지 않는다 */
-export function brokenAnswer(detail: string | null): Response {
-  return page(500, '앱 화면을 그리지 못했어요', detail);
-}
-
 /** 서버에 닿지 못함 (503) */
 export function unreachableAnswer(): Response {
   return page(503, '서버에 연결하지 못했어요', null);

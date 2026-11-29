@@ -9,7 +9,7 @@ export interface PageFileEntry {
 }
 
 // 판 하나의 파일 묶음. 한 폴더에 나란히 있는 파일들이고(이름에 경로가 없다), 들어가는 문은 index.html이다.
-// 앱 코드는 같은 모양에 폴더가 든 이름까지 받는다 (nested: 정적 앱 `assets/app.js`, 스토어 9.13. 템플릿 앱인지는 AppCodeBundle이 본다).
+// 앱 코드는 같은 모양에 폴더가 든 이름까지 받는다 (nested: `assets/app.js`, 스토어 9.13. 앱은 모두 정적 앱이다).
 // 보낼 때의 형식은 이름의 확장자로 정한다: 만든 쪽이 적은 형식을 믿지 않고, 모르는 확장자는 내려받는 파일로 둔다.
 export class PageFiles {
   static readonly ENTRY = 'index.html';

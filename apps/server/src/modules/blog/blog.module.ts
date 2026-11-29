@@ -1,4 +1,4 @@
-import { Module, type OnModuleInit } from '@nestjs/common';
+import { Logger, Module, type OnApplicationBootstrap, type OnModuleInit } from '@nestjs/common';
 import {
   ActionChecks,
   BlobStore,
@@ -8,6 +8,7 @@ import {
   LibraryQuery,
   LibraryTrashService,
   Lookups,
+  SystemActor,
 } from '../platform';
 import { App } from './app/app';
 import { AppController, AppDomainController } from './app/app.api';
@@ -19,6 +20,7 @@ import { AppCodeQuery } from './app-code/app-code.query';
 import { AppCodeService } from './app-code/app-code.service';
 import { AppCodeBaseTool, AppCodeUploadTool } from './app-code/app-code.tool';
 import { AppCodeBuiltHandler } from './app-code/app-code-built.handler';
+import { AppCodeConvertService } from './app-code/app-code-convert.service';
 import { AppCodeShowHandler } from './app-code/app-code-show.handler';
 import { AppScreenQuery } from './app-code/app-screen.query';
 import { AppSiteQuery } from './app-code/app-site.query';
@@ -43,10 +45,12 @@ import { MenuController } from './menu/menu.api';
 import { MenuQuery } from './menu/menu.query';
 import { MenuService } from './menu/menu.service';
 import { BlogMenusTool } from './menu/menu.tool';
+import { MenuArchiveQuery } from './menu/menu-archive.query';
 import { PageController } from './page/page.api';
 import { PageQuery } from './page/page.query';
 import { PageService } from './page/page.service';
 import { PageBaseTool } from './page/page.tool';
+import { PageArchiveQuery } from './page/page-archive.query';
 import { PageBuiltHandler } from './page/page-built.handler';
 import { PostController } from './post/post.api';
 import { PostQuery } from './post/post.query';
@@ -65,6 +69,8 @@ import { PublishApprovedHandler } from './post/publish-approved.handler';
     PostService,
     PostQuery,
     PostArchiveQuery,
+    MenuArchiveQuery,
+    PageArchiveQuery,
     AssetService,
     AssetQuery,
     BasketService,
@@ -94,6 +100,7 @@ import { PublishApprovedHandler } from './post/publish-approved.handler';
     AppCodeQuery,
     AppSiteQuery,
     AppScreenQuery,
+    AppCodeConvertService,
     AppCodeBaseTool,
     AppCodeUploadTool,
     AppCodeBuiltHandler,
@@ -116,7 +123,7 @@ import { PublishApprovedHandler } from './post/publish-approved.handler';
   ],
   exports: [BlogTools],
 })
-export class BlogModule implements OnModuleInit {
+export class BlogModule implements OnModuleInit, OnApplicationBootstrap {
   constructor(
     private readonly workers: CoreWorkers,
     private readonly approved: PublishApprovedHandler,
@@ -140,7 +147,21 @@ export class BlogModule implements OnModuleInit {
     private readonly appCode: AppCodeQuery,
     private readonly lookups: Lookups,
     private readonly gate: HostGate,
+    private readonly convert: AppCodeConvertService,
   ) {}
+
+  /**
+   * 템플릿 앱 전환 (2026-11-28, 스토어 14 A5): 템플릿 버전이 보이는 앱을 정적 버전으로, 그 뒤 옛 커뮤니티 종류 앱의 선언서에
+   * 회원 글(community)을 켠다. 전환할 앱이 없으면 아무것도 하지 않는다.
+   * 기다리지 않는다: 서버는 바로 요청을 받는다 (전환이 끝나기 전 잠깐은 앞 버전이 그대로 보인다)
+   */
+  onApplicationBootstrap(): void {
+    const system = new SystemActor();
+    this.convert
+      .convertAll(system)
+      .then(() => this.convert.markCommunities(system))
+      .catch((error: unknown) => new Logger('템플릿 앱 전환').error('전환하지 못했어요', error));
+  }
 
   onModuleInit(): void {
     EventCatalog.define('blog', events);
@@ -170,7 +191,7 @@ export class BlogModule implements OnModuleInit {
     this.lookups.provide('app-url', (a, ids) => this.apps.urls(a, ids));
     this.lookups.provide('app-id', (a, slugs) => this.apps.idsBySlug(a, slugs));
     // 커뮤니티 앱 (스토어 3-1): community가 공개된 커뮤니티 앱인지 묻는다 (관리자는 공간의 커뮤니티 앱)
-    this.lookups.provide('community-app', (a, ids) => this.apps.names(a, ids, App.COMMUNITY));
+    this.lookups.provide('community-app', (a, ids) => this.apps.names(a, ids, true));
     // 회원을 받는 앱 (스토어 12.3): 커뮤니티 앱과 선언서에 members를 적은 앱. community의 회원 API가 묻는다
     this.lookups.provide('member-app', (a, ids) => this.apps.memberApps(a, ids));
     // 앱마다 도메인 (스토어 3-0): blog가 앱 도메인에서 여는 경로는 글의 사진 · 앱 아이콘 · 연결 확인 값뿐이다

@@ -1,30 +1,21 @@
-import Mustache from 'mustache';
 import { renderMarkdown } from '../_lib/markdown';
 import { fallbackOf } from './app-fallback';
 import { formatDate } from './format';
-import type { AppScreen, AppScreenData } from './types';
+import type { AppScreenData } from './types';
 
-// 앱 화면 그리기 (스토어 1-6, docs/스토어.md 9.3 · 9.4): 서버가 준 앱 코드의 템플릿(Mustache, 로직 없음)에 데이터를 채운다.
-// 앱 코드는 실행하지 않는다: 템플릿은 글자를 바꿔 끼우는 틀일 뿐이고, 결과 HTML은 격리 머리글(sandbox)과 함께 브라우저로 간다.
-// mustache 라이브러리는 이 파일에서만 가져온다 (객체설계 10장, 결재 2026-11-18).
-
-// 템플릿을 고칠 때마다 새 글자라 담아 두지 않는다 (버전마다 쌓이지 않게)
-Mustache.templateCache = undefined;
+// 앱 화면 (스토어 9.13): 앱은 모두 정적 앱이다 (2026-11-28 템플릿 앱 없앰). 서버가 준 묶음의 HTML에 <base>와
+// 그 주소의 데이터 블록(moida-data)만 더하고 그리기는 앱 JS가 한다. 앱 코드는 실행하지 않고 격리 머리글(sandbox)과 함께 내보낸다.
 
 /** 글 사진 주소 (/api/files/<해시>) */
 const FILE_SRC = /(src=")(\/api\/files\/[0-9a-f]+)(")/g;
 
-/**
- * 웹이 데이터에 더하는 것: 글 본문의 HTML · 날짜 글자 · 사이트 이름 (서버는 방문자 데이터만 준다).
- * extra: 웹이 다른 API에서 읽어 더하는 이름 (커뮤니티의 글 · 댓글 · 회원 링크, 스토어 3-2)
- */
+/** 웹이 데이터에 더하는 것: 글 본문의 HTML · 날짜 글자 · 사이트 이름 (서버는 방문자 데이터만 준다) */
 function enrich(
   data: AppScreenData,
-  extra: Readonly<Record<string, unknown>>,
   siteName: string,
   ticket: string | null,
 ): Record<string, unknown> {
-  const withDates = addDates({ ...data, ...extra }) as Record<string, unknown>;
+  const withDates = addDates({ ...data }) as Record<string, unknown>;
   const post = withDates.post as Record<string, unknown> | null;
   if (post) {
     // 서버의 md → HTML은 본문의 HTML을 그리지 않고 결과를 한 번 더 거른다 (_lib/markdown.ts)
@@ -60,34 +51,14 @@ function dataBlock(data: Record<string, unknown>): string {
   return `<script type="application/json" id="moida-data">${json}</script>`;
 }
 
-/** 템플릿을 채운 HTML. ticket은 미리 보기 토큰. 템플릿 문법이 틀리면 Error (부르는 쪽이 500으로) */
-export function renderAppScreen(
-  screen: AppScreen,
-  template: string,
-  siteName: string,
-  ticket: string | null,
-  extra: Readonly<Record<string, unknown>> = {},
-): string {
-  const data = enrich(screen.data, extra, siteName, ticket);
-  const templates = screen.templates as Record<string, string>;
-  const html = Mustache.render(
-    templates[template] ?? '',
-    data,
-    (name) => templates[`${name}.html`],
-  );
-  const block = dataBlock(data);
-  const head = html.search(/<\/head>/i);
-  return head >= 0 ? `${html.slice(0, head)}${block}${html.slice(head)}` : `${block}${html}`;
-}
-
 /** 문서의 앞머리: doctype · <html> · <head>를 여는 곳까지 (그 바로 뒤에 넣어야 <base>가 다른 주소보다 먼저 읽힌다) */
 const OPENING = /^\s*(?:<!doctype[^>]*>\s*)?(?:<html[^>]*>\s*)?(?:<head[^>]*>)?/i;
 
 /**
- * 정적 앱의 HTML 하나 (스토어 9.13): 템플릿으로 채우지 않고 그대로 내보낸다. 더하는 것은 둘뿐이다.
+ * 앱의 HTML 하나 (스토어 9.13): 그대로 내보낸다. 더하는 것은 둘뿐이다.
  *   <base>      파일이 있는 폴더의 주소. /<앱>/about 과 /<앱>/about/ 어디서 열든, 없는 화면 주소에서 첫 화면을 열든
  *               묶음 안의 상대 주소(assets/app.js)가 같은 파일을 가리킨다
- *   moida-data  템플릿 앱과 같은 데이터 블록 (앱 JS가 읽는다)
+ *   moida-data  그 주소의 데이터 블록 (앱 JS가 읽는다)
  * file: 묶음 안의 이름 (about/index.html)
  */
 export function renderStaticScreen(
@@ -100,7 +71,7 @@ export function renderStaticScreen(
   const root = data.base === '/' ? '' : data.base;
   const folder = file.includes('/') ? `${file.slice(0, file.lastIndexOf('/'))}/` : '';
   const href = `${root}/${encodeURI(folder)}`.replace(/"/g, '%22');
-  const full = enrich(data, {}, siteName, ticket);
+  const full = enrich(data, siteName, ticket);
   const added = `<base href="${href}">${dataBlock(full)}`;
   const at = OPENING.exec(html)?.[0].length ?? 0;
   const page = `${html.slice(0, at)}${added}${html.slice(at)}`;
@@ -116,7 +87,7 @@ export function visitorData(
   siteName: string,
   ticket: string | null,
 ): Record<string, unknown> {
-  return enrich(data, {}, siteName, ticket);
+  return enrich(data, siteName, ticket);
 }
 
 /**
@@ -129,8 +100,9 @@ export function appHeaders(
   hosts: readonly string[],
   preview: boolean,
   /**
-   * 정적 앱이면 그 앱의 주소 앞부분 (https://<사이트>/<앱>/, 앱 도메인이면 https://<도메인>/): <base>를 쓰고,
-   * 앱 JS가 자기 묶음의 파일(data.json 따위)을 fetch로 읽는다. 사이트의 다른 주소(api)는 여전히 부르지 못한다
+   * 그 앱의 주소 앞부분 (https://<사이트>/<앱>/, 앱 도메인이면 https://<도메인>/): <base>를 쓰고,
+   * 앱 JS가 자기 묶음의 파일(data.json 따위)을 fetch로 읽는다. 사이트의 다른 주소(api)는 여전히 부르지 못한다.
+   * null이면 앱 화면이 아니다 (페이지 앱의 페이지 파일)
    */
   own: string | null = null,
   /**

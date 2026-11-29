@@ -26,7 +26,6 @@ export class ScheduleView {
       runAt: r.run_at?.toISOString() ?? null,
       timeZone: r.time_zone,
       instruction: r.instruction,
-      goalId: r.goal_id,
       /** 새 판을 만들 페이지 (자라는 페이지). 없으면 null */
       pageId: r.page_id,
       /** 레시피 (2차 5단계): 어디로(task · chat · page) · 받을 것 · 지킬 것 · 계기(time · manual · after)와 앞 레시피 */

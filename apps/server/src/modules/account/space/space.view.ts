@@ -13,7 +13,7 @@ function textOf(row: Readonly<LoadedSpace> | null, key: string): string {
   return typeof value === 'string' ? value : '';
 }
 
-/** 대화로 바꾸는 사이트 (2026-11-15 D, get_settings site). MCP라 snake_case, 이름 · 소개 · 스토어 소개 */
+/** 대화로 바꾸는 사이트 (2026-11-15 D, get_settings site). MCP라 snake_case, 이름 · 소개 (스토어 소개 칸은 2026-11-28에 뺐다) */
 export class SpaceSettingView {
   constructor(private readonly row: Readonly<LoadedSpace>) {}
 
@@ -22,10 +22,6 @@ export class SpaceSettingView {
       version: this.row.version,
       name: this.row.name,
       description: textOf(this.row, SpaceView.DESCRIPTION),
-      tagline: textOf(this.row, SpaceView.TAGLINE),
-      about: textOf(this.row, SpaceView.ABOUT),
-      highlights: textOf(this.row, SpaceView.HIGHLIGHTS),
-      naming: textOf(this.row, SpaceView.NAMING),
     };
   }
 }

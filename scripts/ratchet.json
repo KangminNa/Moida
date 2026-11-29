@@ -10,22 +10,18 @@
     "apps/web/app/admin/notices/PushBox.tsx"
   ],
   "handWrittenLoad": [
-    "apps/web/app/admin/library/outputs/MakeForm.tsx",
     "apps/web/app/admin/notices/PushBox.tsx",
     "apps/web/app/admin/posts/WikiPicker.tsx"
   ],
   "longFiles": {
     "apps/runner/src/code-stage.ts": 367,
     "apps/runner/src/job-run.ts": 318,
-    "apps/server/src/modules/task/task/task.ts": 469,
+    "apps/server/src/modules/task/task/task.ts": 464,
     "apps/server/src/modules/vault/change/change-op.ts": 797,
     "apps/web/app/_vault/GraphBoard.tsx": 342,
     "apps/web/app/_vault/graph-scene.ts": 701,
     "apps/web/app/admin/posts/PostEditor.tsx": 489,
     "apps/web/app/admin/wiki/WikiPanel.tsx": 637,
-    "plugins/code-github/server/operations.ts": 382,
-    "plugins/office/web/pixel/engine/characters.ts": 303,
-    "plugins/office/web/pixel/engine/officeState.ts": 921,
-    "plugins/office/web/pixel/engine/renderer.ts": 797
+    "plugins/code-github/server/operations.ts": 382
   }
 }

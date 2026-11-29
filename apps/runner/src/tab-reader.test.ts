@@ -21,9 +21,9 @@ function fakes(
       const next = answers.shift();
       if (!next) {
         stopper.abort();
-        return [];
+        return { reads: [], waiting: null };
       }
-      return next();
+      return { reads: await next(), waiting: null };
     },
     async saveTab(id: string, r: object) {
       saved.push({ id, read: r });

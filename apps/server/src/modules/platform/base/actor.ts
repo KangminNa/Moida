@@ -42,7 +42,8 @@ export abstract class Actor {
   /**
    * 바깥으로 보내는 도구의 자격 (2026-11-16 사이트 도구 site_run): 작업 토큰을 가진 에이전트. 기기에 줄 수 있는 권한이 아니다.
    * 예전에는 비공개를 읽는 에이전트를 뺐지만, 2026-11-21부터 모든 에이전트가 같은 일꾼이라 비공개도 읽고 바깥 도구도 쓴다
-   * (바깥으로 바뀌는 동작은 원칙 7대로 승인 뒤: 사이트 쓰기 도구는 맡기면 결재를 기다린다)
+   * (바깥으로 바뀌는 동작은 원칙 7대로 승인 뒤: 사이트 쓰기 도구는 맡기면 결재를 기다린다).
+   * 지금은 AGENT와 같다: 기능 패키지(browser-tabs · map)가 이 이름으로 동작을 열어 둔 약속이라 별칭으로 남긴다
    */
   static readonly AGENT_OUT = 'agent_out';
 
@@ -361,6 +362,40 @@ export class MemberActor extends Actor {
   static requireAccount(actor: Actor, appId: string | null): MemberActor {
     if (actor instanceof MemberActor && actor.appId === appId) return actor;
     throw new Unauthenticated('로그인이 필요해요');
+  }
+}
+
+/**
+ * 앱 함수 호출 하나 (docs/앱함수.md, 원칙 11): 함수 칸의 코드가 이번 호출에만 통하는 토큰으로 api/fn을 부른다.
+ * 권한이 없고(관리 확인은 모두 막힌다) 공간도 비워 둔다: 다른 모듈의 읽기에는 방문자와 같다. 닿는 곳은 그 앱의 데이터뿐이다.
+ * 회원이 화면에서 부른 호출이면 그 회원(id)으로 행 수준 보안이 걸리고, 스케줄 · 이벤트 · 웹훅 · 관리자의 호출은 회원 없이 앱 자신(app)이다
+ */
+export class FunctionActor extends Actor {
+  readonly kind = 'function';
+
+  constructor(
+    readonly appId: string,
+    /** 그 앱의 공간 (토큰에 든 값. Actor.spaceId는 비워 다른 모듈의 관리 읽기를 막는다) */
+    readonly appSpaceId: string,
+    memberId: string | null,
+    readonly fn: string,
+  ) {
+    super(null, memberId);
+  }
+
+  can(): boolean {
+    return false;
+  }
+
+  /** 회원 없이 앱 자신으로 부른 호출인가 (스케줄 · 이벤트 · 웹훅 · 관리자) */
+  get asApp(): boolean {
+    return this.id === null;
+  }
+
+  /** 앱 함수 호출이면 그 요청자, 아니면 401 */
+  static require(actor: Actor): FunctionActor {
+    if (actor instanceof FunctionActor) return actor;
+    throw new Unauthenticated('앱 함수의 호출 토큰이 필요해요');
   }
 }
 

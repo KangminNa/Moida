@@ -78,7 +78,17 @@
       "fields": ["appId", "name", "seq", "source", "pending", "taskId"]
     },
     "blog.app_code.shown": {
-      "fields": ["appId", "seq", "settled", "members", "tables"]
+      "fields": [
+        "appId",
+        "seq",
+        "settled",
+        "members",
+        "tables",
+        "functions",
+        "outbound",
+        "secrets",
+        "code"
+      ]
     },
     "blog.app_code.refused": {
       "fields": ["appId", "name", "taskId", "error"]

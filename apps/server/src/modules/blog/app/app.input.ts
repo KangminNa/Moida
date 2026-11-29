@@ -47,17 +47,17 @@ function descriptionOf(f: RequestFields, body: Record<string, unknown>): string 
 
 /**
  * POST /api/apps. 같은 requestId는 처음 만든 앱을 돌려준다.
- * menus: 시작 메뉴(글 목록)의 이름. 보내지 않으면 종류의 기본(블로그: 글, 매거진: 호). 페이지 앱의 pageId는 넣을 페이지 (없으면 화면은 앱 코드만, 스토어 2-6)
+ * menus: 시작 메뉴(글 목록)의 이름. 보내지 않으면 메뉴 없이 (2026-11-28). kind는 칸에 적기만 한다 (기능은 선언서로)
  */
 export class CreateAppInput extends BaseRequest {
   static readonly MENUS_MAX = 5;
 
   private constructor(
     readonly requestId: string,
-    readonly kind: string,
+    /** 옛 종류 (blog · magazine · page). 없으면 null: 종류 없는 앱 (2026-11-28, 기능은 선언서로) */
+    readonly kind: string | null,
     readonly fields: Partial<Unchecked<AppRow>>,
     readonly menus: readonly string[] | null,
-    readonly pageId: string | null,
   ) {
     super();
   }
@@ -69,7 +69,7 @@ export class CreateAppInput extends BaseRequest {
       (f) =>
         new CreateAppInput(
           f.uuid('requestId'),
-          f.text('kind', 20),
+          f.optionalText('kind', 20),
           {
             name: f.text('name', App.NAME_MAX * 2),
             slug: f.text('slug', App.SLUG_MAX * 2),
@@ -78,7 +78,6 @@ export class CreateAppInput extends BaseRequest {
             ...policyOf(f, body),
           },
           f.optionalTextList('menus', CreateAppInput.MENUS_MAX, Menu.NAME_MAX * 2),
-          body.pageId === undefined || body.pageId === null ? null : f.uuid('pageId'),
         ),
     );
   }

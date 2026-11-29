@@ -1,7 +1,10 @@
 import { RuleViolation } from '../../platform';
+import type { PageFiles } from '../page/page-files';
+import { AppFunctionsSpec } from './app-function-spec';
+import { AppModulesSpec, type AppModuleValue } from './app-module-spec';
 
-/** 그리는 법 (moida.json의 render): 템플릿을 채우거나(기본), 파일 그대로(정적 앱, 스토어 9.13) */
-export type AppCodeRender = 'template' | 'static';
+/** 그리는 법 (moida.json의 render): 파일 그대로(정적 앱)뿐이다. 템플릿 앱은 2026-11-28에 없앴다 (스토어 14 A5) */
+export type AppCodeRender = 'static';
 
 /** 선언한 표 하나 (moida.json의 tables, 스토어 12.1): 칸 이름 → 타입, 읽기 · 쓰기 규칙 */
 export interface AppTableSpec {
@@ -19,8 +22,12 @@ export interface AppThemeSpec {
 }
 
 // 앱의 선언서 moida.json (스토어 9.2 · 9.13 · 12.1). 앱이 Moida에게 바라는 것을 적는 한 장이다:
-// 그리는 법(render) · 바깥 주소(hosts) · 회원(members) · 브라우저 권한(permissions) · 고정 화면의 테마(theme) · 표(tables).
-// 앱 코드는 SQL · 서버 코드를 갖지 않는다: 표는 여기 적은 선언으로만 생기고 community가 맞춘다 (12.4).
+// 그리는 법(render) · 바깥 주소(hosts) · 회원(members) · 회원 글(community) · 브라우저 권한(permissions) · 고정 화면의 테마(theme) · 표(tables)
+// · 붙일 모듈(modules: 플러그인 이름 → 앱마다 설정, 2026-11-28 docs/스토어.md 15장).
+// · 함수(functions · outbound · secrets, docs/앱함수.md).
+// 회원 글 · 댓글 · 신고(community 모듈의 글)는 앱 종류가 아니라 이 선언으로 받는다 (2026-11-28): "community": true는 "members": true와 함께.
+// 앱 코드는 SQL을 갖지 않는다: 표는 여기 적은 선언으로만 생기고 community가 맞춘다 (12.4). 서버 코드는 함수뿐이고
+// 서버 본체가 아니라 함수 칸에서만 돈다 (원칙 11).
 // 버전을 쌓을 때 모양을 검사하고, 보이는 버전의 것은 정리한 모양(toJSON)으로 blog.apps.code_manifest에 둔다.
 export class AppManifest {
   static readonly FILE = 'moida.json';
@@ -29,8 +36,9 @@ export class AppManifest {
   static readonly HOSTS_MAX = 10;
   static readonly TABLES_MAX = 20;
   static readonly COLUMNS_MAX = 30;
-  static readonly TEMPLATED: AppCodeRender = 'template';
   static readonly STATIC: AppCodeRender = 'static';
+  /** 없앤 그리는 법 (템플릿 앱): 새 버전에서는 거절한다 */
+  static readonly TEMPLATED = 'template';
   static readonly PERMISSIONS: readonly string[] = ['microphone', 'camera', 'geolocation'];
   static readonly TYPES: readonly string[] = ['text', 'int', 'number', 'bool', 'time', 'json'];
   static readonly READS: readonly string[] = ['anyone', 'member', 'owner', 'admin'];
@@ -41,21 +49,41 @@ export class AppManifest {
   static readonly BUILT_IN: readonly string[] = ['id', 'owner', 'created_at', 'updated_at'];
   /** 표 · 칸 이름: SQL의 이름이 된다. 영문 소문자로 시작하는 소문자 · 숫자 · _ 40자까지 */
   private static readonly NAME = /^[a-z][a-z0-9_]{0,39}$/;
+  /** 모듈 이름 = 플러그인 이름 (PluginManifest.NAME과 같은 모양), 설정 칸 이름 */
   private static readonly COLOR = /^#[0-9a-f]{6}$/i;
   private static readonly LOGO = /^(?!\.)[^/\\\p{Cc}]{1,120}$/u;
   /** 정확한 호스트 이름만: 소문자 글자 · 숫자 · 하이픈 마디 둘 이상, 와일드카드 · IP · 포트 없음 */
   private static readonly HOST =
     /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
-  /** moida.json이 없는 묶음: 템플릿 앱, 바깥 주소 · 회원 · 표 없음 */
-  static readonly NONE = new AppManifest([], AppManifest.TEMPLATED, false, [], null, {});
+  /** moida.json이 없는 묶음: 정적 앱, 바깥 주소 · 회원 · 표 없음 */
+  static readonly NONE = new AppManifest(
+    [],
+    AppManifest.STATIC,
+    false,
+    false,
+    [],
+    null,
+    {},
+    null,
+    AppFunctionsSpec.NONE,
+  );
 
   private constructor(
     readonly hosts: readonly string[],
     readonly render: AppCodeRender,
     readonly members: boolean,
+    /** 회원 글 · 댓글 · 신고를 받는가 (community 모듈의 글, 2026-11-28 앱 종류 대신) */
+    readonly community: boolean,
     readonly permissions: readonly string[],
     readonly theme: Readonly<AppThemeSpec> | null,
     readonly tables: Readonly<Record<string, AppTableSpec>>,
+    /**
+     * 붙일 모듈 (moida.json의 modules): 플러그인 이름 → 앱마다 설정. moida.js에는 적은 것 가운데 켜진 플러그인만 붙는다.
+     * 칸이 없으면 null: 그 전에 만든 앱이라 켜진 플러그인을 모두 붙인다 (옛 앱이 깨지지 않게)
+     */
+    readonly modules: Readonly<Record<string, Readonly<Record<string, AppModuleValue>>>> | null,
+    /** 함수 · 나갈 주소 · 비밀의 이름 (함수가 없으면 AppFunctionsSpec.NONE) */
+    readonly functions: AppFunctionsSpec,
   ) {}
 
   /** moida.json의 글에서. 모양이 틀리면 RuleViolation */
@@ -70,11 +98,10 @@ export class AppManifest {
     if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed))
       throw new RuleViolation(`${file}은 객체여야 해요`);
     const raw = parsed as Record<string, unknown>;
-    const render = raw.render ?? AppManifest.TEMPLATED;
-    if (render !== AppManifest.TEMPLATED && render !== AppManifest.STATIC)
-      throw new RuleViolation(
-        `그리는 법(render)은 ${AppManifest.TEMPLATED} · ${AppManifest.STATIC} 중 하나예요`,
-      );
+    const render = raw.render ?? AppManifest.STATIC;
+    if (render === AppManifest.TEMPLATED)
+      throw new RuleViolation('템플릿 앱은 없어졌어요. render는 static만 써요');
+    if (render !== AppManifest.STATIC) throw new RuleViolation('그리는 법(render)은 static이에요');
     // 데이터 약속의 칸 이름은 moida (옛 선언서는 cairn, 2026-11-28 이름 바꾸기 전)
     const contract = raw.moida ?? raw.cairn;
     if (contract !== undefined && contract !== AppManifest.CONTRACT)
@@ -82,31 +109,87 @@ export class AppManifest {
     if (raw.members !== undefined && typeof raw.members !== 'boolean')
       throw new RuleViolation('회원(members)은 true · false로 적어요');
     const members = raw.members === true;
+    if (raw.community !== undefined && typeof raw.community !== 'boolean')
+      throw new RuleViolation('회원 글(community)은 true · false로 적어요');
+    const community = raw.community === true;
+    if (community && !members)
+      throw new RuleViolation('회원 글(community)은 회원(members)과 함께 적어요 ("members": true)');
+    const tables = AppManifest.tablesOf(raw.tables ?? {});
     return new AppManifest(
       AppManifest.hostsOf(raw.hosts ?? []),
       render as AppCodeRender,
       members,
+      community,
       AppManifest.permissionsOf(raw.permissions ?? []),
       AppManifest.themeOf(raw.theme),
-      AppManifest.tablesOf(raw.tables ?? {}),
+      tables,
+      raw.modules === undefined ? null : AppModulesSpec.of(raw.modules),
+      AppFunctionsSpec.of(raw, Object.keys(tables), (h) => AppManifest.HOST.test(h)),
     );
   }
 
-  /** blog.apps.code_manifest에 둔 값에서 (쌓을 때 검사한 값이라 틀리면 없는 것으로 읽는다) */
+  /**
+   * 템플릿 앱 시절(2026-11-28 전)에 쌓은 선언서인가: render가 static이 아니다 (그때는 선언서가 없거나 render가 없으면 템플릿).
+   * 그때 쌓은 버전에만 묻는다: 지금 쌓는 버전은 render가 없어도 정적 앱이다
+   */
+  static isLegacy(text: string | null): boolean {
+    if (text === null) return true;
+    try {
+      return (JSON.parse(text) as { render?: unknown } | null)?.render !== AppManifest.STATIC;
+    } catch {
+      return true;
+    }
+  }
+
+  /**
+   * 옛 선언서를 정적 앱의 선언서 글로: render만 static으로 바꾸고 나머지(바깥 주소 · 회원 · 권한 · 테마 · 표)는 그대로 둔다.
+   * JSON이 아니면 빈 선언서. 나머지 칸의 모양은 묶음 규칙(AppCodeBundle)이 본다 (템플릿 앱 전환 · 옛 백업 복원)
+   */
+  static legacy(text: string | null): string {
+    let raw: unknown = {};
+    try {
+      raw = text === null ? {} : JSON.parse(text);
+    } catch {
+      raw = {};
+    }
+    const kept = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    return `${JSON.stringify({ ...kept, render: AppManifest.STATIC }, null, 2)}\n`;
+  }
+
+  /** blog.apps.code_manifest에 둔 값에서 (쌓을 때 검사한 값이라 틀리면 없는 것으로 읽는다. 옛 render는 보지 않는다) */
   static stored(raw: unknown): AppManifest {
     try {
-      return AppManifest.of(JSON.stringify(raw ?? {}));
+      const kept = raw !== null && typeof raw === 'object' ? raw : {};
+      return AppManifest.of(JSON.stringify({ ...kept, render: AppManifest.STATIC }));
     } catch {
       return AppManifest.NONE;
     }
   }
 
   /**
-   * 이 선언을 그 종류의 앱에 둘 수 있는가. 회원이 쓰는 규칙(member · owner)은 회원을 받는 앱에서만
-   * (커뮤니티 앱은 늘 회원이 있다). 아니면 RuleViolation
+   * 옛 커뮤니티 종류 앱(apps.kind = community)의 선언서 글로: 회원 · 회원 글을 켜고 나머지는 그대로 둔다 (2026-11-28 전환).
+   * JSON이 아니면 빈 선언서에 켠다
    */
-  assertFits(kind: string, community: string): void {
-    if (this.members || kind === community) return;
+  static withCommunity(text: string | null): string {
+    let raw: unknown = {};
+    try {
+      raw = text === null ? {} : JSON.parse(text);
+    } catch {
+      raw = {};
+    }
+    const kept = raw !== null && typeof raw === 'object' && !Array.isArray(raw) ? raw : {};
+    const merged = { ...kept, render: AppManifest.STATIC, members: true, community: true };
+    return `${JSON.stringify(merged, null, 2)}\n`;
+  }
+
+  /** 앱 줄에 둔 선언(apps.code_manifest)이 회원 글을 받는가 (쌓을 때 검사한 값) */
+  static communityOf(stored: unknown): boolean {
+    return (stored as { community?: unknown } | null)?.community === true;
+  }
+
+  /** 회원이 쓰는 규칙(member · owner)의 표는 회원을 받는 앱에서만. 아니면 RuleViolation */
+  assertFits(): void {
+    if (this.members) return;
     for (const [name, spec] of Object.entries(this.tables))
       if ([spec.read, spec.write].some((rule) => AppManifest.BY_MEMBER.includes(rule)))
         throw new RuleViolation(
@@ -127,12 +210,29 @@ export class AppManifest {
     }
   }
 
+  /** 묶음의 파일에 붙인다: 함수마다 코드 파일이 있는지 보고 functions/ 아래 파일의 해시를 모은다. 아니면 RuleViolation */
+  withCode(files: PageFiles): AppManifest {
+    if (this.functions.empty) return this;
+    return new AppManifest(
+      this.hosts,
+      this.render,
+      this.members,
+      this.community,
+      this.permissions,
+      this.theme,
+      this.tables,
+      this.modules,
+      this.functions.bind(files),
+    );
+  }
+
   /** 정리한 모양 (apps.code_manifest · 이벤트 · 응답) */
   toJSON() {
     return {
       render: this.render,
       hosts: [...this.hosts],
       members: this.members,
+      community: this.community,
       permissions: [...this.permissions],
       theme: this.theme === null ? null : { ...this.theme },
       tables: Object.fromEntries(
@@ -141,6 +241,11 @@ export class AppManifest {
           { columns: { ...t.columns }, read: t.read, write: t.write },
         ]),
       ),
+      modules:
+        this.modules === null
+          ? null
+          : Object.fromEntries(Object.entries(this.modules).map(([n, v]) => [n, { ...v }])),
+      ...this.functions.toJSON(),
     };
   }
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
-// messenger-telegram의 콘솔 화면 (운영 › 텔레그램). 텔레그램 봇으로 대표와 대화한다.
+// messenger-telegram의 콘솔 화면 (일 › 텔레그램). 텔레그램 봇으로 대표와 대화한다.
 //   연결 코드: 받은 코드를 봇에게 보낸 텔레그램 계정이 이 공간에 이어진다 (10분, 한 번만)
 //   이어 둔 계정: 그 계정의 말만 대표에게 가고, 텔레그램에서 쓴 대화의 답 · 결과 카드 알림이 돌아간다
 // 승인은 콘솔에서만 한다. 봇 토큰 · 바깥 주소 · 웹훅 연결은 설정 › 플러그인 › messenger-telegram.

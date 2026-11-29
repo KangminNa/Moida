@@ -16,6 +16,9 @@
 //     웹 자리 store.after — 스토어 첫 화면 아래 (email의 앱 소식 구독)
 // 0.14 (2026-11-26): provideMail(BaseMailer, uses의 mail) — 코어의 확인 메일(가입 · 비밀번호 다시 정하기의 인증코드)을 보내는 길 (email)
 // 0.15 (2026-11-27): lookup:news-address — 소식 메일을 받기로 한 계정의 메일(계정 id → 메일). 서버 자신의 동작(이벤트 · 반복 작업)에서만 묻는다 (email)
+// 0.16 (2026-11-27): moida.own() — 이벤트 처리기 · 확인 메일 · 관리 동작도 자기 동작을 부른다 (email의 MailGate)
+// 0.17 (2026-11-28): 앱 모듈 — work.appId(앱 도메인 · 공통 앱 도메인으로 온 요청의 앱), 목록 파일 app(앱마다 설정 칸 · 한도 · 사용량 동작).
+//     앱은 moida.json의 modules에 적은 플러그인만 moida.js에 붙는다 (docs/스토어.md 15장)
 export {
   ActionResult,
   Actor,

@@ -102,8 +102,6 @@ export class Job {
     readonly tool: string,
     readonly runToken: string | null,
     readonly leaseUntil: Date | null,
-    /** 회사 목표부터 이 일의 목표까지 (제목) */
-    readonly goalChain: readonly string[] = [],
     /** 바로 아래 팀. 있으면 delegate_task로 일을 나눠 맡길 수 있다 */
     readonly team: readonly TeamMember[] = [],
     /** 맡긴 하위 작업의 결과 (깨어난 일) */
@@ -134,7 +132,7 @@ export class Job {
     readonly refs: JobRefs = JobRefs.NONE,
     /** 이번 실행의 세션 키 (next_jobs의 run, 2026-11-17). 작업 세션에 기록하지 않는 일은 null */
     readonly lineage: JobLineage | null = null,
-    /** 맡긴 팀장이 정한 결과 형식 (위임 계약 D1). 맡긴 일이 아니거나 정하지 않았으면 null */
+    /** 맡긴 쪽이 정한 결과 형식 (위임 계약 D1). 맡긴 일이 아니거나 정하지 않았으면 null */
     readonly deliver: string | null = null,
     /** 결과를 앱 코드의 새 버전으로 내는 만들기 작업인가 (payload.appCode, 스토어 1-6). 받은 코드 위에 바뀐 파일만 낸다 */
     readonly appCode = false,
@@ -142,7 +140,7 @@ export class Job {
     readonly lead = false,
     /** 하위 작업을 기다리다 깬 까닭 (next_jobs의 wake, 팀원 기다리기). 처음 빌린 일이면 null */
     readonly wake: string | null = null,
-    /** 팀장이 맡긴 일인가 (payload.delegatedBy). 아래 팀이 없으면 일이 클 때 ask_help로 도움을 청한다 (2026-11-20) */
+    /** 맡겨진 일인가 (payload.delegatedBy). 지시에 없는 큰 판단은 ask_lead로 묻는다 (2026-11-24) */
     readonly delegated = false,
     /** 지시문에 더할 payload의 단락 (JobNotes: 계획 · 앞 단계의 결과 · 대표의 답 · 이 일의 방법) */
     readonly notes: readonly JobNote[] = [],
@@ -167,10 +165,6 @@ export class Job {
       agent.text('tool') || payload.text('tool'),
       raw.optionalText('run_token'),
       lease === null ? null : new Date(lease),
-      raw
-        .list('goal_chain')
-        .map((g) => g.text('title'))
-        .filter(Boolean),
       raw.list('team').map((m) => TeamMember.from(m)),
       raw.list('subtask_results').map((r) => SubtaskResult.from(r)),
       raw.number('rounds_left'),
@@ -240,7 +234,6 @@ export class Job {
       this.tool,
       this.runToken,
       this.leaseUntil,
-      this.goalChain,
       this.team,
       this.subtaskResults,
       this.roundsLeft,
@@ -339,8 +332,6 @@ export class Job {
         prompts.fill('target', { kind, id, version: version === null ? null : String(version) }),
       );
     }
-    if (this.goalChain.length > 0)
-      parts.push(prompts.fill('goal', { chain: this.goalChain.join(' › ') }));
     if (this.revisionNote) parts.push(prompts.fill('revision', { note: this.revisionNote }));
     for (const note of this.notes) parts.push(note.part(prompts));
     if (this.subtaskResults.length > 0)
@@ -371,7 +362,7 @@ export class Job {
     if (this.skill && skillReady) parts.push(prompts.fill('skill', { name: this.skill }));
     else if (this.skill && skillText)
       parts.push(prompts.fill('skill', { name: this.skill, text: skillText.trim() }));
-    // 도움 요청 (2026-11-20): 맡겨진 일에서만 (큰 갈래는 위에 알리고, 작은 부분은 일꾼도 직접 맡긴다 2026-11-28)
+    // 맡겨진 일에서만 ask_lead를 알린다 (2026-11-24, ask_help는 2026-11-28에 지웠다: 일꾼도 직접 맡긴다)
     const help = this.delegated;
     parts.push(prompts.fill('work', { outputs: outputsDir, browse: this.isBrowse, help }));
     // 외부 도구 (2차 7단계): 어댑터가 붙이는 조건과 같다 (MCP가 붙는 일, 셸이 없는 일)

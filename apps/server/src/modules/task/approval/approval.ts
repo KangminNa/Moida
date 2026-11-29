@@ -1,6 +1,5 @@
 import { BaseEntity, DomainEvent, RuleViolation, SettingKinds, TableEntity } from '../../platform';
 import type { Agent } from '../agent/agent';
-import type { GoalRun } from '../goal-run/goal-run';
 import { Task } from '../task/task';
 import type { ApprovalNew, ApprovalRow, ApprovalStatus } from '../task.tables';
 import { ApprovalProposedView, ApprovalRequestedView, ApprovalView } from './approval.view';
@@ -28,9 +27,6 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
   /** 서버가 올리는 동작: 에이전트가 한 달 한도를 넘겼다 */
   static readonly RAISE_LIMIT = 'task.agent.raise_limit';
   /** 서버가 올리는 동작: 목표 실행의 중간 결재 (승인하면 다음 회차) · 최종 결재 (승인하면 완료) */
-  static readonly GOAL_CONTINUE = 'task.goal.continue';
-  static readonly GOAL_COMPLETE = 'task.goal.complete';
-  static readonly GOAL_RUN = 'goal_run';
   /** 서버가 올리는 동작: 대화 한 회차의 결과 카드 (대상은 대화, 판은 회차) */
   static readonly CARD = 'task.chat.result';
   static readonly CHAT = 'chat';
@@ -92,26 +88,6 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
         target_id: agent.id,
         target_version: agent.version,
         note: `이번 달 ${usedThisMonth} 토큰 사용, 한도 ${agent.monthlyLimit}`,
-      },
-      now,
-    );
-  }
-
-  /**
-   * 목표 실행의 결재 (서버가 올린다): 중간(task.goal.continue) · 최종(task.goal.complete).
-   * 작업에 묶이지 않는다 (회차 작업은 이미 끝났다). 대상은 실행이고, 결정은 task 모듈의 GoalRunService가 받는다
-   */
-  static forGoalRun(run: GoalRun, action: string, note: string, now: Date): Approval {
-    return Approval.open(
-      {
-        space_id: run.spaceId,
-        task_id: null,
-        agent_id: run.agentId,
-        action,
-        target_kind: Approval.GOAL_RUN,
-        target_id: run.id,
-        target_version: run.version,
-        note: Approval.cleanNote(note),
       },
       now,
     );

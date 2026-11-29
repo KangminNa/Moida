@@ -45,7 +45,7 @@ export async function AppsHome({
   const apps: DeckApp[] = ordered.map((a) => ({
     slug: a.slug,
     name: a.name,
-    kind: a.kind,
+    community: a.community,
     description: a.description ?? '',
     href: a.url,
     path: shownPath(a.url, shared && appsOrigin ? new URL(appsOrigin).host : host),

@@ -1,19 +1,34 @@
 import type { Sql } from '../../platform';
 import type { RestoredApp } from '../app/restored-app';
 import { RestoredAppCode } from '../app-code/restored-app-code';
-import type { RestoredPost } from './post-restore';
+import type { IssueRow, MenuRow, PageRevisionNew, PageRow } from '../blog.tables';
+import type { RestoredPost } from './restored-post';
 
-// 복원의 blog 쓰기. 앱(+ 코드 버전 1) + 글 + 첫 판 + 참고 wiki + 사진 행을 새 행으로만 넣는다.
+// 복원의 blog 쓰기. 앱(+ 코드 버전 1) + 메뉴 · 호 + 글 + 첫 판 + 참고 wiki + 사진 행 + 페이지(+ 판 1)를 새 행으로만 넣는다.
 // 칸은 RestoredApp · RestoredPost가 정한다. outbox에는 남기지 않는다.
 export class PostRestoreRepository {
   constructor(private readonly tx: Sql) {}
 
-  /** 있는 앱 · 글의 수 (휴지통 포함: 주소를 차지한다). 끝날 때까지 새 앱 · 글이 끼어들지 못하게 잠근다 */
-  async existing(): Promise<readonly [number, number]> {
-    await this.tx`LOCK TABLE blog.apps, blog.posts IN SHARE ROW EXCLUSIVE MODE`;
-    const [row] = await this.tx<{ apps: number; posts: number }[]>`
-      SELECT (SELECT count(*)::int FROM blog.apps) AS apps, (SELECT count(*)::int FROM blog.posts) AS posts`;
-    return [Number(row?.apps), Number(row?.posts)];
+  /** 있는 앱 · 글 · 페이지의 수 (휴지통 포함: 주소를 차지한다). 끝날 때까지 새 것이 끼어들지 못하게 잠근다 */
+  async existing(): Promise<readonly [number, number, number]> {
+    await this.tx`LOCK TABLE blog.apps, blog.posts, blog.pages IN SHARE ROW EXCLUSIVE MODE`;
+    const [row] = await this.tx<{ apps: number; posts: number; pages: number }[]>`
+      SELECT (SELECT count(*)::int FROM blog.apps) AS apps, (SELECT count(*)::int FROM blog.posts) AS posts,
+             (SELECT count(*)::int FROM blog.pages) AS pages`;
+    return [Number(row?.apps), Number(row?.posts), Number(row?.pages)];
+  }
+
+  async saveMenu(row: MenuRow): Promise<void> {
+    await this.tx`INSERT INTO blog.menus ${this.tx(row as never)}`;
+  }
+
+  async saveIssue(row: IssueRow): Promise<void> {
+    await this.tx`INSERT INTO blog.issues ${this.tx(row as never)}`;
+  }
+
+  async savePage(row: PageRow, revision: PageRevisionNew): Promise<void> {
+    await this.tx`INSERT INTO blog.pages ${this.tx(row as never)}`;
+    await this.tx`INSERT INTO blog.page_revisions ${this.tx(revision as never)}`;
   }
 
   /** withIcon: 아이콘 파일이 들어왔을 때만 아이콘을 가리킨다. code: 백업 때 보이던 코드가 있으면 버전 1로 */

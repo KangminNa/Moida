@@ -7,8 +7,6 @@ import type { TaskRow } from '../task.tables';
 //   지금까지로 마무리(끝나지 않은 하위 작업은 취소, 승인을 기다리는 일은 관리자가 정하게 둔다) ·
 //   wait_subtasks로 더 기다리기(골라서 취소) · delegate_task로 더 맡기기.
 // 깬 까닭은 payload.wake에 둔다 (next_jobs의 wake, 러너의 지시문). 관리자가 재촉하면(owner) 더 맡기거나 기다리지 못한다.
-// 도움 요청 (2026-11-20): 맡겨진 팀원이 일이 커서 나눌 부분을 적으면(MCP ask_help) 실행 기록 한 줄로 남기고 팀장을 먼저
-// 깨운다(help). 팀장은 끝나지 않은 일마다 최근 진행 기록(그 줄 포함)을 받아 다른 팀원에게 나눠 맡긴다.
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. Task · TaskService · DelegationPolicy가 쓴다
 export class SubtaskWait {
   /** 하위 작업이 모두 끝남 (예전 그대로) */
@@ -19,17 +17,10 @@ export class SubtaskWait {
   static readonly DEADLINE = 'deadline';
   /** 관리자가 지금까지로 답하라고 함 */
   static readonly OWNER = 'owner';
-  /** 팀원이 나눌 부분을 적어 도움을 청함 */
-  static readonly HELP = 'help';
   /** 관리자가 팀의 판단을 바꿈 (L1 중간 판단 알림): 바꾼 말은 회차의 덧붙인 말로 이 실행에 실린다 */
   static readonly CHANGE = 'change';
   /** 일꾼이 대표에게 물음 (ask_lead, 2026-11-24 LeadTalk): 그 일꾼은 답을 기다린다 */
   static readonly QUESTION = 'question';
-  /** 도움 요청 한 줄의 앞머리 (실행 기록에서 진행 기록과 구분한다) */
-  static readonly HELP_PREFIX = '도움 요청: ';
-  /** 일 하나가 청할 수 있는 도움의 수 · 나눌 부분의 길이 */
-  static readonly HELP_MAX = 2;
-  static readonly HELP_TEXT_MAX = 1000;
   /** 기한으로 고를 수 있는 분 */
   static readonly MINUTES_MAX = 120;
   /** 기한을 고르지 않았을 때 (분): 맡긴 일 가운데 가장 긴 종류의 값 */
@@ -46,7 +37,6 @@ export class SubtaskWait {
     failed: '하위 작업 하나가 실패해 먼저 깨웠어요 (나머지는 계속 돌아요)',
     deadline: '기다리는 기한이 지나 지금까지의 결과로 깨웠어요',
     owner: '관리자가 지금까지의 결과로 답해 달라고 했어요',
-    help: '일꾼이 나눌 부분을 적어 도움을 청해 먼저 깨웠어요 (나머지는 계속 돌아요)',
     change: '관리자가 팀의 판단을 바꿔 먼저 깨웠어요 (나머지는 계속 돌아요)',
     question: '일꾼이 물어서 먼저 깨웠어요 (그 일꾼은 답을 기다려요)',
   };
@@ -103,11 +93,11 @@ export class SubtaskWait {
       row.status === 'queued' ||
       row.status === 'running' ||
       (row.status === 'waiting' && row.wait_reason === 'subtasks');
-    if (!ok) throw new Conflict(`팀원을 기다리는 작업이 아니에요 (${row.status})`);
+    if (!ok) throw new Conflict(`일꾼을 기다리는 작업이 아니에요 (${row.status})`);
   }
 
-  /** 도움을 청할 수 있는 일: 이 에이전트가 살아 있는 임대로 일하는 중이고, 팀장이 맡긴 일(위 작업이 있음) */
-  static assertHelpable(
+  /** 맡긴 쪽에 물을 수 있는 일 (ask_lead): 이 에이전트가 살아 있는 임대로 일하는 중이고, 맡겨진 일(위 작업이 있음) */
+  static assertAskable(
     row: Pick<TaskRow, 'agent_id' | 'status' | 'parent_id'>,
     agentId: string,
     leaseAlive: boolean,
@@ -116,20 +106,7 @@ export class SubtaskWait {
     if (row.status !== 'running' || !leaseAlive)
       throw new Conflict(`실행 중인 작업이 아니에요 (${row.status})`);
     if (row.parent_id === null)
-      throw new RuleViolation('맡겨진 일에서만 도움을 청해요. 맨 위 일은 직접 나눠 맡겨요');
-  }
-
-  /** 이미 청한 수가 한도면 RuleViolation */
-  static assertHelpLeft(asked: number): void {
-    if (asked >= SubtaskWait.HELP_MAX)
-      throw new RuleViolation(
-        `도움은 일 하나에 ${SubtaskWait.HELP_MAX}번까지예요. 나머지는 직접 끝내요`,
-      );
-  }
-
-  /** 실행 기록에 남기는 도움 요청 한 줄 */
-  static helpLine(part: string): string {
-    return `${SubtaskWait.HELP_PREFIX}${part}`;
+      throw new RuleViolation('맡겨진 일에서만 물어요. 맨 위 일은 직접 정해요');
   }
 
   /** 관리자가 재촉한 작업은 더 맡기거나 기다리지 않는다 */

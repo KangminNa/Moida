@@ -2,21 +2,15 @@ import type { Readable } from 'node:stream';
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, Database, HostGate, NotFound, SecretBox } from '../../platform';
 import { App } from '../app/app';
-import { apps, pages } from '../blog.schema';
+import { apps } from '../blog.schema';
 import type { AppRow } from '../blog.tables';
-import { Page } from '../page/page';
 import { PageFiles } from '../page/page-files';
 import type { AppFileInput, AppScreenInput } from './app-code.input';
 import { AppCodeQuery } from './app-code.query';
 import { AppCodeBundle } from './app-code-bundle';
 import type { AppCodeFiles } from './app-code-files';
 import { AppScreenQuery } from './app-screen.query';
-import {
-  AppScreenPageView,
-  AppScreenRedirectView,
-  AppScreenStaticView,
-  AppScreenView,
-} from './app-screen.view';
+import { AppScreenRedirectView, AppScreenStaticView } from './app-screen.view';
 import { AppTicket } from './app-ticket';
 
 /** 앱 코드의 파일 하나 (웹의 /<앱>/files/<이름>) */
@@ -29,8 +23,8 @@ export class AppFileAnswer {
   ) {}
 }
 
-// 방문자가 보는 앱 화면 (스토어 1-6, docs/스토어.md 9.4 · 9.5). 웹의 /<앱>/… 이 화면 하나에 필요한 것(템플릿 · 바깥 주소 · 데이터)을,
-// /<앱>/files/<이름>이 파일 하나를 여기서 받는다. 그리기(Mustache)와 격리 머리글은 웹이 한다.
+// 방문자가 보는 앱 화면 (스토어 1-6 · 9.13, docs/스토어.md 9.4 · 9.5). 웹의 /<앱>/… 이 화면 하나에 필요한 것(그 주소의 파일 · 바깥 주소 · 데이터)을,
+// /<앱>/files/<이름>이 파일 하나를 여기서 받는다. 앱은 모두 정적 앱이다 (템플릿 앱은 2026-11-28에 없앴다). 데이터 블록 · 격리 머리글은 웹이 붙인다.
 // 볼 수 있는 앱 = 공개 앱 (방문자 · 관리자 모두 같은 화면), 또는 미리 보기 토큰의 그 앱 하나 (비공개여도 공개된 것처럼).
 // 없는 앱 · 비공개 앱 · 틀린 토큰은 모두 같은 404다: 앱이 있다는 사실도 드러나지 않는다 (원칙 5).
 // 앱마다 도메인 (스토어 3-0): 웹이 방문자가 연 호스트(host)를 함께 넘긴다. 그 앱의 도메인이면 도메인의 뿌리가 앱 주소이고
@@ -39,14 +33,6 @@ export class AppFileAnswer {
 @Injectable()
 export class AppSiteQuery extends BaseQuery {
   private static readonly MISSING = '없는 앱이에요';
-  /** 화면 → 템플릿. 없으면 index.html (앱 안의 없는 주소만 404.html이고, 없으면 Moida의 404) */
-  private static readonly TEMPLATES: Readonly<Record<string, string>> = {
-    [AppScreenQuery.POST]: 'post.html',
-    [AppScreenQuery.MENU]: 'list.html',
-    [AppScreenQuery.ISSUE]: 'issue.html',
-    [AppScreenQuery.TOPIC]: 'topic.html',
-  };
-  private static readonly NOT_FOUND = '404.html';
   /** 파일 이름처럼 생긴 마디 (확장자) */
   private static readonly EXTENSION = /\.[A-Za-z0-9]{1,8}$/;
 
@@ -68,7 +54,7 @@ export class AppSiteQuery extends BaseQuery {
     actor: Actor,
     req: AppScreenInput,
     now: Date,
-  ): Promise<AppScreenView | AppScreenRedirectView | AppScreenPageView | AppScreenStaticView> {
+  ): Promise<AppScreenRedirectView | AppScreenStaticView> {
     const found = await this.visible(actor, req.slug, req.ticket, now);
     if (found instanceof AppScreenRedirectView) {
       const rest = req.path.map(encodeURIComponent).join('/');
@@ -82,11 +68,6 @@ export class AppSiteQuery extends BaseQuery {
       return AppSiteQuery.toDomain(app.domain, req);
     const root = own ? '' : `/${app.slug}`;
     const base = ticket === null ? root : `${root}/${AppTicket.MARK}${req.ticket}`;
-    // 페이지 앱 P1 ④: 앱 코드를 만든 적이 없는 페이지 앱은 공개 페이지가 있으면 그 페이지가 화면이다 (파일은 한 칸짜리 주소)
-    if (ticket === null && app.kind === App.PAGE && app.code_seq === null && req.path.length <= 1) {
-      const page = await this.shownPage(app.id);
-      if (page !== null) return new AppScreenPageView(page, req.path[0] ?? null, root);
-    }
     const site = own ? ((await this.gate.siteOrigin()) ?? '') : null;
     const code = await this.code.filesOf(actor, app, ticket?.seq ?? null);
     const manifest = await this.code.manifestOf(actor, code);
@@ -98,40 +79,18 @@ export class AppSiteQuery extends BaseQuery {
       console:
         actor.kind === 'owner' && actor.spaceId === app.space_id ? `/admin/store/${app.id}` : null,
     };
-    // 정적 앱 (스토어 9.13): 주소는 묶음의 파일이다. 데이터는 그 주소의 것 (앱 JS가 읽는다, 2026-11-25 스토어 14 A3:
+    // 주소는 묶음의 파일이다 (스토어 9.13). 데이터는 그 주소의 것 (앱 JS가 읽는다, 스토어 14 A3:
     // 글 · 메뉴 · 호 주소면 그 글 · 메뉴 · 호, 앱 안의 화면 주소면 데이터의 screen이 missing이고 앱 JS가 그린다)
-    if (manifest.render === AppCodeBundle.STATIC) {
-      const file = AppSiteQuery.staticFile(code, req.path);
-      const text =
-        file !== null && AppCodeBundle.isTemplate(file)
-          ? await this.code.textOf(actor, code, file, AppCodeBundle.TEMPLATE_BYTES_MAX)
-          : null;
-      if (text === null)
-        return new AppScreenStaticView(code.seq, file, null, manifest.hosts, null, access);
-      const data = await this.screens.screen(actor, app, base, site, req.path, req.cursor);
-      if (data instanceof AppScreenRedirectView) return data;
-      return new AppScreenStaticView(code.seq, file, text, manifest.hosts, data, access);
-    }
+    const file = AppSiteQuery.staticFile(code, req.path);
+    const text =
+      file !== null && AppCodeBundle.isHtml(file)
+        ? await this.code.textOf(actor, code, file, AppCodeBundle.HTML_BYTES_MAX)
+        : null;
+    if (text === null)
+      return new AppScreenStaticView(code.seq, file, null, manifest.hosts, null, access);
     const data = await this.screens.screen(actor, app, base, site, req.path, req.cursor);
     if (data instanceof AppScreenRedirectView) return data;
-    const templates = await this.templatesOf(actor, code);
-    // 페이지 앱의 다른 화면은 그 이름의 템플릿이고, 없으면 앱 안의 없는 주소다
-    const view = data.screen === AppScreenQuery.VIEW ? `${req.path[0]}.html` : null;
-    const missing =
-      data.screen === AppScreenQuery.MISSING || (view !== null && !templates.has(view));
-    const wanted = missing
-      ? AppSiteQuery.NOT_FOUND
-      : (view ?? AppSiteQuery.TEMPLATES[data.screen] ?? PageFiles.ENTRY);
-    const template = templates.has(wanted) ? wanted : missing ? null : PageFiles.ENTRY;
-    return new AppScreenView(
-      missing ? 404 : 200,
-      code.seq,
-      template,
-      templates,
-      manifest.hosts,
-      data,
-      access,
-    );
+    return new AppScreenStaticView(code.seq, file, text, manifest.hosts, data, access);
   }
 
   /**
@@ -141,21 +100,11 @@ export class AppSiteQuery extends BaseQuery {
   private static staticFile(code: AppCodeFiles, path: readonly string[]): string | null {
     const named = path.join('/');
     if (named === '') return PageFiles.ENTRY;
-    if (named === AppCodeBundle.DESIGN) return null;
+    if (AppCodeBundle.isPrivate(named)) return null;
     if (code.files.find(named)) return named;
     const index = `${named}/${PageFiles.ENTRY}`;
     if (code.files.find(index)) return index;
     return AppSiteQuery.EXTENSION.test(path.at(-1) ?? '') ? null : PageFiles.ENTRY;
-  }
-
-  /** 페이지 앱의 화면이 될 페이지: 그 앱에 든 공개 페이지 중 판이 있는 첫 것 (만든 순서) */
-  private async shownPage(appId: string): Promise<string | null> {
-    const rows = await this.rows(
-      pages,
-      { app_id: appId, visibility: Page.PUBLIC },
-      { order: ['created_at', 'id'], columns: ['name', 'current_seq'] },
-    );
-    return rows.find((p) => p.current_seq > 0)?.name ?? null;
   }
 
   /** 연결을 확인한 도메인의 같은 경로 (· 다음 쪽 커서) */
@@ -165,14 +114,10 @@ export class AppSiteQuery extends BaseQuery {
     return new AppScreenRedirectView(`https://${domain}/${rest}${more}`, true);
   }
 
-  /** 파일 하나 (HTML은 내보내지 않는다: 채우지 않은 템플릿이 그대로 보이지 않게. 정적 앱의 HTML도 화면으로만 나간다) */
+  /** 파일 하나 (HTML은 내보내지 않는다: 데이터 블록 · <base>를 넣는 화면으로만 나간다) */
   async file(actor: Actor, req: AppFileInput, now: Date): Promise<AppFileAnswer> {
     const found = await this.visible(actor, req.slug, req.ticket, now);
-    if (
-      found instanceof AppScreenRedirectView ||
-      req.isTemplate ||
-      req.name === AppCodeBundle.DESIGN
-    )
+    if (found instanceof AppScreenRedirectView || req.isHtml || AppCodeBundle.isPrivate(req.name))
       throw new NotFound('없는 파일이에요');
     const { app, ticket } = found;
     const code = await this.code.filesOf(actor, app, ticket?.seq ?? null);
@@ -208,16 +153,5 @@ export class AppSiteQuery extends BaseQuery {
       throw new NotFound(AppSiteQuery.MISSING);
     const sealed = new AppTicket(app.id).seal(this.box, now);
     return new AppScreenRedirectView(`/${app.slug}/${AppTicket.MARK}${sealed}`);
-  }
-
-  /** 템플릿(.html) 전부: 이름 → 글. 저장할 때 크기를 검사했다 */
-  private async templatesOf(actor: Actor, code: AppCodeFiles): Promise<Map<string, string>> {
-    const found = new Map<string, string>();
-    for (const f of code.files.toJSON()) {
-      if (!AppCodeBundle.isTemplate(f.name)) continue;
-      const text = await this.code.textOf(actor, code, f.name, AppCodeBundle.TEMPLATE_BYTES_MAX);
-      if (text !== null) found.set(f.name, text);
-    }
-    return found;
   }
 }

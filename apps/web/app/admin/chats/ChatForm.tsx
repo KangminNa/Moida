@@ -39,6 +39,8 @@ export function ChatForm({
   refsEnabled = false,
   onUpload = null,
   onSubmit,
+  initialMessage = '',
+  initialRefs = [],
 }: {
   busy: boolean;
   problem: string | null;
@@ -53,9 +55,12 @@ export function ChatForm({
   /** 파일을 올려 결과물 참조로 (패널이 올린다) */
   onUpload?: ((file: File) => Promise<RefChoice | null>) | null;
   onSubmit: (body: ChatMessageBody) => void;
+  /** 처음 채워 둘 글 · 참조 (새 대화의 "대화로 맡기기", 2026-11-28) */
+  initialMessage?: string;
+  initialRefs?: readonly RefChoice[];
 }) {
-  const [message, setMessage] = useState('');
-  const [refs, setRefs] = useState<RefChoice[]>([]);
+  const [message, setMessage] = useState(initialMessage);
+  const [refs, setRefs] = useState<RefChoice[]>([...initialRefs]);
   const [picking, setPicking] = useState(false);
   /** 올리는 중인 사진 장수 (그동안 보내지 않는다: 보내면 사진이 빠진다) */
   const [waiting, setWaiting] = useState(0);

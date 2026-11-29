@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, ApiResult, TestUser } from '../../../testing/api-client';
+import { CommunitySite } from '../../../testing/community-site';
 import { Database, HostGate } from '../../platform';
 
 // 앱마다 도메인 (스토어 3-0, docs/스토어.md 11장): 도메인 정하기(관리자) · 앱 도메인으로 온 요청(HostGate) ·
@@ -32,7 +33,7 @@ function viaHost(
 }
 
 async function newApp(slug: string, kind = 'blog'): Promise<Json> {
-  return ok(
+  const made = ok(
     await api.request('POST', '/api/apps', owner, {
       requestId: randomUUID(),
       kind,
@@ -41,6 +42,8 @@ async function newApp(slug: string, kind = 'blog'): Promise<Json> {
     }),
     201,
   );
+  // 회원 글은 선언서로 받는다 (2026-11-28)
+  return kind === 'community' ? CommunitySite.declare(api, owner, made) : made;
 }
 
 const patch = (app: Json, body: Json, as = owner, headers: Record<string, string> = {}) =>
@@ -259,7 +262,7 @@ describe('커뮤니티 앱의 공개와 화면 (스토어 3-2)', () => {
     ok(await patch(await newApp(`plainblog-${mark}`), { visibility: 'public' }));
   });
 
-  test('화면: 첫 화면은 index.html, 글은 t/<글 id> → topic.html, 그 밖의 주소는 404.html', async () => {
+  test('화면: 정적 앱의 index.html 하나, 글 t/<글 id>는 데이터의 screen이 topic, 그 밖의 주소는 missing', async () => {
     const club = ok(
       await patch(await linked(await newApp(`club-${mark}`, 'community'), domainOf('club')), {
         visibility: 'public',
@@ -270,20 +273,19 @@ describe('커뮤니티 앱의 공개와 화면 (스토어 3-2)', () => {
         `/api/apps/site/${club.slug}/screen?${new URLSearchParams({ host: domainOf('club'), path })}`,
       );
     const home = ok(await screen(''));
-    assert.deepEqual([home.status, home.template], [200, 'index.html']);
-    const templates = home.templates as Record<string, string>;
-    for (const name of ['index.html', 'topic.html', 'header.html', '404.html'])
-      assert.ok(templates[name], `${name} (${Object.keys(templates).join()})`);
+    assert.deepEqual([home.status, (home.static as Json).file], [200, 'index.html']);
     assert.equal((home.data as Json).isHome, true);
+    // 회원 글 · 댓글은 앱 JS가 moida.js로 읽는다 (2026-11-28 템플릿 앱 없앰): 데이터에는 회원을 받는지만
+    assert.equal(((home.data as Json).app as Json).members, true);
 
     const id = '01970000-0000-7000-8000-000000000000';
     const topic = ok(await screen(`t/${id}`));
-    assert.deepEqual([topic.status, topic.template], [200, 'topic.html']);
+    assert.deepEqual([topic.status, (topic.static as Json).file], [200, 'index.html']);
     assert.deepEqual([(topic.data as Json).isTopic, (topic.data as Json).screen], [true, 'topic']);
 
     for (const path of ['t/not-an-id', `t/${id}/more`, 'posts/hello', 'm/posts']) {
       const missing = ok(await screen(path));
-      assert.deepEqual([missing.status, missing.template], [404, '404.html'], path);
+      assert.equal((missing.data as Json).screen, 'missing', path);
     }
   });
 });

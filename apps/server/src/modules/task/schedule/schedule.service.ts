@@ -21,7 +21,6 @@ import { ApprovalRepository } from '../approval/approval.repository';
 import { Chat } from '../chat/chat';
 import { ChatRepository } from '../chat/chat.repository';
 import { ChatHistory } from '../chat/chat-history.policy';
-import { GoalRepository } from '../goal/goal.repository';
 import { SettingChanges } from '../setting-change/setting-change.policy';
 import type { PromptTemplates } from '../skill/prompt-templates';
 import { SkillQuery } from '../skill/skill.query';
@@ -228,7 +227,7 @@ export class ScheduleService extends EntityService<Schedule> {
     });
     const tasks = new TaskRepository(tx);
     if (schedule.destination !== Schedule.CHAT) {
-      const task = schedule.wake(slot, await this.goalOf(tx, schedule), instruction, now);
+      const task = schedule.wake(slot, instruction, now);
       return (await tasks.insertOnce(task)) ? task : null;
     }
     const { spaceId, chatId } = schedule;
@@ -343,10 +342,4 @@ export class ScheduleService extends EntityService<Schedule> {
    * 페이지로 보내면 담당이 만들기(make) 권한을 가져야 하고(담당이 없으면 make 에이전트가 자동으로 맡는다),
    * 대화로 보내면 담당이 관리자 바로 아래 에이전트여야 한다. 앞 레시피를 거슬러 올라가 자기가 나오면 고리라 막는다
    */
-  /** 작업이 향할 목표. 닫혔으면 wake가 목표 없이 만든다 */
-  private goalOf(tx: Sql, schedule: Schedule) {
-    return schedule.goalId === null
-      ? Promise.resolve(null)
-      : new GoalRepository(tx).load(schedule.spaceId, schedule.goalId);
-  }
 }

@@ -10,7 +10,7 @@
 //   6. AI가 읽는 글은 코드에 두지 않는다 (2차 1-0): MCP 도구(*.tool.ts)의 설명 · 칸 설명은 <모듈>.tools.ko.json에
 //   7. 지시문의 글도 코드에 두지 않는다 (2차 1-0): 러너와 task 모듈의 코드에 마크다운 제목('# …')으로 시작하는 글자를 쓰지 않는다.
 //      글은 러너 스킬 moida-runner의 틀(skills/moida-runner/references/prompts.md)에
-//   8. 웹이 들인 라이브러리는 정해 둔 한 파일에서만 가져온다 (객체설계 10장 "고치는 범위"): mustache → _blog/app-screen.ts
+//   8. 웹이 들이지 않기로 한 라이브러리는 가져오지 않는다: mustache (2026-11-28 템플릿 앱 없앰, 앱은 모두 정적 앱)
 //   9. 새 탭은 연 쪽 창을 건드리지 못하고 주소가 Referer로 새지 않게 (웹 UX U3): target="_blank"에는 rel="noopener noreferrer",
 //      window.open에는 'noopener,noreferrer'
 //
@@ -158,14 +158,14 @@ for (const [file, allowed] of Object.entries(ratchet.longFiles)) {
 }
 if (update) ratchet.longFiles = Object.fromEntries(Object.entries(longFiles).sort());
 
-// --- 한 파일에서만 쓰는 웹 라이브러리 ---
-// 들일 때 정한 자리 밖에서 가져오면 빼거나 바꿀 때 고칠 곳이 늘어난다 (docs/스토어.md 9.10)
-const ONE_PLACE = { mustache: 'apps/web/app/_blog/app-screen.ts' };
+// --- 웹이 들이지 않는 라이브러리 ---
+// 템플릿 앱을 없앴다 (2026-11-28, docs/스토어.md 14장 A5): 웹은 앱 HTML을 채우지 않는다
+const BANNED = ['mustache'];
 for (const file of webFiles) {
   const text = readFileSync(file, 'utf8');
   for (const [, , , from] of text.matchAll(IMPORT))
-    if (from in ONE_PLACE && at(file) !== ONE_PLACE[from])
-      problems.push(`${at(file)}: ${from}은(는) ${ONE_PLACE[from]}에서만 가져와요`);
+    if (BANNED.includes(from))
+      problems.push(`${at(file)}: ${from}은(는) 쓰지 않아요 (앱은 모두 정적 앱)`);
 }
 
 // --- 새 탭 (웹 UX U3) ---

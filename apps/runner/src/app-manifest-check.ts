@@ -1,5 +1,5 @@
 // 앱의 선언서 moida.json의 모양 검사 (스토어 9.2 · 9.13 · 12.1). 서버의 AppManifest와 같은 규칙이다:
-// 그리는 법(render) · 바깥 주소(hosts) · 회원(members) · 브라우저 권한(permissions) · 고정 화면의 테마(theme) · 표(tables).
+// 그리는 법(render) · 바깥 주소(hosts) · 회원(members) · 회원 글(community) · 브라우저 권한(permissions) · 고정 화면의 테마(theme) · 표(tables).
 // 서버가 버전을 쌓을 때 다시 보지만, 러너가 먼저 보고 AI에게 한 번 더 맡긴다 (검증 고리 V).
 // 서버와 달리 앞 버전과 견주지 않는다 (칸의 타입 바꾸기는 서버가 거절하고 그 까닭이 알림으로 간다).
 // biome-ignore lint/complexity/noStaticOnlyClass: 규칙과 그 한도를 한 이름 아래에 둔다
@@ -44,26 +44,14 @@ export class AppManifestCheck {
   /** Moida이 모든 표에 붙이는 칸 */
   static readonly BUILT_IN: readonly string[] = ['id', 'owner', 'created_at', 'updated_at'];
   private static readonly BY_MEMBER: readonly string[] = ['member', 'owner'];
-  private static readonly COMMUNITY = 'community';
   private static readonly NAME = /^[a-z][a-z0-9_]{0,39}$/;
   private static readonly COLOR = /^#[0-9a-f]{6}$/i;
   private static readonly LOGO = /^(?!\.)[^/\\\p{Cc}]{1,120}$/u;
   private static readonly HOST =
     /^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$/;
 
-  /** moida.json이 정적 앱이라고 하는가 ("render": "static"). 읽을 수 없으면 템플릿 앱으로 본다 */
-  static isStatic(text: string | null): boolean {
-    if (text === null) return false;
-    try {
-      const parsed = JSON.parse(text) as { render?: unknown } | null;
-      return parsed?.render === AppManifestCheck.STATIC;
-    } catch {
-      return false;
-    }
-  }
-
-  /** 선언서의 문제들. kind: 앱의 종류 (커뮤니티 앱은 늘 회원이 있다). names: 묶음의 파일 이름 (로고가 있는지) */
-  static problems(text: string | null, kind: string, names: ReadonlySet<string>): string[] {
+  /** 선언서의 문제들. names: 묶음의 파일 이름 (로고가 있는지). 회원 규칙은 선언서의 members로만 (2026-11-28, 앱 종류로 풀지 않는다) */
+  static problems(text: string | null, names: ReadonlySet<string>): string[] {
     const file = AppManifestCheck.FILE;
     if (text === null) return [`${file}을 읽지 못했어요 (16KB까지)`];
     let parsed: unknown;
@@ -73,12 +61,19 @@ export class AppManifestCheck {
       return [`${file}이 JSON이 아니에요`];
     }
     if (!AppManifestCheck.isObject(parsed)) return [`${file}은 객체여야 해요`];
-    const { hosts = [], render = 'template', members, permissions = [] } = parsed;
+    const {
+      hosts = [],
+      render = AppManifestCheck.STATIC,
+      members,
+      community,
+      permissions = [],
+    } = parsed;
     const moida = parsed.moida ?? parsed.cairn;
     const problems: string[] = [];
     if (moida !== undefined && moida !== 1) problems.push('데이터 약속(moida)은 1이에요');
-    if (render !== 'template' && render !== AppManifestCheck.STATIC)
-      problems.push('그리는 법(render)은 template · static 중 하나예요');
+    // 앱은 모두 정적 앱이다 (2026-11-28 템플릿 앱 없앰): render는 없거나 static
+    if (render === 'template') problems.push('템플릿 앱은 없어졌어요. render는 static만 써요');
+    else if (render !== AppManifestCheck.STATIC) problems.push('그리는 법(render)은 static이에요');
     if (!Array.isArray(hosts) || hosts.length > AppManifestCheck.HOSTS_MAX)
       problems.push(`바깥 주소(hosts)는 ${AppManifestCheck.HOSTS_MAX}개까지의 목록이에요`);
     else
@@ -97,8 +92,11 @@ export class AppManifestCheck {
     if (!Array.isArray(permissions) || permissions.some((p) => !known.includes(p as string)))
       problems.push(`권한(permissions)은 ${known.join(' · ')} 가운데서 적어요`);
     problems.push(...AppManifestCheck.themeProblems(parsed.theme, names));
-    const withMembers = members === true || kind === AppManifestCheck.COMMUNITY;
-    problems.push(...AppManifestCheck.tableProblems(parsed.tables ?? {}, withMembers));
+    if (community !== undefined && typeof community !== 'boolean')
+      problems.push('회원 글(community)은 true · false로 적어요');
+    else if (community === true && members !== true)
+      problems.push('회원 글(community)은 회원(members)과 함께 적어요 ("members": true)');
+    problems.push(...AppManifestCheck.tableProblems(parsed.tables ?? {}, members === true));
     return problems;
   }
 

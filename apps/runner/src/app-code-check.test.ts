@@ -9,6 +9,7 @@ import { AgentUser } from './agent-user';
 import { AppCodeBase } from './app-code-base';
 import { AppCodeCheck, AppCodeEntry } from './app-code-check';
 import { AppManifestCheck } from './app-manifest-check';
+import { AppRulesCheck } from './app-rules-check';
 import { DesignCheck } from './design-check';
 import { DesignDocCheck } from './design-doc-check';
 import { Job } from './job';
@@ -33,12 +34,9 @@ const mapSdkHosts = (): string[] => {
 // 결과 화면 찍기는 result-shots.test에서 본다. 여기서는 꺼서 이 컴퓨터에 Chromium이 있어도 검사 목록이 같게 한다
 process.env.MOIDA_SHOT_CHROMIUM = 'off';
 
-// 앱 코드를 고치는 만들기 일 (스토어 1-6c): 지금 코드 받기(app_code_base) · 지시 단락 · 묶음과 템플릿 검사.
+// 앱 코드를 고치는 만들기 일 (스토어 1-6c): 지금 코드 받기(app_code_base) · 지시 단락 · 묶음 검사 (앱은 모두 정적 앱, 2026-11-28).
 
 const id = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
-const STARTERS = resolve(__dirname, '../../server/starters');
-const scan = (text: string, partials: readonly string[] = []) =>
-  AppCodeCheck.scan(text, (name) => partials.includes(name));
 const codeOf = (files: object[], hosts: string[] = [], library: object[] = []) =>
   AppCodeBase.from(
     Json.of({
@@ -52,10 +50,16 @@ const codeOf = (files: object[], hosts: string[] = [], library: object[] = []) =
       library,
     }),
   ) as AppCodeBase;
-// 디자인 기준 · 디자인 문서 검사는 design-check.test · design-doc-check.test에서 본다: 여기 본보기 코드는 화면 조각이다
+// 디자인 기준 · 디자인 문서 검사는 design-check.test · design-doc-check.test에서, 앱 코드 규칙은 app-rules-check.test에서 본다:
+// 여기 본보기 코드는 화면 조각이다
 const short = (checks: readonly StageCheck[]) =>
   checks
-    .filter((c) => c.name !== DesignCheck.NAME && c.name !== DesignDocCheck.NAME)
+    .filter(
+      (c) =>
+        c.name !== DesignCheck.NAME &&
+        c.name !== DesignDocCheck.NAME &&
+        c.name !== AppRulesCheck.NAME,
+    )
     .map((c) => [c.name, c.ok, c.how]);
 
 /** 테스트용 zip 만들기: 파일마다 deflate (packed가 false면 그대로 담는다). 러너에는 zip을 쓰는 코드가 없다 */
@@ -94,100 +98,40 @@ function zipOf(files: Readonly<Record<string, string>>, packed = true): Buffer {
   return Buffer.concat([...locals, list, end]);
 }
 
-describe('템플릿 훑기 (AppCodeCheck.scan)', () => {
-  test('시작 코드 셋의 템플릿은 문제도 모르는 이름도 없다', async () => {
-    for (const kind of ['blog', 'magazine', 'page', 'community']) {
-      const names = new Map<string, string>();
-      // 페이지 앱은 블로그 틀(base) 없이 자기 셋만 (서버 AppStarterGateway.ALONE, 2026-11-20)
-      for (const dir of kind === 'page' ? [kind] : ['base', kind])
-        for (const file of await readdir(join(STARTERS, dir)))
-          names.set(file, await readFile(join(STARTERS, dir, file), 'utf8'));
-      const partials = [...names.keys()].map((n) => n.replace(/\.html$/, ''));
-      for (const [file, text] of names) {
-        if (!AppCodeCheck.isTemplate(file)) continue;
-        const found = scan(text, partials);
-        assert.deepEqual(found.problems, [], `${kind}/${file}`);
-        const unknown = [...found.names].filter((n) => !AppCodeCheck.NAMES.includes(n));
-        assert.deepEqual(unknown, [], `${kind}/${file}`);
-      }
-    }
-  });
-
-  test('여닫는 짝 · 없는 조각 · {{{ }}}는 html에만 · 구분자 바꾸기 · 닫히지 않은 태그를 줄과 함께 알린다', () => {
-    const text = [
-      '<h1>{{app.name}}</h1>',
-      '{{#posts}}<a href="{{url}}">{{title}}</a>{{/menus}}',
-      '{{> header}}{{> nope}}',
-      '{{{post.title}}} {{&app.description}} {{{post.html}}} {{#post}}{{{html}}}{{/post}}',
-      '{{=<% %>=}} {{! 설명 {{ 은 괜찮다 }}',
-      '{{#more}}다음',
-      '{{/issues}} {{titel}} {{post.titel}} {{.}}',
-      '{{ app.url',
-    ].join('\n');
-    const found = scan(text, ['header']);
-    assert.deepEqual(found.problems, [
-      '2: 2줄의 {{#posts}}을 {{/menus}}로 닫았어요',
-      '3: 없는 조각 {{> nope}} (nope.html이 없어요)',
-      '4: {{{post.title}}}는 글자를 그대로 넣어요. html 값(post.html)에만 쓰고 나머지는 {{post.title}}로',
-      '4: {{{app.description}}}는 글자를 그대로 넣어요. html 값(post.html)에만 쓰고 나머지는 {{app.description}}로',
-      '5: 구분자 바꾸기({{= =}})는 쓰지 않아요',
-      '7: 6줄의 {{#more}}을 {{/issues}}로 닫았어요',
-      '8: 닫히지 않은 {{',
-    ]);
-    assert.deepEqual(
-      [...found.names].filter((n) => !AppCodeCheck.NAMES.includes(n)),
-      ['titel'],
-      '점 앞의 첫 마디만 본다 (post.titel은 post로)',
-    );
-    assert.deepEqual(scan('{{#posts}}{{title}}').problems, [
-      '1: {{#posts}}을 닫지 않았어요 ({{/posts}})',
-    ]);
-    assert.deepEqual(scan('{{/posts}}').problems, ['1: 열지 않은 {{/posts}}']);
-    assert.deepEqual(scan('{{ }}').problems, ['1: 이름이 빈 태그']);
-  });
-});
-
 describe('앱 코드 검사 (AppCodeCheck.checks)', () => {
   const starter = codeOf([
-    { name: 'index.html', size: 300, text: '{{> header}}{{#posts}}{{title}}{{/posts}}' },
-    { name: 'header.html', size: 100, text: '<a href="{{base}}">{{app.name}}</a>' },
+    { name: 'index.html', size: 300, text: '<main id="screen"></main>' },
+    { name: 'app.js', size: 100, text: 'moida' },
     { name: 'style.css', size: 2000, text: 'body{}' },
     { name: 'logo.png', size: 5000, text: null },
   ]);
 
-  test('받은 코드 위에 낸 파일을 얹어 본다: 낸 템플릿만 훑고, 조각은 받은 코드에서도 찾는다', () => {
+  test('받은 코드 위에 낸 파일을 얹어 본다: HTML은 템플릿이 아니라 그대로 나간다', () => {
     const made = [
-      new AppCodeEntry('post.html', 120, '{{> header}}<h1>{{post.title}}</h1>{{{post.html}}}'),
+      new AppCodeEntry('post.html', 120, '<h1>{{ title }}</h1>{{#broken'),
       new AppCodeEntry('style.css', 2400, null),
     ];
     assert.deepEqual(short(AppCodeCheck.checks(starter, made)), [
       [AppCodeCheck.BUNDLE, true, '5개 · 8KB'],
-      [AppCodeCheck.SYNTAX, true, '1개'],
-      [AppCodeCheck.DATA, true, '모두 약속에 있음'],
     ]);
     assert.deepEqual(
       AppCodeCheck.checks(starter, []),
       [],
       '낸 것이 없으면 결과물 파일 검사만 떨어진다',
     );
-    assert.deepEqual(
-      short(AppCodeCheck.checks(starter, [new AppCodeEntry('app.js', 10, null)])),
-      [[AppCodeCheck.BUNDLE, true, '5개 · 7KB']],
-      '템플릿을 내지 않으면 문법 · 이름 검사는 없다',
-    );
   });
 
-  test('묶음 규칙: index.html · 개수 · 크기 · moida.json. 묶음과 문법만 일을 실패로 끝낸다', () => {
+  test('묶음 규칙: index.html · 개수 · 크기 · moida.json. 묶음만 일을 실패로 끝낸다', () => {
     const empty = codeOf([]);
     const noEntry = AppCodeCheck.checks(empty, [new AppCodeEntry('style.css', 10, null)]);
     assert.deepEqual(short(noEntry), [[AppCodeCheck.BUNDLE, false, '문제 1개']]);
     assert.match(noEntry[0]?.tail ?? '', /index\.html가 없어요/);
 
-    const many = Array.from({ length: 101 }, (_, i) => new AppCodeEntry(`f${i}.css`, 1, null));
+    const many = Array.from({ length: 500 }, (_, i) => new AppCodeEntry(`f${i}.css`, 1, null));
     const big = new AppCodeEntry('index.html', 2 * 1024 * 1024, null);
     const tail = AppCodeCheck.checks(empty, [...many, big])[0]?.tail ?? '';
-    assert.match(tail, /100개까지예요 \(모두 102개\)/);
-    assert.match(tail, /템플릿\(\.html\)은 합쳐 1MB까지/);
+    assert.match(tail, /500개까지예요 \(모두 501개\)/);
+    assert.match(tail, /HTML 파일 하나는 1MB까지예요: index\.html/);
 
     const manifest = (text: string | null) =>
       AppCodeCheck.checks(starter, [new AppCodeEntry('moida.json', 40, text)])[0]?.tail ?? '';
@@ -216,13 +160,8 @@ describe('앱 코드 검사 (AppCodeCheck.checks)', () => {
     assert.match(manifest('{"moida":2}'), /데이터 약속\(moida\)은 1/);
     assert.match(manifest('nope'), /JSON이 아니에요/);
     assert.match(manifest(null), /읽지 못했어요/);
-
-    const typo = AppCodeCheck.checks(starter, [new AppCodeEntry('list.html', 20, '{{titel}}')]);
-    assert.deepEqual(short(typo).at(-1), [AppCodeCheck.DATA, false, '문제 1개']);
-    assert.match(typo.at(-1)?.tail ?? '', /- list\.html: titel/);
-    assert.equal(AppCodeCheck.fatal(typo), null, '모르는 이름은 알리기만 한다');
-    const broken = AppCodeCheck.checks(starter, [new AppCodeEntry('list.html', 20, '{{#posts}}')]);
-    assert.equal(AppCodeCheck.fatal(broken)?.name, AppCodeCheck.SYNTAX);
+    // 템플릿 앱은 없어졌다 (2026-11-28)
+    assert.match(manifest('{"render":"template"}'), /템플릿 앱은 없어졌어요/);
     assert.equal(AppCodeCheck.fatal(noEntry)?.name, AppCodeCheck.BUNDLE);
   });
 });
@@ -244,7 +183,7 @@ describe('정적 앱 검사 (AppCodeCheck.checks · packed)', () => {
     ) as AppCodeBase;
   const tail = (checks: readonly StageCheck[]) => checks[0]?.tail ?? '';
 
-  test('정적 앱의 HTML은 템플릿으로 보지 않는다. 어느 종류의 앱이든, 폴더는 정적 앱만', () => {
+  test('HTML은 템플릿으로 보지 않는다. 어느 종류의 앱이든, render가 없어도', () => {
     const empty = page([]);
     const made = [
       new AppCodeEntry('index.html', 200, '<div id="app">{{ count }}</div>{{#broken'),
@@ -262,7 +201,7 @@ describe('정적 앱 검사 (AppCodeCheck.checks · packed)', () => {
     assert.equal(AppCodeCheck.checks(codeOf([]), made)[0]?.ok, true, '블로그 앱도 정적 앱이 된다');
     assert.match(
       tail(AppCodeCheck.checks(empty, [new AppCodeEntry('moida.json', 20, '{"render":"server"}')])),
-      /render\)은 template · static/,
+      /그리는 법\(render\)은 static/,
     );
   });
 
@@ -316,7 +255,7 @@ describe('정적 앱 검사 (AppCodeCheck.checks · packed)', () => {
       assert.match(lines, pattern);
     assert.equal(AppCodeCheck.fatal(bad)?.name, AppCodeCheck.BUNDLE);
 
-    // 커뮤니티 앱은 늘 회원이 있다: members 없이도 회원 규칙을 쓴다
+    // 회원 규칙 · 회원 글은 선언서로만 정한다 (2026-11-28): 옛 커뮤니티 종류 앱도 members를 적어야 하고, community는 members와 함께
     const community = AppCodeBase.from(
       Json.of({
         app_id: id(3),
@@ -335,11 +274,28 @@ describe('정적 앱 검사 (AppCodeCheck.checks · packed)', () => {
         100,
         JSON.stringify({
           render: 'static',
+          members: true,
+          community: true,
           tables: { likes: { columns: { topic: 'text' }, read: 'member', write: 'owner' } },
         }),
       ),
     ]);
     assert.deepEqual(short(club), [[AppCodeCheck.BUNDLE, true, '2개 · 200B']]);
+    const lonely = AppCodeCheck.checks(community, [
+      new AppCodeEntry('index.html', 100, '<div id="app"></div>'),
+      new AppCodeEntry(
+        'moida.json',
+        100,
+        JSON.stringify({
+          render: 'static',
+          community: true,
+          tables: { likes: { columns: { topic: 'text' }, read: 'member', write: 'owner' } },
+        }),
+      ),
+    ]);
+    const said = tail(lonely);
+    assert.match(said, /회원 글\(community\)은 회원\(members\)과 함께/);
+    assert.match(said, /표 likes의 규칙\(member · owner\)은 회원이 있는 앱에서만/);
   });
 
   test('app.zip은 묶음 전체다: 정적 앱이어야 하고, 폴더 · 이름 · 개수 규칙을 본다. 받지 못한 파일은 남는다', () => {
@@ -360,9 +316,9 @@ describe('정적 앱 검사 (AppCodeCheck.checks · packed)', () => {
       [AppCodeCheck.BUNDLE, true, '5개 · 6KB'],
     ]);
 
+    // render가 없어도 정적 앱이다 (2026-11-28)
     const plain = AppCodeCheck.packed(before, [new AppCodeEntry('index.html', 10, null)]);
-    assert.match(tail(plain), /zip 안의 moida\.json에 "render": "static"/);
-    assert.equal(AppCodeCheck.fatal(plain)?.name, AppCodeCheck.BUNDLE);
+    assert.equal(AppCodeCheck.fatal(plain), null);
     assert.match(tail(AppCodeCheck.packed(before, null)), /app\.zip을 읽지 못했어요/);
     const deep = new AppCodeEntry('a/b/c/d/e/f/g.js', 1, null);
     assert.match(
@@ -378,11 +334,11 @@ describe('정적 앱 검사 (AppCodeCheck.checks · packed)', () => {
     );
     const many = Array.from({ length: 500 }, (_, i) => new AppCodeEntry(`f/${i}.js`, 1, null));
     assert.match(tail(AppCodeCheck.packed(before, [...inside, ...many])), /500개까지예요/);
-    // 템플릿 앱에 폴더를 내면 정적 앱으로 만들라고 알린다
+    // 폴더는 어느 앱이든 쓴다
     const nested = AppCodeCheck.checks(codeOf([{ name: 'index.html', size: 1, text: 'x' }]), [
       new AppCodeEntry('assets/app.js', 1, null),
     ]);
-    assert.match(tail(nested), /폴더는 정적 앱만 써요: assets\/app\.js/);
+    assert.equal(nested[0]?.ok, true, tail(nested));
   });
 
   test('zip의 목록 읽기 (ZipIndex): 감싼 폴더를 벗기고, 운영체제 파일은 건너뛰고, moida.json은 내용까지', () => {
@@ -459,8 +415,8 @@ describe('앱 코드 일 (MakeStage)', () => {
     const work = await mkdtemp(join(tmpdir(), 'moida-app-code-'));
     const code = codeOf(
       [
-        { name: 'index.html', size: 40, text: '{{> header}}{{#posts}}{{title}}{{/posts}}' },
-        { name: 'header.html', size: 30, text: '<a href="{{base}}">{{app.name}}</a>' },
+        { name: 'index.html', size: 40, text: '<main id="screen"></main>' },
+        { name: 'app.js', size: 30, text: 'moida.data()' },
         { name: 'icon.svg', size: 300, text: '<svg/>' },
         { name: 'photo.jpg', size: 9000, text: null },
       ],
@@ -504,7 +460,7 @@ describe('앱 코드 일 (MakeStage)', () => {
       const room = stage.workspaceRoom;
       assert.ok(room);
       const dir = join(room.inputsDir, 'app');
-      assert.deepEqual((await readdir(dir)).sort(), ['header.html', 'icon.svg', 'index.html']);
+      assert.deepEqual((await readdir(dir)).sort(), ['app.js', 'icon.svg', 'index.html']);
 
       const pack = PromptPack.read(resolve(__dirname, '../../../skills'));
       const prompt = stage.aiJob(pack).brief ?? '';
@@ -523,13 +479,12 @@ describe('앱 코드 일 (MakeStage)', () => {
       );
       assert.doesNotMatch(prompt, /# 재료/);
 
-      await writeFile(join(room.outputsDir, 'list.html'), '{{#posts}}<b>{{title}}</b>');
+      await writeFile(join(room.outputsDir, 'list.html'), '<b>목록</b>');
+      await writeFile(join(room.outputsDir, 'moida.json'), '{"moida":1,"render":"template"}');
       const checks = await stage.check(new AbortController().signal, () => {});
       assert.deepEqual(short(checks), [
-        ['결과물 파일', true, '1개'],
-        [AppCodeCheck.BUNDLE, true, '5개 · 9KB'],
-        [AppCodeCheck.SYNTAX, false, '문제 1개'],
-        [AppCodeCheck.DATA, true, '모두 약속에 있음'],
+        ['결과물 파일', true, '2개'],
+        [AppCodeCheck.BUNDLE, false, '문제 1개'],
       ]);
       const failed = await stage.finish(
         '고쳤어요',
@@ -538,9 +493,9 @@ describe('앱 코드 일 (MakeStage)', () => {
         () => {},
         redactor,
       );
-      assert.match(failed.note, /템플릿 문법 검사에 떨어져 새 버전을 만들지 않았어요/);
+      assert.match(failed.note, /앱 코드 묶음 검사에 떨어져 새 버전을 만들지 않았어요/);
 
-      await writeFile(join(room.outputsDir, 'list.html'), '{{#posts}}<b>{{title}}</b>{{/posts}}');
+      await writeFile(join(room.outputsDir, 'moida.json'), '{"moida":1}');
       // 화면을 낸 앱 코드 일은 디자인 문서도 낸다 (2026-11-25)
       await writeFile(
         join(room.outputsDir, 'design.md'),
@@ -595,6 +550,6 @@ describe('AppManifestCheck: 옛 이름의 선언서', () => {
     assert.equal(AppManifestCheck.pick(named('cairn.json', 'moida.json'))?.name, 'moida.json');
     assert.equal(AppManifestCheck.pick(named('index.html')), undefined);
     assert.ok(AppManifestCheck.isManifest('cairn.json'));
-    assert.ok(AppManifestCheck.isStatic('{"cairn":1,"render":"static"}'));
+    assert.deepEqual(AppManifestCheck.problems('{"cairn":1,"render":"static"}', new Set()), []);
   });
 });

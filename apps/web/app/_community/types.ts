@@ -7,6 +7,10 @@ import type {
   AppTablesView,
 } from '../../../server/src/modules/community/data/app-data.view';
 import type {
+  AppFunctionsView,
+  FunctionCallView,
+} from '../../../server/src/modules/community/function/app-function.view';
+import type {
   AccountSelfView,
   MemberMeView,
   MemberSelfView,
@@ -25,7 +29,6 @@ import type {
   TermView,
 } from '../../../server/src/modules/community/terms/terms.view';
 import type {
-  TopicListView,
   TopicSavedView,
   TopicView,
 } from '../../../server/src/modules/community/topic/topic.view';
@@ -37,8 +40,6 @@ export type MemberMe = ReturnType<MemberMeView['toJSON']>;
 export type MemberSelf = ReturnType<MemberSelfView['toJSON']>;
 /** 스토어 계정 (2026-11-26): 메일 · 아이디 · 채우지 않은 것(needs) */
 export type AccountSelf = ReturnType<AccountSelfView['toJSON']>;
-/** GET /api/community/topics */
-export type TopicList = ReturnType<TopicListView['toJSON']>;
 /** GET /api/community/topics/:id (보이는 댓글과 함께) */
 export type TopicDetail = ReturnType<TopicView['toJSON']>;
 export type TopicSaved = ReturnType<TopicSavedView['toJSON']>;
@@ -75,3 +76,9 @@ export type AppTableList = ReturnType<AppTablesView['toJSON']>;
 export type AppTableLine = AppTableList['tables'][number];
 /** GET /api/community/admin/:appId/data/:table: 줄 (관리자에게는 쓴 회원까지) */
 export type AppRowPage = ReturnType<AppRowsView['toJSON']>;
+
+/** GET /api/community/admin/:appId/functions: 앱 함수 탭 (함수 · 계기 · 나갈 주소 · 비밀 이름과 값이 있는지 · 최근 호출, docs/앱함수.md) */
+export type AppFunctions = ReturnType<AppFunctionsView['toJSON']>;
+export type AppFunctionLine = AppFunctions['functions'][number];
+/** 함수 하나를 부른 답 (시험 호출 · moida.fn) */
+export type FunctionCallResult = ReturnType<FunctionCallView['toJSON']>;

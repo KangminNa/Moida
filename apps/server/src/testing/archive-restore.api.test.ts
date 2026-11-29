@@ -431,6 +431,7 @@ async function fill(c: Moida): Promise<void> {
   await c.upload(draft.id, seed.draftPhoto);
   await c.upload(draft.id, seed.openPhoto);
   await c.upload(draft.id, seed.loosePhoto); // 본문이 쓰지 않는 사진
+  await places(c, String(unlisted.id));
   const lowered = await c.post('공개했다 내린 글', '본문', 'published');
   ok(
     await api.request('POST', `/api/posts/${lowered.id}/status`, owner, {
@@ -441,6 +442,52 @@ async function fill(c: Moida): Promise<void> {
   const trashed = await c.post('휴지통 글', '지움');
   await c.upload(trashed.id, photo());
   ok(await api.request('DELETE', `/api/posts/${trashed.id}`, owner, { version: trashed.version }));
+}
+
+/**
+ * 메뉴 · 매거진 호 · AI가 만든 페이지 (2026-11-28 백업 누락): 공개 앱의 글 메뉴(공개 글이 든다) · 호 메뉴와 발행한 호(링크만 글이 든다) ·
+ * 페이지 메뉴와 공개 페이지, 비공개 앱의 호 메뉴와 만드는 중인 호, 앱 밖의 비공개 페이지. 페이지 파일은 앱 코드가 올린 파일을 그대로 쓴다
+ */
+async function places(c: Moida, unlisted: string): Promise<void> {
+  const [app] = await c.sql`SELECT space_id FROM blog.apps WHERE id = ${seed.blogApp}`;
+  const space = String(app?.space_id);
+  const menu = async (appId: string, kind: string, slug: string, sort: number) => {
+    const [row] = await c.sql`
+      INSERT INTO blog.menus (space_id, app_id, name, slug, kind, sort, rss)
+      VALUES (${space}, ${appId}, ${`메뉴 ${slug}`}, ${slug}, ${kind}, ${sort}, ${kind !== 'pages'})
+      RETURNING id`;
+    return String(row?.id);
+  };
+  const posts = await menu(seed.blogApp, 'posts', 'notes', 1);
+  const issues = await menu(seed.blogApp, 'issues', 'magazine', 2);
+  const pages = await menu(seed.blogApp, 'pages', 'works', 3);
+  const drafts = await menu(seed.hiddenApp, 'issues', 'inside', 1);
+  const [issue] = await c.sql`
+    INSERT INTO blog.issues (space_id, menu_id, number, title, intro, status, published_at)
+    VALUES (${space}, ${issues}, 1, '창간호', ${'첫 호\n소개'}, 'published', '2026-11-01T00:00:00Z')
+    RETURNING id`;
+  await c.sql`INSERT INTO blog.issues (space_id, menu_id, number, title)
+    VALUES (${space}, ${drafts}, 1, '만드는 중인 호')`;
+  await c.sql`UPDATE blog.posts SET menu_id = ${posts} WHERE id = ${seed.published}`;
+  await c.sql`UPDATE blog.posts SET issue_id = ${String(issue?.id)}, issue_order = 1 WHERE id = ${unlisted}`;
+  const [code] = await c.sql`
+    SELECT files FROM blog.app_code_versions WHERE app_id = ${seed.blogApp} ORDER BY seq LIMIT 1`;
+  const page = async (
+    name: string,
+    visibility: string,
+    appId: string | null,
+    menuId: string | null,
+  ) => {
+    const [row] = await c.sql`
+      INSERT INTO blog.pages (space_id, name, title, visibility, current_seq, revisions, direction, app_id, menu_id)
+      VALUES (${space}, ${name}, ${`페이지 ${name}`}, ${visibility}, 1, 1, ${'매주\n자라는 표'}, ${appId}, ${menuId})
+      RETURNING id`;
+    await c.sql`
+      INSERT INTO blog.page_revisions (page_id, seq, files, task_id, run_id)
+      VALUES (${String(row?.id)}, 1, ${c.sql.json(code?.files as never)}, ${randomUUID()}, ${randomUUID()})`;
+  };
+  await page('works-page', 'public', seed.blogApp, pages);
+  await page('alone', 'private', null, null);
 }
 
 const zipOf = (files: readonly ArchiveFile[]): Buffer => {
@@ -528,13 +575,16 @@ describe('복원하기 전: 실패하면 아무것도 쓰지 않는다', () => {
         ['선', 3],
         ['앱', 2],
         ['앱 코드', 2],
+        ['메뉴', 6],
+        ['호', 2],
         ['글', 5],
+        ['페이지', 2],
         ['사진', 4],
       ],
     );
     assert.match(
       report.summary,
-      /세션 7개 · 원문 3개 · 선 3개 · 앱 2개 · 앱 코드 2개 · 글 5개 · 사진 4개/,
+      /세션 7개 · 원문 3개 · 선 3개 · 앱 2개 · 앱 코드 2개 · 메뉴 6개 · 호 2개 · 글 5개 · 페이지 2개 · 사진 4개/,
     );
     assert.equal(await target.rows(), 0);
     const [row] = await target.sql`SELECT count(*)::int AS n FROM platform.blobs`;
@@ -716,6 +766,17 @@ describe('복원하기 전: 실패하면 아무것도 쓰지 않는다', () => {
     );
   });
 
+  test('글이 묶음에 없는 메뉴를 가리키거나, 이름 폴더의 페이지 파일에 앞부분이 없으면 멈춘다', async () => {
+    await refuses(
+      exported.filter((f) => f.path !== 'blog/apps/blog/menus.yml'),
+      /메뉴/,
+    );
+    await refuses(
+      exported.filter((f) => f.path !== 'blog/pages/alone.yml'),
+      /없는 페이지의 파일이에요: blog\/pages\/alone\//,
+    );
+  });
+
   test('들여올 내용이 없으면 멈춘다', async () => {
     await refuses(
       exported.filter((f) => f.path === 'moida.json'),
@@ -772,7 +833,41 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
     assert.equal(report.counts.get('원문'), 3);
     assert.equal(report.counts.get('앱'), 2);
     assert.equal(report.counts.get('앱 코드'), 2);
+    assert.equal(report.counts.get('메뉴'), 6, '앱의 시작 메뉴 둘 포함');
+    assert.equal(report.counts.get('호'), 2);
+    assert.equal(report.counts.get('페이지'), 2);
     assert.deepEqual(report.notes, []);
+  });
+
+  test('메뉴 · 호 · 페이지가 돌아오고, 공개 저장소로는 공개 앱의 메뉴 · 발행한 호 · 공개 페이지만 나간다 (2026-11-28)', async () => {
+    const shared = again.filter((f) => !f.isPrivateArea()).map((f) => f.path);
+    for (const path of [
+      'blog/apps/blog/menus.yml',
+      'blog/apps/blog/issues/magazine/1.yml',
+      'blog/pages/works-page.yml',
+      'blog/pages/works-page/index.html',
+    ])
+      assert.ok(shared.includes(path), path);
+    for (const part of ['/issues/inside/', 'blog/pages/alone'])
+      assert.ok(!shared.some((p) => p.includes(part)), part);
+    const [post] = await target.sql`
+      SELECT p.menu_id, m.slug FROM blog.posts p JOIN blog.menus m ON m.id = p.menu_id
+      WHERE p.id = ${seed.published}`;
+    assert.equal(post?.slug, 'notes');
+    const [issued] = await target.sql`
+      SELECT i.number, i.status, p.issue_order FROM blog.posts p JOIN blog.issues i ON i.id = p.issue_id
+      WHERE p.id = ${seed.unlisted}`;
+    assert.deepEqual([issued?.number, issued?.status, issued?.issue_order], [1, 'published', 1]);
+    const pages = await target.sql`
+      SELECT p.name, p.current_seq, p.revisions, p.direction, r.note
+      FROM blog.pages p JOIN blog.page_revisions r ON r.page_id = p.id ORDER BY p.name`;
+    assert.deepEqual(
+      pages.map((p) => [p.name, p.current_seq, p.revisions, p.direction, p.note]),
+      [
+        ['alone', 1, 1, '매주\n자라는 표', '백업에서 복원'],
+        ['works-page', 1, 1, '매주\n자라는 표', '백업에서 복원'],
+      ],
+    );
   });
 
   test('id·종류가 그대로이고 판은 첫 판 하나다', async () => {
@@ -1003,8 +1098,15 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
         source: 'restore',
       })),
     );
+    // 템플릿 앱 시절의 백업 (2026-11-28 전): 파일 그대로 버전 1이고, 서버가 시작할 때 전환이 정적 버전 2를 쌓는다
+    const [app] = await target.sql`SELECT code_manifest FROM blog.apps WHERE slug = 'blog'`;
+    assert.equal(
+      (app?.code_manifest as Json | undefined)?.render,
+      'template',
+      '전환이 알아보는 표시',
+    );
     const screen = ok(await target.api.get('/api/apps/site/blog/screen?path='));
-    assert.equal((screen.templates as Json)['index.html'], '<p>{{app.name}}</p>');
+    assert.equal((screen.static as Json).text, '<p>{{app.name}}</p>');
     assert.deepEqual(screen.hosts, []);
   });
 
@@ -1030,7 +1132,7 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
     const before = await target.rows();
     await assert.rejects(
       target.restores.preview(system, exported),
-      /빈 Moida에만 복원할 수 있어요. 지금 카테고리 2개 · wiki 4개 · 세션 7개 · 앱 2개 · 글 5개가 있어요/,
+      /빈 Moida에만 복원할 수 있어요. 지금 카테고리 2개 · wiki 4개 · 세션 7개 · 앱 2개 · 글 5개 · 페이지 2개가 있어요/,
     );
     await assert.rejects(target.restore(exported), /빈 Moida에만/);
     assert.equal(await target.rows(), before);
@@ -1221,10 +1323,13 @@ describe('다른 묶음', () => {
   /** 앱이 생기기 전의 묶음: 앱 파일과 글의 moida_app이 없다 */
   const beforeApps = (files: readonly ArchiveFile[]): readonly ArchiveFile[] =>
     files
-      .filter((f) => !f.path.startsWith('blog/apps/'))
+      .filter((f) => !f.path.startsWith('blog/apps/') && !f.path.startsWith('blog/pages/'))
       .map((f) =>
         f.path.startsWith('blog/posts/')
-          ? ArchiveFile.text(f.path, f.asText().replace(/^moida_app: .*\n/m, ''))
+          ? ArchiveFile.text(
+              f.path,
+              f.asText().replace(/^moida_(app|menu|issue|issue_order): .*\n/gm, ''),
+            )
           : f,
       );
 
@@ -1335,7 +1440,7 @@ describe('moida-admin restore (표준 입력의 zip)', () => {
     assert.equal(preview.status, 0, preview.stderr);
     assert.match(
       preview.stdout,
-      /들어올 내용: .*세션 7개 · 원문 3개 · 선 3개 · 앱 2개 · 앱 코드 2개 · 글 5개 · 사진 4개/,
+      /들어올 내용: .*세션 7개 · 원문 3개 · 선 3개 · 앱 2개 · 앱 코드 2개 · 메뉴 6개 · 호 2개 · 글 5개 · 페이지 2개 · 사진 4개/,
     );
     assert.match(preview.stdout, /--apply/);
     assert.equal(await moida.rows(), 0);
@@ -1410,7 +1515,7 @@ describe('sync-github: 저장소에서 복원', () => {
     assert.equal(preview.ok, true, preview.message as string);
     assert.match(
       String(preview.message),
-      /세션 7개 · 원문 3개 · 선 3개 · 앱 2개 · 앱 코드 2개 · 글 5개 · 사진 4개/,
+      /세션 7개 · 원문 3개 · 선 3개 · 앱 2개 · 앱 코드 2개 · 메뉴 6개 · 호 2개 · 글 5개 · 페이지 2개 · 사진 4개/,
     );
     assert.equal(await moida.rows(), 0);
 

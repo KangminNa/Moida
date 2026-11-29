@@ -8,33 +8,36 @@ import { useAction } from '../../_lib/use-action';
 import { useLiveValue } from '../../_lib/use-live';
 import { readPages } from '../../_task/live';
 
-type Filter = 'all' | 'draft' | 'published' | 'unlisted' | 'trash';
+type Filter = 'outside' | 'trash';
 
 const POST_TOPICS = ['blog.post.*'];
 
 const TABS: readonly [Filter, string][] = [
-  ['all', '전체'],
-  ['draft', '초안'],
-  ['published', '공개'],
-  ['unlisted', '링크 공개'],
+  ['outside', '앱 밖 글'],
   ['trash', '휴지통'],
 ];
+/** 서버의 거르기 (GET /api/posts?outside=1 · status=trash) */
+const PATHS: Record<Filter, string> = {
+  outside: '/api/posts?outside=1',
+  trash: '/api/posts?status=trash',
+};
 
 function countOf(counts: PostCounts | undefined, tab: Filter): number | null {
   if (!counts) return null;
-  return tab === 'all' ? counts.draft + counts.published + counts.unlisted : counts[tab];
+  return tab === 'trash' ? counts.trash : null;
 }
 
 function mergePages(before: AdminPostList, more: AdminPostList): AdminPostList {
   return { ...more, posts: [...before.posts, ...more.posts] };
 }
 
-// 글: 공개 범위별 글 목록, 새 글, 휴지통에서 되살리기. 글을 누르면 편집기(/admin/posts/[id])로.
+// 글: 앱에 넣지 않은 글과 휴지통(되살리기), 새 글. 글을 누르면 편집기(/admin/posts/[id])로.
+// 앱에 든 글은 스토어 › 앱 관리 › 글에서 본다 (2026-11-28 보관함 정리: 글을 보는 곳이 셋이던 것을 줄임)
 export function PostsPanel({ onMessage }: { onMessage: (text: string) => void }) {
-  const [tab, setTab] = useState<Filter>('all');
+  const [tab, setTab] = useState<Filter>('outside');
   /** 읽어 둔 쪽 수. "더 보기"로 늘고 탭을 바꾸면 첫 쪽부터 */
   const pages = useRef(1);
-  const path = tab === 'all' ? '/api/posts' : `/api/posts?status=${tab}`;
+  const path = PATHS[tab];
   const posts = useLiveValue(
     `posts:${tab}`,
     () => readPages(path, pages.current, mergePages),
@@ -59,7 +62,7 @@ export function PostsPanel({ onMessage }: { onMessage: (text: string) => void })
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div className="row" style={{ justifyContent: 'space-between' }}>
-        <div className="row" role="tablist" aria-label="공개 범위">
+        <div className="row" role="tablist" aria-label="글 목록">
           {TABS.map(([id, label]) => {
             const n = countOf(counts, id);
             return (
@@ -89,7 +92,9 @@ export function PostsPanel({ onMessage }: { onMessage: (text: string) => void })
       {list === null ? (
         <p className="label-mono loading">불러오는 중…</p>
       ) : list.posts.length === 0 ? (
-        <p className="label-mono">{tab === 'trash' ? '휴지통이 비었어요' : '글 없음'}</p>
+        <p className="label-mono">
+          {tab === 'trash' ? '휴지통이 비었어요' : '앱 밖 글 없음. 앱의 글은 스토어 › 앱 관리 › 글'}
+        </p>
       ) : (
         <ul className="list">
           {list.posts.map((p) => (

@@ -2,6 +2,7 @@ import type { NextRequest } from 'next/server';
 import { appHeaderOf, opensApp } from '../../../../_blog/apps-domain';
 import { slugFrom } from '../../../../_blog/format';
 import { moidaAnswer } from '../../../../_blog/moida-client';
+import { modulesOf } from '../../../../_blog/moida-plugins';
 import { hostOf } from '../../../../_blog/request-host';
 
 // moida.js (앱 플랫폼, docs/스토어.md 12.4): 앱 코드가 회원 · 앱 데이터 · 커뮤니티를 부르는 스크립트.
@@ -15,5 +16,6 @@ export async function GET(request: NextRequest, { params }: Params): Promise<Res
   const app = slugFrom((await params).app);
   const host = hostOf(request.headers);
   const open = await opensApp(host, app);
-  return moidaAnswer(open, appHeaderOf(host, app));
+  // 앱이 선언한 모듈만 붙인다 (2026-11-28 앱 모듈): 공개 앱의 선언서에서
+  return moidaAnswer(open, appHeaderOf(host, app), await modulesOf(app));
 }

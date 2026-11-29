@@ -79,11 +79,37 @@ export class PluginView {
     private readonly actions: readonly PluginActionView[],
     /** 쉬운 말 안내: 하는 일 · 설정 순서 (목록 파일의 guide, 없으면 빈 목록) */
     private readonly guide: { readonly does: readonly string[]; readonly setup: readonly string[] },
+    /** 앱 모듈로서의 칸 (목록 파일 client · app, 플러그인 API 0.17). 앱이 moida.json의 modules에 적을 수 없는 플러그인이면 null */
+    private readonly module: {
+      readonly provides: readonly string[];
+      readonly app: {
+        readonly settings: readonly {
+          key: string;
+          label: string;
+          type: string;
+          options: readonly string[];
+          help: string;
+        }[];
+        readonly limits: Readonly<Record<string, number>>;
+        readonly usage: string | null;
+      } | null;
+    } | null = null,
   ) {}
 
   toJSON() {
+    const m = this.module;
     return {
       ...this.summary.toJSON(),
+      /** 앱 모듈: 앱에서 부를 이름 · 앱마다 설정 칸 · 하루 한도 · 사용량 경로(:app에 앱 id). 아니면 null */
+      module:
+        m === null
+          ? null
+          : {
+              provides: [...m.provides],
+              settings: (m.app?.settings ?? []).map((s) => ({ ...s, options: [...s.options] })),
+              limits: { ...(m.app?.limits ?? {}) },
+              usage: m.app?.usage ?? null,
+            },
       guide: { does: [...this.guide.does], setup: [...this.guide.setup] },
       enabled: this.enabled,
       active: this.active,

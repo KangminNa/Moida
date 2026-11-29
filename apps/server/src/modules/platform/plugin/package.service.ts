@@ -43,18 +43,23 @@ export class PackageService extends BaseService {
     path: string,
     raw: object,
     place: string | null = null,
+    appId: string | null = null,
   ): Promise<ToolAnswer> {
     const at = this.registry.operationAt(plugin, method, path);
     if (!at) throw new NotFound(`없는 경로예요: ${method} /api/p/${plugin}/${path}`);
-    return this.run(actor, at.found, { ...raw, ...at.params }, place);
+    return this.run(actor, at.found, { ...raw, ...at.params }, place, appId);
   }
 
-  /** 동작 하나를 순서대로 돌린다. place: REST로 온 요청의 곳 (플러그인 API 0.11, MCP는 null) */
+  /**
+   * 동작 하나를 순서대로 돌린다. place: REST로 온 요청의 곳 (플러그인 API 0.11, MCP는 null),
+   * appId: 앱 도메인 · 공통 앱 도메인으로 온 요청의 앱 (0.17, 그 밖은 null)
+   */
   async run(
     actor: Actor,
     found: PackageOperation,
     raw: unknown,
     place: string | null = null,
+    appId: string | null = null,
   ): Promise<ToolAnswer> {
     const { operation, manifest } = found;
     operation.check(actor);
@@ -73,7 +78,7 @@ export class PackageService extends BaseService {
     };
     if (!operation.writes)
       return operation.run(
-        new Work(this.db.sql, manifest.schema, emits, leased, null, place, lookup),
+        new Work(this.db.sql, manifest.schema, emits, leased, null, place, lookup, appId),
         actor,
         input,
       );
@@ -83,7 +88,7 @@ export class PackageService extends BaseService {
         ? (spaceId: string, chatId: string | null, requestId: string, text: string) =>
             this.chats.send(tx, spaceId, chatId, requestId, text)
         : null;
-      const work = new Work(tx, manifest.schema, emits, leased, chat, place, lookup);
+      const work = new Work(tx, manifest.schema, emits, leased, chat, place, lookup, appId);
       const answer = await operation.run(work, actor, input);
       await new Outbox(tx).publish(work.events);
       return answer;

@@ -1,4 +1,4 @@
-// 기다리는 결재 · 질문 수 (MCP inbox) → 확장 아이콘의 배지. 1분마다(background.js의 알람)와 팝업을 열 때 읽는다.
+// 기다리는 결재 수 (MCP inbox) → 확장 아이콘의 배지. 1분마다(background.js의 알람)와 팝업을 열 때 읽는다.
 
 /** 배지 글자: 0이면 비우고, 100 넘으면 99+ */
 export function badgeText(total) {
@@ -37,8 +37,8 @@ export class Inbox {
       if (error.code === 'lost') await this.badge('');
       throw error;
     }
-    const counts = { approvals: count(reply.approvals), questions: count(reply.questions) };
-    await this.badge(badgeText(counts.approvals + counts.questions));
+    const counts = { approvals: count(reply.approvals) };
+    await this.badge(badgeText(counts.approvals));
     return counts;
   }
 }

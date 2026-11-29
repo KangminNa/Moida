@@ -285,12 +285,7 @@ describe('Schedule', () => {
     assert.equal(schedule.requestIdFor(slot), `schedule:${schedule.id}:2026-11-06T00:00:00.000Z`);
     assert.match(schedule.titleFor(slot), /^아침 정리 \(11\. 6\. 09:00\)$/);
     assert.equal(schedule.taskInstruction, Schedule.DEFAULT_INSTRUCTION);
-    const task = daily({ agent_id: null, instruction: '뉴스 요약' }).wake(
-      slot,
-      null,
-      '뉴스 요약',
-      NOW,
-    );
+    const task = daily({ agent_id: null, instruction: '뉴스 요약' }).wake(slot, '뉴스 요약', NOW);
     const row = task.unsaved;
     assert.equal(row.agent_id, null, '담당이 없으면 빌릴 때 자동 배정');
     assert.equal(row.instruction, '뉴스 요약');

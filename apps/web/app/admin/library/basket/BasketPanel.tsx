@@ -1,10 +1,12 @@
 'use client';
 
+import Link from 'next/link';
 import { type FormEvent, useRef, useState } from 'react';
 import type { Basket, BasketItem as Item } from '../../../_blog/types';
 import { api } from '../../../_lib/client-api';
 import { useAction } from '../../../_lib/use-action';
 import { useLiveValue } from '../../../_lib/use-live';
+import { chatDraftHref } from '../../../_task/chat-draft';
 
 type NewKind = 'link' | 'note';
 
@@ -95,22 +97,6 @@ export function BasketPanel() {
     setNote('');
   }
 
-  /** 누를 때마다 작업 하나. 담당은 정하지 않아 일을 받을 수 있는 에이전트가 맡는다 */
-  function draft(from: readonly Item[]) {
-    save.clear();
-    void action.run(
-      'draft',
-      () =>
-        api('POST', '/api/tasks', {
-          requestId: crypto.randomUUID(),
-          kind: 'draft_post',
-          title: `스크랩 ${from.length}개로 초안 쓰기`,
-          instruction: draftInstruction(from),
-        }),
-      { done: '초안 작업을 만들었어요' },
-    );
-  }
-
   function remove(item: Item) {
     if (!window.confirm(`삭제할까요? ${headOf(item)}`)) return;
     void action.run(item.id, () => api('DELETE', `/api/basket/items/${item.id}`), {
@@ -184,14 +170,10 @@ export function BasketPanel() {
 
       {items && items.length > 0 && (
         <div className="row">
-          <button
-            type="button"
-            className="cta small"
-            disabled={action.busy === 'draft'}
-            onClick={() => draft(items)}
-          >
-            {action.busy === 'draft' ? '만드는 중' : '이 스크랩으로 초안 쓰기'}
-          </button>
+          {/* 초안은 대화로 맡긴다 (2026-11-28 정리): 스크랩을 지시에 담은 새 대화가 열린다 */}
+          <Link className="cta small" href={chatDraftHref(draftInstruction(items))}>
+            이 스크랩으로 초안 쓰기
+          </Link>
         </div>
       )}
 

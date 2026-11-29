@@ -82,11 +82,7 @@ describe('inbox', () => {
 
     const got = await inbox(reader);
     assert.equal(got.approvals.count, before.approvals.count + 1, '대화의 결재는 세지 않는다');
-    assert.deepEqual(
-      got.questions,
-      { count: 0, items: [] },
-      '맡기 전 대화의 옛 질문도 세지 않는다',
-    );
+    assert.equal('questions' in got, false, '질문 칸은 없다 (O-2에서 없앤 질문)');
     assert.equal(got.total, got.approvals.count);
     const approval = (got.approvals.items as Json[]).find((a) => a.id === approvalId);
     assert.deepEqual(

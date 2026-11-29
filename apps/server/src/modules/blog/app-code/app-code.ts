@@ -1,11 +1,5 @@
 import { BaseEntity, DomainEvent, NotFound, TableEntity } from '../../platform';
-import type {
-  AppCodeVersionNew,
-  AppCodeVersionSource,
-  AppKind,
-  AppNew,
-  AppRow,
-} from '../blog.tables';
+import type { AppCodeVersionNew, AppCodeVersionSource, AppNew, AppRow } from '../blog.tables';
 import { AppCodeStateView } from './app-code.view';
 import type { AppCodeBundle } from './app-code-bundle';
 import type { AppManifest } from './app-manifest';
@@ -13,7 +7,7 @@ import type { AppManifest } from './app-manifest';
 // 앱의 코드 (스토어 1-6, docs/스토어.md 9장): blog.apps 한 줄의 코드 칸(code_seq · code_pending_seq · code_versions)과
 // 추가만 하는 버전(blog.app_code_versions). 앱 이름 · 공개 여부 같은 설정은 App이 고치고, 여기서는 코드만 바꾼다
 // (같은 줄이라 version 하나로 늦은 쓰기를 함께 막는다).
-// 보이는 버전이 없으면(code_seq NULL) 종류의 시작 코드로 보인다. 비공개 앱의 새 버전은 바로 보이고,
+// 보이는 버전이 없으면(code_seq NULL) 시작 코드로 보인다. 비공개 앱의 새 버전은 바로 보이고,
 // 공개 앱의 새 버전은 확인 대기로 두었다가 관리자가 "이 버전 공개"(show)를 누를 때 보인다 (원칙 7, 페이지와 같은 규칙).
 export class AppCode extends TableEntity<AppRow, AppNew> {
   /** 새 버전이 쌓였다 (공개 앱이면 pending: 확인 대기 알림) · 보이는 버전이 바뀌었다 */
@@ -24,8 +18,12 @@ export class AppCode extends TableEntity<AppRow, AppNew> {
   /** 결과 카드에서 고른 확인 대기 버전의 공개 (task의 결재 동작, 스토어 1-6b) */
   static readonly SHOW_ACTION = 'blog.app_code.show';
   static readonly NOTE_MAX = 2000;
+  /** 템플릿 앱 전환으로 쌓은 버전 (2026-11-28): 시작 코드 위에 앞 버전의 그림 · 파일과 선언서를 얹은 것 */
+  static readonly CONVERTED_NOTE = '템플릿 앱 전환: 같은 데이터를 그리는 정적 앱';
+  /** 옛 커뮤니티 종류 앱의 선언서에 회원 글을 켠 버전 (2026-11-28, AppCodeConvertService.markCommunities) */
+  static readonly COMMUNITY_NOTE = '회원 글 선언: 옛 커뮤니티 앱의 선언서에 members · community';
+  private static readonly CONVERTED_SOURCE: AppCodeVersionSource = 'starter';
   private static readonly PUBLIC = 'public';
-  private static readonly COMMUNITY = 'community';
   /** 이번에 쌓을 버전 (saveParts가 넣는다) */
   private added: AppCodeVersionNew | null = null;
 
@@ -33,12 +31,13 @@ export class AppCode extends TableEntity<AppRow, AppNew> {
     return new AppCode(row);
   }
 
-  get kind(): AppKind {
-    return this.row.kind;
-  }
-
   get spaceId(): string {
     return this.row.space_id;
+  }
+
+  /** 지금 이 버전이 보이는가 */
+  shows(seq: number | null): boolean {
+    return this.row.code_seq === seq;
   }
 
   /** 가장 새 버전 (확인 대기 버전이 있으면 그것). 없으면 0: 시작 코드 */
@@ -58,12 +57,38 @@ export class AppCode extends TableEntity<AppRow, AppNew> {
     note: string,
     now: Date,
   ): void {
-    bundle.assertFits(this.row.kind);
-    const seq = this.row.code_versions + 1;
     const held = this.row.visibility === AppCode.PUBLIC;
+    const seq = this.stack(bundle, source, taskId, runId, note, now, held);
+    if (!held) this.put('code_seq', seq);
+    if (!held) this.announceShown(seq, true, bundle.manifest);
+  }
+
+  /**
+   * 템플릿 앱 전환 (2026-11-28, 스토어 14 A5): 템플릿 버전이 보이던 앱에 같은 데이터를 그리는 정적 버전을 쌓아 바로 보인다.
+   * 공개 앱도 확인을 기다리지 않는다: 공개 상태와 보이는 데이터는 그대로이고 그리는 법만 바뀐다 (템플릿은 더 그려지지 않아
+   * 기다리면 화면이 깨진다). 기다리던 템플릿 버전도 함께 풀린다. 옛 커뮤니티 앱에 회원 글 선언을 켤 때도 같다 (note가 다르다)
+   */
+  convert(bundle: AppCodeBundle, now: Date, note: string): void {
+    const seq = this.stack(bundle, AppCode.CONVERTED_SOURCE, null, null, note, now, false);
+    this.put('code_seq', seq);
+    this.announceShown(seq, true, bundle.manifest);
+  }
+
+  /** 버전 한 줄을 쌓는다. held면 확인 대기, 아니면 기다림을 풀고 선언서를 앱 줄에 둔다 (보이는 버전은 부르는 쪽이 옮긴다) */
+  private stack(
+    bundle: AppCodeBundle,
+    source: AppCodeVersionSource,
+    taskId: string | null,
+    runId: string | null,
+    note: string,
+    now: Date,
+    held: boolean,
+  ): number {
+    bundle.assertFits();
+    const seq = this.row.code_versions + 1;
     this.put('code_versions', seq);
-    this.put(held ? 'code_pending_seq' : 'code_seq', seq);
-    if (!held) {
+    if (held) this.put('code_pending_seq', seq);
+    else {
       this.put('code_pending_seq', null);
       this.put('code_manifest', bundle.manifest.toJSON());
     }
@@ -92,7 +117,7 @@ export class AppCode extends TableEntity<AppRow, AppNew> {
         taskId,
       }),
     );
-    if (!held) this.announceShown(seq, true, bundle.manifest);
+    return seq;
   }
 
   /**
@@ -153,14 +178,19 @@ export class AppCode extends TableEntity<AppRow, AppNew> {
    * members · tables: 보이게 된 버전의 선언 (community가 받아 그 앱의 표를 맞춘다, 스토어 12.4)
    */
   private announceShown(seq: number, settled: boolean, manifest: AppManifest): void {
-    const { members, tables } = manifest.toJSON();
+    const { members, tables, functions, outbound, secrets } = manifest.toJSON();
     this.record(
       new DomainEvent(AppCode.SHOWN, 1, this.row.space_id, {
         appId: this.id,
         seq,
         settled,
-        members: members || this.row.kind === AppCode.COMMUNITY,
+        members,
         tables,
+        // 앱 함수 (docs/앱함수.md): 선언과 코드 파일의 해시. community가 함수 묶음에 맞춘다
+        functions,
+        outbound,
+        secrets,
+        code: { ...manifest.functions.code },
       }),
     );
   }

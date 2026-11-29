@@ -12,15 +12,13 @@ import {
 } from '../../platform';
 import { Approval } from '../approval/approval';
 import { approvals, taskRuns, tasks } from '../task.schema';
-import type { GoalRow, OutputRow, TaskEventRow, TaskRow, TaskRunRow } from '../task.tables';
+import type { OutputRow, TaskEventRow, TaskRow, TaskRunRow } from '../task.tables';
 import { RunLineage } from './run-lineage.policy';
-import { SubtaskWait } from './subtask-wait.policy';
 import { Task } from './task';
 import type { ListTasksInput, TaskIdInput } from './task.input';
 import {
   TaskDetailView,
   TaskEventView,
-  TaskGoalView,
   TaskOutputView,
   TaskPageView,
   TaskRunView,
@@ -34,7 +32,6 @@ type SettledRootRow = TaskRow & { recorded: boolean; open: boolean };
 /** 실행 기록의 자리: 맨 위 작업의 줄에 대화 · 목표 실행의 제목과 일한 에이전트를 더한 모양 */
 type RecordRootRow = TaskRow & {
   chat_title: string | null;
-  run_title: string | null;
   agent_name: string | null;
   agent_tool: string | null;
 };
@@ -88,7 +85,6 @@ export class TaskQuery extends BaseQuery {
       WHERE t.space_id = ${actor.spaceId}
         AND t.deleted_at IS ${req.trash ? this.sql`NOT NULL` : this.sql`NULL`}
         ${req.status === null ? this.sql`` : this.sql`AND t.status = ${req.status}`}
-        ${req.goalId === null ? this.sql`` : this.sql`AND t.goal_id = ${req.goalId}`}
         ${req.cursor === null ? this.sql`` : this.sql`AND t.id < ${req.cursor}`}
       ORDER BY t.id DESC
       LIMIT ${TaskQuery.PAGE + 1}`;
@@ -107,7 +103,6 @@ export class TaskQuery extends BaseQuery {
       SELECT * FROM (
         SELECT * FROM task.task_events WHERE task_id = ${req.id} ORDER BY id DESC LIMIT ${TaskQuery.EVENTS}
       ) e ORDER BY id`;
-    const goals = row.goal_id === null ? [] : await this.goalChain(row.goal_id);
     const children = await this.rows(tasks, { parent_id: req.id }, { order: ['id'] });
     const runs = await this.rows(taskRuns, { task_id: req.id }, { order: ['seq'] });
     const made = await this.sql<(OutputRow & { run_seq: number })[]>`
@@ -117,7 +112,6 @@ export class TaskQuery extends BaseQuery {
       row,
       TaskSignin.shownOf(row.kind, row.payload),
       events.map((e) => new TaskEventView(e)),
-      goals,
       children.map((c) => new TaskView(c)),
       runs.map((r) => new TaskRunView(r)),
       made.map((o) => new TaskOutputView(o, o.run_seq)),
@@ -192,11 +186,8 @@ export class TaskQuery extends BaseQuery {
         WHERE up.step < 10
       )
       SELECT CASE WHEN up.payload -> 'chat' ->> 'via' = 'device' THEN ''
-                  WHEN r.id IS NULL THEN up.title || E'\n' || up.instruction
-                  ELSE r.title || E'\n' || r.instruction END AS text
+                  ELSE up.title || E'\n' || up.instruction END AS text
       FROM up
-      LEFT JOIN task.goal_runs r
-        ON r.space_id = ${spaceId} AND r.id::text = up.payload -> 'goalRun' ->> 'runId'
       WHERE up.parent_id IS NULL ORDER BY up.step DESC LIMIT 1`;
     return root?.text ?? '';
   }
@@ -221,14 +212,12 @@ export class TaskQuery extends BaseQuery {
         SELECT t.id, t.parent_id, up.step + 1 FROM task.tasks t JOIN up ON t.id = up.parent_id
         WHERE up.step < 10
       )
-      SELECT root.*, c.title AS chat_title, g.title AS run_title,
+      SELECT root.*, c.title AS chat_title,
         a.name AS agent_name, a.tool AS agent_tool
       FROM (SELECT id FROM up ORDER BY step DESC LIMIT 1) top
       JOIN task.tasks root ON root.id = top.id
       LEFT JOIN task.chats c
         ON c.space_id = root.space_id AND c.id::text = root.payload->'chat'->>'chatId'
-      LEFT JOIN task.goal_runs g
-        ON g.space_id = root.space_id AND root.request_id LIKE 'goal-run:' || g.id || ':%'
       LEFT JOIN task.agents a ON a.id = ${run.agent_id}`;
     if (!root) throw new NotFound('작업을 찾을 수 없어요');
     return new RunRecordTarget(
@@ -236,7 +225,7 @@ export class TaskQuery extends BaseQuery {
       run.seq,
       run.lineage,
       RunLineage.flowOf(root),
-      root.chat_title ?? root.run_title ?? root.title,
+      root.chat_title ?? root.title,
       task.title,
       run.agent_id,
       root.agent_name ?? '에이전트',
@@ -306,22 +295,9 @@ export class TaskQuery extends BaseQuery {
     return run;
   }
 
-  /** 회사 목표부터 이 목표까지. 목표의 부모는 바뀌지 않는다 */
-  private async goalChain(goalId: string): Promise<readonly TaskGoalView[]> {
-    const rows = await this.sql<Pick<GoalRow, 'id' | 'title' | 'status'>[]>`
-      WITH RECURSIVE up AS (
-        SELECT id, parent_id, title, status, 0 AS step FROM task.goals WHERE id = ${goalId}
-        UNION ALL
-        SELECT g.id, g.parent_id, g.title, g.status, up.step + 1 FROM task.goals g
-        JOIN up ON g.id = up.parent_id
-      )
-      SELECT * FROM up ORDER BY step DESC`;
-    return rows.map((r) => new TaskGoalView(r));
-  }
-
   /**
-   * 하위 작업마다 최근 진행 기록 (팀원 기다리기, 2026-11-20): 마지막 PROGRESS_LINES줄과 도움 요청 줄(SubtaskWait.HELP_PREFIX) 전부,
-   * 오래된 것부터. 깨어난 팀장이 끝나지 않은 일이 어디까지 됐는지 보고 나눠 맡기고, ask_help가 도움 요청 수를 센다
+   * 하위 작업마다 최근 진행 기록 (일꾼 기다리기, 2026-11-20): 마지막 PROGRESS_LINES줄, 오래된 것부터.
+   * 깨어난 위 작업이 끝나지 않은 일이 어디까지 됐는지 보고 나눠 맡긴다
    */
   async progressOf(
     actor: Actor,
@@ -336,7 +312,7 @@ export class TaskQuery extends BaseQuery {
         FROM task.task_events e JOIN task.tasks t ON t.id = e.task_id
         WHERE t.space_id = ${spaceId} AND e.task_id = ANY(${taskIds as string[]}::uuid[]) AND e.body <> ''
       ) recent
-      WHERE n <= ${TaskQuery.PROGRESS_LINES} OR body LIKE ${`${SubtaskWait.HELP_PREFIX}%`}
+      WHERE n <= ${TaskQuery.PROGRESS_LINES}
       ORDER BY task_id, id`;
     for (const r of rows) lines.set(r.task_id, [...(lines.get(r.task_id) ?? []), r.body]);
     return lines;

@@ -237,8 +237,6 @@ export class JobView {
       }
     > | null,
     private readonly runToken: string | null,
-    /** 회사 목표부터 이 작업의 목표까지 (제목) */
-    private readonly goalChain: readonly string[],
     /** 바로 아래 팀. 팀이 없으면 비어 있다 */
     private readonly team: readonly JobTeamMemberView[],
     /** 맡긴 하위 작업의 결과. 하위 작업이 끝나 깨어난 일에만 있다 */
@@ -354,7 +352,6 @@ export class JobView {
               lead: a.lead,
             },
       run_token: this.runToken,
-      goal_chain: this.goalChain.map((title) => ({ title })),
       team: this.team.map((m) => m.toJSON()),
       subtask_results: this.subtaskResults.map((s) => ({
         ...s.toJSON(),

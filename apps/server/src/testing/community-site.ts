@@ -45,7 +45,7 @@ export class CommunitySite {
     readonly appId: string,
   ) {}
 
-  /** 공개된 커뮤니티 앱 하나 (도메인은 모든 공간에서 하나라 부르는 쪽이 이 실행의 표시를 붙인다) */
+  /** 공개된 회원 글 앱 하나 (선언서에 members · community, 도메인은 모든 공간에서 하나라 부르는 쪽이 이 실행의 표시를 붙인다) */
   /**
    * 가입할 때 동의하는 약관 버전: 공통 약관(스토어, 테스트 서버마다 처음 link가 공개)과 이 앱의 약관(link가 공개).
    * 테스트는 한 DB · 한 공간을 함께 쓴다: 공통 약관의 새 버전을 올리는 테스트는 끝에 되돌릴 수 없으니 버전을 직접 읽는다
@@ -61,13 +61,33 @@ export class CommunitySite {
     const host = `${slug}.example.com`;
     const made = await api.request('POST', '/api/apps', owner, {
       requestId: randomUUID(),
-      kind: 'community',
       name: `커뮤니티 ${slug}`,
       slug,
     });
     assert.equal(made.status, 201, made.text);
-    const app = await CommunitySite.link(api, owner, made.json(), host, true);
+    const declared = await CommunitySite.declare(api, owner, made.json());
+    const app = await CommunitySite.link(api, owner, declared, host, true);
     return new CommunitySite(api, host, String(app.id));
+  }
+
+  /**
+   * 회원 글은 앱 종류가 아니라 선언서로 받는다 (2026-11-28): 회원 · 회원 글을 켠 시작 화면 community를 첫 코드로 둔다.
+   * 답은 버전을 맞춘 앱 (version은 코드와 같은 줄이라 오른다)
+   */
+  static async declare(
+    api: ApiClient,
+    owner: TestUser,
+    app: Record<string, unknown>,
+  ): Promise<Record<string, unknown>> {
+    const seeded = await api.request('POST', `/api/apps/${app.id}/code/starter`, owner, {
+      version: app.version,
+      template: 'community',
+    });
+    assert.equal(seeded.status, 200, seeded.text);
+    // 보인 버전의 표 맞추기(blog.app_code.shown)를 여기서 끝낸다: 뒤에 올린 버전의 사건보다 늦게 처리되지 않게
+    const worker = api.service(OutboxWorker);
+    while ((await worker.tick()) > 0);
+    return { ...app, version: seeded.json().version, members: true, community: true };
   }
 
   /**
@@ -98,7 +118,13 @@ export class CommunitySite {
    * 앱 코드의 새 버전을 올린다 (관리자의 zip 올리기). 공개 앱이면 그 버전을 바로 공개하고, 일꾼을 돌려 표를 맞춘다.
    * 답은 앱의 마지막 모습. 올리기가 거절되면 그 응답을 던지지 않고 status로 돌려준다 (expect로 받는다)
    */
-  async deploy(owner: TestUser, manifest: object, expect = 201): Promise<Record<string, unknown>> {
+  async deploy(
+    owner: TestUser,
+    manifest: object,
+    expect = 201,
+    /** 묶음에 더할 파일 (앱 함수의 functions/… 등), show: 공개 앱의 확인 대기 버전을 바로 공개하는가 */
+    extra: { files?: Record<string, string>; show?: boolean } = {},
+  ): Promise<Record<string, unknown>> {
     const appOf = async () => {
       const list = (await this.api.get('/api/apps', owner)).json().apps as Record<
         string,
@@ -109,6 +135,7 @@ export class CommunitySite {
     const zip = new ZipFile();
     zip.add('index.html', '<!doctype html><html><head></head><body>앱</body></html>');
     zip.add('moida.json', JSON.stringify({ moida: 1, render: 'static', ...manifest }));
+    for (const [name, text] of Object.entries(extra.files ?? {})) zip.add(name, text);
     const before = await appOf();
     const res = await fetch(
       `${this.api.baseUrl}/api/apps/${this.appId}/code/versions?version=${before.version}&note=test`,
@@ -122,7 +149,7 @@ export class CommunitySite {
     assert.equal(res.status, expect, text);
     if (res.status !== 201) return { status: res.status, text };
     const state = JSON.parse(text) as { version: number; pending: number | null };
-    if (state.pending !== null) {
+    if (state.pending !== null && extra.show !== false) {
       const shown = await this.api.request('POST', `/api/apps/${this.appId}/code/current`, owner, {
         version: state.version,
         seq: state.pending,

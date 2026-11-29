@@ -35,6 +35,61 @@ export interface AccountRow {
 }
 export type AccountNew = Partial<AccountRow> & Pick<AccountRow, 'id' | 'space_id' | 'password_hash' | 'password_changed_at' | 'age_confirmed_at'>;
 
+/** community.app_function_calls.trigger (값 목록 CHECK) */
+export const APP_FUNCTION_CALL_TRIGGER = ['call', 'schedule', 'event', 'webhook', 'admin'] as const;
+export type AppFunctionCallTrigger = (typeof APP_FUNCTION_CALL_TRIGGER)[number];
+/** community.app_function_calls.result (값 목록 CHECK) */
+export const APP_FUNCTION_CALL_RESULT = ['ok', 'error', 'timeout', 'oom', 'refused'] as const;
+export type AppFunctionCallResult = (typeof APP_FUNCTION_CALL_RESULT)[number];
+/** community.app_function_calls */
+export interface AppFunctionCallRow {
+  id: string;
+  space_id: string;
+  app_id: string;
+  fn: string;
+  trigger: AppFunctionCallTrigger;
+  seq: number;
+  result: AppFunctionCallResult;
+  started_at: Date;
+  ms: number;
+  log: string;
+  error: string | null;
+  created_at: Date;
+}
+export type AppFunctionCallNew = Partial<AppFunctionCallRow> & Pick<AppFunctionCallRow, 'id' | 'space_id' | 'app_id' | 'fn' | 'trigger' | 'seq' | 'result' | 'started_at' | 'ms'>;
+
+/** community.app_functions */
+export interface AppFunctionRow {
+  id: string;
+  space_id: string;
+  app_id: string;
+  applied_seq: number;
+  functions: unknown;
+  outbound: readonly string[];
+  secrets: readonly string[];
+  code: unknown;
+  due: unknown;
+  next_due_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+  version: number;
+}
+export type AppFunctionNew = Partial<AppFunctionRow> & Pick<AppFunctionRow, 'id' | 'space_id' | 'app_id' | 'applied_seq'>;
+
+/** community.app_secrets */
+export interface AppSecretRow {
+  id: string;
+  space_id: string;
+  app_id: string;
+  name: string;
+  ciphertext: Buffer;
+  nonce: Buffer;
+  created_at: Date;
+  updated_at: Date;
+  version: number;
+}
+export type AppSecretNew = Partial<AppSecretRow> & Pick<AppSecretRow, 'id' | 'space_id' | 'app_id' | 'name' | 'ciphertext' | 'nonce'>;
+
 /** community.app_tables.read_rule (값 목록 CHECK) */
 export const APP_TABLE_READ_RULE = ['anyone', 'member', 'owner', 'admin'] as const;
 export type AppTableReadRule = (typeof APP_TABLE_READ_RULE)[number];

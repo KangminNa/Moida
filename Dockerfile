@@ -3,7 +3,8 @@
 #   server  운영 서버·일꾼. 컴파일한 JS만 (docker-compose.prod.yml)
 #   web     운영 웹. next build의 standalone 결과만 (docker-compose.prod.yml)
 #   runner  운영 서버 러너. 컴파일한 러너와 AI CLI(Claude · Codex). docker-compose.prod.yml에 함께 뜬다
-#   egress  코드 러너 칸의 나가는 프록시. 허용 목록의 호스트로만 HTTPS 터널을 연다 (docker-compose.code.yml)
+#   egress  나가는 프록시. 허용 목록의 호스트로만(코드 러너 칸, docker-compose.code.yml) · 앱 함수의 outbound로만(fn-egress) HTTPS 터널을 연다
+#   functions  앱 함수 칸. 호출마다 Deno 프로세스 하나 (docs/앱함수.md, 원칙 11)
 #   code-runner  코드 러너 칸. 운영 러너 + git · 빌드 도구 (docker-compose.code.yml)
 # 운영 이미지는 root가 아닌 node 사용자로 돌고, 코드는 root 소유라 실행 중에 고칠 수 없다.
 FROM node:24-bookworm-slim AS base
@@ -21,6 +22,7 @@ COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 COPY apps/runner/package.json apps/runner/
 COPY apps/egress/package.json apps/egress/
+COPY apps/functions/package.json apps/functions/
 COPY packages/cli/package.json packages/cli/
 RUN pnpm install --frozen-lockfile
 
@@ -56,6 +58,8 @@ WORKDIR /app/apps/server
 COPY --from=server-build /deploy/node_modules /app/node_modules
 COPY plugins /app/plugins
 COPY skills /app/skills
+# 앱 코드 규칙 검사 (docs/스토어.md 15장): 서버 · 러너 · CLI가 함께 쓰는 한 파일. 올릴 때 서버가 읽는다
+COPY packages/app-rules /app/packages/app-rules
 # 앱 종류의 시작 코드 (스토어 1-6): 서버가 apps/server/starters를 읽는다 (서버는 /app/apps/server에서 돈다)
 COPY apps/server/starters /app/apps/server/starters
 COPY --from=server-build /repo/apps/server/dist /app
@@ -114,6 +118,8 @@ COPY apps/runner/package.json /app/apps/runner/package.json
 RUN npm install --omit=dev --no-package-lock --ignore-scripts --no-audit --no-fund \
  && npm cache clean --force
 COPY skills /app/skills
+# 앱 코드 규칙 검사: 만들기 일 끝에 러너가 읽는다 (서버와 같은 파일)
+COPY packages/app-rules /app/packages/app-rules
 COPY --from=runner-build /repo/apps/runner/dist /app/apps/runner/src
 USER node
 CMD ["node", "src/main.js"]
@@ -157,6 +163,31 @@ WORKDIR /app
 COPY --from=egress-build /repo/apps/egress/dist /app
 USER node
 EXPOSE 3128
+CMD ["node", "main.js"]
+
+# 앱 함수 칸 빌드
+FROM deps AS functions-build
+COPY apps/functions/src apps/functions/src
+COPY apps/functions/tsconfig.json apps/functions/tsconfig.build.json apps/functions/
+RUN pnpm --filter @moida/functions build
+
+# Deno 실행 파일: 버전을 고정한다 (바꿀 때는 docs/앱함수.md 3장의 버전과 deno-process 시험을 함께, 배포 서버는 digest로 고정해도 된다)
+FROM denoland/deno:bin-2.9.6 AS deno-bin
+
+# 앱 함수 칸 (docs/앱함수.md 3장, 원칙 11): 감독(Node)이 호출마다 Deno 프로세스 하나를 권한 · 시간 · 메모리 한도로 띄운다.
+# 런타임 의존 패키지가 없어 컴파일한 JS와 run.js · sdk.js만 둔다. root가 아닌 node로 돌고 코드는 root 소유라 고칠 수 없다.
+# prlimit(util-linux)은 기본 이미지에 있다: 호출마다 CPU 초 한도. 쓸 수 있는 곳은 compose가 붙이는 /tmp(tmpfs)뿐
+FROM node:24-bookworm-slim AS functions
+ENV NODE_ENV=production \
+    FN_DENO=/usr/local/bin/deno \
+    FN_RUNTIME_DIR=/app/runtime \
+    FN_CACHE_DIR=/tmp/moida-fn
+WORKDIR /app
+COPY --from=deno-bin /deno /usr/local/bin/deno
+COPY --from=functions-build /repo/apps/functions/dist /app
+COPY apps/functions/runtime /app/runtime
+USER node
+EXPOSE 4100
 CMD ["node", "main.js"]
 
 # 기본 단계 (target 없이 `docker build .`로 지을 때 마지막 단계가 이미지가 된다). Moida은 컨테이너 여럿

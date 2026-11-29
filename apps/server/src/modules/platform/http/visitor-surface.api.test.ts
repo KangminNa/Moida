@@ -48,6 +48,11 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/community/admin/:appId/data': 403,
   'GET /api/community/admin/:appId/data/:table': 403,
   'GET /api/community/admin/:appId/export': 403,
+  // 앱 함수 (docs/앱함수.md): 함수 탭은 관리자만, 함수 칸의 입구(api/fn)는 이번 호출의 토큰이 있어야 (없으면 401)
+  'GET /api/community/admin/:appId/functions': 403,
+  'GET /api/fn/data/:table': 401,
+  'GET /api/fn/egress': 401,
+  'GET /api/fn/files/:hash': 401,
   'GET /api/apps/by-slug/:slug': 404,
   'GET /api/apps/by-slug/:slug/icon': 404,
   // 스토어 1-6: 앱 화면 · 앱 코드의 파일은 누구나 (없는 앱 · 비공개 앱은 404)
@@ -104,9 +109,6 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   // OAuth 커넥터의 돌아오는 곳 (C1): 관리자의 브라우저만. 방문자는 403
   'GET /api/external-tools/oauth/callback': 403,
   'GET /api/external-tools/presets': 403,
-  'GET /api/goals': 403,
-  'GET /api/goal-runs': 403,
-  'GET /api/goal-runs/:id': 403,
   'GET /api/graph': 403,
   'GET /api/notice-settings': 403,
   'GET /api/notifications': 403,
@@ -118,6 +120,9 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/output-shares/open/:token': 404,
   'GET /api/posts/:id': 403,
   'GET /api/push/key': 403,
+  'GET /api/rules': 403,
+  'GET /api/skill-drafts': 403,
+  'GET /api/skill-roles/:role': 403,
   'GET /api/runner-skills': 403,
   'GET /api/runner-skills/:name': 403,
   'GET /api/runner-skills/:name/revisions/:revision': 403,

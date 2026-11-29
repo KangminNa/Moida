@@ -53,7 +53,6 @@ export class ScheduleSettingView {
       run_at: r.run_at?.toISOString() ?? null,
       time_zone: r.time_zone,
       instruction: r.instruction,
-      goal_id: r.goal_id,
       page_id: r.page_id,
       destination: r.destination,
       deliver: r.deliver,

@@ -225,26 +225,23 @@ after(async () => {
 });
 
 describe('앱 화면 (/api/apps/site/:slug)', () => {
-  test('코드가 없는 공개 앱은 종류의 시작 코드로 그린다: 템플릿 · 데이터 · 파일', async () => {
+  test('코드가 없는 공개 앱은 시작 코드(정적 앱 하나)로 그린다: index.html · 데이터 · 파일', async () => {
     const app = await publish(await newApp(`code-a-${mark}`));
     await publicPost(app.id, `첫 글 ${mark}`);
     const home = ok(await screen(String(app.slug)));
+    const shown = home.static as { file: string; text: string };
     assert.deepEqual(
-      [home.status, home.seq, home.template, home.redirect],
+      [home.status, home.seq, shown.file, home.redirect],
       [200, 0, 'index.html', null],
     );
+    // 틀(Mustache)이 없고 app.js가 moida-data를 그린다 (2026-11-28 템플릿 앱 없앰)
+    assert.ok(!shown.text.includes('{{'), shown.text);
+    assert.match(shown.text, /<script src="app\.js"><\/script>/);
     // 콘솔로 돌아가는 주소는 관리자가 연 화면에만 (2026-11-25)
     assert.equal(home.console, null);
     assert.equal(
       ok(await screen(String(app.slug), '', {}, owner)).console,
       `/admin/store/${app.id}`,
-    );
-    const templates = home.templates as Record<string, string>;
-    assert.ok(templates['header.html']?.includes('{{app.name}}'), Object.keys(templates).join());
-    // 탭 아이콘: 앱 아이콘, 없으면 종류의 기본 icon.svg
-    assert.match(
-      templates['head.html'] ?? '',
-      /<link rel="icon" href="[^"]*\{\{files\}\}\/icon\.svg/,
     );
     const data = home.data as Json;
     assert.deepEqual([data.moida, data.isHome, data.base], [1, true, `/${app.slug}`]);
@@ -255,18 +252,21 @@ describe('앱 화면 (/api/apps/site/:slug)', () => {
     );
     assert.deepEqual(home.hosts, []);
 
-    // 글 화면은 post.html, 앱 안의 없는 주소는 404.html (상태 404)
+    // 글 주소도 같은 index.html이고 데이터가 그 글이다. 앱 안의 없는 글은 데이터의 screen이 missing
     const slug = (data.posts as Json[])[0]?.url as string;
     const post = ok(await screen(String(app.slug), slug.replace(`/${app.slug}/`, '')));
-    assert.deepEqual([post.status, post.template], [200, 'post.html']);
+    assert.deepEqual(
+      [post.status, (post.static as Json).file, (post.data as Json).screen],
+      [200, 'index.html', 'post'],
+    );
     assert.equal((post.data as { post: Json }).post.body, `첫 글 ${mark}의 본문`);
     const missing = ok(await screen(String(app.slug), 'posts/없는-글'));
-    assert.deepEqual([missing.status, missing.template], [404, '404.html']);
+    assert.equal((missing.data as Json).screen, 'missing');
     const menu = ok(await screen(String(app.slug), 'm/posts'));
-    assert.equal(menu.template, 'list.html');
+    assert.equal((menu.data as Json).screen, 'menu');
 
-    // 파일: 격리 머리글과 함께, 템플릿은 파일로 내보내지 않는다
-    const css = await api.get(`/api/apps/site/${app.slug}/files/style.css`);
+    // 파일: 격리 머리글과 함께, HTML은 파일로 내보내지 않는다
+    const css = await api.get(`/api/apps/site/${app.slug}/files/app.css`);
     assert.equal(css.status, 200, css.text);
     assert.match(String(css.header('content-security-policy')), /sandbox/);
     assert.match(String(css.header('content-type')), /text\/css/);
@@ -283,7 +283,7 @@ describe('앱 화면 (/api/apps/site/:slug)', () => {
     const none = await screen(`none-${mark}`);
     assert.deepEqual([hidden.status, none.status], [404, 404]);
     assert.equal(hidden.json().message, none.json().message);
-    assert.equal((await api.get(`/api/apps/site/${app.slug}/files/style.css`)).status, 404);
+    assert.equal((await api.get(`/api/apps/site/${app.slug}/files/app.css`)).status, 404);
 
     const sent = ok(await screen(String(app.slug), 'm/posts', {}, owner));
     assert.match(String(sent.redirect), new RegExp(`^/${app.slug}/~[^/]+/m/posts$`));
@@ -354,117 +354,29 @@ describe('앱 화면 (/api/apps/site/:slug)', () => {
   });
 });
 
-describe('페이지 앱 (P1, 2026-11-20): 블로그 틀 없는 화면 · 화면마다 템플릿 · 페이지가 화면', () => {
-  test('시작 코드는 틀 없는 빈 정적 앱이고 (2026-11-25 A4), /<앱>/<이름>은 앱 코드의 <이름>.html이다', async () => {
+describe('앱 안의 화면 이름 (P1, 2026-11-20)', () => {
+  test('시작 코드는 모든 앱에 하나인 정적 앱이고 (2026-11-28), /<앱>/<이름>은 첫 화면에 화면 이름을 싣는다', async () => {
     const app = await newApp(`page-p1-${mark}`, 'page');
     const starter = ok(await screen(String(app.slug), '', {}, owner));
     // 비공개 앱은 관리자를 미리 보기 토큰으로 보낸다: 시작 코드는 코드 탭에서 본다
     assert.ok(String(starter.redirect).includes('/~'));
     const files = ((await code(app)).files as Json[]).map((f) => f.name).sort();
-    assert.deepEqual(
-      files,
-      ['icon.svg', 'index.html', 'moida.json', 'style.css'],
-      '머리 · 메뉴 · 꼬리 · 글 목록 없음, 정적 앱 선언',
-    );
+    assert.deepEqual(files, ['app.css', 'app.js', 'icon.svg', 'index.html', 'moida.json']);
 
-    // 비공개 앱의 새 버전은 바로 보인다. 공개한 뒤 방문자가 화면마다 다른 템플릿을 본다
-    const zip = {
-      'index.html': '<a href="{{base}}/about">소개</a>',
-      'about.html': '<h1>{{#isView}}{{view}}{{/isView}}</h1>',
-    };
+    // 비공개 앱의 새 버전은 바로 보인다. 공개한 뒤 방문자가 보는 화면은 그 주소의 파일
+    const zip = { 'index.html': '<a href="about.html">소개</a>', 'about.html': '<h1>소개</h1>' };
     ok(await upload(app, zipOf(zip)), 201);
     await publish(app);
     const home = ok(await screen(String(app.slug)));
-    assert.deepEqual([home.status, home.template, home.page], [200, 'index.html', null]);
+    assert.deepEqual([home.status, (home.static as Json).file], [200, 'index.html']);
     const about = ok(await screen(String(app.slug), 'about'));
-    assert.deepEqual([about.status, about.template], [200, 'about.html']);
+    assert.deepEqual([about.status, (about.static as Json).file], [200, 'index.html']);
     assert.deepEqual([(about.data as Json).isView, (about.data as Json).view], [true, 'about']);
-    for (const path of ['none', 'posts', 'index', 'a/b']) {
-      const missing = ok(await screen(String(app.slug), path));
-      assert.deepEqual([missing.status, missing.template], [404, null], path);
-    }
-  });
-
-  test('앱 코드를 만든 적이 없는 페이지 앱은 공개 페이지가 화면이다. 페이지가 비공개거나 코드를 공개하면 앱 코드', async () => {
-    const title = `페이지 화면 ${mark}`;
-    const task = ok(
-      await api.request('POST', '/api/tasks', owner, {
-        requestId: randomUUID(),
-        kind: 'make',
-        agentId: maker.id,
-        instruction: '페이지를 만들어 주세요',
-        page: { title },
-      }),
-      201,
+    assert.equal(
+      (ok(await screen(String(app.slug), 'about.html')).static as Json).file,
+      'about.html',
     );
-    await lease(String(task.id));
-    await deliver(String(task.id), { 'index.html': '<p>페이지</p>', 'data.json': '{"n":1}' });
-    const page = (ok(await api.get('/api/pages', owner)).pages as Json[]).find(
-      (p) => p.title === title,
-    ) as Json;
-    ok(
-      await api.request('PATCH', `/api/pages/${page.id}`, owner, {
-        version: page.version,
-        visibility: 'public',
-      }),
-    );
-    const app = ok(
-      await api.request('POST', '/api/apps', owner, {
-        requestId: randomUUID(),
-        kind: 'page',
-        name: `페이지 앱 ${mark}`,
-        slug: `page-shown-${mark}`,
-        pageId: page.id,
-      }),
-      201,
-    );
-    await publish(app);
-    const slug = String(app.slug);
-    const home = ok(await screen(slug));
-    assert.deepEqual(home.page, { name: page.name, file: null, base: `/${slug}` });
-    assert.deepEqual(ok(await screen(slug, 'data.json')).page, {
-      name: page.name,
-      file: 'data.json',
-      base: `/${slug}`,
-    });
-    const deep = ok(await screen(slug, 'a/b'));
-    assert.deepEqual(
-      [deep.page, (deep.static as Json).file],
-      [null, 'index.html'],
-      '페이지의 파일은 한 칸짜리 주소: 더 깊으면 앱 코드(정적 시작 코드의 첫 화면)',
-    );
-
-    // 페이지를 비공개로 돌리면 앱 코드(정적 시작 코드)가 화면이다
-    const now = (ok(await api.get('/api/pages', owner)).pages as Json[]).find(
-      (p) => p.id === page.id,
-    ) as Json;
-    ok(
-      await api.request('PATCH', `/api/pages/${page.id}`, owner, {
-        version: now.version,
-        visibility: 'private',
-      }),
-    );
-    const starter = ok(await screen(slug));
-    assert.deepEqual([starter.page, (starter.static as Json).file], [null, 'index.html']);
-    ok(
-      await api.request('PATCH', `/api/pages/${page.id}`, owner, {
-        version: Number(now.version) + 1,
-        visibility: 'public',
-      }),
-    );
-    assert.notEqual(ok(await screen(slug)).page, null);
-
-    // 앱 코드를 공개하면(보이는 버전이 생기면) 앱 코드가 화면이다. 확인 대기 버전만으로는 그대로
-    ok(await upload(app, zipOf({ 'index.html': '<p>앱 코드</p>' })), 201);
-    assert.notEqual(ok(await screen(slug)).page, null, '확인 대기');
-    ok(
-      await api.request('POST', `/api/apps/${app.id}/code/current`, owner, {
-        version: (await appOf(app.id)).version,
-        seq: 1,
-      }),
-    );
-    const coded = ok(await screen(slug));
-    assert.deepEqual([coded.page, coded.seq, coded.template], [null, 1, 'index.html']);
+    assert.equal((await screen(String(app.slug), 'none.css')).json().status, 404);
   });
 });
 
@@ -504,8 +416,8 @@ describe('앱 코드 (/api/apps/:id/code)', () => {
 
     const changes = ok(await api.get(`/api/apps/${app.id}/code/versions/1/changes`, owner));
     assert.deepEqual(changes.hostsAdded, ['fonts.googleapis.com']);
-    assert.ok((changes.removed as string[]).includes('post.html'), JSON.stringify(changes));
-    assert.ok((changes.added as string[]).includes('moida.json'));
+    assert.ok((changes.removed as string[]).includes('app.js'), JSON.stringify(changes));
+    assert.ok((changes.changed as string[]).includes('moida.json'), JSON.stringify(changes));
 
     const shown = ok(
       await api.request('POST', `/api/apps/${app.id}/code/current`, owner, {
@@ -516,11 +428,11 @@ describe('앱 코드 (/api/apps/:id/code)', () => {
     assert.deepEqual([shown.current, shown.pending], [1, null]);
     const live = ok(await screen(String(app.slug)));
     assert.deepEqual(
-      [live.seq, live.template, live.hosts],
+      [live.seq, (live.static as Json).file, live.hosts],
       [1, 'index.html', ['fonts.googleapis.com']],
     );
-    // 이 버전에 post.html이 없으니 글 화면도 index.html
-    assert.equal(ok(await screen(String(app.slug), 'm/posts')).template, 'index.html');
+    // 글 목록 주소도 같은 index.html이다 (데이터가 그 메뉴)
+    assert.equal((ok(await screen(String(app.slug), 'm/posts')).static as Json).file, 'index.html');
     // 확인 알림은 읽음으로
     const after = ok(await api.get('/api/notifications', owner)).notifications as Json[];
     assert.ok(
@@ -553,10 +465,10 @@ describe('앱 코드 (/api/apps/:id/code)', () => {
       (detail.versions as Json[]).map((v) => v.source),
       ['starter', 'upload'],
     );
-    assert.ok((detail.files as Json[]).some((f) => f.name === 'issue.html'));
+    assert.ok((detail.files as Json[]).some((f) => f.name === 'app.js'));
   });
 
-  test('시작 화면 intro (소개 페이지): 페이지 앱에만, 새 버전 하나로 (이름 없는 · 다른 종류는 422)', async () => {
+  test('시작 화면 intro (소개 페이지): 어느 앱에나 새 버전 하나로 (모르는 이름은 422)', async () => {
     const page = await newApp(`code-intro-${mark}`, 'page');
     const made = ok(
       await api.request('POST', `/api/apps/${page.id}/code/starter`, owner, {
@@ -573,11 +485,11 @@ describe('앱 코드 (/api/apps/:id/code)', () => {
     });
     assert.equal(wrong.status, 422, wrong.text);
     const blog = await newApp(`code-intro-b-${mark}`);
-    const notPage = await api.request('POST', `/api/apps/${blog.id}/code/starter`, owner, {
+    const other = await api.request('POST', `/api/apps/${blog.id}/code/starter`, owner, {
       version: (await appOf(blog.id)).version,
       template: 'intro',
     });
-    assert.equal(notPage.status, 422, notPage.text);
+    assert.equal(other.status, 200, other.text);
   });
 
   test('묶음 규칙: zip 아님 415, 폴더 · index.html 없음 · 틀린 바깥 주소 422. 폴더 하나로 감싼 zip은 벗긴다', async () => {
@@ -598,6 +510,23 @@ describe('앱 코드 (/api/apps/:id/code)', () => {
       201,
     );
     assert.equal(wrapped.latest, 1);
+    // 앱 코드 규칙 (스토어 15장, packages/app-rules/app-check.cjs): 오류는 422와 어긋난 곳 목록, 경고는 막지 않는다
+    const ruled = await upload(
+      app,
+      zipOf({
+        'index.html': '<img src="/logo.png"><script src="https://cdn.example.com/a.js"></script>',
+        'app.js': "fetch('/api/posts')",
+      }),
+    );
+    assert.equal(ruled.status, 422, ruled.text);
+    const body = ruled.json() as { code: string; problems: string[] };
+    assert.equal(body.code, 'rule_violation');
+    assert.deepEqual(
+      body.problems.map((p) => /\[([\w-]+)\]$/.exec(p)?.[1]),
+      ['relative', 'host', 'server-api'],
+    );
+    const warned = ok(await upload(app, zipOf({ 'index.html': '<img src="logo.png">' })), 201);
+    assert.equal(warned.latest, 2);
   });
 
   test('관리자만: 방문자 · write 기기는 읽지도 올리지도 공개하지도 못한다', async () => {
@@ -642,7 +571,7 @@ describe('정적 앱 ("render": "static")', () => {
     const at = async (path: string) => ok(await screen(slug, path)) as Json;
 
     const home = await at('');
-    assert.deepEqual([home.status, home.seq, home.redirect, home.page], [200, 1, null, null]);
+    assert.deepEqual([home.status, home.seq, home.redirect], [200, 1, null]);
     assert.deepEqual(home.static, { file: 'index.html', text: site['index.html'] });
     assert.equal(((home.data as Json).app as Json).kind, 'page');
     assert.equal((home.data as Json).base, `/${slug}`);
@@ -694,7 +623,7 @@ describe('정적 앱 ("render": "static")', () => {
     assert.ok(names.includes('assets/img/pin.svg'), names.join());
   });
 
-  test('규칙: 블로그 앱도 정적 앱이 된다, 폴더는 정적 앱만, 모르는 render · 너무 깊은 폴더 · 숨김 파일은 422', async () => {
+  test('규칙: 모든 앱이 정적 앱이다 (render가 없어도), 템플릿 · 모르는 render · 너무 깊은 폴더 · 숨김 파일은 422', async () => {
     const blog = await newApp(`static-b-${mark}`);
     const onBlog = await upload(blog, zipOf({ 'index.html': 'x', 'moida.json': STATIC }));
     assert.equal(onBlog.status, 201, onBlog.text);
@@ -703,8 +632,14 @@ describe('정적 앱 ("render": "static")', () => {
       page,
       zipOf({ 'index.html': 'x', 'assets/app.js': 'y', 'z.css': '' }),
     );
-    assert.equal(folders.status, 422, folders.text);
-    assert.match(folders.text, /render/);
+    assert.equal(folders.status, 201, folders.text);
+    // 템플릿 앱은 없어졌다 (2026-11-28): 새 버전 · zip · AI 작업 · 배포 모두 422
+    const templated = await upload(
+      page,
+      zipOf({ 'index.html': '{{app.name}}', 'moida.json': JSON.stringify({ render: 'template' }) }),
+    );
+    assert.equal(templated.status, 422, templated.text);
+    assert.match(templated.text, /템플릿 앱은 없어졌어요/);
     const bad: Record<string, string>[] = [
       { 'index.html': 'x', 'moida.json': JSON.stringify({ render: 'server' }) },
       { 'index.html': 'x', 'a/b/c/d/e/f/g.js': 'y', 'moida.json': STATIC },
@@ -714,7 +649,7 @@ describe('정적 앱 ("render": "static")', () => {
       const res = await upload(page, zipOf(files));
       assert.equal(res.status, 422, `${Object.keys(files).join()} ${res.text}`);
     }
-    assert.equal((await code(page)).latest, 0, '거절한 묶음은 버전이 되지 않는다');
+    assert.equal((await code(page)).latest, 1, '거절한 묶음은 버전이 되지 않는다');
   });
 
   test('AI의 결과물에 app.zip이 있으면 그 안이 묶음 전체다 (폴더가 있는 빌드 결과)', async () => {
@@ -727,7 +662,7 @@ describe('정적 앱 ("render": "static")', () => {
     const names = (detail.files as Json[]).map((f) => f.name);
     assert.ok(names.includes('assets/app.js') && names.includes('dist.txt'), names.join());
     assert.ok(
-      !names.includes('app.zip') && !names.includes('style.css'),
+      !names.includes('app.zip') && !names.includes('app.css'),
       '시작 코드 위에 얹지 않는다',
     );
 
@@ -847,10 +782,10 @@ describe('배포 도구 (MCP app_code_upload → PUT …/code/versions, 스토�
 describe('AI로 고치기 (payload.appCode → task.app_code.built)', () => {
   test('러너는 시작 코드를 받고, 바꾼 파일만 낸 결과가 그 위에 얹힌 새 버전이 된다', async () => {
     const app = await publish(await newApp(`code-j-${mark}`));
-    const { base, taskId } = await build(app, { 'style.css': 'body{background:#f7f3ec}' });
+    const { base, taskId } = await build(app, { 'app.css': 'body{background:#f7f3ec}' });
     assert.deepEqual([base.app_id, base.seq], [app.id, 0]);
     const names = (base.files as Json[]).map((f) => f.name);
-    assert.ok(names.includes('index.html') && names.includes('header.html'), names.join());
+    assert.ok(names.includes('index.html') && names.includes('app.js'), names.join());
     assert.ok((base.files as Json[]).every((f) => typeof f.text === 'string'));
     // 켜진 플러그인이 moida.js에 주는 것 (2026-11-28): 플러그인 이름과 이름들
     assert.ok(Array.isArray(base.library));
@@ -862,7 +797,7 @@ describe('AI로 고치기 (payload.appCode → task.app_code.built)', () => {
     const [version] = detail.versions as Json[];
     assert.deepEqual([version?.source, version?.taskId], ['task', taskId]);
     const changes = ok(await api.get(`/api/apps/${app.id}/code/versions/1/changes`, owner));
-    assert.deepEqual([changes.added, changes.changed, changes.removed], [[], ['style.css'], []]);
+    assert.deepEqual([changes.added, changes.changed, changes.removed], [[], ['app.css'], []]);
     const task = ok(await api.get(`/api/tasks/${taskId}`, owner));
     assert.deepEqual(task.appCode, { appId: app.id });
     // 같은 이벤트를 다시 받아도 버전은 하나

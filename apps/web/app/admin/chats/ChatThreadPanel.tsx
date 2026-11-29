@@ -234,11 +234,7 @@ export function ChatThreadPanel({
           )}
           {d.chat.deviceId && <span className="pill">기기에서</span>}
           {d.chat.appId && (
-            <Link
-              className="pill"
-              href={`${STORE_HREF}/${d.chat.appId}?tab=team`}
-              title="이 대화의 앱"
-            >
+            <Link className="pill" href={`${STORE_HREF}/${d.chat.appId}`} title="이 대화의 앱">
               앱 · {apps.data?.apps.find((a) => a.id === d.chat.appId)?.name ?? '…'}
             </Link>
           )}

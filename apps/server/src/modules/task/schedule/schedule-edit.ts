@@ -8,7 +8,6 @@ import {
   type Unchecked,
 } from '../../platform';
 import { AgentRepository } from '../agent/agent.repository';
-import { GoalRepository } from '../goal/goal.repository';
 import type { ScheduleRow } from '../task.tables';
 import { Schedule } from './schedule';
 import { CreateScheduleInput, UpdateScheduleInput } from './schedule.input';
@@ -37,7 +36,6 @@ export class ScheduleEdit {
       'run_at',
       'time_zone',
       'instruction',
-      'goal_id',
       'page_id',
       'destination',
       'deliver',
@@ -96,8 +94,6 @@ export class ScheduleEdit {
       : null;
     if (settings.page_id && agent && !agent.scopes.includes(Actor.MAKE))
       throw new RuleViolation('페이지의 새 버전은 만들기(make) 권한이 있는 에이전트가 맡아요');
-    if (settings.goal_id)
-      (await new GoalRepository(this.tx).load(this.spaceId, settings.goal_id)).assertActive();
     if (settings.after_id) {
       const schedules = new ScheduleRepository(this.tx);
       await schedules.load(this.spaceId, settings.after_id);

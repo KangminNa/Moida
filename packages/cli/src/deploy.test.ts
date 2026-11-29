@@ -165,7 +165,12 @@ describe('moida app deploy', () => {
       });
     await fails(command().run('lingo', join(dir, 'none'), blog.origin, null), /폴더가 아니에요/);
     const empty = build({ 'app.js': 'a' });
-    await fails(command().run('lingo', empty, blog.origin, null), /index\.html이 없어요/);
+    // 올리기 전에 앱 코드 규칙 (moida app check): 어긋난 곳은 터미널에, 거절은 오류로
+    await fails(
+      command().run('lingo', empty, blog.origin, null),
+      /앱 코드 규칙에 맞지 않는 곳 1개/,
+    );
+    assert.match(terminal.lines.join('\n'), /index\.html이 없어요/);
     const root = build({ 'index.html': '<html>앱</html>' });
     await fails(command().run('lingo', root, null, null), /--site/);
     terminal.tty = false;

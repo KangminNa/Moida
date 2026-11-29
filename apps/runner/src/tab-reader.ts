@@ -1,4 +1,5 @@
 import { Backoff, pause } from './backoff';
+import type { BrowserDoorbell } from './browser-doorbell';
 import { type BrowserTabs, BrowserUnavailable, TabUnreadable } from './browser-tabs';
 import { ExploreProxy } from './explore-proxy';
 import { AccessDenied, ToolRefused } from './mcp-client';
@@ -11,9 +12,11 @@ import type { RunLog } from './redactor';
 // 로그에는 요청 id와 주소의 호스트만 남긴다 (경로 · 내용은 남기지 않는다).
 // 일꾼의 읽기(blank, 2026-11-24 browser_read)는 로그인 없는 새 빈 컨텍스트에서 내부 주소를 막는 프록시로만 나간다.
 // 일꾼이 결과를 기다리므로 자주 묻고, 한 번에 READ_AT_ONCE개씩 함께 읽는다.
+// 이 고리가 러너의 브라우저 일을 대표로 묻는다 (2026-11-28 정리 B14): 답의 waiting으로 결재된 클릭 · 로그인 카드 · 사이트 도구의
+// 고리를 깨운다(BrowserDoorbell). 그 고리들은 따로 자주 묻지 않는다
 export class TabReader {
-  /** 읽을 것이 없을 때 다시 묻는 간격 (일꾼이 browser_read_result로 기다린다) */
-  static readonly IDLE_MS = 3_000;
+  /** 읽을 것이 없을 때 다시 묻는 간격 (일꾼이 browser_read_result로 기다린다, 다른 브라우저 일도 이 간격으로 알게 된다) */
+  static readonly IDLE_MS = 2_000;
   /** 함께 여는 탭 수 */
   static readonly READ_AT_ONCE = 3;
   /** 일꾼의 읽기로 남기는 글자 수 */
@@ -29,6 +32,7 @@ export class TabReader {
     private readonly server: MoidaServer,
     private readonly browser: BrowserTabs,
     private readonly log: RunLog,
+    private readonly doorbell: BrowserDoorbell | null = null,
   ) {}
 
   /** stop까지 돈다. 토큰이 거절되면 AccessDenied를 그대로 던진다 (러너가 다시 연결한다) */
@@ -46,7 +50,8 @@ export class TabReader {
   private async loop(stop: AbortSignal): Promise<void> {
     while (!stop.aborted) {
       try {
-        const asked = await this.server.pendingTabs(stop);
+        const { reads: asked, waiting } = await this.server.pendingTabs(stop);
+        this.doorbell?.ring(waiting);
         if (this.off) this.log.info('브라우저 탭 패키지가 켜져 있어요. 읽기를 시작해요');
         this.off = false;
         this.backoff.reset();

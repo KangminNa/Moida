@@ -5,7 +5,7 @@ import type { AgentRow } from '../task.tables';
 import type { ListAgentsInput } from './agent.input';
 import { AgentLeadView, AgentListView, AgentRevisionListView, AgentView } from './agent.view';
 
-// 에이전트 읽기. 주인만. 이번 달 사용량은 실행 기록에서 더하고, 하트비트를 함께 싣는다.
+// 에이전트 읽기. 주인만. 이번 달 사용량은 실행 기록에서 더한다.
 // 대표(O-2)는 목록 · 다른 모듈의 카드에 보이지 않고 lead로만 읽는다
 @Injectable()
 export class AgentQuery extends BaseQuery {
@@ -25,17 +25,14 @@ export class AgentQuery extends BaseQuery {
    */
   async blockers(actor: Actor, ids: readonly string[]): Promise<readonly string[]> {
     actor.assertOwner();
-    const [row] = await this.sql<{ tasks: number; schedules: number; runs: number }[]>`
+    const [row] = await this.sql<{ tasks: number; schedules: number }[]>`
       SELECT
         (SELECT count(*)::int FROM task.tasks WHERE agent_id = ANY(${ids as string[]}::uuid[])
            AND status IN ('queued', 'running', 'waiting')) AS tasks,
-        (SELECT count(*)::int FROM task.schedules WHERE agent_id = ANY(${ids as string[]}::uuid[])) AS schedules,
-        (SELECT count(*)::int FROM task.goal_runs WHERE agent_id = ANY(${ids as string[]}::uuid[])
-           AND status IN ('running', 'waiting')) AS runs`;
+        (SELECT count(*)::int FROM task.schedules WHERE agent_id = ANY(${ids as string[]}::uuid[])) AS schedules`;
     return [
       row?.tasks ? `진행 중인 작업 ${row.tasks}개 (끝나거나 취소한 뒤에)` : '',
       row?.schedules ? `스케줄 ${row.schedules}개 (스케줄을 지우거나 담당을 바꾼 뒤에)` : '',
-      row?.runs ? `도는 목표 실행 ${row.runs}개 (멈춘 뒤에)` : '',
     ].filter(Boolean);
   }
 

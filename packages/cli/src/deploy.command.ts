@@ -1,6 +1,7 @@
-import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, hostname, tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
+import { AppCheckCommand } from './app-check.command';
 import { DeviceKind, type DeviceLogin } from './device-login';
 import { FolderZip } from './folder-zip';
 import { MoidaHome } from './moida-home';
@@ -8,8 +9,8 @@ import { MoidaSite, SiteAddress } from './moida-site';
 import type { Shell } from './shell';
 import { CliError, type Terminal } from './terminal';
 
-// moida app deploy <앱 주소> <폴더> [--site <블로그 주소>] [--note <메모>] (앱 플랫폼, docs/스토어.md 12.5):
-// 이 컴퓨터에서 빌드한 폴더를 앱 코드의 새 버전으로 올린다. 처음에는 브라우저로 배포 기기(쓰기만)를 승인받고
+// moida app deploy <앱 주소> <폴더> [--site <블로그 주소>] [--note <메모>] (앱 플랫폼, docs/스토어.md 12.5 · 15장):
+// 앱 코드 규칙을 검사한 뒤(moida app check) 이 컴퓨터에서 빌드한 폴더를 앱 코드의 새 버전으로 올린다. 처음에는 브라우저로 배포 기기(쓰기만)를 승인받고
 // 그 열쇠를 ~/.moida/credentials.json의 deploy에 둔다. 다음부터는 --site 없이 그 블로그로 올린다.
 // 올리기는 ~/.moida/bin/moida-deploy.mjs가 한다 (토큰 갱신을 훅 · 상태 줄과 같은 잠금으로 하게).
 // 공개 앱의 새 버전은 확인 대기라 관리자가 콘솔에서 공개해야 보인다 (원칙 7).
@@ -29,11 +30,8 @@ export class DeployCommand {
 
   async run(app: string, folder: string, site: string | null, note: string | null): Promise<void> {
     const t = this.terminal;
-    const dir = resolve(folder);
-    if (!existsSync(dir) || !statSync(dir).isDirectory())
-      throw new CliError(`폴더가 아니에요: ${folder}`);
-    if (!existsSync(join(dir, 'index.html')))
-      throw new CliError(`${folder}에 index.html이 없어요 (빌드 결과 폴더를 넣어 주세요)`);
+    // 올리기 전에 앱 코드 규칙 (서버가 받지 않을 묶음을 올리지 않게). 빌드 앱(vite.config)이면 올릴 폴더는 dist/
+    const dir = new AppCheckCommand(t).run(folder);
     const at = await this.address(site);
     this.home.installScripts();
     await this.ensureDevice(at);

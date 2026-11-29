@@ -12,7 +12,6 @@ import {
 import { Agent } from '../agent/agent';
 import { AgentEdit } from '../agent/agent-edit';
 import { Approval } from '../approval/approval';
-import { GoalEdit } from '../goal/goal-edit';
 import { ScheduleEdit } from '../schedule/schedule-edit';
 import { Task } from '../task/task';
 import type { AgentRow } from '../task.tables';
@@ -49,7 +48,7 @@ const PLUGIN: SettingShape = {
 };
 
 const kinds = new SettingKinds();
-for (const shape of [AgentEdit.SETTING, ScheduleEdit.SETTING, GoalEdit.SETTING, NOTICE, PLUGIN])
+for (const shape of [AgentEdit.SETTING, ScheduleEdit.SETTING, NOTICE, PLUGIN])
   kinds.register({
     ...shape,
     read: async () => ({ toJSON: () => ({}) }),
@@ -260,11 +259,12 @@ describe('ProposeSettingInput', () => {
   });
 
   test('결재 칸: 동작 task.setting.change, 만들기면 대상은 공간 · 판 0', () => {
-    const create = propose({
-      setting: 'agent',
-      op: 'create',
-      fields: { name: '코더', tool: 'claude' },
-    });
+    const create = propose({ setting: 'schedule', op: 'create', fields: { title: '주간 정리' } });
+    assert.throws(
+      () => propose({ setting: 'agent', op: 'create', fields: { name: '코더', tool: 'claude' } }),
+      InvalidRequest,
+      '일꾼은 대화로 만들지 않는다 (2026-11-28)',
+    );
     assert.deepEqual(create.approvalFields(SPACE), {
       action: Approval.SETTING_CHANGE,
       target_kind: 'space',
@@ -285,23 +285,28 @@ describe('ProposeSettingInput', () => {
 });
 
 describe('ProposeSettingInput (D)', () => {
-  test('모르는 설정 · 동작은 400, 목표는 고치기에 대상 · 버전', () => {
+  test('모르는 설정 · 동작은 400, 스케줄은 고치기에 대상 · 버전', () => {
     assert.throws(
       () => propose({ setting: 'secret', op: 'edit', fields: { a: 1 } }),
       InvalidRequest,
     );
     assert.throws(
-      () => propose({ setting: 'goal', op: 'pause', target_id: TARGET, version: 1 }),
+      () => propose({ setting: 'schedule', op: 'pause', target_id: TARGET, version: 1 }),
       InvalidRequest,
     );
-    const goal = propose({
-      setting: 'goal',
+    assert.throws(
+      () => propose({ setting: 'goal', op: 'create', fields: { title: '분기 목표' } }),
+      InvalidRequest,
+      '목표는 없앴다 (2026-11-28)',
+    );
+    const schedule = propose({
+      setting: 'schedule',
       op: 'edit',
       target_id: TARGET,
       version: 3,
-      fields: { status: 'done' },
+      fields: { enabled: false },
     });
-    assert.deepEqual([goal.targetId, goal.version], [TARGET, 3]);
+    assert.deepEqual([schedule.targetId, schedule.version], [TARGET, 3]);
   });
 
   test('공간에 하나인 설정은 대상 없이 version(처음이면 0), 결재 대상은 공간', () => {
@@ -346,7 +351,7 @@ describe('ProposeSettingInput (D)', () => {
 
   test('get_settings는 등록한 kind만, 없으면 목록', () => {
     assert.equal(GetSettingsInput.from({}, kinds).kind, null);
-    assert.equal(GetSettingsInput.from({ kind: 'goals' }, kinds).kind, 'goals');
+    assert.equal(GetSettingsInput.from({ kind: 'schedules' }, kinds).kind, 'schedules');
     assert.throws(() => GetSettingsInput.from({ kind: 'secrets' }, kinds), InvalidRequest);
   });
 });

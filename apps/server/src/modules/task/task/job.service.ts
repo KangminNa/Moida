@@ -18,7 +18,6 @@ import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
 import { ChatUpdateQuery } from '../chat/chat-update.query';
 import { ExternalToolQuery } from '../external-tool/external-tool.query';
-import { GoalRepository } from '../goal/goal.repository';
 import { OutputQuery } from '../output/output.query';
 import { LearnedRuleQuery } from '../rule/rule.query';
 import { RunnerRepository } from '../runner/runner.repository';
@@ -262,13 +261,12 @@ export class JobService extends BaseService {
     skill: SkillPackage | null,
     prompt: SkillPackage | null,
   ): Promise<JobView> {
-    const goals = task.goalId === null ? [] : await new GoalRepository(tx).chain(task.goalId);
     const children = await new TaskRepository(tx).children(task.id);
     const ids = children.map((c) => c.id);
     const made = await this.outputs.madeBy(actor, ids);
     // 끝나지 않은 하위 작업의 최근 진행 기록 (2026-11-20): 깨어난 팀장이 어디까지 됐는지 보고 나눠 맡긴다
     const open = children.filter((c) => c.open).map((c) => c.id);
-    const view = task.jobView(agent, this.box, goals, roster, children, skill?.jobView() ?? null);
+    const view = task.jobView(agent, this.box, roster, children, skill?.jobView() ?? null);
     view.withOutputs(made).withProgress(await this.progress.progressOf(actor, open));
     view.withChat(await this.chats.forJob(actor, task.id));
     // 배운 규칙 (2026-11-28): 일꾼의 일에만, 모든 일꾼 · 그 역할 · 그 일의 앱에 맞는 것
