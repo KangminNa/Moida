@@ -11,6 +11,7 @@ export class AppManifestCheck {
   private static readonly MAP_HOSTS: readonly string[] = [
     'dapi.kakao.com',
     't1.daumcdn.net',
+    't1.kakaocdn.net',
     'oapi.map.naver.com',
     'openapi.map.naver.com',
     'maps.googleapis.com',
