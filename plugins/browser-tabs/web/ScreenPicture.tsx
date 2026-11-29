@@ -7,6 +7,8 @@ import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } fr
 // 누르지 않고 멈추면 그 자리에 마우스를 올린다(올리면 열리는 메뉴) (2026-11-28 브라우저처럼).
 // 단축키: Alt+← · → 뒤로 · 앞으로, Ctrl · Cmd+R · F5 새로고침, Ctrl · Cmd+A · C · X · Z는 서버 브라우저에서
 // (붙여 넣기 Ctrl+V는 이 컴퓨터의 클립보드를 글자로 보낸다).
+// 반응 속도 (2026-11-29): 친 글자는 그림 한 장(requestAnimationFrame)마다 모아 보내고, 키 · 단축키 앞에서는 바로 보낸다 (순서 지키기).
+// 끄는 동안의 움직임은 50ms마다 가장 마지막 자리만 보낸다. 누른 자리 동그라미는 서버를 기다리지 않고 바로 그린다.
 
 export type ScreenShot = { image: string; width: number; height: number };
 export type ScreenSend = (body: Record<string, unknown>) => void;
@@ -46,7 +48,16 @@ function modsOf(e: { altKey: boolean; ctrlKey: boolean; metaKey: boolean; shiftK
   return (e.altKey ? 1 : 0) | (e.ctrlKey ? 2 : 0) | (e.metaKey ? 4 : 0) | (e.shiftKey ? 8 : 0);
 }
 
-export function ScreenPicture({ shot, send }: { shot: ScreenShot; send: ScreenSend }) {
+export function ScreenPicture({
+  shot,
+  send,
+  onDrawn,
+}: {
+  shot: ScreenShot;
+  send: ScreenSend;
+  /** 받은 그림이 화면에 그려졌다 (반응 속도 재기) */
+  onDrawn?: () => void;
+}) {
   // 키보드가 서버 브라우저로 가는 중인가
   const [typing, setTyping] = useState(false);
   // 마지막으로 누른 자리 (그림 대비 %). 입력 칸이 이 자리에 있고(폰 키보드가 이 근처를 보게), 동그라미는 잠깐만 보인다
@@ -99,7 +110,18 @@ export function ScreenPicture({ shot, send }: { shot: ScreenShot; send: ScreenSe
   );
   const lastClick = useRef<{ at: number; x: number; y: number } | null>(null);
   const moveTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(moveTimer.current), []);
+  // 끄는 동안 가장 마지막 자리 (타이머가 보낼 때 이것을 보낸다)
+  const latest = useRef({ x: 0, y: 0 });
+  // 그림 한 장마다 모아 보낼 글자
+  const typed = useRef('');
+  const frame = useRef<number | undefined>(undefined);
+  useEffect(
+    () => () => {
+      clearTimeout(moveTimer.current);
+      if (frame.current !== undefined) cancelAnimationFrame(frame.current);
+    },
+    [],
+  );
 
   /** 화면 위 자리 → 그림 대비 비율과 서버 브라우저의 좌표 */
   function pointOf(e: PointerEvent<HTMLButtonElement>) {
@@ -132,10 +154,11 @@ export function ScreenPicture({ shot, send }: { shot: ScreenShot; send: ScreenSe
       hold.dragging = true;
       send({ type: 'press', x: hold.x, y: hold.y });
     }
+    latest.current = { x: at.x, y: at.y };
     if (moveTimer.current) return;
     moveTimer.current = setTimeout(() => {
       moveTimer.current = undefined;
-      send({ type: 'move', x: at.x, y: at.y });
+      send({ type: 'move', ...latest.current });
     }, MOVE_MS);
   }
 
@@ -166,23 +189,46 @@ export function ScreenPicture({ shot, send }: { shot: ScreenShot; send: ScreenSe
   function keyDown(e: KeyboardEvent<HTMLTextAreaElement>): boolean {
     const command = e.ctrlKey || e.metaKey;
     const key = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+    const handled =
+      (e.altKey && (key === 'ArrowLeft' || key === 'ArrowRight')) ||
+      key === 'F5' ||
+      (command && (key === 'r' || COMMAND_KEYS.has(key))) ||
+      (KEYS.has(key) && !command && !e.altKey);
+    if (!handled) return false;
+    // 앞서 친 글자를 먼저 보낸다 (Enter가 글자보다 먼저 가지 않게)
+    flush(true);
     if (e.altKey && (key === 'ArrowLeft' || key === 'ArrowRight'))
       send({ type: key === 'ArrowLeft' ? 'back' : 'forward' });
     else if (key === 'F5' || (command && key === 'r')) send({ type: 'reload' });
-    else if (command && COMMAND_KEYS.has(key)) send({ type: 'key', key, mods: modsOf(e) });
-    else if (KEYS.has(key) && !command && !e.altKey) {
-      flush();
-      send({ type: 'key', key, mods: modsOf(e) });
-    } else return false;
+    else send({ type: 'key', key, mods: modsOf(e) });
     return true;
   }
 
-  /** 보이지 않는 입력 칸에 쌓인 글자를 보내고 비운다 */
-  function flush() {
+  /**
+   * 보이지 않는 입력 칸에 쌓인 글자를 비워 모아 두고, 다음 그림 한 장 때 보낸다. now면 바로 보낸다.
+   * 칸은 바로 비운다: 친 글자(비밀번호일 수 있다)가 이 화면에 남지 않게
+   */
+  function flush(now = false) {
     const box = keys.current;
-    if (!box?.value) return;
-    const text = box.value;
-    box.value = '';
+    if (box?.value) {
+      typed.current += box.value;
+      box.value = '';
+    }
+    if (now) {
+      if (frame.current !== undefined) cancelAnimationFrame(frame.current);
+      frame.current = undefined;
+      sendTyped();
+    } else if (frame.current === undefined && typed.current)
+      frame.current = requestAnimationFrame(() => {
+        frame.current = undefined;
+        sendTyped();
+      });
+  }
+
+  function sendTyped() {
+    if (!typed.current) return;
+    const text = typed.current;
+    typed.current = '';
     send({ type: 'text', text });
   }
 
@@ -218,6 +264,7 @@ export function ScreenPicture({ shot, send }: { shot: ScreenShot; send: ScreenSe
             src={`data:image/jpeg;base64,${shot.image}`}
             alt=""
             draggable={false}
+            onLoad={onDrawn}
             style={{ display: 'block', width: '100%', height: 'auto' }}
           />
         </button>

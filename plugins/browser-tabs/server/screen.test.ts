@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, test } from 'node:test';
 import { InvalidRequest } from '../../../apps/server/src/plugin-api';
 import { FakeCdp } from './fake-cdp';
-import { ScreenControl, ScreenRead } from './screen';
+import { ScreenControl, ScreenRead, ScreenStreamRead } from './screen';
 import { BrowserScreenGateway } from './screen.gateway';
 import { ScreenCastGateway } from './screen-cast.gateway';
 
@@ -176,6 +176,7 @@ describe('화면 동작의 입력', () => {
   const offline = new BrowserScreenGateway('127.0.0.1', 1);
   const control = new ScreenControl(new ScreenCastGateway(offline));
   const read = new ScreenRead(offline, new ScreenCastGateway(offline));
+  const stream = new ScreenStreamRead(offline, new ScreenCastGateway(offline));
   const bad = (raw: object, field: string) =>
     assert.throws(
       () => control.input(raw),
@@ -206,12 +207,30 @@ describe('화면 동작의 입력', () => {
   });
 
   test('화면 읽기: after는 주소의 글자로 온 0 이상의 정수, 없으면 0 (첫 그림부터)', () => {
-    assert.deepEqual(read.input({}), { tab: null, after: 0 });
-    assert.deepEqual(read.input({ tab: A, after: '42' }), { tab: A, after: 42 });
+    const largest = { size: 1600, quality: 60 };
+    assert.deepEqual(read.input({}), { tab: null, fit: largest, after: 0 });
+    assert.deepEqual(read.input({ tab: A, after: '42' }), { tab: A, fit: largest, after: 42 });
     for (const after of ['-1', 'x'])
       assert.throws(
         () => read.input({ after }),
         (e: unknown) => e instanceof InvalidRequest && JSON.stringify(e).includes('after'),
+      );
+  });
+
+  test('화면 읽기 · 흘려보내기: width(기기 픽셀)와 slow로 그림 크기 · 화질을 정한다', () => {
+    assert.deepEqual(read.input({ width: '600', slow: '1', after: '3' }), {
+      tab: null,
+      fit: { size: 640, quality: 50 },
+      after: 3,
+    });
+    assert.deepEqual(stream.input({ tab: A, width: '1170' }), {
+      tab: A,
+      fit: { size: 1280, quality: 60 },
+    });
+    for (const width of ['-5', '1.5', 'wide'])
+      assert.throws(
+        () => stream.input({ width }),
+        (e: unknown) => e instanceof InvalidRequest && JSON.stringify(e).includes('width'),
       );
   });
 });

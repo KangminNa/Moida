@@ -192,6 +192,7 @@ describe('브라우저 에이전트: 관리자 입구', () => {
       ['GET', `${BASE}/shots?taskId=${id}`, undefined],
       ['GET', `${BASE}/shots/${id}`, undefined],
       ['GET', `${BASE}/screen`, undefined],
+      ['GET', `${BASE}/screen/stream`, undefined],
     ] as const;
     for (const [method, path, body] of calls)
       for (const headers of [{}, writer]) {
@@ -236,6 +237,17 @@ describe('브라우저 에이전트: 관리자 입구', () => {
       {},
     );
     assert.equal(missing.status, 404);
+  });
+
+  test('화면 흘려보내기(SSE)는 압축 · 버퍼 없이 열리고, 브라우저가 없으면 problem 사건을 보내고 닫는다', async () => {
+    const res = await api.request('GET', `${BASE}/screen/stream?width=1170`, owner);
+    assert.equal(res.status, 200, res.text);
+    assert.match(String(res.header('content-type')), /^text\/event-stream/);
+    assert.equal(res.header('cache-control'), 'no-store, no-transform');
+    assert.ok(res.text.startsWith(': 연결됨\n\n'), res.text);
+    assert.match(res.text, /event: problem\ndata: \{"message":"[^"]*서버 브라우저가 꺼져 있거나/);
+    const bad = await api.request('GET', `${BASE}/screen/stream?width=wide`, owner);
+    assert.equal(bad.status, 400, bad.text);
   });
 
   test('둘러보기를 맡기면 대상 없는 browse 작업이 되고, 러너에게는 explore. 누르기는 거절', async () => {

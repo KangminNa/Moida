@@ -37,4 +37,6 @@ export type HttpResponse = {
   cookie(name: string, value: string, options: object): void;
   clearCookie(name: string, options: object): void;
   redirect(status: number, url: string): void;
+  /** 응답이 끝나거나 끊겼을 때 (흘려보내기를 멈춘다) */
+  on(event: 'close', listener: () => void): void;
 };

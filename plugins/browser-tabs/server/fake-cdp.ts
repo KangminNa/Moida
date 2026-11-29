@@ -24,18 +24,37 @@ export class FakeCdp {
 
   /** 흘려보내기를 시작하면 그림을 보내는가 (false면 가려진 탭처럼 보내지 않는다) */
   screencast = true;
+  /** 그림 하나의 크기 (바이트). 크게 하면 받는 쪽이 밀린다 (밀린 그림 버리기 시험) */
+  frameBytes = 0;
   private frames = 0;
+  /** 탭마다 붙은 웹소켓 (그림을 마음대로 보내기) */
+  private readonly sockets = new Map<string, Duplex>();
 
   private constructor(private readonly server: Server) {}
 
-  /** 흘려보낸 그림 하나 (Page.screencastFrame 이벤트). 그림 글자는 몇 번째인지 */
+  /** 그 탭에 붙은 흘려보내기로 그림을 count개 바로 보낸다 (화면이 빨리 바뀌는 페이지) */
+  push(tab: string, count: number): void {
+    const socket = this.sockets.get(tab);
+    for (let i = 0; i < count && socket; i++) this.pushFrame(socket);
+  }
+
+  /** 흘려보낸 그림 하나 (Page.screencastFrame 이벤트). 그림 글자는 몇 번째인지 (frameBytes면 그만큼 채운다) */
   private pushFrame(socket: Duplex): void {
     if (!this.screencast) return;
     this.frames += 1;
+    const text = `frame-${this.frames}`;
     const params = {
-      data: Buffer.from(`frame-${this.frames}`).toString('base64'),
+      data: Buffer.from(text.padEnd(Math.max(text.length, this.frameBytes), '.')).toString(
+        'base64',
+      ),
       sessionId: this.frames,
-      metadata: { deviceWidth: 1280.4, deviceHeight: 720, pageScaleFactor: 1, offsetTop: 0 },
+      metadata: {
+        deviceWidth: 1280.4,
+        deviceHeight: 720,
+        pageScaleFactor: 1,
+        offsetTop: 0,
+        timestamp: Date.now() / 1000,
+      },
     };
     socket.write(FakeCdp.frame(JSON.stringify({ method: 'Page.screencastFrame', params })));
   }
@@ -75,6 +94,8 @@ export class FakeCdp {
   }
 
   close(): Promise<void> {
+    // 웹소켓으로 넘어간 연결은 HTTP 서버가 닫지 않는다 (흘려보내기가 붙어 있으면 30초를 기다리게 된다)
+    for (const socket of this.sockets.values()) socket.destroy();
     this.server.closeAllConnections();
     return new Promise((resolve) => this.server.close(() => resolve()));
   }
@@ -87,6 +108,7 @@ export class FakeCdp {
     socket.write(
       `HTTP/1.1 101 Switching Protocols\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Accept: ${accept}\r\n\r\n`,
     );
+    this.sockets.set(tab, socket);
     let buffer = Buffer.alloc(0);
     socket.on('data', (chunk: Buffer) => {
       buffer = Buffer.concat([buffer, chunk]);
@@ -155,13 +177,16 @@ export class FakeCdp {
   /** 가리지 않은 서버 글자 틀 */
   private static frame(text: string): Buffer {
     const body = Buffer.from(text, 'utf8');
-    const head =
-      body.length < 126
-        ? Buffer.from([0x81, body.length])
-        : Buffer.concat([
-            Buffer.from([0x81, 126]),
-            Buffer.from([body.length >> 8, body.length & 0xff]),
-          ]);
+    if (body.length < 126) return Buffer.concat([Buffer.from([0x81, body.length]), body]);
+    if (body.length < 65_536) {
+      const head = Buffer.from([0x81, 126, 0, 0]);
+      head.writeUInt16BE(body.length, 2);
+      return Buffer.concat([head, body]);
+    }
+    const head = Buffer.alloc(10);
+    head[0] = 0x81;
+    head[1] = 127;
+    head.writeBigUInt64BE(BigInt(body.length), 2);
     return Buffer.concat([head, body]);
   }
 }
