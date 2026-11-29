@@ -438,6 +438,25 @@ describe('러너가 일을 처리한다', () => {
     assert.equal(await res.text(), '# 보고서\n결과물 시험\n');
   });
 
+  test('칸이 없는 일의 화면(HTML) 결과물은 올리기 전에 검사한다: 찍을 수 없는 자리면 만들기 일로 맡기라고 한 번 더 맡기고, 그래도면 떨어진 채로 준다', async () => {
+    const runs = new Runs();
+    const created = await newTask(await newAgent(), `[fake:html-out] ${runs.mark}`);
+    const task = await taskIn(created.id, 'done');
+    assert.equal(runs.count(), 2, '검사에 떨어져 AI에게 한 번 더 맡긴다');
+    const checks = (task.result as Json).checks as Json[];
+    assert.deepEqual(
+      checks.map((c) => [c.name, c.ok, c.how, c.retried]),
+      [['결과 화면', false, '찍지 못함', true]],
+    );
+    const bodies = events(task).map((e) => String(e.body));
+    assert.ok(bodies.includes('이 자리에서는 결과 화면을 찍을 수 없어요'), bodies.join('\n'));
+    assert.deepEqual(
+      (task.outputs as Json[]).map((o) => o.name),
+      ['시안.html'],
+      '확인하지 못한 화면도 결과물로는 간다 (카드의 검사가 떨어진 것을 보인다)',
+    );
+  });
+
   test('금방 끝난 실행의 구독 사용률도 서버에 닿고, 닿은 에이전트의 일은 쉬었다가 다시 돈다', async () => {
     await newTask(await newAgent(), '').then((created) => taskIn(created.id, 'done'));
     const usage = ok(await api.get('/api/usage', owner)) as { agents: Json[]; plan: Json[] };

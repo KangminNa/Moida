@@ -31,6 +31,8 @@ export class ResultShots {
     bundle: ShotBundle,
     signal: AbortSignal,
     note: (event: RunEvent) => void,
+    /** 참고 화면과의 비교도 받는가 (만들기 일만. 칸이 없는 일의 화면은 기계 검사만, OutputShots) */
+    compare = true,
   ): Promise<StageCheck[]> {
     if (bundle.skip !== null) note(new RunEvent(RunEvent.READ, bundle.skip, 0));
     if (bundle.entry === null) return [];
@@ -61,7 +63,7 @@ export class ResultShots {
     const paths = views.map((v) => v.path);
     note(new RunEvent(RunEvent.RESULT, `결과 화면을 찍었어요: ${paths.join(' · ')}`, 0));
     const checks = [ResultShots.screenCheck(views, paths)];
-    if (bundle.screens) checks.push(await this.compareCheck(bundle, paths));
+    if (compare && bundle.screens) checks.push(await this.compareCheck(bundle, paths));
     return checks;
   }
 
