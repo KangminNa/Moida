@@ -91,7 +91,7 @@ export class AppCodeService extends EntityService<AppCode> {
         throw new Conflict('그사이 앱 코드가 바뀌었어요. 다시 만들어요');
       const now = new Date();
       if (bundle === null) code.refuse(req.taskId, problem ?? '', now);
-      else code.add(bundle, 'task', req.taskId, req.runId, req.note, now);
+      else code.add(bundle, 'task', req.taskId, req.runId, req.note, now, req.qa);
       await codes.save(code);
     });
   }

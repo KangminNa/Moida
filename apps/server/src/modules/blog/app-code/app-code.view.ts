@@ -27,6 +27,37 @@ export class AppCodeStateView {
   }
 }
 
+/** 앱 QA의 기능 한 줄 (러너의 AppQa.finish가 만든 모양, docs/스토어.md 16장) */
+interface AppQaFeature {
+  readonly id: string;
+  readonly name: string;
+  readonly who: 'member' | 'visitor' | 'admin';
+  /** 기대한 쓰기들 ("reviews 직접 쓰기 · spend 함수 (points 쓰기)") */
+  readonly data: string;
+  /** passed · denied_ok(거절을 기대했고 거절됨) · failed · untested */
+  readonly result: 'passed' | 'denied_ok' | 'failed' | 'untested';
+  readonly detail: string;
+}
+
+/** 앱 QA 결과: 버전마다 하나 (러너가 보낸 그대로) */
+interface AppQaReport {
+  readonly status: 'passed' | 'partial' | 'failed';
+  readonly summary: string;
+  readonly features: readonly AppQaFeature[];
+  readonly files: {
+    readonly summary: string;
+    readonly added: readonly string[];
+    readonly changed: readonly string[];
+    readonly removed: readonly string[];
+  };
+  readonly findings: readonly { readonly level: 'error' | 'warn'; readonly text: string }[];
+  readonly tables: readonly {
+    readonly name: string;
+    readonly read: string;
+    readonly write: string;
+  }[];
+}
+
 /** 버전 한 줄: 언제 · 어디서 왔나(시작 코드 · zip 올림 · AI 작업 · 복원) · 파일 수 · 크기 */
 export class AppCodeVersionView {
   constructor(
@@ -44,6 +75,8 @@ export class AppCodeVersionView {
       createdAt: r.created_at.toISOString(),
       fileCount: this.files.length,
       bytes: this.files.reduce((sum, f) => sum + f.sizeBytes, 0),
+      /** 앱 QA 결과 (AI 작업이 만든 버전만, 2026-11-29 스토어 16장). 관리자의 코드 탭 · QA 탭만 본다 */
+      qa: (r.qa ?? null) as AppQaReport | null,
     };
   }
 }

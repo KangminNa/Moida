@@ -47,7 +47,7 @@ export class ShotSite {
   ): Promise<ShotSite> {
     const server = createServer((req, res) => {
       const name = ShotSite.nameOf(req.url ?? '/');
-      const type = ShotSite.TYPES[extname(name).toLowerCase()] ?? 'application/octet-stream';
+      const type = ShotSite.typeOf(name);
       const send = (status: number, body: Buffer | string, as = type) => {
         res.writeHead(status, { 'content-type': as, 'cache-control': 'no-store' });
         res.end(body);
@@ -64,6 +64,11 @@ export class ShotSite {
     });
     const { port } = server.address() as AddressInfo;
     return new ShotSite(server, `http://127.0.0.1:${port}`);
+  }
+
+  /** 파일 이름의 형식 (모르면 octet-stream). 앱 QA의 사이트도 같은 표를 쓴다 */
+  static typeOf(name: string): string {
+    return ShotSite.TYPES[extname(name).toLowerCase()] ?? 'application/octet-stream';
   }
 
   /** 주소의 경로 → 묶음 안의 이름. 폴더(/로 끝남)는 그 안의 index.html, 쿼리 · 조각은 뗀다 */

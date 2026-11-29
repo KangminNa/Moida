@@ -17,6 +17,7 @@ export interface AppCodeVersionRow {
   run_id: string | null;
   note: string;
   created_at: Date;
+  qa: unknown | null;
 }
 export type AppCodeVersionNew = Partial<AppCodeVersionRow> & Pick<AppCodeVersionRow, 'id' | 'app_id' | 'space_id' | 'seq' | 'files' | 'source'>;
 

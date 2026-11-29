@@ -56,9 +56,11 @@ export class AppCode extends TableEntity<AppRow, AppNew> {
     runId: string | null,
     note: string,
     now: Date,
+    /** AI 작업이 만든 버전의 앱 QA 결과 (2026-11-29, 스토어 16장) */
+    qa: object | null = null,
   ): void {
     const held = this.row.visibility === AppCode.PUBLIC;
-    const seq = this.stack(bundle, source, taskId, runId, note, now, held);
+    const seq = this.stack(bundle, source, taskId, runId, note, now, held, qa);
     if (!held) this.put('code_seq', seq);
     if (!held) this.announceShown(seq, true, bundle.manifest);
   }
@@ -83,6 +85,7 @@ export class AppCode extends TableEntity<AppRow, AppNew> {
     note: string,
     now: Date,
     held: boolean,
+    qa: object | null = null,
   ): number {
     bundle.assertFits();
     const seq = this.row.code_versions + 1;
@@ -104,6 +107,7 @@ export class AppCode extends TableEntity<AppRow, AppNew> {
       run_id: runId,
       note: note.trim().slice(0, AppCode.NOTE_MAX),
       created_at: now,
+      qa,
     };
     const { space_id: spaceId, name } = this.row;
     this.record(
