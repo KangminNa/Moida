@@ -96,13 +96,18 @@ describe('마감을 바꾸는 쓰기는 그 마감 작업을 깨운다', () => {
   });
 
   test('세션 정리 설정을 저장하면 하루 정리 작업을 깨운다', async () => {
-    const { version } = ok(await api.get('/api/tidy/settings', owner)) as { version: number };
+    // 바뀐 칸이 있어야 깨운다 (TidySettingsRepository.save): 지금 값과 다른 차례로 바꾼다.
+    // 같은 값을 적으면 앞서 같은 DB를 쓴 실행 · 다른 테스트가 남긴 설정에 따라 깨우지 않아 가끔 떨어졌다 (2026-11-29)
+    const current = ok(await api.get('/api/tidy/settings', owner)) as {
+      version: number;
+      cadence: string;
+    };
     await wakes(JOBS.tidyDaily, async () =>
       ok(
         await api.request('PUT', '/api/tidy/settings', owner, {
           autoTidy: true,
-          cadence: 'daily',
-          version,
+          cadence: current.cadence === 'daily' ? 'save' : 'daily',
+          version: current.version,
         }),
       ),
     );

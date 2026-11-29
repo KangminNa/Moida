@@ -1,4 +1,4 @@
-import { appPath, postPath } from './format';
+import { appPath, postPath } from './format.ts';
 import type { PostSummary, PublicApp } from './types';
 
 // RSS 2.0 한 벌 (사이트 전체 /rss.xml, 앱 /<앱>/rss.xml, 메뉴 /<앱>/m/<주소>/rss.xml). 글은 발행한 순서로 서버의 목록 한 쪽(20개)이다.
