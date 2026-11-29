@@ -1,6 +1,6 @@
 {
   "name": "browser-tabs",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "moida": ">=0.18",
   "description": "서버 브라우저로 하는 일: 주소를 탭으로 읽고, 등록한 사이트(로그인된 프로필)나 둘러보기(새 빈 창)에서 AI 에이전트가 일하고, 마지막 버튼은 결재 뒤 러너가 같은 버튼인지 확인하고 누른다. 콘솔에서 화면을 보고 누르고 사이트 세션을 지운다. 되풀이하는 일은 사이트 도구(Playwright 코드)로 굳혀 에이전트가 AI 없이 부른다 (쓰기 도구는 검토자 짝 · 부를 때마다 결재)",
   "guide": {
@@ -301,6 +301,32 @@
           }
         },
         "required": ["task_id", "page_url"]
+      }
+    },
+    "browser_origins_needed": {
+      "operation": "originsNeeded",
+      "description": "사이트 일의 화면이 허용 출처 밖의 파일(스크립트 · 그림)을 받지 못해 비었을 때, 이 일에서 실제로 막힌 출처를 사이트에 \"더할 출처\"로 적는다 (2026-11-29). 이미 허용한 출처는 빼고, 합쳐 10개를 넘으면 거절한다. 받은 site_id · site_version으로 request_approval(browser.site.origins, target_kind browser_site)을 올린다: 관리자가 승인하면 허용 출처에 더하고 같은 작업이 이어서 돈다. 사이트 일 · 그 작업의 임대를 쥔 러너만.",
+      "input": {
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "빌린 browse 작업 id"
+          },
+          "page_url": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "비어 보인 화면의 주소 (허용 출처 안)"
+          },
+          "origins": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": { "type": "string", "maxLength": 200 },
+            "description": "더할 출처 (https://호스트, 경로 없이)"
+          }
+        },
+        "required": ["task_id", "page_url", "origins"]
       }
     },
     "browser_login_next": {
@@ -999,6 +1025,7 @@
     "tool:browser_job",
     "tool:browser_shot_save",
     "tool:browser_login_needed",
+    "tool:browser_origins_needed",
     "tool:browser_login_next",
     "tool:browser_login_save",
     "tool:browser_requests_save",

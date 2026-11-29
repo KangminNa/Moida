@@ -13,6 +13,9 @@ export class BrowserStopProblem extends Error {}
 //   { "stop": "click_plan", "page_url": "...", "plan": { "summary": "네이버 지도 '대구 여행' 목록에 12곳 저장", "count": 12 } }
 //   { "stop": "login", "page_url": "...", "form": { "fields": [{ "kind": "id", "role": "textbox", "name": "아이디" }, …],
 //     "submit": { "role": "button", "name": "로그인" } } }
+//   { "stop": "origins", "page_url": "...", "origins": ["https://static.cdninstagram.com"], "note": "해시태그 화면이 비었어요" }
+// origins는 허용 출처 밖의 파일이 막혀 화면이 비거나 깨진 자리다 (2026-11-29): 러너가 이 일에서 실제로 막힌 출처만 골라
+// 허용 출처 더하기 결재를 올린다(StopHold.origins). 광고 · 추적 출처는 적지 않는다 (moida-browse).
 // login은 사람이 해야 하는 화면이다 (2026-11-17 넓힘): 로그인뿐 아니라 가입 · 본인 인증 · 캡차 · 새 기기 확인. reason은 그 까닭 (없으면 로그인).
 // form은 그 화면의 로그인 칸 (로그인 카드, 2026-11-19): 칸마다 종류 · 역할 · 이름만 적고 값은 적지 않는다. 관리자가 카드의 칸에 넣은 값은
 // AI 없이 러너가 그 칸에 넣는다 (LoginRunner). 모양이 틀리면 form만 버린다 (화면에서 직접 로그인으로).
@@ -28,10 +31,13 @@ export class BrowserStop {
   private static readonly ROLE = /^[a-z]{1,40}$/;
   private static readonly REASON_MAX = 30;
   private static readonly PLAN_MAX = 50;
+  /** 출처: http(s)://호스트[:포트] (서버의 사이트 출처 규칙과 같다) */
+  private static readonly ORIGIN = /^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/;
+  private static readonly ORIGINS_MAX = 10;
 
   private constructor(
-    /** final_click · login · click_plan */
-    readonly kind: 'final_click' | 'login' | 'click_plan',
+    /** final_click · login · click_plan · origins */
+    readonly kind: 'final_click' | 'login' | 'click_plan' | 'origins',
     readonly pageUrl: string,
     /** 마지막 버튼 (final_click만) */
     readonly button: ButtonRef | null,
@@ -46,6 +52,8 @@ export class BrowserStop {
     readonly checks: readonly string[] = [],
     /** 사람이 넣을 칸의 이름 (final_click만, 개인정보 규칙 ①: 결제 수단 · 본인 인증 번호 · 주민번호) */
     readonly human: readonly string[] = [],
+    /** 막혀서 더해 달라는 출처 (origins만) */
+    readonly origins: readonly string[] = [],
   ) {}
 
   /** 파일을 읽는다. 없으면 null (AI가 멈추지 않고 끝냈다). 링크 · 큰 파일 · 틀린 모양은 BrowserStopProblem */
@@ -80,8 +88,21 @@ export class BrowserStop {
       );
     if (r.stop === 'click_plan')
       return new BrowserStop('click_plan', url, null, note, null, null, BrowserStop.planOf(r));
+    if (r.stop === 'origins')
+      return new BrowserStop(
+        'origins',
+        url,
+        null,
+        note,
+        null,
+        null,
+        null,
+        [],
+        [],
+        BrowserStop.originsOf(r),
+      );
     if (r.stop !== 'final_click')
-      throw new BrowserStopProblem('stop은 final_click · login · click_plan 중 하나예요');
+      throw new BrowserStopProblem('stop은 final_click · login · click_plan · origins 중 하나예요');
     const b = (r.button ?? {}) as Record<string, unknown>;
     const role = typeof b.role === 'string' ? b.role.trim().toLowerCase() : '';
     const name = typeof b.name === 'string' ? b.name.trim() : '';
@@ -106,6 +127,23 @@ export class BrowserStop {
     if (!Array.isArray(raw) || names.length > 5 || names.some((n) => !n || n.length > 40))
       throw new BrowserStopProblem('human은 칸 이름(1~40자) 5개까지의 목록이에요');
     return [...new Set(names)];
+  }
+
+  /** 막힌 출처: http(s)://호스트 모양 1~10개 (소문자 · 끝의 / 없이). 틀린 모양이면 BrowserStopProblem */
+  private static originsOf(r: Record<string, unknown>): readonly string[] {
+    const raw = Array.isArray(r.origins) ? r.origins : [];
+    const list = raw.map((o) =>
+      typeof o === 'string' ? o.trim().toLowerCase().replace(/\/+$/, '') : '',
+    );
+    if (
+      list.length === 0 ||
+      list.length > BrowserStop.ORIGINS_MAX ||
+      list.some((o) => !BrowserStop.ORIGIN.test(o))
+    )
+      throw new BrowserStopProblem(
+        `origins는 https://호스트 모양(경로 없이) 1~${BrowserStop.ORIGINS_MAX}개예요`,
+      );
+    return [...new Set(list)];
   }
 
   /** 누르기 계획: 한 줄로 다듬은 요약(1~300자)과 횟수(1~50) */

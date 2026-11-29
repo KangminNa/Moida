@@ -11,8 +11,12 @@ export class TeamRoster {
   static readonly RECENT_DAYS = 7;
   /** 성적표의 기간 (2026-11-20): 판정 · 관리자 결정은 드물어 일주일로는 비율이 흔들린다 */
   static readonly SCORE_DAYS = 30;
-  /** 성적표의 관리자 결정에서 빼는 동작: 결과 카드(고르기) · 로그인했어요(품질이 아님) */
-  static readonly SCORE_SKIP: readonly string[] = ['task.chat.result', 'browser.site.login'];
+  /** 성적표의 관리자 결정에서 빼는 동작: 결과 카드(고르기) · 로그인했어요 · 허용 출처 더하기(품질이 아님) */
+  static readonly SCORE_SKIP: readonly string[] = [
+    'task.chat.result',
+    'browser.site.login',
+    'browser.site.origins',
+  ];
   private static readonly DAY_MS = 86_400_000;
   private readonly stats: ReadonlyMap<string, TeamStatRow>;
 

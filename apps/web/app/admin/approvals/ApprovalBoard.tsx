@@ -8,6 +8,7 @@ import {
   CALL_API,
   LOGIN_SITE,
   MERGE_PULL,
+  ORIGINS_SITE,
   PLUG_API,
   PLUG_TOOL,
   PUBLISH_POST,
@@ -53,7 +54,7 @@ const COLUMNS: readonly { key: string; title: string; actions: readonly string[]
   {
     key: 'setting',
     title: '설정 바꾸기',
-    actions: [SETTING_CHANGE, PLUG_TOOL, PLUG_API, RAISE_LIMIT],
+    actions: [SETTING_CHANGE, PLUG_TOOL, PLUG_API, ORIGINS_SITE, RAISE_LIMIT],
   },
   { key: 'mine', title: '직접 할 것', actions: [LOGIN_SITE] },
 ];

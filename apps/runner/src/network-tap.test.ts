@@ -49,6 +49,7 @@ describe('요청의 모양 (ApiShape)', () => {
 });
 
 const PAGE = `<!doctype html><html><head><meta charset="utf-8"><title>목록</title></head><body>
+<img src="http://127.0.0.3:9/pic.png" alt="">
 <script>
   fetch('/api/items?page=2&q=secret-query').then((r) => r.json());
   fetch('/api/orders/123', { method: 'POST', headers: { 'content-type': 'application/json' },
@@ -113,5 +114,12 @@ describe('요청 기록 (실제 Chromium)', { skip: TestChromium.skip }, () => {
       '다른 출처는 남기지 않는다',
     );
     assert.doesNotMatch(JSON.stringify(calls), /secret/);
+    // 막힌 출처 (2026-11-29): 허용 출처 밖으로 가려던 요청은 fetch든 그림이든 출처와 횟수만 센다
+    const blocked = tap.blocked();
+    assert.deepEqual(
+      [blocked.has('http://127.0.0.2:9'), blocked.has('http://127.0.0.3:9'), blocked.has(origin)],
+      [true, true, false],
+      JSON.stringify([...blocked]),
+    );
   });
 });

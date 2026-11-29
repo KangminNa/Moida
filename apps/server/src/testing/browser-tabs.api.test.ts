@@ -895,6 +895,119 @@ describe('브라우저 에이전트: 로그인 필요', () => {
   });
 });
 
+describe('막힌 출처 더하기 (2026-11-29)', () => {
+  const CDN = 'https://static.blog-cdn.example';
+  const siteRow = async (id: unknown): Promise<Json> =>
+    (ok(await api.get(`${BASE}/sites`, owner)).sites as Json[]).find((s) => s.id === id) as Json;
+  const needed = (token: string, taskId: string, origins: unknown, more: Json = {}) =>
+    tool(token, 'browser_origins_needed', {
+      task_id: taskId,
+      page_url: 'https://blog.example/tags/cafe',
+      origins,
+      ...more,
+    });
+  /** 러너가 출처를 적고 작업 토큰으로 결재를 올린다 */
+  async function asked(site: Json): Promise<{ taskId: string; approval: Json }> {
+    const { taskId, run } = await siteJob(site);
+    const noted = await needed(runner, taskId, [`${CDN}/`, 'https://blog.example']);
+    assert.equal(noted.ok, true, JSON.stringify(noted.body));
+    assert.deepEqual(noted.body, {
+      site_id: site.id,
+      site_version: site.version,
+      site_name: SITE.name,
+      origins: [CDN],
+    });
+    const raised = await tool(run, 'request_approval', {
+      request_id: `origins-${taskId}`,
+      action: 'browser.site.origins',
+      target_kind: 'browser_site',
+      target_id: site.id,
+      target_version: site.version,
+      note: `허용 출처 더하기: ${CDN}`,
+    });
+    assert.equal(raised.ok, true, JSON.stringify(raised.body));
+    const approval = ok(await api.get(`/api/approvals/${raised.body.approval_id}`, owner));
+    return { taskId, approval };
+  }
+
+  test('러너가 막힌 출처를 적고 결재 → 승인하면 허용 출처에 더하고 같은 작업이 이어진다', async () => {
+    const site = await newSite();
+    const { taskId, approval } = await asked(site);
+    const waiting = await siteRow(site.id);
+    assert.deepEqual(
+      [waiting.askedOrigins, waiting.version],
+      [[CDN], site.version],
+      '요청은 판을 올리지 않는다',
+    );
+    assert.equal((await taskOf(taskId)).status, 'waiting');
+    await decide(approval, 'approve');
+    const after = await siteRow(site.id);
+    assert.deepEqual(
+      [after.origins, after.askedOrigins, after.version],
+      [[...SITE.origins, CDN], [], Number(site.version) + 1],
+    );
+    const task = await taskOf(taskId);
+    assert.equal(task.status, 'queued', '승인하면 같은 일이 다시 대기열로');
+    await leased(String(task.title));
+    const job = await tool(runner, 'browser_job', { task_id: taskId });
+    assert.deepEqual((job.body.site as Json).origins, [...SITE.origins, CDN]);
+  });
+
+  test('반려하면 출처는 그대로 · 요청은 비우고 작업은 취소. 그사이 사이트를 고쳤으면 승인해도 더하지 않는다', async () => {
+    const site = await newSite();
+    const first = await asked(site);
+    await decide(first.approval, 'reject');
+    const rejected = await siteRow(site.id);
+    assert.deepEqual([rejected.origins, rejected.askedOrigins], [SITE.origins, []]);
+    assert.equal((await taskOf(first.taskId)).status, 'cancelled');
+
+    const second = await asked(site);
+    ok(
+      await api.request('PATCH', `${BASE}/sites/${site.id}`, owner, {
+        version: site.version,
+        name: '이름만 바꿈',
+      }),
+    );
+    await decide(second.approval, 'approve');
+    const stale = await siteRow(site.id);
+    assert.deepEqual(stale.origins, SITE.origins, '고친 사이트에는 더하지 않는다');
+    const task = await taskOf(second.taskId);
+    assert.equal(task.status, 'failed');
+    assert.match(String((task.result as Json).error), /사이트가 바뀌어/);
+  });
+
+  test('쥐지 않은 러너 · 허용 출처 밖의 페이지 · 이미 허용 · 틀린 모양 · 10개 넘음은 받지 않는다', async () => {
+    const site = await newSite();
+    const { taskId } = await siteJob(site);
+    const refused = async (token: string, origins: unknown, more: Json = {}) => {
+      const res = await needed(token, taskId, origins, more);
+      assert.equal(res.ok, false, JSON.stringify(res.body));
+      return JSON.stringify(res.body);
+    };
+    await refused(other, [CDN]);
+    assert.match(
+      await refused(runner, [CDN], { page_url: 'https://evil.example/x' }),
+      /허용 출처 밖/,
+    );
+    assert.match(await refused(runner, ['https://blog.example']), /이미 허용한 출처/);
+    assert.match(await refused(runner, ['https://cdn.example/path']), /https:\/\/호스트 모양/);
+    await refused(runner, []);
+    const many = ok(
+      await api.request('POST', `${BASE}/sites`, owner, {
+        ...SITE,
+        origins: Array.from({ length: 9 }, (_, i) =>
+          i === 0 ? 'https://blog.example' : `https://c${i}.example`,
+        ),
+      }),
+    );
+    const full = await siteJob(many);
+    const over = await needed(runner, full.taskId, ['https://x1.example', 'https://x2.example']);
+    assert.equal(over.ok, false);
+    assert.match(JSON.stringify(over.body), /10개까지/);
+    assert.deepEqual((await siteRow(many.id)).askedOrigins, []);
+  });
+});
+
 /** 러너가 확인한 로그인 칸 (값 없음) */
 const FORM = {
   fields: [

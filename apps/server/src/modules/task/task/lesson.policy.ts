@@ -23,8 +23,8 @@ export class Lessons {
   static readonly TITLE = '피드백에서 배우기';
   /** 대화의 일(10)과 보통 일(0)보다 뒤 */
   static readonly PRIORITY = -5;
-  /** 메모가 아니라 신호인 수정 요청 (사이트에 로그인했어요) */
-  static readonly SKIP: readonly string[] = ['browser.site.login'];
+  /** 메모가 아니라 신호인 수정 요청 (사이트에 로그인했어요 · 허용 출처 더하기) */
+  static readonly SKIP: readonly string[] = ['browser.site.login', 'browser.site.origins'];
   private static readonly OPEN: readonly string[] = ['queued', 'running', 'waiting'];
 
   /** 시작할 때인가: 열린 배우기 일이 없고 그 뒤로 메모가 MIN_NOTES개 이상 */
