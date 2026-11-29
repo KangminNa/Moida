@@ -43,7 +43,7 @@
       "schemas": ["community"],
       "registries": { "provides": ["settings"], "asks": ["site"] },
       "lookups": {
-        "provides": ["app-members", "app-rows", "news-address"],
+        "provides": ["app-members", "app-rows", "news-address", "member-address"],
         "asks": ["app", "community-app", "member-app"]
       }
     },

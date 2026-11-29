@@ -1,5 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { type Actor, BaseQuery, Database, Lookups, MemberActor, SecretBox } from '../../platform';
+import {
+  type Actor,
+  BaseQuery,
+  Database,
+  Lookups,
+  MemberActor,
+  SecretBox,
+  SystemActor,
+} from '../../platform';
 import type { SharedPlace } from '../account/account.input';
 import { AccountSession } from '../account/account-session';
 import { accounts, members } from '../community.schema';
@@ -96,5 +104,23 @@ export class MemberQuery extends BaseQuery {
   /** 쓰기 요청의 확인 값이 이 쿠키의 것과 맞는가 (MemberGuard) */
   csrfMatches(cookie: string, token: unknown): boolean {
     return this.csrf.matches(cookie, token);
+  }
+
+  /**
+   * 회원 알림 메일을 받을 주소 (Lookups 'member-address', 서버 자신만, 2026-11-29): 회원 id → 메일 주소.
+   * 알림 메일을 켰고 앱에서 나가지 않았고 계정이 탈퇴 · 정지가 아니며 메일이 있는 회원만. 주소는 앱 · AI에 가지 않고 메일 플러그인이 보낼 때만 묻는다
+   */
+  async notifyAddresses(
+    actor: Actor,
+    ids: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    if (!(actor instanceof SystemActor) || ids.length === 0) return new Map();
+    const rows = await this.sql<{ id: string; email: string }[]>`
+      SELECT m.id, a.email FROM community.members m
+      JOIN community.accounts a ON a.id = m.account_id
+      WHERE m.id = ANY(${ids}::uuid[]) AND m.notify_mail_at IS NOT NULL AND m.left_at IS NULL
+        AND a.left_at IS NULL AND a.email IS NOT NULL
+        AND (a.suspended_until IS NULL OR a.suspended_until <= now())`;
+    return new Map(rows.map((r) => [r.id, r.email]));
   }
 }

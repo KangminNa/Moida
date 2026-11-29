@@ -184,7 +184,7 @@ export class AccountService extends BaseService {
       const account = await accounts.lock(place.spaceId, current.id);
       const now = new Date();
       for (const member of await members.lockAllOfAccount(account.id)) {
-        member.leave(now);
+        member.leave(now, place.spaceId);
         await members.save(member);
       }
       account.leave(now);

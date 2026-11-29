@@ -235,3 +235,54 @@ export class MailBatchView {
     return { items: this.items.map((i) => i.toJSON()) };
   }
 }
+
+/** notify의 답 (앱 함수): 대기열에 올렸는가, 아니면 까닭 (off: 받기를 켜지 않은 회원, daily_limit: 오늘 한도) */
+export class NotifyQueuedView {
+  constructor(
+    private readonly queued: boolean,
+    private readonly reason: 'off' | 'daily_limit' | null,
+  ) {}
+
+  toJSON() {
+    return { queued: this.queued, reason: this.reason };
+  }
+}
+
+/** 앱의 회원 알림 메일 스위치 (관리자) */
+export class NotifySwitchView {
+  constructor(private readonly on: boolean) {}
+
+  toJSON() {
+    return { on: this.on };
+  }
+}
+
+/** 회원 한 사람에게 갈 알림 메일 한 통 (서버 자신만 받는다): 10분 안의 알림을 함께 */
+export class NotifyItemView {
+  constructor(
+    readonly memberId: string,
+    readonly address: string,
+    readonly token: string,
+    readonly app: string,
+    readonly notes: readonly { subject: string; body: string }[],
+  ) {}
+
+  toJSON() {
+    return {
+      memberId: this.memberId,
+      address: this.address,
+      token: this.token,
+      app: this.app,
+      notes: this.notes.map((n) => ({ subject: n.subject, body: n.body })),
+    };
+  }
+}
+
+/** claimNotify의 답 */
+export class NotifyBatchView {
+  constructor(private readonly items: readonly NotifyItemView[]) {}
+
+  toJSON() {
+    return { items: this.items.map((i) => i.toJSON()) };
+  }
+}

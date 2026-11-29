@@ -159,6 +159,7 @@ export const members = communitySchema.table('members', {
   privacy_version: integer('privacy_version'),
   left_at: timestamp('left_at', { withTimezone: true }),
   account_id: uuid('account_id'),
+  notify_mail_at: timestamp('notify_mail_at', { withTimezone: true }),
 });
 
 /** community.reports */

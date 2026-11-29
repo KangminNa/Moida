@@ -1,5 +1,5 @@
 import { BaseRequest, type HttpRequest, NotFound, type RequestFields } from '../../platform';
-import { Agreement } from '../member/member.input';
+import { Agreement, NotifyInput } from '../member/member.input';
 
 /** 소식 메일 받기 칸 (선택): 없거나 null이면 받지 않음 */
 function newsOf(f: RequestFields, raw: unknown): boolean {
@@ -34,6 +34,8 @@ export class JoinInput extends BaseRequest {
     readonly agreement: Agreement,
     /** 소식 메일 받기 (선택, 2026-11-27). 보내지 않으면 받지 않음 */
     readonly newsMail: boolean,
+    /** 가입한 앱의 알림 메일 받기 (선택, 2026-11-29). 보내지 않으면 받지 않음 */
+    readonly notifyMail: boolean,
   ) {
     super();
   }
@@ -51,6 +53,7 @@ export class JoinInput extends BaseRequest {
           f.boolean('ageConfirmed'),
           Agreement.of(f),
           newsOf(f, raw),
+          NotifyInput.optional(f, raw),
         ),
     );
   }

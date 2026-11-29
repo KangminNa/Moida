@@ -5,14 +5,14 @@ import { TakeView } from './views';
 // 메일 사용량과 한도 (2026-11-27, 사용자 "메일 사용량도 우리 무료 사용량에 맞춰서 모니터링 및 제한").
 // 이 플러그인이 내보내는 모든 메일을 보내기 전에 센다 (email.usage, 날 · 달은 UTC: 메일 회사들의 하루가 대개 UTC다).
 //   하루 상한(dailyMax) · 한 달 상한(monthlyMax, 0이면 없음)은 모든 메일을 합친 수다.
-//   여러 명에게 가는 메일(구독 확인 · 글 소식 · 가입자 소식)은 상한의 80%까지만 쓴다: 남은 20%는 인증코드 ·
+//   여러 명에게 가는 메일(구독 확인 · 글 소식 · 가입자 소식 · 회원 알림)은 상한의 80%까지만 쓴다: 남은 20%는 인증코드 ·
 //   관리자 알림 · 자동화 결과 · 테스트 메일의 몫이라, 소식을 보내다 한도를 다 써도 가입 · 로그인이 막히지 않는다.
 //   한도에 닿아 보내지 않은 메일은 blocked로 센다 (콘솔의 메일 화면이 보인다)
 
 /** 하루 · 한 달 상한과 종류마다 쓸 수 있는 몫 */
 export class MailLimits {
   /** 여러 명에게 가는 메일의 종류 */
-  static readonly BULK: readonly UsageKind[] = ['confirm', 'post', 'news'];
+  static readonly BULK: readonly UsageKind[] = ['confirm', 'post', 'news', 'notify'];
   /** 여러 명에게 가는 메일이 쓸 수 있는 몫 (상한의 80%) */
   static readonly BULK_SHARE = 0.8;
 

@@ -28,7 +28,9 @@
   스토어에서 가입 (2026-11-26, `StoreJoinService` · `StoreJoinController`): 기본 도메인의 가입 화면(웹 `/join`)이 `api/store/join/code` · `api/store/join` · `GET api/store/terms/:kind`를 부른다. 계정만 만들고(`Account.create`, 앱 참여 · 세션 없음) 로그인하지 않는다: 기본 도메인에 회원 쿠키를 두지 않는 규칙 그대로. 공간은 HostGate가 기본 도메인 요청에 적는 `siteSpaceId`(`StorePlace`, 앱 도메인이면 404). 코드 · 약관 · 아이디 · 비밀번호 · 시도 제한 규칙은 앱의 가입과 같다
   `api/community`(`AccountController`): `join/code` · `join` · `login` · `password/code` · `password/reset` · `logout` · `PATCH me/password` · `PUT account/login-id` · `POST account/email/code` · `PUT account/email` · `POST account/leave`. 관리 `api/community/admin/accounts`(`AccountAdminController`: 목록 · 정지 · 풀기)
 - `member/`: 앱의 회원(`Member`) = 계정의 앱 참여(`account_id`, 앱마다 하나). 닉네임 `Nickname`(2~20자 · 운영자로 보이는 이름 막기 · 겹침 열쇠, 7일에 한 번) · 가입 대기 `Member.JOIN_WAIT_MS` · 앱마다의 차단(`blocked_until`)이면 `assertActive`가 403 · 앱 약관 동의 버전(앱이 공개했을 때만) · 나가기(`leave`: 연결 · 닉네임 · 차단 메모 · 마지막 접근을 지움, 줄은 남는다).
-  `MemberService`: 참여(`enter`, 로그인한 계정, 공통 약관에 아직 동의하지 않은 계정은 함께 동의) · 닉네임 바꾸기 · 이 앱에서 나가기(계정 비밀번호 확인). `MemberQuery`: 쿠키 → 요청자(`actorFor`: `MemberActor(앱, 회원 | null, 계정)`, 탈퇴 · 정지 계정은 null) · `me`(`{ account, member, csrf }`). `api/community`(`MemberController`): `me` · `enter` · `PATCH me` · `me/leave`. 가입 · 로그인 · 참여 화면은 웹의 고정 화면(3-2, `/_/enter`)
+  `MemberService`: 참여(`enter`, 로그인한 계정, 공통 약관에 아직 동의하지 않은 계정은 함께 동의) · 닉네임 바꾸기 · 이 앱에서 나가기(계정 비밀번호 확인) · 알림 메일 받기(`notify`, 2026-11-29).
+  회원 알림 메일 (2026-11-29, 원칙 7의 예외): 회원이 가입 · 참여(`notifyMail`) · 내 정보(`POST me/notify { on }`)에서 이 앱의 알림 메일 받기를 켜면 `Member.setNotify`가 `notify_mail_at`을 적고 `community.member.notify { appId, memberId, on }`(주소 없음)를 남긴다. 나가면 꺼진다. 주소는 Lookups `member-address`(`MemberQuery.notifyAddresses`, 서버 자신에게만)로 메일 플러그인이 보낼 때만 묻는다. 해지 링크로 끊으면 `plugin.email.notify_off { appId, memberId }` → `NotifyOffHandler` → `MemberService.notifyOff`(이벤트 없이 끔).
+  `MemberQuery`: 쿠키 → 요청자(`actorFor`: `MemberActor(앱, 회원 | null, 계정)`, 탈퇴 · 정지 계정은 null) · `me`(`{ account, member, csrf }`). `api/community`(`MemberController`): `me` · `enter` · `PATCH me` · `me/notify` · `me/leave`. 가입 · 로그인 · 참여 화면은 웹의 고정 화면(3-2, `/_/enter`)
   `me`의 `csrf`는 회원 쿠키가 있으면 로그인이 끝났어도 그 쿠키의 값이다: 쿠키를 실은 쓰기는 이 값이 있어야 해서(MemberGuard), 끝난 로그인의 쿠키가 남은 브라우저(비밀번호 초기화 · 30일)도 다시 로그인 · 가입한다
 - `topic/`: 글(`Topic` + 추가만 하는 버전 `topic_revisions`). 제목 · 본문이 바뀔 때마다 버전 하나, 쓴 회원의 지우기는 상태 `deleted`(내용 · 버전은 남는다, 원칙 2). 상태 `hidden`(가림: `hidden_by` reports · owner) · `removed`(관리자가 내림)는 `Moderation`의 규칙 (`Topic.decide` · `hideByReports`, 댓글도 같다). 쓰기 규칙은 `WriteLimits`(가입 대기는 `Member.assertCanWrite`, 시간 · 하루 한도, 링크 수, 같은 본문 24시간): 쓰기 트랜잭션에서 쓴 회원의 행을 먼저 잠그고 DB에서 센다.
   `api/community/topics`(`TopicController`): 목록(보이는 글, 최근부터 30개, `cursor`는 마지막 글 id) · 글 하나(보이는 댓글 200개까지 함께) · 쓰기 · 고치기 · 지우기. 읽기는 누구나(`TopicQuery`), 작성자는 닉네임만, 내 글 · 댓글이면 `version`
@@ -66,6 +68,7 @@
 | `community.content.hidden` | `appId, decisionId, reports, topicId, commentId`. 신고가 쌓여 시스템이 임시로 가림 (관리자 즉시 알림) |
 | `community.content.decided` | `appId, decisionId, action, topicId, commentId`. 관리자가 글 · 댓글을 정함 (가림 알림을 읽음으로) |
 | `community.member.decided` | `appId, decisionId, action, memberId`. 관리자가 회원을 차단 · 풀기 · 비밀번호 초기화 |
+| `community.member.notify` | `appId, memberId, on`. 회원이 이 앱의 알림 메일 받기를 켜고 끔 (2026-11-29, 메일 플러그인이 받는다. 주소는 싣지 않는다) |
 | `community.account.news` | `accountId, agreed`. 계정의 소식 메일 수신 동의가 바뀜 (2026-11-27, 메일 플러그인이 받는다. 메일 주소는 싣지 않는다) |
 | `community.app_data.changed` | `appId, table, op, rowId`. 회원이 앱 데이터의 줄을 넣거나 고침 (그 바뀜을 듣는 앱 함수가 있을 때만, 자기 이벤트: `AppDataChangedHandler`) |
 | `community.setting.changed` | 승인된 설정 제안(`app_data` · `moderation` · `terms`)을 반영함 (task가 결재 · 결과 카드에 잇는다) |
@@ -74,13 +77,14 @@
 ## 받는 이벤트
 - `community.report.added`(자기 이벤트): 대상의 신고를 세어 임시로 가린다 (`ReportAddedHandler`). 두 번 받아도 한 번만 가린다
 - `plugin.email.unsubscribed`: 메일의 해지 링크로 끊은 계정의 수신 동의를 지운다 (`NewsUnsubscribedHandler`, 2026-11-27)
+- `plugin.email.notify_off`: 회원 알림 메일의 해지 링크로 끊은 회원의 받기를 끈다 (`NotifyOffHandler`, 2026-11-29)
 - `blog.app.changed`: 지운 앱(`deleted: true`)의 표 · 앱 스키마를 지운다 (`AppRemovedHandler`, 2026-11-27). 다른 바뀜은 넘긴다
 - `blog.app_code.shown`: 보이는 버전이 선언한 표에 맞춘다 (`AppTablesHandler`). 두 번 받아도 같다. 늦게 · 거꾸로 온 사건은 보인 순서(`order` = 앱 줄의 version)로 가린다: 앱마다 마지막으로 맞춘 순서(표는 `app_table_marks`의 `AppTableMark`, 함수는 `app_functions.shown_order`)보다 앞선 것은 넘기고 같은 것은 다시 맞춘다 (`ShownOrder`, 2026-11-29). 버전 번호 `applied_seq`로는 가리지 않는다: 앞 버전으로 되돌리기도 새 보이기다. `order`가 없는 옛 사건은 순서를 남긴 적이 없는 앱에서만 받는다. 같은 이벤트로 함수 묶음도 맞춘다 (`AppFunctionsShownHandler`, 함수가 없는 버전이어도 순서를 남기려고 빈 묶음 줄을 둔다)
 - `blog.app.changed`의 deleted: 함수 묶음 · 비밀값도 지운다 (`AppFunctionsRemovedHandler`)
 - `community.app_data.changed`(자기 이벤트): 그 표 · 바뀜을 듣는 앱 함수를 부른다 (`AppDataChangedHandler`, 실패해도 이벤트는 끝낸다: 기록에 남는다)
 
 ## 써도 되는 모듈
-platform. 앱마다 남은 회원 · 앱 데이터는 Lookups `app-members` · `app-rows`로 준다 (blog의 앱 지우기). 소식 메일에 동의한 계정의 주소는 `news-address`로 준다 (서버 자신에게만, 메일 플러그인). blog의 앱은 platform `Lookups`로만 묻는다 (`modules.json`의 lookups.asks): `community-app`(공개된 회원 글 앱, 선언서의 community: 글 · 댓글 · 신고) · `member-app`(회원을 받는 공개 앱: 회원 API · 관리) · `app`(앱 데이터). 앱 도메인에서 여는 경로는 `HostGate.openPaths`로 등록한다 (`/api/community` 아래, `admin/`만 빼고 쓰기까지)
+platform. 앱마다 남은 회원 · 앱 데이터는 Lookups `app-members` · `app-rows`로 준다 (blog의 앱 지우기). 소식 메일에 동의한 계정의 주소는 `news-address`로, 알림 메일 받기를 켠 회원의 주소는 `member-address`로 준다 (서버 자신에게만, 메일 플러그인). blog의 앱은 platform `Lookups`로만 묻는다 (`modules.json`의 lookups.asks): `community-app`(공개된 회원 글 앱, 선언서의 community: 글 · 댓글 · 신고) · `member-app`(회원을 받는 공개 앱: 회원 API · 관리) · `app`(앱 데이터). 앱 도메인에서 여는 경로는 `HostGate.openPaths`로 등록한다 (`/api/community` 아래, `admin/`만 빼고 쓰기까지)
 
 ## 지켜야 할 것
 - 회원 쿠키는 앱 도메인에서만 읽고, Domain 없이 그 도메인에만 둔다. 기본 도메인(콘솔과 같은 출처)에서는 회원 API가 없는 주소와 같다. 예외는 스토어 가입(`api/store/…`, 2026-11-26) 하나: 계정만 만들고 쿠키 · 로그인은 없다

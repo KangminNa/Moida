@@ -52,7 +52,7 @@ export default async (input: { postId: string }) => {
 | `moida.secret('이름')` | 선언한 비밀의 값 (넣지 않았으면 Error) |
 | `moida.from('표')` | 화면의 `moida.from`과 같다: `select()` · `.eq/.neq/.gt/.gte/.lt/.lte(칸, 값)` · `.order(칸, 'asc'\|'desc')` · `.limit(n)` · `.offset(n)` · `.mine()` → `{ rows, more }`, `insert({…})` · `update(id, {…})` · `delete(id)` |
 | `moida.log(…)` | 호출 기록(콘솔 › 함수 › 최근 호출)에 남는 로그 4KB. `console.log`도 같다. 비밀값은 가려진다 |
-| `moida.module('플러그인').동작(값)` | `moida.json`의 `modules`에 적은 모듈의 방문자 동작 (화면의 `moida.<모듈>`과 같은 동작, 부른 앱으로). 예: `moida.module('email').subscribe({ address, agree: true })` · `moida.module('map').geocode({ address })`. 적지 않았거나 꺼진 플러그인 · 관리 동작은 404 |
+| `moida.module('플러그인').동작(값)` | `moida.json`의 `modules`에 적은 모듈의 방문자 동작 (화면의 `moida.<모듈>`과 같은 동작, 부른 앱으로). 예: `moida.module('email').subscribe({ address, agree: true })` · `moida.module('map').geocode({ address })`. 적지 않았거나 꺼진 플러그인 · 관리 동작은 404. 회원 한 사람 알림 메일: `moida.module('email').notify({ member_id: moida.member.id, subject, body })` → `{ queued, reason }` (관리자가 앱 관리 › 모듈에서 켠 앱 · 알림 메일 받기를 켠 회원만, 하루 5개 · 10분 묶음, 제목 80자 · 본문 2000자. 주소는 받지 않는다. 광고 · 홍보는 보내지 않는다) |
 | `fetch(…)` | `outbound`에 적은 호스트의 https만 |
 
 권한: 회원이 화면에서 부르면 **그 회원으로** 돈다 (화면과 같은 표 규칙 · 자기 줄). `as: "app"` · 스케줄 · 이벤트 · 웹훅 · 콘솔 시험 호출은 **앱 자신으로** 돈다: 그 앱이 선언한 표를 읽고 쓰고(관리자 전용 표 포함) owner는 비어 있다. 그래서 누구의 줄인지는 칸(`member` 등)에 직접 적고, 앱 권한 함수는 `moida.member`로 부른 사람을 꼭 확인한다.
