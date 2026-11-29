@@ -88,6 +88,8 @@ export class RenameSpaceInput extends BaseRequest {
     readonly highlights: string | null = null,
     /** 이름의 뜻: 회사 · 팀 이름을 왜 그렇게 지었는지 짧게 */
     readonly naming: string | null = null,
+    /** 소스 코드 주소 (2026-11-29). 보내지 않으면 null: 그대로 둔다, 빈 글이면 지운다 */
+    readonly sourceUrl: string | null = null,
   ) {
     super();
   }
@@ -106,6 +108,7 @@ export class RenameSpaceInput extends BaseRequest {
           given('about') ? (f.optionalText('about', 3000) ?? '') : null,
           given('highlights') ? (f.optionalText('highlights', 1500) ?? '') : null,
           given('naming') ? (f.optionalText('naming', 300) ?? '') : null,
+          given('sourceUrl') ? (f.optionalText('sourceUrl', 300) ?? '') : null,
         ),
     );
   }

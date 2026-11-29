@@ -4,7 +4,7 @@ import { type FormEvent, useState } from 'react';
 
 // 스토어 첫 화면 아래(store.after)의 "새 글을 메일로 받기" (2026-11-26, 플러그인 email).
 //   구독: 앱 고르기 · 주소 · 동의 → 확인 메일 (두 번 확인). 주소가 이미 있는지는 답이 같아 드러나지 않는다
-//   메일 링크로 왔을 때(?mail=confirm|unsubscribe&token=…): 확인 · 해지 단추 (링크를 여는 것만으로는 바뀌지 않는다: 메일 보안 검사기가 링크를 미리 열어도 그대로)
+//   메일 링크로 왔을 때(?mail=confirm|unsubscribe|notify-off&token=…, notify-off는 회원 알림 메일 2026-11-29): 확인 · 해지 단추 (링크를 여는 것만으로는 바뀌지 않는다: 메일 보안 검사기가 링크를 미리 열어도 그대로)
 // 화면은 react와 이 폴더만 가져온다. 서버는 같은 출처의 /api/p/email/…
 
 type App = { slug: string; name: string };
@@ -35,7 +35,10 @@ const said = (data: Record<string, unknown>) =>
 
 export default function Subscribe({ settings, context }: Props) {
   const apps = context.apps;
-  const link = context.mail === 'confirm' || context.mail === 'unsubscribe' ? context.mail : null;
+  const link =
+    context.mail === 'confirm' || context.mail === 'unsubscribe' || context.mail === 'notify-off'
+      ? context.mail
+      : null;
   return (
     <>
       {link && context.token && <MailLink action={link} token={context.token} />}
@@ -44,10 +47,25 @@ export default function Subscribe({ settings, context }: Props) {
   );
 }
 
-function MailLink({ action, token }: { action: 'confirm' | 'unsubscribe'; token: string }) {
+type LinkAction = 'confirm' | 'unsubscribe' | 'notify-off';
+
+const LINK_TEXT: Record<LinkAction, { title: string; desc: string }> = {
+  confirm: { title: '구독 확인', desc: '아래 단추를 누르면 새 글 소식 메일을 받기 시작해요.' },
+  unsubscribe: {
+    title: '구독 해지',
+    desc: '아래 단추를 누르면 새 글 소식 메일을 그만 받고 메일 주소를 바로 지워요.',
+  },
+  'notify-off': {
+    title: '알림 메일 그만 받기',
+    desc: '아래 단추를 누르면 그 앱의 알림 메일을 더 보내지 않아요. 앱의 내 정보에서 다시 켤 수 있어요.',
+  },
+};
+
+function MailLink({ action, token }: { action: LinkAction; token: string }) {
   const [busy, setBusy] = useState(false);
   const [answer, setAnswer] = useState<string | null>(null);
   const confirm = action === 'confirm';
+  const text = LINK_TEXT[action];
 
   async function go() {
     setBusy(true);
@@ -55,6 +73,8 @@ function MailLink({ action, token }: { action: 'confirm' | 'unsubscribe'; token:
     setBusy(false);
     const apps = Array.isArray(data.apps) ? (data.apps as string[]).join(', ') : '';
     if (!ok) return setAnswer(said(data));
+    if (action === 'notify-off')
+      return setAnswer(data.done === true ? '알림 메일을 껐어요' : '이미 꺼진 알림 메일이에요');
     if (confirm)
       return setAnswer(
         `구독했어요${apps ? ` · ${apps}` : ''}. 새 글이 올라오면 메일로 알려 드려요`,
@@ -64,18 +84,14 @@ function MailLink({ action, token }: { action: 'confirm' | 'unsubscribe'; token:
 
   return (
     <section className="store-section store-mail-link" aria-live="polite">
-      <h2>{confirm ? '구독 확인' : '구독 해지'}</h2>
+      <h2>{text.title}</h2>
       {answer ? (
         <p>{answer}</p>
       ) : (
         <>
-          <p className="store-desc">
-            {confirm
-              ? '아래 단추를 누르면 새 글 소식 메일을 받기 시작해요.'
-              : '아래 단추를 누르면 새 글 소식 메일을 그만 받고 메일 주소를 바로 지워요.'}
-          </p>
+          <p className="store-desc">{text.desc}</p>
           <button type="button" className="store-open cta" disabled={busy} onClick={go}>
-            {confirm ? '구독 확인' : '구독 해지'}
+            {text.title}
           </button>
         </>
       )}

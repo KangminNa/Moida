@@ -57,6 +57,30 @@ export class NoticeMail {
     };
   }
 
+  /**
+   * 회원 한 사람 알림 메일의 내용 (2026-11-29): 앱이 보낸 알림들(제목 · 짧은 마크다운 본문)을 차례로.
+   * 앱 이름과 해지 링크는 늘 붙는다 (앱 코드가 지울 수 없다)
+   */
+  static notifyParts(
+    site: string,
+    token: string,
+    app: string,
+    notes: readonly { subject: string; body: string }[],
+  ): MailParts {
+    const one = notes.length === 1 ? notes[0] : undefined;
+    const markdown = one
+      ? one.body
+      : notes.map((n) => `### ${n.subject.replace(/^#+\s*/, '')}\n\n${n.body}`).join('\n\n');
+    return {
+      title: one ? one.subject : `${app} 알림 ${notes.length}개`,
+      markdown,
+      legal: [
+        { text: `${app}의 알림 메일 받기를 켜서 보내는 메일이에요. 보낸 곳: ${site}` },
+        { text: '알림 메일 그만 받기', url: `${site}/store?mail=notify-off&token=${token}` },
+      ],
+    };
+  }
+
   /** 템플릿 설정 화면의 미리 보기: 서식을 두루 쓴 소식 한 통 */
   static sample(site: string): MailParts {
     return NoticeMail.newsParts(
@@ -116,8 +140,19 @@ export class NoticeMail {
     });
   }
 
-  /** 새 글 소식: 글 링크와 해지 링크 (본문 · 원클릭 해지 머리글 RFC 8058) */
-  post(address: string, token: string, app: string, title: string, link: string): MailMessage {
+  /**
+   * 새 글 소식: 글의 앞부분(요약) · 글 링크 · 해지 링크 (본문 · 원클릭 해지 머리글 RFC 8058).
+   * 요약은 마크다운이 아니라 글자로 싣는다 (코어가 문법을 걷은 앞부분, 남은 기호가 서식으로 읽히지 않게)
+   */
+  post(
+    address: string,
+    token: string,
+    app: string,
+    title: string,
+    link: string,
+    excerpt = '',
+  ): MailMessage {
+    const summary = excerpt.trim();
     return this.message(
       address,
       `[${app}] ${title}`,
@@ -125,6 +160,7 @@ export class NoticeMail {
       {
         title,
         markdown: `${app}에 새 글이 올라왔어요.`,
+        ...(summary ? { lead: summary } : {}),
         buttons: [{ label: '글 읽기', url: link }],
         legal: [{ text: '그만 받기', url: `${this.site}/store?mail=unsubscribe&token=${token}` }],
       },
@@ -143,6 +179,26 @@ export class NoticeMail {
       this.template,
       NoticeMail.newsParts(this.site, token, body),
       this.unsubscribe(token),
+    );
+  }
+
+  /**
+   * 회원 한 사람 알림 메일 (2026-11-29, 앱 함수의 notify): 10분 안의 알림을 한 통으로. 머리 이름은 앱 이름,
+   * 해지 링크(본문 · 원클릭 해지 머리글 RFC 8058)는 알림 메일 받기만 끈다
+   */
+  notify(
+    address: string,
+    token: string,
+    app: string,
+    notes: readonly { subject: string; body: string }[],
+  ): MailMessage {
+    const parts = NoticeMail.notifyParts(this.site, token, app, notes);
+    return this.message(
+      address,
+      `[${app}] ${parts.title ?? '알림'}`,
+      this.template.named(app),
+      parts,
+      this.unsubscribe(token, 'notify-off'),
     );
   }
 
@@ -172,9 +228,12 @@ export class NoticeMail {
     );
   }
 
-  private unsubscribe(token: string): readonly (readonly [string, string])[] {
+  private unsubscribe(
+    token: string,
+    path: 'unsubscribe' | 'notify-off' = 'unsubscribe',
+  ): readonly (readonly [string, string])[] {
     return [
-      ['List-Unsubscribe', `<${this.site}/api/p/email/unsubscribe/${token}>`],
+      ['List-Unsubscribe', `<${this.site}/api/p/email/${path}/${token}>`],
       ['List-Unsubscribe-Post', 'List-Unsubscribe=One-Click'],
     ];
   }

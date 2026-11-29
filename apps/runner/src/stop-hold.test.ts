@@ -57,6 +57,28 @@ describe('막힌 출처 붙잡기 (StopHold.origins)', () => {
     assert.match(held.approval.note, /해시태그 화면이 비었어요/);
   });
 
+  test('와일드카드(https://*.도메인)는 그 아래에서 실제로 막힌 출처가 있을 때만 보낸다 (2026-11-29)', async () => {
+    const { hold, sent } = holdWith(async (origins) => ({
+      siteId: 'site-1',
+      siteVersion: 3,
+      siteName: 'www.instagram.com',
+      origins: [...origins],
+    }));
+    await hold.origins(
+      stopOf(['https://*.cdninstagram.com', 'https://*.fbcdn.net']),
+      new Map([
+        ['https://static.cdninstagram.com', 12],
+        ['https://scontent-ssn1-1.cdninstagram.com', 30],
+      ]),
+    );
+    assert.deepEqual(sent, [['https://*.cdninstagram.com']]);
+    assert.throws(
+      () => stopOf(['https://*.com']),
+      /https:\/\/\*\.도메인/,
+      '최상위 와일드카드는 멈춤 파일에서부터 받지 않는다',
+    );
+  });
+
   test('겹치는 것이 없으면 서버에 묻지 않고 실패로, 막혔던 출처를 알린다', async () => {
     const { hold, sent } = holdWith(async () => {
       throw new Error('부르지 않는다');

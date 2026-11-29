@@ -72,6 +72,7 @@ export function SitePanel({ space: first }: { space: SpaceInfo }) {
         key={space.version}
         space={space}
         submitLabel="저장"
+        withSource
         onSaved={(next) => {
           saved(next);
           notify('사이트 정보를 저장했어요');

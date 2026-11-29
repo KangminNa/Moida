@@ -654,6 +654,28 @@ describe('정적 앱 ("render": "static")', () => {
     assert.equal((await code(page)).latest, 1, '거절한 묶음은 버전이 되지 않는다');
   });
 
+  test('모듈 설정은 들어 있는 플러그인의 설정 칸과 맞아야 한다 (2026-11-29): 모르는 칸은 422, 없는 플러그인은 보지 않는다', async () => {
+    const app = await newApp(`modules-${mark}`, 'page');
+    const manifest = (modules: Json) => JSON.stringify({ render: 'static', modules });
+    const fine = await upload(
+      app,
+      zipOf({ 'index.html': 'x', 'moida.json': manifest({ email: {} }) }),
+    );
+    assert.equal(fine.status, 201, fine.text);
+    const unknown = await upload(
+      app,
+      zipOf({ 'index.html': 'x', 'moida.json': manifest({ email: { sendAs: 'me' } }) }),
+    );
+    assert.equal(unknown.status, 422, unknown.text);
+    assert.match(unknown.text, /email\.sendAs: 플러그인에 없는 설정 칸이에요/);
+    const absent = await upload(
+      app,
+      zipOf({ 'index.html': 'x', 'moida.json': manifest({ 'not-installed': { any: 1 } }) }),
+    );
+    assert.equal(absent.status, 201, '들어 있지 않은 플러그인은 콘솔이 "없는 플러그인"으로 보인다');
+    assert.equal((await code(app)).latest, 2, '거절한 묶음은 버전이 되지 않는다');
+  });
+
   test('AI의 결과물에 app.zip이 있으면 그 안이 묶음 전체다 (폴더가 있는 빌드 결과)', async () => {
     const app = await newApp(`static-d-${mark}`, 'page');
     const { taskId } = await build(app, { 'app.zip': zipOf({ ...site, 'dist.txt': 'built' }) });

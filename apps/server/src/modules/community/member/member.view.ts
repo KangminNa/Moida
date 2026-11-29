@@ -5,7 +5,7 @@ export class MemberSelfView {
   constructor(
     private readonly r: Pick<
       MemberRow,
-      'id' | 'nickname' | 'joined_at' | 'blocked_until' | 'version'
+      'id' | 'nickname' | 'joined_at' | 'blocked_until' | 'notify_mail_at' | 'version'
     >,
     private readonly writableAt: Date,
   ) {}
@@ -18,6 +18,8 @@ export class MemberSelfView {
       joinedAt: r.joined_at.toISOString(),
       writableAt: this.writableAt.toISOString(),
       blockedUntil: r.blocked_until?.toISOString() ?? null,
+      /** 이 앱의 알림 메일을 받기로 했는가 (2026-11-29, 내 정보 · 참여 화면에서 바꾼다) */
+      notifyMail: r.notify_mail_at !== null,
       version: r.version,
     };
   }

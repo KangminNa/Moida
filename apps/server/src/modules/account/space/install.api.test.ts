@@ -159,6 +159,7 @@ describe('블로그 정보', () => {
       highlights: '',
       naming: '',
       siteUrl: 'https://blog.example.com',
+      sourceUrl: null,
       installed: true,
       version: version + 1,
       hostedApps: false,
@@ -220,6 +221,39 @@ describe('블로그 정보', () => {
       tagline: 'x'.repeat(121),
     });
     assert.equal(long.status, 400);
+  });
+
+  test('소스 코드 주소 (2026-11-29): https 저장소만, 방문자도 보고, 보내지 않으면 그대로 · 빈 글이면 지운다', async () => {
+    const put = async (body: Record<string, unknown>) => {
+      const { version } = (await api.get('/api/space')).json() as { version: number };
+      return api.request('PUT', '/api/space', owner, { name: '돌무더기', version, ...body });
+    };
+    const visitor = await api.request('PUT', '/api/space', TestUser.visitor, {
+      name: '남',
+      sourceUrl: 'https://github.com/evil/x',
+      version: 1,
+    });
+    assert.equal(visitor.status, 403);
+    const saved = await put({ sourceUrl: ' https://github.com/me/moida.git/ ' });
+    assert.equal(saved.status, 200, saved.text);
+    assert.equal((saved.json() as { sourceUrl: string }).sourceUrl, 'https://github.com/me/moida');
+    const seen = (await api.get('/api/space')).json() as { sourceUrl: string | null };
+    assert.equal(seen.sourceUrl, 'https://github.com/me/moida', '방문자의 첫 화면이 읽는다');
+    const kept = await put({ description: '작업 기록' });
+    assert.equal((kept.json() as { sourceUrl: string }).sourceUrl, 'https://github.com/me/moida');
+    for (const bad of [
+      'http://github.com/me/moida',
+      'http://localhost:3000/x',
+      'ftp://x',
+      'https://x?y=1',
+    ])
+      assert.equal((await put({ sourceUrl: bad })).status, 422, bad);
+    const cleared = await put({ sourceUrl: '' });
+    assert.equal(
+      (cleared.json() as { sourceUrl: string | null }).sourceUrl,
+      null,
+      '빈 글이면 지운다',
+    );
   });
 
   test('주소 모양이 아니면 422, 그사이 바뀐 것을 모르고 저장하면 409', async () => {

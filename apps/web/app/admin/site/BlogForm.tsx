@@ -10,6 +10,8 @@ type Props = {
   space: SpaceInfo;
   submitLabel: string;
   onSaved: (space: SpaceInfo) => void;
+  /** 소스 코드 주소 칸 (콘솔의 사이트 메뉴만, 설치 마법사에는 없다) */
+  withSource?: boolean;
 };
 
 // 사이트 이름·소개·주소. 설치 마법사의 3단계와 콘솔의 사이트 메뉴가 함께 쓴다.
@@ -25,11 +27,12 @@ function UnsavedSpaceForm(props: Props) {
   return <SpaceForm key={space.version} {...props} space={space} />;
 }
 
-function SpaceForm({ space, submitLabel, onSaved }: Props) {
+function SpaceForm({ space, submitLabel, onSaved, withSource = false }: Props) {
   const save = useAction();
   const [name, setName] = useState(space.name);
   const [description, setDescription] = useState(space.description);
   const [siteUrl, setSiteUrl] = useState(space.siteUrl ?? '');
+  const [sourceUrl, setSourceUrl] = useState(space.sourceUrl ?? '');
   const [version, setVersion] = useState(space.version);
 
   // 아직 정하지 않았으면 지금 연 주소를 미리 넣는다
@@ -51,6 +54,7 @@ function SpaceForm({ space, submitLabel, onSaved }: Props) {
           highlights: space.highlights,
           naming: space.naming,
           siteUrl,
+          ...(withSource ? { sourceUrl } : {}),
           version,
         }),
       { conflict: '다른 곳에서 먼저 바뀌었어요. 화면을 새로 고친 뒤 다시 저장해 주세요' },
@@ -94,6 +98,21 @@ function SpaceForm({ space, submitLabel, onSaved }: Props) {
         />
         <small>바깥에서 들어오는 https 주소. 이 컴퓨터에서만 쓰면 http://localhost도 가능</small>
       </label>
+      {withSource && (
+        <label className="field">
+          <span>소스 코드 주소</span>
+          <input
+            className="input"
+            value={sourceUrl}
+            maxLength={300}
+            onChange={(e) => setSourceUrl(e.target.value)}
+            placeholder="https://github.com/me/moida"
+          />
+          <small>
+            첫 화면 소개의 GitHub 링크 · 직접 돌려 보기에 쓰여요. 비우면 그 링크를 숨겨요
+          </small>
+        </label>
+      )}
       {save.problem && <p className="error">{save.problem}</p>}
       <button className="cta" type="submit" disabled={save.busy !== null || !name.trim()}>
         <span>{save.busy ? '저장하는 중' : submitLabel}</span>

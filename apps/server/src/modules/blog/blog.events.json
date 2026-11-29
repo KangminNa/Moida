@@ -10,6 +10,7 @@
         "postVersion",
         "mainWikiId",
         "refWikiIds",
+        "excerpt?",
         "approvalId?",
         "outcome?"
       ]

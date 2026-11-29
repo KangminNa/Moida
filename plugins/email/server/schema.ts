@@ -4,7 +4,7 @@
 import { TableColumns } from '../../../apps/server/src/plugin-api';
 
 const { customType, integer, pgSchema, text, timestamp, uuid } = TableColumns;
-import type { DeliveryStatus, SendKind, SendStatus, SubscriberStatus, UsageKind } from './tables';
+import type { DeliveryStatus, NotifyNoteStatus, SendKind, SendStatus, SubscriberStatus, UsageKind } from './tables';
 
 const dateColumn = customType<{ data: string }>({ dataType: () => 'date' });
 const emailSchema = pgSchema('email');
@@ -15,6 +15,37 @@ export const deliveries = emailSchema.table('deliveries', {
   subscriber_id: uuid('subscriber_id').notNull(),
   status: text('status').$type<DeliveryStatus>().notNull(),
   error: text('error'),
+  claimed_at: timestamp('claimed_at', { withTimezone: true }),
+  sent_at: timestamp('sent_at', { withTimezone: true }),
+});
+
+/** email.notify_apps */
+export const notifyApps = emailSchema.table('notify_apps', {
+  app_id: uuid('app_id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  enabled_at: timestamp('enabled_at', { withTimezone: true }).notNull(),
+});
+
+/** email.notify_members */
+export const notifyMembers = emailSchema.table('notify_members', {
+  member_id: uuid('member_id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  app_id: uuid('app_id').notNull(),
+  token: text('token').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** email.notify_notes */
+export const notifyNotes = emailSchema.table('notify_notes', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  app_id: uuid('app_id').notNull(),
+  member_id: uuid('member_id').notNull(),
+  subject: text('subject').notNull(),
+  body: text('body').notNull(),
+  status: text('status').$type<NotifyNoteStatus>().notNull(),
+  error: text('error'),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   claimed_at: timestamp('claimed_at', { withTimezone: true }),
   sent_at: timestamp('sent_at', { withTimezone: true }),
 });

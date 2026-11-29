@@ -13,6 +13,7 @@ import {
 } from '../../../apps/server/src/plugin-api';
 import { AgentSitesView } from './click-views';
 import { BROWSE_KIND, OPEN_CLICK, SITE_TARGET } from './job';
+import { OriginRule } from './origin-rule';
 import { clicks, integrations, sites } from './schema';
 import type { BrowserScreenGateway } from './screen.gateway';
 import type { IntegrationRow, SiteRow } from './tables';
@@ -22,8 +23,9 @@ import { AskedView, ClearedView, SiteListView, SiteView } from './views';
 // 사이트에 일을 맡기거나(대상 browser_site) 둘러보기를 맡긴다(대상 없음). 작업은 코어가 만든다 (task:request).
 // 브라우저를 움직이는 건 서버 러너다(Playwright MCP + 결재된 클릭). 서버는 콘솔 화면 · 세션 지우기로만 브라우저에 붙는다.
 
-/** 출처: http(s)://호스트[:포트]. 경로 · 사용자 정보 · 와일드카드는 받지 않는다 */
-export const ORIGIN = /^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/;
+/** 출처 하나: http(s)://호스트[:포트] (경로 · 사용자 정보 없음). 허용 출처 목록은 https://*.도메인도 받는다 (OriginRule) */
+const ORIGIN = OriginRule.EXACT;
+/** 허용 출처 수. 하위 도메인이 많은 곳은 https://*.도메인 한 줄로 덮는다 (2026-11-29: 숫자를 늘리지 않고 와일드카드로) */
 export const ORIGINS_MAX = 10;
 const TITLE_MAX = 120;
 
@@ -43,10 +45,12 @@ function originsOf(f: RequestFields, required: boolean): readonly string[] | und
 /** 뜻의 검사: 출처 모양, 시작 주소가 출처 안에 있는가 */
 function checkSite(site: SiteInput): SiteInput {
   if (site.origins.length === 0) throw new RuleViolation('허용 출처를 하나 이상 적어 주세요');
-  const wrong = site.origins.filter((o) => !ORIGIN.test(o));
-  if (wrong.length > 0)
-    throw new RuleViolation(`출처는 https://호스트 모양이에요 (경로 없이): ${wrong.join(', ')}`);
-  if (!URL.canParse(site.startUrl) || !site.origins.includes(new URL(site.startUrl).origin))
+  const wrong = site.origins.flatMap((o) => {
+    const problem = OriginRule.problem(o);
+    return problem ? [`${o}: ${problem}`] : [];
+  });
+  if (wrong.length > 0) throw new RuleViolation(wrong.join(' · '));
+  if (!OriginRule.allows(site.origins, site.startUrl))
     throw new RuleViolation('시작 주소는 허용 출처 안에 있어야 해요');
   return { ...site, origins: [...new Set(site.origins)] };
 }

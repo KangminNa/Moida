@@ -163,14 +163,102 @@ describe('메일 모양 (템플릿 · HTML, 2026-11-29)', () => {
     assert.match(part(data, 'plain'), /123456/);
   });
 
-  test('설정의 템플릿: 틀린 색은 기본색, 빈 이름은 Moida, 줄바꿈은 한 줄로', () => {
+  test('설정의 템플릿: 틀린 색은 기본색, 빈 이름은 Moida, 바닥글은 줄을 살리되 5줄 · 빈 줄 없이', () => {
     const t = MailTemplate.of(
-      settings({ templateColor: 'red', templateName: '  ', templateFooter: 'a\r\nBcc: x' }),
+      settings({
+        templateColor: 'red',
+        templateName: '  ',
+        templateFooter: 'a\r\n\r\nBcc: x\n3\n4\n5\n6',
+      }),
     );
     assert.equal(t.color, MailTemplate.ACCENT);
     assert.equal(t.name, 'Moida');
-    assert.equal(t.footer, 'a Bcc: x');
+    assert.equal(t.footer, 'a\nBcc: x\n3\n4\n5');
     assert.equal(MailTemplate.of(settings({ templateColor: '#AABBCC' })).color, '#aabbcc');
+  });
+});
+
+describe('새 글 소식 · 여러 줄 바닥글 (2026-11-29)', () => {
+  const template = new MailTemplate(
+    '카페 지도',
+    '#0a7d55',
+    '모이다 · 서울\n문의 <hello@moida.example>',
+  );
+  const styled = new NoticeMail(USER, USER, 'https://moida.example', true, template);
+
+  test('새 글 소식은 제목 아래 글의 앞부분을 글자 그대로(인용 모양) 싣고, 미리 보기 줄에도 쓴다', () => {
+    const data = styled
+      .post(
+        'a@b.example',
+        'tok9',
+        '카페 지도',
+        '성수 새 카페',
+        'https://x.example/p',
+        '1. <b>성수</b> **세** 곳',
+      )
+      .render('Moida', new Date(0));
+    const html = part(data, 'html');
+    assert.match(
+      html,
+      /border-left:3px solid #0a7d55[^>]*>1\. &lt;b&gt;성수&lt;\/b&gt; \*\*세\*\* 곳<\/p>/,
+    );
+    assert.doesNotMatch(html, /<b>성수/, '요약의 HTML은 글자로');
+    assert.doesNotMatch(html, /<ol/, '요약은 마크다운으로 읽지 않는다');
+    assert.match(html, /display:none[^>]*>1\. &lt;b&gt;성수/);
+    assert.match(part(data, 'plain'), /1\. <b>성수<\/b> \*\*세\*\* 곳/);
+    const bare = styled.post('a@b.example', 'tok9', '카페 지도', '제목', 'https://x.example/p');
+    assert.doesNotMatch(part(bare.render('Moida', new Date(0)), 'html'), /border-left:3px/);
+  });
+
+  test('바닥글의 줄은 HTML에서 <br>, 글자 part에서는 줄이고 이스케이프는 그대로', () => {
+    const data = styled.test().render('Moida', new Date(0));
+    assert.match(part(data, 'html'), /모이다 · 서울<br>문의 &lt;hello@moida\.example&gt;/);
+    assert.match(part(data, 'plain'), /모이다 · 서울\r?\n문의 <hello@moida\.example>/);
+  });
+});
+
+describe('회원 한 사람 알림 메일 (2026-11-29)', () => {
+  const token = 'n'.repeat(43);
+
+  test('SMTP로 간 실제 MIME: 앱 이름 머리 · 묶인 알림 · 해지 링크 · 원클릭 해지 머리글 (회원 알림만 끄는 길)', async () => {
+    await gateway().send(
+      mail.notify('member@mail.example', token, '카페 지도', [
+        { subject: '예약 확인', body: '**성수점** 3시 예약이 잡혔어요' },
+        { subject: '자리 알림', body: '- 창가 자리\n- 2명' },
+      ]),
+      '카페 지도',
+      new Date(0),
+    );
+    const sent = smtp.mails.at(-1);
+    assert.ok(sent);
+    assert.equal(sent.to, 'member@mail.example');
+    assert.equal(decode(header(sent.data, 'Subject')), '[카페 지도] 카페 지도 알림 2개');
+    assert.equal(
+      header(sent.data, 'List-Unsubscribe'),
+      `<https://moida.example/api/p/email/notify-off/${token}>`,
+    );
+    assert.equal(header(sent.data, 'List-Unsubscribe-Post'), 'List-Unsubscribe=One-Click');
+    const html = part(sent.data, 'html');
+    assert.match(html, />카페 지도</, '머리 이름은 앱 이름');
+    assert.match(html, /<strong>성수점<\/strong> 3시 예약이 잡혔어요/);
+    assert.match(html, /예약 확인/);
+    assert.match(html, /store\?mail=notify-off&amp;token=n{43}/);
+    const text = part(sent.data, 'plain');
+    assert.match(text, /카페 지도의 알림 메일 받기를 켜서 보내는 메일이에요/);
+    assert.match(
+      text,
+      /알림 메일 그만 받기: https:\/\/moida\.example\/store\?mail=notify-off&token=n{43}/,
+    );
+    assert.doesNotMatch(text, /\(광고\)/, '알림은 광고가 아니다 (광고는 소식 메일로)');
+  });
+
+  test('알림이 하나면 그 제목이 메일 제목이다', () => {
+    const data = mail
+      .notify('member@mail.example', token, '카페 지도', [
+        { subject: '예약 확인', body: '3시예요' },
+      ])
+      .render('카페 지도', new Date(0));
+    assert.equal(decode(header(data, 'Subject')), '[카페 지도] 예약 확인');
   });
 });
 
@@ -357,6 +445,12 @@ describe('메일 사용량 한도 (MailLimits, 2026-11-27)', () => {
     assert.equal(limits.room('code', 10, 995), 5);
     assert.equal(limits.room('news', 10, 800), 0);
     assert.equal(new MailLimits(100, 0).room('code', 10, 99999), 90);
+  });
+
+  test('회원 알림은 여러 명에게 가는 메일처럼 상한의 80%까지만 (인증코드 몫을 남긴다)', () => {
+    const limits = new MailLimits(100, 0);
+    assert.equal(limits.room('notify', 79, 79), 1);
+    assert.equal(limits.room('notify', 80, 80), 0);
   });
 
   test('설정 칸의 글: 비었거나 틀리면 기본값, 음수는 0', () => {

@@ -8,6 +8,8 @@ import { MailTemplate } from './mail-template';
 import { DraftNews, DropNews, GetNews, SendApprovedNews, SyncAccountNews } from './news';
 import { NoticeMail } from './notice-mail';
 import { NoticeSentHandler } from './notice-sent.handler';
+import { Notify, NotifyOff, NotifySwitch, SyncMemberNotify } from './notify';
+import { ClaimNotify, ReportNotify } from './notify-delivery';
 import { CancelSend, Overview, PostPublished, RemoveSubscriber, StartSend } from './sends';
 import { SmtpGateway } from './smtp.gateway';
 import { Confirm, Subscribe, Unsubscribe } from './subscriptions';
@@ -19,6 +21,7 @@ import { MailGate, MailLimits, TakeMail } from './usage';
 //   관리자 알림: 코어의 알림이 푸시로 보내기로 정한 것(platform.notice.sent)을 한 통씩
 //   자동화 결과: "메일로 받기"를 켠 레시피의 회차 답 · 실패(task.chat.said의 mail)를 관리자에게 (2026-11-27)
 //   가입자 소식 메일: 가입 때 동의한 계정에게, 대표가 쓰고 관리자가 승인한 메일 (news.ts, 2026-11-27)
+//   회원 알림 메일: 앱 함수가 회원 한 사람에게 (notify.ts, 2026-11-29). 관리자가 켠 앱 · 받기를 켠 회원 · 하루 5개 · 10분 묶음
 //   앱 소식 구독: 방문자가 스토어 첫 화면(store.after)에서 신청 → 확인 메일 → 확인. 글이 공개되면 소식이 생기고
 //     관리자가 콘솔(일 › 메일 구독)에서 보내기를 누르면 일꾼(deliver, 30초마다)이 하루 상한 안에서 보낸다
 //   확인 메일: 코어의 가입 · 비밀번호 다시 정하기 인증코드 (provideMail, 0.14)
@@ -70,6 +73,13 @@ export default class EmailPlugin extends BasePlugin {
     moida.onEvent('task.approval.granted', new SendApprovedNews());
     for (const closed of ['rejected', 'revision_requested', 'cancelled'])
       moida.onEvent(`task.approval.${closed}`, new DropNews());
+    // 회원 한 사람 알림 메일 (2026-11-29, 원칙 7의 예외): 앱 함수의 notify → 관리자가 켠 앱 · 받기를 켠 회원만 → 10분 묶어 한 통
+    moida.onEvent('community.member.notify', new SyncMemberNotify());
+    moida.addOperation(new Notify());
+    moida.addOperation(new NotifySwitch());
+    moida.addOperation(new NotifyOff());
+    moida.addOperation(new ClaimNotify(limits));
+    moida.addOperation(new ReportNotify());
     moida.addAction('test', new TestAction(smtp, mail, gate));
     // 코어의 확인 메일 (가입 · 비밀번호 다시 정하기의 인증코드): 보낼 수 있을 때만 길을 연다
     if (smtp && mail) moida.provideMail(new CodeMailer(smtp, mail.from, gate, template));

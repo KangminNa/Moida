@@ -187,6 +187,7 @@ export interface MemberRow {
   privacy_version: number | null;
   left_at: Date | null;
   account_id: string | null;
+  notify_mail_at: Date | null;
 }
 export type MemberNew = Partial<MemberRow> & Pick<MemberRow, 'id' | 'app_id' | 'nickname' | 'nickname_key' | 'age_confirmed_at'>;
 

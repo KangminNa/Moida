@@ -68,6 +68,21 @@ describe('지도 찾기 (/api/p/map)', () => {
     assert.equal(typeof body.today, 'number');
   });
 
+  test('앱 하나의 사용량(앱 관리 › 모듈 탭)은 관리자만: 방문자 403, 관리자는 오늘 찾기 · 하루 한도 줄', async () => {
+    assert.equal((await settings({ searchProvider: 'kakao', appDailyLimit: '7' })).status, 200);
+    const path = '/api/p/map/apps/00000000-0000-7000-8000-000000000001/usage';
+    const visitor = await api.get(path);
+    assert.equal(visitor.status === 401 || visitor.status === 403, true, visitor.text);
+    const usage = await api.request('GET', path, owner);
+    assert.equal(usage.status, 200, usage.text);
+    assert.deepEqual(usage.json(), {
+      lines: [
+        { label: '오늘 찾기', value: 0 },
+        { label: '하루 한도', value: 7 },
+      ],
+    });
+  });
+
   test('일꾼 도구 map_geocode: 일을 쥔 에이전트만 부르고, write 기기는 거절된다', async () => {
     assert.equal((await settings({ searchProvider: 'none' })).status, 200);
     const device = await api.writeDevice(owner, `지도 기기 ${randomUUID().slice(0, 6)}`);

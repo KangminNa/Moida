@@ -19,6 +19,7 @@ import {
   NextClickView,
 } from './click-views';
 import { clickDone, pageUrlOf, siteOfJob } from './job';
+import { OriginRule } from './origin-rule';
 import { clicks, shots, sites } from './schema';
 import { addShot, confirmOf, decodeImage, imageOf, shotsOf } from './shots';
 import { CLICK_STATUS, type ClickRow, type ClickStatus } from './tables';
@@ -100,7 +101,7 @@ export class HoldClick extends Command<HoldInput> {
   async run(work: Work, actor: Actor, input: HoldInput): Promise<HeldView> {
     const site = await siteOfJob(work, actor, input.taskId);
     const space = actor.requireSpace();
-    if (!site.origins.includes(new URL(input.pageUrl).origin))
+    if (!OriginRule.allows(site.origins, input.pageUrl))
       throw new RuleViolation('허용 출처 밖의 페이지라 붙잡지 않아요');
     const image = decodeImage(input.image);
     // 결재를 올리지 못하고 끝난 앞 실행의 클릭이 남아 있으면 닫는다 (작업 하나에 열린 클릭은 하나)

@@ -136,6 +136,10 @@ export class QaSite {
         this.member = null;
         return QaSite.send(res, 204, null);
       }
+      if (head === 'map' && method === 'POST') {
+        const b = (body ?? {}) as Record<string, unknown>;
+        return QaSite.send(res, 200, { pinned: this.outside.pins(b.name, b.places) });
+      }
       if (head === 'stub' && method === 'POST') {
         const b = (body ?? {}) as Record<string, unknown>;
         this.outside.screen(b.kind, b.name);

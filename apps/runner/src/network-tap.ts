@@ -1,6 +1,7 @@
 import { type ApiCall, ApiShape } from './api-shape';
 import type { BrowserPages } from './browser-page';
 import { DevToolsSession } from './browser-tabs';
+import { OriginRule } from './origin-rule';
 
 type Pending = {
   method: string;
@@ -86,7 +87,7 @@ export class NetworkTap {
       const request = (p.request ?? {}) as { url?: string; method?: string; postData?: string };
       if (!request.url || !URL.canParse(request.url)) return;
       const url = new URL(request.url);
-      if (!this.origins.includes(url.origin)) return this.noteOutside(url);
+      if (!OriginRule.allows(this.origins, url.origin)) return this.noteOutside(url);
       if (!NetworkTap.TYPES.has(String(p.type))) return;
       const headers = ((p.request as { headers?: Record<string, string> }).headers ?? {}) as Record<
         string,

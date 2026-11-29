@@ -54,6 +54,7 @@ const sample = (name: string) => ({
     repoId: { label: '저장소 ID', type: 'text', required: true, public: true },
     token: { label: '토큰', type: 'secret', required: true },
     mode: { label: '모드', type: 'select', options: ['a', 'b'], default: 'a' },
+    footer: { label: '바닥글', type: 'textarea' },
   },
   web: { 'post.after': 'web/Box.tsx' },
 });
@@ -65,6 +66,9 @@ describe('PluginManifest', () => {
     assert.deepEqual([...m.webSlots.keys()], ['post.after']);
     assert.equal(m.setting('token')?.isSecret, true);
     assert.equal(m.setting('mode')?.problemWith('c'), '모드: a, b 중 하나로 넣어 주세요');
+    // 여러 줄은 textarea만 (2026-11-29). text는 한 줄
+    assert.equal(m.setting('footer')?.problemWith('a\nb'), null);
+    assert.equal(m.setting('repoId')?.problemWith('a\nb'), '저장소 ID: 한 줄로 넣어 주세요');
   });
 
   test('패키지가 남길 수 있는 이벤트: 자기 이름은 늘, task.task.requested는 task:request를 허락받았을 때만', () => {

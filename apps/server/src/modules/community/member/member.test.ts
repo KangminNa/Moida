@@ -9,6 +9,7 @@ import { Nickname } from './nickname.policy';
 
 // 회원 규칙 (스토어 3-1, 메일 인증 가입 2026-11-26): 비밀번호 · 닉네임, 가입 · 닉네임 바꾸기 간격 · 차단 · 비밀번호 바꾸기, 쓰기 확인 값.
 
+const SPACE = '00000000-0000-7000-8000-000000000001';
 const NOW = new Date('2026-11-19T00:00:00Z');
 const DAY = 86_400_000;
 const box = SecretBox.fromEnv({ MOIDA_SECRET_KEY: SecretBox.newKey() });
@@ -30,6 +31,7 @@ function row(more: Partial<MemberRow> = {}): MemberRow {
     terms_version: 1,
     privacy_version: 1,
     left_at: null,
+    notify_mail_at: null,
     ...more,
   };
 }
@@ -99,10 +101,10 @@ describe('Member', () => {
 
   test('앱에서 나가면 계정 연결과 닉네임을 지우고, 두 번은 409', () => {
     const member = Member.restore(row());
-    member.leave(NOW);
+    member.leave(NOW, SPACE);
     assert.equal(member.accountId, null);
     assert.equal(member.nickname, Member.LEFT_NAME);
-    assert.throws(() => member.leave(NOW), /이미 나간/);
+    assert.throws(() => member.leave(NOW, SPACE), /이미 나간/);
   });
 
   test('차단 중이면 403 (날짜와 함께), 지나면 된다', () => {

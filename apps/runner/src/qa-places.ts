@@ -1,7 +1,7 @@
 // 앱 QA의 장소 부품 (2026-11-29): 진짜 moida.js의 <moida-place-list> · <moida-map>(웹 _blog/moida-ui-places.ts)과 같은 이름 ·
 // 클래스 · 알림(moida:ready · moida:select)으로 그린다. 목록은 진짜처럼 src(같은 묶음의 JSON)나 table(앱 데이터 표)에서 읽고,
-// 분류 칩 · 글자 거르기 · 고르기(is-on)까지 같다. 지도는 그리지 않는다: QA의 moida.map(테스트용 빈 답, 부른 것을 남긴다)을 불러
-// "배포 뒤 확인할 것"의 지도 표시가 된다. QA_LIBRARY의 함수 안에 이어 붙어 그 안의 from · window.moida를 쓴다
+// 분류 칩 · 글자 거르기 · 고르기(is-on)까지 같다. 지도는 그리지 않는다: QA의 moida.map(핀만 단추로 두는 테스트용 답, 부른 것을 남긴다)을
+// 불러 "배포 뒤 확인할 것"의 지도 표시가 된다. 위치를 찾지 못한 장소의 안내("n곳은 위치를 찾지 못해 …")도 진짜와 같다. QA_LIBRARY의 함수 안에 이어 붙어 그 안의 from · window.moida를 쓴다
 export const QA_PLACES = String.raw`
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
@@ -106,9 +106,14 @@ export const QA_PLACES = String.raw`
       for (const li of this.list.children) li.classList.toggle('is-on', Number(li.dataset.i) === i);
       emit(this, 'select', { index: i, place: this.shown[i] });
     }
-    apply() {
+    pinNote(pinned) {
+      const missing = this.shown.length - pinned;
+      this.note.textContent = missing > 0 ? missing + '곳은 위치를 찾지 못해 목록에만 있어요' : '';
+    }
+    async apply() {
       this.shown = this.all.filter((p) => this.matches(p));
       this.drawList();
+      if (this.map) this.pinNote(await this.map.update(this.shown));
     }
     async start() {
       try {
@@ -118,9 +123,11 @@ export const QA_PLACES = String.raw`
         return;
       }
       this.drawChips();
-      this.apply();
-      const map = await window.moida.map.create(this.mapBox, { places: this.shown, onSelect: (i) => this.mark(i) });
-      emit(this, 'ready', { places: this.all, pinned: map.pinned().length });
+      this.shown = this.all.filter((p) => this.matches(p));
+      this.drawList();
+      this.map = await window.moida.map.create(this.mapBox, { places: this.shown, onSelect: (i) => this.mark(i) });
+      this.pinNote(this.map.pinned().length);
+      emit(this, 'ready', { places: this.all, pinned: this.map.pinned().length });
     }
   });
   define('moida-map', () => class extends HTMLElement {
@@ -130,7 +137,7 @@ export const QA_PLACES = String.raw`
       const box = el('div', 'moida-map');
       this.replaceChildren(box, el('p', 'moida-note'));
       listOf(this)
-        .then((places) => window.moida.map.create(box, { places }))
+        .then((places) => window.moida.map.create(box, { places, onSelect: (index, place) => emit(this, 'select', { index, place }) }))
         .then((map) => emit(this, 'ready', { pinned: map.pinned().length }))
         .catch(() => box.remove());
     }

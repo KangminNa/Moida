@@ -81,6 +81,7 @@ export class SpaceService extends BaseService {
       space.edit(req.changes);
       space.describe(req.description, req.siteUrl);
       space.introduce(req);
+      space.linkSource(req.sourceUrl);
     });
     this.gate.stale();
     return space;

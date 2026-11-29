@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { after, before, describe, test } from 'node:test';
 import { MapLookup } from './map-lookup';
 import { type MapSearchBases, MapSearchGateway } from './map-search.gateway';
-import { GeocodeCheck, MapUsage, SearchPlaces } from './operations';
+import { AppMapUsage, GeocodeCheck, MapUsage, SearchPlaces } from './operations';
 
 // 지도 찾기 (docs/지도.md MP-2): 회사 응답을 테스트용 웹 서버(127.0.0.1)로 흉내 내고, 서버 키가 머리글 · 주소로만 가는지,
 // 회사마다 다른 응답이 같은 모양이 되는지, 곳마다 · 하루 상한과 10분 기억을 본다
@@ -169,12 +169,18 @@ describe('MapLookup', () => {
       return 'ok';
     };
     const now = Date.now();
-    assert.equal(await lookup.answer('203.0.113.1', 'k:a', ask, now), 'ok');
-    assert.equal(await lookup.answer('203.0.113.1', 'k:a', ask, now + 1000), 'ok');
+    assert.equal(await lookup.answer({ place: '203.0.113.1', appId: null }, 'k:a', ask, now), 'ok');
+    assert.equal(
+      await lookup.answer({ place: '203.0.113.1', appId: null }, 'k:a', ask, now + 1000),
+      'ok',
+    );
     assert.equal(asked, 1, '10분 안의 같은 질문은 회사에 다시 묻지 않는다');
-    await assert.rejects(lookup.answer('203.0.113.1', 'k:b', ask, now + 2000), /한도/);
     await assert.rejects(
-      new MapLookup(null, 'none', 10).answer('203.0.113.1', 'k:c', ask),
+      lookup.answer({ place: '203.0.113.1', appId: null }, 'k:b', ask, now + 2000),
+      /한도/,
+    );
+    await assert.rejects(
+      new MapLookup(null, 'none', 10).answer({ place: '203.0.113.1', appId: null }, 'k:c', ask),
       /켜지 않았어요/,
     );
   });
@@ -183,17 +189,76 @@ describe('MapLookup', () => {
     const lookup = new MapLookup(new MapSearchGateway('kakao', KEYS, bases), 'kakao', 1_000_000);
     const now = Date.now();
     for (let i = 0; i < MapLookup.PER_MINUTE; i++)
-      await lookup.answer('198.51.100.9', `minute:${i}`, async () => 'x', now);
+      await lookup.answer(
+        { place: '198.51.100.9', appId: null },
+        `minute:${i}`,
+        async () => 'x',
+        now,
+      );
     await assert.rejects(
-      lookup.answer('198.51.100.9', 'minute:new', async () => 'x', now),
+      lookup.answer({ place: '198.51.100.9', appId: null }, 'minute:new', async () => 'x', now),
       /너무 많이/,
     );
     assert.equal(
-      await lookup.answer('198.51.100.9', 'minute:0', async () => 'y', now),
+      await lookup.answer({ place: '198.51.100.9', appId: null }, 'minute:0', async () => 'y', now),
       'x',
       '이미 찾은 주소는 한도를 다 써도 기억한 답',
     );
-    assert.equal(await lookup.answer('198.51.100.10', 'minute:new', async () => 'x', now), 'x');
+    assert.equal(
+      await lookup.answer(
+        { place: '198.51.100.10', appId: null },
+        'minute:new',
+        async () => 'x',
+        now,
+      ),
+      'x',
+    );
+  });
+});
+
+describe('MapLookup 앱별 하루 상한 (2026-11-29)', () => {
+  test('앱마다 하루 상한을 따로 세고, 넘으면 그 앱만 429, 앱 없는 부름은 세지 않는다', async () => {
+    const lookup = new MapLookup(new MapSearchGateway('kakao', KEYS, bases), 'kakao', 1_000_000, 2);
+    const now = Date.now();
+    const appA = { place: '192.0.2.71', appId: 'app-limit-a' };
+    const appB = { place: '192.0.2.72', appId: 'app-limit-b' };
+    await lookup.answer(appA, 'app:1', async () => 'x', now);
+    await lookup.answer(appA, 'app:2', async () => 'x', now);
+    await assert.rejects(
+      lookup.answer(appA, 'app:3', async () => 'x', now),
+      /이 앱의 오늘 지도 찾기 한도\(2번\)/,
+    );
+    assert.equal(
+      await lookup.answer(appA, 'app:1', async () => 'y', now),
+      'x',
+      '기억한 답은 한도를 넘어도 준다',
+    );
+    assert.equal(
+      await lookup.answer(appB, 'app:3', async () => 'x', now),
+      'x',
+      '다른 앱은 따로 센다',
+    );
+    assert.equal(
+      await lookup.answer({ place: '192.0.2.73', appId: null }, 'app:4', async () => 'x', now),
+      'x',
+      '콘솔 · 일꾼처럼 앱이 없는 부름은 앱 상한을 세지 않는다',
+    );
+    assert.equal(MapLookup.spentByApp('app-limit-a', now), 2);
+    assert.equal(MapLookup.spentByApp('app-limit-b', now), 1);
+    assert.equal(MapLookup.spentByApp('app-limit-a', now + 86_400_000), 0, '다음 날은 0부터');
+  });
+
+  test('앱 사용량 동작: 관리자만, 오늘 찾기 · 하루 한도 줄', async () => {
+    const usage = new AppMapUsage(2);
+    assert.equal(usage.allow, 'owner');
+    const actor = { requireSpace: () => 'space' } as never;
+    const view = await usage.run(undefined as never, actor, usage.input({ app: 'app-limit-a' }));
+    assert.deepEqual(view.toJSON(), {
+      lines: [
+        { label: '오늘 찾기', value: MapLookup.spentByApp('app-limit-a') },
+        { label: '하루 한도', value: 2 },
+      ],
+    });
   });
 });
 
@@ -204,7 +269,11 @@ describe('GeocodeCheck (일꾼 도구 map_geocode)', () => {
     assert.equal(check.allow, 'agent_out', '주소가 바깥 회사로 나가니 에이전트만');
     const input = check.input({ addresses: [' 세종대로 110 ', '세종대로 110'] });
     assert.deepEqual(input, { addresses: ['세종대로 110'] });
-    const view = await check.run({ place: '192.0.2.40' } as never, undefined as never, input);
+    const view = await check.run(
+      { place: '192.0.2.40', appId: null } as never,
+      undefined as never,
+      input,
+    );
     const json = view.toJSON();
     assert.deepEqual(json.results, [
       {

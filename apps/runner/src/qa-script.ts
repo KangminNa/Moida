@@ -97,7 +97,10 @@ async function drainEvents() {
     for (const e of got.events) await invoke(e.fn, 'event', null, { kind: 'event', table: e.table, op: e.op, id: e.id });
   }
 }
-const isCss = (s) => /^[.#\[]|^[a-z][a-z0-9-]*([.#\[:\s>]|$)/i.test(s) && !/\s{2}|[가-힣]/.test(s);
+// 속성 선택자(예: [aria-label='지도 핀: 카페'])는 값에 한글이 있어도 css로 본다
+const isCss = (s) =>
+  /^([a-z][a-z0-9-]*)?(\.[\w-]+)*\[[^\]]+\]$/i.test(s.trim()) ||
+  (/^[.#\[]|^[a-z][a-z0-9-]*([.#\[:\s>]|$)/i.test(s) && !/\s{2}|[가-힣]/.test(s));
 async function step(page, s, since) {
   const timeout = 5000;
   if (s.kind === 'click') {

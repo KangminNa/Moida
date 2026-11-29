@@ -17,6 +17,8 @@ export type MailParts = {
   markdown?: string;
   /** 크게 보일 인증코드 */
   code?: string;
+  /** 본문 아래 인용처럼 보일 글자 (새 글 소식의 요약). 마크다운으로 읽지 않는다 */
+  lead?: string;
   buttons?: readonly MailButton[];
   /** 본문 아래 작은 안내 (글자) */
   notes?: readonly string[];
@@ -30,6 +32,9 @@ export class MailTemplate {
   private static readonly FONT =
     "Pretendard,-apple-system,BlinkMacSystemFont,'Apple SD Gothic Neo','Malgun Gothic','Segoe UI',sans-serif";
   private static readonly PAGE = '#f3f4f6';
+  /** 바닥글 한도 (줄 · 글자) */
+  private static readonly FOOTER_LINES = 5;
+  private static readonly FOOTER_MAX = 300;
   static readonly DEFAULT = new MailTemplate(MailTemplate.NAME, MailTemplate.ACCENT, '');
 
   constructor(
@@ -37,7 +42,7 @@ export class MailTemplate {
     readonly name: string,
     /** 강조색 (#rrggbb) */
     readonly color: string,
-    /** 바닥글 (글자 한 줄, 비면 없음) */
+    /** 바닥글 (글자, 여러 줄이면 줄마다. 비면 없음) */
     readonly footer: string,
   ) {}
 
@@ -45,7 +50,7 @@ export class MailTemplate {
   static of(settings: { get(key: string): string | undefined }): MailTemplate {
     const name = MailTemplate.oneLine(settings.get('templateName') ?? '').slice(0, 60);
     const color = (settings.get('templateColor') ?? '').trim().toLowerCase();
-    const footer = MailTemplate.oneLine(settings.get('templateFooter') ?? '').slice(0, 300);
+    const footer = MailTemplate.lines(settings.get('templateFooter') ?? '');
     return new MailTemplate(
       name || MailTemplate.NAME,
       /^#[0-9a-f]{6}$/.test(color) ? color : MailTemplate.ACCENT,
@@ -65,6 +70,7 @@ export class MailTemplate {
     if (parts.title) blocks.push(parts.title);
     if (parts.code) blocks.push(parts.code);
     if (parts.markdown) blocks.push(MailMarkdown.text(parts.markdown));
+    if (parts.lead) blocks.push(parts.lead);
     const buttons = MailTemplate.buttons(parts);
     if (buttons.length > 0) blocks.push(buttons.map((b) => `${b.label}: ${b.url}`).join('\n'));
     if (parts.notes?.length) blocks.push(parts.notes.join('\n'));
@@ -91,6 +97,10 @@ export class MailTemplate {
         `<div style="margin:0 0 20px;padding:18px 0;background:${MailMarkdown.SOFT};border-radius:10px;text-align:center;font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:32px;font-weight:700;letter-spacing:8px;color:${ink}">${e(parts.code)}</div>`,
       );
     if (parts.markdown) body.push(MailMarkdown.html(parts.markdown, this.color));
+    if (parts.lead)
+      body.push(
+        `<p style="margin:0 0 20px;padding:2px 0 2px 14px;border-left:3px solid ${this.color};font-size:15px;line-height:1.7;color:${muted}">${e(parts.lead)}</p>`,
+      );
     const buttons = MailTemplate.buttons(parts);
     if (buttons.length > 0)
       body.push(
@@ -107,7 +117,7 @@ export class MailTemplate {
         `<p style="margin:16px 0 0;font-size:13px;line-height:1.6;color:${muted}">${parts.notes.map((n) => e(n)).join('<br>')}</p>`,
       );
     const bottom = [
-      ...(this.footer ? [e(this.footer)] : []),
+      ...(this.footer ? [this.footer.split('\n').map(e).join('<br>')] : []),
       ...(parts.legal ?? []).map((l) => {
         const url = l.url ? MailMarkdown.safeUrl(l.url) : null;
         return url
@@ -115,7 +125,7 @@ export class MailTemplate {
           : e(l.text);
       }),
     ];
-    const preheader = MailMarkdown.text(parts.markdown ?? parts.title ?? '')
+    const preheader = (parts.lead || MailMarkdown.text(parts.markdown ?? parts.title ?? ''))
       .replace(/\s+/g, ' ')
       .slice(0, 110);
     return [
@@ -144,6 +154,17 @@ export class MailTemplate {
       const url = MailMarkdown.safeUrl(b.url);
       return url ? [{ label: b.label, url }] : [];
     });
+  }
+
+  /** 바닥글: 줄은 살리고(5줄 · 300자까지) 줄마다 제어 문자를 공백으로, 빈 줄은 뺀다 */
+  private static lines(value: string): string {
+    return value
+      .split(/\r?\n/)
+      .map((l) => MailTemplate.oneLine(l))
+      .filter((l) => l.length > 0)
+      .slice(0, MailTemplate.FOOTER_LINES)
+      .join('\n')
+      .slice(0, MailTemplate.FOOTER_MAX);
   }
 
   private static oneLine(value: string): string {

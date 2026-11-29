@@ -144,6 +144,7 @@ export class AccountMailService extends BaseService {
     account.setNews(req.newsMail, now);
     const member = Member.enter(place.appId, account.id, req.nickname, now, now);
     member.agree(req.agreement.appTermsVersion, req.agreement.appPrivacyVersion);
+    if (req.notifyMail) member.setNotify(true, now, place.spaceId);
     this.joins.fail(at);
     await this.transaction(async (tx) => {
       await new AccountRepository(tx).save(account);

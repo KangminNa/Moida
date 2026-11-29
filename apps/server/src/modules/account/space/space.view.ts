@@ -38,6 +38,8 @@ export class SpaceView {
   /** 스토어 첫 화면의 "한눈에": 하는 일을 한 줄에 하나씩 ("제목: 설명", 2026-11-26) */
   static readonly HIGHLIGHTS = 'store.highlights';
   static readonly NAMING = 'store.naming';
+  /** 소스 코드 주소 (2026-11-29): 첫 화면 소개의 GitHub 링크 · 직접 돌려 보기 칸. 비우면 그 링크들을 숨긴다 */
+  static readonly SOURCE_URL = 'site.source';
 
   constructor(
     private readonly row: Readonly<LoadedSpace> | null,
@@ -74,6 +76,10 @@ export class SpaceView {
     return this.text(SpaceView.SITE_URL);
   }
 
+  get sourceUrl(): string | null {
+    return this.text(SpaceView.SOURCE_URL);
+  }
+
   /**
    * ChatGPT·Claude 앱(웹·데스크톱 채팅)의 연결을 받는가. 기본은 꺼짐.
    * 이 앱들은 로그인 열쇠를 chatgpt.com·claude.ai로 돌려받아서, 남이 시작한 연결을 승인하면 그 사람 계정이 붙는다.
@@ -98,6 +104,7 @@ export class SpaceView {
       highlights: this.highlights,
       naming: this.naming,
       siteUrl: this.siteUrl,
+      sourceUrl: this.sourceUrl,
       installed: this.installed,
       version: this.row?.version ?? 0,
       hostedApps: this.hostedApps,
