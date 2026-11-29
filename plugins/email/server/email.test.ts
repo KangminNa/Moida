@@ -3,8 +3,10 @@ import { connect, createServer, type Server } from 'node:net';
 import { after, before, describe, test } from 'node:test';
 import { DomainEvent, RuleViolation } from '../../../apps/server/src/plugin-api';
 import { ChatSaidHandler } from './chat-said.handler';
+import { CodeMailer } from './code-mailer';
 import { FakeSmtp } from './fake-smtp';
 import { MailMessage } from './mail-message';
+import { MailTemplate } from './mail-template';
 import { NoticeMail } from './notice-mail';
 import { NoticeSentHandler } from './notice-sent.handler';
 import { SmtpGateway } from './smtp.gateway';
@@ -42,9 +44,21 @@ function decode(value: string): string {
     .map((w) => Buffer.from(w.replace(/^=\?UTF-8\?B\?|\?=$/g, ''), 'base64').toString())
     .join('');
 }
+/** 본문 part 하나 (multipart면 그 종류의 part, 아니면 통째로) */
+function part(data: string, type: 'plain' | 'html'): string {
+  const cut = data.indexOf('\r\n\r\n');
+  const head = data.slice(0, cut);
+  const rest = data.slice(cut + 4);
+  const boundary = /boundary="([^"]+)"/.exec(head)?.[1];
+  const base64 = (v: string) => Buffer.from(v.replace(/\r\n/g, ''), 'base64').toString();
+  if (!boundary) return type === 'plain' ? base64(rest) : '';
+  const section = rest
+    .split(`--${boundary}`)
+    .find((p) => p.includes(`Content-Type: text/${type}; charset=UTF-8`));
+  return section ? base64(section.slice(section.indexOf('\r\n\r\n') + 4)) : '';
+}
 function body(data: string): string {
-  const [, rest = ''] = data.split('\r\n\r\n');
-  return Buffer.from(rest.replace(/\r\n/g, ''), 'base64').toString();
+  return part(data, 'plain');
 }
 
 before(async () => {
@@ -78,6 +92,85 @@ describe('MailMessage', () => {
     );
     assert.equal(header(data, 'Bcc'), '');
     assert.equal(decode(header(data, 'Subject')), '제목 Bcc: x@y.example');
+  });
+});
+
+describe('메일 모양 (템플릿 · HTML, 2026-11-29)', () => {
+  const template = new MailTemplate('카페 지도', '#0a7d55', '모이다 · 서울');
+  const styled = new NoticeMail(
+    USER,
+    'admin@mail.example',
+    'https://moida.example',
+    true,
+    template,
+  );
+
+  test('HTML이 있으면 multipart/alternative: 글자 part와 HTML part, 경계는 메일마다 다르다', () => {
+    const first = styled.test().render('Moida', new Date(0));
+    const second = styled.test().render('Moida', new Date(0));
+    const type = header(first, 'Content-Type');
+    assert.match(type, /^multipart\/alternative; boundary="moida-[0-9a-f]{24}"$/);
+    assert.notEqual(type, header(second, 'Content-Type'));
+    assert.match(part(first, 'plain'), /이 메일이 보이면/);
+    const html = part(first, 'html');
+    assert.match(html, /^<!doctype html>/);
+    assert.match(html, />카페 지도</, '머리 이름');
+    assert.match(html, /#0a7d55/, '강조색');
+    assert.match(html, /모이다 · 서울/, '바닥글');
+    assert.doesNotMatch(html, /<script/i);
+  });
+
+  test('소식 메일: 마크다운은 서식으로, 광고 표시 · 보낸 곳 · 수신 거부는 두 part와 머리글에 늘 붙는다', () => {
+    const data = styled
+      .news('a@b.example', 'tok123', '이번 주', '## 새 카페\n\n**성수** 세 곳\n\n- 하나\n- 둘')
+      .render('Moida', new Date(0));
+    assert.equal(decode(header(data, 'Subject')), '(광고) 이번 주');
+    assert.equal(
+      header(data, 'List-Unsubscribe'),
+      '<https://moida.example/api/p/email/unsubscribe/tok123>',
+    );
+    const html = part(data, 'html');
+    assert.match(html, /<h2[^>]*>새 카페<\/h2>/);
+    assert.match(html, /<strong>성수<\/strong> 세 곳/);
+    assert.match(html, /<li[^>]*>하나<\/li><li[^>]*>둘<\/li>/);
+    assert.match(html, /store\?mail=unsubscribe&amp;token=tok123/);
+    assert.match(html, /보낸 곳: https:\/\/moida\.example/);
+    const text = part(data, 'plain');
+    assert.doesNotMatch(text, /\*\*|##/, '글자 part에는 마크다운 기호가 없다');
+    assert.match(text, /• 하나/);
+    assert.match(text, /수신 거부: https:\/\/moida\.example\/store\?mail=unsubscribe&token=tok123/);
+  });
+
+  test('본문 싣기를 꺼 두면 알림 본문은 HTML에도 없다', () => {
+    const off = new NoticeMail(USER, USER, 'https://moida.example', false, template);
+    const data = off.notice('제목', '비공개 내용', '/admin').render('Moida', new Date(0));
+    assert.doesNotMatch(part(data, 'html'), /비공개 내용/);
+    assert.doesNotMatch(part(data, 'plain'), /비공개 내용/);
+  });
+
+  test('인증코드는 크게, 머리 이름은 제목의 앱', () => {
+    const mailer = new CodeMailer(gateway(), USER, open, template);
+    const message = mailer.message(
+      'who@mail.example',
+      '[성수 지도] 가입 인증코드 123456',
+      '성수 지도 가입 인증코드: 123456\n\n10분 안에 가입 화면에 넣어 주세요.',
+    );
+    const data = message.render('Moida', new Date(0));
+    const html = part(data, 'html');
+    assert.match(html, /font-size:32px[^>]*>123456</);
+    assert.match(html, />성수 지도</);
+    assert.match(html, /10분 안에/);
+    assert.match(part(data, 'plain'), /123456/);
+  });
+
+  test('설정의 템플릿: 틀린 색은 기본색, 빈 이름은 Moida, 줄바꿈은 한 줄로', () => {
+    const t = MailTemplate.of(
+      settings({ templateColor: 'red', templateName: '  ', templateFooter: 'a\r\nBcc: x' }),
+    );
+    assert.equal(t.color, MailTemplate.ACCENT);
+    assert.equal(t.name, 'Moida');
+    assert.equal(t.footer, 'a Bcc: x');
+    assert.equal(MailTemplate.of(settings({ templateColor: '#AABBCC' })).color, '#aabbcc');
   });
 });
 

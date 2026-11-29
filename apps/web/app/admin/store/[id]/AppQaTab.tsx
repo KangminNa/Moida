@@ -90,11 +90,21 @@ export function AppQaTab({ app }: { app: AdminApp }) {
                 <small>
                   {WHO[f.who]} · {f.data || '쓰기 확인 없음'}
                   {f.detail && ` · ${f.detail}`}
+                  {f.stubbed && f.stubbed.length > 0 && ` · 테스트용 응답: ${f.stubbed.join(', ')}`}
                 </small>
               </div>
               <span className={f.result === 'failed' ? 'pill strong' : 'pill'}>
                 {RESULTS[f.result]}
               </span>
+            </li>
+          ))}
+        </ul>
+      )}
+      {qa.afterDeploy && qa.afterDeploy.length > 0 && (
+        <ul className="list" aria-label="배포 뒤 확인할 것">
+          {qa.afterDeploy.map((item) => (
+            <li key={item} className="list-cell">
+              <small>배포 뒤 확인할 것 · {item}</small>
             </li>
           ))}
         </ul>

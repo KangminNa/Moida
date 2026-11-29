@@ -162,6 +162,8 @@ export class NewsDetailView {
   constructor(
     private readonly row: Readonly<SendRow>,
     private readonly people: number,
+    /** 실제로 나갈 모양 (템플릿에 담은 HTML 문서) */
+    private readonly html: string,
   ) {}
 
   toJSON() {
@@ -176,7 +178,21 @@ export class NewsDetailView {
       sent: r.sent,
       failed: r.failed,
       createdAt: r.created_at.toISOString(),
+      /** 받는 사람이 볼 메일 (HTML 문서, 화면은 스크립트 없는 틀에 넣는다) */
+      html: this.html,
     };
+  }
+}
+
+/** 메일 템플릿 미리 보기 (2026-11-29): 지금 템플릿에 담은 소식 한 통의 HTML · 글자 */
+export class MailPreviewView {
+  constructor(
+    private readonly html: string,
+    private readonly text: string,
+  ) {}
+
+  toJSON() {
+    return { html: this.html, text: this.text };
   }
 }
 

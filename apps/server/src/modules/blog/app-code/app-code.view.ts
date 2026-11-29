@@ -37,6 +37,8 @@ interface AppQaFeature {
   /** passed · denied_ok(거절을 기대했고 거절됨) · failed · untested */
   readonly result: 'passed' | 'denied_ok' | 'failed' | 'untested';
   readonly detail: string;
+  /** 테스트용 응답으로 대신한 바깥 연동 ("outbound api.x.com" · "모듈 email.subscribe" · "지도", 2026-11-29. 옛 결과에는 없다) */
+  readonly stubbed?: readonly string[];
 }
 
 /** 앱 QA 결과: 버전마다 하나 (러너가 보낸 그대로) */
@@ -44,6 +46,8 @@ interface AppQaReport {
   readonly status: 'passed' | 'partial' | 'failed';
   readonly summary: string;
   readonly features: readonly AppQaFeature[];
+  /** 배포 뒤 확인할 것: 테스트용 응답 · 값으로 대신해 QA가 알 수 없는 것 (2026-11-29. 옛 결과에는 없다) */
+  readonly afterDeploy?: readonly string[];
   readonly files: {
     readonly summary: string;
     readonly added: readonly string[];

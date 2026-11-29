@@ -8,6 +8,8 @@ import {
   RuleViolation,
   type Work,
 } from '../../../apps/server/src/plugin-api';
+import type { MailTemplate } from './mail-template';
+import { NoticeMail } from './notice-mail';
 import { sends, subscribers } from './schema';
 import { newToken } from './subscriptions';
 import { DoneView, NewsDetailView, NewsDraftView } from './views';
@@ -213,10 +215,20 @@ export class DropNews extends NewsDecision {
   }
 }
 
-/** GET /api/p/email/news/:id: 승인 화면이 보는 소식 메일 한 통 (관리자): 제목 · 본문 · 지금 받을 가입자 수 */
+/**
+ * GET /api/p/email/news/:id: 승인 화면이 보는 소식 메일 한 통 (관리자): 제목 · 본문 · 지금 받을 가입자 수 ·
+ * 실제로 나갈 모양(템플릿에 담은 HTML, 2026-11-29. 해지 링크의 열쇠만 자리 표시)
+ */
 export class GetNews extends Read<{ id: string }> {
   readonly name = 'getNews';
   readonly allow = Operation.OWNER;
+
+  constructor(
+    private readonly template: MailTemplate,
+    private readonly site: string,
+  ) {
+    super();
+  }
 
   input(raw: unknown): { id: string } {
     return this.fields(raw, (f) => ({ id: f.uuid('id') }));
@@ -226,6 +238,11 @@ export class GetNews extends Read<{ id: string }> {
     const space = actor.requireSpace();
     const row = await work.row(sends, { id: input.id, space_id: space, kind: 'news' });
     if (!row) throw new NotFound('없는 소식 메일이에요');
-    return new NewsDetailView(row, await recipients(work, space));
+    const subject = `(광고) ${row.title}`;
+    const html = this.template.html(
+      subject,
+      NoticeMail.newsParts(this.site, 'preview', row.body ?? ''),
+    );
+    return new NewsDetailView(row, await recipients(work, space), html);
   }
 }

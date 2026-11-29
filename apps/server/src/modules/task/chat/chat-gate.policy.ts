@@ -10,6 +10,8 @@ export type ChatGateInput = {
   root: string | null;
   /** 1단계: 이번 회차의 하네스 검사 가운데 떨어진 것 (ChatGate.qaOf) */
   qa: readonly string[];
+  /** 1단계를 지났을 때 남기는 것: 앱 QA가 테스트용 응답으로 대신해 배포 뒤 확인할 것 (ChatGate.afterDeployOf) */
+  afterDeploy?: readonly string[];
   /** 2단계: 검토자가 있는가, 검토 작업의 상태와 판정 (끝나지 않았으면 null) */
   reviewer: boolean;
   reviewStatus: string | null;
@@ -76,6 +78,20 @@ export class ChatGate {
       }
     }
     return [...new Set(failed)].slice(0, ChatGate.NOTES_MAX);
+  }
+
+  /**
+   * 이번 회차의 앱 QA가 테스트용 응답 · 값으로 대신한 것 (result.qa.afterDeploy, 2026-11-29): 실제 응답 · 키 · 발송은
+   * 배포 뒤에야 안다. 떨어진 것이 아니라 대표가 답에 "배포 뒤 확인할 것"으로 적고 카드의 QA 단계에 보인다
+   */
+  static afterDeployOf(results: readonly unknown[]): string[] {
+    const out: string[] = [];
+    for (const result of results) {
+      const list = (result as { qa?: { afterDeploy?: unknown } } | null)?.qa?.afterDeploy;
+      for (const item of Array.isArray(list) ? list : [])
+        if (typeof item === 'string' && item.trim()) out.push(ChatGate.cut(item));
+    }
+    return [...new Set(out)].slice(0, ChatGate.NOTES_MAX);
   }
 
   /** 답에서 관리자에게 테스트 · 확인을 맡기는 말 (없으면 null) */
@@ -153,7 +169,7 @@ export class ChatGate {
         { stage: ChatGate.QA, ok: false, notes: [...s.qa], score: null },
         ChatResult.QA_FIX,
       );
-    stages.push({ stage: ChatGate.QA, ok: true, notes: [], score: null });
+    stages.push({ stage: ChatGate.QA, ok: true, notes: [...(s.afterDeploy ?? [])], score: null });
     if (!s.reviewer) {
       stages.push({ stage: ChatGate.REVIEW, ok: false, notes: ['검토자가 없어요'], score: null });
       return { step: ChatResult.CARD, stages, stopped: 'unfinished' };
@@ -248,9 +264,14 @@ export class ChatGate {
   }
 
   /** 지시문 틀 result-accept의 1 · 2단계 자리 */
-  static acceptFields(qa: readonly string[], review: ChatReviewVerdict | null) {
+  static acceptFields(
+    qa: readonly string[],
+    review: ChatReviewVerdict | null,
+    afterDeploy: readonly string[] = [],
+  ) {
     return {
       checks: qa.length > 0 ? qa.map((q) => `- ${q}`).join('\n') : '- 모두 통과',
+      afterDeploy: afterDeploy.length > 0 ? afterDeploy.map((a) => `- ${a}`).join('\n') : null,
       review: review
         ? [
             `- 판정: ${ChatReview.line(review)}`,

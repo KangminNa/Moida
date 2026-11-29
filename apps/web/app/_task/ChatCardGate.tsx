@@ -2,6 +2,7 @@ import type { ChatCard } from './types';
 
 // 결과 카드의 전달 전 검토 (2026-11-29, 서버 ChatGate): 기계 검사 · QA → 검토자 → 대표 확인을 회차마다 한 줄로,
 // 통과하지 못했으면 "검토를 통과하지 못했어요"와 남은 문제를 단계별로 보인다 (통과로 보이지 않게).
+// QA가 바깥 연동을 테스트용 응답으로 확인했으면 "배포 뒤 확인할 것"을 함께 보인다 (2026-11-29).
 
 const STAGES: Record<string, string> = { qa: 'QA', review: '검토자', accept: '대표 확인' };
 
@@ -26,6 +27,8 @@ export function ChatCardGate({ card }: { card: ChatCard }) {
   if (!gate) return null;
   const last = gate.rounds.at(-1) ?? [];
   const failed = last.filter((s) => !s.ok);
+  // QA를 지났을 때의 메모: 테스트용 응답으로 대신해 배포 뒤 확인할 것 (떨어진 것이 아니다)
+  const afterDeploy = last.find((s) => s.stage === 'qa' && s.ok)?.notes ?? [];
   const trail = gate.rounds
     .map((round, i) => {
       const fixed = i < gate.rounds.length - 1 ? ' → 고침' : '';
@@ -40,6 +43,13 @@ export function ChatCardGate({ card }: { card: ChatCard }) {
           : `검토를 통과하지 못했어요${gate.stopped ? ` · ${STOPPED[gate.stopped] ?? gate.stopped}` : ''}`}
       </p>
       <small>{trail}</small>
+      {afterDeploy.length > 0 && (
+        <ul className="result-checklist" aria-label="배포 뒤 확인할 것">
+          {afterDeploy.map((note) => (
+            <li key={note}>· 배포 뒤 확인할 것: {note}</li>
+          ))}
+        </ul>
+      )}
       {failed.map((stage) => (
         <ul
           key={stage.stage}

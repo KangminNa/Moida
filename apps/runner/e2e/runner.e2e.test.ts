@@ -1522,6 +1522,7 @@ describe('코드 작업 (작업 공간)', () => {
           ['note', 'notes 직접 쓰기', 'untested'],
           ['pay', 'spend 함수 (points 쓰기)', 'untested'],
           ['visitor-note', '', 'untested'],
+          ['grant', 'points 관리자 쓰기', 'untested'],
         ],
       );
       assert.deepEqual((qa.files as Json).removed, ['icon.svg']);

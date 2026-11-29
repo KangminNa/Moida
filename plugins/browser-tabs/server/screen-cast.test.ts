@@ -66,6 +66,26 @@ describe('ScreenCastGateway', () => {
     }
   });
 
+  test('흘려보내기가 계속 그림을 주지 않으면 1초마다 찍고, 흘려보내기 그림이 오면 찍기를 멈춘다', async () => {
+    const E = 'E'.repeat(32);
+    const shots = () =>
+      cdp.calls.filter((c) => c.tab === E && c.method === 'Page.captureScreenshot').length;
+    cdp.screencast = false;
+    try {
+      assert.ok(await cast.frame(E, 0, 3_000));
+      await new Promise((r) => setTimeout(r, 2_300));
+      assert.ok(shots() >= 2, `찍기 ${shots()}번`);
+    } finally {
+      cdp.screencast = true;
+    }
+    // 클릭 뒤 흘려보내기 그림이 오면 찍기를 멈춘다
+    await cast.control(E, { type: 'click', x: 1, y: 1, count: 1 });
+    await new Promise((r) => setTimeout(r, 300));
+    const stopped = shots();
+    await new Promise((r) => setTimeout(r, 1_500));
+    assert.ok(shots() <= stopped + 1, '흘려보내기 그림이 온 뒤에는 찍지 않는다');
+  });
+
   test('붙지 않은 탭의 동작은 한 번 붙어서 보낸다 (예전 길)', async () => {
     const before = cdp.calls.length;
     // 닫힌 탭이면 예전 길이 "닫힌 탭"으로 거절한다

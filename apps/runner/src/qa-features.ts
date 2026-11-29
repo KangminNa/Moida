@@ -15,20 +15,52 @@ export class QaRow {
     return this.via.startsWith('fn:') ? this.via.slice(3) : null;
   }
 
-  /** 화면에 보일 데이터 길 ("reviews 직접 쓰기" · "openPost 함수") */
+  /** 화면에 보일 데이터 길 ("reviews 직접 쓰기" · "openPost 함수" · "notices 관리자 쓰기") */
   get label(): string {
     const op = { insert: '쓰기', update: '고치기', delete: '지우기' }[this.op];
+    if (this.via === QaRow.ADMIN) return `${this.table} 관리자 ${op}`;
     return this.fn === null ? `${this.table} 직접 ${op}` : `${this.fn} 함수 (${this.table} ${op})`;
+  }
+
+  /** 관리자가 콘솔(앱 관리 › 데이터)에서 넣고 지운 길 */
+  static readonly ADMIN = 'admin';
+}
+
+/**
+ * 바깥 연동의 테스트용 응답 (2026-11-29): 함수의 outbound fetch는 호스트마다, moida.module은 "플러그인.동작"마다.
+ * 적지 않은 것은 기본(200 빈 JSON · 빈 객체). QA는 실제 바깥 호출 · 메일 발송을 하지 않는다
+ */
+export class QaResponses {
+  constructor(
+    readonly outbound: Readonly<Record<string, { status: number; body: unknown }>> = {},
+    readonly modules: Readonly<Record<string, unknown>> = {},
+  ) {}
+
+  toJSON(): object {
+    return { outbound: this.outbound, modules: this.modules };
   }
 }
 
-/** 순서 하나. click: 누를 것(css나 보이는 글자), fill: 칸(css)과 값, as: 바꿀 사람, expect: 보일 글자 */
+/**
+ * 순서 하나. click: 누를 것(css나 보이는 글자), fill: 칸(css)과 값, as: 바꿀 사람, expect: 보일 글자,
+ * admin: 관리자의 콘솔 일(target insert · delete · call, value 표나 함수, data 값 · 조건 · 입력),
+ * run: 화면 밖 계기로 함수 부르기(target schedule · webhook, value 함수, data 입력)
+ */
 export class QaStep {
   constructor(
-    readonly kind: 'click' | 'fill' | 'as' | 'expect' | 'expectRow' | 'expectDenied',
+    readonly kind:
+      | 'click'
+      | 'fill'
+      | 'as'
+      | 'expect'
+      | 'expectRow'
+      | 'expectDenied'
+      | 'admin'
+      | 'run',
     readonly target: string = '',
     readonly value: string = '',
     readonly row: QaRow | null = null,
+    readonly data: unknown = null,
   ) {}
 
   toJSON(): object {
@@ -37,6 +69,7 @@ export class QaStep {
       target: this.target,
       value: this.value,
       row: this.row && { table: this.row.table, op: this.row.op, via: this.row.via },
+      data: this.data,
     };
   }
 }
@@ -48,6 +81,7 @@ export class QaFeature {
     readonly who: 'visitor' | 'member' | 'admin',
     readonly path: string,
     readonly steps: readonly QaStep[],
+    readonly responses: QaResponses = new QaResponses(),
   ) {}
 
   /** 기대한 쓰기들 */
@@ -71,7 +105,11 @@ export class QaFeatures {
   private static readonly WHO = ['visitor', 'member', 'admin'];
   private static readonly AS = ['A', 'B', 'visitor'];
   private static readonly OPS = ['insert', 'update', 'delete'];
-  private static readonly VIA = /^(direct|fn:[a-zA-Z][a-zA-Z0-9_]{0,39})$/;
+  private static readonly VIA = /^(direct|admin|fn:[a-zA-Z][a-zA-Z0-9_]{0,39})$/;
+  private static readonly NAME = /^[A-Za-z][A-Za-z0-9_]{0,39}$/;
+  private static readonly HOST =
+    /^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$/;
+  private static readonly MODULE = /^[a-z][a-z0-9-]{0,39}\.[A-Za-z][A-Za-z0-9_]{0,39}$/;
 
   /**
    * 글을 읽어 기능들 · 일부러 지우는 파일(removed) · 문제들. 문제가 있으면 기능은 읽은 데까지.
@@ -120,9 +158,53 @@ export class QaFeatures {
       if (!QaFeatures.WHO.includes(who)) problems.push(`${id}: who는 visitor · member · admin`);
       if (/^[a-z]+:|\.\./i.test(path)) problems.push(`${id}: path는 앱 안의 상대 경로예요`);
       const steps = QaFeatures.stepsOf(id, f.steps, problems);
-      features.push(new QaFeature(id, name, who as QaFeature['who'], path, steps));
+      if (who === 'admin') QaFeatures.adminScreen(id, steps, problems);
+      const responses = QaFeatures.responsesOf(id, f.responses, problems);
+      features.push(new QaFeature(id, name, who as QaFeature['who'], path, steps, responses));
     }
     return { features, removed, problems };
+  }
+
+  /**
+   * 관리자는 앱 화면에서 누르지 않는다 (콘솔 · 시험 호출로 일한다, 앱 화면에 관리자 로그인이 없다):
+   * 관리자 기능에서 click · fill은 as로 회원 · 방문자로 바꾼 뒤에만. 실제로 할 수 없는 길을 통과시키지 않는다
+   */
+  private static adminScreen(id: string, steps: readonly QaStep[], problems: string[]): void {
+    for (const step of steps) {
+      if (step.kind === 'as') return;
+      if (step.kind === 'click' || step.kind === 'fill') {
+        problems.push(
+          `${id}: 관리자는 앱 화면에서 누르지 않아요. 관리자의 일은 admin 순서로, 화면은 as로 사람을 바꾼 뒤에`,
+        );
+        return;
+      }
+    }
+  }
+
+  private static responsesOf(id: string, raw: unknown, problems: string[]): QaResponses {
+    if (raw === undefined || raw === null) return new QaResponses();
+    const r = QaFeatures.record(raw);
+    const outbound: Record<string, { status: number; body: unknown }> = {};
+    for (const [host, answer] of Object.entries(QaFeatures.record(r.outbound))) {
+      const a = QaFeatures.record(answer);
+      const status = a.status === undefined ? 200 : Number(a.status);
+      if (!QaFeatures.HOST.test(host) || !Number.isInteger(status) || status < 100 || status > 599)
+        problems.push(`${id}: responses.outbound는 { "호스트": { "status": 200, "body": … } }`);
+      else outbound[host] = { status, body: a.body === undefined ? {} : a.body };
+    }
+    const modules: Record<string, unknown> = {};
+    for (const [key, answer] of Object.entries(QaFeatures.record(r.modules))) {
+      if (!QaFeatures.MODULE.test(key))
+        problems.push(`${id}: responses.modules의 열쇠는 "플러그인.동작" (예: email.subscribe)`);
+      else modules[key] = answer;
+    }
+    return new QaResponses(outbound, modules);
+  }
+
+  private static record(value: unknown): Record<string, unknown> {
+    return value && typeof value === 'object' && !Array.isArray(value)
+      ? (value as Record<string, unknown>)
+      : {};
   }
 
   /** 이번 버전에서 일부러 지우는 파일 이름들 (app.zip에 넣지 않은 것) */
@@ -151,7 +233,22 @@ export class QaFeatures {
       else if (typeof step.expect === 'string')
         steps.push(new QaStep('expect', QaFeatures.short(step.expect)));
       else if (step.expectDenied === true) steps.push(new QaStep('expectDenied'));
-      else if (step.expectRow && typeof step.expectRow === 'object') {
+      else if (typeof step.admin === 'string') {
+        const made = QaFeatures.adminStep(step);
+        if (made) steps.push(made);
+        else
+          problems.push(
+            `${id}: admin은 { admin: insert, table, values } · { admin: delete, table, where } · { admin: call, fn, input }`,
+          );
+      } else if (typeof step.run === 'string') {
+        if (
+          !QaFeatures.NAME.test(step.run) ||
+          !['schedule', 'webhook'].includes(String(step.trigger))
+        )
+          problems.push(`${id}: run은 { run: <함수>, trigger: schedule · webhook, input? }`);
+        else
+          steps.push(new QaStep('run', String(step.trigger), step.run, null, step.input ?? null));
+      } else if (step.expectRow && typeof step.expectRow === 'object') {
         const r = step.expectRow as Record<string, unknown>;
         const via = String(r.via ?? 'direct');
         if (
@@ -166,10 +263,22 @@ export class QaFeatures {
           steps.push(new QaStep('expectRow', '', '', new QaRow(r.table, r.op as QaRow['op'], via)));
       } else
         problems.push(
-          `${id}: 모르는 순서예요 (click · fill · as · expect · expectRow · expectDenied)`,
+          `${id}: 모르는 순서예요 (click · fill · as · expect · expectRow · expectDenied · admin · run)`,
         );
     }
     return steps;
+  }
+
+  /** 관리자의 콘솔 일 하나 (앱 관리 › 데이터의 넣기 · 지우기, 함수의 시험 호출). 모양이 틀리면 null */
+  private static adminStep(step: Record<string, unknown>): QaStep | null {
+    const op = step.admin;
+    if ((op === 'insert' || op === 'delete') && typeof step.table === 'string') {
+      const data = QaFeatures.record(op === 'insert' ? step.values : step.where);
+      return Object.keys(data).length > 0 ? new QaStep('admin', op, step.table, null, data) : null;
+    }
+    if (op === 'call' && typeof step.fn === 'string' && QaFeatures.NAME.test(step.fn))
+      return new QaStep('admin', 'call', step.fn, null, step.input ?? null);
+    return null;
   }
 
   private static short(value: unknown): string {

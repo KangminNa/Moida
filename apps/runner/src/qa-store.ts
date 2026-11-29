@@ -21,6 +21,8 @@ export class QaWrite {
     readonly via: string,
     readonly ok: boolean,
     readonly reason: string,
+    /** 쓴 줄의 id (표 이벤트를 부를 때) */
+    readonly rowId: string | null = null,
   ) {}
 }
 
@@ -103,21 +105,41 @@ export class QaStore {
 
   update(table: string, id: string, values: unknown, who: QaWho, via: string): object {
     const spec = this.table(table);
-    return this.guard(table, 'update', via, () => {
-      const row = this.editable(spec, id, who);
-      Object.assign(row, this.columns(spec, values), { updated_at: new Date().toISOString() });
-      return { ...row, mine: row.owner === who.member };
-    });
+    return this.guard(
+      table,
+      'update',
+      via,
+      () => {
+        const row = this.editable(spec, id, who);
+        Object.assign(row, this.columns(spec, values), { updated_at: new Date().toISOString() });
+        return { ...row, mine: row.owner === who.member };
+      },
+      id,
+    );
+  }
+
+  /** 관리자가 콘솔에서 줄 하나를 지운다: where의 값이 모두 같은 첫 줄 (누가 쓴 줄이든) */
+  adminDelete(table: string, where: Record<string, unknown>): object {
+    const found = (this.rows.get(table) ?? []).find((r) =>
+      Object.entries(where).every(([k, v]) => String(r[k] ?? '') === String(v ?? '')),
+    );
+    return this.delete(table, found?.id ?? '', new QaWho(null, true), 'admin');
   }
 
   delete(table: string, id: string, who: QaWho, via: string): object {
     const spec = this.table(table);
-    return this.guard(table, 'delete', via, () => {
-      const row = this.editable(spec, id, who);
-      const list = this.rows.get(table) ?? [];
-      list.splice(list.indexOf(row), 1);
-      return {};
-    });
+    return this.guard(
+      table,
+      'delete',
+      via,
+      () => {
+        const row = this.editable(spec, id, who);
+        const list = this.rows.get(table) ?? [];
+        list.splice(list.indexOf(row), 1);
+        return {};
+      },
+      id,
+    );
   }
 
   private editable(spec: QaTable, id: string, who: QaWho): Row {
@@ -132,11 +154,13 @@ export class QaStore {
   }
 
   /** 쓰기 하나를 기록하며 돌린다. 거절도 기록하고 그대로 던진다 */
-  private guard<T>(table: string, op: QaWrite['op'], via: string, run: () => T): T {
+  private guard<T>(table: string, op: QaWrite['op'], via: string, run: () => T, id?: string): T {
     const seq = this.writes.length + 1;
     try {
       const out = run();
-      this.writes.push(new QaWrite(seq, table, op, via, true, ''));
+      const made = (out as { id?: unknown }).id;
+      const rowId = id ?? (typeof made === 'string' ? made : null);
+      this.writes.push(new QaWrite(seq, table, op, via, true, '', rowId));
       return out;
     } catch (error) {
       const reason = error instanceof Error ? error.message : String(error);
