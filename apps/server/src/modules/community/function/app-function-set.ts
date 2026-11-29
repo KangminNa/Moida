@@ -37,6 +37,7 @@ export class AppFunctionSet extends TableEntity<AppFunctionRow, AppFunctionNew> 
         outbound: [],
         secrets: [],
         code: {},
+        modules: [],
         due: {},
         next_due_at: null,
         created_at: now,
@@ -76,6 +77,16 @@ export class AppFunctionSet extends TableEntity<AppFunctionRow, AppFunctionNew> 
     return (this.row.code ?? {}) as Record<string, string>;
   }
 
+  /** 함수가 부를 수 있는 모듈 (moida.json modules의 플러그인 이름) */
+  get modules(): readonly string[] {
+    return this.row.modules ?? [];
+  }
+
+  /** moida.module(이름): 보이는 버전의 modules에 적은 플러그인만. 아니면 없는 것과 같다 (404) */
+  assertModule(name: string): void {
+    if (!this.modules.includes(name)) throw new NotFound(`선언하지 않은 모듈이에요: ${name}`);
+  }
+
   get functions(): Readonly<Record<string, FunctionDeclared>> {
     return (this.row.functions ?? {}) as Record<string, FunctionDeclared>;
   }
@@ -90,6 +101,7 @@ export class AppFunctionSet extends TableEntity<AppFunctionRow, AppFunctionNew> 
     outbound: readonly string[],
     secrets: readonly string[],
     code: Readonly<Record<string, string>>,
+    modules: readonly string[],
     now: Date,
   ): void {
     if (!this.isNew && seq < this.row.applied_seq) return;
@@ -108,6 +120,7 @@ export class AppFunctionSet extends TableEntity<AppFunctionRow, AppFunctionNew> 
     this.put('outbound', [...outbound]);
     this.put('secrets', [...secrets]);
     this.put('code', code);
+    this.put('modules', [...modules]);
     this.putDue(due, now);
   }
 

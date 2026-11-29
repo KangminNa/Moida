@@ -42,7 +42,7 @@ export class AppFunctionService extends BaseService {
       const before = await sets.ofApp(req.appId, true);
       if (!before && Object.keys(req.functions).length === 0) return;
       const set = before ?? AppFunctionSet.open(spaceId, req.appId, req.seq, now);
-      set.declare(req.seq, req.functions, req.outbound, req.secrets, req.code, now);
+      set.declare(req.seq, req.functions, req.outbound, req.secrets, req.code, req.modules, now);
       await sets.save(set);
     });
   }
