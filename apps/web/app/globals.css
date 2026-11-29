@@ -44,6 +44,9 @@
   --field-dim: #a3a2a8;
   --field-dim-day: #56555c;
   --field-seg: #605f66;
+  /* 첫 화면 소개를 내린 칸들 (_blog/intro-story.css): 도식 판의 바탕 · 판 위의 노드 */
+  --field-deep: #19181c;
+  --field-raised: #2a292e;
   /* 계정 화면 (C안 로그인 · 가입, _community/auth-field.css): 판 안의 칸을 누른 바탕 · 판의 그림자 */
   --field-white: #ffffff;
   --field-shadow: rgba(0, 0, 0, 0.45);

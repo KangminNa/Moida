@@ -5,6 +5,8 @@ import { api } from '../_lib/client-api';
 import './apps-field.css';
 import { AppsDeck, type DeckApp, type DeckNews } from './AppsDeck';
 import { FieldParticles, type FieldShape } from './field-particles';
+import { IntroStory } from './IntroStory';
+import { sourceLinks } from './intro-source';
 
 // 공통 앱 도메인의 첫 화면 (C안 "가득 찬 화면", 사용자 시안 2026-11-27): 화면 가득 점 그림 위에 소개 네 단계가 5.2초마다 넘어가고,
 // 아래 가운데의 떠 있는 버튼으로 소개 ↔ 앱을 바꾼다. 앱으로 가면 같은 어두운 바탕에서 점이 화면 가득 흩어지고
@@ -58,6 +60,7 @@ export function AppsField({
   joinHref,
   signedIn,
   initialView,
+  sourceUrl,
 }: {
   name: string;
   logo: string | null;
@@ -72,6 +75,8 @@ export function AppsField({
   /** 이 도메인에 로그인한 계정 (앱 없는 로그인 · 어느 앱에서 한 로그인이든): 보일 이름과 로그아웃의 쓰기 확인 값 */
   signedIn: { name: string; csrf: string } | null;
   initialView: View;
+  /** 콘솔 › 사이트의 소스 코드 주소: 머리의 GitHub 링크 · 소개를 내린 08 칸 (없으면 숨긴다) */
+  sourceUrl: string | null;
 }) {
   const [view, setView] = useState<View>(initialView);
   const [stage, setStage] = useState(0);
@@ -130,128 +135,140 @@ export function AppsField({
   const turned = useCallback((toward: -1 | 1) => field.current?.pulse(0.7, -toward), []);
 
   const now = STAGES[stage] ?? STAGES[0];
+  const source = sourceLinks(sourceUrl);
   return (
-    <div
-      className={`fd-root ${view === 'apps' ? 'is-apps' : 'is-intro'}`}
-      onPointerMove={(e) => field.current?.pointer({ x: e.clientX, y: e.clientY })}
-      onPointerLeave={() => field.current?.pointer(null)}
-    >
-      <canvas ref={canvas} className="fd-canvas" />
-      <header className="fd-top">
-        <a href="/" className="fd-logo">
-          {logo ? (
-            // biome-ignore lint/performance/noImgElement: 작은 로고 하나라 Next의 이미지 최적화를 거치지 않는다
-            <img src={logo} alt="" width={22} height={22} />
-          ) : (
-            <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
-              <circle
-                cx="11"
-                cy="11"
-                r="9.5"
-                stroke="currentColor"
-                strokeWidth="1.2"
-                strokeDasharray="1.4 2.6"
-              />
-              <circle cx="11" cy="11" r="3" fill="currentColor" />
-            </svg>
-          )}
-          {name}
-        </a>
-        <nav className="fd-account" aria-label="계정">
-          {signedIn ? (
-            <>
-              <a className="fd-who" href="/_/me" aria-label={`내 정보: ${signedIn.name}`}>
-                {signedIn.name}
+    <div className="fd-page">
+      <div
+        className={`fd-root ${view === 'apps' ? 'is-apps' : 'is-intro'}`}
+        onPointerMove={(e) => field.current?.pointer({ x: e.clientX, y: e.clientY })}
+        onPointerLeave={() => field.current?.pointer(null)}
+      >
+        <canvas ref={canvas} className="fd-canvas" />
+        <header className="fd-top">
+          <a href="/" className="fd-logo">
+            {logo ? (
+              // biome-ignore lint/performance/noImgElement: 작은 로고 하나라 Next의 이미지 최적화를 거치지 않는다
+              <img src={logo} alt="" width={22} height={22} />
+            ) : (
+              <svg width="22" height="22" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+                <circle
+                  cx="11"
+                  cy="11"
+                  r="9.5"
+                  stroke="currentColor"
+                  strokeWidth="1.2"
+                  strokeDasharray="1.4 2.6"
+                />
+                <circle cx="11" cy="11" r="3" fill="currentColor" />
+              </svg>
+            )}
+            {name}
+          </a>
+          <nav className="fd-account" aria-label="계정">
+            {source && (
+              <a href={source.repo} target="_blank" rel="noopener noreferrer">
+                GitHub
               </a>
-              <button
-                type="button"
-                onClick={async () => {
-                  const reply = await api('POST', '/api/store/logout', undefined, {
-                    'x-moida-csrf': signedIn.csrf,
-                  });
-                  if (reply.ok) window.location.reload();
-                }}
-              >
-                로그아웃
-              </button>
-            </>
-          ) : (
-            <>
-              {loginHref && <a href={loginHref}>로그인</a>}
-              {joinHref && <a href={joinHref}>가입</a>}
-            </>
-          )}
-        </nav>
-      </header>
-
-      {view === 'intro' && now && (
-        <>
-          <div className="fd-mid" aria-hidden="true">
-            <span>모다 — 모든 걸 모으는 에이전트</span>
-            <span>Personal AI OS</span>
-          </div>
-          <section className="fd-copy" aria-labelledby="fd-title" aria-live="polite">
-            <p className="fd-mono fd-muted">
-              0{stage + 1} / 0{STAGES.length} — {now.name}
-            </p>
-            <h1 id="fd-title" key={stage} className="fd-h1">
-              <span className="fd-line">
-                <span className="fd-up">{now.title[0]}</span>
-              </span>
-              <span className="fd-line">
-                <span className="fd-up fd-d1">{now.title[1]}</span>
-              </span>
-            </h1>
-            <p key={`sub-${stage}`} className="fd-sub fd-muted">
-              {now.sub}
-            </p>
-          </section>
-          <nav className="fd-stages" aria-label="Moida가 일하는 순서">
-            {STAGES.map((s, i) => (
-              <button
-                key={s.name}
-                type="button"
-                className={`fd-stage${i === stage ? ' is-on' : ''}`}
-                aria-pressed={i === stage}
-                onClick={() => {
-                  setStage(i);
-                  setRound((r) => r + 1);
-                }}
-              >
-                <span className="fd-mono">0{i + 1}</span>
-                <span className="fd-bar">
-                  {i === stage && <span key={`${stage}-${round}`} className="fd-fill" />}
-                </span>
-                <span>{s.name}</span>
-              </button>
-            ))}
+            )}
+            {signedIn ? (
+              <>
+                <a className="fd-who" href="/_/me" aria-label={`내 정보: ${signedIn.name}`}>
+                  {signedIn.name}
+                </a>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    const reply = await api('POST', '/api/store/logout', undefined, {
+                      'x-moida-csrf': signedIn.csrf,
+                    });
+                    if (reply.ok) window.location.reload();
+                  }}
+                >
+                  로그아웃
+                </button>
+              </>
+            ) : (
+              <>
+                {loginHref && <a href={loginHref}>로그인</a>}
+                {joinHref && <a href={joinHref}>가입</a>}
+              </>
+            )}
           </nav>
-        </>
-      )}
+        </header>
 
-      {view === 'apps' && (
-        <AppsDeck apps={apps} news={news} extra={extra} extraFirst={extraFirst} onTurn={turned} />
-      )}
+        {view === 'intro' && now && (
+          <>
+            <div className="fd-mid" aria-hidden="true">
+              <span>모다 — 모든 걸 모으는 에이전트</span>
+              <span>Personal AI OS</span>
+            </div>
+            <section className="fd-copy" aria-labelledby="fd-title" aria-live="polite">
+              <p className="fd-mono fd-muted">
+                0{stage + 1} / 0{STAGES.length} — {now.name}
+              </p>
+              <h1 id="fd-title" key={stage} className="fd-h1">
+                <span className="fd-line">
+                  <span className="fd-up">{now.title[0]}</span>
+                </span>
+                <span className="fd-line">
+                  <span className="fd-up fd-d1">{now.title[1]}</span>
+                </span>
+              </h1>
+              <p key={`sub-${stage}`} className="fd-sub fd-muted">
+                {now.sub}
+              </p>
+              <a className="fd-mono fd-muted fd-more" href="#how">
+                어떻게 돌아가는지 보기 ↓
+              </a>
+            </section>
+            <nav className="fd-stages" aria-label="Moida가 일하는 순서">
+              {STAGES.map((s, i) => (
+                <button
+                  key={s.name}
+                  type="button"
+                  className={`fd-stage${i === stage ? ' is-on' : ''}`}
+                  aria-pressed={i === stage}
+                  onClick={() => {
+                    setStage(i);
+                    setRound((r) => r + 1);
+                  }}
+                >
+                  <span className="fd-mono">0{i + 1}</span>
+                  <span className="fd-bar">
+                    {i === stage && <span key={`${stage}-${round}`} className="fd-fill" />}
+                  </span>
+                  <span>{s.name}</span>
+                </button>
+              ))}
+            </nav>
+          </>
+        )}
 
-      <nav className="fd-pill" aria-label="보기">
-        <button
-          type="button"
-          className={`fd-seg${view === 'intro' ? ' is-on' : ''}`}
-          aria-pressed={view === 'intro'}
-          onClick={() => show('intro')}
-        >
-          소개
-        </button>
-        <span className="fd-div" aria-hidden="true" />
-        <button
-          type="button"
-          className={`fd-seg${view === 'apps' ? ' is-on' : ''}`}
-          aria-pressed={view === 'apps'}
-          onClick={() => show('apps')}
-        >
-          앱
-        </button>
-      </nav>
+        {view === 'apps' && (
+          <AppsDeck apps={apps} news={news} extra={extra} extraFirst={extraFirst} onTurn={turned} />
+        )}
+
+        <nav className="fd-pill" aria-label="보기">
+          <button
+            type="button"
+            className={`fd-seg${view === 'intro' ? ' is-on' : ''}`}
+            aria-pressed={view === 'intro'}
+            onClick={() => show('intro')}
+          >
+            소개
+          </button>
+          <span className="fd-div" aria-hidden="true" />
+          <button
+            type="button"
+            className={`fd-seg${view === 'apps' ? ' is-on' : ''}`}
+            aria-pressed={view === 'apps'}
+            onClick={() => show('apps')}
+          >
+            앱
+          </button>
+        </nav>
+      </div>
+      {view === 'intro' && <IntroStory source={sourceUrl} />}
     </div>
   );
 }

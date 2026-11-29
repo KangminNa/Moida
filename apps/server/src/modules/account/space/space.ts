@@ -46,6 +46,7 @@ export class Space extends TableEntity<SpaceRow, SpaceNew> {
       [SpaceView.ABOUT]: view.about || null,
       [SpaceView.HIGHLIGHTS]: view.highlights || null,
       [SpaceView.NAMING]: view.naming || null,
+      [SpaceView.SOURCE_URL]: view.sourceUrl,
     };
   }
 
@@ -70,6 +71,19 @@ export class Space extends TableEntity<SpaceRow, SpaceNew> {
       ...set(SpaceView.ABOUT, intro.about),
       ...set(SpaceView.HIGHLIGHTS, intro.highlights),
       ...set(SpaceView.NAMING, intro.naming),
+    };
+  }
+
+  /**
+   * 소스 코드 주소 (2026-11-29, 첫 화면 소개의 GitHub 링크). null이면 그대로, 빈 글이면 지운다.
+   * https 저장소 주소만 (http · localhost도 받지 않는다: 방문자가 누르는 바깥 링크다). 끝의 / 와 .git은 뗀다
+   */
+  linkSource(url: string | null): void {
+    if (url === null) return;
+    const value = url.trim();
+    this.settings = {
+      ...this.settings,
+      [SpaceView.SOURCE_URL]: value ? Space.source(value) : null,
     };
   }
 
@@ -111,6 +125,13 @@ export class Space extends TableEntity<SpaceRow, SpaceNew> {
       throw new RuleViolation('https 주소만 쓸 수 있어요 (localhost는 http도 가능)');
     if (url.search || url.hash) throw new RuleViolation('?나 # 없이 넣어 주세요');
     return url.toString().replace(/\/+$/, '');
+  }
+
+  private static source(value: string): string {
+    const address = Space.address(value);
+    if (!address.startsWith('https://'))
+      throw new RuleViolation('소스 코드 주소는 https 주소만 쓸 수 있어요');
+    return address.replace(/\.git$/, '');
   }
 
   private static isLocal(hostname: string): boolean {

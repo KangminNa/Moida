@@ -98,6 +98,7 @@ export async function AppsHome({
           : null
       }
       initialView={mail.mail !== null ? 'apps' : view}
+      sourceUrl={space.sourceUrl}
     />
   );
 }
