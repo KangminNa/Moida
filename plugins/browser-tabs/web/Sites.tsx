@@ -207,7 +207,7 @@ function SiteItem({
           />
         </label>
         <p className="note">
-          에이전트는 글 · 스크랩 · 비공개 세션을 읽지 못해요. 채울 내용은 모두 여기에 적어 주세요
+          채울 내용은 여기에 적어 주세요. 보관함의 글 · 스크랩을 가리켜도 돼요 (비공개도 읽어요)
         </p>
         <button type="submit" className="cta small fit" disabled={busy || instruction === ''}>
           맡기기

@@ -15,6 +15,7 @@ import type { LoginFormRef } from './login-form-ref';
 import { McpClient, ServerUnreachable, ToolRefused } from './mcp-client';
 import { MoidaServer } from './moida-server';
 import { NetworkTap } from './network-tap';
+import { OriginProbe } from './origin-probe';
 import { PressLoop } from './press-loop';
 import { RunEvent, RunResult } from './progress';
 import type { PromptPack } from './prompt-pack';
@@ -38,7 +39,8 @@ type Note = (event: RunEvent) => void;
 //       login → 로그인 화면을 남기고(browser_login_needed) 로그인 결재를 올린다 ("로그인했어요"면 같은 작업이 처음부터 이어서)
 //       click_plan → 누르기 계획을 붙잡고(browser_click_plan) 계획 결재를 올린다. 승인되면 같은 작업이 이어서 돌고, 그 실행에서는
 //       AI가 browser_press로 요청한 버튼을 PressLoop가 다시 찾아 누른다 (F2, 2026-11-21)
-//       origins → 이 일에서 실제로 막힌 출처만 사이트에 적고(browser_origins_needed) 허용 출처 더하기 결재를 올린다 (2026-11-29)
+//       origins → 이 일에서 실제로 막힌 출처(요청 기록 + 확인 로드 OriginProbe)만 사이트에 적고(browser_origins_needed)
+//       허용 출처 더하기 결재를 올린다 (2026-11-29)
 // 결재는 AI가 아니라 러너가 올린다: 지문과 화면이 있어야 승인 뒤에 "같은 버튼"을 확인할 수 있다 (ClickRunner가 누른다).
 export class BrowseStage implements SandboxStage {
   private static readonly STOPPING = '러너가 멈춰요';
@@ -58,6 +60,10 @@ export class BrowseStage implements SandboxStage {
   private tap: NetworkTap | null = null;
   /** 이 일에서 허용 출처 밖이라 막힌 출처와 횟수 (요청 기록을 뗄 때 남긴다, stop origins가 본다) */
   private blocked: ReadonlyMap<string, number> = new Map();
+  /** 막힌 출처의 확인 로드 (요청 기록이 붙기 전 첫 로드의 요청까지) */
+  private get probe(): OriginProbe {
+    return new OriginProbe(this.config.browserUrl ?? '');
+  }
   /** 승인된 누르기 계획이 있는 실행에서 AI가 요청한 버튼을 누르는 고리 */
   private presses: PressLoop | null = null;
   private approval: AskedApproval | null = null;
@@ -238,7 +244,10 @@ export class BrowseStage implements SandboxStage {
       stop.kind === 'click_plan'
         ? await hold.plan(stop)
         : stop.kind === 'origins'
-          ? await hold.origins(stop, this.blocked)
+          ? await hold.origins(
+              stop,
+              await this.probe.withSeen(this.blocked, stop, site.origins, signal),
+            )
           : await hold.finalClick(await this.tabOf(stop.pageUrl, signal), stop, signal);
     if ('error' in held) return failed(held.error);
     this.approval = held.approval;
