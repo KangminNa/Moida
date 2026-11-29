@@ -23,8 +23,8 @@ import { AskedView, ClearedView, SiteListView, SiteView } from './views';
 // 브라우저를 움직이는 건 서버 러너다(Playwright MCP + 결재된 클릭). 서버는 콘솔 화면 · 세션 지우기로만 브라우저에 붙는다.
 
 /** 출처: http(s)://호스트[:포트]. 경로 · 사용자 정보 · 와일드카드는 받지 않는다 */
-const ORIGIN = /^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/;
-const ORIGINS_MAX = 10;
+export const ORIGIN = /^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/;
+export const ORIGINS_MAX = 10;
 const TITLE_MAX = 120;
 
 type SiteInput = { name: string; startUrl: string; origins: readonly string[] };
@@ -54,7 +54,8 @@ function checkSite(site: SiteInput): SiteInput {
 /**
  * 등록 없이 (2026-11-19 사용자 결정): 둘러보기가 사람이 해야 하는 화면(로그인 · 인증)을 만나면 그 주소의 출처로 사이트를 쓴다.
  * 그 출처를 가진 사이트가 있으면 그것, 없으면 만든다 (이름은 호스트, 시작 주소는 출처의 첫 화면). 관리자는 사이트를 미리
- * 등록하지 않고, 로그인 승인으로 그 사이트를 쓰게 된다. 허용 출처는 그 출처 하나 (넓히는 것은 관리자가 사이트 편집에서).
+ * 등록하지 않고, 로그인 승인으로 그 사이트를 쓰게 된다. 허용 출처는 그 출처 하나. 화면이 다른 출처(CDN)의 파일을 쓰면 일이 막힌 출처를
+ * 승인으로 더하거나(origins.ts, 2026-11-29) 관리자가 사이트 편집에서 넓힌다.
  * 저절로 만든 사이트는 믿는 출처가 아니다(trusted_at 없음): 관리자가 화면에서 로그인하거나 지시에 그 도메인을 적어야 카드에 칸이 뜬다
  */
 export async function siteForPage(work: Work, actor: Actor, pageUrl: string): Promise<SiteRow> {

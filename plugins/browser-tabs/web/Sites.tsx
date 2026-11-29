@@ -1,5 +1,6 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import type { Props, Site } from './browser-types';
+import { SiteOrigins } from './SiteOrigins';
 
 // 사이트(로그인된 프로필로 일할 곳)와 둘러보기(로그인 없는 새 창) 맡기기. 사이트마다 로그인 필요 표시와 세션 지우기.
 
@@ -94,7 +95,14 @@ export function Sites({ call, notify }: Props) {
       ) : (
         <ul className="list">
           {sites.map((s) => (
-            <SiteItem key={s.id} site={s} call={call} notify={notify} onRemove={remove} />
+            <SiteItem
+              key={s.id}
+              site={s}
+              call={call}
+              notify={notify}
+              onRemove={remove}
+              onSaved={load}
+            />
           ))}
         </ul>
       )}
@@ -141,13 +149,14 @@ function Explore({ call, notify }: Props) {
   );
 }
 
-/** 사이트 하나: 로그인 필요 표시, 일 맡기기, 세션 지우기, 삭제 */
+/** 사이트 하나: 로그인 필요 표시, 허용 출처 고치기, 일 맡기기, 세션 지우기, 삭제 */
 function SiteItem({
   site,
   call,
   notify,
   onRemove,
-}: Props & { site: Site; onRemove: (site: Site) => void }) {
+  onSaved,
+}: Props & { site: Site; onRemove: (site: Site) => void; onSaved: () => void }) {
   const [instruction, setInstruction] = useState('');
   const [busy, setBusy] = useState(false);
 
@@ -183,9 +192,7 @@ function SiteItem({
         {site.name}
         {site.loginNeededAt && ' · 로그인 필요'}
       </b>
-      <span className="label-mono">
-        {site.startUrl} · 허용 {site.origins.join(', ')}
-      </span>
+      <SiteOrigins site={site} call={call} notify={notify} onSaved={onSaved} />
       <form className="stack" onSubmit={ask}>
         <label className="field">
           <span>맡길 일</span>

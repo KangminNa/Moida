@@ -36,8 +36,12 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
   static readonly PUBLISH_APP = 'blog.app.publish';
   /** 설정 바꾸기 (2026-11-15 C · D): 바뀔 값은 payload에 (propose_setting이 미리 적용해 보고 올린다). 이름은 platform이 갖는다 */
   static readonly SETTING_CHANGE = SettingKinds.ACTION;
-  /** 대화의 일이어도 카드에 싣지 않고 바로 알리는 동작: 사람이 해야 일이 이어진다 (한도 · 사이트 로그인) */
-  static readonly IMMEDIATE: readonly string[] = [Approval.RAISE_LIMIT, 'browser.site.login'];
+  /** 대화의 일이어도 카드에 싣지 않고 바로 알리는 동작: 사람이 해야 일이 이어진다 (한도 · 사이트 로그인 · 사이트 허용 출처) */
+  static readonly IMMEDIATE: readonly string[] = [
+    Approval.RAISE_LIMIT,
+    'browser.site.login',
+    'browser.site.origins',
+  ];
   private static readonly NOTE_MAX = 4000;
 
   /**

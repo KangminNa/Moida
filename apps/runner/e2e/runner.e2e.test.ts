@@ -2417,6 +2417,44 @@ describe('브라우저 작업', { skip: TestChromium.skip }, () => {
     }
   });
 
+  test('막힌 출처 (2026-11-29): 화면이 다른 출처의 파일을 못 받으면 그 출처 더하기 승인 → 승인하면 더해지고 같은 작업이 클릭 결재까지 이어진다', async () => {
+    await signIn('127.0.0.1');
+    const siteRow = await newSite();
+    const task = await ask(siteRow, await browseAgent(), '[fake:browse] [fake:origins]');
+    const runner = serverRunner(chromium.endpoint);
+    try {
+      const asked = await pendingOf(task.id);
+      assert.deepEqual(
+        [asked.action, (asked.target as Json).kind, (asked.target as Json).id],
+        ['browser.site.origins', 'browser_site', siteRow.id],
+      );
+      assert.match(String(asked.note), /허용 출처 더하기: 시험 블로그에 http:\/\/127\.0\.0\.2:9\./);
+      assert.doesNotMatch(
+        String(asked.note),
+        /127\.0\.0\.3/,
+        '이 일에서 막히지 않은 출처는 싣지 않는다',
+      );
+      await decide(asked, 'approve');
+      const publish = await until(
+        '이어서 클릭 결재가 올라옴',
+        async () => {
+          await drain();
+          const next = await pendingNow(task.id);
+          return next?.action === 'browser.site.publish' ? next : null;
+        },
+        30_000,
+      );
+      const after = (ok(await api.get(`${BASE}/sites`, owner)).sites as Json[]).find(
+        (s) => s.id === siteRow.id,
+      );
+      assert.deepEqual(after?.origins, [`http://127.0.0.1:${port}`, 'http://127.0.0.2:9']);
+      assert.deepEqual(after?.askedOrigins, []);
+      await decide(publish, 'reject');
+    } finally {
+      await stopRunner(runner);
+    }
+  });
+
   test('로그인이 풀려 있으면 로그인 필요 결재 → 콘솔에서 로그인하고 "로그인했어요" → 같은 작업이 이어서 끝까지', async () => {
     // localhost는 아직 로그인하지 않은 사이트다
     const siteRow = await newSite('localhost');

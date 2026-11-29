@@ -38,6 +38,7 @@ type Note = (event: RunEvent) => void;
 //       login → 로그인 화면을 남기고(browser_login_needed) 로그인 결재를 올린다 ("로그인했어요"면 같은 작업이 처음부터 이어서)
 //       click_plan → 누르기 계획을 붙잡고(browser_click_plan) 계획 결재를 올린다. 승인되면 같은 작업이 이어서 돌고, 그 실행에서는
 //       AI가 browser_press로 요청한 버튼을 PressLoop가 다시 찾아 누른다 (F2, 2026-11-21)
+//       origins → 이 일에서 실제로 막힌 출처만 사이트에 적고(browser_origins_needed) 허용 출처 더하기 결재를 올린다 (2026-11-29)
 // 결재는 AI가 아니라 러너가 올린다: 지문과 화면이 있어야 승인 뒤에 "같은 버튼"을 확인할 수 있다 (ClickRunner가 누른다).
 export class BrowseStage implements SandboxStage {
   private static readonly STOPPING = '러너가 멈춰요';
@@ -55,6 +56,8 @@ export class BrowseStage implements SandboxStage {
   private before = new Set<string>();
   /** 요청 기록 (B2): 사이트 일 동안 그 사이트로 가는 API 요청의 모양 */
   private tap: NetworkTap | null = null;
+  /** 이 일에서 허용 출처 밖이라 막힌 출처와 횟수 (요청 기록을 뗄 때 남긴다, stop origins가 본다) */
+  private blocked: ReadonlyMap<string, number> = new Map();
   /** 승인된 누르기 계획이 있는 실행에서 AI가 요청한 버튼을 누르는 고리 */
   private presses: PressLoop | null = null;
   private approval: AskedApproval | null = null;
@@ -222,7 +225,11 @@ export class BrowseStage implements SandboxStage {
     }
     if (site === null) {
       note(
-        new RunEvent(RunEvent.ERROR, '둘러보기에서는 누르지 않아요 (멈춘 자리는 두고 끝내요)', 0),
+        new RunEvent(
+          RunEvent.ERROR,
+          '둘러보기에서는 누르거나 출처를 더하지 않아요 (멈춘 자리는 두고 끝내요)',
+          0,
+        ),
       );
       return done;
     }
@@ -230,7 +237,9 @@ export class BrowseStage implements SandboxStage {
     const held =
       stop.kind === 'click_plan'
         ? await hold.plan(stop)
-        : await hold.finalClick(await this.tabOf(stop.pageUrl, signal), stop, signal);
+        : stop.kind === 'origins'
+          ? await hold.origins(stop, this.blocked)
+          : await hold.finalClick(await this.tabOf(stop.pageUrl, signal), stop, signal);
     if ('error' in held) return failed(held.error);
     this.approval = held.approval;
     note(new RunEvent(RunEvent.WRITE, held.line, 0));
@@ -272,6 +281,7 @@ export class BrowseStage implements SandboxStage {
   /** 모은 요청 모양을 사이트에 남긴다 (서버가 API 사이트 도구를 만든다, B3). 남기지 못해도 일은 그대로 */
   private async shipRequests(note: Note): Promise<void> {
     const calls = this.tap?.stop() ?? [];
+    this.blocked = this.tap?.blocked() ?? this.blocked;
     this.tap = null;
     if (calls.length === 0) return;
     try {
