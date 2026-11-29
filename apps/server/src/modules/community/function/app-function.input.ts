@@ -56,6 +56,8 @@ export class FunctionsShownInput extends BaseRequest {
         schedule: s.schedule ? (object(s.schedule) as FunctionDeclared['schedule']) : null,
         on: strings(s.on),
         webhook: s.webhook === true,
+        // 앱 권한은 회원의 호출에만 (blog의 AppFunctionsSpec이 먼저 막는다)
+        as: s.as === 'app' && s.call === 'member' ? ('app' as const) : null,
         file,
       };
     }

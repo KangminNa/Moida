@@ -576,7 +576,7 @@ AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도
 - 바깥 주소는 moida.json의 hosts에 적은 것만 열려요{{#appHosts}} (지금: {{appHosts}}){{/appHosts}}
 - 지도 · 메일 구독 같은 기능은 모듈로 붙여요: moida.json의 modules에 플러그인 이름(map · email)을 적은 것만 moida.js에 moida.<모듈>로 생겨요 (references/app-code.md의 "모듈")
 - 가입 · 저장이 필요하면 moida.json에 members · tables를 선언하고 화면에서 moida.js(<script src="_/moida.js">)로 읽고 써요. SQL은 쓰지 않아요 (references/app-code.md의 "회원 · 데이터 · 권한")
-- 결제 확인 · 바깥 API · 정해진 때의 정리처럼 화면만으로 못 하는 일은 앱 함수로: moida.json의 functions(call · schedule · on · webhook) · outbound(정확한 호스트) · secrets(이름만, 값은 관리자가 콘솔에서)를 적고 functions/<이름>.ts에 `export default async (input, moida) => …`를 둬요. 화면은 `await moida.fn('이름', 입력)`으로 불러요. 함수 코드는 서버가 아니라 함수 칸에서 돌고 npm · 원격 import는 막혀 있어요 (docs/앱함수.md)
+- 결제 확인 · 포인트 · 속도 제한 · 바깥 API · 정해진 때의 정리처럼 화면만으로 못 하는 일은 앱 함수로 만들어요 (references/app-functions.md: 선언 · 함수 안의 moida · 권한 · 본보기). 관리자 전용 표에 쓰는 회원 호출은 `"as": "app"`으로 앱 권한을 받고 `moida.member`로 부른 회원을 확인해요
 - 회원 · 데이터 · 쿠키 · localStorage는 그 앱의 도메인으로 연 공개 화면에서만 돼요. 미리 보기는 격리되어 열리니 moida.open이 거짓일 때도 첫 화면이 그려지게 해요
 - 마이크 · 카메라 · 위치는 moida.json의 permissions에 적은 것만 쓸 수 있어요
 - 참고한 화면은 작업 폴더의 .moida/refs/에 남겨요 (주소마다 메모 하나: 배치 · 색 · 글자 크기 · 간격). design.md의 "참고한 곳"과 같은 곳이에요

@@ -10,7 +10,7 @@ Moida가 모든 앱에 주는 것은 데이터와 그 읽기 · 쓰기뿐이다 
 - 주소가 곧 파일이다: `/<앱>/` → `index.html`, `/<앱>/about` → `about/index.html` (`about.html`은 `/<앱>/about.html`로 연다), `/<앱>/assets/app.js` → `assets/app.js`. 확장자 없는 없는 주소(`/<앱>/posts/<글>` · `/<앱>/m/<메뉴>` · `/<앱>/places/3`)는 `index.html`을 낸다: 앱 안의 화면 전환은 앱 JS가 맡는다. 확장자가 있는 없는 파일은 404.
 - `index.html`은 꼭 있어야 한다. `.html`에 `{{ }}`를 써도 글자 그대로 나간다 (Mustache는 없다).
 - 폴더를 쓸 수 있다. 한도 · 이름 규칙은 [app-rules.md](app-rules.md).
-- **주소는 모두 상대 주소로 쓴다** (`assets/app.js` · `./about/` · `../`). 웹이 HTML마다 `<base>`를 넣어 그 파일이 있는 폴더를 기준으로 풀리게 한다. `/`로 시작하는 주소는 앱 밖(사이트의 뿌리)을 가리켜 깨진다: 미리 보기 주소에는 토큰이 들어 있고, 앱 주소는 `/<앱>` 아래다. 빌드 도구를 쓰면 기준 주소를 상대로 둔다 (Vite는 `base: './'`). `<base>`를 직접 넣지 않는다.
+- **주소는 모두 상대 주소로 쓴다** (`assets/app.js` · `./about/`): 웹이 HTML마다 `<base>`를 넣어 그 파일의 폴더 기준으로 푼다. 까닭과 Vite 설정은 [app-rules.md](app-rules.md)의 `relative` · `base`.
 - 화면의 디자인은 [design.md](design.md)의 기준(스타일 · 토큰 · 체크리스트), 글 · 지어내지 않기 규칙은 [page.md](page.md)의 "모양"과 같다. 러너가 "디자인 기준" 검사로 본다.
 - 시작 코드(`index.html` · `app.js` · `app.css` · `icon.svg` · `moida.json`)는 데이터 블록을 그리는 최소한의 화면이다. 그 모양을 따라 하지 않는다: 이 앱이 하는 일(누가 · 무엇을 · 어떤 느낌)에 맞게 **이 앱의 디자인 문서(`design.md`)대로** 다시 만든다. 없으면 [design-research.md](design-research.md)대로 같은 분야의 잘 만든 화면을 찾아 보고 먼저 쓴다. 지시에 분위기 · 색 · 참고 사이트가 있으면 그것이 먼저다.
 - 흔한 템플릿 모양은 피한다 ([design.md](design.md)의 피할 것). 실제 내용 · 기능이 첫 화면에 보이게 한다.
@@ -84,7 +84,7 @@ Moida가 모든 앱에 주는 것은 데이터와 그 읽기 · 쓰기뿐이다 
 ## 회원 · 데이터 · 권한 (moida.js, 그 앱의 도메인에서만)
 
 앱 코드는 서버 코드 · SQL을 갖지 않는다. 표는 `moida.json`에 선언하고, 화면에서는 `moida.js`로 읽고 쓴다.
-쓸 수 있는 것의 목록(부품 · 함수 · 플러그인이 주는 것)은 [library.md](library.md)다. 로그인 줄은 `<moida-account>`, 표의 줄 목록은 `<moida-rows table="…"><template>…</template></moida-rows>`로 먼저 짠다.
+쓸 수 있는 것의 목록(부품 · 함수 · 플러그인이 주는 것)은 [library.md](library.md)다. 서버에서 돌 코드(포인트 · 결제 · 관리자 전용 표에 쓰기)는 앱 함수: [app-functions.md](app-functions.md). 로그인 줄은 `<moida-account>`, 표의 줄 목록은 `<moida-rows table="…"><template>…</template></moida-rows>`로 먼저 짠다.
 
 ```html
 <script src="_/moida.js"></script>
@@ -132,19 +132,6 @@ Moida가 모든 앱에 주는 것은 데이터와 그 읽기 · 쓰기뿐이다 
 ## 지도 (moida.map, 지도 플러그인)
 
 장소가 나오는 앱(맛집 · 코스 · 매장 · 여행)은 `moida.map`으로 지도를 그린다. **장소가 중심인 앱은 [map-app.md](map-app.md)의 본보기에서 시작한다** (화면 구성 · 데이터 둘 곳 · 거르기 · 지도 실패가 정해져 있다). 아래는 약속만이다. 어느 회사 지도인지(OpenStreetMap · 카카오 · 네이버 · 구글)는 관리자가 지도 플러그인에서 정하고, 앱 코드는 모른다. 지도 회사의 스크립트 · 키를 앱 코드에 직접 넣지 않는다.
-
-```html
-<div id="map" style="height:360px"></div>
-<ol id="places"></ol>
-<script src="_/moida.js"></script>
-<script>
-  const PLACES = [{ lat: 37.5665, lng: 126.978, name: '서울시청' }];
-  // 목록은 지도와 상관없이 먼저 그린다 (지도를 받지 못해도 읽히게)
-  for (const p of PLACES) document.getElementById('places').append(Object.assign(document.createElement('li'), { textContent: p.name }));
-  moida.map.create('#map', { places: PLACES, onSelect: (i, p) => console.log(p.name) })
-    .catch(() => document.getElementById('map').remove());
-</script>
-```
 
 - 거르기 · 핀 묶기 · 주소 확인(`update` · `cluster` · `map_geocode`)은 [map-app.md](map-app.md). `moida.map.create(자리, { places, zoom?, cluster?, onSelect? })` → `{ provider, map, sdk, select(i), update(places), pinned() }`. 자리에는 높이를 준다. 좌표가 있는(또는 주소를 찾은) 장소만 핀이 되고, 핀을 누르면 이름이 뜨고 `onSelect(i, place)`가 불린다. 목록에서 `select(i)`로 그 핀을 연다 (핀이 없는 장소면 `false`). **번호 `i`는 늘 넘긴 `places`의 번호다** (주소를 못 찾아 핀이 빠져도 어긋나지 않는다).
 - 지도 위의 출처 · 로고(`.leaflet-control-attribution`, 회사 로고)는 지도 회사 약관상 숨기지 않는다: `display:none` · `visibility:hidden` · `opacity:0`으로 가리면 러너 검사가 거절한다.

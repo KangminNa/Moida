@@ -18,6 +18,11 @@ export interface AppFunctionSpec {
   /** 앱 데이터 이벤트: "<표>.insert" · "<표>.update" */
   on: readonly string[];
   webhook: boolean;
+  /**
+   * 화면에서 회원이 불렀을 때의 데이터 권한 (2026-11-29). 없으면 부른 회원으로, "app"이면 앱 자신으로 돈다
+   * (스케줄 · 이벤트 · 웹훅과 같은 권한, moida.member에는 부른 회원이 그대로). call: member일 때만 적는다
+   */
+  as: 'app' | null;
 }
 
 // 앱 함수의 선언 (moida.json의 functions · outbound · secrets, docs/앱함수.md 2장, 원칙 11).
@@ -117,6 +122,7 @@ export class AppFunctionsSpec {
             schedule: f.schedule === null ? null : { ...f.schedule },
             on: [...f.on],
             webhook: f.webhook,
+            ...(f.as === 'app' ? { as: 'app' } : {}),
           },
         ]),
       ),
@@ -152,11 +158,15 @@ export class AppFunctionsSpec {
       );
     if (spec.webhook !== undefined && typeof spec.webhook !== 'boolean')
       throw new RuleViolation(`함수 ${name}의 webhook은 true · false로 적어요`);
+    // 앱 권한은 확인된 회원의 호출에만: 방문자(누구나)가 앱의 표 전체에 쓰는 길을 열지 않는다
+    if (spec.as !== undefined && (spec.as !== 'app' || call !== 'member'))
+      throw new RuleViolation(`함수 ${name}의 as는 "app"만, call: member인 함수에만 적어요`);
     return {
       call: call as AppFunctionCall,
       schedule: AppFunctionsSpec.scheduleOf(name, spec.schedule),
       on: AppFunctionsSpec.eventsOf(name, spec.on ?? [], tables),
       webhook: spec.webhook === true,
+      as: spec.as === 'app' ? ('app' as const) : null,
     };
   }
 
