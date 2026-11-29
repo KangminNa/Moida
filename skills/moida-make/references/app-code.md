@@ -13,7 +13,7 @@ Moida가 모든 앱에 주는 것은 데이터와 그 읽기 · 쓰기뿐이다 
 - **주소는 모두 상대 주소로 쓴다** (`assets/app.js` · `./about/` · `../`). 웹이 HTML마다 `<base>`를 넣어 그 파일이 있는 폴더를 기준으로 풀리게 한다. `/`로 시작하는 주소는 앱 밖(사이트의 뿌리)을 가리켜 깨진다: 미리 보기 주소에는 토큰이 들어 있고, 앱 주소는 `/<앱>` 아래다. 빌드 도구를 쓰면 기준 주소를 상대로 둔다 (Vite는 `base: './'`). `<base>`를 직접 넣지 않는다.
 - 화면의 디자인은 [design.md](design.md)의 기준(스타일 · 토큰 · 체크리스트), 글 · 지어내지 않기 규칙은 [page.md](page.md)의 "모양"과 같다. 러너가 "디자인 기준" 검사로 본다.
 - 시작 코드(`index.html` · `app.js` · `app.css` · `icon.svg` · `moida.json`)는 데이터 블록을 그리는 최소한의 화면이다. 그 모양을 따라 하지 않는다: 이 앱이 하는 일(누가 · 무엇을 · 어떤 느낌)에 맞게 **이 앱의 디자인 문서(`design.md`)대로** 다시 만든다. 없으면 [design-research.md](design-research.md)대로 같은 분야의 잘 만든 화면을 찾아 보고 먼저 쓴다. 지시에 분위기 · 색 · 참고 사이트가 있으면 그것이 먼저다.
-- 흔한 템플릿 모양을 피한다: 가운데 정렬 큰 제목 + 똑같은 카드 3개 + "Learn more" · "Get started" 같은 버튼 말 + 기본 그라디언트. 실제 내용 · 실제 기능이 첫 화면에 보이게 한다.
+- 흔한 템플릿 모양은 피한다 ([design.md](design.md)의 피할 것). 실제 내용 · 기능이 첫 화면에 보이게 한다.
 - 앱 안의 링크는 같은 탭, 다른 사이트로 가는 링크는 `target="_blank" rel="noopener noreferrer"`로 새 탭에 연다.
 - **내는 법**: 폴더가 없으면 파일을 결과물 폴더에 그대로 둔다 (앞 코드 위에 얹힌다). 폴더가 있으면 묶음 전체를 `app.zip` 하나로 낸다: `python3 -c "import shutil; shutil.make_archive('<결과물 폴더>/app', 'zip', 'dist')"`. zip 안이 새 버전의 전부다: zip에 없는 글 파일은 사라지고, 지시문에 "그대로 남아요"라고 적힌 파일(내용 없이 이름만 받은 그림 · 큰 파일)은 zip에 없어도 남는다. `app.zip`과 함께 둔 다른 파일은 묶음에 들지 않는다. zip 안에 `index.html`이 꼭 있어야 한다.
 - 빌드에 패키지가 필요하면 샌드박스에서 받을 수 있는지 먼저 본다. 받을 수 없으면 빌드 없이 손으로 쓴 HTML · CSS · JS(모듈)로 만든다.
@@ -146,14 +146,11 @@ Moida가 모든 앱에 주는 것은 데이터와 그 읽기 · 쓰기뿐이다 
 </script>
 ```
 
-- `moida.map.create(자리, { places, zoom?, cluster?, onSelect? })` → `{ provider, map, sdk, select(i), update(places), pinned() }`. 자리에는 높이를 준다. 좌표가 있는(또는 주소를 찾은) 장소만 핀이 되고, 핀을 누르면 이름이 뜨고 `onSelect(i, place)`가 불린다. 목록에서 `select(i)`로 그 핀을 연다 (핀이 없는 장소면 `false`). **번호 `i`는 늘 넘긴 `places`의 번호다** (주소를 못 찾아 핀이 빠져도 어긋나지 않는다).
-- 거르기 · 찾기로 보일 장소가 바뀌면 `update(places)`로 핀만 바꾼다 (핀이 된 수를 돌려준다). 지도를 지우고 `create`를 다시 부르지 않는다. 핀이 된 장소의 번호는 `pinned()`.
-- 장소가 수십 곳 넘게 몰리면 `cluster: true`로 가까운 핀을 숫자 하나로 묶는다 (OpenStreetMap · 카카오 · 구글. 네이버는 묶지 않고 그대로 그린다). 묶기 라이브러리를 받지 못해도 핀은 그린다.
+- 거르기 · 핀 묶기 · 주소 확인(`update` · `cluster` · `map_geocode`)은 [map-app.md](map-app.md). `moida.map.create(자리, { places, zoom?, cluster?, onSelect? })` → `{ provider, map, sdk, select(i), update(places), pinned() }`. 자리에는 높이를 준다. 좌표가 있는(또는 주소를 찾은) 장소만 핀이 되고, 핀을 누르면 이름이 뜨고 `onSelect(i, place)`가 불린다. 목록에서 `select(i)`로 그 핀을 연다 (핀이 없는 장소면 `false`). **번호 `i`는 늘 넘긴 `places`의 번호다** (주소를 못 찾아 핀이 빠져도 어긋나지 않는다).
 - 지도 위의 출처 · 로고(`.leaflet-control-attribution`, 회사 로고)는 지도 회사 약관상 숨기지 않는다: `display:none` · `visibility:hidden` · `opacity:0`으로 가리면 러너 검사가 거절한다.
 - 카카오 · 네이버 · 구글 지도는 그 앱의 도메인으로 연 화면에서만 돈다 (회사 콘솔에 그 도메인을 등록한 키). 미리 보기 · 기본 도메인처럼 격리된 화면에서는 같은 코드가 OpenStreetMap으로 그린다. 고른 회사의 지도를 받지 못해도 OpenStreetMap으로 그리고, 그것도 못 받으면 Error를 던진다: 목록이 남게 한다.
 - 좌표를 모르면 지어내지 않고 주소를 넘긴다: `places: [{ address: '서울 중구 세종대로 110', name: '서울시청' }]`. 서버가 지도 플러그인의 서버 키로 좌표를 찾아 핀을 찍는다 (찾기를 켜지 않았거나 못 찾은 주소는 빠지고, 목록은 남긴다).
 - 검색 상자 · "내 주변"은 `moida.map.search(q, { near?: { lat, lng }, size? })` → `{ places: [{ name, address, lat, lng, id }], provider, attribution }`, 주소 → 좌표는 `moida.map.geocode(address)`, 좌표 → 주소는 `moida.map.reverse(lat, lng)`. 결과 옆에 `attribution`(찾은 회사)을 작게 적는다. 찾기를 켜지 않았으면 Error(`status` 404)라 검색 상자를 숨긴다. 방문자 한 곳에서 분당 30번까지라 글자마다 부르지 않고 입력을 마치면(엔터 · 0.4초 멈춤) 부른다.
-- 장소 주소를 지시나 자료에서 받았으면 만들기 전에 일꾼 도구 `map_geocode { addresses }`(한 번에 20개)로 찾아지는지 본다. `found: false`인 주소는 도로명 주소로 고쳐 다시 보거나 답에 적는다. 찾은 좌표는 확인용이다: 코드에는 주소를 넣는다. 찾기를 켜지 않았다는 거절이면 그대로 주소만 넘긴다.
 - 찾은 좌표를 앱 데이터(`moida.from`)에 오래 저장하지 않는다 (회사 약관이 저장 기간을 정한다): 주소를 저장하고 화면을 열 때 찾는다.
 - 더 꾸미려면 `map` · `sdk`(그 회사 라이브러리)를 쓸 수 있지만, 회사가 바뀌면 그 코드는 돌지 않는다: `provider`를 보고 나눈다.
 
