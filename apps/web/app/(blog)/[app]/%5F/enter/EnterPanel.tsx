@@ -26,6 +26,7 @@ export function EnterPanel({
   const needsAgree = store || terms.appTerms !== null || terms.appPrivacy !== null;
   const [nickname, setNickname] = useState('');
   const [agreed, setAgreed] = useState(false);
+  const [notify, setNotify] = useState(false);
   const enter = useAction();
   const out = useAction();
   const busy = enter.busy !== null;
@@ -35,6 +36,7 @@ export function EnterPanel({
     const reply = await enter.run('enter', () =>
       memberApi<MemberSelf>(csrf, 'POST', 'enter', {
         nickname,
+        notifyMail: notify,
         ...agreedVersions(terms, store),
       }),
     );
@@ -65,6 +67,16 @@ export function EnterPanel({
         <small>2~20자. 이 앱에서 보이는 이름이에요 (7일에 한 번 바꿈)</small>
       </label>
       <TermsAgree terms={terms} store={store} agreed={agreed} onChange={setAgreed} />
+      <label className="member-check">
+        <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
+        <span>
+          (선택) 이 앱의 알림 메일 받기
+          <small className="member-hint">
+            이 앱이 나에게 보내는 알림이에요 (하루 5개까지, 광고 없음). 내 정보에서 언제든 끌 수
+            있어요
+          </small>
+        </span>
+      </label>
       {enter.problem && <p className="error">{enter.problem}</p>}
       <button className="cta" type="submit" disabled={busy || !nickname || (needsAgree && !agreed)}>
         {busy ? '참여하는 중' : '참여'}

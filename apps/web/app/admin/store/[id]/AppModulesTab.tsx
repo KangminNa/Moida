@@ -2,11 +2,18 @@
 
 import type { AdminApp } from '../../../_blog/types';
 import { api } from '../../../_lib/client-api';
+import { useAction } from '../../../_lib/use-action';
 import { useLiveValue } from '../../../_lib/use-live';
 import type { Plugin, PluginList } from '../../../_platform/types';
 
-/** 플러그인의 사용량 동작이 돌려주는 모양 (목록 파일 app.usage, 플러그인 API 0.17) */
-type ModuleUsage = { lines: { label: string; value: number }[] };
+/**
+ * 플러그인의 사용량 동작이 돌려주는 모양 (목록 파일 app.usage, 플러그인 API 0.17). 플러그인 응답이라 서버 view 타입이 없다.
+ * switches (2026-11-29): 관리자만 바꾸는 앱마다의 스위치 (누르면 POST /api/p/<플러그인>/<path> { on })
+ */
+type ModuleUsage = {
+  lines: { label: string; value: number }[];
+  switches?: { key: string; label: string; on: boolean; help: string; path: string }[];
+};
 
 const TOPICS: readonly string[] = ['blog.app_code.*', 'platform.plugin.changed'];
 
@@ -94,14 +101,46 @@ function ModuleRow({
   );
 }
 
-/** 사용량 한 줄: 플러그인의 사용량 동작(/api/p/<플러그인>/<app.usage>)이 준 { lines } */
+/** 사용량 한 줄과 스위치: 플러그인의 사용량 동작(/api/p/<플러그인>/<app.usage>)이 준 { lines, switches } */
 function ModuleUsageLine({ plugin, path }: { plugin: string; path: string }) {
   const usage = useLiveValue(
     `module-usage:${plugin}:${path}`,
     () => api<ModuleUsage>('GET', `/api/p/${plugin}/${path}`),
     TOPICS,
   );
+  const flip = useAction();
   if (usage.error) return <p className="error">{usage.error}</p>;
   if (!usage.data) return null;
-  return <p>{usage.data.lines.map((l) => `${l.label} ${l.value.toLocaleString()}`).join(' · ')}</p>;
+
+  async function toggle(s: NonNullable<ModuleUsage['switches']>[number]) {
+    if (s.on && !window.confirm(`${s.label}을 끌까요? 아직 보내지 않은 것은 보내지 않아요`)) return;
+    await flip.run(
+      `switch:${s.key}`,
+      () => api('POST', `/api/p/${plugin}/${s.path}`, { on: !s.on }),
+      {
+        reload: usage.reload,
+      },
+    );
+  }
+
+  return (
+    <>
+      <p>{usage.data.lines.map((l) => `${l.label} ${l.value.toLocaleString()}`).join(' · ')}</p>
+      {(usage.data.switches ?? []).map((s) => (
+        <label key={s.key} className="field">
+          <span>
+            <input
+              type="checkbox"
+              checked={s.on}
+              disabled={flip.busy !== null}
+              onChange={() => toggle(s)}
+            />{' '}
+            {s.label}
+          </span>
+          <small>{s.help}</small>
+        </label>
+      ))}
+      {flip.problem && <p className="error">{flip.problem}</p>}
+    </>
+  );
 }

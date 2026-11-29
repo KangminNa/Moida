@@ -10,6 +10,7 @@ const member = {
   joinedAt: '2026-11-19T02:58:00.000Z',
   writableAt: '2026-11-19T03:03:00.000Z',
   blockedUntil: null,
+  notifyMail: false,
   version: 1,
 } satisfies MemberSelf;
 

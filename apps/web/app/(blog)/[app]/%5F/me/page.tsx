@@ -8,6 +8,7 @@ import {
   writeNotice,
 } from '../../../../_community/member-page';
 import { NewsMail } from '../../../../_community/NewsMail';
+import { NotifyMail } from '../../../../_community/NotifyMail';
 import { AccountFill } from './AccountFill';
 import { MePanel } from './MePanel';
 
@@ -37,6 +38,12 @@ export default async function MePage({ params }: Props) {
       />
       <AccountFill key={`fill:${account.version}`} csrf={place.csrf} account={account} />
       <NewsMail key={`news:${account.version}`} csrf={place.csrf} account={account} />
+      <NotifyMail
+        key={`notify:${member.version}`}
+        csrf={place.csrf}
+        member={member}
+        email={account.email}
+      />
       <LeavePanel base={place.base} csrf={place.csrf} community={place.app.community} />
     </MemberFrame>
   );

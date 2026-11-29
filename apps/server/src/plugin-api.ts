@@ -19,6 +19,8 @@
 // 0.16 (2026-11-27): moida.own() — 이벤트 처리기 · 확인 메일 · 관리 동작도 자기 동작을 부른다 (email의 MailGate)
 // 0.17 (2026-11-28): 앱 모듈 — work.appId(앱 도메인 · 공통 앱 도메인으로 온 요청의 앱), 목록 파일 app(앱마다 설정 칸 · 한도 · 사용량 동작).
 //     앱은 moida.json의 modules에 적은 플러그인만 moida.js에 붙는다 (docs/스토어.md 15장)
+// 0.19 (2026-11-29): Operation.FUNCTION — 앱 함수만 부르는 동작 (REST · MCP로는 없는 것과 같다).
+//     lookup:member-address — 회원 알림 메일을 받기로 한 회원의 메일(회원 id → 메일). 서버 자신의 동작에서만 묻는다 (email의 notify)
 // 0.18 (2026-11-29): EventStream — api 동작이 흘려보내기를 돌려주면 REST 입구가 SSE로 열어 둔다 (browser-tabs의 화면: 긴 물음 대신)
 export {
   ActionResult,

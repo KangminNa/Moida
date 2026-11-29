@@ -15,6 +15,9 @@
     "community.account.news": {
       "fields": ["accountId", "agreed"]
     },
+    "community.member.notify": {
+      "fields": ["appId", "memberId", "on"]
+    },
     "community.setting.changed": {
       "fields": ["approvalId", "outcome", "error?"]
     },

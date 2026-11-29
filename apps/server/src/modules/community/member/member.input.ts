@@ -59,12 +59,17 @@ export class EnterInput extends BaseRequest {
   private constructor(
     readonly nickname: string,
     readonly agreement: Agreement,
+    /** 이 앱의 알림 메일 받기 (선택, 2026-11-29). 보내지 않으면 받지 않음 */
+    readonly notifyMail: boolean,
   ) {
     super();
   }
 
   static from(raw: unknown): EnterInput {
-    return BaseRequest.read(raw, (f) => new EnterInput(f.text('nickname', 60), Agreement.of(f)));
+    return BaseRequest.read(
+      raw,
+      (f) => new EnterInput(f.text('nickname', 60), Agreement.of(f), NotifyInput.optional(f, raw)),
+    );
   }
 }
 
@@ -90,5 +95,22 @@ export class RenameInput extends BaseRequest {
 
   static from(raw: unknown): RenameInput {
     return BaseRequest.read(raw, (f) => new RenameInput(f.version(), f.text('nickname', 60)));
+  }
+}
+
+/** 회원 알림 메일 받기 켜고 끄기 (내 정보, 2026-11-29): { on } */
+export class NotifyInput extends BaseRequest {
+  private constructor(readonly on: boolean) {
+    super();
+  }
+
+  /** 가입 · 참여의 notifyMail 칸 (선택): 없거나 null이면 받지 않음 */
+  static optional(f: RequestFields, raw: unknown): boolean {
+    const value = (raw as { notifyMail?: unknown } | null)?.notifyMail;
+    return value === undefined || value === null ? false : f.boolean('notifyMail');
+  }
+
+  static from(raw: unknown): NotifyInput {
+    return BaseRequest.read(raw, (f) => new NotifyInput(f.boolean('on')));
   }
 }

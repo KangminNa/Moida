@@ -13,7 +13,7 @@ import { AccountRepository } from '../account/account.repository';
 import { TermsQuery } from '../terms/terms.query';
 import { TermsConsent } from '../terms/terms-consent.policy';
 import { Member } from './member';
-import type { EnterInput, LeaveInput, MemberPlace, RenameInput } from './member.input';
+import type { EnterInput, LeaveInput, MemberPlace, NotifyInput, RenameInput } from './member.input';
 import { MemberRepository } from './member.repository';
 
 // 앱 회원 쓰기 (스토어 3-1, 스토어 계정 2026-11-26): 로그인한 계정의 앱 참여 · 닉네임 바꾸기 · 이 앱에서 나가기.
@@ -57,6 +57,7 @@ export class MemberService extends BaseService {
         now,
       );
       member.agree(req.agreement.appTermsVersion, req.agreement.appPrivacyVersion);
+      if (req.notifyMail) member.setNotify(true, now, place.spaceId);
       await new MemberRepository(tx).save(member);
       return member;
     });
@@ -77,6 +78,37 @@ export class MemberService extends BaseService {
   }
 
   /**
+   * 회원 알림 메일 받기 (그 회원만, 2026-11-29 원칙 7의 예외): 켜면 관리자가 이 앱의 회원 알림 메일을 켰을 때
+   * 앱이 보내는 알림이 하루 한도 안에서 메일로 온다. 차단 중이어도 끌 수 있다
+   */
+  async notify(actor: Actor, place: MemberPlace, req: NotifyInput): Promise<Member> {
+    const me = MemberActor.require(actor, place.appId);
+    await this.assertApp(actor, place);
+    return this.transaction(async (tx) => {
+      const members = new MemberRepository(tx);
+      const member = await members.lock(place.appId, me.id);
+      member.setNotify(req.on, new Date(), place.spaceId);
+      await members.save(member);
+      return member;
+    });
+  }
+
+  /**
+   * 메일의 해지 링크로 끊었다 (메일 플러그인의 plugin.email.notify_off, 일꾼): 회원의 받기를 끈다.
+   * 이미 목록에서 빠졌으니 이벤트는 남기지 않는다. 두 번 와도 같다
+   */
+  async notifyOff(actor: Actor, appId: string, memberId: string): Promise<void> {
+    actor.assertOwnerOrSystem();
+    await this.transaction(async (tx) => {
+      const members = new MemberRepository(tx);
+      const member = await members.lockOrNull(appId, memberId);
+      if (!member?.notifyOn) return;
+      member.setNotify(false, new Date(), '', false);
+      await members.save(member);
+    });
+  }
+
+  /**
    * 이 앱에서 나가기 (그 회원만, 3-4): 계정 비밀번호가 맞아야 한다. 이 앱의 닉네임 · 계정 연결을 지우고(Member.leave)
    * 글 · 댓글은 "탈퇴한 회원"으로 남는다. 계정과 로그인은 그대로다 (다른 앱은 계속 쓴다). 차단 중이어도 나갈 수 있다
    */
@@ -90,7 +122,7 @@ export class MemberService extends BaseService {
     await this.transaction(async (tx) => {
       const members = new MemberRepository(tx);
       const member = await members.lock(place.appId, me.id);
-      member.leave(new Date());
+      member.leave(new Date(), place.spaceId);
       await members.save(member);
     });
   }

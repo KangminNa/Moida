@@ -18,12 +18,18 @@ import { PluginRegistry } from './plugin-registry';
 @Injectable()
 export class PackageService extends BaseService {
   /** 기능 패키지가 물을 수 있는 코어의 읽기 (플러그인 API 0.13). 방문자에게 보이는 것만 돌려주는 종류만 둔다 */
-  static readonly LOOKUPS: readonly string[] = ['app', 'app-id', 'app-url', 'news-address'];
+  static readonly LOOKUPS: readonly string[] = [
+    'app',
+    'app-id',
+    'app-url',
+    'news-address',
+    'member-address',
+  ];
   /**
    * 서버 자신으로만 묻는 읽기 (0.15, 2026-11-27): 소식 메일을 받기로 한 계정의 메일. 이벤트 · 반복 작업(SYSTEM)에서만 되고,
    * 관리자 · 에이전트 · 방문자의 동작에서는 막는다 (회원 메일이 화면 · 도구로 새지 않게)
    */
-  static readonly SYSTEM_LOOKUPS: readonly string[] = ['news-address'];
+  static readonly SYSTEM_LOOKUPS: readonly string[] = ['news-address', 'member-address'];
   constructor(
     db: Database,
     private readonly registry: PluginRegistry,
@@ -46,13 +52,15 @@ export class PackageService extends BaseService {
     appId: string | null = null,
   ): Promise<ToolAnswer> {
     const at = this.registry.operationAt(plugin, method, path);
-    if (!at) throw new NotFound(`없는 경로예요: ${method} /api/p/${plugin}/${path}`);
+    // 앱 함수만 부르는 동작 (0.19)은 REST로 없는 경로와 같다 (곳 · 앱을 꾸며 부르지 못하게)
+    if (!at || at.found.operation.allow === Operation.FUNCTION)
+      throw new NotFound(`없는 경로예요: ${method} /api/p/${plugin}/${path}`);
     return this.run(actor, at.found, { ...raw, ...at.params }, place, appId);
   }
 
   /**
    * 앱 함수가 붙인 모듈의 동작 (moida.module(패키지).이름, 2026-11-29, docs/앱함수.md 4장): 목록 파일 api에 있는 동작을
-   * 앱 화면과 같은 방문자의 눈으로 (Operation.ANYONE만, 관리 · 승인이 필요한 동작은 없는 것과 같다). appId는 부른 함수의 앱
+   * 앱 화면과 같은 방문자의 눈으로 (Operation.ANYONE · FUNCTION만, 관리 · 승인이 필요한 동작은 없는 것과 같다). appId는 부른 함수의 앱
    */
   callNamed(
     plugin: string,
@@ -62,7 +70,8 @@ export class PackageService extends BaseService {
     appId: string,
   ): Promise<ToolAnswer> {
     const found = this.registry.apiOperation(plugin, name);
-    if (!found || found.operation.allow !== Operation.ANYONE)
+    const allow = found?.operation.allow;
+    if (!found || (allow !== Operation.ANYONE && allow !== Operation.FUNCTION))
       throw new NotFound(`없는 모듈 동작이에요: ${plugin}.${name}`);
     return this.run(new VisitorActor(), found, raw, place, appId);
   }

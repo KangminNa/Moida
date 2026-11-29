@@ -16,6 +16,43 @@ export interface DeliveryRow {
 }
 export type DeliveryNew = Partial<DeliveryRow> & Pick<DeliveryRow, 'send_id' | 'subscriber_id' | 'status'>;
 
+/** email.notify_apps */
+export interface NotifyAppRow {
+  app_id: string;
+  space_id: string;
+  enabled_at: Date;
+}
+export type NotifyAppNew = Partial<NotifyAppRow> & Pick<NotifyAppRow, 'app_id' | 'space_id'>;
+
+/** email.notify_members */
+export interface NotifyMemberRow {
+  member_id: string;
+  space_id: string;
+  app_id: string;
+  token: string;
+  created_at: Date;
+}
+export type NotifyMemberNew = Partial<NotifyMemberRow> & Pick<NotifyMemberRow, 'member_id' | 'space_id' | 'app_id' | 'token'>;
+
+/** email.notify_notes.status (값 목록 CHECK) */
+export const NOTIFY_NOTE_STATUS = ['queued', 'sending', 'sent', 'failed'] as const;
+export type NotifyNoteStatus = (typeof NOTIFY_NOTE_STATUS)[number];
+/** email.notify_notes */
+export interface NotifyNoteRow {
+  id: string;
+  space_id: string;
+  app_id: string;
+  member_id: string;
+  subject: string;
+  body: string;
+  status: NotifyNoteStatus;
+  error: string | null;
+  created_at: Date;
+  claimed_at: Date | null;
+  sent_at: Date | null;
+}
+export type NotifyNoteNew = Partial<NotifyNoteRow> & Pick<NotifyNoteRow, 'id' | 'space_id' | 'app_id' | 'member_id' | 'subject' | 'body'>;
+
 /** email.sends.status (값 목록 CHECK) */
 export const SEND_STATUS = ['draft', 'ready', 'sending', 'done', 'cancelled'] as const;
 export type SendStatus = (typeof SEND_STATUS)[number];
@@ -65,7 +102,7 @@ export interface SubscriberRow {
 export type SubscriberNew = Partial<SubscriberRow> & Pick<SubscriberRow, 'id' | 'address' | 'status' | 'token'>;
 
 /** email.usage.kind (값 목록 CHECK) */
-export const USAGE_KIND = ['code', 'notice', 'answer', 'test', 'confirm', 'post', 'news'] as const;
+export const USAGE_KIND = ['code', 'notice', 'answer', 'test', 'confirm', 'post', 'news', 'notify'] as const;
 export type UsageKind = (typeof USAGE_KIND)[number];
 /** email.usage */
 export interface UsageRow {

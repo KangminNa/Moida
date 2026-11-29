@@ -27,6 +27,11 @@ export abstract class Operation<I = unknown> {
   static readonly OWNER = 'owner';
   /** 서버 자신만: 이벤트로 도는 동작 (moida.onEvent에 넘긴 Command). REST · MCP로는 누구도 부르지 못한다 */
   static readonly SYSTEM = 'system';
+  /**
+   * 앱 함수만 (플러그인 API 0.19, 2026-11-29): 앱 함수가 붙인 모듈로 부르는 동작 (moida.module(패키지).이름).
+   * REST · MCP로는 누구도 부르지 못하고, 코어가 부른 함수의 앱(work.appId)을 붙여 방문자의 눈으로 돌린다 (email의 notify)
+   */
+  static readonly FUNCTION = 'function';
 
   /** 패키지 안에서 유일한 이름. 목록 파일의 api · tools가 이 이름으로 가리킨다 */
   abstract readonly name: string;
@@ -49,6 +54,8 @@ export abstract class Operation<I = unknown> {
   check(actor: Actor): void {
     if (this.allow === Operation.SYSTEM) {
       if (actor.kind !== 'system') throw new Forbidden(Operation.SYSTEM);
+    } else if (this.allow === Operation.FUNCTION) {
+      if (actor.kind !== 'visitor') throw new Forbidden(Operation.FUNCTION);
     } else if (this.allow === Operation.OWNER) actor.assertOwner();
     else if (this.allow !== Operation.ANYONE) actor.assertCan(this.allow);
   }
