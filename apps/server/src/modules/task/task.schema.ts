@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, real, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorStatus, ApprovalStatus, ChatDeliver, ChatEffort, ChatStopMode, ChatUpdateKind, ExternalToolAuth, ExternalToolStatus, GoalRunCheckpoint, GoalRunStatus, GoalStatus, LearnedRuleScope, LearnedRuleStatus, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, RuleMarkMark, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, SkillDraftAction, SkillDraftStatus, SkillUseSource, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict } from './task.tables';
+import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalStatus, ChatDeliver, ChatEffort, ChatStopMode, ChatUpdateKind, ExternalToolAuth, ExternalToolStatus, GoalRunCheckpoint, GoalRunStatus, GoalStatus, LearnedRuleScope, LearnedRuleStatus, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, RuleMarkMark, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, SkillDraftAction, SkillDraftStatus, SkillUseSource, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict } from './task.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const xid8Column = customType<{ data: string }>({ dataType: () => 'xid8' });
@@ -111,6 +111,17 @@ export const apiConnectors = taskSchema.table('api_connectors', {
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  auth: text('auth').$type<ApiConnectorAuth>().notNull(),
+  oauth: jsonb('oauth').notNull(),
+  oauth_pending: text('oauth_pending'),
+  token: byteaColumn('token'),
+  token_nonce: byteaColumn('token_nonce'),
+  token_expires_at: timestamp('token_expires_at', { withTimezone: true }),
+  token_refresh_at: timestamp('token_refresh_at', { withTimezone: true }),
+  oauth_error: text('oauth_error'),
+  oauth_client_id: text('oauth_client_id'),
+  oauth_client_secret: byteaColumn('oauth_client_secret'),
+  oauth_client_nonce: byteaColumn('oauth_client_nonce'),
 });
 
 /** task.approvals */
@@ -209,6 +220,9 @@ export const externalTools = taskSchema.table('external_tools', {
   oauth_error: text('oauth_error'),
   catalog_pending: jsonb('catalog_pending'),
   catalog_changed_at: timestamp('catalog_changed_at', { withTimezone: true }),
+  oauth_client_id: text('oauth_client_id'),
+  oauth_client_secret: byteaColumn('oauth_client_secret'),
+  oauth_client_nonce: byteaColumn('oauth_client_nonce'),
 });
 
 /** task.goal_rounds */

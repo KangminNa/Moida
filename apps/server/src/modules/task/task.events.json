@@ -151,6 +151,9 @@
     "task.api_connector.plug_failed": {
       "fields": ["connectorId", "approvalId", "outcome", "error"]
     },
+    "task.api_connector.noted": {
+      "fields": ["connectorId"]
+    },
     "task.api_call.ran": {
       "fields": ["callId", "approvalId", "outcome"]
     }

@@ -8,6 +8,7 @@ import {
   TableEntity,
   type Unchecked,
 } from '../../platform';
+import { OAuthGrant } from '../external-tool/oauth-grant.policy';
 import type { ApiConnectorNew, ApiConnectorRow } from '../task.tables';
 import { ApiConnectorView, ApiToolView, ProposedApiView } from './api-connector.view';
 import { ApiSpec } from './api-spec.policy';
@@ -19,7 +20,9 @@ export type ApiSource = { kind: string; url: string | null };
 // 일꾼이 쓴 정의서(ApiSpec)로 붙인다. 새 커넥터는 제안(proposed)으로 두고 결재(task.api.plug)가 승인되면 켠다.
 // 켜진 커넥터를 고치는 제안은 pending_spec에 두고 승인되면 앞 정의서를 history에 쌓고 바꾼다 (앞 버전을 남긴다).
 // 키(정의서의 머리글마다 값)는 관리자가 콘솔에서 넣고 서버 키로 잠근다. 부를 때 서버 안에서만 풀고 AI · 화면 · 로그에 내지 않는다.
-// 기본 주소의 출처가 바뀌는 새 버전은 키를 지운다 (키가 다른 곳으로 가지 않게)
+// 기본 주소의 출처가 바뀌는 새 버전은 키를 지운다 (키가 다른 곳으로 가지 않게).
+// OAuth 로그인(auth oauth, 2026-11-29)의 흐름은 같은 줄의 ApiLogin이 버전 없이 적고, 여기서는 부를 때 접근 토큰을 Bearer로 싣는다.
+// 로그인 서버가 바뀌는 새 버전은 클라이언트까지, 기본 주소의 출처가 바뀌면 토큰을 지운다
 export class ApiConnector extends TableEntity<ApiConnectorRow, ApiConnectorNew> {
   /** 커넥터를 붙이거나 정의서를 바꾸는 결재 */
   static readonly PLUG = 'task.api.plug';
@@ -27,6 +30,8 @@ export class ApiConnector extends TableEntity<ApiConnectorRow, ApiConnectorNew> 
   static readonly ACTIVE = 'active';
   static readonly PROPOSED = 'proposed';
   static readonly OFF = 'off';
+  static readonly OAUTH = 'oauth';
+  static readonly HEADER = 'header';
   static readonly HISTORY_MAX = 10;
   static readonly NOTE_MAX = 1000;
   private static readonly NAME = /^[a-z][a-z0-9-]{1,29}$/;
@@ -70,6 +75,7 @@ export class ApiConnector extends TableEntity<ApiConnectorRow, ApiConnectorNew> 
         title: '',
         base: spec.base,
         spec: spec.json(),
+        auth: spec.oauth ? ApiConnector.OAUTH : ApiConnector.HEADER,
         status: ApiConnector.PROPOSED,
         source: ApiConnector.sourceOf(fields.source),
         proposed_by: agentId,
@@ -107,10 +113,18 @@ export class ApiConnector extends TableEntity<ApiConnectorRow, ApiConnectorNew> 
     return ApiSpec.from(this.row.spec);
   }
 
-  /** 부를 수 있는가: 켜져 있고 머리글마다 키가 있다 */
-  assertReady(box: SecretBox): void {
+  /** 부를 수 있는가: 켜져 있고 머리글마다 키가 있고, OAuth면 접근 토큰이 1분 넘게 남았다 */
+  assertReady(box: SecretBox, now: Date): void {
     if (this.row.status !== ApiConnector.ACTIVE)
       throw new RuleViolation(`${this.row.name}: 켜진 커넥터가 아니에요`);
+    const until = this.row.token_expires_at?.getTime() ?? null;
+    if (
+      this.row.auth === ApiConnector.OAUTH &&
+      (!this.row.token || (until !== null && until <= now.getTime() + OAuthGrant.HAND_MS))
+    )
+      throw new RuleViolation(
+        `${this.row.name}: 로그인이 필요해요. 관리자에게 커넥터 화면에서 로그인해 달라고 하세요`,
+      );
     const keys = this.keys(box);
     for (const h of this.spec().headers)
       if (!keys[h.name])
@@ -124,6 +138,7 @@ export class ApiConnector extends TableEntity<ApiConnectorRow, ApiConnectorNew> 
     if (this.proposed) {
       this.put('spec', spec.json());
       this.put('base', spec.base);
+      this.put('auth', spec.oauth ? ApiConnector.OAUTH : ApiConnector.HEADER);
     } else this.put('pending_spec', spec.json());
     this.accept({ note }, ApiConnector.RULES);
     this.put('updated_at', now);
@@ -141,6 +156,7 @@ export class ApiConnector extends TableEntity<ApiConnectorRow, ApiConnectorNew> 
     if (this.proposed) this.put('status', ApiConnector.ACTIVE);
     else if (this.row.pending_spec) {
       const next = ApiSpec.from(this.row.pending_spec);
+      this.settleLogin(this.spec(), next);
       if (new URL(next.base).origin !== new URL(this.row.base).origin) this.clearSecret();
       const history = Array.isArray(this.row.history) ? this.row.history : [];
       this.put('history', [this.row.spec, ...history].slice(0, ApiConnector.HISTORY_MAX));
@@ -204,24 +220,45 @@ export class ApiConnector extends TableEntity<ApiConnectorRow, ApiConnectorNew> 
     this.put('updated_at', now);
   }
 
-  /** 보낼 때 싣는 머리글 (서버 안에서만 푼다) */
+  /** 보낼 때 싣는 머리글 (서버 안에서만 푼다). OAuth면 접근 토큰을 Authorization: Bearer로 */
   headers(box: SecretBox): Record<string, string> {
     const keys = this.keys(box);
-    return Object.fromEntries(
-      this.spec().headers.flatMap((h) =>
-        keys[h.name] ? [[h.name, h.value(keys[h.name] ?? '')]] : [],
+    const { token, token_nonce: nonce } = this.row;
+    const bundle =
+      this.row.auth === ApiConnector.OAUTH && token && nonce
+        ? box.open(new SealedSecret(token, nonce))
+        : null;
+    return {
+      ...Object.fromEntries(
+        this.spec().headers.flatMap((h) =>
+          keys[h.name] ? [[h.name, h.value(keys[h.name] ?? '')]] : [],
+        ),
       ),
-    );
+      ...(bundle ? { Authorization: `Bearer ${OAuthGrant.accessOf(bundle)}` } : {}),
+    };
   }
 
-  /** 서버 키를 바꾼 뒤 지금 키로 다시 잠근다. 바꿨으면 true */
+  /** 서버 키를 바꾼 뒤 지금 키로 다시 잠근다 (키 · OAuth 토큰 · 클라이언트 비밀값). 바꿨으면 true */
   reseal(box: SecretBox): boolean {
-    const { secret, nonce } = this.row;
-    const again = secret && nonce ? box.reseal(new SealedSecret(secret, nonce)) : null;
-    if (!again) return false;
-    this.put('secret', again.ciphertext);
-    this.put('nonce', again.nonce);
-    return true;
+    const r = this.row;
+    const again = (c: Buffer | null, n: Buffer | null) =>
+      c && n ? box.reseal(new SealedSecret(c, n)) : null;
+    const keys = again(r.secret, r.nonce);
+    const token = again(r.token, r.token_nonce);
+    const client = again(r.oauth_client_secret, r.oauth_client_nonce);
+    if (keys) {
+      this.put('secret', keys.ciphertext);
+      this.put('nonce', keys.nonce);
+    }
+    if (token) {
+      this.put('token', token.ciphertext);
+      this.put('token_nonce', token.nonce);
+    }
+    if (client) {
+      this.put('oauth_client_secret', client.ciphertext);
+      this.put('oauth_client_nonce', client.nonce);
+    }
+    return keys !== null || token !== null || client !== null;
   }
 
   view(box: SecretBox, spent: number): ApiConnectorView {
@@ -233,11 +270,11 @@ export class ApiConnector extends TableEntity<ApiConnectorRow, ApiConnectorNew> 
     );
   }
 
-  /** 일꾼에게 보이는 한 줄 (api_tools): 키가 있는지 · 남은 횟수 */
-  toolView(box: SecretBox, spent: number): ApiToolView {
+  /** 일꾼에게 보이는 한 줄 (api_tools): 키 · 로그인이 갖춰졌는지 · 남은 횟수 */
+  toolView(box: SecretBox, spent: number, now: Date): ApiToolView {
     let ready = true;
     try {
-      this.assertReady(box);
+      this.assertReady(box, now);
     } catch {
       ready = false;
     }
@@ -268,6 +305,28 @@ export class ApiConnector extends TableEntity<ApiConnectorRow, ApiConnectorNew> 
   private clearSecret(): void {
     this.put('secret', null);
     this.put('nonce', null);
+  }
+
+  /**
+   * 새 버전의 로그인 칸을 맞춘다: 로그인 방식이 바뀌거나 로그인 서버가 다르면 클라이언트까지 지우고(비밀값이 다른 서버로 가지 않게),
+   * 기본 주소의 출처가 바뀌면 토큰을 지운다 (토큰이 다른 곳으로 가지 않게). 로그인 칸은 ApiLogin이 다루는 것과 같다
+   */
+  private settleLogin(before: ApiSpec, next: ApiSpec): void {
+    const sameOrigin = new URL(next.base).origin === new URL(before.base).origin;
+    const sameServer = next.oauth
+      ? next.oauth.sameServer(before.oauth, sameOrigin)
+      : before.oauth === null;
+    if (!sameServer || !sameOrigin) {
+      for (const c of ['token', 'token_nonce', 'token_expires_at', 'token_refresh_at'] as const)
+        this.put(c, null);
+      this.put('oauth', {});
+      this.put('oauth_pending', null);
+      this.put('oauth_error', null);
+    }
+    if (!sameServer)
+      for (const c of ['oauth_client_id', 'oauth_client_secret', 'oauth_client_nonce'] as const)
+        this.put(c, null);
+    this.put('auth', next.oauth ? ApiConnector.OAUTH : ApiConnector.HEADER);
   }
 
   private static sourceOf(source: ApiSource): ApiSource {

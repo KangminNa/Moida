@@ -5,13 +5,15 @@ import { ApiCallJob } from './api-connector/api-call.job';
 import { ApiCallService } from './api-connector/api-call.service';
 import { ApiConnectorQuery } from './api-connector/api-connector.query';
 import { ApiConnectorService } from './api-connector/api-connector.service';
+import { ApiConnectorOAuthService } from './api-connector/api-connector-oauth.service';
+import { ApiConnectorRefreshJob } from './api-connector/api-connector-refresh.job';
 import { ApiDecisionHandler } from './api-connector/api-decision.handler';
 import { ToolFinderQuery } from './tool-finder/tool-finder.query';
 import { ToolRegistryGateway } from './tool-finder/tool-registry.gateway';
 
 // API 커넥터를 일꾼 · 서버 키 바꾸기에 잇는다 (2026-11-24, task.module이 길어지지 않게 TaskSettings처럼 따로).
 //   결재가 정해지면 커넥터를 켜거나 한 번 부르고(ApiDecisionHandler), 상태 묻기 · 파일 받기는 마감 작업(ApiCallJob),
-//   서버 키를 바꾸면 키를 다시 잠근다
+//   OAuth 로그인(2026-11-29)의 토큰 갱신은 마감 작업(ApiConnectorRefreshJob), 서버 키를 바꾸면 키 · 토큰 · 클라이언트 비밀값을 다시 잠근다
 @Injectable()
 export class TaskConnectors implements OnModuleInit {
   /** 모듈의 providers에 펼치는 것 (API 커넥터 · 도구 찾기) */
@@ -22,6 +24,8 @@ export class TaskConnectors implements OnModuleInit {
     ApiCallService,
     ApiCallGateway,
     ApiCallJob,
+    ApiConnectorOAuthService,
+    ApiConnectorRefreshJob,
     ApiDecisionHandler,
     ToolRegistryGateway,
     ToolFinderQuery,
@@ -32,12 +36,14 @@ export class TaskConnectors implements OnModuleInit {
     private readonly rotation: SecretRotation,
     private readonly decisions: ApiDecisionHandler,
     private readonly calls: ApiCallJob,
+    private readonly refresh: ApiConnectorRefreshJob,
     private readonly connectors: ApiConnectorService,
   ) {}
 
   onModuleInit(): void {
     for (const topic of ApiDecisionHandler.TOPICS) this.workers.on(topic, this.decisions);
     this.workers.due(this.calls);
+    this.workers.due(this.refresh);
     this.rotation.register('task.api_connectors', (actor) => this.connectors.resealSecrets(actor));
   }
 }

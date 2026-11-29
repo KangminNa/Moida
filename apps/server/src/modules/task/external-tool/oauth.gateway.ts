@@ -10,10 +10,10 @@ class OAuthAnswer {
   ) {}
 }
 
-// OAuth 커넥터(C1)가 로그인 서버를 부르는 길 하나: 보호된 자원 정보 · 로그인 서버 정보 · 동적 등록 · 토큰 받기 · 갱신.
+// OAuth 커넥터(C1 · API 커넥터)가 로그인 서버를 부르는 길 하나: 보호된 자원 정보 · 로그인 서버 정보 · 동적 등록 · 토큰 받기 · 갱신.
 // 바깥에 붙는 규칙(https만 · 내부망 막기 · 확인한 주소로만)은 PublicHttpsGateway가 맡는다.
 // 리다이렉트는 GET만 MAX_HOPS번까지 따라가고 매번 다시 확인한다 (https가 아니면 멈춘다). POST(등록 · 토큰)는 따라가지 않는다.
-// 한도: 시간 timeoutMs, 답 MAX_BYTES. 본문 · 토큰 · 폼은 로그와 오류 글에 싣지 않는다.
+// 한도: 시간 timeoutMs, 답 MAX_BYTES. 본문 · 토큰 · 폼 · 클라이언트 비밀값은 로그와 오류 글에 싣지 않는다.
 // 시험에서만(TEST_LOOPBACK_ENV=1) 127.0.0.1 · [::1]를 그대로 적은 주소의 가짜 서버를 열고, 그 주소는 https 대신 http로 말한다
 export class OAuthGateway extends PublicHttpsGateway {
   static readonly MAX_BYTES = 256 * 1024;
@@ -36,9 +36,13 @@ export class OAuthGateway extends PublicHttpsGateway {
     return this.send(url, 'POST', 'application/json', JSON.stringify(body));
   }
 
-  /** 폼을 POST (토큰 받기 · 갱신) */
-  postForm(url: URL, form: URLSearchParams): Promise<OAuthAnswer> {
-    return this.send(url, 'POST', 'application/x-www-form-urlencoded', form.toString());
+  /** 폼을 POST (토큰 받기 · 갱신). headers는 클라이언트 인증(OAuthClient.request의 Basic)만 */
+  postForm(
+    url: URL,
+    form: URLSearchParams,
+    headers: Readonly<Record<string, string>> = {},
+  ): Promise<OAuthAnswer> {
+    return this.send(url, 'POST', 'application/x-www-form-urlencoded', form.toString(), headers);
   }
 
   private async get(start: URL): Promise<OAuthAnswer> {
@@ -58,9 +62,14 @@ export class OAuthGateway extends PublicHttpsGateway {
     method: string,
     type: string | null,
     body: string | null,
+    extra: Readonly<Record<string, string>> = {},
   ): Promise<OAuthAnswer> {
     const target = await this.pin(url);
-    const headers = { accept: 'application/json', ...(type ? { 'content-type': type } : {}) };
+    const headers = {
+      accept: 'application/json',
+      ...(type ? { 'content-type': type } : {}),
+      ...extra,
+    };
     return this.call(async (signal) => {
       const res = await this.open(target, method, headers, body, signal);
       const text = (await PublicHttpsGateway.readAll(res, OAuthGateway.MAX_BYTES)).toString('utf8');

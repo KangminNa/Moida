@@ -108,6 +108,8 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/api-connectors/:id/calls': 403,
   // OAuth 커넥터의 돌아오는 곳 (C1): 관리자의 브라우저만. 방문자는 403
   'GET /api/external-tools/oauth/callback': 403,
+  // API 커넥터의 OAuth 돌아오는 곳 (2026-11-29): 같은 규칙
+  'GET /api/api-connectors/oauth/callback': 403,
   'GET /api/external-tools/presets': 403,
   'GET /api/graph': 403,
   'GET /api/notice-settings': 403,

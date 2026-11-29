@@ -21,6 +21,7 @@ export class ProposeToolTool extends BaseTool {
       title: { type: 'string', maxLength: ExternalTool.TITLE_MAX },
       url: { type: 'string', maxLength: ExternalToolUrl.MAX },
       header_name: { type: 'string', maxLength: 40 },
+      auth: { type: 'string', enum: ['header', 'oauth'] },
       note: { type: 'string', maxLength: ExternalTool.NOTE_MAX },
     },
     required: ['request_id', 'name', 'title', 'url', 'note'],

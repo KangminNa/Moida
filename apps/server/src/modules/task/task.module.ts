@@ -16,6 +16,7 @@ import { AiLoginController } from './ai/ai-login.api';
 import { AiLoginQuery } from './ai/ai-login.query';
 import { AiLoginService } from './ai/ai-login.service';
 import { ApiConnectorController } from './api-connector/api-connector.api';
+import { ApiConnectorOAuthController } from './api-connector/api-connector-oauth.api';
 import { ApprovalController } from './approval/approval.api';
 import { ApprovalQuery } from './approval/approval.query';
 import { ApprovalService } from './approval/approval.service';
@@ -207,6 +208,7 @@ import { WebPageGateway } from './web/web-page.gateway';
     ExternalToolController,
     ExternalToolOAuthController,
     ApiConnectorController,
+    ApiConnectorOAuthController,
     LinkPreviewController,
     RuleController,
   ],

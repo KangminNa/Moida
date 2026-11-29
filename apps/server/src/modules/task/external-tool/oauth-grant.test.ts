@@ -17,6 +17,8 @@ const server: OAuthServer = {
   scope: 'read write',
   client_id: 'client-1',
   redirect_uri: 'https://blog.example.com/api/external-tools/oauth/callback',
+  auth_methods: null,
+  token_auth: 'none',
 };
 const ok = (body: Record<string, unknown>) => ({ status: 200, body });
 

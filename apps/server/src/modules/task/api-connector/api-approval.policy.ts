@@ -42,6 +42,7 @@ export class ApiApproval {
         revision: !connector.proposed,
         base: spec.base,
         keys: spec.headers.map((h) => h.name),
+        oauth: spec.oauth ? { server: spec.oauth.host, scopes: [...spec.oauth.scopes] } : null,
         operations: spec.operations.map((o) => ({
           name: o.name,
           title: o.title,
@@ -100,8 +101,22 @@ export class ApiApproval {
       `동작: ${spec.operations.map((o) => `${o.title}(${effect[o.effect]})`).join(' · ')}`,
       spec.headers.length
         ? `키를 넣을 머리글: ${spec.headers.map((h) => h.name).join(' · ')} (승인 뒤 커넥터 화면에서)`
-        : '키 없음',
-    ].join('\n');
+        : spec.oauth
+          ? null
+          : '키 없음',
+      spec.oauth ? ApiApproval.loginLine(spec) : null,
+    ]
+      .filter((line) => line !== null)
+      .join('\n');
+  }
+
+  /** OAuth 로그인 줄: 로그인 서버(찾게 두었으면 그렇다고) · 범위 · 승인 뒤 할 일 */
+  private static loginLine(spec: ApiSpec): string {
+    const oauth = spec.oauth;
+    if (!oauth) return '';
+    const server = oauth.host ?? '기본 주소에서 찾음';
+    const scope = oauth.scope ? ` · 범위 ${oauth.scope}` : '';
+    return `OAuth 로그인: ${server}${scope} (승인 뒤 커넥터 화면에서 로그인, 자동 등록이 없으면 클라이언트를 먼저 넣음)`;
   }
 
   private static clip(text: string): string {

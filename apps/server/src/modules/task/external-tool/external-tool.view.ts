@@ -2,7 +2,8 @@ import type { ExternalToolRow } from '../task.tables';
 
 // 외부 도구의 읽기 모양 (2차 7단계). 웹이 `import type`으로 가져온다 (객체설계 6장).
 // 토큰은 어느 View에도 싣지 않는다: 화면은 있는지(hasSecret)만, 러너는 일을 빌릴 때 JobToolView의 머리글로만 받는다.
-// OAuth 로그인(C1)도 상태만 싣는다 (연결됨 · 끝나는 때 · 로그인 필요 · 실패 까닭 · 로그인 서버). 토큰 · 검증값 · client_id는 싣지 않는다.
+// OAuth 로그인(C1)도 상태만 싣는다 (연결됨 · 끝나는 때 · 로그인 필요 · 실패 까닭 · 로그인 서버). 토큰 · 검증값은 싣지 않는다.
+// 관리자가 넣은 클라이언트(2026-11-29)는 client_id만 싣고 client_secret은 넣었는지(clientSecretSet)만.
 
 /** 관리 화면의 외부 도구 하나. agents는 이 도구를 허락한 에이전트 */
 export class ExternalToolView {
@@ -69,16 +70,45 @@ export class ExternalToolView {
       error: r.oauth_error,
       /** 찾은 로그인 서버 (issuer). 아직 로그인을 시작하지 않았으면 null */
       issuer: typeof issuer === 'string' ? issuer : null,
+      ...oauthClientOf(r),
     };
   }
 }
 
-/** 외부 도구 목록 (몇 개뿐이라 한 쪽에 다 보낸다) */
+/**
+ * 미리 등록한 클라이언트와 갱신 (2026-11-29, api-connector.view에도 같은 모양: view끼리 가져오지 않는다). client_secret 값은 싣지 않는다.
+ * renewable: 갱신 토큰이 있는가. 갱신 토큰 없이 받은 토큰은 다시 볼 때가 끝나는 때와 같다 (OAuthGrant.refreshAt) —
+ * false면 접근 토큰이 끝날 때 다시 로그인해야 한다 (로그인 서버마다 갱신 토큰을 주는 매개변수가 다르다: 정의서의 extra_params)
+ */
+function oauthClientOf(
+  r: Pick<
+    ExternalToolRow,
+    'oauth_client_id' | 'oauth_client_secret' | 'token' | 'token_expires_at' | 'token_refresh_at'
+  >,
+) {
+  const expires = r.token_expires_at?.getTime() ?? null;
+  return {
+    /** 관리자가 넣은 client_id. 없으면 null (동적 등록) */
+    clientId: r.oauth_client_id,
+    /** client_secret을 넣었는가 */
+    clientSecretSet: r.oauth_client_secret !== null,
+    /** 갱신 토큰이 있는가 (토큰이 없거나 끝나는 때를 모르면 null) */
+    renewable:
+      r.token === null || expires === null
+        ? null
+        : (r.token_refresh_at?.getTime() ?? null) !== expires,
+  };
+}
+
+/** 외부 도구 목록 (몇 개뿐이라 한 쪽에 다 보낸다). redirectUri: OAuth 클라이언트를 등록할 때 넣을 돌아올 주소 */
 export class ExternalToolListView {
-  constructor(private readonly tools: readonly ExternalToolView[]) {}
+  constructor(
+    private readonly tools: readonly ExternalToolView[],
+    private readonly redirectUri: string | null,
+  ) {}
 
   toJSON() {
-    return { tools: this.tools.map((t) => t.toJSON()) };
+    return { tools: this.tools.map((t) => t.toJSON()), redirectUri: this.redirectUri };
   }
 }
 

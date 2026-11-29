@@ -6,14 +6,10 @@ import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { useExternalTools } from '../../_task/live';
 import type { ExternalTool, ExternalToolOAuthStart } from '../../_task/types';
-import {
-  CatalogDrift,
-  ConnectorHealth,
-  checkable,
-  connectorState,
-  oauthReturn,
-} from './ConnectorHealth';
+import { CatalogDrift, ConnectorHealth, connectorState, oauthReturn } from './ConnectorHealth';
+import { ExternalToolActions } from './ExternalToolActions';
 import { type ExternalToolBody, ExternalToolForm } from './ExternalToolForm';
+import { type OAuthClientBody, OAuthClientForm } from './OAuthClientForm';
 
 const NEW = 'new';
 const SCREEN = '/admin/external-tools';
@@ -23,6 +19,7 @@ const CONFLICT = '이미 바뀐 도구예요. 최신 내용을 다시 읽었어�
 // AI가 제안한 도구는 승인(결과 카드)로 정한다. 토큰은 넣기만 하고 다시 보이지 않는다.
 // 연결 확인(2026-11-15 MCP 1단계)은 러너가 하고(도구 목록 · 실패 까닭), 에이전트의 일에서 부른 때 · 오류가 함께 보인다.
 // OAuth 로그인(C1): "로그인"이 로그인 서버의 주소를 받아 같은 탭으로 간다. 돌아오면 결과를 한 번 보이고 주소에서 지운다.
+// 자동 등록이 없는 로그인 서버(2026-11-29)는 "클라이언트"에 미리 등록한 client_id · client_secret을 넣은 뒤 로그인한다.
 export function ExternalToolPanel({
   connected,
   oauthProblem,
@@ -37,6 +34,8 @@ export function ExternalToolPanel({
   const action = useAction();
   const save = useAction();
   const token = useAction();
+  const client = useAction();
+  const [clientFor, setClientFor] = useState<string | null>(null);
   const [open, setOpen] = useState<string | null>(null);
   const [secretFor, setSecretFor] = useState<string | null>(null);
   const [secret, setSecret] = useState('');
@@ -119,6 +118,21 @@ export function ExternalToolPanel({
       { reload: tools.reload, conflict: CONFLICT },
     );
     if (reply?.ok) window.location.assign(reply.data.url);
+  }
+
+  /** 미리 등록한 클라이언트 넣기 · 지우기 (client_secret은 돌아오지 않는다) */
+  async function saveClient(tool: ExternalTool, body: OAuthClientBody) {
+    const reply = await client.run(
+      tool.id,
+      () =>
+        api('POST', `/api/external-tools/${tool.id}/oauth/client`, {
+          ...body,
+          version: tool.version,
+        }),
+      { done: `${tool.title} 클라이언트 저장`, reload: tools.reload, conflict: CONFLICT },
+    );
+    if (reply?.ok) setClientFor(null);
+    return reply?.ok === true;
   }
 
   function remove(tool: ExternalTool) {
@@ -232,69 +246,31 @@ export function ExternalToolPanel({
                     </form>
                   )}
                   {secretFor === t.id && token.problem && <p className="error">{token.problem}</p>}
+                  {clientFor === t.id && t.oauth && (
+                    <OAuthClientForm
+                      key={`${t.oauth.clientId}:${t.oauth.clientSecretSet}`}
+                      clientId={t.oauth.clientId}
+                      secretSet={t.oauth.clientSecretSet}
+                      redirectUri={tools.data?.redirectUri ?? null}
+                      busy={client.busy !== null}
+                      problem={client.problem}
+                      onSubmit={(body) => saveClient(t, body)}
+                      onEdit={client.clear}
+                    />
+                  )}
                 </div>
-                <div className="row">
-                  {t.catalogPending && (
-                    <button
-                      type="button"
-                      className="cta small"
-                      disabled={action.busy === t.id}
-                      onClick={() => approveCatalog(t)}
-                    >
-                      바뀐 도구 승인
-                    </button>
-                  )}
-                  {checkable(t) && (
-                    <button
-                      type="button"
-                      className="ghost"
-                      disabled={action.busy === t.id}
-                      onClick={() => void check(t)}
-                    >
-                      연결 확인
-                    </button>
-                  )}
-                  {t.oauth && t.status !== 'proposed' && (
-                    <button
-                      type="button"
-                      className={t.oauth.needsLogin ? 'cta small' : 'ghost'}
-                      disabled={action.busy === t.id}
-                      onClick={() => void login(t)}
-                    >
-                      {t.oauth.needsLogin ? '로그인' : '다시 로그인'}
-                    </button>
-                  )}
-                  {t.headerName && t.status !== 'proposed' && (
-                    <button
-                      type="button"
-                      className="ghost"
-                      onClick={() => setSecretFor(secretFor === t.id ? null : t.id)}
-                    >
-                      토큰 넣기
-                    </button>
-                  )}
-                  {t.status !== 'proposed' && (
-                    <button
-                      type="button"
-                      className="ghost"
-                      disabled={action.busy === t.id}
-                      onClick={() => toggle(t)}
-                    >
-                      {t.status === 'active' ? '끄기' : '켜기'}
-                    </button>
-                  )}
-                  <button type="button" className="ghost" onClick={() => setOpen(t.id)}>
-                    편집
-                  </button>
-                  <button
-                    type="button"
-                    className="ghost"
-                    disabled={action.busy === t.id}
-                    onClick={() => remove(t)}
-                  >
-                    삭제
-                  </button>
-                </div>
+                <ExternalToolActions
+                  tool={t}
+                  busy={action.busy === t.id}
+                  onApproveCatalog={() => approveCatalog(t)}
+                  onCheck={() => void check(t)}
+                  onLogin={() => void login(t)}
+                  onClient={() => setClientFor(clientFor === t.id ? null : t.id)}
+                  onSecret={() => setSecretFor(secretFor === t.id ? null : t.id)}
+                  onToggle={() => toggle(t)}
+                  onEdit={() => setOpen(t.id)}
+                  onRemove={() => remove(t)}
+                />
               </li>
             ),
           )}
