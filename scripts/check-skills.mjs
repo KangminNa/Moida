@@ -10,8 +10,9 @@
 //   6. 스킬에 비밀값 모양(sk-ant- · ghp_ · AKIA)과 개인 절대 경로(/home/<이름> · /Users/)가 없다
 //   7. 러너 스킬과 지시문 틀에 옛 말(팀원 · 팀장)이 없다 (2026-11-21 팀 없음 결정. 일꾼 · 대표로 쓴다)
 //   8. AGENTS.md의 명령 표에 적은 `pnpm <스크립트>`가 package.json에 있다
-//   9. 러너 스킬과 지시문 틀은 콘솔에서 고칠 수 있는 크기다: 파일 하나 96KB · 합쳐 160KB (서버 SkillFiles와 같은 값, 2026-11-27 · 2026-11-29 160KB로:
-//      저장소 판이 한도를 넘으면 콘솔에서 새 버전을 쌓지 못한다)
+//   9. 러너 스킬과 지시문 틀은 콘솔에서 고칠 수 있는 모양이다: 파일 수 · 파일 하나 · 합친 크기 · 경로(SKILL.md · references/*.md).
+//      한도는 서버 SkillFiles(apps/server/src/modules/task/skill/skill-files.ts)의 값을 그대로 읽는다 (2026-11-29: 손으로 옮겨 적은
+//      값이 어긋나 moida-make(14개)가 파일 수 한도(10)를 넘은 채 남았다. 저장소 판이 한도를 넘으면 콘솔 판 · 일꾼 제안을 받아들이지 못한다)
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -32,8 +33,20 @@ const OLD_WORDS = ['팀원', '팀장'];
 const SECRET = [/sk-ant-[A-Za-z0-9_-]{8}/, /ghp_[A-Za-z0-9]{20}/, /AKIA[0-9A-Z]{16}/];
 const PERSONAL_PATH = [/\/home\/(?!user\b)[a-z][\w-]*\//, /\/Users\/[\w-]+\//];
 const PNPM_BUILTINS = new Set(['run', 'install', 'exec', 'dlx', 'add', 'i', 'test']);
-const SKILL_FILE_MAX = 96 * 1024;
-const SKILL_TOTAL_MAX = 160 * 1024;
+const SKILL_LIMITS = readFileSync(
+  join(root, 'apps/server/src/modules/task/skill/skill-files.ts'),
+  'utf8',
+);
+/** 서버 SkillFiles의 한도 하나 (FILES_MAX = 30 · FILE_MAX = 96 * 1024 모양) */
+function skillLimit(name) {
+  const m = new RegExp(`static readonly ${name} = (\\d+)(?: \\* (\\d+))?;`).exec(SKILL_LIMITS);
+  if (!m) throw new Error(`skill-files.ts에서 ${name}을 읽지 못했어요`);
+  return Number(m[1]) * (m[2] ? Number(m[2]) : 1);
+}
+const SKILL_FILES_MAX = skillLimit('FILES_MAX');
+const SKILL_FILE_MAX = skillLimit('FILE_MAX');
+const SKILL_TOTAL_MAX = skillLimit('TOTAL_MAX');
+const SKILL_PATH = /^(SKILL\.md|references\/[a-z0-9][a-z0-9._-]{0,60}\.md)$/;
 
 function files(dir, pick) {
   if (!existsSync(dir)) return [];
@@ -109,6 +122,13 @@ for (const name of readdirSync(skillsDir).filter((n) =>
   }
   if (head['moida-where'] === 'runner' || TEMPLATE_SKILLS.has(name)) {
     const sizes = files(dir, () => true).map((p) => [p, statSync(p).size]);
+    if (sizes.length > SKILL_FILES_MAX)
+      problems.push(
+        `skills/${name}: 콘솔에서 고칠 수 있는 파일 ${SKILL_FILES_MAX}개를 넘어요 (${sizes.length}개)`,
+      );
+    for (const [path] of sizes)
+      if (!SKILL_PATH.test(relative(dir, path)))
+        problems.push(`${rel(path)}: 콘솔 판은 SKILL.md와 references/<이름>.md만 받아요`);
     for (const [path, size] of sizes)
       if (size > SKILL_FILE_MAX)
         problems.push(
