@@ -1,7 +1,9 @@
+import { QA_PLACES } from './qa-places';
+
 // 앱 QA의 moida.js (2026-11-29, docs/스토어.md 16장). 진짜 moida.js(웹 _blog/moida-client.ts)와 같은 이름 · 모양으로,
 // 서버 대신 QA 사이트(QaSite)의 /_qa/api/…를 부른다: 데이터는 러너 메모리의 QaStore가 서버와 같은 규칙으로 답하고,
 // 회원은 테스트 회원 A · B (기능의 as 순서로 바뀐다). moida.login()은 A로 들어온다. 지도 · 플러그인 · 커뮤니티는 빈 답이고,
-// 지도 · 플러그인을 부른 것은 QA 사이트에 남긴다 (QaOutside: "테스트용 응답으로 확인")
+// 지도 · 플러그인을 부른 것은 QA 사이트에 남긴다 (QaOutside: "테스트용 응답으로 확인"). 장소 부품은 QA_PLACES
 export const QA_LIBRARY = `(() => {
   const API = '/_qa/api';
   const fail = (message, status, code) => Object.assign(new Error(message), { status, code });
@@ -101,5 +103,6 @@ export const QA_LIBRARY = `(() => {
     },
     plugin: (name) => async () => (stub('plugin', name), {}),
   };
+${QA_PLACES}
 })();
 `;

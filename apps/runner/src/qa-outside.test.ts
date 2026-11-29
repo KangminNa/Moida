@@ -257,3 +257,71 @@ describe('앱 QA: 관리자 일 · 계기 · 바깥 연동 (눌러 보기)', {
     }
   });
 });
+
+// 지도 앱 화면 (2026-11-29): QA의 moida.js가 <moida-place-list>를 진짜와 같은 클래스로 그려 목록 기능이 거짓으로 떨어지지 않는다
+describe('앱 QA: 장소 부품', { skip: AppQa.chromium() === null ? 'Chromium 없음' : false }, () => {
+  test('src의 장소 목록이 그려지고, 이름 단추 · 분류 칩을 누르는 기능이 통과하며, 지도는 배포 뒤 확인할 것이 된다', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'qa-places-'));
+    try {
+      const qa = new AppQa(AgentUser.parse('self') as AgentUser, {
+        workDir: dir,
+        env: () => ({ PATH: process.env.PATH ?? '', HOME: dir }),
+      });
+      const places = [
+        { name: '카페 하나', category: '카페', address: '서울 중구' },
+        { name: '빵집 둘', category: '빵집', address: '서울 종로구' },
+      ];
+      const screen = `<!doctype html><html><body>
+<moida-place-list src="places.json"></moida-place-list><p id="msg"></p>
+<script src="_/moida.js"></script>
+<script>
+document.querySelector('moida-place-list').addEventListener('moida:select', (e) => {
+  document.getElementById('msg').textContent = '골랐어요: ' + e.detail.place.name;
+});
+</script></body></html>`;
+      const features = {
+        features: [
+          {
+            id: 'pick',
+            name: '장소 고르기',
+            who: 'visitor',
+            steps: [
+              { expect: '2곳' },
+              { click: '카페 하나' },
+              { expect: '골랐어요: 카페 하나' },
+              { click: '빵집' },
+              { expect: '1곳' },
+            ],
+          },
+        ],
+      };
+      const files = {
+        'moida.json': JSON.stringify({ tables: { likes: { columns: { n: 'int' } } } }),
+        'index.html': screen,
+        'places.json': JSON.stringify(places),
+        'qa/features.json': JSON.stringify(features),
+      };
+      const bundle = {
+        files: new Map(Object.entries(files).map(([n, t]) => [n, Buffer.from(t)])),
+        known: new Set<string>(),
+      } as unknown as ShotBundle;
+      await qa.check(
+        { files: [] } as unknown as AppCodeBase,
+        bundle,
+        false,
+        AbortSignal.timeout(120_000),
+        () => {},
+      );
+      const report = qa.report as {
+        features: { id: string; result: string; stubbed: string[] }[];
+        afterDeploy: string[];
+      };
+      const pick = report.features[0];
+      assert.equal(pick?.result, 'passed', JSON.stringify(report));
+      assert.deepEqual(pick?.stubbed, ['지도']);
+      assert.ok(report.afterDeploy.some((t) => t.startsWith('지도')));
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
