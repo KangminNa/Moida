@@ -23,6 +23,8 @@ import { TaskEngine } from '../task/task-engine.policy';
 import { TaskPlan } from '../task/task-plan.policy';
 import type { AppCodeAddedInput } from './chat.input';
 import { ChatRepository } from './chat.repository';
+import type { ChatGateStage } from './chat.view';
+import { ChatGate } from './chat-gate.policy';
 import { ChatInspect } from './chat-inspect.policy';
 import { ChatRequest } from './chat-request.policy';
 import { ChatResult } from './chat-result.policy';
@@ -39,6 +41,8 @@ import { TurnDeliver } from './turn-deliver.policy';
 // 카드의 결정(고른 것만 남기기)은 ApprovalService.decide, 수정 요청 · 반려 뒤의 정리는 ChatService.closeByCard.
 // 검수 (2026-11-20, ChatInspect): 대표가 검수 승인을 켰으면 앱 안의 공개는 카드보다 먼저 검수 작업을 연다 (결재마다 하나).
 // 검수가 도는 동안은 대화가 돌고(busy), 검수 반영(ChatInspectService)이 정한 뒤 다시 와서 남은 것만 카드에 싣는다
+// 전달 전 검토 (2026-11-29, ChatGate): 만든 것을 내는 회차는 기계 검사 · QA → 검토자 → 대표 확인을 차례로 통과해야 하고,
+// 떨어지면 그 문제로 다시 맡겨(result-fix) 고친 회차를 처음부터 본다. 대표의 review_rounds까지. 카드에 그 기록을 싣는다
 @Injectable()
 export class ChatResultService extends BaseService {
   private static readonly APP_CODE = 'app_code_card';
@@ -125,20 +129,54 @@ export class ChatResultService extends BaseService {
         turn.review_status === Task.DONE
           ? ChatReview.parse(ChatResult.textOf(turn.review_result))
           : null;
+      const items = actions.length + made.length;
+      const gated = ChatGate.gated(deliver, items);
+      // 검토자: 대표의 검토자 짝. 전달 전 검토는 늘 하므로 짝이 없으면 멈추지 않은 검토자 역할 일꾼 (2026-11-29).
+      // 아무도 없으면 2단계를 하지 못해 카드는 통과하지 못한 채로 실린다
+      const checker =
+        reviewer ??
+        (gated
+          ? (agents.find((a) => a.preset === 'reviewer' && !a.deleted && !a.paused) ?? null)
+          : null);
+      const before = ChatGate.roundsIn(previous);
+      const answer = ChatResult.textOf(turn.result);
+      const qa = gated ? ChatGate.qaOf(await chats.turnChecks(chat)) : [];
+      const accept =
+        turn.accept_status === Task.DONE
+          ? ChatGate.acceptOf(ChatResult.textOf(turn.accept_result), answer)
+          : null;
+      const roundsMax = partner?.reviewRounds ?? ChatGate.ROUNDS_DEFAULT;
+      const judged = gated
+        ? ChatGate.judge({
+            root: turn.status,
+            qa,
+            reviewer: checker !== null,
+            reviewStatus: turn.review_status,
+            review,
+            acceptStatus: turn.accept_status,
+            accept,
+            before,
+            roundsMax,
+          })
+        : null;
+      // 이 회차가 기다리는 카드에 실렸거나, 실린 카드를 이미 정했다 (O-3: 승인한 결재를 기다리던 회차가 끝난 뒤)
+      const carded =
+        (open !== null && open.targetVersion === chat.turns) ||
+        (await approvals.cardDecided(chat.id, chat.turns));
       const step = ChatResult.next({
         root: turn.status,
-        items: actions.length + made.length,
+        items,
         missing: missing !== null,
-        // 이 회차가 기다리는 카드에 실렸거나, 실린 카드를 이미 정했다 (O-3: 승인한 결재를 기다리던 회차가 끝난 뒤)
-        carded:
-          (open !== null && open.targetVersion === chat.turns) ||
-          (await approvals.cardDecided(chat.id, chat.turns)),
-        fixes: ChatResult.fixesIn(previous),
+        carded,
+        // 받을 것이 빠져 다시 맡긴 수에는 전달 전 검토로 고친 회차를 세지 않는다
+        fixes: ChatResult.fixesIn(previous) - before.length,
         reviewFixes: ChatResult.fixesIn(previous, ChatResult.BY_REVIEW),
-        reviewer: reviewer !== null,
+        reviewer: checker !== null,
         reviewed: turn.review_status !== null,
         review,
+        gate: judged?.step ?? null,
       });
+      const regate = [ChatResult.QA_FIX, ChatResult.ACCEPT_FIX].includes(step);
       if (step === ChatResult.FIX && partner && missing) {
         const message = prompts.fill('result-check', {
           deliver: missing,
@@ -152,13 +190,34 @@ export class ChatResultService extends BaseService {
         const task = chat.fix(partner, message, previous, now, { note });
         await chats.save(chat);
         await tasks.insertOnce(task);
+      } else if (judged && partner && (regate || step === ChatResult.REVIEW_FIX)) {
+        // 전달 전 검토에서 떨어진 단계: 그 문제로 다시 맡기고, 고친 회차의 payload에 이번 기록을 남긴다
+        const failed = judged.stages.at(-1) as ChatGateStage;
+        const verdict =
+          failed.stage === ChatGate.REVIEW
+            ? review
+            : failed.stage === ChatGate.ACCEPT
+              ? accept
+              : null;
+        const round = before.length + 1;
+        const message = prompts.fill(
+          'result-fix',
+          ChatGate.fixFields(failed, verdict, round, roundsMax),
+        );
+        const by = failed.stage === ChatGate.REVIEW ? ChatResult.BY_REVIEW : failed.stage;
+        const note = `전달 전 검토 ${round}: ${ChatGate.label(failed.stage)} 고칠 것 ${failed.notes.length}개 (고치기 ${round}/${roundsMax})`;
+        const task = chat.fix(partner, message, previous, now, { by, note });
+        task.declare(ChatGate.stamp(judged.stages));
+        await chats.save(chat);
+        await tasks.insertOnce(task);
       } else if (step === ChatResult.REVIEW_FIX && partner && review) {
         const message = prompts.fill('result-fix', ChatReview.fixFields(review));
         const note = `검토자가 고칠 것 ${review.fixes.length}개를 남겨 다시 맡김`;
         const task = chat.fix(partner, message, previous, now, { by: ChatResult.BY_REVIEW, note });
         await chats.save(chat);
         await tasks.insertOnce(task);
-      } else if (step === ChatResult.REVIEW && reviewer) {
+      } else if (step === ChatResult.REVIEW && checker) {
+        const reviewer = checker;
         const items = [...actions.map((a) => a.action), ...made.map((o) => o.name)];
         // 팀이 따른 배운 규칙 (2026-11-28): 검토자가 규칙마다 도움 · 해로움을 적는다 (RuleMarks.fromReview)
         const followed = await new LearnedRuleRepository(tx).followedInTurn(
@@ -169,7 +228,7 @@ export class ChatResultService extends BaseService {
           rules: followed.map((r) => `- [R${r.seq}] ${r.body}`).join('\n') || null,
           goal: chat.goal,
           message: turn.instruction ?? '',
-          answer: ChatResult.textOf(turn.result) || '-',
+          answer: answer || '-',
           items: items.map((name) => `- ${name}`).join('\n') || null,
           ...TaskPlan.fields(TaskPlan.inTurns(previous)),
         });
@@ -180,9 +239,28 @@ export class ChatResultService extends BaseService {
           reviewer.tool === partner?.tool ? TaskEngine.other(reviewer.tool, live) : null;
         if (other) check.declare((p) => ({ ...p, runtime: { tool: other } }));
         await tasks.insertOnce(check);
+      } else if (step === ChatResult.ACCEPT && partner) {
+        // 대표 확인 (3단계): 대표가 완료 조건마다 결과 · 검사 · 검토자의 판정으로 확인한다
+        const instruction = prompts.fill('result-accept', {
+          goal: chat.goal,
+          message: turn.instruction ?? '',
+          answer: answer || '-',
+          items:
+            [...actions.map((a) => a.action), ...made.map((o) => o.name)]
+              .map((name) => `- ${name}`)
+              .join('\n') || null,
+          ...TaskPlan.fields(TaskPlan.inTurns(previous)),
+          ...ChatGate.acceptFields(qa, review),
+          round: String(before.length + 1),
+          max: String(roundsMax),
+        });
+        await tasks.insertOnce(chat.finalCheck(partner, instruction, now));
       } else if (step === ChatResult.CARD) {
         const card = open ?? Approval.forChat(spaceId, chat.id, chat.partnerId, chat.turns, now);
         if (open) open.grew(chat.turns);
+        // 전달 전 검토의 기록: 통과했는지와 회차마다의 단계 (통과하지 못했으면 카드가 그렇게 보인다)
+        if (judged?.step === ChatResult.CARD)
+          card.gated(ChatGate.trail(before, judged.stages, judged.stopped));
         await approvals.save(card);
         for (const action of actions) {
           action.bundleInto(card);

@@ -68,6 +68,7 @@ describe('PromptTemplates', () => {
       'lessons',
       'read-url-note',
       'recipe',
+      'result-accept',
       'result-check',
       'result-fix',
       'result-inspect',
@@ -88,6 +89,23 @@ describe('PromptTemplates', () => {
     assert.match(
       t.fill('lessons', { count: 1, notes: '-', rules: '- [R3] 도움 2 · 해로움 0' }),
       /## 지금 쓰는 배운 규칙[^\n]*\n- \[R3\] 도움 2/,
+    );
+    // 전달 전 검토 (2026-11-29): 고치기 틀은 떨어진 단계와 횟수를, 대표 확인 틀은 검사 · 검토자의 판정을 싣는다
+    assert.match(
+      t.fill('result-fix', { stage: '대표 확인', round: '2', max: '3', fixes: '- 삭제 기능 QA' }),
+      /^## 전달 전 검토에서 떨어졌어요: 대표 확인 \(고치기 2\/3\)[\s\S]*- 삭제 기능 QA/,
+    );
+    assert.match(t.fill('result-fix', { fixes: '- 고칠 것' }), /^## 검토에서 고칠 것이 나왔어요/);
+    assert.match(
+      t.fill('result-accept', {
+        round: '1',
+        max: '3',
+        message: '-',
+        answer: '-',
+        checks: '- 모두 통과',
+        review: '- 판정: 그대로 승인',
+      }),
+      /# 대표 확인[\s\S]*## 1단계 기계 검사 · QA[^\n]*\n- 모두 통과\n## 2단계 검토자의 판정\n- 판정: 그대로 승인[\s\S]*확인하지 못한 조건은 통과가 아니다/,
     );
     assert.match(
       t.fill('result-review', { message: '-', answer: '-', rules: '- [R3] 제목은 짧게' }),

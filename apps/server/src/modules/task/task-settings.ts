@@ -1,7 +1,8 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { SettingKinds } from '../platform';
+import { SettingKinds, SettingOneView } from '../platform';
 import { AgentService } from './agent/agent.service';
 import { AgentEdit } from './agent/agent-edit';
+import { LeadReviewEdit } from './agent/lead-review-edit';
 import { ConnectorEdit } from './external-tool/connector-edit';
 import { ExternalToolQuery } from './external-tool/external-tool.query';
 import { ExternalToolService } from './external-tool/external-tool.service';
@@ -10,7 +11,8 @@ import { ScheduleEdit } from './schedule/schedule-edit';
 import { SettingChanges } from './setting-change/setting-change.policy';
 import { SettingQuery } from './setting-change/setting-change.query';
 
-// task가 가진 설정 중 대화로 바꾸는 것 (2026-11-15 C · D): 에이전트 · 스케줄(레시피) · 목표 · 커넥터 켜기 · 끄기(C4, 2026-11-27).
+// task가 가진 설정 중 대화로 바꾸는 것 (2026-11-15 C · D): 에이전트 · 스케줄(레시피) · 목표 · 커넥터 켜기 · 끄기(C4, 2026-11-27) ·
+// 전달 전 검토의 횟수(2026-11-29, 대표의 review_rounds).
 // 무엇을 바꿀 수 있는지는 Edit의 SETTING, 읽기는 Query, 미리 해 보기 · 적용은 Service (관리자의 고치기와 같은 Edit)
 @Injectable()
 export class TaskSettings implements OnModuleInit {
@@ -32,6 +34,13 @@ export class TaskSettings implements OnModuleInit {
       apply: (a, c) => this.agents.applySetting(a, c),
       // C에서 결재에 실은 모양 (관리자 REST 본문) 그대로
       bodyOf: (fields) => SettingChanges.restBody(fields),
+    });
+    this.kinds.register({
+      ...LeadReviewEdit.SETTING,
+      read: async (a) => new SettingOneView('review', await this.settings.review(a)),
+      current: async (a) => (await this.settings.review(a)).toJSON(),
+      rehearse: (a, c) => this.agents.rehearseReview(a, c),
+      apply: (a, c) => this.agents.applyReview(a, c),
     });
     this.kinds.register({
       ...ScheduleEdit.SETTING,

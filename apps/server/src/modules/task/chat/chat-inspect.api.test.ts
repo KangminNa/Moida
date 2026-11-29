@@ -273,6 +273,20 @@ describe('검수', () => {
     );
     await done(review, verdict('pass', '카드로'));
     await drain();
+    // 전달 전 검토 (2026-11-29): 검토자 다음에 대표 확인을 지나야 카드
+    const accept = await find(
+      (j) => j.task.payload.chat?.chatId === chat.id && j.task.payload.chat?.accept === true,
+      '대표 확인',
+    );
+    await done(
+      accept,
+      JSON.stringify({
+        verdict: 'pass',
+        summary: '확인',
+        checklist: [{ item: '글 공개', score: 5, ok: true, note: '검수 의견을 읽음' }],
+      }),
+    );
+    await drain();
     const room = await detail(chat.id);
     assert.ok(
       room.card.items.some((i: Json) => i.kind === 'action' && i.id === second.approval_id),

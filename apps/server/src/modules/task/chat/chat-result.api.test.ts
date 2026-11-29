@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
+import { pauseGateReviewer } from '../../../testing/gate-reviewer';
 import { Database, OutboxWorker } from '../../platform';
 
 // 결과 결재 (2차 2단계): 대화 한 회차의 결재는 결과 카드 하나로. 도중 결재는 따로 정하지 못하고 카드에 실린다.
@@ -14,6 +15,7 @@ type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
+let restoreReviewer: (() => Promise<void>) | undefined;
 let db: Database;
 let runner: string;
 let worker: OutboxWorker;
@@ -116,6 +118,8 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   db = api.service(Database);
+  // 카드의 모양만 본다: 전달 전 검토의 검토자 역할 일꾼을 멈춘다 (전달 전 검토는 chat-gate.api.test.ts)
+  restoreReviewer = await pauseGateReviewer(db);
   worker = api.service(OutboxWorker);
   const { version } = (await api.get('/api/space')).json() as { version: number };
   await api.request('PUT', '/api/space', owner, { name: '카드', siteUrl: api.baseUrl, version });
@@ -132,6 +136,7 @@ before(async () => {
 });
 // 이 파일이 만든 결과물(시험의 해시)과 다른 도구 에이전트는 치운다: 같은 공간을 쓰는 뒤 파일(결과물 목록 · 사용량)이 보지 않게
 after(async () => {
+  await restoreReviewer?.();
   await db.sql`DELETE FROM task.outputs WHERE blob_hash = ${'b'.repeat(64)}`;
   await db.sql`
     UPDATE task.agents SET deleted_at = now()

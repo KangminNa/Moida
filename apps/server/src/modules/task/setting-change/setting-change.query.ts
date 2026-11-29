@@ -18,6 +18,7 @@ import { agents, schedules, tasks } from '../task.schema';
 import type { GetSettingsInput } from './setting-change.input';
 import {
   AgentSettingView,
+  ReviewSettingView,
   ScheduleSettingsView,
   ScheduleSettingView,
   TeamSettingsView,
@@ -74,6 +75,17 @@ export class SettingQuery extends BaseQuery {
         { order: ['id'] },
       ),
     );
+  }
+
+  /** get_settings { kind: review }와 제안의 지금 값: 대표의 전달 전 검토 횟수 (2026-11-29) */
+  async review(actor: Actor): Promise<ReviewSettingView> {
+    const spaceId = SettingActor.spaceOf(actor);
+    const row = await this.row(
+      agents,
+      { space_id: spaceId, lead: true, deleted_at: null },
+      { columns: ['review_rounds', 'version'] },
+    );
+    return new ReviewSettingView(row ?? null);
   }
 
   /** get_settings { kind: schedules } */

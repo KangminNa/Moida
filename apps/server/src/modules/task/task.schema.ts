@@ -43,6 +43,7 @@ export const agents = taskSchema.table('agents', {
   reviewer_approves: boolean('reviewer_approves').notNull(),
   second_inspector_id: uuid('second_inspector_id'),
   preset: text('preset'),
+  review_rounds: smallint('review_rounds').notNull(),
 });
 
 /** task.ai_logins */

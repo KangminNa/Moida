@@ -1,4 +1,5 @@
 import { Task } from '../task/task';
+import type { TaskRefs } from '../task/task-refs.policy';
 import type { TaskRow } from '../task.tables';
 
 /** 앞 회차 작업에서 이전 대화를 만드는 데 읽는 칸 */
@@ -6,6 +7,21 @@ export type ChatTurnRow = Pick<
   TaskRow,
   'id' | 'instruction' | 'result' | 'status' | 'wait_reason' | 'payload'
 >;
+
+/**
+ * 회차 하나에 더 실을 것 (Chat.send): deviceId 기기가 보냈으면, fix 서버가 다시 맡기는 회차, fixBy 다시 맡긴 까닭,
+ * note · deliver 서버가 연 회차의 화면용 한 줄과 물려받은 받을 것 (O-3), mail 이 회차의 답 · 실패를 관리자 메일로도
+ * (2026-11-27, 메일로 받는 자동화 레시피의 회차와 그 뒤 서버가 다시 맡긴 회차), refs 이 회차의 참조 (TaskRefs)
+ */
+export type ChatTurnExtra = {
+  deviceId?: string | null;
+  fix?: boolean;
+  fixBy?: string;
+  note?: string;
+  deliver?: string | null;
+  mail?: boolean;
+  refs?: TaskRefs;
+};
 
 // 회차 작업에 싣는 이전 대화 (payload.chat.history). 러너가 "이전 대화 (자료)"로 그린다.
 // 관리자의 메시지(작업의 지시)와 에이전트의 답(작업의 결과)을 번갈아, 최근 회차만 잘라서 싣는다:

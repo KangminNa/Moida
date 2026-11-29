@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { ChangeLines } from './ChangeLines';
+import { ChatCardGate } from './ChatCardGate';
 import { ChatCardReview, checksLine } from './ChatCardReview';
 import { actionLabel, DELIVER_LABELS, SHOW_APP_CODE } from './labels';
 import { OutputOpen } from './parts';
@@ -54,6 +55,8 @@ export function ChatCardForm({
               : '· 검사에 떨어짐 (결과에 없음)'}
         </p>
       )}
+      {/* 전달 전 검토 (2026-11-29): 세 단계를 지났는지와 회차마다 한 줄. 통과하지 못했으면 남은 문제 */}
+      <ChatCardGate card={card} />
       {/* 넓으면 두 칸: 왼쪽 검토 판정, 오른쪽 항목 · 메모 · 단추 (검토가 없으면 한 칸) */}
       <div className="result-body">
         <ChatCardReview card={card} />

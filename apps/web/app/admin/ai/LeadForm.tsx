@@ -29,6 +29,8 @@ export type LeadBody = Runtime & {
   reviewerApproves: boolean;
   /** 두 번째 검수자 (2026-11-20, 선택): 검토자와 다른 AI 도구. 둘 다 통과해야 공개 */
   secondInspectorId: string | null;
+  /** 전달 전 검토에서 고치는 횟수 (2026-11-29, 1~5) */
+  reviewRounds: number;
 };
 
 // 대표의 설정 (O-2, 설정 › AI): 이름 · AI 도구 · 모델 · 생각 강도 · 한도 · 검토자 · 검수 승인. 역할 · 권한은 서버가 정한다
@@ -57,6 +59,7 @@ export function LeadForm({
   const [reviewerId, setReviewerId] = useState(lead.reviewerId ?? '');
   const [approves, setApproves] = useState(lead.reviewerApproves);
   const [secondId, setSecondId] = useState(lead.secondInspectorId ?? '');
+  const [rounds, setRounds] = useState(lead.reviewRounds);
   const reviewerTool = agents.find((a) => a.id === reviewerId)?.tool ?? '';
   const [limit, setLimit] = useState(lead.monthlyLimit?.toString() ?? '');
   const [fiveHour, setFiveHour] = useState(lead.fiveHourLimit?.toString() ?? '');
@@ -92,6 +95,7 @@ export function LeadForm({
       reviewerId: reviewerId || null,
       reviewerApproves: approves && reviewerId !== '',
       secondInspectorId: approves && reviewerId !== '' && secondId !== '' ? secondId : null,
+      reviewRounds: rounds,
     });
   }
 
@@ -137,6 +141,25 @@ export function LeadForm({
         agents={agents}
         onChange={setReviewerId}
       />
+      <div className="field">
+        <label htmlFor={`${id}-rounds`}>전달 전 검토에서 고치는 횟수</label>
+        <select
+          id={`${id}-rounds`}
+          className="input"
+          value={rounds}
+          onChange={(e) => setRounds(Number(e.target.value))}
+        >
+          {[1, 2, 3, 4, 5].map((n) => (
+            <option key={n} value={n}>
+              {n}번
+            </option>
+          ))}
+        </select>
+        <small>
+          만든 결과는 기계 검사 · QA, 검토자, 대표 확인을 모두 통과해야 결과 카드에 통과로 실려요.
+          떨어지면 이 횟수까지 고쳐서 처음부터 다시 봐요. 그래도 남으면 남은 문제와 함께 보여요
+        </small>
+      </div>
       <div className="field">
         <label className="check">
           <input

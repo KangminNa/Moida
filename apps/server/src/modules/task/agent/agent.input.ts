@@ -22,6 +22,8 @@ const COLUMNS: ColumnReaders<AgentRow> = {
   model: (f, n) => f.optionalText(n, 80) ?? '',
   effort: (f, n) => f.optionalText(n, 10) ?? '',
   external_tools: (f, n) => f.optionalTextList(n, 10, 30) ?? undefined,
+  /** 전달 전 검토에서 고치는 횟수 (대표만, 2026-11-29). 범위는 AgentLead.rounds가 본다 */
+  review_rounds: (f, n) => f.optionalInteger(n, 1, 100) ?? undefined,
 };
 
 /** 일을 맡을 러너 칸 (만들기 · 고치기가 함께 쓴다): 보내지 않으면 undefined, null이면 아무 러너 */
