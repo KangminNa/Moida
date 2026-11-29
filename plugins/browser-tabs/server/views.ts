@@ -1,5 +1,5 @@
 import type { ScreenTab } from './screen.gateway';
-import type { CastFrame } from './screen-cast.gateway';
+import type { CastFrame } from './screen-cast';
 import type { ReadRow, SiteRow } from './tables';
 
 // 이 패키지가 내보내는 모양. 보는 사람마다 나눈다: 콘솔(주인)은 camelCase, 러너(MCP)는 snake_case.

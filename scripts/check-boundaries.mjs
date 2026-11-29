@@ -135,6 +135,8 @@ function checkPlugins() {
         const where = `${relative(root, file)}:${line}`;
         if (!isServer && (spec === 'react' || spec.startsWith('react/'))) continue;
         if (isServer && spec.startsWith('node:')) continue;
+        // 웹 화면의 테스트(*.test.ts)는 브라우저 묶음에 들어가지 않고 node로 돈다 (웹 테스트가 _plugins/installed에서 돌린다)
+        if (!isServer && file.endsWith('.test.ts') && spec.startsWith('node:')) continue;
         if (spec.startsWith('.')) {
           const target = resolve(dirname(file), spec);
           if (!relative(dir, target).startsWith('..')) continue;

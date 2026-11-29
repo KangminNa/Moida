@@ -24,7 +24,7 @@ import { ListReads, PendingReads, RequestRead, SaveRead } from './reads';
 import { DismissSuggestion, ListSuggestions } from './repeats';
 import { ReviewMaterial, SaveReview } from './reviews';
 import { NextRun, SaveRun } from './run-queue';
-import { ScreenControl, ScreenRead } from './screen';
+import { ScreenControl, ScreenRead, ScreenStreamRead } from './screen';
 import { BrowserScreenGateway } from './screen.gateway';
 import { ScreenCastGateway } from './screen-cast.gateway';
 import { ListShots, SaveShot, ShotDetail } from './shots';
@@ -102,6 +102,7 @@ export default class BrowserTabsPlugin extends BasePlugin {
       new ListShots(),
       new ShotDetail(),
       new ScreenRead(screen, cast),
+      new ScreenStreamRead(screen, cast),
       new ScreenControl(cast),
       new ListIntegrations(),
       new IntegrationDetail(),
