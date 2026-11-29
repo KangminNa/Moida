@@ -1,5 +1,3 @@
-import { copyFile } from 'node:fs/promises';
-import { join } from 'node:path';
 import { AgentUser } from './agent-user';
 import type { JobWorkspace } from './job-workspace';
 import { OutputBatch } from './output-batch';
@@ -14,14 +12,10 @@ import { StageCheck } from './stage-check';
 // 찍는 것은 AI가 만든 화면을 여는 일이라 러너의 권한으로 돌리지 않는다 (ShotBrowser): AI와 같은 사용자(self)로 도는
 // 러너에서만 찍는다. 그 밖(운영 러너: 칸이 아니라 AI 사용자가 없다)에서는 찍지 않고 "결과 화면"을 떨어뜨려
 // 화면은 만들기 일(디자이너 · 개발자)로 맡기라고 한 번 더 맡긴다: 확인하지 않은 화면을 확인한 것처럼 주지 않게.
-// 찍은 그림은 결과물 폴더에 함께 두어 결과 카드에 화면이 실린다.
+// 찍은 그림은 결과물 폴더에 두지 않는다: JobRun이 결과물을 올린 뒤 결과 화면으로 따로 올려(OutputUploader.shipShots)
+// 결과 카드에 실린다 (만들기 일과 같은 길, 2026-11-29).
 export class OutputShots {
   static readonly NAME = '결과 화면';
-  /** 결과 카드에 싣는 찍은 그림의 이름 (ShotBrowser.VIEWS의 이름 → 결과물 이름) */
-  static readonly CARD: Readonly<Record<string, string>> = {
-    desktop: '결과화면-데스크톱.png',
-    phone: '결과화면-폰.png',
-  };
   private static readonly HTML = /\.html?$/i;
 
   constructor(
@@ -32,7 +26,8 @@ export class OutputShots {
 
   async check(signal: AbortSignal, note: (event: RunEvent) => void): Promise<StageCheck[]> {
     const dir = this.place.outputsDir;
-    const card = new Set(Object.values(OutputShots.CARD));
+    // 옛 러너가 결과물 폴더에 두던 찍은 그림의 이름은 화면으로 보지 않는다
+    const card = new Set(Object.values(ResultShots.CARD));
     const listed = (await AgentUser.listOwn(dir)) ?? [];
     const files = listed.filter(
       (e) => e.file && !card.has(e.name) && OutputBatch.nameProblem(e.name) === null,
@@ -56,16 +51,7 @@ export class OutputShots {
     }
     const bundle = await ShotBundle.gather(agent, dir, files, null);
     const room = { workDir: this.place.workDir, env: () => this.env() };
-    const checks = await new ResultShots(agent, room).checks(bundle, signal, note, false);
-    await this.toCard();
-    return checks;
-  }
-
-  /** 찍은 그림을 결과물 폴더에 둔다 (결과 카드에 화면). 찍지 못했으면 그대로 */
-  private async toCard(): Promise<void> {
-    const shots = join(this.place.workDir, ResultShots.DIR);
-    for (const [view, name] of Object.entries(OutputShots.CARD))
-      await copyFile(join(shots, `${view}.png`), join(this.place.outputsDir, name)).catch(() => {});
+    return new ResultShots(agent, room).checks(bundle, signal, note, false);
   }
 
   private env(): Record<string, string> {

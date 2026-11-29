@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
+import { pauseGateReviewer } from '../../../testing/gate-reviewer';
 import { Database, OutboxWorker } from '../../platform';
 
 // 결과 결재 (2차 2단계): 대화 한 회차의 결재는 결과 카드 하나로. 도중 결재는 따로 정하지 못하고 카드에 실린다.
@@ -14,6 +15,7 @@ type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
+let restoreReviewer: (() => Promise<void>) | undefined;
 let db: Database;
 let runner: string;
 let worker: OutboxWorker;
@@ -94,12 +96,12 @@ async function teamJob(chatId: string, member: Json, title = '팀의 일'): Prom
 }
 
 /** 일이 만든 결과물 (러너가 올린 것처럼 실행에 묶어 넣는다) */
-async function made(job: Json, name: string): Promise<string> {
+async function made(job: Json, name: string, shot = false): Promise<string> {
   const [run] =
     await db.sql`SELECT id, space_id FROM task.task_runs WHERE task_id = ${job.task.id}`;
   const [row] = await db.sql`
-    INSERT INTO task.outputs (space_id, task_id, run_id, name, kind, mime, size_bytes, blob_hash)
-    VALUES (${run?.space_id}, ${job.task.id}, ${run?.id}, ${name}, 'document', 'text/html', 10, ${'b'.repeat(64)})
+    INSERT INTO task.outputs (space_id, task_id, run_id, name, kind, mime, size_bytes, blob_hash, shot)
+    VALUES (${run?.space_id}, ${job.task.id}, ${run?.id}, ${name}, 'document', 'text/html', 10, ${'b'.repeat(64)}, ${shot})
     RETURNING id`;
   return String(row?.id);
 }
@@ -116,6 +118,8 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   db = api.service(Database);
+  // 카드의 모양만 본다: 전달 전 검토의 검토자 역할 일꾼을 멈춘다 (전달 전 검토는 chat-gate.api.test.ts)
+  restoreReviewer = await pauseGateReviewer(db);
   worker = api.service(OutboxWorker);
   const { version } = (await api.get('/api/space')).json() as { version: number };
   await api.request('PUT', '/api/space', owner, { name: '카드', siteUrl: api.baseUrl, version });
@@ -132,6 +136,7 @@ before(async () => {
 });
 // 이 파일이 만든 결과물(시험의 해시)과 다른 도구 에이전트는 치운다: 같은 공간을 쓰는 뒤 파일(결과물 목록 · 사용량)이 보지 않게
 after(async () => {
+  await restoreReviewer?.();
   await db.sql`DELETE FROM task.outputs WHERE blob_hash = ${'b'.repeat(64)}`;
   await db.sql`
     UPDATE task.agents SET deleted_at = now()
@@ -189,6 +194,35 @@ describe('결과 카드', () => {
       null,
       '정한 카드는 사라지고 같은 결과물은 다시 실리지 않는다',
     );
+  });
+
+  test('러너가 찍은 결과 화면(shot)은 카드에 싣지 않고 회차의 결과물에 보이며, 카드를 정해도 휴지통에 가지 않는다 (2026-11-29)', async () => {
+    const chat = await open('화면 하나 만들어 줘');
+    const job = await turnJob(chat.id);
+    const page = await made(job, '시안.html');
+    const shot = await made(job, '결과화면-데스크톱.png', true);
+    await done(job);
+    await drain();
+    const shown = await detail(chat.id);
+    assert.deepEqual(
+      shown.card.items.map((i: Json) => i.label),
+      ['시안.html'],
+    );
+    const turn = (shown.turns as Json[]).find((t) =>
+      (t.outputs as Json[]).some((o) => o.id === shot),
+    );
+    assert.deepEqual(
+      ((turn?.outputs ?? []) as Json[]).map((o) => [o.name, o.shot]),
+      [
+        ['시안.html', false],
+        ['결과화면-데스크톱.png', true],
+      ],
+    );
+    ok(await decide(shown.card, 'approve', { picked: [page] }));
+    const [kept] = await db.sql`SELECT deleted_at, card_id FROM task.outputs WHERE id = ${shot}`;
+    assert.deepEqual([kept?.deleted_at, kept?.card_id], [null, null]);
+    await drain();
+    assert.equal((await detail(chat.id)).card, null, '찍은 그림만 남아도 새 카드를 열지 않는다');
   });
 
   test('대화의 일에서 올린 결재는 따로 정하지 못하고 카드에 실린다. 고르지 않은 결재는 반려된다', async () => {

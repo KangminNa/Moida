@@ -11,11 +11,14 @@ export class BeginUploadInput extends BaseRequest {
     readonly name: string,
     readonly size: number,
     readonly sha256: string,
+    /** 러너가 찍은 결과 화면 (2026-11-29): 결과 카드에만 싣고 페이지 · 앱 코드 묶음에는 넣지 않는다 */
+    readonly shot: boolean,
   ) {
     super();
   }
 
   static from(raw: unknown): BeginUploadInput {
+    const given = raw as Record<string, unknown> | null;
     return BaseRequest.read(raw, (f) => {
       const sha256 = f.text('sha256', 64);
       if (!SHA256.test(sha256)) f.reject('sha256', '소문자 16진수 64자여야 해요');
@@ -24,6 +27,7 @@ export class BeginUploadInput extends BaseRequest {
         f.text('name', OutputPolicy.NAME_MAX),
         f.integer('size', 1, OutputPolicy.FILE_MAX),
         sha256,
+        given?.shot === undefined ? false : f.boolean('shot'),
       );
     });
   }

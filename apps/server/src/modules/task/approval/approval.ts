@@ -223,6 +223,16 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
     this.put('target_version', turn);
   }
 
+  /**
+   * 카드에 전달 전 검토의 기록을 싣는다 (2026-11-29, ChatGate.trail): 세 단계를 통과했는지와 회차마다의 결과.
+   * 같은 카드에 다음 회차가 실리면 그 회차의 기록으로 바뀐다
+   */
+  gated(trail: Readonly<Record<string, unknown>>): void {
+    if (!this.isCard) throw new RuleViolation('결과 카드가 아니에요');
+    this.assertPending();
+    this.put('payload', { ...((this.row.payload ?? {}) as Record<string, unknown>), gate: trail });
+  }
+
   /** 하나씩 정해도 되는 결재인가 (카드에 실리는 결재는 카드에서) */
   assertOwnDecision(): void {
     if (this.bundled) throw new RuleViolation('대화의 승인 요청이에요. 결과 카드에서 정해요');

@@ -68,6 +68,8 @@ async function build(
   instruction = `페이지 만들기 ${randomUUID()}`,
   /** 빌린 뒤 올리기 전에 (러너가 page_base를 읽는 때) */
   leased: (taskId: string) => Promise<void> = async () => {},
+  /** 러너가 찍은 결과 화면 (shot: true로 올린다, 2026-11-29) */
+  shots: Readonly<Record<string, string>> = {},
 ): Promise<string> {
   const task = ok(
     await api.request('POST', '/api/tasks', owner, {
@@ -81,13 +83,18 @@ async function build(
   );
   await lease(String(task.id));
   await leased(String(task.id));
-  for (const [name, text] of Object.entries(files)) {
+  const all = [
+    ...Object.entries(files).map(([name, text]) => [name, text, false] as const),
+    ...Object.entries(shots).map(([name, text]) => [name, text, true] as const),
+  ];
+  for (const [name, text, shot] of all) {
     const bytes = Buffer.from(text);
     const ticket = await mcp(slot, 'begin_upload', {
       task_id: task.id,
       name,
       size: bytes.length,
       sha256: sha(bytes),
+      ...(shot ? { shot: true } : {}),
     });
     const res = await fetch(`${api.baseUrl}${ticket.upload_path}`, {
       method: 'PUT',
@@ -343,6 +350,41 @@ describe('페이지 (/api/pages)', () => {
     const status = await build({ title }, { 'main.html': '<p>문이 아니다</p>' });
     assert.equal(status, 'failed');
     assert.equal(await pageOf(title), undefined);
+  });
+
+  test('러너가 찍은 결과 화면(shot)은 작업 상세에만 보이고 페이지 판에는 들지 않는다 (2026-11-29)', async () => {
+    const title = `결과 화면 ${randomUUID().slice(0, 6)}`;
+    const instruction = `결과 화면 ${randomUUID()}`;
+    const status = await build(
+      { title },
+      { 'index.html': '<p>화면</p>' },
+      instruction,
+      async () => {},
+      { '결과화면-데스크톱.png': 'PNG-desktop', '결과화면-폰.png': 'PNG-phone' },
+    );
+    assert.equal(status, 'done');
+    const [row] = await api.service(Database).sql<{ payload: { files: { name: string }[] } }[]>`
+      SELECT payload FROM platform.outbox
+      WHERE topic = 'task.page.built' AND payload->>'title' = ${title}`;
+    assert.deepEqual(
+      row?.payload.files.map((f) => f.name),
+      ['index.html'],
+      '찍은 그림은 페이지 판의 파일이 아니다',
+    );
+    const [task] = await api.service(Database).sql<{ id: string }[]>`
+      SELECT id FROM task.tasks WHERE instruction = ${instruction}`;
+    const detail = ok(await api.get(`/api/tasks/${task?.id}`, owner));
+    assert.deepEqual(
+      (detail.outputs as { name: string; shot: boolean }[]).map((o) => [o.name, o.shot]).sort(),
+      [
+        ['index.html', false],
+        ['결과화면-데스크톱.png', true],
+        ['결과화면-폰.png', true],
+      ],
+    );
+    // 방문자에게는 작업도 결과물도 없다
+    const visitor = await api.request('GET', `/api/tasks/${task?.id}`, TestUser.visitor);
+    assert.ok([401, 403, 404].includes(visitor.status), String(visitor.status));
   });
 
   test('같은 이벤트를 두 번 받아도 판은 하나다. 페이지 주문은 만들기 일에만 적는다', async () => {

@@ -18,7 +18,7 @@ export type ChatPartnerRow = Pick<AgentRow, 'name' | 'status' | 'deleted_at'>;
 /** 회차 작업 한 줄 + 마지막 진행 기록과 끝나지 않은 하위 작업 수 */
 export type ChatTurnTaskRow = TaskRow & { last_event: string | null; open_subtasks: number };
 /** 회차(맨 위 작업 root)와 그 아래에서 만든 결과물 */
-export type ChatOutputRow = Pick<OutputRow, 'id' | 'name' | 'kind'> & { root: string };
+export type ChatOutputRow = Pick<OutputRow, 'id' | 'name' | 'kind' | 'shot'> & { root: string };
 /** 결과 카드에 실린 결과물 (2차 2단계). task_id: 만든 작업 (그 작업의 하네스 검사를 옆에 보인다) */
 export type ChatCardOutputRow = Pick<OutputRow, 'id' | 'name' | 'kind' | 'mime' | 'task_id'>;
 /** 카드 항목을 낸 작업의 결과 (하네스 검사 result.checks, 검증 고리 V) */
@@ -35,6 +35,16 @@ export type ChatReviewVerdict = {
   skip: string[];
   score: number | null;
 };
+/**
+ * 전달 전 검토의 한 단계 (2026-11-29, ChatGate): stage qa(기계 검사 · QA) · review(검토자) · accept(대표 확인),
+ * notes는 떨어졌으면 남은 문제, 통과면 한 줄. score는 검토 · 대표 확인의 평균 점수 (없으면 null)
+ */
+export type ChatGateStage = { stage: string; ok: boolean; notes: string[]; score: number | null };
+/**
+ * 전달 전 검토의 기록: rounds는 검토 회차마다 본 단계들 (앞 회차들은 떨어져 고친 회차). passed면 세 단계를 모두 통과했다.
+ * stopped는 통과하지 못하고 멈춘 까닭: rounds(검토 횟수를 다 씀) · stalled(고쳐도 나아지지 않음) · waiting(승인을 기다려 고치지 못함) · unfinished(일이나 검토가 끝나지 못함)
+ */
+export type ChatGateTrail = { passed: boolean; stopped: string | null; rounds: ChatGateStage[][] };
 /** 회차(맨 위 작업 root)와 그 아래에서 기다리는 결재 */
 export type ChatApprovalRow = Pick<ApprovalRow, 'id'> & { root: string };
 /** 소식 한 줄과 남긴 에이전트의 이름 */
@@ -159,30 +169,29 @@ export class ChatTurnView {
   ) {}
 
   toJSON() {
-    const t = this.t;
-    const result = (t.result ?? {}) as { text?: unknown; error?: unknown };
-    const chat = (t.payload as { chat?: Record<string, unknown> } | null)?.chat;
+    const result = (this.t.result ?? {}) as { text?: unknown; error?: unknown };
+    const chat = (this.t.payload as { chat?: Record<string, unknown> } | null)?.chat;
     const text = (v: unknown) => (typeof v === 'string' ? v : null);
     return {
       turn: Number(chat?.turn ?? 0),
-      taskId: t.id,
-      taskVersion: t.version,
+      taskId: this.t.id,
+      taskVersion: this.t.version,
       /** 기기(MCP ask_agent)가 보낸 메시지인가 */
       fromDevice: chat?.via === 'device',
-      message: t.instruction,
-      status: t.status,
-      waitReason: t.wait_reason,
-      createdAt: t.created_at.toISOString(),
-      finishedAt: t.finished_at?.toISOString() ?? null,
+      message: this.t.instruction,
+      status: this.t.status,
+      waitReason: this.t.wait_reason,
+      createdAt: this.t.created_at.toISOString(),
+      finishedAt: this.t.finished_at?.toISOString() ?? null,
       reply: typeof result.text === 'string' ? result.text : null,
       error: typeof result.error === 'string' ? result.error : null,
-      progress: t.last_event,
-      openSubtasks: t.open_subtasks,
+      progress: this.t.last_event,
+      openSubtasks: this.t.open_subtasks,
       /** 이 회차에 넣은 참조 (2026-11-15 B) */
-      refs: refsOf((t.payload as { refs?: unknown } | null)?.refs),
+      refs: refsOf((this.t.payload as { refs?: unknown } | null)?.refs),
       /** 서버가 다시 맡긴 회차 (메시지는 관리자의 글이 아니라 지시문 틀 result-check · result-fix) */
       fix: chat?.fix === true,
-      /** 다시 맡긴 까닭: review(검토 반영, 검증 고리 V) · setting(승인 뒤 이어서, O-2), 받을 것이 빠져서면 null */
+      /** 다시 맡긴 까닭: review(검토 반영) · qa · accept(전달 전 검토의 기계 검사 · 대표 확인) · setting(승인 뒤 이어서), 받을 것이 빠져서면 null */
       fixBy: text(chat?.fixBy),
       /** 서버가 연 회차의 화면용 한 줄 (O-3). 관리자의 말이거나 O-3 전 회차면 null */
       note: text(chat?.note),
@@ -192,9 +201,9 @@ export class ChatTurnView {
       /** 대표가 맡기 전에 물은 목표 확인 질문 (2026-11-20, MCP ask_brief). 묻지 않았으면 null. 답은 다음 회차의 메시지다 */
       brief: briefOf(chat?.brief),
       outputs: this.outputs
-        .filter((o) => o.root === t.id)
-        .map((o) => ({ id: o.id, name: o.name, kind: o.kind })),
-      approvalIds: this.approvals.filter((a) => a.root === t.id).map((a) => a.id),
+        .filter((o) => o.root === this.t.id)
+        .map((o) => ({ id: o.id, name: o.name, kind: o.kind, shot: o.shot })),
+      approvalIds: this.approvals.filter((a) => a.root === this.t.id).map((a) => a.id),
     };
   }
 }
@@ -251,7 +260,8 @@ export class ChatCardView {
     /** 항목을 낸 작업들의 결과 (하네스 검사) */
     private readonly tasks: readonly ChatCardTaskRow[],
     private readonly deliver: string | null,
-    private readonly check: { passed: boolean; continues: boolean },
+    /** 받을 것의 검사와 전달 전 검토 (gate: 검토하지 않는 회차면 null, ChatGate) */
+    private readonly check: { passed: boolean; continues: boolean; gate: ChatGateTrail | null },
     private readonly review: ChatReviewVerdict | null,
     /** 이 카드까지 서버가 다시 맡긴 회차 수: 받을 것이 빠져서 · 검토 반영 (검증 고리 V) */
     private readonly fixed: { deliver: number; review: number },
@@ -262,12 +272,11 @@ export class ChatCardView {
   }
 
   toJSON() {
-    const c = this.card;
     return {
-      id: c.id,
-      version: c.version,
-      turn: c.target_version,
-      createdAt: c.created_at.toISOString(),
+      id: this.card.id,
+      version: this.card.version,
+      turn: this.card.target_version,
+      createdAt: this.card.created_at.toISOString(),
       items: [
         ...this.actions.map((a) => ({
           kind: 'action',

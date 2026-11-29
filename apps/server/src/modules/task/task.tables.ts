@@ -50,6 +50,7 @@ export interface AgentRow {
   reviewer_approves: boolean;
   second_inspector_id: string | null;
   preset: string | null;
+  review_rounds: number;
 }
 export type AgentNew = Partial<AgentRow> & Pick<AgentRow, 'id' | 'space_id' | 'name' | 'tool'>;
 
@@ -380,6 +381,7 @@ export interface OutputRow {
   deleted_at: Date | null;
   purge_after: Date | null;
   card_id: string | null;
+  shot: boolean;
 }
 export type OutputNew = Partial<OutputRow> & Pick<OutputRow, 'id' | 'space_id' | 'name' | 'kind' | 'mime' | 'size_bytes' | 'blob_hash'>;
 

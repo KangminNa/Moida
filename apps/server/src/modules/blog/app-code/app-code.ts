@@ -56,9 +56,11 @@ export class AppCode extends TableEntity<AppRow, AppNew> {
     runId: string | null,
     note: string,
     now: Date,
+    /** AI 작업이 만든 버전의 앱 QA 결과 (2026-11-29, 스토어 16장) */
+    qa: object | null = null,
   ): void {
     const held = this.row.visibility === AppCode.PUBLIC;
-    const seq = this.stack(bundle, source, taskId, runId, note, now, held);
+    const seq = this.stack(bundle, source, taskId, runId, note, now, held, qa);
     if (!held) this.put('code_seq', seq);
     if (!held) this.announceShown(seq, true, bundle.manifest);
   }
@@ -83,6 +85,7 @@ export class AppCode extends TableEntity<AppRow, AppNew> {
     note: string,
     now: Date,
     held: boolean,
+    qa: object | null = null,
   ): number {
     bundle.assertFits();
     const seq = this.row.code_versions + 1;
@@ -104,6 +107,7 @@ export class AppCode extends TableEntity<AppRow, AppNew> {
       run_id: runId,
       note: note.trim().slice(0, AppCode.NOTE_MAX),
       created_at: now,
+      qa,
     };
     const { space_id: spaceId, name } = this.row;
     this.record(
@@ -178,11 +182,14 @@ export class AppCode extends TableEntity<AppRow, AppNew> {
    * members · tables: 보이게 된 버전의 선언 (community가 받아 그 앱의 표를 맞춘다, 스토어 12.4)
    */
   private announceShown(seq: number, settled: boolean, manifest: AppManifest): void {
-    const { members, tables, functions, outbound, secrets } = manifest.toJSON();
+    const { members, tables, functions, outbound, secrets, modules } = manifest.toJSON();
     this.record(
       new DomainEvent(AppCode.SHOWN, 1, this.row.space_id, {
         appId: this.id,
         seq,
+        // 보인 순서 (2026-11-29): 이 저장 뒤의 앱 줄 version. 보일 때마다 커지고(되돌리기도), 받는 쪽은 이보다 작은 사건을 넘긴다.
+        // seq는 되돌리기에서 작아지므로 순서로 쓰지 않는다
+        order: this.isNew ? this.version : this.version + 1,
         settled,
         members,
         tables,
@@ -191,6 +198,8 @@ export class AppCode extends TableEntity<AppRow, AppNew> {
         outbound,
         secrets,
         code: { ...manifest.functions.code },
+        // 함수가 부를 수 있는 모듈의 이름 (moida.module, docs/앱함수.md 4장): 선언하지 않았으면 빈 목록
+        modules: Object.keys(modules ?? {}),
       }),
     );
   }

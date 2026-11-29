@@ -174,26 +174,36 @@ export class ChatRepository extends TableRepository<ChatRow, Chat> {
     return Boolean(row?.busy);
   }
 
-  /** 지금 회차의 맨 위 작업(상태 · 지시 · 결과)과 그 회차의 검토 작업 */
+  /** 지금 회차의 맨 위 작업(상태 · 지시 · 결과)과 그 회차의 검토 작업 · 대표 확인 작업 (2026-11-29 전달 전 검토) */
   async turnState(chat: Chat): Promise<ChatTurnStateRow> {
     const turn = ChatRequest.turn(chat.id, chat.turns);
     const [row] = await this.sql<ChatTurnStateRow[]>`
       SELECT root.status, root.payload, root.instruction, root.result,
-        review.status AS review_status, review.result AS review_result
+        review.status AS review_status, review.result AS review_result,
+        accept.status AS accept_status, accept.result AS accept_result
       FROM (SELECT 1) one
       LEFT JOIN task.tasks root ON root.space_id = ${chat.spaceId} AND root.request_id = ${turn}
       LEFT JOIN task.tasks review
-        ON review.space_id = ${chat.spaceId} AND review.request_id = ${ChatRequest.review(chat.id, chat.turns)}`;
-    return (
-      row ?? {
-        status: null,
-        payload: null,
-        instruction: null,
-        result: null,
-        review_status: null,
-        review_result: null,
-      }
-    );
+        ON review.space_id = ${chat.spaceId} AND review.request_id = ${ChatRequest.review(chat.id, chat.turns)}
+      LEFT JOIN task.tasks accept
+        ON accept.space_id = ${chat.spaceId} AND accept.request_id = ${ChatRequest.accept(chat.id, chat.turns)}`;
+    return row as ChatTurnStateRow;
+  }
+
+  /**
+   * 지금 회차(맨 위 회차 작업과 그 아래)의 끝난 작업들이 낸 하네스 검사 (result.checks: 결과물 파일 · 앱 코드 규칙 · 디자인 기준 ·
+   * 결과 화면 · 앱 QA). 전달 전 검토의 1단계 (ChatGate.qaOf). 고친 회차는 그 회차의 검사만 본다
+   */
+  async turnChecks(chat: Chat): Promise<unknown[]> {
+    const rows = await this.sql<Pick<TaskRow, 'result'>[]>`
+      WITH RECURSIVE tree AS (
+        SELECT id, status, result FROM task.tasks
+        WHERE space_id = ${chat.spaceId} AND request_id = ${ChatRequest.turn(chat.id, chat.turns)}
+        UNION ALL
+        SELECT t.id, t.status, t.result FROM task.tasks t JOIN tree ON t.parent_id = tree.id
+      )
+      SELECT result FROM tree WHERE status = ${Task.DONE} AND result ? 'checks' ORDER BY id`;
+    return rows.map((r) => r.result);
   }
 
   /**

@@ -4,7 +4,7 @@ import { BaseService } from '../base/base-service';
 import type { ToolAnswer } from '../base/base-tool';
 import { Database } from '../base/database';
 import { NotFound } from '../base/errors';
-import { Work } from '../base/operation';
+import { Operation, Work } from '../base/operation';
 import { Outbox } from '../base/outbox';
 import { Lookups } from '../directory/lookups';
 import { Leases } from './leases';
@@ -48,6 +48,23 @@ export class PackageService extends BaseService {
     const at = this.registry.operationAt(plugin, method, path);
     if (!at) throw new NotFound(`없는 경로예요: ${method} /api/p/${plugin}/${path}`);
     return this.run(actor, at.found, { ...raw, ...at.params }, place, appId);
+  }
+
+  /**
+   * 앱 함수가 붙인 모듈의 동작 (moida.module(패키지).이름, 2026-11-29, docs/앱함수.md 4장): 목록 파일 api에 있는 동작을
+   * 앱 화면과 같은 방문자의 눈으로 (Operation.ANYONE만, 관리 · 승인이 필요한 동작은 없는 것과 같다). appId는 부른 함수의 앱
+   */
+  callNamed(
+    plugin: string,
+    name: string,
+    raw: object,
+    place: string,
+    appId: string,
+  ): Promise<ToolAnswer> {
+    const found = this.registry.apiOperation(plugin, name);
+    if (!found || found.operation.allow !== Operation.ANYONE)
+      throw new NotFound(`없는 모듈 동작이에요: ${plugin}.${name}`);
+    return this.run(new VisitorActor(), found, raw, place, appId);
   }
 
   /**

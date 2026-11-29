@@ -81,13 +81,15 @@
       "fields": [
         "appId",
         "seq",
+        "order",
         "settled",
         "members",
         "tables",
         "functions",
         "outbound",
         "secrets",
-        "code"
+        "code",
+        "modules?"
       ]
     },
     "blog.app_code.refused": {

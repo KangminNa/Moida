@@ -242,6 +242,16 @@ export class PluginRegistry {
   }
 
   /**
+   * 목록 파일 api에 이름이 있는 동작 (앱 함수의 moida.module(패키지).이름, 2026-11-29). 동작 중인 패키지만,
+   * api가 가리키지 않는 동작(서버 자신의 own 동작 등)은 찾지 않는다
+   */
+  apiOperation(plugin: string, name: string): PackageOperation | null {
+    const manifest = this.catalog.get(plugin);
+    if (!manifest || ![...manifest.api.values()].includes(name)) return null;
+    return this.ownOperation(plugin, name);
+  }
+
+  /**
    * 기능 패키지의 경로에 맞는 동작과 경로의 값(:id 등). 동작 중인 패키지만 찾는다.
    * route: 목록 파일 api의 열쇠("GET /reads/:id"), path: /api/p/<이름> 뒤의 경로
    */

@@ -19,6 +19,7 @@ import { AgentQuery } from './agent.query';
 import { AgentRepository } from './agent.repository';
 import { AgentEdit } from './agent-edit';
 import { AgentRoster } from './agent-roster';
+import { LeadReviewEdit } from './lead-review-edit';
 
 // 에이전트 쓰기: 만들기, 고치기, 멈추기, 다시 시작, 휴지통 · 복원. 모두 주인만.
 @Injectable()
@@ -136,6 +137,29 @@ export class AgentService extends EntityService<Agent> implements OnApplicationB
       async (tx) => {
         const agent = await new AgentEdit(tx, spaceId).apply(change, new Date());
         await new AgentRepository(tx).save(agent);
+      },
+    );
+  }
+
+  /** 전달 전 검토의 횟수 제안의 미리 해 보기 (2026-11-29, LeadReviewEdit): 같은 줄을 지나고 저장하지 않는다 */
+  async rehearseReview(actor: Actor, change: SettingChangeInput): Promise<void> {
+    const spaceId = SettingActor.spaceOf(actor);
+    await this.transaction(async (tx) => {
+      await new LeadReviewEdit(tx, spaceId).apply(change, new Date());
+    });
+  }
+
+  /** 승인한 전달 전 검토의 횟수 바꾸기 (SettingApplyHandler): 결재마다 한 번 */
+  async applyReview(actor: Actor, change: SettingChangeInput): Promise<void> {
+    const spaceId = SettingOutcome.spaceOf(actor, change.key);
+    await SettingOutcome.settle(
+      (work) => this.transaction(work),
+      SettingChanges.TOPIC,
+      spaceId,
+      change.key,
+      async (tx) => {
+        const lead = await new LeadReviewEdit(tx, spaceId).apply(change, new Date());
+        await new AgentRepository(tx).save(lead);
       },
     );
   }

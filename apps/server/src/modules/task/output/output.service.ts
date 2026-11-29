@@ -51,6 +51,7 @@ export class OutputService extends EntityService<Output> {
       req.name,
       req.size,
       req.sha256,
+      req.shot,
     );
     await this.assertRoom(new OutputRepository(this.db.sql), ticket);
     return new UploadTicketView(

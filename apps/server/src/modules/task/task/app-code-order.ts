@@ -33,9 +33,13 @@ export class AppCodeOrder {
     return null;
   }
 
-  /** 끝난 작업의 결과물 묶음을 알리는 이벤트. 버전으로 쌓는 것은 앱을 가진 모듈이 한다 */
-  built(task: TaskRow, outputs: readonly OutputRow[]): DomainEvent {
+  /**
+   * 끝난 작업의 결과물 묶음을 알리는 이벤트. 버전으로 쌓는 것은 앱을 가진 모듈이 한다.
+   * qa는 러너가 본 앱 QA 결과 (submit_result의 result.qa, 2026-11-29 스토어 16장): 그 버전에 함께 남는다
+   */
+  built(task: TaskRow, outputs: readonly OutputRow[], qa: unknown = null): DomainEvent {
     return new DomainEvent(AppCodeOrder.BUILT, 1, task.space_id, {
+      ...(qa === null || qa === undefined ? {} : { qa }),
       taskId: task.id,
       runId: outputs[0]?.run_id ?? null,
       appId: this.appId,

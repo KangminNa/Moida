@@ -18,6 +18,7 @@ import { AppMenus } from './AppMenus';
 import { AppModulesTab } from './AppModulesTab';
 import { AppOverview } from './AppOverview';
 import { AppPosts } from './AppPosts';
+import { AppQaTab } from './AppQaTab';
 import { AppSettings } from './AppSettings';
 import { CommunityMembers } from './CommunityMembers';
 import { CommunityTerms } from './CommunityTerms';
@@ -29,6 +30,7 @@ export type AppTab =
   | 'menus'
   | 'posts'
   | 'code'
+  | 'qa'
   | 'data'
   | 'modules'
   | 'functions'
@@ -41,6 +43,7 @@ const TAB_NAMES: Record<AppTab, string> = {
   menus: '메뉴',
   posts: '글',
   code: '코드',
+  qa: 'QA',
   data: '데이터',
   modules: '모듈',
   functions: '함수',
@@ -57,6 +60,7 @@ const TABS: readonly AppTab[] = [
   'menus',
   'posts',
   'code',
+  'qa',
   'data',
   'modules',
   'functions',
@@ -66,6 +70,7 @@ const COMMUNITY_TABS: readonly AppTab[] = [
   'overview',
   'community',
   'code',
+  'qa',
   'data',
   'modules',
   'functions',
@@ -186,6 +191,7 @@ export function AppPanel({ id, tab: asked }: { id: string; tab: AppTab }) {
         </>
       )}
       {tab === 'code' && <AppCodeTab app={app} />}
+      {tab === 'qa' && <AppQaTab app={app} />}
       {tab === 'data' && <AppDataTab app={app} />}
       {tab === 'modules' && <AppModulesTab app={app} />}
       {tab === 'functions' && <AppFunctionsTab app={app} />}

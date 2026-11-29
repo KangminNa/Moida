@@ -19,6 +19,7 @@ export const appCodeVersions = blogSchema.table('app_code_versions', {
   run_id: uuid('run_id'),
   note: text('note').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  qa: jsonb('qa'),
 });
 
 /** blog.apps */

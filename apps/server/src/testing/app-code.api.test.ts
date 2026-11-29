@@ -133,6 +133,7 @@ async function lease(taskId: string): Promise<void> {
 async function deliver(
   taskId: string,
   files: Readonly<Record<string, string | Buffer>>,
+  extra: Json = {},
 ): Promise<void> {
   for (const [name, text] of Object.entries(files)) {
     const bytes = Buffer.from(text);
@@ -156,7 +157,7 @@ async function deliver(
     task_id: taskId,
     request_id: randomUUID(),
     status: 'done',
-    result: { text: '고쳤어요' },
+    result: { text: '고쳤어요', ...extra },
   });
   while ((await worker.tick()) > 0);
 }
@@ -165,6 +166,7 @@ async function deliver(
 async function build(
   app: Json,
   files: Readonly<Record<string, string | Buffer>>,
+  extra: Json = {},
 ): Promise<{ taskId: string; base: Json }> {
   const task = ok(
     await api.request('POST', '/api/tasks', owner, {
@@ -178,7 +180,7 @@ async function build(
   );
   await lease(String(task.id));
   const base = await mcp(slot, 'app_code_base', { task_id: task.id });
-  await deliver(String(task.id), files);
+  await deliver(String(task.id), files, extra);
   return { taskId: String(task.id), base };
 }
 
@@ -802,6 +804,77 @@ describe('AI로 고치기 (payload.appCode → task.app_code.built)', () => {
     assert.deepEqual(task.appCode, { appId: app.id });
     // 같은 이벤트를 다시 받아도 버전은 하나
     assert.equal(await api.unprocessed('task.app_code.built'), 0);
+  });
+
+  test('앱 QA (2026-11-29, 스토어 16장): 러너가 보낸 result.qa가 그 버전에 남고, 관리자만 코드 탭에서 본다', async () => {
+    const qa = {
+      status: 'passed',
+      summary: '기능 1/1 통과',
+      features: [
+        {
+          id: 'pay',
+          name: '포인트 차감',
+          who: 'member',
+          data: 'spend 함수 (points 쓰기)',
+          result: 'passed',
+          detail: '',
+        },
+      ],
+      files: {
+        summary: '추가 0 · 바뀜 1 · 삭제 0',
+        added: [],
+        changed: ['app.css'],
+        removed: [],
+        unexpected: [],
+      },
+      findings: [],
+      tables: [{ name: 'points', read: 'owner', write: 'admin' }],
+    };
+    const app = await newApp(`code-qa-${mark}`);
+    await build(app, { 'app.css': 'body{color:#111}' }, { qa });
+    const [version] = (await code(app)).versions as Json[];
+    assert.deepEqual(version?.qa, qa);
+    // 방문자 · write 기기는 코드 탭을 읽지 못한다 (QA도 그 안에만 있다)
+    assert.equal((await api.get(`/api/apps/${app.id}/code`)).status, 403);
+    const device = await api.request(
+      'GET',
+      `/api/apps/${app.id}/code`,
+      TestUser.visitor,
+      undefined,
+      writer,
+    );
+    assert.equal(device.status, 403);
+    // 모양이 틀린 QA는 submit_result에서 거절한다 (기능 31개)
+    const many = {
+      ...qa,
+      features: Array.from({ length: 31 }, (_, i) => ({ ...qa.features[0], id: `f${i}` })),
+    };
+    const task = ok(
+      await api.request('POST', '/api/tasks', owner, {
+        requestId: randomUUID(),
+        kind: 'make',
+        agentId: maker.id,
+        instruction: `앱 코드 QA ${randomUUID()}`,
+        appCode: { appId: app.id },
+      }),
+      201,
+    );
+    await lease(String(task.id));
+    await assert.rejects(
+      mcp(slot, 'submit_result', {
+        task_id: task.id,
+        request_id: randomUUID(),
+        status: 'done',
+        result: { text: '고쳤어요', qa: many },
+      }),
+      /features/,
+    );
+    await mcp(slot, 'submit_result', {
+      task_id: task.id,
+      request_id: randomUUID(),
+      status: 'failed',
+      error: 'QA 모양 테스트',
+    });
   });
 
   test('앱 코드 주문은 만들기 일에만, 한 앱에 한 번에 하나', async () => {

@@ -178,6 +178,8 @@ export class TablesShownInput extends BaseRequest {
   private constructor(
     readonly appId: string,
     readonly seq: number,
+    /** 보인 순서 (ShownOrder). 2026-11-29 전에 쌓인 사건에는 없다 */
+    readonly order: number | null,
     readonly tables: Readonly<Record<string, unknown>>,
   ) {
     super();
@@ -192,6 +194,7 @@ export class TablesShownInput extends BaseRequest {
         new TablesShownInput(
           f.uuid('appId'),
           f.integer('seq', 0, 2_147_483_647),
+          f.optionalInteger('order', 1, 2_147_483_647),
           tables !== null && typeof tables === 'object' && !Array.isArray(tables)
             ? (tables as Record<string, unknown>)
             : {},

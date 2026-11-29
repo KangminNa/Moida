@@ -13,6 +13,8 @@ export class OutputSavedView {
       mime: r.mime,
       sizeBytes: r.size_bytes,
       taskId: r.task_id,
+      /** 러너가 찍은 결과 화면 (2026-11-29) */
+      shot: r.shot,
       createdAt: r.created_at.toISOString(),
       deletedAt: r.deleted_at?.toISOString() ?? null,
       purgeAfter: r.purge_after?.toISOString() ?? null,

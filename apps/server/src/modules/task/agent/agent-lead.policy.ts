@@ -33,6 +33,7 @@ export class AgentLead {
     'monthly_limit',
     'five_hour_limit',
     'plan_stop_percent',
+    'review_rounds',
   ];
 
   /** 대표의 고치기: 고칠 수 있는 칸만, 러너에 묶지 않는다 (대화마다 도는 일이라 한 컴퓨터에 매이지 않게) */
@@ -40,8 +41,15 @@ export class AgentLead {
     const fixed = Object.keys(changes).filter((key) => !AgentLead.EDITABLE.includes(key));
     if (fixed.length > 0 || runnerGiven)
       throw new RuleViolation(
-        `대표는 이름 · AI 도구 · 모델 · 생각 강도 · 한도 · 검토자만 바꿔요: ${[...fixed, ...(runnerGiven ? ['runner_id'] : [])].join(', ')}`,
+        `대표는 이름 · AI 도구 · 모델 · 생각 강도 · 한도 · 검토자 · 검토 횟수만 바꿔요: ${[...fixed, ...(runnerGiven ? ['runner_id'] : [])].join(', ')}`,
       );
+  }
+
+  /** 전달 전 검토에서 고치는 횟수 (2026-11-29, ChatGate): 1~5 */
+  static rounds(value: number): number {
+    if (!Number.isInteger(value) || value < 1 || value > 5)
+      throw new RuleViolation('검토 횟수는 1~5번이에요');
+    return value;
   }
 
   /** 검수 승인을 켤 수 있는가 (2026-11-20): 대표이고 검토자 짝이 있다 */

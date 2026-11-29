@@ -1,5 +1,6 @@
 import { BaseEntity, NotFound, TableEntity } from '../../platform';
 import type { AppFunctionNew, AppFunctionRow } from '../community.tables';
+import { ShownOrder } from '../data/shown-order.policy';
 import { FunctionSchedule, type FunctionScheduleSpec } from './function-schedule.policy';
 
 /** 누가 부르는가: 앱 화면의 방문자 · 회원, 콘솔의 관리자 */
@@ -37,6 +38,7 @@ export class AppFunctionSet extends TableEntity<AppFunctionRow, AppFunctionNew> 
         outbound: [],
         secrets: [],
         code: {},
+        modules: [],
         due: {},
         next_due_at: null,
         created_at: now,
@@ -76,23 +78,37 @@ export class AppFunctionSet extends TableEntity<AppFunctionRow, AppFunctionNew> 
     return (this.row.code ?? {}) as Record<string, string>;
   }
 
+  /** 함수가 부를 수 있는 모듈 (moida.json modules의 플러그인 이름) */
+  get modules(): readonly string[] {
+    return this.row.modules ?? [];
+  }
+
+  /** moida.module(이름): 보이는 버전의 modules에 적은 플러그인만. 아니면 없는 것과 같다 (404) */
+  assertModule(name: string): void {
+    if (!this.modules.includes(name)) throw new NotFound(`선언하지 않은 모듈이에요: ${name}`);
+  }
+
   get functions(): Readonly<Record<string, FunctionDeclared>> {
     return (this.row.functions ?? {}) as Record<string, FunctionDeclared>;
   }
 
   /**
-   * 보이는 버전의 선언으로 바꾼다. 앞 버전보다 옛 버전이면 넘긴다 (늦게 온 이벤트).
+   * 보이는 버전의 선언으로 바꾼다. 마지막으로 맞춘 보인 순서보다 앞선 사건이면 넘긴다 (늦게 온 이벤트, ShownOrder).
+   * 버전 번호(seq)로 가리지 않는다: 앞 버전으로 되돌리기도 새 보이기다 (2026-11-29).
    * 스케줄이 그대로인 함수는 다음 때를 두고, 새로 생기거나 바뀐 스케줄은 지금부터 잰다
    */
   declare(
     seq: number,
+    order: number | null,
     functions: Readonly<Record<string, FunctionDeclared>>,
     outbound: readonly string[],
     secrets: readonly string[],
     code: Readonly<Record<string, string>>,
+    modules: readonly string[],
     now: Date,
   ): void {
-    if (!this.isNew && seq < this.row.applied_seq) return;
+    if (!this.isNew && !ShownOrder.applies(this.row.shown_order ?? null, order)) return;
+    if (order !== null) this.put('shown_order', order);
     const before = this.functions;
     const kept = (this.row.due ?? {}) as Record<string, string>;
     const due: Record<string, string> = {};
@@ -108,6 +124,7 @@ export class AppFunctionSet extends TableEntity<AppFunctionRow, AppFunctionNew> 
     this.put('outbound', [...outbound]);
     this.put('secrets', [...secrets]);
     this.put('code', code);
+    this.put('modules', [...modules]);
     this.putDue(due, now);
   }
 

@@ -10,6 +10,8 @@ export class AppCodeBuiltInput extends BaseRequest {
     readonly appId: string,
     readonly note: string,
     readonly files: unknown,
+    /** 러너가 본 앱 QA 결과 (2026-11-29, 스토어 16장). 없으면 null. 모양은 task의 SubmitResultInput이 이미 봤다 */
+    readonly qa: object | null,
   ) {
     super();
   }
@@ -25,6 +27,9 @@ export class AppCodeBuiltInput extends BaseRequest {
           f.uuid('appId'),
           f.optionalText('note', 20_000) ?? '',
           data.files,
+          data.qa !== null && typeof data.qa === 'object' && !Array.isArray(data.qa)
+            ? data.qa
+            : null,
         ),
     );
   }

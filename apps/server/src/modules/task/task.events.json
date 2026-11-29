@@ -131,7 +131,7 @@
       "fields": ["taskId", "runId", "pageId", "title", "note", "files"]
     },
     "task.app_code.built": {
-      "fields": ["taskId", "runId", "appId", "note", "files"]
+      "fields": ["taskId", "runId", "appId", "note", "files", "qa?"]
     },
     "task.external_tool.noted": {
       "fields": ["toolId?", "names?"]

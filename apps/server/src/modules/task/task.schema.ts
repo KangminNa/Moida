@@ -43,6 +43,7 @@ export const agents = taskSchema.table('agents', {
   reviewer_approves: boolean('reviewer_approves').notNull(),
   second_inspector_id: uuid('second_inspector_id'),
   preset: text('preset'),
+  review_rounds: smallint('review_rounds').notNull(),
 });
 
 /** task.ai_logins */
@@ -306,6 +307,7 @@ export const outputs = taskSchema.table('outputs', {
   deleted_at: timestamp('deleted_at', { withTimezone: true }),
   purge_after: timestamp('purge_after', { withTimezone: true }),
   card_id: uuid('card_id'),
+  shot: boolean('shot').notNull(),
 });
 
 /** task.plan_usage */

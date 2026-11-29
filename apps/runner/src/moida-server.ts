@@ -150,13 +150,15 @@ export class MoidaServer {
    */
   async beginUpload(
     taskId: string,
-    file: { name: string; size: number; sha256: string },
+    file: { name: string; size: number; sha256: string; shot?: boolean },
   ): Promise<{ path: string; header: string; token: string }> {
     const body = await this.mcp.call('begin_upload', {
       task_id: taskId,
       name: file.name,
       size: file.size,
       sha256: file.sha256,
+      // 결과 화면만 칸을 싣는다 (옛 서버는 모르는 칸을 받지 않을 수 있어 늘 보내지 않는다)
+      ...(file.shot ? { shot: true } : {}),
     });
     return {
       path: body.text('upload_path'),

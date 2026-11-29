@@ -85,6 +85,7 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
     model: (value) => AgentRuntime.model(value),
     effort: (value) => AgentRuntime.effort(value),
     external_tools: (value) => AgentScopes.tools(value),
+    review_rounds: (value) => AgentLead.rounds(value),
   };
   /** 설정 판에 남기는 칸: 주인이 정하는 것 전부 (규칙의 칸 + 러너. 상태 · 사용량 · 검토자는 빼고) */
   private static readonly SETTINGS: readonly (keyof AgentRow)[] = [
@@ -262,6 +263,11 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
   /** 검토자 짝 (2차 2단계): 이 에이전트가 끝낸 대화의 회차를 결재 전에 검토하는 에이전트 */
   get reviewerId(): string | null {
     return this.row.reviewer_id ?? null;
+  }
+
+  /** 전달 전 검토에서 고치는 횟수의 한도 (대표에게만 쓴다, 2026-11-29 ChatGate) */
+  get reviewRounds(): number {
+    return this.row.review_rounds;
   }
 
   /**

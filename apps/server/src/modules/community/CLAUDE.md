@@ -16,7 +16,7 @@
 - `function/`: 앱 함수 (2026-11-28, [docs/앱함수.md](../../../../../docs/앱함수.md), 원칙 11). 앱의 서버 코드는 여기서 돌지 않는다: 서버는 부를지 정하고 함수 칸(`FunctionRunnerGateway` → `apps/functions`의 `POST /invoke`)에 맡긴다.
   묶음 `AppFunctionSet`(`app_functions`, 앱마다 한 줄: 보이는 버전의 함수 · outbound · 비밀 이름 · 코드 해시 · 스케줄의 다음 때)은 `blog.app_code.shown`(`AppFunctionsShownHandler` → `AppFunctionService.apply`)으로 맞추고, 지운 앱은 `AppFunctionsRemovedHandler`가 지운다. 비밀값 `AppSecret`(`app_secrets`, 서버 키로 잠금, 관리자만 · 선언한 이름만, `SecretRotation` 등록 `community.app_secrets`). 호출 기록 `AppFunctionCall`(`app_function_calls`, 추가만, 값 · 비밀값 없음, 30일: `AppFunctionCallTrimJob`).
   부르기 `FunctionCallService`: 앱 화면 `POST api/community/fn/:name`(`MemberGuard`, call 규칙 `AppFunctionSet.callable`, 회원이면 그 회원으로) · 콘솔 시험 `POST api/community/admin/:appId/functions/:name/run` · 웹훅 `POST api/fn-hooks/:appId/:name`(본문 그대로, `HttpSetup`이 256KB raw) · 스케줄(`AppFunctionDueJob`, 마감 작업 `community.functions`) · 앱 데이터 이벤트(`community.app_data.changed` → `AppDataChangedHandler`). 호출마다 비밀값을 풀고 호출 토큰(`FunctionToken`: `SecretBox.pack`, 용도 `app-fn:<앱>`, 시간 한도 + 15초)을 만들어 트랜잭션 밖에서 칸에 맡기고 기록을 남긴다. 칸에 닿지 못하면 `refused`.
-  함수 칸 쪽 입구 `api/fn/*`(`FunctionGateController`, `FunctionGuard` → platform `FunctionActor`, 기본 도메인에만): 코드 파일(`files/:hash`, 그 앱의 지금 코드만) · 나갈 주소(`egress`, fn-egress가 묻는다) · 데이터(`data/:table`, `AppDataQuery.fnList` · `AppDataService.fnInsert` · `fnUpdate` · `fnDelete`: 회원이 부른 호출은 회원 쪽과 같은 규칙 · `asMember`, 앱 자신이면 관리자의 쓰기처럼 `asApp`(역할 그대로 · 5초)). 함수의 쓰기는 앱 데이터 이벤트를 남기지 않는다 (고리 막기). 회원 쪽 넣기 · 고치기는 듣는 함수가 있을 때만(`AppTableRepository.listened`, 같은 모듈의 `app_functions`를 읽기만) 이벤트를 남긴다: 역할을 바꾼 뒤라 `asServer`(RESET ROLE)로 돌아가 outbox에 쓴다
+  함수 칸 쪽 입구 `api/fn/*`(`FunctionGateController`, `FunctionGuard` → platform `FunctionActor`, 기본 도메인에만): 코드 파일(`files/:hash`, 그 앱의 지금 코드만) · 나갈 주소(`egress`, fn-egress가 묻는다) · 데이터(`data/:table`, `AppDataQuery.fnList` · `AppDataService.fnInsert` · `fnUpdate` · `fnDelete`: 회원이 부른 호출은 회원 쪽과 같은 규칙 · `asMember`, 앱 자신이면 관리자의 쓰기처럼 `asApp`(역할 그대로 · 5초)). 함수의 쓰기는 앱 데이터 이벤트를 남기지 않는다 (고리 막기). 모듈(`modules/:plugin/:action`, 2026-11-29, `FunctionModuleService` → `FunctionModuleGateway` → platform `PackageService.callNamed`): 묶음의 `modules`(보이는 버전의 moida.json `modules`에 적은 플러그인 이름, `blog.app_code.shown`의 `modules`)에 있어야 하고(`AppFunctionSet.assertModule`, 아니면 404), 켜진 플러그인의 목록 파일 `api`에 있는 방문자 동작만 그 앱(`appId`)으로 돈다. 회원 쪽 넣기 · 고치기는 듣는 함수가 있을 때만(`AppTableRepository.listened`, 같은 모듈의 `app_functions`를 읽기만) 이벤트를 남긴다: 역할을 바꾼 뒤라 `asServer`(RESET ROLE)로 돌아가 outbox에 쓴다
   관리 `GET api/community/admin/:appId/functions`(`AppFunctionQuery.ofApp`, `AppFunctionsView`: 값 없이 `hasSecret`만) · `PUT`/`DELETE …/secrets/:name`
 - `account/`: 스토어 계정 (2026-11-26). `Account`(공간에 하나: 메일 · 아이디 · 비밀번호 해시 · 공통 약관 동의 · 정지 · 탈퇴) · 로그인(`AccountSession`, `moida_member` 쿠키, 계정과 그 앱 도메인을 가리켜 앱에 참여하기 전에도 열림).
   규칙: 메일 `EmailAddress`(platform, 소문자로, 공간에서 하나) · 아이디 `LoginId`(영문 소문자로 시작하는 4~20자, 운영자 · 서비스로 보이는 아이디 막기, 공간에서 하나) · 둘 다 바꾸지 않고 옮겨 온 옛 계정의 빈 칸만 한 번 채운다(`setLoginId` · `setEmail`) · 비밀번호 `MemberPassword`(아이디 · 메일의 @ 앞 · 닉네임과 같은 값 막기, `passwordNames`) · 정지(`suspended_until`, 무기한은 `Account.FOREVER`)면 로그인 403 · 세션이 요청자로 안 된다 · 탈퇴(`leave`)는 메일 · 아이디 · 해시 · 마지막 접근을 지우고 모든 로그인을 끝낸다.
@@ -43,13 +43,13 @@
 - 글 · 댓글 · 신고 API는 앱 도메인의 공개된 회원 글 앱(선언서의 community)에서만: 요청이 온 곳은 `MemberPlace`(앱 id · 출처 · IP, 기본 도메인이면 404), 회원 글 앱인지는 blog가 주는 Lookups `community-app`으로 (아니면 404)
 
 ## 소유 데이터
-스키마 `community`: accounts, account_sessions, members, topics, topic_revisions(추가만), comments, reports, decisions(추가만), terms(추가만), app_tables, app_functions, app_secrets, app_function_calls(추가만, 30일)
+스키마 `community`: accounts, account_sessions, members, topics, topic_revisions(추가만), comments, reports, decisions(추가만), terms(추가만), app_tables, app_table_marks, app_functions, app_secrets, app_function_calls(추가만, 30일)
 스키마 `app_<앱 id>` (앱마다, 실행 중에 생긴다): 앱이 선언한 표. 마이그레이션 · 표 인터페이스에 없고 `AppTableRepository`만 다룬다. 역할 `moida_app`(로그인 없음, 이 스키마들에만 권한)은 마이그레이션이 만든다
 
 ## 데이터 묶음
 - 계정: accounts + account_sessions (가입은 계정과 첫 세션을 한 저장에, 로그인은 세션 하나를 더하고, 비밀번호를 바꾸거나 정지 · 탈퇴하면 세션을 끝낸다. `AccountRepository`의 `load` · `lock` 첫 값은 공간 id)
 - 회원(앱 참여): members (`MemberRepository`의 `load` · `lock` 첫 값은 앱 id). 가입은 계정과 회원을, 계정 탈퇴 · 관리자의 비밀번호 초기화는 계정과 회원을 한 트랜잭션에서 쓴다 (잠그는 순서는 계정 → 회원, 초기화는 회원 → 계정: 결정 기록이 회원에 붙어서)
-- 앱 데이터: app_tables + 그 앱 스키마의 표 (`AppTableRepository`: `lockApp`으로 앱 단위로 줄 세운다)
+- 앱 데이터: app_tables + app_table_marks(보인 순서) + 그 앱 스키마의 표 (`AppTableRepository`: `lockApp`으로 앱 단위로 줄 세운다)
 - 앱 함수: app_functions + app_secrets (`AppFunctionSetRepository` · `AppSecretRepository`, 지운 앱은 둘을 함께 지운다). 호출 기록: app_function_calls (`AppFunctionCallRepository`, 넣기 · 30일 지난 줄 지우기만)
 - 글: topics + topic_revisions. 댓글: comments. 약관: terms. 신고: reports. 결정 기록: decisions. 모두 `load` · `lock`의 첫 값은 앱 id
 - 같은 모듈의 묶음 넘나들기 (객체설계 4장 예외): 글 · 댓글 · 신고를 쓰는 `TopicService` · `CommentService` · `ReportService`는 쓴 회원의 행을 `MemberRepository.lock`으로 잠근다 (같은 회원의 쓰기를 줄 세워 한도를 정확히 세려고, 회원 행은 바꾸지 않는다). 잠그는 순서는 회원 → 글 · 댓글 · 신고. `ModerationService`는 결정 하나에 대상(글 · 댓글 · 회원) · 열린 신고 · 결정 기록을 한 트랜잭션에서 쓴다 (잠그는 순서는 대상 → 신고)
@@ -75,7 +75,7 @@
 - `community.report.added`(자기 이벤트): 대상의 신고를 세어 임시로 가린다 (`ReportAddedHandler`). 두 번 받아도 한 번만 가린다
 - `plugin.email.unsubscribed`: 메일의 해지 링크로 끊은 계정의 수신 동의를 지운다 (`NewsUnsubscribedHandler`, 2026-11-27)
 - `blog.app.changed`: 지운 앱(`deleted: true`)의 표 · 앱 스키마를 지운다 (`AppRemovedHandler`, 2026-11-27). 다른 바뀜은 넘긴다
-- `blog.app_code.shown`: 보이는 버전이 선언한 표에 맞춘다 (`AppTablesHandler`). 두 번 받아도 같다 (맞춘 버전 `applied_seq`보다 옛 것은 넘긴다). 같은 이벤트로 함수 묶음도 맞춘다 (`AppFunctionsShownHandler`)
+- `blog.app_code.shown`: 보이는 버전이 선언한 표에 맞춘다 (`AppTablesHandler`). 두 번 받아도 같다. 늦게 · 거꾸로 온 사건은 보인 순서(`order` = 앱 줄의 version)로 가린다: 앱마다 마지막으로 맞춘 순서(표는 `app_table_marks`의 `AppTableMark`, 함수는 `app_functions.shown_order`)보다 앞선 것은 넘기고 같은 것은 다시 맞춘다 (`ShownOrder`, 2026-11-29). 버전 번호 `applied_seq`로는 가리지 않는다: 앞 버전으로 되돌리기도 새 보이기다. `order`가 없는 옛 사건은 순서를 남긴 적이 없는 앱에서만 받는다. 같은 이벤트로 함수 묶음도 맞춘다 (`AppFunctionsShownHandler`, 함수가 없는 버전이어도 순서를 남기려고 빈 묶음 줄을 둔다)
 - `blog.app.changed`의 deleted: 함수 묶음 · 비밀값도 지운다 (`AppFunctionsRemovedHandler`)
 - `community.app_data.changed`(자기 이벤트): 그 표 · 바뀜을 듣는 앱 함수를 부른다 (`AppDataChangedHandler`, 실패해도 이벤트는 끝낸다: 기록에 남는다)
 
