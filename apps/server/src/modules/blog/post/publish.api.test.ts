@@ -258,7 +258,9 @@ describe('결재한 공개', () => {
     const [result, ...more] = results(approval.id);
     assert.equal(more.length, 0);
     assert.equal(result?.name, 'blog.post.published');
-    assert.deepEqual(result?.data, {
+    const { excerpt, ...data } = (result?.data ?? {}) as Record<string, unknown>;
+    assert.equal(typeof excerpt, 'string', '공개 글의 앞부분');
+    assert.deepEqual(data, {
       postId,
       slug: draft.slug,
       title,

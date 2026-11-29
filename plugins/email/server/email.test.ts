@@ -163,14 +163,57 @@ describe('메일 모양 (템플릿 · HTML, 2026-11-29)', () => {
     assert.match(part(data, 'plain'), /123456/);
   });
 
-  test('설정의 템플릿: 틀린 색은 기본색, 빈 이름은 Moida, 줄바꿈은 한 줄로', () => {
+  test('설정의 템플릿: 틀린 색은 기본색, 빈 이름은 Moida, 바닥글은 줄을 살리되 5줄 · 빈 줄 없이', () => {
     const t = MailTemplate.of(
-      settings({ templateColor: 'red', templateName: '  ', templateFooter: 'a\r\nBcc: x' }),
+      settings({
+        templateColor: 'red',
+        templateName: '  ',
+        templateFooter: 'a\r\n\r\nBcc: x\n3\n4\n5\n6',
+      }),
     );
     assert.equal(t.color, MailTemplate.ACCENT);
     assert.equal(t.name, 'Moida');
-    assert.equal(t.footer, 'a Bcc: x');
+    assert.equal(t.footer, 'a\nBcc: x\n3\n4\n5');
     assert.equal(MailTemplate.of(settings({ templateColor: '#AABBCC' })).color, '#aabbcc');
+  });
+});
+
+describe('새 글 소식 · 여러 줄 바닥글 (2026-11-29)', () => {
+  const template = new MailTemplate(
+    '카페 지도',
+    '#0a7d55',
+    '모이다 · 서울\n문의 <hello@moida.example>',
+  );
+  const styled = new NoticeMail(USER, USER, 'https://moida.example', true, template);
+
+  test('새 글 소식은 제목 아래 글의 앞부분을 글자 그대로(인용 모양) 싣고, 미리 보기 줄에도 쓴다', () => {
+    const data = styled
+      .post(
+        'a@b.example',
+        'tok9',
+        '카페 지도',
+        '성수 새 카페',
+        'https://x.example/p',
+        '1. <b>성수</b> **세** 곳',
+      )
+      .render('Moida', new Date(0));
+    const html = part(data, 'html');
+    assert.match(
+      html,
+      /border-left:3px solid #0a7d55[^>]*>1\. &lt;b&gt;성수&lt;\/b&gt; \*\*세\*\* 곳<\/p>/,
+    );
+    assert.doesNotMatch(html, /<b>성수/, '요약의 HTML은 글자로');
+    assert.doesNotMatch(html, /<ol/, '요약은 마크다운으로 읽지 않는다');
+    assert.match(html, /display:none[^>]*>1\. &lt;b&gt;성수/);
+    assert.match(part(data, 'plain'), /1\. <b>성수<\/b> \*\*세\*\* 곳/);
+    const bare = styled.post('a@b.example', 'tok9', '카페 지도', '제목', 'https://x.example/p');
+    assert.doesNotMatch(part(bare.render('Moida', new Date(0)), 'html'), /border-left:3px/);
+  });
+
+  test('바닥글의 줄은 HTML에서 <br>, 글자 part에서는 줄이고 이스케이프는 그대로', () => {
+    const data = styled.test().render('Moida', new Date(0));
+    assert.match(part(data, 'html'), /모이다 · 서울<br>문의 &lt;hello@moida\.example&gt;/);
+    assert.match(part(data, 'plain'), /모이다 · 서울\r?\n문의 <hello@moida\.example>/);
   });
 });
 

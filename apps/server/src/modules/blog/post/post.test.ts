@@ -390,7 +390,10 @@ describe('결재한 공개', () => {
     assert.notDeepEqual(post.unsaved, {});
     assert.equal(post.addedRevision, null);
     assert.equal(result.name, 'blog.post.published');
-    assert.deepEqual(result.data, {
+    // 공개 글의 앞부분 (새 글 소식 메일이 싣는다, 2026-11-29)
+    const { excerpt, ...data } = result.data as Record<string, unknown>;
+    assert.equal(typeof excerpt, 'string');
+    assert.deepEqual(data, {
       postId: 'id',
       slug: 'first',
       title: '첫 글',
@@ -480,6 +483,7 @@ describe('결재한 공개', () => {
       'postVersion',
       'mainWikiId',
       'refWikiIds',
+      'excerpt',
     ]);
   });
 

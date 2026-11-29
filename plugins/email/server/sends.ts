@@ -24,12 +24,16 @@ type PublishedInput = {
   slug: string;
   title: string;
   status: string;
+  /** 글의 앞부분 (공개 글이면 코어가 싣는다, 2026-11-29) */
+  excerpt: string;
 };
 
 /** blog.post.published: 구독자가 있는 공개 앱의 글이면 소식 하나 (서버 자신) */
 export class PostPublished extends Command<PublishedInput> {
   readonly name = 'postPublished';
   readonly allow = Operation.SYSTEM;
+  /** 소식에 싣는 앞부분의 글자 수 */
+  static readonly EXCERPT = 300;
 
   /** site: 이 Moida의 바깥 주소 (앱 도메인이 없는 앱의 글 링크 앞부분). 없으면 소식을 만들지 않는다 */
   constructor(private readonly site: string | null) {
@@ -45,6 +49,7 @@ export class PostPublished extends Command<PublishedInput> {
       slug: f.text('slug', 300),
       title: f.optionalText('title', 300) ?? '',
       status: f.text('status', 20),
+      excerpt: f.optionalText('excerpt', 2000) ?? '',
     }));
   }
 
@@ -68,6 +73,8 @@ export class PostPublished extends Command<PublishedInput> {
       post_id: input.postId,
       title: (input.title || '새 글').slice(0, 300),
       link: `${base}posts/${encodeURIComponent(input.slug)}`,
+      // 새 글 소식의 body는 글의 앞부분 (소식 메일에 요약으로, 가입자 소식은 본문)
+      body: input.excerpt.trim().slice(0, PostPublished.EXCERPT) || null,
       status: 'ready',
     });
     return new DoneView(true);
