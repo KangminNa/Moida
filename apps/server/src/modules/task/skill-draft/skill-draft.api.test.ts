@@ -349,4 +349,36 @@ describe('역할마다 스킬을 키운다', () => {
       }),
     );
   });
+
+  // 2026-11-29: 파일 수 한도(10개)가 moida-make(참고 글 13개)보다 작아 받아들이기가 422로 막혔다
+  test('참고 글이 많은 moida-make의 새 버전도 받아들이면 참고 글이 그대로 남는다', async () => {
+    const job = await take(maker);
+    const proposed = await call(String(job.run_token), 'propose_skill', {
+      request_id: randomUUID(),
+      name: 'moida-make',
+      roles: ['maker', 'developer'],
+      use_when: '사람에게 줄 파일 · 페이지 · 앱 코드를 만들 때 쓴다',
+      body: `${BODY}\n4. 만든 화면을 찍은 그림으로 확인한다.`,
+    });
+    await finish(job);
+    const draft = (await drafts()).find((d) => d.id === proposed.draft_id) as Json;
+    assert.equal(draft.isNew, false);
+    const adopted = ok(
+      await api.request('POST', `/api/skill-drafts/${draft.id}/adopt`, owner, {
+        version: draft.version,
+      }),
+    );
+    assert.equal(adopted.status, 'adopted');
+    const detail = ok(await api.get('/api/runner-skills/moida-make', owner));
+    const files = Object.keys(detail.files as Json);
+    assert.ok(files.length > 10, `참고 글이 남는다: ${files.length}개`);
+    assert.ok(files.includes('references/app-functions.md'));
+    assert.match(String(detail.files['SKILL.md']), /찍은 그림으로 확인한다/);
+    ok(
+      await api.request('PUT', '/api/runner-skills/moida-make/active', owner, {
+        revision: null,
+        version: detail.version,
+      }),
+    );
+  });
 });

@@ -7,7 +7,11 @@ import { AgentRoles } from '../agent/agent-roles';
 // 해시는 경로 순으로 "경로\0내용\0"을 이어 만든 sha256이다 (러너도 같은 방법으로 확인할 수 있다).
 export class SkillFiles {
   static readonly ENTRY = 'SKILL.md';
-  static readonly FILES_MAX = 10;
+  /**
+   * 파일 수 (2026-11-29 10 → 30: 저장소의 moida-make가 14개라 콘솔 판 · 일꾼 제안 받아들이기가 막혔다).
+   * 저장소 스킬이 이 값 · 아래 크기를 넘지 않는지 scripts/check-skills.mjs가 본다 (같은 값)
+   */
+  static readonly FILES_MAX = 30;
   /** 파일 하나 (2026-11-27 64KB → 96KB: 지시문 틀 prompts.md가 64KB를 넘었다. 합친 한도는 그대로) */
   static readonly FILE_MAX = 96 * 1024;
   static readonly TOTAL_MAX = 160 * 1024;

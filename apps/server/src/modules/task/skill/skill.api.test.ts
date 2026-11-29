@@ -171,6 +171,34 @@ describe('콘솔 판', () => {
     assert.equal((await api.get('/api/runner-skills/moida-code/revisions/9', owner)).status, 404);
   });
 
+  // 2026-11-29: 파일 수 한도(10개)가 저장소의 moida-make(14개)보다 작아 콘솔 판 · 제안 받아들이기가 422로 막혔다
+  test('저장소의 가장 큰 스킬(moida-make)도 콘솔 판을 쌓고, 한도를 넘는 파일 수는 422', async () => {
+    const current = await detail('moida-make');
+    const repo = current.repo as Json;
+    const files = (repo as { files: Record<string, string> }).files;
+    assert.ok(Object.keys(files).length > 10, '저장소 판이 10개를 넘는다');
+    const made = ok(
+      await save('moida-make', edited(repo, '콘솔에서 한 줄'), Number(current.version)),
+      201,
+    );
+    assert.equal(made.source, 'console');
+    const tooMany = Object.fromEntries(
+      Array.from({ length: 40 }, (_, i) => [`references/extra-${i}.md`, `# ${i}`]),
+    );
+    const res = await save(
+      'moida-make',
+      { 'SKILL.md': files['SKILL.md'], ...tooMany },
+      Number(made.version),
+    );
+    assert.equal(res.status, 422, res.text);
+    ok(
+      await api.request('PUT', '/api/runner-skills/moida-make/active', owner, {
+        revision: null,
+        version: made.version,
+      }),
+    );
+  });
+
   test('쌓인 판은 DB도 고치거나 지우지 못한다', async () => {
     await assert.rejects(
       db.sql`UPDATE task.skill_revisions SET note = 'x'`,
