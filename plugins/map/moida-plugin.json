@@ -1,6 +1,6 @@
 {
   "name": "map",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "moida": ">=0.11",
   "description": "지도 API를 등록한다. 앱 코드는 moida.map.create(자리, { places })로 지도를 그리고 moida.map.search · geocode · reverse로 장소 · 주소를 찾는다. 어느 회사 지도인지는 여기서 정한다 (회사마다 키 이름 · 주소는 providers.json). 브라우저용 키는 공개 값, 찾기용 서버 키는 암호화해 서버에만 둔다. 카카오 · 네이버 · 구글 지도는 앱의 도메인으로 연 화면에서만 돌고, 격리된 화면(미리 보기 · 기본 도메인 · 페이지)은 키가 필요 없는 OpenStreetMap으로 그린다",
   "guide": {
@@ -75,6 +75,11 @@
       "label": "하루 찾기 한도",
       "type": "text",
       "help": "서버가 하루(UTC)에 회사를 부르는 횟수 상한. 비우면 회사마다 무료량의 절반쯤 (카카오 50000 · 네이버 1000 · 구글 100). 같은 질문 10분 안의 다시 묻기는 세지 않아요"
+    },
+    "appDailyLimit": {
+      "label": "앱 하나의 하루 찾기 한도",
+      "type": "text",
+      "help": "앱 하나가 하루(UTC)에 회사를 부를 수 있는 수. 비우면 1000. 한 앱이 하루 한도를 다 써서 다른 앱의 지도가 끊기지 않게 해요 (콘솔 앱 관리 › 모듈에서 앱마다 오늘 쓴 수가 보여요)"
     }
   },
   "server": "server/plugin.ts",
@@ -82,7 +87,8 @@
     "GET /search": "search",
     "GET /geocode": "geocode",
     "GET /reverse": "reverse",
-    "GET /usage": "usage"
+    "GET /usage": "usage",
+    "GET /apps/:app/usage": "appUsage"
   },
   "tools": {
     "map_geocode": {
@@ -116,8 +122,10 @@
   },
   "app": {
     "limits": {
-      "searchesPerMinute": 30
-    }
+      "searchesPerMinute": 30,
+      "searchesPerAppPerDay": 1000
+    },
+    "usage": "GET /apps/:app/usage"
   },
   "uses": ["api", "tool:map_geocode", "menu"]
 }
