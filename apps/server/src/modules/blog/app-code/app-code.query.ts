@@ -8,6 +8,7 @@ import {
   Database,
   Leases,
   NotFound,
+  type PluginAppSetting,
   PluginRegistry,
   RuleViolation,
   SecretBox,
@@ -70,6 +71,11 @@ export class AppCodeQuery extends BaseQuery {
     private readonly plugins: PluginRegistry,
   ) {
     super(db);
+  }
+
+  /** 들어 있는 플러그인의 앱 모듈 설정 칸 (이름 → 칸, 앱 모듈이 아니면 null). 새 버전의 modules를 맞춰 본다 */
+  moduleSettings(): ReadonlyMap<string, readonly PluginAppSetting[] | null> {
+    return new Map(this.plugins.installed().map((m) => [m.name, m.app?.settings ?? null]));
   }
 
   /** 코드 탭: 지금 상태 · 버전 목록(새 버전부터) · 보이는 코드의 파일 · 바깥 주소. 관리자만 */

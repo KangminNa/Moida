@@ -32,6 +32,7 @@ import { AppCodeBundle } from './app-code-bundle';
 import type { AppCodeFiles } from './app-code-files';
 import { AppCodeRulesPolicy } from './app-code-rules.policy';
 import type { AppManifest } from './app-manifest';
+import { AppModulesSpec } from './app-module-spec';
 
 // 앱 코드 쓰기 (스토어 1-6): 새 버전 쌓기(AI 작업의 결과 · zip 올리기 · 시작 코드로)와 보이는 버전 옮기기.
 // 파일은 트랜잭션 밖에서 BlobStore에 먼저 쓰고, 트랜잭션 안에서는 앱을 잠가 버전 한 줄만 넣는다.
@@ -148,6 +149,7 @@ export class AppCodeService extends EntityService<AppCode> {
     const manifest = files.get(AppCodeBundle.manifestName((n) => files.has(n)));
     const bundle = AppCodeBundle.of(listed, manifest ? manifest.toString('utf8') : null);
     bundle.assertFits();
+    AppModulesSpec.assertKnown(bundle.manifest.modules, this.code.moduleSettings());
     // 앱 코드 규칙 (스토어 15장): 올린 묶음 전체를 본다. 남긴 앞 버전의 파일은 이름 · 크기만
     AppCodeRulesPolicy.assertFits([
       ...kept
@@ -262,6 +264,7 @@ export class AppCodeService extends EntityService<AppCode> {
   private async fitting(files: PageFiles, base: AppCodeFiles): Promise<AppCodeBundle> {
     const bundle = await this.bundleOf(files, base);
     bundle.assertFits();
+    AppModulesSpec.assertKnown(bundle.manifest.modules, this.code.moduleSettings());
     return bundle;
   }
 
