@@ -27,17 +27,20 @@ export class QaRow {
 }
 
 /**
- * 바깥 연동의 테스트용 응답 (2026-11-29): 함수의 outbound fetch는 호스트마다, moida.module은 "플러그인.동작"마다.
+ * 바깥 연동의 테스트용 응답 (2026-11-29): 함수의 outbound fetch는 호스트마다, moida.module은 "플러그인.동작"마다,
+ * 화면의 지도는 위치를 찾지 못할 장소(map.missing).
  * 적지 않은 것은 기본(200 빈 JSON · 빈 객체). QA는 실제 바깥 호출 · 메일 발송을 하지 않는다
  */
 export class QaResponses {
   constructor(
     readonly outbound: Readonly<Record<string, { status: number; body: unknown }>> = {},
     readonly modules: Readonly<Record<string, unknown>> = {},
+    /** 지도가 위치를 찾지 못한 것으로 칠 장소 이름 (주소로 찾는 장소만 해당. 좌표가 있는 장소는 늘 핀이 된다) */
+    readonly mapMissing: readonly string[] = [],
   ) {}
 
   toJSON(): object {
-    return { outbound: this.outbound, modules: this.modules };
+    return { outbound: this.outbound, modules: this.modules, map: { missing: this.mapMissing } };
   }
 }
 
@@ -198,7 +201,14 @@ export class QaFeatures {
         problems.push(`${id}: responses.modules의 열쇠는 "플러그인.동작" (예: email.subscribe)`);
       else modules[key] = answer;
     }
-    return new QaResponses(outbound, modules);
+    const map = QaFeatures.record(r.map);
+    const missing = map.missing === undefined ? [] : map.missing;
+    if (!Array.isArray(missing) || missing.some((n) => typeof n !== 'string'))
+      problems.push(`${id}: responses.map.missing은 위치를 찾지 못할 장소 이름 목록 (["이름", …])`);
+    const names = Array.isArray(missing)
+      ? missing.filter((n): n is string => typeof n === 'string').slice(0, 100)
+      : [];
+    return new QaResponses(outbound, modules, names);
   }
 
   private static record(value: unknown): Record<string, unknown> {
