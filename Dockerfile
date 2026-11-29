@@ -144,6 +144,9 @@ RUN apt-get update \
  && /opt/make/bin/pip install --no-cache-dir -r /opt/make-tools.txt \
  && useradd --uid 1001 --user-group --no-create-home --shell /usr/sbin/nologin agent \
  && mkdir -p /run/moida-code /work && chown node:node /run/moida-code && chmod 750 /run/moida-code
+# deno: 앱 QA가 앱 함수(functions/)를 함수 칸과 같은 런타임으로 돌려 본다 (apps/runner/src/app-qa.ts, 버전은 functions 칸과 같게).
+# 없으면 함수가 든 기능은 "확인 못 함"이라 전달 전 검토를 통과하지 못한다
+COPY --from=denoland/deno:bin-2.9.6 /deno /usr/local/bin/deno
 ENV MOIDA_SANDBOX=1 \
     MOIDA_AGENT_USER=1001:1001 \
     PATH=/opt/make/bin:$PATH
