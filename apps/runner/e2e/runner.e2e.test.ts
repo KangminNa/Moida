@@ -438,6 +438,25 @@ describe('러너가 일을 처리한다', () => {
     assert.equal(await res.text(), '# 보고서\n결과물 시험\n');
   });
 
+  test('칸이 없는 일의 화면(HTML) 결과물은 올리기 전에 검사한다: 찍을 수 없는 자리면 만들기 일로 맡기라고 한 번 더 맡기고, 그래도면 떨어진 채로 준다', async () => {
+    const runs = new Runs();
+    const created = await newTask(await newAgent(), `[fake:html-out] ${runs.mark}`);
+    const task = await taskIn(created.id, 'done');
+    assert.equal(runs.count(), 2, '검사에 떨어져 AI에게 한 번 더 맡긴다');
+    const checks = (task.result as Json).checks as Json[];
+    assert.deepEqual(
+      checks.map((c) => [c.name, c.ok, c.how, c.retried]),
+      [['결과 화면', false, '찍지 못함', true]],
+    );
+    const bodies = events(task).map((e) => String(e.body));
+    assert.ok(bodies.includes('이 자리에서는 결과 화면을 찍을 수 없어요'), bodies.join('\n'));
+    assert.deepEqual(
+      (task.outputs as Json[]).map((o) => o.name),
+      ['시안.html'],
+      '확인하지 못한 화면도 결과물로는 간다 (카드의 검사가 떨어진 것을 보인다)',
+    );
+  });
+
   test('금방 끝난 실행의 구독 사용률도 서버에 닿고, 닿은 에이전트의 일은 쉬었다가 다시 돈다', async () => {
     await newTask(await newAgent(), '').then((created) => taskIn(created.id, 'done'));
     const usage = ok(await api.get('/api/usage', owner)) as { agents: Json[]; plan: Json[] };
@@ -1402,7 +1421,7 @@ describe('코드 작업 (작업 공간)', () => {
     });
 
     // 스토어 1-6c: 앱 코드를 고치는 만들기 일. 러너가 지금 코드(app_code_base)를 inputs/app/에 두고, AI가 낸 파일을
-    // 그 위에 얹어 묶음 · 템플릿을 검사한다. 끝나면 서버가 같은 코드 위에 얹은 새 버전을 만든다 (task.app_code.built)
+    // 그 위에 얹어 묶음 · 앱 코드 규칙을 검사한다 (2026-11-28 템플릿 앱 없앰: 앱은 모두 정적 앱). 끝나면 서버가 같은 코드 위에 얹은 새 버전을 만든다 (task.app_code.built)
     const newApp = async (slug: string) =>
       ok(
         await api.request('POST', '/api/apps', owner, {
@@ -1427,14 +1446,11 @@ describe('코드 작업 (작업 공간)', () => {
       const checks = resultOf(task).checks as Json[];
       assert.deepEqual(
         checks.map((c) => [c.name, c.ok, c.retried]),
-        [
-          '결과물 파일',
-          '앱 코드 묶음',
-          '디자인 기준',
-          '디자인 문서',
-          '템플릿 문법',
-          '데이터 이름',
-        ].map((n) => [n, true, false]),
+        ['결과물 파일', '앱 코드 묶음', '앱 코드 규칙', '디자인 기준', '디자인 문서'].map((n) => [
+          n,
+          true,
+          false,
+        ]),
       );
       const bodies = events(task).map((e) => String(e.body));
       assert.ok(bodies.includes('고칠 앱 코드(시작 코드)를 받았어요'), bodies.join(' | '));
@@ -1444,23 +1460,23 @@ describe('코드 작업 (작업 공간)', () => {
       assert.equal((code.versions as Json[])[0]?.source, 'task');
       const files = (code.files as Json[]).map((f) => f.name);
       assert.ok(
-        files.includes('header.html') && files.includes('style.css'),
+        files.includes('app.js') && files.includes('app.css'),
         '내지 않은 시작 코드는 남는다',
       );
       const { url } = ok(await api.request('POST', `/api/apps/${app.id}/code/preview`, owner, {}));
       const ticket = String(url).split('~')[1];
       const screen = ok(await api.get(`/api/apps/site/${app.slug}/screen?path=&ticket=${ticket}`));
-      assert.match(String((screen.templates as Json)['index.html']), /fake-made/);
+      assert.match(String((screen.static as Json).text), /fake-made/);
       await roomsLeft();
     });
 
-    test('앱 코드: 템플릿 문법이 틀리면 한 번 더 맡기고, 고치면 버전이 되고 그래도 틀리면 버전 없이 실패한다', async () => {
+    test('앱 코드: 규칙(앱 밖을 가리키는 / 주소)에 떨어지면 한 번 더 맡기고, 고치면 버전이 되고 그래도 틀리면 버전 없이 실패한다', async () => {
       const fixedApp = await newApp(`e2e-fix-${randomUUID().slice(0, 6)}`);
       const fixRuns = new Runs();
       const fixed = await appTask(`[fake:app-broken] [fake:app-fix] ${fixRuns.mark}`, fixedApp);
       const done = await taskIn(fixed.id, 'done');
       assert.equal(fixRuns.count(), 2);
-      const syntax = (resultOf(done).checks as Json[]).find((c) => c.name === '템플릿 문법');
+      const syntax = (resultOf(done).checks as Json[]).find((c) => c.name === '앱 코드 규칙');
       assert.deepEqual([syntax?.ok, syntax?.retried], [true, true]);
       assert.equal((await codeOf(fixedApp)).current, 1);
 
@@ -1471,13 +1487,13 @@ describe('코드 작업 (작업 공간)', () => {
       assert.equal(runs.count(), 2);
       assert.match(
         String(resultOf(failed).error),
-        /템플릿 문법 검사에 떨어져 새 버전을 만들지 않았어요/,
+        /앱 코드 규칙 검사에 떨어져 새 버전을 만들지 않았어요/,
       );
       const code = await codeOf(brokenApp);
       assert.deepEqual(
         [code.current, code.versions],
         [null, []],
-        '틀린 템플릿은 버전이 되지 않는다',
+        '규칙에 떨어진 코드는 버전이 되지 않는다',
       );
       await roomsLeft();
     });

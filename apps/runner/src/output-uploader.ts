@@ -1,8 +1,9 @@
 import { Readable } from 'node:stream';
+import type { AgentUser } from './agent-user';
 import { pause } from './backoff';
 import { ServerUnreachable, ToolRefused } from './mcp-client';
 import type { MoidaServer } from './moida-server';
-import type { OutputFile } from './output-batch';
+import { OutputBatch, type OutputFile } from './output-batch';
 import { RunEvent } from './progress';
 
 /** 서버가 이 파일을 받지 않음 (이름 · 한도 · 내용). 그 파일만 빼고 이어 간다 */
@@ -21,6 +22,31 @@ export class OutputUploader {
     private readonly server: MoidaServer,
     private readonly serverUrl: string,
   ) {}
+
+  /**
+   * outputs 폴더의 파일을 모아 올린다. 뺀 파일은 실행 기록에 남기고 이어 간다 (JobRun에서 옮김, 2026-11-29).
+   * 올린 수, 끝내 서버에 닿지 못하면 그 이유
+   */
+  async ship(
+    taskId: string,
+    place: { outputsDir: string; outputsStage: string | null; user: AgentUser | null },
+    signal: AbortSignal,
+    note: (event: RunEvent) => void,
+  ): Promise<number | string> {
+    const batch = await OutputBatch.collect(
+      place.outputsDir,
+      place.outputsStage,
+      place.user,
+      signal,
+    );
+    for (const line of batch.skipped)
+      note(new RunEvent(RunEvent.ERROR, `결과물에서 뺐어요: ${line}`, 0));
+    if (batch.files.length === 0) return 0;
+    const sent = await this.uploadAll(taskId, batch.files, signal, note);
+    if (typeof sent === 'number' && sent > 0)
+      note(new RunEvent(RunEvent.WRITE, `결과물 ${sent}개를 올렸어요`, 0));
+    return sent;
+  }
 
   /**
    * 파일들을 차례로 올린다. 서버가 받지 않은 파일은 실행 기록에 남기고 이어 간다.
