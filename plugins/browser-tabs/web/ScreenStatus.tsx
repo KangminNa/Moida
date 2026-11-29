@@ -10,7 +10,7 @@ function detailOf(speed: SpeedView, way: 'stream' | 'poll'): string {
   return [
     `받는 길 ${way === 'stream' ? '흘려받기(SSE)' : '긴 물음'}`,
     `서버 대기 ${ms(speed.heldMs)}`,
-    `Chrome→서버 ${ms(speed.chromeMs)}`,
+    speed.chromeMs === null ? '그림 서버가 찍어서 대신' : `Chrome→서버 ${ms(speed.chromeMs)}`,
     `그리기 ${ms(speed.drawMs)}`,
     `건너뛴 그림 ${speed.skipped}`,
   ].join(' · ');

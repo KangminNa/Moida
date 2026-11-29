@@ -66,7 +66,7 @@ describe('ScreenCastGateway', () => {
     }
   });
 
-  test('흘려보내기가 계속 그림을 주지 않으면 1초마다 찍고, 흘려보내기 그림이 오면 찍기를 멈춘다', async () => {
+  test('흘려보내기가 계속 그림을 주지 않으면 이어서 찍고, 흘려보내기 그림이 오면 찍기를 멈춘다', async () => {
     const E = 'E'.repeat(32);
     const shots = () =>
       cdp.calls.filter((c) => c.tab === E && c.method === 'Page.captureScreenshot').length;
