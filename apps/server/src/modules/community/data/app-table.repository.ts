@@ -1,7 +1,8 @@
 import { BaseEntity, type Row, TableRepository } from '../../platform';
-import { appTables } from '../community.schema';
-import type { AppTableRow } from '../community.tables';
+import { appTableMarks, appTables } from '../community.schema';
+import type { AppTableMarkRow, AppTableRow } from '../community.tables';
 import { type AppDataFilter, AppTable } from './app-table';
+import { AppTableMark } from './app-table-mark';
 
 // community.app_tables ↔ AppTable, 그리고 앱마다의 스키마(app_<앱 id>)에 있는 실제 표의 SQL (스토어 12.4).
 // load · lock의 첫 값은 앱 id다. 이름은 모두 선언 목록(AppTable)에서 온 것만 SQL에 쓴다: 요청의 글자는 값(매개변수)으로만 간다.
@@ -195,6 +196,7 @@ export class AppTableRepository extends TableRepository<AppTableRow, AppTable> {
   async dropApp(appId: string): Promise<void> {
     await this.sql.unsafe(`DROP SCHEMA IF EXISTS "${AppTable.schemaOf(appId)}" CASCADE`);
     await this.deleteRows(appTables, { app_id: appId });
+    await this.deleteRows(appTableMarks, { app_id: appId });
   }
 
   /** 내보내기 (스토어 12.5): 표의 줄을 INSERT 문으로 (값은 Postgres가 적는다). 붙인 칸까지 싣는다 */
@@ -213,5 +215,20 @@ export class AppTableRepository extends TableRepository<AppTableRow, AppTable> {
 
   private at(table: AppTable) {
     return this.sql`${this.sql(AppTable.schemaOf(table.appId))}.${this.sql(table.name)}`;
+  }
+}
+
+// community.app_table_marks ↔ AppTableMark: 앱마다 표를 마지막으로 맞춘 보인 순서 (ShownOrder, 2026-11-29)
+export class AppTableMarkRepository extends TableRepository<AppTableMarkRow, AppTableMark> {
+  protected readonly table = appTableMarks;
+  protected readonly noun = '보인 순서';
+
+  protected toEntity(row: AppTableMarkRow): AppTableMark {
+    return AppTableMark.restore(row);
+  }
+
+  /** 그 앱의 순서 (맞춘 적이 없으면 null). 표 맞추기의 앱 잠금(lockApp) 안에서 읽는다 */
+  ofApp(appId: string): Promise<AppTableMark | null> {
+    return this.findOne({ app_id: appId });
   }
 }

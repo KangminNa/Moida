@@ -27,6 +27,8 @@ export class FunctionsShownInput extends BaseRequest {
   private constructor(
     readonly appId: string,
     readonly seq: number,
+    /** 보인 순서 (ShownOrder). 2026-11-29 전에 쌓인 사건에는 없다 */
+    readonly order: number | null,
     readonly functions: Readonly<Record<string, FunctionDeclared>>,
     readonly outbound: readonly string[],
     readonly secrets: readonly string[],
@@ -67,6 +69,7 @@ export class FunctionsShownInput extends BaseRequest {
         new FunctionsShownInput(
           f.uuid('appId'),
           f.integer('seq', 0, 2_147_483_647),
+          f.optionalInteger('order', 1, 2_147_483_647),
           functions,
           strings(data.outbound),
           strings(data.secrets),

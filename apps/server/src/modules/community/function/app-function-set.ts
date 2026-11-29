@@ -1,5 +1,6 @@
 import { BaseEntity, NotFound, TableEntity } from '../../platform';
 import type { AppFunctionNew, AppFunctionRow } from '../community.tables';
+import { ShownOrder } from '../data/shown-order.policy';
 import { FunctionSchedule, type FunctionScheduleSpec } from './function-schedule.policy';
 
 /** 누가 부르는가: 앱 화면의 방문자 · 회원, 콘솔의 관리자 */
@@ -81,18 +82,21 @@ export class AppFunctionSet extends TableEntity<AppFunctionRow, AppFunctionNew> 
   }
 
   /**
-   * 보이는 버전의 선언으로 바꾼다. 앞 버전보다 옛 버전이면 넘긴다 (늦게 온 이벤트).
+   * 보이는 버전의 선언으로 바꾼다. 마지막으로 맞춘 보인 순서보다 앞선 사건이면 넘긴다 (늦게 온 이벤트, ShownOrder).
+   * 버전 번호(seq)로 가리지 않는다: 앞 버전으로 되돌리기도 새 보이기다 (2026-11-29).
    * 스케줄이 그대로인 함수는 다음 때를 두고, 새로 생기거나 바뀐 스케줄은 지금부터 잰다
    */
   declare(
     seq: number,
+    order: number | null,
     functions: Readonly<Record<string, FunctionDeclared>>,
     outbound: readonly string[],
     secrets: readonly string[],
     code: Readonly<Record<string, string>>,
     now: Date,
   ): void {
-    if (!this.isNew && seq < this.row.applied_seq) return;
+    if (!this.isNew && !ShownOrder.applies(this.row.shown_order ?? null, order)) return;
+    if (order !== null) this.put('shown_order', order);
     const before = this.functions;
     const kept = (this.row.due ?? {}) as Record<string, string>;
     const due: Record<string, string> = {};

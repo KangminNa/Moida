@@ -30,7 +30,9 @@ import {
 } from './app-data.input';
 import { AppRowsAddedView, AppRowView } from './app-data.view';
 import { AppTable } from './app-table';
-import { AppTableRepository } from './app-table.repository';
+import { AppTableMarkRepository, AppTableRepository } from './app-table.repository';
+import { AppTableMark } from './app-table-mark';
+import { ShownOrder } from './shown-order.policy';
 
 // 앱 데이터 쓰기 (스토어 12.4).
 // - 맞추기(apply): 보이는 버전의 선언대로 그 앱의 표를 만들고 정책을 건다 (일꾼, blog.app_code.shown). 두 번 받아도 같다.
@@ -61,13 +63,24 @@ export class AppDataService extends BaseService {
     super(db);
   }
 
-  /** 보이는 버전이 선언한 표에 맞춘다: 없는 표 · 칸을 더하고 규칙을 다시 걸고, 선언에서 빠진 표는 닫는다 */
+  /**
+   * 보이는 버전이 선언한 표에 맞춘다: 없는 표 · 칸을 더하고 규칙을 다시 걸고, 선언에서 빠진 표는 닫는다.
+   * 마지막으로 맞춘 보인 순서보다 앞선 사건(늦게 온 것)은 넘긴다 (ShownOrder, 2026-11-29)
+   */
   async apply(actor: Actor, spaceId: string, req: TablesShownInput): Promise<void> {
     actor.assertOwnerOrSystem();
     const now = new Date();
     await this.transaction(async (tx) => {
       const tables = new AppTableRepository(tx);
+      const marks = new AppTableMarkRepository(tx);
       await tables.lockApp(req.appId);
+      const mark = await marks.ofApp(req.appId);
+      if (!ShownOrder.applies(mark?.order ?? null, req.order)) return;
+      if (req.order !== null) {
+        const reached = mark ?? AppTableMark.open(spaceId, req.appId, req.order, now);
+        reached.reach(req.order, now);
+        await marks.save(reached);
+      }
       const known = await tables.listOf(req.appId);
       for (const [name, spec] of Object.entries(req.tables)) {
         const before = known.find((t) => t.name === name);

@@ -69,6 +69,7 @@ export const appFunctions = communitySchema.table('app_functions', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   version: integer('version').notNull(),
+  shown_order: integer('shown_order'),
 });
 
 /** community.app_secrets */
@@ -80,6 +81,16 @@ export const appSecrets = communitySchema.table('app_secrets', {
   ciphertext: byteaColumn('ciphertext').notNull(),
   nonce: byteaColumn('nonce').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  version: integer('version').notNull(),
+});
+
+/** community.app_table_marks */
+export const appTableMarks = communitySchema.table('app_table_marks', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  app_id: uuid('app_id').notNull(),
+  shown_order: integer('shown_order').notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   version: integer('version').notNull(),
 });

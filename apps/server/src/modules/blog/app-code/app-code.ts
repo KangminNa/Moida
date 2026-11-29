@@ -183,6 +183,9 @@ export class AppCode extends TableEntity<AppRow, AppNew> {
       new DomainEvent(AppCode.SHOWN, 1, this.row.space_id, {
         appId: this.id,
         seq,
+        // 보인 순서 (2026-11-29): 이 저장 뒤의 앱 줄 version. 보일 때마다 커지고(되돌리기도), 받는 쪽은 이보다 작은 사건을 넘긴다.
+        // seq는 되돌리기에서 작아지므로 순서로 쓰지 않는다
+        order: this.isNew ? this.version : this.version + 1,
         settled,
         members,
         tables,
