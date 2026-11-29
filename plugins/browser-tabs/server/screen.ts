@@ -37,11 +37,11 @@ function viewOf(f: RequestFields, raw: unknown): ViewInput {
 }
 
 /**
- * GET /api/p/browser-tabs/screen/stream?tab=&width=&slow=: 탭 목록과 고른 탭의 화면 그림을 SSE로 (관리자, 2026-11-29).
- * Chrome이 그림을 보내면 바로 내보내고, 연결이 느리면 밀린 그림을 버린다 (screen-stream.ts). 콘솔은 이것을 먼저 열고,
- * 열리지 않으면 아래 긴 물음(GET screen)으로 돌아간다
+ * GET /api/p/browser-tabs/screen/stream?tab=&width=&slow=&follow=: 탭 목록과 고른 탭의 화면 그림을 SSE로 (관리자, 2026-11-29).
+ * Chrome이 그림을 보내면 바로 내보내고, 연결이 느리면 밀린 그림을 버린다 (screen-stream.ts). follow=1이면 보는 중에 새로 생긴
+ * 탭으로 옮긴다. 콘솔은 이것을 먼저 열고, 열리지 않으면 아래 긴 물음(GET screen)으로 돌아간다
  */
-export class ScreenStreamRead extends Read<ViewInput> {
+export class ScreenStreamRead extends Read<ViewInput & { follow: boolean }> {
   readonly name = 'screenStream';
   readonly allow = Operation.OWNER;
 
@@ -52,19 +52,28 @@ export class ScreenStreamRead extends Read<ViewInput> {
     super();
   }
 
-  input(raw: unknown): ViewInput {
-    return this.fields(raw, (f) => viewOf(f, raw));
+  /** follow=1이면 새 탭을 따라간다 (콘솔의 화면. 승인 카드는 보내지 않는다) */
+  input(raw: unknown): ViewInput & { follow: boolean } {
+    return this.fields(raw, (f) => ({
+      ...viewOf(f, raw),
+      follow: (raw as Record<string, unknown> | null)?.follow === '1',
+    }));
   }
 
-  async run(_work: unknown, _actor: unknown, input: ViewInput): Promise<ScreenStream> {
-    return new ScreenStream(this.screen, this.cast, input.tab, input.fit);
+  async run(
+    _work: unknown,
+    _actor: unknown,
+    input: ViewInput & { follow: boolean },
+  ): Promise<ScreenStream> {
+    return new ScreenStream(this.screen, this.cast, input.tab, input.fit, input.follow);
   }
 }
 
 /**
  * GET /api/p/browser-tabs/screen?tab=&after=&width=&slow=: 탭 목록과 고른 탭의 화면 그림 (관리자). SSE가 열리지 않을 때의 길.
  * after(받은 마지막 그림 번호)보다 새 그림이 오면 바로, 없으면 몇 초 기다렸다가 그림 없이(image null, 화면 그대로) 답한다 (2026-11-26).
- * 콘솔은 답을 받자마자 다시 묻는다: 화면이 바뀌는 만큼 그림이 오고, 그대로면 몇 초에 한 번만 오간다
+ * 콘솔은 답을 받자마자 다시 묻는다: 화면이 바뀌는 만큼 그림이 오고, 그대로면 몇 초에 한 번만 오간다.
+ * 새 탭 따라가기(follow)는 흘려받기에만 있다: 물음마다 따로라 "처음 목록"을 서버가 들고 있지 않다 (콘솔이 앞의 목록과 견준다)
  */
 export class ScreenRead extends Read<ViewInput & { after: number }> {
   readonly name = 'screen';

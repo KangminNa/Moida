@@ -193,6 +193,7 @@ describe('브라우저 에이전트: 관리자 입구', () => {
       ['GET', `${BASE}/shots/${id}`, undefined],
       ['GET', `${BASE}/screen`, undefined],
       ['GET', `${BASE}/screen/stream`, undefined],
+      ['POST', `${BASE}/screen/clear`, { scope: 'all' }],
     ] as const;
     for (const [method, path, body] of calls)
       for (const headers of [{}, writer]) {
@@ -250,6 +251,14 @@ describe('브라우저 에이전트: 관리자 입구', () => {
       {},
     );
     assert.equal(missing.status, 404);
+    // 쿠키 · 캐시 지우기 (2026-11-29): 모양이 틀리면 400, 브라우저가 없으면 502
+    const tab = 'A'.repeat(32);
+    for (const bad of [{ scope: 'some' }, { scope: 'site' }, { scope: 'site', tab: '../json' }])
+      assert.equal((await api.request('POST', `${BASE}/screen/clear`, owner, bad)).status, 400);
+    for (const body of [{ scope: 'site', tab }, { scope: 'all' }]) {
+      const res = await api.request('POST', `${BASE}/screen/clear`, owner, body);
+      assert.equal(res.status, 502, res.text);
+    }
   });
 
   test('화면 흘려보내기(SSE)는 압축 · 버퍼 없이 열리고, 브라우저가 없으면 problem 사건을 보내고 닫는다', async () => {
@@ -599,6 +608,9 @@ describe('브라우저 에이전트: 결재된 클릭', () => {
     const { clickId, approval } = await heldClick(taskId, run);
     const busy = await api.request('POST', `${BASE}/sites/${site.id}/clear-session`, owner, {});
     assert.equal(busy.status, 409, busy.text);
+    // 쿠키 · 캐시 전부 지우기도 기다리는 클릭이 있으면 브라우저에 닿기 전에 409
+    const all = await api.request('POST', `${BASE}/screen/clear`, owner, { scope: 'all' });
+    assert.equal(all.status, 409, all.text);
     await decide(approval, 'approve');
     ok(
       await api.request('POST', `/api/tasks/${taskId}/cancel`, owner, {

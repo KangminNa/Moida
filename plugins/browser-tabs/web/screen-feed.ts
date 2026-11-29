@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Call } from './browser-types';
 import { type FrameTiming, ScreenSpeed, type SpeedView } from './screen-speed';
+import { TabFollow } from './tab-follow';
 
 // 서버 브라우저 화면의 그림 받기 (Screen.tsx가 쓴다).
 // 먼저 SSE 하나(GET screen/stream, 2026-11-29)로 받는다: Chrome이 그림을 보내면 서버가 바로 밀어 준다 (묻고 답하는 왕복 없음).
@@ -9,6 +10,10 @@ import { type FrameTiming, ScreenSpeed, type SpeedView } from './screen-speed';
 // 이 창이 가려지면 끊고, 다시 보이면 다시 연다. 서버 브라우저에 닿지 않으면 10초 뒤 다시 연다.
 //
 // 승인 카드(pinUrl): 처음 받은 탭 목록에서 로그인하라고 열어 둔 탭(pinUrl과 같은 주소, 없으면 같은 사이트)을 찾아 앞으로 가져온다
+//
+// 새 탭 따라가기 (2026-11-29): 콘솔의 화면(pinUrl 없음)은 보는 중에 페이지가 연 새 탭으로 옮긴다. 흘려받기는 서버가(follow=1),
+// 긴 물음은 여기서(tab-follow.ts) 옮기고, 옮겼으면 followed에 그 탭을 잠깐 둔다 (화면의 "새 탭으로 옮겼어요").
+// 승인 카드는 로그인 탭에 묶여 따라가지 않는다
 
 export type Tab = { id: string; title: string; url: string };
 export type Picture = { image: string; width: number; height: number };
@@ -22,7 +27,7 @@ type PollReply = {
   height: number | null;
 };
 /** 흘려받기의 사건 (서버 screen-stream.ts) */
-type TabsEvent = { tabs: Tab[]; tab: string };
+type TabsEvent = { tabs: Tab[]; tab: string; followed?: string | null };
 type FrameEvent = Picture & FrameTiming & { tab: string; seq: number };
 
 const STREAM = '/api/p/browser-tabs/screen/stream';
@@ -34,6 +39,8 @@ const OFF_MS = 10_000;
 const FIRST_FRAME_MS = 6_000;
 /** 그림 폭을 끊는 단위 (서버 ScreenCastGateway와 같게: 창을 조금 바꿀 때마다 다시 열지 않게) */
 const WIDTH_STEP = 160;
+/** "새 탭으로 옮겼어요"를 보이는 동안 */
+const FOLLOWED_MS = 4_000;
 
 /** 묶을 탭: 주소가 같은 탭, 없으면 같은 사이트(호스트)의 탭. 없으면 null */
 function pinnedTab(tabs: readonly Tab[], url: string): Tab | null {
@@ -85,6 +92,8 @@ export function useScreenFeed(
   // 다시 열기 (탭을 바꿈 · 다시 보기 · 닿지 않아 쉼이 끝남)
   const [round, setRound] = useState(0);
   const [speed, setSpeed] = useState<SpeedView | null>(null);
+  // 방금 따라간 새 탭 (잠깐만)
+  const [followed, setFollowed] = useState<string | null>(null);
   // 고른 탭. 비우면 서버가 맨 앞 탭을 고른다
   const tab = useRef<string | null>(null);
   // 긴 물음: 받은 마지막 그림의 번호 (탭을 바꾸면 0: 그 탭의 첫 그림부터)
@@ -92,6 +101,7 @@ export function useScreenFeed(
   const pinned = useRef(false);
   const meter = useRef(new ScreenSpeed());
   const slow = useRef(false);
+  const follower = useRef(new TabFollow());
 
   useEffect(() => {
     slow.current = slowLink();
@@ -124,6 +134,13 @@ export function useScreenFeed(
     [call, pinUrl],
   );
 
+  // 따라간 새 탭은 잠깐만 알린다
+  useEffect(() => {
+    if (!followed) return;
+    const timer = setTimeout(() => setFollowed(null), FOLLOWED_MS);
+    return () => clearTimeout(timer);
+  }, [followed]);
+
   const takeFrame = useCallback((frame: Picture, timing: FrameTiming) => {
     setPicture({ image: frame.image, width: frame.width, height: frame.height });
     setSpeed(meter.current.frame(frame.image, timing));
@@ -150,7 +167,9 @@ export function useScreenFeed(
       setWay('poll');
       return;
     }
-    const source = new EventSource(`${STREAM}?${queryOf()}`);
+    // 콘솔의 화면만 새 탭을 따라간다. 연 탭을 적어 두고, 끊겼을 때 그사이 탭이 바뀌었으면 지금 탭으로 다시 연다
+    const source = new EventSource(`${STREAM}?${queryOf(pinUrl ? {} : { follow: '1' })}`);
+    const openedTab = tab.current;
     let opened = false;
     let framed = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -164,6 +183,7 @@ export function useScreenFeed(
     };
     source.addEventListener('tabs', (e) => {
       const data = JSON.parse(e.data) as TabsEvent;
+      if (data.followed) setFollowed(data.followed);
       void takeTabs(data.tabs, data.tab).then((moved) => moved && setRound((n) => n + 1));
     });
     source.addEventListener('frame', (e) => {
@@ -176,11 +196,15 @@ export function useScreenFeed(
       source.close();
       timer = setTimeout(() => setRound((n) => n + 1), OFF_MS);
     });
-    // 열린 뒤 끊기면 브라우저가 저절로 다시 붙는다. 열리지 않았거나 포기했으면(로그인 끝남 등) 긴 물음으로
+    // 열린 뒤 끊기면 브라우저가 저절로 다시 붙는다 (연 주소 그대로). 그사이 탭이 바뀌었으면(새 탭 따라가기 · 닫힘) 지금 탭으로
+    // 다시 연다. 열리지 않았거나 포기했으면(로그인 끝남 등) 긴 물음으로
     source.onerror = () => {
       if (!opened || source.readyState === EventSource.CLOSED) {
         source.close();
         setWay('poll');
+      } else if (tab.current !== openedTab) {
+        source.close();
+        setRound((n) => n + 1);
       }
     };
     return () => {
@@ -188,7 +212,7 @@ export function useScreenFeed(
       clearTimeout(timer);
       clearTimeout(watchdog);
     };
-  }, [open, hidden, way, round, width, queryOf, takeTabs, takeFrame]);
+  }, [open, hidden, way, round, width, pinUrl, queryOf, takeTabs, takeFrame]);
 
   // 긴 물음: 답을 받자마자 다시 묻는다. 가려져 있으면 쉬고, 닿지 않으면 길게 쉰다
   const poll = useCallback(async () => {
@@ -198,6 +222,13 @@ export function useScreenFeed(
       return false;
     }
     const next = reply.data as PollReply;
+    const moved = pinUrl ? null : follower.current.next(next.tabs, Date.now());
+    if (moved && moved !== next.tab) {
+      tab.current = moved;
+      seen.current = 0;
+      setFollowed(moved);
+      return true;
+    }
     if (await takeTabs(next.tabs, next.tab)) return true;
     const { image, width: w, height: h, seq } = next;
     if (image !== null && w !== null && h !== null && seq !== null) {
@@ -205,7 +236,7 @@ export function useScreenFeed(
       takeFrame({ image, width: w, height: h }, {});
     } else setProblem(null);
     return true;
-  }, [call, queryOf, takeTabs, takeFrame]);
+  }, [call, pinUrl, queryOf, takeTabs, takeFrame]);
 
   // round가 바뀌면 다시 묻기 시작한다
   useEffect(() => {
@@ -229,6 +260,7 @@ export function useScreenFeed(
 
   /** 다른 탭으로 (null이면 서버가 맨 앞 탭을 고른다). 흘려받기는 그 탭으로 다시 연다 */
   const retarget = useCallback((id: string | null) => {
+    follower.current.picked(Date.now());
     tab.current = id;
     seen.current = 0;
     setRound((n) => n + 1);
@@ -251,6 +283,7 @@ export function useScreenFeed(
     lost,
     way,
     speed,
+    followed,
     tab,
     retarget,
     retry,
