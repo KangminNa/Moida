@@ -184,15 +184,24 @@ export class NewsDetailView {
   }
 }
 
-/** 메일 템플릿 미리 보기 (2026-11-29): 지금 템플릿에 담은 소식 한 통의 HTML · 글자 */
+/** 메일 템플릿 미리 보기 (2026-11-29): 지금 템플릿에 담은 소식 한 통의 HTML · 글자, 링크의 앞부분 */
 export class MailPreviewView {
   constructor(
     private readonly html: string,
     private readonly text: string,
+    private readonly site: string,
+    private readonly foreign: boolean,
   ) {}
 
   toJSON() {
-    return { html: this.html, text: this.text };
+    return {
+      html: this.html,
+      text: this.text,
+      /** 메일 속 링크의 앞부분 (https://호스트). 정하지 못했으면 '' */
+      linkBase: this.site,
+      /** 그 주소가 이 Moida의 웹 주소 · 공통 앱 도메인과 다른가 (경고만) */
+      foreignLink: this.foreign,
+    };
   }
 }
 

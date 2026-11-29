@@ -1,3 +1,4 @@
+import type { SiteOrigins } from '../../../apps/server/src/plugin-api';
 import { MailMessage } from './mail-message';
 import { type MailParts, MailTemplate } from './mail-template';
 
@@ -21,11 +22,17 @@ export class NoticeMail {
     readonly template: MailTemplate = MailTemplate.DEFAULT,
   ) {}
 
-  /** 설정 칸에서. 보내는 계정 · 받는 주소의 모양이 틀리면 null (보내지 않는다) */
-  static of(settings: { get(key: string): string | undefined }): NoticeMail | null {
+  /**
+   * 설정 칸에서. 보내는 계정 · 받는 주소의 모양이 틀리면 null (보내지 않는다).
+   * fallback: 바깥 주소를 비웠을 때 쓰는 이 Moida의 웹 주소 (moida.site().web, 2026-11-29)
+   */
+  static of(
+    settings: { get(key: string): string | undefined },
+    fallback: string | null = null,
+  ): NoticeMail | null {
     const from = (settings.get('user') ?? '').trim();
     const to = (settings.get('to') ?? '').trim() || from;
-    const site = NoticeMail.siteOf(settings);
+    const site = NoticeMail.siteOf(settings, fallback);
     if (!MailMessage.isAddress(from) || !MailMessage.isAddress(to)) return null;
     if (!site) return null;
     return new NoticeMail(
@@ -37,10 +44,21 @@ export class NoticeMail {
     );
   }
 
-  /** 설정의 바깥 주소 (https://호스트, 끝의 / 없음). 틀리면 '' */
-  static siteOf(settings: { get(key: string): string | undefined }): string {
-    const site = (settings.get('siteUrl') ?? '').trim().replace(/\/+$/, '');
+  /** 링크의 앞부분 (https://호스트, 끝의 / 없음): 설정의 바깥 주소, 비었으면 fallback(이 Moida의 웹 주소). 틀리면 '' */
+  static siteOf(
+    settings: { get(key: string): string | undefined },
+    fallback: string | null = null,
+  ): string {
+    const site = ((settings.get('siteUrl') ?? '').trim() || (fallback ?? '')).replace(/\/+$/, '');
     return /^https?:\/\/[^/\s]+$/.test(site) ? site : '';
+  }
+
+  /**
+   * 링크의 호스트가 이 Moida의 웹 주소 · 공통 앱 도메인 어느 것과도 다른가 (2026-11-29, 메일 서버 주소를 넣어 구독 확인이
+   * 404로 가던 것). 경고만 하고 막지 않는다: 다른 도메인으로 운영할 수도 있다. 배포 주소를 모르면 false
+   */
+  static isForeign(site: string, origins: SiteOrigins): boolean {
+    return site !== '' && (origins.web !== null || origins.apps !== null) && !origins.owns(site);
   }
 
   /**

@@ -266,3 +266,54 @@ describe('메일 사용량 · 한도 (email, 2026-11-27)', () => {
     ok(await settings({}));
   });
 });
+
+// 메일 링크 주소 (2026-11-29, 사용자 "구독확인 하는데 왜 이렇게 돼?"): 바깥 주소에 메일 서버 주소(http://mail.…)를 넣어
+// 구독 확인 링크가 다른 서버의 404로 갔다. 칸은 https://호스트만 받고, 비우면 이 Moida의 웹 주소를 쓰고,
+// 다른 호스트면 콘솔 메일 화면 · 테스트 메일 결과에 경고한다 (막지는 않는다)
+describe('메일 링크 주소 (email, 2026-11-29)', () => {
+  const saved = { web: process.env.MOIDA_WEB_URL, apps: process.env.MOIDA_APPS_URL };
+  const put = (siteUrl: string) =>
+    api.request('PUT', '/api/plugins/email/settings', owner, {
+      values: { host: '127.0.0.1', port: String(port), user: USER, password: PASSWORD, siteUrl },
+    });
+  const preview = async () => ok(await api.get('/api/p/email/template/preview', owner));
+
+  // 웹 주소가 https면 로그인 쿠키가 __Host- 이름만 읽혀(http 테스트 서버의 쿠키가 안 읽힘) 개발 주소로 둔다
+  before(() => {
+    process.env.MOIDA_WEB_URL = 'http://localhost:3999';
+    process.env.MOIDA_APPS_URL = 'https://apps.moida.example';
+  });
+  after(() => {
+    for (const [key, value] of [
+      ['MOIDA_WEB_URL', saved.web],
+      ['MOIDA_APPS_URL', saved.apps],
+    ] as const)
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+  });
+
+  test('경로가 붙거나 http(개발 주소 밖)인 주소는 거절한다 (422)', async () => {
+    for (const bad of ['http://mail.moida.example', 'https://apps.moida.example/store']) {
+      const res = await put(bad);
+      assert.equal(res.status, 422, res.text);
+      assert.match(res.text, /https:\/\/로 시작하는 주소만 \(경로 없이\)/);
+    }
+  });
+
+  test('비우면 이 Moida의 웹 주소로 링크를 만든다', async () => {
+    ok(await put(''));
+    const seen = await preview();
+    assert.equal(seen.linkBase, 'http://localhost:3999');
+    assert.equal(seen.foreignLink, false);
+    assert.match(seen.html, /http:\/\/localhost:3999\/store\?mail=/);
+  });
+
+  test('공통 앱 도메인은 경고하지 않고, 다른 호스트는 경고한다 (막지는 않음)', async () => {
+    ok(await put('https://apps.moida.example/'));
+    const apps = await preview();
+    assert.deepEqual([apps.linkBase, apps.foreignLink], ['https://apps.moida.example', false]);
+    ok(await put('https://mail.moida.example'));
+    const other = await preview();
+    assert.deepEqual([other.linkBase, other.foreignLink], ['https://mail.moida.example', true]);
+  });
+});

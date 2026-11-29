@@ -32,10 +32,12 @@ export default class EmailPlugin extends BasePlugin {
 
   register(moida: PluginContext): void {
     const settings = moida.settings();
-    const mail = NoticeMail.of(settings);
+    // 링크의 앞부분 (2026-11-29): 설정의 바깥 주소, 비우면 이 Moida의 웹 주소
+    const origins = moida.site();
+    const mail = NoticeMail.of(settings, origins.web);
     // 메일 틀 (2026-11-29): 모든 메일 · 미리 보기가 같은 틀을 쓴다
     const template = MailTemplate.of(settings);
-    const site = NoticeMail.siteOf(settings);
+    const site = NoticeMail.siteOf(settings, origins.web);
     const password = settings.get('password') ?? '';
     const port = Number(settings.get('port') || 465);
     const host = SmtpGateway.hostOf(settings.get('host') ?? '');
@@ -69,7 +71,7 @@ export default class EmailPlugin extends BasePlugin {
     moida.onEvent('community.account.news', new SyncAccountNews());
     moida.addOperation(new DraftNews());
     moida.addOperation(new GetNews(template, site));
-    moida.addOperation(new TemplatePreview(template, site));
+    moida.addOperation(new TemplatePreview(template, site, NoticeMail.isForeign(site, origins)));
     moida.onEvent('task.approval.granted', new SendApprovedNews());
     for (const closed of ['rejected', 'revision_requested', 'cancelled'])
       moida.onEvent(`task.approval.${closed}`, new DropNews());
@@ -80,7 +82,7 @@ export default class EmailPlugin extends BasePlugin {
     moida.addOperation(new NotifyOff());
     moida.addOperation(new ClaimNotify(limits));
     moida.addOperation(new ReportNotify());
-    moida.addAction('test', new TestAction(smtp, mail, gate));
+    moida.addAction('test', new TestAction(smtp, mail, gate, NoticeMail.isForeign(site, origins)));
     // 코어의 확인 메일 (가입 · 비밀번호 다시 정하기의 인증코드): 보낼 수 있을 때만 길을 연다
     if (smtp && mail) moida.provideMail(new CodeMailer(smtp, mail.from, gate, template));
   }

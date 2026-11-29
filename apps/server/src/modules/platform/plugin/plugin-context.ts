@@ -73,6 +73,39 @@ export class PackageOperation {
   ) {}
 }
 
+/**
+ * 이 Moida의 바깥 주소 (플러그인 API 0.20, 2026-11-29): 배포가 정한 웹 주소(MOIDA_WEB_URL)와 공통 앱 도메인(MOIDA_APPS_URL)의 출처.
+ * 없거나 틀린 주소면 null. 플러그인은 환경 변수를 직접 읽지 않고 이것으로 링크의 앞부분을 정한다 (email의 메일 링크)
+ */
+export class SiteOrigins {
+  constructor(
+    readonly web: string | null,
+    readonly apps: string | null,
+  ) {}
+
+  static fromEnv(): SiteOrigins {
+    return new SiteOrigins(
+      SiteOrigins.originOf(process.env.MOIDA_WEB_URL ?? process.env.CAIRN_WEB_URL),
+      SiteOrigins.originOf(process.env.MOIDA_APPS_URL),
+    );
+  }
+
+  /** 이 주소의 호스트가 웹 주소나 공통 앱 도메인의 호스트인가 */
+  owns(url: string): boolean {
+    const host = SiteOrigins.originOf(url);
+    return (
+      host !== null &&
+      [this.web, this.apps].some((o) => o !== null && new URL(o).host === new URL(host).host)
+    );
+  }
+
+  private static originOf(raw: string | undefined): string | null {
+    if (!raw || !URL.canParse(raw)) return null;
+    const url = new URL(raw);
+    return url.protocol === 'https:' || url.protocol === 'http:' ? url.origin : null;
+  }
+}
+
 // 플러그인이 확장 지점에 등록하는 창구. 목록 파일 `uses`에 적지 않은 것을 쓰면 그 플러그인은 켜지지 않는다.
 export class PluginContext {
   readonly subscriptions: EventSubscription[] = [];
@@ -135,6 +168,11 @@ export class PluginContext {
    */
   own(): OwnCall {
     return this.ownCall;
+  }
+
+  /** 이 Moida의 바깥 주소 (0.20). 부를 때마다 배포 설정을 읽는다 */
+  site(): SiteOrigins {
+    return SiteOrigins.fromEnv();
   }
 
   /** every('30s' | '5m' | '1h', job) */

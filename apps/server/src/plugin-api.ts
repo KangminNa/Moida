@@ -22,6 +22,8 @@
 // 0.19 (2026-11-29): Operation.FUNCTION — 앱 함수만 부르는 동작 (REST · MCP로는 없는 것과 같다).
 //     lookup:member-address — 회원 알림 메일을 받기로 한 회원의 메일(회원 id → 메일). 서버 자신의 동작에서만 묻는다 (email의 notify)
 // 0.18 (2026-11-29): EventStream — api 동작이 흘려보내기를 돌려주면 REST 입구가 SSE로 열어 둔다 (browser-tabs의 화면: 긴 물음 대신)
+// 0.20 (2026-11-29): moida.site() — 이 Moida의 바깥 주소(웹 주소 · 공통 앱 도메인, SiteOrigins). 설정 type url — https://호스트만
+//     (email의 메일 링크가 다른 서버 주소로 가던 것)
 export {
   ActionResult,
   Actor,
@@ -56,6 +58,7 @@ export {
   type RowOf,
   Rule,
   RuleViolation,
+  type SiteOrigins,
   type StreamEvent,
   SystemActor,
   TableColumns,

@@ -102,7 +102,7 @@ export { PackageTool } from './plugin/package.tool';
 export { PluginService } from './plugin/plugin.service';
 export type { PluginAppSetting } from './plugin/plugin-app';
 export { ChatSent, PluginChats } from './plugin/plugin-chats';
-export type { PluginContext } from './plugin/plugin-context';
+export type { PluginContext, SiteOrigins } from './plugin/plugin-context';
 export { LoginMethod } from './plugin/plugin-context';
 export { PluginManifest } from './plugin/plugin-manifest';
 export { PluginRegistry } from './plugin/plugin-registry';
