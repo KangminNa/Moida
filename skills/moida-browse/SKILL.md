@@ -84,7 +84,7 @@ description: 서버 브라우저로 일한다. 러너가 browse 작업을 맡기
    { "stop": "origins", "page_url": "<비어 보인 화면의 주소>",
      "origins": ["https://static.cdninstagram.com"], "note": "해시태그 화면이 비었어요" }
    ```
-   - `origins`에는 화면을 그리는 데 필요한 출처만 `https://호스트` 모양(경로 없이, 10개까지)으로 적는다. 광고 · 분석 · 추적 출처(예: `connect.facebook.net`, `www.googletagmanager.com`)는 적지 않는다.
+   - `origins`에는 화면을 그리는 데 필요한 출처만 `https://호스트` 모양(경로 없이, 10개까지)으로 적는다. 같은 도메인의 하위 도메인이 여럿 막혔으면(그림 서버 `scontent-…cdninstagram.com` 등) `https://*.cdninstagram.com` 한 줄로 적어도 된다 (그 아래에서 실제로 막힌 출처가 있어야 올라간다, `*.com` · `*.co.kr` · `*.github.io` 같은 공용 도메인은 안 된다). 광고 · 분석 · 추적 출처(예: `connect.facebook.net`, `www.googletagmanager.com`)는 적지 않는다.
    - 러너는 이 일에서 실제로 막힌 출처만 골라 관리자에게 "허용 출처 더하기" 승인을 올린다. 승인되면 출처가 더해지고 이 일이 처음부터 다시 온다. 반려되면 그 사이트로는 하지 못한 것이라 답에 그렇게 적는다.
 6. **고쳐 달라는 말이 오면.** 지시문의 `# 주인이 고쳐 달라고 한 말`대로 고친다. `붙잡아 두었던 페이지`가 있으면 `browser_tabs { action: "list" }`로 그 주소의 탭을 골라 이어서 고친 뒤 4번을 다시 한다.
 

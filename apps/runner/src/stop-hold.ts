@@ -5,6 +5,7 @@ import type { BrowserStop } from './browser-stop';
 import { BrowserUnavailable, TabUnreadable } from './browser-tabs';
 import { ServerUnreachable, ToolRefused } from './mcp-client';
 import type { MoidaServer } from './moida-server';
+import { OriginRule } from './origin-rule';
 
 /** 붙잡은 결과: 올릴 결재와 실행 기록 한 줄, 또는 실패로 끝낼 까닭 */
 export type HoldOutcome = { approval: AskedApproval; line: string } | { error: string };
@@ -90,7 +91,10 @@ export class StopHold {
    * 겹치는 것이 없으면 AI의 말만으로는 출처를 더하지 않는다 (실패로 끝내고 막혔던 출처를 알린다)
    */
   async origins(stop: BrowserStop, blocked: ReadonlyMap<string, number>): Promise<HoldOutcome> {
-    const asked = stop.origins.filter((o) => blocked.has(o));
+    // 와일드카드(https://*.도메인)는 그 아래에서 실제로 막힌 출처가 하나라도 있어야 남는다
+    const asked = stop.origins.filter((o) =>
+      [...blocked.keys()].some((b) => OriginRule.covers(o, b)),
+    );
     if (asked.length === 0) {
       const seen = [...blocked.keys()].slice(0, 5).join(', ') || '없음';
       return {
