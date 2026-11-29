@@ -398,10 +398,10 @@ async function fill(c: Moida): Promise<void> {
   );
   seed.hiddenApp = String(hidden.id);
   // 앱 코드 (스토어 1-6c): 보이는 버전만 나간다. 공개 앱의 확인 대기 버전 2는 빠지고, 비공개 앱은 바로 보인다
-  await c.code(seed.blogApp, { 'index.html': '<p>{{app.name}}</p>', 'style.css': 'p{}' }, true);
+  await c.code(seed.blogApp, { 'index.html': '<p>블로그 첫 화면</p>', 'style.css': 'p{}' }, true);
   await c.code(seed.blogApp, { 'index.html': '<p>확인 대기</p>' });
   await c.code(seed.hiddenApp, {
-    'index.html': '{{> part}}',
+    'index.html': '<p>비공개 앱</p>',
     'part.html': '<b>비공개</b>',
     'moida.json': '{"moida":1,"hosts":["fonts.example.com"]}',
   });
@@ -1083,7 +1083,7 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
         ['blog/apps/hidden/code/part.html', true],
       ],
     );
-    assert.equal(code[0]?.asText(), '<p>{{app.name}}</p>', '확인 대기 버전이 아니라 보이던 버전');
+    assert.equal(code[0]?.asText(), '<p>블로그 첫 화면</p>', '확인 대기 버전이 아니라 보이던 버전');
     const rows = await target.sql`
       SELECT a.slug, a.code_seq, a.code_pending_seq, a.code_versions, v.seq, v.source
       FROM blog.apps a JOIN blog.app_code_versions v ON v.app_id = a.id ORDER BY a.slug`;
@@ -1098,7 +1098,8 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
         source: 'restore',
       })),
     );
-    // 템플릿 앱 시절의 백업 (2026-11-28 전): 파일 그대로 버전 1이고, 서버가 시작할 때 전환이 정적 버전 2를 쌓는다
+    // 선언서에 render static이 없는 백업은 템플릿 앱 시절의 것일 수 있어 표시를 남긴다.
+    // 화면에 템플릿 글({{)이 없으니 전환하지 않고 그대로 보인다 (전환은 아래 '옛 템플릿 백업' 테스트)
     const [app] = await target.sql`SELECT code_manifest FROM blog.apps WHERE slug = 'blog'`;
     assert.equal(
       (app?.code_manifest as Json | undefined)?.render,
@@ -1106,7 +1107,7 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
       '전환이 알아보는 표시',
     );
     const screen = ok(await target.api.get('/api/apps/site/blog/screen?path='));
-    assert.equal((screen.static as Json).text, '<p>{{app.name}}</p>');
+    assert.equal((screen.static as Json).text, '<p>블로그 첫 화면</p>');
     assert.deepEqual(screen.hosts, []);
   });
 
@@ -1318,6 +1319,43 @@ describe('다른 묶음', () => {
     const wanted = new Map(open.map((f) => [f.path, f.asText()]));
     for (const file of after.filter((f) => !f.isPrivateArea() && f.path.startsWith('blog/')))
       assert.equal(file.asText(), wanted.get(file.path));
+  });
+
+  test('옛 템플릿 백업은 복원이 끝나면 바로 정적 버전으로 전환된다 (서버를 다시 시작하지 않아도)', async () => {
+    const moida = await boot('template');
+    const old = exported.map((f) =>
+      f.path === 'blog/apps/blog/code/index.html'
+        ? ArchiveFile.text(f.path, '<p>{{app.name}}</p>')
+        : f,
+    );
+    const report = await moida.restore(old);
+    assert.ok(
+      report.notes.includes('템플릿 앱 1개를 정적 앱으로 전환했어요'),
+      report.notes.join(' / '),
+    );
+    const [app] = await moida.sql`
+      SELECT code_seq, code_versions, code_manifest FROM blog.apps WHERE slug = 'blog'`;
+    assert.deepEqual([app?.code_seq, app?.code_versions], [2, 2], '복원한 버전 1 위에 전환 버전 2');
+    assert.equal((app?.code_manifest as Json | undefined)?.render, 'static');
+    const versions = await moida.sql`
+      SELECT v.seq, v.source FROM blog.app_code_versions v JOIN blog.apps a ON a.id = v.app_id
+      WHERE a.slug = 'blog' ORDER BY v.seq`;
+    assert.deepEqual(
+      versions.map((v) => [v.seq, v.source]),
+      [
+        [1, 'restore'],
+        [2, 'starter'],
+      ],
+      '복원한 버전은 남는다 (원칙 2)',
+    );
+    const screen = ok(await moida.api.get('/api/apps/site/blog/screen?path='));
+    assert.equal(
+      String((screen.static as Json).text).includes('{{'),
+      false,
+      '템플릿 글이 그대로 보이지 않는다',
+    );
+    const [hidden] = await moida.sql`SELECT code_seq FROM blog.apps WHERE slug = 'hidden'`;
+    assert.equal(hidden?.code_seq, 1, '템플릿 글이 없는 앱은 그대로');
   });
 
   /** 앱이 생기기 전의 묶음: 앱 파일과 글의 moida_app이 없다 */

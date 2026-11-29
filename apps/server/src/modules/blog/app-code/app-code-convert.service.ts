@@ -1,6 +1,14 @@
 import { createHash } from 'node:crypto';
-import { Injectable, Logger } from '@nestjs/common';
-import { type Actor, BlobStore, Database, EntityService, type Sql } from '../../platform';
+import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
+import {
+  type Actor,
+  ArchiveQuery,
+  BlobStore,
+  Database,
+  EntityService,
+  type Sql,
+  SystemActor,
+} from '../../platform';
 import type { AppRow } from '../blog.tables';
 import { type PageFileEntry, PageFiles } from '../page/page-files';
 import { AppCode } from './app-code';
@@ -15,9 +23,10 @@ import { AppManifest } from './app-manifest';
 // 새 버전 = 시작 코드(starters/app) + 앞 버전의 HTML 아닌 파일(그림 · CSS · JS, 시작 코드와 이름이 겹치면 앞 버전의 아이콘만 남긴다)
 // + 앞 선언서의 바깥 주소 · 회원 · 권한 · 테마 · 표를 그대로 둔 moida.json(render만 static).
 // 버전은 추가만 하고(원칙 2) 앞 템플릿 버전은 기록에 남는다. 서버가 시작할 때마다 돌지만 전환할 앱이 없으면 아무것도 하지 않는다
-// (보이는 버전이 이미 정적이면 건너뛴다). 복원한 옛 백업의 템플릿 코드도 다음 시작 때 같은 길로 전환된다.
+// (보이는 버전이 이미 정적이면 건너뛴다). 복원한 옛 백업의 템플릿 코드는 복원이 커밋된 뒤 바로 같은 길로 전환된다
+// (2026-11-29, ArchiveQuery.registerAfterRestore: 서버를 다시 시작할 때까지 템플릿이 그려지지 않는 화면으로 남지 않게).
 @Injectable()
-export class AppCodeConvertService extends EntityService<AppCode> {
+export class AppCodeConvertService extends EntityService<AppCode> implements OnModuleInit {
   /** 시작 코드가 그리는 파일: 앞 버전의 같은 이름은 버린다 (아이콘은 앞 버전의 것을 남긴다) */
   private static readonly OWN: readonly string[] = ['app.js', 'app.css'];
   private readonly log = new Logger('템플릿 앱 전환');
@@ -26,8 +35,24 @@ export class AppCodeConvertService extends EntityService<AppCode> {
     db: Database,
     private readonly blobs: BlobStore,
     private readonly code: AppCodeQuery,
+    private readonly archive: ArchiveQuery,
   ) {
     super(db);
+  }
+
+  onModuleInit(): void {
+    this.archive.registerAfterRestore('blog', () => this.afterRestore());
+  }
+
+  /** 복원 뒤: 템플릿 앱 전환과 옛 커뮤니티 앱의 선언서. 복원 결과에 실을 알림 */
+  async afterRestore(): Promise<readonly string[]> {
+    const system = new SystemActor();
+    const converted = await this.convertAll(system);
+    const marked = await this.markCommunities(system);
+    return [
+      ...(converted > 0 ? [`템플릿 앱 ${converted}개를 정적 앱으로 전환했어요`] : []),
+      ...(marked > 0 ? [`커뮤니티 앱 ${marked}개의 선언서에 회원 글을 켰어요`] : []),
+    ];
   }
 
   protected store(tx: Sql): AppCodeRepository {
