@@ -33,6 +33,7 @@ export class Output extends TableEntity<OutputRow, OutputNew> {
         updated_at: now,
         deleted_at: null,
         purge_after: null,
+        shot: ticket.shot,
       },
       true,
     );

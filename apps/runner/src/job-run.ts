@@ -275,6 +275,8 @@ export class JobRun {
     if (typeof sent === 'string')
       return RunEnding.submit(sent, RunResult.failed(sent, this.redactor));
     this.sent = sent;
+    // 찍은 결과 화면은 결과물과 따로 (만들기 일의 페이지 · 앱 묶음에 섞이지 않게, 2026-11-29)
+    await uploader.shipShots(this.job.taskId, workspace, signal, this.note);
     return null;
   }
 

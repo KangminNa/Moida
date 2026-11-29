@@ -17,13 +17,23 @@ export class UploadTicket {
     readonly name: string,
     readonly size: number,
     readonly sha256: string,
+    /** 러너가 찍은 결과 화면 (2026-11-29) */
+    readonly shot = false,
   ) {}
 
   /** 봉인한 표 */
   seal(box: SecretBox, now: Date): string {
     return box.pack(
       UploadTicket.PURPOSE,
-      JSON.stringify([this.spaceId, this.taskId, this.runId, this.name, this.size, this.sha256]),
+      JSON.stringify([
+        this.spaceId,
+        this.taskId,
+        this.runId,
+        this.name,
+        this.size,
+        this.sha256,
+        this.shot,
+      ]),
       UploadTicket.TTL_SECONDS,
       now,
     );
@@ -42,14 +52,16 @@ export class UploadTicket {
         'upload_ticket',
         '올리기 표가 맞지 않거나 끝났어요. 표를 다시 받아 주세요',
       );
-    const [spaceId, taskId, runId, name, size, sha256] = JSON.parse(value) as [
+    // 결과 화면 칸이 없는 표는 그 칸이 생기기 전에 봉인한 것 (10분 안에 배포가 끼면)
+    const [spaceId, taskId, runId, name, size, sha256, shot] = JSON.parse(value) as [
       string,
       string,
       string,
       string,
       number,
       string,
+      boolean?,
     ];
-    return new UploadTicket(spaceId, taskId, runId, name, size, sha256);
+    return new UploadTicket(spaceId, taskId, runId, name, size, sha256, shot === true);
   }
 }

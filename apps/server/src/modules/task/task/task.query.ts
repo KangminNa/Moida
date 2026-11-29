@@ -264,7 +264,7 @@ export class TaskQuery extends BaseQuery {
           OR EXISTS (SELECT 1 FROM task.approvals a, chat
             WHERE a.space_id = ${spaceId} AND a.chat_id::text = chat.id AND a.status = ${Approval.PENDING})
           OR EXISTS (SELECT 1 FROM task.outputs o WHERE o.card_id IS NULL AND o.deleted_at IS NULL
-            AND o.task_id IN (
+            AND NOT o.shot AND o.task_id IN (
               WITH RECURSIVE down AS (SELECT id, payload FROM tree UNION ALL
                 SELECT c.id, c.payload FROM task.tasks c JOIN down ON c.parent_id = down.id)
               SELECT id FROM down WHERE NOT coalesce(payload ? 'appCode', false))) AS open

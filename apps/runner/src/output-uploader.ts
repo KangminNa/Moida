@@ -1,3 +1,4 @@
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import type { AgentUser } from './agent-user';
 import { pause } from './backoff';
@@ -5,6 +6,7 @@ import { ServerUnreachable, ToolRefused } from './mcp-client';
 import type { MoidaServer } from './moida-server';
 import { OutputBatch, type OutputFile } from './output-batch';
 import { RunEvent } from './progress';
+import { ResultShots } from './result-shots';
 
 /** 서버가 이 파일을 받지 않음 (이름 · 한도 · 내용). 그 파일만 빼고 이어 간다 */
 export class OutputRejected extends Error {}
@@ -45,6 +47,34 @@ export class OutputUploader {
     const sent = await this.uploadAll(taskId, batch.files, signal, note);
     if (typeof sent === 'number' && sent > 0)
       note(new RunEvent(RunEvent.WRITE, `결과물 ${sent}개를 올렸어요`, 0));
+    return sent;
+  }
+
+  /**
+   * 러너가 찍은 결과 화면(작업 자리의 .moida/shots, ResultShots)을 결과 화면으로 올린다 (2026-11-29).
+   * 결과물 폴더 밖이라 페이지 · 앱 코드 묶음에 섞이지 않고, 서버는 결과 카드 · 작업 상세에만 싣는다.
+   * 찍지 않았으면 아무것도 하지 않는다. 올리지 못해도 일은 실패로 끝내지 않는다 (만든 결과물은 이미 올렸다)
+   */
+  async shipShots(
+    taskId: string,
+    place: { workDir: string; outputsStage: string | null; user: AgentUser | null },
+    signal: AbortSignal,
+    note: (event: RunEvent) => void,
+  ): Promise<number> {
+    const dir = join(place.workDir, ResultShots.DIR);
+    const stage = place.outputsStage === null ? null : `${place.outputsStage}-shots`;
+    const batch = await OutputBatch.collect(dir, stage, place.user, signal);
+    const files = batch.files.flatMap((f) => {
+      const name = ResultShots.CARD[f.name];
+      return name ? [f.asShot(name)] : [];
+    });
+    if (files.length === 0) return 0;
+    const sent = await this.uploadAll(taskId, files, signal, note);
+    if (typeof sent === 'string') {
+      note(new RunEvent(RunEvent.ERROR, `결과 화면을 올리지 못했어요: ${sent}`, 0));
+      return 0;
+    }
+    if (sent > 0) note(new RunEvent(RunEvent.WRITE, `결과 화면 ${sent}장을 올렸어요`, 0));
     return sent;
   }
 

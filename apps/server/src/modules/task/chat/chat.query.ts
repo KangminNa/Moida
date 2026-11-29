@@ -295,7 +295,7 @@ export class ChatQuery extends BaseQuery {
         SELECT id, id AS root FROM task.tasks WHERE id = ANY(${roots as string[]}::uuid[])
         UNION ALL
         SELECT c.id, tree.root FROM task.tasks c JOIN tree ON c.parent_id = tree.id)
-      SELECT tree.root, o.id, o.name, o.kind FROM tree
+      SELECT tree.root, o.id, o.name, o.kind, o.shot FROM tree
       JOIN task.outputs o ON o.task_id = tree.id AND o.deleted_at IS NULL
       ORDER BY o.id`;
   }

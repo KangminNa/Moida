@@ -380,6 +380,7 @@ export interface OutputRow {
   deleted_at: Date | null;
   purge_after: Date | null;
   card_id: string | null;
+  shot: boolean;
 }
 export type OutputNew = Partial<OutputRow> & Pick<OutputRow, 'id' | 'space_id' | 'name' | 'kind' | 'mime' | 'size_bytes' | 'blob_hash'>;
 

@@ -12,7 +12,14 @@ export class OutputFile {
     readonly path: string,
     readonly size: number,
     readonly sha256: string,
+    /** 러너가 찍은 결과 화면 (2026-11-29): 서버가 결과 카드에만 싣고 페이지 · 앱 코드 묶음에는 넣지 않는다 */
+    readonly shot = false,
   ) {}
+
+  /** 결과 화면으로 올릴 사본 (이름만 바꾼다) */
+  asShot(name: string): OutputFile {
+    return new OutputFile(name, this.path, this.size, this.sha256, true);
+  }
 
   /** 본문을 읽는다. 링크는 따라가지 않는다 (O_NOFOLLOW) */
   async open(): Promise<Readable> {
