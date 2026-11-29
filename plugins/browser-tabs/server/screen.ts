@@ -1,18 +1,72 @@
 import { Operation, Read, type RequestFields } from '../../../apps/server/src/plugin-api';
 import { BrowserScreenGateway } from './screen.gateway';
 import { type ScreenAction, ScreenActions } from './screen-actions';
+import type { CastFit } from './screen-cast';
 import { ScreenCastGateway } from './screen-cast.gateway';
+import { ScreenStream } from './screen-stream';
 import { ControlledView, ScreenView } from './views';
 
 // 콘솔에서 서버 브라우저를 보고 누르기 (2026-11-14). 영상(neko · UDP) 대신 화면 그림을 HTTPS로 받고, 클릭 · 입력을 보낸다.
 // 로그인된 브라우저를 움직이는 길이라 관리자만. 표를 쓰지 않으니 트랜잭션 없이 돈다 (Read): 바깥 호출을 트랜잭션 안에서 기다리지 않는다.
 
+/** 화면을 보는 쪽: 고른 탭과 그림을 맞출 크기 · 화질 (주소의 값이라 글자로 온다) */
+type ViewInput = { tab: string | null; fit: CastFit };
+
+/** 주소의 ?값 하나를 0 이상의 정수로. 없으면 null, 틀리면 그 칸의 오류 */
+function countOf(f: RequestFields, raw: unknown, name: string, max: number): number | null {
+  const text = (raw as Record<string, unknown> | null)?.[name];
+  if (text === undefined || text === '') return null;
+  const value = Number(text);
+  if (Number.isSafeInteger(value) && value >= 0 && value <= max) return value;
+  f.reject(
+    name,
+    max === Number.MAX_SAFE_INTEGER
+      ? '0 이상의 정수여야 해요'
+      : `0에서 ${max} 사이의 정수여야 해요`,
+  );
+  return null;
+}
+
+/** tab · width(그림이 그려질 폭, 기기 픽셀) · slow(1이면 느린 연결) */
+function viewOf(f: RequestFields, raw: unknown): ViewInput {
+  const tab = f.optionalText('tab', 64);
+  if (tab && !BrowserScreenGateway.TAB_ID.test(tab)) f.reject('tab', '맞지 않는 탭 id예요');
+  const width = countOf(f, raw, 'width', 20_000);
+  const slow = (raw as Record<string, unknown> | null)?.slow === '1';
+  return { tab, fit: ScreenCastGateway.fitOf(width, slow) };
+}
+
 /**
- * GET /api/p/browser-tabs/screen?tab=&after=: 탭 목록과 고른 탭의 화면 그림 (관리자).
+ * GET /api/p/browser-tabs/screen/stream?tab=&width=&slow=: 탭 목록과 고른 탭의 화면 그림을 SSE로 (관리자, 2026-11-29).
+ * Chrome이 그림을 보내면 바로 내보내고, 연결이 느리면 밀린 그림을 버린다 (screen-stream.ts). 콘솔은 이것을 먼저 열고,
+ * 열리지 않으면 아래 긴 물음(GET screen)으로 돌아간다
+ */
+export class ScreenStreamRead extends Read<ViewInput> {
+  readonly name = 'screenStream';
+  readonly allow = Operation.OWNER;
+
+  constructor(
+    private readonly screen: BrowserScreenGateway,
+    private readonly cast: ScreenCastGateway,
+  ) {
+    super();
+  }
+
+  input(raw: unknown): ViewInput {
+    return this.fields(raw, (f) => viewOf(f, raw));
+  }
+
+  async run(_work: unknown, _actor: unknown, input: ViewInput): Promise<ScreenStream> {
+    return new ScreenStream(this.screen, this.cast, input.tab, input.fit);
+  }
+}
+
+/**
+ * GET /api/p/browser-tabs/screen?tab=&after=&width=&slow=: 탭 목록과 고른 탭의 화면 그림 (관리자). SSE가 열리지 않을 때의 길.
  * after(받은 마지막 그림 번호)보다 새 그림이 오면 바로, 없으면 몇 초 기다렸다가 그림 없이(image null, 화면 그대로) 답한다 (2026-11-26).
  * 콘솔은 답을 받자마자 다시 묻는다: 화면이 바뀌는 만큼 그림이 오고, 그대로면 몇 초에 한 번만 오간다
  */
-export class ScreenRead extends Read<{ tab: string | null; after: number }> {
+export class ScreenRead extends Read<ViewInput & { after: number }> {
   readonly name = 'screen';
   readonly allow = Operation.OWNER;
 
@@ -24,26 +78,21 @@ export class ScreenRead extends Read<{ tab: string | null; after: number }> {
   }
 
   input(raw: unknown) {
-    return this.fields(raw, (f) => {
-      const tab = f.optionalText('tab', 64);
-      if (tab && !BrowserScreenGateway.TAB_ID.test(tab)) f.reject('tab', '맞지 않는 탭 id예요');
-      // 주소의 값이라 글자로 온다
-      const text = (raw as Record<string, unknown> | null)?.after;
-      const after = text === undefined || text === '' ? 0 : Number(text);
-      if (!Number.isSafeInteger(after) || after < 0) f.reject('after', '0 이상의 정수여야 해요');
-      return { tab, after: Number.isSafeInteger(after) && after > 0 ? after : 0 };
-    });
+    return this.fields(raw, (f) => ({
+      ...viewOf(f, raw),
+      after: countOf(f, raw, 'after', Number.MAX_SAFE_INTEGER) ?? 0,
+    }));
   }
 
   async run(
     _work: unknown,
     _actor: unknown,
-    input: { tab: string | null; after: number },
+    input: ViewInput & { after: number },
   ): Promise<ScreenView> {
     const { tabs, tab } = await this.screen.pick(input.tab);
     // 고른 탭이 바뀌었으면(닫힘 · 처음) 그 탭의 첫 그림부터
     const after = tab === input.tab ? input.after : 0;
-    const frame = await this.cast.frame(tab, after, ScreenCastGateway.WAIT_MS);
+    const frame = await this.cast.frame(tab, after, ScreenCastGateway.WAIT_MS, input.fit);
     return new ScreenView(tabs, tab, frame);
   }
 }

@@ -48,7 +48,7 @@ pnpm plugin sync-github check                 관리 동작
 
 ## 지켜야 할 것
 
-- 웹 화면은 `react`와 자기 폴더 안의 파일만, 서버 코드는 `node:*`와 `apps/server/src/plugin-api`만 import한다 (`pnpm check`가 막는다)
+- 웹 화면은 `react`와 자기 폴더 안의 파일만, 서버 코드는 `node:*`와 `apps/server/src/plugin-api`만 import한다 (`pnpm check`가 막는다). 웹 화면의 테스트(`web/*.test.ts`)만 `node:*`를 더 쓴다: 웹으로 복사돼 웹 테스트(`apps/web`의 `node --test`)로 돌고, 타입만 지우고 돌므로 매개변수 속성(`constructor(private x)`) 같은 문법은 쓰지 않는다
 - 외부 서비스 호출은 `BaseGateway`를 상속한 클래스 하나에 모은다. 테스트는 가짜 서버로 (예: `sync-github/server/fake-github.ts`)
 - 화면이 받는 값은 `settings`(공개 설정)와 `context`(자리마다 정해진 값, `post.after`는 글 id·주소·제목)뿐이다
 - 설정이 비어 있으면 방문자에게는 아무것도 보이지 않게 한다 (`context.preview`일 때만 안내)

@@ -50,6 +50,7 @@ export {
 } from './base/errors';
 export { DomainEvent } from './base/event';
 export { EventCatalog } from './base/event-catalog';
+export { EventStream, type StreamEvent } from './base/event-stream';
 export { FileSniff } from './base/file-sniff';
 export { Idempotency } from './base/idempotency';
 export { LegacyEnv } from './base/legacy-env';
