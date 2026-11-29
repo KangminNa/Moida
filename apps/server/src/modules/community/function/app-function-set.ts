@@ -11,6 +11,8 @@ export interface FunctionDeclared {
   schedule: FunctionScheduleSpec | null;
   on: readonly string[];
   webhook: boolean;
+  /** "app"이면 회원의 호출도 앱 자신의 데이터 권한으로 (moida.member는 그대로). 옛 줄에는 없다 */
+  as?: 'app' | null;
   file: string;
 }
 

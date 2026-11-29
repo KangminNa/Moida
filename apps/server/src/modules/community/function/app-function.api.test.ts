@@ -25,7 +25,11 @@ const SECRET = 'sk_live_moida_test_value';
 
 const MANIFEST = {
   members: true,
-  tables: { orders: { columns: { total: 'int' }, read: 'owner', write: 'owner' } },
+  tables: {
+    orders: { columns: { total: 'int' }, read: 'owner', write: 'owner' },
+    // 관리자만 쓰는 표 (포인트 장부): 회원의 호출은 못 쓰고, as: app 함수만 쓴다 (2026-11-29)
+    points: { columns: { amount: 'int', member: 'text' }, read: 'member', write: 'admin' },
+  },
   functions: {
     echo: { call: 'visitor' },
     mine: { call: 'member' },
@@ -34,6 +38,8 @@ const MANIFEST = {
     hook: { call: false, webhook: true },
     react: { call: false, on: ['orders.insert'] },
     boom: { call: 'admin' },
+    grant: { call: 'member', as: 'app' },
+    try_grant: { call: 'member' },
   },
   outbound: ['api.toss.im'],
   secrets: ['PAY_KEY', 'UNUSED'],
@@ -68,6 +74,11 @@ async function fakeRunner(body: Json): Promise<Json> {
     const listed = await call('GET', '/data/orders');
     const egress = await call('GET', '/egress');
     return { result: 'ok', output: { inserted, listed, egress }, error: null, log: '', ms: 5 };
+  }
+  if (body.fn === 'grant' || body.fn === 'try_grant') {
+    const member = (body.member as { id?: string } | null)?.id ?? null;
+    const wrote = await call('POST', '/data/points', { amount: 10, member });
+    return { result: 'ok', output: { wrote, member }, error: null, log: '', ms: 4 };
   }
   if (body.fn === 'boom')
     return {
@@ -209,6 +220,36 @@ describe('앱 화면에서 부르기', () => {
       headers: { authorization: `Bearer ${token}` },
     });
     assert.equal(other.status, 404);
+  });
+
+  test('as: app 함수는 회원이 불러도 앱 권한으로 관리자 전용 표에 쓰고, 부른 회원은 moida.member로 안다', async () => {
+    const granted = ok(await site.write(ann, 'POST', '/api/community/fn/grant', {}));
+    const out = granted.output as Json;
+    assert.equal((out.wrote as Json).status, 201, JSON.stringify(out.wrote));
+    assert.ok(out.member, '부른 회원의 id가 함수에 간다');
+    assert.equal(lastCall('grant').member !== null, true);
+    assert.equal((lastCall('grant').trigger as Json).kind, 'call');
+    // as가 없는 회원 함수는 그 회원으로 돌아 관리자 전용 표에 쓰지 못한다
+    const denied = ok(await site.write(ann, 'POST', '/api/community/fn/try_grant', {}));
+    assert.notEqual(((denied.output as Json).wrote as Json).status, 201);
+    // 방문자는 as: app 함수를 부를 수 없다 (call: member)
+    assert.equal(
+      (await site.at('/api/community/fn/grant', { method: 'POST', body: {} })).status,
+      404,
+    );
+  });
+
+  test('as: app은 call: member 함수에만 (방문자 · 화면에서 안 부르는 함수는 422)', async () => {
+    for (const call of ['visitor', false]) {
+      const wrong = {
+        ...MANIFEST,
+        functions: { ...MANIFEST.functions, open: { call, as: 'app' } },
+      };
+      const res = await site.deploy(owner, wrong, 422, {
+        files: { ...FILES, 'functions/open.ts': 'export default () => 1;\n' },
+      });
+      assert.match(JSON.parse(String(res.text)).message, /as는 "app"만, call: member/);
+    }
   });
 
   test('공개하지 않은(확인 대기) 버전의 함수는 돌지 않는다', async () => {

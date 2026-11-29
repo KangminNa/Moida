@@ -163,7 +163,9 @@ export class FunctionCallService extends BaseService {
       return opened;
     });
     const ttl = Math.ceil((FunctionCallService.TIMEOUT_MS + FunctionRunnerGateway.SLACK_MS) / 1000);
-    const claims = { appId: set.appId, spaceId: set.spaceId, memberId, fn: name };
+    // 데이터 권한: 토큰의 회원이 요청자다. as: app이면 회원 없이(앱 자신으로), 부른 회원은 moida.member로만 넘긴다
+    const rightsOf = spec.as === 'app' ? null : memberId;
+    const claims = { appId: set.appId, spaceId: set.spaceId, memberId: rightsOf, fn: name };
     const outcome = await this.runner.invoke({
       app: set.appId,
       fn: name,
