@@ -227,6 +227,46 @@ describe('가입자 소식 메일 (email)', () => {
     assert.equal(send?.status, 'cancelled');
   });
 
+  test('승인 화면은 실제로 나갈 메일 모양(템플릿에 담은 HTML)을 본다. 방문자는 볼 수 없다 (2026-11-29)', async () => {
+    const { token } = await leadToken();
+    const draft = await tool(token, 'mail_news_draft', {
+      request_id: randomUUID(),
+      subject: '모양 보기',
+      body: '## 새 카페\n\n**성수** 세 곳\n\n- 하나\n- 둘\n\n<script>x()</script>',
+    });
+    const path = `/api/p/email/news/${draft.body.send_id}`;
+    const seen = ok(await api.get(path, owner));
+    assert.match(seen.html, /<title>\(광고\) 모양 보기<\/title>/);
+    assert.match(seen.html, /<h2[^>]*>새 카페<\/h2>/);
+    assert.match(seen.html, /<strong>성수<\/strong>/);
+    assert.match(seen.html, /수신 거부/);
+    assert.doesNotMatch(seen.html, /<script>/, '본문의 태그는 글자로');
+    const visitor = await api.request('GET', path, TestUser.visitor);
+    assert.ok([401, 403].includes(visitor.status), visitor.text);
+  });
+
+  test('메일 템플릿 미리 보기: 설정의 머리 이름 · 강조색 · 바닥글이 그대로. 방문자는 볼 수 없다', async () => {
+    const before = ok(await api.get('/api/p/email/template/preview', owner));
+    assert.match(before.html, />Moida</);
+    assert.match(before.html, /#4f5bd5/);
+    ok(
+      await api.request('PUT', '/api/plugins/email/settings', owner, {
+        values: {
+          templateName: '카페 소식',
+          templateColor: '#0a7d55',
+          templateFooter: '모이다 · 서울',
+        },
+      }),
+    );
+    const after = ok(await api.get('/api/p/email/template/preview', owner));
+    assert.match(after.html, />카페 소식</);
+    assert.match(after.html, /#0a7d55/);
+    assert.match(after.html, /모이다 · 서울/);
+    assert.match(after.text, /이번 주 소식/);
+    const visitor = await api.request('GET', '/api/p/email/template/preview', TestUser.visitor);
+    assert.ok([401, 403].includes(visitor.status), visitor.text);
+  });
+
   test('해지 링크로 끊으면 줄을 지우고 계정의 동의도 지운다', async () => {
     const [row] = await db().sql<{ token: string }[]>`
       SELECT token FROM email.subscribers WHERE account_id = ${yesId}`;

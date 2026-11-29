@@ -199,10 +199,15 @@ export function NewsTarget({ approval }: { approval: Approval }) {
       <dl className="kv">
         <dt>받는 사람</dt>
         <dd>소식 메일에 동의한 가입자 {mail.recipients}명</dd>
-        <dt>본문</dt>
-        <dd className="text">{mail.body}</dd>
       </dl>
-      <small>끝에 수신 거부 링크가 붙어요</small>
+      <iframe
+        className="mail-frame"
+        title="보낼 메일"
+        srcDoc={mail.html}
+        sandbox=""
+        referrerPolicy="no-referrer"
+      />
+      <small>받는 사람에게 이 모양으로 가요. 수신 거부 링크는 받는 사람마다 달라요</small>
     </section>
   );
 }
