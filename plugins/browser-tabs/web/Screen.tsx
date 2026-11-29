@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Call } from './browser-types';
 import { ScreenBar } from './ScreenBar';
+import { ScreenClear } from './ScreenClear';
 import { ScreenPicture } from './ScreenPicture';
 import { ScreenStatus } from './ScreenStatus';
 import { deviceWidthOf, useScreenFeed } from './screen-feed';
@@ -12,7 +13,8 @@ import { type ScreenBody, ScreenQueue } from './screen-queue';
 // 그림과 입력은 ScreenPicture.tsx. 보내기는 차례대로 하고, 밀린 움직임 · 글자는 합친다 (screen-queue.ts).
 //
 // 두 자리에서 쓴다:
-//   콘솔의 브라우저 화면 (pin 없음): 탭을 고르고 주소로 간다
+//   콘솔의 브라우저 화면 (pin 없음): 탭을 고르고 주소로 간다. 보는 중에 페이지가 새 탭을 열면 그 탭으로 옮기고
+//     "새 탭으로 옮겼어요"를 잠깐 보인다 (2026-11-29). 쿠키 · 캐시 지우기 (ScreenClear.tsx)
 //   승인 카드 (pin, 2026-11-17 대화에서 바로 로그인): 로그인하라고 열어 둔 탭(pin.url과 같은 사이트)에 묶인다.
 //     탭 고르기 · 주소 칸은 없고, 페이지 전체를 카드 폭에 맞춰 보이며 "크게 보기"로 화면을 채운다
 
@@ -179,19 +181,24 @@ export function Screen({ call, pin }: { call: Call; pin?: { url: string } }) {
         <>
           <div className="row">
             <label className="field">
-              <span>탭</span>
+              <span>탭 {feed.tabs.length}개 중 보는 탭</span>
               <select
                 className="input"
                 value={feed.current ?? ''}
                 onChange={(e) => pick(e.target.value)}
               >
-                {feed.tabs.map((t) => (
+                {feed.tabs.map((t, i) => (
                   <option key={t.id} value={t.id}>
-                    {t.title || t.url}
+                    {i + 1}. {t.title || t.url}
                   </option>
                 ))}
               </select>
             </label>
+            {feed.followed === feed.current && (
+              <p className="note" role="status">
+                새 탭으로 옮겼어요
+              </p>
+            )}
           </div>
           <ScreenBar
             send={send}
@@ -200,6 +207,7 @@ export function Screen({ call, pin }: { call: Call; pin?: { url: string } }) {
             openTab={openTab}
             closeTab={closeTab}
           />
+          {feed.current && <ScreenClear call={call} tab={feed.current} url={address} />}
         </>
       )}
       {open && <div ref={box}>{shown && picture}</div>}

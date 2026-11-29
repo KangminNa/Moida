@@ -28,6 +28,7 @@ import { NextRun, SaveRun } from './run-queue';
 import { ScreenControl, ScreenRead, ScreenStreamRead } from './screen';
 import { BrowserScreenGateway } from './screen.gateway';
 import { ScreenCastGateway } from './screen-cast.gateway';
+import { ScreenClear } from './screen-clear';
 import { ListShots, SaveShot, ShotDetail } from './shots';
 import { SiteResult, SiteRun, SiteTools } from './site-runs';
 import {
@@ -48,7 +49,7 @@ import { ManualRun } from './write-runs';
 //     AI는 마지막 버튼 앞에서 멈추고, 러너(AI 없음)가 버튼 · 지문 · 화면을 붙잡아 결재를 올린다. 승인되면 러너가
 //     같은 페이지 · 같은 버튼인지 다시 보고 누른다 (결재된 클릭). 로그인이 풀려 있으면 "로그인 필요" 결재로 기다린다
 //   단계 화면: AI가 단계마다 찍은 화면과 러너가 찍은 화면을 작업에 남긴다
-//   화면: 콘솔에서 서버 브라우저를 그림으로 보고 클릭 · 입력을 보낸다 (CDP 중계, HTTPS만). 사이트 세션 지우기
+//   화면: 콘솔에서 서버 브라우저를 그림으로 보고 클릭 · 입력을 보낸다 (CDP 중계, HTTPS만). 사이트 세션 · 쿠키 · 캐시 지우기
 //   사이트 도구 (2026-11-16 MCP 2단계): 되풀이하는 읽기 일을 Playwright 코드로 굳히고(integrations · integration-build),
 //     에이전트가 site_run으로 부르면 서버 러너가 AI 없이 돌린다 (site-runs · run-queue).
 //     MCP 3단계: 고장 자동 고치기(run-queue), 되풀이되는 일 제안(repeats), 쓰기 도구의 결재(write-runs) · 검토자 짝(reviews)
@@ -82,6 +83,7 @@ export default class BrowserTabsPlugin extends BasePlugin {
       new RequestBrowse(),
       new RequestExplore(),
       new ClearSession(screen),
+      new ScreenClear(screen),
       new BrowserJob(autoRepeatTools),
       new LoginNeeded(),
       new OriginsNeeded(),

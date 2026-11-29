@@ -87,12 +87,10 @@ describe('ScreenCastGateway', () => {
   });
 
   test('붙지 않은 탭의 동작은 한 번 붙어서 보낸다 (예전 길)', async () => {
-    const before = cdp.calls.length;
-    // 닫힌 탭이면 예전 길이 "닫힌 탭"으로 거절한다
-    await assert.rejects(
-      cast.control('Q'.repeat(32), { type: 'key', key: 'Enter', mods: 0 }),
-      /닫힌 탭/,
-    );
-    assert.equal(cdp.calls.length, before);
+    // 닫힌 탭이면 예전 길이 "닫힌 탭"으로 거절한다 (그 탭에는 아무것도 보내지 않는다. 앞 시험의 탭은 아직 찍고 있을 수 있어
+    // 모든 명령의 수로 세지 않는다)
+    const Q = 'Q'.repeat(32);
+    await assert.rejects(cast.control(Q, { type: 'key', key: 'Enter', mods: 0 }), /닫힌 탭/);
+    assert.equal(cdp.calls.filter((c) => c.tab === Q).length, 0);
   });
 });
