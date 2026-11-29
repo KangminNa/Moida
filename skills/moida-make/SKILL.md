@@ -57,6 +57,7 @@ description: 코드 러너 칸에서 발표 · 표 · 문서 · 도표 · 영상
 | 앱 코드 (스토어의 앱 화면) | 정적 앱: HTML · CSS · JS (화면은 앱 JS가 데이터로 그린다) | [references/app-code.md](references/app-code.md) |
 | 앱 코드 규칙 · 검사 (모든 앱) | 폴더 · 토큰 · 상대 주소 · moida.js · Vite | [references/app-rules.md](references/app-rules.md) |
 | 앱에서 쓰는 Moida 기능 (부품 · 함수) | moida.js의 태그 · `moida.*` | [references/library.md](references/library.md) |
+| 앱의 서버 코드 (포인트 · 결제 · 스케줄 · 웹훅) | `functions/` · `moida.fn` | [references/app-functions.md](references/app-functions.md) |
 | 화면의 디자인 (웹 페이지 · 앱 화면 모두) | 디자인 문서 + 토큰 + 체크리스트 | [references/design.md](references/design.md) |
 | 새 앱의 디자인 조사 | 웹 검색 · `browser_read` 화면 그림 · `design.md` | [references/design-research.md](references/design-research.md) |
 | PDF로 · 미리 보기 | `soffice --headless --convert-to pdf` · `pdftoppm -png` | [references/slides.md](references/slides.md) |

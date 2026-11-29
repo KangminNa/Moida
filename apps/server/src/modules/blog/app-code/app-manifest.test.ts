@@ -93,6 +93,9 @@ describe('AppManifest 함수', () => {
 
   test('틀린 선언은 거절한다', () => {
     assert.throws(() => of({ functions: { Pay: {} } }), /함수 이름/);
+    assert.throws(() => of({ functions: { a: { call: 'visitor', as: 'app' } } }), /as는/);
+    assert.throws(() => of({ functions: { a: { as: 'admin' } } }), /as는/);
+    assert.equal(of({ functions: { a: { as: 'app' } } }).toJSON().functions.a?.as, 'app');
     assert.throws(() => of({ functions: { a: { call: 'anyone' } } }), /call/);
     assert.throws(() => of({ functions: { a: { schedule: { every_minutes: 1 } } } }), /schedule/);
     assert.throws(() => of({ functions: { a: { schedule: { daily: '25:00' } } } }), /schedule/);
