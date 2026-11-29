@@ -69,6 +69,7 @@ export const appFunctions = communitySchema.table('app_functions', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   version: integer('version').notNull(),
+  modules: text('modules').array().notNull(),
 });
 
 /** community.app_secrets */

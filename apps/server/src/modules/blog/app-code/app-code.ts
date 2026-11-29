@@ -178,7 +178,7 @@ export class AppCode extends TableEntity<AppRow, AppNew> {
    * members · tables: 보이게 된 버전의 선언 (community가 받아 그 앱의 표를 맞춘다, 스토어 12.4)
    */
   private announceShown(seq: number, settled: boolean, manifest: AppManifest): void {
-    const { members, tables, functions, outbound, secrets } = manifest.toJSON();
+    const { members, tables, functions, outbound, secrets, modules } = manifest.toJSON();
     this.record(
       new DomainEvent(AppCode.SHOWN, 1, this.row.space_id, {
         appId: this.id,
@@ -191,6 +191,8 @@ export class AppCode extends TableEntity<AppRow, AppNew> {
         outbound,
         secrets,
         code: { ...manifest.functions.code },
+        // 함수가 부를 수 있는 모듈의 이름 (moida.module, docs/앱함수.md 4장): 선언하지 않았으면 빈 목록
+        modules: Object.keys(modules ?? {}),
       }),
     );
   }

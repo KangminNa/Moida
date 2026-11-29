@@ -42,6 +42,8 @@ import { AppFunctionQuery } from './function/app-function.query';
 import { AppFunctionService } from './function/app-function.service';
 import { FunctionGateController } from './function/fn-gate.api';
 import { FunctionCallService } from './function/function-call.service';
+import { FunctionModuleGateway } from './function/function-module.gateway';
+import { FunctionModuleService } from './function/function-module.service';
 import { FunctionRunnerGateway } from './function/function-runner.gateway';
 import { FunctionGuard } from './guard/function.guard';
 import { MemberGuard } from './guard/member.guard';
@@ -103,6 +105,8 @@ import { TopicService } from './topic/topic.service';
     { provide: TermsDraftGateway, useFactory: () => TermsDraftGateway.fromEnv() },
     FunctionGuard,
     FunctionRunnerGateway,
+    FunctionModuleGateway,
+    FunctionModuleService,
     AppFunctionQuery,
     AppFunctionService,
     FunctionCallService,

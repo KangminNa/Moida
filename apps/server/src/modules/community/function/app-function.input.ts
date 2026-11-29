@@ -31,6 +31,8 @@ export class FunctionsShownInput extends BaseRequest {
     readonly outbound: readonly string[],
     readonly secrets: readonly string[],
     readonly code: Readonly<Record<string, string>>,
+    /** 함수가 부를 수 있는 모듈 (moida.json modules의 플러그인 이름) */
+    readonly modules: readonly string[],
   ) {
     super();
   }
@@ -71,6 +73,7 @@ export class FunctionsShownInput extends BaseRequest {
           strings(data.outbound),
           strings(data.secrets),
           code,
+          strings(data.modules).filter((m) => /^[a-z][a-z0-9-]{1,39}$/.test(m)),
         ),
     );
   }
@@ -185,6 +188,31 @@ export class FunctionFileInput extends BaseRequest {
     if (!/^[0-9a-f]{64}$/.test(hash))
       throw new InvalidRequest(new Map([['hash', '해시가 틀려요']]));
     return new FunctionFileInput(hash);
+  }
+}
+
+/** POST api/fn/modules/:plugin/:action (함수의 moida.module(플러그인).동작(값)): 플러그인 이름 · 동작 이름 · 입력 객체 */
+export class ModuleCallInput extends BaseRequest {
+  private static readonly PLUGIN = /^[a-z][a-z0-9-]{1,39}$/;
+  private static readonly ACTION = /^[a-zA-Z][a-zA-Z0-9_]{0,59}$/;
+
+  private constructor(
+    readonly plugin: string,
+    readonly action: string,
+    readonly input: object,
+  ) {
+    super();
+  }
+
+  static from(plugin: string, action: string, body: unknown): ModuleCallInput {
+    const errors = new Map<string, string>();
+    if (!ModuleCallInput.PLUGIN.test(plugin)) errors.set('plugin', '플러그인 이름 모양이 아니에요');
+    if (!ModuleCallInput.ACTION.test(action)) errors.set('action', '동작 이름 모양이 아니에요');
+    const input = body ?? {};
+    if (typeof input !== 'object' || Array.isArray(input))
+      errors.set('body', '입력은 객체여야 해요');
+    if (errors.size > 0) throw new InvalidRequest(errors);
+    return new ModuleCallInput(plugin, action, input as object);
   }
 }
 

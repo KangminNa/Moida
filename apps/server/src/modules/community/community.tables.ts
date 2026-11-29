@@ -73,6 +73,7 @@ export interface AppFunctionRow {
   created_at: Date;
   updated_at: Date;
   version: number;
+  modules: readonly string[];
 }
 export type AppFunctionNew = Partial<AppFunctionRow> & Pick<AppFunctionRow, 'id' | 'space_id' | 'app_id' | 'applied_seq'>;
 

@@ -40,9 +40,12 @@ const MANIFEST = {
     boom: { call: 'admin' },
     grant: { call: 'member', as: 'app' },
     try_grant: { call: 'member' },
+    mod: { call: 'member' },
   },
   outbound: ['api.toss.im'],
   secrets: ['PAY_KEY', 'UNUSED'],
+  // 함수가 부를 수 있는 모듈 (moida.module, 2026-11-29): 적은 플러그인만
+  modules: { email: {} },
 };
 const FILES = Object.fromEntries(
   Object.keys(MANIFEST.functions).map((name) => [
@@ -79,6 +82,11 @@ async function fakeRunner(body: Json): Promise<Json> {
     const member = (body.member as { id?: string } | null)?.id ?? null;
     const wrote = await call('POST', '/data/points', { amount: 10, member });
     return { result: 'ok', output: { wrote, member }, error: null, log: '', ms: 4 };
+  }
+  if (body.fn === 'mod') {
+    const { plugin, action, input } = body.input as { plugin: string; action: string; input: Json };
+    const answer = await call('POST', `/modules/${plugin}/${action}`, input);
+    return { result: 'ok', output: answer, error: null, log: '', ms: 2 };
   }
   if (body.fn === 'boom')
     return {
@@ -339,5 +347,51 @@ describe('스케줄 · 데이터 이벤트 · 웹훅 · 기록', () => {
     } finally {
       process.env.MOIDA_FUNCTIONS_URL = saved;
     }
+  });
+});
+
+describe('모듈 부르기 (moida.module, 2026-11-29)', () => {
+  const callModule = async (plugin: string, action: string, input: Json = {}) =>
+    ok(await site.write(ann, 'POST', '/api/community/fn/mod', { plugin, action, input }))
+      .output as { status: number; body: Json };
+  const subscribe = { address: 'reader@example.com', agree: true };
+
+  test('선언하고 켜진 플러그인의 방문자 동작만 부른 앱으로 돈다. 끈 플러그인 · 관리 동작 · 선언하지 않은 모듈은 404', async () => {
+    // 끈 플러그인은 동작이 없는 것과 같다
+    const off = await callModule('email', 'subscribe', subscribe);
+    assert.equal(off.status, 404, JSON.stringify(off.body));
+    assert.match(String(off.body.message), /없는 모듈 동작이에요/);
+    ok(await api.request('POST', '/api/plugins/email/enable', owner));
+    try {
+      // 켜면 플러그인의 동작에 닿는다 (SMTP를 정하지 않아 구독은 닫혀 있다: 문지기가 아니라 동작의 답)
+      const reached = await callModule('email', 'subscribe', subscribe);
+      assert.equal(reached.status, 404, JSON.stringify(reached.body));
+      assert.match(String(reached.body.message), /메일 구독을 받지 않아요/);
+      // 관리 동작(방문자가 못 부르는 것)은 없는 것과 같다 (원칙 7: 여러 사람에게 보내기는 관리자 승인)
+      for (const action of ['removeSubscriber', 'startSend', 'overview']) {
+        const admin = await callModule('email', action, { id: randomUUID() });
+        assert.equal(admin.status, 404, `${action} ${JSON.stringify(admin.body)}`);
+        assert.match(String(admin.body.message), /없는 모듈 동작이에요/);
+      }
+      // 선언하지 않은 모듈은 켜져 있어도 404
+      const undeclared = await callModule('map', 'search', { q: '카페' });
+      assert.equal(undeclared.status, 404);
+      assert.match(String(undeclared.body.message), /선언하지 않은 모듈이에요: map/);
+      // 이름 모양이 틀리면 400
+      assert.equal((await callModule('Email', 'subscribe', subscribe)).status, 400);
+    } finally {
+      ok(await api.request('POST', '/api/plugins/email/disable', owner));
+    }
+  });
+
+  test('호출 토큰이 없거나 틀리면 401 (앱 화면 · 관리자 쿠키로는 부르지 못한다)', async () => {
+    assert.equal(
+      (await api.request('POST', '/api/fn/modules/email/subscribe', undefined, subscribe)).status,
+      401,
+    );
+    assert.equal(
+      (await api.request('POST', '/api/fn/modules/email/subscribe', owner, subscribe)).status,
+      401,
+    );
   });
 });
