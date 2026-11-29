@@ -189,8 +189,21 @@
   transform-origin: left center;
   animation: fd-fill 5.2s linear both;
 }
+/* 소개를 내리면 이어지는 칸(IntroStory)까지 한 페이지: 첫 화면은 그대로 한 화면, 아래 단추는 내린 동안에도 화면에 붙어 있다 */
+.fd-page {
+  background: var(--field-night);
+}
+.fd-more {
+  align-self: flex-start;
+  margin-top: 8px;
+  text-decoration: none;
+  animation: fd-fade 0.8s ease 0.4s both;
+}
+.fd-more:hover {
+  color: var(--field-paper);
+}
 .fd-pill {
-  position: absolute;
+  position: fixed;
   left: 50%;
   bottom: 24px;
   z-index: 6;
