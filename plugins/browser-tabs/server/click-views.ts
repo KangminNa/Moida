@@ -105,6 +105,23 @@ export class LoginNoticedView {
   }
 }
 
+/** browser_origins_needed의 답: 결재(browser.site.origins)의 대상 browser_site · id · 판과 더할 출처 (2026-11-29) */
+export class OriginsAskedView {
+  constructor(
+    private readonly site: Readonly<SiteRow>,
+    private readonly origins: readonly string[],
+  ) {}
+
+  toJSON() {
+    return {
+      site_id: this.site.id,
+      site_version: this.site.version,
+      site_name: this.site.name,
+      origins: this.origins,
+    };
+  }
+}
+
 /** browser_click_next의 답: 이 러너가 누를 클릭 하나 (없으면 null) */
 export class NextClickView {
   constructor(private readonly row: Readonly<ClickRow> | null) {}

@@ -212,6 +212,8 @@ export const sites = browserTabsSchema.table('sites', {
   login_form: jsonb('login_form'),
   trusted_at: timestamp('trusted_at', { withTimezone: true }),
   api_build_at: timestamp('api_build_at', { withTimezone: true }),
+  asked_origins: text('asked_origins').array().notNull(),
+  origins_approval_id: uuid('origins_approval_id'),
 });
 
 /** browser_tabs.suggestions */

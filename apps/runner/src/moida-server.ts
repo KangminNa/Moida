@@ -8,6 +8,7 @@ import type { Json } from './json';
 import { LoginCalls } from './login-calls';
 import type { McpClient } from './mcp-client';
 import { NoteSource } from './note-source';
+import { OriginCalls } from './origin-calls';
 import { PageBase } from './page-base';
 import { PressCalls } from './press-calls';
 import { type ProgressBatch, ProgressState, type RunResult } from './progress';
@@ -36,11 +37,14 @@ export class MoidaServer {
   readonly logins: LoginCalls;
   /** browser-tabs 0.9 누르기 계획 (계획 붙잡기 · AI가 요청한 누르기 가져가기 · 결과, F2) */
   readonly presses: PressCalls;
+  /** browser-tabs 0.18 막힌 출처를 허용 출처에 더해 달라는 요청 (2026-11-29) */
+  readonly origins: OriginCalls;
 
   constructor(private readonly mcp: McpClient) {
     this.siteTools = new SiteToolCalls(mcp);
     this.logins = new LoginCalls(mcp);
     this.presses = new PressCalls(mcp);
+    this.origins = new OriginCalls(mcp);
   }
 
   /** 일을 limit개까지 빌린다. 없으면 waitSeconds까지 기다린다. 서버는 이 러너가 할 수 있는 일만 준다 */

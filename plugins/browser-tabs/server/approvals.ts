@@ -11,11 +11,13 @@ import {
   clickDone,
   ENABLE_ACTION,
   LOGIN_ACTION,
+  ORIGINS_ACTION,
   PLAN_TARGET,
   PUBLISH_ACTION,
   SITE_TARGET,
   WRITE_ACTION,
 } from './job';
+import { originsDecided } from './origins';
 import { planDecided, settlePlans } from './plans';
 import { clicks, sites } from './schema';
 import { dropOldShots } from './shots';
@@ -29,6 +31,7 @@ import { writeDecided } from './write-runs';
 //     (plans.ts의 planDecided), 수정 요청 · 반려 · 취소 → dropped
 //   로그인 결재(browser.site.login, 대상 browser_site): "로그인했어요"(수정 요청) → 사이트의 로그인 필요 표시를 비운다.
 //     같은 작업이 대기열로 돌아가 처음부터 이어서 한다. 승인은 쓰지 않는 길이라 실패로 끝낸다
+//   허용 출처 더하기(browser.site.origins, 대상 browser_site, 2026-11-29): origins.ts의 originsDecided
 //   사이트 도구 켜기(browser.integration.enable, 대상 browser_integration): integration-build.ts의 enableDecided
 //   쓰기 사이트 도구 부르기(browser.integration.write, 대상 browser_run): write-runs.ts의 writeDecided
 //   작업이 실패 · 취소로 끝나면 그 작업의 붙잡힌 · 승인된 클릭을 닫는다 (취소된 작업의 버튼을 누르지 않게).
@@ -75,6 +78,7 @@ export class ApprovalDecided extends Command<DecidedInput> {
       await planDecided(work, this.decision, input);
     else if (input.action === PUBLISH_ACTION) await this.click(work, input);
     else if (input.action === LOGIN_ACTION) await this.login(work, input);
+    else if (input.action === ORIGINS_ACTION) await originsDecided(work, this.decision, input);
     else if (input.action === ENABLE_ACTION) await enableDecided(work, this.decision, input);
     else if (input.action === WRITE_ACTION) await writeDecided(work, this.decision, input);
     else return new ConfirmedView(false);

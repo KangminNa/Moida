@@ -20,6 +20,11 @@ export const BROWSE_KIND = 'browse';
 export const PUBLISH_ACTION = 'browser.site.publish';
 /** 로그인 필요의 결재 동작. "로그인했어요"는 이 결재의 수정 요청이다 */
 export const LOGIN_ACTION = 'browser.site.login';
+/**
+ * 허용 출처 더하기의 결재 동작 (2026-11-29): 사이트 일의 화면이 허용 출처 밖의 파일을 받지 못해 비었을 때 러너가 올린다.
+ * 승인하면 요청한 출처를 더하고 같은 작업이 이어서 돈다 (origins.ts)
+ */
+export const ORIGINS_ACTION = 'browser.site.origins';
 export const SITE_TARGET = 'browser_site';
 export const CLICK_TARGET = 'browser_click';
 /** 누르기 계획 (F2, 2026-11-21): 결재의 대상. 계획 결재에서 고쳐 달라로 다시 온 일의 대상이기도 하다 */

@@ -15,10 +15,15 @@ type Pending = {
 // 러너(AI 없음)가 그 브라우저의 탭들에 CDP로 함께 붙어, 사이트의 허용 출처로 가는 XHR · fetch 요청의 모양만 모은다 (ApiShape: 값 없음).
 // 일이 끝나면 browser_requests_save로 사이트에 남기고, 서버는 그것으로 화면 대신 API를 부르는 사이트 도구를 만든다 (B3).
 // 듣기만 한다: 요청을 바꾸거나 막지 않고, 머리글 · 쿠키 · 값은 보지 않는다. 같은 모양(방법 · 출처 · 경로 틀)은 하나로 센다.
-// 탭은 0.4초마다 찾아 붙는다: 새 탭이 붙기 전에 보낸 요청은 못 보지만, AI가 그 탭에서 이동 · 누르기를 하며 보내는 요청은 본다
+// 탭은 0.4초마다 찾아 붙는다: 새 탭이 붙기 전에 보낸 요청은 못 보지만, AI가 그 탭에서 이동 · 누르기를 하며 보내는 요청은 본다.
+// 막힌 출처 (2026-11-29): 사이트 일의 브라우저는 허용 출처로만 요청한다(Playwright MCP --allowed-origins). 허용 출처 밖으로 가려던
+// 요청(스크립트 · 그림 · 글꼴 · fetch 모두)의 출처를 횟수와 함께 센다. AI가 "이 출처가 막혀 화면이 비었다"고 멈추면(stop origins)
+// 러너는 여기서 실제로 막힌 출처만 결재에 싣는다 (AI의 말만으로 아무 출처나 더하지 않게)
 export class NetworkTap {
   /** 남기는 요청 모양의 수 */
   static readonly MAX = 40;
+  /** 세는 막힌 출처의 수 */
+  static readonly BLOCKED_MAX = 30;
   /** 붙는 탭의 수 */
   private static readonly TABS = 10;
   /** 새 탭을 찾는 간격 */
@@ -29,6 +34,8 @@ export class NetworkTap {
   private readonly sessions = new Map<string, DevToolsSession>();
   private readonly pending = new Map<string, Pending>();
   private readonly calls = new Map<string, ApiCall>();
+  /** 허용 출처 밖으로 가려던 요청의 출처 → 횟수 */
+  private readonly outside = new Map<string, number>();
   private timer: NodeJS.Timeout | null = null;
   private readonly stopper = new AbortController();
 
@@ -56,6 +63,11 @@ export class NetworkTap {
     return [...this.calls.values()];
   }
 
+  /** 막힌 출처와 횟수 (많은 것부터). 떼어도(stop) 남는다 */
+  blocked(): ReadonlyMap<string, number> {
+    return new Map([...this.outside].sort((a, b) => b[1] - a[1]));
+  }
+
   private async scan(): Promise<void> {
     const tabs = await this.pages.tabs(this.stopper.signal).catch(() => []);
     for (const tab of tabs) {
@@ -72,10 +84,10 @@ export class NetworkTap {
     const key = (id: unknown) => `${tabId}:${String(id)}`;
     s.on('Network.requestWillBeSent', (p) => {
       const request = (p.request ?? {}) as { url?: string; method?: string; postData?: string };
-      if (!NetworkTap.TYPES.has(String(p.type)) || !request.url || !URL.canParse(request.url))
-        return;
+      if (!request.url || !URL.canParse(request.url)) return;
       const url = new URL(request.url);
-      if (!this.origins.includes(url.origin)) return;
+      if (!this.origins.includes(url.origin)) return this.noteOutside(url);
+      if (!NetworkTap.TYPES.has(String(p.type))) return;
       const headers = ((p.request as { headers?: Record<string, string> }).headers ?? {}) as Record<
         string,
         string
@@ -101,6 +113,14 @@ export class NetworkTap {
       this.pending.delete(key(p.requestId));
       if (call) void this.keep(s, String(p.requestId), call, Number(p.encodedDataLength ?? 0));
     });
+  }
+
+  /** 허용 출처 밖의 http(s) 요청 하나를 센다 (data: · blob: 같은 것은 막히지 않는다) */
+  private noteOutside(url: URL): void {
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return;
+    const seen = this.outside.get(url.origin);
+    if (seen === undefined && this.outside.size >= NetworkTap.BLOCKED_MAX) return;
+    this.outside.set(url.origin, (seen ?? 0) + 1);
   }
 
   /** 모양을 만들어 남긴다. JSON 답이면 본문을 읽어 모양을 더한다 */

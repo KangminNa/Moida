@@ -42,6 +42,8 @@ export const RAISE_LIMIT = 'task.agent.raise_limit';
 export const PUBLISH_SITE = 'browser.site.publish';
 /** browser-tabs 패키지의 로그인 필요: 콘솔 화면에서 로그인한 뒤 "로그인했어요"(수정 요청)로 같은 작업을 잇는다 */
 export const LOGIN_SITE = 'browser.site.login';
+/** browser-tabs 패키지의 허용 출처 더하기 (2026-11-29): 사이트 화면이 막힌 출처의 파일을 받지 못해 비었다. 승인하면 더하고 같은 일을 잇는다 */
+export const ORIGINS_SITE = 'browser.site.origins';
 /** 확인 필요 판단 (L3): 고를 안이 있는 승인. 고르면 그 안으로 일이 이어진다 */
 export const DECIDE = 'task.decision';
 /** 확인 필요의 까닭 (decision.confirm) */
@@ -85,6 +87,7 @@ export const ACTION_LABELS: Record<string, string> = {
   [PUBLISH_POST]: '글 공개',
   [PUBLISH_SITE]: '브라우저 버튼 누르기',
   [LOGIN_SITE]: '로그인 필요',
+  [ORIGINS_SITE]: '사이트 허용 출처 더하기',
   [DECIDE]: '확인 필요 판단',
   [MERGE_PULL]: 'PR 머지',
   [PLUG_TOOL]: '커넥터 붙이기',

@@ -13,6 +13,8 @@ export type Site = {
   version: number;
   updatedAt: string;
   loginNeededAt: string | null;
+  /** 승인을 기다리는 더할 출처 (막힌 출처 요청, 2026-11-29). 옛 서버면 없음 */
+  askedOrigins?: string[];
 };
 
 export type Click = {

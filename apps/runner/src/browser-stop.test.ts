@@ -117,6 +117,32 @@ describe('멈춘 자리 (browser-stop.json)', () => {
       );
   });
 
+  test('origins는 http(s)://호스트 모양 1~10개, 소문자 · 끝의 / 없이 겹치지 않게 (2026-11-29)', () => {
+    const stop = BrowserStop.of({
+      stop: 'origins',
+      page_url: 'https://www.instagram.com/explore/tags/cafe/',
+      origins: ['https://STATIC.cdninstagram.com/', 'https://static.cdninstagram.com'],
+      note: '해시태그 화면이 비었어요',
+    });
+    assert.deepEqual(
+      [stop.kind, stop.button, stop.origins, stop.note],
+      ['origins', null, ['https://static.cdninstagram.com'], '해시태그 화면이 비었어요'],
+    );
+    for (const bad of [
+      [],
+      ['https://a.example/path'],
+      ['*.cdninstagram.com'],
+      ['ftp://a.example'],
+      Array.from({ length: 11 }, (_, i) => `https://h${i}.example`),
+      'https://a.example',
+    ])
+      assert.throws(
+        () => BrowserStop.of({ stop: 'origins', page_url: 'https://a.example', origins: bad }),
+        BrowserStopProblem,
+        JSON.stringify(bad),
+      );
+  });
+
   test('없으면 null, JSON이 아니거나 링크면 문제', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'moida-stop-'));
     try {

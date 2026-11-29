@@ -436,6 +436,24 @@ async function browse() {
     ],
     submit: { role: 'button', name: '로그인' },
   };
+  // [fake:origins]: 화면이 다른 출처의 파일을 쓰는데 그 출처가 허용 출처에 없으면 멈춘다 (2026-11-29).
+  // 127.0.0.3은 요청하지 않은 출처라 러너가 결재에서 뺀다
+  const cdn = 'http://127.0.0.2:9';
+  const allowed = /^갈 수 있는 출처: (.+)$/m.exec(prompt)?.[1] ?? '';
+  if (has('origins') && !allowed.includes(cdn)) {
+    await new Promise((done) => setTimeout(done, 800)); // 러너의 요청 기록이 이 탭에 붙을 때까지
+    await evaluate(
+      tab.webSocketDebuggerUrl,
+      `(() => { const i = new Image(); i.src = '${cdn}/app.js'; document.body.append(i); return 1; })()`,
+    );
+    await new Promise((done) => setTimeout(done, 800));
+    return stop({
+      stop: 'origins',
+      page_url: page,
+      origins: [cdn, 'http://127.0.0.3:9'],
+      note: '글쓰기 화면이 비었어요',
+    });
+  }
   if (String(title).includes('로그인'))
     return stop({ stop: 'login', page_url: page, ...(has('login-form') ? { form } : {}) });
   await evaluate(tab.webSocketDebuggerUrl, "document.querySelector('#title').value = '시험 글'");

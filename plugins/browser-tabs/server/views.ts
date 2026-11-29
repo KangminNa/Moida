@@ -132,6 +132,8 @@ export class SiteView {
       version: r.version,
       updatedAt: r.updated_at.toISOString(),
       loginNeededAt: r.login_needed_at?.toISOString() ?? null,
+      /** 승인을 기다리는 더할 출처 (막힌 출처 요청, 2026-11-29) */
+      askedOrigins: r.asked_origins,
     };
   }
 }

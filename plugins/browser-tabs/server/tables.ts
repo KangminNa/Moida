@@ -248,6 +248,8 @@ export interface SiteRow {
   login_form: unknown | null;
   trusted_at: Date | null;
   api_build_at: Date | null;
+  asked_origins: readonly string[];
+  origins_approval_id: string | null;
 }
 export type SiteNew = Partial<SiteRow> & Pick<SiteRow, 'id' | 'space_id' | 'name' | 'start_url' | 'origins'>;
 

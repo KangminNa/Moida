@@ -18,6 +18,7 @@ import {
 } from './integrations';
 import { LoginCard, NextLogin, SaveLogin, SendLogin } from './login-card';
 import { LoginInbox } from './login-inbox';
+import { OriginsNeeded } from './origins';
 import { HoldPlan } from './plans';
 import { NextPress, PressResult, RequestPress, SavePress } from './presses';
 import { ListReads, PendingReads, RequestRead, SaveRead } from './reads';
@@ -83,6 +84,7 @@ export default class BrowserTabsPlugin extends BasePlugin {
       new ClearSession(screen),
       new BrowserJob(autoRepeatTools),
       new LoginNeeded(),
+      new OriginsNeeded(),
       new LoginCard(logins),
       new SendLogin(logins),
       new NextLogin(logins),
