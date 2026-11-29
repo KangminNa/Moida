@@ -13,24 +13,11 @@ import { Task } from '../task/task';
 import { TaskRefs } from '../task/task-refs.policy';
 import type { ChatNew, ChatRow, ChatUpdateKind, ChatUpdateNew, TaskNew } from '../task.tables';
 import { ChatView } from './chat.view';
-import { ChatHistory, type ChatTurnRow } from './chat-history.policy';
+import { ChatHistory, type ChatTurnExtra, type ChatTurnRow } from './chat-history.policy';
 import { ChatInspect } from './chat-inspect.policy';
 import { ChatRequest } from './chat-request.policy';
 import { type ChatSaid, ChatUpdates, type SettledLine } from './chat-update.policy';
 import { TurnDeliver } from './turn-deliver.policy';
-
-/** 회차 하나에 더 실을 것 (Chat.send) */
-type ChatTurnExtra = {
-  deviceId?: string | null;
-  fix?: boolean;
-  fixBy?: string;
-  /** 서버가 연 회차의 화면용 한 줄 (O-3) · 물려받은 받을 것 */
-  note?: string;
-  deliver?: string | null;
-  /** 이 회차의 답 · 실패를 관리자 메일로도 (2026-11-27, 메일로 받는 자동화 레시피의 회차와 그 뒤 서버가 다시 맡긴 회차) */
-  mail?: boolean;
-  refs?: TaskRefs;
-};
 
 // 대화 하나 (task.chats, 기획서 결정 2026-11-14). 관리자와 바로 아래 에이전트 하나가 채팅처럼 주고받는다.
 // 서버 본체에는 AI가 없어서 메시지 하나 = 상대에게 맡기는 작업 하나다 (회차, request_id chat:<대화>:<회차>).
@@ -168,16 +155,10 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
      * deviceId: 기기가 보냈으면, fix: 서버가 다시 맡기는 회차, fixBy: 다시 맡긴 까닭(검토 반영 · 승인 뒤 이어서),
      * note · deliver: 서버가 연 회차의 화면용 한 줄과 앞 회차의 받을 것 (O-3), refs: 이 회차의 참조 (TaskRefs)
      */
-    {
-      deviceId = null,
-      fix = false,
-      fixBy,
-      note,
-      deliver,
-      mail = false,
-      refs = TaskRefs.of(null),
-    }: ChatTurnExtra = {},
+    extra: ChatTurnExtra = {},
   ): Task {
+    const { deviceId = null, fix = false, fixBy, note, deliver, mail = false } = extra;
+    const refs = extra.refs ?? TaskRefs.of(null);
     this.assertPartner(agent);
     if (ChatHistory.waiting(previous.at(-1)))
       throw new Conflict('답을 기다리는 중이에요. 답이 오거나 취소한 뒤에 보내요');
@@ -260,6 +241,23 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
           chat: { chatId: this.id, turn: this.row.turns, review: true },
           ...(inspect ? ChatInspect.payloadOf(inspect) : {}),
         },
+      },
+      now,
+    );
+  }
+
+  /**
+   * 대표 확인 (2026-11-29 전달 전 검토 3단계, ChatGate): 기계 검사 · 검토자를 지난 회차의 결과를 대표가 완료 조건마다 본다.
+   * 회차마다 하나 (…:accept). 검토처럼 review: true라 맡기지 못하고 회차의 받을 것 · 질문 규칙에 들지 않는다. instruction은 틀 result-accept
+   */
+  finalCheck(lead: Agent, instruction: string, now: Date): Task {
+    return this.task(
+      ChatRequest.accept(this.id, this.row.turns),
+      {
+        agent_id: lead.id,
+        title: `대표 확인 · ${ChatHistory.firstLine(this.row.title, Chat.TASK_TITLE)}`,
+        instruction,
+        payload: { chat: { chatId: this.id, turn: this.row.turns, review: true, accept: true } },
       },
       now,
     );

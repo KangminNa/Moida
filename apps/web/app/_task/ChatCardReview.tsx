@@ -10,16 +10,16 @@ const VERDICT_LABELS: Record<string, string> = {
   reject: '반려 권함',
 };
 
-/** 서버의 ChatReview.PASS_SCORE · ChatResult.FIX_MAX · ChatReview.FIX_MAX: 통과 점수와 서버가 저절로 다시 맡기는 횟수의 한도 */
+/** 서버의 ChatReview.PASS_SCORE · ChatResult.FIX_MAX: 통과 점수와 받을 것이 빠져 다시 맡기는 횟수의 한도 */
 const PASS_SCORE = 4;
 const DELIVER_FIX_MAX = 2;
-const REVIEW_FIX_MAX = 1;
 
 export function ChatCardReview({ card }: { card: ChatCard }) {
   const { review, fixed } = card;
   const auto = [
     fixed.deliver > 0 ? `받을 것 다시 맡김 ${fixed.deliver}/${DELIVER_FIX_MAX}번` : '',
-    fixed.review > 0 ? `검토 반영 ${fixed.review}/${REVIEW_FIX_MAX}번` : '',
+    // 전달 전 검토의 회차(card.gate)가 있으면 횟수는 그쪽 기록이 보인다
+    fixed.review > 0 && !card.gate ? `검토 반영 ${fixed.review}번` : '',
   ].filter(Boolean);
   if (!review && auto.length === 0) return null;
   const verdict = review ? VERDICT_LABELS[review.verdict] : undefined;

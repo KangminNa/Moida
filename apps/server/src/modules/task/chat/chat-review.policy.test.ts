@@ -131,6 +131,7 @@ describe('ChatResult.next (검증 고리)', () => {
         reviewer: true,
         reviewed: true,
         review: fix,
+        gate: null,
       }),
       ChatResult.REVIEW_FIX,
     );
@@ -145,6 +146,7 @@ describe('ChatResult.next (검증 고리)', () => {
         reviewer: true,
         reviewed: true,
         review: fix,
+        gate: null,
       }),
       ChatResult.CARD,
     );
@@ -159,6 +161,7 @@ describe('ChatResult.next (검증 고리)', () => {
         reviewer: true,
         reviewed: true,
         review: pass,
+        gate: null,
       }),
       ChatResult.CARD,
     );
@@ -176,6 +179,7 @@ describe('ChatResult.next (검증 고리)', () => {
         reviewer: true,
         reviewed: false,
         review: null,
+        gate: null,
       }),
       ChatResult.REVIEW,
     );
@@ -190,6 +194,7 @@ describe('ChatResult.next (검증 고리)', () => {
         reviewer: true,
         reviewed: true,
         review: fix,
+        gate: null,
       }),
       ChatResult.CARD,
     );
@@ -217,6 +222,7 @@ describe('ChatResult.next (검증 고리)', () => {
       reviewer: false,
       reviewed: false,
       review: null,
+      gate: null,
     };
     assert.equal(ChatResult.next({ ...turn, carded: false }), ChatResult.FIX);
     assert.equal(ChatResult.next({ ...turn, carded: true }), ChatResult.NONE);

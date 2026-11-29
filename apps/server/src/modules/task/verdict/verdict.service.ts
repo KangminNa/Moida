@@ -25,9 +25,13 @@ export class VerdictService extends BaseService {
       const verdicts = new VerdictRepository(tx);
       const judge = await new ChatRepository(tx).placeOf(taskId);
       const chat = (
-        judge?.payload as { chat?: { chatId?: unknown; turn?: unknown; review?: unknown } }
+        judge?.payload as {
+          chat?: { chatId?: unknown; turn?: unknown; review?: unknown; accept?: unknown };
+        }
       )?.chat;
-      if (!judge || judge.status !== Task.DONE || chat?.review !== true) return 0;
+      // 대표 확인(2026-11-29 전달 전 검토)은 대표가 자기 회차를 본 것이라 성적에 쌓지 않는다
+      if (!judge || judge.status !== Task.DONE || chat?.review !== true || chat.accept === true)
+        return 0;
       if (await verdicts.judged(spaceId, taskId)) return 0;
       const text = ChatResult.textOf(judge.result);
       const review = ChatReview.parse(text);

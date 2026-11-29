@@ -13,6 +13,9 @@ export type ChatTurnStateRow = {
   result: TaskRow['result'] | null;
   review_status: TaskRow['status'] | null;
   review_result: TaskRow['result'] | null;
+  /** 대표 확인 작업 (2026-11-29 전달 전 검토 3단계) */
+  accept_status: TaskRow['status'] | null;
+  accept_result: TaskRow['result'] | null;
 };
 
 /** 가라앉은 회차의 모습 (ChatResultService가 모아 ChatResult.next에 넘긴다) */
@@ -32,6 +35,8 @@ export type ChatTurnSettled = {
   reviewer: boolean;
   reviewed: boolean;
   review: ChatReviewVerdict | null;
+  /** 전달 전 검토를 하는 회차면 그 판단의 다음 할 일 (ChatGate.judge, 2026-11-29). 아니면 null (예전 검토 고리) */
+  gate: string | null;
 };
 
 // 결과 결재의 판단 (2차 2단계 · 기획서 결정 2026-11-14). 상태 없음:
@@ -47,6 +52,10 @@ export class ChatResult {
   static readonly REVIEW = 'review';
   /** 검토가 고칠 것을 남겨 같은 상대에게 다시 맡김 (검증 고리 V) */
   static readonly REVIEW_FIX = 'review_fix';
+  /** 전달 전 검토 (2026-11-29, ChatGate): 기계 검사 · QA에 떨어져 고침 · 대표 확인 · 대표 확인에 떨어져 고침 */
+  static readonly QA_FIX = 'qa_fix';
+  static readonly ACCEPT = 'accept';
+  static readonly ACCEPT_FIX = 'accept_fix';
   static readonly CARD = 'card';
   /** 다시 맡긴 회차의 까닭 (payload.chat.fixBy, 검토 반영만 적는다) */
   static readonly BY_REVIEW = 'review';
@@ -124,6 +133,7 @@ export class ChatResult {
    *   회차가 끝났고 검토가 고칠 것을 남겼으면(한도 안) → 검토 반영. 그 밖 → 카드.
    *   결재를 기다리는 회차는 다시 맡기지 않는다: 회차가 끝나지 않아 새 회차를 열 수 없다 (판정과 고칠 것은 카드에 실린다)
    * 이미 카드에 실린 회차는 다시 맡기지 않는다 (카드를 만든 뒤 다른 이벤트로 다시 판단하면 실을 것이 0이라 받을 것이 빠져 보인다)
+   * 만든 것을 내는 회차는 받을 것을 본 뒤 전달 전 검토(gate, ChatGate.judge)가 정한다 (2026-11-29)
    */
   static next({
     root,
@@ -135,11 +145,13 @@ export class ChatResult {
     reviewer,
     reviewed,
     review,
+    gate,
   }: ChatTurnSettled): string {
     const done = root === Task.DONE;
     const settled = done || root === Task.WAITING;
     if (done && missing && !carded && fixes < ChatResult.FIX_MAX) return ChatResult.FIX;
     if (items === 0) return ChatResult.NONE;
+    if (gate !== null) return carded ? ChatResult.CARD : gate;
     if (settled && reviewer && !reviewed) return ChatResult.REVIEW;
     if (done && ChatReview.wantsFix(review) && reviewFixes < ChatReview.FIX_MAX)
       return ChatResult.REVIEW_FIX;

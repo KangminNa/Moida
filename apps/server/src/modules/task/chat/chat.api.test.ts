@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
+import { pauseGateReviewer } from '../../../testing/gate-reviewer';
 import { Database, OutboxWorker } from '../../platform';
 
 // 대화: 관리자만. 상대는 늘 공간의 대표 (O-2). 메시지 하나 = 대표에게 맡긴 작업 하나 (회차).
@@ -13,6 +14,7 @@ type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
+let restoreReviewer: (() => Promise<void>) | undefined;
 let db: Database;
 /** run 권한을 준 기기 (러너) */
 let runner: string;
@@ -96,6 +98,8 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   db = api.service(Database);
+  // 카드의 모양만 본다: 전달 전 검토의 검토자 역할 일꾼을 멈춘다 (전달 전 검토는 chat-gate.api.test.ts)
+  restoreReviewer = await pauseGateReviewer(db);
   worker = api.service(OutboxWorker);
   const { version } = (await api.get('/api/space')).json() as { version: number };
   await api.request('PUT', '/api/space', owner, { name: '대화', siteUrl: api.baseUrl, version });
@@ -112,7 +116,10 @@ before(async () => {
   if (!ok(await api.get('/api/agents/lead', owner)).lead)
     ok(await open('대표를 만드는 첫 대화'), 201);
 });
-after(() => api.close());
+after(async () => {
+  await restoreReviewer?.();
+  await api.close();
+});
 
 /** 이 테스트의 일만 빌려 가게 앞 테스트가 남긴 일을 치운다 */
 beforeEach(async () => {

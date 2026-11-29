@@ -103,7 +103,9 @@ export class ChatUpdates {
     const said = typeof result.text === 'string' ? result.text.trim() : '';
     const error = typeof result.error === 'string' ? result.error : '';
     const root = place.id === place.root_id;
-    const chat = (place.payload as { chat?: { reply?: unknown; review?: unknown } } | null)?.chat;
+    const chat = (
+      place.payload as { chat?: { reply?: unknown; review?: unknown; accept?: unknown } } | null
+    )?.chat;
     // 메일로 받는 자동화의 회차는 그 답 · 실패를 메일로도 (2026-11-27). 덧붙인 말의 답 · 검토는 아니다
     const mail = root && TurnDeliver.mailOf(place.payload);
     if (place.status === Task.DONE) {
@@ -113,10 +115,12 @@ export class ChatUpdates {
       // 검토의 답은 JSON 판정이라 소식에는 판정과 까닭 한 줄로 (검증 고리 V)
       if (chat?.review) {
         const line = ChatReview.line(ChatReview.parse(said));
-        return {
-          kind: ChatUpdates.REVIEW,
-          text: ChatInspect.approvalOf(place.payload) ? `검수 · ${line}` : line,
-        };
+        const head = chat.accept
+          ? '대표 확인 · '
+          : ChatInspect.approvalOf(place.payload)
+            ? '검수 · '
+            : '';
+        return { kind: ChatUpdates.REVIEW, text: `${head}${line}` };
       }
       const path = `/admin/chats/${place.chat_id}`;
       return {

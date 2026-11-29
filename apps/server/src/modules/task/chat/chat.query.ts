@@ -20,6 +20,7 @@ import {
   ChatTurnView,
   type ChatUpdateLine,
 } from './chat.view';
+import { ChatGate } from './chat-gate.policy';
 import { ChatRequest } from './chat-request.policy';
 import { ChatResult } from './chat-result.policy';
 import { ChatReview } from './chat-review.policy';
@@ -217,7 +218,7 @@ export class ChatQuery extends BaseQuery {
     const turns = await this.sql<Pick<TaskRow, 'payload'>[]>`
       SELECT payload FROM task.tasks
       WHERE space_id = ${chat.space_id}
-        AND request_id = ANY(${ChatRequest.turns(chat.id, card.target_version - ChatResult.FIX_MAX - ChatReview.FIX_MAX, card.target_version)}::text[])
+        AND request_id = ANY(${ChatRequest.turns(chat.id, card.target_version - ChatResult.FIX_MAX - ChatGate.ROUNDS_MAX, card.target_version)}::text[])
       ORDER BY created_at, id`;
     const fixes = ChatResult.fixesIn(turns);
     const byReview = ChatResult.fixesIn(turns, ChatResult.BY_REVIEW);
@@ -239,6 +240,8 @@ export class ChatQuery extends BaseQuery {
       {
         passed: missing === null,
         continues: missing !== null && ChatResult.continuesAfter(actions),
+        // 전달 전 검토의 기록 (2026-11-29, ChatGate): 검토하지 않는 회차의 카드면 null
+        gate: ChatGate.trailOf(card.payload),
       },
       said ? ChatReview.parse(said) : null,
       { deliver: fixes - byReview, review: byReview },

@@ -29,6 +29,15 @@ export class AgentSettingView {
   }
 }
 
+/** 전달 전 검토 (2026-11-29, get_settings review): 대표가 결과를 고치는 횟수의 한도. 대표가 아직 없으면 기본값 · version 0 */
+export class ReviewSettingView {
+  constructor(private readonly row: Readonly<Pick<AgentRow, 'review_rounds' | 'version'>> | null) {}
+
+  toJSON() {
+    return { review_rounds_max: this.row?.review_rounds ?? 3, version: this.row?.version ?? 0 };
+  }
+}
+
 /** 스케줄(레시피) 한 줄. 시각은 "09:30" (매일일 때만) */
 export class ScheduleSettingView {
   constructor(private readonly row: Readonly<ScheduleRow>) {}
