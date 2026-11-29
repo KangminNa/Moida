@@ -81,6 +81,7 @@
       "fields": [
         "appId",
         "seq",
+        "order",
         "settled",
         "members",
         "tables",

@@ -74,6 +74,7 @@ export interface AppFunctionRow {
   updated_at: Date;
   version: number;
   modules: readonly string[];
+  shown_order: number | null;
 }
 export type AppFunctionNew = Partial<AppFunctionRow> & Pick<AppFunctionRow, 'id' | 'space_id' | 'app_id' | 'applied_seq'>;
 
@@ -90,6 +91,17 @@ export interface AppSecretRow {
   version: number;
 }
 export type AppSecretNew = Partial<AppSecretRow> & Pick<AppSecretRow, 'id' | 'space_id' | 'app_id' | 'name' | 'ciphertext' | 'nonce'>;
+
+/** community.app_table_marks */
+export interface AppTableMarkRow {
+  id: string;
+  space_id: string;
+  app_id: string;
+  shown_order: number;
+  updated_at: Date;
+  version: number;
+}
+export type AppTableMarkNew = Partial<AppTableMarkRow> & Pick<AppTableMarkRow, 'id' | 'space_id' | 'app_id' | 'shown_order'>;
 
 /** community.app_tables.read_rule (값 목록 CHECK) */
 export const APP_TABLE_READ_RULE = ['anyone', 'member', 'owner', 'admin'] as const;

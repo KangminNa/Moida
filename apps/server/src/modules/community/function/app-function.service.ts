@@ -40,9 +40,19 @@ export class AppFunctionService extends BaseService {
     await this.transaction(async (tx) => {
       const sets = new AppFunctionSetRepository(tx);
       const before = await sets.ofApp(req.appId, true);
-      if (!before && Object.keys(req.functions).length === 0) return;
+      // 함수가 없는 버전도 보인 순서는 남긴다: 늦게 온 앞 버전의 사건이 함수를 되살리지 않게 (ShownOrder)
+      if (!before && Object.keys(req.functions).length === 0 && req.order === null) return;
       const set = before ?? AppFunctionSet.open(spaceId, req.appId, req.seq, now);
-      set.declare(req.seq, req.functions, req.outbound, req.secrets, req.code, req.modules, now);
+      set.declare(
+        req.seq,
+        req.order,
+        req.functions,
+        req.outbound,
+        req.secrets,
+        req.code,
+        req.modules,
+        now,
+      );
       await sets.save(set);
     });
   }
