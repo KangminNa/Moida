@@ -10,7 +10,7 @@ import { JobWorkspace } from './job-workspace';
 import { LineageStore } from './lineage-store';
 import { AccessDenied, ServerUnreachable, ToolRefused } from './mcp-client';
 import type { MoidaServer } from './moida-server';
-import { OutputBatch } from './output-batch';
+import { OutputShots } from './output-shots';
 import { OutputUploader } from './output-uploader';
 import { ProgressState, RunEvent, RunResult } from './progress';
 import { ProgressReporter } from './progress-reporter';
@@ -166,8 +166,10 @@ export class JobRun {
       this.stage?.aiJob(prompts) ?? place.withShared(this.inputs.onto(this.job), prompts),
     );
     let run = await this.runAi(job, place, tool, prompts);
-    for (let retries = 0; run.ending.succeeded && this.stage !== null; retries++) {
-      const stopped = await this.check(this.stage, retries > 0);
+    // 칸이 없는 일도 outputs의 화면(HTML)은 올리기 전에 찍어 본다 (OutputShots, 2026-11-29)
+    const checker = this.stage ?? new OutputShots(place, this.config.agentUser);
+    for (let retries = 0; run.ending.succeeded; retries++) {
+      const stopped = await this.check(checker, retries > 0);
       if (stopped) return await this.conclude(stopped);
       if (retries >= JobRun.CHECK_RETRIES || this.checks.every((c) => c.ok)) break;
       this.note(new RunEvent(RunEvent.READ, '검사에 떨어져 AI에게 한 번 더 맡겨요', 0));
@@ -219,7 +221,10 @@ export class JobRun {
   }
 
   /** 칸의 검사를 돌려 기억한다 (retried: AI에게 한 번 더 맡긴 뒤). 그사이 끝낼 이유가 생기면 그 끝 */
-  private async check(stage: SandboxStage, retried: boolean): Promise<RunEnding | null> {
+  private async check(
+    stage: Pick<SandboxStage, 'check'>,
+    retried: boolean,
+  ): Promise<RunEnding | null> {
     const found = await this.during((signal) => stage.check(signal, this.note));
     if (found instanceof RunEnding) return found;
     // 러너가 멈춰 검사가 돌린 데까지만 돌아왔다
@@ -265,16 +270,10 @@ export class JobRun {
     workspace: JobWorkspace,
     signal: AbortSignal,
   ): Promise<RunEnding | null> {
-    const { outputsDir, outputsStage, user } = workspace;
-    const batch = await OutputBatch.collect(outputsDir, outputsStage, user, signal);
-    for (const line of batch.skipped)
-      this.note(new RunEvent(RunEvent.ERROR, `결과물에서 뺐어요: ${line}`, 0));
-    if (batch.files.length === 0) return null;
     const uploader = new OutputUploader(this.server, this.config.serverUrl);
-    const sent = await uploader.uploadAll(this.job.taskId, batch.files, signal, this.note);
+    const sent = await uploader.ship(this.job.taskId, workspace, signal, this.note);
     if (typeof sent === 'string')
       return RunEnding.submit(sent, RunResult.failed(sent, this.redactor));
-    if (sent > 0) this.note(new RunEvent(RunEvent.WRITE, `결과물 ${sent}개를 올렸어요`, 0));
     this.sent = sent;
     return null;
   }

@@ -13,6 +13,7 @@
 //   [fake:fix=<경로>]   검사에 떨어져 다시 맡긴 실행(지시문 틀 check-fix)에서만 작업 폴더의 그 경로에 파일을 쓴다
 //   [fake:runs=<파일>]  뜰 때마다 그 파일에 한 줄을 더한다 (일 하나에 몇 번 떴는지)
 //   [fake:fix-hang]     검사에 떨어져 다시 맡긴 실행에서만 끝나지 않는다
+//   [fake:html-out]     결과물 폴더에 화면(시안.html)을 둔다. 칸이 없는 일이면 러너가 찍지 못해 "결과 화면" 검사에 떨어진다
 //   [fake:make]         만들기 작업: "# 재료"의 파일 폴더와 위키(get_wiki)를 읽어 결과물 폴더에 발표.pptx를 둔다
 //   [fake:app]          앱 코드 일: "# 고칠 앱"의 폴더에서 index.html을 읽어 한 줄을 더해 결과물 폴더에 낸다 (바뀐 파일만, design.md도)
 //   [fake:app-broken]   앱 코드 일: 앱 밖을 가리키는 / 주소가 든 list.html도 낸다 (앱 코드 규칙 오류). [fake:app-fix]가 있으면 다시 맡긴 실행에서 상대 주소로 고쳐 낸다
@@ -474,6 +475,12 @@ if (has('outputs')) {
   writeFileSync(join(dir, '.secret'), '숨김 파일');
   mkdirSync(join(dir, 'nested'));
   writeFileSync(join(dir, 'nested', 'inner.txt'), '폴더 안');
+}
+
+// 칸이 없는 일의 화면 결과물 (2026-11-29): 러너가 올리기 전에 찍어 본다
+if (has('html-out')) {
+  const dir = /만들면 (\S+) 바로 아래에 둡니다/.exec(prompt)?.[1];
+  writeFileSync(join(dir, '시안.html'), '<!doctype html><html><body><h1>시안</h1></body></html>');
 }
 
 // 만들기 작업: 지시문의 "# 재료"에 적힌 파일 폴더를 읽고 위키를 get_wiki로 읽어, 둘을 엮은 파일 하나를 결과물 폴더에 둔다
