@@ -17,6 +17,7 @@ import { SecretRotation } from '../base/secret-rotation';
 import { PluginQuery } from './plugin.query';
 import { PluginRepository } from './plugin.repository';
 import { PluginService } from './plugin.service';
+import { SiteOrigins } from './plugin-context';
 import { PluginManifest } from './plugin-manifest';
 import { PluginRegistry } from './plugin-registry';
 
@@ -55,6 +56,7 @@ const sample = (name: string) => ({
     token: { label: '토큰', type: 'secret', required: true },
     mode: { label: '모드', type: 'select', options: ['a', 'b'], default: 'a' },
     footer: { label: '바닥글', type: 'textarea' },
+    site: { label: '바깥 주소', type: 'url' },
   },
   web: { 'post.after': 'web/Box.tsx' },
 });
@@ -69,6 +71,58 @@ describe('PluginManifest', () => {
     // 여러 줄은 textarea만 (2026-11-29). text는 한 줄
     assert.equal(m.setting('footer')?.problemWith('a\nb'), null);
     assert.equal(m.setting('repoId')?.problemWith('a\nb'), '저장소 ID: 한 줄로 넣어 주세요');
+  });
+
+  test('url 칸은 https://호스트[:포트]만, 개발용 http://localhost · 127.0.0.1은 받는다 (2026-11-29)', () => {
+    const root = mkdtempSync(join(tmpdir(), 'moida-plugins-'));
+    const m = PluginManifest.read(
+      makePlugin(root, 'test-url', sample('test-url'), ['web/Box.tsx']),
+    );
+    const site = m.setting('site');
+    for (const ok of [
+      '',
+      'https://moida.ai.kr',
+      'https://moida.ai.kr/',
+      'https://blog.example.com:8443',
+      'http://localhost:3000',
+      'http://127.0.0.1',
+    ])
+      assert.equal(site?.problemWith(ok), null, ok);
+    for (const bad of [
+      'http://mail.moida.ai.kr',
+      'mail.moida.ai.kr',
+      'https://moida.ai.kr/store',
+      'https://moida.ai.kr?x=1',
+      'https://moida.ai.kr#a',
+      'https://user:pw@moida.ai.kr',
+      'https://moida.ai.kr//',
+      'ftp://moida.ai.kr',
+      'http://localhost.evil.com',
+    ])
+      assert.equal(
+        site?.problemWith(bad),
+        '바깥 주소: https://로 시작하는 주소만 (경로 없이)',
+        bad,
+      );
+  });
+
+  test('moida.site(): 배포가 정한 웹 주소 · 공통 앱 도메인의 출처, 같은 호스트인지 (플러그인 API 0.20)', () => {
+    const saved = [process.env.MOIDA_WEB_URL, process.env.MOIDA_APPS_URL];
+    process.env.MOIDA_WEB_URL = 'https://blog.example/admin';
+    process.env.MOIDA_APPS_URL = 'not a url';
+    try {
+      const site = SiteOrigins.fromEnv();
+      assert.deepEqual([site.web, site.apps], ['https://blog.example', null]);
+      assert.equal(site.owns('https://blog.example/'), true);
+      assert.equal(site.owns('http://blog.example'), true, '호스트로만 본다');
+      assert.equal(site.owns('https://mail.blog.example'), false);
+      assert.equal(site.owns(''), false);
+    } finally {
+      if (saved[0] === undefined) delete process.env.MOIDA_WEB_URL;
+      else process.env.MOIDA_WEB_URL = saved[0];
+      if (saved[1] === undefined) delete process.env.MOIDA_APPS_URL;
+      else process.env.MOIDA_APPS_URL = saved[1];
+    }
   });
 
   test('패키지가 남길 수 있는 이벤트: 자기 이름은 늘, task.task.requested는 task:request를 허락받았을 때만', () => {

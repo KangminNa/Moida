@@ -125,7 +125,11 @@ function UsageBox({ usage }: { usage: Usage }) {
  * 메일 모양 (2026-11-29): 지금 템플릿(설정 › 플러그인 › email의 머리 이름 · 강조색 · 바닥글)에 담은 소식 한 통.
  * 서버가 그린 HTML을 스크립트 없는 틀에 그대로 넣는다 (실제로 나가는 메일과 같은 HTML)
  */
-function TemplateBox({ html }: { html: string | null }) {
+/** 템플릿 미리 보기 (GET template/preview): 링크의 앞부분과 그 주소가 이 Moida의 주소와 다른지도 (2026-11-29) */
+type Preview = { html: string; linkBase: string; foreignLink: boolean };
+
+function TemplateBox({ preview }: { preview: Preview | null }) {
+  const html = preview?.html ?? null;
   return (
     <section aria-label="메일 모양" className="panel">
       <b>메일 모양</b>
@@ -133,6 +137,17 @@ function TemplateBox({ html }: { html: string | null }) {
         보내는 메일은 모두 이 틀에 담기고, 본문의 굵게 · 목록 · 링크는 서식으로 보여요. 머리 이름 ·
         강조색 · 바닥글은 설정 › 플러그인 › email에서 바꿔요
       </small>
+      {preview?.linkBase && (
+        <small className="note">
+          메일 속 링크: {preview.linkBase}/store?mail=confirm&amp;token=…
+        </small>
+      )}
+      {preview?.foreignLink && (
+        <p className="note" role="alert">
+          링크 주소가 이 Moida의 주소와 달라요. 설정 › 플러그인 › email의 바깥 주소를 확인해요 (메일
+          서버 주소가 아니에요)
+        </p>
+      )}
       {html === null ? (
         <p className="note">불러오는 중</p>
       ) : (
@@ -150,7 +165,7 @@ function TemplateBox({ html }: { html: string | null }) {
 
 export default function MailPage({ call, notify }: Props) {
   const [data, setData] = useState<Overview | null>(null);
-  const [preview, setPreview] = useState<string | null>(null);
+  const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
@@ -161,7 +176,7 @@ export default function MailPage({ call, notify }: Props) {
 
   useEffect(() => {
     call('GET', 'template/preview').then((reply) => {
-      if (reply.ok) setPreview((reply.data as { html: string }).html);
+      if (reply.ok) setPreview(reply.data as Preview);
       else notify(reply.message);
     });
   }, [call, notify]);
@@ -188,8 +203,7 @@ export default function MailPage({ call, notify }: Props) {
     <div className="stack">
       {!data.ready && (
         <p className="note">
-          설정 › 플러그인 › email에서 보내는 계정 · 앱 비밀번호 · 바깥 주소를 채우고 테스트 메일을
-          보내 봐요
+          설정 › 플러그인 › email에서 보내는 계정 · 앱 비밀번호를 채우고 테스트 메일을 보내 봐요
         </p>
       )}
       {data.ready && !data.open && (
@@ -199,7 +213,7 @@ export default function MailPage({ call, notify }: Props) {
       )}
       <p className="note">구독 중 {active}명</p>
       <UsageBox usage={data.usage} />
-      <TemplateBox html={preview} />
+      <TemplateBox preview={preview} />
       <section aria-label="새 글 소식">
         <b>새 글 소식</b>
         {data.sends.length === 0 ? (
