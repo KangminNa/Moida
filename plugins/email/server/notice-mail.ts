@@ -116,8 +116,19 @@ export class NoticeMail {
     });
   }
 
-  /** 새 글 소식: 글 링크와 해지 링크 (본문 · 원클릭 해지 머리글 RFC 8058) */
-  post(address: string, token: string, app: string, title: string, link: string): MailMessage {
+  /**
+   * 새 글 소식: 글의 앞부분(요약) · 글 링크 · 해지 링크 (본문 · 원클릭 해지 머리글 RFC 8058).
+   * 요약은 마크다운이 아니라 글자로 싣는다 (코어가 문법을 걷은 앞부분, 남은 기호가 서식으로 읽히지 않게)
+   */
+  post(
+    address: string,
+    token: string,
+    app: string,
+    title: string,
+    link: string,
+    excerpt = '',
+  ): MailMessage {
+    const summary = excerpt.trim();
     return this.message(
       address,
       `[${app}] ${title}`,
@@ -125,6 +136,7 @@ export class NoticeMail {
       {
         title,
         markdown: `${app}에 새 글이 올라왔어요.`,
+        ...(summary ? { lead: summary } : {}),
         buttons: [{ label: '글 읽기', url: link }],
         legal: [{ text: '그만 받기', url: `${this.site}/store?mail=unsubscribe&token=${token}` }],
       },

@@ -56,9 +56,8 @@ export class Post extends TableEntity<PostRow, PostNew> {
     /** 앞뒤 빈칸·# 지우기, 빈 것·겹치는 것 빼기, 개수 · 길이 한도 (PostTags) */
     tags: (value) => PostTags.clean(value),
     align: (value) => {
-      if (!ValueList.has(POST_ALIGN, value))
-        throw new RuleViolation(`정렬은 ${POST_ALIGN.join(' · ')} 중 하나예요`);
-      return value;
+      if (ValueList.has(POST_ALIGN, value)) return value;
+      throw new RuleViolation(`정렬은 ${POST_ALIGN.join(' · ')} 중 하나예요`);
     },
   };
 
@@ -386,6 +385,9 @@ export class Post extends TableEntity<PostRow, PostNew> {
       postVersion: this.isNew ? 1 : this.version + 1,
       mainWikiId: this.row.main_wiki_id,
       refWikiIds: this.refWikis,
+      // 공개된 글의 앞부분 (md 문법을 걷은 160자): 새 글 소식 메일이 싣는다 (2026-11-29).
+      // published는 공개로 바뀔 때만 나간다 (임시 · 링크만 글은 이 주제를 내지 않는다)
+      ...(topic === 'blog.post.published' ? { excerpt: this.head.excerpt } : {}),
       ...more,
     });
   }

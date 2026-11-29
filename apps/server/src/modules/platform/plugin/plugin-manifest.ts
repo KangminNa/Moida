@@ -46,7 +46,8 @@ const USES = [
   /^mail$/,
 ];
 
-const SETTING_TYPES = ['text', 'secret', 'select', 'boolean'];
+/** textarea: 여러 줄 글 (2026-11-29, 메일 바닥글). text는 한 줄로 쓴다 */
+const SETTING_TYPES = ['text', 'textarea', 'secret', 'select', 'boolean'];
 
 /** 코어 모듈의 스키마와 public. 기능 패키지는 이 이름을 쓸 수 없다 */
 const CORE_SCHEMAS = ['public', ...Database.MODULE_SCHEMAS];
@@ -94,6 +95,8 @@ export class PluginSettingSpec {
   problemWith(value: string): string | null {
     if (value === '') return this.required ? `${this.label}: 꼭 넣어 주세요` : null;
     if (value.length > 2000) return `${this.label}: 너무 길어요`;
+    if (this.type !== 'textarea' && /[\r\n]/.test(value))
+      return `${this.label}: 한 줄로 넣어 주세요`;
     if (this.type === 'boolean' && value !== 'true' && value !== 'false') {
       return `${this.label}: true 또는 false로 넣어 주세요`;
     }

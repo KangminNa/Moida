@@ -180,7 +180,7 @@ describe('앱 소식 구독 (email)', () => {
       appId,
       requestId: randomUUID(),
       title: '구독 소식 글',
-      body: '본문',
+      body: '## 소제목\n\n**성수**에 새 카페가 [세 곳](https://x.example) 생겼어요.',
     });
     assert.equal(created.status, 201, created.text);
     const post = created.json() as Json;
@@ -197,6 +197,8 @@ describe('앱 소식 구독 (email)', () => {
     assert.equal(send.status, 'ready');
     assert.equal(send.total, 1);
     assert.equal(send.link, `https://moida.example/blog/posts/${encodeURIComponent(post.slug)}`);
+    // 글의 앞부분(문법을 걷은 글자)이 소식에 남아 메일의 요약이 된다 (2026-11-29)
+    assert.equal(send.preview, '소제목 성수에 새 카페가 세 곳 생겼어요.');
     assert.equal((await api.get(`${BASE}/overview`, TestUser.visitor)).status, 403);
     assert.equal((await visitor(`sends/${send.id}/start`)).status, 403);
 

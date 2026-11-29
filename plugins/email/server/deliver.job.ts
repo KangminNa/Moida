@@ -55,7 +55,14 @@ export class DeliverJob extends BaseJob {
         ? mail.confirm(item.address, item.token, item.apps)
         : item.kind === 'news'
           ? mail.news(item.address, item.token, item.title, item.body)
-          : mail.post(item.address, item.token, item.apps[0] ?? '', item.title, item.link);
+          : mail.post(
+              item.address,
+              item.token,
+              item.apps[0] ?? '',
+              item.title,
+              item.link,
+              item.body,
+            );
     try {
       await (this.smtp as SmtpGateway).send(
         message,

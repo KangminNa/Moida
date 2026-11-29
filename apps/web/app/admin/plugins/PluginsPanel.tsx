@@ -228,6 +228,14 @@ function SettingField({
             </option>
           ))}
         </select>
+      ) : s.type === 'textarea' ? (
+        <textarea
+          id={id}
+          className="input"
+          rows={4}
+          value={value ?? s.value ?? ''}
+          onChange={(e) => onChange(e.target.value)}
+        />
       ) : (
         <input
           id={id}
