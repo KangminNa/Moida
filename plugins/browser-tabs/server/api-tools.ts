@@ -9,6 +9,7 @@ import {
 import { RequestsSavedView } from './integration-views';
 import { requestBuild } from './integrations';
 import { leasedBrowse, placeOf } from './job';
+import { OriginRule } from './origin-rule';
 import { suggestWriteTool, writeShapes } from './repeats';
 import { integrations } from './schema';
 import type { EndpointRow, SiteRow } from './tables';
@@ -110,7 +111,7 @@ export class SaveRequests extends Command<SaveInput> {
     const { site } = await placeOf(work, actor, job);
     if (!site) throw new RuleViolation('둘러보기에서는 기록하지 않아요');
     const space = actor.requireSpace();
-    const kept = input.requests.filter((r) => site.origins.includes(r.origin));
+    const kept = input.requests.filter((r) => OriginRule.allows(site.origins, r.origin));
     const json = (shape: unknown) => (shape === null ? null : work.sql.json(shape as never));
     for (const r of kept)
       await work.sql`

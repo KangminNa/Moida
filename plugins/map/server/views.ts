@@ -52,6 +52,23 @@ export class MapUsageView {
   }
 }
 
+/** 앱 하나의 지도 모듈 사용량 (콘솔 앱 관리 › 모듈 탭): 오늘(UTC) 찾기 · 하루 한도 */
+export class AppMapUsageView {
+  constructor(
+    private readonly today: number,
+    private readonly limit: number,
+  ) {}
+
+  toJSON() {
+    return {
+      lines: [
+        { label: '오늘 찾기', value: this.today },
+        { label: '하루 한도', value: this.limit },
+      ],
+    };
+  }
+}
+
 /** 일꾼 도구 map_geocode의 답 (MCP는 snake_case): 주소마다 찾았는지 · 찾은 주소 · 좌표. 확인용이라 앱 코드에 좌표를 넣지 않는다 */
 export class GeocodeCheckView {
   constructor(

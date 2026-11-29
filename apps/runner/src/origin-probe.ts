@@ -1,6 +1,7 @@
 import { pause } from './backoff';
 import { BrowserPages } from './browser-page';
 import { DevToolsSession } from './browser-tabs';
+import { OriginRule } from './origin-rule';
 
 // 막힌 출처의 확인 로드 (2026-11-29). 요청 기록(NetworkTap)은 0.4초마다 탭을 찾아 붙어서, 붙기 전 첫 로드에서만 나가는
 // 스크립트(인스타그램의 static.cdninstagram.com 같은 것)를 놓칠 수 있다. AI가 stop "origins"로 멈추면 러너(AI 없음)가
@@ -43,7 +44,7 @@ export class OriginProbe {
     signal: AbortSignal,
   ): Promise<Map<string, number>> {
     const counted = new Map<string, number>();
-    if (!URL.canParse(pageUrl) || !origins.includes(new URL(pageUrl).origin)) return counted;
+    if (!OriginRule.allows(origins, pageUrl)) return counted;
     const pages = new BrowserPages(this.endpoint);
     const tab = await pages.open('about:blank', signal);
     const started = Date.now();
@@ -56,7 +57,7 @@ export class OriginProbe {
         const url = String((p.request as { url?: unknown } | undefined)?.url ?? '');
         const target = URL.canParse(url) ? new URL(url) : null;
         const web = target?.protocol === 'https:' || target?.protocol === 'http:';
-        if (target && web && !origins.includes(target.origin)) {
+        if (target && web && !OriginRule.allows(origins, target.origin)) {
           const seen = counted.get(target.origin);
           if (seen !== undefined || counted.size < OriginProbe.ORIGINS_MAX)
             counted.set(target.origin, (seen ?? 0) + 1);

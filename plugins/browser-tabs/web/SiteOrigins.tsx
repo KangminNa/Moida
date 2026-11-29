@@ -53,8 +53,9 @@ export function SiteOrigins({
             <input required value={text} onChange={(e) => setText(e.target.value)} />
           </label>
           <p className="note">
-            화면이 비면 그 사이트가 파일을 받는 출처(예: CDN)를 더해요. 광고 · 추적 출처는 넣지
-            않아요
+            화면이 비면 그 사이트가 파일을 받는 출처(예: CDN)를 더해요. 하위 도메인이 많으면
+            https://*.도메인 한 줄로 (*.com · *.co.kr · *.github.io 같은 공용 도메인은 안 돼요).
+            광고 · 추적 출처는 넣지 않아요
           </p>
           <div className="row">
             <button type="submit" className="cta small fit" disabled={busy || text.trim() === ''}>

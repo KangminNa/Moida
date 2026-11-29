@@ -208,9 +208,22 @@ describe('브라우저 에이전트: 관리자 입구', () => {
     for (const bad of [
       { ...SITE, origins: ['https://blog.example/path'] },
       { ...SITE, origins: ['*.example.com'] },
+      { ...SITE, origins: ['https://blog.example', 'https://*.co.kr'] },
+      { ...SITE, origins: ['https://blog.example', 'https://*.github.io'] },
+      { ...SITE, origins: ['https://blog.example', 'https://*.com'] },
+      { ...SITE, origins: ['https://blog.example', 'http://*.cdn-blog.example'] },
       { ...SITE, startUrl: 'https://other.example/' },
     ])
       assert.equal((await api.request('POST', `${BASE}/sites`, owner, bad)).status, 422);
+    // 하위 도메인 와일드카드 (2026-11-29): 등록 도메인 아래만, 시작 주소가 그 안이어도 된다
+    const wild = ok(
+      await api.request('POST', `${BASE}/sites`, owner, {
+        ...SITE,
+        startUrl: 'https://www.wild-blog.example/',
+        origins: ['https://*.wild-blog.example'],
+      }),
+    );
+    assert.deepEqual(wild.origins, ['https://*.wild-blog.example']);
     const path = `${BASE}/sites/${site.id}`;
     const changed = ok(
       await api.request('PATCH', path, owner, { version: site.version, name: '새 이름' }),
@@ -976,6 +989,24 @@ describe('막힌 출처 더하기 (2026-11-29)', () => {
     assert.match(String((task.result as Json).error), /사이트가 바뀌어/);
   });
 
+  test('와일드카드 출처(https://*.도메인)도 요청하고, 이미 와일드카드가 덮는 출처는 다시 묻지 않는다', async () => {
+    const site = await newSite();
+    const { taskId } = await siteJob(site);
+    const wild = await needed(runner, taskId, ['https://*.cdn-img.example']);
+    assert.equal(wild.ok, true, JSON.stringify(wild.body));
+    assert.deepEqual((await siteRow(site.id)).askedOrigins, ['https://*.cdn-img.example']);
+    const covered = ok(
+      await api.request('POST', `${BASE}/sites`, owner, {
+        ...SITE,
+        origins: ['https://blog.example', 'https://*.cdn-img.example'],
+      }),
+    );
+    const job = await siteJob(covered);
+    const again = await needed(runner, job.taskId, ['https://a1.cdn-img.example']);
+    assert.equal(again.ok, false);
+    assert.match(JSON.stringify(again.body), /이미 허용한 출처/);
+  });
+
   test('쥐지 않은 러너 · 허용 출처 밖의 페이지 · 이미 허용 · 틀린 모양 · 10개 넘음은 받지 않는다', async () => {
     const site = await newSite();
     const { taskId } = await siteJob(site);
@@ -990,7 +1021,8 @@ describe('막힌 출처 더하기 (2026-11-29)', () => {
       /허용 출처 밖/,
     );
     assert.match(await refused(runner, ['https://blog.example']), /이미 허용한 출처/);
-    assert.match(await refused(runner, ['https://cdn.example/path']), /https:\/\/호스트 모양/);
+    assert.match(await refused(runner, ['https://cdn.example/path']), /https:\/\/호스트/);
+    assert.match(await refused(runner, ['https://*.github.io']), /여러 사람이 쓰는/);
     await refused(runner, []);
     const many = ok(
       await api.request('POST', `${BASE}/sites`, owner, {

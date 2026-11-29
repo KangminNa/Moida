@@ -1,6 +1,7 @@
 import { lstat, readFile } from 'node:fs/promises';
 import { ButtonRef } from './browser-page';
 import { LoginFormRef } from './login-form-ref';
+import { OriginRule } from './origin-rule';
 import { PageChecks } from './page-checks';
 
 /** 멈춘 자리를 읽지 못함 (모양이 틀림). 누를 것을 붙잡지 않는다 */
@@ -32,7 +33,6 @@ export class BrowserStop {
   private static readonly REASON_MAX = 30;
   private static readonly PLAN_MAX = 50;
   /** 출처: http(s)://호스트[:포트] (서버의 사이트 출처 규칙과 같다) */
-  private static readonly ORIGIN = /^https?:\/\/[a-z0-9.-]+(:\d{1,5})?$/;
   private static readonly ORIGINS_MAX = 10;
 
   private constructor(
@@ -138,10 +138,10 @@ export class BrowserStop {
     if (
       list.length === 0 ||
       list.length > BrowserStop.ORIGINS_MAX ||
-      list.some((o) => !BrowserStop.ORIGIN.test(o))
+      list.some((o) => OriginRule.problem(o) !== null)
     )
       throw new BrowserStopProblem(
-        `origins는 https://호스트 모양(경로 없이) 1~${BrowserStop.ORIGINS_MAX}개예요`,
+        `origins는 https://호스트(경로 없이)나 https://*.도메인 모양 1~${BrowserStop.ORIGINS_MAX}개예요`,
       );
     return [...new Set(list)];
   }

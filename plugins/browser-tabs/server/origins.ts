@@ -8,8 +8,9 @@ import {
 import type { Decision } from './approvals';
 import { OriginsAskedView } from './click-views';
 import { clickDone, pageUrlOf, planContinues, siteOfJob } from './job';
+import { OriginRule } from './origin-rule';
 import { sites } from './schema';
-import { ORIGIN, ORIGINS_MAX } from './sites';
+import { ORIGINS_MAX } from './sites';
 
 // 막힌 출처를 허용 출처에 더하기 (2026-11-29, 사용자 "인스타 화면 파일이 막혀 비었다"). 사이트 일은 허용 출처로만 요청하므로
 // (Playwright MCP --allowed-origins) 화면이 다른 출처의 스크립트 · 그림을 받지 못하면 비거나 깨진다. AI는 우회하지 않고
@@ -43,12 +44,17 @@ export class OriginsNeeded extends Command<OriginsInput> {
 
   async run(work: Work, actor: Actor, input: OriginsInput): Promise<OriginsAskedView> {
     const site = await siteOfJob(work, actor, input.taskId);
-    const wrong = input.origins.filter((o) => !ORIGIN.test(o));
-    if (wrong.length > 0)
-      throw new RuleViolation(`출처는 https://호스트 모양이에요 (경로 없이): ${wrong.join(', ')}`);
-    if (!site.origins.includes(new URL(input.pageUrl).origin))
+    const wrong = input.origins.flatMap((o) => {
+      const problem = OriginRule.problem(o);
+      return problem ? [`${o}: ${problem}`] : [];
+    });
+    if (wrong.length > 0) throw new RuleViolation(wrong.join(' · '));
+    if (!OriginRule.allows(site.origins, input.pageUrl))
       throw new RuleViolation('허용 출처 밖의 페이지라 출처를 더하지 않아요');
-    const asked = [...new Set(input.origins)].filter((o) => !site.origins.includes(o));
+    // 이미 허용한 것은 뺀다: 같은 줄이거나, 하나의 출처가 이미 있는 와일드카드 안에 있으면
+    const asked = [...new Set(input.origins)].filter(
+      (o) => !site.origins.includes(o) && (o.includes('*') || !OriginRule.allows(site.origins, o)),
+    );
     if (asked.length === 0) throw new RuleViolation('이미 허용한 출처예요');
     if (site.origins.length + asked.length > ORIGINS_MAX)
       throw new RuleViolation(

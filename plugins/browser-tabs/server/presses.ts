@@ -10,6 +10,7 @@ import {
   type Work,
 } from '../../../apps/server/src/plugin-api';
 import { leasedBrowse, pageUrlOf } from './job';
+import { OriginRule } from './origin-rule';
 import { NextPressView, PressView } from './plan-views';
 import { approvedPlan, moveClick } from './plans';
 import { clickPlans, clicks, sites } from './schema';
@@ -59,7 +60,7 @@ export class RequestPress extends Command<PressInput> {
         `계획한 ${plan.max_clicks}번을 다 눌렀어요. 더 누를 일은 새 계획으로`,
       );
     const site = await work.row(sites, { id: plan.site_id, space_id: space });
-    if (!site?.origins.includes(new URL(input.pageUrl).origin))
+    if (!site || !OriginRule.allows(site.origins, input.pageUrl))
       throw new RuleViolation('계획한 사이트(허용 출처) 밖의 페이지예요');
     const open = await work.row(clicks, { task_id: plan.task_id, status: [...PRESSING] });
     if (open)

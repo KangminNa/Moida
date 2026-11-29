@@ -6,7 +6,13 @@ import {
   type Work,
 } from '../../../apps/server/src/plugin-api';
 import { MapLookup } from './map-lookup';
-import { AddressView, GeocodeCheckView, MapUsageView, PlaceListView } from './views';
+import {
+  AddressView,
+  AppMapUsageView,
+  GeocodeCheckView,
+  MapUsageView,
+  PlaceListView,
+} from './views';
 
 // 앱 코드의 moida.map.search · geocode · reverse가 부르는 찾기 (docs/지도.md MP-2). 누구나 부른다 (공개 앱의 방문자):
 // 서버 키는 서버에만 있고, 곳마다 분당 상한 · 하루 상한 · 10분 기억은 MapLookup이 맡는다.
@@ -65,7 +71,7 @@ export class SearchPlaces extends Read<SearchInput> {
 
   async run(work: Work, _actor: Actor, { q, near, size }: SearchInput): Promise<PlaceListView> {
     const key = `search:${q}:${near ? `${near.lat.toFixed(3)},${near.lng.toFixed(3)}` : ''}:${size}`;
-    const places = await this.lookup.answer(work.place, key, (g) => g.search(q, near, size));
+    const places = await this.lookup.answer(work, key, (g) => g.search(q, near, size));
     return new PlaceListView(
       places.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng)),
       this.provider,
@@ -94,9 +100,7 @@ export class GeocodeAddress extends Read<{ address: string }> {
   }
 
   async run(work: Work, _actor: Actor, { address }: { address: string }): Promise<PlaceListView> {
-    const found = await this.lookup.answer(work.place, `geocode:${address}`, (g) =>
-      g.geocode(address),
-    );
+    const found = await this.lookup.answer(work, `geocode:${address}`, (g) => g.geocode(address));
     const places = found && Number.isFinite(found.lat) && Number.isFinite(found.lng) ? [found] : [];
     return new PlaceListView(places, this.provider, this.attribution);
   }
@@ -128,7 +132,7 @@ export class ReverseGeocode extends Read<{ lat: number; lng: number }> {
   ): Promise<AddressView> {
     // 좌표는 소수 다섯째 자리(약 1m)까지만 기억의 열쇠로 (같은 곳을 조금씩 바꿔 기억을 비켜 가지 않게)
     const key = `reverse:${lat.toFixed(5)},${lng.toFixed(5)}`;
-    const address = await this.lookup.answer(work.place, key, (g) => g.reverse(lat, lng));
+    const address = await this.lookup.answer(work, key, (g) => g.reverse(lat, lng));
     return new AddressView(address, this.provider, this.attribution);
   }
 }
@@ -152,6 +156,28 @@ export class MapUsage extends Read<Record<string, never>> {
 
   async run(_work: Work, _actor: Actor): Promise<MapUsageView> {
     return new MapUsageView(this.provider, this.ready, MapLookup.spentToday(), this.limit);
+  }
+}
+
+/**
+ * GET /api/p/map/apps/:app/usage (관리자, 목록 파일 app.usage): 그 앱이 오늘(UTC) 회사를 부른 수와 앱 하나의 하루 상한.
+ * 콘솔 앱 관리 › 모듈 탭이 플러그인을 몰라도 그리게 { lines: [{ label, value }] }
+ */
+export class AppMapUsage extends Read<{ app: string }> {
+  readonly name = 'appUsage';
+  readonly allow = Operation.OWNER;
+
+  constructor(private readonly appLimit: number) {
+    super();
+  }
+
+  input(raw: unknown): { app: string } {
+    return this.fields(raw, (f) => ({ app: f.text('app', 40) }));
+  }
+
+  async run(_work: Work, actor: Actor, { app }: { app: string }): Promise<AppMapUsageView> {
+    actor.requireSpace();
+    return new AppMapUsageView(MapLookup.spentByApp(app), this.appLimit);
   }
 }
 
@@ -191,9 +217,7 @@ export class GeocodeCheck extends Read<{ addresses: string[] }> {
   ): Promise<GeocodeCheckView> {
     const results = [];
     for (const address of addresses) {
-      const found = await this.lookup.answer(work.place, `geocode:${address}`, (g) =>
-        g.geocode(address),
-      );
+      const found = await this.lookup.answer(work, `geocode:${address}`, (g) => g.geocode(address));
       const ok = found && Number.isFinite(found.lat) && Number.isFinite(found.lng) ? found : null;
       results.push({ address, found: ok });
     }

@@ -8,6 +8,7 @@ import {
 } from '../../../apps/server/src/plugin-api';
 import type { Decision } from './approvals';
 import { clickDone, pageUrlOf, planContinues, siteOfJob } from './job';
+import { OriginRule } from './origin-rule';
 import { PlanHeldView } from './plan-views';
 import { clickPlans, clicks } from './schema';
 import type { ClickPlanRow, ClickRow } from './tables';
@@ -46,7 +47,7 @@ export class HoldPlan extends Command<PlanInput> {
 
   async run(work: Work, actor: Actor, input: PlanInput): Promise<PlanHeldView> {
     const site = await siteOfJob(work, actor, input.taskId);
-    if (!site.origins.includes(new URL(input.pageUrl).origin))
+    if (!OriginRule.allows(site.origins, input.pageUrl))
       throw new RuleViolation('허용 출처 밖의 페이지라 계획을 붙잡지 않아요');
     // 결재를 올리지 못하고 끝난 앞 실행의 계획은 닫는다 (작업 하나에 열린 계획은 하나)
     for (const old of await work.rows(clickPlans, { task_id: input.taskId, status: 'held' }))
