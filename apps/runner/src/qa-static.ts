@@ -72,6 +72,18 @@ export class QaStatic {
     const covered = new Set<string>();
     const coveredFns = new Set<string>();
     for (const feature of features)
+      for (const step of feature.steps) {
+        if (step.kind === 'admin' && step.target !== 'call' && !app.tables.has(step.value))
+          error(`${feature.id}: 관리자가 쓰는 표 ${step.value}를 선언하지 않았어요`);
+        const fn = step.kind === 'run' || (step.kind === 'admin' && step.target === 'call');
+        const spec = fn ? app.functions.get(step.value) : undefined;
+        if (fn && spec === undefined) error(`${feature.id}: 선언하지 않은 함수 ${step.value}`);
+        else if (step.kind === 'run' && step.target === 'schedule' && !spec?.schedule)
+          error(`${feature.id}: 함수 ${step.value}에 schedule이 없어요`);
+        else if (step.kind === 'run' && step.target === 'webhook' && !spec?.webhook)
+          error(`${feature.id}: 함수 ${step.value}는 webhook: true가 아니에요`);
+      }
+    for (const feature of features)
       for (const row of feature.rows) {
         if (!app.tables.has(row.table)) error(`${feature.id}: 선언하지 않은 표 ${row.table}`);
         covered.add(row.table);
@@ -90,17 +102,21 @@ export class QaStatic {
     for (const t of app.tables.values()) {
       const inCode = used.tables.has(t.name) || new RegExp(`['"\`]${t.name}['"\`]`).test(fnText);
       if (!inCode) warn(`선언했지만 화면 · 함수가 쓰지 않는 표: ${t.name}`);
-      else if (!covered.has(t.name) && t.write !== 'admin')
-        warn(`기능 목록에 쓰기 확인(expectRow)이 없는 표: ${t.name}`);
+      else if (!covered.has(t.name)) warn(`기능 목록에 쓰기 확인(expectRow)이 없는 표: ${t.name}`);
       if (t.guarded && !features.some((f) => f.denied))
         warn(
           `보호된 표 ${t.name}(read ${t.read} · write ${t.write})의 거절을 확인하는 기능(expectDenied)이 없어요`,
         );
     }
+    const ran = new Set(
+      features.flatMap((f) =>
+        f.steps.filter((s) => s.kind === 'run' || s.kind === 'admin').map((s) => s.value),
+      ),
+    );
     for (const f of app.functions.values()) {
       if (f.call !== 'false' && !used.fns.has(f.name))
         warn(`화면에서 부를 수 있지만 부르지 않는 함수: ${f.name}`);
-      if (f.call !== 'false' && !coveredFns.has(f.name))
+      if (!coveredFns.has(f.name) && !ran.has(f.name) && f.on.length === 0)
         warn(`기능 목록이 확인하지 않는 함수: ${f.name}`);
     }
     return found;

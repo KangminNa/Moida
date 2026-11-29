@@ -114,6 +114,7 @@ export class AppQa {
         data: AppQa.dataOf(f),
         result,
         detail: run.detail,
+        stubbed: run.stubbed,
       };
     });
     const errors = findings.filter((x) => x.level === 'error');
@@ -125,11 +126,16 @@ export class AppQa {
       : rows.some((r) => r.result === 'untested')
         ? 'partial'
         : 'passed';
-    const summary = rows.length > 0 ? `기능 ${passed}/${rows.length} 통과` : '기능 목록 없음';
+    const stubbed = rows.filter((r) => r.result !== 'failed' && r.stubbed.length > 0).length;
+    const summary =
+      (rows.length > 0 ? `기능 ${passed}/${rows.length} 통과` : '기능 목록 없음') +
+      (stubbed > 0 ? ` (${stubbed}개는 바깥 연동을 테스트용 응답으로)` : '');
+    const afterDeploy = AppQa.afterDeploy(app, rows);
     this.report = {
       status,
       summary,
       features: rows,
+      afterDeploy,
       files: { summary: files.summary, ...files.toJSON() },
       findings: findings.slice(0, 50),
       tables: [...app.tables.values()].map((t) => ({ name: t.name, read: t.read, write: t.write })),
@@ -142,12 +148,37 @@ export class AppQa {
       ),
     ];
     const shown = lines.slice(0, AppQa.SHOWN + 1).join('\n');
+    const after = afterDeploy.length > 0 ? ` · 배포 뒤 확인할 것 ${afterDeploy.length}개` : '';
     return StageCheck.seen(
       AppQa.NAME,
       ok,
-      ok ? `${summary} · ${files.summary}` : `문제 ${errors.length + failed.length}개`,
+      ok ? `${summary} · ${files.summary}${after}` : `문제 ${errors.length + failed.length}개`,
       shown,
     );
+  }
+
+  /**
+   * 배포 뒤 확인할 것: 테스트용 응답 · 값으로 대신해 QA가 알 수 없는 것 (실제 응답 · 키 · 발송 · 지도 표시).
+   * 떨어진 것이 아니라 대표가 답에 적어 둘 일이다 (서버의 전달 전 검토가 QA 단계에 싣는다)
+   */
+  private static afterDeploy(
+    app: QaApp,
+    rows: readonly { result: string; stubbed: readonly string[] }[],
+  ): string[] {
+    const used = new Set(rows.filter((r) => r.result !== 'failed').flatMap((r) => r.stubbed));
+    const out: string[] = [];
+    for (const label of used) {
+      if (label.startsWith('outbound '))
+        out.push(`${label.slice(9)}의 실제 응답 (QA는 테스트용 응답)`);
+      else if (label.startsWith('모듈 '))
+        out.push(`${label}: 플러그인을 켜고 설정한 뒤 실제 동작 (QA는 테스트용 응답)`);
+      else if (label === '지도')
+        out.push('지도: 관리자가 고른 지도 회사 · 키로 실제 표시 (QA는 테스트용 응답)');
+      else out.push(`${label}: 실제 동작 (QA는 테스트용 응답)`);
+    }
+    for (const name of app.secrets)
+      out.push(`비밀값 ${name}: 앱 관리 › 함수에서 넣은 실제 값 (QA는 테스트용 값)`);
+    return out.slice(0, 20);
   }
 
   /** 기능의 데이터 길: 기대한 쓰기들 ("reviews 직접 쓰기 · openPost 함수 (points 쓰기)") */

@@ -140,7 +140,9 @@ export class ChatResultService extends BaseService {
           : null);
       const before = ChatGate.roundsIn(previous);
       const answer = ChatResult.textOf(turn.result);
-      const qa = gated ? ChatGate.qaOf(await chats.turnChecks(chat)) : [];
+      const checks = gated ? await chats.turnChecks(chat) : [];
+      const qa = ChatGate.qaOf(checks);
+      const afterDeploy = ChatGate.afterDeployOf(checks);
       const accept =
         turn.accept_status === Task.DONE
           ? ChatGate.acceptOf(ChatResult.textOf(turn.accept_result), answer)
@@ -150,6 +152,7 @@ export class ChatResultService extends BaseService {
         ? ChatGate.judge({
             root: turn.status,
             qa,
+            afterDeploy,
             reviewer: checker !== null,
             reviewStatus: turn.review_status,
             review,
@@ -250,7 +253,7 @@ export class ChatResultService extends BaseService {
               .map((name) => `- ${name}`)
               .join('\n') || null,
           ...TaskPlan.fields(TaskPlan.inTurns(previous)),
-          ...ChatGate.acceptFields(qa, review),
+          ...ChatGate.acceptFields(qa, review, afterDeploy),
           round: String(before.length + 1),
           max: String(roundsMax),
         });

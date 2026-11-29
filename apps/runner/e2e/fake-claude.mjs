@@ -606,6 +606,17 @@ document.getElementById('pay').onclick = async () => { ${pay} };
         path: '',
         steps: [{ fill: '#body', value: '몰래' }, { click: '#send' }, { expectDenied: true }],
       },
+      // 관리자의 일은 콘솔의 길로 (2026-11-29): 앱 관리 › 데이터에서 포인트를 넣는다
+      {
+        id: 'grant',
+        name: '관리자가 포인트 넣기',
+        who: 'admin',
+        path: '',
+        steps: [
+          { admin: 'insert', table: 'points', values: { amount: 100 } },
+          { expectRow: { table: 'points', op: 'insert', via: 'admin' } },
+        ],
+      },
     ],
     removed: fixed ? ['icon.svg'] : [],
   };
