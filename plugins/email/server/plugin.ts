@@ -4,12 +4,14 @@ import { ChatSaidHandler } from './chat-said.handler';
 import { CodeMailer } from './code-mailer';
 import { DeliverJob } from './deliver.job';
 import { ClaimMail, ReportMail } from './delivery';
+import { MailTemplate } from './mail-template';
 import { DraftNews, DropNews, GetNews, SendApprovedNews, SyncAccountNews } from './news';
 import { NoticeMail } from './notice-mail';
 import { NoticeSentHandler } from './notice-sent.handler';
 import { CancelSend, Overview, PostPublished, RemoveSubscriber, StartSend } from './sends';
 import { SmtpGateway } from './smtp.gateway';
 import { Confirm, Subscribe, Unsubscribe } from './subscriptions';
+import { TemplatePreview } from './template-preview';
 import { TestAction } from './test.action';
 import { MailGate, MailLimits, TakeMail } from './usage';
 
@@ -28,6 +30,9 @@ export default class EmailPlugin extends BasePlugin {
   register(moida: PluginContext): void {
     const settings = moida.settings();
     const mail = NoticeMail.of(settings);
+    // 메일 틀 (2026-11-29): 모든 메일 · 미리 보기가 같은 틀을 쓴다
+    const template = MailTemplate.of(settings);
+    const site = NoticeMail.siteOf(settings);
     const password = settings.get('password') ?? '';
     const port = Number(settings.get('port') || 465);
     const host = SmtpGateway.hostOf(settings.get('host') ?? '');
@@ -60,12 +65,13 @@ export default class EmailPlugin extends BasePlugin {
     // 가입자 소식 메일 (2026-11-27): 동의 맞추기 → 대표의 초안 → 결재 email.news.send → 승인되면 대기열
     moida.onEvent('community.account.news', new SyncAccountNews());
     moida.addOperation(new DraftNews());
-    moida.addOperation(new GetNews());
+    moida.addOperation(new GetNews(template, site));
+    moida.addOperation(new TemplatePreview(template, site));
     moida.onEvent('task.approval.granted', new SendApprovedNews());
     for (const closed of ['rejected', 'revision_requested', 'cancelled'])
       moida.onEvent(`task.approval.${closed}`, new DropNews());
     moida.addAction('test', new TestAction(smtp, mail, gate));
     // 코어의 확인 메일 (가입 · 비밀번호 다시 정하기의 인증코드): 보낼 수 있을 때만 길을 연다
-    if (smtp && mail) moida.provideMail(new CodeMailer(smtp, mail.from, gate));
+    if (smtp && mail) moida.provideMail(new CodeMailer(smtp, mail.from, gate, template));
   }
 }

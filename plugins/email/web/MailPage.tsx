@@ -121,14 +121,49 @@ function UsageBox({ usage }: { usage: Usage }) {
   );
 }
 
+/**
+ * 메일 모양 (2026-11-29): 지금 템플릿(설정 › 플러그인 › email의 머리 이름 · 강조색 · 바닥글)에 담은 소식 한 통.
+ * 서버가 그린 HTML을 스크립트 없는 틀에 그대로 넣는다 (실제로 나가는 메일과 같은 HTML)
+ */
+function TemplateBox({ html }: { html: string | null }) {
+  return (
+    <section aria-label="메일 모양" className="panel">
+      <b>메일 모양</b>
+      <small className="note">
+        보내는 메일은 모두 이 틀에 담기고, 본문의 굵게 · 목록 · 링크는 서식으로 보여요. 머리 이름 ·
+        강조색 · 바닥글은 설정 › 플러그인 › email에서 바꿔요
+      </small>
+      {html === null ? (
+        <p className="note">불러오는 중</p>
+      ) : (
+        <iframe
+          title="메일 미리 보기"
+          srcDoc={html}
+          sandbox=""
+          referrerPolicy="no-referrer"
+          style={{ width: '100%', height: 460, border: 0, borderRadius: 8 }}
+        />
+      )}
+    </section>
+  );
+}
+
 export default function MailPage({ call, notify }: Props) {
   const [data, setData] = useState<Overview | null>(null);
+  const [preview, setPreview] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     const reply = await call('GET', 'overview');
     if (!reply.ok) return notify(reply.message);
     setData(reply.data as Overview);
+  }, [call, notify]);
+
+  useEffect(() => {
+    call('GET', 'template/preview').then((reply) => {
+      if (reply.ok) setPreview((reply.data as { html: string }).html);
+      else notify(reply.message);
+    });
   }, [call, notify]);
 
   useEffect(() => {
@@ -164,6 +199,7 @@ export default function MailPage({ call, notify }: Props) {
       )}
       <p className="note">구독 중 {active}명</p>
       <UsageBox usage={data.usage} />
+      <TemplateBox html={preview} />
       <section aria-label="새 글 소식">
         <b>새 글 소식</b>
         {data.sends.length === 0 ? (

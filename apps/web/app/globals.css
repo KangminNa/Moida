@@ -2308,6 +2308,14 @@ a.chip {
   margin: 0;
 }
 
+/* 보낼 메일의 모양 (서버가 템플릿에 담은 HTML, 스크립트 없는 틀). 바탕은 메일 HTML이 칠한다 */
+.mail-frame {
+  width: 100%;
+  height: 460px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
 .decide {
   display: flex;
   flex-direction: column;
