@@ -306,6 +306,7 @@ export const outputs = taskSchema.table('outputs', {
   deleted_at: timestamp('deleted_at', { withTimezone: true }),
   purge_after: timestamp('purge_after', { withTimezone: true }),
   card_id: uuid('card_id'),
+  shot: boolean('shot').notNull(),
 });
 
 /** task.plan_usage */

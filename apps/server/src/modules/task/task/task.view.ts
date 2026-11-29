@@ -124,6 +124,8 @@ export class TaskOutputView {
       mime: r.mime,
       sizeBytes: r.size_bytes,
       runSeq: this.runSeq,
+      /** 러너가 찍은 결과 화면 (2026-11-29): 화면은 결과물과 따로 "결과 화면"으로 보인다 */
+      shot: r.shot,
       createdAt: r.created_at.toISOString(),
     };
   }

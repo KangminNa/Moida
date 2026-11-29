@@ -94,12 +94,12 @@ async function teamJob(chatId: string, member: Json, title = '팀의 일'): Prom
 }
 
 /** 일이 만든 결과물 (러너가 올린 것처럼 실행에 묶어 넣는다) */
-async function made(job: Json, name: string): Promise<string> {
+async function made(job: Json, name: string, shot = false): Promise<string> {
   const [run] =
     await db.sql`SELECT id, space_id FROM task.task_runs WHERE task_id = ${job.task.id}`;
   const [row] = await db.sql`
-    INSERT INTO task.outputs (space_id, task_id, run_id, name, kind, mime, size_bytes, blob_hash)
-    VALUES (${run?.space_id}, ${job.task.id}, ${run?.id}, ${name}, 'document', 'text/html', 10, ${'b'.repeat(64)})
+    INSERT INTO task.outputs (space_id, task_id, run_id, name, kind, mime, size_bytes, blob_hash, shot)
+    VALUES (${run?.space_id}, ${job.task.id}, ${run?.id}, ${name}, 'document', 'text/html', 10, ${'b'.repeat(64)}, ${shot})
     RETURNING id`;
   return String(row?.id);
 }
@@ -189,6 +189,35 @@ describe('결과 카드', () => {
       null,
       '정한 카드는 사라지고 같은 결과물은 다시 실리지 않는다',
     );
+  });
+
+  test('러너가 찍은 결과 화면(shot)은 카드에 싣지 않고 회차의 결과물에 보이며, 카드를 정해도 휴지통에 가지 않는다 (2026-11-29)', async () => {
+    const chat = await open('화면 하나 만들어 줘');
+    const job = await turnJob(chat.id);
+    const page = await made(job, '시안.html');
+    const shot = await made(job, '결과화면-데스크톱.png', true);
+    await done(job);
+    await drain();
+    const shown = await detail(chat.id);
+    assert.deepEqual(
+      shown.card.items.map((i: Json) => i.label),
+      ['시안.html'],
+    );
+    const turn = (shown.turns as Json[]).find((t) =>
+      (t.outputs as Json[]).some((o) => o.id === shot),
+    );
+    assert.deepEqual(
+      ((turn?.outputs ?? []) as Json[]).map((o) => [o.name, o.shot]),
+      [
+        ['시안.html', false],
+        ['결과화면-데스크톱.png', true],
+      ],
+    );
+    ok(await decide(shown.card, 'approve', { picked: [page] }));
+    const [kept] = await db.sql`SELECT deleted_at, card_id FROM task.outputs WHERE id = ${shot}`;
+    assert.deepEqual([kept?.deleted_at, kept?.card_id], [null, null]);
+    await drain();
+    assert.equal((await detail(chat.id)).card, null, '찍은 그림만 남아도 새 카드를 열지 않는다');
   });
 
   test('대화의 일에서 올린 결재는 따로 정하지 못하고 카드에 실린다. 고르지 않은 결재는 반려된다', async () => {

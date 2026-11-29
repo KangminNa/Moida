@@ -385,7 +385,7 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
     if (task.makeMaterials === null) return null;
     return this.sql<OutputRow[]>`
       SELECT o.* FROM task.outputs o
-      WHERE o.task_id = ${task.id} AND o.deleted_at IS NULL
+      WHERE o.task_id = ${task.id} AND o.deleted_at IS NULL AND NOT o.shot
         AND o.run_id = (
           SELECT id FROM task.task_runs WHERE task_id = ${task.id} ORDER BY seq DESC LIMIT 1)
       ORDER BY o.name`;

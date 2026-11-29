@@ -15,6 +15,11 @@ import { StageCheck } from './stage-check';
 // 브라우저를 띄우지 못하면 찍지 않고 실행 기록에 적기만 한다 (일을 실패로 끝내지 않는다)
 export class ResultShots {
   static readonly DIR = '.moida/shots';
+  /** 결과 카드에 싣는 찍은 그림의 이름 (ShotBrowser가 찍는 크기 → 결과물 이름, 2026-11-29) */
+  static readonly CARD: Readonly<Record<string, string>> = {
+    'desktop.png': '결과화면-데스크톱.png',
+    'phone.png': '결과화면-폰.png',
+  };
   private static readonly SHOWN = 6;
   private static readonly VIEW: Readonly<Record<string, string>> = {
     desktop: '데스크톱(1280px)',

@@ -18,7 +18,7 @@ export type ChatPartnerRow = Pick<AgentRow, 'name' | 'status' | 'deleted_at'>;
 /** 회차 작업 한 줄 + 마지막 진행 기록과 끝나지 않은 하위 작업 수 */
 export type ChatTurnTaskRow = TaskRow & { last_event: string | null; open_subtasks: number };
 /** 회차(맨 위 작업 root)와 그 아래에서 만든 결과물 */
-export type ChatOutputRow = Pick<OutputRow, 'id' | 'name' | 'kind'> & { root: string };
+export type ChatOutputRow = Pick<OutputRow, 'id' | 'name' | 'kind' | 'shot'> & { root: string };
 /** 결과 카드에 실린 결과물 (2차 2단계). task_id: 만든 작업 (그 작업의 하네스 검사를 옆에 보인다) */
 export type ChatCardOutputRow = Pick<OutputRow, 'id' | 'name' | 'kind' | 'mime' | 'task_id'>;
 /** 카드 항목을 낸 작업의 결과 (하네스 검사 result.checks, 검증 고리 V) */
@@ -193,7 +193,7 @@ export class ChatTurnView {
       brief: briefOf(chat?.brief),
       outputs: this.outputs
         .filter((o) => o.root === t.id)
-        .map((o) => ({ id: o.id, name: o.name, kind: o.kind })),
+        .map((o) => ({ id: o.id, name: o.name, kind: o.kind, shot: o.shot })),
       approvalIds: this.approvals.filter((a) => a.root === t.id).map((a) => a.id),
     };
   }

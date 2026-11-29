@@ -7,6 +7,7 @@ import { AgentUser } from './agent-user';
 import type { JobWorkspace } from './job-workspace';
 import { OutputShots } from './output-shots';
 import type { RunEvent } from './progress';
+import { ResultShots } from './result-shots';
 import { ShotBrowser } from './shot-browser';
 
 // 칸이 없는 일(대표 · general)의 화면 결과물 (2026-11-29): 올리기 전에 찍어 보고, 찍을 수 없는 자리면 떨어뜨린다.
@@ -78,7 +79,7 @@ describe('칸이 없는 일의 화면 결과물 (OutputShots)', () => {
     }
   });
 
-  test('찍을 수 있으면 데스크톱 · 폰을 찍어 기계 검사(참고 비교는 빼고)하고, 그림을 결과물에 둔다', {
+  test('찍을 수 있으면 데스크톱 · 폰을 찍어 기계 검사(참고 비교는 빼고)하고, 그림은 결과물 폴더 밖에 둔다', {
     skip: ShotBrowser.chromium() === null,
   }, async () => {
     const { root, outputsDir, workspace } = await place({ '시안.html': PAGE });
@@ -87,8 +88,10 @@ describe('칸이 없는 일의 화면 결과물 (OutputShots)', () => {
       checks.map((c) => [c.name, c.ok]),
       [[OutputShots.NAME, true]],
     );
-    const names = await readdir(outputsDir);
-    for (const name of Object.values(OutputShots.CARD)) assert.ok(names.includes(name), name);
+    // 결과물 폴더에는 AI가 낸 파일만: 찍은 그림은 JobRun이 결과 화면으로 따로 올린다 (OutputUploader.shipShots)
+    assert.deepEqual(await readdir(outputsDir), ['시안.html']);
+    const shots = await readdir(join(workspace.workDir, ResultShots.DIR));
+    for (const name of Object.keys(ResultShots.CARD)) assert.ok(shots.includes(name), name);
     // 다시 검사해도 찍은 그림은 화면으로 보지 않는다
     const again = await run(new OutputShots(workspace, self));
     assert.equal(again.checks.length, 1);

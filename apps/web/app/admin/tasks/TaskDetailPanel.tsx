@@ -19,6 +19,8 @@ import {
 } from '../../_task/labels';
 import { useAgents, usePendingApprovals } from '../../_task/live';
 import { OutputOpen, TaskPill } from '../../_task/parts';
+import { ResultShotList } from '../../_task/ResultShotList';
+import { splitShots } from '../../_task/result-shots';
 import type { Task, TaskDetail, TaskEvent, TaskOutput } from '../../_task/types';
 import { TaskResult } from './TaskResult';
 import { TaskRuns } from './TaskRuns';
@@ -244,9 +246,10 @@ function Materials({ payload }: { payload: unknown }) {
   );
 }
 
-/** 이 작업이 만든 파일. 미리 보기와 휴지통은 결과물 메뉴에서 */
+/** 이 작업이 만든 파일. 미리 보기와 휴지통은 결과물 메뉴에서. 러너가 찍은 결과 화면(shot)은 위에 그림으로 */
 function Outputs({ taskId, outputs }: { taskId: string; outputs: readonly TaskOutput[] }) {
   if (outputs.length === 0) return null;
+  const { shots, rest } = splitShots(outputs);
   return (
     <section className="panel" aria-labelledby="task-outputs">
       <div className="sec-title flat">
@@ -255,8 +258,9 @@ function Outputs({ taskId, outputs }: { taskId: string; outputs: readonly TaskOu
           결과물 메뉴에서 보기
         </Link>
       </div>
+      <ResultShotList shots={shots} />
       <ul className="list" aria-label="결과물">
-        {outputs.map((o) => (
+        {rest.map((o) => (
           <li key={o.id} className="list-cell output-row">
             <div className="output-main">
               <b>{o.name}</b>

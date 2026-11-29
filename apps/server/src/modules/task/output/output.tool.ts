@@ -35,6 +35,7 @@ export class BeginUploadTool extends BaseTool {
         type: 'string',
         pattern: '^[0-9a-f]{64}$',
       },
+      shot: { type: 'boolean' },
     },
     required: ['task_id', 'name', 'size', 'sha256'],
   };

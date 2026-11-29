@@ -54,7 +54,7 @@ export class OutputRepository extends TableRepository<OutputRow, Output> {
       )
       SELECT * FROM task.outputs
       WHERE task_id IN (SELECT id FROM tree WHERE NOT coalesce(payload ? 'appCode', false))
-        AND card_id IS NULL AND deleted_at IS NULL
+        AND card_id IS NULL AND deleted_at IS NULL AND NOT shot
       ORDER BY id FOR UPDATE`;
     return rows.map((r) => this.toEntity(r));
   }
