@@ -1169,6 +1169,29 @@ describe('막힌 출처 더하기 (2026-11-29)', () => {
     assert.match(JSON.stringify(again.body), /이미 허용한 출처/);
   });
 
+  test('같은 회사의 다른 하위 도메인으로 가다 막힌 이동은 허용 밖 페이지여도 받는다 (2026-11-30)', async () => {
+    const site = await newSite();
+    const { taskId } = await siteJob(site);
+    const moved = await needed(
+      runner,
+      taskId,
+      ['https://*.blog.example', 'https://*.cdn-img.example'],
+      {
+        page_url: 'https://map.blog.example/p/search',
+      },
+    );
+    assert.equal(moved.ok, true, JSON.stringify(moved.body));
+    assert.deepEqual((await siteRow(site.id)).askedOrigins, [
+      'https://*.blog.example',
+      'https://*.cdn-img.example',
+    ]);
+    const away = await needed(runner, taskId, ['https://evil.example'], {
+      page_url: 'https://blog.example.evil.example/x',
+    });
+    assert.equal(away.ok, false, '다른 회사 도메인의 페이지는 받지 않는다');
+    assert.match(JSON.stringify(away.body), /다른 도메인 페이지/);
+  });
+
   test('쥐지 않은 러너 · 허용 출처 밖의 페이지 · 이미 허용 · 틀린 모양 · 10개 넘음은 받지 않는다', async () => {
     const site = await newSite();
     const { taskId } = await siteJob(site);

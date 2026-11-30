@@ -83,6 +83,31 @@ export class OriginRule {
     'googleusercontent.com',
   ]);
 
+  /** 나라 공개 접미사(co.kr · com.au …)의 앞 칸: 공용 호스팅과 가른다 */
+  private static readonly PUBLIC_SECOND = new Set([
+    'co',
+    'or',
+    'go',
+    'ac',
+    'ne',
+    're',
+    'pe',
+    'ms',
+    'hs',
+    'es',
+    'sc',
+    'kg',
+    'mil',
+    'org',
+    'gov',
+    'me',
+    'ltd',
+    'plc',
+    'net',
+    'edu',
+    'com',
+  ]);
+
   /** 한 줄이 허용 출처 모양인가. 틀렸으면 까닭, 맞으면 null */
   static problem(entry: string): string | null {
     if (OriginRule.EXACT.test(entry)) return null;
@@ -104,6 +129,41 @@ export class OriginRule {
       const wild = OriginRule.WILD.exec(e);
       return wild !== null && url.hostname.endsWith(`.${wild[1]}`);
     });
+  }
+
+  /**
+   * 호스트의 등록 도메인 (막힌 출처 묶기 · 같은 회사 판정, 2026-11-30). 두 단계 공개 접미사(co.kr …)면 한 칸 더 붙이고,
+   * 공용 호스팅 아래면 호스트 자신을 돌려주고 묶지 않는다(wild false). 한 칸짜리 이름은 묶지 않는다
+   */
+  static registrable(host: string): { domain: string; wild: boolean } {
+    const labels = host.toLowerCase().split('.');
+    // IP 주소 · 한 칸짜리 이름은 그 자신 (10.0.0.1과 192.168.0.1이 같은 도메인이 되지 않게)
+    if (labels.length < 2 || /^[\d.]+$/.test(host) || host.includes(':'))
+      return { domain: host, wild: false };
+    for (let i = 0; i < labels.length - 1; i++) {
+      const suffix = labels.slice(i).join('.');
+      if (!OriginRule.SHARED.has(suffix)) continue;
+      // 나라 공개 접미사(co.kr · com.au …): 그 앞 한 칸까지가 등록 도메인
+      if (OriginRule.PUBLIC_SECOND.has(suffix.split('.')[0] ?? '') && i > 0)
+        return { domain: labels.slice(i - 1).join('.'), wild: true };
+      return { domain: host, wild: false };
+    }
+    return { domain: labels.slice(-2).join('.'), wild: true };
+  }
+
+  /** 허용 출처 한 줄의 등록 도메인 (와일드카드면 그 도메인, 출처면 호스트의 등록 도메인) */
+  private static domainOfEntry(entry: string): string | null {
+    const wild = OriginRule.WILD.exec(entry);
+    if (wild) return OriginRule.registrable(wild[1] ?? '').domain;
+    return URL.canParse(entry) ? OriginRule.registrable(new URL(entry).hostname).domain : null;
+  }
+
+  /** 이 주소가 허용 출처 가운데 하나와 같은 등록 도메인인가 (같은 회사의 다른 하위 도메인: 출처 요청을 받는다, 2026-11-30) */
+  static sameDomain(entries: readonly string[], urlOrOrigin: string): boolean {
+    if (!URL.canParse(urlOrOrigin)) return false;
+    const mine = OriginRule.registrable(new URL(urlOrOrigin).hostname);
+    if (!mine.wild) return false;
+    return entries.some((e) => OriginRule.domainOfEntry(e) === mine.domain);
   }
 
   /** 와일드카드 한 줄이 이 출처를 덮는가 (막힌 출처 가운데 AI가 적은 와일드카드에 맞는 것이 있는지) */

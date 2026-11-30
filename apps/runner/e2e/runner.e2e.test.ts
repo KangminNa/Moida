@@ -2503,7 +2503,10 @@ describe('브라우저 작업', { skip: TestChromium.skip }, () => {
         [asked.action, (asked.target as Json).kind, (asked.target as Json).id],
         ['browser.site.origins', 'browser_site', siteRow.id],
       );
-      assert.match(String(asked.note), /허용 출처 더하기: 시험 블로그에 http:\/\/127\.0\.0\.2:9\./);
+      assert.match(
+        String(asked.note),
+        /허용 출처 더하기: 시험 블로그에 http:\/\/127\.0\.0\.2:9 ← 막힌 주소 127\.0\.0\.2:9\./,
+      );
       assert.doesNotMatch(
         String(asked.note),
         /127\.0\.0\.3/,
@@ -2524,6 +2527,42 @@ describe('브라우저 작업', { skip: TestChromium.skip }, () => {
       );
       assert.deepEqual(after?.origins, [`http://127.0.0.1:${port}`, 'http://127.0.0.2:9']);
       assert.deepEqual(after?.askedOrigins, []);
+      await decide(publish, 'reject');
+    } finally {
+      await stopRunner(runner);
+    }
+  });
+
+  test('막힌 이동 (2026-11-30): 같은 회사의 다른 하위 도메인으로 가다 막히면 그 출처 더하기 승인 → 승인하면 이어서 클릭 결재까지', async () => {
+    // *.localhost는 Chromium이 늘 이 컴퓨터로 푼다: blog. · map.는 같은 등록 도메인(site.localhost)이다
+    const host = 'blog.site.localhost';
+    await signIn(host);
+    const siteRow = await newSite(host);
+    const task = await ask(siteRow, await browseAgent(), '[fake:browse] [fake:origins-nav]');
+    const runner = serverRunner(chromium.endpoint);
+    const map = `http://map.site.localhost:${port}`;
+    try {
+      const asked = await pendingOf(task.id);
+      assert.deepEqual(
+        [asked.action, (asked.target as Json).kind, (asked.target as Json).id],
+        ['browser.site.origins', 'browser_site', siteRow.id],
+      );
+      assert.match(String(asked.note), /map\.site\.localhost/);
+      assert.match(String(asked.note), /← 막힌 주소/);
+      await decide(asked, 'approve');
+      const publish = await until(
+        '이어서 클릭 결재가 올라옴',
+        async () => {
+          await drain();
+          const next = await pendingNow(task.id);
+          return next?.action === 'browser.site.publish' ? next : null;
+        },
+        30_000,
+      );
+      const after = (ok(await api.get(`${BASE}/sites`, owner)).sites as Json[]).find(
+        (s) => s.id === siteRow.id,
+      );
+      assert.deepEqual(after?.origins, [`http://${host}:${port}`, map]);
       await decide(publish, 'reject');
     } finally {
       await stopRunner(runner);
