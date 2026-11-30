@@ -135,14 +135,57 @@ export class BrowserScreenGateway extends BaseGateway {
     });
   }
 
+  /** 탭 하나의 주소 (쿠키 · 캐시 지우기의 "이 사이트만") */
+  tabUrl(tab: string): Promise<string> {
+    return this.call(async (signal) => {
+      const found = (await this.tabs(await this.base(), signal)).find((t) => t.id === tab);
+      if (!found) throw new Error('닫힌 탭이에요');
+      return found.url;
+    });
+  }
+
   /**
    * 사이트 세션 지우기: 그 출처들의 호스트로 가는 쿠키(Network.deleteCookies)와 출처의 저장소(localStorage · IndexedDB …)만 지운다.
-   * 쿠키만 지우면 토큰을 저장소에 두는 사이트는 로그인이 남는다. 다른 사이트의 로그인은 그대로다.
-   * 로그인된 프로필(기본 컨텍스트)에서 하려고 빈 탭을 새로 열어 쓰고 닫는다 (/json/list의 탭은 둘러보기 컨텍스트일 수 있다).
-   * 지운 쿠키 수를 돌려준다
+   * 쿠키만 지우면 토큰을 저장소에 두는 사이트는 로그인이 남는다. 다른 사이트의 로그인은 그대로다. 지운 쿠키 수를 돌려준다
    */
   clearSite(origins: readonly string[]): Promise<number> {
     const hosts = origins.map((o) => new URL(o).hostname);
+    return this.inBlank(async (send) => {
+      const all = (await send('Network.getAllCookies')).cookies as {
+        name: string;
+        domain: string;
+        path: string;
+      }[];
+      const mine = all.filter((c) => hosts.some((h) => BrowserScreenGateway.sentTo(c.domain, h)));
+      for (const c of mine)
+        await send('Network.deleteCookies', { name: c.name, domain: c.domain, path: c.path });
+      for (const origin of origins)
+        await send('Storage.clearDataForOrigin', {
+          origin,
+          storageTypes: BrowserScreenGateway.STORAGE_TYPES,
+        });
+      return mine.length;
+    });
+  }
+
+  /**
+   * 쿠키 · 캐시 전부 지우기 (2026-11-29 콘솔 › 브라우저 화면): 모든 쿠키(Network.clearBrowserCookies)와 HTTP 캐시
+   * (Network.clearBrowserCache). 모든 사이트에서 로그아웃된다. 사이트의 저장소(localStorage …)는 그대로다. 지운 쿠키 수
+   */
+  clearAll(): Promise<number> {
+    return this.inBlank(async (send) => {
+      const all = (await send('Network.getAllCookies')).cookies as unknown[];
+      await send('Network.clearBrowserCookies');
+      await send('Network.clearBrowserCache');
+      return all.length;
+    });
+  }
+
+  /**
+   * 로그인된 프로필(기본 컨텍스트)에서 하려고 빈 탭을 새로 열어 쓰고 닫는다 (/json/list의 탭은 둘러보기 컨텍스트일 수 있다).
+   * 콘솔 화면은 빈 탭을 따라가지 않는다 (screen-stream.ts)
+   */
+  private inBlank<T>(use: (send: Send) => Promise<T>): Promise<T> {
     return this.call(async (signal) => {
       const base = await this.base();
       const res = await fetch(`http://${base}/json/new?about:blank`, { method: 'PUT', signal });
@@ -151,32 +194,15 @@ export class BrowserScreenGateway extends BaseGateway {
         throw new Error(`빈 탭을 열지 못했어요 (${res.status})`);
       const tab = blank.id;
       try {
-        return await this.session(base, tab, signal, async (send) => {
-          const all = (await send('Network.getAllCookies')).cookies as {
-            name: string;
-            domain: string;
-            path: string;
-          }[];
-          const mine = all.filter((c) =>
-            hosts.some((h) => BrowserScreenGateway.sentTo(c.domain, h)),
-          );
-          for (const c of mine)
-            await send('Network.deleteCookies', { name: c.name, domain: c.domain, path: c.path });
-          for (const origin of origins)
-            await send('Storage.clearDataForOrigin', {
-              origin,
-              storageTypes: BrowserScreenGateway.STORAGE_TYPES,
-            });
-          return mine.length;
-        });
+        return await this.session(base, tab, signal, use);
       } finally {
         await fetch(`http://${base}/json/close/${tab}`).catch(() => undefined);
       }
     });
   }
 
-  /** 쿠키의 도메인이 이 호스트로 가는가 (.example.com은 a.example.com에도) */
-  private static sentTo(domain: string, host: string): boolean {
+  /** 쿠키의 도메인이 이 호스트로 가는가 (.example.com은 a.example.com에도). 둘째가 출처의 호스트 */
+  static sentTo(domain: string, host: string): boolean {
     const d = domain.replace(/^\./, '').toLowerCase();
     return host === d || host.endsWith(`.${d}`);
   }

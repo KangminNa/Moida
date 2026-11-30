@@ -292,20 +292,23 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
     return new DomainEvent('task.external_tool.noted', 1, spaceId, data);
   }
 
-  /** 서버 키를 바꾼 뒤 지금 키로 다시 잠근다 (머리글의 토큰 · OAuth 토큰). 바꿨으면 true */
+  /** 서버 키를 바꾼 뒤 지금 키로 다시 잠근다 (머리글의 토큰 · OAuth 토큰 · 클라이언트 비밀값). 바꿨으면 true */
   reseal(box: SecretBox): boolean {
-    const { secret, nonce, token, token_nonce: tokenNonce } = this.row;
-    const header = secret && nonce ? box.reseal(new SealedSecret(secret, nonce)) : null;
-    const oauth = token && tokenNonce ? box.reseal(new SealedSecret(token, tokenNonce)) : null;
-    if (header) {
-      this.put('secret', header.ciphertext);
-      this.put('nonce', header.nonce);
+    const pairs = [
+      ['secret', 'nonce'],
+      ['token', 'token_nonce'],
+      ['oauth_client_secret', 'oauth_client_nonce'],
+    ] as const;
+    let changed = false;
+    for (const [c, n] of pairs) {
+      const [value, nonce] = [this.row[c], this.row[n]];
+      const again = value && nonce ? box.reseal(new SealedSecret(value, nonce)) : null;
+      if (!again) continue;
+      this.put(c, again.ciphertext);
+      this.put(n, again.nonce);
+      changed = true;
     }
-    if (oauth) {
-      this.put('token', oauth.ciphertext);
-      this.put('token_nonce', oauth.nonce);
-    }
-    return header !== null || oauth !== null;
+    return changed;
   }
 
   /** 관리 화면의 한 줄. agents는 이 도구를 허락한 에이전트 (이름) */
@@ -369,11 +372,17 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
     this.put('token_refresh_at', null);
   }
 
-  /** 로그인을 모두 지운다 (주소 · 방식을 바꿨을 때): 토큰 · 로그인 서버와 등록 · 기다리는 로그인 · 실패 까닭 (ConnectorLogin의 칸) */
+  /**
+   * 로그인을 모두 지운다 (주소 · 방식을 바꿨을 때): 토큰 · 로그인 서버와 등록 · 기다리는 로그인 · 실패 까닭 (ConnectorLogin의 칸).
+   * 관리자가 넣은 클라이언트도 지운다: 다른 주소의 로그인 서버로 client_secret이 가지 않게 (2026-11-29)
+   */
   private signOut(): void {
     this.dropToken();
     this.put('oauth', {});
     this.put('oauth_pending', null);
     this.put('oauth_error', null);
+    this.put('oauth_client_id', null);
+    this.put('oauth_client_secret', null);
+    this.put('oauth_client_nonce', null);
   }
 }

@@ -2,6 +2,7 @@ import type { ApiCallRow, ApiConnectorRow } from '../task.tables';
 
 // API 커넥터의 읽기 모양 (2026-11-24). 웹이 `import type`으로 가져온다 (객체설계 6장).
 // 키는 어느 View에도 싣지 않는다: 화면은 머리글마다 넣었는지(keys[].set)만 본다.
+// OAuth 로그인(2026-11-29)도 상태만: 토큰 · client_secret은 싣지 않고 client_id · 넣었는지만 (external-tool.view의 oauth와 같은 모양)
 
 type Spec = { base?: string; operations?: Record<string, unknown>[] };
 
@@ -57,16 +58,50 @@ export class ApiConnectorView {
       version: r.version,
       createdAt: r.created_at.toISOString(),
       updatedAt: r.updated_at.toISOString(),
+      /** OAuth 로그인의 상태 (auth oauth). 머리글 키 방식이면 null */
+      oauth: r.auth === 'oauth' ? ApiConnectorView.oauth(r) : null,
+    };
+  }
+
+  private static oauth(r: Readonly<ApiConnectorRow>) {
+    const issuer = (r.oauth as { issuer?: unknown } | null)?.issuer;
+    const expires = r.token_expires_at?.getTime() ?? null;
+    return {
+      /** 로그인해서 토큰을 쥐고 있음 */
+      connected: r.token !== null,
+      /** 토큰이 없어 관리자가 로그인해야 함 */
+      needsLogin: r.token === null,
+      /** 접근 토큰이 끝나는 때 (서버가 그 전에 갱신한다). 모르면 null */
+      expiresAt: r.token_expires_at?.toISOString() ?? null,
+      /** 마지막 로그인 · 갱신 실패 까닭 */
+      error: r.oauth_error,
+      /** 찾은 로그인 서버 (issuer). 아직 로그인을 시작하지 않았으면 null */
+      issuer: typeof issuer === 'string' ? issuer : null,
+      /** 관리자가 넣은 client_id. 없으면 null (동적 등록) */
+      clientId: r.oauth_client_id,
+      /** client_secret을 넣었는가 */
+      clientSecretSet: r.oauth_client_secret !== null,
+      /**
+       * 갱신 토큰이 있는가 (토큰이 없거나 끝나는 때를 모르면 null). 갱신 토큰 없이 받은 토큰은 다시 볼 때가 끝나는 때와 같다:
+       * false면 접근 토큰이 끝날 때 다시 로그인해야 한다
+       */
+      renewable:
+        r.token === null || expires === null
+          ? null
+          : (r.token_refresh_at?.getTime() ?? null) !== expires,
     };
   }
 }
 
-/** 커넥터 목록 */
+/** 커넥터 목록. redirectUri: OAuth 클라이언트를 등록할 때 넣을 돌아올 주소 */
 export class ApiConnectorListView {
-  constructor(private readonly items: readonly ApiConnectorView[]) {}
+  constructor(
+    private readonly items: readonly ApiConnectorView[],
+    private readonly redirectUri: string | null,
+  ) {}
 
   toJSON() {
-    return { connectors: this.items.map((i) => i.toJSON()) };
+    return { connectors: this.items.map((i) => i.toJSON()), redirectUri: this.redirectUri };
   }
 }
 

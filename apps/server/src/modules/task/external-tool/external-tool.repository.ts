@@ -3,10 +3,14 @@ import { externalTools } from '../task.schema';
 import type { ExternalToolRow } from '../task.tables';
 import { ConnectorLogin } from './connector-login';
 import { ExternalTool } from './external-tool';
+import type { LoginStore } from './oauth-login';
 import type { ToolCalls, ToolLine } from './tool-catalog.policy';
 
 // task.external_tools ↔ ExternalTool. 불러오기 · 잠그기 · 저장(바뀐 칸만, version으로 늦은 쓰기를 막는다)은 기반이 한다.
-export class ExternalToolRepository extends TableRepository<ExternalToolRow, ExternalTool> {
+export class ExternalToolRepository
+  extends TableRepository<ExternalToolRow, ExternalTool>
+  implements LoginStore<ConnectorLogin>
+{
   protected readonly table = externalTools;
   protected readonly noun = '외부 도구';
   protected override readonly dueWake = [
@@ -149,7 +153,8 @@ export class ExternalToolRepository extends TableRepository<ExternalToolRow, Ext
   /** 서버 키를 바꾼 뒤 다시 잠글 것 (머리글의 토큰 · OAuth 토큰이 있는 도구 전부) */
   async lockSealed(): Promise<readonly ExternalTool[]> {
     const rows = await this.sql<ExternalToolRow[]>`
-      SELECT * FROM task.external_tools WHERE secret IS NOT NULL OR token IS NOT NULL
+      SELECT * FROM task.external_tools
+      WHERE secret IS NOT NULL OR token IS NOT NULL OR oauth_client_secret IS NOT NULL
       ORDER BY id FOR UPDATE`;
     return rows.map((r) => this.toEntity(r));
   }
@@ -191,6 +196,11 @@ export class ExternalToolRepository extends TableRepository<ExternalToolRow, Ext
       SELECT min(token_refresh_at) AS token_refresh_at FROM task.external_tools
       WHERE auth = ${ExternalTool.OAUTH} AND token IS NOT NULL`;
     return row?.token_refresh_at ?? null;
+  }
+
+  /** 갱신이 실패해 로그인이 바뀌었다 (화면이 다시 읽는다) */
+  async noteFailed(login: ConnectorLogin): Promise<void> {
+    await this.announce(ExternalTool.noted(login.spaceId, { toolId: login.id }));
   }
 
   /** 도구 저장과 따로 내는 이벤트 (결재 결과: 도구가 없거나 바뀌지 않았어도 알려야 작업이 끝난다) */

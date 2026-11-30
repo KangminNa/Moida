@@ -20,6 +20,8 @@ const server: OAuthServer = {
   scope: null,
   client_id: 'client-1',
   redirect_uri: 'https://blog.example.com/api/external-tools/oauth/callback',
+  auth_methods: null,
+  token_auth: 'none',
 };
 const later = (ms: number) => new Date(NOW.getTime() + ms);
 

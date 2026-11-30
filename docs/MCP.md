@@ -175,6 +175,25 @@
 
 하지 않는 것: 공식 MCP를 미리 다 켜 두기, 로컬(stdio) MCP, 브라우저 MCP 늘리기(서버 브라우저는 Playwright MCP 하나로 움직인다).
 
+### 8.1 인증 한 층 · 연결 둘 (2026-11-29)
+
+인증은 연결 방식과 따로 한 층이다. MCP 커넥터와 API 커넥터가 같은 코드(`external-tool/oauth-login.ts` · `oauth-login.service.ts` · `oauth-client.policy.ts` · `oauth-metadata.policy.ts` · `oauth-grant.policy.ts` · `oauth.gateway.ts`)를 쓰고, 표마다 다른 것(로그인이 묶인 주소 · 자원 · 로그인 서버 찾기의 단서)만 하위 클래스가 정한다 (`ConnectorLogin` · `ApiLogin`, `ExternalToolOAuthService` · `ApiConnectorOAuthService`).
+
+| 인증 \ 연결 | MCP 커넥터 (원격 MCP) | API 커넥터 (정의서 REST) |
+|---|---|---|
+| 없음 | 머리글 없이 | 정의서에 auth 없음 |
+| 고정 키 | 머리글 하나 (`header_name`, 관리자가 토큰을 넣음) | 머리글 3개까지 (`auth.headers`, 관리자가 키를 넣음) |
+| OAuth · 자동 등록 | `auth oauth`: MCP 주소에서 RFC 9728 → 8414 · OIDC → 동적 등록 RFC 7591 | `auth.type oauth`: 기본 주소에서 같은 길 |
+| OAuth · 미리 등록한 클라이언트 | 로그인 서버에 동적 등록이 없을 때만 관리자가 client_id · client_secret을 넣는다 | 같다 |
+
+- 서버가 스스로 알아낸다: 주소 하나를 받으면 보호된 자원 정보(RFC 9728)로 로그인 서버를, 로그인 서버 정보(RFC 8414 · OIDC)로 로그인 · 토큰 주소 · PKCE(S256) · 받는 클라이언트 인증(`token_endpoint_auth_methods_supported`) · 동적 등록 주소를 찾는다. API 커넥터의 정의서는 찾지 못하는 서비스만 `issuer`나 `authorize_url` · `token_url`(+ `client_auth`)을 적는다
+- 클라이언트 고르기 (`OAuthLoginService.discover`): 관리자가 넣은 클라이언트 → 앞에 등록한 것(로그인 서버 · 돌아올 주소가 같을 때) → 동적 등록. 셋 다 없으면 로그인을 시작할 때 "자동 등록을 지원하지 않는 로그인 서버예요 … 클라이언트에 넣어요"(422)로 관리자에게 묻는다
+- 토큰 주소의 클라이언트 인증 (`OAuthClient`): 비밀값이 있으면 로그인 서버가 받는 것 가운데 `client_secret_basic`(머리글, 본문의 client_id는 뺀다) → `client_secret_post`(본문), 없으면 `none`(PKCE만). 로그인 서버가 알리지 않으면 RFC 8414의 기본(basic), 정보 문서 없이 주소를 적은 API 커넥터는 `client_auth`(기본 post)
+- 비밀: client_secret은 `SecretBox.seal`로 잠가 `oauth_client_secret`에 두고 토큰 주소로 보낼 때만 서버 안에서 푼다. 화면에는 client_id와 넣었는지(`clientSecretSet`)만. 토큰 · 비밀값은 일꾼 · 러너 · AI에 가지 않는다 (MCP 커넥터는 지금처럼 일을 빌려 줄 때 접근 토큰만 Bearer로, API 커넥터는 서버가 부를 때 Bearer로 싣는다)
+- 지우기: MCP 커넥터의 주소 · 로그인 방식을 바꾸면 로그인과 클라이언트를 지운다. API 커넥터의 새 버전은 로그인 서버가 다르면(찾게 둔 정의서는 기본 주소의 출처가 다르면) 클라이언트까지, 기본 주소의 출처만 다르면 토큰을 지운다 (비밀값 · 토큰이 다른 서버로 가지 않게). client_id를 바꾸면 그 클라이언트로 받은 로그인을 지운다
+- 갱신: 표마다 마감 작업 하나(`ExternalToolRefreshJob` · `ApiConnectorRefreshJob`), 같은 규칙(끝나기 10분 전 · 잠깐 실패면 5분 뒤 · 거절이면 "로그인 필요"). 갱신 토큰 없이 받은 로그인은 화면에 "갱신 토큰 없음, 끝나면 다시 로그인"(`renewable: false`)으로 보인다. 갱신 토큰을 주는 매개변수는 서비스마다 달라 정의서의 `extra_params`로 적는다
+- 돌아올 주소: 사이트 주소 아래 `/api/external-tools/oauth/callback` · `/api/api-connectors/oauth/callback`. 목록 API의 `redirectUri`로 화면에 보여 관리자가 그 서비스에 등록한다
+
 ## 9. 도구를 찾아 붙이기 (2026-11-24)
 
 일꾼이 일에 필요한 바깥 서비스의 도구가 없을 때 스스로 찾고 제안한다. 붙이는 것은 늘 관리자의 승인 뒤, 키는 관리자가 콘솔에서 넣는다.
@@ -188,7 +207,7 @@
 
 **공식 판정** (`tool-finder/tool-finder.policy.ts`): 레지스트리는 이름공간을 확인한다(도메인 이름공간은 DNS · HTTP, `io.github.<계정>`은 GitHub 로그인). 일꾼이 준 서비스 도메인과 게시자 도메인이 같거나 그 아래이고, 원격 주소(streamable-http · sse, https)도 그 아래일 때만 공식이다. 다른 회사가 대신 연 서버 · 서비스 도메인 아래의 남의 앱은 제3자로 표시한다. 원격 주소가 없는 서버(npm 등 로컬 실행용)는 바로 붙이지 않는다 (남의 코드를 서버에서 돌리지 않는다). 레지스트리의 이름 · 설명은 자료로 돌려준다.
 
-**API 커넥터** (`api-connector/`): 정의서 한 장 = 기본 주소(https) · 키 머리글(3개까지, 이름과 앞말만) · 동작(20개까지). 동작마다 입력 칸(종류 · 필수 · 목록 · 최대), 주소 틀(`/images/{model}`, 채운 값은 한 조각으로 인코딩), 쿼리 · 본문 틀(`"{prompt}"`은 값으로), 꺼낼 칸(`data.id` · `images[*].url`), 상태 묻기(주소 틀 · 상태 칸 · 끝 · 실패 값 · 간격 · 최대 시간), 파일 칸, 성격(read · spend · write). 서버가 거른 것만 저장하고 실행은 서버의 고정 코드가 한다:
+**API 커넥터** (`api-connector/`): 정의서 한 장 = 기본 주소(https) · 인증(없음 · 키 머리글 3개까지(이름과 앞말만) · OAuth 로그인 `{ type: oauth, issuer? | authorize_url · token_url · client_auth?, scopes?, extra_params? }`, 8.1) · 동작(20개까지). 동작마다 입력 칸(종류 · 필수 · 목록 · 최대), 주소 틀(`/images/{model}`, 채운 값은 한 조각으로 인코딩), 쿼리 · 본문 틀(`"{prompt}"`은 값으로), 꺼낼 칸(`data.id` · `images[*].url`), 상태 묻기(주소 틀 · 상태 칸 · 끝 · 실패 값 · 간격 · 최대 시간), 파일 칸, 성격(read · spend · write). 서버가 거른 것만 저장하고 실행은 서버의 고정 코드가 한다:
 
 | | 하는 일 |
 |---|---|
@@ -197,6 +216,7 @@
 | 파일 | 끝난 답의 파일 주소(https, 10개)를 키 없이 받아 부른 일의 실행에 결과물로 남긴다(관리자의 시험이면 작업 없는 결과물). 받은 뒤 주소는 지운다 |
 | 돈 | spend는 커넥터마다 최근 24시간 횟수(`daily_max`, 기본 20)를 세고 넘으면 그 부르기를 승인(`task.api.call`) 뒤에. write는 늘 승인 뒤 한 번. 승인되면 같은 일이 이어서 한다(continue) |
 | 키 | 머리글마다 관리자가 콘솔에서 넣고 서버 키로 잠근다. 부를 때 서버 안에서만 푼다. 기본 주소의 출처가 바뀌는 새 버전은 키를 지운다 |
+| OAuth (2026-11-29) | 승인 뒤 관리자가 커넥터 화면에서 로그인(자동 등록이 없으면 먼저 클라이언트). 서버가 토큰을 잠가 쥐고 갱신하며, 부를 때 `Authorization: Bearer`. 로그인 전 · 토큰이 끝나 가면 `api_tools`의 ready가 false, `api_run`은 "로그인이 필요해요". `extra_params`는 일반 매개변수 목록(`ApiOAuth.EXTRA`: access_type · prompt · include_granted_scopes · audience · response_mode · max_age · ui_locales · acr_values)만, 서버가 정하는 칸(`ApiOAuth.RESERVED`: client_id · redirect_uri · state · code_challenge · scope · resource 등)은 받지 않는다. RFC 8707 resource는 보내지 않는다(모르는 값을 거절하는 서버가 있다) |
 | 고치기 | 같은 이름으로 다시 내면 새 버전 제안(`pending_spec`), 승인하면 앞 정의서를 `history`(10개)에 남긴다 |
 
 **도구를 붙이는 세 길의 경계** (2026-11-28 정리): 같은 서비스에 길이 여럿이면 위에서부터 고른다.

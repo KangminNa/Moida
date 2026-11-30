@@ -287,6 +287,9 @@ describe('OAuth 커넥터 (/api/external-tools/:id/oauth, C1)', () => {
       expiresAt: null,
       error: null,
       issuer: null,
+      clientId: null,
+      clientSecretSet: false,
+      renewable: null,
     });
 
     const { url } = ok(await start(tool.id, tool.version));
@@ -358,6 +361,9 @@ describe('OAuth 커넥터 (/api/external-tools/:id/oauth, C1)', () => {
       expiresAt: null,
       error: null,
       issuer: null,
+      clientId: null,
+      clientSecretSet: false,
+      renewable: null,
     });
     const gone = ((await take(agent.id)).tools as Json[]).find((t) => t.name === 'oauth-notion');
     assert.equal(gone, undefined);

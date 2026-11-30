@@ -7,7 +7,7 @@ import { type PluginApp, PluginAppSide, type PluginClient } from './plugin-app';
 // 서버를 시작할 때 들어 있는 플러그인을 모두 읽고 검사한다. 틀리면 시작하지 않는다.
 
 /** 플러그인이 지원하는 Moida 플러그인 API 버전 */
-const MOIDA_PLUGIN_API = '0.19';
+const MOIDA_PLUGIN_API = '0.20';
 
 /** 웹 화면 자리. 늘릴 때는 웹의 <Slot>과 문서를 함께 고친다 */
 const WEB_SLOTS: readonly string[] = ['post.after', 'store.after'];
@@ -47,7 +47,7 @@ const USES = [
 ];
 
 /** textarea: 여러 줄 글 (2026-11-29, 메일 바닥글). text는 한 줄로 쓴다 */
-const SETTING_TYPES = ['text', 'textarea', 'secret', 'select', 'boolean'];
+const SETTING_TYPES = ['text', 'textarea', 'secret', 'select', 'boolean', 'url'];
 
 /** 코어 모듈의 스키마와 public. 기능 패키지는 이 이름을 쓸 수 없다 */
 const CORE_SCHEMAS = ['public', ...Database.MODULE_SCHEMAS];
@@ -103,7 +103,22 @@ export class PluginSettingSpec {
     if (this.type === 'select' && !this.options.includes(value)) {
       return `${this.label}: ${this.options.join(', ')} 중 하나로 넣어 주세요`;
     }
+    if (this.type === 'url' && !PluginSettingSpec.isOrigin(value)) {
+      return `${this.label}: https://로 시작하는 주소만 (경로 없이)`;
+    }
     return null;
+  }
+
+  /**
+   * url 칸의 값 (2026-11-29): https://호스트[:포트]만. 경로 · 쿼리 · 조각 · 사용자 정보 없이 (끝의 / 하나는 받는다).
+   * 개발용으로 http://localhost · http://127.0.0.1만 예외 (메일 링크가 다른 서버로 가던 것)
+   */
+  private static isOrigin(value: string): boolean {
+    return (
+      /^https:\/\/[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*(:\d{1,5})?\/?$/i.test(
+        value,
+      ) || /^http:\/\/(localhost|127\.0\.0\.1)(:\d{1,5})?\/?$/i.test(value)
+    );
   }
 }
 

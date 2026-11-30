@@ -1,6 +1,14 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { Injectable } from '@nestjs/common';
-import { Actor, AgentActor, BaseQuery, Database, NotFound, SecretBox } from '../../platform';
+import {
+  Actor,
+  AgentActor,
+  BaseQuery,
+  Database,
+  HostGate,
+  NotFound,
+  SecretBox,
+} from '../../platform';
 import { apiCalls, apiConnectors } from '../task.schema';
 import type { ApiCallRow } from '../task.tables';
 import { ApiCall } from './api-call';
@@ -13,6 +21,7 @@ import {
   ApiConnectorListView,
   ApiToolListView,
 } from './api-connector.view';
+import { ApiConnectorOAuthService } from './api-connector-oauth.service';
 
 // API 커넥터 읽기 (2026-11-24): 관리 화면의 목록 · 최근 부르기, 일꾼의 api_tools · api_call.
 // 객체설계 4장의 예외: 머리글마다 키를 넣었는지 보려고 잠근 키를 여는 읽기라 엔티티(ApiConnector.view · toolView)를 거친다
@@ -30,6 +39,7 @@ export class ApiConnectorQuery extends BaseQuery {
   constructor(
     db: Database,
     private readonly box: SecretBox,
+    private readonly gate: HostGate,
   ) {
     super(db);
   }
@@ -40,8 +50,10 @@ export class ApiConnectorQuery extends BaseQuery {
     const spaceId = actor.requireSpace();
     const rows = await this.rows(apiConnectors, { space_id: spaceId }, { order: ['name'] });
     const spent = await this.spent(spaceId);
+    const origin = await this.gate.siteOrigin();
     return new ApiConnectorListView(
       rows.map((r) => ApiConnector.restore(r).view(this.box, spent.get(r.id) ?? 0)),
+      origin ? `${origin}${ApiConnectorOAuthService.CALLBACK_PATH}` : null,
     );
   }
 
@@ -67,7 +79,7 @@ export class ApiConnectorQuery extends BaseQuery {
     );
     const spent = await this.spent(spaceId);
     return new ApiToolListView(
-      rows.map((r) => ApiConnector.restore(r).toolView(this.box, spent.get(r.id) ?? 0)),
+      rows.map((r) => ApiConnector.restore(r).toolView(this.box, spent.get(r.id) ?? 0, new Date())),
     );
   }
 

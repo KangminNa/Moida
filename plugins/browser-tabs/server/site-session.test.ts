@@ -5,12 +5,16 @@ import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import type { Readable } from 'node:stream';
 import { after, before, describe, test } from 'node:test';
 import { BrowserScreenGateway } from './screen.gateway';
+import { ScreenCastGateway } from './screen-cast.gateway';
+import { ScreenStream } from './screen-stream';
 
 // 사이트 세션 지우기 (2026-11-14)를 진짜 Chromium으로 본다: 그 사이트 호스트의 쿠키와 그 출처의 저장소만 지우고,
 // 다른 사이트의 로그인(쿠키 · localStorage)은 그대로 둔다. Chromium이 없으면 건너뛴다 (MOIDA_TEST_CHROMIUM).
 // 쿠키는 포트를 가리지 않아서 두 사이트는 호스트 이름이 다르다 (127.0.0.1 · localhost).
+// 2026-11-29: 쿠키 · 캐시 전부 지우기, 콘솔 화면이 페이지가 연 새 탭(window.open)을 따라가는 것도 여기서 본다.
 
 const CHROMIUM = process.env.MOIDA_TEST_CHROMIUM ?? '/opt/pw-browsers/chromium';
 const pause = (ms: number) => new Promise((done) => setTimeout(done, ms));
@@ -37,6 +41,47 @@ async function evaluate(tab: string, expression: string): Promise<unknown> {
   });
   socket.close();
   return reply.result?.result?.value;
+}
+
+/** 사람이 누른 것처럼(userGesture) 식 하나를 돌린다: 팝업 막기에 걸리지 않게 */
+async function press(tab: string, expression: string): Promise<void> {
+  const socket = new WebSocket(`ws://127.0.0.1:${port}/devtools/page/${tab}`);
+  await new Promise((done) => socket.addEventListener('open', done, { once: true }));
+  await new Promise((done) => {
+    socket.addEventListener('message', done, { once: true });
+    socket.send(
+      JSON.stringify({
+        id: 1,
+        method: 'Runtime.evaluate',
+        params: { expression, userGesture: true },
+      }),
+    );
+  });
+  socket.close();
+}
+
+type TabsData = { tab: string; followed: string | null; tabs: { id: string; url: string }[] };
+
+/** 흘려보내기의 tabs 사건 읽기 (그림은 건너뛴다). 부를 때마다 조건에 맞는 사건 하나 */
+function tabsReader(source: Readable): (done: (data: TabsData) => boolean) => Promise<TabsData> {
+  const chunks = source[Symbol.asyncIterator]();
+  let buffer = '';
+  return async (done) => {
+    for (;;) {
+      const end = buffer.indexOf('\n\n');
+      if (end >= 0) {
+        const block = buffer.slice(0, end);
+        buffer = buffer.slice(end + 2);
+        if (!block.startsWith('event: tabs')) continue;
+        const data = JSON.parse(/^data: (.+)$/m.exec(block)?.[1] ?? '{}') as TabsData;
+        if (done(data)) return data;
+        continue;
+      }
+      const next = await chunks.next();
+      if (next.done) throw new Error('끝났어요');
+      buffer += String(next.value);
+    }
+  };
 }
 
 /** 주소를 새 탭으로 열어 다 뜰 때까지 기다린다 */
@@ -117,5 +162,37 @@ describe('사이트 세션 지우기 (진짜 Chromium)', {
       '다른 사이트의 저장소도 그대로',
     );
     assert.equal(await blanks(), before, '쓰려고 연 빈 탭은 닫는다');
+  });
+
+  test('쿠키 · 캐시 전부 지우기: 모든 사이트의 쿠키가 사라진다', async () => {
+    const a = await open(`http://127.0.0.1:${sitePort}/`);
+    const b = await open(`http://localhost:${sitePort}/`);
+    assert.match(String(await evaluate(b, 'document.cookie')), /sid=/);
+    const screen = new BrowserScreenGateway('127.0.0.1', port);
+    assert.ok((await screen.clearAll()) >= 2, '지운 쿠키 수');
+    assert.equal(await evaluate(a, 'document.cookie'), '');
+    assert.equal(await evaluate(b, 'document.cookie'), '');
+  });
+
+  test('콘솔 화면은 페이지가 연 새 탭(window.open)으로 옮긴다', async () => {
+    const screen = new BrowserScreenGateway('127.0.0.1', port);
+    const a = await open(`http://127.0.0.1:${sitePort}/first`);
+    const source = new ScreenStream(
+      screen,
+      new ScreenCastGateway(screen),
+      null,
+      ScreenCastGateway.fitOf(1280, false),
+      true,
+    ).readable();
+    const tabsUntil = tabsReader(source);
+    try {
+      await tabsUntil(() => true);
+      await press(a, `window.open('http://127.0.0.1:${sitePort}/opened')`);
+      const moved = await tabsUntil((d) => d.followed !== null);
+      assert.equal(moved.tab, moved.followed);
+      assert.match(moved.tabs.find((t) => t.id === moved.tab)?.url ?? '', /\/opened$/);
+    } finally {
+      source.destroy();
+    }
   });
 });

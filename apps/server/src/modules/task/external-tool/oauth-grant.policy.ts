@@ -57,9 +57,9 @@ export class OAuthGrant {
     };
   }
 
-  /** 기다리는 로그인을 쌀 때의 용도 (SecretBox.pack) */
-  static purposeOf(toolId: string): string {
-    return `${OAuthGrant.PURPOSE}:${toolId}`;
+  /** 기다리는 로그인을 쌀 때의 용도 (SecretBox.pack). API 커넥터는 앞부분이 다르다 (다른 표의 같은 id로 풀리지 않게) */
+  static purposeOf(toolId: string, prefix = OAuthGrant.PURPOSE): string {
+    return `${prefix}:${toolId}`;
   }
 
   /** 기다리는 로그인을 쌀 글: state와 검증값 */
@@ -84,12 +84,17 @@ export class OAuthGrant {
     return createHash('sha256').update(verifier).digest('base64url');
   }
 
-  /** 로그인 서버로 보낼 주소 (브라우저가 연다): 승인 코드 · client_id · 돌아올 주소 · PKCE · state · resource(RFC 8707) · scope */
+  /**
+   * 로그인 서버로 보낼 주소 (브라우저가 연다): 승인 코드 · client_id · 돌아올 주소 · PKCE · state · resource(RFC 8707) · scope.
+   * resource는 MCP 커넥터만 (API 커넥터는 null: 모르는 값을 거절하는 서버가 있다). extra는 정의서가 고른 더 보낼 값
+   * (ApiOAuth.PARAMS: access_type · prompt · include_granted_scopes)
+   */
   static authorizeUrl(
     server: OAuthServer,
     state: string,
     verifier: string,
-    resource: string,
+    resource: string | null,
+    extra: Readonly<Record<string, string>> = {},
   ): string {
     const url = new URL(server.authorization_endpoint);
     const params: [string, string | null][] = [
@@ -103,6 +108,7 @@ export class OAuthGrant {
       ['scope', server.scope],
     ];
     for (const [key, value] of params) if (value !== null) url.searchParams.set(key, value);
+    for (const [key, value] of Object.entries(extra)) url.searchParams.set(key, value);
     return url.href;
   }
 
@@ -111,9 +117,9 @@ export class OAuthGrant {
     server: OAuthServer,
     code: string,
     verifier: string,
-    resource: string,
+    resource: string | null,
   ): URLSearchParams {
-    return new URLSearchParams({
+    return OAuthGrant.form({
       grant_type: 'authorization_code',
       code,
       redirect_uri: server.redirect_uri ?? '',
@@ -124,13 +130,24 @@ export class OAuthGrant {
   }
 
   /** 갱신 토큰으로 새 접근 토큰을 받는 요청 */
-  static refreshForm(server: OAuthServer, refresh: string, resource: string): URLSearchParams {
-    return new URLSearchParams({
+  static refreshForm(
+    server: OAuthServer,
+    refresh: string,
+    resource: string | null,
+  ): URLSearchParams {
+    return OAuthGrant.form({
       grant_type: 'refresh_token',
       refresh_token: refresh,
       client_id: server.client_id ?? '',
       resource,
     });
+  }
+
+  /** 값이 없는 칸(resource)은 빼고 폼으로 */
+  private static form(fields: Record<string, string | null>): URLSearchParams {
+    const form = new URLSearchParams();
+    for (const [key, value] of Object.entries(fields)) if (value !== null) form.set(key, value);
+    return form;
   }
 
   /** 돌아온 iss(RFC 9207)가 있으면 로그인을 시작한 서버여야 한다 (다른 서버의 답을 섞지 않게) */

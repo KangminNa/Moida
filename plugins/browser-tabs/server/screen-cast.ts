@@ -25,8 +25,9 @@ export type CastFit = { size: number; quality: number };
 type Want = { fit: CastFit; until: number };
 
 export class Cast {
-  /** 흘려보내기가 그림을 주지 않을 때 찍는 간격 · 찍기 하나의 한도 */
-  private static readonly FALLBACK_MS = 1_000;
+  /** 흘려보내기가 그림을 주지 않을 때 찍는 간격: 보는 쪽이 있으면 찍자마자 다음을(예전 긴 물음과 같은 빠르기), 없으면 1초 · 찍기 하나의 한도 */
+  private static readonly FALLBACK_MS = 120;
+  private static readonly IDLE_MS = 1_000;
   private static readonly CAPTURE_MS = 5_000;
   frame: CastFrame | null = null;
   usedAt = Date.now();
@@ -155,7 +156,8 @@ export class Cast {
 
   /**
    * 흘려보내기가 그림을 주지 않는 동안(가려진 창 · 창 관리자가 없는 화면 등, 2026-11-29 배포에서 화면이 비었다)
-   * 1초마다 찍어 그림을 둔다 (예전 긴 물음과 같은 길). 첫 흘려보내기 그림이 오면 멈춘다
+   * 찍어 그림을 둔다 (예전 긴 물음과 같은 길). 보는 쪽이 있으면 앞 찍기가 끝나고 0.12초 뒤 다음을 찍고
+   * (1초 간격은 "또 느려졌다", 2026-11-29), 없으면 1초마다. 첫 흘려보내기 그림이 오면 멈춘다
    */
   private fallback(): void {
     if (this.closed || this.screencasting) return;
@@ -172,7 +174,7 @@ export class Cast {
           this.capturing = false;
         });
     }
-    setTimeout(() => this.fallback(), Cast.FALLBACK_MS);
+    setTimeout(() => this.fallback(), this.wants.size > 0 ? Cast.FALLBACK_MS : Cast.IDLE_MS);
   }
 
   /** 지금 보이는 자리를 한 번 찍어 그림으로 둔다 (흘려보내기가 그림을 주지 않을 때, 같은 그림이면 두지 않는다) */

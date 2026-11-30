@@ -114,6 +114,9 @@ export type ApiCallNew = Partial<ApiCallRow> & Pick<ApiCallRow, 'id' | 'space_id
 /** task.api_connectors.status (값 목록 CHECK) */
 export const API_CONNECTOR_STATUS = ['proposed', 'active', 'off'] as const;
 export type ApiConnectorStatus = (typeof API_CONNECTOR_STATUS)[number];
+/** task.api_connectors.auth (값 목록 CHECK) */
+export const API_CONNECTOR_AUTH = ['header', 'oauth'] as const;
+export type ApiConnectorAuth = (typeof API_CONNECTOR_AUTH)[number];
 /** task.api_connectors */
 export interface ApiConnectorRow {
   id: string;
@@ -136,6 +139,17 @@ export interface ApiConnectorRow {
   version: number;
   created_at: Date;
   updated_at: Date;
+  auth: ApiConnectorAuth;
+  oauth: unknown;
+  oauth_pending: string | null;
+  token: Buffer | null;
+  token_nonce: Buffer | null;
+  token_expires_at: Date | null;
+  token_refresh_at: Date | null;
+  oauth_error: string | null;
+  oauth_client_id: string | null;
+  oauth_client_secret: Buffer | null;
+  oauth_client_nonce: Buffer | null;
 }
 export type ApiConnectorNew = Partial<ApiConnectorRow> & Pick<ApiConnectorRow, 'id' | 'space_id' | 'name' | 'title' | 'base' | 'spec'>;
 
@@ -259,6 +273,9 @@ export interface ExternalToolRow {
   oauth_error: string | null;
   catalog_pending: unknown | null;
   catalog_changed_at: Date | null;
+  oauth_client_id: string | null;
+  oauth_client_secret: Buffer | null;
+  oauth_client_nonce: Buffer | null;
 }
 export type ExternalToolNew = Partial<ExternalToolRow> & Pick<ExternalToolRow, 'id' | 'space_id' | 'name' | 'title' | 'url'>;
 

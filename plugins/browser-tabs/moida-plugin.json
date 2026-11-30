@@ -57,6 +57,7 @@
     "GET /screen": "screen",
     "GET /screen/stream": "screenStream",
     "POST /screen/control": "screenControl",
+    "POST /screen/clear": "screenClear",
     "GET /integrations": "integrations",
     "POST /integrations": "buildIntegration",
     "GET /integrations/:id": "integration",

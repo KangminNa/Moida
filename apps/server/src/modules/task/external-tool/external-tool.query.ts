@@ -3,6 +3,7 @@ import {
   Actor,
   BaseQuery,
   Database,
+  HostGate,
   NotFound,
   SecretBox,
   SettingActor,
@@ -21,6 +22,7 @@ import {
   ConnectorSettingView,
   ExternalToolListView,
 } from './external-tool.view';
+import { ExternalToolOAuthService } from './external-tool-oauth.service';
 
 // 외부 도구 읽기 (2차 7단계). 관리 화면의 목록과, 일을 빌려 줄 때 그 에이전트에게 붙일 도구.
 // 토큰을 푸는 곳은 forJob 하나뿐이다 (러너에게 가는 일에만 싣는다).
@@ -29,6 +31,7 @@ export class ExternalToolQuery extends BaseQuery {
   constructor(
     db: Database,
     private readonly box: SecretBox,
+    private readonly gate: HostGate,
   ) {
     super(db);
   }
@@ -57,10 +60,12 @@ export class ExternalToolQuery extends BaseQuery {
       SELECT id, name, external_tools FROM task.agents
       WHERE space_id = ${spaceId} AND deleted_at IS NULL AND cardinality(external_tools) > 0
       ORDER BY id`;
+    const origin = await this.gate.siteOrigin();
     return new ExternalToolListView(
       rows.map((r) =>
         ExternalTool.restore(r).view(agents.filter((a) => a.external_tools.includes(r.name))),
       ),
+      origin ? `${origin}${ExternalToolOAuthService.CALLBACK_PATH}` : null,
     );
   }
 

@@ -3,6 +3,7 @@ import type { ApprovedClick } from './browse-job';
 import type { BrowserDoorbell } from './browser-doorbell';
 import type { BrowserPages } from './browser-page';
 import type { BrowserSlot } from './browser-slot';
+import type { JobTabs } from './job-tabs';
 import { AccessDenied, ServerUnreachable, ToolRefused } from './mcp-client';
 import type { MoidaServer } from './moida-server';
 import type { RunLog } from './redactor';
@@ -29,6 +30,8 @@ export class ClickRunner {
     private readonly log: RunLog,
     /** 탭 읽기가 꺼낼 것이 있다고 알려 줄 때 깨운다 (없으면 IDLE_MS마다 묻는다, 2026-11-28 정리 B14) */
     private readonly doorbell: BrowserDoorbell | null = null,
+    /** 사이트 일이 남겨 둔 탭 (누르고 결과 화면까지 끝나면 닫는다, 2026-11-30) */
+    private readonly jobTabs: JobTabs | null = null,
   ) {}
 
   /** stop까지 돈다. 토큰이 거절되면 AccessDenied를 그대로 던진다 (러너가 다시 연결한다) */
@@ -66,6 +69,9 @@ export class ClickRunner {
     let result: Awaited<ReturnType<BrowserPages['press']>>;
     try {
       result = await this.pages.press(click, stop);
+      // 결과 화면까지 끝났으면 탭을 닫는다. 결제 · 본인 인증 화면이거나 바뀌어 누르지 않았으면 사람이 그 탭에서 이어서 한다
+      const finished = result.outcome === 'clicked' && result.confirm?.state !== 'auth';
+      await this.jobTabs?.clicked(click.tabId, finished, stop).catch(() => undefined);
     } finally {
       free();
     }

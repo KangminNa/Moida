@@ -25,7 +25,7 @@ const OAUTH_PROBLEMS: Readonly<Record<string, string>> = {
 };
 
 /** 로그인에서 돌아온 결과의 한 줄 */
-export function oauthReturn(problem: string | null, tool: ExternalTool | undefined): string {
+export function oauthReturn(problem: string | null, tool: { title: string } | undefined): string {
   if (problem) return OAUTH_PROBLEMS[problem] ?? '로그인하지 못했어요';
   return `${tool?.title ?? '커넥터'} 연결했어요`;
 }
@@ -37,12 +37,21 @@ export function checkable(tool: ExternalTool): boolean {
   );
 }
 
+/** OAuth 로그인의 한 줄 (MCP · API 커넥터가 같은 모양): 끝나는 때 · 갱신되는지 · 넣은 클라이언트 */
+export function loginLine(oauth: NonNullable<ExternalTool['oauth']>): string | null {
+  const parts = [
+    oauth.connected && oauth.expiresAt
+      ? `로그인 ${when(oauth.expiresAt)}까지 · ${oauth.renewable === false ? '갱신 토큰 없음, 끝나면 다시 로그인' : '자동 갱신'}`
+      : null,
+    oauth.clientId ? `클라이언트 ${oauth.clientId}` : null,
+  ].filter(Boolean);
+  return parts.length ? parts.join(' · ') : null;
+}
+
 /** 마지막 확인 · 사용 · 오류와 확인한 도구 목록 */
 export function ConnectorHealth({ tool }: { tool: ExternalTool }) {
   const seen = [
-    tool.oauth?.connected && tool.oauth.expiresAt
-      ? `로그인 ${when(tool.oauth.expiresAt)}까지 · 자동 갱신`
-      : null,
+    tool.oauth ? loginLine(tool.oauth) : null,
     tool.checkedAt ? `확인 ${when(tool.checkedAt)}` : null,
     tool.lastUsedAt ? `마지막 사용 ${when(tool.lastUsedAt)}` : null,
   ].filter(Boolean);

@@ -358,6 +358,27 @@ describe('NoticeMail · NoticeSentHandler', () => {
     assert.equal(NoticeMail.of(settings({ user: USER, siteUrl: 'https://a.example' }))?.to, USER);
   });
 
+  test('바깥 주소를 비우면 이 Moida의 웹 주소, 다른 호스트면 경고 (2026-11-29)', () => {
+    const web = 'https://blog.example';
+    assert.equal(NoticeMail.of(settings({ user: USER }), web)?.site, web);
+    assert.equal(NoticeMail.of(settings({ user: USER })), null, '둘 다 없으면 보내지 않는다');
+    assert.equal(
+      NoticeMail.siteOf(settings({ siteUrl: 'https://apps.example/' }), web),
+      'https://apps.example',
+    );
+    const origins = new (class {
+      readonly web = web;
+      readonly apps = 'https://apps.example';
+      owns(url: string) {
+        return [this.web, this.apps].includes(new URL(url).origin);
+      }
+    })();
+    assert.equal(NoticeMail.isForeign(web, origins), false);
+    assert.equal(NoticeMail.isForeign('https://apps.example', origins), false);
+    assert.equal(NoticeMail.isForeign('http://mail.example', origins), true);
+    assert.equal(NoticeMail.isForeign('', origins), false);
+  });
+
   test('링크는 이 Moida 안의 경로만, 본문은 켰을 때만', () => {
     const outside = body(mail.notice('제목', '', '//evil.example/x').render('Moida', new Date()));
     assert.match(outside, /https:\/\/moida\.example\/admin\r\n/);

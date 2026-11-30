@@ -7,6 +7,7 @@ import {
 import type { ExternalToolRow } from '../task.tables';
 import { ExternalTool } from './external-tool';
 import { ExternalToolUrl } from './external-tool-url.policy';
+import { OAuthClient } from './oauth-client.policy';
 
 // 외부 도구 입력의 모양 (2차 7단계). 뜻(주소 · 머리글 · 이름의 규칙)은 ExternalTool이 검사한다.
 
@@ -184,6 +185,10 @@ export class ProposeToolInput extends BaseRequest {
           title: f.text('title', ExternalTool.TITLE_MAX),
           url: f.text('url', ExternalToolUrl.MAX),
           header_name: f.optionalText('header_name', 40),
+          // OAuth로 로그인하는 서버 (2026-11-29): 승인 뒤 관리자가 로그인한다 (없으면 머리글 토큰 방식)
+          ...(f.optionalText('auth', 10) === ExternalTool.OAUTH
+            ? { auth: ExternalTool.OAUTH }
+            : {}),
           note: f.optionalText('note', ExternalTool.NOTE_MAX) ?? '',
         }),
     );
@@ -237,6 +242,38 @@ export class OAuthCallbackInput extends BaseRequest {
       return typeof value === 'string' && value !== '' && value.length <= max ? value : null;
     };
     return new OAuthCallbackInput(text('state', 200) ?? '', text('code', 4000), text('iss', 2000));
+  }
+}
+
+/**
+ * POST /api/external-tools/:id/oauth/client · /api/api-connectors/:id/oauth/client (2026-11-29): 관리자가 미리 등록한 클라이언트.
+ * { version, clientId: 글 | null(지움), clientSecret?: 글(바꿈) | null(지움) | 없음(그대로) }. 비밀값은 받기만 하고 돌려주지 않는다
+ */
+export class OAuthClientInput extends BaseRequest {
+  private constructor(
+    readonly id: string,
+    readonly version: number,
+    readonly clientId: string | null,
+    readonly clientSecret: string | null | undefined,
+  ) {
+    super();
+  }
+
+  static from(id: string, raw: unknown): OAuthClientInput {
+    const body = (raw ?? {}) as Record<string, unknown>;
+    return BaseRequest.read({ ...(raw as object), id }, (f) => {
+      const clientId = f.optionalText('clientId', 500);
+      const secret =
+        body.clientSecret === undefined
+          ? undefined
+          : (f.optionalText('clientSecret', 2000) ?? null);
+      return new OAuthClientInput(
+        f.uuid('id'),
+        f.version(),
+        clientId === null ? null : OAuthClient.idOf(clientId),
+        typeof secret === 'string' ? OAuthClient.secretOf(secret) : secret,
+      );
+    });
   }
 }
 

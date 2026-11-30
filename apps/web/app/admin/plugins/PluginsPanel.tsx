@@ -240,10 +240,16 @@ function SettingField({
         <input
           id={id}
           className="input"
-          type={s.type === 'secret' ? 'password' : 'text'}
+          type={s.type === 'secret' ? 'password' : s.type === 'url' ? 'url' : 'text'}
           autoComplete="off"
           value={value ?? (s.type === 'secret' ? '' : (s.value ?? ''))}
-          placeholder={s.type === 'secret' && s.isSet ? '설정됨 (바꿀 때만 입력)' : ''}
+          placeholder={
+            s.type === 'secret' && s.isSet
+              ? '설정됨 (바꿀 때만 입력)'
+              : s.type === 'url'
+                ? 'https://example.com'
+                : ''
+          }
           onChange={(e) => onChange(e.target.value)}
         />
       )}

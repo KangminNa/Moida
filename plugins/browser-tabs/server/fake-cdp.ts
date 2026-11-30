@@ -149,6 +149,17 @@ export class FakeCdp {
     if (method === 'Page.getNavigationHistory')
       return { result: { currentIndex: 1, entries: [{ id: 11 }, { id: 12 }, { id: 13 }] } };
     if (method === 'Page.navigate') return { error: { message: 'Cannot navigate to invalid URL' } };
+    // 쿠키 지우기 시험: example.com(하위 도메인에도 가는 것) · 그 하위 도메인 · 다른 사이트
+    if (method === 'Network.getAllCookies')
+      return {
+        result: {
+          cookies: [
+            { name: 'sid', domain: '.example.com', path: '/' },
+            { name: 'pref', domain: 'shop.example.com', path: '/' },
+            { name: 'other', domain: 'example.org', path: '/' },
+          ],
+        },
+      };
     return { result: {} };
   }
 

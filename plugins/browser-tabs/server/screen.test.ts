@@ -226,7 +226,9 @@ describe('화면 동작의 입력', () => {
     assert.deepEqual(stream.input({ tab: A, width: '1170' }), {
       tab: A,
       fit: { size: 1280, quality: 60 },
+      follow: false,
     });
+    assert.equal(stream.input({ follow: '1' }).follow, true, '새 탭 따라가기는 콘솔만 켠다');
     for (const width of ['-5', '1.5', 'wide'])
       assert.throws(
         () => stream.input({ width }),

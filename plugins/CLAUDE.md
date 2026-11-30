@@ -17,7 +17,7 @@ plugins/<이름>/
 
 - `name`: 폴더 이름과 같아야 한다. 소문자·숫자·하이픈
 - `version`: 1.2.3, `moida`: 지원하는 플러그인 API 범위 (지금은 `">=0.1"`)
-- `settings`: 설정 항목. `label`, `type`(`text`(한 줄)·`textarea`(여러 줄, 2026-11-29)·`secret`·`select`·`boolean`), `required`, `help`, `default`, `options`(select), `public`.
+- `settings`: 설정 항목. `label`, `type`(`text`(한 줄)·`textarea`(여러 줄, 2026-11-29)·`secret`·`select`·`boolean`·`url`(`https://호스트[:포트]`만, 경로 · 쿼리 · 사용자 정보 없이, 개발용 `http://localhost` · `127.0.0.1`만 예외, 2026-11-29)), `required`, `help`, `default`, `options`(select), `public`.
   설치 마법사·관리 화면의 칸이 이것으로 만들어진다. 값은 DB(`platform.plugin_settings`)에 저장되고, `secret`은 서버 키로 암호화된다.
   `public: true`인 값만 웹으로 내려간다 (비밀값은 공개할 수 없다)
 - `guide`: 쉬운 말 안내 (2026-11-26). `does`(하는 일) · `setup`(설정 순서), 한 줄 300자 · 12줄까지. 콘솔의 플러그인 카드에 보이고, 켜면 허락하는 기술 목록(`uses`)은 "자세히"로 접힌다. 새 플러그인은 꼭 적는다
@@ -38,6 +38,7 @@ echo -n "<토큰>" | pnpm plugin set sync-github token   비밀값은 표준 입
 pnpm plugin sync-github check                 관리 동작
 ```
 
+- 플러그인 코드는 환경 변수를 직접 읽지 않는다. 이 Moida의 웹 주소 · 공통 앱 도메인은 `moida.site()`(`SiteOrigins { web, apps, owns(주소) }`, 플러그인 API 0.20)로 묻는다 (`email`: 바깥 주소를 비우면 웹 주소, 다른 호스트면 경고)
 - `.env`에는 플러그인 설정을 두지 않는다. 서버 키(`MOIDA_SECRET_KEY`, `pnpm secret:new`)만 둔다.
 - 켜진 플러그인의 비밀이 아닌 설정은 대화에서도 바꾼다 (2026-11-15 D, `propose_setting { setting: plugin, target_name }` → 승인 → `PluginEdit`). 비밀 칸과 켜고 끄기는 화면 · 명령줄에서만. 승인 화면에서 플러그인 설정의 줄은 모두 굵게 보인다 (바깥으로 보내는 곳이 많다)
 - 켜고 끄거나 설정을 바꾸면 재시작 없이 반영된다 (`platform.plugin.changed` 이벤트 → 일꾼이 다시 등록, 서버는 매번 DB에서 읽음).

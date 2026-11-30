@@ -1,48 +1,53 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
+import { useRouter } from 'next/navigation';
+import { useEffect, useState } from 'react';
 import { api } from '../../_lib/client-api';
 import { ago } from '../../_lib/time-ago';
 import { useAction } from '../../_lib/use-action';
-import { useLiveValue } from '../../_lib/use-live';
 import { useApiConnectors } from '../../_task/live';
-import type { ApiCallLine, ApiCallList, ApiConnector } from '../../_task/types';
+import type { ApiCallLine, ApiConnector, ExternalToolOAuthStart } from '../../_task/types';
 import { ApiKeysForm } from './ApiKeysForm';
+import { CALL_STATE, RecentCalls } from './ApiRecentCalls';
 import { type ApiTryBody, ApiTryForm } from './ApiTryForm';
+import { loginLine, oauthReturn } from './ConnectorHealth';
+import { type OAuthClientBody, OAuthClientForm } from './OAuthClientForm';
 
 const CONFLICT = '이미 바뀐 커넥터예요. 최신 내용을 다시 읽었어요';
+/** 줄 안에 펼친 것 */
+type Opened = 'keys' | 'try' | 'calls' | 'client';
 const EFFECT: Readonly<Record<string, string>> = {
   read: '조회',
   spend: '돈이 듦',
   write: '바깥에 남김',
-};
-const CALL_STATE: Readonly<Record<string, string>> = {
-  held: '승인 기다림',
-  running: '부르는 중',
-  polling: '기다리는 중',
-  fetching: '파일 받는 중',
-  done: '끝남',
-  failed: '실패',
-  refused: '승인 안 됨',
 };
 
 /** 목록의 상태 칩 */
 function stateOf(c: ApiConnector): string {
   if (c.status === 'proposed') return '승인 기다림';
   if (c.status === 'off') return '꺼짐';
+  if (c.oauth?.needsLogin) return '로그인 필요';
   return c.keys.some((k) => !k.set) ? '키 필요' : '켜짐';
 }
 
 // API 커넥터 (2026-11-24 도구를 찾아 붙이기): 원격 MCP가 없는 서비스의 REST API를 일꾼이 쓴 정의서로 붙인 것.
 // 만들기 단추는 없다: 대화에서 "○○ 붙여줘"라고 하면 일꾼이 찾아 제안하고(propose_api) 승인 카드로 켠다.
-// 여기서는 키 넣기 · 하루 한도 · 켜기 · 끄기 · 시험 · 최근 부르기 · 지우기
-export function ApiConnectorPanel() {
+// 여기서는 키 넣기 · 하루 한도 · 켜기 · 끄기 · 시험 · 최근 부르기 · 지우기.
+// OAuth로만 열리는 API(2026-11-29): 로그인 · 클라이언트(자동 등록이 없는 로그인 서버) · 로그인 상태. 인증은 MCP 커넥터와 같은 길이다
+export function ApiConnectorPanel({ connected }: { connected: string | null }) {
+  const router = useRouter();
   const connectors = useApiConnectors();
+  const client = useAction();
+  /** 로그인에서 돌아온 커넥터: 주소에서 지운 뒤에도 남게 처음 값만 쥔다 */
+  const [returned] = useState(connected);
+  useEffect(() => {
+    if (connected) router.replace('/admin/external-tools', { scroll: false });
+  }, [connected, router]);
   const action = useAction();
   const keys = useAction();
   const tried = useAction();
-  const [open, setOpen] = useState<{ id: string; what: 'keys' | 'try' | 'calls' } | null>(null);
+  const [open, setOpen] = useState<{ id: string; what: Opened } | null>(null);
   const list = connectors.data?.connectors ?? null;
   const reload = connectors.reload;
 
@@ -110,7 +115,31 @@ export function ApiConnectorPanel() {
     return reply?.ok === true;
   };
 
-  const show = (c: ApiConnector, what: 'keys' | 'try' | 'calls') =>
+  /** OAuth 로그인: 서버가 로그인 서버를 찾아 준 주소로 같은 탭에서 간다 */
+  const login = async (c: ApiConnector) => {
+    const reply = await action.run(
+      c.id,
+      () =>
+        api<ExternalToolOAuthStart>('POST', `/api/api-connectors/${c.id}/oauth/start`, {
+          version: c.version,
+        }),
+      { reload, conflict: CONFLICT },
+    );
+    if (reply?.ok) window.location.assign(reply.data.url);
+  };
+
+  const saveClient = async (c: ApiConnector, body: OAuthClientBody) => {
+    const reply = await client.run(
+      c.id,
+      () =>
+        api('POST', `/api/api-connectors/${c.id}/oauth/client`, { ...body, version: c.version }),
+      { done: `${c.title} 클라이언트 저장`, reload, conflict: CONFLICT },
+    );
+    if (reply?.ok) setOpen(null);
+    return reply?.ok === true;
+  };
+
+  const show = (c: ApiConnector, what: Opened) =>
     setOpen(open?.id === c.id && open.what === what ? null : { id: c.id, what });
 
   return (
@@ -124,6 +153,14 @@ export function ApiConnectorPanel() {
           </p>
         </div>
       </header>
+      {returned && (
+        <p className="note" role="status">
+          {oauthReturn(
+            null,
+            list?.find((c) => c.id === returned),
+          )}
+        </p>
+      )}
       {(action.problem ?? connectors.error) && (
         <p className="error">{action.problem ?? connectors.error}</p>
       )}
@@ -154,6 +191,8 @@ export function ApiConnectorPanel() {
                 {c.pending && (
                   <small>승인 기다리는 새 버전: 동작 {c.pending.operations.length}개</small>
                 )}
+                {c.oauth && loginLine(c.oauth) && <small>{loginLine(c.oauth)}</small>}
+                {c.oauth?.error && <small className="error">로그인 실패: {c.oauth.error}</small>}
                 {c.lastError && <small className="error">마지막 실패: {c.lastError}</small>}
                 {c.note && <small className="clamp">제안한 까닭: {c.note}</small>}
                 {c.status === 'proposed' && (
@@ -181,9 +220,35 @@ export function ApiConnectorPanel() {
                   />
                 )}
                 {open?.id === c.id && open.what === 'calls' && <RecentCalls connector={c} />}
+                {open?.id === c.id && open.what === 'client' && c.oauth && (
+                  <OAuthClientForm
+                    clientId={c.oauth.clientId}
+                    secretSet={c.oauth.clientSecretSet}
+                    redirectUri={connectors.data?.redirectUri ?? null}
+                    busy={client.busy !== null}
+                    problem={client.problem}
+                    onSubmit={(body) => saveClient(c, body)}
+                    onEdit={client.clear}
+                  />
+                )}
               </div>
               {c.status !== 'proposed' && (
                 <div className="row">
+                  {c.oauth && (
+                    <button
+                      type="button"
+                      className={c.oauth.needsLogin ? 'cta small' : 'ghost'}
+                      disabled={action.busy === c.id}
+                      onClick={() => void login(c)}
+                    >
+                      {c.oauth.needsLogin ? '로그인' : '다시 로그인'}
+                    </button>
+                  )}
+                  {c.oauth && (
+                    <button type="button" className="ghost" onClick={() => show(c, 'client')}>
+                      클라이언트
+                    </button>
+                  )}
                   {c.keys.length > 0 && (
                     <button
                       type="button"
@@ -236,38 +301,4 @@ export function ApiConnectorPanel() {
       )}
     </>
   );
-}
-
-/** 커넥터의 최근 부르기 20개 (일꾼의 부르기 · 관리자의 시험) */
-function RecentCalls({ connector }: { connector: ApiConnector }) {
-  const calls = useLiveValue(
-    `api-calls-${connector.id}`,
-    () => api<ApiCallList>('GET', `/api/api-connectors/${connector.id}/calls`),
-    ['task.api_call.*', 'task.approval.*'],
-  );
-  if (calls.error) return <p className="error">{calls.error}</p>;
-  const list = calls.data?.calls ?? null;
-  if (list === null) return <p className="label-mono loading">불러오는 중…</p>;
-  if (list.length === 0) return <p className="rows-empty">부른 적 없음</p>;
-  return (
-    <ul className="list" aria-label={`${connector.title} 최근 부르기`}>
-      {list.map((r) => (
-        <li key={r.id} className="list-cell">
-          <small>
-            {ago(r.createdAt)} · {r.operation} · {CALL_STATE[r.status] ?? r.status}
-            {r.tried ? ' · 관리자 시험' : ''}
-            {r.outputIds.length > 0 ? ` · 파일 ${r.outputIds.length}개 (결과물)` : ''}
-          </small>
-          {r.error && <p className="error">{r.error}</p>}
-          {r.answer !== null && <code className="mono clamp">{oneLine(r.answer)}</code>}
-        </li>
-      ))}
-    </ul>
-  );
-}
-
-/** 답을 한 줄로 (200자) */
-function oneLine(answer: unknown): string {
-  const text = JSON.stringify(answer);
-  return text.length > 200 ? `${text.slice(0, 200)}…` : text;
 }
