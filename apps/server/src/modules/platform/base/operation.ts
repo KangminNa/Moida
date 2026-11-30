@@ -82,6 +82,9 @@ type ChatPort = (
   text: string,
 ) => Promise<ChatSent>;
 
+/** 닫힌 대상의 결재 거두기 (플러그인 API 0.21): 부르는 쪽의 연결(트랜잭션)에 묶인 PluginApprovals.withdraw */
+type ApprovalPort = (spaceId: string, targetKind: string, targetId: string) => Promise<number>;
+
 /**
  * 동작이 일하는 자리: 자기 스키마의 표만 조건 규칙으로 읽고 쓰고, 이벤트를 남긴다.
  * 그 기능만의 쿼리(표 잇기 · 모으기)는 work.sql로 쓴다 (자기 스키마만: pnpm check가 본다).
@@ -116,8 +119,19 @@ export class Work extends TableWriter {
      * (코어의 HostGate가 Host · x-moida-app으로 정한다, 공개 앱만). 기본 도메인 · MCP · 이벤트로 돈 일은 null
      */
     readonly appId: string | null = null,
+    /** 닫힌 대상의 결재 거두기 (플러그인 API 0.21). 쓰기 동작에서만 (읽기 · 테스트는 null) */
+    private readonly approvals: ApprovalPort | null = null,
   ) {
     super();
+  }
+
+  /**
+   * 패키지가 스스로 닫은 대상(붙잡은 클릭 · 파일 칸 …)을 가리키는 기다리는 결재를 취소한다 (플러그인 API 0.21, 2026-11-30):
+   * 이 일과 같은 트랜잭션에서. 거둔 수를 돌려준다 (없으면 0, 두 번 불러도 같다). 취소뿐이라 무엇도 승인 · 실행하지 않는다
+   */
+  withdrawApprovals(spaceId: string, targetKind: string, targetId: string): Promise<number> {
+    if (!this.approvals) throw new Error('결재 거두기는 쓰기 동작에서만 불러요');
+    return this.approvals(spaceId, targetKind, targetId);
   }
 
   /**

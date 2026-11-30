@@ -1,0 +1,23 @@
+import type { Sql } from '../../platform';
+import { ApprovalRepository } from './approval.repository';
+
+/**
+ * 닫힌 대상의 기다리는 결재를 거둔다 (플러그인 API 0.21, 2026-11-30, ChatTalk과 같은 방식: 부르는 쪽의 트랜잭션에서).
+ * 기능 패키지가 스스로 닫은 대상(붙잡은 클릭 · 파일 칸 …)을 가리키는 결재가 승인 카드에 남아, 나중에 승인하면
+ * "승인한 클릭이 아니에요"가 뜨던 것. 취소뿐이다: 작업은 건드리지 않고(이미 끝났거나 다시 붙잡은 일), 무엇도 실행하지 않는다.
+ * 취소는 task.approval.cancelled를 남긴다 (알림 읽음 · 카드 다시 보기는 늘 하던 길로)
+ */
+export class ApprovalWithdraw {
+  constructor(private readonly tx: Sql) {}
+
+  /** 공간에서 그 대상을 가리키는 기다리는 결재를 모두 취소한다. 거둔 수 (없으면 0, 두 번 불러도 같다) */
+  async target(spaceId: string, targetKind: string, targetId: string): Promise<number> {
+    const approvals = new ApprovalRepository(this.tx);
+    const pending = await approvals.lockPendingOn(spaceId, targetKind, targetId);
+    for (const approval of pending) {
+      approval.cancel();
+      await approvals.save(approval);
+    }
+    return pending.length;
+  }
+}

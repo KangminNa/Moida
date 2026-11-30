@@ -19,6 +19,10 @@ const REGISTRIES = {
     settled: ['asks', 'run-records'],
   },
   PluginChats: { register: ['provides', 'plugin-chats'], send: ['asks', 'plugin-chats'] },
+  PluginApprovals: {
+    register: ['provides', 'plugin-approvals'],
+    withdraw: ['asks', 'plugin-approvals'],
+  },
   SettingKinds: {
     register: ['provides', 'settings'],
     of: ['asks', 'settings'],

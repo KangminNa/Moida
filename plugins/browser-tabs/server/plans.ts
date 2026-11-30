@@ -7,7 +7,7 @@ import {
   type Work,
 } from '../../../apps/server/src/plugin-api';
 import type { Decision } from './approvals';
-import { clickDone, pageUrlOf, planContinues, siteOfJob } from './job';
+import { clickDone, PLAN_TARGET, pageUrlOf, planContinues, siteOfJob } from './job';
 import { OriginRule } from './origin-rule';
 import { PlanHeldView } from './plan-views';
 import { clickPlans, clicks } from './schema';
@@ -143,6 +143,9 @@ async function movePlan(
     { status, ...decided, version: row.version + 1 },
     { id: row.id, version: row.version },
   );
+  // 결재가 정하지 않고 닫힌 계획(작업이 끝남 · 다시 세움)의 기다리는 결재도 거둔다 (플러그인 API 0.21)
+  if (n > 0 && status === 'dropped' && row.status === 'held' && !approvalId)
+    await work.withdrawApprovals(row.space_id, PLAN_TARGET, row.id);
   return n > 0;
 }
 

@@ -39,6 +39,7 @@ pnpm plugin sync-github check                 관리 동작
 ```
 
 - 플러그인 코드는 환경 변수를 직접 읽지 않는다. 이 Moida의 웹 주소 · 공통 앱 도메인은 `moida.site()`(`SiteOrigins { web, apps, owns(주소) }`, 플러그인 API 0.20)로 묻는다 (`email`: 바깥 주소를 비우면 웹 주소, 다른 호스트면 경고)
+- 플러그인이 스스로 닫은 대상(붙잡은 클릭 · 누르기 계획 · 파일 칸 …)을 가리키는 기다리는 결재는 같은 쓰기 동작에서 `work.withdrawApprovals(공간, 대상 종류, 대상 id)`로 거둔다 (플러그인 API 0.21, 2026-11-30: 남은 카드를 승인하면 "승인한 클릭이 아니에요"가 뜨던 것). 취소뿐이라 `uses` 항목이 없고, 거둔 수를 돌려주며 두 번 불러도 같다. 결재를 가진 task가 platform `PluginApprovals`에 등록한다
 - `.env`에는 플러그인 설정을 두지 않는다. 서버 키(`MOIDA_SECRET_KEY`, `pnpm secret:new`)만 둔다.
 - 켜진 플러그인의 비밀이 아닌 설정은 대화에서도 바꾼다 (2026-11-15 D, `propose_setting { setting: plugin, target_name }` → 승인 → `PluginEdit`). 비밀 칸과 켜고 끄기는 화면 · 명령줄에서만. 승인 화면에서 플러그인 설정의 줄은 모두 굵게 보인다 (바깥으로 보내는 곳이 많다)
 - 켜고 끄거나 설정을 바꾸면 재시작 없이 반영된다 (`platform.plugin.changed` 이벤트 → 일꾼이 다시 등록, 서버는 매번 DB에서 읽음).

@@ -101,6 +101,7 @@ export { PackageService } from './plugin/package.service';
 export { PackageTool } from './plugin/package.tool';
 export { PluginService } from './plugin/plugin.service';
 export type { PluginAppSetting } from './plugin/plugin-app';
+export { PluginApprovals } from './plugin/plugin-approvals';
 export { ChatSent, PluginChats } from './plugin/plugin-chats';
 export type { PluginContext, SiteOrigins } from './plugin/plugin-context';
 export { LoginMethod } from './plugin/plugin-context';

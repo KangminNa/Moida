@@ -8,6 +8,7 @@ import { Operation, Work } from '../base/operation';
 import { Outbox } from '../base/outbox';
 import { Lookups } from '../directory/lookups';
 import { Leases } from './leases';
+import { PluginApprovals } from './plugin-approvals';
 import { PluginChats } from './plugin-chats';
 import type { PackageOperation } from './plugin-context';
 import { PluginRegistry } from './plugin-registry';
@@ -36,6 +37,7 @@ export class PackageService extends BaseService {
     private readonly leases: Leases,
     private readonly chats: PluginChats,
     private readonly lookups: Lookups,
+    private readonly approvals: PluginApprovals = new PluginApprovals(),
   ) {
     super(db);
     registry.useOwnRunner((found, input) => this.run(new SystemActor(), found, input));
@@ -114,7 +116,20 @@ export class PackageService extends BaseService {
         ? (spaceId: string, chatId: string | null, requestId: string, text: string) =>
             this.chats.send(tx, spaceId, chatId, requestId, text)
         : null;
-      const work = new Work(tx, manifest.schema, emits, leased, chat, place, lookup, appId);
+      // 닫힌 대상의 결재 거두기 (0.21): 쓰기 동작이면 모두, 같은 트랜잭션에서 (취소뿐이라 허락을 따로 받지 않는다)
+      const withdraw = (spaceId: string, kind: string, id: string) =>
+        this.approvals.withdraw(tx, spaceId, kind, id);
+      const work = new Work(
+        tx,
+        manifest.schema,
+        emits,
+        leased,
+        chat,
+        place,
+        lookup,
+        appId,
+        withdraw,
+      );
       const answer = await operation.run(work, actor, input);
       await new Outbox(tx).publish(work.events);
       return answer;
