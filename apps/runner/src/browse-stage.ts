@@ -3,11 +3,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BrowseJob } from './browse-job';
 import { type AskedApproval, BrowseLogin } from './browse-login';
+import type { BrowserHost } from './browser-host';
 import { BrowsePlan } from './browser-mcp';
 import { BrowserPages, type BrowserTab } from './browser-page';
 import type { BrowserSlot } from './browser-slot';
 import { BrowserStop, BrowserStopProblem } from './browser-stop';
 import { BrowserUnavailable } from './browser-tabs';
+import { CdpGate } from './cdp-gate';
 import { ExploreProxy } from './explore-proxy';
 import { IntegrationExec } from './integration-exec';
 import type { Job } from './job';
@@ -62,6 +64,8 @@ export class BrowseStage implements SandboxStage {
   private before: ReadonlySet<string> | null = null;
   /** 승인을 기다리느라 남길 탭 (붙잡은 클릭 · 누르기 계획 · 로그인) */
   private keepTab: string | null = null;
+  /** 이 일 전용 CDP 관문 (2026-11-30): Playwright MCP가 이 일의 탭만 보고 붙는다 */
+  private gate: CdpGate | null = null;
   /** 요청 기록 (B2): 사이트 일 동안 그 사이트로 가는 API 요청의 모양 */
   private tap: NetworkTap | null = null;
   /** 이 일에서 허용 출처 밖이라 막힌 출처와 횟수 (요청 기록을 뗄 때 남긴다, stop origins가 본다) */
@@ -83,6 +87,8 @@ export class BrowseStage implements SandboxStage {
     private readonly pages: BrowserPages,
     /** 사이트 일이 연 탭을 끝날 때 닫는다 (2026-11-30) */
     private readonly jobTabs: JobTabs | null = null,
+    /** 러너의 믿는 브라우저 연결: 일의 첫 탭을 열고 관문을 그 위에 둔다 (2026-11-30) */
+    private readonly host: BrowserHost | null = null,
   ) {
     this.login = new BrowseLogin(server, pages, job.taskId);
   }
@@ -128,6 +134,7 @@ export class BrowseStage implements SandboxStage {
       const tabs = await this.pages.tabs(signal);
       this.before = new Set(tabs.map((t) => t.id));
       if (!this.plan.loginNeeded) {
+        this.gate = await CdpGate.forJob(this.host);
         this.tap = new NetworkTap(this.pages, site.origins);
         this.tap.start();
         if (this.plan.clickPlan) {
@@ -171,7 +178,12 @@ export class BrowseStage implements SandboxStage {
       plan: plan.clickPlan?.summary ?? null,
       left: plan.clickPlan?.left ?? null,
     });
-    const browse = new BrowsePlan(site?.origins ?? [], join(dir, 'steps'), this.proxy?.url ?? null);
+    const browse = new BrowsePlan(
+      site?.origins ?? [],
+      join(dir, 'steps'),
+      this.proxy?.url ?? null,
+      this.gate?.url ?? null,
+    );
     const build = plan.build ? `\n\n${SiteBuild.part(prompts, plan.build)}` : '';
     return this.job.withBrowse(browse, part + build);
   }
@@ -294,24 +306,21 @@ export class BrowseStage implements SandboxStage {
     this.presses = null;
     this.tap?.stop();
     this.tap = null;
-    await this.closeTabs();
+    await this.gate?.close();
+    this.gate = null;
+    // 이 일이 연 탭을 닫는다 (성공 · 실패 · 시간 초과 · 취소 모두, 자리를 놓기 전에). 승인을 기다리는 탭 하나만 남긴다.
+    // 사이트 일만: 둘러보기의 탭은 Playwright MCP가 끝나면 빈 컨텍스트째 사라진다. 닫지 못해도 일은 그대로
+    const { jobTabs, before } = this;
+    if (jobTabs && before !== null && this.free !== null) {
+      this.before = null;
+      const keep = this.approval !== null ? this.keepTab : null;
+      await jobTabs.settle(this.job.taskId, before, keep).catch(() => 0);
+    }
     this.free?.();
     this.free = null;
     await this.proxy?.close();
     this.proxy = null;
     if (this.dir) await rm(this.dir, { recursive: true, force: true });
-  }
-
-  /**
-   * 이 일이 연 탭을 닫는다 (성공 · 실패 · 시간 초과 · 취소 모두, 자리를 놓기 전에). 승인을 기다리는 탭 하나만 남긴다.
-   * 사이트 일만: 둘러보기의 탭은 Playwright MCP가 끝나면 빈 컨텍스트째 사라진다. 닫지 못해도 일은 그대로
-   */
-  private async closeTabs(): Promise<void> {
-    const { jobTabs, before } = this;
-    if (!jobTabs || before === null || this.free === null) return;
-    this.before = null;
-    const keep = this.approval !== null ? this.keepTab : null;
-    await jobTabs.settle(this.job.taskId, before, keep).catch(() => 0);
   }
 
   /** 로그인 화면을 남기고 로그인 결재를 준비한다 (BrowseLogin). 남기지 못하면 실패로 끝낼 그 끝 */
@@ -324,22 +333,12 @@ export class BrowseStage implements SandboxStage {
     reason: string | null = null,
     form: LoginFormRef | null = null,
   ): Promise<RunEnding | null> {
-    try {
-      const asked = await this.login.need(url, tab, signal, reason, form);
-      this.approval = asked.approval;
-      const what = reason ? `확인이 필요해요(${reason})` : '로그인이 필요해요';
-      const card = asked.card
-        ? ' · 카드에 로그인 칸을 띄웠어요'
-        : asked.problem
-          ? ` · 로그인 칸은 쓰지 않아요 (${asked.problem})`
-          : '';
-      note(new RunEvent(RunEvent.WRITE, `${what}: ${asked.siteName}${card}`, 0));
-      return null;
-    } catch (error) {
-      if (!(error instanceof ToolRefused || error instanceof ServerUnreachable)) throw error;
-      const message = `로그인 필요를 남기지 못했어요: ${error.message}`;
-      return RunEnding.submit(message, RunResult.failed(message, redactor));
-    }
+    const asked = await this.login.announce(url, tab, signal, reason, form);
+    if ('error' in asked)
+      return RunEnding.submit(asked.error, RunResult.failed(asked.error, redactor));
+    this.approval = asked.approval;
+    note(new RunEvent(RunEvent.WRITE, asked.line, 0));
+    return null;
   }
 
   /** 멈춘 주소의 탭. AI가 새로 연 탭을 먼저, 없으면 같은 주소의 탭, 그래도 없고 새 탭이 하나뿐이면 그 탭 */

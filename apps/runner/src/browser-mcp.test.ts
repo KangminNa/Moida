@@ -9,9 +9,11 @@ import { createInterface } from 'node:readline';
 import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
 import { pause } from './backoff';
 import { BrowseJob } from './browse-job';
+import { BrowserHost } from './browser-host';
 import { BrowsePlan, BrowserMcp } from './browser-mcp';
 import { BrowserPages } from './browser-page';
 import { DevToolsSession } from './browser-tabs';
+import { CdpGate } from './cdp-gate';
 import { ClaudeCli } from './claude-cli';
 import { ClaudeStream } from './claude-stream';
 import { CodexCli } from './codex-cli';
@@ -363,6 +365,38 @@ describe('브라우저 작업 (실제 Chromium + Playwright MCP)', { skip: TestC
       assert.equal((read.result as { value?: string }).value, '채운 값', '채운 값도 그대로');
     } finally {
       if (!closed) mcp.close();
+    }
+  });
+
+  test('사이트 일을 관문으로: Playwright MCP가 이 일의 탭만 보고, 탭 열기 · 이동 · 허용 출처는 그대로', async () => {
+    const host = new BrowserHost(chromium.endpoint);
+    const other = await host.openTab(`${allowedUrl}/someone-else`);
+    const gate = await CdpGate.open(host, [await host.openTab('about:blank')]);
+    const job = siteJob([allowedUrl], join(work, 'steps'));
+    const plan = job.browse as BrowsePlan;
+    const browser = BrowserMcp.for(
+      job.withBrowse(new BrowsePlan(plan.origins, plan.outputDir, null, gate.url), '# 사이트'),
+      chromium.endpoint,
+    );
+    assert.ok(browser);
+    assert.equal(browser.endpoint, gate.url, '서버 브라우저 대신 관문으로 붙는다');
+    const mcp = await start(browser);
+    try {
+      const listed = await mcp.tool('browser_tabs', { action: 'list' });
+      assert.doesNotMatch(listed, /someone-else/, '다른 탭은 보이지 않는다');
+      const opened = await mcp.tool('browser_navigate', { url: `${allowedUrl}/gated` });
+      assert.match(opened, /Page Title: 허용/);
+      await mcp.tool('browser_tabs', { action: 'new' });
+      const second = await mcp.tool('browser_navigate', { url: `${allowedUrl}/second` });
+      assert.match(second, /Page Title: 허용/);
+      const blocked = await mcp.tool('browser_navigate', { url: `${otherUrl}/` });
+      assert.match(blocked, /ERR_BLOCKED_BY_CLIENT/);
+      assert.equal(gate.tabs().length, 2, '이 일의 탭과 이 일이 연 탭');
+    } finally {
+      mcp.close();
+      await gate.close();
+      await host.closeTab(other);
+      host.close();
     }
   });
 

@@ -1,4 +1,5 @@
-import { BrowserUnavailable, DevToolsSession } from './browser-tabs';
+import type { BrowserHost } from './browser-host';
+import { BrowserUnavailable } from './browser-tabs';
 
 /** 남겨 둔 탭 하나: 어느 작업이 언제 남겼는가 */
 class KeptTab {
@@ -19,50 +20,27 @@ class KeptTab {
 export class JobTabs {
   /** 남긴 탭을 기다리는 가장 긴 시간 (넘으면 닫는다. 그 뒤 승인된 클릭은 탭이 없어 누르지 않는다) */
   static readonly KEEP_MS = 24 * 60 * 60 * 1000;
-  /** 일이 끝날 때 탭을 닫는 데 쓰는 시간 */
-  static readonly CLOSE_MS = 10_000;
   private readonly kept = new Map<string, KeptTab>();
 
   constructor(
-    /** CDP 주소 (예: http://127.0.0.1:9222) */
-    private readonly endpoint: string,
+    /** 러너의 믿는 브라우저 연결 (2026-11-30: 일마다 브라우저 단위 연결을 새로 열지 않는다) */
+    private readonly host: BrowserHost,
     private readonly now: () => number = Date.now,
   ) {}
 
   /** 로그인된 프로필(기본 컨텍스트)의 페이지 id */
-  async pages(signal: AbortSignal): Promise<Set<string>> {
-    const session = await DevToolsSession.open(await this.browserSocket(signal), signal);
-    try {
-      const { targetInfos } = (await session.send('Target.getTargets', {})) as {
-        targetInfos?: { targetId?: string; type?: string; browserContextId?: string }[];
-      };
-      const { browserContextIds } = (await session.send('Target.getBrowserContexts', {})) as {
-        browserContextIds?: string[];
-      };
-      const others = new Set(browserContextIds ?? []);
-      return new Set(
-        (targetInfos ?? [])
-          .filter((t) => t.type === 'page' && t.targetId && !others.has(t.browserContextId ?? ''))
-          .map((t) => String(t.targetId)),
-      );
-    } finally {
-      session.close();
-    }
+  pages(): Promise<Set<string>> {
+    return this.host.pages();
   }
 
   /**
    * 일이 끝났다: 그 일이 연 탭(before에 없던 기본 컨텍스트 페이지)과 같은 작업이 앞서 남긴 탭, 오래 남은 탭을 닫는다.
    * keep(승인을 기다리는 탭)은 남기고 적어 둔다. 닫은 수를 돌려준다. 브라우저에 닿지 못하면 아무것도 닫지 않는다
    */
-  async settle(
-    taskId: string,
-    before: ReadonlySet<string>,
-    keep: string | null,
-    signal: AbortSignal = AbortSignal.timeout(JobTabs.CLOSE_MS),
-  ): Promise<number> {
+  async settle(taskId: string, before: ReadonlySet<string>, keep: string | null): Promise<number> {
     let open: Set<string>;
     try {
-      open = await this.pages(signal);
+      open = await this.pages();
     } catch (error) {
       if (error instanceof BrowserUnavailable) return 0;
       throw error;
@@ -79,14 +57,14 @@ export class JobTabs {
       this.kept.set(keep, new KeptTab(taskId, this.now()));
     }
     let closed = 0;
-    for (const id of close) if (await this.close(id, signal)) closed++;
+    for (const id of close) if (await this.close(id)) closed++;
     return closed;
   }
 
   /** 승인된 클릭이 끝났다: 결과 화면까지 끝났으면 닫고, 사람이 이어서 할 탭이면 목록에서만 뺀다 */
-  async clicked(tabId: string, close: boolean, signal: AbortSignal): Promise<void> {
+  async clicked(tabId: string, close: boolean): Promise<void> {
     this.kept.delete(tabId);
-    if (close) await this.close(tabId, signal);
+    if (close) await this.close(tabId);
   }
 
   /** 남겨 둔 탭 (시험 · 상태 확인용) */
@@ -94,29 +72,11 @@ export class JobTabs {
     return [...this.kept.keys()];
   }
 
-  private async close(id: string, signal: AbortSignal): Promise<boolean> {
+  private async close(id: string): Promise<boolean> {
     try {
-      const res = await fetch(`${this.endpoint}/json/close/${encodeURIComponent(id)}`, { signal });
-      await res.body?.cancel();
-      return res.ok;
+      return await this.host.closeTab(id);
     } catch {
       return false;
     }
-  }
-
-  /** 브라우저 단위 CDP 주소 (빈 방 BlankRoom과 같이 브라우저가 알려 준 주소 그대로) */
-  private async browserSocket(signal: AbortSignal): Promise<string> {
-    let res: Response;
-    try {
-      res = await fetch(`${this.endpoint}/json/version`, { signal });
-    } catch (error) {
-      throw new BrowserUnavailable(
-        `브라우저(${this.endpoint})에 닿지 못했어요: ${(error as Error).message}`,
-      );
-    }
-    const info = (await res.json().catch(() => ({}))) as { webSocketDebuggerUrl?: string };
-    if (!res.ok || !info.webSocketDebuggerUrl)
-      throw new BrowserUnavailable('브라우저의 답에 연결 주소가 없어요');
-    return info.webSocketDebuggerUrl;
   }
 }

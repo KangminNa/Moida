@@ -2332,12 +2332,11 @@ describe('브라우저 작업', { skip: TestChromium.skip }, () => {
       const seen = await spy.seen();
       const playwright = (seen.mcpServers as Json).playwright as Json;
       const args = (playwright.args as string[]).slice(1);
-      assert.deepEqual(args.slice(0, 4), [
-        '--cdp-endpoint',
-        chromium.endpoint,
-        '--allowed-origins',
-        `http://127.0.0.1:${port}`,
-      ]);
+      // 사이트 일은 서버 브라우저 대신 그 일 전용 CDP 관문으로 붙는다 (2026-11-30, CdpGate)
+      assert.equal(args[0], '--cdp-endpoint');
+      assert.match(String(args[1]), /^http:\/\/127\.0\.0\.1:\d+$/);
+      assert.notEqual(args[1], chromium.endpoint);
+      assert.deepEqual(args.slice(2, 4), ['--allowed-origins', `http://127.0.0.1:${port}`]);
       assert.equal(args[4], '--output-dir');
       assert.ok((seen.argv as string[]).includes('mcp__playwright__*'), '그 도구를 묻지 않고 허락');
       assert.match(String(seen.prompt), /# 사이트: 시험 블로그[\s\S]*browser-stop\.json/);

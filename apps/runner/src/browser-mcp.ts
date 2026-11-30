@@ -15,6 +15,11 @@ export class BrowsePlan {
     readonly outputDir: string,
     /** 둘러보기의 프록시 주소 (ExploreProxy). 사이트 일이면 null */
     readonly proxy: string | null,
+    /**
+     * 사이트 일의 CDP 관문 주소 (CdpGate, 2026-11-30): Playwright MCP가 서버 브라우저 대신 여기로 붙어 이 일의 탭만 본다.
+     * 둘러보기 · 관문을 못 연 일이면 null (서버 브라우저에 바로)
+     */
+    readonly gate: string | null = null,
   ) {}
 
   get explore(): boolean {
@@ -23,7 +28,8 @@ export class BrowsePlan {
 }
 
 // 브라우저 작업(browse)에 붙이는 Playwright MCP (@playwright/mcp, 버전 고정). AI CLI가 서버 브라우저를 움직이는 길이다.
-// 서버 브라우저에 CDP로 붙는다 (--cdp-endpoint). 두 가지로 띄운다 (2차 3단계, 2026-11-14):
+// 서버 브라우저에 CDP로 붙는다 (--cdp-endpoint). 사이트 일은 그 일의 관문(CdpGate)으로 붙어 그 일의 탭만 본다 (2026-11-30).
+// 두 가지로 띄운다 (2차 3단계, 2026-11-14):
 //   사이트 일: 로그인된 프로필을 그대로 쓰고 사이트의 허용 출처만 요청한다 (--allowed-origins, 가드레일).
 //     MCP가 끝나도 AI가 채운 탭은 남는다 (시험으로 확인): 러너가 그 탭의 마지막 버튼을 붙잡아 결재 뒤에 누른다
 //   둘러보기: 일마다 새 빈 컨텍스트(--isolated: 로그인 쿠키가 없고 MCP가 끝나면 사라진다)를 러너의 프록시로만 내보낸다
@@ -43,7 +49,7 @@ export class BrowserMcp {
   static readonly PROBE_MS = 3_000;
 
   private constructor(
-    /** 서버 브라우저의 CDP 주소 (MOIDA_BROWSER_URL) */
+    /** 붙을 CDP 주소: 사이트 일은 그 일의 관문, 둘러보기는 서버 브라우저 (MOIDA_BROWSER_URL) */
     readonly endpoint: string,
     readonly plan: BrowsePlan,
   ) {}
@@ -53,7 +59,7 @@ export class BrowserMcp {
     const plan = job.browse;
     if (!job.isBrowse || browserUrl === null || plan === null) return null;
     if (!plan.explore && plan.origins.length === 0) return null;
-    return new BrowserMcp(browserUrl, plan);
+    return new BrowserMcp(plan.gate ?? browserUrl, plan);
   }
 
   /** 브라우저에 닿는가. 작업을 빌린 뒤 AI CLI를 띄우기 전에 묻는다 (안 되면 돌려준다) */

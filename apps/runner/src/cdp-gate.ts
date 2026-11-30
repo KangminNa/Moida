@@ -1,0 +1,199 @@
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { Duplex } from 'node:stream';
+import type { BrowserHost } from './browser-host';
+import { CdpFilter, GateScope, PageFilter, type Relay } from './cdp-filter';
+import { WsPeer } from './ws-peer';
+
+// 일 하나 전용 CDP 관문 (2026-11-30, 브라우저 설계 3번 A단계: 탭이 쌓이거나 멈춘 탭이 있으면 Playwright MCP의 붙기가
+// 30초를 넘겨 일이 실패했다). 러너 안 127.0.0.1의 빈 포트에 CDP 끝점(/json/version · /json/list · 브라우저 웹소켓)을 열고,
+// 연결마다 Chromium에 대신 붙어 글을 나르되 그 일의 탭만 보이게 거른다 (CdpFilter).
+//   · Playwright는 붙을 때 보이는 탭에만 붙어 준비한다: 다른 탭이 몇 개든 · 멈췄든 붙기가 그 탭들을 기다리지 않는다
+//   · AI는 사람이 보던 탭 · 다른 일의 탭 · 승인 클릭을 기다리는 탭을 보지도 만지지도 못한다
+// 콘솔 화면 · 승인 클릭 · 로그인 칸 넣기 · 확인 로드는 관문을 거치지 않는다 (러너 · 서버의 믿는 연결).
+// 둘러보기(--isolated)는 관문을 쓰지 않는다 (빈 컨텍스트라 로그인된 탭을 보지 않는다).
+export class CdpGate {
+  private readonly peers = new Set<{ close(): void }>();
+  private closed = false;
+
+  private constructor(
+    private readonly server: Server,
+    private readonly host: BrowserHost,
+    readonly scope: GateScope,
+  ) {}
+
+  /** 관문을 연다. tabs: 처음부터 허락하는 탭 (일 시작 때 러너가 연 탭) */
+  static async open(host: BrowserHost, tabs: readonly string[]): Promise<CdpGate> {
+    const server = createServer();
+    const gate = new CdpGate(server, host, new GateScope(tabs));
+    server.on('request', (req, res) => void gate.serve(req, res));
+    server.on('upgrade', (req, socket) => gate.upgrade(req, socket));
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    return gate;
+  }
+
+  /**
+   * 사이트 일의 관문: 로그인된 프로필에 빈 탭 하나를 열고 그 탭만 허락한다.
+   * 못 열면 null: 그 일은 예전처럼 서버 브라우저에 바로 붙는다 (일을 막지 않는다)
+   */
+  static async forJob(host: BrowserHost | null): Promise<CdpGate | null> {
+    if (host === null) return null;
+    try {
+      return await CdpGate.open(host, [await host.openTab()]);
+    } catch {
+      return null;
+    }
+  }
+
+  /** Playwright에 줄 CDP 주소 (--cdp-endpoint) */
+  get url(): string {
+    return `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
+  }
+
+  /** 지금 허락한 탭 (시험 · 끝날 때 정리용) */
+  tabs(): readonly string[] {
+    return [...this.scope.targets];
+  }
+
+  /** 관문을 닫는다: 붙은 연결을 모두 끊는다 */
+  async close(): Promise<void> {
+    if (this.closed) return;
+    this.closed = true;
+    for (const peer of this.peers) peer.close();
+    this.peers.clear();
+    this.server.closeAllConnections();
+    await new Promise<void>((done) => this.server.close(() => done()));
+  }
+
+  private async serve(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const path = new URL(String(req.url), 'http://gate').pathname.replace(/\/+$/, '');
+    const json = (status: number, body: unknown): void => {
+      res.writeHead(status, { 'content-type': 'application/json' }).end(JSON.stringify(body));
+    };
+    try {
+      if (path === '/json/version') {
+        const version = await this.host.version();
+        const port = (this.server.address() as AddressInfo).port;
+        return json(200, {
+          ...version,
+          webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/browser/gate`,
+        });
+      }
+      if (path === '/json/list' || path === '/json') return json(200, await this.listed());
+      // 새 탭 (/json/new?<주소>): 로그인된 프로필에 열고 이 일의 탭으로 허락한다
+      if (path === '/json/new') {
+        const query = String(req.url).split('?').slice(1).join('?') || 'about:blank';
+        if (query !== 'about:blank' && !/^https?:\/\//i.test(query))
+          return json(400, { error: 'http · https 주소만 열어요' });
+        const id = await this.host.openTab(query);
+        this.scope.targets.add(id);
+        const made = (await this.listed()).find((t) => t.id === id);
+        return json(200, made ?? { id, type: 'page', url: query });
+      }
+      const [, verb, id] = /^\/json\/(close|activate)\/(.+)$/.exec(path) ?? [];
+      if (verb && id) {
+        if (!this.scope.targets.has(id)) return json(404, { error: '이 일의 탭이 아니에요' });
+        if (verb === 'close') await this.host.closeTab(id);
+        else await this.host.send('Target.activateTarget', { targetId: id });
+        return json(200, {});
+      }
+      return json(404, { error: '관문은 브라우저 연결만 열어요' });
+    } catch (error) {
+      return json(502, { error: `브라우저에 닿지 못했어요: ${(error as Error).message}` });
+    }
+  }
+
+  /** 이 일의 탭 목록 (탭 단위 웹소켓 주소는 관문의 것으로) */
+  private async listed(): Promise<Record<string, unknown>[]> {
+    const port = (this.server.address() as AddressInfo).port;
+    return (await this.host.list())
+      .filter((t) => this.scope.targets.has(String(t.id)))
+      .map(({ webSocketDebuggerUrl: _w, devtoolsFrontendUrl: _d, ...rest }) => ({
+        ...rest,
+        webSocketDebuggerUrl: `ws://127.0.0.1:${port}/devtools/page/${rest.id}`,
+      }));
+  }
+
+  private upgrade(req: IncomingMessage, socket: Duplex): void {
+    const path = new URL(String(req.url), 'http://gate').pathname;
+    const page = /^\/devtools\/page\/(.+)$/.exec(path)?.[1];
+    const allowed =
+      path.startsWith('/devtools/browser/') || (!!page && this.scope.targets.has(page));
+    if (this.closed || !allowed) {
+      socket.end('HTTP/1.1 404 Not Found\r\n\r\n');
+      return;
+    }
+    const peer = WsPeer.accept(req, socket);
+    if (!peer) return;
+    if (page) void this.pipe(peer, new PageFilter(), () => this.pageSocket(page));
+    else void this.pipe(peer, new CdpFilter(this.scope), () => this.host.socketUrl());
+  }
+
+  /** 탭 하나의 Chromium 웹소켓 주소 */
+  private async pageSocket(id: string): Promise<string> {
+    const found = (await this.host.list()).find((t) => t.id === id);
+    if (typeof found?.webSocketDebuggerUrl !== 'string') throw new Error('탭이 없어요');
+    return found.webSocketDebuggerUrl;
+  }
+
+  /** 연결 하나: Chromium에 대신 붙고, 붙을 때까지 받은 글은 모아 두었다 보낸다 */
+  private async pipe(
+    peer: WsPeer,
+    filter: CdpFilter | PageFilter,
+    target: () => Promise<string>,
+  ): Promise<void> {
+    const waiting: string[] = [];
+    let upstream: WebSocket | null = null;
+    const link = {
+      close: () => {
+        peer.close();
+        upstream?.close();
+      },
+    };
+    this.peers.add(link);
+    const send = (relay: Relay) => {
+      for (const text of relay.down) peer.send(text);
+      for (const text of relay.up) upstream?.send(text);
+    };
+    peer.ended(() => {
+      this.peers.delete(link);
+      if (upstream?.readyState === WebSocket.OPEN) {
+        // 잡아 둔 새 탭을 풀어 주고 끊는다 (멈춰 선 탭을 남기지 않는다)
+        for (const text of filter.releaseHeld().up) upstream.send(text);
+      }
+      upstream?.close();
+    });
+    peer.messages((text) => {
+      let relay: Relay;
+      try {
+        relay = filter.fromClient(text);
+      } catch {
+        return;
+      }
+      if (upstream?.readyState === WebSocket.OPEN) send(relay);
+      else {
+        for (const down of relay.down) peer.send(down);
+        waiting.push(...relay.up);
+      }
+    });
+    try {
+      upstream = new WebSocket(await target());
+    } catch {
+      peer.close();
+      return;
+    }
+    const socket = upstream;
+    socket.addEventListener('open', () => {
+      for (const text of waiting.splice(0)) socket.send(text);
+    });
+    socket.addEventListener('message', (event) => {
+      try {
+        send(filter.fromUpstream(String(event.data)));
+      } catch {
+        // 알아볼 수 없는 글은 버린다
+      }
+    });
+    socket.addEventListener('close', () => peer.close());
+    socket.addEventListener('error', () => peer.close());
+  }
+}
