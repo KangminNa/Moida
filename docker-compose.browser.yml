@@ -11,8 +11,10 @@ services:
     image: moida-browser:${MOIDA_IMAGE_TAG:-${CAIRN_IMAGE_TAG:-dev}}
     restart: unless-stopped
     logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
-    shm_size: 1g
-    mem_limit: 1g   # 넘치면 브라우저만 죽는다 (시험: 쉬면 약 250MB, 화면을 보면 약 290MB)
+    shm_size: 1g    # Chromium은 --disable-dev-shm-usage로 /dev/shm 대신 /tmp를 써서 탭이 많아도 늘릴 까닭이 없다 (browser/chromium.conf)
+    # 넘치면 브라우저만 죽는다 (시험: 쉬면 약 250MB, 화면을 보면 약 290MB). 1GB였을 때 무거운 편집기 탭 여러 개로 한도에 닿아
+    # Playwright MCP의 붙기가 30초를 넘겼다 (2026-11-30). 서버(24GB)에 여유가 있어 6GB로
+    mem_limit: 6g
     networks: [browser]   # 서버와만 붙는 망. 웹 · DB · 일꾼은 이 망에 없어 조종 중계(9223)에 닿지 않는다
     volumes:
       - browser-profile:/home/neko/.config/chromium   # 로그인 유지

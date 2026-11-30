@@ -13,6 +13,7 @@ import { IntegrationRunner } from './integration-runner';
 import type { Job } from './job';
 import { JobPool } from './job-pool';
 import { CliUnavailable, JobRun } from './job-run';
+import { JobTabs } from './job-tabs';
 import { LoginRunner } from './login-runner';
 import { MakeStage } from './make-stage';
 import { AccessDenied, McpClient, ToolRefused } from './mcp-client';
@@ -81,6 +82,8 @@ export class Runner {
   /** 서버 브라우저의 로그인된 프로필을 쓰는 자리: 사이트 일과 결재된 클릭이 하나씩 (BrowseStage · ClickRunner) */
   private readonly slot = new BrowserSlot();
   private readonly pages: BrowserPages | null;
+  /** 사이트 일이 연 탭을 끝날 때 닫고, 승인을 기다리는 탭을 적어 둔다 (BrowseStage · ClickRunner, 2026-11-30) */
+  private readonly jobTabs: JobTabs | null;
 
   constructor(private readonly config: RunnerConfig) {
     const token = config.deviceToken;
@@ -91,6 +94,7 @@ export class Runner {
     this.logins = new AiLogins(this.server, config.ownLogins);
     this.ability = RunnerAbility.detect(config);
     this.pages = config.browserUrl ? new BrowserPages(config.browserUrl) : null;
+    this.jobTabs = config.browserUrl ? new JobTabs(config.browserUrl) : null;
   }
 
   /**
@@ -147,7 +151,9 @@ export class Runner {
       : null;
     const clicks =
       this.pages && this.ability.browser
-        ? new ClickRunner(this.server, this.pages, this.slot, this.log, bell).run(stop).catch(aside)
+        ? new ClickRunner(this.server, this.pages, this.slot, this.log, bell, this.jobTabs)
+            .run(stop)
+            .catch(aside)
         : null;
     // 로그인 카드 (2026-11-19): 관리자가 카드의 칸에 넣은 값을 AI 없이 로그인 화면에 넣는다. 결재된 클릭과 같은 러너만
     const logins =
@@ -293,7 +299,14 @@ export class Runner {
       }
       this.browserWait.reset();
       // 어디서 일할지 받고 마지막 버튼 · 로그인을 러너가 맡는다 (BrowseStage)
-      stage = new BrowseStage(job, this.config, this.server, this.slot, this.pages as BrowserPages);
+      stage = new BrowseStage(
+        job,
+        this.config,
+        this.server,
+        this.slot,
+        this.pages as BrowserPages,
+        this.jobTabs,
+      );
     }
     // 세션 노트: 원문을 받아 틀을 채우고, 답을 vault에 보낸다 (NoteStage)
     if (job.writesNote) stage = new NoteStage(job, this.server);

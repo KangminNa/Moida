@@ -2,6 +2,8 @@ import { type ApiCall, ApiShape } from './api-shape';
 import type { BrowserPages } from './browser-page';
 import { DevToolsSession } from './browser-tabs';
 import { OriginRule } from './origin-rule';
+import { RunEvent } from './progress';
+import type { SiteToolCalls } from './site-tool-calls';
 
 type Pending = {
   method: string;
@@ -62,6 +64,28 @@ export class NetworkTap {
     for (const s of this.sessions.values()) s.close();
     this.sessions.clear();
     return [...this.calls.values()];
+  }
+
+  /**
+   * 떼고 모은 요청 모양을 사이트에 남긴다 (서버가 API 사이트 도구를 만든다, B3). 남기지 못해도 일은 그대로.
+   * 막힌 출처를 돌려준다 (stop origins가 본다)
+   */
+  async ship(
+    tools: SiteToolCalls,
+    taskId: string,
+    note: (event: RunEvent) => void,
+  ): Promise<ReadonlyMap<string, number>> {
+    const calls = this.stop();
+    if (calls.length > 0)
+      try {
+        const saved = await tools.saveRequests(taskId, calls);
+        const made = saved.building ? ' · API로 하는 사이트 도구를 만들어요' : '';
+        note(new RunEvent(RunEvent.READ, `사이트의 API ${calls.length}개를 기록했어요${made}`, 0));
+      } catch (error) {
+        const why = (error as Error).message;
+        note(new RunEvent(RunEvent.ERROR, `API 기록을 남기지 못했어요: ${why}`, 0));
+      }
+    return this.blocked();
   }
 
   /** 막힌 출처와 횟수 (많은 것부터). 떼어도(stop) 남는다 */
