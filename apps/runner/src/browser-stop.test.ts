@@ -117,6 +117,37 @@ describe('멈춘 자리 (browser-stop.json)', () => {
       );
   });
 
+  test('help(같이 하기)는 까닭 한 줄이 꼭, 물음은 있으면 · 제어 글자 · 줄바꿈은 빈칸으로, 길이를 자른다 (2026-11-30)', () => {
+    const help = BrowserStop.of({
+      stop: 'help',
+      page_url: 'https://blog.example/write',
+      reason: ' 발행 버튼이\n 안 보여요 ',
+      ask: '카테고리를\u0007 골라 주세요',
+    });
+    assert.deepEqual(
+      [help.kind, help.button, help.help],
+      ['help', null, { reason: '발행 버튼이 안 보여요', ask: '카테고리를 골라 주세요' }],
+    );
+    const plain = BrowserStop.of({
+      stop: 'help',
+      page_url: 'https://blog.example/',
+      reason: '막힘',
+    });
+    assert.deepEqual(plain.help, { reason: '막힘', ask: null });
+    const long = BrowserStop.of({
+      stop: 'help',
+      page_url: 'https://a.example/',
+      reason: 'ㄱ'.repeat(500),
+    });
+    assert.equal(long.help?.reason.length, 200);
+    for (const bad of [{}, { reason: '' }, { reason: '   ' }, { reason: 3 }])
+      assert.throws(
+        () => BrowserStop.of({ stop: 'help', page_url: 'https://a.example/', ...bad }),
+        BrowserStopProblem,
+        JSON.stringify(bad),
+      );
+  });
+
   test('origins는 http(s)://호스트 모양 1~10개, 소문자 · 끝의 / 없이 겹치지 않게 (2026-11-29)', () => {
     const stop = BrowserStop.of({
       stop: 'origins',

@@ -6,6 +6,7 @@ import { BrowserJob, LoginNeeded } from './browse';
 import { ClickDetail, ListClicks } from './click-reads';
 import { HoldClick, ManualClick, NextClick, SaveClick } from './clicks';
 import { GuardSiteDelegation } from './delegate-guard';
+import { HelpNeeded } from './helps';
 import { SaveBuild } from './integration-build';
 import {
   BuildIntegration,
@@ -89,6 +90,7 @@ export default class BrowserTabsPlugin extends BasePlugin {
       new BrowserJob(autoRepeatTools, browserMode),
       new LoginNeeded(),
       new OriginsNeeded(),
+      new HelpNeeded(),
       new LoginCard(logins),
       new SendLogin(logins),
       new NextLogin(logins),

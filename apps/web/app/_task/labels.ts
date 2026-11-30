@@ -44,6 +44,10 @@ export const PUBLISH_SITE = 'browser.site.publish';
 export const LOGIN_SITE = 'browser.site.login';
 /** browser-tabs 패키지의 허용 출처 더하기 (2026-11-29): 사이트 화면이 막힌 출처의 파일을 받지 못해 비었다. 승인하면 더하고 같은 일을 잇는다 */
 export const ORIGINS_SITE = 'browser.site.origins';
+/** browser-tabs 패키지의 같이 하기 (2026-11-30): 막힌 사이트 일을 카드의 화면에서 함께 본다. 수정 요청이 "이어서 하기", 승인이 "내가 마칠게요" */
+export const HELP_SITE = 'browser.site.help';
+/** "이어서 하기"에 말을 적지 않았을 때의 수정 요청 메모 */
+export const HELP_CONTINUE_NOTE = '화면에서 도왔어요. 이어서 해 주세요';
 /** 확인 필요 판단 (L3): 고를 안이 있는 승인. 고르면 그 안으로 일이 이어진다 */
 export const DECIDE = 'task.decision';
 /** 확인 필요의 까닭 (decision.confirm) */
@@ -88,6 +92,7 @@ export const ACTION_LABELS: Record<string, string> = {
   [PUBLISH_SITE]: '브라우저 버튼 누르기',
   [LOGIN_SITE]: '로그인 필요',
   [ORIGINS_SITE]: '사이트 허용 출처 더하기',
+  [HELP_SITE]: '같이 하기',
   [DECIDE]: '확인 필요 판단',
   [MERGE_PULL]: 'PR 머지',
   [PLUG_TOOL]: '커넥터 붙이기',

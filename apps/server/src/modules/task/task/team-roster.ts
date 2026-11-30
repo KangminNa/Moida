@@ -16,6 +16,7 @@ export class TeamRoster {
     'task.chat.result',
     'browser.site.login',
     'browser.site.origins',
+    'browser.site.help',
   ];
   private static readonly DAY_MS = 86_400_000;
   private readonly stats: ReadonlyMap<string, TeamStatRow>;

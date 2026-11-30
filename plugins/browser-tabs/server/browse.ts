@@ -1,5 +1,6 @@
 import { Actor, Command, Rule, type Work } from '../../../apps/server/src/plugin-api';
 import { JobView, LoginNoticedView } from './click-views';
+import { lastHelped } from './helps';
 import { buildPartOf } from './integration-build';
 import { leasedBrowse, pageUrlOf, placeOf } from './job';
 import { loginFormOf, savedForm } from './login-card';
@@ -48,7 +49,8 @@ export class BrowserJob extends Command<{ taskId: string }> {
     await settlePlans(work, input.taskId, false);
     const plan = await work.row(clickPlans, { task_id: input.taskId, status: 'approved' });
     const uploaded = place.site ? await lastUpload(work, input.taskId) : null;
-    return new JobView(place.site, place.held, build, plan, this.browserMode, uploaded);
+    const helped = place.site ? await lastHelped(work, input.taskId) : null;
+    return new JobView(place.site, place.held, build, plan, this.browserMode, uploaded, helped);
   }
 }
 

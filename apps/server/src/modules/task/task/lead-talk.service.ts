@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, AgentActor, BaseService, Database, Forbidden, NotFound } from '../../platform';
+import { ApprovalRepository } from '../approval/approval.repository';
+import { HelpWait } from '../approval/help-wait.policy';
 import type { AskLeadInput, ReplyWorkersInput } from './lead-talk.input';
 import { LeadTalk } from './lead-talk.policy';
 import { LeadAskedView, WorkersRepliedView } from './lead-talk.view';
@@ -59,6 +61,15 @@ export class LeadTalkService extends BaseService {
             ? await tasks.lockById(reply.taskId)
             : null;
         if (!worker) throw new NotFound(`이 일이 맡긴 바로 아래 일이 아니에요: ${reply.taskId}`);
+        // 같이 하기로 멈춘 일이면 관리자의 말을 "이어서 하기"로 전한다 (2026-11-30): 같은 탭에서 그 말과 함께 이어 간다
+        const help = await new ApprovalRepository(tx).lockPending(worker.id);
+        if (help?.action === HelpWait.ACTION) {
+          help.relayHelp(agentId, reply.text, now);
+          help.applyTo(worker, now);
+          await tasks.save(worker);
+          await new ApprovalRepository(tx).save(help);
+          continue;
+        }
         worker.declare((p) => LeadTalk.answered(p, reply.text));
         worker.reopen(LeadTalk.WAIT);
         worker.log(Task.LOG_READ, LeadTalk.answerLine(reply.text), 0, now);

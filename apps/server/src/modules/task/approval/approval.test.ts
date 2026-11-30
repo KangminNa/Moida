@@ -5,6 +5,7 @@ import { Agent } from '../agent/agent';
 import { Task } from '../task/task';
 import type { AgentRow } from '../task.tables';
 import { Approval } from './approval';
+import { HelpWait } from './help-wait.policy';
 
 // 결재의 상태 기계: 결정은 한 번뿐이고, 승인은 동작·대상·승인자를 이벤트로 남긴다. DB 없이 돈다.
 
@@ -191,5 +192,49 @@ describe('에이전트', () => {
     );
     who.pause();
     assert.deepEqual(who.unsaved, { name: '정리', settings_revision: 2, status: Agent.PAUSED });
+  });
+});
+
+describe('같이 하기 (browser.site.help, 2026-11-30)', () => {
+  const help = () => {
+    const who = agent([]);
+    const task = runningTask(who);
+    const approval = Approval.request(
+      task,
+      who,
+      {
+        action: HelpWait.ACTION,
+        target_kind: 'browser_site',
+        target_id: TARGET,
+        target_version: 1,
+        note: '같이 하기: 막힘',
+      },
+      NOW,
+    );
+    return { approval, task };
+  };
+
+  test('어느 에이전트나 올리고, 대화 카드에 싣지 않으며 30분 기한이 붙는다', () => {
+    const { approval } = help();
+    assert.equal(approval.unsaved.chat_id, null);
+    assert.equal((approval.unsaved.expires_at as Date).getTime() - NOW.getTime(), HelpWait.MS);
+  });
+
+  test('기한이 지나 반려되면 작업은 취소가 아니라 실패로 끝난다 (까닭과 함께)', () => {
+    const { approval, task } = help();
+    approval.reject('agent', HelpWait.LAPSED, NOW);
+    approval.applyTo(task, NOW);
+    assert.equal(task.unsaved.status, Task.FAILED);
+    assert.equal((task.unsaved.result as { error: string }).error, HelpWait.LAPSED);
+  });
+
+  test('대표가 전한 관리자의 말은 이어서 하기(수정 요청)와 같다. 같이 하기가 아니면 거절', () => {
+    const { approval, task } = help();
+    approval.relayHelp('lead', ' 분류는 일상 ', NOW);
+    approval.applyTo(task, NOW);
+    assert.equal(approval.unsaved.status, Approval.REVISION_REQUESTED);
+    assert.equal(approval.unsaved.note, `${HelpWait.RELAYED}분류는 일상`);
+    assert.equal(task.unsaved.status, Task.QUEUED);
+    assert.throws(() => pending().approval.relayHelp('lead', '말', NOW), RuleViolation);
   });
 });

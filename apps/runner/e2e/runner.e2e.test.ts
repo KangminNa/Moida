@@ -2492,6 +2492,60 @@ describe('브라우저 작업', { skip: TestChromium.skip }, () => {
     }
   });
 
+  test('같이 하기 (2026-11-30): 막혀 멈추면 탭을 남기고 승인 카드 → 관리자가 그 탭에서 고치고 이어서 하기 → 같은 탭에서 클릭 결재 → 누름', async () => {
+    const task = await ask(await newSite(), await browseAgent(), '[fake:browse] [fake:help]');
+    const runner = serverRunner(chromium.endpoint);
+    try {
+      const help = await pendingOf(task.id);
+      assert.deepEqual(
+        [help.action, (help.target as Json).kind],
+        ['browser.site.help', 'browser_site'],
+      );
+      assert.equal(help.note, '같이 하기: 분류를 모르겠어요 · 물음: 분류를 골라 주세요');
+      const [row] = await db.sql`
+        SELECT tab_id, page_url, status FROM browser_tabs.helps WHERE task_id = ${String(task.id)}`;
+      assert.equal(row?.status, 'waiting');
+      // 기다리는 동안 그 탭은 남아 있다 (자리 · 관문은 놓았다): 관리자가 카드의 화면에서 직접 제목을 쓴다
+      const tabs = (await (await fetch(`${chromium.endpoint}/json/list`)).json()) as Json[];
+      const kept = tabs.find((t) => t.id === row?.tab_id);
+      assert.ok(kept, '같이 하기의 탭이 남아 있다');
+      const ws = new WebSocket(String(kept?.webSocketDebuggerUrl));
+      await new Promise((done) => ws.addEventListener('open', done, { once: true }));
+      ws.send(
+        JSON.stringify({
+          id: 1,
+          method: 'Runtime.evaluate',
+          params: { expression: "document.querySelector('#title').value = '사람이 쓴 제목'" },
+        }),
+      );
+      await new Promise((done) => ws.addEventListener('message', done, { once: true }));
+      ws.close();
+
+      await decide(help, 'revise', '분류는 일상으로 골랐어요. 제목도 썼어요');
+      const publish = await until(
+        '이어서 클릭 결재가 올라옴',
+        async () => {
+          await drain();
+          const next = await pendingNow(task.id);
+          return next?.action === 'browser.site.publish' ? next : null;
+        },
+        30_000,
+      );
+      const click = ok(await api.get(`${BASE}/clicks/${(publish.target as Json).id}`, owner));
+      assert.equal(click.tabId, row?.tab_id, '같은 탭에서 이어서 멈췄다');
+      const before = posts.length;
+      await decide(publish, 'approve');
+      assert.ok(await settled(task.id, 'done'));
+      assert.deepEqual(
+        posts.slice(before),
+        [`title=${encodeURIComponent('사람이 쓴 제목').replace(/%20/g, '+')}`],
+        '사람이 쓴 것을 덮지 않고 그 탭의 버튼을 눌렀다',
+      );
+    } finally {
+      await stopRunner(runner);
+    }
+  });
+
   test('막힌 출처 (2026-11-29): 화면이 다른 출처의 파일을 못 받으면 그 출처 더하기 승인 → 승인하면 더해지고 같은 작업이 클릭 결재까지 이어진다', async () => {
     await signIn('127.0.0.1');
     const siteRow = await newSite();

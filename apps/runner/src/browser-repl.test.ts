@@ -184,6 +184,27 @@ return read('#out');`);
     }
   });
 
+  test('help()는 같이 하기로 멈추고 지금 주소를 싣는다 (2026-11-30)', async () => {
+    const { gate, repl } = await opened();
+    try {
+      const stopped = await repl.run(
+        `await page.goto('${base}/write'); return help({ reason: '발행 버튼이 안 보여요', ask: '분류를 골라 주세요' })`,
+      );
+      assert.equal(stopped.ok, true, stopped.error);
+      assert.deepEqual(stopped.stop, {
+        stop: 'help',
+        page_url: `${base}/write`,
+        reason: '발행 버튼이 안 보여요',
+        ask: '분류를 골라 주세요',
+      });
+      const bad = await repl.run(`return help('막힘')`);
+      assert.equal(bad.ok, false);
+    } finally {
+      await repl.close();
+      await gate.close();
+    }
+  });
+
   test('upload()는 파일 칸 앞에서 멈추고, AI 코드가 직접 파일을 넣지(setInputFiles) 못한다 (2026-11-30)', async () => {
     const { gate, repl } = await opened();
     try {

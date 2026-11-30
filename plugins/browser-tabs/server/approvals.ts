@@ -5,6 +5,7 @@ import {
   Rule,
   type Work,
 } from '../../../apps/server/src/plugin-api';
+import { HELP_ACTION, helpDecided } from './helps';
 import { buildSettled, enableDecided } from './integration-build';
 import {
   CLICK_TARGET,
@@ -34,6 +35,7 @@ import { writeDecided } from './write-runs';
 //   허용 출처 더하기(browser.site.origins, 대상 browser_site, 2026-11-29): origins.ts의 originsDecided
 //   사이트 도구 켜기(browser.integration.enable, 대상 browser_integration): integration-build.ts의 enableDecided
 //   쓰기 사이트 도구 부르기(browser.integration.write, 대상 browser_run): write-runs.ts의 writeDecided
+//   같이 하기(browser.site.help, 대상 browser_site, 2026-11-30): helps.ts의 helpDecided
 //   작업이 실패 · 취소로 끝나면 그 작업의 붙잡힌 · 승인된 클릭을 닫는다 (취소된 작업의 버튼을 누르지 않게).
 //   끝나면(완료 포함) 열린 누르기 계획을 닫고 가져가지 않은 누르기 요청을 닫는다 (settlePlans).
 //   굳히기 작업이면 굳히는 중인 도구를 끈다
@@ -81,6 +83,7 @@ export class ApprovalDecided extends Command<DecidedInput> {
     else if (input.action === ORIGINS_ACTION) await originsDecided(work, this.decision, input);
     else if (input.action === ENABLE_ACTION) await enableDecided(work, this.decision, input);
     else if (input.action === WRITE_ACTION) await writeDecided(work, this.decision, input);
+    else if (input.action === HELP_ACTION) await helpDecided(work, this.decision, input);
     else return new ConfirmedView(false);
     return new ConfirmedView(true);
   }

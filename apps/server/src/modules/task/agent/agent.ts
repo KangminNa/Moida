@@ -42,7 +42,8 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
    * 어느 에이전트나 올리는 결재 (2026-11-24 도구를 찾아 붙이기): 도구 붙이기 제안 · API 커넥터 · API 부르기,
    * 확인 필요 판단 (L3, post_update의 decision.confirm이 멈출 때 서버가 올린다).
    * 붙이고 부르는 것은 관리자의 승인이 정하므로 승인 동작 목록으로 막지 않는다 (API 커넥터 둘은 서버만 올린다, ApiApproval).
-   * 사이트의 허용 출처 더하기(browser.site.origins, 2026-11-29)도: 러너가 그 일에서 막힌 출처만 적고 관리자의 승인이 더한다
+   * 사이트의 허용 출처 더하기(browser.site.origins, 2026-11-29)도: 러너가 그 일에서 막힌 출처만 적고 관리자의 승인이 더한다.
+   * 같이 하기(browser.site.help, 2026-11-30)도: 사이트 일의 임대를 쥔 러너만 대상을 만든다 (browser-tabs)
    */
   private static readonly ANY_ACTIONS: readonly string[] = [
     'task.tool.plug',
@@ -50,6 +51,7 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
     'task.api.call',
     'task.decision',
     'browser.site.origins',
+    'browser.site.help',
   ];
   private static readonly BROWSE_ACTIONS = ['browser.site.publish', 'browser.site.login'];
 
