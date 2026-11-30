@@ -23,6 +23,7 @@ import type {
 } from './approval.input';
 import { ApprovalRepository } from './approval.repository';
 import { DecisionAsk } from './decision-ask.policy';
+import { HelpWait } from './help-wait.policy';
 
 // 결재 쓰기: 에이전트가 올리고, 주인이 정하고, 실행 결과로 작업을 끝낸다.
 // 결재와 작업은 함께 바뀌어야 해서 같은 트랜잭션에서 두 묶음을 쓴다 (객체설계 9장).
@@ -98,8 +99,12 @@ export class ApprovalService extends BaseService {
         const { approval, tasks, task } = await this.lockWithTask(tx, spaceId, id);
         // 그사이 사람이 정했으면 그대로 (기한은 바뀌지 않는다: 목록에서 이미 지난 것만 왔다)
         if (approval.status !== Approval.PENDING) return;
-        approval.choose(null);
-        approval.grantBy(approval.agentId ?? approval.targetId, DecisionAsk.LAPSED, now);
+        const by = approval.agentId ?? approval.targetId;
+        if (approval.action === HelpWait.ACTION) approval.reject(by, HelpWait.LAPSED, now);
+        else {
+          approval.choose(null);
+          approval.grantBy(by, DecisionAsk.LAPSED, now);
+        }
         if (task) approval.applyTo(task, now);
         if (task) await tasks.save(task);
         await new ApprovalRepository(tx).save(approval);

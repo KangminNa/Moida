@@ -40,6 +40,21 @@ export class UploadedPage {
   }
 }
 
+/** 같이 하기에서 "이어서 하기"로 돌아온 실행 (2026-11-30): 남긴 탭에서 이어 간다 */
+export class HelpedPage {
+  constructor(
+    readonly pageUrl: string,
+    readonly tabId: string,
+    /** 멈췄던 까닭 */
+    readonly reason: string,
+  ) {}
+
+  /** 지시문 틀 site의 helped 한 줄 (지금 주소는 탭에서 다시 읽은 것) */
+  line(now: string | null): string {
+    return `멈췄던 까닭 "${this.reason}", 지금 탭 주소 ${now ?? this.pageUrl}`;
+  }
+}
+
 /** 승인된 누르기 계획 (F2, 2026-11-21): 이 실행에서 AI가 browser_press로 요청하면 러너가 누른다 */
 export class ClickPlan {
   constructor(
@@ -72,6 +87,8 @@ export class BrowseJob {
     readonly code = true,
     /** 승인 뒤 파일을 넣은 마지막 칸 (옛 서버는 없다) */
     readonly uploaded: UploadedPage | null = null,
+    /** 같이 하기에서 이어서 하기 (옛 서버는 없다) */
+    readonly helped: HelpedPage | null = null,
   ) {}
 
   static from(body: Json): BrowseJob {
@@ -79,6 +96,7 @@ export class BrowseJob {
     const held = body.field('held') ? body.child('held') : null;
     const plan = body.field('click_plan') ? body.child('click_plan') : null;
     const up = body.field('uploaded') ? body.child('uploaded') : null;
+    const help = body.field('helped') ? body.child('helped') : null;
     return new BrowseJob(
       site === null
         ? null
@@ -105,6 +123,13 @@ export class BrowseJob {
             up.optionalText('tab_id') ?? '',
             up.text('field'),
             up.texts('files'),
+          ),
+      site === null || help === null
+        ? null
+        : new HelpedPage(
+            help.text('page_url'),
+            help.optionalText('tab_id') ?? '',
+            help.text('reason'),
           ),
     );
   }

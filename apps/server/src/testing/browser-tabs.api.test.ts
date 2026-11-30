@@ -297,6 +297,7 @@ describe('브라우저 에이전트: 관리자 입구', () => {
       click_plan: null,
       browser_mode: 'code',
       uploaded: null,
+      helped: null,
     });
     const held = await hold(String(task.id));
     assert.equal(held.ok, false);
@@ -394,6 +395,7 @@ describe('브라우저 에이전트: 결재된 클릭', () => {
       click_plan: null,
       browser_mode: 'code',
       uploaded: null,
+      helped: null,
     });
     const step = await tool(runner, 'browser_shot_save', {
       task_id: taskId,
@@ -1932,5 +1934,151 @@ describe('일꾼의 화면 읽기 browser_read (2026-11-24)', () => {
       urls: ['https://site.example/'],
     });
     assert.equal(device.ok, false, '러너 기기는 일꾼의 읽기를 맡기지 못한다');
+  });
+});
+
+describe('같이 하기 (browser.site.help, 2026-11-30)', () => {
+  const PAGE = 'https://blog.example/write';
+  const needed = (token: string, taskId: string, more: Json = {}) =>
+    tool(token, 'browser_help_needed', {
+      task_id: taskId,
+      page_url: PAGE,
+      page_title: '글쓰기',
+      image: JPEG,
+      tab_id: 'tab-7',
+      reason: '발행 버튼이 안 보여요',
+      ask: '분류를 골라 주세요',
+      ...more,
+    });
+  /** 러너가 같이 하기를 남기고 작업 토큰으로 결재를 올린다 */
+  async function asked(site: Json): Promise<{ taskId: string; approval: Json; helpId: string }> {
+    const { taskId, run } = await siteJob(site);
+    const noted = await needed(runner, taskId);
+    assert.equal(noted.ok, true, JSON.stringify(noted.body));
+    assert.deepEqual(
+      [noted.body.site_id, noted.body.site_version, noted.body.site_name],
+      [site.id, site.version, SITE.name],
+    );
+    const raised = await tool(run, 'request_approval', {
+      request_id: `browser-help:${noted.body.help_id}`,
+      action: 'browser.site.help',
+      target_kind: 'browser_site',
+      target_id: site.id,
+      target_version: site.version,
+      note: '같이 하기: 발행 버튼이 안 보여요 · 물음: 분류를 골라 주세요',
+    });
+    assert.equal(raised.ok, true, JSON.stringify(raised.body));
+    await drain();
+    const approval = ok(await api.get(`/api/approvals/${raised.body.approval_id}`, owner));
+    return { taskId, approval, helpId: String(noted.body.help_id) };
+  }
+  const helpRow = async (id: string) =>
+    (
+      await api.service(Database).sql`
+      SELECT status, approval_id, tab_id, reason, ask FROM browser_tabs.helps WHERE id = ${id}`
+    )[0];
+
+  test('러너가 화면 · 까닭을 남기고 결재 → 대화 카드에 바로(카드에 싣지 않음), 30분 기한, 작업은 기다림', async () => {
+    const site = await newSite();
+    const { taskId, approval, helpId } = await asked(site);
+    assert.equal(approval.status, 'pending');
+    assert.equal((await taskOf(taskId)).status, 'waiting');
+    const [row] = await api.service(Database).sql`
+      SELECT chat_id, expires_at, created_at FROM task.approvals WHERE id = ${String(approval.id)}`;
+    assert.equal(row?.chat_id, null, '사람이 바로 해야 하는 결재라 결과 카드에 싣지 않는다');
+    const minutes = (row?.expires_at.getTime() - row?.created_at.getTime()) / 60_000;
+    assert.ok(Math.abs(minutes - 30) < 1, `기한 30분: ${minutes}`);
+    assert.deepEqual(
+      { ...(await helpRow(helpId)) },
+      {
+        status: 'waiting',
+        approval_id: null,
+        tab_id: 'tab-7',
+        reason: '발행 버튼이 안 보여요',
+        ask: '분류를 골라 주세요',
+      },
+    );
+    const { shots } = ok(await api.get(`${BASE}/shots?taskId=${taskId}`, owner)) as {
+      shots: Json[];
+    };
+    assert.deepEqual(
+      shots.map((s) => [s.kind, s.url]),
+      [['help', PAGE]],
+    );
+  });
+
+  test('이어서 하기(수정 요청): 관리자의 말과 함께 같은 작업이 다시 대기열로, 다음 실행은 그 탭(helped)에서', async () => {
+    const site = await newSite();
+    const { taskId, approval, helpId } = await asked(site);
+    await decide(approval, 'revise', '분류는 일상으로 골랐어요');
+    const task = await taskOf(taskId);
+    assert.equal(task.status, 'queued');
+    assert.equal((task.payload as Json).revisionNote, '분류는 일상으로 골랐어요');
+    assert.equal((await helpRow(helpId))?.status, 'continued');
+    await leased(String(task.title));
+    const job = await tool(runner, 'browser_job', { task_id: taskId });
+    assert.deepEqual(job.body.helped, {
+      page_url: PAGE,
+      tab_id: 'tab-7',
+      reason: '발행 버튼이 안 보여요',
+    });
+    assert.equal((job.body.site as Json).id, site.id, '같은 사이트의 일로 이어진다');
+  });
+
+  test('내가 마칠게요(승인): 작업이 끝으로(완료) · 다시 와도 같다', async () => {
+    const site = await newSite();
+    const { taskId, approval, helpId } = await asked(site);
+    await decide(approval, 'approve');
+    assert.equal((await taskOf(taskId)).status, 'done');
+    assert.deepEqual(
+      [(await helpRow(helpId))?.status, (await helpRow(helpId))?.approval_id],
+      ['finished', approval.id],
+    );
+    const again = await api.request('POST', `/api/approvals/${approval.id}/decide`, owner, {
+      version: approval.version,
+      decision: 'approve',
+    });
+    assert.equal(again.status, 409, '이미 정한 결재는 다시 정하지 못한다');
+    await drain();
+    assert.equal((await taskOf(taskId)).status, 'done');
+  });
+
+  test('30분 동안 답이 없으면 결재가 반려되고 작업은 실패(까닭과 함께), 같이 하기는 닫힌다', async () => {
+    const site = await newSite();
+    const { taskId, approval, helpId } = await asked(site);
+    // 기한이 지나면 서버가 같은 결정(반려, HelpWait.LAPSED)을 한다 (기한 판단은 approval.test가 본다)
+    await decide(approval, 'reject', '30분 동안 답이 없어 같이 하기를 멈췄어요');
+    const lapsed = ok(await api.get(`/api/approvals/${approval.id}`, owner));
+    assert.equal(lapsed.status, 'rejected');
+    const task = await taskOf(taskId);
+    assert.equal(task.status, 'failed');
+    assert.match(String((task.result as Json).error), /30분 동안 답이 없어/);
+    assert.equal((await helpRow(helpId))?.status, 'closed');
+  });
+
+  test('보는 사람별: 쥐지 않은 러너 · 둘러보기 · 까닭 없음은 받지 않고, 두 번째 같이 하기는 앞 줄을 닫는다', async () => {
+    const site = await newSite();
+    const { taskId } = await siteJob(site);
+    const stranger = await needed(other, taskId);
+    assert.equal(stranger.ok, false, '이 작업을 쥐지 않은 러너');
+    const blank = await needed(runner, taskId, { reason: '' });
+    assert.equal(blank.ok, false, '까닭은 꼭');
+    const first = await needed(runner, taskId);
+    const second = await needed(runner, taskId, { reason: '저장이 안 돼요', ask: undefined });
+    assert.equal(second.ok, true, JSON.stringify(second.body));
+    assert.equal((await helpRow(String(first.body.help_id)))?.status, 'closed');
+    assert.equal((await helpRow(String(second.body.help_id)))?.ask, null);
+    const mark = randomUUID().slice(0, 8);
+    ok(
+      await api.request('POST', `${BASE}/explore`, owner, {
+        requestId: randomUUID(),
+        instruction: `노트북 가격 비교 ${mark}`,
+        agentId,
+      }),
+    );
+    await drain();
+    const job = await leased(mark);
+    const refused = await needed(runner, String((job.task as Json).id));
+    assert.equal(refused.ok, false, '둘러보기에는 함께 볼 탭이 남지 않는다');
   });
 });

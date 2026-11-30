@@ -1,6 +1,6 @@
 import type { BuildPartView } from './integration-views';
 import { PlanPartView } from './plan-views';
-import type { ClickPlanRow, ClickRow, IntegrationRow, ShotRow, SiteRow } from './tables';
+import type { ClickPlanRow, ClickRow, HelpRow, IntegrationRow, ShotRow, SiteRow } from './tables';
 
 // 브라우저 작업 · 결재된 클릭 · 화면이 내보내는 모양. 콘솔(관리자)은 camelCase, 러너 · 에이전트(MCP)는 snake_case.
 // 화면 그림(bytea)은 목록에 싣지 않는다: 하나를 열 때만 base64로.
@@ -23,10 +23,12 @@ export class JobView {
     private readonly browserMode: 'code' | 'mcp' = 'code',
     /** 승인 뒤 파일을 넣은 마지막 칸 (이어서 도는 실행이 그 탭에서 이어 간다, 2026-11-30) */
     private readonly uploaded: Readonly<ClickRow> | null = null,
+    /** 같이 하기에서 "이어서 하기"로 돌아온 실행이면 그 탭 (2026-11-30) */
+    private readonly helped: Readonly<HelpRow> | null = null,
   ) {}
 
   toJSON() {
-    const { site, held } = this;
+    const { site, held, helped } = this;
     return {
       mode: site ? 'site' : 'explore',
       site: site
@@ -53,6 +55,9 @@ export class JobView {
               String((f as { name?: unknown }).name ?? ''),
             ),
           }
+        : null,
+      helped: helped
+        ? { page_url: helped.page_url, tab_id: helped.tab_id, reason: helped.reason }
         : null,
     };
   }

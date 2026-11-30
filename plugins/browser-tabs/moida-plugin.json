@@ -1,6 +1,6 @@
 {
   "name": "browser-tabs",
-  "version": "0.21.0",
+  "version": "0.22.0",
   "moida": ">=0.21",
   "description": "서버 브라우저로 하는 일: 주소를 탭으로 읽고, 등록한 사이트(로그인된 프로필)나 둘러보기(새 빈 창)에서 AI 에이전트가 일하고, 마지막 버튼은 결재 뒤 러너가 같은 버튼인지 확인하고 누른다. 콘솔에서 화면을 보고 누르고 사이트 세션을 지운다. 되풀이하는 일은 사이트 도구(Playwright 코드)로 굳혀 에이전트가 AI 없이 부른다 (쓰기 도구는 검토자 짝 · 부를 때마다 결재)",
   "guide": {
@@ -309,6 +309,35 @@
           }
         },
         "required": ["task_id", "page_url"]
+      }
+    },
+    "browser_help_needed": {
+      "operation": "helpNeeded",
+      "description": "같이 하기 (2026-11-30): 사이트 일의 일꾼이 help({ reason, ask })로 멈췄을 때 러너(AI 없음)가 그 탭의 화면 · 까닭 · 물음을 남긴다. 앞의 기다리는 같이 하기는 닫는다. 받은 site_id · site_version으로 request_approval(browser.site.help, target_kind browser_site)을 올린다: 관리자가 대화 카드의 화면에서 돕고 \"이어서 하기\"(수정 요청)면 같은 작업이 그 탭에서 이어서 돌고, \"내가 마칠게요\"(승인)면 작업이 끝난다. 30분 동안 답이 없으면 멈춘다. 사이트 일 · 그 작업의 임대를 쥔 러너만.",
+      "input": {
+        "properties": {
+          "task_id": { "type": "string", "format": "uuid", "description": "빌린 browse 작업 id" },
+          "page_url": { "type": "string", "maxLength": 2000, "description": "멈춘 화면의 주소" },
+          "page_title": { "type": "string", "maxLength": 300 },
+          "image": {
+            "type": "string",
+            "maxLength": 409604,
+            "description": "화면 그림 (JPEG · PNG, base64, 300KB까지)"
+          },
+          "tab_id": { "type": "string", "maxLength": 100, "description": "그 탭의 CDP target id" },
+          "reason": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 200,
+            "description": "막힌 까닭 한 줄"
+          },
+          "ask": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "사람이 골라야 할 것 (없으면 빼요)"
+          }
+        },
+        "required": ["task_id", "page_url", "reason"]
       }
     },
     "browser_origins_needed": {
@@ -1054,6 +1083,7 @@
     "tool:browser_shot_save",
     "tool:browser_login_needed",
     "tool:browser_origins_needed",
+    "tool:browser_help_needed",
     "tool:browser_login_next",
     "tool:browser_login_save",
     "tool:browser_requests_save",

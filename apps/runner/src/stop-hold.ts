@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
+import { BrowseHelp } from './browse-help';
 import type { AskedApproval } from './browse-login';
 import { type BrowserPages, type BrowserTab, ButtonProblem, type HeldButton } from './browser-page';
 import type { BrowserStop } from './browser-stop';
 import { BrowserUnavailable, TabUnreadable } from './browser-tabs';
+import type { HelpCalls } from './help-calls';
 import { ServerUnreachable, ToolRefused } from './mcp-client';
 import type { MoidaServer } from './moida-server';
 import { OriginGroups } from './origin-groups';
@@ -20,6 +22,7 @@ export type HoldOutcome = { approval: AskedApproval; line: string } | { error: s
 //     (2026-11-29, 묶기 2026-11-30). 승인되면 출처가 더해지고 같은 작업이 이어서 돈다
 //   upload → 그 탭에서 파일 칸을 다시 찾아 붙잡고, 올릴 결과물을 이 일의 임대로 받아 두고(같은 대화의 것만, UploadFiles)
 //     파일 목록과 함께 붙잡는다(browser_click_hold + files, 2026-11-30). 승인되면 ClickRunner가 그 칸에 넣고 같은 작업이 이어서 돈다
+//   help → 같이 하기 (2026-11-30, BrowseHelp): 그 탭의 화면 · 까닭 · 물음을 남기고(browser_help_needed) 같이 하기 결재를 준비한다
 export class StopHold {
   /** 클릭 · 계획 결재의 동작 (이름은 1차 그대로: 에이전트의 결재 동작을 옮기지 않게) */
   static readonly PUBLISH_ACTION = 'browser.site.publish';
@@ -33,6 +36,8 @@ export class StopHold {
     /** 결과물을 받을 서버 주소 (upload만) */
     private readonly serverUrl = '',
     private readonly uploads = new UploadFiles(),
+    /** 같이 하기를 남길 러너의 도구 (help만, 2026-11-30) */
+    private readonly helps: HelpCalls | null = null,
   ) {}
 
   /** 멈춤 하나를 종류대로 붙잡는다 (BrowseStage에서). seen: 막힌 출처 (origins만, 확인 로드까지 합친 것) */
@@ -45,6 +50,7 @@ export class StopHold {
   ): Promise<HoldOutcome> {
     if (stop.kind === 'click_plan') return this.plan(stop);
     if (stop.kind === 'origins') return this.origins(stop, await seen(), origins);
+    if (stop.kind === 'help') return this.help(stop, tab, signal);
     return this.finalClick(tab, stop, signal, origins);
   }
 
@@ -145,6 +151,12 @@ export class StopHold {
       if (!known) throw error;
       return { error: `파일 올리기를 준비하지 못했어요: ${(error as Error).message}` };
     }
+  }
+
+  /** 같이 하기: 그 탭의 화면 · 까닭을 남기고 결재를 준비한다 (BrowseHelp) */
+  async help(stop: BrowserStop, tab: BrowserTab | null, signal: AbortSignal): Promise<HoldOutcome> {
+    if (this.helps === null) return { error: '같이 하기를 남길 수 없는 자리예요' };
+    return new BrowseHelp(this.helps, this.pages, this.taskId).announce(stop, tab, signal);
   }
 
   async plan(stop: BrowserStop): Promise<HoldOutcome> {

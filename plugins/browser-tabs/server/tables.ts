@@ -94,6 +94,27 @@ export interface EndpointRow {
 }
 export type EndpointNew = Partial<EndpointRow> & Pick<EndpointRow, 'id' | 'space_id' | 'site_id' | 'method' | 'origin' | 'path' | 'last_task_id'>;
 
+/** browser_tabs.helps.status (값 목록 CHECK) */
+export const HELP_STATUS = ['waiting', 'continued', 'finished', 'closed'] as const;
+export type HelpStatus = (typeof HELP_STATUS)[number];
+/** browser_tabs.helps */
+export interface HelpRow {
+  id: string;
+  space_id: string;
+  task_id: string;
+  site_id: string;
+  page_url: string;
+  tab_id: string;
+  reason: string;
+  ask: string | null;
+  status: HelpStatus;
+  approval_id: string | null;
+  decided_at: Date | null;
+  created_at: Date;
+  version: number;
+}
+export type HelpNew = Partial<HelpRow> & Pick<HelpRow, 'id' | 'space_id' | 'task_id' | 'site_id' | 'page_url' | 'reason'>;
+
 /** browser_tabs.integration_reviews.verdict (값 목록 CHECK) */
 export const INTEGRATION_REVIEW_VERDICT = ['pass', 'fix'] as const;
 export type IntegrationReviewVerdict = (typeof INTEGRATION_REVIEW_VERDICT)[number];
@@ -214,7 +235,7 @@ export interface RunRow {
 export type RunNew = Partial<RunRow> & Pick<RunRow, 'id' | 'space_id' | 'integration_id' | 'seq' | 'agent_id' | 'request_id' | 'input'>;
 
 /** browser_tabs.shots.kind (값 목록 CHECK) */
-export const SHOT_KIND = ['step', 'login', 'before', 'after', 'changed'] as const;
+export const SHOT_KIND = ['step', 'login', 'before', 'after', 'changed', 'help'] as const;
 export type ShotKind = (typeof SHOT_KIND)[number];
 /** browser_tabs.shots.mime (값 목록 CHECK) */
 export const SHOT_MIME = ['image/jpeg', 'image/png'] as const;

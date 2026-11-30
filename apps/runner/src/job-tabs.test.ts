@@ -96,6 +96,27 @@ describe('사이트 일의 탭 닫기 (실제 Chromium)', { skip: TestChromium.s
     assert.ok(!(await ids()).has(held));
   });
 
+  test('같이 하기의 탭은 짧은 기한(ttl)이 지나면 저절로 닫는다 · 그 전에 같은 작업이 이어 쓰면 닫지 않는다 (2026-11-30)', async () => {
+    const tabs = new JobTabs(new BrowserHost(chromium.endpoint));
+    const start = await ids();
+    const held = await open();
+    await tabs.settle('task-h1', start, held, 200);
+    assert.deepEqual(tabs.keptTabs(), [held]);
+    await pause(400);
+    expectGone(held);
+    assert.ok(!(await ids()).has(held), '기한이 지나면 닫는다');
+    assert.deepEqual(tabs.keptTabs(), []);
+    const again = await open();
+    await tabs.settle('task-h2', await ids(), again, 300);
+    // 이어서 하기: 같은 작업이 다시 돌며 그 탭을 다시 남긴다(새 기한)
+    await tabs.settle('task-h2', await ids(), again, JobTabs.KEEP_MS);
+    await pause(500);
+    assert.ok((await ids()).has(again), '앞 기한의 타이머는 새로 남긴 탭을 닫지 않는다');
+    await tabs.settle('task-h2', await ids(), null);
+    expectGone(again);
+    await ids();
+  });
+
   test('승인된 클릭이 끝나면: 결과까지 끝났으면 닫고, 사람이 이어서 할 탭은 남긴다', async () => {
     const tabs = new JobTabs(new BrowserHost(chromium.endpoint));
     let start = await ids();

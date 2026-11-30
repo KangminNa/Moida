@@ -1,6 +1,8 @@
 import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { ApprovalAsk } from './approval-ask';
+import { BrowseHelp } from './browse-help';
 import type { BrowseJob } from './browse-job';
 import { type AskedApproval, BrowseLogin } from './browse-login';
 import { BrowseRunLog } from './browse-run-log';
@@ -12,11 +14,12 @@ import type { BrowserStop } from './browser-stop';
 import { BrowserUnavailable } from './browser-tabs';
 import { CdpGate } from './cdp-gate';
 import { ExploreProxy } from './explore-proxy';
+import { HelpCalls } from './help-calls';
 import { IntegrationExec } from './integration-exec';
 import type { Job } from './job';
-import type { JobTabs } from './job-tabs';
+import { JobTabs } from './job-tabs';
 import type { LoginFormRef } from './login-form-ref';
-import { McpClient, ServerUnreachable, ToolRefused } from './mcp-client';
+import { ServerUnreachable, ToolRefused } from './mcp-client';
 import { MoidaServer } from './moida-server';
 import { NetworkTap } from './network-tap';
 import { OriginProbe } from './origin-probe';
@@ -45,6 +48,8 @@ type Note = (event: RunEvent) => void;
 //       AI가 browser_press로 요청한 버튼을 PressLoop가 다시 찾아 누른다 (F2, 2026-11-21)
 //       origins → 이 일에서 실제로 막힌 출처(요청 기록 + 확인 로드 OriginProbe)만 사이트에 적고(browser_origins_needed)
 //       허용 출처 더하기 결재를 올린다 (2026-11-29)
+//       help → 같이 하기 (2026-11-30, BrowseHelp): 그 탭을 남기고 같이 하기 결재를 올린다. 자리 · 관문은 놓고, "이어서 하기"면
+//       다음 실행이 그 탭에서 이어 간다 (browser_job의 helped: 관문이 그 탭을 허락하고, 지금 화면을 단계 화면으로 남긴다)
 // 결재는 AI가 아니라 러너가 올린다: 지문과 화면이 있어야 승인 뒤에 "같은 버튼"을 확인할 수 있다 (ClickRunner가 누른다).
 export class BrowseStage implements SandboxStage {
   private static readonly STOPPING = '러너가 멈춰요';
@@ -80,6 +85,8 @@ export class BrowseStage implements SandboxStage {
   /** 승인된 누르기 계획이 있는 실행에서 AI가 요청한 버튼을 누르는 고리 */
   private presses: PressLoop | null = null;
   private approval: AskedApproval | null = null;
+  /** 같이 하기에서 이어서 온 실행이면 그 탭의 지금 주소 (지시문 helped) */
+  private helpedUrl: string | null = null;
   private readonly login: BrowseLogin;
 
   constructor(
@@ -139,7 +146,9 @@ export class BrowseStage implements SandboxStage {
       if (!this.plan.loginNeeded) {
         // code 모드면 관문이 바깥 가로채기를 건다 (browser_run · Playwright MCP 모두 그 관문으로)
         // 승인 뒤 파일을 넣은 탭이 있으면 그 탭에서 이어 간다 (2026-11-30): 관문이 그 탭을 이 일의 탭으로 허락한다
-        const keep = tabs.find((t) => t.id === this.plan?.uploaded?.tabId)?.id ?? null;
+        // 같이 하기에서 "이어서 하기"로 왔으면 남긴 탭에서 (2026-11-30): 사람이 바꾼 화면을 한 장 남겨 AI가 먼저 본다
+        const { keep, url } = await BrowseHelp.reuse(this.pages, tabs, this.plan, this.dir, signal);
+        this.helpedUrl = url;
         this.gate = await CdpGate.forJob(this.host, this.plan.code ? site.origins : null, keep);
         this.tap = NetworkTap.forJob(this.pages, site.origins, this.gate?.scope.targets ?? null);
         this.tap.start();
@@ -185,6 +194,7 @@ export class BrowseStage implements SandboxStage {
       plan: plan.clickPlan?.summary ?? null,
       left: plan.clickPlan?.left ?? null,
       uploaded: plan.uploaded?.line ?? null,
+      helped: plan.helped?.line(this.helpedUrl) ?? null,
       code: this.gate?.origins != null,
     });
     const browse = new BrowsePlan(
@@ -263,10 +273,22 @@ export class BrowseStage implements SandboxStage {
       return (await asked) ?? done;
     }
     if (site === null) {
+      // 둘러보기의 창은 일이 끝나면 사라져 함께 볼 탭이 없다: 막힌 까닭을 실패로 알린다 (대표가 사이트 일로 다시 맡긴다)
+      if (stop.kind === 'help') return failed(`둘러보기에서 막혔어요: ${stop.help?.reason ?? ''}`);
       note(new RunEvent(RunEvent.ERROR, BrowseStage.EXPLORE_STOP, 0));
       return done;
     }
-    const hold = new StopHold(this.server, this.pages, this.job.taskId, this.config.serverUrl);
+    // 같이 하기는 러너의 기기 토큰으로 남긴다 (browser_help_needed, StopHold.help)
+    const { serverUrl } = this.config;
+    const helps = HelpCalls.of(this.config);
+    const hold = new StopHold(
+      this.server,
+      this.pages,
+      this.job.taskId,
+      serverUrl,
+      undefined,
+      helps,
+    );
     // 승인 뒤에 쓸 탭: 붙잡은 클릭은 그 탭에서 누르고, 누르기 계획은 이어서 도는 실행이 그 탭을 다시 찾는다
     const tab = stop.kind === 'origins' ? null : await this.tabOf(stop.pageUrl, signal);
     const seen = () => this.probe.withSeen(this.blocked, stop, site.origins, signal);
@@ -280,22 +302,8 @@ export class BrowseStage implements SandboxStage {
 
   /** 붙잡은 클릭 · 로그인 필요의 결재를 작업 토큰으로 올린다. 올리면 null, 못 올리면 실패로 끝낼 그 끝 */
   async requestApproval(signal: AbortSignal, redactor: Redactor): Promise<RunEnding | null> {
-    const asked = this.approval;
-    if (asked === null || signal.aborted) return null;
-    const failed = (error: string) => RunEnding.submit(error, RunResult.failed(error, redactor));
-    if (!this.job.runToken) return failed('작업 토큰이 없어 결재를 올리지 못했어요');
-    const asAgent = new MoidaServer(new McpClient(this.config.mcpUrl, this.job.runToken));
-    try {
-      await asAgent.requestApproval(asked);
-      return null;
-    } catch (error) {
-      if (!(error instanceof ToolRefused || error instanceof ServerUnreachable)) throw error;
-      const hint =
-        error instanceof ToolRefused
-          ? ` (에이전트의 결재 동작에 ${asked.action}가 있어야 해요)`
-          : '';
-      return failed(`결재를 올리지 못했어요: ${error.message}${hint}`);
-    }
+    if (this.approval === null || signal.aborted) return null;
+    return ApprovalAsk.raise(this.config.mcpUrl, this.job.runToken, this.approval, redactor);
   }
 
   async close(): Promise<void> {
@@ -311,7 +319,9 @@ export class BrowseStage implements SandboxStage {
     if (jobTabs && before !== null && this.free !== null) {
       this.before = null;
       const keep = this.approval !== null ? this.keepTab : null;
-      await jobTabs.settle(this.job.taskId, before, keep).catch(() => 0);
+      // 같이 하기로 남기는 탭은 기한(JobTabs.HELP_MS)이 짧다
+      const ttl = this.approval?.action === BrowseHelp.ACTION ? JobTabs.HELP_MS : JobTabs.KEEP_MS;
+      await jobTabs.settle(this.job.taskId, before, keep, ttl).catch(() => 0);
     }
     this.free?.();
     this.free = null;

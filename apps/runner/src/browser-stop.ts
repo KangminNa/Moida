@@ -16,6 +16,9 @@ export class BrowserStopProblem extends Error {}
 //     "submit": { "role": "button", "name": "로그인" } } }
 //   { "stop": "origins", "page_url": "...", "origins": ["https://static.cdninstagram.com"], "note": "해시태그 화면이 비었어요" }
 //   { "stop": "upload", "page_url": "...", "field": { "role": "button", "name": "사진", "nth": 0 }, "files": ["<결과물 id>", …], "note": "..." }
+//   { "stop": "help", "page_url": "...", "reason": "발행 버튼 위치를 모르겠어요", "ask": "카테고리를 골라 주세요" }
+// help는 같이 하기다 (2026-11-30): 막혔거나 사람이 골라야 할 때. 러너가 그 탭을 남기고 같이 하기 결재(browser.site.help)를 올린다.
+// 관리자가 대화 카드의 화면에서 직접 하거나 말을 남기고 "이어서 하기"(수정 요청)면 같은 작업이 그 탭에서 이어서 돈다.
 // upload는 파일 칸 앞이다 (2026-11-30, 원칙 7): 러너가 그 칸을 붙잡고 같은 대화의 결과물(10개까지)을 받아 승인을 올린다.
 // 승인되면 러너가 그 칸에 그 파일만 넣고 같은 작업이 이어서 돈다 (UploadFiles · BrowserUploads).
 // origins는 허용 출처 밖의 파일이 막혀 화면이 비거나 깨진 자리다 (2026-11-29): 러너가 이 일에서 실제로 막힌 출처만 골라
@@ -39,11 +42,14 @@ export class BrowserStop {
   private static readonly ORIGINS_MAX = 10;
   /** 한 번에 올리는 파일 수 (UploadFiles와 같다) */
   private static readonly FILES_MAX = 10;
+  /** 같이 하기의 까닭 · 물음 (help만) */
+  private static readonly HELP_REASON_MAX = 200;
+  private static readonly HELP_ASK_MAX = 300;
   private static readonly UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   private constructor(
     /** final_click · login · click_plan · origins */
-    readonly kind: 'final_click' | 'login' | 'click_plan' | 'origins' | 'upload',
+    readonly kind: 'final_click' | 'login' | 'click_plan' | 'origins' | 'upload' | 'help',
     readonly pageUrl: string,
     /** 마지막 버튼 (final_click만) */
     readonly button: ButtonRef | null,
@@ -62,6 +68,8 @@ export class BrowserStop {
     readonly origins: readonly string[] = [],
     /** 올릴 결과물 id (upload만, button에 파일 칸) */
     readonly files: readonly string[] = [],
+    /** 같이 하기의 까닭과 물음 (help만) */
+    readonly help: { reason: string; ask: string | null } | null = null,
   ) {}
 
   /** 파일을 읽는다. 없으면 null (AI가 멈추지 않고 끝냈다). 링크 · 큰 파일 · 틀린 모양은 BrowserStopProblem */
@@ -114,9 +122,13 @@ export class BrowserStop {
       const files = BrowserStop.filesOf(r.files);
       return new BrowserStop('upload', url, field, note, null, null, null, [], [], [], files);
     }
+    if (r.stop === 'help') {
+      const help = BrowserStop.helpOf(r);
+      return new BrowserStop('help', url, null, note, null, null, null, [], [], [], [], help);
+    }
     if (r.stop !== 'final_click')
       throw new BrowserStopProblem(
-        'stop은 final_click · login · click_plan · origins · upload 중 하나예요',
+        'stop은 final_click · login · click_plan · origins · upload · help 중 하나예요',
       );
     const button = BrowserStop.buttonOf(r.button, 'button');
     const checks = PageChecks.of(r.check);
@@ -142,6 +154,22 @@ export class BrowserStop {
     if (b.frame !== undefined && b.frame !== null && (frame.length === 0 || frame.length > 200))
       throw new BrowserStopProblem(`${what}.frame은 1~200자예요`);
     return new ButtonRef(role, name, nth, frame || null);
+  }
+
+  /** 같이 하기: 까닭(1~200자, 꼭)과 물음(300자까지, 없어도 됨). 한 줄로 다듬는다 */
+  private static helpOf(r: Record<string, unknown>): { reason: string; ask: string | null } {
+    const line = (v: unknown, max: number) =>
+      typeof v === 'string'
+        ? v
+            .replace(/[\p{Cc}]/gu, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, max)
+        : '';
+    const reason = line(r.reason, BrowserStop.HELP_REASON_MAX);
+    if (!reason) throw new BrowserStopProblem('help의 reason은 막힌 까닭 한 줄이에요');
+    const ask = line(r.ask, BrowserStop.HELP_ASK_MAX);
+    return { reason, ask: ask || null };
   }
 
   /** 올릴 결과물 id: 1~10개 (같은 것은 한 번) */

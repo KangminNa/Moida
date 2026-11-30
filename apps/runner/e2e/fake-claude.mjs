@@ -479,8 +479,21 @@ async function browse() {
     process.stderr.write('브라우저 설정이나 시작 주소가 없어요\n');
     process.exit(6);
   }
-  const res = await fetch(`${endpoint}/json/new?${start}`, { method: 'PUT' });
-  const tab = await res.json();
+  // [fake:help] (2026-11-30): 같이 하기에서 이어서 온 실행이면 새 탭을 열지 않고 남긴 탭(지시문의 지금 탭 주소)에서 이어 간다
+  const helped = /^같이 하기에서 이어서 합니다: .*지금 탭 주소 (\S+)/m.exec(prompt)?.[1];
+  let tab;
+  if (has('help') && helped) {
+    if (!prompt.includes('분류는 일상으로')) {
+      process.stderr.write('관리자의 말이 지시문에 없어요\n');
+      process.exit(9);
+    }
+    const list = await (await fetch(`${endpoint}/json/list`)).json();
+    tab = list.find((t) => t.type === 'page' && t.url === helped);
+    if (!tab) {
+      process.stderr.write(`남긴 탭이 없어요: ${helped}\n`);
+      process.exit(8);
+    }
+  } else tab = await (await fetch(`${endpoint}/json/new?${start}`, { method: 'PUT' })).json();
   for (let i = 0; i < 50; i++) {
     if ((await evaluate(tab.webSocketDebuggerUrl, 'document.readyState')) === 'complete') break;
     await new Promise((done) => setTimeout(done, 100));
@@ -530,7 +543,16 @@ async function browse() {
   }
   if (String(title).includes('로그인'))
     return stop({ stop: 'login', page_url: page, ...(has('login-form') ? { form } : {}) });
-  await evaluate(tab.webSocketDebuggerUrl, "document.querySelector('#title').value = '시험 글'");
+  // [fake:help]: 처음에는 분류를 몰라 같이 하기로 멈춘다. 이어서 오면 사람이 채운 것을 덮지 않는다
+  if (has('help') && !helped)
+    return stop({
+      stop: 'help',
+      page_url: page,
+      reason: '분류를 모르겠어요',
+      ask: '분류를 골라 주세요',
+    });
+  if (!helped)
+    await evaluate(tab.webSocketDebuggerUrl, "document.querySelector('#title').value = '시험 글'");
   writeFileSync(join(steps, 'page-1.jpeg'), Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2, 3, 4]));
   stop({
     stop: 'final_click',

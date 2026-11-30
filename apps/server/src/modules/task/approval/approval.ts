@@ -4,6 +4,7 @@ import { Task } from '../task/task';
 import type { ApprovalNew, ApprovalRow, ApprovalStatus } from '../task.tables';
 import { ApprovalProposedView, ApprovalRequestedView, ApprovalView } from './approval.view';
 import { DecisionAsk } from './decision-ask.policy';
+import { HelpWait } from './help-wait.policy';
 
 // 결재 하나. 위험한 동작을 대상·판 번호와 함께 저장만 하고, 주인이 승인한 뒤에 다른 모듈이 실행한다.
 //   pending → approved · rejected · revision_requested · cancelled
@@ -41,6 +42,7 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
     Approval.RAISE_LIMIT,
     'browser.site.login',
     'browser.site.origins',
+    HelpWait.ACTION,
   ];
   private static readonly NOTE_MAX = 4000;
 
@@ -75,6 +77,7 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
       now,
     );
     task.waitFor(now);
+    if (action === HelpWait.ACTION) approval.expireAt(HelpWait.until(now));
     // 주인이 결정하며 남기는 말이 note를 덮으므로, 에이전트의 말은 실행 기록에 남긴다 (원칙 2)
     task.log(Task.LOG_WRITE, `승인 요청: ${action}${note ? ` (${note})` : ''}`, 0, now);
     return approval;
@@ -329,7 +332,18 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
     } else if (r.status === Approval.APPROVED) task.resume();
     else if (r.status === Approval.REVISION_REQUESTED)
       task.returnForRevision(r.note, r.target_kind, r.target_id, r.target_version);
-    else if (r.status === Approval.REJECTED) task.cancel(now);
+    else if (r.status === Approval.REJECTED && r.action === HelpWait.ACTION) {
+      // 같이 하기를 멈췄다 (반려 · 기한): 사람이 하지 않은 일이라 취소가 아니라 실패로 남긴다 (HelpWait)
+      task.resume();
+      task.fail(r.note ?? HelpWait.LAPSED, now);
+    } else if (r.status === Approval.REJECTED) task.cancel(now);
+  }
+
+  /** 대화에서 관리자가 한 말을 대표가 같이 하기에 전한다 (reply_worker, 2026-11-30): "이어서 하기"와 같다 */
+  relayHelp(leadId: string, said: string, now: Date): void {
+    if (this.row.action !== HelpWait.ACTION) throw new RuleViolation('같이 하기가 아니에요');
+    this.put('agent_decided', true);
+    this.requestRevision(leadId, `${HelpWait.RELAYED}${said.trim()}`, now);
   }
 
   view(): ApprovalView {

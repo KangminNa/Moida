@@ -6,6 +6,7 @@ import { useLiveValue } from '../../_lib/use-live';
 import {
   actionLabel,
   CALL_API,
+  HELP_SITE,
   LOGIN_SITE,
   MERGE_PULL,
   ORIGINS_SITE,
@@ -56,7 +57,7 @@ const COLUMNS: readonly { key: string; title: string; actions: readonly string[]
     title: '설정 바꾸기',
     actions: [SETTING_CHANGE, PLUG_TOOL, PLUG_API, ORIGINS_SITE, RAISE_LIMIT],
   },
-  { key: 'mine', title: '직접 할 것', actions: [LOGIN_SITE] },
+  { key: 'mine', title: '직접 할 것', actions: [LOGIN_SITE, HELP_SITE] },
 ];
 
 function columnOf(action: string): string {

@@ -4,7 +4,7 @@
 import { TableColumns } from '../../../apps/server/src/plugin-api';
 
 const { boolean, customType, integer, jsonb, pgSchema, text, timestamp, uuid } = TableColumns;
-import type { ClickConfirmState, ClickPlanStatus, ClickStatus, IntegrationMode, IntegrationReviewVerdict, IntegrationStatus, ReadStatus, RunErrorKind, RunStatus, ShotKind, ShotMime, SuggestionStatus } from './tables';
+import type { ClickConfirmState, ClickPlanStatus, ClickStatus, HelpStatus, IntegrationMode, IntegrationReviewVerdict, IntegrationStatus, ReadStatus, RunErrorKind, RunStatus, ShotKind, ShotMime, SuggestionStatus } from './tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const browserTabsSchema = pgSchema('browser_tabs');
@@ -86,6 +86,23 @@ export const endpoints = browserTabsSchema.table('endpoints', {
   last_task_id: uuid('last_task_id').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+});
+
+/** browser_tabs.helps */
+export const helps = browserTabsSchema.table('helps', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  task_id: uuid('task_id').notNull(),
+  site_id: uuid('site_id').notNull(),
+  page_url: text('page_url').notNull(),
+  tab_id: text('tab_id').notNull(),
+  reason: text('reason').notNull(),
+  ask: text('ask'),
+  status: text('status').$type<HelpStatus>().notNull(),
+  approval_id: uuid('approval_id'),
+  decided_at: timestamp('decided_at', { withTimezone: true }),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  version: integer('version').notNull(),
 });
 
 /** browser_tabs.integration_reviews */

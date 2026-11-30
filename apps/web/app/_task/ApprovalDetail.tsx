@@ -19,10 +19,12 @@ import {
 import { ClickTarget, LoginDecide, LoginTarget, PlanTarget } from './BrowserApproval';
 import { ChatCardApproval } from './ChatCardApproval';
 import { DecisionDecide, DecisionTarget } from './DecisionApproval';
+import { HelpDecide, HelpTarget } from './HelpApproval';
 import {
   APPROVE_LABELS,
   actionLabel,
   DECIDE,
+  HELP_SITE,
   LOGIN_SITE,
   MERGE_PULL,
   PUBLISH_POST,
@@ -153,6 +155,8 @@ function Loaded({
         <ClickTarget approval={a} />
       ) : a.action === LOGIN_SITE ? (
         <LoginTarget approval={a} reload={reload} />
+      ) : a.action === HELP_SITE ? (
+        <HelpTarget approval={a} />
       ) : a.action === DECIDE ? (
         <DecisionTarget approval={a} />
       ) : a.target.kind === 'chat' ? (
@@ -193,11 +197,15 @@ function Loaded({
       {a.status === 'pending' && a.action === LOGIN_SITE && (
         <LoginDecide approval={a} reload={reload} />
       )}
+      {a.status === 'pending' && a.action === HELP_SITE && (
+        <HelpDecide approval={a} reload={reload} />
+      )}
       {a.status === 'pending' && a.action === DECIDE && (
         <DecisionDecide approval={a} reload={reload} />
       )}
       {a.status === 'pending' &&
         a.action !== LOGIN_SITE &&
+        a.action !== HELP_SITE &&
         a.action !== DECIDE &&
         a.target.kind !== 'chat' && (
           <Decide

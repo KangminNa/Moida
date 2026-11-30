@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import type { BrowserPages } from './browser-page';
+import type { BrowserPages, BrowserTab } from './browser-page';
 import { BrowserStop } from './browser-stop';
+import type { HelpCalls } from './help-calls';
 import { ToolRefused } from './mcp-client';
 import type { MoidaServer } from './moida-server';
 import { StopHold } from './stop-hold';
@@ -25,6 +26,67 @@ function holdWith(needed: (origins: readonly string[]) => Promise<unknown>) {
   } as unknown as MoidaServer;
   return { hold: new StopHold(server, {} as BrowserPages, 'task-1'), sent };
 }
+
+describe('같이 하기 붙잡기 (StopHold.help, 2026-11-30)', () => {
+  const stop = BrowserStop.of({
+    stop: 'help',
+    page_url: 'https://blog.example/write',
+    reason: '발행 버튼이 안 보여요',
+    ask: '분류를 골라 주세요',
+  });
+  const tab = { id: 'tab-9', url: 'https://blog.example/write', title: '글쓰기' } as BrowserTab;
+  const pages = { shot: async () => 'aGk=' } as unknown as BrowserPages;
+
+  test('그 탭의 화면 · 까닭 · 물음을 러너의 도구로 남기고 같이 하기 결재를 준비한다', async () => {
+    const sent: unknown[] = [];
+    const helps = {
+      needed: async (task: string, page: unknown) => {
+        sent.push([task, page]);
+        return { siteId: 'site-1', siteVersion: 4, siteName: 'blog.example', helpId: 'help-1' };
+      },
+    } as unknown as HelpCalls;
+    const hold = new StopHold({} as MoidaServer, pages, 'task-1', '', undefined, helps);
+    const held = await hold.any(stop, tab, new AbortController().signal, [], async () => new Map());
+    assert.ok('approval' in held, JSON.stringify(held));
+    assert.deepEqual(sent, [
+      [
+        'task-1',
+        {
+          url: 'https://blog.example/write',
+          title: '글쓰기',
+          image: 'aGk=',
+          tabId: 'tab-9',
+          reason: '발행 버튼이 안 보여요',
+          ask: '분류를 골라 주세요',
+        },
+      ],
+    ]);
+    assert.deepEqual(
+      [
+        held.approval.action,
+        held.approval.targetKind,
+        held.approval.targetId,
+        held.approval.requestId,
+      ],
+      ['browser.site.help', 'browser_site', 'site-1', 'browser-help:help-1'],
+    );
+    assert.equal(held.approval.note, '같이 하기: 발행 버튼이 안 보여요 · 물음: 분류를 골라 주세요');
+  });
+
+  test('탭을 못 찾거나 서버가 거절하면 실패로 끝낼 까닭', async () => {
+    const refused = {
+      needed: async () => {
+        throw new ToolRefused('rule', '둘러보기에서는 누르거나 로그인하지 않아요');
+      },
+    } as unknown as HelpCalls;
+    const hold = new StopHold({} as MoidaServer, pages, 'task-1', '', undefined, refused);
+    const signal = new AbortController().signal;
+    const noTab = await hold.help(stop, null, signal);
+    assert.ok('error' in noTab && /탭을 찾지 못했어요/.test(noTab.error));
+    const denied = await hold.help(stop, tab, signal);
+    assert.ok('error' in denied && /같이 하기를 남기지 못했어요/.test(denied.error));
+  });
+});
 
 describe('막힌 출처 붙잡기 (StopHold.origins)', () => {
   test('실제로 막힌 출처만 보내고 허용 출처 더하기 결재를 준비한다', async () => {
