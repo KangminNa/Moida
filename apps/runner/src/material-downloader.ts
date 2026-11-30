@@ -14,12 +14,25 @@ export class MaterialGone extends Error {}
 /** 받은 파일이 표와 다르거나 서버가 재료를 주지 않는다 (재료가 아님 · 임대를 잃음). 일을 실패로 끝낸다 */
 export class MaterialBroken extends Error {}
 
+/** begin_download의 답: 표의 주소 · 머리글 · 값과 파일의 이름 · 크기 · sha256 · 형식 */
+export type DownloadTicket = {
+  path: string;
+  header: string;
+  token: string;
+  name: string;
+  size: number;
+  sha256: string;
+  mime: string;
+};
+
 /** 받아 둔 재료 파일 하나 */
 export class MaterialFile {
   constructor(
     /** inputs/ 안의 이름 */
     readonly name: string,
     readonly size: number,
+    /** 서버가 알아본 형식 (승인 뒤 파일 올리기가 본다, 2026-11-30) */
+    readonly mime = '',
   ) {}
 }
 
@@ -125,7 +138,7 @@ export class MaterialDownloader {
       throw new MaterialBroken(`받은 재료가 표와 달라요: ${ticket.name}`);
     }
     this.taken.add(name);
-    return new MaterialFile(name, size);
+    return new MaterialFile(name, size, ticket.mime);
   }
 
   /** 안전한 이름. 거를 것이 있으면 재료-<id 앞부분>, 겹치면 " (2)"처럼 번호 */

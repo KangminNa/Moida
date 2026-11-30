@@ -48,6 +48,8 @@ type Note = (event: RunEvent) => void;
 // 결재는 AI가 아니라 러너가 올린다: 지문과 화면이 있어야 승인 뒤에 "같은 버튼"을 확인할 수 있다 (ClickRunner가 누른다).
 export class BrowseStage implements SandboxStage {
   private static readonly STOPPING = '러너가 멈춰요';
+  private static readonly EXPLORE_STOP =
+    '둘러보기에서는 누르거나 출처를 더하지 않아요 (멈춘 자리는 두고 끝내요)';
 
   readonly workspaceRoom = null;
   readonly needsOutputs = false;
@@ -136,7 +138,9 @@ export class BrowseStage implements SandboxStage {
       this.before = new Set(tabs.map((t) => t.id));
       if (!this.plan.loginNeeded) {
         // code 모드면 관문이 바깥 가로채기를 건다 (browser_run · Playwright MCP 모두 그 관문으로)
-        this.gate = await CdpGate.forJob(this.host, this.plan.code ? site.origins : null);
+        // 승인 뒤 파일을 넣은 탭이 있으면 그 탭에서 이어 간다 (2026-11-30): 관문이 그 탭을 이 일의 탭으로 허락한다
+        const keep = tabs.find((t) => t.id === this.plan?.uploaded?.tabId)?.id ?? null;
+        this.gate = await CdpGate.forJob(this.host, this.plan.code ? site.origins : null, keep);
         this.tap = new NetworkTap(this.pages, site.origins);
         this.tap.start();
         if (this.plan.clickPlan) {
@@ -179,6 +183,7 @@ export class BrowseStage implements SandboxStage {
       held: plan.held?.pageUrl ?? null,
       plan: plan.clickPlan?.summary ?? null,
       left: plan.clickPlan?.left ?? null,
+      uploaded: plan.uploaded?.line ?? null,
       code: this.gate?.origins != null,
     });
     const browse = new BrowsePlan(
@@ -254,16 +259,10 @@ export class BrowseStage implements SandboxStage {
       return (await asked) ?? done;
     }
     if (site === null) {
-      note(
-        new RunEvent(
-          RunEvent.ERROR,
-          '둘러보기에서는 누르거나 출처를 더하지 않아요 (멈춘 자리는 두고 끝내요)',
-          0,
-        ),
-      );
+      note(new RunEvent(RunEvent.ERROR, BrowseStage.EXPLORE_STOP, 0));
       return done;
     }
-    const hold = new StopHold(this.server, this.pages, this.job.taskId);
+    const hold = new StopHold(this.server, this.pages, this.job.taskId, this.config.serverUrl);
     // 승인 뒤에 쓸 탭: 붙잡은 클릭은 그 탭에서 누르고, 누르기 계획은 이어서 도는 실행이 그 탭을 다시 찾는다
     const tab = stop.kind === 'origins' ? null : await this.tabOf(stop.pageUrl, signal);
     const held =

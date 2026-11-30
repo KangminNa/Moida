@@ -29,6 +29,8 @@ export type Click = {
   status: string;
   reason: string | null;
   afterUrl: string | null;
+  /** 승인 뒤 넣을 파일 (2026-11-30). 버튼이면 null, 옛 서버면 없음 */
+  files?: { outputId: string; name: string; size: number; mime: string }[] | null;
   version: number;
   createdAt: string;
 };

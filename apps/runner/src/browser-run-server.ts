@@ -37,7 +37,8 @@ export class BrowserRunServer {
           '이 사이트 일의 탭에서 Playwright 코드(async 함수 본문)를 한 번에 돌리고 답만 돌려준다. 여러 동작을 한 코드로 묶는다. ' +
           '쓸 수 있는 것: page(지금 탭) · state(호출 사이에 남는 칸) · open(주소) · use(번호) · tabs() · nextTab(() => 새 탭을 여는 동작) · ' +
           'read(선택자?) 보이는 글자 · aria(선택자?) 그 부분의 접근성 요약 · shot(이름?) 화면 저장 · wait(ms) · console.log · ' +
-          'stop({ button: { role, name, nth }, note, check? }) 마지막 버튼 앞에서 멈추기(누르지 않는다). ' +
+          'stop({ button: { role, name, nth }, note, check? }) 마지막 버튼 앞에서 멈추기(누르지 않는다) · ' +
+          'upload({ field: { role, name, nth }, files: [결과물 id], note }) 파일 칸 앞에서 멈추기(승인 뒤 러너가 그 칸에 넣고 이 일이 이어서 온다). ' +
           'return 값이 답이 된다(8KB까지). 허용 출처 밖 요청은 막힌다. page.evaluate · route · context · require 같은 이름은 쓰지 않는다.',
         inputSchema: {
           type: 'object',

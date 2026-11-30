@@ -76,7 +76,9 @@ const INSPECT = `function () {
   };
 }`;
 
-type Inspected = {
+export type Inspected = {
+  /** 찾은 요소의 DOM 노드 (파일 칸에 파일을 넣을 때, 2026-11-30) */
+  node?: number;
   box: { x: number; y: number; width: number; height: number };
   center: { x: number; y: number };
   onTop: boolean;
@@ -161,13 +163,15 @@ export class BrowserPages {
     button: ButtonRef,
     signal: AbortSignal,
     checks: readonly string[] = [],
+    /** 파일 칸이다 (승인 뒤 파일 올리기, 2026-11-30): 숨긴 <input type=file>은 보이지 않아도 붙잡는다 */
+    field = false,
   ): Promise<HeldButton> {
     return this.on(tab, signal, async (s) => {
       await s.send('Page.bringToFront');
       const pageUrl = await BrowserPages.locationOf(s);
       const found = await BrowserPages.find(s, button);
       if (found === null) throw new ButtonProblem(`버튼이 없어요: ${button.role} "${button.name}"`);
-      const problem = BrowserPages.unusable(found);
+      const problem = BrowserPages.unusable(found, field);
       if (problem) throw new ButtonProblem(problem);
       const missing = await PageChecks.onPage(s, checks);
       if (missing) throw new ButtonProblem(missing);
@@ -262,16 +266,23 @@ export class BrowserPages {
   }
 
   /** 접근성 트리에서 역할 + 이름이 같은 nth번째 노드를 찾아 확인한다. 없으면 null */
-  private static async find(s: DevToolsSession, button: ButtonRef): Promise<Inspected | null> {
+  static async find(s: DevToolsSession, button: ButtonRef): Promise<Inspected | null> {
     const doc = (await s.send('DOM.getDocument', { depth: 0 })).root as { nodeId: number };
-    const tree = await s.send('Accessibility.queryAXTree', {
-      nodeId: doc.nodeId,
-      accessibleName: button.name,
-      role: button.role,
-    });
-    const nodes = ((tree.nodes ?? []) as { ignored?: boolean; backendDOMNodeId?: number }[]).filter(
-      (n) => !n.ignored && typeof n.backendDOMNodeId === 'number',
-    );
+    type AxNode = { ignored?: boolean; backendDOMNodeId?: number; name?: { value?: unknown } };
+    const named = (n: AxNode) => String(n.name?.value ?? '').trim() === button.name;
+    const query = async (accessibleName?: string) => {
+      const tree = await s.send('Accessibility.queryAXTree', {
+        nodeId: doc.nodeId,
+        accessibleName,
+        role: button.role,
+      });
+      return ((tree.nodes ?? []) as AxNode[]).filter(
+        (n) => !n.ignored && typeof n.backendDOMNodeId === 'number' && named(n),
+      );
+    };
+    // 파일 칸(<input type=file>)은 이름으로 찾으면 나오지 않는다 (2026-11-30 실제 Chromium): 역할로 찾아 이름을 맞춘다
+    let nodes = await query(button.name);
+    if (nodes.length === 0) nodes = await query();
     const node = nodes[button.nth];
     if (!node) return null;
     const resolved = await s.send('DOM.resolveNode', { backendNodeId: node.backendDOMNodeId });
@@ -282,12 +293,13 @@ export class BrowserPages {
       functionDeclaration: INSPECT,
       returnByValue: true,
     });
-    return ((inspected.result as { value?: Inspected } | undefined)?.value ??
-      null) as Inspected | null;
+    const value = (inspected.result as { value?: Inspected } | undefined)?.value;
+    return value ? { ...value, node: node.backendDOMNodeId } : null;
   }
 
-  /** 누를 수 없는 까닭. 누를 수 있으면 null */
-  private static unusable(found: Inspected): string | null {
+  /** 누를 수 없는 까닭. 누를 수 있으면 null. 파일 칸(field)의 <input type=file>은 숨겨져 있어도 된다 */
+  static unusable(found: Inspected, field = false): string | null {
+    if (field && found.tag === 'input' && found.type === 'file') return null;
     if (!found.visible) return '버튼이 보이지 않아요';
     if (!found.enabled) return '버튼이 꺼져 있어요';
     if (!found.onTop) return '버튼이 다른 것에 가려져 있어요';
@@ -295,14 +307,14 @@ export class BrowserPages {
   }
 
   /** 실제 마우스 이벤트로 누른다 (옮기고 · 누르고 · 떼고) */
-  private static async click(s: DevToolsSession, at: { x: number; y: number }): Promise<void> {
+  static async click(s: DevToolsSession, at: { x: number; y: number }): Promise<void> {
     await s.send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: at.x, y: at.y });
     const press = { x: at.x, y: at.y, button: 'left', clickCount: 1 };
     await s.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...press });
     await s.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...press });
   }
 
-  private static async locationOf(s: DevToolsSession): Promise<string> {
+  static async locationOf(s: DevToolsSession): Promise<string> {
     const read = await s.send('Runtime.evaluate', {
       expression: 'location.href',
       returnByValue: true,
@@ -311,7 +323,7 @@ export class BrowserPages {
   }
 
   /** 보이는 화면을 JPEG로. 300KB를 넘으면 질을 낮춰 다시. 끝내 넘으면 null */
-  private static async capture(s: DevToolsSession): Promise<string | null> {
+  static async capture(s: DevToolsSession): Promise<string | null> {
     for (const quality of BrowserPages.QUALITIES) {
       const shot = await s.send('Page.captureScreenshot', { format: 'jpeg', quality });
       const data = String(shot.data ?? '');
@@ -321,7 +333,7 @@ export class BrowserPages {
   }
 
   /** 탭 하나에 CDP로 붙어 use를 돌리고 닫는다 */
-  private async on<T>(
+  async on<T>(
     tab: BrowserTab,
     signal: AbortSignal,
     use: (s: DevToolsSession) => Promise<T>,

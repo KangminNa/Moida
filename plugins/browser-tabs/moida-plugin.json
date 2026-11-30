@@ -1,6 +1,6 @@
 {
   "name": "browser-tabs",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "moida": ">=0.18",
   "description": "서버 브라우저로 하는 일: 주소를 탭으로 읽고, 등록한 사이트(로그인된 프로필)나 둘러보기(새 빈 창)에서 AI 에이전트가 일하고, 마지막 버튼은 결재 뒤 러너가 같은 버튼인지 확인하고 누른다. 콘솔에서 화면을 보고 누르고 사이트 세션을 지운다. 되풀이하는 일은 사이트 도구(Playwright 코드)로 굳혀 에이전트가 AI 없이 부른다 (쓰기 도구는 검토자 짝 · 부를 때마다 결재)",
   "guide": {
@@ -496,7 +496,7 @@
     },
     "browser_click_hold": {
       "operation": "holdClick",
-      "description": "AI가 멈춘 마지막 버튼을 러너가 다시 찾아 붙잡는다: 탭 · 주소 · 역할 · 이름 · 순번 · 자리 · 지문(sha256)과 멈춘 화면. 페이지는 사이트의 허용 출처 안이어야 한다. 받은 click_id · version으로 request_approval(browser.site.publish, target_kind browser_click)을 올린다. 그 작업의 임대를 쥔 러너만.",
+      "description": "AI가 멈춘 마지막 버튼(또는 files가 있으면 파일 칸)을 러너가 다시 찾아 붙잡는다: 탭 · 주소 · 역할 · 이름 · 순번 · 자리 · 지문(sha256)과 멈춘 화면. 페이지는 사이트의 허용 출처 안이어야 한다. 받은 click_id · version으로 request_approval(browser.site.publish, target_kind browser_click)을 올린다. 그 작업의 임대를 쥔 러너만.",
       "input": {
         "properties": {
           "task_id": {
@@ -580,6 +580,26 @@
             "items": { "type": "string", "maxLength": 40 },
             "description": "사람이 넣을 칸의 이름 (개인정보 규칙 ①: 결제 수단 · 본인 인증 번호 · 주민번호). 관리자가 승인 카드의 화면에서 넣은 뒤 승인한다"
           },
+          "files": {
+            "type": "array",
+            "minItems": 1,
+            "maxItems": 10,
+            "description": "승인 뒤 이 칸에 넣을 파일 (2026-11-30 파일 올리기). 있으면 누르지 않고 승인 뒤 이 칸에 넣은 다음 같은 작업이 이어서 돈다. 러너가 그 일의 임대로 받은 같은 대화의 결과물만 (begin_download)",
+            "items": {
+              "type": "object",
+              "properties": {
+                "output_id": { "type": "string", "format": "uuid" },
+                "name": { "type": "string", "maxLength": 200 },
+                "size": { "type": "integer", "minimum": 1, "maximum": 20971520 },
+                "mime": {
+                  "type": "string",
+                  "maxLength": 100,
+                  "description": "image/png · image/jpeg · image/gif · image/webp · application/pdf · text/plain · text/markdown · text/csv"
+                }
+              },
+              "required": ["output_id", "name", "size", "mime"]
+            }
+          },
           "image": {
             "type": "string",
             "maxLength": 409604,
@@ -609,7 +629,7 @@
     },
     "browser_click_save": {
       "operation": "saveClick",
-      "description": "가져간 클릭의 결과를 남긴다: clicked(같은 페이지 · 같은 버튼이라 눌렀다, 누른 뒤 화면) 또는 changed(달라서 누르지 않았다, 이유와 그때의 화면). 결과로 작업이 끝난다.",
+      "description": "가져간 클릭의 결과를 남긴다: clicked(같은 페이지 · 같은 버튼이라 눌렀다 · 파일 칸이면 넣었다, 그 뒤 화면) 또는 changed(달라서 누르지도 넣지도 않았다, 이유와 그때의 화면). 클릭이면 결과로 작업이 끝나고, 파일을 넣었으면 같은 작업이 이어서 돈다.",
       "input": {
         "properties": {
           "id": {

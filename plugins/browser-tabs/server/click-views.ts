@@ -21,6 +21,8 @@ export class JobView {
     private readonly plan: Readonly<ClickPlanRow> | null = null,
     /** 사이트 일을 코드(browser_run)로 움직이는가 (설정 browserMode, 2026-11-30) */
     private readonly browserMode: 'code' | 'mcp' = 'code',
+    /** 승인 뒤 파일을 넣은 마지막 칸 (이어서 도는 실행이 그 탭에서 이어 간다, 2026-11-30) */
+    private readonly uploaded: Readonly<ClickRow> | null = null,
   ) {}
 
   toJSON() {
@@ -41,6 +43,17 @@ export class JobView {
       build: this.build?.toJSON() ?? null,
       click_plan: this.plan ? new PlanPartView(this.plan).toJSON() : null,
       browser_mode: this.browserMode,
+      uploaded: this.uploaded
+        ? {
+            click_id: this.uploaded.id,
+            page_url: this.uploaded.page_url,
+            tab_id: this.uploaded.tab_id,
+            field: this.uploaded.name,
+            files: (Array.isArray(this.uploaded.files) ? this.uploaded.files : []).map((f) =>
+              String((f as { name?: unknown }).name ?? ''),
+            ),
+          }
+        : null,
     };
   }
 }
@@ -144,6 +157,8 @@ export class NextClickView {
             nth: r.nth,
             fingerprint: r.fingerprint,
             checks: r.checks,
+            /** 승인 뒤 올릴 파일 (있으면 누르지 않고 이 칸에 넣는다, 2026-11-30) */
+            files: Array.isArray(r.files) ? r.files : null,
           }
         : null,
     };
@@ -246,6 +261,12 @@ export class ClickView {
       checks: r.checks,
       /** 사람이 넣을 칸 (개인정보 규칙 ①): 관리자가 승인 카드의 화면에서 직접 넣은 뒤 승인한다. AI는 넣지 않는다 */
       humanFields: r.human_fields,
+      /** 승인 뒤 이 칸에 넣을 파일 (올리기, 2026-11-30). 클릭이면 null */
+      files: Array.isArray(r.files)
+        ? (r.files as { output_id: string; name: string; size: number; mime: string }[]).map(
+            (f) => ({ outputId: f.output_id, name: f.name, size: f.size, mime: f.mime }),
+          )
+        : null,
       status: r.status,
       reason: r.reason,
       afterUrl: r.after_url,

@@ -6,6 +6,7 @@ import { Job } from './job';
 import { RunMemo } from './job-lineage';
 import type { Json } from './json';
 import { LoginCalls } from './login-calls';
+import type { DownloadTicket } from './material-downloader';
 import type { McpClient } from './mcp-client';
 import { NoteSource } from './note-source';
 import { OriginCalls } from './origin-calls';
@@ -15,6 +16,7 @@ import { type ProgressBatch, ProgressState, type RunResult } from './progress';
 import type { RunRecordBody } from './run-recorder';
 import type { RunnerAbility } from './runner-ability';
 import { SiteToolCalls } from './site-tool-calls';
+import type { UploadFile } from './upload-files';
 
 /** ai_signin의 답: 주인이 붙여 넣은 코드(한 번만), 취소됐는가, 작업의 상태 */
 export class SigninReply {
@@ -179,14 +181,7 @@ export class MoidaServer {
     taskId: string,
     outputId: string,
     stop?: AbortSignal,
-  ): Promise<{
-    path: string;
-    header: string;
-    token: string;
-    name: string;
-    size: number;
-    sha256: string;
-  }> {
+  ): Promise<DownloadTicket> {
     const body = await this.mcp.call(
       'begin_download',
       { task_id: taskId, output_id: outputId },
@@ -200,6 +195,7 @@ export class MoidaServer {
       name: body.text('name'),
       size: body.number('size'),
       sha256: body.text('sha256'),
+      mime: body.optionalText('mime') ?? '',
     };
   }
 
@@ -309,7 +305,11 @@ export class MoidaServer {
   async holdClick(
     taskId: string,
     held: HeldButton,
-    { note, human }: { note: string | null; human: readonly string[] },
+    {
+      note,
+      human,
+      files = null,
+    }: { note: string | null; human: readonly string[]; files?: readonly UploadFile[] | null },
   ): Promise<{ clickId: string; version: number }> {
     const body = await this.mcp.call('browser_click_hold', {
       task_id: taskId,
@@ -324,6 +324,7 @@ export class MoidaServer {
       ...(note ? { note } : {}),
       ...(held.checks.length > 0 ? { checks: held.checks } : {}),
       ...(human.length > 0 ? { human_fields: human } : {}),
+      ...(files ? { files } : {}),
       image: held.image,
     });
     return { clickId: body.text('click_id'), version: body.number('version') };

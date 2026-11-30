@@ -62,6 +62,9 @@ export function Clicks({ call, notify }: Props) {
               <span className="label-mono">
                 {STATUS[c.status] ?? c.status} · {c.pageTitle || c.pageUrl}
               </span>
+              {c.files && (
+                <p className="note">파일 넣기 · {c.files.map((f) => f.name).join(', ')}</p>
+              )}
               {c.reason && <p className="note">{c.reason}</p>}
               <div className="row">
                 <a className="ghost small fit" href={`/admin/tasks/${c.taskId}`}>

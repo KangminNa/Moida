@@ -52,10 +52,12 @@ export class CdpGate {
   static async forJob(
     host: BrowserHost | null,
     origins: readonly string[] | null = null,
+    /** 이어 갈 탭 (승인 뒤 파일을 넣은 탭, 2026-11-30): 있으면 새 탭 대신 그 탭을 허락한다 */
+    keep: string | null = null,
   ): Promise<CdpGate | null> {
     if (host === null) return null;
     try {
-      return await CdpGate.open(host, [await host.openTab()], origins);
+      return await CdpGate.open(host, [keep ?? (await host.openTab())], origins);
     } catch {
       return null;
     }

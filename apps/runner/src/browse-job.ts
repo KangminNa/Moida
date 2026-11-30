@@ -23,6 +23,23 @@ export class HeldPage {
   ) {}
 }
 
+/** 승인 뒤 파일을 넣은 마지막 칸 (2026-11-30): 이어서 도는 실행은 그 탭에서 이어 간다 */
+export class UploadedPage {
+  constructor(
+    readonly pageUrl: string,
+    readonly tabId: string,
+    /** 파일 칸의 이름 */
+    readonly field: string,
+    /** 넣은 파일 이름 */
+    readonly files: readonly string[],
+  ) {}
+
+  /** 지시문 틀 site의 uploaded 한 줄 */
+  get line(): string {
+    return `${this.field} 칸에 ${this.files.join(', ')} (${this.pageUrl})`;
+  }
+}
+
 /** 승인된 누르기 계획 (F2, 2026-11-21): 이 실행에서 AI가 browser_press로 요청하면 러너가 누른다 */
 export class ClickPlan {
   constructor(
@@ -53,12 +70,15 @@ export class BrowseJob {
      * "mcp"면 예전처럼 Playwright MCP만. 칸이 없으면(옛 서버) 기본값 code
      */
     readonly code = true,
+    /** 승인 뒤 파일을 넣은 마지막 칸 (옛 서버는 없다) */
+    readonly uploaded: UploadedPage | null = null,
   ) {}
 
   static from(body: Json): BrowseJob {
     const site = body.field('site') ? body.child('site') : null;
     const held = body.field('held') ? body.child('held') : null;
     const plan = body.field('click_plan') ? body.child('click_plan') : null;
+    const up = body.field('uploaded') ? body.child('uploaded') : null;
     return new BrowseJob(
       site === null
         ? null
@@ -78,6 +98,14 @@ export class BrowseJob {
         ? null
         : new ClickPlan(plan.text('id'), plan.text('summary'), plan.number('left')),
       body.optionalText('browser_mode') !== 'mcp',
+      site === null || up === null
+        ? null
+        : new UploadedPage(
+            up.text('page_url'),
+            up.optionalText('tab_id') ?? '',
+            up.text('field'),
+            up.texts('files'),
+          ),
     );
   }
 
@@ -98,6 +126,8 @@ export class ApprovedClick {
     readonly fingerprint: string,
     /** 누르기 직전에 화면에 있는지 다시 볼 글자 (누르기 전 내용 확인) */
     readonly checks: readonly string[],
+    /** 승인 뒤 이 칸에 넣을 파일 이름 (파일 올리기, 2026-11-30). 클릭이면 null */
+    readonly files: readonly string[] | null = null,
   ) {}
 
   static from(click: Json): ApprovedClick {
@@ -110,6 +140,7 @@ export class ApprovedClick {
       new ButtonRef(click.text('role'), click.text('name'), click.number('nth')),
       click.text('fingerprint'),
       click.texts('checks'),
+      click.field('files') ? click.list('files').map((f) => f.text('name')) : null,
     );
   }
 }

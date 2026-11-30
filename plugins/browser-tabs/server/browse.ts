@@ -9,6 +9,7 @@ import { noteBrowse } from './repeats';
 import { clickPlans, sites } from './schema';
 import { addShot, decodeImage, imageOf } from './shots';
 import { siteForPage } from './sites';
+import { lastUpload } from './uploads';
 
 // 러너가 빌린 browse 작업의 자리(사이트 · 둘러보기)와 로그인 필요. 로그인 필요의 결재(browser.site.login)는 러너가 올리고,
 // 관리자가 콘솔 화면에서 로그인한 뒤 "로그인했어요"(그 결재의 수정 요청)를 누르면 표시를 비우고 같은 작업이 이어서 돈다 (approvals.ts)
@@ -46,7 +47,8 @@ export class BrowserJob extends Command<{ taskId: string }> {
     // 앞 실행에서 요청만 하고 가져가지 않은 누르기는 닫는다 (그 AI는 이제 기다리지 않는다). 승인된 계획이 있으면 함께 (F2)
     await settlePlans(work, input.taskId, false);
     const plan = await work.row(clickPlans, { task_id: input.taskId, status: 'approved' });
-    return new JobView(place.site, place.held, build, plan, this.browserMode);
+    const uploaded = place.site ? await lastUpload(work, input.taskId) : null;
+    return new JobView(place.site, place.held, build, plan, this.browserMode, uploaded);
   }
 }
 

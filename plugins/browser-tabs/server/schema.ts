@@ -66,6 +66,7 @@ export const clicks = browserTabsSchema.table('clicks', {
   confirm_ref: text('confirm_ref'),
   confirm_title: text('confirm_title'),
   human_fields: text('human_fields').array().notNull(),
+  files: jsonb('files'),
 });
 
 /** browser_tabs.endpoints */
