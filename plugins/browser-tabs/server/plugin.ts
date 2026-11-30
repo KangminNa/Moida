@@ -17,6 +17,8 @@ import {
   RebuildIntegration,
   TurnOffIntegration,
 } from './integrations';
+import { LiveBrowser } from './live';
+import { JobLive, LiveScreens, YieldSite } from './live-ops';
 import { LoginCard, NextLogin, SaveLogin, SendLogin } from './login-card';
 import { LoginInbox } from './login-inbox';
 import { OriginsNeeded } from './origins';
@@ -63,6 +65,12 @@ export default class BrowserTabsPlugin extends BasePlugin {
     const cast = new ScreenCastGateway(screen);
     // 로그인 카드의 값: 이 프로세스의 메모리에만 (DB에 남기지 않는다, 2026-11-19)
     const logins = new LoginInbox();
+    // 사람이 쓰는 중 · 도는 사이트 일의 탭 (서버 메모리, 2026-11-30)
+    const live = new LiveBrowser();
+    const siteLimit = Math.min(
+      Math.max(Number(moida.settings().get('siteConcurrency') ?? '3') || 3, 1),
+      6,
+    );
     // 고장 난 사이트 도구를 하루 한 번 저절로 다시 굳히는가 (설정 autoRepair, 기본 켬)
     const autoRepair = moida.settings().get('autoRepair') !== 'false';
     // 사이트 일에서 기록한 API로 사이트 도구를 저절로 만드는가 (설정 autoApiTools, 기본 켬, 2026-11-19 B3)
@@ -74,7 +82,7 @@ export default class BrowserTabsPlugin extends BasePlugin {
     for (const operation of [
       new ListReads(),
       new RequestRead(),
-      new PendingReads(logins),
+      new PendingReads(logins, live, siteLimit),
       new SaveRead(),
       new AskPageReads(),
       new PageReadResults(),
@@ -110,8 +118,11 @@ export default class BrowserTabsPlugin extends BasePlugin {
       new ListShots(),
       new ShotDetail(),
       new ScreenRead(screen, cast),
-      new ScreenStreamRead(screen, cast),
-      new ScreenControl(cast),
+      new ScreenStreamRead(screen, cast, live),
+      new ScreenControl(cast, screen, live),
+      new JobLive(live),
+      new LiveScreens(live),
+      new YieldSite(live),
       new ListIntegrations(),
       new IntegrationDetail(),
       new BuildIntegration(),

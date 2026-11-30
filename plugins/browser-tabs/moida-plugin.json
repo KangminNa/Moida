@@ -1,6 +1,6 @@
 {
   "name": "browser-tabs",
-  "version": "0.22.0",
+  "version": "0.23.0",
   "moida": ">=0.21",
   "description": "서버 브라우저로 하는 일: 주소를 탭으로 읽고, 등록한 사이트(로그인된 프로필)나 둘러보기(새 빈 창)에서 AI 에이전트가 일하고, 마지막 버튼은 결재 뒤 러너가 같은 버튼인지 확인하고 누른다. 콘솔에서 화면을 보고 누르고 사이트 세션을 지운다. 되풀이하는 일은 사이트 도구(Playwright 코드)로 굳혀 에이전트가 AI 없이 부른다 (쓰기 도구는 검토자 짝 · 부를 때마다 결재)",
   "guide": {
@@ -40,6 +40,13 @@
       "type": "boolean",
       "default": "true",
       "help": "같은 사이트에서 같은 모양의 읽기 일을 14일 안에 3번 맡기면 묻지 않고 사이트 도구로 만들어요. 시험을 통과하면 바로 켜져요. 필요 없는 도구는 목록에서 지우면 다시 만들지 않아요. 끄면 제안만 보여요"
+    },
+    "siteConcurrency": {
+      "label": "사이트 일을 동시에 몇 개까지",
+      "type": "select",
+      "options": ["1", "2", "3", "4", "5", "6"],
+      "default": "3",
+      "help": "다른 사이트의 일은 이만큼까지 함께 돌아요. 같은 사이트(같은 로그인)의 일은 늘 차례로 돌아요. 서버 브라우저 메모리를 보고 정해요"
     }
   },
   "schema": "browser_tabs",
@@ -65,6 +72,8 @@
     "GET /screen/stream": "screenStream",
     "POST /screen/control": "screenControl",
     "POST /screen/clear": "screenClear",
+    "GET /screen/live": "screenLive",
+    "POST /screen/yield": "screenYield",
     "GET /integrations": "integrations",
     "POST /integrations": "buildIntegration",
     "GET /integrations/:id": "integration",
@@ -80,7 +89,7 @@
     "browser_tab_pending": {
       "polled": true,
       "operation": "pending",
-      "description": "읽어 달라고 한 주소들을 오래된 것부터 받는다. 러너가 브라우저 탭으로 열어 읽고 browser_tab_save로 남긴다. 읽기만 하고 클릭 · 입력 · 전송은 하지 않는다. blank면 일꾼의 읽기라 로그인 없는 새 빈 창에서 내부 주소를 막고 읽고, shot이면 첫 화면 그림도 함께 남긴다. waiting은 이 러너가 꺼낼 다른 일(clicks 결재된 클릭 · logins 로그인 카드 · runs 사이트 도구 실행)이 있는지다: 있을 때만 browser_click_next · browser_login_next · site_run_next를 부른다.",
+      "description": "읽어 달라고 한 주소들을 오래된 것부터 받는다. 러너가 브라우저 탭으로 열어 읽고 browser_tab_save로 남긴다. 읽기만 하고 클릭 · 입력 · 전송은 하지 않는다. blank면 일꾼의 읽기라 로그인 없는 새 빈 창에서 내부 주소를 막고 읽고, shot이면 첫 화면 그림도 함께 남긴다. waiting은 이 러너가 꺼낼 다른 일(clicks 결재된 클릭 · logins 로그인 카드 · runs 사이트 도구 실행)이 있는지다: 있을 때만 browser_click_next · browser_login_next · site_run_next를 부른다. human_busy는 사람이 콘솔 화면으로 쓰는 중인 사이트(등록 도메인)라 그 사이트의 자동 사이트 일은 기다리고, site_limit은 다른 사이트의 사이트 일을 동시에 몇 개까지 돌릴지다.",
       "input": {
         "properties": {}
       }
@@ -316,15 +325,30 @@
       "description": "같이 하기 (2026-11-30): 사이트 일의 일꾼이 help({ reason, ask })로 멈췄을 때 러너(AI 없음)가 그 탭의 화면 · 까닭 · 물음을 남긴다. 앞의 기다리는 같이 하기는 닫는다. 받은 site_id · site_version으로 request_approval(browser.site.help, target_kind browser_site)을 올린다: 관리자가 대화 카드의 화면에서 돕고 \"이어서 하기\"(수정 요청)면 같은 작업이 그 탭에서 이어서 돌고, \"내가 마칠게요\"(승인)면 작업이 끝난다. 30분 동안 답이 없으면 멈춘다. 사이트 일 · 그 작업의 임대를 쥔 러너만.",
       "input": {
         "properties": {
-          "task_id": { "type": "string", "format": "uuid", "description": "빌린 browse 작업 id" },
-          "page_url": { "type": "string", "maxLength": 2000, "description": "멈춘 화면의 주소" },
-          "page_title": { "type": "string", "maxLength": 300 },
+          "task_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "빌린 browse 작업 id"
+          },
+          "page_url": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "멈춘 화면의 주소"
+          },
+          "page_title": {
+            "type": "string",
+            "maxLength": 300
+          },
           "image": {
             "type": "string",
             "maxLength": 409604,
             "description": "화면 그림 (JPEG · PNG, base64, 300KB까지)"
           },
-          "tab_id": { "type": "string", "maxLength": 100, "description": "그 탭의 CDP target id" },
+          "tab_id": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "그 탭의 CDP target id"
+          },
           "reason": {
             "type": "string",
             "minLength": 1,
@@ -359,7 +383,10 @@
             "type": "array",
             "minItems": 1,
             "maxItems": 10,
-            "items": { "type": "string", "maxLength": 200 },
+            "items": {
+              "type": "string",
+              "maxLength": 200
+            },
             "description": "더할 출처 (https://호스트, 경로 없이)"
           }
         },
@@ -606,7 +633,10 @@
           "human_fields": {
             "type": "array",
             "maxItems": 5,
-            "items": { "type": "string", "maxLength": 40 },
+            "items": {
+              "type": "string",
+              "maxLength": 40
+            },
             "description": "사람이 넣을 칸의 이름 (개인정보 규칙 ①: 결제 수단 · 본인 인증 번호 · 주민번호). 관리자가 승인 카드의 화면에서 넣은 뒤 승인한다"
           },
           "files": {
@@ -617,9 +647,19 @@
             "items": {
               "type": "object",
               "properties": {
-                "output_id": { "type": "string", "format": "uuid" },
-                "name": { "type": "string", "maxLength": 200 },
-                "size": { "type": "integer", "minimum": 1, "maximum": 20971520 },
+                "output_id": {
+                  "type": "string",
+                  "format": "uuid"
+                },
+                "name": {
+                  "type": "string",
+                  "maxLength": 200
+                },
+                "size": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 20971520
+                },
                 "mime": {
                   "type": "string",
                   "maxLength": 100,
@@ -693,9 +733,18 @@
             "type": "object",
             "description": "누른 뒤 확인 (L3): 누른 화면이 결제 · 본인 인증 화면이면 auth, 결과 화면이면 done과 예약 · 주문 번호(영숫자 · 하이픈 40자) · 페이지 제목(100자). 화면의 글은 보내지 않는다",
             "properties": {
-              "state": { "type": "string", "enum": ["auth", "done"] },
-              "reference": { "type": "string", "maxLength": 40 },
-              "title": { "type": "string", "maxLength": 100 }
+              "state": {
+                "type": "string",
+                "enum": ["auth", "done"]
+              },
+              "reference": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 100
+              }
             },
             "required": ["state"]
           }
@@ -871,9 +920,18 @@
             "type": "object",
             "description": "누른 뒤 확인 (L3): 누른 화면이 결제 · 본인 인증 화면이면 auth, 결과 화면이면 done과 예약 · 주문 번호(영숫자 · 하이픈 40자) · 페이지 제목(100자). 화면의 글은 보내지 않는다",
             "properties": {
-              "state": { "type": "string", "enum": ["auth", "done"] },
-              "reference": { "type": "string", "maxLength": 40 },
-              "title": { "type": "string", "maxLength": 100 }
+              "state": {
+                "type": "string",
+                "enum": ["auth", "done"]
+              },
+              "reference": {
+                "type": "string",
+                "maxLength": 40
+              },
+              "title": {
+                "type": "string",
+                "maxLength": 100
+              }
             },
             "required": ["state"]
           }
@@ -1063,6 +1121,39 @@
         },
         "required": ["integration_id", "seq", "verdict"]
       }
+    },
+    "browser_job_live": {
+      "polled": true,
+      "operation": "jobLive",
+      "description": "대화 옆 칸 화면 (2026-11-30): 러너(AI 없음)가 도는 사이트 일의 지금 탭(tab_id · page_url), 사람이 쓰는 중이라 기다리는 사이트(waiting, 등록 도메인), 끝남(done)을 알린다. 서버 메모리에만 두고 관리자의 대화 옆 칸이 그 일의 탭만 보여 준다. 그 작업의 임대를 쥔 러너만.",
+      "input": {
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "빌린 browse 작업 id"
+          },
+          "tab_id": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "그 일의 지금 탭 (CDP target id)"
+          },
+          "page_url": {
+            "type": "string",
+            "maxLength": 2000
+          },
+          "waiting": {
+            "type": "string",
+            "maxLength": 253,
+            "description": "사람이 쓰는 중이라 기다리는 사이트 (없으면 빼요)"
+          },
+          "done": {
+            "type": "boolean",
+            "description": "일이 끝났다"
+          }
+        },
+        "required": ["task_id"]
+      }
     }
   },
   "menu": {
@@ -1084,6 +1175,7 @@
     "tool:browser_login_needed",
     "tool:browser_origins_needed",
     "tool:browser_help_needed",
+    "tool:browser_job_live",
     "tool:browser_login_next",
     "tool:browser_login_save",
     "tool:browser_requests_save",

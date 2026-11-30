@@ -1,6 +1,6 @@
 import { Backoff, pause } from './backoff';
 import type { BrowserDoorbell } from './browser-doorbell';
-import type { BrowserSlot } from './browser-slot';
+import { BrowserSlot } from './browser-slot';
 import type { IntegrationExec } from './integration-exec';
 import { AccessDenied, ServerUnreachable, ToolRefused } from './mcp-client';
 import type { Redactor, RunLog } from './redactor';
@@ -59,7 +59,7 @@ export class IntegrationRunner {
 
   /** 자리를 잡고 돌린 뒤 남긴다. 남기지 못하면 서버가 90초 뒤 다시 줄을 세운다 */
   private async perform(run: QueuedRun, stop: AbortSignal): Promise<void> {
-    const free = await this.slot.take(stop);
+    const free = await this.slot.take(stop, BrowserSlot.keyOf(run.site.startUrl));
     if (free === null) return;
     let outcome: Awaited<ReturnType<IntegrationExec['run']>>;
     try {

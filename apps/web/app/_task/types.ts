@@ -4,6 +4,7 @@ import type {
   ShotListView,
 } from '../../../../plugins/browser-tabs/server/click-views';
 import type { IntegrationListView } from '../../../../plugins/browser-tabs/server/integration-views';
+import type { LiveListView } from '../../../../plugins/browser-tabs/server/live-views';
 import type { LoginCardView } from '../../../../plugins/browser-tabs/server/login-views';
 import type { PullView, TaskAskView } from '../../../../plugins/code-github/server/views';
 import type { NewsDetailView } from '../../../../plugins/email/server/views';
@@ -146,6 +147,8 @@ export type SiteTool = SiteToolList['integrations'][number];
 export type BrowserClick = ReturnType<ClickDetailView['toJSON']>;
 /** browser-tabs 패키지의 작업 화면 목록 · 하나 */
 export type BrowserShots = ReturnType<ShotListView['toJSON']>;
+/** 도는 사이트 일의 탭 · 기다림, 사람이 쓰는 중인 사이트 (대화 옆 칸, 2026-11-30) */
+export type BrowserLive = ReturnType<LiveListView['toJSON']>;
 export type BrowserShot = ReturnType<ShotImageView['toJSON']>;
 /** browser-tabs 패키지의 로그인 카드: 칸(종류만) · 값이 갈 곳 · 러너의 진행 상태 (2026-11-19) */
 export type BrowserLoginCard = ReturnType<LoginCardView['toJSON']>;

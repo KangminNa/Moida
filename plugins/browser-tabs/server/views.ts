@@ -39,6 +39,10 @@ export class PendingView {
   constructor(
     private readonly rows: readonly Readonly<ReadRow>[],
     private readonly waiting: { clicks: boolean; logins: boolean; runs: boolean },
+    private readonly browser: { humanBusy: readonly string[]; siteLimit: number } = {
+      humanBusy: [],
+      siteLimit: 3,
+    },
   ) {}
 
   toJSON() {
@@ -52,6 +56,10 @@ export class PendingView {
       })),
       /** 이 러너가 꺼낼 다른 일이 있는가 (있을 때만 browser_click_next · browser_login_next · site_run_next를 부른다) */
       waiting: this.waiting,
+      /** 사람이 서버 브라우저로 쓰는 중인 사이트(등록 도메인): 그 사이트의 자동 사이트 일은 기다린다 (2026-11-30) */
+      human_busy: this.browser.humanBusy,
+      /** 사이트 일을 동시에 몇 개까지 (다른 사이트끼리, 설정 siteConcurrency) */
+      site_limit: this.browser.siteLimit,
     };
   }
 }

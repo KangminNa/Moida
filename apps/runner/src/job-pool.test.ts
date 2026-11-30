@@ -54,12 +54,13 @@ describe('러너의 자리', () => {
     const pool = new JobPool(3);
     const [plain, browse] = [work(), work()];
     pool.add(plain.promise);
-    assert.equal(pool.browserBusy, false);
+    assert.equal(pool.browserFull(1), false);
     pool.add(browse.promise, true);
-    assert.equal(pool.browserBusy, true);
+    assert.equal(pool.browserFull(1), true, '자리 하나면 사이트 일 하나로 찬다');
+    assert.equal(pool.browserFull(2), false, '자리 둘이면 하나 더 빌린다 (2026-11-30)');
     browse.finish();
     await tick();
-    assert.equal(pool.browserBusy, false);
+    assert.equal(pool.browserFull(1), false);
     plain.finish();
     await pool.drain();
   });

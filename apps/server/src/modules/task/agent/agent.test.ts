@@ -90,6 +90,15 @@ describe('권한 (2026-11-21: 모두 같은 일꾼)', () => {
     fresh.assertMayRequest('browser.site.login');
     fresh.assertMayRequest('browser.site.publish');
   });
+
+  test('대표는 승인 동작에 넣지 않아도 글 발행 승인을 올리고, 일꾼은 넣어 준 경우만 (2026-11-30)', () => {
+    const lead = Agent.openLead('space', 'claude', NOW);
+    lead.assertMayRequest('blog.post.publish');
+    const worker = Agent.open('space', { name: '작가', tool: 'claude' }, NOW);
+    assert.throws(() => worker.assertMayRequest('blog.post.publish'), /맡기지 않은 동작/);
+    worker.edit({ approval_actions: ['blog.post.publish'] });
+    worker.assertMayRequest('blog.post.publish');
+  });
 });
 
 describe('한도 칸', () => {

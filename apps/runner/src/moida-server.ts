@@ -1,6 +1,5 @@
 import { AppCodeBase } from './app-code-base';
 import { ApprovedClick, BrowseJob } from './browse-job';
-import { BrowserDoorbell, type DeskWaiting } from './browser-doorbell';
 import type { HeldButton, PressResult } from './browser-page';
 import { Job } from './job';
 import { RunMemo } from './job-lineage';
@@ -16,6 +15,7 @@ import { type ProgressBatch, ProgressState, type RunResult } from './progress';
 import type { RunRecordBody } from './run-recorder';
 import type { RunnerAbility } from './runner-ability';
 import { SiteToolCalls } from './site-tool-calls';
+import { TabCalls } from './tab-calls';
 import type { UploadFile } from './upload-files';
 
 /** ai_signin의 답: 주인이 붙여 넣은 코드(한 번만), 취소됐는가, 작업의 상태 */
@@ -41,12 +41,15 @@ export class MoidaServer {
   readonly presses: PressCalls;
   /** browser-tabs 0.18 막힌 출처를 허용 출처에 더해 달라는 요청 (2026-11-29) */
   readonly origins: OriginCalls;
+  /** 탭 읽기 (browser-tabs) */
+  readonly tabs: TabCalls;
 
   constructor(private readonly mcp: McpClient) {
     this.siteTools = new SiteToolCalls(mcp);
     this.logins = new LoginCalls(mcp);
     this.presses = new PressCalls(mcp);
     this.origins = new OriginCalls(mcp);
+    this.tabs = new TabCalls(mcp);
   }
 
   /** 일을 limit개까지 빌린다. 없으면 waitSeconds까지 기다린다. 서버는 이 러너가 할 수 있는 일만 준다 */
@@ -349,30 +352,5 @@ export class MoidaServer {
       ...(result.image ? { image: result.image } : {}),
       ...(result.confirm ? { confirm: result.confirm.toJSON() } : {}),
     });
-  }
-
-  /** 읽어 달라는 브라우저 탭 주소들 (browser-tabs 패키지). 패키지가 꺼져 있으면 도구가 없어 ToolRefused */
-  /** 읽어 달라는 주소들. blank면 일꾼의 읽기라 로그인 없는 새 빈 컨텍스트에서 내부 주소를 막고 읽는다 */
-  /** 읽을 주소들과, 이 러너가 꺼낼 다른 일이 있는지 (waiting, 옛 서버면 null: BrowserDoorbell) */
-  async pendingTabs(stop: AbortSignal): Promise<{
-    reads: readonly { id: string; url: string; blank: boolean; shot: boolean }[];
-    waiting: DeskWaiting;
-  }> {
-    const body = await this.mcp.call('browser_tab_pending', {}, 0, stop);
-    const reads = body.list('reads').map((r) => ({
-      id: r.text('id'),
-      url: r.text('url'),
-      blank: r.flag('blank'),
-      shot: r.flag('shot'),
-    }));
-    return { reads, waiting: BrowserDoorbell.waitingOf(body.child('waiting')) };
-  }
-
-  /** 읽은 탭을 남긴다. 읽지 못했으면 error만 */
-  async saveTab(
-    id: string,
-    read: { title: string; body: string; shot?: string } | { error: string },
-  ): Promise<void> {
-    await this.mcp.call('browser_tab_save', { id, ...read });
   }
 }

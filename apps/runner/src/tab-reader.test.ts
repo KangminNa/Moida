@@ -16,7 +16,7 @@ function fakes(
 ) {
   const saved: Saved[] = [];
   const stopper = new AbortController();
-  const server = {
+  const tabs = {
     async pendingTabs() {
       const next = answers.shift();
       if (!next) {
@@ -28,7 +28,8 @@ function fakes(
     async saveTab(id: string, r: object) {
       saved.push({ id, read: r });
     },
-  } as unknown as MoidaServer;
+  };
+  const server = { tabs } as unknown as MoidaServer;
   const browser = {
     async read(url: string, _stop: AbortSignal, proxy: string | null, shot = false) {
       return read(url, proxy, shot);

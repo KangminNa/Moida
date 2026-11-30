@@ -9,6 +9,7 @@ import {
   RuleViolation,
   type Work,
 } from '../../../apps/server/src/plugin-api';
+import { LiveBrowser } from './live';
 import type { LoginInbox } from './login-inbox';
 import { clicks, reads, runs } from './schema';
 import { PendingView, ReadListView, ReadView, SavedView } from './views';
@@ -84,7 +85,11 @@ export class PendingReads extends Read<null> {
   readonly name = 'pending';
   readonly allow = Actor.RUN;
 
-  constructor(private readonly logins: LoginInbox) {
+  constructor(
+    private readonly logins: LoginInbox,
+    private readonly live: LiveBrowser = new LiveBrowser(),
+    private readonly siteLimit = 3,
+  ) {
     super();
   }
 
@@ -106,11 +111,15 @@ export class PendingReads extends Read<null> {
       status: 'approved',
     });
     const run = await work.row(runs, { space_id: space, status: 'queued' });
-    return new PendingView(rows, {
-      clicks: click !== null,
-      logins: this.logins.waiting(space, runner),
-      runs: run !== null,
-    });
+    return new PendingView(
+      rows,
+      {
+        clicks: click !== null,
+        logins: this.logins.waiting(space, runner),
+        runs: run !== null,
+      },
+      { humanBusy: this.live.busy(space).map((h) => h.domain), siteLimit: this.siteLimit },
+    );
   }
 }
 

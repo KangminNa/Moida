@@ -14,6 +14,10 @@ import { TabFollow } from './tab-follow';
 // 새 탭 따라가기 (2026-11-29): 콘솔의 화면(pinUrl 없음)은 보는 중에 페이지가 연 새 탭으로 옮긴다. 흘려받기는 서버가(follow=1),
 // 긴 물음은 여기서(tab-follow.ts) 옮기고, 옮겼으면 followed에 그 탭을 잠깐 둔다 (화면의 "새 탭으로 옮겼어요").
 // 승인 카드는 로그인 탭에 묶여 따라가지 않는다
+//
+// 대화 옆 칸 (pinTab, 2026-11-30): 그 대화의 사이트 일이 쓰는 탭(러너가 알린 탭 id) 하나만 본다. 다른 탭으로 옮기지 않고,
+// 일이 다른 탭으로 옮기면(pinTab이 바뀜) 그 탭으로 다시 연다. 사람이 콘솔 화면을 쓰는 중이라 서버가 새 탭을 따라가지 않으면
+// opened에 그 탭을 둔다 (콘솔 화면의 "자동 일이 새 탭을 열었어요 [보기]")
 
 export type Tab = { id: string; title: string; url: string };
 export type Picture = { image: string; width: number; height: number };
@@ -27,7 +31,7 @@ type PollReply = {
   height: number | null;
 };
 /** 흘려받기의 사건 (서버 screen-stream.ts) */
-type TabsEvent = { tabs: Tab[]; tab: string; followed?: string | null };
+type TabsEvent = { tabs: Tab[]; tab: string; followed?: string | null; opened?: string | null };
 type FrameEvent = Picture & FrameTiming & { tab: string; seq: number };
 
 const STREAM = '/api/p/browser-tabs/screen/stream';
@@ -81,7 +85,9 @@ export function useScreenFeed(
   open: boolean,
   pinUrl: string | null,
   width: number | null,
+  pinTab: string | null = null,
 ) {
+  const fixed = pinUrl !== null || pinTab !== null;
   const [tabs, setTabs] = useState<Tab[]>([]);
   const [current, setCurrent] = useState<string | null>(null);
   const [picture, setPicture] = useState<Picture | null>(null);
@@ -94,8 +100,10 @@ export function useScreenFeed(
   const [speed, setSpeed] = useState<SpeedView | null>(null);
   // 방금 따라간 새 탭 (잠깐만)
   const [followed, setFollowed] = useState<string | null>(null);
-  // 고른 탭. 비우면 서버가 맨 앞 탭을 고른다
-  const tab = useRef<string | null>(null);
+  // 사람이 화면을 쓰는 중이라 따라가지 않은, 자동 일이 연 새 탭 (보기를 누르거나 닫힐 때까지)
+  const [opened, setOpened] = useState<string | null>(null);
+  // 고른 탭. 비우면 서버가 맨 앞 탭을 고른다. 대화 옆 칸이면 그 일의 탭
+  const tab = useRef<string | null>(pinTab);
   // 긴 물음: 받은 마지막 그림의 번호 (탭을 바꾸면 0: 그 탭의 첫 그림부터)
   const seen = useRef(0);
   const pinned = useRef(false);
@@ -114,7 +122,15 @@ export function useScreenFeed(
   /** 받은 탭 목록을 둔다. 승인 카드면 처음 한 번 로그인 탭으로 옮긴다: 옮겼으면 true (다시 열어야 한다) */
   const takeTabs = useCallback(
     async (list: Tab[], at: string): Promise<boolean> => {
-      if (pinUrl && !pinned.current) {
+      if (pinTab) {
+        const there = list.some((t) => t.id === pinTab);
+        setLost(!there);
+        if (there && at !== pinTab) {
+          tab.current = pinTab;
+          seen.current = 0;
+          return true;
+        }
+      } else if (pinUrl && !pinned.current) {
         pinned.current = true;
         const found = pinnedTab(list, pinUrl);
         setLost(found === null);
@@ -129,10 +145,19 @@ export function useScreenFeed(
       tab.current = at;
       setCurrent(at);
       setTabs(list);
+      setOpened((was) => (was && list.some((t) => t.id === was) && was !== at ? was : null));
       return false;
     },
-    [call, pinUrl],
+    [call, pinUrl, pinTab],
   );
+
+  // 대화 옆 칸: 일이 다른 탭으로 옮겼다
+  useEffect(() => {
+    if (!pinTab || tab.current === pinTab) return;
+    tab.current = pinTab;
+    seen.current = 0;
+    setRound((n) => n + 1);
+  }, [pinTab]);
 
   // 따라간 새 탭은 잠깐만 알린다
   useEffect(() => {
@@ -168,7 +193,7 @@ export function useScreenFeed(
       return;
     }
     // 콘솔의 화면만 새 탭을 따라간다. 연 탭을 적어 두고, 끊겼을 때 그사이 탭이 바뀌었으면 지금 탭으로 다시 연다
-    const source = new EventSource(`${STREAM}?${queryOf(pinUrl ? {} : { follow: '1' })}`);
+    const source = new EventSource(`${STREAM}?${queryOf(fixed ? {} : { follow: '1' })}`);
     const openedTab = tab.current;
     let opened = false;
     let framed = false;
@@ -184,6 +209,7 @@ export function useScreenFeed(
     source.addEventListener('tabs', (e) => {
       const data = JSON.parse(e.data) as TabsEvent;
       if (data.followed) setFollowed(data.followed);
+      if (data.opened && !fixed) setOpened(data.opened);
       void takeTabs(data.tabs, data.tab).then((moved) => moved && setRound((n) => n + 1));
     });
     source.addEventListener('frame', (e) => {
@@ -212,7 +238,7 @@ export function useScreenFeed(
       clearTimeout(timer);
       clearTimeout(watchdog);
     };
-  }, [open, hidden, way, round, width, pinUrl, queryOf, takeTabs, takeFrame]);
+  }, [open, hidden, way, round, width, fixed, queryOf, takeTabs, takeFrame]);
 
   // 긴 물음: 답을 받자마자 다시 묻는다. 가려져 있으면 쉬고, 닿지 않으면 길게 쉰다
   const poll = useCallback(async () => {
@@ -222,7 +248,7 @@ export function useScreenFeed(
       return false;
     }
     const next = reply.data as PollReply;
-    const moved = pinUrl ? null : follower.current.next(next.tabs, Date.now());
+    const moved = fixed ? null : follower.current.next(next.tabs, Date.now());
     if (moved && moved !== next.tab) {
       tab.current = moved;
       seen.current = 0;
@@ -236,7 +262,7 @@ export function useScreenFeed(
       takeFrame({ image, width: w, height: h }, {});
     } else setProblem(null);
     return true;
-  }, [call, pinUrl, queryOf, takeTabs, takeFrame]);
+  }, [call, fixed, queryOf, takeTabs, takeFrame]);
 
   // round가 바뀌면 다시 묻기 시작한다
   useEffect(() => {
@@ -284,6 +310,7 @@ export function useScreenFeed(
     way,
     speed,
     followed,
+    opened,
     tab,
     retarget,
     retry,
