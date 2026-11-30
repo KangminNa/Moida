@@ -21,8 +21,12 @@ export class BrowserJob extends Command<{ taskId: string }> {
   readonly name = 'job';
   readonly allow = Actor.RUN;
 
-  /** autoRepeatTools: 되풀이되는 읽기 일을 묻지 않고 도구로 굳히는가 (설정, 기본 켬) */
-  constructor(private readonly autoRepeatTools: boolean) {
+  constructor(
+    /** autoRepeatTools: 되풀이되는 읽기 일을 묻지 않고 도구로 굳히는가 (설정, 기본 켬) */
+    private readonly autoRepeatTools: boolean,
+    /** 사이트 일을 코드(browser_run)로 움직이는가 (설정 browserMode, 기본 code, 2026-11-30) */
+    private readonly browserMode: 'code' | 'mcp' = 'code',
+  ) {
     super();
   }
 
@@ -42,7 +46,7 @@ export class BrowserJob extends Command<{ taskId: string }> {
     // 앞 실행에서 요청만 하고 가져가지 않은 누르기는 닫는다 (그 AI는 이제 기다리지 않는다). 승인된 계획이 있으면 함께 (F2)
     await settlePlans(work, input.taskId, false);
     const plan = await work.row(clickPlans, { task_id: input.taskId, status: 'approved' });
-    return new JobView(place.site, place.held, build, plan);
+    return new JobView(place.site, place.held, build, plan, this.browserMode);
   }
 }
 

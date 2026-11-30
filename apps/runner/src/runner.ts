@@ -171,7 +171,7 @@ export class Runner {
       this.ability.browser && browserUrl
         ? new IntegrationRunner(
             this.server.siteTools,
-            new IntegrationExec(browserUrl),
+            new IntegrationExec(browserUrl, this.host),
             this.slot,
             this.log,
             this.redactor,

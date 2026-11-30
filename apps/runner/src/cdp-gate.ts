@@ -3,6 +3,7 @@ import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
 import type { BrowserHost } from './browser-host';
 import { CdpFilter, GateScope, PageFilter, type Relay } from './cdp-filter';
+import { FetchGuard } from './cdp-guard';
 import { WsPeer } from './ws-peer';
 
 // 일 하나 전용 CDP 관문 (2026-11-30, 브라우저 설계 3번 A단계: 탭이 쌓이거나 멈춘 탭이 있으면 Playwright MCP의 붙기가
@@ -20,12 +21,24 @@ export class CdpGate {
     private readonly server: Server,
     private readonly host: BrowserHost,
     readonly scope: GateScope,
+    /**
+     * 바깥 가로채기의 허용 출처 (browser_run, 2026-11-30 B단계): 있으면 이 관문의 모든 연결(브라우저 · 탭 단위)에 건다.
+     * null이면 거르지 않는다 (Playwright MCP의 --allowed-origins만)
+     */
+    readonly origins: readonly string[] | null,
   ) {}
 
-  /** 관문을 연다. tabs: 처음부터 허락하는 탭 (일 시작 때 러너가 연 탭) */
-  static async open(host: BrowserHost, tabs: readonly string[]): Promise<CdpGate> {
+  /**
+   * 관문을 연다. tabs: 처음부터 허락하는 탭 (일 시작 때 러너가 연 탭).
+   * origins가 있으면 모든 연결에 바깥 가로채기를 건다: 이 일의 탭은 허용 출처 밖으로 요청하지 못한다 (FetchGuard)
+   */
+  static async open(
+    host: BrowserHost,
+    tabs: readonly string[],
+    origins: readonly string[] | null = null,
+  ): Promise<CdpGate> {
     const server = createServer();
-    const gate = new CdpGate(server, host, new GateScope(tabs));
+    const gate = new CdpGate(server, host, new GateScope(tabs), origins);
     server.on('request', (req, res) => void gate.serve(req, res));
     server.on('upgrade', (req, socket) => gate.upgrade(req, socket));
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
@@ -36,10 +49,13 @@ export class CdpGate {
    * 사이트 일의 관문: 로그인된 프로필에 빈 탭 하나를 열고 그 탭만 허락한다.
    * 못 열면 null: 그 일은 예전처럼 서버 브라우저에 바로 붙는다 (일을 막지 않는다)
    */
-  static async forJob(host: BrowserHost | null): Promise<CdpGate | null> {
+  static async forJob(
+    host: BrowserHost | null,
+    origins: readonly string[] | null = null,
+  ): Promise<CdpGate | null> {
     if (host === null) return null;
     try {
-      return await CdpGate.open(host, [await host.openTab()]);
+      return await CdpGate.open(host, [await host.openTab()], origins);
     } catch {
       return null;
     }
@@ -125,8 +141,9 @@ export class CdpGate {
     }
     const peer = WsPeer.accept(req, socket);
     if (!peer) return;
-    if (page) void this.pipe(peer, new PageFilter(), () => this.pageSocket(page));
-    else void this.pipe(peer, new CdpFilter(this.scope), () => this.host.socketUrl());
+    const guard = this.origins === null ? null : new FetchGuard(this.origins);
+    if (page) void this.pipe(peer, new PageFilter(guard), () => this.pageSocket(page));
+    else void this.pipe(peer, new CdpFilter(this.scope, guard), () => this.host.socketUrl());
   }
 
   /** 탭 하나의 Chromium 웹소켓 주소 */
@@ -184,6 +201,8 @@ export class CdpGate {
     }
     const socket = upstream;
     socket.addEventListener('open', () => {
+      // 탭 단위 연결이면 가로채기를 먼저 건다 (Playwright의 첫 명령보다 앞에)
+      for (const text of filter.opened()) socket.send(text);
       for (const text of waiting.splice(0)) socket.send(text);
     });
     socket.addEventListener('message', (event) => {

@@ -3,11 +3,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { BrowseJob } from './browse-job';
 import { type AskedApproval, BrowseLogin } from './browse-login';
+import { BrowseRunLog } from './browse-run-log';
 import type { BrowserHost } from './browser-host';
 import { BrowsePlan } from './browser-mcp';
 import { BrowserPages, type BrowserTab } from './browser-page';
 import type { BrowserSlot } from './browser-slot';
-import { BrowserStop, BrowserStopProblem } from './browser-stop';
+import type { BrowserStop } from './browser-stop';
 import { BrowserUnavailable } from './browser-tabs';
 import { CdpGate } from './cdp-gate';
 import { ExploreProxy } from './explore-proxy';
@@ -134,7 +135,8 @@ export class BrowseStage implements SandboxStage {
       const tabs = await this.pages.tabs(signal);
       this.before = new Set(tabs.map((t) => t.id));
       if (!this.plan.loginNeeded) {
-        this.gate = await CdpGate.forJob(this.host);
+        // code 모드면 관문이 바깥 가로채기를 건다 (browser_run · Playwright MCP 모두 그 관문으로)
+        this.gate = await CdpGate.forJob(this.host, this.plan.code ? site.origins : null);
         this.tap = new NetworkTap(this.pages, site.origins);
         this.tap.start();
         if (this.plan.clickPlan) {
@@ -177,12 +179,14 @@ export class BrowseStage implements SandboxStage {
       held: plan.held?.pageUrl ?? null,
       plan: plan.clickPlan?.summary ?? null,
       left: plan.clickPlan?.left ?? null,
+      code: this.gate?.origins != null,
     });
     const browse = new BrowsePlan(
       site?.origins ?? [],
       join(dir, 'steps'),
       this.proxy?.url ?? null,
       this.gate?.url ?? null,
+      this.gate?.origins != null ? BrowseRunLog.files(dir) : null,
     );
     const build = plan.build ? `\n\n${SiteBuild.part(prompts, plan.build)}` : '';
     return this.job.withBrowse(browse, part + build);
@@ -206,11 +210,12 @@ export class BrowseStage implements SandboxStage {
     this.presses = null;
     if (this.dir)
       await new StepShots(this.server, this.job.taskId).ship(join(this.dir, 'steps'), signal, note);
+    if (this.dir) await BrowseRunLog.ship(this.dir, note);
     if (this.tap) this.blocked = await this.tap.ship(this.server.siteTools, this.job.taskId, note);
     this.tap = null;
     // 사이트 도구 굳히기: 남긴 파일로 시험을 돌려 채점받는다. 통과하면 읽기 도구는 서버가 바로 켜고, 그 밖은 켜기 결재 (SiteBuild)
     if (this.plan?.build && this.plan.site) {
-      const exec = new IntegrationExec(this.config.browserUrl ?? '');
+      const exec = new IntegrationExec(this.config.browserUrl ?? '', this.host);
       const build = new SiteBuild(this.server.siteTools, exec, this.job.taskId);
       const built = await build.finish(
         this.plan.build,
@@ -224,14 +229,10 @@ export class BrowseStage implements SandboxStage {
       return built.ending;
     }
     const done = RunEnding.submit('끝났어요', RunResult.done(summary, redactor));
-    let stop: BrowserStop | null;
-    try {
-      stop = await BrowserStop.read(join(workDir, BrowserStop.FILE));
-    } catch (error) {
-      if (error instanceof BrowserStopProblem)
-        return failed(`멈춘 자리를 읽지 못했어요: ${error.message}`);
-      throw error;
-    }
+    const read = await BrowseRunLog.stopOrProblem(workDir, this.dir);
+    if (read !== null && 'problem' in read)
+      return failed(`멈춘 자리를 읽지 못했어요: ${read.problem}`);
+    const stop: BrowserStop | null = read;
     const site = this.plan?.site ?? null;
     if (stop === null) return done;
     // 사람이 해야 하는 화면: 사이트 일이면 AI가 연 탭을, 둘러보기면 유지 프로필에 같은 주소를 열어 (등록 없이, 2026-11-19)

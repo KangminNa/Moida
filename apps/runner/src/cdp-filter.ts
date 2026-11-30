@@ -1,3 +1,5 @@
+import { FetchGuard } from './cdp-guard';
+
 type Message = {
   id?: number;
   method?: string;
@@ -73,7 +75,11 @@ export class CdpFilter {
   /** 만들기를 기다리는 동안 잡아 둔 새 탭 (탭 → 받은 글) */
   private readonly held = new Map<string, { raw: string; sessionId: string; waiting: boolean }>();
 
-  constructor(private readonly scope: GateScope) {}
+  constructor(
+    private readonly scope: GateScope,
+    /** 바깥 가로채기 (browser_run의 연결만, 2026-11-30 B단계). 없으면 요청은 거르지 않는다 */
+    private readonly guard: FetchGuard | null = null,
+  ) {}
 
   /** Playwright가 보낸 글 */
   fromClient(raw: string): Relay {
@@ -91,6 +97,8 @@ export class CdpFilter {
       );
     if (typeof message.id !== 'number' || typeof message.method !== 'string')
       return refuse('모양이 틀렸어요');
+    if (this.guard?.refuses(message.method))
+      return refuse(`${message.method} (요청 가로채기는 러너가 해요)`);
     if (message.sessionId !== undefined) {
       if (!this.sessions.has(message.sessionId)) return refuse('이 일의 탭이 아니에요');
       return new Relay([raw]);
@@ -120,11 +128,16 @@ export class CdpFilter {
     if (typeof message.id === 'number') return this.reply(raw, message);
     if (message.sessionId !== undefined) {
       if (!this.sessions.has(message.sessionId)) return new Relay();
+      if (this.guard && message.method === 'Fetch.requestPaused')
+        return new Relay(this.guard.decide(message.params ?? {}, message.sessionId));
       // 허락한 탭 안에서 붙은 것(iframe · worker)은 그 탭의 일부다
       if (message.method === 'Target.attachedToTarget') {
         const child = message.params?.sessionId;
         const info = message.params?.targetInfo as TargetInfo | undefined;
-        if (typeof child === 'string') this.sessions.set(child, info?.targetId ?? '');
+        if (typeof child === 'string') {
+          this.sessions.set(child, info?.targetId ?? '');
+          return new Relay(this.guarded(child, info?.type), [raw]);
+        }
       }
       if (message.method === 'Target.detachedFromTarget') {
         const child = message.params?.sessionId;
@@ -152,6 +165,11 @@ export class CdpFilter {
     }
   }
 
+  /** 연결이 열린 때 먼저 보낼 글 (브라우저 단위는 없다: 가로채기는 탭이 붙을 때 건다) */
+  opened(): string[] {
+    return [];
+  }
+
   /** 잡아 둔 새 탭을 다 풀어 준다 (만들기의 답이 끝났거나 연결이 끝날 때) */
   releaseHeld(): Relay {
     const relay = new Relay();
@@ -171,8 +189,10 @@ export class CdpFilter {
       typeof result.browserContextId === 'string'
     )
       this.scope.contexts.add(result.browserContextId);
-    if (asked.method === 'Target.attachToTarget' && typeof result.sessionId === 'string')
+    if (asked.method === 'Target.attachToTarget' && typeof result.sessionId === 'string') {
       this.sessions.set(result.sessionId, asked.targetId ?? '');
+      return new Relay(this.guarded(result.sessionId), [raw]);
+    }
     if (asked.method === 'Target.getTargets' && Array.isArray(result.targetInfos)) {
       const infos = (result.targetInfos as TargetInfo[]).filter((t) => this.scope.allows(t));
       return new Relay(
@@ -187,6 +207,7 @@ export class CdpFilter {
       if (held) {
         this.held.delete(result.targetId);
         this.sessions.set(held.sessionId, result.targetId);
+        relay.up.push(...this.guarded(held.sessionId));
         relay.down.push(held.raw);
       }
       relay.down.push(raw);
@@ -218,7 +239,7 @@ export class CdpFilter {
     if (info.targetId && (this.scope.allows(info) || (opened && info.type === 'page'))) {
       this.scope.targets.add(info.targetId);
       this.sessions.set(sessionId, info.targetId);
-      return new Relay([], [raw]);
+      return new Relay(this.guarded(sessionId, info.type), [raw]);
     }
     if (info.type === 'page' && info.targetId && this.creating()) {
       this.held.set(info.targetId, { raw, sessionId, waiting });
@@ -227,6 +248,11 @@ export class CdpFilter {
     const relay = new Relay();
     this.let(sessionId, waiting, relay);
     return relay;
+  }
+
+  /** 새로 내려 보내는 세션에 가로채기를 건다 (위로 보낼 글, 가로채기가 없으면 없음) */
+  private guarded(sessionId: string, type = 'page'): string[] {
+    return this.guard?.enable(sessionId, type) ?? [];
   }
 
   /** 관문이 붙은 세션을 풀어 주고(멈춰 기다리면) 뗀다. 답은 관문이 삼킨다 */
@@ -246,18 +272,26 @@ export class CdpFilter {
 }
 
 // 탭 단위 연결(/devtools/page/<id>, 허락한 탭만): 그 탭 하나와만 이야기하므로 거를 탭은 없다.
-// 다만 탭 세션에서도 쓸 수 있는 브라우저 · 탭 다루기 명령은 막는다 (다른 탭을 만들거나 붙거나 브라우저를 끄지 못하게)
+// 다만 탭 세션에서도 쓸 수 있는 브라우저 · 탭 다루기 명령은 막는다 (다른 탭을 만들거나 붙거나 브라우저를 끄지 못하게).
+// 가로채기가 있으면 연결이 열리자마자 그 탭에 걸고, 탭 안에서 붙은 iframe · worker에도 건다
 export class PageFilter {
   private static readonly TARGET_ALLOWED: ReadonlySet<string> = new Set([
     'Target.setAutoAttach',
     'Target.detachFromTarget',
   ]);
 
+  constructor(private readonly guard: FetchGuard | null = null) {}
+
+  opened(): string[] {
+    return this.guard?.enable('') ?? [];
+  }
+
   fromClient(raw: string): Relay {
     const message = JSON.parse(raw) as Message;
     const method = String(message.method ?? '');
     const blocked =
       method.startsWith('Browser.') ||
+      !!this.guard?.refuses(method) ||
       (method.startsWith('Target.') && !PageFilter.TARGET_ALLOWED.has(method));
     if (!blocked) return new Relay([raw]);
     return new Relay(
@@ -272,6 +306,16 @@ export class PageFilter {
   }
 
   fromUpstream(raw: string): Relay {
+    if (this.guard === null) return new Relay([], [raw]);
+    const message = JSON.parse(raw) as Message;
+    if (typeof message.id === 'number' && message.id >= FetchGuard.ID_FROM) return new Relay();
+    if (message.method === 'Fetch.requestPaused')
+      return new Relay(this.guard.decide(message.params ?? {}, message.sessionId ?? ''));
+    const child = message.params?.sessionId;
+    if (message.method === 'Target.attachedToTarget' && typeof child === 'string') {
+      const type = (message.params?.targetInfo as TargetInfo | undefined)?.type;
+      return new Relay(this.guard.enable(child, type), [raw]);
+    }
     return new Relay([], [raw]);
   }
 

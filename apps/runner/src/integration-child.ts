@@ -31,10 +31,13 @@ process.stdin.on('end', async () => {
     browser = await chromium.connectOverCDP(job.cdp, { timeout: 10000 });
     const context = browser.contexts()[0] || (await browser.newContext());
     page = await context.newPage();
-    const cdp = await context.newCDPSession(page);
-    const info = await cdp.send('Target.getTargetInfo');
-    await cdp.detach();
-    process.stdout.write('\\n${PAGE_MARK}' + info.targetInfo.targetId + '\\n');
+    // 연 탭의 id (시간을 넘겨 꺼질 때 부모가 닫는다). 관문으로 붙었으면 관문이 막아 못 얻는다: 그때는 부모가 관문의 탭을 닫는다
+    try {
+      const cdp = await context.newCDPSession(page);
+      const info = await cdp.send('Target.getTargetInfo');
+      await cdp.detach();
+      process.stdout.write('\\n${PAGE_MARK}' + info.targetInfo.targetId + '\\n');
+    } catch {}
     const allowed = new Set(job.origins);
     await page.route('**/*', (route) => {
       const r = route.request();

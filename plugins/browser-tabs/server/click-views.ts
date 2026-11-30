@@ -19,6 +19,8 @@ export class JobView {
     private readonly build: BuildPartView | null = null,
     /** 승인된 누르기 계획 (F2, 2026-11-21) */
     private readonly plan: Readonly<ClickPlanRow> | null = null,
+    /** 사이트 일을 코드(browser_run)로 움직이는가 (설정 browserMode, 2026-11-30) */
+    private readonly browserMode: 'code' | 'mcp' = 'code',
   ) {}
 
   toJSON() {
@@ -38,6 +40,7 @@ export class JobView {
       held: held ? { click_id: held.id, page_url: held.page_url, tab_id: held.tab_id } : null,
       build: this.build?.toJSON() ?? null,
       click_plan: this.plan ? new PlanPartView(this.plan).toJSON() : null,
+      browser_mode: this.browserMode,
     };
   }
 }

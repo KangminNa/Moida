@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import type { RunFiles } from './browser-run';
 import type { Job } from './job';
 
 /**
@@ -20,6 +21,11 @@ export class BrowsePlan {
      * 둘러보기 · 관문을 못 연 일이면 null (서버 브라우저에 바로)
      */
     readonly gate: string | null = null,
+    /**
+     * code 모드(2026-11-30, browser_run)의 파일. 있으면 관문이 바깥 가로채기를 걸어 두었다:
+     * Playwright MCP도 그 관문으로 붙고 --allowed-origins는 쓰지 않는다 (가로채기는 관문이, AI 쪽의 Fetch 명령은 막힌다)
+     */
+    readonly run: RunFiles | null = null,
   ) {}
 
   get explore(): boolean {
@@ -88,7 +94,9 @@ export class BrowserMcp {
     const { plan } = this;
     const where = plan.proxy
       ? ['--isolated', '--proxy-server', plan.proxy]
-      : ['--allowed-origins', plan.origins.join(';')];
+      : plan.run !== null
+        ? []
+        : ['--allowed-origins', plan.origins.join(';')];
     return [
       BrowserMcp.cli(),
       '--cdp-endpoint',

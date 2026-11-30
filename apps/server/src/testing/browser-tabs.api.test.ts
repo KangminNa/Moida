@@ -295,6 +295,7 @@ describe('브라우저 에이전트: 관리자 입구', () => {
       held: null,
       build: null,
       click_plan: null,
+      browser_mode: 'code',
     });
     const held = await hold(String(task.id));
     assert.equal(held.ok, false);
@@ -390,6 +391,7 @@ describe('브라우저 에이전트: 결재된 클릭', () => {
       held: null,
       build: null,
       click_plan: null,
+      browser_mode: 'code',
     });
     const step = await tool(runner, 'browser_shot_save', {
       task_id: taskId,
