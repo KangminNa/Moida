@@ -37,14 +37,16 @@ export class StopHold {
     tab: BrowserTab | null,
     stop: BrowserStop,
     signal: AbortSignal,
+    /** 사이트의 허용 출처: iframe 안 버튼이면 그 프레임의 출처도 이 안이어야 붙잡는다 (2026-11-30) */
+    origins: readonly string[] | null = null,
   ): Promise<HoldOutcome> {
     // 파일 칸 앞의 멈춤도 같은 자리로 온다 (2026-11-30, 승인 뒤 파일 올리기)
-    if (stop.kind === 'upload') return this.upload(tab, stop, signal);
+    if (stop.kind === 'upload') return this.upload(tab, stop, signal, origins);
     if (tab === null) return { error: '멈춘 페이지의 탭을 찾지 못했어요' };
     let held: HeldButton;
     try {
       const button = stop.button as NonNullable<BrowserStop['button']>;
-      held = await this.pages.hold(tab, button, signal, stop.checks);
+      held = await this.pages.hold(tab, button, signal, { checks: stop.checks, origins });
     } catch (error) {
       const known = [ButtonProblem, TabUnreadable, BrowserUnavailable].some(
         (t) => error instanceof t,
@@ -80,12 +82,13 @@ export class StopHold {
     tab: BrowserTab | null,
     stop: BrowserStop,
     signal: AbortSignal,
+    origins: readonly string[] | null = null,
   ): Promise<HoldOutcome> {
     if (tab === null) return { error: '멈춘 페이지의 탭을 찾지 못했어요' };
     const field = stop.button as NonNullable<BrowserStop['button']>;
     let held: HeldButton;
     try {
-      held = await this.pages.hold(tab, field, signal, [], true);
+      held = await this.pages.hold(tab, field, signal, { field: true, origins });
     } catch (error) {
       const known = [ButtonProblem, TabUnreadable, BrowserUnavailable].some(
         (t) => error instanceof t,

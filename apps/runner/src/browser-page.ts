@@ -1,8 +1,12 @@
 import { createHash } from 'node:crypto';
 import { pause } from './backoff';
 import { BrowserUnavailable, DevToolsSession } from './browser-tabs';
+import { ButtonFinder, ButtonProblem, type Inspected } from './button-finder';
 import { ClickConfirm } from './click-confirm';
+import { type FrameScope, FrameScopes, type FrameTarget } from './frame-scopes';
 import { PageChecks } from './page-checks';
+
+export { ButtonProblem };
 
 /** 서버 브라우저의 탭 하나 (CDP 대상) */
 export class BrowserTab {
@@ -20,6 +24,8 @@ export class ButtonRef {
     readonly role: string,
     readonly name: string,
     readonly nth: number,
+    /** 버튼이 든 iframe (2026-11-30): name · id 또는 주소의 경로. 없으면 모든 프레임에서 하나뿐인 것 */
+    readonly frame: string | null = null,
   ) {}
 }
 
@@ -35,8 +41,17 @@ export class HeldButton {
     readonly image: string,
     /** 화면에 있음을 본 글자 (누르기 전 내용 확인, 누르기 직전에 다시 본다) */
     readonly checks: readonly string[] = [],
+    /** 버튼이 든 iframe의 주소 (메인 문서면 null). 지문에도 들어 있다 */
+    readonly frame: string | null = null,
   ) {}
 }
+
+/** 붙잡기의 덤: 확인할 글자 · 파일 칸인가 · 허용 출처(있으면 iframe의 출처도 그 안이어야) */
+export type HoldOptions = {
+  checks?: readonly string[];
+  field?: boolean;
+  origins?: readonly string[] | null;
+};
 
 /** 누른 결과: 눌렀다(clicked) 또는 달라서 누르지 않았다(changed), 그때의 주소 · 화면 */
 export class PressResult {
@@ -49,47 +64,6 @@ export class PressResult {
     readonly confirm: ClickConfirm | null = null,
   ) {}
 }
-
-/** 버튼을 찾지 못하거나 누를 수 없는 상태 (페이지의 문제). 이유는 관리자에게 그대로 보인다 */
-export class ButtonProblem extends Error {}
-
-/** 버튼 요소에서 돌리는 확인: 보이는 자리로 옮기고, 자리 · 가장 위의 요소인지 · 켜져 있는지 · 지문의 재료 */
-const INSPECT = `function () {
-  this.scrollIntoView({ block: 'center', inline: 'center' });
-  const r = this.getBoundingClientRect();
-  const x = r.left + r.width / 2;
-  const y = r.top + r.height / 2;
-  const top = document.elementFromPoint(x, y);
-  const form = this.form || this.closest('form');
-  const style = getComputedStyle(this);
-  return {
-    box: { x: Math.round(r.left), y: Math.round(r.top), width: Math.round(r.width), height: Math.round(r.height) },
-    center: { x, y },
-    onTop: top === this || this.contains(top),
-    visible: r.width > 0 && r.height > 0 && style.visibility !== 'hidden' && style.display !== 'none',
-    enabled: !this.disabled && this.getAttribute('aria-disabled') !== 'true',
-    tag: this.tagName.toLowerCase(),
-    type: (this.getAttribute('type') || '').toLowerCase(),
-    action: String((this.hasAttribute('formaction') && this.formAction) || this.href || (form && form.action) || ''),
-    method: String((form && form.method) || '').toLowerCase(),
-    text: String(this.innerText || this.value || '').trim().slice(0, 200),
-  };
-}`;
-
-export type Inspected = {
-  /** 찾은 요소의 DOM 노드 (파일 칸에 파일을 넣을 때, 2026-11-30) */
-  node?: number;
-  box: { x: number; y: number; width: number; height: number };
-  center: { x: number; y: number };
-  onTop: boolean;
-  visible: boolean;
-  enabled: boolean;
-  tag: string;
-  type: string;
-  action: string;
-  method: string;
-  text: string;
-};
 
 // 결재된 클릭의 브라우저 쪽 (2차 3단계, 2026-11-14). AI는 쓰지 않는다: 러너가 CDP로 직접 한다.
 //   붙잡기(hold): AI가 남긴 역할 + 이름으로 접근성 트리(Accessibility.queryAXTree)에서 버튼을 다시 찾고, 보이고 · 켜져 있고 ·
@@ -157,34 +131,45 @@ export class BrowserPages {
     return this.on(tab, signal, (s) => BrowserPages.capture(s)).catch(() => null);
   }
 
-  /** AI가 멈춘 버튼을 다시 찾아 붙잡을 것을 만든다. 찾지 못하거나 누를 수 없는 상태면 ButtonProblem */
+  /**
+   * AI가 멈춘 버튼을 다시 찾아 붙잡을 것을 만든다 (모든 프레임에서, 2026-11-30). 찾지 못하거나 누를 수 없는 상태 ·
+   * 여러 프레임에 있음 · 허용 출처 밖 iframe이면 ButtonProblem
+   */
   async hold(
     tab: BrowserTab,
     button: ButtonRef,
     signal: AbortSignal,
-    checks: readonly string[] = [],
-    /** 파일 칸이다 (승인 뒤 파일 올리기, 2026-11-30): 숨긴 <input type=file>은 보이지 않아도 붙잡는다 */
-    field = false,
+    { checks = [], field = false, origins = null }: HoldOptions = {},
   ): Promise<HeldButton> {
+    const targets = await this.frameTargets(signal);
     return this.on(tab, signal, async (s) => {
       await s.send('Page.bringToFront');
       const pageUrl = await BrowserPages.locationOf(s);
-      const found = await BrowserPages.find(s, button);
-      if (found === null) throw new ButtonProblem(`버튼이 없어요: ${button.role} "${button.name}"`);
-      const problem = BrowserPages.unusable(found, field);
-      if (problem) throw new ButtonProblem(problem);
-      const missing = await PageChecks.onPage(s, checks);
-      if (missing) throw new ButtonProblem(missing);
-      const image = await BrowserPages.capture(s);
-      if (image === null) throw new ButtonProblem('멈춘 화면을 찍지 못했어요');
-      const fingerprint = BrowserPages.fingerprint(pageUrl, button, found);
-      return new HeldButton(tab, pageUrl, button, found.box, fingerprint, image, checks);
+      const scopes = await FrameScopes.open(s, targets, signal);
+      try {
+        const hit = await ButtonFinder.locate(scopes, button);
+        if (hit === null) throw new ButtonProblem(`버튼이 없어요: ${button.role} "${button.name}"`);
+        const { scope, found } = hit;
+        if (origins && !scope.main && !origins.includes(scope.origin))
+          throw new ButtonProblem(`허용 출처 밖 iframe의 버튼이에요 (${scope.origin})`);
+        const problem = ButtonFinder.unusable(found, field);
+        if (problem) throw new ButtonProblem(problem);
+        const missing = await PageChecks.onPage(scopes, checks);
+        if (missing) throw new ButtonProblem(missing);
+        const image = await BrowserPages.capture(s);
+        if (image === null) throw new ButtonProblem('멈춘 화면을 찍지 못했어요');
+        const fingerprint = BrowserPages.fingerprint(pageUrl, button, found, scope);
+        const frame = scope.main ? null : BrowserPages.withoutHash(scope.url);
+        return new HeldButton(tab, pageUrl, button, found.box, fingerprint, image, checks, frame);
+      } finally {
+        scopes.close();
+      }
     });
   }
 
   /**
-   * 승인된 클릭: 같은 탭 · 같은 주소 · 같은 지문 · 가장 위 요소일 때만 누른다. 다르면 누르지 않고 그때의 화면과 까닭을 남긴다.
-   * 브라우저에 닿지 못하면(누르기 전) 누르지 않는다 (changed)
+   * 승인된 클릭: 같은 탭 · 같은 주소 · 같은 프레임 · 같은 지문 · 가장 위 요소일 때만 누른다. 다르면 누르지 않고 그때의 화면과 까닭을 남긴다.
+   * 버튼은 모든 프레임에서 찾아 지문이 맞는 것을 고른다 (서버에는 frame이 남지 않는다). 브라우저에 닿지 못하면(누르기 전) 누르지 않는다
    */
   async press(
     held: {
@@ -199,8 +184,10 @@ export class BrowserPages {
     const changed = (reason: string, image: string | null = null, url: string | null = null) =>
       new PressResult('changed', reason, url, image);
     let tab: BrowserTab | undefined;
+    let targets: FrameTarget[];
     try {
       tab = (await this.tabs(signal)).find((t) => t.id === held.tabId);
+      targets = await this.frameTargets(signal);
     } catch (error) {
       return changed(`브라우저에 닿지 못해 누르지 않았어요 (${(error as Error).message})`);
     }
@@ -210,20 +197,30 @@ export class BrowserPages {
       return await this.on(page, signal, async (s) => {
         await s.send('Page.bringToFront');
         const url = await BrowserPages.locationOf(s);
+        const snap = async () => BrowserPages.capture(s);
         if (BrowserPages.withoutHash(url) !== BrowserPages.withoutHash(held.pageUrl))
-          return changed('주소가 달라요', await BrowserPages.capture(s), url);
-        const found = await BrowserPages.find(s, held.button);
-        if (found === null) return changed('버튼이 없어요', await BrowserPages.capture(s), url);
-        if (BrowserPages.fingerprint(url, held.button, found) !== held.fingerprint)
-          return changed('버튼이 달라요', await BrowserPages.capture(s), url);
-        const problem = BrowserPages.unusable(found);
-        if (problem) return changed(problem, await BrowserPages.capture(s), url);
-        const missing = await PageChecks.onPage(s, held.checks ?? []);
-        if (missing) return changed(missing, await BrowserPages.capture(s), url);
+          return changed('주소가 달라요', await snap(), url);
+        const scopes = await FrameScopes.open(s, targets, signal);
+        let at: { x: number; y: number };
+        try {
+          const hits = await ButtonFinder.candidates(scopes, held.button);
+          if (hits.length === 0) return changed('버튼이 없어요', await snap(), url);
+          const same = (h: (typeof hits)[number]) =>
+            BrowserPages.fingerprint(url, held.button, h.found, h.scope) === held.fingerprint;
+          const hit = hits.find(same);
+          if (!hit) return changed('버튼이 달라요', await snap(), url);
+          const problem = ButtonFinder.unusable(hit.found);
+          if (problem) return changed(problem, await snap(), url);
+          const missing = await PageChecks.onPage(scopes, held.checks ?? []);
+          if (missing) return changed(missing, await snap(), url);
+          at = hit.found.center;
+        } finally {
+          scopes.close();
+        }
         await s.send('Page.enable');
         const started = s.next('Page.frameStartedLoading').then(() => true);
         const loaded = s.next('Page.loadEventFired');
-        await BrowserPages.click(s, found.center);
+        await BrowserPages.click(s, at);
         // 새 페이지로 가면 다 뜰 때까지, 아니면 화면이 바뀔 짧은 동안만 기다린다
         const moving = await Promise.race([
           started,
@@ -232,7 +229,7 @@ export class BrowserPages {
         if (moving) await Promise.race([loaded, pause(BrowserPages.LOAD_MS, signal)]);
         const image = await BrowserPages.capture(s).catch(() => null);
         const after = await BrowserPages.locationOf(s).catch(() => null);
-        const confirm = await ClickConfirm.read(s).catch(() => null);
+        const confirm = await this.confirmOf(s, signal).catch(() => null);
         return new PressResult('clicked', image ? null : '결과 화면 없음', after, image, confirm);
       });
     } catch (error) {
@@ -241,13 +238,37 @@ export class BrowserPages {
     }
   }
 
+  /** 누른 뒤의 확인을 모든 프레임에서 (결과 · 인증 화면이 iframe 안에 뜨는 사이트) */
+  private async confirmOf(s: DevToolsSession, signal: AbortSignal): Promise<ClickConfirm | null> {
+    const scopes = await FrameScopes.open(s, await this.frameTargets(signal), signal);
+    try {
+      return await ClickConfirm.read(scopes);
+    } finally {
+      scopes.close();
+    }
+  }
+
+  /** 다른 출처 iframe(OOPIF)의 대상들 (/json/list의 type iframe) */
+  async frameTargets(signal: AbortSignal): Promise<FrameTarget[]> {
+    const listed = (await this.get('/json/list', signal)) as Record<string, unknown>[];
+    return listed
+      .filter((t) => t.type === 'iframe' && typeof t.webSocketDebuggerUrl === 'string')
+      .map((t) => ({
+        id: String(t.id),
+        parentId: String(t.parentId ?? ''),
+        socket: String(t.webSocketDebuggerUrl),
+      }));
+  }
+
   /** 지문의 재료를 sha256으로. 주소는 # 뒤를 뺀다 */
   static fingerprint(
     url: string,
     button: ButtonRef,
     found: Pick<Inspected, 'tag' | 'type' | 'action' | 'method' | 'text'>,
+    /** 버튼이 든 프레임 (iframe 안이면 그 주소 · 이름이 지문에 들어간다. 메인 문서면 예전 지문 그대로) */
+    scope: FrameScope | null = null,
   ): string {
-    const parts = [
+    const parts: unknown[] = [
       BrowserPages.withoutHash(url),
       button.role,
       button.name,
@@ -258,52 +279,12 @@ export class BrowserPages {
       found.method,
       found.text,
     ];
+    if (scope && !scope.main) parts.push(BrowserPages.withoutHash(scope.url), scope.name);
     return createHash('sha256').update(JSON.stringify(parts)).digest('hex');
   }
 
   static withoutHash(url: string): string {
     return url.split('#')[0] ?? url;
-  }
-
-  /** 접근성 트리에서 역할 + 이름이 같은 nth번째 노드를 찾아 확인한다. 없으면 null */
-  static async find(s: DevToolsSession, button: ButtonRef): Promise<Inspected | null> {
-    const doc = (await s.send('DOM.getDocument', { depth: 0 })).root as { nodeId: number };
-    type AxNode = { ignored?: boolean; backendDOMNodeId?: number; name?: { value?: unknown } };
-    const named = (n: AxNode) => String(n.name?.value ?? '').trim() === button.name;
-    const query = async (accessibleName?: string) => {
-      const tree = await s.send('Accessibility.queryAXTree', {
-        nodeId: doc.nodeId,
-        accessibleName,
-        role: button.role,
-      });
-      return ((tree.nodes ?? []) as AxNode[]).filter(
-        (n) => !n.ignored && typeof n.backendDOMNodeId === 'number' && named(n),
-      );
-    };
-    // 파일 칸(<input type=file>)은 이름으로 찾으면 나오지 않는다 (2026-11-30 실제 Chromium): 역할로 찾아 이름을 맞춘다
-    let nodes = await query(button.name);
-    if (nodes.length === 0) nodes = await query();
-    const node = nodes[button.nth];
-    if (!node) return null;
-    const resolved = await s.send('DOM.resolveNode', { backendNodeId: node.backendDOMNodeId });
-    const objectId = (resolved.object as { objectId?: string } | undefined)?.objectId;
-    if (!objectId) return null;
-    const inspected = await s.send('Runtime.callFunctionOn', {
-      objectId,
-      functionDeclaration: INSPECT,
-      returnByValue: true,
-    });
-    const value = (inspected.result as { value?: Inspected } | undefined)?.value;
-    return value ? { ...value, node: node.backendDOMNodeId } : null;
-  }
-
-  /** 누를 수 없는 까닭. 누를 수 있으면 null. 파일 칸(field)의 <input type=file>은 숨겨져 있어도 된다 */
-  static unusable(found: Inspected, field = false): string | null {
-    if (field && found.tag === 'input' && found.type === 'file') return null;
-    if (!found.visible) return '버튼이 보이지 않아요';
-    if (!found.enabled) return '버튼이 꺼져 있어요';
-    if (!found.onTop) return '버튼이 다른 것에 가려져 있어요';
-    return null;
   }
 
   /** 실제 마우스 이벤트로 누른다 (옮기고 · 누르고 · 떼고) */

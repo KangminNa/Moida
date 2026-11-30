@@ -137,7 +137,11 @@ export class BrowserStop {
       throw new BrowserStopProblem(`${what}.name은 1~200자예요`);
     if (typeof nth !== 'number' || !Number.isInteger(nth) || nth < 0 || nth > 50)
       throw new BrowserStopProblem(`${what}.nth는 0~50이에요`);
-    return new ButtonRef(role, name, nth);
+    // 버튼이 든 iframe (2026-11-30): name · id 또는 주소의 경로. 없으면 러너가 모든 프레임에서 하나뿐인 것을 찾는다
+    const frame = typeof b.frame === 'string' ? b.frame.trim() : '';
+    if (b.frame !== undefined && b.frame !== null && (frame.length === 0 || frame.length > 200))
+      throw new BrowserStopProblem(`${what}.frame은 1~200자예요`);
+    return new ButtonRef(role, name, nth, frame || null);
   }
 
   /** 올릴 결과물 id: 1~10개 (같은 것은 한 번) */

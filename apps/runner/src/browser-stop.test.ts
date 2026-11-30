@@ -143,6 +143,19 @@ describe('멈춘 자리 (browser-stop.json)', () => {
       );
   });
 
+  test('button · field의 frame은 iframe 이름 · 경로 1~200자, 없으면 null (2026-11-30)', () => {
+    const of = (frame: unknown) =>
+      BrowserStop.of({
+        stop: 'final_click',
+        page_url: 'https://blog.example.com/write',
+        button: { role: 'button', name: '발행', frame },
+      }).button?.frame;
+    assert.equal(of(' mainFrame '), 'mainFrame');
+    assert.equal(of(undefined), null);
+    for (const bad of ['  ', 'x'.repeat(201)])
+      assert.throws(() => of(bad), /button\.frame/, JSON.stringify(bad));
+  });
+
   test('upload는 파일 칸(역할 · 이름 · 순번)과 결과물 id 1~10개 (2026-11-30)', () => {
     const id = '0190f2a1-1111-7000-8000-000000000001';
     const ok = BrowserStop.of({

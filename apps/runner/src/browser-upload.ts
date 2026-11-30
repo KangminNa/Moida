@@ -1,6 +1,8 @@
 import { pause } from './backoff';
 import { BrowserPages, type BrowserTab, type ButtonRef, PressResult } from './browser-page';
 import type { DevToolsSession } from './browser-tabs';
+import { ButtonFinder } from './button-finder';
+import { FrameScopes, type FrameTarget } from './frame-scopes';
 
 /** 승인된 파일 넣기 하나 (browser_click_next의 click에 files가 있을 때) */
 export type ApprovedUpload = {
@@ -38,8 +40,10 @@ export class BrowserUploads {
     const changed = (reason: string, image: string | null = null, url: string | null = null) =>
       new PressResult('changed', reason, url, image);
     let tab: BrowserTab | undefined;
+    let targets: FrameTarget[];
     try {
       tab = (await this.pages.tabs(signal)).find((t) => t.id === held.tabId);
+      targets = await this.pages.frameTargets(signal);
     } catch (error) {
       return changed(`브라우저에 닿지 못해 넣지 않았어요 (${(error as Error).message})`);
     }
@@ -51,17 +55,36 @@ export class BrowserUploads {
         const snap = async () => BrowserPages.capture(s).catch(() => null);
         if (BrowserPages.withoutHash(url) !== BrowserPages.withoutHash(held.pageUrl))
           return changed('주소가 달라요', await snap(), url);
-        const found = await BrowserPages.find(s, held.button);
-        if (found?.node === undefined) return changed('파일 칸이 없어요', await snap(), url);
-        if (BrowserPages.fingerprint(url, held.button, found) !== held.fingerprint)
-          return changed('파일 칸이 달라요', await snap(), url);
-        if (found.tag === 'input' && found.type === 'file')
-          await s.send('DOM.setFileInputFiles', { files: [...paths], backendNodeId: found.node });
-        else {
-          const problem = BrowserPages.unusable(found);
-          if (problem) return changed(problem, await snap(), url);
-          if (!(await BrowserUploads.choose(s, found.center, paths, signal)))
-            return changed('파일 고르기 창이 뜨지 않았어요', await snap(), url);
+        // iframe 안의 칸이면 넣기 · 파일 고르기 가로채기는 그 프레임의 연결로, 누르기는 탭의 연결로 (2026-11-30)
+        const scopes = await FrameScopes.open(s, targets, signal);
+        try {
+          const hits = await ButtonFinder.candidates(scopes, held.button);
+          if (hits.length === 0) return changed('파일 칸이 없어요', await snap(), url);
+          const hit = hits.find(
+            (h) =>
+              BrowserPages.fingerprint(url, held.button, h.found, h.scope) === held.fingerprint,
+          );
+          if (hit?.found.node === undefined) return changed('파일 칸이 달라요', await snap(), url);
+          const { found, scope } = hit;
+          if (ButtonFinder.fileInput(found))
+            await scope.session.send('DOM.setFileInputFiles', {
+              files: [...paths],
+              backendNodeId: found.node,
+            });
+          else {
+            const problem = ButtonFinder.unusable(found);
+            if (problem) return changed(problem, await snap(), url);
+            const chose = await BrowserUploads.choose(
+              scope.session,
+              s,
+              found.center,
+              paths,
+              signal,
+            );
+            if (!chose) return changed('파일 고르기 창이 뜨지 않았어요', await snap(), url);
+          }
+        } finally {
+          scopes.close();
         }
         await pause(BrowserUploads.SETTLE_MS, signal);
         const image = await snap();
@@ -74,7 +97,10 @@ export class BrowserUploads {
 
   /** 단추를 눌러 뜬 파일 고르기 창에 파일을 넣는다. 창이 뜨지 않으면 false */
   private static async choose(
+    /** 칸이 든 프레임의 연결 (파일 고르기 창은 그 프레임에서 뜬다) */
     s: DevToolsSession,
+    /** 탭의 연결 (마우스는 탭 화면 기준 자리로) */
+    page: DevToolsSession,
     at: { x: number; y: number },
     paths: readonly string[],
     signal: AbortSignal,
@@ -88,7 +114,7 @@ export class BrowserUploads {
         );
         void pause(BrowserUploads.CHOOSER_MS, signal).then(() => done(null));
       });
-      await BrowserPages.click(s, at);
+      await BrowserPages.click(page, at);
       const node = await opened;
       if (node === null) return false;
       await s.send('DOM.setFileInputFiles', { files: [...paths], backendNodeId: node });

@@ -1,4 +1,4 @@
-import type { DevToolsSession } from './browser-tabs';
+import type { FrameScopes } from './frame-scopes';
 
 // 누르기 전 내용 확인 (2026-11-24). AI가 마지막 버튼 앞에서 멈출 때 확인할 값(받는 사람 · 금액 · 제목 · 상품 번호처럼
 // 화면에 보이는 글자)을 browser-stop.json의 check에 적으면, 러너(AI 없음)가 붙잡을 때와 승인 뒤 누르기 직전에
@@ -52,14 +52,10 @@ export class PageChecks {
     return new RegExp(`${head}${body}${tail}`, 'iu');
   }
 
-  /** 탭의 화면에서 확인할 글자를 찾는다: 없는 것의 까닭 한 줄. 모두 있거나 확인할 것이 없으면 null */
-  static async onPage(s: DevToolsSession, checks: readonly string[]): Promise<string | null> {
+  /** 탭의 화면(모든 프레임, 2026-11-30)에서 확인할 글자를 찾는다: 없는 것의 까닭 한 줄. 모두 있거나 확인할 것이 없으면 null */
+  static async onPage(scopes: FrameScopes, checks: readonly string[]): Promise<string | null> {
     if (checks.length === 0) return null;
-    const read = await s.send('Runtime.evaluate', {
-      expression: PageChecks.EXPRESSION,
-      returnByValue: true,
-    });
-    const screen = String((read.result as { value?: unknown } | undefined)?.value ?? '');
+    const screen = await scopes.text(PageChecks.EXPRESSION);
     const missing = PageChecks.missing(screen, checks);
     return missing.length > 0 ? PageChecks.problem(missing) : null;
   }

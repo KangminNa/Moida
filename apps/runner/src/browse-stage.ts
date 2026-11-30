@@ -151,6 +151,7 @@ export class BrowseStage implements SandboxStage {
             this.job.taskId,
             tabOf,
             note,
+            site.origins,
           );
           this.presses.start(signal);
         }
@@ -273,7 +274,7 @@ export class BrowseStage implements SandboxStage {
               stop,
               await this.probe.withSeen(this.blocked, stop, site.origins, signal),
             )
-          : await hold.finalClick(tab, stop, signal);
+          : await hold.finalClick(tab, stop, signal, site.origins);
     if ('error' in held) return failed(held.error);
     this.keepTab = tab?.id ?? null;
     this.approval = held.approval;

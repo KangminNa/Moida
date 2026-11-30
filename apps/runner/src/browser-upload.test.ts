@@ -79,7 +79,7 @@ describe('승인 뒤 파일 넣기 (실제 Chromium)', { skip: TestChromium.skip
     }
   };
   const held = async (tab: BrowserTab, field: ButtonRef) => {
-    const h = await pages.hold(tab, field, signal(), [], true);
+    const h = await pages.hold(tab, field, signal(), { field: true });
     return { tabId: tab.id, pageUrl: h.pageUrl, button: field, fingerprint: h.fingerprint };
   };
 

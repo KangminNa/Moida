@@ -2166,12 +2166,12 @@ describe('브라우저 작업', { skip: TestChromium.skip }, () => {
       201,
     );
   /** 사이트를 등록한다. host: 127.0.0.1 · localhost (쿠키가 호스트마다 따로라 로그인을 나눠 본다) */
-  const newSite = async (host = '127.0.0.1'): Promise<Json> => {
+  const newSite = async (host = '127.0.0.1', start = '/form'): Promise<Json> => {
     const origin = `http://${host}:${port}`;
     return ok(
       await api.request('POST', `${BASE}/sites`, owner, {
         name: '시험 블로그',
-        startUrl: `${origin}/form`,
+        startUrl: `${origin}${start}`,
         origins: [origin],
       }),
     );
@@ -2286,6 +2286,15 @@ describe('브라우저 작업', { skip: TestChromium.skip }, () => {
       if (!String(req.headers.cookie).includes('sid=ok'))
         return html(
           '<title>로그인</title><form action="/session" method="post"><label>아이디 <input name="id"></label><label>비밀번호 <input name="pw" type="password"></label><button type="submit">로그인</button></form>',
+        );
+      // 편집기가 통째로 iframe 안에 있는 블로그 (2026-11-30): 위의 '발행'은 설정 층만 열고, 층 안의 '확인 발행'이 보낸다
+      if (req.url?.startsWith('/blog'))
+        return html(
+          '<title>블로그</title><iframe id="mainFrame" name="mainFrame" src="/editor" style="width:600px;height:400px;margin:80px"></iframe>',
+        );
+      if (req.url?.startsWith('/editor'))
+        return html(
+          '<title>편집</title><form action="/done" method="post" target="_top"><input id="title" name="title"><button type="button" onclick="document.getElementById(\'layer\').hidden = false">발행</button><div id="layer" hidden><p>공개 설정</p><button type="submit">확인 발행</button></div></form>',
         );
       html(
         '<title>글쓰기</title><form action="/done" method="post"><input id="title" name="title"><button type="submit">게시</button></form>',
@@ -2415,6 +2424,31 @@ describe('브라우저 작업', { skip: TestChromium.skip }, () => {
       await decide(approval, 'approve');
       assert.ok(await settled(task.id, 'done'));
       assert.deepEqual(posts, ['title=%EC%8B%9C%ED%97%98+%EA%B8%80'], '채운 값으로 한 번 게시했다');
+    } finally {
+      await stopRunner(runner);
+    }
+  });
+
+  test('iframe 안 편집기 · 두 단계 발행 (2026-11-30): 위의 발행은 AI가 눌러 설정 층을 열고, 층 안의 확인 발행에서 frame과 함께 멈춤 → 승인 → 러너가 그 프레임에서 눌러 done', async () => {
+    posts.length = 0;
+    const siteRow = await newSite('127.0.0.1', '/blog');
+    const task = await ask(siteRow, await browseAgent(), '[fake:browse-run-frame]');
+    const runner = serverRunner(chromium.endpoint);
+    try {
+      const approval = await pendingOf(task.id);
+      const click = ok(await api.get(`${BASE}/clicks/${(approval.target as Json).id}`, owner));
+      assert.deepEqual(
+        [click.status, click.role, click.name, click.pageUrl],
+        ['held', 'button', '확인 발행', `http://127.0.0.1:${port}/blog`],
+      );
+      assert.equal(posts.length, 0, '설정 층을 연 것은 보내지 않는다 · 승인 전에는 누르지 않는다');
+      await decide(approval, 'approve');
+      assert.ok(await settled(task.id, 'done'));
+      assert.deepEqual(
+        posts,
+        ['title=%EC%8B%9C%ED%97%98+%EA%B8%80'],
+        'iframe 안의 확인 발행을 한 번 눌렀다',
+      );
     } finally {
       await stopRunner(runner);
     }

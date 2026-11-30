@@ -168,13 +168,16 @@ describe('결재된 클릭 (실제 Chromium)', { skip: TestChromium.skip }, () =
   test('누르기 전 내용 확인: 화면의 글 · 칸의 값에 있는 글자만 붙잡고, 승인 뒤 바뀌었으면 누르지 않는다', async () => {
     const tab = await filled('/form?e');
     // 칸에 넣은 값 · 버튼 글자는 화면의 글자다. 공백 · 대소문자는 가리지 않는다
-    const held = await pages.hold(tab, publish, signal(), ['시험  글', '게시']);
+    const held = await pages.hold(tab, publish, signal(), { checks: ['시험  글', '게시'] });
     assert.deepEqual(held.checks, ['시험  글', '게시']);
-    await assert.rejects(pages.hold(tab, publish, signal(), ['홍길동']), (e: unknown) => {
-      assert.ok(e instanceof ButtonProblem);
-      assert.equal(e.message, '화면에 없는 내용: "홍길동"');
-      return true;
-    });
+    await assert.rejects(
+      pages.hold(tab, publish, signal(), { checks: ['홍길동'] }),
+      (e: unknown) => {
+        assert.ok(e instanceof ButtonProblem);
+        assert.equal(e.message, '화면에 없는 내용: "홍길동"');
+        return true;
+      },
+    );
     // 승인한 뒤 칸의 값이 바뀌었다 (받는 사람 · 금액이 바뀐 것과 같다): 지문은 같아도 누르지 않는다
     const before = posts.length;
     await run(tab, "document.querySelector('#title').value = '다른 글'");

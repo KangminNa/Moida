@@ -22,6 +22,7 @@
 //                       [fake:app-qa-fix]가 있으면 다시 맡긴 실행에서 함수(spend)로 쓰고 icon.svg를 removed에 적는다
 //   [fake:browse]       브라우저 작업의 AI처럼: playwright 설정의 CDP 주소로 지시문의 시작 주소를 새 탭으로 열고, 로그인 화면이면
 //                       browser-stop.json에 login을, 아니면 제목 칸을 채우고 단계 화면 하나를 --output-dir에 두고 final_click을 쓴다
+//   [fake:browse-run-frame] (2026-11-30) 편집기가 iframe 안인 사이트: 위의 '발행'(설정 층)은 누르고 층 안의 '확인 발행'에서 frame과 함께 stop()
 //   [fake:login-form]   (browse와 함께) 로그인 화면이면 login에 로그인 칸(아이디 · 비밀번호 · 로그인 단추)을 함께 적는다
 //   [fake:memo=<글>]    인수인계 메모 파일(MOIDA_MEMO_FILE)에 그 글을 쓴다 (작업 세션, 2026-11-17)
 //   [fake:deliver=<값>] 대표의 회차(O-3): 지시문이 받을 것을 정하라고 하면 set_deliver로 그 값을 정한다 (정해진 회차면 부르지 않는다)
@@ -389,14 +390,15 @@ if (has('approval')) {
   }
 }
 
-if (has('browse-run')) await browseRun();
+if (has('browse-run-frame')) await browseRun('frame');
+else if (has('browse-run')) await browseRun();
 else if (has('browse')) await browse();
 
 /**
  * [fake:browse-run] 사이트 일의 code 모드 (2026-11-30): 설정 파일의 browser_run 서버를 진짜 CLI처럼 띄워 MCP로
  * 코드 두 번을 보낸다 (열고 채우기 · 멈추기). 마지막 버튼은 stop()으로 멈춘다 (러너의 browser_run이 멈춘 자리를 쓴다)
  */
-async function browseRun() {
+async function browseRun(kind = 'form') {
   const server = mcpServers.browser_run;
   const start = /^시작 주소: (\S+)$/m.exec(prompt)?.[1];
   if (!server || !start) {
@@ -426,14 +428,26 @@ async function browseRun() {
     return body;
   };
   await ask(1, 'initialize', { protocolVersion: '2025-06-18' });
-  await run(
-    2,
-    `await page.goto('${start}'); await page.locator('#title').fill('시험 글'); await shot('채움'); return page.title()`,
-  );
-  await run(
-    3,
-    "return stop({ button: { role: 'button', name: '게시', nth: 0 }, note: '제목을 채웠어요' })",
-  );
+  if (kind === 'frame') {
+    // 편집기가 iframe 안: 제목을 채우고, 설정 층만 여는 위의 '발행'은 직접 누른 뒤 층 안의 마지막 버튼에서 frame과 함께 멈춘다
+    await run(
+      2,
+      `await page.goto('${start}'); const f = page.frameLocator('#mainFrame'); await f.locator('#title').fill('시험 글'); await f.getByRole('button', { name: '발행', exact: true }).click(); await shot('설정 층'); return 'ok'`,
+    );
+    await run(
+      3,
+      "return stop({ button: { role: 'button', name: '확인 발행', nth: 0, frame: 'mainFrame' }, note: '설정 층을 열었어요' })",
+    );
+  } else {
+    await run(
+      2,
+      `await page.goto('${start}'); await page.locator('#title').fill('시험 글'); await shot('채움'); return page.title()`,
+    );
+    await run(
+      3,
+      "return stop({ button: { role: 'button', name: '게시', nth: 0 }, note: '제목을 채웠어요' })",
+    );
+  }
   child.stdin.end();
   await new Promise((done) => child.once('close', done));
 }

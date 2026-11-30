@@ -56,8 +56,8 @@ function setup() {
   } as unknown as MoidaServer;
   const tab = new BrowserTab('tab-1', PAGE, '글쓰기', 'ws://x');
   const pages = {
-    async hold(t: BrowserTab, field: ButtonRef, _s: AbortSignal, _c: unknown, isField: boolean) {
-      assert.equal(isField, true, '파일 칸으로 붙잡는다');
+    async hold(t: BrowserTab, field: ButtonRef, _s: AbortSignal, opts: { field?: boolean }) {
+      assert.equal(opts.field, true, '파일 칸으로 붙잡는다');
       return new HeldButton(
         t,
         PAGE,
