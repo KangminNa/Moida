@@ -2,6 +2,7 @@ import { AiLogins } from './ai-login';
 import { Backoff } from './backoff';
 import { BrowseStage } from './browse-stage';
 import { BrowserDoorbell } from './browser-doorbell';
+import { BrowserHost } from './browser-host';
 import { BrowserMcp } from './browser-mcp';
 import { BrowserPages } from './browser-page';
 import { BrowserSlot } from './browser-slot';
@@ -84,6 +85,8 @@ export class Runner {
   private readonly pages: BrowserPages | null;
   /** 사이트 일이 연 탭을 끝날 때 닫고, 승인을 기다리는 탭을 적어 둔다 (BrowseStage · ClickRunner, 2026-11-30) */
   private readonly jobTabs: JobTabs | null;
+  /** 러너의 믿는 브라우저 연결 하나 (JobTabs · 일 전용 CDP 관문, 2026-11-30) */
+  private readonly host: BrowserHost | null;
 
   constructor(private readonly config: RunnerConfig) {
     const token = config.deviceToken;
@@ -94,7 +97,8 @@ export class Runner {
     this.logins = new AiLogins(this.server, config.ownLogins);
     this.ability = RunnerAbility.detect(config);
     this.pages = config.browserUrl ? new BrowserPages(config.browserUrl) : null;
-    this.jobTabs = config.browserUrl ? new JobTabs(config.browserUrl) : null;
+    this.host = config.browserUrl ? new BrowserHost(config.browserUrl) : null;
+    this.jobTabs = this.host ? new JobTabs(this.host) : null;
   }
 
   /**
@@ -167,7 +171,7 @@ export class Runner {
       this.ability.browser && browserUrl
         ? new IntegrationRunner(
             this.server.siteTools,
-            new IntegrationExec(browserUrl),
+            new IntegrationExec(browserUrl, this.host),
             this.slot,
             this.log,
             this.redactor,
@@ -181,6 +185,7 @@ export class Runner {
     } finally {
       this.stopper.abort();
       await Promise.all([tabs, clicks, logins, sites]);
+      this.host?.close();
     }
     if (tabFailure instanceof AccessDenied) throw new TokenRejected(tabFailure.message);
     if (tabFailure) throw new RunnerHalted((tabFailure as Error).message);
@@ -306,6 +311,7 @@ export class Runner {
         this.slot,
         this.pages as BrowserPages,
         this.jobTabs,
+        this.host,
       );
     }
     // 세션 노트: 원문을 받아 틀을 채우고, 답을 vault에 보낸다 (NoteStage)

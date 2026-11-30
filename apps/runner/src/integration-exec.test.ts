@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, describe, test } from 'node:test';
+import { BrowserHost } from './browser-host';
 import { IntegrationExec } from './integration-exec';
 import { IntegrationRules } from './integration-rules';
 import { TestChromium } from './testing/test-chromium';
@@ -130,6 +131,27 @@ describe('IntegrationExec (실제 Chromium)', { skip: TestChromium.skip }, () =>
       (await chromium.openUrls()).some((u) => u.includes('/q/')),
       false,
     );
+  });
+
+  test('러너의 믿는 연결이 있으면 빈 관문으로 붙어 자기 탭만 쓰고, 끝나면 그 탭을 닫는다 (2026-11-30)', async () => {
+    const host = new BrowserHost(chromium.endpoint);
+    try {
+      const other = await host.openTab(`${origin}/someone-else`);
+      const gated = new IntegrationExec(chromium.endpoint, host);
+      const code = [
+        "await page.goto(site.origin + '/q/' + input.symbol);",
+        "return { price: Number(await page.locator('#price').textContent()) };",
+      ].join('\n');
+      const result = await gated.run(code, { symbol: '1' }, site(), 30_000, never);
+      assert.deepEqual(result.ok && result.output, { price: 71000 }, JSON.stringify(result));
+      assert.ok((await host.pages()).has(other), '다른 탭은 그대로다');
+      assert.equal(
+        (await chromium.openUrls()).some((u) => u.includes('/q/1')),
+        false,
+      );
+    } finally {
+      host.close();
+    }
   });
 
   test('site.api: 화면 없이 허용 출처의 API를 GET으로 부르고, 브라우저의 쿠키가 함께 간다 (B3)', async () => {

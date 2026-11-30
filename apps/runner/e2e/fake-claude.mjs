@@ -389,7 +389,54 @@ if (has('approval')) {
   }
 }
 
-if (has('browse')) await browse();
+if (has('browse-run')) await browseRun();
+else if (has('browse')) await browse();
+
+/**
+ * [fake:browse-run] 사이트 일의 code 모드 (2026-11-30): 설정 파일의 browser_run 서버를 진짜 CLI처럼 띄워 MCP로
+ * 코드 두 번을 보낸다 (열고 채우기 · 멈추기). 마지막 버튼은 stop()으로 멈춘다 (러너의 browser_run이 멈춘 자리를 쓴다)
+ */
+async function browseRun() {
+  const server = mcpServers.browser_run;
+  const start = /^시작 주소: (\S+)$/m.exec(prompt)?.[1];
+  if (!server || !start) {
+    process.stderr.write('browser_run 설정이나 시작 주소가 없어요\n');
+    process.exit(6);
+  }
+  const { spawn } = await import('node:child_process');
+  const { createInterface } = await import('node:readline');
+  const child = spawn(server.command, server.args, { stdio: ['pipe', 'pipe', 'inherit'] });
+  const replies = new Map();
+  createInterface({ input: child.stdout }).on('line', (line) => {
+    const message = JSON.parse(line);
+    if (typeof message.id === 'number') replies.set(message.id, message);
+  });
+  const ask = async (id, method, params) => {
+    child.stdin.write(`${JSON.stringify({ jsonrpc: '2.0', id, method, params })}\n`);
+    for (let i = 0; i < 1200 && !replies.has(id); i++) await new Promise((r) => setTimeout(r, 50));
+    return replies.get(id);
+  };
+  const run = async (id, code) => {
+    const reply = await ask(id, 'tools/call', { name: 'browser_run', arguments: { code } });
+    const body = JSON.parse(reply?.result?.content?.[0]?.text ?? '{}');
+    if (!body.ok) {
+      process.stderr.write(`browser_run 실패: ${body.error}\n`);
+      process.exit(7);
+    }
+    return body;
+  };
+  await ask(1, 'initialize', { protocolVersion: '2025-06-18' });
+  await run(
+    2,
+    `await page.goto('${start}'); await page.locator('#title').fill('시험 글'); await shot('채움'); return page.title()`,
+  );
+  await run(
+    3,
+    "return stop({ button: { role: 'button', name: '게시', nth: 0 }, note: '제목을 채웠어요' })",
+  );
+  child.stdin.end();
+  await new Promise((done) => child.once('close', done));
+}
 
 /** 탭 하나에서 식 하나를 돌린다 (Playwright MCP 대신 CDP로 직접) */
 async function evaluate(socket, expression) {

@@ -46,6 +46,23 @@ export class IntegrationRules {
     'download',
     'setInputFiles',
   ];
+  /**
+   * browser_run(AI가 일하며 쓰는 코드, 2026-11-30)에서 더 막는 이름: 페이지에서 스크립트를 돌리는 길(Playwright MCP에서 막은
+   * browser_evaluate와 같다: 마지막 버튼을 몰래 누를 수 있다), 따로 CDP를 여는 길, 페이지가 부르는 함수를 심는 길
+   */
+  private static readonly BROWSE_WORDS = [
+    'evaluate',
+    'evaluateHandle',
+    '$eval',
+    '$$eval',
+    'evaluateAll',
+    'waitForFunction',
+    'addScriptTag',
+    'addStyleTag',
+    'newCDPSession',
+    'newBrowserCDPSession',
+    'setContent',
+  ];
   /** 비밀값처럼 생긴 글자 (키 모양): 코드에 박힌 토큰은 받지 않는다 */
   private static readonly SECRETS = [
     /sk-[A-Za-z0-9_-]{16,}/,
@@ -55,12 +72,19 @@ export class IntegrationRules {
     /-----BEGIN [A-Z ]*PRIVATE KEY-----/,
   ];
 
-  /** 틀린 점들. 비면 통과. 쓰기 도구는 site.commit( 이 정확히 한 번, 읽기 도구는 없어야 한다 (2026-11-16 MCP 3단계) */
-  static problems(code: string, mode: 'read' | 'write' = 'read'): string[] {
+  /**
+   * 틀린 점들. 비면 통과. 쓰기 도구는 site.commit( 이 정확히 한 번, 읽기 도구는 없어야 한다 (2026-11-16 MCP 3단계).
+   * browse: 사이트 일 중에 AI가 browser_run으로 보낸 코드 (commit 대신 stop()으로 멈춘다, 더 막는 이름이 있다)
+   */
+  static problems(code: string, mode: 'read' | 'write' | 'browse' = 'read'): string[] {
     if (code.trim() === '') return ['코드가 비었어요'];
     if (code.length > IntegrationRules.CODE_MAX)
       return [`코드는 ${IntegrationRules.CODE_MAX}자까지예요`];
-    const found = IntegrationRules.WORDS.filter((word) =>
+    const words =
+      mode === 'browse'
+        ? [...IntegrationRules.WORDS, ...IntegrationRules.BROWSE_WORDS]
+        : IntegrationRules.WORDS;
+    const found = words.filter((word) =>
       new RegExp(`(^|[^A-Za-z0-9_$])${word.replace(/\$/g, '\\$')}($|[^A-Za-z0-9_$])`).test(code),
     );
     const problems = found.length > 0 ? [`쓰지 않는 이름: ${found.join(', ')}`] : [];
@@ -70,6 +94,7 @@ export class IntegrationRules {
       problems.push("글자로 칸에 닿는 접근(obj['…'])은 쓰지 않아요");
     if (IntegrationRules.SECRETS.some((pattern) => pattern.test(code)))
       problems.push('비밀값처럼 생긴 글자가 있어요');
+    if (mode === 'browse') return problems;
     const commits = code.split('site.commit(').length - 1;
     if (mode === 'write' && commits !== 1)
       problems.push(`쓰기 도구는 site.commit(…)을 정확히 한 번 써요 (${commits}번)`);

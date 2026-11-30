@@ -113,6 +113,11 @@ export class DevToolsSession {
     this.socket.close();
   }
 
+  /** 아직 붙어 있는가 (러너의 믿는 연결 BrowserHost가 다시 붙을지 본다) */
+  get open(): boolean {
+    return this.socket.readyState === WebSocket.OPEN;
+  }
+
   private settle(id: number, reply: Record<string, unknown> | Error): void {
     const done = this.waiting.get(id);
     this.waiting.delete(id);

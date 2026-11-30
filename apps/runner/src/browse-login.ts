@@ -3,6 +3,7 @@ import { pause } from './backoff';
 import type { BrowserPages, BrowserTab } from './browser-page';
 import { LoginForm } from './login-form';
 import type { LoginFormRef } from './login-form-ref';
+import { ServerUnreachable, ToolRefused } from './mcp-client';
 import type { MoidaServer } from './moida-server';
 
 /** 러너가 올릴 결재 하나 (작업 토큰으로, 에이전트의 이름으로) */
@@ -47,6 +48,31 @@ export class BrowseLogin {
    * form: AI가 알려 준 로그인 칸 (로그인 카드, 2026-11-19). 관리자가 로그인할 그 탭에서 다시 찾아 쓸 수 있을 때만 서버에 보낸다
    * (problem에 못 쓰는 까닭). 남기지 못하면 서버의 오류(ToolRefused · ServerUnreachable)를 그대로 던진다
    */
+  /**
+   * 로그인 필요를 남기고 결재를 준비한다 (need). 과정에 적을 한 줄과 함께, 서버가 거절하거나 닿지 않으면 실패로 끝낼 까닭
+   */
+  async announce(
+    url: string,
+    tab: BrowserTab | null,
+    signal: AbortSignal,
+    reason: string | null,
+    form: LoginFormRef | null,
+  ): Promise<{ approval: AskedApproval; line: string } | { error: string }> {
+    try {
+      const asked = await this.need(url, tab, signal, reason, form);
+      const what = reason ? `확인이 필요해요(${reason})` : '로그인이 필요해요';
+      const card = asked.card
+        ? ' · 카드에 로그인 칸을 띄웠어요'
+        : asked.problem
+          ? ` · 로그인 칸은 쓰지 않아요 (${asked.problem})`
+          : '';
+      return { approval: asked.approval, line: `${what}: ${asked.siteName}${card}` };
+    } catch (error) {
+      if (!(error instanceof ToolRefused || error instanceof ServerUnreachable)) throw error;
+      return { error: `로그인 필요를 남기지 못했어요: ${error.message}` };
+    }
+  }
+
   async need(
     url: string,
     tab: BrowserTab | null,

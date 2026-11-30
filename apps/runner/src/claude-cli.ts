@@ -2,6 +2,7 @@ import { dirname } from 'node:path';
 import { AiProcess } from './ai-process';
 import type { AiStream, AiTool } from './ai-tool';
 import { BrowserMcp } from './browser-mcp';
+import { BrowserRun } from './browser-run';
 import { ClaudeSignin } from './claude-signin';
 import { ClaudeStream } from './claude-stream';
 import { CliRuntime } from './cli-runtime';
@@ -69,6 +70,10 @@ export class ClaudeCli implements AiTool {
   readonly id = ClaudeCli.TOOL;
   /** 이 일에 붙인 브라우저 (어댑터는 일마다 새로 만든다) */
   private browser: BrowserMcp | null = null;
+  /** browser_run (사이트 일의 code 모드, 2026-11-30) */
+  private get run(): BrowserRun | null {
+    return this.browser ? BrowserRun.for(this.browser.plan) : null;
+  }
   /** 셸을 여는가: 코드 러너 칸의 자리에서 하는 코드 작업만 */
   private shell = false;
   /** 웹 검색을 여는가: MCP가 붙는 일 (연결 확인은 도구가 없다) */
@@ -137,6 +142,7 @@ export class ClaudeCli implements AiTool {
       [
         ClaudeStream.SERVER,
         ...(this.browser ? [BrowserMcp.SERVER] : []),
+        ...(this.run ? [BrowserRun.SERVER] : []),
         ...this.tools.map((t) => t.server),
       ],
       this.shell,
@@ -172,6 +178,8 @@ export class ClaudeCli implements AiTool {
     };
     if (browser)
       servers[BrowserMcp.SERVER] = { type: 'stdio', command: browser.command, args: browser.args };
+    const run = browser ? BrowserRun.for(browser.plan) : null;
+    if (run) servers[BrowserRun.SERVER] = { type: 'stdio', command: run.command, args: run.args };
     for (const tool of tools)
       servers[tool.server] = { type: 'http', url: tool.url, headers: { ...tool.headers } };
     return JSON.stringify({ mcpServers: servers });
@@ -222,6 +230,7 @@ export class ClaudeCli implements AiTool {
       '--allowedTools',
       `mcp__${ClaudeStream.SERVER}__*`,
       ...(this.browser ? [`mcp__${BrowserMcp.SERVER}__*`] : []),
+      ...(this.run ? [`mcp__${BrowserRun.SERVER}__*`] : []),
       ...this.tools.map((t) => `mcp__${t.server}__*`),
       ...(workspace.skillReady ? [ClaudeCli.SKILL_TOOL] : []),
       ...(this.shell ? ClaudeCli.CODE_TOOLS : []),

@@ -3,6 +3,8 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
+import type { BrowserHost } from './browser-host';
+import { CdpGate } from './cdp-gate';
 import { CHILD_SOURCE, PAGE_MARK, RESULT_MARK } from './integration-child';
 import { IntegrationRules } from './integration-rules';
 
@@ -34,7 +36,14 @@ export class IntegrationExec {
   /** playwright-core가 불러올 때 읽는 시스템 경로 (WSL인지 본다) */
   private static readonly SYSTEM_READS = ['/proc/sys/fs/binfmt_misc/WSLInterop', '/run/WSL'];
 
-  constructor(private readonly cdpUrl: string) {}
+  constructor(
+    private readonly cdpUrl: string,
+    /**
+     * 러너의 믿는 연결 (2026-11-30): 있으면 실행마다 빈 관문(CdpGate)을 열어 자식이 그리로 붙는다.
+     * 자식은 자기가 연 탭만 본다: 쌓인 탭 · 멈춘 탭이 붙기를 막지 않고, 다른 탭에 닿지 못한다
+     */
+    private readonly host: BrowserHost | null = null,
+  ) {}
 
   /** 러너의 @playwright/mcp가 쓰는 playwright-core (따로 의존하지 않는다) */
   static playwrightCore(): string {
@@ -56,6 +65,7 @@ export class IntegrationExec {
       return { ok: false, error: `규칙 검사: ${problems.join(' · ')}`, kind: 'code', ms: 0 };
     const playwright = await realpath(IntegrationExec.playwrightCore());
     const scratch = await mkdtemp(join(await realpath(tmpdir()), 'moida-site-'));
+    const gate = this.host ? await CdpGate.open(this.host, []).catch(() => null) : null;
     try {
       const job = {
         code,
@@ -67,13 +77,16 @@ export class IntegrationExec {
         dryRun: how.dryRun,
       };
       const { text, timedOut, tooBig } = await this.spawn(
-        job,
+        { ...job, cdp: gate?.url ?? this.cdpUrl },
         playwright,
         scratch,
         timeoutMs,
         signal,
       );
       const ms = Date.now() - started;
+      // 자식이 끝내지 못하고 꺼졌으면 연 탭을 닫는다: 관문으로 붙었으면 관문이 아는 탭을, 아니면 자식이 알린 탭을
+      if ((timedOut || tooBig) && gate && this.host)
+        for (const id of gate.tabs()) await this.host.closeTab(id).catch(() => false);
       if (timedOut) {
         await this.closePage(text);
         const why = signal.aborted
@@ -87,6 +100,7 @@ export class IntegrationExec {
       }
       return IntegrationExec.outcomeOf(text, ms);
     } finally {
+      await gate?.close();
       await rm(scratch, { recursive: true, force: true });
     }
   }
@@ -128,7 +142,7 @@ export class IntegrationExec {
     });
     const timer = setTimeout(kill, timeoutMs);
     signal.addEventListener('abort', kill, { once: true });
-    child.stdin.end(JSON.stringify({ ...job, cdp: this.cdpUrl }));
+    child.stdin.end(JSON.stringify(job));
     return new Promise((done) => {
       child.once('close', () => {
         clearTimeout(timer);

@@ -71,7 +71,7 @@ export class ClickRunner {
       result = await this.pages.press(click, stop);
       // 결과 화면까지 끝났으면 탭을 닫는다. 결제 · 본인 인증 화면이거나 바뀌어 누르지 않았으면 사람이 그 탭에서 이어서 한다
       const finished = result.outcome === 'clicked' && result.confirm?.state !== 'auth';
-      await this.jobTabs?.clicked(click.tabId, finished, stop).catch(() => undefined);
+      await this.jobTabs?.clicked(click.tabId, finished).catch(() => undefined);
     } finally {
       free();
     }

@@ -10,7 +10,7 @@
       "project": ["src/**/*.ts", "../../plugins/*/server/**/*.ts"]
     },
     "apps/runner": {
-      "entry": ["src/**/*.test.ts", "e2e/**/*.{ts,mjs}"],
+      "entry": ["src/**/*.test.ts", "e2e/**/*.{ts,mjs}", "src/browser-run-server.ts"],
       "project": ["src/**/*.ts", "e2e/**/*.{ts,mjs}"],
       "ignoreDependencies": ["@playwright/mcp"]
     },

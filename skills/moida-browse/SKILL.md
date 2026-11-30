@@ -12,7 +12,26 @@ description: 서버 브라우저로 일한다. 러너가 browse 작업을 맡기
 - **`# 사이트: …`** — 관리자가 로그인해 둔 브라우저다. 그 사이트의 허용 출처 안에서 양식 · 편집기를 채운다.
 - **`# 둘러보기`** — 로그인되지 않은 새 창이다. 공개 사이트를 열어 조사 · 비교만 한다. 이 서버와 내부망 주소는 막혀 있다.
 
-러너 안에서 돌기 때문에 셸이 없다. 쓸 수 있는 것은 `Read`, `Write`, `Edit`, `Skill`, moida MCP 도구, playwright MCP 도구뿐이다.
+러너 안에서 돌기 때문에 셸이 없다. 쓸 수 있는 것은 `Read`, `Write`, `Edit`, `Skill`, moida MCP 도구, playwright MCP 도구, 그리고 사이트 일의 code 모드면 `browser_run`뿐이다.
+
+## 코드로 움직이기 (`browser_run`, 사이트 일의 code 모드)
+
+지시문에 "browser_run 도구로 먼저 움직입니다"가 있으면 클릭 하나마다 도구를 부르지 않고, 여러 동작을 Playwright 코드 한 번(async 함수 본문)으로 보낸다. 답은 `return` 값과 지금 탭의 주소 · 제목 · 이 일의 탭 목록뿐이라 빠르고 토큰이 적다.
+
+```js
+await page.goto('https://blog.example/write');
+await page.getByRole('textbox', { name: '제목' }).fill('가을 여행');
+await page.keyboard.insertText('본문 …');
+return read('.editor-status');   // 필요한 부분만 읽는다
+```
+
+- 쓸 수 있는 것: `page`(지금 탭) · `state`(다음 호출까지 남는 칸, `state.x = …`) · `open(주소)` · `tabs()` · `use(번호)` · `nextTab(() => 새 탭을 여는 동작)` · `read(선택자?)` · `aria(선택자?)` · `shot(이름?)` · `wait(ms)` · `console.log`.
+- 페이지 전체를 읽지 않는다: `read('form')` · `aria('main')`처럼 필요한 부분만. 처음 보는 화면은 `aria()` 한 번으로 구조를 보고 그다음부터 코드로 채운다.
+- 화면은 확인이 필요한 순간(채운 뒤 · 멈추기 전)에만 `shot()`. 단계마다 찍지 않는다.
+- 마지막 버튼은 누르지 않는다: `return stop({ button: { role: 'button', name: '게시', nth: 0 }, note: '…', check: ['…'] })`. 모양은 아래 4번의 `browser-stop.json`과 같고 `page_url`은 지금 주소가 들어간다. `login` · `click_plan` · `origins` 멈춤도 `stop({ stop: 'login', … })`처럼 같은 모양으로 쓴다. 멈춘 뒤에는 더 부르지 말고 끝낸다.
+- 쓰지 않는 이름: `page.evaluate` · `$eval` · `waitForFunction` · `route` · `context` · `browser` · `request` · `require` · `process` · `eval`. 쓰면 돌리지 않고 "규칙 검사"로 돌려준다. 허용 출처 밖 요청은 러너가 막는다 (`ERR_BLOCKED_BY_CLIENT`).
+- 오래 걸리는 코드는 나눈다 (한 번에 60초, `timeout_s`로 120초까지). 시간을 넘기면 다시 붙고 `state`는 비워진다 (탭은 그대로).
+- 잘 안 되는 동작(복잡한 끌기 같은 것)만 playwright MCP 도구로 한다. 같은 탭이다.
 
 ## 지킬 것
 
@@ -29,7 +48,7 @@ description: 서버 브라우저로 일한다. 러너가 browse 작업을 맡기
 - **계정을 바꾸지 않는다.** 비밀번호 · 이메일 · 결제 수단 · 공개 범위 · 권한 같은 설정 화면은 열지 않고, 비밀번호를 치지 않는다.
 - **결제 수단 · 본인 인증 번호 · 주민번호 칸은 채우지 않는다** (개인정보 규칙). 카드 번호 · 유효기간 · CVC · 계좌 비밀번호 · 문자로 온 인증 번호 · 주민등록번호 칸이 보이면 그 칸에 아무것도 치지 말고, 다른 칸을 다 채운 뒤 마지막 버튼 앞에서 `final_click`으로 멈추며 `"human": ["카드 번호", "인증 번호"]`처럼 그 칸의 이름(화면에 보이는 그대로)을 적는다. 관리자가 승인 카드의 화면에서 직접 넣고 승인하면 러너가 누른다. 그 페이지로 돌아가지 않는다.
 - **사람이 해야 하는 화면이면 멈춘다.** 로그인 화면, 회원가입이 필요한 화면, 본인 인증(문자 · 인증 앱 · 2단계 인증), 캡차, 새 기기 확인이 보이면 아무것도 치지 말고 `browser-stop.json`에 `"stop": "login"`을 남기고 끝낸다. 관리자가 대화의 카드에서 그 화면을 열어 직접 하면 이 일이 처음부터 다시 온다.
-- **단계마다 화면을 남긴다.** 칸을 채우거나 페이지를 옮길 때마다 `browser_take_screenshot { type: "jpeg" }`를 파일 이름 없이 찍는다. 러너가 작업에 남긴다 (작업마다 30장까지).
+- **단계마다 화면을 남긴다.** 칸을 채우거나 페이지를 옮길 때마다 `browser_take_screenshot { type: "jpeg" }`를 파일 이름 없이 찍는다. 러너가 작업에 남긴다 (작업마다 30장까지). code 모드면 `browser_run`의 `shot()`으로 확인할 때만 찍는다.
 - **비밀값을 옮기지 않는다.** `[지움: 종류]`는 그대로 두고 복원하지 않는다.
 
 ## 사이트 일의 순서
