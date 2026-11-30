@@ -2728,6 +2728,34 @@ describe('브라우저 작업', { skip: TestChromium.skip }, () => {
     }
   });
 
+  test('다른 사이트의 일 둘은 함께 돈다 (사이트 단위 잠금, 2026-11-30): 둘 다 AI를 띄우고 그 일의 탭을 알린다', async () => {
+    const spies = [new Spy(), new Spy()];
+    const agent = await browseAgent();
+    // 127.0.0.1과 localhost는 등록 도메인이 달라 다른 사이트다
+    const tasks = [
+      await ask(await newSite('127.0.0.1'), agent, `[fake:hang] ${spies[0]?.mark}`),
+      await ask(await newSite('localhost'), agent, `[fake:hang] ${spies[1]?.mark}`),
+    ];
+    const runner = serverRunner(chromium.endpoint);
+    try {
+      const seen = await Promise.all(spies.map((spy) => spy.seen()));
+      assert.ok(
+        seen.every((s) => alive(s.pid)),
+        '두 사이트 일의 AI가 함께 돈다',
+      );
+      for (const task of tasks) await taskIn(task.id, 'running');
+      // 옆 칸이 보는 일의 탭 (러너가 browser_job_live로 알린다)
+      const live = await until('두 일의 탭', async () => {
+        const body = ok(await api.get(`${BASE}/screen/live`, owner)) as { jobs: Json[] };
+        const mine = body.jobs.filter((j) => tasks.some((t) => t.id === j.taskId) && j.tabId);
+        return mine.length === 2 ? mine : null;
+      });
+      assert.notEqual(live[0]?.tabId, live[1]?.tabId, '일마다 자기 탭');
+    } finally {
+      await stopRunner(runner);
+    }
+  });
+
   test('둘러보기: 새 빈 창(--isolated)과 내부 주소를 막는 프록시로 돌고, 사이트 자리를 쓰지 않는다', async () => {
     const spy = new Spy();
     const agent = await browseAgent();

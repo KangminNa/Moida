@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { BrowserPages, BrowserTab } from './browser-page';
 import { BrowserSlot } from './browser-slot';
+import type { RunEvent } from './progress';
 import { type LiveCalls, SiteTurn } from './site-turn';
 
 // 브라우저 자리 (2026-11-30): 같은 사이트는 차례로, 다른 사이트는 함께, 전체는 한도까지. 사람이 쓰는 중이면 기다린다.
@@ -92,13 +93,12 @@ describe('사이트 차례 (사람 우선)', () => {
     const other = await new SiteTurn(slot, null, 't2').take('https://coupang.com/', never());
     assert.ok(other, '다른 사이트는 바로');
     const waited: string[] = [];
+    const noted = (e: RunEvent) => waited.push(e.body.split(':')[0] ?? '');
     let free: (() => void) | null = null;
     const stop = new AbortController();
-    void turn
-      .take('https://blog.naver.com/', stop.signal, (d) => waited.push(d))
-      .then((f) => {
-        free = f;
-      });
+    void turn.take('https://blog.naver.com/', stop.signal, noted).then((f) => {
+      free = f;
+    });
     await tick();
     assert.deepEqual(waited, ['naver.com']);
     assert.deepEqual(told[0], { waiting: 'naver.com' });
@@ -116,7 +116,7 @@ describe('사이트 차례 (사람 우선)', () => {
     assert.equal(SiteTurn.mine(tabs, new Set(['9']), new Set()), null);
   });
 
-  test('탭을 알리고, 멈추면 끝남을 알린다', async () => {
+  test('탭을 알리고, 자리를 놓으면 끝남을 알린다', async () => {
     const told: { tab?: BrowserTab; done?: boolean }[] = [];
     const calls = {
       report: async (_id: string, now: { tab?: BrowserTab; done?: boolean }) => {
@@ -126,14 +126,13 @@ describe('사이트 차례 (사람 우선)', () => {
     const pages = {
       tabs: async () => [{ id: 'T1', url: 'https://a.com/' }],
     } as unknown as BrowserPages;
-    const stopFollow = new SiteTurn(new BrowserSlot(), calls, 't1').follow(
-      pages,
-      new Set(['T1']),
-      new Set(),
-    );
+    const turn = new SiteTurn(new BrowserSlot(), calls, 't1');
+    const free = await turn.take('https://a.com/', never());
+    turn.follow(pages, new Set(['T1']), new Set());
     await tick();
-    await stopFollow();
+    free?.();
+    await new Promise((done) => setTimeout(done, 20));
     assert.equal(told[0]?.tab?.id, 'T1');
-    assert.equal(told.at(-1)?.done, true);
+    assert.equal(told.at(-1)?.done, true, '자리를 놓으면 끝남');
   });
 });

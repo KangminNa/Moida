@@ -2,6 +2,7 @@ import { pause } from './backoff';
 import type { BrowserPages, BrowserTab } from './browser-page';
 import { BrowserSlot } from './browser-slot';
 import { McpClient } from './mcp-client';
+import { RunEvent } from './progress';
 
 /**
  * browser_job_live (browser-tabs 0.23, 2026-11-30): 도는 사이트 일의 지금 탭 · 사람이 쓰는 중이라 기다리는 사이트 · 끝남을 알린다.
@@ -41,29 +42,38 @@ export class SiteTurn {
   /** 이 일의 탭을 알리는 간격 */
   static readonly FOLLOW_MS = 3_000;
 
+  private unfollow: (() => Promise<void>) | null = null;
+
   constructor(
     private readonly slot: BrowserSlot,
     private readonly calls: LiveCalls | null,
     private readonly taskId: string,
   ) {}
 
-  /** 그 사이트의 자리를 잡는다 (사람이 쓰는 중이면 기다린 뒤). 기다리기 시작하면 waiting()을 한 번 부른다 */
+  /** 그 사이트의 자리를 잡는다 (사람이 쓰는 중이면 기다린 뒤). 기다리기 시작하면 진행 기록에 한 줄 */
   async take(
     url: string,
     signal: AbortSignal,
-    waiting: (domain: string) => void = () => {},
+    note: (event: RunEvent) => void = () => {},
   ): Promise<(() => void) | null> {
     const key = BrowserSlot.keyOf(url);
     let waited = false;
     while (this.slot.humanUses(key) && !signal.aborted) {
-      if (!waited) waiting(key);
+      if (!waited) note(new RunEvent(RunEvent.READ, `${key}: 브라우저를 쓰는 중이라 기다려요`, 0));
       waited = true;
       await this.tell({ waiting: key });
       await pause(SiteTurn.WAIT_MS, signal);
     }
     if (signal.aborted) return null;
     if (waited) await this.tell({});
-    return this.slot.take(signal, key);
+    const free = await this.slot.take(signal, key);
+    if (free === null) return null;
+    // 자리를 놓을 때 탭 알리기도 멈추고 끝남을 알린다 (기다리지 않는다)
+    return () => {
+      free();
+      void this.unfollow?.();
+      this.unfollow = null;
+    };
   }
 
   /** 이 일의 탭: 관문이 허락한 탭 중 마지막(가장 나중에 연 것), 관문이 없으면 일이 시작한 뒤 생긴 탭 중 마지막 */
@@ -83,12 +93,12 @@ export class SiteTurn {
     return tabs.filter((t) => !before.has(t.id)).at(-1) ?? null;
   }
 
-  /** 이 일의 탭을 따라 알린다. 돌려준 함수를 부르면 멈추고 끝남을 알린다 */
+  /** 이 일의 탭을 따라 알린다. take가 준 함수로 자리를 놓을 때 멈추고 끝남을 알린다 */
   follow(
     pages: BrowserPages,
     targets: ReadonlySet<string> | null,
     before: ReadonlySet<string>,
-  ): () => Promise<void> {
+  ): void {
     const stop = new AbortController();
     const loop = async () => {
       while (!stop.signal.aborted) {
@@ -100,7 +110,7 @@ export class SiteTurn {
       }
     };
     const running = loop();
-    return async () => {
+    this.unfollow = async () => {
       stop.abort();
       await running;
       await this.tell({ done: true });

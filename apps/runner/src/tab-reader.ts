@@ -53,7 +53,7 @@ export class TabReader {
   private async loop(stop: AbortSignal): Promise<void> {
     while (!stop.aborted) {
       try {
-        const { reads: asked, waiting, browser } = await this.server.pendingTabs(stop);
+        const { reads: asked, waiting, browser } = await this.server.tabs.pendingTabs(stop);
         this.doorbell?.ring(waiting);
         this.slot?.apply(browser);
         if (this.off) this.log.info('브라우저 탭 패키지가 켜져 있어요. 읽기를 시작해요');
@@ -111,7 +111,7 @@ export class TabReader {
       const text = await this.browser.read(url, stop, proxy, tab.shot);
       // 일꾼의 읽기는 글을 줄인다: 일꾼은 30,000자까지만 받고, 그림과 함께 MCP 본문(512KB) 안에 들어야 한다
       const body = tab.blank ? text.body.slice(0, TabReader.AGENT_BODY_MAX) : text.body;
-      await this.server.saveTab(id, {
+      await this.server.tabs.saveTab(id, {
         title: text.title,
         body,
         ...(text.shot ? { shot: text.shot.toString('base64') } : {}),
@@ -119,7 +119,7 @@ export class TabReader {
       this.log.info(`브라우저 탭을 읽었어요: ${host} (${text.body.length}자)`);
     } catch (error) {
       if (stop.aborted || !(error instanceof TabUnreadable)) throw error;
-      await this.server.saveTab(id, { error: error.message });
+      await this.server.tabs.saveTab(id, { error: error.message });
       this.log.info(`브라우저 탭을 읽지 못했어요: ${host} — ${error.message}`);
     }
   }

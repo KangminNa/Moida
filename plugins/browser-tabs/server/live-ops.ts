@@ -1,6 +1,7 @@
 import { Actor, Operation, Read, type Work } from '../../../apps/server/src/plugin-api';
 import { leasedBrowse, pageUrlOf } from './job';
-import { LiveBrowser, type LiveJob } from './live';
+import type { LiveBrowser } from './live';
+import { LiveJobView, LiveListView } from './live-views';
 import { BrowserScreenGateway } from './screen.gateway';
 
 // 대화 옆 칸 화면 · 사람이 쓰는 중 (2026-11-30). 값은 서버 메모리(LiveBrowser)에만 있고 표를 쓰지 않는다.
@@ -90,34 +91,5 @@ export class YieldSite extends Read<{ domain: string }> {
     const space = actor.requireSpace();
     this.live.yieldTo(space, input.domain);
     return new LiveListView(this.live.list(space), this.live.busy(space));
-  }
-}
-
-/** browser_job_live의 답 (러너에게) */
-export class LiveJobView {
-  constructor(private readonly job: LiveJob) {}
-  toJSON() {
-    return { task_id: this.job.taskId, tab_id: this.job.tabId, waiting: this.job.waiting };
-  }
-}
-
-/** screen/live · screen/yield의 답 (콘솔) */
-export class LiveListView {
-  constructor(
-    private readonly jobs: readonly LiveJob[],
-    private readonly human: readonly { domain: string; until: number }[],
-  ) {}
-  toJSON() {
-    return {
-      jobs: this.jobs.map((j) => ({
-        taskId: j.taskId,
-        tabId: j.tabId,
-        url: j.url,
-        waiting: j.waiting,
-        waitingSince: j.waitingSince === null ? null : new Date(j.waitingSince).toISOString(),
-        done: j.done,
-      })),
-      human: this.human.map((h) => ({ domain: h.domain, until: new Date(h.until).toISOString() })),
-    };
   }
 }

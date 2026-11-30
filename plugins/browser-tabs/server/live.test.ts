@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { LiveBrowser } from './live';
-import { LiveListView } from './live-ops';
+import { LiveListView } from './live-views';
 
 // 사람이 쓰는 중 · 도는 일의 탭 (2026-11-30): 서버 메모리의 값. 공간(보는 사람)마다 따로다.
 

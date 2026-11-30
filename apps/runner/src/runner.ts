@@ -60,6 +60,8 @@ export class Runner {
   private readonly stopper = new AbortController();
   private readonly pollCutter = new AbortController();
   private polling = false;
+  /** 브라우저에 닿는지 아직 보지 않은 사이트 일의 수. 그동안은 브라우저를 알리지 않는다 (닿지 않아 돌려준 일을 곧바로 다시 빌리지 않게) */
+  private siteStarting = 0;
   /** 사람이 고쳐야 해서 멈춘 까닭 (일이나 일 빌리기에서). 도는 일을 모두 돌려준 뒤 run()이 던진다 */
   private halt: RunnerHalted | null = null;
   /**
@@ -218,17 +220,21 @@ export class Runner {
         Runner.WAIT_SECONDS,
         pool.free,
         this.pollCutter.signal,
-        pool.browserFull(this.slot.size) ? this.ability.withoutBrowser() : this.ability,
+        pool.browserFull(this.slot.size) || this.siteStarting > 0
+          ? this.ability.withoutBrowser()
+          : this.ability,
       );
       this.backoff.reset();
       // 러너 메뉴에서 정한 동시 자리 (없으면 띄울 때의 값). 바뀌면 다음 빌리기부터 (2026-11-20)
       if (pool.resize(concurrency ?? this.config.concurrency))
         this.log.info(`동시에 하는 일: ${pool.size}개까지`);
-      for (const job of jobs)
+      for (const job of jobs) {
+        if (job.isBrowse && job.target !== null) this.siteStarting++;
         pool.add(
           this.perform(job).catch((error: unknown) => this.failed(error)),
           job.isBrowse && job.target !== null,
         );
+      }
     } catch (error) {
       this.failed(error);
     } finally {
@@ -299,11 +305,14 @@ export class Runner {
     }
     if (job.isBrowse) {
       // 브라우저가 꺼졌거나 다시 뜨는 중이면 AI를 띄우지 않고 돌려준다 (실패로 끝내지 않는다)
-      if (!(await BrowserMcp.reachable(this.config.browserUrl))) {
+      const reachable = await BrowserMcp.reachable(this.config.browserUrl);
+      if (!reachable) {
         this.log.info(`${job.taskId}: 브라우저에 닿지 못해 돌려줘요`);
         await this.server.release(job.taskId, '브라우저에 닿지 못해요. 다시 뜨면 이어서 해요');
-        return this.pauseLeasing(this.browserWait);
+        this.pauseLeasing(this.browserWait);
       }
+      if (job.target !== null) this.siteStarting--;
+      if (!reachable) return;
       this.browserWait.reset();
       // 어디서 일할지 받고 마지막 버튼 · 로그인을 러너가 맡는다 (BrowseStage)
       stage = new BrowseStage(
