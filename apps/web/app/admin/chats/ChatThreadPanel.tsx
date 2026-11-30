@@ -18,6 +18,7 @@ import type { Chat, ChatDetail, ChatNews, OutputSaved } from '../../_task/types'
 import { Tick } from '../../_ui/Tick';
 import { STORE_HREF } from '../menu';
 import { ChatBriefForm } from './ChatBriefForm';
+import { useChatTasks } from './ChatBrowser';
 import { changeMessage, type Decision } from './ChatDecisions';
 import { ChatForm, type ChatMessageBody } from './ChatForm';
 import type { RefChoice } from './ChatRefs';
@@ -52,6 +53,8 @@ export function ChatThreadPanel({
   // 진행 기록은 이 대화에서 도는 작업(회차 · 덧붙인 말의 답 · 그 아래)의 것만 다시 읽는다. 새 하위 작업은
   // 작업 신호(task.task.changed)로 다시 읽어 목록에 들어온다
   useLive(CHAT_LOG_TOPICS, detail.reload, detail.data?.team.map((t) => t.taskId) ?? []);
+  // 대화 옆 칸 브라우저 화면이 이 대화의 일의 탭만 고르게 (2026-11-30)
+  useChatTasks(id, detail.data?.team.map((t) => t.taskId) ?? []);
   const me = useMe();
   const apps = useApps();
   const sending = useAction();

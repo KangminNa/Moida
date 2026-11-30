@@ -12,6 +12,7 @@ import {
 } from 'react';
 import { Icon } from '../../_ui/Icon';
 import { CHATS_HREF } from '../menu';
+import { ChatBrowser, ChatTasksProvider } from './ChatBrowser';
 import { ChatThreadPanel } from './ChatThreadPanel';
 import { CHAT_DRAG, clampRatio, mainChatOf, SIDE_RATIO, sideChatOf, withSide } from './chat-panes';
 
@@ -91,7 +92,12 @@ export function ChatPanes({ children }: { children: ReactNode }) {
       onDragLeave={dragLeave}
       onDrop={drop}
     >
-      <div className="chat-pane">{children}</div>
+      <ChatTasksProvider
+        chat={side ? null : mainChatOf(pathname)}
+        render={(ids) => <ChatBrowser ids={ids} />}
+      >
+        <div className="chat-pane">{children}</div>
+      </ChatTasksProvider>
       {side && (
         <>
           {/* biome-ignore lint/a11y/useSemanticElements: 끌 수 있는 세로 구분선이라 hr이 아니라 separator 역할의 div다 */}

@@ -33,13 +33,23 @@ const REACTS = new Set([
   'reload',
 ]);
 
-export function Screen({ call, pin }: { call: Call; pin?: { url: string } }) {
-  const [open, setOpen] = useState(false);
+/**
+ * pin: 카드 · 옆 칸의 화면. url이면 그 사이트의 탭(승인 카드), tab이면 그 탭만(대화 옆 칸, 2026-11-30).
+ * open이면 처음부터 연다
+ */
+export function Screen({
+  call,
+  pin,
+}: {
+  call: Call;
+  pin?: { url?: string; tab?: string | null; open?: boolean };
+}) {
+  const [open, setOpen] = useState(pin?.open === true);
   // 카드: 화면을 가득 채워 보는 중인가
   const [large, setLarge] = useState(false);
   // 그림이 그려질 폭 (기기 픽셀, 160 단위). 재기 전에는 null (받기를 기다린다), 재지 못하면 0
   const [width, setWidth] = useState<number | null>(null);
-  const feed = useScreenFeed(call, open, pin?.url ?? null, width);
+  const feed = useScreenFeed(call, open, pin?.url ?? null, width, pin?.tab ?? null);
   const { tab, setProblem, pressed, retarget } = feed;
   const box = useRef<HTMLDivElement>(null);
 
@@ -150,7 +160,11 @@ export function Screen({ call, pin }: { call: Call; pin?: { url: string } }) {
     return (
       <div className={large ? 'screen-embed large' : 'screen-embed'}>
         {status}
-        {open && feed.lost && <p className="note">열어 둔 탭을 찾지 못해 맨 앞 탭을 보여요</p>}
+        {open && feed.lost && (
+          <p className="note">
+            {pin.tab ? '일의 탭을 찾는 중이에요' : '열어 둔 탭을 찾지 못해 맨 앞 탭을 보여요'}
+          </p>
+        )}
         {open && shown && (
           <ScreenBar
             send={send}
@@ -197,6 +211,14 @@ export function Screen({ call, pin }: { call: Call; pin?: { url: string } }) {
             {feed.followed === feed.current && (
               <p className="note" role="status">
                 새 탭으로 옮겼어요
+              </p>
+            )}
+            {feed.opened && (
+              <p className="note" role="status">
+                자동 일이 새 탭을 열었어요{' '}
+                <button type="button" className="ghost" onClick={() => pick(feed.opened ?? '')}>
+                  보기
+                </button>
               </p>
             )}
           </div>
