@@ -146,7 +146,12 @@ AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도
 붙잡아 두었던 페이지: {{held}} (고쳐 달라는 말이 왔다면 이 페이지의 탭에서 이어서 고칩니다)
 {{/held}}
 {{/explore}}
+{{#code}}
+브라우저는 browser_run 도구로 먼저 움직입니다: 여러 동작(열기 · 채우기 · 확인)을 Playwright 코드 한 번에 묶어 보내고 답만 받습니다. 페이지 전체를 읽지 않고 read · aria로 필요한 부분만 봅니다. 화면은 확인이 필요한 순간에만 shot()으로 남깁니다. 마지막 버튼 앞에서는 stop({ button, note, check })으로 멈춥니다 (browser-stop.json과 같은 모양, 누르지 않습니다). browser_run으로 막히는 동작만 playwright MCP 도구로 합니다.
+{{/code}}
+{{^code}}
 브라우저는 playwright MCP 도구로 움직입니다. 단계마다 browser_take_screenshot을 type: jpeg, 파일 이름 없이 찍어 남깁니다.
+{{/code}}
 
 <!-- site-build -->
 # 사이트 도구 굳히기: {{name}}
