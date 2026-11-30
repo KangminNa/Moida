@@ -31,6 +31,7 @@ import { RunEnding } from './run-ending';
 import type { RunnerConfig } from './runner-config';
 import type { SandboxStage } from './sandbox-stage';
 import { SiteBuild } from './site-build';
+import { LiveCalls, SiteTurn } from './site-turn';
 import type { StageCheck } from './stage-check';
 import { StepShots } from './step-shots';
 import { StopHold } from './stop-hold';
@@ -137,7 +138,9 @@ export class BrowseStage implements SandboxStage {
       );
       return null;
     }
-    this.free = await this.slot.take(signal);
+    // 같은 사이트는 차례로, 사람이 그 사이트를 쓰는 중이면 기다린다 (SiteTurn, 2026-11-30)
+    const turn = new SiteTurn(this.slot, LiveCalls.of(this.config), this.job.taskId);
+    this.free = await turn.take(site.startUrl, signal, note);
     if (this.free === null) return RunEnding.release(BrowseStage.STOPPING);
     note(new RunEvent(RunEvent.READ, `사이트: ${site.name}`, 0));
     try {
@@ -152,6 +155,7 @@ export class BrowseStage implements SandboxStage {
         this.gate = await CdpGate.forJob(this.host, this.plan.code ? site.origins : null, keep);
         this.tap = NetworkTap.forJob(this.pages, site.origins, this.gate?.scope.targets ?? null);
         this.tap.start();
+        turn.follow(this.pages, this.gate?.scope.targets ?? null, this.before);
         if (this.plan.clickPlan) {
           const tabOf = (url: string, s: AbortSignal) => this.tabOf(url, s);
           this.presses = new PressLoop(

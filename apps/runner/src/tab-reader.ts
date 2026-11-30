@@ -1,5 +1,6 @@
 import { Backoff, pause } from './backoff';
 import type { BrowserDoorbell } from './browser-doorbell';
+import type { BrowserSlot } from './browser-slot';
 import { type BrowserTabs, BrowserUnavailable, TabUnreadable } from './browser-tabs';
 import { ExploreProxy } from './explore-proxy';
 import { AccessDenied, ToolRefused } from './mcp-client';
@@ -33,6 +34,8 @@ export class TabReader {
     private readonly browser: BrowserTabs,
     private readonly log: RunLog,
     private readonly doorbell: BrowserDoorbell | null = null,
+    /** 서버가 알린 브라우저 정책(사이트 동시 수 · 사람이 쓰는 중)을 받는 자리 (2026-11-30) */
+    private readonly slot: BrowserSlot | null = null,
   ) {}
 
   /** stop까지 돈다. 토큰이 거절되면 AccessDenied를 그대로 던진다 (러너가 다시 연결한다) */
@@ -50,8 +53,9 @@ export class TabReader {
   private async loop(stop: AbortSignal): Promise<void> {
     while (!stop.aborted) {
       try {
-        const { reads: asked, waiting } = await this.server.pendingTabs(stop);
+        const { reads: asked, waiting, browser } = await this.server.tabs.pendingTabs(stop);
         this.doorbell?.ring(waiting);
+        this.slot?.apply(browser);
         if (this.off) this.log.info('브라우저 탭 패키지가 켜져 있어요. 읽기를 시작해요');
         this.off = false;
         this.backoff.reset();
@@ -107,7 +111,7 @@ export class TabReader {
       const text = await this.browser.read(url, stop, proxy, tab.shot);
       // 일꾼의 읽기는 글을 줄인다: 일꾼은 30,000자까지만 받고, 그림과 함께 MCP 본문(512KB) 안에 들어야 한다
       const body = tab.blank ? text.body.slice(0, TabReader.AGENT_BODY_MAX) : text.body;
-      await this.server.saveTab(id, {
+      await this.server.tabs.saveTab(id, {
         title: text.title,
         body,
         ...(text.shot ? { shot: text.shot.toString('base64') } : {}),
@@ -115,7 +119,7 @@ export class TabReader {
       this.log.info(`브라우저 탭을 읽었어요: ${host} (${text.body.length}자)`);
     } catch (error) {
       if (stop.aborted || !(error instanceof TabUnreadable)) throw error;
-      await this.server.saveTab(id, { error: error.message });
+      await this.server.tabs.saveTab(id, { error: error.message });
       this.log.info(`브라우저 탭을 읽지 못했어요: ${host} — ${error.message}`);
     }
   }

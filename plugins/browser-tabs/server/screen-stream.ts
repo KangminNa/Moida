@@ -6,7 +6,7 @@ import type { ScreenCastGateway } from './screen-cast.gateway';
 // 콘솔의 서버 브라우저 화면을 SSE 하나로 (2026-11-29 "서버 브라우저 반응이 너무 느린데"): 긴 물음은 그림마다
 // 답 → 0.1초 쉼 → 다시 묻기의 왕복이 있었다. 이제 Chrome이 그림을 보내면 바로 내보낸다.
 // 받는 쪽이 앞의 그림을 가져갔을 때만 다음을 고른다(EventStream): 느린 연결에서는 밀린 그림을 버리고 가장 새 그림만 간다.
-// 사건: tabs { tabs, tab, followed } (처음과 탭 목록 · 제목 · 주소가 바뀔 때, 고른 탭이 닫히면 맨 앞 탭으로.
+// 사건: tabs { tabs, tab, followed, opened } (opened: 사람이 조작 중이라 옮기지 않은 새 탭, 2026-11-30) (처음과 탭 목록 · 제목 · 주소가 바뀔 때, 고른 탭이 닫히면 맨 앞 탭으로.
 //       followed: 새로 생긴 탭으로 옮겼으면 그 탭 id, 아니면 null),
 //       frame { tab, seq, image, width, height, heldMs, chromeMs, skipped } (heldMs: 서버가 받고 내보내기까지,
 //       chromeMs: Chrome이 그리고 서버가 받기까지, skipped: 느려서 건너뛴 그림 수 — 콘솔의 반응 속도 표시에만 쓴다)
@@ -46,6 +46,8 @@ export class ScreenStream extends EventStream {
     private readonly fit: CastFit,
     /** 새로 생긴 탭으로 옮기는가 (콘솔의 화면. 승인 카드는 아님) */
     private readonly follow = false,
+    /** 사람이 화면을 조작하는 중인가 (그동안은 새 탭으로 옮기지 않고 opened로 알리기만, 2026-11-30) */
+    private readonly humanBusy: () => boolean = () => false,
   ) {
     super();
     this.picked = tab !== null;
@@ -103,7 +105,10 @@ export class ScreenStream extends EventStream {
     if (Date.now() - this.tabsAt < ScreenStream.TABS_MS) return null;
     this.tabsAt = Date.now();
     const picked: { tabs: ScreenTab[]; tab: string } = await this.screen.pick(this.tab);
-    const followed = this.newTab(picked.tabs);
+    const fresh = this.newTab(picked.tabs);
+    const hold = fresh !== null && this.humanBusy();
+    const followed = hold ? null : fresh;
+    const opened = hold ? fresh : null;
     if (followed) picked.tab = followed;
     if (picked.tab !== this.tab) {
       this.leave();
@@ -111,9 +116,9 @@ export class ScreenStream extends EventStream {
       this.cast = null;
     }
     const text = JSON.stringify(picked);
-    if (text === this.tabsText && !followed) return null;
+    if (text === this.tabsText && !followed && !opened) return null;
     this.tabsText = text;
-    return { event: 'tabs', data: { ...picked, followed } };
+    return { event: 'tabs', data: { ...picked, followed, opened } };
   }
 
   /** 처음 목록 뒤에 새로 생긴 탭 가운데 옮길 것 (가장 최근 것 하나). 없거나 따라가지 않으면 null */

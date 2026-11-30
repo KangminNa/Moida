@@ -2,7 +2,7 @@ import { Backoff, pause } from './backoff';
 import type { ApprovedClick } from './browse-job';
 import type { BrowserDoorbell } from './browser-doorbell';
 import type { BrowserPages, PressResult } from './browser-page';
-import type { BrowserSlot } from './browser-slot';
+import { BrowserSlot } from './browser-slot';
 import { BrowserUploads } from './browser-upload';
 import type { JobTabs } from './job-tabs';
 import { AccessDenied, ServerUnreachable, ToolRefused } from './mcp-client';
@@ -84,7 +84,7 @@ export class ClickRunner {
 
   /** 자리를 잡고 다시 확인한 뒤 누르고, 결과를 남긴다 */
   private async press(click: ApprovedClick, stop: AbortSignal): Promise<void> {
-    const free = await this.slot.take(stop);
+    const free = await this.slot.take(stop, BrowserSlot.keyOf(click.pageUrl));
     if (free === null) return;
     let result: PressResult;
     try {

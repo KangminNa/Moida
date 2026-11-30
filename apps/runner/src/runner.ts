@@ -60,6 +60,8 @@ export class Runner {
   private readonly stopper = new AbortController();
   private readonly pollCutter = new AbortController();
   private polling = false;
+  /** 브라우저에 닿는지 아직 보지 않은 사이트 일의 수. 그동안은 브라우저를 알리지 않는다 (닿지 않아 돌려준 일을 곧바로 다시 빌리지 않게) */
+  private siteStarting = 0;
   /** 사람이 고쳐야 해서 멈춘 까닭 (일이나 일 빌리기에서). 도는 일을 모두 돌려준 뒤 run()이 던진다 */
   private halt: RunnerHalted | null = null;
   /**
@@ -80,8 +82,8 @@ export class Runner {
   private readonly server: MoidaServer;
   private readonly logins: AiLogins;
   private readonly ability: RunnerAbility;
-  /** 서버 브라우저의 로그인된 프로필을 쓰는 자리: 사이트 일과 결재된 클릭이 하나씩 (BrowseStage · ClickRunner) */
-  private readonly slot = new BrowserSlot();
+  /** 서버 브라우저의 로그인된 프로필을 쓰는 자리: 같은 사이트는 차례로, 다른 사이트는 함께 (BrowserSlot, 2026-11-30) */
+  private readonly slot: BrowserSlot;
   private readonly pages: BrowserPages | null;
   /** 사이트 일이 연 탭을 끝날 때 닫고, 승인을 기다리는 탭을 적어 둔다 (BrowseStage · ClickRunner, 2026-11-30) */
   private readonly jobTabs: JobTabs | null;
@@ -99,6 +101,8 @@ export class Runner {
     this.pages = config.browserUrl ? new BrowserPages(config.browserUrl) : null;
     this.host = config.browserUrl ? new BrowserHost(config.browserUrl) : null;
     this.jobTabs = this.host ? new JobTabs(this.host) : null;
+    // 일마다 관문(CdpGate)을 둘 브라우저 호스트가 있어야 다른 사이트를 함께 한다
+    this.slot = new BrowserSlot(3, this.host !== null);
   }
 
   /**
@@ -149,7 +153,7 @@ export class Runner {
     const { browserUrl } = this.config;
     const bell = new BrowserDoorbell();
     const tabs = browserUrl
-      ? new TabReader(this.server, new BrowserTabs(browserUrl), this.log, bell)
+      ? new TabReader(this.server, new BrowserTabs(browserUrl), this.log, bell, this.slot)
           .run(stop)
           .catch(aside)
       : null;
@@ -216,17 +220,21 @@ export class Runner {
         Runner.WAIT_SECONDS,
         pool.free,
         this.pollCutter.signal,
-        pool.browserBusy ? this.ability.withoutBrowser() : this.ability,
+        pool.browserFull(this.slot.size) || this.siteStarting > 0
+          ? this.ability.withoutBrowser()
+          : this.ability,
       );
       this.backoff.reset();
       // 러너 메뉴에서 정한 동시 자리 (없으면 띄울 때의 값). 바뀌면 다음 빌리기부터 (2026-11-20)
       if (pool.resize(concurrency ?? this.config.concurrency))
         this.log.info(`동시에 하는 일: ${pool.size}개까지`);
-      for (const job of jobs)
+      for (const job of jobs) {
+        if (job.isBrowse && job.target !== null) this.siteStarting++;
         pool.add(
           this.perform(job).catch((error: unknown) => this.failed(error)),
           job.isBrowse && job.target !== null,
         );
+      }
     } catch (error) {
       this.failed(error);
     } finally {
@@ -297,11 +305,14 @@ export class Runner {
     }
     if (job.isBrowse) {
       // 브라우저가 꺼졌거나 다시 뜨는 중이면 AI를 띄우지 않고 돌려준다 (실패로 끝내지 않는다)
-      if (!(await BrowserMcp.reachable(this.config.browserUrl))) {
+      const reachable = await BrowserMcp.reachable(this.config.browserUrl);
+      if (!reachable) {
         this.log.info(`${job.taskId}: 브라우저에 닿지 못해 돌려줘요`);
         await this.server.release(job.taskId, '브라우저에 닿지 못해요. 다시 뜨면 이어서 해요');
-        return this.pauseLeasing(this.browserWait);
+        this.pauseLeasing(this.browserWait);
       }
+      if (job.target !== null) this.siteStarting--;
+      if (!reachable) return;
       this.browserWait.reset();
       // 어디서 일할지 받고 마지막 버튼 · 로그인을 러너가 맡는다 (BrowseStage)
       stage = new BrowseStage(
