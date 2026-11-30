@@ -1,5 +1,6 @@
 import { Backoff, pause } from './backoff';
 import type { BrowserDoorbell } from './browser-doorbell';
+import type { BrowserSlot } from './browser-slot';
 import { type BrowserTabs, BrowserUnavailable, TabUnreadable } from './browser-tabs';
 import { ExploreProxy } from './explore-proxy';
 import { AccessDenied, ToolRefused } from './mcp-client';
@@ -33,6 +34,8 @@ export class TabReader {
     private readonly browser: BrowserTabs,
     private readonly log: RunLog,
     private readonly doorbell: BrowserDoorbell | null = null,
+    /** 서버가 알린 브라우저 정책(사이트 동시 수 · 사람이 쓰는 중)을 받는 자리 (2026-11-30) */
+    private readonly slot: BrowserSlot | null = null,
   ) {}
 
   /** stop까지 돈다. 토큰이 거절되면 AccessDenied를 그대로 던진다 (러너가 다시 연결한다) */
@@ -50,8 +53,9 @@ export class TabReader {
   private async loop(stop: AbortSignal): Promise<void> {
     while (!stop.aborted) {
       try {
-        const { reads: asked, waiting } = await this.server.pendingTabs(stop);
+        const { reads: asked, waiting, browser } = await this.server.pendingTabs(stop);
         this.doorbell?.ring(waiting);
+        this.slot?.apply(browser);
         if (this.off) this.log.info('브라우저 탭 패키지가 켜져 있어요. 읽기를 시작해요');
         this.off = false;
         this.backoff.reset();

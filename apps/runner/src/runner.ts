@@ -80,8 +80,8 @@ export class Runner {
   private readonly server: MoidaServer;
   private readonly logins: AiLogins;
   private readonly ability: RunnerAbility;
-  /** 서버 브라우저의 로그인된 프로필을 쓰는 자리: 사이트 일과 결재된 클릭이 하나씩 (BrowseStage · ClickRunner) */
-  private readonly slot = new BrowserSlot();
+  /** 서버 브라우저의 로그인된 프로필을 쓰는 자리: 같은 사이트는 차례로, 다른 사이트는 함께 (BrowserSlot, 2026-11-30) */
+  private readonly slot: BrowserSlot;
   private readonly pages: BrowserPages | null;
   /** 사이트 일이 연 탭을 끝날 때 닫고, 승인을 기다리는 탭을 적어 둔다 (BrowseStage · ClickRunner, 2026-11-30) */
   private readonly jobTabs: JobTabs | null;
@@ -99,6 +99,8 @@ export class Runner {
     this.pages = config.browserUrl ? new BrowserPages(config.browserUrl) : null;
     this.host = config.browserUrl ? new BrowserHost(config.browserUrl) : null;
     this.jobTabs = this.host ? new JobTabs(this.host) : null;
+    // 일마다 관문(CdpGate)을 둘 브라우저 호스트가 있어야 다른 사이트를 함께 한다
+    this.slot = new BrowserSlot(3, this.host !== null);
   }
 
   /**
@@ -149,7 +151,7 @@ export class Runner {
     const { browserUrl } = this.config;
     const bell = new BrowserDoorbell();
     const tabs = browserUrl
-      ? new TabReader(this.server, new BrowserTabs(browserUrl), this.log, bell)
+      ? new TabReader(this.server, new BrowserTabs(browserUrl), this.log, bell, this.slot)
           .run(stop)
           .catch(aside)
       : null;
@@ -216,7 +218,7 @@ export class Runner {
         Runner.WAIT_SECONDS,
         pool.free,
         this.pollCutter.signal,
-        pool.browserBusy ? this.ability.withoutBrowser() : this.ability,
+        pool.browserFull(this.slot.size) ? this.ability.withoutBrowser() : this.ability,
       );
       this.backoff.reset();
       // 러너 메뉴에서 정한 동시 자리 (없으면 띄울 때의 값). 바뀌면 다음 빌리기부터 (2026-11-20)

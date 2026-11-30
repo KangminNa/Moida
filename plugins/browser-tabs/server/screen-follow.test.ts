@@ -82,6 +82,21 @@ describe('새 탭 따라가기', () => {
     }
   });
 
+  test('사람이 화면을 쓰는 중이면 옮기지 않고 opened로만 알린다 (2026-11-30 화면 뺏지 않기)', async () => {
+    const source = new ScreenStream(screen, casts, null, fit, true, () => true).readable();
+    const read = reader(source);
+    try {
+      await read();
+      opens('https://new.example/');
+      const listed = await nextTabs(read);
+      assert.equal(listed.data.tab, A, '보던 탭 그대로');
+      assert.equal(listed.data.followed, null);
+      assert.equal(listed.data.opened, E, '자동 일이 새 탭을 열었어요 [보기]');
+    } finally {
+      source.destroy();
+    }
+  });
+
   test('아직 빈 탭(about:blank)은 주소가 생길 때까지 기다린다', async () => {
     const source = new ScreenStream(screen, casts, null, fit, true).readable();
     const read = reader(source);

@@ -31,6 +31,7 @@ import { RunEnding } from './run-ending';
 import type { RunnerConfig } from './runner-config';
 import type { SandboxStage } from './sandbox-stage';
 import { SiteBuild } from './site-build';
+import { LiveCalls, SiteTurn } from './site-turn';
 import type { StageCheck } from './stage-check';
 import { StepShots } from './step-shots';
 import { StopHold } from './stop-hold';
@@ -65,6 +66,9 @@ export class BrowseStage implements SandboxStage {
   private proxy: ExploreProxy | null = null;
   /** 잡은 브라우저 자리를 놓는다 (사이트 일만) */
   private free: (() => void) | null = null;
+  private turn: SiteTurn | null = null;
+  /** 이 일의 탭 알리기를 멈추고 끝남을 알린다 (대화 옆 칸) */
+  private unfollow: (() => Promise<void>) | null = null;
   /**
    * AI가 뜨기 전에 열려 있던 탭: AI가 새로 연 탭을 먼저 본다. 끝날 때 이 밖의 탭은 이 일이 연 것이라 닫는다
    * (읽지 못했으면 null: 아무 탭도 닫지 않는다)
@@ -137,7 +141,11 @@ export class BrowseStage implements SandboxStage {
       );
       return null;
     }
-    this.free = await this.slot.take(signal);
+    // 같은 사이트는 차례로, 사람이 그 사이트를 쓰는 중이면 기다린다 (SiteTurn, 2026-11-30)
+    this.turn = new SiteTurn(this.slot, LiveCalls.of(this.config), this.job.taskId);
+    this.free = await this.turn.take(site.startUrl, signal, (domain) =>
+      note(new RunEvent(RunEvent.READ, `${domain}: 브라우저를 쓰는 중이라 기다려요`, 0)),
+    );
     if (this.free === null) return RunEnding.release(BrowseStage.STOPPING);
     note(new RunEvent(RunEvent.READ, `사이트: ${site.name}`, 0));
     try {
@@ -152,6 +160,7 @@ export class BrowseStage implements SandboxStage {
         this.gate = await CdpGate.forJob(this.host, this.plan.code ? site.origins : null, keep);
         this.tap = NetworkTap.forJob(this.pages, site.origins, this.gate?.scope.targets ?? null);
         this.tap.start();
+        this.unfollow = this.turn.follow(this.pages, this.gate?.scope.targets ?? null, this.before);
         if (this.plan.clickPlan) {
           const tabOf = (url: string, s: AbortSignal) => this.tabOf(url, s);
           this.presses = new PressLoop(
@@ -311,6 +320,8 @@ export class BrowseStage implements SandboxStage {
     this.presses = null;
     this.tap?.stop();
     this.tap = null;
+    await this.unfollow?.();
+    this.unfollow = null;
     await this.gate?.close();
     this.gate = null;
     // 이 일이 연 탭을 닫는다 (성공 · 실패 · 시간 초과 · 취소 모두, 자리를 놓기 전에). 승인을 기다리는 탭 하나만 남긴다.

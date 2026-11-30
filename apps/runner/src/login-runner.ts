@@ -1,7 +1,7 @@
 import { Backoff, pause } from './backoff';
 import type { BrowserDoorbell } from './browser-doorbell';
 import type { BrowserPages, BrowserTab } from './browser-page';
-import type { BrowserSlot } from './browser-slot';
+import { BrowserSlot } from './browser-slot';
 import { BrowserUnavailable } from './browser-tabs';
 import type { LoginCalls, LoginOutcome, QueuedLogin } from './login-calls';
 import { LoginForm, LoginFormProblemOnPage } from './login-form';
@@ -68,7 +68,7 @@ export class LoginRunner {
   private async signIn(login: QueuedLogin, stop: AbortSignal): Promise<void> {
     const host = URL.canParse(login.pageUrl) ? new URL(login.pageUrl).host : '';
     let result: LoginOutcome;
-    const free = await this.slot.take(stop);
+    const free = await this.slot.take(stop, BrowserSlot.keyOf(login.pageUrl));
     if (free === null) return;
     try {
       result = await this.fill(login, stop);

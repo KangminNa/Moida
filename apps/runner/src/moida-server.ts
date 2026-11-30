@@ -357,6 +357,8 @@ export class MoidaServer {
   async pendingTabs(stop: AbortSignal): Promise<{
     reads: readonly { id: string; url: string; blank: boolean; shot: boolean }[];
     waiting: DeskWaiting;
+    /** 사이트 동시 수 · 사람이 쓰는 중인 사이트 (browser-tabs 0.23, 옛 서버면 null · 빈 목록) */
+    browser: { siteLimit: number | null; humanBusy: readonly string[] };
   }> {
     const body = await this.mcp.call('browser_tab_pending', {}, 0, stop);
     const reads = body.list('reads').map((r) => ({
@@ -365,7 +367,14 @@ export class MoidaServer {
       blank: r.flag('blank'),
       shot: r.flag('shot'),
     }));
-    return { reads, waiting: BrowserDoorbell.waitingOf(body.child('waiting')) };
+    return {
+      reads,
+      waiting: BrowserDoorbell.waitingOf(body.child('waiting')),
+      browser: {
+        siteLimit: body.optionalNumber('site_limit'),
+        humanBusy: body.texts('human_busy'),
+      },
+    };
   }
 
   /** 읽은 탭을 남긴다. 읽지 못했으면 error만 */

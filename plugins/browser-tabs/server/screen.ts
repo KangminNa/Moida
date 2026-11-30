@@ -1,4 +1,10 @@
-import { Operation, Read, type RequestFields } from '../../../apps/server/src/plugin-api';
+import {
+  type Actor,
+  Operation,
+  Read,
+  type RequestFields,
+} from '../../../apps/server/src/plugin-api';
+import { LiveBrowser } from './live';
 import { BrowserScreenGateway } from './screen.gateway';
 import { type ScreenAction, ScreenActions } from './screen-actions';
 import type { CastFit } from './screen-cast';
@@ -48,6 +54,7 @@ export class ScreenStreamRead extends Read<ViewInput & { follow: boolean }> {
   constructor(
     private readonly screen: BrowserScreenGateway,
     private readonly cast: ScreenCastGateway,
+    private readonly live?: LiveBrowser,
   ) {
     super();
   }
@@ -62,10 +69,14 @@ export class ScreenStreamRead extends Read<ViewInput & { follow: boolean }> {
 
   async run(
     _work: unknown,
-    _actor: unknown,
+    actor: Actor,
     input: ViewInput & { follow: boolean },
   ): Promise<ScreenStream> {
-    return new ScreenStream(this.screen, this.cast, input.tab, input.fit, input.follow);
+    // 사람이 화면을 조작하는 중이면 새 탭으로 옮기지 않고 알리기만 (화면을 뺏지 않는다, 2026-11-30)
+    const live = this.live;
+    const space = actor.spaceId;
+    const busy = live && space ? () => live.recent(space) : () => false;
+    return new ScreenStream(this.screen, this.cast, input.tab, input.fit, input.follow, busy);
   }
 }
 
@@ -120,7 +131,11 @@ export class ScreenControl extends Read<ControlInput> {
   private static readonly TEXT_MAX = 2_000;
   private static readonly URL_MAX = 2_000;
 
-  constructor(private readonly cast: ScreenCastGateway) {
+  constructor(
+    private readonly cast: ScreenCastGateway,
+    private readonly screen?: BrowserScreenGateway,
+    private readonly live?: LiveBrowser,
+  ) {
     super();
   }
 
@@ -132,8 +147,21 @@ export class ScreenControl extends Read<ControlInput> {
     });
   }
 
-  async run(_work: unknown, _actor: unknown, input: ControlInput): Promise<ControlledView> {
-    return new ControlledView(await this.cast.control(input.tab, input.action));
+  async run(_work: unknown, actor: Actor, input: ControlInput): Promise<ControlledView> {
+    const opened = await this.cast.control(input.tab, input.action);
+    await this.used(actor, opened ?? input.tab);
+    return new ControlledView(opened);
+  }
+
+  /** 사람이 그 탭의 사이트를 쓰는 중이라고 적는다 (그 사이트의 자동 사이트 일이 기다린다, 2026-11-30). 실패는 조작을 막지 않는다 */
+  private async used(actor: Actor, tab: string): Promise<void> {
+    if (!this.screen || !this.live || !tab) return;
+    const url = await this.screen
+      .pick(tab)
+      .then(({ tabs }) => tabs.find((t) => t.id === tab)?.url ?? '')
+      .catch(() => '');
+    const domain = LiveBrowser.domainOf(url);
+    if (domain) this.live.touch(actor.requireSpace(), domain);
   }
 
   /** 동작의 종류에 따라 칸을 읽는다. 모르는 종류 · 키 · http(s)가 아닌 주소는 그 칸의 오류로 */
