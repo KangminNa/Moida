@@ -45,7 +45,21 @@ export class NetworkTap {
   constructor(
     private readonly pages: BrowserPages,
     private readonly origins: readonly string[],
+    /**
+     * 붙을 탭 고르기 (2026-11-30): 관문이 있으면 이 일의 탭만. 없으면 모든 탭(10개까지)이라, 쌓인 다른 탭이 자리를
+     * 차지해 이 일의 탭에 못 붙는 일이 있었다 (막힌 이동을 세지 못함)
+     */
+    private readonly mine: (tabId: string) => boolean = () => true,
   ) {}
+
+  /** 사이트 일의 요청 기록: 관문이 있으면 그 일의 탭(관문이 허락한 탭)에만 붙는다 */
+  static forJob(
+    pages: BrowserPages,
+    origins: readonly string[],
+    targets: ReadonlySet<string> | null,
+  ): NetworkTap {
+    return new NetworkTap(pages, origins, (id) => targets === null || targets.has(id));
+  }
 
   /** 탭을 찾아 붙기 시작한다 (실패해도 일을 막지 않는다) */
   start(): void {
@@ -74,6 +88,8 @@ export class NetworkTap {
     tools: SiteToolCalls,
     taskId: string,
     note: (event: RunEvent) => void,
+    /** 다른 곳(관문의 가로채기)이 센 막힌 출처: 함께 돌려준다 */
+    also: ReadonlyMap<string, number> = new Map(),
   ): Promise<ReadonlyMap<string, number>> {
     const calls = this.stop();
     if (calls.length > 0)
@@ -85,7 +101,9 @@ export class NetworkTap {
         const why = (error as Error).message;
         note(new RunEvent(RunEvent.ERROR, `API 기록을 남기지 못했어요: ${why}`, 0));
       }
-    return this.blocked();
+    const all = new Map(this.outside);
+    for (const [origin, n] of also) all.set(origin, (all.get(origin) ?? 0) + n);
+    return new Map([...all].sort((a, b) => b[1] - a[1]));
   }
 
   /** 막힌 출처와 횟수 (많은 것부터). 떼어도(stop) 남는다 */
@@ -96,6 +114,7 @@ export class NetworkTap {
   private async scan(): Promise<void> {
     const tabs = await this.pages.tabs(this.stopper.signal).catch(() => []);
     for (const tab of tabs) {
+      if (!this.mine(tab.id)) continue;
       if (this.sessions.has(tab.id) || this.sessions.size >= NetworkTap.TABS) continue;
       const s = await DevToolsSession.open(tab.socket, this.stopper.signal).catch(() => null);
       if (!s) continue;

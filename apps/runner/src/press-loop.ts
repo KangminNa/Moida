@@ -31,6 +31,8 @@ export class PressLoop {
     private readonly taskId: string,
     private readonly tabOf: (url: string, signal: AbortSignal) => Promise<BrowserTab | null>,
     private readonly note: Note,
+    /** 사이트의 허용 출처: iframe 안 버튼이면 그 프레임의 출처도 이 안이어야 누른다 (2026-11-30) */
+    private readonly origins: readonly string[] | null = null,
   ) {}
 
   start(signal: AbortSignal): void {
@@ -73,7 +75,7 @@ export class PressLoop {
     if (tab === null) result = changed('그 주소의 탭을 찾지 못했어요');
     else {
       try {
-        held = await this.pages.hold(tab, order.button, signal);
+        held = await this.pages.hold(tab, order.button, signal, { origins: this.origins });
         result =
           BrowserPages.withoutHash(held.pageUrl) === BrowserPages.withoutHash(order.pageUrl)
             ? await this.pages.press(

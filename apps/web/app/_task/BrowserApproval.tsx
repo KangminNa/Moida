@@ -8,6 +8,7 @@ import { useLiveValue } from '../_lib/use-live';
 import { Screen } from '../_plugins/installed/browser-tabs/Screen';
 import { callFor } from '../_plugins/packages';
 import { ClickAfter } from './ClickAfter';
+import { ClickFiles } from './ClickFiles';
 import { ClickHuman } from './ClickHuman';
 import { LoginFields, useLoginCard } from './LoginFields';
 import { LOGGED_IN_NOTE } from './labels';
@@ -115,7 +116,7 @@ export function ClickTarget({ approval }: { approval: Approval }) {
         <dd>{click.siteName ?? '지운 사이트'}</dd>
         <dt>페이지</dt>
         <dd className="label-mono">{click.pageUrl}</dd>
-        <dt>버튼</dt>
+        <dt>{click.files ? '파일 칸' : '버튼'}</dt>
         <dd>
           {click.role} “{click.name}”{click.nth > 0 ? ` (${click.nth + 1}번째)` : ''}
         </dd>
@@ -131,6 +132,7 @@ export function ClickTarget({ approval }: { approval: Approval }) {
           {click.reason ? ` · ${click.reason}` : ''}
         </dd>
       </dl>
+      <ClickFiles click={click} />
       <ClickHuman click={click} />
       <ClickAfter click={click} />
       {click.beforeImage && (
@@ -143,8 +145,10 @@ export function ClickTarget({ approval }: { approval: Approval }) {
         </>
       )}
       <p className="note">
-        승인하면 러너가 같은 페이지 · 같은 버튼{click.checks.length > 0 ? ' · 확인한 내용' : ''}
-        인지 다시 확인하고 눌러요. 다르면 누르지 않고 <Link href={BROWSER_PAGE}>브라우저 화면</Link>
+        승인하면 러너가 같은 페이지 · 같은 {click.files ? '파일 칸' : '버튼'}
+        {click.checks.length > 0 ? ' · 확인한 내용' : ''}인지 다시 확인하고{' '}
+        {click.files ? '파일을 넣은 뒤 일을 이어서 해요. 게시는 따로 승인받아요' : '눌러요'}. 다르면{' '}
+        {click.files ? '넣지' : '누르지'} 않고 <Link href={BROWSER_PAGE}>브라우저 화면</Link>
         에서 직접 하도록 알려요 · 단계 화면 {click.shots.filter((s) => s.kind === 'step').length}장
       </p>
     </section>

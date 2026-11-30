@@ -79,6 +79,37 @@ describe('막힌 출처 붙잡기 (StopHold.origins)', () => {
     );
   });
 
+  test('막힌 이동 · 파일을 같은 회사 도메인끼리 와일드카드로 묶고, 카드에 실제로 막힌 주소를 함께 적는다 (2026-11-30)', async () => {
+    const { hold, sent } = holdWith(async (origins) => ({
+      siteId: 'site-1',
+      siteVersion: 3,
+      siteName: 'naver',
+      origins: [...origins],
+    }));
+    const held = await hold.origins(
+      BrowserStop.of({
+        stop: 'origins',
+        page_url: 'https://map.naver.com/p/search',
+        origins: ['https://map.naver.com', 'https://*.pstatic.net'],
+        note: '지도가 막혔어요',
+      }),
+      new Map([
+        ['https://map.naver.com', 1],
+        ['https://s.pstatic.net', 9],
+        ['https://ssl.pstatic.net', 4],
+        ['https://ads.example', 2],
+      ]),
+      ['https://blog.naver.com'],
+    );
+    assert.deepEqual(sent, [['https://*.naver.com', 'https://*.pstatic.net']]);
+    assert.ok('approval' in held, JSON.stringify(held));
+    assert.match(
+      held.approval.note,
+      /naver에 https:\/\/\*\.naver\.com, https:\/\/\*\.pstatic\.net ← 막힌 주소 map\.naver\.com, s\.pstatic\.net, ssl\.pstatic\.net/,
+    );
+    assert.doesNotMatch(held.approval.note, /ads\.example/, 'AI가 적지 않은 출처는 싣지 않는다');
+  });
+
   test('겹치는 것이 없으면 서버에 묻지 않고 실패로, 막혔던 출처를 알린다', async () => {
     const { hold, sent } = holdWith(async () => {
       throw new Error('부르지 않는다');

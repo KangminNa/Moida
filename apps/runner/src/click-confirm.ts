@@ -1,4 +1,4 @@
-import type { DevToolsSession } from './browser-tabs';
+import type { FrameScopes } from './frame-scopes';
 
 // 승인 후 클릭 뒤 확인 단계 (L3, 기획서 결정 2026-11-17): 러너(AI 없음)가 결재된 버튼을 누른 뒤 그 화면을 한 번 더 읽어
 //   auth: 결제 · 본인 인증 화면이 떴다 → 관리자가 대화 카드의 서버 브라우저 화면에서 마친다 (값은 AI를 거치지 않는다, 원칙 8)
@@ -15,10 +15,8 @@ export class ClickConfirm {
     /(?:예약|주문|접수|승인|신청|확인|티켓|booking|order|confirmation|reservation)\s*(?:번호|no\.?|number|#)\s*[:：#]?\s*([A-Za-z0-9][A-Za-z0-9-]{3,39})/i;
   private static readonly TITLE_MAX = 100;
   private static readonly READ_MAX = 20_000;
-  private static readonly EXPRESSION = `(() => ({
-    title: document.title || '',
-    text: (document.body ? document.body.innerText : '').slice(0, ${ClickConfirm.READ_MAX}),
-  }))()`;
+  private static readonly TEXT =
+    `(document.body ? document.body.innerText : '').slice(0, ${ClickConfirm.READ_MAX})`;
 
   constructor(
     readonly state: 'auth' | 'done',
@@ -35,16 +33,12 @@ export class ClickConfirm {
     return new ClickConfirm(ClickConfirm.DONE, found?.[1] ?? null, head);
   }
 
-  /** 누른 뒤의 탭에서 읽는다. 읽지 못하면 null (확인 없이 누른 결과만 남는다) */
-  static async read(s: DevToolsSession): Promise<ClickConfirm | null> {
-    const read = await s.send('Runtime.evaluate', {
-      expression: ClickConfirm.EXPRESSION,
-      returnByValue: true,
-    });
-    const value = (read.result as { value?: { title?: unknown; text?: unknown } } | undefined)
-      ?.value;
-    if (!value) return null;
-    return ClickConfirm.of(String(value.title ?? ''), String(value.text ?? ''));
+  /** 누른 뒤의 탭(모든 프레임, 2026-11-30)에서 읽는다. 읽지 못하면 null (확인 없이 누른 결과만 남는다) */
+  static async read(scopes: FrameScopes): Promise<ClickConfirm | null> {
+    const title = await scopes.main.evaluate<unknown>("document.title || ''");
+    if (title === null) return null;
+    const text = (await scopes.text(ClickConfirm.TEXT)).slice(0, ClickConfirm.READ_MAX);
+    return ClickConfirm.of(String(title), text);
   }
 
   /** 서버에 보내는 모양 (browser_click_save · browser_press_save의 confirm) */

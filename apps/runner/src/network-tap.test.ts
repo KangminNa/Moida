@@ -122,4 +122,23 @@ describe('요청 기록 (실제 Chromium)', { skip: TestChromium.skip }, () => {
       JSON.stringify([...blocked]),
     );
   });
+
+  test('mcp 모드: 다른 연결이 막은 탭 이동도 막힌 출처로 센다 (2026-11-30)', async () => {
+    const pages = new BrowserPages(chromium.endpoint);
+    const tap = new NetworkTap(pages, [origin]);
+    tap.start();
+    const tab = await pages.open('about:blank', AbortSignal.timeout(10_000));
+    await pause(1_000);
+    // Playwright MCP의 --allowed-origins처럼: 다른 세션이 허용 밖 요청을 막는다
+    const s = await DevToolsSession.open(tab.socket, AbortSignal.timeout(10_000));
+    s.on('Fetch.requestPaused', (p) => {
+      void s.send('Fetch.failRequest', { requestId: p.requestId, errorReason: 'BlockedByClient' });
+    });
+    await s.send('Fetch.enable', { patterns: [{ urlPattern: 'http://127.0.0.4:*' }] });
+    await s.send('Page.navigate', { url: 'http://127.0.0.4:9/map' }).catch(() => null);
+    await pause(1_000);
+    s.close();
+    tap.stop();
+    assert.ok(tap.blocked().has('http://127.0.0.4:9'), JSON.stringify([...tap.blocked()]));
+  });
 });

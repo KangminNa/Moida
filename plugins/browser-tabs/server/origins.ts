@@ -18,7 +18,9 @@ import { ORIGINS_MAX } from './sites';
 // 사이트에 적은 뒤 결재(browser.site.origins, 대상 browser_site · 판)를 올린다. 허용 출처 넓히기는 권한 바꾸기라 늘 관리자가 승인한다:
 //   승인 → 판이 그대로면 요청한 출처를 더하고 판을 올린 뒤 같은 작업이 다시 대기열로 (결과 이벤트의 outcome continue)
 //   반려 · 취소 · 수정 요청 → 요청을 비운다 (작업은 코어가 결재의 결정대로: 반려는 취소, 수정 요청은 메모와 함께 다시)
-// 요청은 판을 올리지 않는다 (관리자의 사이트 편집과 부딪히지 않게). 그사이 관리자가 사이트를 고쳤으면 승인해도 더하지 않는다
+// 요청은 판을 올리지 않는다 (관리자의 사이트 편집과 부딪히지 않게). 그사이 관리자가 사이트를 고쳤으면 승인해도 더하지 않는다.
+// 2026-11-30: 탭 이동 자체가 막힌 것도 러너가 세고(관문 · 요청 기록), 같은 등록 도메인의 페이지면 허용 밖이어도 요청을 받으며,
+// 러너가 막힌 출처를 등록 도메인마다 https://*.도메인으로 묶어 올린다 (OriginGroups). 승인은 늘 관리자
 
 type OriginsInput = { taskId: string; pageUrl: string; origins: readonly string[] };
 
@@ -49,8 +51,13 @@ export class OriginsNeeded extends Command<OriginsInput> {
       return problem ? [`${o}: ${problem}`] : [];
     });
     if (wrong.length > 0) throw new RuleViolation(wrong.join(' · '));
-    if (!OriginRule.allows(site.origins, input.pageUrl))
-      throw new RuleViolation('허용 출처 밖의 페이지라 출처를 더하지 않아요');
+    // 페이지는 허용 출처 안이거나, 사이트의 출처와 같은 등록 도메인이어야 한다 (2026-11-30: map.naver.com처럼 같은 회사의
+    // 다른 하위 도메인으로 가다 막힌 이동도 요청을 받는다. 다른 회사의 페이지는 지금처럼 받지 않는다)
+    if (
+      !OriginRule.allows(site.origins, input.pageUrl) &&
+      !OriginRule.sameDomain(site.origins, input.pageUrl)
+    )
+      throw new RuleViolation('허용 출처 밖의 다른 도메인 페이지라 출처를 더하지 않아요');
     // 이미 허용한 것은 뺀다: 같은 줄이거나, 하나의 출처가 이미 있는 와일드카드 안에 있으면
     const asked = [...new Set(input.origins)].filter(
       (o) => !site.origins.includes(o) && (o.includes('*') || !OriginRule.allows(site.origins, o)),

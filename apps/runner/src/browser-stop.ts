@@ -15,6 +15,9 @@ export class BrowserStopProblem extends Error {}
 //   { "stop": "login", "page_url": "...", "form": { "fields": [{ "kind": "id", "role": "textbox", "name": "아이디" }, …],
 //     "submit": { "role": "button", "name": "로그인" } } }
 //   { "stop": "origins", "page_url": "...", "origins": ["https://static.cdninstagram.com"], "note": "해시태그 화면이 비었어요" }
+//   { "stop": "upload", "page_url": "...", "field": { "role": "button", "name": "사진", "nth": 0 }, "files": ["<결과물 id>", …], "note": "..." }
+// upload는 파일 칸 앞이다 (2026-11-30, 원칙 7): 러너가 그 칸을 붙잡고 같은 대화의 결과물(10개까지)을 받아 승인을 올린다.
+// 승인되면 러너가 그 칸에 그 파일만 넣고 같은 작업이 이어서 돈다 (UploadFiles · BrowserUploads).
 // origins는 허용 출처 밖의 파일이 막혀 화면이 비거나 깨진 자리다 (2026-11-29): 러너가 이 일에서 실제로 막힌 출처만 골라
 // 허용 출처 더하기 결재를 올린다(StopHold.origins). 광고 · 추적 출처는 적지 않는다 (moida-browse).
 // login은 사람이 해야 하는 화면이다 (2026-11-17 넓힘): 로그인뿐 아니라 가입 · 본인 인증 · 캡차 · 새 기기 확인. reason은 그 까닭 (없으면 로그인).
@@ -34,10 +37,13 @@ export class BrowserStop {
   private static readonly PLAN_MAX = 50;
   /** 출처: http(s)://호스트[:포트] (서버의 사이트 출처 규칙과 같다) */
   private static readonly ORIGINS_MAX = 10;
+  /** 한 번에 올리는 파일 수 (UploadFiles와 같다) */
+  private static readonly FILES_MAX = 10;
+  private static readonly UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   private constructor(
     /** final_click · login · click_plan · origins */
-    readonly kind: 'final_click' | 'login' | 'click_plan' | 'origins',
+    readonly kind: 'final_click' | 'login' | 'click_plan' | 'origins' | 'upload',
     readonly pageUrl: string,
     /** 마지막 버튼 (final_click만) */
     readonly button: ButtonRef | null,
@@ -54,6 +60,8 @@ export class BrowserStop {
     readonly human: readonly string[] = [],
     /** 막혀서 더해 달라는 출처 (origins만) */
     readonly origins: readonly string[] = [],
+    /** 올릴 결과물 id (upload만, button에 파일 칸) */
+    readonly files: readonly string[] = [],
   ) {}
 
   /** 파일을 읽는다. 없으면 null (AI가 멈추지 않고 끝냈다). 링크 · 큰 파일 · 틀린 모양은 BrowserStopProblem */
@@ -101,23 +109,51 @@ export class BrowserStop {
         [],
         BrowserStop.originsOf(r),
       );
+    if (r.stop === 'upload') {
+      const field = BrowserStop.buttonOf(r.field, 'field');
+      const files = BrowserStop.filesOf(r.files);
+      return new BrowserStop('upload', url, field, note, null, null, null, [], [], [], files);
+    }
     if (r.stop !== 'final_click')
-      throw new BrowserStopProblem('stop은 final_click · login · click_plan · origins 중 하나예요');
-    const b = (r.button ?? {}) as Record<string, unknown>;
+      throw new BrowserStopProblem(
+        'stop은 final_click · login · click_plan · origins · upload 중 하나예요',
+      );
+    const button = BrowserStop.buttonOf(r.button, 'button');
+    const checks = PageChecks.of(r.check);
+    if (typeof checks === 'string') throw new BrowserStopProblem(checks);
+    const human = BrowserStop.humanOf(r.human);
+    return new BrowserStop('final_click', url, button, note, null, null, null, checks, human);
+  }
+
+  /** 역할 · 이름 · 순번 (마지막 버튼 button, 파일 칸 field) */
+  private static buttonOf(raw: unknown, what: string): ButtonRef {
+    const b = (raw ?? {}) as Record<string, unknown>;
     const role = typeof b.role === 'string' ? b.role.trim().toLowerCase() : '';
     const name = typeof b.name === 'string' ? b.name.trim() : '';
     const nth = b.nth === undefined ? 0 : b.nth;
     if (!BrowserStop.ROLE.test(role))
-      throw new BrowserStopProblem('button.role은 button · link 같은 역할이에요');
+      throw new BrowserStopProblem(`${what}.role은 button · link 같은 역할이에요`);
     if (name.length === 0 || name.length > 200)
-      throw new BrowserStopProblem('button.name은 1~200자예요');
+      throw new BrowserStopProblem(`${what}.name은 1~200자예요`);
     if (typeof nth !== 'number' || !Number.isInteger(nth) || nth < 0 || nth > 50)
-      throw new BrowserStopProblem('button.nth는 0~50이에요');
-    const checks = PageChecks.of(r.check);
-    if (typeof checks === 'string') throw new BrowserStopProblem(checks);
-    const button = new ButtonRef(role, name, nth);
-    const human = BrowserStop.humanOf(r.human);
-    return new BrowserStop('final_click', url, button, note, null, null, null, checks, human);
+      throw new BrowserStopProblem(`${what}.nth는 0~50이에요`);
+    // 버튼이 든 iframe (2026-11-30): name · id 또는 주소의 경로. 없으면 러너가 모든 프레임에서 하나뿐인 것을 찾는다
+    const frame = typeof b.frame === 'string' ? b.frame.trim() : '';
+    if (b.frame !== undefined && b.frame !== null && (frame.length === 0 || frame.length > 200))
+      throw new BrowserStopProblem(`${what}.frame은 1~200자예요`);
+    return new ButtonRef(role, name, nth, frame || null);
+  }
+
+  /** 올릴 결과물 id: 1~10개 (같은 것은 한 번) */
+  private static filesOf(raw: unknown): readonly string[] {
+    const ids = Array.isArray(raw) ? raw.map((v) => (typeof v === 'string' ? v.trim() : '')) : [];
+    if (
+      ids.length === 0 ||
+      ids.length > BrowserStop.FILES_MAX ||
+      ids.some((id) => !BrowserStop.UUID.test(id))
+    )
+      throw new BrowserStopProblem(`files는 결과물 id(output_id) 1~${BrowserStop.FILES_MAX}개예요`);
+    return [...new Set(ids.map((id) => id.toLowerCase()))];
   }
 
   /** 사람이 넣을 칸: 화면에 보이는 칸 이름 (1~40자, 5개까지). 틀린 모양이면 BrowserStopProblem */

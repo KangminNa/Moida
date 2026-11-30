@@ -2166,12 +2166,12 @@ describe('브라우저 작업', { skip: TestChromium.skip }, () => {
       201,
     );
   /** 사이트를 등록한다. host: 127.0.0.1 · localhost (쿠키가 호스트마다 따로라 로그인을 나눠 본다) */
-  const newSite = async (host = '127.0.0.1'): Promise<Json> => {
+  const newSite = async (host = '127.0.0.1', start = '/form'): Promise<Json> => {
     const origin = `http://${host}:${port}`;
     return ok(
       await api.request('POST', `${BASE}/sites`, owner, {
         name: '시험 블로그',
-        startUrl: `${origin}/form`,
+        startUrl: `${origin}${start}`,
         origins: [origin],
       }),
     );
@@ -2286,6 +2286,15 @@ describe('브라우저 작업', { skip: TestChromium.skip }, () => {
       if (!String(req.headers.cookie).includes('sid=ok'))
         return html(
           '<title>로그인</title><form action="/session" method="post"><label>아이디 <input name="id"></label><label>비밀번호 <input name="pw" type="password"></label><button type="submit">로그인</button></form>',
+        );
+      // 편집기가 통째로 iframe 안에 있는 블로그 (2026-11-30): 위의 '발행'은 설정 층만 열고, 층 안의 '확인 발행'이 보낸다
+      if (req.url?.startsWith('/blog'))
+        return html(
+          '<title>블로그</title><iframe id="mainFrame" name="mainFrame" src="/editor" style="width:600px;height:400px;margin:80px"></iframe>',
+        );
+      if (req.url?.startsWith('/editor'))
+        return html(
+          '<title>편집</title><form action="/done" method="post" target="_top"><input id="title" name="title"><button type="button" onclick="document.getElementById(\'layer\').hidden = false">발행</button><div id="layer" hidden><p>공개 설정</p><button type="submit">확인 발행</button></div></form>',
         );
       html(
         '<title>글쓰기</title><form action="/done" method="post"><input id="title" name="title"><button type="submit">게시</button></form>',
@@ -2420,6 +2429,31 @@ describe('브라우저 작업', { skip: TestChromium.skip }, () => {
     }
   });
 
+  test('iframe 안 편집기 · 두 단계 발행 (2026-11-30): 위의 발행은 AI가 눌러 설정 층을 열고, 층 안의 확인 발행에서 frame과 함께 멈춤 → 승인 → 러너가 그 프레임에서 눌러 done', async () => {
+    posts.length = 0;
+    const siteRow = await newSite('127.0.0.1', '/blog');
+    const task = await ask(siteRow, await browseAgent(), '[fake:browse-run-frame]');
+    const runner = serverRunner(chromium.endpoint);
+    try {
+      const approval = await pendingOf(task.id);
+      const click = ok(await api.get(`${BASE}/clicks/${(approval.target as Json).id}`, owner));
+      assert.deepEqual(
+        [click.status, click.role, click.name, click.pageUrl],
+        ['held', 'button', '확인 발행', `http://127.0.0.1:${port}/blog`],
+      );
+      assert.equal(posts.length, 0, '설정 층을 연 것은 보내지 않는다 · 승인 전에는 누르지 않는다');
+      await decide(approval, 'approve');
+      assert.ok(await settled(task.id, 'done'));
+      assert.deepEqual(
+        posts,
+        ['title=%EC%8B%9C%ED%97%98+%EA%B8%80'],
+        'iframe 안의 확인 발행을 한 번 눌렀다',
+      );
+    } finally {
+      await stopRunner(runner);
+    }
+  });
+
   test('승인 전에 페이지가 바뀌면 누르지 않고(changed) 작업은 실패, 사이트에는 요청이 가지 않는다', async () => {
     const task = await ask(await newSite(), await browseAgent(), '[fake:browse]');
     const runner = serverRunner(chromium.endpoint);
@@ -2469,7 +2503,10 @@ describe('브라우저 작업', { skip: TestChromium.skip }, () => {
         [asked.action, (asked.target as Json).kind, (asked.target as Json).id],
         ['browser.site.origins', 'browser_site', siteRow.id],
       );
-      assert.match(String(asked.note), /허용 출처 더하기: 시험 블로그에 http:\/\/127\.0\.0\.2:9\./);
+      assert.match(
+        String(asked.note),
+        /허용 출처 더하기: 시험 블로그에 http:\/\/127\.0\.0\.2:9 ← 막힌 주소 127\.0\.0\.2:9\./,
+      );
       assert.doesNotMatch(
         String(asked.note),
         /127\.0\.0\.3/,
@@ -2490,6 +2527,42 @@ describe('브라우저 작업', { skip: TestChromium.skip }, () => {
       );
       assert.deepEqual(after?.origins, [`http://127.0.0.1:${port}`, 'http://127.0.0.2:9']);
       assert.deepEqual(after?.askedOrigins, []);
+      await decide(publish, 'reject');
+    } finally {
+      await stopRunner(runner);
+    }
+  });
+
+  test('막힌 이동 (2026-11-30): 같은 회사의 다른 하위 도메인으로 가다 막히면 그 출처 더하기 승인 → 승인하면 이어서 클릭 결재까지', async () => {
+    // *.localhost는 Chromium이 늘 이 컴퓨터로 푼다: blog. · map.는 같은 등록 도메인(site.localhost)이다
+    const host = 'blog.site.localhost';
+    await signIn(host);
+    const siteRow = await newSite(host);
+    const task = await ask(siteRow, await browseAgent(), '[fake:browse] [fake:origins-nav]');
+    const runner = serverRunner(chromium.endpoint);
+    const map = `http://map.site.localhost:${port}`;
+    try {
+      const asked = await pendingOf(task.id);
+      assert.deepEqual(
+        [asked.action, (asked.target as Json).kind, (asked.target as Json).id],
+        ['browser.site.origins', 'browser_site', siteRow.id],
+      );
+      assert.match(String(asked.note), /map\.site\.localhost/);
+      assert.match(String(asked.note), /← 막힌 주소/);
+      await decide(asked, 'approve');
+      const publish = await until(
+        '이어서 클릭 결재가 올라옴',
+        async () => {
+          await drain();
+          const next = await pendingNow(task.id);
+          return next?.action === 'browser.site.publish' ? next : null;
+        },
+        30_000,
+      );
+      const after = (ok(await api.get(`${BASE}/sites`, owner)).sites as Json[]).find(
+        (s) => s.id === siteRow.id,
+      );
+      assert.deepEqual(after?.origins, [`http://${host}:${port}`, map]);
       await decide(publish, 'reject');
     } finally {
       await stopRunner(runner);

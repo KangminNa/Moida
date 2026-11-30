@@ -1,12 +1,14 @@
 import { Backoff, pause } from './backoff';
 import type { ApprovedClick } from './browse-job';
 import type { BrowserDoorbell } from './browser-doorbell';
-import type { BrowserPages } from './browser-page';
+import type { BrowserPages, PressResult } from './browser-page';
 import type { BrowserSlot } from './browser-slot';
+import { BrowserUploads } from './browser-upload';
 import type { JobTabs } from './job-tabs';
 import { AccessDenied, ServerUnreachable, ToolRefused } from './mcp-client';
 import type { MoidaServer } from './moida-server';
 import type { RunLog } from './redactor';
+import { UploadFiles } from './upload-files';
 
 // 결재된 클릭의 러너 쪽 (2차 3단계, 2026-11-14). 서버 브라우저가 있는 서버 러너만 돈다. 작업 대기열과 따로 돈다:
 // 승인된 클릭은 임대가 없다 (작업은 결과를 기다린다). 이 러너가 붙잡은 클릭만 browser_click_next로 받는다.
@@ -32,6 +34,8 @@ export class ClickRunner {
     private readonly doorbell: BrowserDoorbell | null = null,
     /** 사이트 일이 남겨 둔 탭 (누르고 결과 화면까지 끝나면 닫는다, 2026-11-30) */
     private readonly jobTabs: JobTabs | null = null,
+    /** 승인 뒤 올릴 파일을 받아 둔 자리 (2026-11-30) */
+    private readonly uploads = new UploadFiles(),
   ) {}
 
   /** stop까지 돈다. 토큰이 거절되면 AccessDenied를 그대로 던진다 (러너가 다시 연결한다) */
@@ -62,15 +66,34 @@ export class ClickRunner {
     }
   }
 
+  /** 승인된 파일 넣기: 받아 둔 파일로 그 칸에 넣고, 넣었든 아니든 받아 둔 파일은 지운다 */
+  private async upload(
+    click: ApprovedClick,
+    names: readonly string[],
+    stop: AbortSignal,
+  ): Promise<PressResult> {
+    const paths = await this.uploads.paths(click.id, names);
+    try {
+      if (paths === null)
+        return new BrowserUploads(this.pages).missing('받아 둔 파일이 없어요 (러너가 다시 떴어요)');
+      return await new BrowserUploads(this.pages).put(click, paths, stop);
+    } finally {
+      await this.uploads.drop(click.id).catch(() => undefined);
+    }
+  }
+
   /** 자리를 잡고 다시 확인한 뒤 누르고, 결과를 남긴다 */
   private async press(click: ApprovedClick, stop: AbortSignal): Promise<void> {
     const free = await this.slot.take(stop);
     if (free === null) return;
-    let result: Awaited<ReturnType<BrowserPages['press']>>;
+    let result: PressResult;
     try {
-      result = await this.pages.press(click, stop);
-      // 결과 화면까지 끝났으면 탭을 닫는다. 결제 · 본인 인증 화면이거나 바뀌어 누르지 않았으면 사람이 그 탭에서 이어서 한다
-      const finished = result.outcome === 'clicked' && result.confirm?.state !== 'auth';
+      if (click.files) result = await this.upload(click, click.files, stop);
+      else result = await this.pages.press(click, stop);
+      // 결과 화면까지 끝났으면 탭을 닫는다. 결제 · 본인 인증 화면이거나 바뀌어 누르지 않았으면 사람이 그 탭에서 이어서 한다.
+      // 파일을 넣었으면 탭을 남긴다: 같은 작업이 이어서 그 탭에서 다음 단계를 한다
+      const finished =
+        !click.files && result.outcome === 'clicked' && result.confirm?.state !== 'auth';
       await this.jobTabs?.clicked(click.tabId, finished).catch(() => undefined);
     } finally {
       free();
@@ -78,8 +101,8 @@ export class ClickRunner {
     const host = URL.canParse(click.pageUrl) ? new URL(click.pageUrl).host : '';
     this.log.info(
       result.outcome === 'clicked'
-        ? `결재된 클릭을 눌렀어요: ${click.id} (${host})`
-        : `결재된 클릭을 누르지 않았어요: ${click.id} (${host}) — ${result.reason}`,
+        ? `결재된 ${click.files ? '파일을 넣었어요' : '클릭을 눌렀어요'}: ${click.id} (${host})`
+        : `결재된 ${click.files ? '파일을 넣지' : '클릭을 누르지'} 않았어요: ${click.id} (${host}) — ${result.reason}`,
     );
     for (let tries = 1; ; tries++) {
       try {

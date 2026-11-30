@@ -48,6 +48,8 @@ type Note = (event: RunEvent) => void;
 // 결재는 AI가 아니라 러너가 올린다: 지문과 화면이 있어야 승인 뒤에 "같은 버튼"을 확인할 수 있다 (ClickRunner가 누른다).
 export class BrowseStage implements SandboxStage {
   private static readonly STOPPING = '러너가 멈춰요';
+  private static readonly EXPLORE_STOP =
+    '둘러보기에서는 누르거나 출처를 더하지 않아요 (멈춘 자리는 두고 끝내요)';
 
   readonly workspaceRoom = null;
   readonly needsOutputs = false;
@@ -136,8 +138,10 @@ export class BrowseStage implements SandboxStage {
       this.before = new Set(tabs.map((t) => t.id));
       if (!this.plan.loginNeeded) {
         // code 모드면 관문이 바깥 가로채기를 건다 (browser_run · Playwright MCP 모두 그 관문으로)
-        this.gate = await CdpGate.forJob(this.host, this.plan.code ? site.origins : null);
-        this.tap = new NetworkTap(this.pages, site.origins);
+        // 승인 뒤 파일을 넣은 탭이 있으면 그 탭에서 이어 간다 (2026-11-30): 관문이 그 탭을 이 일의 탭으로 허락한다
+        const keep = tabs.find((t) => t.id === this.plan?.uploaded?.tabId)?.id ?? null;
+        this.gate = await CdpGate.forJob(this.host, this.plan.code ? site.origins : null, keep);
+        this.tap = NetworkTap.forJob(this.pages, site.origins, this.gate?.scope.targets ?? null);
         this.tap.start();
         if (this.plan.clickPlan) {
           const tabOf = (url: string, s: AbortSignal) => this.tabOf(url, s);
@@ -147,6 +151,7 @@ export class BrowseStage implements SandboxStage {
             this.job.taskId,
             tabOf,
             note,
+            site.origins,
           );
           this.presses.start(signal);
         }
@@ -179,6 +184,7 @@ export class BrowseStage implements SandboxStage {
       held: plan.held?.pageUrl ?? null,
       plan: plan.clickPlan?.summary ?? null,
       left: plan.clickPlan?.left ?? null,
+      uploaded: plan.uploaded?.line ?? null,
       code: this.gate?.origins != null,
     });
     const browse = new BrowsePlan(
@@ -211,7 +217,10 @@ export class BrowseStage implements SandboxStage {
     if (this.dir)
       await new StepShots(this.server, this.job.taskId).ship(join(this.dir, 'steps'), signal, note);
     if (this.dir) await BrowseRunLog.ship(this.dir, note);
-    if (this.tap) this.blocked = await this.tap.ship(this.server.siteTools, this.job.taskId, note);
+    // 관문의 바깥 가로채기가 막은 것도 합친다 (code 모드: 탭 이동 · 새 탭 포함, 2026-11-30)
+    const gated = this.gate?.blocked();
+    if (this.tap)
+      this.blocked = await this.tap.ship(this.server.siteTools, this.job.taskId, note, gated);
     this.tap = null;
     // 사이트 도구 굳히기: 남긴 파일로 시험을 돌려 채점받는다. 통과하면 읽기 도구는 서버가 바로 켜고, 그 밖은 켜기 결재 (SiteBuild)
     if (this.plan?.build && this.plan.site) {
@@ -254,27 +263,14 @@ export class BrowseStage implements SandboxStage {
       return (await asked) ?? done;
     }
     if (site === null) {
-      note(
-        new RunEvent(
-          RunEvent.ERROR,
-          '둘러보기에서는 누르거나 출처를 더하지 않아요 (멈춘 자리는 두고 끝내요)',
-          0,
-        ),
-      );
+      note(new RunEvent(RunEvent.ERROR, BrowseStage.EXPLORE_STOP, 0));
       return done;
     }
-    const hold = new StopHold(this.server, this.pages, this.job.taskId);
+    const hold = new StopHold(this.server, this.pages, this.job.taskId, this.config.serverUrl);
     // 승인 뒤에 쓸 탭: 붙잡은 클릭은 그 탭에서 누르고, 누르기 계획은 이어서 도는 실행이 그 탭을 다시 찾는다
     const tab = stop.kind === 'origins' ? null : await this.tabOf(stop.pageUrl, signal);
-    const held =
-      stop.kind === 'click_plan'
-        ? await hold.plan(stop)
-        : stop.kind === 'origins'
-          ? await hold.origins(
-              stop,
-              await this.probe.withSeen(this.blocked, stop, site.origins, signal),
-            )
-          : await hold.finalClick(tab, stop, signal);
+    const seen = () => this.probe.withSeen(this.blocked, stop, site.origins, signal);
+    const held = await hold.any(stop, tab, signal, site.origins, seen);
     if ('error' in held) return failed(held.error);
     this.keepTab = tab?.id ?? null;
     this.approval = held.approval;

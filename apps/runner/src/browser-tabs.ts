@@ -264,8 +264,16 @@ export class BrowserTabs {
     return { id: target.id, socket: target.webSocketDebuggerUrl };
   }
 
+  /** 탭을 닫고, 목록에서 사라질 때까지 잠깐(2초까지) 기다린다: /json/close는 닫기를 시작만 해서 바로 뒤의 탭 목록에 남을 수 있다 */
   private async closeTab(id: string): Promise<void> {
     await fetch(`${this.endpoint}/json/close/${id}`).catch(() => undefined);
+    for (let i = 0; i < 20; i++) {
+      const list = await fetch(`${this.endpoint}/json/list`)
+        .then((r) => r.json() as Promise<{ id?: string }[]>)
+        .catch(() => null);
+      if (!list || !list.some((t) => t.id === id)) return;
+      await new Promise((done) => setTimeout(done, 100));
+    }
   }
 }
 

@@ -143,6 +143,50 @@ describe('멈춘 자리 (browser-stop.json)', () => {
       );
   });
 
+  test('button · field의 frame은 iframe 이름 · 경로 1~200자, 없으면 null (2026-11-30)', () => {
+    const of = (frame: unknown) =>
+      BrowserStop.of({
+        stop: 'final_click',
+        page_url: 'https://blog.example.com/write',
+        button: { role: 'button', name: '발행', frame },
+      }).button?.frame;
+    assert.equal(of(' mainFrame '), 'mainFrame');
+    assert.equal(of(undefined), null);
+    for (const bad of ['  ', 'x'.repeat(201)])
+      assert.throws(() => of(bad), /button\.frame/, JSON.stringify(bad));
+  });
+
+  test('upload는 파일 칸(역할 · 이름 · 순번)과 결과물 id 1~10개 (2026-11-30)', () => {
+    const id = '0190f2a1-1111-7000-8000-000000000001';
+    const ok = BrowserStop.of({
+      stop: 'upload',
+      page_url: 'https://blog.example.com/write',
+      field: { role: 'button', name: '사진' },
+      files: [id, id.toUpperCase()],
+      note: '그림 5장',
+    });
+    assert.equal(ok.kind, 'upload');
+    assert.deepEqual([ok.button?.role, ok.button?.name, ok.button?.nth], ['button', '사진', 0]);
+    assert.deepEqual(ok.files, [id], '같은 것은 한 번');
+    const ids = Array.from({ length: 11 }, (_, i) => id.replace(/1$/, String(i % 10)));
+    for (const files of [[], ['img1.png'], ids, undefined])
+      assert.throws(
+        () =>
+          BrowserStop.of({
+            stop: 'upload',
+            page_url: 'https://blog.example.com/write',
+            field: { role: 'button', name: '사진' },
+            files,
+          }),
+        BrowserStopProblem,
+        JSON.stringify(files),
+      );
+    assert.throws(
+      () => BrowserStop.of({ stop: 'upload', page_url: 'https://a.example', files: [id] }),
+      /field\.role/,
+    );
+  });
+
   test('없으면 null, JSON이 아니거나 링크면 문제', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'moida-stop-'));
     try {

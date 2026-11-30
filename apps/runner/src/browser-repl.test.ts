@@ -183,4 +183,28 @@ return read('#out');`);
       await gate.close();
     }
   });
+
+  test('upload()는 파일 칸 앞에서 멈추고, AI 코드가 직접 파일을 넣지(setInputFiles) 못한다 (2026-11-30)', async () => {
+    const { gate, repl } = await opened();
+    try {
+      const id = '00000000-0000-7000-8000-0000000000b1';
+      const stopped = await repl.run(
+        `await page.goto('${base}/write'); return upload({ field: { role: 'button', name: '사진', nth: 0 }, files: ['${id}'], note: '그림' })`,
+      );
+      assert.equal(stopped.ok, true, stopped.error);
+      assert.deepEqual(stopped.stop, {
+        stop: 'upload',
+        page_url: `${base}/write`,
+        field: { role: 'button', name: '사진', nth: 0 },
+        files: [id],
+        note: '그림',
+      });
+      const direct = await repl.run(`await page.locator('input').setInputFiles('/etc/hostname')`);
+      assert.equal(direct.ok, false);
+      assert.match(direct.error ?? '', /규칙 검사/);
+    } finally {
+      await repl.close();
+      await gate.close();
+    }
+  });
 });

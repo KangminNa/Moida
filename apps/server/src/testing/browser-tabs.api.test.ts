@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { Database, OutboxWorker } from '../modules/platform';
 import { ApiClient, TestUser } from './api-client';
@@ -296,6 +296,7 @@ describe('브라우저 에이전트: 관리자 입구', () => {
       build: null,
       click_plan: null,
       browser_mode: 'code',
+      uploaded: null,
     });
     const held = await hold(String(task.id));
     assert.equal(held.ok, false);
@@ -392,6 +393,7 @@ describe('브라우저 에이전트: 결재된 클릭', () => {
       build: null,
       click_plan: null,
       browser_mode: 'code',
+      uploaded: null,
     });
     const step = await tool(runner, 'browser_shot_save', {
       task_id: taskId,
@@ -622,6 +624,152 @@ describe('브라우저 에이전트: 결재된 클릭', () => {
     await drain();
     assert.equal((await clickOf(clickId)).status, 'dropped');
     assert.deepEqual((await tool(runner, 'browser_click_next')).body, { click: null });
+  });
+});
+
+describe('승인 뒤 파일 올리기 (2026-11-30)', () => {
+  const FILE = {
+    output_id: '00000000-0000-7000-8000-0000000000f1',
+    name: 'img1.png',
+    size: 1234,
+    mime: 'image/png',
+  };
+
+  test('파일 칸을 붙잡고 승인 → 러너가 그 파일과 함께 가져가 넣으면 같은 작업이 이어서 돈다', async () => {
+    const site = await newSite();
+    const { taskId, run } = await siteJob(site);
+    const held = await hold(taskId, { name: '사진', files: [FILE] });
+    assert.equal(held.ok, true, JSON.stringify(held.body));
+    const asked = await tool(run, 'request_approval', {
+      request_id: `upload-${held.body.click_id}`,
+      action: 'browser.site.publish',
+      target_kind: 'browser_click',
+      target_id: held.body.click_id,
+      target_version: held.body.version,
+      note: '파일 올리기: 사진 칸에 img1.png',
+    });
+    assert.equal(asked.ok, true, JSON.stringify(asked.body));
+    const clickId = String(held.body.click_id);
+    const card = await clickOf(clickId);
+    assert.deepEqual(card.files, [
+      { outputId: FILE.output_id, name: FILE.name, size: FILE.size, mime: FILE.mime },
+    ]);
+    const approval = ok(await api.get(`/api/approvals/${asked.body.approval_id}`, owner));
+    await decide(approval, 'approve');
+    const next = await tool(runner, 'browser_click_next');
+    const click = next.body.click as Json;
+    assert.deepEqual(click.files, [FILE], '넣을 러너는 파일 목록을 받는다');
+    const saved = await tool(runner, 'browser_click_save', {
+      id: click.id,
+      version: click.version,
+      outcome: 'clicked',
+      after_url: 'https://blog.example/write?draft=1',
+      image: JPEG,
+    });
+    assert.equal(saved.ok, true, JSON.stringify(saved.body));
+    await drain();
+    const resumed = await taskOf(taskId);
+    assert.equal(resumed.status, 'queued', '넣었으면 같은 일이 다시 대기열로 (끝나지 않는다)');
+    const again = await leased(String(resumed.title));
+    assert.equal((again.task as Json).id, taskId);
+    const plan = await tool(runner, 'browser_job', { task_id: taskId });
+    assert.deepEqual(plan.body.uploaded, {
+      click_id: clickId,
+      page_url: 'https://blog.example/write?draft=1',
+      tab_id: 'A'.repeat(32),
+      field: '사진',
+      files: ['img1.png'],
+    });
+  });
+
+  test('넣지 못했으면(changed) 작업은 실패로 끝난다', async () => {
+    const site = await newSite();
+    const { taskId, run } = await siteJob(site);
+    const held = await hold(taskId, { name: '사진', files: [FILE] });
+    const asked = await tool(run, 'request_approval', {
+      request_id: `upload-${held.body.click_id}`,
+      action: 'browser.site.publish',
+      target_kind: 'browser_click',
+      target_id: held.body.click_id,
+      target_version: held.body.version,
+    });
+    await decide(ok(await api.get(`/api/approvals/${asked.body.approval_id}`, owner)), 'approve');
+    const click = (await tool(runner, 'browser_click_next')).body.click as Json;
+    await tool(runner, 'browser_click_save', {
+      id: click.id,
+      version: click.version,
+      outcome: 'changed',
+      reason: '파일 칸이 달라요',
+    });
+    await drain();
+    const task = await taskOf(taskId);
+    assert.equal(task.status, 'failed');
+    assert.match(String(task.error ?? JSON.stringify(task)), /파일을 넣지/);
+  });
+
+  test('러너는 같은 대화(같은 작업 나무)의 결과물만 받는다: 관리자가 따로 올린 파일 · 다른 일의 결과물은 거절', async () => {
+    const site = await newSite();
+    const { taskId } = await siteJob(site);
+    const bytes = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      Buffer.from('png'),
+    ]);
+    const sha = createHash('sha256').update(bytes).digest('hex');
+    const ticket = await tool(runner, 'begin_upload', {
+      task_id: taskId,
+      name: 'img1.png',
+      size: bytes.length,
+      sha256: sha,
+    });
+    assert.equal(ticket.ok, true, JSON.stringify(ticket.body));
+    const put = await fetch(`${api.baseUrl}${ticket.body.upload_path}`, {
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/octet-stream',
+        'x-moida-upload': String(ticket.body.token),
+      },
+      body: bytes,
+    });
+    assert.equal(put.status, 200, await put.clone().text());
+    const made = String(((await put.json()) as Json).id);
+    const same = await tool(runner, 'begin_download', { task_id: taskId, output_id: made });
+    assert.equal(same.ok, true, JSON.stringify(same.body));
+    assert.equal(same.body.mime, 'image/png');
+
+    const own = await fetch(`${api.baseUrl}/api/outputs/files?name=own.png`, {
+      method: 'POST',
+      headers: {
+        'content-type': 'application/octet-stream',
+        cookie: `moida_session=${owner.cookies.moida_session}`,
+      },
+      body: bytes,
+    });
+    assert.equal(own.status, 201, await own.clone().text());
+    const ownId = String(((await own.json()) as Json).id);
+    const refused = await tool(runner, 'begin_download', { task_id: taskId, output_id: ownId });
+    assert.equal(refused.ok, false, '참조로 넣지 않은 관리자 파일');
+    const { taskId: otherTask } = await siteJob(site);
+    const otherRefused = await tool(runner, 'begin_download', {
+      task_id: otherTask,
+      output_id: made,
+    });
+    assert.equal(otherRefused.ok, false, '다른 일(다른 나무)의 결과물');
+  });
+
+  test('파일 목록의 모양 · 형식 · 개수 · 크기는 서버도 본다', async () => {
+    const site = await newSite();
+    const { taskId } = await siteJob(site);
+    const bad = [
+      [],
+      [{ ...FILE, mime: 'application/zip' }],
+      [{ ...FILE, size: 20 * 1024 * 1024 + 1 }],
+      [{ ...FILE, output_id: 'not-uuid' }],
+      Array.from({ length: 11 }, () => FILE),
+    ];
+    for (const files of bad) {
+      const res = await hold(taskId, { name: '사진', files });
+      assert.equal(res.ok, false, JSON.stringify(files).slice(0, 80));
+    }
   });
 });
 
@@ -1019,6 +1167,29 @@ describe('막힌 출처 더하기 (2026-11-29)', () => {
     const again = await needed(runner, job.taskId, ['https://a1.cdn-img.example']);
     assert.equal(again.ok, false);
     assert.match(JSON.stringify(again.body), /이미 허용한 출처/);
+  });
+
+  test('같은 회사의 다른 하위 도메인으로 가다 막힌 이동은 허용 밖 페이지여도 받는다 (2026-11-30)', async () => {
+    const site = await newSite();
+    const { taskId } = await siteJob(site);
+    const moved = await needed(
+      runner,
+      taskId,
+      ['https://*.blog.example', 'https://*.cdn-img.example'],
+      {
+        page_url: 'https://map.blog.example/p/search',
+      },
+    );
+    assert.equal(moved.ok, true, JSON.stringify(moved.body));
+    assert.deepEqual((await siteRow(site.id)).askedOrigins, [
+      'https://*.blog.example',
+      'https://*.cdn-img.example',
+    ]);
+    const away = await needed(runner, taskId, ['https://evil.example'], {
+      page_url: 'https://blog.example.evil.example/x',
+    });
+    assert.equal(away.ok, false, '다른 회사 도메인의 페이지는 받지 않는다');
+    assert.match(JSON.stringify(away.body), /다른 도메인 페이지/);
   });
 
   test('쥐지 않은 러너 · 허용 출처 밖의 페이지 · 이미 허용 · 틀린 모양 · 10개 넘음은 받지 않는다', async () => {

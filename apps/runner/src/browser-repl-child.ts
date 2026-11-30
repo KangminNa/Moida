@@ -6,9 +6,9 @@ export const REPL_MARK = '@@moida-run@@';
  * 표준 입력의 첫 줄로 설정({ gate, playwright, steps })을 받고, 그 뒤 한 줄마다 { id, code }를 받아 돌린다.
  * 일 하나 동안 살아 있다: 관문(CdpGate, 이 일의 탭만 · 바깥 가로채기)에 한 번 붙고 그 연결을 계속 쓴다.
  * 코드는 vm의 빈 맥락(호출 사이에 같은 맥락)에서 async 본문으로 돈다. 받는 것은 도우미뿐이다:
- *   page · state(호출 사이에 남는 칸) · open · use · tabs · nextTab · read · aria · shot · stop · wait · console
+ *   page · state(호출 사이에 남는 칸) · open · use · tabs · nextTab · read · aria · shot · stop · upload · wait · console
  * 답: { id, ok, value?, logs?, error?, url, title, tabs, stop? }. 마지막 버튼은 누르지 않고 stop()으로 멈춘다
- * (멈춘 자리는 부모(러너 쪽)가 확인해 browser-stop.json으로 쓴다)
+ * (멈춘 자리는 부모(러너 쪽)가 확인해 browser-stop.json으로 쓴다). 파일 칸은 넣지 않고 upload()로 멈춘다 (승인 뒤 러너가 넣는다)
  */
 export const REPL_SOURCE = `
 const vm = require('node:vm');
@@ -79,6 +79,11 @@ const helpers = (logs) => Object.freeze({
     stopped = Object.assign({ stop: 'final_click', page_url: page.url() }, JSON.parse(JSON.stringify(at)));
     return '멈췄어요 (이 일에서는 더 돌리지 않아요)';
   },
+  upload: (at) => {
+    if (!at || typeof at !== 'object') throw new Error('upload({ field, files, note })처럼 객체로 적어요');
+    stopped = Object.assign({ stop: 'upload', page_url: page.url() }, JSON.parse(JSON.stringify(at)));
+    return '파일 칸 앞에서 멈췄어요 (승인 뒤 러너가 넣고 이 일이 이어서 와요)';
+  },
   wait: (ms) => new Promise((done) => setTimeout(done, Math.max(0, Math.min(Number(ms) || 0, 10000)))),
   console: Object.freeze({ log: (...a) => { logs.push(a.map((x) => (typeof x === 'string' ? x : JSON.stringify(x))).join(' ')); } }),
 });
@@ -88,7 +93,7 @@ const run = async (id, code) => {
   const reply = { id, ok: false };
   try {
     await connect();
-    const fn = vm.runInContext('(async ({ page, state, open, use, tabs, nextTab, read, aria, shot, stop, wait, console }) => {\\n' + code + '\\n})', box, { timeout: 1000 });
+    const fn = vm.runInContext('(async ({ page, state, open, use, tabs, nextTab, read, aria, shot, stop, upload, wait, console }) => {\\n' + code + '\\n})', box, { timeout: 1000 });
     const value = await fn(helpers(logs));
     reply.ok = true;
     if (value !== undefined) {

@@ -4,25 +4,18 @@ import {
   Conflict,
   NotFound,
   Operation,
-  Read,
   type RequestFields,
   Rule,
   RuleViolation,
   type Work,
 } from '../../../apps/server/src/plugin-api';
-import {
-  ClickDetailView,
-  ClickListView,
-  ClickSavedView,
-  ClickView,
-  HeldView,
-  NextClickView,
-} from './click-views';
-import { clickDone, pageUrlOf, siteOfJob } from './job';
+import { ClickSavedView, ClickView, HeldView, NextClickView } from './click-views';
+import { clickDone, pageUrlOf, planContinues, siteOfJob } from './job';
 import { OriginRule } from './origin-rule';
-import { clicks, shots, sites } from './schema';
-import { addShot, confirmOf, decodeImage, imageOf, shotsOf } from './shots';
-import { CLICK_STATUS, type ClickRow, type ClickStatus } from './tables';
+import { clicks } from './schema';
+import { addShot, confirmOf, decodeImage, imageOf } from './shots';
+import { type ClickRow, type ClickStatus } from './tables';
+import { filesOf, type UploadFile, uploadFilesOf } from './uploads';
 
 // 결재된 클릭 (2차 3단계, 2026-11-14). AI는 마지막 버튼(제출 · 결제 · 게시) 앞에서 멈추고, 러너(AI 없음)가
 // 그 버튼을 역할 + 이름으로 다시 찾아 지문 · 화면과 함께 붙잡는다(browser_click_hold) → 러너가 결재를 올린다.
@@ -58,6 +51,8 @@ type HoldInput = {
   /** 사람이 넣을 칸의 이름 (개인정보 규칙 ①: 결제 수단 · 본인 인증 번호 · 주민번호) */
   humanFields: readonly string[];
   image: string;
+  /** 승인 뒤 올릴 파일 (2026-11-30): 있으면 누르지 않고 이 칸에 넣는다 (uploads.ts) */
+  files: UploadFile[] | null;
 };
 
 /** MCP browser_click_hold: 러너가 다시 찾은 마지막 버튼을 붙잡는다. 페이지는 사이트의 허용 출처 안이어야 한다 */
@@ -94,6 +89,7 @@ export class HoldClick extends Command<HoldInput> {
         checks: f.optionalTextList('checks', CHECKS_MAX, CHECK_LENGTH) ?? [],
         humanFields: f.optionalTextList('human_fields', CHECKS_MAX, 40) ?? [],
         image: imageOf(f, 'image', true) ?? '',
+        files: uploadFilesOf(f, raw),
       };
     });
   }
@@ -123,6 +119,7 @@ export class HoldClick extends Command<HoldInput> {
       note: input.note,
       checks: [...input.checks],
       human_fields: [...input.humanFields],
+      files: input.files,
     });
     const held = (await work.row(clicks, { task_id: input.taskId, status: 'held' })) as ClickRow;
     await addShot(
@@ -263,13 +260,16 @@ export class SaveClick extends Command<SaveInput> {
         },
         row.id,
       );
-    if (row.approval_id)
+    // 파일을 넣었으면 같은 작업이 이어서 돈다 (다음 단계 · 마지막 버튼은 따로 승인). 넣지 못했으면 실패로
+    if (row.approval_id && filesOf(row) !== null && !changed)
+      planContinues(work, space, row.approval_id);
+    else if (row.approval_id)
       clickDone(
         work,
         space,
         row.approval_id,
         changed
-          ? `페이지가 바뀌어 누르지 않았어요 (${reason}). 콘솔 화면에서 직접 눌러 주세요`
+          ? `페이지가 바뀌어 ${filesOf(row) ? '파일을 넣지' : '누르지'} 않았어요 (${reason}). 콘솔 화면에서 직접 해 주세요`
           : null,
       );
     const saved = (await work.row(clicks, { id: row.id })) as ClickRow;
