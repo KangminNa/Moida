@@ -45,6 +45,7 @@ import { PackageService } from './plugin/package.service';
 import { PluginController } from './plugin/plugin.api';
 import { PluginQuery } from './plugin/plugin.query';
 import { PluginService } from './plugin/plugin.service';
+import { PluginApprovals } from './plugin/plugin-approvals';
 import { PluginChats } from './plugin/plugin-chats';
 import { PluginRegistry } from './plugin/plugin-registry';
 import { SecurityEventController } from './security/security-event.api';
@@ -67,6 +68,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     PackageService,
     Leases,
     PluginChats,
+    PluginApprovals,
     Database,
     BlobStore,
     BlobSweepJob,
@@ -141,6 +143,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     PackageService,
     Leases,
     PluginChats,
+    PluginApprovals,
     ArchiveQuery,
     ArchiveRestoreService,
     LibraryQuery,

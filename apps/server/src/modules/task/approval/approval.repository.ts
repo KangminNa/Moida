@@ -25,6 +25,14 @@ export class ApprovalRepository extends TableRepository<ApprovalRow, Approval> {
     );
   }
 
+  /** 공간에서 그 대상을 가리키는 기다리는 결재를 모두 잠근다 (기능 패키지가 대상을 닫을 때 거두기, 2026-11-30) */
+  lockPendingOn(spaceId: string, targetKind: string, targetId: string): Promise<Approval[]> {
+    return this.find(
+      { space_id: spaceId, target_kind: targetKind, target_id: targetId, status: Approval.PENDING },
+      { lock: true, order: ['id'] },
+    );
+  }
+
   /** 작업이 기다리는 결재를 잠근다 (작업 하나에 하나뿐이다) */
   async lockPending(taskId: string): Promise<Approval | null> {
     return this.findOne({ task_id: taskId, status: Approval.PENDING }, { lock: true });

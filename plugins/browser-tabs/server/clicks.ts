@@ -10,7 +10,7 @@ import {
   type Work,
 } from '../../../apps/server/src/plugin-api';
 import { ClickSavedView, ClickView, HeldView, NextClickView } from './click-views';
-import { clickDone, pageUrlOf, planContinues, siteOfJob } from './job';
+import { CLICK_TARGET, clickDone, pageUrlOf, planContinues, siteOfJob } from './job';
 import { OriginRule } from './origin-rule';
 import { clicks } from './schema';
 import { addShot, confirmOf, decodeImage, imageOf } from './shots';
@@ -102,7 +102,8 @@ export class HoldClick extends Command<HoldInput> {
     const image = decodeImage(input.image);
     // 결재를 올리지 못하고 끝난 앞 실행의 클릭이 남아 있으면 닫는다 (작업 하나에 열린 클릭은 하나)
     for (const old of await work.rows(clicks, { task_id: input.taskId, status: 'held' }))
-      await close(work, old, 'dropped', '다시 붙잡았어요');
+      if (await close(work, old, 'dropped', '다시 붙잡았어요'))
+        await work.withdrawApprovals(space, CLICK_TARGET, old.id);
     await work.insertRows(clicks, {
       space_id: space,
       task_id: input.taskId,

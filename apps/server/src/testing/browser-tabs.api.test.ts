@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
-import { Database, OutboxWorker } from '../modules/platform';
+import { Database, DomainEvent, Outbox, OutboxWorker } from '../modules/platform';
 import { ApiClient, TestUser } from './api-client';
 
 // 기능 패키지 browser-tabs의 브라우저 에이전트 (2차 3단계 서버 브라우저 목표, 2026-11-14).
@@ -624,6 +624,64 @@ describe('브라우저 에이전트: 결재된 클릭', () => {
     await drain();
     assert.equal((await clickOf(clickId)).status, 'dropped');
     assert.deepEqual((await tool(runner, 'browser_click_next')).body, { click: null });
+  });
+});
+
+describe('닫힌 클릭의 승인 카드 거두기 (2026-11-30)', () => {
+  /** 코어가 결재를 닫지 않고 작업만 끝난 경우 (옛 데이터 · 다른 길로 끝난 일): 작업을 실패로 적고 바뀜 이벤트를 남긴다 */
+  const endQuietly = async (taskId: string) => {
+    const db = api.service(Database);
+    await db.transaction(async (tx) => {
+      const [row] = await tx<{ space_id: string; title: string }[]>`
+        UPDATE task.tasks
+           SET status = 'failed', wait_reason = NULL, wait_until = NULL, lease_until = NULL, leased_by = NULL,
+               finished_at = now(), version = version + 1
+         WHERE id = ${taskId} RETURNING space_id, title`;
+      if (!row) throw new Error('작업이 없어요');
+      await new Outbox(tx).publish([
+        new DomainEvent('task.task.changed', 1, row.space_id, {
+          taskId,
+          status: 'failed',
+          title: row.title,
+          error: '시험: 끝남',
+        }),
+      ]);
+    });
+    await drain();
+  };
+
+  test('작업이 끝나 붙잡은 클릭을 닫으면 그 클릭의 기다리는 결재도 거둔다 (두 번 와도 같다)', async () => {
+    const site = await newSite();
+    const { taskId, run } = await siteJob(site);
+    const { clickId, approval } = await heldClick(taskId, run);
+    assert.equal(approval.status, 'pending');
+    await endQuietly(taskId);
+    assert.equal((await clickOf(clickId)).status, 'dropped');
+    const after = ok(await api.get(`/api/approvals/${approval.id}`, owner));
+    assert.equal(after.status, 'cancelled', '남은 카드가 없다');
+    // 같은 이벤트가 다시 와도 결과가 같다
+    await endQuietly(taskId);
+    assert.equal(ok(await api.get(`/api/approvals/${approval.id}`, owner)).status, 'cancelled');
+  });
+
+  test('승인된 클릭은 작업이 끝나 닫혀도 결재를 건드리지 않는다. 방문자 · write 기기는 결재를 읽지 못한다', async () => {
+    const site = await newSite();
+    const { taskId, run } = await siteJob(site);
+    const { clickId, approval } = await heldClick(taskId, run);
+    await decide(approval, 'approve');
+    await endQuietly(taskId);
+    assert.equal((await clickOf(clickId)).status, 'dropped');
+    assert.equal(ok(await api.get(`/api/approvals/${approval.id}`, owner)).status, 'approved');
+    for (const headers of [{}, writer]) {
+      const res = await api.request(
+        'GET',
+        `/api/approvals/${approval.id}`,
+        TestUser.visitor,
+        undefined,
+        headers,
+      );
+      assert.equal(res.status, 403, res.text);
+    }
   });
 });
 

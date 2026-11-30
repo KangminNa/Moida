@@ -174,12 +174,16 @@ export class TaskSettled extends Command<SettledInput> {
       task_id: input.taskId,
       status: ['held', 'approved'],
     });
-    for (const row of open)
-      await work.updateRows(
+    for (const row of open) {
+      const closed = await work.updateRows(
         clicks,
         { status: 'dropped', reason: '작업이 끝났어요', version: row.version + 1 },
         { id: row.id, version: row.version },
       );
+      // 붙잡은 채 닫은 클릭의 기다리는 결재도 거둔다 (플러그인 API 0.21): 남은 카드를 승인해 "승인한 클릭이 아니에요"가 뜨지 않게
+      if (closed > 0 && row.status === 'held')
+        await work.withdrawApprovals(input.spaceId, CLICK_TARGET, row.id);
+    }
     return new ConfirmedView(open.length > 0 || built || planned);
   }
 }

@@ -6,6 +6,7 @@ import {
   Leases,
   LibraryQuery,
   LibraryTrashService,
+  PluginApprovals,
   PluginChats,
   SecretRotation,
 } from '../platform';
@@ -21,6 +22,7 @@ import { ApprovalController } from './approval/approval.api';
 import { ApprovalQuery } from './approval/approval.query';
 import { ApprovalService } from './approval/approval.service';
 import { ApprovalResultHandler } from './approval/approval-result.handler';
+import { ApprovalWithdraw } from './approval/approval-withdraw';
 import { DecisionLapseJob } from './approval/decision-lapse.job';
 import { AppCodeCardHandler } from './chat/app-code-card.handler';
 import { ChatController } from './chat/chat.api';
@@ -234,6 +236,7 @@ export class TaskModule implements OnModuleInit {
     private readonly outputs: OutputQuery,
     private readonly leaseChecks: Leases,
     private readonly pluginChats: PluginChats,
+    private readonly pluginApprovals: PluginApprovals,
     private readonly tasks: TaskQuery,
     private readonly chatResults: ChatResultHandler,
     private readonly chatInspections: ChatInspectHandler,
@@ -296,6 +299,10 @@ export class TaskModule implements OnModuleInit {
     // 기능 패키지의 대화 입구 (플러그인 API 0.10, 텔레그램): 패키지의 트랜잭션에서 관리자의 대화에 말을 넣는다
     this.pluginChats.register((sql, spaceId, chatId, requestId, text) =>
       new ChatTalk(sql).fromPlugin(spaceId, chatId, requestId, text, new Date()),
+    );
+    // 닫힌 대상의 결재 거두기 (플러그인 API 0.21): 패키지가 스스로 닫은 대상(붙잡은 클릭 등)의 기다리는 결재를 취소만 한다
+    this.pluginApprovals.register((sql, spaceId, targetKind, targetId) =>
+      new ApprovalWithdraw(sql).target(spaceId, targetKind, targetId),
     );
     // 결과물이 가리키는 파일: 쓰는 동안 platform이 지우지 않게
     this.blobs.registerUse(['task.outputs.blob_hash'], (actor, hashes) =>
