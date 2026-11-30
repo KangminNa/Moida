@@ -66,12 +66,25 @@ export class BrowserUploads {
           );
           if (hit?.found.node === undefined) return changed('파일 칸이 달라요', await snap(), url);
           const { found, scope } = hit;
-          if (ButtonFinder.fileInput(found))
-            await scope.session.send('DOM.setFileInputFiles', {
-              files: [...paths],
-              backendNodeId: found.node,
+          const first = found.node;
+          if (ButtonFinder.fileInput(found) && first !== undefined) {
+            // 찾은 뒤 페이지가 칸을 다시 그리면 그 노드가 사라진다 ("Could not find node with given id"):
+            // 한 번만 다시 찾아(같은 지문일 때만) 넣는다
+            const put = (node: number) =>
+              scope.session.send('DOM.setFileInputFiles', {
+                files: [...paths],
+                backendNodeId: node,
+              });
+            await put(first).catch(async () => {
+              const again = (await ButtonFinder.candidates(scopes, held.button)).find(
+                (h) =>
+                  h.scope === scope &&
+                  BrowserPages.fingerprint(url, held.button, h.found, h.scope) === held.fingerprint,
+              );
+              if (again?.found.node === undefined) throw new Error('파일 칸이 사라졌어요');
+              await put(again.found.node);
             });
-          else {
+          } else {
             const problem = ButtonFinder.unusable(found);
             if (problem) return changed(problem, await snap(), url);
             const chose = await BrowserUploads.choose(
