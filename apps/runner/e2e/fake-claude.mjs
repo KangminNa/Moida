@@ -515,6 +515,19 @@ async function browse() {
       note: '글쓰기 화면이 비었어요',
     });
   }
+  // [fake:origins-nav] (2026-11-30): 같은 회사의 다른 하위 도메인(map.)으로 가다 이동 자체가 막히면 그 주소로 멈춘다
+  const map = page.replace('://blog.', '://map.');
+  if (has('origins-nav') && map !== page && !allowed.includes(new URL(map).origin)) {
+    await new Promise((done) => setTimeout(done, 800)); // 러너의 요청 기록이 이 탭에 붙을 때까지
+    await evaluate(tab.webSocketDebuggerUrl, `(() => { location.href = '${map}'; return 1; })()`);
+    await new Promise((done) => setTimeout(done, 1_000));
+    return stop({
+      stop: 'origins',
+      page_url: map,
+      origins: [new URL(map).origin],
+      note: '지도 화면으로 가지 못했어요',
+    });
+  }
   if (String(title).includes('로그인'))
     return stop({ stop: 'login', page_url: page, ...(has('login-form') ? { form } : {}) });
   await evaluate(tab.webSocketDebuggerUrl, "document.querySelector('#title').value = '시험 글'");

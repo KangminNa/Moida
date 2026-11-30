@@ -129,6 +129,11 @@ describe('바깥 가로채기 (실제 Chromium)', { skip: TestChromium.skip }, (
       });
       assert.equal(tried.result?.result?.value, 'blocked');
       assert.equal(hits, 0);
+      // 탭 이동 자체도 막고 막은 출처로 센다 (2026-11-30, 막힌 출처 승인 요청에 쓴다)
+      await ask(3, 'Page.navigate', { url: `${away}/page` });
+      for (let i = 0; i < 40 && !gate.blocked().has(away); i++) await pause(50);
+      assert.equal(hits, 0, '막힌 이동은 사이트에 닿지 않는다');
+      assert.ok(gate.blocked().has(away), JSON.stringify([...gate.blocked()]));
       socket.close();
     } finally {
       await gate.close();

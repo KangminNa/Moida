@@ -15,6 +15,8 @@ import { WsPeer } from './ws-peer';
 // 둘러보기(--isolated)는 관문을 쓰지 않는다 (빈 컨텍스트라 로그인된 탭을 보지 않는다).
 export class CdpGate {
   private readonly peers = new Set<{ close(): void }>();
+  /** 연결마다 건 바깥 가로채기 (막은 출처를 모은다) */
+  private readonly guards: FetchGuard[] = [];
   private closed = false;
 
   private constructor(
@@ -66,6 +68,14 @@ export class CdpGate {
   /** Playwright에 줄 CDP 주소 (--cdp-endpoint) */
   get url(): string {
     return `http://127.0.0.1:${(this.server.address() as AddressInfo).port}`;
+  }
+
+  /** 이 관문의 가로채기가 막은 출처와 횟수 (탭 이동 · 새 탭 · 그림 · 스크립트 모두, 막힌 출처 승인 요청에 쓴다) */
+  blocked(): ReadonlyMap<string, number> {
+    const all = new Map<string, number>();
+    for (const g of this.guards)
+      for (const [origin, n] of g.blocked) all.set(origin, (all.get(origin) ?? 0) + n);
+    return all;
   }
 
   /** 지금 허락한 탭 (시험 · 끝날 때 정리용) */
@@ -144,6 +154,7 @@ export class CdpGate {
     const peer = WsPeer.accept(req, socket);
     if (!peer) return;
     const guard = this.origins === null ? null : new FetchGuard(this.origins);
+    if (guard) this.guards.push(guard);
     if (page) void this.pipe(peer, new PageFilter(guard), () => this.pageSocket(page));
     else void this.pipe(peer, new CdpFilter(this.scope, guard), () => this.host.socketUrl());
   }
