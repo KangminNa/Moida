@@ -1,8 +1,17 @@
-import type { AppMailSettings, Audience } from './app-mail';
-import type { SendRow } from './tables';
+import type { AppMailRow, SendRow } from './tables';
 import type { SendView } from './views';
 
-// 앱 소식 메일이 내보내는 모양 (2026-12-01). 앱 함수 · 일꾼에게는 snake_case, 콘솔에는 camelCase. 주소는 어디에도 싣지 않는다
+// 앱 소식 메일이 내보내는 모양 (2026-12-01). 앱 함수 · 일꾼에게는 snake_case, 콘솔에는 camelCase. 주소는 어디에도 싣지 않는다.
+// 웹이 타입으로 가져오므로 표 인터페이스 · views 말고는 가져오지 않는다
+
+/** 앱 하나의 메일 설정 (줄이 없으면 기본값) */
+export type AppMailSettings = Pick<
+  AppMailRow,
+  'daily_max' | 'quiet_from' | 'quiet_to' | 'time_zone' | 'sender_name' | 'post_notices'
+>;
+
+/** 앱의 받는 사람 수: 방문자 구독 · 회원 · 주소로 하나만 센 합계 */
+export type Audience = { subscribers: number; members: number; total: number };
 
 /** 앱 소식 메일의 받는 사람 수 (앱 함수 · 일꾼) */
 export class AppAudienceView {

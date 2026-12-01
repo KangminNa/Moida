@@ -1,3 +1,4 @@
+import { AppNewsMail } from '../../../../_community/AppNewsMail';
 import { LeavePanel } from '../../../../_community/LeavePanel';
 import { MemberFrame } from '../../../../_community/MemberFrame';
 import {
@@ -40,6 +41,12 @@ export default async function MePage({ params }: Props) {
       <NewsMail key={`news:${account.version}`} csrf={place.csrf} account={account} />
       <NotifyMail
         key={`notify:${member.version}`}
+        csrf={place.csrf}
+        member={member}
+        email={account.email}
+      />
+      <AppNewsMail
+        key={`app-news:${member.version}`}
         csrf={place.csrf}
         member={member}
         email={account.email}

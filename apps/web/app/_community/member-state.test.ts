@@ -11,6 +11,7 @@ const member = {
   writableAt: '2026-11-19T03:03:00.000Z',
   blockedUntil: null,
   notifyMail: false,
+  appNewsMail: false,
   version: 1,
 } satisfies MemberSelf;
 

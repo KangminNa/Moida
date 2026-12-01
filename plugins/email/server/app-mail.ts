@@ -1,6 +1,7 @@
 import { RuleViolation, type Work } from '../../../apps/server/src/plugin-api';
 import { appMail, sends } from './schema';
-import type { AppMailRow, SendRow } from './tables';
+import type { AppMailSettings, Audience } from './app-views';
+import type { SendRow } from './tables';
 
 // 앱 소식 메일의 공용 규칙 (2026-12-01, docs/이메일.md "앱 소식 메일", 원칙 7 그대로: 보낼 때마다 사람이 정한다).
 //   받는 사람: 그 앱의 확인된 구독자(방문자 줄) + 그 앱 소식 받기를 켠 회원(member_id 줄). 같은 주소는 한 번만
@@ -14,13 +15,7 @@ export const APP_ACTION = 'email.app.send';
 /** 연결한 글이 공개되기를 기다리는 시간 */
 const WAIT_HOURS = 24;
 
-/** 앱 하나의 메일 설정 (줄이 없으면 기본값) */
-export type AppMailSettings = Pick<
-  AppMailRow,
-  'daily_max' | 'quiet_from' | 'quiet_to' | 'time_zone' | 'sender_name' | 'post_notices'
->;
-
-export const APP_MAIL_DEFAULT: AppMailSettings = {
+const APP_MAIL_DEFAULT: AppMailSettings = {
   daily_max: 1,
   quiet_from: null,
   quiet_to: null,
@@ -32,8 +27,6 @@ export const APP_MAIL_DEFAULT: AppMailSettings = {
 export async function appSettings(work: Work, appId: string): Promise<AppMailSettings> {
   return (await work.row(appMail, { app_id: appId })) ?? APP_MAIL_DEFAULT;
 }
-
-export type Audience = { subscribers: number; members: number; total: number };
 
 /** 그 앱의 받는 사람 수 (주소는 내보내지 않는다): 방문자 구독 · 회원 · 주소로 하나만 센 합계 */
 export async function audienceOf(work: Work, appId: string): Promise<Audience> {
