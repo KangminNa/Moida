@@ -194,6 +194,11 @@ before(async () => {
 });
 after(async () => {
   // 같은 테스트 DB를 쓰는 다음 파일이 보게 메일을 끄고 설정을 비운다 (email-notify.api.test와 같다)
+  // 남은 앱 소식이 다음 파일(email-notify.api.test)의 보내기 횟수에 섞이지 않게 대기열을 비운다
+  await db()`
+    DELETE FROM email.deliveries WHERE send_id IN (
+      SELECT id FROM email.sends WHERE app_id = ${site.appId})`;
+  await db()`UPDATE email.sends SET status = 'cancelled' WHERE app_id = ${site.appId} AND status <> 'done'`;
   await api.request('POST', '/api/plugins/email/disable', owner);
   await db()`DELETE FROM platform.plugin_settings WHERE plugin = 'email'`;
   await api.close();
