@@ -1,4 +1,4 @@
-import type { AgentRow, PlanUsageRow } from '../task.tables';
+import type { AgentRow, AiPriceRow, PlanUsageRow } from '../task.tables';
 
 // 사용량의 읽기 모양. 웹이 `import type`으로 가져온다 (객체설계 6장).
 // 표의 칸 중 무엇을 내보내는지는 여기 한 곳에만 적는다.
@@ -97,17 +97,128 @@ export class PlanWindowView {
   }
 }
 
+/** 묶음의 비용 합 (RunCost.total): API 키(실제 비용 추정) · 구독(참고) · 비용을 모르는 실행 수. 돈은 USD micros */
+export interface CostTotal {
+  runs: number;
+  apiKeyMicros: number;
+  subscriptionMicros: number;
+  unpricedRuns: number;
+}
+
+/** 비용 합 하나의 화면 모양 (USD). 구독 비용은 정액 구독의 "API였다면" 참고값이다 */
+export function costJson(total: Readonly<CostTotal>) {
+  return {
+    runs: total.runs,
+    apiKeyUsd: total.apiKeyMicros / 1_000_000,
+    subscriptionUsd: total.subscriptionMicros / 1_000_000,
+    unpricedRuns: total.unpricedRuns,
+  };
+}
+
+/** 엔진 · 로그인 방식 하나의 비용 */
+export class EngineCostView {
+  constructor(
+    private readonly tool: string,
+    private readonly method: string,
+    private readonly total: Readonly<CostTotal>,
+  ) {}
+
+  toJSON() {
+    return { tool: this.tool, method: this.method, ...costJson(this.total) };
+  }
+}
+
+/** 에이전트 하나의 비용 (에이전트 없는 일은 agentId · name이 null) */
+export class AgentCostView {
+  constructor(
+    private readonly agentId: string | null,
+    private readonly name: string | null,
+    private readonly total: Readonly<CostTotal>,
+  ) {}
+
+  toJSON() {
+    return { agentId: this.agentId, name: this.name, ...costJson(this.total) };
+  }
+}
+
+/** 이번 달의 비용 (2026-12-01): 합계 · 엔진과 방식별 · 에이전트별, 가격을 넣은 줄 수 */
+export class CostView {
+  constructor(
+    private readonly since: Date,
+    private readonly total: Readonly<CostTotal>,
+    private readonly byEngine: readonly EngineCostView[],
+    private readonly byAgent: readonly AgentCostView[],
+    private readonly priced: number,
+  ) {}
+
+  toJSON() {
+    return {
+      since: this.since.toISOString(),
+      ...costJson(this.total),
+      byEngine: this.byEngine.map((l) => l.toJSON()),
+      byAgent: this.byAgent.map((l) => l.toJSON()),
+      /** 가격표에 넣은 줄 수 (0이면 화면이 가격을 넣으라고 알린다) */
+      prices: this.priced,
+    };
+  }
+}
+
+/** GET /api/usage/chats/:id (2026-12-01): 대화의 일이 쓴 비용, 합계와 회차마다 */
+export class ChatCostView {
+  constructor(
+    private readonly total: Readonly<CostTotal>,
+    private readonly turns: readonly (readonly [number, Readonly<CostTotal>])[],
+  ) {}
+
+  toJSON() {
+    return {
+      ...costJson(this.total),
+      turns: this.turns.map(([turn, total]) => ({ turn, ...costJson(total) })),
+    };
+  }
+}
+
+/** 가격표 한 줄: 토큰 100만 개의 USD */
+export class AiPriceView {
+  constructor(private readonly row: Readonly<AiPriceRow>) {}
+
+  toJSON() {
+    const r = this.row;
+    return {
+      tool: r.tool,
+      model: r.model,
+      input: r.input_micros / 1_000_000,
+      output: r.output_micros / 1_000_000,
+      cacheRead: r.cache_read_micros / 1_000_000,
+      cacheWrite: r.cache_write_micros / 1_000_000,
+      version: r.version,
+    };
+  }
+}
+
+/** GET /api/ai/prices */
+export class AiPriceListView {
+  constructor(private readonly rows: readonly AiPriceRow[]) {}
+
+  toJSON() {
+    return { prices: this.rows.map((r) => new AiPriceView(r).toJSON()) };
+  }
+}
+
 /** 홈의 사용량 */
 export class UsageView {
   constructor(
     private readonly agents: readonly AgentUsageView[],
     private readonly plan: readonly PlanWindowView[],
+    /** 이번 달 비용 (2026-12-01) */
+    private readonly cost: CostView | null = null,
   ) {}
 
   toJSON() {
     return {
       agents: this.agents.map((a) => a.toJSON()),
       plan: this.plan.map((p) => p.toJSON()),
+      cost: this.cost?.toJSON() ?? null,
     };
   }
 }

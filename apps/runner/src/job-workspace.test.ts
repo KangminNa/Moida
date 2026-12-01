@@ -218,6 +218,15 @@ describe('AI CLI 부르기', () => {
     assert.equal(env.ANTHROPIC_API_KEY, undefined);
     await workspace.remove();
   });
+
+  test('API 키 로그인(2026-12-01)은 ANTHROPIC_API_KEY로만 넘기고 setup-token 칸은 비운다. 사용자 환경의 키는 넘기지 않는다', async () => {
+    const keyed = new ClaudeCli('claude', 'sk-ant-api03-key', '', '', null, true);
+    const workspace = await open();
+    const env = keyed.env(workspace, { PATH: '/bin', ANTHROPIC_API_KEY: 'user-key' });
+    assert.equal(env.ANTHROPIC_API_KEY, 'sk-ant-api03-key');
+    assert.equal(env.CLAUDE_CODE_OAUTH_TOKEN, undefined);
+    await workspace.remove();
+  });
 });
 
 describe('지시문', () => {

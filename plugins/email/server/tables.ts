@@ -140,6 +140,9 @@ export interface SubscriberRow {
   gets_news: boolean;
   asked: readonly SubscriberAsked[];
   ask_sent_at: Date | null;
+  move_to: string | null;
+  move_token: string | null;
+  move_sent_at: Date | null;
 }
 export type SubscriberNew = Partial<SubscriberRow> & Pick<SubscriberRow, 'id' | 'address' | 'status' | 'token'>;
 

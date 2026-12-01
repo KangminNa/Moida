@@ -1,5 +1,6 @@
 import { type Actor, Command, Operation, type Work } from '../../../apps/server/src/plugin-api';
 import { wakeWaiting } from './app-mail';
+import { moveMails } from './people-move';
 import { lockUsage, type MailLimits, note, spent } from './usage';
 import { DoneView, MailBatchView, MailItemView } from './views';
 
@@ -102,7 +103,11 @@ export class ClaimMail extends Command<Record<string, never>> {
     const asks = room > 0 ? await askMails(work, room) : [];
     items.push(...asks);
     room -= asks.length;
-    await note(work, 'confirm', byToken.size + asks.length, 0);
+    // 주소 바꾸기의 확인 메일 (2026-12-01 사람 탭): 새 주소에서 눌러야 바뀐다. 기한이 지난 요청은 여기서 지운다
+    const moves = await moveMails(work, room);
+    items.push(...moves);
+    room -= moves.length;
+    await note(work, 'confirm', byToken.size + asks.length + moves.length, 0);
     if (room <= 0) return new MailBatchView(items);
     const posts = await work.sql<
       {

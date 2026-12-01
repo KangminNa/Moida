@@ -30,7 +30,7 @@ export class AiToolView {
     private readonly tool: string,
     /** 넣은 로그인. 아직 넣지 않았으면 null */
     private readonly row: Readonly<
-      Pick<AiLoginRow, 'expires_at' | 'checked_at' | 'last_error'>
+      Pick<AiLoginRow, 'expires_at' | 'checked_at' | 'last_error' | 'method'>
     > | null,
     /** 토큰이 있고 만료 전인가 */
     private readonly connected: boolean,
@@ -43,6 +43,8 @@ export class AiToolView {
     return {
       tool: this.tool,
       connected: this.connected,
+      /** 로그인 방식: subscription(구독 로그인) · api_key. 넣지 않았으면 null */
+      method: r?.method ?? null,
       expiresAt: r?.expires_at?.toISOString() ?? null,
       /** 마지막 연결 확인. null이면 확인 전 */
       checkedAt: r?.checked_at?.toISOString() ?? null,
@@ -66,6 +68,8 @@ export class EngineView {
     private readonly flow: string,
     /** 관리자가 토큰을 직접 넣을 수 있는가 */
     private readonly token: boolean,
+    /** API 키로도 돌 수 있으면 키의 이름 · 앞부분 (2026-12-01) */
+    private readonly apiKey: { label: string; prefix: string } | null = null,
   ) {}
 
   toJSON() {
@@ -76,6 +80,7 @@ export class EngineView {
       models: this.models?.map(([value, label]) => ({ value, label })) ?? null,
       windows: [...this.windows],
       login: { flow: this.flow, token: this.token },
+      apiKey: this.apiKey,
     };
   }
 }
@@ -112,12 +117,14 @@ export class AiTokenView {
   constructor(
     readonly token: string,
     /** version: 로그인의 판. 바뀐 자격을 되돌려 쓸 때(ai_login_refresh) 함께 보낸다 */
-    private readonly row: Readonly<Pick<AiLoginRow, 'expires_at' | 'version'>>,
+    private readonly row: Readonly<Pick<AiLoginRow, 'expires_at' | 'version' | 'method'>>,
   ) {}
 
   toJSON() {
     return {
       token: this.token,
+      /** subscription · api_key (2026-12-01): 러너가 CLI에 넘기는 길이 다르다 */
+      method: this.row.method,
       expires_at: this.row.expires_at?.toISOString() ?? null,
       version: this.row.version,
     };

@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
-import { PLAN_USAGE_STATUS } from '../task.tables';
+import { PLAN_USAGE_STATUS, RUN_USAGE_METHOD } from '../task.tables';
 import { PlanUsage } from '../usage/plan-usage';
 import { JobService } from './job.service';
 import type { NextJobsView } from './job.view';
@@ -125,6 +125,19 @@ export class ReportProgressTool extends BaseTool {
           },
           required: ['window', 'percent', 'resets_at'],
         },
+      },
+      run_usage: {
+        type: 'object',
+        properties: {
+          method: { type: 'string', enum: RUN_USAGE_METHOD },
+          model: { type: 'string', maxLength: 120 },
+          input_tokens: { type: 'integer', minimum: 0 },
+          output_tokens: { type: 'integer', minimum: 0 },
+          cache_read_tokens: { type: 'integer', minimum: 0 },
+          cache_write_tokens: { type: 'integer', minimum: 0 },
+          cost_usd: { type: 'number', minimum: 0 },
+        },
+        required: ['method'],
       },
     },
     required: ['task_id', 'events'],

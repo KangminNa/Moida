@@ -13,6 +13,7 @@ import { RunnerRepository } from '../runner/runner.repository';
 import { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
 import { TaskSignin } from '../task/task-signin';
+import type { AiLoginMethod } from '../task.tables';
 import { AiLogin } from './ai-login';
 import type {
   AiLoginInput,
@@ -65,19 +66,35 @@ export class AiLoginService extends BaseService {
     return this.logins.token(actor, req);
   }
 
-  /** 토큰을 넣거나 바꾼다 (자격이 토큰 한 줄인 엔진만, 엔진 목록) */
+  /**
+   * 토큰을 넣거나 바꾼다 (자격이 토큰 한 줄인 엔진만, 엔진 목록). 웹 로그인이 없는 엔진(gemini)의 토큰은 API 키다
+   */
   async saveToken(actor: Actor, req: AiTokenInput): Promise<AiLogin> {
     actor.assertOwner();
+    const login = Engines.of(req.tool).login;
+    if (!login.takesToken) throw new RuleViolation('직접 넣는 토큰을 받지 않는 도구예요');
+    return this.store(actor, req, login.signsIn ? AiLogin.SUBSCRIPTION : AiLogin.API_KEY);
+  }
+
+  /**
+   * API 키를 넣는다 (2026-12-01): 그 엔진의 구독 로그인을 이 키로 바꾼다. 다시 구독으로 돌아가려면 웹 로그인 · 토큰을 넣는다.
+   * 키는 서버 키로 잠그고 어느 화면에도 다시 보이지 않는다
+   */
+  async saveKey(actor: Actor, req: AiTokenInput): Promise<AiLogin> {
+    actor.assertOwner();
+    Engines.of(req.tool).requireApiKey().assert(req.token);
+    return this.store(actor, req, AiLogin.API_KEY);
+  }
+
+  private async store(actor: Actor, req: AiTokenInput, method: AiLoginMethod): Promise<AiLogin> {
     const spaceId = actor.requireSpace();
-    if (!Engines.of(req.tool).login.takesToken)
-      throw new RuleViolation('직접 넣는 토큰을 받지 않는 도구예요');
     const sealed = this.box.seal(req.token);
     const now = new Date();
     return this.transaction(async (tx) => {
       const logins = new AiLoginRepository(tx);
       const found = await logins.lockTool(spaceId, req.tool);
-      found?.replace(sealed, now);
-      const login = found ?? AiLogin.open(spaceId, req.tool, sealed, now);
+      found?.replace(sealed, now, method);
+      const login = found ?? AiLogin.open(spaceId, req.tool, sealed, now, method);
       await logins.save(login);
       return login;
     });

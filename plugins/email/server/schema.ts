@@ -119,6 +119,9 @@ export const subscribers = emailSchema.table('subscribers', {
   gets_news: boolean('gets_news').notNull(),
   asked: text('asked').array().$type<SubscriberAsked[]>().notNull(),
   ask_sent_at: timestamp('ask_sent_at', { withTimezone: true }),
+  move_to: text('move_to'),
+  move_token: text('move_token'),
+  move_sent_at: timestamp('move_sent_at', { withTimezone: true }),
 });
 
 /** email.usage */

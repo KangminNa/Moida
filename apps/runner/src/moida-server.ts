@@ -1,3 +1,4 @@
+import { AiLogin } from './ai-login';
 import { AppCodeBase } from './app-code-base';
 import { ApprovedClick, BrowseJob } from './browse-job';
 import type { HeldButton, PressResult } from './browser-page';
@@ -72,9 +73,14 @@ export class MoidaServer {
   async aiLogin(
     tool: string,
     stop?: AbortSignal,
-  ): Promise<{ token: string; version: number | null }> {
+  ): Promise<{ token: string; version: number | null; method: string }> {
     const body = await this.mcp.call('ai_login', { tool }, 0, stop);
-    return { token: body.text('token'), version: body.optionalNumber('version') };
+    // method (2026-12-01): subscription · api_key. 옛 서버는 보내지 않는다 (구독 로그인)
+    return {
+      token: body.text('token'),
+      version: body.optionalNumber('version'),
+      method: body.optionalText('method') ?? AiLogin.SUBSCRIPTION,
+    };
   }
 
   /**
@@ -122,6 +128,7 @@ export class MoidaServer {
       ...(batch.session === null
         ? {}
         : { cli_session: batch.session.id, resumed: batch.session.resumed }),
+      ...(batch.runUsage === null ? {} : { run_usage: batch.runUsage }),
     });
     return ProgressState.from(body);
   }

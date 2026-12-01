@@ -9,6 +9,7 @@ import { when } from '../../_task/labels';
 import { TASK_TOPICS, useAiTools, useEngines } from '../../_task/live';
 import type { AiTest, AiTool, Task } from '../../_task/types';
 import { SigninBox } from './AiSignin';
+import { ApiKeyForm } from './ApiKeyForm';
 
 const DAY_MS = 86_400_000;
 /** 만료가 이만큼 남으면 알린다 */
@@ -17,7 +18,7 @@ const WARN_DAYS = 30;
 const SIGNIN_REREAD_MS = 2_000;
 
 function stateOf(tool: AiTool): string {
-  if (tool.connected) return '연결됨';
+  if (tool.connected) return tool.method === 'api_key' ? '연결됨 · API 키' : '연결됨';
   return tool.expiresAt ? '만료됨' : '로그인 전';
 }
 
@@ -65,11 +66,13 @@ export function AiPanel() {
 function ToolCard({ tool, reload }: { tool: AiTool; reload: () => Promise<void> }) {
   const engine = useEngines().find((e) => e.name === tool.tool);
   const name = engine?.label ?? tool.tool;
-  // 토큰 한 줄로 로그인하는 엔진(login.token)은 만료가 있고 토큰을 직접 넣을 수 있다
+  // 토큰 한 줄로 로그인하는 엔진(login.token)은 만료가 있고 토큰을 직접 넣을 수 있다.
+  // API 키로 쓰는 엔진(2026-12-01, engine.apiKey)도 연결 확인을 보인다
+  const keyed = tool.method === 'api_key';
   return (
     <section className="panel" aria-label={name}>
       <h2>{name}</h2>
-      {engine?.login.token ? (
+      {engine?.login.token || keyed ? (
         <TokenState tool={tool} />
       ) : (
         <dl className="kv">
@@ -91,6 +94,14 @@ function ToolCard({ tool, reload }: { tool: AiTool; reload: () => Promise<void> 
         </details>
       ) : (
         <p className="note">에이전트의 AI 도구를 {name}로 고르면 이 로그인으로 일해요</p>
+      )}
+      {engine?.apiKey && engine.login.flow !== 'token' && (
+        <ApiKeyForm
+          tool={tool}
+          label={engine.apiKey.label}
+          prefix={engine.apiKey.prefix}
+          reload={reload}
+        />
       )}
     </section>
   );

@@ -4,6 +4,7 @@ import { Json } from './json';
 import { LoopWatch } from './loop-watch';
 import { type PlanWindow, RunEvent } from './progress';
 import { RunTranscript } from './run-transcript';
+import { RunUsage, UsageMeter } from './run-usage';
 
 // codex exec --json의 줄을 실행 기록으로 바꾼다. 한 줄 = 사건 하나 (Codex 0.164.0으로 확인한 모양).
 //   item.started  mcp_tool_call     →  read · write. 허락하지 않은 서버면 격리가 깨진 것
@@ -217,9 +218,19 @@ export class CodexStream implements AiStream {
     return [];
   }
 
+  /** 쪼갠 사용량 (2026-12-01). Codex는 비용을 알리지 않는다: 서버가 가격표로 계산한다 */
+  private readonly meter = new UsageMeter();
+
+  get usage(): RunUsage {
+    this.meter.model = this.model;
+    return this.meter.usage;
+  }
+
   private turnCompleted(usage: Json): readonly RunEvent[] {
     const input = usage.number('input_tokens');
     const cached = Math.min(usage.number('cached_input_tokens'), input);
+    const output = usage.number('output_tokens');
+    this.meter.add(new RunUsage(input - cached, output, cached, 0, null, null));
     const tokens = Math.max(0, Math.trunc(input - cached + usage.number('output_tokens')));
     this.resultText = this.lastText;
     return [new RunEvent(RunEvent.RESULT, this.resultText, tokens)];

@@ -28,11 +28,14 @@ const aiTest = job('ai_test', {
 class FakeServer {
   readonly asked: string[] = [];
 
-  constructor(private readonly answer: () => string) {}
+  constructor(
+    private readonly answer: () => string,
+    private readonly method = 'subscription',
+  ) {}
 
-  async aiLogin(tool: string): Promise<{ token: string; version: number | null }> {
+  async aiLogin(tool: string): Promise<{ token: string; version: number | null; method: string }> {
     this.asked.push(tool);
-    return { token: this.answer(), version: 3 };
+    return { token: this.answer(), version: 3, method: this.method };
   }
 }
 
@@ -142,5 +145,21 @@ describe('토큰 지우기', () => {
 
   test('없거나 빈 값은 글을 망가뜨리지 않는다', () => {
     assert.equal(new Redactor(['', null]).with(null).with('').clean('그대로'), '그대로');
+  });
+});
+
+describe('로그인 방식 (2026-12-01 API 키)', () => {
+  test('서버의 API 키 로그인은 방식과 함께 오고, 러너의 환경 변수 로그인은 엔진이 정한 방식이다', async () => {
+    const keyed = await new AiLogins(new FakeServer(() => 'sk-ant-api03-x', 'api_key'), {}).forJob(
+      job('general'),
+    );
+    assert.deepEqual(
+      [keyed.token, keyed.method, keyed.usesApiKey],
+      ['sk-ant-api03-x', 'api_key', true],
+    );
+    const own = await new AiLogins(new FakeServer(() => 'server'), OWN, () => 'api_key').forJob(
+      job('general'),
+    );
+    assert.deepEqual([own.token, own.method], ['env-token', 'api_key']);
   });
 });

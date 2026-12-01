@@ -32,7 +32,10 @@ import { NoticeSentHandler } from './notice-sent.handler';
 import { Notify, NotifyOff, NotifySwitch, SyncMemberNotify } from './notify';
 import { ClaimNotify, ReportNotify } from './notify-delivery';
 import { PeopleRead, PersonMails } from './people';
+import { MoveCancel, PeopleAdd, PeopleMove, PersonRemoveAll } from './people-add';
 import { PersonDrop, PersonSet } from './people-admin';
+import { PeopleAllRead } from './people-all';
+import { MemberNotifyOff, RowRemove, RowResend, RowSet, RowWithdraw } from './people-rows';
 import { PrefsRead, PrefsSave } from './prefs';
 import { CancelSend, Overview, PostPublished, RemoveSubscriber, StartSend } from './sends';
 import { SmtpGateway } from './smtp.gateway';
@@ -138,6 +141,17 @@ export default class EmailPlugin extends BasePlugin {
     moida.addOperation(new PersonDrop());
     moida.addOperation(new DirectCount());
     moida.addOperation(new DirectSend(mail?.site ?? null));
+    // 메일 알림 › 사람 탭 (2026-12-01, people-all.ts): 모든 앱 · 목록의 구독자 · 회원을 사람마다. 더하기 · 주소 바꾸기는 확인 메일
+    moida.addOperation(new PeopleAllRead());
+    moida.addOperation(new PeopleAdd());
+    moida.addOperation(new PeopleMove());
+    moida.addOperation(new MoveCancel());
+    moida.addOperation(new PersonRemoveAll());
+    moida.addOperation(new RowSet());
+    moida.addOperation(new RowRemove());
+    moida.addOperation(new RowResend());
+    moida.addOperation(new RowWithdraw());
+    moida.addOperation(new MemberNotifyOff());
     moida.addOperation(new PrefsRead());
     moida.addOperation(new PrefsSave());
     moida.addAction('test', new TestAction(smtp, mail, gate, NoticeMail.isForeign(site, origins)));

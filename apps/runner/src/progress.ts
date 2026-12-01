@@ -110,6 +110,8 @@ export class ProgressBatch {
     readonly model: string | null = null,
     /** AI CLI의 세션 id와 그 세션을 재개했는지 (CLI 세션 재개, 2026-11-17). 실행 기록에 한 번 남긴다 */
     readonly session: RunSession | null = null,
+    /** 이 실행에서 지금까지의 쪼갠 사용량 (report_progress의 run_usage, 2026-12-01). 바뀌지 않았으면 null */
+    readonly runUsage: object | null = null,
   ) {}
 
   static of(
@@ -117,9 +119,10 @@ export class ProgressBatch {
     planUsage: readonly PlanWindow[],
     model: string | null = null,
     session: RunSession | null = null,
+    runUsage: object | null = null,
   ): ProgressBatch {
     const requestId = events.length === 0 ? null : randomUUID();
-    return new ProgressBatch(requestId, events, planUsage, model, session);
+    return new ProgressBatch(requestId, events, planUsage, model, session, runUsage);
   }
 }
 

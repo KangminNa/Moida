@@ -19,6 +19,7 @@ import { Tick } from '../../_ui/Tick';
 import { STORE_HREF } from '../menu';
 import { ChatBriefForm } from './ChatBriefForm';
 import { useChatTasks } from './ChatBrowser';
+import { ChatCost } from './ChatCost';
 import { changeMessage, type Decision } from './ChatDecisions';
 import { ChatForm, type ChatMessageBody } from './ChatForm';
 import type { RefChoice } from './ChatRefs';
@@ -235,6 +236,7 @@ export function ChatThreadPanel({
               토큰 <Tick value={tokens(d.usage.tokens)} />
             </small>
           )}
+          <ChatCost chatId={d.chat.id} />
           {d.chat.deviceId && <span className="pill">기기에서</span>}
           {d.chat.appId && (
             <Link className="pill" href={`${STORE_HREF}/${d.chat.appId}`} title="이 대화의 앱">

@@ -10,6 +10,7 @@ import {
   type Work,
 } from '../../../apps/server/src/plugin-api';
 import { MailMessage } from './mail-message';
+import { confirmMove } from './people-move';
 import { deliveries, subscribers } from './schema';
 import { DoneView, SubscribedView, UnsubscribedView } from './views';
 
@@ -124,7 +125,12 @@ export class Confirm extends Command<TokenInput> {
 
   async run(work: Work, _actor: Actor, input: TokenInput): Promise<SubscribedView> {
     const rows = await work.rows(subscribers, { token: input.token });
-    if (rows.length === 0) throw new NotFound('확인할 구독이 없어요 (해지했거나 7일이 지났어요)');
+    if (rows.length === 0) {
+      // 관리자가 바꾼 새 주소의 확인 (2026-12-01 사람 탭, people-move.ts)
+      const moved = await confirmMove(work, input.token);
+      if (moved) return new SubscribedView(moved.length > 0 ? moved : ['소식 메일']);
+      throw new NotFound('확인할 구독이 없어요 (해지했거나 7일이 지났어요)');
+    }
     await work.updateRows(
       subscribers,
       { status: 'active', confirmed_at: new Date() },

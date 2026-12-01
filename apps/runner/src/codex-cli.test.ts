@@ -149,4 +149,20 @@ describe('Codex 설정', () => {
       'refresh-token-123456789',
     ]);
   });
+
+  test('API 키 로그인(2026-12-01): auth.json은 OPENAI_API_KEY 한 줄, 키는 지울 값이고 되돌려 쓰지 않는다', async () => {
+    const key = 'sk-proj-abcdefghijklmnopqrstuvwxyz';
+    const auth = CodexCli.apiKeyAuth(key);
+    assert.deepEqual(JSON.parse(auth), { OPENAI_API_KEY: key });
+    const cli = new CodexCli('codex', auth, 'http://127.0.0.1:4000/mcp', skills, null, true);
+    assert.deepEqual([...cli.secrets], [key]);
+    const workspace = await cli.open(job());
+    try {
+      assert.equal(await readFile(join(workspace.configDir, 'auth.json'), 'utf8'), auth);
+      await writeFile(join(workspace.configDir, 'auth.json'), '{"changed":true}');
+      assert.equal(await cli.changedCredential(workspace), null);
+    } finally {
+      await workspace.remove();
+    }
+  });
 });

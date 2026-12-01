@@ -9,6 +9,7 @@ import { BrowserSlot } from './browser-slot';
 import { BrowserTabs } from './browser-tabs';
 import { ClickRunner } from './click-runner';
 import { CodeStage } from './code-stage';
+import { EngineAdapters } from './engine-adapter';
 import { IntegrationExec } from './integration-exec';
 import { IntegrationRunner } from './integration-runner';
 import type { Job } from './job';
@@ -96,7 +97,7 @@ export class Runner {
     this.redactor = new Redactor([token, ...Object.values(config.ownLogins)]);
     this.log = new RunLog(this.redactor);
     this.server = new MoidaServer(new McpClient(config.mcpUrl, token));
-    this.logins = new AiLogins(this.server, config.ownLogins);
+    this.logins = new AiLogins(this.server, config.ownLogins, EngineAdapters.ownMethodOf);
     this.ability = RunnerAbility.detect(config);
     this.pages = config.browserUrl ? new BrowserPages(config.browserUrl) : null;
     this.host = config.browserUrl ? new BrowserHost(config.browserUrl) : null;

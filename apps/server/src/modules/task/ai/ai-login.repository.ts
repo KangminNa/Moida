@@ -45,6 +45,7 @@ export class AiLoginRepository extends TableRepository<AiLoginRow, AiLogin> {
       INSERT INTO task.ai_logins ${this.sql(login.unsaved as never)}
       ON CONFLICT (space_id, tool) DO UPDATE
       SET secret = EXCLUDED.secret, nonce = EXCLUDED.nonce, expires_at = EXCLUDED.expires_at,
+        method = EXCLUDED.method,
         checked_at = NULL, last_error = NULL, version = task.ai_logins.version + 1
       RETURNING *`;
     if (row) login.saved(row);

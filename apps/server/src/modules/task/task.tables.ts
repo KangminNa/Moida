@@ -57,6 +57,9 @@ export type AgentNew = Partial<AgentRow> & Pick<AgentRow, 'id' | 'space_id' | 'n
 /** task.ai_logins.tool (값 목록 CHECK) */
 export const AI_LOGIN_TOOL = ['claude', 'codex', 'gemini'] as const;
 export type AiLoginTool = (typeof AI_LOGIN_TOOL)[number];
+/** task.ai_logins.method (값 목록 CHECK) */
+export const AI_LOGIN_METHOD = ['subscription', 'api_key'] as const;
+export type AiLoginMethod = (typeof AI_LOGIN_METHOD)[number];
 /** task.ai_logins */
 export interface AiLoginRow {
   id: string;
@@ -69,8 +72,24 @@ export interface AiLoginRow {
   last_error: string | null;
   version: number;
   created_at: Date;
+  method: AiLoginMethod;
 }
 export type AiLoginNew = Partial<AiLoginRow> & Pick<AiLoginRow, 'id' | 'space_id' | 'tool' | 'secret' | 'nonce'>;
+
+/** task.ai_prices */
+export interface AiPriceRow {
+  id: string;
+  space_id: string;
+  tool: string;
+  model: string;
+  input_micros: number;
+  output_micros: number;
+  cache_read_micros: number;
+  cache_write_micros: number;
+  version: number;
+  created_at: Date;
+}
+export type AiPriceNew = Partial<AiPriceRow> & Pick<AiPriceRow, 'id' | 'space_id' | 'tool' | 'input_micros' | 'output_micros' | 'cache_read_micros' | 'cache_write_micros'>;
 
 /** task.api_calls.effect (값 목록 CHECK) */
 export const API_CALL_EFFECT = ['read', 'spend', 'write'] as const;
@@ -437,6 +456,28 @@ export interface RuleMarkRow {
   created_at: Date;
 }
 export type RuleMarkNew = Partial<RuleMarkRow> & Pick<RuleMarkRow, 'id' | 'space_id' | 'rule_id' | 'source' | 'mark'>;
+
+/** task.run_usage.method (값 목록 CHECK) */
+export const RUN_USAGE_METHOD = ['subscription', 'api_key'] as const;
+export type RunUsageMethod = (typeof RUN_USAGE_METHOD)[number];
+/** task.run_usage */
+export interface RunUsageRow {
+  run_id: string;
+  space_id: string;
+  task_id: string;
+  agent_id: string | null;
+  tool: string;
+  model: string | null;
+  method: RunUsageMethod;
+  input_tokens: number;
+  output_tokens: number;
+  cache_read_tokens: number;
+  cache_write_tokens: number;
+  cost_micros: number | null;
+  started_at: Date;
+  updated_at: Date;
+}
+export type RunUsageNew = Partial<RunUsageRow> & Pick<RunUsageRow, 'run_id' | 'space_id' | 'task_id' | 'tool' | 'method' | 'started_at' | 'updated_at'>;
 
 /** task.runners */
 export interface RunnerRow {
