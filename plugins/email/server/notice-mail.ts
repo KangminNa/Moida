@@ -173,6 +173,21 @@ export class NoticeMail {
   }
 
   /**
+   * 받는 사람 목록의 확인 메일 (2026-12-01): 관리자가 목록(예: 운영팀)에 이 주소를 넣었다. 확인해야 그 목록의 메일을 받는다.
+   * 링크는 방문자 구독과 같은 확인 화면. 확인하지 않으면 7일 뒤 지워진다
+   */
+  listConfirm(address: string, token: string, list: string): MailMessage {
+    return this.message(address, `[${list}] 메일 받기 확인`, this.template.named(list), {
+      title: '메일 받기 확인',
+      markdown: `${this.site}의 관리자가 이 주소를 "${list}" 받는 사람 목록에 넣었어요. 이 목록의 메일을 받으려면 아래 단추로 확인해 주세요.`,
+      buttons: [{ label: '받기 확인', url: `${this.site}/store?mail=confirm&token=${token}` }],
+      notes: [
+        '모르는 일이면 이 메일을 무시하세요. 확인하지 않으면 메일이 가지 않고 7일 뒤 지워져요.',
+      ],
+    });
+  }
+
+  /**
    * 새 글 소식: 글의 앞부분(요약) · 글 링크 · 해지 링크 (본문 · 원클릭 해지 머리글 RFC 8058).
    * 요약은 마크다운이 아니라 글자로 싣는다 (코어가 문법을 걷은 앞부분, 남은 기호가 서식으로 읽히지 않게)
    */

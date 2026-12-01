@@ -30,6 +30,17 @@ export interface DeliveryRow {
 }
 export type DeliveryNew = Partial<DeliveryRow> & Pick<DeliveryRow, 'send_id' | 'subscriber_id' | 'status'>;
 
+/** email.lists */
+export interface ListRow {
+  id: string;
+  space_id: string;
+  name: string;
+  daily_max: number;
+  created_at: Date;
+  updated_at: Date;
+}
+export type ListNew = Partial<ListRow> & Pick<ListRow, 'id' | 'space_id' | 'name'>;
+
 /** email.notify_apps */
 export interface NotifyAppRow {
   app_id: string;
@@ -71,7 +82,7 @@ export type NotifyNoteNew = Partial<NotifyNoteRow> & Pick<NotifyNoteRow, 'id' | 
 export const SEND_STATUS = ['draft', 'ready', 'waiting', 'sending', 'done', 'cancelled'] as const;
 export type SendStatus = (typeof SEND_STATUS)[number];
 /** email.sends.kind (값 목록 CHECK) */
-export const SEND_KIND = ['post', 'news', 'app'] as const;
+export const SEND_KIND = ['post', 'news', 'app', 'list'] as const;
 export type SendKind = (typeof SEND_KIND)[number];
 /** email.sends.source (값 목록 CHECK) */
 export const SEND_SOURCE = ['function', 'agent'] as const;
@@ -99,6 +110,7 @@ export interface SendRow {
   posts: readonly string[];
   send_after: Date | null;
   source: SendSource | null;
+  list_id: string | null;
 }
 export type SendNew = Partial<SendRow> & Pick<SendRow, 'id' | 'space_id' | 'title' | 'status'>;
 
@@ -119,11 +131,13 @@ export interface SubscriberRow {
   space_id: string | null;
   account_id: string | null;
   member_id: string | null;
+  list_id: string | null;
+  person_name: string | null;
 }
 export type SubscriberNew = Partial<SubscriberRow> & Pick<SubscriberRow, 'id' | 'address' | 'status' | 'token'>;
 
 /** email.usage.kind (값 목록 CHECK) */
-export const USAGE_KIND = ['code', 'notice', 'answer', 'test', 'confirm', 'post', 'news', 'notify', 'app'] as const;
+export const USAGE_KIND = ['code', 'notice', 'answer', 'test', 'confirm', 'post', 'news', 'notify', 'app', 'list'] as const;
 export type UsageKind = (typeof USAGE_KIND)[number];
 /** email.usage */
 export interface UsageRow {

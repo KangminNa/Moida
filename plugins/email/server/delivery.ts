@@ -52,22 +52,35 @@ export class ClaimMail extends Command<Record<string, never>> {
     let room = Math.min(ClaimMail.BATCH, this.limits.room('post', used.today, used.month));
     if (room <= 0) return new MailBatchView([]);
     const items: MailItemView[] = [];
-    // 확인 메일: 한 번의 신청(token)에 한 통, 그 신청의 앱 이름들을 함께
-    const confirms = await work.sql<{ token: string; address: string; app_name: string }[]>`
+    // 확인 메일: 한 번의 신청(token)에 한 통, 그 신청의 앱 이름들을 함께. 받는 사람 목록에 넣은 사람은 목록 이름으로 (2026-12-01)
+    const confirms = await work.sql<
+      { token: string; address: string; app_name: string; list: boolean }[]
+    >`
       UPDATE email.subscribers SET confirm_sent_at = now()
       WHERE token IN (SELECT token FROM email.subscribers
                       WHERE status = 'pending' AND confirm_sent_at IS NULL
                       ORDER BY created_at LIMIT ${room})
         AND status = 'pending' AND confirm_sent_at IS NULL
-      RETURNING token, address, app_name`;
-    const byToken = new Map<string, { address: string; apps: string[] }>();
+      RETURNING token, address, app_name, list_id IS NOT NULL AS list`;
+    const byToken = new Map<string, { address: string; apps: string[]; list: boolean }>();
     for (const c of confirms) {
-      const group = byToken.get(c.token) ?? { address: c.address, apps: [] };
+      const group = byToken.get(c.token) ?? { address: c.address, apps: [], list: c.list };
       group.apps.push(c.app_name);
       byToken.set(c.token, group);
     }
     for (const [token, g] of byToken)
-      items.push(new MailItemView('confirm', g.address, token, g.apps, null, null, '', ''));
+      items.push(
+        new MailItemView(
+          g.list ? 'list_confirm' : 'confirm',
+          g.address,
+          token,
+          g.apps,
+          null,
+          null,
+          '',
+          '',
+        ),
+      );
     room -= byToken.size;
     await note(work, 'confirm', byToken.size, 0);
     if (room <= 0) return new MailBatchView(items);
@@ -78,7 +91,7 @@ export class ClaimMail extends Command<Record<string, never>> {
         address: string | null;
         token: string | null;
         app_name: string | null;
-        kind: 'post' | 'news' | 'app';
+        kind: 'post' | 'news' | 'app' | 'list';
         title: string;
         link: string | null;
         body: string | null;
@@ -124,6 +137,7 @@ export class ClaimMail extends Command<Record<string, never>> {
     await note(work, 'post', items.filter((i) => i.kind === 'post').length, 0);
     await note(work, 'news', items.filter((i) => i.kind === 'news').length, 0);
     await note(work, 'app', items.filter((i) => i.kind === 'app').length, 0);
+    await note(work, 'list', items.filter((i) => i.kind === 'list').length, 0);
     await settle(work);
     return new MailBatchView(items);
   }

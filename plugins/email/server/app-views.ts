@@ -60,6 +60,8 @@ export class AppSendDetailView {
       id: r.id,
       appId: r.app_id,
       appName: r.app_name,
+      /** 받는 사람 목록의 메일이면 그 목록 (appName이 목록 이름, 2026-12-01) */
+      listId: r.list_id,
       subject: r.title,
       body: r.body ?? '',
       status: r.status,

@@ -12,7 +12,7 @@ import { TakeView } from './views';
 /** 하루 · 한 달 상한과 종류마다 쓸 수 있는 몫 */
 export class MailLimits {
   /** 여러 명에게 가는 메일의 종류 */
-  static readonly BULK: readonly UsageKind[] = ['confirm', 'post', 'news', 'notify', 'app'];
+  static readonly BULK: readonly UsageKind[] = ['confirm', 'post', 'news', 'notify', 'app', 'list'];
   /** 여러 명에게 가는 메일이 쓸 수 있는 몫 (상한의 80%) */
   static readonly BULK_SHARE = 0.8;
 

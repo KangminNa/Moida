@@ -101,7 +101,7 @@ export class Audience extends Read<Record<string, never>> {
   }
 }
 
-type MailInput = {
+export type MailInput = {
   requestId: string;
   subject: string;
   body: string;
@@ -109,7 +109,7 @@ type MailInput = {
 };
 
 /** 제목 · 본문 · 연결 글을 읽는다 (함수 · 일꾼이 같은 모양) */
-function readMail(f: RequestFields): MailInput {
+export function readMail(f: RequestFields): MailInput {
   const posts = f.optionalTextList('posts', POSTS_MAX, 36) ?? [];
   for (const p of posts) if (!UUID.test(p)) f.reject('posts', '글 id(UUID)의 목록이어야 해요');
   return {
@@ -228,9 +228,11 @@ export class SendApprovedApp extends NewsDecision {
 
   async run(work: Work, _actor: Actor, input: DecidedInput): Promise<DoneView> {
     if (input.action !== APP_ACTION) return new DoneView(false);
-    const send: SendRow | null = input.targetId
-      ? await work.row(sends, { id: input.targetId, space_id: input.spaceId, kind: 'app' })
+    // 받는 사람 목록의 메일(kind list, lists.ts)도 같은 결재 · 같은 발송 길 (2026-12-01)
+    const found: SendRow | null = input.targetId
+      ? await work.row(sends, { id: input.targetId, space_id: input.spaceId })
       : null;
+    const send = found && (found.kind === 'app' || found.kind === 'list') ? found : null;
     const again = send !== null && send.approval_id === input.approvalId;
     const problem = !send
       ? '승인한 앱 소식 메일을 찾을 수 없어요'
@@ -252,16 +254,19 @@ export class SendApprovedApp extends NewsDecision {
   }
 }
 
-/** email.app.send가 반려 · 수정 요청 · 취소되면 그 초안을 보내지 않는다 */
+/** email.app.send가 반려 · 수정 요청 · 취소되면 그 초안(앱 소식 · 받는 사람 목록)을 보내지 않는다 */
 export class DropApp extends NewsDecision {
   readonly name = 'dropApp';
 
   async run(work: Work, _actor: Actor, input: DecidedInput): Promise<DoneView> {
     if (input.action !== APP_ACTION || !input.targetId) return new DoneView(false);
+    const found = await work.row(sends, { id: input.targetId, space_id: input.spaceId });
+    if (!found || (found.kind !== 'app' && found.kind !== 'list') || found.status !== 'draft')
+      return new DoneView(false);
     await work.updateRows(
       sends,
       { status: 'cancelled', finished_at: new Date() },
-      { id: input.targetId, space_id: input.spaceId, kind: 'app', status: 'draft' },
+      { id: found.id },
     );
     return new DoneView(true);
   }

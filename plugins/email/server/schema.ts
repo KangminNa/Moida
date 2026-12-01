@@ -32,6 +32,16 @@ export const deliveries = emailSchema.table('deliveries', {
   sent_at: timestamp('sent_at', { withTimezone: true }),
 });
 
+/** email.lists */
+export const lists = emailSchema.table('lists', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  name: text('name').notNull(),
+  daily_max: integer('daily_max').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+});
+
 /** email.notify_apps */
 export const notifyApps = emailSchema.table('notify_apps', {
   app_id: uuid('app_id').notNull(),
@@ -86,6 +96,7 @@ export const sends = emailSchema.table('sends', {
   posts: uuid('posts').array().notNull(),
   send_after: timestamp('send_after', { withTimezone: true }),
   source: text('source').$type<SendSource>(),
+  list_id: uuid('list_id'),
 });
 
 /** email.subscribers */
@@ -102,6 +113,8 @@ export const subscribers = emailSchema.table('subscribers', {
   space_id: uuid('space_id'),
   account_id: uuid('account_id'),
   member_id: uuid('member_id'),
+  list_id: uuid('list_id'),
+  person_name: text('person_name'),
 });
 
 /** email.usage */

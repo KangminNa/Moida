@@ -109,6 +109,7 @@ export class Overview extends Read<Record<string, never>> {
       SELECT s.*, (SELECT count(*)::int FROM email.subscribers p
                    WHERE p.status = 'active' AND CASE WHEN s.kind = 'news'
                      THEN p.space_id = s.space_id AND p.account_id IS NOT NULL
+                     WHEN s.kind = 'list' THEN p.list_id = s.list_id
                      ELSE p.app_id = s.app_id END) AS waiting
       FROM email.sends s WHERE s.space_id = ${space}
       ORDER BY s.created_at DESC LIMIT ${Overview.SENDS}`;
@@ -201,11 +202,11 @@ export class StartSend extends Command<IdInput> {
     if (!send) throw new NotFound('없는 소식이에요');
     if (send.kind === 'news')
       throw new Conflict('가입자 소식 메일은 대화의 결과 카드에서 승인하면 나가요');
-    if (send.kind === 'app' && send.status === 'draft')
-      throw new Conflict('일꾼이 쓴 앱 소식 메일은 대화의 결과 카드에서 승인하면 나가요');
+    if ((send.kind === 'app' || send.kind === 'list') && send.status === 'draft')
+      throw new Conflict('일꾼이 쓴 소식 메일은 대화의 결과 카드에서 승인하면 나가요');
     if (send.status !== 'ready') throw new Conflict('이미 보냈거나 취소한 소식이에요');
     // 앱 소식 메일 (2026-12-01): 연결 글을 기다리거나 보내지 않는 시간대를 지나 보낸다
-    if (send.kind === 'app') {
+    if (send.kind === 'app' || send.kind === 'list') {
       await startApp(work, send);
       return new DoneView(true);
     }

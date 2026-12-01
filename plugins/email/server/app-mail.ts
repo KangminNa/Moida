@@ -85,6 +85,19 @@ async function postsPublic(work: Work, posts: readonly string[]): Promise<boolea
   return posts.every((p) => found.has(p));
 }
 
+/** 받는 사람 목록의 확인된 사람마다 한 줄을 대기열에 (2026-12-01, lists.ts). 올린 수 */
+async function queueList(work: Work, sendId: string, listId: string): Promise<number> {
+  const queued = await work.sql<{ n: number }[]>`
+    WITH added AS (
+      INSERT INTO email.deliveries (send_id, subscriber_id, status)
+      SELECT ${sendId}::uuid, p.id, 'queued' FROM email.subscribers p
+      WHERE p.list_id = ${listId} AND p.status = 'active'
+      ON CONFLICT DO NOTHING
+      RETURNING 1)
+    SELECT count(*)::int AS n FROM added`;
+  return queued[0]?.n ?? 0;
+}
+
 /** 그 앱의 받는 사람마다(주소마다 하나, 방문자 구독 줄을 먼저) 한 줄을 대기열에. 올린 수 (새 글 소식도 같은 길) */
 export async function queueApp(work: Work, sendId: string, appId: string): Promise<number> {
   const queued = await work.sql<{ n: number }[]>`
@@ -100,7 +113,7 @@ export async function queueApp(work: Work, sendId: string, appId: string): Promi
 }
 
 /**
- * 보내기 시작 (관리자가 보내기를 누르거나 결재가 승인됐을 때, 기다리던 글이 공개됐을 때).
+ * 보내기 시작 (관리자가 보내기를 누르거나 결재가 승인됐을 때, 기다리던 글이 공개됐을 때). 받는 사람 목록의 메일도 같은 길
  * 글이 아직이면 waiting, 아니면 받는 사람마다 한 줄(주소마다 하나)을 대기열에 올린다. 답은 지금 상태
  */
 export async function startApp(work: Work, send: Readonly<SendRow>): Promise<SendRow['status']> {
@@ -110,9 +123,12 @@ export async function startApp(work: Work, send: Readonly<SendRow>): Promise<Sen
       await work.updateRows(sends, { status: 'waiting', started_at: now }, { id: send.id });
     return 'waiting';
   }
-  const settings = await appSettings(work, send.app_id ?? '');
-  const after = await sendAfter(work, settings);
-  const total = await queueApp(work, send.id, send.app_id ?? '');
+  // 받는 사람 목록의 메일(kind list)은 앱 설정 · 시간대가 없다
+  const list = send.kind === 'list';
+  const after = list ? null : await sendAfter(work, await appSettings(work, send.app_id ?? ''));
+  const total = list
+    ? await queueList(work, send.id, send.list_id ?? '')
+    : await queueApp(work, send.id, send.app_id ?? '');
   const status = total > 0 ? 'sending' : 'done';
   await work.updateRows(
     sends,
@@ -131,7 +147,7 @@ export async function startApp(work: Work, send: Readonly<SendRow>): Promise<Sen
 /** 글이 공개되기를 기다리는 앱 소식: 공개됐으면 시작, 24시간이 지났으면 취소 (일꾼이 잡을 때마다) */
 export async function wakeWaiting(work: Work): Promise<void> {
   const waiting = await work.sql<SendRow[]>`
-    SELECT * FROM email.sends WHERE kind = 'app' AND status = 'waiting'
+    SELECT * FROM email.sends WHERE kind IN ('app', 'list') AND status = 'waiting'
     ORDER BY started_at LIMIT 20 FOR UPDATE SKIP LOCKED`;
   for (const send of waiting) {
     if (await postsPublic(work, send.posts)) {

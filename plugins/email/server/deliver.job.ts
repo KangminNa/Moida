@@ -4,7 +4,7 @@ import type { NoticeMail } from './notice-mail';
 import type { SmtpGateway } from './smtp.gateway';
 
 type Item = {
-  kind: 'confirm' | 'post' | 'news' | 'app';
+  kind: 'confirm' | 'list_confirm' | 'post' | 'news' | 'app' | 'list';
   address: string;
   token: string;
   apps: string[];
@@ -66,7 +66,12 @@ export class DeliverJob extends BaseJob {
       const results = [];
       for (const item of items) {
         const error = await this.send(item);
-        if (item.kind !== 'confirm' && item.sendId && item.subscriberId)
+        if (
+          item.kind !== 'confirm' &&
+          item.kind !== 'list_confirm' &&
+          item.sendId &&
+          item.subscriberId
+        )
           results.push({
             sendId: item.sendId,
             subscriberId: item.subscriberId,
@@ -84,19 +89,21 @@ export class DeliverJob extends BaseJob {
     const message =
       item.kind === 'confirm'
         ? mail.confirm(item.address, item.token, item.apps)
-        : item.kind === 'news'
-          ? mail.news(item.address, item.token, item.title, item.body)
-          : item.kind === 'app'
-            ? mail.app(item.address, item.token, item.apps[0] ?? 'Moida', item.title, item.body)
-            : mail.post(
-                item.address,
-                item.token,
-                item.apps[0] ?? '',
-                item.title,
-                item.link,
-                item.body,
-              );
-    const named = item.kind === 'post' || item.kind === 'app';
+        : item.kind === 'list_confirm'
+          ? mail.listConfirm(item.address, item.token, item.apps[0] ?? '')
+          : item.kind === 'news'
+            ? mail.news(item.address, item.token, item.title, item.body)
+            : item.kind === 'app' || item.kind === 'list'
+              ? mail.app(item.address, item.token, item.apps[0] ?? 'Moida', item.title, item.body)
+              : mail.post(
+                  item.address,
+                  item.token,
+                  item.apps[0] ?? '',
+                  item.title,
+                  item.link,
+                  item.body,
+                );
+    const named = item.kind === 'post' || item.kind === 'app' || item.kind === 'list';
     return this.deliver(message, named ? (item.apps[0] ?? 'Moida') : 'Moida');
   }
 
