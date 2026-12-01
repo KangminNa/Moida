@@ -272,8 +272,8 @@ export class Post extends TableEntity<PostRow, PostNew> {
    */
   publishApproved(by: Actor, targetVersion: number, now: Date): DomainEvent {
     const approvalId = PostPublish.approvalOf(by);
-    const problem = PostPublish.problemOf(this.row, this.version, targetVersion);
-    if (problem) return PostPublish.failed(this.row.space_id, this.id, approvalId, problem);
+    const refused = PostPublish.refusalOf(this.row, approvalId, this.version, targetVersion);
+    if (refused) return refused;
     this.put('status', Post.PUBLISHED);
     if (!this.row.published_at) this.put('published_at', now);
     this.touch(now);

@@ -24,7 +24,7 @@
       "dependsOn": ["platform"],
       "schemas": ["blog", "work"],
       "lookups": {
-        "provides": ["app", "app-id", "app-url", "community-app", "member-app"],
+        "provides": ["app", "app-id", "app-url", "community-app", "member-app", "post-version"],
         "asks": ["wiki", "session", "app-members", "app-rows"]
       },
       "registries": {
@@ -35,7 +35,7 @@
     "task": {
       "dependsOn": ["platform"],
       "schemas": ["task"],
-      "lookups": { "asks": ["app"] },
+      "lookups": { "asks": ["app", "post-version"] },
       "registries": {
         "provides": ["leases", "plugin-approvals", "plugin-chats", "run-records", "settings"],
         "asks": ["action-checks", "settings", "site"]

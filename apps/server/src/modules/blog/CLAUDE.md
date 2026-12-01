@@ -77,7 +77,7 @@
 
 `blog.post.published` · `blog.post.updated` · `blog.post.unpublished` · `blog.post.deleted` (v1: postId, slug, title, status, appId, postVersion, mainWikiId, refWikiIds. vault가 글 자리 사본을 갱신한다). `published`에는 글의 앞부분 `excerpt`(md 문법을 걷은 160자)도 실린다: 플러그인 email의 새 글 소식 메일이 요약으로 쓴다 (2026-11-29). 임시 글은 알리지 않아 공개해야 그래프에 나온다. 공개 글이 다른 앱으로 가면 `updated`.
 `blog.app.changed` (v1: appId, visibility, appVersion, deleted. 앱의 공개 여부가 바뀌거나 앱을 지울 때. vault가 그래프 사본에서 비공개 앱의 글을 숨긴다)
-결재한 공개의 결과: 성공이면 `blog.post.published`에 `approvalId`·`outcome: 'done'`이 붙고(사람의 공개에는 없다), 실패면 `blog.post.publish_failed` (postId, approvalId, outcome: 'failed', error. 글 상태는 싣지 않아 사본을 고치는 데 쓰지 않는다). task가 받아 작업을 끝낸다.
+결재한 공개의 결과: 성공이면 `blog.post.published`에 `approvalId`·`outcome: 'done'`이 붙고(사람의 공개에는 없다), 실패면 `blog.post.publish_failed` (postId, approvalId, outcome: 'failed', error, 임시 글이 바뀐 것이면 `currentVersion`(2026-12-01). 글 상태는 싣지 않아 사본을 고치는 데 쓰지 않는다). task가 받아 작업을 끝낸다.
 
 `blog.page.changed` (v1: pageId, name, currentSeq, visibility. 페이지가 생기거나 판이 붙거나 보이는 판 · 공개 범위 · 제목 · 방향이 바뀔 때. 화면의 변경 신호로 쓴다)
 `blog.issue.published` (v1: issueId, menuId, number, title, 결재한 발행이면 approvalId · outcome done) · `blog.issue.publish_failed` (issueId, approvalId, outcome failed, error). 결재 결과는 task가 받아 작업을 끝낸다. 호와 함께 공개된 글마다 `blog.post.published`도 난다 (approvalId 없이)
@@ -90,7 +90,7 @@
 `task.app_code.built` (taskId, runId, appId, note, files): 앱 코드의 새 버전 (스토어 1-6). 두 번 받아도 버전은 하나다 (`UNIQUE(app_id, run_id)`와 `AppCodeRepository.hasRun`). 그사이 다른 버전이 생겼으면 409로 다시 받는다
 
 ## 써도 되는 모듈
-platform. vault는 가져오지 않는다 (리팩토링 R3b): 글의 wiki · 스크랩의 세션은 platform `Lookups`의 `wiki` · `session`으로 묻는다 (`modules.json`의 lookups.asks, 경계 검사가 맞춰 봄). 거꾸로 앱 이름은 `Lookups`의 `app`으로 준다 (스토어 2단계, `AppQuery.names`: 관리자는 공간의 앱, 그 밖은 공개 앱. task가 대화의 앱을 확인한다). 회원 글 앱은 `community-app`(같은 규칙에 선언서의 community만, community가 묻는다, 스토어 3-1). 앱을 지우기 전에 community의 `app-members`(남은 회원) · `app-rows`(남은 앱 데이터 줄)를 묻는다 (2026-11-23, 나눔 2026-11-27)
+platform. vault는 가져오지 않는다 (리팩토링 R3b): 글의 wiki · 스크랩의 세션은 platform `Lookups`의 `wiki` · `session`으로 묻는다 (`modules.json`의 lookups.asks, 경계 검사가 맞춰 봄). 거꾸로 앱 이름은 `Lookups`의 `app`으로, 글의 지금 버전은 `post-version`으로(2026-12-01) 준다 (스토어 2단계, `AppQuery.names`: 관리자는 공간의 앱, 그 밖은 공개 앱. task가 대화의 앱을 확인한다). 회원 글 앱은 `community-app`(같은 규칙에 선언서의 community만, community가 묻는다, 스토어 3-1). 앱을 지우기 전에 community의 `app-members`(남은 회원) · `app-rows`(남은 앱 데이터 줄)를 묻는다 (2026-11-23, 나눔 2026-11-27)
 
 ## 지켜야 할 것
 - 글 → wiki 연결은 blog가 값으로 갖는다 (외래키 없음): 대표 `posts.main_wiki_id`, 참고 `post_wiki_refs`. 발행·수정 때 이벤트로 vault에 알린다
@@ -104,7 +104,7 @@ platform. vault는 가져오지 않는다 (리팩토링 R3b): 글의 wiki · 스
 - 방문자에게 보이는 것은 앱도 공개여야 한다 (스토어 1단계): 글 · 메뉴 · 호 · 사진은 든 앱이 공개, 페이지는 앱 밖이거나 앱이 공개. 각 Query의 방문자 조건(`a.visibility = 'public'`)이 거른 뒤에 세고, 아니면 없는 것과 같은 404. 앱에 없는 글은 공개 · 링크만으로 바꾸지 못한다 (`Post.changeStatus` · `PostPublish.problemOf` + DB CHECK). 메뉴 · 호에 올린 글은 그 메뉴의 앱에 든다 (`Post.placeIn` · `joinIssue` + DB 외래키 `(menu_id, app_id)`)
 - 공개 범위 바꾸기·휴지통·공개된 글 고치기(wiki 연결 포함)는 주인만 (`Post`가 막는다). AI 도구의 글쓰기 권한은 임시 글까지
 - 주인이 아닌데 공개하는 길은 `Post.publishApproved` 하나다: `action`이 `blog.post.publish`인 `ApprovedActor`만 받고 공개만 한다
-- 결재한 공개는 올린 버전과 지금 버전이 같을 때만 한다. 같은 결재가 다시 오면 `platform.idempotency`에 남긴 첫 결과를 그대로 다시 낸다 (공개 뒤에는 버전이 달라 다시 판단하면 실패가 된다). 대상이 없어도 실패를 내야 작업이 끝난다: 예외로 던지면 일꾼이 되풀이하다 멈추고 작업은 끝나지 않는다
+- 결재한 공개는 올린 버전과 지금 버전이 같을 때만 한다. 임시 글이 바뀌어 막혔으면 실패 결과에 `currentVersion`을 실어 task가 그 버전으로 승인을 다시 올리게 한다 (`PostPublish.retargetOf`, 2026-12-01). 글의 지금 버전은 Lookups `post-version`(`PostQuery.versions`, 공간의 휴지통 밖 글)으로 task에 준다. 같은 결재가 다시 오면 `platform.idempotency`에 남긴 첫 결과를 그대로 다시 낸다 (공개 뒤에는 버전이 달라 다시 판단하면 실패가 된다). 대상이 없어도 실패를 내야 작업이 끝난다: 예외로 던지면 일꾼이 되풀이하다 멈추고 작업은 끝나지 않는다
 - AI 도구의 초안(`saveDraft`)은 제목 · 본문의 비밀값을 판이 되기 전에 지운다 (platform의 `SensitivePolicy`). 주인이 편집기로 쓴 글은 지우지 않는다 (사람이 정한 것)
 - 기기와 에이전트가 쓴 판의 `actor_type`은 `ai`. `request_id`는 AI가 만들어서 에이전트는 작업마다 따로 센다
 - 사진의 공개 여부는 파일이 아니라 그 파일이 붙은 글로 정한다: 공개·링크 공개 글 하나에라도 붙어 있으면 누구나, 나머지는 주인만. 임시·휴지통 글의 사진은 방문자에게 없는 파일과 똑같이 404

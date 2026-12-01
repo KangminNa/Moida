@@ -414,12 +414,15 @@ describe('결재한 공개', () => {
   });
 
   test('공개할 수 없으면 아무것도 바꾸지 않고 실패를 돌려준다', () => {
-    const cases: readonly [Post, number, RegExp][] = [
-      [saved(Post.DRAFT), 2, /바뀐 글이라 공개하지 않았어요 \(요청 때 버전 2, 지금 3\)/],
-      [saved(Post.DRAFT, null, now), 3, /휴지통/],
-      [saved(Post.PUBLISHED, now), 3, /이미 공개된 글/],
+    // 마지막 칸: 다시 승인받을 버전 (2026-12-01). 임시 글이 바뀐 것만, 휴지통 · 이미 공개는 없다
+    const cases: readonly [Post, number, RegExp, number | undefined][] = [
+      [saved(Post.DRAFT), 2, /바뀐 글이라 공개하지 않았어요 \(요청 때 버전 2, 지금 3\)/, 3],
+      [saved(Post.DRAFT, null, now), 3, /휴지통/, undefined],
+      [saved(Post.DRAFT, null, now), 2, /휴지통/, undefined],
+      [saved(Post.PUBLISHED, now), 3, /이미 공개된 글/, undefined],
+      [saved(Post.PUBLISHED, now), 2, /바뀐 글이라/, undefined],
     ];
-    for (const [post, version, reason] of cases) {
+    for (const [post, version, reason, again] of cases) {
       const status = shown(post).status;
       const result = post.publishApproved(approved, version, later);
       assert.equal(shown(post).status, status);
@@ -428,6 +431,7 @@ describe('결재한 공개', () => {
       assert.equal(result.data.approvalId, APPROVAL);
       assert.equal(result.data.outcome, 'failed');
       assert.match(String(result.data.error), reason);
+      assert.equal(result.data.currentVersion, again);
     }
   });
 

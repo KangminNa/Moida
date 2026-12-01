@@ -184,6 +184,18 @@ export class PostQuery extends BaseQuery {
     return `메뉴에 올리지 않은 글: ${row.title || '제목 없음'}`;
   }
 
+  /**
+   * 글의 지금 버전 (2026-12-01, platform Lookups 'post-version'): task가 발행 승인을 올릴 때 AI가 기억한 옛 버전 대신 쓴다.
+   * 공간의 휴지통 밖 글만, 공간이 없는 요청자(방문자)에게는 없다
+   */
+  async versions(actor: Actor, ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (actor.spaceId === null) return new Map();
+    const rows = await this.sql<Pick<PostRow, 'id' | 'version'>[]>`
+      SELECT id, version FROM blog.posts
+      WHERE id = ANY(${ids as string[]}::uuid[]) AND space_id = ${actor.spaceId} AND deleted_at IS NULL`;
+    return new Map(rows.map((r) => [r.id, String(r.version)]));
+  }
+
   async library(actor: Actor, filter: LibraryInput): Promise<readonly LibraryRow[]> {
     actor.assertOwner();
     if (filter.project !== null) return [];

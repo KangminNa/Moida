@@ -52,7 +52,7 @@
       ]
     },
     "blog.post.publish_failed": {
-      "fields": ["postId", "approvalId", "outcome", "error"]
+      "fields": ["postId", "approvalId", "outcome", "error", "currentVersion?"]
     },
     "blog.issue.published": {
       "fields": ["issueId", "menuId", "number", "title", "approvalId?", "outcome?"]

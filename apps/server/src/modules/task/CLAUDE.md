@@ -59,6 +59,7 @@
 - 배운 규칙 (2026-11-28, ACE의 규칙 목록, `rule/`, 잇기는 `task-rules.ts`의 `TaskRules`): 규칙 한 줄 `LearnedRule`(`task.learned_rules`: 번호 · 대상 all · role(역할 키) · app(앱 id) · 글 · 도움 · 해로움 · 상태, 글 · 대상 · 번호는 트리거가 막는다). 바꾸기는 설정 바꾸기 `rule`(`RuleEdit.SETTING`, `get_settings rules` · `propose_setting rule`): create { scope, scope_key, body, replaces? }(replaces의 옛 규칙은 내리고 `replaced_by`로 새 규칙을 가리킨다: 고치기 · 합치기) · edit { status }. 관리자는 `api/rules`(목록 · `PATCH :id { status, version }`)에서 바로 내리고 되살린다. 일을 빌려 줄 때 `LearnedRuleQuery.forJob`이 맞는 규칙(모든 일꾼 · 일꾼의 `preset` · 그 일이나 위 작업의 앱: 대상 app · `payload.chat.appId` · `payload.appCode.appId`)을 15개까지 `JobView.withRules`로 싣고 러너가 틀 `rules`로 그린다. 일꾼이 답 끝에 적은 "따른 규칙: R3" 줄은 `SubmitResultInput`이 떼어 `result.rules`(번호)로 둔다 (`RuleMarks.split`). 세기(`task.rule_marks`, 근거마다 한 번 `LearnedRuleRepository.mark`, version 없이): 검토 · 검수 판정을 남길 때(`VerdictService.record` → `markRules`) 판정받은 일(검수는 결재를 올린 작업, 검토는 회차)과 그 아래가 따른 규칙마다 통과면 도움, 검토자가 판정 JSON의 `rules`에 적은 표시는 그대로(`RuleMarks.ofVerdict` · `fromReview`, 검토 지시문 틀 `result-review`에 그 회차가 따른 규칙을 싣는다). 관리자가 사람으로서 수정 요청하면 `RuleHarmHandler`(`task.approval.revision_requested`) → `LearnedRuleService.harm`이 그 결재의 작업(결과 카드면 실린 마지막 회차, `LearnedRuleQuery.revisedTask`)과 그 아래가 따른 규칙마다 해로움
 - `approval/`: 결재 (`Approval`). `pending → approved · rejected · revision_requested · cancelled`.
   같이 하기 (2026-11-30, `approval/help-wait.policy.ts` `HelpWait`): browser-tabs의 `browser.site.help`(대상 `browser_site`)는 바로 알리고(`IMMEDIATE`) 만들 때 30분 기한(`expires_at`). 반려 · 기한(`DecisionLapseJob` → `ApprovalService.lapse`가 반려)이면 작업을 실패로(`applyTo`: resume → fail). 대표가 `reply_worker`로 기다리는 바로 아래 일에 답하면 `Approval.relayHelp`(수정 요청, `agent_decided`)로 관리자의 말을 전한다 (`LeadTalkService.reply`)
+  대상의 지금 버전 (2026-12-01, `ApprovalRetarget.ACTIONS`): 글 발행(`blog.post.publish`)은 올릴 때 `ApprovalService.request`가 트랜잭션 전에 platform `Lookups` `post-version`으로 글의 지금 버전을 넣는다(AI가 기억한 옛 버전 대신, 찾지 못하면 준 값 그대로). 승인 뒤 글만 바뀌어 blog가 실패 결과에 `currentVersion`을 실으면(`ApprovalResultInput.retarget`) `applyResult`가 작업을 끝내지 않고 `ApprovalRetarget.of`로 같은 작업 · 에이전트 · 대화에 그 버전의 승인을 다시 올린다(작업은 임대 없는 running → waiting, `Task.waitFor`. 결재마다 한 번 `Idempotency` `approval_retarget`). 카드 · 검수는 새 결재로 다시 돈다
   `api/approvals`(목록은 대화의 결재(`chat_id`)를 빼고 결과 카드를 보인다), MCP `request_approval`. 결과 카드(`task.chat.result`)의 결정은 `picked`로 고른다 (2차 2단계)
 - `usage/`: 구독 사용률 (`PlanUsage`)과 사용량 읽기 (`UsageQuery`). `api/usage`. 쓰기는 `report_progress`의 `plan_usage`로만 들어온다
 - `ai/`: AI 도구의 로그인 (`AiLogin`, 도구는 엔진 목록의 이름). 콘솔에 넣거나 웹 로그인으로 받은 자격을 서버 키로 잠가 두고 서버 러너에게 건넨다.
@@ -153,7 +154,7 @@
 - 실행 결과: 내용에 `approvalId`와 `outcome`(`done` · `failed` · `continue`)을 실은 이벤트가 결과다. 실패면 `error`에 이유. `continue`는 승인한 것을 같은 작업이 이어서 한다는 뜻이라 결과를 기다리던 작업(running, 임대 없음)을 다시 대기열로 돌린다 (`Task.continueAfterApproval`, 플러그인 API 0.8, browser-tabs의 누르기 계획). 받는 주제는 `ApprovalResultHandler.TOPICS`(이벤트 목록에서 그 두 칸을 가진 주제 + 기능 패키지의 `plugin.*`)이고, 결과를 담는 주제를 새로 만들면 그 목록에도 더한다 (`approval-result.handler.test.ts`가 이벤트 목록과 맞춰 본다). 두 번 와도 같다
 
 ## 써도 되는 모듈
-platform. blog의 앱은 platform `Lookups`의 `app`으로만 묻는다 (스토어 2단계, `modules.json`의 lookups.asks)
+platform. blog의 앱은 platform `Lookups`의 `app`으로만, 글의 지금 버전은 `post-version`으로만 묻는다 (스토어 2단계 · 2026-12-01, `modules.json`의 lookups.asks)
 
 ## 지켜야 할 것
 - 상태는 set으로 바꾸지 않는다. 메서드마다 어느 상태에서 올 수 있는지 적는다 (`Task.move(from, to)`): 상태 쌍만 보면 `lease()`가 결재 대기를 가로챌 수 있다
