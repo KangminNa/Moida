@@ -207,7 +207,7 @@ describe('도메인으로 여는 앱과 화면 (GET /api/apps/domains, screen?ho
     const waiting = await newApp(`wait-${mark}`);
     ok(await patch(waiting, { domain: domainOf('wait') }));
     const shown = ok(await patch(shop, { visibility: 'public' }));
-    const waitingShown = ok(await api.get('/api/apps/by-slug/' + `wait-${mark}`, owner));
+    const waitingShown = ok(await api.get(`/api/apps/by-slug/wait-${mark}`, owner));
     ok(await patch(waitingShown, { visibility: 'public' }));
 
     const listed = (ok(await api.get('/api/apps/domains')).domains as Json[]).filter((d) =>

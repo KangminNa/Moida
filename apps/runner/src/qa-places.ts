@@ -2,7 +2,7 @@
 // 클래스 · 알림(moida:ready · moida:select)으로 그린다. 목록은 진짜처럼 src(같은 묶음의 JSON)나 table(앱 데이터 표)에서 읽고,
 // 분류 칩 · 글자 거르기 · 고르기(is-on)까지 같다. 지도는 그리지 않는다: QA의 moida.map(핀만 단추로 두는 테스트용 답, 부른 것을 남긴다)을
 // 불러 "배포 뒤 확인할 것"의 지도 표시가 된다. 위치를 찾지 못한 장소의 안내("n곳은 위치를 찾지 못해 …")도 진짜와 같다. QA_LIBRARY의 함수 안에 이어 붙어 그 안의 from · window.moida를 쓴다
-export const QA_PLACES = String.raw`
+export const QA_PLACES = `
   const el = (tag, cls, text) => {
     const n = document.createElement(tag);
     if (cls) n.className = cls;
