@@ -149,6 +149,21 @@ export class CostView {
   }
 }
 
+/** GET /api/usage/chats/:id (2026-12-01): 대화의 일이 쓴 비용, 합계와 회차마다 */
+export class ChatCostView {
+  constructor(
+    private readonly total: Readonly<CostTotal>,
+    private readonly turns: readonly (readonly [number, Readonly<CostTotal>])[],
+  ) {}
+
+  toJSON() {
+    return {
+      ...costJson(this.total),
+      turns: this.turns.map(([turn, total]) => ({ turn, ...costJson(total) })),
+    };
+  }
+}
+
 /** 가격표 한 줄: 토큰 100만 개의 USD */
 export class AiPriceView {
   constructor(private readonly row: Readonly<AiPriceRow>) {}

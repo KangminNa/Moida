@@ -209,6 +209,20 @@ describe('실행 사용량 → 이번 달 비용', () => {
     assert.equal((await report({ method: 'free', input_tokens: 1 })).ok, false);
   });
 
+  test('대화의 비용: 관리자만, 대화의 일이 없으면 0이고 id 모양이 틀리면 400', async () => {
+    const id = randomUUID();
+    assert.equal((await api.get(`/api/usage/chats/${id}`, TestUser.visitor)).status, 403);
+    const empty = ok(await api.get(`/api/usage/chats/${id}`, owner));
+    assert.deepEqual(empty, {
+      runs: 0,
+      apiKeyUsd: 0,
+      subscriptionUsd: 0,
+      unpricedRuns: 0,
+      turns: [],
+    });
+    assert.equal((await api.get('/api/usage/chats/nope', owner)).status, 400);
+  });
+
   test('API 키로 도는 엔진은 구독 사용률로 쉬지 않는다', async () => {
     const agent = ok(
       await api.request('POST', '/api/agents', owner, {
