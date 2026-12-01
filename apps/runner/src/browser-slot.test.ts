@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { BrowserPages, BrowserTab } from './browser-page';
 import { BrowserSlot } from './browser-slot';
+import { CdpHold } from './cdp-hold';
 import type { RunEvent } from './progress';
 import { type LiveCalls, SiteTurn } from './site-turn';
 
@@ -116,11 +117,12 @@ describe('사이트 차례 (사람 우선)', () => {
     assert.equal(SiteTurn.mine(tabs, new Set(['9']), new Set()), null);
   });
 
-  test('탭을 알리고, 자리를 놓으면 끝남을 알린다', async () => {
-    const told: { tab?: BrowserTab; done?: boolean }[] = [];
+  test('탭을 알리고, 끝내면 끝남 · 같이 하기를 알린다', async () => {
+    const told: { tab?: BrowserTab; done?: boolean; help?: boolean; canHold?: boolean }[] = [];
     const calls = {
-      report: async (_id: string, now: { tab?: BrowserTab; done?: boolean }) => {
+      report: async (_id: string, now: (typeof told)[number]) => {
         told.push(now);
+        return { holdUntil: null };
       },
     } as unknown as LiveCalls;
     const pages = {
@@ -131,8 +133,47 @@ describe('사이트 차례 (사람 우선)', () => {
     turn.follow(pages, new Set(['T1']), new Set());
     await tick();
     free?.();
-    await new Promise((done) => setTimeout(done, 20));
+    await turn.end('help');
+    await turn.end('done');
     assert.equal(told[0]?.tab?.id, 'T1');
-    assert.equal(told.at(-1)?.done, true, '자리를 놓으면 끝남');
+    assert.equal(told[0]?.canHold, false, '관문이 없으면 붙잡지 못한다');
+    assert.deepEqual(told.at(-1), { help: true }, '같이 하기로 멈춤 (한 번만)');
+  });
+
+  test('둘러보기: 일이 시작한 뒤 생긴 탭을 잡고, 다른 일이 잡은 탭은 알리지 않는다', () => {
+    const tab = (id: string) => ({ id, url: `https://a.com/${id}` }) as BrowserTab;
+    const before = new Set(['0']);
+    assert.equal(SiteTurn.claim([tab('0'), tab('1')], before, 'a')?.id, '1');
+    assert.equal(SiteTurn.claim([tab('0'), tab('1')], before, 'b'), null, '남의 탭은 아니다');
+    assert.equal(SiteTurn.claim([tab('0'), tab('1'), tab('2')], before, 'b')?.id, '2');
+    assert.equal(SiteTurn.claim([tab('0'), tab('1'), tab('2'), tab('3')], before, 'a')?.id, '1');
+    assert.equal(
+      SiteTurn.claim([tab('0'), tab('2'), tab('3')], before, 'a')?.id,
+      '3',
+      '닫히면 새 탭',
+    );
+  });
+
+  test('내가 하기: 서버의 답(held)을 관문의 붙잡기에 옮기고 기록에 한 줄', async () => {
+    let until: number | null = Date.now() + 60_000;
+    const calls = {
+      report: async () => ({ holdUntil: until }),
+    } as unknown as LiveCalls;
+    const pages = {
+      tabs: async () => [{ id: 'T1', url: 'https://a.com/' }],
+    } as unknown as BrowserPages;
+    const hold = new CdpHold();
+    const lines: string[] = [];
+    const turn = new SiteTurn(new BrowserSlot(), calls, 't1');
+    turn.follow(pages, new Set(['T1']), new Set(), hold, (e) => lines.push(e.body));
+    await tick();
+    assert.equal(hold.held(), true);
+    until = null;
+    await new Promise((done) => setTimeout(done, SiteTurn.HELD_MS + 50));
+    assert.equal(hold.held(), false);
+    await turn.end();
+    assert.equal(lines.length, 2);
+    assert.match(lines[0] ?? '', /넘겨받았어요/);
+    assert.match(lines[1] ?? '', /넘겨줬어요/);
   });
 });

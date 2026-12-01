@@ -1,6 +1,6 @@
 {
   "name": "browser-tabs",
-  "version": "0.23.0",
+  "version": "0.24.0",
   "moida": ">=0.21",
   "description": "서버 브라우저로 하는 일: 주소를 탭으로 읽고, 등록한 사이트(로그인된 프로필)나 둘러보기(새 빈 창)에서 AI 에이전트가 일하고, 마지막 버튼은 결재 뒤 러너가 같은 버튼인지 확인하고 누른다. 콘솔에서 화면을 보고 누르고 사이트 세션을 지운다. 되풀이하는 일은 사이트 도구(Playwright 코드)로 굳혀 에이전트가 AI 없이 부른다 (쓰기 도구는 검토자 짝 · 부를 때마다 결재)",
   "guide": {
@@ -74,6 +74,8 @@
     "POST /screen/clear": "screenClear",
     "GET /screen/live": "screenLive",
     "POST /screen/yield": "screenYield",
+    "GET /screen/live/stream": "screenLiveStream",
+    "POST /screen/hold": "screenHold",
     "GET /integrations": "integrations",
     "POST /integrations": "buildIntegration",
     "GET /integrations/:id": "integration",
@@ -1125,7 +1127,7 @@
     "browser_job_live": {
       "polled": true,
       "operation": "jobLive",
-      "description": "대화 옆 칸 화면 (2026-11-30): 러너(AI 없음)가 도는 사이트 일의 지금 탭(tab_id · page_url), 사람이 쓰는 중이라 기다리는 사이트(waiting, 등록 도메인), 끝남(done)을 알린다. 서버 메모리에만 두고 관리자의 대화 옆 칸이 그 일의 탭만 보여 준다. 그 작업의 임대를 쥔 러너만.",
+      "description": "대화 옆 칸 화면 (2026-11-30): 러너(AI 없음)가 도는 브라우저 일(사이트 · 둘러보기)의 지금 탭(tab_id · page_url), 사람이 쓰는 중이라 기다리는 사이트(waiting, 등록 도메인), 끝남(done), 같이 하기로 멈춤(help), 붙잡을 수 있는지(can_hold)를 알린다. 답의 held가 참이면 관리자가 내가 하기를 눌러 쥐고 있다: 러너는 AI의 브라우저 명령을 붙잡는다 (2026-12-01). 서버 메모리에만 두고 관리자의 대화 옆 칸이 그 일의 탭만 보여 준다. 그 작업의 임대를 쥔 러너만.",
       "input": {
         "properties": {
           "task_id": {
@@ -1150,6 +1152,14 @@
           "done": {
             "type": "boolean",
             "description": "일이 끝났다"
+          },
+          "help": {
+            "type": "boolean",
+            "description": "같이 하기 결재를 올리고 멈췄다 (결재 기한 동안 옆 칸이 남는다)"
+          },
+          "can_hold": {
+            "type": "boolean",
+            "description": "이 일의 브라우저 명령을 붙잡을 수 있다 (관문이 있는 사이트 일)"
           }
         },
         "required": ["task_id"]

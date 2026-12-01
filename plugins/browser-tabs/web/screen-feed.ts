@@ -17,7 +17,12 @@ import { TabFollow } from './tab-follow';
 //
 // 대화 옆 칸 (pinTab, 2026-11-30): 그 대화의 사이트 일이 쓰는 탭(러너가 알린 탭 id) 하나만 본다. 다른 탭으로 옮기지 않고,
 // 일이 다른 탭으로 옮기면(pinTab이 바뀜) 그 탭으로 다시 연다. 사람이 콘솔 화면을 쓰는 중이라 서버가 새 탭을 따라가지 않으면
-// opened에 그 탭을 둔다 (콘솔 화면의 "자동 일이 새 탭을 열었어요 [보기]")
+// opened에 그 탭을 둔다 (콘솔 화면의 "자동 일이 새 탭을 열었어요 [보기]").
+// 그 일의 탭을 처음 볼 때 · 일이 다른 탭으로 옮길 때 서버 브라우저에서 그 탭을 앞으로 가져온다 (activate, 2026-12-01:
+// 뒤에 있는 탭은 그림이 멈추거나 눌러도 반응하지 않았다)
+//
+// 다시 붙기 (2026-12-01): 흘려받기가 끊기면 1 · 3 · 10초로 늘려 가며 다시 열고(그림을 받으면 처음부터), 긴 물음으로 내려갔어도
+// RESTREAM_MS마다 · 창이 다시 보일 때 흘려받기를 다시 해 본다
 
 export type Tab = { id: string; title: string; url: string };
 export type Picture = { image: string; width: number; height: number };
@@ -39,6 +44,10 @@ const STREAM = '/api/p/browser-tabs/screen/stream';
 const HIDDEN_MS = 1000;
 const MIN_MS = 100;
 const OFF_MS = 10_000;
+/** 끊긴 흘려받기를 다시 열 간격 (실패가 이어지면 다음 칸, 그림을 받으면 처음부터) */
+const RETRY_MS = [1_000, 3_000, OFF_MS];
+/** 긴 물음으로 내려간 뒤 흘려받기를 다시 해 보는 간격 */
+const RESTREAM_MS = 60_000;
 /** 흘려받기가 열렸는데 이만큼 그림이 없으면 긴 물음으로 (앞단이 모아 두거나 흘려보내기가 멈춘 곳) */
 const FIRST_FRAME_MS = 6_000;
 /** 그림 폭을 끊는 단위 (서버 ScreenCastGateway와 같게: 창을 조금 바꿀 때마다 다시 열지 않게) */
@@ -107,13 +116,24 @@ export function useScreenFeed(
   // 긴 물음: 받은 마지막 그림의 번호 (탭을 바꾸면 0: 그 탭의 첫 그림부터)
   const seen = useRef(0);
   const pinned = useRef(false);
+  // 앞으로 가져온 일의 탭 (대화 옆 칸): 탭마다 한 번
+  const activated = useRef<string | null>(null);
+  // 이어서 실패한 수 (다시 열 간격)
+  const fails = useRef(0);
   const meter = useRef(new ScreenSpeed());
   const slow = useRef(false);
   const follower = useRef(new TabFollow());
 
   useEffect(() => {
     slow.current = slowLink();
-    const watch = () => setHidden(document.hidden);
+    const watch = () => {
+      setHidden(document.hidden);
+      // 다시 보이면 흘려받기부터 (긴 물음으로 내려가 있었어도)
+      if (!document.hidden) {
+        fails.current = 0;
+        setWay('stream');
+      }
+    };
     watch();
     document.addEventListener('visibilitychange', watch);
     return () => document.removeEventListener('visibilitychange', watch);
@@ -125,6 +145,10 @@ export function useScreenFeed(
       if (pinTab) {
         const there = list.some((t) => t.id === pinTab);
         setLost(!there);
+        if (there && activated.current !== pinTab) {
+          activated.current = pinTab;
+          void call('POST', 'screen/control', { tab: pinTab, type: 'activate' });
+        }
         if (there && at !== pinTab) {
           tab.current = pinTab;
           seen.current = 0;
@@ -167,6 +191,7 @@ export function useScreenFeed(
   }, [followed]);
 
   const takeFrame = useCallback((frame: Picture, timing: FrameTiming) => {
+    fails.current = 0;
     setPicture({ image: frame.image, width: frame.width, height: frame.height });
     setSpeed(meter.current.frame(frame.image, timing));
     setProblem(null);
@@ -220,7 +245,8 @@ export function useScreenFeed(
     source.addEventListener('problem', (e) => {
       setProblem((JSON.parse(e.data) as { message: string }).message);
       source.close();
-      timer = setTimeout(() => setRound((n) => n + 1), OFF_MS);
+      const wait = RETRY_MS[Math.min(fails.current++, RETRY_MS.length - 1)];
+      timer = setTimeout(() => setRound((n) => n + 1), wait);
     });
     // 열린 뒤 끊기면 브라우저가 저절로 다시 붙는다 (연 주소 그대로). 그사이 탭이 바뀌었으면(새 탭 따라가기 · 닫힘) 지금 탭으로
     // 다시 연다. 열리지 않았거나 포기했으면(로그인 끝남 등) 긴 물음으로
@@ -269,13 +295,21 @@ export function useScreenFeed(
     if (!open || way !== 'poll' || width === null) return;
     let stopped = false;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    const started = Date.now();
     const loop = async () => {
+      // 긴 물음으로 내려간 지 오래면 흘려받기를 다시 해 본다
+      if (Date.now() - started > RESTREAM_MS && typeof EventSource !== 'undefined') {
+        setWay('stream');
+        return;
+      }
       if (document.hidden) {
         if (!stopped) timer = setTimeout(loop, HIDDEN_MS);
         return;
       }
       const reached = await poll();
-      if (!stopped) timer = setTimeout(loop, reached ? MIN_MS : OFF_MS);
+      const wait = reached ? MIN_MS : RETRY_MS[Math.min(fails.current++, RETRY_MS.length - 1)];
+      if (reached) fails.current = 0;
+      if (!stopped) timer = setTimeout(loop, wait);
     };
     void loop();
     return () => {

@@ -18,7 +18,7 @@ import {
   TurnOffIntegration,
 } from './integrations';
 import { LiveBrowser } from './live';
-import { JobLive, LiveScreens, YieldSite } from './live-ops';
+import { HoldJob, JobLive, LiveScreens, LiveScreensStream, YieldSite } from './live-ops';
 import { LoginCard, NextLogin, SaveLogin, SendLogin } from './login-card';
 import { LoginInbox } from './login-inbox';
 import { OriginsNeeded } from './origins';
@@ -123,6 +123,8 @@ export default class BrowserTabsPlugin extends BasePlugin {
       new JobLive(live),
       new LiveScreens(live),
       new YieldSite(live),
+      new LiveScreensStream(live),
+      new HoldJob(live),
       new ListIntegrations(),
       new IntegrationDetail(),
       new BuildIntegration(),

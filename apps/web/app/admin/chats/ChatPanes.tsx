@@ -94,7 +94,7 @@ export function ChatPanes({ children }: { children: ReactNode }) {
     >
       <ChatTasksProvider
         chat={side ? null : mainChatOf(pathname)}
-        render={(ids) => <ChatBrowser ids={ids} />}
+        render={(view) => <ChatBrowser ids={view.ids} team={view.team} />}
       >
         <div className="chat-pane">{children}</div>
       </ChatTasksProvider>

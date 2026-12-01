@@ -4,6 +4,7 @@ import type { Duplex } from 'node:stream';
 import type { BrowserHost } from './browser-host';
 import { CdpFilter, GateScope, PageFilter, type Relay } from './cdp-filter';
 import { FetchGuard } from './cdp-guard';
+import { CdpHold, type HoldRelay } from './cdp-hold';
 import { WsPeer } from './ws-peer';
 
 // 일 하나 전용 CDP 관문 (2026-11-30, 브라우저 설계 3번 A단계: 탭이 쌓이거나 멈춘 탭이 있으면 Playwright MCP의 붙기가
@@ -13,10 +14,13 @@ import { WsPeer } from './ws-peer';
 //   · AI는 사람이 보던 탭 · 다른 일의 탭 · 승인 클릭을 기다리는 탭을 보지도 만지지도 못한다
 // 콘솔 화면 · 승인 클릭 · 로그인 칸 넣기 · 확인 로드는 관문을 거치지 않는다 (러너 · 서버의 믿는 연결).
 // 둘러보기(--isolated)는 관문을 쓰지 않는다 (빈 컨텍스트라 로그인된 탭을 보지 않는다).
+// 내가 하기 (2026-12-01): 사람이 쥔 동안 AI의 명령을 관문에서 붙잡는다 (CdpHold, 관문의 모든 연결이 함께 쓴다).
 export class CdpGate {
   private readonly peers = new Set<{ close(): void }>();
   /** 연결마다 건 바깥 가로채기 (막은 출처를 모은다) */
   private readonly guards: FetchGuard[] = [];
+  /** 내가 하기: 사람이 쥔 동안 AI의 명령을 붙잡는다 (SiteTurn이 서버의 답으로 정한다) */
+  readonly hold = new CdpHold();
   private closed = false;
 
   private constructor(
@@ -87,6 +91,7 @@ export class CdpGate {
   async close(): Promise<void> {
     if (this.closed) return;
     this.closed = true;
+    this.hold.close();
     for (const peer of this.peers) peer.close();
     this.peers.clear();
     this.server.closeAllConnections();
@@ -193,7 +198,7 @@ export class CdpGate {
       }
       upstream?.close();
     });
-    peer.messages((text) => {
+    const forward = (text: string) => {
       let relay: Relay;
       try {
         relay = filter.fromClient(text);
@@ -205,6 +210,15 @@ export class CdpGate {
         for (const down of relay.down) peer.send(down);
         waiting.push(...relay.up);
       }
+    };
+    // 사람이 쥔 동안은 붙잡아 두었다가 풀릴 때 보낸다 (움직임은 보내지 않고 답한다)
+    const deliver = (held: HoldRelay) => {
+      if (held.down !== null) peer.send(held.down);
+      else if (held.up !== null) forward(held.up);
+    };
+    peer.messages((text) => {
+      const held = this.hold.take(text, deliver);
+      if (held !== null) deliver(held);
     });
     try {
       upstream = new WebSocket(await target());
