@@ -67,14 +67,10 @@ export class ListsRead extends Read<Record<string, never>> {
 
   async run(work: Work, actor: Actor): Promise<ListsView> {
     const space = actor.requireSpace();
-    const rows = await work.rows(lists, { space_id: space }, { order: ['name asc'] });
+    const rows = await work.rows(lists, { space_id: space }, { order: ['name'] });
     const views: ListView[] = [];
     for (const row of rows) {
-      const people = await work.rows(
-        subscribers,
-        { list_id: row.id },
-        { order: ['created_at asc'] },
-      );
+      const people = await work.rows(subscribers, { list_id: row.id }, { order: ['created_at'] });
       const recent = await work.rows(
         sends,
         { list_id: row.id, kind: 'list' },
@@ -252,11 +248,7 @@ export class ListsTool extends Read<Record<string, never>> {
   }
 
   async run(work: Work, actor: Actor): Promise<AgentListsView> {
-    const rows = await work.rows(
-      lists,
-      { space_id: actor.requireSpace() },
-      { order: ['name asc'] },
-    );
+    const rows = await work.rows(lists, { space_id: actor.requireSpace() }, { order: ['name'] });
     const out: (ListRow & ListCounts)[] = [];
     for (const row of rows) out.push({ ...row, ...(await countsOf(work, row.id)) });
     return new AgentListsView(out);

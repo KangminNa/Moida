@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppMailBox } from './AppMailBox';
+import { ListsBox } from './ListsBox';
 
 // email의 콘솔 화면 (일 › 메일 구독, 2026-11-26).
 //   보낼 소식: 앱의 글이 공개되면 생긴다. "보내기"를 눌러야 지금 구독 중인 사람들에게 나간다 (원칙 7: 바깥 전송은 사람이 정한다)
@@ -14,7 +15,7 @@ type Props = {
 type Send = {
   id: string;
   /** news: 가입자 소식 메일 (대화의 결과 카드에서 승인하면 나간다, 2026-11-27) */
-  kind: 'post' | 'news' | 'app';
+  kind: 'post' | 'news' | 'app' | 'list';
   appName: string | null;
   title: string;
   link: string | null;
@@ -72,6 +73,7 @@ const KIND: Record<string, string> = {
   post: '글 소식',
   news: '가입자 소식',
   app: '앱 소식',
+  list: '받는 사람 목록',
 };
 const day = (iso: string) => new Date(iso).toLocaleDateString('ko-KR');
 
@@ -218,6 +220,7 @@ export default function MailPage({ call, notify }: Props) {
       <UsageBox usage={data.usage} />
       <TemplateBox preview={preview} />
       <AppMailBox call={call} notify={notify} />
+      <ListsBox call={call} notify={notify} />
       <section aria-label="새 글 소식">
         <b>새 글 소식</b>
         {data.sends.length === 0 ? (
@@ -228,12 +231,12 @@ export default function MailPage({ call, notify }: Props) {
               <li key={s.id} className="panel">
                 <b>
                   [{s.kind === 'news' ? '가입자 소식' : s.appName}
-                  {s.kind === 'app' ? ' 소식' : ''}] {s.title}
+                  {s.kind === 'app' ? ' 소식' : s.kind === 'list' ? ' 목록' : ''}] {s.title}
                 </b>
                 <small className="note">
                   {STATUS[s.status]} · {day(s.createdAt)} ·{' '}
                   {s.status === 'draft'
-                    ? `가입자 ${s.total}명 · 대화의 결과 카드에서 승인하면 나가요`
+                    ? `${s.kind === 'news' ? '가입자' : '받는 사람'} ${s.total}명 · 대화의 결과 카드에서 승인하면 나가요`
                     : s.status === 'ready'
                       ? `구독자 ${s.total}명에게 보낼 수 있어요`
                       : `${s.sent}/${s.total}통 보냄`}

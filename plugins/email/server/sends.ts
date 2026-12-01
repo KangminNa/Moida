@@ -113,9 +113,10 @@ export class Overview extends Read<Record<string, never>> {
                      ELSE p.app_id = s.app_id END) AS waiting
       FROM email.sends s WHERE s.space_id = ${space}
       ORDER BY s.created_at DESC LIMIT ${Overview.SENDS}`;
+    // 받는 사람 목록에 넣은 사람은 목록 칸에서 따로 본다 (lists.ts)
     const people = await work.rows(
       subscribers,
-      {},
+      { list_id: null },
       {
         order: ['created_at desc'],
         limit: Overview.PEOPLE,
