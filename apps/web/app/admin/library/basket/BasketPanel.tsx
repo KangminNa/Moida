@@ -45,7 +45,7 @@ function draftInstruction(items: readonly Item[]): string {
   });
   const rest = items.length - names.length;
   return [
-    '아래 스크랩으로 블로그 초안을 써 주세요.',
+    '아래 스크랩으로 블로그 글을 써 주세요.',
     ...names,
     ...(rest > 0 ? [`- 외 ${rest}개`] : []),
   ].join('\n');
@@ -57,12 +57,12 @@ function detailOf(item: Item): string | null {
   return [item.url, item.note].filter((t) => t && t !== head).join(' · ') || null;
 }
 
-// 스크랩: 글을 쓰려고 모아 둔 세션·글·링크·메모. 여기서는 링크와 메모를 담고, 지우고, 초안 작업을 맡긴다.
+// 스크랩: 글을 쓰려고 모아 둔 세션·글·링크·메모. 여기서는 링크와 메모를 담고, 지우고, 글 쓰기를 맡긴다.
 // 스크랩을 지워도 가리키던 세션·글은 그대로다.
 export function BasketPanel() {
   // 스크랩이 바뀌는 신호는 없다: 처음과 다시 연결될 때, 그리고 여기서 바꾼 뒤에 읽는다
   const basket = useLiveValue('basket', () => api<Basket>('GET', '/api/basket/items'), []);
-  /** 추가 폼의 동작. 초안 쓰기 · 삭제와 함께 돌 수 있어 따로 둔다 */
+  /** 추가 폼의 동작. 글 쓰기 · 삭제와 함께 돌 수 있어 따로 둔다 */
   const save = useAction();
   const action = useAction();
   const [kind, setKind] = useState<NewKind>('link');
@@ -70,7 +70,7 @@ export function BasketPanel() {
   const [title, setTitle] = useState('');
   const [note, setNote] = useState('');
   const items = basket.data?.items ?? null;
-  // 오류는 한 자리에 보인다: 추가와 초안 쓰기는 시작할 때 서로의 앞 오류도 지운다
+  // 오류는 한 자리에 보인다: 추가와 글 쓰기는 시작할 때 서로의 앞 오류도 지운다
   const error = save.problem ?? action.problem ?? basket.error;
   /** 응답을 못 받아 다시 눌러도 하나만 담기게, 담은 뒤에만 새 값으로 바꾼다 */
   const requestId = useRef('');
@@ -170,9 +170,9 @@ export function BasketPanel() {
 
       {items && items.length > 0 && (
         <div className="row">
-          {/* 초안은 대화로 맡긴다 (2026-11-28 정리): 스크랩을 지시에 담은 새 대화가 열린다 */}
+          {/* 글 쓰기는 대화로 맡긴다 (2026-11-28 정리): 스크랩을 지시에 담은 새 대화가 열린다 */}
           <Link className="cta small" href={chatDraftHref(draftInstruction(items))}>
-            이 스크랩으로 초안 쓰기
+            이 스크랩으로 글 쓰기
           </Link>
         </div>
       )}

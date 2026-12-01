@@ -34,7 +34,7 @@
           "task-drafts",
           "post-public"
         ],
-        "asks": ["session", "app-members", "app-rows"]
+        "asks": ["session", "app-members", "app-rows", "chat-tasks"]
       },
       "registries": {
         "provides": ["action-checks", "app-hosts", "settings"],
@@ -44,7 +44,7 @@
     "task": {
       "dependsOn": ["platform"],
       "schemas": ["task"],
-      "lookups": { "asks": ["app", "post-version", "task-drafts"] },
+      "lookups": { "provides": ["chat-tasks"], "asks": ["app", "post-version", "task-drafts"] },
       "registries": {
         "provides": ["leases", "plugin-approvals", "plugin-chats", "run-records", "settings"],
         "asks": ["action-checks", "settings", "site"]

@@ -21,7 +21,7 @@ Moida가 모든 앱에 주는 것은 데이터와 그 읽기 · 쓰기뿐이다 
 ## 데이터 (약속 moida: 1)
 
 그 주소의 데이터가 블록 하나로 온다: `moida.page`(`<script src="_/moida.js">`를 실으면) 또는 `JSON.parse(document.getElementById('moida-data').textContent)`.
-화면을 바꾸지 않고 다른 주소의 데이터가 필요하면 `await moida.data('posts/<글>')` · `moida.data('m/<메뉴>', 다음 쪽 커서)` · `moida.data('')`(첫 화면). 다른 공개 앱의 글이면 `{ redirect }`만 온다. 방문자 데이터라 초안은 없고, 미리 보기 · 기본 도메인에서도 된다.
+화면을 바꾸지 않고 다른 주소의 데이터가 필요하면 `await moida.data('posts/<글>')` · `moida.data('m/<메뉴>', 다음 쪽 커서)` · `moida.data('')`(첫 화면). 다른 공개 앱의 글이면 `{ redirect }`만 온다. 방문자 데이터라 비공개 글은 없고, 미리 보기 · 기본 도메인에서도 된다.
 앱 종류로 나누지 않는다: 어느 앱이든 같은 주소 규칙이고, 그 앱에 없는 데이터는 빈 목록 · null이다.
 
 | 이름 | 있는 화면 | 내용 |

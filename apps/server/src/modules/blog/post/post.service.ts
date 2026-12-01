@@ -2,9 +2,12 @@ import { Injectable } from '@nestjs/common';
 import {
   Actor,
   AgentActor,
+  Conflict,
   Database,
+  DomainError,
   EntityService,
   Idempotency,
+  Lookups,
   RuleViolation,
   SensitivePolicy,
   type Sql,
@@ -14,6 +17,7 @@ import { AppRepository } from '../app/app.repository';
 import { MenuRepository } from '../menu/menu.repository';
 import { Post } from './post';
 import type {
+  BulkPostsInput,
   CreatePostInput,
   PostMenuInput,
   PostStatusInput,
@@ -22,6 +26,7 @@ import type {
   SavePostInput,
 } from './post.input';
 import { PostRepository } from './post.repository';
+import { BulkPostsView } from './post.view';
 import { PostContent } from './post-content';
 import { PostPublish } from './post-publish.policy';
 import { SlugPolicy } from './slug.policy';
@@ -39,6 +44,7 @@ export class PostService extends EntityService<Post> {
   constructor(
     db: Database,
     private readonly sensitive: SensitivePolicy,
+    private readonly lookups: Lookups,
   ) {
     super(db);
   }
@@ -170,6 +176,11 @@ export class PostService extends EntityService<Post> {
     const [body] = this.sensitive.scrub('body', req.body);
     const content = PostContent.write(title, body);
     const scope = actor instanceof AgentActor ? actor.taskId : (actor.id ?? spaceId);
+    // 대화마다 글 하나 (2026-12-01): 대화의 일이 새 글을 만들려 하면 그 대화의 일들을 task에 묻는다
+    const task = req.postId === null ? actor.runTask() : null;
+    const chatTasks = task
+      ? [...(await this.lookups.visible('chat-tasks', actor, [task])).keys()]
+      : [];
     return this.transaction(async (tx) => {
       const posts = new PostRepository(tx);
       const once = new Idempotency(tx, scope, req.requestId, PostService.DRAFT);
@@ -178,6 +189,7 @@ export class PostService extends EntityService<Post> {
       const now = new Date();
       let post: Post;
       if (req.postId === null) {
+        await this.assertOnePerChat(posts, spaceId, chatTasks, req);
         const wanted = SlugPolicy.fromTitle(content.title);
         const slug = SlugPolicy.pick(wanted, await posts.takenSlugs(spaceId, wanted, null), false);
         post = Post.open(actor, content, { ...req.changes, slug }, req.requestId, now);
@@ -194,6 +206,24 @@ export class PostService extends EntityService<Post> {
       await once.remember({ postId: post.id });
       return post;
     });
+  }
+
+  /** 같은 대화가 그 앱에 만든 비공개 글이 있으면 새 글을 만들지 않고 그 글을 고치게 한다 (409) */
+  private async assertOnePerChat(
+    posts: PostRepository,
+    spaceId: string,
+    chatTasks: readonly string[],
+    req: SaveDraftInput,
+  ): Promise<void> {
+    if (chatTasks.length === 0) return;
+    const open = await posts.openInTasks(spaceId, chatTasks, {
+      appId: req.appId ?? null,
+      menuId: req.menuId ?? null,
+    });
+    if (open)
+      throw new Conflict(
+        `이 대화의 비공개 글을 고쳐요: ${open.id} (v${open.version}). post_id와 base_version으로 고쳐 주세요`,
+      );
   }
 
   changeStatus(actor: Actor, req: PostStatusInput): Promise<Post> {
@@ -242,6 +272,36 @@ export class PostService extends EntityService<Post> {
       }
       return live.length;
     });
+  }
+
+  /**
+   * 앱 관리 › 글의 한꺼번에 (2026-12-01, 관리자만): 고른 글을 공개하거나 휴지통으로. 관리자가 누른 것이 곧 승인이다.
+   * 공개는 글마다 따로 해서 하나가 막혀도(앱 밖 · 이미 공개 · 없는 글) 나머지는 된다. 막힌 글은 까닭과 함께 돌려준다
+   */
+  async bulk(actor: Actor, req: BulkPostsInput): Promise<BulkPostsView> {
+    actor.assertOwner();
+    if (req.action === 'trash') {
+      await this.trashMany(actor, req.ids);
+      return new BulkPostsView(req.ids, []);
+    }
+    const spaceId = Post.spaceOf(actor);
+    const done: string[] = [];
+    const failed: { id: string; error: string }[] = [];
+    for (const id of req.ids) {
+      try {
+        await this.transaction(async (tx) => {
+          const posts = new PostRepository(tx);
+          const post = await posts.lock(spaceId, id);
+          post.changeStatus(Post.PUBLISHED, actor, new Date());
+          await posts.save(post);
+        });
+        done.push(id);
+      } catch (e) {
+        if (!(e instanceof DomainError)) throw e;
+        failed.push({ id, error: e.message });
+      }
+    }
+    return new BulkPostsView(done, failed);
   }
 
   recover(actor: Actor, req: PostVersionInput): Promise<Post> {

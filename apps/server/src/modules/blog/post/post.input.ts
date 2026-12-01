@@ -338,3 +338,32 @@ export class ToolPostsInput extends BaseRequest {
     });
   }
 }
+
+/**
+ * 앱 관리 › 글의 한꺼번에 (2026-12-01, POST /api/posts/bulk, 관리자만): 고른 비공개 글을 공개하거나 휴지통으로.
+ * { ids: 글 id 100개까지, action: publish · trash }
+ */
+export class BulkPostsInput extends BaseRequest {
+  static readonly ACTIONS: readonly string[] = ['publish', 'trash'];
+  private static readonly MAX = 100;
+  private static readonly ID = /^[0-9a-f-]{36}$/i;
+
+  private constructor(
+    readonly ids: readonly string[],
+    readonly action: string,
+  ) {
+    super();
+  }
+
+  static from(raw: unknown): BulkPostsInput {
+    return BaseRequest.read(raw, (f) => {
+      const ids = f.optionalTextList('ids', BulkPostsInput.MAX, 36) ?? [];
+      if (ids.length === 0) f.reject('ids', '글을 골라 주세요');
+      if (ids.some((id) => !BulkPostsInput.ID.test(id))) f.reject('ids', '맞지 않는 글 id예요');
+      const action = f.text('action', 20);
+      if (!BulkPostsInput.ACTIONS.includes(action))
+        f.reject('action', 'publish · trash 중 하나예요');
+      return new BulkPostsInput([...new Set(ids)], action);
+    });
+  }
+}

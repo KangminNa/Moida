@@ -8,7 +8,7 @@
 //   4. references/의 파일은 그 스킬 어딘가에서 가리킨다 (아무도 읽지 않는 참고 파일을 남기지 않는다)
 //   5. 지침 문서(skills · docs · AGENTS.md · CLAUDE.md들)의 상대 경로 md 링크가 실제로 있다 (문서 이름을 바꿀 때 깨지기 쉽다)
 //   6. 스킬에 비밀값 모양(sk-ant- · ghp_ · AKIA)과 개인 절대 경로(/home/<이름> · /Users/)가 없다
-//   7. 러너 스킬과 지시문 틀에 옛 말(팀원 · 팀장)이 없다 (2026-11-21 팀 없음 결정. 일꾼 · 대표로 쓴다)
+//   7. 러너 스킬과 지시문 틀에 옛 말(팀원 · 팀장, 블로그의 초안)이 없다 (2026-11-21 팀 없음 결정 · 2026-12-01 글은 공개 · 비공개뿐)
 //   8. AGENTS.md의 명령 표에 적은 `pnpm <스크립트>`가 package.json에 있다
 //   9. 러너 스킬과 지시문 틀은 콘솔에서 고칠 수 있는 모양이다: 파일 수 · 파일 하나 · 합친 크기 · 경로(SKILL.md · references/*.md).
 //      한도는 서버 SkillFiles(apps/server/src/modules/task/skill/skill-files.ts)의 값을 그대로 읽는다 (2026-11-29: 손으로 옮겨 적은
@@ -29,7 +29,14 @@ const ROLES = new Set(
   ),
 );
 const TEMPLATE_SKILLS = new Set(['moida-runner']);
-const OLD_WORDS = ['팀원', '팀장'];
+// 옛 말과 그 자리의 말. 블로그 글은 공개 · 비공개뿐이다 (2026-12-01): 블로그 글을 "초안"으로 부르지 않는다
+const OLD_WORDS = new Map([
+  ['팀원', '일꾼 · 대표'],
+  ['팀장', '일꾼 · 대표'],
+  ['새 초안', '새 글'],
+  ['블로그 초안', '비공개 글'],
+  ['고칠 초안', '고칠 글'],
+]);
 const SECRET = [/sk-ant-[A-Za-z0-9_-]{8}/, /ghp_[A-Za-z0-9]{20}/, /AKIA[0-9A-Z]{16}/];
 const PERSONAL_PATH = [/\/home\/(?!user\b)[a-z][\w-]*\//, /\/Users\/[\w-]+\//];
 const PNPM_BUILTINS = new Set(['run', 'install', 'exec', 'dlx', 'add', 'i', 'test']);
@@ -141,9 +148,8 @@ for (const name of readdirSync(skillsDir).filter((n) =>
       );
   }
   if (head['moida-where'] === 'runner' || TEMPLATE_SKILLS.has(name))
-    for (const word of OLD_WORDS)
-      if (joined.includes(word))
-        problems.push(`skills/${name}: 옛 말 "${word}" (일꾼 · 대표로 써요)`);
+    for (const [word, now] of OLD_WORDS)
+      if (joined.includes(word)) problems.push(`skills/${name}: 옛 말 "${word}" (${now}로 써요)`);
 }
 if (descriptions > 8000)
   problems.push(`skills: description을 모두 합쳐 8000자를 넘어요 (${descriptions}자)`);

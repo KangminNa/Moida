@@ -14,6 +14,7 @@ import { AgentRepository } from '../agent/agent.repository';
 import { AppApproval } from '../approval/app-approval.policy';
 import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
+import { PostApproval } from '../approval/post-approval.policy';
 import { OutputRepository } from '../output/output.repository';
 import { LearnedRuleRepository } from '../rule/rule.repository';
 import { RunnerRepository } from '../runner/runner.repository';
@@ -81,6 +82,7 @@ export class ChatResultService extends BaseService {
       if (chat.agentId === null || chat.trashed || (await chats.busy(chat))) return;
       const approvals = new ApprovalRepository(tx);
       const outputs = new OutputRepository(tx);
+      await this.offerPosts(actor, approvals, await chats.chatTaskIds(chat), chat, now);
       const actions = await approvals.lockUncarded(chat.id);
       const open = await approvals.lockOpenCard(chat.id);
       const made = await outputs.uncardedInChat(spaceId, chat.id);
@@ -295,6 +297,27 @@ export class ChatResultService extends BaseService {
    * 공개 승인(AppApproval.forAppCode)을 싣는다. 관리자가 이 대화에서 그 앱의 배포 · 수정을 요청했으면 바로 승인한다. 결재 요청이 다시 settle을 불러 카드에 실린다. 대화의 일이 아니거나
    * 바로 보인 버전(비공개 앱)이면 아무것도 하지 않는다 (알림과 코드 탭이 맡는다). 같은 버전이 두 번 와도 결재는 하나
    */
+  /**
+   * 이 대화의 일이 만든 비공개 글에 공개 결재가 없으면 서버가 지금 버전으로 올린다 (2026-12-01, PostApproval):
+   * 같은 트랜잭션에서 아래 lockUncarded가 그 결재를 실을 것으로 보아 받을 것(글)이 채워지고 결과 카드에 실린다.
+   * 대화를 잠근 뒤라 같은 글에 두 번 올리지 않는다 (기다리는 결재가 있으면 넘어간다)
+   */
+  private async offerPosts(
+    actor: Actor,
+    approvals: ApprovalRepository,
+    taskIds: readonly string[],
+    chat: { id: string; spaceId: string; partnerId: string },
+    now: Date,
+  ): Promise<void> {
+    const drafts = await this.lookups.visible('task-drafts', actor, taskIds);
+    const versions = await this.lookups.visible('post-version', actor, [...drafts.keys()]);
+    const seen = await approvals.publishSeen(chat.spaceId, [...versions.keys()]);
+    for (const due of PostApproval.due(versions, seen))
+      await approvals.save(
+        PostApproval.forChat(chat, { ...due, label: drafts.get(due.postId) }, now),
+      );
+  }
+
   async offerAppCode(actor: Actor, spaceId: string, req: AppCodeAddedInput): Promise<void> {
     if (!(actor instanceof SystemActor)) throw new Forbidden('system');
     if (!req.offered || req.taskId === null) return;

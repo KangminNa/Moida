@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Query } from '@nestjs/common';
 import { type Actor, CurrentActor } from '../../platform';
 import {
+  BulkPostsInput,
   CreatePostInput,
   ListPostsInput,
   PostMenuInput,
@@ -13,6 +14,7 @@ import {
 import { PostQuery } from './post.query';
 import { PostService } from './post.service';
 import type {
+  BulkPostsView,
   PostPageView,
   PostView,
   PublicPostPageView,
@@ -55,6 +57,13 @@ export class PostController {
   async create(@CurrentActor() actor: Actor, @Body() body: unknown): Promise<SavedPostView> {
     const post = await this.service.create(actor, CreatePostInput.from(body));
     return post.view();
+  }
+
+  /** 앱 관리 › 글의 한꺼번에 (2026-12-01, 관리자만): { ids, action: publish · trash } → 된 글 · 막힌 글과 까닭 */
+  @HttpCode(200)
+  @Post('bulk')
+  bulk(@CurrentActor() actor: Actor, @Body() body: unknown): Promise<BulkPostsView> {
+    return this.service.bulk(actor, BulkPostsInput.from(body));
   }
 
   @Put(':id')

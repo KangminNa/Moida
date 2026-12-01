@@ -3,7 +3,7 @@ import type { AppCodeVersion, PostStatus, PublicApp } from './types';
 // 글의 화면 이름
 
 export const POST_STATUS_LABELS: Record<PostStatus, string> = {
-  draft: '초안',
+  draft: '비공개',
   published: '공개',
   unlisted: '링크 공개',
 };
@@ -17,7 +17,7 @@ export const POST_STATUS_CHOICES: readonly [PostStatus, string][] = [
 
 /** 공개 범위를 바꾼 뒤의 알림 */
 export const POST_STATUS_DONE: Record<PostStatus, string> = {
-  draft: '초안으로 돌렸어요',
+  draft: '비공개로 돌렸어요',
   published: '글을 공개했어요',
   unlisted: '링크 공개로 바꿨어요',
 };

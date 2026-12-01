@@ -15,7 +15,7 @@ import { StoreTermsNotice } from './StoreTermsNotice';
 function summary(app: AdminApp): string {
   const c = app.counts;
   if (!c) return '';
-  return [`공개 글 ${c.published}`, c.drafts > 0 ? `초안 ${c.drafts}` : '', `메뉴 ${c.menus}`]
+  return [`공개 ${c.published}`, c.drafts > 0 ? `비공개 ${c.drafts}` : '', `메뉴 ${c.menus}`]
     .filter(Boolean)
     .join(' · ');
 }
