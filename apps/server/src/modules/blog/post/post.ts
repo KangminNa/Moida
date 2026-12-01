@@ -104,6 +104,8 @@ export class Post extends TableEntity<PostRow, PostNew> {
         app_id: null,
         main_wiki_id: null,
         published_at: null,
+        // AI가 처음 만든 글이면 그 작업 (2026-12-01): 다시 맡긴 회차가 이 초안을 찾아 고친다 (Lookups task-drafts)
+        made_by_task: by.runTask(),
       },
       content,
       0,

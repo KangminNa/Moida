@@ -196,6 +196,22 @@ export class PostQuery extends BaseQuery {
     return new Map(rows.map((r) => [r.id, String(r.version)]));
   }
 
+  /**
+   * 작업들이 처음 만든 임시 글 (2026-12-01, platform Lookups 'task-drafts'): 받을 것이 빠져 다시 맡긴 회차가 앞 회차의 초안을
+   * 새로 만들지 않고 고치게 task가 묻는다 (서버 · 관리자만). 묻는 id는 작업이고 답의 열쇠는 글 id, 값은 "제목 (버전 n)". 최근 고친 순 20개
+   */
+  async draftsOf(actor: Actor, taskIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    // 대화를 다시 맡기는 서버(system)와 관리자만. 작업 id가 공간마다 달라 서버의 물음은 공간으로 거르지 않는다
+    if (!actor.canManage()) return new Map();
+    const space = actor.spaceId === null ? this.sql`` : this.sql`AND space_id = ${actor.spaceId}`;
+    const rows = await this.sql<Pick<PostRow, 'id' | 'title' | 'version'>[]>`
+      SELECT id, title, version FROM blog.posts
+      WHERE made_by_task = ANY(${taskIds as string[]}::uuid[]) ${space}
+        AND status = ${Post.DRAFT} AND deleted_at IS NULL
+      ORDER BY updated_at DESC LIMIT 20`;
+    return new Map(rows.map((r) => [r.id, `${r.title || '제목 없음'} (버전 ${r.version})`]));
+  }
+
   async library(actor: Actor, filter: LibraryInput): Promise<readonly LibraryRow[]> {
     actor.assertOwner();
     if (filter.project !== null) return [];

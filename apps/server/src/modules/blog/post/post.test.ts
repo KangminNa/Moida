@@ -44,6 +44,7 @@ function stored(fields: Partial<LoadedPost>): Post {
     cover_blob_hash: null,
     align: 'left',
     published_at: null,
+    made_by_task: null,
     updated_at: now,
     deleted_at: null,
     purge_after: null,

@@ -207,6 +207,23 @@ export class ChatRepository extends TableRepository<ChatRow, Chat> {
   }
 
   /**
+   * 이 대화의 일(모든 회차 · 답 · 검토와 그 아래)의 id, 최근 14일 (2026-12-01): 다시 맡긴 회차가 앞 회차가 만든 초안을 찾는다
+   * (platform Lookups 'task-drafts')
+   */
+  async chatTaskIds(chat: Chat): Promise<string[]> {
+    const rows = await this.sql<Pick<TaskRow, 'id'>[]>`
+      WITH RECURSIVE tree AS (
+        SELECT id FROM task.tasks
+        WHERE space_id = ${chat.spaceId} AND request_id LIKE ${`${ChatRequest.TURN_PREFIX}${chat.id}:%`}
+          AND created_at > now() - interval '14 days'
+        UNION ALL
+        SELECT t.id FROM task.tasks t JOIN tree ON t.parent_id = tree.id
+      )
+      SELECT id FROM tree LIMIT 500`;
+    return rows.map((r) => r.id);
+  }
+
+  /**
    * 이번 회차(맨 위 회차 작업과 그 아래)에서 앱 코드 만들기 일(payload.appCode)이 끝났는가 (스토어 2-6).
    * 비공개 앱의 새 버전은 승인 없이 바로 보여서 받을 것 app_code의 증거가 이것뿐이다
    */

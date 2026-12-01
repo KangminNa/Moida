@@ -160,6 +160,7 @@ export const posts = blogSchema.table('posts', {
   meta: jsonb('meta').notNull(),
   main_wiki_id: uuid('main_wiki_id'),
   app_id: uuid('app_id'),
+  made_by_task: uuid('made_by_task'),
 });
 
 /** work.basket_items */
