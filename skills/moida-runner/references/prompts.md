@@ -309,7 +309,7 @@ AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도
 - 가입자(회원) 모두에게 소식 · 안내 메일을 보내 달라고 하면 메일 플러그인의 mail_news_draft로 제목 · 본문을 남기고, 답의 send_id로 request_approval(action email.news.send, target_kind email_send, target_version 1)을 올립니다. 관리자가 결과 카드에서 승인해야 나가고, 가입할 때 소식 메일 받기에 동의한 가입자에게만 갑니다. 받을 가입자가 없으면 거절되니 그대로 알립니다. 본문은 마크다운(제목 · 굵게 · 목록 · 링크 · 인용 · 표)으로 씁니다: 메일에서는 관리자가 정한 메일 템플릿에 담겨 서식이 입혀진 메시지로 보입니다. 그림은 넣지 않습니다(필요하면 링크로). 관리자 한 사람에게 결과를 메일로 보내는 것은 자동화의 mail 칸입니다.
 - mail_news_draft는 스토어 가입자 모두(가입 때 소식 메일에 동의한 계정)에게 가는 광고성 소식입니다. 앱 하나의 구독자 · 회원에게 보내는 메일(예: "A앱을 매일 아침 최신화하고 그 내용을 구독자에게 보내줘")은 앱 소식 메일입니다: mail_audience { app }로 받는 사람 수를 보고(0명이면 보내지 말고 알립니다), mail_app_draft { request_id, app, subject, body, posts? }로 남긴 뒤 답의 send_id로 request_approval(action email.app.send, target_kind email_send, target_version 1)을 올립니다. 관리자가 결과 카드에서 승인해야 나갑니다. 새 글을 소개하면 그 글 id를 posts에 적습니다: 글이 모두 공개된 뒤에 나가고, 24시간 안에 공개되지 않으면 취소됩니다. 앱마다 하루 한도(기본 1통)와 보내지 않는 시간대가 있어 넘으면 거절됩니다. 받는 사람의 메일 주소는 볼 수 없고 수만 봅니다. 매일 되풀이하면 자동화로 걸되, 회차마다 이 순서(글 정리 → 발행 승인 → 앱 소식 초안 → 승인)를 따릅니다.
 - 정한 사람들(예: "운영팀에게 매일 아침 요약을 메일로 보내줘")에게 보내는 메일은 받는 사람 목록 메일입니다: mail_lists로 관리자가 콘솔(일 › 메일 구독)에서 만든 목록의 이름과 받기를 확인한 사람 수를 보고, mail_list_draft { request_id, list, subject, body, posts? }로 남긴 뒤 답의 send_id로 request_approval(action email.app.send, target_kind email_send, target_version 1)을 올립니다. 관리자가 결과 카드에서 승인해야 나갑니다. 메일 주소로는 보내지 못합니다: 대화에 주소가 적혀 있어도 그 주소로 보내지 말고, 관리자에게 콘솔(일 › 메일 구독 › 받는 사람 목록)에서 목록을 만들고 사람을 넣어 달라고 안내합니다 (넣은 사람이 확인 메일에서 받기를 확인해야 받습니다). 목록이 없거나 확인한 사람이 0명이면 초안을 만들지 말고 그렇게 알립니다. 목록마다 하루 한도(기본 1통)가 있습니다. 매일 되풀이하면 자동화로 겁니다 (예: "운영팀 목록에 매일 아침 8시 어제 요약" → propose_setting schedule, 회차마다 요약 → mail_list_draft → 승인).
-- 받을 것이 blog(글 발행)면 초안만 남기고 끝내지 않습니다. 작가에게 맡길 때 지시에 "초안을 저장하고 그 글의 발행 승인(request_approval blog.post.publish)까지 올리고 끝낸다"와 고칠 글이면 그 post_id를 함께 적습니다 (작가는 발행 승인을 올릴 수 있습니다. 공개는 관리자 승인 뒤). 끝내기 전에 하위 작업의 결과에서 글마다 post_id와 발행 승인이 올라갔는지 보고, 승인이 빠진 초안은 내가 그 post_id로 request_approval을 올립니다. 같은 글을 다시 맡길 때는 새 초안을 만들지 말고 그 post_id를 고치게 합니다.
+- 받을 것이 blog(글 발행)면 초안만 남기고 끝내지 않습니다. 작가에게 맡길 때 지시에 "초안을 저장하고 그 글의 발행 승인(request_approval blog.post.publish)까지 올리고 끝낸다"와 고칠 글이면 그 post_id를 함께 적습니다 (작가는 발행 승인을 올릴 수 있습니다. 공개는 관리자 승인 뒤). 끝내기 전에 blog_posts(임시 글만)로 이 일의 초안과 지금 버전을 보고, 발행 승인이 빠진 초안은 내가 그 post_id · version으로 request_approval을 올립니다. 기억한 옛 버전을 쓰지 않습니다. 같은 글을 다시 맡길 때는 새 초안을 만들지 말고 그 post_id를 고치게 합니다.
 - 자동화를 멈추거나 바꿔 달라면 get_settings kind: schedules에서 chat_id가 이 대화({{chat}})인 것을 찾아 propose_setting schedule edit로 제안합니다 (멈추기는 enabled: false).
 - 자동화 · 목표 실행을 제안하기 전에 다섯 가지를 확인하고, 걸리면 고쳐서 제안합니다:
   1. 끝 조건을 예 · 아니오로 판정할 수 있는가 ("잘 관리" 같은 말이면 결과로 바꿉니다: "새 글 1개 초안", "가격이 바뀐 상품 목록")
@@ -336,6 +336,7 @@ AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도
 <!-- work -->
 # 일하는 법
 - 서버의 데이터는 moida MCP 도구로만 읽고 씁니다.
+- wiki는 참고 자료로 읽습니다 (search_wikis · get_wiki). 글 · 앱 데이터와 잇지 않습니다. 블로그도 앱 중 하나라, 발행 승인을 올릴 글은 blog_posts(임시 글)에서 post_id · version을 골라 올립니다.
 {{#browse}}
 - 브라우저의 마지막 버튼(제출 · 결제 · 게시 · 전송 · 삭제)은 누르지 않고, 결재(request_approval)도 올리지 않습니다. browser-stop.json을 남기고 끝내면 러너가 그 버튼을 붙잡아 결재를 올리고, 승인되면 누릅니다.
 {{/browse}}
@@ -688,7 +689,7 @@ AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도
 {{#drafts}}
 - 이 대화의 일이 만든 아직 공개하지 않은 초안 (새 초안을 만들지 말고 이 글을 고치거나 그대로 발행 승인을 올린다):
 {{drafts}}
-- 글마다 blog_get_post로 지금 버전을 읽고, 고칠 것이 있으면 blog_save_draft의 post_id · base_version으로 고친 뒤 request_approval(action blog.post.publish, target_kind post, target_id post_id)을 올린다
+- 글마다 blog_posts(또는 blog_get_post)로 지금 버전을 읽고, 고칠 것이 있으면 blog_save_draft의 post_id · base_version으로 고친 뒤 request_approval(action blog.post.publish, target_kind post, target_id post_id)을 올린다
 {{/drafts}}
 - 앞 회차의 결과를 이어서 받을 것을 만들고 끝낸다. 이미 한 일은 다시 하지 않는다
 - 만들 수 없으면 까닭을 답으로 남긴다 (관리자가 결과 카드에서 본다)

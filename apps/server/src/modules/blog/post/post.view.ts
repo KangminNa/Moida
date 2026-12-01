@@ -223,3 +223,31 @@ export class ToolDraftView {
     };
   }
 }
+
+/** blog_posts의 한 줄 (2026-12-01): 발행 승인에 쓸 글 id · 버전과 든 곳 */
+export class ToolPostRowView {
+  constructor(private readonly row: Readonly<PostRow>) {}
+
+  toJSON() {
+    const r = this.row;
+    return {
+      post_id: r.id,
+      title: r.title ?? '',
+      version: r.version,
+      status: r.status,
+      app_id: r.app_id,
+      menu_id: r.menu_id,
+      issue_id: r.issue_id,
+      updated_at: r.updated_at,
+    };
+  }
+}
+
+/** blog_posts의 답 */
+export class ToolPostListView {
+  constructor(private readonly posts: readonly ToolPostRowView[]) {}
+
+  toJSON() {
+    return { posts: this.posts.map((p) => p.toJSON()) };
+  }
+}

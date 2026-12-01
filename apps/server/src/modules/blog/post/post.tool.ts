@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
-import { ReadPostInput, SaveDraftInput } from './post.input';
+import { ReadPostInput, SaveDraftInput, ToolPostsInput } from './post.input';
 import { PostQuery } from './post.query';
 import { PostService } from './post.service';
-import type { ToolDraftView, ToolPostView } from './post.view';
+import type { ToolDraftView, ToolPostListView, ToolPostView } from './post.view';
 import { PostContent } from './post-content';
 
 // AI 도구의 글 쓰기 (write 권한). 기기와 에이전트의 작업 토큰이 같은 도구를 쓴다.
@@ -84,5 +84,34 @@ export class BlogSaveDraftTool extends BaseTool {
 
   async handle(actor: Actor, raw: unknown, site: string): Promise<ToolDraftView> {
     return (await this.posts.saveDraft(actor, SaveDraftInput.from(raw))).draftView(site);
+  }
+}
+
+/**
+ * 글 목록 (2026-12-01): 블로그도 앱 중 하나라 앱 데이터 도구처럼 줄을 찾는다. 기본은 임시 글만,
+ * 대표 · 작가가 여기서 고른 글의 post_id · version으로 발행 승인(blog.post.publish)을 올린다
+ */
+@Injectable()
+export class BlogPostsTool extends BaseTool {
+  readonly name = 'blog_posts';
+  readonly scope = Actor.WRITE;
+  readonly readOnly = true;
+  readonly inputSchema = {
+    properties: {
+      drafts_only: { type: 'boolean' },
+      app_id: { type: 'string', format: 'uuid' },
+      menu_id: { type: 'string', format: 'uuid' },
+      since: { type: 'string', format: 'date-time' },
+      until: { type: 'string', format: 'date-time' },
+      limit: { type: 'integer', minimum: 1, maximum: ToolPostsInput.LIMIT },
+    },
+  };
+
+  constructor(private readonly posts: PostQuery) {
+    super();
+  }
+
+  handle(actor: Actor, raw: unknown): Promise<ToolPostListView> {
+    return this.posts.forTool(actor, ToolPostsInput.from(raw));
   }
 }

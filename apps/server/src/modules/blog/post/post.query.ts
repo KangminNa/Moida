@@ -3,7 +3,12 @@ import { Actor, BaseQuery, LibraryInput, type LibraryRow, NotFound } from '../..
 import { App } from '../app/app';
 import type { PostRow } from '../blog.tables';
 import { type LoadedPost, Post } from './post';
-import { ListPostsInput, type PostSlugInput, type ReadPostInput } from './post.input';
+import {
+  ListPostsInput,
+  type PostSlugInput,
+  type ReadPostInput,
+  type ToolPostsInput,
+} from './post.input';
 import {
   type PostAppRow,
   PostCountsView,
@@ -13,6 +18,8 @@ import {
   PublicPostPageView,
   PublicPostSummaryView,
   PublicPostView,
+  ToolPostListView,
+  ToolPostRowView,
   ToolPostView,
 } from './post.view';
 
@@ -82,6 +89,25 @@ export class PostQuery extends BaseQuery {
   /**
    * 고칠 수 있는 글 하나 (AI 도구의 읽기, 소재 담기, 사진 올리기). 휴지통 글은 없는 글과 같다.
    */
+  /**
+   * AI 도구의 글 목록 (blog_posts, 2026-12-01, write 권한): 앱 데이터 도구처럼 줄을 골라 발행 승인을 올린다.
+   * 휴지통 밖, 기본은 임시 글만, 최근 고친 순
+   */
+  async forTool(actor: Actor, req: ToolPostsInput): Promise<ToolPostListView> {
+    actor.assertCan(Actor.WRITE);
+    const rows = await this.sql<PostRow[]>`
+      SELECT p.* FROM blog.posts p
+      WHERE ${this.inSpace(actor)} AND p.deleted_at IS NULL
+        ${req.draftsOnly ? this.sql`AND p.status = ${Post.DRAFT}` : this.sql``}
+        ${req.appId === null ? this.sql`` : this.sql`AND p.app_id = ${req.appId}`}
+        ${req.menuId === null ? this.sql`` : this.sql`AND p.menu_id = ${req.menuId}`}
+        ${req.since === null ? this.sql`` : this.sql`AND p.updated_at >= ${req.since}`}
+        ${req.until === null ? this.sql`` : this.sql`AND p.updated_at < ${req.until}`}
+      ORDER BY p.updated_at DESC, p.id DESC
+      LIMIT ${req.limit}`;
+    return new ToolPostListView(rows.map((r) => new ToolPostRowView(r)));
+  }
+
   async editable(actor: Actor, req: ReadPostInput): Promise<ToolPostView> {
     // 이 작업에만 읽기를 허락받은 글(대화의 참조, Actor.mayRead)은 쓰기 권한 없이도 읽는다 (2026-11-15 B)
     if (!actor.mayRead(req.id)) actor.assertCan(Actor.WRITE);

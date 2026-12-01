@@ -305,3 +305,36 @@ export class PostSlugInput extends BaseRequest {
     );
   }
 }
+
+/**
+ * AI 도구의 글 목록 (MCP `blog_posts`, 2026-12-01): 앱 데이터 도구처럼 고를 줄을 찾는다.
+ * 기본은 임시 글만 (발행 승인을 올릴 글). app_id · menu_id · 고친 때(since · until)로 좁힌다
+ */
+export class ToolPostsInput extends BaseRequest {
+  static readonly LIMIT = 50;
+
+  private constructor(
+    readonly draftsOnly: boolean,
+    readonly appId: string | null,
+    readonly menuId: string | null,
+    readonly since: Date | null,
+    readonly until: Date | null,
+    readonly limit: number,
+  ) {
+    super();
+  }
+
+  static from(raw: unknown): ToolPostsInput {
+    return BaseRequest.read(raw, (f) => {
+      const body = (raw ?? {}) as Record<string, unknown>;
+      return new ToolPostsInput(
+        'drafts_only' in body ? f.boolean('drafts_only') : true,
+        menuOf(f, raw, 'app_id') ?? null,
+        menuOf(f, raw, 'menu_id') ?? null,
+        f.optionalDate('since'),
+        f.optionalDate('until'),
+        f.optionalInteger('limit', 1, ToolPostsInput.LIMIT) ?? 20,
+      );
+    });
+  }
+}
