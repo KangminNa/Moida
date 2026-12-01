@@ -188,6 +188,7 @@ export interface MemberRow {
   left_at: Date | null;
   account_id: string | null;
   notify_mail_at: Date | null;
+  news_mail_at: Date | null;
 }
 export type MemberNew = Partial<MemberRow> & Pick<MemberRow, 'id' | 'app_id' | 'nickname' | 'nickname_key' | 'age_confirmed_at'>;
 

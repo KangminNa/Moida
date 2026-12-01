@@ -58,6 +58,7 @@ export class MemberService extends BaseService {
       );
       member.agree(req.agreement.appTermsVersion, req.agreement.appPrivacyVersion);
       if (req.notifyMail) member.setNotify(true, now, place.spaceId);
+      if (req.appNewsMail) member.setAppNews(true, now, place.spaceId);
       await new MemberRepository(tx).save(member);
       return member;
     });
@@ -81,30 +82,47 @@ export class MemberService extends BaseService {
    * 회원 알림 메일 받기 (그 회원만, 2026-11-29 원칙 7의 예외): 켜면 관리자가 이 앱의 회원 알림 메일을 켰을 때
    * 앱이 보내는 알림이 하루 한도 안에서 메일로 온다. 차단 중이어도 끌 수 있다
    */
-  async notify(actor: Actor, place: MemberPlace, req: NotifyInput): Promise<Member> {
+  notify(actor: Actor, place: MemberPlace, req: NotifyInput): Promise<Member> {
+    return this.switchMail(actor, place, (m, now) => m.setNotify(req.on, now, place.spaceId));
+  }
+
+  /**
+   * 앱 소식 메일 받기 (그 회원만, 2026-12-01): 켜면 관리자가 승인한 이 앱의 소식 메일이 구독자와 함께 온다.
+   * 차단 중이어도 끌 수 있다
+   */
+  appNews(actor: Actor, place: MemberPlace, req: NotifyInput): Promise<Member> {
+    return this.switchMail(actor, place, (m, now) => m.setAppNews(req.on, now, place.spaceId));
+  }
+
+  /**
+   * 메일의 해지 링크로 끊었다 (메일 플러그인의 plugin.email.notify_off · app_news_off, 일꾼): 회원의 받기를 끈다.
+   * 이미 목록에서 빠졌으니 이벤트는 남기지 않는다. 두 번 와도 같다
+   */
+  async notifyOff(actor: Actor, appId: string, memberId: string, appNews = false): Promise<void> {
+    actor.assertOwnerOrSystem();
+    await this.transaction(async (tx) => {
+      const members = new MemberRepository(tx);
+      const member = await members.lockOrNull(appId, memberId);
+      if (!member || !(appNews ? member.appNewsOn : member.notifyOn)) return;
+      if (appNews) member.setAppNews(false, new Date(), '', false);
+      else member.setNotify(false, new Date(), '', false);
+      await members.save(member);
+    });
+  }
+
+  private async switchMail(
+    actor: Actor,
+    place: MemberPlace,
+    change: (member: Member, now: Date) => void,
+  ): Promise<Member> {
     const me = MemberActor.require(actor, place.appId);
     await this.assertApp(actor, place);
     return this.transaction(async (tx) => {
       const members = new MemberRepository(tx);
       const member = await members.lock(place.appId, me.id);
-      member.setNotify(req.on, new Date(), place.spaceId);
+      change(member, new Date());
       await members.save(member);
       return member;
-    });
-  }
-
-  /**
-   * 메일의 해지 링크로 끊었다 (메일 플러그인의 plugin.email.notify_off, 일꾼): 회원의 받기를 끈다.
-   * 이미 목록에서 빠졌으니 이벤트는 남기지 않는다. 두 번 와도 같다
-   */
-  async notifyOff(actor: Actor, appId: string, memberId: string): Promise<void> {
-    actor.assertOwnerOrSystem();
-    await this.transaction(async (tx) => {
-      const members = new MemberRepository(tx);
-      const member = await members.lockOrNull(appId, memberId);
-      if (!member?.notifyOn) return;
-      member.setNotify(false, new Date(), '', false);
-      await members.save(member);
     });
   }
 

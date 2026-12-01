@@ -50,7 +50,7 @@ import { MemberGuard } from './guard/member.guard';
 import { MemberController } from './member/member.api';
 import { MemberQuery } from './member/member.query';
 import { MemberService } from './member/member.service';
-import { NotifyOffHandler } from './member/notify-off.handler';
+import { AppNewsOffHandler, NotifyOffHandler } from './member/notify-off.handler';
 import { ModerationController } from './moderation/moderation.api';
 import { ModerationQuery } from './moderation/moderation.query';
 import { ModerationService } from './moderation/moderation.service';
@@ -85,6 +85,7 @@ import { TopicService } from './topic/topic.service';
     AccountQuery,
     NewsUnsubscribedHandler,
     NotifyOffHandler,
+    AppNewsOffHandler,
     MemberGuard,
     TopicQuery,
     TopicService,
@@ -158,6 +159,7 @@ export class CommunityModule implements OnModuleInit {
     private readonly data: AppDataQuery,
     private readonly unsubscribed: NewsUnsubscribedHandler,
     private readonly notifyOff: NotifyOffHandler,
+    private readonly appNewsOff: AppNewsOffHandler,
     private readonly memberQuery: MemberQuery,
     private readonly accountQuery: AccountQuery,
     private readonly functionsShown: AppFunctionsShownHandler,
@@ -187,6 +189,9 @@ export class CommunityModule implements OnModuleInit {
     // 회원 알림 메일 (2026-11-29): 받기로 한 회원의 주소는 메일 플러그인이 보낼 때만 묻고, 해지 링크로 끊으면 받기를 끈다
     this.lookups.provide('member-address', (a, ids) => this.memberQuery.notifyAddresses(a, ids));
     this.workers.on(NotifyOffHandler.TOPIC, this.notifyOff);
+    // 앱 소식 메일 (2026-12-01): 소식을 켠 회원의 주소는 서버 자신에게만, 해지 링크로 끊으면 받기를 끈다
+    this.lookups.provide('member-news-address', (a, ids) => this.memberQuery.newsAddresses(a, ids));
+    this.workers.on(AppNewsOffHandler.TOPIC, this.appNewsOff);
     // 앱 함수 (docs/앱함수.md, 원칙 11): 보이는 버전의 함수에 맞추기 · 지운 앱 치우기 · 데이터 이벤트 · 스케줄 · 기록 보관 기간 · 비밀값 다시 잠그기
     this.workers.on(AppFunctionsShownHandler.TOPIC, this.functionsShown);
     this.workers.on(AppFunctionsRemovedHandler.TOPIC, this.functionsRemoved);

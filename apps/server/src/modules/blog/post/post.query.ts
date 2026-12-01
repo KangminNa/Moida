@@ -212,6 +212,19 @@ export class PostQuery extends BaseQuery {
     return new Map(rows.map((r) => [r.id, `${r.title || '제목 없음'} (버전 ${r.version})`]));
   }
 
+  /**
+   * 공개된 글 (2026-12-01, platform Lookups 'post-public', 방문자의 눈): 공개 앱에 든 공개 글만 id → 주소.
+   * 메일 플러그인이 앱 소식에 이은 글이 모두 공개됐는지 보고 보낸다 (아직이면 기다린다)
+   */
+  async publicSlugs(_actor: Actor, ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.sql<Pick<PostRow, 'id' | 'slug'>[]>`
+      SELECT p.id, p.slug FROM blog.posts p JOIN blog.apps a ON a.id = p.app_id
+      WHERE p.id = ANY(${ids as string[]}::uuid[]) AND p.status = ${Post.PUBLISHED}
+        AND p.deleted_at IS NULL AND a.visibility = ${App.PUBLIC}`;
+    return new Map(rows.map((r) => [r.id, r.slug]));
+  }
+
   async library(actor: Actor, filter: LibraryInput): Promise<readonly LibraryRow[]> {
     actor.assertOwner();
     if (filter.project !== null) return [];

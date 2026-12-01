@@ -32,6 +32,7 @@ function row(more: Partial<MemberRow> = {}): MemberRow {
     privacy_version: 1,
     left_at: null,
     notify_mail_at: null,
+    news_mail_at: null,
     ...more,
   };
 }

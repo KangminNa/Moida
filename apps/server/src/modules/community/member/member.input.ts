@@ -61,6 +61,8 @@ export class EnterInput extends BaseRequest {
     readonly agreement: Agreement,
     /** 이 앱의 알림 메일 받기 (선택, 2026-11-29). 보내지 않으면 받지 않음 */
     readonly notifyMail: boolean,
+    /** 이 앱의 소식 메일 받기 (선택, 2026-12-01). 보내지 않으면 받지 않음 */
+    readonly appNewsMail: boolean,
   ) {
     super();
   }
@@ -68,7 +70,13 @@ export class EnterInput extends BaseRequest {
   static from(raw: unknown): EnterInput {
     return BaseRequest.read(
       raw,
-      (f) => new EnterInput(f.text('nickname', 60), Agreement.of(f), NotifyInput.optional(f, raw)),
+      (f) =>
+        new EnterInput(
+          f.text('nickname', 60),
+          Agreement.of(f),
+          NotifyInput.optional(f, raw),
+          NotifyInput.optional(f, raw, 'appNewsMail'),
+        ),
     );
   }
 }
@@ -98,16 +106,20 @@ export class RenameInput extends BaseRequest {
   }
 }
 
-/** 회원 알림 메일 받기 켜고 끄기 (내 정보, 2026-11-29): { on } */
+/** 회원 알림 메일 · 앱 소식 메일 받기 켜고 끄기 (내 정보, 2026-11-29 · 2026-12-01): { on } */
 export class NotifyInput extends BaseRequest {
   private constructor(readonly on: boolean) {
     super();
   }
 
-  /** 가입 · 참여의 notifyMail 칸 (선택): 없거나 null이면 받지 않음 */
-  static optional(f: RequestFields, raw: unknown): boolean {
-    const value = (raw as { notifyMail?: unknown } | null)?.notifyMail;
-    return value === undefined || value === null ? false : f.boolean('notifyMail');
+  /** 가입 · 참여의 notifyMail · appNewsMail 칸 (선택): 없거나 null이면 받지 않음 */
+  static optional(
+    f: RequestFields,
+    raw: unknown,
+    name: 'notifyMail' | 'appNewsMail' = 'notifyMail',
+  ): boolean {
+    const value = (raw as Record<string, unknown> | null)?.[name];
+    return value === undefined || value === null ? false : f.boolean(name);
   }
 
   static from(raw: unknown): NotifyInput {

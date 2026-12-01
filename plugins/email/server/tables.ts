@@ -2,6 +2,20 @@
 // 표 하나에 인터페이스 하나. 칼럼 이름은 DB 그대로다.
 // <이름>New는 새 행에 꼭 적어야 하는 칸이고, 나머지는 DB가 채운다.
 
+/** email.app_mail */
+export interface AppMailRow {
+  app_id: string;
+  space_id: string;
+  daily_max: number;
+  quiet_from: number | null;
+  quiet_to: number | null;
+  time_zone: string;
+  sender_name: string | null;
+  post_notices: boolean;
+  updated_at: Date;
+}
+export type AppMailNew = Partial<AppMailRow> & Pick<AppMailRow, 'app_id' | 'space_id'>;
+
 /** email.deliveries.status (값 목록 CHECK) */
 export const DELIVERY_STATUS = ['queued', 'sending', 'sent', 'failed'] as const;
 export type DeliveryStatus = (typeof DELIVERY_STATUS)[number];
@@ -54,11 +68,14 @@ export interface NotifyNoteRow {
 export type NotifyNoteNew = Partial<NotifyNoteRow> & Pick<NotifyNoteRow, 'id' | 'space_id' | 'app_id' | 'member_id' | 'subject' | 'body'>;
 
 /** email.sends.status (값 목록 CHECK) */
-export const SEND_STATUS = ['draft', 'ready', 'sending', 'done', 'cancelled'] as const;
+export const SEND_STATUS = ['draft', 'ready', 'waiting', 'sending', 'done', 'cancelled'] as const;
 export type SendStatus = (typeof SEND_STATUS)[number];
 /** email.sends.kind (값 목록 CHECK) */
-export const SEND_KIND = ['post', 'news'] as const;
+export const SEND_KIND = ['post', 'news', 'app'] as const;
 export type SendKind = (typeof SEND_KIND)[number];
+/** email.sends.source (값 목록 CHECK) */
+export const SEND_SOURCE = ['function', 'agent'] as const;
+export type SendSource = (typeof SEND_SOURCE)[number];
 /** email.sends */
 export interface SendRow {
   id: string;
@@ -79,6 +96,9 @@ export interface SendRow {
   body: string | null;
   request_id: string | null;
   approval_id: string | null;
+  posts: readonly string[];
+  send_after: Date | null;
+  source: SendSource | null;
 }
 export type SendNew = Partial<SendRow> & Pick<SendRow, 'id' | 'space_id' | 'title' | 'status'>;
 
@@ -98,11 +118,12 @@ export interface SubscriberRow {
   created_at: Date;
   space_id: string | null;
   account_id: string | null;
+  member_id: string | null;
 }
 export type SubscriberNew = Partial<SubscriberRow> & Pick<SubscriberRow, 'id' | 'address' | 'status' | 'token'>;
 
 /** email.usage.kind (값 목록 CHECK) */
-export const USAGE_KIND = ['code', 'notice', 'answer', 'test', 'confirm', 'post', 'news', 'notify'] as const;
+export const USAGE_KIND = ['code', 'notice', 'answer', 'test', 'confirm', 'post', 'news', 'notify', 'app'] as const;
 export type UsageKind = (typeof USAGE_KIND)[number];
 /** email.usage */
 export interface UsageRow {

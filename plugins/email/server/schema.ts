@@ -3,11 +3,24 @@
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { TableColumns } from '../../../apps/server/src/plugin-api';
 
-const { customType, integer, pgSchema, text, timestamp, uuid } = TableColumns;
-import type { DeliveryStatus, NotifyNoteStatus, SendKind, SendStatus, SubscriberStatus, UsageKind } from './tables';
+const { boolean, customType, integer, pgSchema, smallint, text, timestamp, uuid } = TableColumns;
+import type { DeliveryStatus, NotifyNoteStatus, SendKind, SendSource, SendStatus, SubscriberStatus, UsageKind } from './tables';
 
 const dateColumn = customType<{ data: string }>({ dataType: () => 'date' });
 const emailSchema = pgSchema('email');
+
+/** email.app_mail */
+export const appMail = emailSchema.table('app_mail', {
+  app_id: uuid('app_id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  daily_max: integer('daily_max').notNull(),
+  quiet_from: smallint('quiet_from'),
+  quiet_to: smallint('quiet_to'),
+  time_zone: text('time_zone').notNull(),
+  sender_name: text('sender_name'),
+  post_notices: boolean('post_notices').notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+});
 
 /** email.deliveries */
 export const deliveries = emailSchema.table('deliveries', {
@@ -70,6 +83,9 @@ export const sends = emailSchema.table('sends', {
   body: text('body'),
   request_id: text('request_id'),
   approval_id: uuid('approval_id'),
+  posts: uuid('posts').array().notNull(),
+  send_after: timestamp('send_after', { withTimezone: true }),
+  source: text('source').$type<SendSource>(),
 });
 
 /** email.subscribers */
@@ -85,6 +101,7 @@ export const subscribers = emailSchema.table('subscribers', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   space_id: uuid('space_id'),
   account_id: uuid('account_id'),
+  member_id: uuid('member_id'),
 });
 
 /** email.usage */

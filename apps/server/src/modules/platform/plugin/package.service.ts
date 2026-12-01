@@ -25,12 +25,18 @@ export class PackageService extends BaseService {
     'app-url',
     'news-address',
     'member-address',
+    'member-news-address',
+    'post-public',
   ];
   /**
    * 서버 자신으로만 묻는 읽기 (0.15, 2026-11-27): 소식 메일을 받기로 한 계정의 메일. 이벤트 · 반복 작업(SYSTEM)에서만 되고,
    * 관리자 · 에이전트 · 방문자의 동작에서는 막는다 (회원 메일이 화면 · 도구로 새지 않게)
    */
-  static readonly SYSTEM_LOOKUPS: readonly string[] = ['news-address', 'member-address'];
+  static readonly SYSTEM_LOOKUPS: readonly string[] = [
+    'news-address',
+    'member-address',
+    'member-news-address',
+  ];
   constructor(
     db: Database,
     private readonly registry: PluginRegistry,
@@ -70,12 +76,14 @@ export class PackageService extends BaseService {
     raw: object,
     place: string,
     appId: string,
+    /** 그 앱의 공간 (0.22, 앱 함수만 안다) */
+    appSpaceId: string | null = null,
   ): Promise<ToolAnswer> {
     const found = this.registry.apiOperation(plugin, name);
     const allow = found?.operation.allow;
     if (!found || (allow !== Operation.ANYONE && allow !== Operation.FUNCTION))
       throw new NotFound(`없는 모듈 동작이에요: ${plugin}.${name}`);
-    return this.run(new VisitorActor(), found, raw, place, appId);
+    return this.run(new VisitorActor(), found, raw, place, appId, appSpaceId);
   }
 
   /**
@@ -88,6 +96,7 @@ export class PackageService extends BaseService {
     raw: unknown,
     place: string | null = null,
     appId: string | null = null,
+    appSpaceId: string | null = null,
   ): Promise<ToolAnswer> {
     const { operation, manifest } = found;
     operation.check(actor);
@@ -106,7 +115,18 @@ export class PackageService extends BaseService {
     };
     if (!operation.writes)
       return operation.run(
-        new Work(this.db.sql, manifest.schema, emits, leased, null, place, lookup, appId),
+        new Work(
+          this.db.sql,
+          manifest.schema,
+          emits,
+          leased,
+          null,
+          place,
+          lookup,
+          appId,
+          null,
+          appSpaceId,
+        ),
         actor,
         input,
       );
@@ -129,6 +149,7 @@ export class PackageService extends BaseService {
         lookup,
         appId,
         withdraw,
+        appSpaceId,
       );
       const answer = await operation.run(work, actor, input);
       await new Outbox(tx).publish(work.events);

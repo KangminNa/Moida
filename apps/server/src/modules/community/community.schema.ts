@@ -160,6 +160,7 @@ export const members = communitySchema.table('members', {
   left_at: timestamp('left_at', { withTimezone: true }),
   account_id: uuid('account_id'),
   notify_mail_at: timestamp('notify_mail_at', { withTimezone: true }),
+  news_mail_at: timestamp('news_mail_at', { withTimezone: true }),
 });
 
 /** community.reports */

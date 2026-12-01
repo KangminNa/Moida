@@ -192,6 +192,8 @@ export class BlogModule implements OnModuleInit, OnApplicationBootstrap {
     this.lookups.provide('post-version', (a, ids) => this.posts.versions(a, ids));
     // 작업들이 만든 초안 (2026-12-01): 다시 맡긴 회차가 앞 회차의 초안을 이어서 고친다
     this.lookups.provide('task-drafts', (a, ids) => this.posts.draftsOf(a, ids));
+    // 공개된 글 (2026-12-01): 메일 플러그인이 앱 소식에 이은 글이 공개됐는지 본다
+    this.lookups.provide('post-public', (a, ids) => this.posts.publicSlugs(a, ids));
     this.lookups.provide('app-url', (a, ids) => this.apps.urls(a, ids));
     this.lookups.provide('app-id', (a, slugs) => this.apps.idsBySlug(a, slugs));
     // 커뮤니티 앱 (스토어 3-1): community가 공개된 커뮤니티 앱인지 묻는다 (관리자는 공간의 커뮤니티 앱)

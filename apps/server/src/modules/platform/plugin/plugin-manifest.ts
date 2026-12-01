@@ -42,7 +42,7 @@ const USES = [
   /^action:[a-z][a-z0-9-]*$/,
   /^archive:(?:read|restore)$/,
   /^login:[a-z][a-z0-9-]*$/,
-  /^lookup:(?:app|app-id|app-url|news-address|member-address)$/,
+  /^lookup:(?:app|app-id|app-url|news-address|member-address|member-news-address|post-public)$/,
   /^mail$/,
 ];
 
