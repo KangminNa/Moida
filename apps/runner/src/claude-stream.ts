@@ -4,6 +4,7 @@ import { Json } from './json';
 import { LoopWatch } from './loop-watch';
 import { PlanWindow, RunEvent } from './progress';
 import { RunTranscript } from './run-transcript';
+import { RunUsage, UsageMeter } from './run-usage';
 
 // claude -p --output-format stream-json의 줄을 실행 기록으로 바꾼다. 한 줄 = JSON 객체 하나.
 //   system(init)  →  붙은 MCP 서버를 본다
@@ -66,6 +67,8 @@ export class ClaudeStream implements AiStream {
   private memoLast = false;
   private session: string | null = null;
   readonly transcript = new RunTranscript();
+  /** 쪼갠 사용량 · CLI가 알린 비용 (2026-12-01, 비용 보기) */
+  private readonly meter = new UsageMeter();
 
   constructor(
     /** 이 실행에서 허락한 MCP 서버. 그 밖의 서버가 보이면 격리가 깨진 것 */
@@ -262,6 +265,18 @@ export class ClaudeStream implements AiStream {
       usage.number('output_tokens'),
     );
     const id = message.text('id');
+    if (id)
+      this.meter.message(
+        id,
+        new RunUsage(
+          usage.number('input_tokens'),
+          usage.number('output_tokens'),
+          usage.number('cache_read_input_tokens'),
+          usage.number('cache_creation_input_tokens'),
+          null,
+          null,
+        ),
+      );
     const before = id ? (this.countedByMessage.get(id) ?? 0) : 0;
     if (id) this.countedByMessage.set(id, Math.max(before, tokens));
     this.owe(Math.max(0, tokens - before));
@@ -289,6 +304,28 @@ export class ClaudeStream implements AiStream {
             usage.number('output_tokens'),
           );
     this.owe(Math.max(0, total - this.counted));
+    this.meter.settle(ClaudeStream.usageOf(event, models));
+  }
+
+  /** result의 합계: modelUsage(하위 에이전트 포함)가 있으면 그 합, 없으면 usage. 비용은 total_cost_usd */
+  private static usageOf(event: Json, models: readonly Json[]): RunUsage {
+    const usage = event.child('usage');
+    const sum = (camel: string, snake: string) =>
+      models.length > 0 ? models.reduce((n, m) => n + m.number(camel), 0) : usage.number(snake);
+    return new RunUsage(
+      sum('inputTokens', 'input_tokens'),
+      sum('outputTokens', 'output_tokens'),
+      sum('cacheReadInputTokens', 'cache_read_input_tokens'),
+      sum('cacheCreationInputTokens', 'cache_creation_input_tokens'),
+      event.optionalNumber('total_cost_usd'),
+      null,
+    );
+  }
+
+  /** 이 실행에서 지금까지 쓴 쪼갠 사용량 */
+  get usage(): RunUsage {
+    this.meter.model = this.modelName;
+    return this.meter.usage;
   }
 
   private owe(tokens: number): void {

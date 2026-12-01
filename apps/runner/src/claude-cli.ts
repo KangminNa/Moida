@@ -95,11 +95,14 @@ export class ClaudeCli implements AiTool {
 
   constructor(
     readonly bin: string,
+    /** 구독 로그인의 setup-token, apiKey면 Anthropic API 키 (2026-12-01) */
     private readonly oauthToken: string,
     private readonly mcpUrl: string = '',
     private readonly skillsDir: string = '',
     /** 서버 브라우저의 CDP 주소. 없으면 브라우저 작업에도 붙이지 않는다 */
     private readonly browserUrl: string | null = null,
+    /** 자격이 API 키인가: ANTHROPIC_API_KEY로 넘기고 setup-token 칸은 비운다 */
+    private readonly apiKey = false,
   ) {}
 
   /**
@@ -279,7 +282,10 @@ export class ClaudeCli implements AiTool {
       HOME: workspace.homeDir,
       ...(workspace.tmpDir === null ? {} : { TMPDIR: workspace.tmpDir }),
       CLAUDE_CONFIG_DIR: workspace.configDir,
-      CLAUDE_CODE_OAUTH_TOKEN: this.oauthToken,
+      // 자격은 하나만 넘긴다: 둘 다 있으면 CLI가 어느 쪽으로 돌았는지(비용이 어디로 가는지) 알 수 없다
+      ...(this.apiKey
+        ? { ANTHROPIC_API_KEY: this.oauthToken }
+        : { CLAUDE_CODE_OAUTH_TOKEN: this.oauthToken }),
       ...(memo === null || memoReason === null
         ? {}
         : { [MemoHook.FILE_ENV]: memo, [MemoHook.REASON_ENV]: memoReason }),
@@ -312,18 +318,20 @@ export class ClaudeEngine implements EngineAdapter {
   readonly efforts = ClaudeCli.EFFORTS;
   readonly bin = { env: 'MOIDA_RUNNER_CLI', fallback: 'claude' };
   readonly ownLogin = 'CLAUDE_CODE_OAUTH_TOKEN';
+  readonly ownMethod = 'subscription';
   readonly resumes = true;
   /** 작업 폴더의 photos/에 받은 사진을 Read로 본다 (그림 파일을 읽으면 그림으로 받는다) */
   readonly photos = 'read';
   readonly signin = new ClaudeSignin();
 
-  tool(credential: string, config: RunnerConfig): AiTool {
+  tool(credential: string, config: RunnerConfig, method = 'subscription'): AiTool {
     return new ClaudeCli(
       config.binOf(this),
       credential,
       config.mcpUrl,
       config.skillsDir,
       config.browserUrl,
+      method === 'api_key',
     );
   }
 }

@@ -49,6 +49,8 @@ export interface EngineAdapter {
   readonly bin: { readonly env: string; readonly fallback: string };
   /** 러너가 스스로 가질 수 있는 로그인의 환경 변수. 없으면 null */
   readonly ownLogin: string | null;
+  /** 그 로그인의 방식 (2026-12-01): Claude의 setup-token은 구독, Gemini의 키는 API 키 */
+  readonly ownMethod: string;
   /**
    * CLI 세션을 남기고 재개하며, 인수인계 메모를 Stop 훅으로 챙기는가 (2026-11-17). 아니면 늘 새로 시작하고
    * 메모는 지시문으로만 부탁한다 (쓰지 않으면 러너가 대신 만든다)
@@ -59,8 +61,8 @@ export interface EngineAdapter {
    * null이면 보지 못한다 (러너가 받지 않고 지시문에 받지 못한 사진으로 적는다)
    */
   readonly photos: PhotoSight | null;
-  /** 일의 자격으로 실행 어댑터를 만든다 (일마다 새로) */
-  tool(credential: string, config: RunnerConfig): AiTool;
+  /** 일의 자격으로 실행 어댑터를 만든다 (일마다 새로). method: 자격이 구독 로그인인지 API 키인지 (AiLogin) */
+  tool(credential: string, config: RunnerConfig, method?: string): AiTool;
   readonly signin: EngineSignin;
 }
 
@@ -89,6 +91,11 @@ export class EngineAdapters {
 
   static list(): readonly EngineAdapter[] {
     return EngineAdapters.ALL;
+  }
+
+  /** 러너가 스스로 가진 로그인의 방식 (2026-12-01). 모르는 엔진은 구독 */
+  static ownMethodOf(name: string): string {
+    return EngineAdapters.of(name)?.ownMethod ?? 'subscription';
   }
 
   /** 러너가 로그인 명령을 대신 돌리는 웹 로그인이 있는가 (token 흐름은 없다) */

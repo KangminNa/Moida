@@ -76,7 +76,7 @@ export class JobRun {
     private readonly stage: SandboxStage | null = null,
   ) {
     const engine = EngineAdapters.of(job.tool);
-    this.tool = engine && login.token !== null ? engine.tool(login.token, config) : null;
+    this.tool = login.toolFor(engine, config);
     this.inputs = new JobInputs(job, server, config.serverUrl, engine?.photos ?? null);
     // 자격 안의 토큰 (Codex auth.json의 access · refresh) · 외부 도구의 머리글 값까지 로그와 기록에서 지운다
     this.redactor = [...(this.tool?.secrets ?? []), ...job.runtime.secrets].reduce(
@@ -84,6 +84,7 @@ export class JobRun {
       redactor.with(job.runToken).with(login.token),
     );
     this.reporter = new ProgressReporter(server, job.taskId, this.redactor, job.leaseUntil);
+    this.reporter.method = login.method;
     this.credentials = new CredentialWriteBack(server, job.taskId, log, login.version);
     const store = new LineageStore(config.lineagesDir);
     const resumes = engine?.resumes ?? false;
@@ -197,16 +198,14 @@ export class JobRun {
     const wake = new AbortController();
     const child = tool.start(job, place, prompts, (line) => {
       this.reporter.add(stream.read(line));
-      this.reporter.notePlan(stream.takePlanUsage());
-      this.reporter.noteModel(stream.model);
-      this.reporter.noteSession(stream.sessionId, job.lineage?.resumed ?? false);
+      this.reporter.noteStream(stream, job.lineage?.resumed ?? false);
       if (stream.breach !== null || stream.stuck !== null) wake.abort();
     });
     void child.exited.then(() => wake.abort());
     const decided = await this.watch(stream, wake.signal);
     if (decided) await child.kill();
     const exit = await child.exited;
-    this.reporter.add(stream.finish());
+    this.reporter.finishStream(stream);
     if (exit.spawnError !== null) {
       await this.conclude(RunEnding.release(`AI CLI를 실행하지 못했어요: ${exit.spawnError}`));
       throw new CliUnavailable(`AI CLI를 실행하지 못했어요 (${tool.bin})`);

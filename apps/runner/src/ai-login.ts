@@ -1,19 +1,36 @@
+import type { AiTool } from './ai-tool';
+import type { EngineAdapter } from './engine-adapter';
 import type { Job } from './job';
 import { ServerUnreachable, ToolRefused } from './mcp-client';
 import type { MoidaServer } from './moida-server';
+import type { RunnerConfig } from './runner-config';
 
 /** 일 하나에 쓸 AI 토큰. 메모리에만 있고 AI CLI에게는 환경 변수로만 넘긴다 */
 export class AiLogin {
+  /** 로그인 방식 (2026-12-01): 구독 로그인 · API 키. CLI에 넘기는 길과 비용 보기가 다르다 */
+  static readonly SUBSCRIPTION = 'subscription';
+  static readonly API_KEY = 'api_key';
+
   private constructor(
     readonly token: string | null,
     /** 토큰이 없는 이유. 일을 돌려줄 때 적는다 */
     readonly problem: string,
     /** 서버 로그인의 판. 바뀐 자격을 되돌려 쓸 때 보낸다. 환경 변수의 토큰이면 null */
     readonly version: number | null = null,
+    readonly method: string = AiLogin.SUBSCRIPTION,
   ) {}
 
-  static of(token: string, version: number | null = null): AiLogin {
-    return new AiLogin(token, '', version);
+  static of(token: string, version: number | null = null, method = AiLogin.SUBSCRIPTION): AiLogin {
+    return new AiLogin(token, '', version, method);
+  }
+
+  get usesApiKey(): boolean {
+    return this.method === AiLogin.API_KEY;
+  }
+
+  /** 이 자격으로 만든 실행 어댑터. 토큰이 없거나 모르는 엔진이면 null */
+  toolFor(engine: EngineAdapter | null, config: RunnerConfig): AiTool | null {
+    return engine && this.token !== null ? engine.tool(this.token, config, this.method) : null;
   }
 
   static missing(problem: string): AiLogin {
@@ -31,16 +48,18 @@ export class AiLogins {
     private readonly server: Pick<MoidaServer, 'aiLogin'>,
     /** 러너가 스스로 가진 로그인 (엔진 이름 → 토큰, RunnerConfig.ownLogins) */
     private readonly own: Readonly<Record<string, string>>,
+    /** 그 로그인의 방식 (엔진 어댑터의 ownMethod, 2026-12-01) */
+    private readonly ownMethodOf: (tool: string) => string = () => AiLogin.SUBSCRIPTION,
   ) {}
 
   /** 받지 못하면 왜 못 받았는지 담아 돌려준다. 기기 토큰이 틀린 것처럼 사람이 고쳐야 하는 오류만 던진다 */
   async forJob(job: Job): Promise<AiLogin> {
     // 환경 변수의 토큰은 그 엔진의 것이다 (Claude의 CLAUDE_CODE_OAUTH_TOKEN). 다른 엔진의 일에는 서버의 로그인을 받는다
     if (Object.hasOwn(this.own, job.tool) && !job.isAiTest)
-      return AiLogin.of(this.own[job.tool] as string);
+      return AiLogin.of(this.own[job.tool] as string, null, this.ownMethodOf(job.tool));
     try {
-      const { token, version } = await this.server.aiLogin(job.tool);
-      return token ? AiLogin.of(token, version) : AiLogin.missing(AiLogins.EMPTY);
+      const { token, version, method } = await this.server.aiLogin(job.tool);
+      return token ? AiLogin.of(token, version, method) : AiLogin.missing(AiLogins.EMPTY);
     } catch (error) {
       if (!AiLogins.passing(error)) throw error;
       return AiLogin.missing((error as Error).message);

@@ -63,7 +63,14 @@ export class CodexCli implements AiTool {
     private readonly skillsDir: string,
     /** 서버 브라우저의 CDP 주소. 없으면 브라우저 작업에도 붙이지 않는다 */
     private readonly browserUrl: string | null = null,
+    /** auth.json이 API 키 한 줄인가 (바뀌지 않아 되돌려 쓰지 않는다) */
+    private readonly apiKey = false,
   ) {}
+
+  /** API 키 로그인의 auth.json (codex login --with-api-key가 쓰는 모양) */
+  static apiKeyAuth(key: string): string {
+    return `${JSON.stringify({ OPENAI_API_KEY: key })}\n`;
+  }
 
   /** 이 일에 붙인 브라우저 (어댑터는 일마다 새로 만든다) */
   private browser: BrowserMcp | null = null;
@@ -261,6 +268,7 @@ export class CodexCli implements AiTool {
   }
 
   async changedCredential(workspace: JobWorkspace): Promise<string | null> {
+    if (this.apiKey) return null;
     const now = await workspace.readConfig('auth.json', CodexCli.AUTH_MAX);
     return now !== null && now.trim() !== '' && now !== this.authJson ? now : null;
   }
@@ -288,18 +296,26 @@ export class CodexEngine implements EngineAdapter {
   readonly efforts = CodexCli.EFFORTS;
   readonly bin = { env: 'MOIDA_RUNNER_CODEX_CLI', fallback: 'codex' };
   readonly ownLogin = null;
+  readonly ownMethod = 'subscription';
   readonly resumes = false;
   /** 받은 사진을 codex exec --image로 지시에 붙인다 (셸이 없어 파일을 그림으로 읽는 길이 없다) */
   readonly photos = 'attach';
   readonly signin = new CodexSignin();
 
-  tool(credential: string, config: RunnerConfig): AiTool {
+  /**
+   * method api_key (2026-12-01): 자격은 OpenAI API 키 한 줄이다. Codex CLI가 `codex login --with-api-key`로 쓰는
+   * auth.json의 모양 그대로({"OPENAI_API_KEY": 키}) 일의 CODEX_HOME에 두고 띄운다 (로그인 명령은 돌리지 않는다).
+   * 키는 실행해도 바뀌지 않아 되돌려 쓰지 않는다
+   */
+  tool(credential: string, config: RunnerConfig, method = 'subscription'): AiTool {
+    const apiKey = method === 'api_key';
     return new CodexCli(
       config.binOf(this),
-      credential,
+      apiKey ? CodexCli.apiKeyAuth(credential) : credential,
       config.mcpUrl,
       config.skillsDir,
       config.browserUrl,
+      apiKey,
     );
   }
 }

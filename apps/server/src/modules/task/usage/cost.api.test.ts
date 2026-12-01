@@ -38,6 +38,9 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   db = api.service(Database);
+  // 기기 연결은 사이트 주소를 본다 (ai-login.api.test와 같이)
+  const { version } = (await api.get('/api/space')).json() as { version: number };
+  await api.request('PUT', '/api/space', owner, { name: '비용', siteUrl: api.baseUrl, version });
   runner = await api.connectDevice(owner, 'cost-runner');
   const { devices } = ok(await api.get('/api/devices', owner)) as {
     devices: { id: string; name: string; version: number }[];

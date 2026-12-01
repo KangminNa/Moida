@@ -4,6 +4,7 @@ import { Json } from './json';
 import { LoopWatch } from './loop-watch';
 import { type PlanWindow, RunEvent } from './progress';
 import { RunTranscript } from './run-transcript';
+import { RunUsage, UsageMeter } from './run-usage';
 
 // gemini -p --output-format stream-json의 줄을 실행 기록으로 바꾼다 (2026-11-28, @google/gemini-cli 0.71.1 묶음 코드로 확인한 모양).
 //   init         session_id · model
@@ -192,11 +193,22 @@ export class GeminiStream implements AiStream {
     return [new RunEvent(RunEvent.ERROR, why, 0)];
   }
 
+  /** 쪼갠 사용량 (2026-12-01). Gemini CLI는 비용을 알리지 않는다: 서버가 가격표로 계산한다 */
+  private readonly meter = new UsageMeter();
+
+  get usage(): RunUsage {
+    this.meter.model = this.model;
+    return this.meter.usage;
+  }
+
   private result(event: Json): readonly RunEvent[] {
     this.close();
     const stats = event.child('stats');
     const input = stats.number('input_tokens');
     const cached = Math.min(stats.number('cached'), input);
+    this.meter.add(
+      new RunUsage(input - cached, stats.number('output_tokens'), cached, 0, null, null),
+    );
     const tokens = Math.max(0, Math.trunc(input - cached + stats.number('output_tokens')));
     if (event.text('status') === 'error') {
       this.failureText = event.child('error').text('message') || 'Gemini CLI가 실패로 끝났어요';

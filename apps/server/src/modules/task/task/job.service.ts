@@ -117,7 +117,6 @@ export class JobService extends BaseService {
         await tasks.saveLease(task);
         await tasks.noteRun(task.id, runnerId, req);
         await this.charge(tx, task, req.tokens, now);
-        await this.notePlan(tx, task, req, now);
         await this.noteUsage(tx, task, runnerId, req, now);
         await once?.remember({ reported: true });
       }
@@ -319,22 +318,10 @@ export class JobService extends BaseService {
     await new ApprovalRepository(tx).save(Approval.raiseLimit(agent, used, now));
   }
 
-  /** 구독 사용률을 남긴다. 어느 도구의 값인지는 러너의 말이 아니라 작업의 에이전트로 정한다. 모르는 창은 뺀다 */
-  private async notePlan(tx: Sql, task: Task, req: ReportProgressInput, now: Date): Promise<void> {
-    if (req.planUsage.length === 0 || task.agentId === null) return;
-    // 엔진을 고른 일은 그 엔진의 사용률이다 (2026-11-28)
-    const tool = task.toolFor(
-      (await new AgentRepository(tx).load(task.spaceId, task.agentId)).tool,
-    );
-    if (tool === null || !ValueList.has(PLAN_USAGE_TOOL, tool)) return;
-    const seen = PlanUsage.WINDOWS.flatMap((window) => {
-      const last = req.planUsage.findLast((p) => p.fields.period === window);
-      return last ? [PlanUsage.seen(task.spaceId, tool, last.fields, now)] : [];
-    });
-    await new PlanUsageRepository(tx).save(seen);
-  }
-
-  /** 이 실행의 쪼갠 사용량 · CLI 비용 (2026-12-01). 엔진은 그 일이 쓴 엔진이다 (러너의 말이 아니라) */
+  /**
+   * 구독 사용률과 이 실행의 쪼갠 사용량(2026-12-01 비용 보기)을 남긴다. 어느 도구의 값인지는 러너의 말이 아니라
+   * 작업이 정한다 (엔진을 고른 일은 그 엔진, 2026-11-28). 구독 사용률은 에이전트의 일만 · 모르는 창은 뺀다
+   */
   private async noteUsage(
     tx: Sql,
     task: Task,
@@ -342,14 +329,21 @@ export class JobService extends BaseService {
     req: ReportProgressInput,
     now: Date,
   ): Promise<void> {
-    if (req.runUsage === null) return;
+    if (req.planUsage.length === 0 && req.runUsage === null) return;
     const agentTool =
       task.agentId === null
         ? null
         : (await new AgentRepository(tx).load(task.spaceId, task.agentId)).tool;
     const tool = task.toolFor(agentTool);
     if (tool === null) return;
-    await new RunUsageRepository(tx).save(task.id, runnerId, tool, req.runUsage.usage, now);
+    if (req.runUsage !== null)
+      await new RunUsageRepository(tx).save(task.id, runnerId, tool, req.runUsage.usage, now);
+    if (agentTool === null || !ValueList.has(PLAN_USAGE_TOOL, tool)) return;
+    const seen = PlanUsage.WINDOWS.flatMap((window) => {
+      const last = req.planUsage.findLast((p) => p.fields.period === window);
+      return last ? [PlanUsage.seen(task.spaceId, tool, last.fields, now)] : [];
+    });
+    await new PlanUsageRepository(tx).save(seen);
   }
 
   private async agentPaused(tx: Sql, task: Task): Promise<boolean> {

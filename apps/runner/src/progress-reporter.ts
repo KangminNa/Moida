@@ -1,3 +1,4 @@
+import type { AiStream } from './ai-tool';
 import type { MoidaServer } from './moida-server';
 import {
   type PlanWindow,
@@ -7,6 +8,7 @@ import {
   RunSession,
 } from './progress';
 import type { Redactor } from './redactor';
+import { RunUsage } from './run-usage';
 
 // 실행 기록을 모아 report_progress로 보낸다. 한 번에 한 묶음만 보내고,
 // 보내지 못한 묶음은 같은 모양과 request_id로 다시 보낸다. 새 기록은 다음 묶음으로 간다.
@@ -26,6 +28,12 @@ export class ProgressReporter {
   private sessionSent = false;
   private unsent: ProgressBatch | null = null;
   private lease: Date | null;
+  /** 이 실행에서 끝난 AI 띄우기들의 쪼갠 사용량 합 · 지금 도는 것의 값 · 마지막으로 보낸 값 (2026-12-01) */
+  private usageDone = RunUsage.NONE;
+  private usageNow = RunUsage.NONE;
+  private usageSent = RunUsage.NONE;
+  /** 이 일의 로그인 방식 (run_usage의 method): subscription · api_key */
+  method = 'subscription';
 
   constructor(
     private readonly server: MoidaServer,
@@ -34,6 +42,21 @@ export class ProgressReporter {
     leaseUntil: Date | null,
   ) {
     this.lease = leaseUntil;
+  }
+
+  /** 출력 한 줄을 읽은 뒤: 구독 사용률 · 모델 · 세션 · 쪼갠 사용량을 다음 보고에 싣는다 */
+  noteStream(stream: AiStream, resumed: boolean): void {
+    this.notePlan(stream.takePlanUsage());
+    this.noteModel(stream.model);
+    this.noteSession(stream.sessionId, resumed);
+    this.usageNow = stream.usage;
+  }
+
+  /** AI가 끝났다: 남은 기록을 싣고 이 띄우기의 사용량을 실행의 합에 더한다 (한 실행에서 다시 띄울 수 있다) */
+  finishStream(stream: AiStream): void {
+    this.add(stream.finish());
+    this.usageDone = this.usageDone.plus(stream.usage);
+    this.usageNow = RunUsage.NONE;
   }
 
   add(events: readonly RunEvent[]): void {
@@ -56,9 +79,13 @@ export class ProgressReporter {
       this.session = new RunSession(id, resumed);
   }
 
-  /** 보낼 것이 남지 않았는가 */
+  /** 보낼 것이 남지 않았는가 (보내지 않은 사용량 합도) */
   get idle(): boolean {
-    return this.queue.length === 0 && this.plan.length === 0 && this.unsent === null;
+    const usage = this.usageDone.plus(this.usageNow);
+    const unsentUsage = !usage.empty && !usage.same(this.usageSent);
+    return (
+      this.queue.length === 0 && this.plan.length === 0 && this.unsent === null && !unsentUsage
+    );
   }
 
   /** 임대가 끝났는가. 응답을 받지 못하는 동안에도 끝나는 시각은 안다 */
@@ -96,6 +123,11 @@ export class ProgressReporter {
       this.session = null;
       this.sessionSent = true;
     }
-    return ProgressBatch.of(this.queue.splice(0, count), plan, model, session);
+    // 쪼갠 사용량: 지금까지의 합이 바뀌었을 때만 (서버는 덮어쓴다)
+    const usage = this.usageDone.plus(this.usageNow);
+    const changed = !usage.empty && !usage.same(this.usageSent);
+    if (changed) this.usageSent = usage;
+    const runUsage = changed ? usage.toJSON(this.method) : null;
+    return ProgressBatch.of(this.queue.splice(0, count), plan, model, session, runUsage);
   }
 }
