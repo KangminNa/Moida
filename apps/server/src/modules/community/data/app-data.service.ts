@@ -229,11 +229,13 @@ export class AppDataService extends BaseService {
     const table = await tables.openOf(appId, req.table);
     if (!table?.memberInserts) throw new NotFound(AppDataService.MISSING);
     if (!table.memberEdits) throw new Forbidden('data', '고칠 수 없는 표예요');
-    const values = table.edited(table.checked(req.values));
+    const values = table.checked(req.values);
     const listened = signal && (await tables.listened(appId, `${table.name}.update`));
     await tables.asMember(member.id);
     if ((await tables.updateRow(table, req.id, values, now)) === 0)
       throw new NotFound('없는 줄이에요');
+    // 공개하는 표: 고친 줄은 다시 임시
+    if (table.publishes) await tables.redraft(table, req.id, member.id, now);
     const row = (await tables.readRow(table, req.id)) ?? {
       id: req.id,
       owner: member.id,

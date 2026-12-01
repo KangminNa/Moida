@@ -245,8 +245,6 @@ describe('blog_save_draft (기기)', () => {
       status: 'draft',
       version: 1,
       tags: ['유지'],
-      main_wiki_id: null,
-      ref_wiki_ids: [],
       menu_id: null,
     });
     const edited = await draft(writer, {
@@ -389,6 +387,45 @@ describe('blog_save_draft (기기)', () => {
       body_md: '본문',
     });
     assert.equal(blocked.body.code, 'rule_violation');
+  });
+});
+
+describe('blog_posts (2026-12-01, 블로그도 앱 중 하나)', () => {
+  test('기본은 임시 글만: 지금 버전으로 발행 승인을 올린다. drafts_only false면 공개 글도', async () => {
+    const first = await draft(writer, { title: '목록 임시 글' });
+    const published = await draft(writer, { title: '목록 공개 글' });
+    await setStatus(published.post_id, published.version, 'published');
+    const listed = await tool(writer, 'blog_posts', {});
+    assert.equal(listed.ok, true, JSON.stringify(listed.body));
+    const rows = listed.body.posts as Json[];
+    const mine = rows.find((r) => r.post_id === first.post_id);
+    assert.deepEqual(Object.keys(mine ?? {}).sort(), [
+      'app_id',
+      'issue_id',
+      'menu_id',
+      'post_id',
+      'status',
+      'title',
+      'updated_at',
+      'version',
+    ]);
+    assert.equal(mine?.status, 'draft');
+    assert.equal(mine?.version, first.version);
+    assert.equal(
+      rows.some((r) => r.post_id === published.post_id),
+      false,
+      '공개 글은 기본에서 빠진다',
+    );
+    const all = await tool(writer, 'blog_posts', { drafts_only: false, limit: 50 });
+    assert.ok((all.body.posts as Json[]).some((r) => r.post_id === published.post_id));
+    const future = await tool(writer, 'blog_posts', { since: '2999-01-01T00:00:00Z' });
+    assert.deepEqual(future.body.posts, [], '고친 때로 좁힌다');
+  });
+
+  test('write 권한이 없으면 부를 수 없다', async () => {
+    const { ok: done, body } = await tool(laptop, 'blog_posts', {});
+    assert.equal(done, false);
+    assert.equal(body.code, 'forbidden');
   });
 });
 

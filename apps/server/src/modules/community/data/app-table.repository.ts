@@ -80,7 +80,7 @@ export class AppTableRepository extends TableRepository<AppTableRow, AppTable> {
     );
     await run(`CREATE POLICY moida_insert ON ${at} FOR INSERT TO ${role} WITH CHECK (${inserts})`);
     await run(
-      `CREATE POLICY moida_update ON ${at} FOR UPDATE TO ${role} USING (${edits}) WITH CHECK ((${edits})${drafted})`,
+      `CREATE POLICY moida_update ON ${at} FOR UPDATE TO ${role} USING (${edits}) WITH CHECK (${edits})`,
     );
     await run(`CREATE POLICY moida_delete ON ${at} FOR DELETE TO ${role} USING (${edits})`);
   }
@@ -174,6 +174,8 @@ export class AppTableRepository extends TableRepository<AppTableRow, AppTable> {
       owner: ownerId,
       created_at: now,
       updated_at: now,
+      // 공개하는 표의 새 줄은 늘 임시 (공개는 setStatus만)
+      ...(table.publishes ? { [AppTable.STATUS]: AppTable.DRAFT } : {}),
     };
     await this
       .sql`INSERT INTO ${this.at(table)} ${this.sql(row as unknown as Record<string, string>)}`;
@@ -198,6 +200,13 @@ export class AppTableRepository extends TableRepository<AppTableRow, AppTable> {
     const done = await this.sql`
       UPDATE ${this.at(table)} SET status = ${status}, updated_at = ${now} WHERE id = ${id}`;
     return done.count;
+  }
+
+  /** 회원이 고친 공개하는 표의 줄을 다시 임시로 (회원 쪽 정책은 공개한 줄만 보여 서버 역할로 내리고 회원으로 돌아간다) */
+  async redraft(table: AppTable, id: string, memberId: string, now: Date): Promise<void> {
+    await this.asServer();
+    await this.setStatus(table, id, AppTable.DRAFT, now);
+    await this.asMember(memberId);
   }
 
   /** 공간의 열린 공개하는 표 (승인한 공개가 줄 id로 표를 찾는다) */

@@ -295,8 +295,6 @@ describe('결재한 공개', () => {
       status: Post.PUBLISHED,
       appId: 'app-1',
       postVersion: 4,
-      mainWikiId: null,
-      refWikiIds: [],
       approvalId: APPROVAL,
       outcome: 'done',
     });
@@ -380,8 +378,6 @@ describe('결재한 공개', () => {
       'status',
       'appId',
       'postVersion',
-      'mainWikiId',
-      'refWikiIds',
       'excerpt',
     ]);
   });
