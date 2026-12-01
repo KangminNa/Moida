@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import { AppMailBox } from './AppMailBox';
 import { ListsBox } from './ListsBox';
+import { PeopleTab } from './PeopleTab';
 
 // email의 콘솔 화면 (일 › 메일 구독, 2026-11-26).
 //   보낼 소식: 앱의 글이 공개되면 생긴다. "보내기"를 눌러야 지금 구독 중인 사람들에게 나간다 (원칙 7: 바깥 전송은 사람이 정한다)
-//   구독자: 확인을 마친 사람(구독 중)과 확인 메일을 기다리는 사람. 지우면 주소도 바로 지운다
+//   사람 탭 (2026-12-01): 모든 앱 · 목록의 구독자 · 회원 · 가입자 소식을 사람마다 (PeopleTab). 가입자 소식 동의도 여기서 끊는다
 // SMTP · 구독 칸 켜기는 설정 › 플러그인 › email. 화면은 react와 이 폴더만 가져온다 (call · notify는 콘솔이 넘긴다).
 
 type Reply = { ok: true; data: unknown } | { ok: false; message: string };
@@ -23,15 +24,6 @@ type Send = {
   total: number;
   sent: number;
   failed: number;
-  createdAt: string;
-};
-type Person = {
-  id: string;
-  appName: string | null;
-  /** 가입 때 소식 메일을 받기로 한 계정 */
-  member: boolean;
-  address: string;
-  status: 'pending' | 'active';
   createdAt: string;
 };
 /** 메일 사용량 (2026-11-27): 날 · 달은 UTC. 소식 · 구독 메일은 상한의 bulkShare까지만 쓴다 */
@@ -53,7 +45,6 @@ type Overview = {
   open: boolean;
   usage: Usage;
   sends: Send[];
-  subscribers: Person[];
 };
 
 const STATUS: Record<Send['status'], string> = {
@@ -76,6 +67,15 @@ const KIND: Record<string, string> = {
   list: '받는 사람 목록',
 };
 const day = (iso: string) => new Date(iso).toLocaleDateString('ko-KR');
+/** 탭 (2026-12-01 사람 탭): 보내기 · 사람 · 받는 사람 목록 · 메일 모양 · 사용량 */
+type Tab = 'send' | 'people' | 'lists' | 'look' | 'usage';
+const TABS: readonly [Tab, string][] = [
+  ['send', '보내기'],
+  ['people', '사람'],
+  ['lists', '받는 사람 목록'],
+  ['look', '메일 모양'],
+  ['usage', '사용량'],
+];
 
 /** 오늘 · 이번 달 사용량 막대와 종류별 수. 상한의 80%를 넘으면 브라우저가 경고 색으로 (meter의 high) */
 function UsageBox({ usage }: { usage: Usage }) {
@@ -172,6 +172,7 @@ export default function MailPage({ call, notify }: Props) {
   const [data, setData] = useState<Overview | null>(null);
   const [preview, setPreview] = useState<Preview | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [tab, setTab] = useState<Tab>('send');
 
   const load = useCallback(async () => {
     const reply = await call('GET', 'overview');
@@ -215,112 +216,96 @@ export default function MailPage({ call, notify }: Props) {
           스토어의 구독 칸이 꺼져 있어요. 설정 › 플러그인 › email의 "스토어에 구독 칸 보이기"를 켜요
         </p>
       )}
-      <p className="note">앱의 구독자 · 회원은 앱 관리 › 구독자 탭에서 관리해요</p>
-      <UsageBox usage={data.usage} />
-      <TemplateBox preview={preview} />
-      <AppMailBox call={call} notify={notify} />
-      <ListsBox call={call} notify={notify} />
-      <section aria-label="새 글 소식">
-        <b>새 글 소식</b>
-        {data.sends.length === 0 ? (
-          <p className="note">구독자가 있는 앱에 글이 공개되면 여기에 생겨요</p>
-        ) : (
-          <ul className="list">
-            {data.sends.map((s) => (
-              <li key={s.id} className="panel">
-                <b>
-                  [{s.kind === 'news' ? '가입자 소식' : s.appName}
-                  {s.kind === 'app'
-                    ? ' 소식'
-                    : s.kind === 'list'
-                      ? ' 목록'
-                      : s.kind === 'direct'
-                        ? ' 직접'
-                        : ''}
-                  ] {s.title}
-                </b>
-                <small className="note">
-                  {STATUS[s.status]} · {day(s.createdAt)} ·{' '}
-                  {s.status === 'draft'
-                    ? `${s.kind === 'news' ? '가입자' : '받는 사람'} ${s.total}명 · 대화의 결과 카드에서 승인하면 나가요`
-                    : s.status === 'ready'
-                      ? `구독자 ${s.total}명에게 보낼 수 있어요`
-                      : `${s.sent}/${s.total}통 보냄`}
-                  {s.failed > 0 ? ` · 실패 ${s.failed}` : ''}
-                </small>
-                {(s.status === 'ready' || s.status === 'sending') && (
-                  <div>
-                    {s.status === 'ready' && (
+      <div className="row" role="tablist" aria-label="메일 알림">
+        {TABS.map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            role="tab"
+            className="chip"
+            aria-selected={tab === key}
+            onClick={() => setTab(key)}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
+      {tab === 'people' && <PeopleTab call={call} notify={notify} />}
+      {tab === 'lists' && <ListsBox call={call} notify={notify} />}
+      {tab === 'look' && <TemplateBox preview={preview} />}
+      {tab === 'usage' && <UsageBox usage={data.usage} />}
+      {tab === 'send' && <AppMailBox call={call} notify={notify} />}
+      {tab === 'send' && (
+        <section aria-label="새 글 소식">
+          <b>새 글 소식</b>
+          {data.sends.length === 0 ? (
+            <p className="note">구독자가 있는 앱에 글이 공개되면 여기에 생겨요</p>
+          ) : (
+            <ul className="list">
+              {data.sends.map((s) => (
+                <li key={s.id} className="panel">
+                  <b>
+                    [{s.kind === 'news' ? '가입자 소식' : s.appName}
+                    {s.kind === 'app'
+                      ? ' 소식'
+                      : s.kind === 'list'
+                        ? ' 목록'
+                        : s.kind === 'direct'
+                          ? ' 직접'
+                          : ''}
+                    ] {s.title}
+                  </b>
+                  <small className="note">
+                    {STATUS[s.status]} · {day(s.createdAt)} ·{' '}
+                    {s.status === 'draft'
+                      ? `${s.kind === 'news' ? '가입자' : '받는 사람'} ${s.total}명 · 대화의 결과 카드에서 승인하면 나가요`
+                      : s.status === 'ready'
+                        ? `구독자 ${s.total}명에게 보낼 수 있어요`
+                        : `${s.sent}/${s.total}통 보냄`}
+                    {s.failed > 0 ? ` · 실패 ${s.failed}` : ''}
+                  </small>
+                  {(s.status === 'ready' || s.status === 'sending') && (
+                    <div>
+                      {s.status === 'ready' && (
+                        <button
+                          type="button"
+                          className="button"
+                          disabled={busy !== null || !data.ready || s.total === 0}
+                          onClick={() =>
+                            act(
+                              `start:${s.id}`,
+                              `sends/${s.id}/start`,
+                              '보내기 시작했어요',
+                              `구독자 ${s.total}명에게 "${s.title}" 소식을 보낼까요? 보낸 메일은 되돌릴 수 없어요`,
+                            )
+                          }
+                        >
+                          보내기
+                        </button>
+                      )}
                       <button
                         type="button"
-                        className="button"
-                        disabled={busy !== null || !data.ready || s.total === 0}
+                        className="text-button"
+                        disabled={busy !== null}
                         onClick={() =>
                           act(
-                            `start:${s.id}`,
-                            `sends/${s.id}/start`,
-                            '보내기 시작했어요',
-                            `구독자 ${s.total}명에게 "${s.title}" 소식을 보낼까요? 보낸 메일은 되돌릴 수 없어요`,
+                            `cancel:${s.id}`,
+                            `sends/${s.id}/cancel`,
+                            '취소했어요',
+                            '이 소식을 보내지 않을까요? 이미 간 메일은 그대로예요',
                           )
                         }
                       >
-                        보내기
+                        {s.status === 'ready' ? '보내지 않기' : '남은 것 멈추기'}
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      className="text-button"
-                      disabled={busy !== null}
-                      onClick={() =>
-                        act(
-                          `cancel:${s.id}`,
-                          `sends/${s.id}/cancel`,
-                          '취소했어요',
-                          '이 소식을 보내지 않을까요? 이미 간 메일은 그대로예요',
-                        )
-                      }
-                    >
-                      {s.status === 'ready' ? '보내지 않기' : '남은 것 멈추기'}
-                    </button>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <section aria-label="가입자 소식 메일">
-        <b>가입자 소식 메일 동의</b>
-        {data.subscribers.length === 0 ? (
-          <p className="note">아직 동의한 가입자 없음</p>
-        ) : (
-          <ul className="list">
-            {data.subscribers.map((p) => (
-              <li key={p.id} className="panel">
-                <b>{p.address}</b>
-                <small className="note">가입자 · 소식 메일 동의 · {day(p.createdAt)}</small>
-                <div>
-                  <button
-                    type="button"
-                    className="text-button"
-                    disabled={busy !== null}
-                    onClick={() =>
-                      act(
-                        `remove:${p.id}`,
-                        `subscribers/${p.id}/remove`,
-                        '지웠어요',
-                        `${p.address}의 가입자 소식 메일 동의를 지울까요? 주소도 바로 지워요`,
-                      )
-                    }
-                  >
-                    삭제
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
+                    </div>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
     </div>
   );
 }
