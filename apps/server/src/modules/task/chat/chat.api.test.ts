@@ -837,10 +837,10 @@ describe('내 컴퓨터의 AI 도구가 서버 팀에 맡기기 (MCP ask_agent �
     assert.deepEqual([busy.state, busy.active], ['working', 2]);
     // 지금 단계 (2026-11-26): 일꾼을 기다리는 대표는 실행, 빌렸지만 기록이 없는 일꾼은 준비 → 기록이 쌓이면 실행 → 결과를 내면 검사
     assert.deepEqual(
-      (busy.team as Json[]).map((t) => [t.title, t.status, t.stage]),
+      (busy.team as Json[]).map((t) => [t.title, t.kind, t.status, t.stage]),
       [
-        ['대화 · 대회 요강 정리해 줘', 'waiting', 'run'],
-        ['요강 읽기', 'running', 'prepare'],
+        ['대화 · 대회 요강 정리해 줘', 'general', 'waiting', 'run'],
+        ['요강 읽기', 'general', 'running', 'prepare'],
       ],
     );
     const stageOf = async () =>

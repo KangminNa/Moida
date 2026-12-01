@@ -66,6 +66,8 @@ export class BrowseStage implements SandboxStage {
   private proxy: ExploreProxy | null = null;
   /** 잡은 브라우저 자리를 놓는다 (사이트 일만) */
   private free: (() => void) | null = null;
+  /** 차례와 화면 알리기 (대화 옆 칸, 사이트 일 · 둘러보기 모두) */
+  private turn: SiteTurn | null = null;
   /**
    * AI가 뜨기 전에 열려 있던 탭: AI가 새로 연 탭을 먼저 본다. 끝날 때 이 밖의 탭은 이 일이 연 것이라 닫는다
    * (읽지 못했으면 null: 아무 탭도 닫지 않는다)
@@ -127,6 +129,8 @@ export class BrowseStage implements SandboxStage {
     this.dir = await mkdtemp(join(await realpath(tmpdir()), 'moida-browse-'));
     await mkdir(join(this.dir, 'steps'));
     const { site } = this.plan;
+    const turn = new SiteTurn(this.slot, LiveCalls.of(this.config), this.job.taskId);
+    this.turn = turn;
     if (site === null) {
       this.proxy = await ExploreProxy.start();
       note(
@@ -136,10 +140,12 @@ export class BrowseStage implements SandboxStage {
           0,
         ),
       );
+      // 둘러보기도 대화 옆 칸에 보인다 (2026-12-01): 일이 시작한 뒤 생긴 탭을 이 일이 잡아 알린다. 탭을 못 읽으면 알리지 않는다
+      const opened = await this.pages.tabs(signal).catch(() => null);
+      if (opened) turn.follow(this.pages, null, new Set(opened.map((t) => t.id)));
       return null;
     }
     // 같은 사이트는 차례로, 사람이 그 사이트를 쓰는 중이면 기다린다 (SiteTurn, 2026-11-30)
-    const turn = new SiteTurn(this.slot, LiveCalls.of(this.config), this.job.taskId);
     this.free = await turn.take(site.startUrl, signal, note);
     if (this.free === null) return RunEnding.release(BrowseStage.STOPPING);
     note(new RunEvent(RunEvent.READ, `사이트: ${site.name}`, 0));
@@ -155,7 +161,9 @@ export class BrowseStage implements SandboxStage {
         this.gate = await CdpGate.forJob(this.host, this.plan.code ? site.origins : null, keep);
         this.tap = NetworkTap.forJob(this.pages, site.origins, this.gate?.scope.targets ?? null);
         this.tap.start();
-        turn.follow(this.pages, this.gate?.scope.targets ?? null, this.before);
+        // 관문이 있으면 내가 하기(사람이 쥠)를 관문의 붙잡기로 받는다 (2026-12-01)
+        const targets = this.gate?.scope.targets ?? null;
+        turn.follow(this.pages, targets, this.before, this.gate?.hold ?? null, note);
         if (this.plan.clickPlan) {
           const tabOf = (url: string, s: AbortSignal) => this.tabOf(url, s);
           this.presses = new PressLoop(
@@ -311,6 +319,10 @@ export class BrowseStage implements SandboxStage {
   }
 
   async close(): Promise<void> {
+    // 화면 알리기를 멈춘다. 같이 하기로 멈췄으면 옆 칸이 결재 기한 동안 남게 help로 (2026-12-01)
+    const helping = this.approval?.action === BrowseHelp.ACTION;
+    await this.turn?.end(helping ? 'help' : 'done');
+    this.turn = null;
     await this.presses?.stop();
     this.presses = null;
     this.tap?.stop();

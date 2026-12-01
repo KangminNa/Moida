@@ -55,7 +55,10 @@ export type ChatUpdateLine = ChatUpdateRow & { agent: string | null };
  */
 export type ChatBoardRow = ChatRow & { partner: string | null; state: string; active: number };
 /** 이 대화에서 시작해 아직 끝나지 않은 작업 하나 (팀이 동시에 일하는 칸, 2026-11-15) */
-export type ChatTeamRow = Pick<TaskRow, 'id' | 'agent_id' | 'title' | 'status' | 'parent_id'> &
+export type ChatTeamRow = Pick<
+  TaskRow,
+  'id' | 'agent_id' | 'title' | 'status' | 'parent_id' | 'kind'
+> &
   Pick<ChatTurnTaskRow, 'wait_reason' | 'wait_until' | 'created_at' | 'last_event'> &
   Pick<ChatUpdateLine, 'agent'> & {
     /**
@@ -401,6 +404,8 @@ export class ChatDetailView {
         agentId: t.agent_id,
         agent: t.agent,
         title: t.title,
+        /** 일의 종류 (2026-12-01: 대화 옆 칸이 브라우저 일을 맡기자마자 연다) */
+        kind: t.kind,
         status: t.status,
         waitReason: t.wait_reason,
         /** 하위 작업을 기다리는 기한 (지나면 다 끝나지 않아도 깬다, 팀원 기다리기) */
