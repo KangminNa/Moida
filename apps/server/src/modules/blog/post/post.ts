@@ -1,6 +1,5 @@
 import {
   Actor,
-  ApprovedActor,
   BaseEntity,
   type ColumnRules,
   DomainEvent,
@@ -18,18 +17,17 @@ import {
   type PostStatus,
 } from '../blog.tables';
 import type { Menu } from '../menu/menu';
-import { PublicSavedPostView, SavedPostView, ToolDraftView } from './post.view';
+import { SavedPostView, ToolDraftView } from './post.view';
 import { PostContent } from './post-content';
 import { PostPublish } from './post-publish.policy';
 import { PostRevision } from './post-revision';
 import { PostTags } from './post-tags.policy';
 
-/** 글 한 줄과 함께 읽는 칸: 지금 판의 제목·본문, 판 수, 참고 wiki */
+/** 글 한 줄과 함께 읽는 칸: 지금 판의 제목·본문, 판 수 */
 export interface LoadedPost extends PostRow {
   head_title: string | null;
   head_body: string | null;
   revision_count: number;
-  ref_wiki_ids: readonly string[] | null;
 }
 
 // 글. 저장할 때 내용(제목·본문)이 바뀌었으면 새 판이 쌓인다. 주소·태그·정렬·공개 범위는 판 없이 글에 둔다.
@@ -37,15 +35,13 @@ export interface LoadedPost extends PostRow {
 // 공개 범위(status): draft 임시(나만) · published 공개(목록에 보임) · unlisted 링크만(목록·검색에는 안 나오고 주소로만).
 // 공개 범위 바꾸기·휴지통·공개된 글 고치기는 주인만 (AI 도구의 글쓰기 권한은 임시 글까지, 원칙 7).
 // 주인이 결재한 공개 하나만 예외다 (publishApproved).
-// 글 → wiki 연결(대표 하나 + 참고 여럿)은 판 없이 글에 둔다. vault에는 이벤트로 알린다 (외래키 없음).
+// 글은 wiki와 잇지 않는다 (2026-12-01, 원칙 4): wiki는 쓸 때 참고 자료로 읽을 뿐이다.
 export class Post extends TableEntity<PostRow, PostNew> {
   static readonly DRAFT: PostStatus = 'draft';
   static readonly PUBLISHED: PostStatus = 'published';
   static readonly UNLISTED: PostStatus = 'unlisted';
   static readonly TAGS_MAX = PostTags.MAX;
   static readonly TAG_MAX = PostTags.LENGTH_MAX;
-  /** 글 하나의 참고 wiki */
-  static readonly REFS_MAX = 20;
   /** 휴지통에 둔 글을 영구히 지우기까지 (영구 삭제 일꾼은 뒤 단계) */
   static readonly TRASH_DAYS = 30;
 
@@ -63,16 +59,12 @@ export class Post extends TableEntity<PostRow, PostNew> {
 
   /** 이번에 새로 쌓인 판 */
   private added: PostRevision | null = null;
-  /** 이번에 wiki 연결이 바뀌었는가 (참고 wiki는 딸린 표라 바뀐 칸으로 알 수 없다) */
-  private relinked = false;
 
   private constructor(
     row: PostRow | PostNew,
     /** 지금 판의 내용 */
     private head: PostContent,
     private revisions: number,
-    /** 대표와 겹치지 않는 참고 wiki. 늘 id 순서다 */
-    private refWikis: readonly string[],
     fresh = false,
   ) {
     super(row, fresh);
@@ -102,14 +94,12 @@ export class Post extends TableEntity<PostRow, PostNew> {
         slug: fields.slug,
         status: Post.DRAFT,
         app_id: null,
-        main_wiki_id: null,
         published_at: null,
         // AI가 처음 만든 글이면 그 작업 (2026-12-01): 다시 맡긴 회차가 이 초안을 찾아 고친다 (Lookups task-drafts)
         made_by_task: by.runTask(),
       },
       content,
       0,
-      [],
       true,
     );
     post.accept({ tags: [], align: 'left', ...fields }, Post.RULES);
@@ -123,7 +113,6 @@ export class Post extends TableEntity<PostRow, PostNew> {
       row,
       PostContent.restore(row.head_title ?? '', row.head_body ?? ''),
       row.revision_count,
-      row.ref_wiki_ids ?? [],
     );
   }
 
@@ -147,11 +136,6 @@ export class Post extends TableEntity<PostRow, PostNew> {
     return this.added;
   }
 
-  /** 저장할 참고 wiki (Repository가 저장한다). 바뀌지 않았으면 null */
-  get unsavedRefs(): readonly string[] | null {
-    return this.relinked ? this.refWikis : null;
-  }
-
   /**
    * 고쳐 쓰기. 제목·본문이 바뀌었으면 새 판을 쌓는다. 주소·태그·정렬은 판 없이 바꾸고, 적지 않은 칸은 그대로다.
    * 공개된 글(공개·링크만)은 주인만 고친다.
@@ -166,32 +150,6 @@ export class Post extends TableEntity<PostRow, PostNew> {
     // 칸이 실제로 바뀌었을 때만 행이 새 객체가 된다 (put)
     if (this.row !== before) this.touch(now);
     if (revised && this.row.status === Post.PUBLISHED) this.announceUpdate();
-  }
-
-  /**
-   * 글 → wiki 연결 바꾸기. undefined는 그대로, 대표 null과 참고 []는 비우기다.
-   * 겹치는 참고와 대표와 같은 참고는 뺀다. 판은 쌓지 않는다 (판은 제목·본문만).
-   * AI는 임시 글까지만 잇고, 공개된 글은 주인만. 결재한 공개는 공개만 하고 연결을 바꾸지 않는다.
-   */
-  linkWikis(
-    mainWikiId: string | null | undefined,
-    refWikiIds: readonly string[] | undefined,
-    by: Actor,
-    now: Date,
-  ): void {
-    if (mainWikiId === undefined && refWikiIds === undefined) return;
-    if (by instanceof ApprovedActor)
-      throw new Forbidden('publish', '승인한 공개는 wiki 연결을 바꾸지 못해요');
-    this.assertLive();
-    if (this.row.status !== Post.DRAFT) Post.assertOwner(by);
-    const main = mainWikiId === undefined ? this.row.main_wiki_id : mainWikiId;
-    const refs = Post.cleanRefs(refWikiIds ?? this.refWikis, main);
-    if (main === this.row.main_wiki_id && refs.join('\n') === this.refWikis.join('\n')) return;
-    this.put('main_wiki_id', main);
-    this.refWikis = refs;
-    this.relinked = true;
-    this.touch(now);
-    if (this.row.status === Post.PUBLISHED) this.announceUpdate();
   }
 
   /**
@@ -213,7 +171,7 @@ export class Post extends TableEntity<PostRow, PostNew> {
     this.put('issue_id', null);
     this.put('issue_order', null);
     this.touch(now);
-    // 공개 글이 다른 앱으로 가면 그래프 사본도 알아야 한다 (보이는지가 앱의 공개 여부를 따른다)
+    // 공개 글이 다른 앱으로 가면 알린다 (보이는지가 앱의 공개 여부를 따른다)
     if (app !== was && this.row.status === Post.PUBLISHED) this.announceUpdate();
   }
 
@@ -321,15 +279,15 @@ export class Post extends TableEntity<PostRow, PostNew> {
 
   /**
    * 쓰기 결과. 제목과 앞부분은 찾기용 사본이 아니라 지금 판에서.
-   * 비공개까지 보는 요청자(주인의 편집기)에게만 wiki 연결까지 (wiki id는 UUIDv7이라 만들어진 때가 드러난다)
    */
-  view(by: Actor): SavedPostView | PublicSavedPostView {
+  view(): SavedPostView {
     const { title, excerpt, body } = this.head;
-    const row = { ...this.row, title, excerpt };
-    const revised = this.added !== null;
-    return by.canSeePrivate()
-      ? new SavedPostView(row, body, this.revisions, revised, this.refWikis)
-      : new PublicSavedPostView(row, body, this.revisions, revised);
+    return new SavedPostView(
+      { ...this.row, title, excerpt },
+      body,
+      this.revisions,
+      this.added !== null,
+    );
   }
 
   /** blog_save_draft의 답 */
@@ -368,15 +326,14 @@ export class Post extends TableEntity<PostRow, PostNew> {
   }
 
   /**
-   * 공개 글이 바뀌었다고 알린다. 한 번의 저장에 내용과 연결이 함께 바뀌어도 이벤트는 마지막 모습 하나다:
-   * 두 이벤트의 postVersion이 같아 vault 사본은 앞의 것만 받으므로, 앞의 것을 버리고 다시 적는다.
+   * 공개 글이 바뀌었다고 알린다. 한 번의 저장에 여러 칸이 바뀌어도 이벤트는 마지막 모습 하나다.
    */
   private announceUpdate(): void {
     this.pullEvents();
     this.announce('blog.post.updated');
   }
 
-  /** vault의 글 자리 사본이 순서를 맞추도록 저장 뒤의 글 버전을 함께 보낸다 */
+  /** 받는 쪽이 순서를 맞추도록 저장 뒤의 글 버전을 함께 보낸다 */
   private event(topic: string, more: Readonly<Record<string, unknown>> = {}): DomainEvent {
     return new DomainEvent(topic, 1, this.row.space_id, {
       postId: this.id,
@@ -385,8 +342,6 @@ export class Post extends TableEntity<PostRow, PostNew> {
       status: this.row.status,
       appId: this.row.app_id,
       postVersion: this.isNew ? 1 : this.version + 1,
-      mainWikiId: this.row.main_wiki_id,
-      refWikiIds: this.refWikis,
       // 공개된 글의 앞부분 (md 문법을 걷은 160자): 새 글 소식 메일이 싣는다 (2026-11-29).
       // published는 공개로 바뀔 때만 나간다 (임시 · 링크만 글은 이 주제를 내지 않는다)
       ...(topic === 'blog.post.published' ? { excerpt: this.head.excerpt } : {}),
@@ -402,10 +357,5 @@ export class Post extends TableEntity<PostRow, PostNew> {
   private static assertOwner(by: Actor): void {
     if (by.kind !== 'owner')
       throw new Forbidden('publish', '공개 범위·휴지통·공개된 글 편집은 관리자만 할 수 있어요');
-  }
-
-  /** 참고 wiki: 겹치는 것과 대표와 같은 것을 빼고 id 순서로 (보낸 순서만 달라서는 바뀐 것이 아니다) */
-  private static cleanRefs(refs: readonly string[], main: string | null): readonly string[] {
-    return [...new Set(refs)].filter((id) => id !== main).sort();
   }
 }

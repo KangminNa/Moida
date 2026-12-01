@@ -48,7 +48,7 @@ function pageColumns(r: Readonly<PostAppRow>, body: string) {
   };
 }
 
-/** 쓰기 결과의 칸 (wiki 연결 빼고) */
+/** 쓰기 결과의 칸 */
 function savedColumns(r: Readonly<PostRow>, body: string, revisionCount: number, revised: boolean) {
   return {
     id: r.id,
@@ -140,22 +140,16 @@ export class PublicPostPageView {
   }
 }
 
-/** 글 하나 (주인의 미리 보기·편집기·결재): 목록 정보 + 본문, 공개 범위·버전과 wiki 연결까지 */
+/** 글 하나 (주인의 미리 보기·편집기·결재): 목록 정보 + 본문, 공개 범위·버전까지 */
 export class PostView {
   constructor(
     private readonly row: Readonly<PostAppRow>,
     private readonly body: string,
     private readonly revisionCount: number,
-    private readonly refWikiIds: readonly string[],
   ) {}
 
   toJSON() {
-    return {
-      ...pageColumns(this.row, this.body),
-      ...ownerColumns(this.row, this.revisionCount),
-      mainWikiId: this.row.main_wiki_id,
-      refWikiIds: [...this.refWikiIds],
-    };
+    return { ...pageColumns(this.row, this.body), ...ownerColumns(this.row, this.revisionCount) };
   }
 }
 
@@ -171,27 +165,8 @@ export class PublicPostView {
   }
 }
 
-/** 쓰기 결과 (주인의 편집기): wiki 연결까지. revised: 이번 저장으로 새 판이 쌓였는가 */
+/** 쓰기 결과. revised: 이번 저장으로 새 판이 쌓였는가 */
 export class SavedPostView {
-  constructor(
-    private readonly row: Readonly<PostRow>,
-    private readonly body: string,
-    private readonly revisionCount: number,
-    private readonly revised: boolean,
-    private readonly refWikiIds: readonly string[],
-  ) {}
-
-  toJSON() {
-    return {
-      ...savedColumns(this.row, this.body, this.revisionCount, this.revised),
-      mainWikiId: this.row.main_wiki_id,
-      refWikiIds: [...this.refWikiIds],
-    };
-  }
-}
-
-/** 비공개까지 볼 수 없는 요청자의 쓰기 결과: wiki 연결 없이 (wiki id는 UUIDv7이라 만들어진 때가 드러난다) */
-export class PublicSavedPostView {
   constructor(
     private readonly row: Readonly<PostRow>,
     private readonly body: string,
@@ -204,16 +179,11 @@ export class PublicSavedPostView {
   }
 }
 
-/**
- * blog_get_post의 답. MCP는 snake_case.
- * wiki 연결에는 이 요청자가 볼 수 있는 wiki만 담는다: 진짜 id는 UUIDv7이라 비공개 wiki가 만들어진 때가 드러난다.
- */
+/** blog_get_post의 답. MCP는 snake_case */
 export class ToolPostView {
   constructor(
     private readonly row: Readonly<PostRow>,
     private readonly body: string,
-    private readonly mainWikiId: string | null,
-    private readonly refWikiIds: readonly string[],
   ) {}
 
   /** 소재에 담을 때의 제목 */
@@ -230,8 +200,6 @@ export class ToolPostView {
       status: r.status,
       version: r.version,
       tags: r.tags,
-      main_wiki_id: this.mainWikiId,
-      ref_wiki_ids: this.refWikiIds,
       menu_id: r.menu_id,
     };
   }

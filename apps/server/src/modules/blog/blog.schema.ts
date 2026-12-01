@@ -129,13 +129,6 @@ export const postRevisions = blogSchema.table('post_revisions', {
   title: text('title').notNull(),
 });
 
-/** blog.post_wiki_refs */
-export const postWikiRefs = blogSchema.table('post_wiki_refs', {
-  post_id: uuid('post_id').notNull(),
-  wiki_id: uuid('wiki_id').notNull(),
-  added_at: timestamp('added_at', { withTimezone: true }).notNull(),
-});
-
 /** blog.posts */
 export const posts = blogSchema.table('posts', {
   id: uuid('id').notNull(),
@@ -158,7 +151,6 @@ export const posts = blogSchema.table('posts', {
   deleted_at: timestamp('deleted_at', { withTimezone: true }),
   purge_after: timestamp('purge_after', { withTimezone: true }),
   meta: jsonb('meta').notNull(),
-  main_wiki_id: uuid('main_wiki_id'),
   app_id: uuid('app_id'),
   made_by_task: uuid('made_by_task'),
 });

@@ -1,13 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import {
-  Actor,
-  BaseQuery,
-  Database,
-  LibraryInput,
-  type LibraryRow,
-  Lookups,
-  NotFound,
-} from '../../platform';
+import { Actor, BaseQuery, LibraryInput, type LibraryRow, NotFound } from '../../platform';
 import { App } from '../app/app';
 import type { PostRow } from '../blog.tables';
 import { type LoadedPost, Post } from './post';
@@ -24,7 +16,7 @@ import {
   ToolPostView,
 } from './post.view';
 
-/** 글 하나를 읽을 때의 한 줄: 지금 판 · 판 수 · 참고 wiki와 든 앱 */
+/** 글 하나를 읽을 때의 한 줄: 지금 판 · 판 수와 든 앱 */
 interface ShownPost extends LoadedPost, PostAppRow {}
 
 // 글 읽기. 방문자는 공개 글만 목록에 보이고, 링크만 글은 주소로만 열린다. 임시·휴지통 글은 없는 글과 같다.
@@ -35,13 +27,6 @@ export class PostQuery extends BaseQuery {
   /** 보관함의 종류 (글) */
   static readonly LIBRARY_KIND = 'post';
   private static readonly PAGE = 20;
-
-  constructor(
-    db: Database,
-    private readonly lookups: Lookups,
-  ) {
-    super(db);
-  }
 
   /** 주인에게는 공개 범위·판 수·탭별 글 수까지, 그 밖에는 읽을 것만 */
   async list(actor: Actor, req: ListPostsInput): Promise<PostPageView | PublicPostPageView> {
@@ -96,7 +81,6 @@ export class PostQuery extends BaseQuery {
 
   /**
    * 고칠 수 있는 글 하나 (AI 도구의 읽기, 소재 담기, 사진 올리기). 휴지통 글은 없는 글과 같다.
-   * 비공개를 볼 수 없는 요청자에게는 볼 수 있는 wiki만 잇는다
    */
   async editable(actor: Actor, req: ReadPostInput): Promise<ToolPostView> {
     // 이 작업에만 읽기를 허락받은 글(대화의 참조, Actor.mayRead)은 쓰기 권한 없이도 읽는다 (2026-11-15 B)
@@ -105,18 +89,7 @@ export class PostQuery extends BaseQuery {
       ${this.selectOne()}
       WHERE ${this.inSpace(actor)} AND p.id = ${req.id} AND p.deleted_at IS NULL`;
     const r = PostQuery.found(row);
-    const main = r.main_wiki_id;
-    const refs = r.ref_wiki_ids ?? [];
-    const seen = actor.canSeePrivate()
-      ? null
-      : await this.lookups.visible('wiki', actor, [...(main === null ? [] : [main]), ...refs]);
-    const shown = (id: string) => seen === null || seen.has(id);
-    return new ToolPostView(
-      r,
-      r.head_body ?? '',
-      main !== null && shown(main) ? main : null,
-      refs.filter(shown),
-    );
+    return new ToolPostView(r, r.head_body ?? '');
   }
 
   private async counts(actor: Actor): Promise<PostCountsView> {
@@ -145,13 +118,11 @@ export class PostQuery extends BaseQuery {
     return actor.spaceId === null ? this.sql`TRUE` : this.sql`p.space_id = ${actor.spaceId}`;
   }
 
-  /** 글 한 줄과 지금 판, 판 수, 참고 wiki (PostRepository가 불러오는 것과 같은 모양)와 든 앱 (a, 스토어 1단계) */
+  /** 글 한 줄과 지금 판, 판 수 (PostRepository가 불러오는 것과 같은 모양)와 든 앱 (a, 스토어 1단계) */
   private selectOne() {
     return this.sql`
       SELECT p.*, r.title AS head_title, r.body_md AS head_body, a.slug AS app_slug, a.name AS app_name,
-             (SELECT count(*) FROM blog.post_revisions x WHERE x.post_id = p.id)::int AS revision_count,
-             (SELECT array_agg(x.wiki_id ORDER BY x.wiki_id)
-              FROM blog.post_wiki_refs x WHERE x.post_id = p.id) AS ref_wiki_ids
+             (SELECT count(*) FROM blog.post_revisions x WHERE x.post_id = p.id)::int AS revision_count
       FROM blog.posts p LEFT JOIN blog.post_revisions r ON r.id = p.head_revision_id
         LEFT JOIN blog.apps a ON a.id = p.app_id`;
   }
@@ -161,11 +132,11 @@ export class PostQuery extends BaseQuery {
     return row;
   }
 
-  /** 제목은 찾기용 사본(posts.title)을 보여 준다. 주인에게는 공개 범위·버전과 wiki 연결까지 */
+  /** 제목은 찾기용 사본(posts.title)을 보여 준다. 주인에게는 공개 범위·버전까지 */
   private static view(actor: Actor, r: ShownPost): PostView | PublicPostView {
     const body = r.head_body ?? '';
     return actor.canSeePrivate()
-      ? new PostView(r, body, r.revision_count, r.ref_wiki_ids ?? [])
+      ? new PostView(r, body, r.revision_count)
       : new PublicPostView(r, body);
   }
 

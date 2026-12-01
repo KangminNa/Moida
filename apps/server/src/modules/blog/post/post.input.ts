@@ -17,8 +17,6 @@ function withId(id: string, body: unknown): unknown {
   return typeof body === 'object' && body !== null && !Array.isArray(body) ? { ...body, id } : body;
 }
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-
 /** 편집기가 정하는 칸. 칸 하나에 한 줄이다. 주소를 보내지 않으면 새 글은 제목에서 만들고, 고칠 때는 지금 주소 그대로 */
 const COLUMNS: ColumnReaders<PostRow> = {
   tags: (f, n) => f.optionalTextList(n, Post.TAGS_MAX, Post.TAG_MAX) ?? [],
@@ -36,29 +34,6 @@ const DRAFT_COLUMNS: ColumnReaders<PostRow> = {
   tags: (f, n) => f.optionalTextList(n, Post.TAGS_MAX, Post.TAG_MAX) ?? undefined,
 };
 
-/** 대표 wiki 칸. 보내지 않으면 undefined(그대로), null이면 비우기. 빈 문자열은 비우기가 아니라 틀린 값이다 */
-function mainWikiOf(f: RequestFields, raw: unknown, name: string): string | null | undefined {
-  const value = (raw as Record<string, unknown> | null)?.[name];
-  return value === undefined || value === null ? value : f.uuid(name);
-}
-
-/** 참고 wiki 칸. 보내지 않으면 undefined(그대로), []이면 비우기 */
-function refWikisOf(f: RequestFields, name: string): readonly string[] | undefined {
-  const ids = f.optionalTextList(name, Post.REFS_MAX, 36);
-  if (ids === null) return undefined;
-  for (const [i, id] of ids.entries())
-    if (!UUID.test(id)) f.reject(`${name}.${i}`, 'UUID 형식이어야 해요');
-  return ids.map((id) => id.toLowerCase());
-}
-
-/** 이번 저장으로 잇는 wiki들 (볼 수 있는지 확인할 값) */
-function linkedWikis(
-  main: string | null | undefined,
-  refs: readonly string[] | undefined,
-): readonly string[] {
-  return [...(main ? [main] : []), ...(refs ?? [])];
-}
-
 /** 새 글 (POST /api/posts). requestId: 같은 요청이 두 번 와도 글은 하나 */
 export class CreatePostInput extends BaseRequest {
   private constructor(
@@ -66,16 +41,10 @@ export class CreatePostInput extends BaseRequest {
     readonly title: string,
     readonly body: string,
     readonly fields: Partial<Unchecked<PostRow>>,
-    readonly mainWikiId: string | null | undefined,
-    readonly refWikiIds: readonly string[] | undefined,
     /** 넣을 앱 (스토어 1단계). 없으면 앱에 없는 글로 시작한다 */
     readonly appId: string | null,
   ) {
     super();
-  }
-
-  get wikiIds(): readonly string[] {
-    return linkedWikis(this.mainWikiId, this.refWikiIds);
   }
 
   /** 제목은 꼭 있어야 한다. 칸 순서대로 읽어 틀린 칸이 그 순서로 모인다 */
@@ -88,8 +57,6 @@ export class CreatePostInput extends BaseRequest {
           f.text('title', PostContent.TITLE_MAX),
           f.optionalText('body', PostContent.BODY_MAX) ?? '',
           editorColumns(f),
-          mainWikiOf(f, raw, 'mainWikiId'),
-          refWikisOf(f, 'refWikiIds'),
           menuOf(f, raw, 'appId') ?? null,
         ),
     );
@@ -104,15 +71,8 @@ export class SavePostInput extends BaseRequest {
     readonly title: string,
     readonly body: string,
     readonly changes: Partial<Unchecked<PostRow>>,
-    /** 보내지 않으면 지금 연결 그대로. 대표 null·참고 []는 비우기 */
-    readonly mainWikiId: string | null | undefined,
-    readonly refWikiIds: readonly string[] | undefined,
   ) {
     super();
-  }
-
-  get wikiIds(): readonly string[] {
-    return linkedWikis(this.mainWikiId, this.refWikiIds);
   }
 
   static from(id: string, raw: unknown): SavePostInput {
@@ -125,8 +85,6 @@ export class SavePostInput extends BaseRequest {
           f.text('title', PostContent.TITLE_MAX),
           f.optionalText('body', PostContent.BODY_MAX) ?? '',
           editorColumns(f),
-          mainWikiOf(f, raw, 'mainWikiId'),
-          refWikisOf(f, 'refWikiIds'),
         ),
     );
   }
@@ -248,9 +206,6 @@ export class SaveDraftInput extends BaseRequest {
     readonly title: string,
     readonly body: string,
     readonly changes: Partial<Unchecked<PostRow>>,
-    /** 보내지 않으면 지금 연결 그대로. 대표 null·참고 []는 비우기 */
-    readonly mainWikiId: string | null | undefined,
-    readonly refWikiIds: readonly string[] | undefined,
     /** 올릴 메뉴 (2차 6단계, blog_menus의 id). 보내지 않으면 그대로, null은 메뉴에서 빼기 */
     readonly menuId: string | null | undefined = undefined,
     /** 넣을 호 (blog_menus의 issues). 보내지 않으면 그대로, null은 호에서 빼기 */
@@ -259,10 +214,6 @@ export class SaveDraftInput extends BaseRequest {
     readonly appId: string | null | undefined = undefined,
   ) {
     super();
-  }
-
-  get wikiIds(): readonly string[] {
-    return linkedWikis(this.mainWikiId, this.refWikiIds);
   }
 
   static from(raw: unknown): SaveDraftInput {
@@ -275,8 +226,6 @@ export class SaveDraftInput extends BaseRequest {
         f.text('title', PostContent.TITLE_MAX),
         f.text('body_md', PostContent.BODY_MAX),
         f.columns(DRAFT_COLUMNS),
-        mainWikiOf(f, raw, 'main_wiki_id'),
-        refWikisOf(f, 'ref_wiki_ids'),
         menuOf(f, raw, 'menu_id'),
         menuOf(f, raw, 'issue_id'),
         menuOf(f, raw, 'app_id'),

@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
-import { Post } from './post';
 import { ReadPostInput, SaveDraftInput } from './post.input';
 import { PostQuery } from './post.query';
 import { PostService } from './post.service';
@@ -63,10 +62,6 @@ export class BlogSaveDraftTool extends BaseTool {
         items: { type: 'string', maxLength: 40 },
         maxItems: 20,
       },
-      main_wiki_id: {
-        type: ['string', 'null'],
-        format: 'uuid',
-      },
       menu_id: {
         type: ['string', 'null'],
         format: 'uuid',
@@ -78,11 +73,6 @@ export class BlogSaveDraftTool extends BaseTool {
       app_id: {
         type: ['string', 'null'],
         format: 'uuid',
-      },
-      ref_wiki_ids: {
-        type: 'array',
-        items: { type: 'string', format: 'uuid' },
-        maxItems: Post.REFS_MAX,
       },
     },
     required: ['request_id', 'title', 'body_md'],

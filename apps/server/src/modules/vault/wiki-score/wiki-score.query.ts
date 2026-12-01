@@ -103,7 +103,7 @@ export class WikiScoreQuery extends BaseQuery {
     return new WikiScorePolicy(new Date()).score(wikis, uses, cites);
   }
 
-  /** 지울 만한 wiki의 id. 공개 wiki와 글이 가리키는 wiki는 지킨다 */
+  /** 지울 만한 wiki의 id. 공개 wiki는 지킨다 */
   private async staleIds(space: string, scores: readonly WikiScore[]): Promise<Set<string>> {
     const policy = new WikiScorePolicy(new Date());
     const below = policy.stale(scores, new Set());
@@ -111,13 +111,10 @@ export class WikiScoreQuery extends BaseQuery {
     return new Set(policy.stale(below, await this.kept(space)).map((s) => s.wikiId));
   }
 
-  /** 점수와 상관없이 지울 후보로 올리지 않는 wiki: 공개 wiki(바깥에 주소가 나가 있을 수 있다)와 글이 가리키는 wiki */
+  /** 점수와 상관없이 지울 후보로 올리지 않는 wiki: 공개 wiki (바깥에 주소가 나가 있을 수 있다) */
   private async kept(space: string): Promise<Set<string>> {
     const rows = await this.sql<Pick<WikiRow, 'node_id'>[]>`
-      SELECT node_id FROM vault.wikis WHERE space_id = ${space} AND visibility = 'public'
-      UNION
-      SELECT unnest(array_remove(p.main_wiki_id || p.ref_wiki_ids, NULL))
-      FROM vault.post_marks p WHERE p.space_id = ${space}`;
+      SELECT node_id FROM vault.wikis WHERE space_id = ${space} AND visibility = 'public'`;
     return new Set(rows.map((r) => r.node_id));
   }
 
@@ -168,9 +165,8 @@ export class WikiScoreQuery extends BaseQuery {
   }
 
   /**
-   * wiki를 쓴 사건. 세션 하나 · 글 하나는 wiki 하나에 한 번만 센다 (대표이면서 재료 · 참고여도).
-   * 세션의 날짜는 마지막 판, 글의 날짜는 글이 마지막으로 바뀐 때. 휴지통의 세션 · 글은 세지 않는다
-   * (휴지통의 글은 대표가 비어 있다)
+   * wiki를 쓴 사건. 세션 하나는 wiki 하나에 한 번만 센다 (대표이면서 재료여도).
+   * 날짜는 세션의 마지막 판. 휴지통의 세션은 세지 않는다. 블로그 글은 세지 않는다 (2026-12-01, 원칙 4)
    */
   private uses(space: string) {
     return this.sql<WikiUseRow[]>`
@@ -183,11 +179,7 @@ export class WikiScoreQuery extends BaseQuery {
       JOIN vault.sessions s ON s.node_id = e.src
       JOIN vault.nodes n ON n.id = s.node_id
       WHERE e.space_id = ${space} AND e.kind = 'material' AND e.deleted_at IS NULL
-        AND n.deleted_at IS NULL
-      UNION
-      SELECT p.post_id, w.wiki_id, p.updated_at
-      FROM vault.post_marks p, unnest(p.main_wiki_id || p.ref_wiki_ids) AS w(wiki_id)
-      WHERE p.space_id = ${space} AND p.main_wiki_id IS NOT NULL`;
+        AND n.deleted_at IS NULL`;
   }
 
   /** wiki 사이의 근거: 지우지 않은 링크와 대체 */

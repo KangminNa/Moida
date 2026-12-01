@@ -1,6 +1,6 @@
 // 그래프의 읽기 모양. 웹이 `import type`으로 가져오므로 아무것도 import하지 않는다 (객체설계 6장).
 
-/** 점 하나: 카테고리 · wiki · 세션 · 글. parent가 주소 하나이고, null이면 도착 구역이나 미분류다 */
+/** 점 하나: 카테고리 · wiki · 세션. parent가 주소 하나이고, null이면 도착 구역이나 미분류다 */
 export class GraphNodeView {
   constructor(
     readonly id: string,
@@ -9,8 +9,6 @@ export class GraphNodeView {
     readonly parent: string | null,
     /** public · private. 카테고리는 공개 범위가 없다 */
     readonly visibility: string | null,
-    /** 글의 주소. 글을 여는 링크에 쓴다 */
-    readonly slug: string | null,
   ) {}
 
   toJSON() {
@@ -20,12 +18,11 @@ export class GraphNodeView {
       label: this.label,
       parent: this.parent,
       ...(this.visibility === null ? {} : { visibility: this.visibility }),
-      ...(this.slug === null ? {} : { slug: this.slug }),
     };
   }
 }
 
-/** 주소 말고 다른 연결: material · link · ref */
+/** 주소 말고 다른 연결: material · link */
 export class GraphEdgeView {
   constructor(
     readonly src: string,
