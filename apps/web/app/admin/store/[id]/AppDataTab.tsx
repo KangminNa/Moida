@@ -63,7 +63,8 @@ export function AppDataTab({ app }: { app: AdminApp }) {
             <li key={t.name} className="list-cell">
               <div className="item-main">
                 <b>
-                  {t.name} {!t.open && <span className="pill">닫힘</span>}
+                  {t.name} {!t.open && <span className="pill">닫힘</span>}{' '}
+                  {t.publish && <span className="pill">공개 승인</span>}
                 </b>
                 <small>
                   {t.rows.toLocaleString()}줄 · 읽기 {RULES[t.read]} · 쓰기 {RULES[t.write]} ·{' '}
@@ -96,6 +97,13 @@ export function AppDataTab({ app }: { app: AdminApp }) {
               reload: tables.reload,
             })
           }
+          onStatus={(id, status, reload) =>
+            void action.run(
+              `${id}:status`,
+              () => api('PATCH', `${base}/data/${table.name}/${id}/status`, { status }),
+              { done: status === 'published' ? '공개함' : '내림', reload },
+            )
+          }
           onRemove={(id) =>
             void action.run(
               `${id}:remove`,
@@ -118,12 +126,15 @@ function AppDataRows({
   table,
   busy,
   onAdd,
+  onStatus,
   onRemove,
 }: {
   base: string;
   table: AppTableLine;
   busy: string | null;
   onAdd: (rows: unknown[]) => void;
+  /** 공개하는 표의 줄 공개 · 내리기 (2026-12-01) */
+  onStatus: (id: string, status: string, reload: () => void) => void;
   onRemove: (id: string) => void;
 }) {
   const rows = useLiveValue(
@@ -153,8 +164,21 @@ function AppDataRows({
                   <small className="label-mono">
                     {row.owner ? '회원이 씀' : '관리자가 넣음'} ·{' '}
                     {shown(row.created_at).slice(0, 10)}
+                    {table.publish && (row.status === 'published' ? ' · 공개' : ' · 임시')}
                   </small>
                 </div>
+                {table.publish && (
+                  <button
+                    type="button"
+                    className={row.status === 'published' ? 'ghost small' : 'cta small'}
+                    disabled={busy !== null}
+                    onClick={() =>
+                      onStatus(id, row.status === 'published' ? 'draft' : 'published', rows.reload)
+                    }
+                  >
+                    {row.status === 'published' ? '내리기' : '공개'}
+                  </button>
+                )}
                 <button
                   type="button"
                   className="ghost small"

@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { CommunitySite } from '../../../testing/community-site';
-import { Database, OutboxWorker, ZipReader } from '../../platform';
+import { Database, DomainEvent, Outbox, OutboxWorker, ZipReader } from '../../platform';
 
 // 앱 데이터 (앱 플랫폼, docs/스토어.md 12.4): 앱이 moida.json에 선언한 표가 그 앱의 스키마에 생기고, 앱 도메인에서 읽고 쓴다.
 // 보는 사람별: 방문자 · 회원(쓴 회원 / 다른 회원) · 관리자. 규칙(anyone · member · owner · admin)은 DB의 행 수준 보안이 거른다
@@ -418,6 +418,106 @@ describe('커뮤니티 앱의 화면 자유화 (스토어 12.6)', () => {
     assert.deepEqual(
       listed.topics.map((t) => t.title),
       ['첫 글'],
+    );
+  });
+});
+
+describe('공개하는 표 (publish, 2026-12-01)', () => {
+  test('줄은 임시로 들어오고 방문자 · 회원은 공개한 줄만 본다. 공개는 관리자 · 승인만, 고치면 다시 임시', async () => {
+    const news = await CommunitySite.openPage(api, owner, `pub-${mark}`, {
+      members: true,
+      tables: {
+        stories: { columns: { title: 'text' }, read: 'anyone', write: 'owner', publish: true },
+      },
+    });
+    const dana = await news.member('dana_writer', '다나');
+    const pubAdmin = (path: string) => `/api/community/admin/${news.appId}${path}`;
+    const { tables } = ok(await api.get(pubAdmin('/data'), owner)) as { tables: Json[] };
+    assert.equal(tables[0]?.publish, true);
+    // status는 Moida가 붙이는 칸이라 선언할 수 없다
+    await news.deploy(
+      owner,
+      {
+        members: true,
+        tables: {
+          stories: { columns: { status: 'text' }, read: 'anyone', write: 'owner', publish: true },
+        },
+      },
+      422,
+    );
+
+    const mine = ok(
+      await news.write(dana, 'POST', '/api/community/data/stories', { title: '첫 소식' }),
+      201,
+    );
+    assert.equal(mine.status, 'draft');
+    const sneaky = await news.write(dana, 'POST', '/api/community/data/stories', {
+      title: '몰래 공개',
+      status: 'published',
+    });
+    assert.equal(sneaky.status, 422, '회원은 status를 보낼 수 없다');
+    assert.equal(rowsOf(await news.at('/api/community/data/stories')).length, 0, '방문자');
+    assert.equal(
+      rowsOf(await news.at('/api/community/data/stories', { as: dana })).length,
+      0,
+      '쓴 회원도 공개 전에는 못 본다',
+    );
+
+    const status = (id: unknown, value: string, who: TestUser | null = owner) =>
+      api.request('PATCH', pubAdmin(`/data/stories/${id}/status`), who ?? undefined, {
+        status: value,
+      });
+    assert.equal((await status(mine.id, 'published')).status, 204);
+    assert.deepEqual(
+      rowsOf(await news.at('/api/community/data/stories')).map((r) => [r.title, r.status]),
+      [['첫 소식', 'published']],
+    );
+    assert.equal((await status(mine.id, 'live')).status, 422);
+    assert.equal((await status(mine.id, 'draft', null)).status, 403, '방문자는 못 바꾼다');
+
+    const edited = await news.write(dana, 'PATCH', `/api/community/data/stories/${mine.id}`, {
+      title: '고친 소식',
+    });
+    assert.equal(edited.status, 200, edited.text);
+    assert.equal(
+      rowsOf(await news.at('/api/community/data/stories')).length,
+      0,
+      '고치면 다시 임시',
+    );
+
+    // 일꾼: app_rows로 임시 줄을 고르고, 결과 카드에서 승인한 공개(app.row.publish)로 보인다
+    const writer = await api.writeDevice(owner, `pub-writer-${mark}`);
+    const res = await api.mcp(writer, 'tools/call', {
+      name: 'app_rows',
+      arguments: { app_id: news.appId, table: 'stories' },
+    });
+    const listed = (res.json().result as { structuredContent: { rows: Json[] } }).structuredContent;
+    assert.deepEqual(
+      listed.rows.map((r) => [r.id, r.status]),
+      [[mine.id, 'draft']],
+    );
+    const db = api.service(Database);
+    const [table] = await db.sql`
+      SELECT space_id FROM community.app_tables WHERE app_id = ${news.appId} LIMIT 1`;
+    const granted = new DomainEvent('task.approval.granted', 1, String(table?.space_id), {
+      approvalId: randomUUID(),
+      taskId: null,
+      agentId: randomUUID(),
+      action: 'app.row.publish',
+      targetKind: 'app_row',
+      targetId: String(mine.id),
+      targetVersion: 1,
+      decidedBy: randomUUID(),
+      note: null,
+      chatId: randomUUID(),
+      payload: null,
+    });
+    await db.transaction((tx) => new Outbox(tx).publish([granted]));
+    const worker = api.service(OutboxWorker);
+    while ((await worker.tick()) > 0);
+    assert.deepEqual(
+      rowsOf(await news.at('/api/community/data/stories')).map((r) => r.title),
+      ['고친 소식'],
     );
   });
 });

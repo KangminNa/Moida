@@ -12,7 +12,7 @@ import {
 } from '../../platform';
 import { appTables } from '../community.schema';
 import type { MemberPlace } from '../member/member.input';
-import type { AdminAppInput, AdminDataInput, DataListInput } from './app-data.input';
+import type { AdminAppInput, AdminDataInput, DataListInput, ToolRowsInput } from './app-data.input';
 import { AppDataSettingsView, AppRowsView, AppTablesView } from './app-data.view';
 import { type AppDataFilter, AppTable } from './app-table';
 import { AppTableRepository } from './app-table.repository';
@@ -125,6 +125,29 @@ export class AppDataQuery extends BaseQuery {
       for (const table of await tables.listOf(req.appId))
         listed.push(table.listed((await tables.countRows(table, null))[0]));
       return new AppTablesView(listed);
+    });
+  }
+
+  /**
+   * 일꾼의 줄 읽기 (MCP app_rows, 2026-12-01, write 권한): 그 공간의 열린 표의 줄. 공개하는 표면 기본은 임시 줄만이고,
+   * 고른 줄의 id로 공개 승인(app.row.publish)을 올린다
+   */
+  async forTool(actor: Actor, req: ToolRowsInput): Promise<AppRowsView> {
+    actor.assertCan('write');
+    const spaceId = actor.requireSpace();
+    return this.db.transaction(async (tx) => {
+      const tables = new AppTableRepository(tx);
+      const table = await tables.openOf(req.appId, req.list.table);
+      if (!table?.inSpace(spaceId)) throw new NotFound(AppDataQuery.MISSING);
+      const { order, limit, offset } = req.list;
+      const filters = [
+        ...AppDataQuery.filtersOf(table, req.list, null),
+        ...(req.draftsOnly && table.publishes
+          ? [table.filterOf(AppTable.STATUS, `eq.${AppTable.DRAFT}`)]
+          : []),
+      ];
+      const rows = await tables.readRows(table, filters, order, limit, offset);
+      return new AppRowsView(rows.slice(0, limit), rows.length > limit, null, true);
     });
   }
 

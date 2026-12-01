@@ -18,7 +18,7 @@ import { PageArchiveQuery } from '../page/page-archive.query';
 import { Post } from './post';
 import { PostRestore } from './post-restore';
 
-/** 보관 파일로 쓰는 글 한 줄: 글의 칸 일부와 지금 판의 본문, 첫 판의 때, 참고 wiki, 붙은 사진 */
+/** 보관 파일로 쓰는 글 한 줄: 글의 칸 일부와 지금 판의 본문, 첫 판의 때, 붙은 사진 */
 interface ArchivedPost
   extends Pick<
     PostRow,
@@ -28,7 +28,6 @@ interface ArchivedPost
     | 'title'
     | 'tags'
     | 'align'
-    | 'main_wiki_id'
     | 'published_at'
     | 'meta'
     | 'app_id'
@@ -40,7 +39,6 @@ interface ArchivedPost
   app_public: boolean | null;
   body_md: string;
   first_at: Date;
-  refs: string[] | null;
   assets: string[] | null;
 }
 
@@ -140,9 +138,8 @@ export class PostArchiveQuery extends BaseQuery implements OnModuleInit {
 
   private async posts(actor: Actor): Promise<ArchiveFile[]> {
     const rows = await this.sql<ArchivedPost[]>`
-      SELECT p.id, p.slug, p.status, p.title, p.tags, p.align, p.main_wiki_id, p.published_at, p.meta,
+      SELECT p.id, p.slug, p.status, p.title, p.tags, p.align, p.published_at, p.meta,
              r.body_md, first.created_at AS first_at,
-             (SELECT array_agg(x.wiki_id ORDER BY x.wiki_id) FROM blog.post_wiki_refs x WHERE x.post_id = p.id) AS refs,
              (SELECT array_agg(a.blob_hash ORDER BY a.blob_hash) FROM blog.assets a WHERE a.post_id = p.id) AS assets,
              p.app_id, p.menu_id, p.issue_id, p.issue_order, g.visibility = ${App.PUBLIC} AS app_public
       FROM blog.posts p
@@ -156,7 +153,6 @@ export class PostArchiveQuery extends BaseQuery implements OnModuleInit {
       ORDER BY p.id`;
     return rows.map((r) => {
       const year = (r.published_at ?? r.first_at).getUTCFullYear();
-      const refs = r.refs ?? [];
       const file = ArchiveFile.markdown(
         `blog/posts/${year}/${r.slug}.md`,
         {
@@ -171,8 +167,6 @@ export class PostArchiveQuery extends BaseQuery implements OnModuleInit {
           ...(r.menu_id === null ? {} : { moida_menu: r.menu_id }),
           ...(r.issue_id === null ? {} : { moida_issue: r.issue_id }),
           ...(r.issue_order === null ? {} : { moida_issue_order: r.issue_order }),
-          ...(r.main_wiki_id === null ? {} : { moida_main_wiki: r.main_wiki_id }),
-          ...(refs.length === 0 ? {} : { moida_ref_wikis: refs }),
           ...(r.tags.length === 0 ? {} : { tags: r.tags }),
           align: r.align,
           moida_assets: r.assets ?? [],

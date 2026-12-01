@@ -5,7 +5,7 @@ import { BasketGetTool, KeepPageTool } from './basket/basket.tool';
 import texts from './blog.tools.ko.json';
 import { BlogMenusTool } from './menu/menu.tool';
 import { PageBaseTool } from './page/page.tool';
-import { BlogGetPostTool, BlogSaveDraftTool } from './post/post.tool';
+import { BlogGetPostTool, BlogPostsTool, BlogSaveDraftTool } from './post/post.tool';
 
 // blog가 AI에게 여는 MCP 도구 목록. 새 도구는 여기에만 더한다 (mcp 모듈은 모듈별 목록을 모으기만 한다).
 @Injectable()
@@ -17,6 +17,7 @@ export class BlogTools {
   constructor(
     getPost: BlogGetPostTool,
     saveDraft: BlogSaveDraftTool,
+    posts: BlogPostsTool,
     basketGet: BasketGetTool,
     keepPage: KeepPageTool,
     pageBase: PageBaseTool,
@@ -27,6 +28,7 @@ export class BlogTools {
     this.tools = [
       getPost,
       saveDraft,
+      posts,
       menus,
       basketGet,
       keepPage,

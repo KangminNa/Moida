@@ -6,5 +6,14 @@
       "topic_id": "검토할 글 id. comment_id와 둘 중 하나",
       "comment_id": "검토할 댓글 id. topic_id와 둘 중 하나"
     }
+  },
+  "app_rows": {
+    "description": "앱 표의 줄을 읽는다 (get_settings kind: app_data의 표). 공개하는 표(publish: true)면 기본은 아직 공개하지 않은 임시 줄만 나온다: 고른 줄의 id로 공개 승인(request_approval, action app.row.publish, target_kind app_row, target_id 줄 id, target_version 1)을 올린다. 공개는 관리자 승인 뒤에 서버가 한다. 줄을 넣는 것은 propose_setting app_data다.",
+    "input": {
+      "app_id": "앱 id (get_settings app_data의 app_id)",
+      "table": "표 이름",
+      "drafts_only": "true(기본)면 공개하는 표의 임시 줄만, false면 모든 줄",
+      "limit": "줄 수 (1~100, 기본 50). 최근 것부터"
+    }
   }
 }

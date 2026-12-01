@@ -274,8 +274,6 @@ describe('결재한 공개', () => {
       status: 'published',
       appId: post.appId,
       postVersion: post.version,
-      mainWikiId: null,
-      refWikiIds: [],
       approvalId: approval.id,
       outcome: 'done',
     });

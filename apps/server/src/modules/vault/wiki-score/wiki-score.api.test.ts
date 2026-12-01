@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { Database, DomainEvent, Outbox, OutboxWorker } from '../../platform';
+import { Database } from '../../platform';
 import { WikiStaleJob } from './wiki-stale.job';
 
 // wiki 점수 (docs/wiki점수.md). 주인만 본다: 비공개 세션 · wiki의 쓰임이 섞인 값이다.
@@ -43,8 +43,6 @@ type Notices = { unread: number; notifications: Notice[] };
 let api: ApiClient;
 let owner: TestUser;
 let db: Database;
-let worker: OutboxWorker;
-let spaceId: string;
 /** 기본 권한 (upload · read_public) */
 let laptop: string;
 /** read_all · tidy: 선을 잇는다 */
@@ -122,22 +120,6 @@ async function newSession(wikiId: unknown): Promise<string> {
   return id;
 }
 
-/** blog가 보낸 것처럼 글 이벤트를 outbox와 일꾼으로 흘린다 */
-async function publishPost(main: unknown, refs: unknown[]): Promise<void> {
-  const event = new DomainEvent('blog.post.published', 1, spaceId, {
-    postId: randomUUID(),
-    slug: named('글').replace(' ', '-'),
-    title: named('글'),
-    status: 'published',
-    appId: null,
-    postVersion: 1,
-    mainWikiId: main,
-    refWikiIds: refs,
-  });
-  await db.transaction((tx) => new Outbox(tx).publish([event]));
-  for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
-}
-
 const board = async (): Promise<Board> =>
   ok(await api.get('/api/wiki-scores', owner)) as unknown as Board;
 
@@ -148,7 +130,6 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   db = api.service(Database);
-  worker = api.service(OutboxWorker);
   // 기기 연결(OAuth)은 블로그 주소를 본다
   const { version } = (await api.get('/api/space')).json() as { version: number };
   await api.request('PUT', '/api/space', owner, {
@@ -168,9 +149,6 @@ before(async () => {
       version: device?.version,
     }),
   );
-  const { id } = await newWiki();
-  const [wiki] = await db.sql`SELECT space_id FROM vault.wikis WHERE node_id = ${String(id)}`;
-  spaceId = String(wiki?.space_id);
 });
 
 after(() => api.close());
@@ -235,17 +213,16 @@ describe('wiki 점수', () => {
     near(detail.bases.find((x) => x.wikiId === b.id)?.amount, 0.25, 'C가 B에게서');
   });
 
-  test('세션 · 글은 쓰임만 준다: 하나에 한 번씩, 미분류는 끝의 무리에', async () => {
+  test('세션은 쓰임만 준다: 하나에 한 번씩, 미분류는 끝의 무리에 (글은 wiki와 잇지 않아 주지 않는다)', async () => {
     const w = await newWiki();
     await newSession(w.id);
     const material = await newSession(null);
     await addEdge(material, w.id, 'material');
-    await publishPost(w.id, [w.id]);
 
     const scores = await board();
     const item = itemOf(scores, w.id);
-    assert.equal(item?.uses, 3);
-    near(item?.total, 4, 'S');
+    assert.equal(item?.uses, 2);
+    near(item?.total, 3, 'S');
     const last = scores.groups.at(-1);
     assert.equal(last?.categoryId, null);
     assert.ok(((last?.wikis ?? []) as Item[]).some((x) => x.id === w.id));
@@ -320,14 +297,8 @@ describe('지울 만한 wiki 알림', () => {
         visibility: 'public',
       }),
     );
-    const cited = await newWiki();
-    await publishPost(cited.id, []);
-    await db.sql`
-      UPDATE vault.post_marks SET updated_at = now() - make_interval(days => 400)
-      WHERE main_wiki_id = ${String(cited.id)}`;
     const fresh = await newWiki();
     for (const w of [old, open]) await wikiBornDaysAgo(w.id, 300);
-    await wikiBornDaysAgo(cited.id, 400);
 
     const job = api.service(WikiStaleJob);
     await job.run();
@@ -335,9 +306,7 @@ describe('지울 만한 wiki 알림', () => {
     assert.equal(scores.staleBelow, 0.125);
     assert.equal(itemOf(scores, old.id)?.stale, true);
     assert.equal(itemOf(scores, open.id)?.stale, false, '공개 wiki는 지킨다');
-    assert.equal(itemOf(scores, cited.id)?.stale, false, '글이 가리키는 wiki는 지킨다');
     assert.equal(itemOf(scores, fresh.id)?.stale, false);
-    assert.ok((itemOf(scores, cited.id)?.total ?? 1) < 0.125, '점수는 낮아도');
 
     const [notice, ...others] = await staleNotices();
     assert.equal(others.filter((n) => !n.read).length, 0, '안 읽은 알림은 하나로 묶인다');

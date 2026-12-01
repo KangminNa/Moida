@@ -55,7 +55,7 @@ import { PageBuiltHandler } from './page/page-built.handler';
 import { PostController } from './post/post.api';
 import { PostQuery } from './post/post.query';
 import { PostService } from './post/post.service';
-import { BlogGetPostTool, BlogSaveDraftTool } from './post/post.tool';
+import { BlogGetPostTool, BlogPostsTool, BlogSaveDraftTool } from './post/post.tool';
 import { PostArchiveQuery } from './post/post-archive.query';
 import { PostPublish } from './post/post-publish.policy';
 import { PublishApprovedHandler } from './post/publish-approved.handler';
@@ -77,6 +77,7 @@ import { PublishApprovedHandler } from './post/publish-approved.handler';
     BasketQuery,
     BlogGetPostTool,
     BlogSaveDraftTool,
+    BlogPostsTool,
     BasketGetTool,
     KeepPageTool,
     PageBaseTool,

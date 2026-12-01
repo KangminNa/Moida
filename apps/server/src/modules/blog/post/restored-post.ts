@@ -21,6 +21,7 @@ export class RestoredPost extends BaseEntity {
     'status',
     'published',
     'moida_app',
+    // 옛 백업의 글 → wiki 연결 (2026-12-01에 없앴다): 읽고 버린다
     'moida_main_wiki',
     'moida_ref_wikis',
     'moida_assets',
@@ -39,7 +40,6 @@ export class RestoredPost extends BaseEntity {
     private readonly fields: Omit<PostNew, 'space_id'>,
     /** 첫 판 */
     readonly revision: PostRevisionNew,
-    readonly refWikiIds: readonly string[],
     /** 이 글에 붙은 사진의 해시 */
     readonly photos: readonly string[],
   ) {
@@ -58,7 +58,6 @@ export class RestoredPost extends BaseEntity {
       head_text: content.searchText,
       tags: record.texts('tags'),
       align: record.has('align') ? record.oneOf('align', POST_ALIGN) : 'left',
-      main_wiki_id: record.optionalId('moida_main_wiki'),
       app_id: record.optionalId('moida_app'),
       menu_id: record.optionalId('moida_menu'),
       issue_id: record.optionalId('moida_issue'),
@@ -67,7 +66,6 @@ export class RestoredPost extends BaseEntity {
     };
     if (fields.menu_id !== null && fields.issue_id !== null)
       throw record.problem('메뉴와 호에 함께 든 글은 없어요');
-    const refWikiIds = record.ids('moida_ref_wikis');
     // 첫 판의 때. 임시 글의 연도 폴더가 이 값으로 정해지므로 내보낼 때 경로가 그대로다
     const writtenAt = publishedAt ?? record.createdAt;
     const photos = RestoredPost.photosOf(record);
@@ -84,7 +82,6 @@ export class RestoredPost extends BaseEntity {
         actor_type: RestoredPost.SYSTEM,
         created_at: writtenAt,
       },
-      refWikiIds,
       photos,
     );
   }

@@ -5,7 +5,6 @@ import {
   Database,
   EntityService,
   Idempotency,
-  Lookups,
   RuleViolation,
   SensitivePolicy,
   type Sql,
@@ -31,18 +30,14 @@ import { SlugPolicy } from './slug.policy';
 // 결재한 공개는 일꾼이 publishApproved로 부른다.
 // AI 도구의 초안은 saveDraft 하나로 온다. 무엇을 할 수 있는지는 Post가 정한다: 공개된 글은 주인만 고친다.
 // 초안의 제목 · 본문은 판이 되기 전에 민감정보를 지운다 (판은 고칠 수 없다). 주인이 편집기로 쓴 글은 그대로 둔다.
-// 이을 wiki는 트랜잭션을 열기 전에 vault Query로 확인한다 (vault와 한 트랜잭션에 묶지 않는다).
 @Injectable()
 export class PostService extends EntityService<Post> {
   private static readonly CREATE = 'create_post';
   private static readonly DRAFT = 'blog_save_draft';
   private static readonly PUBLISH = 'publish_approved';
-  /** 글이 가리킬 wiki를 볼 수 없을 때: 없는 wiki와 같은 문구 (vault가 Lookups의 'wiki'로 답한다) */
-  private static readonly NO_WIKI = '찾을 수 없는 위키예요';
 
   constructor(
     db: Database,
-    private readonly lookups: Lookups,
     private readonly sensitive: SensitivePolicy,
   ) {
     super(db);
@@ -57,7 +52,6 @@ export class PostService extends EntityService<Post> {
     actor.assertCan(Actor.WRITE);
     const spaceId = Post.spaceOf(actor);
     const content = PostContent.write(req.title, req.body);
-    await this.lookups.assertVisible('wiki', actor, req.wikiIds, PostService.NO_WIKI);
     return this.transaction(async (tx) => {
       const posts = new PostRepository(tx);
       const once = new Idempotency(tx, actor.id ?? spaceId, req.requestId, PostService.CREATE);
@@ -69,7 +63,6 @@ export class PostService extends EntityService<Post> {
       const slug = SlugPolicy.pick(wanted, taken, manual !== null);
       const now = new Date();
       const post = Post.open(actor, content, { ...req.fields, slug }, req.requestId, now);
-      post.linkWikis(req.mainWikiId, req.refWikiIds, actor, now);
       if (req.appId !== null)
         post.placeIn(await this.appOf(tx, spaceId, req.appId), null, actor, now);
       await posts.save(post);
@@ -147,12 +140,11 @@ export class PostService extends EntityService<Post> {
     return (await new AppRepository(tx).holder(spaceId, appId)).id;
   }
 
-  /** 고쳐 쓰기: 제목·본문이 바뀌었으면 새 판. 주소·wiki 연결을 보내지 않으면 지금 그대로 */
+  /** 고쳐 쓰기: 제목·본문이 바뀌었으면 새 판. 주소를 보내지 않으면 지금 그대로 */
   async save(actor: Actor, req: SavePostInput): Promise<Post> {
     actor.assertCan(Actor.WRITE);
     const spaceId = Post.spaceOf(actor);
     const content = PostContent.write(req.title, req.body);
-    await this.lookups.assertVisible('wiki', actor, req.wikiIds, PostService.NO_WIKI);
     return this.transaction(async (tx) => {
       const posts = new PostRepository(tx);
       const post = await posts.lock(spaceId, req.id);
@@ -161,7 +153,6 @@ export class PostService extends EntityService<Post> {
       const slug = SlugPolicy.pick(wanted, await posts.takenSlugs(spaceId, wanted, post.id), true);
       const now = new Date();
       post.edit(content, { ...req.changes, slug }, actor, now);
-      post.linkWikis(req.mainWikiId, req.refWikiIds, actor, now);
       await posts.save(post);
       return post;
     });
@@ -179,7 +170,6 @@ export class PostService extends EntityService<Post> {
     const [body] = this.sensitive.scrub('body', req.body);
     const content = PostContent.write(title, body);
     const scope = actor instanceof AgentActor ? actor.taskId : (actor.id ?? spaceId);
-    await this.lookups.assertVisible('wiki', actor, req.wikiIds, PostService.NO_WIKI);
     return this.transaction(async (tx) => {
       const posts = new PostRepository(tx);
       const once = new Idempotency(tx, scope, req.requestId, PostService.DRAFT);
@@ -196,7 +186,6 @@ export class PostService extends EntityService<Post> {
         post.assertVersion(req.baseVersion ?? 0);
         post.edit(content, req.changes, actor, now);
       }
-      post.linkWikis(req.mainWikiId, req.refWikiIds, actor, now);
       if (req.menuId !== undefined || req.appId !== undefined)
         await this.placeDraft(tx, spaceId, post, req, actor, now);
       if (req.issueId !== undefined)

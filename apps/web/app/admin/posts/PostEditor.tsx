@@ -5,7 +5,7 @@ import TextAlign from '@tiptap/extension-text-align';
 import { Placeholder } from '@tiptap/extensions';
 import { type Editor, EditorContent, useEditor, useEditorState } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { POST_STATUS_CHOICES, POST_STATUS_DONE, POST_STATUS_LABELS } from '../../_blog/labels';
 import type { Asset, PostStatus, SavedPost } from '../../_blog/types';
 import { type ApiReply, api, describe, uploadFile } from '../../_lib/client-api';
@@ -17,15 +17,11 @@ import { BigQuote } from './editor/big-quote';
 import { docToMarkdown, markdownToEditorHtml } from './editor/markdown-doc';
 import { PostAppField } from './PostAppField';
 import { PostEditorFoot } from './PostEditorFoot';
-import { type LinkedPost, sameIds, settingsOf, tagsOf } from './post-settings';
-import { WikiPicker } from './WikiPicker';
+import { type LinkedPost, settingsOf, tagsOf } from './post-settings';
 
 /** 서버의 이미지 본문 한도와 같다 (HttpSetup.IMAGE_LIMIT) */
 const PHOTO_MAX = 10 * 1024 * 1024;
 const PHOTO_TOO_BIG = '10MB 이하 사진만 올릴 수 있어요';
-
-/** 서버의 Post.REFS_MAX와 같다 */
-const REFS_MAX = 20;
 
 const EXTENSIONS = [
   StarterKit.configure({
@@ -63,8 +59,8 @@ function toolState({ editor }: { editor: Editor | null }) {
 
 // 글 편집기: 쓰는 화면이 곧 보이는 화면 (Tiptap). 방문자가 볼 모양 그대로 쓴다.
 // 저장은 md 그대로 (editor/markdown-doc.ts). 제목·본문이 바뀌었으면 새 판이 쌓인다.
-// 공개 범위·태그·주소·위키·전체 가운데 정렬은 "발행" 창에서 고른다. 주소는 비우면 제목에서 만든다.
-// 위키는 바뀐 칸만 보낸다: 그사이 지워진 wiki가 이어져 있어도 나머지를 고쳐 저장할 수 있게.
+// 공개 범위·태그·주소·전체 가운데 정렬은 "발행" 창에서 고른다. 주소는 비우면 제목에서 만든다.
+// 글은 wiki와 잇지 않는다 (2026-12-01): wiki는 쓸 때 참고 자료로 읽을 뿐이다.
 // 다른 탭에서 먼저 고쳤으면 서버가 409로 막고, 덮어쓰지 않고 다시 불러오라고 알린다.
 /** app: 새 글을 넣을 앱 (앱 관리 › 글의 "새 글", /admin/posts/new?app=<id>) */
 export function PostEditor({ initial, app }: { initial: LinkedPost | null; app: string | null }) {
@@ -105,23 +101,13 @@ export function PostEditor({ initial, app }: { initial: LinkedPost | null; app: 
 
   const slugChanged =
     post !== null && settings.slug.trim() !== '' && settings.slug.trim() !== post.slug;
-  const mainChanged = settings.mainWikiId !== (post?.mainWikiId ?? null);
-  const refsChanged = !sameIds(settings.refWikiIds, post?.refWikiIds ?? []);
-  const mainPicks = useMemo(
-    () => (settings.mainWikiId ? [settings.mainWikiId] : []),
-    [settings.mainWikiId],
-  );
-  const refExclude = useMemo(() => [settings.mainWikiId], [settings.mainWikiId]);
-  const dirty =
-    mainChanged ||
-    refsChanged ||
-    (post
-      ? title.trim() !== post.title ||
-        body !== baseline ||
-        tagsOf(settings.tags).join('\n') !== post.tags.join('\n') ||
-        settings.align !== post.align ||
-        slugChanged
-      : title.trim() !== '' || body !== '');
+  const dirty = post
+    ? title.trim() !== post.title ||
+      body !== baseline ||
+      tagsOf(settings.tags).join('\n') !== post.tags.join('\n') ||
+      settings.align !== post.align ||
+      slugChanged
+    : title.trim() !== '' || body !== '';
 
   const busy = action.busy === 'save' || action.busy === 'status';
   const problem = error ?? action.problem;
@@ -145,8 +131,6 @@ export function PostEditor({ initial, app }: { initial: LinkedPost | null; app: 
       body: post && body === baseline ? post.body : body,
       tags: tagsOf(settings.tags),
       align: settings.align,
-      ...(mainChanged ? { mainWikiId: settings.mainWikiId } : {}),
-      ...(refsChanged ? { refWikiIds: settings.refWikiIds } : {}),
     };
     const reply = await send('save', () =>
       post
@@ -167,12 +151,7 @@ export function PostEditor({ initial, app }: { initial: LinkedPost | null; app: 
     if (!post) window.history.replaceState(null, '', `/admin/posts/${saved.id}`);
     setPost(saved);
     setBaseline(body);
-    setSettings((s) => ({
-      ...s,
-      slug: saved.slug,
-      mainWikiId: saved.mainWikiId,
-      refWikiIds: saved.refWikiIds,
-    }));
+    setSettings((s) => ({ ...s, slug: saved.slug }));
     if (saved.revised) showToast(`저장했어요 · 버전 ${saved.revisionCount}`);
     else showToast(saved.version === post?.version ? '바뀐 내용이 없어요' : '저장했어요');
     return saved;
@@ -385,25 +364,6 @@ export function PostEditor({ initial, app }: { initial: LinkedPost | null; app: 
                 : ''}
             </small>
           </label>
-          <WikiPicker
-            label="대표 위키"
-            picks={mainPicks}
-            max={1}
-            onChange={([main = null]) =>
-              setSettings((s) => ({
-                ...s,
-                mainWikiId: main,
-                refWikiIds: s.refWikiIds.filter((id) => id !== main),
-              }))
-            }
-          />
-          <WikiPicker
-            label="참고 위키"
-            picks={settings.refWikiIds}
-            max={REFS_MAX}
-            exclude={refExclude}
-            onChange={(refWikiIds) => setSettings((s) => ({ ...s, refWikiIds }))}
-          />
           <div className="plugin-head">
             <span>글 전체 가운데 정렬</span>
             <button

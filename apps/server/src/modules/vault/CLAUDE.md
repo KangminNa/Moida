@@ -2,7 +2,8 @@
 
 ## 하는 일
 AI 작업 세션과 그래프. 세션·wiki 저장(판 쌓기), 카테고리와 연결선, AI 정리 결과의 변경 묶음과 검토 규칙(승인함), 대정리, 변경 기록과 되돌리기, 그래프 보기.
-지금은 세션 저장·찾기·읽기, wiki · 카테고리 · 연결선, 변경 묶음(검토·되돌리기), 세션 정리 요청, 그래프 보기, 글 자리 사본, 보관 형식 내보내기까지 있다. 대정리는 아직 없다.
+지금은 세션 저장·찾기·읽기, wiki · 카테고리 · 연결선, 변경 묶음(검토·되돌리기), 세션 정리 요청, 그래프 보기, 보관 형식 내보내기까지 있다. 대정리는 아직 없다.
+wiki는 원본 자료(세션)를 정리한 참고 자료다: 블로그 글 · 앱 데이터와 잇지 않는다 (2026-12-01, 원칙 4). 그래프는 카테고리 · wiki · 세션만.
 
 - `session/`: 세션(`Session` + 판 `SessionRevision`), 노트(`SessionNote`: 제목·태그·고정 칸 다섯, 해시, 본문 md),
   2차 민감정보 제거(platform의 `SensitivePolicy`를 `SessionNote.scrubbedBy`로), 저장 결과(`SessionReceipt`: saved · unchanged · duplicate).
@@ -32,15 +33,13 @@ AI 작업 세션과 그래프. 세션·wiki 저장(판 쌓기), 카테고리와 
   `TidyRequestHandler`(`vault.session.saved`)가 켜져 있으면 `task.task.requested`를 outbox로 남긴다. task를 import하지 않는다.
   요청한 판은 같은 트랜잭션에서 `sessions.tidy_requested_seq`에 적는다
   언제(`cadence`, 2차 7단계): save면 저장마다, daily(기본)면 `TidyRequestHandler`는 요청하지 않고 `TidyDailyJob`(마감 작업: 가장 이른 다음 차례에 깨고, 정리 설정을 저장하면 `TidySettingsRepository.save`가 깨운다)이 차례가 된 공간(`daily_at`에서 23시간)의 새 판이 쌓인 세션을 50개까지 요청하고 `daily_at`을 적는다 (`TidyService.daily`, 설정을 잠근 뒤 다시 본다)
-- `post-mark/`: 글 자리 사본(`PostMark`, 글이 든 앱 `app_id`까지). `PostMarkHandler`(`blog.post.*`)만 쓴다. `PostWikiQuery`: 글이 가리킬 wiki를 볼 수 있는지 blog가 묻는 읽기 (Lookups의 `wiki`로)
-- `app-mark/`: 앱 공개 여부 사본(`AppMark`, 스토어 1-2). `AppMarkHandler`(`blog.app.changed`) → `AppMarkService.keep`(`Actor.TIDY`). `appVersion`이 더 큰 것만, 지운 앱은 비공개로 남긴다. 같은 앱은 advisory 잠금(`vault.app_mark:<id>`)으로 하나씩
 - `graph/`: 그래프 읽기(`GraphQuery`). `api/graph`(주인), `api/graph/public`(방문자), MCP `neighbors`(`read_public`이나 `read_all`)
 - `vault-archive.query.ts`: 보관 형식 파일 (`ArchiveQuery.register`로 등록). 노트가 없는 세션도, 세션 원문도 나간다. `vault-archive.api.ts`: `api/archive.zip`(주인만). platform은 모듈 파일을 모르고, 이 경로의 자리가 다른 곳에 없어 여기 둔다
-- `restore/`: 복원의 vault 몫(`VaultRestore`, `ArchiveQuery.registerRestore`로 등록). 파일을 읽는 `RestoredCategory` · `RestoredWiki` · `RestoredSession`(노트 없는 세션 `moida_note: false`는 판 없이) · `RestoredTranscript`(세션 원문, 모르는 앞부분 키는 보관할 칸이 없어 거절) · `RestoredEdge` · `RestoredPin` · `RestoredPostMark` · `RestoredAppMark`(앱 파일 `blog/apps/<주소>.yml`에서 id와 공개 여부만), 새 행만 넣는 `VaultRestoreRepository`. 앱 파일이 없는데 공개 · 링크 공개 글이 있으면 앱이 생기기 전의 백업이라, blog와 같은 형식 규칙으로 기본 앱(id = 공간 id, 공개) 사본 하나를 만들고 글 자리를 모두 그 앱에 둔다. 원문은 들어오는 세션을 가리키고 세션 안에서 번호가 1부터 이어지고 내용이 겹치지 않아야 한다 (`VaultRestore.transcriptsOf`). 세션의 `transcript_count`는 원문 수, `noted_seq`는 `moida_noted_seq`
+- `restore/`: 복원의 vault 몫(`VaultRestore`, `ArchiveQuery.registerRestore`로 등록). 파일을 읽는 `RestoredCategory` · `RestoredWiki` · `RestoredSession`(노트 없는 세션 `moida_note: false`는 판 없이) · `RestoredTranscript`(세션 원문, 모르는 앞부분 키는 보관할 칸이 없어 거절) · `RestoredEdge` · `RestoredPin`, 새 행만 넣는 `VaultRestoreRepository`. blog 파일은 읽지 않는다 (2026-12-01). 원문은 들어오는 세션을 가리키고 세션 안에서 번호가 1부터 이어지고 내용이 겹치지 않아야 한다 (`VaultRestore.transcriptsOf`). 세션의 `transcript_count`는 원문 수, `noted_seq`는 `moida_noted_seq`
 
 엔티티는 `TableEntity`(platform)로 표 한 줄을 들고, Repository(`TableRepository`)는 바뀐 칸만 저장한다 (객체설계 6장). 칼럼을 아는 곳은 `vault.tables.ts`, Entity의 `RULES`, Input의 `COLUMNS`, View의 `toJSON`, 그리고 칸을 다른 형식으로 옮기는 `ChangeOp`의 payload · `snapshot` · 보관 · 복원이다.
 - 변경 대상(세션 · wiki · 카테고리 · 선)은 `TargetEntity`, 휴지통으로 가는 것(세션 · wiki · 카테고리)은 `TrashTarget`, 그중 주소가 있는 점(wiki · 카테고리)은 `GraphNode`다 (`change/change-target.ts`). 휴지통 표시는 점의 저장소(`NodeRepository`)가 딸린 표를 저장한 뒤 적는다. 변경과 묶음은 `ChangeTarget` 약속으로만 대상을 다룬다
-- 열쇠가 `id`가 아닌 표는 읽을 때 `node_id AS id`(세션 · wiki · 카테고리), `space_id AS id`(정리 설정), `post_id AS id`(글 자리 사본)로 맞춘다. 점의 저장소(`NodeRepository` · `GraphNodeRepository`, `change/change-target.repository.ts`)가 새 점을 `vault.nodes`에 먼저 넣고, 휴지통 표시는 점에 따로 적는다
+- 열쇠가 `id`가 아닌 표는 읽을 때 `node_id AS id`(세션 · wiki · 카테고리), `space_id AS id`(정리 설정)로 맞춘다. 점의 저장소(`NodeRepository` · `GraphNodeRepository`, `change/change-target.repository.ts`)가 새 점을 `vault.nodes`에 먼저 넣고, 휴지통 표시는 점에 따로 적는다
 - 없는 대상은 실패가 아니라 `missing`이라 `lockOrNull`로 잠근다. 판(세션 · wiki)은 엔티티가 새 행(`…RevisionNew`)으로 들고 `saveParts`가 넣기만 한다
 - 카테고리의 칸은 `Category.RULES` · `COLUMNS`를 지나 `edit(changes)`로 바뀐다(변경 `category.create` · `category.update`가 칸 묶음을 들고 간다). wiki의 제목 · 본문 · 공개 · 카테고리, 세션의 대표 wiki, 선의 지우기 · 되살리기는 동사 메서드로만 바뀐다
 - `ChangeOp`과 그래프의 View는 표 한 줄이 아니라 그대로 둔다. `ChangeOp`은 판정한 칸을 `change_ops` 한 줄(`toRow`)로 내놓는다
@@ -48,7 +47,7 @@ AI 작업 세션과 그래프. 세션·wiki 저장(판 쌓기), 카테고리와 
 
 ## 소유 데이터
 스키마 `vault`: node_kinds, edge_kinds, nodes, sessions, session_revisions, session_transcripts, run_memos, categories, wikis, wiki_revisions,
-edges, project_rules, graph_views, node_layout, post_marks, app_marks,
+edges, project_rules, graph_views, node_layout,
 change_sets, change_ops, review_rules, changes, tidy_settings, stale_wikis
 
 ## 데이터 묶음
@@ -60,13 +59,11 @@ change_sets, change_ops, review_rules, changes, tidy_settings, stale_wikis
 - 변경 묶음: change_sets + change_ops (+ 실제로 바뀐 행 changes). 승인함은 검토를 기다리는 change_ops
 - 검토 규칙: review_rules
 - 그래프 보기: graph_views + node_layout
-- 글 자리 사본: post_marks (blog 이벤트를 받는 Handler와 복원만 쓴다)
-- 앱 공개 여부 사본: app_marks (`blog.app.changed`를 받는 Handler와 복원만 쓴다)
 - 정리 설정: tidy_settings
 - 지울 만한 wiki 알림 기록: stale_wikis (wiki 점수)
 
 ## 공개 API (`index.ts`)
-`VaultModule`, `VaultTools`(세션·wiki·그래프·변경 묶음 도구 목록, mcp 모듈이 모아서 연다). 다른 모듈의 확인은 platform `Lookups`에 등록한다 (리팩토링 R3b): `wiki`(볼 수 있는 wiki의 id → 제목, `PostWikiQuery.visible`) · `session`(볼 수 있는 세션의 id → 노트 제목, `SessionQuery.titles`: 읽기 권한이 없으면 Forbidden)
+`VaultModule`, `VaultTools`(세션·wiki·그래프·변경 묶음 도구 목록, mcp 모듈이 모아서 연다). 다른 모듈의 확인은 platform `Lookups`에 등록한다 (리팩토링 R3b): `session`(볼 수 있는 세션의 id → 노트 제목, `SessionQuery.titles`: 읽기 권한이 없으면 Forbidden)
 
 ## 내보내는 이벤트 / 받는 이벤트
 칸의 원본은 `vault.events.json` (리팩토링 R3c): 여기는 뜻을 적고, 칸이 바뀌면 그 파일을 고친다. 목록에 없는 주제 · 칸은 내보낼 때 막힌다.
@@ -88,7 +85,7 @@ change_sets, change_ops, review_rules, changes, tidy_settings, stale_wikis
 알리는 것 (`VaultNotices`, 7단계. platform `NoticeCatalog`에 등록, 이벤트와 같은 트랜잭션에서 생긴다):
 `vault.change.review` 검토할 제안 (묶음, `vault.change.submitted`의 status가 review일 때, 묶음 키 하나), `vault.session.saved` 세션 들어옴 (묶음, 새 세션만), `vault.wiki.stale` 지울 만한 위키 (묶음, 이벤트 없이 `WikiScoreService.notice`가 남긴다)
 
-받는 이벤트: `vault.session.saved` (자동 정리. 꺼져 있으면 아무 일 없이 처리됨), `blog.post.*` (글 자리 사본. `postVersion`이 없는 이벤트는 건너뛴다. 글 이벤트에는 `mainWikiId`, `refWikiIds`, `appId`가 실려 온다), `blog.app.changed` (앱 공개 여부 사본. `appId`, `visibility`, `appVersion`, `deleted`)
+받는 이벤트: `vault.session.saved` (자동 정리. 꺼져 있으면 아무 일 없이 처리됨). blog 이벤트는 받지 않는다 (2026-12-01: 글 자리 · 앱 공개 여부 사본을 지웠다)
 
 ## 써도 되는 모듈
 platform
@@ -118,16 +115,14 @@ platform
 - 부모를 지워도 자식을 지우지 않는다 (`RESTRICT`·`SET NULL`). 세션은 사람이 직접 지울 때만 휴지통으로 (`session.trash`는 `ChangeOps.FOR_AI`에 없다)
 - AI가 쓴 wiki 본문·제목도 판이 되기 전에 `SensitivePolicy`로 지운다 (`ChangeService.submit`)
 - 보관 파일에 비밀값을 넣지 않는다. 동기화 플러그인은 공간 없는 `SystemActor`로 읽으므로 공간 조건을 그에 맞춘다
-- 글의 자리는 blog 이벤트로 받은 사본(`post_marks`)으로 안다. `post_version`이 더 큰 이벤트만 반영한다. `status`는 published와 draft뿐이라 링크만 공개(unlisted)는 draft로 적는다. 휴지통의 글은 대표를 비워 그래프에서 뺀다
-- 방문자 그래프는 비공개를 흔적 없이 뺀다. 예외는 공개 글이 가리키는 비공개 wiki 하나: 글 → wiki 연결은 모두에게 보이므로 자리만 남긴다. 이름·주소·날짜가 없고, id는 UUIDv7의 날짜가 드러나지 않게 해시(`private-…`)로 바꾼다 (원칙 4)
+- 블로그 글은 그래프 · wiki 점수에 없다. 글과 wiki를 잇는 칸 · 사본 · 처리기를 두지 않는다 (2026-12-01, 원칙 4)
+- 방문자 그래프는 비공개를 흔적 없이 뺀다
 - 방문자 그래프의 주소가 비공개 점을 가리키면 null로 둔다 (공개 세션의 대표가 비공개 wiki인 경우). `api/graph/public`은 주인이 불러도 방문자가 보는 그대로다
 - 자동 정리는 기본이 꺼짐이다 (저장마다 주인의 구독 토큰). 같은 판의 일 요청은 requestId가 같아 작업이 하나다
 - `tidy_requested_seq`는 판이 지금 판보다 뒤처졌을 때만 쌓인 세션 정리가 고른다. 요청이 실패해도 그대로라, 새 판이 쌓이는 것이 다시 시도다. `session.assign`이 version으로 지키므로 이 값을 적어도 세션 `version`은 올리지 않는다
 - `space_id`, `device_id`, `blob_hash`는 다른 모듈을 가리키는 값이다 (외래키 없음)
 - 복원은 변경 묶음을 거치지 않고 이벤트도 남기지 않는 유일한 쓰기다 (빈 곳에 id를 지켜 넣는 일이라 되돌릴 대상이 없고, 정리 요청이 생기면 안 된다). 칸·해시·찾기용 글은 `SessionNote`·`WikiBody`로 다시 만든다
 - 복원한 세션의 `device_id`는 고정 값(`RestoredSession.NO_DEVICE`), `source_session_id`는 세션 id다. 기기가 복원 뒤 저장하는 세션은 새 세션이 되고, 복원 전의 대화를 다시 저장해도 새 세션이 된다 (보관 파일에 기기와 대화 id가 없다)
-- 복원은 `post_marks`를 보관 형식의 글 파일 앞부분에서, `app_marks`를 앱 파일에서 바로 채운다: blog를 읽지 않고, 이벤트를 남기지 않는다. 지운 앱의 사본은 남으므로 같은 id가 다시 들어오면 덮는다 (복원한 앱은 버전 1부터)
-- 방문자 그래프의 글은 앱도 공개여야 나온다: `post_marks`와 `app_marks`를 이어 SQL에서 거른다. 앱 사본이 없거나 앱 밖의 글은 숨긴다 (모르면 숨긴다)
 - 사람이 정한 표시도 보관 파일에 있다: wiki의 `moida_origin`·`moida_pinned`, 세션의 `moida_pinned`, 카테고리의 `origin`·`pinned`. 없는 옛 백업은 사람의 것으로 본다
 
 ## 하지 말 것

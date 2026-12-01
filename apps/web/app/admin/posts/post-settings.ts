@@ -10,8 +10,6 @@ export type Settings = {
   tags: string;
   slug: string;
   align: 'left' | 'center';
-  mainWikiId: string | null;
-  refWikiIds: readonly string[];
 };
 
 export function settingsOf(post: LinkedPost | null): Settings {
@@ -20,15 +18,8 @@ export function settingsOf(post: LinkedPost | null): Settings {
         tags: post.tags.join(', '),
         slug: post.slug,
         align: post.align,
-        mainWikiId: post.mainWikiId,
-        refWikiIds: post.refWikiIds,
       }
-    : { tags: '', slug: '', align: 'left', mainWikiId: null, refWikiIds: [] };
-}
-
-/** 고른 순서는 뜻이 없어서 순서 없이 견준다 */
-export function sameIds(a: readonly string[], b: readonly string[]): boolean {
-  return [...a].sort().join('\n') === [...b].sort().join('\n');
+    : { tags: '', slug: '', align: 'left' };
 }
 
 export function tagsOf(text: string): string[] {

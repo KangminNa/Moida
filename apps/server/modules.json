@@ -17,7 +17,7 @@
     "vault": {
       "dependsOn": ["platform"],
       "schemas": ["vault"],
-      "lookups": { "provides": ["wiki", "session"] },
+      "lookups": { "provides": ["session"] },
       "registries": { "provides": ["settings"], "asks": ["leases", "run-records"] }
     },
     "blog": {
@@ -34,7 +34,7 @@
           "task-drafts",
           "post-public"
         ],
-        "asks": ["wiki", "session", "app-members", "app-rows"]
+        "asks": ["session", "app-members", "app-rows"]
       },
       "registries": {
         "provides": ["action-checks", "app-hosts", "settings"],

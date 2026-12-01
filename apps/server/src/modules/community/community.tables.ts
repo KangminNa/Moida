@@ -123,6 +123,7 @@ export interface AppTableRow {
   updated_at: Date;
   version: number;
   space_id: string;
+  publish: boolean;
 }
 export type AppTableNew = Partial<AppTableRow> & Pick<AppTableRow, 'id' | 'app_id' | 'name' | 'columns' | 'read_rule' | 'write_rule' | 'applied_seq' | 'space_id'>;
 

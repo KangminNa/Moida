@@ -5,7 +5,7 @@ import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client
 import { Database, DomainEvent, Outbox, OutboxWorker } from '../../platform';
 
 // 그래프. 보이는 범위는 서버가 거른다: 방문자에게 비공개 wiki·세션의 이름·id·날짜가 닿지 않는다 (기획서 9장, 원칙 4·5).
-// 글 점은 blog 이벤트로 채운 사본(post_marks)으로 그린다.
+// 블로그 글은 그래프에 없다 (2026-12-01, 원칙 4: wiki는 참고 자료일 뿐 글과 잇지 않는다).
 
 type Json = Record<string, unknown>;
 type Graph = { nodes: Json[]; edges: Json[] };
@@ -113,22 +113,6 @@ async function postEvent(topic: string, data: Json): Promise<void> {
   for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
 }
 
-async function publishPost(main: unknown, more: Json = {}): Promise<Json> {
-  const post = {
-    postId: randomUUID(),
-    slug: named('글').replace(' ', '-'),
-    title: named('글'),
-    status: 'published',
-    appId: APP,
-    postVersion: 1,
-    mainWikiId: main,
-    refWikiIds: [],
-    ...more,
-  };
-  await postEvent('blog.post.published', post);
-  return post;
-}
-
 const nodeOf = (graph: Graph, id: unknown) => graph.nodes.find((n) => n.id === id);
 
 const hasEdge = (graph: Graph, src: unknown, dst: unknown, kind: string) =>
@@ -160,12 +144,6 @@ before(async () => {
   const { id } = await newWiki(false);
   const [wiki] = await db.sql`SELECT space_id FROM vault.wikis WHERE node_id = ${String(id)}`;
   spaceId = String(wiki?.space_id);
-  await postEvent('blog.app.changed', {
-    appId: APP,
-    visibility: 'public',
-    appVersion: 1,
-    deleted: false,
-  });
 });
 
 after(() => api.close());
@@ -179,7 +157,7 @@ describe('주인의 그래프', () => {
     assert.equal(res.status, 403);
   });
 
-  test('점 네 종류와 주소, 선 세 종류가 보인다', async () => {
+  test('점 세 종류와 주소, 선 두 종류가 보인다', async () => {
     const category = await newCategory();
     const main = await newWiki(false, { categoryId: category.id });
     const other = await newWiki(true);
@@ -187,7 +165,6 @@ describe('주인의 그래프', () => {
     const lost = await newSession(false);
     await addEdge(session.id, other.id, 'material');
     await addEdge(main.id, other.id, 'link');
-    const post = await publishPost(main.id, { refWikiIds: [other.id, main.id] });
 
     const graph = await ownerGraph();
     assert.deepEqual(nodeOf(graph, category.id), {
@@ -212,42 +189,39 @@ describe('주인의 그래프', () => {
     });
     assert.equal(nodeOf(graph, lost.id)?.parent, null, '정리 전 세션은 도착 구역');
     assert.equal(nodeOf(graph, other.id)?.parent, null, '카테고리가 없는 wiki는 미분류');
-    assert.deepEqual(nodeOf(graph, post.postId), {
-      id: post.postId,
-      kind: 'post',
-      label: post.title,
-      parent: main.id,
-      visibility: 'public',
-      slug: post.slug,
-    });
     assert.equal(hasEdge(graph, session.id, other.id, 'material'), true);
     assert.equal(
       hasEdge(graph, main.id, other.id, 'link') || hasEdge(graph, other.id, main.id, 'link'),
       true,
     );
-    assert.equal(hasEdge(graph, post.postId, other.id, 'ref'), true);
-    assert.equal(hasEdge(graph, post.postId, main.id, 'ref'), false, '대표는 선이 아니다');
-  });
-
-  test('wiki가 없는 글과 임시 글: 없는 글은 빠지고 임시 글은 주인에게만', async () => {
-    const wiki = await newWiki(true);
-    const none = await publishPost(null);
-    const draft = await publishPost(wiki.id, { status: 'draft' });
-    const graph = await ownerGraph();
-    assert.equal(nodeOf(graph, none.postId), undefined);
-    assert.equal(nodeOf(graph, draft.postId)?.visibility, 'private');
-    assert.equal(nodeOf(await publicGraph(), draft.postId), undefined);
   });
 
   test('휴지통의 점은 빠지고 그쪽을 가리키던 주소는 빈다', async () => {
     const wiki = await newWiki(false);
     const session = await newSession(false, wiki.id);
-    const post = await publishPost(wiki.id);
     await db.sql`UPDATE vault.nodes SET deleted_at = now() WHERE id = ${String(wiki.id)}`;
     const graph = await ownerGraph();
     assert.equal(nodeOf(graph, wiki.id), undefined);
     assert.equal(nodeOf(graph, session.id)?.parent, null);
-    assert.equal(nodeOf(graph, post.postId), undefined);
+  });
+
+  test('글이 공개돼도 그래프에는 글 점이 없다 (2026-12-01)', async () => {
+    const postId = randomUUID();
+    await postEvent('blog.post.published', {
+      postId,
+      slug: named('글').replace(' ', '-'),
+      title: named('글'),
+      status: 'published',
+      appId: APP,
+      postVersion: 1,
+      excerpt: '앞부분',
+    });
+    assert.equal(await api.unprocessed('blog.post.published'), 0);
+    for (const graph of [await ownerGraph(), await publicGraph()]) {
+      assert.equal(nodeOf(graph, postId), undefined);
+      assert.equal(graph.nodes.filter((n) => n.kind === 'post').length, 0);
+      assert.equal(graph.edges.filter((e) => e.kind === 'ref').length, 0);
+    }
   });
 });
 
@@ -259,7 +233,6 @@ describe('방문자의 그래프', () => {
     const openSession = await newSession(true, open.id);
     const secretSession = await newSession(false, open.id, named('비밀 세션'));
     await newSession(false, secret.id);
-    const post = await publishPost(open.id);
 
     const res = await api.get('/api/graph/public');
     const graph = res.json() as unknown as Graph;
@@ -268,53 +241,11 @@ describe('방문자의 그래프', () => {
     assert.equal(nodeOf(graph, category.id)?.label, category.name);
     assert.equal(nodeOf(graph, open.id)?.parent, category.id);
     assert.equal(nodeOf(graph, openSession.id)?.parent, open.id);
-    assert.equal(nodeOf(graph, post.postId)?.slug, post.slug);
     for (const hidden of [secret.id, secret.title, secretSession.id, secretSession.title])
       assert.equal(res.text.includes(String(hidden)), false, String(hidden));
   });
 
-  test('공개 글이 가리키는 비공개 wiki는 자리만 남는다: 이름·날짜·주소·내용이 없다', async () => {
-    const category = await newCategory();
-    const secret = await newWiki(false, { categoryId: category.id, bodyMd: '## 비밀\n숨긴 내용' });
-    const secretRef = await newWiki(false);
-    const post = await publishPost(secret.id, { refWikiIds: [secretRef.id] });
-
-    const res = await api.get('/api/graph/public');
-    const graph = res.json() as unknown as Graph;
-    const mark = nodeOf(graph, post.postId);
-    assert.equal(mark?.kind, 'post');
-    const place = nodeOf(graph, mark?.parent);
-    assert.deepEqual(Object.keys(place ?? {}).sort(), [
-      'id',
-      'kind',
-      'label',
-      'parent',
-      'visibility',
-    ]);
-    assert.equal(place?.kind, 'wiki');
-    assert.equal(place?.label, '');
-    assert.equal(place?.parent, null, '자리는 카테고리도 알리지 않는다');
-    assert.equal(place?.visibility, 'private');
-    assert.match(String(place?.id), /^private-[0-9a-f]{16}$/, 'UUIDv7이면 날짜가 드러난다');
-
-    const ref = graph.edges.find((e) => e.src === post.postId && e.kind === 'ref');
-    const refPlace = nodeOf(graph, ref?.dst);
-    assert.equal(refPlace?.label, '');
-    assert.equal(refPlace?.visibility, 'private');
-    assert.notEqual(refPlace?.id, place?.id);
-
-    for (const hidden of [
-      secret.id,
-      secret.title,
-      secret.slug,
-      '숨긴 내용',
-      secretRef.id,
-      secretRef.title,
-    ])
-      assert.equal(res.text.includes(String(hidden)), false, String(hidden));
-  });
-
-  test('글이 가리키지 않는 비공개 wiki로 가는 연결은 흔적이 없다', async () => {
+  test('비공개 wiki로 가는 연결은 흔적이 없다', async () => {
     const secret = await newWiki(false);
     const open = await newWiki(true);
     const session = await newSession(true, secret.id);
@@ -333,126 +264,12 @@ describe('방문자의 그래프', () => {
     );
   });
 
-  test('임시 글과 링크만 공개 글은 나오지 않는다', async () => {
-    const open = await newWiki(true);
-    const draft = await publishPost(open.id, { status: 'draft' });
-    const unlisted = await publishPost(open.id, { status: 'unlisted' });
-    const res = await api.get('/api/graph/public');
-    for (const post of [draft, unlisted]) {
-      assert.equal(res.text.includes(String(post.postId)), false);
-      assert.equal(res.text.includes(String(post.title)), false);
-    }
-  });
-
-  test('휴지통의 비공개 wiki는 자리도 남지 않고 글도 빠진다', async () => {
-    const secret = await newWiki(false);
-    const post = await publishPost(secret.id);
-    await db.sql`UPDATE vault.nodes SET deleted_at = now() WHERE id = ${String(secret.id)}`;
-    assert.equal(nodeOf(await publicGraph(), post.postId), undefined);
-  });
-
   test('주인이 불러도 방문자가 보는 그대로다', async () => {
     const secret = await newWiki(false);
     const res = await api.get('/api/graph/public', owner);
     assert.equal(res.status, 200);
     assert.equal(res.text.includes(String(secret.title)), false);
     assert.deepEqual(res.json(), await publicGraph());
-  });
-});
-
-describe('글 자리 사본', () => {
-  const mark = async (postId: unknown) => {
-    const [row] = await db.sql`SELECT * FROM vault.post_marks WHERE post_id = ${String(postId)}`;
-    return row;
-  };
-
-  test('postVersion이 더 큰 이벤트만 반영한다 (순서가 바뀌어도)', async () => {
-    const first = await newWiki(true);
-    const second = await newWiki(true);
-    const post = await publishPost(first.id, { postVersion: 3, title: '셋째' });
-    await postEvent('blog.post.updated', { ...post, postVersion: 2, title: '늦게 온 둘째' });
-    assert.equal((await mark(post.postId))?.title, '셋째');
-    await postEvent('blog.post.published', post);
-    assert.equal((await mark(post.postId))?.post_version, 3, '같은 이벤트가 또 와도 같다');
-
-    await postEvent('blog.post.updated', {
-      ...post,
-      postVersion: 4,
-      title: '넷째',
-      mainWikiId: second.id,
-    });
-    const row = await mark(post.postId);
-    assert.equal(row?.title, '넷째');
-    assert.equal(row?.main_wiki_id, second.id);
-  });
-
-  test('내리면 방문자에게서 사라지고 다시 공개하면 돌아온다', async () => {
-    const wiki = await newWiki(true);
-    const post = await publishPost(wiki.id);
-    await postEvent('blog.post.unpublished', { ...post, status: 'unlisted', postVersion: 2 });
-    assert.equal((await mark(post.postId))?.status, 'draft');
-    assert.equal(nodeOf(await publicGraph(), post.postId), undefined);
-    await postEvent('blog.post.published', { ...post, postVersion: 3 });
-    assert.notEqual(nodeOf(await publicGraph(), post.postId), undefined);
-  });
-
-  test('휴지통으로 간 글은 주인의 그래프에서도 빠진다', async () => {
-    const wiki = await newWiki(true);
-    const post = await publishPost(wiki.id);
-    await postEvent('blog.post.deleted', { ...post, postVersion: 2 });
-    assert.equal(nodeOf(await ownerGraph(), post.postId), undefined);
-    assert.equal(nodeOf(await publicGraph(), post.postId), undefined);
-  });
-
-  test('글 버전이 없는 이벤트는 건너뛰고, 없는 wiki를 가리켜도 일꾼이 멈추지 않는다', async () => {
-    const postId = randomUUID();
-    await postEvent('blog.post.publish_failed', {
-      postId,
-      approvalId: randomUUID(),
-      outcome: 'failed',
-      error: '공개하지 못했어요',
-    });
-    assert.equal(await mark(postId), undefined);
-    assert.equal(await api.unprocessed('blog.post.publish_failed'), 0);
-
-    const post = await publishPost(randomUUID());
-    assert.equal((await mark(post.postId))?.main_wiki_id, null);
-    assert.equal(await api.unprocessed('blog.post.published'), 0);
-  });
-
-  test('비공개 앱 · 모르는 앱 · 앱 밖의 글은 방문자 그래프에 없다. 앱을 공개하면 돌아온다 (스토어 1-2)', async () => {
-    const wiki = await newWiki(true);
-    const app = randomUUID();
-    const inApp = await publishPost(wiki.id, { appId: app });
-    const loose = await publishPost(wiki.id, { appId: null });
-    const seen = async () => {
-      const graph = await publicGraph();
-      return [nodeOf(graph, inApp.postId) !== undefined, nodeOf(graph, loose.postId) !== undefined];
-    };
-    assert.deepEqual(await seen(), [false, false], '앱의 사본이 없으면 숨긴다');
-    assert.notEqual(nodeOf(await ownerGraph(), inApp.postId), undefined, '주인에게는 보인다');
-
-    const app1 = { appId: app, visibility: 'public', appVersion: 2, deleted: false };
-    await postEvent('blog.app.changed', app1);
-    assert.deepEqual(await seen(), [true, false]);
-    await postEvent('blog.app.changed', { ...app1, visibility: 'private', appVersion: 3 });
-    assert.deepEqual(await seen(), [false, false], '앱을 내리면 행 하나로 숨는다');
-    await postEvent('blog.app.changed', { ...app1, appVersion: 2 });
-    assert.deepEqual(await seen(), [false, false], '늦게 온 옛 버전은 버린다');
-    await postEvent('blog.app.changed', { ...app1, appVersion: 5, deleted: true });
-    await postEvent('blog.app.changed', { ...app1, appVersion: 4 });
-    assert.deepEqual(await seen(), [false, false], '지운 앱은 되살아나지 않는다');
-  });
-
-  test('글이 다른 앱으로 가면 그 앱의 공개 여부를 따른다', async () => {
-    const wiki = await newWiki(true);
-    const post = await publishPost(wiki.id);
-    assert.notEqual(nodeOf(await publicGraph(), post.postId), undefined);
-    await postEvent('blog.post.updated', { ...post, appId: randomUUID(), postVersion: 2 });
-    assert.equal(nodeOf(await publicGraph(), post.postId), undefined);
-    const { appId: _gone, ...old } = post;
-    await postEvent('blog.post.updated', { ...old, appId: APP, postVersion: 3 });
-    assert.notEqual(nodeOf(await publicGraph(), post.postId), undefined);
   });
 });
 
@@ -466,7 +283,6 @@ describe('neighbors', () => {
     const secret = await newSession(false, wiki.id, named('비밀 세션'));
     const hidden = await newWiki(false);
     await addEdge(wiki.id, hidden.id, 'link');
-    const post = await publishPost(wiki.id, { refWikiIds: [hidden.id] });
 
     const { body, text } = await neighbors(laptop, wiki.id);
     assert.equal((body.node as Json).id, wiki.id);
@@ -476,7 +292,6 @@ describe('neighbors', () => {
       [
         [category.id, 'parent'],
         [open.id, 'child'],
-        [post.postId, 'child'],
       ].sort(),
     );
     assert.deepEqual(Object.keys(near[0] ?? {}), ['id', 'kind', 'label', 'relation']);
@@ -502,7 +317,6 @@ describe('neighbors', () => {
     const session = await newSession(false, secret.id);
     await addEdge(session.id, other.id, 'material');
     await addEdge(secret.id, other.id, 'link');
-    const post = await publishPost(secret.id, { refWikiIds: [other.id] });
 
     const { body } = await neighbors(tidier, other.id);
     const relations = (body.neighbors as Json[]).map((n) => [n.id, n.relation]);
@@ -511,22 +325,9 @@ describe('neighbors', () => {
       [
         [session.id, 'material'],
         [secret.id, 'link'],
-        [post.postId, 'ref'],
       ].sort(),
     );
     assert.equal(((await neighbors(tidier, session.id)).body.node as Json).label, session.title);
-  });
-
-  test('공개 글의 비공개 자리는 이웃으로 알리지 않고, 자리의 id로는 찾을 수 없다', async () => {
-    const secret = await newWiki(false);
-    const post = await publishPost(secret.id);
-    const { body } = await neighbors(laptop, post.postId);
-    assert.deepEqual(body.neighbors, []);
-
-    const graph = await publicGraph();
-    const place = nodeOf(graph, post.postId)?.parent;
-    const res = await neighbors(laptop, place);
-    assert.equal(res.ok, false);
   });
 
   test('읽기 권한이 없는 기기에게는 보이지 않는다', async () => {

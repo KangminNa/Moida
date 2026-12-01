@@ -10,8 +10,8 @@ import { postRevisions, posts } from '../blog.schema';
 import type { PostRow } from '../blog.tables';
 import { type LoadedPost, Post } from './post';
 
-// blog.posts + post_revisions + post_wiki_refs ↔ Post. 불러오기·잠그기·저장(바뀐 칸만)은 기반이 한다.
-// 여기에는 지금 판과 함께 읽는 SQL, 주소 찾기, 딸린 표(판·참고 wiki) 저장이 있다.
+// blog.posts + post_revisions ↔ Post. 불러오기·잠그기·저장(바뀐 칸만)은 기반이 한다.
+// 여기에는 지금 판과 함께 읽는 SQL, 주소 찾기, 딸린 표(판) 저장이 있다.
 // lock은 휴지통 글도 잠근다. load는 같은 요청이 다시 왔을 때 처음 만든 글을 돌려주려고 잠그지 않고 읽는다.
 export class PostRepository extends TableRepository<PostRow, Post> {
   protected readonly table = posts;
@@ -46,23 +46,10 @@ export class PostRepository extends TableRepository<PostRow, Post> {
     await new Outbox(this.sql).publish([event]);
   }
 
-  /** 새 판을 넣고, 바뀐 참고 wiki를 글에 맞춘다 */
+  /** 새 판을 넣는다 */
   protected override async saveParts(post: Post): Promise<void> {
     const revision = post.addedRevision;
     if (revision) await this.insertRows(postRevisions, revision.unsaved);
-    const refs = post.unsavedRefs;
-    if (refs) await this.saveRefs(post.id, refs as string[]);
-  }
-
-  /** 그대로인 행은 두어 처음 이은 때가 남는다 */
-  private async saveRefs(postId: string, refs: string[]): Promise<void> {
-    await this.sql`
-      DELETE FROM blog.post_wiki_refs
-      WHERE post_id = ${postId} AND wiki_id <> ALL(${refs}::uuid[])`;
-    await this.sql`
-      INSERT INTO blog.post_wiki_refs (post_id, wiki_id)
-      SELECT ${postId}::uuid, unnest(${refs}::uuid[])
-      ON CONFLICT DO NOTHING`;
   }
 
   /**
@@ -106,7 +93,7 @@ export class PostRepository extends TableRepository<PostRow, Post> {
     return rows.map((r) => this.toEntity(r));
   }
 
-  /** 글 한 줄과 지금 판의 제목·본문, 판 수, 참고 wiki */
+  /** 글 한 줄과 지금 판의 제목·본문, 판 수 */
   protected override select(spaceId: string, id: string, lock: boolean) {
     return this.sql`
       ${this.columns()}
@@ -117,9 +104,7 @@ export class PostRepository extends TableRepository<PostRow, Post> {
   private columns() {
     return this.sql`
       SELECT p.*, r.title AS head_title, r.body_md AS head_body,
-             (SELECT count(*) FROM blog.post_revisions x WHERE x.post_id = p.id)::int AS revision_count,
-             (SELECT array_agg(x.wiki_id ORDER BY x.wiki_id)
-              FROM blog.post_wiki_refs x WHERE x.post_id = p.id) AS ref_wiki_ids
+             (SELECT count(*) FROM blog.post_revisions x WHERE x.post_id = p.id)::int AS revision_count
       FROM blog.posts p LEFT JOIN blog.post_revisions r ON r.id = p.head_revision_id`;
   }
 

@@ -116,12 +116,6 @@
   transform: rotate(45deg);
 }
 
-.g-mark.post {
-  width: 9px;
-  height: 9px;
-  border: 2px solid var(--fg);
-}
-
 .g-mark.wiki {
   width: 7px;
   height: 7px;

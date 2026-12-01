@@ -48,7 +48,6 @@ export type TrashedSession = SessionTrash['sessions'][number];
 /** 프로젝트별 원문 모으기 */
 export type ProjectRules = ReturnType<ProjectRuleListView['toJSON']>;
 export type WikiPage = ReturnType<WikiPageView['toJSON']>;
-export type WikiSummary = WikiPage['wikis'][number];
 export type WikiDetail = ReturnType<WikiDetailView['toJSON']>;
 export type WikiTrash = ReturnType<WikiTrashView['toJSON']>;
 export type TrashedWiki = WikiTrash['wikis'][number];

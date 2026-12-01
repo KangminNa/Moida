@@ -50,9 +50,8 @@ const SOLID: readonly number[] = [];
 const DASHES: Readonly<Record<string, readonly number[]>> = {
   material: [3, 4],
   link: [1, 3],
-  ref: [6, 3],
 };
-const LABEL_ORDER: Readonly<Record<string, number>> = { category: 1, post: 2, wiki: 3, session: 4 };
+const LABEL_ORDER: Readonly<Record<string, number>> = { category: 1, wiki: 2, session: 3 };
 const UNTITLED = '제목 없음';
 /** 처음 자리를 잡는 데 쓰는 시간. 넘으면 남은 일은 화면에서 움직이며 마친다 */
 const SETTLE_MS = 250;
@@ -79,7 +78,7 @@ export class GraphScene {
   private byId = new Map<string, Point>();
   private lines: Line[] = [];
   private neighbors = new Map<Point, Set<Point>>();
-  private layers: Record<string, boolean> = { session: true, wiki: true, post: true };
+  private layers: Record<string, boolean> = { session: true, wiki: true };
   private readonly cam = { x: 0, y: 0, k: 1 };
   private readonly goal = { x: 0, y: 0, k: 1 };
   private colors: Colors = { bg: '', fg: '', muted: '', faint: '', font: '' };
@@ -431,8 +430,7 @@ export class GraphScene {
   }
 
   private radius(p: Point): number {
-    const base =
-      p.kind === 'category' ? 7 : p.kind === 'post' ? 4.6 : 2.2 + Math.sqrt(p.deg) * 1.15;
+    const base = p.kind === 'category' ? 7 : 2.2 + Math.sqrt(p.deg) * 1.15;
     return base * this.params.size;
   }
 
@@ -469,7 +467,6 @@ export class GraphScene {
         (near?.has(p) ||
           this.hits(p) ||
           p.kind === 'category' ||
-          (p.kind === 'post' && k > 0.7) ||
           (p.kind === 'wiki' && k > 1) ||
           k > 2.1);
       const [o, l] = [dim ? 0.1 : 1, wants ? 1 : 0];
@@ -514,12 +511,6 @@ export class GraphScene {
         ctx.strokeStyle = colors.faint;
         ctx.lineWidth = 1;
         ctx.stroke();
-      } else if (p.kind === 'post') {
-        ctx.fillStyle = colors.bg;
-        ctx.fill();
-        ctx.strokeStyle = colors.fg;
-        ctx.lineWidth = 2;
-        ctx.stroke();
       } else {
         ctx.fillStyle =
           p.kind === 'session' ? colors.faint : p.kind === 'wiki' ? colors.muted : colors.fg;
@@ -535,7 +526,7 @@ export class GraphScene {
     }
   }
 
-  /** 종류는 색이 아니라 모양과 크기로 구분한다: 카테고리는 마름모, 글은 네모, wiki·세션은 원 */
+  /** 종류는 색이 아니라 모양과 크기로 구분한다: 카테고리는 마름모, wiki·세션은 원 */
   private shape(kind: string, x: number, y: number, r: number): void {
     const { ctx } = this;
     ctx.beginPath();
@@ -546,8 +537,6 @@ export class GraphScene {
       ctx.lineTo(x, y + d);
       ctx.lineTo(x - d, y);
       ctx.closePath();
-    } else if (kind === 'post') {
-      ctx.rect(x - r, y - r, r * 2, r * 2);
     } else {
       ctx.arc(x, y, r, 0, Math.PI * 2);
     }
