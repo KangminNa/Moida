@@ -26,6 +26,13 @@ interface LoginSpec {
   readonly rotating: boolean;
 }
 
+/** engines.json의 API 키 한 줄 (2026-12-01): 구독 로그인 대신 넣는 키의 모양 */
+interface ApiKeySpec {
+  readonly prefix: string;
+  readonly pattern: string;
+  readonly label: string;
+}
+
 /** engines.json의 엔진 한 줄 */
 interface EngineSpec {
   readonly label: string;
@@ -33,6 +40,26 @@ interface EngineSpec {
   readonly models: readonly (readonly [string, string])[] | null;
   readonly windows: readonly string[];
   readonly login: LoginSpec;
+  readonly apiKey?: ApiKeySpec;
+}
+
+/** 엔진의 API 키 (2026-12-01). 키는 바뀌지 않고 만료도 모른다 (회사 콘솔에서 지우면 연결 확인이 실패한다) */
+export class EngineApiKey {
+  constructor(private readonly spec: ApiKeySpec) {}
+
+  get prefix(): string {
+    return this.spec.prefix;
+  }
+
+  get label(): string {
+    return this.spec.label;
+  }
+
+  /** 넣는 키의 모양. 오류 문구에 키를 넣지 않는다 */
+  assert(key: string): void {
+    if (!new RegExp(this.spec.pattern).test(key))
+      throw new RuleViolation(`${this.spec.label} 모양이 아니에요`);
+  }
 }
 
 /**
@@ -141,12 +168,21 @@ export class EngineLogin {
 /** 일하는 구독 CLI 하나 */
 export class Engine {
   readonly login: EngineLogin;
+  /** API 키로도 돌 수 있으면 그 모양, 아니면 null */
+  readonly apiKey: EngineApiKey | null;
 
   constructor(
     readonly name: AgentTool,
     private readonly spec: EngineSpec,
   ) {
     this.login = new EngineLogin(spec.login);
+    this.apiKey = spec.apiKey ? new EngineApiKey(spec.apiKey) : null;
+  }
+
+  /** API 키를 받는 엔진의 키 모양. 아니면 RuleViolation */
+  requireApiKey(): EngineApiKey {
+    if (this.apiKey === null) throw new RuleViolation(`${this.name}는 API 키를 받지 않아요`);
+    return this.apiKey;
   }
 
   get efforts(): readonly string[] {
@@ -169,6 +205,7 @@ export class Engine {
       s.windows,
       s.login.flow,
       this.login.takesToken,
+      this.apiKey === null ? null : { label: this.apiKey.label, prefix: this.apiKey.prefix },
     );
   }
 }

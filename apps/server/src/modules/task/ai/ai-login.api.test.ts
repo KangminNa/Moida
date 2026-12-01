@@ -188,6 +188,7 @@ describe('누가 쓸 수 있나', () => {
   test('주인은 넣기 전의 상태를 본다', async () => {
     const empty = {
       connected: false,
+      method: null,
       expiresAt: null,
       checkedAt: null,
       lastError: null,
@@ -292,6 +293,7 @@ describe('토큰 넣기', () => {
       'connected',
       'expiresAt',
       'lastError',
+      'method',
       'signin',
       'tool',
     ]);
@@ -351,7 +353,12 @@ describe('ai_login', () => {
     const { ok: done, body } = await tool(runner, 'ai_login', { tool: 'claude' });
 
     assert.equal(done, true, JSON.stringify(body));
-    assert.deepEqual(body, { token, expires_at: saved.expiresAt, version: 1 });
+    assert.deepEqual(body, {
+      token,
+      method: 'subscription',
+      expires_at: saved.expiresAt,
+      version: 1,
+    });
   });
 
   test('run 권한이 없는 기기에게는 보이지 않고 부를 수도 없다', async () => {

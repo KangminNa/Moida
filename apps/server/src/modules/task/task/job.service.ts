@@ -29,6 +29,7 @@ import { SkillUseQuery } from '../skill-use/skill-use.query';
 import { PLAN_USAGE_TOOL, type RunnerRow } from '../task.tables';
 import { PlanUsage } from '../usage/plan-usage';
 import { PlanUsageRepository } from '../usage/plan-usage.repository';
+import { RunUsageRepository } from '../usage/run-usage.repository';
 import { type JobView, NextJobsView } from './job.view';
 import type { ProgressView } from './job-state.view';
 import { LeasePolicy } from './lease.policy';
@@ -117,6 +118,7 @@ export class JobService extends BaseService {
         await tasks.noteRun(task.id, runnerId, req);
         await this.charge(tx, task, req.tokens, now);
         await this.notePlan(tx, task, req, now);
+        await this.noteUsage(tx, task, runnerId, req, now);
         await once?.remember({ reported: true });
       }
       // 일하는 동안에는 next_jobs를 부르지 않으므로 진행 보고로 닿은 때를 남긴다 (잠그는 순서의 맨 뒤)
@@ -330,6 +332,24 @@ export class JobService extends BaseService {
       return last ? [PlanUsage.seen(task.spaceId, tool, last.fields, now)] : [];
     });
     await new PlanUsageRepository(tx).save(seen);
+  }
+
+  /** 이 실행의 쪼갠 사용량 · CLI 비용 (2026-12-01). 엔진은 그 일이 쓴 엔진이다 (러너의 말이 아니라) */
+  private async noteUsage(
+    tx: Sql,
+    task: Task,
+    runnerId: string,
+    req: ReportProgressInput,
+    now: Date,
+  ): Promise<void> {
+    if (req.runUsage === null) return;
+    const agentTool =
+      task.agentId === null
+        ? null
+        : (await new AgentRepository(tx).load(task.spaceId, task.agentId)).tool;
+    const tool = task.toolFor(agentTool);
+    if (tool === null) return;
+    await new RunUsageRepository(tx).save(task.id, runnerId, tool, req.runUsage.usage, now);
   }
 
   private async agentPaused(tx: Sql, task: Task): Promise<boolean> {

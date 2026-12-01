@@ -93,6 +93,8 @@ import { TaskRules } from './task-rules';
 import { TaskSettings } from './task-settings';
 import { TaskSkills } from './task-skills';
 import { TaskTools } from './task-tools';
+import { AiPriceController } from './usage/ai-price.api';
+import { AiPriceService } from './usage/ai-price.service';
 import { UsageController } from './usage/usage.api';
 import { UsageQuery } from './usage/usage.query';
 import { VerdictHandler } from './verdict/verdict.handler';
@@ -119,6 +121,7 @@ import { WebPageGateway } from './web/web-page.gateway';
     ApprovalQuery,
     ApprovalService,
     UsageQuery,
+    AiPriceService,
     ScheduleQuery,
     ScheduleService,
     ScheduleJob,
@@ -200,6 +203,7 @@ import { WebPageGateway } from './web/web-page.gateway';
     TaskController,
     ApprovalController,
     UsageController,
+    AiPriceController,
     AiLoginController,
     ScheduleController,
     RunnerController,

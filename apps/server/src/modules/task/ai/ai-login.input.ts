@@ -18,7 +18,15 @@ export class AiTokenInput extends BaseRequest {
   }
 
   static from(raw: unknown, tool: string): AiTokenInput {
-    const prefix = Engines.find(tool)?.login.tokenPrefix ?? null;
+    return AiTokenInput.parse(raw, tool, Engines.find(tool)?.login.tokenPrefix ?? null);
+  }
+
+  /** PUT /api/ai/:tool/key (2026-12-01): API 키. 앞부분은 엔진 목록의 apiKey */
+  static key(raw: unknown, tool: string): AiTokenInput {
+    return AiTokenInput.parse(raw, tool, Engines.find(tool)?.apiKey?.prefix ?? null);
+  }
+
+  private static parse(raw: unknown, tool: string, prefix: string | null): AiTokenInput {
     return BaseRequest.read(raw, (f) => {
       const token = f.text('token', AiTokenInput.TOKEN_MAX);
       if (/\s/.test(token))

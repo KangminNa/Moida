@@ -215,7 +215,15 @@
       "plan_usage[].window": "창 이름",
       "plan_usage[].percent": "사용률. 초과 사용이면 100을 넘는다",
       "plan_usage[].resets_at": "초기화 시각",
-      "plan_usage[].status": "AI CLI가 알려 준 상태"
+      "plan_usage[].status": "AI CLI가 알려 준 상태",
+      "run_usage": "이 실행에서 지금까지 쓴 토큰의 합과 CLI가 알린 비용. 지금까지의 합이라 다시 보내도 같다. 비용 보기에 쓴다",
+      "run_usage.method": "로그인 방식: subscription(구독 로그인) · api_key",
+      "run_usage.model": "AI CLI가 알린 모델",
+      "run_usage.input_tokens": "입력 토큰 (캐시 제외)",
+      "run_usage.output_tokens": "출력 토큰",
+      "run_usage.cache_read_tokens": "캐시에서 읽은 입력 토큰",
+      "run_usage.cache_write_tokens": "캐시에 쓴 입력 토큰",
+      "run_usage.cost_usd": "AI CLI가 알린 비용 (USD). 모르면 보내지 않는다 (서버가 가격표로 계산한다)"
     }
   },
   "request_approval": {

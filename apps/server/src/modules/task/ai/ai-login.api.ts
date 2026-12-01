@@ -34,6 +34,16 @@ export class AiLoginController {
     return (await this.service.saveToken(actor, AiTokenInput.from(body, tool))).view(new Date());
   }
 
+  /** API 키를 넣은 뒤의 도구 하나 (2026-12-01, 엔진 목록에 apiKey가 있는 엔진만). 구독 로그인을 이 키로 바꾼다 */
+  @Put(':tool/key')
+  async saveKey(
+    @CurrentActor() actor: Actor,
+    @Param('tool') tool: string,
+    @Body() body: unknown,
+  ): Promise<AiToolView> {
+    return (await this.service.saveKey(actor, AiTokenInput.key(body, tool))).view(new Date());
+  }
+
   /** 맡긴 연결 확인 */
   @HttpCode(200)
   @Post(':tool/test')

@@ -1,6 +1,7 @@
 import { BaseRequest, type RequestFields, type Unchecked } from '../../platform';
 import type { PlanUsageRow, TaskNew } from '../task.tables';
 import { PlanUsage } from '../usage/plan-usage';
+import { ReportedRunUsage } from '../usage/run-usage.input';
 import { MakeMaterials } from './make-materials';
 import { SubtaskOrder } from './subtask-order.input';
 import { SubtaskWait } from './subtask-wait.policy';
@@ -249,6 +250,8 @@ export class ReportProgressInput extends BaseRequest {
     /** AI CLI의 세션 id와 그 세션을 재개했는지 (CLI 세션 재개, 2026-11-17). 첫 보고에 한 번, 실행의 기록에 한 번 남긴다 */
     readonly cliSession: string | null,
     readonly resumed: boolean | null,
+    /** 이 실행에서 지금까지 쓴 토큰의 쪼갠 합 · CLI 비용 (2026-12-01). 옛 러너는 보내지 않는다 */
+    readonly runUsage: ReportedRunUsage | null = null,
   ) {
     super();
   }
@@ -269,8 +272,15 @@ export class ReportProgressInput extends BaseRequest {
           f.optionalText('model', ReportProgressInput.MODEL_MAX),
           f.optionalText('cli_session', ReportProgressInput.CLI_SESSION_MAX),
           ReportProgressInput.resumedOf(raw, f),
+          ReportProgressInput.runUsageOf(raw, f),
         ),
     );
+  }
+
+  private static runUsageOf(raw: unknown, f: RequestFields): ReportedRunUsage | null {
+    const value = (raw as Record<string, unknown> | null | undefined)?.run_usage;
+    if (value === undefined || value === null) return null;
+    return ReportedRunUsage.from(f.nested('run_usage'), value);
   }
 
   private static resumedOf(raw: unknown, f: RequestFields): boolean | null {

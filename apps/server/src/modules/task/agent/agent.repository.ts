@@ -206,6 +206,10 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
    */
   async usage(spaceId: string, now: Date): Promise<readonly AgentUsage[]> {
     const plan = await new PlanUsageRepository(this.sql).list(spaceId);
+    // API 키로 도는 엔진은 구독 사용률로 쉬지 않는다 (2026-12-01): 토큰 한도만 본다
+    const keyed = await this.sql<{ tool: string }[]>`
+      SELECT tool FROM task.ai_logins WHERE space_id = ${spaceId} AND method = 'api_key'`;
+    const apiKeyTools = new Set(keyed.map((k) => k.tool));
     const rows = await this.sql<(AgentRow & { five_hour_tokens: number; month_tokens: number })[]>`
       SELECT a.*,
         coalesce(u.five_hour, 0)::bigint AS five_hour_tokens,
@@ -230,7 +234,7 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
         agent,
         row.five_hour_tokens,
         row.month_tokens,
-        PlanUsage.highest(plan, agent.tool, now),
+        apiKeyTools.has(agent.tool) ? null : PlanUsage.highest(plan, agent.tool, now),
       );
     });
   }
