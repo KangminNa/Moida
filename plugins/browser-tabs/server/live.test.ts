@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { LiveBrowser } from './live';
-import { LiveListView } from './live-views';
+import { LiveJobView, LiveListView } from './live-views';
 
 // 사람이 쓰는 중 · 도는 일의 탭 (2026-11-30): 서버 메모리의 값. 공간(보는 사람)마다 따로다.
 
 const T1 = '019a0000-0000-7000-8000-000000000001';
 const T2 = '019a0000-0000-7000-8000-000000000002';
 const MIN = 60_000;
-const idle = { tabId: null, url: null, waiting: null, done: false };
+const idle = { tabId: null, url: null, waiting: null, done: false, help: false, canHold: false };
 
 describe('사람이 쓰는 중', () => {
   test('조작한 사이트는 3분 동안 쓰는 중이고, 다른 공간에는 보이지 않는다', () => {
@@ -78,7 +78,17 @@ describe('도는 일의 탭', () => {
 
   test('콘솔에 주는 모양 (screen/live)', () => {
     const view = new LiveListView(
-      [{ ...idle, taskId: T1, tabId: 'A', waiting: 'naver.com', waitingSince: 0, at: 0 }],
+      [
+        {
+          ...idle,
+          taskId: T1,
+          tabId: 'A',
+          waiting: 'naver.com',
+          waitingSince: 0,
+          holdUntil: null,
+          at: 0,
+        },
+      ],
       [{ domain: 'naver.com', until: 3 * MIN }],
     );
     assert.deepEqual(JSON.parse(JSON.stringify(view)), {
@@ -90,9 +100,63 @@ describe('도는 일의 탭', () => {
           waiting: 'naver.com',
           waitingSince: '1970-01-01T00:00:00.000Z',
           done: false,
+          help: false,
+          canHold: false,
+          holdUntil: null,
         },
       ],
       human: [{ domain: 'naver.com', until: '1970-01-01T00:03:00.000Z' }],
     });
+  });
+
+  test('같이 하기로 멈춘 일은 결재 기한(30분) 동안 남는다', () => {
+    const live = new LiveBrowser();
+    live.report('s1', T1, { ...idle, tabId: 'A', help: true }, 0);
+    assert.equal(live.list('s1', 29 * MIN)[0]?.help, true);
+    assert.equal(live.list('s1', 30 * MIN + 1).length, 0);
+    live.report('s1', T2, { ...idle, tabId: 'B', help: true }, 0);
+    live.report('s1', T2, { ...idle, tabId: 'B' }, MIN);
+    assert.equal(live.list('s1', MIN)[0]?.help, false, '이어서 하면 같이 하기가 풀린다');
+  });
+});
+
+describe('내가 하기 (2026-12-01)', () => {
+  test('관문이 있는 도는 일만 쥐고, 10분 뒤 · 넘기면 풀린다', () => {
+    const live = new LiveBrowser();
+    live.report('s1', T1, { ...idle, tabId: 'A' }, 0);
+    assert.equal(live.hold('s1', T1, true, 0), null, '관문이 없으면 쥘 수 없다');
+    live.report('s1', T1, { ...idle, tabId: 'A', canHold: true }, 0);
+    assert.equal(live.hold('s2', T1, true, 0), null, '다른 공간은 못 쥔다');
+    const job = live.hold('s1', T1, true, 0);
+    assert.ok(job && LiveBrowser.held(job, 9 * MIN));
+    assert.equal(LiveBrowser.held(job, 10 * MIN + 1), false, '기한이 지나면 AI에게');
+    live.report('s1', T1, { ...idle, tabId: 'A', canHold: true }, MIN);
+    const after = live.list('s1', MIN)[0];
+    assert.ok(after && LiveBrowser.held(after, MIN), '러너의 알림은 쥔 것을 풀지 않는다');
+    live.hold('s1', T1, false, 2 * MIN);
+    const released = live.list('s1', 2 * MIN)[0];
+    assert.ok(released && !LiveBrowser.held(released, 2 * MIN));
+    live.hold('s1', T1, true, 2 * MIN);
+    live.report('s1', T1, { ...idle, tabId: 'A', done: true }, 3 * MIN);
+    const ended = live.list('s1', 3 * MIN)[0];
+    assert.ok(ended && !LiveBrowser.held(ended, 3 * MIN), '끝나면 풀린다');
+  });
+
+  test('러너에게 주는 답에 held가 실린다', () => {
+    const live = new LiveBrowser();
+    live.report('s1', T1, { ...idle, tabId: 'A', canHold: true }, 0);
+    const job = live.hold('s1', T1, true, 0);
+    assert.ok(job);
+    const json = JSON.parse(JSON.stringify(new LiveJobView(job, MIN)));
+    assert.equal(json.held, true);
+    assert.equal(json.hold_until, '1970-01-01T00:10:00.000Z');
+  });
+
+  test('바뀌면 기다리는 흘려보내기를 깨운다', async () => {
+    const live = new LiveBrowser();
+    const stop = new AbortController();
+    const woke = live.changed(stop.signal, 60_000).then(() => 'woke');
+    live.report('s1', T1, { ...idle, tabId: 'A' });
+    assert.equal(await woke, 'woke');
   });
 });
