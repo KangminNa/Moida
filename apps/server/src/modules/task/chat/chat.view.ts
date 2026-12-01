@@ -55,11 +55,8 @@ export type ChatUpdateLine = ChatUpdateRow & { agent: string | null };
  */
 export type ChatBoardRow = ChatRow & { partner: string | null; state: string; active: number };
 /** 이 대화에서 시작해 아직 끝나지 않은 작업 하나 (팀이 동시에 일하는 칸, 2026-11-15) */
-export type ChatTeamRow = Pick<
-  TaskRow,
-  'id' | 'agent_id' | 'title' | 'status' | 'parent_id' | 'kind'
-> &
-  Pick<ChatTurnTaskRow, 'wait_reason' | 'wait_until' | 'created_at' | 'last_event'> &
+export type ChatTeamRow = Pick<TaskRow, 'id' | 'agent_id' | 'title' | 'status' | 'parent_id'> &
+  Pick<ChatTurnTaskRow, 'wait_reason' | 'wait_until' | 'created_at' | 'last_event' | 'kind'> &
   Pick<ChatUpdateLine, 'agent'> & {
     /**
      * 지금 단계 (2026-11-26 일꾼 진행 단계): lease 빌리기를 기다림 · prepare 빌려 준비 중(이번 실행의 기록 없음) · run 실행(기록이 쌓임,
@@ -214,15 +211,14 @@ export class ChatTurnView {
 /** 결재에 실린 바뀔 칸 (설정 바꾸기, 2026-11-15 C). approval.view.ts와 같은 모양 (view끼리 가져오지 못한다) */
 function changesOf(payload: unknown) {
   const lines = (payload as { changes?: unknown } | null)?.changes;
-  return Array.isArray(lines)
-    ? (lines as {
-        field: string;
-        label?: string;
-        before: unknown;
-        after: unknown;
-        grant: boolean;
-      }[])
-    : null;
+  if (!Array.isArray(lines)) return null;
+  return lines as {
+    field: string;
+    label?: string;
+    before: unknown;
+    after: unknown;
+    grant: boolean;
+  }[];
 }
 
 /** 목표 확인 질문 (turn-brief.policy.ts의 TurnBriefRow와 같은 모양, view는 표 인터페이스만 가져온다). 없으면 null */

@@ -1,4 +1,5 @@
 import type { BrowserHost } from './browser-host';
+import { BrowserPages, type BrowserTab } from './browser-page';
 import { BrowserUnavailable } from './browser-tabs';
 
 /** 남겨 둔 탭 하나: 어느 작업이 언제까지 남기는가 */
@@ -30,6 +31,18 @@ export class JobTabs {
     private readonly host: BrowserHost,
     private readonly now: () => number = Date.now,
   ) {}
+
+  /** 멈춘 주소의 탭: 일이 새로 연 탭을 먼저, 없으면 같은 주소의 탭, 그래도 없고 새 탭이 하나뿐이면 그 탭 */
+  static stopped(
+    tabs: readonly BrowserTab[],
+    url: string,
+    before: ReadonlySet<string> | null,
+  ): BrowserTab | null {
+    const want = BrowserPages.withoutHash(url);
+    const same = (t: BrowserTab) => BrowserPages.withoutHash(t.url) === want;
+    const fresh = tabs.filter((t) => !before?.has(t.id));
+    return fresh.find(same) ?? tabs.find(same) ?? (fresh.length === 1 ? (fresh[0] ?? null) : null);
+  }
 
   /** 로그인된 프로필(기본 컨텍스트)의 페이지 id */
   pages(): Promise<Set<string>> {

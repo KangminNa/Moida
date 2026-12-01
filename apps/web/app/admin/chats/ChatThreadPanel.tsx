@@ -53,8 +53,8 @@ export function ChatThreadPanel({
   // 진행 기록은 이 대화에서 도는 작업(회차 · 덧붙인 말의 답 · 그 아래)의 것만 다시 읽는다. 새 하위 작업은
   // 작업 신호(task.task.changed)로 다시 읽어 목록에 들어온다
   useLive(CHAT_LOG_TOPICS, detail.reload, detail.data?.team.map((t) => t.taskId) ?? []);
-  // 대화 옆 칸 브라우저 화면이 이 대화의 일의 탭만 고르게 (2026-11-30)
-  useChatTasks(id, detail.data?.team.map((t) => t.taskId) ?? []);
+  // 대화 옆 칸 브라우저 화면이 이 대화의 일의 탭만 고르고, 브라우저 일을 맡기자마자 열리게 (2026-11-30 · 12-01)
+  useChatTasks(id, detail.data?.team ?? []);
   const me = useMe();
   const apps = useApps();
   const sending = useAction();

@@ -171,7 +171,9 @@ export class LiveBrowser {
 
   /** 옆 칸에 보이는 값이 바뀌었는가를 볼 글자 (탭 · 주소 · 기다림 · 끝남 · 같이 하기 · 쥠) */
   private static shown(job: LiveJob): string {
-    return [job.tabId, job.url, job.waiting, job.done, job.help, job.canHold, job.holdUntil].join('|');
+    return [job.tabId, job.url, job.waiting, job.done, job.help, job.canHold, job.holdUntil].join(
+      '|',
+    );
   }
 
   /** 공간의 도는 일들 (오래 끊긴 것 · 끝난 지 오래인 것은 지운다) */

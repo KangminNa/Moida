@@ -149,7 +149,8 @@ export class ScreenControl extends Read<ControlInput> {
 
   async run(_work: unknown, actor: Actor, input: ControlInput): Promise<ControlledView> {
     const opened = await this.cast.control(input.tab, input.action);
-    await this.used(actor, opened ?? input.tab);
+    // 앞으로 가져오기는 보는 것뿐이라 "사람이 쓰는 중"으로 적지 않는다 (대화 옆 칸이 일의 탭을 열 때마다 보낸다, 2026-12-01)
+    if (input.action.type !== 'activate') await this.used(actor, opened ?? input.tab);
     return new ControlledView(opened);
   }
 

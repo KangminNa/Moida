@@ -133,13 +133,7 @@ export class BrowseStage implements SandboxStage {
     this.turn = turn;
     if (site === null) {
       this.proxy = await ExploreProxy.start();
-      note(
-        new RunEvent(
-          RunEvent.READ,
-          '둘러보기: 로그인 없는 새 창으로 열어요 (내부 주소는 막혀요)',
-          0,
-        ),
-      );
+      note(new RunEvent(RunEvent.READ, '둘러보기: 로그인 없는 새 창 (내부 주소는 막혀요)', 0));
       // 둘러보기도 대화 옆 칸에 보인다 (2026-12-01): 일이 시작한 뒤 생긴 탭을 이 일이 잡아 알린다. 탭을 못 읽으면 알리지 않는다
       const opened = await this.pages.tabs(signal).catch(() => null);
       if (opened) turn.follow(this.pages, null, new Set(opened.map((t) => t.id)));
@@ -320,9 +314,7 @@ export class BrowseStage implements SandboxStage {
 
   async close(): Promise<void> {
     // 화면 알리기를 멈춘다. 같이 하기로 멈췄으면 옆 칸이 결재 기한 동안 남게 help로 (2026-12-01)
-    const helping = this.approval?.action === BrowseHelp.ACTION;
-    await this.turn?.end(helping ? 'help' : 'done');
-    this.turn = null;
+    await this.turn?.end(this.approval?.action === BrowseHelp.ACTION ? 'help' : 'done');
     await this.presses?.stop();
     this.presses = null;
     this.tap?.stop();
@@ -364,12 +356,8 @@ export class BrowseStage implements SandboxStage {
     return null;
   }
 
-  /** 멈춘 주소의 탭. AI가 새로 연 탭을 먼저, 없으면 같은 주소의 탭, 그래도 없고 새 탭이 하나뿐이면 그 탭 */
+  /** 멈춘 주소의 탭 (JobTabs.stopped: AI가 새로 연 탭을 먼저) */
   private async tabOf(url: string, signal: AbortSignal): Promise<BrowserTab | null> {
-    const tabs = await this.pages.tabs(signal).catch(() => []);
-    const want = BrowserPages.withoutHash(url);
-    const same = (t: BrowserTab) => BrowserPages.withoutHash(t.url) === want;
-    const fresh = tabs.filter((t) => !this.before?.has(t.id));
-    return fresh.find(same) ?? tabs.find(same) ?? (fresh.length === 1 ? (fresh[0] ?? null) : null);
+    return JobTabs.stopped(await this.pages.tabs(signal).catch(() => []), url, this.before);
   }
 }
