@@ -7,6 +7,7 @@ import {
   Read,
   type Work,
 } from '../../../apps/server/src/plugin-api';
+import { appSettings, queueApp, startApp } from './app-mail';
 import { sends, subscribers } from './schema';
 import { unsubscribed } from './subscriptions';
 import type { SendRow, UsageKind } from './tables';
@@ -58,6 +59,8 @@ export class PostPublished extends Command<PublishedInput> {
     if (await work.exists(sends, { post_id: input.postId })) return new DoneView(false);
     if (!(await work.exists(subscribers, { app_id: input.appId, status: 'active' })))
       return new DoneView(false);
+    // 앱마다 새 글 소식을 따로 만들지 않을 수 있다 (2026-12-01: 매일 요약을 보내는 앱)
+    if (!(await appSettings(work, input.appId)).post_notices) return new DoneView(false);
     const [names, urls] = await Promise.all([
       work.lookup('app', [input.appId]),
       work.lookup('app-url', [input.appId]),
@@ -198,15 +201,16 @@ export class StartSend extends Command<IdInput> {
     if (!send) throw new NotFound('없는 소식이에요');
     if (send.kind === 'news')
       throw new Conflict('가입자 소식 메일은 대화의 결과 카드에서 승인하면 나가요');
+    if (send.kind === 'app' && send.status === 'draft')
+      throw new Conflict('일꾼이 쓴 앱 소식 메일은 대화의 결과 카드에서 승인하면 나가요');
     if (send.status !== 'ready') throw new Conflict('이미 보냈거나 취소한 소식이에요');
-    const queued = await work.sql<{ n: number }[]>`
-      WITH added AS (
-        INSERT INTO email.deliveries (send_id, subscriber_id, status)
-        SELECT ${send.id}, p.id, 'queued' FROM email.subscribers p
-        WHERE p.app_id = ${send.app_id} AND p.status = 'active'
-        RETURNING 1)
-      SELECT count(*)::int AS n FROM added`;
-    const total = queued[0]?.n ?? 0;
+    // 앱 소식 메일 (2026-12-01): 연결 글을 기다리거나 보내지 않는 시간대를 지나 보낸다
+    if (send.kind === 'app') {
+      await startApp(work, send);
+      return new DoneView(true);
+    }
+    // 새 글 소식: 그 앱의 구독자와 소식 받기를 켠 회원, 같은 주소는 한 번
+    const total = await queueApp(work, send.id, send.app_id ?? '');
     await work.updateRows(
       sends,
       {
@@ -233,7 +237,7 @@ export class CancelSend extends Command<IdInput> {
   async run(work: Work, actor: Actor, input: IdInput): Promise<DoneView> {
     const send = await work.row(sends, { id: input.id, space_id: actor.requireSpace() });
     if (!send) throw new NotFound('없는 소식이에요');
-    if (send.status !== 'ready' && send.status !== 'sending' && send.status !== 'draft')
+    if (!['ready', 'sending', 'draft', 'waiting'].includes(send.status))
       throw new Conflict('이미 끝난 소식이에요');
     await work.sql`DELETE FROM email.deliveries WHERE send_id = ${send.id} AND status = 'queued'`;
     await work.updateRows(sends, { status: 'cancelled', finished_at: new Date() }, { id: send.id });

@@ -199,6 +199,24 @@ describe('회차의 받을 것 (O-3 set_deliver)', () => {
     assert.deepEqual([card.deliver, card.passed], ['file', true]);
   });
 
+  test('받을 것이 글인데 발행 승인 없이 초안만 남기면, 다시 맡긴 회차에 그 대화의 초안을 실어 새로 만들지 않게 한다 (2026-12-01)', async () => {
+    const chat = await open('오늘 소식 글로 올려 줘', { deliver: 'blog' });
+    const job = await turnJob(chat.id);
+    const draft = await tool(job.run_token, 'blog_save_draft', {
+      request_id: 'turn-draft',
+      title: `오늘 소식 ${randomUUID().slice(0, 6)}`,
+      body_md: '본문',
+    });
+    await done(job, '초안을 저장했어요');
+    await drain();
+    const room = await detail(chat.id);
+    assert.equal(room.turns.length, 2);
+    const [again] =
+      await db.sql`SELECT instruction FROM task.tasks WHERE id = ${room.turns[1].taskId}`;
+    assert.match(String(again?.instruction), new RegExp(`post_id ${draft.post_id}`));
+    assert.match(String(again?.instruction), /새 초안을 만들지 말고/);
+  });
+
   test('answer(짧은 답)는 검사하지 않는다: 결과물 없이 끝나도 다시 맡기지 않는다', async () => {
     const chat = await open('어제 브리핑 제목만 알려 줘');
     const job = await turnJob(chat.id);

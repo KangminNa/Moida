@@ -121,6 +121,11 @@ export class Work extends TableWriter {
     readonly appId: string | null = null,
     /** 닫힌 대상의 결재 거두기 (플러그인 API 0.21). 쓰기 동작에서만 (읽기 · 테스트는 null) */
     private readonly approvals: ApprovalPort | null = null,
+    /**
+     * 부른 앱의 공간 (플러그인 API 0.22, 2026-12-01): 앱 함수의 moida.module로 온 동작에서만 (함수의 호출 토큰이 가진 값).
+     * 공간을 모르는 방문자의 동작에서 그 앱의 공간으로 적어야 할 때 (email의 앱 소식). 그 밖은 null
+     */
+    readonly appSpaceId: string | null = null,
   ) {
     super();
   }

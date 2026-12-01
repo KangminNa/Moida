@@ -7,6 +7,7 @@ import type { AgentRow } from '../task.tables';
 //   name      일꾼 이름 (화면 · 일꾼 목록)
 //   kinds     이 역할에 맡길 수 있는 작업 종류 (task-kinds.json의 이름)
 //   defaults  대표가 역할을 고르지 않고 맡겼을 때 이 역할이 받는 종류
+//   approvals 이 역할이 승인 동작에 넣지 않아도 올리는 결재 (2026-12-01: 작가의 글 발행. 실행은 늘 관리자 승인 뒤)
 //   role      역할 설명 (11-20 ECC형 형식: 첫 줄 "언제 맡기나" 한 문장, 그다음 하는 일 · 일하는 순서 · 결과 형식 · 끝내기 전에
 //             확인 · 하지 않는 것). 지시문 맨 앞(intro)에 실리고, 대표의 일꾼 목록에는 첫 줄만 보인다
 // 서버가 공간마다 역할 일꾼을 갖춘다(AgentRoster). 관리자는 이름 · 역할 설명을 바꾸거나 지우지 못한다 (도구 · 모델 · 한도 등은 바꾼다)
@@ -17,6 +18,7 @@ export type AgentRoleDef = {
   name: string;
   kinds: readonly string[];
   defaults: readonly string[];
+  approvals?: readonly string[];
   role: string;
 };
 
@@ -31,6 +33,11 @@ export class AgentRoles {
 
   static find(key: string | null | undefined): AgentRoleDef | null {
     return AgentRoles.ALL.find((r) => r.key === key) ?? null;
+  }
+
+  /** 이 역할이 승인 동작에 넣지 않아도 올리는 결재인가 (Agent.assertMayRequest) */
+  static mayRequest(preset: string | null, action: string): boolean {
+    return AgentRoles.find(preset)?.approvals?.includes(action) ?? false;
   }
 
   /** 새 역할 일꾼의 칸 */

@@ -7,7 +7,7 @@ import { type PluginApp, PluginAppSide, type PluginClient } from './plugin-app';
 // 서버를 시작할 때 들어 있는 플러그인을 모두 읽고 검사한다. 틀리면 시작하지 않는다.
 
 /** 플러그인이 지원하는 Moida 플러그인 API 버전 */
-const MOIDA_PLUGIN_API = '0.21';
+const MOIDA_PLUGIN_API = '0.22';
 
 /** 웹 화면 자리. 늘릴 때는 웹의 <Slot>과 문서를 함께 고친다 */
 const WEB_SLOTS: readonly string[] = ['post.after', 'store.after'];
@@ -42,7 +42,7 @@ const USES = [
   /^action:[a-z][a-z0-9-]*$/,
   /^archive:(?:read|restore)$/,
   /^login:[a-z][a-z0-9-]*$/,
-  /^lookup:(?:app|app-id|app-url|news-address|member-address)$/,
+  /^lookup:(?:app|app-id|app-url|news-address|member-address|member-news-address|post-public)$/,
   /^mail$/,
 ];
 

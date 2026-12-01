@@ -36,6 +36,8 @@ export class JoinInput extends BaseRequest {
     readonly newsMail: boolean,
     /** 가입한 앱의 알림 메일 받기 (선택, 2026-11-29). 보내지 않으면 받지 않음 */
     readonly notifyMail: boolean,
+    /** 가입한 앱의 소식 메일 받기 (선택, 2026-12-01). 보내지 않으면 받지 않음 */
+    readonly appNewsMail: boolean,
   ) {
     super();
   }
@@ -54,6 +56,7 @@ export class JoinInput extends BaseRequest {
           Agreement.of(f),
           newsOf(f, raw),
           NotifyInput.optional(f, raw),
+          NotifyInput.optional(f, raw, 'appNewsMail'),
         ),
     );
   }

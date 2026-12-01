@@ -6,6 +6,7 @@ import type { EditablePost } from '../_blog/types';
 import { api } from '../_lib/client-api';
 import { useAction } from '../_lib/use-action';
 import { useLiveValue } from '../_lib/use-live';
+import { AppMailTarget, SEND_APP_MAIL } from './AppMailApproval';
 import { Stamps } from './ApprovalStamps';
 import {
   AskTarget,
@@ -147,6 +148,8 @@ function Loaded({
         <PullTarget approval={a} />
       ) : a.action === START_CODE ? (
         <AskTarget approval={a} />
+      ) : a.action === SEND_APP_MAIL ? (
+        <AppMailTarget approval={a} />
       ) : a.action === SEND_NEWS ? (
         <NewsTarget approval={a} />
       ) : a.action === PUBLISH_SITE && a.target.kind === 'browser_click_plan' ? (

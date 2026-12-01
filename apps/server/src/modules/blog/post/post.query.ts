@@ -184,6 +184,47 @@ export class PostQuery extends BaseQuery {
     return `메뉴에 올리지 않은 글: ${row.title || '제목 없음'}`;
   }
 
+  /**
+   * 글의 지금 버전 (2026-12-01, platform Lookups 'post-version'): task가 발행 승인을 올릴 때 AI가 기억한 옛 버전 대신 쓴다.
+   * 공간의 휴지통 밖 글만, 공간이 없는 요청자(방문자)에게는 없다
+   */
+  async versions(actor: Actor, ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (actor.spaceId === null) return new Map();
+    const rows = await this.sql<Pick<PostRow, 'id' | 'version'>[]>`
+      SELECT id, version FROM blog.posts
+      WHERE id = ANY(${ids as string[]}::uuid[]) AND space_id = ${actor.spaceId} AND deleted_at IS NULL`;
+    return new Map(rows.map((r) => [r.id, String(r.version)]));
+  }
+
+  /**
+   * 작업들이 처음 만든 임시 글 (2026-12-01, platform Lookups 'task-drafts'): 받을 것이 빠져 다시 맡긴 회차가 앞 회차의 초안을
+   * 새로 만들지 않고 고치게 task가 묻는다 (서버 · 관리자만). 묻는 id는 작업이고 답의 열쇠는 글 id, 값은 "제목 (버전 n)". 최근 고친 순 20개
+   */
+  async draftsOf(actor: Actor, taskIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    // 대화를 다시 맡기는 서버(system)와 관리자만. 작업 id가 공간마다 달라 서버의 물음은 공간으로 거르지 않는다
+    if (!actor.canManage()) return new Map();
+    const space = actor.spaceId === null ? this.sql`` : this.sql`AND space_id = ${actor.spaceId}`;
+    const rows = await this.sql<Pick<PostRow, 'id' | 'title' | 'version'>[]>`
+      SELECT id, title, version FROM blog.posts
+      WHERE made_by_task = ANY(${taskIds as string[]}::uuid[]) ${space}
+        AND status = ${Post.DRAFT} AND deleted_at IS NULL
+      ORDER BY updated_at DESC LIMIT 20`;
+    return new Map(rows.map((r) => [r.id, `${r.title || '제목 없음'} (버전 ${r.version})`]));
+  }
+
+  /**
+   * 공개된 글 (2026-12-01, platform Lookups 'post-public', 방문자의 눈): 공개 앱에 든 공개 글만 id → 주소.
+   * 메일 플러그인이 앱 소식에 이은 글이 모두 공개됐는지 보고 보낸다 (아직이면 기다린다)
+   */
+  async publicSlugs(_actor: Actor, ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.sql<Pick<PostRow, 'id' | 'slug'>[]>`
+      SELECT p.id, p.slug FROM blog.posts p JOIN blog.apps a ON a.id = p.app_id
+      WHERE p.id = ANY(${ids as string[]}::uuid[]) AND p.status = ${Post.PUBLISHED}
+        AND p.deleted_at IS NULL AND a.visibility = ${App.PUBLIC}`;
+    return new Map(rows.map((r) => [r.id, r.slug]));
+  }
+
   async library(actor: Actor, filter: LibraryInput): Promise<readonly LibraryRow[]> {
     actor.assertOwner();
     if (filter.project !== null) return [];

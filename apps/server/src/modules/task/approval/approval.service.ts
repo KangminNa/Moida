@@ -3,8 +3,10 @@ import {
   Actor,
   AgentActor,
   BaseService,
+  Database,
   Forbidden,
   Idempotency,
+  Lookups,
   RuleViolation,
   type Sql,
   SystemActor,
@@ -22,6 +24,7 @@ import type {
   RequestApprovalInput,
 } from './approval.input';
 import { ApprovalRepository } from './approval.repository';
+import { ApprovalRetarget } from './approval-retarget.policy';
 import { DecisionAsk } from './decision-ask.policy';
 import { HelpWait } from './help-wait.policy';
 
@@ -31,14 +34,23 @@ import { HelpWait } from './help-wait.policy';
 @Injectable()
 export class ApprovalService extends BaseService {
   private static readonly REQUEST = 'request_approval';
+  private static readonly RETARGET = 'approval_retarget';
+
+  constructor(
+    db: Database,
+    private readonly lookups: Lookups,
+  ) {
+    super(db);
+  }
 
   /** 에이전트가 작업 토큰으로 올린다. 작업은 waiting이 된다. 같은 request_id는 처음 결재를 돌려준다 */
-  async request(actor: Actor, req: RequestApprovalInput): Promise<Approval> {
+  async request(actor: Actor, asked: RequestApprovalInput): Promise<Approval> {
     actor.assertCan(Actor.AGENT);
     if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
     const { spaceId, agentId, taskId } = actor;
-    if (ApiApproval.SERVER_ONLY.includes(req.fields.action))
-      throw new RuleViolation(`${req.fields.action}는 서버가 올려요 (propose_api · api_run)`);
+    if (ApiApproval.SERVER_ONLY.includes(asked.fields.action))
+      throw new RuleViolation(`${asked.fields.action}는 서버가 올려요 (propose_api · api_run)`);
+    const req = await this.atLiveVersion(actor, asked);
     const now = new Date();
     return this.transaction(async (tx) => {
       const approvals = new ApprovalRepository(tx);
@@ -113,7 +125,8 @@ export class ApprovalService extends BaseService {
 
   /**
    * 다른 모듈이 알린 실행 결과로 작업을 끝낸다. 같은 이벤트가 두 번 와도 결과가 같다.
-   * 모르는 결재나 작업이 없는 결재의 결과는 그냥 넘어간다.
+   * 모르는 결재나 작업이 없는 결재의 결과는 그냥 넘어간다. 승인 뒤 대상만 바뀌어 막혔으면(retarget) 실패로 끝내지 않고
+   * 그 버전으로 승인을 다시 올린다 (2026-12-01, 결재마다 한 번)
    */
   async applyResult(actor: Actor, spaceId: string, req: ApprovalResultInput): Promise<void> {
     if (!(actor instanceof SystemActor)) throw new Forbidden('system');
@@ -123,6 +136,7 @@ export class ApprovalService extends BaseService {
       if (!seen?.approved || seen.taskId === null) return;
       const tasks = new TaskRepository(tx);
       const task = await tasks.lock(spaceId, seen.taskId);
+      if (req.retarget !== null && (await this.retarget(tx, seen, task, req.retarget, now))) return;
       if (req.continues) task.continueAfterApproval(now);
       else task.concludeExecution(req.succeeded, req.error, now);
       await tasks.save(task);
@@ -178,6 +192,35 @@ export class ApprovalService extends BaseService {
       await outputs.save(output);
     }
     return card;
+  }
+
+  /** 글 발행은 글의 지금 버전으로 (ApprovalRetarget.ACTIONS): 트랜잭션 밖에서 묻고, 글을 찾지 못하면 AI가 준 버전 그대로 (실행이 까닭을 낸다) */
+  private async atLiveVersion(
+    actor: Actor,
+    req: RequestApprovalInput,
+  ): Promise<RequestApprovalInput> {
+    const { action, target_id: id } = req.fields;
+    if (!ApprovalRetarget.ACTIONS.includes(action)) return req;
+    const live = (await this.lookups.visible('post-version', actor, [id])).get(id);
+    return live === undefined ? req : req.atVersion(Number(live));
+  }
+
+  /** 승인한 결재를 바뀐 버전으로 다시 올린다. 실행 결과를 기다리는 작업일 때만, 같은 결재는 한 번. 올렸으면 true */
+  private async retarget(
+    tx: Sql,
+    seen: Approval,
+    task: Task,
+    version: number,
+    now: Date,
+  ): Promise<boolean> {
+    if (!task.open) return false;
+    const once = new Idempotency(tx, seen.id, ApprovalService.RETARGET, ApprovalService.RETARGET);
+    if (await once.previous()) return true;
+    const again = ApprovalRetarget.of(seen, task, version, now);
+    await new TaskRepository(tx).save(task);
+    await new ApprovalRepository(tx).save(again);
+    await once.remember({ approvalId: again.id });
+    return true;
   }
 
   /** 잠그기 전에 어느 작업의 결재인지 읽고, 작업 → 결재 순서로 잠근다 */

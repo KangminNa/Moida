@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AppMailBox } from './AppMailBox';
 
 // email의 콘솔 화면 (일 › 메일 구독, 2026-11-26).
 //   보낼 소식: 앱의 글이 공개되면 생긴다. "보내기"를 눌러야 지금 구독 중인 사람들에게 나간다 (원칙 7: 바깥 전송은 사람이 정한다)
@@ -13,11 +14,11 @@ type Props = {
 type Send = {
   id: string;
   /** news: 가입자 소식 메일 (대화의 결과 카드에서 승인하면 나간다, 2026-11-27) */
-  kind: 'post' | 'news';
+  kind: 'post' | 'news' | 'app';
   appName: string | null;
   title: string;
   link: string | null;
-  status: 'draft' | 'ready' | 'sending' | 'done' | 'cancelled';
+  status: 'draft' | 'ready' | 'waiting' | 'sending' | 'done' | 'cancelled';
   total: number;
   sent: number;
   failed: number;
@@ -57,6 +58,7 @@ type Overview = {
 const STATUS: Record<Send['status'], string> = {
   draft: '승인 기다림',
   ready: '보내기 전',
+  waiting: '글 공개 기다림',
   sending: '보내는 중',
   done: '보냄',
   cancelled: '취소',
@@ -69,6 +71,7 @@ const KIND: Record<string, string> = {
   confirm: '구독 확인',
   post: '글 소식',
   news: '가입자 소식',
+  app: '앱 소식',
 };
 const day = (iso: string) => new Date(iso).toLocaleDateString('ko-KR');
 
@@ -214,6 +217,7 @@ export default function MailPage({ call, notify }: Props) {
       <p className="note">구독 중 {active}명</p>
       <UsageBox usage={data.usage} />
       <TemplateBox preview={preview} />
+      <AppMailBox call={call} notify={notify} />
       <section aria-label="새 글 소식">
         <b>새 글 소식</b>
         {data.sends.length === 0 ? (
@@ -223,7 +227,8 @@ export default function MailPage({ call, notify }: Props) {
             {data.sends.map((s) => (
               <li key={s.id} className="panel">
                 <b>
-                  [{s.kind === 'news' ? '가입자 소식' : s.appName}] {s.title}
+                  [{s.kind === 'news' ? '가입자 소식' : s.appName}
+                  {s.kind === 'app' ? ' 소식' : ''}] {s.title}
                 </b>
                 <small className="note">
                   {STATUS[s.status]} · {day(s.createdAt)} ·{' '}

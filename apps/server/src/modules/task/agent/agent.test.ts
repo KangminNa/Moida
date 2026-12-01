@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 import { RuleViolation } from '../../platform';
 import type { AgentRow } from '../task.tables';
 import { Agent } from './agent';
+import { AgentRoles } from './agent-roles';
 import { AgentUsage } from './agent-usage';
 
 // 에이전트가 쉬는 규칙. DB 없이 돈다.
@@ -98,6 +99,20 @@ describe('권한 (2026-11-21: 모두 같은 일꾼)', () => {
     assert.throws(() => worker.assertMayRequest('blog.post.publish'), /맡기지 않은 동작/);
     worker.edit({ approval_actions: ['blog.post.publish'] });
     worker.assertMayRequest('blog.post.publish');
+  });
+});
+
+describe('역할의 승인 동작 (2026-12-01)', () => {
+  test('작가 역할 일꾼은 승인 동작에 넣지 않아도 글 발행 승인을 올리고, 다른 역할은 아니다', () => {
+    const writer = AgentRoles.find('writer');
+    const researcher = AgentRoles.find('researcher');
+    assert.ok(writer && researcher);
+    Agent.openPreset('space', writer, 'claude', NOW).assertMayRequest('blog.post.publish');
+    assert.throws(
+      () =>
+        Agent.openPreset('space', researcher, 'claude', NOW).assertMayRequest('blog.post.publish'),
+      /맡기지 않은 동작/,
+    );
   });
 });
 

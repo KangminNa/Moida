@@ -24,7 +24,16 @@
       "dependsOn": ["platform"],
       "schemas": ["blog", "work"],
       "lookups": {
-        "provides": ["app", "app-id", "app-url", "community-app", "member-app"],
+        "provides": [
+          "app",
+          "app-id",
+          "app-url",
+          "community-app",
+          "member-app",
+          "post-version",
+          "task-drafts",
+          "post-public"
+        ],
         "asks": ["wiki", "session", "app-members", "app-rows"]
       },
       "registries": {
@@ -35,7 +44,7 @@
     "task": {
       "dependsOn": ["platform"],
       "schemas": ["task"],
-      "lookups": { "asks": ["app"] },
+      "lookups": { "asks": ["app", "post-version", "task-drafts"] },
       "registries": {
         "provides": ["leases", "plugin-approvals", "plugin-chats", "run-records", "settings"],
         "asks": ["action-checks", "settings", "site"]
@@ -46,7 +55,13 @@
       "schemas": ["community"],
       "registries": { "provides": ["settings"], "asks": ["site"] },
       "lookups": {
-        "provides": ["app-members", "app-rows", "news-address", "member-address"],
+        "provides": [
+          "app-members",
+          "app-rows",
+          "news-address",
+          "member-address",
+          "member-news-address"
+        ],
         "asks": ["app", "community-app", "member-app"]
       }
     },

@@ -208,7 +208,7 @@ export class MailPreviewView {
 /** 일꾼이 보낼 메일 한 통 (반복 작업 ↔ 자기 동작 사이에서만 오간다) */
 export class MailItemView {
   constructor(
-    readonly kind: 'confirm' | 'post' | 'news',
+    readonly kind: 'confirm' | 'post' | 'news' | 'app',
     readonly address: string,
     readonly token: string,
     readonly apps: readonly string[],

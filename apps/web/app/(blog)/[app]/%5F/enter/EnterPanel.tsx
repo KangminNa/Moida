@@ -27,6 +27,7 @@ export function EnterPanel({
   const [nickname, setNickname] = useState('');
   const [agreed, setAgreed] = useState(false);
   const [notify, setNotify] = useState(false);
+  const [news, setNews] = useState(false);
   const enter = useAction();
   const out = useAction();
   const busy = enter.busy !== null;
@@ -37,6 +38,7 @@ export function EnterPanel({
       memberApi<MemberSelf>(csrf, 'POST', 'enter', {
         nickname,
         notifyMail: notify,
+        appNewsMail: news,
         ...agreedVersions(terms, store),
       }),
     );
@@ -73,6 +75,16 @@ export function EnterPanel({
           (선택) 이 앱의 알림 메일 받기
           <small className="member-hint">
             이 앱이 나에게 보내는 알림이에요 (하루 5개까지, 광고 없음). 내 정보에서 언제든 끌 수
+            있어요
+          </small>
+        </span>
+      </label>
+      <label className="member-check">
+        <input type="checkbox" checked={news} onChange={(e) => setNews(e.target.checked)} />
+        <span>
+          (선택) 이 앱의 소식 메일 받기
+          <small className="member-hint">
+            새 글 요약 같은 이 앱의 소식이에요 (관리자가 확인한 메일만). 내 정보에서 언제든 끌 수
             있어요
           </small>
         </span>

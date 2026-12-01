@@ -17,6 +17,11 @@ export class RequestApprovalInput extends BaseRequest {
     super();
   }
 
+  /** 대상의 지금 버전으로 (ApprovalRetarget.ACTIONS, 2026-12-01) */
+  atVersion(version: number): RequestApprovalInput {
+    return new RequestApprovalInput(this.requestId, { ...this.fields, target_version: version });
+  }
+
   static from(raw: unknown): RequestApprovalInput {
     return BaseRequest.read(
       raw,
@@ -121,6 +126,8 @@ export class ApprovalResultInput extends BaseRequest {
     readonly succeeded: boolean,
     readonly error: string | null,
     readonly continues: boolean,
+    /** 승인 뒤 대상만 바뀌어 막혔을 때 그 대상의 지금 버전: 실패로 끝내지 않고 이 버전으로 다시 올린다 (2026-12-01) */
+    readonly retarget: number | null,
   ) {
     super();
   }
@@ -141,6 +148,9 @@ export class ApprovalResultInput extends BaseRequest {
           data.outcome === ApprovalResultInput.DONE,
           f.optionalText('error', 4000),
           data.outcome === ApprovalResultInput.CONTINUE,
+          data.outcome === ApprovalResultInput.FAILED
+            ? f.optionalInteger('currentVersion', 0, VERSION_MAX)
+            : null,
         ),
     );
   }

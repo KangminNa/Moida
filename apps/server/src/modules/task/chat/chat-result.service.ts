@@ -6,6 +6,7 @@ import {
   Database,
   Forbidden,
   Idempotency,
+  Lookups,
   SystemActor,
 } from '../../platform';
 import type { Agent } from '../agent/agent';
@@ -51,6 +52,7 @@ export class ChatResultService extends BaseService {
     db: Database,
     private readonly skills: SkillQuery,
     private readonly checks: ActionChecks,
+    private readonly lookups: Lookups,
   ) {
     super(db);
   }
@@ -181,9 +183,15 @@ export class ChatResultService extends BaseService {
       });
       const regate = [ChatResult.QA_FIX, ChatResult.ACCEPT_FIX].includes(step);
       if (step === ChatResult.FIX && partner && missing) {
+        // 받을 것이 글이면 이 대화의 일이 만든 초안을 실어 새로 만들지 않고 그 글을 고치게 한다 (2026-12-01)
+        const drafts =
+          missing === 'blog'
+            ? await this.lookups.visible('task-drafts', actor, await chats.chatTaskIds(chat))
+            : new Map<string, string>();
         const message = prompts.fill('result-check', {
           deliver: missing,
           need: problems.length > 0 ? problems.join(' · ') : ChatResult.needOf(missing),
+          drafts: [...drafts].map(([id, title]) => `- post_id ${id}: ${title}`).join('\n'),
         });
         const label = TurnDeliver.label(missing);
         const note =

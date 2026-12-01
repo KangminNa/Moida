@@ -336,10 +336,11 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
 
   /**
    * 결재(또는 대표의 답, ask_lead)를 기다린다: running → waiting. 임대는 남은 시간까지 두고 늘리지 않으며, 끝나도 되돌리지 않는다.
+   * 임대 없는 running(승인한 것의 실행 결과를 기다림)은 서버가 다시 올린 승인을 기다린다 (ApprovalRetarget.of, 2026-12-01)
    * 러너는 진행 보고의 답으로 AI를 끄고 제출하지 않는다
    */
   waitFor(now: Date, reason: TaskWaitReason = Task.WAIT_APPROVAL): void {
-    if (this.row.status === Task.RUNNING && !this.leaseAlive(now))
+    if (this.row.status === Task.RUNNING && this.row.lease_until !== null && !this.leaseAlive(now))
       throw new RuleViolation('임대가 끝난 작업이에요');
     this.move([Task.RUNNING], Task.WAITING, reason);
   }

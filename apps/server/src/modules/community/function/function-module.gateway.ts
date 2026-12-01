@@ -12,7 +12,13 @@ export class FunctionModuleGateway extends BaseGateway {
     super();
   }
 
-  run(appId: string, plugin: string, action: string, input: object): Promise<unknown> {
-    return this.packages.callNamed(plugin, action, input, `app-fn:${appId}`, appId);
+  run(
+    appId: string,
+    appSpaceId: string,
+    plugin: string,
+    action: string,
+    input: object,
+  ): Promise<unknown> {
+    return this.packages.callNamed(plugin, action, input, `app-fn:${appId}`, appId, appSpaceId);
   }
 }

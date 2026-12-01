@@ -104,6 +104,8 @@ export class Post extends TableEntity<PostRow, PostNew> {
         app_id: null,
         main_wiki_id: null,
         published_at: null,
+        // AI가 처음 만든 글이면 그 작업 (2026-12-01): 다시 맡긴 회차가 이 초안을 찾아 고친다 (Lookups task-drafts)
+        made_by_task: by.runTask(),
       },
       content,
       0,
@@ -272,8 +274,8 @@ export class Post extends TableEntity<PostRow, PostNew> {
    */
   publishApproved(by: Actor, targetVersion: number, now: Date): DomainEvent {
     const approvalId = PostPublish.approvalOf(by);
-    const problem = PostPublish.problemOf(this.row, this.version, targetVersion);
-    if (problem) return PostPublish.failed(this.row.space_id, this.id, approvalId, problem);
+    const refused = PostPublish.refusalOf(this.row, approvalId, this.version, targetVersion);
+    if (refused) return refused;
     this.put('status', Post.PUBLISHED);
     if (!this.row.published_at) this.put('published_at', now);
     this.touch(now);

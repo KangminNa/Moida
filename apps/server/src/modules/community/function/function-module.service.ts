@@ -22,6 +22,6 @@ export class FunctionModuleService extends BaseService {
     const set = await new AppFunctionSetRepository(this.db.sql).ofApp(fn.appId);
     if (!set) throw new NotFound('없는 앱이에요');
     set.assertModule(req.plugin);
-    return this.modules.run(fn.appId, req.plugin, req.action, req.input);
+    return this.modules.run(fn.appId, fn.appSpaceId, req.plugin, req.action, req.input);
   }
 }

@@ -18,6 +18,9 @@
     "community.member.notify": {
       "fields": ["appId", "memberId", "on"]
     },
+    "community.member.news": {
+      "fields": ["appId", "memberId", "on"]
+    },
     "community.setting.changed": {
       "fields": ["approvalId", "outcome", "error?"]
     },

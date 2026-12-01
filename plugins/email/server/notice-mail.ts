@@ -99,6 +99,20 @@ export class NoticeMail {
     };
   }
 
+  /**
+   * 앱 소식 메일의 내용 (2026-12-01): 함수 · 일꾼이 쓰고 사람이 정한 마크다운 본문 + 보낸 까닭 · 보낸 곳 · 그만 받기 링크.
+   * 구독자의 링크는 구독 해지, 회원의 링크는 그 앱 소식 받기 끄기 (같은 열쇠 길, 서버가 줄의 종류로 나눈다)
+   */
+  static appParts(site: string, token: string, app: string, body: string): MailParts {
+    return {
+      markdown: body,
+      legal: [
+        { text: `${app}의 소식 받기를 신청해서 보내는 메일이에요. 보낸 곳: ${site}` },
+        { text: '그만 받기', url: `${site}/store?mail=unsubscribe&token=${token}` },
+      ],
+    };
+  }
+
   /** 템플릿 설정 화면의 미리 보기: 서식을 두루 쓴 소식 한 통 */
   static sample(site: string): MailParts {
     return NoticeMail.newsParts(
@@ -217,6 +231,17 @@ export class NoticeMail {
       this.template.named(app),
       parts,
       this.unsubscribe(token, 'notify-off'),
+    );
+  }
+
+  /** 앱 소식 메일 (2026-12-01): 머리 이름은 보내는 이름(없으면 앱 이름), 원클릭 해지 머리글 RFC 8058 */
+  app(address: string, token: string, sender: string, subject: string, body: string): MailMessage {
+    return this.message(
+      address,
+      `[${sender}] ${subject}`,
+      this.template.named(sender),
+      NoticeMail.appParts(this.site, token, sender, body),
+      this.unsubscribe(token),
     );
   }
 

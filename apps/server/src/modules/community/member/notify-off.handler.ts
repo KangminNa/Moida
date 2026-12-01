@@ -18,3 +18,19 @@ export class NotifyOffHandler extends BaseHandler {
     await this.members.notifyOff(new SystemActor(), appId, memberId);
   }
 }
+
+// 앱 소식 메일의 해지 링크로 끊었다 (plugin.email.app_news_off { appId, memberId }, 2026-12-01): 회원의 앱 소식 받기를 끈다
+@Injectable()
+export class AppNewsOffHandler extends BaseHandler {
+  static readonly TOPIC = 'plugin.email.app_news_off';
+
+  constructor(private readonly members: MemberService) {
+    super();
+  }
+
+  async handle(event: DomainEvent): Promise<void> {
+    const { appId, memberId } = event.data as { appId?: unknown; memberId?: unknown };
+    if (typeof appId !== 'string' || typeof memberId !== 'string') return;
+    await this.members.notifyOff(new SystemActor(), appId, memberId, true);
+  }
+}

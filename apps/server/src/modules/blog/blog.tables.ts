@@ -191,6 +191,7 @@ export interface PostRow {
   meta: unknown;
   main_wiki_id: string | null;
   app_id: string | null;
+  made_by_task: string | null;
 }
 export type PostNew = Partial<PostRow> & Pick<PostRow, 'id' | 'space_id' | 'slug'>;
 

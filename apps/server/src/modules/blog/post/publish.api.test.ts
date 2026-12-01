@@ -180,6 +180,13 @@ function results(approvalId: unknown): DomainEvent[] {
   );
 }
 
+/** 이 결재 뒤에 서버가 같은 작업에 다시 올린 결재 (2026-12-01) */
+async function reraised(taskId: unknown, approvalId: unknown) {
+  return db.sql<{ id: string; target_version: number; status: string; note: string | null }[]>`
+    SELECT id, target_version, status, note FROM task.approvals
+    WHERE task_id = ${String(taskId)} AND id <> ${String(approvalId)} ORDER BY created_at`;
+}
+
 /** 일꾼이 같은 승인을 또 받은 것처럼 받았던 이벤트를 outbox에 다시 남긴다 */
 async function deliverAgain(approvalId: unknown): Promise<void> {
   const granted = seen.events.find(
@@ -274,7 +281,7 @@ describe('결재한 공개', () => {
     });
   });
 
-  test('승인 뒤 글이 바뀌면 공개하지 않고 작업은 실패로 끝난다', async () => {
+  test('승인 뒤 글이 바뀌면 공개하지 않고 바뀐 버전으로 승인을 다시 올린다. 다시 승인하면 공개 (2026-12-01)', async () => {
     const { task, postId, title, approval } = await draftAndAsk();
     ok(await decide(approval, 'approve'));
     const before = await getPost(postId);
@@ -285,20 +292,35 @@ describe('결재한 공개', () => {
         body: '주인이 고친 본문',
       }),
     );
+    const edited = await getPost(postId);
 
     await drain();
     assert.equal((await getPost(postId)).status, 'draft');
-    const finished = await getTask(task.id);
-    assert.equal(finished.status, 'failed');
-    assert.match(String((finished.result as Json).error), /바뀐 글이라 공개하지 않았어요/);
-    assert.equal((finished.events as Json[]).at(-1)?.kind, 'error');
     const [result] = results(approval.id);
     assert.equal(result?.name, 'blog.post.publish_failed');
     assert.equal(result?.data.outcome, 'failed');
     assert.match(String(result?.data.error), /바뀐 글이라/);
+    assert.equal(result?.data.currentVersion, edited.version);
+    // 실패로 끝내지 않고 같은 작업이 다시 승인을 기다린다
+    const waiting = await getTask(task.id);
+    assert.equal(waiting.status, 'waiting');
+    const again = await reraised(task.id, approval.id);
+    assert.equal(again.length, 1);
+    assert.equal(again[0]?.target_version, edited.version);
+    assert.equal(again[0]?.status, 'pending');
+    assert.match(String(again[0]?.note), /다시 올려요/);
+
+    // 같은 승인이 다시 와도 하나만 다시 올린다
+    await deliverAgain(approval.id);
+    assert.equal((await reraised(task.id, approval.id)).length, 1);
+
+    ok(await decide(ok(await api.get(`/api/approvals/${again[0]?.id}`, owner)), 'approve'));
+    await drain();
+    assert.equal((await getPost(postId)).status, 'published');
+    assert.equal((await getTask(task.id)).status, 'done');
   });
 
-  test('승인을 기다리는 사이에 바뀌어도 같다', async () => {
+  test('승인을 기다리는 사이에 바뀌어도 같다: 바뀐 버전으로 다시 올린다', async () => {
     const { task, postId, title, approval } = await draftAndAsk();
     const before = await getPost(postId);
     ok(
@@ -311,7 +333,39 @@ describe('결재한 공개', () => {
     ok(await decide(approval, 'approve'));
     await drain();
     assert.equal((await getPost(postId)).status, 'draft');
-    assert.equal((await getTask(task.id)).status, 'failed');
+    assert.equal((await getTask(task.id)).status, 'waiting');
+    assert.equal((await reraised(task.id, approval.id)).length, 1);
+  });
+
+  test('AI가 옛 버전으로 승인을 올려도 글의 지금 버전으로 올라간다 (2026-12-01)', async () => {
+    const { task, token } = await lease();
+    const first = await call(token, 'blog_save_draft', {
+      request_id: 'stale-1',
+      title: `옛 버전 ${randomUUID().slice(0, 8)}`,
+      body_md: '처음 본문',
+      menu_id: menuId,
+    });
+    const second = await call(token, 'blog_save_draft', {
+      request_id: 'stale-2',
+      post_id: first.post_id,
+      base_version: first.version,
+      title: '고친 제목',
+      body_md: '고친 본문',
+    });
+    assert.notEqual(second.version, first.version);
+    const asked = await call(token, 'request_approval', {
+      request_id: 'stale-approval',
+      action: 'blog.post.publish',
+      target_kind: 'post',
+      target_id: first.post_id,
+      target_version: first.version,
+    });
+    const approval = ok(await api.get(`/api/approvals/${asked.approval_id}`, owner));
+    assert.equal((approval.target as Json).version, second.version);
+    ok(await decide(approval, 'approve'));
+    await drain();
+    assert.equal((await getPost(first.post_id)).status, 'published');
+    assert.equal((await getTask(task.id)).status, 'done');
   });
 
   test('주인이 먼저 공개했으면 바뀐 글로 본다. 글은 공개 그대로', async () => {

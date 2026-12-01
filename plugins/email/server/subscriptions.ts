@@ -72,7 +72,11 @@ export class Subscribe extends Command<SubscribeInput> {
     const token = newToken();
     const now = Date.now();
     for (const [appId, appName] of names) {
-      const found = await work.row(subscribers, { app_id: appId, address: input.address });
+      const found = await work.row(subscribers, {
+        app_id: appId,
+        address: input.address,
+        member_id: null,
+      });
       if (!found) {
         await work.insertRows(subscribers, {
           app_id: appId,
@@ -145,6 +149,14 @@ export class Unsubscribe extends Command<TokenInput> {
       await work.deleteRows(deliveries, { subscriber_id: r.id, status: 'queued' });
       // 가입자의 소식 메일이면 코어가 계정의 수신 동의도 지운다 (내 정보와 어긋나지 않게, 2026-11-27)
       if (r.account_id && r.space_id) work.record(unsubscribed(r.space_id, r.account_id));
+      // 회원의 앱 소식이면 코어가 그 앱 소식 받기를 끈다 (2026-12-01)
+      if (r.member_id && r.app_id && r.space_id)
+        work.record(
+          new DomainEvent('plugin.email.app_news_off', 1, r.space_id, {
+            appId: r.app_id,
+            memberId: r.member_id,
+          }),
+        );
     }
     await work.deleteRows(subscribers, { token: input.token });
     return new UnsubscribedView(rows.map((r) => r.app_name ?? '소식 메일'));

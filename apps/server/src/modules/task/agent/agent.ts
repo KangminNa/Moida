@@ -400,6 +400,7 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
     // (어느 설정인지는 SettingQuery.reader가 막았다)
     if (task !== null && action === SettingKinds.ACTION && TaskKinds.proposes(task)) return;
     if (this.row.lead && AgentLead.PARTNER_ACTIONS.includes(action)) return;
+    if (AgentRoles.mayRequest(this.row.preset, action)) return;
     if (Agent.ANY_ACTIONS.includes(action)) return;
     if (!this.row.approval_actions.includes(action))
       throw new Forbidden(action, `이 에이전트에게 맡기지 않은 동작이에요: ${action}`);

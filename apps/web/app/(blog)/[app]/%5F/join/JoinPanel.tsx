@@ -45,6 +45,8 @@ export function JoinPanel({
   /** 소식 메일 받기 (선택, 2026-11-27): 체크하지 않아도 가입한다 */
   const [news, setNews] = useState(false);
   const [notify, setNotify] = useState(false);
+  /** 이 앱의 소식 메일 받기 (선택, 2026-12-01) */
+  const [appNews, setAppNews] = useState(false);
   const [agreed, setAgreed] = useState(false);
   const action = useAction();
   const sending = useAction();
@@ -71,6 +73,7 @@ export function JoinPanel({
             ageConfirmed: adult,
             newsMail: news,
             notifyMail: notify,
+            appNewsMail: appNews,
             ...agreedVersions(terms, true),
           }),
     );
@@ -195,6 +198,16 @@ export function JoinPanel({
           (선택) 이 앱의 알림 메일 받기
           <small className="member-hint">
             이 앱이 나에게 보내는 알림이에요 (하루 5개까지, 광고 없음). 내 정보에서 언제든 끌 수
+            있어요
+          </small>
+        </span>
+      </label>
+      <label className="member-check">
+        <input type="checkbox" checked={appNews} onChange={(e) => setAppNews(e.target.checked)} />
+        <span>
+          (선택) 이 앱의 소식 메일 받기
+          <small className="member-hint">
+            새 글 요약 같은 이 앱의 소식이에요 (관리자가 확인한 메일만). 내 정보에서 언제든 끌 수
             있어요
           </small>
         </span>
