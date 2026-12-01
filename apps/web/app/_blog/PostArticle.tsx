@@ -18,7 +18,7 @@ export function PostArticle({
     <main className="blog-main">
       <article className="post">
         {post.status === 'draft' && (
-          <p className="post-note">초안 미리 보기 · 방문자에게 안 보임</p>
+          <p className="post-note">비공개 글 미리 보기 · 방문자에게 안 보임</p>
         )}
         {hidden && post.status !== 'draft' && (
           <p className="post-note">비공개 앱 · 앱 밖의 글 미리 보기 · 방문자에게 안 보임</p>

@@ -35,6 +35,7 @@ import type {
   PublicPageListView,
 } from '../../../server/src/modules/blog/page/page.view';
 import type {
+  BulkPostsView,
   PostCountsView,
   PostPageView,
   PostSummaryView,
@@ -52,7 +53,7 @@ import type {
 export type PostSummary = ReturnType<PublicPostSummaryView['toJSON']>;
 /** 관리 화면 글 목록의 한 줄 */
 export type AdminPostSummary = ReturnType<PostSummaryView['toJSON']>;
-/** 글의 공개 범위: 초안(나만) · 공개(목록에 보임) · 링크 공개(주소로만) */
+/** 글의 공개 범위: 비공개(나만) · 공개(목록에 보임) · 링크 공개(주소로만) */
 export type PostStatus = AdminPostSummary['status'];
 /** 관리 화면 탭의 글 수 */
 export type PostCounts = ReturnType<PostCountsView['toJSON']>;
@@ -62,8 +63,10 @@ export type PostList = ReturnType<PublicPostPageView['toJSON']>;
 export type AdminPostList = ReturnType<PostPageView['toJSON']>;
 /** 주인이 불러오는 글 (편집기 · 승인): 공개 범위 · 버전 · wiki 연결까지 */
 export type EditablePost = ReturnType<PostView['toJSON']>;
-/** 글 페이지. 주인이 열면 공개 범위까지 온다 (초안 미리 보기) */
+/** 글 페이지. 주인이 열면 공개 범위까지 온다 (비공개 글 미리 보기) */
 export type PostPage = ReturnType<PublicPostView['toJSON']> & Partial<Pick<EditablePost, 'status'>>;
+/** 앱 관리 › 글의 한꺼번에 결과 (2026-12-01): 된 글 · 막힌 글과 까닭 */
+export type BulkPostsResult = ReturnType<BulkPostsView['toJSON']>;
 /** 쓰기 결과 (편집기). revised: 이번 저장으로 새 판이 생겼나 */
 export type SavedPost = ReturnType<SavedPostView['toJSON']>;
 /** 올린 사진. url을 글 본문에 넣는다 */

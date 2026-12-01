@@ -4,6 +4,7 @@ import {
   AgentActor,
   Conflict,
   Database,
+  DomainError,
   EntityService,
   Idempotency,
   Lookups,
@@ -16,6 +17,7 @@ import { AppRepository } from '../app/app.repository';
 import { MenuRepository } from '../menu/menu.repository';
 import { Post } from './post';
 import type {
+  BulkPostsInput,
   CreatePostInput,
   PostMenuInput,
   PostStatusInput,
@@ -24,6 +26,7 @@ import type {
   SavePostInput,
 } from './post.input';
 import { PostRepository } from './post.repository';
+import { BulkPostsView } from './post.view';
 import { PostContent } from './post-content';
 import { PostPublish } from './post-publish.policy';
 import { SlugPolicy } from './slug.policy';
@@ -269,6 +272,36 @@ export class PostService extends EntityService<Post> {
       }
       return live.length;
     });
+  }
+
+  /**
+   * 앱 관리 › 글의 한꺼번에 (2026-12-01, 관리자만): 고른 글을 공개하거나 휴지통으로. 관리자가 누른 것이 곧 승인이다.
+   * 공개는 글마다 따로 해서 하나가 막혀도(앱 밖 · 이미 공개 · 없는 글) 나머지는 된다. 막힌 글은 까닭과 함께 돌려준다
+   */
+  async bulk(actor: Actor, req: BulkPostsInput): Promise<BulkPostsView> {
+    actor.assertOwner();
+    if (req.action === 'trash') {
+      await this.trashMany(actor, req.ids);
+      return new BulkPostsView(req.ids, []);
+    }
+    const spaceId = Post.spaceOf(actor);
+    const done: string[] = [];
+    const failed: { id: string; error: string }[] = [];
+    for (const id of req.ids) {
+      try {
+        await this.transaction(async (tx) => {
+          const posts = new PostRepository(tx);
+          const post = await posts.lock(spaceId, id);
+          post.changeStatus(Post.PUBLISHED, actor, new Date());
+          await posts.save(post);
+        });
+        done.push(id);
+      } catch (e) {
+        if (!(e instanceof DomainError)) throw e;
+        failed.push({ id, error: e.message });
+      }
+    }
+    return new BulkPostsView(done, failed);
   }
 
   recover(actor: Actor, req: PostVersionInput): Promise<Post> {

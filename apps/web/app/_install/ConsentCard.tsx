@@ -15,7 +15,7 @@ import { MoidaMark } from '../_ui/MoidaMark';
 /** 권한 묶음의 화면 이름과 한 줄 (서버 Device.PRESETS의 이름) */
 const PRESET_LABELS: Readonly<Record<string, readonly [string, string]>> = {
   record: ['기록만', '세션 저장 · 공개 자료 읽기'],
-  work: ['업무용', '대표에게 맡기기 · 결과 · 결과물 · 승인 대기 보기 · 비공개 읽기 · 초안 쓰기'],
+  work: ['업무용', '대표에게 맡기기 · 결과 · 결과물 · 승인 대기 보기 · 비공개 읽기 · 비공개 글 쓰기'],
   all: ['전부', '업무용 + 세션 정리'],
 };
 

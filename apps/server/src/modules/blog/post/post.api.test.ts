@@ -193,3 +193,47 @@ describe('휴지통', () => {
     assert.ok(slugsOf(await api.get('/api/posts')).includes(post.slug));
   });
 });
+
+describe('앱 관리 › 글의 한꺼번에 (2026-12-01)', () => {
+  test('관리자: 고른 비공개 글을 공개하고, 앱 밖 글은 까닭과 함께 돌려준다. 휴지통은 되살릴 수 있다', async () => {
+    const a = await create('한꺼번에 공개 1');
+    const b = await create('한꺼번에 공개 2');
+    const outside = await create('앱 밖 글', { appId: null });
+    const res = await api.request('POST', '/api/posts/bulk', owner, {
+      ids: [a.id, b.id, outside.id],
+      action: 'publish',
+    });
+    assert.equal(res.status, 200, res.text);
+    const body = res.json() as { done: string[]; failed: { id: string; error: string }[] };
+    assert.deepEqual([...body.done].sort(), [a.id, b.id].sort());
+    assert.deepEqual(
+      body.failed.map((f) => f.id),
+      [outside.id],
+    );
+    assert.ok(slugsOf(await api.get('/api/posts')).includes(a.slug));
+
+    const c = await create('한꺼번에 지울 글');
+    const trashed = await api.request('POST', '/api/posts/bulk', owner, {
+      ids: [c.id],
+      action: 'trash',
+    });
+    assert.equal(trashed.status, 200, trashed.text);
+    assert.ok(slugsOf(await api.get('/api/posts?status=trash', owner)).includes(c.slug));
+  });
+
+  test('방문자 · write 기기는 403, 모양이 틀리면 400', async () => {
+    const p = await create('막히는 한꺼번에');
+    const body = { ids: [p.id], action: 'publish' };
+    assert.equal(
+      (await api.request('POST', '/api/posts/bulk', TestUser.visitor, body)).status,
+      403,
+    );
+    const device = await api.writeDevice(owner, `bulk-writer-${randomUUID().slice(0, 6)}`);
+    const byDevice = await api.request('POST', '/api/posts/bulk', TestUser.visitor, body, {
+      authorization: `Bearer ${device}`,
+    });
+    assert.equal(byDevice.status, 403);
+    const wrong = await api.request('POST', '/api/posts/bulk', owner, { ids: [], action: 'nope' });
+    assert.equal(wrong.status, 400);
+  });
+});

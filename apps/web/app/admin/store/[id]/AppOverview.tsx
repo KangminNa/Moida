@@ -37,7 +37,7 @@ export function AppOverview({ app }: { app: AdminApp }) {
     ? []
     : [
         ['공개 글', c?.published],
-        ['초안', c?.drafts],
+        ['비공개 글', c?.drafts],
         ['메뉴', c?.menus],
         ['페이지', c?.pages],
       ];

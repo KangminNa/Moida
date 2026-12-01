@@ -243,6 +243,18 @@ export class ToolPostRowView {
   }
 }
 
+/** 한꺼번에의 결과 (2026-12-01): 된 글과, 하지 못한 글마다 까닭 */
+export class BulkPostsView {
+  constructor(
+    private readonly done: readonly string[],
+    private readonly failed: readonly { id: string; error: string }[],
+  ) {}
+
+  toJSON() {
+    return { done: this.done, failed: this.failed };
+  }
+}
+
 /** blog_posts의 답 */
 export class ToolPostListView {
   constructor(private readonly posts: readonly ToolPostRowView[]) {}
