@@ -60,7 +60,8 @@
           "app-rows",
           "news-address",
           "member-address",
-          "member-news-address"
+          "member-news-address",
+          "member-name"
         ],
         "asks": ["app", "community-app", "member-app"]
       }

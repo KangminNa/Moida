@@ -4,7 +4,7 @@
 import { TableColumns } from '../../../apps/server/src/plugin-api';
 
 const { boolean, customType, integer, pgSchema, smallint, text, timestamp, uuid } = TableColumns;
-import type { DeliveryStatus, NotifyNoteStatus, SendKind, SendSource, SendStatus, SubscriberStatus, UsageKind } from './tables';
+import type { DeliveryStatus, NotifyNoteStatus, SendKind, SendSource, SendStatus, SubscriberAsked, SubscriberStatus, UsageKind } from './tables';
 
 const dateColumn = customType<{ data: string }>({ dataType: () => 'date' });
 const emailSchema = pgSchema('email');
@@ -115,6 +115,10 @@ export const subscribers = emailSchema.table('subscribers', {
   member_id: uuid('member_id'),
   list_id: uuid('list_id'),
   person_name: text('person_name'),
+  gets_posts: boolean('gets_posts').notNull(),
+  gets_news: boolean('gets_news').notNull(),
+  asked: text('asked').array().$type<SubscriberAsked[]>().notNull(),
+  ask_sent_at: timestamp('ask_sent_at', { withTimezone: true }),
 });
 
 /** email.usage */

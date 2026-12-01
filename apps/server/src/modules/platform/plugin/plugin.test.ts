@@ -231,8 +231,14 @@ describe('PluginManifest', () => {
       settings: [{ key: 'from', label: '보내는 이름', type: 'text', options: [], help: '' }],
       limits: { perHour: 10 },
       usage: null,
+      tab: null,
     });
     assert.equal(read('test-app-b', undefined).app, null);
+    // 앱 관리의 탭 (0.23): web/ 안에 있는 .tsx만
+    assert.throws(
+      () => read('test-app-d', { tab: { name: '구독자', page: 'web/None.tsx' } }),
+      (e: Error) => e.message.includes('app.tab.page'),
+    );
     // 사용량 경로는 목록 파일 api에 적은 GET이어야 한다 (email의 GET /apps/:app/usage)
     assert.throws(
       () => read('test-app-c', { limits: { perHour: -1 }, usage: 'GET /none' }),

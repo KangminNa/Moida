@@ -82,7 +82,7 @@ export type NotifyNoteNew = Partial<NotifyNoteRow> & Pick<NotifyNoteRow, 'id' | 
 export const SEND_STATUS = ['draft', 'ready', 'waiting', 'sending', 'done', 'cancelled'] as const;
 export type SendStatus = (typeof SEND_STATUS)[number];
 /** email.sends.kind (값 목록 CHECK) */
-export const SEND_KIND = ['post', 'news', 'app', 'list'] as const;
+export const SEND_KIND = ['post', 'news', 'app', 'list', 'direct'] as const;
 export type SendKind = (typeof SEND_KIND)[number];
 /** email.sends.source (값 목록 CHECK) */
 export const SEND_SOURCE = ['function', 'agent'] as const;
@@ -117,6 +117,9 @@ export type SendNew = Partial<SendRow> & Pick<SendRow, 'id' | 'space_id' | 'titl
 /** email.subscribers.status (값 목록 CHECK) */
 export const SUBSCRIBER_STATUS = ['pending', 'active'] as const;
 export type SubscriberStatus = (typeof SUBSCRIBER_STATUS)[number];
+/** email.subscribers.asked (값 목록 CHECK) */
+export const SUBSCRIBER_ASKED = ['posts', 'news'] as const;
+export type SubscriberAsked = (typeof SUBSCRIBER_ASKED)[number];
 /** email.subscribers */
 export interface SubscriberRow {
   id: string;
@@ -133,11 +136,15 @@ export interface SubscriberRow {
   member_id: string | null;
   list_id: string | null;
   person_name: string | null;
+  gets_posts: boolean;
+  gets_news: boolean;
+  asked: readonly SubscriberAsked[];
+  ask_sent_at: Date | null;
 }
 export type SubscriberNew = Partial<SubscriberRow> & Pick<SubscriberRow, 'id' | 'address' | 'status' | 'token'>;
 
 /** email.usage.kind (값 목록 CHECK) */
-export const USAGE_KIND = ['code', 'notice', 'answer', 'test', 'confirm', 'post', 'news', 'notify', 'app', 'list'] as const;
+export const USAGE_KIND = ['code', 'notice', 'answer', 'test', 'confirm', 'post', 'news', 'notify', 'app', 'list', 'direct'] as const;
 export type UsageKind = (typeof USAGE_KIND)[number];
 /** email.usage */
 export interface UsageRow {

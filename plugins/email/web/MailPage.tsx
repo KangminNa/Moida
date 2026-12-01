@@ -15,7 +15,7 @@ type Props = {
 type Send = {
   id: string;
   /** news: 가입자 소식 메일 (대화의 결과 카드에서 승인하면 나간다, 2026-11-27) */
-  kind: 'post' | 'news' | 'app' | 'list';
+  kind: 'post' | 'news' | 'app' | 'list' | 'direct';
   appName: string | null;
   title: string;
   link: string | null;
@@ -203,7 +203,6 @@ export default function MailPage({ call, notify }: Props) {
   }
 
   if (!data) return <p className="note">불러오는 중</p>;
-  const active = data.subscribers.filter((s) => s.status === 'active').length;
   return (
     <div className="stack">
       {!data.ready && (
@@ -216,7 +215,7 @@ export default function MailPage({ call, notify }: Props) {
           스토어의 구독 칸이 꺼져 있어요. 설정 › 플러그인 › email의 "스토어에 구독 칸 보이기"를 켜요
         </p>
       )}
-      <p className="note">구독 중 {active}명</p>
+      <p className="note">앱의 구독자 · 회원은 앱 관리 › 구독자 탭에서 관리해요</p>
       <UsageBox usage={data.usage} />
       <TemplateBox preview={preview} />
       <AppMailBox call={call} notify={notify} />
@@ -231,7 +230,14 @@ export default function MailPage({ call, notify }: Props) {
               <li key={s.id} className="panel">
                 <b>
                   [{s.kind === 'news' ? '가입자 소식' : s.appName}
-                  {s.kind === 'app' ? ' 소식' : s.kind === 'list' ? ' 목록' : ''}] {s.title}
+                  {s.kind === 'app'
+                    ? ' 소식'
+                    : s.kind === 'list'
+                      ? ' 목록'
+                      : s.kind === 'direct'
+                        ? ' 직접'
+                        : ''}
+                  ] {s.title}
                 </b>
                 <small className="note">
                   {STATUS[s.status]} · {day(s.createdAt)} ·{' '}
@@ -283,19 +289,16 @@ export default function MailPage({ call, notify }: Props) {
           </ul>
         )}
       </section>
-      <section aria-label="구독자">
-        <b>구독자</b>
+      <section aria-label="가입자 소식 메일">
+        <b>가입자 소식 메일 동의</b>
         {data.subscribers.length === 0 ? (
-          <p className="note">아직 구독자 없음</p>
+          <p className="note">아직 동의한 가입자 없음</p>
         ) : (
           <ul className="list">
             {data.subscribers.map((p) => (
               <li key={p.id} className="panel">
                 <b>{p.address}</b>
-                <small className="note">
-                  {p.member ? '가입자 · 소식 메일 동의' : p.appName} ·{' '}
-                  {p.status === 'active' ? '구독 중' : '확인 메일 기다림'} · {day(p.createdAt)}
-                </small>
+                <small className="note">가입자 · 소식 메일 동의 · {day(p.createdAt)}</small>
                 <div>
                   <button
                     type="button"
@@ -306,7 +309,7 @@ export default function MailPage({ call, notify }: Props) {
                         `remove:${p.id}`,
                         `subscribers/${p.id}/remove`,
                         '지웠어요',
-                        `${p.address}의 ${p.appName} 구독을 지울까요? 주소도 바로 지워요`,
+                        `${p.address}의 가입자 소식 메일 동의를 지울까요? 주소도 바로 지워요`,
                       )
                     }
                   >

@@ -5,6 +5,7 @@ import {
   Database,
   Lookups,
   MemberActor,
+  OwnerActor,
   SecretBox,
   SystemActor,
 } from '../../platform';
@@ -120,6 +121,16 @@ export class MemberQuery extends BaseQuery {
    */
   notifyAddresses(actor: Actor, ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
     return this.mailAddresses(actor, ids, this.sql`m.notify_mail_at IS NOT NULL`);
+  }
+
+  /** 회원 id → 닉네임 (Lookups 'member-name', 관리자 · 서버 자신만, 2026-12-01 앱 구독자 탭). 나간 회원은 빼고 */
+  async nicknames(actor: Actor, ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    if (!(actor instanceof OwnerActor || actor instanceof SystemActor) || ids.length === 0)
+      return new Map();
+    const rows = await this.sql<{ id: string; nickname: string }[]>`
+      SELECT id, nickname FROM community.members
+      WHERE id = ANY(${ids}::uuid[]) AND left_at IS NULL`;
+    return new Map(rows.map((r) => [r.id, r.nickname]));
   }
 
   private async mailAddresses(

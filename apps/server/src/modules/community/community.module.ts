@@ -192,6 +192,8 @@ export class CommunityModule implements OnModuleInit {
     // 앱 소식 메일 (2026-12-01): 소식을 켠 회원의 주소는 서버 자신에게만, 해지 링크로 끊으면 받기를 끈다
     this.lookups.provide('member-news-address', (a, ids) => this.memberQuery.newsAddresses(a, ids));
     this.workers.on(AppNewsOffHandler.TOPIC, this.appNewsOff);
+    // 앱 구독자 탭 (2026-12-01): 회원 id → 닉네임, 관리자 · 서버 자신에게만 (메일 플러그인이 구독자 줄에 이름을 붙인다)
+    this.lookups.provide('member-name', (a, ids) => this.memberQuery.nicknames(a, ids));
     // 앱 함수 (docs/앱함수.md, 원칙 11): 보이는 버전의 함수에 맞추기 · 지운 앱 치우기 · 데이터 이벤트 · 스케줄 · 기록 보관 기간 · 비밀값 다시 잠그기
     this.workers.on(AppFunctionsShownHandler.TOPIC, this.functionsShown);
     this.workers.on(AppFunctionsRemovedHandler.TOPIC, this.functionsRemoved);

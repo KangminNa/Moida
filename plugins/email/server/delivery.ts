@@ -24,6 +24,22 @@ async function settle(work: Work): Promise<void> {
     WHERE s.status = 'sending'`;
 }
 
+/** 받는 것을 켜자고 한 사람들의 확인 메일 (사람마다 한 통, 보낸 때를 먼저 적는다) */
+async function askMails(work: Work, room: number): Promise<MailItemView[]> {
+  const asks = await work.sql<
+    { id: string; token: string; address: string; app_name: string; asked: string[] }[]
+  >`
+    UPDATE email.subscribers SET ask_sent_at = now()
+    WHERE id IN (SELECT id FROM email.subscribers
+                 WHERE asked <> '{}' AND ask_sent_at IS NULL AND status = 'active'
+                 ORDER BY created_at LIMIT ${room})
+    RETURNING id, token, address, app_name, asked`;
+  return asks.map(
+    (a) =>
+      new MailItemView('ask', a.address, a.token, [a.app_name], null, null, a.asked.join(','), ''),
+  );
+}
+
 /** 이번에 보낼 메일들 (서버 자신) */
 export class ClaimMail extends Command<Record<string, never>> {
   readonly name = 'claimMail';
@@ -82,7 +98,11 @@ export class ClaimMail extends Command<Record<string, never>> {
         ),
       );
     room -= byToken.size;
-    await note(work, 'confirm', byToken.size, 0);
+    // 관리자가 받는 것을 켜자고 한 사람에게 확인 메일 (2026-12-01 구독자 탭): 받는 것 바꾸기 화면으로. 그 사람이 골라야 켜진다
+    const asks = room > 0 ? await askMails(work, room) : [];
+    items.push(...asks);
+    room -= asks.length;
+    await note(work, 'confirm', byToken.size + asks.length, 0);
     if (room <= 0) return new MailBatchView(items);
     const posts = await work.sql<
       {
@@ -91,7 +111,7 @@ export class ClaimMail extends Command<Record<string, never>> {
         address: string | null;
         token: string | null;
         app_name: string | null;
-        kind: 'post' | 'news' | 'app' | 'list';
+        kind: 'post' | 'news' | 'app' | 'list' | 'direct';
         title: string;
         link: string | null;
         body: string | null;
@@ -109,7 +129,7 @@ export class ClaimMail extends Command<Record<string, never>> {
         FROM pick WHERE d.send_id = pick.send_id AND d.subscriber_id = pick.subscriber_id
         RETURNING d.send_id, d.subscriber_id)
       SELECT c.send_id, c.subscriber_id, p.address, p.token, s.kind, s.title, s.link, s.body,
-        CASE WHEN s.kind = 'app' THEN coalesce(m.sender_name, s.app_name) ELSE s.app_name END AS app_name
+        CASE WHEN s.kind IN ('app', 'direct') THEN coalesce(m.sender_name, s.app_name) ELSE s.app_name END AS app_name
       FROM claimed c JOIN email.sends s ON s.id = c.send_id
       LEFT JOIN email.subscribers p ON p.id = c.subscriber_id AND p.status = 'active'
       LEFT JOIN email.app_mail m ON m.app_id = s.app_id`;
@@ -138,6 +158,7 @@ export class ClaimMail extends Command<Record<string, never>> {
     await note(work, 'news', items.filter((i) => i.kind === 'news').length, 0);
     await note(work, 'app', items.filter((i) => i.kind === 'app').length, 0);
     await note(work, 'list', items.filter((i) => i.kind === 'list').length, 0);
+    await note(work, 'direct', items.filter((i) => i.kind === 'direct').length, 0);
     await settle(work);
     return new MailBatchView(items);
   }

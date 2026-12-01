@@ -14,6 +14,7 @@ import { ChatSaidHandler } from './chat-said.handler';
 import { CodeMailer } from './code-mailer';
 import { DeliverJob } from './deliver.job';
 import { ClaimMail, ReportMail } from './delivery';
+import { DirectCount, DirectSend } from './direct';
 import {
   DraftListMail,
   ListCreate,
@@ -30,6 +31,9 @@ import { NoticeMail } from './notice-mail';
 import { NoticeSentHandler } from './notice-sent.handler';
 import { Notify, NotifyOff, NotifySwitch, SyncMemberNotify } from './notify';
 import { ClaimNotify, ReportNotify } from './notify-delivery';
+import { PeopleRead, PersonMails } from './people';
+import { PersonDrop, PersonSet } from './people-admin';
+import { PrefsRead, PrefsSave } from './prefs';
 import { CancelSend, Overview, PostPublished, RemoveSubscriber, StartSend } from './sends';
 import { SmtpGateway } from './smtp.gateway';
 import { Confirm, Subscribe, Unsubscribe } from './subscriptions';
@@ -127,6 +131,15 @@ export default class EmailPlugin extends BasePlugin {
     moida.addOperation(new PersonRemove());
     moida.addOperation(new ListsTool());
     moida.addOperation(new DraftListMail());
+    // 앱 관리 › 구독자 탭 (2026-12-01, people.ts): 받는 사람 목록 · 받는 것 끄기(켜기는 그 사람의 확인) · 삭제 · 직접 보내기
+    moida.addOperation(new PeopleRead());
+    moida.addOperation(new PersonMails());
+    moida.addOperation(new PersonSet());
+    moida.addOperation(new PersonDrop());
+    moida.addOperation(new DirectCount());
+    moida.addOperation(new DirectSend(mail?.site ?? null));
+    moida.addOperation(new PrefsRead());
+    moida.addOperation(new PrefsSave());
     moida.addAction('test', new TestAction(smtp, mail, gate, NoticeMail.isForeign(site, origins)));
     // 코어의 확인 메일 (가입 · 비밀번호 다시 정하기의 인증코드): 보낼 수 있을 때만 길을 연다
     if (smtp && mail) moida.provideMail(new CodeMailer(smtp, mail.from, gate, template));

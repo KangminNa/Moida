@@ -8,7 +8,10 @@ import { useApps } from '../../../_blog/live';
 import type { AdminApp } from '../../../_blog/types';
 import { api } from '../../../_lib/client-api';
 import { useAction } from '../../../_lib/use-action';
+import { appTabKey, useAppTabs } from '../../../_plugins/app-tabs';
+import { callFor } from '../../../_plugins/packages';
 import { NewTabLink } from '../../../_ui/NewTabLink';
+import { useNotify } from '../../../_ui/notify';
 import { STORE_HREF } from '../../menu';
 import { AppCodeTab } from './AppCodeTab';
 import { AppCommunityTab } from './AppCommunityTab';
@@ -34,9 +37,13 @@ export type AppTab =
   | 'data'
   | 'modules'
   | 'functions'
-  | 'settings';
+  | 'settings'
+  /** 플러그인이 더한 탭 (목록 파일 app.tab, 2026-12-01: email의 구독자) */
+  | `p-${string}`;
 
-const TAB_NAMES: Record<AppTab, string> = {
+type CoreTab = Exclude<AppTab, `p-${string}`>;
+
+const TAB_NAMES: Record<CoreTab, string> = {
   overview: '개요',
   community: '커뮤니티',
   members: '회원',
@@ -54,7 +61,7 @@ const TAB_NAMES: Record<AppTab, string> = {
  * 앱의 탭: 앱 종류로 나누지 않는다 (2026-11-28, 앱은 모두 정적 앱이고 공통인 것은 데이터뿐).
  * 회원 글 · 댓글을 받는 앱(커뮤니티, 스토어 3-2)만 블로그 글 · 메뉴 대신 커뮤니티 탭
  */
-const TABS: readonly AppTab[] = [
+const TABS: readonly CoreTab[] = [
   'overview',
   'members',
   'menus',
@@ -66,7 +73,7 @@ const TABS: readonly AppTab[] = [
   'functions',
   'settings',
 ];
-const COMMUNITY_TABS: readonly AppTab[] = [
+const COMMUNITY_TABS: readonly CoreTab[] = [
   'overview',
   'community',
   'code',
@@ -78,7 +85,7 @@ const COMMUNITY_TABS: readonly AppTab[] = [
 ];
 
 /** 이 앱에 보일 탭: 회원 탭은 회원을 받는 앱에만 (커뮤니티의 회원은 커뮤니티 탭 안에 있다, 스토어 12.3) */
-function tabsOf(app: AdminApp): readonly AppTab[] {
+function tabsOf(app: AdminApp): readonly CoreTab[] {
   if (app.community) return COMMUNITY_TABS;
   return TABS.filter((t) => t !== 'members' || app.members);
 }
@@ -91,6 +98,8 @@ const CONFLICT = '이미 바뀐 앱이에요. 최신 내용을 다시 읽었어�
 export function AppPanel({ id, tab: asked }: { id: string; tab: AppTab }) {
   const apps = useApps();
   const visibility = useAction();
+  const pluginTabs = useAppTabs();
+  const notify = useNotify();
   const app = apps.data?.apps.find((a) => a.id === id) ?? null;
   const problem = visibility.problem ?? apps.error;
 
@@ -104,7 +113,8 @@ export function AppPanel({ id, tab: asked }: { id: string; tab: AppTab }) {
     );
 
   const tabs = tabsOf(app);
-  const tab = tabs.includes(asked) ? asked : 'overview';
+  const plugin = pluginTabs.find((t) => appTabKey(t) === asked) ?? null;
+  const tab: AppTab = plugin || tabs.includes(asked as CoreTab) ? asked : 'overview';
   const community = app.community;
   /** 커뮤니티는 연결을 확인한 도메인이 있어야 공개된다 (스토어 3-2, 서버 App.edit) */
   const needsDomain = community && app.visibility !== 'public' && !app.domainCheckedAt;
@@ -179,6 +189,16 @@ export function AppPanel({ id, tab: asked }: { id: string; tab: AppTab }) {
             {TAB_NAMES[t]}
           </Link>
         ))}
+        {pluginTabs.map((t) => (
+          <Link
+            key={t.plugin}
+            className="chip"
+            href={`${STORE_HREF}/${app.id}?tab=${appTabKey(t)}`}
+            aria-current={appTabKey(t) === tab ? 'true' : undefined}
+          >
+            {t.name}
+          </Link>
+        ))}
       </nav>
       {tab === 'overview' && <AppOverview app={app} />}
       {tab === 'community' && <AppCommunityTab app={app} />}
@@ -196,6 +216,14 @@ export function AppPanel({ id, tab: asked }: { id: string; tab: AppTab }) {
       {tab === 'modules' && <AppModulesTab app={app} />}
       {tab === 'functions' && <AppFunctionsTab app={app} />}
       {tab === 'settings' && <AppSettings app={app} onChanged={apps.reload} />}
+      {plugin && (
+        <plugin.Page
+          call={callFor(plugin.plugin)}
+          notify={notify}
+          appId={app.id}
+          appName={app.name}
+        />
+      )}
     </>
   );
 }

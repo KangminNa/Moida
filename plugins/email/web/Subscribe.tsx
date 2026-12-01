@@ -1,9 +1,11 @@
 'use client';
 
 import { type FormEvent, useState } from 'react';
+import { MailPrefs } from './MailPrefs';
 
 // 스토어 첫 화면 아래(store.after)의 "새 글을 메일로 받기" (2026-11-26, 플러그인 email).
 //   구독: 앱 고르기 · 주소 · 동의 → 확인 메일 (두 번 확인). 주소가 이미 있는지는 답이 같아 드러나지 않는다
+//   받는 것 바꾸기(?mail=prefs&token=…, 2026-12-01 구독자 탭): MailPrefs
 //   메일 링크로 왔을 때(?mail=confirm|unsubscribe|notify-off&token=…, notify-off는 회원 알림 메일 2026-11-29): 확인 · 해지 단추 (링크를 여는 것만으로는 바뀌지 않는다: 메일 보안 검사기가 링크를 미리 열어도 그대로)
 // 화면은 react와 이 폴더만 가져온다. 서버는 같은 출처의 /api/p/email/…
 
@@ -42,6 +44,7 @@ export default function Subscribe({ settings, context }: Props) {
   return (
     <>
       {link && context.token && <MailLink action={link} token={context.token} />}
+      {context.mail === 'prefs' && context.token && <MailPrefs token={context.token} />}
       {settings.subscriptions === 'true' && apps.length > 0 && <SubscribeForm apps={apps} />}
     </>
   );

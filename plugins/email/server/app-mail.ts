@@ -4,7 +4,8 @@ import { appMail, sends } from './schema';
 import type { SendRow } from './tables';
 
 // 앱 소식 메일의 공용 규칙 (2026-12-01, docs/이메일.md "앱 소식 메일", 원칙 7 그대로: 보낼 때마다 사람이 정한다).
-//   받는 사람: 그 앱의 확인된 구독자(방문자 줄) + 그 앱 소식 받기를 켠 회원(member_id 줄). 같은 주소는 한 번만
+//   받는 사람: 그 앱의 확인된 구독자(방문자 줄) + 그 앱 소식 받기를 켠 회원(member_id 줄). 같은 주소는 한 번만.
+//     사람마다 받는 것(2026-12-01 구독자 탭): 앱 소식은 gets_news, 새 글 소식은 gets_posts가 켜진 줄만
 //   설정(app_mail): 줄이 없으면 기본값 (하루 1통, 보내지 않는 시간대 없음, 보내는 이름은 앱 이름, 새 글 소식 따로 보내기 켬)
 //   보내기 시작(startApp): 연결한 글이 모두 공개됐으면 받는 사람마다 한 줄을 대기열에, 아니면 기다림(waiting).
 //     보내지 않는 시간대 안이면 send_after를 그 시간대가 끝나는 때로 (일꾼이 그때부터 잡는다)
@@ -34,7 +35,7 @@ export async function audienceOf(work: Work, appId: string): Promise<Audience> {
     SELECT count(*) FILTER (WHERE member_id IS NULL)::int AS subscribers,
            count(*) FILTER (WHERE member_id IS NOT NULL)::int AS members,
            count(DISTINCT address)::int AS total
-    FROM email.subscribers WHERE app_id = ${appId} AND status = 'active'`;
+    FROM email.subscribers WHERE app_id = ${appId} AND status = 'active' AND gets_news`;
   return row ?? { subscribers: 0, members: 0, total: 0 };
 }
 
@@ -98,13 +99,26 @@ async function queueList(work: Work, sendId: string, listId: string): Promise<nu
   return queued[0]?.n ?? 0;
 }
 
-/** 그 앱의 받는 사람마다(주소마다 하나, 방문자 구독 줄을 먼저) 한 줄을 대기열에. 올린 수 (새 글 소식도 같은 길) */
-export async function queueApp(work: Work, sendId: string, appId: string): Promise<number> {
+/** 받는 것: 새 글 소식(posts) · 앱 소식(news). 사람마다 켜고 끈다 (구독자 탭 · 받는 것 바꾸기 화면) */
+export type Gets = 'posts' | 'news';
+
+/**
+ * 그 앱의 받는 사람마다(주소마다 하나, 방문자 구독 줄을 먼저) 한 줄을 대기열에. 올린 수 (새 글 소식도 같은 길).
+ * 그 받는 것을 끈 사람은 빼고 (2026-12-01 구독자 탭)
+ */
+export async function queueApp(
+  work: Work,
+  sendId: string,
+  appId: string,
+  gets: Gets,
+): Promise<number> {
+  const posts = gets === 'posts';
   const queued = await work.sql<{ n: number }[]>`
     WITH added AS (
       INSERT INTO email.deliveries (send_id, subscriber_id, status)
       SELECT DISTINCT ON (p.address) ${sendId}::uuid, p.id, 'queued' FROM email.subscribers p
       WHERE p.app_id = ${appId} AND p.status = 'active'
+        AND CASE WHEN ${posts}::boolean THEN p.gets_posts ELSE p.gets_news END
       ORDER BY p.address, p.member_id NULLS FIRST
       ON CONFLICT DO NOTHING
       RETURNING 1)
@@ -128,7 +142,7 @@ export async function startApp(work: Work, send: Readonly<SendRow>): Promise<Sen
   const after = list ? null : await sendAfter(work, await appSettings(work, send.app_id ?? ''));
   const total = list
     ? await queueList(work, send.id, send.list_id ?? '')
-    : await queueApp(work, send.id, send.app_id ?? '');
+    : await queueApp(work, send.id, send.app_id ?? '', 'news');
   const status = total > 0 ? 'sending' : 'done';
   await work.updateRows(
     sends,

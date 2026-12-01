@@ -30,6 +30,11 @@ export interface PluginApp {
   readonly settings: readonly PluginAppSetting[];
   readonly limits: Readonly<Record<string, number>>;
   readonly usage: string | null;
+  /**
+   * 앱 관리에 더하는 탭 하나 (플러그인 API 0.23, 2026-12-01: email의 구독자 탭). page는 web/ 안의 화면이고,
+   * 웹이 빌드할 때 넣어(scripts/sync-plugins.mjs) 켜진 플러그인의 것만 보인다. 화면은 { call, notify, appId, appName }을 받는다
+   */
+  readonly tab: { readonly name: string; readonly page: string } | null;
 }
 
 // 목록 파일의 client · app 읽기 (plugin-manifest.ts에서 나눔: 앱 쪽의 칸이 늘어서)
@@ -63,6 +68,7 @@ export class PluginAppSide {
   static appOf(
     raw: unknown,
     api: ReadonlyMap<string, string>,
+    dir: string,
     problems: string[],
   ): PluginApp | null {
     if (raw === undefined) return null;
@@ -91,6 +97,22 @@ export class PluginAppSide {
     const usage = typeof a.usage === 'string' ? a.usage : null;
     if (a.usage !== undefined && (!usage?.startsWith('GET ') || !api.has(usage)))
       problems.push(`app.usage는 api에 적은 GET 경로예요: ${String(a.usage)}`);
-    return { settings, limits, usage };
+    return { settings, limits, usage, tab: PluginAppSide.tabOf(a.tab, dir, problems) };
+  }
+
+  /** 목록 파일 app.tab: 이름(1~10자)과 web/ 안의 화면 (.tsx) */
+  private static tabOf(
+    raw: unknown,
+    dir: string,
+    problems: string[],
+  ): { name: string; page: string } | null {
+    if (raw === undefined) return null;
+    const t = (raw ?? {}) as Record<string, unknown>;
+    const name = typeof t.name === 'string' ? t.name.trim() : '';
+    const page = typeof t.page === 'string' ? t.page : '';
+    if (name.length < 1 || name.length > 10) problems.push('app.tab.name은 1~10자예요');
+    if (!page.startsWith('web/') || !page.endsWith('.tsx') || !existsSync(join(dir, page)))
+      problems.push(`app.tab.page가 web/ 안의 .tsx가 아니에요: ${page}`);
+    return { name, page };
   }
 }
