@@ -108,6 +108,29 @@ export class PostRepository extends TableRepository<PostRow, Post> {
       FROM blog.posts p LEFT JOIN blog.post_revisions r ON r.id = p.head_revision_id`;
   }
 
+  /**
+   * 같은 대화의 일이 이미 만든 비공개 글 (2026-12-01, 대화마다 글 하나): 휴지통 밖 · 공개 전, 그 앱(appId)이나
+   * 그 메뉴의 앱(menuId)으로 좁힌다. 둘 다 없으면 앱을 가리지 않는다. 가장 최근에 고친 것 하나
+   */
+  async openInTasks(
+    spaceId: string,
+    taskIds: readonly string[],
+    place: { appId: string | null; menuId: string | null },
+  ): Promise<{ id: string; version: number } | null> {
+    const app =
+      place.appId !== null
+        ? this.sql`AND app_id = ${place.appId}`
+        : place.menuId !== null
+          ? this.sql`AND app_id = (SELECT app_id FROM blog.menus WHERE id = ${place.menuId})`
+          : this.sql``;
+    const [row] = await this.sql<{ id: string; version: number }[]>`
+      SELECT id, version FROM blog.posts
+      WHERE space_id = ${spaceId} AND made_by_task = ANY(${taskIds as string[]}::uuid[])
+        AND status = ${Post.DRAFT} AND deleted_at IS NULL ${app}
+      ORDER BY updated_at DESC LIMIT 1`;
+    return row ?? null;
+  }
+
   /** 휴지통이 아닌 것만 골라 잠근다 (보관함의 일괄 지우기, 2026-11-23) */
   lockLive(spaceId: string, ids: readonly string[]): Promise<Post[]> {
     return this.find(

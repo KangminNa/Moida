@@ -2,9 +2,11 @@ import { Injectable } from '@nestjs/common';
 import {
   Actor,
   AgentActor,
+  Conflict,
   Database,
   EntityService,
   Idempotency,
+  Lookups,
   RuleViolation,
   SensitivePolicy,
   type Sql,
@@ -39,6 +41,7 @@ export class PostService extends EntityService<Post> {
   constructor(
     db: Database,
     private readonly sensitive: SensitivePolicy,
+    private readonly lookups: Lookups,
   ) {
     super(db);
   }
@@ -170,6 +173,11 @@ export class PostService extends EntityService<Post> {
     const [body] = this.sensitive.scrub('body', req.body);
     const content = PostContent.write(title, body);
     const scope = actor instanceof AgentActor ? actor.taskId : (actor.id ?? spaceId);
+    // 대화마다 글 하나 (2026-12-01): 대화의 일이 새 글을 만들려 하면 그 대화의 일들을 task에 묻는다
+    const task = req.postId === null ? actor.runTask() : null;
+    const chatTasks = task
+      ? [...(await this.lookups.visible('chat-tasks', actor, [task])).keys()]
+      : [];
     return this.transaction(async (tx) => {
       const posts = new PostRepository(tx);
       const once = new Idempotency(tx, scope, req.requestId, PostService.DRAFT);
@@ -178,6 +186,7 @@ export class PostService extends EntityService<Post> {
       const now = new Date();
       let post: Post;
       if (req.postId === null) {
+        await this.assertOnePerChat(posts, spaceId, chatTasks, req);
         const wanted = SlugPolicy.fromTitle(content.title);
         const slug = SlugPolicy.pick(wanted, await posts.takenSlugs(spaceId, wanted, null), false);
         post = Post.open(actor, content, { ...req.changes, slug }, req.requestId, now);
@@ -194,6 +203,24 @@ export class PostService extends EntityService<Post> {
       await once.remember({ postId: post.id });
       return post;
     });
+  }
+
+  /** 같은 대화가 그 앱에 만든 비공개 글이 있으면 새 글을 만들지 않고 그 글을 고치게 한다 (409) */
+  private async assertOnePerChat(
+    posts: PostRepository,
+    spaceId: string,
+    chatTasks: readonly string[],
+    req: SaveDraftInput,
+  ): Promise<void> {
+    if (chatTasks.length === 0) return;
+    const open = await posts.openInTasks(spaceId, chatTasks, {
+      appId: req.appId ?? null,
+      menuId: req.menuId ?? null,
+    });
+    if (open)
+      throw new Conflict(
+        `이 대화의 비공개 글을 고쳐요: ${open.id} (v${open.version}). post_id와 base_version으로 고쳐 주세요`,
+      );
   }
 
   changeStatus(actor: Actor, req: PostStatusInput): Promise<Post> {
