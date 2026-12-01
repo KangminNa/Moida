@@ -116,6 +116,20 @@ describe('API 키 로그인', () => {
 describe('가격표', () => {
   test('방문자 · 기기는 못 보고, 관리자가 넣고 바꾸고 지운다', async () => {
     assert.equal((await api.get('/api/ai/prices')).status, 403);
+    const writer = await api.writeDevice(owner, 'price-writer');
+    const byDevice = await api.request(
+      'PUT',
+      '/api/ai/prices/claude',
+      TestUser.visitor,
+      { input: 1, output: 1, cacheRead: 0, cacheWrite: 0 },
+      { authorization: `Bearer ${writer}` },
+    );
+    assert.notEqual(byDevice.status, 200);
+    assert.equal(
+      (await db.sql`SELECT 1 FROM task.ai_prices`).length,
+      0,
+      'write 기기는 가격을 넣지 못한다',
+    );
     const put = (body: Json) => api.request('PUT', '/api/ai/prices/claude', owner, body);
     const saved = ok(
       await put({ model: 'claude-sonnet', input: 3, output: 15, cacheRead: 0.3, cacheWrite: 3.75 }),

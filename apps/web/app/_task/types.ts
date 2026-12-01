@@ -68,7 +68,11 @@ import type {
   TaskTrashedView,
   TaskView,
 } from '../../../server/src/modules/task/task/task.view';
-import type { UsageView } from '../../../server/src/modules/task/usage/usage.view';
+import type {
+  AiPriceListView,
+  ChatCostView,
+  UsageView,
+} from '../../../server/src/modules/task/usage/usage.view';
 import type { LinkPreviewView } from '../../../server/src/modules/task/web/link-preview.view';
 
 // 서버가 돌려주는 모양. import 없는 view 파일의 toJSON()이 원본이다 (API설계 2장).
@@ -127,6 +131,12 @@ export type ScheduleCalendar = ReturnType<ScheduleCalendarView['toJSON']>;
 export type Usage = ReturnType<UsageView['toJSON']>;
 export type UsageAgent = Usage['agents'][number];
 export type UsageWindow = Usage['plan'][number];
+/** 이번 달 비용 (2026-12-01): 합계 · 엔진과 방식별 · 에이전트별 */
+export type UsageCost = NonNullable<Usage['cost']>;
+/** 가격표 (설정 › AI, 2026-12-01): 토큰 100만 개의 USD */
+export type AiPrices = ReturnType<AiPriceListView['toJSON']>;
+/** 대화 하나의 비용 (GET /api/usage/chats/:id) */
+export type ChatCost = ReturnType<ChatCostView['toJSON']>;
 /** AI 도구마다의 로그인 상태 (AI 메뉴, 러너 메뉴) */
 export type AiTools = ReturnType<AiToolListView['toJSON']>;
 export type AiTool = AiTools['tools'][number];

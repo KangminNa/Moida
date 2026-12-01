@@ -115,15 +115,29 @@ export function costJson(total: Readonly<CostTotal>) {
   };
 }
 
-/** 비용 한 줄의 열쇠: 엔진 · 방식 또는 에이전트 */
-export class CostLineView {
+/** 엔진 · 로그인 방식 하나의 비용 */
+export class EngineCostView {
   constructor(
-    private readonly key: Readonly<Record<string, string | null>>,
+    private readonly tool: string,
+    private readonly method: string,
     private readonly total: Readonly<CostTotal>,
   ) {}
 
   toJSON() {
-    return { ...this.key, ...costJson(this.total) };
+    return { tool: this.tool, method: this.method, ...costJson(this.total) };
+  }
+}
+
+/** 에이전트 하나의 비용 (에이전트 없는 일은 agentId · name이 null) */
+export class AgentCostView {
+  constructor(
+    private readonly agentId: string | null,
+    private readonly name: string | null,
+    private readonly total: Readonly<CostTotal>,
+  ) {}
+
+  toJSON() {
+    return { agentId: this.agentId, name: this.name, ...costJson(this.total) };
   }
 }
 
@@ -132,8 +146,8 @@ export class CostView {
   constructor(
     private readonly since: Date,
     private readonly total: Readonly<CostTotal>,
-    private readonly byEngine: readonly CostLineView[],
-    private readonly byAgent: readonly CostLineView[],
+    private readonly byEngine: readonly EngineCostView[],
+    private readonly byAgent: readonly AgentCostView[],
     private readonly priced: number,
   ) {}
 

@@ -10,10 +10,11 @@ import { PlanUsageRepository } from './plan-usage.repository';
 import { RunCost } from './run-cost.policy';
 import { RunUsageRepository } from './run-usage.repository';
 import {
+  AgentCostView,
   AiPriceListView,
   ChatCostView,
-  CostLineView,
   CostView,
+  EngineCostView,
   PlanWindowView,
   UsageView,
 } from './usage.view';
@@ -84,25 +85,19 @@ export class UsageQuery extends BaseQuery {
       new RunUsageRepository(this.sql).byAgent(spaceId, since),
       new AiPriceRepository(this.sql).rowsOf(spaceId),
     ]);
-    const groups = <K extends string>(keyOf: (r: (typeof rows)[number]) => K) => {
-      const map = new Map<K, typeof rows>();
+    const groups = (keyOf: (r: (typeof rows)[number]) => string) => {
+      const map = new Map<string, typeof rows>();
       for (const r of rows) map.set(keyOf(r), [...(map.get(keyOf(r)) ?? []), r]);
-      return [...map.values()];
+      return [...map.values()].flatMap((g) =>
+        g[0] ? [[g[0], RunCost.total(g, prices)] as const] : [],
+      );
     };
-    const byEngine = groups((r) => `${r.tool}|${r.method}`).map((g) => {
-      const [first] = g;
-      return new CostLineView(
-        { tool: first?.tool ?? null, method: first?.method ?? null },
-        RunCost.total(g, prices),
-      );
-    });
-    const byAgent = groups((r) => r.agent_id ?? '').map((g) => {
-      const [first] = g;
-      return new CostLineView(
-        { agentId: first?.agent_id ?? null, name: first?.agent ?? null },
-        RunCost.total(g, prices),
-      );
-    });
+    const byEngine = groups((r) => `${r.tool}|${r.method}`).map(
+      ([first, total]) => new EngineCostView(first.tool, first.method, total),
+    );
+    const byAgent = groups((r) => r.agent_id ?? '').map(
+      ([first, total]) => new AgentCostView(first.agent_id, first.agent, total),
+    );
     return new CostView(since, RunCost.total(rows, prices), byEngine, byAgent, prices.length);
   }
 }
