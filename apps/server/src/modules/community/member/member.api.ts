@@ -65,7 +65,9 @@ export class MemberController {
     @Body() body: unknown,
     @Req() req: HttpRequest,
   ): Promise<MemberSelfView> {
-    return (await this.members.appNews(actor, MemberPlace.from(req), NotifyInput.from(body))).view();
+    return (
+      await this.members.appNews(actor, MemberPlace.from(req), NotifyInput.from(body))
+    ).view();
   }
 
   @Post('me/leave')

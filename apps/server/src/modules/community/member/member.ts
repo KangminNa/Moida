@@ -108,7 +108,9 @@ export class Member extends TableEntity<MemberRow, MemberNew> {
     if (on === was) return;
     this.put(column, on ? now : null);
     if (tell)
-      this.record(new DomainEvent(topic, 1, spaceId, { appId: this.row.app_id, memberId: this.id, on }));
+      this.record(
+        new DomainEvent(topic, 1, spaceId, { appId: this.row.app_id, memberId: this.id, on }),
+      );
   }
 
   /**

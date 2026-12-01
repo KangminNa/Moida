@@ -1,6 +1,6 @@
 import { RuleViolation, type Work } from '../../../apps/server/src/plugin-api';
-import { appMail, sends } from './schema';
 import type { AppMailSettings, Audience } from './app-views';
+import { appMail, sends } from './schema';
 import type { SendRow } from './tables';
 
 // 앱 소식 메일의 공용 규칙 (2026-12-01, docs/이메일.md "앱 소식 메일", 원칙 7 그대로: 보낼 때마다 사람이 정한다).
