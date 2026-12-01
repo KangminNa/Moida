@@ -310,17 +310,12 @@ export class ChatResultService extends BaseService {
     now: Date,
   ): Promise<void> {
     const drafts = await this.lookups.visible('task-drafts', actor, taskIds);
-    if (drafts.size === 0) return;
     const versions = await this.lookups.visible('post-version', actor, [...drafts.keys()]);
-    const live = new Map([...versions].map(([id, v]) => [id, Number(v)]));
-    const seen = await approvals.publishSeen(chat.spaceId, [...live.keys()]);
-    for (const { postId, version } of PostApproval.due(live, seen)) {
-      const title = (drafts.get(postId) ?? '').replace(/ \(버전 \d+\)$/, '');
-      const target = { postId, version, title };
+    const seen = await approvals.publishSeen(chat.spaceId, [...versions.keys()]);
+    for (const due of PostApproval.due(versions, seen))
       await approvals.save(
-        PostApproval.forChat(chat.spaceId, chat.id, chat.partnerId, target, now),
+        PostApproval.forChat(chat, { ...due, label: drafts.get(due.postId) }, now),
       );
-    }
   }
 
   async offerAppCode(actor: Actor, spaceId: string, req: AppCodeAddedInput): Promise<void> {

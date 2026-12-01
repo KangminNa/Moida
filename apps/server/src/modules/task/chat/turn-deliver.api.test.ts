@@ -225,7 +225,7 @@ describe('회차의 받을 것 (O-3 set_deliver)', () => {
     const [again] =
       await db.sql`SELECT instruction FROM task.tasks WHERE id = ${room.turns[1].taskId}`;
     assert.match(String(again?.instruction), new RegExp(`post_id ${draft.post_id}`));
-    assert.match(String(again?.instruction), /새 초안을 만들지 말고/);
+    assert.match(String(again?.instruction), /새 글을 만들지 말고/);
   });
 
   test('대화마다 글 하나: 같은 대화가 만든 비공개 글이 있으면 새 글은 409로 그 글을 알려 주고, post_id로는 고친다 (2026-12-01)', async () => {
@@ -261,9 +261,12 @@ describe('회차의 받을 것 (O-3 set_deliver)', () => {
       body_md: '고친 본문',
     });
     assert.equal(fixed.post_id, first.post_id);
-    const [count] = await db.sql`
-      SELECT count(*)::int AS n FROM blog.posts WHERE made_by_task = ${job.task.id}`;
-    assert.equal(count?.n, 1);
+    const mine = await tool(job.run_token, 'blog_posts', { menu_id: menuId, limit: 50 });
+    assert.equal(
+      mine.posts.filter((p: Json) => p.title === title).length,
+      1,
+      '이 대화의 글은 하나',
+    );
   });
 
   test('비공개 글에 공개 승인이 없으면 서버가 올려 결과 카드에 싣는다: 다시 맡기지 않고 두 번 올리지 않는다 (2026-12-01)', async () => {

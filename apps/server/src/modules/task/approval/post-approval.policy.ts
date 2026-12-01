@@ -10,17 +10,20 @@ type PublishSeen = { target_id: string; target_version: number | null; status: s
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 결재 만들기 한 곳
 export class PostApproval {
   static readonly ACTION = 'blog.post.publish';
+  /** Lookups task-drafts의 값 "제목 (버전 n)"에서 떼는 꼬리 */
+  private static readonly VERSION_TAIL = / \(버전 \d+\)$/;
 
   /**
-   * 결재를 올릴 글: 기다리는 결재가 없고, 지금 버전에 취소 말고 정한 결재(승인 · 반려 · 수정 요청)도 없는 글.
-   * 관리자가 그 버전을 반려했으면 다시 묻지 않는다 (AI가 고쳐 버전이 오르면 다시 묻는다)
+   * 결재를 올릴 글: 기다리는 결재가 없고, 지금 버전(Lookups post-version의 값)에 취소 말고 정한 결재
+   * (승인 · 반려 · 수정 요청)도 없는 글. 관리자가 그 버전을 반려했으면 다시 묻지 않는다 (AI가 고쳐 버전이 오르면 다시 묻는다)
    */
   static due(
-    versions: ReadonlyMap<string, number>,
+    versions: ReadonlyMap<string, string>,
     seen: readonly PublishSeen[],
   ): { postId: string; version: number }[] {
     const out: { postId: string; version: number }[] = [];
-    for (const [postId, version] of versions) {
+    for (const [postId, raw] of versions) {
+      const version = Number(raw);
       const mine = seen.filter((s) => s.target_id === postId);
       if (mine.some((s) => s.status === Approval.PENDING)) continue;
       if (mine.some((s) => s.status !== Approval.CANCELLED && s.target_version === version))
@@ -30,25 +33,24 @@ export class PostApproval {
     return out;
   }
 
-  /** 그 대화의 결과 카드에 실릴 글 공개 결재 (대상 post · 판 = 글의 버전) */
+  /** 그 대화의 결과 카드에 실릴 글 공개 결재 (대상 post · 판 = 글의 버전, 메모는 글 제목) */
   static forChat(
-    spaceId: string,
-    chatId: string,
-    agentId: string,
-    target: { postId: string; version: number; title: string },
+    chat: { id: string; spaceId: string; partnerId: string },
+    target: { postId: string; version: number; label: string | undefined },
     now: Date,
   ): Approval {
+    const title = (target.label ?? '').replace(PostApproval.VERSION_TAIL, '') || '제목 없음';
     return Approval.open(
       {
-        space_id: spaceId,
+        space_id: chat.spaceId,
         task_id: null,
-        agent_id: agentId,
+        agent_id: chat.partnerId,
         action: PostApproval.ACTION,
         target_kind: 'post',
         target_id: target.postId,
         target_version: target.version,
-        note: `${target.title} 공개`.slice(0, 4000),
-        chat_id: chatId,
+        note: `${title} 공개`.slice(0, 4000),
+        chat_id: chat.id,
       },
       now,
     );
