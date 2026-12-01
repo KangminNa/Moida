@@ -153,14 +153,6 @@ export interface PostRevisionRow {
 }
 export type PostRevisionNew = Partial<PostRevisionRow> & Pick<PostRevisionRow, 'id' | 'post_id' | 'seq' | 'body_md' | 'actor_type' | 'title'>;
 
-/** blog.post_wiki_refs */
-export interface PostWikiRefRow {
-  post_id: string;
-  wiki_id: string;
-  added_at: Date;
-}
-export type PostWikiRefNew = Partial<PostWikiRefRow> & Pick<PostWikiRefRow, 'post_id' | 'wiki_id'>;
-
 /** blog.posts.status (값 목록 CHECK) */
 export const POST_STATUS = ['draft', 'published', 'unlisted'] as const;
 export type PostStatus = (typeof POST_STATUS)[number];
@@ -189,7 +181,6 @@ export interface PostRow {
   deleted_at: Date | null;
   purge_after: Date | null;
   meta: unknown;
-  main_wiki_id: string | null;
   app_id: string | null;
   made_by_task: string | null;
 }

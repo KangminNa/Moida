@@ -163,7 +163,7 @@ export class AppDataService extends BaseService {
         return AppDataService.memberUpdate(tx, fn.appSpaceId, fn.appId, fn.id, req, now, false);
       const tables = new AppTableRepository(tx);
       const table = await AppDataService.openTable(tables, fn.appId, req.table);
-      const values = table.checked(req.values);
+      const values = table.edited(table.checked(req.values));
       await tables.asApp();
       if ((await tables.updateRow(table, req.id, values, now)) === 0)
         throw new NotFound('없는 줄이에요');
@@ -234,6 +234,8 @@ export class AppDataService extends BaseService {
     await tables.asMember(member.id);
     if ((await tables.updateRow(table, req.id, values, now)) === 0)
       throw new NotFound('없는 줄이에요');
+    // 공개하는 표: 고친 줄은 다시 임시
+    if (table.publishes) await tables.redraft(table, req.id, member.id, now);
     const row = (await tables.readRow(table, req.id)) ?? {
       id: req.id,
       owner: member.id,

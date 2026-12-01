@@ -135,3 +135,26 @@ describe('AppManifest 함수', () => {
     assert.equal(AppCodeBundle.isPrivate('index.html'), false);
   });
 });
+
+// 공개하는 표 (2026-12-01): publish는 true · false만, true면 status는 Moida가 붙이는 칸이다
+describe('AppManifest 공개하는 표', () => {
+  const of = (raw: object) => AppManifest.of(JSON.stringify(raw));
+  const table = { columns: { title: 'text' }, read: 'anyone', write: 'admin' };
+
+  test('publish를 읽어 선언에 싣는다. 없거나 false면 싣지 않는다', () => {
+    const published = of({ tables: { posts: { ...table, publish: true } } });
+    assert.equal(published.toJSON().tables.posts?.publish, true);
+    const plain = of({ tables: { posts: table } }).toJSON().tables.posts ?? {};
+    assert.equal('publish' in plain, false);
+    const status = of({ tables: { posts: { ...table, columns: { status: 'text' } } } });
+    assert.equal(status.tables.posts?.columns.status, 'text', '공개하지 않는 표는 status를 쓴다');
+  });
+
+  test('틀린 publish와 공개하는 표의 status 칸은 거절한다', () => {
+    assert.throws(() => of({ tables: { posts: { ...table, publish: 'yes' } } }), /publish/);
+    assert.throws(
+      () => of({ tables: { posts: { ...table, columns: { status: 'text' }, publish: true } } }),
+      /쓸 수 없는 칸 이름/,
+    );
+  });
+});

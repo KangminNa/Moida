@@ -2,18 +2,9 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, integer, jsonb, pgSchema, real, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { CategoryOrigin, ChangeActorType, ChangeDomain, ChangeOp, ChangeOpStatus, ChangeOpTargetKind, ChangeOpVerdict, ChangeSetActorType, ChangeSetKind, ChangeSetStatus, EdgeActorType, EdgeDeletedByType, EdgeOrigin, GraphViewAudience, PostMarkStatus, ProjectRuleDefaultVisibility, ReviewRuleAction, RunMemoWrittenBy, SessionRevisionActorType, SessionRevisionKind, SessionTranscriptActorType, SessionVisibility, TidySettingCadence, WikiOrigin, WikiRevisionActorType, WikiRevisionKind, WikiVisibility } from './vault.tables';
+import type { CategoryOrigin, ChangeActorType, ChangeDomain, ChangeOp, ChangeOpStatus, ChangeOpTargetKind, ChangeOpVerdict, ChangeSetActorType, ChangeSetKind, ChangeSetStatus, EdgeActorType, EdgeDeletedByType, EdgeOrigin, GraphViewAudience, ProjectRuleDefaultVisibility, ReviewRuleAction, RunMemoWrittenBy, SessionRevisionActorType, SessionRevisionKind, SessionTranscriptActorType, SessionVisibility, TidySettingCadence, WikiOrigin, WikiRevisionActorType, WikiRevisionKind, WikiVisibility } from './vault.tables';
 
 const vaultSchema = pgSchema('vault');
-
-/** vault.app_marks */
-export const appMarks = vaultSchema.table('app_marks', {
-  app_id: uuid('app_id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  public: boolean('public').notNull(),
-  app_version: integer('app_version').notNull(),
-  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
-});
 
 /** vault.categories */
 export const categories = vaultSchema.table('categories', {
@@ -144,20 +135,6 @@ export const nodes = vaultSchema.table('nodes', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   deleted_at: timestamp('deleted_at', { withTimezone: true }),
   purge_after: timestamp('purge_after', { withTimezone: true }),
-});
-
-/** vault.post_marks */
-export const postMarks = vaultSchema.table('post_marks', {
-  post_id: uuid('post_id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  title: text('title').notNull(),
-  slug: text('slug').notNull(),
-  status: text('status').$type<PostMarkStatus>().notNull(),
-  main_wiki_id: uuid('main_wiki_id'),
-  ref_wiki_ids: uuid('ref_wiki_ids').array().notNull(),
-  post_version: integer('post_version').notNull(),
-  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
-  app_id: uuid('app_id'),
 });
 
 /** vault.project_rules */

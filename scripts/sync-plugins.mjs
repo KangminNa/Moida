@@ -9,6 +9,7 @@
 //       apps/web/app/_plugins/slots.generated.ts   (자동 생성, git에 올리지 않음)
 //       apps/web/app/_plugins/packages.generated.ts (기능 패키지의 콘솔 메뉴와 화면, 자동 생성)
 //       apps/web/app/_plugins/clients.generated.ts  (앱 라이브러리에 붙는 브라우저 스크립트, 목록 파일 client.file, 자동 생성)
+//       apps/web/app/_plugins/appTabs.generated.ts  (앱 관리에 더하는 탭, 목록 파일 app.tab, 2026-12-01, 자동 생성)
 // 목록 파일의 자세한 검사는 서버가 시작할 때 한다. 여기서는 웹에 필요한 것만 본다.
 import {
   cpSync,
@@ -41,6 +42,7 @@ const slots = new Map();
 const packages = [];
 const pageImports = [];
 const clients = [];
+const appTabs = [];
 for (const name of names) {
   const dir = join(pluginsDir, name);
   const manifestFile = manifestOf(dir);
@@ -55,8 +57,20 @@ for (const name of names) {
     );
   const web = manifest.web ?? {};
   const menu = manifest.menu ?? null;
-  if (Object.keys(web).length === 0 && !menu) continue;
+  const tab = manifest.app?.tab ?? null;
+  if (Object.keys(web).length === 0 && !menu && !tab) continue;
   cpSync(join(dir, 'web'), join(installed, name), { recursive: true });
+  if (tab) {
+    const id = `Tab${appTabs.length}`;
+    pageImports.push(
+      `import ${id} from './installed/${name}/${String(tab.page)
+        .replace(/^web\//, '')
+        .replace(/\.tsx?$/, '')}';`,
+    );
+    appTabs.push(
+      `{ plugin: '${name}', name: ${JSON.stringify(String(tab.name ?? name))}, Page: ${id} }`,
+    );
+  }
   if (menu) {
     const id = `Page${pageImports.length}`;
     pageImports.push(
@@ -98,10 +112,22 @@ writeFileSync(
   `// 자동 생성 파일: scripts/sync-plugins.mjs가 만든다. 직접 고치지 않는다.
 // 기능 패키지의 콘솔 메뉴와 화면 (목록 파일 menu). 켜졌는지는 콘솔이 서버에 묻는다
 import type { PackageEntry } from './package-types';
-${pageImports.join('\n')}
+${pageImports.filter((i) => /^import Page/.test(i)).join('\n')}
 
 export const PACKAGES: readonly PackageEntry[] = [
 ${packages.map((p) => `  ${p},`).join('\n')}
+];
+`,
+);
+writeFileSync(
+  join(target, 'appTabs.generated.ts'),
+  `// 자동 생성 파일: scripts/sync-plugins.mjs가 만든다. 직접 고치지 않는다.
+// 앱 관리에 더하는 플러그인 탭 (목록 파일 app.tab). 켜졌는지는 콘솔이 서버에 묻는다
+import type { AppTabEntry } from './package-types';
+${pageImports.filter((i) => /^import Tab/.test(i)).join('\n')}
+
+export const APP_TABS: readonly AppTabEntry[] = [
+${appTabs.map((t) => `  ${t},`).join('\n')}
 ];
 `,
 );

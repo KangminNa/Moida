@@ -8,48 +8,19 @@
         "status",
         "appId",
         "postVersion",
-        "mainWikiId",
-        "refWikiIds",
         "excerpt?",
         "approvalId?",
         "outcome?"
       ]
     },
     "blog.post.updated": {
-      "fields": [
-        "postId",
-        "slug",
-        "title",
-        "status",
-        "appId",
-        "postVersion",
-        "mainWikiId",
-        "refWikiIds"
-      ]
+      "fields": ["postId", "slug", "title", "status", "appId", "postVersion"]
     },
     "blog.post.unpublished": {
-      "fields": [
-        "postId",
-        "slug",
-        "title",
-        "status",
-        "appId",
-        "postVersion",
-        "mainWikiId",
-        "refWikiIds"
-      ]
+      "fields": ["postId", "slug", "title", "status", "appId", "postVersion"]
     },
     "blog.post.deleted": {
-      "fields": [
-        "postId",
-        "slug",
-        "title",
-        "status",
-        "appId",
-        "postVersion",
-        "mainWikiId",
-        "refWikiIds"
-      ]
+      "fields": ["postId", "slug", "title", "status", "appId", "postVersion"]
     },
     "blog.post.publish_failed": {
       "fields": ["postId", "approvalId", "outcome", "error", "currentVersion?"]

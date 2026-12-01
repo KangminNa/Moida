@@ -17,7 +17,7 @@ export interface WikiScoreRow
   last_used_at: Date;
   /** 이 wiki를 대체한 wiki (있으면 히스토리) */
   replaced_by: string | null;
-  /** 지울 만한 wiki (점수가 기준 아래, 공개 · 글이 가리키는 wiki · 히스토리가 아님) */
+  /** 지울 만한 wiki (점수가 기준 아래, 공개 · 히스토리가 아님) */
   stale: boolean;
 }
 

@@ -17,7 +17,6 @@ import type {
   PostView,
   PublicPostPageView,
   PublicPostView,
-  PublicSavedPostView,
   SavedPostView,
 } from './post.view';
 
@@ -53,12 +52,9 @@ export class PostController {
 
   /** 쓰기 결과. revised: 이번 저장으로 새 판이 쌓였는가 */
   @Post()
-  async create(
-    @CurrentActor() actor: Actor,
-    @Body() body: unknown,
-  ): Promise<SavedPostView | PublicSavedPostView> {
+  async create(@CurrentActor() actor: Actor, @Body() body: unknown): Promise<SavedPostView> {
     const post = await this.service.create(actor, CreatePostInput.from(body));
-    return post.view(actor);
+    return post.view();
   }
 
   @Put(':id')
@@ -66,9 +62,9 @@ export class PostController {
     @CurrentActor() actor: Actor,
     @Param('id') id: string,
     @Body() body: unknown,
-  ): Promise<SavedPostView | PublicSavedPostView> {
+  ): Promise<SavedPostView> {
     const post = await this.service.save(actor, SavePostInput.from(id, body));
-    return post.view(actor);
+    return post.view();
   }
 
   @HttpCode(200)
@@ -77,9 +73,9 @@ export class PostController {
     @CurrentActor() actor: Actor,
     @Param('id') id: string,
     @Body() body: unknown,
-  ): Promise<SavedPostView | PublicSavedPostView> {
+  ): Promise<SavedPostView> {
     const post = await this.service.changeStatus(actor, PostStatusInput.from(id, body));
-    return post.view(actor);
+    return post.view();
   }
 
   /** 메뉴에 올리기 · 빼기 (2차 6단계, 관리자): { version, menuId | null } */
@@ -89,9 +85,9 @@ export class PostController {
     @CurrentActor() actor: Actor,
     @Param('id') id: string,
     @Body() body: unknown,
-  ): Promise<SavedPostView | PublicSavedPostView> {
+  ): Promise<SavedPostView> {
     const post = await this.service.placeInMenu(actor, PostMenuInput.from(id, body));
-    return post.view(actor);
+    return post.view();
   }
 
   @Delete(':id')
@@ -99,9 +95,9 @@ export class PostController {
     @CurrentActor() actor: Actor,
     @Param('id') id: string,
     @Body() body: unknown,
-  ): Promise<SavedPostView | PublicSavedPostView> {
+  ): Promise<SavedPostView> {
     const post = await this.service.trash(actor, PostVersionInput.from(id, body));
-    return post.view(actor);
+    return post.view();
   }
 
   @HttpCode(200)
@@ -110,8 +106,8 @@ export class PostController {
     @CurrentActor() actor: Actor,
     @Param('id') id: string,
     @Body() body: unknown,
-  ): Promise<SavedPostView | PublicSavedPostView> {
+  ): Promise<SavedPostView> {
     const post = await this.service.recover(actor, PostVersionInput.from(id, body));
-    return post.view(actor);
+    return post.view();
   }
 }

@@ -2,7 +2,6 @@
 
 import './vault.css';
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { postPath } from '../_blog/format';
 import { GraphScene, type SceneParams } from './graph-scene';
 import type { Graph, GraphNode } from './types';
 
@@ -10,14 +9,12 @@ const KIND_LABELS: Readonly<Record<string, string>> = {
   category: '카테고리',
   wiki: '위키',
   session: '세션',
-  post: '글',
 };
 const LAYERS: readonly (readonly [string, string])[] = [
-  ['post', '글'],
   ['wiki', '위키'],
   ['session', '세션'],
 ];
-const LIST_ORDER: readonly string[] = ['category', 'post', 'wiki', 'session'];
+const LIST_ORDER: readonly string[] = ['category', 'wiki', 'session'];
 const UNTITLED = '제목 없음';
 /** 고른 점의 칸에 보여 주는 이웃 수 */
 const NEAR_SHOWN = 6;
@@ -56,10 +53,8 @@ function neighborsOf(graph: Graph, id: string): readonly GraphNode[] {
   return [...ids].flatMap((i) => byId.get(i) ?? []);
 }
 
-/** 고른 점을 여는 주소. 방문자는 공개 글만 열 수 있다 */
+/** 고른 점을 여는 주소 (관리자만) */
 function linkOf(n: GraphNode, admin: boolean): readonly [string, string] | null {
-  if (n.kind === 'post' && admin) return [`/admin/posts/${n.id}`, '글 열기'];
-  if (n.kind === 'post' && n.slug) return [postPath(n.slug, null), '글 읽기'];
   if (n.kind === 'wiki' && admin) return [`/admin/wiki?wiki=${n.id}`, '위키 열기'];
   if (n.kind === 'session' && admin) return [`/admin/sessions?session=${n.id}`, '세션 열기'];
   return null;
@@ -215,9 +210,6 @@ export function GraphBoard({ graph, admin }: { graph: Graph; admin: boolean }) {
         <span>
           <i className="g-mark category" />
           카테고리
-        </span>
-        <span>
-          <i className="g-mark post" />글
         </span>
         <span>
           <i className="g-mark wiki" />

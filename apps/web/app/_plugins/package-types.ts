@@ -15,3 +15,13 @@ export type PackageEntry = {
   icon: string;
   Page(props: PackagePageProps): ReactNode;
 };
+
+/** 앱 관리의 플러그인 탭이 받는 값 (목록 파일 app.tab, 플러그인 API 0.23): 패키지 화면의 것 + 그 앱 */
+export type AppTabPageProps = PackagePageProps & { appId: string; appName: string };
+
+/** 앱 관리에 더하는 탭 하나 (appTabs.generated.ts). 켜진 플러그인의 것만 보인다 */
+export type AppTabEntry = {
+  plugin: string;
+  name: string;
+  Page(props: AppTabPageProps): ReactNode;
+};

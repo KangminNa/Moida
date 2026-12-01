@@ -8,11 +8,9 @@ import {
   Forbidden,
   OwnerActor,
   RuleViolation,
-  VisitorActor,
 } from '../../platform';
 import type { PostStatus } from '../blog.tables';
 import { type LoadedPost, Post } from './post';
-import type { SavedPostView } from './post.view';
 import { PostContent } from './post-content';
 import { PostPublish } from './post-publish.policy';
 import { SlugPolicy } from './slug.policy';
@@ -49,11 +47,9 @@ function stored(fields: Partial<LoadedPost>): Post {
     deleted_at: null,
     purge_after: null,
     meta: {},
-    main_wiki_id: null,
     head_title: '첫 글',
     head_body: '본문',
     revision_count: 1,
-    ref_wiki_ids: [],
     ...fields,
   });
 }
@@ -71,9 +67,8 @@ function draft(by: Actor = owner): Post {
   return post;
 }
 
-/** 주인이 보는 글의 모양 (쓰기 결과): 공개 범위, 판 수, 태그, 정렬, 발행일, wiki 연결 */
-/** 주인의 편집기가 받는 쓰기 결과 (wiki 연결까지) */
-const shown = (post: Post) => (post.view(owner) as SavedPostView).toJSON();
+/** 주인의 편집기가 받는 쓰기 결과: 공개 범위, 판 수, 태그, 정렬, 발행일 */
+const shown = (post: Post) => post.view().toJSON();
 
 describe('SlugPolicy', () => {
   test('제목에서: 한글은 그대로, 빈칸·기호는 -로, 앞뒤 -는 지우고, 비면 post', () => {
@@ -258,118 +253,17 @@ describe('Post', () => {
   });
 });
 
-describe('글 → wiki 연결', () => {
-  const A = '0192d2a0-0000-7000-8000-00000000000a';
-  const B = '0192d2a0-0000-7000-8000-00000000000b';
-  const C = '0192d2a0-0000-7000-8000-00000000000c';
-  const agent = new AgentActor(SPACE, 'a', 't', new Set(['write']));
-  const linked = (status: PostStatus, main: string | null = A, refs: readonly string[] = [B]) =>
-    stored({ status, published_at: now, main_wiki_id: main, ref_wiki_ids: refs });
-
-  test('보내지 않은 칸은 그대로, 대표 null과 참고 []는 비우기', () => {
-    const post = linked(Post.DRAFT);
-    post.linkWikis(undefined, undefined, owner, now);
-    assert.deepEqual(post.unsaved, {});
-    post.linkWikis(undefined, [C], owner, now);
-    assert.equal(shown(post).mainWikiId, A);
-    assert.deepEqual(shown(post).refWikiIds, [C]);
-    post.linkWikis(null, undefined, owner, now);
-    assert.equal(shown(post).mainWikiId, null);
-    assert.deepEqual(shown(post).refWikiIds, [C]);
-    post.linkWikis(undefined, [], owner, now);
-    assert.deepEqual(shown(post).refWikiIds, []);
-  });
-
-  test('쓰기 결과의 wiki 연결은 비공개까지 보는 요청자에게만 (wiki id는 만들어진 때가 드러난다)', () => {
-    const post = linked(Post.DRAFT);
-    assert.equal(shown(post).mainWikiId, A);
-    const seen = post.view(new VisitorActor()).toJSON();
+describe('글은 wiki와 잇지 않는다 (2026-12-01)', () => {
+  test('쓰기 결과와 이벤트에 wiki 연결이 없다', () => {
+    const post = stored({ status: Post.DRAFT });
+    post.changeStatus(Post.PUBLISHED, owner, now);
+    const seen = shown(post) as Record<string, unknown>;
     assert.equal('mainWikiId' in seen, false);
     assert.equal('refWikiIds' in seen, false);
-  });
-
-  test('겹치는 참고와 대표와 같은 참고는 빠지고, 대표로 옮긴 참고도 빠진다', () => {
-    const post = linked(Post.DRAFT, null, []);
-    post.linkWikis(A, [C, B, B, A], owner, now);
-    assert.deepEqual(shown(post).refWikiIds, [B, C]);
-    post.linkWikis(B, undefined, owner, now);
-    assert.equal(shown(post).mainWikiId, B);
-    assert.deepEqual(shown(post).refWikiIds, [C]);
-  });
-
-  test('같은 연결이면 바뀐 것이 없고, 보낸 순서만 달라도 그렇다', () => {
-    const post = linked(Post.PUBLISHED, A, [B, C]);
-    post.linkWikis(A, [C, B], owner, now);
-    assert.deepEqual(post.unsaved, {});
-    assert.deepEqual(post.pullEvents(), []);
-  });
-
-  test('연결은 판을 쌓지 않는다. 공개 글이면 연결만 바꿔도 알린다', () => {
-    const post = linked(Post.PUBLISHED);
-    post.linkWikis(B, [], owner, now);
-    assert.notDeepEqual(post.unsaved, {});
-    assert.equal(post.addedRevision, null);
-    assert.equal(shown(post).revisionCount, 1);
-    const [event, ...rest] = post.pullEvents();
-    assert.equal(rest.length, 0);
-    assert.equal(event?.name, 'blog.post.updated');
-    assert.equal(event?.data.mainWikiId, B);
-    assert.deepEqual(event?.data.refWikiIds, []);
-    assert.equal(event?.data.postVersion, 4);
-  });
-
-  test('임시 글과 링크만 글은 연결을 바꿔도 알리지 않는다', () => {
-    for (const status of [Post.DRAFT, Post.UNLISTED]) {
-      const post = linked(status);
-      post.linkWikis(B, [], owner, now);
-      assert.deepEqual(post.pullEvents(), []);
-    }
-  });
-
-  test('한 번의 저장에 내용과 연결이 함께 바뀌면 이벤트는 마지막 모습 하나다', () => {
-    const post = linked(Post.PUBLISHED);
-    post.edit(
-      PostContent.write('고친 제목', '본문'),
-      { slug: 'moved', tags: [], align: 'left' },
-      owner,
-      now,
-    );
-    post.linkWikis(C, [], owner, now);
-    const events = post.pullEvents();
-    assert.equal(events.length, 1);
-    assert.equal(events[0]?.data.title, '고친 제목');
-    assert.equal(events[0]?.data.slug, 'moved');
-    assert.equal(events[0]?.data.mainWikiId, C);
-  });
-
-  test('공개·공개 취소·휴지통 이벤트에도 연결이 실린다', () => {
-    const post = linked(Post.DRAFT);
-    post.changeStatus(Post.PUBLISHED, owner, now);
-    post.changeStatus(Post.DRAFT, owner, now);
-    post.trash(owner, now);
     for (const event of post.pullEvents()) {
-      assert.equal(event.data.mainWikiId, A);
-      assert.deepEqual(event.data.refWikiIds, [B]);
+      assert.equal('mainWikiId' in event.data, false);
+      assert.equal('refWikiIds' in event.data, false);
     }
-  });
-
-  test('AI는 임시 글만 잇고, 공개된 글은 주인만. 휴지통 글은 누구도 못 바꾼다', () => {
-    const draftPost = linked(Post.DRAFT);
-    draftPost.linkWikis(B, [], agent, now);
-    assert.equal(shown(draftPost).mainWikiId, B);
-    for (const status of [Post.PUBLISHED, Post.UNLISTED]) {
-      assert.throws(() => linked(status).linkWikis(B, [], agent, now), Forbidden);
-      assert.throws(() => linked(status).linkWikis(B, [], writer, now), Forbidden);
-      linked(status).linkWikis(B, [], owner, now);
-    }
-    const trashed = linked(Post.DRAFT);
-    trashed.trash(owner, now);
-    assert.throws(() => trashed.linkWikis(B, [], owner, now), /휴지통/);
-  });
-
-  test('결재로 움직이는 요청자는 연결을 바꾸지 못한다', () => {
-    const approved = new ApprovedActor(SPACE, String(owner.id), 'approval', PostPublish.ACTION);
-    assert.throws(() => linked(Post.DRAFT).linkWikis(B, [], approved, now), Forbidden);
   });
 });
 
@@ -401,8 +295,6 @@ describe('결재한 공개', () => {
       status: Post.PUBLISHED,
       appId: 'app-1',
       postVersion: 4,
-      mainWikiId: null,
-      refWikiIds: [],
       approvalId: APPROVAL,
       outcome: 'done',
     });
@@ -486,8 +378,6 @@ describe('결재한 공개', () => {
       'status',
       'appId',
       'postVersion',
-      'mainWikiId',
-      'refWikiIds',
       'excerpt',
     ]);
   });

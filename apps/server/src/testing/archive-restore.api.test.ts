@@ -11,7 +11,6 @@ import {
   type ArchiveReport,
   ArchiveRestoreService,
   Database,
-  OutboxWorker,
   SystemActor,
   VisitorActor,
   ZipFile,
@@ -97,9 +96,8 @@ class Moida {
       SELECT (SELECT count(*) FROM vault.nodes) + (SELECT count(*) FROM vault.edges)
            + (SELECT count(*) FROM vault.session_revisions) + (SELECT count(*) FROM vault.wiki_revisions)
            + (SELECT count(*) FROM vault.session_transcripts)
-           + (SELECT count(*) FROM vault.post_marks) + (SELECT count(*) FROM blog.posts)
-           + (SELECT count(*) FROM blog.post_revisions) + (SELECT count(*) FROM blog.assets)
-           + (SELECT count(*) FROM blog.post_wiki_refs) AS n`;
+           + (SELECT count(*) FROM blog.posts)
+           + (SELECT count(*) FROM blog.post_revisions) + (SELECT count(*) FROM blog.assets) AS n`;
     return Number(row?.n);
   }
 
@@ -417,10 +415,6 @@ async function fill(c: Moida): Promise<void> {
   );
   seed.published = String(published.id);
   await c.upload(published.id, seed.openPhoto);
-  await c.sql`UPDATE blog.posts SET main_wiki_id = ${seed.openWiki}
-    WHERE id IN ${c.sql([seed.published, seed.hidden])}`;
-  for (const wiki of [seed.aiWiki, seed.privateWiki])
-    await c.sql`INSERT INTO blog.post_wiki_refs (post_id, wiki_id) VALUES (${seed.published}, ${wiki})`;
 
   const unlisted = await c.post('링크만 글', '주소로만', 'unlisted');
   seed.unlisted = String(unlisted.id);
@@ -917,7 +911,7 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
     assert.deepEqual([...(await sessions(target))], [...(await sessions(source))]);
 
     const posts = (c: Moida) => c.sql`
-      SELECT id, slug, status, title, excerpt, head_text, tags, align, main_wiki_id, published_at
+      SELECT id, slug, status, title, excerpt, head_text, tags, align, published_at
       FROM blog.posts WHERE deleted_at IS NULL ORDER BY id`;
     assert.deepEqual([...(await posts(target))], [...(await posts(source))]);
   });
@@ -997,29 +991,13 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
     assert.ok(restored.some((e) => e.deleted_by_type === 'user' && e.deleted_at !== null));
   });
 
-  test('글 자리 사본이 바로 맞고, 이벤트는 하나도 남지 않는다', async () => {
-    const [mark] =
-      await target.sql`SELECT * FROM vault.post_marks WHERE post_id = ${seed.published}`;
-    assert.equal(mark?.title, '공개 글');
-    assert.equal(mark?.status, 'published');
-    assert.equal(mark?.main_wiki_id, seed.openWiki);
-    assert.deepEqual(
-      [...((mark?.ref_wiki_ids ?? []) as string[])].sort(),
-      [seed.aiWiki, seed.privateWiki].sort(),
-    );
-    assert.equal(mark?.post_version, 1);
-    const [link] =
-      await target.sql`SELECT status FROM vault.post_marks WHERE post_id = ${seed.unlisted}`;
-    assert.equal(link?.status, 'draft', '링크만 공개는 그래프에서 임시와 같다');
+  test('이벤트는 하나도 남지 않고, 그래프에 글은 없다 (2026-12-01)', async () => {
     const [events] = await target.sql`
       SELECT count(*)::int AS n FROM platform.outbox
       WHERE topic LIKE 'vault.%' OR topic LIKE 'blog.%' OR topic LIKE 'task.%'`;
     assert.equal(events?.n, 0);
-    const res = await target.api.get('/api/graph/public');
-    assert.ok(res.text.includes('공개 글'), '방문자 그래프에 글이 나온다');
-    assert.equal(res.text.includes('비공개 앱의 글'), false, '비공개 앱의 글은 숨는다');
     const full = await target.api.get('/api/graph', target.owner);
-    assert.ok(full.text.includes('비공개 앱의 글'), '관리자 그래프에는 있다');
+    assert.equal(full.text.includes('공개 글'), false, '글은 그래프에 없다');
   });
 
   test('앱이 id · 종류 · 공개 여부 · 아이콘째 돌아오고, 글이 든 앱과 그래프 사본이 맞는다', async () => {
@@ -1056,19 +1034,10 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
       ],
     );
     const posts = await target.sql`
-      SELECT p.id, p.app_id, m.app_id AS mark_app FROM blog.posts p
-      JOIN vault.post_marks m ON m.post_id = p.id WHERE p.id IN ${target.sql([seed.published, seed.hidden])}`;
-    const byId = new Map(posts.map((p) => [p.id, [p.app_id, p.mark_app]]));
-    assert.deepEqual(byId.get(seed.published), [seed.blogApp, seed.blogApp]);
-    assert.deepEqual(byId.get(seed.hidden), [seed.hiddenApp, seed.hiddenApp]);
-    const marks = await target.sql`SELECT app_id, public, app_version FROM vault.app_marks`;
-    assert.deepEqual(
-      new Map(marks.map((m) => [m.app_id, [m.public, m.app_version]])),
-      new Map([
-        [seed.blogApp, [true, 1]],
-        [seed.hiddenApp, [false, 1]],
-      ]),
-    );
+      SELECT p.id, p.app_id FROM blog.posts p WHERE p.id IN ${target.sql([seed.published, seed.hidden])}`;
+    const byId = new Map(posts.map((p) => [p.id, p.app_id]));
+    assert.equal(byId.get(seed.published), seed.blogApp);
+    assert.equal(byId.get(seed.hidden), seed.hiddenApp);
   });
 
   test('앱마다 보이던 코드가 버전 1(복원)로 돌아온다: 확인 대기 버전은 없고, 비공개 앱의 코드는 공개 저장소로 나가지 않는다', async () => {
@@ -1213,14 +1182,6 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
       SELECT max(seq)::int AS seq FROM blog.post_revisions WHERE post_id = ${seed.published}`;
     assert.equal(revisions?.seq, 2);
   });
-
-  test('글 이벤트가 오면 복원한 사본의 버전을 넘어 갱신된다', async () => {
-    const worker = target.api.service(OutboxWorker);
-    for (let i = 0; i < 50 && (await worker.tick()) > 0; i++);
-    const [mark] =
-      await target.sql`SELECT post_version FROM vault.post_marks WHERE post_id = ${seed.published}`;
-    assert.equal(mark?.post_version, 2);
-  });
 });
 
 describe('두 복원이 겹치면', () => {
@@ -1296,10 +1257,24 @@ describe('다른 묶음', () => {
     );
   });
 
-  test('공개 저장소의 묶음: 글과 사진만 들어오고 글 → wiki 연결 값은 남는다', async () => {
+  test('공개 저장소의 묶음: 글과 사진만 들어온다. 옛 백업의 글 → wiki 연결 값은 읽고 버린다 (2026-12-01)', async () => {
     const moida = await boot('public');
     const open = exported.filter((f) => !f.isPrivateArea());
-    const report = await moida.restore(open);
+    // 옛 백업처럼 글 파일에 wiki 연결을 넣어 본다: 모르는 키가 아니라 읽고 버리는 키다
+    const old = open.map((f) =>
+      f.path.startsWith('blog/posts/') && f.asText().includes('공개 글')
+        ? ArchiveFile.text(
+            f.path,
+            f
+              .asText()
+              .replace(
+                '---\n',
+                `---\nmoida_main_wiki: ${seed.openWiki}\nmoida_ref_wikis:\n  - ${seed.aiWiki}\n`,
+              ),
+          )
+        : f,
+    );
+    const report = await moida.restore(old);
     assert.ok(report.notes.some((n) => /vault 파일이 없어요/.test(n)));
     assert.equal(report.counts.get('세션'), undefined);
     assert.equal(report.counts.get('앱'), 1, '공개 앱만');
@@ -1309,12 +1284,8 @@ describe('다른 묶음', () => {
       open.some((f) => f.path === 'blog/apps/hidden.yml' || f.asText().includes('비공개 앱의 글')),
       false,
     );
-    const [post] =
-      await moida.sql`SELECT main_wiki_id FROM blog.posts WHERE id = ${seed.published}`;
-    assert.equal(post?.main_wiki_id, seed.openWiki);
-    const [mark] =
-      await moida.sql`SELECT main_wiki_id FROM vault.post_marks WHERE post_id = ${seed.published}`;
-    assert.equal(mark?.main_wiki_id, null, 'wiki가 없으니 그래프에는 나오지 않는다');
+    const [post] = await moida.sql`SELECT meta FROM blog.posts WHERE id = ${seed.published}`;
+    assert.deepEqual(post?.meta, {}, '버린 키는 meta에도 남지 않는다');
     const after = await moida.files();
     const wanted = new Map(open.map((f) => [f.path, f.asText()]));
     for (const file of after.filter((f) => !f.isPrivateArea() && f.path.startsWith('blog/')))
@@ -1386,15 +1357,8 @@ describe('다른 묶음', () => {
       [{ id: spaceId, kind: 'blog', name: '블로그', slug: 'blog', visibility: 'public' }],
     );
     const [posts] = await moida.sql`
-      SELECT array_agg(DISTINCT p.app_id) AS apps, array_agg(DISTINCT m.app_id) AS marks
-      FROM blog.posts p JOIN vault.post_marks m ON m.post_id = p.id`;
-    assert.deepEqual([posts?.apps, posts?.marks], [[spaceId], [spaceId]]);
-    const marks = await moida.sql`SELECT app_id, public, app_version FROM vault.app_marks`;
-    assert.deepEqual(
-      marks.map((m) => ({ ...m })),
-      [{ app_id: spaceId, public: true, app_version: 1 }],
-    );
-    assert.ok((await moida.api.get('/api/graph/public')).text.includes('공개 글'));
+      SELECT array_agg(DISTINCT p.app_id) AS apps FROM blog.posts p WHERE p.status <> 'draft'`;
+    assert.deepEqual(posts?.apps, [spaceId]);
     assert.ok((await moida.api.get('/api/posts')).text.includes('공개 글'));
   });
 
@@ -1411,10 +1375,9 @@ describe('다른 묶음', () => {
       false,
     );
     const [counts] = await moida.sql`
-      SELECT (SELECT count(*)::int FROM blog.apps) AS apps, (SELECT count(*)::int FROM vault.app_marks) AS marks,
-             (SELECT count(*)::int FROM blog.posts WHERE app_id IS NOT NULL)
-           + (SELECT count(*)::int FROM vault.post_marks WHERE app_id IS NOT NULL) AS placed`;
-    assert.deepEqual({ ...counts }, { apps: 0, marks: 0, placed: 0 });
+      SELECT (SELECT count(*)::int FROM blog.apps) AS apps,
+             (SELECT count(*)::int FROM blog.posts WHERE app_id IS NOT NULL) AS placed`;
+    assert.deepEqual({ ...counts }, { apps: 0, placed: 0 });
   });
 
   test('없는 것을 가리키는 값은 빼고 알려 주고, 고정한 점 위치는 보기가 있을 때만 돌아온다', async () => {

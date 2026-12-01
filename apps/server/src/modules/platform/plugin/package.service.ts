@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type Actor, SystemActor, VisitorActor } from '../base/actor';
+import { type Actor, OwnerActor, SystemActor, VisitorActor } from '../base/actor';
 import { BaseService } from '../base/base-service';
 import type { ToolAnswer } from '../base/base-tool';
 import { Database } from '../base/database';
@@ -26,6 +26,7 @@ export class PackageService extends BaseService {
     'news-address',
     'member-address',
     'member-news-address',
+    'member-name',
     'post-public',
   ];
   /**
@@ -37,6 +38,11 @@ export class PackageService extends BaseService {
     'member-address',
     'member-news-address',
   ];
+  /**
+   * 관리자의 동작(과 서버 자신)에서만 묻는 읽기 (0.23, 2026-12-01): 회원 id → 닉네임 (앱 관리 › 구독자 탭).
+   * 방문자 · 에이전트 · 앱 함수의 동작에서는 막는다 (회원 id와 닉네임을 잇지 못하게)
+   */
+  static readonly OWNER_LOOKUPS: readonly string[] = ['member-name'];
   constructor(
     db: Database,
     private readonly registry: PluginRegistry,
@@ -107,6 +113,11 @@ export class PackageService extends BaseService {
     const lookup = (kind: string, ids: readonly string[]) => {
       if (!PackageService.LOOKUPS.includes(kind) || !manifest.allows(`lookup:${kind}`))
         throw new Error(`허락받지 않은 코어의 읽기예요: ${kind} (uses에 lookup:${kind})`);
+      if (PackageService.OWNER_LOOKUPS.includes(kind)) {
+        if (!(actor instanceof OwnerActor) && !(actor instanceof SystemActor))
+          throw new Error(`관리자의 동작에서만 묻는 읽기예요: ${kind}`);
+        return this.lookups.visible(kind, actor, ids);
+      }
       if (!PackageService.SYSTEM_LOOKUPS.includes(kind))
         return this.lookups.visible(kind, new VisitorActor(), ids);
       if (!(actor instanceof SystemActor))

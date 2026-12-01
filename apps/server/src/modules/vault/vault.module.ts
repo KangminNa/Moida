@@ -1,7 +1,5 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { CoreWorkers, EventCatalog, LibraryQuery, LibraryTrashService, Lookups } from '../platform';
-import { AppMarkHandler } from './app-mark/app-mark.handler';
-import { AppMarkService } from './app-mark/app-mark.service';
 import { CategoryController } from './category/category.api';
 import { CategoryQuery } from './category/category.query';
 import { ChangeController } from './change/change.api';
@@ -12,9 +10,6 @@ import { ReviewPolicy } from './change/review.policy';
 import { GraphController } from './graph/graph.api';
 import { GraphQuery } from './graph/graph.query';
 import { NeighborsTool } from './graph/graph.tool';
-import { PostMarkHandler } from './post-mark/post-mark.handler';
-import { PostMarkService } from './post-mark/post-mark.service';
-import { PostWikiQuery } from './post-mark/post-wiki.query';
 import { ProjectRuleController } from './project/project-rule.api';
 import { ProjectRuleQuery } from './project/project-rule.query';
 import { ProjectRuleService } from './project/project-rule.service';
@@ -54,7 +49,7 @@ import { WikiScoreService } from './wiki-score/wiki-score.service';
 import { WikiStaleJob } from './wiki-score/wiki-stale.job';
 
 // AI 작업 세션과 그래프: 세션 저장·찾기·읽기(원문 · 프로젝트 규칙 포함), wiki · 카테고리, 변경 묶음(검토·되돌리기), 세션 정리 요청,
-// 그래프 보기, 글 자리 사본, 보관 형식 내보내기, wiki 점수.
+// 그래프 보기(wiki끼리), 보관 형식 내보내기, wiki 점수. 블로그 글과는 잇지 않는다 (2026-12-01, 원칙 4).
 @Module({
   providers: [
     VaultNotices,
@@ -89,11 +84,6 @@ import { WikiStaleJob } from './wiki-score/wiki-stale.job';
     TidyRequestHandler,
     FlowSettledHandler,
     TidyDailyJob,
-    PostMarkService,
-    PostMarkHandler,
-    AppMarkHandler,
-    AppMarkService,
-    PostWikiQuery,
     GraphQuery,
     NeighborsTool,
     VaultArchiveQuery,
@@ -118,14 +108,11 @@ export class VaultModule implements OnModuleInit {
     private readonly tidy: TidyRequestHandler,
     private readonly flowSettled: FlowSettledHandler,
     private readonly tidyDaily: TidyDailyJob,
-    private readonly postMarks: PostMarkHandler,
-    private readonly appMarks: AppMarkHandler,
     private readonly stale: WikiStaleJob,
     private readonly library: LibraryQuery,
     private readonly sessions: SessionQuery,
     private readonly wikis: WikiQuery,
     private readonly lookups: Lookups,
-    private readonly postWikis: PostWikiQuery,
     private readonly libraryTrash: LibraryTrashService,
     private readonly changes: ChangeService,
   ) {}
@@ -136,8 +123,7 @@ export class VaultModule implements OnModuleInit {
     // 끝난 요청의 작업 세션을 wiki 정리에 (S2): 맨 위 작업이 끝나거나 결과 카드를 정했을 때
     this.workers.on(FlowEventInput.TASK_CHANGED, this.flowSettled);
     for (const topic of FlowEventInput.APPROVAL_TOPICS) this.workers.on(topic, this.flowSettled);
-    // 모듈 사이 읽기 (리팩토링 R3b): blog가 글의 wiki · 스크랩의 세션을 vault를 가져오지 않고 확인한다
-    this.lookups.provide('wiki', (a, ids) => this.postWikis.visible(a, ids));
+    // 모듈 사이 읽기 (리팩토링 R3b): blog가 스크랩의 세션을 vault를 가져오지 않고 확인한다
     this.lookups.provide('session', (a, ids) => this.sessions.titles(a, ids));
     // 보관함 (2차 5단계): 세션 · 위키
     this.library.register([SessionQuery.LIBRARY_KIND], (a, f) => this.sessions.library(a, f));
@@ -149,9 +135,6 @@ export class VaultModule implements OnModuleInit {
     this.libraryTrash.register([WikiQuery.LIBRARY_KIND], async (a, ids) =>
       this.changes.trashMany(a, TrashWikisInput.of(await this.wikis.liveVersions(a, ids))),
     );
-    this.workers.on('blog.post.*', this.postMarks);
-    // 앱 공개 여부 사본 (스토어 1-2): 방문자 그래프는 앱도 공개인 글만
-    this.workers.on(AppMarkHandler.TOPIC, this.appMarks);
     this.workers.every(this.stale, WikiStaleJob.EVERY_MS);
     // 세션 정리를 하루 한 번 몰아서 (2차 7단계)
     this.workers.due(this.tidyDaily);

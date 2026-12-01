@@ -5,12 +5,12 @@ import type { EdgeRow, WikiRow } from '../vault.tables';
 //   최종 점수  S_i = A_i + Σ β_ij · (A_j - 2^-((t - t_ij) / H))  근거로 삼은 옛 wiki j에게서 물려받음
 // 빼는 값은 i가 j에게 준 1점이 지금 남은 값이다 (링크만 걸어서 점수가 오르지 않게).
 // β는 근거로 삼음 ½, 대체함 1, j가 다른 wiki에게 대체되어 히스토리면 0. 물려받은 점수까지 다시 물려받지는 않는다.
-// 세션 · 글은 점수를 받지 않고 쓰임만 준다. 카테고리는 분류일 뿐 쓰임이 아니다.
+// 세션은 점수를 받지 않고 쓰임만 준다 (블로그 글은 wiki와 잇지 않아 세지 않는다, 2026-12-01). 카테고리는 분류일 뿐 쓰임이 아니다.
 
 /** 점수를 받는 wiki: 휴지통에 없는 것 */
 export type ScoredWikiRow = Pick<WikiRow, 'node_id' | 'created_at'>;
 
-/** wiki를 쓴 사건 하나 (세션 하나 · 글 하나). 날짜는 세션의 마지막 판, 글이 마지막으로 바뀐 때 */
+/** wiki를 쓴 사건 하나 (세션 하나). 날짜는 세션의 마지막 판 */
 export interface WikiUseRow {
   wiki_id: string;
   at: Date;
@@ -41,7 +41,7 @@ export class WikiScore {
     readonly accumulated: number,
     /** 물려받은 점수 Σ β(A_j − 내 몫) */
     readonly inherited: number,
-    /** 만든 날 말고 쓰인 횟수 (세션 · 글 · 더 새로운 wiki) */
+    /** 만든 날 말고 쓰인 횟수 (세션 · 더 새로운 wiki) */
     readonly uses: number,
     /** 마지막으로 쓰인 때 (쓰인 적이 없으면 만든 때) */
     readonly lastUsedAt: Date,
@@ -148,7 +148,7 @@ export class WikiScorePolicy {
 
   /**
    * 지울 만한 wiki: 히스토리가 아니고, 최종 점수가 기준 아래이고, 지키는 wiki가 아닌 것.
-   * 지키는 wiki(공개 · 글이 가리키는 wiki)는 점수와 상관없이 후보로 올리지 않는다. 알리기만 하고 지우지 않는다
+   * 지키는 wiki(공개)는 점수와 상관없이 후보로 올리지 않는다. 알리기만 하고 지우지 않는다
    */
   stale(scores: readonly WikiScore[], kept: ReadonlySet<string>): WikiScore[] {
     return scores.filter(

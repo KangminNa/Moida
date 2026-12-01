@@ -145,8 +145,21 @@ export class GetAppSend extends Read<{ id: string }> {
 
   async run(work: Work, actor: Actor, input: { id: string }): Promise<AppSendDetailView> {
     const space = actor.requireSpace();
-    const row = await work.row(sends, { id: input.id, space_id: space, kind: 'app' });
-    if (!row?.app_id) throw new NotFound('없는 앱 소식 메일이에요');
+    const row = await work.row(sends, { id: input.id, space_id: space });
+    // 받는 사람 목록의 메일(2026-12-01)도 같은 승인 화면: 보내는 이름은 목록 이름, 수는 확인된 사람
+    if (row?.kind === 'list') {
+      const subject = `[${row.app_name ?? ''}] ${row.title}`;
+      const html = this.template
+        .named(row.app_name ?? '')
+        .html(
+          subject,
+          NoticeMail.appParts(this.site, 'preview', row.app_name ?? '', row.body ?? ''),
+        );
+      const [people] = await work.sql<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM email.subscribers WHERE list_id = ${row.list_id} AND status = 'active'`;
+      return new AppSendDetailView(row, people?.n ?? 0, html);
+    }
+    if (row?.kind !== 'app' || !row.app_id) throw new NotFound('없는 앱 소식 메일이에요');
     const settings = await appSettings(work, row.app_id);
     const sender = settings.sender_name ?? row.app_name ?? '';
     const subject = `[${sender}] ${row.title}`;

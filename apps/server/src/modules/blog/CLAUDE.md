@@ -27,7 +27,7 @@
 - `post/`: 글(`Post` + 판 `PostRevision`), 내용(`PostContent`: 제목·본문 md, 앞부분·찾기용 글자), 주소 규칙(`SlugPolicy`).
   `api/posts`: 목록(방문자는 공개 글만, 주인은 공개 범위별 + 탭별 글 수), 주소로 열기(`by-slug/:slug`, 방문자는 공개·링크만),
   편집기용 읽기, 새 글(`requestId`로 한 번만), 고쳐 쓰기(새 판, `version`), 공개 범위(`/status`), 휴지통(`DELETE`)·되살리기(`/restore`).
-  글 → wiki 연결은 `Post.linkWikis`: 새 글·고쳐 쓰기·초안 저장의 `mainWikiId`·`refWikiIds` (`blog_save_draft`는 `main_wiki_id`·`ref_wiki_ids`). 보내지 않으면 그대로, 대표 null과 참고 []는 비우기.
+  글은 wiki와 잇지 않는다 (2026-12-01, 원칙 4: wiki는 참고 자료로 읽을 뿐). 블로그도 앱 중 하나라 일꾼은 MCP `blog_posts`(`PostQuery.forTool`, write: 기본 임시 글만 · 앱 · 메뉴 · 고친 때로 좁혀 `post_id` · `version`)로 글을 골라 발행 승인을 올린다 (앱 데이터의 `app_rows` → `app.row.publish`와 같은 모양).
   MCP 도구 `blog_get_post`(휴지통 글은 없는 글과 같다. 작업 토큰에 봉인된 읽기 허락(`Actor.mayRead`, 대화의 참조 2026-11-15 B · 검수할 글 2026-11-20)이 있는 글은 쓰기 권한 없이도 그 작업에서 읽힌다. 도구가 `hasReadGrants`면 열린다)와 `blog_save_draft`(`PostService.saveDraft`, 주소·정렬은 건드리지 않고, 고칠 때는 `base_version`이 꼭 있어야 한다).
   결재한 공개는 `PublishApprovedHandler` → `PostService.publishApproved` → `Post.publishApproved`.
   보관 파일은 `PostArchiveQuery`: 앱 `blog/apps/<주소>.yml`(앱 하나에 파일 하나, 스토어 1-3)과 보이는 버전의 코드 `blog/apps/<주소>/code/<파일>`(이름 순서, 스토어 1-6c), 글과, 남은 글이 쓰는 사진 · 앱 아이콘 `assets/<해시>.<확장자>`(휴지통 글에만 붙은 사진은 뺀다. 디스크에 없는 파일은 로그만 남기고 뺀다). 글마다 붙은 사진은 앞부분 `moida_assets`에, 든 앱은 `moida_app`에, 올린 메뉴 · 호는 `moida_menu` · `moida_issue`에 적는다. 메뉴 · 호(`MenuArchiveQuery`: `blog/apps/<주소>/menus.yml` · `issues/<메뉴>/<번호>.yml`)와 AI가 만든 페이지(`PageArchiveQuery`: `blog/pages/<이름>.yml` + 보이는 판의 파일)도 함께 (2026-11-28). 공개 저장소로는 공개 앱과, 공개 앱에 든 공개 글 · 그 사진 · 공개 앱의 아이콘 · 메뉴 · 발행한 호, 공개 페이지(앱 밖이거나 공개 앱)만 나간다.
@@ -51,17 +51,17 @@
   발행은 호 전체를 한 번에: 관리자의 `publish`(못 하면 422)와 결재 동작 `blog.issue.publish`(`IssuePublishHandler` → `IssueService.publishApproved`, 결과 `blog.issue.published` · `publish_failed`, 같은 결재는 `Idempotency`로 앞 결과를 다시). 휴지통 글 · 빈 호 · 결재 뒤 바뀐 호면 아무것도 바꾸지 않는다. 결재한 공개의 요청자 · 결과는 글과 같은 `PostPublish` 정책
 
 엔티티는 `TableEntity`(platform)로 표 한 줄을 들고, Repository(`TableRepository`)는 바뀐 칸만 저장한다 (객체설계 6장). 칼럼을 아는 곳은 `blog.tables.ts`, Entity의 `RULES`, Input의 `COLUMNS`, View의 `toJSON`, 보관·복원이다.
-글의 주소·태그·정렬은 `Post.RULES`를 지나 `edit(content, changes)`로 바뀌고(주소의 모양과 겹침은 `SlugPolicy`가 먼저 본다), 공개 범위·휴지통·wiki 연결은 동사 메서드로만 바뀐다.
-`Post`는 지금 판·판 수·참고 wiki를 함께 읽어(`LoadedPost`) 판과 참고 wiki를 `saveParts`로 저장하고, 같은 값은 적지 않아 바뀐 것이 없으면 버전도 그대로다. `Asset`은 id가 없어 `BaseEntity`다.
-글의 View는 보는 사람마다 둘이다: 비공개까지 보는 요청자는 `PostView` · `PostPageView` · `SavedPostView`, 아니면 `Public…`(wiki 연결 없음). 읽기는 `PostQuery`가, 쓰기 결과는 `Post.view(actor)`가 고른다.
+글의 주소·태그·정렬은 `Post.RULES`를 지나 `edit(content, changes)`로 바뀌고(주소의 모양과 겹침은 `SlugPolicy`가 먼저 본다), 공개 범위·휴지통은 동사 메서드로만 바뀐다.
+`Post`는 지금 판·판 수를 함께 읽어(`LoadedPost`) 판을 `saveParts`로 저장하고, 같은 값은 적지 않아 바뀐 것이 없으면 버전도 그대로다. `Asset`은 id가 없어 `BaseEntity`다.
+글의 View는 보는 사람마다 둘이다: 비공개까지 보는 요청자는 `PostView` · `PostPageView`, 아니면 `Public…`. 쓰기 결과는 `SavedPostView` 하나. 읽기는 `PostQuery`가, 쓰기 결과는 `Post.view(actor)`가 고른다.
 
 ## 소유 데이터
-스키마 `blog`: apps, app_code_versions(추가만), menus, issues, posts, post_revisions, assets, post_wiki_refs, pages, page_revisions(추가만)
+스키마 `blog`: apps, app_code_versions(추가만), menus, issues, posts, post_revisions, assets, pages, page_revisions(추가만)
 스키마 `work`: baskets, basket_items
 
 ## 데이터 묶음
 - 앱: apps (스토어 1단계. 앱과 시작 메뉴를 한 번에 바꾸는 `AppEdit`, 지울 때 안의 페이지를 앱 밖으로 푸는 `AppService`만 메뉴 · 페이지의 Repository를 함께 쓴다, `IssueService`와 같은 예외)
-- 글: posts + post_revisions + post_wiki_refs
+- 글: posts + post_revisions
 - 사진: assets
 - 페이지: pages + page_revisions (파일은 platform.blobs를 값으로)
 - 앱 코드: apps의 코드 칸(code_seq · code_pending_seq · code_versions) + app_code_versions (스토어 1-6. 앱 설정과 같은 줄이라 `AppCode`와 `App`이 같은 `version`을 쓴다. 버전의 `app_id`는 외래키 없는 값)
@@ -75,8 +75,8 @@
 ## 내보내는 이벤트 / 받는 이벤트
 칸의 원본은 `blog.events.json` (리팩토링 R3c): 여기는 뜻을 적고, 칸이 바뀌면 그 파일을 고친다. 목록에 없는 주제 · 칸은 내보낼 때 막힌다.
 
-`blog.post.published` · `blog.post.updated` · `blog.post.unpublished` · `blog.post.deleted` (v1: postId, slug, title, status, appId, postVersion, mainWikiId, refWikiIds. vault가 글 자리 사본을 갱신한다). `published`에는 글의 앞부분 `excerpt`(md 문법을 걷은 160자)도 실린다: 플러그인 email의 새 글 소식 메일이 요약으로 쓴다 (2026-11-29). 임시 글은 알리지 않아 공개해야 그래프에 나온다. 공개 글이 다른 앱으로 가면 `updated`.
-`blog.app.changed` (v1: appId, visibility, appVersion, deleted. 앱의 공개 여부가 바뀌거나 앱을 지울 때. vault가 그래프 사본에서 비공개 앱의 글을 숨긴다)
+`blog.post.published` · `blog.post.updated` · `blog.post.unpublished` · `blog.post.deleted` (v1: postId, slug, title, status, appId, postVersion. 메일 플러그인 · task가 받는다. vault는 받지 않는다, 2026-12-01). `published`에는 글의 앞부분 `excerpt`(md 문법을 걷은 160자)도 실린다: 플러그인 email의 새 글 소식 메일이 요약으로 쓴다 (2026-11-29). 임시 글은 알리지 않는다. 공개 글이 다른 앱으로 가면 `updated`.
+`blog.app.changed` (v1: appId, visibility, appVersion, deleted. 앱의 공개 여부가 바뀌거나 앱을 지울 때. community가 지운 앱의 표 · 함수를 치우고 웹이 화면을 다시 읽는다)
 결재한 공개의 결과: 성공이면 `blog.post.published`에 `approvalId`·`outcome: 'done'`이 붙고(사람의 공개에는 없다), 실패면 `blog.post.publish_failed` (postId, approvalId, outcome: 'failed', error, 임시 글이 바뀐 것이면 `currentVersion`(2026-12-01). 글 상태는 싣지 않아 사본을 고치는 데 쓰지 않는다). task가 받아 작업을 끝낸다.
 
 `blog.page.changed` (v1: pageId, name, currentSeq, visibility. 페이지가 생기거나 판이 붙거나 보이는 판 · 공개 범위 · 제목 · 방향이 바뀔 때. 화면의 변경 신호로 쓴다)
@@ -90,19 +90,16 @@
 `task.app_code.built` (taskId, runId, appId, note, files): 앱 코드의 새 버전 (스토어 1-6). 두 번 받아도 버전은 하나다 (`UNIQUE(app_id, run_id)`와 `AppCodeRepository.hasRun`). 그사이 다른 버전이 생겼으면 409로 다시 받는다
 
 ## 써도 되는 모듈
-platform. vault는 가져오지 않는다 (리팩토링 R3b): 글의 wiki · 스크랩의 세션은 platform `Lookups`의 `wiki` · `session`으로 묻는다 (`modules.json`의 lookups.asks, 경계 검사가 맞춰 봄). 거꾸로 앱 이름은 `Lookups`의 `app`으로, 글의 지금 버전은 `post-version`으로, 작업들이 만든 초안은 `task-drafts`로(2026-12-01) 준다 (스토어 2단계, `AppQuery.names`: 관리자는 공간의 앱, 그 밖은 공개 앱. task가 대화의 앱을 확인한다). 회원 글 앱은 `community-app`(같은 규칙에 선언서의 community만, community가 묻는다, 스토어 3-1). 앱을 지우기 전에 community의 `app-members`(남은 회원) · `app-rows`(남은 앱 데이터 줄)를 묻는다 (2026-11-23, 나눔 2026-11-27)
+platform. vault는 가져오지 않는다 (리팩토링 R3b): 스크랩의 세션은 platform `Lookups`의 `session`으로 묻는다 (글은 wiki와 잇지 않는다, 2026-12-01) (`modules.json`의 lookups.asks, 경계 검사가 맞춰 봄). 거꾸로 앱 이름은 `Lookups`의 `app`으로, 글의 지금 버전은 `post-version`으로, 작업들이 만든 초안은 `task-drafts`로(2026-12-01) 준다 (스토어 2단계, `AppQuery.names`: 관리자는 공간의 앱, 그 밖은 공개 앱. task가 대화의 앱을 확인한다). 회원 글 앱은 `community-app`(같은 규칙에 선언서의 community만, community가 묻는다, 스토어 3-1). 앱을 지우기 전에 community의 `app-members`(남은 회원) · `app-rows`(남은 앱 데이터 줄)를 묻는다 (2026-11-23, 나눔 2026-11-27)
 
 ## 지켜야 할 것
-- 글 → wiki 연결은 blog가 값으로 갖는다 (외래키 없음): 대표 `posts.main_wiki_id`, 참고 `post_wiki_refs`. 발행·수정 때 이벤트로 vault에 알린다
-- 이을 wiki는 트랜잭션을 열기 전에 `Lookups.assertVisible('wiki', …)`로 확인한다. 볼 수 없는 wiki는 없는 wiki와 똑같이 404. 연결은 판을 쌓지 않지만 `version`을 올린다 (사본은 `postVersion`이 더 큰 이벤트만 받는다)
-- 한 번의 저장에 공개 글의 이벤트는 하나다: `edit` 뒤에 `linkWikis`를 불러 마지막 모습을 싣는다 (`Post.announceUpdate`). 같은 `postVersion`의 뒤 이벤트는 사본이 버린다
-- wiki id는 진짜 id라 UUIDv7의 날짜가 드러난다. 방문자 응답에 넣지 않고, 비공개를 볼 수 없는 요청자에게는 볼 수 있는 wiki만 준다
-- 방문자 응답에는 공개된 wiki·세션의 정보만 나온다. 비공개면 자리만
+- 글은 wiki와 잇지 않는다 (2026-12-01, 원칙 4): 대표 · 참고 wiki 칸 · 표가 없다. 옛 백업의 `moida_main_wiki` · `moida_ref_wikis`는 읽고 버린다
+- 한 번의 저장에 공개 글의 이벤트는 하나다: 마지막 모습만 싣는다 (`Post.announceUpdate`)
 - 세션 첨부를 사진으로 쓸 때는 vault Query로 파일 해시를 받아 blog의 `assets`로 복사한다
 - 판(post_revisions)은 추가만 한다. 제목·본문이 바뀔 때만 새 판, 주소·태그·정렬·공개 범위는 글에 둔다
 - 공개 범위: 임시(draft) · 공개(published) · 링크만(unlisted). 방문자 목록에는 공개 글만, 주소로는 공개·링크만. 임시·휴지통 글은 방문자에게 404
 - 방문자에게 보이는 것은 앱도 공개여야 한다 (스토어 1단계): 글 · 메뉴 · 호 · 사진은 든 앱이 공개, 페이지는 앱 밖이거나 앱이 공개. 각 Query의 방문자 조건(`a.visibility = 'public'`)이 거른 뒤에 세고, 아니면 없는 것과 같은 404. 앱에 없는 글은 공개 · 링크만으로 바꾸지 못한다 (`Post.changeStatus` · `PostPublish.problemOf` + DB CHECK). 메뉴 · 호에 올린 글은 그 메뉴의 앱에 든다 (`Post.placeIn` · `joinIssue` + DB 외래키 `(menu_id, app_id)`)
-- 공개 범위 바꾸기·휴지통·공개된 글 고치기(wiki 연결 포함)는 주인만 (`Post`가 막는다). AI 도구의 글쓰기 권한은 임시 글까지
+- 공개 범위 바꾸기·휴지통·공개된 글 고치기는 주인만 (`Post`가 막는다). AI 도구의 글쓰기 권한은 임시 글까지
 - 주인이 아닌데 공개하는 길은 `Post.publishApproved` 하나다: `action`이 `blog.post.publish`인 `ApprovedActor`만 받고 공개만 한다
 - 결재한 공개는 올린 버전과 지금 버전이 같을 때만 한다. 임시 글이 바뀌어 막혔으면 실패 결과에 `currentVersion`을 실어 task가 그 버전으로 승인을 다시 올리게 한다 (`PostPublish.retargetOf`, 2026-12-01). 글의 지금 버전은 Lookups `post-version`(`PostQuery.versions`, 공간의 휴지통 밖 글)으로 task에 준다. AI가 처음 만든 글은 그 작업 id를 `posts.made_by_task`에 남기고(`Post.open`, 작업 토큰의 `Actor.runTask`), 작업들이 만든 아직 공개하지 않은 초안은 Lookups `task-drafts`(`PostQuery.draftsOf`, 서버 · 관리자만, 답의 열쇠는 글 id)로 준다 (2026-12-01: 다시 맡긴 회차가 새 초안을 만들지 않고 고치게). 같은 결재가 다시 오면 `platform.idempotency`에 남긴 첫 결과를 그대로 다시 낸다 (공개 뒤에는 버전이 달라 다시 판단하면 실패가 된다). 대상이 없어도 실패를 내야 작업이 끝난다: 예외로 던지면 일꾼이 되풀이하다 멈추고 작업은 끝나지 않는다
 - AI 도구의 초안(`saveDraft`)은 제목 · 본문의 비밀값을 판이 되기 전에 지운다 (platform의 `SensitivePolicy`). 주인이 편집기로 쓴 글은 지우지 않는다 (사람이 정한 것)

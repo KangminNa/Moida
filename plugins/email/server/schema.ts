@@ -4,7 +4,7 @@
 import { TableColumns } from '../../../apps/server/src/plugin-api';
 
 const { boolean, customType, integer, pgSchema, smallint, text, timestamp, uuid } = TableColumns;
-import type { DeliveryStatus, NotifyNoteStatus, SendKind, SendSource, SendStatus, SubscriberStatus, UsageKind } from './tables';
+import type { DeliveryStatus, NotifyNoteStatus, SendKind, SendSource, SendStatus, SubscriberAsked, SubscriberStatus, UsageKind } from './tables';
 
 const dateColumn = customType<{ data: string }>({ dataType: () => 'date' });
 const emailSchema = pgSchema('email');
@@ -30,6 +30,16 @@ export const deliveries = emailSchema.table('deliveries', {
   error: text('error'),
   claimed_at: timestamp('claimed_at', { withTimezone: true }),
   sent_at: timestamp('sent_at', { withTimezone: true }),
+});
+
+/** email.lists */
+export const lists = emailSchema.table('lists', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  name: text('name').notNull(),
+  daily_max: integer('daily_max').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
 });
 
 /** email.notify_apps */
@@ -86,6 +96,7 @@ export const sends = emailSchema.table('sends', {
   posts: uuid('posts').array().notNull(),
   send_after: timestamp('send_after', { withTimezone: true }),
   source: text('source').$type<SendSource>(),
+  list_id: uuid('list_id'),
 });
 
 /** email.subscribers */
@@ -102,6 +113,12 @@ export const subscribers = emailSchema.table('subscribers', {
   space_id: uuid('space_id'),
   account_id: uuid('account_id'),
   member_id: uuid('member_id'),
+  list_id: uuid('list_id'),
+  person_name: text('person_name'),
+  gets_posts: boolean('gets_posts').notNull(),
+  gets_news: boolean('gets_news').notNull(),
+  asked: text('asked').array().$type<SubscriberAsked[]>().notNull(),
+  ask_sent_at: timestamp('ask_sent_at', { withTimezone: true }),
 });
 
 /** email.usage */

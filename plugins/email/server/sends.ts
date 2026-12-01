@@ -10,7 +10,7 @@ import {
 import { appSettings, queueApp, startApp } from './app-mail';
 import { sends, subscribers } from './schema';
 import { unsubscribed } from './subscriptions';
-import type { SendRow, UsageKind } from './tables';
+import type { SendRow, SubscriberRow, UsageKind } from './tables';
 import { MailLimits } from './usage';
 import { DoneView, OverviewView, SendView, SubscriberView, UsageView } from './views';
 
@@ -57,7 +57,13 @@ export class PostPublished extends Command<PublishedInput> {
   async run(work: Work, _actor: Actor, input: PublishedInput): Promise<DoneView> {
     if (!this.site || !input.appId || input.status !== 'published') return new DoneView(false);
     if (await work.exists(sends, { post_id: input.postId })) return new DoneView(false);
-    if (!(await work.exists(subscribers, { app_id: input.appId, status: 'active' })))
+    if (
+      !(await work.exists(subscribers, {
+        app_id: input.appId,
+        status: 'active',
+        gets_posts: true,
+      }))
+    )
       return new DoneView(false);
     // 앱마다 새 글 소식을 따로 만들지 않을 수 있다 (2026-12-01: 매일 요약을 보내는 앱)
     if (!(await appSettings(work, input.appId)).post_notices) return new DoneView(false);
@@ -109,17 +115,16 @@ export class Overview extends Read<Record<string, never>> {
       SELECT s.*, (SELECT count(*)::int FROM email.subscribers p
                    WHERE p.status = 'active' AND CASE WHEN s.kind = 'news'
                      THEN p.space_id = s.space_id AND p.account_id IS NOT NULL
-                     ELSE p.app_id = s.app_id END) AS waiting
+                     WHEN s.kind = 'list' THEN p.list_id = s.list_id
+                     WHEN s.kind = 'post' THEN p.app_id = s.app_id AND p.gets_posts
+                     WHEN s.kind = 'app' THEN p.app_id = s.app_id AND p.gets_news
+                     ELSE false END) AS waiting
       FROM email.sends s WHERE s.space_id = ${space}
       ORDER BY s.created_at DESC LIMIT ${Overview.SENDS}`;
-    const people = await work.rows(
-      subscribers,
-      {},
-      {
-        order: ['created_at desc'],
-        limit: Overview.PEOPLE,
-      },
-    );
+    // 가입자 소식 메일에 동의한 계정만. 앱의 구독자 · 회원은 앱 관리 › 구독자 탭(people.ts), 받는 사람 목록은 목록 칸(lists.ts)
+    const people = await work.sql<SubscriberRow[]>`
+      SELECT * FROM email.subscribers WHERE account_id IS NOT NULL
+      ORDER BY created_at DESC LIMIT ${Overview.PEOPLE}`;
     return new OverviewView(
       this.ready,
       this.open,
@@ -199,18 +204,19 @@ export class StartSend extends Command<IdInput> {
   async run(work: Work, actor: Actor, input: IdInput): Promise<DoneView> {
     const send = await work.row(sends, { id: input.id, space_id: actor.requireSpace() });
     if (!send) throw new NotFound('없는 소식이에요');
+    if (send.kind === 'direct') throw new Conflict('구독자 탭에서 보낸 메일은 이미 나갔어요');
     if (send.kind === 'news')
       throw new Conflict('가입자 소식 메일은 대화의 결과 카드에서 승인하면 나가요');
-    if (send.kind === 'app' && send.status === 'draft')
-      throw new Conflict('일꾼이 쓴 앱 소식 메일은 대화의 결과 카드에서 승인하면 나가요');
+    if ((send.kind === 'app' || send.kind === 'list') && send.status === 'draft')
+      throw new Conflict('일꾼이 쓴 소식 메일은 대화의 결과 카드에서 승인하면 나가요');
     if (send.status !== 'ready') throw new Conflict('이미 보냈거나 취소한 소식이에요');
     // 앱 소식 메일 (2026-12-01): 연결 글을 기다리거나 보내지 않는 시간대를 지나 보낸다
-    if (send.kind === 'app') {
+    if (send.kind === 'app' || send.kind === 'list') {
       await startApp(work, send);
       return new DoneView(true);
     }
     // 새 글 소식: 그 앱의 구독자와 소식 받기를 켠 회원, 같은 주소는 한 번
-    const total = await queueApp(work, send.id, send.app_id ?? '');
+    const total = await queueApp(work, send.id, send.app_id ?? '', 'posts');
     await work.updateRows(
       sends,
       {

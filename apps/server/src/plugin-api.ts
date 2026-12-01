@@ -24,6 +24,8 @@
 // 0.18 (2026-11-29): EventStream — api 동작이 흘려보내기를 돌려주면 REST 입구가 SSE로 열어 둔다 (browser-tabs의 화면: 긴 물음 대신)
 // 0.22 (2026-12-01): lookup:member-news-address — 앱 소식 메일을 받기로 한 회원의 메일(회원 id → 메일, 서버 자신만).
 //     lookup:post-public — 공개 앱에 공개된 글(글 id → 주소). work.appSpaceId — 앱 함수가 부른 동작의 그 앱의 공간 (email의 앱 소식)
+// 0.23 (2026-12-01): lookup:member-name — 회원 id → 닉네임 (관리자의 동작 · 서버 자신만, email의 앱 구독자 탭).
+//     목록 파일 app.tab — 앱 관리에 플러그인의 탭 하나 ({ name, page }, page는 web/ 안의 화면, props에 appId)
 // 0.20 (2026-11-29): moida.site() — 이 Moida의 바깥 주소(웹 주소 · 공통 앱 도메인, SiteOrigins). 설정 type url — https://호스트만
 //     (email의 메일 링크가 다른 서버 주소로 가던 것)
 export {

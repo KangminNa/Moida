@@ -202,3 +202,66 @@ export class TablesShownInput extends BaseRequest {
     );
   }
 }
+
+/** PATCH api/community/admin/:appId/data/:table/:id/status { status }: 공개하는 표의 줄 공개 · 내리기 (관리자, 2026-12-01) */
+export class AdminRowStatusInput extends BaseRequest {
+  private constructor(
+    readonly row: AdminRowInput,
+    readonly status: string,
+  ) {
+    super();
+  }
+
+  static from(appId: string, table: string, id: string, body: unknown): AdminRowStatusInput {
+    const row = AdminRowInput.from(appId, table, id);
+    return BaseRequest.read(body, (f) => new AdminRowStatusInput(row, f.text('status', 20)));
+  }
+}
+
+/** 승인한 공개 (task.approval.granted, 동작 app.row.publish): 대상은 줄 id */
+export class ApprovedRowInput extends BaseRequest {
+  private constructor(
+    readonly approvalId: string,
+    readonly decidedBy: string,
+    readonly rowId: string,
+  ) {
+    super();
+  }
+
+  static from(data: Readonly<Record<string, unknown>>): ApprovedRowInput {
+    return BaseRequest.read(
+      data,
+      (f) => new ApprovedRowInput(f.uuid('approvalId'), f.uuid('decidedBy'), f.uuid('targetId')),
+    );
+  }
+}
+
+/**
+ * MCP app_rows { app_id, table, drafts_only?, limit? } (2026-12-01): 일꾼이 줄을 골라 공개 승인(app.row.publish)을 올린다.
+ * 공개하는 표면 기본은 임시 줄만
+ */
+export class ToolRowsInput extends BaseRequest {
+  private constructor(
+    readonly appId: string,
+    readonly list: DataListInput,
+    readonly draftsOnly: boolean,
+  ) {
+    super();
+  }
+
+  static from(raw: unknown): ToolRowsInput {
+    const body = (raw ?? {}) as Record<string, unknown>;
+    const list = DataListInput.from(String(body.table ?? ''), {
+      ...(body.limit === undefined ? {} : { limit: String(body.limit) }),
+    });
+    return BaseRequest.read(
+      raw,
+      (f) =>
+        new ToolRowsInput(
+          f.uuid('app_id'),
+          list,
+          'drafts_only' in body ? f.boolean('drafts_only') : true,
+        ),
+    );
+  }
+}
