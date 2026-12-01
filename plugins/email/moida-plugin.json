@@ -1,7 +1,7 @@
 {
   "name": "email",
-  "version": "0.10.0",
-  "moida": ">=0.20",
+  "version": "0.11.0",
+  "moida": ">=0.22",
   "description": "콘솔의 알림과 \"메일로 받기\"를 켠 자동화의 결과를 관리자 메일로 보내고, 방문자가 첫 화면의 앱 보기에서 앱의 새 글 소식을 메일로 구독한다. 회원 가입 · 비밀번호 다시 정하기의 인증코드 메일도 이 SMTP로 나간다. Gmail 같은 메일 회사의 SMTP(465, TLS)로 보낸다. 구독은 확인 메일의 링크를 눌러야 시작되고(두 번 확인), 메일마다 해지 링크가 있다. 새 글 소식은 관리자가 콘솔(일 › 메일 구독)에서 보내기를 눌러야 나간다",
   "guide": {
     "does": [
@@ -10,6 +10,7 @@
       "가입할 때 소식 메일 받기에 동의한 가입자에게, 대표가 쓰고 내가 승인한 소식 메일을 보내요",
       "회원 가입 · 비밀번호 다시 정하기의 인증코드 메일을 보내요. 꺼 두면 회원 가입을 받지 않아요",
       "방문자가 스토어에서 새 글 소식을 메일로 구독할 수 있어요. 소식은 내가 보내기를 눌러야 나가요",
+      "앱마다 받는 사람(구독자 + 그 앱 소식 받기를 켠 회원)에게 앱 소식 메일을 보내요. 앱 함수가 남기면 내가 일 › 메일 구독에서 보내기를, 일꾼이 쓰면 결과 카드에서 승인해야 나가요. 앱마다 하루 1~3통 · 보내지 않는 시간대를 정해요",
       "내가 앱 관리 › 모듈에서 켠 앱은 앱 함수로 회원 한 사람에게 알림 메일을 보내요. 알림 메일 받기를 켠 회원에게만, 하루 5개까지, 10분 안의 알림은 한 통으로 가요",
       "보내는 메일 수를 날 · 달마다 세고, 정한 상한(무료 한도)에 닿으면 더 보내지 않아요. 일 › 메일 구독에서 사용량을 봐요",
       "보내는 메일은 모두 같은 틀(머리 이름 · 강조색 · 바닥글)에 담겨, 굵게 · 목록 · 링크 같은 서식이 입혀진 메시지로 나가요"
@@ -130,6 +131,57 @@
         },
         "required": ["request_id", "subject", "body"]
       }
+    },
+    "mail_audience": {
+      "operation": "mailAudience",
+      "description": "앱 하나의 소식 메일을 받는 사람 수를 본다 (방문자 구독 subscribers · 그 앱 소식 받기를 켠 회원 members · 같은 주소를 하나로 센 total). 주소는 주지 않는다. mail_app_draft 전에 받는 사람이 있는지 볼 때 쓴다.",
+      "input": {
+        "properties": {
+          "app": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "앱 id 또는 앱 주소(slug). 공개된 앱만"
+          }
+        },
+        "required": ["app"]
+      }
+    },
+    "mail_app_draft": {
+      "operation": "draftAppMail",
+      "description": "앱 하나의 받는 사람(그 앱 구독자 + 그 앱 소식 받기를 켠 회원)에게 보낼 소식 메일 한 통(제목 · 본문)을 남긴다. 보내지 않는다: 답의 send_id로 request_approval(action email.app.send, target_kind email_send, target_id send_id, target_version 1)을 올리고, 관리자가 결과 카드에서 승인하면 나간다. posts에 이 메일이 소개하는 글 id를 적으면 그 글이 모두 공개된 뒤에 나간다(24시간 안에 공개되지 않으면 취소). 앱마다 하루 한도(기본 1통) · 보내지 않는 시간대가 있고, 받는 사람이 없거나 한도를 넘으면 거절한다. 스토어 가입자 모두에게 보내는 메일은 이 도구가 아니라 mail_news_draft다.",
+      "input": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "이 요청의 id. 응답을 받지 못해 다시 보낼 때는 같은 값을 쓴다"
+          },
+          "app": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "앱 id 또는 앱 주소(slug). 공개된 앱만"
+          },
+          "subject": {
+            "type": "string",
+            "maxLength": 150,
+            "description": "메일 제목 (앞에 [앱 이름]이 붙는다)"
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 20000,
+            "description": "메일 본문 (마크다운: 제목 · 굵게 · 목록 · 링크). 글은 링크로 소개한다. 개인 정보 · 비밀을 넣지 않는다"
+          },
+          "posts": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "string"
+            },
+            "description": "이 메일이 소개하는 글 id (있으면 모두 공개된 뒤에 나간다)"
+          }
+        },
+        "required": ["request_id", "app", "subject", "body"]
+      }
     }
   },
   "api": {
@@ -145,7 +197,13 @@
     "GET /apps/:app/usage": "appUsage",
     "POST /apps/:app/notify": "notifySwitch",
     "POST /notify": "notify",
-    "POST /notify-off/:token": "notifyOff"
+    "POST /notify-off/:token": "notifyOff",
+    "POST /app-audience": "audience",
+    "POST /app-broadcast": "broadcast",
+    "GET /apps/:app/mail": "appMail",
+    "POST /apps/:app/mail": "appMailSave",
+    "POST /apps/:app/post-notices": "postNoticesSwitch",
+    "GET /app-sends/:id": "getAppSend"
   },
   "client": {
     "file": "client/mail.js",
@@ -184,6 +242,11 @@
     "event:blog.post.published",
     "job:deliver",
     "action:test",
+    "event:community.member.news",
+    "lookup:member-news-address",
+    "lookup:post-public",
+    "tool:mail_audience",
+    "tool:mail_app_draft",
     "mail"
   ]
 }

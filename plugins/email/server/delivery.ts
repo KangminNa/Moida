@@ -1,4 +1,5 @@
 import { type Actor, Command, Operation, type Work } from '../../../apps/server/src/plugin-api';
+import { wakeWaiting } from './app-mail';
 import { lockUsage, type MailLimits, note, spent } from './usage';
 import { DoneView, MailBatchView, MailItemView } from './views';
 
@@ -43,6 +44,8 @@ export class ClaimMail extends Command<Record<string, never>> {
     await work.sql`
       UPDATE email.deliveries SET status = 'failed', error = '보냈는지 알 수 없어요 (시간 초과)'
       WHERE status = 'sending' AND claimed_at < now() - interval '10 minutes'`;
+    // 글이 공개되기를 기다리던 앱 소식: 공개됐으면 대기열로, 24시간이 지났으면 취소 (2026-12-01)
+    await wakeWaiting(work);
     await settle(work);
     await lockUsage(work);
     const used = await spent(work);
@@ -75,7 +78,7 @@ export class ClaimMail extends Command<Record<string, never>> {
         address: string | null;
         token: string | null;
         app_name: string | null;
-        kind: 'post' | 'news';
+        kind: 'post' | 'news' | 'app';
         title: string;
         link: string | null;
         body: string | null;
@@ -85,15 +88,18 @@ export class ClaimMail extends Command<Record<string, never>> {
         SELECT d.send_id, d.subscriber_id FROM email.deliveries d
         JOIN email.sends s ON s.id = d.send_id
         WHERE d.status = 'queued' AND s.status = 'sending'
+          AND (s.send_after IS NULL OR s.send_after <= now())
         ORDER BY s.created_at LIMIT ${room}
         FOR UPDATE OF d SKIP LOCKED),
       claimed AS (
         UPDATE email.deliveries d SET status = 'sending', claimed_at = now()
         FROM pick WHERE d.send_id = pick.send_id AND d.subscriber_id = pick.subscriber_id
         RETURNING d.send_id, d.subscriber_id)
-      SELECT c.send_id, c.subscriber_id, p.address, p.token, s.app_name, s.kind, s.title, s.link, s.body
+      SELECT c.send_id, c.subscriber_id, p.address, p.token, s.kind, s.title, s.link, s.body,
+        CASE WHEN s.kind = 'app' THEN coalesce(m.sender_name, s.app_name) ELSE s.app_name END AS app_name
       FROM claimed c JOIN email.sends s ON s.id = c.send_id
-      LEFT JOIN email.subscribers p ON p.id = c.subscriber_id AND p.status = 'active'`;
+      LEFT JOIN email.subscribers p ON p.id = c.subscriber_id AND p.status = 'active'
+      LEFT JOIN email.app_mail m ON m.app_id = s.app_id`;
     for (const p of posts) {
       if (!p.address || !p.token) {
         await work.sql`
@@ -117,6 +123,7 @@ export class ClaimMail extends Command<Record<string, never>> {
     }
     await note(work, 'post', items.filter((i) => i.kind === 'post').length, 0);
     await note(work, 'news', items.filter((i) => i.kind === 'news').length, 0);
+    await note(work, 'app', items.filter((i) => i.kind === 'app').length, 0);
     await settle(work);
     return new MailBatchView(items);
   }

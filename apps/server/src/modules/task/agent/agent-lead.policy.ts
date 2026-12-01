@@ -13,13 +13,14 @@ export class AgentLead {
   static readonly DEFAULT_NAME = '아리';
   /**
    * 대표가 승인 동작에 넣지 않아도 올리는 동작 (2026-11-15 C): 설정 바꾸기 · 코드 작업 열기 · 가입자 소식 메일 보내기(2026-11-27) ·
-   * 글 발행(2026-11-30: 자동화가 초안만 남기고 발행 카드를 못 올리던 것).
+   * 글 발행(2026-11-30: 자동화가 초안만 남기고 발행 카드를 못 올리던 것) · 앱 소식 메일 보내기(2026-12-01).
    * 대화가 곧 설정 창구라서다. 모두 승인 뒤에만 실행되고, 일꾼은 승인 동작에 넣어 준 경우만 (Agent.assertMayRequest)
    */
   static readonly PARTNER_ACTIONS: readonly string[] = [
     SettingKinds.ACTION,
     'code.task.start',
     'email.news.send',
+    'email.app.send',
     'blog.post.publish',
   ];
   /** 새 대표의 칸 (마이그레이션 20261118160000과 같은 값, 이름은 DEFAULT_NAME). 도구는 만들 때 서버의 로그인으로 고른다 */

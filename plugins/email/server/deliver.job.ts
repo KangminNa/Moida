@@ -4,7 +4,7 @@ import type { NoticeMail } from './notice-mail';
 import type { SmtpGateway } from './smtp.gateway';
 
 type Item = {
-  kind: 'confirm' | 'post' | 'news';
+  kind: 'confirm' | 'post' | 'news' | 'app';
   address: string;
   token: string;
   apps: string[];
@@ -86,15 +86,18 @@ export class DeliverJob extends BaseJob {
         ? mail.confirm(item.address, item.token, item.apps)
         : item.kind === 'news'
           ? mail.news(item.address, item.token, item.title, item.body)
-          : mail.post(
-              item.address,
-              item.token,
-              item.apps[0] ?? '',
-              item.title,
-              item.link,
-              item.body,
-            );
-    return this.deliver(message, item.kind === 'post' ? (item.apps[0] ?? 'Moida') : 'Moida');
+          : item.kind === 'app'
+            ? mail.app(item.address, item.token, item.apps[0] ?? 'Moida', item.title, item.body)
+            : mail.post(
+                item.address,
+                item.token,
+                item.apps[0] ?? '',
+                item.title,
+                item.link,
+                item.body,
+              );
+    const named = item.kind === 'post' || item.kind === 'app';
+    return this.deliver(message, named ? (item.apps[0] ?? 'Moida') : 'Moida');
   }
 
   /** SMTP로 한 통. 실패하면 메일 서버의 글 (받는 사람 주소는 싣지 않는다) */

@@ -121,7 +121,7 @@ export class DraftNews extends Command<DraftInput> {
   }
 }
 
-type DecidedInput = {
+export type DecidedInput = {
   approvalId: string;
   action: string;
   spaceId: string;
@@ -130,7 +130,7 @@ type DecidedInput = {
 };
 
 /** 결재가 정해진 이벤트 (task.approval.*)의 칸 */
-abstract class NewsDecision extends Command<DecidedInput> {
+export abstract class NewsDecision extends Command<DecidedInput> {
   readonly allow = Operation.SYSTEM;
 
   input(raw: unknown): DecidedInput {
