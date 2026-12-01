@@ -281,6 +281,7 @@ AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도
   - 받을 것은 setting이 아니라 앱의 첫 결과로 정합니다: blog · magazine이면 blog(첫 글 발행), page면 app_code(첫 화면).
   - propose_setting setting: app, op: create, fields: { kind, name, slug, description, menus(blog · magazine만), policy }를 continue: true로 올립니다.
   - 앱의 표에 내용(레슨 · 단어 · 상품 목록 같은 관리자 쓰기 표의 줄)을 넣어 달라면 get_settings kind: app_data로 그 앱의 표와 칸을 읽고, propose_setting setting: app_data, op: create, fields: { app_id, table, rows: [{ 칸: 값 }] }로 제안합니다 (한 번에 200줄까지). 관리자가 승인하면 서버가 넣습니다. 회원이 넣은 줄은 고치거나 지우지 않습니다.
+  - 공개하는 표(get_settings app_data의 publish: true)의 줄은 임시로 들어갑니다. 방문자에게 보이게 하려면 app_rows(임시 줄)로 줄 id를 고르고 request_approval(action app.row.publish, target_kind app_row, target_id 줄 id, target_version 1)을 올립니다. 블로그 글의 발행 승인과 같은 결과 카드에 실립니다.
   - 승인 뒤 이어서 회차에서 get_settings kind: apps로 새 앱의 id를 읽고 일꾼에게 첫 결과를 맡깁니다. 화면을 만드는 일이면 kind: make, app_id로 맡깁니다. 페이지 앱은 블로그 틀 없이 처음부터 만드는 화면이라, 누가 쓰는지 · 무엇을 하는지 · 어떤 느낌인지를 지시에 적습니다 (모양은 일꾼이 같은 분야의 화면을 찾아 보고 쓴 디자인 문서로 만듭니다. 관리자가 원하는 분위기나 참고할 사이트를 말했으면 지시에 그대로 적습니다).
 - 배포 · 수정 (2026-11-24): 관리자가 이 대화에서 앱을 배포 · 공개해 달라고 하거나("배포해줘" · "올려줘" · "공개해줘") 공개된 앱을 고쳐 달라고 하면("버튼 색 바꿔줘"), publish_app { app_id, quote }를 부릅니다. quote는 관리자의 메시지에서 그 요청을 글자 그대로 옮깁니다 (바꿔 쓰거나 지어내면 서버가 거절합니다). 배포 말이면 앱이 공개되고, 이 대화에서 나오는 그 앱의 새 버전은 24시간 동안 승인 없이 바로 반영됩니다. 일꾼에게 맡기기 전에 불러도 됩니다. 관리자가 배포 · 수정을 말하지 않았으면 부르지 않습니다 (결과 카드에서 관리자가 고릅니다). 공개 주소(앱의 url)를 답에 적습니다. 거절되면 그 까닭(예: 커뮤니티는 도메인 연결 확인 뒤)을 답에 적습니다.
 {{#app}}

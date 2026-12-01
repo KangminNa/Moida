@@ -6,11 +6,16 @@ import { AppModulesSpec, type AppModuleValue } from './app-module-spec';
 /** 그리는 법 (moida.json의 render): 파일 그대로(정적 앱)뿐이다. 템플릿 앱은 2026-11-28에 없앴다 (스토어 14 A5) */
 export type AppCodeRender = 'static';
 
-/** 선언한 표 하나 (moida.json의 tables, 스토어 12.1): 칸 이름 → 타입, 읽기 · 쓰기 규칙 */
+/**
+ * 선언한 표 하나 (moida.json의 tables, 스토어 12.1): 칸 이름 → 타입, 읽기 · 쓰기 규칙.
+ * publish (2026-12-01): 공개하는 표. Moida가 status 칸(draft · published)을 붙이고 방문자 · 회원은 공개한 줄만 본다.
+ * 쓰기는 임시(draft)까지이고 공개는 관리자의 [공개]나 승인(app.row.publish)으로만 (원칙 7)
+ */
 export interface AppTableSpec {
   columns: Readonly<Record<string, string>>;
   read: string;
   write: string;
+  publish?: boolean;
 }
 
 /** 고정 화면에 입히는 테마 (moida.json의 theme): 색은 #rrggbb, 로고는 묶음의 파일 이름 */
@@ -238,7 +243,12 @@ export class AppManifest {
       tables: Object.fromEntries(
         Object.entries(this.tables).map(([name, t]) => [
           name,
-          { columns: { ...t.columns }, read: t.read, write: t.write },
+          {
+            columns: { ...t.columns },
+            read: t.read,
+            write: t.write,
+            ...(t.publish ? { publish: true } : {}),
+          },
         ]),
       ),
       modules:
@@ -328,16 +338,19 @@ export class AppManifest {
       );
     if (raw === null || typeof raw !== 'object' || Array.isArray(raw))
       throw new RuleViolation(`표 ${name}의 선언은 객체로 적어요`);
-    const { columns, read, write } = raw as Record<string, unknown>;
+    const { columns, read, write, publish } = raw as Record<string, unknown>;
+    if (publish !== undefined && typeof publish !== 'boolean')
+      throw new RuleViolation(`표 ${name}의 공개(publish)는 true · false로 적어요`);
+    const reserved = publish === true ? [...AppManifest.BUILT_IN, 'status'] : AppManifest.BUILT_IN;
     if (columns === null || typeof columns !== 'object' || Array.isArray(columns))
       throw new RuleViolation(`표 ${name}의 칸(columns)은 이름 → 타입의 객체로 적어요`);
     const listed = Object.entries(columns as Record<string, unknown>);
     if (listed.length === 0 || listed.length > AppManifest.COLUMNS_MAX)
       throw new RuleViolation(`표 ${name}의 칸은 1~${AppManifest.COLUMNS_MAX}개예요`);
     for (const [column, type] of listed) {
-      if (!AppManifest.NAME.test(column) || AppManifest.BUILT_IN.includes(column))
+      if (!AppManifest.NAME.test(column) || reserved.includes(column))
         throw new RuleViolation(
-          `쓸 수 없는 칸 이름이에요: ${name}.${column} (${AppManifest.BUILT_IN.join(' · ')}는 Moida가 붙여요)`,
+          `쓸 수 없는 칸 이름이에요: ${name}.${column} (${reserved.join(' · ')}는 Moida가 붙여요)`,
         );
       if (typeof type !== 'string' || !AppManifest.TYPES.includes(type))
         throw new RuleViolation(
@@ -352,6 +365,11 @@ export class AppManifest {
       throw new RuleViolation(
         `표 ${name}의 쓰기 규칙(write)은 ${AppManifest.WRITES.join(' · ')} 중 하나예요`,
       );
-    return { columns: Object.fromEntries(listed) as Record<string, string>, read, write };
+    return {
+      columns: Object.fromEntries(listed) as Record<string, string>,
+      read,
+      write,
+      ...(publish === true ? { publish: true } : {}),
+    };
   }
 }

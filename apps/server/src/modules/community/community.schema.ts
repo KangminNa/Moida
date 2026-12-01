@@ -110,6 +110,7 @@ export const appTables = communitySchema.table('app_tables', {
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   version: integer('version').notNull(),
   space_id: uuid('space_id').notNull(),
+  publish: boolean('publish').notNull(),
 });
 
 /** community.comments */

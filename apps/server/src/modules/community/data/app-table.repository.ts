@@ -58,22 +58,29 @@ export class AppTableRepository extends TableRepository<AppTableRow, AppTable> {
       await run(
         `ALTER TABLE ${at} ADD COLUMN IF NOT EXISTS "${column}" ${AppTable.SQL_TYPES[type]}`,
       );
+    // 공개하는 표 (2026-12-01): 새 줄은 임시. 회원 쪽은 공개한 줄만 읽고, 쓰기는 임시까지다
+    if (table.publishes)
+      await run(`ALTER TABLE ${at} ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'draft'
+        CHECK (status IN ('draft', 'published'))`);
+    const shown = table.publishes ? ` AND status = 'published'` : '';
+    const drafted = table.publishes ? ` AND status = 'draft'` : '';
     await run(`CREATE INDEX IF NOT EXISTS "${table.name}_owner" ON ${at} (owner, id DESC)`);
     await run(`ALTER TABLE ${at} ENABLE ROW LEVEL SECURITY`);
     await run(`GRANT SELECT, INSERT, UPDATE, DELETE ON ${at} TO ${role}`);
     const me = AppTableRepository.ME;
     const mine = `owner::text = ${me}`;
     const reads = { anyone: 'true', member: `${me} IS NOT NULL`, owner: mine, admin: 'false' };
-    const inserts = table.writeRule === 'admin' ? 'false' : `${me} IS NOT NULL AND ${mine}`;
+    const inserts =
+      table.writeRule === 'admin' ? 'false' : `${me} IS NOT NULL AND ${mine}${drafted}`;
     const edits = table.writeRule === 'owner' ? mine : 'false';
     for (const name of ['moida_read', 'moida_insert', 'moida_update', 'moida_delete'])
       await run(`DROP POLICY IF EXISTS ${name} ON ${at}`);
     await run(
-      `CREATE POLICY moida_read ON ${at} FOR SELECT TO ${role} USING (${reads[table.readRule]})`,
+      `CREATE POLICY moida_read ON ${at} FOR SELECT TO ${role} USING ((${reads[table.readRule]})${shown})`,
     );
     await run(`CREATE POLICY moida_insert ON ${at} FOR INSERT TO ${role} WITH CHECK (${inserts})`);
     await run(
-      `CREATE POLICY moida_update ON ${at} FOR UPDATE TO ${role} USING (${edits}) WITH CHECK (${edits})`,
+      `CREATE POLICY moida_update ON ${at} FOR UPDATE TO ${role} USING (${edits}) WITH CHECK ((${edits})${drafted})`,
     );
     await run(`CREATE POLICY moida_delete ON ${at} FOR DELETE TO ${role} USING (${edits})`);
   }
@@ -184,6 +191,24 @@ export class AppTableRepository extends TableRepository<AppTableRow, AppTable> {
     const done = await this.sql`
       UPDATE ${this.at(table)} SET ${this.sql(set as unknown as Record<string, string>)} WHERE id = ${id}`;
     return done.count;
+  }
+
+  /** 공개하는 표의 줄 하나의 공개 범위 (관리자 · 승인만, 서버 역할). 바뀐 줄 수 */
+  async setStatus(table: AppTable, id: string, status: string, now: Date): Promise<number> {
+    const done = await this.sql`
+      UPDATE ${this.at(table)} SET status = ${status}, updated_at = ${now} WHERE id = ${id}`;
+    return done.count;
+  }
+
+  /** 공간의 열린 공개하는 표 (승인한 공개가 줄 id로 표를 찾는다) */
+  publishingOf(spaceId: string): Promise<AppTable[]> {
+    return this.find({ space_id: spaceId, open: true, publish: true }, { order: ['name'] });
+  }
+
+  /** 이 표에 이 id의 줄이 있는가 (서버 역할) */
+  async hasRow(table: AppTable, id: string): Promise<boolean> {
+    const [row] = await this.sql`SELECT 1 FROM ${this.at(table)} WHERE id = ${id}`;
+    return row !== undefined;
   }
 
   /** 줄 하나 지우기. 지운 줄 수 */

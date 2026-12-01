@@ -20,6 +20,7 @@ import {
   AdminAppInput,
   AdminDataInput,
   AdminRowInput,
+  AdminRowStatusInput,
   AdminRowsInput,
   DataEditInput,
   DataListInput,
@@ -29,6 +30,7 @@ import {
 import { AppDataQuery } from './app-data.query';
 import { AppDataService } from './app-data.service';
 import type { AppRowsAddedView, AppRowsView, AppRowView, AppTablesView } from './app-data.view';
+import { AppRowPublishService } from './app-row-publish.service';
 
 // 앱 데이터 (스토어 12.4). 앱 도메인에서만 (기본 도메인은 404). 표 · 칸은 그 앱의 보이는 버전이 moida.json에 선언한 것.
 //   GET    api/community/data/:table?<칸>=<연산>.<값>&order=&limit=&offset=   줄 읽기 (읽기 규칙은 DB가 거른다)
@@ -91,12 +93,14 @@ export class AppDataController {
 //   GET    api/community/admin/:appId/data/:table          줄 읽기 (모든 줄, 조건 · 정렬은 회원 쪽과 같다)
 //   POST   api/community/admin/:appId/data/:table          줄 넣기 { rows: [{ 칸: 값 }] }
 //   DELETE api/community/admin/:appId/data/:table/:id      줄 지우기
+//   PATCH  api/community/admin/:appId/data/:table/:id/status { status }  공개하는 표의 줄 공개 · 내리기 (draft · published)
 //   GET    api/community/admin/:appId/export               앱 데이터 · 회원 내보내기 (zip)
 @Controller('api/community/admin/:appId')
 export class AppDataAdminController {
   constructor(
     private readonly query: AppDataQuery,
     private readonly data: AppDataService,
+    private readonly publish: AppRowPublishService,
   ) {}
 
   @Get('data')
@@ -134,6 +138,18 @@ export class AppDataAdminController {
     @Param('id') id: string,
   ): Promise<void> {
     return this.data.removeRow(actor, AdminRowInput.from(appId, table, id));
+  }
+
+  @Patch('data/:table/:id/status')
+  @HttpCode(204)
+  status(
+    @CurrentActor() actor: Actor,
+    @Param('appId') appId: string,
+    @Param('table') table: string,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<void> {
+    return this.publish.setStatus(actor, AdminRowStatusInput.from(appId, table, id, body));
   }
 
   @Get('export')

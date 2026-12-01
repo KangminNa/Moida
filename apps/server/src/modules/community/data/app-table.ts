@@ -16,9 +16,18 @@ export interface AppDataFilter {
 // 앱이 선언한 표 하나 (community.app_tables, 스토어 12.4). 실제 표는 앱마다의 스키마(schemaOf)에 있고, 이 줄이 그 표에서
 // 지금 열려 있는 칸과 규칙을 말한다: 회원 쪽 API는 여기 있는 이름만 SQL에 쓰고, 값은 여기서 칸의 타입에 맞춰 검사한다.
 // 선언에서 빠진 표는 닫힌다(open false). 표 · 칸을 DB에서 지우지는 않는다 (원칙 2).
+// 공개하는 표(publish, 2026-12-01): Moida가 status 칸(draft · published)을 붙인다. 방문자 · 회원은 공개한 줄만 보고,
+// 회원 · 함수 · AI의 쓰기는 임시까지다 (고치면 다시 임시). 공개는 관리자의 [공개]나 승인(app.row.publish)으로만 (원칙 7)
 export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
   /** 모든 표에 Moida이 붙이는 칸 */
   static readonly BUILT_IN: readonly string[] = ['id', 'owner', 'created_at', 'updated_at'];
+  /** 공개하는 표에 Moida가 붙이는 칸과 그 값 */
+  static readonly STATUS = 'status';
+  static readonly DRAFT = 'draft';
+  static readonly PUBLISHED = 'published';
+  static readonly STATUSES: readonly string[] = [AppTable.DRAFT, AppTable.PUBLISHED];
+  /** 승인 동작: 공개하는 표의 줄 하나를 공개한다 (대상은 줄 id) */
+  static readonly PUBLISH_ACTION = 'app.row.publish';
   /** 선언의 타입 → Postgres 타입 */
   static readonly SQL_TYPES: Readonly<Record<string, string>> = {
     text: 'text',
@@ -60,7 +69,7 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
     seq: number,
     now: Date,
   ): AppTable {
-    const { columns, read, write } = AppTable.specOf(name, spec);
+    const { columns, read, write, publish } = AppTable.specOf(name, spec);
     return new AppTable(
       {
         id: BaseEntity.newId(),
@@ -70,6 +79,7 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
         columns,
         read_rule: read,
         write_rule: write,
+        publish,
         open: true,
         applied_seq: seq,
         created_at: now,
@@ -108,6 +118,24 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
     return this.row.write_rule;
   }
 
+  /** 공개하는 표인가 (status 칸이 있다) */
+  get publishes(): boolean {
+    return this.row.publish;
+  }
+
+  /** 쓰기(고치기)의 값: 공개하는 표면 다시 임시로 (공개는 승인 · 관리자만) */
+  edited(values: Readonly<Record<string, unknown>>): Record<string, unknown> {
+    return this.row.publish ? { ...values, [AppTable.STATUS]: AppTable.DRAFT } : { ...values };
+  }
+
+  /** 관리자가 고른 공개 범위. 공개하는 표가 아니거나 모르는 값이면 RuleViolation */
+  statusOf(status: string): string {
+    if (!this.row.publish) throw new RuleViolation(`공개하는 표가 아니에요: ${this.row.name}`);
+    if (!AppTable.STATUSES.includes(status))
+      throw new RuleViolation(`공개 범위는 ${AppTable.STATUSES.join(' · ')} 중 하나예요`);
+    return status;
+  }
+
   /** 열려 있는 칸: 이름 → 선언의 타입 */
   get columns(): Readonly<Record<string, string>> {
     return this.row.columns as Record<string, string>;
@@ -115,15 +143,20 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
 
   /** 응답에 싣는 칸 이름 (붙인 칸 + 선언한 칸) */
   get columnNames(): readonly string[] {
-    return [...AppTable.BUILT_IN, ...Object.keys(this.columns)];
+    return [
+      ...AppTable.BUILT_IN,
+      ...(this.row.publish ? [AppTable.STATUS] : []),
+      ...Object.keys(this.columns),
+    ];
   }
 
   /** 보이는 버전이 다시 선언했다: 칸 · 규칙을 그 선언으로 바꾸고 연다 */
   declare(spec: unknown, seq: number, now: Date): void {
-    const { columns, read, write } = AppTable.specOf(this.row.name, spec);
+    const { columns, read, write, publish } = AppTable.specOf(this.row.name, spec);
     this.put('columns', columns);
     this.put('read_rule', read);
     this.put('write_rule', write);
+    this.put('publish', publish);
     this.put('open', true);
     this.put('applied_seq', seq);
     this.put('updated_at', now);
@@ -211,6 +244,7 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
   private kindOf(column: string): string {
     if (column === 'id' || column === 'owner') return 'uuid';
     if (column === 'created_at' || column === 'updated_at') return 'time';
+    if (column === AppTable.STATUS && this.row.publish) return 'text';
     const type = this.columns[column];
     if (type === undefined) throw AppTable.invalid(column, `표 ${this.row.name}에 없는 칸이에요`);
     return type;
@@ -257,10 +291,16 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
   private static specOf(
     name: string,
     spec: unknown,
-  ): { columns: Record<string, string>; read: AppTableReadRule; write: AppTableWriteRule } {
-    const { columns, read, write } = (spec ?? {}) as Record<string, unknown>;
+  ): {
+    columns: Record<string, string>;
+    read: AppTableReadRule;
+    write: AppTableWriteRule;
+    publish: boolean;
+  } {
+    const { columns, read, write, publish } = (spec ?? {}) as Record<string, unknown>;
     const listed = Object.entries((columns ?? {}) as Record<string, unknown>);
-    const named = (text: string) => AppTable.NAME.test(text) && !AppTable.BUILT_IN.includes(text);
+    const reserved = publish === true ? [...AppTable.BUILT_IN, AppTable.STATUS] : AppTable.BUILT_IN;
+    const named = (text: string) => AppTable.NAME.test(text) && !reserved.includes(text);
     if (!AppTable.NAME.test(name) || listed.length === 0)
       throw new RuleViolation(`표 선언이 틀렸어요: ${name}`);
     for (const [column, type] of listed)
@@ -274,6 +314,7 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
       columns: Object.fromEntries(listed) as Record<string, string>,
       read: read as AppTableReadRule,
       write: write as AppTableWriteRule,
+      publish: publish === true,
     };
   }
 }

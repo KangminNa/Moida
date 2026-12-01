@@ -56,6 +56,7 @@ export class AppTablesView {
         columns: t.columns as Record<string, string>,
         read: t.read_rule,
         write: t.write_rule,
+        publish: t.publish,
         open: t.open,
         appliedSeq: t.applied_seq,
         rows: t.rows,
@@ -76,6 +77,7 @@ export class AppDataSettingsView {
         columns: t.columns as Record<string, string>,
         read: t.read_rule,
         write: t.write_rule,
+        publish: t.publish,
       })),
     };
   }
