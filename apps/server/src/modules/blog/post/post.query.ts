@@ -186,10 +186,12 @@ export class PostQuery extends BaseQuery {
    * 공간의 휴지통 밖 글만, 공간이 없는 요청자(방문자)에게는 없다
    */
   async versions(actor: Actor, ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
-    if (actor.spaceId === null) return new Map();
+    // 서버(system)는 공간 없이 묻는다 (대화가 가라앉으면 글 공개 결재를 올릴 때, 2026-12-01). 방문자는 없다
+    if (actor.spaceId === null && !actor.canManage()) return new Map();
+    const space = actor.spaceId === null ? this.sql`` : this.sql`AND space_id = ${actor.spaceId}`;
     const rows = await this.sql<Pick<PostRow, 'id' | 'version'>[]>`
       SELECT id, version FROM blog.posts
-      WHERE id = ANY(${ids as string[]}::uuid[]) AND space_id = ${actor.spaceId} AND deleted_at IS NULL`;
+      WHERE id = ANY(${ids as string[]}::uuid[]) ${space} AND deleted_at IS NULL`;
     return new Map(rows.map((r) => [r.id, String(r.version)]));
   }
 
