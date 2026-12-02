@@ -8,7 +8,7 @@ import { type PackageCapabilitySpec, PluginCapabilities } from './plugin-capabil
 // 서버를 시작할 때 들어 있는 플러그인을 모두 읽고 검사한다. 틀리면 시작하지 않는다.
 
 /** 플러그인이 지원하는 Moida 플러그인 API 버전 */
-const MOIDA_PLUGIN_API = '0.24';
+const MOIDA_PLUGIN_API = '0.25';
 
 /** 웹 화면 자리. 늘릴 때는 웹의 <Slot>과 문서를 함께 고친다 */
 const WEB_SLOTS: readonly string[] = ['post.after', 'store.after'];
@@ -29,6 +29,7 @@ const WEB_SLOTS: readonly string[] = ['post.after', 'store.after'];
  *   menu          콘솔 메뉴와 화면을 더한다 (목록 파일 menu)
  *   task:request  동작이 task.task.requested 이벤트로 에이전트에게 일을 맡긴다
  *   chat          쓰기 동작이 관리자의 대화에 말을 넣는다 (work.sendChat, 메신저 패키지. 결재는 못 한다)
+ *   source        에이전트가 부른 동작이 그 일의 출처 장부에 검색어 · 읽은 페이지를 남긴다 (work.noteSource, 0.25)
  */
 const USES = [
   /^table$/,
@@ -37,6 +38,7 @@ const USES = [
   /^menu$/,
   /^task:request$/,
   /^chat$/,
+  /^source$/,
   /^delegate:[a-z][a-z0-9_]*$/,
   /^event:[a-z*][a-z_.*]*$/,
   /^job:[a-z][a-z0-9-]*$/,

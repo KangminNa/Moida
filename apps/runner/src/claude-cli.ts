@@ -117,7 +117,8 @@ export class ClaudeCli implements AiTool {
     const { runToken } = job;
     this.browser = runToken === null ? null : BrowserMcp.for(job, this.browserUrl);
     this.shell = job.sandboxed && room !== null && runToken !== null;
-    this.web = runToken !== null;
+    // 웹 검색: 서버의 web_search가 있으면 그 길 하나 (내장 WebSearch를 끈다, Moida 2 찾기)
+    this.web = runToken !== null && !job.runtime.serverSearch;
     this.runtime = job.runtime;
     this.tools = runToken === null || job.sandboxed ? [] : job.runtime.tools;
     this.memo = runToken !== null && job.lineage !== null;

@@ -28,6 +28,8 @@
 //     목록 파일 app.tab — 앱 관리에 플러그인의 탭 하나 ({ name, page }, page는 web/ 안의 화면, props에 appId)
 // 0.20 (2026-11-29): moida.site() — 이 Moida의 바깥 주소(웹 주소 · 공통 앱 도메인, SiteOrigins). 설정 type url — https://호스트만
 //     (email의 메일 링크가 다른 서버 주소로 가던 것)
+// 0.25 (2026-12-02, Moida 2 찾기): work.noteSource(uses의 source) — 에이전트가 부른 동작이 그 일의 출처 장부에 검색어 · 읽은 페이지를
+//     남긴다 (web-search · browser-tabs). SourceTier — 주소의 출처 등급 (공식 · 원문 · 언론 · 커뮤니티 · 모름)
 export {
   ActionResult,
   Actor,
@@ -57,12 +59,15 @@ export {
   type OwnCall,
   OwnerActor,
   type PluginContext,
+  type PluginSource,
   Read,
   type RequestFields,
   type RowOf,
   Rule,
   RuleViolation,
   type SiteOrigins,
+  SourceTier,
+  type SourceTierName,
   type StreamEvent,
   SystemActor,
   TableColumns,

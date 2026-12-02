@@ -72,9 +72,11 @@ import { ScheduleFollowHandler } from './schedule/schedule-follow.handler';
 import { SettingApplyHandler } from './setting-change/setting-apply.handler';
 import { SettingQuery } from './setting-change/setting-change.query';
 import { SettingChangeService } from './setting-change/setting-change.service';
+import { SourceService } from './source/source.service';
 import { AgentlessService } from './task/agentless.service';
 import { AgentlessRequestHandler } from './task/agentless-request.handler';
 import { JobService } from './task/job.service';
+import { JobSubmitService } from './task/job-submit.service';
 import { LeadTalkService } from './task/lead-talk.service';
 import { LeaseJob } from './task/lease.job';
 import { SubtaskService } from './task/subtask.service';
@@ -166,6 +168,8 @@ import { WebPageGateway } from './web/web-page.gateway';
     ChatUpdateHandler,
     // 결과 결재 (2차 2단계): 가라앉은 회차 → 검사 · 검토 · 결과 카드, 카드의 수정 요청 · 반려 → 멈추고 다음 회차
     ChatResultService,
+    SourceService,
+    JobSubmitService,
     AppCodeCardService,
     ChatResultHandler,
     // 검수 (2026-11-20): 끝난 검수 작업 → 결재에 검수의 결정 (통과면 검수자가 승인)

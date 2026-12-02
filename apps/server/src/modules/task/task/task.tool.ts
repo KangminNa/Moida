@@ -5,6 +5,7 @@ import { PlanUsage } from '../usage/plan-usage';
 import { JobService } from './job.service';
 import type { NextJobsView } from './job.view';
 import type { JobStateView, ProgressView } from './job-state.view';
+import { JobSubmitService } from './job-submit.service';
 import { SubmitResultInput } from './submit-result.input';
 import { NextJobsInput, ReleaseJobInput, ReportProgressInput } from './task.input';
 
@@ -172,7 +173,7 @@ export class SubmitResultTool extends BaseTool {
     required: ['task_id', 'request_id', 'status'],
   };
 
-  constructor(private readonly tasks: JobService) {
+  constructor(private readonly tasks: JobSubmitService) {
     super();
   }
 

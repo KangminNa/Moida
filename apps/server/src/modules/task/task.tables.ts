@@ -644,6 +644,28 @@ export interface SkillRow {
 }
 export type SkillNew = Partial<SkillRow> & Pick<SkillRow, 'id' | 'space_id' | 'name'>;
 
+/** task.sources.kind (값 목록 CHECK) */
+export const SOURCE_KIND = ['query', 'page'] as const;
+export type SourceKind = (typeof SOURCE_KIND)[number];
+/** task.sources.tier (값 목록 CHECK) */
+export const SOURCE_TIER = ['official', 'primary', 'press', 'community', 'unknown'] as const;
+export type SourceTier = (typeof SOURCE_TIER)[number];
+/** task.sources */
+export interface SourceRow {
+  id: string;
+  space_id: string;
+  task_id: string;
+  kind: SourceKind;
+  via: string;
+  url: string | null;
+  asked: string | null;
+  title: string | null;
+  query: string | null;
+  tier: SourceTier | null;
+  created_at: Date;
+}
+export type SourceNew = Partial<SourceRow> & Pick<SourceRow, 'id' | 'space_id' | 'task_id' | 'kind' | 'via'>;
+
 /** task.task_events.kind (값 목록 CHECK) */
 export const TASK_EVENT_KIND = ['read', 'write', 'result', 'error'] as const;
 export type TaskEventKind = (typeof TASK_EVENT_KIND)[number];

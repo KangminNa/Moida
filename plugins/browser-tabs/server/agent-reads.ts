@@ -113,7 +113,13 @@ export class PageReadResults extends Read<ResultInput> {
     for (;;) {
       const rows = await work.rows(reads, where, { order: ['request_id'] });
       const pending = rows.some((r) => r.status === 'requested');
-      if (!pending || Date.now() >= deadline) return new PageReadListView(rows, true);
+      if (!pending || Date.now() >= deadline) {
+        // 읽은 페이지는 그 일의 출처 장부에 (Moida 2 찾기, 플러그인 API 0.25): 답의 출처 검사가 이 주소를 읽은 것으로 본다
+        for (const row of rows)
+          if (row.status === 'done')
+            await work.noteSource({ kind: 'page', url: row.url, title: row.title });
+        return new PageReadListView(rows, true);
+      }
       await new Promise((done) => setTimeout(done, 1000));
     }
   }

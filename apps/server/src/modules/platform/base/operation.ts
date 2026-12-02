@@ -1,6 +1,7 @@
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
 import type { LeasedWork } from '../plugin/leases';
 import type { ChatSent } from '../plugin/plugin-chats';
+import type { PluginSource } from '../plugin/plugin-sources';
 import type { Actor } from './actor';
 import { BaseRequest, type RequestFields } from './base-request';
 import type { ToolAnswer } from './base-tool';
@@ -85,6 +86,9 @@ type ChatPort = (
 /** 닫힌 대상의 결재 거두기 (플러그인 API 0.21): 부르는 쪽의 연결(트랜잭션)에 묶인 PluginApprovals.withdraw */
 type ApprovalPort = (spaceId: string, targetKind: string, targetId: string) => Promise<number>;
 
+/** 출처 장부에 남기기 (플러그인 API 0.25): 부른 사람(작업 토큰)과 연결에 묶인 PluginSources.note */
+type SourcePort = (source: PluginSource) => Promise<void>;
+
 /**
  * 동작이 일하는 자리: 자기 스키마의 표만 조건 규칙으로 읽고 쓰고, 이벤트를 남긴다.
  * 그 기능만의 쿼리(표 잇기 · 모으기)는 work.sql로 쓴다 (자기 스키마만: pnpm check가 본다).
@@ -126,8 +130,20 @@ export class Work extends TableWriter {
      * 공간을 모르는 방문자의 동작에서 그 앱의 공간으로 적어야 할 때 (email의 앱 소식). 그 밖은 null
      */
     readonly appSpaceId: string | null = null,
+    /** 출처 장부 (플러그인 API 0.25, uses의 source). 허락받지 않았으면 null */
+    private readonly sources: SourcePort | null = null,
   ) {
     super();
+  }
+
+  /**
+   * 에이전트가 지금 하는 일의 출처 장부에 하나를 남긴다 (플러그인 API 0.25, Moida 2 찾기, uses의 source):
+   * 검색어(kind query) · 읽은 페이지(kind page). 작업 토큰으로 불린 동작이 아니면 아무것도 남지 않는다.
+   * 장부는 결과의 출처 검사(이 일에서 읽은 주소인가)가 읽는다
+   */
+  noteSource(source: PluginSource): Promise<void> {
+    if (!this.sources) throw new Error('출처 장부를 쓰려면 목록 파일의 uses에 source를 적어요');
+    return this.sources(source);
   }
 
   /**

@@ -37,6 +37,7 @@ describe('GET /api/plugins', () => {
         'map',
         'messenger-telegram',
         'sync-github',
+        'web-search',
       ],
     );
     const sync = list.find((p) => p.name === 'sync-github') as Record<string, unknown>;
