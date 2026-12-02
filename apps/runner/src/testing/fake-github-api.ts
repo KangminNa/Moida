@@ -22,6 +22,7 @@ export class FakeGithubApi {
     base: string;
     body: string;
     draft: boolean;
+    merged: boolean;
   }[] = [];
 
   private constructor(
@@ -29,19 +30,38 @@ export class FakeGithubApi {
     readonly url: string,
     private readonly token: string,
     private readonly forgejo: boolean,
+    /** 브랜치의 지금 커밋 (서버의 머지가 승인한 head와 맞춰 본다, Moida 2 S2). 없으면 빈 값 */
+    private readonly headOf: (branch: string) => string | null,
   ) {}
 
-  static async start(token: string, forge = 'github'): Promise<FakeGithubApi> {
+  /** headOf: 브랜치 → 지금 커밋 (서버의 승인 = 머지가 PR을 읽을 때) */
+  static async start(
+    token: string,
+    forge = 'github',
+    headOf: (branch: string) => string | null = () => null,
+  ): Promise<FakeGithubApi> {
     let fake: FakeGithubApi | null = null;
     const server = createServer((req, res) => void fake?.handle(req, res));
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address() as AddressInfo;
-    fake = new FakeGithubApi(server, `http://127.0.0.1:${port}`, token, forge === 'forgejo');
+    fake = new FakeGithubApi(
+      server,
+      `http://127.0.0.1:${port}`,
+      token,
+      forge === 'forgejo',
+      headOf,
+    );
     return fake;
   }
 
   /** 열린 PR들 (번호 · 브랜치 · draft) */
-  get open(): readonly { number: number; head: string; base: string; draft: boolean }[] {
+  get open(): readonly {
+    number: number;
+    head: string;
+    base: string;
+    draft: boolean;
+    merged: boolean;
+  }[] {
     return this.pulls;
   }
 
@@ -64,6 +84,21 @@ export class FakeGithubApi {
     };
     const expected = this.forgejo ? `token ${this.token}` : `Bearer ${this.token}`;
     if (authorization !== expected) return send(401, { message: 'Bad credentials' });
+    // 서버의 승인 = 머지 (Moida 2 S2): draft 풀기(GraphQL) · CI 상태(없음) · PR 읽기 · 머지
+    if (req.method === 'POST' && url.pathname === '/graphql') {
+      for (const p of this.pulls) p.draft = false;
+      return send(200, { data: {} });
+    }
+    const status = /\/commits\/[0-9a-f]{40}\/(status|check-runs)$/.exec(url.pathname);
+    if (status) return send(200, status[1] === 'status' ? { statuses: [] } : { check_runs: [] });
+    const merge = /^\/repos\/[^/]+\/[^/]+\/pulls\/(\d+)\/merge$/.exec(url.pathname);
+    if (merge) {
+      const pull = this.pulls.find((p) => p.number === Number(merge[1]));
+      if (!pull) return send(404, { message: 'Not Found' });
+      if (pull.draft) return send(405, { message: 'Pull Request is still a draft' });
+      pull.merged = true;
+      return send(200, { merged: true });
+    }
     const match = /^\/repos\/([^/]+)\/([^/]+)\/pulls(?:\/(\d+))?$/.exec(url.pathname);
     if (!match) return send(404, { message: 'Not Found' });
     const [, owner, name, number] = match;
@@ -85,9 +120,22 @@ export class FakeGithubApi {
         base: String(body.base),
         body: String(body.body ?? ''),
         draft: body.draft === true,
+        merged: false,
       };
       this.pulls.push(made);
       return send(201, { number: made.number, html_url: html(made.number) });
+    }
+    if (req.method === 'GET' && number) {
+      const pull = this.pulls.find((p) => p.number === Number(number));
+      if (!pull) return send(404, { message: 'Not Found' });
+      return send(200, {
+        number: pull.number,
+        state: pull.merged ? 'closed' : 'open',
+        merged: pull.merged,
+        draft: pull.draft,
+        node_id: `PR_${pull.number}`,
+        head: { ref: pull.head, sha: this.headOf(pull.head) ?? '' },
+      });
     }
     if (req.method === 'PATCH' && number && body) {
       const pull = this.pulls.find((p) => p.number === Number(number));

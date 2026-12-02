@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { ServerRunnerPolicy } from '../../server/src/modules/account/device/server-runner.policy';
-import { Database, OutboxWorker } from '../../server/src/modules/platform';
+import { Database, OutboxWorker, PluginRegistry } from '../../server/src/modules/platform';
 import { ApiClient, type ApiResult, type TestUser } from '../../server/src/testing/api-client';
 import { FakeGithubApi } from '../src/testing/fake-github-api';
 import { GitServer } from '../src/testing/git-server';
@@ -1580,6 +1580,12 @@ describe('코드 작업 (작업 공간)', () => {
     let repo: Json;
     let merger: Json;
     const worker = () => api.service(OutboxWorker);
+    /** 승인 = 머지 (Moida 2 S2): code-github의 반복 작업 merge를 30초 대신 지금 돌린다 */
+    const merges = async () => {
+      const registry = api.service(PluginRegistry as unknown as new () => PluginRegistry);
+      const job = registry.jobs().find((j) => j.plugin === 'code-github');
+      if (job) await worker().runJob(job);
+    };
 
     /** 코드 메뉴로 일을 맡기고 생긴 작업을 찾는다 (에이전트가 없어 직접 돌린다) */
     async function ask(marks: string): Promise<string> {
@@ -1609,7 +1615,7 @@ describe('코드 작업 (작업 공간)', () => {
     }
 
     before(async () => {
-      github = await FakeGithubApi.start(TOKEN);
+      github = await FakeGithubApi.start(TOKEN, 'github', (branch) => git.head('me/app', branch));
       const url = git.create('me/app', {
         'src/a.ts': 'export const a = 1;\n',
         'README.md': '# app\n',
@@ -1666,6 +1672,7 @@ describe('코드 작업 (작업 공간)', () => {
       );
       await until('승인 뒤 끝남', async () => {
         await worker().tick();
+        await merges();
         return (await getTask(taskId)).status === 'done' ? true : null;
       });
       const { pulls } = ok(await api.get('/api/p/code-github/pulls', owner)) as { pulls: Json[] };
@@ -1777,6 +1784,7 @@ describe('코드 작업 (작업 공간)', () => {
         }
         const done = await until('모두 머지한 뒤 대표가 끝남', async () => {
           await worker().tick();
+          await merges();
           const task = await getTask(leadTask.id);
           return task.status === 'done' ? task : null;
         });
