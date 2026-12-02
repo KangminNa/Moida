@@ -59,7 +59,7 @@ async function shownEvents(): Promise<DomainEvent[]> {
   return rows.map((r) => DomainEvent.fromOutbox(r.topic, r.space_id, r.payload));
 }
 
-/** 사건 하나를 (다시) 받는다: 일꾼이 늦게 · 두 번 넘긴 것과 같다 */
+/** 사건 하나를 (다시) 받는다: 에이전트가 늦게 · 두 번 넘긴 것과 같다 */
 async function deliver(event: DomainEvent): Promise<void> {
   await api.service(AppTablesHandler).handle(event);
   await api.service(AppFunctionsShownHandler).handle(event);

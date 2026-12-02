@@ -121,7 +121,7 @@ export class DownloadTicketView {
 }
 
 /**
- * MCP list_outputs의 한 줄 (바깥 AI 도구 · 일꾼, 2026-11-27). 글자 파일은 get_output으로 내용까지 읽고,
+ * MCP list_outputs의 한 줄 (바깥 AI 도구 · 에이전트, 2026-11-27). 글자 파일은 get_output으로 내용까지 읽고,
  * 그 밖의 파일은 관리자가 콘솔에서 받는다 (link: 콘솔의 결과물 화면)
  */
 export class OutputToolView {

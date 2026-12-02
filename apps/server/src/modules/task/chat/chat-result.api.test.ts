@@ -25,7 +25,7 @@ function ok(res: ApiResult, status = 200): Json {
   return res.json();
 }
 
-/** 일꾼(outbox)이 할 일을 다 한다: 소식 · 결과 카드 · 카드 뒤의 정리 */
+/** 에이전트(outbox)이 할 일을 다 한다: 소식 · 결과 카드 · 카드 뒤의 정리 */
 async function drain(): Promise<void> {
   for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
 }
@@ -118,7 +118,7 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   db = api.service(Database);
-  // 카드의 모양만 본다: 전달 전 검토의 검토자 역할 일꾼을 멈춘다 (전달 전 검토는 chat-gate.api.test.ts)
+  // 카드의 모양만 본다: 전달 전 검토의 검토자 역할 에이전트를 멈춘다 (전달 전 검토는 chat-gate.api.test.ts)
   restoreReviewer = await pauseGateReviewer(db);
   worker = api.service(OutboxWorker);
   const { version } = (await api.get('/api/space')).json() as { version: number };

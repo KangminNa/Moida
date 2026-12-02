@@ -6,7 +6,7 @@ import { share, tokens } from '../../_task/labels';
 import { useAgents, useLead } from '../../_task/live';
 import { type LeadBody, LeadForm } from './LeadForm';
 
-// 대표 (O-2): 모든 대화를 받아 일꾼에게 나눠 맡기는 에이전트. 첫 대화에서 생긴다 (2026-11-21 팀 없는 에이전트).
+// 대표 (O-2): 모든 대화를 받아 에이전트에게 나눠 맡기는 에이전트. 첫 대화에서 생긴다 (2026-11-21 팀 없는 에이전트).
 // 에이전트 화면에는 맨 앞에 보이기만 하고 여기서 바꾼다 (AI 도구 · 모델 · 생각 강도 · 한도 · 검토자)
 export function LeadPanel() {
   const lead = useLead({ usage: true });
@@ -39,7 +39,7 @@ export function LeadPanel() {
           </small>
         )}
       </header>
-      <p className="note">모든 대화를 받아 일꾼에게 나눠 맡기고 결과를 모아 답해요</p>
+      <p className="note">모든 대화를 받아 에이전트에게 나눠 맡기고 결과를 모아 답해요</p>
       {lead.error && <p className="error">{lead.error}</p>}
       {boss ? (
         <LeadForm

@@ -14,8 +14,8 @@ import {
   OutboxWorker,
 } from '../../platform';
 
-// 결재한 공개: 가짜 러너가 작업을 빌려 초안을 쓰고 결재를 올리면, 주인이 정하고 일꾼이 outbox를 돌려 공개한다.
-// 러너는 MCP로, 주인은 REST로 들어오고 이벤트는 outbox와 일꾼을 실제로 거친다. AI는 띄우지 않는다.
+// 결재한 공개: 가짜 러너가 작업을 빌려 초안을 쓰고 결재를 올리면, 주인이 정하고 에이전트가 outbox를 돌려 공개한다.
+// 러너는 MCP로, 주인은 REST로 들어오고 이벤트는 outbox와 에이전트를 실제로 거친다. AI는 띄우지 않는다.
 
 type Json = Record<string, unknown>;
 
@@ -27,7 +27,7 @@ type Job = {
   run_token: string;
 };
 
-/** 일꾼이 받는 쪽에 넘긴 이벤트. 결과는 outbox를 거쳐 받은 것만 본다 */
+/** 에이전트가 받는 쪽에 넘긴 이벤트. 결과는 outbox를 거쳐 받은 것만 본다 */
 class Seen extends BaseHandler {
   readonly events: DomainEvent[] = [];
 
@@ -178,7 +178,7 @@ const getPost = async (id: unknown): Promise<Json> => ok(await api.get(`/api/pos
 
 const getTask = async (id: unknown): Promise<Json> => ok(await api.get(`/api/tasks/${id}`, owner));
 
-/** 일꾼을 outbox가 빌 때까지 돌린다 */
+/** 에이전트를 outbox가 빌 때까지 돌린다 */
 async function drain(): Promise<void> {
   for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
 }
@@ -197,7 +197,7 @@ async function reraised(taskId: unknown, approvalId: unknown) {
     WHERE task_id = ${String(taskId)} AND id <> ${String(approvalId)} ORDER BY created_at`;
 }
 
-/** 일꾼이 같은 승인을 또 받은 것처럼 받았던 이벤트를 outbox에 다시 남긴다 */
+/** 에이전트가 같은 승인을 또 받은 것처럼 받았던 이벤트를 outbox에 다시 남긴다 */
 async function deliverAgain(approvalId: unknown): Promise<void> {
   const granted = seen.events.find(
     (e) => e.name === 'task.approval.granted' && e.data.approvalId === approvalId,
@@ -244,7 +244,7 @@ after(async () => {
 });
 
 describe('결재한 공개', () => {
-  test('작업 → 빌리기 → 초안 → 결재 → 승인 → 일꾼 → 공개 → 작업 완료', async () => {
+  test('작업 → 빌리기 → 초안 → 결재 → 승인 → 에이전트 → 공개 → 작업 완료', async () => {
     const { task, postId, approval, title } = await draftAndAsk();
     assert.equal((await getTask(task.id)).status, 'waiting');
     const draft = await getPost(postId);
@@ -252,7 +252,7 @@ describe('결재한 공개', () => {
     const bySlug = `/api/posts/by-slug/${encodeURIComponent(String(draft.slug))}`;
     assert.equal((await api.get(bySlug)).status, 404);
 
-    // 승인만으로는 공개되지 않는다: 일꾼이 이벤트를 받아 실행한다
+    // 승인만으로는 공개되지 않는다: 에이전트가 이벤트를 받아 실행한다
     assert.equal(ok(await decide(approval, 'approve')).status, 'approved');
     assert.equal((await getPost(postId)).status, 'draft');
     assert.equal((await getTask(task.id)).status, 'running');
@@ -609,7 +609,7 @@ describe('공개하는 길', () => {
     assert.equal((await getPost(postId)).status, 'draft');
   });
 
-  test('일꾼이 뜰 때 승인을 받는 쪽이 있다: 글 공개는 등록한 능력이다 (Moida 2 S1)', async () => {
+  test('에이전트가 뜰 때 승인을 받는 쪽이 있다: 글 공개는 등록한 능력이다 (Moida 2 S1)', async () => {
     const core = api.service(CoreWorkers);
     assert.deepEqual(core.missing(), []);
     const granted = new DomainEvent('task.approval.granted', 1, randomUUID(), {});

@@ -72,7 +72,7 @@ export class BeginDownloadTool extends BaseTool {
   }
 }
 
-/** 바깥 AI 도구 · 일꾼이 결과물 목록을 본다 (권한 read_all, 2026-11-27). 내려받기 · 공유 · 지우기는 콘솔에서 */
+/** 바깥 AI 도구 · 에이전트가 결과물 목록을 본다 (권한 read_all, 2026-11-27). 내려받기 · 공유 · 지우기는 콘솔에서 */
 @Injectable()
 export class ListOutputsTool extends BaseTool {
   readonly name = 'list_outputs';

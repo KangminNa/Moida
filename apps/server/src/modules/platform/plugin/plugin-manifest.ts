@@ -15,7 +15,7 @@ const WEB_SLOTS: readonly string[] = ['post.after', 'store.after'];
 /**
  * 서버 확장 지점. 목록 파일의 `uses`에 적고, 켤 때 주인이 허락한 것만 PluginContext가 열어 준다.
  *   event:<무늬>  이벤트 받기 (예: event:blog.post.*)
- *   job:<이름>    일꾼이 간격마다 돌리는 일
+ *   job:<이름>    에이전트가 간격마다 돌리는 일
  *   action:<이름> 주인이 누르는 동작
  *   archive:read  보관 형식 파일 읽기 (vault 비공개 내용 포함)
  *   archive:restore  보관 형식 파일을 빈 Moida에 들여오기
@@ -173,7 +173,7 @@ export class PluginManifest {
     if (use === 'archive:restore') return '보관 파일을 빈 Moida에 들여와요';
     if (kind === 'archive') return '블로그와 vault의 모든 내용(비공개 포함)을 읽어요';
     if (kind === 'event') return `"${arg}" 이벤트가 생기면 받아요`;
-    if (kind === 'job') return `일꾼이 정해진 간격마다 "${arg}" 작업을 돌려요`;
+    if (kind === 'job') return `에이전트가 정해진 간격마다 "${arg}" 작업을 돌려요`;
     if (kind === 'action') return `관리 동작 "${arg}"을(를) 추가해요`;
     if (kind === 'login')
       return `로그인 방법 "${arg}"을(를) 더해요 (계정 화면에서 연결해 둔 계정으로만 로그인돼요)`;

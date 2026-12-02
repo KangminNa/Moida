@@ -66,7 +66,7 @@ export abstract class BaseCapability<I = unknown> {
   /** 승인이 필요 없는 능력: 바로 실행하고 답 */
   run?(actor: Actor, input: I): Promise<object>;
 
-  /** 승인을 거치는 능력: 승인한 뒤 일꾼이 부른다. 두 번 불려도 결과가 같아야 한다 */
+  /** 승인을 거치는 능력: 승인한 뒤 에이전트가 부른다. 두 번 불려도 결과가 같아야 한다 */
   runApproved?(actor: ApprovedActor, call: ApprovedCall): Promise<void>;
 
   /** MCP 도구 이름 */

@@ -142,7 +142,7 @@ export class AppCodeQuery extends BaseQuery {
       const text = given.has(f.name) ? await this.textOf(actor, code, f.name, f.sizeBytes) : null;
       files.push({ name: f.name, size: f.sizeBytes, text });
     }
-    // 켜진 플러그인이 moida.js에 더한 것 (목록 파일 client, 2026-11-28): 일꾼이 쓸 수 있는 라이브러리로 지시문에 적힌다
+    // 켜진 플러그인이 moida.js에 더한 것 (목록 파일 client, 2026-11-28): 에이전트가 쓸 수 있는 라이브러리로 지시문에 적힌다
     const library = this.plugins.libraries();
     return new AppCodeBaseView(app, code.seq, files, await this.hostsOf(actor, code), library);
   }
@@ -162,7 +162,7 @@ export class AppCodeQuery extends BaseQuery {
     return given;
   }
 
-  /** 앱 한 줄 (쓰기 전에 읽기: 일꾼 · 관리자 · 승인한 앱 화면 공개). 없거나 다른 공간이면 null */
+  /** 앱 한 줄 (쓰기 전에 읽기: 에이전트 · 관리자 · 승인한 앱 화면 공개). 없거나 다른 공간이면 null */
   /** 코드 버전이 보이는 모든 앱 (템플릿 앱 전환, 서버가 부른다) */
   /**
    * 옛 커뮤니티 종류 앱 가운데 보이는 선언서에 회원 글(community)이 없는 앱 (2026-11-28 전환, AppCodeConvertService).

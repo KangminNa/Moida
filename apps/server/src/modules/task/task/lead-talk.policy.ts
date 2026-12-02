@@ -9,19 +9,19 @@ interface LeadTalkState {
   readonly replies: readonly { readonly q: string; readonly a: string }[];
 }
 
-// 대표 ↔ 일꾼 대화 (2026-11-24, 사용자 요청 "대표가 하위 에이전트들과 소통하면서 일을 시킬 수 있도록"):
-//   일꾼(맡긴 일)이 MCP ask_lead로 묻는다 → 그 일은 답을 기다리고(waiting lead) 대표가 하위 작업을 기다리는 중이면 먼저 깨운다 (까닭 question)
-//   대표가 MCP reply_worker로 답한다 → 일꾼의 일은 대기열로 돌아가 답을 받아 이어서 하고, 대표는 다시 기다린다 (위임 라운드를 쓰지 않는다)
-// 질문 · 답은 일꾼의 일 payload.leadTalk에 남는다 (러너가 그 일의 payload에서 읽어 "# 대표의 답"으로 그린다). 규칙은 여기 한 곳
+// 대표 ↔ 에이전트 대화 (2026-11-24, 사용자 요청 "대표가 하위 에이전트들과 소통하면서 일을 시킬 수 있도록"):
+//   에이전트(맡긴 일)이 MCP ask_lead로 묻는다 → 그 일은 답을 기다리고(waiting lead) 대표가 하위 작업을 기다리는 중이면 먼저 깨운다 (까닭 question)
+//   대표가 MCP reply_worker로 답한다 → 에이전트의 일은 대기열로 돌아가 답을 받아 이어서 하고, 대표는 다시 기다린다 (위임 라운드를 쓰지 않는다)
+// 질문 · 답은 에이전트의 일 payload.leadTalk에 남는다 (러너가 그 일의 payload에서 읽어 "# 대표의 답"으로 그린다). 규칙은 여기 한 곳
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. Task · LeadTalkService가 쓴다
 export class LeadTalk {
-  /** 일꾼이 대표의 답을 기다리는 까닭 (tasks.wait_reason) */
+  /** 에이전트가 대표의 답을 기다리는 까닭 (tasks.wait_reason) */
   static readonly WAIT = 'lead' satisfies TaskWaitReason;
   /** 일 하나에서 물을 수 있는 수 (되풀이로 대표를 계속 깨우지 않게) */
   static readonly ASK_MAX = 3;
   static readonly QUESTION_MAX = 1000;
   static readonly REPLY_MAX = 2000;
-  /** 한 번에 답할 수 있는 일꾼 수 */
+  /** 한 번에 답할 수 있는 에이전트 수 */
   static readonly REPLIES_MAX = 5;
 
   /** 묻는다: 한도 안에서 질문을 적는다. 이미 기다리는 질문이 있으면 (같은 실행에서 두 번) 거절 */

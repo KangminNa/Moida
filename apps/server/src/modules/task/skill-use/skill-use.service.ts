@@ -17,7 +17,7 @@ import type { UseSkillInput } from './skill-use.input';
 import { SkillUseRepository } from './skill-use.repository';
 import { SkillUsedView } from './skill-use.view';
 
-// 일꾼이 스킬을 고른다 (MCP use_skill, 작업 토큰, 2026-11-28 역할마다 스킬을 키운다): 지금 판(콘솔 판이 있으면 그것)을 주고
+// 에이전트가 스킬을 고른다 (MCP use_skill, 작업 토큰, 2026-11-28 역할마다 스킬을 키운다): 지금 판(콘솔 판이 있으면 그것)을 주고
 // 그 일이 그 스킬을 골랐다고 남긴다 (같은 일 · 같은 스킬은 한 번). 지시문 틀(moida-runner)과 내린 스킬은 주지 않는다.
 // 스킬은 AI에게 주는 지시일 뿐이라 권한 · 결재 · 격리를 넓히지 못한다 (Skill)
 @Injectable()

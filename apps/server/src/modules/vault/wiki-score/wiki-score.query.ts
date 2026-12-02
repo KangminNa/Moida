@@ -55,7 +55,7 @@ export class WikiScoreQuery extends BaseQuery {
     );
   }
 
-  /** 지울 만한 wiki (알리는 일꾼이 6시간마다 읽는다). 주인이나 서버 자신만 */
+  /** 지울 만한 wiki (알리는 에이전트가 6시간마다 읽는다). 주인이나 서버 자신만 */
   async staleIn(actor: Actor, space: string): Promise<StaleCandidateRow[]> {
     actor.assertOwnerOrSystem();
     const wikis = await this.wikis(space);
@@ -69,7 +69,7 @@ export class WikiScoreQuery extends BaseQuery {
       .map((s) => ({ wiki_id: s.wikiId, score: s.total, title: titles.get(s.wikiId) ?? '' }));
   }
 
-  /** wiki가 있는 공간들 (일꾼이 공간마다 돈다) */
+  /** wiki가 있는 공간들 (에이전트가 공간마다 돈다) */
   async spaces(actor: Actor): Promise<string[]> {
     actor.assertOwnerOrSystem();
     const rows = await this.sql<Pick<WikiRow, 'space_id'>[]>`

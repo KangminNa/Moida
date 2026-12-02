@@ -67,7 +67,7 @@ describe('대표 (O-2)', () => {
       ['Moda', false, false, ['browser.site.publish', 'browser.site.login']],
     );
     const listed = ok(await api.get('/api/agents', owner)).agents as Json[];
-    assert.ok(!listed.some((a) => a.id === boss.id), '일꾼 목록에 보이지 않는다');
+    assert.ok(!listed.some((a) => a.id === boss.id), '에이전트 목록에 보이지 않는다');
     const again = ok(
       await api.request('POST', '/api/chats', owner, { requestId: randomUUID(), message: '또' }),
       201,

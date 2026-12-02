@@ -21,7 +21,7 @@ export class TaskCapabilities implements OnModuleInit {
 
   onModuleInit(): void {
     this.workers.on(CapabilityApprovedHandler.TOPIC, this.approved);
-    // 승인한 능력은 여기서 실행한다: 일꾼이 뜰 때 받는 쪽이 있어야 한다
+    // 승인한 능력은 여기서 실행한다: 에이전트가 뜰 때 받는 쪽이 있어야 한다
     this.workers.expect(CapabilityApprovedHandler.TOPIC);
   }
 }

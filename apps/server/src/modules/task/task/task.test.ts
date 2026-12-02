@@ -259,7 +259,7 @@ describe('작업 토큰', () => {
 });
 
 describe('위임', () => {
-  /** 대표와 일꾼 둘(글쓰기, 정리). 팀은 없다 (2026-11-21) */
+  /** 대표와 에이전트 둘(글쓰기, 정리). 팀은 없다 (2026-11-21) */
   function org() {
     const make = (name: string) => Agent.open('space', { name, tool: 'claude' }, NOW);
     const lead = Agent.openLead('space', 'claude', NOW);
@@ -295,7 +295,7 @@ describe('위임', () => {
       NOW,
     );
 
-  test('대표가 일꾼에게 맡기면 목표 · 우선순위 · 깊이를 물려받은 대기 작업이 생긴다', () => {
+  test('대표가 에이전트에게 맡기면 목표 · 우선순위 · 깊이를 물려받은 대기 작업이 생긴다', () => {
     const { lead, writer } = org();
     const parent = leadTask(lead);
     parent.assertCanDelegate(lead.id, 1, 0, NOW);
@@ -332,11 +332,11 @@ describe('위임', () => {
     assert.equal((plain.unsaved.payload as Record<string, unknown> | null)?.deliver, undefined);
   });
 
-  test('없거나 지운 에이전트, 자기 자신, 맡길 수 없는 종류는 막는다. 일꾼끼리도 맡긴다 (2026-11-28)', () => {
+  test('없거나 지운 에이전트, 자기 자신, 맡길 수 없는 종류는 막는다. 에이전트끼리도 맡긴다 (2026-11-28)', () => {
     const { lead, writer, tidier } = org();
     const parent = leadTask(lead);
     assert.throws(() => order(parent, lead, null), Forbidden);
-    assert.equal(order(parent, writer, tidier).agentId, tidier.id, '일꾼끼리도 맡긴다');
+    assert.equal(order(parent, writer, tidier).agentId, tidier.id, '에이전트끼리도 맡긴다');
     assert.throws(() => order(parent, writer, writer), Forbidden, '자기 자신에게는 맡기지 못한다');
     assert.throws(() => order(parent, writer, lead), Forbidden, '대표에게는 맡기지 못한다');
     assert.throws(() => order(parent, lead, writer, 'ai_test'), RuleViolation);
@@ -344,7 +344,7 @@ describe('위임', () => {
     assert.equal(order(parent, lead, tidier, 'browse').unsaved.kind, 'browse');
     assert.deepEqual(DelegationPolicy.kindsFor(writer.scopes), [...TaskKinds.DELEGABLE]);
     tidier.delete(NOW);
-    assert.throws(() => order(parent, lead, tidier), Forbidden, '지운 일꾼');
+    assert.throws(() => order(parent, lead, tidier), Forbidden, '지운 에이전트');
   });
 
   test('한도: 한 번에 5개, 작업 하나에 10개, 깊이 3, 라운드 3. 실행 중이 아니면 conflict', () => {
@@ -552,7 +552,7 @@ describe('만들기 작업 (결과물 2차)', () => {
     assert.equal(plain?.mayRead(WIKI), false);
   });
 
-  test('make도 다른 권한과 함께 쓴다 (2026-11-21, 모두 같은 일꾼)', () => {
+  test('make도 다른 권한과 함께 쓴다 (2026-11-21, 모두 같은 에이전트)', () => {
     const agent = Agent.open('space', { name: 'm', tool: 'claude', scopes: ['make'] }, NOW);
     assert.ok(['make', 'read_all', 'write'].every((s) => agent.scopes.includes(s)));
   });

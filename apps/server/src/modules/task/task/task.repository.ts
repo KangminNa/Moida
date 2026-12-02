@@ -26,7 +26,7 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
     return Task.restore(row);
   }
 
-  /** 공간을 모르고 잠근다 (일꾼이 이벤트로 받은 작업) */
+  /** 공간을 모르고 잠근다 (에이전트가 이벤트로 받은 작업) */
   async lockById(id: string): Promise<Task | null> {
     return this.findOne({ id }, { lock: true });
   }

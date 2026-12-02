@@ -20,8 +20,8 @@ import { AppFunctionSet } from './app-function-set';
 import { AppSecret } from './app-secret';
 
 // 앱 함수의 묶음 · 비밀값 · 기록 관리 (docs/앱함수.md). 부르는 일은 FunctionCallService가 한다.
-// - 맞추기(apply): 보이는 버전의 선언으로 함수 묶음을 바꾼다 (일꾼, blog.app_code.shown). 두 번 받아도 같다.
-// - 비밀값: 관리자만 넣고 지운다 (원칙 8: AI · 일꾼의 제안으로는 넣지 않는다). 이름은 선언한 것만.
+// - 맞추기(apply): 보이는 버전의 선언으로 함수 묶음을 바꾼다 (에이전트, blog.app_code.shown). 두 번 받아도 같다.
+// - 비밀값: 관리자만 넣고 지운다 (원칙 8: AI · 에이전트의 제안으로는 넣지 않는다). 이름은 선언한 것만.
 // - 지운 앱의 묶음 · 비밀값을 지우고(dropApp), 보관 기간이 지난 호출 기록을 지운다(trim), 서버 키를 바꾸면 비밀값을 다시 잠근다
 @Injectable()
 export class AppFunctionService extends BaseService {

@@ -65,7 +65,7 @@ export class PushRepository extends BaseRepository<PushSubscription> {
     return rows.map((r) => r.space_id);
   }
 
-  /** 공간의 아직 다루지 않은 알림을 잠근다 (다른 일꾼이 잡은 줄은 건너뛴다) */
+  /** 공간의 아직 다루지 않은 알림을 잠근다 (다른 에이전트가 잡은 줄은 건너뛴다) */
   async lockPending(spaceId: string, limit: number): Promise<PendingNotice[]> {
     return [
       ...(await this.sql<PendingNotice[]>`

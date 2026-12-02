@@ -26,7 +26,7 @@ import { ApiConnectorRepository } from './api-connector.repository';
 import type { ApiConnectorView, ProposedApiView } from './api-connector.view';
 import { ApiSpec } from './api-spec.policy';
 
-// API 커넥터 쓰기 (2026-11-24). 제안은 작업 토큰(AgentActor), 관리는 assertOwner(), 결재의 반영은 일꾼(SystemActor).
+// API 커넥터 쓰기 (2026-11-24). 제안은 작업 토큰(AgentActor), 관리는 assertOwner(), 결재의 반영은 에이전트(SystemActor).
 // 예외 (객체설계 4장): 제안과 그 결재는 한 트랜잭션이라 설정 바꾸기 제안(SettingChangeService)처럼 작업 · 에이전트 · 결재의
 // Repository를 함께 쓴다 (결재 없이 제안만 남는 반쪽이 없게). 잠그는 순서는 작업 → 커넥터 → 결재
 @Injectable()
@@ -46,7 +46,7 @@ export class ApiConnectorService extends EntityService<ApiConnector> {
   }
 
   /**
-   * 일꾼의 제안 (MCP propose_api): 정의서를 거르고, 새 이름이면 새 커넥터(proposed), 있는 이름이면 그 커넥터의 새 버전.
+   * 에이전트의 제안 (MCP propose_api): 정의서를 거르고, 새 이름이면 새 커넥터(proposed), 있는 이름이면 그 커넥터의 새 버전.
    * 같은 트랜잭션에서 결재(task.api.plug)를 올리고 작업은 기다린다. 같은 request_id는 처음 제안을 돌려준다
    */
   async propose(actor: Actor, req: ProposeApiInput): Promise<ProposedApiView> {

@@ -59,7 +59,7 @@ export class SkillController {
     return (await this.service.activate(actor, ActivateSkillInput.from(name, body))).view();
   }
 
-  /** 내리기 · 되살리기 { retired, version } (2026-11-28): 내린 스킬은 일꾼의 스킬 목록에서 빠진다 */
+  /** 내리기 · 되살리기 { retired, version } (2026-11-28): 내린 스킬은 에이전트의 스킬 목록에서 빠진다 */
   @HttpCode(200)
   @Put(':name/retired')
   async retire(

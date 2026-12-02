@@ -8,8 +8,8 @@ import type { SendRow } from './tables';
 //     사람마다 받는 것(2026-12-01 구독자 탭): 앱 소식은 gets_news, 새 글 소식은 gets_posts가 켜진 줄만
 //   설정(app_mail): 줄이 없으면 기본값 (하루 1통, 보내지 않는 시간대 없음, 보내는 이름은 앱 이름, 새 글 소식 따로 보내기 켬)
 //   보내기 시작(startApp): 연결한 글이 모두 공개됐으면 받는 사람마다 한 줄을 대기열에, 아니면 기다림(waiting).
-//     보내지 않는 시간대 안이면 send_after를 그 시간대가 끝나는 때로 (일꾼이 그때부터 잡는다)
-//   기다림 깨우기(wakeWaiting): 일꾼이 잡을 때마다 글이 공개됐는지 보고, 24시간이 지나도 아니면 취소
+//     보내지 않는 시간대 안이면 send_after를 그 시간대가 끝나는 때로 (에이전트가 그때부터 잡는다)
+//   기다림 깨우기(wakeWaiting): 에이전트가 잡을 때마다 글이 공개됐는지 보고, 24시간이 지나도 아니면 취소
 
 /** 앱 소식 메일 보내기의 결재 동작 (대상 종류 email_send, 쓴 뒤 바뀌지 않아 대상 판은 늘 1) */
 export const APP_ACTION = 'email.app.send';
@@ -158,7 +158,7 @@ export async function startApp(work: Work, send: Readonly<SendRow>): Promise<Sen
   return status;
 }
 
-/** 글이 공개되기를 기다리는 앱 소식: 공개됐으면 시작, 24시간이 지났으면 취소 (일꾼이 잡을 때마다) */
+/** 글이 공개되기를 기다리는 앱 소식: 공개됐으면 시작, 24시간이 지났으면 취소 (에이전트가 잡을 때마다) */
 export async function wakeWaiting(work: Work): Promise<void> {
   const waiting = await work.sql<SendRow[]>`
     SELECT * FROM email.sends WHERE kind IN ('app', 'list') AND status = 'waiting'

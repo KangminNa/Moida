@@ -21,7 +21,7 @@ import { UploadTicket } from './upload-ticket';
 // 결과물 쓰기 (기획서 결정 2026-11-10).
 //   러너: begin_upload로 표를 받고(임대를 쥔 실행만, 한도 미리 보기) → PUT api/outputs/upload로 본문을 흘려 보낸다
 //   받기: 표를 열고 → 트랜잭션 밖에서 파일을 저장하며 크기 · 해시를 확인하고 → 짧은 트랜잭션에서 한도를 다시 세고 줄 하나
-//   주인: 휴지통으로 · 되살리기 · 휴지통에서 바로 지우기. 일꾼: 30일 지난 휴지통 비우기
+//   주인: 휴지통으로 · 되살리기 · 휴지통에서 바로 지우기. 에이전트: 30일 지난 휴지통 비우기
 // AI가 직접 올리지 않는다: 바이트와 한도는 러너가 맡는다 (파일이 base64로 AI의 맥락에 들어가지 않게, push와 같은 이유).
 @Injectable()
 export class OutputService extends EntityService<Output> {
@@ -153,7 +153,7 @@ export class OutputService extends EntityService<Output> {
   }
 
   /**
-   * 일꾼: API 커넥터가 받은 파일 하나를 결과물로 (2026-11-24, ApiCallJob). 부른 작업의 실행에 붙인다(관리자의 시험이면 없음).
+   * 에이전트: API 커넥터가 받은 파일 하나를 결과물로 (2026-11-24, ApiCallJob). 부른 작업의 실행에 붙인다(관리자의 시험이면 없음).
    * 주인의 올리기와 같이 흘려 저장하고 짧은 트랜잭션에서 공간 한도를 다시 센다
    */
   async keepFetched(
@@ -183,7 +183,7 @@ export class OutputService extends EntityService<Output> {
     });
   }
 
-  /** 휴지통으로 (30일 뒤 일꾼이 지운다) */
+  /** 휴지통으로 (30일 뒤 에이전트가 지운다) */
   trash(actor: Actor, req: OutputActionInput): Promise<Output> {
     return this.changeAsOwner(actor, req, (output) => output.trash(new Date()));
   }
@@ -222,7 +222,7 @@ export class OutputService extends EntityService<Output> {
     });
   }
 
-  /** 일꾼: 휴지통 기간이 지난 결과물을 지운다. 지운 수 */
+  /** 에이전트: 휴지통 기간이 지난 결과물을 지운다. 지운 수 */
   purgeExpired(actor: Actor, now: Date): Promise<number> {
     actor.assertOwnerOrSystem();
     return this.transaction((tx) => new OutputRepository(tx).purgeExpired(now));

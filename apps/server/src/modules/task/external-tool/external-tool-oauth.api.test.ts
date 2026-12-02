@@ -7,7 +7,7 @@ import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client
 import { Database, Outbox, OutboxWorker, SecretBox } from '../../platform';
 import { ExternalToolRefreshJob } from './external-tool-refresh.job';
 
-// OAuth 커넥터 (C1): 로그인 시작 → 로그인 서버의 승인(가짜) → 돌아옴 → 잠근 토큰 → next_jobs의 Bearer → 일꾼의 갱신 · 거절.
+// OAuth 커넥터 (C1): 로그인 시작 → 로그인 서버의 승인(가짜) → 돌아옴 → 잠근 토큰 → next_jobs의 Bearer → 에이전트의 갱신 · 거절.
 // 바깥 로그인 서버 대신 127.0.0.1의 가짜 서버를 쓴다: OAuthGateway의 시험 스위치를 켜면 루프백 주소를 그대로 적은 https 주소를
 // http로 연다. 커넥터 주소의 규칙(ExternalToolUrl)은 IP를 받지 않아서 가짜 서버의 주소는 SQL로 넣는다 (DB의 https CHECK는 지난다).
 // 관리자는 REST로, 러너는 MCP로 들어온다. AI는 띄우지 않는다.
@@ -38,7 +38,7 @@ const codes = new Map<
 const refreshTokens = new Set<string>();
 let generation = 1;
 let refuseRefresh = false;
-/** 일꾼을 깨우는 신호 (Outbox.CHANNEL) */
+/** 에이전트를 깨우는 신호 (Outbox.CHANNEL) */
 const heard: string[] = [];
 let listener: ReturnType<Database['listen']>;
 
@@ -422,7 +422,7 @@ describe('OAuth 커넥터 (/api/external-tools/:id/oauth, C1)', () => {
     assert.match(failed.oauth.error, /invalid_grant/, '받지 못한 까닭은 커넥터에 남는다');
   });
 
-  test('일꾼이 끝나 가는 토큰을 갱신하고, 거절되면 로그인 필요로 두고 건네지 않는다', async () => {
+  test('에이전트가 끝나 가는 토큰을 갱신하고, 거절되면 로그인 필요로 두고 건네지 않는다', async () => {
     const tool = await oauthTool('oauth-refresh');
     assert.equal(await login(tool), `/admin/external-tools?connected=${tool.id}`);
     const agent = ok(

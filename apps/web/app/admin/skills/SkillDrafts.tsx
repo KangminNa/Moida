@@ -15,7 +15,7 @@ function taskLine(d: SkillDraft): string {
   return d.task.passed ? '일이 수정 요청 없이 끝남' : '일이 끝남 · 수정 요청이 있었음';
 }
 
-// 일꾼이 제안한 스킬 (2026-11-28 역할마다 스킬을 키운다): 새 스킬 · 새 버전 · 내리기. 받아들이면 바로 콘솔 버전이 생기거나 내려진다.
+// 에이전트가 제안한 스킬 (2026-11-28 역할마다 스킬을 키운다): 새 스킬 · 새 버전 · 내리기. 받아들이면 바로 콘솔 버전이 생기거나 내려진다.
 // 서버 검사의 주의(비밀값을 묻는 말 · 승인을 건너뛰는 말 · 바깥으로 보내는 말)와 출처를 함께 보인다
 export function SkillDrafts({ onChanged }: { onChanged: () => Promise<void> }) {
   const read = useLiveValue(
@@ -46,8 +46,8 @@ export function SkillDrafts({ onChanged }: { onChanged: () => Promise<void> }) {
   if (read.error) return <p className="error">{read.error}</p>;
   if (waiting.length === 0) return null;
   return (
-    <section aria-label="일꾼이 제안한 스킬">
-      <h2 className="label-mono">일꾼이 제안한 스킬 · {waiting.length}</h2>
+    <section aria-label="에이전트가 제안한 스킬">
+      <h2 className="label-mono">에이전트가 제안한 스킬 · {waiting.length}</h2>
       {action.problem && <p className="error">{action.problem}</p>}
       <ol className="list">
         {waiting.map((d) => (
@@ -56,7 +56,7 @@ export function SkillDrafts({ onChanged }: { onChanged: () => Promise<void> }) {
               <b>{d.name}</b>
               <span className="label-mono">
                 {d.action === 'retire' ? '내리기' : d.isNew ? '새 스킬' : '새 버전'}
-                {d.roleName ? ` · ${d.roleName}` : ''} · {d.agentName ?? '일꾼'} ·{' '}
+                {d.roleName ? ` · ${d.roleName}` : ''} · {d.agentName ?? '에이전트'} ·{' '}
                 {dateOf(d.createdAt)}
               </span>
             </div>

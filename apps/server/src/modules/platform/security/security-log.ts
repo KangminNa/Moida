@@ -16,7 +16,7 @@ export type SecurityNew = Pick<SecurityEventNew, 'space_id' | 'kind' | 'ip' | 'u
 // 찔러보기가 몰려도 기록이 한 줄씩 불어나지 않고, 화면에는 "N번"으로 보인다.
 export class SecurityLog {
   static readonly MERGE_SECONDS = 60;
-  /** 이 날수가 지난 줄은 일꾼이 지운다 */
+  /** 이 날수가 지난 줄은 에이전트가 지운다 */
   static readonly KEEP_DAYS = 90;
   private static readonly AGENT_MAX = 200;
 

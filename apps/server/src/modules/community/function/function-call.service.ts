@@ -111,7 +111,7 @@ export class FunctionCallService extends BaseService {
     return new HookAnswerView(true, outcome.output);
   }
 
-  /** 때가 된 스케줄 함수들을 부른다 (스케줄 일꾼). 다음 때를 먼저 적고(밀린 회차는 한 번만) 트랜잭션 밖에서 부른다 */
+  /** 때가 된 스케줄 함수들을 부른다 (스케줄 에이전트). 다음 때를 먼저 적고(밀린 회차는 한 번만) 트랜잭션 밖에서 부른다 */
   async runDue(actor: Actor, now: Date): Promise<number> {
     if (!(actor instanceof SystemActor)) throw new Forbidden('system');
     const jobs = await this.transaction(async (tx) => {

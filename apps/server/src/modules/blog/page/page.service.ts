@@ -7,7 +7,7 @@ import type { EditPageInput, PageBuiltInput, SwitchPageInput } from './page.inpu
 import { PageRepository } from './page.repository';
 import { PageFiles } from './page-files';
 
-// 페이지 쓰기: 만들기 작업이 끝나며 알린 파일 묶음을 판으로 쌓고(일꾼), 주인이 제목 · 공개 범위 · 보이는 판을 바꾼다.
+// 페이지 쓰기: 만들기 작업이 끝나며 알린 파일 묶음을 판으로 쌓고(에이전트), 주인이 제목 · 공개 범위 · 보이는 판을 바꾼다.
 // AI는 판을 만들 뿐이다: 방문자에게 보이게 하는 것과 보이는 판을 옮기는 것은 주인만 (원칙 7).
 @Injectable()
 export class PageService extends EntityService<Page> {
@@ -16,7 +16,7 @@ export class PageService extends EntityService<Page> {
   }
 
   /**
-   * 만들기 작업이 끝났다 (task.page.built, 일꾼이 부른다). 고칠 페이지가 있으면 앞 판에 얹은 새 판을, 없으면 새 페이지를 만든다.
+   * 만들기 작업이 끝났다 (task.page.built, 에이전트가 부른다). 고칠 페이지가 있으면 앞 판에 얹은 새 판을, 없으면 새 페이지를 만든다.
    * 비공개면 그 판이 바로 보이고 공개면 확인을 기다린다 (Page.publish). 같은 이벤트를 두 번 받아도 판은 하나다 (실행마다 하나)
    */
   async built(actor: Actor, spaceId: string, req: PageBuiltInput): Promise<void> {

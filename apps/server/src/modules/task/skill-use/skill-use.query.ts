@@ -22,7 +22,7 @@ interface ConsoleSkillRow {
   files: unknown;
 }
 
-// 역할마다 스킬을 키우는 읽기 (2026-11-28): 일꾼이 고를 수 있는 스킬(저장소 판 위에 콘솔 판, 지시문 틀 빼고)과
+// 역할마다 스킬을 키우는 읽기 (2026-11-28): 에이전트가 고를 수 있는 스킬(저장소 판 위에 콘솔 판, 지시문 틀 빼고)과
 // 스킬 × 역할 × 버전의 점수. 점수의 일은 일 종류의 기본 스킬로 돈 일(task_runs의 처음 실행)과 use_skill로 고른 일(skill_uses)이고,
 // 기준은 스킬 버전 성적표(SkillScore)와 같다: 최근 기간 · 관리자의 수정 요청 · 반려 없이 끝낸 일이 한 번에 통과
 @Injectable()
@@ -34,7 +34,7 @@ export class SkillUseQuery extends BaseQuery {
     super(db);
   }
 
-  /** 일을 빌려 줄 때 일꾼의 지시문에 실을 "쓸 수 있는 스킬" (일 종류의 기본 스킬은 이미 실려 뺀다) */
+  /** 일을 빌려 줄 때 에이전트의 지시문에 실을 "쓸 수 있는 스킬" (일 종류의 기본 스킬은 이미 실려 뺀다) */
   async forJob(
     actor: Actor,
     spaceId: string,
@@ -50,7 +50,7 @@ export class SkillUseQuery extends BaseQuery {
     return SkillChoices.pick(candidates, role, role === null ? [] : rows, skip);
   }
 
-  /** 일꾼 화면의 역할 하나: 그 역할을 키우는 스킬과 버전마다의 점수 (성장 기록, 관리자만) */
+  /** 에이전트 화면의 역할 하나: 그 역할을 키우는 스킬과 버전마다의 점수 (성장 기록, 관리자만) */
   async role(actor: Actor, role: string): Promise<SkillRoleView> {
     actor.assertOwner();
     const def = AgentRoles.find(role);
@@ -99,7 +99,7 @@ export class SkillUseQuery extends BaseQuery {
     return { candidates: candidates.filter((c) => c.name !== PromptTemplates.SKILL), rows };
   }
 
-  /** 저장소의 러너 스킬 위에 콘솔 판을 얹은 지금 판들 (이름순). 콘솔에만 있는 것은 일꾼이 만든 스킬 */
+  /** 저장소의 러너 스킬 위에 콘솔 판을 얹은 지금 판들 (이름순). 콘솔에만 있는 것은 에이전트가 만든 스킬 */
   private async candidates(spaceId: string): Promise<SkillCandidate[]> {
     const rows = await this.sql<ConsoleSkillRow[]>`
       SELECT s.name, s.retired_at, r.files FROM task.skills s

@@ -13,8 +13,8 @@ import { TaskKinds } from './task-kinds';
 import { TaskRefs } from './task-refs.policy';
 
 // 위임 하나의 판단 (Task.assertCanDelegate · subtask가 부른다): 한도와 하위 작업의 모양. 받는 쪽 · 종류는 코드가 막고 LLM에게 맡기지 않는다.
-// 팀 없는 같은 일꾼 (2026-11-21, 사용자 결정 "비공개도 그냥 읽어"): 일꾼은 모두 같은 권한이다.
-// 일꾼도 맡긴다 (2026-11-28, 사용자 "일이 또 필요하면 에이전트를 사용할 수 있도록"): 위임받은 일(깊이 1 이상)은 더 작은 한도(NESTED)로,
+// 팀 없는 같은 에이전트 (2026-11-21, 사용자 결정 "비공개도 그냥 읽어"): 에이전트는 모두 같은 권한이다.
+// 에이전트도 맡긴다 (2026-11-28, 사용자 "일이 또 필요하면 에이전트를 사용할 수 있도록"): 위임받은 일(깊이 1 이상)은 더 작은 한도(NESTED)로,
 // 자기 자신 · 대표에게는 맡기지 않고(Agent.manages), 같은 일을 되돌려 맡기거나 받은 지시를 통째로 넘기지 않는다(DelegationChain).
 // 검토 · 검증 일과 도구 목록을 정해 둔 일(신고 검토)은 맡기지 않는다 (mayDelegate).
 // 비공개를 읽은 대화에서 브라우저 일을 막던 규칙은 없앴다. 바깥을 바꾸는 동작은 원칙 7대로 승인 뒤, 비밀값은 원칙 8대로 AI 밖
@@ -25,10 +25,10 @@ export class DelegationPolicy {
   static readonly ROUNDS_MAX = 3;
   static readonly DELEGATE_AT_ONCE = 5;
   static readonly SUBTASKS_MAX = 10;
-  /** 위임받은 일(깊이 1 이상)이 다시 맡길 때의 한도: 라운드 · 한 번에 · 작업 하나에 (2026-11-28 일꾼도 맡김) */
+  /** 위임받은 일(깊이 1 이상)이 다시 맡길 때의 한도: 라운드 · 한 번에 · 작업 하나에 (2026-11-28 에이전트도 맡김) */
   static readonly NESTED = { rounds: 2, atOnce: 3, subtasks: 5 } as const;
 
-  /** 이 일에서 맡길 수 있는가 (깊이 한도 안, 검토 · 검증 일이 아님, 도구 목록을 정해 둔 종류가 아님). 아니면 러너에 일꾼 목록을 싣지 않는다 */
+  /** 이 일에서 맡길 수 있는가 (깊이 한도 안, 검토 · 검증 일이 아님, 도구 목록을 정해 둔 종류가 아님). 아니면 러너에 에이전트 목록을 싣지 않는다 */
   static mayDelegate(task: Pick<TaskRow, 'kind' | 'depth' | 'payload'>): boolean {
     const p = (task.payload ?? {}) as { verifyOf?: unknown; chat?: { review?: unknown } };
     return (
@@ -47,7 +47,7 @@ export class DelegationPolicy {
   }
 
   /**
-   * 맡기는 쪽은 대표, 받는 쪽은 지우지 않은 일꾼(Agent.manages), 종류는 위임할 수 있는 것(delegable),
+   * 맡기는 쪽은 대표, 받는 쪽은 지우지 않은 에이전트(Agent.manages), 종류는 위임할 수 있는 것(delegable),
    * 받는 쪽은 그 일에 필요한 권한(needs)을 가졌는가 (권한은 모두 같아 옛 판 · 잘못된 값만 걸린다)
    */
   static assert(
@@ -57,9 +57,9 @@ export class DelegationPolicy {
     delegable: readonly string[],
     needs: readonly string[],
   ): asserts worker is Agent {
-    if (worker === null) throw new Forbidden(Actor.AGENT, '맡을 일꾼이 없어요');
+    if (worker === null) throw new Forbidden(Actor.AGENT, '맡을 에이전트가 없어요');
     if (!manager.manages(worker))
-      throw new Forbidden(Actor.AGENT, '자기 자신 · 대표 · 지운 일꾼에게는 맡기지 않아요');
+      throw new Forbidden(Actor.AGENT, '자기 자신 · 대표 · 지운 에이전트에게는 맡기지 않아요');
     if (!delegable.includes(kind))
       throw new RuleViolation(`맡길 수 있는 일은 ${delegable.join(' · ')}예요: ${kind}`);
     if (!needs.every((scope) => worker.scopes.includes(scope)))
@@ -103,11 +103,11 @@ export class DelegationPolicy {
   }
 
   /**
-   * 하위 작업에 일꾼을 고른다 (D3 2026-11-28, 역할 일꾼 2026-11-28). 순서:
-   * 역할(role)을 골랐으면 그 역할 일꾼(그 역할이 받는 종류여야 한다) → 담당(to_agent_id)을 정했으면 그대로 →
-   * 그 종류를 받는 역할 일꾼(AgentRoles.forKind) 가운데 → 그래도 없으면 맡을 수 있는 일꾼 모두 가운데.
-   * 고르는 기준은 대표가 맡길 수 있고(Agent.manages) 멈추지 않았으며 그 일의 권한을 가진 일꾼 가운데 지금 쥔 일
-   * (대기 · 실행, loads)이 가장 적은 쪽, 같으면 목록 순서. 한 번의 호출에서 먼저 맡긴 것도 센다. 고를 일꾼이 없으면 RuleViolation
+   * 하위 작업에 에이전트를 고른다 (D3 2026-11-28, 역할 에이전트 2026-11-28). 순서:
+   * 역할(role)을 골랐으면 그 역할 에이전트(그 역할이 받는 종류여야 한다) → 담당(to_agent_id)을 정했으면 그대로 →
+   * 그 종류를 받는 역할 에이전트(AgentRoles.forKind) 가운데 → 그래도 없으면 맡을 수 있는 에이전트 모두 가운데.
+   * 고르는 기준은 대표가 맡길 수 있고(Agent.manages) 멈추지 않았으며 그 일의 권한을 가진 에이전트 가운데 지금 쥔 일
+   * (대기 · 실행, loads)이 가장 적은 쪽, 같으면 목록 순서. 한 번의 호출에서 먼저 맡긴 것도 센다. 고를 에이전트가 없으면 RuleViolation
    */
   static assign(
     manager: Agent,
@@ -135,13 +135,15 @@ export class DelegationPolicy {
         least(able.filter((a) => a.preset !== null && fits.includes(a.preset))) ??
         least(able);
       if (!pick)
-        throw new RuleViolation('맡을 수 있는 일꾼이 없어요 (일꾼 메뉴에서 멈춘 일꾼을 켜요)');
+        throw new RuleViolation(
+          '맡을 수 있는 에이전트가 없어요 (에이전트 메뉴에서 멈춘 에이전트를 켜요)',
+        );
       load.set(pick, busy(pick) + 1);
       return pick === order.toAgentId ? order : order.assigned(pick);
     });
   }
 
-  /** 대표가 고른 역할의 일꾼. 역할이 없으면 null, 그 역할이 받지 않는 종류이거나 일꾼이 없으면 RuleViolation */
+  /** 대표가 고른 역할의 에이전트. 역할이 없으면 null, 그 역할이 받지 않는 종류이거나 에이전트가 없으면 RuleViolation */
   private static roleAgent(
     manager: Agent,
     org: readonly Agent[],
@@ -156,7 +158,8 @@ export class DelegationPolicy {
       );
     AgentRoles.assertTakes(def, kind);
     const agent = org.find((a) => a.preset === def.key && manager.manages(a));
-    if (!agent) throw new RuleViolation(`${def.name} 일꾼이 아직 없어요 (서버를 다시 켜면 생겨요)`);
+    if (!agent)
+      throw new RuleViolation(`${def.name} 에이전트가 아직 없어요 (서버를 다시 켜면 생겨요)`);
     return agent.id;
   }
 
@@ -172,7 +175,7 @@ export class DelegationPolicy {
   }
 
   /**
-   * 하위 작업 하나의 칸. 받는 쪽은 대표가 맡길 수 있는 일꾼이어야 하고, 그 에이전트의 권한으로 할 수 있는 종류여야 한다 (assert).
+   * 하위 작업 하나의 칸. 받는 쪽은 대표가 맡길 수 있는 에이전트여야 하고, 그 에이전트의 권한으로 할 수 있는 종류여야 한다 (assert).
    * 하위 작업은 위 작업의 목표와 우선순위를 물려받고, 담당은 worker로 정해진다.
    * code는 code 작업에서만 맡긴다: 위 작업의 저장소 · 명령을 물려받고 경로(paths)는 위 작업의 경로 안으로 좁힌다 (CodeScope).
    * 참조(refs)는 위 작업의 참조 가운데 고른 것만 넘긴다 (TaskRefs.handOn)
@@ -190,7 +193,7 @@ export class DelegationPolicy {
     DelegationPolicy.assert(manager, worker, kind, TaskKinds.DELEGABLE, needs);
     DelegationChain.assertNew(parent, worker.id, fields.instruction);
     // 모델 상한: 맡기는 일이 쓰는 모델(대화가 정한 것 → 맡기는 에이전트의 설정) 이하에서 (ModelTier)
-    // 엔진을 고르면(2026-11-28 TaskEngine) 그 엔진으로 돌고 일꾼의 모델은 넘기지 않는다 (다른 엔진의 이름)
+    // 엔진을 고르면(2026-11-28 TaskEngine) 그 엔진으로 돌고 에이전트의 모델은 넘기지 않는다 (다른 엔진의 이름)
     const engine = TaskEngine.forSubtask(order.engine, worker.tool);
     const model = ModelTier.forSubtask(
       DelegationPolicy.modelOf(parent) || manager.model,

@@ -2512,7 +2512,7 @@ a.chip {
   font-size: 0.75rem;
 }
 
-/* 사용량: 구독 칸 아래에 일꾼 칸 (좁은 설정 화면이라 나란히 두지 않는다) */
+/* 사용량: 구독 칸 아래에 에이전트 칸 (좁은 설정 화면이라 나란히 두지 않는다) */
 .usage-cols {
   display: grid;
   gap: 18px;
@@ -3832,7 +3832,7 @@ ul.picked > .chip {
   opacity: 1;
 }
 
-/* 칸이 좁으면 대화 옆의 "일꾼이 동시에 일하는 중" 칸을 숨긴다 (나눈 화면) */
+/* 칸이 좁으면 대화 옆의 "에이전트가 동시에 일하는 중" 칸을 숨긴다 (나눈 화면) */
 @container chat-pane (max-width: 1000px) {
   .chat-team {
     display: none;
@@ -3864,7 +3864,7 @@ ul.picked > .chip {
   }
 }
 
-/* 대화와 오른쪽 "일꾼이 동시에 일하는 중" 칸 (2026-11-15 화면 정리). 칸이 없으면 대화가 가운데에 선다 */
+/* 대화와 오른쪽 "에이전트가 동시에 일하는 중" 칸 (2026-11-15 화면 정리). 칸이 없으면 대화가 가운데에 선다 */
 .chat-split {
   display: flex;
   justify-content: center;
@@ -3969,7 +3969,7 @@ ul.picked > .chip {
   color: var(--faint);
 }
 
-/* 일꾼 진행 단계 (LaneStages, 2026-11-26): 아이콘 여섯을 선으로 잇고, 지난 단계는 채우고 지금 단계는 숨 쉬듯 */
+/* 에이전트 진행 단계 (LaneStages, 2026-11-26): 아이콘 여섯을 선으로 잇고, 지난 단계는 채우고 지금 단계는 숨 쉬듯 */
 .lane-stages {
   position: relative;
   display: grid;
@@ -4832,7 +4832,7 @@ ul.picked > .chip {
   gap: 6px;
 }
 
-/* 일꾼의 판단 (L1 중간 판단 알림): 회차 아래 접지 않는 작은 카드, 무게 high는 왼쪽 진한 줄 */
+/* 에이전트의 판단 (L1 중간 판단 알림): 회차 아래 접지 않는 작은 카드, 무게 high는 왼쪽 진한 줄 */
 .decisions {
   display: flex;
   flex-direction: column;

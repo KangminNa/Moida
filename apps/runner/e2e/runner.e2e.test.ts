@@ -213,8 +213,8 @@ async function leadOf(): Promise<Json> {
 }
 
 /**
- * 맡기기는 대표만 한다 (2026-11-21). 대표의 지시문에는 지우지 않은 일꾼이 모두 실리고 테스트용 CLI는 그 모두(나누기는 첫 일꾼)에게
- * 맡기므로, keep 밖의 일꾼을 잠깐 휴지통에 넣는다. 돌려 놓는 함수를 준다 (뒤 테스트의 일꾼은 그대로 쓴다)
+ * 맡기기는 대표만 한다 (2026-11-21). 대표의 지시문에는 지우지 않은 에이전트가 모두 실리고 테스트용 CLI는 그 모두(나누기는 첫 에이전트)에게
+ * 맡기므로, keep 밖의 에이전트를 잠깐 휴지통에 넣는다. 돌려 놓는 함수를 준다 (뒤 테스트의 에이전트는 그대로 쓴다)
  */
 async function onlyWorkers(keep: readonly Json[]): Promise<() => Promise<void>> {
   const ids = keep.map((a) => String(a.id));
@@ -741,7 +741,7 @@ describe('러너가 일을 처리한다', () => {
     });
   });
 
-  test('대표가 일꾼에게 맡기면 일꾼의 일이 돌고, 모두 끝나면 결과를 받아 대표가 끝낸다 (맡기기는 대표만, 2026-11-21)', async () => {
+  test('대표가 에이전트에게 맡기면 에이전트의 일이 돌고, 모두 끝나면 결과를 받아 대표가 끝낸다 (맡기기는 대표만, 2026-11-21)', async () => {
     const lead = await leadOf();
     const members = [await newAgent({ name: '조사 1' }), await newAgent({ name: '조사 2' })];
     const restore = await onlyWorkers(members);
@@ -750,7 +750,7 @@ describe('러너가 일을 처리한다', () => {
       const created = await newTask(lead, `[fake:delegate] ${spy.mark}`);
 
       await runner.logged(`${created.id}: 결재나 하위 작업을 기다려요`);
-      // 대표를 깨우는 일은 일꾼(outbox)이 한다. 이 테스트에는 일꾼 프로세스가 없어 직접 돌린다
+      // 대표를 깨우는 일은 에이전트(outbox)이 한다. 이 테스트에는 에이전트 프로세스가 없어 직접 돌린다
       const worker = api.service(OutboxWorker);
       const done = await until('대표가 깨어나 끝남', async () => {
         await worker.tick();
@@ -762,7 +762,7 @@ describe('러너가 일을 처리한다', () => {
         children.map((c) => [c.agentId, c.status]).sort(),
         members.map((m) => [m.id, 'done']).sort(),
       );
-      // 마지막 실행(깨어난 대표)의 지시문에 일꾼의 결과가 있다
+      // 마지막 실행(깨어난 대표)의 지시문에 에이전트의 결과가 있다
       const { prompt } = await spy.seen();
       assert.ok(String(prompt).includes('# 맡긴 하위 작업의 결과'));
       assert.ok(String(prompt).includes('## [완료] 조사 1에게 맡긴 조사 (조사 1)'));
@@ -826,7 +826,7 @@ describe('러너가 일을 처리한다', () => {
     assert.equal(made?.n, 0, '받은 사진은 결과물로 다시 올라가지 않는다 (outputs/와 따로)');
   });
 
-  /** 일꾼(outbox)의 일을 다 한다: 결과 카드 · 다시 맡기기 · 설정 적용 (e2e는 일꾼을 따로 돌리지 않는다) */
+  /** 에이전트(outbox)의 일을 다 한다: 결과 카드 · 다시 맡기기 · 설정 적용 (e2e는 에이전트를 따로 돌리지 않는다) */
   const settle = async (): Promise<void> => {
     while ((await api.service(OutboxWorker).tick()) > 0);
   };
@@ -1582,7 +1582,7 @@ describe('코드 작업 (작업 공간)', () => {
     let merger: Json;
     const worker = () => api.service(OutboxWorker);
 
-    /** 코드 메뉴로 일을 맡기고 생긴 작업을 찾는다 (일꾼이 없어 직접 돌린다) */
+    /** 코드 메뉴로 일을 맡기고 생긴 작업을 찾는다 (에이전트가 없어 직접 돌린다) */
     async function ask(marks: string): Promise<string> {
       const uniq = randomUUID().slice(0, 8);
       ok(
@@ -1719,8 +1719,8 @@ describe('코드 작업 (작업 공간)', () => {
         }),
       );
       const lead = await leadOf();
-      const member = await newAgent({ name: '코드 일꾼', approvalActions: ['code.pr.merge'] });
-      // 테스트용 CLI는 대표의 지시문에 실린 첫 일꾼에게 나눠 맡긴다: 이 일꾼만 남긴다
+      const member = await newAgent({ name: '코드 에이전트', approvalActions: ['code.pr.merge'] });
+      // 테스트용 CLI는 대표의 지시문에 실린 첫 에이전트에게 나눠 맡긴다: 이 에이전트만 남긴다
       const restore = await onlyWorkers([member]);
       const work2 = mkdtempSync(join(tmpdir(), 'moida-work-'));
       const pairing = join(spyDir, 'code-pairing-4');
@@ -2225,7 +2225,7 @@ describe('브라우저 작업', { skip: TestChromium.skip }, () => {
     );
     await drain();
   };
-  /** 결재 뒤의 일(클릭 고리 · 결과)은 일꾼을 돌리며 기다린다 */
+  /** 결재 뒤의 일(클릭 고리 · 결과)은 에이전트를 돌리며 기다린다 */
   const settled = (taskId: unknown, status: string): Promise<Json> =>
     until(
       `작업이 ${status}`,

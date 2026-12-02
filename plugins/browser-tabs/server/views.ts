@@ -34,7 +34,7 @@ export class ReadListView {
   }
 }
 
-/** browser_tab_pending의 답 (러너에게). blank: 일꾼의 읽기라 로그인 없는 새 빈 컨텍스트에서 내부 주소를 막고 읽는다 */
+/** browser_tab_pending의 답 (러너에게). blank: 에이전트의 읽기라 로그인 없는 새 빈 컨텍스트에서 내부 주소를 막고 읽는다 */
 export class PendingView {
   constructor(
     private readonly rows: readonly Readonly<ReadRow>[],
@@ -64,7 +64,7 @@ export class PendingView {
   }
 }
 
-/** browser_read · browser_read_result의 답 (일꾼에게). 글자는 주소마다 TEXT_MAX까지 */
+/** browser_read · browser_read_result의 답 (에이전트에게). 글자는 주소마다 TEXT_MAX까지 */
 export class PageReadListView {
   static readonly TEXT_MAX = 30_000;
   static readonly NOTE =

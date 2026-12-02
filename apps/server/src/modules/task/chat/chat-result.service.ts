@@ -135,7 +135,7 @@ export class ChatResultService extends BaseService {
           : null;
       const items = actions.length + made.length;
       const gated = ChatGate.gated(deliver, items);
-      // 검토자: 대표의 검토자 짝. 전달 전 검토는 늘 하므로 짝이 없으면 멈추지 않은 검토자 역할 일꾼 (2026-11-29).
+      // 검토자: 대표의 검토자 짝. 전달 전 검토는 늘 하므로 짝이 없으면 멈추지 않은 검토자 역할 에이전트 (2026-11-29).
       // 아무도 없으면 2단계를 하지 못해 카드는 통과하지 못한 채로 실린다
       const checker =
         reviewer ??

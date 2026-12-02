@@ -5,7 +5,7 @@ import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client
 import { Database, OutboxWorker } from '../../platform';
 
 // 전달 전 검토 (2026-11-29, 사용자 "대표가 최소한 3번의 검토 이후에 나한테 줘야지"): 만든 것을 내는 회차는
-// 기계 검사 · QA → 검토자(짝이 없으면 검토자 역할 일꾼) → 대표 확인을 차례로 통과해야 카드에 "통과"로 실린다.
+// 기계 검사 · QA → 검토자(짝이 없으면 검토자 역할 에이전트) → 대표 확인을 차례로 통과해야 카드에 "통과"로 실린다.
 // 떨어지면 그 문제로 대표에게 다시 맡기고 고친 회차를 처음부터 본다. 대표의 review_rounds까지 고치고, 그래도 남으면
 // 남은 문제와 함께 "통과하지 못함"으로 실린다. 관리자에게 테스트를 맡기는 답 · 확인하지 못한 조건은 대표 확인에서 떨어진다.
 
@@ -122,7 +122,7 @@ before(async () => {
     }),
   );
   await open('대표를 만드는 첫 대화');
-  // 대표의 검토자 짝은 떼고(같은 AI 도구라 짝이 되지 못한다) 검토자 역할 일꾼을 쓴다. 앞 파일이 멈췄을 수 있어 다시 켠다
+  // 대표의 검토자 짝은 떼고(같은 AI 도구라 짝이 되지 못한다) 검토자 역할 에이전트를 쓴다. 앞 파일이 멈췄을 수 있어 다시 켠다
   const boss = await lead();
   await api.request('PATCH', `/api/agents/${boss.id}`, owner, {
     reviewerId: null,
@@ -152,7 +152,7 @@ describe('전달 전 검토', () => {
     const reviewer = (ok(await api.get('/api/agents', owner)).agents as Json[]).find(
       (a) => a.id === review.agent.id,
     );
-    assert.equal(reviewer?.preset, 'reviewer', '짝이 없으면 검토자 역할 일꾼');
+    assert.equal(reviewer?.preset, 'reviewer', '짝이 없으면 검토자 역할 에이전트');
     await done(review, PASS);
     assert.equal((await detail(chat.id)).card, null, '대표 확인 전에도 카드가 없다');
     const accept = await job(chat.id, 'accept');

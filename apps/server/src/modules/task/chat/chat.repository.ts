@@ -114,8 +114,8 @@ export class ChatRepository extends TableRepository<ChatRow, Chat> {
   }
 
   /**
-   * 계획 판단(D3, ChatPlan)에 쓸 것: 위 작업의 상태 · payload, 바로 아래 하위 작업과 받은 일꾼의 이름, 공간의 일꾼 이름
-   * (앞 단계를 기다리는 하위 작업의 일꾼), 이 작업이 앞서 남긴 계획 판단의 수(planned 중 가장 큰 것)
+   * 계획 판단(D3, ChatPlan)에 쓸 것: 위 작업의 상태 · payload, 바로 아래 하위 작업과 받은 에이전트의 이름, 공간의 에이전트 이름
+   * (앞 단계를 기다리는 하위 작업의 에이전트), 이 작업이 앞서 남긴 계획 판단의 수(planned 중 가장 큰 것)
    */
   async planOf(spaceId: string, taskId: string) {
     const [parent] = await this.sql<

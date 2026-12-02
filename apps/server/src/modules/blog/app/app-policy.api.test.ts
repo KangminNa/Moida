@@ -5,7 +5,7 @@ import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client
 import { Database, OutboxWorker } from '../../platform';
 
 // 앱별 운영 (스토어 2단계, docs/스토어.md 10장): 앱 · 메뉴의 편집 방침. 운영 팀은 2026-11-21에 없앴다:
-// 모든 에이전트가 같은 일꾼이라 어느 앱 · 메뉴에나 초안을 놓는다 (공개는 여전히 승인 뒤).
+// 모든 에이전트가 같은 에이전트라 어느 앱 · 메뉴에나 초안을 놓는다 (공개는 여전히 승인 뒤).
 // 방문자 첫 화면 고정은 관리자만, 공개 앱만, 공간마다 하나.
 
 type Json = Record<string, unknown>;
@@ -177,7 +177,7 @@ describe('모든 에이전트가 앱 · 메뉴에 글을 놓는다 (blog_save_dr
 
   before(async () => {
     const first = await agent('작가');
-    const second = await agent('다른 일꾼');
+    const second = await agent('다른 에이전트');
     app = await newApp('team', { policy: '앱 방침' });
     other = await newApp('free');
     menu = (await menusOf(app))[0] as Json;

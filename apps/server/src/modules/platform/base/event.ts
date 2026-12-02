@@ -12,7 +12,7 @@ export class DomainEvent {
     if (!DomainEvent.NAME.test(name)) throw new Error(`이벤트 이름 형식이 아니에요: ${name}`);
   }
 
-  /** outbox 행에서 되살린다 (일꾼이 Handler에 넘길 때) */
+  /** outbox 행에서 되살린다 (에이전트가 Handler에 넘길 때) */
   static fromOutbox(
     topic: string,
     spaceId: string,

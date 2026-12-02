@@ -16,7 +16,7 @@ export const CALL_STATE: Readonly<Record<string, string>> = {
   refused: '승인 안 됨',
 };
 
-/** 커넥터의 최근 부르기 20개 (일꾼의 부르기 · 관리자의 시험) */
+/** 커넥터의 최근 부르기 20개 (에이전트의 부르기 · 관리자의 시험) */
 export function RecentCalls({ connector }: { connector: ApiConnector }) {
   const calls = useLiveValue(
     `api-calls-${connector.id}`,

@@ -19,8 +19,8 @@ import {
   ReviewQueueView,
 } from './review.view';
 
-// 일꾼의 신고 검토 읽기 (2026-11-24, 스토어 3-3). 관리자 읽기(ModerationQuery)와 따로 둔다: 요청자가 일꾼(작업 토큰 · 설정 제안자)이고
-// 회원의 아이디 · 신고한 회원을 싣지 않는다. 앱은 Lookups 'member-app'으로 (일꾼에게는 공개했고 도메인 연결을 확인한 앱만)
+// 에이전트의 신고 검토 읽기 (2026-11-24, 스토어 3-3). 관리자 읽기(ModerationQuery)와 따로 둔다: 요청자가 에이전트(작업 토큰 · 설정 제안자)이고
+// 회원의 아이디 · 신고한 회원을 싣지 않는다. 앱은 Lookups 'member-app'으로 (에이전트에게는 공개했고 도메인 연결을 확인한 앱만)
 @Injectable()
 export class ReviewQuery extends BaseQuery {
   /** 대상에 함께 싣는 신고 수 (오래된 것부터) */

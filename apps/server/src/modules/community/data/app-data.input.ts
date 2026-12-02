@@ -127,7 +127,7 @@ export class AdminAppInput extends BaseRequest {
 }
 
 /**
- * 관리자 · 승인받은 일꾼이 줄을 넣는다: POST api/community/admin/:appId/data/:table { rows: [{ 칸: 값 }] } (200줄까지).
+ * 관리자 · 승인받은 에이전트가 줄을 넣는다: POST api/community/admin/:appId/data/:table { rows: [{ 칸: 값 }] } (200줄까지).
  * 설정 제안(app_data)의 값도 같은 모양이다 (스토어 12.4)
  */
 export class AdminRowsInput extends BaseRequest {
@@ -230,7 +230,7 @@ export class PublishRowInput extends BaseRequest {
 }
 
 /**
- * MCP app_rows { app_id, table, drafts_only?, limit? } (2026-12-01): 일꾼이 줄을 골라 공개 승인(app.row.publish)을 올린다.
+ * MCP app_rows { app_id, table, drafts_only?, limit? } (2026-12-01): 에이전트가 줄을 골라 공개 승인(app.row.publish)을 올린다.
  * 공개하는 표면 기본은 임시 줄만
  */
 export class ToolRowsInput extends BaseRequest {

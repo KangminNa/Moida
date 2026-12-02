@@ -47,7 +47,7 @@ export class SettingQuery extends BaseQuery {
   /** 설정을 읽고 제안해도 되는 에이전트인가. 그렇다면 그 모듈에 넘길 제안자 */
   async reader(actor: Actor, setting: string | null = null): Promise<SettingActor> {
     if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
-    // 정한 설정만 제안하는 일 (2026-11-24, task-kinds.json의 settings: 신고 검토는 moderation만): 그 일의 일꾼이면 그 설정만
+    // 정한 설정만 제안하는 일 (2026-11-24, task-kinds.json의 settings: 신고 검토는 moderation만): 그 일의 에이전트면 그 설정만
     const task = await this.row(tasks, { space_id: actor.spaceId, id: actor.taskId });
     const only = task ? TaskKinds.settingsOf(task.kind) : null;
     if (only !== null) {

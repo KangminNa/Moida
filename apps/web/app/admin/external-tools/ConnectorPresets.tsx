@@ -6,7 +6,7 @@ import { useAction } from '../../_lib/use-action';
 import { useConnectorPresets } from '../../_task/live';
 
 // 추천 커넥터 (C2, 2026-11-28): 서비스가 공개한 공식 원격 MCP를 저장소의 목록에서 골라 한 번에 더한다.
-// 더하면 모든 일꾼에게 허락되고, OAuth는 아래 목록의 "로그인", 토큰 방식은 "토큰 넣기"로 마친다. 연결 확인이 실제로 붙는지 본다
+// 더하면 모든 에이전트에게 허락되고, OAuth는 아래 목록의 "로그인", 토큰 방식은 "토큰 넣기"로 마친다. 연결 확인이 실제로 붙는지 본다
 export function ConnectorPresets() {
   const presets = useConnectorPresets();
   const action = useAction();

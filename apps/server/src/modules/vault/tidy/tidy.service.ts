@@ -17,7 +17,7 @@ import { TidyEdit } from './tidy-edit';
 import type { TidySessionRow, TidySettings } from './tidy-settings';
 import { TidySettingsRepository } from './tidy-settings.repository';
 
-// 세션 정리 쓰기: 자동 정리 켜고 끄기(주인, 대화에서 제안한 것의 승인도 2026-11-15 D), 저장 뒤 자동 요청(일꾼), 쌓인 세션 요청(주인).
+// 세션 정리 쓰기: 자동 정리 켜고 끄기(주인, 대화에서 제안한 것의 승인도 2026-11-15 D), 저장 뒤 자동 요청(에이전트), 쌓인 세션 요청(주인).
 // 일을 직접 만들지 않는다: 일 요청 이벤트를 outbox에 남기고, 같은 판은 requestId로 작업 하나가 된다.
 // 요청한 판은 같은 트랜잭션에서 세션에 적는다 (`tidy_requested_seq`). 이미 적힌 판은 다시 요청하지 않는다.
 @Injectable()
@@ -69,7 +69,7 @@ export class TidyService extends EntityService<TidySettings> {
     );
   }
 
-  /** 세션의 새 판이 저장된 뒤 (일꾼이 부른다). 꺼져 있으면 아무 일도 없다 */
+  /** 세션의 새 판이 저장된 뒤 (에이전트가 부른다). 꺼져 있으면 아무 일도 없다 */
   async saved(actor: Actor, spaceId: string, req: SessionSavedInput): Promise<void> {
     actor.assertCan(Actor.TIDY);
     const session = await this.query.session(actor, spaceId, req.sessionId);
@@ -77,7 +77,7 @@ export class TidyService extends EntityService<TidySettings> {
     await this.transaction(async (tx) => {
       const settings = new TidySettingsRepository(tx);
       const found = await settings.lock(spaceId);
-      // 하루 한 번이면 여기서는 요청하지 않는다: 일꾼(TidyDailyJob)이 하루치 판을 한 번에 맡긴다
+      // 하루 한 번이면 여기서는 요청하지 않는다: 에이전트(TidyDailyJob)이 하루치 판을 한 번에 맡긴다
       if (!found.autoTidy || found.daily) return;
       if (!(await new SessionRepository(tx).noteTidyRequested(session.node_id, req.seq))) return;
       found.sessionSaved(session, req.seq);
@@ -109,7 +109,7 @@ export class TidyService extends EntityService<TidySettings> {
   }
 
   /**
-   * 하루 한 번의 차례 (일꾼, 2차 7단계): 새 판이 쌓인 세션을 한 묶음 요청하고 차례를 적는다.
+   * 하루 한 번의 차례 (에이전트, 2차 7단계): 새 판이 쌓인 세션을 한 묶음 요청하고 차례를 적는다.
    * 두 번 돌아도 같다: 설정을 잠근 뒤 차례인지 다시 보고, 세션마다 먼저 적은 쪽만 요청한다
    */
   async daily(actor: Actor, spaceId: string): Promise<number> {

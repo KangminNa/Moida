@@ -17,7 +17,7 @@ export interface JobNote {
 
 /**
  * 지시문에 더할 payload의 단락들 (있는 것만, 이 순서로): set_plan으로 정한 계획(JobPlan, 2026-11-20) · 앞 단계의 결과
- * (JobAfter, D2 순서가 있는 위임) · 대표의 답(JobLeadReplies, 2026-11-24 대표 ↔ 일꾼 대화) · 이 일의 방법(JobRoute, C4 2026-11-27) · 검증 · 고치기(JobVerify, L2 2026-11-27) ·
+ * (JobAfter, D2 순서가 있는 위임) · 대표의 답(JobLeadReplies, 2026-11-24 대표 ↔ 에이전트 대화) · 이 일의 방법(JobRoute, C4 2026-11-27) · 검증 · 고치기(JobVerify, L2 2026-11-27) ·
  * 확인 필요 판단의 답(JobDecided, L3 2026-11-28) · 계획을 다시 세울 때(JobLedger, 2026-11-28 진행 장부) ·
  * 배운 규칙(JobRules, next_jobs의 rules, 2026-11-28) · 쓸 수 있는 스킬(JobSkills, next_jobs의 skill_choices, 2026-11-28 역할마다 스킬을 키운다:
  * 서버가 그 칸을 보낸 에이전트의 일에만)

@@ -25,7 +25,7 @@ type NotifyItem = {
 
 // 30초마다: 보낼 메일을 잡고(claimMail) → 한 통씩 SMTP로(트랜잭션 밖) → 결과를 적는다(reportMail).
 // 회원 알림 메일(2026-11-29)도 같은 차례로: claimNotify → 회원마다 한 통 → reportNotify.
-// 한 차례에 몇 묶음까지만 (메일 회사의 한도와 일꾼의 다른 일을 생각해 천천히). 하루 상한은 claimMail이 지킨다
+// 한 차례에 몇 묶음까지만 (메일 회사의 한도와 에이전트의 다른 일을 생각해 천천히). 하루 상한은 claimMail이 지킨다
 export class DeliverJob extends BaseJob {
   readonly name = 'deliver';
   private static readonly ROUNDS = 3;

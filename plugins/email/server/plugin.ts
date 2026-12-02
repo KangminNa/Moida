@@ -50,10 +50,10 @@ import { MailGate, MailLimits, TakeMail } from './usage';
 //   가입자 소식 메일: 가입 때 동의한 계정에게, 대표가 쓰고 관리자가 승인한 메일 (news.ts, 2026-11-27)
 //   회원 알림 메일: 앱 함수가 회원 한 사람에게 (notify.ts, 2026-11-29). 관리자가 켠 앱 · 받기를 켠 회원 · 하루 5개 · 10분 묶음
 //   앱 소식 구독: 방문자가 스토어 첫 화면(store.after)에서 신청 → 확인 메일 → 확인. 글이 공개되면 소식이 생기고
-//     관리자가 콘솔(일 › 메일 구독)에서 보내기를 누르면 일꾼(deliver, 30초마다)이 하루 상한 안에서 보낸다
+//     관리자가 콘솔(일 › 메일 구독)에서 보내기를 누르면 에이전트(deliver, 30초마다)이 하루 상한 안에서 보낸다
 //   앱 소식 메일 (2026-12-01, app-news.ts): 앱의 구독자 + 그 앱 소식 받기를 켠 회원에게. 앱 함수의 broadcast는 보낼 준비(관리자가
-//     보내기), 일꾼의 mail_app_draft는 결재 email.app.send 승인 뒤. 앱마다 하루 한도 · 보내지 않는 시간대 (원칙 7 그대로)
-//   받는 사람 목록 (2026-12-01, lists.ts): 관리자가 콘솔에서 만든 목록(확인한 사람만)에, 일꾼의 mail_list_draft → 같은 결재
+//     보내기), 에이전트의 mail_app_draft는 결재 email.app.send 승인 뒤. 앱마다 하루 한도 · 보내지 않는 시간대 (원칙 7 그대로)
+//   받는 사람 목록 (2026-12-01, lists.ts): 관리자가 콘솔에서 만든 목록(확인한 사람만)에, 에이전트의 mail_list_draft → 같은 결재
 //   확인 메일: 코어의 가입 · 비밀번호 다시 정하기 인증코드 (provideMail, 0.14)
 //   사용량 (2026-11-27, usage.ts): 모든 메일을 보내기 전에 하루 · 한 달 상한을 보고 센다. 한 통씩 가는 메일은
 //     moida.own()으로 takeMail을, 소식 · 확인 메일은 claimMail이 같은 표에서 센다
@@ -112,7 +112,7 @@ export default class EmailPlugin extends BasePlugin {
     moida.addOperation(new NotifyOff());
     moida.addOperation(new ClaimNotify(limits));
     moida.addOperation(new ReportNotify());
-    // 앱 소식 메일 (2026-12-01): 회원 동의 맞추기 → 함수의 broadcast(ready) · 일꾼의 초안(draft → 결재 email.app.send)
+    // 앱 소식 메일 (2026-12-01): 회원 동의 맞추기 → 함수의 broadcast(ready) · 에이전트의 초안(draft → 결재 email.app.send)
     moida.onEvent('community.member.news', new SyncMemberNews());
     moida.addOperation(new Audience());
     moida.addOperation(new Broadcast());
@@ -125,7 +125,7 @@ export default class EmailPlugin extends BasePlugin {
     moida.onEvent('task.approval.granted', new SendApprovedApp());
     for (const closed of ['rejected', 'revision_requested', 'cancelled'])
       moida.onEvent(`task.approval.${closed}`, new DropApp());
-    // 받는 사람 목록 (2026-12-01, lists.ts): 관리자가 목록 · 사람을 넣고(확인 메일) 일꾼은 이름 · 수만 보고 초안 → 결재 email.app.send
+    // 받는 사람 목록 (2026-12-01, lists.ts): 관리자가 목록 · 사람을 넣고(확인 메일) 에이전트는 이름 · 수만 보고 초안 → 결재 email.app.send
     moida.addOperation(new ListsRead());
     moida.addOperation(new ListCreate());
     moida.addOperation(new ListSave());

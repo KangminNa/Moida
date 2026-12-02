@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 
 // 받는 사람 목록 (2026-12-01, 일 › 메일 구독): 관리자가 목록(예: 운영팀)을 만들고 사람마다 이름 · 주소를 넣는다.
 // 넣으면 확인 메일이 가고, 확인한 사람만 받는다. 메일마다 그만 받기 링크가 있다.
-// 일꾼은 목록 이름과 확인한 사람 수만 보고 초안을 쓰며, 대화의 결과 카드에서 승인해야 나간다 (주소는 일꾼에게 가지 않는다)
+// 에이전트는 목록 이름과 확인한 사람 수만 보고 초안을 쓰며, 대화의 결과 카드에서 승인해야 나간다 (주소는 에이전트에게 가지 않는다)
 
 type Reply = { ok: true; data: unknown } | { ok: false; message: string };
 type Call = (method: string, path: string, body?: object) => Promise<Reply>;
@@ -227,7 +227,7 @@ export function ListsBox({ call, notify }: { call: Call; notify: (text: string) 
     <section aria-label="받는 사람 목록">
       <b>받는 사람 목록</b>
       <p className="note">
-        사람을 넣으면 확인 메일이 가고, 확인한 사람만 받아요. 일꾼은 목록 이름과 사람 수만 보고
+        사람을 넣으면 확인 메일이 가고, 확인한 사람만 받아요. 에이전트는 목록 이름과 사람 수만 보고
         초안을 쓰며, 대화의 결과 카드에서 승인해야 나가요. 대화에 적은 주소로는 보내지 않아요
       </p>
       {lists === null ? (

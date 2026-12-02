@@ -28,7 +28,7 @@ before(async () => {
 after(() => api.close());
 
 describe('추천 커넥터 (C2)', () => {
-  test('목록 · 더하기 · 모든 일꾼에게 허락 · 같은 이름은 409 · 관리자만', async () => {
+  test('목록 · 더하기 · 모든 에이전트에게 허락 · 같은 이름은 409 · 관리자만', async () => {
     assert.equal((await api.get('/api/external-tools/presets')).status, 403);
     const listed = ok(await api.get('/api/external-tools/presets', owner)).presets as Json[];
     const notion = listed.find((p) => p.key === 'notion') as Json;
@@ -75,7 +75,7 @@ describe('추천 커넥터 (C2)', () => {
     );
     assert.equal(again.id, made.id, '같은 requestId는 처음 만든 것');
     const [allowed] = await db.sql`SELECT external_tools FROM task.agents WHERE id = ${worker.id}`;
-    assert.ok((allowed as Json).external_tools.includes('notion'), '일꾼에게 허락');
+    assert.ok((allowed as Json).external_tools.includes('notion'), '에이전트에게 허락');
     const [boss] = await db.sql`SELECT external_tools FROM task.agents WHERE id = ${lead.id}`;
     assert.ok(!(boss as Json).external_tools.includes('notion'), '대표에게는 허락하지 않음');
 
@@ -97,7 +97,7 @@ describe('추천 커넥터 (C2)', () => {
     );
     const added = ok(await api.get('/api/external-tools/presets', owner)).presets as Json[];
     assert.equal(added.find((p) => p.key === 'notion')?.added, true);
-    // 뒤의 테스트가 같은 이름을 쓸 수 있게 지운다 (일꾼의 허락도 함께 빠진다)
+    // 뒤의 테스트가 같은 이름을 쓸 수 있게 지운다 (에이전트의 허락도 함께 빠진다)
     const removed = await api.request('POST', `/api/external-tools/${made.id}/delete`, owner, {
       version: made.version,
     });

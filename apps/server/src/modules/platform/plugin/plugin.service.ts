@@ -15,7 +15,7 @@ import { PluginState } from './plugin-state';
 
 // 플러그인 켜기·끄기·설정 바꾸기. 주인만. 설치 마법사·관리 화면·명령줄이 모두 이것을 부른다.
 // 켜진 플러그인의 비밀이 아닌 설정은 대화에서 AI가 제안한 것을 승인해서도 바꾼다 (2026-11-15 D, PluginEdit).
-// 저장과 함께 platform.plugin.changed 이벤트가 남고, 일꾼이 받아 재시작 없이 다시 등록한다.
+// 저장과 함께 platform.plugin.changed 이벤트가 남고, 에이전트가 받아 재시작 없이 다시 등록한다.
 @Injectable()
 export class PluginService extends BaseService {
   constructor(

@@ -205,7 +205,7 @@ export class MailPreviewView {
   }
 }
 
-/** 일꾼이 보낼 메일 한 통 (반복 작업 ↔ 자기 동작 사이에서만 오간다) */
+/** 에이전트가 보낼 메일 한 통 (반복 작업 ↔ 자기 동작 사이에서만 오간다) */
 export class MailItemView {
   constructor(
     readonly kind: 'confirm' | 'list_confirm' | 'ask' | 'post' | 'news' | 'app' | 'list' | 'direct',
@@ -236,7 +236,7 @@ export class MailItemView {
   }
 }
 
-/** 일꾼이 이번에 보낼 메일들 */
+/** 에이전트가 이번에 보낼 메일들 */
 export class MailBatchView {
   constructor(private readonly items: readonly MailItemView[]) {}
 

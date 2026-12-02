@@ -108,7 +108,7 @@ import { LinkPreviewQuery } from './web/link-preview.query';
 import { WebQuery } from './web/web.query';
 import { WebPageGateway } from './web/web-page.gateway';
 
-// 에이전트가 일하고 주인이 결재하는 구조: 에이전트(대표 · 역할 일꾼), 스케줄, 목표, 작업(실행 기록 · 위임), 결재. platform에만 의존한다.
+// 에이전트가 일하고 주인이 결재하는 구조: 에이전트(대표 · 역할 에이전트), 스케줄, 목표, 작업(실행 기록 · 위임), 결재. platform에만 의존한다.
 // 결재 뒤 실행은 대상을 가진 모듈이 이벤트로 한다. task.approval.granted를 받는 모듈이 expect도 적는다 (지금은 blog).
 @Module({
   providers: [

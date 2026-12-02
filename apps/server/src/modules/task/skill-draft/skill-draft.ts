@@ -19,10 +19,10 @@ export interface SkillDraftFields {
   note: string;
 }
 
-// 일꾼이 제안한 스킬 바꾸기 하나 (task.skill_drafts, 2026-11-28 역할마다 스킬을 키운다).
+// 에이전트가 제안한 스킬 바꾸기 하나 (task.skill_drafts, 2026-11-28 역할마다 스킬을 키운다).
 //   write: 새 스킬이나 있는 스킬의 새 SKILL.md (앞부분은 서버가 만든다: name · description · moida-where · moida-roles)
 //   retire: 안 쓰는 스킬 내리기 (일 종류의 기본 스킬 · 지시문 틀은 내리지 않는다)
-// 글은 처음 그대로다 (DB 트리거). 관리자가 스킬 메뉴에서 받아들이거나(adopt) 버린다(dismiss). 받아들이기 전에는 일꾼에게 실리지 않는다.
+// 글은 처음 그대로다 (DB 트리거). 관리자가 스킬 메뉴에서 받아들이거나(adopt) 버린다(dismiss). 받아들이기 전에는 에이전트에게 실리지 않는다.
 // 앞부분 · 길이 규칙은 저장소 스킬 검사(scripts/check-skills.mjs)와 같다
 export class SkillDraft extends TableEntity<SkillDraftRow, SkillDraftNew> {
   static readonly WRITE = 'write';
@@ -102,7 +102,7 @@ export class SkillDraft extends TableEntity<SkillDraftRow, SkillDraftNew> {
   /** 받아들일 때 쓰는 메모 (콘솔 버전의 note) */
   get adoptNote(): string {
     const from = this.row.source_url ? ` · 출처 ${this.row.source_url}` : '';
-    return `일꾼의 제안${from}${this.row.note ? `: ${this.row.note}` : ''}`.slice(
+    return `에이전트의 제안${from}${this.row.note ? `: ${this.row.note}` : ''}`.slice(
       0,
       Skill.NOTE_MAX,
     );

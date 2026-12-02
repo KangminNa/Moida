@@ -7,8 +7,8 @@ import { approvals, learnedRules, tasks } from '../task.schema';
 import type { LearnedRuleRow } from '../task.tables';
 import { RuleListView, RuleSettingsView, RuleSettingView, RuleView } from './rule.view';
 
-// 배운 규칙의 읽기 (2026-11-28): 콘솔 목록(관리자) · get_settings rules(제안하는 에이전트) · 일꾼의 지시문(러너) ·
-// 수정 요청이 가리키는 일(일꾼). 배우기 일에 싣는 규칙은 LessonQuery.rules
+// 배운 규칙의 읽기 (2026-11-28): 콘솔 목록(관리자) · get_settings rules(제안하는 에이전트) · 에이전트의 지시문(러너) ·
+// 수정 요청이 가리키는 일(에이전트). 배우기 일에 싣는 규칙은 LessonQuery.rules
 @Injectable()
 export class LearnedRuleQuery extends BaseQuery {
   /** 일 하나의 지시문에 싣는 규칙 수 (도움 - 해로움이 큰 것부터) */
@@ -44,7 +44,7 @@ export class LearnedRuleQuery extends BaseQuery {
   }
 
   /**
-   * 일꾼의 일에 실을 규칙 (next_jobs의 rules): 쓰는 중이고 모든 일꾼 · 그 일꾼의 역할 · 그 일의 앱에 맞는 것.
+   * 에이전트의 일에 실을 규칙 (next_jobs의 rules): 쓰는 중이고 모든 에이전트 · 그 에이전트의 역할 · 그 일의 앱에 맞는 것.
    * 앱은 그 일이나 위 작업의 대상이 앱이거나, 대화의 회차 · 앱 코드 주문에 적힌 앱이다
    */
   async forJob(

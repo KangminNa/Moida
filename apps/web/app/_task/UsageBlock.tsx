@@ -64,7 +64,7 @@ function PlanMeter({ row, now }: { row: UsageWindow; now: number }) {
   );
 }
 
-/** 토큰 한 줄. 한도가 있으면 한도에서의 비율, 없으면 모든 일꾼이 쓴 것에서의 몫 */
+/** 토큰 한 줄. 한도가 있으면 한도에서의 비율, 없으면 모든 에이전트가 쓴 것에서의 몫 */
 function TokenMeter({
   label,
   used,
@@ -122,7 +122,7 @@ function AgentMeters({ row, month, recent }: { row: UsageAgent; month: number; r
 }
 
 // 사용량 (설정 › AI): 구독을 얼마나 썼고 얼마나 남았는지, 누가 얼마나 썼는지.
-// 많이 쓴 순서로 보여 주고, 이번 달에 쓰지 않았고 한도도 없는 일꾼은 이름만 한 줄로 모은다.
+// 많이 쓴 순서로 보여 주고, 이번 달에 쓰지 않았고 한도도 없는 에이전트는 이름만 한 줄로 모은다.
 // 상태는 굵기와 채움으로만 구분한다.
 export function UsageBlock({ usage }: { usage: Usage | null }) {
   const engines = useEngines();
@@ -170,7 +170,7 @@ export function UsageBlock({ usage }: { usage: Usage | null }) {
           <ul className="panel usage-agents">
             <li className="usage-agent">
               <div className="usage-head">
-                <b>모든 일꾼</b>
+                <b>모든 에이전트</b>
                 <span className="mono">
                   이번 달 {tokens(month)} 토큰 · 최근 5시간 {tokens(recent)} 토큰
                 </span>

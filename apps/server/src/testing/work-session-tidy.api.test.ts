@@ -104,7 +104,7 @@ before(async () => {
   agent = ok(
     await api.request('POST', '/api/agents', owner, {
       requestId: randomUUID(),
-      name: '정리 일꾼',
+      name: '정리 에이전트',
       tool: 'claude',
       scopes: ['read_public', 'write'],
       approvalActions: [],
@@ -151,7 +151,7 @@ describe('끝난 요청의 작업 세션 정리 (S2)', () => {
     assert.deepEqual([work.settledSeq, work.tidyRequestedSeq], [1, 1]);
     assert.deepEqual(
       work.memos.map((m: Json) => [m.agent, m.taskTitle, m.runSeq, m.memo, m.writtenBy]),
-      [['정리 일꾼', '산책 기록 정리', 1, '한 일: 산책 기록 정리. 남은 일: 없음', 'ai']],
+      [['정리 에이전트', '산책 기록 정리', 1, '한 일: 산책 기록 정리. 남은 일: 없음', 'ai']],
     );
 
     // 같은 이벤트가 다시 와도 요청은 하나

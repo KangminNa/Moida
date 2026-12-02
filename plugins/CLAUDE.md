@@ -1,7 +1,7 @@
 # 플러그인
 
 코어가 몰라도 되는 기능은 플러그인으로 만든다 (기획서 결정 기록 2026-10-10, 객체설계 12장).
-지금 있는 플러그인: `comments-giscus`(글 아래 giscus 댓글), `sync-github`(보관 형식을 GitHub에 동기화), `browser-tabs`(서버 브라우저, 기능 패키지), `code-github`(코드 작업을 GitHub와 잇기, 기능 패키지), `map`(지도 API 등록 · 장소 · 주소 찾기: 앱 코드의 `moida.map`이 쓴다, 회사 정보는 `providers.json`, 찾기는 서버 키로 `/api/p/map/…`, 콘솔 › 운영 › 지도에 오늘 찾기 횟수 · 한도, 일꾼 도구 `map_geocode`(주소 확인, `AGENT_OUT`), docs/지도.md), `messenger-telegram`(텔레그램 봇으로 대표와 대화, 기능 패키지, 대화 입구 `uses: chat`, 테스트는 테스트용 Bot API로 `apps/server/src/testing/telegram.api.test.ts`), `email`(콘솔의 알림과 "메일로 받기"를 켠 자동화의 결과를 관리자 메일로 · 방문자의 앱 소식 구독(스토어의 `store.after`, 두 번 확인, 관리자가 보내기) · 코어의 인증코드 메일(`uses: mail`, `provideMail`) · 앱 함수의 회원 한 사람 알림 메일(`notify`, 관리자가 켠 앱 · 받기를 켠 회원, 원칙 7의 예외) · 앱 소식 메일(2026-12-01: 앱의 구독자 + 그 앱 소식 받기를 켠 회원, 함수의 `broadcast`는 관리자가 콘솔에서 보내기 · 일꾼의 `mail_app_draft`는 결재 `email.app.send`, 앱마다 하루 한도 · 보내지 않는 시간대 `email.app_mail`) · 받는 사람 목록(2026-12-01: 관리자가 콘솔에서 만든 목록 `email.lists`에 넣고 확인한 사람만, 일꾼은 `mail_lists`로 이름 · 수만 보고 `mail_list_draft` → 같은 결재 `email.app.send`, 주소로 보내는 길 없음) · 앱 구독자 탭(2026-12-01: 앱 관리의 플러그인 탭 `app.tab`, 구독자 + 회원 한 목록 · 사람마다 받는 것 `gets_posts` · `gets_news`(켜기는 본인 확인) · 삭제 · 관리자 직접 보내기 `sends.kind direct`) · 메일 알림 › 사람 탭(2026-12-01: 모든 앱 · 목록 · 가입자 소식의 받는 사람을 사람마다, 주소 바꾸기는 새 주소 확인 뒤 `subscribers.move_*` · 더하기 · 켜기는 확인 메일 · 회원 줄은 끄기만) · 메일 사용량과 하루 · 한 달 상한(`email.usage`) · 모든 메일을 템플릿에 담은 HTML + 글자로(마크다운 본문은 서식으로, `mail-template.ts` · `mail-markdown.ts`), SMTP 465, docs/이메일.md).
+지금 있는 플러그인: `comments-giscus`(글 아래 giscus 댓글), `sync-github`(보관 형식을 GitHub에 동기화), `browser-tabs`(서버 브라우저, 기능 패키지), `code-github`(코드 작업을 GitHub와 잇기, 기능 패키지), `map`(지도 API 등록 · 장소 · 주소 찾기: 앱 코드의 `moida.map`이 쓴다, 회사 정보는 `providers.json`, 찾기는 서버 키로 `/api/p/map/…`, 콘솔 › 운영 › 지도에 오늘 찾기 횟수 · 한도, 에이전트 도구 `map_geocode`(주소 확인, `AGENT_OUT`), docs/지도.md), `messenger-telegram`(텔레그램 봇으로 대표와 대화, 기능 패키지, 대화 입구 `uses: chat`, 테스트는 테스트용 Bot API로 `apps/server/src/testing/telegram.api.test.ts`), `email`(콘솔의 알림과 "메일로 받기"를 켠 자동화의 결과를 관리자 메일로 · 방문자의 앱 소식 구독(스토어의 `store.after`, 두 번 확인, 관리자가 보내기) · 코어의 인증코드 메일(`uses: mail`, `provideMail`) · 앱 함수의 회원 한 사람 알림 메일(`notify`, 관리자가 켠 앱 · 받기를 켠 회원, 원칙 7의 예외) · 앱 소식 메일(2026-12-01: 앱의 구독자 + 그 앱 소식 받기를 켠 회원, 함수의 `broadcast`는 관리자가 콘솔에서 보내기 · 에이전트의 `mail_app_draft`는 결재 `email.app.send`, 앱마다 하루 한도 · 보내지 않는 시간대 `email.app_mail`) · 받는 사람 목록(2026-12-01: 관리자가 콘솔에서 만든 목록 `email.lists`에 넣고 확인한 사람만, 에이전트는 `mail_lists`로 이름 · 수만 보고 `mail_list_draft` → 같은 결재 `email.app.send`, 주소로 보내는 길 없음) · 앱 구독자 탭(2026-12-01: 앱 관리의 플러그인 탭 `app.tab`, 구독자 + 회원 한 목록 · 사람마다 받는 것 `gets_posts` · `gets_news`(켜기는 본인 확인) · 삭제 · 관리자 직접 보내기 `sends.kind direct`) · 메일 알림 › 사람 탭(2026-12-01: 모든 앱 · 목록 · 가입자 소식의 받는 사람을 사람마다, 주소 바꾸기는 새 주소 확인 뒤 `subscribers.move_*` · 더하기 · 켜기는 확인 메일 · 회원 줄은 끄기만) · 메일 사용량과 하루 · 한 달 상한(`email.usage`) · 모든 메일을 템플릿에 담은 HTML + 글자로(마크다운 본문은 서식으로, `mail-template.ts` · `mail-markdown.ts`), SMTP 465, docs/이메일.md).
 
 ## 폴더 하나 = 플러그인 하나
 
@@ -42,11 +42,11 @@ pnpm plugin sync-github check                 관리 동작
 - 플러그인이 스스로 닫은 대상(붙잡은 클릭 · 누르기 계획 · 파일 칸 …)을 가리키는 기다리는 결재는 같은 쓰기 동작에서 `work.withdrawApprovals(공간, 대상 종류, 대상 id)`로 거둔다 (플러그인 API 0.21, 2026-11-30: 남은 카드를 승인하면 "승인한 클릭이 아니에요"가 뜨던 것). 취소뿐이라 `uses` 항목이 없고, 거둔 수를 돌려주며 두 번 불러도 같다. 결재를 가진 task가 platform `PluginApprovals`에 등록한다
 - `.env`에는 플러그인 설정을 두지 않는다. 서버 키(`MOIDA_SECRET_KEY`, `pnpm secret:new`)만 둔다.
 - 켜진 플러그인의 비밀이 아닌 설정은 대화에서도 바꾼다 (2026-11-15 D, `propose_setting { setting: plugin, target_name }` → 승인 → `PluginEdit`). 비밀 칸과 켜고 끄기는 화면 · 명령줄에서만. 승인 화면에서 플러그인 설정의 줄은 모두 굵게 보인다 (바깥으로 보내는 곳이 많다)
-- 켜고 끄거나 설정을 바꾸면 재시작 없이 반영된다 (`platform.plugin.changed` 이벤트 → 일꾼이 다시 등록, 서버는 매번 DB에서 읽음).
+- 켜고 끄거나 설정을 바꾸면 재시작 없이 반영된다 (`platform.plugin.changed` 이벤트 → 에이전트가 다시 등록, 서버는 매번 DB에서 읽음).
 - 웹은 들어 있는 플러그인 화면을 모두 넣어 두고, 켜진 것만 그린다.
-- **새 플러그인 폴더를 넣었을 때만** 서버·일꾼·웹을 다시 시작한다 (들어 있는 플러그인 목록은 시작할 때 읽는다).
+- **새 플러그인 폴더를 넣었을 때만** 서버·에이전트·웹을 다시 시작한다 (들어 있는 플러그인 목록은 시작할 때 읽는다).
 - 새 버전이 확장 지점을 더 쓰면, 다시 켜서 허락하기 전까지 그 플러그인은 동작하지 않는다.
-- 켰는데 서버 코드를 불러오지 못하면(문법 오류 · `register`의 오류 · 겹친 로그인 방법) 그 플러그인만 멈추고 서버는 계속 돈다. 목록(`GET /api/plugins`의 `active: false` · `problem`, 설정 › 플러그인의 "동작하지 못함", `pnpm plugin`의 "켜짐 (동작하지 못함)")에 이유가 보이고, 방문자 목록 · 콘솔 메뉴에서는 빠진다 (2026-11-20). 경로가 모두 404면 여기부터 본다. 고친 뒤에는 다시 켜거나 서버 · 일꾼을 다시 시작한다
+- 켰는데 서버 코드를 불러오지 못하면(문법 오류 · `register`의 오류 · 겹친 로그인 방법) 그 플러그인만 멈추고 서버는 계속 돈다. 목록(`GET /api/plugins`의 `active: false` · `problem`, 설정 › 플러그인의 "동작하지 못함", `pnpm plugin`의 "켜짐 (동작하지 못함)")에 이유가 보이고, 방문자 목록 · 콘솔 메뉴에서는 빠진다 (2026-11-20). 경로가 모두 404면 여기부터 본다. 고친 뒤에는 다시 켜거나 서버 · 에이전트를 다시 시작한다
 
 ## 지켜야 할 것
 
@@ -74,7 +74,7 @@ plugins/<이름>/
 ```
 
 - 표는 자기 스키마(`schema`)에만. 코어 표를 읽거나 쓰지 않고 외래키도 걸지 않는다 (`space_id`는 값으로). `Work`가 다른 스키마의 표를 막고, `pnpm check`가 `work.sql`의 스키마를 본다
-- 동작의 `allow`: `Operation.OWNER`(주인만), `Operation.ANYONE`(방문자도), `Operation.FUNCTION`(앱 함수의 `moida.module`만, 0.19), 또는 `Actor.RUN` 같은 권한. 관리 일은 늘 `Operation.OWNER`. 입력이 바깥 사이트로 나가는 에이전트 도구는 `Actor.AGENT_OUT`(에이전트만, 기기는 안 된다. 2026-11-21부터 모든 에이전트가 비공개도 읽는 같은 일꾼이라 에이전트면 모두 통과한다, `browser-tabs`의 `site_run`)
+- 동작의 `allow`: `Operation.OWNER`(주인만), `Operation.ANYONE`(방문자도), `Operation.FUNCTION`(앱 함수의 `moida.module`만, 0.19), 또는 `Actor.RUN` 같은 권한. 관리 일은 늘 `Operation.OWNER`. 입력이 바깥 사이트로 나가는 에이전트 도구는 `Actor.AGENT_OUT`(에이전트만, 기기는 안 된다. 2026-11-21부터 모든 에이전트가 비공개도 읽는 같은 에이전트라 에이전트면 모두 통과한다, `browser-tabs`의 `site_run`)
 - 입력은 `this.fields(raw, (f) => …)`로 읽는다 (틀린 칸을 모아 400). 뜻의 검사는 `run`에서 `RuleViolation`
 - 목록 파일의 `api` · `tools`가 가리키지 않는 동작은 등록되지 않는다. 도구 입력 모양(`tools.<이름>.input`)을 바꾸면 쓰는 스킬 · 러너도 함께 고친다 (`browser-tabs`의 러너 쪽은 `apps/runner/src/tab-reader.ts` · `browser-doorbell.ts` · `browse-stage.ts` · `browse-login.ts` · `click-runner.ts` · `stop-hold.ts` · `press-loop.ts` · `press-calls.ts` · `login-runner.ts` · `login-calls.ts` · `moida-server.ts` · 사이트 도구의 `site-tool-calls.ts` · `site-build.ts` · `integration-runner.ts`, 스킬 `moida-browse`, 지시문 틀 `site-build`)
 - 관리자의 대화에 말을 넣으려면 `uses`에 `chat`을 적고 쓰기 동작에서 `work.sendChat(공간, 대화 id 또는 null, requestId, 글)` (플러그인 API 0.10): 콘솔에서 보낸 말과 같다 (덧붙인 말 · 새 대화 · 같은 requestId는 한 번). 누가 보낸 말인지(관리자가 이어 둔 계정인지)는 패키지가 확인한다. 대화의 답은 `task.chat.said`(최종 답 · 덧붙인 말의 답 · 실패)로 받는다 (`messenger-telegram`)

@@ -7,7 +7,7 @@ import { Database, DomainEvent } from '../../platform';
 import { ScheduleJob } from './schedule.job';
 import { ScheduleFollowHandler } from './schedule-follow.handler';
 
-// /api/schedules: 보는 사람별 결과 (방문자 · write 기기 · 주인)와 일꾼의 돌리기 · 하루 한도.
+// /api/schedules: 보는 사람별 결과 (방문자 · write 기기 · 주인)와 에이전트의 돌리기 · 하루 한도.
 
 type Json = Record<string, unknown>;
 
@@ -77,7 +77,7 @@ const create = (body: Json, as = owner, headers: Record<string, string> = {}) =>
 const list = async (query = '') =>
   (ok(await api.get(`/api/schedules${query}`, owner)) as { schedules: Json[] }).schedules;
 
-/** 다음 시각을 지난 때로 돌려 일꾼이 바로 돌리게 한다 */
+/** 다음 시각을 지난 때로 돌려 에이전트가 바로 돌리게 한다 */
 async function makeDue(schedule: Json, minutesAgo = 1): Promise<void> {
   await db.sql`
     UPDATE task.schedules SET enabled = true, next_run_at = now() - make_interval(mins => ${minutesAgo})
@@ -158,7 +158,7 @@ describe('스케줄 (/api/schedules)', () => {
     assert.equal((await create({ ...DAILY, agentId: randomUUID() })).status, 404);
   });
 
-  test('때가 되면 일꾼이 작업 하나를 만들고 다음 시각으로 넘긴다. 두 번 돌아도 하나', async () => {
+  test('때가 되면 에이전트가 작업 하나를 만들고 다음 시각으로 넘긴다. 두 번 돌아도 하나', async () => {
     const agent = await newAgent();
     const schedule = ok(await create({ ...DAILY, agentId: agent.id }), 201);
     await makeDue(schedule);
@@ -176,7 +176,7 @@ describe('스케줄 (/api/schedules)', () => {
 
     const next = await job.run();
     assert.equal((await tasksOf(schedule)).length, 1, '다음 시각 전에는 더 만들지 않는다');
-    // 마감 작업 (리팩토링 2단계): 켜진 스케줄의 가장 이른 다음 시각을 돌려준다 (일꾼이 그때 깬다)
+    // 마감 작업 (리팩토링 2단계): 켜진 스케줄의 가장 이른 다음 시각을 돌려준다 (에이전트가 그때 깬다)
     assert.ok(next && next <= new Date(String(after?.nextRunAt)), String(next));
   });
 
@@ -247,7 +247,7 @@ describe('스케줄 (/api/schedules)', () => {
     assert.equal(kept?.dayRuns, 0, '만들지 못한 지금 한 번은 세지 않는다');
   });
 
-  test('하루 한도: 일꾼은 한도에서 멈추고, 지금 한 번은 세지 않고 한도에 닿아도 만든다 (2026-11-20)', async () => {
+  test('하루 한도: 에이전트는 한도에서 멈추고, 지금 한 번은 세지 않고 한도에 닿아도 만든다 (2026-11-20)', async () => {
     const schedule = ok(await create({ ...DAILY, instruction: '한도 시험', dailyMax: 1 }), 201);
     const run = (s: Json) =>
       api.request('POST', `/api/schedules/${s.id}/run`, owner, { version: s.version });
@@ -264,7 +264,7 @@ describe('스케줄 (/api/schedules)', () => {
     await cancelQueued();
     await makeDue(schedule);
     await job.run();
-    assert.equal((await tasksOf(schedule)).length, 1, '한도에 닿으면 일꾼은 만들지 않는다');
+    assert.equal((await tasksOf(schedule)).length, 1, '한도에 닿으면 에이전트는 만들지 않는다');
     const [full] = (await list()).filter((s) => s.id === schedule.id);
     const task = ok(await run(full as Json));
     assert.match(String(task.title), /^아침 확인 \(/);

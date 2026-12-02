@@ -80,5 +80,5 @@ export class PushSubscription extends BaseEntity {
   }
 }
 
-/** 보낼 곳 하나 (일꾼이 읽는 구독 한 줄) */
+/** 보낼 곳 하나 (에이전트가 읽는 구독 한 줄) */
 export type PushTarget = Pick<PushSubscriptionRow, 'id' | 'endpoint' | 'p256dh' | 'auth'>;

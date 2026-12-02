@@ -1,5 +1,5 @@
 // 대화로 맡기기 (2026-11-28 정리): 콘솔 곳곳의 "맡기기"는 일을 바로 만들지 않고(POST /api/tasks), 지시 글 · 참조를
-// 채운 새 대화를 연다. 대표가 받아 일꾼에게 나눠 맡긴다. 주소는 /admin?draft=<글>&refs=<JSON> (첫 화면 = 새 대화)
+// 채운 새 대화를 연다. 대표가 받아 에이전트에게 나눠 맡긴다. 주소는 /admin?draft=<글>&refs=<JSON> (첫 화면 = 새 대화)
 
 /** 대화의 참조로 넣을 수 있는 것 (서버 TaskRefs.KINDS 중 주소가 아닌 것) */
 const KINDS = ['wiki', 'session', 'post', 'page', 'output'] as const;

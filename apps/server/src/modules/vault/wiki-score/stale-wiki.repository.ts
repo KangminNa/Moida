@@ -2,7 +2,7 @@ import { BaseRepository, Notices } from '../../platform';
 import { staleWikis } from '../vault.schema';
 import { type LoadedStaleWikis, StaleWikis } from './stale-wikis';
 
-// vault.stale_wikis ↔ StaleWikis(공간 하나의 알린 기록). 공간을 advisory 잠금으로 잠가 일꾼이 겹쳐 돌아도 한 번만 알린다.
+// vault.stale_wikis ↔ StaleWikis(공간 하나의 알린 기록). 공간을 advisory 잠금으로 잠가 에이전트가 겹쳐 돌아도 한 번만 알린다.
 // 알림은 같은 트랜잭션에서 platform의 Notices로 남긴다 (기록과 알림이 함께 커밋된다).
 export class StaleWikiRepository extends BaseRepository<StaleWikis> {
   protected toEntity(row: LoadedStaleWikis): StaleWikis {

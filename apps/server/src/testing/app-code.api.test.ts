@@ -162,7 +162,7 @@ async function deliver(
   while ((await worker.tick()) > 0);
 }
 
-/** 앱 코드를 고치는 만들기 작업 하나: 맡기기 → 빌리기 → app_code_base → 바꾼 파일 올리기 → 끝내기 → 일꾼 */
+/** 앱 코드를 고치는 만들기 작업 하나: 맡기기 → 빌리기 → app_code_base → 바꾼 파일 올리기 → 끝내기 → 에이전트 */
 async function build(
   app: Json,
   files: Readonly<Record<string, string | Buffer>>,
@@ -609,7 +609,7 @@ describe('정적 앱 ("render": "static")', () => {
     assert.equal((await api.get(`/api/apps/site/${slug}/files/assets/img/pin.svg`)).status, 200);
     for (const path of ['index.html', 'about/index.html', 'assets/.env', 'assets/none.js'])
       assert.equal((await api.get(`/api/apps/site/${slug}/files/${path}`)).status, 404, path);
-    // 디자인 문서는 일꾼의 것이라 방문자에게 내보내지 않는다 (2026-11-25): 파일로도 화면으로도
+    // 디자인 문서는 에이전트의 것이라 방문자에게 내보내지 않는다 (2026-11-25): 파일로도 화면으로도
     assert.equal((await api.get(`/api/apps/site/${slug}/files/design.md`)).status, 404);
     assert.deepEqual(
       [(await at('design.md')).status, ((await at('design.md')).static as Json).file],
@@ -946,9 +946,9 @@ describe('대화에서 맡기기 (스토어 1-6b)', () => {
     for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
   };
 
-  test('대표가 일꾼에게 make 일을 app_id로 맡기면 새 버전이 되고, 공개 앱이면 결과 카드에서 공개를 고른다', async () => {
+  test('대표가 에이전트에게 make 일을 app_id로 맡기면 새 버전이 되고, 공개 앱이면 결과 카드에서 공개를 고른다', async () => {
     const app = await publish(await newApp(`code-chat-${mark}`));
-    // 대화는 대표가 맡고(O-2), 대표는 일꾼 누구에게나 맡긴다 (2026-11-21)
+    // 대화는 대표가 맡고(O-2), 대표는 에이전트 누구에게나 맡긴다 (2026-11-21)
     const member = ok(
       await api.request('POST', '/api/agents', owner, {
         requestId: randomUUID(),

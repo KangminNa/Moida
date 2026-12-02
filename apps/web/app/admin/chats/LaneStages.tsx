@@ -12,7 +12,7 @@ const STAGES: readonly { key: ChatTeamMember['stage']; name: string; icon: strin
   { key: 'approve', name: '승인', icon: 'approve' },
 ];
 
-// 일꾼 진행 단계 (2026-11-26 콘솔 인터랙션 1): 일꾼 줄마다 대기 → 준비 → 실행 → 검사 → 올리기 → 승인을 아이콘으로 잇고,
+// 에이전트 진행 단계 (2026-11-26 콘솔 인터랙션 1): 에이전트 줄마다 대기 → 준비 → 실행 → 검사 → 올리기 → 승인을 아이콘으로 잇고,
 // 지난 단계는 채우고 지금 단계는 숨 쉬듯 깜빡인다. 단계는 서버가 정한다 (ChatQuery.team). 움직임 줄이기면 깜빡이지 않는다 (globals.css)
 export function LaneStages({ stage }: { stage: ChatTeamMember['stage'] }) {
   const at = STAGES.findIndex((s) => s.key === stage);

@@ -41,7 +41,7 @@ type AddInput = { address: string; name: string | null; targets: readonly Target
 
 /**
  * POST /api/p/email/people/add { address, name?, targets: [{ kind: app · list, id, posts?, news? }] } (관리자):
- * 앱 · 목록마다 확인을 기다리는 줄을 만든다 (확인 메일은 일꾼이 보낸다). 이미 그 앱 · 목록에 있는 주소면 409, 하나도 만들지 않는다
+ * 앱 · 목록마다 확인을 기다리는 줄을 만든다 (확인 메일은 에이전트가 보낸다). 이미 그 앱 · 목록에 있는 주소면 409, 하나도 만들지 않는다
  */
 export class PeopleAdd extends Command<AddInput> {
   readonly name = 'peopleAdd';

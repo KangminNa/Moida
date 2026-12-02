@@ -10,7 +10,7 @@ import type { Rule } from '../../_task/types';
 const CONFLICT = '이미 바뀐 규칙이에요. 최신 내용을 다시 읽었어요';
 
 // 배운 규칙 (2026-11-28, ACE의 규칙 목록): 관리자의 수정 요청에서 대표가 배워 제안하고 승인한 규칙.
-// 일꾼은 맞는 규칙을 지시문에서 받고, 검토 통과는 도움 · 관리자의 수정 요청은 해로움으로 센다.
+// 에이전트는 맞는 규칙을 지시문에서 받고, 검토 통과는 도움 · 관리자의 수정 요청은 해로움으로 센다.
 // 만들기 · 고치기 · 합치기는 대화의 승인으로만, 내리기 · 되살리기는 여기서 바로 (사람이 정한 것)
 export function RulesPanel() {
   const rules = useRules();
@@ -21,9 +21,9 @@ export function RulesPanel() {
   const active = list?.filter((r) => r.status === 'active') ?? [];
   const retired = list?.filter((r) => r.status !== 'active') ?? [];
 
-  /** 대상: 모든 일꾼 · 역할 일꾼의 이름 · 앱의 이름 */
+  /** 대상: 모든 에이전트 · 역할 에이전트의 이름 · 앱의 이름 */
   function target(rule: Rule): string {
-    if (rule.scope === 'all') return '모든 일꾼';
+    if (rule.scope === 'all') return '모든 에이전트';
     if (rule.scope === 'role')
       return agents.find((a) => a.preset === rule.scopeKey)?.name ?? `역할 ${rule.scopeKey}`;
     return `앱 ${apps.find((a) => a.id === rule.scopeKey)?.name ?? rule.scopeKey}`;
@@ -33,7 +33,7 @@ export function RulesPanel() {
     const retire = rule.status === 'active';
     if (
       retire &&
-      !window.confirm(`R${rule.seq}을(를) 내릴까요? 일꾼에게 더 보이지 않고, 되살릴 수 있어요`)
+      !window.confirm(`R${rule.seq}을(를) 내릴까요? 에이전트에게 더 보이지 않고, 되살릴 수 있어요`)
     )
       return;
     void action.run(
@@ -80,8 +80,8 @@ export function RulesPanel() {
   return (
     <>
       <p className="note">
-        대화에서 대표가 제안하고 승인한 규칙이에요. 일꾼은 맞는 규칙을 일마다 받고, 검토를 통과하면
-        도움 · 수정 요청을 받으면 해로움으로 세요.
+        대화에서 대표가 제안하고 승인한 규칙이에요. 에이전트는 맞는 규칙을 일마다 받고, 검토를
+        통과하면 도움 · 수정 요청을 받으면 해로움으로 세요.
       </p>
       {(rules.error ?? action.problem) && <p className="error">{rules.error ?? action.problem}</p>}
       {list === undefined ? (

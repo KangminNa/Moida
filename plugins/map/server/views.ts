@@ -69,7 +69,7 @@ export class AppMapUsageView {
   }
 }
 
-/** 일꾼 도구 map_geocode의 답 (MCP는 snake_case): 주소마다 찾았는지 · 찾은 주소 · 좌표. 확인용이라 앱 코드에 좌표를 넣지 않는다 */
+/** 에이전트 도구 map_geocode의 답 (MCP는 snake_case): 주소마다 찾았는지 · 찾은 주소 · 좌표. 확인용이라 앱 코드에 좌표를 넣지 않는다 */
 export class GeocodeCheckView {
   constructor(
     private readonly results: readonly { address: string; found: MapPlace | null }[],

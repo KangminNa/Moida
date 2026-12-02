@@ -49,7 +49,7 @@ export class AppFunctionQuery extends BaseQuery {
     );
   }
 
-  /** 다음 스케줄 (스케줄 일꾼이 깰 때). 없으면 null */
+  /** 다음 스케줄 (스케줄 에이전트가 깰 때). 없으면 null */
   async nextDue(actor: Actor): Promise<Date | null> {
     actor.assertOwnerOrSystem();
     const [row] = await this.sql<{ at: Date | null }[]>`

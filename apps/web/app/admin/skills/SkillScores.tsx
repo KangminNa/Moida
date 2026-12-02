@@ -29,7 +29,7 @@ function roleCell(s: RoleScore | undefined, min: number): string {
 
 // 스킬 성적 한 표 (2026-11-28 보관함 정리: 버전별 성적 · 역할별 점수 · 역할 성장 셋을 합침).
 // 버전마다 모든 일 한 줄과 역할마다 한 줄. 기준은 같다: 최근 기간에 그 버전으로 처음 실행한 일, 관리자의 수정 요청 · 반려 없이 끝낸 비율.
-// 끝난 일이 적으면 비율을 보이지 않고 "판단 보류"(몇 개로 버전을 고르지 않게). role을 주면 그 역할 칸만 (?role=, 일꾼 카드의 "스킬 · 성장")
+// 끝난 일이 적으면 비율을 보이지 않고 "판단 보류"(몇 개로 버전을 고르지 않게). role을 주면 그 역할 칸만 (?role=, 에이전트 카드의 "스킬 · 성장")
 export function SkillScores({
   scores,
   roleScores,
@@ -47,7 +47,7 @@ export function SkillScores({
     ...new Map(
       roleScores
         .filter((s) => role === null || s.role === role)
-        .map((s) => [s.role, s.roleName ?? '역할 없는 일꾼'] as const),
+        .map((s) => [s.role, s.roleName ?? '역할 없는 에이전트'] as const),
     ),
   ];
   const cellOf = (v: Version, r: string | null) =>

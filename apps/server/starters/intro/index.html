@@ -409,7 +409,7 @@ svg text { font-family: var(--ui); }
           <g class="f-pill" data-k="in3" tabindex="0"><rect x="20" y="250" width="190" height="44" rx="22"/><text x="115" y="277" text-anchor="middle">읽던 페이지</text></g>
           <rect class="f-hub" x="390" y="92" width="220" height="160" rx="26"/>
           <text class="f-hub-t" x="500" y="160" text-anchor="middle">MOIDA</text>
-          <text class="f-hub-s" x="500" y="186" text-anchor="middle">기록 · 일꾼 · 사이트</text>
+          <text class="f-hub-s" x="500" y="186" text-anchor="middle">기록 · 에이전트 · 사이트</text>
           <circle class="f-worker" cx="478" cy="218" r="5"><animate attributeName="opacity" values="1;0.3;1" dur="1.4s" repeatCount="indefinite"/></circle>
           <circle class="f-worker" cx="500" cy="218" r="5"><animate attributeName="opacity" values="1;0.3;1" dur="1.4s" begin="0.25s" repeatCount="indefinite"/></circle>
           <circle class="f-worker" cx="522" cy="218" r="5"><animate attributeName="opacity" values="1;0.3;1" dur="1.4s" begin="0.5s" repeatCount="indefinite"/></circle>
@@ -434,7 +434,7 @@ svg text { font-family: var(--ui); }
         <button type="button" id="one-moida" aria-pressed="false">Moida</button>
       </div></div>
       <svg class="one-svg" id="one-svg" viewBox="0 0 1000 380" role="img" aria-labelledby="one-desc">
-        <desc id="one-desc">흔한 방식은 내가 여러 AI 창을 오가며 기억 · 규칙 · 결과를 따로 챙겨요. Moida는 대표 하나와만 이야기하고, 대표가 같은 일꾼들에게 나눠 맡긴 결과를 카드 하나로 받아 승인해요.</desc>
+        <desc id="one-desc">흔한 방식은 내가 여러 AI 창을 오가며 기억 · 규칙 · 결과를 따로 챙겨요. Moida는 대표 하나와만 이야기하고, 대표가 같은 에이전트들에게 나눠 맡긴 결과를 카드 하나로 받아 승인해요.</desc>
         <g id="one-lines"></g><g id="one-dots"></g><g id="one-nodes"></g>
       </svg>
       <p class="cap" id="one-cap" aria-live="polite"></p>
@@ -455,7 +455,7 @@ svg text { font-family: var(--ui); }
         <div class="keeps" id="keeps">
           <button class="tile" type="button"><span class="in"><span class="face"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><circle cx="5" cy="6" r="2"/><circle cx="19" cy="6" r="2"/><circle cx="5" cy="18" r="2"/><circle cx="19" cy="18" r="2"/><path d="M7 7l3 3M17 7l-3 3M7 17l3-3M17 17l-3-3"/></svg><b>기억</b></span><span class="face back">흩어진 AI 대화 · 결정 · 위키가 모여 일마다 함께 가요</span></span></button>
           <button class="tile" type="button"><span class="in"><span class="face"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M6 4h9l3 3v13H6z"/><path d="M9 11h6M9 15h6"/></svg><b>내 규칙</b></span><span class="face back">스킬 · 지시문을 버전으로 쌓고, 버전마다 성적을 봐요</span></span></button>
-          <button class="tile" type="button"><span class="in"><span class="face"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg><b>검증</b></span><span class="face back">완료 조건을 먼저 정하고, 다른 일꾼이 점수 4점 넘어야 통과</span></span></button>
+          <button class="tile" type="button"><span class="in"><span class="face"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg><b>검증</b></span><span class="face back">완료 조건을 먼저 정하고, 다른 에이전트가 점수 4점 넘어야 통과</span></span></button>
           <button class="tile" type="button"><span class="in"><span class="face"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18h16"/><path d="M7 18V9M12 18V5M17 18v-6"/></svg><b>한도</b></span><span class="face back">모델 상한 · 하루 한도 · 대화마다 토큰을 내가 정하고 봐요</span></span></button>
           <button class="tile" type="button"><span class="in"><span class="face"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12a8 8 0 1 0 3-6.2"/><path d="M4 4v4h4"/></svg><b>배움</b></span><span class="face back">수정 요청 메모가 쌓이면 대표가 모아 다음 일에 반영해요</span></span></button>
         </div>
@@ -464,7 +464,7 @@ svg text { font-family: var(--ui); }
     </div>
   </section>
 
-  <!-- 맡겨 보기: 누르면 일꾼이 쓰고, 승인해야 사이트에 올라가요 -->
+  <!-- 맡겨 보기: 누르면 에이전트가 쓰고, 승인해야 사이트에 올라가요 -->
   <section class="band" id="try" aria-labelledby="try-title">
     <div class="wrap">
       <div class="head"><span class="kicker">맡겨 보기</span><h2 id="try-title">말하면 쓰고, 승인하면 올라가요</h2></div>
@@ -612,7 +612,7 @@ svg text { font-family: var(--ui); }
     <div class="wrap">
       <div class="head"><span class="kicker">지금</span><h2 id="status-title">어디까지 왔나</h2></div>
       <ol class="track">
-        <li class="done"><span class="dot" aria-hidden="true">✓</span>기능 완성<small>기록 · 일꾼 · 스토어</small></li>
+        <li class="done"><span class="dot" aria-hidden="true">✓</span>기능 완성<small>기록 · 에이전트 · 스토어</small></li>
         <li class="now"><span class="dot" aria-hidden="true"></span>보안 검토 중<small>실제 서버 테스트</small></li>
         <li><span class="dot" aria-hidden="true"></span>정식 배포<small>기여 받기</small></li>
       </ol>
@@ -810,7 +810,7 @@ function travel(layer, pathId, cls, dur, begin) {
     chips.forEach((c) => { c.disabled = true; });
     body.replaceChildren(el('p', 'bubble', label));
     await wait(500);
-    const work = el('div', 'work', `<span>일꾼 ${s.fresh.length}명이 쓰는 중</span>`);
+    const work = el('div', 'work', `<span>에이전트 ${s.fresh.length}명이 쓰는 중</span>`);
     s.fresh.forEach((_, i) => { const b = el('div', `bar${i ? ' late' : ''}`); b.append(el('i')); work.append(b); });
     body.append(work);
     await wait(2400);
@@ -944,15 +944,15 @@ document.querySelectorAll('.tile').forEach((t) => t.addEventListener('click', ()
     nodes: [
       { x: 90, y: 190, w: 110, m: [200, 40, 110], t: '나', c: 'me', say: '<b>나</b>: 대화 한 곳에서 목적만 말하고, 결과 카드를 승인해요' },
       { x: 300, y: 190, w: 150, m: [200, 140, 170], t: '대표', s: '내 기억 · 규칙', c: 'lead', say: '<b>대표</b>: 내 기억과 규칙을 들고, 일을 나누고, 받을 결과를 정해요' },
-      { x: 560, y: 70, w: 160, m: [105, 260, 175], t: '일꾼', s: 'Claude · 글', c: '', say: '<b>일꾼</b>: 모두 같은 일꾼이에요. 일마다 상한 안에서 모델을 골라요' },
-      { x: 560, y: 150, w: 160, m: [295, 260, 175], t: '일꾼', s: 'Codex · 코드', c: '', say: '<b>일꾼</b>: 코드는 샌드박스에서 돌고 허용한 곳으로만 나가요' },
-      { x: 560, y: 230, w: 160, m: [105, 345, 175], t: '일꾼', s: '브라우저', c: '', say: '<b>일꾼</b>: 서버 브라우저로 보고, 누르기 전에 확인을 받아요' },
-      { x: 560, y: 310, w: 160, m: [295, 345, 175], t: '검토 일꾼', s: '4점 기준', c: '', say: '<b>검토 일꾼</b>: 다른 일꾼이 완료 조건마다 점수를 매겨요' },
+      { x: 560, y: 70, w: 160, m: [105, 260, 175], t: '에이전트', s: 'Claude · 글', c: '', say: '<b>에이전트</b>: 모두 같은 에이전트예요. 일마다 상한 안에서 모델을 골라요' },
+      { x: 560, y: 150, w: 160, m: [295, 260, 175], t: '에이전트', s: 'Codex · 코드', c: '', say: '<b>에이전트</b>: 코드는 샌드박스에서 돌고 허용한 곳으로만 나가요' },
+      { x: 560, y: 230, w: 160, m: [105, 345, 175], t: '에이전트', s: '브라우저', c: '', say: '<b>에이전트</b>: 서버 브라우저로 보고, 누르기 전에 확인을 받아요' },
+      { x: 560, y: 310, w: 160, m: [295, 345, 175], t: '검토 에이전트', s: '4점 기준', c: '', say: '<b>검토 에이전트</b>: 다른 에이전트가 완료 조건마다 점수를 매겨요' },
       { x: 840, y: 190, w: 170, m: [200, 480, 190], t: '결과 카드', s: '승인 하나', c: 'lead', say: '<b>결과 카드</b>: 공개 · 전송 · 삭제는 내가 승인해야 실행돼요' },
     ],
     links: [[0, 1], [1, 2], [1, 3], [1, 4], [1, 5], [2, 6], [3, 6], [4, 6], [5, 6]],
     note: '창 하나 · 기억 한 곳 · 승인 한 번',
-    first: '<b>Moida</b>: 대표 하나와만 이야기하고, 일꾼들은 뒤에서 나눠 일한 뒤 카드 하나로 돌아와요',
+    first: '<b>Moida</b>: 대표 하나와만 이야기하고, 에이전트들은 뒤에서 나눠 일한 뒤 카드 하나로 돌아와요',
   };
   const btnMess = $('one-mess'), btnMoida = $('one-moida');
   let timer;
@@ -1064,7 +1064,7 @@ document.querySelectorAll('.tile').forEach((t) => t.addEventListener('click', ()
         const go = document.createElement('button'); go.className = 'go'; go.type = 'button'; go.textContent = '보내기';
         go.addEventListener('click', async () => {
           go.remove();
-          const r = document.createElement('div'); r.className = 'reply'; r.textContent = '일꾼이 고치는 중…'; inBox.appendChild(r);
+          const r = document.createElement('div'); r.className = 'reply'; r.textContent = '에이전트가 고치는 중…'; inBox.appendChild(r);
           await wait(900);
           r.textContent = '"배포해줘"를 그대로 인용해 공개했어요. 지난 버전은 남겨 뒀어요.';
           ship('표지 사진 바꿈', '대화로 배포');

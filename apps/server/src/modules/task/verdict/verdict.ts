@@ -4,7 +4,7 @@ import { ChatReview } from '../chat/chat-review.policy';
 import type { VerdictNew, VerdictRow } from '../task.tables';
 
 // 판정 한 줄 (task.verdicts, 추가만, 2026-11-20 평가가 남는 팀). 검토 · 검수 작업 하나가 끝나면 판정받은 에이전트마다 남긴다:
-// 검수는 결재를 올린 에이전트, 검토는 그 회차에 일한 바로 아래 일꾼들(없으면 대표). 점수는 ChatReview.parse의 평균 · 가장 낮은 점수.
+// 검수는 결재를 올린 에이전트, 검토는 그 회차에 일한 바로 아래 에이전트들(없으면 대표). 점수는 ChatReview.parse의 평균 · 가장 낮은 점수.
 // 같은 대상의 판정은 target으로 잇는다: 검수는 대화 · 동작 · 대상(ApprovalRepository.inspectorFixes와 같은 열쇠),
 // 검토는 대화와 처음 회차(검토 반영으로 다시 맡긴 회차는 앞 회차를 가리킨다). 성적표(TeamRoster)와 주간 점검이 읽는다
 export class Verdict extends TableEntity<VerdictRow, VerdictNew> {

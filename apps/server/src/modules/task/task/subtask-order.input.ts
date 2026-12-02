@@ -19,9 +19,9 @@ export class SubtaskOrder extends BaseRequest {
 
   private constructor(
     readonly requestId: string,
-    /** 받는 일꾼. 비우면 서버가 덜 바쁜 일꾼을 고른다 (D3, DelegationPolicy.assign → assigned) */
+    /** 받는 에이전트. 비우면 서버가 덜 바쁜 에이전트를 고른다 (D3, DelegationPolicy.assign → assigned) */
     readonly toAgentId: string | null,
-    /** 맡을 역할 일꾼 (agent-roles.json의 열쇠, 2026-11-28). 있으면 to_agent_id보다 먼저 그 역할 일꾼에게 (DelegationPolicy.assign) */
+    /** 맡을 역할 에이전트 (agent-roles.json의 열쇠, 2026-11-28). 있으면 to_agent_id보다 먼저 그 역할 에이전트에게 (DelegationPolicy.assign) */
     readonly role: string | null,
     /** MCP 입력은 칸 이름 그대로다. 대상의 판(base_version)만 target_version으로 받는다 */
     readonly fields: Omit<TaskNew, 'id' | 'space_id'>,
@@ -35,13 +35,13 @@ export class SubtaskOrder extends BaseRequest {
     readonly appId: string | null,
     /** 이 일의 모델 (haiku · sonnet · opus, 맡기는 일의 모델 이하, ModelTier). 없으면 팀원의 설정 */
     readonly model: string | null,
-    /** 이 일을 돌릴 엔진 (2026-11-28, engines.json의 이름). 없으면 일꾼의 도구. 지금 돌릴 러너가 있는지는 TaskService가 본다 (TaskEngine) */
+    /** 이 일을 돌릴 엔진 (2026-11-28, engines.json의 이름). 없으면 에이전트의 도구. 지금 돌릴 러너가 있는지는 TaskService가 본다 (TaskEngine) */
     readonly engine: string | null,
     /** 앞 단계 (D2, 2026-11-21): 같은 호출의 앞 하위 작업 request_id. 그것들이 끝나면 서버가 이 일을 시작한다 (SubtaskAfter) */
     readonly after: readonly string[],
     /** 이 일의 방법 (ROUTES). 없으면 순서대로 (공식 MCP → 사이트 도구 → read_url → 브라우저) */
     readonly route: string | null,
-    /** 검증받기 (L2, 2026-11-27): 끝나면 다른 일꾼이 검증하고 고칠 것이 있으면 다시 (SubtaskVerify) */
+    /** 검증받기 (L2, 2026-11-27): 끝나면 다른 에이전트가 검증하고 고칠 것이 있으면 다시 (SubtaskVerify) */
     readonly verify: boolean,
     /** 받은 모양 그대로 (after가 있으면 위 작업에 적어 두었다가 그대로 다시 읽는다, SubtaskOrder.saved) */
     readonly raw: Readonly<Record<string, unknown>>,
@@ -49,7 +49,7 @@ export class SubtaskOrder extends BaseRequest {
     super();
   }
 
-  /** 서버가 고른 일꾼을 적은 하위 작업 (받은 모양에도 적어 앞 단계 뒤에 만들 때 같은 일꾼) */
+  /** 서버가 고른 에이전트를 적은 하위 작업 (받은 모양에도 적어 앞 단계 뒤에 만들 때 같은 에이전트) */
   assigned(agentId: string): SubtaskOrder {
     return SubtaskOrder.saved({ ...this.raw, to_agent_id: agentId });
   }

@@ -16,7 +16,7 @@ export class FailedEventView {
       data,
       attempts: this.row.attempts,
       lastError: this.row.last_error,
-      /** 이 이벤트를 남긴 요청의 번호 (서버 · 일꾼 로그에서 같은 번호로 찾는다). 모르면 null */
+      /** 이 이벤트를 남긴 요청의 번호 (서버 · 에이전트 로그에서 같은 번호로 찾는다). 모르면 null */
       traceId: this.row.trace_id,
       createdAt: this.row.created_at.toISOString(),
       /** 멈춘 때. 다시 시도하게 돌린 뒤면 null */

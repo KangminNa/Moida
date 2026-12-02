@@ -61,7 +61,7 @@ function run(args: readonly string[], stdin = ''): Promise<Run> {
   });
 }
 
-/** 떼어 낸 일꾼을 직접 돌린다 (끝날 때까지 기다린다) */
+/** 떼어 낸 에이전트를 직접 돌린다 (끝날 때까지 기다린다) */
 const work = (session = SESSION, transcript = transcriptFile(session), cwd: string | null = repo) =>
   run(['work', JSON.stringify({ session_id: session, transcript_path: transcript, cwd })]);
 
@@ -106,7 +106,7 @@ function writeCredentials(collect: Record<string, unknown> = {}): void {
   );
 }
 
-/** 따로 도는 것(떼어 낸 일꾼)이 끝나기를 기다린다 */
+/** 따로 도는 것(떼어 낸 에이전트)이 끝나기를 기다린다 */
 async function until(what: string, ready: () => boolean): Promise<void> {
   const deadline = Date.now() + 8_000;
   while (!ready()) {
@@ -379,7 +379,7 @@ describe('못 올린 세션 (outbox)', () => {
   });
 });
 
-describe('토큰 (기다릴 수 있는 일꾼은 직접 갱신한다)', () => {
+describe('토큰 (기다릴 수 있는 에이전트는 직접 갱신한다)', () => {
   test('이미 끝난 토큰이면 갱신하고 같은 실행에서 올린다. 소식 기기의 열쇠는 그대로', async () => {
     writeCredentials({
       access_token: 'moida_at_expired',
@@ -412,7 +412,7 @@ describe('토큰 (기다릴 수 있는 일꾼은 직접 갱신한다)', () => {
 });
 
 describe('SessionEnd 훅', () => {
-  test('일꾼을 떼어 띄우고 곧바로 아무것도 찍지 않고 0으로 끝난다. 일꾼이 세션을 올린다', async () => {
+  test('에이전트를 떼어 띄우고 곧바로 아무것도 찍지 않고 0으로 끝난다. 에이전트가 세션을 올린다', async () => {
     short(SESSION, '훅으로 올라갈 세션');
     const input = {
       session_id: SESSION,
@@ -424,9 +424,9 @@ describe('SessionEnd 훅', () => {
     const hooked = await run(['hook'], JSON.stringify(input));
     assert.deepEqual([hooked.code, hooked.output], [0, '']);
     assert.ok(hooked.ms < 1_500, `${hooked.ms}ms`);
-    await until('일꾼이 올림', () => blog.saves.length === 1);
+    await until('에이전트가 올림', () => blog.saves.length === 1);
     assert.equal(blog.saves[0]?.args.title, '훅으로 올라갈 세션');
-    await until('일꾼이 끝남', () => existsSync(join(moida(), 'collect.json')));
+    await until('에이전트가 끝남', () => existsSync(join(moida(), 'collect.json')));
   });
 
   test('입력이 깨졌거나 모자라면 아무것도 하지 않고 0으로 끝난다', async () => {

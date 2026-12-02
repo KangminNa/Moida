@@ -19,7 +19,7 @@ export class SubtaskWait {
   static readonly OWNER = 'owner';
   /** 관리자가 팀의 판단을 바꿈 (L1 중간 판단 알림): 바꾼 말은 회차의 덧붙인 말로 이 실행에 실린다 */
   static readonly CHANGE = 'change';
-  /** 일꾼이 대표에게 물음 (ask_lead, 2026-11-24 LeadTalk): 그 일꾼은 답을 기다린다 */
+  /** 에이전트가 대표에게 물음 (ask_lead, 2026-11-24 LeadTalk): 그 에이전트는 답을 기다린다 */
   static readonly QUESTION = 'question';
   /** 기한으로 고를 수 있는 분 */
   static readonly MINUTES_MAX = 120;
@@ -38,7 +38,7 @@ export class SubtaskWait {
     deadline: '기다리는 기한이 지나 지금까지의 결과로 깨웠어요',
     owner: '관리자가 지금까지의 결과로 답해 달라고 했어요',
     change: '관리자가 팀의 판단을 바꿔 먼저 깨웠어요 (나머지는 계속 돌아요)',
-    question: '일꾼이 물어서 먼저 깨웠어요 (그 일꾼은 답을 기다려요)',
+    question: '에이전트가 물어서 먼저 깨웠어요 (그 에이전트는 답을 기다려요)',
   };
 
   /** 기한: 고른 분, 아니면 맡긴 일의 종류로 정한 분 */
@@ -93,7 +93,7 @@ export class SubtaskWait {
       row.status === 'queued' ||
       row.status === 'running' ||
       (row.status === 'waiting' && row.wait_reason === 'subtasks');
-    if (!ok) throw new Conflict(`일꾼을 기다리는 작업이 아니에요 (${row.status})`);
+    if (!ok) throw new Conflict(`에이전트를 기다리는 작업이 아니에요 (${row.status})`);
   }
 
   /** 맡긴 쪽에 물을 수 있는 일 (ask_lead): 이 에이전트가 살아 있는 임대로 일하는 중이고, 맡겨진 일(위 작업이 있음) */

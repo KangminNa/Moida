@@ -95,7 +95,7 @@ export class MemberService extends BaseService {
   }
 
   /**
-   * 메일의 해지 링크로 끊었다 (메일 플러그인의 plugin.email.notify_off · app_news_off, 일꾼): 회원의 받기를 끈다.
+   * 메일의 해지 링크로 끊었다 (메일 플러그인의 plugin.email.notify_off · app_news_off, 에이전트): 회원의 받기를 끈다.
    * 이미 목록에서 빠졌으니 이벤트는 남기지 않는다. 두 번 와도 같다
    */
   async notifyOff(actor: Actor, appId: string, memberId: string, appNews = false): Promise<void> {

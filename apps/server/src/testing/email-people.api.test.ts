@@ -158,7 +158,7 @@ describe('메일 알림 › 사람 탭 (email, 2026-12-01)', () => {
       targets: [{ kind: 'list', id: randomUUID() }],
     });
     assert.equal(none.status, 404);
-    // 확인 메일은 일꾼이 보낸다 (잡힌 때를 적는다)
+    // 확인 메일은 에이전트가 보낸다 (잡힌 때를 적는다)
     await deliver();
     const [sent] = await db()<{ at: Date | null }[]>`
       SELECT confirm_sent_at AS at FROM email.subscribers WHERE address = ${b1} LIMIT 1`;

@@ -59,7 +59,7 @@ export type ChatTeamRow = Pick<TaskRow, 'id' | 'agent_id' | 'title' | 'status' |
   Pick<ChatTurnTaskRow, 'wait_reason' | 'wait_until' | 'created_at' | 'last_event' | 'kind'> &
   Pick<ChatUpdateLine, 'agent'> & {
     /**
-     * 지금 단계 (2026-11-26 일꾼 진행 단계): lease 빌리기를 기다림 · prepare 빌려 준비 중(이번 실행의 기록 없음) · run 실행(기록이 쌓임,
+     * 지금 단계 (2026-11-26 에이전트 진행 단계): lease 빌리기를 기다림 · prepare 빌려 준비 중(이번 실행의 기록 없음) · run 실행(기록이 쌓임,
      * 하위 작업 · 대표의 답을 기다리는 것 포함) · check AI가 결과를 냄(러너가 검사) · upload 이번 실행의 결과물을 올림 · approve 승인을 기다림
      */
     stage: 'lease' | 'prepare' | 'run' | 'check' | 'upload' | 'approve';

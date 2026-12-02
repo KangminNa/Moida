@@ -14,8 +14,8 @@ export const TASK_STATUS: Record<string, string> = {
 /** 기다리는 작업이 무엇을 기다리는지 (서버의 Task.WAIT_*) */
 export const WAIT_LABELS: Record<string, string> = {
   approval: '승인 대기',
-  subtasks: '일꾼 기다리는 중',
-  /** 일꾼이 ask_lead로 묻고 대표의 답을 기다림 (2026-11-24 대표 ↔ 일꾼 대화) */
+  subtasks: '에이전트 기다리는 중',
+  /** 에이전트가 ask_lead로 묻고 대표의 답을 기다림 (2026-11-24 대표 ↔ 에이전트 대화) */
   lead: '대표의 답 기다림',
 };
 
@@ -68,7 +68,7 @@ export const LOGGED_IN_NOTE = '로그인했어요';
 export const MERGE_PULL = 'code.pr.merge';
 /** 외부 도구 꽂기 (2차 7단계): AI가 제안한 도구를 붙이는 승인. 승인하면 켜고 제안한 에이전트에 붙인다 */
 export const PLUG_TOOL = 'task.tool.plug';
-/** API 커넥터 (2026-11-24): 일꾼이 낸 정의서로 REST API를 붙이거나 새 버전으로 바꾸는 승인 (서버가 올린다) */
+/** API 커넥터 (2026-11-24): 에이전트가 낸 정의서로 REST API를 붙이거나 새 버전으로 바꾸는 승인 (서버가 올린다) */
 export const PLUG_API = 'task.api.plug';
 /** API 커넥터의 부르기 한 번: 바깥에 남기는 동작이거나 하루 한도를 넘었다 */
 export const CALL_API = 'task.api.call';
@@ -207,7 +207,7 @@ export function elapsed(iso: string, now: number): string {
   return `${Math.floor(minutes / 60)}시간 ${minutes % 60}분째`;
 }
 
-/** 기한까지 남은 때 (일꾼 기다리기: 지나면 다 끝나지 않아도 대표가 깬다) */
+/** 기한까지 남은 때 (에이전트 기다리기: 지나면 다 끝나지 않아도 대표가 깬다) */
 export function remaining(iso: string, now: number): string {
   const minutes = Math.ceil((new Date(iso).getTime() - now) / 60_000);
   if (minutes <= 0) return '기한 지남';
@@ -294,8 +294,8 @@ export const CHAT_NEEDS_ME: readonly string[] = ['asking', 'waiting_approval'];
 
 /** 대화의 소식 종류 (task.chat_updates.kind) */
 export const NEWS_KINDS: Record<string, string> = {
-  member_done: '일꾼 끝남',
-  member_failed: '일꾼 실패',
+  member_done: '에이전트 끝남',
+  member_failed: '에이전트 실패',
   progress: '중간 보고',
   decision: '정한 것',
   assumption: '가정',

@@ -12,7 +12,7 @@ export class AppCodeBundle {
   static readonly MANIFEST = 'moida.json';
   /** 옛 이름의 설정 파일 (2026-11-28 이름 cairn → moida 전에 만든 앱 코드). 새 이름이 없을 때만 읽는다 */
   static readonly LEGACY_MANIFEST = 'cairn.json';
-  /** 앱의 디자인 문서 (2026-11-25, 스킬 moida-make의 design-research.md): 일꾼이 읽고 고치는 파일이라 방문자에게 내보내지 않는다 */
+  /** 앱의 디자인 문서 (2026-11-25, 스킬 moida-make의 design-research.md): 에이전트가 읽고 고치는 파일이라 방문자에게 내보내지 않는다 */
   static readonly DESIGN = 'design.md';
   /** 앱 QA의 기능 목록 폴더 (qa/features.json, 2026-11-29 스토어 16장): 방문자에게 내보내지 않는다 */
   static readonly QA_FOLDER = 'qa/';

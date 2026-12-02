@@ -263,7 +263,7 @@ describe('ProposeSettingInput', () => {
     assert.throws(
       () => propose({ setting: 'agent', op: 'create', fields: { name: '코더', tool: 'claude' } }),
       InvalidRequest,
-      '일꾼은 대화로 만들지 않는다 (2026-11-28)',
+      '에이전트는 대화로 만들지 않는다 (2026-11-28)',
     );
     assert.deepEqual(create.approvalFields(SPACE), {
       action: Approval.SETTING_CHANGE,
@@ -407,7 +407,7 @@ describe('대화 상대의 기본 동작', () => {
   };
   const payload = { setting: 'agent', op: 'edit', body: {}, changes: [] };
 
-  test('대표(O-2)는 승인 동작에 넣지 않아도 올리고, 일꾼은 넣어 준 경우만', () => {
+  test('대표(O-2)는 승인 동작에 넣지 않아도 올리고, 에이전트는 넣어 준 경우만', () => {
     const partner = agent([], true);
     assert.equal(
       Approval.request(running(partner), partner, fields, NOW, null, payload).unsaved.status,

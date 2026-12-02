@@ -105,7 +105,7 @@ export class MemberDecideInput extends BaseRequest {
   }
 }
 
-/** 신고가 들어왔다 (community.report.added를 받은 일꾼): { appId, topicId | commentId } */
+/** 신고가 들어왔다 (community.report.added를 받은 에이전트): { appId, topicId | commentId } */
 export class ReportedInput extends BaseRequest {
   private constructor(
     readonly appId: string,

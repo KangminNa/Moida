@@ -20,8 +20,8 @@ function linksOf(e: FailedEvent): { href: string; label: string }[] {
   return links;
 }
 
-// 8번 실패해 일꾼이 멈춘 이벤트 (최근부터 50개). 다시 시도하면 처음처럼 받는 쪽에 다시 넘긴다.
-// 요청 번호로 서버 · 일꾼 로그에서 같은 일을 찾는다.
+// 8번 실패해 에이전트가 멈춘 이벤트 (최근부터 50개). 다시 시도하면 처음처럼 받는 쪽에 다시 넘긴다.
+// 요청 번호로 서버 · 에이전트 로그에서 같은 일을 찾는다.
 export function FailedEventsPanel() {
   const list = useLiveValue(
     'failed-events',

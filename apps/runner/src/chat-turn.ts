@@ -22,11 +22,11 @@ export class ChatTurn {
     readonly reply = false,
     /** 이 회차에 덧붙인 말 (next_jobs의 chat_updates.appended) */
     private readonly appended: readonly string[] = [],
-    /** 일꾼이 남긴 소식 [종류, 일꾼, 글] (chat_updates.team, 오래된 것부터) */
+    /** 에이전트가 남긴 소식 [종류, 에이전트, 글] (chat_updates.team, 오래된 것부터) */
     private readonly team: readonly (readonly [string, string, string])[] = [],
     /** 이미 정해진 이번 회차의 받을 것 (레시피 · 다시 맡긴 회차, payload.chat.deliver). 없으면 대표가 정한다 (O-3) */
     readonly deliver: string | null = null,
-    /** 앱 관리에서 연 대화의 앱 (payload.chat.appId, 스토어 2단계). 대표가 그 앱의 편집 방침과 함께 일꾼에게 맡긴다 */
+    /** 앱 관리에서 연 대화의 앱 (payload.chat.appId, 스토어 2단계). 대표가 그 앱의 편집 방침과 함께 에이전트에게 맡긴다 */
     readonly appId: string | null = null,
     /** 앱 화면 공개를 검수하는 일이면 그 앱 (payload.inspect, 2026-11-20). 러너가 공개될 코드를 작업 폴더 app/에 받는다 */
     readonly inspectsApp: string | null = null,

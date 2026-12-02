@@ -21,7 +21,7 @@ import { DoneView } from './views';
 // 그 앱의 소식을 보낸다. 부르는 길은 둘이고 어느 쪽이든 사람이 정해야 나간다:
 //   앱 함수: moida.module('email').audience() · broadcast({ request_id, subject, body, posts? }) → 보낼 준비(ready).
 //     관리자가 콘솔(일 › 메일 구독)에서 보내기를 누르면 나간다 (새 글 소식과 같은 길)
-//   일꾼: mail_audience · mail_app_draft → 초안(draft) → request_approval(email.app.send) → 승인되면 나간다
+//   에이전트: mail_audience · mail_app_draft → 초안(draft) → request_approval(email.app.send) → 승인되면 나간다
 // 주소는 앱 함수 · AI · 앱 코드로 나가지 않는다 (수만 답한다). 앱마다 하루 한도 · 보내지 않는 시간대는 app-mail.ts
 
 const SUBJECT_MAX = 150;
@@ -108,7 +108,7 @@ export type MailInput = {
   posts: readonly string[];
 };
 
-/** 제목 · 본문 · 연결 글을 읽는다 (함수 · 일꾼이 같은 모양) */
+/** 제목 · 본문 · 연결 글을 읽는다 (함수 · 에이전트가 같은 모양) */
 export function readMail(f: RequestFields): MailInput {
   const posts = f.optionalTextList('posts', POSTS_MAX, 36) ?? [];
   for (const p of posts) if (!UUID.test(p)) f.reject('posts', '글 id(UUID)의 목록이어야 해요');

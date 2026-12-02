@@ -1,7 +1,7 @@
 import type { Json } from './json';
 import type { PromptPack } from './prompt-pack';
 
-/** 일꾼이 더 고를 수 있는 스킬 한 줄 (next_jobs의 skill_choices) */
+/** 에이전트가 더 고를 수 있는 스킬 한 줄 (next_jobs의 skill_choices) */
 interface SkillChoice {
   name: string;
   description: string;

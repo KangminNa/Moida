@@ -31,8 +31,8 @@ function stateOf(c: ApiConnector): string {
   return c.keys.some((k) => !k.set) ? '키 필요' : '켜짐';
 }
 
-// API 커넥터 (2026-11-24 도구를 찾아 붙이기): 원격 MCP가 없는 서비스의 REST API를 일꾼이 쓴 정의서로 붙인 것.
-// 만들기 단추는 없다: 대화에서 "○○ 붙여줘"라고 하면 일꾼이 찾아 제안하고(propose_api) 승인 카드로 켠다.
+// API 커넥터 (2026-11-24 도구를 찾아 붙이기): 원격 MCP가 없는 서비스의 REST API를 에이전트가 쓴 정의서로 붙인 것.
+// 만들기 단추는 없다: 대화에서 "○○ 붙여줘"라고 하면 에이전트가 찾아 제안하고(propose_api) 승인 카드로 켠다.
 // 여기서는 키 넣기 · 하루 한도 · 켜기 · 끄기 · 시험 · 최근 부르기 · 지우기.
 // OAuth로만 열리는 API(2026-11-29): 로그인 · 클라이언트(자동 등록이 없는 로그인 서버) · 로그인 상태. 인증은 MCP 커넥터와 같은 길이다
 export function ApiConnectorPanel({ connected }: { connected: string | null }) {
@@ -148,7 +148,7 @@ export function ApiConnectorPanel({ connected }: { connected: string | null }) {
         <div>
           <h2>API 커넥터</h2>
           <p>
-            원격 MCP가 없는 서비스. 일꾼이 API 문서로 정의서를 내고 승인하면 모든 일꾼이 씀.
+            원격 MCP가 없는 서비스. 에이전트가 API 문서로 정의서를 내고 승인하면 모든 에이전트가 씀.
             부르기는 서버가 하고 키는 서버 밖으로 나가지 않음
           </p>
         </div>
@@ -168,7 +168,7 @@ export function ApiConnectorPanel({ connected }: { connected: string | null }) {
         !connectors.error && <p className="label-mono loading">불러오는 중…</p>
       ) : list.length === 0 ? (
         <p className="rows-empty">
-          API 커넥터 없음. 대화에서 "○○ 붙여줘"라고 하면 일꾼이 찾아 제안해요
+          API 커넥터 없음. 대화에서 "○○ 붙여줘"라고 하면 에이전트가 찾아 제안해요
         </p>
       ) : (
         <ul className="list" aria-label="API 커넥터">

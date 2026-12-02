@@ -15,7 +15,12 @@ export class FakeCdp {
   targets: { id: string; type: string; title: string; url: string }[] = [
     { id: 'A'.repeat(32), type: 'page', title: '첫 탭', url: 'https://example.com/' },
     { id: 'B'.repeat(32), type: 'page', title: '도구', url: 'devtools://devtools/inspector.html' },
-    { id: 'C'.repeat(32), type: 'service_worker', title: '일꾼', url: 'https://example.com/sw.js' },
+    {
+      id: 'C'.repeat(32),
+      type: 'service_worker',
+      title: '에이전트',
+      url: 'https://example.com/sw.js',
+    },
     { id: 'D'.repeat(32), type: 'page', title: '둘째 탭', url: 'https://example.org/' },
   ];
 

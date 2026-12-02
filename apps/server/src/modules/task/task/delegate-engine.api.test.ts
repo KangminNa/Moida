@@ -7,7 +7,7 @@ import { Database } from '../../platform';
 // 대표가 엔진을 고른다 (2026-11-28, 사용자 "코덱스랑 제미나이랑 코파일럿까지 등록해서 쓸 수 있을라나, 그땐 대표가
 // 에이전트들을 어떻게 관리할라나"): delegate_task의 engine은 최근에 닿은 러너가 돌릴 수 있다고 알린 엔진만 받는다.
 // 고른 엔진은 하위 작업의 payload.runtime.tool에 남고, 그 엔진을 돌리는 러너만 빌려 가며 일의 agent.tool이 그 엔진이다.
-// 일꾼 목록에는 엔진별 최근 30일 성적과 지금 돌릴 수 있는지(live)가 실린다.
+// 에이전트 목록에는 엔진별 최근 30일 성적과 지금 돌릴 수 있는지(live)가 실린다.
 
 type Json = Record<string, unknown>;
 
@@ -108,8 +108,8 @@ beforeEach(closeOpen);
 
 describe('delegate_task의 engine', () => {
   test('돌릴 러너가 없는 엔진은 거절, 있으면 하위 작업의 runtime.tool로 남고 그 엔진의 러너가 빌린다', async () => {
-    const manager = await newAgent('엔진 고르는 일꾼');
-    const worker = await newAgent('엔진 받는 일꾼');
+    const manager = await newAgent('엔진 고르는 에이전트');
+    const worker = await newAgent('엔진 받는 에이전트');
     // 옛 기록을 지운다: 이 파일의 러너만 최근에 닿은 것으로
     await db.sql`UPDATE task.runners SET engines = '{}'`;
     ok(
@@ -118,16 +118,16 @@ describe('delegate_task의 engine', () => {
         agentId: manager.id,
         kind: 'general',
         title: '나눠서 하기',
-        instruction: '일꾼에게 나눠 맡겨 주세요',
+        instruction: '에이전트에게 나눠 맡겨 주세요',
       }),
       201,
     );
     const [job] = (await lease(claudeRunner, ['claude'])).filter(
       (j) => (j.agent as Json).id === manager.id,
     );
-    assert.ok(job, '맡기는 일꾼의 일을 빌린다');
+    assert.ok(job, '맡기는 에이전트의 일을 빌린다');
     const token = String(job.run_token);
-    // 일꾼 목록: 엔진별 성적과 지금 돌릴 수 있는지
+    // 에이전트 목록: 엔진별 성적과 지금 돌릴 수 있는지
     const member = (job.team as Json[]).find((m) => m.agent_id === worker.id) as Json;
     const claudeRow = (member.engines as Json[]).find((e) => e.engine === 'claude') as Json;
     assert.equal(claudeRow.live, true);
@@ -165,7 +165,7 @@ describe('delegate_task의 engine', () => {
       SELECT title, payload FROM task.tasks WHERE parent_id = ${String((job.task as Json).id)} ORDER BY title`;
     const byTitle = new Map(rows.map((r) => [r.title, r.payload]));
     assert.equal((byTitle.get('gemini로')?.runtime as Json | undefined)?.tool, 'gemini');
-    // 일꾼의 도구와 같은 엔진은 적지 않는다
+    // 에이전트의 도구와 같은 엔진은 적지 않는다
     assert.equal((byTitle.get('그대로')?.runtime as Json | undefined)?.tool, undefined);
 
     // claude만 도는 러너는 gemini 일을 빌리지 않는다

@@ -397,7 +397,7 @@ describe('주인이 결과물을 본다', () => {
     assert.equal(((await list(`?trash=1&taskId=${taskId}`)).outputs as Json[]).length, 0);
   });
 
-  test('일꾼은 30일 지난 휴지통을 지우고, 아무도 쓰지 않게 된 파일은 sweep이 지운다', async () => {
+  test('에이전트는 30일 지난 휴지통을 지우고, 아무도 쓰지 않게 된 파일은 sweep이 지운다', async () => {
     const db = api.service(Database);
     // 휴지통으로 보내면 지울 때가 생겨 비우기 작업을 깨운다 (리팩토링 2단계)
     const signals: string[] = [];

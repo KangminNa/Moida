@@ -9,7 +9,7 @@ interface LoopStep {
 }
 
 /**
- * 맴도는 일꾼 멈추기 (2026-11-28, OpenHands StuckDetector의 기준): AI CLI가 부른 도구와 받은 결과를 보며
+ * 맴도는 에이전트 멈추기 (2026-11-28, OpenHands StuckDetector의 기준): AI CLI가 부른 도구와 받은 결과를 보며
  *   같은 도구 · 같은 입력이 같은 결과를 SAME_RESULT번 연달아,
  *   같은 도구 · 같은 입력이 오류를 SAME_ERROR번 연달아,
  *   두 동작을 번갈아 ALTERNATE번 (A B A B A B, 결과도 같음)

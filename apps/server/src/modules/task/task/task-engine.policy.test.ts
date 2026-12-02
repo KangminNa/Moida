@@ -5,7 +5,7 @@ import { TaskEngine } from './task-engine.policy';
 
 // 대표가 엔진을 고른다 (2026-11-28): 일에 고른 엔진 · 맡길 때의 검사 · 검토를 돌릴 다른 엔진
 describe('TaskEngine', () => {
-  test('고른 엔진이 있으면 그것, 없으면 일꾼의 도구', () => {
+  test('고른 엔진이 있으면 그것, 없으면 에이전트의 도구', () => {
     assert.equal(TaskEngine.chosen({ runtime: { tool: 'gemini' } }), 'gemini');
     assert.equal(TaskEngine.chosen({ runtime: { model: 'haiku' } }), null);
     assert.equal(TaskEngine.chosen({ runtime: { tool: '' } }), null);
@@ -16,7 +16,7 @@ describe('TaskEngine', () => {
     assert.equal(TaskEngine.swapped({ runtime: { tool: 'claude' } }, 'claude'), false);
   });
 
-  test('맡길 때: 모르는 엔진은 거절, 일꾼의 도구와 같거나 고르지 않으면 적지 않는다', () => {
+  test('맡길 때: 모르는 엔진은 거절, 에이전트의 도구와 같거나 고르지 않으면 적지 않는다', () => {
     assert.equal(TaskEngine.forSubtask('gemini', 'claude'), 'gemini');
     assert.equal(TaskEngine.forSubtask('claude', 'claude'), null);
     assert.equal(TaskEngine.forSubtask(null, 'claude'), null);

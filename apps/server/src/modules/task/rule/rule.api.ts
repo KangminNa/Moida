@@ -5,8 +5,8 @@ import { LearnedRuleQuery } from './rule.query';
 import { LearnedRuleService } from './rule.service';
 import type { RuleListView, RuleView } from './rule.view';
 
-// 배운 규칙 (일꾼 › 배운 규칙, 2026-11-28). 관리자만 (Service · Query 첫 줄에서 확인).
-// 규칙을 만들고 고치는 것은 일꾼의 제안(propose_setting rule)을 승인해서, 내리기 · 되살리기는 여기서 바로
+// 배운 규칙 (에이전트 › 배운 규칙, 2026-11-28). 관리자만 (Service · Query 첫 줄에서 확인).
+// 규칙을 만들고 고치는 것은 에이전트의 제안(propose_setting rule)을 승인해서, 내리기 · 되살리기는 여기서 바로
 @Controller('api/rules')
 export class RuleController {
   constructor(

@@ -91,7 +91,7 @@ describe('TabReader', () => {
     assert.equal(text.body.length, TabText.BODY_MAX);
   });
 
-  test('일꾼의 읽기(blank)만 내부 주소를 막는 프록시로 읽고, 함께 읽는 탭은 한 프록시를 나눠 쓴다', async () => {
+  test('에이전트의 읽기(blank)만 내부 주소를 막는 프록시로 읽고, 함께 읽는 탭은 한 프록시를 나눠 쓴다', async () => {
     const proxies: (string | null)[] = [];
     const { saved, stopper, reader } = fakes(
       [
@@ -113,7 +113,7 @@ describe('TabReader', () => {
     assert.equal(proxies[1], proxies[2], '한 프록시를 나눠 쓴다');
   });
 
-  test('shot을 달라고 한 일꾼의 읽기는 그림을 base64로 함께 남기고, 일꾼의 글은 줄여 남긴다', async () => {
+  test('shot을 달라고 한 에이전트의 읽기는 그림을 base64로 함께 남기고, 에이전트의 글은 줄여 남긴다', async () => {
     const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0xe0, 1, 2]);
     const { saved, stopper, reader } = fakes(
       [() => [{ id: 'a', url: 'https://design.example/', blank: true, shot: true }]],

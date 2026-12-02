@@ -18,8 +18,8 @@ import { LearnedRuleRepository } from './rule.repository';
 import { RuleEdit } from './rule-edit';
 import { RuleMarks } from './rule-marks.policy';
 
-// 배운 규칙 쓰기 (2026-11-28): 관리자의 내리기 · 되살리기(사람이 정한 것이라 바로), 일꾼의 제안을 승인한 바꾸기(설정 바꾸기 rule),
-// 관리자의 수정 요청으로 해로움 세기(일꾼). 도움 세기는 판정을 남기는 트랜잭션에서 한다 (VerdictService)
+// 배운 규칙 쓰기 (2026-11-28): 관리자의 내리기 · 되살리기(사람이 정한 것이라 바로), 에이전트의 제안을 승인한 바꾸기(설정 바꾸기 rule),
+// 관리자의 수정 요청으로 해로움 세기(에이전트). 도움 세기는 판정을 남기는 트랜잭션에서 한다 (VerdictService)
 @Injectable()
 export class LearnedRuleService extends EntityService<LearnedRule> {
   constructor(

@@ -12,7 +12,7 @@ import { RestoredTranscript } from './restored-transcript';
 import { VaultRestoreRepository } from './vault-restore.repository';
 
 // 복원에서 vault의 몫: 카테고리, wiki, 세션과 그 원문, 선, 고정한 점 위치.
-// 이벤트를 남기지 않는다: 정리 요청과 일 요청이 생기지 않고, 일꾼이 할 일도 없다.
+// 이벤트를 남기지 않는다: 정리 요청과 일 요청이 생기지 않고, 에이전트가 할 일도 없다.
 // 공개 저장소에서 받은 묶음에는 vault 파일이 없다. 그때는 빈 채로 넘어간다.
 // blog 파일은 읽지 않는다: 글은 wiki와 잇지 않는다 (2026-12-01, 원칙 4). 옛 백업의 글 → wiki 연결은 읽고 버린다.
 export class VaultRestore extends ArchivePart {

@@ -88,7 +88,7 @@ export class Member extends TableEntity<MemberRow, MemberNew> {
   }
 
   /**
-   * 앱 소식 메일 받기 (가입 · 참여 · 내 정보, 2026-12-01): 앱 함수 · 일꾼이 쓴 소식을 관리자가 승인하면 이 앱의 구독자와 함께 받는다.
+   * 앱 소식 메일 받기 (가입 · 참여 · 내 정보, 2026-12-01): 앱 함수 · 에이전트가 쓴 소식을 관리자가 승인하면 이 앱의 구독자와 함께 받는다.
    * 규칙은 알림 메일과 같다 (바뀔 때만 이벤트, 나간 회원은 켜지 못함, tell: false는 해지 링크로 이미 빠졌을 때)
    */
   setAppNews(on: boolean, now: Date, spaceId: string, tell = true): void {

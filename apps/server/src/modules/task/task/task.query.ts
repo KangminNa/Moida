@@ -48,7 +48,7 @@ export class TaskQuery extends BaseQuery {
   private static readonly PROGRESS_LINES = 3;
   private static readonly PROGRESS_TEXT = 300;
 
-  /** 진행 중 작업의 임대가 가장 먼저 끝나는 때. 없으면 null (일꾼의 LeaseJob이 그때 깬다) */
+  /** 진행 중 작업의 임대가 가장 먼저 끝나는 때. 없으면 null (에이전트의 LeaseJob이 그때 깬다) */
   async nextLeaseEnd(actor: Actor): Promise<Date | null> {
     actor.assertOwnerOrSystem();
     const [row] = await this.sql<Pick<TaskRow, 'lease_until'>[]>`
@@ -319,7 +319,7 @@ export class TaskQuery extends BaseQuery {
   }
 
   /**
-   * 하위 작업마다 최근 진행 기록 (일꾼 기다리기, 2026-11-20): 마지막 PROGRESS_LINES줄, 오래된 것부터.
+   * 하위 작업마다 최근 진행 기록 (에이전트 기다리기, 2026-11-20): 마지막 PROGRESS_LINES줄, 오래된 것부터.
    * 깨어난 위 작업이 끝나지 않은 일이 어디까지 됐는지 보고 나눠 맡긴다
    */
   async progressOf(

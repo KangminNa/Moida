@@ -6,7 +6,7 @@ import { Database, OutboxWorker } from '../../platform';
 
 // 외부 도구 꽂기 (2차 7단계): /api/external-tools (관리자만), 에이전트의 허락 칸, next_jobs의 tools,
 // AI의 제안(propose_tool) → 결재(task.tool.plug) → 승인이면 켜지고 제안한 에이전트에 붙는다.
-// 러너는 MCP로, 관리자는 REST로 들어오고 결재의 실행은 outbox와 일꾼을 실제로 거친다. AI는 띄우지 않는다.
+// 러너는 MCP로, 관리자는 REST로 들어오고 결재의 실행은 outbox와 에이전트를 실제로 거친다. AI는 띄우지 않는다.
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
 type Json = Record<string, any>;
@@ -225,7 +225,7 @@ describe('외부 도구 (/api/external-tools)', () => {
     assert.deepEqual((await take(a.id)).tools, [], '끈 도구는 빠진다');
   });
 
-  test('비공개를 읽고 셸을 쓰는 에이전트에도 붙인다 (2026-11-21, 같은 일꾼). 없는 도구는 허락하지 못한다 (422)', async () => {
+  test('비공개를 읽고 셸을 쓰는 에이전트에도 붙인다 (2026-11-21, 같은 에이전트). 없는 도구는 허락하지 못한다 (422)', async () => {
     ok(await create({ name: 'plain', title: '평범', url: 'https://plain.example.com/mcp' }), 201);
     const a = await agent({ externalTools: ['plain'] });
     assert.deepEqual(a.externalTools, ['plain']);

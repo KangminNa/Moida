@@ -6,7 +6,7 @@ import { FunctionSupervisor } from './function-supervisor';
 import { RunQueue } from './run-queue';
 
 // 앱 함수 칸의 감독 진입점 (docs/앱함수.md 3장).
-//   FN_PORT           듣는 포트 (기본 4100, 내부망 fn-internal에서 서버 · 일꾼만 부른다)
+//   FN_PORT           듣는 포트 (기본 4100, 내부망 fn-internal에서 서버 · 에이전트만 부른다)
 //   FN_SERVER_URL     서버의 내부 주소 (기본 http://moida-server:4000): 함수의 moida.*가 닿는 곳, 코드 파일을 받는 곳
 //   FN_PROXY_URL      나가는 프록시 (기본 없음 = 바깥으로 못 나간다). compose는 http://fn-egress:3128
 //   FN_DENO           deno 실행 파일 (기본 deno), FN_PRLIMIT prlimit (기본 /usr/bin/prlimit, 없으면 CPU 한도 없이)

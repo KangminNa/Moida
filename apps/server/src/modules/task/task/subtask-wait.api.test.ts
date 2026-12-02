@@ -8,7 +8,7 @@ import { SubtaskWaitJob } from './subtask-wait.job';
 // 팀원 기다리기 (2026-11-19 사용자 요청 "팀원 기다리는 게 너무 오래 걸린다"): 위 작업은 하위 작업을 모두 기다리지 않는다.
 // 실패 · 기한 · 관리자 재촉으로 먼저 깨고, 깬 일에는 끝나지 않은 일이 상태 · 맡긴 때와 함께 온다. 더 기다리기(wait_subtasks),
 // 마무리하면 끝나지 않은 하위 작업은 취소(승인을 기다리는 일은 그대로), 대화의 일은 대기열에서 먼저.
-// 대표가 일꾼에게 맡기고 깨어나 결과로 마무리한다 (2026-11-28부터 일꾼도 맡긴다).
+// 대표가 에이전트에게 맡기고 깨어나 결과로 마무리한다 (2026-11-28부터 에이전트도 맡긴다).
 
 type Json = Record<string, unknown>;
 
@@ -94,7 +94,7 @@ const order = (agent: Json) => ({
   instruction: '맡은 부분을 해 주세요',
 });
 
-/** 대표와 일꾼 셋, 대표의 일 하나를 빌려 둘에게 맡긴다 (기한 minutes) */
+/** 대표와 에이전트 셋, 대표의 일 하나를 빌려 둘에게 맡긴다 (기한 minutes) */
 async function delegated(minutes?: number) {
   const lead = await leadAgent();
   const members = [];
@@ -105,7 +105,7 @@ async function delegated(minutes?: number) {
       agentId: lead.id,
       kind: 'general',
       title: '나눠서 하기',
-      instruction: '일꾼에게 나눠 맡겨 주세요',
+      instruction: '에이전트에게 나눠 맡겨 주세요',
     }),
     201,
   );
@@ -231,7 +231,7 @@ describe('깬 뒤에 정하기', () => {
     const [first, second] = [0, 1].map(
       (i) => ((children.get(String((members[i] as Json).id)) as Json).task as Json).id,
     );
-    // 둘째 일꾼은 승인을 기다리는 중 (결재를 올린 뒤의 상태)
+    // 둘째 에이전트는 승인을 기다리는 중 (결재를 올린 뒤의 상태)
     await db.sql`UPDATE task.tasks SET status = 'waiting', wait_reason = 'approval' WHERE id = ${String(second)}`;
     await api.service(SubtaskWaitJob).run(new Date(Date.now() + 2 * 60_000));
     (await take(1)).get(String(lead.id));
@@ -291,8 +291,8 @@ describe('대화의 일 먼저', () => {
   });
 });
 
-describe('대표 ↔ 일꾼 대화 (2026-11-24)', () => {
-  test('ask_lead → 일꾼은 답을 기다리고 대표를 먼저 깨운다 → reply_worker → 일꾼은 답과 함께 다시, 대표는 라운드를 쓰지 않고 다시 기다린다', async () => {
+describe('대표 ↔ 에이전트 대화 (2026-11-24)', () => {
+  test('ask_lead → 에이전트는 답을 기다리고 대표를 먼저 깨운다 → reply_worker → 에이전트는 답과 함께 다시, 대표는 라운드를 쓰지 않고 다시 기다린다', async () => {
     const { lead, members, parent, children } = await delegated(30);
     const asker = children.get(String((members[0] as Json).id)) as Json;
     const askerId = String((asker.task as Json).id);
@@ -328,7 +328,7 @@ describe('대표 ↔ 일꾼 대화 (2026-11-24)', () => {
     const wrong = await tool(String(woken.run_token), 'reply_worker', {
       replies: [{ task_id: other, text: '3년' }],
     });
-    assert.equal(wrong.ok, false, '돌고 있는 일꾼은 답을 기다리지 않는다');
+    assert.equal(wrong.ok, false, '돌고 있는 에이전트는 답을 기다리지 않는다');
 
     const replied = await tool(String(woken.run_token), 'reply_worker', {
       replies: [{ task_id: askerId, text: '3년으로 해요. 2023~2025년 월별 값' }],
@@ -344,7 +344,7 @@ describe('대표 ↔ 일꾼 대화 (2026-11-24)', () => {
     assert.equal(await roundsOf(), roundsBefore, '대화는 위임 라운드를 쓰지 않는다');
 
     const again = (await take(1)).get(String((members[0] as Json).id)) as Json;
-    assert.equal((again.task as Json).id, askerId, '일꾼의 일이 답과 함께 다시 온다');
+    assert.equal((again.task as Json).id, askerId, '에이전트의 일이 답과 함께 다시 온다');
     const talk = ((again.task as Json).payload as Json).leadTalk as Json;
     assert.deepEqual(talk.replies, [
       {

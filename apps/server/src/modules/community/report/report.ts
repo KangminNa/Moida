@@ -16,7 +16,7 @@ import { Moderation } from '../moderation/moderation.policy';
 import { ReportSavedView } from './report.view';
 
 // 회원의 신고 하나 (community.reports, 스토어 3-1c). 글이나 댓글 하나에, 한 회원이 같은 것을 한 번만 (DB 부분 유일 색인 → 409).
-// 신고는 가림과 같은 트랜잭션에서 하지 않는다: 이벤트(community.report.added)를 받은 일꾼이 ModerationService.hideByReports로
+// 신고는 가림과 같은 트랜잭션에서 하지 않는다: 이벤트(community.report.added)를 받은 에이전트가 ModerationService.hideByReports로
 // 서로 다른 회원의 신고를 세어 임시로 가린다 (신고 묶음이 글 · 댓글까지 쓰지 않게, 11.5 고르지 않은 것).
 // 관리자가 대상을 정하면 열린 신고를 닫는다 (가림 · 내림은 accepted, 되돌림은 dismissed)
 export class Report extends TableEntity<ReportRow, ReportNew> {

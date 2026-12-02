@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 // 앱 소식 메일 (2026-12-01, 일 › 메일 구독): 앱마다 받는 사람 수 · 하루 한도 · 보내지 않는 시간대 · 보내는 이름 · 새 글마다 소식,
-// 오늘 만든 수와 최근 소식. 보내기는 위 "보낼 소식" 목록에서 (함수가 남긴 것) · 대화의 결과 카드에서 (일꾼이 쓴 것).
+// 오늘 만든 수와 최근 소식. 보내기는 위 "보낼 소식" 목록에서 (함수가 남긴 것) · 대화의 결과 카드에서 (에이전트가 쓴 것).
 // 받는 사람의 주소는 서버가 보여 주지 않는다 (수만)
 
 type Reply = { ok: true; data: unknown } | { ok: false; message: string };
@@ -93,7 +93,7 @@ export function AppMailBox({ call, notify }: { call: Call; notify: (text: string
     <section aria-label="앱 소식 메일">
       <b>앱 소식 메일</b>
       <p className="note">
-        앱 함수의 broadcast가 남긴 소식은 위 목록에서 보내기를, 일꾼이 쓴 소식은 대화의 결과
+        앱 함수의 broadcast가 남긴 소식은 위 목록에서 보내기를, 에이전트가 쓴 소식은 대화의 결과
         카드에서 승인해야 나가요
       </p>
       <select className="input" value={app} onChange={(e) => setApp(e.target.value)}>

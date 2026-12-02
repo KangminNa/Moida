@@ -24,7 +24,7 @@ export class SkillRepository extends TableRepository<SkillRow, Skill> {
     return this.findOne({ space_id: spaceId, name }, { lock: true });
   }
 
-  /** 내린 스킬인가 (2026-11-28: 일꾼의 스킬 목록 · use_skill에서 빠진다) */
+  /** 내린 스킬인가 (2026-11-28: 에이전트의 스킬 목록 · use_skill에서 빠진다) */
   async retiredName(spaceId: string, name: string): Promise<boolean> {
     return (await this.findOne({ space_id: spaceId, name }))?.retired ?? false;
   }

@@ -4,7 +4,7 @@ import { DataListInput, ToolRowsInput } from './app-data.input';
 import { AppDataQuery } from './app-data.query';
 import type { AppRowsView } from './app-data.view';
 
-// 일꾼이 앱 표의 줄을 읽는다 (2026-12-01): 공개하는 표(publish)의 임시 줄을 골라 공개 승인(app.row.publish, 대상 줄 id)을 올린다.
+// 에이전트가 앱 표의 줄을 읽는다 (2026-12-01): 공개하는 표(publish)의 임시 줄을 골라 공개 승인(app.row.publish, 대상 줄 id)을 올린다.
 // 줄을 넣는 길은 그대로 설정 제안(app_data)이다. 설명 · 칸 설명은 community.tools.ko.json에
 @Injectable()
 export class AppRowsTool extends BaseTool {

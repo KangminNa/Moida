@@ -6,7 +6,7 @@ import { ApiClient, TestUser } from './api-client';
 
 // 기능 패키지 browser-tabs의 브라우저 에이전트 (2차 3단계 서버 브라우저 목표, 2026-11-14).
 // 사이트 일 · 둘러보기 맡기기, 러너의 browser_job · 단계 화면 · 로그인 필요 · 결재된 클릭(붙잡기 → 승인 → 누르기 · 바뀜),
-// 세션 지우기, 브라우저 일의 위임 규칙(대표 · 일꾼 모두 맡긴다, 2026-11-28). 보는 사람별: 방문자 · write 기기 · 러너(쥔 · 쥐지 않은) · 에이전트 · 관리자.
+// 세션 지우기, 브라우저 일의 위임 규칙(대표 · 에이전트 모두 맡긴다, 2026-11-28). 보는 사람별: 방문자 · write 기기 · 러너(쥔 · 쥐지 않은) · 에이전트 · 관리자.
 // 브라우저는 없다 (러너 쪽은 apps/runner의 단위 · 통합 테스트가 진짜 Chromium으로 본다).
 
 type Json = Record<string, unknown>;
@@ -424,7 +424,7 @@ describe('브라우저 에이전트: 결재된 클릭', () => {
     assert.deepEqual((await tool(runner, 'browser_click_next')).body, { click: null }, '승인 전');
     await decide(approval, 'approve');
     assert.equal((await clickOf(clickId)).status, 'approved');
-    // 같은 승인 이벤트가 한 번 더 와도 (일꾼이 처리 표시 전에 멈춘 뒤) 승인된 클릭을 실패로 돌리지 않는다
+    // 같은 승인 이벤트가 한 번 더 와도 (에이전트가 처리 표시 전에 멈춘 뒤) 승인된 클릭을 실패로 돌리지 않는다
     await api.service(Database).sql`
       UPDATE platform.outbox SET processed_at = NULL
       WHERE topic = 'task.approval.granted' AND payload->>'approvalId' = ${String(approval.id)}`;
@@ -1669,9 +1669,9 @@ describe('브라우저 일의 위임', () => {
     );
     return String((ok(await api.get('/api/agents/lead', owner)).lead as Json).id);
   }
-  /** 맡기는 쪽(agent)의 일을 러너가 빌린 작업 토큰, 맡을 일꾼, 사이트 */
+  /** 맡기는 쪽(agent)의 일을 러너가 빌린 작업 토큰, 맡을 에이전트, 사이트 */
   async function jobOf(agent: string): Promise<{ run: string; member: string; site: Json }> {
-    const member = await newAgent('브라우저 일꾼');
+    const member = await newAgent('브라우저 에이전트');
     const mark = randomUUID().slice(0, 8);
     ok(
       await api.request('POST', '/api/tasks', owner, {
@@ -1696,7 +1696,7 @@ describe('브라우저 일의 위임', () => {
       : {}),
   });
 
-  test('대표는 비공개를 읽어도 일꾼에게 사이트 일 · 둘러보기를 맡긴다 (2026-11-21). 사이트는 browser_sites로 고른다', async () => {
+  test('대표는 비공개를 읽어도 에이전트에게 사이트 일 · 둘러보기를 맡긴다 (2026-11-21). 사이트는 browser_sites로 고른다', async () => {
     const { run, member, site } = await jobOf(await leadId());
     const sites = await tool(run, 'browser_sites');
     assert.ok(
@@ -1762,8 +1762,8 @@ describe('브라우저 일의 위임', () => {
     assert.equal(after.ok, true, JSON.stringify(after.body));
   });
 
-  test('일꾼도 다른 일꾼에게 브라우저 일을 맡긴다 (2026-11-28), 자기 자신에게는 못 맡긴다', async () => {
-    const worker = await newAgent('맡기려는 일꾼');
+  test('에이전트도 다른 에이전트에게 브라우저 일을 맡긴다 (2026-11-28), 자기 자신에게는 못 맡긴다', async () => {
+    const worker = await newAgent('맡기려는 에이전트');
     const { run, member, site } = await jobOf(worker);
     const handed = await tool(run, 'delegate_task', { subtasks: [subtask(member, site)] });
     assert.equal(handed.ok, true, JSON.stringify(handed.body));
@@ -1773,7 +1773,7 @@ describe('브라우저 일의 위임', () => {
   });
 });
 
-describe('일꾼의 화면 읽기 browser_read (2026-11-24)', () => {
+describe('에이전트의 화면 읽기 browser_read (2026-11-24)', () => {
   /** 일반 일을 맡기고 빌려 그 작업 토큰을 받는다 */
   async function runTokenOf(agent: string): Promise<string> {
     const mark = randomUUID().slice(0, 8);
@@ -1789,7 +1789,7 @@ describe('일꾼의 화면 읽기 browser_read (2026-11-24)', () => {
     return String((await leased(mark)).run_token);
   }
 
-  test('일꾼이 주소들을 맡기면 러너가 빈 창(blank)으로 읽고, 맡긴 일꾼만 결과를 받는다', async () => {
+  test('에이전트가 주소들을 맡기면 러너가 빈 창(blank)으로 읽고, 맡긴 에이전트만 결과를 받는다', async () => {
     const run = await runTokenOf(agentId);
     const urls = ['https://apply.example/notice?page=1', 'https://apply.example/notice?page=2'];
     const requestId = randomUUID();
@@ -1813,7 +1813,7 @@ describe('일꾼의 화면 읽기 browser_read (2026-11-24)', () => {
     assert.deepEqual(
       mine.map((r) => r.blank),
       [true, true],
-      '일꾼의 읽기는 로그인 없는 빈 창으로',
+      '에이전트의 읽기는 로그인 없는 빈 창으로',
     );
     const waiting = pending.body.waiting as Json;
     assert.deepEqual(
@@ -1849,8 +1849,8 @@ describe('일꾼의 화면 읽기 browser_read (2026-11-24)', () => {
     assert.equal(second?.status, 'failed');
     assert.equal(second?.error, '주소를 열지 못했어요');
 
-    // 다른 일꾼은 남의 읽기를 보지 못한다 (빈 목록)
-    const stranger = await runTokenOf(await newAgent('다른 일꾼'));
+    // 다른 에이전트는 남의 읽기를 보지 못한다 (빈 목록)
+    const stranger = await runTokenOf(await newAgent('다른 에이전트'));
     const peek = await tool(stranger, 'browser_read_result', { ids, wait_seconds: 0 });
     assert.deepEqual(peek.body.reads, []);
   });
@@ -1933,7 +1933,7 @@ describe('일꾼의 화면 읽기 browser_read (2026-11-24)', () => {
       request_id: randomUUID(),
       urls: ['https://site.example/'],
     });
-    assert.equal(device.ok, false, '러너 기기는 일꾼의 읽기를 맡기지 못한다');
+    assert.equal(device.ok, false, '러너 기기는 에이전트의 읽기를 맡기지 못한다');
   });
 });
 

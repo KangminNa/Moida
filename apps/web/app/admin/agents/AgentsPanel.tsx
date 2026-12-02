@@ -17,11 +17,11 @@ import { AgentCard, LeadCard } from './AgentCard';
 import { type AgentBody, AgentForm } from './AgentForm';
 import { DeletedAgents } from './DeletedAgents';
 
-const CONFLICT = '이미 바뀐 일꾼이에요. 최신 내용을 다시 읽었어요';
+const CONFLICT = '이미 바뀐 에이전트예요. 최신 내용을 다시 읽었어요';
 
-// 에이전트 (2026-11-21 팀 없는 에이전트): 맨 앞에 대표, 그 뒤로 일꾼. 사용량과 한도, 편집, 중지, 재개.
+// 에이전트 (2026-11-21 팀 없는 에이전트): 맨 앞에 대표, 그 뒤로 에이전트. 사용량과 한도, 편집, 중지, 재개.
 // 대표는 목록(api/agents)에 없어 따로 읽고(useLead), 고치기는 설정 › AI에서 한다.
-// 역할 일꾼 (2026-11-28): 서버가 늘 갖추는 일곱 역할이라 화면에서 더하지 않는다 (예전 일꾼은 편집 · 삭제만)
+// 역할 에이전트 (2026-11-28): 서버가 늘 갖추는 일곱 역할이라 화면에서 더하지 않는다 (예전 에이전트는 편집 · 삭제만)
 export function AgentsPanel() {
   const agents = useAgents();
   const lead = useLead().data?.lead ?? null;
@@ -38,7 +38,7 @@ export function AgentsPanel() {
   const save = useAction();
   const list = agents.data?.agents;
   const problem = agents.error ?? action.problem;
-  /** 모든 일꾼(대표 포함)이 이번 달에 쓴 토큰: 카드마다 그중 몫을 보인다 */
+  /** 모든 에이전트(대표 포함)이 이번 달에 쓴 토큰: 카드마다 그중 몫을 보인다 */
   const total = [...(list ?? []), ...(lead ? [lead] : [])].reduce(
     (all, a) => all + a.usedThisMonth,
     0,
@@ -99,9 +99,9 @@ export function AgentsPanel() {
       'save',
       () => api('PATCH', `/api/agents/${target.id}`, { ...body, version: target.version }),
       {
-        done: '일꾼 저장됨',
+        done: '에이전트 저장됨',
         reload: agents.reload,
-        conflict: '이미 바뀐 일꾼이에요. 다시 저장하면 입력한 내용으로 덮어요',
+        conflict: '이미 바뀐 에이전트예요. 다시 저장하면 입력한 내용으로 덮어요',
       },
     );
     if (!reply?.ok) return;
@@ -114,9 +114,9 @@ export function AgentsPanel() {
     <>
       <header className="page-head">
         <div>
-          <h1>일꾼</h1>
+          <h1>에이전트</h1>
           <p>
-            대화는 대표가 받아 역할 일꾼(기획자 · 리서처 · 작가 · 디자이너 · 개발자 · 검토자 ·
+            대화는 대표가 받아 역할 에이전트(기획자 · 리서처 · 작가 · 디자이너 · 개발자 · 검토자 ·
             브라우저 담당)에게 나눠 맡겨요
           </p>
         </div>
@@ -136,8 +136,8 @@ export function AgentsPanel() {
         <>
           {lead && <LeadCard lead={lead} work={workOf(lead)} hold={hold(lead)} total={total} />}
           <div className="panel">
-            <b>일꾼 없음</b>
-            <p className="note">대화를 처음 열면 대표와 역할 일꾼이 함께 생겨요</p>
+            <b>에이전트 없음</b>
+            <p className="note">대화를 처음 열면 대표와 역할 에이전트가 함께 생겨요</p>
           </div>
         </>
       ) : (

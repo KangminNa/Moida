@@ -19,19 +19,19 @@ import { PluginRegistry } from '../plugin/plugin-registry';
 import { CoreWorkers } from './core-workers';
 import { WorkScheduler } from './work-scheduler';
 
-// 일꾼: outbox에 쌓인 이벤트를 받는 쪽(Handler)에 넘기고, 코어와 플러그인의 반복 · 마감 작업을 돌린다. (진입 계층)
+// 에이전트: outbox에 쌓인 이벤트를 받는 쪽(Handler)에 넘기고, 코어와 플러그인의 반복 · 마감 작업을 돌린다. (진입 계층)
 // 할 일이 없으면 DB를 조회하지 않는다 (리팩토링 2단계 worker 정책): 깰 이유는 신호와 마감 둘뿐이다.
 //   깨우기     저장이 커밋되면 오는 신호(LISTEN, 빈 신호)로 바로 돈다
 //   다시 시도  남은 이벤트의 가장 이른 next_attempt_at에 깬다. 빌린 뒤 죽은 이벤트도 빌릴 때 2분 뒤로 적혀 같은 길로 돌아온다
 //   마감 작업  때가 된 일을 하고 돌려준 시각에 다시 돈다. 그 작업의 주제 이벤트를 처리하거나 `due:<이름>` 신호가 오면 바로
 //   다시 듣기  처음 들을 때와 끊겼다 다시 들을 때마다 outbox와 모든 마감 작업을 한 번씩 돈다 (놓친 신호를 메운다)
-//   빌리기     한 문장으로 최대 50개를 고르며 다음 시도 시각을 2분 뒤로 미뤄 둔다 (다른 일꾼과 겹치지 않음)
+//   빌리기     한 문장으로 최대 50개를 고르며 다음 시도 시각을 2분 뒤로 미뤄 둔다 (다른 에이전트와 겹치지 않음)
 //   넘기기     트랜잭션 밖에서 Handler를 차례로 부른다 (외부 호출이 있어도 잠금을 잡고 있지 않음)
 //   결과       모두 성공 → processed_at / 실패 → 점점 늦게 다시 / 8번 실패 → failed_at (지우지 않음) + 관리자에게 알림
 //              (같은 트랜잭션, FailedEvent.notice). 관리자가 설정 › 일 › 처리 실패 · 명령줄에서 다시 시도한다 (리팩토링 R1)
 //   추적 번호  이벤트를 남긴 요청의 번호(trace_id) 안에서 받는 쪽을 부른다: 로그 · 거기서 남긴 이벤트가 같은 번호를 잇는다.
 //              반복 · 마감 작업은 돌 때마다 새 번호 (Trace)
-// 일꾼은 하나만 띄운다. 반복 작업(every)은 앞 실행이 안 끝났으면 건너뛰고, 마감 작업은 도는 중에 깨우면 끝난 뒤 한 번 더 돈다.
+// 에이전트는 하나만 띄운다. 반복 작업(every)은 앞 실행이 안 끝났으면 건너뛰고, 마감 작업은 도는 중에 깨우면 끝난 뒤 한 번 더 돈다.
 // DB에 닿지 못하면 1 · 2 · 4 … 10분 뒤에 다시 해 본다.
 @Injectable()
 export class OutboxWorker implements OnApplicationShutdown {
@@ -41,7 +41,7 @@ export class OutboxWorker implements OnApplicationShutdown {
   /** 같은 일을 다시 돌리는 가장 짧은 간격: 잠긴 줄처럼 지난 마감이 남아 있어도 헛돌지 않게 */
   private static readonly MIN_GAP_MS = 1_000;
   private static readonly OUTBOX = 'outbox';
-  private readonly logger = new Logger('일꾼');
+  private readonly logger = new Logger('에이전트');
   private readonly scheduler = new WorkScheduler();
   private jobTimers: NodeJS.Timeout[] = [];
   private readonly runningJobs = new Set<string>();

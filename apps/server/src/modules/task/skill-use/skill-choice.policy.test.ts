@@ -14,7 +14,7 @@ const skill = (name: string, roles: string[] = [], retired = false) => ({
 });
 const row = (skill: string, done: number, firstPass: number, failed = 0) => ({
   skill,
-  role: 'maker',
+  role: 'designer',
   source: 'repo' as const,
   revision: null,
   hash: 'a'.repeat(64),
@@ -32,15 +32,15 @@ test('점수: 끝난 일이 적으면 판단 보류, 아니면 한 번에 통과
 test('고를 스킬: 자기 역할 것을 점수순(보류는 뒤)으로 먼저, 다른 역할 것은 이름순으로 뒤에, 내린 것 · 기본 스킬은 뺀다', () => {
   const picked = SkillChoices.pick(
     [
-      skill('b-low', ['maker']),
-      skill('a-high', ['maker']),
-      skill('c-new', ['maker']),
+      skill('b-low', ['designer']),
+      skill('a-high', ['designer']),
+      skill('c-new', ['designer']),
       skill('all-roles'),
       skill('z-code', ['developer']),
-      skill('d-old', ['maker'], true),
-      skill('moida-make', ['maker']),
+      skill('d-old', ['designer'], true),
+      skill('moida-make', ['designer']),
     ],
-    'maker',
+    'designer',
     [row('b-low', 5, 2), row('a-high', 5, 5), row('a-high', 1, 1)],
     ['moida-make'],
   );
@@ -54,7 +54,11 @@ test('고를 스킬: 자기 역할 것을 점수순(보류는 뒤)으로 먼저,
       ['z-code', false, null],
     ],
   );
-  assert.equal(SkillChoices.grows(skill('x', ['writer']), null), true, '역할 일꾼이 아니면 모두');
+  assert.equal(
+    SkillChoices.grows(skill('x', ['writer']), null),
+    true,
+    '역할 에이전트가 아니면 모두',
+  );
 });
 
 test('제안 글 검사: 비밀값 모양 · 개인 경로는 막고, 위험한 말은 줄과 함께 알린다', () => {
@@ -91,7 +95,7 @@ test('성장 점검: 열린 점검이 없고 끝낸 일이 EVERY_DONE개면 연�
   assert.equal(SkillReviews.due({ status: 'queued' }, 99), false);
   assert.equal(SkillReviews.due({ status: 'done' }, SkillReviews.EVERY_DONE), true);
   assert.match(
-    SkillReviews.requestId('s1', 'maker', new Date('2026-11-28T10:00:00Z')),
-    /^skill-review:s1:maker:2026-11-28$/,
+    SkillReviews.requestId('s1', 'designer', new Date('2026-11-28T10:00:00Z')),
+    /^skill-review:s1:designer:2026-11-28$/,
   );
 });

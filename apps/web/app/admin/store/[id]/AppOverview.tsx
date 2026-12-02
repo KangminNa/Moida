@@ -18,7 +18,7 @@ const POST_TOPICS = ['blog.post.*'];
 const RECENT = 5;
 
 // 앱 관리 › 개요 (스토어 1-5): 든 것의 수와 최근에 고친 글 다섯. 이 앱의 대화(승인 대기 · 일하는 중, 스토어 2단계)와
-// 이 앱에 맡기기 (앱을 가진 대화를 연다: 대표가 받아 일꾼에게 맡긴다, 2026-11-21 개요로 옮김)
+// 이 앱에 맡기기 (앱을 가진 대화를 연다: 대표가 받아 에이전트에게 맡긴다, 2026-11-21 개요로 옮김)
 export function AppOverview({ app }: { app: AdminApp }) {
   const router = useRouter();
   const ask = useAction();
@@ -57,7 +57,7 @@ export function AppOverview({ app }: { app: AdminApp }) {
         label="이 앱에 맡기기"
         placeholder={`예: ${app.name}에 이번 주 글 하나 써 줘`}
         submit="맡기기"
-        hint="대표가 받아 일꾼에게 맡기고 결과는 대화의 카드로"
+        hint="대표가 받아 에이전트에게 맡기고 결과는 대화의 카드로"
         busy={ask.busy !== null}
         problem={ask.problem}
         onSubmit={send}

@@ -157,7 +157,7 @@ export class OAuthGrant {
   }
 
   /**
-   * 토큰 답 → 잠글 묶음(JSON) · 접근 토큰이 끝나는 때 · 일꾼이 다시 볼 때.
+   * 토큰 답 → 잠글 묶음(JSON) · 접근 토큰이 끝나는 때 · 에이전트가 다시 볼 때.
    * 거절(4xx · 모양이 틀린 답)은 RuleViolation, 로그인 서버가 답하지 못함(5xx · 429)은 ExternalFailure.
    * 갱신 답에 새 갱신 토큰이 없으면 쓰던 것(kept)을 둔다
    */

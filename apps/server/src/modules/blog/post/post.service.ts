@@ -32,7 +32,7 @@ import { PostPublish } from './post-publish.policy';
 import { SlugPolicy } from './slug.policy';
 
 // 글 쓰기: 새 글, 고쳐 쓰기(새 판), 공개 범위, 휴지통·되살리기. 관리 화면의 편집기가 부른다.
-// 결재한 공개는 일꾼이 publishApproved로 부른다.
+// 결재한 공개는 에이전트가 publishApproved로 부른다.
 // AI 도구의 초안은 saveDraft 하나로 온다. 무엇을 할 수 있는지는 Post가 정한다: 공개된 글은 주인만 고친다.
 // 초안의 제목 · 본문은 판이 되기 전에 민감정보를 지운다 (판은 고칠 수 없다). 주인이 편집기로 쓴 글은 그대로 둔다.
 @Injectable()

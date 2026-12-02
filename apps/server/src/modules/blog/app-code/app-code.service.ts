@@ -59,7 +59,7 @@ export class AppCodeService extends EntityService<AppCode> {
   }
 
   /**
-   * 앱 코드를 고친 만들기 작업이 끝났다 (task.app_code.built, 일꾼이 부른다). 가장 새 버전(없으면 시작 코드) 위에
+   * 앱 코드를 고친 만들기 작업이 끝났다 (task.app_code.built, 에이전트가 부른다). 가장 새 버전(없으면 시작 코드) 위에
    * 이번 파일을 얹은 새 버전. 같은 이벤트를 두 번 받아도 버전은 하나다. 묶음 규칙에 맞지 않으면 버전을 만들지 않고
    * 까닭을 알린다 (blog.app_code.refused → 알림). 지운 앱이면 아무것도 하지 않는다
    */
@@ -87,7 +87,7 @@ export class AppCodeService extends EntityService<AppCode> {
       const codes = this.store(tx);
       const code = await codes.lockOrNull(spaceId, app.id);
       if (code === null || (await codes.hasRun(app.id, req.runId))) return;
-      // 파일을 읽는 사이에 다른 버전이 생겼다: 일꾼이 다시 부르면 새 바탕 위에 얹는다
+      // 파일을 읽는 사이에 다른 버전이 생겼다: 에이전트가 다시 부르면 새 바탕 위에 얹는다
       if (code.latestSeq !== app.code_versions)
         throw new Conflict('그사이 앱 코드가 바뀌었어요. 다시 만들어요');
       const now = new Date();
@@ -212,7 +212,7 @@ export class AppCodeService extends EntityService<AppCode> {
     const spaceId = actor.requireSpace();
     const app = await this.code.appOf(actor, spaceId, appId);
     if (app === null || seq < 1 || seq > app.code_versions) return;
-    // 템플릿 앱 시절의 버전은 공개하지 않는다 (승인은 이미 끝났다: 던지면 일꾼이 되풀이한다)
+    // 템플릿 앱 시절의 버전은 공개하지 않는다 (승인은 이미 끝났다: 던지면 에이전트가 되풀이한다)
     const manifest = await this.manifestAt(actor, app, seq).catch((error: unknown) => {
       if (error instanceof RuleViolation) return null;
       throw error;

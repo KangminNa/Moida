@@ -6,8 +6,8 @@ import { Database, DomainEvent, OutboxWorker } from '../../platform';
 import { SkillReviewHandler } from './skill-review.handler';
 import { SkillReviews } from './skill-review.policy';
 
-// 역할마다 스킬을 키운다 (2026-11-28): 일꾼 화면의 역할별 스킬 · 성장 기록(GET api/skill-roles/:role)과
-// 역할의 성장 점검 (역할 일꾼이 끝낸 일이 EVERY_DONE개 쌓이면 그 역할 일꾼에게 "스킬 점검" 일 하나)
+// 역할마다 스킬을 키운다 (2026-11-28): 에이전트 화면의 역할별 스킬 · 성장 기록(GET api/skill-roles/:role)과
+// 역할의 성장 점검 (역할 에이전트가 끝낸 일이 EVERY_DONE개 쌓이면 그 역할 에이전트에게 "스킬 점검" 일 하나)
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
 type Json = Record<string, any>;
@@ -57,7 +57,7 @@ before(async () => {
   db = api.service(Database);
   worker = api.service(OutboxWorker);
   writerDevice = { authorization: `Bearer ${await api.writeDevice(owner, 'skill-role-writer')}` };
-  // 대화를 열면 대표와 역할 일꾼이 생긴다 (AgentRoster)
+  // 대화를 열면 대표와 역할 에이전트가 생긴다 (AgentRoster)
   ok(
     await api.request('POST', '/api/chats', owner, { requestId: randomUUID(), message: '안녕' }),
     201,
@@ -103,7 +103,7 @@ describe('역할별 스킬 · 성장 점검', () => {
     assert.deepEqual([none.roleName, none.skills], [null, []]);
   });
 
-  test('역할 일꾼이 일을 EVERY_DONE개 끝내면 그 일꾼에게 스킬 점검 일 하나 (두 번 와도 하나)', async () => {
+  test('역할 에이전트가 일을 EVERY_DONE개 끝내면 그 에이전트에게 스킬 점검 일 하나 (두 번 와도 하나)', async () => {
     const handler = api.service(SkillReviewHandler);
     const event = (taskId: string) =>
       new DomainEvent('task.task.changed', 1, spaceId, { taskId, status: 'done', title: '글' });

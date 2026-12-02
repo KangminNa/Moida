@@ -106,7 +106,7 @@ async function addEdge(src: unknown, dst: unknown, kind: string): Promise<void> 
   assert.equal((set.body.ops as Json[])[0]?.status, 'applied', set.text);
 }
 
-/** blog가 보낸 것처럼 글 이벤트를 outbox와 일꾼으로 흘린다 */
+/** blog가 보낸 것처럼 글 이벤트를 outbox와 에이전트로 흘린다 */
 async function postEvent(topic: string, data: Json): Promise<void> {
   const event = new DomainEvent(topic, 1, spaceId, data);
   await db.transaction((tx) => new Outbox(tx).publish([event]));

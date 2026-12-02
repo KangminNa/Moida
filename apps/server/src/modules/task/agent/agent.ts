@@ -22,8 +22,8 @@ import { AgentScopes } from './agent-scopes.policy';
 // 일을 맡는 에이전트. 할 수 있는 일(scopes)과 결재를 올려 할 수 있는 동작(approval_actions), 토큰 한도를 가진다.
 // 주인이 정하는 칸은 RULES를 지나서만 바뀌고, 멈춤·다시 시작은 메서드로만 바뀐다.
 // 한 달 한도는 넘기면 멈추고 결재를 받는다. 5시간 한도와 구독 사용률은 닿으면 새 일만 쉬고 시간이 지나면 저절로 돌아온다 (holds).
-// 팀 없는 같은 일꾼 (2026-11-21): 보고 라인이 없고 권한은 모두 같다 (AgentScopes). 일꾼끼리는 맡기지 않는다.
-// 대표(lead, O-2): 공간마다 숨은 하나. 모든 대화를 받아 일꾼 누구에게나 맡긴다 (AgentLead)
+// 팀 없는 같은 에이전트 (2026-11-21): 보고 라인이 없고 권한은 모두 같다 (AgentScopes). 에이전트끼리는 맡기지 않는다.
+// 대표(lead, O-2): 공간마다 숨은 하나. 모든 대화를 받아 에이전트 누구에게나 맡긴다 (AgentLead)
 export class Agent extends TableEntity<AgentRow, AgentNew> {
   /** 이번 저장에서 쌓을 설정 판 */
   private pendingRevision: AgentRevisionNew | null = null;
@@ -37,7 +37,7 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
   private static readonly ACTION = /^[a-z]+\.[a-z_]+\.[a-z_]+$/;
   /** 이 동작은 서버가 한도를 넘었을 때만 올린다 */
   private static readonly SERVER_ACTION = 'task.agent.raise_limit';
-  /** 새 에이전트의 처음 승인 동작: 모든 일꾼이 브라우저를 써서 사이트 클릭 · 로그인 승인을 올린다 (2026-11-21) */
+  /** 새 에이전트의 처음 승인 동작: 모든 에이전트가 브라우저를 써서 사이트 클릭 · 로그인 승인을 올린다 (2026-11-21) */
   /**
    * 어느 에이전트나 올리는 결재 (2026-11-24 도구를 찾아 붙이기): 도구 붙이기 제안 · API 커넥터 · API 부르기,
    * 확인 필요 판단 (L3, post_update의 decision.confirm이 멈출 때 서버가 올린다).
@@ -135,7 +135,7 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
     return lead;
   }
 
-  /** 역할 일꾼 (2026-11-28, AgentRoles): 서버가 공간마다 갖춘다. tool: 대표의 AI 도구 */
+  /** 역할 에이전트 (2026-11-28, AgentRoles): 서버가 공간마다 갖춘다. tool: 대표의 AI 도구 */
   static openPreset(spaceId: string, def: AgentRoleDef, tool: string, now: Date): Agent {
     const agent = Agent.open(spaceId, { ...AgentRoles.fieldsOf(def), tool }, now);
     agent.put('preset', def.key);
@@ -212,7 +212,7 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
     return this.row.monthly_limit;
   }
 
-  /** 역할 일꾼의 역할 key (agent-roles.json). 대표 · 관리자가 만든 일꾼은 null */
+  /** 역할 에이전트의 역할 key (agent-roles.json). 대표 · 관리자가 만든 에이전트는 null */
   get preset(): string | null {
     return this.row.preset ?? null;
   }
@@ -232,7 +232,7 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
    */
   delete(now: Date): void {
     if (this.lead) throw new RuleViolation('대표는 지울 수 없어요');
-    if (this.preset) throw new RuleViolation('기본 역할 일꾼은 지울 수 없어요');
+    if (this.preset) throw new RuleViolation('기본 역할 에이전트는 지울 수 없어요');
     if (this.deleted) throw new RuleViolation('이미 삭제한 에이전트예요');
     this.put('deleted_at', now);
     this.announce();
@@ -320,7 +320,7 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
 
   /**
    * 이 러너(task.runners의 id)가 이 에이전트의 일을 빌릴 수 있는가: 묶이지 않았거나 이 러너에 묶였다.
-   * 칸(sandbox)은 묶임과 상관없이 빌린다: 칸은 칸의 일(만들기 · 코드)만 빌리고 묶인 러너는 그 일을 빌리지 않아서다 (2026-11-21, 같은 일꾼)
+   * 칸(sandbox)은 묶임과 상관없이 빌린다: 칸은 칸의 일(만들기 · 코드)만 빌리고 묶인 러너는 그 일을 빌리지 않아서다 (2026-11-21, 같은 에이전트)
    */
   runsOn(runnerId: string, sandbox = false): boolean {
     return sandbox || !this.row.runner_id || this.row.runner_id === runnerId;
@@ -354,8 +354,8 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
   }
 
   /**
-   * 이 에이전트가 other에게 맡길 수 있는가: 지우지 않은 일꾼 누구에게나, 대표와 자기 자신은 빼고.
-   * 일꾼도 맡긴다 (2026-11-28 사용자 "일이 또 필요하면 에이전트를 사용할 수 있도록"). 어느 일에서 몇 개까지는 DelegationPolicy
+   * 이 에이전트가 other에게 맡길 수 있는가: 지우지 않은 에이전트 누구에게나, 대표와 자기 자신은 빼고.
+   * 에이전트도 맡긴다 (2026-11-28 사용자 "일이 또 필요하면 에이전트를 사용할 수 있도록"). 어느 일에서 몇 개까지는 DelegationPolicy
    */
   manages(other: Agent): boolean {
     return !this.deleted && AgentLead.leads(other) && other.id !== this.id;
@@ -396,7 +396,7 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
 
   /** 이 에이전트가 결재를 올릴 수 있는 동작인가. 주인이 정해 둔 동작만 */
   assertMayRequest(action: string, task: { is(kind: TaskKind): boolean } | null = null): void {
-    // 설정을 정해 둔 일(task-kinds.json의 settings, 신고 검토)은 그 일꾼이 설정 바꾸기를 올린다
+    // 설정을 정해 둔 일(task-kinds.json의 settings, 신고 검토)은 그 에이전트가 설정 바꾸기를 올린다
     // (어느 설정인지는 SettingQuery.reader가 막았다)
     if (task !== null && action === SettingKinds.ACTION && TaskKinds.proposes(task)) return;
     if (this.row.lead && AgentLead.PARTNER_ACTIONS.includes(action)) return;

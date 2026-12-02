@@ -83,7 +83,7 @@ export class AppDataSettingsView {
   }
 }
 
-/** 넣은 줄 수 (관리자 · 승인받은 일꾼의 넣기) */
+/** 넣은 줄 수 (관리자 · 승인받은 에이전트의 넣기) */
 export class AppRowsAddedView {
   constructor(
     private readonly table: string,

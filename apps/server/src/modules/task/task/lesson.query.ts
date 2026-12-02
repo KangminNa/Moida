@@ -5,7 +5,7 @@ import type { LearnedRuleRow, TaskRow } from '../task.tables';
 import { type LessonNoteRow, Lessons } from './lesson.policy';
 
 // 피드백에서 배우기의 읽기 (2026-11-20, Lessons): 대표, 지난 배우기 일, 그 뒤의 관리자 수정 요청 메모.
-// 일꾼(SystemActor)이 부른다. 공간 밖은 읽지 않는다
+// 에이전트(SystemActor)이 부른다. 공간 밖은 읽지 않는다
 @Injectable()
 export class LessonQuery extends BaseQuery {
   /** 공간의 대표. 대화를 연 적이 없으면 null (배우기도 없다) */

@@ -9,7 +9,7 @@ import { ApiClient, type ApiResult, TestUser } from './api-client';
 // 보는 사람별: 방문자 · write 기기는 켜기 · 설정 · 테스트 메일을 하지 못한다.
 // 운영의 메일 서버는 TLS(465)로만 붙는다: TLS 없는 테스트용 SMTP 서버에는 로그인까지 가지 못하고 실패로 답한다
 // (보내기의 주고받기는 plugins/email/server/email.test.ts가 본다).
-// 앱 소식 구독: 방문자의 신청 → 확인 → 글 공개 → 소식 → 관리자의 보내기 → 일꾼(deliver) → 해지.
+// 앱 소식 구독: 방문자의 신청 → 확인 → 글 공개 → 소식 → 관리자의 보내기 → 에이전트(deliver) → 해지.
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 읽는 테스트 (모양은 assert가 본다)
 type Json = Record<string, any>;
@@ -161,7 +161,7 @@ describe('앱 소식 구독 (email)', () => {
     token = rows[0]?.token ?? '';
   });
 
-  test('일꾼이 확인 메일을 한 번 잡는다 (TLS가 아닌 메일 서버라 실패해도 다시 보내지 않는다)', async () => {
+  test('에이전트가 확인 메일을 한 번 잡는다 (TLS가 아닌 메일 서버라 실패해도 다시 보내지 않는다)', async () => {
     await deliver();
     const [row] = await api.service(Database).sql<{ sent: Date | null }[]>`
       SELECT confirm_sent_at AS sent FROM email.subscribers WHERE token = ${token}`;

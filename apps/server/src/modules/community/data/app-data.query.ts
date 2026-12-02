@@ -141,7 +141,7 @@ export class AppDataQuery extends BaseQuery {
   }
 
   /**
-   * 일꾼의 줄 읽기 (MCP app_rows, 2026-12-01, write 권한): 그 공간의 열린 표의 줄. 공개하는 표면 기본은 임시 줄만이고,
+   * 에이전트의 줄 읽기 (MCP app_rows, 2026-12-01, write 권한): 그 공간의 열린 표의 줄. 공개하는 표면 기본은 임시 줄만이고,
    * 고른 줄의 id로 공개 승인(app.row.publish)을 올린다
    */
   async forTool(actor: Actor, req: ToolRowsInput): Promise<AppRowsView> {

@@ -17,7 +17,7 @@ import { RestoredPlaces } from './restored-places';
 import { RestoredPost } from './restored-post';
 
 // 복원에서 blog의 몫: 앱, 앱 코드(blog/apps/<주소>/code/, 버전 1이 된다), 메뉴 · 호 · 페이지(RestoredPlaces), 글, 사진.
-// 옛 백업의 글 → wiki 연결은 읽고 버린다 (2026-12-01). 이벤트를 남기지 않는다: 플러그인과 일꾼이 할 일이 생기지 않는다.
+// 옛 백업의 글 → wiki 연결은 읽고 버린다 (2026-12-01). 이벤트를 남기지 않는다: 플러그인과 에이전트가 할 일이 생기지 않는다.
 // 앱 파일이 없는데 공개 · 링크 공개 글이 있으면 앱이 생기기 전의 백업이다: 글을 모두 기본 앱(RestoredApp.former)에 넣는다.
 export class PostRestore extends ArchivePart {
   private static readonly APP = /^blog\/apps\/[^/]+\.yml$/;

@@ -36,7 +36,7 @@ export class AppScaffold {
   private static design(name: string): string {
     return `# ${name} 디자인 문서
 
-일꾼과 사람이 이 앱을 같은 모양으로 고치는 기준이다 (skills/moida-make/references/design-research.md).
+에이전트와 사람이 이 앱을 같은 모양으로 고치는 기준이다 (skills/moida-make/references/design-research.md).
 
 ## 한 줄
 (누가 · 무엇을 · 어떤 느낌으로 쓰는 앱인지)

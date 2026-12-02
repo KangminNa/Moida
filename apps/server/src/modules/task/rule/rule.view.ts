@@ -1,9 +1,9 @@
 import type { LearnedRuleRow } from '../task.tables';
 
 // 배운 규칙의 응답 모양 (2026-11-28). 콘솔(camelCase) · get_settings(snake_case, propose_setting rule의 칸과 같은 이름)이
-// 보는 칸이 달라 View를 나눈다. 일꾼의 지시문에 싣는 줄(next_jobs의 rules)은 JobView가 그린다
+// 보는 칸이 달라 View를 나눈다. 에이전트의 지시문에 싣는 줄(next_jobs의 rules)은 JobView가 그린다
 
-/** 콘솔의 규칙 한 줄 (일꾼 › 배운 규칙) */
+/** 콘솔의 규칙 한 줄 (에이전트 › 배운 규칙) */
 export class RuleView {
   constructor(private readonly row: Readonly<LearnedRuleRow>) {}
 

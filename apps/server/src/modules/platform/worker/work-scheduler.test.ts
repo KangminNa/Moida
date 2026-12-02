@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, mock, test } from 'node:test';
 import { WorkScheduler } from './work-scheduler';
 
-// 일꾼이 깰 시각을 잡는 타이머 (리팩토링 2단계). 가짜 시계로 본다.
+// 에이전트가 깰 시각을 잡는 타이머 (리팩토링 2단계). 가짜 시계로 본다.
 
 describe('WorkScheduler', () => {
   const at = (ms: number) => new Date(Date.now() + ms);

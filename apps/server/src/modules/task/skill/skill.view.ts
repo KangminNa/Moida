@@ -64,7 +64,7 @@ export class SkillSummaryView {
     private readonly hash: string,
     /** 콘솔 판을 쓰는데, 그 판을 만든 뒤 저장소 판이 바뀌었는가 (배포로) */
     private readonly repoChanged: boolean,
-    /** 저장소 판이 있는가 (일꾼이 만들어 받아들인 스킬은 없다) */
+    /** 저장소 판이 있는가 (에이전트가 만들어 받아들인 스킬은 없다) */
     private readonly hasRepo: boolean,
   ) {}
 
@@ -169,9 +169,9 @@ export class SkillSavedView {
   }
 }
 
-// 역할마다 스킬을 키우기 (2026-11-28): 스킬 × 역할 × 버전의 점수. 스킬 메뉴(역할마다)와 일꾼 화면(GET api/skill-roles/:role)이 같은 줄을 쓴다
+// 역할마다 스킬을 키우기 (2026-11-28): 스킬 × 역할 × 버전의 점수. 스킬 메뉴(역할마다)와 에이전트 화면(GET api/skill-roles/:role)이 같은 줄을 쓴다
 
-/** 일꾼이 고를 수 있는 스킬 하나 (저장소 판 위에 콘솔 판을 얹은 지금 판) */
+/** 에이전트가 고를 수 있는 스킬 하나 (저장소 판 위에 콘솔 판을 얹은 지금 판) */
 export interface SkillCandidate {
   name: string;
   description: string;
@@ -183,7 +183,7 @@ export interface SkillCandidate {
 /** 스킬 × 역할 × 버전의 점수 한 줄 (SkillUseQuery.scores: 일 종류의 기본 스킬로 돈 일과 use_skill로 고른 일) */
 export interface SkillRoleScoreRow {
   skill: string;
-  /** 일을 맡은 일꾼의 역할 (agents.preset). 역할 일꾼이 아니면 null */
+  /** 일을 맡은 에이전트의 역할 (agents.preset). 역할 에이전트가 아니면 null */
   role: string | null;
   source: SkillUseSource | null;
   revision: number | null;
@@ -211,12 +211,12 @@ const lineOf = (s: SkillScoreLine) => ({
   score: s.score,
 });
 
-/** 버전 하나의 점수 (스킬 메뉴: 역할마다, 일꾼 화면: 스킬마다) */
+/** 버전 하나의 점수 (스킬 메뉴: 역할마다, 에이전트 화면: 스킬마다) */
 export class SkillVersionScoreView {
   constructor(
     private readonly row: Readonly<SkillRoleScoreRow>,
     private readonly line: SkillScoreLine,
-    /** 역할의 화면 이름 (역할 일꾼이 아니면 null) */
+    /** 역할의 화면 이름 (역할 에이전트가 아니면 null) */
     private readonly roleName: string | null,
   ) {}
 
@@ -254,7 +254,7 @@ export class SkillGrowthView {
   }
 }
 
-/** 일꾼 화면의 역할 하나 (GET api/skill-roles/:role) */
+/** 에이전트 화면의 역할 하나 (GET api/skill-roles/:role) */
 export class SkillRoleView {
   constructor(
     private readonly role: string,

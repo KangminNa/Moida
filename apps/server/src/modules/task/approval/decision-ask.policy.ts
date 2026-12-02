@@ -14,9 +14,9 @@ interface DecisionAskRow {
   picked?: string;
 }
 
-// 확인 필요 판단 (L3, 2026-11-28): 일꾼이 post_update의 decision에 confirm을 적고 대화의 멈춤 기준이 멈추라고 하면
+// 확인 필요 판단 (L3, 2026-11-28): 에이전트가 post_update의 decision에 confirm을 적고 대화의 멈춤 기준이 멈추라고 하면
 // (DecisionNote.stops) 고를 안이 있는 승인(task.decision)이 되고 일은 승인을 기다린다. 대상은 그 작업 자신이다.
-//   고르기(승인 + choice): 0은 일꾼이 고른 안(추천안), 1~은 다른 안. 일은 그 안을 받아 다시 대기열로
+//   고르기(승인 + choice): 0은 에이전트가 고른 안(추천안), 1~은 다른 안. 일은 그 안을 받아 다시 대기열로
 //   고쳐 말하기(revise): 관리자의 말을 받아 다시 대기열로. 반려: 일을 멈춘다
 //   기한(expires_at)이 지나면 서버가 추천안으로 승인한다 (agent_decided). 되돌리기 어려운 판단은 기한이 없다
 // 답은 작업 payload의 decided로 넘긴다 (러너의 지시문 틀 decided). 상태 없음

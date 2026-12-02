@@ -22,7 +22,7 @@ interface SkillWithActive extends SkillRow {
   active_files: unknown;
 }
 
-// 콘솔 "스킬" 메뉴의 읽기 (주인만). 목록은 저장소의 러너 스킬과 일꾼이 만들어 받아들인 스킬(콘솔 판만, 2026-11-28)마다 한 줄이고,
+// 콘솔 "스킬" 메뉴의 읽기 (주인만). 목록은 저장소의 러너 스킬과 에이전트가 만들어 받아들인 스킬(콘솔 판만, 2026-11-28)마다 한 줄이고,
 // 콘솔 판이 있으면 그 판을 보인다. 스킬 하나에는 버전마다의 성적과 역할마다의 점수(SkillUseQuery)를 싣는다
 @Injectable()
 export class SkillQuery extends BaseQuery {
@@ -156,7 +156,7 @@ export class SkillQuery extends BaseQuery {
 
   /**
    * AI에게 가는 지시문 틀의 지금 판 (moida-runner: 콘솔 판, 그 판에 없는 틀은 저장소 판).
-   * 서버가 만드는 지시(목표 실행의 회차 지시 · read_url의 알림)가 쓴다. 지시문 글이라 누구든 자기 공간의 것을 읽는다 (일꾼은 공간을 받아서)
+   * 서버가 만드는 지시(목표 실행의 회차 지시 · read_url의 알림)가 쓴다. 지시문 글이라 누구든 자기 공간의 것을 읽는다 (에이전트는 공간을 받아서)
    */
   async prompts(actor: Actor, spaceId: string): Promise<PromptTemplates> {
     if (actor.spaceId !== null && actor.spaceId !== spaceId) throw new Forbidden('space');

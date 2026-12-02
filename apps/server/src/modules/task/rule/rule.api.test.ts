@@ -6,7 +6,7 @@ import { Database, OutboxWorker } from '../../platform';
 import { LearnedRuleRepository } from './rule.repository';
 
 // 배운 규칙 (2026-11-28, ACE의 규칙 목록): 대표가 propose_setting rule로 제안 → 관리자 승인 → 규칙(R<번호>).
-// 일꾼의 일에 맞는 규칙이 실리고, 답 끝의 "따른 규칙" 줄은 서버가 떼어 result.rules로 둔다.
+// 에이전트의 일에 맞는 규칙이 실리고, 답 끝의 "따른 규칙" 줄은 서버가 떼어 result.rules로 둔다.
 // 관리자의 수정 요청은 따른 규칙마다 해로움, 판정은 도움 (근거마다 한 번). 관리자는 콘솔에서 바로 내리고 되살린다
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
@@ -128,7 +128,7 @@ before(async () => {
   member = ok(
     await api.request('POST', '/api/agents', owner, {
       requestId: randomUUID(),
-      name: `규칙 일꾼 ${randomUUID().slice(0, 6)}`,
+      name: `규칙 에이전트 ${randomUUID().slice(0, 6)}`,
       tool: 'claude',
       approvalActions: ['sns.post.send'],
     }),
@@ -159,7 +159,7 @@ describe('배운 규칙', () => {
     assert.ok(Array.isArray(await rules()));
   });
 
-  test('제안을 승인하면 규칙이 생기고, 일꾼의 일에 실리고, 따른 규칙 줄은 result.rules가 된다', async () => {
+  test('제안을 승인하면 규칙이 생기고, 에이전트의 일에 실리고, 따른 규칙 줄은 result.rules가 된다', async () => {
     const before = (await rules()).length;
     await proposeAndApprove('create', { scope: 'all', body: '제목은   40자 안으로' });
     const made = (await rules()).find((r) => r.body === '제목은 40자 안으로') as Json;

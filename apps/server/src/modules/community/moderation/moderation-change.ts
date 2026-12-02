@@ -10,7 +10,7 @@ import { DecideInput, MemberDecideInput } from './moderation.input';
 /** 제안이 가리키는 대상의 종류 */
 type Target = 'topic' | 'comment' | 'member';
 
-// 일꾼의 신고 검토 제안 (2026-11-24, 스토어 3-3): 설정 바꾸기 `moderation` 하나가 글 · 댓글의 상태나 회원의 차단을 바꾸자고 한다.
+// 에이전트의 신고 검토 제안 (2026-11-24, 스토어 3-3): 설정 바꾸기 `moderation` 하나가 글 · 댓글의 상태나 회원의 차단을 바꾸자고 한다.
 // 관리자가 승인해야 반영된다 (원칙 7 · 10). 바뀐 점 줄은 지금 값과 받은 값의 차이다:
 //   글 · 댓글 { app_id, target: topic · comment, state: shown · hidden · removed, open_reports: 0 } (대상 id = 글 · 댓글, version = 그 버전)
 //     state의 뜻은 관리자 결정과 같다: shown 되돌림(열린 신고 기각) · hidden 가림 · removed 내림(열린 신고 인정).

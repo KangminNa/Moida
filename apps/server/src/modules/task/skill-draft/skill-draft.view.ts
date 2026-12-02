@@ -1,8 +1,8 @@
 import type { SkillDraftRow } from '../task.tables';
 
-// 일꾼이 제안한 스킬 바꾸기 (2026-11-28)의 응답: propose_skill의 답(MCP, snake_case), 스킬 메뉴의 제안 목록(콘솔, camelCase)
+// 에이전트가 제안한 스킬 바꾸기 (2026-11-28)의 응답: propose_skill의 답(MCP, snake_case), 스킬 메뉴의 제안 목록(콘솔, camelCase)
 
-/** 제안 한 줄과 함께 읽는 칸: 그 일 · 일꾼, 일의 관리자 수정 요청 · 반려 수, 지금 판의 해시 */
+/** 제안 한 줄과 함께 읽는 칸: 그 일 · 에이전트, 일의 관리자 수정 요청 · 반려 수, 지금 판의 해시 */
 export interface SkillDraftListRow extends SkillDraftRow {
   task_title: string;
   task_status: string;
@@ -28,7 +28,7 @@ export class SkillDraftView {
       name: r.name,
       status: r.status,
       risks: [...this.risks],
-      note: '관리자가 이 일이 끝난 뒤 스킬 메뉴에서 받아들이면 바뀐다. 그때까지 이 제안은 일꾼에게 실리지 않는다',
+      note: '관리자가 이 일이 끝난 뒤 스킬 메뉴에서 받아들이면 바뀐다. 그때까지 이 제안은 에이전트에게 실리지 않는다',
     };
   }
 }

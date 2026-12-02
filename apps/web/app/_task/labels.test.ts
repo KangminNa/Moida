@@ -12,11 +12,11 @@ import {
   tokens,
 } from './labels.ts';
 
-// 작업 · 승인의 화면 문구와 숫자 표시. 화면 곳곳(대화 머리 · 일꾼 칸 · 결과물 · 승인 칸반)이 같은 함수를 쓴다
+// 작업 · 승인의 화면 문구와 숫자 표시. 화면 곳곳(대화 머리 · 에이전트 칸 · 결과물 · 승인 칸반)이 같은 함수를 쓴다
 
 describe('taskStatusLabel', () => {
   test('기다리는 작업은 무엇을 기다리는지로, 모르는 까닭은 승인 대기로', () => {
-    assert.equal(taskStatusLabel('waiting', 'subtasks'), '일꾼 기다리는 중');
+    assert.equal(taskStatusLabel('waiting', 'subtasks'), '에이전트 기다리는 중');
     assert.equal(taskStatusLabel('waiting', 'lead'), '대표의 답 기다림');
     assert.equal(taskStatusLabel('waiting', 'new_reason'), '승인 대기');
     assert.equal(taskStatusLabel('waiting'), '승인 대기');

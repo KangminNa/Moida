@@ -5,7 +5,7 @@ import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client
 import { CommunitySite } from '../../../testing/community-site';
 import { OutboxWorker } from '../../platform';
 
-// 커뮤니티 관리 (스토어 3-1c): 서로 다른 회원 3명의 신고로 임시 가림(일꾼) → 관리자 알림, 관리자의 가림 · 되돌림 · 내림,
+// 커뮤니티 관리 (스토어 3-1c): 서로 다른 회원 3명의 신고로 임시 가림(에이전트) → 관리자 알림, 관리자의 가림 · 되돌림 · 내림,
 // 회원 차단 · 풀기 · 비밀번호 초기화, 결정 기록. 관리 API는 관리자만 · 기본 도메인에서만 (원칙 10)
 
 type Json = Record<string, unknown>;
@@ -23,7 +23,7 @@ function ok(res: ApiResult, status = 200): Json {
   return res.json();
 }
 
-/** 일꾼을 outbox가 빌 때까지 돌린다 (신고 → 임시 가림) */
+/** 에이전트를 outbox가 빌 때까지 돌린다 (신고 → 임시 가림) */
 async function drain(): Promise<void> {
   for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
 }
@@ -82,7 +82,7 @@ before(async () => {
 after(() => api.close());
 
 describe('신고로 임시 가림', () => {
-  test('서로 다른 회원 3명이 신고하면 일꾼이 가리고(2명은 그대로) 관리자에게 바로 알린다', async () => {
+  test('서로 다른 회원 3명이 신고하면 에이전트가 가리고(2명은 그대로) 관리자에게 바로 알린다', async () => {
     const t = await topic('가려질 글');
     await reportBy(['ra', 'rb'], { topicId: t.id });
     ok(await site.at(`/api/community/topics/${t.id}`));

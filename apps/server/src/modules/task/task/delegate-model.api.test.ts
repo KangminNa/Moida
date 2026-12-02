@@ -7,7 +7,7 @@ import { Database } from '../../platform';
 // 모델 상한 (2026-11-19 사용자 결정): 관리자가 정한 모델이 상한이고, 그 아래 팀의 모델은 맡기는 쪽이 일마다 상한 이하에서
 // 고른다 (delegate_task의 model, 승인 없음). 고른 모델 · 낮춘 모델은 하위 작업의 payload.runtime.model에 실린다.
 // Fable 계열(fable · claude-fable-* · best)은 어디서도 받지 않는다.
-// 일꾼도 맡긴다 (2026-11-28): 낮춘 모델을 받은 일꾼이 다시 맡기면 그 모델이 다음 층의 상한이다.
+// 에이전트도 맡긴다 (2026-11-28): 낮춘 모델을 받은 에이전트가 다시 맡기면 그 모델이 다음 층의 상한이다.
 
 type Json = Record<string, unknown>;
 
@@ -124,12 +124,12 @@ describe('Fable은 쓰지 않는다', () => {
 });
 
 describe('맡길 때 모델 고르기 (상한 = 맡기는 일의 모델)', () => {
-  test('상한 이하에서 고르고, 고르지 않으면 일꾼의 설정을 상한으로 낮춘다. 일꾼이 다시 맡기면 낮춘 모델이 상한이다', async () => {
+  test('상한 이하에서 고르고, 고르지 않으면 에이전트의 설정을 상한으로 낮춘다. 에이전트가 다시 맡기면 낮춘 모델이 상한이다', async () => {
     const lead = await leadAgent();
-    const quick = ok(await newAgent('빠른 일꾼'), 201);
-    const small = ok(await newAgent('작은 일꾼', { model: 'haiku' }), 201);
-    const big = ok(await newAgent('큰 일꾼', { model: 'opus' }), 201);
-    const under = ok(await newAgent('다른 일꾼'), 201);
+    const quick = ok(await newAgent('빠른 에이전트'), 201);
+    const small = ok(await newAgent('작은 에이전트', { model: 'haiku' }), 201);
+    const big = ok(await newAgent('큰 에이전트', { model: 'opus' }), 201);
+    const under = ok(await newAgent('다른 에이전트'), 201);
     // 상한은 맡기는 일의 모델: 대화가 정한 모델처럼 일에 실린 모델(payload.runtime)이 대표의 설정보다 먼저다
     ok(
       await api.request('POST', '/api/tasks', owner, {
@@ -137,7 +137,7 @@ describe('맡길 때 모델 고르기 (상한 = 맡기는 일의 모델)', () =>
         agentId: lead.id,
         kind: 'general',
         title: '나눠서 하기',
-        instruction: '일꾼에게 나눠 맡겨 주세요',
+        instruction: '에이전트에게 나눠 맡겨 주세요',
         payload: { runtime: { model: 'sonnet' } },
       }),
       201,
@@ -167,7 +167,7 @@ describe('맡길 때 모델 고르기 (상한 = 맡기는 일의 모델)', () =>
     assert.equal(modelOf(small), 'haiku', '설정이 상한보다 낮으면 그대로');
     assert.equal(modelOf(big), 'sonnet', '설정(opus)이 상한보다 높으면 상한으로');
 
-    // 일꾼도 맡긴다 (2026-11-28): 낮춘 모델(sonnet)을 받은 일꾼이 다시 맡기면 그 모델이 상한이다
+    // 에이전트도 맡긴다 (2026-11-28): 낮춘 모델(sonnet)을 받은 에이전트가 다시 맡기면 그 모델이 상한이다
     const bigToken = String((children.get(String(big.id)) as Json).run_token);
     const part = { instruction: '떼어 낸 작은 부분을 해 주세요' };
     const higher = await tool(bigToken, 'delegate_task', {

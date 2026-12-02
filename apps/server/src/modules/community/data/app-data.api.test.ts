@@ -485,7 +485,7 @@ describe('공개하는 표 (publish, 2026-12-01)', () => {
       '고치면 다시 임시',
     );
 
-    // 일꾼: app_rows로 임시 줄을 고르고, 결과 카드에서 승인한 공개(app.row.publish)로 보인다
+    // 에이전트: app_rows로 임시 줄을 고르고, 결과 카드에서 승인한 공개(app.row.publish)로 보인다
     const writer = await api.writeDevice(owner, `pub-writer-${mark}`);
     const res = await api.mcp(writer, 'tools/call', {
       name: 'app_rows',

@@ -61,7 +61,7 @@ function CardTop({
   );
 }
 
-// 에이전트 화면의 대표 카드 (맨 앞): 대화를 받아 일꾼에게 맡긴다. 고치기는 설정 › AI에서
+// 에이전트 화면의 대표 카드 (맨 앞): 대화를 받아 에이전트에게 맡긴다. 고치기는 설정 › AI에서
 export function LeadCard({
   lead,
   work,
@@ -71,13 +71,13 @@ export function LeadCard({
   lead: Agent;
   work: string | null;
   hold: string | null;
-  /** 모든 일꾼이 이번 달에 쓴 토큰 (몫을 보이는 데) */
+  /** 모든 에이전트가 이번 달에 쓴 토큰 (몫을 보이는 데) */
   total: number;
 }) {
   return (
     <article className="agent" aria-label={`대표 ${lead.name}`}>
       <CardTop agent={lead} name={`${lead.name} · 대표`} extra={null} work={work} hold={hold} />
-      <p className="agent-role clamp">대화를 받아 일꾼에게 맡기고 결과를 모아 답해요</p>
+      <p className="agent-role clamp">대화를 받아 에이전트에게 맡기고 결과를 모아 답해요</p>
       <AgentUsage agent={lead} total={total} />
       <div className="agent-acts">
         <Link className="text-button" href={SETTINGS_HREF}>
@@ -88,8 +88,8 @@ export function LeadCard({
   );
 }
 
-// 에이전트 화면의 일꾼 카드 한 장: 이름 · 도구와 모델 · 지금 상태, 역할, 승인 동작 · 커넥터 칩, 사용량, 동작.
-// 권한은 모든 일꾼이 같아(전부) 보이지 않는다 (2026-11-21)
+// 에이전트 화면의 에이전트 카드 한 장: 이름 · 도구와 모델 · 지금 상태, 역할, 승인 동작 · 커넥터 칩, 사용량, 동작.
+// 권한은 모든 에이전트가 같아(전부) 보이지 않는다 (2026-11-21)
 export function AgentCard({
   agent,
   work,
@@ -105,7 +105,7 @@ export function AgentCard({
   agent: Agent;
   work: string | null;
   hold: string | null;
-  /** 모든 일꾼이 이번 달에 쓴 토큰 (몫을 보이는 데) */
+  /** 모든 에이전트가 이번 달에 쓴 토큰 (몫을 보이는 데) */
   total: number;
   /** 최근 성적표 (사용량 API, 2026-11-20) */
   score?: UsageAgent['scorecard'];
@@ -162,7 +162,7 @@ export function AgentCard({
           </Link>
         )}
         <span className="grow" />
-        {/* 역할 일꾼은 지우지 않는다 (2026-11-28): 서버가 늘 갖춘다 */}
+        {/* 역할 에이전트는 지우지 않는다 (2026-11-28): 서버가 늘 갖춘다 */}
         {!agent.preset && (
           <button type="button" className="text-button" disabled={busy} onClick={onRemove}>
             삭제

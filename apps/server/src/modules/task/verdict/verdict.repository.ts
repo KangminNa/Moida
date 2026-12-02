@@ -41,7 +41,7 @@ export class VerdictRepository extends TableRepository<VerdictRow, Verdict> {
     return row?.score ?? null;
   }
 
-  /** 검토한 회차 작업과 그 바로 아래 하위 작업의 에이전트들 (대표가 맡긴 일꾼들). 회차가 없으면 null */
+  /** 검토한 회차 작업과 그 바로 아래 하위 작업의 에이전트들 (대표가 맡긴 에이전트들). 회차가 없으면 null */
   async turnOf(spaceId: string, chatId: string, turn: number): Promise<VerdictTurnRow | null> {
     const [row] = await this.sql<VerdictTurnRow[]>`
       SELECT t.id, t.agent_id, t.payload,

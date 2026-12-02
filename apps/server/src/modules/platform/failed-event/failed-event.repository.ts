@@ -39,7 +39,7 @@ export class FailedEventRepository extends BaseRepository<FailedEvent> {
     return this.exists(outbox, { space_id: spaceId, failed_at: Rule.set });
   }
 
-  /** 다시 시도하게 돌린 칸을 적고 일꾼을 깨운다 (커밋될 때 전달) */
+  /** 다시 시도하게 돌린 칸을 적고 에이전트를 깨운다 (커밋될 때 전달) */
   async save(event: FailedEvent): Promise<void> {
     const changes = event.unsaved;
     if (!changes) return;

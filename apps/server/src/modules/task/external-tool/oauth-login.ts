@@ -39,7 +39,7 @@ export interface LoginStore<L> {
 // 커넥터 하나의 OAuth 로그인 (C1, 표 한 줄의 로그인 칸: oauth · oauth_pending · token* · oauth_error · oauth_client_*).
 // 커넥터 엔티티와 같은 줄이지만 관리자의 고치기와 겨루지 않게 버전 없이 따로 적는다 (LoginStore.saveLogin).
 //   시작: 찾은 로그인 서버와 state · 검증값을 싼 값(10분) → 돌아옴: state를 맞춰 보고 한 번 꺼냄 → 연결: 토큰을 잠금
-//   → 갱신(일꾼): 새 토큰 · 잠깐 실패면 다시 · 거절이나 끝남이면 토큰을 지워 "로그인 필요"
+//   → 갱신(에이전트): 새 토큰 · 잠깐 실패면 다시 · 거절이나 끝남이면 토큰을 지워 "로그인 필요"
 // 갱신하는 사이 다른 쪽(다시 로그인 · 주소 바꿈 · 다른 갱신)이 토큰을 바꿨으면 늦게 온 결과는 버린다 (잠근 토큰의 nonce로 본다).
 // 하위 클래스: MCP 커넥터(ConnectorLogin, 자원 = MCP 주소) · API 커넥터(ApiLogin, 자원 없음)
 export abstract class OAuthLogin<
@@ -165,7 +165,7 @@ export abstract class OAuthLogin<
     this.set('oauth_error', OAuthGrant.errorOf(error));
   }
 
-  /** 잠근 갱신 토큰 (일꾼의 갱신에만). 없으면 null */
+  /** 잠근 갱신 토큰 (에이전트의 갱신에만). 없으면 null */
   refreshToken(box: SecretBox): string | null {
     const { token, token_nonce: nonce } = this.row;
     return token && nonce ? OAuthGrant.refreshOf(box.open(new SealedSecret(token, nonce))) : null;

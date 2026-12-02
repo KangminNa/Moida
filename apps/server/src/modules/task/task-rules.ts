@@ -7,7 +7,7 @@ import { RuleEdit } from './rule/rule-edit';
 import { LessonHandler } from './task/lesson.handler';
 import { LessonQuery } from './task/lesson.query';
 
-// 피드백에서 배우기 (2026-11-20)와 배운 규칙 (2026-11-28, ACE의 규칙 목록)을 일꾼 · 설정 바꾸기에 잇는다
+// 피드백에서 배우기 (2026-11-20)와 배운 규칙 (2026-11-28, ACE의 규칙 목록)을 에이전트 · 설정 바꾸기에 잇는다
 // (task.module이 길어지지 않게 TaskConnectors처럼 따로).
 //   관리자의 수정 요청 → 배우기 일이 될 만큼 쌓였는지(LessonHandler) · 그 일이 따른 규칙의 해로움(RuleHarmHandler),
 //   대표의 제안 propose_setting rule → 승인 뒤 규칙 만들기 · 내리기 · 합치기 (RuleEdit)

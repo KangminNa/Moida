@@ -9,8 +9,8 @@ interface Runtime {
 }
 
 // 대표가 엔진을 고른다 (2026-11-28, 사용자 "코덱스랑 제미나이랑 코파일럿까지 등록해서 쓸 수 있을라나, 그땐 대표가 에이전트들을 어떻게 관리할라나"):
-// 역할 일꾼은 그대로 하나씩이고, 맡기는 쪽이 하위 작업마다 엔진(engine)을 고를 수 있다. 고른 엔진은 하위 작업의 payload.runtime.tool에
-// 남고, 일을 빌릴 때 · 러너가 띄울 때 · 사용률을 적을 때 일꾼의 도구 대신 쓴다 (effective). 엔진을 바꾼 일은 일꾼의 모델 · 강도를
+// 역할 에이전트는 그대로 하나씩이고, 맡기는 쪽이 하위 작업마다 엔진(engine)을 고를 수 있다. 고른 엔진은 하위 작업의 payload.runtime.tool에
+// 남고, 일을 빌릴 때 · 러너가 띄울 때 · 사용률을 적을 때 에이전트의 도구 대신 쓴다 (effective). 엔진을 바꾼 일은 에이전트의 모델 · 강도를
 // 넘기지 않는다 (다른 엔진의 이름이라). 고를 수 있는 엔진은 최근에 닿은 러너가 돌릴 수 있다고 알린 것 (runners.engines)
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. DelegationPolicy · JobService · JobView · TaskService가 쓴다
 export class TaskEngine {
@@ -21,24 +21,24 @@ export class TaskEngine {
     return new Date(now.getTime() - TaskEngine.LIVE_MS);
   }
 
-  /** 일에 고른 엔진. 없으면 null (일꾼의 도구) */
+  /** 일에 고른 엔진. 없으면 null (에이전트의 도구) */
   static chosen(payload: unknown): string | null {
     const tool = (payload as { runtime?: Runtime } | null)?.runtime?.tool;
     return typeof tool === 'string' && tool !== '' ? tool : null;
   }
 
-  /** 이 일을 돌릴 엔진: 고른 엔진, 없으면 일꾼의 도구 */
+  /** 이 일을 돌릴 엔진: 고른 엔진, 없으면 에이전트의 도구 */
   static effective(payload: unknown, agentTool: string): string {
     return TaskEngine.chosen(payload) ?? agentTool;
   }
 
-  /** 일꾼의 도구와 다른 엔진으로 도는가 (일꾼의 모델 · 강도를 넘기지 않는다) */
+  /** 에이전트의 도구와 다른 엔진으로 도는가 (에이전트의 모델 · 강도를 넘기지 않는다) */
   static swapped(payload: unknown, agentTool: string): boolean {
     const chosen = TaskEngine.chosen(payload);
     return chosen !== null && chosen !== agentTool;
   }
 
-  /** 맡길 때 고른 엔진: 모르는 이름은 RuleViolation. 일꾼의 도구와 같거나 고르지 않았으면 null (그대로) */
+  /** 맡길 때 고른 엔진: 모르는 이름은 RuleViolation. 에이전트의 도구와 같거나 고르지 않았으면 null (그대로) */
   static forSubtask(chosen: string | null, workerTool: string): string | null {
     if (!chosen || chosen === workerTool) return null;
     if (Engines.find(chosen) === null)

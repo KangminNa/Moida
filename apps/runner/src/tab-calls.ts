@@ -6,7 +6,7 @@ export class TabCalls {
   constructor(private readonly mcp: McpClient) {}
 
   /** 읽어 달라는 브라우저 탭 주소들 (browser-tabs 패키지). 패키지가 꺼져 있으면 도구가 없어 ToolRefused */
-  /** 읽어 달라는 주소들. blank면 일꾼의 읽기라 로그인 없는 새 빈 컨텍스트에서 내부 주소를 막고 읽는다 */
+  /** 읽어 달라는 주소들. blank면 에이전트의 읽기라 로그인 없는 새 빈 컨텍스트에서 내부 주소를 막고 읽는다 */
   /** 읽을 주소들과, 이 러너가 꺼낼 다른 일이 있는지 (waiting, 옛 서버면 null: BrowserDoorbell) */
   async pendingTabs(stop: AbortSignal): Promise<{
     reads: readonly { id: string; url: string; blank: boolean; shot: boolean }[];

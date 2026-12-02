@@ -173,7 +173,7 @@ describe('Actor', () => {
     assert.equal(new SystemActor().canManage(), true);
   });
 
-  test('바깥으로 보내는 도구(agent_out)는 모든 에이전트가 (2026-11-21, 같은 일꾼), 기기는 아무도', () => {
+  test('바깥으로 보내는 도구(agent_out)는 모든 에이전트가 (2026-11-21, 같은 에이전트), 기기는 아무도', () => {
     const reader = new AgentActor('s', 'a', 't', new Set([Actor.READ_PUBLIC, Actor.BROWSE]));
     assert.equal(reader.can(Actor.AGENT_OUT), true);
     const keeper = new AgentActor('s', 'a', 't', new Set([Actor.READ_ALL, Actor.WRITE]));

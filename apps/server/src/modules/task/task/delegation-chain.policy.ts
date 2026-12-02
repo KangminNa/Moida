@@ -9,10 +9,10 @@ export interface ChainLink {
 
 type ChainRow = Pick<TaskRow, 'agent_id' | 'instruction' | 'payload' | 'depth'>;
 
-// 위임 사슬 (2026-11-28, 일꾼도 맡김): 하위 작업의 payload.chain에 위 작업들(맨 위부터 바로 위까지)의 담당 · 지시를 싣고
+// 위임 사슬 (2026-11-28, 에이전트도 맡김): 하위 작업의 payload.chain에 위 작업들(맨 위부터 바로 위까지)의 담당 · 지시를 싣고
 // 맡길 때마다 본다. 깊이 한도(DelegationPolicy.DEPTH_MAX)가 있어 길어야 세 칸이다. 막는 것 둘:
-// - 고리: 위에서 이미 그 일꾼이 같은 지시로 받은 일을 다시 그 일꾼에게 (A → B → A로 같은 일이 돌아감)
-// - 통째로 넘기기: 위임받은 일꾼이 받은 지시를 그대로 다른 일꾼에게 (나눌 부분만 맡긴다). 맨 위 일(대표 · 관리자가 맡긴 일)은 그대로 넘겨도 된다
+// - 고리: 위에서 이미 그 에이전트가 같은 지시로 받은 일을 다시 그 에이전트에게 (A → B → A로 같은 일이 돌아감)
+// - 통째로 넘기기: 위임받은 에이전트가 받은 지시를 그대로 다른 에이전트에게 (나눌 부분만 맡긴다). 맨 위 일(대표 · 관리자가 맡긴 일)은 그대로 넘겨도 된다
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. DelegationPolicy.subtask가 부른다
 export class DelegationChain {
   /** 견주는 지시의 길이 (앞부분이 같으면 같은 일로 본다) */
@@ -38,7 +38,7 @@ export class DelegationChain {
     if (!ask) return;
     if (DelegationChain.next(parent).some((l) => l.agent === workerId && l.ask === ask))
       throw new RuleViolation(
-        '그 일꾼이 위에서 같은 지시로 받은 일이에요. 같은 일을 되돌려 맡기지 않아요',
+        '그 에이전트가 위에서 같은 지시로 받은 일이에요. 같은 일을 되돌려 맡기지 않아요',
       );
     if (parent.depth > 0 && ask === DelegationChain.askOf(parent.instruction))
       throw new RuleViolation('받은 지시를 그대로 넘기지 않아요. 나눌 부분만 맡겨요');

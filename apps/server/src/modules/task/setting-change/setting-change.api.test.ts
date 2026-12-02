@@ -6,7 +6,7 @@ import { CommunitySite } from '../../../testing/community-site';
 import { Database, OutboxWorker } from '../../platform';
 
 // 설정 바꾸기 제안 (2026-11-15 C · D): get_settings → propose_setting(미리 해 보기 + 결재 task.setting.change) → 승인 → 적용.
-// 러너는 MCP로, 관리자는 REST로 들어오고 승인 뒤 적용은 outbox와 일꾼을 실제로 거친다. AI는 띄우지 않는다.
+// 러너는 MCP로, 관리자는 REST로 들어오고 승인 뒤 적용은 outbox와 에이전트를 실제로 거친다. AI는 띄우지 않는다.
 // 제안하는 쪽은 대표(O-2)이거나 승인 동작에 설정 바꾸기를 넣어 준 에이전트. 대표의 continue는 적용 뒤 같은 대화의 회차를 연다.
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
@@ -79,7 +79,7 @@ async function drain(): Promise<void> {
 /** 공간의 대표 (O-2). before에서 첫 대화를 열어 만들어 둔다 */
 const lead = async (): Promise<Json> => ok(await api.get('/api/agents/lead', owner)).lead;
 
-/** 대표와 일꾼 하나 (팀은 2026-11-21에 없앴다). 대표의 일을 러너가 빌린 토큰 */
+/** 대표와 에이전트 하나 (팀은 2026-11-21에 없앴다). 대표의 일을 러너가 빌린 토큰 */
 async function partner() {
   const boss = await lead();
   const member = await agent({ model: 'sonnet' });
@@ -715,13 +715,13 @@ describe('설정 바꾸기: 플러그인 설정 (D)', () => {
 });
 
 describe('설정 바꾸기: 막는 것', () => {
-  test('일꾼은 승인 동작에 넣어 주지 않으면 읽지도 제안하지도 못한다 (기본으로는 대표만, O-2)', async () => {
+  test('에이전트는 승인 동작에 넣어 주지 않으면 읽지도 제안하지도 못한다 (기본으로는 대표만, O-2)', async () => {
     const plain = await agent();
     const res = await tool(String((await take(plain.id)).run_token), 'get_settings', {
       kind: 'team',
     });
     assert.deepEqual([res.ok, res.body.code], [false, 'forbidden']);
-    // 모든 일꾼이 브라우저를 써도(2026-11-21) 넣어 준 일꾼은 읽는다
+    // 모든 에이전트가 브라우저를 써도(2026-11-21) 넣어 준 에이전트는 읽는다
     const allowed = await agent({ approvalActions: ['task.setting.change'] });
     const job = await take(allowed.id);
     assert.equal((await tool(String(job.run_token), 'get_settings', { kind: 'team' })).ok, true);
@@ -899,7 +899,7 @@ describe('설정 바꾸기: 앱 데이터 (앱 플랫폼, 스토어 12.4)', () =
 });
 
 describe('설정 바꾸기: 약관 (스토어 3-4)', () => {
-  test('일꾼이 약관의 새 버전을 제안하면 승인 뒤에 공개되고 기록은 approved, 그사이 관리자가 고쳤으면 실패한다', async () => {
+  test('에이전트가 약관의 새 버전을 제안하면 승인 뒤에 공개되고 기록은 approved, 그사이 관리자가 고쳤으면 실패한다', async () => {
     const mark = randomUUID().slice(0, 6);
     const site = await CommunitySite.open(api, owner, `terms-${mark}`);
     let { token } = await partner();

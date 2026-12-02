@@ -8,7 +8,7 @@ import { AgentRoles } from '../agent/agent-roles';
 export class SkillFiles {
   static readonly ENTRY = 'SKILL.md';
   /**
-   * 파일 수 (2026-11-29 10 → 30: 저장소의 moida-make가 14개라 콘솔 판 · 일꾼 제안 받아들이기가 막혔다).
+   * 파일 수 (2026-11-29 10 → 30: 저장소의 moida-make가 14개라 콘솔 판 · 에이전트 제안 받아들이기가 막혔다).
    * 저장소 스킬이 이 값 · 아래 크기를 넘지 않는지 scripts/check-skills.mjs가 본다 (같은 값)
    */
   static readonly FILES_MAX = 30;

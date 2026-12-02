@@ -12,7 +12,7 @@
 //   8. AGENTS.md의 명령 표에 적은 `pnpm <스크립트>`가 package.json에 있다
 //   9. 러너 스킬과 지시문 틀은 콘솔에서 고칠 수 있는 모양이다: 파일 수 · 파일 하나 · 합친 크기 · 경로(SKILL.md · references/*.md).
 //      한도는 서버 SkillFiles(apps/server/src/modules/task/skill/skill-files.ts)의 값을 그대로 읽는다 (2026-11-29: 손으로 옮겨 적은
-//      값이 어긋나 moida-make(14개)가 파일 수 한도(10)를 넘은 채 남았다. 저장소 판이 한도를 넘으면 콘솔 판 · 일꾼 제안을 받아들이지 못한다)
+//      값이 어긋나 moida-make(14개)가 파일 수 한도(10)를 넘은 채 남았다. 저장소 판이 한도를 넘으면 콘솔 판 · 에이전트 제안을 받아들이지 못한다)
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -31,11 +31,13 @@ const ROLES = new Set(
 const TEMPLATE_SKILLS = new Set(['moida-runner']);
 // 옛 말과 그 자리의 말. 블로그 글은 공개 · 비공개뿐이다 (2026-12-01): 블로그 글을 "초안"으로 부르지 않는다
 const OLD_WORDS = new Map([
-  ['팀원', '일꾼 · 대표'],
-  ['팀장', '일꾼 · 대표'],
+  ['팀원', '에이전트 · 대표'],
+  ['팀장', '에이전트 · 대표'],
   ['새 초안', '새 글'],
   ['블로그 초안', '비공개 글'],
   ['고칠 초안', '고칠 글'],
+  // 대표는 Moda 에이전트, 그 아래는 <역할> 에이전트 (2026-12-02, docs/운영.md D15)
+  ['일꾼', '에이전트'],
 ]);
 const SECRET = [/sk-ant-[A-Za-z0-9_-]{8}/, /ghp_[A-Za-z0-9]{20}/, /AKIA[0-9A-Z]{16}/];
 const PERSONAL_PATH = [/\/home\/(?!user\b)[a-z][\w-]*\//, /\/Users\/[\w-]+\//];

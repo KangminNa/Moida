@@ -9,8 +9,8 @@ import type { SkillFiles } from './skill-files';
 // 저장소 판(서버 이미지의 skills/) 위에 주인이 고친 판을 얹는다. 판은 추가만 하고(트리거), 지금 쓰는 판(active_revision)만 바뀐다.
 // 비어 있으면 저장소 판을 쓴다. 되돌리기도 지금 쓰는 판을 옮기는 것이다 (판 자체는 그대로).
 // 스킬은 AI에게 주는 지시일 뿐이라 권한 · 결재 · 격리를 넓히지 못한다. 고치는 것은 주인만 (SkillService).
-// 일꾼이 만든 스킬(2026-11-28, 받아들인 제안)은 저장소 판이 없다: 콘솔 판만 있고 바탕(based_on)이 비어 있다.
-// 내린 스킬(retired_at)은 일꾼의 스킬 목록 · use_skill에서 빠진다. 판 · 기록은 그대로라 되살리면 다시 쓴다
+// 에이전트가 만든 스킬(2026-11-28, 받아들인 제안)은 저장소 판이 없다: 콘솔 판만 있고 바탕(based_on)이 비어 있다.
+// 내린 스킬(retired_at)은 에이전트의 스킬 목록 · use_skill에서 빠진다. 판 · 기록은 그대로라 되살리면 다시 쓴다
 export class Skill extends TableEntity<SkillRow, SkillNew> {
   static readonly NOTE_MAX = 500;
   /** 이번에 쌓을 판 (saveParts가 넣는다) */
@@ -47,7 +47,7 @@ export class Skill extends TableEntity<SkillRow, SkillNew> {
   }
 
   /**
-   * 주인이 고친 새 판을 쌓고 바로 그 판을 쓴다. based_on은 그때 저장소 판(repo)의 해시 (일꾼이 만든 스킬은 저장소 판이 없어 null).
+   * 주인이 고친 새 판을 쌓고 바로 그 판을 쓴다. based_on은 그때 저장소 판(repo)의 해시 (에이전트가 만든 스킬은 저장소 판이 없어 null).
    * 지시문 틀(moida-runner)은 저장소 판과 틀 이름 · 자리가 맞아야 한다: 러너와 서버가 이름으로 찾고 아는 자리만 채운다
    */
   addRevision(files: SkillFiles, repo: SkillFiles | null, note: string, now: Date): void {

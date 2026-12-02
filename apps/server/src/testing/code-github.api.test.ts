@@ -377,7 +377,7 @@ describe('코드 작업 5단계: 나눠 맡기기와 겹침', () => {
     );
   });
 
-  test('대표는 code 일을 경로로 나눠 일꾼에게 맡긴다: 하위 작업은 저장소를 물려받고, 겹치거나 밖이거나 경로가 없으면 거절', async () => {
+  test('대표는 code 일을 경로로 나눠 에이전트에게 맡긴다: 하위 작업은 저장소를 물려받고, 겹치거나 밖이거나 경로가 없으면 거절', async () => {
     const repo = await newRepo();
     const job = await leasedJob(repo, ['src', 'docs'], lead);
     const run = String(job.run_token);

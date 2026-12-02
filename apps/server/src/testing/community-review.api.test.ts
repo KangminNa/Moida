@@ -5,7 +5,7 @@ import { Database, OutboxWorker } from '../modules/platform';
 import { ApiClient, type ApiResult, type TestUser } from './api-client';
 import { CommunitySite } from './community-site';
 
-// 커뮤니티 신고 검토 (2026-11-24, 스토어 3-3): 신고 → 검토 일(community_review, 대상마다 하나) → 일꾼이 빌린 작업 토큰은
+// 커뮤니티 신고 검토 (2026-11-24, 스토어 3-3): 신고 → 검토 일(community_review, 대상마다 하나) → 에이전트가 빌린 작업 토큰은
 // community_case · propose_setting만 본다 (비공개 · 바깥 도구 없음) → moderation 제안 → 관리자 승인 → 관리자 결정과 같은 줄
 // (기록은 approved). 다른 설정 · 낡은 버전은 막는다
 
@@ -119,7 +119,7 @@ before(async () => {
   ok(
     await api.request('POST', '/api/agents', owner, {
       requestId: randomUUID(),
-      name: `검토 일꾼 ${mark}`,
+      name: `검토 에이전트 ${mark}`,
       tool: 'claude',
     }),
     201,

@@ -15,7 +15,7 @@ import { DoneView, NotifyQueuedView, NotifySwitchView } from './views';
 //   moida.module('email').notify({ member_id, subject, body }) (앱 함수만, Operation.FUNCTION — REST · MCP로는 없는 경로)
 //   보내지는 때: 관리자가 앱 관리 › 모듈에서 이 앱의 "회원 알림 메일"을 켰고(notify_apps, 앱 코드 · moida.json으로는 못 켠다),
 //     그 회원이 내 정보 · 참여 화면에서 이 앱의 알림 메일 받기를 켰을 때(코어가 community.member.notify로 알려 notify_members).
-//   한도: 회원마다 하루(UTC) 5개. 10분 안의 알림은 한 통으로 묶어 일꾼(deliver)이 보내고, 하루 · 한 달 상한(MailGate의 몫)을 지난다.
+//   한도: 회원마다 하루(UTC) 5개. 10분 안의 알림은 한 통으로 묶어 에이전트(deliver)이 보내고, 하루 · 한 달 상한(MailGate의 몫)을 지난다.
 //   주소는 보낼 때만 코어에 묻는다(lookup member-address, 서버 자신만). 앱 · AI는 회원 id만 안다.
 //   메일마다 해지 링크 · 원클릭 해지 머리글. 끊으면 plugin.email.notify_off { appId, memberId }로 코어가 받기를 끈다.
 //   광고 · 홍보는 이 길이 아니라 승인을 거치는 가입자 소식 메일(news.ts)로 보낸다

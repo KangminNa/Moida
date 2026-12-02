@@ -1,12 +1,12 @@
 // 콘솔 메뉴. 메뉴 하나 = app/admin/<주소>/ 폴더 하나 + 여기 한 줄. 기능이 생길 때 더한다.
-// 왼쪽에 떠 있는 독(DOCK)이 보는 화면 다섯(대화 · 일꾼 · 스토어 · 승인 · 보관함, 오피스는 2026-11-28에 지웠다)이고, 대화가 처음 화면이다 (2026-11-16 떠 있는 화면, 스토어 1-5).
+// 왼쪽에 떠 있는 독(DOCK)이 보는 화면 다섯(대화 · 에이전트 · 스토어 · 승인 · 보관함, 오피스는 2026-11-28에 지웠다)이고, 대화가 처음 화면이다 (2026-11-16 떠 있는 화면, 스토어 1-5).
 // 설정에는 바꾸는 것만 둔다: 설정 묶음과 접어 둔 "고급" (MENU, 2026-11-15 화면 정리: 설정은 대화에서 하고 화면은 덜어 둔다).
 // 아이콘 이름은 _ui/Icon.tsx의 선 아이콘이다 (2026-11-16 테마 B).
 
 export const CHAT_HREF = '/admin';
 export const CHATS_HREF = '/admin/chats';
 export const APPROVALS_HREF = '/admin/approvals';
-/** 일꾼: 대표와 일꾼 (2026-11-21 팀 없는 에이전트, 메뉴 이름은 사용자 결정 "일꾼"). 이 제품의 핵심 설정 */
+/** 에이전트: 대표와 에이전트 (2026-11-21 팀 없는 에이전트, 메뉴 이름은 사용자 결정 "에이전트"). 이 제품의 핵심 설정 */
 const AGENTS_HREF = '/admin/agents';
 /** 스토어 (스토어 1-5): 내 앱 · 앱 종류 고르기 · 앱 관리(/admin/store/<앱 id>) */
 export const STORE_HREF = '/admin/store';
@@ -39,12 +39,12 @@ export const DOCK = [
   {
     key: 'agents',
     href: AGENTS_HREF,
-    name: '일꾼',
+    name: '에이전트',
     icon: 'worker',
     side: false,
     tabs: true,
     pages: [
-      { href: AGENTS_HREF, name: '일꾼' },
+      { href: AGENTS_HREF, name: '에이전트' },
       { href: '/admin/rules', name: '배운 규칙' },
       { href: '/admin/tasks', name: '작업 기록' },
     ],

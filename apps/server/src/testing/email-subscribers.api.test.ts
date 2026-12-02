@@ -7,7 +7,7 @@ import { Database, OutboxWorker, PluginRegistry } from '../modules/platform';
 import { ApiClient, type ApiResult, TestUser } from './api-client';
 import { CommunitySite } from './community-site';
 
-// 앱 관리 › 구독자 탭 (2026-12-01, 원칙 7 · 8 그대로): 보는 사람별 (방문자 403 · 관리자 · 일꾼은 수만),
+// 앱 관리 › 구독자 탭 (2026-12-01, 원칙 7 · 8 그대로): 보는 사람별 (방문자 403 · 관리자 · 에이전트는 수만),
 //   받는 것 끄기는 바로 · 켜기는 그 사람이 확인해야, 삭제(구독자는 줄 · 주소, 회원은 메일 받기만 끔),
 //   직접 보내기는 고른 사람에게만 · 해지한 사람은 빠진다, 새 글 소식 · 앱 소식은 사람마다의 받는 것을 따른다.
 // 메일 서버는 TLS 없는 테스트용이라 보내기는 실패한다: 대기열과 보내려 한 수만 본다
@@ -153,7 +153,7 @@ describe('앱 구독자 탭 (email, 2026-12-01)', () => {
     assert.equal((await api.get(`${base()}/people?state=nope`, owner)).status, 400);
   });
 
-  test('일꾼은 수만 본다 (mail_audience는 주소 없이 수), 구독자 탭은 관리자 REST만', async () => {
+  test('에이전트는 수만 본다 (mail_audience는 주소 없이 수), 구독자 탭은 관리자 REST만', async () => {
     const [n] = await db()<{ subscribers: number; members: number }[]>`
       SELECT count(*) FILTER (WHERE member_id IS NULL)::int AS subscribers,
              count(*) FILTER (WHERE member_id IS NOT NULL)::int AS members
@@ -174,7 +174,7 @@ describe('앱 구독자 탭 (email, 2026-12-01)', () => {
     await deliver();
     const [sent] = await db()<{ ask_sent_at: Date | null }[]>`
       SELECT ask_sent_at FROM email.subscribers WHERE id = ${a.id}`;
-    assert.ok(sent?.ask_sent_at, '일꾼이 확인 메일을 보냈다');
+    assert.ok(sent?.ask_sent_at, '에이전트가 확인 메일을 보냈다');
     // 그 사람이 메일의 링크(받는 것 바꾸기)에서 고른다
     const token = await tokenOf(visitorA);
     const prefs = ok(await api.get(`/api/p/email/prefs/${token}`, TestUser.visitor));

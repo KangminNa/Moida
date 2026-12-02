@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 import { Agent } from '../agent/agent';
 import { TeamRoster } from './team-roster';
 
-// 일꾼 정보 (D1): 대표는 모든 일꾼의 일 수 · 커넥터 · 성적표를 본다 (팀은 2026-11-21에 없앴다). DB 없이 돈다.
+// 에이전트 정보 (D1): 대표는 모든 에이전트의 일 수 · 커넥터 · 성적표를 본다 (팀은 2026-11-21에 없앴다). DB 없이 돈다.
 
 const NOW = new Date('2026-11-17T00:00:00Z');
 
@@ -15,11 +15,11 @@ function org() {
   return { boss, writer, finder, all: [boss, writer, finder] };
 }
 
-/** 성적표가 없는 일꾼 (2026-11-20) */
+/** 성적표가 없는 에이전트 (2026-11-20) */
 const ZERO = { scorecard: null, engines: [] };
 
-describe('일꾼 정보 (TeamRoster)', () => {
-  test('대표는 일꾼마다 일 수 · 도구 · 커넥터 · 성적표를 본다. 맡길 수 있는 일은 모두 같다', () => {
+describe('에이전트 정보 (TeamRoster)', () => {
+  test('대표는 에이전트마다 일 수 · 도구 · 커넥터 · 성적표를 본다. 맡길 수 있는 일은 모두 같다', () => {
     const { boss, writer, finder, all } = org();
     const roster = new TeamRoster(all, [
       {
@@ -58,16 +58,16 @@ describe('일꾼 정보 (TeamRoster)', () => {
       tokens_per_done: 1200,
     });
     assert.deepEqual(head?.connectors, ['notion']);
-    assert.deepEqual(head?.kinds, second?.kinds, '모두 같은 일꾼');
+    assert.deepEqual(head?.kinds, second?.kinds, '모두 같은 에이전트');
     for (const kind of ['general', 'browse', 'draft_post'])
       assert.ok(head?.kinds.includes(kind), kind);
-    // 숫자가 없는 일꾼은 0
+    // 숫자가 없는 에이전트는 0
     assert.equal(second?.agent_id, finder.id);
     assert.deepEqual(second?.recent, { done: 0, failed: 0, revised: 0 });
     assert.equal(second?.scorecard, null);
   });
 
-  test('일꾼도 맡긴다 (2026-11-28): 일꾼의 목록에는 자기 자신 · 대표가 없다', () => {
+  test('에이전트도 맡긴다 (2026-11-28): 에이전트의 목록에는 자기 자신 · 대표가 없다', () => {
     const { writer, finder, all } = org();
     const ids = new TeamRoster(all, []).members(writer).map((m) => m.toJSON().agent_id);
     assert.deepEqual(ids, [finder.id]);

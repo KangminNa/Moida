@@ -6,7 +6,7 @@ import { PromptPack } from './prompt-pack';
 import { Redactor, RunLog } from './redactor';
 import { TeamMember } from './team-member';
 
-// 일꾼 한 줄의 엔진별 성적 (2026-11-28 대표가 엔진을 고른다): 서버가 엔진마다 나눠 센 최근 30일과 지금 돌릴 수 있는지
+// 에이전트 한 줄의 엔진별 성적 (2026-11-28 대표가 엔진을 고른다): 서버가 엔진마다 나눠 센 최근 30일과 지금 돌릴 수 있는지
 const SKILLS = resolve(__dirname, '../../../skills');
 
 describe('TeamMember 엔진별 성적', () => {

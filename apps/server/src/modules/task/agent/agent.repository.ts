@@ -31,7 +31,7 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
    * 팀원 정보 (D1, 2026-11-17): 공간의 에이전트(usage)에 에이전트마다 쥔 일(대기 · 실행 · 기다림), 최근 기간의 끝냄 · 실패 ·
    * 결재에서 고쳐 달라 · 반려된 수, 허락받았고 켜진 커넥터를 붙인다. 일을 빌려 줄 때 한 번 읽는다
    */
-  /** live: 지금 고를 수 있는 엔진 (runners.engines, 2026-11-28). 일꾼마다 엔진 줄에 합친다 (TeamRoster.withLive) */
+  /** live: 지금 고를 수 있는 엔진 (runners.engines, 2026-11-28). 에이전트마다 엔진 줄에 합친다 (TeamRoster.withLive) */
   async roster(
     spaceId: string,
     usage: readonly AgentUsage[],
@@ -61,7 +61,7 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
         ARRAY(SELECT e.name FROM task.external_tools e
               WHERE e.space_id = a.space_id AND e.status = 'active' AND e.catalog_pending IS NULL AND e.name = ANY(a.external_tools)
               ORDER BY e.name) AS connectors,
-        -- 엔진마다 최근 30일 (2026-11-28, 대표가 엔진을 고른다): 고른 엔진(payload.runtime.tool) · 없으면 일꾼의 도구
+        -- 엔진마다 최근 30일 (2026-11-28, 대표가 엔진을 고른다): 고른 엔진(payload.runtime.tool) · 없으면 에이전트의 도구
         coalesce((SELECT json_agg(json_build_object('engine', x.engine, 'done', x.done, 'failed', x.failed,
             'revised', x.revised, 'tokens_per_done', x.tokens, 'minutes_per_done', x.minutes) ORDER BY x.engine)
           FROM (SELECT coalesce(t.payload->'runtime'->>'tool', a.tool) AS engine,
@@ -163,13 +163,13 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
     return this.findLead(spaceId);
   }
 
-  /** 공간의 살아 있는 역할 일꾼 (2026-11-28, AgentRoster가 갖춘다) */
+  /** 공간의 살아 있는 역할 에이전트 (2026-11-28, AgentRoster가 갖춘다) */
   async presets(spaceId: string): Promise<readonly Agent[]> {
     const live = await this.find({ space_id: spaceId, deleted_at: null }, { order: ['id'] });
     return live.filter((a) => a.preset !== null);
   }
 
-  /** 대표가 있는 공간들 (서버를 켤 때 공간마다 역할 일꾼을 갖춘다) */
+  /** 대표가 있는 공간들 (서버를 켤 때 공간마다 역할 에이전트를 갖춘다) */
   async leadSpaces(): Promise<readonly string[]> {
     const rows = await this.sql<{ space_id: string }[]>`
       SELECT space_id FROM task.agents WHERE lead AND deleted_at IS NULL`;
@@ -249,7 +249,7 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
     return row?.used ?? 0;
   }
 
-  /** 에이전트마다 지금 쥔 일(대기 · 실행)의 수 (D3, 담당을 비운 위임에서 덜 바쁜 일꾼을 고른다) */
+  /** 에이전트마다 지금 쥔 일(대기 · 실행)의 수 (D3, 담당을 비운 위임에서 덜 바쁜 에이전트를 고른다) */
   async loads(spaceId: string): Promise<ReadonlyMap<string, number>> {
     const rows = await this.sql<{ agent_id: string; n: number }[]>`
       SELECT agent_id, count(*)::int AS n FROM task.tasks

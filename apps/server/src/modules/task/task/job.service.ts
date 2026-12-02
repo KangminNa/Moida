@@ -42,7 +42,7 @@ import { TaskRepository } from './task.repository';
 import { TaskEngine } from './task-engine.policy';
 import type { TeamRoster } from './team-roster';
 
-// 러너 쪽 작업 쓰기: 빌리기 · 진행 · 끝내기 · 돌려주기(러너), 끝난 임대 되돌리기(일꾼).
+// 러너 쪽 작업 쓰기: 빌리기 · 진행 · 끝내기 · 돌려주기(러너), 끝난 임대 되돌리기(에이전트).
 // 만들기 · 취소 · 위임은 JobService. 한도 초과처럼 작업과 함께 바뀌는 에이전트 · 결재는 같은 트랜잭션에서 쓴다 (객체설계 9장).
 // 잠그는 순서는 어디서나 작업 → 결재 → 에이전트.
 @Injectable()
@@ -165,7 +165,7 @@ export class JobService extends BaseService {
     });
   }
 
-  /** 임대가 끝난 작업을 되돌린다 (일꾼이 주기적으로). 되돌린 수를 돌려준다 */
+  /** 임대가 끝난 작업을 되돌린다 (에이전트가 주기적으로). 되돌린 수를 돌려준다 */
   async reclaim(actor: Actor): Promise<number> {
     actor.assertCan(Actor.RUN);
     return this.transaction((tx) => this.expire(tx, new Date()));
@@ -193,7 +193,7 @@ export class JobService extends BaseService {
       const able = usage
         .filter((u) => u.ready && u.agent.runsOn(runner.id, sandbox))
         .map((u) => u.agent);
-      // 담당 없는 일은 도구가 맞는 일꾼만 집는다. 담당이 있는 일은 그 일의 엔진(고른 엔진 · 일꾼의 도구)으로 거른다 (lockNext)
+      // 담당 없는 일은 도구가 맞는 에이전트만 집는다. 담당이 있는 일은 그 일의 엔진(고른 엔진 · 에이전트의 도구)으로 거른다 (lockNext)
       const ready = able.filter((a) => workTools === null || workTools.includes(a.tool));
       const live = await new RunnerRepository(tx).liveEngines(spaceId, TaskEngine.liveSince(now));
       const roster = await agents.roster(spaceId, usage, now, live);
@@ -270,9 +270,9 @@ export class JobService extends BaseService {
     const view = task.jobView(agent, this.box, roster, children, skill?.jobView() ?? null);
     view.withOutputs(made).withProgress(await this.progress.progressOf(actor, open));
     view.withChat(await this.chats.forJob(actor, task.id));
-    // 배운 규칙 (2026-11-28): 일꾼의 일에만, 모든 일꾼 · 그 역할 · 그 일의 앱에 맞는 것
+    // 배운 규칙 (2026-11-28): 에이전트의 일에만, 모든 에이전트 · 그 역할 · 그 일의 앱에 맞는 것
     if (agent) view.withRules(await this.rules.forJob(actor, task.spaceId, task.id, agent.preset));
-    // 역할마다 스킬을 키운다 (2026-11-28): 일꾼이 더 고를 스킬 (자기 역할 것을 점수순으로 먼저, 대표는 맡기기만 해서 뺀다)
+    // 역할마다 스킬을 키운다 (2026-11-28): 에이전트가 더 고를 스킬 (자기 역할 것을 점수순으로 먼저, 대표는 맡기기만 해서 뺀다)
     if (agent && !agent.lead)
       view.withSkillChoices(
         await this.skillUses.forJob(actor, task.spaceId, agent.preset, task.skill),

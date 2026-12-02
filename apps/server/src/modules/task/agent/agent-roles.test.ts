@@ -4,20 +4,26 @@ import { RuleViolation } from '../../platform';
 import { TaskKinds } from '../task/task-kinds';
 import { AgentRoles } from './agent-roles';
 
-// 역할 일꾼 정의 파일 (agent-roles.json, 2026-11-28): 종류는 맡길 수 있는 것만, 역할 설명은 ECC형 형식(첫 줄 "언제 맡기나"),
+// 역할 에이전트 정의 파일 (agent-roles.json, 2026-11-28): 종류는 맡길 수 있는 것만, 역할 설명은 ECC형 형식(첫 줄 "언제 맡기나"),
 // 맡길 수 있는 종류마다 받을 역할이 있다
 
-describe('역할 일꾼 정의', () => {
-  test('일곱 역할, 종류는 대표가 맡길 수 있는 것이고 defaults는 kinds 안에 있다', () => {
+describe('역할 에이전트 정의', () => {
+  test('열두 에이전트 (Moda 2, D15), 종류는 대표가 맡길 수 있는 것이고 defaults는 kinds 안에 있다', () => {
     assert.deepEqual(AgentRoles.KEYS, [
       'planner',
       'researcher',
       'writer',
-      'maker',
+      'designer',
+      'architect',
       'developer',
-      'reviewer',
+      'tester',
       'browser',
+      'reviewer',
+      'code-reviewer',
+      'retro',
+      'memory',
     ]);
+    for (const role of AgentRoles.ALL) assert.match(role.name, / 에이전트$/, role.key);
     for (const role of AgentRoles.ALL) {
       assert.ok(role.kinds.length > 0, role.key);
       for (const kind of role.kinds)
@@ -57,6 +63,6 @@ describe('역할 일꾼 정의', () => {
     assert.throws(() => AgentRoles.assertEdit('writer', { name: '다른 이름' }), RuleViolation);
     assert.throws(() => AgentRoles.assertEdit('writer', { role: '다른 역할' }), RuleViolation);
     AgentRoles.assertTakes(writer, 'draft_post');
-    assert.throws(() => AgentRoles.assertTakes(writer, 'code'), /개발자/);
+    assert.throws(() => AgentRoles.assertTakes(writer, 'code'), /개발 에이전트/);
   });
 });

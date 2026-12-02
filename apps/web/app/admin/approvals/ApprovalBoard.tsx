@@ -83,7 +83,7 @@ export function ApprovalBoard() {
     APPROVAL_TOPICS,
   );
   const agents = useAgents();
-  // 일꾼 목록에 대표는 없다: 에이전트가 없으면 서버가 올린 것, 목록에 없으면 대표의 것
+  // 에이전트 목록에 대표는 없다: 에이전트가 없으면 서버가 올린 것, 목록에 없으면 대표의 것
   const nameOf = (agentId: string | null) =>
     agentId === null ? '서버' : (agents.data?.agents.find((a) => a.id === agentId)?.name ?? '대표');
 

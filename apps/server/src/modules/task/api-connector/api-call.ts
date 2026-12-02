@@ -8,7 +8,7 @@ export type ApiCaller = { taskId: string | null; runId: string | null; agentId: 
 
 // API 부르기 한 번 (task.api_calls, 2026-11-24): 첫 요청 → (상태 다시 묻기) → (파일 받기) → 끝.
 //   held: 쓰기 동작이거나 하루 한도를 넘어 승인을 기다림 (결재 task.api.call) → 승인되면 running
-//   running: 첫 요청을 보내는 중 / polling: 일꾼(ApiCallJob)이 next_at마다 상태를 묻는 중 / fetching: 끝난 답의 파일을 받는 중
+//   running: 첫 요청을 보내는 중 / polling: 에이전트(ApiCallJob)이 next_at마다 상태를 묻는 중 / fetching: 끝난 답의 파일을 받는 중
 //   done · failed · refused(승인되지 않음)
 // 상태를 다시 묻는 주소 · 파일 주소는 서버가 정의서대로 만든 것만 쓴다. 파일 주소는 받은 뒤 지운다 (서명된 주소를 오래 들고 있지 않게)
 export class ApiCall extends TableEntity<ApiCallRow, ApiCallNew> {
@@ -99,7 +99,7 @@ export class ApiCall extends TableEntity<ApiCallRow, ApiCallNew> {
     return this.row.held_reason;
   }
 
-  /** 일꾼이 이 부르기를 맡는다: 다음 차례를 ms 뒤로 미뤄 다른 일꾼 · 다음 차례가 겹쳐 하지 않게 (끝나면 다시 정한다) */
+  /** 에이전트가 이 부르기를 맡는다: 다음 차례를 ms 뒤로 미뤄 다른 에이전트 · 다음 차례가 겹쳐 하지 않게 (끝나면 다시 정한다) */
   claim(now: Date, ms: number): void {
     this.assertIn(['polling', 'fetching']);
     this.put('next_at', new Date(now.getTime() + ms));

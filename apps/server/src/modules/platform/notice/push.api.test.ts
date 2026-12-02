@@ -7,7 +7,7 @@ import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client
 import { Database } from '../base/database';
 import { NoticePushJob } from './notice-push.job';
 
-// 브라우저 푸시 (/api/push, 7단계)와 알림을 푸시로 보내는 일꾼. 푸시 서비스 대신 이 시험의 HTTP 서버가 받는다
+// 브라우저 푸시 (/api/push, 7단계)와 알림을 푸시로 보내는 에이전트. 푸시 서비스 대신 이 시험의 HTTP 서버가 받는다
 // (MOIDA_PUSH_EXTRA_ORIGINS로 그 출처만 허락). 받은 본문을 브라우저처럼 풀어 내용을 본다.
 
 type Json = Record<string, unknown>;
@@ -166,7 +166,7 @@ describe('브라우저 푸시 (/api/push)', () => {
     assert.equal(await subscriptions(), before);
   });
 
-  test('일꾼: 즉시 알림을 한 번만 푸시로 보내고, 사라진 구독(410)은 지운다', async () => {
+  test('에이전트: 즉시 알림을 한 번만 푸시로 보내고, 사라진 구독(410)은 지운다', async () => {
     const b = browser();
     ok(await subscribe(b), 204);
     ok(

@@ -39,8 +39,8 @@ export class AgentService extends EntityService<Agent> implements OnApplicationB
   }
 
   /**
-   * 서버를 켤 때 대표가 있는 공간마다 역할 일꾼을 갖춘다 (2026-11-28, AgentRoster). 대표의 advisory 잠금 안에서 해
-   * 서버와 일꾼이 함께 켜져도 하나만 만든다. 실패하면 로그만 남기고 켜기를 막지 않는다 (다음에 켤 때 다시)
+   * 서버를 켤 때 대표가 있는 공간마다 역할 에이전트를 갖춘다 (2026-11-28, AgentRoster). 대표의 advisory 잠금 안에서 해
+   * 서버와 에이전트가 함께 켜져도 하나만 만든다. 실패하면 로그만 남기고 켜기를 막지 않는다 (다음에 켤 때 다시)
    */
   async onApplicationBootstrap(): Promise<void> {
     const spaces = await this.transaction((tx) => new AgentRepository(tx).leadSpaces());
@@ -49,7 +49,7 @@ export class AgentService extends EntityService<Agent> implements OnApplicationB
         const lead = await new AgentRepository(tx).lockLeadSlot(spaceId);
         if (lead) await new AgentRoster(tx, spaceId).ensure(lead, new Date());
       }).catch((error: unknown) =>
-        this.log.error(`역할 일꾼을 갖추지 못했어요 (${spaceId}): ${String(error)}`),
+        this.log.error(`역할 에이전트를 갖추지 못했어요 (${spaceId}): ${String(error)}`),
       );
   }
 

@@ -40,7 +40,7 @@ export class ExternalToolController {
     return this.query.presets(actor);
   }
 
-  /** 추천 커넥터 더하기: 만들고 모든 일꾼에게 허락 */
+  /** 추천 커넥터 더하기: 만들고 모든 에이전트에게 허락 */
   @Post('presets/:key')
   async addPreset(
     @CurrentActor() actor: Actor,

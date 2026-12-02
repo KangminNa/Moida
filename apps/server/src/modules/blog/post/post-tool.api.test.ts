@@ -485,7 +485,7 @@ describe('에이전트의 작업 토큰', () => {
     assert.notEqual(a.post_id, b.post_id);
   });
 
-  test('모든 에이전트가 초안 도구를 쓴다 (2026-11-21, 같은 일꾼)', async () => {
+  test('모든 에이전트가 초안 도구를 쓴다 (2026-11-21, 같은 에이전트)', async () => {
     const { token } = await runToken(['read_public']);
     assert.equal((await toolNames(token)).includes('blog_save_draft'), true);
     assert.equal((await tool(token, 'basket_get')).ok, true);

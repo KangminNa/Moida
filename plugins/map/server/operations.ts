@@ -182,7 +182,7 @@ export class AppMapUsage extends Read<{ app: string }> {
 }
 
 /**
- * 일꾼 도구 map_geocode (MP-4): 앱을 만들 때 주소 목록이 지도에서 찾아지는지 미리 본다.
+ * 에이전트 도구 map_geocode (MP-4): 앱을 만들 때 주소 목록이 지도에서 찾아지는지 미리 본다.
  * 주소가 바깥 지도 회사로 나가므로 에이전트만 (Actor.AGENT_OUT). 같은 주소는 앱의 geocode와 같은 10분 기억 · 하루 상한을 쓴다
  */
 export class GeocodeCheck extends Read<{ addresses: string[] }> {

@@ -23,7 +23,7 @@ after(() => cdp.close());
 const sent = (tab: string) => cdp.calls.filter((c) => c.tab === tab).map((c) => c.method);
 
 describe('서버 브라우저 화면', () => {
-  test('탭은 페이지만 (도구 · 일꾼은 빼고), 고르지 않으면 맨 앞 탭을 JPEG로 그린다', async () => {
+  test('탭은 페이지만 (도구 · 에이전트는 빼고), 고르지 않으면 맨 앞 탭을 JPEG로 그린다', async () => {
     const shot = await screen.shot(null);
     assert.deepEqual(
       shot.tabs.map((t) => t.id),

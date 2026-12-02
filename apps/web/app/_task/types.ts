@@ -98,7 +98,7 @@ export type Rule = RuleList['rules'][number];
 export type SkillList = ReturnType<SkillListView['toJSON']>;
 export type SkillDetail = ReturnType<SkillDetailView['toJSON']>;
 export type SkillSaved = ReturnType<SkillSavedView['toJSON']>;
-/** 역할마다 스킬을 키운다 (2026-11-28): 역할의 스킬과 버전마다 점수 · 일꾼이 제안한 스킬 */
+/** 역할마다 스킬을 키운다 (2026-11-28): 역할의 스킬과 버전마다 점수 · 에이전트가 제안한 스킬 */
 export type SkillDraftList = ReturnType<SkillDraftListView['toJSON']>;
 export type SkillDraft = SkillDraftList['drafts'][number];
 export type SkillDraftDecided = ReturnType<SkillDraftDecidedView['toJSON']>;
@@ -118,7 +118,7 @@ export type ExternalTool = ExternalToolList['tools'][number];
 /** 추천 커넥터 (C2): 저장소의 공식 원격 MCP 목록과 이미 더했는지 */
 export type ConnectorPresetList = ReturnType<ConnectorPresetListView['toJSON']>;
 /** OAuth 커넥터의 로그인 시작 (C1): 같은 탭으로 열 로그인 서버의 주소 */
-/** API 커넥터 (2026-11-24): 일꾼이 낸 정의서로 붙인 REST API. 키는 넣었는지만 */
+/** API 커넥터 (2026-11-24): 에이전트가 낸 정의서로 붙인 REST API. 키는 넣었는지만 */
 export type ApiConnectorList = ReturnType<ApiConnectorListView['toJSON']>;
 export type ApiConnector = ApiConnectorList['connectors'][number];
 export type ApiCallList = ReturnType<ApiCallListView['toJSON']>;
@@ -176,7 +176,7 @@ export type Chat = ChatDetail['chat'];
 export type ChatTurn = ChatDetail['turns'][number];
 /** 회차에 넣은 참조 하나 (2026-11-15 B) */
 export type ChatRef = ChatTurn['refs'][number];
-/** 일꾼이 동시에 일하는 칸의 한 줄 */
+/** 에이전트가 동시에 일하는 칸의 한 줄 */
 export type ChatTeamMember = ChatDetail['team'][number];
 /** 기다리는 결과 카드 (2차 2단계) */
 export type ChatCard = NonNullable<ChatDetail['card']>;

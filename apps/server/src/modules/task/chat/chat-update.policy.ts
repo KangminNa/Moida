@@ -26,7 +26,7 @@ export interface SettledLine {
 }
 
 // 대화의 소식 (task.chat_updates, 2차 1-1 · docs/API설계.md 4장 agent_updates). 무엇이 소식이 되는지 한 곳에서 정한다.
-//   일꾼(하위 작업)이 끝남 · 실패 → member_done · member_failed, 회차가 끝남 · 실패 → final · failed,
+//   에이전트(하위 작업)이 끝남 · 실패 → member_done · member_failed, 회차가 끝남 · 실패 → final · failed,
 //   덧붙인 말에 상대가 답함 → reply, 검토자 짝이 결과를 검토함 → review (2차 2단계),
 //   대표의 목표 확인 질문(ask_brief) → question (O-2 전의 배정 질문 · routed는 옛 기록으로만 남는다),
 //   에이전트가 post_update로 남김 → progress · decision · assumption, 덧붙인 말 → appended.

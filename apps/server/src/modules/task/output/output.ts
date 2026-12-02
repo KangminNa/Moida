@@ -96,7 +96,7 @@ export class Output extends TableEntity<OutputRow, OutputNew> {
     this.put('card_id', cardId);
   }
 
-  /** 휴지통으로. TRASH_DAYS 뒤 일꾼이 지운다. 이미 휴지통이면 그대로 */
+  /** 휴지통으로. TRASH_DAYS 뒤 에이전트가 지운다. 이미 휴지통이면 그대로 */
   trash(now: Date): void {
     if (this.row.deleted_at !== null) return;
     this.put('deleted_at', now);

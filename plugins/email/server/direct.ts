@@ -120,7 +120,7 @@ async function withPosts(
 /**
  * POST /api/p/email/apps/:app/direct { request_id, subject, body, posts?, ids? | filter? } (관리자): 바로 보내기.
  * posts: [{ id, title }] 그 앱의 공개 글을 본문 끝에 링크로 붙인다.
- * 받는 사람마다 한 줄을 대기열에 올리고 일꾼이 보낸다. 같은 request_id면 그 메일 그대로
+ * 받는 사람마다 한 줄을 대기열에 올리고 에이전트가 보낸다. 같은 request_id면 그 메일 그대로
  */
 export class DirectSend extends Command<SendInput> {
   readonly name = 'directSend';

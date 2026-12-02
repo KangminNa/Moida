@@ -19,9 +19,9 @@ import { SkillDraft } from './skill-draft';
 import type { ProposeSkillInput } from './skill-draft.input';
 import { SkillDraftRepository } from './skill-draft.repository';
 
-// 일꾼이 스킬을 키운다 (2026-11-28 역할마다 스킬을 키운다): 일꾼이 MCP propose_skill로 새 스킬 · 새 버전 · 내리기를 제안하고,
+// 에이전트가 스킬을 키운다 (2026-11-28 역할마다 스킬을 키운다): 에이전트가 MCP propose_skill로 새 스킬 · 새 버전 · 내리기를 제안하고,
 // 관리자가 그 일이 끝난 뒤 스킬 메뉴에서 받아들여야 바뀐다 (원칙 3 · 7, Voyager의 "확인을 통과한 것만"). 결재(approvals)로 올리지
-// 않는 것은 결재가 작업을 기다리게 해서다: 스킬 제안이 일꾼의 일을 멈추지 않게 한다.
+// 않는 것은 결재가 작업을 기다리게 해서다: 스킬 제안이 에이전트의 일을 멈추지 않게 한다.
 // 같은 모듈의 여러 묶음 (객체설계 4장): 받아들이기는 스킬 묶음(Skill)을 함께 쓴다. 잠그는 순서는 제안 → 스킬
 @Injectable()
 export class SkillDraftService extends EntityService<SkillDraft> {

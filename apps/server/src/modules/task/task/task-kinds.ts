@@ -65,7 +65,7 @@ export class TaskKinds {
     );
   }
 
-  /** 이 일이 정해 둔 설정을 제안하는 종류인가 (그 일꾼은 승인 동작 없이 설정 바꾸기를 올린다) */
+  /** 이 일이 정해 둔 설정을 제안하는 종류인가 (그 에이전트는 승인 동작 없이 설정 바꾸기를 올린다) */
   static proposes(task: { is(kind: TaskKind): boolean }): boolean {
     return TaskKinds.NAMES.some((k) => TaskKinds.settingsOf(k) !== null && task.is(k));
   }

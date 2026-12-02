@@ -15,7 +15,7 @@ import { MailLimits } from './usage';
 import { DoneView, OverviewView, SendView, SubscriberView, UsageView } from './views';
 
 // 새 글 소식 (2026-11-26): 앱의 글이 공개되면 소식(ready)이 생기고, 관리자가 콘솔(일 › 메일 구독)에서
-// 보내기를 눌러야 받는 사람마다 한 줄씩 대기열에 올라 일꾼이 보낸다 (원칙 7: 바깥 전송은 사람이 정한다).
+// 보내기를 눌러야 받는 사람마다 한 줄씩 대기열에 올라 에이전트가 보낸다 (원칙 7: 바깥 전송은 사람이 정한다).
 // 글 하나에 소식은 한 번 (다시 공개돼도, post_id UNIQUE).
 
 type PublishedInput = {
@@ -208,7 +208,7 @@ export class StartSend extends Command<IdInput> {
     if (send.kind === 'news')
       throw new Conflict('가입자 소식 메일은 대화의 결과 카드에서 승인하면 나가요');
     if ((send.kind === 'app' || send.kind === 'list') && send.status === 'draft')
-      throw new Conflict('일꾼이 쓴 소식 메일은 대화의 결과 카드에서 승인하면 나가요');
+      throw new Conflict('에이전트가 쓴 소식 메일은 대화의 결과 카드에서 승인하면 나가요');
     if (send.status !== 'ready') throw new Conflict('이미 보냈거나 취소한 소식이에요');
     // 앱 소식 메일 (2026-12-01): 연결 글을 기다리거나 보내지 않는 시간대를 지나 보낸다
     if (send.kind === 'app' || send.kind === 'list') {

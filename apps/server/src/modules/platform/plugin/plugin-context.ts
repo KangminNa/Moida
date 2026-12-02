@@ -134,7 +134,7 @@ export class PluginContext {
 
   /**
    * 이벤트 받기. 처리기(BaseHandler)를 넘기거나, 기능 패키지는 쓰기 동작(Command)을 넘긴다:
-   * 그 동작은 코어(일꾼)가 서버 자신으로 트랜잭션 하나에서 돌리고(입력은 이벤트의 내용 + spaceId),
+   * 그 동작은 코어(에이전트)가 서버 자신으로 트랜잭션 하나에서 돌리고(입력은 이벤트의 내용 + spaceId),
    * 남긴 이벤트는 같은 트랜잭션의 outbox로 나간다. allow는 Operation.SYSTEM이어야 한다
    */
   onEvent(pattern: string, handler: BaseHandler | Command): void {

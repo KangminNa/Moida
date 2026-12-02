@@ -4,7 +4,7 @@ import { ClaudeStream } from './claude-stream';
 import { CodexStream } from './codex-stream';
 import { LoopWatch } from './loop-watch';
 
-// 맴도는 일꾼 멈추기 (2026-11-28): 같은 결과 4번 · 같은 오류 3번 · 번갈아 6번. 입력 · 결과는 해시로만 본다
+// 맴도는 에이전트 멈추기 (2026-11-28): 같은 결과 4번 · 같은 오류 3번 · 번갈아 6번. 입력 · 결과는 해시로만 본다
 
 const watchOf = (steps: readonly [string, unknown, unknown, boolean][]) => {
   const watch = new LoopWatch();

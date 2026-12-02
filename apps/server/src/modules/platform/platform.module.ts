@@ -179,7 +179,7 @@ export class PlatformModule implements OnModuleInit, OnApplicationBootstrap {
     EventCatalog.define('platform', events);
     // 모듈이 등록한 알림 종류로, 이벤트를 남기는 같은 트랜잭션에서 알림도 남긴다
     Outbox.listen('notices', (tx, events) => this.notices.onEvents(tx, events));
-    // 일꾼이 8번 실패한 이벤트를 멈출 때 남기는 알림 (이벤트 없이, 리팩토링 R1)
+    // 에이전트가 8번 실패한 이벤트를 멈출 때 남기는 알림 (이벤트 없이, 리팩토링 R1)
     this.notices.define(new NoticeKind(FailedEvent.NOTICE, '처리 실패', NoticeKind.IMMEDIATE));
     this.rotation.register('플러그인 설정', (actor) => this.plugins.resealSecrets(actor));
     this.workers.every(this.sweep, BlobSweepJob.EVERY_MS);

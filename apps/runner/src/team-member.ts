@@ -2,7 +2,7 @@ import type { Json } from './json';
 import type { PromptPack } from './prompt-pack';
 
 /**
- * 대표가 일을 맡길 수 있는 일꾼 한 명 (위임, 팀은 2026-11-21에 없앴다). 서버가 계산한 일꾼 정보(D1, 2026-11-17)를 함께 받는다:
+ * 대표가 일을 맡길 수 있는 에이전트 한 명 (위임, 팀은 2026-11-21에 없앴다). 서버가 계산한 에이전트 정보(D1, 2026-11-17)를 함께 받는다:
  * 쥔 일 수 · 최근 7일의 끝냄 · 실패 · 고쳐 달라 · 반려 수 · AI 도구 · 커넥터 · 성적표
  */
 export class TeamMember {
@@ -25,7 +25,7 @@ export class TeamMember {
     readonly connectors: readonly string[] = [],
     /** 최근 30일 성적표 한 줄 (2026-11-20, 예: "첫 판정 통과 3/4 · 평균 고친 횟수 0.25"). 판정 · 결정이 없으면 null */
     readonly score: string | null = null,
-    /** 역할 일꾼의 열쇠 (delegate_task의 role, 2026-11-28). 예전 일꾼은 null */
+    /** 역할 에이전트의 열쇠 (delegate_task의 role, 2026-11-28). 예전 에이전트는 null */
     readonly preset: string | null = null,
     /** 엔진별 최근 30일 한 줄 (2026-11-28 대표가 엔진을 고른다, 예: "gemini(지금 가능) 끝냄 3 · 실패 0 · 고쳐 달라 1 · 일 하나에 토큰 1200 · 12분"). 없으면 null */
     readonly engines: string | null = null,
@@ -53,7 +53,7 @@ export class TeamMember {
   }
 
   /**
-   * 엔진별 성적 (서버가 이 일꾼의 일을 실제로 돈 엔진으로 나눠 셈, 2026-11-28): 지금 돌릴 러너가 있는지 · 끝냄 · 실패 ·
+   * 엔진별 성적 (서버가 이 에이전트의 일을 실제로 돈 엔진으로 나눠 셈, 2026-11-28): 지금 돌릴 러너가 있는지 · 끝냄 · 실패 ·
    * 고쳐 달라거나 반려 · 끝낸 일 하나의 토큰 · 걸린 분. 기록이 없는 엔진은 "기록 없음"
    */
   private static engineLine(rows: readonly Json[]): string | null {

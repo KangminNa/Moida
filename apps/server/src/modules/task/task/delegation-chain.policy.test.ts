@@ -5,7 +5,7 @@ import type { TaskRow } from '../task.tables';
 import { DelegationPolicy } from './delegation.policy';
 import { DelegationChain } from './delegation-chain.policy';
 
-// 위임 사슬 · 위임받은 일의 한도 (2026-11-28 일꾼도 맡김). DB 없이 돈다.
+// 위임 사슬 · 위임받은 일의 한도 (2026-11-28 에이전트도 맡김). DB 없이 돈다.
 
 type ChainRow = Pick<TaskRow, 'agent_id' | 'instruction' | 'payload' | 'depth'>;
 const row = (
@@ -30,7 +30,7 @@ describe('위임 사슬 (DelegationChain)', () => {
     ]);
   });
 
-  test('위에서 같은 지시로 받은 일꾼에게 되돌려 맡기면 거절, 다른 지시면 된다', () => {
+  test('위에서 같은 지시로 받은 에이전트에게 되돌려 맡기면 거절, 다른 지시면 된다', () => {
     const top = row('lead', '큰 일', 0);
     const a = row('a', '시장 조사', 1, { chain: DelegationChain.next(top) });
     const b = row('b', '가격만 모으기', 2, { chain: DelegationChain.next(a) });

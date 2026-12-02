@@ -29,7 +29,7 @@ import { ChatUpdateQuery } from './chat-update.query';
 import { TurnDeliver } from './turn-deliver.policy';
 
 // 대화 읽기 (관리자만). 회차는 작업이라 그 대화의 회차 request_id로 작업을 찾는다.
-// 결과물 · 기다리는 결재는 회차 작업과 그 아래 하위 작업(위임) 모두에서 모은다: 대표에게 말하면 일꾼들이 일한다.
+// 결과물 · 기다리는 결재는 회차 작업과 그 아래 하위 작업(위임) 모두에서 모은다: 대표에게 말하면 에이전트들이 일한다.
 // 상세에는 상태(ChatUpdateQuery와 같은 규칙) · 최근 소식(과정)을 함께 싣는다 (2차 1-1).
 // O-2 전에 맡기 전이던 대화는 회차가 없고 첫 메시지(pending)를 싣는다
 @Injectable()

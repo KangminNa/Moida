@@ -4,7 +4,7 @@ import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { Database, OutboxWorker } from '../../platform';
 
-// 역할마다 스킬을 키운다 (2026-11-28): 역할 일꾼의 일에 "쓸 수 있는 스킬"(자기 역할 것을 점수순으로 먼저)이 실리고,
+// 역할마다 스킬을 키운다 (2026-11-28): 역할 에이전트의 일에 "쓸 수 있는 스킬"(자기 역할 것을 점수순으로 먼저)이 실리고,
 // use_skill로 본문을 받으면 고른 기록이 남는다. propose_skill로 새 스킬 · 새 버전 · 내리기를 제안하면 일은 기다리지 않고,
 // 관리자가 그 일이 끝난 뒤 스킬 메뉴에서 받아들여야 생긴다 (받아들이기 전에는 실리지 않는다)
 
@@ -107,7 +107,7 @@ before(async () => {
       version: device.version,
     }),
   );
-  // 대화를 열면 대표와 역할 일꾼이 생긴다 (AgentRoster)
+  // 대화를 열면 대표와 역할 에이전트가 생긴다 (AgentRoster)
   ok(
     await api.request('POST', '/api/chats', owner, { requestId: randomUUID(), message: '안녕' }),
     201,
@@ -116,9 +116,9 @@ before(async () => {
     UPDATE task.tasks SET status = 'cancelled', lease_until = NULL, wait_reason = NULL, wait_until = NULL
     WHERE status IN ('queued', 'running', 'waiting')`;
   const [row] = await db.sql<{ id: string }[]>`
-    SELECT id FROM task.agents WHERE preset = 'maker' AND deleted_at IS NULL LIMIT 1`;
+    SELECT id FROM task.agents WHERE preset = 'designer' AND deleted_at IS NULL LIMIT 1`;
   maker = String(row?.id);
-  // 앞선 테스트 파일이 같은 DB에서 일꾼을 멈춰 두었을 수 있다
+  // 앞선 테스트 파일이 같은 DB에서 에이전트를 멈춰 두었을 수 있다
   await db.sql`UPDATE task.agents SET status = 'active', runner_id = NULL WHERE id = ${maker}`;
 });
 
@@ -151,11 +151,11 @@ describe('역할마다 스킬을 키운다', () => {
     assert.equal(adopt.status, 403);
   });
 
-  test('역할 일꾼의 일에 자기 역할 스킬이 먼저 실리고, use_skill은 고른 기록을 한 번 남긴다', async () => {
+  test('역할 에이전트의 일에 자기 역할 스킬이 먼저 실리고, use_skill은 고른 기록을 한 번 남긴다', async () => {
     const job = await take(maker);
     const choices = job.skill_choices as Json[];
     const make = choices.find((c) => c.name === 'moida-make') as Json;
-    assert.equal(make?.mine, true, '디자이너의 스킬 (moida-roles: maker)');
+    assert.equal(make?.mine, true, '디자이너의 스킬 (moida-roles: designer)');
     assert.equal(
       choices.some((c) => c.name === 'moida-work' || c.name === 'moida-runner'),
       false,
@@ -177,15 +177,15 @@ describe('역할마다 스킬을 키운다', () => {
     assert.equal((await tool(token, 'use_skill', { name: 'no-such-skill' })).ok, false);
     await finish(job);
 
-    const role = ok(await api.get('/api/skill-roles/maker', owner));
+    const role = ok(await api.get('/api/skill-roles/designer', owner));
     assert.equal(role.roleName, '디자이너');
     const grown = (role.skills as Json[]).find((s) => s.name === 'moida-make') as Json;
     assert.ok(grown.tasks >= 1, '고른 일이 그 역할의 점수가 된다');
     assert.equal(grown.score, null, '끝난 일이 적으면 판단 보류');
     const detail = ok(await api.get('/api/runner-skills/moida-make', owner));
-    assert.ok((detail.roleScores as Json[]).some((s) => s.role === 'maker' && s.tasks >= 1));
+    assert.ok((detail.roleScores as Json[]).some((s) => s.role === 'designer' && s.tasks >= 1));
     assert.ok(
-      [401, 403].includes((await api.get('/api/skill-roles/maker', TestUser.visitor)).status),
+      [401, 403].includes((await api.get('/api/skill-roles/designer', TestUser.visitor)).status),
     );
   });
 
@@ -195,7 +195,7 @@ describe('역할마다 스킬을 키운다', () => {
     const name = `ref-compare-${randomUUID().slice(0, 6)}`;
     const base = {
       name,
-      roles: ['maker'],
+      roles: ['designer'],
       use_when: '참고 화면과 결과를 비교할 때 쓴다',
       body: BODY,
       source_url: 'https://github.com/example/skills/blob/main/compare/SKILL.md',
@@ -254,18 +254,18 @@ describe('역할마다 스킬을 키운다', () => {
     const made = (await skillList()).find((s) => s.name === name) as Json;
     assert.deepEqual(
       [made.source, made.revision, made.hasRepo, made.roles],
-      ['console', 1, false, ['maker']],
+      ['console', 1, false, ['designer']],
     );
     const detail = ok(await api.get(`/api/runner-skills/${name}`, owner));
     assert.equal(detail.repo, null);
-    assert.match(String(detail.files['SKILL.md']), /moida-roles: maker/);
+    assert.match(String(detail.files['SKILL.md']), /moida-roles: designer/);
 
     const next = await take(maker);
     assert.ok((next.skill_choices as Json[]).some((c) => c.name === name && c.mine));
     const used = await call(String(next.run_token), 'use_skill', { name });
     assert.equal(used.source, 'console');
 
-    // 내리기 제안 → 받아들이면 일꾼의 목록에서 빠진다. 관리자는 바로 되살린다
+    // 내리기 제안 → 받아들이면 에이전트의 목록에서 빠진다. 관리자는 바로 되살린다
     const retire = await call(String(next.run_token), 'propose_skill', {
       request_id: randomUUID(),
       action: 'retire',
@@ -356,7 +356,7 @@ describe('역할마다 스킬을 키운다', () => {
     const proposed = await call(String(job.run_token), 'propose_skill', {
       request_id: randomUUID(),
       name: 'moida-make',
-      roles: ['maker', 'developer'],
+      roles: ['designer', 'developer'],
       use_when: '사람에게 줄 파일 · 페이지 · 앱 코드를 만들 때 쓴다',
       body: `${BODY}\n4. 만든 화면을 찍은 그림으로 확인한다.`,
     });

@@ -322,7 +322,7 @@ describe('지시문', () => {
     assert.ok(prompt.includes('## [실패] 정리 (정리 팀원)\n세션이 없어요'));
   });
 
-  test('일꾼 정보(일 수 · 최근 결과 · 도구 · 커넥터)와 나누는 법, 결과 형식을 담는다', () => {
+  test('에이전트 정보(일 수 · 최근 결과 · 도구 · 커넥터)와 나누는 법, 결과 형식을 담는다', () => {
     const prompt = job({
       agent: LEAD,
       team: [
@@ -365,10 +365,10 @@ describe('지시문', () => {
         '조사 팀장 (agent_id: m1) · 맡길 수 있는 일: general · AI 도구: codex · 쥔 일 2개 · 최근 7일 끝냄 5 · 실패 1 · 고쳐 달라 · 반려 0 · 최근 30일 성적: 첫 판정 통과 3/4 · 평균 고친 횟수 0.25 · 일 하나에 토큰 1200 · 커넥터: notion, linear',
       ),
     );
-    // 옛 서버(일꾼 정보 없음)면 0으로, 커넥터 · 성적 칸은 없다
+    // 옛 서버(에이전트 정보 없음)면 0으로, 커넥터 · 성적 칸은 없다
     assert.ok(prompt.includes('글쓰기 (agent_id: w1) · 맡길 수 있는 일: general · 쥔 일 0개'));
     assert.equal(/글쓰기 \(agent_id: w1\)[^\n]*(커넥터|성적)/.test(prompt), false);
-    // 역할 일꾼은 role 열쇠와 역할의 첫 줄만 (2026-11-28)
+    // 역할 에이전트는 role 열쇠와 역할의 첫 줄만 (2026-11-28)
     assert.ok(
       prompt.includes(
         '리서처 (agent_id: r1 · role: researcher): 사실 · 자료가 필요한 조사를 맡긴다. · 맡길 수 있는 일: general, tidy_session',
@@ -405,7 +405,7 @@ describe('지시문', () => {
     assert.ok(lead.prompt(REPO_PROMPTS, false).includes('set_plan으로 계획을 한 번 정합니다'));
   });
 
-  test('위임받은 일꾼에게는 "맡길 때"를 싣는다 (2026-11-28 일꾼도 맡김)', () => {
+  test('위임받은 에이전트에게는 "맡길 때"를 싣는다 (2026-11-28 에이전트도 맡김)', () => {
     const team = [{ agent_id: 'm', name: '팀원', role: '', status: 'active', kinds: [] }];
     const worker = job({ team, rounds_left: 2 }).prompt(REPO_PROMPTS, false);
     assert.ok(worker.includes('## 맡길 때 (위임받은 일)'));
@@ -436,7 +436,9 @@ describe('지시문', () => {
       REPO_PROMPTS,
       false,
     );
-    assert.ok(woke.includes('하위 작업 하나가 실패해 다른 일꾼을 기다리지 않고 먼저 깨웠습니다'));
+    assert.ok(
+      woke.includes('하위 작업 하나가 실패해 다른 에이전트를 기다리지 않고 먼저 깨웠습니다'),
+    );
     assert.ok(woke.includes('## [실패] 조사 (조사 팀원)\n자료 없음'));
     assert.ok(woke.includes('## [일하는 중 · 7분째] 정리 (정리 팀원) · task_id: c2'));
     assert.ok(woke.includes('## [승인 기다림 · 7분째] 공개 (글쓰기) · task_id: c3'));
@@ -461,7 +463,7 @@ describe('지시문', () => {
     assert.equal(all.includes('먼저 깨웠습니다'), false);
   });
 
-  test('일꾼 돕기 (2026-11-20): 끝나지 않은 일의 진행 기록, 나눠 돕기, 기한으로 깬 까닭', () => {
+  test('에이전트 돕기 (2026-11-20): 끝나지 않은 일의 진행 기록, 나눠 돕기, 기한으로 깬 까닭', () => {
     const since = new Date(Date.now() - 30 * 60_000).toISOString();
     const results = [
       {
@@ -507,7 +509,7 @@ describe('지시문', () => {
       agent: {
         id: 'l',
         name: '대표',
-        role: '대화를 받아 일꾼에게 나눠 맡긴다',
+        role: '대화를 받아 에이전트에게 나눠 맡긴다',
         tool: 'claude',
         lead: true,
       },
@@ -517,9 +519,12 @@ describe('지시문', () => {
     assert.ok(lead.includes('# 대표로 일하는 법'));
     assert.ok(lead.includes('continue: true'));
     assert.ok(lead.includes('바로 할 수 있는 일은 직접 하고'), '작은 일은 대표가 직접');
-    assert.ok(lead.indexOf('# 일꾼') < lead.indexOf('# 대표로 일하는 법'), '일꾼 목록 뒤에');
+    assert.ok(
+      lead.indexOf('# 에이전트') < lead.indexOf('# 대표로 일하는 법'),
+      '에이전트 목록 뒤에',
+    );
     const worker = job({}).prompt(REPO_PROMPTS, false);
-    assert.equal(worker.includes('대표로 일하는 법'), false, '일꾼의 일에는 없다');
+    assert.equal(worker.includes('대표로 일하는 법'), false, '에이전트의 일에는 없다');
   });
 
   test('대표의 대화 회차 (O-3): 받을 것을 set_deliver로 정하고, 자동화는 이 대화 id로 찾는다. 정해진 받을 것이면 그것을 낸다', () => {
@@ -595,7 +600,7 @@ describe('지시문', () => {
     assert.equal(prompt.includes('new_team'), false, '앱 운영 팀은 없다 (2026-11-21)');
   });
 
-  test('묶인 일꾼은 정해진 컴퓨터에서 일한다고 대표에게 알린다', () => {
+  test('묶인 에이전트는 정해진 컴퓨터에서 일한다고 대표에게 알린다', () => {
     const prompt = job({
       team: [
         {
@@ -655,7 +660,7 @@ describe('지시문', () => {
     }).prompt(REPO_PROMPTS, false);
     assert.ok(turn.includes('# 덧붙인 말\n관리자가 이 회차에 덧붙인 말입니다'));
     assert.ok(turn.includes('- 마감일만 먼저 알려 줘'));
-    assert.ok(turn.includes('# 일꾼 소식 (자료)'));
+    assert.ok(turn.includes('# 에이전트 소식 (자료)'));
     assert.ok(turn.includes('- [assumption] 리서처: 본선은 오프라인이라고 가정'));
     assert.ok(turn.includes('post_update'), '대표에게 가정을 남기는 법');
     const reply = job({
@@ -667,7 +672,7 @@ describe('지시문', () => {
     }).prompt(REPO_PROMPTS, false);
     assert.ok(reply.includes('# 덧붙인 말에 답하는 법'));
     assert.equal(reply.includes('# 대화로 답하는 법'), false);
-    assert.equal(reply.includes('# 일꾼 소식'), false, '소식이 없으면 단락도 없다');
+    assert.equal(reply.includes('# 에이전트 소식'), false, '소식이 없으면 단락도 없다');
   });
 
   test('팀이 없으면 위임을 말하지 않고, 횟수를 다 쓰면 직접 마무리한다', () => {

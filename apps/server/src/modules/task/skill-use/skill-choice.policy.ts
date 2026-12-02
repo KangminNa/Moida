@@ -5,7 +5,7 @@ import type { JobSkillChoice } from '../task/job.view';
 type Counts = Pick<SkillRoleScoreRow, 'tasks' | 'done' | 'failed' | 'first_pass'>;
 
 // 역할마다 스킬을 키운다 (2026-11-28, 사용자 "결국 디자인은 디자인을 위한 스킬을 계속 찾거나 만들어서 활용할 수 있게 각자 성장하는"):
-// 일꾼의 지시문에 자기 역할의 스킬을 점수순으로 먼저, 다른 역할 것은 이름만 뒤에 싣는다. 점수는 스킬 버전 성적표(SkillScore)와
+// 에이전트의 지시문에 자기 역할의 스킬을 점수순으로 먼저, 다른 역할 것은 이름만 뒤에 싣는다. 점수는 스킬 버전 성적표(SkillScore)와
 // 같은 기준이다: 최근 기간에 그 스킬로 한 일 가운데 관리자의 수정 요청 · 반려 없이 끝낸 몫, 끝난 일이 적으면 판단 보류. 상태 없음
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. SkillUseQuery · 스킬 점검이 쓴다
 export class SkillChoices {
@@ -41,13 +41,13 @@ export class SkillChoices {
     return totals;
   }
 
-  /** 그 역할을 키우는 스킬인가: moida-roles가 비었거나 그 역할이 있다. 역할 일꾼이 아니면(null) 모두 */
+  /** 그 역할을 키우는 스킬인가: moida-roles가 비었거나 그 역할이 있다. 역할 에이전트가 아니면(null) 모두 */
   static grows(candidate: Pick<SkillCandidate, 'roles'>, role: string | null): boolean {
     return role === null || candidate.roles.length === 0 || candidate.roles.includes(role);
   }
 
   /**
-   * 일꾼에게 실을 목록. rows는 그 역할의 점수. skip(일 종류의 기본 스킬 · 지시문 틀)과 내린 스킬은 뺀다.
+   * 에이전트에게 실을 목록. rows는 그 역할의 점수. skip(일 종류의 기본 스킬 · 지시문 틀)과 내린 스킬은 뺀다.
    * 자기 역할 것은 점수순(판단 보류는 뒤에, 쓴 일 많은 순 · 이름순), 다른 역할 것은 이름순
    */
   static pick(

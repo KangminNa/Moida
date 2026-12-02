@@ -329,7 +329,7 @@ describe('만들기 위임', () => {
     return ok(await api.get('/api/agents/lead', owner)).lead as Json;
   }
 
-  test('대표가 일꾼에게 만들기를 맡긴다: 재료 없이 지시만, 칸이 빌리고, 끝나면 결과물이 대표에게 간다', async () => {
+  test('대표가 에이전트에게 만들기를 맡긴다: 재료 없이 지시만, 칸이 빌리고, 끝나면 결과물이 대표에게 간다', async () => {
     const worker = api.service(OutboxWorker);
     const lead = await leadOf();
     const slides = ok(
@@ -353,7 +353,7 @@ describe('만들기 위임', () => {
     const team = job.team as Json[];
     assert.ok(
       ((team.find((m) => m.agent_id === slides.id)?.kinds ?? []) as string[]).includes('make'),
-      '일꾼에게 맡길 수 있는 일로 보인다',
+      '에이전트에게 맡길 수 있는 일로 보인다',
     );
     const order = (to: unknown, requestId: string) => ({
       subtasks: [

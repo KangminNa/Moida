@@ -16,7 +16,7 @@ import type { IntegrationRevisionRow, IntegrationRow, RunRow } from './tables';
 
 // 사이트 도구의 에이전트 쪽 (2026-11-16 MCP 2 · 3단계). 에이전트가 site_run으로 맡기면 대기열에 쌓이고, 서버 러너가 꺼내
 // AI 없이 돌린다 (run-queue.ts). 에이전트는 site_result로 기다려 받는다. 입력이 바깥 사이트로 나가는 동작이라
-// Actor.AGENT_OUT으로 연다 (2026-11-21부터 모든 에이전트가 같은 일꾼이라 에이전트면 쓴다). 쓰기 도구는 맡기면 결재를 기다리고(held), 에이전트가 답의 결재
+// Actor.AGENT_OUT으로 연다 (2026-11-21부터 모든 에이전트가 같은 에이전트라 에이전트면 쓴다). 쓰기 도구는 맡기면 결재를 기다리고(held), 에이전트가 답의 결재
 // (browser.integration.write, 대상 browser_run)를 올려 승인되면 한 번 돈다 (write-runs.ts)
 
 const QUEUE_MAX = 20;

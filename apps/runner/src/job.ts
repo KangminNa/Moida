@@ -342,7 +342,7 @@ export class Job {
         prompts.fill('team', {
           members: this.team.map((m) => m.line(prompts)).join('\n'),
           rounds: this.roundsLeft,
-          // 대표의 나누는 법 · 위임받은 일꾼의 맡길 때 (2026-11-28 일꾼도 맡김)
+          // 대표의 나누는 법 · 위임받은 에이전트의 맡길 때 (2026-11-28 에이전트도 맡김)
           lead: this.lead,
           // 하위 작업 모델의 상한 (서버 ModelTier): 이 일이 쓰는 모델, 빈 글이면 CLI 기본(구독은 opus)
           ceiling: (this.tool === 'claude' && this.runtime.model) || 'opus',
@@ -362,7 +362,7 @@ export class Job {
     if (this.skill && skillReady) parts.push(prompts.fill('skill', { name: this.skill }));
     else if (this.skill && skillText)
       parts.push(prompts.fill('skill', { name: this.skill, text: skillText.trim() }));
-    // 맡겨진 일에서만 ask_lead를 알린다 (2026-11-24, ask_help는 2026-11-28에 지웠다: 일꾼도 직접 맡긴다)
+    // 맡겨진 일에서만 ask_lead를 알린다 (2026-11-24, ask_help는 2026-11-28에 지웠다: 에이전트도 직접 맡긴다)
     const help = this.delegated;
     parts.push(prompts.fill('work', { outputs: outputsDir, browse: this.isBrowse, help }));
     // 외부 도구 (2차 7단계): 어댑터가 붙이는 조건과 같다 (MCP가 붙는 일, 셸이 없는 일)

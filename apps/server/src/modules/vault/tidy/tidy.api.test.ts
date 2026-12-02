@@ -5,7 +5,7 @@ import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client
 import { Database, DomainEvent, Outbox, OutboxWorker } from '../../platform';
 import { TidyDailyJob } from './tidy-daily.job';
 
-// 세션 정리 요청: 자동 정리 설정, 저장 뒤 일 요청, 쌓인 세션 요청. 이벤트는 outbox와 일꾼을 실제로 거친다.
+// 세션 정리 요청: 자동 정리 설정, 저장 뒤 일 요청, 쌓인 세션 요청. 이벤트는 outbox와 에이전트를 실제로 거친다.
 // 마지막은 가짜 러너로 세션 저장부터 그래프까지 한 바퀴 돈다.
 
 type Json = Record<string, unknown>;
@@ -236,7 +236,7 @@ describe('저장 뒤 자동 정리', () => {
 });
 
 describe('하루 한 번 몰아서 (2차 7단계)', () => {
-  test('저장할 때는 요청하지 않고, 일꾼의 차례에 새 판이 쌓인 세션을 한 번에. 하루 안에는 다시 돌지 않는다', async () => {
+  test('저장할 때는 요청하지 않고, 에이전트의 차례에 새 판이 쌓인 세션을 한 번에. 하루 안에는 다시 돌지 않는다', async () => {
     await turn(true, 'daily');
     const { session_id: id } = await save('daily', '하루치 첫 판');
     await drain();
@@ -400,7 +400,7 @@ describe('가짜 러너', () => {
     assert.equal((await tidyTasks(failing)).length, 1, '새 판이 다시 시도다');
   });
 
-  test('일꾼이 없고 대표뿐이면 작업은 대기열에 남는다: 대표는 담당 없는 정리 일을 집어 가지 않는다', async () => {
+  test('에이전트가 없고 대표뿐이면 작업은 대기열에 남는다: 대표는 담당 없는 정리 일을 집어 가지 않는다', async () => {
     assert.ok(ok(await api.get('/api/agents/lead', owner)).lead, '대표는 있다');
     await turn(true);
     const { session_id: id } = await save('waiting', '한 일');

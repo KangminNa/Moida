@@ -42,7 +42,7 @@ export class Post extends TableEntity<PostRow, PostNew> {
   static readonly UNLISTED: PostStatus = 'unlisted';
   static readonly TAGS_MAX = PostTags.MAX;
   static readonly TAG_MAX = PostTags.LENGTH_MAX;
-  /** 휴지통에 둔 글을 영구히 지우기까지 (영구 삭제 일꾼은 뒤 단계) */
+  /** 휴지통에 둔 글을 영구히 지우기까지 (영구 삭제 에이전트는 뒤 단계) */
   static readonly TRASH_DAYS = 30;
 
   /** 글을 쓰는 쪽이 정하는 칸과 그 규칙 */

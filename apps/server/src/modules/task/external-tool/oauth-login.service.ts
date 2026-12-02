@@ -28,8 +28,8 @@ type AnyLogin = OAuthLogin<any, any>;
 //   클라이언트(관리자): 미리 등록한 client_id · client_secret을 넣는다 (동적 등록이 없는 로그인 서버)
 //   시작(관리자): 로그인 서버 찾기 · 클라이언트 얹기(넣은 것, 없으면 동적 등록)(밖) → 찾은 값과 state · 검증값을 싼 값을 적는다(안)
 //   돌아옴(관리자의 브라우저): state를 맞춰 보고 한 번 꺼낸다(안) → 승인 코드를 토큰으로(밖) → 잠가 적는다(안)
-//   갱신(일꾼): 때가 된 로그인을 읽고(잠그지 않음) → 갱신(밖) → 그사이 토큰이 바뀌지 않았으면 적는다(안, 잠금)
-// 마감 작업은 일꾼 안에서 이름마다 하나씩 돈다 (OutboxWorker.runDue): 같은 갱신 토큰을 두 번 쓰지 않는다.
+//   갱신(에이전트): 때가 된 로그인을 읽고(잠그지 않음) → 갱신(밖) → 그사이 토큰이 바뀌지 않았으면 적는다(안, 잠금)
+// 마감 작업은 에이전트 안에서 이름마다 하나씩 돈다 (OutboxWorker.runDue): 같은 갱신 토큰을 두 번 쓰지 않는다.
 // 로그인 칸은 버전 없이 적는다 (LoginStore.saveLogin). 토큰 · 검증값 · 승인 코드 · client_secret은 로그 · 이벤트 · View에 싣지 않는다
 export abstract class OAuthLoginService<L extends AnyLogin> extends BaseService {
   /** 한 차례에 갱신하는 로그인 수 (남은 것은 바로 다음 차례에) */
