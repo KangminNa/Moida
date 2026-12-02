@@ -175,6 +175,11 @@ describe('SiteBuild.finish', () => {
       [built.approval?.action, built.approval?.targetId, built.approval?.targetVersion],
       ['browser.integration.enable', 'i1', 7],
     );
+    assert.equal(
+      built.approval?.capability?.tool,
+      'browser_integration_enable',
+      '능력 도구로 올린다',
+    );
     const failed = saved[0]?.find((t) => !t.outcome.ok);
     assert.ok(failed && !failed.outcome.ok && !failed.outcome.error.includes(SECRET));
   });

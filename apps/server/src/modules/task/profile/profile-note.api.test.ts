@@ -259,6 +259,10 @@ describe('하루 한 번 기록 정리 (기록 에이전트)', () => {
     await db.sql`
       UPDATE task.tasks SET status = 'cancelled', lease_until = NULL, wait_reason = NULL, wait_until = NULL
       WHERE status IN ('queued', 'running', 'waiting')`;
+    // 다른 시험의 대화로 오늘 정리 일이 이미 생겼을 수 있다 (전체 실행): 그 줄은 정리 일의 요청에서 뺀다
+    await db.sql`
+      UPDATE task.tasks SET request_id = 'old-' || request_id
+      WHERE space_id = ${spaceId} AND request_id LIKE ${`${ProfileTidy.PREFIX}%`}`;
     const handler = api.service(ProfileTidyHandler);
     const done = new DomainEvent('task.task.changed', 1, spaceId, {
       taskId: randomUUID(),

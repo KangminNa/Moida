@@ -1,6 +1,7 @@
 import { AiLogin } from './ai-login';
 import { AppCodeBase } from './app-code-base';
 import { ApprovedClick, BrowseJob } from './browse-job';
+import type { AskedApproval } from './browse-login';
 import type { HeldButton, PressResult } from './browser-page';
 import { Job } from './job';
 import { RunMemo } from './job-lineage';
@@ -252,14 +253,17 @@ export class MoidaServer {
    * 결재를 올린다. 작업 토큰(에이전트)으로 연 MoidaServer에서만 부른다: 결재는 에이전트의 이름으로 올라가고,
    * 에이전트의 approval_actions에 그 동작이 있어야 한다 (없으면 ToolRefused)
    */
-  async requestApproval(approval: {
-    requestId: string;
-    action: string;
-    targetKind: string;
-    targetId: string;
-    targetVersion: number;
-    note: string;
-  }): Promise<string> {
+  async requestApproval(approval: AskedApproval): Promise<string> {
+    const via = approval.capability;
+    if (via) {
+      const asked = await this.mcp.call(via.tool, {
+        request_id: approval.requestId,
+        [via.idField]: approval.targetId,
+        version: approval.targetVersion,
+        note: approval.note,
+      });
+      return asked.text('approval_id');
+    }
     const body = await this.mcp.call('request_approval', {
       request_id: approval.requestId,
       action: approval.action,
