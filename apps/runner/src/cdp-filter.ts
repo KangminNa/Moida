@@ -59,6 +59,19 @@ export class CdpFilter {
     'Target.exposeDevToolsProtocol',
     'Target.setRemoteLocations',
   ]);
+  /**
+   * 쿠키 · 저장소를 통째로 읽는 명령 (Moida 2 S3, docs/운영.md 8.3): 탭 안 · 브라우저 어느 세션에서도 막는다.
+   * 로그인 쿠키는 비밀값이라 AI가 꺼내 가지 못하게 (원칙 8). 페이지 스크립트의 document.cookie는 이걸로 막지 못한다 (D5가 실제 방어)
+   */
+  static readonly SECRETS: ReadonlySet<string> = new Set([
+    'Storage.getCookies',
+    'Network.getAllCookies',
+    'Network.getCookies',
+    'DOMStorage.getDOMStorageItems',
+    'IndexedDB.requestData',
+    'CacheStorage.requestCachedResponse',
+    'Storage.getSharedStorageEntries',
+  ]);
   /** targetId를 받는 명령: 허락한 탭에만 */
   private static readonly BY_TARGET: ReadonlySet<string> = new Set([
     'Target.attachToTarget',
@@ -97,6 +110,8 @@ export class CdpFilter {
       );
     if (typeof message.id !== 'number' || typeof message.method !== 'string')
       return refuse('모양이 틀렸어요');
+    if (CdpFilter.SECRETS.has(message.method))
+      return refuse(`${message.method} (쿠키 · 저장소를 통째로 읽지 않아요)`);
     if (this.guard?.refuses(message.method))
       return refuse(`${message.method} (요청 가로채기는 러너가 해요)`);
     if (message.sessionId !== undefined) {

@@ -56,6 +56,33 @@ describe('CDP 관문 거르기 (메시지만)', () => {
     assert.equal(stranger.up.length, 0, '모르는 세션으로는 보내지 않는다');
   });
 
+  test('쿠키 · 저장소를 통째로 읽는 명령은 브라우저 · 이 일의 탭 어디서도 막는다 (Moida 2 S3)', () => {
+    const filter = new CdpFilter(new GateScope(['A']));
+    const attach = filter.fromClient(
+      JSON.stringify({
+        id: 1,
+        method: 'Target.attachToTarget',
+        params: { targetId: 'A', flatten: true },
+      }),
+    );
+    assert.equal(attach.up.length, 1);
+    filter.fromUpstream(JSON.stringify({ id: 1, result: { sessionId: 'S-A' } }));
+    for (const [id, method, sessionId] of [
+      [2, 'Storage.getCookies', undefined],
+      [3, 'Network.getAllCookies', undefined],
+      [4, 'Network.getCookies', 'S-A'],
+      [5, 'DOMStorage.getDOMStorageItems', 'S-A'],
+    ] as const) {
+      const relay = filter.fromClient(JSON.stringify({ id, method, sessionId }));
+      assert.equal(relay.up.length, 0, method);
+      assert.match(relay.down[0] ?? '', /쿠키 · 저장소를 통째로 읽지 않아요/);
+    }
+    const ok = filter.fromClient(
+      JSON.stringify({ id: 6, method: 'Runtime.evaluate', sessionId: 'S-A' }),
+    );
+    assert.equal(ok.up.length, 1, '이 일의 탭의 다른 명령은 그대로');
+  });
+
   test('허락 밖 탭이 저절로 붙으면 풀어 주고 떼며, 만들기를 기다리는 중이면 잡았다가 답보다 먼저 내려 보낸다', () => {
     const filter = new CdpFilter(new GateScope(['A']));
     const other = filter.fromUpstream(

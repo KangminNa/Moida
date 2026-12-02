@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { AiProcess } from './ai-process';
 import type { AiStream, AiTool } from './ai-tool';
 import { BrowserMcp } from './browser-mcp';
+import { DevtoolsMcp } from './devtools-mcp';
 import { BrowserRun } from './browser-run';
 import { CliRuntime } from './cli-runtime';
 import { CodexSignin } from './codex-signin';
@@ -74,6 +75,8 @@ export class CodexCli implements AiTool {
 
   /** 이 일에 붙인 브라우저 (어댑터는 일마다 새로 만든다) */
   private browser: BrowserMcp | null = null;
+  /** 칸의 테스트 브라우저 (Moida 2 S3, 켠 칸에서만) */
+  private devtools: DevtoolsMcp | null = null;
   /** 셸을 여는가: 코드 러너 칸의 자리에서 하는 일(코드 · 만들기)만 */
   private shell = false;
   /** 이 일에 붙인 외부 도구 (2차 7단계). MCP가 붙는 일이고 셸이 없을 때만 */
@@ -91,6 +94,7 @@ export class CodexCli implements AiTool {
     shell = false,
     runtime: CliRuntime = CliRuntime.NONE,
     tools: readonly ExternalMcp[] = [],
+    devtools: DevtoolsMcp | null = null,
   ): string {
     // 셸을 연 칸의 일: Codex의 sandbox는 끄고 칸이 벽이다 (Claude Code와 같은 조건. Docker 안에서 Codex sandbox가 도는지도 불확실).
     // 셸 명령은 Codex가 받은 환경(프록시 · 칸의 홈)을 그대로 쓴다
@@ -144,6 +148,13 @@ export class CodexCli implements AiTool {
         `command = ${JSON.stringify(run.command)}`,
         `args = [${run.args.map((a) => JSON.stringify(a)).join(', ')}]`,
       );
+    if (mcpUrl !== null && devtools)
+      lines.push(
+        '',
+        `[mcp_servers.${DevtoolsMcp.SERVER}]`,
+        `command = ${JSON.stringify(devtools.command)}`,
+        `args = [${devtools.args.map((a) => JSON.stringify(a)).join(', ')}]`,
+      );
     if (mcpUrl !== null)
       tools.forEach((tool, i) => {
         const headers = Object.keys(tool.headers).map(
@@ -184,11 +195,12 @@ export class CodexCli implements AiTool {
     );
     const mcp = job.runToken === null ? null : this.mcpUrl;
     this.browser = mcp === null ? null : BrowserMcp.for(job, this.browserUrl);
+    this.devtools = mcp === null ? null : DevtoolsMcp.for(job);
     this.shell = job.sandboxed && room !== null && mcp !== null;
     this.tools = mcp === null || job.sandboxed ? [] : job.runtime.tools;
     await writeFile(
       join(workspace.configDir, 'config.toml'),
-      CodexCli.configToml(mcp, this.browser, this.shell, job.runtime, this.tools),
+      CodexCli.configToml(mcp, this.browser, this.shell, job.runtime, this.tools, this.devtools),
       {
         mode: 0o600,
       },
@@ -261,6 +273,7 @@ export class CodexCli implements AiTool {
         CodexStream.SERVER,
         ...(this.browser ? [BrowserMcp.SERVER] : []),
         ...(this.browser && BrowserRun.for(this.browser.plan) ? [BrowserRun.SERVER] : []),
+        ...(this.devtools ? [DevtoolsMcp.SERVER] : []),
         ...this.tools.map((t) => t.server),
       ],
       this.shell,
