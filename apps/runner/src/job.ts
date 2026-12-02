@@ -3,6 +3,7 @@ import { ChatTurn } from './chat-turn';
 import { CliRuntime } from './cli-runtime';
 import { JobLineage } from './job-lineage';
 import { type JobNote, JobNotes } from './job-notes';
+import { JobProfile } from './job-profile';
 import { JobRefs, type RefPhotos } from './job-refs';
 import { JobRoute } from './job-route';
 import { JobTarget } from './job-target';
@@ -322,6 +323,8 @@ export class Job {
     const parts = [
       this.lineage?.head(prompts) ?? '',
       prompts.fill('intro', { agent: this.agentName, role: this.agentRole }),
+      // 나에 대한 기록 (Moida 2 S4b): 역할 소개 바로 다음
+      ...this.notes.filter((n) => n instanceof JobProfile).map((n) => n.part(prompts)),
       prompts.fill('task', { title: this.title, instruction: this.instruction }),
       this.deliver ? prompts.fill('deliver', { deliver: this.deliver }) : '',
     ].filter(Boolean);
@@ -333,7 +336,8 @@ export class Job {
       );
     }
     if (this.revisionNote) parts.push(prompts.fill('revision', { note: this.revisionNote }));
-    for (const note of this.notes) parts.push(note.part(prompts));
+    for (const note of this.notes)
+      if (!(note instanceof JobProfile)) parts.push(note.part(prompts));
     if (this.subtaskResults.length > 0)
       parts.push(SubtaskResult.part(prompts, this.subtaskResults, this.wake, this.roundsLeft));
     if (this.brief) parts.push(this.brief);

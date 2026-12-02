@@ -3,6 +3,7 @@ import { JobDecided } from './job-decided';
 import { JobLeadReplies } from './job-lead-replies';
 import { JobLedger } from './job-ledger';
 import { JobPlan } from './job-plan';
+import { JobProfile } from './job-profile';
 import { JobRoute } from './job-route';
 import { JobRules } from './job-rules';
 import { JobSkills } from './job-skills';
@@ -16,7 +17,7 @@ export interface JobNote {
 }
 
 /**
- * 지시문에 더할 payload의 단락들 (있는 것만, 이 순서로): set_plan으로 정한 계획(JobPlan, 2026-11-20) · 앞 단계의 결과
+ * 지시문에 더할 payload의 단락들 (있는 것만, 이 순서로): 나에 대한 기록(JobProfile, next_jobs의 profile, Moida 2 S4b: 역할 소개 다음에 그린다) · set_plan으로 정한 계획(JobPlan, 2026-11-20) · 앞 단계의 결과
  * (JobAfter, D2 순서가 있는 위임) · 대표의 답(JobLeadReplies, 2026-11-24 대표 ↔ 에이전트 대화) · 이 일의 방법(JobRoute, C4 2026-11-27) · 검증 · 고치기(JobVerify, L2 2026-11-27) ·
  * 확인 필요 판단의 답(JobDecided, L3 2026-11-28) · 계획을 다시 세울 때(JobLedger, 2026-11-28 진행 장부) ·
  * 배운 규칙(JobRules, next_jobs의 rules, 2026-11-28) · 쓸 수 있는 스킬(JobSkills, next_jobs의 skill_choices, 2026-11-28 역할마다 스킬을 키운다:
@@ -27,6 +28,8 @@ export class JobNotes {
   /** raw는 next_jobs의 일 하나 (rules · skill_choices) */
   static from(payload: Json, raw: Json): readonly JobNote[] {
     return [
+      // 나에 대한 기록 (Moida 2 S4b): Job.prompt가 역할 소개 바로 다음으로 옮긴다
+      JobProfile.from(raw.list('profile')),
       JobPlan.from(payload),
       JobAfter.from(payload),
       JobLeadReplies.from(payload),

@@ -178,7 +178,7 @@ describe('역할마다 스킬을 키운다', () => {
     await finish(job);
 
     const role = ok(await api.get('/api/skill-roles/designer', owner));
-    assert.equal(role.roleName, '디자이너');
+    assert.equal(role.roleName, '디자인 에이전트');
     const grown = (role.skills as Json[]).find((s) => s.name === 'moida-make') as Json;
     assert.ok(grown.tasks >= 1, '고른 일이 그 역할의 점수가 된다');
     assert.equal(grown.score, null, '끝난 일이 적으면 판단 보류');
@@ -230,7 +230,7 @@ describe('역할마다 스킬을 키운다', () => {
     const draft = (await drafts()).find((d) => d.id === risky.draft_id) as Json;
     assert.deepEqual(
       [draft.isNew, draft.roleName, draft.task.status, draft.sourceUrl],
-      [true, '디자이너', 'running', base.source_url],
+      [true, '디자인 에이전트', 'running', base.source_url],
     );
     const early = await api.request('POST', `/api/skill-drafts/${draft.id}/adopt`, owner, {
       version: draft.version,

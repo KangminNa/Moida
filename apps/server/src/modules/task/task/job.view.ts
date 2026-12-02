@@ -4,6 +4,7 @@ import type {
   ExternalToolRow,
   LearnedRuleRow,
   OutputRow,
+  ProfileNoteRow,
   TaskRow,
 } from '../task.tables';
 
@@ -287,6 +288,14 @@ export class JobView {
     return this;
   }
 
+  /** 나에 대한 기록 (Moida 2 S4b, 러너가 틀 profile로 그린다): 끝내지 않은 줄, 에이전트의 일에만 */
+  private profile: readonly Pick<ProfileNoteRow, 'block' | 'body' | 'certainty'>[] = [];
+
+  withProfile(lines: readonly Pick<ProfileNoteRow, 'block' | 'body' | 'certainty'>[]): this {
+    this.profile = lines;
+    return this;
+  }
+
   /** 이 일에 맞는 배운 규칙 (2026-11-28, 러너가 틀 rules로 그린다) */
   private rules: readonly Pick<LearnedRuleRow, 'seq' | 'body'>[] = [];
 
@@ -364,6 +373,7 @@ export class JobView {
       })),
       rounds_left: this.roundsLeft,
       tools: this.tools.map((t) => t.toJSON()),
+      profile: this.profile.map((p) => ({ block: p.block, body: p.body, certainty: p.certainty })),
       rules: this.rules.map((r) => ({ seq: r.seq, body: r.body })),
       skill_choices: this.skillChoices.map((c) => ({ ...c })),
       run: this.run?.toJSON() ?? null,

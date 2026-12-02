@@ -16,6 +16,7 @@ import type {
   Engine,
   EngineList,
   ExternalToolList,
+  ProfileList,
   RuleList,
   Runner,
   RunnerList,
@@ -128,6 +129,14 @@ export function useEngines(): readonly Engine[] {
 /** 목표 나무. 목표마다 이어진 작업 수가 있어 작업이 바뀔 때도 다시 읽는다 */
 
 /** 배운 규칙 (2026-11-28): 만들기 · 내리기는 승인 · 콘솔에서 바뀌고, 도움 · 해로움은 판정 · 수정 요청마다 쌓인다 */
+/** 나에 대한 기록 (Moida 2 S4b): AI의 제안은 승인되면 바뀐다 */
+export function useProfile() {
+  return useLiveValue('profile', () => api<ProfileList>('GET', '/api/profile'), [
+    'task.approval.*',
+    'task.setting.changed',
+  ]);
+}
+
 export function useRules() {
   return useLiveValue('rules', () => api<RuleList>('GET', '/api/rules'), [
     'task.rule.changed',

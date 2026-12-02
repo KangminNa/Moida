@@ -13,6 +13,8 @@ export class TaskCapabilities implements OnModuleInit {
     CapabilityService,
     CapabilityApprovedHandler,
   ] as const;
+  /** mcp가 능력 도구를 만들 때 부르는 것 */
+  static readonly EXPORTS = [CapabilityService] as const;
 
   constructor(
     private readonly workers: CoreWorkers,

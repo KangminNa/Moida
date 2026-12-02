@@ -442,6 +442,35 @@ export interface PlanUsageRow {
 }
 export type PlanUsageNew = Partial<PlanUsageRow> & Pick<PlanUsageRow, 'space_id' | 'tool' | 'period' | 'percent' | 'resets_at'>;
 
+/** task.profile_notes.block (값 목록 CHECK) */
+export const PROFILE_NOTE_BLOCK = ['me', 'company', 'work'] as const;
+export type ProfileNoteBlock = (typeof PROFILE_NOTE_BLOCK)[number];
+/** task.profile_notes.certainty (값 목록 CHECK) */
+export const PROFILE_NOTE_CERTAINTY = ['stated', 'inferred'] as const;
+export type ProfileNoteCertainty = (typeof PROFILE_NOTE_CERTAINTY)[number];
+/** task.profile_notes.written_by (값 목록 CHECK) */
+export const PROFILE_NOTE_WRITTEN_BY = ['owner', 'ai'] as const;
+export type ProfileNoteWrittenBy = (typeof PROFILE_NOTE_WRITTEN_BY)[number];
+/** task.profile_notes.ended_by (값 목록 CHECK) */
+export const PROFILE_NOTE_ENDED_BY = ['owner', 'ai'] as const;
+export type ProfileNoteEndedBy = (typeof PROFILE_NOTE_ENDED_BY)[number];
+/** task.profile_notes */
+export interface ProfileNoteRow {
+  id: string;
+  space_id: string;
+  block: ProfileNoteBlock;
+  body: string;
+  certainty: ProfileNoteCertainty;
+  written_by: ProfileNoteWrittenBy;
+  source: string | null;
+  approval_id: string | null;
+  ended_at: Date | null;
+  ended_by: ProfileNoteEndedBy | null;
+  version: number;
+  created_at: Date;
+}
+export type ProfileNoteNew = Partial<ProfileNoteRow> & Pick<ProfileNoteRow, 'id' | 'space_id' | 'block' | 'body' | 'certainty' | 'written_by'>;
+
 /** task.rule_marks.mark (값 목록 CHECK) */
 export const RULE_MARK_MARK = ['helpful', 'harmful'] as const;
 export type RuleMarkMark = (typeof RULE_MARK_MARK)[number];

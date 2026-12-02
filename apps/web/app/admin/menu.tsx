@@ -45,6 +45,7 @@ export const DOCK = [
     tabs: true,
     pages: [
       { href: AGENTS_HREF, name: '에이전트' },
+      { href: '/admin/profile', name: '나에 대한 기록' },
       { href: '/admin/rules', name: '배운 규칙' },
       { href: '/admin/tasks', name: '작업 기록' },
     ],

@@ -43,6 +43,7 @@ import type {
   OutputShareListView,
   OutputShareView,
 } from '../../../server/src/modules/task/output-share/output-share.view';
+import type { ProfileListView } from '../../../server/src/modules/task/profile/profile-note.view';
 import type { RuleListView } from '../../../server/src/modules/task/rule/rule.view';
 import type {
   RunnerListView,
@@ -93,6 +94,8 @@ export type OutputUsage = OutputPage['usage'];
 export type OutputSaved = ReturnType<OutputSavedView['toJSON']>;
 export type OutputShare = ReturnType<OutputShareView['toJSON']>;
 export type OutputShareList = ReturnType<OutputShareListView['toJSON']>;
+export type ProfileList = ReturnType<ProfileListView['toJSON']>;
+export type ProfileNote = ProfileList['notes'][number];
 export type RuleList = ReturnType<RuleListView['toJSON']>;
 export type Rule = RuleList['rules'][number];
 export type SkillList = ReturnType<SkillListView['toJSON']>;

@@ -95,7 +95,7 @@ before(async () => {
       await db.sql`SELECT preset, id FROM task.agents WHERE preset IS NOT NULL AND deleted_at IS NULL`
     ).map((r) => [String(r.preset), String(r.id)]),
   );
-  assert.equal(presets.size, 7, '역할 에이전트 일곱');
+  assert.equal(presets.size, 12, '역할 에이전트 열둘');
   // 앞 파일이 만든 에이전트 · 역할 에이전트는 이 파일 동안 멈춘다: 두 에이전트 사이에서만 고르게 (역할 에이전트는 테스트마다 켠다)
   paused = (
     await db.sql`
