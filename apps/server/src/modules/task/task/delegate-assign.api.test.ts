@@ -262,7 +262,7 @@ describe('역할로 맡기기 (2026-11-28)', () => {
     assert.equal(delegated.ok, true, delegated.text);
     const made = await agentsOf(turn.task.id);
     assert.equal(made.get('지정'), busy.id);
-    assert.equal(made.get('아무나'), idle.id, '작가가 멈춰 덜 바쁜 에이전트');
+    assert.equal(made.get('아무나'), idle.id, '글쓰기 에이전트가 멈춰 덜 바쁜 에이전트');
   });
 
   test('모르는 역할은 400, 역할이 받지 않는 종류는 거절한다', async () => {
@@ -276,7 +276,7 @@ describe('역할로 맡기기 (2026-11-28)', () => {
       subtasks: [sub('코드', { role: 'writer', kind: 'make' })],
     });
     assert.equal(wrong.ok, false);
-    assert.match(wrong.text, /작가에게는 general · draft_post 일만 맡겨요/);
+    assert.match(wrong.text, /글쓰기 에이전트에게는 general · draft_post 일만 맡겨요/);
     assert.equal((await agentsOf(turn.task.id)).size, 0);
   });
 });

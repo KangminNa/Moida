@@ -123,6 +123,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/output-shares/open/:token': 404,
   'GET /api/posts/:id': 403,
   'GET /api/push/key': 403,
+  'GET /api/profile': 403,
   'GET /api/rules': 403,
   'GET /api/skill-drafts': 403,
   'GET /api/skill-roles/:role': 403,
