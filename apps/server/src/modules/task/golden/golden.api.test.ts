@@ -138,10 +138,11 @@ describe('골든 과제', () => {
       turns.push(String(turn.task.id));
       await finish(turn, '세 줄 요약: 하나 · 둘 · 셋');
     }
-    // 세 번째 회차가 끝나 후보가 셋: 서버가 그 주의 후보 고르기를 Moda에게 맡긴다 (주마다 하나)
+    // 후보가 셋이 되면 서버가 그 주의 후보 고르기를 Moda에게 맡긴다 (주마다 하나)
     const pick = await take((j) => String(j.task.title) === '골든 과제 후보 고르기', '후보 고르기');
     assert.match(String(pick.instruction), /# 골든 과제 후보 고르기/);
-    for (const id of turns) assert.ok(String(pick.instruction).includes(id), '후보마다 task_id');
+    // 앞 시험의 회차도 후보일 수 있어 고르기는 더 일찍 생길 수 있다: 이 시험의 첫 회차는 늘 후보에 있다
+    assert.ok(String(pick.instruction).includes(String(turns[0])), '후보마다 task_id');
     const token = String(pick.run_token);
     const wrong = await call(token, 'task_golden_propose', {
       task_id: randomUUID(),
