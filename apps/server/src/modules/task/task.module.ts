@@ -72,7 +72,6 @@ import { ScheduleFollowHandler } from './schedule/schedule-follow.handler';
 import { SettingApplyHandler } from './setting-change/setting-apply.handler';
 import { SettingQuery } from './setting-change/setting-change.query';
 import { SettingChangeService } from './setting-change/setting-change.service';
-import { SourceService } from './source/source.service';
 import { AgentlessService } from './task/agentless.service';
 import { AgentlessRequestHandler } from './task/agentless-request.handler';
 import { JobService } from './task/job.service';
@@ -92,11 +91,13 @@ import { TaskTrashService } from './task/task-trash.service';
 import events from './task.events.json';
 import { TaskCapabilities } from './task-capabilities';
 import { TaskConnectors } from './task-connectors';
+import { TaskGolden } from './task-golden';
 import { TaskNotices } from './task-notices';
 import { TaskProfile } from './task-profile';
 import { TaskRules } from './task-rules';
 import { TaskSettings } from './task-settings';
 import { TaskSkills } from './task-skills';
+import { TaskSources } from './task-sources';
 import { TaskTools } from './task-tools';
 import { AiPriceController } from './usage/ai-price.api';
 import { AiPriceService } from './usage/ai-price.service';
@@ -105,9 +106,6 @@ import { UsageQuery } from './usage/usage.query';
 import { VerdictHandler } from './verdict/verdict.handler';
 import { VerdictService } from './verdict/verdict.service';
 import { LinkPreviewController } from './web/link-preview.api';
-import { LinkPreviewQuery } from './web/link-preview.query';
-import { WebQuery } from './web/web.query';
-import { WebPageGateway } from './web/web-page.gateway';
 
 // 에이전트가 일하고 주인이 결재하는 구조: 에이전트(대표 · 역할 에이전트), 스케줄, 목표, 작업(실행 기록 · 위임), 결재. platform에만 의존한다.
 // 결재 뒤 실행은 대상을 가진 모듈이 이벤트로 한다. task.approval.granted를 받는 모듈이 expect도 적는다 (지금은 blog).
@@ -150,6 +148,8 @@ import { WebPageGateway } from './web/web-page.gateway';
     ...TaskCapabilities.PROVIDERS,
     // 나에 대한 기록 (Moida 2 S4b). 잇기는 TaskProfile
     ...TaskProfile.PROVIDERS,
+    // 골든 과제 (Moda 2 S4a). 잇기는 TaskGolden
+    ...TaskGolden.PROVIDERS,
     // 러너 스킬과 역할마다 스킬을 키우기 (2026-11-28). 잇기는 TaskSkills
     ...TaskSkills.PROVIDERS,
     // 결과물의 공간 한도 · 디스크 여유 (MOIDA_OUTPUTS_MAX_GB · MOIDA_DISK_RESERVE_GB)
@@ -168,7 +168,6 @@ import { WebPageGateway } from './web/web-page.gateway';
     ChatUpdateHandler,
     // 결과 결재 (2차 2단계): 가라앉은 회차 → 검사 · 검토 · 결과 카드, 카드의 수정 요청 · 반려 → 멈추고 다음 회차
     ChatResultService,
-    SourceService,
     JobSubmitService,
     AppCodeCardService,
     ChatResultHandler,
@@ -181,10 +180,8 @@ import { WebPageGateway } from './web/web-page.gateway';
     AppCodeCardHandler,
     // 승인 뒤 이어서 (O-2): 대표가 continue로 올린 설정 바꾸기가 적용되어 끝난 회차 → 같은 대화의 다음 회차
     ChatContinueHandler,
-    // 주소 읽기 (read_url): 서버가 AI 대신 연다. 목줄은 WebReach
-    WebPageGateway,
-    WebQuery,
-    LinkPreviewQuery,
+    // 주소 읽기 (read_url) · 링크 미리보기 · 출처 장부 (Moida 2 찾기). 목록은 TaskSources
+    ...TaskSources.PROVIDERS,
     OutputPurgeJob,
     // 자동화 레시피 (2차 5단계): 레시피의 일이 끝나면 그 뒤의 레시피 (계기 after)
     ScheduleFollowHandler,
@@ -220,6 +217,7 @@ import { WebPageGateway } from './web/web-page.gateway';
     RunnerController,
     ...TaskSkills.CONTROLLERS,
     ...TaskProfile.CONTROLLERS,
+    ...TaskGolden.CONTROLLERS,
     OutputController,
     OutputShareController,
     ChatController,

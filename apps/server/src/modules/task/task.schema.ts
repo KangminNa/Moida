@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, real, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalStatus, ChatDeliver, ChatEffort, ChatStopMode, ChatUpdateKind, ExternalToolAuth, ExternalToolStatus, GoalRunCheckpoint, GoalRunStatus, GoalStatus, LearnedRuleScope, LearnedRuleStatus, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, RuleMarkMark, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, SkillDraftAction, SkillDraftStatus, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict } from './task.tables';
+import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalStatus, ChatDeliver, ChatEffort, ChatStopMode, ChatUpdateKind, ExternalToolAuth, ExternalToolStatus, GoalRunCheckpoint, GoalRunStatus, GoalStatus, GoldenTaskStatus, LearnedRuleScope, LearnedRuleStatus, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, RuleMarkMark, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, SkillDraftAction, SkillDraftStatus, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict } from './task.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const xid8Column = customType<{ data: string }>({ dataType: () => 'xid8' });
@@ -285,6 +285,22 @@ export const goals = taskSchema.table('goals', {
   description: text('description').notNull(),
   status: text('status').$type<GoalStatus>().notNull(),
   sort: integer('sort').notNull(),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** task.golden_tasks */
+export const goldenTasks = taskSchema.table('golden_tasks', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  source_task_id: uuid('source_task_id').notNull(),
+  agent_id: uuid('agent_id').notNull(),
+  title: text('title').notNull(),
+  instruction: text('instruction').notNull(),
+  criteria: text('criteria').array().notNull(),
+  status: text('status').$type<GoldenTaskStatus>().notNull(),
+  note: text('note'),
+  decided_at: timestamp('decided_at', { withTimezone: true }),
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });

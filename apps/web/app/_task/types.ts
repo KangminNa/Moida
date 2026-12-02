@@ -35,6 +35,7 @@ import type {
   ExternalToolListView,
   OAuthStartView,
 } from '../../../server/src/modules/task/external-tool/external-tool.view';
+import type { GoldenListView } from '../../../server/src/modules/task/golden/golden.view';
 import type {
   OutputPageView,
   OutputSavedView,
@@ -96,6 +97,8 @@ export type OutputShare = ReturnType<OutputShareView['toJSON']>;
 export type OutputShareList = ReturnType<OutputShareListView['toJSON']>;
 export type ProfileList = ReturnType<ProfileListView['toJSON']>;
 export type ProfileNote = ProfileList['notes'][number];
+export type GoldenList = ReturnType<GoldenListView['toJSON']>;
+export type Golden = GoldenList['goldens'][number];
 export type RuleList = ReturnType<RuleListView['toJSON']>;
 export type Rule = RuleList['rules'][number];
 export type SkillList = ReturnType<SkillListView['toJSON']>;

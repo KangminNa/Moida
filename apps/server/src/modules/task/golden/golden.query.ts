@@ -1,0 +1,139 @@
+import { Injectable } from '@nestjs/common';
+import { type Actor, BaseQuery, Forbidden, SystemActor } from '../../platform';
+import { ChatRequest } from '../chat/chat-request.policy';
+import { TaskScore } from '../task/task-score.policy';
+import { goldenTasks } from '../task.schema';
+import type { GoldenTaskRow, TaskRow } from '../task.tables';
+import { type GoldenRunRow, GoldenRuns } from './golden.policy';
+import { GoldenListView, GoldenTaskView } from './golden.view';
+
+/** 후보 고르기에 싣는 일 한 줄 */
+export type GoldenCandidateRow = Pick<TaskRow, 'id' | 'title' | 'instruction' | 'agent_id'>;
+
+// 골든 과제 읽기 (Moda 2 S4a): 콘솔의 목록(과제 · 최근 묶음의 pass^k), 후보(최근 30일 내가 맡겨 한 번에 통과한 대화 회차),
+// 서버 자신의 확인(그 주의 묶음 · 후보 고르기가 있는가)
+@Injectable()
+export class GoldenQuery extends BaseQuery {
+  async list(actor: Actor): Promise<GoldenListView> {
+    actor.assertOwner();
+    const spaceId = actor.requireSpace();
+    const rows = await this.rows(goldenTasks, { space_id: spaceId }, { order: ['created_at'] });
+    const batches = GoldenRuns.batches(await this.runs(spaceId));
+    const latest = (id: string) => {
+      for (const b of batches) {
+        const g = b.goldens.find((x) => x.id === id);
+        if (g) return { batch: b.batch, runs: g.runs, scored: g.scored, passed: g.passed };
+      }
+      return null;
+    };
+    return new GoldenListView(
+      rows.map((r) => new GoldenTaskView(r, latest(r.id))),
+      batches.map((b) => ({
+        batch: b.batch,
+        at: b.at,
+        passK: GoldenRuns.passK(b),
+        goldens: b.goldens.length,
+      })),
+      GoldenRuns.K,
+    );
+  }
+
+  /** 돌릴 과제: 고른 것 (오래된 것부터 ACTIVE_MAX개) */
+  async active(actor: Actor, spaceId: string): Promise<GoldenTaskRow[]> {
+    GoldenQuery.assertSystemOrOwner(actor, spaceId);
+    return this.sql<GoldenTaskRow[]>`
+      SELECT * FROM task.golden_tasks WHERE space_id = ${spaceId} AND status = 'active'
+      ORDER BY created_at LIMIT ${GoldenRuns.ACTIVE_MAX}`;
+  }
+
+  /** 하나 (채점 일을 만들 때) */
+  async one(actor: Actor, spaceId: string, id: string): Promise<GoldenTaskRow | null> {
+    GoldenQuery.assertSystemOrOwner(actor, spaceId);
+    return this.row(goldenTasks, { space_id: spaceId, id });
+  }
+
+  /** 내리지 않은 과제 수 */
+  async liveCount(actor: Actor, spaceId: string): Promise<number> {
+    GoldenQuery.assertSystemOrOwner(actor, spaceId);
+    const [row] = await this.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM task.golden_tasks WHERE space_id = ${spaceId} AND status <> 'retired'`;
+    return Number(row?.n ?? 0);
+  }
+
+  /**
+   * 후보: 최근 CANDIDATE_DAYS일 끝난 대화 회차(관리자의 메시지, 서버가 다시 맡긴 회차는 빼고) 가운데 관리자가 돌려보내지 않았고
+   * 아직 과제가 아닌 것 (최근 것부터)
+   */
+  async candidates(actor: Actor, spaceId: string, now: Date): Promise<GoldenCandidateRow[]> {
+    GoldenQuery.assertSystemOrOwner(actor, spaceId);
+    const since = new Date(now.getTime() - GoldenRuns.CANDIDATE_DAYS * 86_400_000);
+    return this.sql<GoldenCandidateRow[]>`
+      SELECT t.id, t.title, left(t.instruction, 600) AS instruction, t.agent_id FROM task.tasks t
+      WHERE t.space_id = ${spaceId} AND t.status = 'done' AND t.finished_at >= ${since}
+        AND t.agent_id IS NOT NULL AND t.parent_id IS NULL
+        AND t.request_id LIKE ${`${ChatRequest.TURN_PREFIX}%`} AND t.request_id ~ ':[0-9]+$'
+        AND coalesce(t.payload->'chat'->>'fix', '') <> 'true'
+        AND ${TaskScore.sentBack(this.sql, 't.id')} = 0
+        AND NOT EXISTS (SELECT 1 FROM task.golden_tasks g WHERE g.source_task_id = t.id)
+      ORDER BY t.finished_at DESC LIMIT ${GoldenRuns.CANDIDATES_MAX}`;
+  }
+
+  /** 그 request_id의 일이 이미 있는가 (그 주의 묶음 · 후보 고르기) */
+  async requested(actor: Actor, spaceId: string, prefix: string): Promise<boolean> {
+    GoldenQuery.assertSystemOrOwner(actor, spaceId);
+    const [row] = await this.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM task.tasks
+      WHERE space_id = ${spaceId} AND request_id LIKE ${`${prefix}%`}`;
+    return Number(row?.n ?? 0) > 0;
+  }
+
+  /** 끝난 일 하나 (골든 일인지 · 대화 회차인지 본다) */
+  async taskOf(
+    actor: Actor,
+    spaceId: string,
+    taskId: string,
+  ): Promise<Pick<TaskRow, 'request_id' | 'payload' | 'result' | 'parent_id'> | null> {
+    GoldenQuery.assertSystemOrOwner(actor, spaceId);
+    const [row] = await this.sql<
+      Pick<TaskRow, 'request_id' | 'payload' | 'result' | 'parent_id'>[]
+    >`
+      SELECT request_id, payload, result, parent_id FROM task.tasks
+      WHERE space_id = ${spaceId} AND id = ${taskId}`;
+    return row ?? null;
+  }
+
+  /** 공간의 대표 (후보 고르기를 맡긴다). 없으면 null */
+  async leadOf(actor: Actor, spaceId: string): Promise<string | null> {
+    GoldenQuery.assertSystemOrOwner(actor, spaceId);
+    const [row] = await this.sql<{ id: string }[]>`
+      SELECT id FROM task.agents WHERE space_id = ${spaceId} AND lead AND deleted_at IS NULL`;
+    return row?.id ?? null;
+  }
+
+  /** 채점할 검토 에이전트 (멈추지 않은). 없으면 null */
+  async reviewerOf(actor: Actor, spaceId: string): Promise<string | null> {
+    GoldenQuery.assertSystemOrOwner(actor, spaceId);
+    const [row] = await this.sql<{ id: string }[]>`
+      SELECT id FROM task.agents WHERE space_id = ${spaceId} AND preset = 'reviewer'
+        AND deleted_at IS NULL AND status = 'active'`;
+    return row?.id ?? null;
+  }
+
+  /** 최근 돌린 일과 그 채점 (60일) */
+  private runs(spaceId: string): Promise<GoldenRunRow[]> {
+    return this.sql<GoldenRunRow[]>`
+      SELECT t.request_id, t.status, r.status AS review_status, r.result AS review_result, t.created_at
+      FROM task.tasks t
+      LEFT JOIN task.tasks r ON r.space_id = t.space_id AND r.request_id = t.request_id || ${GoldenRuns.REVIEW}
+      WHERE t.space_id = ${spaceId} AND t.request_id LIKE ${`${GoldenRuns.PREFIX}%`}
+        AND t.request_id NOT LIKE ${`%${GoldenRuns.REVIEW}`}
+        AND t.created_at >= now() - interval '60 days'
+      ORDER BY t.created_at`;
+  }
+
+  private static assertSystemOrOwner(actor: Actor, spaceId: string): void {
+    if (actor instanceof SystemActor) return;
+    actor.assertOwner();
+    if (actor.spaceId !== spaceId) throw new Forbidden('space');
+  }
+}

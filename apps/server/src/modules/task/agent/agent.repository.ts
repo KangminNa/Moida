@@ -75,6 +75,7 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
             FROM task.tasks t
             CROSS JOIN LATERAL (SELECT coalesce(sum(ev.tokens), 0) AS tokens FROM task.task_events ev WHERE ev.task_id = t.id) k
             WHERE t.agent_id = a.id AND t.status IN ('done', 'failed') AND t.finished_at >= ${scoreSince}
+              AND ${TaskScore.real(this.sql, 't')}
             GROUP BY 1) x), '[]'::json) AS engines
       FROM task.agents a
       LEFT JOIN work w ON w.agent_id = a.id
@@ -146,6 +147,7 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
           SELECT sum(tokens) AS tokens FROM task.task_events WHERE task_id = t.id AND tokens > 0
         ) e ON true
         WHERE t.space_id = ${spaceId} AND t.agent_id IS NOT NULL AND t.finished_at >= ${since}
+          AND ${TaskScore.real(this.sql, 't')}
         GROUP BY t.agent_id
       )
       SELECT a.id AS agent_id,

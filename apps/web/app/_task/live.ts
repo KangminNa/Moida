@@ -16,6 +16,7 @@ import type {
   Engine,
   EngineList,
   ExternalToolList,
+  GoldenList,
   ProfileList,
   RuleList,
   Runner,
@@ -130,6 +131,10 @@ export function useEngines(): readonly Engine[] {
 
 /** 배운 규칙 (2026-11-28): 만들기 · 내리기는 승인 · 콘솔에서 바뀌고, 도움 · 해로움은 판정 · 수정 요청마다 쌓인다 */
 /** 나에 대한 기록 (Moida 2 S4b): AI의 제안은 승인되면 바뀐다 */
+export function useGolden() {
+  return useLiveValue('golden', () => api<GoldenList>('GET', '/api/golden'), ['task.task.changed']);
+}
+
 export function useProfile() {
   return useLiveValue('profile', () => api<ProfileList>('GET', '/api/profile'), [
     'task.approval.*',

@@ -40,6 +40,11 @@ export class TaskScore {
       AND ${sql(`${alias}.action`)} <> ALL(${[...TaskScore.SKIP]}::text[])`;
   }
 
+  /** SQL 조건: 일(alias)이 실제 일인가 (골든 과제를 다시 돌린 일 · 그 채점은 성적에서 뺀다, Moda 2 S4a) */
+  static real(sql: Sql, alias: string) {
+    return sql`coalesce(${sql(`${alias}.request_id`)}, '') NOT LIKE 'golden:%'`;
+  }
+
   /** SQL 값(int): 그 일(taskId는 일 id 칸, 예 't.id')을 관리자가 돌려보낸 수 */
   static sentBack(sql: Sql, taskId: string) {
     return sql`(SELECT count(*) FROM task.approvals sb

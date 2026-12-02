@@ -146,7 +146,7 @@ export class SkillUseQuery extends BaseQuery {
       ), per_task AS (
         SELECT used.*, t.status, g.preset AS role,
           ${TaskScore.sentBack(this.sql, 'used.task_id')} AS sent_back
-        FROM used JOIN task.tasks t ON t.id = used.task_id
+        FROM used JOIN task.tasks t ON t.id = used.task_id AND ${TaskScore.real(this.sql, 't')}
         LEFT JOIN task.agents g ON g.id = t.agent_id
       )
       SELECT skill, role, source, revision, hash,

@@ -359,6 +359,26 @@ export interface GoalRow {
 }
 export type GoalNew = Partial<GoalRow> & Pick<GoalRow, 'id' | 'space_id' | 'title'>;
 
+/** task.golden_tasks.status (값 목록 CHECK) */
+export const GOLDEN_TASK_STATUS = ['proposed', 'active', 'retired'] as const;
+export type GoldenTaskStatus = (typeof GOLDEN_TASK_STATUS)[number];
+/** task.golden_tasks */
+export interface GoldenTaskRow {
+  id: string;
+  space_id: string;
+  source_task_id: string;
+  agent_id: string;
+  title: string;
+  instruction: string;
+  criteria: readonly string[];
+  status: GoldenTaskStatus;
+  note: string | null;
+  decided_at: Date | null;
+  version: number;
+  created_at: Date;
+}
+export type GoldenTaskNew = Partial<GoldenTaskRow> & Pick<GoldenTaskRow, 'id' | 'space_id' | 'source_task_id' | 'agent_id' | 'title' | 'instruction' | 'criteria'>;
+
 /** task.learned_rules.scope (값 목록 CHECK) */
 export const LEARNED_RULE_SCOPE = ['all', 'role', 'app'] as const;
 export type LearnedRuleScope = (typeof LEARNED_RULE_SCOPE)[number];

@@ -94,7 +94,7 @@ export class SkillQuery extends BaseQuery {
           ${TaskScore.sentBack(this.sql, 'f.task_id')} AS sent_back,
           (SELECT coalesce(sum(e.tokens), 0) FROM task.task_events e
             WHERE e.task_id = f.task_id AND e.tokens > 0)::float8 AS tokens
-        FROM firsts f JOIN task.tasks t ON t.id = f.task_id
+        FROM firsts f JOIN task.tasks t ON t.id = f.task_id AND ${TaskScore.real(this.sql, 't')}
       )
       SELECT skill_source AS source, skill_revision AS revision, skill_hash AS hash,
         count(*)::int AS tasks,
