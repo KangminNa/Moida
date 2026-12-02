@@ -518,6 +518,9 @@ export const skills = taskSchema.table('skills', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   retired_at: timestamp('retired_at', { withTimezone: true }),
+  pilot_revision: integer('pilot_revision'),
+  pilot_started_at: timestamp('pilot_started_at', { withTimezone: true }),
+  pilot_draft_id: uuid('pilot_draft_id'),
 });
 
 /** task.sources */

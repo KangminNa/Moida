@@ -18,6 +18,8 @@ export class TaskNotices implements OnModuleInit {
   static readonly CONNECTOR_CHANGED = 'task.connector.changed';
   /** Moda가 품질 · 비용 칸을 바꿈 (Moda 2 S4a, D1: 승인 없이 바꾸고 알린다, 기록만) */
   static readonly LEAD_TUNED = 'task.lead.tuned';
+  /** 스킬 바뀜 (Moda 2 S4c, D16: 시험 · 시범을 통과하면 Moda가 반영하고 알린다, 기록만) */
+  static readonly SKILL_CHANGED = 'task.skill.changed';
   private static readonly APPROVAL_ENDED = [
     'task.approval.granted',
     'task.approval.rejected',
@@ -102,5 +104,6 @@ export class TaskNotices implements OnModuleInit {
       new NoticeKind(TaskNotices.CONNECTOR_CHANGED, '커넥터 도구 바뀜', NoticeKind.IMMEDIATE),
     );
     this.catalog.define(new NoticeKind(TaskNotices.LEAD_TUNED, 'Moda의 설정 바꿈', NoticeKind.LOG));
+    this.catalog.define(new NoticeKind(TaskNotices.SKILL_CHANGED, '스킬 바뀜', NoticeKind.LOG));
   }
 }

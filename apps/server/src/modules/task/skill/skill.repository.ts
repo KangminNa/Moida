@@ -4,6 +4,7 @@ import type { SkillRevisionRow, SkillRow } from '../task.tables';
 import { Skill } from './skill';
 import type { SkillFiles } from './skill-files';
 import { SkillPackage } from './skill-package';
+import { SkillPilot } from './skill-pilot.policy';
 
 // task.skills ↔ Skill. 판(task.skill_revisions)은 saveParts로 함께 넣는다 (추가만).
 export class SkillRepository extends TableRepository<SkillRow, Skill> {
@@ -46,8 +47,23 @@ export class SkillRepository extends TableRepository<SkillRow, Skill> {
     spaceId: string,
     name: string,
     repo: SkillFiles | null,
+    /** 이 일의 판 고르기 (Moda 2 S4c 시범): 시범 중이고 이 일이 시범 몫(SkillPilot.inPilot)이면 시범 판 */
+    taskId: string | null = null,
   ): Promise<SkillPackage | null> {
+    if (taskId !== null && SkillPilot.inPilot(taskId)) {
+      const [pilot] = await this.sql<SkillRevisionRow[]>`
+        SELECT r.* FROM task.skills s
+        JOIN task.skill_revisions r ON r.skill_id = s.id AND r.revision = s.pilot_revision
+        WHERE s.space_id = ${spaceId} AND s.name = ${name}`;
+      if (pilot) return SkillPackage.pick(name, pilot, repo);
+    }
     return SkillPackage.pick(name, await this.activeRevision(spaceId, name), repo);
+  }
+
+  /** 공간의 시범 중인 스킬 (시범 판정) */
+  piloting(spaceId: string): Promise<SkillRow[]> {
+    return this.sql<SkillRow[]>`
+      SELECT * FROM task.skills WHERE space_id = ${spaceId} AND pilot_revision IS NOT NULL`;
   }
 
   protected override async saveParts(skill: Skill): Promise<void> {

@@ -10,6 +10,7 @@ export interface SkillDraftListRow extends SkillDraftRow {
   agent_role: string | null;
   sent_back: number;
   active_hash: string | null;
+  active_note: string | null;
 }
 
 /** 제안 하나 (MCP propose_skill의 답) */
@@ -28,7 +29,7 @@ export class SkillDraftView {
       name: r.name,
       status: r.status,
       risks: [...this.risks],
-      note: '관리자가 이 일이 끝난 뒤 스킬 메뉴에서 받아들이면 바뀐다. 그때까지 이 제안은 에이전트에게 실리지 않는다',
+      note: '이 일이 끝나면 서버가 검사한다: 새 스킬은 바로 더하고, 있는 스킬의 새 버전은 일의 일부에 시범으로 써서 지금 버전보다 나쁘지 않으면 반영한다. 위험 문구 · 바깥 출처 · 관리자가 쓴 버전을 바꾸는 것 · 내리기는 관리자가 받아들여야 바뀐다',
     };
   }
 }
@@ -42,6 +43,8 @@ export class SkillDraftItemView {
     private readonly stale: boolean,
     /** 그 일의 역할 이름 */
     private readonly roleName: string | null,
+    /** 시범 없이 관리자가 정해야 하는 까닭 (SkillPilot.ownerNeeded). null이면 그 일이 끝나면 시범으로 간다 */
+    private readonly ownerReason: string | null,
   ) {}
 
   toJSON() {
@@ -72,15 +75,20 @@ export class SkillDraftItemView {
       roleName: this.roleName,
       risks: [...this.risks],
       stale: this.stale,
+      ownerReason: this.ownerReason,
     };
   }
 }
 
 export class SkillDraftListView {
-  constructor(private readonly drafts: readonly SkillDraftItemView[]) {}
+  constructor(
+    /** 시범 규칙: 시범 버전으로 도는 일의 몫(%) · 견줄 일이 모이지 않으면 거두는 날 수 */
+    private readonly pilot: { share: number; daysMax: number },
+    private readonly drafts: readonly SkillDraftItemView[],
+  ) {}
 
   toJSON() {
-    return { drafts: this.drafts.map((d) => d.toJSON()) };
+    return { pilot: this.pilot, drafts: this.drafts.map((d) => d.toJSON()) };
   }
 }
 

@@ -75,12 +75,22 @@ export class SkillDraftService extends EntityService<SkillDraft> {
     const now = new Date();
     return this.transaction(async (tx) => {
       const drafts = new SkillDraftRepository(tx);
+      // 잠그는 순서: 스킬 → 제안 (시범 서비스와 같다). 이름은 글이 바뀌지 않아 잠그기 전에 읽는다
+      const seen = await drafts.load(spaceId, req.id);
+      const skills = new SkillRepository(tx);
+      const found = await skills.lockByName(spaceId, seen.name);
       const draft = await drafts.lock(spaceId, req.id);
       draft.assertVersion(req.version);
       if ((await drafts.taskStatus(draft.taskId)) !== 'done')
         throw new RuleViolation('제안한 일이 끝난 뒤에 받아들여요 (확인을 통과한 방법만)');
-      const skills = new SkillRepository(tx);
-      const found = await skills.lockByName(spaceId, draft.name);
+      // 시범 중인 제안 (Moda 2 S4c): 관리자가 먼저 받아들이면 시범 판을 바로 반영한다
+      if (draft.piloting && found && found.pilotDraftId === draft.id) {
+        found.promotePilot(now);
+        await skills.save(found);
+        draft.adopt(found.activeRevision, now);
+        await drafts.save(draft);
+        return draft;
+      }
       const repoFiles = this.repo.get(draft.name);
       const active = await skills.activeRevision(spaceId, draft.name);
       const current = active
@@ -101,7 +111,25 @@ export class SkillDraftService extends EntityService<SkillDraft> {
   }
 
   /** 버린다 (관리자만) */
-  dismiss(actor: Actor, req: VersionInput): Promise<SkillDraft> {
-    return this.changeAsOwner(actor, req, (draft) => draft.dismiss(new Date()));
+  async dismiss(actor: Actor, req: VersionInput): Promise<SkillDraft> {
+    actor.assertOwner();
+    const spaceId = actor.requireSpace();
+    const now = new Date();
+    return this.transaction(async (tx) => {
+      const drafts = new SkillDraftRepository(tx);
+      const seen = await drafts.load(spaceId, req.id);
+      // 시범 중이면 시범도 거둔다 (잠그는 순서: 스킬 → 제안, 시범 서비스와 같다)
+      const skills = new SkillRepository(tx);
+      const skill = seen.piloting ? await skills.lockByName(spaceId, seen.name) : null;
+      const draft = await drafts.lock(spaceId, req.id);
+      draft.assertVersion(req.version);
+      if (skill && skill.pilotDraftId === draft.id) {
+        skill.dropPilot(now);
+        await skills.save(skill);
+      }
+      draft.dismiss(now);
+      await drafts.save(draft);
+      return draft;
+    });
   }
 }

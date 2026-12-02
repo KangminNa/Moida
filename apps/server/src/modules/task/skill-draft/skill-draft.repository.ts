@@ -22,6 +22,14 @@ export class SkillDraftRepository extends TableRepository<SkillDraftRow, SkillDr
     return (await this.find({ task_id: taskId })).length;
   }
 
+  /** 일 하나의 기다리는 쓰기 제안 (시범으로 보낼 것, 잠근다) */
+  openWrites(taskId: string): Promise<readonly SkillDraft[]> {
+    return this.find(
+      { task_id: taskId, status: 'open', action: SkillDraft.WRITE },
+      { order: ['id'], lock: true },
+    );
+  }
+
   /** 제안한 일의 상태 (받아들이는 것은 그 일이 끝난 뒤) */
   async taskStatus(taskId: string): Promise<TaskStatus | null> {
     const [row] = await this.sql<{ status: TaskStatus }[]>`

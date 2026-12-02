@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { Database, OutboxWorker } from '../../platform';
+import { SkillPilot } from '../skill/skill-pilot.policy';
 
 // 역할마다 스킬을 키운다 (2026-11-28): 역할 에이전트의 일에 "쓸 수 있는 스킬"(자기 역할 것을 점수순으로 먼저)이 실리고,
 // use_skill로 본문을 받으면 고른 기록이 남는다. propose_skill로 새 스킬 · 새 버전 · 내리기를 제안하면 일은 기다리지 않고,
@@ -378,6 +379,94 @@ describe('역할마다 스킬을 키운다', () => {
       await api.request('PUT', '/api/runner-skills/moida-make/active', owner, {
         revision: null,
         version: detail.version,
+      }),
+    );
+  });
+  // Moda 2 S4c: 내 승인이 필요하지 않은 새 버전은 일이 끝나면 시범으로 간다 (일의 일부만 새 버전)
+  test('시범: 일이 끝나면 새 버전을 일의 일부에 쓰고, 시범 중에는 판을 바꾸지 않으며, 견줄 일이 없으면 거두고, 되돌리기도 된다', async () => {
+    const name = 'moida-moderate'; // 다른 시험 파일이 콘솔 판 없음을 보는 스킬은 피한다
+    const propose = async (token: string, line: string) =>
+      call(token, 'propose_skill', {
+        request_id: randomUUID(),
+        name,
+        roles: ['reviewer'],
+        use_when: '검토자가 신고를 볼 때 쓴다',
+        body: `${BODY}\n${line}`,
+      });
+    const job = await take(maker);
+    const first = await propose(String(job.run_token), '4. 제목은 한 줄로 쓴다.');
+    const second = await propose(String(job.run_token), '4. 제목은 두 줄까지 쓴다.');
+    assert.match(String(first.note), /시범/);
+    const before = (await drafts()).find((d) => d.id === first.draft_id) as Json;
+    assert.deepEqual(
+      [before.status, before.ownerReason],
+      ['open', null],
+      '일이 끝나면 시범으로 간다',
+    );
+    await finish(job);
+
+    const list = await drafts();
+    const piloting = list.find((d) => d.id === first.draft_id) as Json;
+    assert.equal(piloting.status, 'piloting');
+    assert.equal(
+      (list.find((d) => d.id === second.draft_id) as Json).status,
+      'open',
+      '시범은 한 번에 하나: 다음 제안은 기다린다',
+    );
+    const skill = (await skillList()).find((s) => s.name === name) as Json;
+    assert.deepEqual(
+      [skill.source, skill.pilotRevision],
+      ['repo', piloting.revision],
+      '지금 판은 그대로',
+    );
+    const blocked = await api.request('PUT', `/api/runner-skills/${name}/active`, owner, {
+      revision: piloting.revision,
+      version: skill.version,
+    });
+    assert.equal(blocked.status, 422, '시범 중에는 쓸 판을 옮기지 않는다');
+    const [notice] = await db.sql<{ title: string }[]>`
+      SELECT title FROM platform.notifications
+      WHERE kind = 'task.skill.changed' AND group_key = ${`skill-changed:${name}`}
+      ORDER BY created_at DESC LIMIT 1`;
+    assert.match(String(notice?.title), /시범/);
+
+    // 이 일이 시범 몫이면 시범 판, 아니면 지금 판 (작업 id로 정해진다)
+    const next = await take(maker);
+    const used = await call(String(next.run_token), 'use_skill', { name });
+    if (SkillPilot.inPilot(String(next.task.id)))
+      assert.deepEqual([used.source, used.revision], ['console', piloting.revision]);
+    else assert.equal(used.source, 'repo');
+
+    // 견줄 일이 모이지 않은 채 기한이 지나면 거둔다 (다음 일이 끝날 때 판정)
+    await db.sql`
+      UPDATE task.skills SET pilot_started_at = now() - interval '15 days'
+      WHERE name = ${name} AND pilot_revision IS NOT NULL`;
+    await finish(next);
+    const expired = (await drafts()).find((d) => d.id === first.draft_id) as Json;
+    assert.equal(expired.status, 'dismissed');
+    assert.equal(((await skillList()).find((s) => s.name === name) as Json).pilotRevision, null);
+
+    // 기다리던 제안은 제안한 일이 이미 끝나 저절로 시범에 들지 않는다: 관리자가 정한다. 시범 중에 되돌리면 시범도 거둔다
+    const third = await take(maker);
+    const again = await propose(String(third.run_token), '4. 제목은 짧게 쓴다.');
+    await finish(third);
+    const pilot2 = (await drafts()).find((d) => d.id === again.draft_id) as Json;
+    assert.equal(pilot2.status, 'piloting');
+    ok(
+      await api.request('POST', `/api/skill-drafts/${pilot2.id}/dismiss`, owner, {
+        version: pilot2.version,
+      }),
+    );
+    const after = (await skillList()).find((s) => s.name === name) as Json;
+    assert.deepEqual(
+      [after.source, after.pilotRevision],
+      ['repo', null],
+      '되돌리면 지금 판 그대로',
+    );
+    const left = (await drafts()).find((d) => d.id === second.draft_id) as Json;
+    ok(
+      await api.request('POST', `/api/skill-drafts/${left.id}/dismiss`, owner, {
+        version: left.version,
       }),
     );
   });

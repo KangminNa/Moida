@@ -28,6 +28,9 @@ export class Skill extends TableEntity<SkillRow, SkillNew> {
         retired_at: null,
         created_at: now,
         updated_at: now,
+        pilot_revision: null,
+        pilot_started_at: null,
+        pilot_draft_id: null,
       },
       true,
     );
@@ -51,12 +54,81 @@ export class Skill extends TableEntity<SkillRow, SkillNew> {
    * 지시문 틀(moida-runner)은 저장소 판과 틀 이름 · 자리가 맞아야 한다: 러너와 서버가 이름으로 찾고 아는 자리만 채운다
    */
   addRevision(files: SkillFiles, repo: SkillFiles | null, note: string, now: Date): void {
+    this.assertNoPilot();
+    const revision = this.stack(files, repo, note, now);
+    this.put('active_revision', revision);
+  }
+
+  /** 지금 시범 중인 판 (Moda 2 S4c). 없으면 null */
+  get pilotRevision(): number | null {
+    return this.row.pilot_revision;
+  }
+
+  get pilotStartedAt(): Date | null {
+    return this.row.pilot_started_at;
+  }
+
+  get pilotDraftId(): string | null {
+    return this.row.pilot_draft_id;
+  }
+
+  /**
+   * 시범 판을 쌓는다 (Moda 2 S4c, docs/운영.md 5.2): 지금 쓰는 판은 그대로, 일의 일부(SkillPilot.SHARE)만 새 판으로 돈다.
+   * 시범은 한 번에 하나, 지시문 틀은 시범하지 않는다 (러너 · 서버가 모든 일에 같은 틀을 채운다)
+   */
+  startPilot(
+    files: SkillFiles,
+    repo: SkillFiles | null,
+    note: string,
+    draftId: string,
+    now: Date,
+  ): number {
+    if (this.row.pilot_revision !== null) throw new RuleViolation('이 스킬은 이미 시범 중이에요');
+    if (this.row.name === PromptTemplates.SKILL)
+      throw new RuleViolation('지시문 틀은 시범하지 않아요');
+    const revision = this.stack(files, repo, note, now);
+    this.put('pilot_revision', revision);
+    this.put('pilot_started_at', now);
+    this.put('pilot_draft_id', draftId);
+    return revision;
+  }
+
+  /** 시범 판을 반영한다: 지금 쓰는 판이 된다 */
+  promotePilot(now: Date): void {
+    const pilot = this.row.pilot_revision;
+    if (pilot === null) throw new RuleViolation('시범 중인 판이 없어요');
+    this.put('active_revision', pilot);
+    this.endPilot(now);
+  }
+
+  /** 시범을 거둔다 (나빠졌거나 판단할 일이 모이지 않음): 지금 판은 그대로, 시범 판은 판 기록으로만 남는다 */
+  dropPilot(now: Date): void {
+    if (this.row.pilot_revision === null) return;
+    this.endPilot(now);
+  }
+
+  /** 시범 중에는 판을 바꾸지 않는다: 견줄 판이 흔들린다. 제안 목록에서 반영하거나 되돌린 뒤 바꾼다 */
+  private assertNoPilot(): void {
+    if (this.row.pilot_revision !== null)
+      throw new RuleViolation(
+        `버전 ${this.row.pilot_revision}을(를) 시범 중이에요. 제안 목록에서 반영하거나 되돌린 뒤 바꿔요`,
+      );
+  }
+
+  private endPilot(now: Date): void {
+    this.put('pilot_revision', null);
+    this.put('pilot_started_at', null);
+    this.put('pilot_draft_id', null);
+    this.put('updated_at', now);
+  }
+
+  /** 새 판 하나를 쌓는다 (쓰는 판은 부르는 쪽이 정한다). 쌓은 판 번호 */
+  private stack(files: SkillFiles, repo: SkillFiles | null, note: string, now: Date): number {
     const text = note.trim();
     if (text.length > Skill.NOTE_MAX) throw new RuleViolation(`메모는 ${Skill.NOTE_MAX}자까지예요`);
     if (this.row.name === PromptTemplates.SKILL && repo) PromptTemplates.assertFits(files, repo);
     const revision = this.row.revisions + 1;
     this.put('revisions', revision);
-    this.put('active_revision', revision);
     this.put('updated_at', now);
     this.added = {
       id: BaseEntity.newId(),
@@ -68,10 +140,12 @@ export class Skill extends TableEntity<SkillRow, SkillNew> {
       note: text,
       created_at: now,
     };
+    return revision;
   }
 
   /** 쓸 판을 옮긴다. null이면 저장소 판. 이미 그 판이면 아무것도 바뀌지 않는다 */
   activate(revision: number | null, now: Date): void {
+    this.assertNoPilot();
     if (revision !== null && (revision < 1 || revision > this.row.revisions))
       throw new NotFound(`없는 버전이에요: ${revision}`);
     if (revision === this.row.active_revision) return;
@@ -88,6 +162,7 @@ export class Skill extends TableEntity<SkillRow, SkillNew> {
     if (retired && Skill.fixed(this.row.name))
       throw new RuleViolation(`${this.row.name}은(는) 일 종류의 기본 스킬이라 내리지 않아요`);
     if (retired === this.retired) return;
+    this.assertNoPilot();
     this.put('retired_at', retired ? now : null);
     this.put('updated_at', now);
   }

@@ -196,7 +196,9 @@ export class JobService extends BaseService {
       );
       const busy = [...running];
       const skills = new SkillRepository(tx);
-      const packageOf = (name: string) => skills.current(spaceId, name, this.repoSkills.get(name));
+      // 일의 스킬은 시범 중이면 그 일의 몫에 따라 시범 판 (Moda 2 S4c, SkillPilot)
+      const packageOf = (name: string, taskId: string | null = null) =>
+        skills.current(spaceId, name, this.repoSkills.get(name), taskId);
       // 지시문 틀(moida-runner)의 지금 판: 에이전트의 일마다 함께 보내고 실행 기록에 남긴다
       const prompts = picked.length > 0 ? await packageOf(PromptTemplates.SKILL) : null;
       for (const task of picked) {
@@ -216,7 +218,7 @@ export class JobService extends BaseService {
         if (engine !== null) busy.push(engine);
         if (scope) held.push(scope);
         task.lease(runnerId, agent?.id ?? null, now);
-        const skill = task.skill === null ? null : await packageOf(task.skill);
+        const skill = task.skill === null ? null : await packageOf(task.skill, task.id);
         const prompt = agent || task.writesNote ? prompts : null;
         const cli = req.cliVersions.get(engine ?? task.toolFor(null) ?? '') ?? null;
         const record = new RunRecord(agent ?? null, skill, prompt, req.runnerBuild, cli);

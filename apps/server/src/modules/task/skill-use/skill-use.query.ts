@@ -99,6 +99,12 @@ export class SkillUseQuery extends BaseQuery {
     return { candidates: candidates.filter((c) => c.name !== PromptTemplates.SKILL), rows };
   }
 
+  /** 스킬 하나의 역할 × 버전마다 수 (시범 판정, 서버 자신만) */
+  async rowsOf(actor: Actor, spaceId: string, skill: string): Promise<SkillRoleScoreRow[]> {
+    SkillUseQuery.assertSpace(actor, spaceId);
+    return this.scores(spaceId, { skill });
+  }
+
   /** 저장소의 러너 스킬 위에 콘솔 판을 얹은 지금 판들 (이름순). 콘솔에만 있는 것은 에이전트가 만든 스킬 */
   private async candidates(spaceId: string): Promise<SkillCandidate[]> {
     const rows = await this.sql<ConsoleSkillRow[]>`

@@ -594,7 +594,7 @@ export type ScheduleNew = Partial<ScheduleRow> & Pick<ScheduleRow, 'id' | 'space
 export const SKILL_DRAFT_ACTION = ['write', 'retire'] as const;
 export type SkillDraftAction = (typeof SKILL_DRAFT_ACTION)[number];
 /** task.skill_drafts.status (값 목록 CHECK) */
-export const SKILL_DRAFT_STATUS = ['open', 'adopted', 'dismissed'] as const;
+export const SKILL_DRAFT_STATUS = ['open', 'piloting', 'adopted', 'dismissed'] as const;
 export type SkillDraftStatus = (typeof SKILL_DRAFT_STATUS)[number];
 /** task.skill_drafts */
 export interface SkillDraftRow {
@@ -661,6 +661,9 @@ export interface SkillRow {
   created_at: Date;
   updated_at: Date;
   retired_at: Date | null;
+  pilot_revision: number | null;
+  pilot_started_at: Date | null;
+  pilot_draft_id: string | null;
 }
 export type SkillNew = Partial<SkillRow> & Pick<SkillRow, 'id' | 'space_id' | 'name'>;
 

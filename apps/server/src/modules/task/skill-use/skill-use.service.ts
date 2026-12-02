@@ -40,7 +40,7 @@ export class SkillUseService extends BaseService {
       const skills = new SkillRepository(tx);
       if (await skills.retiredName(spaceId, req.name))
         throw new NotFound(`내린 스킬이에요: ${req.name}`);
-      const current = await skills.current(spaceId, req.name, this.repo.get(req.name));
+      const current = await skills.current(spaceId, req.name, this.repo.get(req.name), taskId);
       if (!current) throw new NotFound(`없는 스킬이에요: ${req.name}`);
       const uses = new SkillUseRepository(tx);
       if (!(await uses.recorded(taskId, req.name)))

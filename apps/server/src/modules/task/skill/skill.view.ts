@@ -81,6 +81,8 @@ export class SkillSummaryView {
       repoChanged: this.repoChanged,
       hasRepo: this.hasRepo,
       retired: (this.row?.retired_at ?? null) !== null,
+      /** 시범 중인 판 (Moda 2 S4c, 일의 일부만 이 판으로). 없으면 null */
+      pilotRevision: this.row?.pilot_revision ?? null,
       version: this.row?.version ?? 0,
     };
   }

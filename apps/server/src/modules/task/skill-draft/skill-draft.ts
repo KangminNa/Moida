@@ -27,6 +27,8 @@ export interface SkillDraftFields {
 export class SkillDraft extends TableEntity<SkillDraftRow, SkillDraftNew> {
   static readonly WRITE = 'write';
   static readonly RETIRE = 'retire';
+  /** 에이전트의 제안으로 쌓은 콘솔 판의 메모 앞머리 (관리자가 쓴 판과 가른다, SkillPilot.ownerNeeded) */
+  static readonly AGENT_NOTE = '에이전트의 제안';
   /** 일 하나가 낼 수 있는 제안 */
   static readonly PER_TASK_MAX = 3;
   /** SKILL.md 본문 줄 수 (앞부분을 더해 500줄 안) */
@@ -102,7 +104,7 @@ export class SkillDraft extends TableEntity<SkillDraftRow, SkillDraftNew> {
   /** 받아들일 때 쓰는 메모 (콘솔 버전의 note) */
   get adoptNote(): string {
     const from = this.row.source_url ? ` · 출처 ${this.row.source_url}` : '';
-    return `에이전트의 제안${from}${this.row.note ? `: ${this.row.note}` : ''}`.slice(
+    return `${SkillDraft.AGENT_NOTE}${from}${this.row.note ? `: ${this.row.note}` : ''}`.slice(
       0,
       Skill.NOTE_MAX,
     );
@@ -132,6 +134,29 @@ export class SkillDraft extends TableEntity<SkillDraftRow, SkillDraftNew> {
     });
   }
 
+  /** 시범으로 (Moda 2 S4c): 새 판이 일의 일부에 쓰인다. 결정은 시범이 끝날 때 (반영 adopt · 되돌림 dismiss) */
+  startPilot(revision: number, now: Date): void {
+    if (this.row.status !== 'open') throw new Conflict('이미 정한 제안이에요');
+    this.put('status', 'piloting');
+    this.put('revision', revision);
+    this.put('updated_at', now);
+  }
+
+  /** 시범 중인가 */
+  get piloting(): boolean {
+    return this.row.status === 'piloting';
+  }
+
+  /** 바깥 공개 스킬을 고쳐 왔으면 그 출처 */
+  get sourceUrl(): string | null {
+    return this.row.source_url;
+  }
+
+  /** 서버 검사의 주의 (SkillRisks) */
+  get warnings(): string[] {
+    return SkillRisks.warnings(this.row.body ?? '');
+  }
+
   /** 받아들임. revision은 생긴 콘솔 버전 (내리기는 null) */
   adopt(revision: number | null, now: Date): void {
     this.assertOpen();
@@ -156,8 +181,10 @@ export class SkillDraft extends TableEntity<SkillDraftRow, SkillDraftNew> {
     return new SkillDraftDecidedView(this.row);
   }
 
+  /** 정하기 전인가: 기다리는 제안이나 시범 중인 제안 */
   private assertOpen(): void {
-    if (this.row.status !== 'open') throw new Conflict('이미 정한 제안이에요');
+    if (this.row.status !== 'open' && this.row.status !== 'piloting')
+      throw new Conflict('이미 정한 제안이에요');
   }
 
   /** 언제 쓰는지 한 줄 (저장소 스킬 검사와 같다: 1~1024자, < > 없음, write면 "쓴다"가 들어 있다) */

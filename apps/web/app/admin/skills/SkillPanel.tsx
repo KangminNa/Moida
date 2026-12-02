@@ -59,6 +59,7 @@ export function SkillPanel({ role }: { role: string | null }) {
                     {sourceOf(skill)} · {short(skill.hash)}
                     {skill.roles.length > 0 && ` · ${skill.roles.join(', ')}`}
                     {skill.retired && ' · 내림'}
+                    {skill.pilotRevision !== null && ` · 버전 ${skill.pilotRevision} 시범 중`}
                   </span>
                   <p>{skill.description}</p>
                 </div>
@@ -238,6 +239,8 @@ function SkillEditor({
             {r.note && <span> · {r.note}</span>}{' '}
             {detail.revision === r.revision ? (
               <span className="label-mono">쓰는 중</span>
+            ) : detail.pilotRevision === r.revision ? (
+              <span className="label-mono">시범 중</span>
             ) : (
               <button
                 type="button"
