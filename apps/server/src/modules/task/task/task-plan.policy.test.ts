@@ -38,11 +38,24 @@ describe('TaskPlan', () => {
     assert.deepEqual(TaskPlan.fields(p), {
       criteria: '- 표에 5개\n- 출처 링크',
       mustNot: '- 메일 보내기',
+      guesses: null,
     });
-    assert.deepEqual(TaskPlan.fields(null), { criteria: null, mustNot: null });
+    assert.deepEqual(TaskPlan.fields(null), { criteria: null, mustNot: null, guesses: null });
     assert.equal(
       TaskPlan.note(p),
       '계획을 정했어요\n단계\n- 조사\n- 정리\n완료 조건\n- 표에 5개\n- 출처 링크\n하지 말 것\n- 메일 보내기',
     );
+  });
+
+  test('일 장부 (Moda 2 S4a): 확인한 사실 · 추측을 함께 적고, 판단 지시문에 추측을 싣는다', () => {
+    const p = {
+      ...plan(['우승팀을 찾는다']),
+      facts: ['대회는 11월 30일 — https://a.example/news'],
+      guesses: ['A팀이 우승했을 것 — 공식 발표로 확인'],
+    };
+    const saved = TaskPlan.of(TaskPlan.declare({}, p));
+    assert.deepEqual([saved?.facts, saved?.guesses], [p.facts, p.guesses]);
+    assert.equal(TaskPlan.fields(p).guesses, '- A팀이 우승했을 것 — 공식 발표로 확인');
+    assert.match(TaskPlan.note(p), /확인한 사실\n- 대회는[\s\S]*추측\n- A팀이/);
   });
 });

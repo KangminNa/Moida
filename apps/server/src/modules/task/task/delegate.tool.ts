@@ -148,6 +148,8 @@ export class SetPlanTool extends BaseTool {
       steps: SetPlanTool.list(TaskPlan.STEPS_MAX),
       criteria: SetPlanTool.list(TaskPlan.CRITERIA_MAX),
       must_not: SetPlanTool.list(TaskPlan.MUST_NOT_MAX),
+      facts: SetPlanTool.list(TaskPlan.FACTS_MAX),
+      guesses: SetPlanTool.list(TaskPlan.GUESSES_MAX),
     },
   };
 
