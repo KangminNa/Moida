@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { Task } from '../task/task';
 import { ChatResult } from './chat-result.policy';
 import { ChatReview } from './chat-review.policy';
 
-// 검증 고리 V: 검토자 짝의 판정 읽기와, 판정에 따른 회차의 다음 할 일 (횟수 한도)
+// 검토 판정 읽기와 회차의 다음 할 일 (검토 루프는 review-loop.policy.test)
 
 const verdict = (more: Record<string, unknown>) =>
   JSON.stringify({ verdict: 'fix', summary: '근거가 약해요', ...more });
@@ -38,15 +37,18 @@ describe('ChatReview.parse', () => {
       const review = ChatReview.parse(text);
       assert.equal(review.verdict, ChatReview.UNKNOWN);
       assert.equal(review.summary, text);
-      assert.equal(ChatReview.wantsFix(review), false);
     }
   });
 
-  test('다시 맡기는 판정은 fix이고 고칠 것이 있을 때만. 소식 한 줄 · 틀의 자리', () => {
-    assert.equal(ChatReview.wantsFix(ChatReview.parse(verdict({ fixes: ['고친다'] }))), true);
-    assert.equal(ChatReview.wantsFix(ChatReview.parse(verdict({ fixes: [] }))), false);
+  test('Moda 판단의 next: replan · stop만 읽고 그 밖은 고쳐서 다시(null)', () => {
+    assert.equal(ChatReview.parse(verdict({ next: 'Replan' })).next, 'replan');
+    assert.equal(ChatReview.parse(verdict({ next: 'stop' })).next, 'stop');
+    assert.equal(ChatReview.parse(verdict({ next: 'later' })).next, null);
+    assert.equal(ChatReview.parse(verdict({})).next, null);
+  });
+
+  test('소식 한 줄 · 틀의 자리', () => {
     const reject = ChatReview.parse(verdict({ verdict: 'reject', fixes: ['고친다'] }));
-    assert.equal(ChatReview.wantsFix(reject), false);
     assert.equal(ChatReview.line(reject), '반려 권함 · 근거가 약해요');
     const fix = ChatReview.parse(
       verdict({ fixes: ['링크를 단다'], checklist: [{ item: '출처', ok: false, note: '없음' }] }),
@@ -94,7 +96,6 @@ describe('점수로 판정 (2026-11-20)', () => {
     assert.equal(review.verdict, ChatReview.FIX);
     assert.match(review.summary, /4점 아래 조건이 있어 고칠 것으로 봄/);
     assert.deepEqual(review.fixes, ['조건 2: 까닭 2', '조건 3: 까닭 3']);
-    assert.equal(ChatReview.wantsFix(review), true);
     assert.deepEqual(
       scored('pass', [3], ['제목을 고친다']).fixes,
       ['제목을 고친다'],
@@ -115,88 +116,17 @@ describe('점수로 판정 (2026-11-20)', () => {
   });
 });
 
-describe('ChatResult.next (검증 고리)', () => {
-  const fix = ChatReview.parse(verdict({ fixes: ['고친다'] }));
-  const pass = ChatReview.parse(JSON.stringify({ verdict: 'pass', summary: '좋아요' }));
-
-  test('검토가 고칠 것을 남기면 한 번 다시 맡기고, 그다음은 판정 그대로 카드', () => {
+describe('ChatResult.next (검토 루프 하나, Moda 2 S4a)', () => {
+  test('루프를 돌지 않는 회차(짧은 답)는 없음, 이미 카드에 실린 회차는 카드, 그 밖은 루프가 정한 것', () => {
+    assert.equal(ChatResult.next({ items: 0, carded: false, gate: null }), ChatResult.NONE);
     assert.equal(
-      ChatResult.next({
-        root: Task.DONE,
-        items: 1,
-        missing: false,
-        carded: false,
-        fixes: 0,
-        reviewFixes: 0,
-        reviewer: true,
-        reviewed: true,
-        review: fix,
-        gate: null,
-      }),
-      ChatResult.REVIEW_FIX,
-    );
-    assert.equal(
-      ChatResult.next({
-        root: Task.DONE,
-        items: 1,
-        missing: false,
-        carded: false,
-        fixes: 1,
-        reviewFixes: 1,
-        reviewer: true,
-        reviewed: true,
-        review: fix,
-        gate: null,
-      }),
-      ChatResult.CARD,
-    );
-    assert.equal(
-      ChatResult.next({
-        root: Task.DONE,
-        items: 1,
-        missing: false,
-        carded: false,
-        fixes: 0,
-        reviewFixes: 0,
-        reviewer: true,
-        reviewed: true,
-        review: pass,
-        gate: null,
-      }),
-      ChatResult.CARD,
-    );
-  });
-
-  test('결재만 기다리는 회차도 검토하지만, 고칠 것이 나와도 다시 맡기지 않는다 (회차가 끝나지 않았다)', () => {
-    assert.equal(
-      ChatResult.next({
-        root: Task.WAITING,
-        items: 1,
-        missing: false,
-        carded: false,
-        fixes: 0,
-        reviewFixes: 0,
-        reviewer: true,
-        reviewed: false,
-        review: null,
-        gate: null,
-      }),
+      ChatResult.next({ items: 1, carded: false, gate: ChatResult.REVIEW }),
       ChatResult.REVIEW,
     );
     assert.equal(
-      ChatResult.next({
-        root: Task.WAITING,
-        items: 1,
-        missing: false,
-        carded: false,
-        fixes: 0,
-        reviewFixes: 0,
-        reviewer: true,
-        reviewed: true,
-        review: fix,
-        gate: null,
-      }),
+      ChatResult.next({ items: 1, carded: true, gate: ChatResult.QA_FIX }),
       ChatResult.CARD,
+      '카드를 만든 뒤 다시 판단해도 다시 맡기지 않는다',
     );
   });
 
@@ -210,22 +140,6 @@ describe('ChatResult.next (검증 고리)', () => {
     ];
     assert.equal(ChatResult.fixesIn(previous), 2);
     assert.equal(ChatResult.fixesIn(previous, ChatResult.BY_REVIEW), 1);
-  });
-
-  test('이미 카드에 실린 회차는 받을 것이 빠져 보여도 다시 맡기지 않는다', () => {
-    const turn = {
-      root: Task.DONE,
-      items: 0,
-      missing: true,
-      fixes: 0,
-      reviewFixes: 0,
-      reviewer: false,
-      reviewed: false,
-      review: null,
-      gate: null,
-    };
-    assert.equal(ChatResult.next({ ...turn, carded: false }), ChatResult.FIX);
-    assert.equal(ChatResult.next({ ...turn, carded: true }), ChatResult.NONE);
   });
 
   test('바뀐 결과물: 같은 이름(대소문자 무시)이면 마지막 것만 남긴다', () => {

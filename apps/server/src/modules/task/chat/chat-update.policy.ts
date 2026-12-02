@@ -1,7 +1,6 @@
 import { BaseEntity, RuleViolation, ValueList } from '../../platform';
 import { Task } from '../task/task';
 import type { ChatUpdateKind, ChatUpdateNew, TaskRow } from '../task.tables';
-import { ChatInspect } from './chat-inspect.policy';
 import { ChatReview } from './chat-review.policy';
 import { TurnDeliver } from './turn-deliver.policy';
 
@@ -115,11 +114,7 @@ export class ChatUpdates {
       // 검토의 답은 JSON 판정이라 소식에는 판정과 까닭 한 줄로 (검증 고리 V)
       if (chat?.review) {
         const line = ChatReview.line(ChatReview.parse(said));
-        const head = chat.accept
-          ? '대표 확인 · '
-          : ChatInspect.approvalOf(place.payload)
-            ? '검수 · '
-            : '';
+        const head = chat.accept ? 'Moda 판단 · ' : '';
         return { kind: ChatUpdates.REVIEW, text: `${head}${line}` };
       }
       const path = `/admin/chats/${place.chat_id}`;

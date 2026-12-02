@@ -12,8 +12,6 @@ export class ChatReview {
   static readonly FIX = 'fix';
   static readonly REJECT = 'reject';
   static readonly UNKNOWN = 'unknown';
-  /** 검토가 "고칠 것 있음"이면 같은 상대에게 다시 맡기는 회차 수 (넘으면 그 판정 그대로 카드에) */
-  static readonly FIX_MAX = 1;
   private static readonly VERDICTS: readonly string[] = [
     ChatReview.PASS,
     ChatReview.FIX,
@@ -69,6 +67,7 @@ export class ChatReview {
         scores.length > 0
           ? Math.round((scores.reduce((a, b) => a + b, 0) / scores.length) * 100) / 100
           : null,
+      next: ChatReview.nextOf(json.next),
     };
     return ChatReview.gated(review);
   }
@@ -95,6 +94,12 @@ export class ChatReview {
     };
   }
 
+  /** Moda 판단의 다음 (Moda 2 S4a): replan · stop만, 그 밖은 고쳐서 다시(null) */
+  private static nextOf(value: unknown): 'replan' | 'stop' | null {
+    const next = typeof value === 'string' ? value.trim().toLowerCase() : '';
+    return next === 'replan' || next === 'stop' ? next : null;
+  }
+
   /** 완료 조건 가운데 가장 낮은 점수 (점수가 없으면 null) */
   static lowOf(review: ChatReviewVerdict): number | null {
     const scores = review.checklist.flatMap((line) => (line.score === null ? [] : [line.score]));
@@ -105,11 +110,6 @@ export class ChatReview {
   private static scoreOf(value: unknown): number | null {
     if (typeof value !== 'number' || !Number.isFinite(value)) return null;
     return Math.min(5, Math.max(1, Math.round(value)));
-  }
-
-  /** 다시 맡겨 고칠 판정인가: 고칠 것이 적혀 있어야 한다 (무엇을 고칠지 모르면 사람에게) */
-  static wantsFix(review: ChatReviewVerdict | null): boolean {
-    return review?.verdict === ChatReview.FIX && review.fixes.length > 0;
   }
 
   /** 지시문 틀 result-fix의 자리 */

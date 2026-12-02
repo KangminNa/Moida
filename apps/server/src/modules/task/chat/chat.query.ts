@@ -20,12 +20,12 @@ import {
   ChatTurnView,
   type ChatUpdateLine,
 } from './chat.view';
-import { ChatGate } from './chat-gate.policy';
 import { ChatRequest } from './chat-request.policy';
 import { ChatResult } from './chat-result.policy';
 import { ChatReview } from './chat-review.policy';
 import { ChatTrashLineView, ChatTrashView } from './chat-trash.view';
 import { ChatUpdateQuery } from './chat-update.query';
+import { ReviewLoop } from './review-loop.policy';
 import { TurnDeliver } from './turn-deliver.policy';
 
 // 대화 읽기 (관리자만). 회차는 작업이라 그 대화의 회차 request_id로 작업을 찾는다.
@@ -214,14 +214,12 @@ export class ChatQuery extends BaseQuery {
       SELECT status, result FROM task.tasks
       WHERE space_id = ${chat.space_id}
         AND request_id = ${ChatRequest.review(chat.id, card.target_version)}`;
-    // 카드의 회차까지 이어진 다시 맡긴 회차 (받을 것 · 검토 반영, 검증 고리 V)
+    // 카드의 회차와 그 앞 회차들 (받을 것은 마지막 회차의 값)
     const turns = await this.sql<Pick<TaskRow, 'payload'>[]>`
       SELECT payload FROM task.tasks
       WHERE space_id = ${chat.space_id}
-        AND request_id = ANY(${ChatRequest.turns(chat.id, card.target_version - ChatResult.FIX_MAX - ChatGate.ROUNDS_MAX, card.target_version)}::text[])
+        AND request_id = ANY(${ChatRequest.turns(chat.id, card.target_version - ReviewLoop.ROUNDS_MAX - 1, card.target_version)}::text[])
       ORDER BY created_at, id`;
-    const fixes = ChatResult.fixesIn(turns);
-    const byReview = ChatResult.fixesIn(turns, ChatResult.BY_REVIEW);
     // 받을 것: 카드의 회차에 대표가 정한 값, 없으면 대화의 값 (O-3)
     const deliver = TurnDeliver.effective(turns.at(-1)?.payload, chat.deliver);
     const missing = ChatResult.missing(
@@ -240,11 +238,10 @@ export class ChatQuery extends BaseQuery {
       {
         passed: missing === null,
         continues: missing !== null && ChatResult.continuesAfter(actions),
-        // 전달 전 검토의 기록 (2026-11-29, ChatGate): 검토하지 않는 회차의 카드면 null
-        gate: ChatGate.trailOf(card.payload),
+        // 검토 루프의 기록 (ReviewLoop): 루프를 돌지 않은 회차의 카드면 null
+        gate: ReviewLoop.trailOf(card.payload),
       },
       said ? ChatReview.parse(said) : null,
-      { deliver: fixes - byReview, review: byReview },
     );
   }
 

@@ -1031,7 +1031,7 @@ describe('대화에서 맡기기 (스토어 1-6b)', () => {
     assert.deepEqual([(await code(app)).current, (await code(app)).pending], [1, null]);
   });
 
-  test('검수 승인을 켜면 앱 화면 공개는 검수자가 app_code_base로 코드를 읽고, 통과하면 카드 없이 보인다 (2026-11-20)', async () => {
+  test('검수 승인을 켜면 앱 화면 공개는 검토 루프의 검토자가 app_code_base로 코드를 읽고, 루프를 통과하면 카드 없이 보인다 (2026-11-20 · 2026-12-02)', async () => {
     const app = await publish(await newApp(`code-inspect-${mark}`));
     const agent = (name: string, more: Json) =>
       api.request('POST', '/api/agents', owner, {
@@ -1086,11 +1086,16 @@ describe('대화에서 맡기기 (스토어 1-6b)', () => {
           (((j.task as Json).payload as Json).inspect as Json | undefined)?.action ===
           'blog.app_code.show',
       );
-      assert.ok(inspection, '검수 작업이 없어요');
+      assert.ok(inspection, '검토 작업이 없어요');
+      assert.equal(
+        (((inspection.task as Json).payload as Json).chat as Json | undefined)?.review,
+        true,
+        '검토 루프의 검토 일',
+      );
       assert.equal(
         ok(await api.get(`/api/chats/${chat.id}`, owner)).card,
         null,
-        '검수 중에는 카드 없음',
+        '검토 중에는 카드 없음',
       );
       // 러너(빌린 기기)가 검수 일의 앱 코드를 받아 작업 폴더에 둔다 (AI의 실행 토큰은 받지 못한다)
       const base = await mcp(runner, 'app_code_base', { task_id: (inspection.task as Json).id });
@@ -1102,6 +1107,24 @@ describe('대화에서 맡기기 (스토어 1-6b)', () => {
         request_id: randomUUID(),
         status: 'done',
         result: { text: JSON.stringify({ verdict: 'pass', summary: '괜찮아요', fixes: [] }) },
+      });
+      await drain();
+      // Moda 판단 (3단계)도 통과해야 검토자가 승인한다
+      const accept = ((await mcp(runner, 'next_jobs', { limit: 5 })) as { jobs: Json[] }).jobs.find(
+        (j) => (((j.task as Json).payload as Json).chat as Json | undefined)?.accept,
+      );
+      assert.ok(accept, 'Moda 판단 일이 없어요');
+      await mcp(runner, 'submit_result', {
+        task_id: (accept.task as Json).id,
+        request_id: randomUUID(),
+        status: 'done',
+        result: {
+          text: JSON.stringify({
+            verdict: 'pass',
+            summary: '조건을 채움',
+            checklist: [{ item: '첫 화면', score: 5, ok: true, note: '코드를 읽음' }],
+          }),
+        },
       });
       await drain();
       assert.deepEqual([(await code(app)).current, (await code(app)).pending], [1, null]);

@@ -26,13 +26,12 @@ import { ApprovalResultHandler } from './approval/approval-result.handler';
 import { ApprovalWithdraw } from './approval/approval-withdraw';
 import { DecisionLapseJob } from './approval/decision-lapse.job';
 import { AppCodeCardHandler } from './chat/app-code-card.handler';
+import { AppCodeCardService } from './chat/app-code-card.service';
 import { ChatController } from './chat/chat.api';
 import { ChatQuery } from './chat/chat.query';
 import { ChatService } from './chat/chat.service';
 import { ChatCardHandler } from './chat/chat-card.handler';
 import { ChatContinueHandler } from './chat/chat-continue.handler';
-import { ChatInspectHandler } from './chat/chat-inspect.handler';
-import { ChatInspectService } from './chat/chat-inspect.service';
 import { ChatPublishService } from './chat/chat-publish.service';
 import { ChatResultHandler } from './chat/chat-result.handler';
 import { ChatResultService } from './chat/chat-result.service';
@@ -167,10 +166,9 @@ import { WebPageGateway } from './web/web-page.gateway';
     ChatUpdateHandler,
     // 결과 결재 (2차 2단계): 가라앉은 회차 → 검사 · 검토 · 결과 카드, 카드의 수정 요청 · 반려 → 멈추고 다음 회차
     ChatResultService,
+    AppCodeCardService,
     ChatResultHandler,
     // 검수 (2026-11-20): 끝난 검수 작업 → 결재에 검수의 결정 (통과면 검수자가 승인)
-    ChatInspectService,
-    ChatInspectHandler,
     ChatCardHandler,
     // 평가가 남는 팀 (2026-11-20): 끝난 검토 · 검수 작업 → 판정을 점수와 함께 쌓는다 (성적표)
     VerdictService,
@@ -255,7 +253,6 @@ export class TaskModule implements OnModuleInit {
     private readonly pluginApprovals: PluginApprovals,
     private readonly tasks: TaskQuery,
     private readonly chatResults: ChatResultHandler,
-    private readonly chatInspections: ChatInspectHandler,
     private readonly verdicts: VerdictHandler,
     private readonly chatCards: ChatCardHandler,
     private readonly appCodeCards: AppCodeCardHandler,
@@ -280,7 +277,6 @@ export class TaskModule implements OnModuleInit {
     this.workers.on(Task.CHANGED, this.settled);
     this.workers.on(Task.CHANGED, this.chatUpdates);
     for (const topic of ChatResultHandler.TOPICS) this.workers.on(topic, this.chatResults);
-    this.workers.on(Task.CHANGED, this.chatInspections);
     this.workers.on(Task.CHANGED, this.verdicts);
     for (const topic of ChatCardHandler.TOPICS) this.workers.on(topic, this.chatCards);
     this.workers.on(AppCodeCardHandler.TOPIC, this.appCodeCards);

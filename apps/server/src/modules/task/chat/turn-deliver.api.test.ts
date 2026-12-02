@@ -97,7 +97,7 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   db = api.service(Database);
-  // 카드의 모양만 본다: 전달 전 검토의 검토자 역할 에이전트를 멈춘다 (전달 전 검토는 chat-gate.api.test.ts)
+  // 카드의 모양만 본다: 전달 전 검토의 검토자 역할 에이전트를 멈춘다 (전달 전 검토는 review-loop.api.test.ts)
   restoreReviewer = await pauseGateReviewer(db);
   worker = api.service(OutboxWorker);
   const { version } = (await api.get('/api/space')).json() as { version: number };
@@ -185,7 +185,7 @@ describe('회차의 받을 것 (O-3 set_deliver)', () => {
     );
   });
 
-  test('정한 받을 것이 결과에 없으면 같은 회차를 다시 맡긴다: 화면용 한 줄 · 받을 것을 물려받음 · 작업 제목', async () => {
+  test('정한 받을 것이 결과에 없으면 검토 루프 1단계에서 같은 회차를 다시 맡긴다: 화면용 한 줄 · 받을 것을 물려받음 · 작업 제목', async () => {
     const chat = await open('보고서 파일로 줘');
     const job = await turnJob(chat.id);
     await tool(job.run_token, 'set_deliver', { deliver: 'file' });
@@ -193,14 +193,18 @@ describe('회차의 받을 것 (O-3 set_deliver)', () => {
     await drain();
     const room = await detail(chat.id);
     assert.deepEqual(
-      room.turns.map((t: Json) => [t.turn, t.fix, t.note, t.deliver]),
+      room.turns.map((t: Json) => [t.turn, t.fix, t.deliver]),
       [
-        [1, false, null, 'file'],
-        [2, true, '받을 것(파일)이 없어 다시 맡김', 'file'],
+        [1, false, 'file'],
+        [2, true, 'file'],
       ],
     );
-    const [task] = await db.sql`SELECT title FROM task.tasks WHERE id = ${room.turns[1].taskId}`;
-    assert.equal(task?.title, '대화 · 받을 것(파일)이 없어 다시 맡김');
+    // 받을 것이 빠진 것은 검토 루프의 1단계(기계 검사)에서 떨어진 것이다 (Moda 2 S4a)
+    assert.match(String(room.turns[1].note), /^검토 루프 1: 기계 검사 고칠 것 1개/);
+    const [task] =
+      await db.sql`SELECT title, instruction FROM task.tasks WHERE id = ${room.turns[1].taskId}`;
+    assert.match(String(task?.title), /^대화 · 검토 루프 1: 기계 검사/);
+    assert.match(String(task?.instruction), /받을 것\(파일\)이 결과에 없음/);
     // 다시 맡긴 회차가 파일을 내면 카드에 실리고 검사를 통과한다
     const again = await turnJob(chat.id, 2);
     await made(again, '보고서.md');
@@ -291,7 +295,7 @@ describe('회차의 받을 것 (O-3 set_deliver)', () => {
       [asked[0]?.task_id, asked[0]?.target_version, asked[0]?.status],
       [null, saved.version, 'pending'],
     );
-    // 결과 카드에 실리는 것은 전달 전 검토(대표 확인)를 지난 뒤다 (chat-gate.api.test.ts)
+    // 결과 카드에 실리는 것은 전달 전 검토(대표 확인)를 지난 뒤다 (review-loop.api.test.ts)
   });
 
   test('answer(짧은 답)는 검사하지 않는다: 결과물 없이 끝나도 다시 맡기지 않는다', async () => {

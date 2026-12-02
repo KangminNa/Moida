@@ -1,10 +1,13 @@
 import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
 import {
   type Actor,
+  AgentActor,
   Database,
   EntityService,
   Idempotency,
   NotFound,
+  NoticeKind,
+  Notices,
   RuleViolation,
   SettingActor,
   type SettingChangeInput,
@@ -13,13 +16,13 @@ import {
   type VersionInput,
 } from '../../platform';
 import { SettingChanges } from '../setting-change/setting-change.policy';
+import { TaskNotices } from '../task-notices';
 import { Agent } from './agent';
 import type { CreateAgentInput, DeleteAgentInput, UpdateAgentInput } from './agent.input';
 import { AgentQuery } from './agent.query';
 import { AgentRepository } from './agent.repository';
 import { AgentEdit } from './agent-edit';
 import { AgentRoster } from './agent-roster';
-import { LeadReviewEdit } from './lead-review-edit';
 
 // 에이전트 쓰기: 만들기, 고치기, 멈추기, 다시 시작, 휴지통 · 복원. 모두 주인만.
 @Injectable()
@@ -141,27 +144,39 @@ export class AgentService extends EntityService<Agent> implements OnApplicationB
     );
   }
 
-  /** 전달 전 검토의 횟수 제안의 미리 해 보기 (2026-11-29, LeadReviewEdit): 같은 줄을 지나고 저장하지 않는다 */
-  async rehearseReview(actor: Actor, change: SettingChangeInput): Promise<void> {
-    const spaceId = SettingActor.spaceOf(actor);
-    await this.transaction(async (tx) => {
-      await new LeadReviewEdit(tx, spaceId).apply(change, new Date());
+  /**
+   * 검토 루프의 고치는 횟수를 Moda가 바꾼다 (Moda 2 S4a, D1, LeadReviewRoundsCapability): 대표의 일에서만, 승인 없이 바꾸고
+   * 관리자에게 한 줄을 남긴다 (기록만 알림). 같은 값이면 바꾸지 않는다
+   */
+  async tuneReviewRounds(
+    actor: Actor,
+    rounds: number,
+  ): Promise<{ review_rounds: number; before: number }> {
+    if (!(actor instanceof AgentActor)) throw new RuleViolation('Moda 에이전트의 일에서만 바꿔요');
+    const spaceId = actor.requireSpace();
+    return this.transaction(async (tx) => {
+      const agents = new AgentRepository(tx);
+      const found = await agents.findLead(spaceId);
+      if (!found || found.id !== actor.agentId)
+        throw new RuleViolation('Moda 에이전트의 일에서만 바꿔요');
+      const lead = await agents.lock(spaceId, found.id);
+      const before = lead.reviewRounds;
+      if (before !== rounds) {
+        lead.edit({ review_rounds: rounds });
+        await agents.save(lead);
+        await new Notices(tx).post({
+          space_id: spaceId,
+          kind: TaskNotices.LEAD_TUNED,
+          severity: NoticeKind.LOG,
+          title: `Moda가 검토 횟수를 ${before}번에서 ${rounds}번으로 바꿨어요`,
+          body: null,
+          link: '/admin/ai',
+          group_key: `lead-tuned:${spaceId}`,
+          data: { agentId: lead.id, before, rounds },
+        });
+      }
+      return { review_rounds: rounds, before };
     });
-  }
-
-  /** 승인한 전달 전 검토의 횟수 바꾸기 (SettingApplyHandler): 결재마다 한 번 */
-  async applyReview(actor: Actor, change: SettingChangeInput): Promise<void> {
-    const spaceId = SettingOutcome.spaceOf(actor, change.key);
-    await SettingOutcome.settle(
-      (work) => this.transaction(work),
-      SettingChanges.TOPIC,
-      spaceId,
-      change.key,
-      async (tx) => {
-        const lead = await new LeadReviewEdit(tx, spaceId).apply(change, new Date());
-        await new AgentRepository(tx).save(lead);
-      },
-    );
   }
 
   pause(actor: Actor, req: VersionInput): Promise<Agent> {

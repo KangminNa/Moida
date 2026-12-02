@@ -81,7 +81,7 @@ export class AgentEdit {
   /** 그 에이전트만 잠근다. 러너 · 검토자는 같은 공간의 것만 (없으면 404) */
   async update(req: UpdateAgentInput): Promise<Agent> {
     await this.assertKnownTools(req.changes.external_tools);
-    const { runnerId, reviewerId, reviewerApproves, secondInspectorId } = req;
+    const { runnerId, reviewerId, reviewerApproves } = req;
     const agents = new AgentRepository(this.tx);
     const agent = await agents.lock(this.spaceId, req.id);
     agent.assertVersion(req.version);
@@ -89,10 +89,6 @@ export class AgentEdit {
     if (reviewerId !== undefined)
       agent.pairReviewer(reviewerId === null ? null : await agents.load(this.spaceId, reviewerId));
     if (reviewerApproves !== undefined) agent.letReviewerApprove(reviewerApproves);
-    if (secondInspectorId !== undefined) {
-      const load = (id: string | null) => (id === null ? null : agents.load(this.spaceId, id));
-      agent.pairSecondInspector(await load(secondInspectorId), await load(agent.reviewerId));
-    }
     return agent;
   }
 

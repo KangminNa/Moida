@@ -195,7 +195,7 @@ export class AskAgentInput extends BaseRequest {
 
 /**
  * blog.app_code.added (스토어 1-6b): 앱 코드에 새 버전이 쌓였다. AI 작업(taskId)이 만든 확인 대기(pending) 버전만
- * 결과 카드에 공개 승인으로 싣는다 (ChatResultService.offerAppCode가 대화의 일인지 본다)
+ * 결과 카드에 공개 승인으로 싣는다 (AppCodeCardService.offerAppCode가 대화의 일인지 본다)
  */
 export class AppCodeAddedInput extends BaseRequest {
   private constructor(

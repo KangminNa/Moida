@@ -266,7 +266,7 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
     return this.row.reviewer_id ?? null;
   }
 
-  /** 전달 전 검토에서 고치는 횟수의 한도 (대표에게만 쓴다, 2026-11-29 ChatGate) */
+  /** 전달 전 검토에서 고치는 횟수의 한도 (대표에게만 쓴다, 2026-11-29 ReviewLoop) */
   get reviewRounds(): number {
     return this.row.review_rounds;
   }
@@ -283,30 +283,18 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
         throw new RuleViolation('검토자는 다른 AI 도구를 쓰는 에이전트예요');
     }
     this.put('reviewer_id', reviewer?.id ?? null);
-    // 검토자를 빼면 검수 승인과 두 번째 검수자도 뺀다 (검수할 에이전트가 없다)
+    // 검토자를 빼면 검수 승인도 뺀다 (승인할 에이전트가 없다)
     if (reviewer === null && this.row.reviewer_approves) this.put('reviewer_approves', false);
-    if (reviewer === null && this.row.second_inspector_id) this.put('second_inspector_id', null);
   }
 
-  /** 두 번째 검수자 (2026-11-20, 선택): 검수 승인이 켜졌을 때만 있다. 둘 다 통과해야 관리자 대신 승인한다 (ChatInspect) */
-  get secondInspectorId(): string | null {
-    return this.reviewerApproves ? (this.row.second_inspector_id ?? null) : null;
-  }
-
-  /** 두 번째 검수자를 정한다 (null이면 뺀다). 규칙은 AgentLead.assertSecond: 대표만 · 검토자와 다른 AI 도구 */
-  pairSecondInspector(second: Agent | null, reviewer: Agent | null): void {
-    if (second !== null) AgentLead.assertSecond(this, reviewer, second);
-    this.put('second_inspector_id', second?.id ?? null);
-  }
-
-  /** 검수 승인을 켜 두었는가: 검토자가 앱 안의 공개를 검수해 통과하면 관리자 대신 승인한다 (2026-11-20) */
+  /** 검수 승인을 켜 두었는가: 검토 루프를 통과하면 검토자가 앱 안의 공개를 관리자 대신 승인한다 (2026-11-20 · 2026-12-02) */
   get reviewerApproves(): boolean {
     return this.row.reviewer_approves === true && this.row.reviewer_id !== null;
   }
 
   /**
    * 검수 승인을 켜거나 끈다 (원칙 7, 2026-11-20 사용자 결정): 대표만, 검토자가 있어야 켠다.
-   * 앱 안의 공개(글 · 호 · 앱 화면)만 검수자가 승인하고, 그 밖의 승인은 늘 관리자에게 간다 (ChatInspect)
+   * 앱 안의 공개(글 · 앱 화면, ReviewLoop.SELF_APPROVED)만 검토자가 승인하고, 그 밖의 승인은 늘 관리자에게 간다
    */
   letReviewerApprove(on: boolean): void {
     if (on) AgentLead.assertInspector(this.lead, this.row.reviewer_id);

@@ -16,6 +16,8 @@ export class TaskNotices implements OnModuleInit {
   static readonly CHAT_ANSWERED = 'task.chat.answered';
   /** 커넥터의 도구가 바뀌어 멈춤 (C3, 2026-11-25): ExternalToolCheckService가 같은 트랜잭션에서 Notices.post로 */
   static readonly CONNECTOR_CHANGED = 'task.connector.changed';
+  /** Moda가 품질 · 비용 칸을 바꿈 (Moda 2 S4a, D1: 승인 없이 바꾸고 알린다, 기록만) */
+  static readonly LEAD_TUNED = 'task.lead.tuned';
   private static readonly APPROVAL_ENDED = [
     'task.approval.granted',
     'task.approval.rejected',
@@ -99,5 +101,6 @@ export class TaskNotices implements OnModuleInit {
     this.catalog.define(
       new NoticeKind(TaskNotices.CONNECTOR_CHANGED, '커넥터 도구 바뀜', NoticeKind.IMMEDIATE),
     );
+    this.catalog.define(new NoticeKind(TaskNotices.LEAD_TUNED, 'Moda의 설정 바꿈', NoticeKind.LOG));
   }
 }

@@ -37,19 +37,6 @@ export class ChatRepository extends TableRepository<ChatRow, Chat> {
       ORDER BY created_at, id`;
   }
 
-  /** 결재 하나의 검수 작업들: 첫 검수자의 것이 먼저, 두 번째 검수자(2026-11-20)의 것이 다음 */
-  inspections(
-    spaceId: string,
-    chatId: string,
-    approvalId: string,
-  ): Promise<Pick<TaskRow, 'id' | 'agent_id' | 'status' | 'result'>[]> {
-    const ids = [false, true].map((second) => ChatRequest.review(chatId, 0, approvalId, second));
-    return this.sql<Pick<TaskRow, 'id' | 'agent_id' | 'status' | 'result'>[]>`
-      SELECT id, agent_id, status, result FROM task.tasks
-      WHERE space_id = ${spaceId} AND request_id = ANY(${ids}::text[])
-      ORDER BY request_id`;
-  }
-
   /**
    * 관리자가 콘솔에서 이 대화로 보낸 말 (2026-11-24 OwnerAsk): 회차 · 덧붙인 말의 답 작업의 지시 중 요청 id가 콘솔의 UUID인 것만.
    * 기기(via) · 서버가 연 회차(fix) · 자동화(schedule:) · 기능 패키지(텔레그램 telegram:, 패키지는 UUID 모양을 쓰지 못한다)는 빠진다
@@ -192,7 +179,7 @@ export class ChatRepository extends TableRepository<ChatRow, Chat> {
 
   /**
    * 지금 회차(맨 위 회차 작업과 그 아래)의 끝난 작업들이 낸 하네스 검사 (result.checks: 결과물 파일 · 앱 코드 규칙 · 디자인 기준 ·
-   * 결과 화면 · 앱 QA). 전달 전 검토의 1단계 (ChatGate.qaOf). 고친 회차는 그 회차의 검사만 본다
+   * 결과 화면 · 앱 QA). 전달 전 검토의 1단계 (ReviewLoop.qaOf). 고친 회차는 그 회차의 검사만 본다
    */
   async turnChecks(chat: Chat): Promise<unknown[]> {
     const rows = await this.sql<Pick<TaskRow, 'result'>[]>`
