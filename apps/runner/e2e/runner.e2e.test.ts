@@ -182,7 +182,7 @@ const newAgent = async (more: Json = {}): Promise<Json> =>
       role: '블로그 글을 쓴다',
       tool: 'claude',
       scopes: ['read_public', 'write'],
-      approvalActions: ['blog.post.publish'],
+      approvalActions: ['sns.post.send'],
       ...more,
     }),
     201,
