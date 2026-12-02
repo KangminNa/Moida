@@ -1,7 +1,7 @@
 import { Icon } from '../_ui/Icon';
 import type { ChatCard } from './types';
 
-// 결과 카드의 검증 (검증 고리 V): 검토자 짝의 판정 · 완료 조건 체크리스트 · 고칠 것, 서버가 다시 맡긴 횟수.
+// 결과 카드의 검토 점수 (검토 루프 2단계): 검토자의 판정 · 완료 조건 체크리스트 · 고칠 것 (고친 회차는 ChatCardGate).
 // 판정을 읽지 못한 답(unknown)은 글 그대로 보인다. 완료 조건마다 1~5점이 있으면 함께 (2026-11-20 점수로 판정)
 
 const VERDICT_LABELS: Record<string, string> = {
@@ -10,31 +10,25 @@ const VERDICT_LABELS: Record<string, string> = {
   reject: '반려 권함',
 };
 
-/** 서버의 ChatReview.PASS_SCORE · ChatResult.FIX_MAX: 통과 점수와 받을 것이 빠져 다시 맡기는 횟수의 한도 */
+/** 서버의 ChatReview.PASS_SCORE: 통과 점수 */
 const PASS_SCORE = 4;
-const DELIVER_FIX_MAX = 2;
 
 export function ChatCardReview({ card }: { card: ChatCard }) {
-  const { review, fixed } = card;
-  const auto = [
-    fixed.deliver > 0 ? `받을 것 다시 맡김 ${fixed.deliver}/${DELIVER_FIX_MAX}번` : '',
-    // 전달 전 검토의 회차(card.gate)가 있으면 횟수는 그쪽 기록이 보인다
-    fixed.review > 0 && !card.gate ? `검토 반영 ${fixed.review}번` : '',
-  ].filter(Boolean);
-  if (!review && auto.length === 0) return null;
+  const { review } = card;
+  if (!review) return null;
   const verdict = review ? VERDICT_LABELS[review.verdict] : undefined;
   return (
     <div className="result-review">
-      <small>검토{auto.length > 0 ? ` · 자동으로 고침: ${auto.join(' · ')}` : ''}</small>
-      {review && verdict && (
+      <small>검토 점수</small>
+      {verdict && (
         <p className="result-verdict">
           <b>{verdict}</b>
           {review.score !== null ? ` · 평균 ${review.score}/5점 (${PASS_SCORE}점부터 통과)` : ''}
           {review.summary ? ` · ${review.summary}` : ''}
         </p>
       )}
-      {review && !verdict && <p className="text">{review.summary}</p>}
-      {review && review.checklist.length > 0 && (
+      {!verdict && <p className="text">{review.summary}</p>}
+      {review.checklist.length > 0 && (
         <ul className="result-checklist" aria-label="완료 조건">
           {review.checklist.map((line) => (
             <li key={line.item} className={line.ok ? '' : 'unmet'}>
@@ -45,8 +39,8 @@ export function ChatCardReview({ card }: { card: ChatCard }) {
           ))}
         </ul>
       )}
-      {review && review.fixes.length > 0 && <small>고칠 것</small>}
-      {review && review.fixes.length > 0 && (
+      {review.fixes.length > 0 && <small>고칠 것</small>}
+      {review.fixes.length > 0 && (
         <ul className="result-checklist" aria-label="고칠 것">
           {review.fixes.map((fix) => (
             <li key={fix}>· {fix}</li>

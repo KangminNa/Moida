@@ -95,7 +95,7 @@ export class TermsQuery extends BaseQuery {
     return new Map(TERM_KIND.map((k) => [k, rows.find((r) => r.kind === k)?.version ?? null]));
   }
 
-  /** get_settings terms: 일꾼이 제안하기 전에 읽는 앱 · 종류마다 지금 버전 */
+  /** get_settings terms: 에이전트가 제안하기 전에 읽는 앱 · 종류마다 지금 버전 */
   async settings(actor: Actor): Promise<TermsSettingView> {
     SettingActor.spaceOf(actor);
     const rows = await this.sql<Pick<TermRow, 'app_id' | 'kind' | 'version' | 'created_at'>[]>`

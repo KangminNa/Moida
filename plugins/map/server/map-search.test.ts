@@ -241,7 +241,7 @@ describe('MapLookup 앱별 하루 상한 (2026-11-29)', () => {
     assert.equal(
       await lookup.answer({ place: '192.0.2.73', appId: null }, 'app:4', async () => 'x', now),
       'x',
-      '콘솔 · 일꾼처럼 앱이 없는 부름은 앱 상한을 세지 않는다',
+      '콘솔 · 에이전트처럼 앱이 없는 부름은 앱 상한을 세지 않는다',
     );
     assert.equal(MapLookup.spentByApp('app-limit-a', now), 2);
     assert.equal(MapLookup.spentByApp('app-limit-b', now), 1);
@@ -262,7 +262,7 @@ describe('MapLookup 앱별 하루 상한 (2026-11-29)', () => {
   });
 });
 
-describe('GeocodeCheck (일꾼 도구 map_geocode)', () => {
+describe('GeocodeCheck (에이전트 도구 map_geocode)', () => {
   test('주소마다 found · 찾은 주소 · 좌표, 같은 주소는 한 번만, 확인용 안내', async () => {
     const lookup = new MapLookup(new MapSearchGateway('kakao', KEYS, bases), 'kakao', 1_000_000);
     const check = new GeocodeCheck(lookup, 'kakao', '카카오');

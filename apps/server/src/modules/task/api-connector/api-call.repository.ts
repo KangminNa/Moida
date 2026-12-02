@@ -3,7 +3,7 @@ import { apiCalls } from '../task.schema';
 import type { ApiCallRow } from '../task.tables';
 import { ApiCall } from './api-call';
 
-// task.api_calls ↔ ApiCall (2026-11-24). next_at이 바뀌면 저장이 상태 묻기 · 파일 받기 일꾼(ApiCallJob)을 깨운다.
+// task.api_calls ↔ ApiCall (2026-11-24). next_at이 바뀌면 저장이 상태 묻기 · 파일 받기 에이전트(ApiCallJob)을 깨운다.
 export class ApiCallRepository extends TableRepository<ApiCallRow, ApiCall> {
   protected readonly table = apiCalls;
   protected readonly noun = 'API 부르기';
@@ -35,7 +35,7 @@ export class ApiCallRepository extends TableRepository<ApiCallRow, ApiCall> {
     return row?.n ?? 0;
   }
 
-  /** 때가 된 상태 묻기 · 파일 받기 (모든 공간, 이른 것부터). 다른 일꾼이 잡은 줄은 건너뛴다 */
+  /** 때가 된 상태 묻기 · 파일 받기 (모든 공간, 이른 것부터). 다른 에이전트가 잡은 줄은 건너뛴다 */
   async due(now: Date, limit: number): Promise<readonly ApiCall[]> {
     const rows = await this.sql<ApiCallRow[]>`
       SELECT * FROM task.api_calls

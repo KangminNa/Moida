@@ -31,13 +31,13 @@ class Opened {
   ) {}
 }
 
-// API 부르기 (2026-11-24). 일꾼의 api_run · 관리자의 시험 · 승인 뒤 부르기 · 일꾼(ApiCallJob)의 상태 묻기와 파일 받기.
+// API 부르기 (2026-11-24). 에이전트의 api_run · 관리자의 시험 · 승인 뒤 부르기 · 에이전트(ApiCallJob)의 상태 묻기와 파일 받기.
 // 요청은 트랜잭션 밖에서 보내고(ApiCallGateway), 결과는 짧은 트랜잭션에서 적는다. 키는 여기서만 푼다 (ApiConnector.headers).
 // 바깥에 남기는 동작(write) · 하루 한도를 넘은 돈이 드는 동작(spend)은 열면서 결재(task.api.call)를 올리고 기다린다.
 // 관리자의 시험은 관리자가 누른 것이 승인이라 기다리지 않는다. 잠그는 순서는 작업 → 커넥터 → 부르기 → 결재
 @Injectable()
 export class ApiCallService extends EntityService<ApiCall> {
-  /** 일꾼이 한 번에 맡는 부르기 수 · 맡은 뒤 다음 차례까지 */
+  /** 에이전트가 한 번에 맡는 부르기 수 · 맡은 뒤 다음 차례까지 */
   private static readonly BATCH = 20;
   private static readonly CLAIM_MS = 10 * 60_000;
 
@@ -53,7 +53,7 @@ export class ApiCallService extends EntityService<ApiCall> {
     return new ApiCallRepository(tx);
   }
 
-  /** 일꾼 (MCP api_run). 같은 request_id(작업마다)는 처음 부르기를 돌려준다 */
+  /** 에이전트 (MCP api_run). 같은 request_id(작업마다)는 처음 부르기를 돌려준다 */
   async run(actor: Actor, req: ApiRunInput): Promise<ApiCall> {
     if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
     const { spaceId, agentId, taskId } = actor;
@@ -116,7 +116,7 @@ export class ApiCallService extends EntityService<ApiCall> {
     );
   }
 
-  /** 일꾼: 때가 된 상태 묻기를 한다. 파일 받을 차례인 부르기는 맡아서(claim) 돌려준다 (받기는 ApiCallJob이) */
+  /** 에이전트: 때가 된 상태 묻기를 한다. 파일 받을 차례인 부르기는 맡아서(claim) 돌려준다 (받기는 ApiCallJob이) */
   async due(actor: Actor, now: Date): Promise<readonly ApiCall[]> {
     actor.assertOwnerOrSystem();
     const claimed = await this.transaction(async (tx) => {
@@ -136,7 +136,7 @@ export class ApiCallService extends EntityService<ApiCall> {
     return fetching;
   }
 
-  /** 일꾼: 받은 파일(결과물 id)과 받지 못한 까닭을 적는다 */
+  /** 에이전트: 받은 파일(결과물 id)과 받지 못한 까닭을 적는다 */
   async filesKept(
     actor: Actor,
     call: ApiCall,
@@ -153,7 +153,7 @@ export class ApiCallService extends EntityService<ApiCall> {
     });
   }
 
-  /** 일꾼: 다음에 깰 시각 */
+  /** 에이전트: 다음에 깰 시각 */
   nextDue(actor: Actor): Promise<Date | null> {
     actor.assertOwnerOrSystem();
     return new ApiCallRepository(this.db.sql).nextDue();

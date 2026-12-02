@@ -8,7 +8,7 @@ export class TabText {
   constructor(
     readonly title: string,
     readonly body: string,
-    /** 첫 화면 그림 (JPEG, 일꾼이 shot을 달라고 했을 때만) */
+    /** 첫 화면 그림 (JPEG, 에이전트가 shot을 달라고 했을 때만) */
     readonly shot: Buffer | null = null,
   ) {}
 
@@ -129,7 +129,7 @@ export class DevToolsSession {
 // 브라우저는 CDP 주소로 붙는다: 내 컴퓨터면 --remote-debugging-port로 띄운 Chrome, 서버면 브라우저 컨테이너.
 // 읽기만 한다: 새 탭을 열고, 다 뜨면 글자가 더 늘지 않을 때까지 아래로 내리며 기다린 뒤(자바스크립트로 그리는 화면 ·
 // 내리면 더 불러오는 목록) 제목과 보이는 글자(innerText)를 가져오고, 그 탭을 닫는다. 클릭 · 입력 · 전송은 없다.
-// 관리자의 읽기는 로그인된 프로필의 탭으로, 일꾼의 읽기(browser_read, 2026-11-24)는 새 빈 컨텍스트(쿠키 없음)에서
+// 관리자의 읽기는 로그인된 프로필의 탭으로, 에이전트의 읽기(browser_read, 2026-11-24)는 새 빈 컨텍스트(쿠키 없음)에서
 // 내부 주소를 막는 프록시(ExploreProxy)로만 나간다: 둘러보기와 같은 길이다.
 // 라이브러리 없이 Node의 WebSocket으로 CDP를 직접 쓴다.
 export class BrowserTabs {
@@ -139,7 +139,7 @@ export class BrowserTabs {
   static readonly SETTLE_MS = 800;
   /** 글자가 늘지 않기를 기다리는 가장 긴 시간 */
   static readonly SETTLE_MAX_MS = 10_000;
-  /** 화면 그림 (일꾼의 shot): 넓은 화면 첫 화면, JPEG 화질은 차례로 낮춘다. 한도는 서버의 browser_tab_save와 같다 */
+  /** 화면 그림 (에이전트의 shot): 넓은 화면 첫 화면, JPEG 화질은 차례로 낮춘다. 한도는 서버의 browser_tab_save와 같다 */
   static readonly SHOT_SCREEN = { width: 1280, height: 900, deviceScaleFactor: 1, mobile: false };
   static readonly SHOT_QUALITY: readonly number[] = [70, 45];
   static readonly SHOT_MAX = 280 * 1024;
@@ -278,7 +278,7 @@ export class BrowserTabs {
 }
 
 /**
- * 일꾼의 읽기 한 번을 위한 새 빈 브라우저 컨텍스트 (쿠키 · 로그인 없음). 그 컨텍스트만 프록시로 나간다.
+ * 에이전트의 읽기 한 번을 위한 새 빈 브라우저 컨텍스트 (쿠키 · 로그인 없음). 그 컨텍스트만 프록시로 나간다.
  * `<-loopback>`: Chrome이 localhost를 프록시 없이 보내는 것을 끈다 (이 서버 · 내부 주소는 프록시가 막는다)
  */
 class BlankRoom {

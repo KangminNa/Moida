@@ -8,8 +8,8 @@ import { SkillReviews } from './skill-review.policy';
 import { SkillReviewQuery } from './skill-review.query';
 import { SkillUseQuery } from './skill-use.query';
 
-// 역할의 성장 점검 (2026-11-28 역할마다 스킬을 키운다, SkillReviews): 역할 일꾼의 일이 끝날 때마다 점검할 때가 됐는지 보고,
-// 되면 그 역할 일꾼에게 일반 작업 하나(지시문 틀 skill-review, 낮은 우선순위)를 만든다. 두 번 불려도 공간 · 역할 · 날마다 하나다
+// 역할의 성장 점검 (2026-11-28 역할마다 스킬을 키운다, SkillReviews): 역할 에이전트의 일이 끝날 때마다 점검할 때가 됐는지 보고,
+// 되면 그 역할 에이전트에게 일반 작업 하나(지시문 틀 skill-review, 낮은 우선순위)를 만든다. 두 번 불려도 공간 · 역할 · 날마다 하나다
 @Injectable()
 export class SkillReviewHandler extends BaseHandler {
   static readonly TOPICS: readonly string[] = ['task.task.changed'];

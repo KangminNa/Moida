@@ -6,7 +6,7 @@ import { RuleViolation } from '../../platform';
 //   N분마다 (2026-11-20): 시간대 기준 자정부터 N분 간격 (15분마다 → :00 · :15 · :30 · :45). 하루를 나누어떨어뜨리지 않는
 //     간격(예: 7분)은 자정에 다시 맞춘다
 // 시간대는 IANA 이름이고, 오프셋은 JavaScript에 들어 있는 Intl로 그때그때 구한다 (서머타임 포함).
-// biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 시각 규칙 한 곳. 설정 저장과 일꾼의 깨우기가 함께 쓴다
+// biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 시각 규칙 한 곳. 설정 저장과 에이전트의 깨우기가 함께 쓴다
 export class SchedulePolicy {
   /** 자동화 건강 검사 (2026-11-20): 최근 이만큼이 모두 실패면 레시피를 끈다 */
   static readonly FAILING_RUNS = 3;

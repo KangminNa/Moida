@@ -23,6 +23,9 @@ export const pulls = codeGithubSchema.table('pulls', {
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  merge_approval_id: uuid('merge_approval_id'),
+  merge_asked_at: timestamp('merge_asked_at', { withTimezone: true }),
+  merge_error: text('merge_error'),
 });
 
 /** code_github.repos */

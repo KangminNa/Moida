@@ -10,9 +10,9 @@ import { Task } from './task';
 import { TaskRepository } from './task.repository';
 import { TaskEngine } from './task-engine.policy';
 
-// 하위 작업이 끝났을 때 위 작업 쪽에서 할 일 (일꾼, SubtaskSettledHandler). TaskService에서 옮겼다 (2026-11-21, 줄 수).
+// 하위 작업이 끝났을 때 위 작업 쪽에서 할 일 (에이전트, SubtaskSettledHandler). TaskService에서 옮겼다 (2026-11-21, 줄 수).
 //   1. 순서가 있는 위임 (D2 after): 앞 단계가 모두 끝난 적어 둔 하위 작업을 만들고 앞 결과를 넘긴다 (SubtaskAfter)
-//   1-2. 검증 루프 (L2 verify): 끝난 하위 작업이 검증받기면 다른 일꾼에게 검증 일, 검증이 fix면 같은 일꾼에게 다시 (SubtaskVerify)
+//   1-2. 검증 루프 (L2 verify): 끝난 하위 작업이 검증받기면 다른 에이전트에게 검증 일, 검증이 fix면 같은 에이전트에게 다시 (SubtaskVerify)
 //   2. 팀원 기다리기: 기다리는 위 작업을 깨울지 본다 (SubtaskWait.wakeOn). 1이 새 하위 작업을 만들면 그만큼 아직 열려 있다
 // 잠그는 순서는 위 작업 → 아래 작업. 두 번 와도 같다 (만든 하위 작업은 request_id로 하나, 적어 둔 것은 지운다)
 @Injectable()
@@ -77,7 +77,7 @@ export class SubtaskService extends BaseService {
     const done = await tasks.verifyRow(taskId);
     if (!done) return;
     const org = await new AgentRepository(tx).all(parent.spaceId);
-    // 검증할 일꾼은 위 작업의 담당이 아니어야 한다 (일꾼이 맡긴 일이면 그 일꾼 자신에게는 맡기지 못한다)
+    // 검증할 에이전트는 위 작업의 담당이 아니어야 한다 (에이전트가 맡긴 일이면 그 에이전트 자신에게는 맡기지 못한다)
     const step = SubtaskVerify.next(
       done,
       org.filter((a) => a.id !== parent.agentId),
@@ -89,7 +89,7 @@ export class SubtaskService extends BaseService {
     try {
       const child = parent.subtask(manager, worker, order, now);
       child.declare((p) => ({ ...p, ...step.seed }));
-      // 검증은 만든 쪽과 다른 엔진으로 (2026-11-28): 검증할 일꾼이 만든 엔진과 같은 도구이고 다른 엔진으로 일할 러너가 있으면
+      // 검증은 만든 쪽과 다른 엔진으로 (2026-11-28): 검증할 에이전트가 만든 엔진과 같은 도구이고 다른 엔진으로 일할 러너가 있으면
       const made = TaskEngine.effective(
         done.payload,
         org.find((a) => a.id === done.agent_id)?.tool ?? '',

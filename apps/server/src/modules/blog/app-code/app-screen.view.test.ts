@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import type { AppRow, MenuRow } from '../blog.tables';
+import type { AppRow } from '../blog.tables';
 import { AppScreenDataView } from './app-screen.view';
 
 const NOW = new Date('2026-11-18T00:00:00Z');
@@ -26,24 +26,28 @@ const app = {
   domain_checked_at: null,
   code_manifest: {},
 } satisfies AppRow;
-const menu = {
-  id: 'm1',
-  space_id: 's1',
-  name: '호',
-  slug: 'issues',
-  sort: 0,
-  version: 1,
-  kind: 'issues',
-  policy: '',
-  rss: true,
-  created_at: NOW,
-  updated_at: NOW,
-  app_id: 'a1',
-} satisfies MenuRow;
-const post = { slug: 'p', title: '글', excerpt: '', tags: ['a'], published_at: NOW };
+/** 글 표가 RSS를 내는 앱 (Moida 2 S5b: 선언서의 feed) */
+const feeds = {
+  tables: {
+    posts: {
+      columns: { title: 'text' },
+      read: 'anyone',
+      write: 'admin',
+      publish: true,
+      feed: { title: 'title', summary: null, path: '?id={id}' },
+    },
+  },
+};
 
 describe('앱 도메인의 주소 (스토어 3-0)', () => {
-  const blog = { ...app, id: 'a2', kind: 'blog' as const, name: '블로그', slug: 'blog' };
+  const blog = {
+    ...app,
+    id: 'a2',
+    kind: 'blog' as const,
+    name: '블로그',
+    slug: 'blog',
+    code_manifest: feeds,
+  };
   const linked = {
     ...blog,
     id: 'a3',
@@ -52,30 +56,19 @@ describe('앱 도메인의 주소 (스토어 3-0)', () => {
     domain_checked_at: NOW,
   };
   const unchecked = { ...blog, id: 'a4', slug: 'wait', domain: 'wait.example.com' };
-  const posts = { ...menu, kind: 'posts' as const, slug: 'notes' };
 
   test('앱 도메인으로 연 화면: 앱 주소는 도메인의 뿌리, 기본 도메인에 있는 것은 사이트 주소로', () => {
     const own = { ...blog, domain: 'blog.example.com', domain_checked_at: NOW };
     const site = 'https://moida.example.com';
-    const data = new AppScreenDataView(
-      'home',
-      own,
-      '',
-      [own, linked, unchecked],
-      [posts],
-      true,
-      site,
-    )
-      .withPosts([post], 'next')
+    const data = new AppScreenDataView('home', own, '', [own, linked, unchecked], true, site)
       .withPages([{ name: 'map', title: '지도', updated_at: NOW }])
       .toJSON();
+    assert.equal(data.moida, 2, '글 · 메뉴 · 호를 뺀 약속 (S5c)');
     assert.equal(data.base, '/', '템플릿의 첫 화면 링크(href="{{base}}")');
     assert.equal(data.files, '/files');
     assert.equal(data.app.url, '/');
     assert.equal(data.app.rssUrl, '/rss.xml');
-    assert.equal(data.menus[0]?.url, '/m/notes');
-    assert.equal(data.posts[0]?.url, '/posts/p');
-    assert.equal(data.more?.url, '/?cursor=next');
+    assert.equal('posts' in data, false);
     assert.deepEqual(data.site, {
       home: `${site}/`,
       store: `${site}/store`,
@@ -96,11 +89,8 @@ describe('앱 도메인의 주소 (스토어 3-0)', () => {
       blog,
       '/blog',
       [blog, linked, unchecked],
-      [posts],
       true,
-    )
-      .withPosts([post], null)
-      .toJSON();
+    ).toJSON();
     assert.equal(data.base, '/blog');
     assert.equal(data.files, '/blog/files');
     assert.equal(data.app.rssUrl, '/blog/rss.xml');
@@ -111,10 +101,12 @@ describe('앱 도메인의 주소 (스토어 3-0)', () => {
     );
   });
 
-  test('미리 보기 토큰 주소에서도 RSS는 토큰 없이', () => {
-    const data = new AppScreenDataView('home', blog, '/blog/~tok', [blog], [posts], false).toJSON();
+  test('미리 보기 토큰 주소에서도 RSS는 토큰 없이. RSS 표가 없는 앱은 RSS 주소가 없다', () => {
+    const data = new AppScreenDataView('home', blog, '/blog/~tok', [blog], false).toJSON();
     assert.equal(data.base, '/blog/~tok');
     assert.equal(data.app.url, '/blog/~tok');
     assert.equal(data.app.rssUrl, '/blog/rss.xml');
+    const plain = new AppScreenDataView('home', app, '/cafe', [app], false).toJSON();
+    assert.equal(plain.app.rssUrl, null);
   });
 });

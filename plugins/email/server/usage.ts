@@ -64,7 +64,7 @@ export async function note(
       SET sent = email.usage.sent + EXCLUDED.sent, blocked = email.usage.blocked + EXCLUDED.blocked`;
 }
 
-/** 세기를 한 줄로 세운다: 서버와 일꾼이 동시에 마지막 한 통을 가져가지 않게 (트랜잭션이 끝나면 풀린다) */
+/** 세기를 한 줄로 세운다: 서버와 에이전트가 동시에 마지막 한 통을 가져가지 않게 (트랜잭션이 끝나면 풀린다) */
 export async function lockUsage(work: Work): Promise<void> {
   await work.sql`SELECT pg_advisory_xact_lock(hashtext('email.usage'))`;
 }

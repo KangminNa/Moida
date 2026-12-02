@@ -2,11 +2,11 @@ import { writeFile } from 'node:fs/promises';
 import type { AgentUser } from './agent-user';
 import { CodeReport } from './code-report';
 import { CodeSpec, CodeSpecProblem } from './code-spec';
+import { ForgePulls, PullRefused } from './forge-pulls';
 import { GitRepo, PatchRejected, type Replayed, RepoRefused, RepoUnreachable } from './git-repo';
-import { GitHubPulls, PullRefused } from './github-pulls';
 import type { Job } from './job';
 import { McpClient, ServerUnreachable, ToolRefused } from './mcp-client';
-import { MoidaServer } from './moida-server';
+import { type CodeCredential, MoidaServer } from './moida-server';
 import { RunEvent, RunResult } from './progress';
 import type { PromptPack } from './prompt-pack';
 import type { Redactor, RunLog } from './redactor';
@@ -48,7 +48,7 @@ export class CodeStage implements SandboxStage {
   /** 저장소에 닿지 못해 돌려줬는가 (러너가 쉬었다 다시 빌린다) */
   private unreached = false;
   /** code-github의 저장소 토큰과 API 주소 (repo.id가 있는 일만) */
-  private credential: { token: string; apiUrl: string } | null = null;
+  private credential: Omit<CodeCredential, 'pull'> | null = null;
   /** PR을 열고 남긴 뒤 올릴 결재 */
   private approval: { pullId: string; version: number; note: string } | null = null;
   /** 토큰까지 지우는 Redactor (결과 · 기록에 토큰이 남지 않게) */
@@ -126,7 +126,7 @@ export class CodeStage implements SandboxStage {
       const got = await this.credentialOf(signal);
       if (got instanceof RunEnding) return got;
       if (got === null) return null;
-      this.credential = { token: got.token, apiUrl: got.apiUrl };
+      this.credential = got;
       this.redactor = redactor.with(got.token);
       continued = got.pull !== null && got.pull.branch === spec.branch;
     }
@@ -303,13 +303,7 @@ export class CodeStage implements SandboxStage {
   }
 
   /** code_credential. 받지 못하면 그 끝(실패 · 돌려줌), 그만뒀으면 null */
-  private async credentialOf(
-    signal: AbortSignal,
-  ): Promise<
-    | { token: string; apiUrl: string; pull: { number: number; branch: string } | null }
-    | RunEnding
-    | null
-  > {
+  private async credentialOf(signal: AbortSignal): Promise<CodeCredential | RunEnding | null> {
     const failed = (error: string) =>
       RunEnding.submit(error, RunResult.failed(error, this.redactor as Redactor));
     if (this.server === null) return failed('저장소 토큰을 받을 서버 연결이 없어요');
@@ -336,7 +330,13 @@ export class CodeStage implements SandboxStage {
     if (credential === null || this.server === null) return 'PR을 열 자격이 없어요';
     let pull: { number: number; url: string };
     try {
-      pull = await GitHubPulls.of(credential.apiUrl, credential.token, spec.repoUrl).ensure(
+      const forge = ForgePulls.of(
+        credential.apiUrl,
+        credential.token,
+        spec.repoUrl,
+        credential.forge,
+      );
+      pull = await forge.ensure(
         spec.branch,
         spec.base,
         `moida: ${this.job.title}`.slice(0, 120),
@@ -346,7 +346,7 @@ export class CodeStage implements SandboxStage {
     } catch (error) {
       if (error instanceof PullRefused)
         return `${spec.branch}에 올렸지만 PR을 열지 못했어요: ${error.message}`;
-      return `${spec.branch}에 올렸지만 GitHub에 닿지 못해 PR을 열지 못했어요: ${(error as Error).message}`;
+      return `${spec.branch}에 올렸지만 저장소 서비스에 닿지 못해 PR을 열지 못했어요: ${(error as Error).message}`;
     }
     try {
       const saved = await this.server.codePullOpened(this.job.taskId, {

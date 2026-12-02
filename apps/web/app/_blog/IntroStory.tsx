@@ -8,17 +8,22 @@ import { IntroEcc, IntroGate, IntroGrow } from './IntroWork';
 import { StoryText } from './StoryText';
 
 // 첫 화면 소개를 내리면 이어지는 칸들 (2026-11-29, 사용자 "소개에서 개발 구조 설계까지 보여주려고"):
-// 01 구조 → 02 루프 → 03 ECC에서 가져온 틀 → 04 자라는 일꾼 → 05 넘기기 전에 → 06 칸마다 문 → 07 약속 → 08 직접 돌려 보기.
+// 01 구조 → 02 루프 → 03 ECC에서 가져온 틀 → 04 자라는 에이전트 → 05 넘기기 전에 → 06 칸마다 문 → 07 약속 → 08 직접 돌려 보기.
 // 칸마다 왼쪽 글 · 오른쪽 도식. 문구는 지금 구현된 것에서만 가져온다 (숫자를 지어내지 않고, 보기로 든 것은 "예시"로 적는다).
 
 const ROLES: readonly { name: string; strong?: boolean }[] = [
-  { name: '기획자' },
-  { name: '리서처' },
-  { name: '작가' },
-  { name: '디자이너', strong: true },
-  { name: '개발자', strong: true },
-  { name: '검토자' },
-  { name: '브라우저 담당' },
+  { name: '기획' },
+  { name: '리서치' },
+  { name: '글쓰기' },
+  { name: '디자인', strong: true },
+  { name: '설계' },
+  { name: '개발', strong: true },
+  { name: '테스트', strong: true },
+  { name: '브라우저' },
+  { name: '검토' },
+  { name: '코드 검토' },
+  { name: '회고' },
+  { name: '기록' },
 ];
 
 function IntroHow() {
@@ -27,8 +32,8 @@ function IntroHow() {
       <StoryText
         id="st-how"
         label="01 · 어떻게 돌아가나요"
-        title={['말은 대표 하나에게,', '일은 일꾼들이 나눠서']}
-        lead="대화는 대표 모다와만 해요. 대표가 완료 조건을 정하고 일곱 역할 일꾼에게 나눠 맡기면, 남는 컴퓨터의 러너가 일을 빌려 가서 처리해요. 서버 본체에는 AI가 없고, 러너는 MCP로만 서버와 이야기해요."
+        title={['말은 대표 하나에게,', '일은 에이전트들이 나눠서']}
+        lead="대화는 Moda 에이전트와만 해요. Moda가 완료 조건을 정하고 열두 역할 에이전트에게 나눠 맡기면, 남는 컴퓨터의 러너가 일을 빌려 가서 처리해요. 서버 본체에는 AI가 없고, 러너는 MCP로만 서버와 이야기해요."
       />
       <div className="st-board">
         <div className="st-node" style={{ justifyContent: 'flex-start' }}>
@@ -37,12 +42,12 @@ function IntroHow() {
         </div>
         <div className="st-wire" aria-hidden="true" />
         <div className="st-node is-paper st-glow">
-          <span>대표 모다</span>
+          <span>Moda 에이전트</span>
           <span className="st-tag">완료 조건 · 계획 · 엔진 고르기</span>
         </div>
         <div className="st-wire" aria-hidden="true" />
         <div className="st-node" style={{ flexDirection: 'column', alignItems: 'stretch' }}>
-          <span className="st-tag">일꾼 일곱 역할 · 동시에</span>
+          <span className="st-tag">에이전트 열두 역할 · 동시에</span>
           <ul className="st-chips">
             {ROLES.map((r) => (
               <li key={r.name} className={r.strong ? 'st-chip is-strong' : 'st-chip'}>
@@ -74,7 +79,7 @@ const LOOP = ['계획', '맡기기', '기다리기', '검토', '고치기'] as c
 const STOPS = [
   '고치기는 기본 3번',
   '점수가 안 오르면 나에게',
-  '맴도는 일꾼은 러너가 멈춤',
+  '맴도는 에이전트는 러너가 멈춤',
   '자동화 3번 실패면 끄기',
 ] as const;
 const LOOP_MS = 1300;

@@ -26,7 +26,6 @@ const NEW_KINDS: readonly [NewKind, string][] = [
 function hrefOf(item: Item): string | null {
   if (item.kind === 'link') return item.url;
   if (item.kind === 'session') return `/admin/sessions?session=${item.refId}`;
-  if (item.kind === 'post') return `/admin/posts/${item.refId}`;
   return null;
 }
 

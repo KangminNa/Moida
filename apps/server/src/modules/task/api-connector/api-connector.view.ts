@@ -37,7 +37,7 @@ export class ApiConnectorView {
       name: r.name,
       title: r.title,
       base: r.base,
-      /** proposed(일꾼의 제안, 승인을 기다림) · active · off */
+      /** proposed(에이전트의 제안, 승인을 기다림) · active · off */
       status: r.status,
       /** 돈이 드는 동작의 하루(최근 24시간) 한도와 쓴 수 */
       dailyMax: r.daily_max,
@@ -105,7 +105,7 @@ export class ApiConnectorListView {
   }
 }
 
-/** 일꾼이 보는 커넥터 하나 (MCP api_tools): 동작마다 입력 칸 */
+/** 에이전트가 보는 커넥터 하나 (MCP api_tools): 동작마다 입력 칸 */
 export class ApiToolView {
   constructor(
     private readonly row: Readonly<ApiConnectorRow>,

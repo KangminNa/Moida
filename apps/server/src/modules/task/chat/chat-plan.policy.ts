@@ -3,7 +3,7 @@ import { Task } from '../task/task';
 import type { TaskRow } from '../task.tables';
 import type { ChatSaid } from './chat-update.policy';
 
-/** 나눠 맡긴 하위 작업 한 줄과 받은 일꾼의 이름 (ChatRepository.planOf) */
+/** 나눠 맡긴 하위 작업 한 줄과 받은 에이전트의 이름 (ChatRepository.planOf) */
 export type PlanChildRow = Pick<TaskRow, 'title' | 'agent_id'> & { agent_name: string | null };
 
 // 위임을 계획 판단으로 보이기 (D3, 2026-11-28): 대화의 일이 하위 작업을 기다리기 시작하면 무엇을 누구에게 맡겼는지를

@@ -20,7 +20,7 @@ import { PluginRegistry } from '../plugin/plugin-registry';
 import { CoreWorkers } from './core-workers';
 import { OutboxWorker } from './outbox-worker';
 
-// 서버 코드를 가진 플러그인을 불러오고, 일꾼이 outbox 이벤트를 넘기는지 실제 DB로 확인한다.
+// 서버 코드를 가진 플러그인을 불러오고, 에이전트가 outbox 이벤트를 넘기는지 실제 DB로 확인한다.
 
 const db = new Database();
 const archive = new ArchiveQuery(db);
@@ -102,7 +102,7 @@ describe('플러그인 서버 코드', () => {
   });
 });
 
-describe('일꾼', () => {
+describe('에이전트', () => {
   test('이벤트를 넘기고, 실패한 것은 늦춰서 다시 시도하도록 남긴다', async () => {
     const root = makePlugin(['event:vault.testprobe.*', 'job:tick', 'action:hello']);
     const worker = new OutboxWorker(
@@ -153,7 +153,7 @@ describe('일꾼', () => {
 });
 
 describe('재시작 없이 켜고 끄기', () => {
-  test('platform.plugin.changed 이벤트를 받으면 일꾼이 다시 등록한다', async () => {
+  test('platform.plugin.changed 이벤트를 받으면 에이전트가 다시 등록한다', async () => {
     const root = makePlugin(['event:vault.testprobe.*', 'job:tick', 'action:hello']);
     await db.sql`DELETE FROM platform.plugins WHERE name = 'probe'`;
     const registry = await PluginRegistry.boot(root, db.sql, archive, box, restore);
@@ -171,7 +171,7 @@ describe('재시작 없이 켜고 끄기', () => {
   });
 });
 
-describe('코어 일꾼', () => {
+describe('코어 에이전트', () => {
   class Recorder extends BaseHandler {
     readonly names: string[] = [];
     async handle(event: DomainEvent): Promise<void> {
@@ -296,7 +296,7 @@ describe('코어 일꾼', () => {
     await db.sql`DELETE FROM platform.outbox WHERE space_id = ${SPACE} AND topic LIKE 'task.testcore.%'`;
   });
 
-  test('필수 주제에 받는 쪽이 없으면 일꾼이 시작하지 않는다', async () => {
+  test('필수 주제에 받는 쪽이 없으면 에이전트가 시작하지 않는다', async () => {
     const core = new CoreWorkers();
     core.expect('task.approval.granted');
     core.expect('blog.post.published');
@@ -332,7 +332,7 @@ describe('신호와 마감으로 깨우기 (쉬는 동안에는 DB를 보지 않
     }
   }
 
-  /** 끝낸 바퀴를 세고, 한 바퀴를 일부러 실패시킬 수 있는 일꾼. 다시 시도 간격은 짧게 */
+  /** 끝낸 바퀴를 세고, 한 바퀴를 일부러 실패시킬 수 있는 에이전트. 다시 시도 간격은 짧게 */
   class WatchedWorker extends OutboxWorker {
     ticks = 0;
     failNext = false;
@@ -439,7 +439,7 @@ describe('신호와 마감으로 깨우기 (쉬는 동안에는 DB를 보지 않
       new Outbox(tx).publish(names.map((name) => new DomainEvent(name, 1, SPACE, {}))),
     );
 
-  /** 이 채널에 온 신호를 적는다. 일꾼에게도 같이 도착한 것을 확인할 때 쓴다 */
+  /** 이 채널에 온 신호를 적는다. 에이전트에게도 같이 도착한 것을 확인할 때 쓴다 */
   async function heard(t: TestContext, channel: string): Promise<string[]> {
     const payloads: string[] = [];
     const listener = db.listen(channel, (payload) => {
@@ -481,7 +481,7 @@ describe('신호와 마감으로 깨우기 (쉬는 동안에는 DB를 보지 않
     await publish('probe.wake.retry');
     await until(() => inbox.names.length === 1);
     assert.deepEqual(inbox.names, ['probe.wake.retry']);
-    // 받는 쪽이 이름을 적은 뒤에 일꾼이 처리 표시를 커밋한다: 그 커밋까지 기다린다
+    // 받는 쪽이 이름을 적은 뒤에 에이전트가 처리 표시를 커밋한다: 그 커밋까지 기다린다
     let row: { attempts?: number; processed_at?: Date | null } | undefined;
     const deadline = Date.now() + 5000;
     do {
@@ -569,7 +569,7 @@ describe('신호와 마감으로 깨우기 (쉬는 동안에는 DB를 보지 않
     assert.equal(probe.listens, 1);
   });
 
-  test('되돌린 트랜잭션은 일꾼을 깨우지 않는다', LIMIT, async (t) => {
+  test('되돌린 트랜잭션은 에이전트를 깨우지 않는다', LIMIT, async (t) => {
     const { worker, inbox } = await boot(t);
     worker.start();
     await until(() => worker.ticks > 0);
@@ -613,7 +613,7 @@ describe('신호와 마감으로 깨우기 (쉬는 동안에는 DB를 보지 않
 
     // Nest는 같은 모듈의 훅을 함께 부른다: 듣기를 멈추는 동안 DB도 닫힌다
     await Promise.all([probe.onApplicationShutdown(), worker.onApplicationShutdown()]);
-    await until(() => timers() <= timersBefore); // 일꾼의 타이머가 남으면 프로세스가 끝나지 않는다
+    await until(() => timers() <= timersBefore); // 에이전트의 타이머가 남으면 프로세스가 끝나지 않는다
 
     await sleep(50); // 내려가기 전에 돌던 바퀴가 끝나기를 기다린다
     const ticks = worker.ticks;

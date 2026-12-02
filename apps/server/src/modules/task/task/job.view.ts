@@ -4,6 +4,7 @@ import type {
   ExternalToolRow,
   LearnedRuleRow,
   OutputRow,
+  ProfileNoteRow,
   TaskRow,
 } from '../task.tables';
 
@@ -14,7 +15,7 @@ import type {
 export type SubtaskOutputRow = Pick<OutputRow, 'id' | 'task_id' | 'name' | 'kind'>;
 
 /** 일에 실린 모델 · 생각 강도 · 엔진 (payload.runtime): 대화의 회차, 모델 · 엔진을 정해 맡긴 하위 작업 */
-/** 일꾼의 도구와 다른 엔진으로 도는가 */
+/** 에이전트의 도구와 다른 엔진으로 도는가 */
 function swapped(r: Readonly<TaskRow>, tool: string): boolean {
   const chosen = runtimeOf(r)?.tool;
   return chosen !== undefined && chosen !== '' && chosen !== tool;
@@ -58,14 +59,14 @@ export interface TeamStatRow {
   connectors: readonly string[];
   /**
    * 최근 30일 성적표 (2026-11-20, AgentRepository.scores의 한 줄): judged · first_pass · avg_fixes · decided · sent_back ·
-   * tokens_per_done. 러너가 이름으로 읽는다. 없으면 null
+   * finished · passed · pass_rate(주 지표, TaskScore) · tokens_per_done. 러너가 이름으로 읽는다. 없으면 null
    */
   scorecard: Readonly<Record<string, number | null>> | null;
-  /** 엔진마다 (2026-11-28): engine · live(지금 고를 수 있음) · 최근 30일 done · failed · revised · tokens_per_done · minutes_per_done */
+  /** 엔진마다 (2026-11-28): engine · live(지금 고를 수 있음) · 최근 30일 done · failed · revised · passed(한 번에 통과) · tokens_per_done · minutes_per_done */
   engines: readonly Readonly<Record<string, string | number | boolean | null>>[];
 }
 
-/** next_jobs의 일꾼 한 명: 대표가 일을 맡길 수 있는 에이전트 (팀원 정보 D1, TeamRoster. 팀은 2026-11-21에 없앴다) */
+/** next_jobs의 에이전트 한 명: 대표가 일을 맡길 수 있는 에이전트 (팀원 정보 D1, TeamRoster. 팀은 2026-11-21에 없앴다) */
 export class JobTeamMemberView {
   private stat: Readonly<TeamStatRow> | null = null;
 
@@ -90,7 +91,7 @@ export class JobTeamMemberView {
       agent_id: r.id,
       name: r.name,
       role: r.role,
-      /** 역할 일꾼의 열쇠 (delegate_task의 role, 2026-11-28). null이면 예전 일꾼 */
+      /** 역할 에이전트의 열쇠 (delegate_task의 role, 2026-11-28). null이면 예전 에이전트 */
       preset: r.preset ?? null,
       status: r.status,
       kinds: this.kinds,
@@ -210,11 +211,11 @@ export class JobRunView {
   }
 }
 
-/** 일꾼의 지시문에 실을 "쓸 수 있는 스킬" 한 줄 (SkillChoices.pick, 2026-11-28 역할마다 스킬을 키운다) */
+/** 에이전트의 지시문에 실을 "쓸 수 있는 스킬" 한 줄 (SkillChoices.pick, 2026-11-28 역할마다 스킬을 키운다) */
 export interface JobSkillChoice {
   name: string;
   description: string;
-  /** 이 일꾼의 역할을 키우는 스킬인가 (아니면 이름만 짧게 뒤에) */
+  /** 이 에이전트의 역할을 키우는 스킬인가 (아니면 이름만 짧게 뒤에) */
   mine: boolean;
   /** 이 역할에서 한 번에 통과한 몫(%). 끝난 일이 적으면 null (판단 보류) */
   score: number | null;
@@ -282,8 +283,21 @@ export class JobView {
   /** 이 에이전트에게 허락한 외부 도구 (2차 7단계). 러너가 MCP 설정에 더한다. headers에만 토큰이 있다 */
   private tools: readonly JobToolView[] = [];
 
-  withTools(tools: readonly JobToolView[]): this {
+  /** 웹 검색을 서버의 기능 패키지(web-search)가 하는가 (Moida 2 찾기): 그러면 러너가 CLI 내장 검색을 끈다 */
+  private search = false;
+
+  /** search: 웹 검색 기능 패키지가 동작하는가 */
+  withTools(tools: readonly JobToolView[], search = false): this {
     this.tools = tools;
+    this.search = search;
+    return this;
+  }
+
+  /** 나에 대한 기록 (Moida 2 S4b, 러너가 틀 profile로 그린다): 끝내지 않은 줄, 에이전트의 일에만 */
+  private profile: readonly Pick<ProfileNoteRow, 'block' | 'body' | 'certainty'>[] = [];
+
+  withProfile(lines: readonly Pick<ProfileNoteRow, 'block' | 'body' | 'certainty'>[]): this {
+    this.profile = lines;
     return this;
   }
 
@@ -295,7 +309,7 @@ export class JobView {
     return this;
   }
 
-  /** 일꾼이 더 고를 수 있는 스킬 (2026-11-28 역할마다 스킬을 키운다, 러너가 틀 skill-choices로 그린다) */
+  /** 에이전트가 더 고를 수 있는 스킬 (2026-11-28 역할마다 스킬을 키운다, 러너가 틀 skill-choices로 그린다) */
   private skillChoices: readonly JobSkillChoice[] = [];
 
   withSkillChoices(choices: readonly JobSkillChoice[]): this {
@@ -344,7 +358,7 @@ export class JobView {
               id: a.id,
               name: a.name,
               role: a.role,
-              // 엔진을 고른 일(2026-11-28)은 그 엔진으로, 일꾼의 모델 · 강도는 다른 엔진의 값이라 넘기지 않는다
+              // 엔진을 고른 일(2026-11-28)은 그 엔진으로, 에이전트의 모델 · 강도는 다른 엔진의 값이라 넘기지 않는다
               tool: runtimeOf(r)?.tool || a.tool,
               model: runtimeOf(r)?.model || (swapped(r, a.tool) ? '' : a.model),
               effort: runtimeOf(r)?.effort || (swapped(r, a.tool) ? '' : a.effort),
@@ -364,8 +378,10 @@ export class JobView {
       })),
       rounds_left: this.roundsLeft,
       tools: this.tools.map((t) => t.toJSON()),
+      profile: this.profile.map((p) => ({ block: p.block, body: p.body, certainty: p.certainty })),
       rules: this.rules.map((r) => ({ seq: r.seq, body: r.body })),
       skill_choices: this.skillChoices.map((c) => ({ ...c })),
+      search: this.search ? 'server' : 'cli',
       run: this.run?.toJSON() ?? null,
     };
   }

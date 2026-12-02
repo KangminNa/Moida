@@ -1,5 +1,5 @@
 // 배운 규칙의 도움 · 해로움 세기 (2026-11-28, ACE의 helpful · harmful). 상태 없음.
-// 일꾼은 답 끝에 "따른 규칙: R3, R7" 한 줄을 적고(지시문 틀 rules), 서버가 submit_result에서 그 줄을 떼어 result.rules(번호)로 둔다.
+// 에이전트는 답 끝에 "따른 규칙: R3, R7" 한 줄을 적고(지시문 틀 rules), 서버가 submit_result에서 그 줄을 떼어 result.rules(번호)로 둔다.
 // 검토자는 판정 JSON의 rules에 번호마다 helpful · harmful을 적을 수 있다 (틀 result-review). 둘 다 AI가 쓴 글이라 모양을 믿지 않는다:
 // 번호가 아니거나 너무 많으면 버린다. 세는 근거(source)는 판정 작업 · 결재마다 하나라 두 번 와도 한 번만 센다
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. 결과 받기 · 판정 · 수정 요청이 함께 쓴다

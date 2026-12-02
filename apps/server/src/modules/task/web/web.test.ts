@@ -12,7 +12,7 @@ import { WebReach } from './web-reach.policy';
 const url = (text: string) => new URL(text);
 
 describe('WebReach: 어디까지 열까', () => {
-  test('공개 주소는 어디든 연다 (2026-11-21: 모두 비공개를 읽는 같은 일꾼이라 지시에 적힌 사이트만이 아니다)', () => {
+  test('공개 주소는 어디든 연다 (2026-11-21: 모두 비공개를 읽는 같은 에이전트라 지시에 적힌 사이트만이 아니다)', () => {
     WebReach.assertAllowed(url('https://anywhere.example.org/page'));
     WebReach.assertAllowed(url('http://www.blog.co.kr/post'));
   });

@@ -17,7 +17,7 @@ export interface FunctionInvoke {
   timeoutMs: number;
 }
 
-// 앱 함수 칸(apps/functions)을 부른다 (docs/앱함수.md 3장, 원칙 11). 칸은 내부망(fn-internal)에만 있어 서버 · 일꾼만 닿는다.
+// 앱 함수 칸(apps/functions)을 부른다 (docs/앱함수.md 3장, 원칙 11). 칸은 내부망(fn-internal)에만 있어 서버 · 에이전트만 닿는다.
 // 주소는 MOIDA_FUNCTIONS_URL (compose: http://functions:4100). 칸이 없거나 바쁘면 결과 refused로 돌려준다 (호출 기록에 남는다):
 // 서버 본체에서 앱 코드를 돌리는 길은 없다. 본문(비밀값 · 토큰)은 로그에 남기지 않는다.
 @Injectable()

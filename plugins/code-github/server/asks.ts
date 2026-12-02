@@ -15,7 +15,7 @@ import type { TaskAskRow } from './tables';
 import { AgentRepoListView, ConfirmedView, TaskAskedView, TaskAskView } from './views';
 
 // 코드 작업 열기 (2026-11-15 C, 기획서 결정): 대화의 에이전트가 코드 작업을 요청하고, 관리자가 승인하면 연다.
-//   에이전트(작업 토큰): code_repos(저장소 목록) → code_ask_task(요청 한 줄) → 코어의 request_approval(code.task.start, 대상 code_github_ask)
+//   에이전트(작업 토큰): code_repos(저장소 목록) → code_ask_task(요청 한 줄) → 능력 도구 code_task_start(결재 code.task.start, 대상 code_github_ask)
 //   승인되면 StartAsked가 관리자가 코드 메뉴에서 맡길 때와 같은 코드 작업을 연다 (codeTaskRequested). 반려 · 수정 요청 · 취소면 DropAsked
 // 대화 상대(관리자 바로 아래)는 code.task.start를 승인 동작에 넣지 않아도 올린다 (코어 Approval.PARTNER_ACTIONS). 열린 일의 PR은 지금처럼 code.pr.merge로
 

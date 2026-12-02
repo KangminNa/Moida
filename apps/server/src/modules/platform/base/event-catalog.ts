@@ -35,10 +35,10 @@ class TopicSpec {
 // 이벤트 목록 (리팩토링 R3c): 모듈마다 <모듈>.events.json에 내보내는 주제와 칸을 적고, 시작할 때 define으로 등록한다.
 // 받는 모듈은 다른 모듈의 주제를 글자로 적어 구독하므로(모듈을 가져오지 않는다), 오타와 칸이 어긋나는 것을 여기서 잡는다:
 //   내보낼 때 (Outbox.publish)   목록에 없는 주제는 오류. 칸이 약속과 다르면 운영은 경고 로그, 그 밖(개발 · 시험)은 오류
-//   일꾼이 시작할 때              구독 무늬(CoreWorkers · 알림)가 어느 주제에도 맞지 않으면 시작하지 않는다 (unknownPatterns)
+//   에이전트가 시작할 때              구독 무늬(CoreWorkers · 알림)가 어느 주제에도 맞지 않으면 시작하지 않는다 (unknownPatterns)
 // 플러그인의 주제(plugin.<스키마>.*)는 목록 파일의 확장 지점 검사(Work.record → manifest.emits)가 따로 막아 여기서는 넘긴다.
 // 아무 목록도 등록되지 않은 프로세스(앱 없이 도는 단위 시험)에서는 검사하지 않는다.
-// biome-ignore lint/complexity/noStaticOnlyClass: Outbox(트랜잭션마다 만든다)와 일꾼이 같은 목록을 보는 한 곳
+// biome-ignore lint/complexity/noStaticOnlyClass: Outbox(트랜잭션마다 만든다)와 에이전트가 같은 목록을 보는 한 곳
 export class EventCatalog {
   private static readonly PLUGIN = 'plugin.';
   private static readonly logger = new Logger('이벤트 목록');

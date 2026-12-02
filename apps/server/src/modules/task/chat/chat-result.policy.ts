@@ -1,9 +1,6 @@
 import { RuleViolation, SettingKinds, ValueList } from '../../platform';
-import { Task } from '../task/task';
 import { CHAT_DELIVER, type ChatDeliver, type TaskRow } from '../task.tables';
-import type { ChatReviewVerdict } from './chat.view';
 import type { ChatTurnRow } from './chat-history.policy';
-import { ChatReview } from './chat-review.policy';
 
 /** 지금 회차의 맨 위 작업과 그 회차의 검토 작업 (ChatRepository.turnState. 없으면 칸이 비어 있다) */
 export type ChatTurnStateRow = {
@@ -20,22 +17,11 @@ export type ChatTurnStateRow = {
 
 /** 가라앉은 회차의 모습 (ChatResultService가 모아 ChatResult.next에 넘긴다) */
 export type ChatTurnSettled = {
-  /** 지금 회차 맨 위 작업의 상태 (결재를 기다리다 가라앉았으면 waiting) */
-  root: string | null;
   /** 아직 카드에 싣지 않은 결재 · 결과물 수 */
   items: number;
-  /** 받을 것이 결과에 없는가 */
-  missing: boolean;
   /** 이 회차가 이미 기다리는 카드에 실렸는가 (실린 뒤에 다시 판단해도 받을 것이 빠졌다고 보지 않는다) */
   carded: boolean;
-  /** 이어진 다시 맡긴 회차 수 (모든 까닭 · 검토 반영만) */
-  fixes: number;
-  reviewFixes: number;
-  /** 검토자 짝이 있는가, 이 회차를 검토했는가, 끝난 검토의 판정 */
-  reviewer: boolean;
-  reviewed: boolean;
-  review: ChatReviewVerdict | null;
-  /** 전달 전 검토를 하는 회차면 그 판단의 다음 할 일 (ChatGate.judge, 2026-11-29). 아니면 null (예전 검토 고리) */
+  /** 루프를 도는 회차면 검토 루프의 다음 할 일 (ReviewLoop.judge). 아니면 null */
   gate: string | null;
 };
 
@@ -44,20 +30,16 @@ export type ChatTurnSettled = {
 //   받을 것(회차에 대표가 정한 값, 없으면 chats.deliver: TurnDeliver)의 검사, 카드에서 고른 항목.
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. 결과 카드의 서비스 · 읽기가 함께 쓴다
 export class ChatResult {
-  /** 검사에 떨어져 팀에게 다시 맡기는 회차 수 (넘으면 떨어진 채로 카드에 보인다) */
-  static readonly FIX_MAX = 2;
   /** 다음에 할 일 */
   static readonly NONE = 'none';
-  static readonly FIX = 'fix';
+  /** 검토 루프 (ReviewLoop): 검토 · 검토에 떨어져 고침 · 기계 검사에 떨어져 고침 · Moda 판단 · 그것에 떨어져 고침 */
   static readonly REVIEW = 'review';
-  /** 검토가 고칠 것을 남겨 같은 상대에게 다시 맡김 (검증 고리 V) */
   static readonly REVIEW_FIX = 'review_fix';
-  /** 전달 전 검토 (2026-11-29, ChatGate): 기계 검사 · QA에 떨어져 고침 · 대표 확인 · 대표 확인에 떨어져 고침 */
   static readonly QA_FIX = 'qa_fix';
   static readonly ACCEPT = 'accept';
   static readonly ACCEPT_FIX = 'accept_fix';
   static readonly CARD = 'card';
-  /** 다시 맡긴 회차의 까닭 (payload.chat.fixBy, 검토 반영만 적는다) */
+  /** 다시 맡긴 회차의 까닭 (payload.chat.fixBy): 검토 점수에 떨어져 고친 회차 (판정 기록의 round 2) */
   static readonly BY_REVIEW = 'review';
   /**
    * 받을 것마다 결과에 있어야 하는 것: 이름 끝이 그것인 결과물(빈 글이면 어떤 결과물이든), 또는 그 동작 중 하나의 결재
@@ -70,7 +52,7 @@ export class ChatResult {
     file: { output: '' },
     html: { output: '.html' },
     app_code: { actions: ['blog.app_code.show'], made: 'appCode' },
-    blog: { actions: ['blog.post.publish', 'blog.issue.publish'] },
+    blog: { actions: ['app.row.publish'] },
     browser: { actions: ['browser.site.publish'] },
     code: { actions: ['code.pr.merge'] },
     setting: { actions: ['task.setting.change'] },
@@ -127,35 +109,12 @@ export class ChatResult {
   }
 
   /**
-   * 가라앉은 회차의 다음 할 일. root: 지금 회차 맨 위 작업의 상태 (결재를 기다리다 가라앉았으면 waiting)
-   *   회차가 끝났고 받을 것이 없으면(한도 안) → 다시 맡김. 실을 것이 없으면 → 없음.
-   *   회차가 끝났거나 결재만 기다리고, 검토자가 있는데 아직 검토하지 않았으면 → 검토 (검증 고리 V: 결재를 기다리는 회차도).
-   *   회차가 끝났고 검토가 고칠 것을 남겼으면(한도 안) → 검토 반영. 그 밖 → 카드.
-   *   결재를 기다리는 회차는 다시 맡기지 않는다: 회차가 끝나지 않아 새 회차를 열 수 없다 (판정과 고칠 것은 카드에 실린다)
-   * 이미 카드에 실린 회차는 다시 맡기지 않는다 (카드를 만든 뒤 다른 이벤트로 다시 판단하면 실을 것이 0이라 받을 것이 빠져 보인다)
-   * 만든 것을 내는 회차는 받을 것을 본 뒤 전달 전 검토(gate, ChatGate.judge)가 정한다 (2026-11-29)
+   * 가라앉은 회차의 다음 할 일: 루프를 돌지 않는 회차(짧은 답)는 없음, 이미 카드에 실린 회차는 카드(남은 것을 더한다),
+   * 그 밖은 검토 루프가 정한 것 (ReviewLoop.judge, Moda 2 S4a)
    */
-  static next({
-    root,
-    items,
-    missing,
-    carded,
-    fixes,
-    reviewFixes,
-    reviewer,
-    reviewed,
-    review,
-    gate,
-  }: ChatTurnSettled): string {
-    const done = root === Task.DONE;
-    const settled = done || root === Task.WAITING;
-    if (done && missing && !carded && fixes < ChatResult.FIX_MAX) return ChatResult.FIX;
-    if (items === 0) return ChatResult.NONE;
-    if (gate !== null) return carded ? ChatResult.CARD : gate;
-    if (settled && reviewer && !reviewed) return ChatResult.REVIEW;
-    if (done && ChatReview.wantsFix(review) && reviewFixes < ChatReview.FIX_MAX)
-      return ChatResult.REVIEW_FIX;
-    return ChatResult.CARD;
+  static next({ items, carded, gate }: ChatTurnSettled): string {
+    if (gate === null) return items === 0 ? ChatResult.NONE : ChatResult.CARD;
+    return carded ? ChatResult.CARD : gate;
   }
 
   /** 바로 앞까지 이어진 다시 맡긴 회차 수 (payload.chat.fix). by를 주면 그 까닭(fixBy)의 회차만 센다 */

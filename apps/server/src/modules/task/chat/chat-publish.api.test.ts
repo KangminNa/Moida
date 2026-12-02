@@ -4,8 +4,8 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
 import { CommunitySite } from '../../../testing/community-site';
 import { Database, OutboxWorker, SystemActor } from '../../platform';
+import { AppCodeCardService } from './app-code-card.service';
 import { AppCodeAddedInput } from './chat.input';
-import { ChatResultService } from './chat-result.service';
 
 // 대화에서 앱 배포 · 수정 (2026-11-24, MCP publish_app, 원칙 7의 예외): 관리자가 콘솔의 대화에 쓴 배포 · 수정 요청을
 // 대표가 글자 그대로 인용하면 서버가 확인하고 바로 반영한다. 인용이 관리자의 말이 아니거나 하지 말라는 말이면 거절한다
@@ -162,7 +162,7 @@ describe('대화에서 배포 (publish_app)', () => {
     const spaceId = String(found?.space_id);
     const added = { appId: app.id, name: app.name, seq: 2, pending: true, taskId: job.task.id };
     await api
-      .service(ChatResultService)
+      .service(AppCodeCardService)
       .offerAppCode(new SystemActor(), spaceId, AppCodeAddedInput.from(added));
     const [shown] = await db.sql<Json[]>`
       SELECT status, agent_decided, card_id FROM task.approvals

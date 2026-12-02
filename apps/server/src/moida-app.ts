@@ -22,7 +22,7 @@ interface ApiOptions {
   signals?: boolean;
 }
 
-// 시작 코드 한 곳 (리팩토링 6단계): 서버 · 일꾼 · 명령줄 · API 시험이 같은 길로 Nest 앱을 만든다.
+// 시작 코드 한 곳 (리팩토링 6단계): 서버 · 에이전트 · 명령줄 · API 시험이 같은 길로 Nest 앱을 만든다.
 // 만들기 전에 옛 이름의 환경 변수(CAIRN_*)를 새 이름(MOIDA_*)으로 옮긴다 (LegacyEnv, 2026-11-28)
 // 시험에서 도는 서버가 운영의 서버와 같은 설정(본문 한도 · 보안 머리글 · 요청 번호 · 요청 로그 · 오류 처리)이어야 해서다.
 // biome-ignore lint/complexity/noStaticOnlyClass: 진입점 넷이 같은 시작을 쓰게 하는 한 곳
@@ -58,7 +58,7 @@ export class MoidaApp {
       );
   }
 
-  /** 일꾼 (main.worker.ts): HTTP를 열지 않고 이벤트 넘기기와 반복 · 마감 작업만 */
+  /** 에이전트 (main.worker.ts): HTTP를 열지 않고 이벤트 넘기기와 반복 · 마감 작업만 */
   static async worker(): Promise<void> {
     LegacyEnv.adopt();
     const app = await NestFactory.createApplicationContext(AppModule);

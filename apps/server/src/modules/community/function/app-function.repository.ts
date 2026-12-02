@@ -6,7 +6,7 @@ import { AppFunctionSet } from './app-function-set';
 import { AppSecret } from './app-secret';
 
 // 앱 함수의 표 셋 (docs/앱함수.md): 함수 묶음 · 비밀값 · 호출 기록. 묶음은 앱마다 한 줄이라 load · lock의 첫 값은 앱 id다.
-// 묶음의 다음 스케줄(next_due_at)이 바뀌면 같은 트랜잭션에서 스케줄 일꾼을 깨운다.
+// 묶음의 다음 스케줄(next_due_at)이 바뀌면 같은 트랜잭션에서 스케줄 에이전트를 깨운다.
 export class AppFunctionSetRepository extends TableRepository<AppFunctionRow, AppFunctionSet> {
   static readonly DUE_JOB = 'community.functions';
   protected readonly table = appFunctions;
@@ -35,7 +35,7 @@ export class AppFunctionSetRepository extends TableRepository<AppFunctionRow, Ap
     await this.deleteRows(appSecrets, { app_id: appId });
   }
 
-  /** 스케줄의 때가 된 묶음들 (잠그고, 다른 일꾼이 잡은 것은 건너뛴다) */
+  /** 스케줄의 때가 된 묶음들 (잠그고, 다른 에이전트가 잡은 것은 건너뛴다) */
   async dueSets(now: Date): Promise<AppFunctionSet[]> {
     const rows = await this.sql<AppFunctionRow[]>`
       SELECT * FROM community.app_functions

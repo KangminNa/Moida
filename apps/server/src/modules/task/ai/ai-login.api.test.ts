@@ -927,7 +927,7 @@ describe('웹 로그인 (러너가 로그인 명령을 대신 돌린다)', () =>
 
   test('코드 작업(code)은 코드 러너 칸(sandbox 기기)에게만, 칸은 code만 받는다', async () => {
     await saveToken(newToken());
-    // 비공개를 읽는 에이전트도 코드 일을 한다 (2026-11-21, 같은 일꾼)
+    // 비공개를 읽는 에이전트도 코드 일을 한다 (2026-11-21, 같은 에이전트)
     const coder = ok(
       await api.request('POST', '/api/agents', owner, {
         requestId: randomUUID(),

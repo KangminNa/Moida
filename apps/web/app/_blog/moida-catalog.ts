@@ -36,8 +36,8 @@ export const LIBRARY: readonly LibraryEntry[] = [
     name: 'moida.data',
     group: 'moida',
     plugin: null,
-    use: "await moida.data('posts/<글>')",
-    does: "그 주소의 데이터 ('' 첫 화면 · 'posts/<글>' · 'm/<메뉴>' · 'm/<메뉴>/<번호>'). 다른 공개 앱의 글이면 { redirect }",
+    use: "await moida.data('')",
+    does: "그 주소의 데이터 (약속 moida: 2: '' 첫 화면 · 't/<글 id>'). 글 · 목록은 앱 표라 moida.from으로",
     types: 'data(path?: string, cursor?: string): Promise<unknown>;',
   },
   {
@@ -62,7 +62,7 @@ export const LIBRARY: readonly LibraryEntry[] = [
     group: 'moida',
     plugin: null,
     use: "await moida.from('표').select().eq('칸', 값).order('칸', 'desc').limit(10)",
-    does: 'moida.json에 선언한 앱 데이터 표 읽기 → { rows, more }. 조건 eq neq gt gte lt lte, 내 줄만 .mine(). 쓰기 insert · update(id) · delete(id)',
+    does: 'moida.json에 선언한 앱 데이터 표 읽기 → { rows, more }. 조건 eq neq gt gte lt lte, 내 줄만 .mine(). 쓰기 insert · update(id) · delete(id). 기본 도메인 · 격리된 화면에서는 누구나 읽는 표(read anyone)의 읽기만 (공개하는 표는 공개한 줄만)',
     types: 'from(table: string): MoidaQuery;',
   },
   {

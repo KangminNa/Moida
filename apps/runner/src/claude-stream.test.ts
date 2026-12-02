@@ -150,7 +150,7 @@ describe('Claude 출력 읽기', () => {
         assistant(
           'c',
           {},
-          { type: 'tool_use', name: 'mcp__moida__blog_save_draft', input: { body: '비밀 본문' } },
+          { type: 'tool_use', name: 'mcp__moida__app_row_save', input: { body: '비밀 본문' } },
         ),
       ),
       ...stream.read(assistant('d', {}, { type: 'tool_use', name: '새도구', input: {} })),
@@ -160,7 +160,7 @@ describe('Claude 출력 읽기', () => {
       [
         ['read', 'Read a.md'],
         ['read', 'get_session'],
-        ['write', 'blog_save_draft'],
+        ['write', 'app_row_save'],
         ['write', '새도구'],
       ],
     );

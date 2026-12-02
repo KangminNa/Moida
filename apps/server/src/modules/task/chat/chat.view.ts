@@ -24,7 +24,7 @@ export type ChatCardOutputRow = Pick<OutputRow, 'id' | 'name' | 'kind' | 'mime' 
 /** 카드 항목을 낸 작업의 결과 (하네스 검사 result.checks, 검증 고리 V) */
 export type ChatCardTaskRow = Pick<TaskRow, 'id' | 'result'>;
 /**
- * 검토자 짝의 판정 (검증 고리 V). 만드는 곳은 ChatReview.parse: 읽지 못한 답은 unknown과 글 그대로.
+ * 검토 · Moda 판단의 판정 (검토 루프). 만드는 곳은 ChatReview.parse: 읽지 못한 답은 unknown과 글 그대로.
  * 완료 조건마다 1~5점(2026-11-20 점수로 판정): score는 평균 (점수가 없으면 null), 가장 낮은 점수는 ChatReview.lowOf
  */
 export type ChatReviewVerdict = {
@@ -34,17 +34,19 @@ export type ChatReviewVerdict = {
   fixes: string[];
   skip: string[];
   score: number | null;
+  /** Moda 판단(result-accept)의 다음: 방법 바꾸기 · 그만 (Moda 2 S4a 검토 루프). 없으면 고쳐서 다시 */
+  next?: 'replan' | 'stop' | null;
 };
 /**
- * 전달 전 검토의 한 단계 (2026-11-29, ChatGate): stage qa(기계 검사 · QA) · review(검토자) · accept(대표 확인),
- * notes는 떨어졌으면 남은 문제, 통과면 한 줄. score는 검토 · 대표 확인의 평균 점수 (없으면 null)
+ * 검토 루프의 한 단계 (ReviewLoop, Moda 2 S4a): stage qa(기계 검사) · review(검토 점수) · accept(Moda 판단),
+ * notes는 떨어졌으면 남은 문제, 통과면 한 줄. score는 검토 · Moda 판단의 평균 점수 (없으면 null)
  */
-export type ChatGateStage = { stage: string; ok: boolean; notes: string[]; score: number | null };
+export type ReviewStage = { stage: string; ok: boolean; notes: string[]; score: number | null };
 /**
- * 전달 전 검토의 기록: rounds는 검토 회차마다 본 단계들 (앞 회차들은 떨어져 고친 회차). passed면 세 단계를 모두 통과했다.
- * stopped는 통과하지 못하고 멈춘 까닭: rounds(검토 횟수를 다 씀) · stalled(고쳐도 나아지지 않음) · waiting(승인을 기다려 고치지 못함) · unfinished(일이나 검토가 끝나지 못함)
+ * 검토 루프의 기록: rounds는 검토 회차마다 본 단계들 (앞 회차들은 떨어져 고친 회차). passed면 세 단계를 모두 통과했다.
+ * stopped는 통과하지 못하고 멈춘 까닭: rounds(검토 횟수를 다 씀) · stalled(방법을 바꿔도 나아지지 않음) · stopped(Moda가 그만함) · waiting(승인을 기다려 고치지 못함) · unfinished(일이나 검토가 끝나지 못함)
  */
-export type ChatGateTrail = { passed: boolean; stopped: string | null; rounds: ChatGateStage[][] };
+export type ReviewTrail = { passed: boolean; stopped: string | null; rounds: ReviewStage[][] };
 /** 회차(맨 위 작업 root)와 그 아래에서 기다리는 결재 */
 export type ChatApprovalRow = Pick<ApprovalRow, 'id'> & { root: string };
 /** 소식 한 줄과 남긴 에이전트의 이름 */
@@ -59,7 +61,7 @@ export type ChatTeamRow = Pick<TaskRow, 'id' | 'agent_id' | 'title' | 'status' |
   Pick<ChatTurnTaskRow, 'wait_reason' | 'wait_until' | 'created_at' | 'last_event' | 'kind'> &
   Pick<ChatUpdateLine, 'agent'> & {
     /**
-     * 지금 단계 (2026-11-26 일꾼 진행 단계): lease 빌리기를 기다림 · prepare 빌려 준비 중(이번 실행의 기록 없음) · run 실행(기록이 쌓임,
+     * 지금 단계 (2026-11-26 에이전트 진행 단계): lease 빌리기를 기다림 · prepare 빌려 준비 중(이번 실행의 기록 없음) · run 실행(기록이 쌓임,
      * 하위 작업 · 대표의 답을 기다리는 것 포함) · check AI가 결과를 냄(러너가 검사) · upload 이번 실행의 결과물을 올림 · approve 승인을 기다림
      */
     stage: 'lease' | 'prepare' | 'run' | 'check' | 'upload' | 'approve';
@@ -130,6 +132,8 @@ export class ChatView {
       effort: r.effort ?? null,
       /** 멈춤 기준 (L3): all 판단마다 · confirm 확인 필요 판단만 · end 끝에서만 */
       stopMode: r.stop_mode,
+      /** 고정한 때 (Moida 2 S6). null이면 고정하지 않은 대화 */
+      pinnedAt: r.pinned_at?.toISOString() ?? null,
       /** 맡기 전 첫 메시지의 참조 (맡으면 첫 회차로 옮겨져 빈다) */
       pendingRefs: refsOf(r.pending_refs),
       version: r.version,
@@ -191,7 +195,7 @@ export class ChatTurnView {
       refs: refsOf((this.t.payload as { refs?: unknown } | null)?.refs),
       /** 서버가 다시 맡긴 회차 (메시지는 관리자의 글이 아니라 지시문 틀 result-check · result-fix) */
       fix: chat?.fix === true,
-      /** 다시 맡긴 까닭: review(검토 반영) · qa · accept(전달 전 검토의 기계 검사 · 대표 확인) · setting(승인 뒤 이어서), 받을 것이 빠져서면 null */
+      /** 다시 맡긴 까닭: qa · review · accept(검토 루프의 기계 검사 · 검토 점수 · Moda 판단) · setting(승인 뒤 이어서) */
       fixBy: text(chat?.fixBy),
       /** 서버가 연 회차의 화면용 한 줄 (O-3). 관리자의 말이거나 O-3 전 회차면 null */
       note: text(chat?.note),
@@ -259,11 +263,9 @@ export class ChatCardView {
     /** 항목을 낸 작업들의 결과 (하네스 검사) */
     private readonly tasks: readonly ChatCardTaskRow[],
     private readonly deliver: string | null,
-    /** 받을 것의 검사와 전달 전 검토 (gate: 검토하지 않는 회차면 null, ChatGate) */
-    private readonly check: { passed: boolean; continues: boolean; gate: ChatGateTrail | null },
+    /** 받을 것의 검사와 검토 루프 (gate: 루프를 돌지 않은 회차면 null, ReviewLoop) */
+    private readonly check: { passed: boolean; continues: boolean; gate: ReviewTrail | null },
     private readonly review: ChatReviewVerdict | null,
-    /** 이 카드까지 서버가 다시 맡긴 회차 수: 받을 것이 빠져서 · 검토 반영 (검증 고리 V) */
-    private readonly fixed: { deliver: number; review: number },
   ) {}
 
   private checksFor(taskId: string | null) {
@@ -316,8 +318,6 @@ export class ChatCardView {
       ...this.check,
       /** 검토자 짝의 판정 (검토하지 않았으면 null, 검증 고리 V) */
       review: this.review,
-      /** 서버가 다시 맡긴 회차 수 (받을 것 · 검토 반영) */
-      fixed: this.fixed,
     };
   }
 }

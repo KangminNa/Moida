@@ -1,8 +1,8 @@
 // Claude Code 세션이 끝나면 블로그에 올린다 (moida connect가 ~/.moida/bin에 넣고 ~/.claude/settings.json의 SessionEnd에 건다).
 //
 //   node moida-collect.mjs hook          SessionEnd 훅: 표준 입력의 JSON(session_id · transcript_path · cwd)으로
-//                                        일꾼을 떼어 띄우고 곧바로 0으로 끝난다 (Claude Code를 막지 않는다)
-//   node moida-collect.mjs work <JSON>   떼어 낸 일꾼: 못 올린 세션부터 다시 올리고, 이 세션을 글로 바꿔 올린다
+//                                        에이전트를 떼어 띄우고 곧바로 0으로 끝난다 (Claude Code를 막지 않는다)
+//   node moida-collect.mjs work <JSON>   떼어 낸 에이전트: 못 올린 세션부터 다시 올리고, 이 세션을 글로 바꿔 올린다
 //
 // 이 세션의 글은 사람의 말 · AI의 말 · 도구 이름만 (transcript.mjs). 이 컴퓨터에서 비밀값을 지우고(secrets.mjs, moida-save와
 // 같은 무늬) 1,000,000자를 넘으면 가운데를 줄여, 세션 저장 기기(권한 upload)의 토큰으로 MCP save_transcript를 부른다.
@@ -44,13 +44,13 @@ const RETRY_MS = 60_000;
 const OUTBOX_MAX = 200;
 /** 하나를 올리는 시간 (1MB까지) */
 const UPLOAD_MS = 30_000;
-/** 일꾼이 무슨 일이 있어도 끝나는 시간 (멈춘 일꾼이 남지 않게. 보통은 그 전에 끝난다) */
+/** 에이전트가 무슨 일이 있어도 끝나는 시간 (멈춘 에이전트가 남지 않게. 보통은 그 전에 끝난다) */
 const WORK_MS = 5 * 60_000;
 const GIT_MS = 2_000;
 
 const outboxDir = () => join(moidaHome(), 'outbox');
 
-/** 훅: 일꾼을 떼어 띄운다. 이 프로세스가 끝나도(Claude Code가 닫혀도) 일꾼은 끝까지 간다 */
+/** 훅: 에이전트를 떼어 띄운다. 이 프로세스가 끝나도(Claude Code가 닫혀도) 에이전트는 끝까지 간다 */
 async function hook() {
   setTimeout(() => process.exit(0), 1_000).unref();
   const input = await readHookInput();
@@ -73,7 +73,7 @@ async function hook() {
   process.exit(0);
 }
 
-/** 일꾼: 남은 것부터, 그다음 이 세션 */
+/** 에이전트: 남은 것부터, 그다음 이 세션 */
 async function work(job) {
   setTimeout(() => process.exit(0), WORK_MS).unref();
   const reachable = await retryOutbox();

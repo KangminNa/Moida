@@ -23,7 +23,7 @@ import { OwnerAsk } from './owner-ask.policy';
 // 대화에서 앱 배포 · 수정 (2026-11-24, 원칙 7의 예외, 기획서 결정): 관리자가 콘솔의 대화에 "배포해줘" · "고쳐줘"라고 쓰면
 // 대표가 그 말을 그대로 인용해 MCP publish_app을 부른다. 서버가 인용이 관리자의 말인지(OwnerAsk) 보고 바로 승인한 결재를 남긴다
 // (AppApproval.ownerAsked: ship이면 blog가 앱을 공개로 바꾼다). 이 대화에서 기다리던 그 앱의 코드 공개(카드에 실리지 않은 것)도
-// 함께 승인하고, 24시간 동안 같은 대화에서 나온 그 앱의 새 버전은 기다리지 않고 반영된다 (ChatResultService.offerAppCode).
+// 함께 승인하고, 24시간 동안 같은 대화에서 나온 그 앱의 새 버전은 기다리지 않고 반영된다 (AppCodeCardService.offerAppCode).
 // 앱 공개 전에 빠진 점(커뮤니티의 도메인 확인)은 blog가 platform ActionChecks로 짚는다
 @Injectable()
 export class ChatPublishService extends BaseService {

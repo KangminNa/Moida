@@ -8,13 +8,11 @@ import {
 } from '../../platform';
 import type { Agent } from '../agent/agent';
 import { AgentRuntime } from '../agent/agent-runtime.policy';
-import type { Approval } from '../approval/approval';
 import { Task } from '../task/task';
 import { TaskRefs } from '../task/task-refs.policy';
 import type { ChatNew, ChatRow, ChatUpdateKind, ChatUpdateNew, TaskNew } from '../task.tables';
 import { ChatView } from './chat.view';
 import { ChatHistory, type ChatTurnExtra, type ChatTurnRow } from './chat-history.policy';
-import { ChatInspect } from './chat-inspect.policy';
 import { ChatRequest } from './chat-request.policy';
 import { type ChatSaid, ChatUpdates, type SettledLine } from './chat-update.policy';
 import { TurnDeliver } from './turn-deliver.policy';
@@ -112,6 +110,18 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
   /** 멈춤 기준을 바꾼다 (값 목록은 입력이 거른다). 바꾸면 tune과 함께 저장된다 */
   stopAt(mode: ChatRow['stop_mode']): void {
     this.put('stop_mode', mode);
+  }
+
+  /**
+   * 대화 관리 (Moida 2 S6): 이름 바꾸기(앞뒤 공백을 빼고, 비면 RuleViolation) · 고정(고정한 대화는 목록 맨 위). null은 그대로.
+   * 이미 고정한 대화를 다시 고정하면 고정한 때를 바꾸지 않는다
+   */
+  arrange(title: string | null, pinned: boolean | null, now: Date): void {
+    if (title !== null && !title.trim()) throw new RuleViolation('이름을 적어요');
+    if (title !== null) this.put('title', title.trim().slice(0, Chat.TITLE_MAX));
+    if (pinned !== null && pinned !== (this.row.pinned_at !== null))
+      this.put('pinned_at', pinned ? now : null);
+    this.changed();
   }
 
   /** 받을 것 (비우면 대화 답) */
@@ -226,28 +236,24 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
 
   /**
    * 회차의 결과를 결재 전에 검토자(다른 AI 도구의 에이전트)가 본다 (검토자 짝, 2차 2단계). 회차마다 하나 (request_id).
-   * instruction은 지시문 틀 result-review로 채운 글. 답은 소식(review)과 결과 카드에 실린다.
-   * inspect를 주면 그 결재 하나의 검수다 (2026-11-20, 틀 result-inspect, ChatInspect): 결재마다 하나, 무엇을 보는지와 읽기 허락을 싣는다.
-   * second: 두 번째 검수자의 검수 (2026-11-20, 같은 결재에 하나 더)
+   * instruction은 지시문 틀 result-review로 채운 글. 답은 소식(review)과 결과 카드에 실린다 (검토 루프 2단계, ReviewLoop).
+   * look: 실을 글의 읽기 허락 · 앱 화면 공개면 그 앱 (ReviewLoop.lookAt)
    */
-  review(by: Agent, instruction: string, now: Date, inspect?: Approval, second = false): Task {
+  review(by: Agent, instruction: string, now: Date, look: Record<string, unknown> = {}): Task {
     return this.task(
-      ChatRequest.review(this.id, this.row.turns, inspect?.id ?? null, second),
+      ChatRequest.review(this.id, this.row.turns),
       {
         agent_id: by.id,
-        title: `${inspect ? '검수' : '검토'} · ${ChatHistory.firstLine(this.row.title, Chat.TASK_TITLE)}`,
+        title: `검토 · ${ChatHistory.firstLine(this.row.title, Chat.TASK_TITLE)}`,
         instruction,
-        payload: {
-          chat: { chatId: this.id, turn: this.row.turns, review: true },
-          ...(inspect ? ChatInspect.payloadOf(inspect) : {}),
-        },
+        payload: { chat: { chatId: this.id, turn: this.row.turns, review: true }, ...look },
       },
       now,
     );
   }
 
   /**
-   * 대표 확인 (2026-11-29 전달 전 검토 3단계, ChatGate): 기계 검사 · 검토자를 지난 회차의 결과를 대표가 완료 조건마다 본다.
+   * 대표 확인 (2026-11-29 전달 전 검토 3단계, ReviewLoop): 기계 검사 · 검토자를 지난 회차의 결과를 대표가 완료 조건마다 본다.
    * 회차마다 하나 (…:accept). 검토처럼 review: true라 맡기지 못하고 회차의 받을 것 · 질문 규칙에 들지 않는다. instruction은 틀 result-accept
    */
   finalCheck(lead: Agent, instruction: string, now: Date): Task {

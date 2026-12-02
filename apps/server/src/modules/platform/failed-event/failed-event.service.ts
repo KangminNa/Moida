@@ -9,7 +9,7 @@ import { FailedEventRepository } from './failed-event.repository';
 import type { FailedEventView } from './failed-event.view';
 
 // 멈춘 이벤트를 다시 시도하게 돌린다 (관리자 · 명령줄, 리팩토링 R1).
-// 같은 트랜잭션에서 일꾼을 깨우고, 공간에 멈춘 것이 더 없으면 "처리 실패" 알림을 읽음으로 돌린다.
+// 같은 트랜잭션에서 에이전트를 깨우고, 공간에 멈춘 것이 더 없으면 "처리 실패" 알림을 읽음으로 돌린다.
 @Injectable()
 export class FailedEventService extends BaseService {
   /** 하나를 다시 시도. 없으면 404, 멈춘 것이 아니면 409 */

@@ -10,7 +10,7 @@ import { ReportRepository } from './report.repository';
 
 // 회원의 신고 (스토어 3-1c): 앱 도메인의 공개된 커뮤니티 앱에서, 회원만. 대상(보이는 글 · 댓글과 쓴 회원)은 트랜잭션 전에
 // TopicQuery.authorOf로 읽고(404), 트랜잭션에서 신고한 회원의 행을 잠근 뒤(같은 회원의 신고를 줄 세워 한도를 정확히 센다)
-// 차단(403) → 시간당 한도(429) → 내 것(422) → 같은 대상 두 번(409, DB) 순서로 본다. 가림은 이벤트를 받은 일꾼이 한다
+// 차단(403) → 시간당 한도(429) → 내 것(422) → 같은 대상 두 번(409, DB) 순서로 본다. 가림은 이벤트를 받은 에이전트가 한다
 @Injectable()
 export class ReportService extends BaseService {
   constructor(

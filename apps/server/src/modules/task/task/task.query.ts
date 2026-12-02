@@ -11,7 +11,7 @@ import {
   SettledFlow,
 } from '../../platform';
 import { Approval } from '../approval/approval';
-import { approvals, taskRuns, tasks } from '../task.schema';
+import { approvals, sources, taskRuns, tasks } from '../task.schema';
 import type { OutputRow, TaskEventRow, TaskRow, TaskRunRow } from '../task.tables';
 import { RunLineage } from './run-lineage.policy';
 import { Task } from './task';
@@ -48,7 +48,7 @@ export class TaskQuery extends BaseQuery {
   private static readonly PROGRESS_LINES = 3;
   private static readonly PROGRESS_TEXT = 300;
 
-  /** 진행 중 작업의 임대가 가장 먼저 끝나는 때. 없으면 null (일꾼의 LeaseJob이 그때 깬다) */
+  /** 진행 중 작업의 임대가 가장 먼저 끝나는 때. 없으면 null (에이전트의 LeaseJob이 그때 깬다) */
   async nextLeaseEnd(actor: Actor): Promise<Date | null> {
     actor.assertOwnerOrSystem();
     const [row] = await this.sql<Pick<TaskRow, 'lease_until'>[]>`
@@ -108,6 +108,8 @@ export class TaskQuery extends BaseQuery {
     const made = await this.sql<(OutputRow & { run_seq: number })[]>`
       SELECT o.*, r.seq AS run_seq FROM task.outputs o JOIN task.task_runs r ON r.id = o.run_id
       WHERE o.task_id = ${req.id} AND o.deleted_at IS NULL ORDER BY o.id`;
+    // 찾은 것 (Moda 2 찾기): 이 일의 검색어 · 읽은 페이지
+    const found = await this.rows(sources, { task_id: req.id }, { order: ['created_at', 'id'] });
     return new TaskDetailView(
       row,
       TaskSignin.shownOf(row.kind, row.payload),
@@ -115,6 +117,7 @@ export class TaskQuery extends BaseQuery {
       children.map((c) => new TaskView(c)),
       runs.map((r) => new TaskRunView(r)),
       made.map((o) => new TaskOutputView(o, o.run_seq)),
+      found,
     );
   }
 
@@ -319,7 +322,7 @@ export class TaskQuery extends BaseQuery {
   }
 
   /**
-   * 하위 작업마다 최근 진행 기록 (일꾼 기다리기, 2026-11-20): 마지막 PROGRESS_LINES줄, 오래된 것부터.
+   * 하위 작업마다 최근 진행 기록 (에이전트 기다리기, 2026-11-20): 마지막 PROGRESS_LINES줄, 오래된 것부터.
    * 깨어난 위 작업이 끝나지 않은 일이 어디까지 됐는지 보고 나눠 맡긴다
    */
   async progressOf(

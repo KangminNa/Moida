@@ -14,6 +14,8 @@ export type AskedApproval = {
   targetId: string;
   targetVersion: number;
   note: string;
+  /** 능력으로 등록된 동작이면 그 능력 도구와 대상 id 칸 (Moida 2 S1-c: request_approval은 그 이름을 받지 않는다) */
+  capability?: { tool: string; idField: string };
 };
 
 // 브라우저 일의 로그인 필요 (BrowseStage에서 뗌). 사람이 해야 하는 화면(로그인 · 가입 · 본인 인증 · 캡차)을 만나면

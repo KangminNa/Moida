@@ -83,7 +83,7 @@ describe('BrowserTabs (실제 Chromium)', { skip }, () => {
   });
 });
 
-describe('BrowserTabs: 자바스크립트로 그리는 페이지 · 일꾼의 빈 창 (실제 Chromium, 2026-11-24)', {
+describe('BrowserTabs: 자바스크립트로 그리는 페이지 · 에이전트의 빈 창 (실제 Chromium, 2026-11-24)', {
   skip,
 }, () => {
   const spaUrl = () => siteUrl.replace('/page', '/spa');
@@ -96,7 +96,7 @@ describe('BrowserTabs: 자바스크립트로 그리는 페이지 · 일꾼의 �
     assert.doesNotMatch(read.body, /로딩 중/);
   });
 
-  test('일꾼의 읽기는 쿠키 없는 빈 컨텍스트에서 프록시로만 나가고, 끝나면 컨텍스트째 지운다', async () => {
+  test('에이전트의 읽기는 쿠키 없는 빈 컨텍스트에서 프록시로만 나가고, 끝나면 컨텍스트째 지운다', async () => {
     const tabs = new BrowserTabs(endpoint);
     const stop = new AbortController().signal;
     await tabs.read(siteUrl.replace('/page', '/login'), stop);
@@ -133,7 +133,7 @@ describe('BrowserTabs: 자바스크립트로 그리는 페이지 · 일꾼의 �
     assert.equal(plain.shot, null, '달라고 하지 않으면 뜨지 않는다');
   });
 
-  test('일꾼의 빈 창은 내부 주소(이 러너 · 내부망)를 열지 못한다', async () => {
+  test('에이전트의 빈 창은 내부 주소(이 러너 · 내부망)를 열지 못한다', async () => {
     const guard = await ExploreProxy.start();
     try {
       const read = await new BrowserTabs(endpoint)

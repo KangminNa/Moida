@@ -8,8 +8,8 @@
 //      응답 타입은 서버 view에서 import type으로 만든다 (ReturnType<XxxView['toJSON']>, app/_<모듈>/types.ts)
 //   5. 웹의 최상위 경로(app/의 폴더 · (묶음) 안의 폴더, next.config의 rewrites)는 앱 주소로 못 쓰는 이름(App.RESERVED)이다:
 //      빠지면 그 이름의 앱 주소(/<앱>)가 웹의 화면에 가려진다 (docs/스토어.md 8.7)
-//   6. compose의 일꾼(worker)은 서버와 같은 파일 저장소(blob-data · MOIDA_BLOBS_DIR)를 붙인다: 이벤트를 받는 쪽이 파일을 읽고 쓴다.
-//      빠지면 일꾼이 서버가 받은 파일을 찾지 못한다 (2026-11-23 배포 서버: task.app_code.built가 "파일을 찾을 수 없어요"로 멈춤)
+//   6. compose의 에이전트(worker)은 서버와 같은 파일 저장소(blob-data · MOIDA_BLOBS_DIR)를 붙인다: 이벤트를 받는 쪽이 파일을 읽고 쓴다.
+//      빠지면 에이전트가 서버가 받은 파일을 찾지 못한다 (2026-11-23 배포 서버: task.app_code.built가 "파일을 찾을 수 없어요"로 멈춤)
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';

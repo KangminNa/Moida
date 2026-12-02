@@ -41,7 +41,13 @@ export class TaskPlanService extends BaseService {
         chat.note('decision', TaskPlan.note(plan, again), taskId, agentId, now);
         await chats.save(chat);
       }
-      return new PlanSetView(plan.steps, plan.criteria, plan.mustNot);
+      return new PlanSetView(
+        plan.steps,
+        plan.criteria,
+        plan.mustNot,
+        plan.facts ?? [],
+        plan.guesses ?? [],
+      );
     });
   }
 }

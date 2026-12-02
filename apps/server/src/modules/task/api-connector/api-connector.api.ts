@@ -12,7 +12,7 @@ import type {
 } from './api-connector.view';
 
 // API 커넥터 API (2026-11-24, 관리자만). Input 만들기 → Service·Query 메서드 하나 → View. 권한은 Service·Query 첫 줄에서.
-// 커넥터는 일꾼이 제안하고 승인으로 켠다 (만들기 API는 없다). 키는 넣기만 하고 돌려주지 않는다 (keys[].set만)
+// 커넥터는 에이전트가 제안하고 승인으로 켠다 (만들기 API는 없다). 키는 넣기만 하고 돌려주지 않는다 (keys[].set만)
 @Controller('api/api-connectors')
 export class ApiConnectorController {
   constructor(

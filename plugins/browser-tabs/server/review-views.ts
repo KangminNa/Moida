@@ -82,16 +82,11 @@ export class ReviewMaterialView {
   }
 }
 
-/** site_review의 답: 판정, 통과면 올릴 켜기 결재의 모양 */
+/** site_review의 답: 판정, 통과면 부를 켜기 승인 도구 (플러그인 API 0.24 능력 browser.integration.enable) */
 export class ReviewSavedView {
   constructor(
     private readonly verdict: string,
-    private readonly approval: {
-      action: string;
-      target_kind: string;
-      target_id: string;
-      target_version: number;
-    } | null,
+    private readonly approval: { tool: string; integration_id: string; version: number } | null,
   ) {}
 
   toJSON() {
@@ -99,7 +94,7 @@ export class ReviewSavedView {
       verdict: this.verdict,
       ...(this.approval
         ? {
-            next: 'request_approval로 아래 켜기 결재를 올리고 끝낸다',
+            next: 'approval의 integration_id · version으로 browser_integration_enable을 부르고 끝낸다',
             approval: this.approval,
           }
         : { next: '의견을 힌트로 다시 굳힌다 (끝낸다)' }),

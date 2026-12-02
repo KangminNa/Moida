@@ -25,7 +25,7 @@ function ok(res: ApiResult, status = 200): Json {
   return res.json();
 }
 
-/** 일꾼(outbox)이 할 일을 다 한다: 소식 · 결과 카드 · 카드 뒤의 정리 */
+/** 에이전트(outbox)이 할 일을 다 한다: 소식 · 결과 카드 · 카드 뒤의 정리 */
 async function drain(): Promise<void> {
   for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
 }
@@ -118,7 +118,7 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   db = api.service(Database);
-  // 카드의 모양만 본다: 전달 전 검토의 검토자 역할 일꾼을 멈춘다 (전달 전 검토는 chat-gate.api.test.ts)
+  // 카드의 모양만 본다: 전달 전 검토의 검토자 역할 에이전트를 멈춘다 (전달 전 검토는 review-loop.api.test.ts)
   restoreReviewer = await pauseGateReviewer(db);
   worker = api.service(OutboxWorker);
   const { version } = (await api.get('/api/space')).json() as { version: number };
@@ -365,9 +365,16 @@ describe('결과 카드', () => {
     ok(await pair(null));
   });
 
-  test('검증 고리: 검토가 고칠 것을 남기면 한 번 다시 맡기고, 다시 검토한 뒤 카드. 고친 결과물만 싣는다', async () => {
+  test('검토 루프: 검토가 고칠 것을 남기면 다시 맡기고, 한도에서 카드. 고친 결과물만 싣는다', async () => {
     const other = await agent('다른 도구', { tool: 'codex' });
     ok(await pair(other.id));
+    const boss = await lead();
+    ok(
+      await api.request('PATCH', `/api/agents/${boss.id}`, owner, {
+        reviewRounds: 1,
+        version: boss.version,
+      }),
+    );
     const judged = (verdict: string) =>
       JSON.stringify({
         verdict,
@@ -431,10 +438,10 @@ describe('결과 카드', () => {
     await drain();
 
     room = await detail(chat.id);
-    assert.equal(room.chat.turns, 2, '검토 반영은 한 번까지');
+    assert.equal(room.chat.turns, 2, '고치는 횟수(review_rounds 1)까지');
     assert.deepEqual(
-      [room.card.review.verdict, room.card.review.fixes, room.card.fixed],
-      ['fix', ['본문 끝에 출처 링크를 단다'], { deliver: 0, review: 1 }],
+      [room.card.review.verdict, room.card.review.fixes, room.card.gate.stopped],
+      ['fix', ['본문 끝에 출처 링크를 단다'], 'rounds'],
     );
     assert.deepEqual(
       room.card.review.checklist.map((c: Json) => c.ok),
@@ -448,9 +455,16 @@ describe('결과 카드', () => {
     const [gone] = await db.sql`SELECT deleted_at FROM task.outputs WHERE id = ${old}`;
     assert.ok(gone?.deleted_at, '앞 결과물은 휴지통으로');
     ok(await pair(null));
+    const now = await lead();
+    ok(
+      await api.request('PATCH', `/api/agents/${now.id}`, owner, {
+        reviewRounds: 3,
+        version: now.version,
+      }),
+    );
   });
 
-  test('검증 고리: 결재만 기다리는 회차도 카드 전에 검토한다 (고칠 것이 나와도 다시 맡기지 않고 카드에)', async () => {
+  test('검토 루프: 결재만 기다리는 회차도 카드 전에 검토한다 (고칠 것이 나와도 다시 맡기지 않고 카드에)', async () => {
     const sender = await agent('결재 고리', { approvalActions: ['qa.post.send'] });
     const other = await agent('다른 도구', { tool: 'codex' });
     ok(await pair(other.id));
@@ -482,8 +496,8 @@ describe('결과 카드', () => {
     const room = await detail(chat.id);
     assert.equal(room.chat.turns, 1);
     assert.deepEqual(
-      [room.card.review.verdict, room.card.fixed, room.card.items.length],
-      ['fix', { deliver: 0, review: 0 }, 1],
+      [room.card.review.verdict, room.card.gate.stopped, room.card.items.length],
+      ['fix', 'waiting', 1],
     );
     ok(await pair(null));
   });

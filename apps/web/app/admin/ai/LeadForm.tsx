@@ -25,11 +25,9 @@ export type LeadBody = Runtime & {
   fiveHourLimit: number | null;
   planStopPercent: number | null;
   reviewerId: string | null;
-  /** 검수 승인 (2026-11-20): 검토자가 검수해 통과하면 앱 안의 공개(글 · 앱 화면)를 관리자 대신 승인 */
+  /** 검수 승인 (2026-11-20): 검토 루프를 통과하면 앱 안의 공개(글 · 앱 화면)를 검토자가 관리자 대신 승인 */
   reviewerApproves: boolean;
-  /** 두 번째 검수자 (2026-11-20, 선택): 검토자와 다른 AI 도구. 둘 다 통과해야 공개 */
-  secondInspectorId: string | null;
-  /** 전달 전 검토에서 고치는 횟수 (2026-11-29, 1~5) */
+  /** 검토 루프에서 고치는 횟수 (2026-11-29, 1~5. 2026-12-02부터 Moda도 바꾸고 알린다) */
   reviewRounds: number;
 };
 
@@ -58,9 +56,7 @@ export function LeadForm({
   const [runtime, setRuntime] = useState<Runtime>({ model: lead.model, effort: lead.effort });
   const [reviewerId, setReviewerId] = useState(lead.reviewerId ?? '');
   const [approves, setApproves] = useState(lead.reviewerApproves);
-  const [secondId, setSecondId] = useState(lead.secondInspectorId ?? '');
   const [rounds, setRounds] = useState(lead.reviewRounds);
-  const reviewerTool = agents.find((a) => a.id === reviewerId)?.tool ?? '';
   const [limit, setLimit] = useState(lead.monthlyLimit?.toString() ?? '');
   const [fiveHour, setFiveHour] = useState(lead.fiveHourLimit?.toString() ?? '');
   const [planStop, setPlanStop] = useState(lead.planStopPercent?.toString() ?? '');
@@ -94,7 +90,6 @@ export function LeadForm({
       planStopPercent,
       reviewerId: reviewerId || null,
       reviewerApproves: approves && reviewerId !== '',
-      secondInspectorId: approves && reviewerId !== '' && secondId !== '' ? secondId : null,
       reviewRounds: rounds,
     });
   }
@@ -142,7 +137,7 @@ export function LeadForm({
         onChange={setReviewerId}
       />
       <div className="field">
-        <label htmlFor={`${id}-rounds`}>전달 전 검토에서 고치는 횟수</label>
+        <label htmlFor={`${id}-rounds`}>검토 루프에서 고치는 횟수</label>
         <select
           id={`${id}-rounds`}
           className="input"
@@ -156,8 +151,8 @@ export function LeadForm({
           ))}
         </select>
         <small>
-          만든 결과는 기계 검사 · QA, 검토자, 대표 확인을 모두 통과해야 결과 카드에 통과로 실려요.
-          떨어지면 이 횟수까지 고쳐서 처음부터 다시 봐요. 그래도 남으면 남은 문제와 함께 보여요
+          만든 결과는 기계 검사 · 검토 점수 · Moda 판단을 모두 통과해야 결과 카드에 통과로 실려요.
+          떨어지면 이 횟수까지 고쳐서 처음부터 다시 봐요. Moda도 바꾸고 알려요
         </small>
       </div>
       <div className="field">
@@ -171,23 +166,11 @@ export function LeadForm({
           검수 통과면 바로 공개
         </label>
         <small>
-          앱의 글 공개 · 앱 화면 공개는 검토자가 시중의 비슷한 결과물 · AI 말투 · 완료 조건으로
-          검수해요. 고칠 것은 일꾼에게 돌려보내고(3번까지), 통과하면 승인 없이 공개해요. 권한 ·
-          에이전트 · 플러그인 · 설정 바꾸기는 늘 승인을 받아요
+          검토 루프를 통과한 앱의 글 공개 · 앱 화면 공개는 승인 없이 공개해요. 검토자가 시중의
+          비슷한 결과물 · AI 말투 · 완료 조건으로 봐요. 권한 · 에이전트 · 플러그인 · 설정 바꾸기 ·
+          메일 · 배포는 늘 승인을 받아요
         </small>
       </div>
-      {approves && reviewerId !== '' && (
-        <ReviewerField
-          id={`${id}-second`}
-          label="두 번째 검수자"
-          help="검토자와 다른 AI 도구의 에이전트가 따로 한 번 더 검수해요. 둘 다 통과해야 공개해요 (검수 비용 두 배)"
-          value={secondId}
-          tool={reviewerTool}
-          self={lead.id}
-          agents={agents}
-          onChange={setSecondId}
-        />
-      )}
       <LimitField
         id={`${id}-limit`}
         label="월 한도 (토큰)"

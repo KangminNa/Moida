@@ -1,4 +1,4 @@
-import type { OutputRow, TaskEventRow, TaskRow, TaskRunRow } from '../task.tables';
+import type { OutputRow, SourceRow, TaskEventRow, TaskRow, TaskRunRow } from '../task.tables';
 
 // 작업의 읽기 모양 (REST, 화면). 웹이 `import type`으로 가져온다 (객체설계 6장).
 // 러너 · 에이전트가 MCP로 받는 모양(next_jobs · report_progress · delegate_task)은 job.view.ts.
@@ -143,6 +143,8 @@ export class TaskDetailView extends TaskView {
     private readonly runs: readonly TaskRunView[] = [],
     /** 이 작업이 만든 결과물 (올린 순서) */
     private readonly outputs: readonly TaskOutputView[] = [],
+    /** 찾은 것: 검색어 · 읽은 페이지 (출처 장부, Moida 2 찾기) */
+    private readonly sources: readonly SourceRow[] = [],
   ) {
     super(detail);
   }
@@ -157,6 +159,16 @@ export class TaskDetailView extends TaskView {
       children: this.children.map((c) => c.toJSON()),
       runs: this.runs.map((r) => r.toJSON()),
       outputs: this.outputs.map((o) => o.toJSON()),
+      sources: this.sources.map((s) => ({
+        id: s.id,
+        kind: s.kind,
+        via: s.via,
+        url: s.url,
+        title: s.title,
+        query: s.query,
+        tier: s.tier,
+        createdAt: s.created_at.toISOString(),
+      })),
     };
   }
 }

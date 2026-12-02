@@ -26,7 +26,7 @@ export function TidyPanel() {
   const on = settings.data?.autoTidy ?? false;
   const cadence = settings.data?.cadence ?? 'daily';
   const tasks = queued.data?.tasks.filter((t) => t.kind === 'tidy_session');
-  // 모든 일꾼이 정리할 수 있다 (2026-11-21 팀 없는 에이전트): 멈추지 않은 일꾼이 있으면 된다
+  // 모든 에이전트가 정리할 수 있다 (2026-11-21 팀 없는 에이전트): 멈추지 않은 에이전트가 있으면 된다
   const able = agents.data?.agents.some((a) => a.status === 'active');
   const stuck = able === false && (on || (tasks?.length ?? 0) > 0);
 
@@ -98,7 +98,7 @@ export function TidyPanel() {
       {stuck && (
         <p className="warn">
           일할 에이전트 없음 · 대기 {countOf(tasks, queued.data?.next)}건.{' '}
-          <Link href="/admin/agents">일꾼</Link>을 추가하거나 다시 시작하면 정리가 시작돼요
+          <Link href="/admin/agents">에이전트</Link>을 추가하거나 다시 시작하면 정리가 시작돼요
         </p>
       )}
       {problem && <p className="error">{problem}</p>}

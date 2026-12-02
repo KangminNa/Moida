@@ -5,7 +5,7 @@ import { helps } from './schema';
 import { addShot, decodeImage, imageOf } from './shots';
 import type { HelpRow, SiteRow } from './tables';
 
-// 같이 하기 (2026-11-30, 사용자 승인): 사이트 일이 막혔거나 사람이 골라야 할 때 일꾼은 help({ reason, ask })로 멈춘다.
+// 같이 하기 (2026-11-30, 사용자 승인): 사이트 일이 막혔거나 사람이 골라야 할 때 에이전트는 help({ reason, ask })로 멈춘다.
 // 러너(AI 없음)가 그 탭을 남기고 browser_help_needed로 여기에 한 줄과 화면을 적은 뒤 같이 하기 결재
 // (browser.site.help, 대상 browser_site)를 작업 토큰으로 올린다. 대화 카드에 그 탭의 화면이 뜨고 관리자가 직접 할 수 있다.
 //   "이어서 하기"(수정 요청, 관리자의 말이 메모) → continued: 코어가 같은 작업을 메모와 함께 다시 대기열로, 러너는 그 탭에서 이어 간다

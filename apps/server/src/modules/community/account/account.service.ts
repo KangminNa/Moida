@@ -157,7 +157,7 @@ export class AccountService extends BaseService {
   }
 
   /**
-   * 메일의 해지 링크로 메일 플러그인의 목록에서 빠졌다 (plugin.email.unsubscribed, 일꾼): 동의를 지운다.
+   * 메일의 해지 링크로 메일 플러그인의 목록에서 빠졌다 (plugin.email.unsubscribed, 에이전트): 동의를 지운다.
    * 플러그인은 이미 지웠으니 이벤트를 다시 남기지 않는다. 없거나 탈퇴한 계정 · 이미 지운 동의는 그대로 (두 번 불려도 같다)
    */
   async newsUnsubscribed(actor: Actor, spaceId: string, accountId: string): Promise<void> {

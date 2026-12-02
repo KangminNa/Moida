@@ -10,6 +10,7 @@ import { Outbox } from './base/outbox';
 import { SecretBox } from './base/secret-box';
 import { SecretRotation } from './base/secret-rotation';
 import { SensitivePolicy } from './base/sensitive-policy';
+import { CapabilityRegistry } from './capability/capability-registry';
 import { ActionChecks } from './directory/action-checks';
 import { Lookups } from './directory/lookups';
 import { FailedEvent } from './failed-event/failed-event';
@@ -48,6 +49,7 @@ import { PluginService } from './plugin/plugin.service';
 import { PluginApprovals } from './plugin/plugin-approvals';
 import { PluginChats } from './plugin/plugin-chats';
 import { PluginRegistry } from './plugin/plugin-registry';
+import { PluginSources } from './plugin/plugin-sources';
 import { SecurityEventController } from './security/security-event.api';
 import { SecurityEventQuery } from './security/security-event.query';
 import { SecurityLogService } from './security/security-log.service';
@@ -69,6 +71,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     Leases,
     PluginChats,
     PluginApprovals,
+    PluginSources,
     Database,
     BlobStore,
     BlobSweepJob,
@@ -100,6 +103,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     Lookups,
     HostGate,
     ActionChecks,
+    CapabilityRegistry,
     SettingKinds,
     PlatformSettings,
     ChangeStream,
@@ -144,6 +148,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     Leases,
     PluginChats,
     PluginApprovals,
+    PluginSources,
     ArchiveQuery,
     ArchiveRestoreService,
     LibraryQuery,
@@ -151,6 +156,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     Lookups,
     HostGate,
     ActionChecks,
+    CapabilityRegistry,
     SettingKinds,
     ChangeStream,
     CoreWorkers,
@@ -176,7 +182,7 @@ export class PlatformModule implements OnModuleInit, OnApplicationBootstrap {
     EventCatalog.define('platform', events);
     // 모듈이 등록한 알림 종류로, 이벤트를 남기는 같은 트랜잭션에서 알림도 남긴다
     Outbox.listen('notices', (tx, events) => this.notices.onEvents(tx, events));
-    // 일꾼이 8번 실패한 이벤트를 멈출 때 남기는 알림 (이벤트 없이, 리팩토링 R1)
+    // 에이전트가 8번 실패한 이벤트를 멈출 때 남기는 알림 (이벤트 없이, 리팩토링 R1)
     this.notices.define(new NoticeKind(FailedEvent.NOTICE, '처리 실패', NoticeKind.IMMEDIATE));
     this.rotation.register('플러그인 설정', (actor) => this.plugins.resealSecrets(actor));
     this.workers.every(this.sweep, BlobSweepJob.EVERY_MS);

@@ -35,10 +35,10 @@ import { AppTableMark } from './app-table-mark';
 import { ShownOrder } from './shown-order.policy';
 
 // 앱 데이터 쓰기 (스토어 12.4).
-// - 맞추기(apply): 보이는 버전의 선언대로 그 앱의 표를 만들고 정책을 건다 (일꾼, blog.app_code.shown). 두 번 받아도 같다.
+// - 맞추기(apply): 보이는 버전의 선언대로 그 앱의 표를 만들고 정책을 건다 (에이전트, blog.app_code.shown). 두 번 받아도 같다.
 // - 회원의 쓰기: 한 트랜잭션에서 회원 행을 잠가(같은 회원의 쓰기를 줄 세운다) 차단 · 한도를 본 뒤 역할 moida_app으로 바꿔 쓴다.
 //   자기 줄인지는 DB의 행 수준 보안이 본다: 남의 줄을 고치거나 지우면 바뀐 줄이 없어 404.
-// - 관리자의 넣기 · 지우기는 역할을 바꾸지 않는다. 일꾼은 대화의 설정 제안(app_data)으로 올리고 승인 뒤에 들어간다 (원칙 7).
+// - 관리자의 넣기 · 지우기는 역할을 바꾸지 않는다. 에이전트는 대화의 설정 제안(app_data)으로 올리고 승인 뒤에 들어간다 (원칙 7).
 // 줄에는 엔티티가 없다 (칸을 앱이 정한다): 값은 AppTable.checked가 선언의 타입에 맞춘 것만 저장소로 간다
 @Injectable()
 export class AppDataService extends BaseService {
@@ -297,7 +297,7 @@ export class AppDataService extends BaseService {
 
   /**
    * 승인한 제안(app_data): 결재마다 한 번 줄을 넣고 결과(community.setting.changed)를 남긴다 (원칙 7: 방문자에게 보이는
-   * 내용을 일꾼이 바로 바꾸지 않는다). 그사이 표가 닫혔거나 값이 맞지 않게 됐으면 실패로 끝난다
+   * 내용을 에이전트가 바로 바꾸지 않는다). 그사이 표가 닫혔거나 값이 맞지 않게 됐으면 실패로 끝난다
    */
   async applySetting(actor: Actor, change: SettingChangeInput): Promise<void> {
     const spaceId = SettingOutcome.spaceOf(actor, change.key);

@@ -7,7 +7,7 @@ import type { ProposedToolView } from './external-tool.view';
 import { ExternalToolUrl } from './external-tool-url.policy';
 
 // MCP 도구 propose_tool (2차 7단계, 작업 토큰): 일에 필요한 바깥 서비스의 MCP 서버를 제안한다.
-// 제안은 proposed로 남고, AI는 답의 tool_id · version으로 request_approval(task.tool.plug)을 올린다. 승인되면 이 에이전트에 붙는다.
+// 제안은 proposed로 남고, AI는 답의 tool_id로 task_tool_plug(능력 task.tool.plug)를 부른다. 승인되면 이 에이전트에 붙는다.
 // 토큰은 받지 않는다: 토큰이 필요한 도구는 관리자가 승인 뒤 도구 화면에서 넣는다.
 @Injectable()
 export class ProposeToolTool extends BaseTool {

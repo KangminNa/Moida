@@ -59,7 +59,7 @@ async function drain(): Promise<void> {
   for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
 }
 
-/** 새 일꾼에게 일을 맡기고 러너가 빌린다 (작업 토큰) */
+/** 새 에이전트에게 일을 맡기고 러너가 빌린다 (작업 토큰) */
 async function job(): Promise<string> {
   const a = ok(
     await api.request('POST', '/api/agents', owner, {
@@ -285,7 +285,7 @@ describe('인증 한 층: 미리 등록한 클라이언트 · API 커넥터의 O
     const listed = await list();
     assert.equal(listed.redirectUri, `${api.baseUrl}/api/api-connectors/oauth/callback`);
 
-    // 로그인 전: 일꾼에게는 ready false, 부르면 로그인이 필요하다는 까닭
+    // 로그인 전: 에이전트에게는 ready false, 부르면 로그인이 필요하다는 까닭
     const token = await job();
     const tools = (await call(token, 'api_tools')).connectors as Json[];
     assert.equal(tools.find((t) => t.connector === 'cal')?.ready, false);

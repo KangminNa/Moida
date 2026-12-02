@@ -55,6 +55,8 @@ describe('moida app new · check', () => {
     assert.match(readFileSync(join(made, 'vite.config.js'), 'utf8'), /base: '\.\/'/);
     assert.match(readFileSync(join(made, 'src/main.js'), 'utf8'), /import '\.\/tokens\.css'/);
     assert.match(readFileSync(join(made, 'package.json'), 'utf8'), /"vite": "\d+\.\d+\.\d+"/);
+    // 앱 저장소의 CI (Moida 2 S2): 빌드 · 검사 · 비밀값 검사
+    assert.match(readFileSync(join(made, '.forgejo/workflows/ci.yml'), 'utf8'), /gitleaks dir/);
     assert.throws(() => new AppCheckCommand(terminal).run(made), /맞지 않는 곳 1개/);
     assert.match(terminal.lines.join('\n'), /빌드한 폴더\(dist\/\)가 없어요/);
     mkdirSync(join(made, 'dist'));

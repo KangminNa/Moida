@@ -176,23 +176,10 @@ describe('담기 (POST /api/basket/items)', () => {
     assert.equal((await add({ kind: 'session', refId: randomUUID() })).status, 404);
   });
 
-  test('글: 있어야 담고, 제목을 정하면 그 제목으로. 휴지통 글은 404', async () => {
-    const post = ok(
-      await api.request('POST', '/api/posts', owner, {
-        appId: await api.blogApp(owner),
-        requestId: randomUUID(),
-        title: '담을 글',
-      }),
-      201,
-    );
-    const item = ok(await add({ kind: 'post', refId: post.id }), 201);
-    assert.equal(item.title, '담을 글');
-    const named = ok(await add({ kind: 'post', refId: post.id, title: '다른 이름' }), 201);
-    assert.equal(named.title, '다른 이름');
-    assert.equal((await add({ kind: 'post', refId: randomUUID() })).status, 404);
-
-    ok(await api.request('DELETE', `/api/posts/${post.id}`, owner, { version: post.version }));
-    assert.equal((await add({ kind: 'post', refId: post.id })).status, 404);
+  test('글 소재는 받지 않는다 (2026-12-02: 글은 앱 표의 줄, 400)', async () => {
+    const res = await add({ kind: 'post', refId: randomUUID() });
+    assert.equal(res.status, 400, res.text);
+    assert.ok((res.json().fields as Json).kind);
   });
 
   test('사진·파일은 아직 받지 않는다 (400)', async () => {
@@ -215,20 +202,12 @@ describe('담기 (POST /api/basket/items)', () => {
 
 describe('지우기 (DELETE /api/basket/items/:id)', () => {
   test('소재만 지운다. 다시 지우면 404', async () => {
-    const post = ok(
-      await api.request('POST', '/api/posts', owner, {
-        appId: await api.blogApp(owner),
-        requestId: randomUUID(),
-        title: '남을 글',
-      }),
-      201,
-    );
-    const item = ok(await add({ kind: 'post', refId: post.id }), 201);
+    const id = await newSession(laptop, '남을 세션');
+    const item = ok(await add({ kind: 'session', refId: id }), 201);
     const path = `/api/basket/items/${item.id}`;
     assert.equal((await api.request('DELETE', path, owner)).status, 204);
     assert.deepEqual(await items(), []);
     assert.equal((await api.request('DELETE', path, owner)).status, 404);
-    assert.equal((await api.get(`/api/posts/${post.id}`, owner)).status, 200);
   });
 
   test('id 모양이 틀리면 400', async () => {

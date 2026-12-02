@@ -24,6 +24,7 @@ import { splitShots } from '../../_task/result-shots';
 import type { Task, TaskDetail, TaskEvent, TaskOutput } from '../../_task/types';
 import { TaskResult } from './TaskResult';
 import { TaskRuns } from './TaskRuns';
+import { TaskSources } from './TaskSources';
 
 /** 서버가 상세에 보내는 실행 기록의 최대 개수 (TaskQuery.EVENTS) */
 const EVENTS_MAX = 500;
@@ -144,6 +145,7 @@ export function TaskDetailPanel({ id }: { id: string }) {
           )}
         </section>
       )}
+      <TaskSources sources={t.sources} />
       <TaskRuns runs={t.runs} />
       <section className="panel" aria-labelledby="task-log">
         <div className="sec-title flat">
@@ -189,9 +191,7 @@ function Facts({ task }: { task: TaskDetail }) {
         {target ? (
           <>
             {TARGET_LABELS[target.kind] ?? target.kind} ·{' '}
-            {target.kind === 'post' ? (
-              <Link href={`/admin/posts/${target.id}`}>{target.id}</Link>
-            ) : target.kind === 'browser_site' ? (
+            {target.kind === 'browser_site' ? (
               // 사이트 이름은 작업 제목에 있다 (id 대신 사이트 화면으로)
               <Link href="/admin/p/browser-tabs">브라우저에서 보기</Link>
             ) : (

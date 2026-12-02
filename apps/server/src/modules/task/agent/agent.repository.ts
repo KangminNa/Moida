@@ -1,5 +1,6 @@
 import { NotFound, TableRepository } from '../../platform';
 import type { TeamStatRow } from '../task/job.view';
+import { TaskScore } from '../task/task-score.policy';
 import { TeamRoster } from '../task/team-roster';
 import { agentRevisions, agents } from '../task.schema';
 import type { AgentRow } from '../task.tables';
@@ -31,7 +32,7 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
    * 팀원 정보 (D1, 2026-11-17): 공간의 에이전트(usage)에 에이전트마다 쥔 일(대기 · 실행 · 기다림), 최근 기간의 끝냄 · 실패 ·
    * 결재에서 고쳐 달라 · 반려된 수, 허락받았고 켜진 커넥터를 붙인다. 일을 빌려 줄 때 한 번 읽는다
    */
-  /** live: 지금 고를 수 있는 엔진 (runners.engines, 2026-11-28). 일꾼마다 엔진 줄에 합친다 (TeamRoster.withLive) */
+  /** live: 지금 고를 수 있는 엔진 (runners.engines, 2026-11-28). 에이전트마다 엔진 줄에 합친다 (TeamRoster.withLive) */
   async roster(
     spaceId: string,
     usage: readonly AgentUsage[],
@@ -39,7 +40,7 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
     live: readonly string[] = [],
   ): Promise<TeamRoster> {
     const since = TeamRoster.since(now);
-    const scoreSince = TeamRoster.scoreSince(now);
+    const scoreSince = TaskScore.since(now);
     const stats = await this.sql<Omit<TeamStatRow, 'scorecard'>[]>`
       WITH work AS (
         SELECT agent_id,
@@ -51,8 +52,8 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
           AND (status IN ('queued', 'running', 'waiting') OR finished_at >= ${since})
         GROUP BY agent_id
       ), sent_back AS (
-        SELECT agent_id, count(*)::int AS revised FROM task.approvals
-        WHERE space_id = ${spaceId} AND status IN ('revision_requested', 'rejected')
+        SELECT agent_id, count(*)::int AS revised FROM task.approvals p
+        WHERE space_id = ${spaceId} AND ${TaskScore.sentBackWhere(this.sql, 'p')}
           AND decided_at >= ${since} AND agent_id IS NOT NULL
         GROUP BY agent_id
       )
@@ -61,20 +62,20 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
         ARRAY(SELECT e.name FROM task.external_tools e
               WHERE e.space_id = a.space_id AND e.status = 'active' AND e.catalog_pending IS NULL AND e.name = ANY(a.external_tools)
               ORDER BY e.name) AS connectors,
-        -- 엔진마다 최근 30일 (2026-11-28, 대표가 엔진을 고른다): 고른 엔진(payload.runtime.tool) · 없으면 일꾼의 도구
+        -- 엔진마다 최근 30일 (2026-11-28, 대표가 엔진을 고른다): 고른 엔진(payload.runtime.tool) · 없으면 에이전트의 도구
         coalesce((SELECT json_agg(json_build_object('engine', x.engine, 'done', x.done, 'failed', x.failed,
-            'revised', x.revised, 'tokens_per_done', x.tokens, 'minutes_per_done', x.minutes) ORDER BY x.engine)
+            'revised', x.revised, 'passed', x.passed, 'tokens_per_done', x.tokens, 'minutes_per_done', x.minutes) ORDER BY x.engine)
           FROM (SELECT coalesce(t.payload->'runtime'->>'tool', a.tool) AS engine,
               count(*) FILTER (WHERE t.status = 'done')::int AS done,
               count(*) FILTER (WHERE t.status = 'failed')::int AS failed,
-              sum(r.revised)::int AS revised,
+              sum(${TaskScore.sentBack(this.sql, 't.id')})::int AS revised,
+              count(*) FILTER (WHERE t.status = 'done' AND ${TaskScore.sentBack(this.sql, 't.id')} = 0)::int AS passed,
               (sum(k.tokens) FILTER (WHERE t.status = 'done') / nullif(count(*) FILTER (WHERE t.status = 'done'), 0))::int AS tokens,
               round(avg(extract(epoch FROM t.finished_at - t.created_at) / 60) FILTER (WHERE t.status = 'done'))::int AS minutes
             FROM task.tasks t
             CROSS JOIN LATERAL (SELECT coalesce(sum(ev.tokens), 0) AS tokens FROM task.task_events ev WHERE ev.task_id = t.id) k
-            CROSS JOIN LATERAL (SELECT count(*) AS revised FROM task.approvals p WHERE p.task_id = t.id
-              AND p.status IN ('revision_requested', 'rejected') AND NOT p.agent_decided) r
             WHERE t.agent_id = a.id AND t.status IN ('done', 'failed') AND t.finished_at >= ${scoreSince}
+              AND ${TaskScore.real(this.sql, 't')}
             GROUP BY 1) x), '[]'::json) AS engines
       FROM task.agents a
       LEFT JOIN work w ON w.agent_id = a.id
@@ -94,19 +95,31 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
   /** 성적표 한 줄 → 팀원 정보의 칸 (끝낸 일 수는 팀원 줄의 최근 7일 수와 겹쳐 뺀다) */
   private static cardOf(row: AgentScoreRow | undefined): TeamStatRow['scorecard'] {
     if (!row) return null;
-    const { judged, first_pass, avg_fixes, decided, sent_back, tokens_per_done } = row;
-    return { judged, first_pass, avg_fixes, decided, sent_back, tokens_per_done };
+    const { judged, first_pass, avg_fixes, decided, sent_back, finished, passed, pass_rate } = row;
+    const { tokens_per_done } = row;
+    return {
+      judged,
+      first_pass,
+      avg_fixes,
+      decided,
+      sent_back,
+      finished,
+      passed,
+      pass_rate,
+      tokens_per_done,
+    };
   }
 
   /**
-   * 성적표 (2026-11-20 평가가 남는 팀, 최근 TeamRoster.SCORE_DAYS일): 판정(task.verdicts)의 첫 판정 · 통과 · 고칠 것 ·
+   * 성적표 (2026-11-20 평가가 남는 팀, 최근 TaskScore.DAYS일): 주 지표인 한 번에 통과(끝난 일 가운데 관리자가 돌려보내지 않은 것,
+   * TaskScore, Moida 2 S4a)와 판정(task.verdicts)의 첫 판정 · 통과 · 고칠 것 ·
    * 대상 수, 관리자가 정한 결재(검수자가 정한 것 · 결과 카드 · 로그인했어요는 빼고)와 그중 수정 요청 · 반려,
    * 끝난 일의 토큰 ÷ 끝낸 일. 팀원 줄(roster)과 팀 화면(UsageQuery)이 함께 읽는다
    */
   async scores(spaceId: string, now: Date): Promise<readonly AgentScoreRow[]> {
-    const since = TeamRoster.scoreSince(now);
-    const skipped = [...TeamRoster.SCORE_SKIP];
-    return this.sql<AgentScoreRow[]>`
+    const since = TaskScore.since(now);
+    const skipped = [...TaskScore.SKIP];
+    const rows = await this.sql<Omit<AgentScoreRow, 'pass_rate'>[]>`
       WITH judged AS (
         SELECT agent_id,
           count(*) FILTER (WHERE round = 1)::int AS judged,
@@ -126,12 +139,15 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
         GROUP BY agent_id
       ), spent AS (
         SELECT t.agent_id, count(*) FILTER (WHERE t.status = 'done')::int AS done,
+          count(*) FILTER (WHERE t.status IN ('done', 'failed'))::int AS finished,
+          count(*) FILTER (WHERE t.status = 'done' AND ${TaskScore.sentBack(this.sql, 't.id')} = 0)::int AS passed,
           coalesce(sum(e.tokens), 0)::float8 AS tokens
         FROM task.tasks t
         LEFT JOIN LATERAL (
           SELECT sum(tokens) AS tokens FROM task.task_events WHERE task_id = t.id AND tokens > 0
         ) e ON true
         WHERE t.space_id = ${spaceId} AND t.agent_id IS NOT NULL AND t.finished_at >= ${since}
+          AND ${TaskScore.real(this.sql, 't')}
         GROUP BY t.agent_id
       )
       SELECT a.id AS agent_id,
@@ -139,6 +155,7 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
         j.avg_fixes,
         coalesce(d.decided, 0) AS decided, coalesce(d.sent_back, 0) AS sent_back,
         coalesce(s.done, 0) AS done,
+        coalesce(s.finished, 0) AS finished, coalesce(s.passed, 0) AS passed,
         CASE WHEN coalesce(s.done, 0) > 0 THEN round(s.tokens / s.done)::int END AS tokens_per_done
       FROM task.agents a
       LEFT JOIN judged j ON j.agent_id = a.id
@@ -146,6 +163,14 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
       LEFT JOIN spent s ON s.agent_id = a.id
       WHERE a.space_id = ${spaceId} AND a.deleted_at IS NULL
       ORDER BY a.id`;
+    return rows.map((r) => ({
+      ...r,
+      pass_rate: TaskScore.rate({
+        done: r.done,
+        failed: r.finished - r.done,
+        first_pass: r.passed,
+      }),
+    }));
   }
 
   /** 공간의 대표 (O-2). 아직 없으면 null */
@@ -163,13 +188,13 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
     return this.findLead(spaceId);
   }
 
-  /** 공간의 살아 있는 역할 일꾼 (2026-11-28, AgentRoster가 갖춘다) */
+  /** 공간의 살아 있는 역할 에이전트 (2026-11-28, AgentRoster가 갖춘다) */
   async presets(spaceId: string): Promise<readonly Agent[]> {
     const live = await this.find({ space_id: spaceId, deleted_at: null }, { order: ['id'] });
     return live.filter((a) => a.preset !== null);
   }
 
-  /** 대표가 있는 공간들 (서버를 켤 때 공간마다 역할 일꾼을 갖춘다) */
+  /** 대표가 있는 공간들 (서버를 켤 때 공간마다 역할 에이전트를 갖춘다) */
   async leadSpaces(): Promise<readonly string[]> {
     const rows = await this.sql<{ space_id: string }[]>`
       SELECT space_id FROM task.agents WHERE lead AND deleted_at IS NULL`;
@@ -249,7 +274,7 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
     return row?.used ?? 0;
   }
 
-  /** 에이전트마다 지금 쥔 일(대기 · 실행)의 수 (D3, 담당을 비운 위임에서 덜 바쁜 일꾼을 고른다) */
+  /** 에이전트마다 지금 쥔 일(대기 · 실행)의 수 (D3, 담당을 비운 위임에서 덜 바쁜 에이전트를 고른다) */
   async loads(spaceId: string): Promise<ReadonlyMap<string, number>> {
     const rows = await this.sql<{ agent_id: string; n: number }[]>`
       SELECT agent_id, count(*)::int AS n FROM task.tasks

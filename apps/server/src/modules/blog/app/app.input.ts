@@ -7,7 +7,6 @@ import {
   UnsupportedType,
 } from '../../platform';
 import type { AppRow } from '../blog.tables';
-import { Menu } from '../menu/menu';
 import { App } from './app';
 
 // 앱 입력의 모양. 뜻(이름 길이 · 주소 규칙 · 종류 · 공개 여부 값)은 App의 RULES가 검사한다.
@@ -47,17 +46,14 @@ function descriptionOf(f: RequestFields, body: Record<string, unknown>): string 
 
 /**
  * POST /api/apps. 같은 requestId는 처음 만든 앱을 돌려준다.
- * menus: 시작 메뉴(글 목록)의 이름. 보내지 않으면 메뉴 없이 (2026-11-28). kind는 칸에 적기만 한다 (기능은 선언서로)
+ * kind는 칸에 적기만 한다 (기능은 선언서로). 시작 메뉴(menus)는 2026-12-02(Moida 2 S5c)에 없앴다
  */
 export class CreateAppInput extends BaseRequest {
-  static readonly MENUS_MAX = 5;
-
   private constructor(
     readonly requestId: string,
     /** 옛 종류 (blog · magazine · page). 없으면 null: 종류 없는 앱 (2026-11-28, 기능은 선언서로) */
     readonly kind: string | null,
     readonly fields: Partial<Unchecked<AppRow>>,
-    readonly menus: readonly string[] | null,
   ) {
     super();
   }
@@ -67,18 +63,13 @@ export class CreateAppInput extends BaseRequest {
     return BaseRequest.read(
       body,
       (f) =>
-        new CreateAppInput(
-          f.uuid('requestId'),
-          f.optionalText('kind', 20),
-          {
-            name: f.text('name', App.NAME_MAX * 2),
-            slug: f.text('slug', App.SLUG_MAX * 2),
-            description: 'description' in body ? descriptionOf(f, body) : undefined,
-            sort: 'sort' in body ? f.integer('sort', 0, App.SORT_MAX) : undefined,
-            ...policyOf(f, body),
-          },
-          f.optionalTextList('menus', CreateAppInput.MENUS_MAX, Menu.NAME_MAX * 2),
-        ),
+        new CreateAppInput(f.uuid('requestId'), f.optionalText('kind', 20), {
+          name: f.text('name', App.NAME_MAX * 2),
+          slug: f.text('slug', App.SLUG_MAX * 2),
+          description: 'description' in body ? descriptionOf(f, body) : undefined,
+          sort: 'sort' in body ? f.integer('sort', 0, App.SORT_MAX) : undefined,
+          ...policyOf(f, body),
+        }),
     );
   }
 }

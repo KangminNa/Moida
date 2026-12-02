@@ -6,6 +6,7 @@ import {
   Database,
   Forbidden,
   Idempotency,
+  PluginRegistry,
   SecretBox,
   type Sql,
   ValueList,
@@ -19,6 +20,7 @@ import { ApprovalRepository } from '../approval/approval.repository';
 import { ChatUpdateQuery } from '../chat/chat-update.query';
 import { ExternalToolQuery } from '../external-tool/external-tool.query';
 import { OutputQuery } from '../output/output.query';
+import { ProfileNoteQuery } from '../profile/profile-note.query';
 import { LearnedRuleQuery } from '../rule/rule.query';
 import { RunnerRepository } from '../runner/runner.repository';
 import { PromptTemplates } from '../skill/prompt-templates';
@@ -30,11 +32,11 @@ import { PLAN_USAGE_TOOL, type RunnerRow } from '../task.tables';
 import { PlanUsage } from '../usage/plan-usage';
 import { PlanUsageRepository } from '../usage/plan-usage.repository';
 import { RunUsageRepository } from '../usage/run-usage.repository';
+import { AiTestResult } from './ai-test-result';
 import { type JobView, NextJobsView } from './job.view';
 import type { ProgressView } from './job-state.view';
 import { LeasePolicy } from './lease.policy';
 import { RunRecord } from './run-record';
-import type { SubmitResultInput } from './submit-result.input';
 import { Task } from './task';
 import type { NextJobsInput, ReleaseJobInput, ReportProgressInput } from './task.input';
 import { TaskQuery } from './task.query';
@@ -42,16 +44,17 @@ import { TaskRepository } from './task.repository';
 import { TaskEngine } from './task-engine.policy';
 import type { TeamRoster } from './team-roster';
 
-// 러너 쪽 작업 쓰기: 빌리기 · 진행 · 끝내기 · 돌려주기(러너), 끝난 임대 되돌리기(일꾼).
+// 러너 쪽 작업 쓰기: 빌리기 · 진행 · 끝내기 · 돌려주기(러너), 끝난 임대 되돌리기(에이전트).
 // 만들기 · 취소 · 위임은 JobService. 한도 초과처럼 작업과 함께 바뀌는 에이전트 · 결재는 같은 트랜잭션에서 쓴다 (객체설계 9장).
 // 잠그는 순서는 어디서나 작업 → 결재 → 에이전트.
 @Injectable()
 export class JobService extends BaseService {
+  /** 웹 검색 기능 패키지의 도구 (web-search) */
+  private static readonly SEARCH_TOOL = 'web_search';
   /** 칸이 일을 빌릴 때 겹쳐서 건너뛸 수 있는 만큼 더 보는 후보 수 */
   private static readonly CODE_LOOKAHEAD = 20;
 
   private static readonly REPORT = 'report_progress';
-  private static readonly SUBMIT = 'submit_result';
   /** 신호를 놓쳤거나 임대가 끝났을 때를 위해 이 간격으로도 다시 찾는다 */
   private static readonly RECHECK_MS = 5_000;
   private static readonly RECLAIM_BATCH = 50;
@@ -67,6 +70,8 @@ export class JobService extends BaseService {
     private readonly progress: TaskQuery,
     private readonly rules: LearnedRuleQuery,
     private readonly skillUses: SkillUseQuery,
+    private readonly profile: ProfileNoteQuery,
+    private readonly plugins: PluginRegistry,
   ) {
     super(db);
   }
@@ -126,32 +131,6 @@ export class JobService extends BaseService {
     });
   }
 
-  /** 끝내기. 살아 있는 임대로만 된다. 같은 request_id는 처음 결과를 돌려준다 */
-  async submit(actor: Actor, req: SubmitResultInput): Promise<Task> {
-    actor.assertCan(Actor.RUN);
-    const [spaceId, runnerId] = JobService.runnerAt(actor);
-    const now = new Date();
-    return this.transaction(async (tx) => {
-      const tasks = new TaskRepository(tx);
-      const once = new Idempotency(tx, runnerId, req.requestId, JobService.SUBMIT);
-      const before = await once.previous();
-      if (before) return tasks.load(spaceId, String(before.taskId));
-      const task = await tasks.lock(spaceId, req.taskId);
-      task.submit(runnerId, req.status, req.result, req.error, now, await tasks.madeBy(task));
-      await tasks.save(task);
-      // 팀원 기다리기: 끝나지 않은 하위 작업을 두고 마무리했으면 그 일은 멈춘다 (먼저 깨어난 뒤).
-      // 승인을 기다리는 일은 관리자가 정하게 둔다 (대화의 결과 카드에 실린다). 잠그는 순서는 위 작업 → 아래 작업
-      if (task.ended)
-        for (const left of await tasks.lockOpenDescendants(task.id, true)) {
-          left.cancel(now);
-          await tasks.save(left);
-        }
-      await this.noteAiTest(tx, task, now);
-      await once.remember({ taskId: task.id });
-      return task;
-    });
-  }
-
   /** 처리하지 못한 일을 돌려준다 */
   async release(actor: Actor, req: ReleaseJobInput): Promise<Task> {
     actor.assertCan(Actor.RUN);
@@ -165,7 +144,7 @@ export class JobService extends BaseService {
     });
   }
 
-  /** 임대가 끝난 작업을 되돌린다 (일꾼이 주기적으로). 되돌린 수를 돌려준다 */
+  /** 임대가 끝난 작업을 되돌린다 (에이전트가 주기적으로). 되돌린 수를 돌려준다 */
   async reclaim(actor: Actor): Promise<number> {
     actor.assertCan(Actor.RUN);
     return this.transaction((tx) => this.expire(tx, new Date()));
@@ -193,7 +172,7 @@ export class JobService extends BaseService {
       const able = usage
         .filter((u) => u.ready && u.agent.runsOn(runner.id, sandbox))
         .map((u) => u.agent);
-      // 담당 없는 일은 도구가 맞는 일꾼만 집는다. 담당이 있는 일은 그 일의 엔진(고른 엔진 · 일꾼의 도구)으로 거른다 (lockNext)
+      // 담당 없는 일은 도구가 맞는 에이전트만 집는다. 담당이 있는 일은 그 일의 엔진(고른 엔진 · 에이전트의 도구)으로 거른다 (lockNext)
       const ready = able.filter((a) => workTools === null || workTools.includes(a.tool));
       const live = await new RunnerRepository(tx).liveEngines(spaceId, TaskEngine.liveSince(now));
       const roster = await agents.roster(spaceId, usage, now, live);
@@ -217,7 +196,9 @@ export class JobService extends BaseService {
       );
       const busy = [...running];
       const skills = new SkillRepository(tx);
-      const packageOf = (name: string) => skills.current(spaceId, name, this.repoSkills.get(name));
+      // 일의 스킬은 시범 중이면 그 일의 몫에 따라 시범 판 (Moda 2 S4c, SkillPilot)
+      const packageOf = (name: string, taskId: string | null = null) =>
+        skills.current(spaceId, name, this.repoSkills.get(name), taskId);
       // 지시문 틀(moida-runner)의 지금 판: 에이전트의 일마다 함께 보내고 실행 기록에 남긴다
       const prompts = picked.length > 0 ? await packageOf(PromptTemplates.SKILL) : null;
       for (const task of picked) {
@@ -237,7 +218,7 @@ export class JobService extends BaseService {
         if (engine !== null) busy.push(engine);
         if (scope) held.push(scope);
         task.lease(runnerId, agent?.id ?? null, now);
-        const skill = task.skill === null ? null : await packageOf(task.skill);
+        const skill = task.skill === null ? null : await packageOf(task.skill, task.id);
         const prompt = agent || task.writesNote ? prompts : null;
         const cli = req.cliVersions.get(engine ?? task.toolFor(null) ?? '') ?? null;
         const record = new RunRecord(agent ?? null, skill, prompt, req.runnerBuild, cli);
@@ -270,16 +251,20 @@ export class JobService extends BaseService {
     const view = task.jobView(agent, this.box, roster, children, skill?.jobView() ?? null);
     view.withOutputs(made).withProgress(await this.progress.progressOf(actor, open));
     view.withChat(await this.chats.forJob(actor, task.id));
-    // 배운 규칙 (2026-11-28): 일꾼의 일에만, 모든 일꾼 · 그 역할 · 그 일의 앱에 맞는 것
+    // 배운 규칙 (2026-11-28): 에이전트의 일에만, 모든 에이전트 · 그 역할 · 그 일의 앱에 맞는 것
     if (agent) view.withRules(await this.rules.forJob(actor, task.spaceId, task.id, agent.preset));
-    // 역할마다 스킬을 키운다 (2026-11-28): 일꾼이 더 고를 스킬 (자기 역할 것을 점수순으로 먼저, 대표는 맡기기만 해서 뺀다)
+    // 나에 대한 기록 (Moida 2 S4b): 모든 에이전트의 일 맨 앞에 (끝내지 않은 줄)
+    if (agent) view.withProfile(await this.profile.forJob(actor, task.spaceId));
+    // 역할마다 스킬을 키운다 (2026-11-28): 에이전트가 더 고를 스킬 (자기 역할 것을 점수순으로 먼저, 대표는 맡기기만 해서 뺀다)
     if (agent && !agent.lead)
       view.withSkillChoices(
         await this.skillUses.forJob(actor, task.spaceId, agent.preset, task.skill),
       );
     // 외부 도구 (2차 7단계): 이 에이전트에게 허락한 것만, 토큰은 여기서 풀려 이 일과 함께만 나간다
     const tools = await this.tools.forJob(actor, agent, task.checkedToolId);
-    return view.withPrompt(prompt?.jobView() ?? null).withTools(tools);
+    // 찾기 (Moida 2): 웹 검색 기능 패키지가 동작하면 검색은 그 길 하나 (CLI 내장 검색을 끈다)
+    const search = this.plugins.packageTools().some((t) => t.name === JobService.SEARCH_TOOL);
+    return view.withPrompt(prompt?.jobView() ?? null).withTools(tools, search);
   }
 
   private async expire(tx: Sql, now: Date): Promise<number> {
@@ -288,22 +273,9 @@ export class JobService extends BaseService {
     for (const task of expired) {
       task.expire(now);
       await tasks.save(task);
-      await this.noteAiTest(tx, task, now);
+      await AiTestResult.note(tx, task, now);
     }
     return expired.length;
-  }
-
-  /**
-   * 연결 확인이 끝나면 결과를 로그인에 남긴다. 러너가 사라져 끝난 확인도 실패로 남긴다.
-   * 작업에 적힌 판이 아니면 그사이 토큰을 바꾼 것이다: 옛 토큰의 결과를 새 토큰에 적지 않는다.
-   */
-  private async noteAiTest(tx: Sql, task: Task, now: Date): Promise<void> {
-    if (!task.is(Task.AI_TEST) || !task.ended) return;
-    const logins = new AiLoginRepository(tx);
-    const login = await logins.lockTool(task.spaceId, task.toolFor(null) ?? '');
-    if (login === null || !task.tests(login.version)) return;
-    login.noteTest(task.failure, now);
-    await logins.save(login);
   }
 
   /** 쓴 토큰을 한 달 한도에 더한다. 넘기면 에이전트를 멈추고 한도 올리기 결재를 올린다 */
@@ -352,7 +324,7 @@ export class JobService extends BaseService {
   }
 
   /** 러너의 공간과 기기 id, 코드 러너 칸인지 (run 권한 기기만 닿는다) */
-  private static runnerAt(actor: Actor): readonly [string, string, boolean] {
+  static runnerAt(actor: Actor): readonly [string, string, boolean] {
     if (!actor.spaceId || !actor.id) throw new Forbidden(Actor.RUN);
     return [actor.spaceId, actor.id, actor.inSandbox()];
   }

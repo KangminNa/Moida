@@ -7,7 +7,7 @@ import type { Graph, WaitingChangePage } from './types';
 // 지식 화면이 함께 쓰는 읽기.
 
 /** 세션 저장, wiki·연결 변경, 글 이벤트가 오면 그래프를 다시 읽는다 */
-export const GRAPH_TOPICS = ['vault.*', 'blog.post.*'];
+export const GRAPH_TOPICS = ['vault.*'];
 export const CHANGE_TOPICS = ['vault.change.*'];
 
 export function useGraph() {

@@ -125,7 +125,7 @@ describe('요청 로그', () => {
   });
 });
 
-describe('요청 번호를 일꾼까지 (리팩토링 R1)', () => {
+describe('요청 번호를 에이전트까지 (리팩토링 R1)', () => {
   /** 카테고리를 만들면 vault.category.changed 이벤트가 남는다. 그 이벤트 줄의 trace_id */
   async function traceOfCategory(): Promise<{ request: string | null; event: string | null }> {
     const res = await api.request('POST', '/api/categories', owner, {

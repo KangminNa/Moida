@@ -1,6 +1,6 @@
 import { StoryText } from './StoryText';
 
-// 첫 화면 소개의 03 ECC에서 가져온 틀 · 04 자라는 일꾼 · 05 넘기기 전에 (IntroStory).
+// 첫 화면 소개의 03 ECC에서 가져온 틀 · 04 자라는 에이전트 · 05 넘기기 전에 (IntroStory).
 // 04 · 05의 내용은 실제 기록이 아니라 모양을 보이는 예시라 "예시"로 적는다
 
 const ROLE_PARTS = [
@@ -62,7 +62,7 @@ export function IntroGrow() {
     <section className="st-sec" aria-labelledby="st-grow">
       <StoryText
         id="st-grow"
-        label="04 · 일꾼은 일할수록 자라요"
+        label="04 · 에이전트는 일할수록 자라요"
         title={['잘 된 방법은 스킬로,', '틀린 방법은 규칙으로']}
         lead="역할마다 맞는 스킬을 점수로 골라 쓰고, 잘 된 방법은 스킬 고침으로 제안해요. 승인하면 새 버전이 되고 버전마다 성적이 남아요. 내가 고친 것에서 배운 규칙은 다음 일에 도움이 됐는지 세요."
       />

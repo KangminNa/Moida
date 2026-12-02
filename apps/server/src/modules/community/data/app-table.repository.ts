@@ -59,9 +59,15 @@ export class AppTableRepository extends TableRepository<AppTableRow, AppTable> {
         `ALTER TABLE ${at} ADD COLUMN IF NOT EXISTS "${column}" ${AppTable.SQL_TYPES[type]}`,
       );
     // 공개하는 표 (2026-12-01): 새 줄은 임시. 회원 쪽은 공개한 줄만 읽고, 쓰기는 임시까지다
-    if (table.publishes)
+    if (table.publishes) {
       await run(`ALTER TABLE ${at} ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'draft'
         CHECK (status IN ('draft', 'published'))`);
+      await run(`ALTER TABLE ${at} ADD COLUMN IF NOT EXISTS published_at timestamptz`);
+      await run(
+        `CREATE INDEX IF NOT EXISTS "${table.name}_published" ON ${at} (published_at DESC) WHERE status = 'published'`,
+      );
+    }
+    await this.ensureHistory(table, at);
     const shown = table.publishes ? ` AND status = 'published'` : '';
     const drafted = table.publishes ? ` AND status = 'draft'` : '';
     await run(`CREATE INDEX IF NOT EXISTS "${table.name}_owner" ON ${at} (owner, id DESC)`);
@@ -83,6 +89,50 @@ export class AppTableRepository extends TableRepository<AppTableRow, AppTable> {
       `CREATE POLICY moida_update ON ${at} FOR UPDATE TO ${role} USING (${edits}) WITH CHECK (${edits})`,
     );
     await run(`CREATE POLICY moida_delete ON ${at} FOR DELETE TO ${role} USING (${edits})`);
+  }
+
+  /**
+   * 기록 표 (history, Moida 2 S5a): 고치기 · 지우기 전 모습을 <표>__history에 추가만 한다 (트리거는 migration의 community.app_row_history,
+   * 회원 쪽 역할은 기록 표에 권한이 없다). 선언에서 끄면 트리거만 거두고 기록은 남는다 (원칙 2)
+   */
+  private async ensureHistory(table: AppTable, at: string): Promise<void> {
+    const run = (text: string) => this.sql.unsafe(text);
+    if (!table.keepsHistory) {
+      await run(`DROP TRIGGER IF EXISTS moida_history ON ${at}`);
+      return;
+    }
+    const kept = `"${AppTable.schemaOf(table.appId)}"."${table.historyName}"`;
+    await run(`CREATE TABLE IF NOT EXISTS ${kept} (
+      id uuid PRIMARY KEY DEFAULT platform.uuid_v7(),
+      row_id uuid NOT NULL,
+      change text NOT NULL CHECK (change IN ('update', 'delete')),
+      data jsonb NOT NULL,
+      at timestamptz NOT NULL DEFAULT now())`);
+    await run(`CREATE INDEX IF NOT EXISTS "${table.historyName}_row" ON ${kept} (row_id, at DESC)`);
+    await run(`CREATE OR REPLACE TRIGGER moida_append_only BEFORE UPDATE OR DELETE ON ${kept}
+      FOR EACH ROW EXECUTE FUNCTION platform.forbid_update_delete()`);
+    await run(`CREATE OR REPLACE TRIGGER moida_history BEFORE UPDATE OR DELETE ON ${at}
+      FOR EACH ROW EXECUTE FUNCTION community.app_row_history()`);
+  }
+
+  /** 줄 하나의 기록 (최근 것부터, 서버 역할). 기록하지 않는 표면 빈 목록 */
+  async historyOf(table: AppTable, id: string, limit: number): Promise<readonly Row[]> {
+    if (!table.keepsHistory) return [];
+    return this.sql`
+      SELECT change, data, at FROM ${this.sql(AppTable.schemaOf(table.appId))}.${this.sql(table.historyName)}
+      WHERE row_id = ${id} ORDER BY at DESC, id DESC LIMIT ${limit}`;
+  }
+
+  /** RSS: 공개한 줄을 처음 공개한 때의 최근 것부터 (서버 역할, 부르는 쪽이 앱이 보이는지 본다) */
+  feedRows(table: AppTable, limit: number): Promise<readonly Row[]> {
+    const feed = table.feed;
+    if (!feed) return Promise.resolve([]);
+    const sql = this.sql;
+    const summary = feed.summary ? sql`${sql(feed.summary)}` : sql`NULL::text`;
+    return sql`
+      SELECT id, ${sql(feed.title)} AS title, ${summary} AS summary, published_at, updated_at
+      FROM ${this.at(table)} WHERE status = 'published'
+      ORDER BY published_at DESC NULLS LAST, id DESC LIMIT ${limit}`;
   }
 
   /**
@@ -197,9 +247,46 @@ export class AppTableRepository extends TableRepository<AppTableRow, AppTable> {
 
   /** 공개하는 표의 줄 하나의 공개 범위 (관리자 · 승인만, 서버 역할). 바뀐 줄 수 */
   async setStatus(table: AppTable, id: string, status: string, now: Date): Promise<number> {
+    const first =
+      status === AppTable.PUBLISHED
+        ? this.sql`coalesce(published_at, ${now})`
+        : this.sql`published_at`;
     const done = await this.sql`
-      UPDATE ${this.at(table)} SET status = ${status}, updated_at = ${now} WHERE id = ${id}`;
+      UPDATE ${this.at(table)} SET status = ${status}, published_at = ${first}, updated_at = ${now}
+      WHERE id = ${id}`;
     return done.count;
+  }
+
+  /** 줄 하나의 처음 공개한 때 (없으면 null, 줄이 없어도 null) */
+  async publishedAt(table: AppTable, id: string): Promise<Date | null> {
+    const [row] = await this.sql<{ published_at: Date | null }[]>`
+      SELECT published_at FROM ${this.at(table)} WHERE id = ${id}`;
+    return row?.published_at ?? null;
+  }
+
+  /** 이 줄들 가운데 공개한 줄의 id (서버 역할) */
+  async publishedIds(table: AppTable, ids: readonly string[]): Promise<string[]> {
+    const rows = await this.sql<{ id: string }[]>`
+      SELECT id FROM ${this.at(table)}
+      WHERE id = ANY(${ids as string[]}::uuid[]) AND status = 'published'`;
+    return rows.map((r) => r.id);
+  }
+
+  /** 이 작업들이 만든 아직 공개하지 않은 줄: 줄 id → 제목 (제목 칸이 없으면 표 이름) */
+  async draftsByTasks(taskIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    const made = await this.sql<{ row_id: string; app_id: string; table_name: string }[]>`
+      SELECT row_id, app_id, table_name FROM community.app_row_tasks
+      WHERE task_id = ANY(${taskIds as string[]}::uuid[]) ORDER BY created_at DESC LIMIT 20`;
+    const out = new Map<string, string>();
+    for (const m of made) {
+      const table = await this.openOf(m.app_id, m.table_name);
+      if (!table?.publishes) continue;
+      const row = await this.readRow(table, m.row_id);
+      if (!row || row[AppTable.STATUS] !== AppTable.DRAFT) continue;
+      const title = table.titleColumn ? String(row[table.titleColumn] ?? '') : '';
+      out.set(m.row_id, `${title || '제목 없음'} (표 ${table.name})`);
+    }
+    return out;
   }
 
   /** 회원이 고친 공개하는 표의 줄을 다시 임시로 (회원 쪽 정책은 공개한 줄만 보여 서버 역할로 내리고 회원으로 돌아간다) */
@@ -220,6 +307,14 @@ export class AppTableRepository extends TableRepository<AppTableRow, AppTable> {
     return row !== undefined;
   }
 
+  /** 에이전트가 만든 줄과 그 일 (app_row_tasks, 대화의 결과 카드가 찾는다) */
+  async noteTask(spaceId: string, table: AppTable, rowId: string, taskId: string): Promise<void> {
+    await this.sql`
+      INSERT INTO community.app_row_tasks (row_id, space_id, app_id, table_name, task_id)
+      VALUES (${rowId}, ${spaceId}, ${table.appId}, ${table.name}, ${taskId})
+      ON CONFLICT (row_id) DO NOTHING`;
+  }
+
   /** 줄 하나 지우기. 지운 줄 수 */
   async deleteRow(table: AppTable, id: string): Promise<number> {
     const done = await this.sql`DELETE FROM ${this.at(table)} WHERE id = ${id}`;
@@ -231,6 +326,7 @@ export class AppTableRepository extends TableRepository<AppTableRow, AppTable> {
     await this.sql.unsafe(`DROP SCHEMA IF EXISTS "${AppTable.schemaOf(appId)}" CASCADE`);
     await this.deleteRows(appTables, { app_id: appId });
     await this.deleteRows(appTableMarks, { app_id: appId });
+    await this.sql`DELETE FROM community.app_row_tasks WHERE app_id = ${appId}`;
   }
 
   /** 내보내기 (스토어 12.5): 표의 줄을 INSERT 문으로 (값은 Postgres가 적는다). 붙인 칸까지 싣는다 */

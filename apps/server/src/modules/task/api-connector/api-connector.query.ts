@@ -23,7 +23,7 @@ import {
 } from './api-connector.view';
 import { ApiConnectorOAuthService } from './api-connector-oauth.service';
 
-// API 커넥터 읽기 (2026-11-24): 관리 화면의 목록 · 최근 부르기, 일꾼의 api_tools · api_call.
+// API 커넥터 읽기 (2026-11-24): 관리 화면의 목록 · 최근 부르기, 에이전트의 api_tools · api_call.
 // 객체설계 4장의 예외: 머리글마다 키를 넣었는지 보려고 잠근 키를 여는 읽기라 엔티티(ApiConnector.view · toolView)를 거친다
 // (값은 내보내지 않는다, ExternalTool.jobView와 같다)
 @Injectable()
@@ -68,7 +68,7 @@ export class ApiConnectorQuery extends BaseQuery {
     return new ApiCallListView(rows.map((r) => new ApiCallLineView(r)));
   }
 
-  /** 일꾼이 부를 수 있는 커넥터 (MCP api_tools): 켜진 것만, 키가 갖춰졌는지 · 남은 횟수와 함께 */
+  /** 에이전트가 부를 수 있는 커넥터 (MCP api_tools): 켜진 것만, 키가 갖춰졌는지 · 남은 횟수와 함께 */
   async tools(actor: Actor): Promise<ApiToolListView> {
     actor.assertCan(Actor.AGENT);
     const spaceId = actor.requireSpace();

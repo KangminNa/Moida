@@ -6,9 +6,19 @@ export class PlanSetView {
     private readonly steps: readonly string[],
     private readonly criteria: readonly string[],
     private readonly mustNot: readonly string[],
+    /** 일 장부 (Moda 2 S4a): 확인한 사실 · 추측 */
+    private readonly facts: readonly string[] = [],
+    private readonly guesses: readonly string[] = [],
   ) {}
 
   toJSON() {
-    return { fixed: true, steps: this.steps, criteria: this.criteria, must_not: this.mustNot };
+    return {
+      fixed: true,
+      steps: this.steps,
+      criteria: this.criteria,
+      must_not: this.mustNot,
+      facts: this.facts,
+      guesses: this.guesses,
+    };
   }
 }

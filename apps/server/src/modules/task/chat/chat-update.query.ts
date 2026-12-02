@@ -128,15 +128,19 @@ export class ChatUpdateQuery extends BaseQuery {
     return view.empty ? null : view;
   }
 
-  /** 관리자의 상태판 (대화 목록 · 상세): 공간의 대화 limit개, chatId를 주면 그 대화 하나, appId를 주면 그 앱의 대화만 (스토어 2단계) */
+  /**
+   * 관리자의 상태판 (대화 목록 · 상세): 공간의 대화 limit개, chatId를 주면 그 대화 하나, appId를 주면 그 앱의 대화만 (스토어 2단계).
+   * q를 주면 제목이나 관리자가 보낸 메시지(회차의 지시, 서버가 연 회차는 빼고)에 그 글자가 든 대화만 (Moida 2 S6)
+   */
   ownerBoard(
     actor: Actor,
     chatId: string | null,
     limit = ChatUpdateQuery.BOARD,
     appId: string | null = null,
+    q: string | null = null,
   ) {
     actor.assertOwner();
-    return this.board(actor.requireSpace(), null, chatId, null, limit, appId);
+    return this.board(actor.requireSpace(), null, chatId, null, limit, appId, q);
   }
 
   private async lastNumber(spaceId: string): Promise<number> {
@@ -182,6 +186,7 @@ export class ChatUpdateQuery extends BaseQuery {
     project: string | null,
     limit = ChatUpdateQuery.BOARD,
     appId: string | null = null,
+    q: string | null = null,
   ): Promise<ChatBoardRow[]> {
     const sql = this.sql;
     const prefix = ChatRequest.TURN_PREFIX;
@@ -215,6 +220,19 @@ export class ChatUpdateQuery extends BaseQuery {
         ${chatId === null ? sql`` : sql`AND c.id = ${chatId}`}
         ${project === null ? sql`` : sql`AND c.project = ${project}`}
         ${appId === null ? sql`` : sql`AND c.app_id = ${appId}`}
-      ORDER BY c.updated_at DESC, c.id DESC LIMIT ${limit}`;
+        ${q === null ? sql`` : this.matching(q)}
+      ORDER BY c.pinned_at DESC NULLS LAST, c.updated_at DESC, c.id DESC LIMIT ${limit}`;
+  }
+
+  /** 찾기: 제목이나 관리자가 보낸 회차의 메시지에 q가 든다 (대소문자 무시, LIKE 무늬 없이 그대로) */
+  private matching(q: string) {
+    const sql = this.sql;
+    const needle = q.toLowerCase();
+    return sql`AND (strpos(lower(c.title), ${needle}) > 0 OR EXISTS (
+      SELECT 1 FROM task.tasks m
+      WHERE m.space_id = c.space_id AND m.request_id LIKE ${ChatRequest.TURN_PREFIX} || c.id || ':%'
+        AND m.request_id ~ ':[0-9]+$'
+        AND coalesce(m.payload->'chat'->>'fix', 'false') <> 'true'
+        AND strpos(lower(m.instruction), ${needle}) > 0))`;
   }
 }

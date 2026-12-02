@@ -24,7 +24,7 @@ export abstract class TableRepository<R extends TableRow, E extends TableEntity<
   protected abstract readonly noun: string;
   /**
    * 이 칸이 바뀌면(새 행 포함) 같은 트랜잭션에서 그 마감 작업을 깨운다: [작업 이름, 칸들] (리팩토링 2단계 worker 정책).
-   * 다음 마감을 바꾸는 저장이 일꾼에게 알리는 한 곳이라, 어느 길로 저장해도 빠지지 않는다
+   * 다음 마감을 바꾸는 저장이 에이전트에게 알리는 한 곳이라, 어느 길로 저장해도 빠지지 않는다
    */
   protected readonly dueWake: readonly [string, readonly (keyof R)[]] | null = null;
 

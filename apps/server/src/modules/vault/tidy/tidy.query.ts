@@ -6,7 +6,7 @@ import type { TidySettingRow } from '../vault.tables';
 import { TidySettingsView, TidySettingView } from './tidy.view';
 import type { TidySessionRow } from './tidy-settings';
 
-// 세션 정리 읽기: 설정(주인), 정리를 맡길 세션. 자동 정리는 일꾼이 SystemActor로 읽는다.
+// 세션 정리 읽기: 설정(주인), 정리를 맡길 세션. 자동 정리는 에이전트가 SystemActor로 읽는다.
 @Injectable()
 export class TidyQuery extends BaseQuery {
   /** 한 번에 맡기는 세션 수. 주인의 구독 토큰을 쓰므로 조금씩 */
@@ -35,7 +35,7 @@ export class TidyQuery extends BaseQuery {
     return new TidySettingView(row ?? { auto_tidy: false, version: 0 });
   }
 
-  /** 하루 한 번의 차례가 된 공간 (일꾼, 2차 7단계): 자동 정리가 켜졌고 하루 한 번이고 지난 차례에서 하루가 지났다 */
+  /** 하루 한 번의 차례가 된 공간 (에이전트, 2차 7단계): 자동 정리가 켜졌고 하루 한 번이고 지난 차례에서 하루가 지났다 */
   /** 하루 정리가 켜진 공간의 가장 이른 다음 차례 (지난 차례 + 23시간, 차례가 없었으면 지금). 없으면 null */
   async nextDaily(actor: Actor): Promise<Date | null> {
     actor.assertOwnerOrSystem();

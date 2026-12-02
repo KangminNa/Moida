@@ -13,12 +13,12 @@ import {
   type ToolAnswer,
 } from '../../platform';
 import { Approval } from '../approval/approval';
+import { Lessons } from '../task/lesson.policy';
 import { TaskKinds } from '../task/task-kinds';
 import { agents, schedules, tasks } from '../task.schema';
 import type { GetSettingsInput } from './setting-change.input';
 import {
   AgentSettingView,
-  ReviewSettingView,
   ScheduleSettingsView,
   ScheduleSettingView,
   TeamSettingsView,
@@ -47,7 +47,7 @@ export class SettingQuery extends BaseQuery {
   /** 설정을 읽고 제안해도 되는 에이전트인가. 그렇다면 그 모듈에 넘길 제안자 */
   async reader(actor: Actor, setting: string | null = null): Promise<SettingActor> {
     if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
-    // 정한 설정만 제안하는 일 (2026-11-24, task-kinds.json의 settings: 신고 검토는 moderation만): 그 일의 일꾼이면 그 설정만
+    // 정한 설정만 제안하는 일 (2026-11-24, task-kinds.json의 settings: 신고 검토는 moderation만): 그 일의 에이전트면 그 설정만
     const task = await this.row(tasks, { space_id: actor.spaceId, id: actor.taskId });
     const only = task ? TaskKinds.settingsOf(task.kind) : null;
     if (only !== null) {
@@ -57,6 +57,15 @@ export class SettingQuery extends BaseQuery {
     }
     const me = await this.row(agents, { space_id: actor.spaceId, id: actor.agentId });
     if (!me) throw new Forbidden(Actor.AGENT);
+    // 배우기 일 (Moda 2 S4c 나머지): 맡은 에이전트(회고 에이전트)는 배운 규칙 · 앱의 편집 방침만 제안한다
+    if (!me.lead && Lessons.isLesson(task?.request_id ?? null)) {
+      if (setting !== null && !Lessons.PROPOSES.includes(setting))
+        throw new Forbidden(
+          Approval.SETTING_CHANGE,
+          `이 일에서는 ${Lessons.PROPOSES.join(' · ')}만 제안해요`,
+        );
+      return new SettingActor(actor.spaceId, actor.agentId);
+    }
     if (!me.lead && !me.approval_actions.includes(Approval.SETTING_CHANGE))
       throw new Forbidden(
         Approval.SETTING_CHANGE,
@@ -75,17 +84,6 @@ export class SettingQuery extends BaseQuery {
         { order: ['id'] },
       ),
     );
-  }
-
-  /** get_settings { kind: review }와 제안의 지금 값: 대표의 전달 전 검토 횟수 (2026-11-29) */
-  async review(actor: Actor): Promise<ReviewSettingView> {
-    const spaceId = SettingActor.spaceOf(actor);
-    const row = await this.row(
-      agents,
-      { space_id: spaceId, lead: true, deleted_at: null },
-      { columns: ['review_rounds', 'version'] },
-    );
-    return new ReviewSettingView(row ?? null);
   }
 
   /** get_settings { kind: schedules } */

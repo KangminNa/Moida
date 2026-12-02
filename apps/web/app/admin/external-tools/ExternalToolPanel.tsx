@@ -84,7 +84,7 @@ export function ExternalToolPanel({
   function approveCatalog(tool: ExternalTool) {
     if (
       !window.confirm(
-        `${tool.title}의 바뀐 도구를 승인할까요? 승인하면 일꾼이 다시 이 커넥터를 써요`,
+        `${tool.title}의 바뀐 도구를 승인할까요? 승인하면 에이전트가 다시 이 커넥터를 써요`,
       )
     )
       return;

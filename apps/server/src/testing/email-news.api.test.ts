@@ -170,12 +170,9 @@ describe('가입자 소식 메일 (email)', () => {
     );
     assert.equal(console.status, 409, '콘솔의 보내기로는 나가지 않는다 (결과 카드의 승인으로)');
 
-    const asked = await tool(token, 'request_approval', {
+    const asked = await tool(token, 'email_news_send', {
       request_id: randomUUID(),
-      action: 'email.news.send',
-      target_kind: 'email_send',
-      target_id: draft.body.send_id,
-      target_version: 1,
+      send_id: draft.body.send_id,
       note: '이번 주 소식',
     });
     assert.equal(asked.ok, true, JSON.stringify(asked.body));
@@ -205,12 +202,9 @@ describe('가입자 소식 메일 (email)', () => {
       subject: '보내지 않을 소식',
       body: '본문',
     });
-    const asked = await tool(token, 'request_approval', {
+    const asked = await tool(token, 'email_news_send', {
       request_id: randomUUID(),
-      action: 'email.news.send',
-      target_kind: 'email_send',
-      target_id: draft.body.send_id,
-      target_version: 1,
+      send_id: draft.body.send_id,
       note: '반려할 것',
     });
     const approval = ok(await api.get(`/api/approvals/${asked.body.approval_id}`, owner));

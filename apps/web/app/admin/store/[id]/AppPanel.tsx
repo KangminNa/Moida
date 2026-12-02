@@ -17,10 +17,8 @@ import { AppCodeTab } from './AppCodeTab';
 import { AppCommunityTab } from './AppCommunityTab';
 import { AppDataTab } from './AppDataTab';
 import { AppFunctionsTab } from './AppFunctionsTab';
-import { AppMenus } from './AppMenus';
 import { AppModulesTab } from './AppModulesTab';
 import { AppOverview } from './AppOverview';
-import { AppPosts } from './AppPosts';
 import { AppQaTab } from './AppQaTab';
 import { AppSettings } from './AppSettings';
 import { CommunityMembers } from './CommunityMembers';
@@ -30,8 +28,6 @@ export type AppTab =
   | 'overview'
   | 'community'
   | 'members'
-  | 'menus'
-  | 'posts'
   | 'code'
   | 'qa'
   | 'data'
@@ -47,8 +43,6 @@ const TAB_NAMES: Record<CoreTab, string> = {
   overview: '개요',
   community: '커뮤니티',
   members: '회원',
-  menus: '메뉴',
-  posts: '글',
   code: '코드',
   qa: 'QA',
   data: '데이터',
@@ -59,13 +53,11 @@ const TAB_NAMES: Record<CoreTab, string> = {
 
 /**
  * 앱의 탭: 앱 종류로 나누지 않는다 (2026-11-28, 앱은 모두 정적 앱이고 공통인 것은 데이터뿐).
- * 회원 글 · 댓글을 받는 앱(커뮤니티, 스토어 3-2)만 블로그 글 · 메뉴 대신 커뮤니티 탭
+ * 회원 글 · 댓글을 받는 앱(커뮤니티, 스토어 3-2)은 커뮤니티 탭. 블로그 글은 앱 표의 줄이라 데이터 탭 (2026-12-02)
  */
 const TABS: readonly CoreTab[] = [
   'overview',
   'members',
-  'menus',
-  'posts',
   'code',
   'qa',
   'data',
@@ -202,8 +194,6 @@ export function AppPanel({ id, tab: asked }: { id: string; tab: AppTab }) {
       </nav>
       {tab === 'overview' && <AppOverview app={app} />}
       {tab === 'community' && <AppCommunityTab app={app} />}
-      {tab === 'menus' && <AppMenus app={app} />}
-      {tab === 'posts' && <AppPosts app={app} />}
       {tab === 'members' && (
         <>
           <CommunityTerms appId={app.id} />

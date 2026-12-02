@@ -23,25 +23,7 @@ export class VerdictRepository extends TableRepository<VerdictRow, Verdict> {
     return (await this.findOne({ space_id: spaceId, task_id: judgeTaskId })) !== null;
   }
 
-  /**
-   * 같은 대상에 같은 판정자가 앞서 준 점수(평균) 가운데 가장 최근 것. 이번 판정 작업은 뺀다.
-   * 검수가 "고쳐 왔는데 점수가 오르지 않았는가"를 본다 (ChatInspect.stalled). 없거나 점수가 없으면 null
-   */
-  async lastScore(
-    spaceId: string,
-    target: string,
-    judgeAgentId: string,
-    exceptTaskId: string,
-  ): Promise<number | null> {
-    const [row] = await this.sql<{ score: number | null }[]>`
-      SELECT v.score FROM task.verdicts v JOIN task.tasks j ON j.id = v.task_id
-      WHERE v.space_id = ${spaceId} AND v.target = ${target} AND v.task_id <> ${exceptTaskId}
-        AND j.agent_id = ${judgeAgentId}
-      ORDER BY v.created_at DESC, v.id DESC LIMIT 1`;
-    return row?.score ?? null;
-  }
-
-  /** 검토한 회차 작업과 그 바로 아래 하위 작업의 에이전트들 (대표가 맡긴 일꾼들). 회차가 없으면 null */
+  /** 검토한 회차 작업과 그 바로 아래 하위 작업의 에이전트들 (대표가 맡긴 에이전트들). 회차가 없으면 null */
   async turnOf(spaceId: string, chatId: string, turn: number): Promise<VerdictTurnRow | null> {
     const [row] = await this.sql<VerdictTurnRow[]>`
       SELECT t.id, t.agent_id, t.payload,

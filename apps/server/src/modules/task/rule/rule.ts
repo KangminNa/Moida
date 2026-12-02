@@ -4,7 +4,7 @@ import { LEARNED_RULE_SCOPE, type LearnedRuleNew, type LearnedRuleRow } from '..
 import { RuleView } from './rule.view';
 
 // 배운 규칙 하나 (task.learned_rules, 2026-11-28 ACE의 규칙 목록). 피드백에서 배운 것을 역할 설명 · 편집 방침에 섞지 않고
-// 번호(R<seq>)를 붙여 따로 둔다. 대상은 모든 일꾼(all) · 한 역할(role: 역할 키) · 한 앱(app: 앱 id).
+// 번호(R<seq>)를 붙여 따로 둔다. 대상은 모든 에이전트(all) · 한 역할(role: 역할 키) · 한 앱(app: 앱 id).
 // 글 · 대상 · 번호는 처음 그대로다 (원칙 2, DB 트리거도 막는다): 고치기 · 합치기는 새 규칙을 만들고 옛 규칙을 내려 새 규칙을 가리킨다.
 // 도움 · 해로움 횟수는 판정 · 수정 요청마다 저장소가 센다 (version을 올리지 않는다: 관리자의 내리기와 겹쳐도 낡지 않게)
 export class LearnedRule extends TableEntity<LearnedRuleRow, LearnedRuleNew> {

@@ -45,7 +45,7 @@ export class AppUsageView {
           key: 'postNotices',
           label: '새 글마다 소식 메일',
           on: this.c.post_notices,
-          help: '글이 공개될 때마다 보낼 소식을 만들어요. 앱 함수 · 일꾼이 매일 요약을 보내는 앱이면 꺼요. 하루 한도 · 보내지 않는 시간대는 일 › 메일 구독에서 정해요',
+          help: '글이 공개될 때마다 보낼 소식을 만들어요. 앱 함수 · 에이전트가 매일 요약을 보내는 앱이면 꺼요. 하루 한도 · 보내지 않는 시간대는 일 › 메일 구독에서 정해요',
           path: `apps/${this.app}/post-notices`,
         },
       ],

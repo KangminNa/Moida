@@ -1,5 +1,5 @@
 import { headers } from 'next/headers';
-import type { MemberMe } from '../_community/types';
+import type { AppFeed, MemberMe } from '../_community/types';
 import { serverGet } from '../_lib/server-api';
 import { ago } from '../_lib/time-ago';
 import { Slot } from '../_plugins/Slot';
@@ -38,7 +38,14 @@ export async function AppsHome({
   view: 'intro' | 'apps';
   mail?: HomeMail;
 }) {
-  const { space, recent } = site;
+  const { space } = site;
+  // 앱마다 RSS 표의 최근 글 (Moida 2 S5c: 글은 앱 표의 줄, 서버 api/community/feed). 새 소식은 모든 앱의 최근 글
+  const feeds = await Promise.all(
+    site.apps.map((a) => serverGet<AppFeed>(`/api/community/feed/${a.id}`, true)),
+  );
+  const recent = site.apps
+    .flatMap((a, i) => (feeds[i]?.items ?? []).map((item) => ({ app: a, item })))
+    .sort((x, y) => (y.item.publishedAt ?? '').localeCompare(x.item.publishedAt ?? ''));
   const host = hostOf(await headers());
   const shared = isAppsHost(host);
   const ordered = [...site.apps].sort((a, b) => Number(b.home) - Number(a.home));
@@ -52,22 +59,19 @@ export async function AppsHome({
     ownDomain: /^https?:\/\//.test(a.url),
     members: a.members,
     posts: recent
-      .filter((p) => p.app?.slug === a.slug)
+      .filter((p) => p.app.slug === a.slug)
       .slice(0, 3)
-      .map((p) => ({ title: p.title, when: p.publishedAt ? ago(p.publishedAt) : '' })),
+      .map((p) => ({
+        title: p.item.title,
+        when: p.item.publishedAt ? ago(p.item.publishedAt) : '',
+      })),
   }));
-  const news: DeckNews[] = recent.slice(0, 3).flatMap((p) =>
-    p.app
-      ? [
-          {
-            key: `${p.app.slug}/${p.slug}`,
-            app: p.app.name,
-            title: p.title,
-            when: p.publishedAt ? ago(p.publishedAt) : '',
-          },
-        ]
-      : [],
-  );
+  const news: DeckNews[] = recent.slice(0, 3).map((p) => ({
+    key: `${p.app.slug}/${p.item.id}`,
+    app: p.app.name,
+    title: p.item.title,
+    when: p.item.publishedAt ? ago(p.item.publishedAt) : '',
+  }));
   const joinable = joinableApps(site.apps, appsOrigin);
   const me = shared ? await serverGet<MemberMe>('/api/store/me', false, host) : null;
   const account = me?.account ?? null;

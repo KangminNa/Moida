@@ -16,7 +16,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { ServerRunnerPolicy } from '../../server/src/modules/account/device/server-runner.policy';
-import { Database, OutboxWorker } from '../../server/src/modules/platform';
+import { Database, OutboxWorker, PluginRegistry } from '../../server/src/modules/platform';
 import { ApiClient, type ApiResult, type TestUser } from '../../server/src/testing/api-client';
 import { FakeGithubApi } from '../src/testing/fake-github-api';
 import { GitServer } from '../src/testing/git-server';
@@ -182,7 +182,7 @@ const newAgent = async (more: Json = {}): Promise<Json> =>
       role: '블로그 글을 쓴다',
       tool: 'claude',
       scopes: ['read_public', 'write'],
-      approvalActions: ['blog.post.publish'],
+      approvalActions: ['sns.post.send'],
       ...more,
     }),
     201,
@@ -213,8 +213,8 @@ async function leadOf(): Promise<Json> {
 }
 
 /**
- * 맡기기는 대표만 한다 (2026-11-21). 대표의 지시문에는 지우지 않은 일꾼이 모두 실리고 테스트용 CLI는 그 모두(나누기는 첫 일꾼)에게
- * 맡기므로, keep 밖의 일꾼을 잠깐 휴지통에 넣는다. 돌려 놓는 함수를 준다 (뒤 테스트의 일꾼은 그대로 쓴다)
+ * 맡기기는 대표만 한다 (2026-11-21). 대표의 지시문에는 지우지 않은 에이전트가 모두 실리고 테스트용 CLI는 그 모두(나누기는 첫 에이전트)에게
+ * 맡기므로, keep 밖의 에이전트를 잠깐 휴지통에 넣는다. 돌려 놓는 함수를 준다 (뒤 테스트의 에이전트는 그대로 쓴다)
  */
 async function onlyWorkers(keep: readonly Json[]): Promise<() => Promise<void>> {
   const ids = keep.map((a) => String(a.id));
@@ -402,7 +402,7 @@ describe('러너가 일을 처리한다', () => {
     assert.deepEqual(task.result, { text: '초안을 저장했어요' });
     assert.deepEqual(kinds(task), ['read', 'write', 'error', 'result', 'result']);
     assert.equal(events(task)[0]?.body, 'Read notes.md');
-    assert.equal(events(task)[1]?.body, 'blog_save_draft');
+    assert.equal(events(task)[1]?.body, 'app_row_save');
     assert.equal(tokens(task), FAKE_TOKENS);
     assert.equal(JSON.stringify(task).includes('본문은 기록에 남기지 않는다'), false);
     // 실행 기록: 어떤 규칙으로 돌았는지 (스킬 판 · CLI 버전 · 러너가 처음 알린 모델)
@@ -741,7 +741,7 @@ describe('러너가 일을 처리한다', () => {
     });
   });
 
-  test('대표가 일꾼에게 맡기면 일꾼의 일이 돌고, 모두 끝나면 결과를 받아 대표가 끝낸다 (맡기기는 대표만, 2026-11-21)', async () => {
+  test('대표가 에이전트에게 맡기면 에이전트의 일이 돌고, 모두 끝나면 결과를 받아 대표가 끝낸다 (맡기기는 대표만, 2026-11-21)', async () => {
     const lead = await leadOf();
     const members = [await newAgent({ name: '조사 1' }), await newAgent({ name: '조사 2' })];
     const restore = await onlyWorkers(members);
@@ -750,7 +750,7 @@ describe('러너가 일을 처리한다', () => {
       const created = await newTask(lead, `[fake:delegate] ${spy.mark}`);
 
       await runner.logged(`${created.id}: 결재나 하위 작업을 기다려요`);
-      // 대표를 깨우는 일은 일꾼(outbox)이 한다. 이 테스트에는 일꾼 프로세스가 없어 직접 돌린다
+      // 대표를 깨우는 일은 에이전트(outbox)이 한다. 이 테스트에는 에이전트 프로세스가 없어 직접 돌린다
       const worker = api.service(OutboxWorker);
       const done = await until('대표가 깨어나 끝남', async () => {
         await worker.tick();
@@ -762,7 +762,7 @@ describe('러너가 일을 처리한다', () => {
         children.map((c) => [c.agentId, c.status]).sort(),
         members.map((m) => [m.id, 'done']).sort(),
       );
-      // 마지막 실행(깨어난 대표)의 지시문에 일꾼의 결과가 있다
+      // 마지막 실행(깨어난 대표)의 지시문에 에이전트의 결과가 있다
       const { prompt } = await spy.seen();
       assert.ok(String(prompt).includes('# 맡긴 하위 작업의 결과'));
       assert.ok(String(prompt).includes('## [완료] 조사 1에게 맡긴 조사 (조사 1)'));
@@ -826,7 +826,7 @@ describe('러너가 일을 처리한다', () => {
     assert.equal(made?.n, 0, '받은 사진은 결과물로 다시 올라가지 않는다 (outputs/와 따로)');
   });
 
-  /** 일꾼(outbox)의 일을 다 한다: 결과 카드 · 다시 맡기기 · 설정 적용 (e2e는 일꾼을 따로 돌리지 않는다) */
+  /** 에이전트(outbox)의 일을 다 한다: 결과 카드 · 다시 맡기기 · 설정 적용 (e2e는 에이전트를 따로 돌리지 않는다) */
   const settle = async (): Promise<void> => {
     while ((await api.service(OutboxWorker).tick()) > 0);
   };
@@ -846,10 +846,9 @@ describe('러너가 일을 처리한다', () => {
     });
     const [first, again] = room.turns as Json[];
     assert.deepEqual([first?.deliver, first?.deliverNote], ['file', '테스트용 CLI가 정함']);
-    assert.deepEqual(
-      [again?.fix, again?.note, again?.deliver],
-      [true, '받을 것(파일)이 없어 다시 맡김', 'file'],
-    );
+    // 받을 것이 빠진 것은 검토 루프의 1단계(기계 검사)에서 떨어진 것이다 (Moda 2 S4a)
+    assert.deepEqual([again?.fix, again?.deliver], [true, 'file']);
+    assert.match(String(again?.note), /^검토 루프 1: 기계 검사 고칠 것 1개/);
     // 뒤 테스트에 일이 남지 않게 멈춘다
     const now = ok(await api.get(`/api/chats/${chat.id}`, owner)) as { chat: Json };
     const stopped = await api.request('POST', `/api/chats/${chat.id}/stop`, owner, {
@@ -1581,8 +1580,14 @@ describe('코드 작업 (작업 공간)', () => {
     let repo: Json;
     let merger: Json;
     const worker = () => api.service(OutboxWorker);
+    /** 승인 = 머지 (Moida 2 S2): code-github의 반복 작업 merge를 30초 대신 지금 돌린다 */
+    const merges = async () => {
+      const registry = api.service(PluginRegistry as unknown as new () => PluginRegistry);
+      const job = registry.jobs().find((j) => j.plugin === 'code-github');
+      if (job) await worker().runJob(job);
+    };
 
-    /** 코드 메뉴로 일을 맡기고 생긴 작업을 찾는다 (일꾼이 없어 직접 돌린다) */
+    /** 코드 메뉴로 일을 맡기고 생긴 작업을 찾는다 (에이전트가 없어 직접 돌린다) */
     async function ask(marks: string): Promise<string> {
       const uniq = randomUUID().slice(0, 8);
       ok(
@@ -1610,7 +1615,7 @@ describe('코드 작업 (작업 공간)', () => {
     }
 
     before(async () => {
-      github = await FakeGithubApi.start(TOKEN);
+      github = await FakeGithubApi.start(TOKEN, 'github', (branch) => git.head('me/app', branch));
       const url = git.create('me/app', {
         'src/a.ts': 'export const a = 1;\n',
         'README.md': '# app\n',
@@ -1667,6 +1672,7 @@ describe('코드 작업 (작업 공간)', () => {
       );
       await until('승인 뒤 끝남', async () => {
         await worker().tick();
+        await merges();
         return (await getTask(taskId)).status === 'done' ? true : null;
       });
       const { pulls } = ok(await api.get('/api/p/code-github/pulls', owner)) as { pulls: Json[] };
@@ -1719,8 +1725,8 @@ describe('코드 작업 (작업 공간)', () => {
         }),
       );
       const lead = await leadOf();
-      const member = await newAgent({ name: '코드 일꾼', approvalActions: ['code.pr.merge'] });
-      // 테스트용 CLI는 대표의 지시문에 실린 첫 일꾼에게 나눠 맡긴다: 이 일꾼만 남긴다
+      const member = await newAgent({ name: '코드 에이전트', approvalActions: ['code.pr.merge'] });
+      // 테스트용 CLI는 대표의 지시문에 실린 첫 에이전트에게 나눠 맡긴다: 이 에이전트만 남긴다
       const restore = await onlyWorkers([member]);
       const work2 = mkdtempSync(join(tmpdir(), 'moida-work-'));
       const pairing = join(spyDir, 'code-pairing-4');
@@ -1778,6 +1784,7 @@ describe('코드 작업 (작업 공간)', () => {
         }
         const done = await until('모두 머지한 뒤 대표가 끝남', async () => {
           await worker().tick();
+          await merges();
           const task = await getTask(leadTask.id);
           return task.status === 'done' ? task : null;
         });
@@ -2225,7 +2232,7 @@ describe('브라우저 작업', { skip: TestChromium.skip }, () => {
     );
     await drain();
   };
-  /** 결재 뒤의 일(클릭 고리 · 결과)은 일꾼을 돌리며 기다린다 */
+  /** 결재 뒤의 일(클릭 고리 · 결과)은 에이전트를 돌리며 기다린다 */
   const settled = (taskId: unknown, status: string): Promise<Json> =>
     until(
       `작업이 ${status}`,

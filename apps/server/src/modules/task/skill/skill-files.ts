@@ -8,12 +8,15 @@ import { AgentRoles } from '../agent/agent-roles';
 export class SkillFiles {
   static readonly ENTRY = 'SKILL.md';
   /**
-   * 파일 수 (2026-11-29 10 → 30: 저장소의 moida-make가 14개라 콘솔 판 · 일꾼 제안 받아들이기가 막혔다).
+   * 파일 수 (2026-11-29 10 → 30: 저장소의 moida-make가 14개라 콘솔 판 · 에이전트 제안 받아들이기가 막혔다).
    * 저장소 스킬이 이 값 · 아래 크기를 넘지 않는지 scripts/check-skills.mjs가 본다 (같은 값)
    */
   static readonly FILES_MAX = 30;
-  /** 파일 하나 (2026-11-27 64KB → 96KB: 지시문 틀 prompts.md가 64KB를 넘었다. 합친 한도는 그대로) */
-  static readonly FILE_MAX = 96 * 1024;
+  /**
+   * 파일 하나 (2026-11-27 64KB → 96KB, 2026-12-02 → 128KB: 지시문 틀 prompts.md가 다시 넘었다. 합친 한도는 그대로).
+   * 지시문 틀은 Moida 2 S4c에서 규칙을 업무 절차 스킬로 옮기며 줄인다 (docs/운영.md 5장)
+   */
+  static readonly FILE_MAX = 128 * 1024;
   static readonly TOTAL_MAX = 160 * 1024;
   /** 러너가 깔 수 있는 경로 (스킬 폴더 밖이나 실행 파일은 없다) */
   private static readonly PATH = /^(SKILL\.md|references\/[a-z0-9][a-z0-9._-]{0,60}\.md)$/;

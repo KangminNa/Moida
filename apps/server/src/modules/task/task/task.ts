@@ -398,7 +398,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   }
 
   /**
-   * 일꾼이 맡긴 쪽에 묻는다 (ask_lead, SubtaskWait.assertAskable): 맡긴 일 · 살아 있는 임대 · 이 에이전트의 일만.
+   * 에이전트가 맡긴 쪽에 묻는다 (ask_lead, SubtaskWait.assertAskable): 맡긴 일 · 살아 있는 임대 · 이 에이전트의 일만.
    * 질문은 실행 기록 한 줄로도 남는다
    */
   noteAsk(agentId: string, line: string, now: Date): void {
@@ -621,7 +621,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   }
 
   /**
-   * 이 일의 AI 도구: 에이전트 일은 맡길 때 고른 엔진(2026-11-28 TaskEngine), 없으면 일꾼의 도구(agentTool).
+   * 이 일의 AI 도구: 에이전트 일은 맡길 때 고른 엔진(2026-11-28 TaskEngine), 없으면 에이전트의 도구(agentTool).
    * 에이전트 없는 일(agentTool null: 연결 확인 · 웹 로그인 · 세션 노트)은 payload.tool
    */
   toolFor(agentTool: string | null): string | null {

@@ -17,8 +17,8 @@ import { DoneView, NewsDetailView, NewsDraftView } from './views';
 // 가입자 소식 메일 (2026-11-27, 사용자 "가입자 전원인데 애초에 회원가입할 때 받아" · "보낼 때마다 승인").
 //   받는 사람: 가입 때(또는 내 정보에서) 소식 메일을 받기로 한 스토어 계정. 코어가 동의를 알리면(community.account.news)
 //     주소를 묻고(lookup news-address, 서버 자신만) 줄을 맞춘다 (SyncAccountNews). 메일 주소는 이벤트에 실리지 않는다
-//   보내기: 대표가 mail_news_draft로 제목 · 본문을 남기면(draft) 답의 send_id로 request_approval(email.news.send, 대상 email_send)을
-//     올린다. 관리자가 승인하면(SendApprovedNews) 지금 받는 사람마다 한 줄씩 대기열에 올라 일꾼(deliver)이 보낸다 (원칙 7)
+//   보내기: 대표가 mail_news_draft로 제목 · 본문을 남기면(draft) 답의 send_id로 능력 도구 email_news_send(결재 email.news.send, 대상 email_send)을
+//     올린다. 관리자가 승인하면(SendApprovedNews) 지금 받는 사람마다 한 줄씩 대기열에 올라 에이전트(deliver)이 보낸다 (원칙 7)
 //   해지 링크로 끊으면 plugin.email.unsubscribed { accountId }를 남겨 코어가 동의를 지운다 (subscriptions.ts)
 
 /** 소식 메일 보내기의 결재 동작 (대상 종류 email_send, 소식은 쓴 뒤 바뀌지 않아 대상 판은 늘 1) */

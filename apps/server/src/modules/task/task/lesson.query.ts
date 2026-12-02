@@ -5,12 +5,19 @@ import type { LearnedRuleRow, TaskRow } from '../task.tables';
 import { type LessonNoteRow, Lessons } from './lesson.policy';
 
 // 피드백에서 배우기의 읽기 (2026-11-20, Lessons): 대표, 지난 배우기 일, 그 뒤의 관리자 수정 요청 메모.
-// 일꾼(SystemActor)이 부른다. 공간 밖은 읽지 않는다
+// 에이전트(SystemActor)이 부른다. 공간 밖은 읽지 않는다
 @Injectable()
 export class LessonQuery extends BaseQuery {
   /** 공간의 대표. 대화를 연 적이 없으면 null (배우기도 없다) */
-  async leadOf(actor: Actor, spaceId: string): Promise<string | null> {
+  async learnerOf(actor: Actor, spaceId: string): Promise<string | null> {
     LessonQuery.assertSpace(actor, spaceId);
+    // 회고 에이전트 (Moda 2 S4c 나머지, docs/운영.md 3장): 멈췄거나 없으면 대표가 맡는다
+    const retro = await this.row(
+      agents,
+      { space_id: spaceId, preset: Lessons.ROLE, status: 'active', deleted_at: null },
+      { columns: ['id'] },
+    );
+    if (retro) return retro.id;
     const lead = await this.row(
       agents,
       { space_id: spaceId, lead: true, deleted_at: null },

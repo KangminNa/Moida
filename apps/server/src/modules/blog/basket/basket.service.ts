@@ -9,14 +9,12 @@ import {
   RuleViolation,
   SensitivePolicy,
 } from '../../platform';
-import { ReadPostInput } from '../post/post.input';
-import { PostQuery } from '../post/post.query';
 import { BasketItem } from './basket';
 import type { AddBasketItemInput, KeepPageInput } from './basket.input';
 import { BasketRepository } from './basket.repository';
 import type { KeptPageView } from './basket.view';
 
-// 소재 담기·지우기. 주인만. 세션·글은 볼 수 있는 것만 담는다. 브라우저 확장(upload 기기)은 페이지 보관만 (keep_page).
+// 소재 담기·지우기. 주인만. 세션은 볼 수 있는 것만 담는다 (글은 2026-12-02 Moida 2 S5c에 앱 표의 줄이 되어 담지 않는다). 브라우저 확장(upload 기기)은 페이지 보관만 (keep_page).
 // 세션은 vault를 가져오지 않고 platform Lookups의 'session'으로 확인하고(리팩토링 R3b), 트랜잭션을 열기 전에 읽는다 (vault와 한 트랜잭션에 묶지 않는다).
 @Injectable()
 export class BasketService extends BaseService {
@@ -28,7 +26,6 @@ export class BasketService extends BaseService {
   constructor(
     db: Database,
     private readonly lookups: Lookups,
-    private readonly posts: PostQuery,
     private readonly sensitive: SensitivePolicy,
   ) {
     super(db);
@@ -105,7 +102,7 @@ export class BasketService extends BaseService {
     });
   }
 
-  /** 가리키는 세션·글의 제목. 없거나 볼 수 없으면 NotFound. 링크·메모는 가리키는 것이 없다 */
+  /** 가리키는 세션의 제목. 없거나 볼 수 없으면 NotFound. 링크·메모는 가리키는 것이 없다 */
   private async titleOf(actor: Actor, req: AddBasketItemInput): Promise<string | null> {
     const { kind, ref_id: refId } = req.fields;
     if (kind === BasketItem.SESSION) {
@@ -114,8 +111,6 @@ export class BasketService extends BaseService {
       if (title === undefined) throw new NotFound('세션을 찾을 수 없어요');
       return title;
     }
-    if (kind === BasketItem.POST)
-      return (await this.posts.editable(actor, ReadPostInput.from(refId ?? ''))).title;
     return null;
   }
 }

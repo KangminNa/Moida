@@ -9,11 +9,15 @@ export class CodeSpecProblem extends Error {}
 // 없으면 3단계처럼 브랜치까지만 (토큰 없는 시험용 저장소).
 // 4단계부터는 기능 패키지 code-github가 주인이 등록한 저장소로 만든다. 서버가 보낸 값이라도 경로 · 명령 · 주소로 쓰기 전에 모양을 본다.
 // paths는 저장소 안의 상대 경로 접두어다 (폴더 아래 전부, 또는 파일 하나). "."은 저장소 전체.
-// .github/workflows는 paths와 상관없이 늘 막는다: 브랜치에 push하면 그 워크플로가 저장소 비밀값과 함께 돌 수 있다.
+// CI 설정(.github · .forgejo · .gitea의 workflows)은 paths와 상관없이 늘 막는다: 브랜치에 push하면 그 워크플로가 저장소 비밀값과 함께 돌 수 있다.
 export class CodeSpec {
   /** 저장소 전체 */
   static readonly WHOLE = '.';
-  static readonly ALWAYS_BLOCKED: readonly string[] = ['.github/workflows'];
+  static readonly ALWAYS_BLOCKED: readonly string[] = [
+    '.github/workflows',
+    '.forgejo/workflows',
+    '.gitea/workflows',
+  ];
   private static readonly URL_MAX = 500;
   private static readonly BASE_MAX = 100;
   private static readonly PATHS_MAX = 20;

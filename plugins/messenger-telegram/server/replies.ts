@@ -2,7 +2,7 @@ import { DomainEvent, type Work } from '../../../apps/server/src/plugin-api';
 import { TelegramGateway } from './telegram.gateway';
 
 // 텔레그램으로 돌려보낼 글. 쓰기 동작 안에서는 보내지 않고 이벤트(plugin.telegram.send)로 남긴다:
-// 트랜잭션이 커밋된 뒤 일꾼의 SendHandler가 보낸다 (트랜잭션 안에서 바깥을 기다리지 않는다).
+// 트랜잭션이 커밋된 뒤 에이전트의 SendHandler가 보낸다 (트랜잭션 안에서 바깥을 기다리지 않는다).
 export class Replies {
   static readonly SEND = 'plugin.telegram.send';
 

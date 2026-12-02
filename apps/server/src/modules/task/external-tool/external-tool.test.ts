@@ -119,7 +119,7 @@ describe('ExternalTool', () => {
 });
 
 describe('에이전트의 외부 도구 칸', () => {
-  test('어느 권한과도 함께 둔다 (2026-11-21, 같은 일꾼). 겹친 이름은 하나로', () => {
+  test('어느 권한과도 함께 둔다 (2026-11-21, 같은 에이전트). 겹친 이름은 하나로', () => {
     for (const scope of ['read_all', 'write', 'code', 'make'])
       assert.doesNotThrow(() => agentWith([scope]).edit({ external_tools: ['notion'] }));
     const agent = agentWith(['read_public', 'browse'], ['notion']);

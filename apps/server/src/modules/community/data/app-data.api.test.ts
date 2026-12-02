@@ -485,7 +485,7 @@ describe('공개하는 표 (publish, 2026-12-01)', () => {
       '고치면 다시 임시',
     );
 
-    // 일꾼: app_rows로 임시 줄을 고르고, 결과 카드에서 승인한 공개(app.row.publish)로 보인다
+    // 에이전트: app_rows로 임시 줄을 고르고, 결과 카드에서 승인한 공개(app.row.publish)로 보인다
     const writer = await api.writeDevice(owner, `pub-writer-${mark}`);
     const res = await api.mcp(writer, 'tools/call', {
       name: 'app_rows',
@@ -519,5 +519,185 @@ describe('공개하는 표 (publish, 2026-12-01)', () => {
       rowsOf(await news.at('/api/community/data/stories')).map((r) => r.title),
       ['고친 소식'],
     );
+  });
+});
+
+// 블로그 → 앱 (Moida 2 S5a): 글의 판은 history, RSS는 feed, 에이전트의 임시 글은 app_row_save
+describe('기록 · RSS · 에이전트의 임시 줄 (Moida 2 S5a)', () => {
+  const POSTS = {
+    columns: { title: 'text', summary: 'text', body: 'text', level: 'int' },
+    read: 'anyone',
+    write: 'admin',
+    publish: true,
+    history: true,
+    feed: { title: 'title', summary: 'summary', path: 'post.html?id={id}' },
+  };
+
+  test('선언: feed는 공개하는 표의 text 칸으로 앱마다 하나, 표 이름에 __ · 공개하는 표의 published_at은 쓰지 못한다', async () => {
+    const blog = await CommunitySite.openPage(api, owner, `feedbad-${mark}`, {
+      tables: { posts: POSTS },
+    });
+    const bad = [
+      { posts: { ...POSTS, publish: false } },
+      { posts: { ...POSTS, feed: { ...POSTS.feed, title: 'level' } } },
+      { posts: { ...POSTS, feed: { ...POSTS.feed, path: '/post/{id}' } } },
+      { posts: { ...POSTS, feed: { ...POSTS.feed, path: 'post.html' } } },
+      { posts: { ...POSTS, columns: { ...POSTS.columns, published_at: 'time' } } },
+      { posts__x: { columns: { title: 'text' }, read: 'anyone', write: 'admin' } },
+      { posts: POSTS, notes: { ...POSTS } },
+      { posts: { ...POSTS, history: 'yes' } },
+    ];
+    for (const tables of bad) await blog.deploy(owner, { tables }, 422);
+  });
+
+  test('에이전트가 임시 줄을 쓰고 고친다. 공개하면 RSS에 나오고 공개한 줄은 고치지 못한다. 고치기마다 기록이 남는다', async () => {
+    const blog = await CommunitySite.openPage(api, owner, `feed-${mark}`, {
+      tables: {
+        posts: POSTS,
+        plain: { columns: { name: 'text' }, read: 'anyone', write: 'admin' },
+      },
+    });
+    const pubAdmin = (path: string) => `/api/community/admin/${blog.appId}${path}`;
+    const writer = await api.writeDevice(owner, `feed-writer-${mark}`);
+    const save = async (args: Json) => {
+      const res = await api.mcp(writer, 'tools/call', { name: 'app_row_save', arguments: args });
+      assert.ok(res.json().result, res.text);
+      const result = res.json().result as {
+        isError?: boolean;
+        structuredContent?: Json;
+        content: { text: string }[];
+      };
+      return result.isError
+        ? { ok: false, body: JSON.parse(result.content[0]?.text ?? '{}') as Json }
+        : { ok: true, body: result.structuredContent ?? {} };
+    };
+    const requestId = randomUUID();
+    const first = await save({
+      request_id: requestId,
+      app_id: blog.appId,
+      table: 'posts',
+      values: { title: '첫 글', summary: '요약', body: '본문 키: sk-ant-abcdefghijklmnopqrstuv' },
+    });
+    assert.equal(first.ok, true, JSON.stringify(first.body));
+    assert.deepEqual([first.body.status, first.body.created], ['draft', true]);
+    const rowId = String(first.body.row_id);
+    const again = await save({
+      request_id: requestId,
+      app_id: blog.appId,
+      table: 'posts',
+      values: { title: 'x' },
+    });
+    assert.equal(again.body.row_id, rowId, '같은 request_id는 처음 줄');
+    assert.equal(
+      (
+        await save({
+          request_id: randomUUID(),
+          app_id: blog.appId,
+          table: 'plain',
+          values: { name: 'a' },
+        })
+      ).ok,
+      false,
+      '공개하는 표가 아니면 app_data 제안으로',
+    );
+    assert.equal(
+      (
+        await save({
+          request_id: randomUUID(),
+          app_id: blog.appId,
+          table: 'posts',
+          values: { nope: 1 },
+        })
+      ).ok,
+      false,
+      '모르는 칸',
+    );
+    const [row] = rowsOf(await api.get(pubAdmin('/data/posts'), owner));
+    assert.doesNotMatch(String(row?.body), /sk-ant-/, '글자 칸의 비밀값은 지운다');
+    assert.equal(
+      rowsOf(await blog.at('/api/community/data/posts')).length,
+      0,
+      '임시 줄은 보이지 않는다',
+    );
+
+    const edited = await save({
+      request_id: randomUUID(),
+      app_id: blog.appId,
+      table: 'posts',
+      row_id: rowId,
+      values: { title: '고친 첫 글' },
+    });
+    assert.deepEqual([edited.ok, edited.body.created], [true, false]);
+
+    const status = (value: string) =>
+      api.request('PATCH', pubAdmin(`/data/posts/${rowId}/status`), owner, { status: value });
+    assert.equal((await status('published')).status, 204);
+    const feed = ok(await api.get(`/api/community/feed/${blog.appId}`));
+    const [item] = feed.items as Json[];
+    assert.deepEqual(
+      [feed.table, item?.title, item?.summary, item?.path],
+      ['posts', '고친 첫 글', '요약', `post.html?id=${rowId}`],
+    );
+    assert.ok(item?.publishedAt, '처음 공개한 때');
+    const published = rowsOf(await blog.at('/api/community/data/posts'))[0] as Json;
+    assert.equal(published.published_at, item?.publishedAt);
+    const locked = await save({
+      request_id: randomUUID(),
+      app_id: blog.appId,
+      table: 'posts',
+      row_id: rowId,
+      values: { title: '몰래' },
+    });
+    assert.equal(locked.ok, false, '공개한 줄은 에이전트가 고치지 못한다');
+
+    // 내렸다 다시 공개해도 처음 공개한 때는 그대로
+    assert.equal((await status('draft')).status, 204);
+    assert.equal(
+      ((await api.get(`/api/community/feed/${blog.appId}`)).json().items as Json[]).length,
+      0,
+    );
+    assert.equal((await status('published')).status, 204);
+    const back = ok(await api.get(`/api/community/feed/${blog.appId}`)).items as Json[];
+    assert.equal(back[0]?.publishedAt, item?.publishedAt);
+
+    const { history } = ok(await api.get(pubAdmin(`/data/posts/${rowId}/history`), owner)) as {
+      history: Json[];
+    };
+    assert.equal(history.length, 4, '고치기 하나 + 공개 · 내림 · 공개');
+    assert.equal(
+      (history.at(-1)?.data as Json | undefined)?.title,
+      '첫 글',
+      '가장 오래된 기록은 처음 모습',
+    );
+    assert.equal(
+      (await api.get(pubAdmin(`/data/posts/${rowId}/history`))).status,
+      403,
+      '기록은 관리자만',
+    );
+    // 기록 표는 고치거나 지울 수 없다 (서버 역할도)
+    const db = api.service(Database);
+    const schema = `app_${blog.appId.replaceAll('-', '')}`;
+    await assert.rejects(db.sql.unsafe(`DELETE FROM "${schema}"."posts__history"`));
+    // 줄을 지워도 기록은 남는다
+    assert.equal(
+      (await api.request('DELETE', pubAdmin(`/data/posts/${rowId}`), owner)).status,
+      204,
+    );
+    const kept = ok(await api.get(pubAdmin(`/data/posts/${rowId}/history`), owner))
+      .history as Json[];
+    assert.equal(kept[0]?.change, 'delete');
+  });
+
+  test('RSS는 보이는 앱만: 비공개 앱은 방문자에게 없는 앱이고, feed가 없는 앱은 빈 목록', async () => {
+    const hidden = await api.request('POST', '/api/apps', owner, {
+      requestId: randomUUID(),
+      kind: 'page',
+      name: '숨은 앱',
+      slug: `hidden-${mark}`,
+    });
+    const id = String(ok(hidden, 201).id);
+    assert.equal((await api.get(`/api/community/feed/${id}`)).status, 404);
+    assert.deepEqual(ok(await api.get(`/api/community/feed/${id}`, owner)).items, []);
+    assert.equal((await api.get('/api/community/feed/not-an-id')).status, 400);
   });
 });

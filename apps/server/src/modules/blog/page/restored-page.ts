@@ -7,12 +7,12 @@ import {
   RuleViolation,
 } from '../../platform';
 import { PAGE_VISIBILITY, type PageRevisionNew, type PageRow } from '../blog.tables';
-import { SlugPolicy } from '../post/slug.policy';
 import { Page } from './page';
 import { type PageFileEntry, PageFiles } from './page-files';
+import { SlugPolicy } from './slug.policy';
 
 /**
- * AI가 만든 페이지 하나 (2026-11-28, docs/보관형식.md): blog/pages/<이름>.yml(제목 · 공개 여부 · 방향 · 앱 · 메뉴)과
+ * AI가 만든 페이지 하나 (2026-11-28, docs/보관형식.md): blog/pages/<이름>.yml(제목 · 공개 여부 · 방향 · 앱)과
  * blog/pages/<이름>/<파일>(백업 때 보이던 판). 복원하면 판 1이 되어 바로 보인다. 지난 판 · 확인 대기 판은 싣지 않는다.
  * 파일은 AI가 만든 것이라 믿지 않는다: 만들기 작업이 판을 붙일 때와 같은 목록 규칙(PageFiles)을 지나야 들어온다
  */
@@ -52,8 +52,7 @@ export class RestoredPage extends BaseEntity {
     if (direction.length > Page.DIRECTION_MAX)
       throw record.problem(`방향은 ${Page.DIRECTION_MAX}자까지예요`);
     const appId = record.optionalId('moida_app');
-    const menuId = record.optionalId('moida_menu');
-    if (menuId !== null && appId === null) throw record.problem('메뉴에 올린 페이지는 앱에 들어요');
+    // 옛 백업의 메뉴(moida_menu)는 읽고 넘긴다 (메뉴는 2026-12-02 Moida 2 S5c에 없앴다)
     const at = record.createdAt;
     const opened = Page.open('', name, record.text('title'), at).unsaved as PageRow;
     const [files, blobs] = RestoredPage.filesOf(name, group);
@@ -67,7 +66,6 @@ export class RestoredPage extends BaseEntity {
         revisions: 1,
         pending_seq: null,
         app_id: appId,
-        menu_id: menuId,
       },
       files,
       blobs,
@@ -103,10 +101,6 @@ export class RestoredPage extends BaseEntity {
 
   get appId(): string | null {
     return this.fields.app_id;
-  }
-
-  get menuId(): string | null {
-    return this.fields.menu_id;
   }
 
   rowIn(spaceId: string): PageRow {

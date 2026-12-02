@@ -27,7 +27,7 @@ export class App extends TableEntity<AppRow, AppNew> {
   static readonly PUBLIC: AppVisibility = 'public';
   /** 종류를 고르지 않은 새 앱이 받는 칸 값 (2026-11-28: 종류로 나누지 않는다, 기능은 선언서로. 칸은 원칙 2로 남긴다) */
   static readonly PLAIN: AppKind = 'blog';
-  /** 관리자가 대화에서 요청한 배포 (2026-11-24, task가 바로 승인한 결재로 온다: AppPublishHandler) */
+  /** 관리자가 대화에서 요청한 배포 (2026-11-24, task가 바로 승인한 결재로 온다: 능력 AppPublishCapability) */
   static readonly PUBLISH_ACTION = 'blog.app.publish';
   static readonly NAME_MAX = 40;
   static readonly SLUG_MIN = 2;

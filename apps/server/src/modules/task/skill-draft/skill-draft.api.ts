@@ -4,7 +4,7 @@ import { SkillDraftQuery } from './skill-draft.query';
 import { SkillDraftService } from './skill-draft.service';
 import type { SkillDraftDecidedView, SkillDraftListView } from './skill-draft.view';
 
-// 스킬 메뉴의 "일꾼이 제안한 스킬" (2026-11-28 역할마다 스킬을 키운다). 관리자만 (Service · Query 첫 줄에서 확인).
+// 스킬 메뉴의 "에이전트가 제안한 스킬" (2026-11-28 역할마다 스킬을 키운다). 관리자만 (Service · Query 첫 줄에서 확인).
 // 받아들이기는 그 일이 끝난 뒤, 제안한 뒤 그 스킬이 바뀌지 않았을 때만 (아니면 422 · 409)
 @Controller('api/skill-drafts')
 export class SkillDraftController {

@@ -58,14 +58,14 @@ const sample = (name: string) => ({
     footer: { label: '바닥글', type: 'textarea' },
     site: { label: '바깥 주소', type: 'url' },
   },
-  web: { 'post.after': 'web/Box.tsx' },
+  web: { 'store.after': 'web/Box.tsx' },
 });
 
 describe('PluginManifest', () => {
   test('올바른 목록 파일을 읽는다', () => {
     const root = mkdtempSync(join(tmpdir(), 'moida-plugins-'));
     const m = PluginManifest.read(makePlugin(root, 'test-ok', sample('test-ok'), ['web/Box.tsx']));
-    assert.deepEqual([...m.webSlots.keys()], ['post.after']);
+    assert.deepEqual([...m.webSlots.keys()], ['store.after']);
     assert.equal(m.setting('token')?.isSecret, true);
     assert.equal(m.setting('mode')?.problemWith('c'), '모드: a, b 중 하나로 넣어 주세요');
     // 여러 줄은 textarea만 (2026-11-29). text는 한 줄
@@ -372,7 +372,7 @@ describe('PluginRegistry: 불러오기 실패', () => {
         description: '깨진 서버 코드',
         server: 'server/plugin.ts',
         uses: ['action:hello'],
-        web: { 'post.after': 'web/Box.tsx' },
+        web: { 'store.after': 'web/Box.tsx' },
       },
       ['web/Box.tsx'],
     );

@@ -21,7 +21,7 @@ export type TidySessionRow = Pick<
 >;
 
 // 공간 하나의 세션 정리 설정. 행이 없으면 꺼짐이다 (주인의 구독 토큰을 쓴다).
-// 언제(cadence, 2차 7단계): 저장할 때마다(save) 또는 하루 한 번 몰아서(daily, 일꾼 TidyDailyJob이 부른다).
+// 언제(cadence, 2차 7단계): 저장할 때마다(save) 또는 하루 한 번 몰아서(daily, 에이전트 TidyDailyJob이 부른다).
 // 정리 일을 요청하는 쪽도 이 객체다: vault는 task를 모르므로 일 요청 이벤트(outbox)로 맡긴다.
 // 같은 판의 요청은 requestId가 같아 몇 번을 보내도 작업은 하나다. 요청한 판은 TidyService가 세션에 적는다.
 export class TidySettings extends TableEntity<LoadedTidySettings, NewNode<TidySettingNew>> {
@@ -36,7 +36,7 @@ export class TidySettings extends TableEntity<LoadedTidySettings, NewNode<TidySe
   private static readonly UNTITLED = '제목 없음';
   static readonly SAVE: TidySettingCadence = 'save';
   static readonly DAILY: TidySettingCadence = 'daily';
-  /** 하루 한 번의 간격. 일꾼이 한 시간마다 보므로 조금 일찍 와도 그날 것으로 친다 */
+  /** 하루 한 번의 간격. 에이전트가 한 시간마다 보므로 조금 일찍 와도 그날 것으로 친다 */
   private static readonly DAY_MS = 23 * 60 * 60 * 1000;
 
   /** 아직 행이 없는 공간: 꺼짐, version 0. 켜고 끄기 전에는 저장할 것이 없다 */

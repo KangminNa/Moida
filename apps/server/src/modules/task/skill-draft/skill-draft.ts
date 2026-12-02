@@ -19,14 +19,16 @@ export interface SkillDraftFields {
   note: string;
 }
 
-// 일꾼이 제안한 스킬 바꾸기 하나 (task.skill_drafts, 2026-11-28 역할마다 스킬을 키운다).
+// 에이전트가 제안한 스킬 바꾸기 하나 (task.skill_drafts, 2026-11-28 역할마다 스킬을 키운다).
 //   write: 새 스킬이나 있는 스킬의 새 SKILL.md (앞부분은 서버가 만든다: name · description · moida-where · moida-roles)
 //   retire: 안 쓰는 스킬 내리기 (일 종류의 기본 스킬 · 지시문 틀은 내리지 않는다)
-// 글은 처음 그대로다 (DB 트리거). 관리자가 스킬 메뉴에서 받아들이거나(adopt) 버린다(dismiss). 받아들이기 전에는 일꾼에게 실리지 않는다.
+// 글은 처음 그대로다 (DB 트리거). 관리자가 스킬 메뉴에서 받아들이거나(adopt) 버린다(dismiss). 받아들이기 전에는 에이전트에게 실리지 않는다.
 // 앞부분 · 길이 규칙은 저장소 스킬 검사(scripts/check-skills.mjs)와 같다
 export class SkillDraft extends TableEntity<SkillDraftRow, SkillDraftNew> {
   static readonly WRITE = 'write';
   static readonly RETIRE = 'retire';
+  /** 에이전트의 제안으로 쌓은 콘솔 판의 메모 앞머리 (관리자가 쓴 판과 가른다, SkillPilot.ownerNeeded) */
+  static readonly AGENT_NOTE = '에이전트의 제안';
   /** 일 하나가 낼 수 있는 제안 */
   static readonly PER_TASK_MAX = 3;
   /** SKILL.md 본문 줄 수 (앞부분을 더해 500줄 안) */
@@ -90,6 +92,16 @@ export class SkillDraft extends TableEntity<SkillDraftRow, SkillDraftNew> {
     return this.row.action === SkillDraft.WRITE;
   }
 
+  /** 제안한 에이전트 (스킬 시험은 다른 에이전트가 한다) */
+  get agentId(): string {
+    return this.row.agent_id;
+  }
+
+  /** 정한 제안인가 (받아들임 · 버림) */
+  get decided(): boolean {
+    return this.row.status === 'adopted' || this.row.status === 'dismissed';
+  }
+
   get taskId(): string {
     return this.row.task_id;
   }
@@ -102,7 +114,7 @@ export class SkillDraft extends TableEntity<SkillDraftRow, SkillDraftNew> {
   /** 받아들일 때 쓰는 메모 (콘솔 버전의 note) */
   get adoptNote(): string {
     const from = this.row.source_url ? ` · 출처 ${this.row.source_url}` : '';
-    return `일꾼의 제안${from}${this.row.note ? `: ${this.row.note}` : ''}`.slice(
+    return `${SkillDraft.AGENT_NOTE}${from}${this.row.note ? `: ${this.row.note}` : ''}`.slice(
       0,
       Skill.NOTE_MAX,
     );
@@ -132,6 +144,29 @@ export class SkillDraft extends TableEntity<SkillDraftRow, SkillDraftNew> {
     });
   }
 
+  /** 시범으로 (Moda 2 S4c): 새 판이 일의 일부에 쓰인다. 결정은 시범이 끝날 때 (반영 adopt · 되돌림 dismiss) */
+  startPilot(revision: number, now: Date): void {
+    if (this.row.status !== 'open') throw new Conflict('이미 정한 제안이에요');
+    this.put('status', 'piloting');
+    this.put('revision', revision);
+    this.put('updated_at', now);
+  }
+
+  /** 시범 중인가 */
+  get piloting(): boolean {
+    return this.row.status === 'piloting';
+  }
+
+  /** 바깥 공개 스킬을 고쳐 왔으면 그 출처 */
+  get sourceUrl(): string | null {
+    return this.row.source_url;
+  }
+
+  /** 서버 검사의 주의 (SkillRisks) */
+  get warnings(): string[] {
+    return SkillRisks.warnings(this.row.body ?? '');
+  }
+
   /** 받아들임. revision은 생긴 콘솔 버전 (내리기는 null) */
   adopt(revision: number | null, now: Date): void {
     this.assertOpen();
@@ -156,8 +191,10 @@ export class SkillDraft extends TableEntity<SkillDraftRow, SkillDraftNew> {
     return new SkillDraftDecidedView(this.row);
   }
 
+  /** 정하기 전인가: 기다리는 제안이나 시범 중인 제안 */
   private assertOpen(): void {
-    if (this.row.status !== 'open') throw new Conflict('이미 정한 제안이에요');
+    if (this.row.status !== 'open' && this.row.status !== 'piloting')
+      throw new Conflict('이미 정한 제안이에요');
   }
 
   /** 언제 쓰는지 한 줄 (저장소 스킬 검사와 같다: 1~1024자, < > 없음, write면 "쓴다"가 들어 있다) */

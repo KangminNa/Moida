@@ -45,7 +45,11 @@ export class RemoteSnapshot {
   /** 보관 형식이 관리하는 파일인가 (README 같은 다른 파일은 건드리지 않는다).
    *  옛 이름의 맨 위 파일 cairn.json(2026-11-28 이름 cairn → moida 전)도 관리한다: 다음 동기화에서 moida.json으로 바뀌며 지워진다 */
   static isManaged(path: string): boolean {
-    return path === 'moida.json' || path === 'cairn.json' || /^(blog|vault|assets)\//.test(path);
+    return (
+      path === 'moida.json' ||
+      path === 'cairn.json' ||
+      /^(blog|vault|community|assets)\//.test(path)
+    );
   }
 
   hasPrivateArea(): boolean {

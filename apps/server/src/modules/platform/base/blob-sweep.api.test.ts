@@ -50,28 +50,35 @@ describe('쓰지 않는 파일 지우기', () => {
        ORDER BY 1`;
     // 해시를 jsonb 목록 안에 두는 칸(이름이 blob_hash로 끝나지 않는다)은 이 물음에 나오지 않아 따로 적는다
     const inJson = ['blog.page_revisions.files', 'blog.app_code_versions.files'];
+    // 쓰지 않는 표의 칸 (2026-12-02 Moida 2 S5c 글 · 사진을 없앴다, S6의 새 기준 마이그레이션에서 표째 지운다)
+    const retired = ['blog.assets.blob_hash', 'blog.posts.cover_blob_hash'];
     assert.deepEqual(
-      [...rows.map((row) => String(row.name)), ...inJson].sort(),
+      [
+        ...rows.map((row) => String(row.name)).filter((n) => !retired.includes(n)),
+        ...inJson,
+      ].sort(),
       [...store.usedColumns].sort(),
       '새 칸은 그 모듈의 onModuleInit에서 BlobStore.registerUse로 등록한다',
     );
   });
 
-  test('아무도 가리키지 않는 오래된 파일만 지운다. 글의 사진과 새 파일은 남는다', async () => {
-    const created = await api.request('POST', '/api/posts', owner, {
-      appId: await api.blogApp(owner),
+  test('아무도 가리키지 않는 오래된 파일만 지운다. 앱 아이콘과 새 파일은 남는다', async () => {
+    const created = await api.request('POST', '/api/apps', owner, {
       requestId: randomUUID(),
-      title: `사진 글 ${randomUUID()}`,
+      name: '아이콘 앱',
+      slug: `icon-${randomUUID().slice(0, 6)}`,
     });
     assert.equal(created.status, 201, created.text);
-    const post = created.json() as { id: string };
-    const res = await fetch(`${api.baseUrl}/api/posts/${post.id}/assets`, {
-      method: 'POST',
+    const app = created.json() as { id: string; version: number };
+    const res = await fetch(`${api.baseUrl}/api/apps/${app.id}/icon?version=${app.version}`, {
+      method: 'PUT',
       headers: { 'content-type': 'image/png', cookie: owner.header ?? '' },
       body: Buffer.concat([PNG, randomBytes(32)]),
     });
-    assert.equal(res.status, 201);
-    const photo = ((await res.json()) as { hash: string }).hash;
+    assert.equal(res.status, 200, await res.clone().text());
+    const [row] = await db.sql<{ icon_blob_hash: string }[]>`
+      SELECT icon_blob_hash FROM blog.apps WHERE id = ${app.id}`;
+    const photo = String(row?.icon_blob_hash);
 
     const orphan = (await store.save(randomBytes(64), 'application/octet-stream')).hash;
     const fresh = (await store.save(randomBytes(64), 'application/octet-stream')).hash;
@@ -81,7 +88,7 @@ describe('쓰지 않는 파일 지우기', () => {
     assert.ok((await sweep()) >= 1);
     assert.equal(await store.find(orphan), null);
     assert.equal(await onDisk(orphan), false);
-    assert.notEqual(await store.find(photo), null, '글의 사진');
+    assert.notEqual(await store.find(photo), null, '앱 아이콘');
     assert.equal(await onDisk(photo), true);
     assert.notEqual(await store.find(fresh), null, '7일이 안 된 파일');
   });

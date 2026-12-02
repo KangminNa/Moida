@@ -251,6 +251,7 @@ export interface ChatRow {
   app_id: string | null;
   deleted_at: Date | null;
   stop_mode: ChatStopMode;
+  pinned_at: Date | null;
 }
 export type ChatNew = Partial<ChatRow> & Pick<ChatRow, 'id' | 'space_id' | 'title' | 'request_id'>;
 
@@ -359,6 +360,26 @@ export interface GoalRow {
 }
 export type GoalNew = Partial<GoalRow> & Pick<GoalRow, 'id' | 'space_id' | 'title'>;
 
+/** task.golden_tasks.status (값 목록 CHECK) */
+export const GOLDEN_TASK_STATUS = ['proposed', 'active', 'retired'] as const;
+export type GoldenTaskStatus = (typeof GOLDEN_TASK_STATUS)[number];
+/** task.golden_tasks */
+export interface GoldenTaskRow {
+  id: string;
+  space_id: string;
+  source_task_id: string;
+  agent_id: string;
+  title: string;
+  instruction: string;
+  criteria: readonly string[];
+  status: GoldenTaskStatus;
+  note: string | null;
+  decided_at: Date | null;
+  version: number;
+  created_at: Date;
+}
+export type GoldenTaskNew = Partial<GoldenTaskRow> & Pick<GoldenTaskRow, 'id' | 'space_id' | 'source_task_id' | 'agent_id' | 'title' | 'instruction' | 'criteria'>;
+
 /** task.learned_rules.scope (값 목록 CHECK) */
 export const LEARNED_RULE_SCOPE = ['all', 'role', 'app'] as const;
 export type LearnedRuleScope = (typeof LEARNED_RULE_SCOPE)[number];
@@ -441,6 +462,35 @@ export interface PlanUsageRow {
   seen_at: Date;
 }
 export type PlanUsageNew = Partial<PlanUsageRow> & Pick<PlanUsageRow, 'space_id' | 'tool' | 'period' | 'percent' | 'resets_at'>;
+
+/** task.profile_notes.block (값 목록 CHECK) */
+export const PROFILE_NOTE_BLOCK = ['me', 'company', 'work'] as const;
+export type ProfileNoteBlock = (typeof PROFILE_NOTE_BLOCK)[number];
+/** task.profile_notes.certainty (값 목록 CHECK) */
+export const PROFILE_NOTE_CERTAINTY = ['stated', 'inferred'] as const;
+export type ProfileNoteCertainty = (typeof PROFILE_NOTE_CERTAINTY)[number];
+/** task.profile_notes.written_by (값 목록 CHECK) */
+export const PROFILE_NOTE_WRITTEN_BY = ['owner', 'ai'] as const;
+export type ProfileNoteWrittenBy = (typeof PROFILE_NOTE_WRITTEN_BY)[number];
+/** task.profile_notes.ended_by (값 목록 CHECK) */
+export const PROFILE_NOTE_ENDED_BY = ['owner', 'ai'] as const;
+export type ProfileNoteEndedBy = (typeof PROFILE_NOTE_ENDED_BY)[number];
+/** task.profile_notes */
+export interface ProfileNoteRow {
+  id: string;
+  space_id: string;
+  block: ProfileNoteBlock;
+  body: string;
+  certainty: ProfileNoteCertainty;
+  written_by: ProfileNoteWrittenBy;
+  source: string | null;
+  approval_id: string | null;
+  ended_at: Date | null;
+  ended_by: ProfileNoteEndedBy | null;
+  version: number;
+  created_at: Date;
+}
+export type ProfileNoteNew = Partial<ProfileNoteRow> & Pick<ProfileNoteRow, 'id' | 'space_id' | 'block' | 'body' | 'certainty' | 'written_by'>;
 
 /** task.rule_marks.mark (값 목록 CHECK) */
 export const RULE_MARK_MARK = ['helpful', 'harmful'] as const;
@@ -545,7 +595,7 @@ export type ScheduleNew = Partial<ScheduleRow> & Pick<ScheduleRow, 'id' | 'space
 export const SKILL_DRAFT_ACTION = ['write', 'retire'] as const;
 export type SkillDraftAction = (typeof SKILL_DRAFT_ACTION)[number];
 /** task.skill_drafts.status (값 목록 CHECK) */
-export const SKILL_DRAFT_STATUS = ['open', 'adopted', 'dismissed'] as const;
+export const SKILL_DRAFT_STATUS = ['open', 'piloting', 'adopted', 'dismissed'] as const;
 export type SkillDraftStatus = (typeof SKILL_DRAFT_STATUS)[number];
 /** task.skill_drafts */
 export interface SkillDraftRow {
@@ -612,8 +662,33 @@ export interface SkillRow {
   created_at: Date;
   updated_at: Date;
   retired_at: Date | null;
+  pilot_revision: number | null;
+  pilot_started_at: Date | null;
+  pilot_draft_id: string | null;
 }
 export type SkillNew = Partial<SkillRow> & Pick<SkillRow, 'id' | 'space_id' | 'name'>;
+
+/** task.sources.kind (값 목록 CHECK) */
+export const SOURCE_KIND = ['query', 'page'] as const;
+export type SourceKind = (typeof SOURCE_KIND)[number];
+/** task.sources.tier (값 목록 CHECK) */
+export const SOURCE_TIER = ['official', 'primary', 'press', 'community', 'unknown'] as const;
+export type SourceTier = (typeof SOURCE_TIER)[number];
+/** task.sources */
+export interface SourceRow {
+  id: string;
+  space_id: string;
+  task_id: string;
+  kind: SourceKind;
+  via: string;
+  url: string | null;
+  asked: string | null;
+  title: string | null;
+  query: string | null;
+  tier: SourceTier | null;
+  created_at: Date;
+}
+export type SourceNew = Partial<SourceRow> & Pick<SourceRow, 'id' | 'space_id' | 'task_id' | 'kind' | 'via'>;
 
 /** task.task_events.kind (값 목록 CHECK) */
 export const TASK_EVENT_KIND = ['read', 'write', 'result', 'error'] as const;

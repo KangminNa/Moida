@@ -1,7 +1,7 @@
 import type { AppMailRow, SendRow } from './tables';
 import type { SendView } from './views';
 
-// 앱 소식 메일이 내보내는 모양 (2026-12-01). 앱 함수 · 일꾼에게는 snake_case, 콘솔에는 camelCase. 주소는 어디에도 싣지 않는다.
+// 앱 소식 메일이 내보내는 모양 (2026-12-01). 앱 함수 · 에이전트에게는 snake_case, 콘솔에는 camelCase. 주소는 어디에도 싣지 않는다.
 // 웹이 타입으로 가져오므로 표 인터페이스 · views 말고는 가져오지 않는다
 
 /** 앱 하나의 메일 설정 (줄이 없으면 기본값) */
@@ -13,7 +13,7 @@ export type AppMailSettings = Pick<
 /** 앱의 받는 사람 수: 방문자 구독 · 회원 · 주소로 하나만 센 합계 */
 export type Audience = { subscribers: number; members: number; total: number };
 
-/** 앱 소식 메일의 받는 사람 수 (앱 함수 · 일꾼) */
+/** 앱 소식 메일의 받는 사람 수 (앱 함수 · 에이전트) */
 export class AppAudienceView {
   constructor(private readonly people: Audience) {}
 
@@ -22,7 +22,7 @@ export class AppAudienceView {
   }
 }
 
-/** 앱 소식 메일을 남긴 답 (앱 함수 · 일꾼) */
+/** 앱 소식 메일을 남긴 답 (앱 함수 · 에이전트) */
 export class AppSendMadeView {
   constructor(
     private readonly row: Readonly<SendRow>,
@@ -36,11 +36,8 @@ export class AppSendMadeView {
       status: r.status,
       subject: r.title,
       recipients: r.status === 'draft' || r.status === 'ready' ? this.people.total : r.total,
-      /** 일꾼이 올릴 결재. 함수가 남긴 소식은 관리자가 콘솔에서 보내기를 누른다 (null) */
-      approval:
-        r.source === 'agent'
-          ? { action: 'email.app.send', target_kind: 'email_send', target_version: 1 }
-          : null,
+      /** 에이전트가 부를 승인 도구 (플러그인 API 0.24 능력). 함수가 남긴 소식은 관리자가 콘솔에서 보내기를 누른다 (null) */
+      approval: r.source === 'agent' ? { tool: 'email_app_send', send_id: r.id } : null,
     };
   }
 }

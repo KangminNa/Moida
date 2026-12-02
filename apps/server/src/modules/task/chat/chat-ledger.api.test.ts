@@ -138,6 +138,8 @@ describe('진행 장부', () => {
       steps: ['다른 길'],
       criteria: ['표에 5개'],
       must_not: [],
+      facts: [],
+      guesses: [],
     });
     const [row] = await db.sql<{ payload: Json }[]>`
       SELECT payload FROM task.tasks WHERE id = ${turn.task.id}`;
@@ -147,11 +149,11 @@ describe('진행 장부', () => {
     assert.ok(after.news.some((n: Json) => /계획을 다시 세웠어요/.test(n.text)));
   });
 
-  test('일꾼도 자기 일에서 남긴다 (2026-11-28 일꾼도 맡김)', async () => {
+  test('에이전트도 자기 일에서 남긴다 (2026-11-28 에이전트도 맡김)', async () => {
     const agent = ok(
       await api.request('POST', '/api/agents', owner, {
         requestId: randomUUID(),
-        name: `일꾼 ${randomUUID().slice(0, 6)}`,
+        name: `에이전트 ${randomUUID().slice(0, 6)}`,
         tool: 'claude',
         scopes: ['read_public'],
       }),

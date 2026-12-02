@@ -429,7 +429,7 @@ describe('회원은 관리자가 아니다 (원칙 10)', () => {
 });
 
 describe('회원 글 앱 (선언서의 community, 2026-11-28)', () => {
-  test('앱 종류로 나누지 않는다: 메뉴 · 블로그 글을 함께 두고, 회원 글을 받는 앱은 지울 수 없다', async () => {
+  test('앱 종류로 나누지 않는다: 선언서로 회원 글을 켜고, 회원 글을 받는 앱은 지울 수 없다', async () => {
     const removed = await api.request('POST', `/api/apps/${appId}/delete`, owner, {
       version: appVersion,
     });
@@ -437,9 +437,8 @@ describe('회원 글 앱 (선언서의 community, 2026-11-28)', () => {
     const made = ok(
       await api.request('POST', '/api/apps', owner, {
         requestId: randomUUID(),
-        name: '메뉴 있는 커뮤니티',
+        name: '선언서로 켠 커뮤니티',
         slug: `menu-${mark}`,
-        menus: ['공지'],
       }),
       201,
     );
@@ -448,12 +447,5 @@ describe('회원 글 앱 (선언서의 community, 2026-11-28)', () => {
       (a) => a.id === declared.id,
     );
     assert.deepEqual([listed?.members, listed?.community], [true, true]);
-    const post = await api.request('POST', '/api/posts', owner, {
-      requestId: randomUUID(),
-      title: '커뮤니티에 넣을 글',
-      body: '본문',
-      appId: declared.id,
-    });
-    assert.equal(post.status, 201, post.text);
   });
 });

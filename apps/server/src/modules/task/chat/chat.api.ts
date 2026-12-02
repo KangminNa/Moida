@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { type Actor, CurrentActor, VersionInput } from '../../platform';
 import {
+  ArrangeChatInput,
   ChatIdInput,
   CreateChatInput,
   ListChatsInput,
@@ -59,6 +60,16 @@ export class ChatController {
     @Body() body: unknown,
   ): Promise<ChatView> {
     return (await this.service.tune(actor, TuneChatInput.from(id, body))).view();
+  }
+
+  /** 대화 관리 (Moida 2 S6): 이름 바꾸기 · 고정 */
+  @Patch(':id/arrange')
+  async arrange(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<ChatView> {
+    return (await this.service.arrange(actor, ArrangeChatInput.from(id, body))).view();
   }
 
   /** 멈추기 (2차 2단계): 도는 일 · 기다리는 결재 · 결과 카드를 모두 취소한다 */

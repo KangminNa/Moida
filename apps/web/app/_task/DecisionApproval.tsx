@@ -20,7 +20,7 @@ export function Remaining({ until }: { until: string | null }) {
   return <span className="label-mono">{remaining(until, now)}</span>;
 }
 
-// 확인 필요 판단 (L3, 2026-11-28): 일꾼이 멈추고 고를 안을 올렸다. 추천안(일꾼이 고른 안) · 다른 안 가운데 하나를 고르거나,
+// 확인 필요 판단 (L3, 2026-11-28): 에이전트가 멈추고 고를 안을 올렸다. 추천안(에이전트가 고른 안) · 다른 안 가운데 하나를 고르거나,
 // 다르게 하라고 적거나(수정 요청), 일을 멈춘다(반려). 기한이 있으면 남은 시간을 보이고, 지나면 서버가 추천안으로 정한다
 export function DecisionTarget({ approval: a }: { approval: Approval }) {
   const d = a.decision;

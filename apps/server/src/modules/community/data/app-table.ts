@@ -5,6 +5,7 @@ import type {
   AppTableRow,
   AppTableWriteRule,
 } from '../community.tables';
+import { AppTableDeclared, type AppTableFeed } from './app-table-declared.policy';
 
 /** 조회의 조건 하나: 칸 · 연산 · 값 (값은 칸의 타입으로 바꾼 것) */
 export interface AppDataFilter {
@@ -23,6 +24,8 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
   static readonly BUILT_IN: readonly string[] = ['id', 'owner', 'created_at', 'updated_at'];
   /** 공개하는 표에 Moida가 붙이는 칸과 그 값 */
   static readonly STATUS = 'status';
+  /** 공개하는 표에 붙이는 칸: 처음 공개한 때 (RSS · 글 날짜, 내려도 남는다) */
+  static readonly PUBLISHED_AT = 'published_at';
   static readonly DRAFT = 'draft';
   static readonly PUBLISHED = 'published';
   static readonly STATUSES: readonly string[] = [AppTable.DRAFT, AppTable.PUBLISHED];
@@ -51,7 +54,6 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
   static readonly ROWS_MAX = 100_000;
   static readonly ROWS_PER_MEMBER = 1_000;
   private static readonly UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  private static readonly NAME = /^[a-z][a-z0-9_]{0,39}$/;
 
   /** 앱의 스키마 이름: app_<앱 id의 16진 32자> */
   static schemaOf(appId: string): string {
@@ -69,7 +71,7 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
     seq: number,
     now: Date,
   ): AppTable {
-    const { columns, read, write, publish } = AppTable.specOf(name, spec);
+    const { columns, read, write, publish, history, feed } = AppTableDeclared.of(name, spec);
     return new AppTable(
       {
         id: BaseEntity.newId(),
@@ -80,6 +82,8 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
         read_rule: read,
         write_rule: write,
         publish,
+        history,
+        feed,
         open: true,
         applied_seq: seq,
         created_at: now,
@@ -123,6 +127,32 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
     return this.row.publish;
   }
 
+  /** 고치기 · 지우기 전의 모습을 기록 표(<표>__history)에 남기는가 (Moida 2 S5a) */
+  get keepsHistory(): boolean {
+    return this.row.history;
+  }
+
+  /** 공개한 줄을 RSS로 내는 법. 없으면 null */
+  get feed(): AppTableFeed | null {
+    return (this.row.feed as AppTableFeed | null) ?? null;
+  }
+
+  /** 줄의 제목 칸: RSS의 title, 없으면 text 칸 title (없으면 null) */
+  get titleColumn(): string | null {
+    if (this.feed) return this.feed.title;
+    return this.columns.title === 'text' ? 'title' : null;
+  }
+
+  /** 줄 하나의 앱 안 주소: RSS의 path, 없으면 ?id=<줄> */
+  pathOf(id: string): string {
+    return (this.feed?.path ?? '?id={id}').replace('{id}', id);
+  }
+
+  /** 기록 표의 이름 */
+  get historyName(): string {
+    return `${this.row.name}__history`;
+  }
+
   /** 쓰기(고치기)의 값: 공개하는 표면 다시 임시로 (공개는 승인 · 관리자만) */
   edited(values: Readonly<Record<string, unknown>>): Record<string, unknown> {
     return this.row.publish ? { ...values, [AppTable.STATUS]: AppTable.DRAFT } : { ...values };
@@ -145,18 +175,23 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
   get columnNames(): readonly string[] {
     return [
       ...AppTable.BUILT_IN,
-      ...(this.row.publish ? [AppTable.STATUS] : []),
+      ...(this.row.publish ? [AppTable.STATUS, AppTable.PUBLISHED_AT] : []),
       ...Object.keys(this.columns),
     ];
   }
 
   /** 보이는 버전이 다시 선언했다: 칸 · 규칙을 그 선언으로 바꾸고 연다 */
   declare(spec: unknown, seq: number, now: Date): void {
-    const { columns, read, write, publish } = AppTable.specOf(this.row.name, spec);
+    const { columns, read, write, publish, history, feed } = AppTableDeclared.of(
+      this.row.name,
+      spec,
+    );
     this.put('columns', columns);
     this.put('read_rule', read);
     this.put('write_rule', write);
     this.put('publish', publish);
+    this.put('history', history);
+    this.put('feed', feed);
     this.put('open', true);
     this.put('applied_seq', seq);
     this.put('updated_at', now);
@@ -245,6 +280,7 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
     if (column === 'id' || column === 'owner') return 'uuid';
     if (column === 'created_at' || column === 'updated_at') return 'time';
     if (column === AppTable.STATUS && this.row.publish) return 'text';
+    if (column === AppTable.PUBLISHED_AT && this.row.publish) return 'time';
     const type = this.columns[column];
     if (type === undefined) throw AppTable.invalid(column, `표 ${this.row.name}에 없는 칸이에요`);
     return type;
@@ -285,36 +321,5 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
           throw bad(`json 값은 ${AppTable.JSON_BYTES_MAX / 1024}KB까지예요`);
         return value;
     }
-  }
-
-  /** 이벤트로 온 선언 하나를 다시 본다 (blog가 검사한 값이지만 SQL의 이름이 되므로 여기서도 거른다) */
-  private static specOf(
-    name: string,
-    spec: unknown,
-  ): {
-    columns: Record<string, string>;
-    read: AppTableReadRule;
-    write: AppTableWriteRule;
-    publish: boolean;
-  } {
-    const { columns, read, write, publish } = (spec ?? {}) as Record<string, unknown>;
-    const listed = Object.entries((columns ?? {}) as Record<string, unknown>);
-    const reserved = publish === true ? [...AppTable.BUILT_IN, AppTable.STATUS] : AppTable.BUILT_IN;
-    const named = (text: string) => AppTable.NAME.test(text) && !reserved.includes(text);
-    if (!AppTable.NAME.test(name) || listed.length === 0)
-      throw new RuleViolation(`표 선언이 틀렸어요: ${name}`);
-    for (const [column, type] of listed)
-      if (!named(column) || typeof type !== 'string' || !(type in AppTable.SQL_TYPES))
-        throw new RuleViolation(`칸 선언이 틀렸어요: ${name}.${column}`);
-    if (!['anyone', 'member', 'owner', 'admin'].includes(String(read)))
-      throw new RuleViolation(`읽기 규칙이 틀렸어요: ${name}`);
-    if (!['member', 'owner', 'admin'].includes(String(write)))
-      throw new RuleViolation(`쓰기 규칙이 틀렸어요: ${name}`);
-    return {
-      columns: Object.fromEntries(listed) as Record<string, string>,
-      read: read as AppTableReadRule,
-      write: write as AppTableWriteRule,
-      publish: publish === true,
-    };
   }
 }

@@ -112,7 +112,7 @@ async function events(
   }
   if (verb === 'retry' && target) {
     const event = (await retries.retry(system, FailedEventInput.from({ id: target }))).toJSON();
-    console.log(`✔ ${event.id}(${event.topic})를 다시 시도하게 돌렸어요. 일꾼이 곧 처리해요`);
+    console.log(`✔ ${event.id}(${event.topic})를 다시 시도하게 돌렸어요. 에이전트가 곧 처리해요`);
     return;
   }
   throw new Error('쓰는 법: events failed | events retry <번호|--all>');

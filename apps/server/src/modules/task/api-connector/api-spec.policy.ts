@@ -18,7 +18,7 @@ export class ApiAuthHeader {
 }
 
 // API 커넥터의 정의서 한 장 (2026-11-24, 기획서 결정 "도구를 찾아 붙이기"): 기본 주소 · 키를 싣는 머리글 · 동작 목록.
-// 일꾼이 서비스의 API 문서(OpenAPI가 있으면 그것)를 읽고 JSON으로 써서 propose_api로 낸다. 서버는 여기서 거른 것만 저장하고,
+// 에이전트가 서비스의 API 문서(OpenAPI가 있으면 그것)를 읽고 JSON으로 써서 propose_api로 낸다. 서버는 여기서 거른 것만 저장하고,
 // 실행은 서버의 고정 코드가 한다 (AI가 쓴 코드는 돌리지 않는다). 키 값은 정의서에 없다: 관리자가 콘솔에서 머리글마다 넣는다.
 // OAuth로만 열리는 API는 auth.type "oauth"(ApiOAuth, 2026-11-29): 관리자가 클라이언트를 넣고 로그인하면 서버가 토큰을 쥐고 갱신한다
 //   { "base": "https://api.example.com/v1",

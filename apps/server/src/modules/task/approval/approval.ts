@@ -31,7 +31,7 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
   /** 서버가 올리는 동작: 대화 한 회차의 결과 카드 (대상은 대화, 판은 회차) */
   static readonly CARD = 'task.chat.result';
   static readonly CHAT = 'chat';
-  /** 앱 코드의 확인 대기 버전 공개 (스토어 1-6b): 실행은 blog가 한다 (AppCodeShowHandler) */
+  /** 앱 코드의 확인 대기 버전 공개 (스토어 1-6b): 실행은 blog의 능력 AppCodeShowCapability (Moida 2 S1) */
   static readonly APP_CODE_SHOW = 'blog.app_code.show';
   /** 관리자가 대화에서 요청한 앱 공개 · 반영 (2026-11-24, AppApproval.ownerAsked). 실행은 blog */
   static readonly PUBLISH_APP = 'blog.app.publish';
@@ -183,24 +183,15 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
     return this.row.agent_id;
   }
 
-  /** 검수가 끝났는가 (통과 · 고칠 것 · 넘김 모두, 2026-11-20) */
-  get inspected(): boolean {
-    return this.row.inspected_at !== null;
-  }
-
   /**
-   * 검수의 결정 (원칙 7, 2026-11-20): pass면 검수자가 관리자 대신 승인(실행은 관리자의 승인과 같다), fix면 올린 팀에게
-   * 고쳐 달라고 돌려준다(고쳐 다시 올리면 다시 검수), hold면 기다린 채 검수 의견을 메모에 붙여 관리자에게 넘긴다(결과 카드).
-   * 앱 안의 공개만 검수한다 (ChatInspect가 고른다)
+   * 검수 승인 (원칙 7의 예외, 2026-11-20 · 2026-12-02 검토 루프 하나): 대표가 검수 승인을 켰고 회차가 검토 루프를 통과하면
+   * 앱 안의 공개(ReviewLoop.SELF_APPROVED)는 2단계의 검토자가 관리자 대신 승인한다 (실행은 관리자의 승인과 같다)
    */
-  inspect(outcome: 'pass' | 'fix' | 'hold', inspectorId: string, text: string, now: Date): void {
+  approveByReviewer(reviewerId: string, text: string, now: Date): void {
     this.assertPending();
     this.put('inspected_at', now);
-    this.put('agent_decided', outcome !== 'hold');
-    if (outcome === 'pass') this.approve(inspectorId, `검수 통과: ${text}`, now);
-    else if (outcome === 'fix') this.requestRevision(inspectorId, text, now);
-    else
-      this.put('note', Approval.cleanNote(`${this.row.note ?? ''}\n\n검수 의견: ${text}`.trim()));
+    this.put('agent_decided', true);
+    this.approve(reviewerId, `검토 루프 통과: ${text}`, now);
     this.announce('task.approval.inspected');
   }
 
@@ -231,7 +222,7 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
   }
 
   /**
-   * 카드에 전달 전 검토의 기록을 싣는다 (2026-11-29, ChatGate.trail): 세 단계를 통과했는지와 회차마다의 결과.
+   * 카드에 전달 전 검토의 기록을 싣는다 (2026-11-29, ReviewLoop.trail): 세 단계를 통과했는지와 회차마다의 결과.
    * 같은 카드에 다음 회차가 실리면 그 회차의 기록으로 바뀐다
    */
   gated(trail: Readonly<Record<string, unknown>>): void {

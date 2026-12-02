@@ -11,22 +11,22 @@ import type { RunLog } from './redactor';
 // 읽어 달라는 주소를 받아(browser_tab_pending) 브라우저 탭으로 열어 읽고 남긴다(browser_tab_save).
 // 작업 대기열(next_jobs)과 따로 돈다: 탭 읽기는 AI를 부르지 않아 일과 한도를 나눠 쓰지 않는다.
 // 로그에는 요청 id와 주소의 호스트만 남긴다 (경로 · 내용은 남기지 않는다).
-// 일꾼의 읽기(blank, 2026-11-24 browser_read)는 로그인 없는 새 빈 컨텍스트에서 내부 주소를 막는 프록시로만 나간다.
-// 일꾼이 결과를 기다리므로 자주 묻고, 한 번에 READ_AT_ONCE개씩 함께 읽는다.
+// 에이전트의 읽기(blank, 2026-11-24 browser_read)는 로그인 없는 새 빈 컨텍스트에서 내부 주소를 막는 프록시로만 나간다.
+// 에이전트가 결과를 기다리므로 자주 묻고, 한 번에 READ_AT_ONCE개씩 함께 읽는다.
 // 이 고리가 러너의 브라우저 일을 대표로 묻는다 (2026-11-28 정리 B14): 답의 waiting으로 결재된 클릭 · 로그인 카드 · 사이트 도구의
 // 고리를 깨운다(BrowserDoorbell). 그 고리들은 따로 자주 묻지 않는다
 export class TabReader {
-  /** 읽을 것이 없을 때 다시 묻는 간격 (일꾼이 browser_read_result로 기다린다, 다른 브라우저 일도 이 간격으로 알게 된다) */
+  /** 읽을 것이 없을 때 다시 묻는 간격 (에이전트가 browser_read_result로 기다린다, 다른 브라우저 일도 이 간격으로 알게 된다) */
   static readonly IDLE_MS = 2_000;
   /** 함께 여는 탭 수 */
   static readonly READ_AT_ONCE = 3;
-  /** 일꾼의 읽기로 남기는 글자 수 */
+  /** 에이전트의 읽기로 남기는 글자 수 */
   static readonly AGENT_BODY_MAX = 40_000;
   /** 패키지가 꺼져 있을 때 (도구가 없을 때) 다시 묻는 간격 */
   static readonly OFF_MS = 300_000;
   private readonly backoff = new Backoff(5_000, 300_000);
   private off = false;
-  /** 일꾼의 읽기가 나가는 프록시 (처음 쓸 때 띄우고 run이 끝나면 닫는다) */
+  /** 에이전트의 읽기가 나가는 프록시 (처음 쓸 때 띄우고 run이 끝나면 닫는다) */
   private proxy: Promise<ExploreProxy> | null = null;
 
   constructor(
@@ -109,7 +109,7 @@ export class TabReader {
     const host = TabReader.hostOf(url);
     try {
       const text = await this.browser.read(url, stop, proxy, tab.shot);
-      // 일꾼의 읽기는 글을 줄인다: 일꾼은 30,000자까지만 받고, 그림과 함께 MCP 본문(512KB) 안에 들어야 한다
+      // 에이전트의 읽기는 글을 줄인다: 에이전트는 30,000자까지만 받고, 그림과 함께 MCP 본문(512KB) 안에 들어야 한다
       const body = tab.blank ? text.body.slice(0, TabReader.AGENT_BODY_MAX) : text.body;
       await this.server.tabs.saveTab(id, {
         title: text.title,

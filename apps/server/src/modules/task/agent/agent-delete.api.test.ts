@@ -65,7 +65,7 @@ describe('에이전트 삭제', () => {
   });
 
   test('지우면 목록에서 빠지고 휴지통에 보인다. 지운 에이전트에게는 새 일을 맡기지 못한다. 복원하면 돌아온다', async () => {
-    const gone = await agent('일꾼');
+    const gone = await agent('에이전트');
     const res = ok(await remove(gone));
     assert.ok(res.deletedAt);
     assert.ok(!(await listed()).includes(gone.id));

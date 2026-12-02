@@ -5,7 +5,7 @@ import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client
 import { CommunitySite } from '../../../testing/community-site';
 
 // 커뮤니티 신고 (스토어 3-1c): 회원이 보이는 글 · 댓글을 신고한다. 한 대상에 한 번, 내 것은 못 하고, 시간당 10개까지.
-// 가림은 일꾼이 하므로 여기서는 신고를 받는 규칙만 본다 (가림 · 관리자 결정은 moderation.api.test)
+// 가림은 에이전트가 하므로 여기서는 신고를 받는 규칙만 본다 (가림 · 관리자 결정은 moderation.api.test)
 
 type Json = Record<string, unknown>;
 

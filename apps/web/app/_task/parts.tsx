@@ -41,7 +41,7 @@ export function ApprovalPill({ status }: { status: string }) {
 }
 
 /**
- * 이번 달 사용량. 한도가 있으면 한도에서의 비율, 없으면 모든 일꾼이 쓴 것(total)에서의 몫 (옅은 막대).
+ * 이번 달 사용량. 한도가 있으면 한도에서의 비율, 없으면 모든 에이전트가 쓴 것(total)에서의 몫 (옅은 막대).
  * 숫자가 함께 보이므로 막대는 읽어 주지 않는다
  */
 export function AgentUsage({ agent, total }: { agent: Agent; total: number }) {

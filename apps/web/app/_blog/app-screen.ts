@@ -1,4 +1,3 @@
-import { renderMarkdown } from '../_lib/markdown';
 import { fallbackOf } from './app-fallback';
 import { formatDate } from './format';
 import type { AppScreenData } from './types';
@@ -6,30 +5,13 @@ import type { AppScreenData } from './types';
 // 앱 화면 (스토어 9.13): 앱은 모두 정적 앱이다 (2026-11-28 템플릿 앱 없앰). 서버가 준 묶음의 HTML에 <base>와
 // 그 주소의 데이터 블록(moida-data)만 더하고 그리기는 앱 JS가 한다. 앱 코드는 실행하지 않고 격리 머리글(sandbox)과 함께 내보낸다.
 
-/** 글 사진 주소 (/api/files/<해시>) */
-const FILE_SRC = /(src=")(\/api\/files\/[0-9a-f]+)(")/g;
-
-/** 웹이 데이터에 더하는 것: 글 본문의 HTML · 날짜 글자 · 사이트 이름 (서버는 방문자 데이터만 준다) */
+/** 웹이 데이터에 더하는 것: 날짜 글자 · 사이트 이름 (서버는 방문자 데이터만 준다) */
 function enrich(
   data: AppScreenData,
   siteName: string,
-  ticket: string | null,
+  _ticket: string | null,
 ): Record<string, unknown> {
   const withDates = addDates({ ...data }) as Record<string, unknown>;
-  const post = withDates.post as Record<string, unknown> | null;
-  if (post) {
-    // 서버의 md → HTML은 본문의 HTML을 그리지 않고 결과를 한 번 더 거른다 (_lib/markdown.ts)
-    const html = renderMarkdown(String(post.body ?? ''));
-    // 미리 보기는 격리된 화면이라 쿠키가 실리지 않는다: 비공개 앱 글의 사진은 토큰으로 연다
-    post.html =
-      ticket === null
-        ? html
-        : html.replace(
-            FILE_SRC,
-            (_, open, src, close) => `${open}${src}?ticket=${encodeURIComponent(ticket)}${close}`,
-          );
-    delete post.body;
-  }
   withDates.site = { ...(withDates.site as object), name: siteName };
   return withDates;
 }

@@ -15,7 +15,7 @@ import { deliveries, subscribers } from './schema';
 import { DoneView, SubscribedView, UnsubscribedView } from './views';
 
 // 방문자가 하는 일 (2026-11-26, 스토어 첫 화면의 "새 글을 메일로 받기"): 구독 신청 · 확인 · 해지.
-// 두 번 확인: 신청은 pending으로 남고, 일꾼이 확인 메일을 보내고(DeliverJob), 메일의 링크(스토어 화면 → 단추 → POST)를 눌러야 active.
+// 두 번 확인: 신청은 pending으로 남고, 에이전트가 확인 메일을 보내고(DeliverJob), 메일의 링크(스토어 화면 → 단추 → POST)를 눌러야 active.
 // 주소가 이미 있는지는 답에 드러내지 않는다 (늘 "확인 메일을 보냈어요"). 해지하면 줄을 바로 지운다 (원칙 2 예외: 개인정보)
 
 /** 확인 · 해지 링크의 열쇠: 32바이트 base64url (43자). 한 번의 신청에 하나 */

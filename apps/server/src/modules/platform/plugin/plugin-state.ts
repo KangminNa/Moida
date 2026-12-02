@@ -10,7 +10,7 @@ import type { PluginManifest, PluginSettingSpec } from './plugin-manifest';
 const PLATFORM_SPACE = '00000000-0000-0000-0000-000000000000';
 
 // 플러그인 하나의 켜짐·허락·설정 (platform.plugins 한 줄과 그 plugin_settings). 켜기·끄기·설정 바꾸기의 규칙을 지킨다.
-// 바뀌면 platform.plugin.changed 이벤트를 남겨, 서버·일꾼이 재시작 없이 다시 읽게 한다.
+// 바뀌면 platform.plugin.changed 이벤트를 남겨, 서버·에이전트가 재시작 없이 다시 읽게 한다.
 // 열쇠가 id가 아니라 이름이고 version 칸이 없어(저장은 늘 덮어쓴다) TableEntity가 아니라 BaseEntity다.
 export class PluginState extends BaseEntity {
   private readonly changed = new Set<string>();

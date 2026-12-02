@@ -20,16 +20,16 @@ import {
   ChatTurnView,
   type ChatUpdateLine,
 } from './chat.view';
-import { ChatGate } from './chat-gate.policy';
 import { ChatRequest } from './chat-request.policy';
 import { ChatResult } from './chat-result.policy';
 import { ChatReview } from './chat-review.policy';
 import { ChatTrashLineView, ChatTrashView } from './chat-trash.view';
 import { ChatUpdateQuery } from './chat-update.query';
+import { ReviewLoop } from './review-loop.policy';
 import { TurnDeliver } from './turn-deliver.policy';
 
 // 대화 읽기 (관리자만). 회차는 작업이라 그 대화의 회차 request_id로 작업을 찾는다.
-// 결과물 · 기다리는 결재는 회차 작업과 그 아래 하위 작업(위임) 모두에서 모은다: 대표에게 말하면 일꾼들이 일한다.
+// 결과물 · 기다리는 결재는 회차 작업과 그 아래 하위 작업(위임) 모두에서 모은다: 대표에게 말하면 에이전트들이 일한다.
 // 상세에는 상태(ChatUpdateQuery와 같은 규칙) · 최근 소식(과정)을 함께 싣는다 (2차 1-1).
 // O-2 전에 맡기 전이던 대화는 회차가 없고 첫 메시지(pending)를 싣는다
 @Injectable()
@@ -50,7 +50,7 @@ export class ChatQuery extends BaseQuery {
 
   /** 대화 목록 (최근 것부터): 맡은 에이전트의 이름과 상태 (상태판과 같은 규칙). 앱을 주면 그 앱의 대화만 (스토어 2단계) */
   async list(actor: Actor, req: ListChatsInput): Promise<ChatListView> {
-    const rows = await this.updates.ownerBoard(actor, null, ChatQuery.PAGE, req.appId);
+    const rows = await this.updates.ownerBoard(actor, null, ChatQuery.PAGE, req.appId, req.q);
     if (rows.length === 0) return new ChatListView(rows);
     return new ChatListView(
       rows,
@@ -214,14 +214,12 @@ export class ChatQuery extends BaseQuery {
       SELECT status, result FROM task.tasks
       WHERE space_id = ${chat.space_id}
         AND request_id = ${ChatRequest.review(chat.id, card.target_version)}`;
-    // 카드의 회차까지 이어진 다시 맡긴 회차 (받을 것 · 검토 반영, 검증 고리 V)
+    // 카드의 회차와 그 앞 회차들 (받을 것은 마지막 회차의 값)
     const turns = await this.sql<Pick<TaskRow, 'payload'>[]>`
       SELECT payload FROM task.tasks
       WHERE space_id = ${chat.space_id}
-        AND request_id = ANY(${ChatRequest.turns(chat.id, card.target_version - ChatResult.FIX_MAX - ChatGate.ROUNDS_MAX, card.target_version)}::text[])
+        AND request_id = ANY(${ChatRequest.turns(chat.id, card.target_version - ReviewLoop.ROUNDS_MAX - 1, card.target_version)}::text[])
       ORDER BY created_at, id`;
-    const fixes = ChatResult.fixesIn(turns);
-    const byReview = ChatResult.fixesIn(turns, ChatResult.BY_REVIEW);
     // 받을 것: 카드의 회차에 대표가 정한 값, 없으면 대화의 값 (O-3)
     const deliver = TurnDeliver.effective(turns.at(-1)?.payload, chat.deliver);
     const missing = ChatResult.missing(
@@ -240,11 +238,10 @@ export class ChatQuery extends BaseQuery {
       {
         passed: missing === null,
         continues: missing !== null && ChatResult.continuesAfter(actions),
-        // 전달 전 검토의 기록 (2026-11-29, ChatGate): 검토하지 않는 회차의 카드면 null
-        gate: ChatGate.trailOf(card.payload),
+        // 검토 루프의 기록 (ReviewLoop): 루프를 돌지 않은 회차의 카드면 null
+        gate: ReviewLoop.trailOf(card.payload),
       },
       said ? ChatReview.parse(said) : null,
-      { deliver: fixes - byReview, review: byReview },
     );
   }
 

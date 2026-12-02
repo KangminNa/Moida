@@ -10,7 +10,7 @@ import { CommunitySite } from './community-site';
 
 // 앱 소식 메일 (2026-12-01, 사용자 "A로 해줘": 보낼 때마다 승인, 원칙 7 그대로):
 //   받는 사람 = 그 앱의 확인된 구독자 + 그 앱 소식 받기를 켠 회원 (주소마다 한 통, 주소는 함수 · AI에 가지 않는다)
-//   앱 함수의 broadcast → 보낼 준비(ready) → 관리자가 콘솔에서 보내기. 일꾼의 mail_app_draft → 결재 email.app.send → 승인
+//   앱 함수의 broadcast → 보낼 준비(ready) → 관리자가 콘솔에서 보내기. 에이전트의 mail_app_draft → 결재 email.app.send → 승인
 //   앱마다 하루 한도 · 보내지 않는 시간대, 연결한 글을 기다리고 24시간이면 취소, 해지 링크로 회원의 받기를 끈다
 // 함수 칸 대신 테스트용 칸이 호출 토큰으로 api/fn/modules를 부른다 (email-notify.api.test와 같은 방식).
 // 메일 서버는 TLS 없는 테스트용이라 보내기는 실패한다: 몇 통을 보내려 했는지(연결 수)와 대기열만 본다
@@ -334,7 +334,7 @@ describe('앱 소식 메일 (email, 2026-12-01)', () => {
     assert.equal(await status(), 'cancelled');
   });
 
-  test('일꾼은 초안만: 승인해야 대기열에 오른다 (콘솔의 보내기로는 나가지 않는다), 승인 화면은 미리 보기', async () => {
+  test('에이전트는 초안만: 승인해야 대기열에 오른다 (콘솔의 보내기로는 나가지 않는다), 승인 화면은 미리 보기', async () => {
     ok(await settings({ daily_max: 3 }));
     await db()`DELETE FROM email.sends WHERE app_id = ${site.appId} AND kind = 'app' AND status = 'cancelled'`;
     const token = await leadToken();
@@ -344,12 +344,12 @@ describe('앱 소식 메일 (email, 2026-12-01)', () => {
     const draft = await tool(token, 'mail_app_draft', {
       request_id: randomUUID(),
       app: slug,
-      subject: '일꾼의 요약',
+      subject: '에이전트의 요약',
       body: '## 오늘\n\n- 하나',
     });
     assert.equal(draft.ok, true, JSON.stringify(draft.body));
     assert.equal(draft.body.status, 'draft');
-    assert.equal(draft.body.approval.action, 'email.app.send');
+    assert.equal(draft.body.approval.tool, 'email_app_send');
     const start = await api.request(
       'POST',
       `/api/p/email/sends/${draft.body.send_id}/start`,
@@ -367,12 +367,9 @@ describe('앱 소식 메일 (email, 2026-12-01)', () => {
       (await api.get(`/api/p/email/app-sends/${draft.body.send_id}`, TestUser.visitor)).status,
       403,
     );
-    const asked = await tool(token, 'request_approval', {
+    const asked = await tool(token, 'email_app_send', {
       request_id: randomUUID(),
-      action: 'email.app.send',
-      target_kind: 'email_send',
-      target_id: draft.body.send_id,
-      target_version: 1,
+      send_id: draft.body.send_id,
       note: '오늘의 요약',
     });
     assert.equal(asked.ok, true, JSON.stringify(asked.body));

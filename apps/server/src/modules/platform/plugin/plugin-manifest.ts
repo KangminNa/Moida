@@ -2,20 +2,21 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Database } from '../base/database';
 import { type PluginApp, PluginAppSide, type PluginClient } from './plugin-app';
+import { type PackageCapabilitySpec, PluginCapabilities } from './plugin-capabilities';
 
 // 플러그인 목록 파일(moida-plugin.json). 플러그인이 무엇을 쓰는지 여기에 적힌 것만 허락된다.
 // 서버를 시작할 때 들어 있는 플러그인을 모두 읽고 검사한다. 틀리면 시작하지 않는다.
 
 /** 플러그인이 지원하는 Moida 플러그인 API 버전 */
-const MOIDA_PLUGIN_API = '0.23';
+const MOIDA_PLUGIN_API = '0.26';
 
 /** 웹 화면 자리. 늘릴 때는 웹의 <Slot>과 문서를 함께 고친다 */
-const WEB_SLOTS: readonly string[] = ['post.after', 'store.after'];
+const WEB_SLOTS: readonly string[] = ['store.after'];
 
 /**
  * 서버 확장 지점. 목록 파일의 `uses`에 적고, 켤 때 주인이 허락한 것만 PluginContext가 열어 준다.
  *   event:<무늬>  이벤트 받기 (예: event:blog.post.*)
- *   job:<이름>    일꾼이 간격마다 돌리는 일
+ *   job:<이름>    에이전트가 간격마다 돌리는 일
  *   action:<이름> 주인이 누르는 동작
  *   archive:read  보관 형식 파일 읽기 (vault 비공개 내용 포함)
  *   archive:restore  보관 형식 파일을 빈 Moida에 들여오기
@@ -28,6 +29,7 @@ const WEB_SLOTS: readonly string[] = ['post.after', 'store.after'];
  *   menu          콘솔 메뉴와 화면을 더한다 (목록 파일 menu)
  *   task:request  동작이 task.task.requested 이벤트로 에이전트에게 일을 맡긴다
  *   chat          쓰기 동작이 관리자의 대화에 말을 넣는다 (work.sendChat, 메신저 패키지. 결재는 못 한다)
+ *   source        에이전트가 부른 동작이 그 일의 출처 장부에 검색어 · 읽은 페이지를 남긴다 (work.noteSource, 0.25)
  */
 const USES = [
   /^table$/,
@@ -36,13 +38,14 @@ const USES = [
   /^menu$/,
   /^task:request$/,
   /^chat$/,
+  /^source$/,
   /^delegate:[a-z][a-z0-9_]*$/,
   /^event:[a-z*][a-z_.*]*$/,
   /^job:[a-z][a-z0-9-]*$/,
   /^action:[a-z][a-z0-9-]*$/,
   /^archive:(?:read|restore)$/,
   /^login:[a-z][a-z0-9-]*$/,
-  /^lookup:(?:app|app-id|app-url|news-address|member-address|member-news-address|member-name|post-public)$/,
+  /^lookup:(?:app|app-id|app-url|news-address|member-address|member-news-address|member-name|row-public)$/,
   /^mail$/,
 ];
 
@@ -151,6 +154,8 @@ export class PluginManifest {
     readonly client: PluginClient | null = null,
     /** 앱 모듈로서의 칸 (목록 파일 app, 플러그인 API 0.17). 없으면 null */
     readonly app: PluginApp | null = null,
+    /** 승인을 거치는 능력 (목록 파일 capabilities, 플러그인 API 0.24, Moida 2 S1-c) */
+    readonly capabilities: ReadonlyMap<string, PackageCapabilitySpec> = new Map(),
   ) {}
 
   /** guide의 목록 하나: 글자만, 한 줄 300자 · 12줄까지 (넘으면 목록 파일 문제) */
@@ -173,7 +178,7 @@ export class PluginManifest {
     if (use === 'archive:restore') return '보관 파일을 빈 Moida에 들여와요';
     if (kind === 'archive') return '블로그와 vault의 모든 내용(비공개 포함)을 읽어요';
     if (kind === 'event') return `"${arg}" 이벤트가 생기면 받아요`;
-    if (kind === 'job') return `일꾼이 정해진 간격마다 "${arg}" 작업을 돌려요`;
+    if (kind === 'job') return `에이전트가 정해진 간격마다 "${arg}" 작업을 돌려요`;
     if (kind === 'action') return `관리 동작 "${arg}"을(를) 추가해요`;
     if (kind === 'login')
       return `로그인 방법 "${arg}"을(를) 더해요 (계정 화면에서 연결해 둔 계정으로만 로그인돼요)`;
@@ -349,6 +354,7 @@ export class PluginManifest {
 
     const client = PluginAppSide.clientOf(raw.client, dir, problems);
     const app = PluginAppSide.appOf(raw.app, api, dir, problems);
+    const capabilities = PluginCapabilities.of(raw.capabilities, problems);
 
     if (problems.length > 0) {
       throw new Error(`플러그인 ${name || dir} 목록 파일 문제:\n- ${problems.join('\n- ')}`);
@@ -370,6 +376,7 @@ export class PluginManifest {
       guideSetup,
       client,
       app,
+      capabilities,
     );
   }
 

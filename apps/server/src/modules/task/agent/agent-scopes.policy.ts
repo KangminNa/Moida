@@ -1,7 +1,7 @@
 import { RuleViolation, ValueList } from '../../platform';
 import { AGENT_SCOPE, type AgentScope } from '../task.tables';
 
-// 에이전트의 권한 (Agent의 scopes 규칙). 2026-11-21부터 팀 없는 같은 일꾼이라 모든 에이전트가 모든 권한을 갖는다:
+// 에이전트의 권한 (Agent의 scopes 규칙). 2026-11-21부터 팀 없는 같은 에이전트라 모든 에이전트가 모든 권한을 갖는다:
 // 비공개 읽기 · 초안 · 브라우저 · 코드 · 만들기 · 커넥터를 한 에이전트가 함께 쓴다 (사용자 결정 "비공개도 그냥 읽어").
 // 바깥으로 바뀌는 동작은 원칙 7대로 승인 뒤, 비밀값은 AI를 거치지 않는다 (원칙 8). 칸의 일(code · make)은 빌릴 때 칸 러너로 간다
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. Agent의 규칙과 커넥터가 함께 쓴다

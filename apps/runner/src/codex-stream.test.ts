@@ -35,7 +35,7 @@ describe('codex exec --json', () => {
       item('started', {
         type: 'mcp_tool_call',
         server: 'moida',
-        tool: 'blog_save_draft',
+        tool: 'app_row_save',
         arguments: { title: '초안' },
       }),
       item('completed', { type: 'agent_message', text: '중간 답' }),
@@ -49,7 +49,7 @@ describe('codex exec --json', () => {
       events.map((e) => [e.kind, e.body, e.tokens]),
       [
         ['read', 'search_sessions 러너', 0],
-        ['write', 'blog_save_draft 초안', 0],
+        ['write', 'app_row_save 초안', 0],
         ['result', '초안을 저장했어요', 280],
       ],
       '캐시 읽기는 빼고 센다: 1200 - 1000 + 80',
@@ -64,9 +64,9 @@ describe('codex exec --json', () => {
       item('completed', {
         type: 'mcp_tool_call',
         server: 'moida',
-        tool: 'blog_get_post',
+        tool: 'app_rows',
         status: 'failed',
-        error: { message: '없는 글이에요' },
+        error: { message: '없는 표예요' },
       }),
       item('completed', {
         type: 'file_change',
@@ -77,7 +77,7 @@ describe('codex exec --json', () => {
     assert.deepEqual(
       events.map((e) => [e.kind, e.body]),
       [
-        ['error', 'blog_get_post: 없는 글이에요'],
+        ['error', 'app_rows: 없는 표예요'],
         ['write', '파일 notes.md'],
       ],
     );

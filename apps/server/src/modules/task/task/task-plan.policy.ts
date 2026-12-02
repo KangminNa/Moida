@@ -6,6 +6,9 @@ export interface TaskPlanRow {
   steps: readonly string[];
   criteria: readonly string[];
   mustNot: readonly string[];
+  /** 일 장부 (Moda 2 S4a, docs/운영.md 4장): 확인한 사실(출처와 함께) · 추측(확인할 방법과 함께). 다시 세울 때 바꿀 수 있다 */
+  facts?: readonly string[];
+  guesses?: readonly string[];
 }
 
 // 큰 일은 계획 먼저 (2026-11-20, ECC의 "만드는 쪽은 완료 조건을 고치지 못한다"): 일을 맡은 에이전트가 하위 작업을 나눠
@@ -17,6 +20,8 @@ export class TaskPlan {
   static readonly STEPS_MAX = 8;
   static readonly CRITERIA_MAX = 8;
   static readonly MUST_NOT_MAX = 5;
+  static readonly FACTS_MAX = 8;
+  static readonly GUESSES_MAX = 6;
   static readonly LINE_MAX = 200;
   private static readonly NOTE_MAX = 2000;
 
@@ -58,7 +63,13 @@ export class TaskPlan {
       throw new RuleViolation(
         '다시 세울 때도 완료 조건은 그대로예요 (criteria를 비우거나 처음 것 그대로)',
       );
-    const next = { steps: plan.steps, criteria: before.criteria, mustNot: plan.mustNot };
+    const next = {
+      steps: plan.steps,
+      criteria: before.criteria,
+      mustNot: plan.mustNot,
+      facts: plan.facts ?? [],
+      guesses: plan.guesses ?? [],
+    };
     return ProgressLedger.replanned({ ...payload, plan: next });
   }
 
@@ -72,6 +83,8 @@ export class TaskPlan {
       steps: texts(plan.steps),
       criteria: texts(plan.criteria),
       mustNot: texts(plan.mustNot),
+      facts: texts(plan.facts),
+      guesses: texts(plan.guesses),
     };
   }
 
@@ -88,12 +101,17 @@ export class TaskPlan {
     return found;
   }
 
-  /** 검토 · 검수 지시문의 자리 (계획이 없으면 둘 다 null) */
-  static fields(plan: TaskPlanRow | null): { criteria: string | null; mustNot: string | null } {
+  /** 검토 · Moda 판단 지시문의 자리 (계획이 없으면 모두 null). guesses: 일 장부의 추측 (확인하지 못했으면 근거가 아니다) */
+  static fields(plan: TaskPlanRow | null): {
+    criteria: string | null;
+    mustNot: string | null;
+    guesses: string | null;
+  } {
     const list = (lines: readonly string[]) => lines.map((l) => `- ${l}`).join('\n') || null;
     return {
       criteria: plan ? list(plan.criteria) : null,
       mustNot: plan ? list(plan.mustNot) : null,
+      guesses: plan ? list(plan.guesses ?? []) : null,
     };
   }
 
@@ -106,6 +124,8 @@ export class TaskPlan {
       block('단계', plan.steps),
       block('완료 조건', plan.criteria),
       block('하지 말 것', plan.mustNot),
+      block('확인한 사실', plan.facts ?? []),
+      block('추측', plan.guesses ?? []),
     ]
       .filter(Boolean)
       .join('\n')

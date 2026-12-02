@@ -7,10 +7,9 @@ import {
   ValueList,
 } from '../../platform';
 import { PAGE_VISIBILITY, type PageNew, type PageRevisionNew, type PageRow } from '../blog.tables';
-import { Menu } from '../menu/menu';
-import { SlugPolicy } from '../post/slug.policy';
 import { PageView } from './page.view';
 import type { PageFiles } from './page-files';
+import { SlugPolicy } from './slug.policy';
 
 // 페이지 하나 (blog.pages + blog.page_revisions, 기획서 결정 2026-11-12).
 // AI가 만든 HTML 묶음을 블로그처럼 바깥 주소(/pages/<이름>/)로 내보낸다. 판은 추가만 하고(트리거), 보이는 판(current_seq)을 옮긴다.
@@ -111,32 +110,15 @@ export class Page extends TableEntity<PageRow, PageNew> {
     this.announce();
   }
 
-  /**
-   * 메뉴에 올리기 (2차 6단계, 관리자): 페이지 모음 · 페이지 하나 메뉴에. null은 빼기. 보이는 것은 공개 범위가 정한다.
-   * others: 그 메뉴에 이미 있는 다른 페이지 수 (페이지 하나 메뉴에는 하나만)
-   */
-  placeIn(menu: Menu | null, others: number, now: Date): void {
-    menu?.assertHolds('page');
-    if (menu?.kind === Menu.PAGE && others > 0)
-      throw new RuleViolation('페이지 하나 메뉴에는 페이지가 하나만 들어가요');
-    if ((menu?.id ?? null) === this.row.menu_id) return;
-    // 메뉴에 올린 페이지는 그 메뉴의 앱에 든다 (스토어 1단계). 메뉴에서 빼도 앱에는 그대로 있다
-    if (menu) this.put('app_id', menu.appId);
-    this.put('menu_id', menu?.id ?? null);
-    this.put('updated_at', now);
-    this.announce();
-  }
-
   /** 든 앱 (스토어 1단계). null이면 앱 밖의 페이지 (/pages/<이름>/) */
   get appId(): string | null {
     return this.row.app_id;
   }
 
-  /** 앱에 넣기 · 빼기 (스토어 1단계, 관리자 · 앱 만들기). 다른 앱으로 가면 메뉴에서는 빠진다 */
+  /** 앱에 넣기 · 빼기 (스토어 1단계, 관리자 · 앱 지우기) */
   moveToApp(appId: string | null, now: Date): void {
     if (appId === this.row.app_id) return;
     this.put('app_id', appId);
-    this.put('menu_id', null);
     this.put('updated_at', now);
     this.announce();
   }

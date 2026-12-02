@@ -32,12 +32,12 @@ export class CollectState extends DeviceState {
 
 // moida connect의 세션 저장 단계 (2차 4, Claude Code만): 세션 저장 기기(세션 올리기만, 권한 upload) · SessionEnd 훅.
 //   ~/.claude/settings.json    SessionEnd 훅을 더한다 (있던 훅은 그대로)
-// 훅(~/.moida/bin/moida-collect.mjs)은 일꾼을 떼어 띄우고 곧바로 끝난다. 일꾼이 그 세션을 글로 바꿔 블로그에 올린다.
+// 훅(~/.moida/bin/moida-collect.mjs)은 에이전트를 떼어 띄우고 곧바로 끝난다. 에이전트가 그 세션을 글로 바꿔 블로그에 올린다.
 // 저장소마다 끄려면 저장소 맨 위의 .moida.json에 "collect": false.
 export class CollectSetup extends DeviceSetup {
   private static readonly SCRIPT = 'moida-collect.mjs';
   private static readonly EVENT = 'SessionEnd';
-  /** Claude Code가 훅을 기다리는 시간(초). 훅은 일꾼만 띄우고 1초 안에 끝낸다 */
+  /** Claude Code가 훅을 기다리는 시간(초). 훅은 에이전트만 띄우고 1초 안에 끝낸다 */
   private static readonly HOOK_SECONDS = 5;
   protected readonly kind = DeviceKind.COLLECT;
   protected readonly hooksLabel = '세션 저장 훅';

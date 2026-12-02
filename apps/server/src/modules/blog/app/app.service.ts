@@ -18,9 +18,7 @@ import {
   type Sql,
   type VersionInput,
 } from '../../platform';
-import { MenuRepository } from '../menu/menu.repository';
 import { PageRepository } from '../page/page.repository';
-import { PostRepository } from '../post/post.repository';
 import { App } from './app';
 import type {
   CheckDomainInput,
@@ -164,8 +162,7 @@ export class AppService extends EntityService<App> {
   }
 
   /**
-   * 지운다. 페이지 앱의 페이지는 앱 밖으로 풀고, 휴지통의 글은 앱에서 빼 휴지통에 그대로 둔다.
-   * 글 · 페이지 · 호가 남아 있으면 409 (먼저 옮기거나 지운다). 회원이 있으면 409.
+   * 지운다. 앱에 든 페이지는 앱 밖으로 푼다. 회원이 있으면 409.
    * 앱 데이터의 줄이 남아 있으면 withData일 때만 지운다 (표는 community가 blog.app.changed deleted를 받아 치운다)
    */
   async remove(actor: Actor, req: RemoveAppInput): Promise<void> {
@@ -188,24 +185,12 @@ export class AppService extends EntityService<App> {
         page.moveToApp(null, new Date());
         await pages.save(page);
       }
-      // 휴지통의 글은 앱에서 빼 둔다 (휴지통에는 그대로): 옮길 수 없는 글이 지우기를 막지 않게
-      const posts = new PostRepository(tx);
-      for (const post of await posts.lockTrashedIn(spaceId, { appId: app.id })) {
-        post.unplaceTrashed(true, actor, new Date());
-        await posts.save(post);
-      }
-      const left = await apps.contents(app.id);
-      if (left.posts + left.issues > 0)
-        throw new Conflict(
-          `앱에 글 ${left.posts}개 · 호 ${left.issues}개가 있어 지우지 못해요. 다른 앱으로 옮기거나 지운 뒤 지워요`,
-        );
       app.remove();
       // 회원 글을 받는 앱은 위의 remove가 먼저 막는다 (그쪽 문구가 맞다). 여기서 던지면 위의 옮기기도 모두 되돌아간다
       if (members)
         throw new Conflict(`앱에 ${members}이 남아 있어 지우지 못해요. 비공개로 바꿔 주세요`);
       if (rows)
         throw new Conflict(`앱에 ${rows}이 남아 있어요. 내보낸 뒤 데이터와 함께 삭제해 주세요`);
-      await new MenuRepository(tx).removeAllIn(app.id);
       await apps.remove(app);
     });
     this.gate.stale();

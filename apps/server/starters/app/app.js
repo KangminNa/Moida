@@ -1,5 +1,5 @@
-// 시작 코드의 화면 그리기: moida-data 블록 하나로 첫 화면 · 글 · 메뉴 · 호 · 커뮤니티 글을 그린다.
-// 글 본문(post.html)은 Moida가 거른 HTML이고, 그 밖의 글자는 모두 textContent로 넣는다.
+// 시작 코드의 화면 그리기: moida-data 블록(약속 moida: 2) 하나로 첫 화면 · 페이지 · 커뮤니티 글을 그린다.
+// 글자는 모두 textContent로 넣는다. 앱의 글 · 데이터는 앱 표(moida.json의 tables)에 두고 moida.from(표)로 읽는다.
 (function () {
   var block = document.getElementById('moida-data');
   var data = block ? JSON.parse(block.textContent) : {};
@@ -24,9 +24,7 @@
     items.forEach(function (item) {
       var li = el('li');
       li.appendChild(link(item.title || '제목 없음', item.url));
-      var meta = item.dateText || (item.number ? item.number + '호' : '');
-      if (meta) li.appendChild(el('span', 'date', meta));
-      if (item.excerpt || item.intro) li.appendChild(el('p', 'excerpt', item.excerpt || item.intro));
+      if (item.dateText) li.appendChild(el('span', 'date', item.dateText));
       ul.appendChild(li);
     });
     return ul;
@@ -86,45 +84,18 @@
   var home = document.getElementById('home');
   home.textContent = app.name || '';
   home.href = data.base || './';
-  var menus = document.getElementById('menus');
-  (data.menus || []).forEach(function (m) {
-    menus.appendChild(link(m.name, m.url, m.active ? 'active' : ''));
-  });
-
   var parts = [];
-  if (data.screen === 'post' && data.post) {
-    var article = el('article', 'article');
-    article.appendChild(el('h1', null, data.post.title));
-    if (data.post.dateText) article.appendChild(el('p', 'date', data.post.dateText));
-    var body = el('div', 'body');
-    body.innerHTML = data.post.html || '';
-    article.appendChild(body);
-    if (data.post.back) article.appendChild(link('목록으로', data.post.back, 'back'));
-    parts.push(article);
-  } else if (data.screen === 'issue' && data.issue) {
-    parts.push(el('h1', null, data.issue.number + '호 · ' + data.issue.title));
-    if (data.issue.intro) parts.push(el('p', 'lead', data.issue.intro));
-    parts.push(list(data.issue.posts, '이 호에 실린 글이 없어요'));
-  } else if (data.screen === 'menu' && data.menu) {
-    parts.push(el('h1', null, data.menu.name));
-    if (data.menu.isIssues) parts.push(list(data.issues, '아직 발행한 호가 없어요'));
-    else if (data.menu.isPages || data.menu.isPage)
-      parts.push(list(data.pages, '아직 공개한 페이지가 없어요'));
-    else parts.push(list(data.posts, '아직 공개한 글이 없어요'));
-  } else if (data.screen === 'topic') {
+  if (data.screen === 'topic') {
     parts.push(topic());
   } else if (data.screen === 'home' || !data.screen) {
     parts.push(el('h1', null, app.name || ''));
     if (app.description) parts.push(el('p', 'lead', app.description));
-    if (data.issue) parts.push(section('최신 호 · ' + data.issue.title, list(data.issue.posts, '')));
-    if (data.posts && data.posts.length) parts.push(section('글', list(data.posts, '')));
     if (data.pages && data.pages.length) parts.push(section('페이지', list(data.pages, '')));
     if (app.members) parts.push(section('글', topics()));
   } else {
     parts.push(el('h1', null, '없는 화면이에요'));
     parts.push(link('처음으로', data.base || './', 'back'));
   }
-  if (data.more) parts.push(link('다음 쪽', data.more.url, 'more'));
   screen.textContent = '';
   parts.forEach(function (p) {
     screen.appendChild(p);

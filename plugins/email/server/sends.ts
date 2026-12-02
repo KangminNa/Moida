@@ -15,21 +15,22 @@ import { MailLimits } from './usage';
 import { DoneView, OverviewView, SendView, SubscriberView, UsageView } from './views';
 
 // 새 글 소식 (2026-11-26): 앱의 글이 공개되면 소식(ready)이 생기고, 관리자가 콘솔(일 › 메일 구독)에서
-// 보내기를 눌러야 받는 사람마다 한 줄씩 대기열에 올라 일꾼이 보낸다 (원칙 7: 바깥 전송은 사람이 정한다).
-// 글 하나에 소식은 한 번 (다시 공개돼도, post_id UNIQUE).
+// 보내기를 눌러야 받는 사람마다 한 줄씩 대기열에 올라 에이전트가 보낸다 (원칙 7: 바깥 전송은 사람이 정한다).
+// 글 하나에 소식은 한 번 (다시 공개돼도, post_id UNIQUE). 2026-12-02(플러그인 API 0.26, Moida 2 S5c)부터 글은 앱 표의 줄이다:
+// 처음 공개한 줄(community.app_row.published)을 받고, post_id 칸에 줄 id를 둔다
 
 type PublishedInput = {
   spaceId: string;
-  postId: string;
-  appId: string | null;
-  slug: string;
+  rowId: string;
+  appId: string;
   title: string;
-  status: string;
-  /** 글의 앞부분 (공개 글이면 코어가 싣는다, 2026-11-29) */
-  excerpt: string;
+  /** 줄의 요약 칸 (RSS의 summary) */
+  summary: string;
+  /** 앱 안의 주소 (RSS의 path, 없으면 ?id=<줄>) */
+  path: string;
 };
 
-/** blog.post.published: 구독자가 있는 공개 앱의 글이면 소식 하나 (서버 자신) */
+/** community.app_row.published: 구독자가 있는 공개 앱의 글(줄)이면 소식 하나 (서버 자신) */
 export class PostPublished extends Command<PublishedInput> {
   readonly name = 'postPublished';
   readonly allow = Operation.SYSTEM;
@@ -42,21 +43,20 @@ export class PostPublished extends Command<PublishedInput> {
   }
 
   input(raw: unknown): PublishedInput {
-    const app = (raw as { appId?: unknown } | null)?.appId;
     return this.fields(raw, (f) => ({
       spaceId: f.uuid('spaceId'),
-      postId: f.uuid('postId'),
-      appId: typeof app === 'string' ? f.uuid('appId') : null,
-      slug: f.text('slug', 300),
+      rowId: f.uuid('rowId'),
+      appId: f.uuid('appId'),
       title: f.optionalText('title', 300) ?? '',
-      status: f.text('status', 20),
-      excerpt: f.optionalText('excerpt', 2000) ?? '',
+      summary: f.optionalText('summary', 2000) ?? '',
+      path: f.text('path', 300),
     }));
   }
 
   async run(work: Work, _actor: Actor, input: PublishedInput): Promise<DoneView> {
-    if (!this.site || !input.appId || input.status !== 'published') return new DoneView(false);
-    if (await work.exists(sends, { post_id: input.postId })) return new DoneView(false);
+    if (!this.site || input.path.startsWith('/') || input.path.includes('//'))
+      return new DoneView(false);
+    if (await work.exists(sends, { post_id: input.rowId })) return new DoneView(false);
     if (
       !(await work.exists(subscribers, {
         app_id: input.appId,
@@ -79,11 +79,11 @@ export class PostPublished extends Command<PublishedInput> {
       space_id: input.spaceId,
       app_id: input.appId,
       app_name: name.slice(0, 100),
-      post_id: input.postId,
+      post_id: input.rowId,
       title: (input.title || '새 글').slice(0, 300),
-      link: `${base}posts/${encodeURIComponent(input.slug)}`,
-      // 새 글 소식의 body는 글의 앞부분 (소식 메일에 요약으로, 가입자 소식은 본문)
-      body: input.excerpt.trim().slice(0, PostPublished.EXCERPT) || null,
+      link: `${base}${input.path}`,
+      // 새 글 소식의 body는 글의 요약 (소식 메일에 요약으로, 가입자 소식은 본문)
+      body: input.summary.trim().slice(0, PostPublished.EXCERPT) || null,
       status: 'ready',
     });
     return new DoneView(true);
@@ -208,7 +208,7 @@ export class StartSend extends Command<IdInput> {
     if (send.kind === 'news')
       throw new Conflict('가입자 소식 메일은 대화의 결과 카드에서 승인하면 나가요');
     if ((send.kind === 'app' || send.kind === 'list') && send.status === 'draft')
-      throw new Conflict('일꾼이 쓴 소식 메일은 대화의 결과 카드에서 승인하면 나가요');
+      throw new Conflict('에이전트가 쓴 소식 메일은 대화의 결과 카드에서 승인하면 나가요');
     if (send.status !== 'ready') throw new Conflict('이미 보냈거나 취소한 소식이에요');
     // 앱 소식 메일 (2026-12-01): 연결 글을 기다리거나 보내지 않는 시간대를 지나 보낸다
     if (send.kind === 'app' || send.kind === 'list') {

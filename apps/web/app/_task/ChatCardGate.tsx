@@ -1,24 +1,30 @@
 import type { ChatCard } from './types';
 
-// 결과 카드의 전달 전 검토 (2026-11-29, 서버 ChatGate): 기계 검사 · QA → 검토자 → 대표 확인을 회차마다 한 줄로,
+// 결과 카드의 검토 루프 (서버 ReviewLoop, Moda 2 S4a): 기계 검사 → 검토 점수 → Moda 판단을 회차마다 한 줄로,
 // 통과하지 못했으면 "검토를 통과하지 못했어요"와 남은 문제를 단계별로 보인다 (통과로 보이지 않게).
 // QA가 바깥 연동을 테스트용 응답으로 확인했으면 "배포 뒤 확인할 것"을 함께 보인다 (2026-11-29).
 
-const STAGES: Record<string, string> = { qa: 'QA', review: '검토자', accept: '대표 확인' };
+const STAGES: Record<string, string> = {
+  qa: '기계 검사',
+  review: '검토 점수',
+  accept: 'Moda 판단',
+};
 
 const STOPPED: Record<string, string> = {
   rounds: '고치는 횟수를 다 썼어요',
   stalled: '고쳐도 나아지지 않아 멈췄어요',
   waiting: '승인을 기다리는 회차라 고치지 못했어요',
   unfinished: '일이나 검토가 끝나지 못했어요',
+  stopped: 'Moda가 그만하기로 했어요',
 };
 
 type Stage = NonNullable<ChatCard['gate']>['rounds'][number][number];
 
-/** 단계 하나: 통과 · 고칠 것 n개 */
+/** 단계 하나: 통과 · 고칠 것 n개 (점수가 있으면 평균) */
 function stageText(stage: Stage): string {
   const name = STAGES[stage.stage] ?? stage.stage;
-  if (stage.ok) return `${name} 통과`;
+  const score = stage.score !== null ? ` ${stage.score}점` : '';
+  if (stage.ok) return `${name}${score} 통과`;
   return `${name} 고칠 것 ${stage.notes.length}`;
 }
 

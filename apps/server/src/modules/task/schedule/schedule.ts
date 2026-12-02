@@ -342,7 +342,7 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
     return `${Schedule.REQUEST_PREFIX}${this.id}:`;
   }
 
-  /** 이 시각에 만드는 작업의 request_id. 일꾼이 두 번 돌아도 작업은 하나다 */
+  /** 이 시각에 만드는 작업의 request_id. 에이전트가 두 번 돌아도 작업은 하나다 */
   requestIdFor(slot: Date): string {
     return `${this.requestPrefix}${slot.toISOString()}`;
   }

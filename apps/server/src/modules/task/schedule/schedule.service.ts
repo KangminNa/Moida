@@ -34,7 +34,7 @@ import { SchedulePolicy } from './schedule.policy';
 import { ScheduleRepository } from './schedule.repository';
 import { ScheduleEdit } from './schedule-edit';
 
-// 스케줄(자동화 레시피) 쓰기: 주인이 만들고 · 고치고 · 지우고 · 지금 한 번 돌리고, 일꾼이 1분마다 때가 된 것을 돌린다.
+// 스케줄(자동화 레시피) 쓰기: 주인이 만들고 · 고치고 · 지우고 · 지금 한 번 돌리고, 에이전트가 1분마다 때가 된 것을 돌린다.
 // 한 번 돌리기는 어디로에 따라 작업 하나(task) · 페이지 만들기 일 하나(page) · 대표의 대화 회차 하나(chat, 처음이면 대화를 연다, O-2).
 // 작업은 request_id(schedule:<스케줄>:<시각>)로, 회차는 그 요청(payload.chat.requestId)으로 한 번만 생긴다.
 // 지시와 지킬 것은 지시문 틀 recipe로 묶는다. 앞 레시피의 일이 끝나면 그 뒤의 레시피가 돈다 (follow, ScheduleFollowHandler).
@@ -145,7 +145,7 @@ export class ScheduleService extends EntityService<Schedule> {
   }
 
   /**
-   * 때가 된 스케줄을 돌린다 (일꾼이 1분마다). 다음 시각으로 넘기고, 일을 만들 수 있을 때만 만든다.
+   * 때가 된 스케줄을 돌린다 (에이전트가 1분마다). 다음 시각으로 넘기고, 일을 만들 수 있을 때만 만든다.
    * 만들지 않는 때: 담당이 멈췄거나 한도로 쉼, 앞 일(작업 · 대화 회차)이 아직 끝나지 않음, 가리키는 페이지를 고치는
    * 다른 일이 돎, 하루 한도에 닿음. 만든 작업 수를 돌려준다
    */
@@ -181,7 +181,7 @@ export class ScheduleService extends EntityService<Schedule> {
 
   /**
    * 레시피의 일이 끝났다 (계기 after, ScheduleFollowHandler): 그 뒤에 도는 레시피를 돌린다. 끝난 작업 하나에 한 번만
-   * (일꾼이 같은 이벤트를 두 번 넘겨도). 담당이 쉬거나 앞 일이 안 끝났거나 하루 한도면 그 레시피는 이번에 건너뛴다
+   * (에이전트가 같은 이벤트를 두 번 넘겨도). 담당이 쉬거나 앞 일이 안 끝났거나 하루 한도면 그 레시피는 이번에 건너뛴다
    */
   async follow(actor: Actor, spaceId: string, taskId: string): Promise<number> {
     actor.assertOwnerOrSystem();

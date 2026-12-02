@@ -13,7 +13,7 @@ export class ScheduleRepository extends TableRepository<ScheduleRow, Schedule> {
     return Schedule.restore(row);
   }
 
-  /** 켜져 있고 때가 된 스케줄을 때 순서로 잠근다 (모든 공간). 다른 일꾼이 잡은 줄은 건너뛴다 */
+  /** 켜져 있고 때가 된 스케줄을 때 순서로 잠근다 (모든 공간). 다른 에이전트가 잡은 줄은 건너뛴다 */
   async lockDue(now: Date, limit: number): Promise<readonly Schedule[]> {
     // 칸 자체를 조건으로: 조건 규칙의 enabled = $1은 일반 계획에서 부분 색인 schedules_due_idx(WHERE enabled)를 못 쓴다
     const rows = await this.sql<ScheduleRow[]>`

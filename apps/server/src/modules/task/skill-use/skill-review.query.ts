@@ -3,17 +3,17 @@ import { type Actor, BaseQuery, Forbidden } from '../../platform';
 import type { TaskRow } from '../task.tables';
 import { type SkillReviewNote, SkillReviews } from './skill-review.policy';
 
-/** 끝난 일의 일꾼 (역할 일꾼일 때만 점검을 본다) */
+/** 끝난 일의 에이전트 (역할 에이전트일 때만 점검을 본다) */
 interface DoneWorker {
   agent_id: string;
   role: string;
 }
 
-// 역할의 성장 점검의 읽기 (2026-11-28, SkillReviews): 끝난 일이 역할 일꾼의 것인지, 지난 점검, 그 뒤로 끝낸 일의 수,
-// 그 역할 일꾼의 일에 관리자가 남긴 수정 요청 메모. 일꾼(SystemActor)이 부른다. 공간 밖은 읽지 않는다
+// 역할의 성장 점검의 읽기 (2026-11-28, SkillReviews): 끝난 일이 역할 에이전트의 것인지, 지난 점검, 그 뒤로 끝낸 일의 수,
+// 그 역할 에이전트의 일에 관리자가 남긴 수정 요청 메모. 에이전트(SystemActor)이 부른다. 공간 밖은 읽지 않는다
 @Injectable()
 export class SkillReviewQuery extends BaseQuery {
-  /** 끝난 일을 맡은 역할 일꾼. 역할 일꾼이 아니거나 점검 일 자체면 null */
+  /** 끝난 일을 맡은 역할 에이전트. 역할 에이전트가 아니거나 점검 일 자체면 null */
   async workerOf(actor: Actor, spaceId: string, taskId: string): Promise<DoneWorker | null> {
     SkillReviewQuery.assertSpace(actor, spaceId);
     const [row] = await this.sql<DoneWorker[]>`
@@ -39,7 +39,7 @@ export class SkillReviewQuery extends BaseQuery {
     return row ?? null;
   }
 
-  /** since 뒤로 그 일꾼이 끝낸 일의 수 (점검 일은 빼고) */
+  /** since 뒤로 그 에이전트가 끝낸 일의 수 (점검 일은 빼고) */
   async doneSince(actor: Actor, agentId: string, since: Date | null): Promise<number> {
     if (actor.spaceId !== null) throw new Forbidden('system');
     const [row] = await this.sql<{ n: number }[]>`
@@ -50,7 +50,7 @@ export class SkillReviewQuery extends BaseQuery {
     return Number(row?.n ?? 0);
   }
 
-  /** 그 일꾼의 일에 관리자가 사람으로서 남긴 최근 수정 요청 메모 */
+  /** 그 에이전트의 일에 관리자가 사람으로서 남긴 최근 수정 요청 메모 */
   async notes(actor: Actor, spaceId: string, agentId: string): Promise<SkillReviewNote[]> {
     SkillReviewQuery.assertSpace(actor, spaceId);
     return this.sql<SkillReviewNote[]>`

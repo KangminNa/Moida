@@ -3,10 +3,11 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { CommunitySite } from '../../../testing/community-site';
+import { pauseGateReviewer } from '../../../testing/gate-reviewer';
 import { Database, OutboxWorker } from '../../platform';
 
 // 설정 바꾸기 제안 (2026-11-15 C · D): get_settings → propose_setting(미리 해 보기 + 결재 task.setting.change) → 승인 → 적용.
-// 러너는 MCP로, 관리자는 REST로 들어오고 승인 뒤 적용은 outbox와 일꾼을 실제로 거친다. AI는 띄우지 않는다.
+// 러너는 MCP로, 관리자는 REST로 들어오고 승인 뒤 적용은 outbox와 에이전트를 실제로 거친다. AI는 띄우지 않는다.
 // 제안하는 쪽은 대표(O-2)이거나 승인 동작에 설정 바꾸기를 넣어 준 에이전트. 대표의 continue는 적용 뒤 같은 대화의 회차를 연다.
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
@@ -79,7 +80,7 @@ async function drain(): Promise<void> {
 /** 공간의 대표 (O-2). before에서 첫 대화를 열어 만들어 둔다 */
 const lead = async (): Promise<Json> => ok(await api.get('/api/agents/lead', owner)).lead;
 
-/** 대표와 일꾼 하나 (팀은 2026-11-21에 없앴다). 대표의 일을 러너가 빌린 토큰 */
+/** 대표와 에이전트 하나 (팀은 2026-11-21에 없앴다). 대표의 일을 러너가 빌린 토큰 */
 async function partner() {
   const boss = await lead();
   const member = await agent({ model: 'sonnet' });
@@ -321,16 +322,7 @@ describe('설정 바꾸기: 목록 (D)', () => {
     const { token } = await partner();
     const { kinds } = await call(token, 'get_settings');
     const lists = (kinds as Json[]).map((k) => k.kind);
-    for (const kind of [
-      'team',
-      'schedules',
-      'menus',
-      'site',
-      'notices',
-      'tidy',
-      'projects',
-      'plugins',
-    ])
+    for (const kind of ['team', 'schedules', 'site', 'notices', 'tidy', 'projects', 'plugins'])
       assert.ok(lists.includes(kind), kind);
     assert.ok(!lists.includes('goals'), '목표는 없앴다 (2026-11-28)');
   });
@@ -528,50 +520,19 @@ describe('설정 바꾸기: 다른 모듈의 설정 (D)', () => {
     const approval = ok(await api.get(`/api/approvals/${stale.approval_id}`, owner));
     assert.notEqual(approval.status, 'pending');
   });
-
-  test('블로그 메뉴: 만들기는 승인 뒤에 생기고, 종류는 만들 때만', async () => {
-    const { token } = await partner();
-    const name = `메뉴 ${randomUUID().slice(0, 6)}`;
-    const made = await propose(token, {
-      setting: 'menu',
-      op: 'create',
-      fields: {
-        app_id: await api.blogApp(owner),
-        name,
-        kind: 'posts',
-        slug: `m-${randomUUID().slice(0, 6)}`,
-        policy: '짧게',
-      },
-    });
-    await decide(made.approval_id);
-    const { token: next } = await partner();
-    const { menus } = await call(next, 'get_settings', { kind: 'menus' });
-    const menu = (menus as Json[]).find((m) => m.name === name) as Json;
-    assert.deepEqual([menu.kind, menu.policy], ['posts', '짧게']);
-    const kind = await tool(next, 'propose_setting', {
-      request_id: randomUUID(),
-      setting: 'menu',
-      op: 'edit',
-      target_id: menu.id,
-      version: menu.version,
-      fields: { kind: 'issues' },
-      note: '왜',
-    });
-    assert.equal(kind.body.code, 'rule_violation');
-  });
 });
 
 describe('설정 바꾸기: 스토어의 앱 (스토어 1단계)', () => {
   const propose = (token: string, fields: Json) =>
     call(token, 'propose_setting', { request_id: randomUUID(), note: '왜', ...fields });
 
-  test('만들기는 승인 뒤에 비공개로 생기고 시작 메뉴도 함께. 공개 여부는 제안하지 못한다', async () => {
+  test('만들기는 승인 뒤에 비공개로 생긴다. 공개 여부는 제안하지 못한다', async () => {
     const { token } = await partner();
     const slug = `ai-${randomUUID().slice(0, 6)}`;
     const made = await propose(token, {
       setting: 'app',
       op: 'create',
-      fields: { name: '요리 블로그', slug, kind: 'blog', menus: ['레시피', '맛집'] },
+      fields: { name: '요리 블로그', slug, kind: 'blog' },
     });
     assert.equal((await api.get(`/api/apps/by-slug/${slug}`, owner)).status, 404, '승인 전');
     await decide(made.approval_id);
@@ -579,11 +540,6 @@ describe('설정 바꾸기: 스토어의 앱 (스토어 1단계)', () => {
     const { apps } = await call(next, 'get_settings', { kind: 'apps' });
     const app = (apps as Json[]).find((a) => a.slug === slug) as Json;
     assert.deepEqual([app.name, app.kind, app.visibility], ['요리 블로그', 'blog', 'private']);
-    const menus = ok(await api.get(`/api/menus?app=${slug}`, owner)).menus as Json[];
-    assert.deepEqual(
-      menus.map((m) => m.name),
-      ['레시피', '맛집'],
-    );
     const open = await tool(next, 'propose_setting', {
       request_id: randomUUID(),
       setting: 'app',
@@ -659,17 +615,17 @@ describe('설정 바꾸기: 스토어의 앱 (스토어 1단계)', () => {
 });
 
 describe('설정 바꾸기: 플러그인 설정 (D)', () => {
-  const giscus = { repo: 'me/blog', repoId: 'R_1', category: 'Comments', categoryId: 'DIC_1' };
-
   test('켜진 플러그인의 비밀이 아닌 칸만. 줄은 모두 굵고 이름표는 목록 파일의 label, 비밀 칸은 값을 보이지 않는다', async () => {
     ok(
-      await api.request('PUT', '/api/plugins/comments-giscus/settings', owner, { values: giscus }),
+      await api.request('PUT', '/api/plugins/web-search/settings', owner, {
+        values: { dailyLimit: '100' },
+      }),
     );
-    ok(await api.request('POST', '/api/plugins/comments-giscus/enable', owner));
+    ok(await api.request('POST', '/api/plugins/web-search/enable', owner));
     try {
       const { token } = await partner();
       const { plugins } = await call(token, 'get_settings', { kind: 'plugins' });
-      const listed = (plugins as Json[]).find((p) => p.name === 'comments-giscus') as Json;
+      const listed = (plugins as Json[]).find((p) => p.name === 'web-search') as Json;
       assert.equal(listed.enabled, true);
       const sync = (plugins as Json[]).find((p) => p.name === 'sync-github') as Json;
       const secret = (sync.settings as Json[]).find((s) => s.key === 'token') as Json;
@@ -693,35 +649,38 @@ describe('설정 바꾸기: 플러그인 설정 (D)', () => {
         request_id: randomUUID(),
         setting: 'plugin',
         op: 'edit',
-        target_name: 'comments-giscus',
-        fields: { repo: 'me/other' },
-        note: '저장소를 옮겼어요',
+        target_name: 'web-search',
+        fields: { dailyLimit: '50' },
+        note: '검색을 줄이려고요',
       });
       const [line] = proposed.changes as Json[];
       assert.deepEqual(
         [line?.field, line?.before, line?.after, line?.grant],
-        ['repo', 'me/blog', 'me/other', true],
+        ['dailyLimit', '100', '50', true],
       );
       assert.equal(typeof line?.label, 'string');
       await decide(proposed.approval_id);
+      const { token: next } = await partner();
+      const { plugins: after } = await call(next, 'get_settings', { kind: 'plugins' });
+      const search = (after as Json[]).find((p) => p.name === 'web-search') as Json;
       assert.equal(
-        ok(await api.get('/api/plugins/comments-giscus/settings')).settings.repo,
-        'me/other',
+        ((search.settings as Json[]).find((x) => x.key === 'dailyLimit') as Json).value,
+        '50',
       );
     } finally {
-      await api.request('POST', '/api/plugins/comments-giscus/disable', owner);
+      await api.request('POST', '/api/plugins/web-search/disable', owner);
     }
   });
 });
 
 describe('설정 바꾸기: 막는 것', () => {
-  test('일꾼은 승인 동작에 넣어 주지 않으면 읽지도 제안하지도 못한다 (기본으로는 대표만, O-2)', async () => {
+  test('에이전트는 승인 동작에 넣어 주지 않으면 읽지도 제안하지도 못한다 (기본으로는 대표만, O-2)', async () => {
     const plain = await agent();
     const res = await tool(String((await take(plain.id)).run_token), 'get_settings', {
       kind: 'team',
     });
     assert.deepEqual([res.ok, res.body.code], [false, 'forbidden']);
-    // 모든 일꾼이 브라우저를 써도(2026-11-21) 넣어 준 일꾼은 읽는다
+    // 모든 에이전트가 브라우저를 써도(2026-11-21) 넣어 준 에이전트는 읽는다
     const allowed = await agent({ approvalActions: ['task.setting.change'] });
     const job = await take(allowed.id);
     assert.equal((await tool(String(job.run_token), 'get_settings', { kind: 'team' })).ok, true);
@@ -749,6 +708,15 @@ describe('설정 바꾸기: 막는 것', () => {
 });
 
 describe('승인 뒤 이어서 (O-2): 대표의 propose_setting continue', () => {
+  // 카드의 모양 · 결재 흐름만 본다: 검토 루프의 검토 에이전트를 멈춰 카드가 바로 실리게 (검토 루프는 review-loop.api.test)
+  let restoreReviewer: () => Promise<void> = async () => {};
+  before(async () => {
+    restoreReviewer = await pauseGateReviewer(db);
+  });
+  after(async () => {
+    await restoreReviewer();
+  });
+
   /** 대화를 열고 대표의 회차를 러너가 빌린다 */
   async function chatTurn(message: string): Promise<{ chat: Json; job: Json }> {
     const chat = ok(
@@ -899,7 +867,7 @@ describe('설정 바꾸기: 앱 데이터 (앱 플랫폼, 스토어 12.4)', () =
 });
 
 describe('설정 바꾸기: 약관 (스토어 3-4)', () => {
-  test('일꾼이 약관의 새 버전을 제안하면 승인 뒤에 공개되고 기록은 approved, 그사이 관리자가 고쳤으면 실패한다', async () => {
+  test('에이전트가 약관의 새 버전을 제안하면 승인 뒤에 공개되고 기록은 approved, 그사이 관리자가 고쳤으면 실패한다', async () => {
     const mark = randomUUID().slice(0, 6);
     const site = await CommunitySite.open(api, owner, `terms-${mark}`);
     let { token } = await partner();

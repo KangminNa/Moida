@@ -4,7 +4,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
 import { Database, OutboxWorker } from '../../platform';
 
-// 일꾼도 맡긴다 (2026-11-28 사용자 "일이 또 필요하면 에이전트를 사용할 수 있도록"): 위임받은 일꾼이 다른 일꾼에게 하위 작업을
+// 에이전트도 맡긴다 (2026-11-28 사용자 "일이 또 필요하면 에이전트를 사용할 수 있도록"): 위임받은 에이전트가 다른 에이전트에게 하위 작업을
 // 맡기고, 결과를 받으면 깨어나 마무리한다. 자기 자신 · 대표에게는 맡기지 않고, 위에서 받은 일을 되돌려 맡기거나 받은 지시를
 // 통째로 넘기지 않는다. 위임받은 일의 한도는 대표보다 작고 깊이는 3까지다.
 
@@ -117,8 +117,8 @@ after(async () => {
 });
 beforeEach(closeOpen);
 
-describe('일꾼도 맡긴다 (2026-11-28)', () => {
-  test('일꾼 → 일꾼 → 일꾼: 자기 · 대표 · 되돌려 맡기기 · 통째로 넘기기 · 깊이를 막고, 결과로 깨어난다', async () => {
+describe('에이전트도 맡긴다 (2026-11-28)', () => {
+  test('에이전트 → 에이전트 → 에이전트: 자기 · 대표 · 되돌려 맡기기 · 통째로 넘기기 · 깊이를 막고, 결과로 깨어난다', async () => {
     const lead = await leadAgent();
     const [a, b, c] = [await newAgent('조사'), await newAgent('정리'), await newAgent('그림')];
     ok(
@@ -142,7 +142,7 @@ describe('일꾼도 맡긴다 (2026-11-28)', () => {
       true,
     );
 
-    // 깊이 1의 일꾼: 일꾼 목록에 자기 자신 · 대표가 없고, 위임받은 일의 라운드는 2
+    // 깊이 1의 에이전트: 에이전트 목록에 자기 자신 · 대표가 없고, 위임받은 일의 라운드는 2
     const aJob = await takeOne();
     assert.equal((aJob.agent as Json).id, a.id);
     const team = (aJob.team as Json[]).map((m) => m.agent_id);
@@ -177,7 +177,7 @@ describe('일꾼도 맡긴다 (2026-11-28)', () => {
     const tiny = '첫 회사의 가격표 주소만 찾아 주세요';
     assert.equal((await tool(bToken, 'delegate_task', { subtasks: [order(c, tiny)] })).ok, true);
 
-    // 깊이 3: 더 맡길 수 없다 (일꾼 목록도 없다)
+    // 깊이 3: 더 맡길 수 없다 (에이전트 목록도 없다)
     const cJob = await takeOne();
     assert.deepEqual(cJob.team, []);
     assert.equal(cJob.rounds_left, 0);
@@ -188,7 +188,7 @@ describe('일꾼도 맡긴다 (2026-11-28)', () => {
       /3단계까지/,
     );
 
-    // 결과가 오면 맡긴 일꾼이 깨어나 하위 결과를 받는다
+    // 결과가 오면 맡긴 에이전트가 깨어나 하위 결과를 받는다
     const done = await tool(runner, 'submit_result', {
       task_id: (cJob.task as Json).id,
       request_id: randomUUID(),

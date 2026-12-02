@@ -5,7 +5,7 @@ import { LeadTalk } from './lead-talk.policy';
 import { LeadTalkService } from './lead-talk.service';
 import type { LeadAskedView, WorkersRepliedView } from './lead-talk.view';
 
-// MCP 도구 ask_lead (2026-11-24 대표 ↔ 일꾼 대화): 대표가 맡긴 일을 하는 일꾼이 대표에게 묻고 답을 기다린다. 이 실행은 여기서 끝난다
+// MCP 도구 ask_lead (2026-11-24 대표 ↔ 에이전트 대화): 대표가 맡긴 일을 하는 에이전트가 대표에게 묻고 답을 기다린다. 이 실행은 여기서 끝난다
 @Injectable()
 export class AskLeadTool extends BaseTool {
   readonly name = 'ask_lead';
@@ -25,7 +25,7 @@ export class AskLeadTool extends BaseTool {
   }
 }
 
-// MCP 도구 reply_worker: 대표가 답을 기다리는 일꾼들에게 한 번에 답하고 다시 기다린다. 이 실행은 여기서 끝난다
+// MCP 도구 reply_worker: 대표가 답을 기다리는 에이전트들에게 한 번에 답하고 다시 기다린다. 이 실행은 여기서 끝난다
 @Injectable()
 export class ReplyWorkerTool extends BaseTool {
   readonly name = 'reply_worker';

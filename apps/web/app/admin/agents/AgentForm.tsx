@@ -44,8 +44,8 @@ export type AgentBody = {
   reviewerId?: string | null;
 };
 
-// 에이전트(일꾼) 편집 폼: 칸의 상태와 보낼 본문만 가진다. 저장은 패널이 돌린다 (onSubmit). 일꾼 추가는 없다 (2026-11-28 역할 일꾼).
-// 권한 · 보고 대상은 없다: 모든 일꾼이 같은 권한으로 같은 일을 하고 대표가 누구에게나 맡긴다 (2026-11-21)
+// 에이전트(에이전트) 편집 폼: 칸의 상태와 보낼 본문만 가진다. 저장은 패널이 돌린다 (onSubmit). 에이전트 추가는 없다 (2026-11-28 역할 에이전트).
+// 권한 · 보고 대상은 없다: 모든 에이전트가 같은 권한으로 같은 일을 하고 대표가 누구에게나 맡긴다 (2026-11-21)
 export function AgentForm({
   agent,
   agents,
@@ -74,7 +74,7 @@ export function AgentForm({
   const id = useId();
   const [name, setName] = useState(agent.name ?? '');
   const [role, setRole] = useState(agent.role ?? '');
-  /** 역할 일꾼 (2026-11-28): 이름 · 역할은 서버의 정의 파일 그대로 */
+  /** 역할 에이전트 (2026-11-28): 이름 · 역할은 서버의 정의 파일 그대로 */
   const preset = Boolean(agent.preset);
   // 칸의 값은 고른 글자 그대로 둔다 (값 목록은 서버가 본다). 고르기 전에는 엔진 목록의 첫 줄(기본)
   const engines = useEngines();
@@ -155,8 +155,8 @@ export function AgentForm({
         />
         <small>
           {preset
-            ? '기본 역할 일꾼이라 이름 · 역할은 바꾸지 않아요. 도구 · 모델 · 한도는 바꿔요'
-            : '비워 두면 다른 일꾼과 같아요. 이 일꾼만 지킬 것이 있을 때만 적어요'}
+            ? '기본 역할 에이전트라 이름 · 역할은 바꾸지 않아요. 도구 · 모델 · 한도는 바꿔요'
+            : '비워 두면 다른 에이전트와 같아요. 이 에이전트만 지킬 것이 있을 때만 적어요'}
         </small>
       </div>
       <div className="field">

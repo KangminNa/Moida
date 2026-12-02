@@ -1,4 +1,4 @@
-// 일꾼이 깰 시각을 잡는 타이머 (리팩토링 2단계 worker 정책). 이름(키)마다 타이머 하나: 새로 잡으면 앞의 것을 바꾼다.
+// 에이전트가 깰 시각을 잡는 타이머 (리팩토링 2단계 worker 정책). 이름(키)마다 타이머 하나: 새로 잡으면 앞의 것을 바꾼다.
 // setTimeout은 약 24.8일(2^31-1 ms)보다 긴 지연을 받지 못해 바로 불러 버린다: 넘는 시각은 한도에서 깨어 다시 잰다.
 export class WorkScheduler {
   private static readonly MAX_DELAY_MS = 2 ** 31 - 1;

@@ -7,7 +7,7 @@ Moida가 모든 앱에 주는 것은 데이터와 그 읽기 · 쓰기뿐이다 
 
 ## 파일과 주소
 
-- 주소가 곧 파일이다: `/<앱>/` → `index.html`, `/<앱>/about` → `about/index.html` (`about.html`은 `/<앱>/about.html`로 연다), `/<앱>/assets/app.js` → `assets/app.js`. 확장자 없는 없는 주소(`/<앱>/posts/<글>` · `/<앱>/m/<메뉴>` · `/<앱>/places/3`)는 `index.html`을 낸다: 앱 안의 화면 전환은 앱 JS가 맡는다. 확장자가 있는 없는 파일은 404.
+- 주소가 곧 파일이다: `/<앱>/` → `index.html`, `/<앱>/about` → `about/index.html` (`about.html`은 `/<앱>/about.html`로 연다), `/<앱>/assets/app.js` → `assets/app.js`. 확장자 없는 없는 주소(`/<앱>/places/3`)는 `index.html`을 낸다: 앱 안의 화면 전환은 앱 JS가 맡는다. 확장자가 있는 없는 파일은 404.
 - `index.html`은 꼭 있어야 한다. `.html`에 `{{ }}`를 써도 글자 그대로 나간다 (Mustache는 없다).
 - 폴더를 쓸 수 있다. 한도 · 이름 규칙은 [app-rules.md](app-rules.md).
 - **주소는 모두 상대 주소로 쓴다** (`assets/app.js` · `./about/`): 웹이 HTML마다 `<base>`를 넣어 그 파일의 폴더 기준으로 푼다. 까닭과 Vite 설정은 [app-rules.md](app-rules.md)의 `relative` · `base`.
@@ -18,32 +18,26 @@ Moida가 모든 앱에 주는 것은 데이터와 그 읽기 · 쓰기뿐이다 
 - **내는 법**: 폴더가 없으면 파일을 결과물 폴더에 그대로 둔다 (앞 코드 위에 얹힌다). 폴더가 있으면 묶음 전체를 `app.zip` 하나로 낸다: `python3 -c "import shutil; shutil.make_archive('<결과물 폴더>/app', 'zip', 'dist')"`. zip 안이 새 버전의 전부다: zip에 없는 글 파일은 사라지고, 지시문에 "그대로 남아요"라고 적힌 파일(내용 없이 이름만 받은 그림 · 큰 파일)은 zip에 없어도 남는다. `app.zip`과 함께 둔 다른 파일은 묶음에 들지 않는다. zip 안에 `index.html`이 꼭 있어야 한다.
 - 빌드에 패키지가 필요하면 샌드박스에서 받을 수 있는지 먼저 본다. 받을 수 없으면 빌드 없이 손으로 쓴 HTML · CSS · JS(모듈)로 만든다.
 
-## 데이터 (약속 moida: 1)
+## 데이터 (약속 moida: 2)
 
 그 주소의 데이터가 블록 하나로 온다: `moida.page`(`<script src="_/moida.js">`를 실으면) 또는 `JSON.parse(document.getElementById('moida-data').textContent)`.
-화면을 바꾸지 않고 다른 주소의 데이터가 필요하면 `await moida.data('posts/<글>')` · `moida.data('m/<메뉴>', 다음 쪽 커서)` · `moida.data('')`(첫 화면). 다른 공개 앱의 글이면 `{ redirect }`만 온다. 방문자 데이터라 비공개 글은 없고, 미리 보기 · 기본 도메인에서도 된다.
-앱 종류로 나누지 않는다: 어느 앱이든 같은 주소 규칙이고, 그 앱에 없는 데이터는 빈 목록 · null이다.
+화면을 바꾸지 않고 다른 주소의 데이터가 필요하면 `await moida.data('')`(첫 화면) · `moida.data('t/<글 id>')`. 방문자 데이터라 미리 보기 · 기본 도메인에서도 된다.
+글 · 목록 · 호처럼 앱이 쌓는 내용은 데이터 블록에 없다 (2026-12-02, moida: 2): **앱 표**(moida.json의 `tables`)에 두고 `moida.from('표')`로 읽는다. 블로그라면 공개하는 표 `posts`(`publish` · `history` · `feed`)를 선언하고 목록 · 글 화면을 앱 JS가 그린다 (스토어의 블로그 시작 앱이 본보기). 누구나 읽는 표(`read: anyone`)는 미리 보기 · 기본 도메인의 격리된 화면에서도 읽힌다 (공개하는 표는 공개한 줄만).
 
 | 이름 | 있는 화면 | 내용 |
 |---|---|---|
-| `screen` · `isHome` · `isPost` · `isMenu` · `isIssue` · `isTopic` · `isView` | 모두 | 화면 종류 (home · post · menu · issue · topic · view · missing)와 그 표시. 주소: 첫 화면 `''`, 글 `posts/<글>`, 메뉴 `m/<메뉴>`, 호 `m/<메뉴>/<번호>`, 커뮤니티 글 `t/<글 id>`, 한 칸짜리 다른 주소는 view, 그 밖은 missing |
+| `screen` · `isHome` · `isTopic` · `isView` | 모두 | 화면 종류 (home · topic · view · missing)와 그 표시. 주소: 첫 화면 `''`, 커뮤니티 글 `t/<글 id>`, 한 칸짜리 다른 주소는 view, 그 밖은 missing (확장자 없는 주소는 `index.html`이 받고 앱 JS가 `location`으로 고른다: `?id=<줄>` 같은 주소) |
 | `view` | view | 주소의 이름 (`/<앱>/<이름>`). 그 밖은 null |
-| `title` | 모두 | 이 화면의 제목 (`document.title`에) |
+| `title` | 모두 | 앱 이름 (`document.title`에, 글 화면은 앱 JS가 바꾼다) |
 | `base` · `files` | 모두 | 앱 첫 화면 주소 · 이 묶음의 파일 주소 앞부분 |
-| `site` | 모두 | `{ name, home, store, loginUrl, graphUrl }` (`graphUrl`은 공개 글이 없으면 null. "모든 앱" 링크는 `store`) |
-| `app` | 모두 | `{ name, description, kind, url, iconUrl, rssUrl, members, community }` (`rssUrl`은 글 목록 메뉴가 있을 때만, `members`는 회원을 받는 앱인지, `community`는 회원 글 · 댓글을 받는 앱인지. `kind`는 옛 칸이라 화면을 나누는 데 쓰지 않는다) |
+| `site` | 모두 | `{ name, home, store, loginUrl, graphUrl }` ("모든 앱" 링크는 `store`) |
+| `app` | 모두 | `{ name, description, kind, url, iconUrl, rssUrl, members, community }` (`rssUrl`은 선언서의 표에 `feed`가 있을 때만, `members`는 회원을 받는 앱인지, `community`는 회원 글 · 댓글을 받는 앱인지. `kind`는 옛 칸이라 화면을 나누는 데 쓰지 않는다) |
 | `apps` · `others` | 모두 | 공개 앱 `[{ name, url, iconUrl, current }]`, `others`는 이 앱을 뺀 것 |
-| `menus` | 모두 | `[{ name, url, kind, active }]` |
-| `menu` | 메뉴 · 호 · 호 목록 메뉴가 있는 첫 화면 | `{ name, url, kind, isPosts, isIssues, isPages, isPage, rssUrl }` |
-| `posts` · `more` | 첫 화면 · 메뉴 | `[{ title, excerpt, url, date, dateText, tags }]` 20개씩 · 다음 쪽 `{ url }` 또는 null |
-| `post` | 글 | `{ title, excerpt, url, date, dateText, tags, html, center, listed, back }` (`html`은 웹이 거른 본문이라 `innerHTML`로 넣어도 된다. 다른 글자는 `textContent`로. `listed`가 거짓이면 링크 공개 글: noindex, `back`은 돌아갈 목록) |
-| `issues` | 호 목록 메뉴 · 첫 화면 | `[{ number, title, intro, url, date, dateText }]` |
-| `issue` | 호 · 첫 화면(최신 호) | `{ number, title, intro, url, date, dateText, posts: [{ title, excerpt, url }] }` |
-| `pages` | 첫 화면 · 페이지 메뉴 | `[{ title, url, date, dateText }]` |
+| `pages` | 첫 화면 | 이 앱에 든 공개 페이지 `[{ title, url, date, dateText }]` |
 
 - `date`는 ISO 시각, `dateText`는 웹이 만든 한국어 날짜 (`2026년 11월 18일`).
 - 커뮤니티의 글 · 댓글 · 회원은 데이터 블록에 없다: 앱 JS가 `moida.community.topics()` · `topic(id)`로 읽고 쓴다 (아래 "회원 · 데이터 · 권한"). 회원 글은 거른 HTML이고 댓글은 글자다. 회원이 쓴 글을 링크로 바꾸지 않는다. 가입 · 로그인 · 글쓰기 · 신고는 Moida가 그리는 고정 화면(`/_/…`)으로 링크해도 된다.
-- 스크립트를 돌리지 않는 검색 로봇을 위해 웹이 그 주소의 제목 · 본문 · 글 링크를 `<noscript>`로 더한다. 앱이 따로 할 것은 없다.
+- 스크립트를 돌리지 않는 검색 로봇을 위해 웹이 앱 이름 · 설명 · 페이지 링크를 `<noscript>`로 더한다 (앱 표의 글은 싣지 않는다: 검색 노출이 중요한 글이면 앱 JS가 그리는 화면을 가볍게 만든다).
 
 ## 스크립트
 
@@ -105,8 +99,8 @@ Moida가 모든 앱에 주는 것은 데이터와 그 읽기 · 쓰기뿐이다 
 - 줄마다 Moida가 붙이는 칸: `id` · `owner`(넣은 회원) · `created_at` · `updated_at`. 이 이름은 선언하지 않는다.
 - 칸의 타입: `text`(1만 자) · `int` · `number` · `bool` · `time`(ISO 시각) · `json`(16KB). 표 20개 · 표마다 칸 30개까지. 이름은 영문 소문자로 시작하는 소문자 · 숫자 · `_`.
 - 읽기 규칙 `read`: `anyone`(누구나) · `member`(로그인한 회원) · `owner`(넣은 회원 자신) · `admin`(콘솔에서만).
-- 쓰기 규칙 `write`: `member`(회원이면 넣고, 고치기 · 지우기는 자기 줄만) · `owner`(같다: 자기 줄만) · `admin`(화면에서는 못 쓴다. 관리자가 콘솔에서, 일꾼이 승인받아 넣는다).
-- 공개하는 표 `"publish": true` (글 · 소식처럼 공개 전에 승인할 내용): Moida가 `status` 칸(`draft` · `published`)을 붙인다. 방문자 · 회원은 공개한 줄만 읽고, 화면 · 함수 · 일꾼의 쓰기는 임시(`draft`)까지다(고치면 다시 임시). 공개는 관리자의 [공개]나 승인(`app.row.publish`)으로만 된다. `status`는 칸 이름으로 쓸 수 없다.
+- 쓰기 규칙 `write`: `member`(회원이면 넣고, 고치기 · 지우기는 자기 줄만) · `owner`(같다: 자기 줄만) · `admin`(화면에서는 못 쓴다. 관리자가 콘솔에서, 에이전트가 승인받아 넣는다).
+- 공개하는 표 `"publish": true` (글 · 소식처럼 공개 전에 승인할 내용): Moida가 `status` 칸(`draft` · `published`)을 붙인다. 방문자 · 회원은 공개한 줄만 읽고, 화면 · 함수 · 에이전트의 쓰기는 임시(`draft`)까지다(고치면 다시 임시). 공개는 관리자의 [공개]나 승인(`app.row.publish`)으로만 된다. `status`는 칸 이름으로 쓸 수 없다.
 - 규칙은 서버(DB의 줄 단위 규칙)가 지킨다. 화면에서 감추는 것으로 대신하지 않는다. 순위표처럼 모두가 보는 값은 따로 `read: "anyone"` 표에 둔다 (`owner` 표는 남이 읽지 못한다).
 - 표와 칸은 더하기만 한다. 칸의 타입은 바꿀 수 없다 (새 이름으로 더한다). 선언에서 뺀 표 · 칸의 데이터는 지워지지 않고 남는다.
 - 회원 한 명이 표 하나에 넣는 줄은 1,000개까지, 표 하나는 10만 줄까지다. 자주 바뀌는 값은 줄을 새로 넣지 않고 `update`로 고친다.

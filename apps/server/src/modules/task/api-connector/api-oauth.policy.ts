@@ -9,7 +9,7 @@ import { SpecReader } from './spec-reader.policy';
 //   { "type": "oauth", "authorize_url": …, "token_url": …, "client_auth": "basic" | "post" }: 정보 문서가 없는 서버만
 // 공통: "scopes": [범위], "extra_params": { 일반 OAuth 매개변수 (EXTRA 목록) }.
 // 클라이언트(client_id · client_secret)는 정의서에 없다: 동적 등록이 없는 로그인 서버면 관리자가 승인 뒤 커넥터 화면에서 넣는다.
-// 토큰 · 비밀값은 일꾼 · 러너 · AI에 가지 않고, 부를 때 서버가 접근 토큰을 Authorization: Bearer로 싣는다
+// 토큰 · 비밀값은 에이전트 · 러너 · AI에 가지 않고, 부를 때 서버가 접근 토큰을 Authorization: Bearer로 싣는다
 export class ApiOAuth {
   /** 로그인 주소에 더 실을 수 있는 일반 OAuth 매개변수 (값은 보이는 글자 200자) */
   static readonly EXTRA: readonly string[] = [

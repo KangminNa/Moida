@@ -16,7 +16,7 @@ import { SkillRepository } from './skill.repository';
 import { SkillFiles } from './skill-files';
 
 // 러너 스킬 쓰기: 콘솔 판 쌓기, 쓸 판 옮기기. 주인만 (write 기기도 안 된다: 스킬은 AI의 지시문이다).
-// 고칠 수 있는 것은 저장소의 러너 전용 스킬과 일꾼이 만들어 받아들인 스킬이다
+// 고칠 수 있는 것은 저장소의 러너 전용 스킬과 에이전트가 만들어 받아들인 스킬이다
 // (moida-save · moida-recall은 사람의 AI 도구에 복사해 넣는 스킬이라 서버가 보낼 길이 없다).
 @Injectable()
 export class SkillService extends EntityService<Skill> {
@@ -64,7 +64,7 @@ export class SkillService extends EntityService<Skill> {
     actor.assertOwner();
     const spaceId = actor.requireSpace();
     if (req.revision === null && !this.repo.get(req.name))
-      throw new RuleViolation('저장소 버전이 없는 스킬이에요 (일꾼이 만든 스킬)');
+      throw new RuleViolation('저장소 버전이 없는 스킬이에요 (에이전트가 만든 스킬)');
     return this.transaction(async (tx) => {
       const skills = new SkillRepository(tx);
       const skill = await skills.lockByName(spaceId, req.name);

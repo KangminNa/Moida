@@ -3,44 +3,29 @@
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { formatDate } from '../../../_blog/format';
-import { POST_STATUS_LABELS } from '../../../_blog/labels';
-import type { AdminApp, AdminPostList } from '../../../_blog/types';
+import type { AdminApp } from '../../../_blog/types';
 import { api } from '../../../_lib/client-api';
 import { useAction } from '../../../_lib/use-action';
-import { useLiveValue } from '../../../_lib/use-live';
 import { CHAT_NEEDS_ME, CHAT_STATE } from '../../../_task/labels';
 import { useAppChats } from '../../../_task/live';
 import type { Chat } from '../../../_task/types';
 import { InstructionForm } from '../../../_ui/InstructionForm';
 import { CHATS_HREF, STORE_HREF } from '../../menu';
 
-const POST_TOPICS = ['blog.post.*'];
 const RECENT = 5;
 
-// 앱 관리 › 개요 (스토어 1-5): 든 것의 수와 최근에 고친 글 다섯. 이 앱의 대화(승인 대기 · 일하는 중, 스토어 2단계)와
-// 이 앱에 맡기기 (앱을 가진 대화를 연다: 대표가 받아 일꾼에게 맡긴다, 2026-11-21 개요로 옮김)
+// 앱 관리 › 개요 (스토어 1-5): 이 앱의 대화(승인 대기 · 일하는 중, 스토어 2단계)와 페이지 수.
+// 글은 앱 표의 줄이라 데이터 탭에서 본다 (2026-12-02 Moida 2 S5c).
+// 이 앱에 맡기기 (앱을 가진 대화를 연다: 대표가 받아 에이전트에게 맡긴다, 2026-11-21 개요로 옮김)
 export function AppOverview({ app }: { app: AdminApp }) {
   const router = useRouter();
   const ask = useAction();
   const chats = useAppChats(app.id);
   const talks = chats.data?.chats.slice(0, RECENT) ?? null;
-  const posts = useLiveValue(
-    `app-posts:${app.slug}`,
-    () => api<AdminPostList>('GET', `/api/posts?app=${encodeURIComponent(app.slug)}`),
-    POST_TOPICS,
-  );
   const c = app.counts;
-  const recent = posts.data?.posts.slice(0, RECENT) ?? null;
-  // 커뮤니티(스토어 3-2)의 글 · 회원은 커뮤니티 탭에서 본다 (블로그 글 · 메뉴가 없다)
-  const blogLike = !app.community;
   const counts: readonly [string, number | undefined][] = app.community
     ? []
-    : [
-        ['공개 글', c?.published],
-        ['비공개 글', c?.drafts],
-        ['메뉴', c?.menus],
-        ['페이지', c?.pages],
-      ];
+    : [['페이지', c?.pages]];
 
   async function send(message: string, requestId: string) {
     const reply = await ask.run('ask', () =>
@@ -57,7 +42,7 @@ export function AppOverview({ app }: { app: AdminApp }) {
         label="이 앱에 맡기기"
         placeholder={`예: ${app.name}에 이번 주 글 하나 써 줘`}
         submit="맡기기"
-        hint="대표가 받아 일꾼에게 맡기고 결과는 대화의 카드로"
+        hint="대표가 받아 에이전트에게 맡기고 결과는 대화의 카드로"
         busy={ask.busy !== null}
         problem={ask.problem}
         onSubmit={send}
@@ -108,34 +93,12 @@ export function AppOverview({ app }: { app: AdminApp }) {
           </li>
         ))}
       </ul>
-      {blogLike && (
-        <section className="stack" aria-label="최근 글">
-          <div className="row">
-            <b>최근 글</b>
-            <Link className="ghost small" href={`${STORE_HREF}/${app.id}?tab=posts`}>
-              모두 보기
-            </Link>
-          </div>
-          {posts.error && <p className="error">{posts.error}</p>}
-          {recent === null ? (
-            !posts.error && <p className="label-mono loading">불러오는 중…</p>
-          ) : recent.length === 0 ? (
-            <p className="rows-empty">이 앱의 글 없음</p>
-          ) : (
-            <ul className="list">
-              {recent.map((p) => (
-                <li key={p.id} className="list-cell">
-                  <Link className="item-main" href={`/admin/posts/${p.id}`}>
-                    <b>{p.title || '제목 없음'}</b>
-                    <small>
-                      {POST_STATUS_LABELS[p.status]} · {formatDate(p.updatedAt)}
-                    </small>
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          )}
-        </section>
+      {app.tables.length > 0 && (
+        <p className="row">
+          <Link className="ghost small" href={`${STORE_HREF}/${app.id}?tab=data`}>
+            글 · 데이터 보기 ({app.tables.join(', ')})
+          </Link>
+        </p>
       )}
     </>
   );

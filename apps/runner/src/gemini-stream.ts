@@ -24,6 +24,8 @@ export class GeminiStream implements AiStream {
   static readonly SHELL = 'run_shell_command';
   /** 꺼 두는 내장 도구: 주소 읽기는 서버의 read_url로 (내부망 막기 · 유출 막기를 지나게) */
   static readonly OFF = ['web_fetch'] as const;
+  /** 내장 검색: 서버의 web_search가 있으면 끈다 (Moida 2 찾기) */
+  static readonly SEARCH = 'google_web_search';
   private static readonly READ_TOOLS: ReadonlySet<string> = new Set([
     'read_file',
     'read_many_files',
@@ -35,7 +37,7 @@ export class GeminiStream implements AiStream {
   /** 도구 입력에서 대상으로 보여 줄 칸. 내용은 남기지 않는다 */
   private static readonly TARGETS = [
     'query',
-    'post_id',
+    'row_id',
     'session_id',
     'wiki_id',
     'node_id',

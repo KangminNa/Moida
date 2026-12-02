@@ -159,7 +159,7 @@ async function exec() {
           name: 'request_approval',
           arguments: {
             request_id: randomUUID(),
-            action: 'blog.post.publish',
+            action: 'sns.post.send',
             target_kind: 'post',
             target_id: randomUUID(),
             target_version: 1,

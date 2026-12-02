@@ -39,6 +39,18 @@ export class AppDataQuery extends BaseQuery {
     super(db);
   }
 
+  /** 공개 승인의 대상 줄 (Moida 2 S1, 능력 app.row.publish): 요청자 공간의 열린 공개하는 표에 있는 줄인지. 없으면 404 */
+  async assertPublishable(actor: Actor, rowId: string): Promise<void> {
+    const spaceId = actor.requireSpace();
+    const found = await this.db.transaction(async (tx) => {
+      const tables = new AppTableRepository(tx);
+      for (const table of await tables.publishingOf(spaceId))
+        if (await tables.hasRow(table, rowId)) return true;
+      return false;
+    });
+    if (!found) throw new NotFound('공개하는 표에 없는 줄이에요');
+  }
+
   /** 줄 목록 (회원 쪽). 읽지 못하는 표 · 닫힌 표는 없는 표와 같다 */
   async list(actor: Actor, place: MemberPlace, req: DataListInput): Promise<AppRowsView> {
     await this.lookups.assertVisible('app', actor, [place.appId], '없는 주소예요');
@@ -129,7 +141,7 @@ export class AppDataQuery extends BaseQuery {
   }
 
   /**
-   * 일꾼의 줄 읽기 (MCP app_rows, 2026-12-01, write 권한): 그 공간의 열린 표의 줄. 공개하는 표면 기본은 임시 줄만이고,
+   * 에이전트의 줄 읽기 (MCP app_rows, 2026-12-01, write 권한): 그 공간의 열린 표의 줄. 공개하는 표면 기본은 임시 줄만이고,
    * 고른 줄의 id로 공개 승인(app.row.publish)을 올린다
    */
   async forTool(actor: Actor, req: ToolRowsInput): Promise<AppRowsView> {

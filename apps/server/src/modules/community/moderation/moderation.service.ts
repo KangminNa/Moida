@@ -31,11 +31,11 @@ import type { MemberResetView } from './moderation.view';
 import { ModerationChange } from './moderation-change';
 import { ReviewRequest } from './review-request';
 
-// 커뮤니티 관리 쓰기 (스토어 3-1c): 신고로 임시 가림(일꾼) · 관리자의 가림 · 되돌림 · 내림 · 차단 · 풀기 · 비밀번호 초기화.
+// 커뮤니티 관리 쓰기 (스토어 3-1c): 신고로 임시 가림(에이전트) · 관리자의 가림 · 되돌림 · 내림 · 차단 · 풀기 · 비밀번호 초기화.
 // 같은 모듈의 여러 묶음을 한 트랜잭션에서 쓰는 곳은 여기뿐이다 (객체설계 4장 예외, 11.5): 결정은 대상(글 · 댓글 · 회원)과
 // 열린 신고 · 결정 기록을 함께 바꾼다. 잠그는 순서는 대상 → 신고 → 결정 기록(넣기만).
 // 관리자 일은 기본 도메인에서 assertOwner로만 (원칙 10: 회원은 관리자가 아니다), 앱은 Lookups 'member-app'으로 공간의 회원을 받는 앱인지 본다 (스토어 12.3).
-// 일꾼의 신고 검토 (3-3, 2026-11-24): 신고마다 검토 일을 요청하고(ReviewRequest), 일꾼의 제안(설정 바꾸기 moderation)은
+// 에이전트의 신고 검토 (3-3, 2026-11-24): 신고마다 검토 일을 요청하고(ReviewRequest), 에이전트의 제안(설정 바꾸기 moderation)은
 // 관리자가 승인하면 ApprovedActor로 관리자 결정과 같은 줄(contentIn · memberIn)을 지난다 (지우기 · 제재는 승인으로만, 원칙 7 · 10)
 @Injectable()
 export class ModerationService extends BaseService {
@@ -48,7 +48,7 @@ export class ModerationService extends BaseService {
   }
 
   /**
-   * 신고가 들어왔다 (일꾼, community.report.added): 대상을 잠그고 관리자가 마지막으로 정한 뒤의 열린 신고를 서로 다른 회원으로 세어
+   * 신고가 들어왔다 (에이전트, community.report.added): 대상을 잠그고 관리자가 마지막으로 정한 뒤의 열린 신고를 서로 다른 회원으로 세어
    * Moderation.HIDE_AT건이면 임시로 가리고 기록을 남긴다 (→ community.content.hidden → 관리자 알림). 두 번 불려도 한 번만 가린다
    */
   async hideByReports(actor: Actor, spaceId: string, req: ReportedInput): Promise<void> {
@@ -142,7 +142,7 @@ export class ModerationService extends BaseService {
     );
   }
 
-  /** 일꾼의 검토 제안을 미리 해 본다 (저장하지 않음): 관리자 결정과 같은 줄에서 낡은 버전 · 맞지 않는 상태가 걸린다 */
+  /** 에이전트의 검토 제안을 미리 해 본다 (저장하지 않음): 관리자 결정과 같은 줄에서 낡은 버전 · 맞지 않는 상태가 걸린다 */
   async rehearseSetting(actor: Actor, change: SettingChangeInput): Promise<void> {
     const spaceId = SettingActor.spaceOf(actor);
     const proposed = ModerationChange.of(change);

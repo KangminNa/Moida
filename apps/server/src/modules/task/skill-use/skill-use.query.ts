@@ -11,8 +11,8 @@ import {
   SkillVersionScoreView,
 } from '../skill/skill.view';
 import { SkillFiles } from '../skill/skill-files';
-import { SkillScore } from '../skill/skill-score.policy';
 import type { JobSkillChoice } from '../task/job.view';
+import { TaskScore } from '../task/task-score.policy';
 import { SkillChoices } from './skill-choice.policy';
 
 /** 콘솔 줄과 지금 쓰는 콘솔 판의 파일 */
@@ -22,9 +22,9 @@ interface ConsoleSkillRow {
   files: unknown;
 }
 
-// 역할마다 스킬을 키우는 읽기 (2026-11-28): 일꾼이 고를 수 있는 스킬(저장소 판 위에 콘솔 판, 지시문 틀 빼고)과
+// 역할마다 스킬을 키우는 읽기 (2026-11-28): 에이전트가 고를 수 있는 스킬(저장소 판 위에 콘솔 판, 지시문 틀 빼고)과
 // 스킬 × 역할 × 버전의 점수. 점수의 일은 일 종류의 기본 스킬로 돈 일(task_runs의 처음 실행)과 use_skill로 고른 일(skill_uses)이고,
-// 기준은 스킬 버전 성적표(SkillScore)와 같다: 최근 기간 · 관리자의 수정 요청 · 반려 없이 끝낸 일이 한 번에 통과
+// 기준은 재기 하나(TaskScore)다: 최근 기간 · 관리자의 수정 요청 · 반려 없이 끝낸 일이 한 번에 통과
 @Injectable()
 export class SkillUseQuery extends BaseQuery {
   constructor(
@@ -34,7 +34,7 @@ export class SkillUseQuery extends BaseQuery {
     super(db);
   }
 
-  /** 일을 빌려 줄 때 일꾼의 지시문에 실을 "쓸 수 있는 스킬" (일 종류의 기본 스킬은 이미 실려 뺀다) */
+  /** 일을 빌려 줄 때 에이전트의 지시문에 실을 "쓸 수 있는 스킬" (일 종류의 기본 스킬은 이미 실려 뺀다) */
   async forJob(
     actor: Actor,
     spaceId: string,
@@ -50,7 +50,7 @@ export class SkillUseQuery extends BaseQuery {
     return SkillChoices.pick(candidates, role, role === null ? [] : rows, skip);
   }
 
-  /** 일꾼 화면의 역할 하나: 그 역할을 키우는 스킬과 버전마다의 점수 (성장 기록, 관리자만) */
+  /** 에이전트 화면의 역할 하나: 그 역할을 키우는 스킬과 버전마다의 점수 (성장 기록, 관리자만) */
   async role(actor: Actor, role: string): Promise<SkillRoleView> {
     actor.assertOwner();
     const def = AgentRoles.find(role);
@@ -74,8 +74,8 @@ export class SkillUseQuery extends BaseQuery {
           )
       : [];
     return new SkillRoleView(role, def?.name ?? null, skills, {
-      days: SkillScore.DAYS,
-      minFinished: SkillScore.MIN_FINISHED,
+      days: TaskScore.DAYS,
+      minFinished: TaskScore.MIN_FINISHED,
     });
   }
 
@@ -99,7 +99,13 @@ export class SkillUseQuery extends BaseQuery {
     return { candidates: candidates.filter((c) => c.name !== PromptTemplates.SKILL), rows };
   }
 
-  /** 저장소의 러너 스킬 위에 콘솔 판을 얹은 지금 판들 (이름순). 콘솔에만 있는 것은 일꾼이 만든 스킬 */
+  /** 스킬 하나의 역할 × 버전마다 수 (시범 판정, 서버 자신만) */
+  async rowsOf(actor: Actor, spaceId: string, skill: string): Promise<SkillRoleScoreRow[]> {
+    SkillUseQuery.assertSpace(actor, spaceId);
+    return this.scores(spaceId, { skill });
+  }
+
+  /** 저장소의 러너 스킬 위에 콘솔 판을 얹은 지금 판들 (이름순). 콘솔에만 있는 것은 에이전트가 만든 스킬 */
   private async candidates(spaceId: string): Promise<SkillCandidate[]> {
     const rows = await this.sql<ConsoleSkillRow[]>`
       SELECT s.name, s.retired_at, r.files FROM task.skills s
@@ -132,7 +138,7 @@ export class SkillUseQuery extends BaseQuery {
     spaceId: string,
     filter: { skill?: string; role?: string },
   ): Promise<SkillRoleScoreRow[]> {
-    const since = SkillScore.since(new Date());
+    const since = TaskScore.since(new Date());
     return this.sql<SkillRoleScoreRow[]>`
       WITH used AS (
         (SELECT DISTINCT ON (r.task_id) r.task_id, regexp_replace(r.skill, '^cairn-', 'moida-') AS skill,
@@ -145,11 +151,8 @@ export class SkillUseQuery extends BaseQuery {
         FROM task.skill_uses u WHERE u.space_id = ${spaceId} AND u.created_at >= ${since}
       ), per_task AS (
         SELECT used.*, t.status, g.preset AS role,
-          (SELECT count(*) FROM task.approvals a
-            WHERE a.task_id = used.task_id AND NOT a.agent_decided
-              AND a.status IN ('revision_requested', 'rejected')
-              AND a.action <> ALL(${SkillScore.skipped()}::text[]))::int AS sent_back
-        FROM used JOIN task.tasks t ON t.id = used.task_id
+          ${TaskScore.sentBack(this.sql, 'used.task_id')} AS sent_back
+        FROM used JOIN task.tasks t ON t.id = used.task_id AND ${TaskScore.real(this.sql, 't')}
         LEFT JOIN task.agents g ON g.id = t.agent_id
       )
       SELECT skill, role, source, revision, hash,

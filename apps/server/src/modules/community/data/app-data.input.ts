@@ -127,7 +127,7 @@ export class AdminAppInput extends BaseRequest {
 }
 
 /**
- * 관리자 · 승인받은 일꾼이 줄을 넣는다: POST api/community/admin/:appId/data/:table { rows: [{ 칸: 값 }] } (200줄까지).
+ * 관리자 · 승인받은 에이전트가 줄을 넣는다: POST api/community/admin/:appId/data/:table { rows: [{ 칸: 값 }] } (200줄까지).
  * 설정 제안(app_data)의 값도 같은 모양이다 (스토어 12.4)
  */
 export class AdminRowsInput extends BaseRequest {
@@ -218,26 +218,19 @@ export class AdminRowStatusInput extends BaseRequest {
   }
 }
 
-/** 승인한 공개 (task.approval.granted, 동작 app.row.publish): 대상은 줄 id */
-export class ApprovedRowInput extends BaseRequest {
-  private constructor(
-    readonly approvalId: string,
-    readonly decidedBy: string,
-    readonly rowId: string,
-  ) {
+/** MCP app_row_publish의 줄 (Moida 2 S1, 능력 app.row.publish) */
+export class PublishRowInput extends BaseRequest {
+  private constructor(readonly rowId: string) {
     super();
   }
 
-  static from(data: Readonly<Record<string, unknown>>): ApprovedRowInput {
-    return BaseRequest.read(
-      data,
-      (f) => new ApprovedRowInput(f.uuid('approvalId'), f.uuid('decidedBy'), f.uuid('targetId')),
-    );
+  static from(raw: unknown): PublishRowInput {
+    return BaseRequest.read(raw, (f) => new PublishRowInput(f.uuid('row_id')));
   }
 }
 
 /**
- * MCP app_rows { app_id, table, drafts_only?, limit? } (2026-12-01): 일꾼이 줄을 골라 공개 승인(app.row.publish)을 올린다.
+ * MCP app_rows { app_id, table, drafts_only?, limit? } (2026-12-01): 에이전트가 줄을 골라 공개 승인(app.row.publish)을 올린다.
  * 공개하는 표면 기본은 임시 줄만
  */
 export class ToolRowsInput extends BaseRequest {
@@ -263,5 +256,61 @@ export class ToolRowsInput extends BaseRequest {
           'drafts_only' in body ? f.boolean('drafts_only') : true,
         ),
     );
+  }
+}
+
+/**
+ * MCP app_row_save { request_id, app_id, table, row_id?, values } (Moida 2 S5a, 블로그 → 앱): 에이전트가 공개하는 표에 임시 줄을 쓴다.
+ * row_id가 없으면 새 줄, 있으면 그 임시 줄을 고친다. values는 칸 이름 → 값 (검사는 AppTable.checked)
+ */
+export class SaveRowInput extends BaseRequest {
+  private constructor(
+    readonly requestId: string,
+    readonly appId: string,
+    readonly table: string,
+    readonly rowId: string | null,
+    readonly values: Readonly<Record<string, unknown>>,
+  ) {
+    super();
+  }
+
+  static from(raw: unknown): SaveRowInput {
+    return BaseRequest.read(raw, (f) => {
+      const rowId = f.optionalText('row_id', 36);
+      if (rowId !== null && !/^[0-9a-f-]{36}$/i.test(rowId)) f.reject('row_id', 'id가 아니에요');
+      return new SaveRowInput(
+        f.uuid('request_id'),
+        f.uuid('app_id'),
+        f.text('table', 40),
+        rowId,
+        f.optionalRecord('values'),
+      );
+    });
+  }
+}
+
+/** 관리자: 줄 하나의 기록 (history를 켠 표) */
+export class AdminRowHistoryInput extends BaseRequest {
+  static readonly LIMIT = 50;
+
+  private constructor(readonly row: AdminRowInput) {
+    super();
+  }
+
+  static from(appId: string, table: string, id: string): AdminRowHistoryInput {
+    return new AdminRowHistoryInput(AdminRowInput.from(appId, table, id));
+  }
+}
+
+/** 누구나: 앱의 RSS (공개 앱의 feed 선언 표) */
+export class FeedInput extends BaseRequest {
+  static readonly LIMIT = 20;
+
+  private constructor(readonly appId: string) {
+    super();
+  }
+
+  static from(appId: string): FeedInput {
+    return BaseRequest.read({ app_id: appId }, (f) => new FeedInput(f.uuid('app_id')));
   }
 }

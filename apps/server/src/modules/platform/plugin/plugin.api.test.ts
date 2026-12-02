@@ -12,7 +12,7 @@ const TOKEN = 'ghp_never_leaks_123';
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  await api.request('POST', '/api/plugins/comments-giscus/disable', owner);
+  await api.request('POST', '/api/plugins/map/disable', owner);
   await api.request('POST', '/api/plugins/sync-github/disable', owner);
   await api.request('POST', '/api/plugins/browser-tabs/disable', owner);
 });
@@ -32,11 +32,11 @@ describe('GET /api/plugins', () => {
       [
         'browser-tabs',
         'code-github',
-        'comments-giscus',
         'email',
         'map',
         'messenger-telegram',
         'sync-github',
+        'web-search',
       ],
     );
     const sync = list.find((p) => p.name === 'sync-github') as Record<string, unknown>;
@@ -66,41 +66,40 @@ describe('GET /api/plugins', () => {
 
 describe('켜기 → 공개 설정', () => {
   test('방문자는 켜거나 설정할 수 없다 (403)', async () => {
-    assert.equal((await api.request('POST', '/api/plugins/comments-giscus/enable')).status, 403);
-    const res = await api.request(
-      'PUT',
-      '/api/plugins/comments-giscus/settings',
-      TestUser.visitor,
-      {
-        values: { repo: 'x/y' },
-      },
-    );
+    assert.equal((await api.request('POST', '/api/plugins/map/enable')).status, 403);
+    const res = await api.request('PUT', '/api/plugins/map/settings', TestUser.visitor, {
+      values: { provider: 'kakao' },
+    });
     assert.equal(res.status, 403);
   });
 
   test('켜고 값을 넣으면 재시작 없이 공개 설정이 나간다', async () => {
-    const enabled = await api.request('POST', '/api/plugins/comments-giscus/enable', owner);
-    assert.deepEqual(enabled.json(), { name: 'comments-giscus', enabled: true });
-    const saved = await api.request('PUT', '/api/plugins/comments-giscus/settings', owner, {
-      values: { repo: 'me/blog', repoId: 'R_1', category: 'Comments', categoryId: 'DIC_1' },
+    const enabled = await api.request('POST', '/api/plugins/map/enable', owner);
+    assert.deepEqual(enabled.json(), { name: 'map', enabled: true });
+    const saved = await api.request('PUT', '/api/plugins/map/settings', owner, {
+      values: { provider: 'kakao', kakaoJsKey: 'js-key-1', kakaoRestKey: 'rest-secret-1' },
     });
     assert.equal(saved.status, 200);
-    const res = await api.get('/api/plugins/comments-giscus/settings');
+    const res = await api.get('/api/plugins/map/settings');
     assert.equal(res.status, 200);
-    assert.deepEqual(res.json(), {
-      name: 'comments-giscus',
-      ready: true,
-      settings: { repo: 'me/blog', repoId: 'R_1', category: 'Comments', categoryId: 'DIC_1' },
-    });
+    const shown = res.json() as { name: string; settings: Record<string, string> };
+    assert.equal(shown.name, 'map');
+    assert.deepEqual([shown.settings.provider, shown.settings.kakaoJsKey], ['kakao', 'js-key-1']);
+    assert.equal(
+      res.text.includes('rest-secret-1'),
+      false,
+      '비밀 칸 · 공개하지 않는 칸은 나가지 않는다',
+    );
+    assert.equal('searchProvider' in shown.settings, false);
   });
 
   test('없는 설정 칸이 섞여 있으면 404이고 아무것도 바뀌지 않는다', async () => {
-    const res = await api.request('PUT', '/api/plugins/comments-giscus/settings', owner, {
-      values: { repo: 'changed/repo', nope: 'x' },
+    const res = await api.request('PUT', '/api/plugins/map/settings', owner, {
+      values: { kakaoJsKey: 'changed', nope: 'x' },
     });
     assert.equal(res.status, 404);
-    const settings = (await api.get('/api/plugins/comments-giscus/settings')).json().settings;
-    assert.equal((settings as Record<string, string>).repo, 'me/blog');
+    const settings = (await api.get('/api/plugins/map/settings')).json().settings;
+    assert.equal((settings as Record<string, string>).kakaoJsKey, 'js-key-1');
   });
 
   test('방문자 목록에는 켜진 것만, 주인 전용 정보(설정 칸·권한)는 빠진다', async () => {
@@ -110,17 +109,13 @@ describe('켜기 → 공개 설정', () => {
       authorization: `Bearer ${writer}`,
     });
     assert.deepEqual(asWriter.json(), res.json(), 'write 기기도 방문자와 같은 목록');
-    assert.deepEqual(res.json(), {
-      plugins: [
-        {
-          name: 'comments-giscus',
-          version: '0.1.0',
-          description:
-            '글 아래에 giscus 댓글을 붙인다. 댓글은 GitHub Discussions에 저장되고, 독자는 GitHub 계정으로 쓴다',
-          webSlots: ['post.after'],
-        },
-      ],
-    });
+    const listed = res.json().plugins as Record<string, unknown>[];
+    assert.deepEqual(
+      listed.map((p) => p.name),
+      ['map'],
+    );
+    for (const key of ['settings', 'uses', 'missing'])
+      assert.equal(key in (listed[0] as object), false, `주인 전용: ${key}`);
   });
 });
 
@@ -162,13 +157,13 @@ describe('관리 동작', () => {
 
 describe('끄기와 없는 플러그인', () => {
   test('끄면 공개 설정이 404, 오류 모양은 { code, message }', async () => {
-    await api.request('POST', '/api/plugins/comments-giscus/disable', owner);
+    await api.request('POST', '/api/plugins/map/disable', owner);
     await api.request('POST', '/api/plugins/sync-github/disable', owner);
-    const res = await api.get('/api/plugins/comments-giscus/settings');
+    const res = await api.get('/api/plugins/map/settings');
     assert.equal(res.status, 404);
     assert.deepEqual(res.json(), {
       code: 'not_found',
-      message: '켜지 않은 플러그인이에요: comments-giscus',
+      message: '켜지 않은 플러그인이에요: map',
     });
   });
 

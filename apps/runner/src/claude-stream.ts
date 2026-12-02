@@ -32,7 +32,7 @@ export class ClaudeStream implements AiStream {
     'search_sessions',
     'get_session',
     'neighbors',
-    'blog_get_post',
+    'app_rows',
     'browser_snapshot',
     'browser_navigate',
     'browser_take_screenshot',

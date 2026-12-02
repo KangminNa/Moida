@@ -17,7 +17,7 @@ const dateOf = (iso: string) => new Date(iso).toLocaleString('ko-KR');
 
 // 스킬: 러너가 일할 때 따르는 지침(moida-write 등). 저장소 판 위에 콘솔 판을 쌓고, 쓸 판을 골라 되돌린다.
 // 저장하면 다음 작업부터 모든 러너가 그 판을 받는다 (서버가 일과 함께 실어 보낸다).
-// 역할마다 스킬을 키운다 (2026-11-28): 일꾼이 제안한 스킬을 받아들이고, 역할별 점수를 보고, 안 쓰는 스킬을 내린다
+// 역할마다 스킬을 키운다 (2026-11-28): 에이전트가 제안한 스킬을 받아들이고, 역할별 점수를 보고, 안 쓰는 스킬을 내린다
 export function SkillPanel({ role }: { role: string | null }) {
   const skills = useLiveValue(
     'runner-skills',
@@ -37,9 +37,9 @@ export function SkillPanel({ role }: { role: string | null }) {
         <h1>스킬</h1>
       </header>
       <p className="note">
-        러너가 일할 때 따르는 지침. 저장하면 다음 작업부터 모든 러너가 그 버전을 써요. 일꾼은 자기
-        역할의 스킬을 점수순으로 골라 쓰고, 새 스킬을 제안해요. 권한 · 승인 · 격리는 스킬로 바뀌지
-        않아요.
+        러너가 일할 때 따르는 지침. 저장하면 다음 작업부터 모든 러너가 그 버전을 써요. 에이전트는
+        자기 역할의 스킬을 점수순으로 골라 쓰고, 새 스킬을 제안해요. 권한 · 승인 · 격리는 스킬로
+        바뀌지 않아요.
       </p>
       {role && (
         <p className="note">
@@ -59,6 +59,7 @@ export function SkillPanel({ role }: { role: string | null }) {
                     {sourceOf(skill)} · {short(skill.hash)}
                     {skill.roles.length > 0 && ` · ${skill.roles.join(', ')}`}
                     {skill.retired && ' · 내림'}
+                    {skill.pilotRevision !== null && ` · 버전 ${skill.pilotRevision} 시범 중`}
                   </span>
                   <p>{skill.description}</p>
                 </div>
@@ -238,6 +239,8 @@ function SkillEditor({
             {r.note && <span> · {r.note}</span>}{' '}
             {detail.revision === r.revision ? (
               <span className="label-mono">쓰는 중</span>
+            ) : detail.pilotRevision === r.revision ? (
+              <span className="label-mono">시범 중</span>
             ) : (
               <button
                 type="button"
@@ -266,7 +269,7 @@ function SkillEditor({
           if (
             !detail.retired &&
             !window.confirm(
-              `${name}을(를) 내릴까요? 일꾼의 스킬 목록에서 빠져요 (되살릴 수 있어요)`,
+              `${name}을(를) 내릴까요? 에이전트의 스킬 목록에서 빠져요 (되살릴 수 있어요)`,
             )
           )
             return;

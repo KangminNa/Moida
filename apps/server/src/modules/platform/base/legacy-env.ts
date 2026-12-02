@@ -1,6 +1,6 @@
 // 옛 이름의 환경 변수 받기 (2026-11-28, 이름 cairn → moida): 배포의 .env에 CAIRN_X만 있으면 MOIDA_X로 옮겨 둔다.
 // 새 이름이 먼저다 (둘 다 있으면 CAIRN_X는 보지 않는다). 옮긴 이름은 시작할 때 한 번 알린다.
-// 서버 · 일꾼 · 명령줄이 시작하자마자 부른다 (MoidaApp): 그 뒤의 코드는 새 이름만 읽는다.
+// 서버 · 에이전트 · 명령줄이 시작하자마자 부른다 (MoidaApp): 그 뒤의 코드는 새 이름만 읽는다.
 // 배포의 .env를 새 이름으로 바꾸면 이 길은 쓰이지 않고, 옛 이름을 받는 기간이 끝나면 이 파일을 지운다
 // biome-ignore lint/complexity/noStaticOnlyClass: 시작할 때 한 번 하는 옮기기 한 곳
 export class LegacyEnv {

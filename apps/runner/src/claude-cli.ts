@@ -6,6 +6,7 @@ import { BrowserRun } from './browser-run';
 import { ClaudeSignin } from './claude-signin';
 import { ClaudeStream } from './claude-stream';
 import { CliRuntime } from './cli-runtime';
+import { DevtoolsMcp } from './devtools-mcp';
 import type { EngineAdapter } from './engine-adapter';
 import type { ExternalMcp } from './external-mcp';
 import type { Job } from './job';
@@ -70,6 +71,8 @@ export class ClaudeCli implements AiTool {
   readonly id = ClaudeCli.TOOL;
   /** 이 일에 붙인 브라우저 (어댑터는 일마다 새로 만든다) */
   private browser: BrowserMcp | null = null;
+  /** 칸의 테스트 브라우저 (Moida 2 S3, 켠 칸에서만) */
+  private devtools: DevtoolsMcp | null = null;
   /** browser_run (사이트 일의 code 모드, 2026-11-30) */
   private get run(): BrowserRun | null {
     return this.browser ? BrowserRun.for(this.browser.plan) : null;
@@ -116,8 +119,10 @@ export class ClaudeCli implements AiTool {
   ): Promise<JobWorkspace> {
     const { runToken } = job;
     this.browser = runToken === null ? null : BrowserMcp.for(job, this.browserUrl);
+    this.devtools = DevtoolsMcp.for(job);
     this.shell = job.sandboxed && room !== null && runToken !== null;
-    this.web = runToken !== null;
+    // 웹 검색: 서버의 web_search가 있으면 그 길 하나 (내장 WebSearch를 끈다, Moida 2 찾기)
+    this.web = runToken !== null && !job.runtime.serverSearch;
     this.runtime = job.runtime;
     this.tools = runToken === null || job.sandboxed ? [] : job.runtime.tools;
     this.memo = runToken !== null && job.lineage !== null;
@@ -126,7 +131,7 @@ export class ClaudeCli implements AiTool {
     const workspace = await JobWorkspace.open(
       runToken === null
         ? null
-        : ClaudeCli.mcpConfig(this.mcpUrl, runToken, this.browser, this.tools),
+        : ClaudeCli.mcpConfig(this.mcpUrl, runToken, this.browser, this.tools, this.devtools),
       ClaudeCli.settings(process.env.HOME, this.memo),
       job.skill,
       this.skillsDir,
@@ -146,6 +151,7 @@ export class ClaudeCli implements AiTool {
         ClaudeStream.SERVER,
         ...(this.browser ? [BrowserMcp.SERVER] : []),
         ...(this.run ? [BrowserRun.SERVER] : []),
+        ...(this.devtools ? [DevtoolsMcp.SERVER] : []),
         ...this.tools.map((t) => t.server),
       ],
       this.shell,
@@ -171,6 +177,7 @@ export class ClaudeCli implements AiTool {
     runToken: string,
     browser: BrowserMcp | null = null,
     tools: readonly ExternalMcp[] = [],
+    devtools: DevtoolsMcp | null = null,
   ): string {
     const servers: Record<string, object> = {
       [ClaudeStream.SERVER]: {
@@ -183,6 +190,12 @@ export class ClaudeCli implements AiTool {
       servers[BrowserMcp.SERVER] = { type: 'stdio', command: browser.command, args: browser.args };
     const run = browser ? BrowserRun.for(browser.plan) : null;
     if (run) servers[BrowserRun.SERVER] = { type: 'stdio', command: run.command, args: run.args };
+    if (devtools)
+      servers[DevtoolsMcp.SERVER] = {
+        type: 'stdio',
+        command: devtools.command,
+        args: devtools.args,
+      };
     for (const tool of tools)
       servers[tool.server] = { type: 'http', url: tool.url, headers: { ...tool.headers } };
     return JSON.stringify({ mcpServers: servers });
@@ -234,6 +247,7 @@ export class ClaudeCli implements AiTool {
       `mcp__${ClaudeStream.SERVER}__*`,
       ...(this.browser ? [`mcp__${BrowserMcp.SERVER}__*`] : []),
       ...(this.run ? [`mcp__${BrowserRun.SERVER}__*`] : []),
+      ...(this.devtools ? [`mcp__${DevtoolsMcp.SERVER}__*`] : []),
       ...this.tools.map((t) => `mcp__${t.server}__*`),
       ...(workspace.skillReady ? [ClaudeCli.SKILL_TOOL] : []),
       ...(this.shell ? ClaudeCli.CODE_TOOLS : []),

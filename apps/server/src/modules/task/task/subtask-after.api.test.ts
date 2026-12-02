@@ -6,7 +6,7 @@ import { Database, OutboxWorker } from '../../platform';
 
 // 순서가 있는 위임 (D2 after, 2026-11-21): 대표가 한 번에 맡기며 뒤 일의 after에 앞 일을 적으면, 서버가 앞 일이 끝났을 때
 // 뒤 일을 만들고 앞 결과 글을 넘긴다 (대표가 단계마다 다시 뜨지 않는다). 앞 일이 실패하면 뒤 일은 시작하지 않고 대표가 깬다.
-// 비공개 제한은 없앴다 (2026-11-21 팀 없는 같은 일꾼): 앞 결과는 브라우저 일에도 넘긴다.
+// 비공개 제한은 없앴다 (2026-11-21 팀 없는 같은 에이전트): 앞 결과는 브라우저 일에도 넘긴다.
 
 type Json = Record<string, unknown>;
 
@@ -101,7 +101,7 @@ const submit = (taskId: unknown, status: string, text: string) =>
     ...(status === 'done' ? { result: { text } } : { error: text }),
   });
 
-/** 대표와 일꾼들, 대표의 일을 빌린다 */
+/** 대표와 에이전트들, 대표의 일을 빌린다 */
 async function team(names: string[]) {
   const lead = await leadAgent();
   const made = [];
@@ -222,7 +222,7 @@ describe('거절', () => {
     assert.equal(count?.n, 0);
   });
 
-  test('비공개 제한은 없다 (2026-11-21): 일꾼의 결과도 뒤의 브라우저 일에 넘긴다', async (t) => {
+  test('비공개 제한은 없다 (2026-11-21): 에이전트의 결과도 뒤의 브라우저 일에 넘긴다', async (t) => {
     const { parent, members, token } = await team(['정리', '브라우저']);
     const [write, browser] = members as [Json, Json];
     ok(await api.request('POST', '/api/plugins/browser-tabs/enable', owner));

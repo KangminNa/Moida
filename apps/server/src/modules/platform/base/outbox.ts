@@ -30,8 +30,8 @@ export class ChangeSignal {
 
 // 이벤트를 호출한 쪽의 트랜잭션 안에서 platform.outbox에 남기고 변경 신호를 보낸다.
 // 데이터 변경과 이벤트 기록이 함께 커밋되거나 함께 취소된다.
-// 일꾼을 깨우는 신호는 따로 보낸다: 변경 신호에는 실행 기록도 섞여 있어 일꾼이 헛돌게 된다.
-// 지금 하는 일의 추적 번호(Trace: 요청 번호, 일꾼에서는 그 이벤트의 번호)를 trace_id에 적어 일꾼까지 잇는다 (리팩토링 R1).
+// 에이전트를 깨우는 신호는 따로 보낸다: 변경 신호에는 실행 기록도 섞여 있어 에이전트가 헛돌게 된다.
+// 지금 하는 일의 추적 번호(Trace: 요청 번호, 에이전트에서는 그 이벤트의 번호)를 trace_id에 적어 에이전트까지 잇는다 (리팩토링 R1).
 export class Outbox {
   static readonly CHANNEL = 'moida_outbox';
   /** 마감 작업을 깨우는 신호의 앞부분 (`due:<작업 이름>`). 빈 신호는 outbox를 비우라는 뜻이다 */
@@ -78,14 +78,14 @@ export class Outbox {
     await this.poke();
   }
 
-  /** 일꾼에게 outbox를 비우라고 알린다 (빈 신호). 이벤트를 남기거나, 멈춘 이벤트를 다시 시도하게 돌린 트랜잭션에서 */
+  /** 에이전트에게 outbox를 비우라고 알린다 (빈 신호). 이벤트를 남기거나, 멈춘 이벤트를 다시 시도하게 돌린 트랜잭션에서 */
   async poke(): Promise<void> {
     await this.tx`SELECT pg_notify(${Outbox.CHANNEL}, '')`;
   }
 
   /**
    * 마감 작업을 깨운다 (리팩토링 2단계 worker 정책): 이벤트 없이 다음 마감을 바꾸는 쓰기가 같은 트랜잭션에서 부른다.
-   * 커밋될 때 일꾼에게 전달되고 취소되면 사라진다. 일꾼은 그 작업을 바로 돌려 다음에 깰 시각을 다시 잰다
+   * 커밋될 때 에이전트에게 전달되고 취소되면 사라진다. 에이전트는 그 작업을 바로 돌려 다음에 깰 시각을 다시 잰다
    */
   async wake(jobName: string): Promise<void> {
     await this.tx`SELECT pg_notify(${Outbox.CHANNEL}, ${Outbox.DUE + jobName})`;

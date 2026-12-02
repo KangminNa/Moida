@@ -2512,7 +2512,7 @@ a.chip {
   font-size: 0.75rem;
 }
 
-/* 사용량: 구독 칸 아래에 일꾼 칸 (좁은 설정 화면이라 나란히 두지 않는다) */
+/* 사용량: 구독 칸 아래에 에이전트 칸 (좁은 설정 화면이라 나란히 두지 않는다) */
 .usage-cols {
   display: grid;
   gap: 18px;
@@ -3832,7 +3832,75 @@ ul.picked > .chip {
   opacity: 1;
 }
 
-/* 칸이 좁으면 대화 옆의 "일꾼이 동시에 일하는 중" 칸을 숨긴다 (나눈 화면) */
+/* 대화 찾기 칸 (Moida 2 S6): 엔터로 찾는다 */
+.chat-search input {
+  width: 100%;
+}
+
+/* 대화 관리 ⋯ (고정 · 이름 바꾸기): 줄에 올리거나 열었을 때만 보인다. 옆에 열기 단추는 그 왼쪽으로 */
+.chat-more {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  z-index: 2;
+  transform: translateY(-50%);
+  opacity: 0;
+}
+
+.chat-more[open] {
+  z-index: 10;
+}
+
+.chat-more summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--muted);
+}
+
+.chat-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.chat-row:hover .chat-more,
+.chat-more[open],
+.chat-more summary:focus-visible {
+  opacity: 1;
+}
+
+.chat-row .chat-beside {
+  right: 44px;
+}
+
+.chat-more-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: 120px;
+  padding: 4px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: var(--float-2);
+}
+
+.chat-more-menu button {
+  border: 0;
+  text-align: left;
+  background: none;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+
+.chat-more-menu button:hover {
+  background: var(--hover);
+}
+
+/* 칸이 좁으면 대화 옆의 "에이전트가 동시에 일하는 중" 칸을 숨긴다 (나눈 화면) */
 @container chat-pane (max-width: 1000px) {
   .chat-team {
     display: none;
@@ -3864,7 +3932,7 @@ ul.picked > .chip {
   }
 }
 
-/* 대화와 오른쪽 "일꾼이 동시에 일하는 중" 칸 (2026-11-15 화면 정리). 칸이 없으면 대화가 가운데에 선다 */
+/* 대화와 오른쪽 "에이전트가 동시에 일하는 중" 칸 (2026-11-15 화면 정리). 칸이 없으면 대화가 가운데에 선다 */
 .chat-split {
   display: flex;
   justify-content: center;
@@ -3969,7 +4037,7 @@ ul.picked > .chip {
   color: var(--faint);
 }
 
-/* 일꾼 진행 단계 (LaneStages, 2026-11-26): 아이콘 여섯을 선으로 잇고, 지난 단계는 채우고 지금 단계는 숨 쉬듯 */
+/* 에이전트 진행 단계 (LaneStages, 2026-11-26): 아이콘 여섯을 선으로 잇고, 지난 단계는 채우고 지금 단계는 숨 쉬듯 */
 .lane-stages {
   position: relative;
   display: grid;
@@ -4832,7 +4900,7 @@ ul.picked > .chip {
   gap: 6px;
 }
 
-/* 일꾼의 판단 (L1 중간 판단 알림): 회차 아래 접지 않는 작은 카드, 무게 high는 왼쪽 진한 줄 */
+/* 에이전트의 판단 (L1 중간 판단 알림): 회차 아래 접지 않는 작은 카드, 무게 high는 왼쪽 진한 줄 */
 .decisions {
   display: flex;
   flex-direction: column;

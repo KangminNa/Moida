@@ -17,7 +17,7 @@ import { ApiSpec } from './api-spec.policy';
 export type ApiSource = { kind: string; url: string | null };
 
 // API 커넥터 하나 (task.api_connectors, 2026-11-24 기획서 결정 "도구를 찾아 붙이기"): 원격 MCP가 없는 서비스의 REST API를
-// 일꾼이 쓴 정의서(ApiSpec)로 붙인다. 새 커넥터는 제안(proposed)으로 두고 결재(task.api.plug)가 승인되면 켠다.
+// 에이전트가 쓴 정의서(ApiSpec)로 붙인다. 새 커넥터는 제안(proposed)으로 두고 결재(task.api.plug)가 승인되면 켠다.
 // 켜진 커넥터를 고치는 제안은 pending_spec에 두고 승인되면 앞 정의서를 history에 쌓고 바꾼다 (앞 버전을 남긴다).
 // 키(정의서의 머리글마다 값)는 관리자가 콘솔에서 넣고 서버 키로 잠근다. 부를 때 서버 안에서만 풀고 AI · 화면 · 로그에 내지 않는다.
 // 기본 주소의 출처가 바뀌는 새 버전은 키를 지운다 (키가 다른 곳으로 가지 않게).
@@ -57,7 +57,7 @@ export class ApiConnector extends TableEntity<ApiConnectorRow, ApiConnectorNew> 
     },
   };
 
-  /** 일꾼의 제안: 결재를 기다린다. 키는 받지 않는다 */
+  /** 에이전트의 제안: 결재를 기다린다. 키는 받지 않는다 */
   static propose(
     spaceId: string,
     agentId: string,
@@ -270,7 +270,7 @@ export class ApiConnector extends TableEntity<ApiConnectorRow, ApiConnectorNew> 
     );
   }
 
-  /** 일꾼에게 보이는 한 줄 (api_tools): 키 · 로그인이 갖춰졌는지 · 남은 횟수 */
+  /** 에이전트에게 보이는 한 줄 (api_tools): 키 · 로그인이 갖춰졌는지 · 남은 횟수 */
   toolView(box: SecretBox, spent: number, now: Date): ApiToolView {
     let ready = true;
     try {

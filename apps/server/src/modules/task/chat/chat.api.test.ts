@@ -20,7 +20,7 @@ let db: Database;
 let runner: string;
 let worker: OutboxWorker;
 
-/** 일꾼(outbox)이 할 일을 다 한다: 끝난 작업의 소식 */
+/** 에이전트(outbox)이 할 일을 다 한다: 끝난 작업의 소식 */
 async function drain(): Promise<void> {
   for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
 }
@@ -98,7 +98,7 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   db = api.service(Database);
-  // 카드의 모양만 본다: 전달 전 검토의 검토자 역할 일꾼을 멈춘다 (전달 전 검토는 chat-gate.api.test.ts)
+  // 카드의 모양만 본다: 전달 전 검토의 검토자 역할 에이전트를 멈춘다 (전달 전 검토는 review-loop.api.test.ts)
   restoreReviewer = await pauseGateReviewer(db);
   worker = api.service(OutboxWorker);
   const { version } = (await api.get('/api/space')).json() as { version: number };
@@ -208,7 +208,7 @@ describe('대화', () => {
   });
 
   test('상대는 늘 대표 (O-2): 예전 화면이 보내는 agentId는 읽지 않는다. 대표를 멈추면 열지도 보내지도 못한다 (422)', async () => {
-    const member = await agent('일꾼');
+    const member = await agent('에이전트');
     const boss = await lead();
     const chat = ok(
       await api.request('POST', '/api/chats', owner, {
@@ -255,7 +255,7 @@ describe('대화', () => {
   });
 
   test('회차 아래에서 만든 결과물은 그 회차에, 올린 결재는 결과 카드에 실린다 (2차 2단계)', async () => {
-    const writer = await agent('발행', { approvalActions: ['blog.post.publish'] });
+    const writer = await agent('발행', { approvalActions: ['sns.post.send'] });
     const chat = ok(await open('글 올려 줘'), 201);
     const turnJob = await take();
     await tool(turnJob.run_token, 'delegate_task', {
@@ -267,7 +267,7 @@ describe('대화', () => {
     assert.equal(job.task.title, '발행', '대표가 맨 위 팀장에게 맡긴 일');
     await tool(job.run_token, 'request_approval', {
       request_id: randomUUID(),
-      action: 'blog.post.publish',
+      action: 'sns.post.send',
       target_kind: 'post',
       target_id: randomUUID(),
       target_version: 1,
@@ -713,7 +713,7 @@ describe('내 컴퓨터의 AI 도구가 서버 팀에 맡기기 (MCP ask_agent �
     });
     await drain();
     const news = await call(mac, 'agent_updates', { after: start.body.cursor });
-    // 끝남 소식은 일꾼이 이벤트를 다루는 순서대로 쌓인다 (짧은 답과 최종 답의 순서는 정해져 있지 않다)
+    // 끝남 소식은 에이전트가 이벤트를 다루는 순서대로 쌓인다 (짧은 답과 최종 답의 순서는 정해져 있지 않다)
     const kinds = news.body.news.map((n: Json) => [n.kind, n.text.split('\n')[0]]);
     assert.deepEqual(kinds[0], ['appended', '마감일만 먼저 알려 줘']);
     assert.deepEqual(kinds.slice(1).sort(), [
@@ -835,7 +835,7 @@ describe('내 컴퓨터의 AI 도구가 서버 팀에 맡기기 (MCP ask_agent �
     // 대화 상세(관리자)의 "팀이 동시에 일하는 중" 칸 (2026-11-15 B): 이 대화의 일과 그 아래 작업, 상태와 도는 작업 수
     const busy = await detail(chatId);
     assert.deepEqual([busy.state, busy.active], ['working', 2]);
-    // 지금 단계 (2026-11-26): 일꾼을 기다리는 대표는 실행, 빌렸지만 기록이 없는 일꾼은 준비 → 기록이 쌓이면 실행 → 결과를 내면 검사
+    // 지금 단계 (2026-11-26): 에이전트를 기다리는 대표는 실행, 빌렸지만 기록이 없는 에이전트는 준비 → 기록이 쌓이면 실행 → 결과를 내면 검사
     assert.deepEqual(
       (busy.team as Json[]).map((t) => [t.title, t.kind, t.status, t.stage]),
       [
@@ -966,10 +966,10 @@ describe('대표 (O-2): 나눠 맡기기 · 브라우저 규칙', () => {
   const turnOf = async (chatId: unknown) =>
     (await jobs()).find((j) => j.task.payload?.chat?.chatId === chatId) as Json;
 
-  test('대표는 지우지 않은 일꾼 누구에게나 맡긴다. 일꾼 목록에는 일꾼마다 한 줄, 팀 요약은 없다. 일꾼도 맡긴다 (2026-11-28)', async () => {
+  test('대표는 지우지 않은 에이전트 누구에게나 맡긴다. 에이전트 목록에는 에이전트마다 한 줄, 팀 요약은 없다. 에이전트도 맡긴다 (2026-11-28)', async () => {
     const first = await agent('조사원');
     const second = await agent('정리원');
-    const gone = await agent('지운 일꾼');
+    const gone = await agent('지운 에이전트');
     ok(
       await api.request('POST', `/api/agents/${gone.id}/delete`, owner, { version: gone.version }),
     );
@@ -982,28 +982,28 @@ describe('대표 (O-2): 나눠 맡기기 · 브라우저 규칙', () => {
       assert.equal(listed?.name, a.name);
       assert.equal(listed.team, undefined, '팀 요약 칸은 없다');
     }
-    assert.ok(!team.some((m) => m.agent_id === gone.id), '지운 일꾼은 없다');
+    assert.ok(!team.some((m) => m.agent_id === gone.id), '지운 에이전트는 없다');
     assert.ok(!team.some((m) => m.agent_id === job.agent.id), '대표 자신은 없다');
-    const toGone = await delegate(job, gone.id, '지운 일꾼에게');
+    const toGone = await delegate(job, gone.id, '지운 에이전트에게');
     assert.deepEqual([toGone.ok, toGone.body.code], [false, 'forbidden']);
 
     const sent = await delegate(job, second.id, '정리원에게');
     assert.equal(sent.ok, true, JSON.stringify(sent.body));
     const sub = (await jobs()).find((j) => j.task.title === '정리원에게') as Json;
     const subTeam = (sub.team as Json[]).map((m) => m.agent_id);
-    assert.ok(subTeam.includes(first.id), '일꾼의 일에도 일꾼 목록이 있다 (2026-11-28)');
+    assert.ok(subTeam.includes(first.id), '에이전트의 일에도 에이전트 목록이 있다 (2026-11-28)');
     assert.ok(
       !subTeam.includes(second.id) && !subTeam.includes(job.agent.id),
       '자기 자신 · 대표는 없다',
     );
     const self = await delegate(sub, second.id, '나에게 맡기기');
     assert.deepEqual([self.ok, self.body.code], [false, 'forbidden'], '자기 자신에게는 못 맡긴다');
-    const nested = await delegate(sub, first.id, '일꾼이 맡기기');
+    const nested = await delegate(sub, first.id, '에이전트가 맡기기');
     assert.equal(nested.ok, true, JSON.stringify(nested.body));
   });
 
   test('브라우저 일은 browser-tabs가 동작해야 맡긴다. 비공개를 읽은 대화 · 비공개 참조가 있어도 맡긴다 (2026-11-21)', async (t) => {
-    const browser = await agent('브라우저 담당');
+    const browser = await agent('브라우저 에이전트');
     const reader = await agent('비공개 담당');
     const clean = ok(await open('사이트 둘러봐 줘'), 201);
     const cleanTurn = await turnOf(clean.id);
@@ -1016,7 +1016,7 @@ describe('대표 (O-2): 나눠 맡기기 · 브라우저 규칙', () => {
     const fine = await delegate(cleanTurn, browser.id, '둘러보기', 'browse');
     assert.equal(fine.ok, true, JSON.stringify(fine.body));
 
-    // 비공개를 읽는 일꾼이 일한 회차 뒤에도 브라우저 일을 맡긴다 (바깥을 바꾸는 클릭은 원칙 7대로 승인 뒤)
+    // 비공개를 읽는 에이전트가 일한 회차 뒤에도 브라우저 일을 맡긴다 (바깥을 바꾸는 클릭은 원칙 7대로 승인 뒤)
     const chat = ok(await open('내 메모를 보고 사이트에 올려 줘'), 201);
     const turn = await turnOf(chat.id);
     assert.equal((await delegate(turn, reader.id, '메모 읽기')).ok, true);

@@ -10,7 +10,7 @@ import { continueNote, helpOf } from './help-note';
 import { HELP_CONTINUE_NOTE } from './labels';
 import type { Approval, BrowserShot, BrowserShots } from './types';
 
-// 같이 하기 (browser.site.help, 대상 browser_site, 2026-11-30): 사이트 일의 일꾼이 막혔거나 사람이 골라야 해서 멈췄다.
+// 같이 하기 (browser.site.help, 대상 browser_site, 2026-11-30): 사이트 일의 에이전트가 막혔거나 사람이 골라야 해서 멈췄다.
 // 러너가 그 탭을 남겨 두어 카드 안 화면(패키지의 Screen, pin)에서 바로 보고 직접 할 수 있다.
 //   "이어서 하기"(수정 요청, 적은 말이 메모) → 같은 작업이 그 탭에서 이어서 한다
 //   "내가 마칠게요"(승인) → 작업을 끝낸다. 탭은 남겨 두어 마저 한다

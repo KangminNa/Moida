@@ -22,7 +22,13 @@ import { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
 import { type RefPick, TaskRefs } from '../task/task-refs.policy';
 import { Chat } from './chat';
-import type { AskAgentInput, CreateChatInput, SendChatInput, TuneChatInput } from './chat.input';
+import type {
+  ArrangeChatInput,
+  AskAgentInput,
+  CreateChatInput,
+  SendChatInput,
+  TuneChatInput,
+} from './chat.input';
 import { ChatRepository } from './chat.repository';
 import { ChatHistory } from './chat-history.policy';
 import { ChatProject } from './chat-project.policy';
@@ -152,6 +158,21 @@ export class ChatService extends BaseService {
       const agent = await new AgentRepository(tx).load(spaceId, chat.partnerId);
       chat.tune(req.model, req.effort, agent.tool, new Date());
       if (req.stopMode !== null) chat.stopAt(req.stopMode);
+      await chats.save(chat);
+      return chat;
+    });
+  }
+
+  /** 대화 관리 (Moida 2 S6): 이름 바꾸기 · 고정. 관리자만, 휴지통의 대화는 404 */
+  async arrange(actor: Actor, req: ArrangeChatInput): Promise<Chat> {
+    actor.assertOwner();
+    const spaceId = actor.requireSpace();
+    return this.transaction(async (tx) => {
+      const chats = new ChatRepository(tx);
+      const chat = await chats.lock(spaceId, req.id);
+      chat.assertSender(null);
+      chat.assertVersion(req.version);
+      chat.arrange(req.title, req.pinned, new Date());
       await chats.save(chat);
       return chat;
     });

@@ -5,8 +5,8 @@ import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client
 import { Database } from '../../platform';
 
 // 에이전트를 러너에 묶기 (2026-11-14): 묶인 에이전트의 일은 그 러너만 빌린다 (꺼져 있으면 기다린다).
-// 코드 러너 칸에는 묶지 않는다. 칸의 일(make · code)은 묶임과 상관없이 칸 러너가 빌린다 (2026-11-21, 같은 일꾼).
-// 대표는 묶인 일꾼을 안다 (bound).
+// 코드 러너 칸에는 묶지 않는다. 칸의 일(make · code)은 묶임과 상관없이 칸 러너가 빌린다 (2026-11-21, 같은 에이전트).
+// 대표는 묶인 에이전트를 안다 (bound).
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
 type Json = Record<string, any>;
@@ -153,7 +153,7 @@ describe('에이전트를 러너에 묶기', () => {
     assert.equal(server[0]?.agent.bound, false);
   });
 
-  test('만들 때 묶을 수 있고, 대표는 묶인 일꾼을 안다 (bound)', async () => {
+  test('만들 때 묶을 수 있고, 대표는 묶인 에이전트를 안다 (bound)', async () => {
     const lead = ok(await api.get('/api/agents/lead', owner)).lead as Json;
     const member = await agent('내 폴더', { runnerId: runnerIds.mine });
     assert.equal(member.runnerId, runnerIds.mine);
@@ -185,7 +185,7 @@ describe('에이전트를 러너에 묶기', () => {
 
   test('묶인 에이전트의 만들기(make) 일은 칸 러너가 빌리고, 다른 일은 묶인 러너만 빌린다 (2026-11-21)', async () => {
     const slot = await api.codeRunner('7');
-    const a = await agent('묶인 일꾼', { runnerId: runnerIds.mine });
+    const a = await agent('묶인 에이전트', { runnerId: runnerIds.mine });
     const general = await task(a.id);
     const made = await task(a.id, { kind: 'make', instruction: '발표 슬라이드 세 장' });
 

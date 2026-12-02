@@ -23,7 +23,7 @@ export class FoundTool {
 
 // 도구 찾기의 판단 (2026-11-24, find_tool): 공식 MCP 레지스트리의 답(믿지 않는 자료)에서 칸을 골라 후보로 만든다.
 // 레지스트리는 이름공간을 확인한다: com.example 같은 도메인 이름공간은 DNS · HTTP로, io.github.<계정>은 GitHub 로그인으로.
-// 그래서 "공식"은 일꾼이 준 서비스 도메인과 게시자 도메인이 같고(또는 그 아래), 원격 주소도 그 도메인 아래일 때만이다.
+// 그래서 "공식"은 에이전트가 준 서비스 도메인과 게시자 도메인이 같고(또는 그 아래), 원격 주소도 그 도메인 아래일 때만이다.
 // 원격(streamable-http · sse, https) 주소가 없는 서버는 로컬 실행용이라 바로 붙이지 않는다 (남의 코드를 서버에서 돌리지 않는다)
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳
 export class ToolFinder {
@@ -31,7 +31,7 @@ export class ToolFinder {
   private static readonly DOMAIN = /^(?=.{3,253}$)([a-z0-9-]{1,63}\.)+[a-z]{2,63}$/;
   private static readonly TRANSPORTS = ['streamable-http', 'sse'];
 
-  /** 일꾼이 준 서비스 도메인 (예: higgsfield.ai). 주소를 주면 호스트만, www.는 뗀다 */
+  /** 에이전트가 준 서비스 도메인 (예: higgsfield.ai). 주소를 주면 호스트만, www.는 뗀다 */
   static domainOf(raw: string | null): string | null {
     if (raw === null || raw.trim() === '') return null;
     const host =

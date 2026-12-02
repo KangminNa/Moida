@@ -7,6 +7,8 @@ import { SkillService } from './skill/skill.service';
 import { SkillDraftController } from './skill-draft/skill-draft.api';
 import { SkillDraftQuery } from './skill-draft/skill-draft.query';
 import { SkillDraftService } from './skill-draft/skill-draft.service';
+import { SkillPilotHandler } from './skill-draft/skill-pilot.handler';
+import { SkillPilotService } from './skill-draft/skill-pilot.service';
 import { SkillReviewHandler } from './skill-use/skill-review.handler';
 import { SkillReviewQuery } from './skill-use/skill-review.query';
 import { SkillRoleController } from './skill-use/skill-use.api';
@@ -30,6 +32,9 @@ export class TaskSkills implements OnModuleInit {
     SkillDraftService,
     SkillReviewQuery,
     SkillReviewHandler,
+    // 스킬 바뀜: 제안 → 서버 검사 → 시범 → 반영 · 되돌림 (Moda 2 S4c)
+    SkillPilotService,
+    SkillPilotHandler,
   ] as const;
   /** 모듈의 controllers에 펼치는 것 */
   static readonly CONTROLLERS = [
@@ -41,9 +46,11 @@ export class TaskSkills implements OnModuleInit {
   constructor(
     private readonly workers: CoreWorkers,
     private readonly reviews: SkillReviewHandler,
+    private readonly pilots: SkillPilotHandler,
   ) {}
 
   onModuleInit(): void {
     for (const topic of SkillReviewHandler.TOPICS) this.workers.on(topic, this.reviews);
+    for (const topic of SkillPilotHandler.TOPICS) this.workers.on(topic, this.pilots);
   }
 }

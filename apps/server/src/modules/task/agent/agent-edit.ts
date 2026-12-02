@@ -22,7 +22,7 @@ import { AgentRoster } from './agent-roster';
 export class AgentEdit {
   /**
    * 대화로 바꾸는 에이전트 (get_settings team · propose_setting agent, 2026-11-15 C). 굵게: 권한을 더하는 칸.
-   * 만들기는 없다 (2026-11-28: 일꾼은 서버가 갖추는 역할 일꾼이다, 관리자의 POST api/agents만 남김)
+   * 만들기는 없다 (2026-11-28: 에이전트는 서버가 갖추는 역할 에이전트다, 관리자의 POST api/agents만 남김)
    */
   static readonly SETTING: SettingShape = {
     setting: 'agent',
@@ -73,7 +73,7 @@ export class AgentEdit {
     const tool = LeasePolicy.serverTool(usable) ?? Engines.preferred();
     const lead = Agent.openLead(this.spaceId, tool, now);
     await agents.save(lead);
-    // 새 공간: 역할 일꾼도 함께 (2026-11-28). 있던 공간은 서버를 켤 때 갖춘다 (AgentService)
+    // 새 공간: 역할 에이전트도 함께 (2026-11-28). 있던 공간은 서버를 켤 때 갖춘다 (AgentService)
     await new AgentRoster(this.tx, this.spaceId).ensure(lead, now);
     return lead;
   }
@@ -81,7 +81,7 @@ export class AgentEdit {
   /** 그 에이전트만 잠근다. 러너 · 검토자는 같은 공간의 것만 (없으면 404) */
   async update(req: UpdateAgentInput): Promise<Agent> {
     await this.assertKnownTools(req.changes.external_tools);
-    const { runnerId, reviewerId, reviewerApproves, secondInspectorId } = req;
+    const { runnerId, reviewerId, reviewerApproves } = req;
     const agents = new AgentRepository(this.tx);
     const agent = await agents.lock(this.spaceId, req.id);
     agent.assertVersion(req.version);
@@ -89,10 +89,6 @@ export class AgentEdit {
     if (reviewerId !== undefined)
       agent.pairReviewer(reviewerId === null ? null : await agents.load(this.spaceId, reviewerId));
     if (reviewerApproves !== undefined) agent.letReviewerApprove(reviewerApproves);
-    if (secondInspectorId !== undefined) {
-      const load = (id: string | null) => (id === null ? null : agents.load(this.spaceId, id));
-      agent.pairSecondInspector(await load(secondInspectorId), await load(agent.reviewerId));
-    }
     return agent;
   }
 

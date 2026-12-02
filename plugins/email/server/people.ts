@@ -19,7 +19,7 @@ import {
 // 앱 관리 › 구독자 탭 (2026-12-01, docs/이메일.md "구독자 탭"): 그 앱의 받는 사람(방문자 구독자 + 회원)을 한 목록으로.
 //   방문자 구독자: subscribers의 앱 줄 (member_id 없음). 회원: 앱 소식을 켠 회원의 줄(member_id) + 회원 알림만 켠 회원(notify_members).
 //   받는 것은 새 글 소식(gets_posts) · 앱 소식(gets_news) · 회원 알림(notify_members). 아무것도 받지 않는 회원은 회원 탭에서 본다.
-//   주소 · 이름은 관리자(콘솔)에게만. 일꾼은 mail_audience로 수만 본다
+//   주소 · 이름은 관리자(콘솔)에게만. 에이전트는 mail_audience로 수만 본다
 
 /** 한 앱에서 읽는 받는 사람 수의 상한 (쪽은 서버가 거른 뒤에 자른다) */
 const PEOPLE_MAX = 5000;

@@ -257,7 +257,7 @@ export class ListsTool extends Read<Record<string, never>> {
 
 /**
  * mail_list_draft (작업 토큰): 받는 사람 목록 하나에 보낼 메일 초안. 보내지 않는다: 답의 send_id로
- * request_approval(email.app.send)을 올리고 관리자가 승인해야 나간다. 확인된 사람이 없거나 오늘 한도를 넘으면 거절
+ * 능력 도구 email_app_send(결재 email.app.send)을 올리고 관리자가 승인해야 나간다. 확인된 사람이 없거나 오늘 한도를 넘으면 거절
  */
 export class DraftListMail extends Command<MailInput & { list: string }> {
   readonly name = 'draftListMail';

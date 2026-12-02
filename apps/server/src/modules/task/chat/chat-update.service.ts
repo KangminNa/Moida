@@ -35,7 +35,7 @@ import { TurnBrief } from './turn-brief.policy';
 import { TurnDeliver } from './turn-deliver.policy';
 
 // 대화의 소식 쓰기 (task.chat_updates, 2차 1-1). 소식은 대화 엔티티를 거쳐 쌓이고(Chat.note) 변경 신호로 agent_updates를 깨운다.
-//   일꾼: 대화 안의 작업이 끝나면(task.task.changed) 팀원 끝남 · 실패 · 최종 답 · 덧붙인 말의 답 (ChatUpdateHandler)
+//   에이전트: 대화 안의 작업이 끝나면(task.task.changed) 팀원 끝남 · 실패 · 최종 답 · 덧붙인 말의 답 (ChatUpdateHandler)
 //   작업 토큰: 대화에서 맡은 일(그 아래 하위 작업 포함)의 에이전트가 MCP post_update로 중간 보고 · 정한 것 · 가정
 // 대화 줄은 잠그지 않는다: 소식은 추가만이고, 한도는 작업마다 센다 (동시에 남기면 하나 더 들어갈 수 있다).
 @Injectable()
@@ -104,7 +104,7 @@ export class ChatUpdateService extends BaseService {
   }
 
   /**
-   * 진행 장부 (2026-11-28, Magentic-One의 progress ledger, MCP note_progress, 작업 토큰): 맡은 일(대표 · 맡긴 일꾼)에서 하위 작업 결과를
+   * 진행 장부 (2026-11-28, Magentic-One의 progress ledger, MCP note_progress, 작업 토큰): 맡은 일(대표 · 맡긴 에이전트)에서 하위 작업 결과를
    * 받고 깬 실행마다 끝났나 · 나아지나 · 맴도나 · 다음을 한 줄로. 진전 없음이 이어진 수는 작업의 payload.ledger에
    * (ProgressLedger), 대화의 일이면 소식(progress, data.ledger)으로도 남겨 화면의 상태 한 줄에 보인다. 잠그는 순서는 작업 → (대화는 쓰기만)
    */
@@ -117,7 +117,7 @@ export class ChatUpdateService extends BaseService {
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);
       const task = await tasks.lockById(taskId);
-      // 맡긴 하위 작업을 기다렸다 깬 일이면 대표든 일꾼이든 (2026-11-28 일꾼도 맡김)
+      // 맡긴 하위 작업을 기다렸다 깬 일이면 대표든 에이전트든 (2026-11-28 에이전트도 맡김)
       if (task?.spaceId !== spaceId || task.agentId !== agentId)
         throw new Forbidden(Actor.AGENT, '맡은 일에서만 남겨요');
       if (!task.open) throw new Conflict('끝난 일이에요');

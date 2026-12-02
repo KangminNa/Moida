@@ -77,7 +77,7 @@ describe('AgentUsage', () => {
   });
 });
 
-describe('권한 (2026-11-21: 모두 같은 일꾼)', () => {
+describe('권한 (2026-11-21: 모두 같은 에이전트)', () => {
   test('무엇을 보내도 권한은 늘 전부다. 모르는 이름은 막는다', () => {
     const agent = agentWith(null, null);
     agent.edit({ scopes: ['browse', 'read_all', 'write', 'code'] });
@@ -92,25 +92,25 @@ describe('권한 (2026-11-21: 모두 같은 일꾼)', () => {
     fresh.assertMayRequest('browser.site.publish');
   });
 
-  test('대표는 승인 동작에 넣지 않아도 글 발행 승인을 올리고, 일꾼은 넣어 준 경우만 (2026-11-30)', () => {
+  test('대표는 승인 동작에 넣지 않아도 글 발행 승인을 올리고, 에이전트는 넣어 준 경우만 (2026-11-30)', () => {
     const lead = Agent.openLead('space', 'claude', NOW);
-    lead.assertMayRequest('blog.post.publish');
+    lead.assertMayRequest('app.row.publish');
     const worker = Agent.open('space', { name: '작가', tool: 'claude' }, NOW);
-    assert.throws(() => worker.assertMayRequest('blog.post.publish'), /맡기지 않은 동작/);
-    worker.edit({ approval_actions: ['blog.post.publish'] });
-    worker.assertMayRequest('blog.post.publish');
+    assert.throws(() => worker.assertMayRequest('app.row.publish'), /맡기지 않은 동작/);
+    worker.edit({ approval_actions: ['app.row.publish'] });
+    worker.assertMayRequest('app.row.publish');
   });
 });
 
 describe('역할의 승인 동작 (2026-12-01)', () => {
-  test('작가 역할 일꾼은 승인 동작에 넣지 않아도 글 발행 승인을 올리고, 다른 역할은 아니다', () => {
+  test('작가 역할 에이전트는 승인 동작에 넣지 않아도 글 발행 승인을 올리고, 다른 역할은 아니다', () => {
     const writer = AgentRoles.find('writer');
     const researcher = AgentRoles.find('researcher');
     assert.ok(writer && researcher);
-    Agent.openPreset('space', writer, 'claude', NOW).assertMayRequest('blog.post.publish');
+    Agent.openPreset('space', writer, 'claude', NOW).assertMayRequest('app.row.publish');
     assert.throws(
       () =>
-        Agent.openPreset('space', researcher, 'claude', NOW).assertMayRequest('blog.post.publish'),
+        Agent.openPreset('space', researcher, 'claude', NOW).assertMayRequest('app.row.publish'),
       /맡기지 않은 동작/,
     );
   });
@@ -201,10 +201,10 @@ describe('설정 판', () => {
 });
 
 describe('맡기기 (Agent.manages)', () => {
-  test('대표 · 일꾼 모두 맡긴다: 자기 자신 · 대표 · 지운 에이전트에게는 맡기지 않는다', () => {
+  test('대표 · 에이전트 모두 맡긴다: 자기 자신 · 대표 · 지운 에이전트에게는 맡기지 않는다', () => {
     const lead = Agent.openLead('space', 'claude', NOW);
-    const worker = Agent.open('space', { name: '일꾼', tool: 'codex' }, NOW);
-    const other = Agent.open('space', { name: '다른 일꾼', tool: 'claude' }, NOW);
+    const worker = Agent.open('space', { name: '에이전트', tool: 'codex' }, NOW);
+    const other = Agent.open('space', { name: '다른 에이전트', tool: 'claude' }, NOW);
     assert.equal(lead.manages(worker), true);
     assert.equal(worker.manages(other), true);
     assert.equal(worker.manages(worker), false);

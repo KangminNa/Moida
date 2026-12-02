@@ -79,7 +79,7 @@ describe('참조 확인', () => {
 describe('위임으로 넘기는 참조', () => {
   const refs = TaskRefs.resolve([pick('wiki', WIKI), pick('output', OUTPUT)], FOUND);
 
-  test('위 작업의 참조 가운데서만, 고르지 않으면 넘기지 않는다. 비공개도 넘긴다 (2026-11-21, 같은 일꾼)', () => {
+  test('위 작업의 참조 가운데서만, 고르지 않으면 넘기지 않는다. 비공개도 넘긴다 (2026-11-21, 같은 에이전트)', () => {
     const parent = TaskRefs.of(refs.payload);
     assert.deepEqual(refs.outputs, [OUTPUT]);
     assert.deepEqual(parent.handOn([WIKI]).readIds, [WIKI]);

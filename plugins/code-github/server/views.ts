@@ -79,6 +79,8 @@ export class CredentialView {
   constructor(
     private readonly token: string,
     private readonly apiUrl: string,
+    /** 저장소 서비스: github · forgejo (Moida 2 S2) */
+    private readonly forge: string,
     /** "고쳐 달라"로 다시 온 일이면 이미 연 PR */
     private readonly pull: Readonly<PullRow> | null,
   ) {}
@@ -87,6 +89,7 @@ export class CredentialView {
     return {
       token: this.token,
       api_url: this.apiUrl,
+      forge: this.forge,
       pull: this.pull ? { number: this.pull.number, branch: this.pull.branch } : null,
     };
   }
@@ -110,6 +113,40 @@ export class ConfirmedView {
   }
 }
 
+/** 머지를 기다리는 PR (반복 작업에게) */
+export class MergeQueueView {
+  constructor(
+    private readonly rows: readonly {
+      id: string;
+      number: number;
+      head_sha: string;
+      merge_asked_at: Date;
+      url: string;
+    }[],
+  ) {}
+
+  toJSON() {
+    return {
+      pulls: this.rows.map((r) => ({
+        id: r.id,
+        number: r.number,
+        headSha: r.head_sha,
+        askedAt: r.merge_asked_at.toISOString(),
+        url: r.url,
+      })),
+    };
+  }
+}
+
+/** 머지 결과를 적었는가 */
+export class MergeReportedView {
+  constructor(private readonly done: boolean) {}
+
+  toJSON() {
+    return { done: this.done };
+  }
+}
+
 /** code_repos의 답 (MCP라 snake_case): 코드 작업을 요청할 수 있는 저장소. 명령(setup · checks)은 싣지 않는다 */
 export class AgentRepoListView {
   constructor(private readonly rows: readonly RepoRow[]) {}
@@ -126,7 +163,7 @@ export class AgentRepoListView {
   }
 }
 
-/** code_ask_task의 답 (MCP): 이 id · version으로 request_approval(code.task.start, 대상 code_github_ask)을 올린다 */
+/** code_ask_task의 답 (MCP): 이 ask_id · version으로 code_task_start를 부른다 (플러그인 API 0.24 능력 code.task.start) */
 export class TaskAskedView {
   constructor(private readonly row: Readonly<TaskAskRow>) {}
 

@@ -32,7 +32,7 @@ Claude Code나 Codex로 일하면 세션이 컴퓨터마다 흩어지고, 같은
 |---|---|
 | **모으기** | "이 세션 저장해" 한마디로 방금 일한 AI가 노트를 써서 서버로 보냅니다. Claude Code는 세션이 끝날 때 원문도 저장합니다 |
 | **찾기** | 다른 컴퓨터에서 "전에 어떻게 했지?"라고 물으면 AI가 MCP로 세션과 위키를 찾아 답합니다 |
-| **맡기기** | 콘솔 대화에서 일을 맡기면 대표 에이전트가 일꾼들에게 나눠 주고, 결과를 카드 한 장으로 모아 옵니다. 사람은 고르고 승인만 합니다 |
+| **맡기기** | 콘솔 대화에서 일을 맡기면 대표 에이전트가 에이전트들에게 나눠 주고, 결과를 카드 한 장으로 모아 옵니다. 사람은 고르고 승인만 합니다 |
 | **내보내기** | 결과는 스토어의 앱(블로그 · 매거진 · 페이지 앱 · 커뮤니티)으로 나갑니다. 앱은 화면만 만들고, 회원 · 데이터 · 버전 · 도메인은 Moida가 줍니다 |
 | **되풀이** | 매일 할 일은 대화에서 자동화(스케줄)로 걸어 둡니다 |
 
@@ -152,7 +152,7 @@ sequenceDiagram
   participant S as server
   participant R as runner
   participant L as 대표 (CLI)
-  participant W as 일꾼 (CLI)
+  participant W as 에이전트 (CLI)
   U->>S: 대화에 맡기기
   S-->>S: 회차 작업 + outbox 이벤트 (한 트랜잭션)
   R->>S: next_jobs (일 빌리기, 점유 시간)
@@ -171,7 +171,7 @@ sequenceDiagram
 - **빈 설정, 빈 홈**: 사용자의 설정과 다른 MCP 연결을 읽지 않습니다. `--strict-mcp-config`로 넘긴 MCP만 붙습니다 (moida, 브라우저 일의 Playwright, 관리자가 허락한 커넥터).
 - **도구 목록 고정**: 기본은 파일 읽기 · 쓰기와 MCP뿐이고 셸이 없습니다. 쓰기는 작업 폴더 안에서만(`acceptEdits`) 됩니다. 셸은 코드 작업의 칸(Docker 컨테이너, 바깥으로는 `egress` 허용 목록뿐)에서만 엽니다.
 - **작업 토큰**: 일마다 새로 만들고, 그 일의 종류가 허락한 도구만 보입니다(`task-kinds.json`). 일이 끝나면 쓸 수 없습니다. 로그인 토큰은 파일이 아니라 환경 변수로만 넘깁니다.
-- **세션 이어 가기**: 같은 일의 다음 실행은 CLI 세션을 재개(`--resume`)하고, 인수인계 메모를 남겨 다음 일꾼이 이어받습니다.
+- **세션 이어 가기**: 같은 일의 다음 실행은 CLI 세션을 재개(`--resume`)하고, 인수인계 메모를 남겨 다음 에이전트가 이어받습니다.
 
 ### 토큰과 권한
 
@@ -292,12 +292,12 @@ flowchart LR
 | 영역 | 쓰는 것 | 고른 까닭 |
 |---|---|---|
 | 서버 | NestJS, TypeScript | 모듈과 의존성 주입으로 도메인 모듈 경계를 코드 구조에 그대로 옮길 수 있습니다 |
-| DB | PostgreSQL 17, pgvector, pg_bigm | 원본을 하나로 둡니다. 한국어 부분 검색(pg_bigm), 의미 검색(pgvector), 앱 데이터의 행 수준 보안, `LISTEN/NOTIFY`로 실시간 신호와 일꾼 깨우기까지 DB 하나로 합니다 |
+| DB | PostgreSQL 17, pgvector, pg_bigm | 원본을 하나로 둡니다. 한국어 부분 검색(pg_bigm), 의미 검색(pgvector), 앱 데이터의 행 수준 보안, `LISTEN/NOTIFY`로 실시간 신호와 에이전트 깨우기까지 DB 하나로 합니다 |
 | 쿼리와 마이그레이션 | drizzle-orm(쿼리 빌더로만), postgres.js, dbmate | 마이그레이션은 SQL 그대로 두고, 표 인터페이스는 DB에서 생성합니다. 라이브러리는 `platform/base` 안에서만 씁니다 |
 | AI 연결 | MCP(`@modelcontextprotocol/sdk`, Streamable HTTP), OAuth 2.1 | 어떤 AI 클라이언트든 같은 입구로 붙고, 권한을 토큰에 담습니다 |
 | 에이전트 | Claude Code CLI, Codex CLI, `@playwright/mcp` | 공식 CLI의 에이전트 루프를 그대로 쓰고, 러너는 가두고 이어 주는 일만 합니다 |
 | 격리 | Docker 칸, egress 허용 목록 프록시, neko(Chromium, CDP) | 코드와 브라우저 일은 내 서버 안에서 돌지만 바깥으로는 허락한 곳만 나갑니다 |
-| 웹 | Next.js App Router, React, Tiptap, unified(remark, rehype-sanitize), Mustache | 콘솔은 React, 앱 화면은 앱 코드의 템플릿을 서버에서 채워 격리해 보냅니다 |
+| 웹 | Next.js App Router, React, unified(remark, rehype-sanitize) | 콘솔은 React, 앱 화면은 앱 코드의 정적 파일에 데이터 블록을 붙여 격리해 보냅니다 |
 | 품질 | Biome, tsc, knip, `node:test`, 자체 검사(모듈 경계 · 구조 · 규칙 · 스킬) | 규칙을 문서에만 두지 않고 `pnpm check`가 막습니다 |
 | 배포 | Docker Compose | 서버 한 대에서 `git pull && docker compose up -d --build`로 업데이트합니다 |
 

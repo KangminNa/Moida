@@ -19,7 +19,7 @@ export interface FunctionDeclared {
 
 // 앱 하나의 함수 묶음 (community.app_functions, docs/앱함수.md 2장): 지금 보이는 버전이 선언한 함수 · 나갈 주소 · 비밀 이름 · 코드 해시.
 // blog.app_code.shown이 올 때마다 그 버전의 선언으로 바꾼다 (declare). 공개하지 않은(확인 대기) 버전의 함수는 여기 오지 않아 돌지 않는다.
-// 스케줄은 함수마다 다음 때(due)와 그 가운데 가장 이른 때(next_due_at)를 둔다: 스케줄 일꾼이 next_due_at으로 찾는다.
+// 스케줄은 함수마다 다음 때(due)와 그 가운데 가장 이른 때(next_due_at)를 둔다: 스케줄 에이전트가 next_due_at으로 찾는다.
 export class AppFunctionSet extends TableEntity<AppFunctionRow, AppFunctionNew> {
   private static readonly CALL_RANK: Readonly<Record<FunctionCaller, number>> = {
     visitor: 0,

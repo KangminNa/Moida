@@ -135,7 +135,7 @@ export class OutputQuery extends BaseQuery {
   }
 
   /**
-   * MCP list_outputs (바깥 AI 도구 · 일꾼, 권한 read_all, 2026-11-27): 휴지통 밖 결과물 최근부터.
+   * MCP list_outputs (바깥 AI 도구 · 에이전트, 권한 read_all, 2026-11-27): 휴지통 밖 결과물 최근부터.
    * 결과물은 비공개 자료라 read_all이 있어야 한다. 내려받기 · 공유 · 지우기는 콘솔에서만
    */
   async recent(actor: Actor, req: ListOutputsInput): Promise<OutputToolPageView> {

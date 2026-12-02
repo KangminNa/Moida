@@ -1,8 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { POST_STATUS_LABELS } from '../_blog/labels';
-import type { EditablePost } from '../_blog/types';
+import type { AppRowFound } from '../_community/types';
 import { api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
 import { NewTabLink } from '../_ui/NewTabLink';
@@ -10,7 +9,7 @@ import { ChangeLines } from './ChangeLines';
 import { share, TARGET_LABELS, tokens } from './labels';
 import type { Agent, Approval, CodeAsk, CodePull, NewsMail } from './types';
 
-// 승인 화면의 "무엇을 승인하는지" 칸 가운데 글 · 한도가 아닌 것. 대상은 서버에서 읽는다 (에이전트의 메모가 아니라).
+// 승인 화면의 "무엇을 승인하는지" 칸 가운데 한도가 아닌 것. 대상은 서버에서 읽는다 (에이전트의 메모가 아니라).
 
 /** code.pr.merge: 패키지가 기록한 PR (에이전트의 메모가 아니라). 승인 뒤 PR이 바뀌었으면 알린다 */
 export function PullTarget({ approval }: { approval: Approval }) {
@@ -102,46 +101,42 @@ export function OtherTarget({ approval }: { approval: Approval }) {
   );
 }
 
-export function PostTarget({
+/** app.row.publish: 공개할 앱 표의 줄 (글, 2026-12-02부터 블로그 글은 앱 표의 줄). 서버에서 지금 내용을 읽는다 */
+export function RowTarget({
   approval,
-  post,
+  found,
   status,
   error,
 }: {
   approval: Approval;
-  post: EditablePost | null;
+  found: AppRowFound | null;
   status: number | null;
   error: string | null;
 }) {
-  if (!post)
+  if (!found)
     return status === 404 ? (
-      <p className="warn">대상 글 없음 ({approval.target.id})</p>
+      <p className="warn">대상 줄 없음 ({approval.target.id})</p>
     ) : error ? (
       <p className="error">{error}</p>
     ) : (
       <p className="label-mono">글 읽는 중…</p>
     );
-  const moved = post.version !== approval.target.version;
+  const { row } = found;
+  const text = (key: string) => (typeof row[key] === 'string' ? (row[key] as string) : '');
   return (
     <>
-      {moved && (
-        <p className="warn">
-          요청 뒤 바뀐 글 (요청 버전 {approval.target.version} · 지금 버전 {post.version})
-        </p>
-      )}
-      {post.deletedAt && <p className="warn">휴지통에 있는 글</p>}
+      {row.status === 'published' && <p className="warn">이미 공개한 줄</p>}
       <section className="preview" aria-label="실행 내용">
         <b>실행 내용</b>
         <p>
-          공개 범위: {POST_STATUS_LABELS[post.status]}에서 공개로.
-          {post.tags.length > 0 ? ` 태그: ${post.tags.join(', ')}.` : ''} 본문{' '}
-          {post.body.length.toLocaleString('ko-KR')}자.
+          표 {found.table}의 임시 줄을 공개로. 본문 {text('body').length.toLocaleString('ko-KR')}자.
         </p>
-        <pre className="raw">{post.body}</pre>
+        {text('summary') && <p>{text('summary')}</p>}
+        <pre className="raw">{text('body') || JSON.stringify(row, null, 2)}</pre>
       </section>
       <div>
-        <Link className="ghost" href={`/admin/posts/${post.id}`}>
-          편집기에서 열기
+        <Link className="ghost" href={`/admin/store/${found.appId}?tab=data`}>
+          앱 데이터에서 열기
         </Link>
       </div>
     </>

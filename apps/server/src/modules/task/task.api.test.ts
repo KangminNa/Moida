@@ -25,7 +25,7 @@ EventCatalog.define('task', {
   },
 });
 
-// 작업과 결재. 러너는 MCP로, 주인은 REST로 들어온다. 이벤트는 outbox와 일꾼을 실제로 거친다.
+// 작업과 결재. 러너는 MCP로, 주인은 REST로 들어온다. 이벤트는 outbox와 에이전트를 실제로 거친다.
 
 type Json = Record<string, unknown>;
 
@@ -73,7 +73,7 @@ async function newAgent(more: Json = {}): Promise<Json> {
       requestId: randomUUID(),
       name: '글쓰기',
       tool: 'claude',
-      approvalActions: ['blog.post.publish'],
+      approvalActions: ['sns.post.send'],
       ...more,
     }),
     201,
@@ -122,7 +122,7 @@ async function take(): Promise<{
 function askApproval(token: string, more: Json = {}) {
   return tool(token, 'request_approval', {
     request_id: randomUUID(),
-    action: 'blog.post.publish',
+    action: 'sns.post.send',
     target_kind: 'post',
     target_id: randomUUID(),
     target_version: 3,
@@ -131,7 +131,7 @@ function askApproval(token: string, more: Json = {}) {
   });
 }
 
-/** 일꾼을 outbox가 빌 때까지 돌린다 */
+/** 에이전트를 outbox가 빌 때까지 돌린다 */
 async function drain(): Promise<void> {
   for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
 }
@@ -406,7 +406,7 @@ describe('가짜 러너', () => {
   test('맡기지 않은 동작은 결재를 올릴 수 없다', async () => {
     await newTask(await newAgent());
     const job = await take();
-    const asked = await askApproval(job.run_token, { action: 'sns.post.send' });
+    const asked = await askApproval(job.run_token, { action: 'mail.other.send' });
     assert.equal(asked.ok, false);
     assert.equal(asked.body.code, 'forbidden');
   });
@@ -1091,15 +1091,15 @@ describe('에이전트', () => {
 });
 
 describe('위임', () => {
-  /** 대표와 일꾼 둘 (글쓰기, 정리). 일꾼은 모두 같은 권한이다 (2026-11-21), 2026-11-28부터 일꾼도 맡긴다 */
+  /** 대표와 에이전트 둘 (글쓰기, 정리). 에이전트는 모두 같은 권한이다 (2026-11-21), 2026-11-28부터 에이전트도 맡긴다 */
   async function team(): Promise<{ lead: Json; writer: Json; tidier: Json }> {
     const lead = await leadAgent();
-    const writer = await newAgent({ name: '글쓰기 일꾼' });
-    const tidier = await newAgent({ name: '정리 일꾼' });
+    const writer = await newAgent({ name: '글쓰기 에이전트' });
+    const tidier = await newAgent({ name: '정리 에이전트' });
     return { lead, writer, tidier };
   }
 
-  /** 대표의 일꾼 목록 가운데 이 테스트의 일꾼만 (대표는 공간의 일꾼 모두에게 맡긴다) */
+  /** 대표의 에이전트 목록 가운데 이 테스트의 에이전트만 (대표는 공간의 에이전트 모두에게 맡긴다) */
   const ours = (team: unknown, ...agents: Json[]): Json[] =>
     (team as Json[]).filter((m) => agents.some((a) => a.id === m.agent_id));
 
@@ -1111,23 +1111,23 @@ describe('위임', () => {
     ...more,
   });
 
-  test('대표 → 일꾼 둘 → 모두 끝나면 결과를 싣고 대표에게 돌아온다', async () => {
+  test('대표 → 에이전트 둘 → 모두 끝나면 결과를 싣고 대표에게 돌아온다', async () => {
     const { lead, writer, tidier } = await team();
     const parent = await newTask(lead, { kind: 'general' });
 
     const job = (await take()) as Awaited<ReturnType<typeof take>> & Json;
     assert.equal(job.task.id, parent.id);
     assert.equal(job.goal_chain, undefined, '목표 사슬은 없앴다 (2026-11-28)');
-    // 모든 일꾼이 같은 권한이라 맡길 수 있는 일도 같다
+    // 모든 에이전트가 같은 권한이라 맡길 수 있는 일도 같다
     const kinds = ['general', 'draft_post', 'tidy_session', 'browse', 'code', 'make'];
     assert.deepEqual(
       ours(job.team, writer, tidier).map((m) => [m.name, m.kinds]),
       [
-        ['글쓰기 일꾼', kinds],
-        ['정리 일꾼', kinds],
+        ['글쓰기 에이전트', kinds],
+        ['정리 에이전트', kinds],
       ],
     );
-    // 일꾼 정보 (D1): 아직 맡은 일이 없으면 0. 팀 요약 칸(team)은 없다 (2026-11-21)
+    // 에이전트 정보 (D1): 아직 맡은 일이 없으면 0. 팀 요약 칸(team)은 없다 (2026-11-21)
     assert.deepEqual(
       ours(job.team, writer, tidier).map((m) => [
         m.tool,
@@ -1144,7 +1144,7 @@ describe('위임', () => {
     assert.equal(
       (job.team as Json[]).some((m) => m.agent_id === lead.id),
       false,
-      '대표 자신은 일꾼 목록에 없다',
+      '대표 자신은 에이전트 목록에 없다',
     );
     assert.deepEqual(job.subtask_results, []);
     assert.equal(job.rounds_left, 3);
@@ -1187,24 +1187,24 @@ describe('위임', () => {
     const progress = await tool(runner, 'report_progress', { task_id: parent.id, events: [] });
     assert.equal(progress.body.status, 'waiting');
 
-    // 일꾼의 일: 글쓰기는 끝내고 정리는 실패한다. 같은 때 만든 둘은 어느 쪽이 먼저 나올지 정하지 않는다
+    // 에이전트의 일: 글쓰기는 끝내고 정리는 실패한다. 같은 때 만든 둘은 어느 쪽이 먼저 나올지 정하지 않는다
     const first = (await take()) as Awaited<ReturnType<typeof take>> & Json;
     assert.ok(
       !(first.team as Json[]).some((m) => m.agent_id === first.agent.id),
-      '일꾼의 일에도 일꾼 목록이 있고 자기 자신은 없다 (2026-11-28)',
+      '에이전트의 일에도 에이전트 목록이 있고 자기 자신은 없다 (2026-11-28)',
     );
     assert.equal(
       first.deliver,
-      first.agent.name === '글쓰기 일꾼' ? '초안 한 편과 제목 후보 3개' : null,
+      first.agent.name === '글쓰기 에이전트' ? '초안 한 편과 제목 후보 3개' : null,
       '받을 것은 정한 하위 작업에만 간다',
     );
     assert.equal(
       (first.task.payload as Json).route ?? null,
-      first.agent.name === '글쓰기 일꾼' ? 'web' : null,
+      first.agent.name === '글쓰기 에이전트' ? 'web' : null,
       '방법(route)은 정한 하위 작업의 payload에만 (러너가 커넥터를 붙이지 않는다)',
     );
     const finish = (child: Awaited<ReturnType<typeof take>>) =>
-      child.agent.name === '글쓰기 일꾼'
+      child.agent.name === '글쓰기 에이전트'
         ? tool(runner, 'submit_result', {
             task_id: child.task.id,
             request_id: randomUUID(),
@@ -1223,7 +1223,7 @@ describe('위임', () => {
       made.map((m) => String(m.task_id)).sort(),
     );
     // 끝낸 쪽부터: 하나가 남으면 아직 기다린다 (실패면 형제를 기다리지 않고 깬다, 팀원 기다리기 subtask-wait.api.test)
-    const writerJob = first.agent.name === '글쓰기 일꾼' ? first : second;
+    const writerJob = first.agent.name === '글쓰기 에이전트' ? first : second;
     const failingJob = writerJob === first ? second : first;
     assert.equal((await finish(writerJob)).ok, true);
     await drain();
@@ -1237,7 +1237,7 @@ describe('위임', () => {
     const back = (await take()) as Awaited<ReturnType<typeof take>> & Json;
     assert.equal(back.task.id, parent.id);
     assert.equal(back.agent.id, lead.id);
-    assert.equal(back.agent.name, '아리');
+    assert.equal(back.agent.name, 'Moda');
     assert.equal(back.wake, 'all', '모두 끝나 깼다');
     assert.deepEqual(
       (back.subtask_results as Json[])
@@ -1245,22 +1245,22 @@ describe('위임', () => {
         .sort(),
       [
         [
-          '글쓰기 일꾼의 일',
-          '글쓰기 일꾼',
+          '글쓰기 에이전트의 일',
+          '글쓰기 에이전트',
           'done',
           '초안을 썼어요',
           null,
           '초안 한 편과 제목 후보 3개',
         ],
-        ['정리 일꾼의 일', '정리 일꾼', 'failed', null, '세션이 없어요', null],
+        ['정리 에이전트의 일', '정리 에이전트', 'failed', null, '세션이 없어요', null],
       ],
     );
-    // 최근 7일의 결과가 일꾼 정보에 쌓인다 (쥔 일은 이제 없다)
+    // 최근 7일의 결과가 에이전트 정보에 쌓인다 (쥔 일은 이제 없다)
     assert.deepEqual(
       ours(back.team, writer, tidier).map((m) => [m.name, m.open, m.recent]),
       [
-        ['글쓰기 일꾼', 0, { done: 1, failed: 0, revised: 0 }],
-        ['정리 일꾼', 0, { done: 0, failed: 1, revised: 0 }],
+        ['글쓰기 에이전트', 0, { done: 1, failed: 0, revised: 0 }],
+        ['정리 에이전트', 0, { done: 0, failed: 1, revised: 0 }],
       ],
     );
     assert.equal(back.rounds_left, 2);
@@ -1275,7 +1275,7 @@ describe('위임', () => {
 
   test('지운 에이전트 · 대표 자신 · 없는 에이전트에게는 forbidden, 맡길 수 없는 종류는 rule_violation, 기다리는 중이면 conflict', async () => {
     const { lead, writer } = await team();
-    const gone = await newAgent({ name: '지운 일꾼' });
+    const gone = await newAgent({ name: '지운 에이전트' });
     ok(
       await api.request('POST', `/api/agents/${gone.id}/delete`, owner, { version: gone.version }),
     );
@@ -1320,7 +1320,7 @@ describe('위임', () => {
     assert.equal(approval.ok, false, '하위 작업을 기다리는 중에는 결재도 올리지 못한다');
   });
 
-  test('일꾼도 맡기지만 자기 자신에게는 못 맡기고(forbidden), 기기에게는 위임 도구가 보이지 않는다 (2026-11-28)', async () => {
+  test('에이전트도 맡기지만 자기 자신에게는 못 맡기고(forbidden), 기기에게는 위임 도구가 보이지 않는다 (2026-11-28)', async () => {
     const { writer, tidier } = await team();
     await newTask(writer, { kind: 'general' });
     const job = await take();
@@ -1347,7 +1347,7 @@ describe('위임', () => {
         subtasks: [order('a', writer), order('b', tidier)],
       })
     ).body.subtasks as Json[];
-    // 먼저 나온 일꾼은 일을 시작해 결재를 올린다 (둘 다 글 공개를 맡을 수 있다)
+    // 먼저 나온 에이전트는 일을 시작해 결재를 올린다 (둘 다 글 공개를 맡을 수 있다)
     const child = await take();
     assert.equal((await askApproval(child.run_token)).ok, true);
 

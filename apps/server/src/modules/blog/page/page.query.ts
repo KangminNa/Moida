@@ -101,7 +101,6 @@ export class PageQuery extends BaseQuery {
       FROM blog.pages p LEFT JOIN blog.apps a ON a.id = p.app_id
       WHERE ${this.inSpace(actor)} ${all ? this.sql`` : this.sql`AND p.visibility = ${Page.PUBLIC} AND (p.app_id IS NULL OR a.visibility = ${App.PUBLIC})`}
         ${req.app === null ? this.sql`` : this.sql`AND a.slug = ${req.app}`}
-        ${req.menu === null ? this.sql`` : this.sql`AND p.menu_id IN (SELECT m.id FROM blog.menus m WHERE m.slug = ${req.menu} AND m.app_id = p.app_id)`}
       ORDER BY p.updated_at DESC, p.id DESC`;
     return all
       ? new PageListView(rows.map((r) => new PageView(r, r.last_task_id)))
@@ -249,12 +248,10 @@ export class PageQuery extends BaseQuery {
     actor.assertOwner();
     if (filter.project !== null) return [];
     const rows = await this.sql<
-      (Pick<PageRow, 'id' | 'name' | 'title' | 'visibility' | 'updated_at' | 'menu_id'> & {
-        menu: string | null;
-      })[]
+      Pick<PageRow, 'id' | 'name' | 'title' | 'visibility' | 'updated_at'>[]
     >`
-      SELECT p.id, p.name, p.title, p.visibility, p.updated_at, p.menu_id, m.name AS menu
-      FROM blog.pages p LEFT JOIN blog.menus m ON m.id = p.menu_id
+      SELECT p.id, p.name, p.title, p.visibility, p.updated_at
+      FROM blog.pages p
       WHERE p.space_id = ${actor.requireSpace()} ${this.libraryWindow('p.updated_at', 'p.id', 'p.title', filter)}
       ORDER BY p.updated_at DESC, p.id DESC LIMIT ${LibraryInput.PAGE + 1}`;
     return rows.map((r) => ({
@@ -266,8 +263,8 @@ export class PageQuery extends BaseQuery {
       href: `/admin/library/pages/${r.id}`,
       url: r.visibility === Page.PUBLIC ? `/pages/${r.name}/` : null,
       visibility: r.visibility,
-      placeId: r.menu_id,
-      place: r.menu,
+      placeId: null,
+      place: null,
     }));
   }
 }

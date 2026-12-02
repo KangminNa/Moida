@@ -178,6 +178,7 @@ export class SiteBuild {
           targetId: plan.integrationId,
           targetVersion: verdict.integrationVersion,
           note: `사이트 도구 ${plan.name} 버전 ${verdict.seq} · ${score}`,
+          capability: { tool: 'browser_integration_enable', idField: 'integration_id' },
         },
       };
     }

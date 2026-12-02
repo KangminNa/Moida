@@ -10,8 +10,8 @@ import { Task } from './task';
 import { TaskRepository } from './task.repository';
 
 /**
- * 대표 ↔ 일꾼 대화 (2026-11-24, LeadTalk): 일꾼이 묻고(ask_lead) 대표가 답한다(reply_worker). 작업 토큰으로만 (누가 어느 일에서
- * 부르는지는 토큰에서). 잠그는 순서는 위 작업(대표) → 아래 작업(일꾼). 상태 바꾸기는 Task의 메서드로만 한다
+ * 대표 ↔ 에이전트 대화 (2026-11-24, LeadTalk): 에이전트가 묻고(ask_lead) 대표가 답한다(reply_worker). 작업 토큰으로만 (누가 어느 일에서
+ * 부르는지는 토큰에서). 잠그는 순서는 위 작업(대표) → 아래 작업(에이전트). 상태 바꾸기는 Task의 메서드로만 한다
  */
 @Injectable()
 export class LeadTalkService extends BaseService {
@@ -20,7 +20,7 @@ export class LeadTalkService extends BaseService {
   }
 
   /**
-   * 일꾼이 묻는다: 맡긴 일 · 살아 있는 임대 · 이 에이전트의 일만 (Task.noteAsk가 본다). 그 일은 답을
+   * 에이전트가 묻는다: 맡긴 일 · 살아 있는 임대 · 이 에이전트의 일만 (Task.noteAsk가 본다). 그 일은 답을
    * 기다리고(waiting lead) 대표가 하위 작업을 기다리는 중이면 먼저 깨운다 (SubtaskWait.QUESTION)
    */
   async ask(actor: Actor, req: AskLeadInput): Promise<LeadAskedView> {
@@ -77,7 +77,7 @@ export class LeadTalkService extends BaseService {
       }
       const until = SubtaskWait.until(now, null, []);
       lead.waitForSubtasks(
-        `일꾼 ${req.replies.length}명에게 답하고 다시 기다려요`,
+        `에이전트 ${req.replies.length}명에게 답하고 다시 기다려요`,
         until,
         now,
         false,

@@ -8,7 +8,7 @@ import { ApiClient, type ApiResult, TestUser } from './api-client';
 
 // 받는 사람 목록 (2026-12-01, 사용자 "좋다", 원칙 7 · 8 그대로):
 //   관리자가 콘솔에서 목록 · 사람(이름 · 주소)을 넣으면 확인 메일이 가고, 확인한 사람만 받는다. 메일마다 해지 링크
-//   일꾼은 목록 이름과 확인된 수만 본다(mail_lists). 초안(mail_list_draft) → 결재 email.app.send → 승인해야 나간다
+//   에이전트는 목록 이름과 확인된 수만 본다(mail_lists). 초안(mail_list_draft) → 결재 email.app.send → 승인해야 나간다
 //   목록마다 하루 한도(기본 1통). 주소로 보내는 길은 없다
 // 메일 서버는 TLS 없는 테스트용이라 보내기는 실패한다: 몇 통을 보내려 했는지(연결 수)와 대기열만 본다
 
@@ -181,7 +181,7 @@ describe('받는 사람 목록 (email, 2026-12-01)', () => {
     );
   });
 
-  test('일꾼은 이름 · 수만 보고, 확인한 사람이 없으면 초안도 거절된다', async () => {
+  test('에이전트는 이름 · 수만 보고, 확인한 사람이 없으면 초안도 거절된다', async () => {
     const token = await leadToken();
     const seen = await tool(token, 'mail_lists');
     assert.equal(seen.ok, true, JSON.stringify(seen.body));
@@ -238,7 +238,7 @@ describe('받는 사람 목록 (email, 2026-12-01)', () => {
     assert.equal(draft.ok, true, JSON.stringify(draft.body));
     assert.equal(draft.body.status, 'draft');
     assert.equal(draft.body.recipients, 1);
-    assert.equal(draft.body.approval.action, 'email.app.send');
+    assert.equal(draft.body.approval.tool, 'email_app_send');
     const sendId = String(draft.body.send_id);
     const start = await api.request('POST', `/api/p/email/sends/${sendId}/start`, owner);
     assert.equal(start.status, 409, start.text);
@@ -262,12 +262,9 @@ describe('받는 사람 목록 (email, 2026-12-01)', () => {
     });
     assert.equal(over.ok, false);
     assert.match(String(over.body.message), /한도/);
-    const asked = await tool(token, 'request_approval', {
+    const asked = await tool(token, 'email_app_send', {
       request_id: randomUUID(),
-      action: 'email.app.send',
-      target_kind: 'email_send',
-      target_id: sendId,
-      target_version: 1,
+      send_id: sendId,
       note: '아침 요약',
     });
     assert.equal(asked.ok, true, JSON.stringify(asked.body));
@@ -308,12 +305,9 @@ describe('받는 사람 목록 (email, 2026-12-01)', () => {
       body: '본문',
     });
     assert.equal(draft.ok, true, JSON.stringify(draft.body));
-    const asked = await tool(token, 'request_approval', {
+    const asked = await tool(token, 'email_app_send', {
       request_id: randomUUID(),
-      action: 'email.app.send',
-      target_kind: 'email_send',
-      target_id: draft.body.send_id,
-      target_version: 1,
+      send_id: draft.body.send_id,
     });
     const approval = ok(await api.get(`/api/approvals/${asked.body.approval_id}`, owner));
     ok(

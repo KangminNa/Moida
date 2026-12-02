@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type Actor, OwnerActor, SystemActor, VisitorActor } from '../base/actor';
 import { BaseService } from '../base/base-service';
 import type { ToolAnswer } from '../base/base-tool';
-import { Database } from '../base/database';
+import { Database, type Sql } from '../base/database';
 import { NotFound } from '../base/errors';
 import { Operation, Work } from '../base/operation';
 import { Outbox } from '../base/outbox';
@@ -12,6 +12,7 @@ import { PluginApprovals } from './plugin-approvals';
 import { PluginChats } from './plugin-chats';
 import type { PackageOperation } from './plugin-context';
 import { PluginRegistry } from './plugin-registry';
+import { type PluginSource, PluginSources } from './plugin-sources';
 
 // 기능 패키지의 동작을 돌리는 곳 (REST · MCP 입구가 함께 부른다). 순서는 여기 한 곳에서 지킨다:
 // 권한 → 입력 모양 → 일(쓰기면 트랜잭션 하나, 남긴 이벤트는 같은 트랜잭션의 outbox로) → View.
@@ -27,7 +28,7 @@ export class PackageService extends BaseService {
     'member-address',
     'member-news-address',
     'member-name',
-    'post-public',
+    'row-public',
   ];
   /**
    * 서버 자신으로만 묻는 읽기 (0.15, 2026-11-27): 소식 메일을 받기로 한 계정의 메일. 이벤트 · 반복 작업(SYSTEM)에서만 되고,
@@ -50,6 +51,7 @@ export class PackageService extends BaseService {
     private readonly chats: PluginChats,
     private readonly lookups: Lookups,
     private readonly approvals: PluginApprovals = new PluginApprovals(),
+    private readonly sources: PluginSources = new PluginSources(),
   ) {
     super(db);
     registry.useOwnRunner((found, input) => this.run(new SystemActor(), found, input));
@@ -124,6 +126,12 @@ export class PackageService extends BaseService {
         throw new Error(`서버 자신의 동작에서만 묻는 읽기예요: ${kind}`);
       return this.lookups.visible(kind, actor, ids);
     };
+    // 출처 장부 (0.25): 허락받은 패키지만, 부른 사람의 작업에 (이 연결에서)
+    const via = `plugin:${manifest.name}`;
+    const sourcesOn = (sql: Sql) =>
+      manifest.allows('source')
+        ? (source: PluginSource) => this.sources.note(sql, actor, via, source)
+        : null;
     if (!operation.writes)
       return operation.run(
         new Work(
@@ -137,6 +145,7 @@ export class PackageService extends BaseService {
           appId,
           null,
           appSpaceId,
+          sourcesOn(this.db.sql),
         ),
         actor,
         input,
@@ -161,6 +170,7 @@ export class PackageService extends BaseService {
         appId,
         withdraw,
         appSpaceId,
+        sourcesOn(tx),
       );
       const answer = await operation.run(work, actor, input);
       await new Outbox(tx).publish(work.events);

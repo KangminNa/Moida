@@ -10,7 +10,7 @@ export interface SkillReviewNote {
   decided_at: Date | null;
 }
 
-// 역할의 성장 점검 (2026-11-28 역할마다 스킬을 키운다): 역할 일꾼이 끝낸 일이 지난 점검 뒤로 EVERY_DONE개 쌓이면 그 역할 일꾼에게
+// 역할의 성장 점검 (2026-11-28 역할마다 스킬을 키운다): 역할 에이전트가 끝낸 일이 지난 점검 뒤로 EVERY_DONE개 쌓이면 그 역할 에이전트에게
 // "스킬 점검" 일 하나를 맡긴다 (Lessons와 같은 모양: 공간 · 역할 · 날마다 하나, 낮은 우선순위). 점검은 그 역할 스킬들의 점수와
 // 최근 수정 요청 메모를 보고 새 스킬 · 새 버전 · 안 쓰는 스킬 내리기를 propose_skill로 제안한다 (받아들이는 것은 관리자). 상태 없음
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. SkillReviewHandler가 쓴다

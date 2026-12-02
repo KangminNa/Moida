@@ -180,6 +180,9 @@ describe('GET /api/usage', () => {
         decided: 0,
         sentBack: 0,
         done: 0,
+        finished: 0,
+        passed: 0,
+        passRate: null,
         tokensPerDone: null,
       },
     });

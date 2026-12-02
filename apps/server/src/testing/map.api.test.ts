@@ -83,7 +83,7 @@ describe('지도 찾기 (/api/p/map)', () => {
     });
   });
 
-  test('일꾼 도구 map_geocode: 일을 쥔 에이전트만 부르고, write 기기는 거절된다', async () => {
+  test('에이전트 도구 map_geocode: 일을 쥔 에이전트만 부르고, write 기기는 거절된다', async () => {
     assert.equal((await settings({ searchProvider: 'none' })).status, 200);
     const device = await api.writeDevice(owner, `지도 기기 ${randomUUID().slice(0, 6)}`);
     const byDevice = await tool(device, 'map_geocode', { addresses: ['세종대로 110'] });

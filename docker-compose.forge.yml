@@ -1,0 +1,59 @@
+# 코드 공장 (선택, Moida 2 S2, docs/운영.md 8.2 · D3 · D4, docs/코드작업.md 9장): 내 서버의 Forgejo(저장소 · PR · CI) + Forgejo Actions 러너.
+# 운영 구성에 더해 쓴다: .env에 COMPOSE_FILE=docker-compose.prod.yml:docker-compose.code.yml:docker-compose.forge.yml
+# - Forgejo는 앞단 Caddy가 https://<FORGE_HOST>로 연다. 칸 러너는 나가는 프록시(egress)를 거쳐 그 주소로 push한다
+#   (egress/allow.txt에 FORGE_HOST를 더한다). code-github 플러그인은 forge: forgejo, API 주소 https://<FORGE_HOST>/api/v1.
+# - CI 러너는 바깥 망과 떨어진 자기 망(forge-ci)에서 rootless Docker-in-Docker로 일을 돈다 (D4). Docker 소켓은 주지 않는다.
+#   CI 일의 컨테이너는 이미지 · 패키지를 받으려고 바깥에 닿는다: 저장소 비밀값은 Forgejo의 Actions 비밀값에만 둔다.
+# - 이미지 판은 설치할 때 확인한다 (이 파일을 쓴 환경에서는 Docker를 띄우지 못해 확인하지 못했다).
+#   러너 등록 토큰은 Forgejo 관리 › Actions › 러너에서 만들어 .env의 FORGE_RUNNER_TOKEN에 넣는다 (AI에게 주지 않는다, 원칙 8).
+
+services:
+  forgejo:
+    image: codeberg.org/forgejo/forgejo:${FORGEJO_VERSION:-11}
+    restart: unless-stopped
+    environment:
+      USER_UID: "1000"
+      USER_GID: "1000"
+      FORGEJO__server__ROOT_URL: https://${FORGE_HOST:?FORGE_HOST를 정해 주세요}/
+      FORGEJO__server__SSH_DISABLE: "true"        # push는 https 토큰으로만
+      FORGEJO__service__DISABLE_REGISTRATION: "true"
+      FORGEJO__actions__ENABLED: "true"
+      FORGEJO__database__DB_TYPE: sqlite3         # Moida의 Postgres와 섞지 않는다
+    volumes:
+      - forgejo-data:/data
+    networks: [default, forge-ci]
+    expose: ["3000"]
+
+  forge-runner-docker:
+    image: docker:${FORGE_DIND_VERSION:-27}-dind-rootless
+    restart: unless-stopped
+    privileged: true                              # rootless dind도 사용자 이름공간을 만들려면 필요하다 (러너 컨테이너 안에만)
+    environment:
+      DOCKER_TLS_CERTDIR: ""
+    command: ["dockerd", "-H", "tcp://0.0.0.0:2375", "--tls=false"]
+    networks: [forge-ci]
+
+  forge-runner:
+    image: code.forgejo.org/forgejo/runner:${FORGE_RUNNER_VERSION:-6}
+    restart: unless-stopped
+    depends_on: [forgejo, forge-runner-docker]
+    # 처음 한 번 등록한 뒤 데몬으로 돈다. 이름표 docker는 앱 저장소 CI(.forgejo/workflows/ci.yml)의 runs-on과 같다
+    command: >
+      sh -c 'test -f .runner || forgejo-runner register --no-interactive
+      --instance http://forgejo:3000 --token "$${FORGE_RUNNER_TOKEN}" --name moida-ci --labels docker:docker://node:24;
+      forgejo-runner daemon'
+    environment:
+      DOCKER_HOST: tcp://forge-runner-docker:2375
+      FORGE_RUNNER_TOKEN: ${FORGE_RUNNER_TOKEN:-}
+    volumes:
+      - forge-runner-data:/data
+    working_dir: /data
+    networks: [forge-ci]
+
+networks:
+  forge-ci:
+    internal: false
+
+volumes:
+  forgejo-data:
+  forge-runner-data:

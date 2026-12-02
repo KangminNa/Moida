@@ -11,7 +11,7 @@ import { PushGateway } from './push.gateway';
 import { PushRepository } from './push.repository';
 import { PushSubscription } from './push-subscription';
 
-// 알림을 브라우저 푸시로 보낸다 (7단계). 일꾼의 마감 작업이 알림이 남거나 바뀌면(Notices.post가 깨움),
+// 알림을 브라우저 푸시로 보낸다 (7단계). 에이전트의 마감 작업이 알림이 남거나 바뀌면(Notices.post가 깨움),
 // 그리고 남은 알림을 다시 볼 때(조용한 시간이 끝날 때 · 묶음 시각, NoticePolicy.nextAt) 부른다. 공간마다:
 //   짧은 트랜잭션: 아직 다루지 않은 알림을 잠그고(SKIP LOCKED) NoticePolicy로 정한 뒤, 다룬 것으로 적는다
 //   트랜잭션 밖: 구독마다 보낸다 (먼저 적으므로 많아야 한 번 간다. 닿지 못한 푸시는 다시 보내지 않는다)

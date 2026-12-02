@@ -3,7 +3,7 @@ import type { Actor } from '../base/actor';
 import { BaseService } from '../base/base-service';
 import { SecurityLog, type SecurityNew } from './security-log';
 
-// 보안 기록의 쓰기 가운데 부르는 쪽의 트랜잭션이 없는 것: 거부된 접근(오류 필터)과 보관 기간 지난 줄 지우기(일꾼).
+// 보안 기록의 쓰기 가운데 부르는 쪽의 트랜잭션이 없는 것: 거부된 접근(오류 필터)과 보관 기간 지난 줄 지우기(에이전트).
 // 로그인처럼 모듈의 쓰기와 함께 남는 기록은 그 모듈이 자기 트랜잭션으로 SecurityLog를 바로 쓴다.
 @Injectable()
 export class SecurityLogService extends BaseService {

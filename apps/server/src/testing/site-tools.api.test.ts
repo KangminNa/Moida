@@ -183,7 +183,7 @@ before(async () => {
     }),
   );
   ok(await api.request('POST', '/api/plugins/browser-tabs/enable', owner));
-  builder = await newAgent('도구 굳히는 브라우저 담당', ['browser.integration.enable']);
+  builder = await newAgent('도구 굳히는 브라우저 에이전트', ['browser.integration.enable']);
 });
 after(async () => {
   await api.request('POST', '/api/plugins/browser-tabs/disable', owner);
@@ -348,7 +348,7 @@ describe('사이트 도구: 실행', () => {
 
 describe('사이트 도구: 되풀이되는 일 (MCP 3단계)', () => {
   test('같은 사이트에서 숫자만 다른 일이 세 번이면 제안, 그만 보기 · 만들기로 닫힌다', async () => {
-    const browseAgent = await newAgent('되풀이 브라우저 담당');
+    const browseAgent = await newAgent('되풀이 브라우저 에이전트');
     const site = ok(
       await api.request('POST', `${BASE}/sites`, owner, { ...SITE, name: '되풀이 시세' }),
     );
@@ -560,13 +560,23 @@ describe('사이트 도구: 쓰기 도구 · 검토자 짝 (MCP 3단계)', () =>
       notes: '입력만 쓰고 commit 한 번',
     });
     const enable = pass.body.approval as Json;
-    assert.equal(enable.action, 'browser.integration.enable');
-    const asked = await tool(review2, 'request_approval', {
+    assert.equal(enable.tool, 'browser_integration_enable');
+    const refused = await tool(review2, 'request_approval', {
+      request_id: 'enable-old-way',
+      action: 'browser.integration.enable',
+      target_kind: 'browser_integration',
+      target_id: enable.integration_id,
+      target_version: enable.version,
+    });
+    assert.equal(
+      refused.ok,
+      false,
+      '능력이 된 동작은 request_approval로 올리지 못한다 (Moida 2 S1-c)',
+    );
+    const asked = await tool(review2, 'browser_integration_enable', {
       request_id: 'enable-post-write',
-      action: enable.action,
-      target_kind: enable.target_kind,
-      target_id: enable.target_id,
-      target_version: enable.target_version,
+      integration_id: enable.integration_id,
+      version: enable.version,
       note: '검토 통과',
     });
     const approval = ok(await api.get(`/api/approvals/${asked.body.approval_id}`, owner));
@@ -589,12 +599,11 @@ describe('사이트 도구: 쓰기 도구 · 검토자 짝 (MCP 3단계)', () =>
     assert.equal(held.body.status, 'held');
     assert.equal((await tool(runner, 'site_run_next')).body.run, null, '결재 전에는 꺼내지 않는다');
     const write = held.body.approval as Json;
-    const askedWrite = await tool(caller, 'request_approval', {
+    assert.equal(write.tool, 'browser_integration_write');
+    const askedWrite = await tool(caller, 'browser_integration_write', {
       request_id: 'write-w1',
-      action: write.action,
-      target_kind: write.target_kind,
-      target_id: write.target_id,
-      target_version: write.target_version,
+      run_id: write.run_id,
+      version: write.version,
       note: '입력: hello',
     });
     const writeApproval = ok(await api.get(`/api/approvals/${askedWrite.body.approval_id}`, owner));

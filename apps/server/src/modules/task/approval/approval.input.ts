@@ -17,9 +17,12 @@ export class RequestApprovalInput extends BaseRequest {
     super();
   }
 
-  /** 대상의 지금 버전으로 (ApprovalRetarget.ACTIONS, 2026-12-01) */
-  atVersion(version: number): RequestApprovalInput {
-    return new RequestApprovalInput(this.requestId, { ...this.fields, target_version: version });
+  /** 능력을 부른 승인 (Moida 2 S1): 동작 · 대상은 등록한 능력이 정한다 (AI가 적지 않는다) */
+  static of(
+    requestId: string,
+    fields: Pick<ApprovalRow, 'action' | 'target_kind' | 'target_id' | 'target_version' | 'note'>,
+  ): RequestApprovalInput {
+    return new RequestApprovalInput(requestId, fields);
   }
 
   static from(raw: unknown): RequestApprovalInput {
@@ -126,8 +129,6 @@ export class ApprovalResultInput extends BaseRequest {
     readonly succeeded: boolean,
     readonly error: string | null,
     readonly continues: boolean,
-    /** 승인 뒤 대상만 바뀌어 막혔을 때 그 대상의 지금 버전: 실패로 끝내지 않고 이 버전으로 다시 올린다 (2026-12-01) */
-    readonly retarget: number | null,
   ) {
     super();
   }
@@ -148,9 +149,6 @@ export class ApprovalResultInput extends BaseRequest {
           data.outcome === ApprovalResultInput.DONE,
           f.optionalText('error', 4000),
           data.outcome === ApprovalResultInput.CONTINUE,
-          data.outcome === ApprovalResultInput.FAILED
-            ? f.optionalInteger('currentVersion', 0, VERSION_MAX)
-            : null,
         ),
     );
   }

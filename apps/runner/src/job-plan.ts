@@ -10,6 +10,9 @@ export class JobPlan {
     readonly steps: readonly string[],
     readonly criteria: readonly string[],
     readonly mustNot: readonly string[],
+    /** 일 장부 (Moda 2 S4a): 확인한 사실 · 추측 */
+    readonly facts: readonly string[] = [],
+    readonly guesses: readonly string[] = [],
   ) {}
 
   static from(payload: Json): JobPlan | null {
@@ -18,7 +21,13 @@ export class JobPlan {
     const criteria = plan.texts('criteria');
     return criteria.length === 0
       ? null
-      : new JobPlan(plan.texts('steps'), criteria, plan.texts('mustNot'));
+      : new JobPlan(
+          plan.texts('steps'),
+          criteria,
+          plan.texts('mustNot'),
+          plan.texts('facts'),
+          plan.texts('guesses'),
+        );
   }
 
   /** 지시문 단락 (틀 plan) */
@@ -28,6 +37,8 @@ export class JobPlan {
       steps: list(this.steps),
       criteria: list(this.criteria),
       mustNot: list(this.mustNot),
+      facts: list(this.facts),
+      guesses: list(this.guesses),
     });
   }
 }

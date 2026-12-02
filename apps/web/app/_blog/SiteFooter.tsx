@@ -4,7 +4,7 @@ import type { Site } from './site';
 export function SiteFooter({ site }: { site: Site }) {
   return (
     <footer className="blog-foot">
-      {site.posts && <a href="/graph">그래프</a>}
+      {site.apps.length > 0 && <a href="/graph">그래프</a>}
       {site.pages && <a href="/pages">페이지</a>}
       {site.space.name && (
         <span>

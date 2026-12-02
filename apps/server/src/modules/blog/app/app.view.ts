@@ -1,7 +1,7 @@
 import type { AppRow } from '../blog.tables';
 
 // 앱의 읽기 모양 (스토어 1단계). 웹이 `import type`으로 가져온다 (객체설계 6장).
-// 보는 사람마다 둘이다: 관리자는 칸 전부와 든 것의 수, 방문자는 공개 앱의 아이콘 목록에 필요한 것만 (id는 내보내지 않는다).
+// 보는 사람마다 둘이다: 관리자는 칸 전부와 든 것의 수, 방문자는 공개 앱의 아이콘 목록에 필요한 것과 id(Moida 2 S5b).
 
 /** 아이콘 주소. 내용의 해시가 붙어 바뀌면 주소도 바뀐다. 없으면 null (화면이 종류의 선 아이콘을 그린다) */
 function iconUrl(r: Readonly<AppRow>): string | null {
@@ -17,9 +17,6 @@ function urlOf(r: Readonly<AppRow>): string {
 
 /** 앱 한 줄과 함께 읽는 칸: 든 것의 수 (관리자 목록) */
 export interface AppListRow extends AppRow {
-  published: number;
-  drafts: number;
-  menus: number;
   pages: number;
 }
 
@@ -45,9 +42,7 @@ export class AppView {
   constructor(
     private readonly row: Readonly<AppRow>,
     /** 든 것의 수 (만들거나 고친 결과에는 없다) */
-    private readonly counts: Readonly<
-      Pick<AppListRow, 'published' | 'drafts' | 'menus' | 'pages'>
-    > | null = null,
+    private readonly counts: Readonly<Pick<AppListRow, 'pages'>> | null = null,
   ) {}
 
   toJSON() {
@@ -87,7 +82,7 @@ export class AppView {
       moduleSettings: shown(r).modules ?? {},
       /** 방문자에게 보이는 코드의 버전. 없으면 null (시작 코드) */
       codeSeq: r.code_seq,
-      /** 공개 글 · 임시 글(휴지통 제외) · 메뉴 · 페이지의 수 */
+      /** 앱에 든 페이지의 수 (글은 2026-12-02 Moida 2 S5c부터 앱 표의 줄이라 앱 데이터 탭이 센다) */
       counts: this.counts,
       version: r.version,
       createdAt: r.created_at.toISOString(),
@@ -102,14 +97,7 @@ export class AppListView {
 
   toJSON() {
     return {
-      apps: this.rows.map((r) =>
-        new AppView(r, {
-          published: Number(r.published),
-          drafts: Number(r.drafts),
-          menus: Number(r.menus),
-          pages: Number(r.pages),
-        }).toJSON(),
-      ),
+      apps: this.rows.map((r) => new AppView(r, { pages: Number(r.pages) }).toJSON()),
     };
   }
 }
@@ -121,6 +109,8 @@ export class PublicAppView {
   toJSON() {
     const r = this.row;
     return {
+      /** 앱 id (Moida 2 S5b: 웹이 앱 표의 방문자 읽기 · RSS를 이 id로 묻는다) */
+      id: r.id,
       kind: r.kind,
       name: r.name,
       slug: r.slug,

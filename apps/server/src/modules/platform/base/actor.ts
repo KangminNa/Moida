@@ -41,7 +41,7 @@ export abstract class Actor {
   static readonly AGENT = 'agent';
   /**
    * 바깥으로 보내는 도구의 자격 (2026-11-16 사이트 도구 site_run): 작업 토큰을 가진 에이전트. 기기에 줄 수 있는 권한이 아니다.
-   * 예전에는 비공개를 읽는 에이전트를 뺐지만, 2026-11-21부터 모든 에이전트가 같은 일꾼이라 비공개도 읽고 바깥 도구도 쓴다
+   * 예전에는 비공개를 읽는 에이전트를 뺐지만, 2026-11-21부터 모든 에이전트가 같은 에이전트라 비공개도 읽고 바깥 도구도 쓴다
    * (바깥으로 바뀌는 동작은 원칙 7대로 승인 뒤: 사이트 쓰기 도구는 맡기면 결재를 기다린다).
    * 지금은 AGENT와 같다: 기능 패키지(browser-tabs · map)가 이 이름으로 동작을 열어 둔 약속이라 별칭으로 남긴다
    */
@@ -69,7 +69,7 @@ export abstract class Actor {
   }
 
   /**
-   * 주인이나 서버 자신(명령줄·일꾼)만 하는 관리 일 (플러그인 켜기·설정·동작, 서버 키 교체, 복원).
+   * 주인이나 서버 자신(명령줄·에이전트)만 하는 관리 일 (플러그인 켜기·설정·동작, 서버 키 교체, 복원).
    * assertOwner처럼 종류로 묻는다: write 권한을 가진 기기가 관리 일에 닿지 못하게.
    */
   assertOwnerOrSystem(): void {
@@ -268,7 +268,7 @@ export class AgentActor extends Actor {
 }
 
 /**
- * 주인이 결재로 허락한 동작 하나를 일꾼이 대신 실행할 때의 요청자. id는 승인한 주인이다.
+ * 주인이 결재로 허락한 동작 하나를 에이전트가 대신 실행할 때의 요청자. id는 승인한 주인이다.
  * 사람이 없는 자리(Handler)에서 주인의 규칙을 통과시키되, 어느 결재 덕분인지 값으로 남긴다.
  */
 export class ApprovedActor extends Actor {
@@ -399,7 +399,7 @@ export class FunctionActor extends Actor {
   }
 }
 
-/** 일꾼·예약 작업처럼 사람이 아닌 서버 자신. 목록 파일에서 허락받은 일만 이 자격으로 한다 */
+/** 에이전트·예약 작업처럼 사람이 아닌 서버 자신. 목록 파일에서 허락받은 일만 이 자격으로 한다 */
 export class SystemActor extends Actor {
   readonly kind = 'system';
 

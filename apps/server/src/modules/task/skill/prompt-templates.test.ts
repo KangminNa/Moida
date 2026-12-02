@@ -69,9 +69,7 @@ describe('PromptTemplates', () => {
       'read-url-note',
       'recipe',
       'result-accept',
-      'result-check',
       'result-fix',
-      'result-inspect',
       'result-review',
       'setting-continue',
       'skill-review',
@@ -90,10 +88,21 @@ describe('PromptTemplates', () => {
       t.fill('lessons', { count: 1, notes: '-', rules: '- [R3] 도움 2 · 해로움 0' }),
       /## 지금 쓰는 배운 규칙[^\n]*\n- \[R3\] 도움 2/,
     );
-    // 전달 전 검토 (2026-11-29): 고치기 틀은 떨어진 단계와 횟수를, 대표 확인 틀은 검사 · 검토자의 판정을 싣는다
+    // 검토 루프 (Moda 2 S4a): 고치기 틀은 떨어진 단계와 횟수 · 방법 바꾸기 · 이 대화의 초안을, Moda 판단 틀은 검사 · 검토 점수를 싣는다
     assert.match(
-      t.fill('result-fix', { stage: '대표 확인', round: '2', max: '3', fixes: '- 삭제 기능 QA' }),
-      /^## 전달 전 검토에서 떨어졌어요: 대표 확인 \(고치기 2\/3\)[\s\S]*- 삭제 기능 QA/,
+      t.fill('result-fix', { stage: 'Moda 판단', round: '2', max: '3', fixes: '- 삭제 기능 QA' }),
+      /^## 검토 루프에서 떨어졌어요: Moda 판단 \(고치기 2\/3\)[\s\S]*- 삭제 기능 QA/,
+    );
+    assert.match(
+      t.fill('result-fix', {
+        stage: '기계 검사',
+        round: '1',
+        max: '3',
+        fixes: '- 글이 없음',
+        replan: 'true',
+        drafts: '- row_id p1: 초안',
+      }),
+      /### 방법을 바꿔요[\s\S]*### 이 대화의 일이 만든 임시 글[\s\S]*- row_id p1: 초안/,
     );
     assert.match(t.fill('result-fix', { fixes: '- 고칠 것' }), /^## 검토에서 고칠 것이 나왔어요/);
     assert.match(
@@ -105,11 +114,26 @@ describe('PromptTemplates', () => {
         checks: '- 모두 통과',
         review: '- 판정: 그대로 승인',
       }),
-      /# 대표 확인[\s\S]*## 1단계 기계 검사 · QA[^\n]*\n- 모두 통과\n## 2단계 검토자의 판정\n- 판정: 그대로 승인[\s\S]*확인하지 못한 조건은 통과가 아니다/,
+      /# Moda 판단[\s\S]*## 1단계 기계 검사 · QA[^\n]*\n- 모두 통과\n## 2단계 검토 점수\n- 판정: 그대로 승인[\s\S]*확인하지 못한 조건은 통과가 아니다[\s\S]*"next"/,
     );
     assert.match(
       t.fill('result-review', { message: '-', answer: '-', rules: '- [R3] 제목은 짧게' }),
       /## 팀이 따랐다고 적은 배운 규칙\n- \[R3\] 제목은 짧게/,
+    );
+    // 공개할 글 · 앱 화면과 검수 승인 (예전 공개 전 검수가 검토에 들어왔다)
+    const look = t.fill('result-review', {
+      message: '-',
+      answer: '-',
+      posts: '- 줄 id p1',
+      app: 'a1',
+      approves: 'true',
+    });
+    assert.match(look, /바로 공개된다 \(검수 승인\)/);
+    assert.match(look, /## 공개할 글\n- 줄 id p1\n- 글\(앱 표의 줄\)마다 app_rows/);
+    assert.match(look, /## 공개할 앱 화면\n- 앱 id a1/);
+    assert.doesNotMatch(
+      t.fill('result-review', { message: '-', answer: '-' }),
+      /공개할 글|검수 승인/,
     );
     assert.doesNotThrow(() => t.fill('rules', { rules: '- [R3] 제목은 짧게' }));
   });

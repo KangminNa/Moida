@@ -3,7 +3,7 @@
 // <이름>New는 새 행에 꼭 적어야 하는 칸이고, 나머지는 DB가 채운다.
 
 /** code_github.pulls.status (값 목록 CHECK) */
-export const PULL_STATUS = ['open', 'merged', 'closed'] as const;
+export const PULL_STATUS = ['open', 'merging', 'merged', 'closed'] as const;
 export type PullStatus = (typeof PULL_STATUS)[number];
 /** code_github.pulls */
 export interface PullRow {
@@ -20,6 +20,9 @@ export interface PullRow {
   version: number;
   created_at: Date;
   updated_at: Date;
+  merge_approval_id: string | null;
+  merge_asked_at: Date | null;
+  merge_error: string | null;
 }
 export type PullNew = Partial<PullRow> & Pick<PullRow, 'id' | 'space_id' | 'repo_id' | 'task_id' | 'branch' | 'number' | 'url' | 'head_sha'>;
 

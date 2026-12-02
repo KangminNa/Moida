@@ -32,7 +32,7 @@ import { TaskRepository } from './task.repository';
 import { TaskEngine } from './task-engine.policy';
 import { TaskKinds } from './task-kinds';
 
-// 작업 쓰기: 만들기와 취소(주인), 일 요청(이벤트), 위임(에이전트가 작업 토큰으로)과 하위 작업이 끝났을 때 위 작업 깨우기(일꾼).
+// 작업 쓰기: 만들기와 취소(주인), 일 요청(이벤트), 위임(에이전트가 작업 토큰으로)과 하위 작업이 끝났을 때 위 작업 깨우기(에이전트).
 // 팀원 기다리기 (2026-11-19, SubtaskWait): 기한 · 실패 · 관리자 재촉으로 먼저 깨우기, 더 기다리기(wait_subtasks).
 // 러너 쪽(빌리기 · 진행 · 끝내기 · 돌려주기 · 끝난 임대 되돌리기)은 JobService.
 // 잠그는 순서는 어디서나 작업 → 결재 → 에이전트.
@@ -56,7 +56,7 @@ export class TaskService extends BaseService {
     return this.open(actor, TaskService.spaceOf(actor), req);
   }
 
-  /** 다른 모듈이 이벤트로 요청한 일 (일꾼이 부른다). 같은 이벤트가 두 번 와도 작업은 하나 */
+  /** 다른 모듈이 이벤트로 요청한 일 (에이전트가 부른다). 같은 이벤트가 두 번 와도 작업은 하나 */
   async request(actor: Actor, spaceId: string, req: CreateTaskInput): Promise<Task> {
     actor.assertCan(Actor.RUN);
     return this.open(actor, spaceId, req);
@@ -64,12 +64,12 @@ export class TaskService extends BaseService {
 
   /**
    * 피드백에서 배우기 (2026-11-20, Lessons): 지난 배우기 뒤로 관리자의 수정 요청 메모가 쌓였고 열린 배우기 일이
-   * 없으면 대표에게 일 하나(지시문 틀 lessons)를 맡긴다. 공간 · 날마다 하나, 대표가 없으면(대화를 연 적이 없음) 하지 않는다
+   * 없으면 회고 에이전트(없거나 멈췄으면 대표, Moda 2 S4c 나머지)에게 일 하나(지시문 틀 lessons)를 맡긴다. 공간 · 날마다 하나
    */
   async learn(actor: Actor, spaceId: string): Promise<Task | null> {
     actor.assertCan(Actor.RUN);
-    const leadId = await this.lessons.leadOf(actor, spaceId);
-    if (leadId === null) return null;
+    const learner = await this.lessons.learnerOf(actor, spaceId);
+    if (learner === null) return null;
     const last = await this.lessons.last(actor, spaceId);
     const notes = await this.lessons.notes(actor, spaceId, last?.created_at ?? null);
     if (!Lessons.due(last, notes.length)) return null;
@@ -79,7 +79,7 @@ export class TaskService extends BaseService {
     );
     const req = CreateTaskInput.from({
       requestId: Lessons.requestId(spaceId, new Date()),
-      agentId: leadId,
+      agentId: learner,
       title: Lessons.TITLE,
       instruction,
       priority: Lessons.PRIORITY,
@@ -121,7 +121,7 @@ export class TaskService extends BaseService {
       const org = await agents.all(spaceId);
       const manager = org.find((a) => a.id === agentId);
       if (!manager) throw new Forbidden(Actor.AGENT);
-      // 담당을 비운 하위 작업은 덜 바쁜 일꾼에게 (D3)
+      // 담당을 비운 하위 작업은 덜 바쁜 에이전트에게 (D3)
       const orders = DelegationPolicy.assign(
         manager,
         org,

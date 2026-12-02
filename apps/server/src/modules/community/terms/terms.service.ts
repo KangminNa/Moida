@@ -17,7 +17,7 @@ import type { TermPublishInput } from './terms.input';
 import type { TermView } from './terms.view';
 import { TermsChange } from './terms-change';
 
-// 약관 쓰기 (스토어 3-4): 새 버전을 올린다 (추가만). 관리자가 콘솔에서 바로, 또는 일꾼의 제안(설정 바꾸기 terms)을 승인해서.
+// 약관 쓰기 (스토어 3-4): 새 버전을 올린다 (추가만). 관리자가 콘솔에서 바로, 또는 에이전트의 제안(설정 바꾸기 terms)을 승인해서.
 // 회원에게 보이는 약속이라 AI가 바로 바꾸지 않는다 (원칙 7). 앱은 공간의 앱이면 된다: 공개 전에 써 둔다
 @Injectable()
 export class TermsService extends BaseService {
@@ -43,7 +43,7 @@ export class TermsService extends BaseService {
     });
   }
 
-  /** 일꾼의 제안을 미리 해 본다 (저장하지 않음): 앱 · 본문 길이 */
+  /** 에이전트의 제안을 미리 해 본다 (저장하지 않음): 앱 · 본문 길이 */
   async rehearseSetting(actor: Actor, change: SettingChangeInput): Promise<void> {
     SettingActor.spaceOf(actor);
     const proposed = TermsChange.of(change);

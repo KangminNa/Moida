@@ -13,7 +13,7 @@ import { CommunityTermsForm } from './CommunityTermsForm';
 // appId가 null이면 공통 약관(설정 › 회원 계정): 둘 다 공개해야 가입을 받고, 모든 앱의 가입에서 동의를 받는다.
 // 앱의 약관(회원 › 약관)은 공개했을 때만 그 앱에 참여할 때 더 동의한다 (없어도 된다).
 // 고치면 새 버전이 쌓이고(지난 버전에 동의한 회원이 있어 덮지 않는다), 가입 · 참여는 그때의 마지막 버전에 동의한다.
-// 일꾼의 제안(설정 바꾸기 terms, 앱의 약관만)은 승인에서 반영되고 여기서는 "승인해 올림"으로 보인다
+// 에이전트의 제안(설정 바꾸기 terms, 앱의 약관만)은 승인에서 반영되고 여기서는 "승인해 올림"으로 보인다
 export function CommunityTerms({ appId }: { appId: string | null }) {
   const base =
     appId === null ? '/api/community/admin/terms' : `/api/community/admin/${appId}/terms`;

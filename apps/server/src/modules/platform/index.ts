@@ -70,6 +70,14 @@ export { ValueList } from './base/value-list';
 export { VerifyCodes } from './base/verify-codes';
 export { ZipFile } from './base/zip-file';
 export { ZipLimits, ZipReader } from './base/zip-reader';
+export {
+  type ApprovedCall,
+  BaseCapability,
+  type CapabilityEffect,
+  type CapabilityTarget,
+} from './capability/capability';
+export { type CapabilityDoor, CapabilityGate } from './capability/capability-gate.policy';
+export { CapabilityRegistry } from './capability/capability-registry';
 export { ActionChecks, type ActionTarget } from './directory/action-checks';
 export { Lookups } from './directory/lookups';
 export { FailedEventInput } from './failed-event/failed-event.input';
@@ -99,6 +107,7 @@ export {
 } from './plugin/leases';
 export { PackageService } from './plugin/package.service';
 export { PackageTool } from './plugin/package.tool';
+export { PackageCapability } from './plugin/package-capability';
 export { PluginService } from './plugin/plugin.service';
 export type { PluginAppSetting } from './plugin/plugin-app';
 export { PluginApprovals } from './plugin/plugin-approvals';
@@ -107,11 +116,13 @@ export type { PluginContext, SiteOrigins } from './plugin/plugin-context';
 export { LoginMethod } from './plugin/plugin-context';
 export { PluginManifest } from './plugin/plugin-manifest';
 export { PluginRegistry } from './plugin/plugin-registry';
+export { type PluginSource, PluginSources } from './plugin/plugin-sources';
 export { SecurityLog, type SecurityNew } from './security/security-log';
 export { SettingCatalogView, SettingOneView, type SettingShape } from './setting/setting.view';
 export { SettingChangeInput } from './setting/setting-change.input';
 export { type SettingChangeLine, type SettingKind, SettingKinds } from './setting/setting-kinds';
 export { SettingOutcome } from './setting/setting-outcome';
+export { SourceTier, type SourceTierName } from './source/source-tier';
 export { ChangeStream } from './stream/change-stream';
 export { CoreWorkers } from './worker/core-workers';
 export { OutboxWorker } from './worker/outbox-worker';

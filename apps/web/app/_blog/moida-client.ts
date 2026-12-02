@@ -12,13 +12,14 @@ import { UI_PLACES } from './moida-ui-places';
 //   moida.me()                         → { member: { nickname, loginId, … } | null }  (loginId: 스토어 계정의 아이디, 2026-11-26)
 //   moida.login(돌아올 곳?) · moida.join(돌아올 곳?) · moida.logout()     가입 · 로그인은 Moida의 고정 화면이 한다 (비밀번호는 앱 코드를 거치지 않는다)
 //   moida.from('표').select().eq('칸', 값).order('칸', 'desc').limit(10)   → { rows, more }  (조건: eq neq gt gte lt lte, 내 줄만: .mine())
+//                                       격리된 화면(open 거짓)에서도 누구나 읽는 표(read anyone)는 읽는다: 공개하는 표는 공개한 줄만 (Moida 2 S5b)
 //   moida.from('표').insert({…}) · .update(id, {…}) · .delete(id)
 //   moida.fn('함수', 입력?)            → 앱 함수의 결과 (moida.json의 functions, 함수 칸에서 돈다, docs/앱함수.md). 실패면 Error (code: 결과)
 //   moida.community.topics(cursor?) · topic(id) · write({title, body}) · edit(id, {version, title, body}) · remove(id, version)
 //                  · comment(topicId, body) · removeComment(id, version) · report({topicId | commentId, reason, note?})
 //   moida.page                         이 화면 주소의 데이터 (화면에 실려 온 moida-data 블록, 없으면 null)
-//   moida.data(주소?, 다음 쪽?)          → 그 주소의 데이터 (약속 moida: 1). '' 첫 화면 · 'posts/<글>' · 'm/<메뉴>' · 'm/<메뉴>/<번호>'.
-//                                       다른 공개 앱의 글이면 { redirect }만 온다 (2026-11-25, 스토어 14장 A3: 템플릿 없이 글 · 메뉴 · 호를 그린다)
+//   moida.data(주소?, 다음 쪽?)          → 그 주소의 데이터 (약속 moida: 2, 2026-12-02). '' 첫 화면 · 't/<글 id>'.
+//                                       글 · 목록은 앱 표라 moida.from으로 읽는다 (Moida 2 S5c)
 //   moida.map.provider · moida.map.create(자리, { places })   지도 (지도 플러그인, 약속은 moida-map.ts)
 //   화면 부품 <moida-place-list> · <moida-map> · <moida-account> · <moida-rows> (moida-ui-*.ts, 2026-11-28)
 //   켜진 플러그인이 붙이는 것 (목록 파일 client.file, moida-plugins.ts). 쓸 수 있는 것의 목록과 타입은 moida-catalog.ts (/_/moida.d.ts)
@@ -85,6 +86,7 @@ const SOURCE = String.raw`(() => {
       if (limit !== null) params.set('limit', String(limit));
       if (offset !== null) params.set('offset', String(offset));
       const query = params.toString();
+      if (!OPEN) return publicRows(table, params);
       return call('GET', at + (query ? '?' + query : ''));
     };
     const query = {
@@ -127,6 +129,15 @@ const SOURCE = String.raw`(() => {
       return null;
     }
   })();
+  // 격리된 화면의 읽기: 앱 주소 아래 /_/rows (로그인 없이, 누구나 읽는 표만)
+  async function publicRows(table, params) {
+    const base = page && typeof page.base === 'string' && page.base !== '/' ? page.base : '';
+    params.set('table', table);
+    const res = await fetch(base + '/_/rows?' + params, { credentials: 'omit' });
+    const body = await res.json().catch(() => null);
+    if (!res.ok || !body) throw fail((body && body.message) || '읽지 못했어요', res.status, 'rows');
+    return body;
+  }
   async function data(path, cursor) {
     const base = page && typeof page.base === 'string' && page.base !== '/' ? page.base : '';
     const params = new URLSearchParams({ path: String(path || '').replace(/^\/+/, '') });

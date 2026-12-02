@@ -7,7 +7,7 @@ import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client
 import { Database, OutboxWorker } from '../../platform';
 import { ApiCallJob } from './api-call.job';
 
-// API 커넥터 (2026-11-24 도구를 찾아 붙이기): 일꾼의 propose_api → 결재(task.api.plug, 서버가 올림) → 관리자가 키 →
+// API 커넥터 (2026-11-24 도구를 찾아 붙이기): 에이전트의 propose_api → 결재(task.api.plug, 서버가 올림) → 관리자가 키 →
 // api_tools · api_run(서버가 정의서대로 부름) → 상태 묻기 · 파일 받기(ApiCallJob) → 결과물. 쓰기 · 한도를 넘은 부르기는 승인 뒤.
 // 바깥 서비스는 루프백의 가짜 서버다 (MOIDA_OAUTH_TEST_LOOPBACK=1일 때만 http · 127.0.0.1을 연다). AI는 띄우지 않는다.
 
@@ -76,7 +76,7 @@ async function drain(): Promise<void> {
   for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
 }
 
-/** 새 일꾼에게 일을 맡기고 러너가 빌린다 (작업 토큰) */
+/** 새 에이전트에게 일을 맡기고 러너가 빌린다 (작업 토큰) */
 async function job(): Promise<Json> {
   const a = ok(
     await api.request('POST', '/api/agents', owner, {
@@ -295,7 +295,7 @@ describe('API 커넥터', () => {
     assert.deepEqual([me.status, me.answer?.name], ['done', '테스트 계정']);
     assert.equal(seen.find((s) => s.path === '/v1/me' && s.key === KEY)?.method, 'GET');
 
-    // 5) 돈이 드는 생성: 본문 틀 → polling → 일꾼이 상태를 묻고 파일을 받는다 → 결과물
+    // 5) 돈이 드는 생성: 본문 틀 → polling → 에이전트가 상태를 묻고 파일을 받는다 → 결과물
     const made = await call(t2, 'api_run', {
       request_id: randomUUID(),
       connector: 'imagegen',

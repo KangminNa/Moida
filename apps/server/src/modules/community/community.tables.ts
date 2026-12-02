@@ -78,6 +78,17 @@ export interface AppFunctionRow {
 }
 export type AppFunctionNew = Partial<AppFunctionRow> & Pick<AppFunctionRow, 'id' | 'space_id' | 'app_id' | 'applied_seq'>;
 
+/** community.app_row_tasks */
+export interface AppRowTaskRow {
+  row_id: string;
+  space_id: string;
+  app_id: string;
+  table_name: string;
+  task_id: string;
+  created_at: Date;
+}
+export type AppRowTaskNew = Partial<AppRowTaskRow> & Pick<AppRowTaskRow, 'row_id' | 'space_id' | 'app_id' | 'table_name' | 'task_id'>;
+
 /** community.app_secrets */
 export interface AppSecretRow {
   id: string;
@@ -124,6 +135,8 @@ export interface AppTableRow {
   version: number;
   space_id: string;
   publish: boolean;
+  history: boolean;
+  feed: unknown | null;
 }
 export type AppTableNew = Partial<AppTableRow> & Pick<AppTableRow, 'id' | 'app_id' | 'name' | 'columns' | 'read_rule' | 'write_rule' | 'applied_seq' | 'space_id'>;
 

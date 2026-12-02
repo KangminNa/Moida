@@ -40,7 +40,7 @@ export function CostBlock({ cost }: { cost: UsageCost | null }) {
       )}
       {cost.byAgent.length > 0 && (
         <details className="more">
-          <summary>일꾼마다</summary>
+          <summary>에이전트마다</summary>
           <dl className="kv">
             {cost.byAgent.map((line) => (
               <Fragment key={line.agentId ?? 'none'}>

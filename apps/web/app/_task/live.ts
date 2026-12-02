@@ -16,6 +16,8 @@ import type {
   Engine,
   EngineList,
   ExternalToolList,
+  GoldenList,
+  ProfileList,
   RuleList,
   Runner,
   RunnerList,
@@ -54,8 +56,13 @@ export const USAGE_TOPICS = ['task.usage.changed', 'task.event.added'];
 const USAGE_REREAD_MS = 60_000;
 
 /** 대화 목록 (최근 것부터, 상태와 함께. 2차 1-5 왼쪽 칸) */
-export function useChats() {
-  return useLiveValue('chats', () => api<ChatList>('GET', '/api/chats'), CHAT_LIST_TOPICS);
+/** 대화 목록. q를 주면 제목 · 내가 보낸 메시지에 그 글자가 든 대화만 (Moida 2 S6) */
+export function useChats(q = '') {
+  return useLiveValue(
+    q ? `chats:q:${q}` : 'chats',
+    () => api<ChatList>('GET', q ? `/api/chats?q=${encodeURIComponent(q)}` : '/api/chats'),
+    CHAT_LIST_TOPICS,
+  );
 }
 
 /** 한 앱의 대화 (스토어 2단계: 앱 관리의 개요) */
@@ -128,6 +135,18 @@ export function useEngines(): readonly Engine[] {
 /** 목표 나무. 목표마다 이어진 작업 수가 있어 작업이 바뀔 때도 다시 읽는다 */
 
 /** 배운 규칙 (2026-11-28): 만들기 · 내리기는 승인 · 콘솔에서 바뀌고, 도움 · 해로움은 판정 · 수정 요청마다 쌓인다 */
+/** 나에 대한 기록 (Moida 2 S4b): AI의 제안은 승인되면 바뀐다 */
+export function useGolden() {
+  return useLiveValue('golden', () => api<GoldenList>('GET', '/api/golden'), ['task.task.changed']);
+}
+
+export function useProfile() {
+  return useLiveValue('profile', () => api<ProfileList>('GET', '/api/profile'), [
+    'task.approval.*',
+    'task.setting.changed',
+  ]);
+}
+
 export function useRules() {
   return useLiveValue('rules', () => api<RuleList>('GET', '/api/rules'), [
     'task.rule.changed',

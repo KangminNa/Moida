@@ -7,7 +7,7 @@ export class LeadAskedView {
   }
 }
 
-/** reply_worker의 답: 답한 일꾼 수. 대표는 다시 하위 작업을 기다리고 이 실행은 여기서 끝낸다 */
+/** reply_worker의 답: 답한 에이전트 수. 대표는 다시 하위 작업을 기다리고 이 실행은 여기서 끝낸다 */
 export class WorkersRepliedView {
   constructor(private readonly replied: number) {}
 

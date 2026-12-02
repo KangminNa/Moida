@@ -12,7 +12,7 @@ import {
   ORIGINS_SITE,
   PLUG_API,
   PLUG_TOOL,
-  PUBLISH_POST,
+  PUBLISH_ROW,
   PUBLISH_SITE,
   RAISE_LIMIT,
   SETTING_CHANGE,
@@ -27,8 +27,6 @@ import type { Approval, ApprovalPage } from '../../_task/types';
 const PAGES = 4;
 /** 대화의 결과 카드 (서버 Approval.CARD) */
 const CHAT_RESULT = 'task.chat.result';
-/** 매거진 호 발행 (서버 blog.issue.publish) */
-const PUBLISH_ISSUE = 'blog.issue.publish';
 
 /**
  * 칸반의 열: 승인할 때 관리자가 무엇을 하는지로 나눈다 (2026-11-24). 동작이 어느 열에도 없으면 마지막 열(직접 할 것)에 둔다.
@@ -42,15 +40,7 @@ const COLUMNS: readonly { key: string; title: string; actions: readonly string[]
   {
     key: 'out',
     title: '내보내기 · 실행',
-    actions: [
-      PUBLISH_POST,
-      PUBLISH_ISSUE,
-      SHOW_APP_CODE,
-      PUBLISH_SITE,
-      MERGE_PULL,
-      START_CODE,
-      CALL_API,
-    ],
+    actions: [PUBLISH_ROW, SHOW_APP_CODE, PUBLISH_SITE, MERGE_PULL, START_CODE, CALL_API],
   },
   {
     key: 'setting',
@@ -83,7 +73,7 @@ export function ApprovalBoard() {
     APPROVAL_TOPICS,
   );
   const agents = useAgents();
-  // 일꾼 목록에 대표는 없다: 에이전트가 없으면 서버가 올린 것, 목록에 없으면 대표의 것
+  // 에이전트 목록에 대표는 없다: 에이전트가 없으면 서버가 올린 것, 목록에 없으면 대표의 것
   const nameOf = (agentId: string | null) =>
     agentId === null ? '서버' : (agents.data?.agents.find((a) => a.id === agentId)?.name ?? '대표');
 

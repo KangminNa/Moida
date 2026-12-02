@@ -6,7 +6,7 @@ import { Database } from '../base/database';
 import { Notices } from '../notice/notices';
 import { FailedEvent } from './failed-event';
 
-// 멈춘 이벤트 (리팩토링 R1): 8번 실패해 일꾼이 멈춘 이벤트를 관리자가 보고 다시 시도한다.
+// 멈춘 이벤트 (리팩토링 R1): 8번 실패해 에이전트가 멈춘 이벤트를 관리자가 보고 다시 시도한다.
 // 보는 사람별 결과 (방문자 · write 기기 · 관리자), 다른 공간의 것은 없는 것과 같고, 다시 시도하면 처음처럼 돌아가며
 // 공간에 멈춘 것이 더 없으면 "처리 실패" 알림이 읽음이 된다.
 
@@ -17,7 +17,7 @@ let db: Database;
 let space: string;
 const OTHER_SPACE = '00000000-0000-7000-8000-0000000fa11d';
 
-/** 멈춘 이벤트 한 줄 (일꾼이 8번 실패한 뒤의 모양) */
+/** 멈춘 이벤트 한 줄 (에이전트가 8번 실패한 뒤의 모양) */
 async function stuck(spaceId: string, topic: string, trace: string | null): Promise<number> {
   const [row] = await db.sql<{ id: number }[]>`
     INSERT INTO platform.outbox (space_id, topic, payload, attempts, last_error, failed_at, trace_id)

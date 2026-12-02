@@ -4,8 +4,8 @@ import { moveMails } from './people-move';
 import { lockUsage, type MailLimits, note, spent } from './usage';
 import { DoneView, MailBatchView, MailItemView } from './views';
 
-// 일꾼이 보낼 메일을 잡고(claimMail) 결과를 적는(reportMail) 자기 동작 (서버 자신, 반복 작업 deliver만 부른다, 플러그인 API 0.13).
-// 바깥 호출(SMTP)은 이 둘 사이, 트랜잭션 밖에서 한다. 잡을 때 먼저 적는다: 두 일꾼이 같은 메일을 잡지 않고, 많아야 한 번 간다.
+// 에이전트가 보낼 메일을 잡고(claimMail) 결과를 적는(reportMail) 자기 동작 (서버 자신, 반복 작업 deliver만 부른다, 플러그인 API 0.13).
+// 바깥 호출(SMTP)은 이 둘 사이, 트랜잭션 밖에서 한다. 잡을 때 먼저 적는다: 두 에이전트가 같은 메일을 잡지 않고, 많아야 한 번 간다.
 //   잡기: 7일 지난 미확인 신청 지우기 → 10분 넘게 잡혀 있던 것은 실패로 → 남은 몫(MailLimits: 하루 · 한 달 상한의 80%) 안에서
 //   확인 메일 · 소식 메일. 잡은 수는 같은 트랜잭션에서 사용량(email.usage)에 센다. 몫이 없으면 대기열에 둔 채 다음 날을 기다린다
 //   적기: 받는 사람마다 sent · failed, 소식마다 수를 세고 남은 것이 없으면 done

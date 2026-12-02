@@ -66,7 +66,7 @@ export class AppQuery extends BaseQuery {
     super(db);
   }
 
-  /** 순서대로. 관리자는 칸 전부와 공개 글 · 임시 글 · 메뉴 · 페이지의 수, 그 밖에는 공개 앱의 아이콘 목록 */
+  /** 순서대로. 관리자는 칸 전부와 페이지의 수, 그 밖에는 공개 앱의 아이콘 목록 */
   async list(actor: Actor): Promise<AppListView | PublicAppListView> {
     if (actor.kind !== 'owner')
       return new PublicAppListView(
@@ -74,11 +74,6 @@ export class AppQuery extends BaseQuery {
       );
     const rows = await this.sql<AppListRow[]>`
       SELECT a.*,
-        (SELECT count(*) FROM blog.posts p
-         WHERE p.app_id = a.id AND p.deleted_at IS NULL AND p.status = 'published')::int AS published,
-        (SELECT count(*) FROM blog.posts p
-         WHERE p.app_id = a.id AND p.deleted_at IS NULL AND p.status = 'draft')::int AS drafts,
-        (SELECT count(*) FROM blog.menus m WHERE m.app_id = a.id)::int AS menus,
         (SELECT count(*) FROM blog.pages g WHERE g.app_id = a.id)::int AS pages
       FROM blog.apps a WHERE a.space_id = ${actor.requireSpace()}
       ORDER BY a.sort, a.created_at, a.id`;
