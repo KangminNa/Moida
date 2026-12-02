@@ -26,6 +26,7 @@ export class CapabilityApprovedHandler extends BaseHandler {
       new ApprovedActor(event.spaceId, req.decidedBy, req.approvalId, req.action),
       {
         input: req.input,
+        payload: req.payload,
         target: { kind: req.targetKind, id: req.targetId, version: req.targetVersion },
       },
     );

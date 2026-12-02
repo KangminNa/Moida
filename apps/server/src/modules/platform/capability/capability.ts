@@ -36,9 +36,10 @@ export interface CapabilityTarget {
   readonly version: number;
 }
 
-/** 승인된 부름: 부를 때 남긴 입력(서버가 올린 승인이면 null)과 승인한 대상 */
+/** 승인된 부름: 부를 때 남긴 입력(서버가 올린 승인이면 null) · 승인에 실린 값(payload) · 승인한 대상 */
 export interface ApprovedCall {
   readonly input: Readonly<Record<string, unknown>> | null;
+  readonly payload: Readonly<Record<string, unknown>> | null;
   readonly target: CapabilityTarget;
 }
 
@@ -50,6 +51,11 @@ export abstract class BaseCapability<I = unknown> {
   abstract readonly scope: string;
   /** 입력 모양 (JSON Schema: 형식 · 길이만, 설명은 그 모듈의 tools.ko.json). 승인을 거치는 능력의 request_id · note는 mcp가 더한다 */
   abstract readonly inputSchema: Readonly<Record<string, unknown>>;
+  /**
+   * AI에게 MCP 도구로 여는가. 서버만 승인을 올리는 능력(대화의 앱 배포 · 앱 코드 공개)은 false:
+   * 도구가 없고 target도 없어도 되며, 승인되면 같은 길(runApproved)로 실행된다
+   */
+  readonly exposed: boolean = true;
 
   /** 받은 입력을 읽는다 (BaseRequest.read). 틀리면 400 */
   abstract input(raw: unknown): I;

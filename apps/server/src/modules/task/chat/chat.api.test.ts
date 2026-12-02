@@ -255,7 +255,7 @@ describe('대화', () => {
   });
 
   test('회차 아래에서 만든 결과물은 그 회차에, 올린 결재는 결과 카드에 실린다 (2차 2단계)', async () => {
-    const writer = await agent('발행', { approvalActions: ['blog.post.publish'] });
+    const writer = await agent('발행', { approvalActions: ['sns.post.send'] });
     const chat = ok(await open('글 올려 줘'), 201);
     const turnJob = await take();
     await tool(turnJob.run_token, 'delegate_task', {
@@ -267,7 +267,7 @@ describe('대화', () => {
     assert.equal(job.task.title, '발행', '대표가 맨 위 팀장에게 맡긴 일');
     await tool(job.run_token, 'request_approval', {
       request_id: randomUUID(),
-      action: 'blog.post.publish',
+      action: 'sns.post.send',
       target_kind: 'post',
       target_id: randomUUID(),
       target_version: 1,

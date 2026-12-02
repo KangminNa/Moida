@@ -218,21 +218,14 @@ export class AdminRowStatusInput extends BaseRequest {
   }
 }
 
-/** 승인한 공개 (task.approval.granted, 동작 app.row.publish): 대상은 줄 id */
-export class ApprovedRowInput extends BaseRequest {
-  private constructor(
-    readonly approvalId: string,
-    readonly decidedBy: string,
-    readonly rowId: string,
-  ) {
+/** MCP app_row_publish의 줄 (Moida 2 S1, 능력 app.row.publish) */
+export class PublishRowInput extends BaseRequest {
+  private constructor(readonly rowId: string) {
     super();
   }
 
-  static from(data: Readonly<Record<string, unknown>>): ApprovedRowInput {
-    return BaseRequest.read(
-      data,
-      (f) => new ApprovedRowInput(f.uuid('approvalId'), f.uuid('decidedBy'), f.uuid('targetId')),
-    );
+  static from(raw: unknown): PublishRowInput {
+    return BaseRequest.read(raw, (f) => new PublishRowInput(f.uuid('row_id')));
   }
 }
 

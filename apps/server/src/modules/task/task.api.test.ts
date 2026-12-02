@@ -73,7 +73,7 @@ async function newAgent(more: Json = {}): Promise<Json> {
       requestId: randomUUID(),
       name: '글쓰기',
       tool: 'claude',
-      approvalActions: ['blog.post.publish'],
+      approvalActions: ['sns.post.send'],
       ...more,
     }),
     201,
@@ -122,7 +122,7 @@ async function take(): Promise<{
 function askApproval(token: string, more: Json = {}) {
   return tool(token, 'request_approval', {
     request_id: randomUUID(),
-    action: 'blog.post.publish',
+    action: 'sns.post.send',
     target_kind: 'post',
     target_id: randomUUID(),
     target_version: 3,

@@ -64,7 +64,7 @@
       "dependsOn": ["platform"],
       "schemas": ["community"],
       "registries": {
-        "provides": ["settings"],
+        "provides": ["capabilities", "settings"],
         "asks": ["site"]
       },
       "lookups": {

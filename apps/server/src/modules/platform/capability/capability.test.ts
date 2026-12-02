@@ -94,9 +94,21 @@ describe('능력 등록부 (CapabilityRegistry)', () => {
     const registry = new CapabilityRegistry();
     assert.throws(
       () => registry.register(new Direct('mail.list.send', ['send'])),
-      /target · runApproved/,
+      /runApproved/,
       '바깥으로 나가는 능력을 바로 하는 능력처럼 선언해도 승인을 피하지 못한다',
     );
+    const hidden = new Approved('blog.app.publish');
+    Object.defineProperty(hidden, 'exposed', { value: false });
+    Object.defineProperty(hidden, 'target', { value: undefined });
+    registry.register(hidden);
+    assert.deepEqual(
+      registry.exposed().map((c) => c.name),
+      [],
+      '서버만 올리는 능력은 도구가 없고 대상 읽기도 없어도 된다',
+    );
+    const noTarget = new Approved('blog.issue.publish');
+    Object.defineProperty(noTarget, 'target', { value: undefined });
+    assert.throws(() => registry.register(noTarget), /target이 있어야/);
     const noRun = new Approved('app.notes.read');
     Object.defineProperty(noRun, 'effects', { value: ['read'] });
     assert.throws(() => registry.register(noRun), /run이 있어야/);

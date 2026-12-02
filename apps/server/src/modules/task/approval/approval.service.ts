@@ -3,6 +3,7 @@ import {
   Actor,
   AgentActor,
   BaseService,
+  CapabilityRegistry,
   Database,
   Forbidden,
   Idempotency,
@@ -39,8 +40,26 @@ export class ApprovalService extends BaseService {
   constructor(
     db: Database,
     private readonly lookups: Lookups,
+    private readonly capabilities: CapabilityRegistry,
   ) {
     super(db);
+  }
+
+  /**
+   * MCP request_approval (Moida 2 S1): 능력으로 옮긴 동작은 받지 않는다 (부르는 길 하나: 그 능력의 도구로).
+   * 아직 옮기지 않은 동작(기능 패키지의 결재 등)만 여기로 온다
+   */
+  ask(actor: Actor, asked: RequestApprovalInput): Promise<Approval> {
+    const { action } = asked.fields;
+    if (this.capabilities.has(action)) {
+      const capability = this.capabilities.get(action);
+      throw new RuleViolation(
+        capability.exposed
+          ? `${action}은 ${capability.toolName} 도구로 올려요 (대상 · 버전은 서버가 정해요)`
+          : `${action}은 서버가 올려요`,
+      );
+    }
+    return this.request(actor, asked);
   }
 
   /**

@@ -104,12 +104,9 @@ async function writeAndAsk(chatId: string) {
 }
 
 const ask = (token: string, saved: Json) =>
-  tool(token, 'request_approval', {
-    request_id: randomUUID(),
-    action: 'blog.post.publish',
-    target_kind: 'post',
-    target_id: saved.post_id,
-    target_version: saved.version,
+  tool(token, 'blog_post_publish', {
+    request_id: `ask-${saved.version}`,
+    post_id: saved.post_id,
     note: '공개해도 될까요',
   });
 

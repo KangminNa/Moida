@@ -36,6 +36,6 @@ export class RequestApprovalTool extends BaseTool {
 
   /** 작업은 결재를 기다리므로 에이전트는 여기서 멈춘다 */
   async handle(actor: Actor, raw: unknown): Promise<ApprovalRequestedView> {
-    return (await this.approvals.request(actor, RequestApprovalInput.from(raw))).requestedView();
+    return (await this.approvals.ask(actor, RequestApprovalInput.from(raw))).requestedView();
   }
 }

@@ -183,7 +183,7 @@ describe('모듈이 등록한 알림', () => {
         requestId: randomUUID(),
         name: '알림 시험',
         tool: 'claude',
-        approvalActions: ['blog.post.publish'],
+        approvalActions: ['sns.post.send'],
       }),
       201,
     );
@@ -210,7 +210,7 @@ describe('모듈이 등록한 알림', () => {
     assert.ok(job, '빌린 일이 없다');
     const approval = await tool(String(job.run_token), 'request_approval', {
       request_id: randomUUID(),
-      action: 'blog.post.publish',
+      action: 'sns.post.send',
       target_kind: 'post',
       target_id: randomUUID(),
       target_version: 1,

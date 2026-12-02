@@ -130,7 +130,7 @@ before(async () => {
       requestId: randomUUID(),
       name: `규칙 일꾼 ${randomUUID().slice(0, 6)}`,
       tool: 'claude',
-      approvalActions: ['blog.post.publish'],
+      approvalActions: ['sns.post.send'],
     }),
     201,
   );
@@ -208,7 +208,7 @@ describe('배운 규칙', () => {
     const job = await take(String(member.id));
     const asked = await call(String(job.run_token), 'request_approval', {
       request_id: randomUUID(),
-      action: 'blog.post.publish',
+      action: 'sns.post.send',
       target_kind: 'post',
       target_id: randomUUID(),
       target_version: 1,

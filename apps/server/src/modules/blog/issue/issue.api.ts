@@ -18,7 +18,7 @@ import type {
 } from './issue.view';
 
 // 매거진 호 API (2차 6단계). 발행한 호의 목록 · 하나는 누구나, 쓰기는 관리자만.
-// 결재한 발행은 API가 아니라 결재 이벤트로 온다 (IssuePublishHandler).
+// 결재한 발행은 API가 아니라 능력의 승인으로 온다 (IssuePublishCapability, MCP blog_issue_publish).
 @Controller('api/issues')
 export class IssueController {
   constructor(

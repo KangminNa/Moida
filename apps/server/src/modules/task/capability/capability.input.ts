@@ -40,12 +40,17 @@ export class CapabilityGrantedInput extends BaseRequest {
     readonly targetVersion: number,
     /** 부를 때 남긴 입력. 서버가 올린 승인(글 공개 결과 카드 등)이면 null */
     readonly input: Readonly<Record<string, unknown>> | null,
+    /** 승인에 실린 값 그대로 (대화의 앱 배포의 scope 등) */
+    readonly payload: Readonly<Record<string, unknown>> | null,
   ) {
     super();
   }
 
   static from(data: Readonly<Record<string, unknown>>): CapabilityGrantedInput {
-    const payload = data.payload as { input?: unknown } | null | undefined;
+    const payload =
+      typeof data.payload === 'object' && data.payload !== null && !Array.isArray(data.payload)
+        ? (data.payload as Record<string, unknown>)
+        : null;
     const input =
       payload && typeof payload.input === 'object' && payload.input !== null
         ? (payload.input as Record<string, unknown>)
@@ -61,6 +66,7 @@ export class CapabilityGrantedInput extends BaseRequest {
           f.text('targetId', 200),
           f.integer('targetVersion', 0, VERSION_MAX),
           input,
+          payload,
         ),
     );
   }

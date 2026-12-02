@@ -2,8 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { Database, DomainEvent } from '../../platform';
-import { IssuePublishHandler } from './issue-publish.handler';
+import { ApprovedActor, CapabilityRegistry, Database } from '../../platform';
 
 // /api/issues (2차 6단계 매거진 호): 호 목록 메뉴 안의 번호, 글은 순서대로, 발행은 호 전체를 한 번에.
 // 관리자의 발행과 결재한 발행(blog.issue.publish) 모두 하나라도 못 하면 아무것도 바뀌지 않는다.
@@ -169,16 +168,16 @@ describe('매거진 호 (/api/issues)', () => {
     const [row] = await db.sql<{ space_id: string }[]>`
       SELECT space_id FROM blog.issues WHERE id = ${String(issue.id)}`;
     const spaceId = String(row?.space_id);
-    const handler = api.service(IssuePublishHandler);
+    // 승인한 호 발행은 능력의 runApproved로 (Moida 2 S1): task의 처리기가 부르는 길을 그대로
+    const capability = api.service(CapabilityRegistry).get('blog.issue.publish');
     const grant = (approvalId: string, targetVersion: number) =>
-      handler.handle(
-        new DomainEvent('task.approval.granted', 1, spaceId, {
-          approvalId,
-          action: 'blog.issue.publish',
-          decidedBy: randomUUID(),
-          targetId: issue.id,
-          targetVersion,
-        }),
+      capability.runApproved?.(
+        new ApprovedActor(spaceId, randomUUID(), approvalId, 'blog.issue.publish'),
+        {
+          input: null,
+          payload: null,
+          target: { kind: 'issue', id: String(issue.id), version: targetVersion },
+        },
       );
     const results = async (approvalId: string) =>
       db.sql<{ topic: string; outcome: string }[]>`

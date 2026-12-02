@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type Actor, BaseQuery, NotFound } from '../../platform';
+import { Actor, BaseQuery, NotFound } from '../../platform';
 import { App } from '../app/app';
 import type { IssueRow } from '../blog.tables';
 import type { IssueNumberInput, ListIssuesInput } from './issue.input';
@@ -17,6 +17,16 @@ import {
 @Injectable()
 export class IssueQuery extends BaseQuery {
   private static readonly MISSING = '호를 찾을 수 없어요';
+
+  /** 발행 승인의 대상 버전 (Moida 2 S1, 능력 blog.issue.publish): 요청자 공간의 호의 지금 버전. 없으면 404 */
+  async publishVersion(actor: Actor, issueId: string): Promise<number> {
+    actor.assertCan(Actor.WRITE);
+    const spaceId = actor.requireSpace();
+    const [row] = await this.sql<Pick<IssueRow, 'version'>[]>`
+      SELECT version FROM blog.issues WHERE id = ${issueId} AND space_id = ${spaceId}`;
+    if (!row) throw new NotFound(IssueQuery.MISSING);
+    return row.version;
+  }
 
   /** 앱 · 메뉴(주소)의 호, 새 번호부터. 방문자는 공개 앱의 발행한 호만 (스토어 1단계). 관리자는 메뉴 없이 모든 호도 */
   async list(actor: Actor, req: ListIssuesInput): Promise<IssueListView | PublicIssueListView> {

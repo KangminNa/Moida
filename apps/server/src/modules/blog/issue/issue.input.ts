@@ -80,6 +80,17 @@ export class IssuePostsInput extends BaseRequest {
 }
 
 /** GET /api/issues?menu=: 이 메뉴(주소)의 호 */
+/** MCP blog_issue_publish의 호 (Moida 2 S1) */
+export class PublishIssueInput extends BaseRequest {
+  private constructor(readonly id: string) {
+    super();
+  }
+
+  static from(raw: unknown): PublishIssueInput {
+    return BaseRequest.read(raw, (f) => new PublishIssueInput(f.uuid('issue_id')));
+  }
+}
+
 export class ListIssuesInput extends BaseRequest {
   private constructor(
     readonly menu: string | null,

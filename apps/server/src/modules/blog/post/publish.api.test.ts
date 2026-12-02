@@ -345,7 +345,7 @@ describe('결재한 공개', () => {
     assert.equal((await reraised(task.id, approval.id)).length, 1);
   });
 
-  test('AI가 옛 버전으로 승인을 올려도 글의 지금 버전으로 올라간다 (2026-12-01)', async () => {
+  test('AI는 버전을 적지 않는다: 고친 뒤에 올려도 글의 지금 버전으로 올라간다 (2026-12-01 → Moida 2 S1)', async () => {
     const { task, token } = await lease();
     const first = await call(token, 'blog_save_draft', {
       request_id: 'stale-1',
@@ -361,12 +361,9 @@ describe('결재한 공개', () => {
       body_md: '고친 본문',
     });
     assert.notEqual(second.version, first.version);
-    const asked = await call(token, 'request_approval', {
+    const asked = await call(token, 'blog_post_publish', {
       request_id: 'stale-approval',
-      action: 'blog.post.publish',
-      target_kind: 'post',
-      target_id: first.post_id,
-      target_version: first.version,
+      post_id: first.post_id,
     });
     const approval = ok(await api.get(`/api/approvals/${asked.approval_id}`, owner));
     assert.equal((approval.target as Json).version, second.version);
@@ -422,20 +419,19 @@ describe('결재한 공개', () => {
     assert.equal((await getPost(postId)).status, 'draft');
   });
 
-  test('없는 글을 결재해도 일꾼이 멈추지 않고 작업은 실패로 끝난다', async () => {
+  test('글 공개는 request_approval로 올리지 못한다: 부르는 길은 능력 도구 하나 (Moida 2 S1)', async () => {
     const { task, token } = await lease();
-    const asked = await call(token, 'request_approval', {
+    const asked = await tool(token, 'request_approval', {
       request_id: 'approval-1',
       action: 'blog.post.publish',
       target_kind: 'post',
       target_id: randomUUID(),
       target_version: 1,
     });
-    ok(await decide(ok(await api.get(`/api/approvals/${asked.approval_id}`, owner)), 'approve'));
-    await drain();
-    const finished = await getTask(task.id);
-    assert.equal(finished.status, 'failed');
-    assert.deepEqual(finished.result, { error: '없는 글이라 공개하지 않았어요' });
+    assert.equal(asked.ok, false);
+    assert.equal(asked.body.code, 'rule_violation');
+    assert.match(String(asked.body.message), /blog_post_publish/);
+    assert.equal((await getTask(task.id)).status, 'running', '결재가 생기지 않았다');
   });
 
   test('고쳐 달라고 하면 같은 글을 찾아 고치고 다시 올린다', async () => {
@@ -467,21 +463,15 @@ describe('결재한 공개', () => {
     });
 
     // 앞 결재의 request_id를 다시 쓰면 끝난 결재가 돌아온다: 스킬이 pending이 아니면 멈추는 까닭
-    const stale = await call(job.run_token, 'request_approval', {
+    const stale = await call(job.run_token, 'blog_post_publish', {
       request_id: `approval-${read.version}`,
-      action: 'blog.post.publish',
-      target_kind: 'post',
-      target_id: first.postId,
-      target_version: fixed.version,
+      post_id: first.postId,
     });
     assert.equal(stale.status, 'revision_requested');
 
-    const asked = await call(job.run_token, 'request_approval', {
+    const asked = await call(job.run_token, 'blog_post_publish', {
       request_id: `approval-${fixed.version}`,
-      action: 'blog.post.publish',
-      target_kind: 'post',
-      target_id: first.postId,
-      target_version: fixed.version,
+      post_id: first.postId,
     });
     assert.equal(asked.status, 'pending');
     ok(await decide(ok(await api.get(`/api/approvals/${asked.approval_id}`, owner)), 'approve'));

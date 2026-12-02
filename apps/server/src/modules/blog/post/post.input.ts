@@ -264,34 +264,6 @@ export class PostMenuInput extends BaseRequest {
   }
 }
 
-/** 주인이 승인한 공개(글 · 호): 일꾼이 꺼낸 task.approval.granted의 내용. blog는 task를 모르므로 값으로만 읽는다 */
-export class ApprovedPublishInput extends BaseRequest {
-  private constructor(
-    readonly approvalId: string,
-    readonly action: string,
-    readonly decidedBy: string,
-    /** 결재의 대상 (글 · 호 · 앱 코드의 앱, 스토어 1-6b) */
-    readonly targetId: string,
-    readonly targetVersion: number,
-  ) {
-    super();
-  }
-
-  static from(data: Readonly<Record<string, unknown>>): ApprovedPublishInput {
-    return BaseRequest.read(
-      data,
-      (f) =>
-        new ApprovedPublishInput(
-          f.uuid('approvalId'),
-          f.text('action', 100),
-          f.uuid('decidedBy'),
-          f.uuid('targetId'),
-          f.integer('targetVersion', 0, 2_147_483_647),
-        ),
-    );
-  }
-}
-
 /** 주소로 글 하나 (GET /api/posts/by-slug/:slug) */
 export class PostSlugInput extends BaseRequest {
   private constructor(readonly slug: string) {

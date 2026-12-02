@@ -1,5 +1,6 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import {
+  CapabilityRegistry,
   CoreWorkers,
   EventCatalog,
   HostGate,
@@ -27,7 +28,7 @@ import { AppDataQuery } from './data/app-data.query';
 import { AppDataService } from './data/app-data.service';
 import { AppRowsTool } from './data/app-data.tool';
 import { AppRemovedHandler } from './data/app-removed.handler';
-import { AppRowPublishHandler } from './data/app-row-publish.handler';
+import { AppRowPublishCapability } from './data/app-row-publish.capability';
 import { AppRowPublishService } from './data/app-row-publish.service';
 import { AppTablesHandler } from './data/app-tables.handler';
 import {
@@ -101,7 +102,7 @@ import { TopicService } from './topic/topic.service';
     AppDataQuery,
     AppDataService,
     AppRowPublishService,
-    AppRowPublishHandler,
+    AppRowPublishCapability,
     AppRowsTool,
     AppTablesHandler,
     AppRemovedHandler,
@@ -160,7 +161,8 @@ export class CommunityModule implements OnModuleInit {
     private readonly workers: CoreWorkers,
     private readonly reported: ReportAddedHandler,
     private readonly tables: AppTablesHandler,
-    private readonly rowPublish: AppRowPublishHandler,
+    private readonly rowPublish: AppRowPublishCapability,
+    private readonly capabilities: CapabilityRegistry,
     private readonly removed: AppRemovedHandler,
     private readonly lookups: Lookups,
     private readonly data: AppDataQuery,
@@ -186,7 +188,8 @@ export class CommunityModule implements OnModuleInit {
     // 앱의 보이는 버전이 바뀌면 그 버전이 선언한 표에 맞춘다 (앱 데이터, 스토어 12.4)
     this.workers.on(AppTablesHandler.TOPIC, this.tables);
     // 공개하는 표의 줄 공개 승인 (2026-12-01, 동작 app.row.publish)
-    this.workers.on(AppRowPublishHandler.TOPIC, this.rowPublish);
+    // 줄 공개는 능력으로 (Moida 2 S1): 승인되면 task가 runApproved를 부른다
+    this.capabilities.register(this.rowPublish);
     // 남은 회원 · 앱 데이터 (2026-11-23): blog가 앱을 지우기 전에 묻는다. 회원이 있으면 지우지 않고,
     // 앱 데이터는 관리자가 함께 지우기로 했을 때만 지운다 (2026-11-27). 지운 앱의 표는 아래 handler가 치운다
     this.lookups.provide('app-members', (a, ids) => this.data.heldMembers(a, ids));

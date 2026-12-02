@@ -116,7 +116,7 @@ export class IssueService extends EntityService<Issue> {
   }
 
   /**
-   * 결재한 호 발행 (IssuePublishHandler). 같은 결재가 다시 오면 앞 결과를 그대로 다시 낸다.
+   * 결재한 호 발행 (능력 IssuePublishCapability, Moida 2 S1). 같은 결재가 다시 오면 앞 결과를 그대로 다시 낸다.
    * 실패면 아무것도 바꾸지 않고 실패 이벤트만 (작업은 끝나야 한다)
    */
   async publishApproved(actor: Actor, issueId: string, targetVersion: number): Promise<void> {

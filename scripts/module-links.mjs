@@ -14,6 +14,7 @@ const REGISTRIES = {
     has: ['asks', 'capabilities'],
     get: ['asks', 'capabilities'],
     all: ['asks', 'capabilities'],
+    exposed: ['asks', 'capabilities'],
   },
   ActionChecks: { register: ['provides', 'action-checks'], problemsOf: ['asks', 'action-checks'] },
   Leases: {

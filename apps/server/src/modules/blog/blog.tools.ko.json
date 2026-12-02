@@ -76,5 +76,13 @@
       "post_id": "공개할 비공개 글의 id (blog_save_draft · blog_posts의 post_id)",
       "note": "관리자에게 남길 말: 쓴 자료, 확인이 필요한 부분"
     }
+  },
+  "blog_issue_publish": {
+    "description": "매거진 호 하나의 발행 승인을 관리자에게 올린다. 호에 든 글이 모두 함께 공개된다. 직접 발행하지 않는다: 관리자가 승인하면 서버가 발행한다. 버전은 서버가 호의 지금 버전으로 정한다. 답의 status가 pending이면 이 실행은 여기서 끝낸다.",
+    "input": {
+      "request_id": "이 요청의 id. 응답을 받지 못해 다시 보낼 때는 같은 값을 쓴다",
+      "issue_id": "발행할 호의 id (blog_menus의 issues)",
+      "note": "관리자에게 남길 말"
+    }
   }
 }

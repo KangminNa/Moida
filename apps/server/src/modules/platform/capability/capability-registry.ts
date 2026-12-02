@@ -18,9 +18,12 @@ export class CapabilityRegistry {
       throw new Error(`능력 이름의 모양이 아니에요: ${name}`);
     if (this.capabilities.has(name)) throw new Error(`이미 등록한 능력이에요: ${name}`);
     if (CapabilityGate.approves(capability.effects)) {
-      if (!capability.target || !capability.runApproved)
-        throw new Error(`승인을 거치는 능력에는 target · runApproved가 있어야 해요: ${name}`);
+      if (!capability.runApproved)
+        throw new Error(`승인을 거치는 능력에는 runApproved가 있어야 해요: ${name}`);
+      if (capability.exposed && !capability.target)
+        throw new Error(`도구로 여는 승인 능력에는 target이 있어야 해요: ${name}`);
     } else if (!capability.run) throw new Error(`바로 하는 능력에는 run이 있어야 해요: ${name}`);
+    else if (!capability.exposed) throw new Error(`바로 하는 능력은 도구로 열어야 해요: ${name}`);
     this.capabilities.set(name, capability);
   }
 
@@ -38,5 +41,10 @@ export class CapabilityRegistry {
   /** 등록한 순서대로 */
   all(): readonly BaseCapability<unknown>[] {
     return [...this.capabilities.values()];
+  }
+
+  /** MCP 도구로 여는 것만 */
+  exposed(): readonly BaseCapability<unknown>[] {
+    return this.all().filter((c) => c.exposed);
   }
 }

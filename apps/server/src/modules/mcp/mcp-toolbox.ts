@@ -47,7 +47,7 @@ export class McpToolbox implements OnApplicationBootstrap {
   }
 
   onApplicationBootstrap(): void {
-    const registered = this.capabilities.all();
+    const registered = this.capabilities.exposed();
     const fromCapabilities = registered.map((c) => new CapabilityTool(c, this.caller));
     this.tools = [...this.tools, ...fromCapabilities];
     // 설명서가 코드와 맞지 않으면 서버가 뜨지 않는다: 설명 없는 도구 · 칸이 AI에게 나가지 않게

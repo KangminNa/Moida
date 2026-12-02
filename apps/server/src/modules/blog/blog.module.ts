@@ -15,14 +15,14 @@ import { App } from './app/app';
 import { AppController, AppDomainController } from './app/app.api';
 import { AppQuery } from './app/app.query';
 import { AppService } from './app/app.service';
-import { AppPublishHandler } from './app/app-publish.handler';
+import { AppPublishCapability } from './app/app-publish.capability';
 import { AppCodeController, AppSiteController } from './app-code/app-code.api';
 import { AppCodeQuery } from './app-code/app-code.query';
 import { AppCodeService } from './app-code/app-code.service';
 import { AppCodeBaseTool, AppCodeUploadTool } from './app-code/app-code.tool';
 import { AppCodeBuiltHandler } from './app-code/app-code-built.handler';
 import { AppCodeConvertService } from './app-code/app-code-convert.service';
-import { AppCodeShowHandler } from './app-code/app-code-show.handler';
+import { AppCodeShowCapability } from './app-code/app-code-show.capability';
 import { AppScreenQuery } from './app-code/app-screen.query';
 import { AppSiteQuery } from './app-code/app-site.query';
 import { AppStarterGateway } from './app-code/app-starter.gateway';
@@ -41,7 +41,7 @@ import { Issue } from './issue/issue';
 import { IssueController } from './issue/issue.api';
 import { IssueQuery } from './issue/issue.query';
 import { IssueService } from './issue/issue.service';
-import { IssuePublishHandler } from './issue/issue-publish.handler';
+import { IssuePublishCapability } from './issue/issue-publish.capability';
 import { MenuController } from './menu/menu.api';
 import { MenuQuery } from './menu/menu.query';
 import { MenuService } from './menu/menu.service';
@@ -93,7 +93,7 @@ import { PostPublish } from './post/post-publish.policy';
     BlogMenusTool,
     IssueService,
     IssueQuery,
-    IssuePublishHandler,
+    IssuePublishCapability,
     // 스토어의 앱 (스토어 1단계)
     AppService,
     AppQuery,
@@ -106,8 +106,8 @@ import { PostPublish } from './post/post-publish.policy';
     AppCodeBaseTool,
     AppCodeUploadTool,
     AppCodeBuiltHandler,
-    AppCodeShowHandler,
-    AppPublishHandler,
+    AppCodeShowCapability,
+    AppPublishCapability,
     { provide: AppStarterGateway, useFactory: () => AppStarterGateway.fromEnv() },
   ],
   controllers: [
@@ -141,12 +141,12 @@ export class BlogModule implements OnModuleInit, OnApplicationBootstrap {
     private readonly postService: PostService,
     private readonly basketService: BasketService,
     private readonly checks: ActionChecks,
-    private readonly issuePublish: IssuePublishHandler,
+    private readonly issuePublish: IssuePublishCapability,
     private readonly issues: IssueQuery,
     private readonly apps: AppQuery,
     private readonly appCodeBuilt: AppCodeBuiltHandler,
-    private readonly appCodeShow: AppCodeShowHandler,
-    private readonly appPublish: AppPublishHandler,
+    private readonly appCodeShow: AppCodeShowCapability,
+    private readonly appPublish: AppPublishCapability,
     private readonly appCode: AppCodeQuery,
     private readonly lookups: Lookups,
     private readonly gate: HostGate,
@@ -168,16 +168,16 @@ export class BlogModule implements OnModuleInit, OnApplicationBootstrap {
 
   onModuleInit(): void {
     EventCatalog.define('blog', events);
-    // 글 공개는 능력으로 (Moida 2 S1): 승인되면 task가 실행한다. 호 발행은 아직 이 모듈이 승인을 받는다
+    // 승인을 거치는 일은 능력으로 (Moida 2 S1): 승인되면 task가 runApproved를 부른다. 앱 코드 공개 · 대화의 앱 배포는
+    // 서버만 승인을 올려 도구로 열지 않는다
     this.capabilities.register(this.postPublish);
-    this.workers.on(IssuePublishHandler.TOPIC, this.issuePublish);
+    this.capabilities.register(this.issuePublish);
+    this.capabilities.register(this.appCodeShow);
+    this.capabilities.register(this.appPublish);
     // 만들기 작업이 끝나며 알린 페이지 (task가 보낸다)
     this.workers.on(PageBuiltHandler.TOPIC, this.built);
     // 앱 코드를 고친 만들기 작업 (스토어 1-6, task가 보낸다)
     this.workers.on(AppCodeBuiltHandler.TOPIC, this.appCodeBuilt);
-    this.workers.on(AppCodeShowHandler.TOPIC, this.appCodeShow);
-    // 관리자가 대화에서 요청한 배포 (2026-11-24, task가 바로 승인한 결재)
-    this.workers.on(AppPublishHandler.TOPIC, this.appPublish);
     // 보관함 (2차 5단계): 페이지 · 글 · 읽은 글(소재의 링크)
     this.library.register([PageQuery.LIBRARY_KIND], (a, f) => this.pages.library(a, f));
     this.library.register([PostQuery.LIBRARY_KIND], (a, f) => this.posts.library(a, f));

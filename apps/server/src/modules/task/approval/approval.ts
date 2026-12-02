@@ -31,7 +31,7 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
   /** 서버가 올리는 동작: 대화 한 회차의 결과 카드 (대상은 대화, 판은 회차) */
   static readonly CARD = 'task.chat.result';
   static readonly CHAT = 'chat';
-  /** 앱 코드의 확인 대기 버전 공개 (스토어 1-6b): 실행은 blog가 한다 (AppCodeShowHandler) */
+  /** 앱 코드의 확인 대기 버전 공개 (스토어 1-6b): 실행은 blog의 능력 AppCodeShowCapability (Moida 2 S1) */
   static readonly APP_CODE_SHOW = 'blog.app_code.show';
   /** 관리자가 대화에서 요청한 앱 공개 · 반영 (2026-11-24, AppApproval.ownerAsked). 실행은 blog */
   static readonly PUBLISH_APP = 'blog.app.publish';
