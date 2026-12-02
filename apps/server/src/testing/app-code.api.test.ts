@@ -1091,6 +1091,9 @@ describe('대화에서 맡기기 (스토어 1-6b)', () => {
       );
       await drain();
       assert.deepEqual([(await code(app)).current, (await code(app)).pending], [1, null]);
+      // 흐름의 끝 (Moida 2 S6): 승인한 버전의 파일을 방문자가 본다
+      const seen = ok(await screen(String(app.slug), 'post-list.html'));
+      assert.deepEqual([seen.seq, (seen.static as Json).file], [1, 'post-list.html']);
     } finally {
       await editLead({ reviewerId: null });
     }
