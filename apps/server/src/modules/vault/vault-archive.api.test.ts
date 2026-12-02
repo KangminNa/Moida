@@ -158,7 +158,7 @@ describe('보관 형식 내보내기', () => {
     for (const path of files.keys())
       assert.match(
         path,
-        /^(moida\.json|vault\/categories\.yml|vault\/graph\.json|vault\/wikis\/[^/]+\.md|vault\/sessions\/[^/]+\/\d{4}-\d{2}-\d{2}-[^/]+\.md|vault\/transcripts\/[0-9a-f-]{36}\/[1-9]\d*\.md|blog\/apps\/[a-z0-9-]+\.yml|blog\/apps\/[a-z0-9-]+\/code\/[^/]+(?:\/[^/]+)*|blog\/pages\/[a-z0-9-]+\.yml|blog\/pages\/[a-z0-9-]+\/[^/]+(?:\/[^/]+)*|assets\/[0-9a-f]{64}\.[a-z0-9]+)$/,
+        /^(moida\.json|vault\/categories\.yml|vault\/graph\.json|vault\/wikis\/[^/]+\.md|vault\/sessions\/[^/]+\/\d{4}-\d{2}-\d{2}-[^/]+\.md|vault\/transcripts\/[0-9a-f-]{36}\/[1-9]\d*\.md|blog\/apps\/[a-z0-9-]+\.yml|blog\/apps\/[a-z0-9-]+\/code\/[^/]+(?:\/[^/]+)*|blog\/pages\/[a-z0-9-]+\.yml|blog\/pages\/[a-z0-9-]+\/[^/]+(?:\/[^/]+)*|community\/apps\/[0-9a-f-]{36}\/[a-z][a-z0-9_]*\.json|assets\/[0-9a-f]{64}\.[a-z0-9]+)$/,
         path,
       );
     assert.ok(files.has('vault/categories.yml'));

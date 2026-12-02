@@ -49,7 +49,8 @@ const reviews = () => db.sql<
   { id: string; agent_id: string; instruction: string; priority: number }[]
 >`
   SELECT id, agent_id, instruction, priority FROM task.tasks
-  WHERE request_id LIKE ${`${SkillReviews.PREFIX}%`} ORDER BY created_at`;
+  WHERE request_id LIKE ${`${SkillReviews.PREFIX}%`} AND request_id NOT LIKE '%:base-%'
+  ORDER BY created_at`;
 
 before(async () => {
   api = await ApiClient.start();
@@ -69,6 +70,19 @@ before(async () => {
     SELECT id, space_id FROM task.agents WHERE preset = 'writer' AND deleted_at IS NULL LIMIT 1`;
   writer = String(row?.id);
   spaceId = String(row?.space_id);
+  // 같은 DB의 앞 시험 파일들도 역할 에이전트의 일을 끝내 점검 일을 만들었을 수 있다 (스킬 시험 일 등):
+  // 옛 점검 일은 이름을 바꿔 빼고, 지금을 기준으로 삼는 끝난 점검 일 하나를 둔다 (끝낸 일은 그 뒤로만 센다)
+  await db.sql`UPDATE task.tasks SET request_id = 'old-' || request_id WHERE request_id LIKE ${`${SkillReviews.PREFIX}%`}`;
+  const base = ok(
+    await api.request('POST', '/api/tasks', owner, {
+      requestId: `${SkillReviews.PREFIX}${spaceId}:writer:base-${randomUUID()}`,
+      agentId: writer,
+      title: '기준',
+      instruction: '기준',
+    }),
+    201,
+  );
+  await db.sql`UPDATE task.tasks SET status = 'done', finished_at = now() WHERE id = ${String(base.id)}`;
 });
 
 after(async () => {
