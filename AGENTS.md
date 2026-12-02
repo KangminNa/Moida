@@ -4,6 +4,7 @@
 배경·범위·단계·결정은 [docs/기획서.md](docs/기획서.md),
 DB는 [docs/테이블설계.md](docs/테이블설계.md), 서버 코드 구조는 [docs/객체설계.md](docs/객체설계.md), API는 [docs/API설계.md](docs/API설계.md).
 진행 중인 리팩토링과 남은 일은 [docs/리팩토링계획.md](docs/리팩토링계획.md) (13장이 지금 상태).
+**Moida 2 리팩토링 중 (2026-12-02):** 설계 원본은 [docs/운영.md](docs/운영.md)다. 이 문서와 다르면 운영.md가 앞서고, 바뀌는 원칙 문구는 그 단계에서 고친다.
 
 ## 지금 단계
 
@@ -28,7 +29,7 @@ skills/        AI 도구와 러너의 스킬 (moida-save · moida-recall · moid
                AI에게 가는 지시문의 글은 코드가 아니라 moida-runner의 틀(references/prompts.md)에 둔다 (러너 PromptPack · 서버 PromptTemplates가 채운다)
                러너 스킬은 저장소 판이고, 콘솔(스킬 메뉴)에서 그 위에 판을 쌓으면 서버가 일과 함께 그 판을 보낸다
                앱(ChatGPT·Claude)용 zip은 서버가 여기서 만든다(api/skills). 스크립트 테스트는 packages/cli
-docs/          기획 문서 (기획서 · 서브 나 · 스토어 · 테이블 설계 · 객체 설계 · API 설계 · 보관 형식 · 브라우저 · 코드 작업 · MCP · wiki 점수 · 정비)
+docs/          기획 문서 (운영(Moida 2 설계 원본) · 기획서 · 서브 나 · 스토어 · 테이블 설계 · 객체 설계 · API 설계 · 보관 형식 · 브라우저 · 코드 작업 · MCP · wiki 점수 · 정비)
 ```
 
 ## 명령어
