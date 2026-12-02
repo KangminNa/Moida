@@ -846,10 +846,9 @@ describe('러너가 일을 처리한다', () => {
     });
     const [first, again] = room.turns as Json[];
     assert.deepEqual([first?.deliver, first?.deliverNote], ['file', '테스트용 CLI가 정함']);
-    assert.deepEqual(
-      [again?.fix, again?.note, again?.deliver],
-      [true, '받을 것(파일)이 없어 다시 맡김', 'file'],
-    );
+    // 받을 것이 빠진 것은 검토 루프의 1단계(기계 검사)에서 떨어진 것이다 (Moda 2 S4a)
+    assert.deepEqual([again?.fix, again?.deliver], [true, 'file']);
+    assert.match(String(again?.note), /^검토 루프 1: 기계 검사 고칠 것 1개/);
     // 뒤 테스트에 일이 남지 않게 멈춘다
     const now = ok(await api.get(`/api/chats/${chat.id}`, owner)) as { chat: Json };
     const stopped = await api.request('POST', `/api/chats/${chat.id}/stop`, owner, {
