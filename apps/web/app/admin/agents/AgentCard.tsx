@@ -4,7 +4,7 @@ import { type RunnerChoice, useEngines } from '../../_task/live';
 import { AgentUsage } from '../../_task/parts';
 import type { Agent, UsageAgent } from '../../_task/types';
 import { Icon } from '../../_ui/Icon';
-import { SETTINGS_HREF } from '../menu';
+import { AI_HREF } from '../menu';
 
 /** 성적표 한 줄 (2026-11-20): 셀 것이 없으면 null */
 function scoreLine(card: UsageAgent['scorecard']): string | null {
@@ -83,7 +83,7 @@ export function LeadCard({
       <p className="agent-role clamp">대화를 받아 에이전트에게 맡기고 결과를 모아 답해요</p>
       <AgentUsage agent={lead} total={total} />
       <div className="agent-acts">
-        <Link className="text-button" href={SETTINGS_HREF}>
+        <Link className="text-button" href={AI_HREF}>
           편집 (설정 › AI)
         </Link>
       </div>

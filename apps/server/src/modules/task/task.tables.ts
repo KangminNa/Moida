@@ -251,6 +251,7 @@ export interface ChatRow {
   app_id: string | null;
   deleted_at: Date | null;
   stop_mode: ChatStopMode;
+  pinned_at: Date | null;
 }
 export type ChatNew = Partial<ChatRow> & Pick<ChatRow, 'id' | 'space_id' | 'title' | 'request_id'>;
 

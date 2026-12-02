@@ -13,7 +13,7 @@ import { useWaitingChanges } from '../_vault/live';
 import { ChatNav } from './ChatNav';
 import { ConsoleDock } from './ConsoleDock';
 import { ChatPanes } from './chats/ChatPanes';
-import { NEW_CHAT, placeOf, SIDE_COOKIE } from './menu';
+import { CHAT_HREF, CHATS_HREF, NEW_CHAT, placeOf, SIDE_COOKIE } from './menu';
 import { SectionTabs } from './SectionTabs';
 import { ConsoleFoot, SettingsNav } from './SettingsNav';
 import { SignedOutBar } from './SignedOutBar';
@@ -23,9 +23,9 @@ import { SiteAddressBar } from './SiteAddressBar';
 const PHONE = '(max-width: 760px)';
 
 // 콘솔의 틀 (2026-11-16 떠 있는 화면): 떠 있는 독 + 옆 칸 + 남은 자리를 채우는 카드.
-// 옆 칸은 화면에 따라 대화 목록(대화) · 설정 메뉴(설정)이고, 그 밖의 화면은 카드가 자리를 채운다.
+// 옆 칸은 화면에 따라 대화 목록(대화, 보관함 탭에서도) · 설정 메뉴(설정)이고, 그 밖의 화면은 카드가 자리를 채운다.
 // 데스크톱에서는 옆 칸을 접고 펴고(쿠키로 기억), 폰에서는 위쪽 줄의 단추로 서랍처럼 연다.
-// 에이전트 · 보관함은 카드 위에 탭 줄. 독의 화면 사이를 오가면 카드가 위아래로 넘어간다 (page-flip.ts).
+// 대화(대화 · 보관함, S6) · 앱은 카드 위에 탭 줄. 독의 화면 사이를 오가면 카드가 위아래로 넘어간다 (page-flip.ts).
 export function AdminShell({
   ownerName,
   siteName,
@@ -62,6 +62,8 @@ export function AdminShell({
     : null;
   const { section } = place;
   const chat = section.key === 'chat';
+  /** 대화 하나 · 새 대화 (보관함 탭이 아닌): 화면 나누기(ChatPanes)가 감싼다 */
+  const chatPage = chat && (pathname === CHAT_HREF || !!pathname?.startsWith(CHATS_HREF));
 
   useEffect(() => {
     if (!drawer) return;
@@ -155,14 +157,16 @@ export function AdminShell({
               <b>{titleOf(place, packages, pathname)}</b>
             </span>
           </header>
-          {section.tabs && (
+          {section.tabs.length > 0 && (
             <SectionTabs
               label={section.name}
-              pages={section.pages}
+              tabs={section.tabs}
               current={place.page?.href ?? null}
             />
           )}
-          <div className="console-page">{chat ? <ChatPanes>{children}</ChatPanes> : children}</div>
+          <div className="console-page">
+            {chatPage ? <ChatPanes>{children}</ChatPanes> : children}
+          </div>
         </main>
       </div>
       {toast && (

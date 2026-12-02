@@ -201,6 +201,7 @@ export const chats = taskSchema.table('chats', {
   app_id: uuid('app_id'),
   deleted_at: timestamp('deleted_at', { withTimezone: true }),
   stop_mode: text('stop_mode').$type<ChatStopMode>().notNull(),
+  pinned_at: timestamp('pinned_at', { withTimezone: true }),
 });
 
 /** task.external_tools */

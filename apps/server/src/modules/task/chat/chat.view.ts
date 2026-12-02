@@ -132,6 +132,8 @@ export class ChatView {
       effort: r.effort ?? null,
       /** 멈춤 기준 (L3): all 판단마다 · confirm 확인 필요 판단만 · end 끝에서만 */
       stopMode: r.stop_mode,
+      /** 고정한 때 (Moida 2 S6). null이면 고정하지 않은 대화 */
+      pinnedAt: r.pinned_at?.toISOString() ?? null,
       /** 맡기 전 첫 메시지의 참조 (맡으면 첫 회차로 옮겨져 빈다) */
       pendingRefs: refsOf(r.pending_refs),
       version: r.version,

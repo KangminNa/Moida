@@ -252,7 +252,7 @@ export class ApiClient {
         (a) => a.slug === 'blog',
       );
     const body = { requestId: randomUUID(), kind: 'blog', name: '블로그', slug: 'blog' };
-    let app =
+    const app =
       (await find()) ??
       ((await this.request('POST', '/api/apps', owner, body)).json() as BlogListed);
     if (app.visibility === 'public') return app.id;

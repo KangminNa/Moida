@@ -56,8 +56,13 @@ export const USAGE_TOPICS = ['task.usage.changed', 'task.event.added'];
 const USAGE_REREAD_MS = 60_000;
 
 /** 대화 목록 (최근 것부터, 상태와 함께. 2차 1-5 왼쪽 칸) */
-export function useChats() {
-  return useLiveValue('chats', () => api<ChatList>('GET', '/api/chats'), CHAT_LIST_TOPICS);
+/** 대화 목록. q를 주면 제목 · 내가 보낸 메시지에 그 글자가 든 대화만 (Moida 2 S6) */
+export function useChats(q = '') {
+  return useLiveValue(
+    q ? `chats:q:${q}` : 'chats',
+    () => api<ChatList>('GET', q ? `/api/chats?q=${encodeURIComponent(q)}` : '/api/chats'),
+    CHAT_LIST_TOPICS,
+  );
 }
 
 /** 한 앱의 대화 (스토어 2단계: 앱 관리의 개요) */

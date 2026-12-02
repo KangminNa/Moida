@@ -3832,6 +3832,68 @@ ul.picked > .chip {
   opacity: 1;
 }
 
+/* 대화 찾기 칸 (Moida 2 S6): 엔터로 찾는다 */
+.chat-search input {
+  width: 100%;
+}
+
+/* 대화 관리 ⋯ (고정 · 이름 바꾸기): 줄에 올리거나 열었을 때만 보인다. 옆에 열기 단추는 그 왼쪽으로 */
+.chat-more {
+  position: absolute;
+  top: 50%;
+  right: 6px;
+  transform: translateY(-50%);
+  opacity: 0;
+}
+
+.chat-more summary {
+  list-style: none;
+  cursor: pointer;
+  padding: 2px 8px;
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--muted);
+}
+
+.chat-more summary::-webkit-details-marker {
+  display: none;
+}
+
+.chat-row:hover .chat-more,
+.chat-more[open],
+.chat-more summary:focus-visible {
+  opacity: 1;
+}
+
+.chat-row .chat-beside {
+  right: 44px;
+}
+
+.chat-more-menu {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 4px);
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  min-width: 120px;
+  padding: 4px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: var(--float-2);
+}
+
+.chat-more-menu button {
+  text-align: left;
+  background: none;
+  padding: 8px 10px;
+  border-radius: 8px;
+}
+
+.chat-more-menu button:hover {
+  background: var(--hover);
+}
+
 /* 칸이 좁으면 대화 옆의 "에이전트가 동시에 일하는 중" 칸을 숨긴다 (나눈 화면) */
 @container chat-pane (max-width: 1000px) {
   .chat-team {

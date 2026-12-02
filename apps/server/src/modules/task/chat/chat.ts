@@ -112,6 +112,18 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
     this.put('stop_mode', mode);
   }
 
+  /**
+   * 대화 관리 (Moida 2 S6): 이름 바꾸기(앞뒤 공백을 빼고, 비면 RuleViolation) · 고정(고정한 대화는 목록 맨 위). null은 그대로.
+   * 이미 고정한 대화를 다시 고정하면 고정한 때를 바꾸지 않는다
+   */
+  arrange(title: string | null, pinned: boolean | null, now: Date): void {
+    if (title !== null && !title.trim()) throw new RuleViolation('이름을 적어요');
+    if (title !== null) this.put('title', title.trim().slice(0, Chat.TITLE_MAX));
+    if (pinned !== null && pinned !== (this.row.pinned_at !== null))
+      this.put('pinned_at', pinned ? now : null);
+    this.changed();
+  }
+
   /** 받을 것 (비우면 대화 답) */
   get deliver(): string | null {
     return this.row.deliver;

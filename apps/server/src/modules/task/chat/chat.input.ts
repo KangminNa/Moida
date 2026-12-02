@@ -64,7 +64,11 @@ export class CreateChatInput extends BaseRequest {
 
 /** GET /api/chats?app=<앱 id>: 그 앱의 대화만 (스토어 2단계). 없으면 모든 대화 */
 export class ListChatsInput extends BaseRequest {
-  private constructor(readonly appId: string | null) {
+  private constructor(
+    readonly appId: string | null,
+    /** 찾기 (Moida 2 S6): 제목이나 관리자가 보낸 메시지에 든 글자 */
+    readonly q: string | null,
+  ) {
     super();
   }
 
@@ -72,8 +76,38 @@ export class ListChatsInput extends BaseRequest {
     const body = (query ?? {}) as Record<string, unknown>;
     return BaseRequest.read(
       body,
-      (f) => new ListChatsInput(body.app === undefined || body.app === '' ? null : f.uuid('app')),
+      (f) =>
+        new ListChatsInput(
+          body.app === undefined || body.app === '' ? null : f.uuid('app'),
+          f.optionalText('q', 100)?.trim() || null,
+        ),
     );
+  }
+}
+
+/**
+ * PATCH /api/chats/:id/arrange { version, title?, pinned? } (Moida 2 S6 대화 관리): 이름 바꾸기 · 고정.
+ * 주지 않은 칸은 그대로. 둘 다 없으면 400
+ */
+export class ArrangeChatInput extends BaseRequest {
+  private constructor(
+    readonly id: string,
+    readonly version: number,
+    readonly title: string | null,
+    readonly pinned: boolean | null,
+  ) {
+    super();
+  }
+
+  static from(id: string, raw: unknown): ArrangeChatInput {
+    const body = (raw ?? {}) as Record<string, unknown>;
+    return BaseRequest.read({ ...(raw as object), id }, (f) => {
+      const title = body.title === undefined ? null : f.text('title', Chat.TITLE_MAX);
+      const pinned = body.pinned === undefined ? null : f.boolean('pinned');
+      if (title === null && pinned === null)
+        f.reject('title', 'title이나 pinned 중 하나는 있어야 해요');
+      return new ArrangeChatInput(f.uuid('id'), f.version(), title, pinned);
+    });
   }
 }
 
