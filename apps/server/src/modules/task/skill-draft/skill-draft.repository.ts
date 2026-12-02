@@ -32,8 +32,26 @@ export class SkillDraftRepository extends TableRepository<SkillDraftRow, SkillDr
 
   /** 제안한 일의 상태 (받아들이는 것은 그 일이 끝난 뒤) */
   async taskStatus(taskId: string): Promise<TaskStatus | null> {
-    const [row] = await this.sql<{ status: TaskStatus }[]>`
-      SELECT status FROM task.tasks WHERE id = ${taskId}`;
-    return row?.status ?? null;
+    return (await this.taskOf(taskId))?.status ?? null;
+  }
+
+  /** 끝난 일의 상태 · request_id · 결과 (스킬 시험의 판정을 읽는다) */
+  async taskOf(
+    taskId: string,
+  ): Promise<{ status: TaskStatus; request_id: string | null; result: unknown } | null> {
+    const [row] = await this.sql<
+      { status: TaskStatus; request_id: string | null; result: unknown }[]
+    >`
+      SELECT status, request_id, result FROM task.tasks WHERE id = ${taskId}`;
+    return row ?? null;
+  }
+
+  /** 스킬 시험을 맡을 검토 에이전트 (멈추지 않은 역할 에이전트 reviewer). 없으면 null */
+  async checkerOf(spaceId: string): Promise<string | null> {
+    const [row] = await this.sql<{ id: string }[]>`
+      SELECT id FROM task.agents
+      WHERE space_id = ${spaceId} AND preset = 'reviewer' AND status = 'active' AND deleted_at IS NULL
+      LIMIT 1`;
+    return row?.id ?? null;
   }
 }

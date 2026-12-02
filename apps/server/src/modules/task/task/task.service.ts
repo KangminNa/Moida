@@ -64,12 +64,12 @@ export class TaskService extends BaseService {
 
   /**
    * 피드백에서 배우기 (2026-11-20, Lessons): 지난 배우기 뒤로 관리자의 수정 요청 메모가 쌓였고 열린 배우기 일이
-   * 없으면 대표에게 일 하나(지시문 틀 lessons)를 맡긴다. 공간 · 날마다 하나, 대표가 없으면(대화를 연 적이 없음) 하지 않는다
+   * 없으면 회고 에이전트(없거나 멈췄으면 대표, Moda 2 S4c 나머지)에게 일 하나(지시문 틀 lessons)를 맡긴다. 공간 · 날마다 하나
    */
   async learn(actor: Actor, spaceId: string): Promise<Task | null> {
     actor.assertCan(Actor.RUN);
-    const leadId = await this.lessons.leadOf(actor, spaceId);
-    if (leadId === null) return null;
+    const learner = await this.lessons.learnerOf(actor, spaceId);
+    if (learner === null) return null;
     const last = await this.lessons.last(actor, spaceId);
     const notes = await this.lessons.notes(actor, spaceId, last?.created_at ?? null);
     if (!Lessons.due(last, notes.length)) return null;
@@ -79,7 +79,7 @@ export class TaskService extends BaseService {
     );
     const req = CreateTaskInput.from({
       requestId: Lessons.requestId(spaceId, new Date()),
-      agentId: leadId,
+      agentId: learner,
       title: Lessons.TITLE,
       instruction,
       priority: Lessons.PRIORITY,

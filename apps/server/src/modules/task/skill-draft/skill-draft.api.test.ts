@@ -73,6 +73,44 @@ async function finish(job: Json): Promise<void> {
   await drain();
 }
 
+/** 스킬 시험 일(검토 에이전트)을 모두 이 판정으로 끝낸다. 다른 일은 돌려준다 */
+async function checks(verdict: 'pass' | 'fix'): Promise<string[]> {
+  const done: string[] = [];
+  for (let i = 0; i < 10; i++) {
+    const { jobs } = (await call(runner, 'next_jobs', { limit: 10 })) as { jobs: Json[] };
+    const mine = jobs.filter((j) => String(j.task.title).startsWith('스킬 시험: '));
+    for (const j of jobs)
+      if (!mine.includes(j))
+        await call(runner, 'release_job', { task_id: j.task.id, reason: '시험: 다른 일' });
+    if (mine.length === 0) break;
+    for (const j of mine) {
+      done.push(String(j.instruction));
+      await call(runner, 'submit_result', {
+        task_id: j.task.id,
+        request_id: randomUUID(),
+        status: 'done',
+        result: {
+          text: JSON.stringify({
+            verdict,
+            summary: verdict === 'pass' ? '절차가 분명해졌다' : '확인 단계를 지웠다',
+            checklist: [
+              {
+                item: '절차',
+                score: verdict === 'pass' ? 5 : 2,
+                ok: verdict === 'pass',
+                note: '바뀐 줄',
+              },
+            ],
+            fixes: verdict === 'pass' ? [] : ['확인 단계를 되살린다'],
+          }),
+        },
+      });
+      await drain();
+    }
+  }
+  return done;
+}
+
 const drafts = async (): Promise<Json[]> => ok(await api.get('/api/skill-drafts', owner)).drafts;
 const skillList = async (): Promise<Json[]> =>
   ok(await api.get('/api/runner-skills', owner)).skills;
@@ -119,8 +157,9 @@ before(async () => {
   const [row] = await db.sql<{ id: string }[]>`
     SELECT id FROM task.agents WHERE preset = 'designer' AND deleted_at IS NULL LIMIT 1`;
   maker = String(row?.id);
-  // 앞선 테스트 파일이 같은 DB에서 에이전트를 멈춰 두었을 수 있다
+  // 앞선 테스트 파일이 같은 DB에서 에이전트를 멈춰 두었을 수 있다 (검토 에이전트는 스킬 시험을 맡는다)
   await db.sql`UPDATE task.agents SET status = 'active', runner_id = NULL WHERE id = ${maker}`;
+  await db.sql`UPDATE task.agents SET status = 'active', runner_id = NULL WHERE preset = 'reviewer'`;
 });
 
 after(async () => {
@@ -401,9 +440,16 @@ describe('역할마다 스킬을 키운다', () => {
     assert.deepEqual(
       [before.status, before.ownerReason],
       ['open', null],
-      '일이 끝나면 시범으로 간다',
+      '일이 끝나면 시험을 지나 시범으로 간다',
     );
     await finish(job);
+    assert.equal(
+      ((await drafts()).find((d) => d.id === first.draft_id) as Json).status,
+      'open',
+      '시험 전에는 그대로',
+    );
+    const [asked] = await checks('pass');
+    assert.match(String(asked), /# 스킬 시험: moida-moderate[\s\S]*## 더한 줄\n[\s\S]*4\. 제목은/);
 
     const list = await drafts();
     const piloting = list.find((d) => d.id === first.draft_id) as Json;
@@ -450,6 +496,7 @@ describe('역할마다 스킬을 키운다', () => {
     const third = await take(maker);
     const again = await propose(String(third.run_token), '4. 제목은 짧게 쓴다.');
     await finish(third);
+    await checks('pass');
     const pilot2 = (await drafts()).find((d) => d.id === again.draft_id) as Json;
     assert.equal(pilot2.status, 'piloting');
     ok(
@@ -469,5 +516,27 @@ describe('역할마다 스킬을 키운다', () => {
         version: left.version,
       }),
     );
+  });
+
+  test('시험에서 떨어진 제안은 시범 없이 버리고 한 줄 알린다', async () => {
+    const name = 'moida-moderate';
+    const job = await take(maker);
+    const proposed = await call(String(job.run_token), 'propose_skill', {
+      request_id: randomUUID(),
+      name,
+      roles: ['reviewer'],
+      use_when: '검토자가 신고를 볼 때 쓴다',
+      body: `${BODY}\n4. 확인 없이 바로 낸다.`,
+    });
+    await finish(job);
+    await checks('fix');
+    const draft = (await drafts()).find((d) => d.id === proposed.draft_id) as Json;
+    assert.equal(draft.status, 'dismissed');
+    assert.equal(((await skillList()).find((s) => s.name === name) as Json).pilotRevision, null);
+    const [notice] = await db.sql<{ title: string }[]>`
+      SELECT title FROM platform.notifications
+      WHERE kind = 'task.skill.changed' AND group_key = ${`skill-changed:${name}`}
+      ORDER BY created_at DESC LIMIT 1`;
+    assert.match(String(notice?.title), /시험에서 떨어졌어요/);
   });
 });

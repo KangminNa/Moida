@@ -92,6 +92,16 @@ export class SkillDraft extends TableEntity<SkillDraftRow, SkillDraftNew> {
     return this.row.action === SkillDraft.WRITE;
   }
 
+  /** 제안한 에이전트 (스킬 시험은 다른 에이전트가 한다) */
+  get agentId(): string {
+    return this.row.agent_id;
+  }
+
+  /** 정한 제안인가 (받아들임 · 버림) */
+  get decided(): boolean {
+    return this.row.status === 'adopted' || this.row.status === 'dismissed';
+  }
+
   get taskId(): string {
     return this.row.task_id;
   }

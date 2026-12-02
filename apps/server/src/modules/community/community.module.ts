@@ -1,5 +1,6 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import {
+  ArchiveQuery,
   CapabilityRegistry,
   CoreWorkers,
   EventCatalog,
@@ -32,6 +33,8 @@ import {
 import { AppDataQuery } from './data/app-data.query';
 import { AppDataService } from './data/app-data.service';
 import { AppRowsTool } from './data/app-data.tool';
+import { AppDataArchiveQuery } from './data/app-data-archive.query';
+import { AppDataRestore } from './data/app-data-restore';
 import { AppRemovedHandler } from './data/app-removed.handler';
 import { AppRowQuery } from './data/app-row.query';
 import { AppRowPublishCapability } from './data/app-row-publish.capability';
@@ -108,6 +111,7 @@ import { TopicService } from './topic/topic.service';
     ReportAddedHandler,
     CommunityNotices,
     AppDataQuery,
+    AppDataArchiveQuery,
     AppDataService,
     AppRowPublishService,
     AppRowPublishCapability,
@@ -181,6 +185,8 @@ export class CommunityModule implements OnModuleInit {
     private readonly removed: AppRemovedHandler,
     private readonly lookups: Lookups,
     private readonly data: AppDataQuery,
+    private readonly archive: ArchiveQuery,
+    private readonly dataArchive: AppDataArchiveQuery,
     private readonly unsubscribed: NewsUnsubscribedHandler,
     private readonly notifyOff: NotifyOffHandler,
     private readonly appNewsOff: AppNewsOffHandler,
@@ -215,6 +221,9 @@ export class CommunityModule implements OnModuleInit {
     this.lookups.provide('app-members', (a, ids) => this.data.heldMembers(a, ids));
     this.lookups.provide('app-rows', (a, ids) => this.data.heldRows(a, ids));
     this.workers.on(AppRemovedHandler.TOPIC, this.removed);
+    // 보관 형식의 앱 데이터 (Moida 2 S5 남은 일): 표 · 줄을 내보내고, 복원은 앱(blog) 뒤에
+    this.archive.register('community', (actor) => this.dataArchive.files(actor));
+    this.archive.registerRestore('community', (files) => AppDataRestore.read(files), ['blog']);
     // 소식 메일 (2026-11-27): 동의한 계정의 주소는 메일 플러그인이 이벤트를 받을 때만 묻고, 해지 링크로 끊으면 동의를 지운다
     this.lookups.provide('news-address', (a, ids) => this.accountQuery.newsAddresses(a, ids));
     this.workers.on(NewsUnsubscribedHandler.TOPIC, this.unsubscribed);

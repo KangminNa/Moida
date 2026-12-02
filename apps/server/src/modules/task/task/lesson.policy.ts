@@ -20,6 +20,15 @@ export class Lessons {
   static readonly NOTES_MAX = 20;
   private static readonly NOTE_TEXT = 500;
   static readonly PREFIX = 'lessons:';
+  /** 배우기 일을 맡는 역할 (Moda 2 S4c 나머지: 회고 에이전트, 없거나 멈췄으면 대표) */
+  static readonly ROLE = 'retro';
+  /** 배우기 일에서 제안하는 설정: 배운 규칙 · 앱의 편집 방침(문체) */
+  static readonly PROPOSES: readonly string[] = ['rule', 'app'];
+
+  /** 배우기 일의 request_id인가 */
+  static isLesson(requestId: string | null): boolean {
+    return requestId?.startsWith(Lessons.PREFIX) === true;
+  }
   static readonly TITLE = '피드백에서 배우기';
   /** 대화의 일(10)과 보통 일(0)보다 뒤 */
   static readonly PRIORITY = -5;

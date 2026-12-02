@@ -13,6 +13,7 @@ import {
   type ToolAnswer,
 } from '../../platform';
 import { Approval } from '../approval/approval';
+import { Lessons } from '../task/lesson.policy';
 import { TaskKinds } from '../task/task-kinds';
 import { agents, schedules, tasks } from '../task.schema';
 import type { GetSettingsInput } from './setting-change.input';
@@ -56,6 +57,15 @@ export class SettingQuery extends BaseQuery {
     }
     const me = await this.row(agents, { space_id: actor.spaceId, id: actor.agentId });
     if (!me) throw new Forbidden(Actor.AGENT);
+    // 배우기 일 (Moda 2 S4c 나머지): 맡은 에이전트(회고 에이전트)는 배운 규칙 · 앱의 편집 방침만 제안한다
+    if (!me.lead && Lessons.isLesson(task?.request_id ?? null)) {
+      if (setting !== null && !Lessons.PROPOSES.includes(setting))
+        throw new Forbidden(
+          Approval.SETTING_CHANGE,
+          `이 일에서는 ${Lessons.PROPOSES.join(' · ')}만 제안해요`,
+        );
+      return new SettingActor(actor.spaceId, actor.agentId);
+    }
     if (!me.lead && !me.approval_actions.includes(Approval.SETTING_CHANGE))
       throw new Forbidden(
         Approval.SETTING_CHANGE,

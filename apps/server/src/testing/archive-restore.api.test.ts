@@ -11,6 +11,7 @@ import {
   type ArchiveReport,
   ArchiveRestoreService,
   Database,
+  OutboxWorker,
   SystemActor,
   VisitorActor,
   ZipFile,
@@ -96,7 +97,8 @@ class Moida {
       SELECT (SELECT count(*) FROM vault.nodes) + (SELECT count(*) FROM vault.edges)
            + (SELECT count(*) FROM vault.session_revisions) + (SELECT count(*) FROM vault.wiki_revisions)
            + (SELECT count(*) FROM vault.session_transcripts)
-           + (SELECT count(*) FROM blog.apps) + (SELECT count(*) FROM blog.pages) AS n`;
+           + (SELECT count(*) FROM blog.apps) + (SELECT count(*) FROM blog.pages)
+           + (SELECT count(*) FROM community.app_tables) AS n`;
     return Number(row?.n);
   }
 
@@ -361,8 +363,21 @@ async function fill(c: Moida): Promise<void> {
   await c.code(seed.hiddenApp, {
     'index.html': '<p>비공개 앱</p>',
     'part.html': '<b>비공개</b>',
-    'moida.json': '{"moida":1,"hosts":["fonts.example.com"]}',
+    'moida.json': JSON.stringify({
+      moida: 1,
+      hosts: ['fonts.example.com'],
+      tables: { notes: { columns: { text: 'text', n: 'int' }, read: 'admin', write: 'admin' } },
+    }),
   });
+  // 앱 데이터 (Moida 2 S5 남은 일): 관리자가 쓰는 표의 줄은 보관 형식에 든다
+  const worker = api.service(OutboxWorker);
+  for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
+  ok(
+    await api.request('POST', `/api/community/admin/${seed.hiddenApp}/data/notes`, owner, {
+      rows: [{ text: '보관할 메모', n: 7 }],
+    }),
+    201,
+  );
   await places(c);
 }
 
@@ -468,11 +483,13 @@ describe('복원하기 전: 실패하면 아무것도 쓰지 않는다', () => {
         ['앱 코드', 2],
         ['페이지', 2],
         ['사진', 1],
+        ['앱 데이터 표', 1],
+        ['앱 데이터 줄', 1],
       ],
     );
     assert.match(
       report.summary,
-      /세션 7개 · 원문 3개 · 선 3개 · 앱 2개 · 앱 코드 2개 · 페이지 2개 · 사진 1개/,
+      /세션 7개 · 원문 3개 · 선 3개 · 앱 2개 · 앱 코드 2개 · 페이지 2개 · 사진 1개 · 앱 데이터 표 1개 · 앱 데이터 줄 1개/,
     );
     assert.equal(await target.rows(), 0);
     const [row] = await target.sql`SELECT count(*)::int AS n FROM platform.blobs`;
@@ -929,6 +946,18 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
       'template',
       '전환이 알아보는 표시',
     );
+    const notes = ok(
+      await target.api.get(`/api/community/admin/${seed.hiddenApp}/data/notes`, target.owner),
+    );
+    assert.deepEqual(
+      (notes.rows as Json[]).map((r) => [r.text, Number(r.n)]),
+      [['보관할 메모', 7]],
+      '앱 데이터의 줄이 돌아온다',
+    );
+    assert.ok(
+      exported.some((f) => f.path.startsWith('community/apps/') && f.isPrivateArea()),
+      '앱 데이터는 공개 저장소로 나가지 않는다',
+    );
     const screen = ok(await target.api.get('/api/apps/site/blog/screen?path='));
     assert.equal((screen.static as Json).text, '<p>블로그 첫 화면</p>');
     assert.deepEqual(screen.hosts, []);
@@ -949,7 +978,7 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
     const before = await target.rows();
     await assert.rejects(
       target.restores.preview(system, exported),
-      /빈 Moida에만 복원할 수 있어요. 지금 카테고리 2개 · wiki 4개 · 세션 7개 · 앱 2개 · 페이지 2개가 있어요/,
+      /빈 Moida에만 복원할 수 있어요. 지금 카테고리 2개 · wiki 4개 · 세션 7개 · 앱 2개 · 페이지 2개 · 앱 데이터 표 1개가 있어요/,
     );
     await assert.rejects(target.restore(exported), /빈 Moida에만/);
     assert.equal(await target.rows(), before);
@@ -1213,7 +1242,7 @@ describe('moida-admin restore (표준 입력의 zip)', () => {
     assert.equal(preview.status, 0, preview.stderr);
     assert.match(
       preview.stdout,
-      /들어올 내용: .*세션 7개 · 원문 3개 · 선 3개 · 앱 2개 · 앱 코드 2개 · 페이지 2개 · 사진 1개/,
+      /들어올 내용: .*세션 7개 · 원문 3개 · 선 3개 · 앱 2개 · 앱 코드 2개 · 페이지 2개 · 사진 1개 · 앱 데이터 표 1개 · 앱 데이터 줄 1개/,
     );
     assert.match(preview.stdout, /--apply/);
     assert.equal(await moida.rows(), 0);
@@ -1288,7 +1317,7 @@ describe('sync-github: 저장소에서 복원', () => {
     assert.equal(preview.ok, true, preview.message as string);
     assert.match(
       String(preview.message),
-      /세션 7개 · 원문 3개 · 선 3개 · 앱 2개 · 앱 코드 2개 · 페이지 2개 · 사진 1개/,
+      /세션 7개 · 원문 3개 · 선 3개 · 앱 2개 · 앱 코드 2개 · 페이지 2개 · 사진 1개 · 앱 데이터 표 1개 · 앱 데이터 줄 1개/,
     );
     assert.equal(await moida.rows(), 0);
 
