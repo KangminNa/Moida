@@ -4,6 +4,7 @@ import type {
 } from '../../../server/src/modules/community/account/account.view';
 import type {
   AppFeedView,
+  AppRowFoundView,
   AppRowsView,
   AppTablesView,
 } from '../../../server/src/modules/community/data/app-data.view';
@@ -79,6 +80,8 @@ export type AppTableLine = AppTableList['tables'][number];
 export type AppRowPage = ReturnType<AppRowsView['toJSON']>;
 /** GET /api/community/feed/:appId: 앱 표의 RSS 줄 (Moida 2 S5b, 웹의 /<앱>/rss.xml) */
 export type AppFeed = ReturnType<AppFeedView['toJSON']>;
+/** GET /api/community/admin/rows/:rowId: 공개하는 표의 줄 하나 (승인 화면, S5c) */
+export type AppRowFound = ReturnType<AppRowFoundView['toJSON']>;
 
 /** GET /api/community/admin/:appId/functions: 앱 함수 탭 (함수 · 계기 · 나갈 주소 · 비밀 이름과 값이 있는지 · 최근 호출, docs/앱함수.md) */
 export type AppFunctions = ReturnType<AppFunctionsView['toJSON']>;

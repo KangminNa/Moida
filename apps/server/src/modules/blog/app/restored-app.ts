@@ -59,23 +59,6 @@ export class RestoredApp extends BaseEntity {
     );
   }
 
-  /**
-   * 앱이 생기기 전의 백업(앱 파일 없이 공개 · 링크 공개 글이 있는 묶음)의 글을 넣을 기본 앱.
-   * 마이그레이션과 같은 블로그 · /blog · 공개이고, id는 공간 id다: vault의 복원도 같은 규칙으로 그래프 사본을 만든다
-   */
-  static former(spaceId: string): RestoredApp {
-    return new RestoredApp(
-      {
-        id: spaceId,
-        kind: 'blog',
-        name: '블로그',
-        slug: 'blog',
-        visibility: App.PUBLIC,
-      },
-      null,
-    );
-  }
-
   get slug(): string {
     return this.fields.slug;
   }

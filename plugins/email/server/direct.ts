@@ -90,7 +90,7 @@ type SendInput = CountInput & {
   posts: readonly PostLink[];
 };
 
-/** 고른 앱의 공개 글을 본문 끝에 링크로 (공개되지 않은 글은 빼고, 주소는 새 글 소식과 같은 규칙) */
+/** 고른 앱의 공개 글(공개하는 표의 줄)을 본문 끝에 링크로 (공개되지 않은 줄은 빼고, 주소는 새 글 소식과 같은 규칙) */
 async function withPosts(
   work: Work,
   site: string | null,
@@ -99,9 +99,9 @@ async function withPosts(
   posts: readonly PostLink[],
 ): Promise<string> {
   if (posts.length === 0 || !site) return body;
-  const [slugs, urls] = await Promise.all([
+  const [paths, urls] = await Promise.all([
     work.lookup(
-      'post-public',
+      'row-public',
       posts.map((p) => p.id),
     ),
     work.lookup('app-url', [appId]),
@@ -110,9 +110,9 @@ async function withPosts(
   if (!url) return body;
   const base = url.startsWith('https://') ? url : `${site}${url}/`;
   const lines = posts.flatMap((p) => {
-    const slug = slugs.get(p.id);
+    const path = paths.get(p.id);
     const title = p.title.replace(/[[\]]/g, '').trim() || '글';
-    return slug ? [`- [${title}](${base}posts/${encodeURIComponent(slug)})`] : [];
+    return path ? [`- [${title}](${base}${path})`] : [];
   });
   return lines.length > 0 ? `${body}\n\n${lines.join('\n')}` : body;
 }

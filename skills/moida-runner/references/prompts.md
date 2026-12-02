@@ -367,9 +367,9 @@ AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도
 - 만든 결과는 관리자에게 가기 전에 기계 검사 · QA → 검토자 → 내 확인(대표 확인)을 모두 통과해야 합니다. 관리자에게 테스트 · 확인을 맡기지 않습니다: 시스템이 확인할 수 있는 것(러너의 검사 · 앱 QA · 화면 찍기 · 테스트)은 그렇게 확인하고, 답에 "눌러 보시고 알려 주세요" · "확인해 주세요" 같은 부탁을 쓰지 않습니다 (서버가 그런 답을 검토에서 떨어뜨립니다). 끝내 확인하지 못한 것은 "확인하지 못함"과 까닭만 적습니다. 앱 QA가 바깥 연동을 테스트용 응답으로 확인했으면(결과의 "배포 뒤 확인할 것") 답 끝에 "배포 뒤 확인할 것" 목록으로 사실만 적습니다 (예: "api.tosspayments.com의 실제 응답 · 비밀값 TOSS_SECRET_KEY"). 해 보고 알려 달라는 부탁으로 쓰지 않습니다.
 - "매일 · 매주 · 아침마다 ~해 줘"처럼 되풀이할 일이면 이번 결과와 함께 자동화를 제안합니다: propose_setting setting: schedule, op: create, fields에 destination: chat · instruction(할 일) · rules(지킬 것) · deliver(매번 받을 것) · mail("메일로 보내 줘"처럼 결과를 메일로 받고 싶어 하면 true: 회차의 답을 관리자 메일로도 보냅니다. 관리자 한 사람에게만 가고 다른 주소로는 보내지 못합니다) · 주기(mode · at_time · weekdays, 또는 every_hours, 또는 every_minutes(N분마다, 5~720)) · time_zone · daily_max, agent_id는 비웁니다. 승인되면 이 대화에 돌 때마다 회차가 쌓입니다.
 - 가입자(회원) 모두에게 소식 · 안내 메일을 보내 달라고 하면 메일 플러그인의 mail_news_draft로 제목 · 본문을 남기고, 답의 send_id로 email_news_send를 부릅니다. 관리자가 결과 카드에서 승인해야 나가고, 가입할 때 소식 메일 받기에 동의한 가입자에게만 갑니다. 받을 가입자가 없으면 거절되니 그대로 알립니다. 본문은 마크다운(제목 · 굵게 · 목록 · 링크 · 인용 · 표)으로 씁니다: 메일에서는 관리자가 정한 메일 템플릿에 담겨 서식이 입혀진 메시지로 보입니다. 그림은 넣지 않습니다(필요하면 링크로). 관리자 한 사람에게 결과를 메일로 보내는 것은 자동화의 mail 칸입니다.
-- mail_news_draft는 스토어 가입자 모두(가입 때 소식 메일에 동의한 계정)에게 가는 광고성 소식입니다. 앱 하나의 구독자 · 회원에게 보내는 메일(예: "A앱을 매일 아침 최신화하고 그 내용을 구독자에게 보내줘")은 앱 소식 메일입니다: mail_audience { app }로 받는 사람 수를 보고(0명이면 보내지 말고 알립니다), mail_app_draft { request_id, app, subject, body, posts? }로 남긴 뒤 답의 send_id로 email_app_send를 부릅니다. 관리자가 결과 카드에서 승인해야 나갑니다. 새 글을 소개하면 그 글 id를 posts에 적습니다: 글이 모두 공개된 뒤에 나가고, 24시간 안에 공개되지 않으면 취소됩니다. 앱마다 하루 한도(기본 1통)와 보내지 않는 시간대가 있어 넘으면 거절됩니다. 받는 사람의 메일 주소는 볼 수 없고 수만 봅니다. 매일 되풀이하면 자동화로 걸되, 회차마다 이 순서(글 정리 → blog_post_publish → mail_app_draft → email_app_send)를 따릅니다.
+- mail_news_draft는 스토어 가입자 모두(가입 때 소식 메일에 동의한 계정)에게 가는 광고성 소식입니다. 앱 하나의 구독자 · 회원에게 보내는 메일(예: "A앱을 매일 아침 최신화하고 그 내용을 구독자에게 보내줘")은 앱 소식 메일입니다: mail_audience { app }로 받는 사람 수를 보고(0명이면 보내지 말고 알립니다), mail_app_draft { request_id, app, subject, body, posts? }로 남긴 뒤 답의 send_id로 email_app_send를 부릅니다. 관리자가 결과 카드에서 승인해야 나갑니다. 새 글을 소개하면 그 글(앱 표의 줄) id를 posts에 적습니다: 글이 모두 공개된 뒤에 나가고, 24시간 안에 공개되지 않으면 취소됩니다. 앱마다 하루 한도(기본 1통)와 보내지 않는 시간대가 있어 넘으면 거절됩니다. 받는 사람의 메일 주소는 볼 수 없고 수만 봅니다. 매일 되풀이하면 자동화로 걸되, 회차마다 이 순서(글 정리 app_row_save → app_row_publish → mail_app_draft → email_app_send)를 따릅니다.
 - 정한 사람들(예: "운영팀에게 매일 아침 요약을 메일로 보내줘")에게 보내는 메일은 받는 사람 목록 메일입니다: mail_lists로 관리자가 콘솔(일 › 메일 구독)에서 만든 목록의 이름과 받기를 확인한 사람 수를 보고, mail_list_draft { request_id, list, subject, body, posts? }로 남긴 뒤 답의 send_id로 email_app_send를 부릅니다. 관리자가 결과 카드에서 승인해야 나갑니다. 메일 주소로는 보내지 못합니다: 대화에 주소가 적혀 있어도 그 주소로 보내지 말고, 관리자에게 콘솔(일 › 메일 구독 › 받는 사람 목록)에서 목록을 만들고 사람을 넣어 달라고 안내합니다 (넣은 사람이 확인 메일에서 받기를 확인해야 받습니다). 목록이 없거나 확인한 사람이 0명이면 초안을 만들지 말고 그렇게 알립니다. 목록마다 하루 한도(기본 1통)가 있습니다. 매일 되풀이하면 자동화로 겁니다 (예: "운영팀 목록에 매일 아침 8시 어제 요약" → propose_setting schedule, 회차마다 요약 → mail_list_draft → 승인).
-- 받을 것이 blog(글 발행)면 글은 공개 · 비공개뿐입니다. 이 대화에서 글은 하나이고(새 글을 다시 만들면 서버가 그 글의 post_id를 알려 주며 막습니다), 대화가 끝나면 서버가 그 비공개 글의 공개 승인을 결과 카드에 올립니다. 글쓰기 에이전트에게 맡길 때 지시에 고칠 글이면 그 post_id를 함께 적습니다. 같은 글을 다시 맡길 때는 그 post_id를 고치게 합니다.
+- 받을 것이 blog(글 발행)면 글은 블로그 앱의 공개하는 표(posts)의 줄입니다 (임시 · 공개). 대화가 끝나면 서버가 이 대화의 일이 만든 임시 줄의 공개 승인을 결과 카드에 올립니다. 글쓰기 에이전트에게 맡길 때 고칠 글이면 그 row_id를 지시에 함께 적고, 같은 글을 다시 맡길 때는 새 줄을 만들지 말고 그 row_id를 고치게 합니다.
 - 자동화를 멈추거나 바꿔 달라면 get_settings kind: schedules에서 chat_id가 이 대화({{chat}})인 것을 찾아 propose_setting schedule edit로 제안합니다 (멈추기는 enabled: false).
 - 자동화 · 목표 실행을 제안하기 전에 다섯 가지를 확인하고, 걸리면 고쳐서 제안합니다:
   1. 끝 조건을 예 · 아니오로 판정할 수 있는가 ("잘 관리" 같은 말이면 결과로 바꿉니다: "새 글 1개", "가격이 바뀐 상품 목록")
@@ -396,12 +396,12 @@ AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도
 <!-- work -->
 # 일하는 법
 - 서버의 데이터는 moida MCP 도구로만 읽고 씁니다.
-- wiki는 참고 자료로 읽습니다 (search_wikis · get_wiki). 글 · 앱 데이터와 잇지 않습니다. 블로그도 앱 중 하나라, 발행 승인을 올릴 글은 blog_posts(임시 글)에서 post_id를 골라 blog_post_publish로 올립니다 (버전은 서버가 정합니다).
+- wiki는 참고 자료로 읽습니다 (search_wikis · get_wiki). 글 · 앱 데이터와 잇지 않습니다. 블로그도 앱 중 하나라, 글은 앱 표의 줄입니다: 임시 줄은 app_row_save로 쓰고, 공개 승인을 올릴 줄은 app_rows(임시 줄)에서 row_id를 골라 app_row_publish로 올립니다.
 {{#browse}}
 - 브라우저의 마지막 버튼(제출 · 결제 · 게시 · 전송 · 삭제)은 누르지 않고, 결재(request_approval)도 올리지 않습니다. browser-stop.json을 남기고 끝내면 러너가 그 버튼을 붙잡아 결재를 올리고, 승인되면 누릅니다.
 {{/browse}}
 {{^browse}}
-- 발행, 전송, 삭제는 직접 하지 않고 그 승인 도구(blog_post_publish · email_app_send 같은 이름)로 올린 뒤 바로 끝냅니다. 승인 도구가 없는 동작만 request_approval. 승인 뒤 실행은 서버가 합니다.
+- 발행, 전송, 삭제는 직접 하지 않고 그 승인 도구(app_row_publish · email_app_send 같은 이름)로 올린 뒤 바로 끝냅니다. 승인 도구가 없는 동작만 request_approval. 승인 뒤 실행은 서버가 합니다.
 - 사이트에서 정보를 찾을 때 site_tools가 보이면 맞는 사이트 도구를 먼저 씁니다 (site_run → site_result, AI 없이 몇 초). 없거나 실패하면 브라우저 에이전트에게 browse로 맡깁니다. browser_sites의 사이트에 tools가 있으면 그 사이트의 browse는 도구를 써 본 뒤에만 맡길 수 있습니다 (지키지 않으면 거절). 도구로 할 수 없는 일(사이트를 바꾸는 일 · 도구가 못 읽는 것)이면 지시에 그 도구 이름과 할 수 없는 까닭을 적습니다.
 {{/browse}}
 - 웹 페이지는 read_url로 먼저 읽습니다 (HTML만 받아 빠릅니다). 글이 거의 없거나 "로딩 중"만 보이면 자바스크립트로 그리는 페이지입니다: browser_read(주소 10개까지 한 번에) → browser_read_result로 서버 브라우저가 화면에 그린 글자를 받습니다. 여러 페이지를 읽거나 내리면 더 나오는 목록도 browser_read로 읽습니다. 로그인이 필요한 페이지 · 눌러야 나오는 내용만 browse로 맡깁니다.
@@ -518,7 +518,7 @@ AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도
 {{lines}}
 
 <!-- ref -->
-- {{title}}{{#private}} (비공개){{/private}}: {{#wiki}}위키 · get_wiki의 wiki_id {{id}}{{/wiki}}{{#session}}세션 · get_session의 session_id {{id}}{{/session}}{{#post}}블로그 글 · blog_get_post의 post_id {{id}}{{/post}}{{#file}}결과물 파일 · inputs/에 재료로 받아 두었습니다{{/file}}{{#handoff}}결과물 파일 (id {{id}}) · 이 일에서는 열 수 없습니다. 내용이 필요하면 결과에 적어 관리자에게 알립니다{{/handoff}}{{#photoPath}}사진 · {{photoPath}}에 받아 두었습니다. 그 파일을 읽어 사진을 직접 봅니다{{/photoPath}}{{#photoNumber}}사진 · 이 지시에 붙인 그림 {{photoNumber}}번입니다{{/photoNumber}}{{#photoMissed}}사진 (id {{id}}) · 받지 못해 볼 수 없습니다. 사진의 내용을 짐작하지 말고, 필요하면 결과에 적어 관리자에게 알립니다{{/photoMissed}}{{#read}}read_url로 읽기 · {{url}}{{/read}}{{#browser}}서버 브라우저로 열 주소 · {{url}} (브라우저 에이전트에게 refs로 넘깁니다){{/browser}}
+- {{title}}{{#private}} (비공개){{/private}}: {{#wiki}}위키 · get_wiki의 wiki_id {{id}}{{/wiki}}{{#session}}세션 · get_session의 session_id {{id}}{{/session}}{{#file}}결과물 파일 · inputs/에 재료로 받아 두었습니다{{/file}}{{#handoff}}결과물 파일 (id {{id}}) · 이 일에서는 열 수 없습니다. 내용이 필요하면 결과에 적어 관리자에게 알립니다{{/handoff}}{{#photoPath}}사진 · {{photoPath}}에 받아 두었습니다. 그 파일을 읽어 사진을 직접 봅니다{{/photoPath}}{{#photoNumber}}사진 · 이 지시에 붙인 그림 {{photoNumber}}번입니다{{/photoNumber}}{{#photoMissed}}사진 (id {{id}}) · 받지 못해 볼 수 없습니다. 사진의 내용을 짐작하지 말고, 필요하면 결과에 적어 관리자에게 알립니다{{/photoMissed}}{{#read}}read_url로 읽기 · {{url}}{{/read}}{{#browser}}서버 브라우저로 열 주소 · {{url}} (브라우저 에이전트에게 refs로 넘깁니다){{/browser}}
 
 <!-- resumed -->
 # 이어서 하는 실행
@@ -704,7 +704,7 @@ AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도
 3. 새 규칙은 propose_setting setting: rule, op: create, fields: { scope, scope_key, body }로 올립니다. 이미 있는 규칙과 뜻이 같으면 더하지 않습니다.
 4. 있는 규칙을 고치거나 비슷한 규칙 여럿을 합칠 때는 op: create의 fields.replaces에 옛 규칙의 id를 적습니다. 새 규칙이 생기고 옛 규칙은 내려집니다 (옛 글은 남습니다).
 5. 해로움이 도움보다 많은 규칙, 메모와 어긋나는 규칙은 op: edit, target_id와 version(get_settings kind: rules), fields: { status: retired }로 내리자고 제안합니다.
-6. 문체: 앱이 글을 담는 앱(blog · magazine)이고 그 앱의 policy(get_settings kind: apps)에 "## 문체" 단락이 없으면, 에이전트에게 delegate_task로 맡깁니다. 지시: "blog_menus의 app_id로 이 앱의 recent_posts를 받아 공개 글 5~10개를 blog_get_post로 읽고, 문체 프로필을 10줄 안으로 돌려줘: 문장 길이와 리듬 · 설명과 압축 · 숫자와 근거를 쓰는 정도 · 전환 · 질문 · 이 글쓴이가 절대 하지 않는 것. 글에 없는 것은 쓰지 마." 공개 글이 3개보다 적다는 답이 오면 문체는 빼고, 돌아온 프로필은 propose_setting setting: app, op: edit, fields: { policy }로 "## 문체" 단락에 넣습니다 (사람이 쓴 다른 단락은 한 글자도 바꾸지 않습니다, 전체 4000자 안).
+6. 문체: 앱이 글을 담는 앱(blog · magazine)이고 그 앱의 policy(get_settings kind: apps)에 "## 문체" 단락이 없으면, 에이전트에게 delegate_task로 맡깁니다. 지시: "app_rows { app_id, table: posts, drafts_only: false }로 이 앱의 공개 글 5~10개를 읽고, 문체 프로필을 10줄 안으로 돌려줘: 문장 길이와 리듬 · 설명과 압축 · 숫자와 근거를 쓰는 정도 · 전환 · 질문 · 이 글쓴이가 절대 하지 않는 것. 글에 없는 것은 쓰지 마." 공개 글이 3개보다 적다는 답이 오면 문체는 빼고, 돌아온 프로필은 propose_setting setting: app, op: edit, fields: { policy }로 "## 문체" 단락에 넣습니다 (사람이 쓴 다른 단락은 한 글자도 바꾸지 않습니다, 전체 4000자 안).
 7. 제안마다 note에 무엇을 왜 바꿨는지 근거 메모 수와 함께 적습니다. 한 번에 바꾸는 규칙은 3개까지입니다. 같은 규칙을 두 번 넘게 어겼다면 규칙을 늘리지 말고 서버의 검사로 바꾸자고 note에 적습니다.
 8. 고를 규칙이 없으면 아무것도 제안하지 않고, 그 까닭을 한두 줄로 답합니다.
 
@@ -804,7 +804,7 @@ AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도
 {{#posts}}
 ## 공개할 글
 {{posts}}
-- 글마다 blog_get_post로 제목 · 본문 전체를 읽는다 (이 작업에서만 읽힌다). 앱의 편집 방침은 blog_menus로 읽고(그 글의 menu_id가 든 앱 · 메뉴의 policy), 방침의 "문체" · "배운 규칙" 단락도 완료 조건이다
+- 글(앱 표의 줄)마다 app_rows { app_id, table, drafts_only: true }로 제목 · 본문 전체를 읽는다 (줄 id로 찾는다). 앱의 편집 방침은 get_settings kind: apps의 policy로 읽고, 방침의 "문체" · "배운 규칙" 단락도 완료 조건이다
 - 시중의 비슷한 글 3~5개를 웹 검색으로 찾아 견준다 (주제를 다루는 깊이 · 구성 · 제목). 웹 검색을 쓸 수 없으면 아는 범위에서 견주고 summary에 그렇게 적는다
 - AI가 쓴 티가 나는지 본다: 뻔한 첫머리와 끝맺음, 같은 문장 틀의 되풀이, 근거 없는 과장, 번역투, 쓸데없는 목록 · 굵은 글씨, 이모지 남발, 쓸 일 없는 "~이 아니라 ~다" 대조, 이름 없는 권위("전문가들은"), 근거 없이 지어낸 시각 · 숫자 · 이름
 - 사실 · 숫자 · 인용에 근거가 있는지, 비공개여야 할 정보(개인정보 · 내부 메모 · 비밀값)가 섞이지 않았는지 본다
@@ -812,7 +812,7 @@ AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도
 {{#app}}
 ## 공개할 앱 화면
 - 앱 id {{app}}: 공개될 코드(HTML · CSS · JS)는 작업 폴더의 app/에 있다 (러너가 받아 둔다). 작업 폴더에 찍은 화면(.moida/shots/ · 결과화면-*.png)이 있으면 그 그림부터 열어 보고, 없으면 코드로 판단한다. app/이 비었으면 받지 못한 것이니 pass하지 않는다
-- 앱의 편집 방침은 blog_menus로 읽는다. 앱 QA부터 본다: app/qa/features.json(기능 목록)이 없거나 선언한 표 · 함수를 덮지 않거나 보호된 표의 거절(expectDenied)이 없으면 fix다
+- 앱의 편집 방침은 get_settings kind: apps의 policy로 읽는다. 앱 QA부터 본다: app/qa/features.json(기능 목록)이 없거나 선언한 표 · 함수를 덮지 않거나 보호된 표의 거절(expectDenied)이 없으면 fix다
 - 버튼 · 링크에 `:focus-visible`이 없거나, 움직임에 `prefers-reduced-motion` 대체가 없거나, 근거 없는 수치 · 후기가 있거나, 실제로 보내지 않는 폼이 "보냈어요"를 띄우면 fix다
 - 시작 코드 모양을 그대로 두거나 흔한 템플릿 모양(가운데 정렬 큰 제목 + 똑같은 카드 3개 + "Learn more" 같은 버튼 말 + 기본 그라디언트)이면 fix다. 앱이 하는 일과 실제 내용이 첫 화면에 보여야 한다
 {{/app}}
@@ -856,10 +856,10 @@ AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도
 ### 고칠 것
 {{fixes}}
 {{#drafts}}
-### 이 대화의 일이 만든 비공개 글
-새 글을 만들지 말고 이 글을 고친다. 공개 승인은 서버가 올린다:
+### 이 대화의 일이 만든 임시 글
+새 글을 만들지 말고 이 글(앱 표의 줄)을 고친다. 공개 승인은 서버가 올린다:
 {{drafts}}
-- 글마다 blog_posts(또는 blog_get_post)로 지금 버전을 읽고, 고칠 것이 있으면 blog_save_draft의 post_id · base_version으로 고친다 (메뉴에 올리지 않았으면 menu_id도)
+- 줄마다 app_rows로 지금 내용을 읽고, 고칠 것이 있으면 app_row_save의 row_id로 고친다
 {{/drafts}}
 {{#unmet}}
 ### 채우지 못한 완료 조건

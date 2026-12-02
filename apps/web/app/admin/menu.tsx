@@ -86,7 +86,6 @@ export const DOCK = [
       { href: `${LIBRARY_HREF}/basket`, name: '스크랩' },
       { href: '/admin/wiki', name: '위키' },
       { href: '/admin/sessions', name: '세션' },
-      { href: '/admin/posts', name: '글' },
     ],
   },
 ];

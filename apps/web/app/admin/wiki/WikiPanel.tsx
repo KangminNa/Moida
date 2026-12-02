@@ -26,7 +26,7 @@ import type {
 
 const WIKI_TOPICS = ['vault.wiki.saved', 'vault.change.*', 'vault.category.changed'];
 /** 점수는 세션 · 글의 쓰임으로도 바뀐다 */
-const SCORE_TOPICS = [...WIKI_TOPICS, 'vault.session.*', 'blog.post.*'];
+const SCORE_TOPICS = [...WIKI_TOPICS, 'vault.session.*'];
 const SCORE_VIEW = 'score';
 const STALE_VIEW = 'stale';
 const TRASH_VIEW = 'trash';

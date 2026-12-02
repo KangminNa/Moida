@@ -76,7 +76,6 @@ class JobRef {
       url: this.url ?? '',
       wiki: kind === 'wiki',
       session: kind === 'session',
-      post: kind === 'post',
       file: kind === 'output' && filesHere,
       handoff: kind === 'output' && !filesHere && photo === null,
       read: this.url !== null && !this.browser,
@@ -86,8 +85,8 @@ class JobRef {
   }
 }
 
-// 관리자가 대화에 넣은 참조 (2026-11-15 B, payload.refs): 위키 · 세션 · 글 · 결과물 · 스크랩 · 페이지 · 주소.
-// 서버가 이 일의 작업 토큰에 읽기 허락으로 봉인했으니 AI는 도구(get_wiki · get_session · blog_get_post · read_url)로 읽는다.
+// 관리자가 대화에 넣은 참조 (2026-11-15 B, payload.refs): 위키 · 세션 · 결과물 · 스크랩 · 페이지 · 주소 (글은 2026-12-02부터 앱 표의 줄이라 참조가 아니다).
+// 서버가 이 일의 작업 토큰에 읽기 허락으로 봉인했으니 AI는 도구(get_wiki · get_session · read_url)로 읽는다.
 // 결과물 파일은 칸의 만들기 일에서만 inputs/로 받아 둔다 (MakeStage). 그 밖의 일에서는 이름만 보인다
 // (비공개 참조는 위임으로 셸 있는 담당에게 넘기지 못한다: 서버의 TaskRefs.handOn).
 // 사진(image)은 칸 밖의 일이 work/photos/에 받아 AI CLI가 직접 본다 (JobPhotos, 대화에 사진 넣기 ②-b).

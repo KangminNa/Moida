@@ -100,9 +100,9 @@ describe('PromptTemplates', () => {
         max: '3',
         fixes: '- 글이 없음',
         replan: 'true',
-        drafts: '- post_id p1: 초안',
+        drafts: '- row_id p1: 초안',
       }),
-      /### 방법을 바꿔요[\s\S]*### 이 대화의 일이 만든 비공개 글[\s\S]*- post_id p1: 초안/,
+      /### 방법을 바꿔요[\s\S]*### 이 대화의 일이 만든 임시 글[\s\S]*- row_id p1: 초안/,
     );
     assert.match(t.fill('result-fix', { fixes: '- 고칠 것' }), /^## 검토에서 고칠 것이 나왔어요/);
     assert.match(
@@ -124,12 +124,12 @@ describe('PromptTemplates', () => {
     const look = t.fill('result-review', {
       message: '-',
       answer: '-',
-      posts: '- 글 id p1',
+      posts: '- 줄 id p1',
       app: 'a1',
       approves: 'true',
     });
     assert.match(look, /바로 공개된다 \(검수 승인\)/);
-    assert.match(look, /## 공개할 글\n- 글 id p1\n- 글마다 blog_get_post/);
+    assert.match(look, /## 공개할 글\n- 줄 id p1\n- 글\(앱 표의 줄\)마다 app_rows/);
     assert.match(look, /## 공개할 앱 화면\n- 앱 id a1/);
     assert.doesNotMatch(
       t.fill('result-review', { message: '-', answer: '-' }),

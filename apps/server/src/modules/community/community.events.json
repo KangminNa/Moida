@@ -26,6 +26,9 @@
     },
     "community.app_data.changed": {
       "fields": ["appId", "table", "op", "rowId"]
+    },
+    "community.app_row.published": {
+      "fields": ["appId", "table", "rowId", "title", "summary", "path"]
     }
   }
 }

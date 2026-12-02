@@ -6,7 +6,6 @@ import {
   Leases,
   LibraryQuery,
   LibraryTrashService,
-  Lookups,
   PluginApprovals,
   PluginChats,
   SecretRotation,
@@ -36,7 +35,6 @@ import { ChatPublishService } from './chat/chat-publish.service';
 import { ChatResultHandler } from './chat/chat-result.handler';
 import { ChatResultService } from './chat/chat-result.service';
 import { ChatTalk } from './chat/chat-talk';
-import { ChatTasksQuery } from './chat/chat-tasks.query';
 import { ChatUpdateHandler } from './chat/chat-update.handler';
 import { ChatUpdateQuery } from './chat/chat-update.query';
 import { ChatUpdateService } from './chat/chat-update.service';
@@ -159,7 +157,6 @@ import { LinkPreviewController } from './web/link-preview.api';
     OutputShareQuery,
     OutputShareService,
     ChatQuery,
-    ChatTasksQuery,
     ChatService,
     // 대화의 소식 (2차 1-1): 끝난 작업 → 소식(ChatUpdateHandler), agent_updates · post_update
     ChatUpdateService,
@@ -249,8 +246,6 @@ export class TaskModule implements OnModuleInit {
     private readonly blobs: BlobStore,
     private readonly outputs: OutputQuery,
     private readonly leaseChecks: Leases,
-    private readonly lookups: Lookups,
-    private readonly chatTasks: ChatTasksQuery,
     private readonly pluginChats: PluginChats,
     private readonly pluginApprovals: PluginApprovals,
     private readonly tasks: TaskQuery,
@@ -305,8 +300,6 @@ export class TaskModule implements OnModuleInit {
     this.workers.due(this.outputPurge);
     // 기능 패키지의 도구(code-github의 code_credential 등)가 묻는 임대 확인
     this.leaseChecks.register((actor, id) => this.tasks.leasedWork(actor, id));
-    // 같은 대화의 일 (2026-12-01): blog가 대화마다 글 하나를 지킨다
-    this.lookups.provide('chat-tasks', (a, ids) => this.chatTasks.sameChat(a, ids));
     this.leaseChecks.registerRecord((actor, id) => this.tasks.recordTarget(actor, id));
     // S2: 작업 세션의 요청이 끝났는지 (vault가 끝난 요청만 wiki로 정리한다)
     this.leaseChecks.registerSettled((actor, spaceId, id, card) =>

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { Database, DomainEvent, Outbox, OutboxWorker } from '../../platform';
+import { Database } from '../../platform';
 
 // 그래프. 보이는 범위는 서버가 거른다: 방문자에게 비공개 wiki·세션의 이름·id·날짜가 닿지 않는다 (기획서 9장, 원칙 4·5).
 // 블로그 글은 그래프에 없다 (2026-12-01, 원칙 4: wiki는 참고 자료일 뿐 글과 잇지 않는다).
@@ -13,15 +13,12 @@ type Graph = { nodes: Json[]; edges: Json[] };
 let api: ApiClient;
 let owner: TestUser;
 let db: Database;
-let worker: OutboxWorker;
 let spaceId: string;
 /** 기본 권한 (upload · read_public) */
 let laptop: string;
 /** read_all · tidy */
 let tidier: string;
 
-/** 글을 넣는 공개 앱 (스토어 1-2: 방문자 그래프는 앱도 공개인 글만, blog.app.changed로 사본을 둔다) */
-const APP = randomUUID();
 /** 앞 테스트의 것과 섞이지 않는 이름 */
 const named = (label: string) => `${label} ${randomUUID().slice(0, 8)}`;
 
@@ -106,13 +103,6 @@ async function addEdge(src: unknown, dst: unknown, kind: string): Promise<void> 
   assert.equal((set.body.ops as Json[])[0]?.status, 'applied', set.text);
 }
 
-/** blog가 보낸 것처럼 글 이벤트를 outbox와 에이전트로 흘린다 */
-async function postEvent(topic: string, data: Json): Promise<void> {
-  const event = new DomainEvent(topic, 1, spaceId, data);
-  await db.transaction((tx) => new Outbox(tx).publish([event]));
-  for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
-}
-
 const nodeOf = (graph: Graph, id: unknown) => graph.nodes.find((n) => n.id === id);
 
 const hasEdge = (graph: Graph, src: unknown, dst: unknown, kind: string) =>
@@ -122,7 +112,6 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   db = api.service(Database);
-  worker = api.service(OutboxWorker);
   const { version } = (await api.get('/api/space')).json() as { version: number };
   await api.request('PUT', '/api/space', owner, {
     name: '돌무더기',
@@ -203,25 +192,6 @@ describe('주인의 그래프', () => {
     const graph = await ownerGraph();
     assert.equal(nodeOf(graph, wiki.id), undefined);
     assert.equal(nodeOf(graph, session.id)?.parent, null);
-  });
-
-  test('글이 공개돼도 그래프에는 글 점이 없다 (2026-12-01)', async () => {
-    const postId = randomUUID();
-    await postEvent('blog.post.published', {
-      postId,
-      slug: named('글').replace(' ', '-'),
-      title: named('글'),
-      status: 'published',
-      appId: APP,
-      postVersion: 1,
-      excerpt: '앞부분',
-    });
-    assert.equal(await api.unprocessed('blog.post.published'), 0);
-    for (const graph of [await ownerGraph(), await publicGraph()]) {
-      assert.equal(nodeOf(graph, postId), undefined);
-      assert.equal(graph.nodes.filter((n) => n.kind === 'post').length, 0);
-      assert.equal(graph.edges.filter((e) => e.kind === 'ref').length, 0);
-    }
   });
 });
 

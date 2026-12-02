@@ -37,20 +37,6 @@ async function setVisibility(app: Json, visibility: string): Promise<Json> {
   );
 }
 
-/** 앱에 든 공개 글 하나 */
-async function publicPost(appId: unknown, title: string): Promise<Json> {
-  const post = ok(
-    await api.request('POST', '/api/posts', owner, { requestId: randomUUID(), title, appId }),
-    201,
-  );
-  return ok(
-    await api.request('POST', `/api/posts/${post.id}/status`, owner, {
-      version: post.version,
-      status: 'published',
-    }),
-  );
-}
-
 /** 아이콘 올리기: 본문이 그림 파일 그대로라 fetch로 직접 보낸다 */
 async function putIcon(app: Json, body: Buffer | string, type: string, as = owner) {
   const res = await fetch(`${api.baseUrl}/api/apps/${app.id}/icon?version=${app.version}`, {
@@ -69,7 +55,7 @@ before(async () => {
 after(() => api.close());
 
 describe('앱 (/api/apps)', () => {
-  test('관리자가 만들면 비공개로 시작하고 종류의 시작 메뉴가 생긴다. 같은 requestId는 한 번', async () => {
+  test('관리자가 만들면 비공개로 시작한다 (시작 메뉴는 없다, 2026-12-02). 같은 requestId는 한 번', async () => {
     const requestId = randomUUID();
     const body = { requestId, kind: 'blog', name: '개발 블로그', slug: `dev-${mark}` };
     const made = ok(await api.request('POST', '/api/apps', owner, body), 201);
@@ -79,25 +65,10 @@ describe('앱 (/api/apps)', () => {
       [made.kind, made.visibility, made.iconUrl, made.counts],
       ['blog', 'private', null, null],
     );
-    const menus = async (q: string) =>
-      (ok(await api.get(`/api/menus?app=${q}`, owner)).menus as Json[]).map((m) => [
-        m.name,
-        m.kind,
-      ]);
-    assert.deepEqual(await menus(`dev-${mark}`), [['글', 'posts']]);
-
-    await newApp(`mag-${mark}`, { kind: 'magazine' });
-    assert.deepEqual(await menus(`mag-${mark}`), [['호', 'issues']]);
-    await newApp(`food-${mark}`, { menus: ['레시피', '맛집'] });
-    assert.deepEqual(await menus(`food-${mark}`), [
-      ['레시피', 'posts'],
-      ['맛집', 'posts'],
-    ]);
-
     const listed = (ok(await api.get('/api/apps', owner)).apps as Json[]).find(
       (a) => a.id === made.id,
     );
-    assert.deepEqual(listed?.counts, { published: 0, drafts: 0, menus: 1, pages: 0 });
+    assert.deepEqual(listed?.counts, { pages: 0 });
   });
 
   test('비공개 앱은 방문자 · write 기기에게 목록 · 머리 · 아이콘 어디에도 없다 (404)', async () => {
@@ -117,11 +88,12 @@ describe('앱 (/api/apps)', () => {
     assert.equal((await api.get(`/api/apps/by-slug/${app.slug}`, owner)).status, 200);
   });
 
-  test('공개로 바꾸면 방문자도 본다 (id · 공개 여부는 싣지 않는다). 낡은 version은 409', async () => {
+  test('공개로 바꾸면 방문자도 본다 (공개 여부는 싣지 않고 id는 싣는다: S5b). 낡은 version은 409', async () => {
     const app = await newApp(`open-${mark}`, { description: '공개할 앱' });
     const opened = await setVisibility(app, 'public');
     const seen = ok(await api.get(`/api/apps/by-slug/${app.slug}`));
     assert.deepEqual(seen, {
+      id: app.id,
       kind: 'blog',
       name: app.name,
       slug: app.slug,
@@ -166,7 +138,7 @@ describe('앱 (/api/apps)', () => {
     }
   });
 
-  test('주소: 형식 · 못 쓰는 이름은 422, 겹치면 409. 종류가 틀리면 422, 종류 없이도 · 페이지 앱도 메뉴와 함께 만든다', async () => {
+  test('주소: 형식 · 못 쓰는 이름은 422, 겹치면 409. 종류가 틀리면 422, 종류 없이도 만든다', async () => {
     for (const slug of ['A', 'x', 'has space', '한글', '-dash', 'admin', 'posts', 'api'])
       assert.equal((await createApp({ kind: 'blog', name: '틀림', slug })).status, 422, slug);
     await newApp(`taken-${mark}`);
@@ -178,68 +150,9 @@ describe('앱 (/api/apps)', () => {
     assert.equal((await createApp({ kind: 'shop', name: '종류', slug: `k-${mark}` })).status, 422);
     const page = ok(await createApp({ kind: 'page', name: '지도', slug: `map-${mark}` }), 201);
     assert.equal(page.kind, 'page');
-    assert.deepEqual(ok(await api.get(`/api/menus?app=${page.slug}`, owner)).menus, []);
-    // 앱 종류로 기능을 나누지 않는다 (2026-11-28): 페이지 앱도 메뉴를 둔다
-    const menus = ok(
-      await createApp({ kind: 'page', name: '메뉴', slug: `pm-${mark}`, menus: ['글'] }),
-      201,
-    );
-    assert.equal(
-      (ok(await api.get(`/api/menus?app=${menus.slug}`, owner)).menus as Json[]).length,
-      1,
-    );
-    // 종류를 보내지 않으면 기본값 칸에 시작 메뉴 없이 (메뉴는 이름을 줄 때만)
+    // 종류를 보내지 않으면 기본값 칸
     const plain = ok(await createApp({ name: '그냥 앱', slug: `plain-${mark}` }), 201);
     assert.equal(plain.kind, 'blog');
-    assert.deepEqual(ok(await api.get(`/api/menus?app=${plain.slug}`, owner)).menus, []);
-  });
-
-  test('비공개 앱의 글 · 메뉴 · 호는 방문자에게 없는 것과 같다. 공개로 바꾸면 보인다', async () => {
-    const app = await newApp(`travel-${mark}`, { menus: ['일기'] });
-    const post = await publicPost(app.id, `여행 글 ${mark}`);
-    const visible = async () => ({
-      list: (ok(await api.get(`/api/posts?app=${app.slug}`)).posts as Json[]).length,
-      all: (ok(await api.get('/api/posts')).posts as Json[]).some((p) => p.slug === post.slug),
-      page: (await api.get(`/api/posts/by-slug/${encodeURIComponent(String(post.slug))}`)).status,
-      menus: (ok(await api.get(`/api/menus?app=${app.slug}`)).menus as Json[]).length,
-    });
-    assert.deepEqual(await visible(), { list: 0, all: false, page: 404, menus: 0 });
-    await setVisibility(app, 'public');
-    assert.deepEqual(await visible(), { list: 1, all: true, page: 200, menus: 1 });
-    const shown = ok(await api.get(`/api/posts/by-slug/${encodeURIComponent(String(post.slug))}`));
-    assert.deepEqual(shown.app, { slug: app.slug, name: app.name });
-  });
-
-  test('글을 다른 앱으로: 메뉴를 주면 그 메뉴의 앱, 앱만 주면 메뉴에서 빠진다. 앱 없는 글은 공개 422', async () => {
-    const [a, b] = [await newApp(`a-${mark}`), await newApp(`b-${mark}`)];
-    const [menuB] = ok(await api.get(`/api/menus?app=${b.slug}`, owner)).menus as Json[];
-    const loose = ok(
-      await api.request('POST', '/api/posts', owner, { requestId: randomUUID(), title: '앱 밖' }),
-      201,
-    );
-    assert.equal(loose.appId, null);
-    const refused = await api.request('POST', `/api/posts/${loose.id}/status`, owner, {
-      version: loose.version,
-      status: 'published',
-    });
-    assert.equal(refused.status, 422);
-    assert.match(refused.text, /앱에 넣은 뒤 공개해요/);
-
-    const inA = ok(
-      await api.request('POST', `/api/posts/${loose.id}/menu`, owner, {
-        version: loose.version,
-        menuId: null,
-        appId: a.id,
-      }),
-    );
-    assert.deepEqual([inA.appId, inA.menuId], [a.id, null]);
-    const inB = ok(
-      await api.request('POST', `/api/posts/${loose.id}/menu`, owner, {
-        version: inA.version,
-        menuId: menuB?.id,
-      }),
-    );
-    assert.deepEqual([inB.appId, inB.menuId], [b.id, menuB?.id], '메뉴를 주면 그 메뉴의 앱');
   });
 
   test('아이콘: 관리자만 그림만 올린다. 공개 앱이면 누구나 보고, 지우면 404', async () => {
@@ -262,41 +175,12 @@ describe('앱 (/api/apps)', () => {
     assert.equal((await api.get(`/api/apps/by-slug/${app.slug}/icon`)).status, 404);
   });
 
-  test('지우기: 글이 남아 있으면 409, 휴지통의 글은 앱에서 빠져 휴지통에 남고 빈 메뉴와 함께 지운다', async () => {
+  test('지우기: 빈 앱은 지우고, 없는 앱이 된다', async () => {
     const app = await newApp(`gone-${mark}`);
-    const post = ok(
-      await api.request('POST', '/api/posts', owner, {
-        requestId: randomUUID(),
-        title: '남은 글',
-        appId: app.id,
-      }),
-      201,
-    );
-    const full = await api.request('POST', `/api/apps/${app.id}/delete`, owner, {
-      version: app.version,
-    });
-    assert.equal(full.status, 409);
-    assert.equal(full.json().stale, undefined);
-    assert.match(full.text, /글 1개 · 호 0개/);
-    // 휴지통의 글은 막지 않는다 (옮길 수 없는 글이라): 앱에서 빠져 휴지통에 그대로 남는다
-    const trashed = ok(
-      await api.request('DELETE', `/api/posts/${post.id}`, owner, { version: post.version }),
-    );
     const gone = await api.request('POST', `/api/apps/${app.id}/delete`, owner, {
       version: app.version,
     });
     assert.equal(gone.status, 204, gone.text);
     assert.equal((await api.get(`/api/apps/by-slug/${app.slug}`, owner)).status, 404);
-    assert.equal(
-      (ok(await api.get(`/api/menus?app=${app.slug}`, owner)).menus as Json[]).length,
-      0,
-    );
-    // 휴지통의 글은 사라지지 않았다: 되살리면 앱 밖의 임시 글이다
-    const back = ok(
-      await api.request('POST', `/api/posts/${post.id}/restore`, owner, {
-        version: Number(trashed.version) + 1,
-      }),
-    );
-    assert.deepEqual([back.appId, back.status], [null, 'draft']);
   });
 });

@@ -402,7 +402,7 @@ describe('러너가 일을 처리한다', () => {
     assert.deepEqual(task.result, { text: '초안을 저장했어요' });
     assert.deepEqual(kinds(task), ['read', 'write', 'error', 'result', 'result']);
     assert.equal(events(task)[0]?.body, 'Read notes.md');
-    assert.equal(events(task)[1]?.body, 'blog_save_draft');
+    assert.equal(events(task)[1]?.body, 'app_row_save');
     assert.equal(tokens(task), FAKE_TOKENS);
     assert.equal(JSON.stringify(task).includes('본문은 기록에 남기지 않는다'), false);
     // 실행 기록: 어떤 규칙으로 돌았는지 (스킬 판 · CLI 버전 · 러너가 처음 알린 모델)

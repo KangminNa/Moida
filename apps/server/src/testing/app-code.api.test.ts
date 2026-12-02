@@ -63,25 +63,6 @@ async function publish(app: Json): Promise<Json> {
   );
 }
 
-/** 앱에 든 공개 글 하나 */
-async function publicPost(appId: unknown, title: string): Promise<Json> {
-  const post = ok(
-    await api.request('POST', '/api/posts', owner, {
-      requestId: randomUUID(),
-      title,
-      body: `${title}의 본문`,
-      appId,
-    }),
-    201,
-  );
-  return ok(
-    await api.request('POST', `/api/posts/${post.id}/status`, owner, {
-      version: post.version,
-      status: 'published',
-    }),
-  );
-}
-
 /** 앱 화면 하나 (웹의 /<앱>/<path>가 부르는 것) */
 const screen = (
   slug: string,
@@ -229,7 +210,6 @@ after(async () => {
 describe('앱 화면 (/api/apps/site/:slug)', () => {
   test('코드가 없는 공개 앱은 시작 코드(정적 앱 하나)로 그린다: index.html · 데이터 · 파일', async () => {
     const app = await publish(await newApp(`code-a-${mark}`));
-    await publicPost(app.id, `첫 글 ${mark}`);
     const home = ok(await screen(String(app.slug)));
     const shown = home.static as { file: string; text: string };
     assert.deepEqual(
@@ -246,26 +226,20 @@ describe('앱 화면 (/api/apps/site/:slug)', () => {
       `/admin/store/${app.id}`,
     );
     const data = home.data as Json;
-    assert.deepEqual([data.moida, data.isHome, data.base], [1, true, `/${app.slug}`]);
+    assert.deepEqual([data.moida, data.isHome, data.base], [2, true, `/${app.slug}`]);
     assert.equal((data.app as Json).name, app.name);
-    assert.deepEqual(
-      (data.posts as Json[]).map((p) => p.title),
-      [`첫 글 ${mark}`],
-    );
+    // 글 · 메뉴는 데이터에 없다 (moida: 2, Moida 2 S5c): 글은 앱 표의 줄이라 앱 JS가 moida.from으로 읽는다
+    assert.equal(data.posts, undefined);
     assert.deepEqual(home.hosts, []);
 
-    // 글 주소도 같은 index.html이고 데이터가 그 글이다. 앱 안의 없는 글은 데이터의 screen이 missing
-    const slug = (data.posts as Json[])[0]?.url as string;
-    const post = ok(await screen(String(app.slug), slug.replace(`/${app.slug}/`, '')));
+    // 한 칸 주소는 같은 index.html의 다른 화면 이름, 두 칸 이상(t/<글> 빼고)은 missing
+    const view = ok(await screen(String(app.slug), 'about'));
     assert.deepEqual(
-      [post.status, (post.static as Json).file, (post.data as Json).screen],
-      [200, 'index.html', 'post'],
+      [view.status, (view.static as Json).file, (view.data as Json).screen],
+      [200, 'index.html', 'view'],
     );
-    assert.equal((post.data as { post: Json }).post.body, `첫 글 ${mark}의 본문`);
     const missing = ok(await screen(String(app.slug), 'posts/없는-글'));
     assert.equal((missing.data as Json).screen, 'missing');
-    const menu = ok(await screen(String(app.slug), 'm/posts'));
-    assert.equal((menu.data as Json).screen, 'menu');
 
     // 파일: 격리 머리글과 함께, HTML은 파일로 내보내지 않는다
     const css = await api.get(`/api/apps/site/${app.slug}/files/app.css`);
@@ -280,79 +254,24 @@ describe('앱 화면 (/api/apps/site/:slug)', () => {
 
   test('비공개 앱과 없는 앱은 같은 404. 관리자는 미리 보기 토큰 주소로 보내고, 토큰으로는 공개된 것처럼 본다', async () => {
     const app = await newApp(`code-b-${mark}`);
-    await publicPost(app.id, `숨은 글 ${mark}`);
     const hidden = await screen(String(app.slug));
     const none = await screen(`none-${mark}`);
     assert.deepEqual([hidden.status, none.status], [404, 404]);
     assert.equal(hidden.json().message, none.json().message);
     assert.equal((await api.get(`/api/apps/site/${app.slug}/files/app.css`)).status, 404);
 
-    const sent = ok(await screen(String(app.slug), 'm/posts', {}, owner));
-    assert.match(String(sent.redirect), new RegExp(`^/${app.slug}/~[^/]+/m/posts$`));
+    const sent = ok(await screen(String(app.slug), 'about', {}, owner));
+    assert.match(String(sent.redirect), new RegExp(`^/${app.slug}/~[^/]+/about$`));
     const token = String(sent.redirect).split('/')[2]?.slice(1) ?? '';
     const preview = ok(await screen(String(app.slug), '', { ticket: token }));
     assert.equal((preview.data as Json).base, `/${app.slug}/~${token}`);
     // 토큰만 가진 사람에게는 콘솔 주소를 주지 않는다
     assert.equal(preview.console, null);
-    assert.deepEqual(
-      ((preview.data as Json).posts as Json[]).map((p) => p.title),
-      [`숨은 글 ${mark}`],
-    );
+    assert.equal((preview.data as Json).screen, 'home');
     // 다른 앱의 이름으로는 이 토큰이 통하지 않는다
     const other = await publish(await newApp(`code-c-${mark}`));
     assert.equal((await screen(String(other.slug), '', { ticket: token })).status, 404);
     assert.equal((await screen(String(app.slug), '', { ticket: 'x' })).status, 404);
-  });
-
-  test('비공개 앱 미리 보기의 글 사진은 토큰으로 연다: 그 앱의 공개 · 링크 공개 글의 사진만', async () => {
-    const app = await newApp(`code-photo-${mark}`);
-    const shown = await publicPost(app.id, `사진 글 ${mark}`);
-    const draft = ok(
-      await api.request('POST', '/api/posts', owner, {
-        requestId: randomUUID(),
-        title: `초안 ${mark}`,
-        appId: app.id,
-      }),
-      201,
-    );
-    const photo = async (postId: unknown) => {
-      const png = Buffer.concat([
-        Buffer.from('89504e470d0a1a0a', 'hex'),
-        Buffer.from(randomUUID()),
-      ]);
-      const res = await fetch(`${api.baseUrl}/api/posts/${postId}/assets`, {
-        method: 'POST',
-        headers: { 'content-type': 'image/png', cookie: owner.header ?? '' },
-        body: png,
-      });
-      assert.equal(res.status, 201);
-      return String(((await res.json()) as Json).url);
-    };
-    const [inShown, inDraft] = [await photo(shown.id), await photo(draft.id)];
-    const token = async (id: unknown) =>
-      String(ok(await api.request('POST', `/api/apps/${id}/code/preview`, owner, {})).url).split(
-        '~',
-      )[1];
-    const ticket = await token(app.id);
-
-    assert.equal((await api.get(inShown)).status, 404);
-    const seen = await api.get(`${inShown}?ticket=${ticket}`);
-    assert.equal(seen.status, 200, seen.text);
-    assert.equal(seen.header('cache-control'), 'no-store');
-    assert.equal((await api.get(`${inShown}?ticket=~${ticket}`)).status, 200);
-    // 초안의 사진 · 다른 앱의 토큰 · 틀린 토큰은 없는 파일과 같다
-    assert.equal((await api.get(`${inDraft}?ticket=${ticket}`)).status, 404);
-    const other = await token((await newApp(`code-photo2-${mark}`)).id);
-    assert.equal((await api.get(`${inShown}?ticket=${other}`)).status, 404);
-    assert.equal((await api.get(`${inShown}?ticket=x`)).status, 404);
-  });
-
-  test('다른 공개 앱에 든 글은 그 앱의 주소로 보낸다', async () => {
-    const a = await publish(await newApp(`code-d-${mark}`));
-    const b = await publish(await newApp(`code-e-${mark}`));
-    const post = await publicPost(b.id, `옮긴 글 ${mark}`);
-    const sent = ok(await screen(String(a.slug), `posts/${post.slug}`));
-    assert.equal(sent.redirect, `/${b.slug}/posts/${encodeURIComponent(String(post.slug))}`);
   });
 });
 
@@ -433,8 +352,8 @@ describe('앱 코드 (/api/apps/:id/code)', () => {
       [live.seq, (live.static as Json).file, live.hosts],
       [1, 'index.html', ['fonts.googleapis.com']],
     );
-    // 글 목록 주소도 같은 index.html이다 (데이터가 그 메뉴)
-    assert.equal((ok(await screen(String(app.slug), 'm/posts')).static as Json).file, 'index.html');
+    // 앱 안의 다른 화면 이름도 같은 index.html이다 (데이터가 그 화면 이름)
+    assert.equal((ok(await screen(String(app.slug), 'about')).static as Json).file, 'index.html');
     // 확인 알림은 읽음으로
     const after = ok(await api.get('/api/notifications', owner)).notifications as Json[];
     assert.ok(
@@ -1039,90 +958,142 @@ describe('대화에서 맡기기 (스토어 1-6b)', () => {
   const drain = async () => {
     for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
   };
+  const lead = async () => ok(await api.get('/api/agents/lead', owner)).lead as Json;
+  const editLead = async (body: Json) =>
+    ok(
+      await api.request('PATCH', `/api/agents/${(await lead()).id}`, owner, {
+        ...body,
+        version: (await lead()).version,
+      }),
+    );
+  /** 검토 루프의 검토(2단계) · Moda 판단(3단계)을 통과로 끝낸다: 그 뒤에 결과 카드가 생긴다 (2026-12-02) */
+  async function passReview(chatId: unknown): Promise<void> {
+    for (const [stage, text] of [
+      ['review', { verdict: 'pass', summary: '괜찮아요', fixes: [] }],
+      [
+        'accept',
+        {
+          verdict: 'pass',
+          summary: '조건을 채움',
+          checklist: [{ item: '화면', score: 5, ok: true, note: '읽음' }],
+        },
+      ],
+    ] as const) {
+      const { jobs } = (await mcp(runner, 'next_jobs', { limit: 5 })) as { jobs: Json[] };
+      const job = jobs.find((j) => {
+        const chat = ((j.task as Json).payload as Json).chat as Json | undefined;
+        return chat?.chatId === chatId && chat?.[stage] === true;
+      });
+      assert.ok(job, `${stage} 일이 없어요`);
+      await mcp(runner, 'submit_result', {
+        task_id: (job.task as Json).id,
+        request_id: randomUUID(),
+        status: 'done',
+        result: { text: JSON.stringify(text) },
+      });
+      await drain();
+    }
+  }
 
   test('대표가 에이전트에게 make 일을 app_id로 맡기면 새 버전이 되고, 공개 앱이면 결과 카드에서 공개를 고른다', async () => {
-    const app = await publish(await newApp(`code-chat-${mark}`));
-    // 대화는 대표가 맡고(O-2), 대표는 에이전트 누구에게나 맡긴다 (2026-11-21)
-    const member = ok(
+    // 검토자를 정해 검토 루프의 2 · 3단계를 늘 지나게 한다 (다른 시험이 검토 에이전트를 멈춰도 같게)
+    const checker = ok(
       await api.request('POST', '/api/agents', owner, {
         requestId: randomUUID(),
-        name: `앱 꾸미기 ${mark}`,
-        tool: 'claude',
+        name: `앱 코드 검토 ${mark}`,
+        tool: 'codex',
       }),
       201,
     );
-    const chat = ok(
-      await api.request('POST', '/api/chats', owner, {
-        requestId: randomUUID(),
-        message: '글 목록을 카드로 바꿔 줘',
-      }),
-      201,
-    );
-    await drain();
-    const turn = await turnOf(chat.id);
-    // make가 아닌 일에는 app_id를 적지 못한다
-    const wrong = await api.mcp(String(turn.run_token), 'tools/call', {
-      name: 'delegate_task',
-      arguments: {
+    try {
+      const app = await publish(await newApp(`code-chat-${mark}`));
+      // 대화는 대표가 맡고(O-2), 대표는 에이전트 누구에게나 맡긴다 (2026-11-21)
+      const member = ok(
+        await api.request('POST', '/api/agents', owner, {
+          requestId: randomUUID(),
+          name: `앱 꾸미기 ${mark}`,
+          tool: 'claude',
+        }),
+        201,
+      );
+      const chat = ok(
+        await api.request('POST', '/api/chats', owner, {
+          requestId: randomUUID(),
+          message: '글 목록을 카드로 바꿔 줘',
+        }),
+        201,
+      );
+      await drain();
+      // 대표는 첫 대화를 열 때 생긴다
+      await editLead({ reviewerId: checker.id, reviewerApproves: false });
+      const turn = await turnOf(chat.id);
+      // make가 아닌 일에는 app_id를 적지 못한다
+      const wrong = await api.mcp(String(turn.run_token), 'tools/call', {
+        name: 'delegate_task',
+        arguments: {
+          subtasks: [
+            {
+              request_id: randomUUID(),
+              to_agent_id: member.id,
+              kind: 'general',
+              title: '카드',
+              instruction: '카드로',
+              app_id: app.id,
+            },
+          ],
+        },
+      });
+      assert.equal((wrong.json().result as Json).isError, true, wrong.text);
+      const delegated = await mcp(String(turn.run_token), 'delegate_task', {
         subtasks: [
           {
             request_id: randomUUID(),
             to_agent_id: member.id,
-            kind: 'general',
-            title: '카드',
-            instruction: '카드로',
+            kind: 'make',
+            title: '글 목록 카드',
+            instruction: '글 목록을 카드 두 줄로',
             app_id: app.id,
           },
         ],
-      },
-    });
-    assert.equal((wrong.json().result as Json).isError, true, wrong.text);
-    const delegated = await mcp(String(turn.run_token), 'delegate_task', {
-      subtasks: [
-        {
-          request_id: randomUUID(),
-          to_agent_id: member.id,
-          kind: 'make',
-          title: '글 목록 카드',
-          instruction: '글 목록을 카드 두 줄로',
-          app_id: app.id,
-        },
-      ],
-    });
-    const subtaskId = String(((delegated.subtasks as Json[])[0] as Json).task_id);
-    const sub = ok(await api.get(`/api/tasks/${subtaskId}`, owner));
-    assert.deepEqual(sub.appCode, { appId: app.id });
+      });
+      const subtaskId = String(((delegated.subtasks as Json[])[0] as Json).task_id);
+      const sub = ok(await api.get(`/api/tasks/${subtaskId}`, owner));
+      assert.deepEqual(sub.appCode, { appId: app.id });
 
-    await lease(subtaskId);
-    const base = await mcp(slot, 'app_code_base', { task_id: subtaskId });
-    assert.equal(base.app_id, app.id);
-    await deliver(subtaskId, {
-      'post-list.html': '<ul>{{#posts}}<li>{{title}}</li>{{/posts}}</ul>',
-    });
-    assert.deepEqual([(await code(app)).current, (await code(app)).pending], [null, 1]);
+      await lease(subtaskId);
+      const base = await mcp(slot, 'app_code_base', { task_id: subtaskId });
+      assert.equal(base.app_id, app.id);
+      await deliver(subtaskId, {
+        'post-list.html': '<ul>{{#posts}}<li>{{title}}</li>{{/posts}}</ul>',
+      });
+      assert.deepEqual([(await code(app)).current, (await code(app)).pending], [null, 1]);
 
-    await finish(await turnOf(chat.id));
-    await drain();
-    const card = (ok(await api.get(`/api/chats/${chat.id}`, owner)).card ?? null) as Json | null;
-    assert.ok(card, '결과 카드가 없어요');
-    const items = card.items as Json[];
-    assert.deepEqual(
-      items.map((i) => [i.kind, i.action, i.targetId, i.targetVersion, i.note]),
-      [['action', 'blog.app_code.show', app.id, 1, `${app.name} 버전 1`]],
-      '앱 코드 일의 결과물(파일)은 카드에 싣지 않고 공개 승인 하나만',
-    );
-    // 같은 이벤트가 다시 와도 결재는 하나
-    assert.equal(await api.unprocessed('blog.app_code.added'), 0);
+      await finish(await turnOf(chat.id));
+      await drain();
+      await passReview(chat.id);
+      const card = (ok(await api.get(`/api/chats/${chat.id}`, owner)).card ?? null) as Json | null;
+      assert.ok(card, '결과 카드가 없어요');
+      const items = card.items as Json[];
+      assert.deepEqual(
+        items.map((i) => [i.kind, i.action, i.targetId, i.targetVersion, i.note]),
+        [['action', 'blog.app_code.show', app.id, 1, `${app.name} 버전 1`]],
+        '앱 코드 일의 결과물(파일)은 카드에 싣지 않고 공개 승인 하나만',
+      );
+      // 같은 이벤트가 다시 와도 결재는 하나
+      assert.equal(await api.unprocessed('blog.app_code.added'), 0);
 
-    ok(
-      await api.request('POST', `/api/approvals/${card.id}/decide`, owner, {
-        version: card.version,
-        decision: 'approve',
-        picked: [items[0]?.id],
-      }),
-    );
-    await drain();
-    assert.deepEqual([(await code(app)).current, (await code(app)).pending], [1, null]);
+      ok(
+        await api.request('POST', `/api/approvals/${card.id}/decide`, owner, {
+          version: card.version,
+          decision: 'approve',
+          picked: [items[0]?.id],
+        }),
+      );
+      await drain();
+      assert.deepEqual([(await code(app)).current, (await code(app)).pending], [1, null]);
+    } finally {
+      await editLead({ reviewerId: null });
+    }
   });
 
   test('검수 승인을 켜면 앱 화면 공개는 검토 루프의 검토자가 app_code_base로 코드를 읽고, 루프를 통과하면 카드 없이 보인다 (2026-11-20 · 2026-12-02)', async () => {
@@ -1136,14 +1107,6 @@ describe('대화에서 맡기기 (스토어 1-6b)', () => {
       });
     const member = ok(await agent('앱 화면 검수 대상', {}), 201);
     const inspector = ok(await agent('앱 화면 검수자', { tool: 'codex' }), 201);
-    const lead = async () => ok(await api.get('/api/agents/lead', owner)).lead as Json;
-    const editLead = async (body: Json) =>
-      ok(
-        await api.request('PATCH', `/api/agents/${(await lead()).id}`, owner, {
-          ...body,
-          version: (await lead()).version,
-        }),
-      );
     await editLead({ reviewerId: inspector.id, reviewerApproves: true });
     try {
       const chat = ok(

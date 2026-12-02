@@ -1,28 +1,13 @@
-import type { AppRow, IssueRow, MenuRow, PageRow, PostRow } from '../blog.tables';
+import type { AppRow, PageRow } from '../blog.tables';
 
-// 앱 화면 하나의 데이터 (스토어 1-6, 데이터 약속 moida: 1, docs/스토어.md 9.3). 웹이 앱의 HTML에
-// 같은 값을 <script id="moida-data">로 싣는다. 약속은 이름을 더하기만 한다 (빼거나 바꾸면 moida: 2).
+// 앱 화면 하나의 데이터 (스토어 1-6, 데이터 약속 moida: 2, docs/스토어.md 9.3). 웹이 앱의 HTML에
+// 같은 값을 <script id="moida-data">로 싣는다. 약속은 이름을 더하기만 한다 (빼거나 바꾸면 번호를 올린다).
+// moida: 2 (2026-12-02, Moida 2 S5c 블로그 → 앱): 글 · 메뉴 · 호(posts · post · menus · menu · issues · issue · more)를 뺐다.
+// 글은 앱 표의 줄이라 앱 JS가 moida.from(표)로 읽는다.
 // 방문자 데이터만 담는다: 누가 보든(관리자 · 미리 보기 토큰도) 같은 모양이고, 보이는지는 Query가 앱을 정할 때 이미 걸렀다.
-// 웹이 더하는 것: 날짜 글자(dateText), 글 본문의 HTML(post.html), 사이트 이름(site.name).
+// 웹이 더하는 것: 사이트 이름(site.name).
 // 앱 도메인으로 연 화면(스토어 3-0)은 그 앱의 주소가 도메인의 뿌리(/)이고, 기본 도메인에 있는 것(사이트 첫 화면 · 로그인 · 그래프 ·
 // 페이지 · 다른 앱)은 기본 도메인의 전체 주소로 적는다. 연결을 확인한 도메인이 있는 다른 앱은 어디서든 그 도메인으로 적는다.
-
-/** 글 목록 한 줄과 함께 읽는 칸 */
-export interface ScreenPostRow
-  extends Pick<PostRow, 'slug' | 'title' | 'excerpt' | 'tags' | 'published_at'> {}
-
-/** 글 하나와 함께 읽는 칸: 지금 판의 본문, 올린 메뉴의 주소 */
-export interface ScreenArticleRow
-  extends Pick<
-    PostRow,
-    'slug' | 'title' | 'excerpt' | 'tags' | 'published_at' | 'align' | 'status'
-  > {
-  body: string | null;
-  menu_slug: string | null;
-}
-
-/** 호 안의 글 한 줄 */
-export interface ScreenIssuePostRow extends Pick<PostRow, 'slug' | 'title' | 'excerpt'> {}
 
 const enc = encodeURIComponent;
 
@@ -33,10 +18,6 @@ function iconOf(r: Readonly<AppRow>): string | null {
 }
 
 export class AppScreenDataView {
-  /**
-   * 앱 하나의 바깥 주소 (끝에 / 없이): 연결을 확인한 도메인이면 https://<도메인>, 아니면 기본 도메인의 /<slug>.
-   * site: 기본 도메인의 출처 (기본 도메인에서 그리면 ""). 다른 앱에 든 글로 보낼 때도 쓴다 (AppScreenQuery)
-   */
   /** 보이는 버전의 선언서에 RSS(feed)를 낸 표가 있는가 */
   static feeds(app: Readonly<AppRow>): boolean {
     const tables = (app.code_manifest as { tables?: Record<string, { feed?: unknown }> } | null)
@@ -44,29 +25,26 @@ export class AppScreenDataView {
     return Object.values(tables ?? {}).some((t) => t.feed !== undefined && t.feed !== null);
   }
 
+  /**
+   * 앱 하나의 바깥 주소 (끝에 / 없이): 연결을 확인한 도메인이면 https://<도메인>, 아니면 기본 도메인의 /<slug>.
+   * site: 기본 도메인의 출처 (기본 도메인에서 그리면 "")
+   */
   static homeOf(r: Readonly<AppRow>, site: string): string {
     return r.domain && r.domain_checked_at ? `https://${r.domain}` : `${site}/${r.slug}`;
   }
 
-  private posts: readonly ScreenPostRow[] = [];
-  private next: string | null = null;
-  private article: { row: ScreenArticleRow; back: string } | null = null;
-  private menu: Readonly<MenuRow> | null = null;
-  private issues: readonly IssueRow[] = [];
-  private issue: { row: IssueRow; posts: readonly ScreenIssuePostRow[] } | null = null;
   private pages: readonly Pick<PageRow, 'name' | 'title' | 'updated_at'>[] = [];
   private view: string | null = null;
 
   constructor(
-    /** home · post · menu · issue · missing (AppScreenQuery가 정한다) */
+    /** home · topic · view · missing (AppScreenQuery가 정한다) */
     readonly screen: string,
     private readonly app: Readonly<AppRow>,
     /** 이 화면의 앱 주소 앞부분 (/<앱> 또는 미리 보기 /<앱>/~<토큰>, 앱 도메인이면 "" 또는 /~<토큰>). 끝에 / 없이 */
     private readonly base: string,
     /** 공개 앱 (순서대로) */
     private readonly apps: readonly AppRow[],
-    private readonly menus: readonly MenuRow[],
-    /** 공개 앱에 공개 글이 있는가 (그래프 링크) */
+    /** 그래프 링크를 보이는가 */
     private readonly graph: boolean,
     /**
      * 앱 도메인으로 연 화면이면 기본 도메인의 출처 (https://<사이트>, 사이트 주소를 정하기 전이면 ""),
@@ -74,34 +52,6 @@ export class AppScreenDataView {
      */
     private readonly site: string | null = null,
   ) {}
-
-  /** 글 목록 한 쪽. next가 있으면 ?cursor=next로 다음 쪽 */
-  withPosts(rows: readonly ScreenPostRow[], next: string | null): this {
-    this.posts = rows;
-    this.next = next;
-    return this;
-  }
-
-  withArticle(row: ScreenArticleRow): this {
-    const back = row.menu_slug === null ? this.home() : this.menuUrl(row.menu_slug);
-    this.article = { row, back };
-    return this;
-  }
-
-  withMenu(row: Readonly<MenuRow>): this {
-    this.menu = row;
-    return this;
-  }
-
-  withIssues(rows: readonly IssueRow[]): this {
-    this.issues = rows;
-    return this;
-  }
-
-  withIssue(row: IssueRow, posts: readonly ScreenIssuePostRow[]): this {
-    this.issue = { row, posts };
-    return this;
-  }
 
   withPages(rows: readonly Pick<PageRow, 'name' | 'title' | 'updated_at'>[]): this {
     this.pages = rows;
@@ -116,7 +66,6 @@ export class AppScreenDataView {
 
   toJSON() {
     const app = this.app;
-    const here = this.menu?.slug ?? null;
     const apps = this.apps.map((r) => ({
       name: r.name,
       url: this.appUrl(r),
@@ -124,16 +73,13 @@ export class AppScreenDataView {
       current: r.id === app.id,
     }));
     return {
-      moida: 1,
+      moida: 2,
       screen: this.screen,
       isHome: this.screen === 'home',
-      isPost: this.screen === 'post',
-      isMenu: this.screen === 'menu',
-      isIssue: this.screen === 'issue',
       isTopic: this.screen === 'topic',
       isView: this.screen === 'view',
       view: this.view,
-      title: this.title(),
+      title: app.name,
       base: this.home(),
       files: `${this.base}/files`,
       site: {
@@ -149,11 +95,8 @@ export class AppScreenDataView {
         kind: app.kind,
         url: this.appUrl(app),
         iconUrl: iconOf(app),
-        /** RSS를 내는 앱만: 선언서의 표에 feed가 있거나 (Moida 2 S5b) 글 목록 메뉴가 있다 */
-        rssUrl:
-          AppScreenDataView.feeds(app) || this.menus.some((m) => m.kind === 'posts')
-            ? `${this.feedBase()}/rss.xml`
-            : null,
+        /** RSS를 내는 앱만: 선언서의 표에 feed가 있다 (Moida 2 S5b) */
+        rssUrl: AppScreenDataView.feeds(app) ? `${this.feedBase()}/rss.xml` : null,
         /** 회원을 받는 앱인가 (선언서의 members): 앱 JS가 로그인 칸을 그릴지 정한다 */
         members: (app.code_manifest as { members?: boolean } | null)?.members === true,
         /** 회원 글 · 댓글을 받는 앱인가 (선언서의 community, 2026-11-28): 앱 JS가 커뮤니티 글을 그릴지 정한다 */
@@ -161,36 +104,12 @@ export class AppScreenDataView {
       },
       apps,
       others: apps.filter((a) => !a.current),
-      menus: this.menus.map((m) => ({
-        name: m.name,
-        url: this.menuUrl(m.slug),
-        kind: m.kind,
-        active: m.slug === here,
-      })),
-      menu: this.menuJson(),
-      posts: this.posts.map((p) => this.postLine(p)),
-      more: this.next === null ? null : { url: `${this.here()}?cursor=${enc(this.next)}` },
-      post: this.articleJson(),
-      issues: this.issues.map((i) => this.issueLine(i)),
-      issue: this.issueJson(),
       pages: this.pages.map((p) => ({
         title: p.title,
         url: `${this.origin()}/pages/${enc(p.name)}/`,
         date: p.updated_at.toISOString(),
       })),
     };
-  }
-
-  private title(): string {
-    const app = this.app.name;
-    if (this.article) return `${this.article.row.title ?? ''} · ${app}`;
-    if (this.issue) return `${this.issue.row.number}호 · ${this.issue.row.title} · ${app}`;
-    if (this.screen === 'menu' && this.menu) return `${this.menu.name} · ${app}`;
-    return app;
-  }
-
-  private here(): string {
-    return this.screen === 'menu' && this.menu ? this.menuUrl(this.menu.slug) : this.home();
   }
 
   /** 이 앱의 첫 화면 (앱 도메인의 뿌리면 /) */
@@ -213,72 +132,6 @@ export class AppScreenDataView {
   /** RSS의 앞부분: 미리 보기 토큰 없이 (RSS는 공개 앱만, 웹이 그린다). 앱 도메인이면 그 뿌리 */
   private feedBase(): string {
     return this.site === null ? `/${this.app.slug}` : '';
-  }
-
-  private menuUrl(slug: string): string {
-    return `${this.base}/m/${enc(slug)}`;
-  }
-
-  private postLine(p: ScreenPostRow) {
-    return {
-      title: p.title ?? '',
-      excerpt: p.excerpt ?? '',
-      url: `${this.base}/posts/${enc(p.slug)}`,
-      date: p.published_at?.toISOString() ?? null,
-      tags: [...p.tags],
-    };
-  }
-
-  private menuJson() {
-    const m = this.menu;
-    if (!m) return null;
-    return {
-      name: m.name,
-      url: this.menuUrl(m.slug),
-      kind: m.kind,
-      isPosts: m.kind === 'posts',
-      isIssues: m.kind === 'issues',
-      isPages: m.kind === 'pages',
-      isPage: m.kind === 'page',
-      rssUrl: m.kind === 'posts' && m.rss ? `${this.feedBase()}/m/${enc(m.slug)}/rss.xml` : null,
-    };
-  }
-
-  private articleJson() {
-    if (!this.article) return null;
-    const { row, back } = this.article;
-    return {
-      ...this.postLine(row),
-      body: row.body ?? '',
-      center: row.align === 'center',
-      /** 목록에 보이는 글인가 (링크 공개 글은 아니다: 검색 엔진에 알리지 않게 noindex) */
-      listed: row.status === 'published',
-      back,
-    };
-  }
-
-  private issueLine(i: IssueRow) {
-    const menu = this.menu?.slug ?? '';
-    return {
-      number: i.number,
-      title: i.title,
-      intro: i.intro ?? '',
-      url: `${this.menuUrl(menu)}/${i.number}`,
-      date: i.published_at?.toISOString() ?? null,
-    };
-  }
-
-  private issueJson() {
-    if (!this.issue) return null;
-    const { row, posts } = this.issue;
-    return {
-      ...this.issueLine(row),
-      posts: posts.map((p) => ({
-        title: p.title ?? '',
-        excerpt: p.excerpt ?? '',
-        url: `${this.base}/posts/${enc(p.slug)}`,
-      })),
-    };
   }
 }
 
@@ -326,7 +179,7 @@ export class AppScreenStaticView {
 }
 
 /**
- * 다른 주소로 보내기: 다른 앱에 든 글, 관리자가 토큰 없이 연 비공개 앱(토큰 주소),
+ * 다른 주소로 보내기: 관리자가 토큰 없이 연 비공개 앱(토큰 주소),
  * 연결을 확인한 도메인이 있는 앱을 기본 도메인으로 연 화면(그 도메인으로, permanent: 스토어 3-0)
  */
 export class AppScreenRedirectView {

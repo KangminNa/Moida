@@ -322,16 +322,7 @@ describe('설정 바꾸기: 목록 (D)', () => {
     const { token } = await partner();
     const { kinds } = await call(token, 'get_settings');
     const lists = (kinds as Json[]).map((k) => k.kind);
-    for (const kind of [
-      'team',
-      'schedules',
-      'menus',
-      'site',
-      'notices',
-      'tidy',
-      'projects',
-      'plugins',
-    ])
+    for (const kind of ['team', 'schedules', 'site', 'notices', 'tidy', 'projects', 'plugins'])
       assert.ok(lists.includes(kind), kind);
     assert.ok(!lists.includes('goals'), '목표는 없앴다 (2026-11-28)');
   });
@@ -529,50 +520,19 @@ describe('설정 바꾸기: 다른 모듈의 설정 (D)', () => {
     const approval = ok(await api.get(`/api/approvals/${stale.approval_id}`, owner));
     assert.notEqual(approval.status, 'pending');
   });
-
-  test('블로그 메뉴: 만들기는 승인 뒤에 생기고, 종류는 만들 때만', async () => {
-    const { token } = await partner();
-    const name = `메뉴 ${randomUUID().slice(0, 6)}`;
-    const made = await propose(token, {
-      setting: 'menu',
-      op: 'create',
-      fields: {
-        app_id: await api.blogApp(owner),
-        name,
-        kind: 'posts',
-        slug: `m-${randomUUID().slice(0, 6)}`,
-        policy: '짧게',
-      },
-    });
-    await decide(made.approval_id);
-    const { token: next } = await partner();
-    const { menus } = await call(next, 'get_settings', { kind: 'menus' });
-    const menu = (menus as Json[]).find((m) => m.name === name) as Json;
-    assert.deepEqual([menu.kind, menu.policy], ['posts', '짧게']);
-    const kind = await tool(next, 'propose_setting', {
-      request_id: randomUUID(),
-      setting: 'menu',
-      op: 'edit',
-      target_id: menu.id,
-      version: menu.version,
-      fields: { kind: 'issues' },
-      note: '왜',
-    });
-    assert.equal(kind.body.code, 'rule_violation');
-  });
 });
 
 describe('설정 바꾸기: 스토어의 앱 (스토어 1단계)', () => {
   const propose = (token: string, fields: Json) =>
     call(token, 'propose_setting', { request_id: randomUUID(), note: '왜', ...fields });
 
-  test('만들기는 승인 뒤에 비공개로 생기고 시작 메뉴도 함께. 공개 여부는 제안하지 못한다', async () => {
+  test('만들기는 승인 뒤에 비공개로 생긴다. 공개 여부는 제안하지 못한다', async () => {
     const { token } = await partner();
     const slug = `ai-${randomUUID().slice(0, 6)}`;
     const made = await propose(token, {
       setting: 'app',
       op: 'create',
-      fields: { name: '요리 블로그', slug, kind: 'blog', menus: ['레시피', '맛집'] },
+      fields: { name: '요리 블로그', slug, kind: 'blog' },
     });
     assert.equal((await api.get(`/api/apps/by-slug/${slug}`, owner)).status, 404, '승인 전');
     await decide(made.approval_id);
@@ -580,11 +540,6 @@ describe('설정 바꾸기: 스토어의 앱 (스토어 1단계)', () => {
     const { apps } = await call(next, 'get_settings', { kind: 'apps' });
     const app = (apps as Json[]).find((a) => a.slug === slug) as Json;
     assert.deepEqual([app.name, app.kind, app.visibility], ['요리 블로그', 'blog', 'private']);
-    const menus = ok(await api.get(`/api/menus?app=${slug}`, owner)).menus as Json[];
-    assert.deepEqual(
-      menus.map((m) => m.name),
-      ['레시피', '맛집'],
-    );
     const open = await tool(next, 'propose_setting', {
       request_id: randomUUID(),
       setting: 'app',
@@ -660,17 +615,17 @@ describe('설정 바꾸기: 스토어의 앱 (스토어 1단계)', () => {
 });
 
 describe('설정 바꾸기: 플러그인 설정 (D)', () => {
-  const giscus = { repo: 'me/blog', repoId: 'R_1', category: 'Comments', categoryId: 'DIC_1' };
-
   test('켜진 플러그인의 비밀이 아닌 칸만. 줄은 모두 굵고 이름표는 목록 파일의 label, 비밀 칸은 값을 보이지 않는다', async () => {
     ok(
-      await api.request('PUT', '/api/plugins/comments-giscus/settings', owner, { values: giscus }),
+      await api.request('PUT', '/api/plugins/web-search/settings', owner, {
+        values: { dailyLimit: '100' },
+      }),
     );
-    ok(await api.request('POST', '/api/plugins/comments-giscus/enable', owner));
+    ok(await api.request('POST', '/api/plugins/web-search/enable', owner));
     try {
       const { token } = await partner();
       const { plugins } = await call(token, 'get_settings', { kind: 'plugins' });
-      const listed = (plugins as Json[]).find((p) => p.name === 'comments-giscus') as Json;
+      const listed = (plugins as Json[]).find((p) => p.name === 'web-search') as Json;
       assert.equal(listed.enabled, true);
       const sync = (plugins as Json[]).find((p) => p.name === 'sync-github') as Json;
       const secret = (sync.settings as Json[]).find((s) => s.key === 'token') as Json;
@@ -694,23 +649,26 @@ describe('설정 바꾸기: 플러그인 설정 (D)', () => {
         request_id: randomUUID(),
         setting: 'plugin',
         op: 'edit',
-        target_name: 'comments-giscus',
-        fields: { repo: 'me/other' },
-        note: '저장소를 옮겼어요',
+        target_name: 'web-search',
+        fields: { dailyLimit: '50' },
+        note: '검색을 줄이려고요',
       });
       const [line] = proposed.changes as Json[];
       assert.deepEqual(
         [line?.field, line?.before, line?.after, line?.grant],
-        ['repo', 'me/blog', 'me/other', true],
+        ['dailyLimit', '100', '50', true],
       );
       assert.equal(typeof line?.label, 'string');
       await decide(proposed.approval_id);
+      const { token: next } = await partner();
+      const { plugins: after } = await call(next, 'get_settings', { kind: 'plugins' });
+      const search = (after as Json[]).find((p) => p.name === 'web-search') as Json;
       assert.equal(
-        ok(await api.get('/api/plugins/comments-giscus/settings')).settings.repo,
-        'me/other',
+        ((search.settings as Json[]).find((x) => x.key === 'dailyLimit') as Json).value,
+        '50',
       );
     } finally {
-      await api.request('POST', '/api/plugins/comments-giscus/disable', owner);
+      await api.request('POST', '/api/plugins/web-search/disable', owner);
     }
   });
 });

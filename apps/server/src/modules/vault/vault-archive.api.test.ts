@@ -19,7 +19,6 @@ let session: string;
 let noteless: string;
 let wiki: Json;
 let category: Json;
-let post: Json;
 const ownerPassword = ApiClient.OWNER_PASSWORD;
 const leaked = `gh${'p_'}${'Z9y8X7w6'.repeat(5)}`;
 
@@ -134,15 +133,6 @@ before(async () => {
       { op: 'edge.add', payload: { src: wiki.id, dst: '@2', kind: 'link' } },
     ],
   });
-  post = ok(
-    await api.request('POST', '/api/posts', owner, {
-      appId: await api.blogApp(owner),
-      requestId: randomUUID(),
-      title: `보관 글 ${randomUUID()}`,
-      body: '글 본문',
-    }),
-    201,
-  );
   const res = await download(owner);
   assert.equal(res.status, 200);
   assert.equal(res.headers.get('content-type'), 'application/zip');
@@ -168,7 +158,7 @@ describe('보관 형식 내보내기', () => {
     for (const path of files.keys())
       assert.match(
         path,
-        /^(moida\.json|vault\/categories\.yml|vault\/graph\.json|vault\/wikis\/[^/]+\.md|vault\/sessions\/[^/]+\/\d{4}-\d{2}-\d{2}-[^/]+\.md|vault\/transcripts\/[0-9a-f-]{36}\/[1-9]\d*\.md|blog\/apps\/[a-z0-9-]+\.yml|blog\/apps\/[a-z0-9-]+\/code\/[^/]+(?:\/[^/]+)*|blog\/apps\/[a-z0-9-]+\/menus\.yml|blog\/apps\/[a-z0-9-]+\/issues\/[a-z0-9-]+\/[1-9]\d*\.yml|blog\/pages\/[a-z0-9-]+\.yml|blog\/pages\/[a-z0-9-]+\/[^/]+(?:\/[^/]+)*|blog\/posts\/\d{4}\/[^/]+\.md|assets\/[0-9a-f]{64}\.[a-z0-9]+)$/,
+        /^(moida\.json|vault\/categories\.yml|vault\/graph\.json|vault\/wikis\/[^/]+\.md|vault\/sessions\/[^/]+\/\d{4}-\d{2}-\d{2}-[^/]+\.md|vault\/transcripts\/[0-9a-f-]{36}\/[1-9]\d*\.md|blog\/apps\/[a-z0-9-]+\.yml|blog\/apps\/[a-z0-9-]+\/code\/[^/]+(?:\/[^/]+)*|blog\/pages\/[a-z0-9-]+\.yml|blog\/pages\/[a-z0-9-]+\/[^/]+(?:\/[^/]+)*|assets\/[0-9a-f]{64}\.[a-z0-9]+)$/,
         path,
       );
     assert.ok(files.has('vault/categories.yml'));
@@ -220,16 +210,6 @@ describe('보관 형식 내보내기', () => {
       false,
       '원문 없이 노트로 저장한 세션은 원문 파일이 없다',
     );
-  });
-
-  test('글: 연도 폴더와 앞부분', () => {
-    const path = fileWith(post.id);
-    assert.match(path, new RegExp(`^blog/posts/\\d{4}/${post.slug}\\.md$`));
-    const text = files.get(path) ?? '';
-    assert.match(text, /moida_type: post\n/);
-    assert.match(text, /status: draft\n/);
-    assert.match(text, /published: null\n/);
-    assert.ok(text.endsWith('글 본문'));
   });
 
   test('카테고리 yml', () => {

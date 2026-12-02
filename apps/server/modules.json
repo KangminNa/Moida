@@ -31,17 +31,8 @@
       "dependsOn": ["platform"],
       "schemas": ["blog", "work"],
       "lookups": {
-        "provides": [
-          "app",
-          "app-id",
-          "app-url",
-          "community-app",
-          "member-app",
-          "post-version",
-          "task-drafts",
-          "post-public"
-        ],
-        "asks": ["session", "app-members", "app-rows", "chat-tasks"]
+        "provides": ["app", "app-id", "app-url", "community-app", "member-app"],
+        "asks": ["session", "app-members", "app-rows"]
       },
       "registries": {
         "provides": ["action-checks", "app-hosts", "capabilities", "settings"],
@@ -52,8 +43,8 @@
       "dependsOn": ["platform"],
       "schemas": ["task"],
       "lookups": {
-        "provides": ["chat-tasks"],
-        "asks": ["app", "post-version", "task-drafts"]
+        "provides": [],
+        "asks": ["app", "task-rows"]
       },
       "registries": {
         "provides": [
@@ -81,7 +72,9 @@
           "news-address",
           "member-address",
           "member-news-address",
-          "member-name"
+          "member-name",
+          "row-public",
+          "task-rows"
         ],
         "asks": ["app", "community-app", "member-app"]
       }

@@ -14,13 +14,19 @@ export type CreateAppBody = {
   name: string;
   slug: string;
   description: string;
-  menus?: string[];
 };
 
-// 앱 만들기 시트 (스토어 1-5 → 2026-11-28 템플릿 앱 없앰): 이름 · 주소 · 무엇을 하는 앱인지 · 글 메뉴 · 아이콘.
-// 앱 종류는 고르지 않는다: 앱은 모두 정적 앱이고 공통인 것은 데이터(글 · 메뉴 · 호 · 회원 · 앱 데이터)뿐이다. 새 앱은 시작 코드에서
-// 시작해 대화에서 맡기면 에이전트가 참고할 화면을 찾아 디자인 문서를 쓰고 만든다 (스킬 moida-make). 회원 글 · 댓글을 받을 앱만 표시한다:
-// 그러면 패널이 선언서에 community가 든 시작 화면을 첫 코드로 둔다 (2026-11-28, 앱 종류 대신 선언서).
+/** 첫 코드로 둘 시작 화면 (서버 AppStarterGateway.NAMED). 빈 값이면 시작 코드 */
+const STARTS: readonly [string, string][] = [
+  ['', '빈 앱 (화면은 대화에서 맡김)'],
+  ['blog', '블로그: 글 표 posts (공개 승인 · 기록 · RSS)'],
+  ['community', '회원 글 · 댓글 (가입 · 글 · 댓글 · 신고)'],
+];
+
+// 앱 만들기 시트 (스토어 1-5 → 2026-11-28 템플릿 앱 없앰): 이름 · 주소 · 무엇을 하는 앱인지 · 시작 모양 · 아이콘.
+// 앱 종류는 고르지 않는다: 앱은 모두 정적 앱이고 공통인 것은 데이터(회원 · 앱 데이터)뿐이다. 새 앱은 시작 코드에서
+// 시작해 대화에서 맡기면 에이전트가 참고할 화면을 찾아 디자인 문서를 쓰고 만든다 (스킬 moida-make). 시작 모양을 고르면
+// 패널이 그 시작 화면을 첫 코드로 둔다: 블로그(글 표, 2026-12-02 Moida 2 S5c) · 회원 글(선언서의 community, 2026-11-28).
 // 비공개로 만들어진다. 저장(만들기 → 아이콘 올리기)은 패널이 한다.
 export function CreateAppForm({
   origin,
@@ -37,7 +43,7 @@ export function CreateAppForm({
   /** 만들기. 됐으면 true */
   onSubmit: (
     body: CreateAppBody,
-    community: boolean,
+    starter: string | null,
     icon: File | null,
     requestId: string,
   ) => Promise<boolean>;
@@ -45,11 +51,10 @@ export function CreateAppForm({
   onClose: () => void;
 }) {
   const id = useId();
-  const [community, setCommunity] = useState(false);
+  const [starter, setStarter] = useState('');
   const [name, setName] = useState('');
   const [slug, setSlug] = useState('');
   const [description, setDescription] = useState('');
-  const [menus, setMenus] = useState('');
   const [icon, setIcon] = useState<File | null>(null);
   const requestId = useRef<string | null>(null);
 
@@ -61,18 +66,13 @@ export function CreateAppForm({
 
   async function submit(event: FormEvent) {
     event.preventDefault();
-    const names = menus
-      .split(',')
-      .map((m) => m.trim())
-      .filter(Boolean);
     const body: CreateAppBody = {
       name: name.trim(),
       slug: slug.trim(),
       description: description.trim(),
-      ...(!community && names.length > 0 ? { menus: names } : {}),
     };
     requestId.current ??= crypto.randomUUID();
-    if (await onSubmit(body, community, icon, requestId.current)) requestId.current = null;
+    if (await onSubmit(body, starter || null, icon, requestId.current)) requestId.current = null;
   }
 
   return (
@@ -119,26 +119,21 @@ export function CreateAppForm({
           onChange={(e) => edit(() => setDescription(e.target.value))}
         />
       </div>
-      {!community && (
-        <div className="field">
-          <label htmlFor={`${id}-menus`}>글 메뉴 (쉼표로 나눔, 5개까지 · 없어도 됨)</label>
-          <input
-            id={`${id}-menus`}
-            className="input"
-            value={menus}
-            placeholder="예: 레시피, 맛집"
-            onChange={(e) => edit(() => setMenus(e.target.value))}
-          />
-        </div>
-      )}
-      <label className="row">
-        <input
-          type="checkbox"
-          checked={community}
-          onChange={(e) => edit(() => setCommunity(e.target.checked))}
-        />
-        회원 글 · 댓글 받기 (가입 · 글 · 댓글 · 신고, 앱 선언서의 community)
-      </label>
+      <div className="field">
+        <label htmlFor={`${id}-starter`}>시작 모양</label>
+        <select
+          id={`${id}-starter`}
+          className="input"
+          value={starter}
+          onChange={(e) => edit(() => setStarter(e.target.value))}
+        >
+          {STARTS.map(([value, label]) => (
+            <option key={value} value={value}>
+              {label}
+            </option>
+          ))}
+        </select>
+      </div>
       <div className="field">
         <span>아이콘 (공개 첫 화면의 앱 목록에 보임)</span>
         <label className="ghost file-pick">

@@ -84,7 +84,7 @@ export default class EmailPlugin extends BasePlugin {
     const open = settings.get('subscriptions') === 'true' && smtp !== null;
     moida.onEvent(NoticeSentHandler.TOPIC, new NoticeSentHandler(smtp, mail, gate));
     moida.onEvent(ChatSaidHandler.TOPIC, new ChatSaidHandler(smtp, mail, gate));
-    moida.onEvent('blog.post.published', new PostPublished(mail?.site ?? null));
+    moida.onEvent('community.app_row.published', new PostPublished(mail?.site ?? null));
     moida.addOperation(new Subscribe(open));
     moida.addOperation(new Confirm());
     moida.addOperation(new Unsubscribe());

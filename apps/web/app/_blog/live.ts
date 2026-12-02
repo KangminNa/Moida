@@ -2,7 +2,7 @@
 
 import { api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
-import type { AdminAppList, AppCode, MenuList, PageDetail, PageList } from './types';
+import type { AdminAppList, AppCode, PageDetail, PageList } from './types';
 
 // 여러 화면이 함께 쓰는 읽기.
 
@@ -24,12 +24,6 @@ const APP_TOPICS = ['blog.app.changed'];
 /** 관리자의 앱 목록 (스토어 1-5): 칸 전부와 든 것의 수, 순서대로 */
 export function useApps() {
   return useLiveValue('apps', () => api<AdminAppList>('GET', '/api/apps'), APP_TOPICS);
-}
-
-/** 관리자의 메뉴 목록. app: 이 앱(주소)의 메뉴만 */
-export function useMenus(app: string | null) {
-  const path = app === null ? '/api/menus' : `/api/menus?app=${encodeURIComponent(app)}`;
-  return useLiveValue(`menus:${app ?? ''}`, () => api<MenuList>('GET', path), []);
 }
 
 /** 앱 코드의 버전이 쌓이거나 보이는 버전이 바뀌면 온다 (스토어 1-6) */

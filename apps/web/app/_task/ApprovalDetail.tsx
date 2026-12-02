@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRef, useState } from 'react';
-import type { EditablePost } from '../_blog/types';
+import type { AppRowFound } from '../_community/types';
 import { api } from '../_lib/client-api';
 import { useAction } from '../_lib/use-action';
 import { useLiveValue } from '../_lib/use-live';
@@ -13,8 +13,8 @@ import {
   LimitTarget,
   NewsTarget,
   OtherTarget,
-  PostTarget,
   PullTarget,
+  RowTarget,
   SEND_NEWS,
 } from './ApprovalTargets';
 import { ClickTarget, LoginDecide, LoginTarget, PlanTarget } from './BrowserApproval';
@@ -28,7 +28,7 @@ import {
   HELP_SITE,
   LOGIN_SITE,
   MERGE_PULL,
-  PUBLISH_POST,
+  PUBLISH_ROW,
   PUBLISH_SITE,
   RAISE_LIMIT,
   START_CODE,
@@ -93,13 +93,14 @@ function Loaded({
   reload: () => Promise<void>;
   problem: string | null;
 }) {
-  const isPost = a.action === PUBLISH_POST;
-  const post = useLiveValue<EditablePost | null>(
-    isPost ? `post:${a.target.id}` : 'no-post',
+  const isRow = a.action === PUBLISH_ROW;
+  const found = useLiveValue<AppRowFound | null>(
+    isRow ? `app-row:${a.target.id}` : 'no-row',
     () =>
-      isPost ? api<EditablePost>('GET', `/api/posts/${a.target.id}`) : Promise.resolve(NO_VALUE),
-    ['blog.post.*'],
-    isPost ? a.target.id : undefined,
+      isRow
+        ? api<AppRowFound>('GET', `/api/community/admin/rows/${a.target.id}`)
+        : Promise.resolve(NO_VALUE),
+    [],
   );
   const task = useLiveValue<TaskDetail | null>(
     a.taskId ? `task:${a.taskId}` : 'no-task',
@@ -108,22 +109,22 @@ function Loaded({
     a.taskId ?? undefined,
   );
   /**
-   * 임시 글은 저장해도 신호가 없어(blog.post.updated는 공개 글만) 화면이 옛 내용일 수 있다.
+   * 임시 줄은 고쳐도 신호가 없어 화면이 옛 내용일 수 있다.
    * 승인 직전에 다시 읽어 보던 내용과 다르면 멈춘다: 읽지 않은 내용을 승인하지 않게.
    */
   async function unchanged(): Promise<boolean> {
-    if (!isPost) return true;
-    const fresh = await api<EditablePost>('GET', `/api/posts/${a.target.id}`);
-    const same = fresh.ok && fresh.data.version === post.data?.version;
-    if (!same) await post.reload();
+    if (!isRow) return true;
+    const fresh = await api<AppRowFound>('GET', `/api/community/admin/rows/${a.target.id}`);
+    const same = fresh.ok && fresh.data.row.updated_at === found.data?.row.updated_at;
+    if (!same) await found.reload();
     return same;
   }
 
   const agent = agents?.find((x) => x.id === a.agentId);
   const limitAgent = a.action === RAISE_LIMIT ? agents?.find((x) => x.id === a.target.id) : null;
   const heading =
-    isPost && post.data
-      ? post.data.title
+    isRow && found.data && typeof found.data.row.title === 'string'
+      ? found.data.row.title
       : limitAgent
         ? `${limitAgent.name} 월 한도`
         : actionLabel(a.action);
@@ -140,8 +141,8 @@ function Loaded({
         <ApprovalPill status={a.status} />
       </div>
       <Stamps approval={a} requester={agent?.name ?? '서버'} />
-      {isPost ? (
-        <PostTarget approval={a} post={post.data} status={post.status} error={post.error} />
+      {isRow ? (
+        <RowTarget approval={a} found={found.data} status={found.status} error={found.error} />
       ) : a.action === RAISE_LIMIT ? (
         <LimitTarget approval={a} agent={limitAgent ?? null} />
       ) : a.action === MERGE_PULL ? (
@@ -213,7 +214,7 @@ function Loaded({
         a.target.kind !== 'chat' && (
           <Decide
             approval={a}
-            canApprove={!isPost || (post.data !== null && post.error === null)}
+            canApprove={!isRow || (found.data !== null && found.error === null)}
             unchanged={unchanged}
             reload={reload}
           />

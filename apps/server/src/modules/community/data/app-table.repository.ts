@@ -257,6 +257,38 @@ export class AppTableRepository extends TableRepository<AppTableRow, AppTable> {
     return done.count;
   }
 
+  /** 줄 하나의 처음 공개한 때 (없으면 null, 줄이 없어도 null) */
+  async publishedAt(table: AppTable, id: string): Promise<Date | null> {
+    const [row] = await this.sql<{ published_at: Date | null }[]>`
+      SELECT published_at FROM ${this.at(table)} WHERE id = ${id}`;
+    return row?.published_at ?? null;
+  }
+
+  /** 이 줄들 가운데 공개한 줄의 id (서버 역할) */
+  async publishedIds(table: AppTable, ids: readonly string[]): Promise<string[]> {
+    const rows = await this.sql<{ id: string }[]>`
+      SELECT id FROM ${this.at(table)}
+      WHERE id = ANY(${ids as string[]}::uuid[]) AND status = 'published'`;
+    return rows.map((r) => r.id);
+  }
+
+  /** 이 작업들이 만든 아직 공개하지 않은 줄: 줄 id → 제목 (제목 칸이 없으면 표 이름) */
+  async draftsByTasks(taskIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    const made = await this.sql<{ row_id: string; app_id: string; table_name: string }[]>`
+      SELECT row_id, app_id, table_name FROM community.app_row_tasks
+      WHERE task_id = ANY(${taskIds as string[]}::uuid[]) ORDER BY created_at DESC LIMIT 20`;
+    const out = new Map<string, string>();
+    for (const m of made) {
+      const table = await this.openOf(m.app_id, m.table_name);
+      if (!table?.publishes) continue;
+      const row = await this.readRow(table, m.row_id);
+      if (!row || row[AppTable.STATUS] !== AppTable.DRAFT) continue;
+      const title = table.titleColumn ? String(row[table.titleColumn] ?? '') : '';
+      out.set(m.row_id, `${title || '제목 없음'} (표 ${table.name})`);
+    }
+    return out;
+  }
+
   /** 회원이 고친 공개하는 표의 줄을 다시 임시로 (회원 쪽 정책은 공개한 줄만 보여 서버 역할로 내리고 회원으로 돌아간다) */
   async redraft(table: AppTable, id: string, memberId: string, now: Date): Promise<void> {
     await this.asServer();

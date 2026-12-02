@@ -12,9 +12,6 @@ import { useAction } from '../../../_lib/use-action';
 import { CHAT_HREF, STORE_HREF } from '../../menu';
 import { type CreateAppBody, CreateAppForm } from './CreateAppForm';
 
-/** 회원 글 · 댓글을 받는 시작 화면 (서버 AppStarterGateway.NAMED: 선언서에 members · community) */
-const COMMUNITY_STARTER = 'community';
-
 /** 스토어 화면의 주소 */
 const STORE_NEW_HREF = `${STORE_HREF}/new`;
 
@@ -35,12 +32,12 @@ export function StorePanel({ make }: { make: string | null }) {
   const origin = (space.data?.siteUrl ?? '').replace(/^https?:\/\//, '').replace(/\/+$/, '');
 
   /**
-   * 만들고 (회원 글을 받는 앱이면 그 선언서가 든 시작 화면 community를 첫 코드로) 아이콘을 올린 뒤 앱 관리로 (바꿔치기).
-   * 회원 글은 앱 종류가 아니라 선언서(moida.json의 community)로 받는다 (2026-11-28)
+   * 만들고 (시작 모양을 골랐으면 그 시작 화면(blog · community, 서버 AppStarterGateway.NAMED)을 첫 코드로) 아이콘을 올린 뒤
+   * 앱 관리로 (바꿔치기). 기능은 앱 종류가 아니라 선언서(moida.json의 tables · community)로 받는다 (2026-11-28)
    */
   async function create(
     body: CreateAppBody,
-    community: boolean,
+    starter: string | null,
     icon: File | null,
     requestId: string,
   ) {
@@ -50,11 +47,11 @@ export function StorePanel({ make }: { make: string | null }) {
     if (!made?.ok) return false;
     const app = made.data;
     let version = app.version;
-    if (community) {
+    if (starter) {
       const seeded = await save.run('starter', () =>
         api<AppCodeState>('POST', `/api/apps/${app.id}/code/starter`, {
           version,
-          template: COMMUNITY_STARTER,
+          template: starter,
         }),
       );
       if (seeded?.ok) version = seeded.data.version;

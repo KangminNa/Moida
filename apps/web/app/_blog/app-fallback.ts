@@ -1,6 +1,6 @@
-// 정적 앱의 검색용 기본 HTML (2026-11-25, docs/스토어.md 14장 A3). 정적 앱은 앱 JS가 글 · 목록을 그려서
-// 스크립트를 돌리지 않는 검색 로봇 · 읽기 도구에는 빈 화면이다. 그 주소의 데이터로 <noscript> 안에 제목 · 본문 · 글 링크를 싣는다.
-// 앱 JS가 도는 브라우저에는 보이지 않는다. 글 본문은 웹이 거른 HTML(renderMarkdown)이고, 그 밖의 글자는 모두 바꿔 싣는다
+// 정적 앱의 검색용 기본 HTML (2026-11-25, docs/스토어.md 14장 A3). 정적 앱은 앱 JS가 화면을 그려서
+// 스크립트를 돌리지 않는 검색 로봇 · 읽기 도구에는 빈 화면이다. 그 주소의 데이터로 <noscript> 안에 앱 이름 · 설명 · 페이지 링크를 싣는다.
+// 앱 JS가 도는 브라우저에는 보이지 않는다. 글자는 모두 바꿔 싣는다. 2026-12-02(Moida 2 S5c)부터 글은 앱 표의 줄이라 여기 없다
 
 const ESCAPES: Readonly<Record<string, string>> = {
   '&': '&amp;',
@@ -31,21 +31,13 @@ function list(items: unknown): string {
   return `<ul>${rows.join('')}</ul>`;
 }
 
-/** 데이터(웹이 html · dateText를 더한 것)로 만든 <noscript>. 실을 것이 없으면 빈 글 */
+/** 데이터(웹이 dateText를 더한 것)로 만든 <noscript>. 실을 것이 없으면 빈 글 */
 export function fallbackOf(data: Readonly<Record<string, unknown>>): string {
   const app = (data.app ?? {}) as { name?: unknown; description?: unknown };
-  const post = data.post as { title?: unknown; html?: unknown } | null | undefined;
-  const issue = data.issue as { title?: unknown; intro?: unknown } | null | undefined;
-  const menu = data.menu as { name?: unknown } | null | undefined;
   const parts: string[] = [];
-  if (post) parts.push(`<article><h1>${text(post.title)}</h1>${String(post.html ?? '')}</article>`);
-  else {
-    const title = issue?.title ?? menu?.name ?? app.name;
-    if (title) parts.push(`<h1>${text(title)}</h1>`);
-    const intro = issue?.intro ?? (menu ? null : app.description);
-    if (intro) parts.push(`<p>${text(intro)}</p>`);
-    parts.push(list(data.posts), list(data.issues));
-  }
+  if (app.name) parts.push(`<h1>${text(app.name)}</h1>`);
+  if (app.description) parts.push(`<p>${text(app.description)}</p>`);
+  parts.push(list(data.pages));
   const body = parts.join('');
   return body ? `<noscript><main>${body}</main></noscript>` : '';
 }

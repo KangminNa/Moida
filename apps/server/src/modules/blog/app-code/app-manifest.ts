@@ -34,8 +34,6 @@ export class AppManifest {
   static readonly PERMISSIONS: readonly string[] = ['microphone', 'camera', 'geolocation'];
   /** 회원이 있어야 뜻이 있는 규칙 */
   private static readonly BY_MEMBER: readonly string[] = ['member', 'owner'];
-  /** 표 · 칸 이름: SQL의 이름이 된다. 영문 소문자로 시작하는 소문자 · 숫자 · _ 40자까지 */
-  private static readonly NAME = /^[a-z][a-z0-9_]{0,39}$/;
   /** 모듈 이름 = 플러그인 이름 (PluginManifest.NAME과 같은 모양), 설정 칸 이름 */
   private static readonly COLOR = /^#[0-9a-f]{6}$/i;
   private static readonly LOGO = /^(?!\.)[^/\\\p{Cc}]{1,120}$/u;

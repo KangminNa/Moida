@@ -1,36 +1,5 @@
 {
   "topics": {
-    "blog.post.published": {
-      "fields": [
-        "postId",
-        "slug",
-        "title",
-        "status",
-        "appId",
-        "postVersion",
-        "excerpt?",
-        "approvalId?",
-        "outcome?"
-      ]
-    },
-    "blog.post.updated": {
-      "fields": ["postId", "slug", "title", "status", "appId", "postVersion"]
-    },
-    "blog.post.unpublished": {
-      "fields": ["postId", "slug", "title", "status", "appId", "postVersion"]
-    },
-    "blog.post.deleted": {
-      "fields": ["postId", "slug", "title", "status", "appId", "postVersion"]
-    },
-    "blog.post.publish_failed": {
-      "fields": ["postId", "approvalId", "outcome", "error", "currentVersion?"]
-    },
-    "blog.issue.published": {
-      "fields": ["issueId", "menuId", "number", "title", "approvalId?", "outcome?"]
-    },
-    "blog.issue.publish_failed": {
-      "fields": ["issueId", "approvalId", "outcome", "error"]
-    },
     "blog.page.changed": {
       "fields": ["pageId", "name", "visibility", "currentSeq"]
     },

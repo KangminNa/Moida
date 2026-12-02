@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { type Actor, EntityService, type Sql } from '../../platform';
 import { AppRepository } from '../app/app.repository';
-import { MenuRepository } from '../menu/menu.repository';
 import { Page } from './page';
 import type { EditPageInput, PageBuiltInput, SwitchPageInput } from './page.input';
 import { PageRepository } from './page.repository';
@@ -45,7 +44,7 @@ export class PageService extends EntityService<Page> {
     });
   }
 
-  /** 제목 · 공개 범위 · 방향 · 앱 · 메뉴 (메뉴를 정하면 그 메뉴를 잠가 페이지 하나 메뉴에 둘이 들어가지 않게) */
+  /** 제목 · 공개 범위 · 방향 · 앱 */
   async edit(actor: Actor, req: EditPageInput): Promise<Page> {
     actor.assertOwner();
     const spaceId = actor.requireSpace();
@@ -59,13 +58,6 @@ export class PageService extends EntityService<Page> {
         const app =
           req.appId === null ? null : await new AppRepository(tx).holder(spaceId, req.appId);
         page.moveToApp(app?.id ?? null, now);
-      }
-      if (req.menuId !== undefined) {
-        const menu =
-          req.menuId === null
-            ? null
-            : await new MenuRepository(tx).holder(spaceId, req.menuId, true);
-        page.placeIn(menu, menu ? await pages.othersIn(menu.id, page.id) : 0, now);
       }
       await pages.save(page);
       return page;

@@ -154,3 +154,16 @@ export class AppFeedView {
     };
   }
 }
+
+/** 관리자가 id로 찾은 공개하는 표의 줄 하나 (승인 화면, 쓴 회원까지) */
+export class AppRowFoundView {
+  constructor(
+    private readonly appId: string,
+    private readonly table: string,
+    private readonly row: AppDataRow,
+  ) {}
+
+  toJSON() {
+    return { appId: this.appId, table: this.table, row: { ...this.row } as AppDataRow };
+  }
+}

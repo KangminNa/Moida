@@ -14,7 +14,7 @@ import type { Agent } from '../agent/agent';
 import { AgentRepository } from '../agent/agent.repository';
 import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
-import { PostApproval } from '../approval/post-approval.policy';
+import { RowApproval } from '../approval/row-approval.policy';
 import { OutputRepository } from '../output/output.repository';
 import { LearnedRuleRepository } from '../rule/rule.repository';
 import { RunnerRepository } from '../runner/runner.repository';
@@ -175,17 +175,17 @@ export class ChatResultService extends BaseService {
             : failed.stage === ReviewLoop.ACCEPT
               ? accept
               : null;
-        // 받을 것이 글이면 이 대화의 일이 만든 초안을 실어 새로 만들지 않고 그 글을 고치게 한다 (2026-12-01)
+        // 받을 것이 글이면 이 대화의 일이 만든 임시 줄을 실어 새로 만들지 않고 그 줄을 고치게 한다 (2026-12-01, S5c부터 앱 표의 줄)
         const drafts =
           failed.stage === ReviewLoop.QA && missing === 'blog'
-            ? await this.lookups.visible('task-drafts', actor, await chats.chatTaskIds(chat))
+            ? await this.lookups.visible('task-rows', actor, await chats.chatTaskIds(chat))
             : new Map<string, string>();
         const round = before.length + 1;
         const message = prompts.fill(
           'result-fix',
           ReviewLoop.fixFields(failed, verdict, round, roundsMax, {
             replan: judged.replan,
-            drafts: [...drafts].map(([id, title]) => `- post_id ${id}: ${title}`).join('\n'),
+            drafts: [...drafts].map(([id, title]) => `- row_id ${id}: ${title}`).join('\n'),
           }),
         );
         const by = failed.stage === ReviewLoop.REVIEW ? ChatResult.BY_REVIEW : failed.stage;
@@ -312,7 +312,7 @@ export class ChatResultService extends BaseService {
   }
 
   /**
-   * 이 대화의 일이 만든 비공개 글에 공개 결재가 없으면 서버가 지금 버전으로 올린다 (2026-12-01, PostApproval):
+   * 이 대화의 일이 만든 임시 줄(글)에 공개 결재가 없으면 서버가 올린다 (2026-12-01, S5c부터 앱 표의 줄, RowApproval):
    * 같은 트랜잭션에서 아래 lockUncarded가 그 결재를 실을 것으로 보아 받을 것(글)이 채워지고 결과 카드에 실린다.
    * 대화를 잠근 뒤라 같은 글에 두 번 올리지 않는다 (기다리는 결재가 있으면 넘어간다)
    */
@@ -323,12 +323,9 @@ export class ChatResultService extends BaseService {
     chat: { id: string; spaceId: string; partnerId: string },
     now: Date,
   ): Promise<void> {
-    const drafts = await this.lookups.visible('task-drafts', actor, taskIds);
-    const versions = await this.lookups.visible('post-version', actor, [...drafts.keys()]);
-    const seen = await approvals.publishSeen(chat.spaceId, [...versions.keys()]);
-    for (const due of PostApproval.due(versions, seen))
-      await approvals.save(
-        PostApproval.forChat(chat, { ...due, label: drafts.get(due.postId) }, now),
-      );
+    const drafts = await this.lookups.visible('task-rows', actor, taskIds);
+    const seen = await approvals.publishSeen(chat.spaceId, [...drafts.keys()]);
+    for (const rowId of RowApproval.due(drafts, seen))
+      await approvals.save(RowApproval.forChat(chat, { rowId, label: drafts.get(rowId) }, now));
   }
 }

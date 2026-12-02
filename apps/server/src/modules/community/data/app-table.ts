@@ -5,6 +5,7 @@ import type {
   AppTableRow,
   AppTableWriteRule,
 } from '../community.tables';
+import { AppTableDeclared, type AppTableFeed } from './app-table-declared.policy';
 
 /** 조회의 조건 하나: 칸 · 연산 · 값 (값은 칸의 타입으로 바꾼 것) */
 export interface AppDataFilter {
@@ -53,7 +54,6 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
   static readonly ROWS_MAX = 100_000;
   static readonly ROWS_PER_MEMBER = 1_000;
   private static readonly UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-  private static readonly NAME = /^[a-z][a-z0-9_]{0,39}$/;
 
   /** 앱의 스키마 이름: app_<앱 id의 16진 32자> */
   static schemaOf(appId: string): string {
@@ -71,7 +71,7 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
     seq: number,
     now: Date,
   ): AppTable {
-    const { columns, read, write, publish, history, feed } = AppTable.specOf(name, spec);
+    const { columns, read, write, publish, history, feed } = AppTableDeclared.of(name, spec);
     return new AppTable(
       {
         id: BaseEntity.newId(),
@@ -133,10 +133,19 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
   }
 
   /** 공개한 줄을 RSS로 내는 법. 없으면 null */
-  get feed(): { title: string; summary: string | null; path: string } | null {
-    return (
-      (this.row.feed as { title: string; summary: string | null; path: string } | null) ?? null
-    );
+  get feed(): AppTableFeed | null {
+    return (this.row.feed as AppTableFeed | null) ?? null;
+  }
+
+  /** 줄의 제목 칸: RSS의 title, 없으면 text 칸 title (없으면 null) */
+  get titleColumn(): string | null {
+    if (this.feed) return this.feed.title;
+    return this.columns.title === 'text' ? 'title' : null;
+  }
+
+  /** 줄 하나의 앱 안 주소: RSS의 path, 없으면 ?id=<줄> */
+  pathOf(id: string): string {
+    return (this.feed?.path ?? '?id={id}').replace('{id}', id);
   }
 
   /** 기록 표의 이름 */
@@ -173,7 +182,10 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
 
   /** 보이는 버전이 다시 선언했다: 칸 · 규칙을 그 선언으로 바꾸고 연다 */
   declare(spec: unknown, seq: number, now: Date): void {
-    const { columns, read, write, publish, history, feed } = AppTable.specOf(this.row.name, spec);
+    const { columns, read, write, publish, history, feed } = AppTableDeclared.of(
+      this.row.name,
+      spec,
+    );
     this.put('columns', columns);
     this.put('read_rule', read);
     this.put('write_rule', write);
@@ -309,61 +321,5 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
           throw bad(`json 값은 ${AppTable.JSON_BYTES_MAX / 1024}KB까지예요`);
         return value;
     }
-  }
-
-  /** 이벤트로 온 선언 하나를 다시 본다 (blog가 검사한 값이지만 SQL의 이름이 되므로 여기서도 거른다) */
-  private static specOf(
-    name: string,
-    spec: unknown,
-  ): {
-    columns: Record<string, string>;
-    read: AppTableReadRule;
-    write: AppTableWriteRule;
-    publish: boolean;
-    history: boolean;
-    feed: { title: string; summary: string | null; path: string } | null;
-  } {
-    const { columns, read, write, publish, history, feed } = (spec ?? {}) as Record<
-      string,
-      unknown
-    >;
-    const listed = Object.entries((columns ?? {}) as Record<string, unknown>);
-    const reserved =
-      publish === true
-        ? [...AppTable.BUILT_IN, AppTable.STATUS, AppTable.PUBLISHED_AT]
-        : AppTable.BUILT_IN;
-    const named = (text: string) => AppTable.NAME.test(text) && !reserved.includes(text);
-    if (!AppTable.NAME.test(name) || name.includes('__') || listed.length === 0)
-      throw new RuleViolation(`표 선언이 틀렸어요: ${name}`);
-    for (const [column, type] of listed)
-      if (!named(column) || typeof type !== 'string' || !(type in AppTable.SQL_TYPES))
-        throw new RuleViolation(`칸 선언이 틀렸어요: ${name}.${column}`);
-    if (!['anyone', 'member', 'owner', 'admin'].includes(String(read)))
-      throw new RuleViolation(`읽기 규칙이 틀렸어요: ${name}`);
-    if (!['member', 'owner', 'admin'].includes(String(write)))
-      throw new RuleViolation(`쓰기 규칙이 틀렸어요: ${name}`);
-    const kinds = Object.fromEntries(listed) as Record<string, string>;
-    return {
-      columns: kinds,
-      read: read as AppTableReadRule,
-      write: write as AppTableWriteRule,
-      publish: publish === true,
-      history: history === true,
-      feed: publish === true ? AppTable.feedOf(name, feed, kinds) : null,
-    };
-  }
-
-  /** RSS 선언 (blog가 검사한 값: 칸이 이 표의 text 칸인지만 다시 본다) */
-  private static feedOf(
-    name: string,
-    raw: unknown,
-    columns: Readonly<Record<string, string>>,
-  ): { title: string; summary: string | null; path: string } | null {
-    if (raw === undefined || raw === null) return null;
-    const { title, summary, path } = raw as Record<string, unknown>;
-    const text = (value: unknown) => typeof value === 'string' && columns[value] === 'text';
-    if (!text(title) || (summary != null && !text(summary)) || typeof path !== 'string')
-      throw new RuleViolation(`RSS 선언이 틀렸어요: ${name}`);
-    return { title: String(title), summary: summary == null ? null : String(summary), path };
   }
 }

@@ -2,8 +2,6 @@
 
 import Link from 'next/link';
 import { useRef, useState } from 'react';
-import { useApps } from '../../_blog/live';
-import type { EditablePost, MenuList, PageDetail } from '../../_blog/types';
 import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { useLiveValue } from '../../_lib/use-live';
@@ -20,15 +18,11 @@ const KINDS: ReadonlyArray<readonly [string, string]> = [
   ['link', '스크랩'],
   ['session', '세션'],
   ['wiki', '위키'],
-  ['post', '글'],
 ];
 const KIND_LABELS = Object.fromEntries(KINDS);
 const VISIBILITY: Record<string, string> = {
   private: '비공개',
   public: '공개',
-  draft: '임시',
-  published: '공개',
-  unlisted: '링크 공개',
 };
 /** 기간: 최근 며칠 (null이면 전체) */
 const PERIODS: ReadonlyArray<readonly [number | null, string]> = [
@@ -43,12 +37,6 @@ const NO_TOPICS: readonly string[] = [];
 function mergePages(before: LibraryPage, more: LibraryPage): LibraryPage {
   return { ...more, items: [...before.items, ...more.items] };
 }
-
-/** 줄의 종류마다 올릴 수 있는 메뉴 종류 (서버 Menu.assertHolds와 같다) */
-const MENU_KINDS: Record<string, readonly string[]> = {
-  post: ['posts'],
-  page: ['pages', 'page'],
-};
 
 /** 한 번에 휴지통으로 보낼 수 있는 수 (서버 TrashLibraryInput.MAX) */
 const TRASH_MAX = 100;
@@ -84,16 +72,11 @@ export function LibraryPanel() {
     () => api<ProjectRules>('GET', '/api/project-rules'),
     NO_TOPICS,
   );
-  const menus = useLiveValue('menus', () => api<MenuList>('GET', '/api/menus'), NO_TOPICS);
-  /** 메뉴 이름 앞에 붙일 앱 이름 (스토어 1-5: 메뉴 주소는 앱 안에서 하나라 이름이 겹칠 수 있다) */
-  const apps = useApps();
-  const appName = (id: string) => apps.data?.apps.find((a) => a.id === id)?.name ?? '';
-  const place = useAction();
   const trash = useAction();
   const picks = usePicks();
   const items = list.data?.items ?? null;
 
-  /** 고른 줄을 휴지통으로. 되살리기는 그 종류의 화면(위키 · 세션 · 결과물 · 글의 휴지통)에서 */
+  /** 고른 줄을 휴지통으로. 되살리기는 그 종류의 화면(위키 · 세션 · 결과물의 휴지통)에서 */
   function trashPicked() {
     const picked = [...picks.picked].map((key) => {
       const at = key.indexOf(':');
@@ -116,25 +99,6 @@ export function LibraryPanel() {
           return list.reload();
         },
       },
-    );
-  }
-
-  /** 메뉴에 올리기 · 빼기: 지금 version을 읽어 함께 보낸다 (보관함 줄에는 version이 없다) */
-  function moveTo(kind: string, id: string, menuId: string | null) {
-    const path = kind === 'post' ? `/api/posts/${id}` : `/api/pages/${id}`;
-    void place.run(
-      id,
-      async () => {
-        const now = await (kind === 'post'
-          ? api<EditablePost>('GET', path)
-          : api<PageDetail>('GET', path));
-        if (!now.ok) return now;
-        const { version } = now.data;
-        return kind === 'post'
-          ? api('POST', `${path}/menu`, { version, menuId })
-          : api('PATCH', path, { version, menuId });
-      },
-      { done: menuId ? '메뉴에 올림' : '메뉴에서 뺌', reload: list.reload },
     );
   }
 
@@ -202,7 +166,6 @@ export function LibraryPanel() {
       </div>
       {project && <p className="note">프로젝트로 거르면 세션만 보여요</p>}
       {list.error && <p className="error">{list.error}</p>}
-      {place.problem && <p className="error">{place.problem}</p>}
       {trash.problem && <p className="error">{trash.problem}</p>}
       {items && items.length > 0 && (
         <div className="row">
@@ -260,24 +223,6 @@ export function LibraryPanel() {
                     .join(' · ')}
                 </small>
               </div>
-              {MENU_KINDS[i.kind] && (menus.data?.menus.length ?? 0) > 0 && (
-                <select
-                  className="input small"
-                  aria-label={`${i.title} 메뉴`}
-                  value={i.placeId ?? ''}
-                  disabled={place.busy === i.id}
-                  onChange={(e) => moveTo(i.kind, i.id, e.target.value || null)}
-                >
-                  <option value="">메뉴 없음</option>
-                  {menus.data?.menus
-                    .filter((m) => MENU_KINDS[i.kind]?.includes(m.kind))
-                    .map((m) => (
-                      <option key={m.id} value={m.id}>
-                        {appName(m.appId)} › {m.name}
-                      </option>
-                    ))}
-                </select>
-              )}
               {i.url && (
                 <NewTabLink className="ghost small" href={i.url}>
                   열기

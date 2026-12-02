@@ -14,7 +14,6 @@ export const dynamic = 'force-dynamic';
 /** 예전 관리 시트 주소 (?sheet=이름). 이미 저장된 링크가 있어서 콘솔 주소로 넘긴다 */
 const OLD_SHEETS: Record<string, string> = {
   sessions: '/admin/sessions',
-  posts: '/admin/posts',
   blog: '/admin/site',
   plugins: '/admin/plugins',
   devices: '/admin/devices',

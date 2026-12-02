@@ -275,7 +275,7 @@ assistant(
   {
     type: 'tool_use',
     id: 'toolu_2',
-    name: 'mcp__moida__blog_save_draft',
+    name: 'mcp__moida__app_row_save',
     input: { title: '초안', body: '본문은 기록에 남기지 않는다' },
   },
 );

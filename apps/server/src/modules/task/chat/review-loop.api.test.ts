@@ -320,33 +320,24 @@ describe('검토 루프', () => {
     try {
       const chat = await open('글 하나 써서 공개해 줘');
       const turn = await job(chat.id, 'turn');
-      const menu = ok(
-        await api.request('POST', '/api/menus', owner, {
-          requestId: randomUUID(),
-          appId: await api.blogApp(owner),
-          kind: 'posts',
-          name: `루프 글 ${randomUUID().slice(0, 6)}`,
-        }),
-        201,
-      );
-      const saved = await tool(turn.run_token, 'blog_save_draft', {
+      const saved = await tool(turn.run_token, 'app_row_save', {
         request_id: randomUUID(),
-        title: '루프를 지날 글',
-        body_md: '본문',
-        menu_id: menu.id,
+        app_id: await api.blogApp(owner),
+        table: 'posts',
+        values: { title: '루프를 지날 글', body: '본문' },
       });
-      const asked = await tool(turn.run_token, 'blog_post_publish', {
+      const asked = await tool(turn.run_token, 'app_row_publish', {
         request_id: randomUUID(),
-        post_id: saved.post_id,
+        row_id: saved.row_id,
         note: '공개해도 될까요',
       });
       await drain();
       const review = await job(chat.id, 'review');
       assert.equal(review.agent.id, pair.id, '검토는 대표의 짝이');
-      assert.match(review.instruction, /바로 공개된다 \(검수 승인\)[\s\S]*## 공개할 글\n- 글 id/);
-      assert.ok(
-        (review.task.payload.refs as Json[]).some((r) => r.id === saved.post_id),
-        '검토 일은 그 글을 읽는다',
+      assert.match(
+        review.instruction,
+        new RegExp(`바로 공개된다 \\(검수 승인\\)[\\s\\S]*## 공개할 글\\n- 줄 id ${saved.row_id}`),
+        '검토 일은 그 줄을 app_rows로 읽는다',
       );
       await done(review, PASS);
       await done(await job(chat.id, 'accept'), PASS);

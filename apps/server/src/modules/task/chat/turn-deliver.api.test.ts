@@ -18,7 +18,7 @@ let restoreReviewer: (() => Promise<void>) | undefined;
 let db: Database;
 let runner: string;
 let worker: OutboxWorker;
-let menuId: string;
+let blogId: string;
 
 function ok(res: ApiResult, status = 200): Json {
   assert.equal(res.status, status, res.text);
@@ -111,16 +111,7 @@ before(async () => {
       version: device.version,
     }),
   );
-  const menu = ok(
-    await api.request('POST', '/api/menus', owner, {
-      requestId: randomUUID(),
-      appId: await api.blogApp(owner),
-      kind: 'posts',
-      name: `받을 것 글 ${randomUUID().slice(0, 6)}`,
-    }),
-    201,
-  );
-  menuId = menu.id;
+  blogId = await api.blogApp(owner);
 });
 after(async () => {
   await restoreReviewer?.();
@@ -214,73 +205,14 @@ describe('회차의 받을 것 (O-3 set_deliver)', () => {
     assert.deepEqual([card.deliver, card.passed], ['file', true]);
   });
 
-  test('받을 것이 글인데 발행 승인 없이 초안만 남기면, 다시 맡긴 회차에 그 대화의 초안을 실어 새로 만들지 않게 한다 (2026-12-01)', async () => {
-    const chat = await open('오늘 소식 글로 올려 줘', { deliver: 'blog' });
-    const job = await turnJob(chat.id);
-    const draft = await tool(job.run_token, 'blog_save_draft', {
-      request_id: 'turn-draft',
-      title: `오늘 소식 ${randomUUID().slice(0, 6)}`,
-      body_md: '본문',
-    });
-    await done(job, '초안을 저장했어요');
-    await drain();
-    const room = await detail(chat.id);
-    assert.equal(room.turns.length, 2);
-    const [again] =
-      await db.sql`SELECT instruction FROM task.tasks WHERE id = ${room.turns[1].taskId}`;
-    assert.match(String(again?.instruction), new RegExp(`post_id ${draft.post_id}`));
-    assert.match(String(again?.instruction), /새 글을 만들지 말고/);
-  });
-
-  test('대화마다 글 하나: 같은 대화가 만든 비공개 글이 있으면 새 글은 409로 그 글을 알려 주고, post_id로는 고친다 (2026-12-01)', async () => {
-    const chat = await open('한 줄 소식 글로 써 줘');
-    const job = await turnJob(chat.id);
-    const title = `한 줄 소식 ${randomUUID().slice(0, 6)}`;
-    const first = await tool(job.run_token, 'blog_save_draft', {
-      request_id: 'one-a',
-      title,
-      body_md: '본문',
-      menu_id: menuId,
-    });
-    const again = await call(job.run_token, 'blog_save_draft', {
-      request_id: 'one-b',
-      title: '또 다른 글',
-      body_md: '본문',
-      menu_id: menuId,
-    });
-    assert.match(String(again.error), new RegExp(`이 대화의 비공개 글을 고쳐요: ${first.post_id}`));
-    // 응답을 못 받아 같은 request_id로 다시 보내면 처음 글 그대로 (막지 않는다)
-    const retry = await tool(job.run_token, 'blog_save_draft', {
-      request_id: 'one-a',
-      title,
-      body_md: '본문',
-      menu_id: menuId,
-    });
-    assert.equal(retry.post_id, first.post_id);
-    const fixed = await tool(job.run_token, 'blog_save_draft', {
-      request_id: 'one-c',
-      post_id: first.post_id,
-      base_version: first.version,
-      title,
-      body_md: '고친 본문',
-    });
-    assert.equal(fixed.post_id, first.post_id);
-    const mine = await tool(job.run_token, 'blog_posts', { menu_id: menuId, limit: 50 });
-    assert.equal(
-      mine.posts.filter((p: Json) => p.title === title).length,
-      1,
-      '이 대화의 글은 하나',
-    );
-  });
-
-  test('비공개 글에 공개 승인이 없으면 서버가 올려 결과 카드에 싣는다: 다시 맡기지 않고 두 번 올리지 않는다 (2026-12-01)', async () => {
+  test('앱 표의 임시 줄(글)에 공개 승인이 없으면 서버가 올려 결과 카드에 싣는다: 다시 맡기지 않고 두 번 올리지 않는다 (2026-12-01 → S5c)', async () => {
     const chat = await open('오늘 링크 글로 올려 줘', { deliver: 'blog' });
     const job = await turnJob(chat.id);
-    const saved = await tool(job.run_token, 'blog_save_draft', {
-      request_id: 'server-asks',
-      title: `오늘 링크 ${randomUUID().slice(0, 6)}`,
-      body_md: '본문',
-      menu_id: menuId,
+    const saved = await tool(job.run_token, 'app_row_save', {
+      request_id: randomUUID(),
+      app_id: blogId,
+      table: 'posts',
+      values: { title: `오늘 링크 ${randomUUID().slice(0, 6)}`, body: '본문' },
     });
     await done(job, '글을 저장했어요');
     await drain();
@@ -289,11 +221,11 @@ describe('회차의 받을 것 (O-3 set_deliver)', () => {
     assert.equal(room.turns.length, 1, '받을 것이 채워져 다시 맡기지 않는다');
     const asked = await db.sql`
       SELECT task_id, target_version, card_id, status FROM task.approvals
-      WHERE action = 'blog.post.publish' AND target_id = ${saved.post_id}`;
+      WHERE action = 'app.row.publish' AND target_id = ${saved.row_id}`;
     assert.equal(asked.length, 1, '한 번만 올린다');
     assert.deepEqual(
       [asked[0]?.task_id, asked[0]?.target_version, asked[0]?.status],
-      [null, saved.version, 'pending'],
+      [null, 1, 'pending'],
     );
     // 결과 카드에 실리는 것은 전달 전 검토(대표 확인)를 지난 뒤다 (review-loop.api.test.ts)
   });

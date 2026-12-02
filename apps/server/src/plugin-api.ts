@@ -30,6 +30,8 @@
 //     (email의 메일 링크가 다른 서버 주소로 가던 것)
 // 0.25 (2026-12-02, Moida 2 찾기): work.noteSource(uses의 source) — 에이전트가 부른 동작이 그 일의 출처 장부에 검색어 · 읽은 페이지를
 //     남긴다 (web-search · browser-tabs). SourceTier — 주소의 출처 등급 (공식 · 원문 · 언론 · 커뮤니티 · 모름)
+// 0.26 (2026-12-02, Moida 2 S5c 블로그 → 앱): lookup:post-public을 lookup:row-public으로 — 공개 앱의 공개하는 표에서 공개한 줄
+//     (줄 id → 앱 안 주소). 글 이벤트 blog.post.*는 없어지고 처음 공개한 줄은 community.app_row.published { appId, table, rowId, title, summary, path }
 export {
   ActionResult,
   Actor,

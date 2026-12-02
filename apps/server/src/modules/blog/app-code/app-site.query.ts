@@ -80,7 +80,7 @@ export class AppSiteQuery extends BaseQuery {
         actor.kind === 'owner' && actor.spaceId === app.space_id ? `/admin/store/${app.id}` : null,
     };
     // 주소는 묶음의 파일이다 (스토어 9.13). 데이터는 그 주소의 것 (앱 JS가 읽는다, 스토어 14 A3:
-    // 글 · 메뉴 · 호 주소면 그 글 · 메뉴 · 호, 앱 안의 화면 주소면 데이터의 screen이 missing이고 앱 JS가 그린다)
+    // 앱 안의 화면 이름이면 screen이 view, 커뮤니티 글이면 topic, 그 밖은 missing이고 앱 JS가 그린다)
     const file = AppSiteQuery.staticFile(code, req.path);
     const text =
       file !== null && AppCodeBundle.isHtml(file)
@@ -88,8 +88,7 @@ export class AppSiteQuery extends BaseQuery {
         : null;
     if (text === null)
       return new AppScreenStaticView(code.seq, file, null, manifest.hosts, null, access);
-    const data = await this.screens.screen(actor, app, base, site, req.path, req.cursor);
-    if (data instanceof AppScreenRedirectView) return data;
+    const data = await this.screens.screen(actor, app, base, site, req.path);
     return new AppScreenStaticView(code.seq, file, text, manifest.hosts, data, access);
   }
 

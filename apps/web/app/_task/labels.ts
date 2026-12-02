@@ -36,7 +36,8 @@ export const APPROVAL_STATUS: Record<string, string> = {
   cancelled: '취소',
 };
 
-export const PUBLISH_POST = 'blog.post.publish';
+/** 공개하는 앱 표의 줄 공개 (글 공개, 2026-12-02부터 블로그 글은 앱 표의 줄) */
+export const PUBLISH_ROW = 'app.row.publish';
 export const RAISE_LIMIT = 'task.agent.raise_limit';
 /** browser-tabs 패키지의 승인된 클릭: AI가 멈춘 마지막 버튼을 러너가 붙잡아 올린다. 승인하면 러너가 같은 버튼인지 보고 누른다 */
 export const PUBLISH_SITE = 'browser.site.publish';
@@ -88,7 +89,7 @@ export const APPROVE_LABELS: Record<string, string> = {
 };
 
 export const ACTION_LABELS: Record<string, string> = {
-  [PUBLISH_POST]: '글 공개',
+  [PUBLISH_ROW]: '글 공개',
   [PUBLISH_SITE]: '브라우저 버튼 누르기',
   [LOGIN_SITE]: '로그인 필요',
   [ORIGINS_SITE]: '사이트 허용 출처 더하기',

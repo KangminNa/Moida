@@ -9,7 +9,7 @@ import { ApiClient } from '../../../testing/api-client';
 
 /** 방문자가 부른 결과. 열림(2xx · 없는 것 404)과 막힘(400 · 401 · 403 · 422)을 무리로 나눠 적는다 */
 const VISITOR_GET: Readonly<Record<string, number>> = {
-  // 방문자에게 열림: 공개 글 · 그래프 · 카테고리 · 위키, 사이트 정보, 설치 상태, 로그인 방법, 상태 확인
+  // 방문자에게 열림: 그래프 · 카테고리 · 위키, 사이트 정보, 설치 상태, 로그인 방법, 상태 확인
   'GET /api/auth/methods': 200,
   'GET /api/categories': 200,
   'GET /api/graph/public': 200,
@@ -18,7 +18,6 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   // 기능 패키지의 입구: 없는 패키지 · 경로는 404, 동작마다 권한은 패키지의 allow (package.api.test.ts)
   'GET /api/p/:plugin/*rest': 404,
   'GET /api/pages': 200,
-  'GET /api/menus': 200,
   // 스토어 1단계: 공개 앱 목록은 누구나, 없는 앱 · 아이콘은 404
   'GET /api/apps': 200,
   // 스토어 3-0: 도메인으로 여는 공개 앱 (웹이 Host로 앱을 고른다). 연결 확인 값은 앱 도메인에서만 (기본 도메인은 404)
@@ -48,6 +47,11 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/community/admin/:appId/data': 403,
   'GET /api/community/admin/:appId/data/:table': 403,
   'GET /api/community/admin/:appId/export': 403,
+  'GET /api/community/admin/:appId/data/:table/:id/history': 403,
+  'GET /api/community/admin/rows/:rowId': 403,
+  // 앱 표의 공개 줄 · RSS (Moida 2 S5): 앱 도메인 · 공통 앱 도메인에서만 (기본 도메인에서는 없는 주소)
+  'GET /api/community/rows/:appId/:table': 404,
+  'GET /api/community/feed/:appId': 404,
   // 앱 함수 (docs/앱함수.md): 함수 탭은 관리자만, 함수 칸의 입구(api/fn)는 이번 호출의 토큰이 있어야 (없으면 401)
   'GET /api/community/admin/:appId/functions': 403,
   'GET /api/fn/data/:table': 401,
@@ -58,17 +62,13 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   // 스토어 1-6: 앱 화면 · 앱 코드의 파일은 누구나 (없는 앱 · 비공개 앱은 404)
   'GET /api/apps/site/:slug/screen': 404,
   'GET /api/apps/site/:slug/files/*path': 404,
-  'GET /api/issues': 200,
   'GET /api/pages/site/*path': 404,
   'GET /api/plugins': 200,
-  'GET /api/posts': 200,
   'GET /api/space': 200,
   // 사이트 로고: 누구나 보지만 올린 적이 없으면 404
   'GET /api/space/logo': 404,
   'GET /api/wikis': 200,
-  'GET /api/files/:hash': 404,
   'GET /api/plugins/:name/settings': 404,
-  'GET /api/posts/by-slug/:slug': 404,
   'GET /api/wikis/:id': 404,
   // AI 도구 연결: OAuth 안내 문서와 승인 시작
   'GET /.well-known/oauth-authorization-server': 200,
@@ -122,7 +122,6 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   // 결과물 공유 링크: 목록은 관리자만, 링크로 열기는 누구나 (없는 링크는 404, 기획서 결정 2026-11-19)
   'GET /api/output-shares': 403,
   'GET /api/output-shares/open/:token': 404,
-  'GET /api/posts/:id': 403,
   'GET /api/push/key': 403,
   'GET /api/profile': 403,
   'GET /api/rules': 403,
@@ -140,8 +139,6 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/apps/:id/code/versions/:seq/changes': 403,
   'GET /api/apps/:id/code/versions/:seq/zip': 403,
   'GET /api/pages/:id/revisions/:seq/changes': 403,
-  'GET /api/issues/:id': 403,
-  'GET /api/issues/by-number/:app/:menu/:number': 400,
   'GET /api/library': 403,
   'GET /api/link-preview': 400,
   'GET /api/link-preview/image': 400,
@@ -171,6 +168,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
 const FILL: Readonly<Record<string, string>> = {
   id: '01a1a000-0000-7000-8000-000000000000',
   appId: '01a1a000-0000-7000-8000-000000000001',
+  rowId: '01a1a000-0000-7000-8000-000000000002',
   seq: '1',
   hash: 'a'.repeat(64),
   slug: 'no-such-post',

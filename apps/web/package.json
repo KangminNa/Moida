@@ -12,13 +12,6 @@
     "library": "MOIDA_WRITE_LIBRARY=1 node --test --disable-warning=MODULE_TYPELESS_PACKAGE_JSON app/_blog/moida-catalog.test.ts"
   },
   "dependencies": {
-    "@tiptap/core": "3.31.4",
-    "@tiptap/extension-image": "3.31.4",
-    "@tiptap/extension-text-align": "3.31.4",
-    "@tiptap/extensions": "3.31.4",
-    "@tiptap/pm": "3.31.4",
-    "@tiptap/react": "3.31.4",
-    "@tiptap/starter-kit": "3.31.4",
     "next": "16.4.6",
     "pretendard": "1.3.9",
     "react": "19.3.0",

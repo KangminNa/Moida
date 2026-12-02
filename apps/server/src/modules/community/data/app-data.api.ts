@@ -28,11 +28,13 @@ import {
   DataRowInput,
   DataWriteInput,
   FeedInput,
+  PublishRowInput,
 } from './app-data.input';
 import { AppDataQuery } from './app-data.query';
 import { AppDataService } from './app-data.service';
 import type {
   AppFeedView,
+  AppRowFoundView,
   AppRowHistoryView,
   AppRowsAddedView,
   AppRowsView,
@@ -214,5 +216,17 @@ export class AppFeedController {
       FeedInput.from(appId).appId,
       DataListInput.from(table, query),
     );
+  }
+}
+
+// 관리자: 공개하는 표의 줄 하나를 id로 (Moida 2 S5c, 승인 화면이 공개할 글(app.row.publish의 대상)을 보인다)
+//   GET api/community/admin/rows/:rowId
+@Controller('api/community/admin/rows')
+export class AppRowAdminController {
+  constructor(private readonly rows: AppRowQuery) {}
+
+  @Get(':rowId')
+  row(@CurrentActor() actor: Actor, @Param('rowId') rowId: string): Promise<AppRowFoundView> {
+    return this.rows.adminRow(actor, PublishRowInput.from({ row_id: rowId }).rowId);
   }
 }

@@ -25,7 +25,7 @@
 |---|---|---|---|
 | `moida.open` | `if (!moida.open) …` | 회원 · 데이터를 쓸 수 있는 화면인가 (앱의 도메인으로 연 공개 화면). 거짓이면 안내를 그린다 | 기본 |
 | `moida.page` | `moida.page` | 이 화면 주소의 데이터 (화면에 실려 온 moida-data 블록, 없으면 null) | 기본 |
-| `moida.data` | `await moida.data('posts/<글>')` | 그 주소의 데이터 ('' 첫 화면 · 'posts/<글>' · 'm/<메뉴>' · 'm/<메뉴>/<번호>'). 다른 공개 앱의 글이면 { redirect } | 기본 |
+| `moida.data` | `await moida.data('')` | 그 주소의 데이터 (약속 moida: 2: '' 첫 화면 · 't/<글 id>'). 글 · 목록은 앱 표라 moida.from으로 | 기본 |
 | `moida.me` | `const { member } = await moida.me()` | 로그인한 회원 (없으면 member가 null) | 기본 |
 | `moida.login` | `moida.login() · moida.join() · await moida.logout()` | 가입 · 로그인은 Moida의 고정 화면이 한다 (비밀번호는 앱 코드를 거치지 않는다). 끝나면 지금 주소로 돌아온다 | 기본 |
 | `moida.from` | `await moida.from('표').select().eq('칸', 값).order('칸', 'desc').limit(10)` | moida.json에 선언한 앱 데이터 표 읽기 → { rows, more }. 조건 eq neq gt gte lt lte, 내 줄만 .mine(). 쓰기 insert · update(id) · delete(id). 기본 도메인 · 격리된 화면에서는 누구나 읽는 표(read anyone)의 읽기만 (공개하는 표는 공개한 줄만) | 기본 |

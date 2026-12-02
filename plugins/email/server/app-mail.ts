@@ -82,7 +82,7 @@ async function sendAfter(work: Work, s: AppMailSettings): Promise<Date | null> {
 /** 연결한 글이 모두 공개됐는가 (없으면 그렇다) */
 async function postsPublic(work: Work, posts: readonly string[]): Promise<boolean> {
   if (posts.length === 0) return true;
-  const found = await work.lookup('post-public', posts);
+  const found = await work.lookup('row-public', posts);
   return posts.every((p) => found.has(p));
 }
 

@@ -9,7 +9,7 @@ import { ApiClient, type ApiResult, TestUser } from './api-client';
 // 보는 사람별: 방문자 · write 기기는 켜기 · 설정 · 테스트 메일을 하지 못한다.
 // 운영의 메일 서버는 TLS(465)로만 붙는다: TLS 없는 테스트용 SMTP 서버에는 로그인까지 가지 못하고 실패로 답한다
 // (보내기의 주고받기는 plugins/email/server/email.test.ts가 본다).
-// 앱 소식 구독: 방문자의 신청 → 확인 → 글 공개 → 소식 → 관리자의 보내기 → 에이전트(deliver) → 해지.
+// 앱 소식 구독: 방문자의 신청 → 확인 → 글(앱 표 posts의 줄) 공개 → 소식 → 관리자의 보내기 → 에이전트(deliver) → 해지.
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 읽는 테스트 (모양은 assert가 본다)
 type Json = Record<string, any>;
@@ -176,29 +176,32 @@ describe('앱 소식 구독 (email)', () => {
   });
 
   test('글이 공개되면 소식이 생기고, 관리자가 보내기를 눌러야 나간다', async () => {
-    const created = await api.request('POST', '/api/posts', owner, {
-      appId,
-      requestId: randomUUID(),
-      title: '구독 소식 글',
-      body: '## 소제목\n\n**성수**에 새 카페가 [세 곳](https://x.example) 생겼어요.',
-    });
-    assert.equal(created.status, 201, created.text);
-    const post = created.json() as Json;
+    const rows = `/api/community/admin/${appId}/data/posts`;
     ok(
-      await api.request('POST', `/api/posts/${post.id}/status`, owner, {
-        version: post.version,
-        status: 'published',
+      await api.request('POST', rows, owner, {
+        rows: [
+          { title: '구독 소식 글', summary: '성수에 새 카페가 세 곳 생겼어요.', body: '본문' },
+        ],
       }),
+      201,
     );
+    const row = ((ok(await api.get(rows, owner)).rows as Json[]) ?? []).find(
+      (r) => r.title === '구독 소식 글',
+    ) as Json;
+    assert.ok(row);
+    const published = await api.request('PATCH', `${rows}/${row.id}/status`, owner, {
+      status: 'published',
+    });
+    assert.equal(published.status, 204, published.text);
     await drain();
     const view = ok(await api.get(`${BASE}/overview`, owner));
     const send = (view.sends as Json[]).find((s) => s.title === '구독 소식 글');
     assert.ok(send);
     assert.equal(send.status, 'ready');
     assert.equal(send.total, 1);
-    assert.equal(send.link, `https://moida.example/blog/posts/${encodeURIComponent(post.slug)}`);
-    // 글의 앞부분(문법을 걷은 글자)이 소식에 남아 메일의 요약이 된다 (2026-11-29)
-    assert.equal(send.preview, '소제목 성수에 새 카페가 세 곳 생겼어요.');
+    assert.equal(send.link, `https://moida.example/blog/?id=${row.id}`);
+    // 줄의 요약 칸이 소식에 남아 메일의 요약이 된다
+    assert.equal(send.preview, '성수에 새 카페가 세 곳 생겼어요.');
     assert.equal((await api.get(`${BASE}/overview`, TestUser.visitor)).status, 403);
     assert.equal((await visitor(`sends/${send.id}/start`)).status, 403);
 

@@ -12,12 +12,11 @@
   "handWrittenLoad": ["apps/web/app/admin/notices/PushBox.tsx"],
   "longFiles": {
     "apps/runner/src/code-stage.ts": 367,
-    "apps/runner/src/job-run.ts": 317,
+    "apps/runner/src/job-run.ts": 316,
     "apps/server/src/modules/task/task/task.ts": 464,
     "apps/server/src/modules/vault/change/change-op.ts": 797,
     "apps/web/app/_vault/GraphBoard.tsx": 334,
     "apps/web/app/_vault/graph-scene.ts": 690,
-    "apps/web/app/admin/posts/PostEditor.tsx": 451,
     "apps/web/app/admin/wiki/WikiPanel.tsx": 637,
     "plugins/code-github/server/operations.ts": 382
   }

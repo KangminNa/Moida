@@ -1,6 +1,5 @@
 import type { Approval } from '../approval/approval';
 import { Task } from '../task/task';
-import { TaskRefs } from '../task/task-refs.policy';
 import type { ChatReviewVerdict, ReviewStage, ReviewTrail } from './chat.view';
 import type { ChatTurnRow } from './chat-history.policy';
 import { ChatResult } from './chat-result.policy';
@@ -67,9 +66,9 @@ export class ReviewLoop {
   private static readonly NOTE_MAX = 300;
   private static readonly NOTES_MAX = 10;
 
-  /** 검수 승인을 켰을 때 루프를 통과하면 검토자가 승인하는 앱 안의 공개 (원칙 7의 예외). 호 발행은 호 안의 글을 읽는 길이 없어 관리자에게 */
-  static readonly SELF_APPROVED: readonly string[] = ['blog.post.publish', 'blog.app_code.show'];
-  private static readonly POST = 'blog.post.publish';
+  /** 검수 승인을 켰을 때 루프를 통과하면 검토자가 승인하는 앱 안의 공개 (원칙 7의 예외): 앱 표의 글(줄) · 앱 화면 */
+  static readonly SELF_APPROVED: readonly string[] = ['app.row.publish', 'blog.app_code.show'];
+  private static readonly ROW = 'app.row.publish';
   private static readonly APP = 'blog.app_code.show';
   /** 대표 확인의 다음 (result-accept의 next) */
   static readonly REPLAN = 'replan';
@@ -220,40 +219,28 @@ export class ReviewLoop {
    * 러너가 공개될 코드를 작업 폴더 app/에 받고 blog의 app_code_base가 읽는다)
    */
   static lookAt(actions: readonly Approval[]): Record<string, unknown> {
-    const posts = actions.filter((a) => a.action === ReviewLoop.POST);
+    // 앱 표의 글(줄)은 검토 에이전트가 app_rows로 읽는다 (모든 에이전트가 write를 가진다): 읽기 허락을 따로 싣지 않는다
     const app = actions.find((a) => a.action === ReviewLoop.APP);
-    const refs = posts.map((p) => ({
-      kind: 'post',
-      id: p.targetId,
-      title: p.note ?? '검토할 글',
-      private: true,
-      url: null,
-      browser: false,
-      image: false,
-    }));
-    return {
-      ...(app
-        ? {
-            inspect: {
-              approvalId: app.id,
-              action: app.action,
-              targetKind: app.targetKind,
-              targetId: app.targetId,
-            },
-          }
-        : {}),
-      ...TaskRefs.of(refs.length > 0 ? { refs } : null).payload,
-    };
+    return app
+      ? {
+          inspect: {
+            approvalId: app.id,
+            action: app.action,
+            targetKind: app.targetKind,
+            targetId: app.targetId,
+          },
+        }
+      : {};
   }
 
   /** 지시문 틀 result-review의 글 · 앱 자리와 검수 승인으로 바로 공개되는지 */
   static lookFields(actions: readonly Approval[], approves: boolean) {
-    const posts = actions.filter((a) => a.action === ReviewLoop.POST).map((a) => a.targetId);
+    const rows = actions.filter((a) => a.action === ReviewLoop.ROW).map((a) => a.targetId);
     const app = actions.find((a) => a.action === ReviewLoop.APP)?.targetId ?? null;
     return {
-      posts: posts.length > 0 ? posts.map((id) => `- 글 id ${id}`).join('\n') : null,
+      posts: rows.length > 0 ? rows.map((id) => `- 줄 id ${id}`).join('\n') : null,
       app,
-      approves: approves && (posts.length > 0 || app !== null) ? 'true' : null,
+      approves: approves && (rows.length > 0 || app !== null) ? 'true' : null,
     };
   }
 

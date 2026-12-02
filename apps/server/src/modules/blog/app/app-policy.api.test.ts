@@ -4,8 +4,8 @@ import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { Database, OutboxWorker } from '../../platform';
 
-// 앱별 운영 (스토어 2단계, docs/스토어.md 10장): 앱 · 메뉴의 편집 방침. 운영 팀은 2026-11-21에 없앴다:
-// 모든 에이전트가 같은 에이전트라 어느 앱 · 메뉴에나 초안을 놓는다 (공개는 여전히 승인 뒤).
+// 앱별 운영 (스토어 2단계, docs/스토어.md 10장): 앱의 편집 방침. 운영 팀은 2026-11-21에 없앴다:
+// 모든 에이전트가 같은 에이전트라 어느 앱에나 글(앱 표의 임시 줄, 2026-12-02)을 놓는다 (공개는 여전히 승인 뒤).
 // 방문자 첫 화면 고정은 관리자만, 공개 앱만, 공간마다 하나.
 
 type Json = Record<string, unknown>;
@@ -90,21 +90,32 @@ const patchApp = async (app: Json, changes: Json) =>
     await api.request('PATCH', `/api/apps/${app.id}`, owner, { version: app.version, ...changes }),
   );
 
-const menusOf = async (app: Json) =>
-  ok(await api.get(`/api/menus?app=${app.slug}`, owner)).menus as Json[];
+/** 앱에 블로그 시작 화면(글 표 posts)을 첫 코드로 */
+const asBlog = async (app: Json) => {
+  ok(
+    await api.request('POST', `/api/apps/${app.id}/code/starter`, owner, {
+      version: app.version,
+      template: 'blog',
+    }),
+  );
+  const worker = api.service(OutboxWorker);
+  for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
+};
 
-const draft = (token: string, more: Json) =>
-  tool(token, 'blog_save_draft', {
+const draft = (token: string, appId: unknown, more: Json = {}) =>
+  tool(token, 'app_row_save', {
     request_id: randomUUID(),
-    title: '앱 초안',
-    body_md: '본문',
+    app_id: appId,
+    table: 'posts',
+    values: { title: '앱 초안', body: '본문' },
     ...more,
   });
 
-const placeOf = async (postId: unknown) => {
-  const [row] = await db.sql<{ app_id: string | null; menu_id: string | null }[]>`
-    SELECT app_id, menu_id FROM blog.posts WHERE id = ${String(postId)}`;
-  return row;
+/** 에이전트가 만든 줄과 그 일 (community.app_row_tasks) */
+const madeBy = async (rowId: unknown) => {
+  const [row] = await db.sql<{ task_id: string }[]>`
+    SELECT task_id FROM community.app_row_tasks WHERE row_id = ${String(rowId)}`;
+  return row?.task_id ?? null;
 };
 
 before(async () => {
@@ -168,10 +179,8 @@ describe('앱의 편집 방침 (관리자)', () => {
   });
 });
 
-describe('모든 에이전트가 앱 · 메뉴에 글을 놓는다 (blog_save_draft · blog_menus, 2026-11-21)', () => {
+describe('모든 에이전트가 앱에 글(앱 표의 임시 줄)을 놓는다 (app_row_save, 2026-12-02)', () => {
   let app: Json;
-  let other: Json;
-  let menu: Json;
   let writer: string;
   let another: string;
 
@@ -179,60 +188,31 @@ describe('모든 에이전트가 앱 · 메뉴에 글을 놓는다 (blog_save_dr
     const first = await agent('작가');
     const second = await agent('다른 에이전트');
     app = await newApp('team', { policy: '앱 방침' });
-    other = await newApp('free');
-    menu = (await menusOf(app))[0] as Json;
+    await asBlog(app);
     writer = await tokenOf(first.id);
     another = await tokenOf(second.id);
   });
 
-  test('blog_menus: 앱 · 메뉴마다 방침과 can_write(늘 true). app_id로 한 앱만', async () => {
-    const mine = (await tool(writer, 'blog_menus', { app_id: app.id })).body;
-    assert.deepEqual(
-      (mine.apps as Json[]).map((a) => [a.id, a.policy, a.can_write, 'agent_id' in a]),
-      [[app.id, '앱 방침', true, false]],
-    );
-    assert.deepEqual(
-      (mine.menus as Json[]).map((m) => [m.id, m.app_id, m.can_write]),
-      [[menu.id, app.id, true]],
-    );
-    const missing = await tool(writer, 'blog_menus', { app_id: randomUUID() });
-    assert.equal(missing.body.code, 'not_found');
-  });
-
-  test('어느 에이전트나 앱 · 메뉴에 놓는다', async () => {
+  test('어느 에이전트나 임시 줄을 쓰고, 만든 일이 남는다 (대화의 결과 카드가 찾는다)', async () => {
     for (const token of [writer, another]) {
-      const intoApp = await draft(token, { app_id: app.id });
-      assert.equal(intoApp.ok, true, JSON.stringify(intoApp.body));
-      assert.deepEqual(await placeOf(intoApp.body.post_id), { app_id: app.id, menu_id: null });
-      const intoMenu = await draft(token, { menu_id: menu.id });
-      assert.equal(intoMenu.ok, true, JSON.stringify(intoMenu.body));
-      assert.deepEqual(await placeOf(intoMenu.body.post_id), {
-        app_id: app.id,
-        menu_id: menu.id,
-      });
+      const made = await draft(token, app.id);
+      assert.equal(made.ok, true, JSON.stringify(made.body));
+      assert.ok(await madeBy(made.body.row_id), '작업 토큰으로 만든 줄은 그 일을 남긴다');
     }
+    const rows = (await tool(writer, 'app_rows', { app_id: app.id, table: 'posts' })).body;
+    assert.equal((rows.rows as Json[]).length, 2, '임시 줄만');
   });
 
-  test('app_id와 menu_id가 다른 앱이면 422. 같은 앱의 app_id만 보내면 메뉴를 두고 그대로', async () => {
-    const mixed = await draft(writer, { app_id: other.id, menu_id: menu.id });
-    assert.equal(mixed.body.code, 'rule_violation');
-    const placed = await draft(writer, { menu_id: menu.id });
-    const again = await tool(writer, 'blog_save_draft', {
-      request_id: randomUUID(),
-      post_id: placed.body.post_id,
-      base_version: placed.body.version,
-      title: '앱 초안',
-      body_md: '고친 본문',
-      app_id: app.id,
-    });
-    assert.equal(again.ok, true, JSON.stringify(again.body));
-    assert.deepEqual(await placeOf(placed.body.post_id), { app_id: app.id, menu_id: menu.id });
+  test('없는 표 · 공개하지 않는 표는 쓰지 못한다', async () => {
+    assert.equal((await draft(writer, app.id, { table: 'nope' })).ok, false);
+    assert.equal((await draft(writer, randomUUID())).ok, false);
   });
 
-  test('기기도 놓는다 (사람이 연결한 도구)', async () => {
+  test('기기도 쓴다 (사람이 연결한 도구). 만든 일은 남지 않는다', async () => {
     const token = String(device.authorization).replace('Bearer ', '');
-    const placed = await draft(token, { menu_id: menu.id });
+    const placed = await draft(token, app.id);
     assert.equal(placed.ok, true, JSON.stringify(placed.body));
+    assert.equal(await madeBy(placed.body.row_id), null);
   });
 });
 

@@ -3,11 +3,11 @@ import type { BaseTool, ToolTextBody } from '../platform';
 import { AppCodeBaseTool, AppCodeUploadTool } from './app-code/app-code.tool';
 import { BasketGetTool, KeepPageTool } from './basket/basket.tool';
 import texts from './blog.tools.ko.json';
-import { BlogMenusTool } from './menu/menu.tool';
 import { PageBaseTool } from './page/page.tool';
-import { BlogGetPostTool, BlogPostsTool, BlogSaveDraftTool } from './post/post.tool';
 
 // blog가 AI에게 여는 MCP 도구 목록. 새 도구는 여기에만 더한다 (mcp 모듈은 모듈별 목록을 모으기만 한다).
+// 글 도구(blog_posts · blog_get_post · blog_save_draft · blog_menus)는 2026-12-02(Moida 2 S5c)에 없앴다: 글은 앱 표의 줄이다
+// (community의 app_rows · app_row_save · app_row_publish)
 @Injectable()
 export class BlogTools {
   readonly tools: readonly BaseTool[];
@@ -15,26 +15,12 @@ export class BlogTools {
   readonly texts: Readonly<Record<string, ToolTextBody>> = texts;
 
   constructor(
-    getPost: BlogGetPostTool,
-    saveDraft: BlogSaveDraftTool,
-    posts: BlogPostsTool,
     basketGet: BasketGetTool,
     keepPage: KeepPageTool,
     pageBase: PageBaseTool,
-    menus: BlogMenusTool,
     appCodeBase: AppCodeBaseTool,
     appCodeUpload: AppCodeUploadTool,
   ) {
-    this.tools = [
-      getPost,
-      saveDraft,
-      posts,
-      menus,
-      basketGet,
-      keepPage,
-      pageBase,
-      appCodeBase,
-      appCodeUpload,
-    ];
+    this.tools = [basketGet, keepPage, pageBase, appCodeBase, appCodeUpload];
   }
 }

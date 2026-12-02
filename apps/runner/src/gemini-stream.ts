@@ -37,7 +37,7 @@ export class GeminiStream implements AiStream {
   /** 도구 입력에서 대상으로 보여 줄 칸. 내용은 남기지 않는다 */
   private static readonly TARGETS = [
     'query',
-    'post_id',
+    'row_id',
     'session_id',
     'wiki_id',
     'node_id',

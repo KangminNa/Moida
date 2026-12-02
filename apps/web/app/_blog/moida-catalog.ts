@@ -36,8 +36,8 @@ export const LIBRARY: readonly LibraryEntry[] = [
     name: 'moida.data',
     group: 'moida',
     plugin: null,
-    use: "await moida.data('posts/<글>')",
-    does: "그 주소의 데이터 ('' 첫 화면 · 'posts/<글>' · 'm/<메뉴>' · 'm/<메뉴>/<번호>'). 다른 공개 앱의 글이면 { redirect }",
+    use: "await moida.data('')",
+    does: "그 주소의 데이터 (약속 moida: 2: '' 첫 화면 · 't/<글 id>'). 글 · 목록은 앱 표라 moida.from으로",
     types: 'data(path?: string, cursor?: string): Promise<unknown>;',
   },
   {

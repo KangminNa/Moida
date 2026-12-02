@@ -15,19 +15,17 @@ import {
 } from '../blog.tables';
 import { BasketItemView, KeptPageView } from './basket.view';
 
-// 소재 하나 (work.basket_items). 글을 쓰려고 모아 두는 세션·글·링크·메모.
-// 세션·글은 id만 값으로 갖고(외래키 없음) 글과 연결을 저장하지 않는다.
+// 소재 하나 (work.basket_items). 모아 두는 세션·링크·메모 (스크랩). 글 소재는 2026-12-02(Moida 2 S5c)에 없앴다.
+// 세션은 id만 값으로 갖는다(외래키 없음).
 // 사진·파일은 올리는 길이 아직 없어서 받지 않는다. 표의 종류에는 있다 (테이블설계 5장).
 // 담고 지우기만 한다: 담은 뒤에 바꾸는 칸이 없다.
 // 브라우저 확장이 보관한 페이지(keep_page, 2차 4단계)는 링크로 담고 읽은 글은 메모 칸에 둔다. 같은 주소는 한 번만.
 export class BasketItem extends TableEntity<BasketItemRow, BasketItemNew> {
   static readonly SESSION = 'session';
-  static readonly POST = 'post';
   static readonly LINK = 'link';
   static readonly NOTE = 'note';
   static readonly KINDS: readonly BasketItemKind[] = [
     BasketItem.SESSION,
-    BasketItem.POST,
     BasketItem.LINK,
     BasketItem.NOTE,
   ];

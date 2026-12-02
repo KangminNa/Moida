@@ -2,7 +2,7 @@ import { TableRepository } from '../../platform';
 import { approvals } from '../task.schema';
 import type { ApprovalRow } from '../task.tables';
 import { Approval } from './approval';
-import { PostApproval } from './post-approval.policy';
+import { RowApproval } from './row-approval.policy';
 
 // task.approvals ↔ Approval. 불러오기와 저장은 기반이 하고, 여기에는 찾는 SQL만 있다.
 export class ApprovalRepository extends TableRepository<ApprovalRow, Approval> {
@@ -77,16 +77,16 @@ export class ApprovalRepository extends TableRepository<ApprovalRow, Approval> {
     );
   }
 
-  /** 글들에 올라온 공개 결재 (서버가 올릴 글 공개 결재를 고르는 데, PostApproval.due) */
+  /** 줄들에 올라온 공개 결재 (서버가 올릴 줄 공개 결재를 고르는 데, RowApproval.due) */
   async publishSeen(
     spaceId: string,
-    postIds: readonly string[],
-  ): Promise<Pick<ApprovalRow, 'target_id' | 'target_version' | 'status'>[]> {
-    if (postIds.length === 0) return [];
-    return this.sql<Pick<ApprovalRow, 'target_id' | 'target_version' | 'status'>[]>`
-      SELECT target_id, target_version, status FROM task.approvals
-      WHERE space_id = ${spaceId} AND action = ${PostApproval.ACTION}
-        AND target_id = ANY(${postIds as string[]}::uuid[])`;
+    rowIds: readonly string[],
+  ): Promise<Pick<ApprovalRow, 'target_id' | 'status'>[]> {
+    if (rowIds.length === 0) return [];
+    return this.sql<Pick<ApprovalRow, 'target_id' | 'status'>[]>`
+      SELECT target_id, status FROM task.approvals
+      WHERE space_id = ${spaceId} AND action = ${RowApproval.ACTION}
+        AND target_id = ANY(${rowIds as string[]}::uuid[])`;
   }
 
   /** 이 대화에서 관리자가 그 앱의 배포 · 수정을 요청한 마지막 말 (since 뒤, AppApproval.ownerAsked). 없으면 null */

@@ -52,7 +52,7 @@ export class ChatResult {
     file: { output: '' },
     html: { output: '.html' },
     app_code: { actions: ['blog.app_code.show'], made: 'appCode' },
-    blog: { actions: ['blog.post.publish', 'blog.issue.publish'] },
+    blog: { actions: ['app.row.publish'] },
     browser: { actions: ['browser.site.publish'] },
     code: { actions: ['code.pr.merge'] },
     setting: { actions: ['task.setting.change'] },

@@ -28,7 +28,7 @@ export class PackageService extends BaseService {
     'member-address',
     'member-news-address',
     'member-name',
-    'post-public',
+    'row-public',
   ];
   /**
    * 서버 자신으로만 묻는 읽기 (0.15, 2026-11-27): 소식 메일을 받기로 한 계정의 메일. 이벤트 · 반복 작업(SYSTEM)에서만 되고,

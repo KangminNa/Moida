@@ -11,13 +11,11 @@ import { NewTabLink } from '../../_ui/NewTabLink';
 import { STORE_HREF } from '../menu';
 import { StoreTermsNotice } from './StoreTermsNotice';
 
-/** 카드의 한 줄 요약: 든 것의 수 */
+/** 카드의 한 줄 요약: 든 것의 수 (글은 앱 데이터 탭이 센다, 2026-12-02) */
 function summary(app: AdminApp): string {
   const c = app.counts;
   if (!c) return '';
-  return [`공개 ${c.published}`, c.drafts > 0 ? `비공개 ${c.drafts}` : '', `메뉴 ${c.menus}`]
-    .filter(Boolean)
-    .join(' · ');
+  return c.pages > 0 ? `페이지 ${c.pages}` : '';
 }
 
 // 내 앱 (스토어 1-5, 시안 1번): 만든 앱 카드를 순서대로. 공개 앱은 "열기"(공개 주소), 모든 앱은 "관리".

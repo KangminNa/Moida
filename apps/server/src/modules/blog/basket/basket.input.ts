@@ -20,7 +20,7 @@ export class AddBasketItemInput extends BaseRequest {
       const kind = f.text('kind', 20);
       if (kind && !ValueList.has(BasketItem.KINDS, kind))
         f.reject('kind', `${BasketItem.KINDS.join(' · ')} 중 하나예요`);
-      const refers = kind === BasketItem.SESSION || kind === BasketItem.POST;
+      const refers = kind === BasketItem.SESSION;
       return new AddBasketItemInput(f.uuid('requestId'), {
         kind,
         ref_id: refers ? f.uuid('refId') : null,
