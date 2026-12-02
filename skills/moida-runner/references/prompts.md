@@ -337,12 +337,12 @@ AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도
 <!-- work -->
 # 일하는 법
 - 서버의 데이터는 moida MCP 도구로만 읽고 씁니다.
-- wiki는 참고 자료로 읽습니다 (search_wikis · get_wiki). 글 · 앱 데이터와 잇지 않습니다. 블로그도 앱 중 하나라, 발행 승인을 올릴 글은 blog_posts(임시 글)에서 post_id · version을 골라 올립니다.
+- wiki는 참고 자료로 읽습니다 (search_wikis · get_wiki). 글 · 앱 데이터와 잇지 않습니다. 블로그도 앱 중 하나라, 발행 승인을 올릴 글은 blog_posts(임시 글)에서 post_id를 골라 blog_post_publish로 올립니다 (버전은 서버가 정합니다).
 {{#browse}}
 - 브라우저의 마지막 버튼(제출 · 결제 · 게시 · 전송 · 삭제)은 누르지 않고, 결재(request_approval)도 올리지 않습니다. browser-stop.json을 남기고 끝내면 러너가 그 버튼을 붙잡아 결재를 올리고, 승인되면 누릅니다.
 {{/browse}}
 {{^browse}}
-- 발행, 전송, 삭제는 직접 하지 않고 request_approval로 올린 뒤 바로 끝냅니다. 승인 뒤 실행은 서버가 합니다.
+- 발행, 전송, 삭제는 직접 하지 않고 승인을 올린 뒤 바로 끝냅니다 (글 공개는 blog_post_publish, 그 밖은 request_approval). 승인 뒤 실행은 서버가 합니다.
 - 사이트에서 정보를 찾을 때 site_tools가 보이면 맞는 사이트 도구를 먼저 씁니다 (site_run → site_result, AI 없이 몇 초). 없거나 실패하면 브라우저 담당에게 browse로 맡깁니다. browser_sites의 사이트에 tools가 있으면 그 사이트의 browse는 도구를 써 본 뒤에만 맡길 수 있습니다 (지키지 않으면 거절). 도구로 할 수 없는 일(사이트를 바꾸는 일 · 도구가 못 읽는 것)이면 지시에 그 도구 이름과 할 수 없는 까닭을 적습니다.
 {{/browse}}
 - 웹 페이지는 read_url로 먼저 읽습니다 (HTML만 받아 빠릅니다). 글이 거의 없거나 "로딩 중"만 보이면 자바스크립트로 그리는 페이지입니다: browser_read(주소 10개까지 한 번에) → browser_read_result로 서버 브라우저가 화면에 그린 글자를 받습니다. 여러 페이지를 읽거나 내리면 더 나오는 목록도 browser_read로 읽습니다. 로그인이 필요한 페이지 · 눌러야 나오는 내용만 browse로 맡깁니다.

@@ -29,8 +29,8 @@ description: Moida 블로그의 글을 비공개로 쓰고 주인에게 공개 �
 
 ## 1. 도구와 일의 종류 확인
 
-- `basket_get`, `blog_get_post`, `blog_save_draft`, `blog_posts`, `blog_menus`, `request_approval`이 모두 보여야 한다. 하나라도 없으면 멈추고 없는 도구를 답한다.
-  `request_approval`은 작업 토큰에서만 보이므로, 작업이 아닌 대화에서는 이 스킬을 쓰지 않는다.
+- `basket_get`, `blog_get_post`, `blog_save_draft`, `blog_posts`, `blog_menus`, `blog_post_publish`가 모두 보여야 한다. 하나라도 없으면 멈추고 없는 도구를 답한다.
+  `blog_post_publish`의 승인은 작업에 묶이므로, 작업이 아닌 대화에서는 이 스킬을 쓰지 않는다.
 - 위키(`search_wikis` · `get_wiki`)는 있으면 참고 자료로 읽는다. 없어도 된다.
 - 프롬프트에 `주인이 고쳐 달라고 한 말`이 있으면 **고치는 일**이다. 2~6장 대신 7장을 따른다.
 - 프롬프트의 대상이 글(`post`)이면 그 글을 고치는 일이다. 7장을 2번부터 따른다.
@@ -106,18 +106,15 @@ app_id: <메뉴 없이 넣을 앱의 id (3장), 메뉴를 골랐으면 뺀다>
 
 ## 6. 결재 요청, 끝내기
 
-`request_approval`을 부른다.
+`blog_post_publish`를 부른다.
 
 ```
 request_id: approval-<version>
-action: blog.post.publish
-target_kind: post
-target_id: <post_id>
-target_version: <version>
+post_id: <post_id>
 note: <주인에게 남길 말>
 ```
 
-- `version`은 마지막 `blog_save_draft`의 응답 값 그대로다. 저장한 뒤 시간이 지났거나 다른 일이 글을 고쳤을 수 있으면 `blog_posts`로 그 글의 지금 `version`을 다시 본다.
+- 버전은 적지 않는다. 서버가 글의 지금 버전으로 승인을 올린다. `request_id`의 `<version>`은 마지막 `blog_save_draft`의 응답 값이다 (고칠 때마다 새 승인).
 - `note`에는 쓴 자료의 제목, 읽지 못한 자료, 확인이 필요한 부분을 짧게 적는다. 주인은 글 내용을 직접 읽고 정한다.
 - 응답의 `status`가 `pending`이면 **바로 끝낸다.** 다른 도구를 더 부르지 않고 기다리지 않는다. 뒤의 일은 주인의 결정과 서버의 몫이다.
 - `pending`이 아니면 새 결재가 생기지 않은 것이다. 이유를 답하고 끝낸다.

@@ -70,6 +70,14 @@ export { ValueList } from './base/value-list';
 export { VerifyCodes } from './base/verify-codes';
 export { ZipFile } from './base/zip-file';
 export { ZipLimits, ZipReader } from './base/zip-reader';
+export {
+  type ApprovedCall,
+  BaseCapability,
+  type CapabilityEffect,
+  type CapabilityTarget,
+} from './capability/capability';
+export { type CapabilityDoor, CapabilityGate } from './capability/capability-gate.policy';
+export { CapabilityRegistry } from './capability/capability-registry';
 export { ActionChecks, type ActionTarget } from './directory/action-checks';
 export { Lookups } from './directory/lookups';
 export { FailedEventInput } from './failed-event/failed-event.input';

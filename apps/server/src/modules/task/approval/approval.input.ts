@@ -17,6 +17,14 @@ export class RequestApprovalInput extends BaseRequest {
     super();
   }
 
+  /** 능력을 부른 승인 (Moida 2 S1): 동작 · 대상은 등록한 능력이 정한다 (AI가 적지 않는다) */
+  static of(
+    requestId: string,
+    fields: Pick<ApprovalRow, 'action' | 'target_kind' | 'target_id' | 'target_version' | 'note'>,
+  ): RequestApprovalInput {
+    return new RequestApprovalInput(requestId, fields);
+  }
+
   /** 대상의 지금 버전으로 (ApprovalRetarget.ACTIONS, 2026-12-01) */
   atVersion(version: number): RequestApprovalInput {
     return new RequestApprovalInput(this.requestId, { ...this.fields, target_version: version });

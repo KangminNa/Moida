@@ -2,6 +2,7 @@ import { Logger, Module, type OnApplicationBootstrap, type OnModuleInit } from '
 import {
   ActionChecks,
   BlobStore,
+  CapabilityRegistry,
   CoreWorkers,
   EventCatalog,
   HostGate,
@@ -57,8 +58,8 @@ import { PostQuery } from './post/post.query';
 import { PostService } from './post/post.service';
 import { BlogGetPostTool, BlogPostsTool, BlogSaveDraftTool } from './post/post.tool';
 import { PostArchiveQuery } from './post/post-archive.query';
+import { PostPublishCapability } from './post/post-publish.capability';
 import { PostPublish } from './post/post-publish.policy';
-import { PublishApprovedHandler } from './post/publish-approved.handler';
 
 // 방문자가 읽는 스토어의 앱(블로그 · 매거진 · 페이지 앱)과 글을 쓰는 재료: 앱, 글(쓰기·고치기·공개 범위·휴지통), 사진, 소재, AI 도구의 초안.
 // vault는 소재의 세션을 확인할 때 Query로만 읽는다. 주인이 결재한 공개는 이벤트로 받아 실행한다 (task를 부르지 않는다).
@@ -82,7 +83,7 @@ import { PublishApprovedHandler } from './post/publish-approved.handler';
     KeepPageTool,
     PageBaseTool,
     BlogTools,
-    PublishApprovedHandler,
+    PostPublishCapability,
     PageService,
     PageQuery,
     PageBuiltHandler,
@@ -127,7 +128,8 @@ import { PublishApprovedHandler } from './post/publish-approved.handler';
 export class BlogModule implements OnModuleInit, OnApplicationBootstrap {
   constructor(
     private readonly workers: CoreWorkers,
-    private readonly approved: PublishApprovedHandler,
+    private readonly postPublish: PostPublishCapability,
+    private readonly capabilities: CapabilityRegistry,
     private readonly blobs: BlobStore,
     private readonly assets: AssetQuery,
     private readonly basket: BasketQuery,
@@ -166,9 +168,9 @@ export class BlogModule implements OnModuleInit, OnApplicationBootstrap {
 
   onModuleInit(): void {
     EventCatalog.define('blog', events);
-    this.workers.on(PublishApprovedHandler.TOPIC, this.approved);
-    this.workers.on(PublishApprovedHandler.TOPIC, this.issuePublish);
-    this.workers.expect(PublishApprovedHandler.TOPIC);
+    // 글 공개는 능력으로 (Moida 2 S1): 승인되면 task가 실행한다. 호 발행은 아직 이 모듈이 승인을 받는다
+    this.capabilities.register(this.postPublish);
+    this.workers.on(IssuePublishHandler.TOPIC, this.issuePublish);
     // 만들기 작업이 끝나며 알린 페이지 (task가 보낸다)
     this.workers.on(PageBuiltHandler.TOPIC, this.built);
     // 앱 코드를 고친 만들기 작업 (스토어 1-6, task가 보낸다)

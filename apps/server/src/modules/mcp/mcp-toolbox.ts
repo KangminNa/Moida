@@ -1,22 +1,25 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { BlogTools } from '../blog';
 import { CommunityTools } from '../community';
 import {
   type BaseTool,
+  CapabilityRegistry,
   PackageService,
   PackageTool,
   PluginRegistry,
   type ToolTextBody,
   ToolTexts,
 } from '../platform';
-import { TaskTools } from '../task';
+import { CapabilityService, TaskTools } from '../task';
 import { VaultTools } from '../vault';
+import { CapabilityTool } from './capability.tool';
 import instructions from './mcp.instructions.ko.json';
 
 // AI 도구에게 여는 MCP 도구 모음. 도구는 각 모듈의 목록(`*-tools.ts`)에 더하고, 여기서는 모듈별 목록을 모으기만 한다.
 // 기능 패키지의 도구(목록 파일 tools)는 요청마다 지금 동작 중인 것을 더한다 (켜고 끄면 재시작 없이 바뀐다).
+// 능력(Moida 2 S1)의 도구는 모듈이 등록을 마친 뒤(onApplicationBootstrap) 등록부에서 한 번 만든다.
 @Injectable()
-export class McpToolbox {
+export class McpToolbox implements OnApplicationBootstrap {
   /**
    * AI 도구가 붙을 때 받는 안내 (MCP instructions). 글은 코드가 아니라 mcp.instructions.ko.json에 둔다 (AI가 읽는 글).
    * 스킬이 없는 도구도 이것만 보고 저장할 수 있게 앞 512자 안에 순서가 다 들어가게 쓴다 (Codex는 앞부분만 읽는다).
@@ -24,7 +27,8 @@ export class McpToolbox {
    */
   static readonly INSTRUCTIONS = instructions.instructions.join('\n');
 
-  readonly tools: readonly BaseTool[];
+  /** 모듈 목록의 도구 + 능력의 도구 (능력의 도구는 시작을 마친 뒤 더한다) */
+  tools: readonly BaseTool[];
   /** 코어 도구의 글: 모듈마다 설명서(<모듈>.tools.ko.json)를 합친 것 */
   readonly texts: ToolTexts;
 
@@ -35,9 +39,17 @@ export class McpToolbox {
     community: CommunityTools,
     private readonly registry: PluginRegistry,
     private readonly packages: PackageService,
+    private readonly capabilities: CapabilityRegistry,
+    private readonly caller: CapabilityService,
   ) {
     this.tools = [...vault.tools, ...blog.tools, ...task.tools, ...community.tools];
     this.texts = ToolTexts.of(vault.texts, blog.texts, task.texts, community.texts);
+  }
+
+  onApplicationBootstrap(): void {
+    const registered = this.capabilities.all();
+    const fromCapabilities = registered.map((c) => new CapabilityTool(c, this.caller));
+    this.tools = [...this.tools, ...fromCapabilities];
     // 설명서가 코드와 맞지 않으면 서버가 뜨지 않는다: 설명 없는 도구 · 칸이 AI에게 나가지 않게
     const problems = this.texts.problems(this.tools);
     if (problems.length > 0)

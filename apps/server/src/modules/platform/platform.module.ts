@@ -10,6 +10,7 @@ import { Outbox } from './base/outbox';
 import { SecretBox } from './base/secret-box';
 import { SecretRotation } from './base/secret-rotation';
 import { SensitivePolicy } from './base/sensitive-policy';
+import { CapabilityRegistry } from './capability/capability-registry';
 import { ActionChecks } from './directory/action-checks';
 import { Lookups } from './directory/lookups';
 import { FailedEvent } from './failed-event/failed-event';
@@ -100,6 +101,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     Lookups,
     HostGate,
     ActionChecks,
+    CapabilityRegistry,
     SettingKinds,
     PlatformSettings,
     ChangeStream,
@@ -151,6 +153,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     Lookups,
     HostGate,
     ActionChecks,
+    CapabilityRegistry,
     SettingKinds,
     ChangeStream,
     CoreWorkers,

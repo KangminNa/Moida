@@ -8,6 +8,8 @@ import { IssueService } from './issue.service';
 // 결과(blog.issue.published · publish_failed, approvalId · outcome)는 이벤트로 task에 간다. 두 번 받아도 결과가 같다.
 @Injectable()
 export class IssuePublishHandler extends BaseHandler {
+  static readonly TOPIC = 'task.approval.granted';
+
   constructor(private readonly issues: IssueService) {
     super();
   }

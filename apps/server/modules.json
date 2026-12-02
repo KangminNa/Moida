@@ -12,13 +12,20 @@
     "account": {
       "dependsOn": ["platform"],
       "schemas": ["account"],
-      "registries": { "provides": ["settings", "site"] }
+      "registries": {
+        "provides": ["settings", "site"]
+      }
     },
     "vault": {
       "dependsOn": ["platform"],
       "schemas": ["vault"],
-      "lookups": { "provides": ["session"] },
-      "registries": { "provides": ["settings"], "asks": ["leases", "run-records"] }
+      "lookups": {
+        "provides": ["session"]
+      },
+      "registries": {
+        "provides": ["settings"],
+        "asks": ["leases", "run-records"]
+      }
     },
     "blog": {
       "dependsOn": ["platform"],
@@ -37,23 +44,29 @@
         "asks": ["session", "app-members", "app-rows", "chat-tasks"]
       },
       "registries": {
-        "provides": ["action-checks", "app-hosts", "settings"],
+        "provides": ["action-checks", "app-hosts", "capabilities", "settings"],
         "asks": ["leases", "site"]
       }
     },
     "task": {
       "dependsOn": ["platform"],
       "schemas": ["task"],
-      "lookups": { "provides": ["chat-tasks"], "asks": ["app", "post-version", "task-drafts"] },
+      "lookups": {
+        "provides": ["chat-tasks"],
+        "asks": ["app", "post-version", "task-drafts"]
+      },
       "registries": {
         "provides": ["leases", "plugin-approvals", "plugin-chats", "run-records", "settings"],
-        "asks": ["action-checks", "settings", "site"]
+        "asks": ["action-checks", "capabilities", "settings", "site"]
       }
     },
     "community": {
       "dependsOn": ["platform"],
       "schemas": ["community"],
-      "registries": { "provides": ["settings"], "asks": ["site"] },
+      "registries": {
+        "provides": ["settings"],
+        "asks": ["site"]
+      },
       "lookups": {
         "provides": [
           "app-members",
@@ -68,7 +81,10 @@
     },
     "mcp": {
       "dependsOn": ["platform", "account", "vault", "blog", "task", "community"],
-      "schemas": ["mcp"]
+      "schemas": ["mcp"],
+      "registries": {
+        "asks": ["capabilities"]
+      }
     }
   },
   "frameworkPackages": ["@nestjs/common", "@nestjs/core", "node:"],

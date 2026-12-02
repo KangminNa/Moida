@@ -25,6 +25,7 @@ import { ApprovalService } from './approval/approval.service';
 import { ApprovalResultHandler } from './approval/approval-result.handler';
 import { ApprovalWithdraw } from './approval/approval-withdraw';
 import { DecisionLapseJob } from './approval/decision-lapse.job';
+import { CapabilityService } from './capability/capability.service';
 import { AppCodeCardHandler } from './chat/app-code-card.handler';
 import { ChatController } from './chat/chat.api';
 import { ChatQuery } from './chat/chat.query';
@@ -89,6 +90,7 @@ import { TaskPlanService } from './task/task-plan.service';
 import { TaskRequestedHandler } from './task/task-requested.handler';
 import { TaskTrashService } from './task/task-trash.service';
 import events from './task.events.json';
+import { TaskCapabilities } from './task-capabilities';
 import { TaskConnectors } from './task-connectors';
 import { TaskNotices } from './task-notices';
 import { TaskRules } from './task-rules';
@@ -143,6 +145,8 @@ import { WebPageGateway } from './web/web-page.gateway';
     LeaseJob,
     SubtaskWaitJob,
     DecisionLapseJob,
+    // 능력 부르기 · 승인 뒤 실행 (Moida 2 S1). 잇기는 TaskCapabilities
+    ...TaskCapabilities.PROVIDERS,
     // 러너 스킬과 역할마다 스킬을 키우기 (2026-11-28). 잇기는 TaskSkills
     ...TaskSkills.PROVIDERS,
     // 결과물의 공간 한도 · 디스크 여유 (MOIDA_OUTPUTS_MAX_GB · MOIDA_DISK_RESERVE_GB)
@@ -221,7 +225,7 @@ import { WebPageGateway } from './web/web-page.gateway';
     LinkPreviewController,
     RuleController,
   ],
-  exports: [TaskTools, TaskQuery],
+  exports: [TaskTools, TaskQuery, CapabilityService],
 })
 export class TaskModule implements OnModuleInit {
   /** 스케줄의 가장 작은 단위가 분이라 1분마다 본다 */

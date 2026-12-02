@@ -29,7 +29,7 @@
     }
   },
   "blog_posts": {
-    "description": "블로그 글 목록을 읽는다 (블로그도 앱 중 하나다: 앱 데이터의 줄처럼 고른다). 기본은 아직 공개하지 않은 비공개 글만 나온다. 줄마다 post_id · title · version · status · app_id · menu_id · issue_id · updated_at. 발행 승인(request_approval, action blog.post.publish)은 여기서 고른 글의 post_id와 version으로 올린다. 기억한 옛 버전을 쓰지 않는다. 휴지통 글은 나오지 않는다.",
+    "description": "블로그 글 목록을 읽는다 (블로그도 앱 중 하나다: 앱 데이터의 줄처럼 고른다). 기본은 아직 공개하지 않은 비공개 글만 나온다. 줄마다 post_id · title · version · status · app_id · menu_id · issue_id · updated_at. 발행 승인은 여기서 고른 글의 post_id로 blog_post_publish를 부른다. 휴지통 글은 나오지 않는다.",
     "input": {
       "drafts_only": "true(기본)면 비공개 글만, false면 공개 · 링크 공개 글도",
       "app_id": "이 앱에 든 글만 (blog_menus의 apps)",
@@ -67,6 +67,14 @@
       "size": "zip 파일의 크기 (바이트, 20MB까지)",
       "sha256": "zip 파일의 sha256 (소문자 16진수)",
       "note": "버전 메모 (없으면 \"배포\")"
+    }
+  },
+  "blog_post_publish": {
+    "description": "비공개 글의 공개(발행) 승인을 관리자에게 올린다. 직접 공개하지 않는다: 관리자가 승인하면 서버가 공개한다. 버전은 서버가 글의 지금 버전으로 정하니 적지 않는다. 승인 뒤 글이 바뀌면 공개하지 않고 바뀐 버전으로 승인을 다시 올린다. 답의 status가 pending이면 이 실행은 여기서 끝낸다 (작업은 승인을 기다린다). 공개된 글 · 휴지통 글 · 없는 글은 거절된다.",
+    "input": {
+      "request_id": "이 요청의 id. 응답을 받지 못해 다시 보낼 때는 같은 값을 쓴다",
+      "post_id": "공개할 비공개 글의 id (blog_save_draft · blog_posts의 post_id)",
+      "note": "관리자에게 남길 말: 쓴 자료, 확인이 필요한 부분"
     }
   }
 }

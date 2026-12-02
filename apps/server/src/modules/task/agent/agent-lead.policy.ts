@@ -10,7 +10,7 @@ import type { Agent } from './agent';
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. Agent와 AgentRepository가 쓴다
 export class AgentLead {
   /** 대표의 첫 이름 (마이그레이션 20261124100000이 옛 대표 "대표"도 이 이름으로 바꿨다) */
-  static readonly DEFAULT_NAME = '아리';
+  static readonly DEFAULT_NAME = 'Moda';
   /**
    * 대표가 승인 동작에 넣지 않아도 올리는 동작 (2026-11-15 C): 설정 바꾸기 · 코드 작업 열기 · 가입자 소식 메일 보내기(2026-11-27) ·
    * 글 발행(2026-11-30: 자동화가 초안만 남기고 발행 카드를 못 올리던 것) · 앱 소식 메일 보내기(2026-12-01) ·

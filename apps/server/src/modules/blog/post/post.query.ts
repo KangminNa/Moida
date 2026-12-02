@@ -196,6 +196,20 @@ export class PostQuery extends BaseQuery {
   }
 
   /**
+   * 발행 승인의 대상 버전 (Moida 2 S1, 능력 blog.post.publish): 요청자 공간의 휴지통 밖 글의 지금 버전.
+   * AI가 기억한 버전을 받지 않고 여기서 정한다. 없으면 404
+   */
+  async publishVersion(actor: Actor, postId: string): Promise<number> {
+    actor.assertCan(Actor.WRITE);
+    const spaceId = Post.spaceOf(actor);
+    const [row] = await this.sql<Pick<PostRow, 'version'>[]>`
+      SELECT version FROM blog.posts
+      WHERE id = ${postId} AND space_id = ${spaceId} AND deleted_at IS NULL`;
+    if (!row) throw new NotFound('없는 글이에요');
+    return row.version;
+  }
+
+  /**
    * 작업들이 처음 만든 임시 글 (2026-12-01, platform Lookups 'task-drafts'): 받을 것이 빠져 다시 맡긴 회차가 앞 회차의 초안을
    * 새로 만들지 않고 고치게 task가 묻는다 (서버 · 관리자만). 묻는 id는 작업이고 답의 열쇠는 글 id, 값은 "제목 (버전 n)". 최근 고친 순 20개
    */

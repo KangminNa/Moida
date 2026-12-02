@@ -6,13 +6,13 @@ import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import {
   BaseHandler,
+  CapabilityRegistry,
   CoreWorkers,
   Database,
   DomainEvent,
   Outbox,
   OutboxWorker,
 } from '../../platform';
-import { PublishApprovedHandler } from './publish-approved.handler';
 
 // 결재한 공개: 가짜 러너가 작업을 빌려 초안을 쓰고 결재를 올리면, 주인이 정하고 일꾼이 outbox를 돌려 공개한다.
 // 러너는 MCP로, 주인은 REST로 들어오고 이벤트는 outbox와 일꾼을 실제로 거친다. AI는 띄우지 않는다.
@@ -133,7 +133,10 @@ async function take(taskId: unknown): Promise<Job> {
   throw new Error('맡긴 일을 빌리지 못했어요');
 }
 
-/** 스킬의 4·5장: 첫 초안을 저장하고 결재를 올린다 */
+/**
+ * 스킬의 5·6장: 첫 초안을 저장하고 결재를 올린다. 글 공개는 능력 도구 blog_post_publish로 (Moida 2 S1),
+ * 다른 동작은 아직 request_approval로
+ */
 async function draftAndAsk(action = 'blog.post.publish') {
   const { task, token } = await lease([action]);
   const title = `결재할 글 ${randomUUID().slice(0, 8)}`;
@@ -144,14 +147,21 @@ async function draftAndAsk(action = 'blog.post.publish') {
     tags: ['moida'],
     menu_id: menuId,
   });
-  const asked = await call(token, 'request_approval', {
-    request_id: `approval-${saved.version}`,
-    action,
-    target_kind: 'post',
-    target_id: saved.post_id,
-    target_version: saved.version,
-    note: '세션 하나로 썼어요',
-  });
+  const asked =
+    action === 'blog.post.publish'
+      ? await call(token, 'blog_post_publish', {
+          request_id: `approval-${saved.version}`,
+          post_id: saved.post_id,
+          note: '세션 하나로 썼어요',
+        })
+      : await call(token, 'request_approval', {
+          request_id: `approval-${saved.version}`,
+          action,
+          target_kind: 'post',
+          target_id: saved.post_id,
+          target_version: saved.version,
+          note: '세션 하나로 썼어요',
+        });
   assert.equal(asked.status, 'pending');
   const approval = ok(await api.get(`/api/approvals/${asked.approval_id}`, owner));
   return { task, token, postId: String(saved.post_id), title, approval };
@@ -609,12 +619,57 @@ describe('공개하는 길', () => {
     assert.equal((await getPost(postId)).status, 'draft');
   });
 
-  test('일꾼이 뜰 때 승인을 받는 쪽이 있다', async () => {
+  test('일꾼이 뜰 때 승인을 받는 쪽이 있다: 글 공개는 등록한 능력이다 (Moida 2 S1)', async () => {
     const core = api.service(CoreWorkers);
     assert.deepEqual(core.missing(), []);
     const granted = new DomainEvent('task.approval.granted', 1, randomUUID(), {});
-    const handlers = core.handlersFor(granted);
-    assert.ok(handlers.some((h) => h instanceof PublishApprovedHandler));
+    assert.ok(core.handlersFor(granted).length > 0);
+    const capability = api.service(CapabilityRegistry).get('blog.post.publish');
+    assert.deepEqual(capability.effects, ['publish']);
+  });
+
+  test('능력 도구는 대상 · 버전을 받지 않고 같은 request_id는 같은 결재다', async () => {
+    const { token } = await lease();
+    const saved = await call(token, 'blog_save_draft', {
+      request_id: 'cap-draft',
+      title: `능력 ${randomUUID().slice(0, 8)}`,
+      body_md: '본문',
+      menu_id: menuId,
+    });
+    const first = await call(token, 'blog_post_publish', {
+      request_id: 'cap-ask',
+      post_id: saved.post_id,
+    });
+    const again = await call(token, 'blog_post_publish', {
+      request_id: 'cap-ask',
+      post_id: saved.post_id,
+    });
+    assert.equal(again.approval_id, first.approval_id);
+    const approval = ok(await api.get(`/api/approvals/${first.approval_id}`, owner));
+    assert.equal(approval.action, 'blog.post.publish');
+    assert.equal((approval.target as Json).version, saved.version);
+    const missing = await tool(token, 'blog_post_publish', {
+      request_id: 'cap-missing',
+      post_id: randomUUID(),
+    });
+    assert.equal(missing.ok, false);
+    assert.equal(missing.body.code, 'not_found');
+  });
+
+  test('맡기지 않은 에이전트는 글 공개 승인을 올리지 못한다', async () => {
+    const { token } = await lease(['sns.post.send']);
+    const saved = await call(token, 'blog_save_draft', {
+      request_id: 'cap-forbidden',
+      title: `맡기지 않음 ${randomUUID().slice(0, 8)}`,
+      body_md: '본문',
+      menu_id: menuId,
+    });
+    const asked = await tool(token, 'blog_post_publish', {
+      request_id: 'cap-forbidden-ask',
+      post_id: saved.post_id,
+    });
+    assert.equal(asked.ok, false);
+    assert.equal(asked.body.code, 'forbidden');
   });
 });
 
@@ -635,7 +690,7 @@ describe('moida-write 스킬', () => {
       'blog_get_post',
       'blog_save_draft',
       'blog_menus',
-      'request_approval',
+      'blog_post_publish',
     ]) {
       assert.ok(text.includes(`\`${name}\``), `스킬에 없는 도구: ${name}`);
       assert.ok(names.includes(name), `에이전트에게 없는 도구: ${name}`);

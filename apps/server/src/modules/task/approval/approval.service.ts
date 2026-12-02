@@ -43,8 +43,15 @@ export class ApprovalService extends BaseService {
     super(db);
   }
 
-  /** 에이전트가 작업 토큰으로 올린다. 작업은 waiting이 된다. 같은 request_id는 처음 결재를 돌려준다 */
-  async request(actor: Actor, asked: RequestApprovalInput): Promise<Approval> {
+  /**
+   * 에이전트가 작업 토큰으로 올린다. 작업은 waiting이 된다. 같은 request_id는 처음 결재를 돌려준다.
+   * payload: 능력을 부른 승인의 입력 (Moida 2 S1, `{ input }`), 승인 뒤 같은 입력으로 실행한다
+   */
+  async request(
+    actor: Actor,
+    asked: RequestApprovalInput,
+    payload: Readonly<Record<string, unknown>> | null = null,
+  ): Promise<Approval> {
     actor.assertCan(Actor.AGENT);
     if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
     const { spaceId, agentId, taskId } = actor;
@@ -63,7 +70,7 @@ export class ApprovalService extends BaseService {
       const agent = await new AgentRepository(tx).load(spaceId, agentId);
       // 대화의 일이면 결과 카드에 실린다 (2차 2단계): 사람에게 따로 알리지 않는다
       const chatId = await tasks.chatOf(taskId);
-      const approval = Approval.request(task, agent, req.fields, now, chatId);
+      const approval = Approval.request(task, agent, req.fields, now, chatId, payload);
       await tasks.save(task);
       await approvals.save(approval);
       await once.remember({ approvalId: approval.id });
