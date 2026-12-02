@@ -59,10 +59,10 @@ export interface TeamStatRow {
   connectors: readonly string[];
   /**
    * 최근 30일 성적표 (2026-11-20, AgentRepository.scores의 한 줄): judged · first_pass · avg_fixes · decided · sent_back ·
-   * tokens_per_done. 러너가 이름으로 읽는다. 없으면 null
+   * finished · passed · pass_rate(주 지표, TaskScore) · tokens_per_done. 러너가 이름으로 읽는다. 없으면 null
    */
   scorecard: Readonly<Record<string, number | null>> | null;
-  /** 엔진마다 (2026-11-28): engine · live(지금 고를 수 있음) · 최근 30일 done · failed · revised · tokens_per_done · minutes_per_done */
+  /** 엔진마다 (2026-11-28): engine · live(지금 고를 수 있음) · 최근 30일 done · failed · revised · passed(한 번에 통과) · tokens_per_done · minutes_per_done */
   engines: readonly Readonly<Record<string, string | number | boolean | null>>[];
 }
 

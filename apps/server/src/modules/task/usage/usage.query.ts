@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery } from '../../platform';
 import { AgentRepository } from '../agent/agent.repository';
 import type { ChatIdInput } from '../chat/chat.input';
-import { TeamRoster } from '../task/team-roster';
+import { TaskScore } from '../task/task-score.policy';
 import { AGENT_TOOL } from '../task.tables';
 import { AiPriceRepository } from './ai-price.repository';
 import { PlanUsage } from './plan-usage';
@@ -32,7 +32,7 @@ export class UsageQuery extends BaseQuery {
     // 성적표 (2026-11-20): 팀원 줄과 같은 SQL
     const scores = new Map((await repo.scores(spaceId, now)).map((s) => [s.agent_id, s]));
     const agents = usage.map((u) =>
-      u.view().withScore(scores.get(u.agent.id) ?? null, TeamRoster.SCORE_DAYS),
+      u.view().withScore(scores.get(u.agent.id) ?? null, TaskScore.DAYS),
     );
     // 값이 없는 창도 보낸다: 화면이 확인 전으로 보여 준다
     const tools = new Set([...usage.map((u) => u.agent.tool), ...seen.map((p) => p.tool)]);

@@ -10,6 +10,9 @@ import { SETTINGS_HREF } from '../menu';
 function scoreLine(card: UsageAgent['scorecard']): string | null {
   if (!card) return null;
   const parts = [
+    card.finished > 0
+      ? `한 번에 통과 ${card.passed}/${card.finished}${card.passRate !== null ? ` (${card.passRate}%)` : ''}`
+      : '',
     card.judged > 0 ? `첫 판정 통과 ${card.firstPass}/${card.judged}` : '',
     card.avgFixes !== null ? `평균 고친 횟수 ${card.avgFixes}` : '',
     card.decided > 0 ? `반려 · 수정 요청 ${card.sentBack}/${card.decided}` : '',

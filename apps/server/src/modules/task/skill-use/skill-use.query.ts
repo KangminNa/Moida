@@ -11,8 +11,8 @@ import {
   SkillVersionScoreView,
 } from '../skill/skill.view';
 import { SkillFiles } from '../skill/skill-files';
-import { SkillScore } from '../skill/skill-score.policy';
 import type { JobSkillChoice } from '../task/job.view';
+import { TaskScore } from '../task/task-score.policy';
 import { SkillChoices } from './skill-choice.policy';
 
 /** 콘솔 줄과 지금 쓰는 콘솔 판의 파일 */
@@ -24,7 +24,7 @@ interface ConsoleSkillRow {
 
 // 역할마다 스킬을 키우는 읽기 (2026-11-28): 에이전트가 고를 수 있는 스킬(저장소 판 위에 콘솔 판, 지시문 틀 빼고)과
 // 스킬 × 역할 × 버전의 점수. 점수의 일은 일 종류의 기본 스킬로 돈 일(task_runs의 처음 실행)과 use_skill로 고른 일(skill_uses)이고,
-// 기준은 스킬 버전 성적표(SkillScore)와 같다: 최근 기간 · 관리자의 수정 요청 · 반려 없이 끝낸 일이 한 번에 통과
+// 기준은 재기 하나(TaskScore)다: 최근 기간 · 관리자의 수정 요청 · 반려 없이 끝낸 일이 한 번에 통과
 @Injectable()
 export class SkillUseQuery extends BaseQuery {
   constructor(
@@ -74,8 +74,8 @@ export class SkillUseQuery extends BaseQuery {
           )
       : [];
     return new SkillRoleView(role, def?.name ?? null, skills, {
-      days: SkillScore.DAYS,
-      minFinished: SkillScore.MIN_FINISHED,
+      days: TaskScore.DAYS,
+      minFinished: TaskScore.MIN_FINISHED,
     });
   }
 
@@ -132,7 +132,7 @@ export class SkillUseQuery extends BaseQuery {
     spaceId: string,
     filter: { skill?: string; role?: string },
   ): Promise<SkillRoleScoreRow[]> {
-    const since = SkillScore.since(new Date());
+    const since = TaskScore.since(new Date());
     return this.sql<SkillRoleScoreRow[]>`
       WITH used AS (
         (SELECT DISTINCT ON (r.task_id) r.task_id, regexp_replace(r.skill, '^cairn-', 'moida-') AS skill,
@@ -145,10 +145,7 @@ export class SkillUseQuery extends BaseQuery {
         FROM task.skill_uses u WHERE u.space_id = ${spaceId} AND u.created_at >= ${since}
       ), per_task AS (
         SELECT used.*, t.status, g.preset AS role,
-          (SELECT count(*) FROM task.approvals a
-            WHERE a.task_id = used.task_id AND NOT a.agent_decided
-              AND a.status IN ('revision_requested', 'rejected')
-              AND a.action <> ALL(${SkillScore.skipped()}::text[]))::int AS sent_back
+          ${TaskScore.sentBack(this.sql, 'used.task_id')} AS sent_back
         FROM used JOIN task.tasks t ON t.id = used.task_id
         LEFT JOIN task.agents g ON g.id = t.agent_id
       )

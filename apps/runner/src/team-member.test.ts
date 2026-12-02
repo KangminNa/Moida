@@ -21,6 +21,7 @@ describe('TeamMember 엔진별 성적', () => {
         status: 'active',
         kinds: ['general'],
         tool: 'claude',
+        scorecard: { judged: 0, decided: 0, finished: 6, passed: 3, pass_rate: 50 },
         engines: [
           {
             engine: 'claude',
@@ -28,6 +29,7 @@ describe('TeamMember 엔진별 성적', () => {
             done: 4,
             failed: 1,
             revised: 1,
+            passed: 3,
             tokens_per_done: 1200,
             minutes_per_done: 12,
           },
@@ -46,10 +48,11 @@ describe('TeamMember 엔진별 성적', () => {
     );
     assert.equal(
       member.engines,
-      'claude(지금 가능) 끝냄 4 · 실패 1 · 고쳐 달라 · 반려 1 · 일 하나에 토큰 1200 · 12분; ' +
+      'claude(지금 가능) 끝냄 4 · 실패 1 · 고쳐 달라 · 반려 1 · 한 번에 통과 3 · 일 하나에 토큰 1200 · 12분; ' +
         'gemini(지금 가능) 기록 없음; codex(러너 없음) 끝냄 2 · 실패 0 · 고쳐 달라 · 반려 0',
     );
     assert.match(member.line(pack), /엔진별 30일: claude\(지금 가능\)/);
+    assert.match(member.line(pack), /한 번에 통과 3\/6 \(50%\)/, '주 지표 (Moida 2 S4a)');
   });
 
   test('엔진 칸이 없는 옛 서버면 줄에 싣지 않는다', () => {

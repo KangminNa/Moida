@@ -6,7 +6,9 @@ import type { AgentRow, AiPriceRow, PlanUsageRow } from '../task.tables';
 /**
  * 에이전트 하나의 성적표 (2026-11-20 평가가 남는 팀, AgentRepository.scores): 최근 기간의 판정 · 관리자 결정 · 토큰.
  * judged · first_pass는 같은 대상의 첫 판정 수와 그중 통과, avg_fixes는 판정받은 대상 하나에 고칠 것 판정 수(없으면 null),
- * decided · sent_back은 관리자가 정한 결재 수와 그중 수정 요청 · 반려, tokens_per_done은 끝낸 일 하나에 든 토큰
+ * decided · sent_back은 관리자가 정한 결재 수와 그중 수정 요청 · 반려, tokens_per_done은 끝낸 일 하나에 든 토큰.
+ * finished · passed · pass_rate는 주 지표 (Moida 2 S4a, TaskScore): 끝난 일(끝냄 + 실패) · 그중 관리자가 돌려보내지 않고 끝낸 일 ·
+ * 그 몫(%, 끝난 일이 적으면 null)
  */
 export interface AgentScoreRow {
   agent_id: string;
@@ -16,6 +18,9 @@ export interface AgentScoreRow {
   decided: number;
   sent_back: number;
   done: number;
+  finished: number;
+  passed: number;
+  pass_rate: number | null;
   tokens_per_done: number | null;
 }
 
@@ -69,6 +74,9 @@ export class AgentUsageView {
       decided: s.decided,
       sentBack: s.sent_back,
       done: s.done,
+      finished: s.finished,
+      passed: s.passed,
+      passRate: s.pass_rate,
       tokensPerDone: s.tokens_per_done,
     };
   }

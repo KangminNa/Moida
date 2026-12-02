@@ -68,6 +68,7 @@ export class TeamMember {
         `${row.text('engine')}${live} 끝냄 ${done}`,
         `실패 ${failed}`,
         `고쳐 달라 · 반려 ${row.number('revised')}`,
+        row.optionalNumber('passed') !== null ? `한 번에 통과 ${row.optionalNumber('passed')}` : '',
         tokens !== null ? `일 하나에 토큰 ${tokens}` : '',
         minutes !== null ? `${minutes}분` : '',
       ]
@@ -86,7 +87,12 @@ export class TeamMember {
     const decided = card.number('decided');
     const fixes = card.optionalNumber('avg_fixes');
     const tokens = card.optionalNumber('tokens_per_done');
+    const finished = card.optionalNumber('finished') ?? 0;
+    const rate = card.optionalNumber('pass_rate');
     const parts = [
+      finished > 0
+        ? `한 번에 통과 ${card.optionalNumber('passed') ?? 0}/${finished}${rate !== null ? ` (${rate}%)` : ''}`
+        : '',
       judged > 0 ? `첫 판정 통과 ${card.number('first_pass')}/${judged}` : '',
       fixes !== null ? `평균 고친 횟수 ${fixes}` : '',
       decided > 0 ? `관리자 반려 · 고쳐 달라 ${card.number('sent_back')}/${decided}` : '',

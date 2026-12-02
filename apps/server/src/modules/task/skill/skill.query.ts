@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, Database, Forbidden, NotFound } from '../../platform';
 import { SkillUseQuery } from '../skill-use/skill-use.query';
+import { TaskScore } from '../task/task-score.policy';
 import type { SkillRevisionRow, SkillRow } from '../task.tables';
 import { PromptTemplates } from './prompt-templates';
 import { RepoSkillGateway } from './repo-skill.gateway';
@@ -13,7 +14,6 @@ import {
   SkillSummaryView,
 } from './skill.view';
 import { SkillFiles } from './skill-files';
-import { SkillScore } from './skill-score.policy';
 
 /** 스킬 줄과 지금 쓰는 콘솔 판의 해시 · 바탕 · 파일 */
 interface SkillWithActive extends SkillRow {
@@ -64,19 +64,19 @@ export class SkillQuery extends BaseQuery {
       repo ? { hash: repo.hash, files: repo.toRecord() } : null,
       revisions,
       (await this.scores(spaceId, name, new Date())).map(
-        (r) => new SkillScoreView(r, SkillScore.settled(r.done + r.failed)),
+        (r) => new SkillScoreView(r, TaskScore.settled(r.done + r.failed)),
       ),
-      { days: SkillScore.DAYS, minFinished: SkillScore.MIN_FINISHED },
+      { days: TaskScore.DAYS, minFinished: TaskScore.MIN_FINISHED },
       await this.uses.ofSkill(actor, spaceId, name),
     );
   }
 
   /**
-   * 버전마다의 성적 (SkillScore): 최근 기간에 이 스킬로 처음 실행한 일을 그 실행의 버전(출처 · 번호 · 해시)으로 묶어
+   * 버전마다의 성적 (TaskScore 기준): 최근 기간에 이 스킬로 처음 실행한 일을 그 실행의 버전(출처 · 번호 · 해시)으로 묶어
    * 끝냄 · 실패, 관리자의 수정 요청 · 반려 없이 끝낸 일, 일 하나의 수정 요청 · 반려 · 실행 수, 끝낸 일의 토큰을 센다
    */
   private async scores(spaceId: string, name: string, now: Date): Promise<SkillScoreRow[]> {
-    const since = SkillScore.since(now);
+    const since = TaskScore.since(now);
     // 실행 기록은 추가만 하는 표라 2026-11-28 이름 cairn → moida 전의 실행은 옛 이름(cairn-…)으로 남아 있다: 함께 센다
     const names = name.startsWith('moida-')
       ? [name, `cairn-${name.slice('moida-'.length)}`]
@@ -91,10 +91,7 @@ export class SkillQuery extends BaseQuery {
       ), per_task AS (
         SELECT f.*, t.status,
           (SELECT count(*) FROM task.task_runs x WHERE x.task_id = f.task_id)::int AS runs,
-          (SELECT count(*) FROM task.approvals a
-            WHERE a.task_id = f.task_id AND NOT a.agent_decided
-              AND a.status IN ('revision_requested', 'rejected')
-              AND a.action <> ALL(${SkillScore.skipped()}::text[]))::int AS sent_back,
+          ${TaskScore.sentBack(this.sql, 'f.task_id')} AS sent_back,
           (SELECT coalesce(sum(e.tokens), 0) FROM task.task_events e
             WHERE e.task_id = f.task_id AND e.tokens > 0)::float8 AS tokens
         FROM firsts f JOIN task.tasks t ON t.id = f.task_id

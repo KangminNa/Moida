@@ -1,12 +1,12 @@
 import type { SkillCandidate, SkillRoleScoreRow, SkillScoreLine } from '../skill/skill.view';
-import { SkillScore } from '../skill/skill-score.policy';
 import type { JobSkillChoice } from '../task/job.view';
+import { TaskScore } from '../task/task-score.policy';
 
 type Counts = Pick<SkillRoleScoreRow, 'tasks' | 'done' | 'failed' | 'first_pass'>;
 
 // 역할마다 스킬을 키운다 (2026-11-28, 사용자 "결국 디자인은 디자인을 위한 스킬을 계속 찾거나 만들어서 활용할 수 있게 각자 성장하는"):
-// 에이전트의 지시문에 자기 역할의 스킬을 점수순으로 먼저, 다른 역할 것은 이름만 뒤에 싣는다. 점수는 스킬 버전 성적표(SkillScore)와
-// 같은 기준이다: 최근 기간에 그 스킬로 한 일 가운데 관리자의 수정 요청 · 반려 없이 끝낸 몫, 끝난 일이 적으면 판단 보류. 상태 없음
+// 에이전트의 지시문에 자기 역할의 스킬을 점수순으로 먼저, 다른 역할 것은 이름만 뒤에 싣는다. 점수는 재기 하나(TaskScore)의
+// 기준이다: 최근 기간에 그 스킬로 한 일 가운데 관리자의 수정 요청 · 반려 없이 끝낸 몫, 끝난 일이 적으면 판단 보류. 상태 없음
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. SkillUseQuery · 스킬 점검이 쓴다
 export class SkillChoices {
   /** 자기 역할의 스킬 수 */
@@ -17,8 +17,7 @@ export class SkillChoices {
 
   /** 끝난 일 가운데 한 번에 통과한 몫 (%). 끝난 일이 적으면 null */
   static rate(s: Counts): number | null {
-    const finished = s.done + s.failed;
-    return SkillScore.settled(finished) ? Math.round((s.first_pass / finished) * 100) : null;
+    return TaskScore.rate(s);
   }
 
   /** 수와 판정 한 줄 */

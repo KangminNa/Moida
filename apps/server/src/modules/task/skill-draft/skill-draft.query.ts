@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, Database } from '../../platform';
 import { AgentRoles } from '../agent/agent-roles';
 import { RepoSkillGateway } from '../skill/repo-skill.gateway';
-import { SkillScore } from '../skill/skill-score.policy';
+import { TaskScore } from '../task/task-score.policy';
 import { SkillDraftItemView, type SkillDraftListRow, SkillDraftListView } from './skill-draft.view';
 import { SkillRisks } from './skill-risk.policy';
 
@@ -32,10 +32,7 @@ export class SkillDraftQuery extends BaseQuery {
       )
       SELECT d.*, t.title AS task_title, t.status AS task_status,
         g.name AS agent_name, g.preset AS agent_role, r.hash AS active_hash,
-        (SELECT count(*) FROM task.approvals a
-          WHERE a.task_id = d.task_id AND NOT a.agent_decided
-            AND a.status IN ('revision_requested', 'rejected')
-            AND a.action <> ALL(${SkillScore.skipped()}::text[]))::int AS sent_back
+        ${TaskScore.sentBack(this.sql, 'd.task_id')} AS sent_back
       FROM picked d
       JOIN task.tasks t ON t.id = d.task_id
       LEFT JOIN task.agents g ON g.id = d.agent_id

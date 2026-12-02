@@ -1,5 +1,6 @@
 import { NotFound, TableRepository } from '../../platform';
 import type { TeamStatRow } from '../task/job.view';
+import { TaskScore } from '../task/task-score.policy';
 import { TeamRoster } from '../task/team-roster';
 import { agentRevisions, agents } from '../task.schema';
 import type { AgentRow } from '../task.tables';
@@ -39,7 +40,7 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
     live: readonly string[] = [],
   ): Promise<TeamRoster> {
     const since = TeamRoster.since(now);
-    const scoreSince = TeamRoster.scoreSince(now);
+    const scoreSince = TaskScore.since(now);
     const stats = await this.sql<Omit<TeamStatRow, 'scorecard'>[]>`
       WITH work AS (
         SELECT agent_id,
@@ -51,8 +52,8 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
           AND (status IN ('queued', 'running', 'waiting') OR finished_at >= ${since})
         GROUP BY agent_id
       ), sent_back AS (
-        SELECT agent_id, count(*)::int AS revised FROM task.approvals
-        WHERE space_id = ${spaceId} AND status IN ('revision_requested', 'rejected')
+        SELECT agent_id, count(*)::int AS revised FROM task.approvals p
+        WHERE space_id = ${spaceId} AND ${TaskScore.sentBackWhere(this.sql, 'p')}
           AND decided_at >= ${since} AND agent_id IS NOT NULL
         GROUP BY agent_id
       )
@@ -63,17 +64,16 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
               ORDER BY e.name) AS connectors,
         -- 엔진마다 최근 30일 (2026-11-28, 대표가 엔진을 고른다): 고른 엔진(payload.runtime.tool) · 없으면 에이전트의 도구
         coalesce((SELECT json_agg(json_build_object('engine', x.engine, 'done', x.done, 'failed', x.failed,
-            'revised', x.revised, 'tokens_per_done', x.tokens, 'minutes_per_done', x.minutes) ORDER BY x.engine)
+            'revised', x.revised, 'passed', x.passed, 'tokens_per_done', x.tokens, 'minutes_per_done', x.minutes) ORDER BY x.engine)
           FROM (SELECT coalesce(t.payload->'runtime'->>'tool', a.tool) AS engine,
               count(*) FILTER (WHERE t.status = 'done')::int AS done,
               count(*) FILTER (WHERE t.status = 'failed')::int AS failed,
-              sum(r.revised)::int AS revised,
+              sum(${TaskScore.sentBack(this.sql, 't.id')})::int AS revised,
+              count(*) FILTER (WHERE t.status = 'done' AND ${TaskScore.sentBack(this.sql, 't.id')} = 0)::int AS passed,
               (sum(k.tokens) FILTER (WHERE t.status = 'done') / nullif(count(*) FILTER (WHERE t.status = 'done'), 0))::int AS tokens,
               round(avg(extract(epoch FROM t.finished_at - t.created_at) / 60) FILTER (WHERE t.status = 'done'))::int AS minutes
             FROM task.tasks t
             CROSS JOIN LATERAL (SELECT coalesce(sum(ev.tokens), 0) AS tokens FROM task.task_events ev WHERE ev.task_id = t.id) k
-            CROSS JOIN LATERAL (SELECT count(*) AS revised FROM task.approvals p WHERE p.task_id = t.id
-              AND p.status IN ('revision_requested', 'rejected') AND NOT p.agent_decided) r
             WHERE t.agent_id = a.id AND t.status IN ('done', 'failed') AND t.finished_at >= ${scoreSince}
             GROUP BY 1) x), '[]'::json) AS engines
       FROM task.agents a
@@ -94,19 +94,31 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
   /** 성적표 한 줄 → 팀원 정보의 칸 (끝낸 일 수는 팀원 줄의 최근 7일 수와 겹쳐 뺀다) */
   private static cardOf(row: AgentScoreRow | undefined): TeamStatRow['scorecard'] {
     if (!row) return null;
-    const { judged, first_pass, avg_fixes, decided, sent_back, tokens_per_done } = row;
-    return { judged, first_pass, avg_fixes, decided, sent_back, tokens_per_done };
+    const { judged, first_pass, avg_fixes, decided, sent_back, finished, passed, pass_rate } = row;
+    const { tokens_per_done } = row;
+    return {
+      judged,
+      first_pass,
+      avg_fixes,
+      decided,
+      sent_back,
+      finished,
+      passed,
+      pass_rate,
+      tokens_per_done,
+    };
   }
 
   /**
-   * 성적표 (2026-11-20 평가가 남는 팀, 최근 TeamRoster.SCORE_DAYS일): 판정(task.verdicts)의 첫 판정 · 통과 · 고칠 것 ·
+   * 성적표 (2026-11-20 평가가 남는 팀, 최근 TaskScore.DAYS일): 주 지표인 한 번에 통과(끝난 일 가운데 관리자가 돌려보내지 않은 것,
+   * TaskScore, Moida 2 S4a)와 판정(task.verdicts)의 첫 판정 · 통과 · 고칠 것 ·
    * 대상 수, 관리자가 정한 결재(검수자가 정한 것 · 결과 카드 · 로그인했어요는 빼고)와 그중 수정 요청 · 반려,
    * 끝난 일의 토큰 ÷ 끝낸 일. 팀원 줄(roster)과 팀 화면(UsageQuery)이 함께 읽는다
    */
   async scores(spaceId: string, now: Date): Promise<readonly AgentScoreRow[]> {
-    const since = TeamRoster.scoreSince(now);
-    const skipped = [...TeamRoster.SCORE_SKIP];
-    return this.sql<AgentScoreRow[]>`
+    const since = TaskScore.since(now);
+    const skipped = [...TaskScore.SKIP];
+    const rows = await this.sql<Omit<AgentScoreRow, 'pass_rate'>[]>`
       WITH judged AS (
         SELECT agent_id,
           count(*) FILTER (WHERE round = 1)::int AS judged,
@@ -126,6 +138,8 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
         GROUP BY agent_id
       ), spent AS (
         SELECT t.agent_id, count(*) FILTER (WHERE t.status = 'done')::int AS done,
+          count(*) FILTER (WHERE t.status IN ('done', 'failed'))::int AS finished,
+          count(*) FILTER (WHERE t.status = 'done' AND ${TaskScore.sentBack(this.sql, 't.id')} = 0)::int AS passed,
           coalesce(sum(e.tokens), 0)::float8 AS tokens
         FROM task.tasks t
         LEFT JOIN LATERAL (
@@ -139,6 +153,7 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
         j.avg_fixes,
         coalesce(d.decided, 0) AS decided, coalesce(d.sent_back, 0) AS sent_back,
         coalesce(s.done, 0) AS done,
+        coalesce(s.finished, 0) AS finished, coalesce(s.passed, 0) AS passed,
         CASE WHEN coalesce(s.done, 0) > 0 THEN round(s.tokens / s.done)::int END AS tokens_per_done
       FROM task.agents a
       LEFT JOIN judged j ON j.agent_id = a.id
@@ -146,6 +161,14 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
       LEFT JOIN spent s ON s.agent_id = a.id
       WHERE a.space_id = ${spaceId} AND a.deleted_at IS NULL
       ORDER BY a.id`;
+    return rows.map((r) => ({
+      ...r,
+      pass_rate: TaskScore.rate({
+        done: r.done,
+        failed: r.finished - r.done,
+        first_pass: r.passed,
+      }),
+    }));
   }
 
   /** 공간의 대표 (O-2). 아직 없으면 null */
