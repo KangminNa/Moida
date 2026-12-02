@@ -37,6 +37,13 @@ export class AppScreenDataView {
    * 앱 하나의 바깥 주소 (끝에 / 없이): 연결을 확인한 도메인이면 https://<도메인>, 아니면 기본 도메인의 /<slug>.
    * site: 기본 도메인의 출처 (기본 도메인에서 그리면 ""). 다른 앱에 든 글로 보낼 때도 쓴다 (AppScreenQuery)
    */
+  /** 보이는 버전의 선언서에 RSS(feed)를 낸 표가 있는가 */
+  static feeds(app: Readonly<AppRow>): boolean {
+    const tables = (app.code_manifest as { tables?: Record<string, { feed?: unknown }> } | null)
+      ?.tables;
+    return Object.values(tables ?? {}).some((t) => t.feed !== undefined && t.feed !== null);
+  }
+
   static homeOf(r: Readonly<AppRow>, site: string): string {
     return r.domain && r.domain_checked_at ? `https://${r.domain}` : `${site}/${r.slug}`;
   }
@@ -142,8 +149,11 @@ export class AppScreenDataView {
         kind: app.kind,
         url: this.appUrl(app),
         iconUrl: iconOf(app),
-        /** 글 목록 메뉴가 있는 앱만 RSS를 낸다 (앱 종류로 나누지 않는다, 2026-11-28) */
-        rssUrl: this.menus.some((m) => m.kind === 'posts') ? `${this.feedBase()}/rss.xml` : null,
+        /** RSS를 내는 앱만: 선언서의 표에 feed가 있거나 (Moida 2 S5b) 글 목록 메뉴가 있다 */
+        rssUrl:
+          AppScreenDataView.feeds(app) || this.menus.some((m) => m.kind === 'posts')
+            ? `${this.feedBase()}/rss.xml`
+            : null,
         /** 회원을 받는 앱인가 (선언서의 members): 앱 JS가 로그인 칸을 그릴지 정한다 */
         members: (app.code_manifest as { members?: boolean } | null)?.members === true,
         /** 회원 글 · 댓글을 받는 앱인가 (선언서의 community, 2026-11-28): 앱 JS가 커뮤니티 글을 그릴지 정한다 */

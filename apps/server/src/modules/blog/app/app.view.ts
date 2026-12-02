@@ -121,6 +121,8 @@ export class PublicAppView {
   toJSON() {
     const r = this.row;
     return {
+      /** 앱 id (Moida 2 S5b: 웹이 앱 표의 방문자 읽기 · RSS를 이 id로 묻는다) */
+      id: r.id,
       kind: r.kind,
       name: r.name,
       slug: r.slug,

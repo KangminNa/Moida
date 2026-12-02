@@ -1,0 +1,23 @@
+{
+  "moida": 1,
+  "render": "static",
+  "tables": {
+    "posts": {
+      "columns": {
+        "title": "text",
+        "summary": "text",
+        "body": "text",
+        "tags": "json"
+      },
+      "read": "anyone",
+      "write": "admin",
+      "publish": true,
+      "history": true,
+      "feed": {
+        "title": "title",
+        "summary": "summary",
+        "path": "?id={id}"
+      }
+    }
+  }
+}

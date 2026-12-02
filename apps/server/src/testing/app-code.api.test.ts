@@ -494,6 +494,100 @@ describe('앱 코드 (/api/apps/:id/code)', () => {
     assert.equal(other.status, 200, other.text);
   });
 
+  // Moida 2 S5b (블로그 → 앱): 블로그 시작 앱은 글 표 posts를 선언하고, 방문자는 공개한 글만 로그인 없이 읽는다 (격리된 /<앱> 화면)
+  test('시작 화면 blog: 글 표(공개 · 기록 · RSS)가 생기고, 에이전트의 임시 글은 공개해야 방문자 읽기 · RSS에 나온다', async () => {
+    const app = await newApp(`code-blog-${mark}`);
+    ok(
+      await api.request('POST', `/api/apps/${app.id}/code/starter`, owner, {
+        version: (await appOf(app.id)).version,
+        template: 'blog',
+      }),
+    );
+    while ((await worker.tick()) > 0);
+    const names = ((await code(app)).files as Json[]).map((f) => f.name).sort();
+    assert.deepEqual(names, ['app.css', 'app.js', 'icon.svg', 'index.html', 'moida.json']);
+    const { tables } = ok(await api.get(`/api/community/admin/${app.id}/data`, owner)) as {
+      tables: Json[];
+    };
+    assert.deepEqual(
+      tables.map((t) => [t.name, t.publish, t.history, (t.feed as Json | null)?.path]),
+      [['posts', true, true, '?id={id}']],
+    );
+    await publish(app);
+    const shown = ok(await api.get(`/api/apps/by-slug/code-blog-${mark}`));
+    assert.equal(shown.id, app.id, '방문자의 앱에도 id (웹이 앱 표를 이 id로 묻는다)');
+    const writer = await api.writeDevice(owner, `blog-writer-${mark}`);
+    const saved = await mcp(writer, 'app_row_save', {
+      request_id: randomUUID(),
+      app_id: app.id,
+      table: 'posts',
+      values: { title: '첫 글', summary: '요약', body: '# 제목\n\n본문' },
+    });
+    const rows = (who = TestUser.visitor) =>
+      api.request('GET', `/api/community/rows/${app.id}/posts?order=published_at.desc`, who);
+    assert.deepEqual(ok(await rows()).rows, [], '임시 글은 방문자에게 없다');
+    assert.equal(
+      (
+        await api.request(
+          'PATCH',
+          `/api/community/admin/${app.id}/data/posts/${saved.row_id}/status`,
+          owner,
+          {
+            status: 'published',
+          },
+        )
+      ).status,
+      204,
+    );
+    const visible = ok(await rows()).rows as Json[];
+    assert.deepEqual(
+      visible.map((r) => [r.title, r.status, 'owner' in r]),
+      [['첫 글', 'published', false]],
+    );
+    const one = ok(
+      await api.request(
+        'GET',
+        `/api/community/rows/${app.id}/posts?id=eq.${saved.row_id}`,
+        TestUser.visitor,
+      ),
+    );
+    assert.equal((one.rows as Json[]).length, 1);
+    assert.equal(
+      (await api.request('GET', `/api/community/rows/${app.id}/nope`, TestUser.visitor)).status,
+      404,
+    );
+    const screenData = ok(await screen(`code-blog-${mark}`)).data as Json;
+    assert.match(
+      String((screenData.app as Json).rssUrl),
+      /\/rss\.xml$/,
+      'feed 표가 있으면 RSS 주소',
+    );
+    const feed = ok(await api.get(`/api/community/feed/${app.id}`));
+    assert.equal((feed.items as Json[])[0]?.path, `?id=${saved.row_id}`);
+  });
+
+  test('누구나 읽는 표가 아니면 방문자 읽기는 없는 표다 (회원 · 관리자 규칙의 표)', async () => {
+    const app = await newApp(`code-rows-${mark}`, 'page');
+    ok(
+      await upload(
+        app,
+        zipOf({
+          'index.html': 'x',
+          'moida.json': JSON.stringify({
+            tables: { notes: { columns: { text: 'text' }, read: 'admin', write: 'admin' } },
+          }),
+        }),
+      ),
+      201,
+    );
+    while ((await worker.tick()) > 0);
+    await publish(app);
+    assert.equal(
+      (await api.request('GET', `/api/community/rows/${app.id}/notes`, TestUser.visitor)).status,
+      404,
+    );
+  });
+
   test('묶음 규칙: zip 아님 415, 폴더 · index.html 없음 · 틀린 바깥 주소 422. 폴더 하나로 감싼 zip은 벗긴다', async () => {
     const app = await newApp(`code-h-${mark}`);
     assert.equal((await upload(app, Buffer.from('nope'), owner)).status, 415);
