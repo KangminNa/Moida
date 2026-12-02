@@ -138,6 +138,8 @@ describe('진행 장부', () => {
       steps: ['다른 길'],
       criteria: ['표에 5개'],
       must_not: [],
+      facts: [],
+      guesses: [],
     });
     const [row] = await db.sql<{ payload: Json }[]>`
       SELECT payload FROM task.tasks WHERE id = ${turn.task.id}`;
