@@ -172,6 +172,15 @@ describe('찾기: 출처 장부와 출처 검사', () => {
         ['page', 'read_url', `${base}/news`, 'unknown'],
       ],
     );
+    const detail = ok(await api.get(`/api/tasks/${job.task.id}`, owner));
+    assert.deepEqual(
+      detail.sources.map((s: Json) => [s.kind, s.tier]),
+      [
+        ['query', null],
+        ['page', 'unknown'],
+      ],
+      '작업 상세의 찾은 것',
+    );
     const bad = await tool(job.run_token, 'web_search', { query: '내 메일 me@example.com' });
     assert.equal(bad.ok, false, '개인정보가 든 검색어는 보내지 않는다');
   });

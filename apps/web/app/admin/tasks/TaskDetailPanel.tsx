@@ -24,6 +24,7 @@ import { splitShots } from '../../_task/result-shots';
 import type { Task, TaskDetail, TaskEvent, TaskOutput } from '../../_task/types';
 import { TaskResult } from './TaskResult';
 import { TaskRuns } from './TaskRuns';
+import { TaskSources } from './TaskSources';
 
 /** 서버가 상세에 보내는 실행 기록의 최대 개수 (TaskQuery.EVENTS) */
 const EVENTS_MAX = 500;
@@ -144,6 +145,7 @@ export function TaskDetailPanel({ id }: { id: string }) {
           )}
         </section>
       )}
+      <TaskSources sources={t.sources} />
       <TaskRuns runs={t.runs} />
       <section className="panel" aria-labelledby="task-log">
         <div className="sec-title flat">
