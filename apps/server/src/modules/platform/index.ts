@@ -107,6 +107,7 @@ export {
 } from './plugin/leases';
 export { PackageService } from './plugin/package.service';
 export { PackageTool } from './plugin/package.tool';
+export { PackageCapability } from './plugin/package-capability';
 export { PluginService } from './plugin/plugin.service';
 export type { PluginAppSetting } from './plugin/plugin-app';
 export { PluginApprovals } from './plugin/plugin-approvals';

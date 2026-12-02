@@ -36,11 +36,8 @@ export class AppSendMadeView {
       status: r.status,
       subject: r.title,
       recipients: r.status === 'draft' || r.status === 'ready' ? this.people.total : r.total,
-      /** 에이전트가 올릴 결재. 함수가 남긴 소식은 관리자가 콘솔에서 보내기를 누른다 (null) */
-      approval:
-        r.source === 'agent'
-          ? { action: 'email.app.send', target_kind: 'email_send', target_version: 1 }
-          : null,
+      /** 에이전트가 부를 승인 도구 (플러그인 API 0.24 능력). 함수가 남긴 소식은 관리자가 콘솔에서 보내기를 누른다 (null) */
+      approval: r.source === 'agent' ? { tool: 'email_app_send', send_id: r.id } : null,
     };
   }
 }

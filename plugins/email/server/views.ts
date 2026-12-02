@@ -136,8 +136,8 @@ export class OverviewView {
 }
 
 /**
- * mail_news_draft의 답 (MCP): 이 send_id로 request_approval(action email.news.send, target_kind email_send,
- * target_version 1)을 올린다. recipients: 지금 받을 가입자 수 (승인할 때 다시 센다)
+ * mail_news_draft의 답 (MCP): 이 send_id로 email_news_send를 불러 승인을 올린다 (플러그인 API 0.24 능력).
+ * recipients: 지금 받을 가입자 수 (승인할 때 다시 센다)
  */
 export class NewsDraftView {
   constructor(
@@ -152,7 +152,7 @@ export class NewsDraftView {
       status: r.status,
       subject: r.title,
       recipients: this.people,
-      approval: { action: 'email.news.send', target_kind: 'email_send', target_version: 1 },
+      approval: { tool: 'email_news_send', send_id: r.id },
     };
   }
 }

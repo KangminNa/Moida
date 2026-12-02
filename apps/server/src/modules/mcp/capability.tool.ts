@@ -18,7 +18,7 @@ export class CapabilityTool extends BaseTool {
   readonly inputSchema: Readonly<Record<string, unknown>>;
 
   constructor(
-    private readonly capability: BaseCapability<unknown>,
+    readonly capability: BaseCapability<unknown>,
     private readonly caller: CapabilityService,
   ) {
     super();

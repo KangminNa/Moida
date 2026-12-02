@@ -349,7 +349,7 @@ describe('앱 소식 메일 (email, 2026-12-01)', () => {
     });
     assert.equal(draft.ok, true, JSON.stringify(draft.body));
     assert.equal(draft.body.status, 'draft');
-    assert.equal(draft.body.approval.action, 'email.app.send');
+    assert.equal(draft.body.approval.tool, 'email_app_send');
     const start = await api.request(
       'POST',
       `/api/p/email/sends/${draft.body.send_id}/start`,
@@ -367,12 +367,9 @@ describe('앱 소식 메일 (email, 2026-12-01)', () => {
       (await api.get(`/api/p/email/app-sends/${draft.body.send_id}`, TestUser.visitor)).status,
       403,
     );
-    const asked = await tool(token, 'request_approval', {
+    const asked = await tool(token, 'email_app_send', {
       request_id: randomUUID(),
-      action: 'email.app.send',
-      target_kind: 'email_send',
-      target_id: draft.body.send_id,
-      target_version: 1,
+      send_id: draft.body.send_id,
       note: '오늘의 요약',
     });
     assert.equal(asked.ok, true, JSON.stringify(asked.body));

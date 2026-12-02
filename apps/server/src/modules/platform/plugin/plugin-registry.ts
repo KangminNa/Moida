@@ -7,6 +7,7 @@ import type { Sql } from '../base/database';
 import type { DomainEvent } from '../base/event';
 import type { SecretBox } from '../base/secret-box';
 import { BasePlugin } from './base-plugin';
+import { PackageCapability } from './package-capability';
 import { PluginRepository } from './plugin.repository';
 import {
   DelegateGuard,
@@ -288,6 +289,15 @@ export class PluginRegistry {
       [...found.manifest.tools]
         .filter(([, spec]) => spec.operation === found.operation.name)
         .map(([name, spec]) => ({ name, spec, found })),
+    );
+  }
+
+  /** 동작 중인 기능 패키지의 능력 (목록 파일 capabilities, 플러그인 API 0.24): mcp가 도구로, task가 결재로 쓴다 */
+  packageCapabilities(): readonly PackageCapability[] {
+    return [...this.catalog.values()].flatMap((m) =>
+      this.isRunning(m, this.states.get(m.name) ?? null)
+        ? [...m.capabilities].map(([name, spec]) => new PackageCapability(name, spec))
+        : [],
     );
   }
 

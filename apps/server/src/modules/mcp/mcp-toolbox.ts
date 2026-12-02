@@ -4,6 +4,7 @@ import { CommunityTools } from '../community';
 import {
   type BaseTool,
   CapabilityRegistry,
+  PackageCapability,
   PackageService,
   PackageTool,
   PluginRegistry,
@@ -63,6 +64,9 @@ export class McpToolbox implements OnApplicationBootstrap {
    * 주인이 콘솔 "도구 설명"에서 쌓은 판이 그 위에 얹힌다 (ToolTextQuery.describe)
    */
   defaultText(tool: BaseTool): ToolTextBody {
+    // 기능 패키지의 능력 (플러그인 API 0.24): 목록 파일 capabilities의 글
+    if (tool instanceof CapabilityTool && tool.capability instanceof PackageCapability)
+      return tool.capability.text;
     if (tool instanceof PackageTool)
       return { description: tool.description, input: ToolTexts.read(tool.inputSchema) };
     return this.texts.text(tool.name) ?? { description: '' };
@@ -78,6 +82,10 @@ export class McpToolbox implements OnApplicationBootstrap {
     const fromPackages = this.registry
       .packageTools()
       .map(({ name, spec, found }) => new PackageTool(name, spec, found, this.packages));
-    return [...this.tools, ...fromPackages];
+    // 동작 중인 기능 패키지의 능력 (플러그인 API 0.24, Moida 2 S1-c): 켜고 끄면 재시작 없이 바뀐다
+    const capabilities = this.registry
+      .packageCapabilities()
+      .map((capability) => new CapabilityTool(capability, this.caller));
+    return [...this.tools, ...fromPackages, ...capabilities];
   }
 }

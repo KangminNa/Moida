@@ -2,12 +2,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Database } from '../base/database';
 import { type PluginApp, PluginAppSide, type PluginClient } from './plugin-app';
+import { type PackageCapabilitySpec, PluginCapabilities } from './plugin-capabilities';
 
 // 플러그인 목록 파일(moida-plugin.json). 플러그인이 무엇을 쓰는지 여기에 적힌 것만 허락된다.
 // 서버를 시작할 때 들어 있는 플러그인을 모두 읽고 검사한다. 틀리면 시작하지 않는다.
 
 /** 플러그인이 지원하는 Moida 플러그인 API 버전 */
-const MOIDA_PLUGIN_API = '0.23';
+const MOIDA_PLUGIN_API = '0.24';
 
 /** 웹 화면 자리. 늘릴 때는 웹의 <Slot>과 문서를 함께 고친다 */
 const WEB_SLOTS: readonly string[] = ['post.after', 'store.after'];
@@ -151,6 +152,8 @@ export class PluginManifest {
     readonly client: PluginClient | null = null,
     /** 앱 모듈로서의 칸 (목록 파일 app, 플러그인 API 0.17). 없으면 null */
     readonly app: PluginApp | null = null,
+    /** 승인을 거치는 능력 (목록 파일 capabilities, 플러그인 API 0.24, Moida 2 S1-c) */
+    readonly capabilities: ReadonlyMap<string, PackageCapabilitySpec> = new Map(),
   ) {}
 
   /** guide의 목록 하나: 글자만, 한 줄 300자 · 12줄까지 (넘으면 목록 파일 문제) */
@@ -349,6 +352,7 @@ export class PluginManifest {
 
     const client = PluginAppSide.clientOf(raw.client, dir, problems);
     const app = PluginAppSide.appOf(raw.app, api, dir, problems);
+    const capabilities = PluginCapabilities.of(raw.capabilities, problems);
 
     if (problems.length > 0) {
       throw new Error(`플러그인 ${name || dir} 목록 파일 문제:\n- ${problems.join('\n- ')}`);
@@ -370,6 +374,7 @@ export class PluginManifest {
       guideSetup,
       client,
       app,
+      capabilities,
     );
   }
 

@@ -8,6 +8,7 @@ import {
   Forbidden,
   Idempotency,
   Lookups,
+  PluginRegistry,
   RuleViolation,
   type Sql,
   SystemActor,
@@ -41,6 +42,7 @@ export class ApprovalService extends BaseService {
     db: Database,
     private readonly lookups: Lookups,
     private readonly capabilities: CapabilityRegistry,
+    private readonly plugins: PluginRegistry,
   ) {
     super(db);
   }
@@ -59,6 +61,8 @@ export class ApprovalService extends BaseService {
           : `${action}은 서버가 올려요`,
       );
     }
+    const fromPackage = this.plugins.packageCapabilities().find((c) => c.name === action);
+    if (fromPackage) throw new RuleViolation(`${action}은 ${fromPackage.toolName} 도구로 올려요`);
     return this.request(actor, asked);
   }
 

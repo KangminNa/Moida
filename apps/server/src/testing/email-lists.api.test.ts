@@ -238,7 +238,7 @@ describe('받는 사람 목록 (email, 2026-12-01)', () => {
     assert.equal(draft.ok, true, JSON.stringify(draft.body));
     assert.equal(draft.body.status, 'draft');
     assert.equal(draft.body.recipients, 1);
-    assert.equal(draft.body.approval.action, 'email.app.send');
+    assert.equal(draft.body.approval.tool, 'email_app_send');
     const sendId = String(draft.body.send_id);
     const start = await api.request('POST', `/api/p/email/sends/${sendId}/start`, owner);
     assert.equal(start.status, 409, start.text);
@@ -262,12 +262,9 @@ describe('받는 사람 목록 (email, 2026-12-01)', () => {
     });
     assert.equal(over.ok, false);
     assert.match(String(over.body.message), /한도/);
-    const asked = await tool(token, 'request_approval', {
+    const asked = await tool(token, 'email_app_send', {
       request_id: randomUUID(),
-      action: 'email.app.send',
-      target_kind: 'email_send',
-      target_id: sendId,
-      target_version: 1,
+      send_id: sendId,
       note: '아침 요약',
     });
     assert.equal(asked.ok, true, JSON.stringify(asked.body));
@@ -308,12 +305,9 @@ describe('받는 사람 목록 (email, 2026-12-01)', () => {
       body: '본문',
     });
     assert.equal(draft.ok, true, JSON.stringify(draft.body));
-    const asked = await tool(token, 'request_approval', {
+    const asked = await tool(token, 'email_app_send', {
       request_id: randomUUID(),
-      action: 'email.app.send',
-      target_kind: 'email_send',
-      target_id: draft.body.send_id,
-      target_version: 1,
+      send_id: draft.body.send_id,
     });
     const approval = ok(await api.get(`/api/approvals/${asked.body.approval_id}`, owner));
     ok(

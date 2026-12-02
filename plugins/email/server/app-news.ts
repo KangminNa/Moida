@@ -21,7 +21,7 @@ import { DoneView } from './views';
 // 그 앱의 소식을 보낸다. 부르는 길은 둘이고 어느 쪽이든 사람이 정해야 나간다:
 //   앱 함수: moida.module('email').audience() · broadcast({ request_id, subject, body, posts? }) → 보낼 준비(ready).
 //     관리자가 콘솔(일 › 메일 구독)에서 보내기를 누르면 나간다 (새 글 소식과 같은 길)
-//   에이전트: mail_audience · mail_app_draft → 초안(draft) → request_approval(email.app.send) → 승인되면 나간다
+//   에이전트: mail_audience · mail_app_draft → 초안(draft) → 능력 도구 email_app_send(결재 email.app.send) → 승인되면 나간다
 // 주소는 앱 함수 · AI · 앱 코드로 나가지 않는다 (수만 답한다). 앱마다 하루 한도 · 보내지 않는 시간대는 app-mail.ts
 
 const SUBJECT_MAX = 150;
@@ -202,7 +202,7 @@ export class AudienceTool extends Read<AppInput> {
   }
 }
 
-/** mail_app_draft (작업 토큰): 앱 소식 메일 초안. 보내지 않는다: 답의 send_id로 request_approval(email.app.send) */
+/** mail_app_draft (작업 토큰): 앱 소식 메일 초안. 보내지 않는다: 답의 send_id로 능력 도구 email_app_send(결재 email.app.send) */
 export class DraftAppMail extends Command<MailInput & AppInput> {
   readonly name = 'draftAppMail';
   readonly allow = Actor.AGENT;

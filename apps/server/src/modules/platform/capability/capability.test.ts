@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import type { Actor } from '../base/actor';
 import { NotFound } from '../base/errors';
+import { PackageCapability } from '../plugin/package-capability';
+import { PluginCapabilities } from '../plugin/plugin-capabilities';
 import { BaseCapability, type CapabilityEffect, type CapabilityTarget } from './capability';
 import { CapabilityGate } from './capability-gate.policy';
 import { CapabilityRegistry } from './capability-registry';
@@ -112,5 +114,72 @@ describe('능력 등록부 (CapabilityRegistry)', () => {
     const noRun = new Approved('app.notes.read');
     Object.defineProperty(noRun, 'effects', { value: ['read'] });
     assert.throws(() => registry.register(noRun), /run이 있어야/);
+  });
+});
+
+describe('기능 패키지의 능력 (플러그인 API 0.24)', () => {
+  const texts = { send_id: '초안의 id', request_id: '요청 id', note: '남길 말' };
+
+  test('목록 파일의 capabilities: 승인을 거치는 효과만, 글이 모두 있어야 한다', () => {
+    const problems: string[] = [];
+    const found = PluginCapabilities.of(
+      {
+        'email.app.send': {
+          effects: ['send'],
+          target: 'email_send',
+          id: 'send_id',
+          description: '보내기 승인',
+          input: texts,
+        },
+        'email.read.list': {
+          effects: ['read'],
+          target: 'email_send',
+          id: 'send_id',
+          description: '읽기',
+          input: texts,
+        },
+        'email.bad.text': {
+          effects: ['send'],
+          target: 'email_send',
+          id: 'send_id',
+          description: '',
+          input: {},
+        },
+      },
+      problems,
+    );
+    assert.equal(found.size, 3);
+    assert.equal(problems.length, 2, problems.join('\n'));
+    assert.match(problems[0] ?? '', /승인을 거치는 효과만/);
+    assert.match(problems[1] ?? '', /description과 input/);
+  });
+
+  test('부르면 대상은 목록 파일의 종류 · 입력의 id · 버전 1, 실행은 패키지가 한다', async () => {
+    const problems: string[] = [];
+    const spec = PluginCapabilities.of(
+      {
+        'email.app.send': {
+          effects: ['send'],
+          target: 'email_send',
+          id: 'send_id',
+          description: '보내기 승인',
+          input: texts,
+        },
+      },
+      problems,
+    ).get('email.app.send');
+    assert.ok(spec);
+    const cap = new PackageCapability('email.app.send', spec);
+    assert.equal(cap.toolName, 'email_app_send');
+    assert.equal(CapabilityGate.approves(cap.effects), true);
+    const id = '0190a1b2-c3d4-7e5f-8a9b-0c1d2e3f4a5b';
+    const input = cap.input({ send_id: id });
+    assert.deepEqual(await cap.target?.({} as Actor, input), {
+      kind: 'email_send',
+      id,
+      version: 1,
+    });
+    assert.throws(() => cap.input({ send_id: '아님' }));
+    assert.deepEqual(Object.keys(cap.text.input ?? {}).sort(), ['note', 'request_id', 'send_id']);
   });
 });
