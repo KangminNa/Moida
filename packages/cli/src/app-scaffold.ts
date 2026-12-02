@@ -23,6 +23,7 @@ export class AppScaffold {
       files.set('vite.config.js', AppScaffold.VITE_CONFIG);
       files.set('package.json', AppScaffold.pkg(name));
       files.set('.gitignore', 'node_modules\ndist\n');
+      files.set('.forgejo/workflows/ci.yml', AppScaffold.CI);
     }
     return new AppScaffold(files);
   }
@@ -176,6 +177,31 @@ export default defineConfig({
     },
   ],
 });
+`;
+
+  /**
+   * 앱 저장소의 CI (Moida 2 S2 코드 공장, docs/운영.md 8.2): PR마다 빌드 · 테스트(있으면) · 비밀값 검사(gitleaks).
+   * 앱 규칙 검사(moida app check)는 배포(moida app deploy)와 칸 러너가 한다: CI 이미지에 Moida CLI가 없다.
+   * Forgejo Actions(GitHub Actions와 같은 문법)용. 승인 = 머지는 이 검사가 통과한 PR만 한다 (code-github의 MergeJob).
+   * 러너의 이름표(runs-on)와 이미지 판은 내 Forgejo 러너 설정에 맞춘다 (docker-compose.forge.yml)
+   */
+  private static readonly CI = `name: ci
+on: [pull_request]
+jobs:
+  build:
+    runs-on: docker
+    container: node:24
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install
+      - run: npm run build
+      - run: npm test --if-present
+  secrets:
+    runs-on: docker
+    container: ghcr.io/gitleaks/gitleaks:latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: gitleaks dir . --redact --no-banner
 `;
 
   private static pkg(name: string): string {

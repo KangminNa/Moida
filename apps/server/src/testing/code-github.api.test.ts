@@ -1,12 +1,14 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { resolve } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { ServerRunnerPolicy } from '../modules/account';
-import { OutboxWorker } from '../modules/platform';
+import { OutboxWorker, PluginRegistry } from '../modules/platform';
 import { ApiClient, type TestUser } from './api-client';
 
 // 기능 패키지 code-github (코드 작업 4단계): 저장소 등록 · 일 맡기기 · 칸 러너의 토큰 · PR 기록 · 결재 마무리.
-// 보는 사람별: 방문자 · write 기기 · 칸이 아닌 러너 · 칸 러너 · 주인. GitHub에는 닿지 않는다 (PR은 칸 러너가 연다).
+// 보는 사람별: 방문자 · write 기기 · 칸이 아닌 러너 · 칸 러너 · 주인. PR은 칸 러너가 열고, 승인 = 머지는 패키지의 반복 작업이
+// 가짜 저장소 서비스(plugins/code-github/server/fake-forge.ts, Moida 2 S2)에 한다.
 
 type Json = Record<string, unknown>;
 const BASE = '/api/p/code-github';
@@ -19,6 +21,27 @@ let writer: Readonly<Record<string, string>>;
 let runner: string;
 let slot: string;
 let agentId: string;
+
+/** 가짜 저장소 서비스. 서버 코드는 src 밖을 가져오지 못해 실행 중에 불러온다 */
+interface FakeForge {
+  url: string;
+  pulls: Map<number, { sha: string; draft: boolean; merged: boolean }>;
+  statuses: Map<string, string[]>;
+  merged: [string, number, string][];
+  readied: string[];
+  start(): Promise<string>;
+  stop(): Promise<void>;
+}
+let forge: FakeForge;
+
+/** 승인된 머지를 패키지의 반복 작업이 한다 (30초마다 대신 지금) */
+async function runMerges(): Promise<void> {
+  const registry = api.service(PluginRegistry as unknown as new () => PluginRegistry);
+  const job = registry.jobs().find((j) => j.plugin === 'code-github');
+  assert.ok(job, '반복 작업 merge가 등록됐다');
+  await api.service(OutboxWorker).runJob(job);
+  await drain();
+}
 
 const ok = (res: { status: number; text: string; json(): unknown }, status = 200): Json => {
   assert.equal(res.status, status, res.text);
@@ -111,10 +134,14 @@ before(async () => {
       token: `sk-ant-oat01-${randomUUID()}`,
     }),
   );
+  const entry = resolve(process.cwd(), '../../plugins/code-github/server/fake-forge');
+  const loaded = require(entry) as { FakeForge: new (token: string) => FakeForge };
+  forge = new loaded.FakeForge(TOKEN);
+  await forge.start();
   ok(await api.request('POST', '/api/plugins/code-github/enable', owner));
   ok(
     await api.request('PUT', '/api/plugins/code-github/settings', owner, {
-      values: { token: TOKEN },
+      values: { token: TOKEN, apiUrl: forge.url },
     }),
   );
   agentId = String(
@@ -129,7 +156,10 @@ before(async () => {
     ).id,
   );
 });
-after(() => api.close());
+after(async () => {
+  await forge.stop();
+  await api.close();
+});
 
 describe('code-github: 저장소와 일 맡기기 (주인)', () => {
   test('방문자 · write 기기는 저장소 · PR을 보지도 바꾸지도 못한다', async () => {
@@ -238,7 +268,8 @@ describe('code-github: 칸 러너의 토큰과 PR, 결재', () => {
     assert.equal(credential.ok, true, JSON.stringify(credential.body));
     assert.deepEqual(credential.body, {
       token: TOKEN,
-      api_url: 'https://api.github.com',
+      api_url: forge.url,
+      forge: 'github',
       pull: null,
     });
     const ownerList = JSON.stringify(ok(await api.get(`${BASE}/repos`, owner)));
@@ -273,44 +304,94 @@ describe('code-github: 칸 러너의 토큰과 PR, 결재', () => {
     );
   });
 
-  test('승인하면 판이 같을 때 머지로 남기고 작업이 끝난다. 판이 다르면 실패로 끝난다', async () => {
-    for (const [stale, expected] of [
-      [false, 'done'],
-      [true, 'failed'],
-    ] as const) {
-      const repo = await newRepo();
-      const job = await leasedJob(repo);
-      const taskId = String((job.task as Json).id);
-      const opened = await tool(slot, 'code_pull_opened', {
-        task_id: taskId,
-        number: 3,
-        url: `https://github.com/me/${repo.name}/pull/3`,
-        branch: `moida/${taskId}`,
-        head_sha: SHA(3),
-        checks: [],
-      });
-      const approval = await tool(String(job.run_token), 'request_approval', {
-        request_id: `merge-${taskId}`,
-        action: 'code.pr.merge',
-        target_kind: 'pull_request',
-        target_id: opened.body.pull_id,
-        target_version: stale ? 99 : opened.body.version,
-        note: 'draft PR을 열었어요',
-      });
-      assert.equal(approval.ok, true, JSON.stringify(approval.body));
-      const pending = ok(await api.get(`/api/approvals/${approval.body.approval_id}`, owner));
+  /** 칸 러너가 PR을 남기고 그 판으로 머지 승인을 올린 뒤 관리자가 승인한다 */
+  async function approvedPull(number: number, sha: string, version?: number) {
+    const repo = await newRepo();
+    const job = await leasedJob(repo);
+    const taskId = String((job.task as Json).id);
+    forge.pulls.set(number, { sha, draft: true, merged: false });
+    const opened = await tool(slot, 'code_pull_opened', {
+      task_id: taskId,
+      number,
+      url: `https://github.com/me/${repo.name}/pull/${number}`,
+      branch: `moida/${taskId}`,
+      head_sha: sha,
+      checks: [],
+    });
+    const approval = await tool(String(job.run_token), 'request_approval', {
+      request_id: `merge-${taskId}`,
+      action: 'code.pr.merge',
+      target_kind: 'pull_request',
+      target_id: opened.body.pull_id,
+      target_version: version ?? opened.body.version,
+      note: 'draft PR을 열었어요',
+    });
+    assert.equal(approval.ok, true, JSON.stringify(approval.body));
+    const pending = ok(await api.get(`/api/approvals/${approval.body.approval_id}`, owner));
+    ok(
+      await api.request('POST', `/api/approvals/${pending.id}/decide`, owner, {
+        version: pending.version,
+        decision: 'approve',
+      }),
+    );
+    await drain();
+    const task = async () => ok(await api.get(`/api/tasks/${taskId}`, owner));
+    const pull = async () => ok(await api.get(`${BASE}/pulls/${opened.body.pull_id}`, owner));
+    return { task, pull };
+  }
+
+  test('승인 = 머지: 서버가 CI를 보고 draft를 풀어 squash로 머지하면 작업이 끝난다 (Moida 2 S2)', async () => {
+    const { task, pull } = await approvedPull(31, SHA(31));
+    assert.equal((await pull()).status, 'merging', '승인 뒤 반복 작업을 기다린다');
+    assert.equal((await task()).status, 'running', '승인 뒤 결과를 기다린다');
+    forge.statuses.set(SHA(31), ['pending']);
+    await runMerges();
+    assert.equal((await pull()).status, 'merging', 'CI가 도는 동안은 기다린다');
+    forge.statuses.set(SHA(31), ['success']);
+    await runMerges();
+    assert.equal((await pull()).status, 'merged');
+    assert.equal((await task()).status, 'done');
+    assert.deepEqual(forge.merged.at(-1), ['squash', 31, SHA(31)]);
+    assert.deepEqual(forge.readied, ['PR_31'], 'GitHub의 draft는 GraphQL로 푼다');
+  });
+
+  test('CI가 떨어지면 머지하지 않고 작업이 실패로 끝난다. 판이 다르면 바로 실패', async () => {
+    const failing = await approvedPull(32, SHA(32));
+    forge.statuses.set(SHA(32), ['success', 'failure']);
+    await runMerges();
+    assert.equal((await failing.pull()).status, 'open');
+    const failed = await failing.task();
+    assert.equal(failed.status, 'failed');
+    assert.match(String((failed.result as Json).error), /CI가 통과하지 않았어요/);
+    assert.equal(forge.pulls.get(32)?.merged, false);
+
+    const stale = await approvedPull(33, SHA(33), 99);
+    assert.equal((await stale.pull()).status, 'open');
+    const staleTask = await stale.task();
+    assert.equal(staleTask.status, 'failed');
+    assert.match(String((staleTask.result as Json).error), /PR이 바뀌었어요/);
+  });
+
+  test('Forgejo: 같은 길로 POST merge(Do: squash, head_commit_id)를 부른다', async () => {
+    ok(
+      await api.request('PUT', '/api/plugins/code-github/settings', owner, {
+        values: { token: TOKEN, apiUrl: forge.url, forge: 'forgejo' },
+      }),
+    );
+    try {
+      await drain();
+      const { task } = await approvedPull(34, SHA(34));
+      forge.pulls.set(34, { sha: SHA(34), draft: false, merged: false });
+      await runMerges();
+      assert.equal((await task()).status, 'done');
+      assert.deepEqual(forge.merged.at(-1), ['squash', 34, SHA(34)]);
+    } finally {
       ok(
-        await api.request('POST', `/api/approvals/${pending.id}/decide`, owner, {
-          version: pending.version,
-          decision: 'approve',
+        await api.request('PUT', '/api/plugins/code-github/settings', owner, {
+          values: { token: TOKEN, apiUrl: forge.url, forge: 'github' },
         }),
       );
       await drain();
-      const task = ok(await api.get(`/api/tasks/${taskId}`, owner));
-      assert.equal(task.status, expected, JSON.stringify(task.result));
-      const pull = ok(await api.get(`${BASE}/pulls/${opened.body.pull_id}`, owner));
-      assert.equal(pull.status, stale ? 'open' : 'merged');
-      if (stale) assert.match(String((task.result as Json).error), /PR이 바뀌었어요/);
     }
   });
 });
@@ -433,6 +514,7 @@ describe('코드 작업 5단계: 나눠 맡기기와 겹침', () => {
       head_sha: SHA(9),
       checks: [],
     });
+    forge.pulls.set(9, { sha: SHA(9), draft: false, merged: false });
     const approval = await tool(String(holder.run_token), 'request_approval', {
       request_id: `merge-${taskId}`,
       action: 'code.pr.merge',
@@ -452,6 +534,7 @@ describe('코드 작업 5단계: 나눠 맡기기와 겹침', () => {
       }),
     );
     await drain();
+    await runMerges();
     assert.equal(ok(await api.get(`/api/tasks/${taskId}`, owner)).status, 'done');
     assert.deepEqual(
       (await leaseFrom(slot2, repo)).map(pathsOf),

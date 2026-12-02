@@ -16,6 +16,6 @@
     "apps/web/app/_vault/GraphBoard.tsx": 334,
     "apps/web/app/_vault/graph-scene.ts": 690,
     "apps/web/app/admin/wiki/WikiPanel.tsx": 637,
-    "plugins/code-github/server/operations.ts": 382
+    "plugins/code-github/server/operations.ts": 338
   }
 }

@@ -20,6 +20,14 @@ import { SiteToolCalls } from './site-tool-calls';
 import { TabCalls } from './tab-calls';
 import type { UploadFile } from './upload-files';
 
+/** code-github의 저장소 자격: 토큰 · API 주소 · 저장소 서비스(github · forgejo) · 이미 연 PR */
+export type CodeCredential = {
+  token: string;
+  apiUrl: string;
+  forge: string;
+  pull: { number: number; branch: string } | null;
+};
+
 /** ai_signin의 답: 주인이 붙여 넣은 코드(한 번만), 취소됐는가, 작업의 상태 */
 export class SigninReply {
   constructor(
@@ -214,15 +222,14 @@ export class MoidaServer {
    * code-github: 빌린 code 작업의 저장소 토큰과, "고쳐 달라"로 다시 온 일이면 이미 연 PR (칸 러너만).
    * 패키지가 꺼져 있거나 토큰이 없으면 ToolRefused
    */
-  async codeCredential(
-    taskId: string,
-    stop?: AbortSignal,
-  ): Promise<{ token: string; apiUrl: string; pull: { number: number; branch: string } | null }> {
+  async codeCredential(taskId: string, stop?: AbortSignal): Promise<CodeCredential> {
     const body = await this.mcp.call('code_credential', { task_id: taskId }, 0, stop);
     const pull = body.field('pull') ? body.child('pull') : null;
     return {
       token: body.text('token'),
       apiUrl: body.text('api_url'),
+      // 옛 서버(Moida 2 S2 전)는 칸이 없다: GitHub
+      forge: body.field('forge') ? body.text('forge') : 'github',
       pull: pull ? { number: pull.number('number'), branch: pull.text('branch') } : null,
     };
   }

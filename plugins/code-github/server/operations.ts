@@ -2,7 +2,6 @@ import {
   Actor,
   Command,
   Conflict,
-  DomainEvent,
   NotFound,
   Operation,
   Read,
@@ -24,7 +23,6 @@ import { pulls, repos } from './schema';
 import type { PullRow, RepoRow } from './tables';
 import {
   AskedView,
-  ConfirmedView,
   CredentialView,
   PullListView,
   PullOpenedView,
@@ -36,7 +34,7 @@ import {
 // code-github의 동작 (코드 작업 4단계, docs/코드작업.md 5장).
 //   주인: 저장소 등록 · 고치기 · 보관, 일 맡기기(task:request, kind code), PR 보기
 //   칸 러너: code_credential(토큰 · 이미 연 PR), code_pull_opened(PR 남기기). 둘 다 그 작업의 임대를 쥔 칸 기기만 (work.leased)
-//   결재: code.pr.merge 승인을 받으면 판이 같은지 보고 결과를 남긴다. 머지는 주인이 GitHub에서 직접 한다 (6단계에서 서버가)
+//   결재: code.pr.merge 승인 = 머지 (Moida 2 S2, merges.ts · merge.job.ts: CI를 보고 서버가 squash로 머지)
 // 입구(REST · MCP)는 목록 파일이 정하고, 순서(권한 → 입력 → 일 → View)는 코어가 지킨다.
 
 /** 이 패키지의 결재 동작. 에이전트의 approval_actions에 넣어야 올릴 수 있다 */
@@ -69,7 +67,7 @@ function checksOf(f: RequestFields): readonly string[] | undefined {
 function checkRepo(repo: RepoInput): RepoInput {
   const url = repo.url.trim().replace(/\/+$/, '');
   if (!REPO_URL.test(url) || (url.startsWith('http:') && !LOCAL_HTTP.test(url)))
-    throw new RuleViolation('저장소 주소는 https://github.com/<owner>/<이름> 모양이에요');
+    throw new RuleViolation('저장소 주소는 https://<호스트>/<owner>/<이름> 모양이에요');
   if (!BASE.test(repo.base) || repo.base.includes('..'))
     throw new RuleViolation('기준 브랜치 이름이 틀려요');
   for (const command of [repo.setup, ...repo.checks])
@@ -311,6 +309,8 @@ export class Credential extends Read<{ taskId: string }> {
     /** 패키지 설정의 토큰. 비어 있으면 거절한다 */
     private readonly token: string,
     private readonly apiUrl: string,
+    /** 저장소 서비스 (github · forgejo) */
+    private readonly forge: string,
   ) {
     super();
   }
@@ -322,9 +322,9 @@ export class Credential extends Read<{ taskId: string }> {
   async run(work: Work, actor: Actor, input: { taskId: string }): Promise<CredentialView> {
     const { taskId } = await leasedCode(work, actor, input.taskId);
     if (!this.token)
-      throw new RuleViolation('GitHub 토큰이 없어요. 플러그인 설정(code-github)에 넣어 주세요');
+      throw new RuleViolation('저장소 토큰이 없어요. 플러그인 설정(code-github)에 넣어 주세요');
     const pull = await work.row(pulls, { task_id: taskId, space_id: actor.requireSpace() });
-    return new CredentialView(this.token, this.apiUrl, pull);
+    return new CredentialView(this.token, this.apiUrl, this.forge, pull);
   }
 }
 
@@ -398,57 +398,5 @@ export class PullOpened extends Command<OpenedInput> {
     return new PullOpenedView(
       (await work.row(pulls, { task_id: taskId, space_id: space })) as PullRow,
     );
-  }
-}
-
-type GrantedInput = {
-  approvalId: string;
-  action: string;
-  spaceId: string;
-  targetId: string | null;
-  targetVersion: number | null;
-};
-
-/**
- * task.approval.granted를 받으면 (코어가 돌림): code.pr.merge 결재면 결과를 남겨 작업을 끝낸다.
- * 4단계의 머지는 주인이 GitHub에서 직접 한다: 승인 = "머지했다". 결재한 판(PR version)이 지금과 다르면
- * (결재 뒤 다시 올림) 실패로 남긴다. 서버가 머지 · 확인하는 것은 6단계
- */
-export class ConfirmMerge extends Command<GrantedInput> {
-  readonly name = 'confirmMerge';
-  readonly allow = Operation.SYSTEM;
-
-  input(raw: unknown): GrantedInput {
-    const r = (raw ?? {}) as { targetId?: unknown; targetVersion?: unknown };
-    return this.fields(raw, (f) => ({
-      approvalId: f.uuid('approvalId'),
-      action: f.text('action', 100),
-      spaceId: f.uuid('spaceId'),
-      targetId: typeof r.targetId === 'string' ? f.uuid('targetId') : null,
-      targetVersion:
-        typeof r.targetVersion === 'number' ? f.integer('targetVersion', 0, VERSION_MAX) : null,
-    }));
-  }
-
-  async run(work: Work, _actor: Actor, input: GrantedInput): Promise<ConfirmedView> {
-    if (input.action !== MERGE_ACTION) return new ConfirmedView(false);
-    const pull = input.targetId
-      ? await work.row(pulls, { id: input.targetId, space_id: input.spaceId })
-      : null;
-    const problem = !pull
-      ? '승인 요청의 PR을 찾을 수 없어요'
-      : pull.version !== input.targetVersion
-        ? '승인한 뒤 PR이 바뀌었어요 (다시 올린 버전을 승인해 주세요)'
-        : null;
-    if (pull && !problem)
-      await work.updateRows(pulls, { status: 'merged', updated_at: Rule.now }, { id: pull.id });
-    work.record(
-      new DomainEvent('plugin.code_github.merge_confirmed', 1, input.spaceId, {
-        approvalId: input.approvalId,
-        outcome: problem ? 'failed' : 'done',
-        ...(problem ? { error: problem } : {}),
-      }),
-    );
-    return new ConfirmedView(true);
   }
 }

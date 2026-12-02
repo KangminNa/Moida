@@ -1,8 +1,10 @@
 import { BasePlugin, type PluginContext } from '../../../apps/server/src/plugin-api';
 import { AskTask, DropAsked, GetAsk, ListAgentRepos, StartAsked } from './asks';
+import { ForgeGateway } from './forge.gateway';
+import { MergeJob } from './merge.job';
+import { ClaimMerges, ConfirmMerge, ReportMerge } from './merges';
 import {
   ArchiveRepo,
-  ConfirmMerge,
   CreateRepo,
   Credential,
   GetPull,
@@ -13,14 +15,17 @@ import {
   UpdateRepo,
 } from './operations';
 
-// 코드 작업을 GitHub와 잇는 기능 패키지 (코드 작업 4단계, docs/코드작업.md).
+// 코드 작업을 저장소 서비스(GitHub · 내 서버의 Forgejo)와 잇는 기능 패키지 (코드 작업 4단계, docs/코드작업.md, Moida 2 S2 코드 공장).
 // 코어는 code 작업을 칸에게 빌려 줄 뿐 어느 저장소 서비스인지 모른다: 저장소 · 토큰 · PR은 여기에만 있다.
-// 외부(GitHub) 호출은 칸 러너가 한다 (push · PR). 서버의 이 패키지는 저장소 등록 · 토큰 건네기 · PR 기록 · 결재 마무리만.
+// push · PR 열기는 칸 러너가, 승인 = 머지는 이 패키지의 반복 작업이 한다 (CI 상태를 보고, 트랜잭션 밖에서)
 export default class CodeGithubPlugin extends BasePlugin {
   static readonly API_URL = 'https://api.github.com';
 
   register(moida: PluginContext): void {
     const settings = moida.settings();
+    const forge = settings.get('forge') || ForgeGateway.GITHUB;
+    const token = settings.get('token') ?? '';
+    const apiUrl = (settings.get('apiUrl') || CodeGithubPlugin.API_URL).replace(/\/+$/, '');
     moida.addOperation(new ListRepos());
     moida.addOperation(new CreateRepo());
     moida.addOperation(new UpdateRepo());
@@ -28,14 +33,12 @@ export default class CodeGithubPlugin extends BasePlugin {
     moida.addOperation(new RequestCode());
     moida.addOperation(new ListPulls());
     moida.addOperation(new GetPull());
-    moida.addOperation(
-      new Credential(
-        settings.get('token') ?? '',
-        settings.get('apiUrl') || CodeGithubPlugin.API_URL,
-      ),
-    );
+    moida.addOperation(new Credential(token, apiUrl, forge));
     moida.addOperation(new PullOpened());
     moida.onEvent('task.approval.granted', new ConfirmMerge());
+    moida.addOperation(new ClaimMerges());
+    moida.addOperation(new ReportMerge());
+    moida.every('30s', new MergeJob(token ? new ForgeGateway(forge, apiUrl, token) : null));
     // 코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 결재 code.task.start → 승인되면 코드 작업을 연다
     moida.addOperation(new ListAgentRepos());
     moida.addOperation(new AskTask());

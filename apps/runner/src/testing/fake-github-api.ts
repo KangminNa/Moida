@@ -11,7 +11,8 @@ export class FakeGithubCall {
   ) {}
 }
 
-// 시험용 GitHub REST (러너의 GitHubPulls가 쓰는 PR 세 갈래만): 열린 PR 찾기 · 열기 · 본문 고치기.
+// 시험용 GitHub REST (러너의 ForgePulls가 쓰는 PR 세 갈래만): 열린 PR 찾기 · 열기 · 본문 고치기.
+// forgejo로 띄우면 Forgejo처럼: 토큰 머리글이 token, 목록은 head로 거르지 않고 head.ref를 싣는다 (Moida 2 S2).
 // 이 컴퓨터의 127.0.0.1에서만 열고, 받은 요청을 남긴다. 토큰은 확인만 한다 (틀리면 401).
 export class FakeGithubApi {
   readonly calls: FakeGithubCall[] = [];
@@ -27,14 +28,15 @@ export class FakeGithubApi {
     private readonly server: Server,
     readonly url: string,
     private readonly token: string,
+    private readonly forgejo: boolean,
   ) {}
 
-  static async start(token: string): Promise<FakeGithubApi> {
+  static async start(token: string, forge = 'github'): Promise<FakeGithubApi> {
     let fake: FakeGithubApi | null = null;
     const server = createServer((req, res) => void fake?.handle(req, res));
     await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
     const { port } = server.address() as AddressInfo;
-    fake = new FakeGithubApi(server, `http://127.0.0.1:${port}`, token);
+    fake = new FakeGithubApi(server, `http://127.0.0.1:${port}`, token, forge === 'forgejo');
     return fake;
   }
 
@@ -60,17 +62,20 @@ export class FakeGithubApi {
       res.writeHead(status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(value));
     };
-    if (authorization !== `Bearer ${this.token}`) return send(401, { message: 'Bad credentials' });
+    const expected = this.forgejo ? `token ${this.token}` : `Bearer ${this.token}`;
+    if (authorization !== expected) return send(401, { message: 'Bad credentials' });
     const match = /^\/repos\/([^/]+)\/([^/]+)\/pulls(?:\/(\d+))?$/.exec(url.pathname);
     if (!match) return send(404, { message: 'Not Found' });
     const [, owner, name, number] = match;
     const html = (n: number) => `https://github.example/${owner}/${name}/pull/${n}`;
     if (req.method === 'GET' && !number) {
       const head = url.searchParams.get('head') ?? '';
-      const found = this.pulls.filter((p) => `${owner}:${p.head}` === head);
+      const found = this.forgejo
+        ? this.pulls
+        : this.pulls.filter((p) => `${owner}:${p.head}` === head);
       return send(
         200,
-        found.map((p) => ({ number: p.number, html_url: html(p.number) })),
+        found.map((p) => ({ number: p.number, html_url: html(p.number), head: { ref: p.head } })),
       );
     }
     if (req.method === 'POST' && !number && body) {

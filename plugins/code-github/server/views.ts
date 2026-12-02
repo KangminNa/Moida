@@ -79,6 +79,8 @@ export class CredentialView {
   constructor(
     private readonly token: string,
     private readonly apiUrl: string,
+    /** 저장소 서비스: github · forgejo (Moida 2 S2) */
+    private readonly forge: string,
     /** "고쳐 달라"로 다시 온 일이면 이미 연 PR */
     private readonly pull: Readonly<PullRow> | null,
   ) {}
@@ -87,6 +89,7 @@ export class CredentialView {
     return {
       token: this.token,
       api_url: this.apiUrl,
+      forge: this.forge,
       pull: this.pull ? { number: this.pull.number, branch: this.pull.branch } : null,
     };
   }
@@ -107,6 +110,40 @@ export class ConfirmedView {
 
   toJSON() {
     return { handled: this.handled };
+  }
+}
+
+/** 머지를 기다리는 PR (반복 작업에게) */
+export class MergeQueueView {
+  constructor(
+    private readonly rows: readonly {
+      id: string;
+      number: number;
+      head_sha: string;
+      merge_asked_at: Date;
+      url: string;
+    }[],
+  ) {}
+
+  toJSON() {
+    return {
+      pulls: this.rows.map((r) => ({
+        id: r.id,
+        number: r.number,
+        headSha: r.head_sha,
+        askedAt: r.merge_asked_at.toISOString(),
+        url: r.url,
+      })),
+    };
+  }
+}
+
+/** 머지 결과를 적었는가 */
+export class MergeReportedView {
+  constructor(private readonly done: boolean) {}
+
+  toJSON() {
+    return { done: this.done };
   }
 }
 

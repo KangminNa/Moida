@@ -1,0 +1,48 @@
+import { BaseJob, ExternalFailure, type OwnCall } from '../../../apps/server/src/plugin-api';
+import { type ForgeGateway, ForgeRefused } from './forge.gateway';
+import { MERGE_WAIT_MS } from './merges';
+
+type Waiting = { id: string; number: number; headSha: string; askedAt: string; url: string };
+
+// 30초마다: 승인된 PR을 잡고(claimMerges) → CI 상태를 보고 머지(트랜잭션 밖) → 결과를 적는다(reportMerge).
+// CI가 도는 중이거나 저장소 서비스에 닿지 못하면 다음 차례에 다시 보고, 승인 뒤 MERGE_WAIT_MS가 지나면 떨어진 것으로 적는다.
+// CI가 없는 저장소(상태 0개)는 그대로 머지한다: 칸 러너가 돌린 검사가 PR 본문 · 결재에 있다
+export class MergeJob extends BaseJob {
+  readonly name = 'merge';
+
+  constructor(private readonly forge: ForgeGateway | null) {
+    super();
+  }
+
+  async run(own: OwnCall): Promise<void> {
+    const forge = this.forge;
+    if (!forge) return;
+    // own은 동작의 View를 그대로 돌려준다: 응답 모양(toJSON)으로 읽는다
+    const { pulls } = JSON.parse(JSON.stringify(await own('claimMerges', {}))) as {
+      pulls: Waiting[];
+    };
+    for (const pull of pulls) {
+      const late = Date.now() - new Date(pull.askedAt).getTime() > MERGE_WAIT_MS;
+      const report = (outcome: 'merged' | 'failed' | 'wait', error: string | null = null) =>
+        own('reportMerge', { pullId: pull.id, outcome, error });
+      try {
+        const checks = await forge.checks(pull.url, pull.headSha);
+        if (checks === 'failure') {
+          await report('failed', 'CI가 통과하지 않았어요. 고친 뒤 다시 승인해 주세요');
+          continue;
+        }
+        if (checks === 'pending') {
+          await report(late ? 'failed' : 'wait', late ? 'CI가 30분 안에 끝나지 않았어요' : null);
+          continue;
+        }
+        await forge.merge(pull.url, pull.number, pull.headSha);
+        await report('merged');
+      } catch (error) {
+        if (error instanceof ForgeRefused) await report('failed', error.message);
+        else if (error instanceof ExternalFailure)
+          await report(late ? 'failed' : 'wait', late ? error.message : null);
+        else throw error;
+      }
+    }
+  }
+}
