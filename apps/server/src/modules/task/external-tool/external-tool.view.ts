@@ -112,7 +112,7 @@ export class ExternalToolListView {
   }
 }
 
-/** AI가 제안한 도구 (propose_tool의 답): 이 id · version으로 request_approval(task.tool.plug)을 올린다 */
+/** AI가 제안한 도구 (propose_tool의 답): 이 tool_id로 task_tool_plug를 부른다 (능력 task.tool.plug) */
 export class ProposedToolView {
   constructor(private readonly row: Readonly<ExternalToolRow>) {}
 

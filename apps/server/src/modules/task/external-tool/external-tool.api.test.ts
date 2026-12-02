@@ -5,7 +5,7 @@ import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client
 import { Database, OutboxWorker } from '../../platform';
 
 // 외부 도구 꽂기 (2차 7단계): /api/external-tools (관리자만), 에이전트의 허락 칸, next_jobs의 tools,
-// AI의 제안(propose_tool) → 결재(task.tool.plug) → 승인이면 켜지고 제안한 에이전트에 붙는다.
+// AI의 제안(propose_tool) → 능력 task_tool_plug의 결재(task.tool.plug) → 승인이면 켜지고 제안한 에이전트에 붙는다.
 // 러너는 MCP로, 관리자는 REST로 들어오고 결재의 실행은 outbox와 에이전트를 실제로 거친다. AI는 띄우지 않는다.
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
@@ -274,12 +274,9 @@ describe('AI의 제안 → 결재 → 붙음', () => {
     assert.equal((await one('linear'))?.status, 'proposed');
     assert.deepEqual((await current(a.id)).externalTools, [], '승인 전에는 붙지 않는다');
 
-    const asked = await call(token, 'request_approval', {
+    const asked = await call(token, 'task_tool_plug', {
       request_id: randomUUID(),
-      action: 'task.tool.plug',
-      target_kind: 'external_tool',
-      target_id: proposed.tool_id,
-      target_version: proposed.version,
+      tool_id: proposed.tool_id,
       note: 'Linear를 붙여 주세요',
     });
     const approval = ok(await api.get(`/api/approvals/${asked.approval_id}`, owner));
@@ -305,12 +302,9 @@ describe('AI의 제안 → 결재 → 붙음', () => {
       url: 'https://mcp.reject.example.com',
       note: '필요해 보여서',
     });
-    const asked = await call(token, 'request_approval', {
+    const asked = await call(token, 'task_tool_plug', {
       request_id: randomUUID(),
-      action: 'task.tool.plug',
-      target_kind: 'external_tool',
-      target_id: proposed.tool_id,
-      target_version: proposed.version,
+      tool_id: proposed.tool_id,
     });
     const approval = ok(await api.get(`/api/approvals/${asked.approval_id}`, owner));
     ok(

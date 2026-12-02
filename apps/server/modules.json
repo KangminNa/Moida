@@ -56,7 +56,14 @@
         "asks": ["app", "post-version", "task-drafts"]
       },
       "registries": {
-        "provides": ["leases", "plugin-approvals", "plugin-chats", "run-records", "settings"],
+        "provides": [
+          "capabilities",
+          "leases",
+          "plugin-approvals",
+          "plugin-chats",
+          "run-records",
+          "settings"
+        ],
         "asks": ["action-checks", "capabilities", "settings", "site"]
       }
     },

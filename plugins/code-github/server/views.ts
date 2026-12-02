@@ -126,7 +126,7 @@ export class AgentRepoListView {
   }
 }
 
-/** code_ask_task의 답 (MCP): 이 id · version으로 request_approval(code.task.start, 대상 code_github_ask)을 올린다 */
+/** code_ask_task의 답 (MCP): 이 ask_id · version으로 code_task_start를 부른다 (플러그인 API 0.24 능력 code.task.start) */
 export class TaskAskedView {
   constructor(private readonly row: Readonly<TaskAskRow>) {}
 

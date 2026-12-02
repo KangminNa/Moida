@@ -4,7 +4,7 @@ import { CapabilityGate } from '../capability/capability-gate.policy';
 
 /**
  * 기능 패키지의 능력 하나 (목록 파일 capabilities의 한 항목, 플러그인 API 0.24, Moida 2 S1-c).
- * 승인을 거치는 동작만 받는다: 에이전트가 도구로 부르면 코어가 대상(target 종류 · 입력의 id 칸, 버전 1)으로 결재를 올리고,
+ * 승인을 거치는 동작만 받는다: 에이전트가 도구로 부르면 코어가 대상(target 종류 · 입력의 id 칸 · version 칸, 없으면 버전 1)으로 결재를 올리고,
  * 승인 뒤 실행은 지금처럼 패키지가 task.approval.granted를 받아 한다
  */
 export interface PackageCapabilitySpec {
@@ -13,6 +13,8 @@ export interface PackageCapabilitySpec {
   readonly target: string;
   /** 대상 id를 받는 입력 칸 (예: send_id) */
   readonly id: string;
+  /** 대상 버전을 받는 입력 칸 (패키지가 승인 뒤 버전을 맞춰 보는 대상만, 예: version). 없으면 버전 1 */
+  readonly version: string | null;
   /** AI가 읽는 도구의 글 (설명 · 칸마다: id 칸 · request_id · note) */
   readonly text: ToolTextBody;
 }
@@ -30,6 +32,9 @@ export class PluginCapabilities {
       const effects = Array.isArray(spec.effects) ? (spec.effects as CapabilityEffect[]) : [];
       const input = (spec.input ?? {}) as Record<string, unknown>;
       const id = String(spec.id ?? '');
+      const version = spec.version === undefined ? null : String(spec.version);
+      if (version !== null && !PluginCapabilities.FIELD.test(version))
+        problems.push(`능력 ${name}의 version 칸 이름이 아니에요`);
       if (!PluginCapabilities.NAME.test(name))
         problems.push(`능력 이름의 모양이 아니에요: ${name}`);
       if (!effects.every((e) => CapabilityGate.EFFECTS.includes(e)) || effects.length === 0)
@@ -42,6 +47,7 @@ export class PluginCapabilities {
       )
         problems.push(`능력 ${name}에 target · id가 없어요`);
       const texts = [spec.description, input[id], input.request_id, input.note];
+      if (version !== null) texts.push(input[version]);
       if (!texts.every((t) => typeof t === 'string' && t.trim() !== ''))
         problems.push(
           `능력 ${name}에 description과 input(${id} · request_id · note)의 글이 있어야 해요`,
@@ -50,11 +56,13 @@ export class PluginCapabilities {
         effects,
         target: String(spec.target ?? ''),
         id,
+        version,
         text: {
           description: String(spec.description ?? ''),
           input: {
             request_id: String(input.request_id ?? ''),
             [id]: String(input[id] ?? ''),
+            ...(version === null ? {} : { [version]: String(input[version] ?? '') }),
             note: String(input.note ?? ''),
           },
         },

@@ -52,6 +52,16 @@ export class ExternalToolQuery extends BaseQuery {
   }
 
   /** 콘솔의 외부 도구 메뉴 (주인만). 이름순, 도구마다 허락한 에이전트 */
+  /** 붙이기 승인의 대상 버전 (Moida 2 S1, 능력 task.tool.plug): 요청자 공간의 제안된 도구. 없으면 404 */
+  async proposedVersion(actor: Actor, toolId: string): Promise<number> {
+    actor.assertCan(Actor.AGENT);
+    const [row] = await this.sql<{ version: number }[]>`
+      SELECT version FROM task.external_tools
+      WHERE id = ${toolId} AND space_id = ${actor.requireSpace()} AND status = 'proposed'`;
+    if (!row) throw new NotFound('제안된 외부 도구가 없어요 (propose_tool의 tool_id)');
+    return row.version;
+  }
+
   async list(actor: Actor): Promise<ExternalToolListView> {
     actor.assertOwner();
     const spaceId = actor.requireSpace();

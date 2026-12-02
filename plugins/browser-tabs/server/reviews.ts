@@ -10,7 +10,7 @@ import {
   type Work,
 } from '../../../apps/server/src/plugin-api';
 import { requestBuild } from './integrations';
-import { ENABLE_ACTION, INTEGRATION_TARGET } from './job';
+import { INTEGRATION_TARGET } from './job';
 import { ReviewMaterialView, ReviewSavedView } from './review-views';
 import { integrationReviews, integrationRevisions, integrations, sites } from './schema';
 import {
@@ -130,10 +130,9 @@ export class SaveReview extends Command<ReviewInput> {
         { id: row.id, version: row.version },
       );
       return new ReviewSavedView('pass', {
-        action: ENABLE_ACTION,
-        target_kind: INTEGRATION_TARGET,
-        target_id: row.id,
-        target_version: version,
+        tool: 'browser_integration_enable',
+        integration_id: row.id,
+        version,
       });
     }
     const again = await work.exists(integrationReviews, {

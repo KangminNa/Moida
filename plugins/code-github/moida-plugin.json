@@ -1,7 +1,7 @@
 {
   "name": "code-github",
   "version": "0.2.0",
-  "moida": ">=0.3",
+  "moida": ">=0.24",
   "description": "코드 작업을 GitHub와 잇는다: 저장소를 등록하고 일을 맡기면 샌드박스의 AI가 고쳐 draft PR을 열고, 관리자가 머지한 뒤 승인하면 끝난다. 대화의 에이전트가 코드 작업을 요청하면 승인 뒤에 연다",
   "guide": {
     "does": [
@@ -119,7 +119,7 @@
     },
     "code_ask_task": {
       "operation": "askTask",
-      "description": "대화에서 코드를 고쳐야 할 때 코드 작업을 요청한다. 직접 열지 않는다: 요청 한 줄이 남고, 답의 ask_id · version으로 request_approval(action code.task.start, target_kind code_github_ask)을 올린다. 관리자가 승인하면 그 저장소에 코드 작업이 열리고(코드 러너 칸에서 돈다), PR이 열리면 머지 승인(code.pr.merge)을 한 번 더 받는다. 반려 · 수정 요청이면 고쳐서 새로 요청한다.",
+      "description": "대화에서 코드를 고쳐야 할 때 코드 작업을 요청한다. 직접 열지 않는다: 요청 한 줄이 남고, 답의 ask_id · version으로 code_task_start를 불러 승인을 올린다. 관리자가 승인하면 그 저장소에 코드 작업이 열리고(코드 러너 칸에서 돈다), PR이 열리면 머지 승인(code.pr.merge)을 한 번 더 받는다. 반려 · 수정 요청이면 고쳐서 새로 요청한다.",
       "input": {
         "properties": {
           "request_id": {
@@ -175,5 +175,20 @@
     "event:task.approval.rejected",
     "event:task.approval.revision_requested",
     "event:task.approval.cancelled"
-  ]
+  ],
+  "capabilities": {
+    "code.task.start": {
+      "effects": ["outbound"],
+      "target": "code_github_ask",
+      "id": "ask_id",
+      "version": "version",
+      "description": "코드 작업 요청(code_ask_task의 ask_id · version)을 여는 승인을 관리자에게 올린다. 승인되면 그 저장소에 코드 작업이 열린다. 답의 status가 pending이면 이 실행은 여기서 끝낸다.",
+      "input": {
+        "ask_id": "code_ask_task 답의 ask_id",
+        "version": "code_ask_task 답의 version",
+        "request_id": "이 요청의 id. 응답을 받지 못해 다시 보낼 때는 같은 값을 쓴다",
+        "note": "관리자에게 남길 말"
+      }
+    }
+  }
 }

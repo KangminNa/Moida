@@ -502,12 +502,10 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
       instruction: '로그인 실패 시 다시 시도하게 고쳐요',
     });
     assert.equal(asked.ok, true, JSON.stringify(asked.body));
-    const approval = await tool(token, 'request_approval', {
+    const approval = await tool(token, 'code_task_start', {
       request_id: randomUUID(),
-      action: 'code.task.start',
-      target_kind: 'code_github_ask',
-      target_id: asked.body.ask_id,
-      target_version: asked.body.version,
+      ask_id: asked.body.ask_id,
+      version: asked.body.version,
       note: '로그인 버그',
     });
     assert.equal(approval.ok, true, JSON.stringify(approval.body));

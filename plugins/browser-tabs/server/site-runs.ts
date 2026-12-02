@@ -9,7 +9,6 @@ import {
   type Work,
 } from '../../../apps/server/src/plugin-api';
 import { RunView, SiteToolsView } from './integration-views';
-import { RUN_TARGET, WRITE_ACTION } from './job';
 import { integrationRevisions, integrations, runs, sites } from './schema';
 import { Shape } from './shape';
 import type { IntegrationRevisionRow, IntegrationRow, RunRow } from './tables';
@@ -44,15 +43,10 @@ export async function liveOf(
   return work.row(integrationRevisions, { integration_id: row.id, seq: row.live_seq });
 }
 
-/** 결재를 기다리는 쓰기 실행이면 올릴 결재의 모양 */
+/** 결재를 기다리는 쓰기 실행이면 부를 승인 도구 (플러그인 API 0.24 능력 browser.integration.write · 대상 browser_run) */
 function approvalOf(row: Readonly<RunRow>) {
   return row.status === 'held'
-    ? {
-        action: WRITE_ACTION,
-        target_kind: RUN_TARGET,
-        target_id: row.id,
-        target_version: row.version,
-      }
+    ? { tool: 'browser_integration_write', run_id: row.id, version: row.version }
     : null;
 }
 
@@ -86,7 +80,7 @@ type RunInput = { requestId: string; name: string; input: Readonly<Record<string
 
 /**
  * MCP site_run { request_id, name, input }: 켜진 도구 하나를 맡긴다. 입력을 형식으로 검사하고 대기열에 넣는다.
- * 쓰기 도구면 결재를 기다린다(held): 답의 approval로 request_approval을 올린다. 같은 request_id는 한 번만 쌓인다 (에이전트마다)
+ * 쓰기 도구면 결재를 기다린다(held): 답의 approval로 browser_integration_write를 부른다. 같은 request_id는 한 번만 쌓인다 (에이전트마다)
  */
 export class SiteRun extends Command<RunInput> {
   readonly name = 'siteRun';

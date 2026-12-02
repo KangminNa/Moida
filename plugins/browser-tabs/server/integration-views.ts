@@ -142,7 +142,7 @@ export class RunView {
       status: r.status,
       ...(this.approval
         ? {
-            next: 'request_approval로 아래 결재를 올리고 끝낸다 (승인되면 서버가 한 번 돌린다)',
+            next: 'approval의 run_id · version으로 browser_integration_write를 부르고 끝낸다 (승인되면 서버가 한 번 돌린다)',
             approval: this.approval,
           }
         : {}),

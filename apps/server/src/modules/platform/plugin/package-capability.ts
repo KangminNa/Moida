@@ -9,14 +9,24 @@ import {
 } from '../capability/capability';
 import type { PackageCapabilitySpec } from './plugin-capabilities';
 
-/** 능력 도구의 입력: 대상 id 하나 */
+/** 능력 도구의 입력: 대상 id와 (있으면) 버전 */
 class PackageCapabilityInput extends BaseRequest {
-  private constructor(readonly id: string) {
+  private constructor(
+    readonly id: string,
+    readonly version: number,
+  ) {
     super();
   }
 
-  static from(raw: unknown, field: string): PackageCapabilityInput {
-    return BaseRequest.read(raw, (f) => new PackageCapabilityInput(f.uuid(field)));
+  static from(raw: unknown, field: string, version: string | null): PackageCapabilityInput {
+    return BaseRequest.read(
+      raw,
+      (f) =>
+        new PackageCapabilityInput(
+          f.uuid(field),
+          version === null ? 1 : f.integer(version, 0, 2_147_483_647),
+        ),
+    );
   }
 }
 
@@ -36,19 +46,23 @@ export class PackageCapability extends BaseCapability<PackageCapabilityInput> {
     super();
     this.effects = spec.effects;
     this.text = spec.text;
+    const version = spec.version;
     this.inputSchema = {
-      properties: { [spec.id]: { type: 'string', format: 'uuid' } },
-      required: [spec.id],
+      properties: {
+        [spec.id]: { type: 'string', format: 'uuid' },
+        ...(version === null ? {} : { [version]: { type: 'integer', minimum: 0 } }),
+      },
+      required: version === null ? [spec.id] : [spec.id, version],
     };
   }
 
   input(raw: unknown): PackageCapabilityInput {
-    return PackageCapabilityInput.from(raw, this.spec.id);
+    return PackageCapabilityInput.from(raw, this.spec.id, this.spec.version);
   }
 
-  /** 대상은 패키지의 것이라 코어는 버전을 모른다: 늘 1 (패키지가 승인 뒤 상태를 다시 본다) */
+  /** 대상은 패키지의 것이라 코어는 버전을 모른다: version 칸이 있으면 받은 값(패키지가 승인 뒤 맞춰 본다), 없으면 1 */
   override async target(_actor: Actor, input: PackageCapabilityInput): Promise<CapabilityTarget> {
-    return { kind: this.spec.target, id: input.id, version: 1 };
+    return { kind: this.spec.target, id: input.id, version: input.version };
   }
 
   /** 패키지가 승인 이벤트를 받아 실행한다 */
