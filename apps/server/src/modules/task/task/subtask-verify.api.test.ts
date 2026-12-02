@@ -155,12 +155,28 @@ describe('검증 루프', () => {
     const { members, parent, token } = await team(['조사', '검증']);
     const [research] = members as [Json, Json];
     const res = await tool(token, 'delegate_task', {
-      subtasks: [order(research, 'v1', { verify: true, deliver: '후보 셋, 각 출처 주소' })],
+      subtasks: [
+        order(research, 'v1', {
+          verify: true,
+          deliver: '후보 셋, 각 출처 주소',
+          goal: '후보를 고르려고',
+          done_when: ['후보가 셋이다', '후보마다 출처 주소가 있다'],
+          must_not: ['광고 글을 쓰지 않는다'],
+          fresh_days: 30,
+        }),
+      ],
     });
     assert.equal(res.ok, true, JSON.stringify(res.body));
 
     const first = (await take()).get(String(research.id)) as Json;
     assert.equal(((first.task as Json).payload as Json).verify, true);
+    // 지시서 (Moda 2 S4a): 하위 작업의 payload.brief
+    assert.deepEqual(((first.task as Json).payload as Json).brief, {
+      goal: '후보를 고르려고',
+      doneWhen: ['후보가 셋이다', '후보마다 출처 주소가 있다'],
+      mustNot: ['광고 글을 쓰지 않는다'],
+      freshDays: 30,
+    });
     await submit((first.task as Json).id, 'done', '후보 셋: 가 · 나 · 다');
     await drain();
     assert.equal(
@@ -177,6 +193,7 @@ describe('검증 루프', () => {
     assert.equal(seed.verifyOf, (first.task as Json).id);
     assert.equal((seed.check as Json).result, '후보 셋: 가 · 나 · 다');
     assert.equal((seed.check as Json).deliver, '후보 셋, 각 출처 주소');
+    assert.deepEqual((seed.check as Json).doneWhen, ['후보가 셋이다', '후보마다 출처 주소가 있다']);
     await submit(
       (check.task as Json).id,
       'done',
@@ -195,6 +212,7 @@ describe('검증 루프', () => {
     const fixSeed = (retry.task as Json).payload as Json;
     assert.deepEqual((fixSeed.fixNote as Json).fixes, ['후보마다 출처 주소를 단다']);
     assert.deepEqual([fixSeed.round, fixSeed.verify], [2, true]);
+    assert.equal((fixSeed.brief as Json).freshDays, 30, '고치기 일도 지시서를 물려받는다');
     await submit((retry.task as Json).id, 'done', '후보 셋: 가(a.com) · 나(b.com) · 다(c.com)');
     await drain();
 

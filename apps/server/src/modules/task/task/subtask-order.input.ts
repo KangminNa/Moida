@@ -1,6 +1,7 @@
 import { BaseRequest, InvalidRequest, type RequestFields } from '../../platform';
 import { AgentRoles } from '../agent/agent-roles';
 import type { TaskNew } from '../task.tables';
+import { TaskBrief, type TaskBriefPayload } from './task-brief.policy';
 
 /** 대상의 판(target_version) 위쪽 끝 (Postgres integer) */
 const VERSION_MAX = 2_147_483_647;
@@ -43,6 +44,8 @@ export class SubtaskOrder extends BaseRequest {
     readonly route: string | null,
     /** 검증받기 (L2, 2026-11-27): 끝나면 다른 에이전트가 검증하고 고칠 것이 있으면 다시 (SubtaskVerify) */
     readonly verify: boolean,
+    /** 지시서 (Moda 2 S4a): goal · done_when · must_not · tools · fresh_days, 모두 선택 (TaskBrief) */
+    readonly brief: TaskBriefPayload | null,
     /** 받은 모양 그대로 (after가 있으면 위 작업에 적어 두었다가 그대로 다시 읽는다, SubtaskOrder.saved) */
     readonly raw: Readonly<Record<string, unknown>>,
   ) {
@@ -83,6 +86,7 @@ export class SubtaskOrder extends BaseRequest {
       f.optionalTextList('after', SubtaskOrder.AFTER_MAX, 200) ?? [],
       SubtaskOrder.routeOf(f.optionalText('route', 10)),
       (raw as { verify?: unknown } | null)?.verify === undefined ? false : f.boolean('verify'),
+      TaskBrief.read(f),
       (raw ?? {}) as Record<string, unknown>,
     );
   }

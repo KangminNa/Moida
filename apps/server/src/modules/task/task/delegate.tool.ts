@@ -12,6 +12,7 @@ import { SubtaskWait } from './subtask-wait.policy';
 import { Task } from './task';
 import { DelegateTaskInput } from './task.input';
 import { TaskService } from './task.service';
+import { TaskBrief } from './task-brief.policy';
 import { SetPlanInput } from './task-plan.input';
 import { TaskPlan } from './task-plan.policy';
 import { TaskPlanService } from './task-plan.service';
@@ -76,6 +77,23 @@ export class DelegateTaskTool extends BaseTool {
             engine: { type: 'string', enum: [...Engines.names()] },
             route: { type: 'string', enum: [...SubtaskOrder.ROUTES] },
             verify: { type: 'boolean' },
+            goal: { type: 'string', maxLength: TaskBrief.GOAL_MAX },
+            done_when: {
+              type: 'array',
+              maxItems: TaskBrief.DONE_MAX,
+              items: { type: 'string', maxLength: TaskBrief.LINE_MAX },
+            },
+            must_not: {
+              type: 'array',
+              maxItems: TaskBrief.MUST_NOT_MAX,
+              items: { type: 'string', maxLength: TaskBrief.LINE_MAX },
+            },
+            tools: {
+              type: 'array',
+              maxItems: TaskBrief.TOOLS_MAX,
+              items: { type: 'string', maxLength: TaskBrief.TOOL_MAX },
+            },
+            fresh_days: { type: 'integer', minimum: 1, maximum: TaskBrief.FRESH_MAX },
           },
           required: ['request_id', 'title', 'instruction'],
         },

@@ -20,6 +20,11 @@ export class JobVerify {
         title: c.optionalText('title') ?? '',
         instruction: c.optionalText('instruction') ?? '',
         deliver: c.optionalText('deliver') ?? '',
+        // 지시서의 완료 조건 (Moda 2 S4a): 검증은 이 문장 그대로를 먼저 기준으로
+        doneWhen: c
+          .texts('doneWhen')
+          .map((line) => `- ${line}`)
+          .join('\n'),
         result: c.optionalText('result') || '(결과 글 없음)',
       });
     }

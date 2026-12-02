@@ -1,6 +1,7 @@
 import type { Agent } from '../agent/agent';
 import { ChatReview } from '../chat/chat-review.policy';
 import type { TaskRow } from '../task.tables';
+import { TaskBrief } from './task-brief.policy';
 
 /** 검증 루프가 읽는 끝난 하위 작업 한 줄 */
 export type VerifyRow = Pick<
@@ -53,6 +54,9 @@ export class SubtaskVerify {
           title: done.title,
           instruction: SubtaskVerify.cut(done.instruction ?? ''),
           deliver: typeof p.deliver === 'string' ? p.deliver : null,
+          // 지시서의 완료 조건 (Moda 2 S4a): 검증은 이 문장 그대로를 먼저 기준으로
+          doneWhen: TaskBrief.of(p)?.doneWhen ?? [],
+          brief: TaskBrief.of(p),
           result: SubtaskVerify.cut(SubtaskVerify.textOf(done)),
           worker: done.agent_id,
           original: typeof p.retryOf === 'string' ? p.retryOf : done.id,
@@ -86,6 +90,7 @@ export class SubtaskVerify {
       },
       seed: {
         verify: true,
+        ...(check.brief ? { brief: check.brief } : {}),
         retryOf: original,
         round: round + 1,
         lastScore: verdict.score,

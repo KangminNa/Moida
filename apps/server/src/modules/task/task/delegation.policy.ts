@@ -210,6 +210,8 @@ export class DelegationPolicy {
         ...CodeScope.forSubtask(kind, paths, parentScope),
         ...TaskRefs.of(parent.payload).handOn(refs).payload,
         ...(order.deliver ? { deliver: order.deliver } : {}),
+        // 지시서 (Moda 2 S4a): 러너가 틀 brief로, 검증은 done_when으로, 출처 검사는 fresh_days로
+        ...(order.brief ? { brief: order.brief } : {}),
         // 이 일의 방법 (C4): 러너가 도구를 고른다 (web이면 커넥터를 붙이지 않는다)
         ...(order.route ? { route: order.route } : {}),
         // 검증받기 (L2): 끝나면 SubtaskService가 검증 일을 연다 (SubtaskVerify)
