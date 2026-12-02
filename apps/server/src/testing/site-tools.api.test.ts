@@ -183,7 +183,7 @@ before(async () => {
     }),
   );
   ok(await api.request('POST', '/api/plugins/browser-tabs/enable', owner));
-  builder = await newAgent('도구 굳히는 브라우저 담당', ['browser.integration.enable']);
+  builder = await newAgent('도구 굳히는 브라우저 에이전트', ['browser.integration.enable']);
 });
 after(async () => {
   await api.request('POST', '/api/plugins/browser-tabs/disable', owner);
@@ -348,7 +348,7 @@ describe('사이트 도구: 실행', () => {
 
 describe('사이트 도구: 되풀이되는 일 (MCP 3단계)', () => {
   test('같은 사이트에서 숫자만 다른 일이 세 번이면 제안, 그만 보기 · 만들기로 닫힌다', async () => {
-    const browseAgent = await newAgent('되풀이 브라우저 담당');
+    const browseAgent = await newAgent('되풀이 브라우저 에이전트');
     const site = ok(
       await api.request('POST', `${BASE}/sites`, owner, { ...SITE, name: '되풀이 시세' }),
     );

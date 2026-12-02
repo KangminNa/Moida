@@ -170,7 +170,7 @@ before(async () => {
     }),
   );
   ok(await api.request('POST', '/api/plugins/browser-tabs/enable', owner));
-  agentId = await newAgent('브라우저 담당');
+  agentId = await newAgent('브라우저 에이전트');
 });
 after(async () => {
   // 다음 시험 파일이 보는 도구 목록이 패키지 상태에 흔들리지 않게 끄고 끝낸다

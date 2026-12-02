@@ -36,7 +36,7 @@ const browseJob = (kind = 'browse') =>
     Json.of({
       task: { id: 't1', kind, title: '블로그 글 준비', payload: {} },
       instruction: '이 소재로 글을 채워 주세요',
-      agent: { name: '브라우저 담당', role: '', tool: 'claude' },
+      agent: { name: '브라우저 에이전트', role: '', tool: 'claude' },
       run_token: 'run-token',
     }),
   );

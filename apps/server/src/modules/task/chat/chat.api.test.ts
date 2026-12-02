@@ -1003,7 +1003,7 @@ describe('대표 (O-2): 나눠 맡기기 · 브라우저 규칙', () => {
   });
 
   test('브라우저 일은 browser-tabs가 동작해야 맡긴다. 비공개를 읽은 대화 · 비공개 참조가 있어도 맡긴다 (2026-11-21)', async (t) => {
-    const browser = await agent('브라우저 담당');
+    const browser = await agent('브라우저 에이전트');
     const reader = await agent('비공개 담당');
     const clean = ok(await open('사이트 둘러봐 줘'), 201);
     const cleanTurn = await turnOf(clean.id);

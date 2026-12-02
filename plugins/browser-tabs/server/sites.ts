@@ -116,7 +116,7 @@ export class ListSites extends Read<null> {
   }
 }
 
-/** MCP browser_sites: 등록한 사이트 (에이전트. 대표가 브라우저 담당에게 맡길 사이트를 고른다) */
+/** MCP browser_sites: 등록한 사이트 (에이전트. 대표가 브라우저 에이전트에게 맡길 사이트를 고른다) */
 export class AgentSites extends Read<null> {
   readonly name = 'agentSites';
   readonly allow = Actor.AGENT;

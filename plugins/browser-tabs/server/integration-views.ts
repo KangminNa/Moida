@@ -127,7 +127,7 @@ export class SiteToolsView {
 /** site_run · site_result의 답. 실패면 까닭과 대신할 길(browse로 맡기기) */
 export class RunView {
   static readonly FALLBACK =
-    '이 실행은 실패했어요. 같은 일을 브라우저 담당에게 browse 일로 맡겨요 (browser_sites의 사이트)';
+    '이 실행은 실패했어요. 같은 일을 브라우저 에이전트에게 browse 일로 맡겨요 (browser_sites의 사이트)';
 
   constructor(
     private readonly row: Readonly<RunRow>,
