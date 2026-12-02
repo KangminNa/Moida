@@ -125,6 +125,15 @@ describe('골든 과제', () => {
   });
 
   test('한 번에 통과한 회차가 모이면 Moda가 후보를 고르고, 관리자가 고르면 K번 돌려 검토 에이전트가 채점한다 (pass^k)', async () => {
+    // 같은 DB의 앞 시험 파일들도 Moda의 일을 끝내므로 이 시험이 더한 수만 본다
+    const finishedNow = async (): Promise<number> => {
+      const [lead] = await db.sql`SELECT id FROM task.agents WHERE lead AND deleted_at IS NULL`;
+      const usage = ok(await api.get('/api/usage', owner)).agents as Json[];
+      return Number(
+        (usage.find((a) => a.id === lead?.id)?.scorecard as Json | undefined)?.finished ?? 0,
+      );
+    };
+    const finishedBefore = await finishedNow();
     const turns: string[] = [];
     for (let i = 0; i < 3; i++) {
       const chat = ok(
@@ -200,9 +209,10 @@ describe('골든 과제', () => {
     );
     assert.equal(retired.status, 'retired');
     // 골든 일은 에이전트 성적에 들지 않는다 (실제 일이 아니다)
-    const [lead] = await db.sql`SELECT id FROM task.agents WHERE lead AND deleted_at IS NULL`;
-    const usage = ok(await api.get('/api/usage', owner)).agents as Json[];
-    const card = usage.find((a) => a.id === lead?.id)?.scorecard as Json;
-    assert.equal(card.finished, 4, '회차 셋 + 후보 고르기 하나 (골든 두 번은 빠진다)');
+    assert.equal(
+      (await finishedNow()) - finishedBefore,
+      4,
+      '회차 셋 + 후보 고르기 하나 (골든 두 번은 빠진다)',
+    );
   });
 });
