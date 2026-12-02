@@ -3842,8 +3842,13 @@ ul.picked > .chip {
   position: absolute;
   top: 50%;
   right: 6px;
+  z-index: 2;
   transform: translateY(-50%);
   opacity: 0;
+}
+
+.chat-more[open] {
+  z-index: 10;
 }
 
 .chat-more summary {
@@ -3884,6 +3889,7 @@ ul.picked > .chip {
 }
 
 .chat-more-menu button {
+  border: 0;
   text-align: left;
   background: none;
   padding: 8px 10px;

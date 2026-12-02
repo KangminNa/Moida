@@ -56,6 +56,7 @@ export function ChatNav({ pathname }: { pathname: string | null }) {
         }}
       >
         <input
+          className="input"
           type="search"
           value={typed}
           maxLength={100}
