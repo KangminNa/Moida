@@ -16,6 +16,8 @@ let owner: TestUser;
 let db: Database;
 let worker: OutboxWorker;
 let runner: string;
+/** 앞 파일이 둔 검토 에이전트의 상태 (뒤 파일이 순서에 기대지 않게 돌려놓는다) */
+let reviewerWas: string | null = null;
 
 const PASS = JSON.stringify({
   verdict: 'pass',
@@ -77,6 +79,11 @@ before(async () => {
   worker = api.service(OutboxWorker);
   const { version } = (await api.get('/api/space')).json() as { version: number };
   await api.request('PUT', '/api/space', owner, { name: '골든', siteUrl: api.baseUrl, version });
+  const [was] =
+    await db.sql`SELECT status FROM task.agents WHERE preset = 'reviewer' AND deleted_at IS NULL`;
+  reviewerWas = was ? String(was.status) : null;
+  // 앞 시험이 이번 주의 후보 고르기를 이미 만들었을 수 있다: 이 파일의 고르기가 새로 생기게 옛 줄을 뺀다
+  await db.sql`UPDATE task.tasks SET request_id = 'old-' || request_id WHERE request_id LIKE 'golden-pick:%'`;
   runner = await api.connectDevice(owner, 'golden-runner');
   const { devices } = ok(await api.get('/api/devices', owner)) as { devices: Json[] };
   const device = devices.find((d) => d.name === 'golden-runner') as Json;
@@ -89,6 +96,8 @@ before(async () => {
 });
 
 after(async () => {
+  if (reviewerWas !== null)
+    await db.sql`UPDATE task.agents SET status = ${reviewerWas} WHERE preset = 'reviewer' AND deleted_at IS NULL`;
   await api.close();
 });
 

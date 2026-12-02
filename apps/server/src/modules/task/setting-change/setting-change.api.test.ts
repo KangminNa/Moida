@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { CommunitySite } from '../../../testing/community-site';
+import { pauseGateReviewer } from '../../../testing/gate-reviewer';
 import { Database, OutboxWorker } from '../../platform';
 
 // 설정 바꾸기 제안 (2026-11-15 C · D): get_settings → propose_setting(미리 해 보기 + 결재 task.setting.change) → 승인 → 적용.
@@ -749,6 +750,15 @@ describe('설정 바꾸기: 막는 것', () => {
 });
 
 describe('승인 뒤 이어서 (O-2): 대표의 propose_setting continue', () => {
+  // 카드의 모양 · 결재 흐름만 본다: 검토 루프의 검토 에이전트를 멈춰 카드가 바로 실리게 (검토 루프는 review-loop.api.test)
+  let restoreReviewer: () => Promise<void> = async () => {};
+  before(async () => {
+    restoreReviewer = await pauseGateReviewer(db);
+  });
+  after(async () => {
+    await restoreReviewer();
+  });
+
   /** 대화를 열고 대표의 회차를 러너가 빌린다 */
   async function chatTurn(message: string): Promise<{ chat: Json; job: Json }> {
     const chat = ok(

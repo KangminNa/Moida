@@ -23,7 +23,7 @@ apps/extension/ 브라우저 확장 (Chrome MV3, 번들러 없음). 웹 AI 대�
 db/            DB 이미지(Postgres 17 + pgvector + pg_bigm)와 SQL 마이그레이션(dbmate)
 packages/cli/  연결 명령 moida connect · status (스킬 넣기 + MCP 등록 + 로그인 + 소식 · 세션 저장 훅), 앱 moida app new · check · deploy. 배포 전에는 pnpm moida
 packages/app-rules/  앱 코드 규칙 검사 한 파일 (서버 · 러너 · CLI가 함께 쓴다, 스토어 15장)
-plugins/       플러그인 (comments-giscus · sync-github · browser-tabs · code-github · map · email · messenger-telegram). 규칙은 plugins/CLAUDE.md, 객체설계 12장
+plugins/       플러그인 (comments-giscus · sync-github · browser-tabs · code-github · map · email · messenger-telegram · web-search). 규칙은 plugins/CLAUDE.md, 객체설계 12장
 scripts/       모듈 경계 검사, 구조 검사, 규칙 검사(+ 예외 목록 ratchet.json), 묶음 생성기(templates/), 플러그인 화면 맞추기
 skills/        AI 도구와 러너의 스킬 (moida-save · moida-recall · moida-team, 러너 전용 moida-work(general 일) · moida-write · moida-tidy · moida-browse · moida-code · moida-make, 지시문 틀 moida-runner). 도구 입력 모양을 바꾸면 스킬도 함께 고친다
                AI에게 가는 지시문의 글은 코드가 아니라 moida-runner의 틀(references/prompts.md)에 둔다 (러너 PromptPack · 서버 PromptTemplates가 채운다)

@@ -63,6 +63,8 @@ describe('ProgressLedger', () => {
       steps: ['다른 길'],
       criteria: ['표에 5개'],
       mustNot: ['같은 사이트'],
+      facts: [],
+      guesses: [],
     });
     const same = TaskPlan.declare(stuck, {
       steps: ['다른 길'],
