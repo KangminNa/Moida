@@ -2,7 +2,9 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { Database, OutboxWorker } from '../../platform';
+import { Database, DomainEvent, OutboxWorker } from '../../platform';
+import { ProfileTidyHandler } from './profile-tidy.handler';
+import { ProfileTidy } from './profile-tidy.policy';
 
 // 나에 대한 기록 (Moida 2 S4b, docs/운영.md 7장): 관리자는 콘솔에서 바로 쓰고 · 끝내고 · 지우고,
 // AI는 propose_setting profile로 제안해 승인 뒤에만 바뀐다. 끝내지 않은 줄은 모든 에이전트의 일(next_jobs의 profile)에 실린다
@@ -245,5 +247,48 @@ describe('나에 대한 기록', () => {
       [...left.notes, ...left.ended].some((n: Json) => n.id === note.id),
       false,
     );
+  });
+});
+
+describe('하루 한 번 기록 정리 (기록 에이전트)', () => {
+  test('관리자의 메시지가 MIN_MESSAGES개 쌓이면 기록 에이전트에게 정리 일 하나 (두 번 와도 하나)', async () => {
+    const [lead] = await db.sql<{ space_id: string }[]>`
+      SELECT space_id FROM task.agents WHERE id = ${leadId}`;
+    const spaceId = String(lead?.space_id);
+    // 앞 시험이 만든 대화 회차는 지난 정리 뒤로 셈에 들어가지 않게 한다: 정리 일 하나를 끝낸 것으로 둔다
+    await db.sql`
+      UPDATE task.tasks SET status = 'cancelled', lease_until = NULL, wait_reason = NULL, wait_until = NULL
+      WHERE status IN ('queued', 'running', 'waiting')`;
+    const handler = api.service(ProfileTidyHandler);
+    const done = new DomainEvent('task.task.changed', 1, spaceId, {
+      taskId: randomUUID(),
+      status: 'done',
+      title: '일',
+    });
+    const tidies = () =>
+      db.sql<{ agent_id: string; instruction: string; priority: number }[]>`
+        SELECT agent_id, instruction, priority FROM task.tasks
+        WHERE space_id = ${spaceId} AND request_id LIKE ${`${ProfileTidy.PREFIX}%`}`;
+    const before = (await tidies()).length;
+    const [memory] = await db.sql<{ id: string }[]>`
+      SELECT id FROM task.agents WHERE space_id = ${spaceId} AND preset = 'memory' AND deleted_at IS NULL`;
+    assert.ok(memory, '기록 에이전트가 있다');
+    for (let i = 0; i < ProfileTidy.MIN_MESSAGES; i++)
+      ok(
+        await api.request('POST', '/api/chats', owner, {
+          requestId: randomUUID(),
+          message: `앞으로 보고는 결론부터 짧게 해줘 ${i}`,
+        }),
+        201,
+      );
+    await handler.handle(done);
+    await handler.handle(done);
+    const made = await tidies();
+    assert.equal(made.length, before + 1, '공간 · 날마다 하나');
+    const tidy = made.at(-1);
+    assert.equal(tidy?.agent_id, memory?.id);
+    assert.equal(tidy?.priority, ProfileTidy.PRIORITY);
+    assert.match(String(tidy?.instruction), /# 나에 대한 기록 정리/);
+    assert.match(String(tidy?.instruction), /결론부터 짧게 해줘 4/);
   });
 });
