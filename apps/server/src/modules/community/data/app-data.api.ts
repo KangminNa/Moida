@@ -19,6 +19,7 @@ import { MemberPlace } from '../member/member.input';
 import {
   AdminAppInput,
   AdminDataInput,
+  AdminRowHistoryInput,
   AdminRowInput,
   AdminRowStatusInput,
   AdminRowsInput,
@@ -26,10 +27,19 @@ import {
   DataListInput,
   DataRowInput,
   DataWriteInput,
+  FeedInput,
 } from './app-data.input';
 import { AppDataQuery } from './app-data.query';
 import { AppDataService } from './app-data.service';
-import type { AppRowsAddedView, AppRowsView, AppRowView, AppTablesView } from './app-data.view';
+import type {
+  AppFeedView,
+  AppRowHistoryView,
+  AppRowsAddedView,
+  AppRowsView,
+  AppRowView,
+  AppTablesView,
+} from './app-data.view';
+import { AppRowQuery } from './app-row.query';
 import { AppRowPublishService } from './app-row-publish.service';
 
 // 앱 데이터 (스토어 12.4). 앱 도메인에서만 (기본 도메인은 404). 표 · 칸은 그 앱의 보이는 버전이 moida.json에 선언한 것.
@@ -94,6 +104,7 @@ export class AppDataController {
 //   POST   api/community/admin/:appId/data/:table          줄 넣기 { rows: [{ 칸: 값 }] }
 //   DELETE api/community/admin/:appId/data/:table/:id      줄 지우기
 //   PATCH  api/community/admin/:appId/data/:table/:id/status { status }  공개하는 표의 줄 공개 · 내리기 (draft · published)
+//   GET    api/community/admin/:appId/data/:table/:id/history  줄 하나의 기록 (history를 켠 표, 최근 50개)
 //   GET    api/community/admin/:appId/export               앱 데이터 · 회원 내보내기 (zip)
 @Controller('api/community/admin/:appId')
 export class AppDataAdminController {
@@ -101,7 +112,18 @@ export class AppDataAdminController {
     private readonly query: AppDataQuery,
     private readonly data: AppDataService,
     private readonly publish: AppRowPublishService,
+    private readonly rowQuery: AppRowQuery,
   ) {}
+
+  @Get('data/:table/:id/history')
+  history(
+    @CurrentActor() actor: Actor,
+    @Param('appId') appId: string,
+    @Param('table') table: string,
+    @Param('id') id: string,
+  ): Promise<AppRowHistoryView> {
+    return this.rowQuery.history(actor, AdminRowHistoryInput.from(appId, table, id));
+  }
 
   @Get('data')
   tables(@CurrentActor() actor: Actor, @Param('appId') appId: string): Promise<AppTablesView> {
@@ -165,5 +187,17 @@ export class AppDataAdminController {
       disposition: `attachment; filename="${file.fileName}"`,
       length: file.bytes.length,
     });
+  }
+}
+
+// 앱의 RSS (Moida 2 S5a, 블로그 → 앱): 누구나, 기본 도메인. 웹의 /<앱>/rss.xml이 읽어 그린다.
+//   GET api/community/feed/:appId   feed를 선언한 표의 공개한 줄 20개 (처음 공개한 때의 최근 것부터)
+@Controller('api/community/feed')
+export class AppFeedController {
+  constructor(private readonly rows: AppRowQuery) {}
+
+  @Get(':appId')
+  feed(@CurrentActor() actor: Actor, @Param('appId') appId: string): Promise<AppFeedView> {
+    return this.rows.feed(actor, FeedInput.from(appId));
   }
 }

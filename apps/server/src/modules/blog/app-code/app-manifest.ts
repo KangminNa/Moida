@@ -2,21 +2,10 @@ import { RuleViolation } from '../../platform';
 import type { PageFiles } from '../page/page-files';
 import { AppFunctionsSpec } from './app-function-spec';
 import { AppModulesSpec, type AppModuleValue } from './app-module-spec';
+import { type AppTableSpec, AppTableSpecs } from './app-table-spec';
 
 /** 그리는 법 (moida.json의 render): 파일 그대로(정적 앱)뿐이다. 템플릿 앱은 2026-11-28에 없앴다 (스토어 14 A5) */
 export type AppCodeRender = 'static';
-
-/**
- * 선언한 표 하나 (moida.json의 tables, 스토어 12.1): 칸 이름 → 타입, 읽기 · 쓰기 규칙.
- * publish (2026-12-01): 공개하는 표. Moida가 status 칸(draft · published)을 붙이고 방문자 · 회원은 공개한 줄만 본다.
- * 쓰기는 임시(draft)까지이고 공개는 관리자의 [공개]나 승인(app.row.publish)으로만 (원칙 7)
- */
-export interface AppTableSpec {
-  columns: Readonly<Record<string, string>>;
-  read: string;
-  write: string;
-  publish?: boolean;
-}
 
 /** 고정 화면에 입히는 테마 (moida.json의 theme): 색은 #rrggbb, 로고는 묶음의 파일 이름 */
 export interface AppThemeSpec {
@@ -39,19 +28,12 @@ export class AppManifest {
   /** 데이터 약속의 버전 (moida). 지금은 1뿐 */
   static readonly CONTRACT = 1;
   static readonly HOSTS_MAX = 10;
-  static readonly TABLES_MAX = 20;
-  static readonly COLUMNS_MAX = 30;
   static readonly STATIC: AppCodeRender = 'static';
   /** 없앤 그리는 법 (템플릿 앱): 새 버전에서는 거절한다 */
   static readonly TEMPLATED = 'template';
   static readonly PERMISSIONS: readonly string[] = ['microphone', 'camera', 'geolocation'];
-  static readonly TYPES: readonly string[] = ['text', 'int', 'number', 'bool', 'time', 'json'];
-  static readonly READS: readonly string[] = ['anyone', 'member', 'owner', 'admin'];
-  static readonly WRITES: readonly string[] = ['member', 'owner', 'admin'];
   /** 회원이 있어야 뜻이 있는 규칙 */
   private static readonly BY_MEMBER: readonly string[] = ['member', 'owner'];
-  /** Moida이 모든 표에 붙이는 칸 (선언하지 않는다) */
-  static readonly BUILT_IN: readonly string[] = ['id', 'owner', 'created_at', 'updated_at'];
   /** 표 · 칸 이름: SQL의 이름이 된다. 영문 소문자로 시작하는 소문자 · 숫자 · _ 40자까지 */
   private static readonly NAME = /^[a-z][a-z0-9_]{0,39}$/;
   /** 모듈 이름 = 플러그인 이름 (PluginManifest.NAME과 같은 모양), 설정 칸 이름 */
@@ -119,7 +101,7 @@ export class AppManifest {
     const community = raw.community === true;
     if (community && !members)
       throw new RuleViolation('회원 글(community)은 회원(members)과 함께 적어요 ("members": true)');
-    const tables = AppManifest.tablesOf(raw.tables ?? {});
+    const tables = AppTableSpecs.of(raw.tables ?? {});
     return new AppManifest(
       AppManifest.hostsOf(raw.hosts ?? []),
       render as AppCodeRender,
@@ -241,15 +223,7 @@ export class AppManifest {
       permissions: [...this.permissions],
       theme: this.theme === null ? null : { ...this.theme },
       tables: Object.fromEntries(
-        Object.entries(this.tables).map(([name, t]) => [
-          name,
-          {
-            columns: { ...t.columns },
-            read: t.read,
-            write: t.write,
-            ...(t.publish ? { publish: true } : {}),
-          },
-        ]),
+        Object.entries(this.tables).map(([name, t]) => [name, AppTableSpecs.toJSON(t)]),
       ),
       modules:
         this.modules === null
@@ -317,59 +291,6 @@ export class AppManifest {
       background: color('background'),
       text: color('text'),
       logo: logo as string | null,
-    };
-  }
-
-  private static tablesOf(raw: unknown): Record<string, AppTableSpec> {
-    if (raw === null || typeof raw !== 'object' || Array.isArray(raw))
-      throw new RuleViolation('표(tables)는 이름 → 선언의 객체로 적어요');
-    const entries = Object.entries(raw as Record<string, unknown>);
-    if (entries.length > AppManifest.TABLES_MAX)
-      throw new RuleViolation(`표는 ${AppManifest.TABLES_MAX}개까지예요`);
-    const tables: Record<string, AppTableSpec> = {};
-    for (const [name, spec] of entries) tables[name] = AppManifest.tableOf(name, spec);
-    return tables;
-  }
-
-  private static tableOf(name: string, raw: unknown): AppTableSpec {
-    if (!AppManifest.NAME.test(name))
-      throw new RuleViolation(
-        `표 이름은 영문 소문자로 시작하는 소문자 · 숫자 · _ 40자까지예요: ${name}`,
-      );
-    if (raw === null || typeof raw !== 'object' || Array.isArray(raw))
-      throw new RuleViolation(`표 ${name}의 선언은 객체로 적어요`);
-    const { columns, read, write, publish } = raw as Record<string, unknown>;
-    if (publish !== undefined && typeof publish !== 'boolean')
-      throw new RuleViolation(`표 ${name}의 공개(publish)는 true · false로 적어요`);
-    const reserved = publish === true ? [...AppManifest.BUILT_IN, 'status'] : AppManifest.BUILT_IN;
-    if (columns === null || typeof columns !== 'object' || Array.isArray(columns))
-      throw new RuleViolation(`표 ${name}의 칸(columns)은 이름 → 타입의 객체로 적어요`);
-    const listed = Object.entries(columns as Record<string, unknown>);
-    if (listed.length === 0 || listed.length > AppManifest.COLUMNS_MAX)
-      throw new RuleViolation(`표 ${name}의 칸은 1~${AppManifest.COLUMNS_MAX}개예요`);
-    for (const [column, type] of listed) {
-      if (!AppManifest.NAME.test(column) || reserved.includes(column))
-        throw new RuleViolation(
-          `쓸 수 없는 칸 이름이에요: ${name}.${column} (${reserved.join(' · ')}는 Moida가 붙여요)`,
-        );
-      if (typeof type !== 'string' || !AppManifest.TYPES.includes(type))
-        throw new RuleViolation(
-          `칸의 타입은 ${AppManifest.TYPES.join(' · ')} 중 하나예요: ${name}.${column}`,
-        );
-    }
-    if (typeof read !== 'string' || !AppManifest.READS.includes(read))
-      throw new RuleViolation(
-        `표 ${name}의 읽기 규칙(read)은 ${AppManifest.READS.join(' · ')} 중 하나예요`,
-      );
-    if (typeof write !== 'string' || !AppManifest.WRITES.includes(write))
-      throw new RuleViolation(
-        `표 ${name}의 쓰기 규칙(write)은 ${AppManifest.WRITES.join(' · ')} 중 하나예요`,
-      );
-    return {
-      columns: Object.fromEntries(listed) as Record<string, string>,
-      read,
-      write,
-      ...(publish === true ? { publish: true } : {}),
     };
   }
 }

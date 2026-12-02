@@ -57,6 +57,8 @@ export class AppTablesView {
         read: t.read_rule,
         write: t.write_rule,
         publish: t.publish,
+        history: t.history,
+        feed: (t.feed as { title: string; summary: string | null; path: string } | null) ?? null,
         open: t.open,
         appliedSeq: t.applied_seq,
         rows: t.rows,
@@ -92,5 +94,63 @@ export class AppRowsAddedView {
 
   toJSON() {
     return { table: this.table, added: this.added };
+  }
+}
+
+/** 에이전트가 쓴 임시 줄 (MCP app_row_save) */
+export class AppRowSavedView {
+  constructor(
+    private readonly table: string,
+    private readonly rowId: string,
+    private readonly created: boolean,
+  ) {}
+
+  toJSON() {
+    return {
+      table: this.table,
+      row_id: this.rowId,
+      status: 'draft',
+      created: this.created,
+      note: '임시 줄이라 방문자에게 보이지 않는다. 공개하려면 app_row_publish로 승인을 올린다',
+    };
+  }
+}
+
+/** 줄 하나의 기록 (고치기 · 지우기 전 모습, 최근 것부터) */
+export class AppRowHistoryView {
+  constructor(private readonly entries: readonly AppDataRow[]) {}
+
+  toJSON() {
+    return {
+      history: this.entries.map((e) => ({
+        change: String(e.change),
+        data: e.data as Record<string, unknown>,
+        at: (e.at as Date).toISOString(),
+      })),
+    };
+  }
+}
+
+/** 앱의 RSS 줄 (웹이 rss.xml로 그린다): 공개한 줄의 제목 · 요약 · 앱 안 주소 */
+export class AppFeedView {
+  constructor(
+    private readonly table: string | null,
+    private readonly path: string | null,
+    private readonly rows: readonly AppDataRow[],
+  ) {}
+
+  toJSON() {
+    const path = this.path;
+    return {
+      table: this.table,
+      items: this.rows.map((r) => ({
+        id: String(r.id),
+        title: String(r.title ?? ''),
+        summary: r.summary == null ? null : String(r.summary),
+        path: path === null ? null : path.replace('{id}', String(r.id)),
+        publishedAt: (r.published_at as Date | null)?.toISOString() ?? null,
+        updatedAt: (r.updated_at as Date).toISOString(),
+      })),
+    };
   }
 }

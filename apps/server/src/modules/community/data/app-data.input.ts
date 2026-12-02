@@ -258,3 +258,59 @@ export class ToolRowsInput extends BaseRequest {
     );
   }
 }
+
+/**
+ * MCP app_row_save { request_id, app_id, table, row_id?, values } (Moida 2 S5a, 블로그 → 앱): 에이전트가 공개하는 표에 임시 줄을 쓴다.
+ * row_id가 없으면 새 줄, 있으면 그 임시 줄을 고친다. values는 칸 이름 → 값 (검사는 AppTable.checked)
+ */
+export class SaveRowInput extends BaseRequest {
+  private constructor(
+    readonly requestId: string,
+    readonly appId: string,
+    readonly table: string,
+    readonly rowId: string | null,
+    readonly values: Readonly<Record<string, unknown>>,
+  ) {
+    super();
+  }
+
+  static from(raw: unknown): SaveRowInput {
+    return BaseRequest.read(raw, (f) => {
+      const rowId = f.optionalText('row_id', 36);
+      if (rowId !== null && !/^[0-9a-f-]{36}$/i.test(rowId)) f.reject('row_id', 'id가 아니에요');
+      return new SaveRowInput(
+        f.uuid('request_id'),
+        f.uuid('app_id'),
+        f.text('table', 40),
+        rowId,
+        f.optionalRecord('values'),
+      );
+    });
+  }
+}
+
+/** 관리자: 줄 하나의 기록 (history를 켠 표) */
+export class AdminRowHistoryInput extends BaseRequest {
+  static readonly LIMIT = 50;
+
+  private constructor(readonly row: AdminRowInput) {
+    super();
+  }
+
+  static from(appId: string, table: string, id: string): AdminRowHistoryInput {
+    return new AdminRowHistoryInput(AdminRowInput.from(appId, table, id));
+  }
+}
+
+/** 누구나: 앱의 RSS (공개 앱의 feed 선언 표) */
+export class FeedInput extends BaseRequest {
+  static readonly LIMIT = 20;
+
+  private constructor(readonly appId: string) {
+    super();
+  }
+
+  static from(appId: string): FeedInput {
+    return BaseRequest.read({ app_id: appId }, (f) => new FeedInput(f.uuid('app_id')));
+  }
+}

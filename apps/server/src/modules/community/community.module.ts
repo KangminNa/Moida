@@ -23,13 +23,16 @@ import events from './community.events.json';
 import { CommunityNotices } from './community-notices';
 import { CommunitySettings } from './community-settings';
 import { CommunityTools } from './community-tools';
-import { AppDataAdminController, AppDataController } from './data/app-data.api';
+import { AppDataAdminController, AppDataController, AppFeedController } from './data/app-data.api';
 import { AppDataQuery } from './data/app-data.query';
 import { AppDataService } from './data/app-data.service';
 import { AppRowsTool } from './data/app-data.tool';
 import { AppRemovedHandler } from './data/app-removed.handler';
+import { AppRowQuery } from './data/app-row.query';
 import { AppRowPublishCapability } from './data/app-row-publish.capability';
 import { AppRowPublishService } from './data/app-row-publish.service';
+import { AppRowSaveCapability } from './data/app-row-save.capability';
+import { AppRowSaveService } from './data/app-row-save.service';
 import { AppTablesHandler } from './data/app-tables.handler';
 import {
   FunctionAdminController,
@@ -103,6 +106,9 @@ import { TopicService } from './topic/topic.service';
     AppDataService,
     AppRowPublishService,
     AppRowPublishCapability,
+    AppRowSaveService,
+    AppRowSaveCapability,
+    AppRowQuery,
     AppRowsTool,
     AppTablesHandler,
     AppRemovedHandler,
@@ -135,6 +141,7 @@ import { TopicService } from './topic/topic.service';
     ModerationController,
     AppDataController,
     AppDataAdminController,
+    AppFeedController,
     TermsController,
     StoreTermsAdminController,
     AccountAdminController,
@@ -162,6 +169,7 @@ export class CommunityModule implements OnModuleInit {
     private readonly reported: ReportAddedHandler,
     private readonly tables: AppTablesHandler,
     private readonly rowPublish: AppRowPublishCapability,
+    private readonly rowSave: AppRowSaveCapability,
     private readonly capabilities: CapabilityRegistry,
     private readonly removed: AppRemovedHandler,
     private readonly lookups: Lookups,
@@ -190,6 +198,8 @@ export class CommunityModule implements OnModuleInit {
     // 공개하는 표의 줄 공개 승인 (2026-12-01, 동작 app.row.publish)
     // 줄 공개는 능력으로 (Moida 2 S1): 승인되면 task가 runApproved를 부른다
     this.capabilities.register(this.rowPublish);
+    // 공개하는 표에 임시 줄 쓰기 (Moida 2 S5a, 블로그 → 앱): 효과 write라 바로 쓴다
+    this.capabilities.register(this.rowSave);
     // 남은 회원 · 앱 데이터 (2026-11-23): blog가 앱을 지우기 전에 묻는다. 회원이 있으면 지우지 않고,
     // 앱 데이터는 관리자가 함께 지우기로 했을 때만 지운다 (2026-11-27). 지운 앱의 표는 아래 handler가 치운다
     this.lookups.provide('app-members', (a, ids) => this.data.heldMembers(a, ids));

@@ -9,6 +9,7 @@
 
 - `data/`: 앱 데이터 (스토어 12.4). 앱마다 Postgres 스키마 `app_<앱 id 16진 32자>`에 선언한 표가 실제 표로 생긴다. 열린 표 · 칸 · 규칙의 목록은 `community.app_tables`(`AppTable`: 값 검사 `checked` · 조건 `filterOf` · 정렬 `assertSortable` · 한도).
   공개하는 표 (2026-12-01, 선언 `"publish": true`, 블로그도 앱 중 하나): 실제 표에 `status`(draft · published)를 붙이고 회원 쪽 정책이 읽기는 공개한 줄만, 넣기 · 고치기는 임시까지 허락한다. 회원 · 함수의 고치기는 줄을 다시 임시로(`AppTable.edited`), 설정 제안 · 관리자의 넣기도 임시. 공개는 `AppRowPublishService`만: 관리자의 `PATCH api/community/admin/:appId/data/:table/:id/status`(`setStatus`)와 승인 `app.row.publish`(능력 `AppRowPublishCapability`, Moida 2 S1: MCP `app_row_publish { request_id, row_id, note? }`, 대상은 줄 id · 버전 1, 공간의 공개하는 표에 있는지 `AppDataQuery.assertPublishable`, 승인되면 task가 `runApproved`를 부른다). 에이전트는 MCP `app_rows`(`AppRowsTool` → `AppDataQuery.forTool`, write, 기본 임시 줄만)로 줄을 고른다.
+  블로그 → 앱 (Moida 2 S5a, docs/운영.md 10장): 공개하는 표에는 `published_at`(처음 공개한 때, 내려도 남음, `AppTableRepository.setStatus`)도 붙는다. 선언 `"history": true`면 고치기 · 지우기 전 모습을 앱 스키마의 `<표>__history`에 추가만 한다(트리거 `community.app_row_history`, SECURITY DEFINER: 회원 쪽 역할은 기록 표에 권한이 없다, 끄면 트리거만 거둔다 `ensureHistory`), 읽기는 관리자 `GET api/community/admin/:appId/data/:table/:id/history`(`AppRowQuery.history`). 선언 `"feed": { title, summary?, path }`(공개하는 표, 앱마다 하나)면 `GET api/community/feed/:appId`(`AppFeedController` → `AppRowQuery.feed`, 누구나 · 보이는 앱만 Lookups `app`, 공개한 줄 20개)가 웹의 RSS가 된다. 에이전트의 임시 줄 쓰기는 능력 `app.row.save`(`AppRowSaveCapability` → `AppRowSaveService`, MCP `app_row_save { request_id, app_id, table, row_id?, values }`, 효과 write: 공개하는 표에만 · 공개한 줄은 고치지 못함 · 글자 칸의 비밀값을 지움 `SensitivePolicy` · 같은 request_id는 처음 줄 `Idempotency`), 새 줄은 만든 일을 `community.app_row_tasks`에 남긴다(`AppTableRepository.noteTask`, 대화의 결과 카드가 찾는다). 표 이름에는 `__`를 쓰지 못한다
   맞추기: `blog.app_code.shown`(`AppTablesHandler`) → `AppDataService.apply`가 없는 스키마 · 표 · 칸을 더하고 정책(`moida_read` · `moida_insert` · `moida_update` · `moida_delete`)을 다시 건다 (`AppTableRepository.ensure`). 지우는 DDL은 없다: 선언에서 빠진 표는 닫기만 한다(`open = false`, 줄은 남는다).
   회원 쪽 `api/community/data/:table`(`AppDataController`, 앱 도메인 · `MemberGuard`): 읽기 · 넣기 · 고치기 · 지우기. 쿼리는 트랜잭션 안에서 `moida.member`(회원 id) · 5초 제한 · `SET LOCAL ROLE moida_app`을 정한 뒤 돈다(`AppTableRepository.asMember`): 규칙(`anyone` · `member` · `owner` · `admin`)은 DB의 행 수준 보안이 거른다. 이 뒤에는 community의 다른 표를 읽지 못하므로 회원 확인은 그 앞에서 한다.
   관리자 `api/community/admin/:appId/data`(표 목록 · 줄 읽기 · 넣기 · 지우기) · `…/export`(`tables.json` · `schema.sql` · `data.sql` · `members.json`의 zip). 역할을 바꾸지 않는다.
@@ -47,7 +48,7 @@
 - 글 · 댓글 · 신고 API는 앱 도메인의 공개된 회원 글 앱(선언서의 community)에서만: 요청이 온 곳은 `MemberPlace`(앱 id · 출처 · IP, 기본 도메인이면 404), 회원 글 앱인지는 blog가 주는 Lookups `community-app`으로 (아니면 404)
 
 ## 소유 데이터
-스키마 `community`: accounts, account_sessions, members, topics, topic_revisions(추가만), comments, reports, decisions(추가만), terms(추가만), app_tables, app_table_marks, app_functions, app_secrets, app_function_calls(추가만, 30일)
+스키마 `community`: accounts, account_sessions, members, topics, topic_revisions(추가만), comments, reports, decisions(추가만), terms(추가만), app_tables, app_table_marks, app_row_tasks(에이전트가 만든 줄과 그 일), app_functions, app_secrets, app_function_calls(추가만, 30일)
 스키마 `app_<앱 id>` (앱마다, 실행 중에 생긴다): 앱이 선언한 표. 마이그레이션 · 표 인터페이스에 없고 `AppTableRepository`만 다룬다. 역할 `moida_app`(로그인 없음, 이 스키마들에만 권한)은 마이그레이션이 만든다
 
 ## 데이터 묶음

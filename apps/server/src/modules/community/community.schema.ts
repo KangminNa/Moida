@@ -73,6 +73,16 @@ export const appFunctions = communitySchema.table('app_functions', {
   shown_order: integer('shown_order'),
 });
 
+/** community.app_row_tasks */
+export const appRowTasks = communitySchema.table('app_row_tasks', {
+  row_id: uuid('row_id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  app_id: uuid('app_id').notNull(),
+  table_name: text('table_name').notNull(),
+  task_id: uuid('task_id').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
 /** community.app_secrets */
 export const appSecrets = communitySchema.table('app_secrets', {
   id: uuid('id').notNull(),
@@ -111,6 +121,8 @@ export const appTables = communitySchema.table('app_tables', {
   version: integer('version').notNull(),
   space_id: uuid('space_id').notNull(),
   publish: boolean('publish').notNull(),
+  history: boolean('history').notNull(),
+  feed: jsonb('feed'),
 });
 
 /** community.comments */
