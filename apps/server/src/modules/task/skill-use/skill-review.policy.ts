@@ -10,7 +10,8 @@ export interface SkillReviewNote {
   decided_at: Date | null;
 }
 
-// 역할의 성장 점검 (2026-11-28 역할마다 스킬을 키운다): 역할 에이전트가 끝낸 일이 지난 점검 뒤로 EVERY_DONE개 쌓이면 그 역할 에이전트에게
+// 역할의 성장 점검 (2026-11-28 역할마다 스킬을 키운다, 주간 점검 Moida 2 S4c): 역할 에이전트가 끝낸 일이 지난 점검 뒤로 EVERY_DONE개 쌓이거나
+// 한 주가 지나 WEEK_MIN_DONE개가 쌓이면 그 역할 에이전트에게
 // "스킬 점검" 일 하나를 맡긴다 (Lessons와 같은 모양: 공간 · 역할 · 날마다 하나, 낮은 우선순위). 점검은 그 역할 스킬들의 점수와
 // 최근 수정 요청 메모를 보고 새 스킬 · 새 버전 · 안 쓰는 스킬 내리기를 propose_skill로 제안한다 (받아들이는 것은 관리자). 상태 없음
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. SkillReviewHandler가 쓴다
@@ -24,10 +25,26 @@ export class SkillReviews {
   private static readonly NOTE_TEXT = 400;
   private static readonly OPEN: readonly string[] = ['queued', 'running', 'waiting'];
 
-  /** 시작할 때인가: 열린 점검이 없고 그 뒤로 끝낸 일이 EVERY_DONE개 이상 */
-  static due(last: Pick<TaskRow, 'status'> | null, done: number): boolean {
+  /** 주간 점검 (docs/운영.md 5.2의 8): 지난 점검이 이만큼 지났고 그 뒤로 끝낸 일이 WEEK_MIN_DONE개 이상이면 연다 */
+  static readonly WEEK_MS = 7 * 24 * 60 * 60 * 1000;
+  static readonly WEEK_MIN_DONE = 3;
+
+  /**
+   * 시작할 때인가: 열린 점검이 없고, 그 뒤로 끝낸 일이 EVERY_DONE개 이상이거나
+   * 지난 점검에서 한 주가 지났고 WEEK_MIN_DONE개 이상 (첫 점검은 EVERY_DONE개부터)
+   */
+  static due(
+    last: Pick<TaskRow, 'status' | 'created_at'> | null,
+    done: number,
+    now: Date = new Date(),
+  ): boolean {
     if (last !== null && SkillReviews.OPEN.includes(last.status)) return false;
-    return done >= SkillReviews.EVERY_DONE;
+    if (done >= SkillReviews.EVERY_DONE) return true;
+    return (
+      last !== null &&
+      now.getTime() - last.created_at.getTime() >= SkillReviews.WEEK_MS &&
+      done >= SkillReviews.WEEK_MIN_DONE
+    );
   }
 
   /** 공간 · 역할 · 날(UTC)마다 일 하나 */

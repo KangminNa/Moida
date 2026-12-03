@@ -20,7 +20,8 @@ import { TeamMember } from './team-member';
 export class SkillPackage {
   static readonly ENTRY = 'SKILL.md';
   private static readonly NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
-  private static readonly PATH = /^(SKILL\.md|references\/[a-z0-9][a-z0-9._-]{0,60}\.md)$/;
+  private static readonly PATH =
+    /^(SKILL\.md|evals\.yaml|CHANGELOG\.md|references\/[a-z0-9][a-z0-9._-]{0,60}\.md)$/;
 
   private constructor(
     readonly name: string,

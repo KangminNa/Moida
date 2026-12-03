@@ -50,7 +50,7 @@ export class SkillUseService extends BaseService {
         current.source,
         current.revision,
         current.hash,
-        current.files.toRecord(),
+        current.served(),
       );
     });
   }

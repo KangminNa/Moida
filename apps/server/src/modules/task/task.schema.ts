@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, real, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalStatus, ChatDeliver, ChatEffort, ChatStopMode, ChatUpdateKind, ExternalToolAuth, ExternalToolStatus, GoldenTaskStatus, LearnedRuleScope, LearnedRuleStatus, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, RuleMarkMark, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, SkillDraftAction, SkillDraftStatus, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict } from './task.tables';
+import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalStatus, ChatDeliver, ChatEffort, ChatStopMode, ChatUpdateKind, ExternalToolAuth, ExternalToolStatus, GoldenTaskStatus, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, SkillDraftAction, SkillDraftStatus, SkillLessonMarkMark, SkillLessonStatus, SkillLessonWrittenBy, SkillPilotPhase, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict } from './task.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const xid8Column = customType<{ data: string }>({ dataType: () => 'xid8' });
@@ -256,25 +256,6 @@ export const goldenTasks = taskSchema.table('golden_tasks', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
-/** task.learned_rules */
-export const learnedRules = taskSchema.table('learned_rules', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  seq: integer('seq').notNull(),
-  scope: text('scope').$type<LearnedRuleScope>().notNull(),
-  scope_key: text('scope_key'),
-  body: text('body').notNull(),
-  helpful: integer('helpful').notNull(),
-  harmful: integer('harmful').notNull(),
-  status: text('status').$type<LearnedRuleStatus>().notNull(),
-  approval_id: uuid('approval_id'),
-  replaced_by: uuid('replaced_by'),
-  version: integer('version').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
-  retired_at: timestamp('retired_at', { withTimezone: true }),
-});
-
 /** task.output_shares */
 export const outputShares = taskSchema.table('output_shares', {
   id: uuid('id').notNull(),
@@ -330,17 +311,6 @@ export const profileNotes = taskSchema.table('profile_notes', {
   ended_at: timestamp('ended_at', { withTimezone: true }),
   ended_by: text('ended_by').$type<ProfileNoteEndedBy>(),
   version: integer('version').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-});
-
-/** task.rule_marks */
-export const ruleMarks = taskSchema.table('rule_marks', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  rule_id: uuid('rule_id').notNull(),
-  source: text('source').notNull(),
-  mark: text('mark').$type<RuleMarkMark>().notNull(),
-  task_id: uuid('task_id'),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
@@ -432,6 +402,37 @@ export const skillDrafts = taskSchema.table('skill_drafts', {
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
 });
 
+/** task.skill_lesson_marks */
+export const skillLessonMarks = taskSchema.table('skill_lesson_marks', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  lesson_id: uuid('lesson_id').notNull(),
+  source: text('source').notNull(),
+  mark: text('mark').$type<SkillLessonMarkMark>().notNull(),
+  task_id: uuid('task_id'),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** task.skill_lessons */
+export const skillLessons = taskSchema.table('skill_lessons', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  skill: text('skill').notNull(),
+  seq: integer('seq').notNull(),
+  body: text('body').notNull(),
+  status: text('status').$type<SkillLessonStatus>().notNull(),
+  seen: integer('seen').notNull(),
+  helpful: integer('helpful').notNull(),
+  harmful: integer('harmful').notNull(),
+  source_task_id: uuid('source_task_id'),
+  written_by: text('written_by').$type<SkillLessonWrittenBy>().notNull(),
+  replaced_by: uuid('replaced_by'),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  retired_at: timestamp('retired_at', { withTimezone: true }),
+});
+
 /** task.skill_revisions */
 export const skillRevisions = taskSchema.table('skill_revisions', {
   id: uuid('id').notNull(),
@@ -471,6 +472,7 @@ export const skills = taskSchema.table('skills', {
   pilot_revision: integer('pilot_revision'),
   pilot_started_at: timestamp('pilot_started_at', { withTimezone: true }),
   pilot_draft_id: uuid('pilot_draft_id'),
+  pilot_phase: text('pilot_phase').$type<SkillPilotPhase>(),
 });
 
 /** task.sources */

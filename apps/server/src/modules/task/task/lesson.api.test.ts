@@ -163,12 +163,11 @@ describe('피드백에서 배우기', () => {
     assert.match(text, /올린 에이전트: 글쓰기/);
     assert.ok(text.indexOf('제목이 또 길어요') < text.indexOf('제목은 40자'), '최근 것부터');
 
-    // 회고 에이전트는 이 일에서 배운 규칙 · 앱의 편집 방침만 읽고 제안한다 (Moda 2 S4c 나머지)
+    // 회고 에이전트는 이 일에서 앱의 편집 방침만 제안한다 (교훈은 propose_lesson, Moda 2 S4c)
     const jobs = (await tool(runner, 'next_jobs', { limit: 10 })).jobs as Json[];
     const job = jobs.find((j) => (j.task as Json).id === made?.id) as Json;
     assert.ok(job, '배우기 일이 빌려지지 않았다');
     const token = String(job.run_token);
-    assert.ok((await tool(token, 'get_settings', { kind: 'rules' })).rules);
     const other = await api.mcp(token, 'tools/call', {
       name: 'propose_setting',
       arguments: {
@@ -179,7 +178,7 @@ describe('피드백에서 배우기', () => {
         note: '왜',
       },
     });
-    assert.match(other.text, /이 일에서는 rule · app만 제안해요/);
+    assert.match(other.text, /이 일에서는 app만 제안해요/);
     await tool(runner, 'release_job', { task_id: made?.id, reason: '시험: 다시 대기열로' });
 
     // 배우기 일이 열려 있으면 메모가 더 쌓여도 그대로

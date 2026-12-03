@@ -17,8 +17,8 @@ import type {
   EngineList,
   ExternalToolList,
   GoldenList,
+  LessonList,
   ProfileList,
-  RuleList,
   Runner,
   RunnerList,
   ScheduleList,
@@ -134,7 +134,6 @@ export function useEngines(): readonly Engine[] {
 
 /** 목표 나무. 목표마다 이어진 작업 수가 있어 작업이 바뀔 때도 다시 읽는다 */
 
-/** 배운 규칙 (2026-11-28): 만들기 · 내리기는 승인 · 콘솔에서 바뀌고, 도움 · 해로움은 판정 · 수정 요청마다 쌓인다 */
 /** 나에 대한 기록 (Moida 2 S4b): AI의 제안은 승인되면 바뀐다 */
 export function useGolden() {
   return useLiveValue('golden', () => api<GoldenList>('GET', '/api/golden'), ['task.task.changed']);
@@ -147,9 +146,10 @@ export function useProfile() {
   ]);
 }
 
-export function useRules() {
-  return useLiveValue('rules', () => api<RuleList>('GET', '/api/rules'), [
-    'task.rule.changed',
+/** 스킬의 교훈 (Moida 2 S4c): 에이전트가 내고 관리자가 쓰고 내린다. 도움 · 해로움은 판정 · 수정 요청마다 쌓인다 */
+export function useLessons() {
+  return useLiveValue('lessons', () => api<LessonList>('GET', '/api/lessons'), [
+    'task.lesson.changed',
     'task.approval.*',
   ]);
 }

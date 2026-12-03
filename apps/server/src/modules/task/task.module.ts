@@ -58,7 +58,6 @@ import { OutputPurgeJob } from './output/output-purge.job';
 import { OutputShareController } from './output-share/output-share.api';
 import { OutputShareQuery } from './output-share/output-share.query';
 import { OutputShareService } from './output-share/output-share.service';
-import { RuleController } from './rule/rule.api';
 import { RunnerController } from './runner/runner.api';
 import { RunnerQuery } from './runner/runner.query';
 import { RunnerService } from './runner/runner.service';
@@ -90,9 +89,9 @@ import events from './task.events.json';
 import { TaskCapabilities } from './task-capabilities';
 import { TaskConnectors } from './task-connectors';
 import { TaskGolden } from './task-golden';
+import { TaskLessons } from './task-lessons';
 import { TaskNotices } from './task-notices';
 import { TaskProfile } from './task-profile';
-import { TaskRules } from './task-rules';
 import { TaskSettings } from './task-settings';
 import { TaskSkills } from './task-skills';
 import { TaskSources } from './task-sources';
@@ -200,8 +199,8 @@ import { LinkPreviewController } from './web/link-preview.api';
     SettingApplyHandler,
     // API 커넥터 · 도구 찾기 (2026-11-24): 정의서 · 서버가 부르기 · 레지스트리 찾기. 목록과 잇기는 TaskConnectors
     ...TaskConnectors.PROVIDERS,
-    // 피드백에서 배우기 (2026-11-20) · 배운 규칙과 도움 · 해로움 세기 (2026-11-28). 잇기는 TaskRules
-    ...TaskRules.PROVIDERS,
+    // 피드백에서 배우기 (2026-11-20) · 스킬의 교훈과 도움 · 해로움 세기 (Moida 2 S4c). 잇기는 TaskLessons
+    ...TaskLessons.PROVIDERS,
   ],
   controllers: [
     AgentController,
@@ -223,7 +222,7 @@ import { LinkPreviewController } from './web/link-preview.api';
     ApiConnectorController,
     ApiConnectorOAuthController,
     LinkPreviewController,
-    RuleController,
+    ...TaskLessons.CONTROLLERS,
   ],
   exports: [TaskTools, TaskQuery, ...TaskCapabilities.EXPORTS],
 })

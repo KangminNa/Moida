@@ -33,7 +33,7 @@ export class SkillReviewHandler extends BaseHandler {
     if (!worker || !def) return;
     const last = await this.reviews.last(actor, spaceId, def.key);
     const done = await this.reviews.doneSince(actor, worker.agent_id, last?.created_at ?? null);
-    if (!SkillReviews.due(last, done)) return;
+    if (!SkillReviews.due(last, done, new Date())) return;
     const { candidates, rows } = await this.uses.forReview(actor, spaceId, def.key);
     const notes = await this.reviews.notes(actor, spaceId, worker.agent_id);
     const instruction = (await this.skills.prompts(actor, spaceId)).fill(

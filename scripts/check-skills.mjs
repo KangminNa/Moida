@@ -55,7 +55,8 @@ function skillLimit(name) {
 const SKILL_FILES_MAX = skillLimit('FILES_MAX');
 const SKILL_FILE_MAX = skillLimit('FILE_MAX');
 const SKILL_TOTAL_MAX = skillLimit('TOTAL_MAX');
-const SKILL_PATH = /^(SKILL\.md|references\/[a-z0-9][a-z0-9._-]{0,60}\.md)$/;
+const SKILL_PATH =
+  /^(SKILL\.md|evals\.yaml|CHANGELOG\.md|references\/[a-z0-9][a-z0-9._-]{0,60}\.md)$/;
 
 function files(dir, pick) {
   if (!existsSync(dir)) return [];
@@ -129,6 +130,17 @@ for (const name of readdirSync(skillsDir).filter((n) =>
     if (PERSONAL_PATH.some((re) => re.test(body)))
       problems.push(`${rel(path)}: 개인 절대 경로가 있어요`);
   }
+  // 스킬의 테스트 (Moida 2 S4c, docs/운영.md 5.1): tests: 아래 "- name:" 3~10개, 테스트마다 input · done
+  const evalsPath = join(dir, 'evals.yaml');
+  if (existsSync(evalsPath)) {
+    const evals = readFileSync(evalsPath, 'utf8');
+    const count = (evals.match(/^ {2}- name: \S/gm) ?? []).length;
+    if (!/^tests:\s*$/m.test(evals)) problems.push(`${rel(evalsPath)}: 맨 위에 tests: 가 없어요`);
+    if (count < 3 || count > 10) problems.push(`${rel(evalsPath)}: 테스트는 3~10개 (${count}개)`);
+    for (const key of ['input', 'done'])
+      if ((evals.match(new RegExp(`^ {4}${key}: \\S`, 'gm')) ?? []).length !== count)
+        problems.push(`${rel(evalsPath)}: 테스트마다 ${key}: 가 있어야 해요`);
+  }
   if (head['moida-where'] === 'runner' || TEMPLATE_SKILLS.has(name)) {
     const sizes = files(dir, () => true).map((p) => [p, statSync(p).size]);
     if (sizes.length > SKILL_FILES_MAX)
@@ -137,7 +149,9 @@ for (const name of readdirSync(skillsDir).filter((n) =>
       );
     for (const [path] of sizes)
       if (!SKILL_PATH.test(relative(dir, path)))
-        problems.push(`${rel(path)}: 콘솔 판은 SKILL.md와 references/<이름>.md만 받아요`);
+        problems.push(
+          `${rel(path)}: 콘솔 판은 SKILL.md · evals.yaml · CHANGELOG.md · references/<이름>.md만 받아요`,
+        );
     for (const [path, size] of sizes)
       if (size > SKILL_FILE_MAX)
         problems.push(

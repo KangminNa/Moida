@@ -165,7 +165,7 @@ export class GoldenService extends EntityService<GoldenTask> {
       criteria: golden.criteria.map((c) => `- ${c}`).join('\n'),
       mustNot: null,
       items: null,
-      rules: null,
+      lessons: null,
     });
     await this.tasks.request(
       actor,

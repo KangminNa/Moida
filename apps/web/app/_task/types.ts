@@ -45,7 +45,6 @@ import type {
   OutputShareView,
 } from '../../../server/src/modules/task/output-share/output-share.view';
 import type { ProfileListView } from '../../../server/src/modules/task/profile/profile-note.view';
-import type { RuleListView } from '../../../server/src/modules/task/rule/rule.view';
 import type {
   RunnerListView,
   RunnerView,
@@ -64,6 +63,7 @@ import type {
   SkillDraftDecidedView,
   SkillDraftListView,
 } from '../../../server/src/modules/task/skill-draft/skill-draft.view';
+import type { SkillLessonListView } from '../../../server/src/modules/task/skill-lesson/skill-lesson.view';
 import type {
   TaskDetailView,
   TaskPageView,
@@ -99,8 +99,8 @@ export type ProfileList = ReturnType<ProfileListView['toJSON']>;
 export type ProfileNote = ProfileList['notes'][number];
 export type GoldenList = ReturnType<GoldenListView['toJSON']>;
 export type Golden = GoldenList['goldens'][number];
-export type RuleList = ReturnType<RuleListView['toJSON']>;
-export type Rule = RuleList['rules'][number];
+export type LessonList = ReturnType<SkillLessonListView['toJSON']>;
+export type Lesson = LessonList['lessons'][number];
 export type SkillList = ReturnType<SkillListView['toJSON']>;
 export type SkillDetail = ReturnType<SkillDetailView['toJSON']>;
 export type SkillSaved = ReturnType<SkillSavedView['toJSON']>;

@@ -594,10 +594,17 @@ describe('지시문', () => {
         payload: { chat: { chatId: 'c', turn: 1, history: [] } },
       },
     }).prompt(REPO_PROMPTS, false);
-    assert.ok(prompt.includes('방문자가 무엇을 하는지로 종류를 고릅니다'), '늘 있는 줄');
-    assert.ok(prompt.includes('kind: page (페이지 없이 만들고 화면은 앱 코드로'));
-    assert.ok(prompt.includes('page면 app_code(첫 화면)'), '받을 것은 앱의 첫 결과');
-    assert.equal(prompt.includes('new_team'), false, '앱 운영 팀은 없다 (2026-11-21)');
+    // 상황별 절차는 대표의 일이 까는 moida-work 스킬의 "6. 대표일 때"로 옮겼다 (Moida 2 S4c, 지시문 줄이기)
+    assert.ok(prompt.includes('moida-work 스킬의 "6. 대표일 때"'), '대표 단락은 스킬을 가리킨다');
+    const work = readFileSync(join(__dirname, '../../../skills/moida-work/SKILL.md'), 'utf8');
+    assert.ok(work.includes('방문자가 무엇을 하는지로 종류를 고릅니다'), '늘 있는 줄');
+    assert.ok(work.includes('kind: page (페이지 없이 만들고 화면은 앱 코드로'));
+    assert.ok(work.includes('page면 app_code(첫 화면)'), '받을 것은 앱의 첫 결과');
+    assert.equal(
+      prompt.includes('new_team') || work.includes('new_team'),
+      false,
+      '앱 운영 팀은 없다',
+    );
   });
 
   test('묶인 에이전트는 정해진 컴퓨터에서 일한다고 대표에게 알린다', () => {

@@ -318,32 +318,6 @@ export interface GoldenTaskRow {
 }
 export type GoldenTaskNew = Partial<GoldenTaskRow> & Pick<GoldenTaskRow, 'id' | 'space_id' | 'source_task_id' | 'agent_id' | 'title' | 'instruction' | 'criteria'>;
 
-/** task.learned_rules.scope (값 목록 CHECK) */
-export const LEARNED_RULE_SCOPE = ['all', 'role', 'app'] as const;
-export type LearnedRuleScope = (typeof LEARNED_RULE_SCOPE)[number];
-/** task.learned_rules.status (값 목록 CHECK) */
-export const LEARNED_RULE_STATUS = ['active', 'retired'] as const;
-export type LearnedRuleStatus = (typeof LEARNED_RULE_STATUS)[number];
-/** task.learned_rules */
-export interface LearnedRuleRow {
-  id: string;
-  space_id: string;
-  seq: number;
-  scope: LearnedRuleScope;
-  scope_key: string | null;
-  body: string;
-  helpful: number;
-  harmful: number;
-  status: LearnedRuleStatus;
-  approval_id: string | null;
-  replaced_by: string | null;
-  version: number;
-  created_at: Date;
-  updated_at: Date;
-  retired_at: Date | null;
-}
-export type LearnedRuleNew = Partial<LearnedRuleRow> & Pick<LearnedRuleRow, 'id' | 'space_id' | 'seq' | 'scope' | 'body'>;
-
 /** task.output_shares */
 export interface OutputShareRow {
   id: string;
@@ -429,21 +403,6 @@ export interface ProfileNoteRow {
   created_at: Date;
 }
 export type ProfileNoteNew = Partial<ProfileNoteRow> & Pick<ProfileNoteRow, 'id' | 'space_id' | 'block' | 'body' | 'certainty' | 'written_by'>;
-
-/** task.rule_marks.mark (값 목록 CHECK) */
-export const RULE_MARK_MARK = ['helpful', 'harmful'] as const;
-export type RuleMarkMark = (typeof RULE_MARK_MARK)[number];
-/** task.rule_marks */
-export interface RuleMarkRow {
-  id: string;
-  space_id: string;
-  rule_id: string;
-  source: string;
-  mark: RuleMarkMark;
-  task_id: string | null;
-  created_at: Date;
-}
-export type RuleMarkNew = Partial<RuleMarkRow> & Pick<RuleMarkRow, 'id' | 'space_id' | 'rule_id' | 'source' | 'mark'>;
 
 /** task.run_usage.method (값 목록 CHECK) */
 export const RUN_USAGE_METHOD = ['subscription', 'api_key'] as const;
@@ -558,6 +517,48 @@ export interface SkillDraftRow {
 }
 export type SkillDraftNew = Partial<SkillDraftRow> & Pick<SkillDraftRow, 'id' | 'space_id' | 'task_id' | 'agent_id' | 'request_id' | 'action' | 'name' | 'description'>;
 
+/** task.skill_lesson_marks.mark (값 목록 CHECK) */
+export const SKILL_LESSON_MARK_MARK = ['helpful', 'harmful'] as const;
+export type SkillLessonMarkMark = (typeof SKILL_LESSON_MARK_MARK)[number];
+/** task.skill_lesson_marks */
+export interface SkillLessonMarkRow {
+  id: string;
+  space_id: string;
+  lesson_id: string;
+  source: string;
+  mark: SkillLessonMarkMark;
+  task_id: string | null;
+  created_at: Date;
+}
+export type SkillLessonMarkNew = Partial<SkillLessonMarkRow> & Pick<SkillLessonMarkRow, 'id' | 'space_id' | 'lesson_id' | 'source' | 'mark'>;
+
+/** task.skill_lessons.status (값 목록 CHECK) */
+export const SKILL_LESSON_STATUS = ['candidate', 'active', 'retired'] as const;
+export type SkillLessonStatus = (typeof SKILL_LESSON_STATUS)[number];
+/** task.skill_lessons.written_by (값 목록 CHECK) */
+export const SKILL_LESSON_WRITTEN_BY = ['ai', 'owner'] as const;
+export type SkillLessonWrittenBy = (typeof SKILL_LESSON_WRITTEN_BY)[number];
+/** task.skill_lessons */
+export interface SkillLessonRow {
+  id: string;
+  space_id: string;
+  skill: string;
+  seq: number;
+  body: string;
+  status: SkillLessonStatus;
+  seen: number;
+  helpful: number;
+  harmful: number;
+  source_task_id: string | null;
+  written_by: SkillLessonWrittenBy;
+  replaced_by: string | null;
+  version: number;
+  created_at: Date;
+  updated_at: Date;
+  retired_at: Date | null;
+}
+export type SkillLessonNew = Partial<SkillLessonRow> & Pick<SkillLessonRow, 'id' | 'space_id' | 'skill' | 'seq' | 'body'>;
+
 /** task.skill_revisions */
 export interface SkillRevisionRow {
   id: string;
@@ -588,6 +589,9 @@ export interface SkillUseRow {
 }
 export type SkillUseNew = Partial<SkillUseRow> & Pick<SkillUseRow, 'id' | 'space_id' | 'task_id' | 'agent_id' | 'skill' | 'source' | 'hash'>;
 
+/** task.skills.pilot_phase (값 목록 CHECK) */
+export const SKILL_PILOT_PHASE = ['trial', 'share'] as const;
+export type SkillPilotPhase = (typeof SKILL_PILOT_PHASE)[number];
 /** task.skills */
 export interface SkillRow {
   id: string;
@@ -602,6 +606,7 @@ export interface SkillRow {
   pilot_revision: number | null;
   pilot_started_at: Date | null;
   pilot_draft_id: string | null;
+  pilot_phase: SkillPilotPhase | null;
 }
 export type SkillNew = Partial<SkillRow> & Pick<SkillRow, 'id' | 'space_id' | 'name'>;
 

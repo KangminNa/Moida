@@ -58,6 +58,16 @@ export class TaskKinds {
       return skill ? [[k, skill]] : [];
     }),
   );
+  /**
+   * 이 일이 까는 스킬: 그 종류의 기본 스킬. 스킬의 골든 비교 일(payload.skillTrial, Moida 2 S4c)은 견주는 그 스킬.
+   * 없으면 null (지시만으로 일한다)
+   */
+  static skillOf(kind: string, payload: Readonly<Record<string, unknown>>): string | null {
+    const trial = (payload.skillTrial as { skill?: unknown } | undefined)?.skill;
+    if (typeof trial === 'string' && /^[a-z0-9][a-z0-9-]{0,39}$/.test(trial)) return trial;
+    return TaskKinds.SKILLS[kind] ?? null;
+  }
+
   /** 그 종류의 일에서 제안할 수 있는 설정. 정하지 않은 종류는 null (대표 · 승인 동작으로 정한다) */
   static settingsOf(kind: string): readonly string[] | null {
     return (

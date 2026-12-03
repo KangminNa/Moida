@@ -46,6 +46,36 @@ export class GoldenQuery extends BaseQuery {
       ORDER BY created_at LIMIT ${GoldenRuns.ACTIVE_MAX}`;
   }
 
+  /**
+   * 스킬의 골든 비교에 쓸 고른 과제 (Moda 2 S4c, SkillTrial): 다시 돌릴 에이전트의 역할이 그 스킬을 키우는 역할인 것.
+   * 역할을 적지 않은 스킬이면 고른 과제 모두. 오래된 것부터 limit개
+   */
+  async forRoles(
+    actor: Actor,
+    spaceId: string,
+    roles: readonly string[],
+    limit: number,
+  ): Promise<GoldenTaskRow[]> {
+    GoldenQuery.assertSystemOrOwner(actor, spaceId);
+    return this.sql<GoldenTaskRow[]>`
+      SELECT g.* FROM task.golden_tasks g JOIN task.agents a ON a.id = g.agent_id
+      WHERE g.space_id = ${spaceId} AND g.status = 'active' AND a.deleted_at IS NULL
+        AND (${roles.length === 0}::boolean OR a.preset = ANY(${roles as string[]}::text[]))
+      ORDER BY g.created_at LIMIT ${limit}`;
+  }
+
+  /** 스킬 제안 하나의 골든 비교로 돌린 일과 그 채점 (두 판) */
+  trialRuns(actor: Actor, spaceId: string, draftId: string): Promise<GoldenRunRow[]> {
+    GoldenQuery.assertSystemOrOwner(actor, spaceId);
+    return this.sql<GoldenRunRow[]>`
+      SELECT t.request_id, t.status, r.status AS review_status, r.result AS review_result, t.created_at
+      FROM task.tasks t
+      LEFT JOIN task.tasks r ON r.space_id = t.space_id AND r.request_id = t.request_id || ${GoldenRuns.REVIEW}
+      WHERE t.space_id = ${spaceId} AND t.request_id LIKE ${`${GoldenRuns.PREFIX}%:trial-${draftId}-%`}
+        AND t.request_id NOT LIKE ${`%${GoldenRuns.REVIEW}`}
+      ORDER BY t.created_at`;
+  }
+
   /** 하나 (채점 일을 만들 때) */
   async one(actor: Actor, spaceId: string, id: string): Promise<GoldenTaskRow | null> {
     GoldenQuery.assertSystemOrOwner(actor, spaceId);
@@ -127,6 +157,7 @@ export class GoldenQuery extends BaseQuery {
       LEFT JOIN task.tasks r ON r.space_id = t.space_id AND r.request_id = t.request_id || ${GoldenRuns.REVIEW}
       WHERE t.space_id = ${spaceId} AND t.request_id LIKE ${`${GoldenRuns.PREFIX}%`}
         AND t.request_id NOT LIKE ${`%${GoldenRuns.REVIEW}`}
+        AND t.request_id NOT LIKE ${`${GoldenRuns.PREFIX}%:trial-%`}
         AND t.created_at >= now() - interval '60 days'
       ORDER BY t.created_at`;
   }

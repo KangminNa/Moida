@@ -109,7 +109,6 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   static readonly LOG_ERROR = 'error';
   /** 실패 이벤트에 싣는 이유의 길이 (알림 본문) */
   private static readonly EVENT_ERROR_MAX = 300;
-  private static readonly SKILLS = TaskKinds.SKILLS;
   /** 이 종류의 일을 맡으려면 에이전트에게 있어야 하는 권한. 없는 종류는 누구나 맡는다 (세션은 기본이 비공개라 정리하려면 비공개까지 읽어야 한다) */
   static readonly SCOPES = TaskKinds.SCOPES;
 
@@ -645,10 +644,9 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
     return (this.row.result ?? null) as Readonly<Record<string, unknown>> | null;
   }
 
-  /** 러너가 쓸 스킬. 없으면 지시만으로 일한다 */
-  /** 이 일의 스킬 이름 (Task.SKILLS). 없으면 null */
+  /** 러너가 깔 스킬 이름 (TaskKinds.skillOf: 종류의 기본 스킬, 골든 비교 일은 견주는 스킬). 없으면 null */
   get skill(): string | null {
-    return Task.SKILLS[this.row.kind] ?? null;
+    return TaskKinds.skillOf(this.row.kind, this.payload);
   }
 
   /** 주인이 결재에서 고쳐 달라고 남긴 말 */

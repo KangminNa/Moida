@@ -39,6 +39,11 @@ export class RepoSkillGateway extends BaseGateway {
       const skillMd = readFileSync(entry, 'utf8');
       if (!SkillFiles.isRunnerSkill(skillMd)) continue;
       const files: Record<string, string> = { [SkillFiles.ENTRY]: skillMd };
+      // 스킬의 테스트 · 바뀐 기록 (Moida 2 S4c, docs/운영.md 5.1)
+      for (const extra of [SkillFiles.EVALS, SkillFiles.CHANGELOG]) {
+        const path = join(this.dir, name, extra);
+        if (existsSync(path)) files[extra] = readFileSync(path, 'utf8');
+      }
       const references = join(this.dir, name, 'references');
       if (existsSync(references))
         for (const file of readdirSync(references)

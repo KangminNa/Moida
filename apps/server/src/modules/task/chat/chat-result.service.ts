@@ -16,9 +16,9 @@ import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
 import { RowApproval } from '../approval/row-approval.policy';
 import { OutputRepository } from '../output/output.repository';
-import { LearnedRuleRepository } from '../rule/rule.repository';
 import { RunnerRepository } from '../runner/runner.repository';
 import { SkillQuery } from '../skill/skill.query';
+import { SkillLessonRepository } from '../skill-lesson/skill-lesson.repository';
 import { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
 import { TaskEngine } from '../task/task-engine.policy';
@@ -196,13 +196,13 @@ export class ChatResultService extends BaseService {
         await chats.save(chat);
         await tasks.insertOnce(task);
       } else if (step === ChatResult.REVIEW && checker) {
-        // 팀이 따른 배운 규칙 (2026-11-28): 검토자가 규칙마다 도움 · 해로움을 적는다 (RuleMarks.fromReview)
-        const followed = await new LearnedRuleRepository(tx).followedInTurn(
+        // 회차 아래가 따른 스킬의 교훈 (Moida 2 S4c): 검토자가 줄마다 도움 · 해로움을 적는다 (LessonMarks.fromReview)
+        const followed = await new SkillLessonRepository(tx).followedInTurn(
           spaceId,
           ChatRequest.turn(chat.id, chat.turns),
         );
         const instruction = prompts.fill('result-review', {
-          rules: followed.map((r) => `- [R${r.seq}] ${r.body}`).join('\n') || null,
+          lessons: followed.map((l) => `- ${l.name}: ${l.body}`).join('\n') || null,
           ...look,
           items: list,
           ...TaskPlan.fields(TaskPlan.inTurns(previous)),

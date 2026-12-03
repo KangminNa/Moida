@@ -11,9 +11,20 @@ type Counts = Pick<SkillRoleScoreRow, 'tasks' | 'done' | 'failed' | 'first_pass'
 export class SkillChoices {
   /** 자기 역할의 스킬 수 */
   static readonly MINE_MAX = 10;
+  /** 역할 하나가 가질 수 있는 스킬 수 (D19, docs/운영.md 5.2: 넘으면 새 스킬 대신 합치기 · 내리기) */
+  static readonly ROLE_MAX = 10;
   /** 다른 역할의 스킬 수 (이름만) */
   static readonly OTHERS_MAX = 12;
   static readonly DESCRIPTION_MAX = 200;
+
+  /** 이미 ROLE_MAX개를 가진 역할 (내리지 않은 스킬, 역할을 정하지 않은 스킬은 세지 않는다) */
+  static fullRoles(candidates: readonly SkillCandidate[], roles: readonly string[]): string[] {
+    return roles.filter(
+      (role) =>
+        candidates.filter((c) => !c.retired && c.roles.includes(role)).length >=
+        SkillChoices.ROLE_MAX,
+    );
+  }
 
   /** 끝난 일 가운데 한 번에 통과한 몫 (%). 끝난 일이 적으면 null */
   static rate(s: Counts): number | null {

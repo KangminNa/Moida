@@ -27,6 +27,7 @@ import {
 } from './output/output.tool';
 import { GetSettingsTool, ProposeSettingTool } from './setting-change/setting-change.tool';
 import { ProposeSkillTool } from './skill-draft/skill-draft.tool';
+import { ProposeLessonTool } from './skill-lesson/skill-lesson.tool';
 import { UseSkillTool } from './skill-use/skill-use.tool';
 import { DelegateTaskTool, SetPlanTool, WaitSubtasksTool } from './task/delegate.tool';
 import { AskLeadTool, ReplyWorkerTool } from './task/lead-talk.tool';
@@ -81,6 +82,7 @@ export class TaskTools {
     ProposeSettingTool,
     UseSkillTool,
     ProposeSkillTool,
+    ProposeLessonTool,
   ] as const;
   readonly tools: readonly BaseTool[];
   /** 도구의 설명 · 칸 설명 (AI가 읽는 글). 코드가 아니라 설명서 파일이 기본이다 */
@@ -123,6 +125,7 @@ export class TaskTools {
     proposeSetting: ProposeSettingTool,
     useSkill: UseSkillTool,
     proposeSkill: ProposeSkillTool,
+    proposeLesson: ProposeLessonTool,
   ) {
     this.tools = [
       nextJobs,
@@ -161,6 +164,7 @@ export class TaskTools {
       proposeSetting,
       useSkill,
       proposeSkill,
+      proposeLesson,
     ];
   }
 }

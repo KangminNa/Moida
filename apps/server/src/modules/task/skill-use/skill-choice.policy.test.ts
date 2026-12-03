@@ -89,11 +89,41 @@ test('제안 글 검사: 비밀값 모양 · 개인 경로는 막고, 위험한 
   assert.deepEqual(SkillRisks.warnings('# 순서\n1. 참고 화면을 찾는다'), []);
 });
 
-test('성장 점검: 열린 점검이 없고 끝낸 일이 EVERY_DONE개면 연다', () => {
+test('역할마다 스킬은 ROLE_MAX개까지 (D19): 내린 스킬 · 역할 없는 스킬은 세지 않는다', () => {
+  const skill = (name: string, roles: string[], retired = false) => ({
+    name,
+    description: name,
+    roles,
+    retired,
+  });
+  const many = Array.from({ length: SkillChoices.ROLE_MAX - 1 }, (_, i) =>
+    skill(`w${i}`, ['writer']),
+  );
+  assert.deepEqual(SkillChoices.fullRoles(many, ['writer']), []);
+  const full = [...many, skill('w-last', ['writer', 'designer'])];
+  assert.deepEqual(SkillChoices.fullRoles(full, ['writer', 'designer']), ['writer']);
+  assert.deepEqual(
+    SkillChoices.fullRoles([...many, skill('old', ['writer'], true), skill('all', [])], ['writer']),
+    [],
+  );
+});
+
+test('성장 점검: 열린 점검이 없고 끝낸 일이 EVERY_DONE개거나 한 주가 지났으면 연다', () => {
   assert.equal(SkillReviews.due(null, SkillReviews.EVERY_DONE - 1), false);
   assert.equal(SkillReviews.due(null, SkillReviews.EVERY_DONE), true);
-  assert.equal(SkillReviews.due({ status: 'queued' }, 99), false);
-  assert.equal(SkillReviews.due({ status: 'done' }, SkillReviews.EVERY_DONE), true);
+  const now = new Date('2026-12-03T00:00:00Z');
+  const day = (d: number) => new Date(now.getTime() - d * 24 * 60 * 60 * 1000);
+  assert.equal(SkillReviews.due({ status: 'queued', created_at: day(30) }, 99, now), false);
+  assert.equal(
+    SkillReviews.due({ status: 'done', created_at: day(1) }, SkillReviews.EVERY_DONE, now),
+    true,
+  );
+  // 주간 점검 (Moida 2 S4c): 한 주가 지났으면 WEEK_MIN_DONE개로도 연다, 한 주 안이면 아니다
+  const few = SkillReviews.WEEK_MIN_DONE;
+  assert.equal(SkillReviews.due({ status: 'done', created_at: day(7) }, few, now), true);
+  assert.equal(SkillReviews.due({ status: 'done', created_at: day(6) }, few, now), false);
+  assert.equal(SkillReviews.due({ status: 'done', created_at: day(8) }, few - 1, now), false);
+  assert.equal(SkillReviews.due(null, few, now), false, '첫 점검은 EVERY_DONE개부터');
   assert.match(
     SkillReviews.requestId('s1', 'designer', new Date('2026-11-28T10:00:00Z')),
     /^skill-review:s1:designer:2026-11-28$/,

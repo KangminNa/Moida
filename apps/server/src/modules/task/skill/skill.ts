@@ -31,6 +31,7 @@ export class Skill extends TableEntity<SkillRow, SkillNew> {
         pilot_revision: null,
         pilot_started_at: null,
         pilot_draft_id: null,
+        pilot_phase: null,
       },
       true,
     );
@@ -72,9 +73,15 @@ export class Skill extends TableEntity<SkillRow, SkillNew> {
     return this.row.pilot_draft_id;
   }
 
+  /** 시범의 단계: 골든 비교(trial) · 일의 몫으로 나눠 쓰기(share). 시범이 아니면 null */
+  get pilotPhase(): string | null {
+    return this.row.pilot_phase;
+  }
+
   /**
    * 시범 판을 쌓는다 (Moda 2 S4c, docs/운영.md 5.2): 지금 쓰는 판은 그대로, 일의 일부(SkillPilot.SHARE)만 새 판으로 돈다.
-   * 시범은 한 번에 하나, 지시문 틀은 시범하지 않는다 (러너 · 서버가 모든 일에 같은 틀을 채운다)
+   * 시범은 한 번에 하나, 지시문 틀은 시범하지 않는다 (러너 · 서버가 모든 일에 같은 틀을 채운다).
+   * trial이면 먼저 골든 과제로 지금 판과 견주고(5.2의 5, SkillTrial), 통과해야 나눠 쓰기로 간다 (shareTrial)
    */
   startPilot(
     files: SkillFiles,
@@ -82,6 +89,7 @@ export class Skill extends TableEntity<SkillRow, SkillNew> {
     note: string,
     draftId: string,
     now: Date,
+    trial = false,
   ): number {
     if (this.row.pilot_revision !== null) throw new RuleViolation('이 스킬은 이미 시범 중이에요');
     if (this.row.name === PromptTemplates.SKILL)
@@ -90,7 +98,16 @@ export class Skill extends TableEntity<SkillRow, SkillNew> {
     this.put('pilot_revision', revision);
     this.put('pilot_started_at', now);
     this.put('pilot_draft_id', draftId);
+    this.put('pilot_phase', trial ? 'trial' : 'share');
     return revision;
+  }
+
+  /** 골든 비교를 지났다: 일의 몫으로 나눠 쓰기를 시작한다 (기간은 지금부터) */
+  shareTrial(now: Date): void {
+    if (this.row.pilot_phase !== 'trial') throw new RuleViolation('골든 비교 중인 시범이 없어요');
+    this.put('pilot_phase', 'share');
+    this.put('pilot_started_at', now);
+    this.put('updated_at', now);
   }
 
   /** 시범 판을 반영한다: 지금 쓰는 판이 된다 */
@@ -119,6 +136,7 @@ export class Skill extends TableEntity<SkillRow, SkillNew> {
     this.put('pilot_revision', null);
     this.put('pilot_started_at', null);
     this.put('pilot_draft_id', null);
+    this.put('pilot_phase', null);
     this.put('updated_at', now);
   }
 

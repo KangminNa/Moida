@@ -81,12 +81,12 @@ describe('PromptTemplates', () => {
         count: 3,
         notes: '- [2026-11-20] blog.post.publish\n  관리자 메모: 짧게',
       }),
-      /^# 피드백에서 배우기\n관리자가 최근 수정 요청에 남긴 메모 3개[\s\S]*관리자 메모: 짧게\n## 지금 쓰는 배운 규칙[^\n]*\n- 아직 없음\n## 하는 법/,
+      /^# 피드백에서 배우기\n관리자가 최근 수정 요청에 남긴 메모 3개[\s\S]*관리자 메모: 짧게\n## 지금 스킬의 교훈[^\n]*\n- 아직 없음\n## 하는 법/,
     );
-    // 배운 규칙 (2026-11-28): 쓰는 중인 규칙이 있으면 번호 · 횟수와 함께, 검토에는 팀이 따른 규칙
+    // 스킬의 교훈 (Moida 2 S4c): 살아 있는 교훈이 있으면 이름 · 횟수와 함께, 검토에는 팀이 따른 교훈
     assert.match(
-      t.fill('lessons', { count: 1, notes: '-', rules: '- [R3] 도움 2 · 해로움 0' }),
-      /## 지금 쓰는 배운 규칙[^\n]*\n- \[R3\] 도움 2/,
+      t.fill('lessons', { count: 1, notes: '-', lessons: '- [moida-write/L3] active · 도움 2' }),
+      /## 지금 스킬의 교훈[^\n]*\n- \[moida-write\/L3\] active · 도움 2/,
     );
     // 검토 루프 (Moda 2 S4a): 고치기 틀은 떨어진 단계와 횟수 · 방법 바꾸기 · 이 대화의 초안을, Moda 판단 틀은 검사 · 검토 점수를 싣는다
     assert.match(
@@ -117,8 +117,12 @@ describe('PromptTemplates', () => {
       /# Moda 판단[\s\S]*## 1단계 기계 검사 · QA[^\n]*\n- 모두 통과\n## 2단계 검토 점수\n- 판정: 그대로 승인[\s\S]*확인하지 못한 조건은 통과가 아니다[\s\S]*"next"/,
     );
     assert.match(
-      t.fill('result-review', { message: '-', answer: '-', rules: '- [R3] 제목은 짧게' }),
-      /## 팀이 따랐다고 적은 배운 규칙\n- \[R3\] 제목은 짧게/,
+      t.fill('result-review', {
+        message: '-',
+        answer: '-',
+        lessons: '- moida-write/L3: 제목은 짧게',
+      }),
+      /## 팀이 따랐다고 적은 교훈\n- moida-write\/L3: 제목은 짧게/,
     );
     // 공개할 글 · 앱 화면과 검수 승인 (예전 공개 전 검수가 검토에 들어왔다)
     const look = t.fill('result-review', {
@@ -135,6 +139,6 @@ describe('PromptTemplates', () => {
       t.fill('result-review', { message: '-', answer: '-' }),
       /공개할 글|검수 승인/,
     );
-    assert.doesNotThrow(() => t.fill('rules', { rules: '- [R3] 제목은 짧게' }));
+    assert.throws(() => t.fill('rules', {}), '배운 규칙 틀은 지웠다 (Moida 2 S4c)');
   });
 });
