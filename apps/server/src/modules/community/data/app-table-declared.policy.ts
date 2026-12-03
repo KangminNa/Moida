@@ -33,9 +33,7 @@ export class AppTableDeclared {
     >;
     const listed = Object.entries((columns ?? {}) as Record<string, unknown>);
     const reserved =
-      publish === true
-        ? [...AppTable.BUILT_IN, AppTable.STATUS, AppTable.PUBLISHED_AT]
-        : AppTable.BUILT_IN;
+      publish === true ? [...AppTable.BUILT_IN, ...AppTable.PUBLISH_BUILT_IN] : AppTable.BUILT_IN;
     const named = (text: string) => AppTableDeclared.NAME.test(text) && !reserved.includes(text);
     if (!AppTableDeclared.NAME.test(name) || name.includes('__') || listed.length === 0)
       throw new RuleViolation(`표 선언이 틀렸어요: ${name}`);

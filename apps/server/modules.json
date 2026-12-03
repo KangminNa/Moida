@@ -44,7 +44,7 @@
       "schemas": ["task"],
       "lookups": {
         "provides": [],
-        "asks": ["app", "task-rows"]
+        "asks": ["app", "task-rows", "task-row-revisions"]
       },
       "registries": {
         "provides": [
@@ -74,7 +74,8 @@
           "member-news-address",
           "member-name",
           "row-public",
-          "task-rows"
+          "task-rows",
+          "task-row-revisions"
         ],
         "asks": ["app", "community-app", "member-app"]
       }

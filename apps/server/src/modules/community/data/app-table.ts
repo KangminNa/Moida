@@ -26,6 +26,14 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
   static readonly STATUS = 'status';
   /** 공개하는 표에 붙이는 칸: 처음 공개한 때 (RSS · 글 날짜, 내려도 남는다) */
   static readonly PUBLISHED_AT = 'published_at';
+  /** 공개하는 표에 붙이는 칸: 줄의 버전 (내용이 바뀔 때마다 DB 트리거가 1씩 올린다, 공개 승인의 대상 버전) */
+  static readonly REVISION = 'revision';
+  /** 공개하는 표에 Moida가 붙이는 칸 모두 (선언에 쓸 수 없는 이름) */
+  static readonly PUBLISH_BUILT_IN: readonly string[] = [
+    AppTable.STATUS,
+    AppTable.PUBLISHED_AT,
+    AppTable.REVISION,
+  ];
   static readonly DRAFT = 'draft';
   static readonly PUBLISHED = 'published';
   static readonly STATUSES: readonly string[] = [AppTable.DRAFT, AppTable.PUBLISHED];
@@ -175,7 +183,7 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
   get columnNames(): readonly string[] {
     return [
       ...AppTable.BUILT_IN,
-      ...(this.row.publish ? [AppTable.STATUS, AppTable.PUBLISHED_AT] : []),
+      ...(this.row.publish ? AppTable.PUBLISH_BUILT_IN : []),
       ...Object.keys(this.columns),
     ];
   }
@@ -281,6 +289,7 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
     if (column === 'created_at' || column === 'updated_at') return 'time';
     if (column === AppTable.STATUS && this.row.publish) return 'text';
     if (column === AppTable.PUBLISHED_AT && this.row.publish) return 'time';
+    if (column === AppTable.REVISION && this.row.publish) return 'int';
     const type = this.columns[column];
     if (type === undefined) throw AppTable.invalid(column, `표 ${this.row.name}에 없는 칸이에요`);
     return type;

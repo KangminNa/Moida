@@ -499,21 +499,33 @@ describe('공개하는 표 (publish, 2026-12-01)', () => {
     const db = api.service(Database);
     const [table] = await db.sql`
       SELECT space_id FROM community.app_tables WHERE app_id = ${news.appId} LIMIT 1`;
-    const granted = new DomainEvent('task.approval.granted', 1, String(table?.space_id), {
-      approvalId: randomUUID(),
-      taskId: null,
-      agentId: randomUUID(),
-      action: 'app.row.publish',
-      targetKind: 'app_row',
-      targetId: String(mine.id),
-      targetVersion: 1,
-      decidedBy: randomUUID(),
-      note: null,
-      chatId: randomUUID(),
-      payload: null,
-    });
-    await db.transaction((tx) => new Outbox(tx).publish([granted]));
+    // 대상 버전은 줄의 revision: 회원이 고쳐 2가 됐고, 옛 버전(1)의 승인은 공개하지 않는다
+    const [current] = await db.sql`
+      SELECT revision FROM ${db.sql(`app_${news.appId.replaceAll('-', '')}`)}.stories WHERE id = ${String(mine.id)}`;
+    assert.equal(current?.revision, 2, '고칠 때마다 버전이 오른다');
+    const grant = (targetVersion: number) =>
+      new DomainEvent('task.approval.granted', 1, String(table?.space_id), {
+        approvalId: randomUUID(),
+        taskId: null,
+        agentId: randomUUID(),
+        action: 'app.row.publish',
+        targetKind: 'app_row',
+        targetId: String(mine.id),
+        targetVersion,
+        decidedBy: randomUUID(),
+        note: null,
+        chatId: randomUUID(),
+        payload: null,
+      });
     const worker = api.service(OutboxWorker);
+    await db.transaction((tx) => new Outbox(tx).publish([grant(1)]));
+    while ((await worker.tick()) > 0);
+    assert.equal(
+      rowsOf(await news.at('/api/community/data/stories')).length,
+      0,
+      '본 버전 뒤에 고친 줄은 공개하지 않는다',
+    );
+    await db.transaction((tx) => new Outbox(tx).publish([grant(2)]));
     while ((await worker.tick()) > 0);
     assert.deepEqual(
       rowsOf(await news.at('/api/community/data/stories')).map((r) => r.title),

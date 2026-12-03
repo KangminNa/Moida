@@ -81,10 +81,10 @@ export class ApprovalRepository extends TableRepository<ApprovalRow, Approval> {
   async publishSeen(
     spaceId: string,
     rowIds: readonly string[],
-  ): Promise<Pick<ApprovalRow, 'target_id' | 'status'>[]> {
+  ): Promise<Pick<ApprovalRow, 'target_id' | 'status' | 'target_version'>[]> {
     if (rowIds.length === 0) return [];
-    return this.sql<Pick<ApprovalRow, 'target_id' | 'status'>[]>`
-      SELECT target_id, status FROM task.approvals
+    return this.sql<Pick<ApprovalRow, 'target_id' | 'status' | 'target_version'>[]>`
+      SELECT target_id, status, target_version FROM task.approvals
       WHERE space_id = ${spaceId} AND action = ${RowApproval.ACTION}
         AND target_id = ANY(${rowIds as string[]}::uuid[])`;
   }

@@ -40,15 +40,18 @@ export class AppDataQuery extends BaseQuery {
   }
 
   /** 공개 승인의 대상 줄 (Moida 2 S1, 능력 app.row.publish): 요청자 공간의 열린 공개하는 표에 있는 줄인지. 없으면 404 */
-  async assertPublishable(actor: Actor, rowId: string): Promise<void> {
+  async assertPublishable(actor: Actor, rowId: string): Promise<number> {
     const spaceId = actor.requireSpace();
-    const found = await this.db.transaction(async (tx) => {
+    const revision = await this.db.transaction(async (tx) => {
       const tables = new AppTableRepository(tx);
-      for (const table of await tables.publishingOf(spaceId))
-        if (await tables.hasRow(table, rowId)) return true;
-      return false;
+      for (const table of await tables.publishingOf(spaceId)) {
+        const found = await tables.revisionOf(table, rowId);
+        if (found !== null) return found;
+      }
+      return null;
     });
-    if (!found) throw new NotFound('공개하는 표에 없는 줄이에요');
+    if (revision === null) throw new NotFound('공개하는 표에 없는 줄이에요');
+    return revision;
   }
 
   /** 줄 목록 (회원 쪽). 읽지 못하는 표 · 닫힌 표는 없는 표와 같다 */

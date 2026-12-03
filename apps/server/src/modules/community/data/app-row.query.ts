@@ -94,7 +94,25 @@ export class AppRowQuery extends BaseQuery {
    */
   async taskDrafts(actor: Actor, taskIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
     if (!actor.canManage()) return new Map();
-    return this.db.transaction((tx) => new AppTableRepository(tx).draftsByTasks(taskIds));
+    const drafts = await this.db.transaction((tx) =>
+      new AppTableRepository(tx).draftsByTasks(taskIds),
+    );
+    return new Map([...drafts].map(([id, draft]) => [id, draft.label]));
+  }
+
+  /**
+   * 그 임시 줄들의 버전 (Lookups 'task-row-revisions', 값은 숫자 글자): 서버가 올리는 공개 승인의 대상 버전.
+   * 고친 줄은 버전이 올라 다시 묻는다 (docs/운영.md 8.1). 서버(system) · 관리자만
+   */
+  async taskDraftRevisions(
+    actor: Actor,
+    taskIds: readonly string[],
+  ): Promise<ReadonlyMap<string, string>> {
+    if (!actor.canManage()) return new Map();
+    const drafts = await this.db.transaction((tx) =>
+      new AppTableRepository(tx).draftsByTasks(taskIds),
+    );
+    return new Map([...drafts].map(([id, draft]) => [id, String(draft.revision)]));
   }
 
   /** 앱의 RSS: feed를 선언한 열린 표의 공개한 줄 (선언이 없으면 빈 목록) */

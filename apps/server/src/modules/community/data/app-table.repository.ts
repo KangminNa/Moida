@@ -63,6 +63,10 @@ export class AppTableRepository extends TableRepository<AppTableRow, AppTable> {
       await run(`ALTER TABLE ${at} ADD COLUMN IF NOT EXISTS status text NOT NULL DEFAULT 'draft'
         CHECK (status IN ('draft', 'published'))`);
       await run(`ALTER TABLE ${at} ADD COLUMN IF NOT EXISTS published_at timestamptz`);
+      // 줄의 버전: 공개 승인의 대상 버전 (트리거만 정한다, 마이그레이션 app_row_revision)
+      await run(`ALTER TABLE ${at} ADD COLUMN IF NOT EXISTS revision integer NOT NULL DEFAULT 1`);
+      await run(`CREATE OR REPLACE TRIGGER moida_revision BEFORE INSERT OR UPDATE ON ${at}
+        FOR EACH ROW EXECUTE FUNCTION community.app_row_revision()`);
       await run(
         `CREATE INDEX IF NOT EXISTS "${table.name}_published" ON ${at} (published_at DESC) WHERE status = 'published'`,
       );
@@ -272,21 +276,33 @@ export class AppTableRepository extends TableRepository<AppTableRow, AppTable> {
     return rows.map((r) => r.id);
   }
 
-  /** 이 작업들이 만든 아직 공개하지 않은 줄: 줄 id → 제목 (제목 칸이 없으면 표 이름) */
-  async draftsByTasks(taskIds: readonly string[]): Promise<ReadonlyMap<string, string>> {
+  /** 이 작업들이 만든 아직 공개하지 않은 줄: 줄 id → 제목 (제목 칸이 없으면 표 이름) · 줄의 버전 */
+  async draftsByTasks(
+    taskIds: readonly string[],
+  ): Promise<ReadonlyMap<string, { label: string; revision: number }>> {
     const made = await this.sql<{ row_id: string; app_id: string; table_name: string }[]>`
       SELECT row_id, app_id, table_name FROM community.app_row_tasks
       WHERE task_id = ANY(${taskIds as string[]}::uuid[]) ORDER BY created_at DESC LIMIT 20`;
-    const out = new Map<string, string>();
+    const out = new Map<string, { label: string; revision: number }>();
     for (const m of made) {
       const table = await this.openOf(m.app_id, m.table_name);
       if (!table?.publishes) continue;
       const row = await this.readRow(table, m.row_id);
       if (!row || row[AppTable.STATUS] !== AppTable.DRAFT) continue;
       const title = table.titleColumn ? String(row[table.titleColumn] ?? '') : '';
-      out.set(m.row_id, `${title || '제목 없음'} (표 ${table.name})`);
+      out.set(m.row_id, {
+        label: `${title || '제목 없음'} (표 ${table.name})`,
+        revision: Number(row[AppTable.REVISION] ?? 1),
+      });
     }
     return out;
+  }
+
+  /** 줄의 버전 (공개하는 표만, 서버 역할). 줄이 없으면 null */
+  async revisionOf(table: AppTable, id: string): Promise<number | null> {
+    const [row] = await this.sql<{ revision: number }[]>`
+      SELECT revision FROM ${this.at(table)} WHERE id = ${id}`;
+    return row ? Number(row.revision) : null;
   }
 
   /** 회원이 고친 공개하는 표의 줄을 다시 임시로 (회원 쪽 정책은 공개한 줄만 보여 서버 역할로 내리고 회원으로 돌아간다) */
@@ -299,12 +315,6 @@ export class AppTableRepository extends TableRepository<AppTableRow, AppTable> {
   /** 공간의 열린 공개하는 표 (승인한 공개가 줄 id로 표를 찾는다) */
   publishingOf(spaceId: string): Promise<AppTable[]> {
     return this.find({ space_id: spaceId, open: true, publish: true }, { order: ['name'] });
-  }
-
-  /** 이 표에 이 id의 줄이 있는가 (서버 역할) */
-  async hasRow(table: AppTable, id: string): Promise<boolean> {
-    const [row] = await this.sql`SELECT 1 FROM ${this.at(table)} WHERE id = ${id}`;
-    return row !== undefined;
   }
 
   /** 에이전트가 만든 줄과 그 일 (app_row_tasks, 대화의 결과 카드가 찾는다) */

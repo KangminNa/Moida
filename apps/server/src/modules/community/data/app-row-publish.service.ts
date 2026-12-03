@@ -42,23 +42,26 @@ export class AppRowPublishService extends BaseService {
   }
 
   /**
-   * 승인한 공개: 그 공간의 열린 공개하는 표에서 줄을 찾아 공개한다. 두 번 받아도 같다. 그사이 줄이 지워졌거나 표가 닫혔으면
-   * 아무것도 바꾸지 않는다 (작업에 묶이지 않은 결재라 결과를 task에 돌려주지 않는다)
+   * 승인한 공개: 그 공간의 열린 공개하는 표에서 줄을 찾아 공개한다. 두 번 받아도 같다. 그사이 줄이 지워졌거나 표가 닫혔거나
+   * 승인한 버전 뒤에 줄이 고쳐졌으면(revision이 다름) 아무것도 바꾸지 않는다: 고친 줄은 서버가 새 버전으로 다시 묻는다
+   * (작업에 묶이지 않은 결재라 결과를 task에 돌려주지 않는다)
    */
-  async publishApproved(actor: Actor, rowId: string): Promise<boolean> {
+  async publishApproved(actor: Actor, rowId: string, version: number): Promise<boolean> {
     if (!(actor instanceof ApprovedActor) || actor.action !== AppTable.PUBLISH_ACTION)
       throw new Forbidden('publish');
     const spaceId = actor.requireSpace();
     const now = new Date();
     return this.transaction(async (tx) => {
       const tables = new AppTableRepository(tx);
-      for (const table of await tables.publishingOf(spaceId))
-        if (await tables.hasRow(table, rowId)) {
-          const first = (await tables.publishedAt(table, rowId)) === null;
-          await tables.setStatus(table, rowId, AppTable.PUBLISHED, now);
-          if (first) await AppRowPublishService.announce(tx, spaceId, tables, table, rowId);
-          return true;
-        }
+      for (const table of await tables.publishingOf(spaceId)) {
+        const revision = await tables.revisionOf(table, rowId);
+        if (revision === null) continue;
+        if (revision !== version) return false;
+        const first = (await tables.publishedAt(table, rowId)) === null;
+        await tables.setStatus(table, rowId, AppTable.PUBLISHED, now);
+        if (first) await AppRowPublishService.announce(tx, spaceId, tables, table, rowId);
+        return true;
+      }
       return false;
     });
   }

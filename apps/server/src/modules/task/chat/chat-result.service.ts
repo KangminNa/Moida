@@ -324,8 +324,11 @@ export class ChatResultService extends BaseService {
     now: Date,
   ): Promise<void> {
     const drafts = await this.lookups.visible('task-rows', actor, taskIds);
+    const revisions = await this.lookups.visible('task-row-revisions', actor, taskIds);
     const seen = await approvals.publishSeen(chat.spaceId, [...drafts.keys()]);
-    for (const rowId of RowApproval.due(drafts, seen))
-      await approvals.save(RowApproval.forChat(chat, { rowId, label: drafts.get(rowId) }, now));
+    for (const { rowId, revision } of RowApproval.due(drafts, revisions, seen))
+      await approvals.save(
+        RowApproval.forChat(chat, { rowId, label: drafts.get(rowId), revision }, now),
+      );
   }
 }

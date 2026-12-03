@@ -216,6 +216,9 @@ export class CommunityModule implements OnModuleInit {
     // 앱 표의 글 (Moida 2 S5c, 블로그 → 앱): 공개한 줄의 주소(메일 플러그인) · 작업들이 만든 임시 줄(task의 결과 카드)
     this.lookups.provide('row-public', (a, ids) => this.rowQuery.publicPaths(a, ids));
     this.lookups.provide('task-rows', (a, ids) => this.rowQuery.taskDrafts(a, ids));
+    this.lookups.provide('task-row-revisions', (a, ids) =>
+      this.rowQuery.taskDraftRevisions(a, ids),
+    );
     // 남은 회원 · 앱 데이터 (2026-11-23): blog가 앱을 지우기 전에 묻는다. 회원이 있으면 지우지 않고,
     // 앱 데이터는 관리자가 함께 지우기로 했을 때만 지운다 (2026-11-27). 지운 앱의 표는 아래 handler가 치운다
     this.lookups.provide('app-members', (a, ids) => this.data.heldMembers(a, ids));
