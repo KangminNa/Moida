@@ -1,0 +1,90 @@
+import { Injectable } from '@nestjs/common';
+import { Actor, BaseQuery, NotFound } from '../../platform';
+import type { ProjectRow } from '../task.tables';
+import type { ProjectIdInput } from './project.input';
+import { ProjectListView, ProjectView, ToolProjectsView, ToolProjectView } from './project.view';
+
+/** 일에 싣는 프로젝트 (next_jobs의 project): 지도가 있는 것만 */
+export type JobProject = Pick<ProjectRow, 'id' | 'name' | 'kind' | 'map' | 'stack' | 'commands'>;
+
+// 프로젝트 읽기 (docs/운영.md 13.2): 콘솔(관리자) · MCP projects · project(read_all: 에이전트와 연결한 AI 도구) · 일을 빌려 줄 때(러너)
+@Injectable()
+export class ProjectQuery extends BaseQuery {
+  /** 콘솔의 프로젝트 화면 (관리자만): 보관하지 않은 프로젝트, 최근에 고친 것부터 */
+  async list(actor: Actor): Promise<ProjectListView> {
+    actor.assertOwner();
+    const rows = await this.live(actor.requireSpace());
+    return new ProjectListView(rows.map((r) => new ProjectView(r)));
+  }
+
+  /** 프로젝트 하나 (관리자만, 보관한 것도) */
+  async one(actor: Actor, req: ProjectIdInput): Promise<ProjectView> {
+    actor.assertOwner();
+    return new ProjectView(await this.find(actor.requireSpace(), req.id, true));
+  }
+
+  /** MCP projects: 보관하지 않은 프로젝트의 머리 */
+  async forTool(actor: Actor): Promise<ToolProjectsView> {
+    actor.assertCan(Actor.READ_ALL);
+    return new ToolProjectsView(await this.live(actor.requireSpace()));
+  }
+
+  /** MCP project: 하나의 지도 · 스택 · 명령 */
+  async oneForTool(actor: Actor, req: ProjectIdInput): Promise<ToolProjectView> {
+    actor.assertCan(Actor.READ_ALL);
+    return new ToolProjectView(await this.find(actor.requireSpace(), req.id, false));
+  }
+
+  /** 대화를 열 때: 그 공간의 보관하지 않은 프로젝트인가 (아니면 NotFound) */
+  async assertLive(actor: Actor, id: string): Promise<void> {
+    actor.assertOwner();
+    await this.find(actor.requireSpace(), id, false);
+  }
+
+  /** 앱 관리에서 연 대화의 프로젝트: 그 앱의 보관하지 않은 프로젝트 id (아직 없으면 null) */
+  async idOfApp(actor: Actor, appId: string): Promise<string | null> {
+    actor.assertOwner();
+    const [row] = await this.sql<{ id: string }[]>`
+      SELECT id FROM task.projects
+      WHERE space_id = ${actor.requireSpace()} AND app_id = ${appId} AND archived_at IS NULL`;
+    return row?.id ?? null;
+  }
+
+  /**
+   * 일을 빌려 줄 때 (next_jobs의 project): 그 일이 속한 대화(위 작업을 거슬러 맨 위 회차의 대화)의 프로젝트.
+   * 대화가 프로젝트를 정하지 않았으면 그 대화의 앱의 프로젝트. 지도가 비었거나 보관했으면 null
+   */
+  async forJob(actor: Actor, taskId: string): Promise<JobProject | null> {
+    actor.assertCan(Actor.RUN);
+    const [row] = await this.sql<JobProject[]>`
+      WITH RECURSIVE up AS (
+        SELECT id, parent_id, payload, 0 AS step FROM task.tasks WHERE id = ${taskId}
+        UNION ALL
+        SELECT t.id, t.parent_id, t.payload, up.step + 1
+        FROM task.tasks t JOIN up ON t.id = up.parent_id
+        WHERE up.step < 10
+      )
+      SELECT p.id, p.name, p.kind, p.map, p.stack, p.commands
+      FROM (SELECT payload FROM up ORDER BY step DESC LIMIT 1) root
+      JOIN task.chats c ON c.id::text = root.payload->'chat'->>'chatId'
+      JOIN task.projects p ON p.space_id = c.space_id AND p.archived_at IS NULL
+        AND (p.id = c.project_id OR (c.project_id IS NULL AND p.app_id = c.app_id))
+      WHERE p.map <> ''
+      LIMIT 1`;
+    return row ?? null;
+  }
+
+  private live(spaceId: string): Promise<ProjectRow[]> {
+    return this.sql<ProjectRow[]>`
+      SELECT * FROM task.projects WHERE space_id = ${spaceId} AND archived_at IS NULL
+      ORDER BY updated_at DESC, id DESC`;
+  }
+
+  private async find(spaceId: string, id: string, archived: boolean): Promise<ProjectRow> {
+    const [row] = await this.sql<ProjectRow[]>`
+      SELECT * FROM task.projects WHERE space_id = ${spaceId} AND id = ${id}`;
+    if (!row || (!archived && row.archived_at !== null))
+      throw new NotFound('프로젝트를 찾을 수 없어요');
+    return row;
+  }
+}

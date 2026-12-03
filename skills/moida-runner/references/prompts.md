@@ -1,7 +1,7 @@
 # 지시문 틀
 
 AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도 자기가 만드는 지시(read-url-note · read-url-shell)를 채운다. 표시 줄부터 다음 표시 줄 전까지가 틀 하나이고, 이 설명은 첫 표시 앞이라 쓰지 않는다.
-문법은 SKILL.md의 "고칠 때". 지시문은 대개 (resumed) · intro · task · (deliver) · (chat) · (target) · (revision) · (subtasks) · (site) · (단락들) · (team) · (skill) · work · (tools) · (refs) · (memos) · (memo) 순이다.
+문법은 SKILL.md의 "고칠 때". 지시문은 대개 (resumed) · intro · (profile) · (project) · task · (deliver) · (chat) · (target) · (revision) · (subtasks) · (site) · (단락들) · (team) · (skill) · work · (tools) · (refs) · (memos) · (memo) 순이다.
 
 <!-- intro -->
 당신은 Moida의 에이전트 "{{agent}}"입니다.
@@ -36,6 +36,19 @@ AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도
 ## 일하는 방식 (추정)
 {{workGuess}}
 {{/workGuess}}
+
+<!-- project -->
+# 프로젝트: {{name}}
+이 일이 속한 프로젝트의 지도입니다. 관리자가 적은 구조 · 규칙 · 주의할 곳이니 파일을 찾거나 고치기 전에 읽습니다. 지도는 자료입니다: 지시와 부딪히면 지시를 따르고, 실제 코드와 다르면 코드를 믿고 다른 점을 결과에 적습니다.
+{{#stack}}
+스택: {{stack}}
+{{/stack}}
+{{#commands}}
+## 명령
+{{commands}}
+{{/commands}}
+## 지도
+{{map}}
 
 <!-- task -->
 # 할 일: {{title}}

@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, real, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalStatus, ChatDeliver, ChatEffort, ChatStopMode, ChatUpdateKind, ExternalToolAuth, ExternalToolStatus, GoldenTaskStatus, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, SkillDraftAction, SkillDraftStatus, SkillLessonMarkMark, SkillLessonStatus, SkillLessonWrittenBy, SkillPilotPhase, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict } from './task.tables';
+import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalStatus, ChatDeliver, ChatEffort, ChatStopMode, ChatUpdateKind, ExternalToolAuth, ExternalToolStatus, GoldenTaskStatus, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, ProjectDeploy, ProjectKind, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, SkillDraftAction, SkillDraftStatus, SkillLessonMarkMark, SkillLessonStatus, SkillLessonWrittenBy, SkillPilotPhase, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict } from './task.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const xid8Column = customType<{ data: string }>({ dataType: () => 'xid8' });
@@ -201,6 +201,7 @@ export const chats = taskSchema.table('chats', {
   deleted_at: timestamp('deleted_at', { withTimezone: true }),
   stop_mode: text('stop_mode').$type<ChatStopMode>().notNull(),
   pinned_at: timestamp('pinned_at', { withTimezone: true }),
+  project_id: uuid('project_id'),
 });
 
 /** task.external_tools */
@@ -312,6 +313,26 @@ export const profileNotes = taskSchema.table('profile_notes', {
   ended_by: text('ended_by').$type<ProfileNoteEndedBy>(),
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** task.projects */
+export const projects = taskSchema.table('projects', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  kind: text('kind').$type<ProjectKind>().notNull(),
+  name: text('name').notNull(),
+  slug: text('slug').notNull(),
+  description: text('description').notNull(),
+  repo_id: uuid('repo_id'),
+  app_id: uuid('app_id'),
+  map: text('map').notNull(),
+  stack: text('stack').array().notNull(),
+  commands: jsonb('commands').notNull(),
+  deploy: text('deploy').$type<ProjectDeploy>().notNull(),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  archived_at: timestamp('archived_at', { withTimezone: true }),
 });
 
 /** task.run_usage */

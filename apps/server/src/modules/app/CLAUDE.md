@@ -54,7 +54,7 @@
 ## 내보내는 이벤트 / 받는 이벤트
 칸의 원본은 `app.events.json` (리팩토링 R3c): 여기는 뜻을 적고, 칸이 바뀌면 그 파일을 고친다. 목록에 없는 주제 · 칸은 내보낼 때 막힌다.
 
-`app.app.changed` (v1: appId, visibility, appVersion, deleted. 앱의 공개 여부가 바뀌거나 앱을 지울 때. community가 지운 앱의 표 · 함수를 치우고 웹이 화면을 다시 읽는다)
+`app.app.changed` (v1: appId, name, slug, visibility, appVersion, deleted. 앱을 만들 때, 이름 · 주소 · 공개 여부가 바뀔 때, 앱을 지울 때. community가 지운 앱의 표 · 함수를 치우고, task가 앱 프로젝트를 맞추고(2026-12-03, docs/운영.md 13.2), 웹이 화면을 다시 읽는다)
 
 `app.page.changed` (v1: pageId, name, currentSeq, visibility. 페이지가 생기거나 판이 붙거나 보이는 판 · 공개 범위 · 제목 · 방향이 바뀔 때. 화면의 변경 신호로 쓴다)
 `app.setting.changed` (v1: approvalId, outcome, error?. 승인한 앱 설정 바꾸기의 결과, 2026-11-15 D: `AppEdit` · `AppSettings`, 관리자의 만들기 · 고치기와 같은 줄. 종류는 만들 때만)

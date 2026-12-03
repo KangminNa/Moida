@@ -127,6 +127,9 @@
     "task.lesson.changed": {
       "fields": ["lessonId", "skill", "status"]
     },
+    "task.project.changed": {
+      "fields": ["projectId", "kind", "archived"]
+    },
     "task.page.built": {
       "fields": ["taskId", "runId", "pageId", "title", "note", "files"]
     },

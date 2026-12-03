@@ -90,7 +90,7 @@ export function SessionPanel({
             <h3 className="note-title">{shown?.title ?? (detail.title || '제목 없음')}</h3>
             <p className="label-mono" style={{ margin: '4px 0 0' }}>
               {[
-                detail.project ?? '프로젝트 없음',
+                detail.project ?? '세션 폴더 없음',
                 ...(detail.tool === WORK_TOOL
                   ? ['작업 세션']
                   : [deviceName(detail.deviceId), detail.tool]),

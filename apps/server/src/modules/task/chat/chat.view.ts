@@ -127,6 +127,8 @@ export class ChatView {
       deliver: r.deliver ?? null,
       /** 앱 관리에서 연 대화의 앱 (blog 앱 id, 스토어 2단계). 화면이 앱 목록으로 이름을 붙인다 */
       appId: r.app_id ?? null,
+      /** 대화의 프로젝트 (task.projects, docs/운영.md 13.2). 없으면 null */
+      projectId: r.project_id ?? null,
       /** 대화의 모델 · 생각 강도 (2026-11-15 B). null이면 상대 에이전트의 설정 */
       model: r.model ?? null,
       effort: r.effort ?? null,
@@ -215,14 +217,8 @@ export class ChatTurnView {
 /** 결재에 실린 바뀔 칸 (설정 바꾸기, 2026-11-15 C). approval.view.ts와 같은 모양 (view끼리 가져오지 못한다) */
 function changesOf(payload: unknown) {
   const lines = (payload as { changes?: unknown } | null)?.changes;
-  if (!Array.isArray(lines)) return null;
-  return lines as {
-    field: string;
-    label?: string;
-    before: unknown;
-    after: unknown;
-    grant: boolean;
-  }[];
+  type Line = { field: string; label?: string; before: unknown; after: unknown; grant: boolean };
+  return Array.isArray(lines) ? (lines as Line[]) : null;
 }
 
 /** 목표 확인 질문 (turn-brief.policy.ts의 TurnBriefRow와 같은 모양, view는 표 인터페이스만 가져온다). 없으면 null */

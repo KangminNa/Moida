@@ -30,11 +30,11 @@ export function ProjectsPanel() {
   }
 
   return (
-    <section className="plugin" aria-label="프로젝트별 모으기">
+    <section className="plugin" aria-label="세션 폴더별 모으기">
       <div className="plugin-head">
         <div>
-          <b>프로젝트별 모으기</b>
-          <p>끄면 그 프로젝트의 세션 원문을 받지 않음</p>
+          <b>세션 폴더별 모으기</b>
+          <p>끄면 그 폴더의 세션 원문을 받지 않음</p>
         </div>
       </div>
       <ul className="list">

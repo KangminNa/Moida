@@ -1,0 +1,49 @@
+import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
+import { type Actor, CurrentActor, VersionInput } from '../../platform';
+import { CreateProjectInput, ProjectIdInput, UpdateProjectInput } from './project.input';
+import { ProjectQuery } from './project.query';
+import { ProjectService } from './project.service';
+import type { ProjectListView, ProjectView } from './project.view';
+
+// 프로젝트 API (docs/운영.md 13.2, 관리자만). Input 만들기 → Service·Query 메서드 하나 → View.
+// 만들거나 고친 뒤에는 하나를 돌려주고, 화면은 그 version으로 다음 변경을 보낸다. DELETE는 보관이다 (지우지 않는다)
+@Controller('api/projects')
+export class ProjectController {
+  constructor(
+    private readonly query: ProjectQuery,
+    private readonly service: ProjectService,
+  ) {}
+
+  @Get()
+  list(@CurrentActor() actor: Actor): Promise<ProjectListView> {
+    return this.query.list(actor);
+  }
+
+  @Post()
+  async create(@CurrentActor() actor: Actor, @Body() body: unknown): Promise<ProjectView> {
+    return (await this.service.create(actor, CreateProjectInput.from(body))).view();
+  }
+
+  @Get(':id')
+  one(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<ProjectView> {
+    return this.query.one(actor, ProjectIdInput.from({ id }));
+  }
+
+  @Patch(':id')
+  async update(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<ProjectView> {
+    return (await this.service.update(actor, UpdateProjectInput.from(id, body))).view();
+  }
+
+  @Delete(':id')
+  async archive(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<ProjectView> {
+    return (await this.service.archive(actor, VersionInput.from(id, body))).view();
+  }
+}

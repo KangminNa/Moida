@@ -124,6 +124,9 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/output-shares/open/:token': 404,
   'GET /api/push/key': 403,
   'GET /api/profile': 403,
+  // 프로젝트 (docs/운영.md 13.2): 관리자만
+  'GET /api/projects': 403,
+  'GET /api/projects/:id': 403,
   'GET /api/lessons': 403,
   'GET /api/skill-drafts': 403,
   'GET /api/skill-roles/:role': 403,

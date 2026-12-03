@@ -164,6 +164,8 @@ export class App extends TableEntity<AppRow, AppNew> {
     );
     const { visibility: _private, ...rest } = fields;
     app.accept({ description: '', sort: 0, ...rest }, App.RULES);
+    // 새 앱도 알린다 (운영 13.2: task가 앱 프로젝트를 만든다)
+    app.record(app.changed(false));
     return app;
   }
 
@@ -209,7 +211,13 @@ export class App extends TableEntity<AppRow, AppNew> {
     )
       throw new RuleViolation('커뮤니티는 도메인 연결을 확인한 뒤에 공개할 수 있어요');
     this.put('updated_at', now);
-    if (this.row.visibility !== before.visibility) this.record(this.changed(false));
+    // 공개 여부 · 이름 · 주소가 바뀌면 알린다 (이름 · 주소는 task의 앱 프로젝트가 따라간다, 운영 13.2)
+    if (
+      this.row.visibility !== before.visibility ||
+      this.row.name !== before.name ||
+      this.row.slug !== before.slug
+    )
+      this.record(this.changed(false));
   }
 
   /** 대화에서 요청한 배포: 비공개면 공개로 (규칙은 관리자의 공개와 같다: 커뮤니티는 도메인 확인 뒤). 바꿨으면 true */
@@ -284,6 +292,8 @@ export class App extends TableEntity<AppRow, AppNew> {
   private changed(deleted: boolean): DomainEvent {
     return new DomainEvent('app.app.changed', 1, this.row.space_id, {
       appId: this.id,
+      name: this.row.name,
+      slug: this.row.slug,
       visibility: this.row.visibility,
       appVersion: this.isNew ? 1 : this.version + 1,
       deleted,

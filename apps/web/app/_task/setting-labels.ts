@@ -13,7 +13,7 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   site: '사이트',
   notice: '알림',
   tidy: '세션 정리',
-  projects: '프로젝트별 모으기',
+  projects: '세션 폴더별 모으기',
   plugin: '플러그인',
   moderation: '신고 검토',
 };

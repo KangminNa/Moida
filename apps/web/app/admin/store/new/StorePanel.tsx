@@ -112,7 +112,7 @@ export function StorePanel({ make }: { make: string | null }) {
           <b>만든 앱</b>
           <p>{list.map((a) => a.name).join(' · ')}</p>
           <Link className="ghost" href={STORE_HREF}>
-            내 앱
+            프로젝트
           </Link>
         </section>
       )}

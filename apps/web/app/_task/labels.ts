@@ -334,3 +334,10 @@ export const DELIVER_LABELS: Record<string, string> = {
   code: '코드 (PR)',
   setting: '설정 · 자동화',
 };
+
+/** 프로젝트의 배포 방식 (task.projects.deploy, docs/운영.md 13.2) */
+export const PROJECT_DEPLOY_LABELS: Record<string, string> = {
+  none: '배포 없음',
+  ci: '저장소의 CI',
+  moida_app: 'Moida 앱',
+};

@@ -76,7 +76,7 @@ export function SessionsPanel({ initialId }: { initialId: string | null }) {
       {trashChip}
       {projects.length > 1 && (
         <fieldset className="row" style={{ border: 0, margin: 0, padding: 0 }}>
-          <legend className="sr">프로젝트</legend>
+          <legend className="sr">세션 폴더</legend>
           <button
             type="button"
             className="chip"
@@ -116,7 +116,7 @@ export function SessionsPanel({ initialId }: { initialId: string | null }) {
                 <b>{s.title || '제목 없음'}</b>
                 <small>
                   {[
-                    s.project ?? '프로젝트 없음',
+                    s.project ?? '세션 폴더 없음',
                     s.tool === WORK_TOOL ? '작업 세션' : (devices[s.deviceId] ?? s.tool),
                     s.revisionCount > 0 ? `버전 ${s.revisionCount}` : '노트 쓰는 중',
                     when(s.lastRevisionAt),

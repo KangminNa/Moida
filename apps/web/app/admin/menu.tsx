@@ -1,5 +1,5 @@
 // 콘솔 메뉴. 메뉴 하나 = app/admin/<주소>/ 폴더 하나 + 여기 한 줄. 기능이 생길 때 더한다.
-// 왼쪽에 떠 있는 독(DOCK)이 보는 화면 셋(대화 · 승인 · 앱)이고, 대화가 처음 화면이다 (2026-11-16 떠 있는 화면, 스토어 1-5).
+// 왼쪽에 떠 있는 독(DOCK)이 보는 화면 셋(대화 · 승인 · 프로젝트)이고, 대화가 처음 화면이다 (2026-11-16 떠 있는 화면, 스토어 1-5).
 // Moida 2 S6 (2026-12-02, 콘솔 네 화면): 보관함은 대화 화면의 탭으로, 에이전트는 설정 칸의 첫 묶음으로 옮겼다. 주소는 그대로다.
 // 설정에는 바꾸는 것만 둔다: 설정 묶음과 접어 둔 "고급" (MENU, 2026-11-15 화면 정리: 설정은 대화에서 하고 화면은 덜어 둔다).
 // 아이콘 이름은 _ui/Icon.tsx의 선 아이콘이다 (2026-11-16 테마 B).
@@ -9,9 +9,11 @@ export const CHATS_HREF = '/admin/chats';
 export const APPROVALS_HREF = '/admin/approvals';
 /** 에이전트: 대표와 에이전트 (2026-11-21 팀 없는 에이전트). 설정 칸의 첫 묶음이고 설정을 열면 처음 보인다 (S6) */
 const AGENTS_HREF = '/admin/agents';
-/** 앱 (스토어 1-5, S6에 이름을 "앱"으로): 내 앱 · 스토어(앱 종류 고르기) · 앱 관리(/admin/store/<앱 id>) */
+/** 프로젝트 (docs/운영.md 13.2, P1: 독의 "앱"을 넓혔다. 주소는 그대로): 프로젝트 목록(앱 · 저장소) · 스토어(앱 만들기) · 앱 관리(/admin/store/<앱 id>) */
 export const STORE_HREF = '/admin/store';
 /** 보관함 (2차 5단계): 결과물 · 페이지 · 스크랩 · 세션 · 위키를 한 목록으로. S6부터 대화 화면의 탭 */
+/** 저장소 프로젝트 하나 (/admin/projects/<id>). 목록은 STORE_HREF */
+export const PROJECTS_HREF = '/admin/projects';
 export const LIBRARY_HREF = '/admin/library';
 /** 설정 › AI 계정 */
 export const AI_HREF = '/admin/ai';
@@ -70,16 +72,17 @@ export const DOCK: readonly {
   {
     key: 'apps',
     href: STORE_HREF,
-    name: '앱',
+    name: '프로젝트',
     icon: 'store',
     side: false,
     tabs: [
-      { href: STORE_HREF, name: '내 앱' },
+      { href: STORE_HREF, name: '프로젝트', also: [PROJECTS_HREF] },
       { href: `${STORE_HREF}/new`, name: '스토어' },
     ],
     pages: [
-      { href: STORE_HREF, name: '내 앱' },
+      { href: STORE_HREF, name: '프로젝트' },
       { href: `${STORE_HREF}/new`, name: '스토어' },
+      { href: PROJECTS_HREF, name: '프로젝트' },
     ],
   },
 ];

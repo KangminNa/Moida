@@ -19,6 +19,8 @@ import type {
   GoldenList,
   LessonList,
   ProfileList,
+  Project,
+  ProjectList,
   Runner,
   RunnerList,
   ScheduleList,
@@ -144,6 +146,21 @@ export function useProfile() {
     'task.approval.*',
     'task.setting.changed',
   ]);
+}
+
+/** 프로젝트 (docs/운영.md 13.2): 앱이 생기거나 지워지면 앱 프로젝트도 바뀐다 */
+const PROJECT_TOPICS = ['task.project.changed'];
+
+export function useProjects() {
+  return useLiveValue('projects', () => api<ProjectList>('GET', '/api/projects'), PROJECT_TOPICS);
+}
+
+export function useProject(id: string) {
+  return useLiveValue(
+    `project:${id}`,
+    () => api<Project>('GET', `/api/projects/${id}`),
+    PROJECT_TOPICS,
+  );
 }
 
 /** 스킬의 교훈 (Moida 2 S4c): 에이전트가 내고 관리자가 쓰고 내린다. 도움 · 해로움은 판정 · 수정 요청마다 쌓인다 */

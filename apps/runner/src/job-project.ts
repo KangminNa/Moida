@@ -1,0 +1,48 @@
+import type { Json } from './json';
+import type { PromptPack } from './prompt-pack';
+
+/**
+ * 프로젝트 지도 (next_jobs의 project, docs/운영.md 13.2): 프로젝트 대화의 일에 서버가 싣는
+ * 그 프로젝트의 이름 · 지도(구조 · 규칙 · 주의할 곳) · 스택 · 명령. 나에 대한 기록 바로 다음, 할 일보다 앞에 그린다 (틀 project).
+ * 지도가 빈 프로젝트는 서버가 싣지 않는다
+ */
+export class JobProject {
+  private constructor(
+    readonly name: string,
+    readonly map: string,
+    readonly stack: readonly string[],
+    readonly commands: readonly { name: string; line: string }[],
+  ) {}
+
+  static from(raw: Json): JobProject | null {
+    const value = raw.field('project');
+    if (typeof value !== 'object' || value === null) return null;
+    const project = raw.child('project');
+    const map = project.optionalText('map')?.trim() ?? '';
+    if (map === '') return null;
+    const commands = project.field('commands');
+    return new JobProject(
+      project.optionalText('name')?.trim() ?? '',
+      map,
+      Array.isArray(project.field('stack')) ? project.texts('stack') : [],
+      typeof commands === 'object' && commands !== null && !Array.isArray(commands)
+        ? Object.entries(commands).flatMap(([name, line]) =>
+            typeof line === 'string' && line.trim() !== '' ? [{ name, line: line.trim() }] : [],
+          )
+        : [],
+    );
+  }
+
+  /** 지시문 단락 (틀 project): 지도 글 그대로, 스택은 한 줄, 명령은 "- 이름: 명령" 목록 */
+  part(prompts: PromptPack): string {
+    return prompts.fill('project', {
+      name: this.name,
+      map: this.map,
+      stack: this.stack.length === 0 ? null : this.stack.join(' · '),
+      commands:
+        this.commands.length === 0
+          ? null
+          : this.commands.map((c) => `- ${c.name}: \`${c.line}\``).join('\n'),
+    });
+  }
+}

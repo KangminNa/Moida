@@ -4,6 +4,7 @@ import { CliRuntime } from './cli-runtime';
 import { JobLineage } from './job-lineage';
 import { type JobNote, JobNotes } from './job-notes';
 import { JobProfile } from './job-profile';
+import { JobProject } from './job-project';
 import { JobRefs, type RefPhotos } from './job-refs';
 import { JobRoute } from './job-route';
 import { JobTarget } from './job-target';
@@ -11,6 +12,9 @@ import type { Json } from './json';
 import type { PromptPack } from './prompt-pack';
 import { SubtaskResult } from './subtask-result';
 import { TeamMember } from './team-member';
+
+/** 역할 소개 바로 다음에 그리는 단락: 나에 대한 기록 · 프로젝트 지도 */
+const first = (n: JobNote) => n instanceof JobProfile || n instanceof JobProject;
 
 /**
  * 서버가 실어 보낸 스킬 한 판 (next_jobs의 skill_package). 러너는 디스크의 skills/ 대신 이것으로 깐다:
@@ -329,7 +333,8 @@ export class Job {
       this.lineage?.head(prompts) ?? '',
       prompts.fill('intro', { agent: this.agentName, role: this.agentRole }),
       // 나에 대한 기록 (Moida 2 S4b): 역할 소개 바로 다음
-      ...this.notes.filter((n) => n instanceof JobProfile).map((n) => n.part(prompts)),
+      // 프로젝트 지도 (docs/운영.md 13.2): 그 다음, 할 일보다 앞 (JobNotes가 이 순서로 준다)
+      ...this.notes.filter(first).map((n) => n.part(prompts)),
       prompts.fill('task', { title: this.title, instruction: this.instruction }),
       this.deliver ? prompts.fill('deliver', { deliver: this.deliver }) : '',
     ].filter(Boolean);
@@ -341,8 +346,7 @@ export class Job {
       );
     }
     if (this.revisionNote) parts.push(prompts.fill('revision', { note: this.revisionNote }));
-    for (const note of this.notes)
-      if (!(note instanceof JobProfile)) parts.push(note.part(prompts));
+    for (const note of this.notes) if (!first(note)) parts.push(note.part(prompts));
     if (this.subtaskResults.length > 0)
       parts.push(SubtaskResult.part(prompts, this.subtaskResults, this.wake, this.roundsLeft));
     if (this.brief) parts.push(this.brief);

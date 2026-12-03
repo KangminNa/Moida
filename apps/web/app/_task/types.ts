@@ -6,7 +6,11 @@ import type {
 import type { IntegrationListView } from '../../../../plugins/browser-tabs/server/integration-views';
 import type { LiveListView } from '../../../../plugins/browser-tabs/server/live-views';
 import type { LoginCardView } from '../../../../plugins/browser-tabs/server/login-views';
-import type { PullView, TaskAskView } from '../../../../plugins/code-github/server/views';
+import type {
+  PullView,
+  RepoListView,
+  TaskAskView,
+} from '../../../../plugins/code-github/server/views';
 import type { AppSendDetailView } from '../../../../plugins/email/server/app-views';
 import type { NewsDetailView } from '../../../../plugins/email/server/views';
 import type {
@@ -45,6 +49,10 @@ import type {
   OutputShareView,
 } from '../../../server/src/modules/task/output-share/output-share.view';
 import type { ProfileListView } from '../../../server/src/modules/task/profile/profile-note.view';
+import type {
+  ProjectListView,
+  ProjectView,
+} from '../../../server/src/modules/task/project/project.view';
 import type {
   RunnerListView,
   RunnerView,
@@ -97,6 +105,11 @@ export type OutputShare = ReturnType<OutputShareView['toJSON']>;
 export type OutputShareList = ReturnType<OutputShareListView['toJSON']>;
 export type ProfileList = ReturnType<ProfileListView['toJSON']>;
 export type ProfileNote = ProfileList['notes'][number];
+/** 프로젝트 (docs/운영.md 13.2): 저장소 프로젝트 · 앱 프로젝트 */
+export type ProjectList = ReturnType<ProjectListView['toJSON']>;
+export type Project = ReturnType<ProjectView['toJSON']>;
+/** code-github 패키지의 저장소 목록 (저장소 프로젝트를 만들 때 고른다) */
+export type CodeRepoList = ReturnType<RepoListView['toJSON']>;
 export type GoldenList = ReturnType<GoldenListView['toJSON']>;
 export type Golden = GoldenList['goldens'][number];
 export type LessonList = ReturnType<SkillLessonListView['toJSON']>;

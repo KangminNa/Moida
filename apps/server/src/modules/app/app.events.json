@@ -13,7 +13,7 @@
       "fields": ["approvalId", "outcome", "error?"]
     },
     "app.app.changed": {
-      "fields": ["appId", "visibility", "appVersion", "deleted"]
+      "fields": ["appId", "name", "slug", "visibility", "appVersion", "deleted"]
     },
     "app.app_code.added": {
       "fields": ["appId", "name", "seq", "source", "pending", "taskId"]

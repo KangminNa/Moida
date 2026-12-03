@@ -148,7 +148,7 @@ export function LibraryPanel() {
         </fieldset>
         {(projects.data?.projects.length ?? 0) > 0 && (
           <label className="row">
-            <span className="note">프로젝트</span>
+            <span className="note">세션 폴더</span>
             <select
               className="input"
               value={project ?? ''}
@@ -164,7 +164,7 @@ export function LibraryPanel() {
           </label>
         )}
       </div>
-      {project && <p className="note">프로젝트로 거르면 세션만 보여요</p>}
+      {project && <p className="note">세션 폴더로 거르면 세션만 보여요</p>}
       {list.error && <p className="error">{list.error}</p>}
       {trash.problem && <p className="error">{trash.problem}</p>}
       {items && items.length > 0 && (

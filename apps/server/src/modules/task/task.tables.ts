@@ -251,6 +251,7 @@ export interface ChatRow {
   deleted_at: Date | null;
   stop_mode: ChatStopMode;
   pinned_at: Date | null;
+  project_id: string | null;
 }
 export type ChatNew = Partial<ChatRow> & Pick<ChatRow, 'id' | 'space_id' | 'title' | 'request_id'>;
 
@@ -403,6 +404,33 @@ export interface ProfileNoteRow {
   created_at: Date;
 }
 export type ProfileNoteNew = Partial<ProfileNoteRow> & Pick<ProfileNoteRow, 'id' | 'space_id' | 'block' | 'body' | 'certainty' | 'written_by'>;
+
+/** task.projects.kind (값 목록 CHECK) */
+export const PROJECT_KIND = ['repo', 'app'] as const;
+export type ProjectKind = (typeof PROJECT_KIND)[number];
+/** task.projects.deploy (값 목록 CHECK) */
+export const PROJECT_DEPLOY = ['none', 'ci', 'moida_app'] as const;
+export type ProjectDeploy = (typeof PROJECT_DEPLOY)[number];
+/** task.projects */
+export interface ProjectRow {
+  id: string;
+  space_id: string;
+  kind: ProjectKind;
+  name: string;
+  slug: string;
+  description: string;
+  repo_id: string | null;
+  app_id: string | null;
+  map: string;
+  stack: readonly string[];
+  commands: unknown;
+  deploy: ProjectDeploy;
+  version: number;
+  created_at: Date;
+  updated_at: Date;
+  archived_at: Date | null;
+}
+export type ProjectNew = Partial<ProjectRow> & Pick<ProjectRow, 'id' | 'space_id' | 'kind' | 'name' | 'slug'>;
 
 /** task.run_usage.method (값 목록 CHECK) */
 export const RUN_USAGE_METHOD = ['subscription', 'api_key'] as const;

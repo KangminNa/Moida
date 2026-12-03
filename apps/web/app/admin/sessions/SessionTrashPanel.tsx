@@ -38,7 +38,7 @@ export function SessionTrashPanel() {
             <div className="item-main">
               <b>{s.title || '제목 없음'}</b>
               <small>
-                {[s.project ?? '프로젝트 없음', s.tool, `휴지통으로 ${when(s.trashedAt)}`].join(
+                {[s.project ?? '세션 폴더 없음', s.tool, `휴지통으로 ${when(s.trashedAt)}`].join(
                   ' · ',
                 )}
               </small>

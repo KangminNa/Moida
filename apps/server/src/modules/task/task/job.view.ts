@@ -4,6 +4,7 @@ import type {
   ExternalToolRow,
   OutputRow,
   ProfileNoteRow,
+  ProjectRow,
   TaskRow,
 } from '../task.tables';
 
@@ -20,13 +21,10 @@ function swapped(r: Readonly<TaskRow>, tool: string): boolean {
   return chosen !== undefined && chosen !== '' && chosen !== tool;
 }
 
-function runtimeOf(
-  r: Readonly<TaskRow>,
-): { model?: string; effort?: string; tool?: string } | null {
-  return (
-    (r.payload as { runtime?: { model?: string; effort?: string; tool?: string } } | null)
-      ?.runtime ?? null
-  );
+type Runtime = { model?: string; effort?: string; tool?: string };
+
+function runtimeOf(r: Readonly<TaskRow>): Runtime | null {
+  return (r.payload as { runtime?: Runtime } | null)?.runtime ?? null;
 }
 
 /** 위 작업이 정한 결과 형식 (payload.deliver, delegate_task의 deliver, D1). 맡긴 일이 아니거나 없으면 null */
@@ -295,8 +293,13 @@ export class JobView {
   /** 나에 대한 기록 (Moida 2 S4b, 러너가 틀 profile로 그린다): 끝내지 않은 줄, 에이전트의 일에만 */
   private profile: readonly Pick<ProfileNoteRow, 'block' | 'body' | 'certainty'>[] = [];
 
-  withProfile(lines: readonly Pick<ProfileNoteRow, 'block' | 'body' | 'certainty'>[]): this {
+  /** 프로젝트 지도 (docs/운영.md 13.2, 러너가 틀 project로 그린다): 프로젝트 대화의 일에만, 지도가 있을 때만 */
+  private project?: Pick<ProjectRow, 'id' | 'name' | 'kind' | 'map' | 'stack' | 'commands'>;
+
+  /** project: 그 일의 대화의 프로젝트 (지도가 없으면 null) */
+  withProfile(lines: typeof this.profile, project: typeof this.project | null = null): this {
     this.profile = lines;
+    this.project = project ?? undefined;
     return this;
   }
 
@@ -370,6 +373,7 @@ export class JobView {
       rounds_left: this.roundsLeft,
       tools: this.tools.map((t) => t.toJSON()),
       profile: this.profile.map((p) => ({ block: p.block, body: p.body, certainty: p.certainty })),
+      project: this.project ? { ...this.project } : null,
       skill_choices: this.skillChoices.map((c) => ({ ...c })),
       search: this.search ? 'server' : 'cli',
       run: this.run?.toJSON() ?? null,

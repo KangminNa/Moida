@@ -98,7 +98,7 @@ export function AppPanel({ id, tab: asked }: { id: string; tab: AppTab }) {
   if (!app)
     return apps.data ? (
       <p className="rows-empty">
-        없는 앱 · <Link href={STORE_HREF}>내 앱</Link>
+        없는 앱 · <Link href={STORE_HREF}>프로젝트</Link>
       </p>
     ) : (
       !problem && <p className="label-mono loading">불러오는 중…</p>
@@ -137,7 +137,7 @@ export function AppPanel({ id, tab: asked }: { id: string; tab: AppTab }) {
     <>
       <p>
         <Link className="ghost small" href={STORE_HREF}>
-          ← 내 앱
+          ← 프로젝트
         </Link>
       </p>
       <header className="page-head app-head">

@@ -92,6 +92,7 @@ import { TaskGolden } from './task-golden';
 import { TaskLessons } from './task-lessons';
 import { TaskNotices } from './task-notices';
 import { TaskProfile } from './task-profile';
+import { TaskProjects } from './task-projects';
 import { TaskSettings } from './task-settings';
 import { TaskSkills } from './task-skills';
 import { TaskSources } from './task-sources';
@@ -147,6 +148,8 @@ import { LinkPreviewController } from './web/link-preview.api';
     ...TaskProfile.PROVIDERS,
     // 골든 과제 (Moda 2 S4a). 잇기는 TaskGolden
     ...TaskGolden.PROVIDERS,
+    // 프로젝트 (docs/운영.md 13.2, P1). 잇기는 TaskProjects
+    ...TaskProjects.PROVIDERS,
     // 러너 스킬과 역할마다 스킬을 키우기 (2026-11-28). 잇기는 TaskSkills
     ...TaskSkills.PROVIDERS,
     // 결과물의 공간 한도 · 디스크 여유 (MOIDA_OUTPUTS_MAX_GB · MOIDA_DISK_RESERVE_GB)
@@ -214,6 +217,7 @@ import { LinkPreviewController } from './web/link-preview.api';
     ...TaskSkills.CONTROLLERS,
     ...TaskProfile.CONTROLLERS,
     ...TaskGolden.CONTROLLERS,
+    ...TaskProjects.CONTROLLERS,
     OutputController,
     OutputShareController,
     ChatController,
