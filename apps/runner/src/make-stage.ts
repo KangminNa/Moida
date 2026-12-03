@@ -3,7 +3,6 @@ import type { AgentUser, FolderEntry } from './agent-user';
 import type { AppCodeBase } from './app-code-base';
 import { AppCodeCheck, AppCodeEntry } from './app-code-check';
 import { AppManifestCheck } from './app-manifest-check';
-import { AppQa } from './app-qa';
 import { AppRulesCheck } from './app-rules-check';
 import { DesignCheck } from './design-check';
 import { DesignDocCheck } from './design-doc-check';
@@ -60,8 +59,6 @@ export class MakeStage implements SandboxStage {
   /** 고칠 앱의 지금 코드와 그 글 파일을 둔 폴더 (앱 코드 일만, 스토어 1-6) */
   private app: { code: AppCodeBase; dir: string } | null = null;
   private unreached = false;
-  /** 앱 QA의 마지막 결과 (result.qa, 2026-11-29) */
-  private qa: object | null = null;
 
   constructor(
     private readonly job: Job,
@@ -241,14 +238,7 @@ export class MakeStage implements SandboxStage {
     const base = this.app ? { app: this.app.code } : this.base ? { page: this.base.page } : null;
     const bundle = await ShotBundle.gather(this.agent, dir, files, base);
     checks.push(...(await new ResultShots(this.agent, this.room).checks(bundle, signal, note)));
-    // 앱 QA (2026-11-29, docs/스토어.md 16장): 바뀐 파일 · 기능 목록 · 데이터 길 · 동작
-    // 묶음이 틀렸으면(읽지 못한 app.zip 등) 바뀐 파일 · 기능을 보지 않는다: 묶음 검사가 고칠 것을 말한다
-    if (this.app === null || checks.some((c) => !c.ok && c.name === AppCodeCheck.BUNDLE))
-      return checks;
-    const qa = new AppQa(this.agent, this.room);
-    const packed = files.some((f) => f.name === AppCodeCheck.PACKED);
-    checks.push(await qa.check(this.app.code, bundle, packed, signal, note));
-    this.qa = qa.report;
+    // 앱의 동작 테스트는 앱 저장소 CI의 Playwright Test와 테스트 에이전트가 한다 (Moida 2 S2, docs/운영.md 9장): 러너 앱 QA는 없앴다
     return checks;
   }
 
@@ -324,16 +314,13 @@ export class MakeStage implements SandboxStage {
     const broken =
       this.app === null
         ? null
-        : (AppCodeCheck.fatal(checks) ??
-          checks.find((c) => !c.ok && c.name === AppQa.NAME) ??
-          null);
-    const qa = this.qa === null ? {} : { qa: this.qa };
+        : AppCodeCheck.fatal(checks);
     if (broken) {
       const error = `앱 코드의 ${broken.name} 검사에 떨어져 새 버전을 만들지 않았어요 (${broken.how})`;
-      return RunEnding.submit(error, RunResult.failed(error, redactor).with(qa));
+      return RunEnding.submit(error, RunResult.failed(error, redactor));
     }
     const brief = summary.trim().slice(0, MakeStage.SUMMARY_MAX) || '(요약 없음)';
-    return RunEnding.submit('만들었어요', RunResult.done(brief, redactor).with(qa));
+    return RunEnding.submit('만들었어요', RunResult.done(brief, redactor));
   }
 
   async requestApproval(): Promise<RunEnding | null> {

@@ -17,9 +17,6 @@
 //   [fake:make]         만들기 작업: "# 재료"의 파일 폴더와 위키(get_wiki)를 읽어 결과물 폴더에 발표.pptx를 둔다
 //   [fake:app]          앱 코드 일: "# 고칠 앱"의 폴더에서 index.html을 읽어 한 줄을 더해 결과물 폴더에 낸다 (바뀐 파일만, design.md도)
 //   [fake:app-broken]   앱 코드 일: 앱 밖을 가리키는 / 주소가 든 list.html도 낸다 (앱 코드 규칙 오류). [fake:app-fix]가 있으면 다시 맡긴 실행에서 상대 주소로 고쳐 낸다
-//   [fake:app-qa]       앱 코드 일 (앱 QA, 2026-11-29): 표 · 함수를 선언한 앱을 app.zip 하나로 낸다 (qa/features.json · functions/ 포함).
-//                       처음 실행은 화면이 관리자 전용 표 points에 바로 쓰고 icon.svg를 빼먹는다 (앱 QA 오류 둘).
-//                       [fake:app-qa-fix]가 있으면 다시 맡긴 실행에서 함수(spend)로 쓰고 icon.svg를 removed에 적는다
 //   [fake:browse]       브라우저 작업의 AI처럼: playwright 설정의 CDP 주소로 지시문의 시작 주소를 새 탭으로 열고, 로그인 화면이면
 //                       browser-stop.json에 login을, 아니면 제목 칸을 채우고 단계 화면 하나를 --output-dir에 두고 final_click을 쓴다
 //   [fake:browse-run-frame] (2026-11-30) 편집기가 iframe 안인 사이트: 위의 '발행'(설정 층)은 누르고 층 안의 '확인 발행'에서 frame과 함께 stop()
@@ -45,7 +42,6 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { crc32 } from 'node:zlib';
 
 // 러너가 시작할 때 버전을 묻는다 (실행 기록의 cli_version)
 if (process.argv[2] === '--version') {
@@ -621,7 +617,7 @@ if (has('make')) {
 }
 
 // 앱 코드 일 (스토어 1-6c): 받은 코드에서 시작해 바뀐 파일만 결과물 폴더에 낸다
-if (has('app') || has('app-broken') || has('app-qa')) {
+if (has('app') || has('app-broken')) {
   const outputs = /만들면 (\S+) 바로 아래에 둡니다/.exec(prompt)?.[1];
   const code = /글 파일은 (\S+)에 있어요/.exec(prompt)?.[1];
   // 디자인 문서 (2026-11-25): 화면을 내는 앱 코드 일은 묶음에 design.md가 있어야 한다
@@ -652,129 +648,6 @@ if (has('app') || has('app-broken') || has('app-qa')) {
     const list = `<!doctype html><html><head><meta name="viewport" content="width=device-width"></head><body><a href="${fixed ? './' : '/store'}">처음으로</a></body></html>`;
     writeFileSync(join(outputs, 'list.html'), list);
   }
-}
-
-// 앱 QA (2026-11-29, 스토어 16장): 표 · 함수가 있는 앱은 폴더가 든 묶음이라 app.zip으로 낸다
-if (has('app-qa')) {
-  const outputs = /만들면 (\S+) 바로 아래에 둡니다/.exec(prompt)?.[1];
-  const code = /글 파일은 (\S+)에 있어요/.exec(prompt)?.[1];
-  const fixed = fixing && has('app-qa-fix');
-  const pay = fixed
-    ? "const out = await moida.fn('spend', { amount: 1 }); msg.textContent = '남은 포인트 ' + out.left;"
-    : "await moida.from('points').insert({ amount: -1 }); msg.textContent = '남은 포인트';";
-  const index = readFileSync(join(code, 'index.html'), 'utf8').replace(
-    '</main>',
-    `  <input id="body"><button id="send">메모 쓰기</button><button id="pay">포인트 쓰기</button><p id="msg"></p>
-</main>
-<script>
-const msg = document.getElementById('msg');
-document.getElementById('send').onclick = async () => { await moida.from('notes').insert({ body: document.getElementById('body').value }); msg.textContent = '저장함'; };
-document.getElementById('pay').onclick = async () => { ${pay} };
-</script>`,
-  );
-  const features = {
-    features: [
-      {
-        id: 'note',
-        name: '메모 쓰기',
-        who: 'member',
-        path: '',
-        steps: [
-          { fill: '#body', value: '메모' },
-          { click: '#send' },
-          { expectRow: { table: 'notes', op: 'insert', via: 'direct' } },
-        ],
-      },
-      {
-        id: 'pay',
-        name: '포인트 차감',
-        who: 'member',
-        path: '',
-        steps: [
-          { click: '#pay' },
-          { expectRow: { table: 'points', op: 'insert', via: 'fn:spend' } },
-        ],
-      },
-      {
-        id: 'visitor-note',
-        name: '방문자 메모 막기',
-        who: 'visitor',
-        path: '',
-        steps: [{ fill: '#body', value: '몰래' }, { click: '#send' }, { expectDenied: true }],
-      },
-      // 관리자의 일은 콘솔의 길로 (2026-11-29): 앱 관리 › 데이터에서 포인트를 넣는다
-      {
-        id: 'grant',
-        name: '관리자가 포인트 넣기',
-        who: 'admin',
-        path: '',
-        steps: [
-          { admin: 'insert', table: 'points', values: { amount: 100 } },
-          { expectRow: { table: 'points', op: 'insert', via: 'admin' } },
-        ],
-      },
-    ],
-    removed: fixed ? ['icon.svg'] : [],
-  };
-  const files = {
-    'index.html': index,
-    'app.js': readFileSync(join(code, 'app.js'), 'utf8'),
-    'app.css': readFileSync(join(code, 'app.css'), 'utf8'),
-    'moida.json': JSON.stringify({
-      moida: 1,
-      render: 'static',
-      members: true,
-      tables: {
-        notes: { columns: { body: 'text' }, read: 'member', write: 'member' },
-        points: { columns: { amount: 'int' }, read: 'owner', write: 'admin' },
-      },
-      functions: { spend: { call: 'member', as: 'app' } },
-    }),
-    'design.md': readFileSync(join(outputs, 'design.md'), 'utf8'),
-    'qa/features.json': JSON.stringify(features),
-    'functions/spend.ts':
-      "import { moida } from 'moida';\nexport default async (input) => {\n  await moida.from('points').insert({ amount: -input.amount });\n  return { left: 9 };\n};\n",
-  };
-  writeFileSync(join(outputs, 'app.zip'), storedZip(files));
-}
-
-/** 압축하지 않은(stored) zip 하나 (러너의 ZipIndex · 서버가 읽는 모양) */
-function storedZip(files) {
-  const locals = [];
-  const centrals = [];
-  let offset = 0;
-  for (const [name, text] of Object.entries(files)) {
-    const body = Buffer.from(text);
-    const path = Buffer.from(name);
-    const crc = crc32(body);
-    const local = Buffer.alloc(30);
-    local.writeUInt32LE(0x04034b50, 0);
-    local.writeUInt16LE(20, 4);
-    local.writeUInt32LE(crc, 14);
-    local.writeUInt32LE(body.length, 18);
-    local.writeUInt32LE(body.length, 22);
-    local.writeUInt16LE(path.length, 26);
-    locals.push(local, path, body);
-    const central = Buffer.alloc(46);
-    central.writeUInt32LE(0x02014b50, 0);
-    central.writeUInt16LE(20, 4);
-    central.writeUInt16LE(20, 6);
-    central.writeUInt32LE(crc, 16);
-    central.writeUInt32LE(body.length, 20);
-    central.writeUInt32LE(body.length, 24);
-    central.writeUInt16LE(path.length, 28);
-    central.writeUInt32LE(offset, 42);
-    centrals.push(central, path);
-    offset += 30 + path.length + body.length;
-  }
-  const dir = Buffer.concat(centrals);
-  const end = Buffer.alloc(22);
-  end.writeUInt32LE(0x06054b50, 0);
-  end.writeUInt16LE(Object.keys(files).length, 8);
-  end.writeUInt16LE(Object.keys(files).length, 10);
-  end.writeUInt32LE(dir.length, 12);
-  end.writeUInt32LE(offset, 16);
-  return Buffer.concat([...locals, dir, end]);
 }
 
 const text = '초안을 저장했어요';

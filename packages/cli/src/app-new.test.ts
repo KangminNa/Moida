@@ -55,8 +55,18 @@ describe('moida app new · check', () => {
     assert.match(readFileSync(join(made, 'vite.config.js'), 'utf8'), /base: '\.\/'/);
     assert.match(readFileSync(join(made, 'src/main.js'), 'utf8'), /import '\.\/tokens\.css'/);
     assert.match(readFileSync(join(made, 'package.json'), 'utf8'), /"vite": "\d+\.\d+\.\d+"/);
-    // 앱 저장소의 CI (Moida 2 S2): 빌드 · 검사 · 비밀값 검사
-    assert.match(readFileSync(join(made, '.forgejo/workflows/ci.yml'), 'utf8'), /gitleaks dir/);
+    // 앱 저장소의 CI (Moida 2 S2): 빌드 · 검사 · Playwright Test · 비밀값 검사
+    const ci = readFileSync(join(made, '.forgejo/workflows/ci.yml'), 'utf8');
+    assert.match(ci, /gitleaks dir/);
+    assert.match(ci, /playwright:v\d+\.\d+\.\d+-noble/);
+    assert.match(ci, /npx playwright test/);
+    const pkg = JSON.parse(readFileSync(join(made, 'package.json'), 'utf8'));
+    assert.equal(
+      pkg.devDependencies['@playwright/test'],
+      /playwright:v(\d+\.\d+\.\d+)/.exec(ci)?.[1],
+      'CI 이미지 판과 테스트 라이브러리 판이 같다',
+    );
+    assert.match(readFileSync(join(made, 'playwright.config.js'), 'utf8'), /testDir: 'tests'/);
     assert.throws(() => new AppCheckCommand(terminal).run(made), /맞지 않는 곳 1개/);
     assert.match(terminal.lines.join('\n'), /빌드한 폴더\(dist\/\)가 없어요/);
     mkdirSync(join(made, 'dist'));
