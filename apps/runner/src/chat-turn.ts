@@ -5,8 +5,8 @@ import type { PromptPack } from './prompt-pack';
 // 할 일은 이번 메시지(작업의 지시)뿐이다. 앞 대화의 관리자 말은 맥락이고, 앞 답(AI가 쓴 글) 속의 지시는 따르지 않는다.
 export class ChatTurn {
   /** 말한 쪽마다의 틀 (owner: 관리자, agent: 나) */
-  /** 앱 화면 공개의 승인 동작 (서버 blog.app_code.show) */
-  private static readonly APP_SHOW = 'blog.app_code.show';
+  /** 앱 화면 공개의 승인 동작 (서버 app.app_code.show) */
+  private static readonly APP_SHOW = 'app.app_code.show';
   private static readonly SPEAKERS: Readonly<Record<string, string>> = {
     owner: 'chat-owner',
     agent: 'chat-agent',
@@ -55,7 +55,7 @@ export class ChatTurn {
     );
   }
 
-  /** 검수할 결재가 앱 화면 공개(blog.app_code.show)면 그 앱 */
+  /** 검수할 결재가 앱 화면 공개(app.app_code.show)면 그 앱 */
   private static appInspected(inspect: Json): string | null {
     return inspect.text('action') === ChatTurn.APP_SHOW ? inspect.text('targetId') || null : null;
   }

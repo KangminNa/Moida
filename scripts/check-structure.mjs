@@ -34,10 +34,10 @@ const TESTED_ELSEWHERE = {
   'task/task/task.api.ts': 'task/task.api.test.ts',
   // 알림은 알리는 모듈의 흐름에서 (platform은 무엇을 알리는지 모른다): 지울 만한 wiki 알림
   'platform/notice/notification.api.ts': 'vault/wiki-score/wiki-score.api.test.ts',
-  // 페이지는 만들기 작업(task) → 이벤트 → blog를 잇는 흐름이라 모듈을 가로지르는 시험 폴더에서
-  'blog/page/page.api.ts': '../testing/page.api.test.ts',
+  // 페이지는 만들기 작업(task) → 이벤트 → app을 잇는 흐름이라 모듈을 가로지르는 시험 폴더에서
+  'app/page/page.api.ts': '../testing/page.api.test.ts',
   // 앱 코드 (스토어 1-6): AI 작업(task) → 이벤트 → 버전 흐름을 함께 시험해 모듈 밖에 둔다
-  'blog/app-code/app-code.api.ts': '../testing/app-code.api.test.ts',
+  'app/app-code/app-code.api.ts': '../testing/app-code.api.test.ts',
   // 앱 함수 (docs/앱함수.md): 함수 칸의 입구는 호출 토큰이 있어야 해서 함수를 부르는 흐름 안에서 함께 시험한다
   'community/function/fn-gate.api.ts': 'community/function/app-function.api.test.ts',
 };
@@ -145,7 +145,7 @@ function topRoutes() {
 }
 
 function checkReserved() {
-  const file = join(modulesDir, 'blog/app/app.ts');
+  const file = join(modulesDir, 'app/app/app.ts');
   const block = /static readonly RESERVED[^=]*=\s*\[([^\]]*)\]/.exec(
     readFileSync(file, 'utf8'),
   )?.[1];

@@ -7,7 +7,7 @@ import { Database, DomainEvent, OutboxWorker } from '../../platform';
 import { AppFunctionsShownHandler } from '../function/app-function.handler';
 import { AppTablesHandler } from './app-tables.handler';
 
-// 보이는 버전이 바뀐 사건(blog.app_code.shown)의 순서 (2026-11-29). 같은 앱의 사건이 늦게 · 거꾸로 · 두 번 와도
+// 보이는 버전이 바뀐 사건(app.app_code.shown)의 순서 (2026-11-29). 같은 앱의 사건이 늦게 · 거꾸로 · 두 번 와도
 // 표와 함수 묶음은 마지막으로 보인 버전을 따른다. 버전 번호(seq)가 아니라 보인 순서(order)로 가린다:
 // 앞 버전으로 되돌리기도 새 보이기다 (작은 seq가 나중 일이다)
 
@@ -55,7 +55,7 @@ async function shownEvents(): Promise<DomainEvent[]> {
     { topic: string; space_id: string; payload: Record<string, unknown> }[]
   >`
     SELECT topic, space_id, payload FROM platform.outbox
-    WHERE topic = 'blog.app_code.shown' AND payload->>'appId' = ${site.appId} ORDER BY id`;
+    WHERE topic = 'app.app_code.shown' AND payload->>'appId' = ${site.appId} ORDER BY id`;
   return rows.map((r) => DomainEvent.fromOutbox(r.topic, r.space_id, r.payload));
 }
 
@@ -122,7 +122,7 @@ describe('보인 순서', () => {
   test('보인 순서가 없는 옛 사건(배포 전에 쌓인 것)은 맞춘 적이 없는 앱에서만 받는다', async () => {
     const [first] = await shownEvents();
     const legacy = new DomainEvent(
-      first?.name ?? 'blog.app_code.shown',
+      first?.name ?? 'app.app_code.shown',
       1,
       first?.spaceId ?? '',
       Object.fromEntries(Object.entries(first?.data ?? {}).filter(([k]) => k !== 'order')),

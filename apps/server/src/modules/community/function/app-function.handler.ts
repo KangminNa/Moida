@@ -4,11 +4,11 @@ import { FunctionsShownInput, RowChangedInput } from './app-function.input';
 import { AppFunctionService } from './app-function.service';
 import { FunctionCallService } from './function-call.service';
 
-// 앱의 보이는 버전이 바뀌면 (blog.app_code.shown) 그 버전이 선언한 함수 · 나갈 주소 · 비밀 이름 · 코드에 맞춘다 (docs/앱함수.md 2장).
+// 앱의 보이는 버전이 바뀌면 (app.app_code.shown) 그 버전이 선언한 함수 · 나갈 주소 · 비밀 이름 · 코드에 맞춘다 (docs/앱함수.md 2장).
 // 앱 데이터의 표와 같은 이벤트를 받는다: blog의 코드를 읽지 않는다. 두 번 받아도 같다 (옛 버전은 넘긴다)
 @Injectable()
 export class AppFunctionsShownHandler extends BaseHandler {
-  static readonly TOPIC = 'blog.app_code.shown';
+  static readonly TOPIC = 'app.app_code.shown';
 
   constructor(private readonly functions: AppFunctionService) {
     super();
@@ -23,10 +23,10 @@ export class AppFunctionsShownHandler extends BaseHandler {
   }
 }
 
-// 지운 앱 (blog.app.changed, deleted)의 함수 묶음과 비밀값을 지운다: 스케줄이 더 돌지 않게. 두 번 받아도 같다
+// 지운 앱 (app.app.changed, deleted)의 함수 묶음과 비밀값을 지운다: 스케줄이 더 돌지 않게. 두 번 받아도 같다
 @Injectable()
 export class AppFunctionsRemovedHandler extends BaseHandler {
-  static readonly TOPIC = 'blog.app.changed';
+  static readonly TOPIC = 'app.app.changed';
 
   constructor(private readonly functions: AppFunctionService) {
     super();

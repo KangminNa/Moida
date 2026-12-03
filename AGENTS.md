@@ -13,7 +13,7 @@ DB는 [docs/테이블설계.md](docs/테이블설계.md), 서버 코드 구조�
 쓰지 않는 패키지·폴더·설정을 미리 만들지 않는다. 필요해지는 단계에서 추가한다. 메뉴도 기능이 생길 때 더한다.
 
 ```
-apps/server/   NestJS. src/modules/<모듈>/ (platform · account · vault · blog · task · community · mcp), 지도는 modules.json
+apps/server/   NestJS. src/modules/<모듈>/ (platform · account · vault · app · task · community · mcp), 지도는 modules.json
                모듈마다 CLAUDE.md에 그 모듈의 규칙이 있다
 apps/web/      Next.js (App Router). app/(blog)/ 공개 화면, app/admin/<메뉴>/ 콘솔, app/_task/ 작업·결재·에이전트 공용
 apps/runner/   러너. 서버에서 일을 빌려 AI CLI로 처리한다. MCP로만 서버와 이야기하고 DB에 닿지 않는다 (서버 러너의 첫 연결만 REST)
@@ -67,7 +67,7 @@ docs/          기획 문서 (운영(Moida 2 설계 원본) · 기획서 · 서�
    예외: 글 ↔ wiki 연결과 그 사본(글의 대표 · 참고 wiki, vault의 글 자리 · 앱 공개 여부 사본)은 기록 없이 지웠다 (2026-12-01, 원칙 4를 바꾸며).
 3. **사람이 정한 것이 우선.** AI는 사람이 고친 칸·연결을 덮지 않고 제안(proposal)으로 남긴다.
 4. **wiki와 앱은 따로 관리한다.** wiki는 원본 자료(세션 · 앱 데이터)를 정리한 참고 자료일 뿐, 글 · 앱 데이터와 잇지 않는다.
-   블로그도 앱 중 하나다. vault와 blog는 서로 의존하지 않고 두 스키마 사이에 외래키를 두지 않는다. 그래프는 wiki · 세션만 (기획서 9장, 2026-12-01)
+   블로그도 앱 중 하나다. vault와 app(앱 모듈, 예전 이름 blog)은 서로 의존하지 않고 두 스키마 사이에 외래키를 두지 않는다. 그래프는 wiki · 세션만 (기획서 9장, 2026-12-01)
 5. **비공개가 기본.** 공개 여부는 서버에서 거른 뒤에 순위·개수를 계산한다.
 6. **서버 본체에는 AI가 없다.** AI 일은 러너(서버의 별도 컨테이너, 내 컴퓨터)나 사용자의 AI 도구가 MCP로 일거리를 빌려 가서 한다.
 7. **위험한 동작은 결재 뒤에 실행한다.** 발행, 전송, 삭제는 AI가 직접 하지 못한다.

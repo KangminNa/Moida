@@ -15,7 +15,7 @@ type ModuleUsage = {
   switches?: { key: string; label: string; on: boolean; help: string; path: string }[];
 };
 
-const TOPICS: readonly string[] = ['blog.app_code.*', 'platform.plugin.changed'];
+const TOPICS: readonly string[] = ['app.app_code.*', 'platform.plugin.changed'];
 
 function stateOf(plugin: Plugin | undefined): string {
   if (!plugin) return '없는 플러그인';

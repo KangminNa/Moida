@@ -84,7 +84,7 @@ export class CommunitySite {
       template: 'community',
     });
     assert.equal(seeded.status, 200, seeded.text);
-    // 보인 버전의 표 맞추기(blog.app_code.shown)를 여기서 끝낸다: 뒤에 올린 버전의 사건보다 늦게 처리되지 않게
+    // 보인 버전의 표 맞추기(app.app_code.shown)를 여기서 끝낸다: 뒤에 올린 버전의 사건보다 늦게 처리되지 않게
     const worker = api.service(OutboxWorker);
     while ((await worker.tick()) > 0);
     return { ...app, version: seeded.json().version, members: true, community: true };

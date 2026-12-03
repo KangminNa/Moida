@@ -1076,11 +1076,11 @@ describe('대화에서 맡기기 (스토어 1-6b)', () => {
       const items = card.items as Json[];
       assert.deepEqual(
         items.map((i) => [i.kind, i.action, i.targetId, i.targetVersion, i.note]),
-        [['action', 'blog.app_code.show', app.id, 1, `${app.name} 버전 1`]],
+        [['action', 'app.app_code.show', app.id, 1, `${app.name} 버전 1`]],
         '앱 코드 일의 결과물(파일)은 카드에 싣지 않고 공개 승인 하나만',
       );
       // 같은 이벤트가 다시 와도 결재는 하나
-      assert.equal(await api.unprocessed('blog.app_code.added'), 0);
+      assert.equal(await api.unprocessed('app.app_code.added'), 0);
 
       ok(
         await api.request('POST', `/api/approvals/${card.id}/decide`, owner, {
@@ -1144,7 +1144,7 @@ describe('대화에서 맡기기 (스토어 1-6b)', () => {
       const inspection = jobs.find(
         (j) =>
           (((j.task as Json).payload as Json).inspect as Json | undefined)?.action ===
-          'blog.app_code.show',
+          'app.app_code.show',
       );
       assert.ok(inspection, '검토 작업이 없어요');
       assert.equal(
@@ -1260,7 +1260,7 @@ describe('대화에서 맡기기 (스토어 1-6b)', () => {
     }
     // 결과 카드에서 버전 1의 공개를 승인한 것과 같은 이벤트 (작업에 묶이지 않은 결재)
     const db = api.service(Database);
-    const [row] = await db.sql`SELECT space_id FROM blog.apps WHERE id = ${String(app.id)}`;
+    const [row] = await db.sql`SELECT space_id FROM app.apps WHERE id = ${String(app.id)}`;
     const granted = (action: string) => db.sql`
       INSERT INTO platform.outbox (space_id, topic, payload)
       VALUES (${String(row?.space_id)}, 'task.approval.granted', ${db.sql.json({
@@ -1277,7 +1277,7 @@ describe('대화에서 맡기기 (스토어 1-6b)', () => {
         chatId: randomUUID(),
         payload: null,
       })})`;
-    await granted('blog.app_code.show');
+    await granted('app.app_code.show');
     while ((await worker.tick()) > 0);
     assert.equal((await code(app)).current, 2, '앞 버전으로 되돌리지 않는다');
   });

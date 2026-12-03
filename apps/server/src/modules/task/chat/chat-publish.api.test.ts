@@ -121,7 +121,7 @@ describe('대화에서 배포 (publish_app)', () => {
     assert.equal((await appOf(app.id)).visibility, 'public');
     const [row] = await db.sql<Json[]>`
       SELECT status, agent_decided, note, payload FROM task.approvals
-      WHERE chat_id = ${chatId} AND action = 'blog.app.publish'`;
+      WHERE chat_id = ${chatId} AND action = 'app.app.publish'`;
     assert.deepEqual(
       [row?.status, row?.agent_decided, row?.payload?.scope],
       ['approved', true, 'ship'],
@@ -156,9 +156,9 @@ describe('대화에서 배포 (publish_app)', () => {
       quote: '버튼 색을 초록으로 바꿔줘',
     });
     assert.deepEqual([done.scope, done.made_public], ['edit', false]);
-    // 이 대화의 만들기 일이 낸 확인 대기 버전 (blog.app_code.added가 오는 것과 같다)
+    // 이 대화의 만들기 일이 낸 확인 대기 버전 (app.app_code.added가 오는 것과 같다)
     const [found] = await db.sql<{ space_id: string }[]>`
-      SELECT space_id FROM blog.apps WHERE id = ${app.id}`;
+      SELECT space_id FROM app.apps WHERE id = ${app.id}`;
     const spaceId = String(found?.space_id);
     const added = { appId: app.id, name: app.name, seq: 2, pending: true, taskId: job.task.id };
     await api
@@ -166,7 +166,7 @@ describe('대화에서 배포 (publish_app)', () => {
       .offerAppCode(new SystemActor(), spaceId, AppCodeAddedInput.from(added));
     const [shown] = await db.sql<Json[]>`
       SELECT status, agent_decided, card_id FROM task.approvals
-      WHERE chat_id = ${chatId} AND action = 'blog.app_code.show'`;
+      WHERE chat_id = ${chatId} AND action = 'app.app_code.show'`;
     assert.deepEqual(
       [shown?.status, shown?.agent_decided, shown?.card_id],
       ['approved', true, null],

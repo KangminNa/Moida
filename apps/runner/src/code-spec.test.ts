@@ -8,7 +8,7 @@ import { REPO_PROMPTS } from './testing/repo-prompts';
 const TASK = '0190f5a2-0000-7000-8000-000000000001';
 const good = {
   repo: { url: 'https://github.com/me/app', base: 'main' },
-  paths: ['apps/server/src/modules/blog/', 'README.md'],
+  paths: ['apps/server/src/modules/app/', 'README.md'],
   setup: 'pnpm install --frozen-lockfile',
   checks: ['pnpm check', 'pnpm test'],
 };
@@ -22,7 +22,7 @@ describe('코드 작업의 저장소 정보', () => {
     const s = spec();
     assert.equal(s.repoUrl, 'https://github.com/me/app');
     assert.equal(s.base, 'main');
-    assert.deepEqual(s.paths, ['apps/server/src/modules/blog', 'README.md']);
+    assert.deepEqual(s.paths, ['apps/server/src/modules/app', 'README.md']);
     assert.deepEqual(s.checks, ['pnpm check', 'pnpm test']);
     assert.equal(s.branch, `moida/${TASK}`);
     assert.equal(spec({ setup: null, checks: undefined }).setup, null);
@@ -40,13 +40,9 @@ describe('코드 작업의 저장소 정보', () => {
 
   test('고쳐도 되는 곳: 폴더 아래 전부와 파일 하나. 이름이 비슷한 이웃은 아니다', () => {
     const s = spec();
-    assert.equal(s.allows('apps/server/src/modules/blog/post/post.ts'), true);
+    assert.equal(s.allows('apps/server/src/modules/app/post/post.ts'), true);
     assert.equal(s.allows('README.md'), true);
-    assert.equal(
-      s.allows('apps/server/src/modules/blogger/x.ts'),
-      false,
-      '접두어가 아니라 폴더 단위',
-    );
+    assert.equal(s.allows('apps/server/src/modules/apps/x.ts'), false, '접두어가 아니라 폴더 단위');
     assert.equal(s.allows('README.md.bak'), false);
     assert.equal(s.allows('apps/server/src/modules/vault/a.ts'), false);
     assert.deepEqual(s.outside(['README.md', 'package.json', 'apps/web/x.ts']), [
@@ -127,7 +123,7 @@ describe('코드 작업의 저장소 정보', () => {
 
   test('AI에게 주는 단락에는 경로 · 검사 명령 · 늘 막는 곳이 있다', () => {
     const brief = spec().brief(REPO_PROMPTS);
-    assert.match(brief, /apps\/server\/src\/modules\/blog/);
+    assert.match(brief, /apps\/server\/src\/modules\/app/);
     assert.match(brief, /pnpm test/);
     assert.match(brief, /\.github\/workflows/);
     assert.match(brief, /커밋 · push/);

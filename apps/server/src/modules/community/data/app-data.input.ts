@@ -173,7 +173,7 @@ export class AdminRowInput extends BaseRequest {
   }
 }
 
-/** 이벤트 blog.app_code.shown의 내용: 보이게 된 버전이 선언한 표 (모양은 AppTable이 다시 본다) */
+/** 이벤트 app.app_code.shown의 내용: 보이게 된 버전이 선언한 표 (모양은 AppTable이 다시 본다) */
 export class TablesShownInput extends BaseRequest {
   private constructor(
     readonly appId: string,

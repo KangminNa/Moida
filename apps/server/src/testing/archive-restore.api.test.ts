@@ -97,7 +97,7 @@ class Moida {
       SELECT (SELECT count(*) FROM vault.nodes) + (SELECT count(*) FROM vault.edges)
            + (SELECT count(*) FROM vault.session_revisions) + (SELECT count(*) FROM vault.wiki_revisions)
            + (SELECT count(*) FROM vault.session_transcripts)
-           + (SELECT count(*) FROM blog.apps) + (SELECT count(*) FROM blog.pages)
+           + (SELECT count(*) FROM app.apps) + (SELECT count(*) FROM app.pages)
            + (SELECT count(*) FROM community.app_tables) AS n`;
     return Number(row?.n);
   }
@@ -152,7 +152,7 @@ class Moida {
 
   /** 앱 아이콘 올리기: 본문이 그림 파일 그대로라 fetch로 직접 보낸다 */
   async icon(appId: string, bytes: Buffer): Promise<void> {
-    const [app] = await this.sql`SELECT version FROM blog.apps WHERE id = ${appId}`;
+    const [app] = await this.sql`SELECT version FROM app.apps WHERE id = ${appId}`;
     const res = await fetch(`${this.api.baseUrl}/api/apps/${appId}/icon?version=${app?.version}`, {
       method: 'PUT',
       headers: { 'content-type': 'image/png', cookie: this.owner.header },
@@ -165,7 +165,7 @@ class Moida {
   async code(appId: string, files: Readonly<Record<string, string>>, show = false): Promise<void> {
     const zip = new ZipFile();
     for (const [name, text] of Object.entries(files)) zip.add(name, text);
-    const [app] = await this.sql`SELECT version FROM blog.apps WHERE id = ${appId}`;
+    const [app] = await this.sql`SELECT version FROM app.apps WHERE id = ${appId}`;
     const res = await fetch(
       `${this.api.baseUrl}/api/apps/${appId}/code/versions?version=${app?.version}&note=zip`,
       {
@@ -383,17 +383,17 @@ async function fill(c: Moida): Promise<void> {
 
 /** AI가 만든 페이지 (2026-11-28 백업 누락): 공개 앱의 공개 페이지와 앱 밖의 비공개 페이지. 페이지 파일은 앱 코드가 올린 파일을 그대로 쓴다 */
 async function places(c: Moida): Promise<void> {
-  const [app] = await c.sql`SELECT space_id FROM blog.apps WHERE id = ${seed.blogApp}`;
+  const [app] = await c.sql`SELECT space_id FROM app.apps WHERE id = ${seed.blogApp}`;
   const space = String(app?.space_id);
   const [code] = await c.sql`
-    SELECT files FROM blog.app_code_versions WHERE app_id = ${seed.blogApp} ORDER BY seq LIMIT 1`;
+    SELECT files FROM app.app_code_versions WHERE app_id = ${seed.blogApp} ORDER BY seq LIMIT 1`;
   const page = async (name: string, visibility: string, appId: string | null) => {
     const [row] = await c.sql`
-      INSERT INTO blog.pages (space_id, name, title, visibility, current_seq, revisions, direction, app_id)
+      INSERT INTO app.pages (space_id, name, title, visibility, current_seq, revisions, direction, app_id)
       VALUES (${space}, ${name}, ${`페이지 ${name}`}, ${visibility}, 1, 1, ${'매주\n자라는 표'}, ${appId})
       RETURNING id`;
     await c.sql`
-      INSERT INTO blog.page_revisions (page_id, seq, files, task_id, run_id)
+      INSERT INTO app.page_revisions (page_id, seq, files, task_id, run_id)
       VALUES (${String(row?.id)}, 1, ${c.sql.json(code?.files as never)}, ${randomUUID()}, ${randomUUID()})`;
   };
   await page('works-page', 'public', seed.blogApp);
@@ -741,7 +741,7 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
     assert.ok(!shared.some((p) => p.includes('blog/pages/alone')));
     const pages = await target.sql`
       SELECT p.name, p.current_seq, p.revisions, p.direction, r.note
-      FROM blog.pages p JOIN blog.page_revisions r ON r.page_id = p.id ORDER BY p.name`;
+      FROM app.pages p JOIN app.page_revisions r ON r.page_id = p.id ORDER BY p.name`;
     assert.deepEqual(
       pages.map((p) => [p.name, p.current_seq, p.revisions, p.direction, p.note]),
       [
@@ -879,7 +879,7 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
   test('앱이 id · 종류 · 공개 여부 · 아이콘째 돌아온다', async () => {
     const apps = await target.sql`
       SELECT id, kind, name, slug, description, visibility, sort, icon_blob_hash, home, version
-      FROM blog.apps ORDER BY sort`;
+      FROM app.apps ORDER BY sort`;
     assert.deepEqual(
       apps.map((a) => ({ ...a })),
       [
@@ -926,7 +926,7 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
     assert.equal(code[0]?.asText(), '<p>블로그 첫 화면</p>', '확인 대기 버전이 아니라 보이던 버전');
     const rows = await target.sql`
       SELECT a.slug, a.code_seq, a.code_pending_seq, a.code_versions, v.seq, v.source
-      FROM blog.apps a JOIN blog.app_code_versions v ON v.app_id = a.id ORDER BY a.slug`;
+      FROM app.apps a JOIN app.app_code_versions v ON v.app_id = a.id ORDER BY a.slug`;
     assert.deepEqual(
       rows.map((r) => ({ ...r })),
       ['blog', 'hidden'].map((slug) => ({
@@ -940,7 +940,7 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
     );
     // 선언서에 render static이 없는 백업은 템플릿 앱 시절의 것일 수 있어 표시를 남긴다.
     // 화면에 템플릿 글({{)이 없으니 전환하지 않고 그대로 보인다 (전환은 아래 '옛 템플릿 백업' 테스트)
-    const [app] = await target.sql`SELECT code_manifest FROM blog.apps WHERE slug = 'blog'`;
+    const [app] = await target.sql`SELECT code_manifest FROM app.apps WHERE slug = 'blog'`;
     assert.equal(
       (app?.code_manifest as Json | undefined)?.render,
       'template',
@@ -1157,11 +1157,11 @@ describe('다른 묶음', () => {
       report.notes.join(' / '),
     );
     const [app] = await moida.sql`
-      SELECT code_seq, code_versions, code_manifest FROM blog.apps WHERE slug = 'blog'`;
+      SELECT code_seq, code_versions, code_manifest FROM app.apps WHERE slug = 'blog'`;
     assert.deepEqual([app?.code_seq, app?.code_versions], [2, 2], '복원한 버전 1 위에 전환 버전 2');
     assert.equal((app?.code_manifest as Json | undefined)?.render, 'static');
     const versions = await moida.sql`
-      SELECT v.seq, v.source FROM blog.app_code_versions v JOIN blog.apps a ON a.id = v.app_id
+      SELECT v.seq, v.source FROM app.app_code_versions v JOIN app.apps a ON a.id = v.app_id
       WHERE a.slug = 'blog' ORDER BY v.seq`;
     assert.deepEqual(
       versions.map((v) => [v.seq, v.source]),
@@ -1177,7 +1177,7 @@ describe('다른 묶음', () => {
       false,
       '템플릿 글이 그대로 보이지 않는다',
     );
-    const [hidden] = await moida.sql`SELECT code_seq FROM blog.apps WHERE slug = 'hidden'`;
+    const [hidden] = await moida.sql`SELECT code_seq FROM app.apps WHERE slug = 'hidden'`;
     assert.equal(hidden?.code_seq, 1, '템플릿 글이 없는 앱은 그대로');
   });
 

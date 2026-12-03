@@ -78,9 +78,9 @@ export const SETTING_CHANGE = 'task.setting.change';
 /** 코드 작업 열기 (2026-11-15 C, code-github 패키지): 승인하면 그 저장소에 코드 작업이 시작된다 */
 export const START_CODE = 'code.task.start';
 /** 앱 코드 공개 (스토어 1-6b): 대화의 만들기 일이 낸 확인 대기 버전. 대상은 앱, 판은 버전 번호 (서버의 Approval.APP_CODE_SHOW) */
-export const SHOW_APP_CODE = 'blog.app_code.show';
+export const SHOW_APP_CODE = 'app.app_code.show';
 /** 대화에서 요청한 배포 (2026-11-24): 관리자가 대화에 쓴 배포 · 수정 요청을 대표가 인용해 바로 승인된 기록 (서버의 Approval.PUBLISH_APP) */
-export const PUBLISH_APP = 'blog.app.publish';
+export const PUBLISH_APP = 'app.app.publish';
 
 /** 승인 버튼의 말이 다른 동작. 승인이 곧 실행인 것(누르기), 관리자가 직접 하는 것 */
 export const APPROVE_LABELS: Record<string, string> = {

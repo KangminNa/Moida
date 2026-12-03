@@ -27,7 +27,7 @@ const STATUS: Record<Report['status'], string> = {
   failed: '떨어짐',
 };
 /** 앱의 버전이 바뀌면 표 · 줄 수가 바뀐다 */
-const TOPICS: readonly string[] = ['blog.app_code.*'];
+const TOPICS: readonly string[] = ['app.app_code.*'];
 
 // 앱 관리 › QA (2026-11-29, docs/스토어.md 16장): AI가 만든 버전마다 러너가 본 앱 QA.
 // 기능 목록 · 기능마다 데이터 길(직접 쓰기 · 앱 함수) · 결과, 바뀐 파일, 찾은 문제, 선언한 표와 지금 줄 수(데이터를 넣었는지).

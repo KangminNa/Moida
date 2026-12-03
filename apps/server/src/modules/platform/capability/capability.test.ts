@@ -99,7 +99,7 @@ describe('능력 등록부 (CapabilityRegistry)', () => {
       /runApproved/,
       '바깥으로 나가는 능력을 바로 하는 능력처럼 선언해도 승인을 피하지 못한다',
     );
-    const hidden = new Approved('blog.app.publish');
+    const hidden = new Approved('app.app.publish');
     Object.defineProperty(hidden, 'exposed', { value: false });
     Object.defineProperty(hidden, 'target', { value: undefined });
     registry.register(hidden);

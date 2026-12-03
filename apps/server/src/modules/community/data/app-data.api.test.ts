@@ -369,7 +369,7 @@ describe('앱 지우기 (2026-11-23, 함께 지우기 2026-11-27)', () => {
       SELECT to_regnamespace(${schema})::text AS schema,
              (SELECT count(*)::int FROM community.app_tables WHERE app_id = ${plain.appId}) AS tables`;
     assert.deepEqual(left, { schema: null, tables: 0 });
-    assert.equal(await api.unprocessed('blog.app.changed'), 0);
+    assert.equal(await api.unprocessed('app.app.changed'), 0);
   });
 });
 

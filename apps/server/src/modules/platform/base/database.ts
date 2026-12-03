@@ -94,7 +94,7 @@ export class Database implements OnApplicationShutdown {
     'platform',
     'account',
     'vault',
-    'blog',
+    'app',
     'work',
     'task',
     'community',

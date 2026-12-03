@@ -49,7 +49,7 @@ describe('쓰지 않는 파일 지우기', () => {
        WHERE column_name LIKE '%blob_hash' AND table_schema NOT IN ('pg_catalog', 'information_schema')
        ORDER BY 1`;
     // 해시를 jsonb 목록 안에 두는 칸(이름이 blob_hash로 끝나지 않는다)은 이 물음에 나오지 않아 따로 적는다
-    const inJson = ['blog.page_revisions.files', 'blog.app_code_versions.files'];
+    const inJson = ['app.page_revisions.files', 'app.app_code_versions.files'];
     assert.deepEqual(
       [...rows.map((row) => String(row.name)), ...inJson].sort(),
       [...store.usedColumns].sort(),
@@ -72,7 +72,7 @@ describe('쓰지 않는 파일 지우기', () => {
     });
     assert.equal(res.status, 200, await res.clone().text());
     const [row] = await db.sql<{ icon_blob_hash: string }[]>`
-      SELECT icon_blob_hash FROM blog.apps WHERE id = ${app.id}`;
+      SELECT icon_blob_hash FROM app.apps WHERE id = ${app.id}`;
     const photo = String(row?.icon_blob_hash);
 
     const orphan = (await store.save(randomBytes(64), 'application/octet-stream')).hash;

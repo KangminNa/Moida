@@ -67,9 +67,9 @@ export class ReviewLoop {
   private static readonly NOTES_MAX = 10;
 
   /** 검수 승인을 켰을 때 루프를 통과하면 검토자가 승인하는 앱 안의 공개 (원칙 7의 예외): 앱 표의 글(줄) · 앱 화면 */
-  static readonly SELF_APPROVED: readonly string[] = ['app.row.publish', 'blog.app_code.show'];
+  static readonly SELF_APPROVED: readonly string[] = ['app.row.publish', 'app.app_code.show'];
   private static readonly ROW = 'app.row.publish';
-  private static readonly APP = 'blog.app_code.show';
+  private static readonly APP = 'app.app_code.show';
   /** 대표 확인의 다음 (result-accept의 next) */
   static readonly REPLAN = 'replan';
   static readonly STOP = 'stop';

@@ -51,7 +51,7 @@ export class ChatResult {
   > = {
     file: { output: '' },
     html: { output: '.html' },
-    app_code: { actions: ['blog.app_code.show'], made: 'appCode' },
+    app_code: { actions: ['app.app_code.show'], made: 'appCode' },
     blog: { actions: ['app.row.publish'] },
     browser: { actions: ['browser.site.publish'] },
     code: { actions: ['code.pr.merge'] },

@@ -524,7 +524,7 @@ describe('자라는 페이지 (2차 5단계)', () => {
     assert.equal(await preview.text(), '<p>2판</p>', '관리자는 대기 판을 미리 본다');
     const notices = async () =>
       (ok(await api.get('/api/notifications', owner)).notifications as Json[]).filter(
-        (n) => n.kind === 'blog.page.pending' && n.link === `/admin/library/pages/${held.id}`,
+        (n) => n.kind === 'app.page.pending' && n.link === `/admin/library/pages/${held.id}`,
       );
     const [notice] = await notices();
     assert.deepEqual([notice?.severity, notice?.read], ['immediate', false]);

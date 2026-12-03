@@ -10,7 +10,7 @@ import { CopyButton } from '../../../_ui/CopyButton';
 import { AppSecretForm } from './AppSecretForm';
 
 /** 앱의 버전이 바뀌면 함수가 바뀐다 */
-const TOPICS: readonly string[] = ['blog.app_code.*'];
+const TOPICS: readonly string[] = ['app.app_code.*'];
 const CALLS: Record<string, string> = {
   visitor: '방문자도',
   member: '회원만',

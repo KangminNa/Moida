@@ -73,5 +73,5 @@ platform
 - URL·쿠키에 싣는 짧은 값은 `SecretBox.pack`으로 암호화한다 (서명만 하지 않는다). 용도를 꼭 넣는다: 승인 요청 `oauth-consent`, 외부 로그인 쿠키 `external-login:<방법>`, 설치 통행증 `install`. 열쇠가 같아 용도가 없으면 한 자리의 값이 다른 자리에서 풀린다
 
 ## 하지 말 것
-- 다른 모듈의 테이블 접근, vault·blog import
+- 다른 모듈의 테이블 접근, vault·app import
 - 비밀번호 원문을 저장·기록하기 (로그, 응답, 이벤트 모두)

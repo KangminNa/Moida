@@ -31,7 +31,7 @@ const PERIODS: ReadonlyArray<readonly [number | null, string]> = [
   [30, '최근 30일'],
 ];
 /** 무엇이든 새로 쌓이면 다시 읽는다 */
-const TOPICS = ['task.task.changed', 'blog.page.changed', 'vault.session.*', 'vault.wiki.saved'];
+const TOPICS = ['task.task.changed', 'app.page.changed', 'vault.session.*', 'vault.wiki.saved'];
 const NO_TOPICS: readonly string[] = [];
 
 function mergePages(before: LibraryPage, more: LibraryPage): LibraryPage {

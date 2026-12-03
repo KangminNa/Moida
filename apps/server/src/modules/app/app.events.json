@@ -1,0 +1,40 @@
+{
+  "topics": {
+    "app.page.changed": {
+      "fields": ["pageId", "name", "visibility", "currentSeq"]
+    },
+    "app.page.pending": {
+      "fields": ["pageId", "seq", "title"]
+    },
+    "app.page.shown": {
+      "fields": ["pageId", "seq"]
+    },
+    "app.setting.changed": {
+      "fields": ["approvalId", "outcome", "error?"]
+    },
+    "app.app.changed": {
+      "fields": ["appId", "visibility", "appVersion", "deleted"]
+    },
+    "app.app_code.added": {
+      "fields": ["appId", "name", "seq", "source", "pending", "taskId"]
+    },
+    "app.app_code.shown": {
+      "fields": [
+        "appId",
+        "seq",
+        "order",
+        "settled",
+        "members",
+        "tables",
+        "functions",
+        "outbound",
+        "secrets",
+        "code",
+        "modules?"
+      ]
+    },
+    "app.app_code.refused": {
+      "fields": ["appId", "name", "taskId", "error"]
+    }
+  }
+}

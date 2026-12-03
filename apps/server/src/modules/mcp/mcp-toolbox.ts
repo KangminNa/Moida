@@ -1,5 +1,5 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
-import { BlogTools } from '../blog';
+import { AppTools } from '../app';
 import { CommunityTools } from '../community';
 import {
   type BaseTool,
@@ -35,7 +35,7 @@ export class McpToolbox implements OnApplicationBootstrap {
 
   constructor(
     vault: VaultTools,
-    blog: BlogTools,
+    app: AppTools,
     task: TaskTools,
     community: CommunityTools,
     private readonly registry: PluginRegistry,
@@ -43,8 +43,8 @@ export class McpToolbox implements OnApplicationBootstrap {
     private readonly capabilities: CapabilityRegistry,
     private readonly caller: CapabilityService,
   ) {
-    this.tools = [...vault.tools, ...blog.tools, ...task.tools, ...community.tools];
-    this.texts = ToolTexts.of(vault.texts, blog.texts, task.texts, community.texts);
+    this.tools = [...vault.tools, ...app.tools, ...task.tools, ...community.tools];
+    this.texts = ToolTexts.of(vault.texts, app.texts, task.texts, community.texts);
   }
 
   onApplicationBootstrap(): void {

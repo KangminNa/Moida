@@ -74,7 +74,7 @@ async function receive(job: Job, server: MoidaServer) {
 describe('검수할 앱 코드 받기', () => {
   test('앱 화면 공개의 검수면 app/에 글 파일을 받는다', async () => {
     const asked: string[] = [];
-    const got = await receive(inspectJob('blog.app_code.show'), serverWith(asked));
+    const got = await receive(inspectJob('app.app_code.show'), serverWith(asked));
     assert.deepEqual(asked, ['task-1']);
     assert.equal(got.index, '<main>새 화면</main>');
     assert.deepEqual(got.notes, ['검수할 앱 코드 1개 파일을 받았어요']);
@@ -84,7 +84,7 @@ describe('검수할 앱 코드 받기', () => {
     const asked: string[] = [];
     assert.equal((await receive(inspectJob('blog.post.publish'), serverWith(asked))).index, null);
     assert.deepEqual(asked, []);
-    const failed = await receive(inspectJob('blog.app_code.show'), serverWith(asked, true));
+    const failed = await receive(inspectJob('app.app_code.show'), serverWith(asked, true));
     assert.equal(failed.index, null);
     assert.deepEqual(failed.notes, ['검수할 앱 코드를 받지 못했어요: 서버가 거절했어요']);
   });

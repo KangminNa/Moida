@@ -4,27 +4,27 @@ import type {
   AppView,
   PublicAppListView,
   PublicAppView,
-} from '../../../server/src/modules/blog/app/app.view';
+} from '../../../server/src/modules/app/app/app.view';
 import type {
   AppCodeChangesView,
   AppCodePreviewView,
   AppCodeStateView,
   AppCodeView,
-} from '../../../server/src/modules/blog/app-code/app-code.view';
+} from '../../../server/src/modules/app/app-code/app-code.view';
 import type {
   AppScreenRedirectView,
   AppScreenStaticView,
-} from '../../../server/src/modules/blog/app-code/app-screen.view';
+} from '../../../server/src/modules/app/app-code/app-screen.view';
 import type {
   BasketItemView,
   BasketView,
-} from '../../../server/src/modules/blog/basket/basket.view';
+} from '../../../server/src/modules/app/basket/basket.view';
 import type {
   PageChangesView,
   PageDetailView,
   PageListView,
   PublicPageListView,
-} from '../../../server/src/modules/blog/page/page.view';
+} from '../../../server/src/modules/app/page/page.view';
 
 // 서버가 돌려주는 모양. import 없는 view 파일의 toJSON()이 원본이다 (객체설계 6장).
 // 서버 코드가 웹 번들에 들어가지 않게 반드시 import type으로만 가져온다.

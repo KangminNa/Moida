@@ -27,9 +27,9 @@
         "asks": ["leases", "run-records"]
       }
     },
-    "blog": {
+    "app": {
       "dependsOn": ["platform"],
-      "schemas": ["blog", "work"],
+      "schemas": ["app", "work"],
       "lookups": {
         "provides": ["app", "app-id", "app-url", "community-app", "member-app"],
         "asks": ["session", "app-members", "app-rows"]
@@ -81,7 +81,7 @@
       }
     },
     "mcp": {
-      "dependsOn": ["platform", "account", "vault", "blog", "task", "community"],
+      "dependsOn": ["platform", "account", "vault", "app", "task", "community"],
       "schemas": ["mcp"],
       "registries": {
         "asks": ["capabilities"]

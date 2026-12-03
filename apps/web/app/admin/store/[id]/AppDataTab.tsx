@@ -15,7 +15,7 @@ const RULES: Record<string, string> = {
   admin: '관리자',
 };
 /** 앱의 버전이 바뀌면 표가 바뀐다 */
-const TOPICS: readonly string[] = ['blog.app_code.*'];
+const TOPICS: readonly string[] = ['app.app_code.*'];
 
 function shown(value: unknown): string {
   if (value === null || value === undefined) return '';

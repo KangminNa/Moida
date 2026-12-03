@@ -19,7 +19,7 @@ function inputOf(raw: unknown): unknown {
 }
 
 /**
- * 이벤트 blog.app_code.shown의 함수 몫 (docs/앱함수.md 2장): 보이게 된 버전의 functions · outbound · secrets · code.
+ * 이벤트 app.app_code.shown의 함수 몫 (docs/앱함수.md 2장): 보이게 된 버전의 functions · outbound · secrets · code.
  * 모양은 blog가 버전을 쌓을 때 본 것이라 여기서는 칸만 고른다. 함수마다 코드 파일(functions/<이름>.ts → .js)을 붙인다.
  * 함수 칸이 없던 옛 이벤트(칸이 없음)는 빈 묶음이다
  */
