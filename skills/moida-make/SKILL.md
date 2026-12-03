@@ -58,7 +58,7 @@ description: 코드 러너 칸에서 발표 · 표 · 문서 · 도표 · 영상
 | 앱 코드 규칙 · 검사 (모든 앱) | 폴더 · 토큰 · 상대 주소 · moida.js · Vite | [references/app-rules.md](references/app-rules.md) |
 | 앱에서 쓰는 Moida 기능 (부품 · 함수) | moida.js의 태그 · `moida.*` | [references/library.md](references/library.md) |
 | 앱의 서버 코드 (포인트 · 결제 · 스케줄 · 웹훅) | `functions/` · `moida.fn` | [references/app-functions.md](references/app-functions.md) |
-| 앱 QA (기능 목록 · 데이터 길 · 눌러 보기) | `qa/features.json` | [references/app-qa.md](references/app-qa.md) |
+| 앱 동작 테스트 (기능마다 눌러 보기) | Playwright Test (`tests/*.spec.ts`, 앱 저장소 CI) | [references/app-tests.md](references/app-tests.md) |
 | 화면의 디자인 (웹 페이지 · 앱 화면 모두) | 디자인 문서 + 토큰 + 체크리스트 | [references/design.md](references/design.md) |
 | 새 앱의 디자인 조사 | 웹 검색 · `browser_read` 화면 그림 · `design.md` | [references/design-research.md](references/design-research.md) |
 | PDF로 · 미리 보기 | `soffice --headless --convert-to pdf` · `pdftoppm -png` | [references/slides.md](references/slides.md) |
@@ -115,8 +115,8 @@ description: 코드 러너 칸에서 발표 · 표 · 문서 · 도표 · 영상
 - 바깥 서비스는 지시에 있을 때만 `moida.json`의 `hosts`에 더한다.
 - 가입 · 저장이 필요한 앱은 `moida.json`에 `members` · `tables`를 선언하고 화면에서 `moida.js`로 읽고 쓴다 (references의 "회원 · 데이터 · 권한"). 서버 코드 · SQL은 쓰지 않는다. 회원 · 데이터 · 쿠키 · `localStorage`는 그 앱의 도메인으로 연 공개 화면에서만 되고, 미리 보기는 격리되어 열린다: `moida.open`이 거짓일 때도 첫 화면이 그려지게 한다.
 - 마이크 · 카메라 · 위치는 `moida.json`의 `permissions`에 적은 것만 쓸 수 있다.
-- **기능 목록 `qa/features.json`을 함께 낸다** ([references/app-qa.md](references/app-qa.md)): 기능마다 누르는 순서와 기대한 쓰기(직접 · 앱 함수), 보호된 표마다 거절 하나. 선언한 표 · 함수를 모두 덮는다. 일부러 지우는 파일은 `removed`에 적는다.
-- 끝나면 러너가 묶음 · 디자인 기준 · 디자인 문서 · 앱 QA를 검사한다. 떨어지면 무엇이 틀렸는지 받아 한 번 더 고친다. 묶음이 그래도 틀리면 새 버전이 되지 않는다.
+- 기능이 동작하는지는 Playwright Test로 확인한다 ([references/app-tests.md](references/app-tests.md)). `qa/features.json`은 내지 않는다.
+- 끝나면 러너가 묶음 · 디자인 기준 · 디자인 문서를 검사한다. 떨어지면 무엇이 틀렸는지 받아 한 번 더 고친다. 묶음이 그래도 틀리면 새 버전이 되지 않는다.
 - 결과 화면도 찍힌다 (예시 데이터, 지도는 격자). 바깥 글꼴 · 지도가 막혀 생긴 차이는 고치지 않는다.
 
 ## 고쳐 달라는 일

@@ -66,7 +66,7 @@ export class ShotSite {
     return new ShotSite(server, `http://127.0.0.1:${port}`);
   }
 
-  /** 파일 이름의 형식 (모르면 octet-stream). 앱 QA의 사이트도 같은 표를 쓴다 */
+  /** 파일 이름의 형식 (모르면 octet-stream) */
   static typeOf(name: string): string {
     return ShotSite.TYPES[extname(name).toLowerCase()] ?? 'application/octet-stream';
   }

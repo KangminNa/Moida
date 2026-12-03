@@ -3,8 +3,8 @@ import { pause } from './backoff';
 /** 저장소 서비스가 거절함 (권한 · 저장소 없음 · 틀린 요청). 다시 해도 같다 */
 export class PullRefused extends Error {}
 
-// 러너가 여는 PR (코드 작업 4단계, Moida 2 S2부터 GitHub · Forgejo). push한 moida/<작업> 브랜치로 PR을 열고, 이미 있으면 본문만 고친다.
-// GitHub는 draft PR(머지는 승인 뒤 서버가 검토 준비로 바꾸고 한다), Forgejo는 draft가 없어 보통 PR이다 (제목의 WIP는 머지를 막아 쓰지 않는다).
+// 러너가 여는 PR (코드 작업 4단계, Moida 2 S2부터 내 서버의 Forgejo 하나, D3: GitHub는 Forgejo의 미러). push한 moida/<작업> 브랜치로 PR을 열고,
+// 이미 있으면 본문만 고친다. Forgejo는 draft가 없어 보통 PR이다 (제목의 WIP는 머지를 막아 쓰지 않는다). 머지는 승인 뒤 서버가 한다.
 // 토큰은 code_credential로 받은 것이고 러너의 메모리에만 있다 (AI에게 가지 않는다). 칸 안에서는 나가는 프록시를 거친다
 // (fetch가 HTTPS_PROXY를 쓰도록 칸에 NODE_USE_ENV_PROXY=1). 외부 라이브러리 없이 REST 두세 번이다.
 export class ForgePulls {
@@ -14,18 +14,15 @@ export class ForgePulls {
   private static readonly REPO = /^https?:\/\/[^/@\s]+\/([^/\s]+)\/([^/\s]+?)(?:\.git)?$/;
   private static readonly BODY_MAX = 60_000;
 
-  static readonly FORGEJO = 'forgejo';
-
   private constructor(
     private readonly apiUrl: string,
     private readonly token: string,
     private readonly owner: string,
     private readonly name: string,
-    private readonly forgejo: boolean,
   ) {}
 
   /** 저장소 주소에서 owner · 이름을 읽는다. 모양이 틀리면 PullRefused */
-  static of(apiUrl: string, token: string, repoUrl: string, forge = 'github'): ForgePulls {
+  static of(apiUrl: string, token: string, repoUrl: string): ForgePulls {
     const found = ForgePulls.REPO.exec(repoUrl);
     if (!found) throw new PullRefused(`저장소 주소가 아니에요: ${repoUrl}`);
     return new ForgePulls(
@@ -33,7 +30,6 @@ export class ForgePulls {
       token,
       found[1] as string,
       found[2] as string,
-      forge === ForgePulls.FORGEJO,
     );
   }
 
@@ -50,12 +46,9 @@ export class ForgePulls {
   ): Promise<{ number: number; url: string }> {
     const text = body.slice(0, ForgePulls.BODY_MAX);
     // Forgejo의 목록은 head로 거르지 못해 열린 PR을 받아 브랜치로 찾는다
-    const query = this.forgejo
-      ? '/pulls?state=open&limit=50'
-      : `/pulls?state=open&head=${encodeURIComponent(`${this.owner}:${branch}`)}`;
-    const open = await this.call('GET', query, null, signal);
+    const open = await this.call('GET', '/pulls?state=open&limit=50', null, signal);
     const list = Array.isArray(open) ? (open as PullJson[]) : [];
-    const found = this.forgejo ? list.find((p) => p.head?.ref === branch) : list[0];
+    const found = list.find((p) => p.head?.ref === branch);
     if (found) {
       await this.call('PATCH', `/pulls/${found.number}`, { body: text }, signal);
       return { number: found.number, url: found.html_url };
@@ -63,7 +56,7 @@ export class ForgePulls {
     const made = (await this.call(
       'POST',
       '/pulls',
-      { title, head: branch, base, body: text, ...(this.forgejo ? {} : { draft: true }) },
+      { title, head: branch, base, body: text },
       signal,
     )) as PullJson;
     return { number: made.number, url: made.html_url };
@@ -82,9 +75,8 @@ export class ForgePulls {
         res = await fetch(`${this.apiUrl}/repos/${this.owner}/${this.name}${path}`, {
           method,
           headers: {
-            authorization: this.forgejo ? `token ${this.token}` : `Bearer ${this.token}`,
-            accept: this.forgejo ? 'application/json' : 'application/vnd.github+json',
-            ...(this.forgejo ? {} : { 'x-github-api-version': '2022-11-28' }),
+            authorization: `token ${this.token}`,
+            accept: 'application/json',
             'user-agent': 'moida-runner',
             ...(payload ? { 'content-type': 'application/json' } : {}),
           },
@@ -107,9 +99,7 @@ export class ForgePulls {
         wait *= 2;
         continue;
       }
-      throw new PullRefused(
-        `${this.forgejo ? 'Forgejo' : 'GitHub'} ${method} ${path.split('?')[0]}: ${res.status} ${message}`,
-      );
+      throw new PullRefused(`Forgejo ${method} ${path.split('?')[0]}: ${res.status} ${message}`);
     }
   }
 
@@ -125,5 +115,5 @@ export class ForgePulls {
   }
 }
 
-/** PR 응답 중 쓰는 칸 (GitHub · Forgejo 같은 이름) */
+/** PR 응답 중 쓰는 칸 */
 type PullJson = { number: number; html_url: string; head?: { ref?: string } };

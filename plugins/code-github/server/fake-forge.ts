@@ -3,16 +3,20 @@ import type { AddressInfo } from 'node:net';
 
 type Json = Record<string, unknown>;
 
-// 시험용 저장소 서비스 (Moida 2 S2): ForgeGateway가 부르는 PR 읽기 · CI 상태 · 머지 · GitHub GraphQL(draft 풀기)만.
-// GitHub(Bearer)와 Forgejo(token) 머리글을 모두 받고, 머지한 것을 남긴다. 127.0.0.1에서만 연다
+/** 커밋 상태 하나 (Forgejo 커밋 상태의 칸 중 쓰는 것). 글자 하나면 context 'ci', target_url 없음 */
+type FakeStatus = string | { state: string; context: string; target_url?: string };
+
+// 테스트용 Forgejo (Moida 2 S2 · D3): ForgeGateway가 부르는 PR 읽기 · 커밋 상태 · 머지만.
+// 토큰 머리글(token)을 확인하고, 머지한 것을 남긴다. 127.0.0.1에서만 연다
 export class FakeForge {
-  /** PR 번호 → head · draft · 닫힘 */
-  readonly pulls = new Map<number, { sha: string; draft: boolean; merged: boolean }>();
-  /** 커밋 → CI 상태들 (success · pending · failure) */
-  readonly statuses = new Map<string, string[]>();
+  /** PR 번호 → head · 닫힘 */
+  readonly pulls = new Map<number, { sha: string; merged: boolean }>();
+  /** 커밋 → CI 상태들 (success · pending · failure, 미리 보기는 context에 preview) */
+  readonly statuses = new Map<string, FakeStatus[]>();
   /** 머지한 것: [방법, 번호, sha] */
   readonly merged: [string, number, string][] = [];
-  readonly readied: string[] = [];
+  /** 커밋 상태를 읽은 sha들 */
+  readonly checked: string[] = [];
   private server: Server | null = null;
   url = '';
 
@@ -39,21 +43,17 @@ export class FakeForge {
       res.writeHead(status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(value));
     };
-    const auth = String(req.headers.authorization ?? '');
-    if (auth !== `Bearer ${this.token}` && auth !== `token ${this.token}`)
+    if (String(req.headers.authorization ?? '') !== `token ${this.token}`)
       return send(401, { message: 'Bad credentials' });
     const path = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
-    if (req.method === 'POST' && path === '/graphql') {
-      this.readied.push(String((body.variables as Json | undefined)?.id ?? ''));
-      for (const pull of this.pulls.values()) pull.draft = false;
-      return send(200, { data: {} });
-    }
-    const status = /\/commits\/([0-9a-f]{40})\/(status|check-runs)$/.exec(path);
+    const status = /\/commits\/([0-9a-f]{40})\/status$/.exec(path);
     if (status) {
-      const states = this.statuses.get(status[1] ?? '') ?? [];
-      return status[2] === 'status'
-        ? send(200, { statuses: states.map((state) => ({ state })) })
-        : send(200, { check_runs: [] });
+      const sha = status[1] ?? '';
+      this.checked.push(sha);
+      const statuses = (this.statuses.get(sha) ?? []).map((s) =>
+        typeof s === 'string' ? { state: s, context: 'ci' } : s,
+      );
+      return send(200, { statuses });
     }
     const pull = /\/pulls\/(\d+)(\/merge)?$/.exec(path);
     const found = pull ? this.pulls.get(Number(pull[1])) : undefined;
@@ -62,15 +62,12 @@ export class FakeForge {
       return send(200, {
         state: found.merged ? 'closed' : 'open',
         merged: found.merged,
-        draft: found.draft,
-        node_id: `PR_${pull[1]}`,
         head: { sha: found.sha },
       });
-    if (found.draft) return send(405, { message: 'Pull Request is still a draft' });
-    const sha = String(body.sha ?? body.head_commit_id ?? '');
+    const sha = String(body.head_commit_id ?? '');
     if (sha !== found.sha) return send(409, { message: 'Head branch was modified' });
     found.merged = true;
-    this.merged.push([String(body.merge_method ?? body.Do), Number(pull[1]), sha]);
-    return send(200, { merged: true });
+    this.merged.push([String(body.Do), Number(pull[1]), sha]);
+    return send(200, {});
   }
 }

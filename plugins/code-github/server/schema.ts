@@ -4,7 +4,7 @@
 import { TableColumns } from '../../../apps/server/src/plugin-api';
 
 const { integer, jsonb, pgSchema, text, timestamp, uuid } = TableColumns;
-import type { PullStatus, TaskAskStatus } from './tables';
+import type { PullCi, PullStatus, TaskAskStatus } from './tables';
 
 const codeGithubSchema = pgSchema('code_github');
 
@@ -26,6 +26,9 @@ export const pulls = codeGithubSchema.table('pulls', {
   merge_approval_id: uuid('merge_approval_id'),
   merge_asked_at: timestamp('merge_asked_at', { withTimezone: true }),
   merge_error: text('merge_error'),
+  ci: text('ci').$type<PullCi>(),
+  preview_url: text('preview_url'),
+  ci_checked_at: timestamp('ci_checked_at', { withTimezone: true }),
 });
 
 /** code_github.repos */

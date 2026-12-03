@@ -51,6 +51,11 @@ export class PullView {
       checks: r.checks as { command: string; ok: boolean }[],
       status: r.status,
       version: r.version,
+      /** 저장소 CI의 상태 (반복 작업이 읽은 것, 아직 못 봤으면 null) · CI가 남긴 미리 보기 주소 (Moida 2 S2) */
+      ci: r.ci,
+      previewUrl: r.preview_url,
+      ciCheckedAt: r.ci_checked_at?.toISOString() ?? null,
+      mergeError: r.merge_error,
       updatedAt: r.updated_at.toISOString(),
     };
   }
@@ -79,8 +84,6 @@ export class CredentialView {
   constructor(
     private readonly token: string,
     private readonly apiUrl: string,
-    /** 저장소 서비스: github · forgejo (Moida 2 S2) */
-    private readonly forge: string,
     /** "고쳐 달라"로 다시 온 일이면 이미 연 PR */
     private readonly pull: Readonly<PullRow> | null,
   ) {}
@@ -89,7 +92,8 @@ export class CredentialView {
     return {
       token: this.token,
       api_url: this.apiUrl,
-      forge: this.forge,
+      /** 저장소 서비스는 Forgejo 하나 (D3). 이 칸을 읽는 옛 러너를 위해 남긴다 */
+      forge: 'forgejo',
       pull: this.pull ? { number: this.pull.number, branch: this.pull.branch } : null,
     };
   }
@@ -144,6 +148,15 @@ export class MergeReportedView {
 
   toJSON() {
     return { done: this.done };
+  }
+}
+
+/** 반복 작업 CiJob이 CI 상태를 읽을 열린 PR */
+export class CiQueueView {
+  constructor(private readonly rows: readonly { id: string; head_sha: string; url: string }[]) {}
+
+  toJSON() {
+    return { pulls: this.rows.map((r) => ({ id: r.id, headSha: r.head_sha, url: r.url })) };
   }
 }
 

@@ -4,11 +4,11 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react';
 const chatAbout = (repo: { name: string }) =>
   `/admin?${new URLSearchParams({ draft: `${repo.name} 저장소에서 고쳐 주세요: ` }).toString()}`;
 
-// code-github의 콘솔 화면 (운영 › 코드). 코드 작업을 GitHub와 잇는다.
+// code-github의 콘솔 화면 (운영 › 코드). 코드 작업을 내 서버의 Forgejo와 잇는다 (Moida 2 S2 · D3, GitHub는 미러).
 //   저장소: 등록 · 고치기 · 보관. 칸이 돌리는 명령(setup · checks)은 여기 적은 것만 쓴다
 //   일 맡기기: 대화로 (2026-11-28 정리). 저장소 이름을 채운 새 대화를 열고, 대표가 code_ask_task로 코드 작업을 올린다.
-//     코드 러너 칸이 고쳐 draft PR을 열고 승인을 올린다
-//   PR: 러너가 연 PR. 주인이 GitHub에서 머지한 뒤 승인하면 작업이 끝난다
+//     코드 러너 칸이 고쳐 PR을 열고 승인을 올린다
+//   PR: 러너가 연 PR. 승인하면 서버가 CI 통과를 보고 머지한다 (승인 = 머지)
 // 화면은 react와 이 폴더만 가져온다: 서버 호출(call)과 알림(notify)은 콘솔이 넘겨 준다.
 
 type Reply = { ok: true; data: unknown } | { ok: false; message: string };
@@ -65,8 +65,8 @@ export default function CodePage({ call, notify }: Props) {
   return (
     <div className="stack">
       <p className="note">
-        저장소를 등록하고 일을 맡기면 샌드박스의 AI가 고쳐 draft PR을 열고 승인을 올려요. GitHub에서
-        머지한 뒤 승인하면 작업이 끝나요. 토큰은 설정 › 플러그인 › code-github에 넣어요
+        저장소를 등록하고 일을 맡기면 샌드박스의 AI가 고쳐 PR을 열고 승인을 올려요. 승인하면 CI가
+        통과한 뒤 서버가 머지해요. Forgejo 토큰 · API 주소는 설정 › 플러그인 › code-github에 넣어요
       </p>
       <AddRepo call={call} notify={notify} onAdded={load} />
       {repos === null ? (
@@ -120,7 +120,7 @@ function AddRepo({ call, notify, onAdded }: Props & { onAdded: () => void }) {
           type="url"
           required
           value={url}
-          placeholder="https://github.com/me/app"
+          placeholder="https://git.example.com/me/app"
           onChange={(e) => setUrl(e.target.value)}
         />
       </label>

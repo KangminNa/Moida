@@ -3,6 +3,8 @@
 export class AppScaffold {
   /** 빌드 도구 (Vite 하나, 2026-11-28 사용자 결정). 판은 정확히 고정한다 */
   static readonly VITE = '6.3.5';
+  /** 앱 동작 테스트 (Playwright Test, CI의 e2e). CI 이미지 판과 같아야 한다 */
+  static readonly PLAYWRIGHT = '1.52.0';
 
   private constructor(
     /** 폴더 기준 이름 → 내용 */
@@ -24,6 +26,7 @@ export class AppScaffold {
       files.set('package.json', AppScaffold.pkg(name));
       files.set('.gitignore', 'node_modules\ndist\n');
       files.set('.forgejo/workflows/ci.yml', AppScaffold.CI);
+      files.set('playwright.config.js', AppScaffold.PLAYWRIGHT_CONFIG);
     }
     return new AppScaffold(files);
   }
@@ -180,9 +183,10 @@ export default defineConfig({
 `;
 
   /**
-   * 앱 저장소의 CI (Moida 2 S2 코드 공장, docs/운영.md 8.2): PR마다 빌드 · 테스트(있으면) · 비밀값 검사(gitleaks).
+   * 앱 저장소의 CI (Moida 2 S2 코드 공장, docs/운영.md 8.2): PR마다 빌드 · 테스트(있으면) · Playwright Test(tests/가 있으면) · 비밀값 검사(gitleaks).
    * 앱 규칙 검사(moida app check)는 배포(moida app deploy)와 칸 러너가 한다: CI 이미지에 Moida CLI가 없다.
    * Forgejo Actions(GitHub Actions와 같은 문법)용. 승인 = 머지는 이 검사가 통과한 PR만 한다 (code-github의 MergeJob).
+   * 미리 보기 주소는 CI가 커밋 상태(context에 preview가 든 것)의 target_url로 남기면 승인 카드에 실린다 (docs/코드작업.md).
    * 러너의 이름표(runs-on)와 이미지 판은 내 Forgejo 러너 설정에 맞춘다 (docker-compose.forge.yml)
    */
   private static readonly CI = `name: ci
@@ -196,6 +200,14 @@ jobs:
       - run: npm install
       - run: npm run build
       - run: npm test --if-present
+  e2e:
+    runs-on: docker
+    container: mcr.microsoft.com/playwright:v${AppScaffold.PLAYWRIGHT}-noble
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install
+      - run: npm run build
+      - run: if [ -d tests ]; then npx playwright test; else echo "tests/ 없음"; fi
   secrets:
     runs-on: docker
     container: ghcr.io/gitleaks/gitleaks:latest
@@ -204,13 +216,33 @@ jobs:
       - run: gitleaks dir . --redact --no-banner
 `;
 
+  /** 앱 동작 테스트 (skills/moida-make/references/app-tests.md): 빌드한 dist/를 띄워 데스크톱 · 폰 크기로 */
+  private static readonly PLAYWRIGHT_CONFIG =
+    `import { defineConfig, devices } from '@playwright/test';
+
+export default defineConfig({
+  testDir: 'tests',
+  use: { baseURL: 'http://127.0.0.1:4173' },
+  webServer: { command: 'npx vite preview --host 127.0.0.1 --port 4173', port: 4173 },
+  projects: [
+    { name: 'desktop', use: { ...devices['Desktop Chrome'] } },
+    { name: 'phone', use: { ...devices['Pixel 7'] } },
+  ],
+});
+`;
+
   private static pkg(name: string): string {
     const raw = {
       name,
       private: true,
       type: 'module',
-      scripts: { dev: 'vite', build: 'vite build', check: 'moida app check .' },
-      devDependencies: { vite: AppScaffold.VITE },
+      scripts: {
+        dev: 'vite',
+        build: 'vite build',
+        check: 'moida app check .',
+        e2e: 'playwright test',
+      },
+      devDependencies: { vite: AppScaffold.VITE, '@playwright/test': AppScaffold.PLAYWRIGHT },
     };
     return `${JSON.stringify(raw, null, 2)}\n`;
   }
