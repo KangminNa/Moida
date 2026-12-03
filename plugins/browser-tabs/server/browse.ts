@@ -26,8 +26,6 @@ export class BrowserJob extends Command<{ taskId: string }> {
   constructor(
     /** autoRepeatTools: 되풀이되는 읽기 일을 묻지 않고 도구로 굳히는가 (설정, 기본 켬) */
     private readonly autoRepeatTools: boolean,
-    /** 사이트 일을 코드(browser_run)로 움직이는가 (설정 browserMode, 기본 code, 2026-11-30) */
-    private readonly browserMode: 'code' | 'mcp' = 'code',
   ) {
     super();
   }
@@ -50,7 +48,7 @@ export class BrowserJob extends Command<{ taskId: string }> {
     const plan = await work.row(clickPlans, { task_id: input.taskId, status: 'approved' });
     const uploaded = place.site ? await lastUpload(work, input.taskId) : null;
     const helped = place.site ? await lastHelped(work, input.taskId) : null;
-    return new JobView(place.site, place.held, build, plan, this.browserMode, uploaded, helped);
+    return new JobView(place.site, place.held, build, plan, uploaded, helped);
   }
 }
 

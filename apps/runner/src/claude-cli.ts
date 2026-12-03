@@ -2,7 +2,6 @@ import { dirname } from 'node:path';
 import { AiProcess } from './ai-process';
 import type { AiStream, AiTool } from './ai-tool';
 import { BrowserMcp } from './browser-mcp';
-import { BrowserRun } from './browser-run';
 import { ClaudeSignin } from './claude-signin';
 import { ClaudeStream } from './claude-stream';
 import { CliRuntime } from './cli-runtime';
@@ -73,10 +72,8 @@ export class ClaudeCli implements AiTool {
   private browser: BrowserMcp | null = null;
   /** 칸의 테스트 브라우저 (Moida 2 S3, 켠 칸에서만) */
   private devtools: DevtoolsMcp | null = null;
-  /** browser_run (사이트 일의 code 모드, 2026-11-30) */
-  private get run(): BrowserRun | null {
-    return this.browser ? BrowserRun.for(this.browser.plan) : null;
-  }
+  /** 로그인된 사이트 일이라 바깥 길을 닫았다 (D5) */
+  private closed = false;
   /** 셸을 여는가: 코드 러너 칸의 자리에서 하는 코드 작업만 */
   private shell = false;
   /** 웹 검색을 여는가: MCP가 붙는 일 (연결 확인은 도구가 없다) */
@@ -121,10 +118,12 @@ export class ClaudeCli implements AiTool {
     this.browser = runToken === null ? null : BrowserMcp.for(job, this.browserUrl);
     this.devtools = DevtoolsMcp.for(job);
     this.shell = job.sandboxed && room !== null && runToken !== null;
+    // 로그인된 사이트 일은 바깥 길을 닫는다 (D5): 내장 웹 검색 · 바깥 MCP 도구 · 바깥 주소를 여는 Moida 도구 없이
+    this.closed = this.browser?.loggedIn ?? false;
     // 웹 검색: 서버의 web_search가 있으면 그 길 하나 (내장 WebSearch를 끈다, Moida 2 찾기)
-    this.web = runToken !== null && !job.runtime.serverSearch;
+    this.web = runToken !== null && !job.runtime.serverSearch && !this.closed;
     this.runtime = job.runtime;
-    this.tools = runToken === null || job.sandboxed ? [] : job.runtime.tools;
+    this.tools = runToken === null || job.sandboxed || this.closed ? [] : job.runtime.tools;
     this.memo = runToken !== null && job.lineage !== null;
     this.keep = place !== null;
     this.resumeFrom = place === null ? null : (job.lineage?.resumeFrom ?? null);
@@ -150,7 +149,6 @@ export class ClaudeCli implements AiTool {
       [
         ClaudeStream.SERVER,
         ...(this.browser ? [BrowserMcp.SERVER] : []),
-        ...(this.run ? [BrowserRun.SERVER] : []),
         ...(this.devtools ? [DevtoolsMcp.SERVER] : []),
         ...this.tools.map((t) => t.server),
       ],
@@ -188,8 +186,6 @@ export class ClaudeCli implements AiTool {
     };
     if (browser)
       servers[BrowserMcp.SERVER] = { type: 'stdio', command: browser.command, args: browser.args };
-    const run = browser ? BrowserRun.for(browser.plan) : null;
-    if (run) servers[BrowserRun.SERVER] = { type: 'stdio', command: run.command, args: run.args };
     if (devtools)
       servers[DevtoolsMcp.SERVER] = {
         type: 'stdio',
@@ -246,18 +242,12 @@ export class ClaudeCli implements AiTool {
       '--allowedTools',
       `mcp__${ClaudeStream.SERVER}__*`,
       ...(this.browser ? [`mcp__${BrowserMcp.SERVER}__*`] : []),
-      ...(this.run ? [`mcp__${BrowserRun.SERVER}__*`] : []),
       ...(this.devtools ? [`mcp__${DevtoolsMcp.SERVER}__*`] : []),
       ...this.tools.map((t) => `mcp__${t.server}__*`),
       ...(workspace.skillReady ? [ClaudeCli.SKILL_TOOL] : []),
       ...(this.shell ? ClaudeCli.CODE_TOOLS : []),
       ...(this.web ? [ClaudeCli.WEB_TOOL] : []),
-      ...(this.browser
-        ? [
-            '--disallowedTools',
-            ...BrowserMcp.BLOCKED_TOOLS.map((t) => `mcp__${BrowserMcp.SERVER}__${t}`),
-          ]
-        : []),
+      ...this.disallowed(),
       // 코드 러너 칸의 결과물 폴더는 저장소(작업 폴더) 밖이라 따로 열어 준다. 값을 여럿 받는 옵션이라 다음 옵션 앞에 둔다
       ...(workspace.outputsStage === null ? [] : ['--add-dir', workspace.outputsDir]),
       ...(workspace.inputsDir === null ? [] : ['--add-dir', workspace.inputsDir]),
@@ -268,6 +258,20 @@ export class ClaudeCli implements AiTool {
       '--permission-mode',
       'acceptEdits',
     ];
+  }
+
+  /** 막는 도구: Playwright의 스크립트 · 파일 올리기, 로그인된 사이트 일의 바깥 길(D5), 사이트 일의 DevTools 조작 */
+  private disallowed(): readonly string[] {
+    const names = [
+      ...(this.browser
+        ? BrowserMcp.BLOCKED_TOOLS.map((t) => `mcp__${BrowserMcp.SERVER}__${t}`)
+        : []),
+      ...(this.closed
+        ? BrowserMcp.CLOSED_MOIDA_TOOLS.map((t) => `mcp__${ClaudeStream.SERVER}__${t}`)
+        : []),
+      ...(this.devtools?.blocked ?? []).map((t) => `mcp__${DevtoolsMcp.SERVER}__${t}`),
+    ];
+    return names.length === 0 ? [] : ['--disallowedTools', ...names];
   }
 
   /** 모델 · 생각 강도. 비었으면 CLI의 기본이라 넘기지 않는다 */

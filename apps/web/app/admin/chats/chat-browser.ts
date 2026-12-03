@@ -1,7 +1,8 @@
 // 대화 옆 칸 브라우저 화면 (2026-11-30): 그 대화의 브라우저 일이 쓰는 탭만 보여 준다.
 // 서버(GET /api/p/browser-tabs/screen/live · 흘려보내기 screen/live/stream)는 공간의 도는 브라우저 일을 모두 알려 주고,
 // 여기서 이 대화의 작업만 고른다. 다른 대화의 일 · 사람이 연 탭은 보이지 않는다 (일 → 탭 id는 러너가 알린 것만).
-// 2026-12-01: 맡기자마자 연다(러너를 기다림 · 탭을 여는 중), 같이 하기는 도와주세요, 내가 하기는 남은 시간,
+// 2026-12-01: 맡기자마자 연다(러너를 기다림 · 탭을 여는 중), 같이 하기는 도와주세요, 내가 쥔 동안은 남은 시간,
+// 2026-12-03 탭 주인 하나: 탭의 주인은 일(task) 또는 관리자(me). 예전의 사람 우선 기다림 · 지금 하게 하기는 없앴다.
 // 끝나도 접지 않고 마지막 화면을 둔다 (사용자가 접거나 닫을 때만)
 
 import type { BrowserLive, ChatTeamMember } from '../../_task/types';
@@ -11,16 +12,11 @@ export type LiveJob = BrowserLive['jobs'][number];
 /** 대화의 끝나지 않은 작업 한 줄 (대화 상세의 team) */
 export type TeamTask = Pick<ChatTeamMember, 'taskId' | 'kind' | 'status'>;
 
-/** 기다린 지 이만큼 지나면 "지금 하게 하기"를 띄운다 */
-export const STUCK_MS = 10 * 60_000;
 /** 브라우저 일의 종류 (task-kinds.json) */
 const BROWSE = 'browse';
 
-/**
- * 옆 칸의 상태: 러너를 기다림 · 탭을 여는 중 · 보는 중 · 내가 하는 중 · 사람이 쓰는 중이라 기다림 ·
- * 오래 기다림(지금 하게 하기) · 같이 하기(도와주세요) · 끝남
- */
-export type Phase = 'queued' | 'opening' | 'live' | 'held' | 'waiting' | 'stuck' | 'help' | 'done';
+/** 옆 칸의 상태: 러너를 기다림 · 탭을 여는 중 · AI가 쓰는 중 · 내가 쓰는 중 · 같이 하기(도와주세요) · 끝남 */
+export type Phase = 'queued' | 'opening' | 'live' | 'held' | 'help' | 'done';
 
 /** 옆 칸이 보일 일 하나: 아직 러너가 알리지 않았으면 job이 없다 */
 export type Shown = { taskId: string; job: LiveJob | null; phase: Phase };
@@ -38,16 +34,13 @@ export function jobOf(jobs: readonly LiveJob[], ids: ReadonlySet<string>): LiveJ
 export function phaseOf(job: LiveJob, now: number, task?: TeamTask): Phase {
   if (job.done) return 'done';
   if (job.help) {
-    // 같이 하기 결재를 기다리는 동안만 도와주세요. 이어서 하기로 다시 대기열에 가면 러너를 기다린다
+    // 같이 하기 결재를 기다리는 동안만 도와주세요. 돌려주기로 다시 대기열에 가면 러너를 기다린다
     if (task?.status === 'waiting') return 'help';
     if (task?.status === 'queued') return 'queued';
     return task ? 'opening' : 'done';
   }
-  if (job.holdUntil && Date.parse(job.holdUntil) > now) return 'held';
-  if (job.waiting !== null) {
-    const since = job.waitingSince ? Date.parse(job.waitingSince) : now;
-    return now - since >= STUCK_MS ? 'stuck' : 'waiting';
-  }
+  // 서버가 알린 주인, 그 뒤 남은 시간이 지났으면 일에게 (다음 알림 전에도 화면이 맞게)
+  if (job.owner === 'me' && (!job.holdUntil || Date.parse(job.holdUntil) > now)) return 'held';
   return job.tabId ? 'live' : 'opening';
 }
 
@@ -81,7 +74,7 @@ export function shownOf(
   return ended ? { taskId: ended.taskId, job: ended, phase: 'done' } : null;
 }
 
-/** 내가 하기의 남은 시간 (분, 올림) */
+/** 관리자가 탭을 쥔 남은 시간 (분, 올림) */
 export function minutesLeft(until: string | null, now: number): number {
   if (!until) return 0;
   return Math.max(0, Math.ceil((Date.parse(until) - now) / 60_000));

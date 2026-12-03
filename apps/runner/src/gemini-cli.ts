@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { AiProcess } from './ai-process';
 import type { AiStream, AiTool } from './ai-tool';
 import { BrowserMcp } from './browser-mcp';
-import { BrowserRun } from './browser-run';
 import type { EngineAdapter } from './engine-adapter';
 import type { ExternalMcp } from './external-mcp';
 import { GeminiStream } from './gemini-stream';
@@ -76,6 +75,8 @@ export class GeminiCli implements AiTool {
         httpUrl: mcpUrl,
         headers: { Authorization: `Bearer $${GeminiCli.TOKEN_ENV}` },
         trust: true,
+        // 로그인된 사이트 일은 바깥 주소를 여는 Moida 도구를 끈다 (D5)
+        ...(browser?.loggedIn ? { excludeTools: [...BrowserMcp.CLOSED_MOIDA_TOOLS] } : {}),
       };
       if (browser)
         servers[BrowserMcp.SERVER] = {
@@ -84,9 +85,6 @@ export class GeminiCli implements AiTool {
           excludeTools: [...BrowserMcp.BLOCKED_TOOLS],
           trust: true,
         };
-      const run = browser ? BrowserRun.for(browser.plan) : null;
-      if (run)
-        servers[BrowserRun.SERVER] = { command: run.command, args: [...run.args], trust: true };
       tools.forEach((tool, i) => {
         const headers = Object.fromEntries(
           Object.keys(tool.headers).map((name, j) => [name, `$${GeminiCli.toolEnv(i, j)}`]),
@@ -98,7 +96,7 @@ export class GeminiCli implements AiTool {
     const off = [
       ...(shell ? [] : [GeminiStream.SHELL]),
       ...GeminiStream.OFF,
-      ...(serverSearch ? [GeminiStream.SEARCH] : []),
+      ...(serverSearch || browser?.loggedIn ? [GeminiStream.SEARCH] : []),
     ];
     return { mcpServers: servers, tools: { exclude: off } };
   }
@@ -130,14 +128,14 @@ export class GeminiCli implements AiTool {
     const mcp = job.runToken === null ? null : this.mcpUrl;
     this.browser = mcp === null ? null : BrowserMcp.for(job, this.browserUrl);
     this.shell = job.sandboxed && room !== null && mcp !== null;
-    this.tools = mcp === null || job.sandboxed ? [] : job.runtime.tools;
+    // 로그인된 사이트 일은 바깥 MCP 도구를 붙이지 않는다 (D5)
+    this.tools = mcp === null || job.sandboxed || this.browser?.loggedIn ? [] : job.runtime.tools;
     this.servers =
       mcp === null
         ? []
         : [
             GeminiStream.SERVER,
             ...(this.browser ? [BrowserMcp.SERVER] : []),
-            ...(this.browser && BrowserRun.for(this.browser.plan) ? [BrowserRun.SERVER] : []),
             ...this.tools.map((t) => t.server),
           ];
     const dir = join(workspace.configDir, '.gemini');

@@ -1,0 +1,15 @@
+# 로그인된 브라우저 옆 러너가 나갈 수 있는 곳 (D5, docs/운영.md · docs/브라우저.md). browser-egress가 시작할 때 읽는다.
+# 로그인된 사이트 일의 AI CLI는 모델 API와 Moida 서버(프록시를 거치지 않고 바로)에만 닿는다. 사이트에는 브라우저가 닿는다
+# (관문의 바깥 가로채기가 그 일의 허용 출처만). 공개 조사는 로그인 없는 둘러보기 일로 맡긴다.
+# 한 줄에 호스트 하나. 앞에 점(.example.com)을 붙이면 하위 도메인 전부. 늘릴 때는 까닭을 주석으로 남긴다.
+
+# AI 회사 API (egress/allow.txt와 같은 근거: Claude Code · Codex 고정 버전으로 확인한 호스트)
+api.anthropic.com
+api.openai.com
+chatgpt.com
+auth.openai.com
+
+# Gemini CLI (확인 전: 고정 버전을 이 프록시로 띄워 본 적 없다)
+generativelanguage.googleapis.com
+cloudcode-pa.googleapis.com
+oauth2.googleapis.com

@@ -18,7 +18,7 @@ import {
   TurnOffIntegration,
 } from './integrations';
 import { LiveBrowser } from './live';
-import { HoldJob, JobLive, LiveScreens, LiveScreensStream, YieldSite } from './live-ops';
+import { JobLive, LiveScreens, LiveScreensStream, OwnTab } from './live-ops';
 import { LoginCard, NextLogin, SaveLogin, SendLogin } from './login-card';
 import { LoginInbox } from './login-inbox';
 import { OriginsNeeded } from './origins';
@@ -77,12 +77,10 @@ export default class BrowserTabsPlugin extends BasePlugin {
     const autoApiTools = moida.settings().get('autoApiTools') !== 'false';
     // 되풀이되는 읽기 일을 묻지 않고 사이트 도구로 굳히는가 (설정 autoRepeatTools, 기본 켬, 2026-11-24). 싫은 도구는 관리자가 지운다
     const autoRepeatTools = moida.settings().get('autoRepeatTools') !== 'false';
-    // 사이트 일을 코드(browser_run)로 움직이는가 (설정 browserMode, 기본 code, 2026-11-30). mcp면 예전처럼 Playwright MCP만
-    const browserMode = moida.settings().get('browserMode') === 'mcp' ? 'mcp' : 'code';
     for (const operation of [
       new ListReads(),
       new RequestRead(),
-      new PendingReads(logins, live, siteLimit),
+      new PendingReads(logins, siteLimit),
       new SaveRead(),
       new AskPageReads(),
       new PageReadResults(),
@@ -95,7 +93,7 @@ export default class BrowserTabsPlugin extends BasePlugin {
       new RequestExplore(),
       new ClearSession(screen),
       new ScreenClear(screen),
-      new BrowserJob(autoRepeatTools, browserMode),
+      new BrowserJob(autoRepeatTools),
       new LoginNeeded(),
       new OriginsNeeded(),
       new HelpNeeded(),
@@ -119,12 +117,11 @@ export default class BrowserTabsPlugin extends BasePlugin {
       new ShotDetail(),
       new ScreenRead(screen, cast),
       new ScreenStreamRead(screen, cast, live),
-      new ScreenControl(cast, screen, live),
+      new ScreenControl(cast, live),
       new JobLive(live),
       new LiveScreens(live),
-      new YieldSite(live),
       new LiveScreensStream(live),
-      new HoldJob(live),
+      new OwnTab(live),
       new ListIntegrations(),
       new IntegrationDetail(),
       new BuildIntegration(),

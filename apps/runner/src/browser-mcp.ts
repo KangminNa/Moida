@@ -1,7 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
-import type { RunFiles } from './browser-run';
 import type { Job } from './job';
 
 /**
@@ -21,11 +20,6 @@ export class BrowsePlan {
      * 둘러보기 · 관문을 못 연 일이면 null (서버 브라우저에 바로)
      */
     readonly gate: string | null = null,
-    /**
-     * code 모드(2026-11-30, browser_run)의 파일. 있으면 관문이 바깥 가로채기를 걸어 두었다:
-     * Playwright MCP도 그 관문으로 붙고 --allowed-origins는 쓰지 않는다 (가로채기는 관문이, AI 쪽의 Fetch 명령은 막힌다)
-     */
-    readonly run: RunFiles | null = null,
   ) {}
 
   get explore(): boolean {
@@ -36,7 +30,7 @@ export class BrowsePlan {
 // 브라우저 작업(browse)에 붙이는 Playwright MCP (@playwright/mcp, 버전 고정). AI CLI가 서버 브라우저를 움직이는 길이다.
 // 서버 브라우저에 CDP로 붙는다 (--cdp-endpoint). 사이트 일은 그 일의 관문(CdpGate)으로 붙어 그 일의 탭만 본다 (2026-11-30).
 // 두 가지로 띄운다 (2차 3단계, 2026-11-14):
-//   사이트 일: 로그인된 프로필을 그대로 쓰고 사이트의 허용 출처만 요청한다 (--allowed-origins, 가드레일).
+//   사이트 일: 로그인된 프로필을 그대로 쓰고 사이트의 허용 출처만 요청한다 (관문의 바깥 가로채기. 관문을 못 열면 --allowed-origins).
 //     MCP가 끝나도 AI가 채운 탭은 남는다 (시험으로 확인): 러너가 그 탭의 마지막 버튼을 붙잡아 결재 뒤에 누른다
 //   둘러보기: 일마다 새 빈 컨텍스트(--isolated: 로그인 쿠키가 없고 MCP가 끝나면 사라진다)를 러너의 프록시로만 내보낸다
 //     (--proxy-server: 이 서버 · 내부망 · 메타데이터 주소를 막는다, ExploreProxy)
@@ -51,6 +45,15 @@ export class BrowserMcp {
    * Claude는 --disallowedTools, Codex는 config.toml의 disabled_tools로 막는다
    */
   static readonly BLOCKED_TOOLS: readonly string[] = ['browser_evaluate', 'browser_file_upload'];
+  /**
+   * 로그인된 사이트 일에서 AI에게 주지 않는 Moida 도구 (D5, 2026-12-03): 서버가 대신 바깥 주소를 여는 길이다.
+   * 로그인된 페이지에서 읽은 값을 주소에 실어 바깥으로 보내지 못하게. 공개 조사는 로그인 없는 둘러보기 일로 맡긴다
+   */
+  static readonly CLOSED_MOIDA_TOOLS: readonly string[] = [
+    'read_url',
+    'web_search',
+    'browser_read',
+  ];
   /** 브라우저가 살아 있는지 묻는 시간 */
   static readonly PROBE_MS = 3_000;
 
@@ -90,12 +93,21 @@ export class BrowserMcp {
     return process.execPath;
   }
 
+  /**
+   * 로그인된 프로필에서 도는 사이트 일인가 (D5): AI CLI의 웹 검색 · 바깥 MCP 도구 · 바깥 주소를 여는 Moida 도구를 끈다.
+   * 그 일의 바깥 길은 모델 API · Moida 서버 · 그 사이트(관문의 허용 출처)뿐이다
+   */
+  get loggedIn(): boolean {
+    return !this.plan.explore;
+  }
+
   get args(): readonly string[] {
     const { plan } = this;
     const where = plan.proxy
       ? ['--isolated', '--proxy-server', plan.proxy]
-      : plan.run !== null
-        ? []
+      : plan.gate !== null
+        ? // 관문이 바깥 가로채기(FetchGuard)로 허용 출처를 지킨다 (리다이렉트 · 새 탭 포함). AI 쪽의 Fetch 명령은 관문이 막는다
+          []
         : ['--allowed-origins', plan.origins.join(';')];
     return [
       BrowserMcp.cli(),

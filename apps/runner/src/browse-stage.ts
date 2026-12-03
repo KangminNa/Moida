@@ -5,12 +5,11 @@ import { ApprovalAsk } from './approval-ask';
 import { BrowseHelp } from './browse-help';
 import type { BrowseJob } from './browse-job';
 import { type AskedApproval, BrowseLogin } from './browse-login';
-import { BrowseRunLog } from './browse-run-log';
 import type { BrowserHost } from './browser-host';
 import { BrowsePlan } from './browser-mcp';
 import { BrowserPages, type BrowserTab } from './browser-page';
 import type { BrowserSlot } from './browser-slot';
-import type { BrowserStop } from './browser-stop';
+import { BrowserStop, BrowserStopProblem } from './browser-stop';
 import { BrowserUnavailable } from './browser-tabs';
 import { CdpGate } from './cdp-gate';
 import { ExploreProxy } from './explore-proxy';
@@ -139,20 +138,20 @@ export class BrowseStage implements SandboxStage {
       if (opened) turn.follow(this.pages, null, new Set(opened.map((t) => t.id)));
       return null;
     }
-    // 같은 사이트는 차례로, 사람이 그 사이트를 쓰는 중이면 기다린다 (SiteTurn, 2026-11-30)
-    this.free = await turn.take(site.startUrl, signal, note);
+    // 같은 사이트는 차례로 (SiteTurn, 2026-11-30)
+    this.free = await turn.take(site.startUrl, signal);
     if (this.free === null) return RunEnding.release(BrowseStage.STOPPING);
     note(new RunEvent(RunEvent.READ, `사이트: ${site.name}`, 0));
     try {
       const tabs = await this.pages.tabs(signal);
       this.before = new Set(tabs.map((t) => t.id));
       if (!this.plan.loginNeeded) {
-        // code 모드면 관문이 바깥 가로채기를 건다 (browser_run · Playwright MCP 모두 그 관문으로)
+        // 관문이 바깥 가로채기를 건다: Playwright MCP는 이 관문으로만 붙어 이 일의 탭 · 허용 출처만 쓴다 (2026-12-03, D7)
         // 승인 뒤 파일을 넣은 탭이 있으면 그 탭에서 이어 간다 (2026-11-30): 관문이 그 탭을 이 일의 탭으로 허락한다
         // 같이 하기에서 "이어서 하기"로 왔으면 남긴 탭에서 (2026-11-30): 사람이 바꾼 화면을 한 장 남겨 AI가 먼저 본다
         const { keep, url } = await BrowseHelp.reuse(this.pages, tabs, this.plan, this.dir, signal);
         this.helpedUrl = url;
-        this.gate = await CdpGate.forJob(this.host, this.plan.code ? site.origins : null, keep);
+        this.gate = await CdpGate.forJob(this.host, site.origins, keep);
         this.tap = NetworkTap.forJob(this.pages, site.origins, this.gate?.scope.targets ?? null);
         this.tap.start();
         // 관문이 있으면 내가 하기(사람이 쥠)를 관문의 붙잡기로 받는다 (2026-12-01)
@@ -201,14 +200,12 @@ export class BrowseStage implements SandboxStage {
       left: plan.clickPlan?.left ?? null,
       uploaded: plan.uploaded?.line ?? null,
       helped: plan.helped?.line(this.helpedUrl) ?? null,
-      code: this.gate?.origins != null,
     });
     const browse = new BrowsePlan(
       site?.origins ?? [],
       join(dir, 'steps'),
       this.proxy?.url ?? null,
       this.gate?.url ?? null,
-      this.gate?.origins != null ? BrowseRunLog.files(dir) : null,
     );
     const build = plan.build ? `\n\n${SiteBuild.part(prompts, plan.build)}` : '';
     return this.job.withBrowse(browse, part + build);
@@ -232,8 +229,7 @@ export class BrowseStage implements SandboxStage {
     this.presses = null;
     if (this.dir)
       await new StepShots(this.server, this.job.taskId).ship(join(this.dir, 'steps'), signal, note);
-    if (this.dir) await BrowseRunLog.ship(this.dir, note);
-    // 관문의 바깥 가로채기가 막은 것도 합친다 (code 모드: 탭 이동 · 새 탭 포함, 2026-11-30)
+    // 관문의 바깥 가로채기가 막은 것도 합친다 (탭 이동 · 새 탭 포함, 2026-11-30)
     const gated = this.gate?.blocked();
     if (this.tap)
       this.blocked = await this.tap.ship(this.server.siteTools, this.job.taskId, note, gated);
@@ -254,10 +250,13 @@ export class BrowseStage implements SandboxStage {
       return built.ending;
     }
     const done = RunEnding.submit('끝났어요', RunResult.done(summary, redactor));
-    const read = await BrowseRunLog.stopOrProblem(workDir, this.dir);
-    if (read !== null && 'problem' in read)
-      return failed(`멈춘 자리를 읽지 못했어요: ${read.problem}`);
-    const stop: BrowserStop | null = read;
+    let stop: BrowserStop | null;
+    try {
+      stop = await BrowserStop.read(join(workDir, BrowserStop.FILE));
+    } catch (error) {
+      if (!(error instanceof BrowserStopProblem)) throw error;
+      return failed(`멈춘 자리를 읽지 못했어요: ${error.message}`);
+    }
     const site = this.plan?.site ?? null;
     if (stop === null) return done;
     // 사람이 해야 하는 화면: 사이트 일이면 AI가 연 탭을, 둘러보기면 유지 프로필에 같은 주소를 열어 (등록 없이, 2026-11-19)

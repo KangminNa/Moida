@@ -4,9 +4,9 @@ import { after, before, describe, test } from 'node:test';
 import { OutboxWorker } from '../modules/platform';
 import { ApiClient, TestUser } from './api-client';
 
-// 대화 옆 칸 화면 · 사이트 단위 잠금 · 사람 우선 (browser-tabs 0.23, 2026-11-30).
-// 러너가 browser_job_live로 그 일의 탭 · 기다림을 알리고, 관리자는 screen/live로 보고 screen/yield로 "지금 하게 하기"를 누른다.
-// 사람이 쓰는 중의 기록(screen/control)은 브라우저가 있어야 해 server/screen.test.ts가 가짜 CDP로 본다.
+// 대화 옆 칸 화면 · 탭의 주인 (browser-tabs 0.23, 2026-11-30, 2026-12-03 탭 주인 하나).
+// 러너가 browser_job_live로 그 일의 탭을 알리고, 관리자는 screen/live로 보고 screen/owner로 내가 하기 · 돌려주기를 누른다.
+// 탭을 조작해 쥐는 것(screen/control)은 브라우저가 있어야 해 server/live.test.ts · screen.test.ts가 본다.
 // 보는 사람별: 방문자 · write 기기(403), 그 일을 쥐지 않은 러너(거절), 쥔 러너, 관리자.
 
 type Json = Record<string, unknown>;
@@ -108,8 +108,8 @@ after(async () => {
   await api.close();
 });
 
-describe('대화 옆 칸 화면 · 사람 우선 (2026-11-30)', () => {
-  test('방문자 · write 기기는 도는 일 보기 · 지금 하게 하기를 못 한다 (403)', async () => {
+describe('대화 옆 칸 화면 · 탭의 주인 (2026-12-03)', () => {
+  test('방문자 · write 기기는 도는 일 보기 · 주인 바꾸기를 못 한다 (403)', async () => {
     for (const headers of [{}, writer]) {
       const list = await api.request(
         'GET',
@@ -119,76 +119,101 @@ describe('대화 옆 칸 화면 · 사람 우선 (2026-11-30)', () => {
         headers,
       );
       assert.equal(list.status, 403, list.text);
-      const go = await api.request(
+      const own = await api.request(
         'POST',
-        `${BASE}/screen/yield`,
+        `${BASE}/screen/owner`,
         TestUser.visitor,
-        { domain: 'a.com' },
+        { taskId: randomUUID(), owner: 'me' },
         headers,
       );
-      assert.equal(go.status, 403, go.text);
+      assert.equal(own.status, 403, own.text);
     }
   });
 
-  test('러너가 알린 일의 탭 · 기다림을 관리자가 보고, 그 일을 쥐지 않은 러너는 알리지 못한다', async () => {
+  test('러너가 알린 일의 탭을 관리자가 보고, 그 일을 쥐지 않은 러너는 알리지 못한다', async () => {
     const taskId = await siteTask();
     const refused = await tool(other, 'browser_job_live', {
       task_id: taskId,
       tab_id: 'A'.repeat(32),
     });
     assert.equal(refused.ok, false, '임대를 쥐지 않은 러너');
-    const waiting = await tool(runner, 'browser_job_live', {
-      task_id: taskId,
-      waiting: 'live.example',
-    });
-    assert.equal(waiting.ok, true, JSON.stringify(waiting.body));
-    assert.equal(waiting.body.waiting, 'live.example');
-    let live = ok(await api.get(`${BASE}/screen/live`, owner));
-    let job = (live.jobs as Json[]).find((j) => j.taskId === taskId);
-    assert.equal(job?.waiting, 'live.example');
-    assert.equal(
-      typeof job?.waitingSince,
-      'string',
-      '기다린 때 (10분 넘으면 옆 칸이 지금 하게 하기를 띄운다)',
-    );
     const moved = await tool(runner, 'browser_job_live', {
       task_id: taskId,
       tab_id: 'B'.repeat(32),
       page_url: 'https://live.example/write',
     });
     assert.equal(moved.ok, true, JSON.stringify(moved.body));
-    live = ok(await api.get(`${BASE}/screen/live`, owner));
-    job = (live.jobs as Json[]).find((j) => j.taskId === taskId);
+    assert.equal(moved.body.held, false);
+    let live = ok(await api.get(`${BASE}/screen/live`, owner));
+    let job = (live.jobs as Json[]).find((j) => j.taskId === taskId);
     assert.deepEqual(
-      [job?.tabId, job?.url, job?.waiting],
-      ['B'.repeat(32), 'https://live.example/write', null],
+      [job?.tabId, job?.url, job?.owner, job?.waiting],
+      ['B'.repeat(32), 'https://live.example/write', 'task', undefined],
     );
     const done = await tool(runner, 'browser_job_live', { task_id: taskId, done: true });
     assert.equal(done.ok, true, JSON.stringify(done.body));
     live = ok(await api.get(`${BASE}/screen/live`, owner));
-    assert.equal(
-      (live.jobs as Json[]).find((j) => j.taskId === taskId)?.done,
-      true,
-      '끝나도 잠깐 남아 마지막 화면',
-    );
+    job = (live.jobs as Json[]).find((j) => j.taskId === taskId);
+    assert.equal(job?.done, true, '끝나도 잠깐 남아 마지막 화면');
   });
 
-  test('이상한 탭 id · 도메인은 400, 지금 하게 하기는 목록을 돌려준다', async () => {
-    const taskId = randomUUID();
-    const bad = await tool(runner, 'browser_job_live', { task_id: taskId, tab_id: '../x' });
+  test('내가 하기 · 돌려주기: 관문이 있는 도는 일만, 러너의 답에 held가 실린다', async () => {
+    const taskId = await siteTask();
+    const noGate = await tool(runner, 'browser_job_live', {
+      task_id: taskId,
+      tab_id: 'C'.repeat(32),
+    });
+    assert.equal(noGate.ok, true, JSON.stringify(noGate.body));
+    const refused = await api.request('POST', `${BASE}/screen/owner`, owner, {
+      taskId,
+      owner: 'me',
+    });
+    assert.equal(refused.status, 404, '관문이 없는 일은 쥘 수 없다');
+    await tool(runner, 'browser_job_live', {
+      task_id: taskId,
+      tab_id: 'C'.repeat(32),
+      can_hold: true,
+    });
+    const held = ok(
+      await api.request('POST', `${BASE}/screen/owner`, owner, { taskId, owner: 'me' }),
+    );
+    const mine = (held.jobs as Json[]).find((j) => j.taskId === taskId);
+    assert.equal(mine?.owner, 'me');
+    assert.equal(typeof mine?.holdUntil, 'string');
+    const told = await tool(runner, 'browser_job_live', {
+      task_id: taskId,
+      tab_id: 'C'.repeat(32),
+      can_hold: true,
+    });
+    assert.equal(told.body.held, true, '러너는 AI의 명령을 붙잡는다');
+    ok(await api.request('POST', `${BASE}/screen/owner`, owner, { taskId, owner: 'task' }));
+    const back = await tool(runner, 'browser_job_live', {
+      task_id: taskId,
+      tab_id: 'C'.repeat(32),
+      can_hold: true,
+    });
+    assert.equal(back.body.held, false, '돌려주면 AI가 이어 간다');
+  });
+
+  test('이상한 탭 id · 주인은 400, 도는 일이 아니면 404', async () => {
+    const bad = await tool(runner, 'browser_job_live', { task_id: randomUUID(), tab_id: '../x' });
     assert.equal(bad.ok, false);
-    const badDomain = await api.request('POST', `${BASE}/screen/yield`, owner, { domain: 'a b' });
-    assert.equal(badDomain.status, 400, badDomain.text);
-    const yielded = ok(
-      await api.request('POST', `${BASE}/screen/yield`, owner, { domain: 'live.example' }),
-    );
-    assert.ok(Array.isArray(yielded.jobs) && Array.isArray(yielded.human));
+    const badOwner = await api.request('POST', `${BASE}/screen/owner`, owner, {
+      taskId: randomUUID(),
+      owner: 'ai',
+    });
+    assert.equal(badOwner.status, 400, badOwner.text);
+    const none = await api.request('POST', `${BASE}/screen/owner`, owner, {
+      taskId: randomUUID(),
+      owner: 'me',
+    });
+    assert.equal(none.status, 404, none.text);
   });
 
-  test('러너가 묻는 browser_tab_pending에 사이트 동시 수와 사람이 쓰는 중인 사이트가 실린다', async () => {
+  test('러너가 묻는 browser_tab_pending에 사이트 동시 수가 실린다', async () => {
     const pending = await tool(runner, 'browser_tab_pending');
     assert.equal(pending.ok, true, JSON.stringify(pending.body));
     assert.equal(pending.body.site_limit, 3, '기본 3 (browser-tabs 설정 siteConcurrency)');
-    assert.deepEqual(pending.body.human_busy, []);
+    assert.equal(pending.body.human_busy, undefined, '사람 우선은 없앴다 (2026-12-03)');
   });
 });

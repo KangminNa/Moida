@@ -14,20 +14,19 @@ import { jobOf, known, type LiveJob, minutesLeft, shownOf, type TeamTask } from 
 // (러너를 기다림 → 탭을 여는 중 → 일하는 화면). 그 일의 탭만 보인다 (서버가 알린 일 → 탭 id, chat-browser.ts).
 // 화면은 패키지의 Screen(pin, 누르고 칠 수 있다)이라 승인 카드 · 같이 하기 카드가 오면 이 칸에서 바로 조작한다.
 // 일이 끝나도 접지 않고 마지막 화면을 둔다 (접기 · 닫기는 사용자가). 같이 하기를 기다리는 동안은 "도와주세요".
-// [내가 하기]를 누르면 그 일의 브라우저를 사람이 쥐고(10분) AI는 기다린다, [AI에게 넘기기]로 돌려준다.
+// 탭의 주인은 하나다 (2026-12-03): 화면을 누르거나 [내가 하기]를 누르면 관리자가 쥐고(조작할 때마다 10분) AI는 기다린다,
+// [돌려주기]를 누르면 AI가 화면을 다시 읽고 이어 간다. 같이 하기로 멈춘 탭은 카드의 [돌려주기]로.
 // 서버의 바뀜은 흘려보내기(screen/live/stream)로 바로 받고, 열리지 않으면 SLOW_MS마다 묻는다.
-// 사람이 그 사이트를 쓰는 중이라 일이 기다리면 알리고, 10분이 넘으면 [지금 하게 하기](사람 우선 무시)를 띄운다.
 // 폰 폭에서는 대화 위의 접히는 카드다 (globals.css .chat-pane.browse)
 
 const browserCall = callFor('browser-tabs');
 const LIVE = '/api/p/browser-tabs/screen/live';
-const YIELD = '/api/p/browser-tabs/screen/yield';
-const HOLD = '/api/p/browser-tabs/screen/hold';
+const OWNER = '/api/p/browser-tabs/screen/owner';
 /** 흘려보내기가 열리지 않을 때 묻는 간격 */
 const SLOW_MS = 15_000;
 /** 끊긴 흘려보내기를 다시 여는 간격 (실패가 이어지면 늘린다) */
 const RETRY_MS = [1_000, 3_000, 10_000, 30_000];
-/** 남은 시간 · 오래 기다림을 다시 그리는 간격 */
+/** 남은 시간을 다시 그리는 간격 */
 const CLOCK_MS = 15_000;
 
 type View = { ids: ReadonlySet<string>; team: readonly TeamTask[] };
@@ -124,7 +123,6 @@ function useBrowserLive() {
 
 export function ChatBrowser({ ids, team }: View) {
   const { data, reload, take } = useBrowserLive();
-  const yielding = useAction();
   const holding = useAction();
   const [now, setNow] = useState(() => Date.now());
   const [closed, setClosed] = useState<string | null>(null);
@@ -156,12 +154,10 @@ export function ChatBrowser({ ids, team }: View) {
 
   if (!shown || closed === shown.taskId) return null;
   const { job, phase } = shown;
-  const go = (domain: string) =>
-    yielding.run('yield', () => api('POST', YIELD, { domain }), { reload });
-  const hold = async (on: boolean) => {
+  const own = async (owner: 'me' | 'task') => {
     const reply = await holding.run(
-      on ? 'hold' : 'release',
-      () => api<BrowserLive>('POST', HOLD, { taskId: shown.taskId, hold: on }),
+      owner,
+      () => api<BrowserLive>('POST', OWNER, { taskId: shown.taskId, owner }),
       { reload },
     );
     if (reply?.ok) take(reply.data);
@@ -170,10 +166,8 @@ export function ChatBrowser({ ids, team }: View) {
   const title = {
     queued: '러너를 기다려요',
     opening: '탭을 여는 중',
-    live: '일하는 화면',
-    held: `내가 하는 중 · ${left}분 남음`,
-    waiting: '기다리는 중',
-    stuck: '기다리는 중',
+    live: 'AI가 쓰는 중',
+    held: `내가 쓰는 중 · ${left}분`,
     help: '도와주세요',
     done: '끝난 일의 화면',
   }[phase];
@@ -194,7 +188,7 @@ export function ChatBrowser({ ids, team }: View) {
             type="button"
             className="cta small"
             disabled={holding.busy !== null}
-            onClick={() => void hold(true)}
+            onClick={() => void own('me')}
           >
             내가 하기
           </button>
@@ -204,9 +198,9 @@ export function ChatBrowser({ ids, team }: View) {
             type="button"
             className="cta small"
             disabled={holding.busy !== null}
-            onClick={() => void hold(false)}
+            onClick={() => void own('task')}
           >
-            AI에게 넘기기
+            돌려주기
           </button>
         )}
         {folded ? (
@@ -237,28 +231,12 @@ export function ChatBrowser({ ids, team }: View) {
           {holding.problem && <p className="error">{holding.problem}</p>}
           {phase === 'queued' && <p className="note">러너가 일을 받으면 바로 화면이 떠요</p>}
           {phase === 'held' && (
-            <p className="note">AI는 기다려요. 다 하면 AI에게 넘겨요 (시간이 지나면 저절로)</p>
+            <p className="note">AI는 기다려요. 다 하면 돌려주기 (10분 동안 손대지 않으면 저절로)</p>
           )}
           {phase === 'help' && (
             <p className="note">
-              AI가 막혀 기다려요. 화면에서 직접 하고, 대화 카드에서 이어서 하기를 눌러요
+              AI가 막혀 넘겼어요. 화면에서 직접 하고, 대화 카드의 돌려주기를 눌러요
             </p>
-          )}
-          {job?.waiting && phase !== 'done' && (
-            <div className="note" role="status">
-              {job.waiting}: 브라우저를 쓰는 중이라 기다려요
-              {phase === 'stuck' && (
-                <button
-                  type="button"
-                  className="cta"
-                  disabled={yielding.busy !== null}
-                  onClick={() => go(job.waiting ?? '')}
-                >
-                  지금 하게 하기
-                </button>
-              )}
-              {yielding.problem && <p className="error">{yielding.problem}</p>}
-            </div>
           )}
           {job?.tabId ? (
             <Screen call={browserCall} pin={{ tab: job.tabId, open: true }} />

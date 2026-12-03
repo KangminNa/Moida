@@ -32,8 +32,35 @@ services:
     depends_on:
       browser:
         condition: service_started
+      browser-egress:
+        condition: service_started
     environment:
       MOIDA_BROWSER_URL: http://127.0.0.1:9222
+      # 로그인된 브라우저 옆 러너는 자유 인터넷에 나가지 않는다 (D5, 2026-12-03): 러너 · AI CLI는 프록시로 모델 API만,
+      # 서버(MCP)와 브라우저(CDP)에는 바로. 사이트에는 브라우저가 닿고, 관문이 그 일의 허용 출처만 지나게 한다.
+      # AI CLI에는 셸이 없어 프록시를 비켜 갈 길이 없다. 공개 조사는 로그인 없는 둘러보기 일로 맡긴다
+      HTTPS_PROXY: http://browser-egress:3128
+      HTTP_PROXY: http://browser-egress:3128   # 평문 HTTP는 프록시가 거절한다 (405)
+      NO_PROXY: moida-server,127.0.0.1,localhost
+      NODE_USE_ENV_PROXY: "1"
+      CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"   # 허용 목록 밖의 텔레메트리 · 오류 보고를 보내지 않는다
+
+  # 서버 러너의 나가는 프록시: 코드 칸의 egress와 같은 이미지, 허용 목록만 다르다 (egress/browser-allow.txt: 모델 API)
+  browser-egress:
+    build:
+      context: .
+      target: egress
+    image: moida-egress:${MOIDA_IMAGE_TAG:-${CAIRN_IMAGE_TAG:-dev}}
+    restart: unless-stopped
+    logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 128m
+    pids_limit: 64
+    networks: [browser]
+    volumes:
+      - ./egress/browser-allow.txt:/etc/moida/allow.txt:ro
 
 networks:
   browser: {}   # 서버 브라우저 전용 (바깥 인터넷은 나간다: 브라우저 · 서버 러너가 쓴다)

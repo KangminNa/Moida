@@ -46,8 +46,8 @@ export class ScreenStream extends EventStream {
     private readonly fit: CastFit,
     /** 새로 생긴 탭으로 옮기는가 (콘솔의 화면. 승인 카드는 아님) */
     private readonly follow = false,
-    /** 사람이 화면을 조작하는 중인가 (그동안은 새 탭으로 옮기지 않고 opened로 알리기만, 2026-11-30) */
-    private readonly humanBusy: () => boolean = () => false,
+    /** 관리자가 최근에 화면을 조작했는가 (그동안은 새 탭으로 옮기지 않고 opened로 알리기만, 2026-11-30) */
+    private readonly touched: () => boolean = () => false,
   ) {
     super();
     this.picked = tab !== null;
@@ -106,7 +106,7 @@ export class ScreenStream extends EventStream {
     this.tabsAt = Date.now();
     const picked: { tabs: ScreenTab[]; tab: string } = await this.screen.pick(this.tab);
     const fresh = this.newTab(picked.tabs);
-    const hold = fresh !== null && this.humanBusy();
+    const hold = fresh !== null && this.touched();
     const followed = hold ? null : fresh;
     const opened = hold ? fresh : null;
     if (followed) picked.tab = followed;

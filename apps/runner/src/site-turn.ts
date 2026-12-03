@@ -5,12 +5,12 @@ import type { CdpHold } from './cdp-hold';
 import { McpClient } from './mcp-client';
 import { RunEvent } from './progress';
 
-/** browser_job_live의 답: 사람이 쥐고 있으면 그 끝 시각 (내가 하기, 2026-12-01) */
+/** browser_job_live의 답: 관리자가 탭을 쥐고 있으면 그 끝 시각 (탭의 주인, 2026-12-03) */
 export type LiveReply = { holdUntil: number | null };
 
 /**
- * browser_job_live (browser-tabs 0.23 · 0.24): 도는 브라우저 일의 지금 탭 · 사람이 쓰는 중이라 기다리는 사이트 · 끝남 ·
- * 같이 하기로 멈춤 · 붙잡을 수 있는지를 알린다. 대화 옆 칸이 그 일의 탭만 보여 주고 기다림을 띄운다.
+ * browser_job_live (browser-tabs 0.23 · 0.24): 도는 브라우저 일의 지금 탭 · 끝남 ·
+ * 같이 하기로 멈춤 · 붙잡을 수 있는지를 알린다. 대화 옆 칸이 그 일의 탭과 그 주인을 보여 준다.
  * 모양의 원본은 plugins/browser-tabs/moida-plugin.json의 tools다
  */
 export class LiveCalls {
@@ -25,7 +25,6 @@ export class LiveCalls {
     taskId: string,
     now: {
       tab?: BrowserTab | null;
-      waiting?: string | null;
       done?: boolean;
       help?: boolean;
       canHold?: boolean;
@@ -36,7 +35,6 @@ export class LiveCalls {
       task_id: taskId,
       ...(now.tab ? { tab_id: now.tab.id } : {}),
       ...(url && /^https?:\/\//i.test(url) ? { page_url: url.slice(0, 2000) } : {}),
-      ...(now.waiting ? { waiting: now.waiting } : {}),
       ...(now.done ? { done: true } : {}),
       ...(now.help ? { help: true } : {}),
       ...(now.canHold ? { can_hold: true } : {}),
@@ -47,16 +45,14 @@ export class LiveCalls {
   }
 }
 
-// 브라우저 일 하나의 차례와 화면 알리기 (2026-11-30, 사이트 단위 잠금 · 사람 우선. 2026-12-01 둘러보기 · 같이 하기 · 내가 하기).
-//   take: 사람이 그 사이트를 쓰는 중(콘솔 화면을 최근에 조작)이면 그동안 기다리며 서버에 알린다 (대화 옆 칸의 "기다리는 중").
-//         관리자가 "지금 하게 하기"를 누르면 서버의 human_busy에서 빠져 다음 확인에 이어 간다. 그 뒤 사이트 자리를 잡는다.
+// 브라우저 일 하나의 차례와 화면 알리기 (2026-11-30 사이트 단위 잠금, 2026-12-01 둘러보기 · 같이 하기, 2026-12-03 탭 주인 하나).
+//   take: 그 사이트의 자리를 잡는다. 예전의 "사람 우선 3분"(사람이 그 사이트를 쓰면 기다림)은 없앴다:
+//         일마다 자기 탭을 쓰고, 관리자는 그 탭을 잡아서(조작 · 내가 하기) 끼어든다.
 //   follow: 이 일의 탭과 주소를 몇 초마다 알린다. 대화 옆 칸이 그 탭만 따라간다. 둘러보기도 (관문이 없어 새로 생긴 탭을 이 일이 잡는다).
-//           답의 held(내가 하기)를 관문의 붙잡기(CdpHold)에 옮기고, 바뀌면 진행 기록에 한 줄
+//           답의 held(탭의 주인이 관리자)를 관문의 붙잡기(CdpHold)에 옮기고, 바뀌면 진행 기록에 한 줄
 //   end: 알리기를 멈추고 끝남(done) 또는 같이 하기로 멈춤(help)을 알린다. 같이 하기면 옆 칸이 결재 기한 동안 남는다
 // 알리기가 실패해도 일은 그대로 간다 (화면 보기는 덤이다)
 export class SiteTurn {
-  /** 사람이 쓰는 중인지 다시 보는 간격 */
-  static readonly WAIT_MS = 5_000;
   /** 이 일의 탭을 알리는 간격 */
   static readonly FOLLOW_MS = 3_000;
   /** 사람이 쥔 동안 알리는 간격 (넘겨받기를 빨리 알아채게) */
@@ -73,23 +69,9 @@ export class SiteTurn {
     private readonly taskId: string,
   ) {}
 
-  /** 그 사이트의 자리를 잡는다 (사람이 쓰는 중이면 기다린 뒤). 기다리기 시작하면 진행 기록에 한 줄. 놓는 함수를 돌려준다 */
-  async take(
-    url: string,
-    signal: AbortSignal,
-    note: (event: RunEvent) => void = () => {},
-  ): Promise<(() => void) | null> {
-    const key = BrowserSlot.keyOf(url);
-    let waited = false;
-    while (this.slot.humanUses(key) && !signal.aborted) {
-      if (!waited) note(new RunEvent(RunEvent.READ, `${key}: 브라우저를 쓰는 중이라 기다려요`, 0));
-      waited = true;
-      await this.tell({ waiting: key });
-      await pause(SiteTurn.WAIT_MS, signal);
-    }
-    if (signal.aborted) return null;
-    if (waited) await this.tell({});
-    return this.slot.take(signal, key);
+  /** 그 사이트의 자리를 잡는다 (같은 사이트의 앞 일이 놓을 때까지). 놓는 함수를 돌려준다 */
+  take(url: string, signal: AbortSignal): Promise<(() => void) | null> {
+    return this.slot.take(signal, BrowserSlot.keyOf(url));
   }
 
   /** 이 일의 탭: 관문이 허락한 탭 중 마지막(가장 나중에 연 것), 관문이 없으면 일이 시작한 뒤 생긴 탭 중 마지막 */
@@ -174,8 +156,8 @@ export class SiteTurn {
     return new RunEvent(
       RunEvent.READ,
       held
-        ? '사람이 화면을 넘겨받았어요. AI는 기다려요'
-        : '사람이 화면을 넘겨줬어요. AI가 화면을 다시 읽고 이어 가요',
+        ? '관리자가 탭을 잡았어요. AI는 기다려요'
+        : '관리자가 탭을 돌려줬어요. AI가 화면을 다시 읽고 이어 가요',
       0,
     );
   }

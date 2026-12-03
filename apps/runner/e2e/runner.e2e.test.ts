@@ -2289,11 +2289,10 @@ describe('브라우저 작업', { skip: TestChromium.skip }, () => {
       assert.equal(args[0], '--cdp-endpoint');
       assert.match(String(args[1]), /^http:\/\/127\.0\.0\.1:\d+$/);
       assert.notEqual(args[1], chromium.endpoint);
-      // code 모드(기본, 2026-11-30): 관문이 바깥 가로채기를 걸어 --allowed-origins를 쓰지 않고, browser_run을 나란히 붙인다
+      // 관문이 바깥 가로채기를 걸어 --allowed-origins를 쓰지 않는다. browser_run은 지웠다 (2026-12-03 D7)
       assert.equal(args[2], '--output-dir');
-      assert.ok((seen.mcpServers as Json).browser_run, 'browser_run 서버');
+      assert.equal((seen.mcpServers as Json).browser_run, undefined, 'browser_run 서버는 없다');
       assert.ok((seen.argv as string[]).includes('mcp__playwright__*'), '그 도구를 묻지 않고 허락');
-      assert.ok((seen.argv as string[]).includes('mcp__browser_run__*'));
       assert.match(String(seen.prompt), /# 사이트: 시험 블로그[\s\S]*browser-stop\.json/);
       assert.equal(
         JSON.stringify(playwright).includes(String(seen.runToken)),
@@ -2334,49 +2333,10 @@ describe('브라우저 작업', { skip: TestChromium.skip }, () => {
     }
   });
 
-  test('code 모드(browser_run): 코드 두 번으로 채우고 stop()으로 멈춤 → 러너가 붙잡아 결재 → 승인 → 눌러서 done (2026-11-30)', async () => {
-    posts.length = 0;
-    const spy = new Spy();
-    const siteRow = await newSite();
-    const task = await ask(siteRow, await browseAgent(), `[fake:browse-run] ${spy.mark}`);
-    const runner = serverRunner(chromium.endpoint);
-    try {
-      const seen = await spy.seen();
-      const server = (seen.mcpServers as Json).browser_run as Json;
-      assert.ok(server, 'browser_run 서버가 붙는다');
-      assert.equal(
-        JSON.stringify(server).includes(String(seen.runToken)),
-        false,
-        '작업 토큰은 moida에만',
-      );
-      assert.match(String(seen.prompt), /browser_run 도구로 먼저 움직입니다/);
-      const approval = await pendingOf(task.id);
-      assert.deepEqual(
-        [approval.action, (approval.target as Json).kind, approval.note],
-        ['browser.site.publish', 'browser_click', '제목을 채웠어요'],
-      );
-      const click = ok(await api.get(`${BASE}/clicks/${(approval.target as Json).id}`, owner));
-      assert.deepEqual(
-        [click.status, click.role, click.name, click.pageUrl],
-        ['held', 'button', '게시', `http://127.0.0.1:${port}/form`],
-      );
-      assert.ok(
-        (click.shots as Json[]).some((s) => s.kind === 'step'),
-        'shot()으로 남긴 화면이 단계 화면으로 올라간다',
-      );
-      assert.equal(posts.length, 0, '결재 전에는 누르지 않는다');
-      await decide(approval, 'approve');
-      assert.ok(await settled(task.id, 'done'));
-      assert.deepEqual(posts, ['title=%EC%8B%9C%ED%97%98+%EA%B8%80'], '채운 값으로 한 번 게시했다');
-    } finally {
-      await stopRunner(runner);
-    }
-  });
-
   test('iframe 안 편집기 · 두 단계 발행 (2026-11-30): 위의 발행은 AI가 눌러 설정 층을 열고, 층 안의 확인 발행에서 frame과 함께 멈춤 → 승인 → 러너가 그 프레임에서 눌러 done', async () => {
     posts.length = 0;
     const siteRow = await newSite('127.0.0.1', '/blog');
-    const task = await ask(siteRow, await browseAgent(), '[fake:browse-run-frame]');
+    const task = await ask(siteRow, await browseAgent(), '[fake:browse] [fake:browse-frame]');
     const runner = serverRunner(chromium.endpoint);
     try {
       const approval = await pendingOf(task.id);

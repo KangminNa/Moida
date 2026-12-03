@@ -3,10 +3,9 @@ import { describe, test } from 'node:test';
 import type { BrowserPages, BrowserTab } from './browser-page';
 import { BrowserSlot } from './browser-slot';
 import { CdpHold } from './cdp-hold';
-import type { RunEvent } from './progress';
 import { type LiveCalls, SiteTurn } from './site-turn';
 
-// 브라우저 자리 (2026-11-30): 같은 사이트는 차례로, 다른 사이트는 함께, 전체는 한도까지. 사람이 쓰는 중이면 기다린다.
+// 브라우저 자리 (2026-11-30): 같은 사이트는 차례로, 다른 사이트는 함께, 전체는 한도까지. 사람은 사이트를 잠그지 않는다 (2026-12-03).
 
 const tick = () => new Promise((done) => setImmediate(done));
 const never = () => new AbortController().signal;
@@ -52,11 +51,11 @@ describe('브라우저 자리 (사이트 단위)', () => {
     const solo = new BrowserSlot(3, false);
     assert.equal(solo.size, 1);
     const slot = new BrowserSlot(3);
-    slot.apply({ siteLimit: 1, humanBusy: [] });
+    slot.apply({ siteLimit: 1 });
     assert.equal(slot.size, 1);
-    slot.apply({ siteLimit: 99, humanBusy: [] });
+    slot.apply({ siteLimit: 99 });
     assert.equal(slot.size, 6, '최대 6');
-    slot.apply({ siteLimit: null, humanBusy: [] });
+    slot.apply({ siteLimit: null });
     assert.equal(slot.size, 6, '옛 서버(null)면 그대로');
   });
 
@@ -80,33 +79,22 @@ describe('브라우저 자리 (사이트 단위)', () => {
   });
 });
 
-describe('사이트 차례 (사람 우선)', () => {
-  test('사람이 그 사이트를 쓰는 중이면 기다리며 알리고, 풀리면 잡는다. 다른 사이트는 그대로', async () => {
+describe('사이트 차례 · 탭 알리기', () => {
+  test('사이트 차례는 자리만 본다: 같은 사이트는 앞이 놓을 때까지, 다른 사이트는 바로', async () => {
     const slot = new BrowserSlot(3);
-    slot.apply({ siteLimit: 3, humanBusy: ['naver.com'] });
-    const told: unknown[] = [];
-    const calls = {
-      report: async (_id: string, now: unknown) => {
-        told.push(now);
-      },
-    } as unknown as LiveCalls;
-    const turn = new SiteTurn(slot, calls, 't1');
+    const first = await new SiteTurn(slot, null, 't1').take('https://blog.naver.com/', never());
     const other = await new SiteTurn(slot, null, 't2').take('https://coupang.com/', never());
-    assert.ok(other, '다른 사이트는 바로');
-    const waited: string[] = [];
-    const noted = (e: RunEvent) => waited.push(e.body.split(':')[0] ?? '');
-    let free: (() => void) | null = null;
+    assert.ok(first && other, '다른 사이트는 바로');
+    let second: (() => void) | null = null;
     const stop = new AbortController();
-    void turn.take('https://blog.naver.com/', stop.signal, noted).then((f) => {
-      free = f;
+    void new SiteTurn(slot, null, 't3').take('https://nid.naver.com/', stop.signal).then((f) => {
+      second = f;
     });
     await tick();
-    assert.deepEqual(waited, ['naver.com']);
-    assert.deepEqual(told[0], { waiting: 'naver.com' });
-    assert.equal(free, null);
-    stop.abort();
+    assert.equal(second, null, '같은 사이트는 차례로');
+    first();
     await tick();
-    assert.equal(free, null, '멈추면 잡지 않는다');
+    assert.ok(second, '앞이 놓으면 잡는다');
   });
 
   test('이 일의 탭: 관문이 허락한 탭 중 마지막, 관문이 없으면 새로 생긴 탭', () => {
@@ -154,7 +142,7 @@ describe('사이트 차례 (사람 우선)', () => {
     );
   });
 
-  test('내가 하기: 서버의 답(held)을 관문의 붙잡기에 옮기고 기록에 한 줄', async () => {
+  test('탭의 주인이 관리자면: 서버의 답(held)을 관문의 붙잡기에 옮기고 기록에 한 줄', async () => {
     let until: number | null = Date.now() + 60_000;
     const calls = {
       report: async () => ({ holdUntil: until }),
@@ -173,7 +161,7 @@ describe('사이트 차례 (사람 우선)', () => {
     assert.equal(hold.held(), false);
     await turn.end();
     assert.equal(lines.length, 2);
-    assert.match(lines[0] ?? '', /넘겨받았어요/);
-    assert.match(lines[1] ?? '', /넘겨줬어요/);
+    assert.match(lines[0] ?? '', /탭을 잡았어요/);
+    assert.match(lines[1] ?? '', /탭을 돌려줬어요/);
   });
 });

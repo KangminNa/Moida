@@ -9,7 +9,6 @@ import {
   RuleViolation,
   type Work,
 } from '../../../apps/server/src/plugin-api';
-import { LiveBrowser } from './live';
 import type { LoginInbox } from './login-inbox';
 import { clicks, reads, runs } from './schema';
 import { PendingView, ReadListView, ReadView, SavedView } from './views';
@@ -87,7 +86,6 @@ export class PendingReads extends Read<null> {
 
   constructor(
     private readonly logins: LoginInbox,
-    private readonly live: LiveBrowser = new LiveBrowser(),
     private readonly siteLimit = 3,
   ) {
     super();
@@ -118,7 +116,7 @@ export class PendingReads extends Read<null> {
         logins: this.logins.waiting(space, runner),
         runs: run !== null,
       },
-      { humanBusy: this.live.busy(space).map((h) => h.domain), siteLimit: this.siteLimit },
+      { siteLimit: this.siteLimit },
     );
   }
 }
