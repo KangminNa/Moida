@@ -494,8 +494,13 @@ async function browse() {
       process.exit(8);
     }
   } else tab = await (await fetch(`${endpoint}/json/new?${start}`, { method: 'PUT' })).json();
-  for (let i = 0; i < 50; i++) {
-    if ((await evaluate(tab.webSocketDebuggerUrl, 'document.readyState')) === 'complete') break;
+  // 새 탭은 잠깐 about:blank에서 complete다: 주소가 http(s)로 바뀌고 다 읽힐 때까지 기다린다
+  for (let i = 0; i < 100; i++) {
+    const ready = await evaluate(
+      tab.webSocketDebuggerUrl,
+      "/^https?:/.test(location.href) && document.readyState === 'complete'",
+    );
+    if (ready === true) break;
     await new Promise((done) => setTimeout(done, 100));
   }
   const page = await evaluate(tab.webSocketDebuggerUrl, 'location.href');
