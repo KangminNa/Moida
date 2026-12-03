@@ -50,11 +50,9 @@ describe('쓰지 않는 파일 지우기', () => {
        ORDER BY 1`;
     // 해시를 jsonb 목록 안에 두는 칸(이름이 blob_hash로 끝나지 않는다)은 이 물음에 나오지 않아 따로 적는다
     const inJson = ['blog.page_revisions.files', 'blog.app_code_versions.files'];
-    // 쓰지 않는 표의 칸 (2026-12-02 Moida 2 S5c 글 · 사진을 없앴다, S6의 새 기준 마이그레이션에서 표째 지운다)
-    const retired = ['blog.assets.blob_hash', 'blog.posts.cover_blob_hash'];
     assert.deepEqual(
       [
-        ...rows.map((row) => String(row.name)).filter((n) => !retired.includes(n)),
+        ...rows.map((row) => String(row.name)),
         ...inJson,
       ].sort(),
       [...store.usedColumns].sort(),

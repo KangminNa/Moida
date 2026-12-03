@@ -67,7 +67,6 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
         run_at: null,
         time_zone: 'UTC',
         instruction: '',
-        goal_id: null,
         page_id: null,
         destination: Schedule.TASK,
         deliver: null,

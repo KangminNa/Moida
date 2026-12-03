@@ -52,54 +52,6 @@ export interface AppRow {
 }
 export type AppNew = Partial<AppRow> & Pick<AppRow, 'id' | 'space_id' | 'kind' | 'name' | 'slug'>;
 
-/** blog.assets */
-export interface AssetRow {
-  post_id: string;
-  blob_hash: string;
-  alt: string | null;
-  caption: string | null;
-}
-export type AssetNew = Partial<AssetRow> & Pick<AssetRow, 'post_id' | 'blob_hash'>;
-
-/** blog.issues.status (값 목록 CHECK) */
-export const ISSUE_STATUS = ['draft', 'published'] as const;
-export type IssueStatus = (typeof ISSUE_STATUS)[number];
-/** blog.issues */
-export interface IssueRow {
-  id: string;
-  space_id: string;
-  title: string;
-  intro: string | null;
-  created_at: Date;
-  menu_id: string;
-  number: number;
-  status: IssueStatus;
-  published_at: Date | null;
-  version: number;
-  updated_at: Date;
-}
-export type IssueNew = Partial<IssueRow> & Pick<IssueRow, 'id' | 'space_id' | 'title' | 'menu_id' | 'number'>;
-
-/** blog.menus.kind (값 목록 CHECK) */
-export const MENU_KIND = ['posts', 'issues', 'pages', 'page'] as const;
-export type MenuKind = (typeof MENU_KIND)[number];
-/** blog.menus */
-export interface MenuRow {
-  id: string;
-  space_id: string;
-  name: string;
-  slug: string;
-  sort: number;
-  version: number;
-  kind: MenuKind;
-  policy: string;
-  rss: boolean;
-  created_at: Date;
-  updated_at: Date;
-  app_id: string;
-}
-export type MenuNew = Partial<MenuRow> & Pick<MenuRow, 'id' | 'space_id' | 'name' | 'slug' | 'app_id'>;
-
 /** blog.page_revisions */
 export interface PageRevisionRow {
   id: string;
@@ -130,64 +82,12 @@ export interface PageRow {
   updated_at: Date;
   direction: string;
   pending_seq: number | null;
-  menu_id: string | null;
   app_id: string | null;
 }
 export type PageNew = Partial<PageRow> & Pick<PageRow, 'id' | 'space_id' | 'name' | 'title' | 'current_seq' | 'revisions'>;
 
-/** blog.post_revisions.actor_type (값 목록 CHECK) */
-export const POST_REVISION_ACTOR_TYPE = ['user', 'device', 'ai', 'system'] as const;
-export type PostRevisionActorType = (typeof POST_REVISION_ACTOR_TYPE)[number];
-/** blog.post_revisions */
-export interface PostRevisionRow {
-  id: string;
-  post_id: string;
-  seq: number;
-  body_md: string;
-  base_revision_id: string | null;
-  request_id: string | null;
-  actor_type: PostRevisionActorType;
-  actor_id: string | null;
-  created_at: Date;
-  title: string;
-}
-export type PostRevisionNew = Partial<PostRevisionRow> & Pick<PostRevisionRow, 'id' | 'post_id' | 'seq' | 'body_md' | 'actor_type' | 'title'>;
-
-/** blog.posts.status (값 목록 CHECK) */
-export const POST_STATUS = ['draft', 'published', 'unlisted'] as const;
-export type PostStatus = (typeof POST_STATUS)[number];
-/** blog.posts.align (값 목록 CHECK) */
-export const POST_ALIGN = ['left', 'center'] as const;
-export type PostAlign = (typeof POST_ALIGN)[number];
-/** blog.posts */
-export interface PostRow {
-  id: string;
-  space_id: string;
-  slug: string;
-  status: PostStatus;
-  title: string | null;
-  excerpt: string | null;
-  head_text: string | null;
-  head_revision_id: string | null;
-  version: number;
-  menu_id: string | null;
-  issue_id: string | null;
-  issue_order: number | null;
-  tags: readonly string[];
-  cover_blob_hash: string | null;
-  align: PostAlign;
-  published_at: Date | null;
-  updated_at: Date;
-  deleted_at: Date | null;
-  purge_after: Date | null;
-  meta: unknown;
-  app_id: string | null;
-  made_by_task: string | null;
-}
-export type PostNew = Partial<PostRow> & Pick<PostRow, 'id' | 'space_id' | 'slug'>;
-
 /** work.basket_items.kind (값 목록 CHECK) */
-export const BASKET_ITEM_KIND = ['session', 'post', 'photo', 'file', 'link', 'note'] as const;
+export const BASKET_ITEM_KIND = ['session', 'photo', 'file', 'link', 'note'] as const;
 export type BasketItemKind = (typeof BASKET_ITEM_KIND)[number];
 /** work.basket_items.actor_type (값 목록 CHECK) */
 export const BASKET_ITEM_ACTOR_TYPE = ['user', 'device', 'ai', 'system'] as const;

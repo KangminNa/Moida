@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, real, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalStatus, ChatDeliver, ChatEffort, ChatStopMode, ChatUpdateKind, ExternalToolAuth, ExternalToolStatus, GoalRunCheckpoint, GoalRunStatus, GoalStatus, GoldenTaskStatus, LearnedRuleScope, LearnedRuleStatus, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, RuleMarkMark, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, SkillDraftAction, SkillDraftStatus, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict } from './task.tables';
+import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalStatus, ChatDeliver, ChatEffort, ChatStopMode, ChatUpdateKind, ExternalToolAuth, ExternalToolStatus, GoldenTaskStatus, LearnedRuleScope, LearnedRuleStatus, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, RuleMarkMark, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, SkillDraftAction, SkillDraftStatus, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict } from './task.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const xid8Column = customType<{ data: string }>({ dataType: () => 'xid8' });
@@ -41,7 +41,6 @@ export const agents = taskSchema.table('agents', {
   external_tools: text('external_tools').array().notNull(),
   lead: boolean('lead').notNull(),
   reviewer_approves: boolean('reviewer_approves').notNull(),
-  second_inspector_id: uuid('second_inspector_id'),
   preset: text('preset'),
   review_rounds: smallint('review_rounds').notNull(),
 });
@@ -241,55 +240,6 @@ export const externalTools = taskSchema.table('external_tools', {
   oauth_client_nonce: byteaColumn('oauth_client_nonce'),
 });
 
-/** task.goal_rounds */
-export const goalRounds = taskSchema.table('goal_rounds', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  run_id: uuid('run_id').notNull(),
-  round: integer('round').notNull(),
-  task_id: uuid('task_id').notNull(),
-  summary: text('summary').notNull(),
-  completed: text('completed').array().notNull(),
-  remaining: text('remaining').array().notNull(),
-  evidence: jsonb('evidence').notNull(),
-  next_plan: text('next_plan').notNull(),
-  done: boolean('done').notNull(),
-  milestone: boolean('milestone').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-});
-
-/** task.goal_runs */
-export const goalRuns = taskSchema.table('goal_runs', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  goal_id: uuid('goal_id').notNull(),
-  agent_id: uuid('agent_id').notNull(),
-  title: text('title').notNull(),
-  instruction: text('instruction').notNull(),
-  criteria: text('criteria').array().notNull(),
-  checkpoint: text('checkpoint').$type<GoalRunCheckpoint>().notNull(),
-  round: integer('round').notNull(),
-  max_rounds: integer('max_rounds').notNull(),
-  status: text('status').$type<GoalRunStatus>().notNull(),
-  request_id: text('request_id').notNull(),
-  version: integer('version').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-  finished_at: timestamp('finished_at', { withTimezone: true }),
-});
-
-/** task.goals */
-export const goals = taskSchema.table('goals', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  parent_id: uuid('parent_id'),
-  title: text('title').notNull(),
-  description: text('description').notNull(),
-  status: text('status').$type<GoalStatus>().notNull(),
-  sort: integer('sort').notNull(),
-  version: integer('version').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-});
-
 /** task.golden_tasks */
 export const goldenTasks = taskSchema.table('golden_tasks', {
   id: uuid('id').notNull(),
@@ -439,7 +389,6 @@ export const schedules = taskSchema.table('schedules', {
   every_hours: integer('every_hours'),
   time_zone: text('time_zone').notNull(),
   instruction: text('instruction').notNull(),
-  goal_id: uuid('goal_id'),
   daily_max: integer('daily_max').notNull(),
   run_day: text('run_day'),
   day_runs: integer('day_runs').notNull(),
@@ -596,7 +545,6 @@ export const tasks = taskSchema.table('tasks', {
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   finished_at: timestamp('finished_at', { withTimezone: true }),
-  goal_id: uuid('goal_id'),
   parent_id: uuid('parent_id'),
   depth: integer('depth').notNull(),
   wait_reason: text('wait_reason').$type<TaskWaitReason>(),

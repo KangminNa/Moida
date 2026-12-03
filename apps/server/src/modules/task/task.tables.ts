@@ -48,7 +48,6 @@ export interface AgentRow {
   external_tools: readonly string[];
   lead: boolean;
   reviewer_approves: boolean;
-  second_inspector_id: string | null;
   preset: string | null;
   review_rounds: number;
 }
@@ -299,67 +298,6 @@ export interface ExternalToolRow {
 }
 export type ExternalToolNew = Partial<ExternalToolRow> & Pick<ExternalToolRow, 'id' | 'space_id' | 'name' | 'title' | 'url'>;
 
-/** task.goal_rounds */
-export interface GoalRoundRow {
-  id: string;
-  space_id: string;
-  run_id: string;
-  round: number;
-  task_id: string;
-  summary: string;
-  completed: readonly string[];
-  remaining: readonly string[];
-  evidence: unknown;
-  next_plan: string;
-  done: boolean;
-  milestone: boolean;
-  created_at: Date;
-}
-export type GoalRoundNew = Partial<GoalRoundRow> & Pick<GoalRoundRow, 'id' | 'space_id' | 'run_id' | 'round' | 'task_id' | 'summary' | 'done' | 'milestone'>;
-
-/** task.goal_runs.checkpoint (값 목록 CHECK) */
-export const GOAL_RUN_CHECKPOINT = ['every', 'milestone', 'final'] as const;
-export type GoalRunCheckpoint = (typeof GOAL_RUN_CHECKPOINT)[number];
-/** task.goal_runs.status (값 목록 CHECK) */
-export const GOAL_RUN_STATUS = ['running', 'waiting', 'done', 'stopped'] as const;
-export type GoalRunStatus = (typeof GOAL_RUN_STATUS)[number];
-/** task.goal_runs */
-export interface GoalRunRow {
-  id: string;
-  space_id: string;
-  goal_id: string;
-  agent_id: string;
-  title: string;
-  instruction: string;
-  criteria: readonly string[];
-  checkpoint: GoalRunCheckpoint;
-  round: number;
-  max_rounds: number;
-  status: GoalRunStatus;
-  request_id: string;
-  version: number;
-  created_at: Date;
-  finished_at: Date | null;
-}
-export type GoalRunNew = Partial<GoalRunRow> & Pick<GoalRunRow, 'id' | 'space_id' | 'goal_id' | 'agent_id' | 'title' | 'instruction' | 'checkpoint' | 'max_rounds' | 'status' | 'request_id'>;
-
-/** task.goals.status (값 목록 CHECK) */
-export const GOAL_STATUS = ['active', 'done', 'dropped'] as const;
-export type GoalStatus = (typeof GOAL_STATUS)[number];
-/** task.goals */
-export interface GoalRow {
-  id: string;
-  space_id: string;
-  parent_id: string | null;
-  title: string;
-  description: string;
-  status: GoalStatus;
-  sort: number;
-  version: number;
-  created_at: Date;
-}
-export type GoalNew = Partial<GoalRow> & Pick<GoalRow, 'id' | 'space_id' | 'title'>;
-
 /** task.golden_tasks.status (값 목록 CHECK) */
 export const GOLDEN_TASK_STATUS = ['proposed', 'active', 'retired'] as const;
 export type GoldenTaskStatus = (typeof GOLDEN_TASK_STATUS)[number];
@@ -569,7 +507,6 @@ export interface ScheduleRow {
   every_hours: number | null;
   time_zone: string;
   instruction: string;
-  goal_id: string | null;
   daily_max: number;
   run_day: string | null;
   day_runs: number;
@@ -764,7 +701,6 @@ export interface TaskRow {
   version: number;
   created_at: Date;
   finished_at: Date | null;
-  goal_id: string | null;
   parent_id: string | null;
   depth: number;
   wait_reason: TaskWaitReason | null;

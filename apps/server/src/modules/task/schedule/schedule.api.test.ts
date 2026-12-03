@@ -87,7 +87,7 @@ async function makeDue(schedule: Json, minutesAgo = 1): Promise<void> {
 async function tasksOf(schedule: Json): Promise<Json[]> {
   return [
     ...(await db.sql`
-      SELECT id, status, title, instruction, goal_id, agent_id, request_id FROM task.tasks
+      SELECT id, status, title, instruction, agent_id, request_id FROM task.tasks
       WHERE request_id LIKE ${`schedule:${schedule.id}:%`} ORDER BY id`),
   ];
 }

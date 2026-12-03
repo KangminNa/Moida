@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { boolean, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { AppCodeVersionSource, AppKind, AppVisibility, BasketItemActorType, BasketItemKind, IssueStatus, MenuKind, PageVisibility, PostAlign, PostRevisionActorType, PostStatus } from './blog.tables';
+import type { AppCodeVersionSource, AppKind, AppVisibility, BasketItemActorType, BasketItemKind, PageVisibility } from './blog.tables';
 
 const blogSchema = pgSchema('blog');
 const workSchema = pgSchema('work');
@@ -46,45 +46,6 @@ export const apps = blogSchema.table('apps', {
   code_manifest: jsonb('code_manifest').notNull(),
 });
 
-/** blog.assets */
-export const assets = blogSchema.table('assets', {
-  post_id: uuid('post_id').notNull(),
-  blob_hash: text('blob_hash').notNull(),
-  alt: text('alt'),
-  caption: text('caption'),
-});
-
-/** blog.issues */
-export const issues = blogSchema.table('issues', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  title: text('title').notNull(),
-  intro: text('intro'),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-  menu_id: uuid('menu_id').notNull(),
-  number: integer('number').notNull(),
-  status: text('status').$type<IssueStatus>().notNull(),
-  published_at: timestamp('published_at', { withTimezone: true }),
-  version: integer('version').notNull(),
-  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
-});
-
-/** blog.menus */
-export const menus = blogSchema.table('menus', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  name: text('name').notNull(),
-  slug: text('slug').notNull(),
-  sort: integer('sort').notNull(),
-  version: integer('version').notNull(),
-  kind: text('kind').$type<MenuKind>().notNull(),
-  policy: text('policy').notNull(),
-  rss: boolean('rss').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
-  app_id: uuid('app_id').notNull(),
-});
-
 /** blog.page_revisions */
 export const pageRevisions = blogSchema.table('page_revisions', {
   id: uuid('id').notNull(),
@@ -111,48 +72,7 @@ export const pages = blogSchema.table('pages', {
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   direction: text('direction').notNull(),
   pending_seq: integer('pending_seq'),
-  menu_id: uuid('menu_id'),
   app_id: uuid('app_id'),
-});
-
-/** blog.post_revisions */
-export const postRevisions = blogSchema.table('post_revisions', {
-  id: uuid('id').notNull(),
-  post_id: uuid('post_id').notNull(),
-  seq: integer('seq').notNull(),
-  body_md: text('body_md').notNull(),
-  base_revision_id: uuid('base_revision_id'),
-  request_id: text('request_id'),
-  actor_type: text('actor_type').$type<PostRevisionActorType>().notNull(),
-  actor_id: uuid('actor_id'),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-  title: text('title').notNull(),
-});
-
-/** blog.posts */
-export const posts = blogSchema.table('posts', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  slug: text('slug').notNull(),
-  status: text('status').$type<PostStatus>().notNull(),
-  title: text('title'),
-  excerpt: text('excerpt'),
-  head_text: text('head_text'),
-  head_revision_id: uuid('head_revision_id'),
-  version: integer('version').notNull(),
-  menu_id: uuid('menu_id'),
-  issue_id: uuid('issue_id'),
-  issue_order: integer('issue_order'),
-  tags: text('tags').array().notNull(),
-  cover_blob_hash: text('cover_blob_hash'),
-  align: text('align').$type<PostAlign>().notNull(),
-  published_at: timestamp('published_at', { withTimezone: true }),
-  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
-  deleted_at: timestamp('deleted_at', { withTimezone: true }),
-  purge_after: timestamp('purge_after', { withTimezone: true }),
-  meta: jsonb('meta').notNull(),
-  app_id: uuid('app_id'),
-  made_by_task: uuid('made_by_task'),
 });
 
 /** work.basket_items */

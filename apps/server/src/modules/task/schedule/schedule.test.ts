@@ -156,7 +156,6 @@ describe('Schedule', () => {
     every_hours: null,
     time_zone: SEOUL,
     instruction: '',
-    goal_id: null,
     daily_max: 3,
     enabled: true,
     ...more,

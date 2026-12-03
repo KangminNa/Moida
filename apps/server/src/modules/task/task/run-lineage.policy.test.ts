@@ -33,7 +33,6 @@ function task(more: Partial<TaskRow> = {}): TaskRow {
     version: 1,
     created_at: NOW,
     finished_at: null,
-    goal_id: null,
     parent_id: null,
     depth: 0,
     wait_reason: null,
