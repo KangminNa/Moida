@@ -28,8 +28,8 @@ export class CdpGate {
     private readonly host: BrowserHost,
     readonly scope: GateScope,
     /**
-     * 바깥 가로채기의 허용 출처 (browser_run, 2026-11-30 B단계): 있으면 이 관문의 모든 연결(브라우저 · 탭 단위)에 건다.
-     * null이면 거르지 않는다 (Playwright MCP의 --allowed-origins만)
+     * 바깥 가로채기의 허용 출처 (2026-11-30): 있으면 이 관문의 모든 연결(브라우저 · 탭 단위)에 건다.
+     * 사이트 일은 늘 건다 (2026-12-03 D7). null은 테스트에서만
      */
     readonly origins: readonly string[] | null,
   ) {}

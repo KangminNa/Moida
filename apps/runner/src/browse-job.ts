@@ -80,11 +80,6 @@ export class BrowseJob {
     readonly build: SiteBuildPlan | null = null,
     /** 승인된 누르기 계획 (옛 서버는 없다) */
     readonly clickPlan: ClickPlan | null = null,
-    /**
-     * code 모드 (2026-11-30, 설정 browserMode): 사이트 일에서 browser_run(코드로 움직이기)을 먼저 쓴다.
-     * "mcp"면 예전처럼 Playwright MCP만. 칸이 없으면(옛 서버) 기본값 code
-     */
-    readonly code = true,
     /** 승인 뒤 파일을 넣은 마지막 칸 (옛 서버는 없다) */
     readonly uploaded: UploadedPage | null = null,
     /** 같이 하기에서 이어서 하기 (옛 서버는 없다) */
@@ -115,7 +110,6 @@ export class BrowseJob {
       site === null || plan === null
         ? null
         : new ClickPlan(plan.text('id'), plan.text('summary'), plan.number('left')),
-      body.optionalText('browser_mode') !== 'mcp',
       site === null || up === null
         ? null
         : new UploadedPage(

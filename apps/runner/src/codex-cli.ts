@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { AiProcess } from './ai-process';
 import type { AiStream, AiTool } from './ai-tool';
 import { BrowserMcp } from './browser-mcp';
-import { BrowserRun } from './browser-run';
 import { CliRuntime } from './cli-runtime';
 import { CodexSignin } from './codex-signin';
 import { CodexStream } from './codex-stream';
@@ -140,14 +139,6 @@ export class CodexCli implements AiTool {
         `args = [${browser.args.map((a) => JSON.stringify(a)).join(', ')}]`,
         `disabled_tools = [${BrowserMcp.BLOCKED_TOOLS.map((t) => JSON.stringify(t)).join(', ')}]`,
       );
-    const run = mcpUrl !== null && browser ? BrowserRun.for(browser.plan) : null;
-    if (run)
-      lines.push(
-        '',
-        `[mcp_servers.${BrowserRun.SERVER}]`,
-        `command = ${JSON.stringify(run.command)}`,
-        `args = [${run.args.map((a) => JSON.stringify(a)).join(', ')}]`,
-      );
     if (mcpUrl !== null && devtools)
       lines.push(
         '',
@@ -272,7 +263,6 @@ export class CodexCli implements AiTool {
       [
         CodexStream.SERVER,
         ...(this.browser ? [BrowserMcp.SERVER] : []),
-        ...(this.browser && BrowserRun.for(this.browser.plan) ? [BrowserRun.SERVER] : []),
         ...(this.devtools ? [DevtoolsMcp.SERVER] : []),
         ...this.tools.map((t) => t.server),
       ],

@@ -111,12 +111,9 @@ describe('브라우저 작업의 설정 (러너)', () => {
     assert.match(planned, /승인된 누르기 계획: '대구 여행' 목록에 12곳 저장 \(남은 횟수 10번\)/);
     assert.match(planned, /browser_press \{[\s\S]*browser_press_result/);
     assert.match(site, /playwright MCP 도구로 움직입니다/);
-    assert.doesNotMatch(site, /browser_run/, 'code 모드가 아니면 browser_run을 말하지 않는다');
-    const coded = REPO_PROMPTS.fill('site', { explore: false, name: '블로그', code: true });
-    assert.match(
-      coded,
-      /browser_run 도구로 먼저 움직입니다[\s\S]*stop\(\{ button, note, check \}\)/,
-    );
+    assert.doesNotMatch(site, /browser_run/, 'browser_run은 지웠다 (2026-12-03 D7)');
+    assert.match(site, /"stop": "upload"/, '파일 올리기는 browser-stop.json으로 멈춘다');
+    assert.match(site, /돌려주면[\s\S]*browser_snapshot/, '사람이 돌려주면 화면을 다시 읽는다');
     const explore = REPO_PROMPTS.fill('site', { explore: true });
     assert.match(explore, /# 둘러보기/);
     assert.doesNotMatch(explore, /# 사이트/);
@@ -202,37 +199,25 @@ describe('브라우저 작업의 설정 (러너)', () => {
     assert.doesNotMatch(toml, /browser_run/, 'code 모드가 아니면 browser_run은 없다');
   });
 
-  test('code 모드 설정: 관문과 파일이 있으면 Claude · Codex · Gemini에 browser_run을 더한다 (2026-11-30)', () => {
-    const files = { stopFile: '/tmp/w/run-stop.json', logFile: '/tmp/w/run-log.jsonl' };
-    const job = browseJob().withBrowse(
-      new BrowsePlan(['https://blog.example'], '/tmp/steps', null, 'http://127.0.0.1:7777', files),
-      '# 사이트',
+  test('관문이 있으면 --allowed-origins 없이 관문으로만 붙고, 관문이 없으면 --allowed-origins (2026-12-03 D7)', () => {
+    const gated = BrowserMcp.for(
+      browseJob().withBrowse(
+        new BrowsePlan(['https://blog.example'], '/tmp/steps', null, 'http://127.0.0.1:7777'),
+        '# 사이트',
+      ),
+      'http://127.0.0.1:9222',
     );
-    const browser = BrowserMcp.for(job, 'http://127.0.0.1:9222');
-    assert.ok(browser);
-    const claude = JSON.parse(ClaudeCli.mcpConfig('https://c.example/mcp', 'tok', browser));
-    assert.deepEqual(Object.keys(claude.mcpServers), ['moida', 'playwright', 'browser_run']);
-    const args = claude.mcpServers.browser_run.args as string[];
-    assert.match(
-      String(args.find((a) => a.includes('browser-run-server'))),
-      /browser-run-server\.(ts|js)$/,
+    assert.ok(gated);
+    assert.equal(gated.endpoint, 'http://127.0.0.1:7777');
+    assert.equal(gated.args.includes('--allowed-origins'), false);
+    const bare = BrowserMcp.for(
+      browseJob().withBrowse(new BrowsePlan(['https://blog.example'], '/tmp/steps', null), '#'),
+      'http://127.0.0.1:9222',
     );
-    for (const [flag, value] of [
-      ['--gate', 'http://127.0.0.1:7777'],
-      ['--steps', '/tmp/steps'],
-      ['--stop', files.stopFile],
-      ['--log', files.logFile],
-    ])
-      assert.equal(args[args.indexOf(String(flag)) + 1], value);
-    assert.equal(JSON.stringify(claude.mcpServers.browser_run).includes('tok'), false);
-    assert.match(
-      CodexCli.configToml('https://c.example/mcp', browser),
-      /\[mcp_servers\.browser_run\]\ncommand = /,
-    );
-    const gemini = GeminiCli.settings('https://c.example/mcp', browser) as {
-      mcpServers: Record<string, unknown>;
-    };
-    assert.ok(gemini.mcpServers.browser_run);
+    assert.ok(bare);
+    assert.equal(bare.args[bare.args.indexOf('--allowed-origins') + 1], 'https://blog.example');
+    const claude = JSON.parse(ClaudeCli.mcpConfig('https://c.example/mcp', 'tok', gated));
+    assert.deepEqual(Object.keys(claude.mcpServers), ['moida', 'playwright']);
   });
 
   test('격리 검사: playwright는 허락한 실행에서만 괜찮다', () => {
@@ -413,7 +398,7 @@ describe('브라우저 작업 (실제 Chromium + Playwright MCP)', { skip: TestC
   test('사이트 일을 관문으로: Playwright MCP가 이 일의 탭만 보고, 탭 열기 · 이동 · 허용 출처는 그대로', async () => {
     const host = new BrowserHost(chromium.endpoint);
     const other = await host.openTab(`${allowedUrl}/someone-else`);
-    const gate = await CdpGate.open(host, [await host.openTab('about:blank')]);
+    const gate = await CdpGate.open(host, [await host.openTab('about:blank')], [allowedUrl]);
     const job = siteJob([allowedUrl], join(work, 'steps'));
     const plan = job.browse as BrowsePlan;
     const browser = BrowserMcp.for(
@@ -442,14 +427,13 @@ describe('브라우저 작업 (실제 Chromium + Playwright MCP)', { skip: TestC
     }
   });
 
-  test('code 모드: 관문이 바깥 가로채기를 걸어 Playwright MCP는 --allowed-origins 없이도 허용 출처만 연다', async () => {
+  test('사이트 일: 관문이 바깥 가로채기를 걸어 Playwright MCP는 --allowed-origins 없이도 허용 출처만 연다', async () => {
     const host = new BrowserHost(chromium.endpoint);
     const gate = await CdpGate.open(host, [await host.openTab('about:blank')], [allowedUrl]);
     const job = siteJob([allowedUrl], join(work, 'steps'));
     const plan = job.browse as BrowsePlan;
-    const files = { stopFile: join(work, 'run-stop.json'), logFile: join(work, 'run-log.jsonl') };
     const browser = BrowserMcp.for(
-      job.withBrowse(new BrowsePlan(plan.origins, plan.outputDir, null, gate.url, files), '#'),
+      job.withBrowse(new BrowsePlan(plan.origins, plan.outputDir, null, gate.url), '#'),
       chromium.endpoint,
     );
     assert.ok(browser);

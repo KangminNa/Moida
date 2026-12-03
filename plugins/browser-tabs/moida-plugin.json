@@ -28,13 +28,6 @@
       "default": "true",
       "help": "브라우저로 일할 때 기록한 사이트의 API로, 화면 대신 API를 부르는 읽기 도구를 사이트마다 한 번 저절로 만들어요. 시험을 통과하면 바로 켜지고 다음부터는 브라우저 대신 그 도구로 일해요"
     },
-    "browserMode": {
-      "label": "사이트 일을 움직이는 방법",
-      "type": "select",
-      "options": ["code", "mcp"],
-      "default": "code",
-      "help": "code: AI가 여러 동작을 Playwright 코드 한 번으로 돌려요 (빠르고 토큰이 적어요, 바깥 요청은 러너가 막아요). mcp: 예전처럼 클릭 하나마다 AI가 한 번씩 움직여요. 문제가 있으면 mcp로 되돌려요"
-    },
     "autoRepeatTools": {
       "label": "되풀이하는 일은 도구로 저절로 만들기",
       "type": "boolean",
@@ -187,7 +180,7 @@
     },
     "browser_job": {
       "operation": "job",
-      "description": "러너가 빌린 browse 작업이 어디서 도는지 받는다: mode(site · explore), 사이트 값(시작 주소 · 허용 출처), 로그인이 필요한지, 고쳐 달라로 다시 온 일이면 앞에서 붙잡은 페이지, browser_mode(code: browser_run을 먼저 · mcp: Playwright MCP만, 설정 browserMode). 그 작업의 임대를 쥔 러너만.",
+      "description": "러너가 빌린 browse 작업이 어디서 도는지 받는다: mode(site · explore), 사이트 값(시작 주소 · 허용 출처), 로그인이 필요한지, 고쳐 달라로 다시 온 일이면 앞에서 붙잡은 페이지. 그 작업의 임대를 쥔 러너만.",
       "input": {
         "properties": {
           "task_id": {

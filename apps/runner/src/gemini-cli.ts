@@ -3,7 +3,6 @@ import { join } from 'node:path';
 import { AiProcess } from './ai-process';
 import type { AiStream, AiTool } from './ai-tool';
 import { BrowserMcp } from './browser-mcp';
-import { BrowserRun } from './browser-run';
 import type { EngineAdapter } from './engine-adapter';
 import type { ExternalMcp } from './external-mcp';
 import { GeminiStream } from './gemini-stream';
@@ -84,9 +83,6 @@ export class GeminiCli implements AiTool {
           excludeTools: [...BrowserMcp.BLOCKED_TOOLS],
           trust: true,
         };
-      const run = browser ? BrowserRun.for(browser.plan) : null;
-      if (run)
-        servers[BrowserRun.SERVER] = { command: run.command, args: [...run.args], trust: true };
       tools.forEach((tool, i) => {
         const headers = Object.fromEntries(
           Object.keys(tool.headers).map((name, j) => [name, `$${GeminiCli.toolEnv(i, j)}`]),
@@ -137,7 +133,6 @@ export class GeminiCli implements AiTool {
         : [
             GeminiStream.SERVER,
             ...(this.browser ? [BrowserMcp.SERVER] : []),
-            ...(this.browser && BrowserRun.for(this.browser.plan) ? [BrowserRun.SERVER] : []),
             ...this.tools.map((t) => t.server),
           ];
     const dir = join(workspace.configDir, '.gemini');

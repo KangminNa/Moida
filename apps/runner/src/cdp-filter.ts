@@ -90,7 +90,7 @@ export class CdpFilter {
 
   constructor(
     private readonly scope: GateScope,
-    /** 바깥 가로채기 (browser_run의 연결만, 2026-11-30 B단계). 없으면 요청은 거르지 않는다 */
+    /** 바깥 가로채기 (사이트 일의 관문, 2026-11-30). 없으면 요청은 거르지 않는다 */
     private readonly guard: FetchGuard | null = null,
   ) {}
 

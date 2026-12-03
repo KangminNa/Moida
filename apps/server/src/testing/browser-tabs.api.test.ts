@@ -295,7 +295,6 @@ describe('브라우저 에이전트: 관리자 입구', () => {
       held: null,
       build: null,
       click_plan: null,
-      browser_mode: 'code',
       uploaded: null,
       helped: null,
     });
@@ -393,7 +392,6 @@ describe('브라우저 에이전트: 결재된 클릭', () => {
       held: null,
       build: null,
       click_plan: null,
-      browser_mode: 'code',
       uploaded: null,
       helped: null,
     });

@@ -2,7 +2,6 @@ import { dirname } from 'node:path';
 import { AiProcess } from './ai-process';
 import type { AiStream, AiTool } from './ai-tool';
 import { BrowserMcp } from './browser-mcp';
-import { BrowserRun } from './browser-run';
 import { ClaudeSignin } from './claude-signin';
 import { ClaudeStream } from './claude-stream';
 import { CliRuntime } from './cli-runtime';
@@ -73,10 +72,6 @@ export class ClaudeCli implements AiTool {
   private browser: BrowserMcp | null = null;
   /** 칸의 테스트 브라우저 (Moida 2 S3, 켠 칸에서만) */
   private devtools: DevtoolsMcp | null = null;
-  /** browser_run (사이트 일의 code 모드, 2026-11-30) */
-  private get run(): BrowserRun | null {
-    return this.browser ? BrowserRun.for(this.browser.plan) : null;
-  }
   /** 셸을 여는가: 코드 러너 칸의 자리에서 하는 코드 작업만 */
   private shell = false;
   /** 웹 검색을 여는가: MCP가 붙는 일 (연결 확인은 도구가 없다) */
@@ -150,7 +145,6 @@ export class ClaudeCli implements AiTool {
       [
         ClaudeStream.SERVER,
         ...(this.browser ? [BrowserMcp.SERVER] : []),
-        ...(this.run ? [BrowserRun.SERVER] : []),
         ...(this.devtools ? [DevtoolsMcp.SERVER] : []),
         ...this.tools.map((t) => t.server),
       ],
@@ -188,8 +182,6 @@ export class ClaudeCli implements AiTool {
     };
     if (browser)
       servers[BrowserMcp.SERVER] = { type: 'stdio', command: browser.command, args: browser.args };
-    const run = browser ? BrowserRun.for(browser.plan) : null;
-    if (run) servers[BrowserRun.SERVER] = { type: 'stdio', command: run.command, args: run.args };
     if (devtools)
       servers[DevtoolsMcp.SERVER] = {
         type: 'stdio',
@@ -246,7 +238,6 @@ export class ClaudeCli implements AiTool {
       '--allowedTools',
       `mcp__${ClaudeStream.SERVER}__*`,
       ...(this.browser ? [`mcp__${BrowserMcp.SERVER}__*`] : []),
-      ...(this.run ? [`mcp__${BrowserRun.SERVER}__*`] : []),
       ...(this.devtools ? [`mcp__${DevtoolsMcp.SERVER}__*`] : []),
       ...this.tools.map((t) => `mcp__${t.server}__*`),
       ...(workspace.skillReady ? [ClaudeCli.SKILL_TOOL] : []),

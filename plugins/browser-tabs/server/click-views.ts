@@ -19,8 +19,6 @@ export class JobView {
     private readonly build: BuildPartView | null = null,
     /** 승인된 누르기 계획 (F2, 2026-11-21) */
     private readonly plan: Readonly<ClickPlanRow> | null = null,
-    /** 사이트 일을 코드(browser_run)로 움직이는가 (설정 browserMode, 2026-11-30) */
-    private readonly browserMode: 'code' | 'mcp' = 'code',
     /** 승인 뒤 파일을 넣은 마지막 칸 (이어서 도는 실행이 그 탭에서 이어 간다, 2026-11-30) */
     private readonly uploaded: Readonly<ClickRow> | null = null,
     /** 같이 하기에서 "이어서 하기"로 돌아온 실행이면 그 탭 (2026-11-30) */
@@ -44,7 +42,6 @@ export class JobView {
       held: held ? { click_id: held.id, page_url: held.page_url, tab_id: held.tab_id } : null,
       build: this.build?.toJSON() ?? null,
       click_plan: this.plan ? new PlanPartView(this.plan).toJSON() : null,
-      browser_mode: this.browserMode,
       uploaded: this.uploaded
         ? {
             click_id: this.uploaded.id,

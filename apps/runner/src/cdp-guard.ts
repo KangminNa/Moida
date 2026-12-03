@@ -1,7 +1,7 @@
 import { OriginRule } from './origin-rule';
 
-// 관문의 바깥 가로채기 (2026-11-30, 브라우저 설계 1번 B단계: browser_run). code 모드의 관문은 모든 연결(browser_run의 실행 칸 ·
-// Playwright MCP · 탭 단위 연결)에 건다.
+// 관문의 바깥 가로채기 (2026-11-30). 사이트 일의 관문은 모든 연결(Playwright MCP · 탭 단위 연결 · 작업 칸이 빌린 연결)에 건다
+// (2026-12-03 D7: browser_run을 지우고 사이트 일은 늘 이 관문으로).
 // 허락한 탭(과 그 탭 안의 iframe · worker)에 붙는 순간, 그 세션에 관문이 스스로 Fetch.enable을 보내 모든 요청을 가로채고
 // 허용 출처 밖의 http(s) 요청은 내보내지 않고 막는다 (Fetch.failRequest BlockedByClient, 확인 로드 OriginProbe와 같은 규칙).
 // 새 탭은 붙을 때 디버거를 기다리며 멈춰 있어서 Playwright가 풀기(runIfWaitingForDebugger) 전에 가로채기가 먼저 걸린다
