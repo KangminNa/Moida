@@ -50,6 +50,13 @@ export class SkillUseQuery extends BaseQuery {
     return SkillChoices.pick(candidates, role, role === null ? [] : rows, skip);
   }
 
+  /** 새 스킬을 받을 수 없는 역할 (D19: 역할마다 SkillChoices.ROLE_MAX개). 제안하는 에이전트가 부른다 */
+  async fullRoles(actor: Actor, spaceId: string, roles: readonly string[]): Promise<string[]> {
+    if (actor.spaceId !== null && actor.spaceId !== spaceId) throw new Forbidden('space');
+    if (roles.length === 0) return [];
+    return SkillChoices.fullRoles(await this.candidates(spaceId), roles);
+  }
+
   /** 에이전트 화면의 역할 하나: 그 역할을 키우는 스킬과 버전마다의 점수 (성장 기록, 관리자만) */
   async role(actor: Actor, role: string): Promise<SkillRoleView> {
     actor.assertOwner();

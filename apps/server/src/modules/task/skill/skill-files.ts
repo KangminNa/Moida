@@ -13,13 +13,20 @@ export class SkillFiles {
    */
   static readonly FILES_MAX = 30;
   /**
-   * 파일 하나 (2026-11-27 64KB → 96KB, 2026-12-02 → 128KB: 지시문 틀 prompts.md가 다시 넘었다. 합친 한도는 그대로).
-   * 지시문 틀은 Moida 2 S4c에서 규칙을 업무 절차 스킬로 옮기며 줄인다 (docs/운영.md 5장)
+   * 파일 하나 (2026-11-27 64KB → 96KB, 2026-12-02 → 128KB: 지시문 틀 prompts.md가 다시 넘었다).
+   * 2026-12-03 다시 96KB: Moida 2 S4c에서 대표의 상황별 절차 · 나누는 법을 moida-work 스킬로 옮겨 지시문 틀이 약 86KB가 됐다
+   * (docs/운영.md 5장). 이미 쌓인 버전은 다시 보지 않는다(trusted)
    */
-  static readonly FILE_MAX = 128 * 1024;
+  static readonly FILE_MAX = 96 * 1024;
   static readonly TOTAL_MAX = 160 * 1024;
-  /** 러너가 깔 수 있는 경로 (스킬 폴더 밖이나 실행 파일은 없다) */
-  private static readonly PATH = /^(SKILL\.md|references\/[a-z0-9][a-z0-9._-]{0,60}\.md)$/;
+  /**
+   * 러너가 깔 수 있는 경로 (스킬 폴더 밖이나 실행 파일은 없다). 스킬의 모양 (Moida 2 S4c, docs/운영.md 5.1):
+   * SKILL.md · references/*.md에 테스트 evals.yaml(3~10개) · 바뀐 기록 CHANGELOG.md
+   */
+  private static readonly PATH =
+    /^(SKILL\.md|evals\.yaml|CHANGELOG\.md|references\/[a-z0-9][a-z0-9._-]{0,60}\.md)$/;
+  static readonly EVALS = 'evals.yaml';
+  static readonly CHANGELOG = 'CHANGELOG.md';
   /** 러너 전용 스킬의 표시 (moida connect가 사람의 AI 도구에 넣지 않는다) */
   private static readonly RUNNER = /^moida-where: runner$/m;
   private static readonly FRONT = /^---\n([\s\S]*?)\n---\n/;
@@ -37,7 +44,9 @@ export class SkillFiles {
     let total = 0;
     for (const [path, text] of entries) {
       if (!SkillFiles.PATH.test(path))
-        throw new RuleViolation(`SKILL.md와 references/<이름>.md만 둘 수 있어요: ${path}`);
+        throw new RuleViolation(
+          `SKILL.md · evals.yaml · CHANGELOG.md · references/<이름>.md만 둘 수 있어요: ${path}`,
+        );
       const size = Buffer.byteLength(text);
       if (size > SkillFiles.FILE_MAX)
         throw new RuleViolation(`파일 하나는 ${SkillFiles.FILE_MAX / 1024}KB까지예요: ${path}`);

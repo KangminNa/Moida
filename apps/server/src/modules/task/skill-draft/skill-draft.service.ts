@@ -14,6 +14,8 @@ import { RepoSkillGateway } from '../skill/repo-skill.gateway';
 import { Skill } from '../skill/skill';
 import { SkillRepository } from '../skill/skill.repository';
 import { SkillFiles } from '../skill/skill-files';
+import { SkillChoices } from '../skill-use/skill-choice.policy';
+import { SkillUseQuery } from '../skill-use/skill-use.query';
 import { TaskRepository } from '../task/task.repository';
 import { SkillDraft } from './skill-draft';
 import type { ProposeSkillInput } from './skill-draft.input';
@@ -28,6 +30,7 @@ export class SkillDraftService extends EntityService<SkillDraft> {
   constructor(
     db: Database,
     private readonly repo: RepoSkillGateway,
+    private readonly uses: SkillUseQuery,
   ) {
     super(db);
   }
@@ -60,6 +63,14 @@ export class SkillDraftService extends EntityService<SkillDraft> {
         new Date(),
       );
       if (draft.writes) draft.files(current?.files ?? null);
+      // 역할마다 스킬은 ROLE_MAX개까지 (D19): 새 스킬만 센다 (있는 스킬의 새 버전 · 내리기는 늘리지 않는다)
+      if (draft.writes && current === null) {
+        const full = await this.uses.fullRoles(actor, spaceId, req.fields.roles);
+        if (full.length > 0)
+          throw new RuleViolation(
+            `${full.join(' · ')} 역할의 스킬이 ${SkillChoices.ROLE_MAX}개예요. 겹치는 스킬을 합치거나 내리자고 먼저 제안해요`,
+          );
+      }
       await drafts.save(draft);
       return draft;
     });

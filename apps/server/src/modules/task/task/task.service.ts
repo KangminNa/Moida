@@ -75,7 +75,7 @@ export class TaskService extends BaseService {
     if (!Lessons.due(last, notes.length)) return null;
     const instruction = (await this.skills.prompts(actor, spaceId)).fill(
       'lessons',
-      Lessons.fields(notes, await this.lessons.rules(actor, spaceId)),
+      Lessons.fields(notes, await this.lessons.lessons(actor, spaceId)),
     );
     const req = CreateTaskInput.from({
       requestId: Lessons.requestId(spaceId, new Date()),

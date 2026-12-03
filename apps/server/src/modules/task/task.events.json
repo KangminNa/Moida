@@ -124,8 +124,8 @@
     "task.chat.said": {
       "fields": ["chatId", "title", "kind", "taskId", "text", "mail?"]
     },
-    "task.rule.changed": {
-      "fields": ["ruleId", "status"]
+    "task.lesson.changed": {
+      "fields": ["lessonId", "skill", "status"]
     },
     "task.page.built": {
       "fields": ["taskId", "runId", "pageId", "title", "note", "files"]

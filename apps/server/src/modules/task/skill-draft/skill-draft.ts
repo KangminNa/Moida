@@ -31,6 +31,8 @@ export class SkillDraft extends TableEntity<SkillDraftRow, SkillDraftNew> {
   static readonly AGENT_NOTE = '에이전트의 제안';
   /** 일 하나가 낼 수 있는 제안 */
   static readonly PER_TASK_MAX = 3;
+  /** CHANGELOG.md에 남기는 글자 수 */
+  private static readonly CHANGELOG_MAX = 8000;
   /** SKILL.md 본문 줄 수 (앞부분을 더해 500줄 안) */
   static readonly BODY_LINES_MAX = 490;
   private static readonly NAME = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -136,12 +138,35 @@ export class SkillDraft extends TableEntity<SkillDraftRow, SkillDraftNew> {
       '',
     ].join('\n');
     const references = Object.entries(current?.toRecord() ?? {}).filter(
-      ([path]) => path !== SkillFiles.ENTRY,
+      ([path]) => path !== SkillFiles.ENTRY && path !== SkillFiles.CHANGELOG,
     );
     return SkillFiles.of(r.name, {
       ...Object.fromEntries(references),
       [SkillFiles.ENTRY]: `${head}${r.body ?? ''}\n`,
+      [SkillFiles.CHANGELOG]: SkillDraft.changelog(
+        current?.toRecord()[SkillFiles.CHANGELOG] ?? null,
+        r,
+      ),
     });
+  }
+
+  /**
+   * CHANGELOG.md에 이 제안 한 줄을 맨 위에 더한다 (Moida 2 S4c, docs/운영.md 5.1): 날 · 제안한 일 · 메모.
+   * 오래된 줄은 CHANGELOG_MAX 글자를 넘으면 뒤에서 뺀다 (판마다 전체가 남아 있다)
+   */
+  private static changelog(old: string | null, r: SkillDraftRow): string {
+    const line = `- ${r.created_at.toISOString().slice(0, 10)} 에이전트의 제안 (일 ${r.task_id.slice(0, 8)}): ${
+      r.note.replace(/\s+/g, ' ').trim().slice(0, 200) || r.description.slice(0, 200)
+    }`;
+    const before = (old ?? '').split('\n').filter((l) => l.startsWith('- '));
+    const lines = [line];
+    let size = line.length;
+    for (const l of before) {
+      if (size + l.length > SkillDraft.CHANGELOG_MAX) break;
+      lines.push(l);
+      size += l.length;
+    }
+    return `${lines.join('\n')}\n`;
   }
 
   /** 시범으로 (Moda 2 S4c): 새 판이 일의 일부에 쓰인다. 결정은 시범이 끝날 때 (반영 adopt · 되돌림 dismiss) */

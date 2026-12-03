@@ -40,7 +40,7 @@ export function IntroEcc() {
                 {part} · · ·
               </div>
             ))}
-            <div>+ 배운 규칙</div>
+            <div>+ 스킬의 교훈</div>
           </div>
         </div>
         <div className="st-paper">
@@ -64,7 +64,7 @@ export function IntroGrow() {
         id="st-grow"
         label="04 · 에이전트는 일할수록 자라요"
         title={['잘 된 방법은 스킬로,', '틀린 방법은 규칙으로']}
-        lead="역할마다 맞는 스킬을 점수로 골라 쓰고, 잘 된 방법은 스킬 고침으로 제안해요. 승인하면 새 버전이 되고 버전마다 성적이 남아요. 내가 고친 것에서 배운 규칙은 다음 일에 도움이 됐는지 세요."
+        lead="역할마다 맞는 스킬을 점수로 골라 쓰고, 잘 된 방법은 스킬 고침으로 제안해요. 승인하면 새 버전이 되고 버전마다 성적이 남아요. 내가 고친 것에서 배운 교훈은 그 스킬에 붙어 다음 일에 도움이 됐는지 세요."
       />
       <div className="st-board" style={{ gap: 18 }}>
         <span className="st-tag">스킬 moida-make · 버전이 쌓여요 (예시)</span>
@@ -85,7 +85,7 @@ export function IntroGrow() {
           </div>
         </div>
         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-          <span className="st-tag">배운 규칙 · 도움 / 해로움</span>
+          <span className="st-tag">스킬의 교훈 · 도움 / 해로움</span>
           <div className="st-rule">
             <span>결론을 첫 줄에</span>
             <span className="st-tag" style={{ color: 'inherit' }}>

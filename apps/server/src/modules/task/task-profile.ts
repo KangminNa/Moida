@@ -6,7 +6,7 @@ import { ProfileNoteQuery } from './profile/profile-note.query';
 import { ProfileNoteService } from './profile/profile-note.service';
 import { ProfileTidyHandler } from './profile/profile-tidy.handler';
 
-// 나에 대한 기록 (Moida 2 S4b, docs/운영.md 7장)을 모듈에 잇는다 (task.module이 길어지지 않게 TaskRules처럼 따로):
+// 나에 대한 기록 (Moida 2 S4b, docs/운영.md 7장)을 모듈에 잇는다 (task.module이 길어지지 않게 TaskLessons처럼 따로):
 // 관리자의 콘솔(api/profile), AI의 제안(propose_setting profile → 승인), 모든 에이전트의 일에 싣기(JobService → next_jobs의 profile)
 @Injectable()
 export class TaskProfile implements OnModuleInit {

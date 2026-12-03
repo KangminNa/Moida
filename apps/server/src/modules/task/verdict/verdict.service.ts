@@ -4,8 +4,8 @@ import { ChatRepository } from '../chat/chat.repository';
 import type { ChatReviewVerdict } from '../chat/chat.view';
 import { ChatResult } from '../chat/chat-result.policy';
 import { ChatReview } from '../chat/chat-review.policy';
-import { LearnedRuleRepository } from '../rule/rule.repository';
-import { RuleMarks } from '../rule/rule-marks.policy';
+import { LessonMarks } from '../skill-lesson/lesson-marks.policy';
+import { SkillLessonRepository } from '../skill-lesson/skill-lesson.repository';
 import { Task } from '../task/task';
 import { Verdict } from './verdict';
 import { VerdictRepository } from './verdict.repository';
@@ -34,7 +34,7 @@ export class VerdictService extends BaseService {
       const text = ChatResult.textOf(judge.result);
       const review = ChatReview.parse(text);
       const rows: Verdict[] = [];
-      // 판정받은 일은 그 회차: 그 아래가 따른 배운 규칙을 센다 (2026-11-28)
+      // 판정받은 일은 그 회차: 그 아래가 따른 스킬의 교훈을 센다 (Moida 2 S4c)
       let judged: string | null = null;
       if (typeof chat.chatId === 'string' && typeof chat.turn === 'number') {
         const turn = await verdicts.turnOf(spaceId, chat.chatId, chat.turn);
@@ -61,13 +61,13 @@ export class VerdictService extends BaseService {
       }
       for (const row of rows) await verdicts.save(row);
       if (judged !== null)
-        await VerdictService.markRules(tx, spaceId, taskId, judged, review, text);
+        await VerdictService.markLessons(tx, spaceId, taskId, judged, review, text);
       return rows.length;
     });
   }
 
-  /** 판정 하나로 배운 규칙을 센다: 검토자가 적은 표시, 통과면 따른 규칙마다 도움 (RuleMarks.ofVerdict) */
-  private static async markRules(
+  /** 판정 하나로 교훈을 센다: 검토자가 적은 표시, 통과면 따른 교훈마다 도움 (LessonMarks.ofVerdict) */
+  private static async markLessons(
     tx: Sql,
     spaceId: string,
     judgeTaskId: string,
@@ -75,12 +75,12 @@ export class VerdictService extends BaseService {
     review: ChatReviewVerdict,
     text: string,
   ): Promise<void> {
-    const rules = new LearnedRuleRepository(tx);
-    const marks = RuleMarks.ofVerdict(
-      await rules.followedIn(spaceId, judged),
+    const lessons = new SkillLessonRepository(tx);
+    const marks = LessonMarks.ofVerdict(
+      await lessons.followedIn(spaceId, judged),
       review.verdict === ChatReview.PASS,
-      RuleMarks.fromReview(text),
+      LessonMarks.fromReview(text),
     );
-    await rules.mark(spaceId, RuleMarks.verdictSource(judgeTaskId), marks, judged);
+    await lessons.mark(spaceId, LessonMarks.verdictSource(judgeTaskId), marks, judged);
   }
 }

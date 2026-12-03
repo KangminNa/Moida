@@ -6,6 +6,7 @@ import { useAction } from '../../_lib/use-action';
 import { useLiveValue } from '../../_lib/use-live';
 import type { SkillDetail, SkillList, SkillSaved } from '../../_task/types';
 import { SkillDrafts } from './SkillDrafts';
+import { SkillLessons } from './SkillLessons';
 import { SkillScores } from './SkillScores';
 
 const CONFLICT = '이미 바뀐 스킬이에요. 최신 내용을 다시 읽었어요';
@@ -47,6 +48,7 @@ export function SkillPanel({ role }: { role: string | null }) {
         </p>
       )}
       <SkillDrafts onChanged={skills.reload} />
+      <SkillLessons skills={all?.map((s) => s.name) ?? []} />
       {error && <p className="error">{error}</p>}
       {list === null
         ? !error && <p className="label-mono loading">불러오는 중…</p>

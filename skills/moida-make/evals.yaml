@@ -1,0 +1,14 @@
+# moida-make의 테스트 (Moida 2 S4c, docs/운영.md 5.1). 스킬 제안의 시험 · 검토가 이 기준으로 본다
+tests:
+  - name: 페이지는 index.html로
+    input: 결과를 페이지로 내보내는 만들기 일
+    done: outputs 폴더에 index.html이 있고 상대 주소만 쓴다
+    check: 러너의 화면 찍기 · 디자인 검사가 떨어지지 않는다
+  - name: 앱 코드 규칙
+    input: 회원과 표가 있는 페이지 앱의 첫 화면
+    done: moida.json에 members · tables를 선언하고 데이터는 moida.js로만 읽고 쓴다
+    check: app-check에 오류가 없다
+  - name: 재료만 쓰기
+    input: 관리자가 고른 결과물 두 개로 슬라이드
+    done: 고른 재료의 내용만 쓰고 바깥 그림 주소를 넣지 않는다
+    check: 결과 HTML에 바깥 스크립트 · 추적 코드가 없다

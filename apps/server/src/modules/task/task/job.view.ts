@@ -2,7 +2,6 @@ import type {
   AgentRow,
   ChatUpdateRow,
   ExternalToolRow,
-  LearnedRuleRow,
   OutputRow,
   ProfileNoteRow,
   TaskRow,
@@ -301,14 +300,6 @@ export class JobView {
     return this;
   }
 
-  /** 이 일에 맞는 배운 규칙 (2026-11-28, 러너가 틀 rules로 그린다) */
-  private rules: readonly Pick<LearnedRuleRow, 'seq' | 'body'>[] = [];
-
-  withRules(rules: readonly Pick<LearnedRuleRow, 'seq' | 'body'>[]): this {
-    this.rules = rules;
-    return this;
-  }
-
   /** 에이전트가 더 고를 수 있는 스킬 (2026-11-28 역할마다 스킬을 키운다, 러너가 틀 skill-choices로 그린다) */
   private skillChoices: readonly JobSkillChoice[] = [];
 
@@ -379,7 +370,6 @@ export class JobView {
       rounds_left: this.roundsLeft,
       tools: this.tools.map((t) => t.toJSON()),
       profile: this.profile.map((p) => ({ block: p.block, body: p.body, certainty: p.certainty })),
-      rules: this.rules.map((r) => ({ seq: r.seq, body: r.body })),
       skill_choices: this.skillChoices.map((c) => ({ ...c })),
       search: this.search ? 'server' : 'cli',
       run: this.run?.toJSON() ?? null,

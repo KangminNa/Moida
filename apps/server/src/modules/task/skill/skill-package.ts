@@ -1,3 +1,4 @@
+import { type LessonLine, LessonLines } from '../skill-lesson/lesson-lines.policy';
 import { JobSkillView } from '../task/job.view';
 import type { SkillRevisionRow, TaskRunSkillSource } from '../task.tables';
 import { SkillFiles } from './skill-files';
@@ -15,7 +16,22 @@ export class SkillPackage {
     /** 콘솔 판 번호. 저장소 판이면 null */
     readonly revision: number | null,
     readonly files: SkillFiles,
+    /** SKILL.md의 교훈 절에 얹을 쓰는 교훈 (Moida 2 S4c). 해시 · 저장된 판은 그대로다 */
+    private readonly lessons: readonly LessonLine[] = [],
   ) {}
+
+  /** 쓰는 교훈을 얹은 같은 판 */
+  withLessons(lessons: readonly LessonLine[]): SkillPackage {
+    return new SkillPackage(this.name, this.source, this.revision, this.files, lessons);
+  }
+
+  /** 러너 · use_skill에 주는 파일: SKILL.md에 교훈을 얹는다 */
+  served(): Record<string, string> {
+    const files = this.files.toRecord();
+    const md = files[SkillFiles.ENTRY];
+    if (md === undefined || this.lessons.length === 0) return files;
+    return { ...files, [SkillFiles.ENTRY]: LessonLines.overlay(md, this.lessons) };
+  }
 
   /** 지금 쓰는 판. 둘 다 없으면 null (러너는 스킬 없이 지시만으로 한다) */
   static pick(
@@ -38,12 +54,6 @@ export class SkillPackage {
   }
 
   jobView(): JobSkillView {
-    return new JobSkillView(
-      this.name,
-      this.source,
-      this.revision,
-      this.hash,
-      this.files.toRecord(),
-    );
+    return new JobSkillView(this.name, this.source, this.revision, this.hash, this.served());
   }
 }

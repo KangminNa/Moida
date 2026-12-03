@@ -1,4 +1,4 @@
-import type { ApprovalRow, LearnedRuleRow, TaskRow } from '../task.tables';
+import type { ApprovalRow, SkillLessonRow, TaskRow } from '../task.tables';
 
 /** 배우기에 싣는 관리자의 수정 요청 한 줄과 함께 읽는 칸: 올린 에이전트 · 일의 제목 · 앱 (대상이 앱이거나 앱의 대화) */
 export interface LessonNoteRow
@@ -9,8 +9,8 @@ export interface LessonNoteRow
 }
 
 // 피드백에서 배우기 (기획서 결정 2026-11-20, ECC의 continuous-learning에서 가져옴): 관리자가 수정 요청에 남긴 메모가
-// 지난 배우기 뒤로 MIN_NOTES개 쌓이면 대표에게 일 하나를 맡긴다. 대표는 되풀이해 지킬 규칙을 배운 규칙(R<번호>, 2026-11-28)으로,
-// 앱의 문체는 편집 방침으로 제안하고, 관리자가 승인해야 바뀐다 (원칙 3). 사람이 고친 것에서만 배운다:
+// 지난 배우기 뒤로 MIN_NOTES개 쌓이면 회고 에이전트에게 일 하나를 맡긴다. 되풀이해 지킬 것은 스킬의 교훈(propose_lesson,
+// Moida 2 S4c)으로 내고, 앱의 문체는 편집 방침으로 제안해 관리자가 승인해야 바뀐다 (원칙 3). 사람이 고친 것에서만 배운다:
 // 검수자가 돌려보낸 수정 요청(agent_decided)은 빼고, 메모가 아닌 신호(로그인했어요)도 뺀다. 상태 없음
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. TaskService와 LessonQuery가 쓴다
 export class Lessons {
@@ -22,8 +22,8 @@ export class Lessons {
   static readonly PREFIX = 'lessons:';
   /** 배우기 일을 맡는 역할 (Moda 2 S4c 나머지: 회고 에이전트, 없거나 멈췄으면 대표) */
   static readonly ROLE = 'retro';
-  /** 배우기 일에서 제안하는 설정: 배운 규칙 · 앱의 편집 방침(문체) */
-  static readonly PROPOSES: readonly string[] = ['rule', 'app'];
+  /** 배우기 일에서 제안하는 설정: 앱의 편집 방침(문체). 교훈은 설정이 아니라 propose_lesson */
+  static readonly PROPOSES: readonly string[] = ['app'];
 
   /** 배우기 일의 request_id인가 */
   static isLesson(requestId: string | null): boolean {
@@ -51,22 +51,21 @@ export class Lessons {
     return `${Lessons.PREFIX}${spaceId}:${now.toISOString().slice(0, 10)}`;
   }
 
-  /** 지시문 틀 lessons의 자리: 메모와 쓰는 중인 배운 규칙 (번호 · 도움 · 해로움 · 대상, 2026-11-28) */
+  /** 지시문 틀 lessons의 자리: 메모와 살아 있는 스킬의 교훈 (이름 · 상태 · 도움 · 해로움, Moida 2 S4c) */
   static fields(
     notes: readonly LessonNoteRow[],
-    rules: readonly LearnedRuleRow[],
+    lessons: readonly SkillLessonRow[],
   ): Record<string, string | number | null> {
     return {
       count: notes.length,
       notes: notes.map((n) => Lessons.line(n)).join('\n'),
-      rules: rules.length === 0 ? null : rules.map((r) => Lessons.ruleLine(r)).join('\n'),
+      lessons: lessons.length === 0 ? null : lessons.map((l) => Lessons.lessonLine(l)).join('\n'),
     };
   }
 
-  /** 규칙 한 줄: "- [R3] 도움 2 · 해로움 1 · 대상 role writer (id …): 글" */
-  private static ruleLine(r: LearnedRuleRow): string {
-    const scope = r.scope === 'all' ? 'all' : `${r.scope} ${r.scope_key}`;
-    return `- [R${r.seq}] 도움 ${r.helpful} · 해로움 ${r.harmful} · 대상 ${scope} (id ${r.id}): ${r.body}`;
+  /** 교훈 한 줄: "- [moida-write/L3] active · 도움 2 · 해로움 1: 글" */
+  private static lessonLine(l: SkillLessonRow): string {
+    return `- [${l.skill}/L${l.seq}] ${l.status} · 도움 ${l.helpful} · 해로움 ${l.harmful}: ${l.body}`;
   }
 
   private static line(n: LessonNoteRow): string {

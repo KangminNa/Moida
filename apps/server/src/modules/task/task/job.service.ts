@@ -21,7 +21,6 @@ import { ChatUpdateQuery } from '../chat/chat-update.query';
 import { ExternalToolQuery } from '../external-tool/external-tool.query';
 import { OutputQuery } from '../output/output.query';
 import { ProfileNoteQuery } from '../profile/profile-note.query';
-import { LearnedRuleQuery } from '../rule/rule.query';
 import { RunnerRepository } from '../runner/runner.repository';
 import { PromptTemplates } from '../skill/prompt-templates';
 import { RepoSkillGateway } from '../skill/repo-skill.gateway';
@@ -68,7 +67,6 @@ export class JobService extends BaseService {
     private readonly chats: ChatUpdateQuery,
     private readonly tools: ExternalToolQuery,
     private readonly progress: TaskQuery,
-    private readonly rules: LearnedRuleQuery,
     private readonly skillUses: SkillUseQuery,
     private readonly profile: ProfileNoteQuery,
     private readonly plugins: PluginRegistry,
@@ -251,8 +249,6 @@ export class JobService extends BaseService {
     const view = task.jobView(agent, this.box, roster, children, skill?.jobView() ?? null);
     view.withOutputs(made).withProgress(await this.progress.progressOf(actor, open));
     view.withChat(await this.chats.forJob(actor, task.id));
-    // 배운 규칙 (2026-11-28): 에이전트의 일에만, 모든 에이전트 · 그 역할 · 그 일의 앱에 맞는 것
-    if (agent) view.withRules(await this.rules.forJob(actor, task.spaceId, task.id, agent.preset));
     // 나에 대한 기록 (Moida 2 S4b): 모든 에이전트의 일 맨 앞에 (끝내지 않은 줄)
     if (agent) view.withProfile(await this.profile.forJob(actor, task.spaceId));
     // 역할마다 스킬을 키운다 (2026-11-28): 에이전트가 더 고를 스킬 (자기 역할 것을 점수순으로 먼저, 대표는 맡기기만 해서 뺀다)

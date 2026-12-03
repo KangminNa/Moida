@@ -20,10 +20,11 @@ import { SkillPilot } from '../skill/skill-pilot.policy';
 import { SkillUseQuery } from '../skill-use/skill-use.query';
 import { CreateTaskInput } from '../task/task.input';
 import { TaskService } from '../task/task.service';
-import type { SkillRow } from '../task.tables';
+import type { GoldenTaskRow, SkillRow } from '../task.tables';
 import { TaskNotices } from '../task-notices';
 import { SkillDraft } from './skill-draft';
 import { SkillDraftRepository } from './skill-draft.repository';
+import { SkillTrialService } from './skill-trial.service';
 
 /** 시범 · 반영해도 되는 제안과 그 스킬 (잠근 뒤) */
 interface PilotReady {
@@ -31,6 +32,13 @@ interface PilotReady {
   found: Skill | null;
   current: SkillFiles | null;
   repoFiles: SkillFiles | null;
+}
+
+/** 시범을 골든 비교로 시작한 제안 (트랜잭션 뒤에 골든 일을 연다) */
+interface TrialAsk {
+  draftId: string;
+  skill: string;
+  goldens: GoldenTaskRow[];
 }
 
 // 스킬 바뀜 (Moda 2 S4c, docs/운영.md 5.2 · D16): 에이전트의 제안 → 서버 검사(SkillRisks) → 시험(검토 에이전트, SkillCheck) → 시범(일의 20%) → 반영 · 되돌림.
@@ -45,6 +53,7 @@ export class SkillPilotService extends BaseService {
     private readonly uses: SkillUseQuery,
     private readonly skills: SkillQuery,
     private readonly tasks: TaskService,
+    private readonly trials: SkillTrialService,
   ) {
     super(db);
   }
@@ -57,13 +66,15 @@ export class SkillPilotService extends BaseService {
   async start(actor: Actor, spaceId: string, taskId: string): Promise<void> {
     if (!(actor instanceof SystemActor)) throw new Forbidden('system');
     const now = new Date();
+    const trials: TrialAsk[] = [];
     const asks = await this.transaction(async (tx) => {
       const drafts = new SkillDraftRepository(tx);
       const task = await drafts.taskOf(taskId);
       if (task?.status !== 'done') return [];
       const checked = SkillCheck.draftOf(task.request_id);
       if (checked !== null) {
-        await this.checked(tx, spaceId, checked, task.result, now);
+        const trial = await this.checked(actor, tx, spaceId, checked, task.result, now);
+        if (trial) trials.push(trial);
         return [];
       }
       const checker = await drafts.checkerOf(spaceId);
@@ -72,7 +83,8 @@ export class SkillPilotService extends BaseService {
         const ready = await this.ready(tx, spaceId, open.id);
         if (ready === null) continue;
         if (checker === null || checker === ready.draft.agentId) {
-          await SkillPilotService.pilotOrAdd(tx, spaceId, ready, now);
+          const trial = await this.pilotOrAdd(actor, tx, spaceId, ready, now);
+          if (trial) trials.push(trial);
           continue;
         }
         const proposed = ready.draft.files(ready.current);
@@ -96,26 +108,27 @@ export class SkillPilotService extends BaseService {
       return asks;
     });
     for (const ask of asks) await this.tasks.request(actor, spaceId, ask);
+    for (const t of trials) await this.trials.open(actor, spaceId, t.draftId, t.skill, t.goldens);
   }
 
   /** 스킬 시험의 판정: 통과면 시범 · 반영, 아니면 제안을 버리고 한 줄 알림 */
   private async checked(
+    actor: Actor,
     tx: Sql,
     spaceId: string,
     draftId: string,
     result: unknown,
     now: Date,
-  ): Promise<void> {
+  ): Promise<TrialAsk | null> {
     const text = String((result as { text?: unknown } | null)?.text ?? '');
     const verdict = ChatReview.parse(text);
     if (verdict.verdict === ChatReview.PASS) {
       const ready = await this.ready(tx, spaceId, draftId);
-      if (ready !== null) await SkillPilotService.pilotOrAdd(tx, spaceId, ready, now);
-      return;
+      return ready === null ? null : this.pilotOrAdd(actor, tx, spaceId, ready, now);
     }
     const drafts = new SkillDraftRepository(tx);
     const draft = await drafts.lock(spaceId, draftId);
-    if (draft.piloting || draft.decided) return;
+    if (draft.piloting || draft.decided) return null;
     draft.dismiss(now);
     await drafts.save(draft);
     await SkillPilotService.notice(
@@ -124,6 +137,7 @@ export class SkillPilotService extends BaseService {
       draft.name,
       `스킬 ${draft.name}의 제안을 버렸어요: 시험에서 떨어졌어요 (${verdict.summary.slice(0, 120)})`,
     );
+    return null;
   }
 
   /** 제안을 시범 · 반영해도 되는가: 기다리는 제안 · 시범 중이 아닌 스킬 · 본 판 그대로 · 내 승인이 필요하지 않음 (잠근다) */
@@ -150,16 +164,21 @@ export class SkillPilotService extends BaseService {
     return { draft, found, current, repoFiles };
   }
 
-  /** 새 스킬은 바로 더하고, 있는 스킬은 시범 판으로 쌓는다 */
-  private static async pilotOrAdd(
+  /**
+   * 새 스킬은 바로 더하고, 있는 스킬은 시범 판으로 쌓는다. 그 역할의 고른 골든 과제가 있으면 먼저 골든 비교(trial)로:
+   * 돌려줄 TrialAsk로 트랜잭션 뒤에 골든 일을 연다 (5.2의 5)
+   */
+  private async pilotOrAdd(
+    actor: Actor,
     tx: Sql,
     spaceId: string,
     r: PilotReady,
     now: Date,
-  ): Promise<void> {
+  ): Promise<TrialAsk | null> {
     const { draft, current, repoFiles } = r;
     const name = draft.name;
     const skill = r.found ?? Skill.open(spaceId, name, now);
+    let trial: TrialAsk | null = null;
     if (current === null) {
       skill.addRevision(draft.files(current), repoFiles, draft.adoptNote, now);
       draft.adopt(skill.activeRevision, now);
@@ -170,23 +189,31 @@ export class SkillPilotService extends BaseService {
         `새 스킬 ${name}을(를) 더했어요 (에이전트의 제안)`,
       );
     } else {
+      const proposed = draft.files(current);
+      const goldens = await this.trials.goldensFor(actor, spaceId, proposed.roles);
+      const trying = goldens.length > 0;
       const revision = skill.startPilot(
-        draft.files(current),
+        proposed,
         repoFiles,
         draft.adoptNote,
         draft.id,
         now,
+        trying,
       );
       draft.startPilot(revision, now);
+      if (trying) trial = { draftId: draft.id, skill: name, goldens };
       await SkillPilotService.notice(
         tx,
         spaceId,
         name,
-        `스킬 ${name}의 새 판(버전 ${revision})을 일의 ${SkillPilot.SHARE}%에 시범으로 써요`,
+        trying
+          ? `스킬 ${name}의 새 판(버전 ${revision})을 골든 과제 ${goldens.length}개로 지금 판과 견줘요`
+          : `스킬 ${name}의 새 판(버전 ${revision})을 일의 ${SkillPilot.SHARE}%에 시범으로 써요`,
       );
     }
     await new SkillRepository(tx).save(skill);
     await new SkillDraftRepository(tx).save(draft);
+    return trial;
   }
 
   /** 시범 중인 스킬을 판정한다: 반영 · 되돌림 · 거둠 (기다릴 것은 그대로) */
@@ -207,7 +234,11 @@ export class SkillPilotService extends BaseService {
         ),
       );
       if (p.pilot_started_at === null) continue;
-      const decision = SkillPilot.decide(pilot, active, p.pilot_started_at, now);
+      // 골든 비교 중이면 판정은 SkillTrialService가 한다: 여기서는 기간이 지났는지만
+      const decision =
+        p.pilot_phase === 'trial'
+          ? SkillPilot.decide(SkillPilot.sum([]), SkillPilot.sum([]), p.pilot_started_at, now)
+          : SkillPilot.decide(pilot, active, p.pilot_started_at, now);
       if (decision === 'wait') continue;
       await this.transaction((tx) => SkillPilotService.settle(tx, p, decision, now));
     }

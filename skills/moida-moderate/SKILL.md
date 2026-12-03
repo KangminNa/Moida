@@ -49,3 +49,7 @@ moida-roles: reviewer
 회원 차단: `target_id`는 `author.member_id`, `version`은 `author.version`, `fields { "app_id": "…", "target": "member", "blocked_until": "forever" }`.
 
 제안이 "바뀌는 칸이 없어요"로 거절되면 이미 그 상태다: 결과에 적고 끝낸다. 버전이 낡았다고 하면 `community_case`로 다시 읽고 한 번만 다시 올린다.
+
+## 교훈
+
+지난 일에서 배운 한 줄짜리 지킬 것이 서버에서 여기 붙는다 (`moida-moderate/L<번호>`). 이 일에서 따른 교훈이 있으면 답 끝에 `따른 교훈: moida-moderate/L<번호>` 한 줄을 적는다 (여럿이면 쉼표로).
