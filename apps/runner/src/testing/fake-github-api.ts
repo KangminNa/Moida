@@ -17,6 +17,7 @@ export class FakeGithubCall {
 export class FakeGithubApi {
   readonly calls: FakeGithubCall[] = [];
   private readonly pulls: {
+    repo: string;
     number: number;
     head: string;
     base: string;
@@ -30,15 +31,15 @@ export class FakeGithubApi {
     readonly url: string,
     private readonly token: string,
     private readonly forgejo: boolean,
-    /** 브랜치의 지금 커밋 (서버의 머지가 승인한 head와 맞춰 본다, Moida 2 S2). 없으면 빈 값 */
-    private readonly headOf: (branch: string) => string | null,
+    /** 저장소(owner/name) · 브랜치의 지금 커밋 (서버의 머지가 승인한 head와 맞춰 본다, Moida 2 S2). 없으면 빈 값 */
+    private readonly headOf: (repo: string, branch: string) => string | null,
   ) {}
 
-  /** headOf: 브랜치 → 지금 커밋 (서버의 승인 = 머지가 PR을 읽을 때) */
+  /** headOf: 저장소 · 브랜치 → 지금 커밋 (서버의 승인 = 머지가 PR을 읽을 때). PR 번호는 저장소마다 1부터 */
   static async start(
     token: string,
     forge = 'github',
-    headOf: (branch: string) => string | null = () => null,
+    headOf: (repo: string, branch: string) => string | null = () => null,
   ): Promise<FakeGithubApi> {
     let fake: FakeGithubApi | null = null;
     const server = createServer((req, res) => void fake?.handle(req, res));
@@ -56,6 +57,7 @@ export class FakeGithubApi {
 
   /** 열린 PR들 (번호 · 브랜치 · draft) */
   get open(): readonly {
+    repo: string;
     number: number;
     head: string;
     base: string;
@@ -91,9 +93,9 @@ export class FakeGithubApi {
     }
     const status = /\/commits\/[0-9a-f]{40}\/(status|check-runs)$/.exec(url.pathname);
     if (status) return send(200, status[1] === 'status' ? { statuses: [] } : { check_runs: [] });
-    const merge = /^\/repos\/[^/]+\/[^/]+\/pulls\/(\d+)\/merge$/.exec(url.pathname);
+    const merge = /^\/repos\/([^/]+\/[^/]+)\/pulls\/(\d+)\/merge$/.exec(url.pathname);
     if (merge) {
-      const pull = this.pulls.find((p) => p.number === Number(merge[1]));
+      const pull = this.pulls.find((p) => p.repo === merge[1] && p.number === Number(merge[2]));
       if (!pull) return send(404, { message: 'Not Found' });
       if (pull.draft) return send(405, { message: 'Pull Request is still a draft' });
       pull.merged = true;
@@ -102,12 +104,14 @@ export class FakeGithubApi {
     const match = /^\/repos\/([^/]+)\/([^/]+)\/pulls(?:\/(\d+))?$/.exec(url.pathname);
     if (!match) return send(404, { message: 'Not Found' });
     const [, owner, name, number] = match;
+    const repo = `${owner}/${name}`;
+    const mine = this.pulls.filter((p) => p.repo === repo);
     const html = (n: number) => `https://github.example/${owner}/${name}/pull/${n}`;
     if (req.method === 'GET' && !number) {
       const head = url.searchParams.get('head') ?? '';
       const found = this.forgejo
-        ? this.pulls
-        : this.pulls.filter((p) => `${owner}:${p.head}` === head);
+        ? mine
+        : mine.filter((p) => `${owner}:${p.head}` === head);
       return send(
         200,
         found.map((p) => ({ number: p.number, html_url: html(p.number), head: { ref: p.head } })),
@@ -115,7 +119,8 @@ export class FakeGithubApi {
     }
     if (req.method === 'POST' && !number && body) {
       const made = {
-        number: this.pulls.length + 1,
+        repo,
+        number: mine.length + 1,
         head: String(body.head),
         base: String(body.base),
         body: String(body.body ?? ''),
@@ -126,7 +131,7 @@ export class FakeGithubApi {
       return send(201, { number: made.number, html_url: html(made.number) });
     }
     if (req.method === 'GET' && number) {
-      const pull = this.pulls.find((p) => p.number === Number(number));
+      const pull = mine.find((p) => p.number === Number(number));
       if (!pull) return send(404, { message: 'Not Found' });
       return send(200, {
         number: pull.number,
@@ -134,11 +139,11 @@ export class FakeGithubApi {
         merged: pull.merged,
         draft: pull.draft,
         node_id: `PR_${pull.number}`,
-        head: { ref: pull.head, sha: this.headOf(pull.head) ?? '' },
+        head: { ref: pull.head, sha: this.headOf(repo, pull.head) ?? '' },
       });
     }
     if (req.method === 'PATCH' && number && body) {
-      const pull = this.pulls.find((p) => p.number === Number(number));
+      const pull = mine.find((p) => p.number === Number(number));
       if (!pull) return send(404, { message: 'Not Found' });
       pull.body = String(body.body ?? pull.body);
       return send(200, { number: pull.number, html_url: html(pull.number) });

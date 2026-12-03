@@ -1615,7 +1615,7 @@ describe('코드 작업 (작업 공간)', () => {
     }
 
     before(async () => {
-      github = await FakeGithubApi.start(TOKEN, 'github', (branch) => git.head('me/app', branch));
+      github = await FakeGithubApi.start(TOKEN, 'github', (repo, branch) => git.head(repo, branch));
       const url = git.create('me/app', {
         'src/a.ts': 'export const a = 1;\n',
         'README.md': '# app\n',
