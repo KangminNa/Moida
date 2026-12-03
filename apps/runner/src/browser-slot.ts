@@ -7,13 +7,12 @@ import { OriginRule } from './origin-rule';
 //   다른 사이트는 함께: 일마다 관문(CdpGate)이 자기 탭만 보이게 해 탭이 섞이지 않는다. 전체 동시 수는 limit
 //     (browser-tabs 설정 siteConcurrency, browser_tab_pending의 site_limit). 관문이 없는 러너(브라우저 호스트 없음)는 1.
 // 둘러보기는 일마다 새 빈 컨텍스트라 자리를 쓰지 않고 여럿이 함께 돈다. 먼저 기다린 쪽이 먼저 받는다 (막힌 사이트는 건너뛴다).
-// 사람이 쓰는 중(humanBusy): 콘솔 화면을 최근에 조작한 사이트. 그 사이트의 자동 사이트 일은 자리를 잡기 전에 기다린다 (SiteTurn)
+// 사람은 사이트를 잠그지 않는다 (2026-12-03 탭 주인 하나): 도는 일의 탭을 잡아 끼어들고, 러너는 관문에서 AI 명령을 붙잡는다
 export class BrowserSlot {
   /** 사이트를 모르는 자리 (그것끼리 차례로) */
   static readonly ANY = '*';
   private readonly held = new Map<string, number>();
   private readonly queue: { key: string; grant: () => void }[] = [];
-  private busy = new Set<string>();
 
   constructor(
     private limit = 3,
@@ -21,10 +20,9 @@ export class BrowserSlot {
     private readonly gated = true,
   ) {}
 
-  /** 서버가 알린 정책 (browser_tab_pending): 전체 동시 수 · 사람이 쓰는 중인 사이트 */
-  apply(policy: { siteLimit: number | null; humanBusy: readonly string[] }): void {
+  /** 서버가 알린 정책 (browser_tab_pending): 전체 동시 수 */
+  apply(policy: { siteLimit: number | null }): void {
     if (policy.siteLimit !== null) this.limit = Math.min(Math.max(policy.siteLimit, 1), 6);
-    this.busy = new Set(policy.humanBusy);
     this.pump();
   }
 
@@ -38,11 +36,6 @@ export class BrowserSlot {
     let n = 0;
     for (const c of this.held.values()) n += c;
     return n;
-  }
-
-  /** 사람이 그 사이트를 쓰는 중인가 */
-  humanUses(key: string): boolean {
-    return this.busy.has(key);
   }
 
   /** 주소의 자리 이름 (등록 도메인). 모르면 ANY */

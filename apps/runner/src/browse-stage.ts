@@ -138,8 +138,8 @@ export class BrowseStage implements SandboxStage {
       if (opened) turn.follow(this.pages, null, new Set(opened.map((t) => t.id)));
       return null;
     }
-    // 같은 사이트는 차례로, 사람이 그 사이트를 쓰는 중이면 기다린다 (SiteTurn, 2026-11-30)
-    this.free = await turn.take(site.startUrl, signal, note);
+    // 같은 사이트는 차례로 (SiteTurn, 2026-11-30)
+    this.free = await turn.take(site.startUrl, signal);
     if (this.free === null) return RunEnding.release(BrowseStage.STOPPING);
     note(new RunEvent(RunEvent.READ, `사이트: ${site.name}`, 0));
     try {

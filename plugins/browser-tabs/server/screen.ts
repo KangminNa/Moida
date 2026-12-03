@@ -149,20 +149,10 @@ export class ScreenControl extends Read<ControlInput> {
 
   async run(_work: unknown, actor: Actor, input: ControlInput): Promise<ControlledView> {
     const opened = await this.cast.control(input.tab, input.action);
-    // 앞으로 가져오기는 보는 것뿐이라 "사람이 쓰는 중"으로 적지 않는다 (대화 옆 칸이 일의 탭을 열 때마다 보낸다, 2026-12-01)
-    if (input.action.type !== 'activate') await this.used(actor, opened ?? input.tab);
+    // 앞으로 가져오기는 보는 것뿐이라 조작으로 적지 않는다 (대화 옆 칸이 일의 탭을 열 때마다 보낸다, 2026-12-01)
+    if (input.action.type !== 'activate' && input.tab)
+      this.live?.touch(actor.requireSpace(), opened ?? input.tab);
     return new ControlledView(opened);
-  }
-
-  /** 사람이 그 탭의 사이트를 쓰는 중이라고 적는다 (그 사이트의 자동 사이트 일이 기다린다, 2026-11-30). 실패는 조작을 막지 않는다 */
-  private async used(actor: Actor, tab: string): Promise<void> {
-    if (!this.screen || !this.live || !tab) return;
-    const url = await this.screen
-      .pick(tab)
-      .then(({ tabs }) => tabs.find((t) => t.id === tab)?.url ?? '')
-      .catch(() => '');
-    const domain = LiveBrowser.domainOf(url);
-    if (domain) this.live.touch(actor.requireSpace(), domain);
   }
 
   /** 동작의 종류에 따라 칸을 읽는다. 모르는 종류 · 키 · http(s)가 아닌 주소는 그 칸의 오류로 */

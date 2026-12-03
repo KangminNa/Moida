@@ -6,22 +6,20 @@ import {
   type LiveJob,
   minutesLeft,
   phaseOf,
-  STUCK_MS,
   shownOf,
   type TeamTask,
 } from './chat-browser.ts';
 
-// 대화 옆 칸 브라우저 화면 (2026-11-30): 이 대화의 일의 탭만, 기다림 · 끝남
+// 대화 옆 칸 브라우저 화면 (2026-11-30): 이 대화의 일의 탭만, 탭의 주인 (2026-12-03) · 끝남
 
 const job = (taskId: string, more: Partial<LiveJob> = {}): LiveJob => ({
   taskId,
   tabId: `tab-${taskId}`,
   url: 'https://a.com/',
-  waiting: null,
-  waitingSince: null,
   done: false,
   help: false,
   canHold: false,
+  owner: 'task',
   holdUntil: null,
   ...more,
 });
@@ -45,18 +43,10 @@ test('도는 일을 끝난 일보다 먼저, 같으면 나중에 알려진 것',
   assert.equal(jobOf([job('b', { done: true })], ids)?.taskId, 'b', '끝난 일은 마지막 화면');
 });
 
-test('기다림: 사람이 쓰는 중이면 waiting, 10분 넘으면 stuck(지금 하게 하기), 끝나면 done', () => {
-  const now = Date.parse('2026-11-30T10:00:00Z');
-  const since = (ms: number) => new Date(now - ms).toISOString();
+test('탭의 주인: 일이면 live, 관리자면 held, 끝나면 done', () => {
+  const now = Date.parse('2026-12-03T10:00:00Z');
   assert.equal(phaseOf(job('a'), now), 'live');
-  assert.equal(
-    phaseOf(job('a', { waiting: 'a.com', waitingSince: since(60_000) }), now),
-    'waiting',
-  );
-  assert.equal(
-    phaseOf(job('a', { waiting: 'a.com', waitingSince: since(STUCK_MS) }), now),
-    'stuck',
-  );
+  assert.equal(phaseOf(job('a', { owner: 'me' }), now), 'held');
   assert.equal(phaseOf(job('a', { done: true }), now), 'done');
 });
 
@@ -90,19 +80,20 @@ test('끝나도 마지막 화면을 둔다: 서버가 목록에서 빼도 기억
   assert.equal(shownOf([], new Set(['x']), [], ended, now), null, '다른 대화의 기억은 아니다');
 });
 
-test('같이 하기: 결재를 기다리는 동안 도와주세요, 이어서 하면 러너를 기다림, 끝나면 끝남', () => {
+test('같이 하기: 결재를 기다리는 동안 도와주세요, 돌려주면 러너를 기다림, 끝나면 끝남', () => {
   const now = Date.parse('2026-12-01T10:00:00Z');
-  const helped = job('b', { help: true });
+  const helped = job('b', { help: true, owner: 'me' });
   assert.equal(phaseOf(helped, now, task('b', 'waiting')), 'help');
   assert.equal(phaseOf(helped, now, task('b', 'queued')), 'queued');
   assert.equal(phaseOf(helped, now, undefined), 'done', '반려 · 기한이면 끝남');
 });
 
-test('내가 하기: 남은 시간 동안 held, 지나면 다시 일하는 화면', () => {
+test('관리자가 쥔 탭: 남은 시간 동안 held, 지나면 다시 AI가 쓰는 화면', () => {
   const now = Date.parse('2026-12-01T10:00:00Z');
   const until = new Date(now + 9.5 * 60_000).toISOString();
-  assert.equal(phaseOf(job('b', { holdUntil: until }), now), 'held');
+  const held = job('b', { owner: 'me', holdUntil: until });
+  assert.equal(phaseOf(held, now), 'held');
   assert.equal(minutesLeft(until, now), 10);
-  assert.equal(phaseOf(job('b', { holdUntil: until }), now + 10 * 60_000), 'live');
+  assert.equal(phaseOf(held, now + 10 * 60_000), 'live');
   assert.equal(minutesLeft(null, now), 0);
 });

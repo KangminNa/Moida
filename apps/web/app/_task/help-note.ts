@@ -7,7 +7,7 @@ export function helpOf(note: string | null): { reason: string; ask: string | nul
   return m ? { reason: m[1] ?? '', ask: m[2] ?? null } : null;
 }
 
-/** "이어서 하기"에 보낼 말: 적은 말, 비었으면 기본 말 (수정 요청에는 말이 꼭 있어야 한다) */
+/** "돌려주기"에 보낼 말: 적은 말, 비었으면 기본 말 (수정 요청에는 말이 꼭 있어야 한다) */
 export function continueNote(said: string, fallback: string): string {
   return said.trim() || fallback;
 }

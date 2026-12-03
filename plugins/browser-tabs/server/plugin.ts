@@ -18,7 +18,7 @@ import {
   TurnOffIntegration,
 } from './integrations';
 import { LiveBrowser } from './live';
-import { HoldJob, JobLive, LiveScreens, LiveScreensStream, YieldSite } from './live-ops';
+import { JobLive, LiveScreens, LiveScreensStream, OwnTab } from './live-ops';
 import { LoginCard, NextLogin, SaveLogin, SendLogin } from './login-card';
 import { LoginInbox } from './login-inbox';
 import { OriginsNeeded } from './origins';
@@ -80,7 +80,7 @@ export default class BrowserTabsPlugin extends BasePlugin {
     for (const operation of [
       new ListReads(),
       new RequestRead(),
-      new PendingReads(logins, live, siteLimit),
+      new PendingReads(logins, siteLimit),
       new SaveRead(),
       new AskPageReads(),
       new PageReadResults(),
@@ -120,9 +120,8 @@ export default class BrowserTabsPlugin extends BasePlugin {
       new ScreenControl(cast, screen, live),
       new JobLive(live),
       new LiveScreens(live),
-      new YieldSite(live),
       new LiveScreensStream(live),
-      new HoldJob(live),
+      new OwnTab(live),
       new ListIntegrations(),
       new IntegrationDetail(),
       new BuildIntegration(),
