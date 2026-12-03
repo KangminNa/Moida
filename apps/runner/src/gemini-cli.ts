@@ -75,6 +75,8 @@ export class GeminiCli implements AiTool {
         httpUrl: mcpUrl,
         headers: { Authorization: `Bearer $${GeminiCli.TOKEN_ENV}` },
         trust: true,
+        // 로그인된 사이트 일은 바깥 주소를 여는 Moida 도구를 끈다 (D5)
+        ...(browser?.loggedIn ? { excludeTools: [...BrowserMcp.CLOSED_MOIDA_TOOLS] } : {}),
       };
       if (browser)
         servers[BrowserMcp.SERVER] = {
@@ -94,7 +96,7 @@ export class GeminiCli implements AiTool {
     const off = [
       ...(shell ? [] : [GeminiStream.SHELL]),
       ...GeminiStream.OFF,
-      ...(serverSearch ? [GeminiStream.SEARCH] : []),
+      ...(serverSearch || browser?.loggedIn ? [GeminiStream.SEARCH] : []),
     ];
     return { mcpServers: servers, tools: { exclude: off } };
   }
@@ -126,7 +128,8 @@ export class GeminiCli implements AiTool {
     const mcp = job.runToken === null ? null : this.mcpUrl;
     this.browser = mcp === null ? null : BrowserMcp.for(job, this.browserUrl);
     this.shell = job.sandboxed && room !== null && mcp !== null;
-    this.tools = mcp === null || job.sandboxed ? [] : job.runtime.tools;
+    // 로그인된 사이트 일은 바깥 MCP 도구를 붙이지 않는다 (D5)
+    this.tools = mcp === null || job.sandboxed || this.browser?.loggedIn ? [] : job.runtime.tools;
     this.servers =
       mcp === null
         ? []

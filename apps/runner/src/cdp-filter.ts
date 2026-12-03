@@ -1,4 +1,5 @@
 import { FetchGuard } from './cdp-guard';
+import { HeaderScrub } from './cdp-scrub';
 
 type Message = {
   id?: number;
@@ -158,7 +159,8 @@ export class CdpFilter {
         const child = message.params?.sessionId;
         if (typeof child === 'string') this.sessions.delete(child);
       }
-      return new Relay([], [raw]);
+      // 네트워크 사건의 쿠키 · 인증 머리글은 가려서 (DevTools MCP가 보는 요청 목록, Moida 2 S3)
+      return new Relay([], [HeaderScrub.wants(message.method) ? HeaderScrub.scrub(raw) : raw]);
     }
     switch (message.method) {
       case 'Target.attachedToTarget':

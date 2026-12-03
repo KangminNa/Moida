@@ -19,7 +19,6 @@ import { ClaudeStream } from './claude-stream';
 import { CodexCli } from './codex-cli';
 import { CodexStream } from './codex-stream';
 import { ExploreProxy } from './explore-proxy';
-import { GeminiCli } from './gemini-cli';
 import { Job } from './job';
 import { Json } from './json';
 import { RunnerAbility } from './runner-ability';

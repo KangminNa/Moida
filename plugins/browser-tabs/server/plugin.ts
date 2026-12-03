@@ -117,7 +117,7 @@ export default class BrowserTabsPlugin extends BasePlugin {
       new ShotDetail(),
       new ScreenRead(screen, cast),
       new ScreenStreamRead(screen, cast, live),
-      new ScreenControl(cast, screen, live),
+      new ScreenControl(cast, live),
       new JobLive(live),
       new LiveScreens(live),
       new LiveScreensStream(live),

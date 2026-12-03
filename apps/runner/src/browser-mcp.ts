@@ -45,6 +45,15 @@ export class BrowserMcp {
    * Claude는 --disallowedTools, Codex는 config.toml의 disabled_tools로 막는다
    */
   static readonly BLOCKED_TOOLS: readonly string[] = ['browser_evaluate', 'browser_file_upload'];
+  /**
+   * 로그인된 사이트 일에서 AI에게 주지 않는 Moida 도구 (D5, 2026-12-03): 서버가 대신 바깥 주소를 여는 길이다.
+   * 로그인된 페이지에서 읽은 값을 주소에 실어 바깥으로 보내지 못하게. 공개 조사는 로그인 없는 둘러보기 일로 맡긴다
+   */
+  static readonly CLOSED_MOIDA_TOOLS: readonly string[] = [
+    'read_url',
+    'web_search',
+    'browser_read',
+  ];
   /** 브라우저가 살아 있는지 묻는 시간 */
   static readonly PROBE_MS = 3_000;
 
@@ -82,6 +91,14 @@ export class BrowserMcp {
   /** MCP 서버를 띄울 실행 파일: 러너와 같은 node */
   get command(): string {
     return process.execPath;
+  }
+
+  /**
+   * 로그인된 프로필에서 도는 사이트 일인가 (D5): AI CLI의 웹 검색 · 바깥 MCP 도구 · 바깥 주소를 여는 Moida 도구를 끈다.
+   * 그 일의 바깥 길은 모델 API · Moida 서버 · 그 사이트(관문의 허용 출처)뿐이다
+   */
+  get loggedIn(): boolean {
+    return !this.plan.explore;
   }
 
   get args(): readonly string[] {

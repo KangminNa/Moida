@@ -130,6 +130,10 @@ export class CodexCli implements AiTool {
         `[mcp_servers.${CodexStream.SERVER}]`,
         `url = ${JSON.stringify(mcpUrl)}`,
         `bearer_token_env_var = "${CodexCli.TOKEN_ENV}"`,
+        // 로그인된 사이트 일은 바깥 주소를 여는 Moida 도구를 끈다 (D5). 내장 웹 검색은 늘 꺼져 있다
+        ...(browser?.loggedIn
+          ? [`disabled_tools = ${CodexCli.list(BrowserMcp.CLOSED_MOIDA_TOOLS)}`]
+          : []),
       );
     if (mcpUrl !== null && browser)
       lines.push(
@@ -137,7 +141,7 @@ export class CodexCli implements AiTool {
         `[mcp_servers.${BrowserMcp.SERVER}]`,
         `command = ${JSON.stringify(browser.command)}`,
         `args = [${browser.args.map((a) => JSON.stringify(a)).join(', ')}]`,
-        `disabled_tools = [${BrowserMcp.BLOCKED_TOOLS.map((t) => JSON.stringify(t)).join(', ')}]`,
+        `disabled_tools = ${CodexCli.list(BrowserMcp.BLOCKED_TOOLS)}`,
       );
     if (mcpUrl !== null && devtools)
       lines.push(
@@ -145,6 +149,9 @@ export class CodexCli implements AiTool {
         `[mcp_servers.${DevtoolsMcp.SERVER}]`,
         `command = ${JSON.stringify(devtools.command)}`,
         `args = [${devtools.args.map((a) => JSON.stringify(a)).join(', ')}]`,
+        ...(devtools.blocked.length > 0
+          ? [`disabled_tools = ${CodexCli.list(devtools.blocked)}`]
+          : []),
       );
     if (mcpUrl !== null)
       tools.forEach((tool, i) => {
@@ -155,6 +162,11 @@ export class CodexCli implements AiTool {
         if (headers.length > 0) lines.push(`env_http_headers = { ${headers.join(', ')} }`);
       });
     return `${lines.join('\n')}\n`;
+  }
+
+  /** TOML의 글자 목록 */
+  private static list(names: readonly string[]): string {
+    return `[${names.map((t) => JSON.stringify(t)).join(', ')}]`;
   }
 
   /** 외부 도구 i의 머리글 j를 넘기는 환경 변수 이름 (설정 파일에는 이름만, 값은 환경으로) */
@@ -188,7 +200,8 @@ export class CodexCli implements AiTool {
     this.browser = mcp === null ? null : BrowserMcp.for(job, this.browserUrl);
     this.devtools = mcp === null ? null : DevtoolsMcp.for(job);
     this.shell = job.sandboxed && room !== null && mcp !== null;
-    this.tools = mcp === null || job.sandboxed ? [] : job.runtime.tools;
+    // 로그인된 사이트 일은 바깥 MCP 도구를 붙이지 않는다 (D5)
+    this.tools = mcp === null || job.sandboxed || this.browser?.loggedIn ? [] : job.runtime.tools;
     await writeFile(
       join(workspace.configDir, 'config.toml'),
       CodexCli.configToml(mcp, this.browser, this.shell, job.runtime, this.tools, this.devtools),

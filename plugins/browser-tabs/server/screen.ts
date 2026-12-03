@@ -133,7 +133,6 @@ export class ScreenControl extends Read<ControlInput> {
 
   constructor(
     private readonly cast: ScreenCastGateway,
-    private readonly screen?: BrowserScreenGateway,
     private readonly live?: LiveBrowser,
   ) {
     super();

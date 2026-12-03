@@ -500,7 +500,9 @@ async function browse() {
   if (has('browse-frame')) {
     const inner = "document.querySelector('#mainFrame')?.contentDocument";
     for (let i = 0; i < 50; i++) {
-      if ((await evaluate(tab.webSocketDebuggerUrl, `!!${inner}?.querySelector('#title')`)) === true)
+      if (
+        (await evaluate(tab.webSocketDebuggerUrl, `!!${inner}?.querySelector('#title')`)) === true
+      )
         break;
       await new Promise((done) => setTimeout(done, 100));
     }
