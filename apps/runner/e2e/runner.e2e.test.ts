@@ -18,7 +18,7 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { ServerRunnerPolicy } from '../../server/src/modules/account/device/server-runner.policy';
 import { Database, OutboxWorker, PluginRegistry } from '../../server/src/modules/platform';
 import { ApiClient, type ApiResult, type TestUser } from '../../server/src/testing/api-client';
-import { FakeGithubApi } from '../src/testing/fake-github-api';
+import { FakeForgeApi } from '../src/testing/fake-forge-api';
 import { GitServer } from '../src/testing/git-server';
 import { TestChromium } from '../src/testing/test-chromium';
 
@@ -1445,9 +1445,11 @@ describe('코드 작업 (작업 공간)', () => {
       const checks = resultOf(task).checks as Json[];
       assert.deepEqual(
         checks.map((c) => [c.name, c.ok, c.retried]),
-        ['결과물 파일', '앱 코드 묶음', '앱 코드 규칙', '디자인 기준', '디자인 문서'].map(
-          (n) => [n, true, false],
-        ),
+        ['결과물 파일', '앱 코드 묶음', '앱 코드 규칙', '디자인 기준', '디자인 문서'].map((n) => [
+          n,
+          true,
+          false,
+        ]),
       );
       const bodies = events(task).map((e) => String(e.body));
       assert.ok(bodies.includes('고칠 앱 코드(시작 코드)를 받았어요'), bodies.join(' | '));
@@ -1507,18 +1509,18 @@ describe('코드 작업 (작업 공간)', () => {
     });
   });
 
-  // 4단계: 콘솔 › 코드(code-github)로 맡긴 일. 토큰으로 push하고 draft PR을 열고(가짜 GitHub API) 결재를 올린다.
+  // 4단계: 콘솔 › 코드(code-github)로 맡긴 일. 토큰으로 push하고 PR을 열고(테스트용 Forgejo API) 결재를 올린다.
   // 주인이 승인하면 끝나고, "고쳐 달라"면 같은 브랜치에서 이어서 고쳐 같은 PR이 갱신된다
   describe('code-github로 맡긴 일: PR과 결재', () => {
-    const TOKEN = 'github_pat_e2e_only_0123456789';
-    let github: FakeGithubApi;
+    const TOKEN = 'forgejo_e2e_only_0123456789';
+    let forge: FakeForgeApi;
     let repo: Json;
     let merger: Json;
     const worker = () => api.service(OutboxWorker);
     /** 승인 = 머지 (Moida 2 S2): code-github의 반복 작업 merge를 30초 대신 지금 돌린다 */
     const merges = async () => {
       const registry = api.service(PluginRegistry as unknown as new () => PluginRegistry);
-      const job = registry.jobs().find((j) => j.plugin === 'code-github');
+      const job = registry.jobs().find((j) => j.plugin === 'code-github' && j.job.name === 'merge');
       if (job) await worker().runJob(job);
     };
 
@@ -1550,7 +1552,7 @@ describe('코드 작업 (작업 공간)', () => {
     }
 
     before(async () => {
-      github = await FakeGithubApi.start(TOKEN, 'github', (repo, branch) => git.head(repo, branch));
+      forge = await FakeForgeApi.start(TOKEN, (repo, branch) => git.head(repo, branch));
       const url = git.create('me/app', {
         'src/a.ts': 'export const a = 1;\n',
         'README.md': '# app\n',
@@ -1558,7 +1560,7 @@ describe('코드 작업 (작업 공간)', () => {
       ok(await api.request('POST', '/api/plugins/code-github/enable', owner));
       ok(
         await api.request('PUT', '/api/plugins/code-github/settings', owner, {
-          values: { token: TOKEN, apiUrl: github.url },
+          values: { token: TOKEN, apiUrl: forge.url },
         }),
       );
       repo = ok(
@@ -1577,23 +1579,23 @@ describe('코드 작업 (작업 공간)', () => {
       });
     });
 
-    after(() => github.close());
+    after(() => forge.close());
 
-    test('토큰으로 push하고 draft PR을 열어 결재를 올린다. 주인이 승인하면 작업이 끝난다', async () => {
+    test('토큰으로 push하고 PR을 열어 결재를 올린다. 주인이 승인하면 작업이 끝난다', async () => {
       const taskId = await ask('[fake:edit=src/a.ts]');
       await taskIn(taskId, 'waiting');
       const branch = `moida/${taskId}`;
       assert.deepEqual([...git.changed('me/app', branch)], ['src/a.ts']);
-      const pull = github.open.find((p) => p.head === branch);
+      const pull = forge.open.find((p) => p.head === branch);
       assert.ok(pull, 'PR이 열림');
-      assert.deepEqual([pull.base, pull.draft], ['main', true]);
+      assert.equal(pull.base, 'main');
       assert.ok(
-        github.calls.every((c) => c.authorization === `Bearer ${TOKEN}`),
-        'GitHub에는 패키지의 토큰으로',
+        forge.calls.every((c) => c.authorization === `token ${TOKEN}`),
+        'Forgejo에는 패키지의 토큰으로',
       );
       const approval = await approvalOf(taskId);
       assert.equal(approval.action, 'code.pr.merge');
-      assert.match(String(approval.note), /PR: https:\/\/github\.example\/me\/app\/pull\//);
+      assert.match(String(approval.note), /PR: https:\/\/forge\.example\/me\/app\/pulls\//);
       assert.match(String(approval.note), /검사 1개 통과/);
       const logs = slot.logs;
       assert.equal(logs.includes(TOKEN), false, '토큰은 로그에 없다');
@@ -1635,11 +1637,11 @@ describe('코드 작업 (작업 공간)', () => {
       assert.equal(versionOf(second), versionOf(first) + 1, '판이 오른다');
       assert.deepEqual([...git.changed('me/app', branch)].sort(), ['src/a.ts', 'src/second.ts']);
       assert.equal(
-        github.open.filter((p) => p.head === branch).length,
+        forge.open.filter((p) => p.head === branch).length,
         1,
         'PR은 하나 (본문만 고침)',
       );
-      assert.ok(github.calls.some((c) => c.method === 'PATCH'));
+      assert.ok(forge.calls.some((c) => c.method === 'PATCH'));
       await roomsLeft();
     });
 
@@ -1702,7 +1704,7 @@ describe('코드 작업 (작업 공간)', () => {
         const changed = branches.map((b) => [...git.changed('me/split', b)]);
         for (const files of changed) assert.equal(files.length, 1, '하위 작업마다 제 경로만');
         assert.deepEqual(changed.flat().sort(), ['docs/x.ts', 'src/one/x.ts', 'src/two/x.ts']);
-        assert.equal(github.open.filter((p) => branches.includes(p.head)).length, 3, 'PR 셋');
+        assert.equal(forge.open.filter((p) => branches.includes(p.head)).length, 3, 'PR 셋');
         const takers = [slot, slot2].filter((s) =>
           children.some((c) => s.logs.includes(`${c.id}: 일을 맡았어요`)),
         );

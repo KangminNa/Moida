@@ -26,7 +26,7 @@ export class MergeJob extends BaseJob {
       const report = (outcome: 'merged' | 'failed' | 'wait', error: string | null = null) =>
         own('reportMerge', { pullId: pull.id, outcome, error });
       try {
-        const checks = await forge.checks(pull.url, pull.headSha);
+        const { checks } = await forge.status(pull.url, pull.headSha);
         if (checks === 'failure') {
           await report('failed', 'CI가 통과하지 않았어요. 고친 뒤 다시 승인해 주세요');
           continue;

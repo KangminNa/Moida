@@ -5,6 +5,9 @@
 /** code_github.pulls.status (값 목록 CHECK) */
 export const PULL_STATUS = ['open', 'merging', 'merged', 'closed'] as const;
 export type PullStatus = (typeof PULL_STATUS)[number];
+/** code_github.pulls.ci (값 목록 CHECK) */
+export const PULL_CI = ['success', 'pending', 'failure', 'none'] as const;
+export type PullCi = (typeof PULL_CI)[number];
 /** code_github.pulls */
 export interface PullRow {
   id: string;
@@ -23,6 +26,9 @@ export interface PullRow {
   merge_approval_id: string | null;
   merge_asked_at: Date | null;
   merge_error: string | null;
+  ci: PullCi | null;
+  preview_url: string | null;
+  ci_checked_at: Date | null;
 }
 export type PullNew = Partial<PullRow> & Pick<PullRow, 'id' | 'space_id' | 'repo_id' | 'task_id' | 'branch' | 'number' | 'url' | 'head_sha'>;
 

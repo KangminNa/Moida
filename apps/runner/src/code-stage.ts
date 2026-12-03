@@ -330,12 +330,7 @@ export class CodeStage implements SandboxStage {
     if (credential === null || this.server === null) return 'PR을 열 자격이 없어요';
     let pull: { number: number; url: string };
     try {
-      const forge = ForgePulls.of(
-        credential.apiUrl,
-        credential.token,
-        spec.repoUrl,
-        credential.forge,
-      );
+      const forge = ForgePulls.of(credential.apiUrl, credential.token, spec.repoUrl);
       pull = await forge.ensure(
         spec.branch,
         spec.base,

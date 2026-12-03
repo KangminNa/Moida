@@ -217,7 +217,8 @@ jobs:
 `;
 
   /** 앱 동작 테스트 (skills/moida-make/references/app-tests.md): 빌드한 dist/를 띄워 데스크톱 · 폰 크기로 */
-  private static readonly PLAYWRIGHT_CONFIG = `import { defineConfig, devices } from '@playwright/test';
+  private static readonly PLAYWRIGHT_CONFIG =
+    `import { defineConfig, devices } from '@playwright/test';
 
 export default defineConfig({
   testDir: 'tests',

@@ -20,11 +20,10 @@ import { SiteToolCalls } from './site-tool-calls';
 import { TabCalls } from './tab-calls';
 import type { UploadFile } from './upload-files';
 
-/** code-github의 저장소 자격: 토큰 · API 주소 · 저장소 서비스(github · forgejo) · 이미 연 PR */
+/** code-github의 저장소 자격: 토큰 · Forgejo API 주소 · 이미 연 PR */
 export type CodeCredential = {
   token: string;
   apiUrl: string;
-  forge: string;
   pull: { number: number; branch: string } | null;
 };
 
@@ -228,8 +227,6 @@ export class MoidaServer {
     return {
       token: body.text('token'),
       apiUrl: body.text('api_url'),
-      // 옛 서버(Moida 2 S2 전)는 칸이 없다: GitHub
-      forge: body.field('forge') ? body.text('forge') : 'github',
       pull: pull ? { number: pull.number('number'), branch: pull.text('branch') } : null,
     };
   }

@@ -308,9 +308,8 @@ export class Credential extends Read<{ taskId: string }> {
   constructor(
     /** 패키지 설정의 토큰. 비어 있으면 거절한다 */
     private readonly token: string,
+    /** Forgejo API 주소 (https://<호스트>/api/v1) */
     private readonly apiUrl: string,
-    /** 저장소 서비스 (github · forgejo) */
-    private readonly forge: string,
   ) {
     super();
   }
@@ -321,10 +320,10 @@ export class Credential extends Read<{ taskId: string }> {
 
   async run(work: Work, actor: Actor, input: { taskId: string }): Promise<CredentialView> {
     const { taskId } = await leasedCode(work, actor, input.taskId);
-    if (!this.token)
-      throw new RuleViolation('저장소 토큰이 없어요. 플러그인 설정(code-github)에 넣어 주세요');
+    if (!this.token || !this.apiUrl)
+      throw new RuleViolation('토큰 · API 주소가 없어요. 플러그인 설정(code-github)에 넣어 주세요');
     const pull = await work.row(pulls, { task_id: taskId, space_id: actor.requireSpace() });
-    return new CredentialView(this.token, this.apiUrl, this.forge, pull);
+    return new CredentialView(this.token, this.apiUrl, pull);
   }
 }
 
@@ -390,6 +389,8 @@ export class PullOpened extends Command<OpenedInput> {
           checks: input.checks,
           status: 'open',
           version: moved ? before.version + 1 : before.version,
+          // head가 바뀌면 CI · 미리 보기는 새 커밋 것을 다시 읽는다 (CiJob)
+          ...(moved ? { ci: null, preview_url: null, ci_checked_at: null } : {}),
           updated_at: Rule.now,
         },
         { id: before.id },

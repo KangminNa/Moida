@@ -311,10 +311,7 @@ export class MakeStage implements SandboxStage {
     // 결과물을 모으기 전에: AI가 띄워 둔 변환기 · 서버가 파일을 쥐고 있지 않게
     await this.agent.killAll();
     // 앱 코드의 묶음 · 문법이 한 번 더 고친 뒤에도 틀리면 올리지 않는다 (틀린 템플릿이 버전이 되지 않게)
-    const broken =
-      this.app === null
-        ? null
-        : AppCodeCheck.fatal(checks);
+    const broken = this.app === null ? null : AppCodeCheck.fatal(checks);
     if (broken) {
       const error = `앱 코드의 ${broken.name} 검사에 떨어져 새 버전을 만들지 않았어요 (${broken.how})`;
       return RunEnding.submit(error, RunResult.failed(error, redactor));

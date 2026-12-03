@@ -11,7 +11,16 @@ import type { Agent, Approval, CodeAsk, CodePull, NewsMail } from './types';
 
 // 승인 화면의 "무엇을 승인하는지" 칸 가운데 한도가 아닌 것. 대상은 서버에서 읽는다 (에이전트의 메모가 아니라).
 
-/** code.pr.merge: 패키지가 기록한 PR (에이전트의 메모가 아니라). 승인 뒤 PR이 바뀌었으면 알린다 */
+/** CI 상태 (code-github의 반복 작업 ci가 Forgejo의 커밋 상태에서 읽어 둔 값) */
+const CI_LABELS: Record<string, string> = {
+  success: '통과',
+  pending: '도는 중',
+  failure: '떨어짐',
+  none: 'CI 없음',
+};
+
+/** code.pr.merge: 패키지가 기록한 PR (에이전트의 메모가 아니라). 승인 뒤 PR이 바뀌었으면 알린다.
+ *  Moida 2 S2 승인 카드 = PR · CI · 미리 보기 (docs/운영.md 8.2). 되돌리기는 앞 배포(revert PR · 앞 버전 다시 배포) */
 export function PullTarget({ approval }: { approval: Approval }) {
   const { id, version } = approval.target;
   const { data: pull, error } = useLiveValue(
@@ -48,7 +57,18 @@ export function PullTarget({ approval }: { approval: Approval }) {
               ? `${pull.checks.length}개 통과`
               : `실패: ${failed.map((c) => c.command).join(', ')}`}
         </dd>
+        <dt>CI</dt>
+        <dd>{pull.ci ? (CI_LABELS[pull.ci] ?? pull.ci) : '아직 모름'}</dd>
+        <dt>미리 보기</dt>
+        <dd>
+          {pull.previewUrl ? (
+            <NewTabLink href={pull.previewUrl}>{pull.previewUrl}</NewTabLink>
+          ) : (
+            '없음'
+          )}
+        </dd>
       </dl>
+      {pull.mergeError && <p className="warn">머지하지 못함: {pull.mergeError}</p>}
     </section>
   );
 }
