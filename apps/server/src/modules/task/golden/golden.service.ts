@@ -15,10 +15,11 @@ import { ChatResult } from '../chat/chat-result.policy';
 import { SkillQuery } from '../skill/skill.query';
 import { CreateTaskInput } from '../task/task.input';
 import { TaskService } from '../task/task.service';
-import type { ProposeGoldenInput } from './golden.input';
+import type { GoldenKindInput, ProposeGoldenInput } from './golden.input';
 import { GoldenRuns } from './golden.policy';
 import { GoldenQuery } from './golden.query';
 import { GoldenBatchView, type GoldenTaskView } from './golden.view';
+import { GoldenKinds } from './golden-kind.policy';
 import { GoldenTask } from './golden-task';
 import { GoldenTaskRepository } from './golden-task.repository';
 
@@ -77,6 +78,7 @@ export class GoldenService extends EntityService<GoldenTask> {
           instruction: found.instruction ?? '',
           criteria: req.criteria,
           note: req.note,
+          kind: req.kind ?? GoldenKinds.ofPreset(found.preset),
         },
         now,
       );
@@ -86,11 +88,39 @@ export class GoldenService extends EntityService<GoldenTask> {
   }
 
   activate(actor: Actor, req: VersionInput): Promise<GoldenTask> {
-    return this.changeAsOwner(actor, req, (g) => g.activate(new Date()));
+    return this.changeCounted(actor, req, (g) => g.activate(new Date()));
+  }
+
+  /** 유형 바꾸기: 고른 과제면 새 유형의 한도 안에서만 */
+  reclassify(actor: Actor, req: GoldenKindInput): Promise<GoldenTask> {
+    return this.changeCounted(actor, req, (g) => g.reclassify(req.kind));
   }
 
   retire(actor: Actor, req: VersionInput): Promise<GoldenTask> {
     return this.changeAsOwner(actor, req, (g) => g.retire(new Date()));
+  }
+
+  /** 하나를 고치고, 고른 과제로 남으면 그 유형의 고른 과제가 ACTIVE_PER_KIND개를 넘지 않는지 같은 트랜잭션에서 센다 */
+  private changeCounted(
+    actor: Actor,
+    req: { id: string; version: number },
+    apply: (g: GoldenTask) => void,
+  ): Promise<GoldenTask> {
+    actor.assertOwner();
+    const spaceId = actor.requireSpace();
+    return this.transaction(async (tx) => {
+      const repo = new GoldenTaskRepository(tx);
+      const golden = await repo.lock(spaceId, req.id);
+      golden.assertVersion(req.version);
+      apply(golden);
+      if (
+        golden.active &&
+        (await repo.activeOfKind(spaceId, golden.kind, golden.id)) >= GoldenKinds.ACTIVE_PER_KIND
+      )
+        throw new RuleViolation(`고른 과제는 유형마다 ${GoldenKinds.ACTIVE_PER_KIND}개까지예요`);
+      await repo.save(golden);
+      return golden;
+    });
   }
 
   /** 관리자의 "지금 돌리기": 고른 과제마다 K번 */
@@ -130,10 +160,10 @@ export class GoldenService extends EntityService<GoldenTask> {
       candidates: candidates
         .map(
           (c) =>
-            `- task_id ${c.id}: ${c.title} — ${(c.instruction ?? '').replace(/\s+/g, ' ').slice(0, 200)}`,
+            `- task_id ${c.id} (유형 짐작 ${GoldenKinds.ofPreset(c.preset)}): ${c.title} — ${(c.instruction ?? '').replace(/\s+/g, ' ').slice(0, 200)}`,
         )
         .join('\n'),
-      max: String(Math.min(GoldenRuns.ACTIVE_MAX, GoldenRuns.LIVE_MAX - taken)),
+      max: String(Math.min(GoldenRuns.PICK_MAX, GoldenRuns.LIVE_MAX - taken)),
       taken: String(taken),
     });
     await this.tasks.request(

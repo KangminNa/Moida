@@ -1,4 +1,4 @@
-import type { GoldenTaskRow } from '../task.tables';
+import type { GoldenTaskKind, GoldenTaskRow } from '../task.tables';
 
 // 골든 과제의 응답 모양 (Moda 2 S4a). 콘솔(camelCase)과 능력 task_golden_propose의 답이 같은 줄을 본다
 
@@ -19,6 +19,7 @@ export class GoldenTaskView {
       title: r.title,
       instruction: r.instruction.slice(0, 500),
       criteria: r.criteria,
+      kind: r.kind,
       status: r.status,
       note: r.note,
       sourceTaskId: r.source_task_id,
@@ -31,7 +32,14 @@ export class GoldenTaskView {
   }
 }
 
-/** 콘솔의 골든 과제: 과제들과 최근 묶음마다 pass^k */
+/** 유형 하나의 성적 (P6): 고른 수와 최근 묶음마다 그 유형 과제만의 pass^k */
+type KindScore = {
+  kind: GoldenTaskKind;
+  active: number;
+  batches: readonly { batch: string; at: string; passK: number | null }[];
+};
+
+/** 콘솔의 골든 과제: 과제들, 최근 묶음마다 pass^k, 유형별 성적 */
 export class GoldenListView {
   constructor(
     private readonly goldens: readonly GoldenTaskView[],
@@ -41,14 +49,22 @@ export class GoldenListView {
       passK: number | null;
       goldens: number;
     }[],
+    private readonly kinds: readonly KindScore[],
     private readonly k: number,
+    private readonly activePerKind: number,
   ) {}
 
   toJSON() {
     return {
       k: this.k,
+      activePerKind: this.activePerKind,
       goldens: this.goldens.map((g) => g.toJSON()),
       batches: this.batches.map((b) => ({ ...b })),
+      kinds: this.kinds.map((x) => ({
+        kind: x.kind,
+        active: x.active,
+        batches: x.batches.map((b) => ({ ...b })),
+      })),
     };
   }
 }

@@ -3,12 +3,15 @@ import { type Actor, BaseQuery, Forbidden, SystemActor } from '../../platform';
 import { ChatRequest } from '../chat/chat-request.policy';
 import { TaskScore } from '../task/task-score.policy';
 import { goldenTasks } from '../task.schema';
-import type { GoldenTaskRow, TaskRow } from '../task.tables';
+import { GOLDEN_TASK_KIND, type GoldenTaskRow, type TaskRow } from '../task.tables';
 import { type GoldenRunRow, GoldenRuns } from './golden.policy';
 import { GoldenListView, GoldenTaskView } from './golden.view';
+import { GoldenKinds } from './golden-kind.policy';
 
-/** 후보 고르기에 싣는 일 한 줄 */
-export type GoldenCandidateRow = Pick<TaskRow, 'id' | 'title' | 'instruction' | 'agent_id'>;
+/** 후보 고르기에 싣는 일 한 줄 + 그 회차에서 가장 많이 맡긴 역할(유형 짐작, 없으면 null) */
+export type GoldenCandidateRow = Pick<TaskRow, 'id' | 'title' | 'instruction' | 'agent_id'> & {
+  preset: string | null;
+};
 
 // 골든 과제 읽기 (Moda 2 S4a): 콘솔의 목록(과제 · 최근 묶음의 pass^k), 후보(최근 30일 내가 맡겨 한 번에 통과한 대화 회차),
 // 서버 자신의 확인(그 주의 묶음 · 후보 고르기가 있는가)
@@ -26,6 +29,21 @@ export class GoldenQuery extends BaseQuery {
       }
       return null;
     };
+    // 유형별 성적 (P6): 과제가 하나라도 있는 유형마다 고른 수와 묶음마다 그 유형 과제만의 pass^k
+    const kinds = GOLDEN_TASK_KIND.flatMap((kind) => {
+      const ofKind = rows.filter((r) => r.kind === kind);
+      if (ofKind.length === 0) return [];
+      const ids = new Set(ofKind.map((r) => r.id));
+      return [
+        {
+          kind,
+          active: ofKind.filter((r) => r.status === 'active').length,
+          batches: batches
+            .filter((b) => b.goldens.some((g) => ids.has(g.id)))
+            .map((b) => ({ batch: b.batch, at: b.at, passK: GoldenRuns.passK(b, ids) })),
+        },
+      ];
+    });
     return new GoldenListView(
       rows.map((r) => new GoldenTaskView(r, latest(r.id))),
       batches.map((b) => ({
@@ -34,16 +52,21 @@ export class GoldenQuery extends BaseQuery {
         passK: GoldenRuns.passK(b),
         goldens: b.goldens.length,
       })),
+      kinds,
       GoldenRuns.K,
+      GoldenKinds.ACTIVE_PER_KIND,
     );
   }
 
-  /** 돌릴 과제: 고른 것 (오래된 것부터 ACTIVE_MAX개) */
+  /** 돌릴 과제: 고른 것, 유형마다 오래된 것부터 ACTIVE_PER_KIND개 (한도를 줄였어도 넘친 것은 돌리지 않는다) */
   async active(actor: Actor, spaceId: string): Promise<GoldenTaskRow[]> {
     GoldenQuery.assertSystemOrOwner(actor, spaceId);
     return this.sql<GoldenTaskRow[]>`
-      SELECT * FROM task.golden_tasks WHERE space_id = ${spaceId} AND status = 'active'
-      ORDER BY created_at LIMIT ${GoldenRuns.ACTIVE_MAX}`;
+      SELECT * FROM (
+        SELECT g.*, row_number() OVER (PARTITION BY g.kind ORDER BY g.created_at) AS nth
+        FROM task.golden_tasks g WHERE g.space_id = ${spaceId} AND g.status = 'active'
+      ) x WHERE x.nth <= ${GoldenKinds.ACTIVE_PER_KIND}
+      ORDER BY x.kind, x.created_at`;
   }
 
   /**
@@ -98,7 +121,11 @@ export class GoldenQuery extends BaseQuery {
     GoldenQuery.assertSystemOrOwner(actor, spaceId);
     const since = new Date(now.getTime() - GoldenRuns.CANDIDATE_DAYS * 86_400_000);
     return this.sql<GoldenCandidateRow[]>`
-      SELECT t.id, t.title, left(t.instruction, 600) AS instruction, t.agent_id FROM task.tasks t
+      SELECT t.id, t.title, left(t.instruction, 600) AS instruction, t.agent_id,
+        (SELECT a.preset FROM task.tasks s JOIN task.agents a ON a.id = s.agent_id
+         WHERE s.parent_id = t.id AND a.preset IS NOT NULL
+         GROUP BY a.preset ORDER BY count(*) DESC, a.preset LIMIT 1) AS preset
+      FROM task.tasks t
       WHERE t.space_id = ${spaceId} AND t.status = 'done' AND t.finished_at >= ${since}
         AND t.agent_id IS NOT NULL AND t.parent_id IS NULL
         AND t.request_id LIKE ${`${ChatRequest.TURN_PREFIX}%`} AND t.request_id ~ ':[0-9]+$'
