@@ -1,5 +1,6 @@
 import { BaseRequest } from '../../platform';
 import type { SkillDraftFields } from './skill-draft';
+import type { SkillImportAsk } from './skill-import.policy';
 
 /**
  * MCP propose_skill { request_id, action?, name, roles?, use_when, body?, source_url?, note? } (작업 토큰, 2026-11-28).
@@ -27,6 +28,30 @@ export class ProposeSkillInput extends BaseRequest {
         body: f.optionalText('body', ProposeSkillInput.BODY_MAX),
         sourceUrl,
         note: f.optionalText('note', 500) ?? '',
+      });
+    });
+  }
+}
+
+/**
+ * 바깥 스킬 가져오기 POST api/skill-drafts/import { url, name?, useWhen?, roles?, note? } (관리자, docs/운영.md 13.5 P7).
+ * 모양만 본다: 받은 글의 뜻은 SkillImport · SkillDraft가 본다
+ */
+export class ImportSkillInput extends BaseRequest {
+  private constructor(readonly ask: SkillImportAsk) {
+    super();
+  }
+
+  static from(raw: unknown): ImportSkillInput {
+    return BaseRequest.read(raw, (f) => {
+      const url = f.text('url', 500);
+      if (!/^https:\/\/\S+$/.test(url)) f.reject('url', 'https 주소예요');
+      return new ImportSkillInput({
+        url,
+        name: f.optionalText('name', 40),
+        useWhen: f.optionalText('useWhen', 1024),
+        roles: f.optionalTextList('roles', 7, 20) ?? [],
+        note: f.optionalText('note', 500),
       });
     });
   }

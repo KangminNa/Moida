@@ -37,7 +37,7 @@ export class SkillDraftQuery extends BaseQuery {
         g.name AS agent_name, g.preset AS agent_role, r.hash AS active_hash, r.note AS active_note,
         ${TaskScore.sentBack(this.sql, 'd.task_id')} AS sent_back
       FROM picked d
-      JOIN task.tasks t ON t.id = d.task_id
+      LEFT JOIN task.tasks t ON t.id = d.task_id
       LEFT JOIN task.agents g ON g.id = d.agent_id
       LEFT JOIN task.skills s ON s.space_id = d.space_id AND s.name = d.name
       LEFT JOIN task.skill_revisions r ON r.skill_id = s.id AND r.revision = s.active_revision

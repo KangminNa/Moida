@@ -18,8 +18,10 @@ import { SkillChoices } from '../skill-use/skill-choice.policy';
 import { SkillUseQuery } from '../skill-use/skill-use.query';
 import { TaskRepository } from '../task/task.repository';
 import { SkillDraft } from './skill-draft';
-import type { ProposeSkillInput } from './skill-draft.input';
+import type { ImportSkillInput, ProposeSkillInput } from './skill-draft.input';
 import { SkillDraftRepository } from './skill-draft.repository';
+import { SkillImportGateway } from './skill-import.gateway';
+import { SkillImport } from './skill-import.policy';
 
 // 에이전트가 스킬을 키운다 (2026-11-28 역할마다 스킬을 키운다): 에이전트가 MCP propose_skill로 새 스킬 · 새 버전 · 내리기를 제안하고,
 // 관리자가 그 일이 끝난 뒤 스킬 메뉴에서 받아들여야 바뀐다 (원칙 3 · 7, Voyager의 "확인을 통과한 것만"). 결재(approvals)로 올리지
@@ -31,6 +33,7 @@ export class SkillDraftService extends EntityService<SkillDraft> {
     db: Database,
     private readonly repo: RepoSkillGateway,
     private readonly uses: SkillUseQuery,
+    private readonly fetcher: SkillImportGateway,
   ) {
     super(db);
   }
@@ -64,16 +67,38 @@ export class SkillDraftService extends EntityService<SkillDraft> {
       );
       if (draft.writes) draft.files(current?.files ?? null);
       // 역할마다 스킬은 ROLE_MAX개까지 (D19): 새 스킬만 센다 (있는 스킬의 새 버전 · 내리기는 늘리지 않는다)
-      if (draft.writes && current === null) {
-        const full = await this.uses.fullRoles(actor, spaceId, req.fields.roles);
-        if (full.length > 0)
-          throw new RuleViolation(
-            `${full.join(' · ')} 역할의 스킬이 ${SkillChoices.ROLE_MAX}개예요. 겹치는 스킬을 합치거나 내리자고 먼저 제안해요`,
-          );
-      }
+      if (draft.writes && current === null) await this.assertRoom(actor, spaceId, req.fields.roles);
       await drafts.save(draft);
       return draft;
     });
+  }
+
+  /**
+   * 바깥 스킬 가져오기 (관리자만, docs/운영.md 13.5 P7): 주소의 SKILL.md를 트랜잭션 밖에서 받아(SkillImportGateway)
+   * 일 없는 제안(task_id · agent_id null, source_url)으로 둔다. 서버 검사(SkillRisks)는 제안과 같고, 받아들이기는 지금의 adopt
+   */
+  async importFrom(actor: Actor, req: ImportSkillInput): Promise<SkillDraft> {
+    actor.assertOwner();
+    const spaceId = actor.requireSpace();
+    const fields = SkillImport.fields(await this.fetcher.fetch(req.ask.url), req.ask);
+    return this.transaction(async (tx) => {
+      const name = fields.name;
+      const current = await new SkillRepository(tx).current(spaceId, name, this.repo.get(name));
+      const draft = SkillDraft.open(spaceId, null, null, fields, current?.hash ?? null, new Date());
+      draft.files(current?.files ?? null);
+      if (current === null) await this.assertRoom(actor, spaceId, fields.roles);
+      await new SkillDraftRepository(tx).save(draft);
+      return draft;
+    });
+  }
+
+  /** 역할마다 스킬은 ROLE_MAX개까지 (D19): 새 스킬만 센다 */
+  private async assertRoom(actor: Actor, spaceId: string, roles: readonly string[]): Promise<void> {
+    const full = await this.uses.fullRoles(actor, spaceId, roles);
+    if (full.length > 0)
+      throw new RuleViolation(
+        `${full.join(' · ')} 역할의 스킬이 ${SkillChoices.ROLE_MAX}개예요. 겹치는 스킬을 합치거나 내리자고 먼저 제안해요`,
+      );
   }
 
   /**
@@ -92,7 +117,8 @@ export class SkillDraftService extends EntityService<SkillDraft> {
       const found = await skills.lockByName(spaceId, seen.name);
       const draft = await drafts.lock(spaceId, req.id);
       draft.assertVersion(req.version);
-      if ((await drafts.taskStatus(draft.taskId)) !== 'done')
+      // 바깥에서 가져온 제안(P7)은 일이 없다: 관리자가 가져왔고 받아들이는 것도 관리자다
+      if (draft.taskId !== null && (await drafts.taskStatus(draft.taskId)) !== 'done')
         throw new RuleViolation('제안한 일이 끝난 뒤에 받아들여요 (확인을 통과한 방법만)');
       // 시범 중인 제안 (Moda 2 S4c): 관리자가 먼저 받아들이면 시범 판을 바로 반영한다
       if (draft.piloting && found && found.pilotDraftId === draft.id) {

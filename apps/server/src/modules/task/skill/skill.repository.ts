@@ -63,6 +63,29 @@ export class SkillRepository extends TableRepository<SkillRow, Skill> {
     return picked.withLessons(await new SkillLessonRepository(this.sql).forSkill(spaceId, name));
   }
 
+  /** 콘솔 판 하나 (설정 견주기의 지시문 틀 버전, P7). 없으면 null */
+  async revisionOf(
+    spaceId: string,
+    name: string,
+    revision: number,
+  ): Promise<SkillRevisionRow | null> {
+    const [row] = await this.sql<SkillRevisionRow[]>`
+      SELECT r.* FROM task.skills s
+      JOIN task.skill_revisions r ON r.skill_id = s.id AND r.revision = ${revision}
+      WHERE s.space_id = ${spaceId} AND s.name = ${name}`;
+    return row ?? null;
+  }
+
+  /** 정한 콘솔 판의 묶음 (설정 견주기로 도는 일의 지시문 틀, 교훈을 얹는다). 판이 없으면 null */
+  async packageAt(spaceId: string, name: string, revision: number): Promise<SkillPackage | null> {
+    const row = await this.revisionOf(spaceId, name, revision);
+    if (row === null) return null;
+    const picked = SkillPackage.pick(name, row, null);
+    return (
+      picked?.withLessons(await new SkillLessonRepository(this.sql).forSkill(spaceId, name)) ?? null
+    );
+  }
+
   /**
    * 이 일이 받을 시범 판. 나눠 쓰기(share)면 시범 몫(SkillPilot.inPilot)의 일, 골든 비교(trial, 5.2의 5)면
    * 그 제안의 새 판 쪽으로 돌리는 골든 일(payload.skillTrial). 아니면 null

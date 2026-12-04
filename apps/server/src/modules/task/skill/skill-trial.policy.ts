@@ -36,12 +36,25 @@ export class SkillTrial {
    * 견줘 share(새 판 ≥ 지금 판) · drop, 아직이면 wait. 실패 · 취소한 일은 떨어진 것으로 센다
    */
   static decide(rows: readonly GoldenRunRow[]): 'share' | 'drop' | 'wait' {
+    const rates = SkillTrial.rates(rows, (batch) => SkillTrial.parse(batch)?.arm ?? null);
+    if (rates === null) return 'wait';
+    return rates.fresh >= rates.now ? 'share' : 'drop';
+  }
+
+  /**
+   * 두 판(new · now)의 pass^k (0~1). armOf는 묶음 이름 → 판 (스킬 견주기 · 설정 견주기 ConfigTrials가 함께 쓴다).
+   * 정해지지 않은 일이 있거나 한 판이라도 일이 없으면 null
+   */
+  static rates(
+    rows: readonly GoldenRunRow[],
+    armOf: (batch: string) => string | null,
+  ): { fresh: number; now: number } | null {
     const arms = new Map<string, Map<string, { runs: number; passed: number }>>();
     for (const row of rows) {
-      const arm = SkillTrial.parse(SkillTrial.batchOf(row.request_id))?.arm;
+      const arm = armOf(SkillTrial.batchOf(row.request_id));
       const golden = row.request_id.split(':')[1] ?? '';
       if (!arm) continue;
-      if (!SkillTrial.settled(row)) return 'wait';
+      if (!SkillTrial.settled(row)) return null;
       const byGolden = arms.get(arm) ?? new Map();
       const g = byGolden.get(golden) ?? { runs: 0, passed: 0 };
       g.runs += 1;
@@ -55,8 +68,7 @@ export class SkillTrial {
     };
     const fresh = rate(SkillTrial.NEW);
     const now = rate(SkillTrial.NOW);
-    if (fresh === null || now === null) return 'wait';
-    return fresh >= now ? 'share' : 'drop';
+    return fresh === null || now === null ? null : { fresh, now };
   }
 
   /** 돌린 일 하나가 정해졌는가: 채점이 끝났거나, 일 · 채점이 실패 · 취소 */

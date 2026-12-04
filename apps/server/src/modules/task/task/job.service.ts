@@ -18,6 +18,8 @@ import { Engines } from '../ai/engines';
 import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
 import { ChatUpdateQuery } from '../chat/chat-update.query';
+import { ConfigTrials } from '../config-trial/config-trial.policy';
+import { ConfigTrialRepository } from '../config-trial/config-trial.repository';
 import { ExternalToolQuery } from '../external-tool/external-tool.query';
 import { HookQuery } from '../hook/hook.query';
 import { OutputQuery } from '../output/output.query';
@@ -205,6 +207,8 @@ export class JobService extends BaseService {
         skills.current(spaceId, name, this.repoSkills.get(name), taskId);
       // 지시문 틀(moida-runner)의 지금 판: 에이전트의 일마다 함께 보내고 실행 기록에 남긴다
       const prompts = picked.length > 0 ? await packageOf(PromptTemplates.SKILL) : null;
+      // 설정 견주기 (docs/운영.md 13.5 P7): 시범 중인 견주기의 몫이면 그 설정으로 (ConfigTrials.withPilot)
+      const pilots = picked.length > 0 ? await new ConfigTrialRepository(tx).piloting(spaceId) : [];
       for (const task of picked) {
         if (jobs.length >= req.limit) break;
         const scope = task.codeScope;
@@ -222,13 +226,22 @@ export class JobService extends BaseService {
         if (engine !== null) busy.push(engine);
         if (scope) held.push(scope);
         task.lease(runnerId, agent?.id ?? null, now);
+        const trial = agent
+          ? ConfigTrials.mark((f) => task.declare(f), task.id, agent, pilots)
+          : null;
         const skill = task.skill === null ? null : await packageOf(task.skill, task.id);
-        const prompt = agent || task.writesNote ? prompts : null;
+        // 지시문 틀을 견주는 일(P7)이면 그 판
+        const tried =
+          trial?.kind === 'prompt'
+            ? await skills.packageAt(spaceId, PromptTemplates.SKILL, Number(trial.candidate))
+            : null;
+        const prompt = tried ?? (agent || task.writesNote ? prompts : null);
         const cli = req.cliVersions.get(engine ?? task.toolFor(null) ?? '') ?? null;
         const record = new RunRecord(agent ?? null, skill, prompt, req.runnerBuild, cli);
         task.recordRun(runnerId, record, now);
         await tasks.save(task);
-        const view = await this.jobOf(actor, tx, task, agent, roster, skill, prompt);
+        const extra = trial?.kind === 'connector' ? trial.candidate : null;
+        const view = await this.jobOf(actor, tx, task, agent, roster, skill, prompt, extra);
         jobs.push(view.withRun(record.jobView(await tasks.runBefore(task.addedRun))));
       }
       return jobs;
@@ -246,6 +259,7 @@ export class JobService extends BaseService {
     roster: TeamRoster,
     skill: SkillPackage | null,
     prompt: SkillPackage | null,
+    extraTool: string | null,
   ): Promise<JobView> {
     const children = await new TaskRepository(tx).children(task.id);
     const ids = children.map((c) => c.id);
@@ -272,8 +286,9 @@ export class JobService extends BaseService {
       view.withSkillChoices(
         await this.skillUses.forJob(actor, task.spaceId, agent.preset, task.skill),
       );
-    // 외부 도구 (2차 7단계): 이 에이전트에게 허락한 것만, 토큰은 여기서 풀려 이 일과 함께만 나간다
-    const tools = await this.tools.forJob(actor, agent, task.checkedToolId);
+    // 외부 도구 (2차 7단계): 이 에이전트에게 허락한 것만, 토큰은 여기서 풀려 이 일과 함께만 나간다.
+    // 커넥터를 견주는 일(P7)이면 그 커넥터 하나를 더한다
+    const tools = await this.tools.forJob(actor, agent, task.checkedToolId, extraTool);
     // 찾기 (Moida 2): 웹 검색 기능 패키지가 동작하면 검색은 그 길 하나 (CLI 내장 검색을 끈다)
     const search = this.plugins.packageTools().some((t) => t.name === JobService.SEARCH_TOOL);
     return view.withPrompt(prompt?.jobView() ?? null).withTools(tools, search);

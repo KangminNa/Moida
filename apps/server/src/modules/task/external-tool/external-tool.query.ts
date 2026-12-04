@@ -120,14 +120,18 @@ export class ExternalToolQuery extends BaseQuery {
     actor: Actor,
     agent: Agent | null,
     checkedToolId: string | null,
+    extra: string | null = null,
   ): Promise<readonly JobToolView[]> {
     actor.assertCan(Actor.RUN);
     // 커넥터 확인 (tool_check, 2026-11-15 MCP 1단계): 에이전트가 없고 확인할 도구 하나만 (러너가 tools/list를 부른다)
     if (checkedToolId !== null) return this.checked(actor.requireSpace(), checkedToolId);
-    if (!agent || agent.externalTools.length === 0) return [];
+    // 설정 견주기(P7)로 커넥터를 견주는 일이면 그 이름 하나를 더한다 (허락은 반영할 때 관리자가)
+    const names =
+      extra === null ? [...(agent?.externalTools ?? [])] : [...(agent?.externalTools ?? []), extra];
+    if (!agent || names.length === 0) return [];
     const rows = await this.rows(externalTools, {
       space_id: agent.spaceId,
-      name: [...agent.externalTools],
+      name: names,
       status: ExternalTool.ACTIVE,
     });
     const now = new Date();

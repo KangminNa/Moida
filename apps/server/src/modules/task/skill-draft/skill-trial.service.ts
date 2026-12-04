@@ -72,7 +72,9 @@ export class SkillTrialService extends BaseService {
     if (!(actor instanceof SystemActor)) throw new Forbidden('system');
     const trial = SkillTrial.parse(SkillTrial.batchOf(requestId));
     if (trial === null) return;
-    const decision = SkillTrial.decide(await this.golden.trialRuns(actor, spaceId, trial.draftId));
+    const decision = SkillTrial.decide(
+      await this.golden.trialRuns(actor, spaceId, SkillTrial.batch(trial.draftId, '')),
+    );
     if (decision === 'wait') return;
     const now = new Date();
     await this.transaction(async (tx) => {

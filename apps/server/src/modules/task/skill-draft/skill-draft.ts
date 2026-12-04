@@ -40,8 +40,8 @@ export class SkillDraft extends TableEntity<SkillDraftRow, SkillDraftNew> {
   /** 새 제안. base는 지금 판의 해시 (새 스킬이면 null) */
   static open(
     spaceId: string,
-    taskId: string,
-    agentId: string,
+    taskId: string | null,
+    agentId: string | null,
     f: SkillDraftFields,
     base: string | null,
     now: Date,
@@ -94,8 +94,8 @@ export class SkillDraft extends TableEntity<SkillDraftRow, SkillDraftNew> {
     return this.row.action === SkillDraft.WRITE;
   }
 
-  /** 제안한 에이전트 (스킬 시험은 다른 에이전트가 한다) */
-  get agentId(): string {
+  /** 제안한 에이전트 (스킬 시험은 다른 에이전트가 한다). 관리자가 바깥에서 가져온 제안(P7)이면 null */
+  get agentId(): string | null {
     return this.row.agent_id;
   }
 
@@ -104,7 +104,8 @@ export class SkillDraft extends TableEntity<SkillDraftRow, SkillDraftNew> {
     return this.row.status === 'adopted' || this.row.status === 'dismissed';
   }
 
-  get taskId(): string {
+  /** 제안한 일. 관리자가 바깥에서 가져온 제안(P7)이면 null */
+  get taskId(): string | null {
     return this.row.task_id;
   }
 
@@ -155,7 +156,10 @@ export class SkillDraft extends TableEntity<SkillDraftRow, SkillDraftNew> {
    * 오래된 줄은 CHANGELOG_MAX 글자를 넘으면 뒤에서 뺀다 (판마다 전체가 남아 있다)
    */
   private static changelog(old: string | null, r: SkillDraftRow): string {
-    const line = `- ${r.created_at.toISOString().slice(0, 10)} 에이전트의 제안 (일 ${r.task_id.slice(0, 8)}): ${
+    const by = r.task_id
+      ? `에이전트의 제안 (일 ${r.task_id.slice(0, 8)})`
+      : `가져옴 (${r.source_url ?? ''})`;
+    const line = `- ${r.created_at.toISOString().slice(0, 10)} ${by}: ${
       r.note.replace(/\s+/g, ' ').trim().slice(0, 200) || r.description.slice(0, 200)
     }`;
     const before = (old ?? '').split('\n').filter((l) => l.startsWith('- '));

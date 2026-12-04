@@ -87,14 +87,32 @@ export class GoldenQuery extends BaseQuery {
       ORDER BY g.created_at LIMIT ${limit}`;
   }
 
-  /** 스킬 제안 하나의 골든 비교로 돌린 일과 그 채점 (두 판) */
-  trialRuns(actor: Actor, spaceId: string, draftId: string): Promise<GoldenRunRow[]> {
+  /**
+   * 설정 견주기의 골든 비교에 쓸 고른 과제 (P7, ConfigTrials): 다시 돌릴 에이전트가 그 에이전트인 것.
+   * agentId가 null(지시문 틀)이면 고른 과제 모두. 오래된 것부터 limit개
+   */
+  async forAgent(
+    actor: Actor,
+    spaceId: string,
+    agentId: string | null,
+    limit: number,
+  ): Promise<GoldenTaskRow[]> {
+    GoldenQuery.assertSystemOrOwner(actor, spaceId);
+    return this.sql<GoldenTaskRow[]>`
+      SELECT g.* FROM task.golden_tasks g JOIN task.agents a ON a.id = g.agent_id
+      WHERE g.space_id = ${spaceId} AND g.status = 'active' AND a.deleted_at IS NULL
+        AND (${agentId}::uuid IS NULL OR g.agent_id = ${agentId}::uuid)
+      ORDER BY g.created_at LIMIT ${limit}`;
+  }
+
+  /** 견주기 하나(스킬 제안 · 설정 견주기)의 골든 비교로 돌린 일과 그 채점. batch는 두 쪽 묶음 이름의 앞부분 */
+  trialRuns(actor: Actor, spaceId: string, batch: string): Promise<GoldenRunRow[]> {
     GoldenQuery.assertSystemOrOwner(actor, spaceId);
     return this.sql<GoldenRunRow[]>`
       SELECT t.request_id, t.status, r.status AS review_status, r.result AS review_result, t.created_at
       FROM task.tasks t
       LEFT JOIN task.tasks r ON r.space_id = t.space_id AND r.request_id = t.request_id || ${GoldenRuns.REVIEW}
-      WHERE t.space_id = ${spaceId} AND t.request_id LIKE ${`${GoldenRuns.PREFIX}%:trial-${draftId}-%`}
+      WHERE t.space_id = ${spaceId} AND t.request_id LIKE ${`${GoldenRuns.PREFIX}%:${batch}%`}
         AND t.request_id NOT LIKE ${`%${GoldenRuns.REVIEW}`}
       ORDER BY t.created_at`;
   }
@@ -185,6 +203,7 @@ export class GoldenQuery extends BaseQuery {
       WHERE t.space_id = ${spaceId} AND t.request_id LIKE ${`${GoldenRuns.PREFIX}%`}
         AND t.request_id NOT LIKE ${`%${GoldenRuns.REVIEW}`}
         AND t.request_id NOT LIKE ${`${GoldenRuns.PREFIX}%:trial-%`}
+        AND t.request_id NOT LIKE ${`${GoldenRuns.PREFIX}%:ctrial-%`}
         AND t.created_at >= now() - interval '60 days'
       ORDER BY t.created_at`;
   }

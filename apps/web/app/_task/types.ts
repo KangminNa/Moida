@@ -34,6 +34,7 @@ import type {
 } from '../../../server/src/modules/task/approval/approval.view';
 import type { ChatDetailView, ChatListView } from '../../../server/src/modules/task/chat/chat.view';
 import type { ChatTrashView } from '../../../server/src/modules/task/chat/chat-trash.view';
+import type { ConfigTrialListView } from '../../../server/src/modules/task/config-trial/config-trial.view';
 import type {
   ConnectorPresetListView,
   ExternalToolListView,
@@ -124,6 +125,9 @@ export type HookPoints = MoidaHooks['hooks'];
 export type CodeRepoList = ReturnType<RepoListView['toJSON']>;
 export type GoldenList = ReturnType<GoldenListView['toJSON']>;
 export type Golden = GoldenList['goldens'][number];
+/** 설정 견주기 (P7): 엔진 · 모델 · 커넥터 · 지시문 틀 하나를 골든 과제로 견준다 */
+export type TrialList = ReturnType<ConfigTrialListView['toJSON']>;
+export type Trial = TrialList['trials'][number];
 export type LessonList = ReturnType<SkillLessonListView['toJSON']>;
 export type Lesson = LessonList['lessons'][number];
 export type SkillList = ReturnType<SkillListView['toJSON']>;

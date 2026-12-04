@@ -2,10 +2,10 @@ import type { SkillDraftRow } from '../task.tables';
 
 // 에이전트가 제안한 스킬 바꾸기 (2026-11-28)의 응답: propose_skill의 답(MCP, snake_case), 스킬 메뉴의 제안 목록(콘솔, camelCase)
 
-/** 제안 한 줄과 함께 읽는 칸: 그 일 · 에이전트, 일의 관리자 수정 요청 · 반려 수, 지금 판의 해시 */
+/** 제안 한 줄과 함께 읽는 칸: 그 일 · 에이전트, 일의 관리자 수정 요청 · 반려 수, 지금 판의 해시 (가져온 제안은 일이 없다) */
 export interface SkillDraftListRow extends SkillDraftRow {
-  task_title: string;
-  task_status: string;
+  task_title: string | null;
+  task_status: string | null;
   agent_name: string | null;
   agent_role: string | null;
   sent_back: number;
@@ -64,13 +64,17 @@ export class SkillDraftItemView {
       version: r.version,
       createdAt: r.created_at.toISOString(),
       decidedAt: r.decided_at?.toISOString() ?? null,
-      task: {
-        id: r.task_id,
-        title: r.task_title,
-        status: r.task_status,
-        /** 관리자의 수정 요청 · 반려 없이 끝났다 (확인을 통과한 방법) */
-        passed: r.task_status === 'done' && r.sent_back === 0,
-      },
+      /** 제안한 일. 관리자가 바깥에서 가져온 제안(P7)이면 null */
+      task:
+        r.task_id === null
+          ? null
+          : {
+              id: r.task_id,
+              title: r.task_title ?? '',
+              status: r.task_status ?? '',
+              /** 관리자의 수정 요청 · 반려 없이 끝났다 (확인을 통과한 방법) */
+              passed: r.task_status === 'done' && r.sent_back === 0,
+            },
       agentName: r.agent_name,
       roleName: this.roleName,
       risks: [...this.risks],

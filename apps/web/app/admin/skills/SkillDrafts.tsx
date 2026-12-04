@@ -5,12 +5,14 @@ import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { useLiveValue } from '../../_lib/use-live';
 import type { SkillDraft, SkillDraftDecided, SkillDraftList } from '../../_task/types';
+import { type SkillImportBody, SkillImportForm } from './SkillImportForm';
 
 const CONFLICT = '이미 정한 제안이에요. 최신 목록을 다시 읽었어요';
 const dateOf = (iso: string) => new Date(iso).toLocaleDateString('ko-KR');
 
 /** 제안한 일의 상태: 받아들이는 것은 그 일이 끝난 뒤 (확인을 통과한 방법만) */
 function taskLine(d: SkillDraft): string {
+  if (!d.task) return '바깥에서 가져옴';
   if (d.task.status !== 'done') return '일이 끝나기를 기다림';
   return d.task.passed ? '일이 수정 요청 없이 끝남' : '일이 끝남 · 수정 요청이 있었음';
 }
@@ -53,12 +55,20 @@ export function SkillDrafts({ onChanged }: { onChanged: () => Promise<void> }) {
       },
     );
 
+  const importFrom = (body: SkillImportBody) =>
+    action.run('import', () => api('POST', '/api/skill-drafts/import', body), {
+      done: '가져왔어요: 아래 제안에서 받아들이면 반영돼요',
+      reload,
+    });
+
   if (read.error) return <p className="error">{read.error}</p>;
-  if (waiting.length === 0) return null;
   return (
     <section aria-label="에이전트가 제안한 스킬">
-      <h2 className="label-mono">에이전트가 제안한 스킬 · {waiting.length}</h2>
+      <SkillImportForm busy={action.busy !== null} onSubmit={importFrom} />
       {action.problem && <p className="error">{action.problem}</p>}
+      {waiting.length > 0 && (
+        <h2 className="label-mono">에이전트가 제안한 스킬 · {waiting.length}</h2>
+      )}
       <ol className="list">
         {waiting.map((d) => (
           <li key={d.id} className="list-cell stack">
@@ -78,7 +88,8 @@ export function SkillDrafts({ onChanged }: { onChanged: () => Promise<void> }) {
               </a>
             )}
             <span className="label-mono">
-              {d.task.title} · {taskLine(d)}
+              {d.task ? `${d.task.title} · ` : ''}
+              {taskLine(d)}
             </span>
             <span className="label-mono">{pathLine(d, pilot.share, pilot.daysMax)}</span>
             {d.risks.map((r) => (
@@ -110,7 +121,9 @@ export function SkillDrafts({ onChanged }: { onChanged: () => Promise<void> }) {
               <button
                 type="button"
                 className="cta small"
-                disabled={action.busy !== null || d.task.status !== 'done' || d.stale}
+                disabled={
+                  action.busy !== null || (d.task !== null && d.task.status !== 'done') || d.stale
+                }
                 onClick={() => decide(d, 'adopt')}
               >
                 {d.status === 'piloting' ? '지금 반영' : '받아들이기'}

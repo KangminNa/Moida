@@ -96,6 +96,7 @@ import { TaskSettings } from './task-settings';
 import { TaskSkills } from './task-skills';
 import { TaskSources } from './task-sources';
 import { TaskTools } from './task-tools';
+import { TaskTrials } from './task-trials';
 import { TaskWorkItems } from './task-work-items';
 import { AiPriceController } from './usage/ai-price.api';
 import { AiPriceService } from './usage/ai-price.service';
@@ -148,6 +149,8 @@ import { LinkPreviewController } from './web/link-preview.api';
     ...TaskProfile.PROVIDERS,
     // 골든 과제 (Moda 2 S4a). 잇기는 TaskGolden
     ...TaskGolden.PROVIDERS,
+    // 설정 견주기 (P7). 잇기는 TaskTrials
+    ...TaskTrials.PROVIDERS,
     // 프로젝트 (docs/운영.md 13.2, P1). 잇기는 TaskProjects
     ...TaskProjects.PROVIDERS,
     // 일감 (docs/운영.md 13.3, P3). 잇기는 TaskWorkItems
@@ -218,6 +221,7 @@ import { LinkPreviewController } from './web/link-preview.api';
     ...TaskSkills.CONTROLLERS,
     ...TaskProfile.CONTROLLERS,
     ...TaskGolden.CONTROLLERS,
+    ...TaskTrials.CONTROLLERS,
     ...TaskProjects.CONTROLLERS,
     ...TaskWorkItems.CONTROLLERS,
     ...TaskHooks.CONTROLLERS,

@@ -26,6 +26,7 @@ import type {
   RunnerList,
   ScheduleList,
   TaskPage,
+  TrialList,
   Usage,
   WorkItemList,
 } from './types';
@@ -141,6 +142,13 @@ export function useEngines(): readonly Engine[] {
 /** 나에 대한 기록 (Moida 2 S4b): AI의 제안은 승인되면 바뀐다 */
 export function useGolden() {
   return useLiveValue('golden', () => api<GoldenList>('GET', '/api/golden'), ['task.task.changed']);
+}
+
+/** 설정 견주기 (P7): 골든 일 · 시범 일이 끝날 때마다 판정이 바뀐다 */
+export function useTrials() {
+  return useLiveValue('trials', () => api<TrialList>('GET', '/api/config-trials'), [
+    'task.task.changed',
+  ]);
 }
 
 export function useProfile() {

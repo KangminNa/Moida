@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, real, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalStatus, ChatDeliver, ChatEffort, ChatStopMode, ChatUpdateKind, ExternalToolAuth, ExternalToolStatus, GoldenTaskKind, GoldenTaskStatus, HookBlockAction, HookBlockSource, HookSetSource, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, ProjectDeploy, ProjectKind, ProjectMapBy, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, SkillDraftAction, SkillDraftStatus, SkillLessonMarkMark, SkillLessonStatus, SkillLessonWrittenBy, SkillPilotPhase, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict, WorkItemKind, WorkItemStage, WorkItemStagesBy, WorkItemStatus } from './task.tables';
+import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalStatus, ChatDeliver, ChatEffort, ChatStopMode, ChatUpdateKind, ConfigTrialKind, ConfigTrialProposedBy, ConfigTrialStatus, ExternalToolAuth, ExternalToolStatus, GoldenTaskKind, GoldenTaskStatus, HookBlockAction, HookBlockSource, HookSetSource, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, ProjectDeploy, ProjectKind, ProjectMapBy, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, SkillDraftAction, SkillDraftStatus, SkillLessonMarkMark, SkillLessonStatus, SkillLessonWrittenBy, SkillPilotPhase, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict, WorkItemKind, WorkItemStage, WorkItemStagesBy, WorkItemStatus } from './task.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const xid8Column = customType<{ data: string }>({ dataType: () => 'xid8' });
@@ -202,6 +202,29 @@ export const chats = taskSchema.table('chats', {
   stop_mode: text('stop_mode').$type<ChatStopMode>().notNull(),
   pinned_at: timestamp('pinned_at', { withTimezone: true }),
   project_id: uuid('project_id'),
+});
+
+/** task.config_trials */
+export const configTrials = taskSchema.table('config_trials', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  kind: text('kind').$type<ConfigTrialKind>().notNull(),
+  agent_id: uuid('agent_id'),
+  candidate: text('candidate').notNull(),
+  current: text('current').notNull(),
+  reason: text('reason').notNull(),
+  proposed_by: text('proposed_by').$type<ConfigTrialProposedBy>().notNull(),
+  source_task_id: uuid('source_task_id'),
+  status: text('status').$type<ConfigTrialStatus>().notNull(),
+  cost_margin: integer('cost_margin').notNull(),
+  result: jsonb('result').notNull(),
+  note: text('note').notNull(),
+  started_at: timestamp('started_at', { withTimezone: true }),
+  pilot_started_at: timestamp('pilot_started_at', { withTimezone: true }),
+  decided_at: timestamp('decided_at', { withTimezone: true }),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
 });
 
 /** task.external_tools */
@@ -433,8 +456,8 @@ export const schedules = taskSchema.table('schedules', {
 export const skillDrafts = taskSchema.table('skill_drafts', {
   id: uuid('id').notNull(),
   space_id: uuid('space_id').notNull(),
-  task_id: uuid('task_id').notNull(),
-  agent_id: uuid('agent_id').notNull(),
+  task_id: uuid('task_id'),
+  agent_id: uuid('agent_id'),
   request_id: uuid('request_id').notNull(),
   action: text('action').$type<SkillDraftAction>().notNull(),
   name: text('name').notNull(),

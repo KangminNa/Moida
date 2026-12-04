@@ -107,6 +107,7 @@ export const MENU = [
       { href: AGENTS_HREF, name: '에이전트', icon: 'worker' },
       { href: '/admin/profile', name: '나에 대한 기록', icon: 'user' },
       { href: '/admin/golden', name: '골든 과제', icon: 'check' },
+      { href: '/admin/trials', name: '설정 견주기', icon: 'check' },
       { href: '/admin/tasks', name: '작업 기록', icon: 'task' },
       { href: '/admin/skills', name: '스킬', icon: 'puzzle' },
     ],

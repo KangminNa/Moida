@@ -255,6 +255,39 @@ export interface ChatRow {
 }
 export type ChatNew = Partial<ChatRow> & Pick<ChatRow, 'id' | 'space_id' | 'title' | 'request_id'>;
 
+/** task.config_trials.kind (값 목록 CHECK) */
+export const CONFIG_TRIAL_KIND = ['engine', 'model', 'connector', 'prompt'] as const;
+export type ConfigTrialKind = (typeof CONFIG_TRIAL_KIND)[number];
+/** task.config_trials.proposed_by (값 목록 CHECK) */
+export const CONFIG_TRIAL_PROPOSED_BY = ['ai', 'owner'] as const;
+export type ConfigTrialProposedBy = (typeof CONFIG_TRIAL_PROPOSED_BY)[number];
+/** task.config_trials.status (값 목록 CHECK) */
+export const CONFIG_TRIAL_STATUS = ['proposed', 'running', 'piloting', 'won', 'adopted', 'dropped'] as const;
+export type ConfigTrialStatus = (typeof CONFIG_TRIAL_STATUS)[number];
+/** task.config_trials */
+export interface ConfigTrialRow {
+  id: string;
+  space_id: string;
+  kind: ConfigTrialKind;
+  agent_id: string | null;
+  candidate: string;
+  current: string;
+  reason: string;
+  proposed_by: ConfigTrialProposedBy;
+  source_task_id: string | null;
+  status: ConfigTrialStatus;
+  cost_margin: number;
+  result: unknown;
+  note: string;
+  started_at: Date | null;
+  pilot_started_at: Date | null;
+  decided_at: Date | null;
+  version: number;
+  created_at: Date;
+  updated_at: Date;
+}
+export type ConfigTrialNew = Partial<ConfigTrialRow> & Pick<ConfigTrialRow, 'id' | 'space_id' | 'kind' | 'candidate' | 'proposed_by'>;
+
 /** task.external_tools.status (값 목록 CHECK) */
 export const EXTERNAL_TOOL_STATUS = ['proposed', 'active', 'off'] as const;
 export type ExternalToolStatus = (typeof EXTERNAL_TOOL_STATUS)[number];
@@ -571,8 +604,8 @@ export type SkillDraftStatus = (typeof SKILL_DRAFT_STATUS)[number];
 export interface SkillDraftRow {
   id: string;
   space_id: string;
-  task_id: string;
-  agent_id: string;
+  task_id: string | null;
+  agent_id: string | null;
   request_id: string;
   action: SkillDraftAction;
   name: string;
@@ -589,7 +622,7 @@ export interface SkillDraftRow {
   created_at: Date;
   updated_at: Date;
 }
-export type SkillDraftNew = Partial<SkillDraftRow> & Pick<SkillDraftRow, 'id' | 'space_id' | 'task_id' | 'agent_id' | 'request_id' | 'action' | 'name' | 'description'>;
+export type SkillDraftNew = Partial<SkillDraftRow> & Pick<SkillDraftRow, 'id' | 'space_id' | 'request_id' | 'action' | 'name' | 'description'>;
 
 /** task.skill_lesson_marks.mark (값 목록 CHECK) */
 export const SKILL_LESSON_MARK_MARK = ['helpful', 'harmful'] as const;

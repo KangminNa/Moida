@@ -7,6 +7,7 @@ import { SkillService } from './skill/skill.service';
 import { SkillDraftController } from './skill-draft/skill-draft.api';
 import { SkillDraftQuery } from './skill-draft/skill-draft.query';
 import { SkillDraftService } from './skill-draft/skill-draft.service';
+import { SkillImportGateway } from './skill-draft/skill-import.gateway';
 import { SkillPilotHandler } from './skill-draft/skill-pilot.handler';
 import { SkillPilotService } from './skill-draft/skill-pilot.service';
 import { SkillReviewHandler } from './skill-use/skill-review.handler';
@@ -30,6 +31,8 @@ export class TaskSkills implements OnModuleInit {
     SkillUseService,
     SkillDraftQuery,
     SkillDraftService,
+    // 바깥 스킬 가져오기 (P7): 관리자가 준 주소 하나를 GET
+    SkillImportGateway,
     SkillReviewQuery,
     SkillReviewHandler,
     // 스킬 바뀜: 제안 → 서버 검사 → 시범 → 반영 · 되돌림 (Moda 2 S4c)

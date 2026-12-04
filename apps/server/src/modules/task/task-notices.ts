@@ -20,6 +20,8 @@ export class TaskNotices implements OnModuleInit {
   static readonly LEAD_TUNED = 'task.lead.tuned';
   /** 스킬 바뀜 (Moda 2 S4c, D16: 시험 · 시범을 통과하면 Moda가 반영하고 알린다, 기록만) */
   static readonly SKILL_CHANGED = 'task.skill.changed';
+  /** 설정 견주기의 판정 (P7: 골든 비교 · 시범이 정해지면, 반영은 관리자가 한다, 기록만) */
+  static readonly CONFIG_TRIAL = 'task.config_trial.decided';
   private static readonly APPROVAL_ENDED = [
     'task.approval.granted',
     'task.approval.rejected',
@@ -105,5 +107,8 @@ export class TaskNotices implements OnModuleInit {
     );
     this.catalog.define(new NoticeKind(TaskNotices.LEAD_TUNED, 'Moda의 설정 바꿈', NoticeKind.LOG));
     this.catalog.define(new NoticeKind(TaskNotices.SKILL_CHANGED, '스킬 바뀜', NoticeKind.LOG));
+    this.catalog.define(
+      new NoticeKind(TaskNotices.CONFIG_TRIAL, '설정 견주기 결과', NoticeKind.LOG),
+    );
   }
 }
