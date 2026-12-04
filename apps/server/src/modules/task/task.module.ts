@@ -52,15 +52,9 @@ import { ExternalToolTaskHandler } from './external-tool/external-tool-task.hand
 import { OAuthGateway } from './external-tool/oauth.gateway';
 import { HookService } from './hook/hook.service';
 import { InboxQuery } from './inbox/inbox.query';
-import { DraftOutputQuery } from './output/draft-output.query';
-import { OutputController } from './output/output.api';
-import { OutputPolicy } from './output/output.policy';
 import { OutputQuery } from './output/output.query';
 import { OutputService } from './output/output.service';
 import { OutputPurgeJob } from './output/output-purge.job';
-import { OutputShareController } from './output-share/output-share.api';
-import { OutputShareQuery } from './output-share/output-share.query';
-import { OutputShareService } from './output-share/output-share.service';
 import { RunnerController } from './runner/runner.api';
 import { RunnerQuery } from './runner/runner.query';
 import { RunnerService } from './runner/runner.service';
@@ -95,6 +89,7 @@ import { TaskGolden } from './task-golden';
 import { TaskHooks } from './task-hooks';
 import { TaskLessons } from './task-lessons';
 import { TaskNotices } from './task-notices';
+import { TaskOutputs } from './task-outputs';
 import { TaskProfile } from './task-profile';
 import { TaskProjects } from './task-projects';
 import { TaskSettings } from './task-settings';
@@ -161,19 +156,14 @@ import { LinkPreviewController } from './web/link-preview.api';
     ...TaskHooks.PROVIDERS,
     // 러너 스킬과 역할마다 스킬을 키우기 (2026-11-28). 잇기는 TaskSkills
     ...TaskSkills.PROVIDERS,
-    // 결과물의 공간 한도 · 디스크 여유 (MOIDA_OUTPUTS_MAX_GB · MOIDA_DISK_RESERVE_GB)
-    { provide: OutputPolicy, useFactory: () => OutputPolicy.fromEnv() },
-    OutputQuery,
-    OutputService,
-    OutputShareQuery,
-    OutputShareService,
+    // 결과물 · 공유 링크 · 시안 읽기. 목록은 TaskOutputs
+    ...TaskOutputs.PROVIDERS,
     ChatQuery,
     ChatService,
     // 대화의 소식 (2차 1-1): 끝난 작업 → 소식(ChatUpdateHandler), agent_updates · post_update
     ChatUpdateService,
-    // 시안 고르기 (docs/운영.md 13.4, P4): offer_drafts · 시안 결과물 읽기
+    // 시안 고르기 (docs/운영.md 13.4, P4): offer_drafts
     ChatDraftsService,
-    DraftOutputQuery,
     ChatPublishService,
     ChatUpdateQuery,
     ChatUpdateHandler,
@@ -193,7 +183,6 @@ import { LinkPreviewController } from './web/link-preview.api';
     ChatContinueHandler,
     // 주소 읽기 (read_url) · 링크 미리보기 · 출처 장부 (Moida 2 찾기). 목록은 TaskSources
     ...TaskSources.PROVIDERS,
-    OutputPurgeJob,
     // 자동화 레시피 (2차 5단계): 레시피의 일이 끝나면 그 뒤의 레시피 (계기 after)
     ScheduleFollowHandler,
     // 외부 도구 꽂기 (2차 7단계)
@@ -232,8 +221,7 @@ import { LinkPreviewController } from './web/link-preview.api';
     ...TaskProjects.CONTROLLERS,
     ...TaskWorkItems.CONTROLLERS,
     ...TaskHooks.CONTROLLERS,
-    OutputController,
-    OutputShareController,
+    ...TaskOutputs.CONTROLLERS,
     ChatController,
     ExternalToolController,
     ExternalToolOAuthController,

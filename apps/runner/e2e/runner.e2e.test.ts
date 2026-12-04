@@ -438,11 +438,11 @@ describe('러너가 일을 처리한다', () => {
     assert.equal(await res.text(), '# 보고서\n결과물 시험\n');
   });
 
-  test('칸이 없는 일의 화면(HTML) 결과물은 올리기 전에 검사한다: 찍을 수 없는 자리면 만들기 일로 맡기라고 한 번 더 맡기고, 그래도면 떨어진 채로 준다', async () => {
+  test('칸이 없는 일의 화면(HTML) 결과물은 올리기 전에 검사한다: 찍을 수 없는 자리면 만들기 일로 맡기라고 두 번까지 다시 맡기고, 그래도면 떨어진 채로 준다', async () => {
     const runs = new Runs();
     const created = await newTask(await newAgent(), `[fake:html-out] ${runs.mark}`);
     const task = await taskIn(created.id, 'done');
-    assert.equal(runs.count(), 2, '검사에 떨어져 AI에게 한 번 더 맡긴다');
+    assert.equal(runs.count(), 3, '검사에 떨어지면 AI에게 두 번까지 되돌린다 (P5)');
     const checks = (task.result as Json).checks as Json[];
     assert.deepEqual(
       checks.map((c) => [c.name, c.ok, c.how, c.retried]),
@@ -1226,7 +1226,7 @@ describe('코드 작업 (작업 공간)', () => {
     const env = seen.env as Record<string, string>;
     assert.equal(env.MOIDA_RUNNER_PAIRING_FILE, undefined, '러너의 설정은 AI에게 가지 않는다');
     const bodies = events(task).map((e) => String(e.body));
-    assert.ok(bodies.includes('setup 통과'), bodies.join(' | '));
+    assert.ok(bodies.includes('검사 setup: 통과'), bodies.join(' | '));
     assert.ok(bodies.some((b) => b.startsWith(`${branch}에 올렸어요`)));
     await roomsLeft();
   });
@@ -1310,7 +1310,7 @@ describe('코드 작업 (작업 공간)', () => {
     await roomsLeft();
   });
 
-  test('다시 맡겨도 떨어지면 세 번째로 띄우지 않고 지금처럼 끝낸다', async () => {
+  test('두 번 다시 맡겨도 떨어지면 네 번째로 띄우지 않고 지금처럼 끝낸다', async () => {
     const runs = new Runs();
     const created = await codeTask(`[fake:edit=src/e.ts] ${runs.mark}`, {
       checks: ['test -f src/e.ts', 'echo 여전히 망함 >&2; exit 1'],
@@ -1323,7 +1323,7 @@ describe('코드 작업 (작업 공간)', () => {
     ]);
     assert.match(String(result.text), /--- echo 여전히 망함 >&2; exit 1의 끝부분 ---\n여전히 망함/);
     assert.ok(git.head('app', `moida/${created.id}`), '떨어져도 지금처럼 올린다');
-    assert.equal(runs.count(), 2, 'AI는 두 번까지만');
+    assert.equal(runs.count(), 3, 'AI는 처음 + 되돌림 두 번까지만 (P5)');
     await roomsLeft();
   });
 
@@ -1470,7 +1470,7 @@ describe('코드 작업 (작업 공간)', () => {
       await roomsLeft();
     });
 
-    test('앱 코드: 규칙(앱 밖을 가리키는 / 주소)에 떨어지면 한 번 더 맡기고, 고치면 버전이 되고 그래도 틀리면 버전 없이 실패한다', async () => {
+    test('앱 코드: 규칙(앱 밖을 가리키는 / 주소)에 떨어지면 두 번까지 다시 맡기고, 고치면 버전이 되고 그래도 틀리면 버전 없이 실패한다', async () => {
       const fixedApp = await newApp(`e2e-fix-${randomUUID().slice(0, 6)}`);
       const fixRuns = new Runs();
       const fixed = await appTask(`[fake:app-broken] [fake:app-fix] ${fixRuns.mark}`, fixedApp);
@@ -1484,7 +1484,7 @@ describe('코드 작업 (작업 공간)', () => {
       const runs = new Runs();
       const broken = await appTask(`[fake:app-broken] ${runs.mark}`, brokenApp);
       const failed = await taskIn(broken.id, 'failed');
-      assert.equal(runs.count(), 2);
+      assert.equal(runs.count(), 3);
       assert.match(
         String(resultOf(failed).error),
         /앱 코드 규칙 검사에 떨어져 새 버전을 만들지 않았어요/,
@@ -1498,14 +1498,14 @@ describe('코드 작업 (작업 공간)', () => {
       await roomsLeft();
     });
 
-    test('만든 파일이 없으면 한 번 더 맡기고, 그래도 없으면 실패로 끝낸다', async () => {
+    test('만든 파일이 없으면 두 번까지 다시 맡기고, 그래도 없으면 실패로 끝낸다', async () => {
       const runs = new Runs();
       const task = await taskIn((await makeTask(runs.mark)).id, 'failed');
       assert.match(String(resultOf(task).error), /만든 파일이 없어요/);
       assert.deepEqual(resultOf(task).checks, [
         { name: '결과물 파일', ok: false, how: '없음', retried: true },
       ]);
-      assert.equal(runs.count(), 2);
+      assert.equal(runs.count(), 3);
       await roomsLeft();
     });
   });
