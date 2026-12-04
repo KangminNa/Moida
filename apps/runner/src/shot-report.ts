@@ -31,7 +31,7 @@ export class ShotReport {
       for (const p of problems(views)) found.push(`${name}: ${p}`);
     }
     const ok = found.length === 0;
-    return StageCheck.seen(
+    return StageCheck.advice(
       ShotReport.DRAFTS,
       ok,
       ok ? `${drafts.length}벌` : `문제 ${found.length}개`,
@@ -54,7 +54,7 @@ export class ShotReport {
       for (const line of v.a11y) found.add(`${at}${line}`);
     }
     const ok = found.size === 0;
-    return StageCheck.seen(
+    return StageCheck.advice(
       ShotReport.A11Y,
       ok,
       ok ? '위반 없음' : `위반 ${found.size}개`,
@@ -69,7 +69,7 @@ export class ShotReport {
     const parts = diffs.map(
       (d) => `${ShotReport.SIZE[d.name] ?? d.name} ${(d.ratio * 100).toFixed(1)}%`,
     );
-    return StageCheck.seen(
+    return StageCheck.advice(
       ShotReport.DIFF,
       true,
       parts.join(' · '),

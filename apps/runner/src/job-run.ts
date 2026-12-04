@@ -48,6 +48,8 @@ export class JobRun {
   private static readonly WAITING = '결재나 하위 작업을 기다려요';
   /** 검사 · 훅에 떨어졌을 때 같은 자리에서 AI에게 되돌리는 횟수 (P5, 최대 2번: 고치지 못하는 일에 구독을 계속 쓰지 않게) */
   private static readonly CHECK_RETRIES = 2;
+  /** 보기 검사(StageCheck.advisory)만 떨어졌을 때는 한 번만 (2026-12-04: 일을 실패로 끝내지 않는 검사에 사용량을 더 쓰지 않게) */
+  private static readonly ADVICE_RETRIES = 1;
 
   private readonly redactor: Redactor;
   private readonly reporter: ProgressReporter;
@@ -172,7 +174,7 @@ export class JobRun {
     for (let retries = 0; run.ending.succeeded; retries++) {
       const stopped = await this.check(checker, retries > 0);
       if (stopped) return await this.conclude(stopped);
-      if (retries >= JobRun.CHECK_RETRIES || this.checks.every((c) => c.ok)) break;
+      if (retries >= JobRun.retriesFor(this.checks)) break;
       this.note(new RunEvent(RunEvent.READ, '검사에 떨어져 AI에게 한 번 더 맡겨요', 0));
       const fix = StageCheck.retryJob(job, prompts, run.stream.finalText, this.checks);
       run = await this.runAi(fix, place, tool, prompts);
@@ -217,6 +219,13 @@ export class JobRun {
     // 다음 실행이 재개해도 되는 세션: 스스로 잘 끝났거나, 승인 · 위임으로 기다리게 되어 러너가 껐다
     const ok = ending.note === JobRun.WAITING || (!decided && exit.code === 0 && !stream.failure);
     return { ending, stream, ok };
+  }
+
+  /** 떨어진 검사로 정하는 되돌림 한도: 없으면 0, 보기 검사만이면 1, 그 밖이 있으면 2 */
+  static retriesFor(checks: readonly StageCheck[]): number {
+    const failed = checks.filter((c) => !c.ok);
+    if (failed.length === 0) return 0;
+    return failed.every((c) => c.advisory) ? JobRun.ADVICE_RETRIES : JobRun.CHECK_RETRIES;
   }
 
   /** 칸의 검사를 돌려 기억한다 (retried: AI에게 한 번 더 맡긴 뒤). 그사이 끝낼 이유가 생기면 그 끝 */

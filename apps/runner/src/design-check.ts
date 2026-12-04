@@ -49,7 +49,7 @@ export class DesignCheck {
     const ok = problems.length === 0;
     const shown = problems.slice(0, DesignCheck.SHOWN);
     if (problems.length > shown.length) shown.push(`… 그 밖에 ${problems.length - shown.length}개`);
-    return StageCheck.seen(
+    return StageCheck.advice(
       DesignCheck.NAME,
       ok,
       ok ? `${mine.length}개 통과` : `${problems.length}개`,

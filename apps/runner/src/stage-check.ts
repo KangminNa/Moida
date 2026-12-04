@@ -6,7 +6,7 @@ import type { Redactor } from './redactor';
 
 // 하네스의 검사 하나 (검증 고리 V). AI CLI가 잘 끝난 뒤 칸의 단계가 돌린다 (SandboxStage.check):
 // 코드 작업은 검사 명령(checks), 만들기 작업은 outputs 폴더의 파일.
-// 떨어지면 JobRun이 같은 작업 폴더에서 AI에게 한 번 더 맡기고(틀 check-fix) 다시 검사한 뒤 끝낸다.
+// 떨어지면 JobRun이 같은 작업 폴더에서 AI에게 되돌리고(틀 check-fix, 2번까지 · 보기 검사만 떨어졌으면 1번) 다시 검사한 뒤 끝낸다.
 // 결과(submit_result)의 result.checks로 서버에 가고, 결과 카드가 항목 옆에 보인다.
 export class StageCheck {
   /** 출력의 끝부분: 마지막 60줄, 4,000자까지 */
@@ -29,11 +29,18 @@ export class StageCheck {
     readonly tail: string,
     /** AI에게 한 번 더 고치게 한 뒤의 검사인가 */
     readonly retried = false,
+    /** 떨어져도 일을 실패로 끝내지 않는 보기 검사(디자인 · 화면): 되돌림은 한 번만 (JobRun.retriesFor) */
+    readonly advisory = false,
   ) {}
 
   /** 러너가 직접 본 것 (출력이 아니라 러너가 쓴 글이라 지울 것이 없다). why: 떨어졌을 때만 AI에게 보일 까닭 */
   static seen(name: string, ok: boolean, how: string, why: string): StageCheck {
     return new StageCheck(name, ok, how, ok ? '' : why);
+  }
+
+  /** 러너가 직접 본 보기 검사 (디자인 기준 · 디자인 문서 · 참고 비교 · 결과 화면). 떨어져도 되돌림은 한 번만 */
+  static advice(name: string, ok: boolean, how: string, why: string): StageCheck {
+    return new StageCheck(name, ok, how, ok ? '' : why, false, true);
   }
 
   /** agent로 돌린 검사 명령 하나의 끝. 토큰을 먼저 지우고 자른다: 자른 뒤에는 토큰 일부가 남을 수 있다 */
@@ -45,7 +52,7 @@ export class StageCheck {
 
   /** AI에게 한 번 더 맡긴 뒤의 검사로 */
   asRetried(): StageCheck {
-    return new StageCheck(this.name, this.ok, this.how, this.tail, true);
+    return new StageCheck(this.name, this.ok, this.how, this.tail, true, this.advisory);
   }
 
   /** submit_result의 result.checks 항목. 이름 · 끝난 모습은 서버의 한도로 자른다 */

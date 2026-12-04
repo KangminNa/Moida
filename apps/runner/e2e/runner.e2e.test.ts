@@ -438,11 +438,11 @@ describe('러너가 일을 처리한다', () => {
     assert.equal(await res.text(), '# 보고서\n결과물 시험\n');
   });
 
-  test('칸이 없는 일의 화면(HTML) 결과물은 올리기 전에 검사한다: 찍을 수 없는 자리면 만들기 일로 맡기라고 두 번까지 다시 맡기고, 그래도면 떨어진 채로 준다', async () => {
+  test('칸이 없는 일의 화면(HTML) 결과물은 올리기 전에 검사한다: 찍을 수 없는 자리면 만들기 일로 맡기라고 한 번 더 맡기고, 그래도면 떨어진 채로 준다', async () => {
     const runs = new Runs();
     const created = await newTask(await newAgent(), `[fake:html-out] ${runs.mark}`);
     const task = await taskIn(created.id, 'done');
-    assert.equal(runs.count(), 3, '검사에 떨어지면 AI에게 두 번까지 되돌린다 (P5)');
+    assert.equal(runs.count(), 2, '결과 화면은 보기 검사라 한 번만 되돌린다');
     const checks = (task.result as Json).checks as Json[];
     assert.deepEqual(
       checks.map((c) => [c.name, c.ok, c.how, c.retried]),
@@ -1475,8 +1475,8 @@ describe('코드 작업 (작업 공간)', () => {
       const fixRuns = new Runs();
       const fixed = await appTask(`[fake:app-broken] [fake:app-fix] ${fixRuns.mark}`, fixedApp);
       const done = await taskIn(fixed.id, 'done');
-      // 규칙은 두 번째에 고쳐지지만 테스트용 묶음은 디자인 기준(일을 실패로 끝내지 않는 검사)에 떨어져 한 번 더 되돌린다 (P5: 2번까지)
-      assert.equal(fixRuns.count(), 3);
+      // 규칙은 두 번째에 고쳐진다. 남은 디자인 기준은 보기 검사라 더 되돌리지 않는다
+      assert.equal(fixRuns.count(), 2);
       const syntax = (resultOf(done).checks as Json[]).find((c) => c.name === '앱 코드 규칙');
       assert.deepEqual([syntax?.ok, syntax?.retried], [true, true]);
       assert.equal((await codeOf(fixedApp)).current, 1);

@@ -136,7 +136,7 @@ export class ResultShots {
     const ok = problems.length === 0;
     const shown = problems.slice(0, ResultShots.SHOWN);
     const more = problems.length - shown.length;
-    return StageCheck.seen(
+    return StageCheck.advice(
       '결과 화면',
       ok,
       ok ? '데스크톱 · 폰' : `문제 ${problems.length}개`,

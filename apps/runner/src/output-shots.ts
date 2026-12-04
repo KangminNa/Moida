@@ -37,7 +37,7 @@ export class OutputShots {
     if (agent === null) {
       note(new RunEvent(RunEvent.READ, '이 자리에서는 결과 화면을 찍을 수 없어요', 0));
       return [
-        StageCheck.seen(
+        StageCheck.advice(
           OutputShots.NAME,
           false,
           '찍지 못함',

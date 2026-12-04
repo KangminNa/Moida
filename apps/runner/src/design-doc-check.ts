@@ -24,7 +24,7 @@ export class DesignDocCheck {
     const doc = all.find((f) => f.name === DesignDocCheck.FILE);
     const problems = DesignDocCheck.problems(doc?.text ?? null, doc !== undefined);
     const ok = problems.length === 0;
-    return StageCheck.seen(
+    return StageCheck.advice(
       DesignDocCheck.NAME,
       ok,
       ok ? DesignDocCheck.FILE : `${problems.length}개`,

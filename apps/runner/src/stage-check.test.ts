@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { StepOutput } from './agent-user';
 import { Job } from './job';
+import { JobRun } from './job-run';
 import { Json } from './json';
 import { Redactor } from './redactor';
 import { StageCheck } from './stage-check';
@@ -110,5 +111,20 @@ describe('하네스의 검사', () => {
 
     const quiet = StageCheck.retryJob(job, REPO_PROMPTS, '   ', checks).instruction;
     assert.doesNotMatch(quiet, /앞 실행의 마지막 답/, '답이 없으면 그 단락을 뺀다');
+  });
+});
+
+describe('되돌림 한도 (JobRun.retriesFor)', () => {
+  const pass = StageCheck.seen('테스트', true, '통과', '');
+  const hard = StageCheck.seen('결과물 파일', false, '없음', '없어요');
+  const soft = StageCheck.advice('디자인 기준', false, '1개', '대비가 낮아요');
+  test('모두 통과면 0, 보기 검사만 떨어지면 1, 그 밖이 떨어지면 2', () => {
+    assert.equal(JobRun.retriesFor([pass]), 0);
+    assert.equal(JobRun.retriesFor([pass, soft]), 1);
+    assert.equal(JobRun.retriesFor([hard, soft]), 2);
+  });
+  test('되돌린 뒤의 검사도 보기 검사인지 그대로 둔다', () => {
+    assert.equal(soft.asRetried().advisory, true);
+    assert.equal(hard.asRetried().advisory, false);
   });
 });

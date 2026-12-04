@@ -26,7 +26,7 @@ export class CompareCheck {
   ): StageCheck {
     const problems = CompareCheck.problems(text, app, refs, place);
     const ok = problems.length === 0;
-    return StageCheck.seen(
+    return StageCheck.advice(
       CompareCheck.NAME,
       ok,
       ok ? `참고 ${refs}개` : `${problems.length}개`,
