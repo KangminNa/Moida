@@ -1,4 +1,5 @@
 import { DevToolsSession } from './browser-tabs';
+import { DomRoles } from './dom-roles';
 
 /** 다른 출처 iframe(OOPIF)의 CDP 대상: /json/list의 type "iframe" (parentId는 그 iframe을 품은 대상) */
 export type FrameTarget = { id: string; parentId: string; socket: string };
@@ -24,6 +25,9 @@ type AxNode = { ignored?: boolean; backendDOMNodeId?: number; name?: { value?: u
 // 누를 자리는 탭 화면 기준이다: 프레임 안의 자리에 그 프레임을 품은 iframe 칸의 자리를 위로 거슬러 더한다
 // (마우스 이벤트는 메인 연결로 보내고 브라우저가 OOPIF로 넘긴다).
 export class FrameScope {
+  /** 접근성 트리 찾기의 답 기한: 넘으면 그 프레임은 DOM으로 찾는다 */
+  static readonly AX_MS = 3_000;
+
   constructor(
     readonly session: DevToolsSession,
     readonly docNodeId: number,
@@ -60,14 +64,26 @@ export class FrameScope {
     }
   }
 
-  /** 역할 + 이름이 같은 노드 (보이지 않게 뺀 것 제외). 이름으로 못 찾으면(파일 칸) 역할로 찾아 이름을 맞춘다 */
+  /**
+   * 역할 + 이름이 같은 노드 (보이지 않게 뺀 것 제외). 이름으로 못 찾으면(파일 칸) 역할로 찾아 이름을 맞춘다.
+   * 접근성 트리가 답하지 않으면(다른 출처 iframe 안에 iframe이 둘 이상일 때 Chromium의 queryAXTree가 멈춘다,
+   * 2026-12-04 네이버 지도) 이 프레임만 DOM에서 역할 · 이름으로 찾는다
+   */
   async query(role: string, name: string): Promise<number[]> {
+    try {
+      return await this.axQuery(role, name);
+    } catch {
+      return this.domQuery(role, name);
+    }
+  }
+
+  private async axQuery(role: string, name: string): Promise<number[]> {
     const ask = async (accessibleName?: string) => {
-      const tree = await this.session.send('Accessibility.queryAXTree', {
-        nodeId: this.docNodeId,
-        accessibleName,
-        role,
-      });
+      const tree = await this.session.send(
+        'Accessibility.queryAXTree',
+        { nodeId: this.docNodeId, accessibleName, role },
+        FrameScope.AX_MS,
+      );
       return ((tree.nodes ?? []) as AxNode[])
         .filter(
           (n) =>
@@ -79,6 +95,23 @@ export class FrameScope {
     };
     const named = await ask(name);
     return named.length > 0 ? named : ask();
+  }
+
+  /** 접근성 트리를 못 쓸 때: 역할의 요소들 가운데 보이는 이름이 같은 것 (문서 순서) */
+  private async domQuery(role: string, name: string): Promise<number[]> {
+    const found = await this.session.send('DOM.querySelectorAll', {
+      nodeId: this.docNodeId,
+      selector: DomRoles.selector(role),
+    });
+    const out: number[] = [];
+    for (const nodeId of (found.nodeIds ?? []) as number[]) {
+      const described = await this.session.send('DOM.describeNode', { nodeId });
+      const backend = (described.node as { backendNodeId?: number } | undefined)?.backendNodeId;
+      if (typeof backend !== 'number') continue;
+      const label = await this.callOn<string>(backend, DomRoles.NAME);
+      if (label !== null && label === name) out.push(backend);
+    }
+    return out;
   }
 
   /** 노드 하나에서 함수를 돌려 값을 받는다 (this가 그 요소). 풀지 못하면 null */

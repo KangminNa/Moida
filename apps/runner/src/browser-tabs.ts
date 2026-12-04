@@ -81,12 +81,17 @@ export class DevToolsSession {
     });
   }
 
-  send(method: string, params: object = {}): Promise<Record<string, unknown>> {
+  /** ms: 이 요청만의 답 기한 (기본 REPLY_MS) */
+  send(
+    method: string,
+    params: object = {},
+    ms: number = DevToolsSession.REPLY_MS,
+  ): Promise<Record<string, unknown>> {
     const id = this.nextId++;
     return new Promise((resolve, reject) => {
       const timer = setTimeout(
         () => this.settle(id, new TabUnreadable(`브라우저가 답하지 않았어요: ${method}`)),
-        DevToolsSession.REPLY_MS,
+        ms,
       );
       this.waiting.set(id, (reply) => {
         clearTimeout(timer);

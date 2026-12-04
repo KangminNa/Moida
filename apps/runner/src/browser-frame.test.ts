@@ -53,6 +53,13 @@ describe('iframe 안 버튼 (실제 Chromium)', { skip: TestChromium.skip }, () 
       if (req.url === '/same') return html(`<h1>블로그</h1>${frame('/editor', 'mainFrame', 120)}`);
       if (req.url === '/cross')
         return html(`<h1>블로그</h1>${frame(`http://localhost:${port}/editor`, 'mainFrame', 200)}`);
+      if (req.url === '/plain') return html('<p>광고</p>');
+      if (req.url === '/nest')
+        return html(
+          `<iframe src="/plain"></iframe><iframe></iframe>${frame('/editor', 'editor', 0)}`,
+        );
+      if (req.url === '/crossnest')
+        return html(`<h1>지도</h1>${frame(`http://localhost:${port}/nest`, 'entry', 40)}`);
       if (req.url === '/two')
         return html(`${frame('/editor', 'first', 0)}${frame('/editor', 'second', 500)}`);
       html('<p>없음</p>');
@@ -118,6 +125,17 @@ describe('iframe 안 버튼 (실제 Chromium)', { skip: TestChromium.skip }, () 
     assert.equal(result.outcome, 'clicked', result.reason ?? '');
     await pause(300);
     assert.equal(posts.length, 1, '다른 출처 프레임의 버튼이 눌렸다');
+    assert.match(posts[0] ?? '', /^localhost:\d+\/publish /);
+  });
+
+  test('다른 출처 iframe 안에 iframe이 여럿이어도(접근성 트리가 멈춤) DOM으로 찾아 붙잡고 누른다', async () => {
+    posts.length = 0;
+    const tab = await opened('/crossnest');
+    const held = await pages.hold(tab, publish, signal(), { origins: [url, away] });
+    const result = await press(tab, held);
+    assert.equal(result.outcome, 'clicked', result.reason ?? '');
+    await pause(300);
+    assert.equal(posts.length, 1, '품은 iframe 안의 버튼이 눌렸다');
     assert.match(posts[0] ?? '', /^localhost:\d+\/publish /);
   });
 
