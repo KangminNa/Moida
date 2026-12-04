@@ -295,12 +295,17 @@ export class JobView {
   private profile: readonly Pick<ProfileNoteRow, 'block' | 'body' | 'certainty'>[] = [];
 
   /** 프로젝트 지도 (docs/운영.md 13.2, 러너가 틀 project로 그린다): 프로젝트 대화의 일에만, 지도가 있을 때만 */
-  private project?: Pick<ProjectRow, 'id' | 'name' | 'kind' | 'map' | 'stack' | 'commands'>;
+  private project: Pick<ProjectRow, 'id' | 'name' | 'kind' | 'map' | 'stack' | 'commands'> | null =
+    null;
 
-  /** project: 그 일의 대화의 프로젝트 (지도가 없으면 null) */
-  withProfile(lines: typeof this.profile, project: typeof this.project | null = null): this {
+  /** 에이전트 훅 (docs/운영.md D28 · 13.5 P5, 러너가 on_start · after_change · before_finish를 칸에서 돌린다): HookQuery.forJob의 View */
+  private hooks: { toJSON(): unknown } | null = null;
+
+  /** project: 그 일의 대화의 프로젝트 (지도가 없으면 null), hooks: Moida 전체 · 그 프로젝트의 훅 */
+  withProfile(lines = this.profile, project = this.project, hooks = this.hooks): this {
     this.profile = lines;
-    this.project = project ?? undefined;
+    this.project = project;
+    this.hooks = hooks;
     return this;
   }
 
@@ -374,16 +379,13 @@ export class JobView {
       subtask_results: this.subtaskResults.map((s) => ({
         ...s.toJSON(),
         progress: [...(this.progress.get(s.taskId) ?? [])],
-        outputs: (this.made.get(s.taskId) ?? []).map((o) => ({
-          id: o.id,
-          name: o.name,
-          kind: o.kind,
-        })),
+        outputs: (this.made.get(s.taskId) ?? []).map(({ id, name, kind }) => ({ id, name, kind })),
       })),
       rounds_left: this.roundsLeft,
       tools: this.tools.map((t) => t.toJSON()),
       profile: this.profile.map((p) => ({ block: p.block, body: p.body, certainty: p.certainty })),
       project: this.project ? { ...this.project } : null,
+      hooks: this.hooks?.toJSON() ?? null,
       work_item: this.workItem ?? null,
       skill_choices: this.skillChoices.map((c) => ({ ...c })),
       search: this.search ? 'server' : 'cli',

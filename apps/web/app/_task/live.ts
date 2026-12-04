@@ -17,6 +17,7 @@ import type {
   EngineList,
   ExternalToolList,
   GoldenList,
+  HookPanel,
   LessonList,
   ProfileList,
   Project,
@@ -170,6 +171,18 @@ export function useWorkItems(projectId: string) {
     `work-items:${projectId}`,
     () => api<WorkItemList>('GET', `/api/projects/${projectId}/work-items`),
     ['task.work_item.changed', 'task.task.changed'],
+  );
+}
+
+/**
+ * 프로젝트의 훅 칸 (P5): 출처마다 한 벌 · 최근 막힘. 훅만의 변경 신호는 없어 프로젝트 · 승인 · 작업이 바뀔 때 다시 읽는다
+ * (저장소 훅은 코드 작업 안에서, 막힘 · 승인 받기는 작업의 도구 호출에서 생긴다)
+ */
+export function useProjectHooks(projectId: string) {
+  return useLiveValue(
+    `hooks:${projectId}`,
+    () => api<HookPanel>('GET', `/api/projects/${projectId}/hooks`),
+    [...PROJECT_TOPICS, 'task.approval.*', 'task.task.changed'],
   );
 }
 

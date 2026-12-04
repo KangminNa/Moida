@@ -17,6 +17,8 @@ export class StackManifest {
     'go.mod',
     'Cargo.toml',
     'Makefile',
+    // 저장소의 훅 (docs/운영.md D28, RepoHooks가 16KB까지만 읽는다)
+    '.moida/hooks.json',
   ];
   /** 있는지만 보는 잠금 파일 (크고, 글은 쓰지 않는다) */
   static readonly MARKS: readonly string[] = [

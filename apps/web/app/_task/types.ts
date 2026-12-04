@@ -41,6 +41,10 @@ import type {
 } from '../../../server/src/modules/task/external-tool/external-tool.view';
 import type { GoldenListView } from '../../../server/src/modules/task/golden/golden.view';
 import type {
+  HookPanelView,
+  MoidaHooksView,
+} from '../../../server/src/modules/task/hook/hook.view';
+import type {
   OutputPageView,
   OutputSavedView,
 } from '../../../server/src/modules/task/output/output.view';
@@ -112,6 +116,10 @@ export type Project = ReturnType<ProjectView['toJSON']>;
 /** 일감 (docs/운영.md 13.3 P3): 프로젝트 안의 기능 · 버그 · 디자인 일과 그 단계 */
 export type WorkItemList = ReturnType<WorkItemListView['toJSON']>;
 export type WorkItem = WorkItemList['items'][number];
+/** 에이전트 훅 (docs/운영.md D28 · 13.5 P5): 프로젝트 화면의 훅 칸 · Moida 전체 훅 */
+export type HookPanel = ReturnType<HookPanelView['toJSON']>;
+export type MoidaHooks = ReturnType<MoidaHooksView['toJSON']>;
+export type HookPoints = MoidaHooks['hooks'];
 /** code-github 패키지의 저장소 목록 (저장소 프로젝트를 만들 때 고른다) */
 export type CodeRepoList = ReturnType<RepoListView['toJSON']>;
 export type GoldenList = ReturnType<GoldenListView['toJSON']>;

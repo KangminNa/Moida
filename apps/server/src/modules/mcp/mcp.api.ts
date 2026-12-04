@@ -9,7 +9,7 @@ import {
   RequestTrace,
   Unauthenticated,
 } from '../platform';
-import { TaskQuery } from '../task';
+import { HookService, TaskQuery } from '../task';
 import { McpToolbox } from './mcp-toolbox';
 import { ToolTextQuery } from './tool-text/tool-text.query';
 
@@ -20,6 +20,7 @@ type McpRequest = IncomingMessage & { body?: unknown };
 // 도구 응답의 링크에 쓸 사이트 주소도 여기서 읽어 넘긴다 (사이트 주소는 account 모듈의 것).
 // 토큰이 없거나 끊긴 기기면 401과 함께 "어디서 인증받으면 되는지"(보호된 자원 안내 주소)를 알려준다 (MCP 인증 규격).
 // 토큰을 내밀었다 거부된 401은 보안 기록에 남는다 (2026-11-15 보안 화면, 오류 처리기가 남긴다)
+// 작업 토큰의 도구 호출은 부르기 전에 에이전트 훅 before_tool을 지난다 (task HookService.gate, docs/운영.md D28)
 @Controller('mcp')
 export class McpController {
   private readonly endpoint: McpEndpoint;
@@ -29,6 +30,7 @@ export class McpController {
     private readonly tasks: TaskQuery,
     toolbox: McpToolbox,
     texts: ToolTextQuery,
+    hooks: HookService,
   ) {
     this.endpoint = new McpEndpoint(
       'moida',
@@ -36,6 +38,7 @@ export class McpController {
       () => toolbox.toolsNow(),
       McpToolbox.INSTRUCTIONS,
       (actor, tools) => texts.describe(actor, tools),
+      (actor, tool, args) => hooks.gate(actor, tool, args),
     );
   }
 

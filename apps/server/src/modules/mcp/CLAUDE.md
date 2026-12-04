@@ -9,6 +9,7 @@ AI 도구(Claude Code, Codex 등)가 들어오는 입구. MCP 프로토콜, 도�
 `tool-text/`: 도구 설명 (`ToolText`, 2차 1-0). 주인이 콘솔 "도구 설명"(`api/tool-texts`)에서 기본 글 위에 판을 쌓고 되돌린다 (스킬 메뉴와 같은 모양). `tools/list`는 `ToolTextQuery.describe`가 요청자 공간의 지금 판을 기본 글에 얹어 낸다 (`McpEndpoint`의 describe, 요청마다 쿼리 하나). 글만 바뀌고 이름 · 권한 · 입력 형식 · 길이는 코드의 것이다
 `SkillController`(`api/skills/<이름>.zip`, 주인만): ChatGPT·Claude 앱에 올릴 스킬 zip. `SkillQuery`가 저장소의 `skills/<이름>/`에서 SKILL.md와 references만 읽는다 (scripts·agents 빼고, `{{SKILL_DIR}}`은 "이 스킬 폴더"로).
 도구 응답의 링크에 쓸 사이트 주소는 `McpController`가 account에서 읽어 도구에 넘긴다 (`BaseTool.handle(actor, raw, site)`).
+에이전트 훅의 before_tool (2026-12-04, docs/운영.md 13.6 P5): `McpController`가 `McpEndpoint`의 선택 문(gate)에 task `HookService.gate`를 건다. 도구를 부르기 전에 작업 토큰의 호출을 훅 규칙으로 막거나 승인을 받게 한다 (판단은 task에, 여기는 잇기만).
 통신은 platform/base의 `McpEndpoint`가 한다. 인증(OAuth)과 기기는 account 모듈.
 
 ## 소유 데이터

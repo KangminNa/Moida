@@ -5,6 +5,7 @@ import type { JobProject } from './job-project';
 import { McpClient } from './mcp-client';
 import type { PromptPack } from './prompt-pack';
 import type { RunLog } from './redactor';
+import { RepoHooks } from './repo-hooks';
 import { RepoStack, type StackCommands } from './repo-stack';
 import type { RunnerConfig } from './runner-config';
 import { StackManifest } from './stack-manifest';
@@ -39,12 +40,15 @@ export class EgressAllow {
 }
 
 // 코드 작업의 환경 (docs/운영.md 13.2 · D22 · D24, P2): 저장소의 선언에서 읽은 스택 · 명령 · 필요한 호스트와, 이 일에 쓸 명령.
+// 검사는 스택의 검증 묶음 (P5: typecheck → lint → test → build 가운데 있는 것)이고, 저장소의 훅 파일(.moida/hooks.json)도 함께 읽는다.
 // 명령의 우선순위: 저장소 설정(code-github의 setup · checks, 손으로 적은 것) → 프로젝트의 commands → 선언에서 읽은 값.
 // 허용 목록에 없는 호스트는 열지 않는다 (허용 목록은 배포 파일이다): 결과와 프로젝트 화면에 알리고,
 // 선언에서 읽은 setup은 필요한 호스트가 막혀 있으면 돌리지 않는다 (손으로 적은 setup은 그대로 돌린다)
 export class CodeEnv {
   private static readonly TOOL = 'project_map_save';
-  private static readonly CHECKS: readonly string[] = ['lint', 'test'];
+  private static readonly HOOKS_TOOL = 'repo_hooks_save';
+  /** 검증 묶음 (P5): 이 차례로, 정한 명령이 있는 것만 */
+  private static readonly CHECKS: readonly string[] = ['typecheck', 'lint', 'test', 'build'];
 
   private constructor(
     readonly detected: RepoStack,
@@ -54,6 +58,8 @@ export class CodeEnv {
     readonly blocked: readonly string[] | null,
     /** 막힌 호스트 때문에 돌리지 않은 setup */
     readonly skipped: string | null,
+    /** 저장소의 훅 파일 (P5). 없으면 RepoHooks.NONE */
+    readonly repoHooks: RepoHooks,
   ) {}
 
   /** 규칙만: 저장소 설정 · 프로젝트 · 읽은 값으로 이 일의 명령을 정한다 */
@@ -62,6 +68,7 @@ export class CodeEnv {
     project: JobProject | null,
     detected: RepoStack,
     allow: EgressAllow | null,
+    repoHooks: RepoHooks = RepoHooks.NONE,
   ): CodeEnv {
     const blocked = allow === null ? null : detected.hosts.filter((h) => !allow.allows(h));
     const own = repo.setup ?? project?.command('setup') ?? null;
@@ -85,6 +92,7 @@ export class CodeEnv {
       checks,
       blocked,
       held ? found : null,
+      repoHooks,
     );
   }
 
@@ -95,8 +103,15 @@ export class CodeEnv {
     project: JobProject | null,
     allowFile: string | null,
   ): Promise<CodeEnv> {
-    const detected = RepoStack.of(await StackManifest.read(dir));
-    return CodeEnv.plan(spec, project, detected, await EgressAllow.read(allowFile));
+    const files = await StackManifest.read(dir);
+    const allow = await EgressAllow.read(allowFile);
+    return CodeEnv.plan(
+      spec,
+      project,
+      RepoStack.of(files),
+      allow,
+      RepoHooks.of(files.get(RepoHooks.FILE)),
+    );
   }
 
   /** 결과 · 진행에 적는 줄 (알릴 것이 없으면 빈 목록) */
@@ -107,6 +122,8 @@ export class CodeEnv {
         `허용 목록에 없는 호스트: ${this.blocked.join(', ')} (칸의 허용 목록은 배포할 때 egress/allow.txt로 더해요)`,
       );
     if (this.skipped) lines.push(`필요한 호스트가 막혀 돌리지 않은 준비 명령: ${this.skipped}`);
+    if (this.repoHooks.problem)
+      lines.push(`저장소의 훅을 쓰지 않았어요: ${this.repoHooks.problem}`);
     return lines;
   }
 
@@ -124,7 +141,8 @@ export class CodeEnv {
 
   /**
    * 읽은 환경을 프로젝트에 알린다 (project_map_save의 detected: 빈 칸만 채우고 호스트는 늘 맞춘다, 작업 토큰으로).
-   * 프로젝트의 스택이 비었거나 지도 만들기 일일 때만. 못 알려도 일은 그대로 한다
+   * 프로젝트의 스택이 비었거나 지도 만들기 일일 때만. 저장소의 훅 파일은 늘 알린다 (repo_hooks_save: 파일이 없으면 빈 훅,
+   * 서버가 다시 검사해 before_tool을 판단하고 프로젝트 화면에 보인다). 못 알려도 일은 그대로 한다
    */
   async report(
     job: Job,
@@ -133,10 +151,19 @@ export class CodeEnv {
     maps: boolean,
     log: RunLog,
   ): Promise<void> {
-    if (!project?.id || !job.runToken || this.detected.empty) return;
-    if (!maps && project.stack.length > 0) return;
+    if (!project?.id || !job.runToken) return;
+    const client = new McpClient(config.mcpUrl, job.runToken);
     try {
-      await new McpClient(config.mcpUrl, job.runToken).call(CodeEnv.TOOL, {
+      await client.call(CodeEnv.HOOKS_TOOL, {
+        project_id: project.id,
+        hooks: this.repoHooks.raw ?? {},
+      });
+    } catch (error) {
+      log.info(`${job.taskId}: 저장소의 훅을 알리지 못했어요: ${(error as Error).message}`);
+    }
+    if (this.detected.empty || (!maps && project.stack.length > 0)) return;
+    try {
+      await client.call(CodeEnv.TOOL, {
         project_id: project.id,
         detected: true,
         stack: this.detected.stack,

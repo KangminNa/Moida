@@ -6,7 +6,9 @@ import { AppManifestCheck } from './app-manifest-check';
 import { AppRulesCheck } from './app-rules-check';
 import { DesignCheck } from './design-check';
 import { DesignDocCheck } from './design-doc-check';
+import { HookSteps } from './hook-steps';
 import type { Job } from './job';
+import { JobHooks } from './job-hooks';
 import { MakeMaterials } from './make-materials';
 import {
   MaterialBroken,
@@ -45,6 +47,8 @@ export class MakeStage implements SandboxStage {
   private static readonly ENTRY = 'index.html';
   /** 앱 코드의 moida.json 한도 (서버의 AppCodeBundle.MANIFEST_BYTES_MAX) */
   private static readonly MANIFEST_MAX = 16 * 1024;
+  /** 훅 명령 하나의 시간 한도 (P5) */
+  private static readonly HOOK_MS = 10 * 60_000;
   readonly awaitsApproval = false;
   readonly needsOutputs = true;
 
@@ -59,6 +63,8 @@ export class MakeStage implements SandboxStage {
   /** 고칠 앱의 지금 코드와 그 글 파일을 둔 폴더 (앱 코드 일만, 스토어 1-6) */
   private app: { code: AppCodeBase; dir: string } | null = null;
   private unreached = false;
+  /** 훅 명령의 출력을 지울 것 (prepare에서 받는다) */
+  private redactor: Redactor | null = null;
 
   constructor(
     private readonly job: Job,
@@ -181,7 +187,20 @@ export class MakeStage implements SandboxStage {
       note(new RunEvent(RunEvent.RESULT, `재료 파일 ${files.length}개를 받았어요`, 0));
     }
     await room.handOver(false);
-    return null;
+    // 훅 on_start.run (P5, docs/운영.md D28): 떨어지면 AI를 띄우지 않는다
+    this.redactor = redactor;
+    const bad = (await this.hooks(true, signal, note)).find((c) => !c.ok);
+    return bad ? failed(`${bad.name}이 ${bad.how}로 끝나 AI를 띄우지 않았어요`) : null;
+  }
+
+  /** 훅 명령들을 작업 폴더에서 agent로: start면 on_start.run(떨어지면 멈춤), 아니면 after_change → before_finish */
+  private async hooks(start: boolean, signal: AbortSignal, note: (e: RunEvent) => void) {
+    const all = new HookSteps(JobHooks.of(this.job));
+    const steps = start ? all.start(null) : all.finish([]);
+    if (this.room === null || this.redactor === null || steps.length === 0) return [];
+    const opts = { timeoutMs: MakeStage.HOOK_MS, signal, note, stopOnFail: start };
+    return (await HookSteps.run(this.agent, this.room, steps, { ...opts, redactor: this.redactor }))
+      .checks;
   }
 
   /**
@@ -233,6 +252,8 @@ export class MakeStage implements SandboxStage {
       const why = `새 페이지는 ${dir}/${MakeStage.ENTRY}가 문이에요. 없으면 페이지가 되지 않아요`;
       checks.push(StageCheck.seen(MakeStage.ENTRY, entry, entry ? '있음' : '없음', why));
     }
+    // 훅 after_change · before_finish (P5): 떨어지면 검사처럼 AI에게 되돌린다
+    checks.push(...(await this.hooks(false, signal, note)));
     if (!made) return checks;
     // 결과 화면 찍기 · 참고 화면과 비교 (2026-11-28): 앞 버전 위에 낸 파일을 얹은 묶음을 찍는다
     const base = this.app ? { app: this.app.code } : this.base ? { page: this.base.page } : null;

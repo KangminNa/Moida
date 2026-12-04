@@ -1,7 +1,7 @@
 import { StackManifest } from './stack-manifest';
 
 /** 명령의 자리 (프로젝트의 commands와 같은 이름) */
-export type StackCommand = 'setup' | 'build' | 'test' | 'lint' | 'run';
+export type StackCommand = 'setup' | 'typecheck' | 'build' | 'test' | 'lint' | 'run';
 export type StackCommands = Partial<Record<StackCommand, string>>;
 
 // 저장소의 선언 파일에서 읽은 환경 (docs/운영.md 13.2 · D22 · D24, P2): 스택 · 명령 · 필요한 패키지 저장소 호스트.
@@ -17,6 +17,7 @@ export class RepoStack {
   static readonly EMPTY = new RepoStack([], {}, []);
   private static readonly ORDER: readonly StackCommand[] = [
     'setup',
+    'typecheck',
     'build',
     'test',
     'lint',
@@ -143,6 +144,7 @@ export class RepoStack {
     const version = versions.get('node');
     const commands: StackCommands = { setup };
     const found = {
+      typecheck: script('typecheck', 'type-check'),
       build: script('build'),
       test: script('test'),
       lint: script('lint', 'check'),
