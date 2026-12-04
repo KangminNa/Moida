@@ -86,9 +86,10 @@ export class ProjectQuery extends BaseQuery {
     return row ?? null;
   }
 
-  /** 그 작업의 프로젝트 id (project_map_save가 본다: forJob과 같은 줄, 지도가 비어도). 없으면 null */
+  /** 그 작업의 프로젝트 id (project_map_save · 훅이 본다: forJob과 같은 줄, 지도가 비어도). 없으면 null */
   async idOfTask(actor: Actor, taskId: string): Promise<string | null> {
-    actor.assertCan(Actor.AGENT);
+    // 러너도 묻는다: 일을 빌려 줄 때 그 프로젝트의 훅을 싣는다 (docs/운영.md D28 · 13.5 P5)
+    actor.assertCan(actor.can(Actor.RUN) ? Actor.RUN : Actor.AGENT);
     const [row] = await this.sql<{ id: string }[]>`
       WITH RECURSIVE up AS (
         SELECT id, parent_id, payload, 0 AS step FROM task.tasks WHERE id = ${taskId}

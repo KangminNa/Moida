@@ -319,6 +319,42 @@ export interface GoldenTaskRow {
 }
 export type GoldenTaskNew = Partial<GoldenTaskRow> & Pick<GoldenTaskRow, 'id' | 'space_id' | 'source_task_id' | 'agent_id' | 'title' | 'instruction' | 'criteria'>;
 
+/** task.hook_blocks.action (값 목록 CHECK) */
+export const HOOK_BLOCK_ACTION = ['block', 'ask'] as const;
+export type HookBlockAction = (typeof HOOK_BLOCK_ACTION)[number];
+/** task.hook_blocks.source (값 목록 CHECK) */
+export const HOOK_BLOCK_SOURCE = ['moida', 'project', 'repo'] as const;
+export type HookBlockSource = (typeof HOOK_BLOCK_SOURCE)[number];
+/** task.hook_blocks */
+export interface HookBlockRow {
+  id: string;
+  space_id: string;
+  project_id: string | null;
+  task_id: string;
+  tool: string;
+  action: HookBlockAction;
+  source: HookBlockSource;
+  reason: string;
+  created_at: Date;
+}
+export type HookBlockNew = Partial<HookBlockRow> & Pick<HookBlockRow, 'id' | 'space_id' | 'task_id' | 'tool' | 'action' | 'source'>;
+
+/** task.hook_sets.source (값 목록 CHECK) */
+export const HOOK_SET_SOURCE = ['moida', 'project', 'repo'] as const;
+export type HookSetSource = (typeof HOOK_SET_SOURCE)[number];
+/** task.hook_sets */
+export interface HookSetRow {
+  id: string;
+  space_id: string;
+  project_id: string | null;
+  source: HookSetSource;
+  hooks: unknown;
+  version: number;
+  created_at: Date;
+  updated_at: Date;
+}
+export type HookSetNew = Partial<HookSetRow> & Pick<HookSetRow, 'id' | 'space_id' | 'source'>;
+
 /** task.output_shares */
 export interface OutputShareRow {
   id: string;

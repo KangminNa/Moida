@@ -9,6 +9,7 @@ import { PROJECT_DEPLOY_LABELS, when } from '../../../_task/labels';
 import { useProject } from '../../../_task/live';
 import type { Project } from '../../../_task/types';
 import { STORE_HREF } from '../../menu';
+import { HooksPanel } from './HooksPanel';
 import { ProjectEnv } from './ProjectEnv';
 import { type ProjectChanges, ProjectForm } from './ProjectForm';
 import { WorkItemsPanel } from './WorkItemsPanel';
@@ -115,6 +116,7 @@ export function ProjectPanel({ id }: { id: string }) {
       )}
       {!p.archivedAt && <WorkItemsPanel projectId={p.id} />}
       {p.kind === 'repo' && <ProjectEnv project={p} />}
+      {!p.archivedAt && <HooksPanel projectId={p.id} />}
       {p.archivedAt ? (
         <p className="note">보관한 프로젝트예요. 고칠 수 없어요</p>
       ) : (

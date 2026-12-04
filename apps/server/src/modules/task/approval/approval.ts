@@ -1,5 +1,6 @@
 import { BaseEntity, DomainEvent, RuleViolation, SettingKinds, TableEntity } from '../../platform';
 import type { Agent } from '../agent/agent';
+import { HookAsk } from '../hook/hook-ask.policy';
 import { Task } from '../task/task';
 import type { ApprovalNew, ApprovalRow, ApprovalStatus } from '../task.tables';
 import { ApprovalProposedView, ApprovalRequestedView, ApprovalView } from './approval.view';
@@ -320,6 +321,10 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
     if (r.action === DecisionAsk.ACTION && r.status !== Approval.REJECTED) {
       task.reopen(Task.WAIT_APPROVAL);
       task.declare(DecisionAsk.answered(r.payload, r.note, r.agent_decided));
+    } else if (r.action === HookAsk.ACTION && r.status === Approval.APPROVED) {
+      // 훅이 승인을 받게 한 도구 호출 (P5): 승인한 호출을 그 일에 적고 다시 대기열로
+      task.reopen(Task.WAIT_APPROVAL);
+      task.declare(HookAsk.answered(r.payload));
     } else if (r.status === Approval.APPROVED) task.resume();
     else if (r.status === Approval.REVISION_REQUESTED)
       task.returnForRevision(r.note, r.target_kind, r.target_id, r.target_version);

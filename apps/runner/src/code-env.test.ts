@@ -41,9 +41,18 @@ test('명령의 우선순위: 저장소 설정 → 프로젝트의 commands → 
     '프로젝트가 검사를 정했으면 읽은 값을 섞지 않는다',
   );
 
-  const partial = CodeEnv.plan(none, project({ build: 'make' }), NODE, null);
+  const partial = CodeEnv.plan(none, project({ build: 'make', run: 'make run' }), NODE, null);
   assert.equal(partial.setup, 'npm ci', '프로젝트에 없는 자리는 읽은 값');
-  assert.deepEqual(partial.checks, ['npm run lint', 'npm run test']);
+  assert.deepEqual(partial.checks, ['make'], '검증 묶음(P5): build도 검사, run은 검사가 아니다');
+
+  const bundle = RepoStack.of(
+    new Map([['package.json', '{"scripts":{"typecheck":"t","test":"x","lint":"y","build":"b"}}']]),
+  );
+  assert.deepEqual(
+    CodeEnv.plan(none, null, bundle, null).checks,
+    ['npm run typecheck', 'npm run lint', 'npm run test', 'npm run build'],
+    '스택의 검증 묶음은 typecheck → lint → test → build',
+  );
 
   const own = CodeEnv.plan(
     { setup: 'pnpm i', checks: ['pnpm check'] },
@@ -117,7 +126,7 @@ test('저장소 폴더에서 읽어 CodeSpec의 명령을 정한다', async () =
     assert.deepEqual(env.blocked, ['sum.golang.org']);
     const planned = spec.withCommands(env.setup, env.checks);
     assert.equal(planned.setup, null);
-    assert.deepEqual(planned.checks, ['go vet ./...', 'go test ./...']);
+    assert.deepEqual(planned.checks, ['go vet ./...', 'go test ./...', 'go build ./...']);
     assert.equal(planned.mapsProject, false);
 
     const missing = await CodeEnv.read(dir, spec, null, join(dir, '없는 파일'));

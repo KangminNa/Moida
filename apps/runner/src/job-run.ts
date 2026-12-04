@@ -46,8 +46,8 @@ export class JobRun {
   private static readonly STOPPING = '러너가 멈춰요';
   private static readonly PAUSED = '에이전트가 멈췄어요';
   private static readonly WAITING = '결재나 하위 작업을 기다려요';
-  /** 검사에 떨어졌을 때 AI에게 더 맡기는 횟수 (일 하나에 한 번: 고치지 못하는 일에 구독을 계속 쓰지 않게) */
-  private static readonly CHECK_RETRIES = 1;
+  /** 검사 · 훅에 떨어졌을 때 같은 자리에서 AI에게 되돌리는 횟수 (P5, 최대 2번: 고치지 못하는 일에 구독을 계속 쓰지 않게) */
+  private static readonly CHECK_RETRIES = 2;
 
   private readonly redactor: Redactor;
   private readonly reporter: ProgressReporter;

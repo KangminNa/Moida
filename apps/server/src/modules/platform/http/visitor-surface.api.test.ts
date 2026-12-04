@@ -130,6 +130,9 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   // 일감 (docs/운영.md 13.3 P3): 관리자만
   'GET /api/projects/:projectId/work-items': 403,
   'GET /api/work-items/:id': 403,
+  // 에이전트 훅 (docs/운영.md D28 · 13.5 P5): 관리자만
+  'GET /api/hooks': 403,
+  'GET /api/projects/:id/hooks': 403,
   'GET /api/lessons': 403,
   'GET /api/skill-drafts': 403,
   'GET /api/skill-roles/:role': 403,

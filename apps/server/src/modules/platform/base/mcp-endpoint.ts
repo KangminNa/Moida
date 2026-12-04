@@ -33,6 +33,15 @@ export class McpEndpoint {
       actor: Actor,
       tools: readonly BaseTool[],
     ) => Promise<readonly { description: string; inputSchema: Record<string, unknown> }[]>,
+    /**
+     * 도구를 부르기 전의 문 (에이전트 훅 before_tool, docs/운영.md D28): 막으려면 DomainError를 던진다.
+     * 무엇을 막는지는 등록한 쪽이 정한다 (platform은 모른다)
+     */
+    private readonly gate?: (
+      actor: Actor,
+      tool: string,
+      args: Readonly<Record<string, unknown>>,
+    ) => Promise<void>,
   ) {}
 
   /** 인증된 요청자(기기) 하나의 HTTP 요청 하나 (POST·GET·DELETE /mcp). site: 블로그의 사이트 주소 */
@@ -77,7 +86,9 @@ export class McpEndpoint {
         if (!tool || !actor.mayUseTool(tool.name))
           throw new Forbidden('tool', `${request.params.name} 도구가 없어요`);
         if (!tool.allows(actor)) throw new Forbidden(tool.scope);
-        const answer = await tool.handle(actor, request.params.arguments ?? {}, site);
+        const args = request.params.arguments ?? {};
+        if (this.gate) await this.gate(actor, tool.name, args);
+        const answer = await tool.handle(actor, args, site);
         const result = answer.toJSON();
         if (tool.polled) trace?.quiet();
         // 그림은 글 뒤에 image로 (structuredContent에는 싣지 않는다: 글 크기가 커지지 않게)

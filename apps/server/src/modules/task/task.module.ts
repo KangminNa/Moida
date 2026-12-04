@@ -49,6 +49,7 @@ import { ExternalToolPlugHandler } from './external-tool/external-tool-plug.hand
 import { ExternalToolRefreshJob } from './external-tool/external-tool-refresh.job';
 import { ExternalToolTaskHandler } from './external-tool/external-tool-task.handler';
 import { OAuthGateway } from './external-tool/oauth.gateway';
+import { HookService } from './hook/hook.service';
 import { InboxQuery } from './inbox/inbox.query';
 import { OutputController } from './output/output.api';
 import { OutputPolicy } from './output/output.policy';
@@ -89,6 +90,7 @@ import events from './task.events.json';
 import { TaskCapabilities } from './task-capabilities';
 import { TaskConnectors } from './task-connectors';
 import { TaskGolden } from './task-golden';
+import { TaskHooks } from './task-hooks';
 import { TaskLessons } from './task-lessons';
 import { TaskNotices } from './task-notices';
 import { TaskProfile } from './task-profile';
@@ -153,6 +155,8 @@ import { LinkPreviewController } from './web/link-preview.api';
     ...TaskProjects.PROVIDERS,
     // 일감 (docs/운영.md 13.3, P3). 잇기는 TaskWorkItems
     ...TaskWorkItems.PROVIDERS,
+    // 에이전트 훅 (docs/운영.md D28 · 13.5 P5). 잇기는 TaskHooks
+    ...TaskHooks.PROVIDERS,
     // 러너 스킬과 역할마다 스킬을 키우기 (2026-11-28). 잇기는 TaskSkills
     ...TaskSkills.PROVIDERS,
     // 결과물의 공간 한도 · 디스크 여유 (MOIDA_OUTPUTS_MAX_GB · MOIDA_DISK_RESERVE_GB)
@@ -222,6 +226,7 @@ import { LinkPreviewController } from './web/link-preview.api';
     ...TaskGolden.CONTROLLERS,
     ...TaskProjects.CONTROLLERS,
     ...TaskWorkItems.CONTROLLERS,
+    ...TaskHooks.CONTROLLERS,
     OutputController,
     OutputShareController,
     ChatController,
@@ -232,7 +237,7 @@ import { LinkPreviewController } from './web/link-preview.api';
     LinkPreviewController,
     ...TaskLessons.CONTROLLERS,
   ],
-  exports: [TaskTools, TaskQuery, ...TaskCapabilities.EXPORTS],
+  exports: [TaskTools, TaskQuery, HookService, ...TaskCapabilities.EXPORTS],
 })
 export class TaskModule implements OnModuleInit {
   /** 스케줄의 가장 작은 단위가 분이라 1분마다 본다 */

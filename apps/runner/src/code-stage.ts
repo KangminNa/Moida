@@ -6,7 +6,9 @@ import { CodeReport } from './code-report';
 import { CodeSpec, CodeSpecProblem } from './code-spec';
 import { ForgePulls, PullRefused } from './forge-pulls';
 import { GitRepo, PatchRejected, type Replayed, RepoRefused, RepoUnreachable } from './git-repo';
+import { HookSteps } from './hook-steps';
 import type { Job } from './job';
+import { JobHooks } from './job-hooks';
 import { JobProject } from './job-project';
 import { ServerUnreachable, ToolRefused } from './mcp-client';
 import { type CodeCredential, MoidaServer } from './moida-server';
@@ -58,6 +60,8 @@ export class CodeStage implements SandboxStage {
   private previous: Replayed | null = null;
   /** 저장소의 선언에서 읽은 환경과 이 일의 명령 (P2) */
   private env: CodeEnv | null = null;
+  /** 검증 묶음 · 훅의 명령 (P5): Moida 전체 · 프로젝트 · 저장소 파일 */
+  private steps = new HookSteps(JobHooks.EMPTY);
   private readonly project: JobProject | null;
 
   constructor(
@@ -92,7 +96,10 @@ export class CodeStage implements SandboxStage {
     const brief = [
       this.spec.brief(prompts),
       ...(this.spec.mapsProject && this.env ? [this.env.mapBrief(prompts, this.project)] : []),
-    ].join('\n\n');
+      this.steps.repoPart(prompts),
+    ]
+      .filter(Boolean)
+      .join('\n\n');
     return this.job.withBrief(
       this.previous === null ? brief : `${brief}\n\n${this.replayBrief(prompts)}`,
     );
@@ -163,6 +170,7 @@ export class CodeStage implements SandboxStage {
     const env = await CodeEnv.read(room.cleanDir, spec, this.project, this.config.egressAllowFile);
     this.env = env;
     spec = this.spec = spec.withCommands(env.setup, env.checks);
+    this.steps = new HookSteps(JobHooks.of(this.job), env.repoHooks);
     for (const line of env.lines()) note(new RunEvent(RunEvent.READ, line, 0));
     await env.report(this.job, this.project, this.config, spec.mapsProject, this.log);
     note(
@@ -183,44 +191,29 @@ export class CodeStage implements SandboxStage {
     await room.handOver();
     // 다시 얹은 작업 트리는 AI의 사본으로 넘어갔다. 깨끗한 clone은 base로 되돌려 patch를 견줄 자리로 둔다
     if (this.previous !== null) await repo.restore();
-    if (spec.setup === null) return null;
-    note(new RunEvent(RunEvent.READ, `setup: ${spec.setup}`, 0));
-    const out = await this.agent.run(spec.setup, {
-      cwd: room.workDir,
-      env: room.env(),
+    // 준비 (P5): setup → 훅 on_start.run. 하나라도 떨어지면 AI를 띄우지 않는다
+    const start = await HookSteps.run(this.agent, room, this.steps.start(spec.setup), {
       timeoutMs: CodeStage.SETUP_MS,
       signal,
+      note,
+      redactor: this.redactor,
+      stopOnFail: true,
     });
-    if (out.aborted) return null;
-    if (!out.ok) {
-      note(new RunEvent(RunEvent.ERROR, `setup ${out.how}`, 0));
-      return failed(`setup이 ${out.how}로 끝나 AI를 띄우지 않았어요\n${CodeReport.tail(out.tail)}`);
-    }
-    note(new RunEvent(RunEvent.RESULT, 'setup 통과', 0));
-    return null;
+    const bad = start.checks.find((c) => !c.ok);
+    if (start.aborted || !bad) return null;
+    return failed(
+      `${bad.name}이 ${bad.how}로 끝나 AI를 띄우지 않았어요\n${CodeReport.tail(bad.tail)}`,
+    );
   }
 
-  /** AI가 잘 끝난 뒤의 검사 명령들 (agent로, AI의 작업 폴더에서). 그만두게 하면 돌린 데까지 */
+  /** AI가 잘 끝난 뒤의 검사 명령들 (agent로, AI의 작업 폴더에서): 훅 after_change · 검사 · 훅 before_finish */
   async check(signal: AbortSignal, note: (event: RunEvent) => void): Promise<StageCheck[]> {
     const { spec, room, redactor } = this;
     if (!spec || !room || !redactor) throw new Error('준비하지 않은 코드 작업이에요');
-    const checks: StageCheck[] = [];
-    for (const command of spec.checks) {
-      if (signal.aborted) break;
-      note(new RunEvent(RunEvent.READ, `검사: ${command}`, 0));
-      const out = await this.agent.run(command, {
-        cwd: room.workDir,
-        env: room.env(),
-        timeoutMs: CodeStage.CHECK_MS,
-        signal,
-      });
-      if (out.aborted) break;
-      note(
-        new RunEvent(out.ok ? RunEvent.RESULT : RunEvent.ERROR, `검사 ${command}: ${out.how}`, 0),
-      );
-      checks.push(StageCheck.ofStep(command, out, redactor));
-    }
-    return checks;
+    // after_change → 검증 묶음 → before_finish (P5). 그만두게 하면 돌린 데까지
+    const steps = this.steps.finish(spec.checks);
+    const opts = { timeoutMs: CodeStage.CHECK_MS, signal, note, redactor, stopOnFail: false };
+    return (await HookSteps.run(this.agent, room, steps, opts)).checks;
   }
 
   /** AI가 잘 끝난 뒤. AI의 마지막 답(요약)과 마지막 검사로 결과를 만든다 */

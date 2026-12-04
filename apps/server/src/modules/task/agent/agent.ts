@@ -50,6 +50,7 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
     'task.api.plug',
     'task.api.call',
     'task.decision',
+    'task.hook.tool',
     'browser.site.origins',
     'browser.site.help',
   ];
