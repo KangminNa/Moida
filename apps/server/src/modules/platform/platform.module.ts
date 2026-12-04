@@ -13,6 +13,7 @@ import { SensitivePolicy } from './base/sensitive-policy';
 import { CapabilityRegistry } from './capability/capability-registry';
 import { ActionChecks } from './directory/action-checks';
 import { Lookups } from './directory/lookups';
+import { ToolTextTrials } from './directory/tool-text-trials';
 import { FailedEvent } from './failed-event/failed-event';
 import { FailedEventController } from './failed-event/failed-event.api';
 import { FailedEventQuery } from './failed-event/failed-event.query';
@@ -72,6 +73,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     PluginChats,
     PluginApprovals,
     PluginSources,
+    ToolTextTrials,
     Database,
     BlobStore,
     BlobSweepJob,
@@ -149,6 +151,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     PluginChats,
     PluginApprovals,
     PluginSources,
+    ToolTextTrials,
     ArchiveQuery,
     ArchiveRestoreService,
     LibraryQuery,

@@ -256,7 +256,7 @@ export interface ChatRow {
 export type ChatNew = Partial<ChatRow> & Pick<ChatRow, 'id' | 'space_id' | 'title' | 'request_id'>;
 
 /** task.config_trials.kind (값 목록 CHECK) */
-export const CONFIG_TRIAL_KIND = ['engine', 'model', 'connector', 'prompt'] as const;
+export const CONFIG_TRIAL_KIND = ['engine', 'model', 'connector', 'prompt', 'tool_text'] as const;
 export type ConfigTrialKind = (typeof CONFIG_TRIAL_KIND)[number];
 /** task.config_trials.proposed_by (값 목록 CHECK) */
 export const CONFIG_TRIAL_PROPOSED_BY = ['ai', 'owner'] as const;

@@ -30,6 +30,11 @@ const REGISTRIES = {
     register: ['provides', 'plugin-approvals'],
     withdraw: ['asks', 'plugin-approvals'],
   },
+  ToolTextTrials: {
+    register: ['provides', 'tool-texts'],
+    current: ['asks', 'tool-texts'],
+    activate: ['asks', 'tool-texts'],
+  },
   SettingKinds: {
     register: ['provides', 'settings'],
     of: ['asks', 'settings'],

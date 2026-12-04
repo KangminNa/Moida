@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, type OnModuleInit } from '@nestjs/common';
 import {
   type Actor,
   type BaseTool,
@@ -9,6 +9,7 @@ import {
   type Sql,
   StaleVersion,
   ToolTexts,
+  ToolTextTrials,
 } from '../../platform';
 import { McpToolbox } from '../mcp-toolbox';
 import { ToolText } from './tool-text';
@@ -17,22 +18,42 @@ import { ToolTextRepository } from './tool-text.repository';
 
 // 도구 설명 쓰기: 콘솔 판 쌓기, 쓸 판 옮기기(기본으로 되돌리기). 주인만 (write 기기도 안 된다: AI에게 주는 글이다).
 // 고칠 수 있는 것은 지금 열린 도구뿐이다 (코어 도구와 동작 중인 기능 패키지의 도구).
+// 도구 설명 견주기(task의 설정 견주기, kind tool_text)에 후보 판 확인 · 반영을 등록한다 (platform ToolTextTrials).
 @Injectable()
-export class ToolTextService extends EntityService<ToolText> {
+export class ToolTextService extends EntityService<ToolText> implements OnModuleInit {
   private static readonly SAVE = 'save_tool_text';
 
   constructor(
     db: Database,
     private readonly toolbox: McpToolbox,
+    private readonly trials: ToolTextTrials,
   ) {
     super(db);
+  }
+
+  onModuleInit(): void {
+    this.trials.register({
+      current: async (sql, spaceId, tool, revision) => {
+        this.toolOf(tool);
+        const text = await new ToolTextRepository(sql).lockByTool(spaceId, tool);
+        if (!text) throw new NotFound(`콘솔 버전이 없는 도구예요: ${tool}`);
+        return text.trialBase(revision);
+      },
+      activate: async (sql, spaceId, tool, revision, now) => {
+        const texts = new ToolTextRepository(sql);
+        const text = await texts.lockByTool(spaceId, tool);
+        if (!text) throw new NotFound(`콘솔 버전이 없는 도구예요: ${tool}`);
+        text.activate(revision, now);
+        await texts.save(text);
+      },
+    });
   }
 
   protected store(tx: Sql): ToolTextRepository {
     return new ToolTextRepository(tx);
   }
 
-  /** 새 판을 쌓고 바로 그 판을 쓴다. 같은 requestId가 다시 오면 처음 결과. 본 version이 다르면 409 */
+  /** 새 판을 쌓고 바로 그 판을 쓴다 (use가 false면 쌓기만). 같은 requestId가 다시 오면 처음 결과. 본 version이 다르면 409 */
   async saveRevision(actor: Actor, req: SaveToolTextInput): Promise<ToolText> {
     actor.assertOwner();
     const spaceId = actor.requireSpace();
@@ -52,7 +73,7 @@ export class ToolTextService extends EntityService<ToolText> {
       found?.assertVersion(req.version);
       const text = found ?? ToolText.open(spaceId, req.tool, now);
       const body = { description: req.description, input: req.input };
-      text.addRevision(body, paths, baseHash, req.note, now);
+      text.addRevision(body, paths, baseHash, req.note, now, req.use);
       await texts.save(text);
       await once.remember({ toolTextId: text.id });
       return text;

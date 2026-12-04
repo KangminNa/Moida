@@ -80,6 +80,7 @@ export { type CapabilityDoor, CapabilityGate } from './capability/capability-gat
 export { CapabilityRegistry } from './capability/capability-registry';
 export { ActionChecks, type ActionTarget } from './directory/action-checks';
 export { Lookups } from './directory/lookups';
+export { ToolTextTrials } from './directory/tool-text-trials';
 export { FailedEventInput } from './failed-event/failed-event.input';
 export { FailedEventQuery } from './failed-event/failed-event.query';
 export { FailedEventService } from './failed-event/failed-event.service';

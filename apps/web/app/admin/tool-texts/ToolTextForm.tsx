@@ -8,6 +8,8 @@ export type ToolTextSubmit = {
   description: string;
   input: Record<string, string>;
   note: string;
+  /** false면 쌓기만 하고 쓰는 버전은 그대로 (설정 견주기의 후보) */
+  use: boolean;
 };
 
 const DESCRIPTION_MAX = 4000;
@@ -30,6 +32,7 @@ export function ToolTextForm({
   const [description, setDescription] = useState(detail.description);
   const [input, setInput] = useState<Record<string, string>>({ ...detail.input });
   const [note, setNote] = useState('');
+  const [keep, setKeep] = useState(false);
   const changed =
     description !== detail.description ||
     detail.fields.some((f) => (input[f.path] ?? '') !== (detail.input[f.path] ?? ''));
@@ -38,7 +41,7 @@ export function ToolTextForm({
     const fields = detail.fields
       .map((f) => [f.path, (input[f.path] ?? '').trim()] as const)
       .filter(([path, text]) => text !== '' && text !== detail.default.input[path]);
-    onSubmit({ description, input: Object.fromEntries(fields), note });
+    onSubmit({ description, input: Object.fromEntries(fields), note, use: !keep });
   }
 
   function reset() {
@@ -87,6 +90,10 @@ export function ToolTextForm({
           value={note}
           onChange={(e) => setNote(e.target.value)}
         />
+        <label className="row">
+          <input type="checkbox" checked={keep} onChange={(e) => setKeep(e.target.checked)} />
+          <span>쓰지 않고 저장 (견주기 후보)</span>
+        </label>
         <button
           type="button"
           className="cta small"

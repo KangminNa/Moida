@@ -8,6 +8,7 @@ import {
   type ToolTextBody,
   ToolTexts,
 } from '../../platform';
+import { ConfigTrialQuery } from '../../task';
 import type { ToolTextRevisionRow, ToolTextRow } from '../mcp.tables';
 import { McpToolbox } from '../mcp-toolbox';
 import {
@@ -26,21 +27,41 @@ interface ToolTextWithActive extends ToolTextRow {
 
 // 도구 설명 읽기. 콘솔 "도구 설명" 메뉴는 주인만, MCP 도구 목록(describe)은 붙은 기기 · 작업 누구든 (자기 공간의 판).
 // 목록은 지금 열린 도구마다 한 줄이고, 콘솔 판이 있으면 기본 글 위에 얹은 글을 보인다.
+// 도구 설명 견주기(task config_trials kind tool_text)의 새 쪽 · 시범 몫 일이면 그 도구만 후보 판의 글을 보인다 (그 일에서만).
 @Injectable()
 export class ToolTextQuery extends BaseQuery {
   constructor(
     db: Database,
     private readonly toolbox: McpToolbox,
+    private readonly trials: ConfigTrialQuery,
   ) {
     super(db);
   }
 
-  /** MCP tools/list: 도구마다 AI에게 보일 설명과 칸 설명을 얹은 입력 모양 (기본 글 + 공간의 콘솔 판) */
+  /** MCP tools/list: 도구마다 AI에게 보일 설명과 칸 설명을 얹은 입력 모양 (기본 글 + 공간의 콘솔 판, 견주기 일이면 후보 판) */
   async describe(
     actor: Actor,
     tools: readonly BaseTool[],
   ): Promise<{ description: string; inputSchema: Record<string, unknown> }[]> {
-    const rows = actor.spaceId === null ? new Map() : await this.rowsOf(actor.spaceId);
+    if (actor.spaceId === null)
+      return tools.map((tool) => ToolTexts.apply(tool, this.textOf(tool, null)));
+    const rows = await this.rowsOf(actor.spaceId);
+    const trial = await this.trials.toolTextOf(actor);
+    if (trial !== null) {
+      const row = rows.get(trial.tool);
+      const [picked] = row
+        ? await this.sql<ToolTextRevisionRow[]>`
+            SELECT * FROM mcp.tool_text_revisions WHERE tool_text_id = ${row.id} AND revision = ${trial.revision}`
+        : [];
+      // 후보 판이 없으면(지운 도구 등) 평소 글 그대로
+      if (row && picked)
+        rows.set(trial.tool, {
+          ...row,
+          active_description: picked.description,
+          active_input: picked.input as Record<string, string>,
+          active_based_on: picked.based_on,
+        });
+    }
     return tools.map((tool) => ToolTexts.apply(tool, this.textOf(tool, rows.get(tool.name))));
   }
 
@@ -111,10 +132,7 @@ export class ToolTextQuery extends BaseQuery {
     return tool;
   }
 
-  private async rowsOf(
-    spaceId: string,
-    tool?: string,
-  ): Promise<ReadonlyMap<string, ToolTextWithActive>> {
+  private async rowsOf(spaceId: string, tool?: string): Promise<Map<string, ToolTextWithActive>> {
     const rows = await this.sql<ToolTextWithActive[]>`
       SELECT t.*, r.description AS active_description, r.input AS active_input, r.based_on AS active_based_on
       FROM mcp.tool_texts t

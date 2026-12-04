@@ -55,7 +55,7 @@
           "run-records",
           "settings"
         ],
-        "asks": ["action-checks", "capabilities", "settings", "site"]
+        "asks": ["action-checks", "capabilities", "settings", "site", "tool-texts"]
       }
     },
     "community": {
@@ -84,6 +84,7 @@
       "dependsOn": ["platform", "account", "vault", "app", "task", "community"],
       "schemas": ["mcp"],
       "registries": {
+        "provides": ["tool-texts"],
         "asks": ["capabilities"]
       }
     }

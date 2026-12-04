@@ -15,7 +15,8 @@ export type ConfigTrialOutcome = {
 };
 
 // 설정 견주기 (docs/운영.md 13.5 P7 · D27)의 규칙. 상태 없음.
-// 스킬의 골든 비교(SkillTrial)를 설정 하나로 넓힌다: 엔진 · 모델 · 커넥터 · 지시문 틀(moida-runner 버전) 하나를 바꾼 쪽(new)과
+// 스킬의 골든 비교(SkillTrial)를 설정 하나로 넓힌다: 엔진 · 모델 · 커넥터 · 지시문 틀(moida-runner 버전) ·
+// 도구 설명(mcp.tool_texts의 콘솔 판 "<도구>@<버전>", MCP 도구 목록을 그릴 때 그 일만 후보 글) 하나를 바꾼 쪽(new)과
 // 지금 설정(now)으로 그 에이전트의 고른 골든 과제를 K번씩 돌려 pass^k와 토큰을 견준다. 새 쪽이 pass^k 이상이고 토큰이
 // 지금의 (100 + cost_margin)% 안이면 이긴다. 이기면 일의 SHARE%에 시범(SkillPilot의 몫 규칙)으로 쓰고, 시범도 나쁘지 않으면
 // won(반영 대기)이다. 반영은 관리자가 한다 (원칙 3 · 7). 엔진은 일을 빌릴 때 엔진으로 러너를 고르므로 시범 없이 바로 won
@@ -26,6 +27,7 @@ export class ConfigTrials {
   static readonly PILOT = 'pilot';
   private static readonly PREFIX = 'ctrial-';
   private static readonly BATCH = /^ctrial-([0-9a-f-]{36})-(new|now)$/;
+  private static readonly TOOL_TEXT = /^([a-z][a-z0-9_]{0,63})@([1-9][0-9]{0,8})$/;
 
   /** 견주는 묶음의 이름 */
   static batch(trialId: string, arm: string): string {
@@ -41,6 +43,17 @@ export class ConfigTrials {
   /** 골든 일의 request_id에서 견주기 id. 설정 견주기 일이 아니면 null */
   static trialOf(requestId: string): string | null {
     return ConfigTrials.parse(SkillTrial.batchOf(requestId))?.trialId ?? null;
+  }
+
+  /** 에이전트 없이 공간 전체에 거는 종류 (지시문 틀 · 도구 설명) */
+  static agentless(kind: ConfigTrialKind): boolean {
+    return kind === 'prompt' || kind === 'tool_text';
+  }
+
+  /** 도구 설명 후보 "<도구>@<버전>" → 도구 · 버전. 모양이 틀리면 null */
+  static toolText(candidate: string): { tool: string; revision: number } | null {
+    const found = ConfigTrials.TOOL_TEXT.exec(candidate);
+    return found ? { tool: found[1] ?? '', revision: Number(found[2]) } : null;
   }
 
   /** 시범 판정을 기다리지 않고 바로 반영 대기로 가는 종류 (엔진: 러너 고르기가 엔진에 달려 있다) */
@@ -80,7 +93,7 @@ export class ConfigTrials {
   /**
    * 일을 빌려 줄 때 시범 몫이면 표시를 단 payload (아니면 그대로). 한 일에 견주기 하나.
    * 골든 · 스킬 견주기 일은 바꾸지 않고, 이미 표시가 있으면(골든 비교의 새 쪽 · 다시 빌림) 그대로 둔다.
-   * 지시문 틀은 에이전트가 있는 모든 일, 나머지는 그 에이전트의 일. 모델은 일이 모델 · 엔진을 정해 두지 않았을 때만
+   * 지시문 틀 · 도구 설명은 에이전트가 있는 모든 일, 나머지는 그 에이전트의 일. 모델은 일이 모델 · 엔진을 정해 두지 않았을 때만
    * runtime.model로, 커넥터는 그 에이전트가 아직 허락받지 않았을 때만
    */
   static withPilot(
@@ -94,7 +107,7 @@ export class ConfigTrials {
     if (!SkillPilot.inPilot(taskId)) return { ...payload };
     const runtime = (payload.runtime ?? {}) as Record<string, unknown>;
     const fits = (t: ConfigTrialRow) => {
-      if (t.kind === 'prompt') return true;
+      if (ConfigTrials.agentless(t.kind)) return true;
       if (t.agent_id !== agent.id) return false;
       if (t.kind === 'model') return !runtime.model && !runtime.tool;
       if (t.kind === 'connector') return !agent.externalTools.includes(t.candidate);

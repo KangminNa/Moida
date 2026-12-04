@@ -8,6 +8,7 @@ import {
   RuleViolation,
   type Sql,
   SystemActor,
+  ToolTextTrials,
   type VersionInput,
 } from '../../platform';
 import { GoldenRuns } from '../golden/golden.policy';
@@ -31,6 +32,7 @@ export class ConfigTrialService extends EntityService<ConfigTrial> {
     db: Database,
     private readonly golden: GoldenQuery,
     private readonly tasks: TaskService,
+    private readonly toolTexts: ToolTextTrials,
   ) {
     super(db);
   }
@@ -57,7 +59,7 @@ export class ConfigTrialService extends EntityService<ConfigTrial> {
         now,
       );
       // 대상이 있는지 · 후보가 쓸 수 있는지는 여기서 한 번 본다 (승인할 때 다시 본다)
-      await new ConfigTarget(tx, spaceId).check(trial, now);
+      await new ConfigTarget(tx, spaceId, this.toolTexts).check(trial, now);
       const open = await repo.openOf(spaceId, req.fields);
       if (open.same) throw new Conflict('같은 설정을 이미 견주고 있어요');
       if (open.count >= ConfigTrial.OPEN_MAX)
@@ -86,7 +88,7 @@ export class ConfigTrialService extends EntityService<ConfigTrial> {
         throw new RuleViolation(
           '견줄 골든 과제가 없어요. 에이전트 › 골든 과제에서 먼저 골라 주세요',
         );
-      t.start(await new ConfigTarget(tx, spaceId).check(t, now), now);
+      t.start(await new ConfigTarget(tx, spaceId, this.toolTexts).check(t, now), now);
       await repo.save(t);
       return t;
     });
@@ -112,7 +114,7 @@ export class ConfigTrialService extends EntityService<ConfigTrial> {
       const trial = await repo.lock(spaceId, req.id);
       trial.assertVersion(req.version);
       trial.adopt(now);
-      await new ConfigTarget(tx, spaceId).apply(trial, now);
+      await new ConfigTarget(tx, spaceId, this.toolTexts).apply(trial, now);
       await repo.save(trial);
       return trial;
     });
@@ -123,7 +125,7 @@ export class ConfigTrialService extends EntityService<ConfigTrial> {
     return this.changeAsOwner(actor, req, (t) => t.drop(req.note, new Date()));
   }
 
-  /** 과제마다 두 쪽 K번씩: 새 쪽은 payload.runtime(엔진 · 모델)이나 payload.configTrial(커넥터 · 지시문 틀)로 후보를 받는다 */
+  /** 과제마다 두 쪽 K번씩: 새 쪽은 payload.runtime(엔진 · 모델)이나 payload.configTrial(커넥터 · 지시문 틀 · 도구 설명)로 후보를 받는다 */
   private async openRuns(
     actor: Actor,
     spaceId: string,

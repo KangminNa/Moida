@@ -178,6 +178,59 @@ describe('설정 견주기', () => {
   });
 });
 
+describe('도구 설명 견주기', () => {
+  // 다른 시험(도구 설명 메뉴 submit_changes)과 겹치지 않는 도구
+  const TOOL = 'agent_updates';
+
+  test('쓰지 않고 쌓은 콘솔 버전을 후보로 열고, 모양 · 없는 버전 · 쓰는 버전은 422', async () => {
+    const saved = ok(
+      await api.request('POST', `/api/tool-texts/${TOOL}/revisions`, owner, {
+        requestId: randomUUID(),
+        description: '견주기 후보 설명: 소식을 받아 다음 일을 고른다',
+        input: {},
+        note: '견주기 후보',
+        version: 0,
+        use: false,
+      }),
+      201,
+    );
+    assert.equal(saved.revisions, 1);
+    assert.equal(saved.source, 'default', '쓰지 않고 쌓으면 쓰는 버전은 그대로');
+
+    const trial = ok(
+      await api.request('POST', '/api/config-trials', owner, {
+        kind: 'tool_text',
+        candidate: `${TOOL}@1`,
+        reason: '설명을 짧게 바꿔 견준다',
+      }),
+      201,
+    );
+    assert.equal(trial.kind, 'tool_text');
+    assert.equal(trial.agentId ?? null, null);
+
+    for (const candidate of [TOOL, `${TOOL}@9`, 'no_such_tool@1']) {
+      const bad = await api.request('POST', '/api/config-trials', owner, {
+        kind: 'tool_text',
+        candidate,
+      });
+      assert.ok([404, 422].includes(bad.status), `${candidate}: ${bad.text}`);
+    }
+    const withAgent = await api.request('POST', '/api/config-trials', owner, {
+      kind: 'tool_text',
+      agentId,
+      candidate: `${TOOL}@1`,
+    });
+    assert.ok([400, 422].includes(withAgent.status), withAgent.text);
+
+    ok(
+      await api.request('POST', `/api/config-trials/${trial.id}/drop`, owner, {
+        version: trial.version,
+        note: '시험이라 거둔다',
+      }),
+    );
+  });
+});
+
 describe('바깥 스킬 가져오기', () => {
   test('주소의 SKILL.md가 일 없는 제안이 되고, 관리자가 받아들이면 콘솔 판이 생긴다', async () => {
     const bad = await api.request('POST', '/api/skill-drafts/import', owner, {
@@ -199,6 +252,7 @@ describe('바깥 스킬 가져오기', () => {
     );
     assert.equal(draft.name, 'tidy-notes');
     assert.equal(draft.status, 'open');
+    assert.match(String(draft.note), /^바깥에서 가져온 스킬이에요/, '가져온 스킬의 문구');
 
     const { drafts } = ok(await api.get('/api/skill-drafts', owner)) as { drafts: Json[] };
     const item = drafts.find((d) => d.id === draft.draft_id) as Json;

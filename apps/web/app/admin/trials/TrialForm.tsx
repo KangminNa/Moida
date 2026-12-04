@@ -10,6 +10,7 @@ export const TRIAL_KINDS: Record<ConfigTrialKind, string> = {
   engine: '엔진',
   connector: '커넥터',
   prompt: '지시문 틀',
+  tool_text: '도구 설명',
 };
 
 export type TrialBody = {
@@ -20,7 +21,8 @@ export type TrialBody = {
   costMargin: number;
 };
 
-// 견주기 열기: 무엇을 · 어느 에이전트에 · 무엇으로 바꿔 볼지. 지시문 틀은 에이전트 없이 콘솔 버전 번호로 견준다
+// 견주기 열기: 무엇을 · 어느 에이전트에 · 무엇으로 바꿔 볼지. 지시문 틀은 에이전트 없이 콘솔 버전 번호로,
+// 도구 설명은 에이전트 없이 "<도구>@<버전>"(설정 › 도구 설명에서 쓰지 않고 쌓은 버전)으로 견준다
 export function TrialForm({
   choices,
   margin,
@@ -38,6 +40,7 @@ export function TrialForm({
   const [reason, setReason] = useState('');
   const [costMargin, setCostMargin] = useState(margin);
   const prompt = kind === 'prompt';
+  const agentless = prompt || kind === 'tool_text';
   const agent = choices.agents.find((a) => a.id === agentId);
   const options: { value: string; label: string }[] | null =
     kind === 'engine'
@@ -59,7 +62,7 @@ export function TrialForm({
     e.preventDefault();
     onSubmit({
       kind,
-      ...(prompt ? {} : { agentId }),
+      ...(agentless ? {} : { agentId }),
       candidate: candidate.trim(),
       reason: reason.trim(),
       costMargin,
@@ -84,7 +87,7 @@ export function TrialForm({
             </option>
           ))}
         </select>
-        {!prompt && (
+        {!agentless && (
           <select
             className="input"
             aria-label="에이전트"
@@ -119,8 +122,10 @@ export function TrialForm({
         ) : (
           <input
             className="input"
-            aria-label="바꿔 볼 모델"
-            placeholder="모델 (예: sonnet)"
+            aria-label={kind === 'tool_text' ? '바꿔 볼 도구 설명' : '바꿔 볼 모델'}
+            placeholder={
+              kind === 'tool_text' ? '도구@버전 (예: delegate_task@2)' : '모델 (예: sonnet)'
+            }
             maxLength={120}
             value={candidate}
             onChange={(e) => setCandidate(e.target.value)}
@@ -150,7 +155,7 @@ export function TrialForm({
         <button
           type="submit"
           className="cta small"
-          disabled={busy || candidate.trim() === '' || (!prompt && agentId === '')}
+          disabled={busy || candidate.trim() === '' || (!agentless && agentId === '')}
         >
           열기
         </button>

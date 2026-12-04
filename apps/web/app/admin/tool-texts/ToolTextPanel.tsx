@@ -108,7 +108,14 @@ function ToolTextEditor({ name, onChanged }: { name: string; onChanged: () => Pr
     const reply = await action.run(
       'save',
       () => api<ToolTextSaved>('POST', `/api/tool-texts/${name}/revisions`, body),
-      { done: (saved) => `${name} 콘솔 버전 ${saved.revision} 저장`, reload, conflict: CONFLICT },
+      {
+        done: (saved) =>
+          text.use
+            ? `${name} 콘솔 버전 ${saved.revisions} 저장`
+            : `${name} 콘솔 버전 ${saved.revisions} 저장 (쓰지 않음, 견주기에 ${name}@${saved.revisions})`,
+        reload,
+        conflict: CONFLICT,
+      },
     );
     if (reply?.ok) requestId.current = null;
   }

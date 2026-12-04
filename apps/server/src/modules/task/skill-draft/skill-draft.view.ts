@@ -13,8 +13,15 @@ export interface SkillDraftListRow extends SkillDraftRow {
   active_note: string | null;
 }
 
-/** 제안 하나 (MCP propose_skill의 답) */
+/** 제안 하나 (MCP propose_skill의 답, 관리자의 바깥 스킬 가져오기 POST api/skill-drafts/import의 답) */
 export class SkillDraftView {
+  /** 에이전트의 제안: 그 일이 끝나면 서버가 검사한다 */
+  private static readonly AGENT_NOTE =
+    '이 일이 끝나면 서버가 검사한다: 새 스킬은 바로 더하고, 있는 스킬의 새 버전은 일의 일부에 시범으로 써서 지금 버전보다 나쁘지 않으면 반영한다. 위험 문구 · 바깥 출처 · 관리자가 쓴 버전을 바꾸는 것 · 내리기는 관리자가 받아들여야 바뀐다';
+  /** 가져온 스킬 (일 없음, 화면에 보이는 문구): 시범 없이 관리자가 받아들여야 쓰인다 */
+  private static readonly IMPORT_NOTE =
+    '바깥에서 가져온 스킬이에요. 주의 문구를 확인하고 받아들이면 새 버전으로 쓰여요';
+
   constructor(
     private readonly row: Readonly<SkillDraftRow>,
     /** 관리자에게 보일 주의 (SkillRisks.warnings) */
@@ -29,7 +36,10 @@ export class SkillDraftView {
       name: r.name,
       status: r.status,
       risks: [...this.risks],
-      note: '이 일이 끝나면 서버가 검사한다: 새 스킬은 바로 더하고, 있는 스킬의 새 버전은 일의 일부에 시범으로 써서 지금 버전보다 나쁘지 않으면 반영한다. 위험 문구 · 바깥 출처 · 관리자가 쓴 버전을 바꾸는 것 · 내리기는 관리자가 받아들여야 바뀐다',
+      note:
+        r.task_id === null && r.source_url !== null
+          ? SkillDraftView.IMPORT_NOTE
+          : SkillDraftView.AGENT_NOTE,
     };
   }
 }

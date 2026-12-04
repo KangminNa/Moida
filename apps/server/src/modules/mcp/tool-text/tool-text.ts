@@ -41,7 +41,8 @@ export class ToolText extends TableEntity<ToolTextRow, ToolTextNew> {
 
   /**
    * 주인이 고친 새 판을 쌓고 바로 그 판을 쓴다. paths는 지금 도구의 칸 경로, base는 그때의 기본 글 (해시를 남긴다).
-   * 설명은 1~4000자, 칸 설명은 그 도구에 있는 칸만 1000자까지. 비운 칸은 기본 글을 쓴다
+   * 설명은 1~4000자, 칸 설명은 그 도구에 있는 칸만 1000자까지. 비운 칸은 기본 글을 쓴다.
+   * use가 false면 쌓기만 하고 쓰는 판은 그대로 둔다 (견주기 후보, docs/운영.md 13.6 P7 마무리)
    */
   addRevision(
     text: ToolTextBody,
@@ -49,6 +50,7 @@ export class ToolText extends TableEntity<ToolTextRow, ToolTextNew> {
     baseHash: string,
     note: string,
     now: Date,
+    use = true,
   ): void {
     const description = text.description.trim();
     if (!description) throw new RuleViolation('도구 설명이 비었어요');
@@ -67,7 +69,7 @@ export class ToolText extends TableEntity<ToolTextRow, ToolTextNew> {
       throw new RuleViolation(`메모는 ${ToolText.NOTE_MAX}자까지예요`);
     const revision = this.row.revisions + 1;
     this.put('revisions', revision);
-    this.put('active_revision', revision);
+    if (use) this.put('active_revision', revision);
     this.put('updated_at', now);
     this.added = {
       id: BaseEntity.newId(),
@@ -88,6 +90,15 @@ export class ToolText extends TableEntity<ToolTextRow, ToolTextNew> {
     if (revision === this.row.active_revision) return;
     this.put('active_revision', revision);
     this.put('updated_at', now);
+  }
+
+  /** 견주기 후보로 쓸 판이 있는지 (기본 글 위에 쌓인 콘솔 판). 지금 쓰는 판을 돌려준다, 기본 글이면 'base' */
+  trialBase(revision: number): string {
+    if (!Number.isInteger(revision) || revision < 1 || revision > this.row.revisions)
+      throw new RuleViolation(`${this.row.tool} 도구에 없는 버전이에요: ${revision}`);
+    if (revision === this.row.active_revision)
+      throw new RuleViolation(`${this.row.tool}@${revision}은 이미 쓰는 버전이에요`);
+    return this.row.active_revision === null ? 'base' : String(this.row.active_revision);
   }
 
   /** 저장할 새 판 (Repository가 부른다) */

@@ -20,7 +20,7 @@ export interface ConfigTrialFields {
 
 // 설정 견주기 하나 (task.config_trials, docs/운영.md 13.5 P7 · D27). 규칙은 ConfigTrials.
 // proposed → running(관리자가 승인하면 골든 비교) → piloting(이기면 시범) → won(반영 대기) → adopted(관리자가 반영) / dropped.
-// 엔진 어댑터는 코드에 있고(D27), 견주기는 이미 있는 엔진 · 모델 · 커넥터 · 지시문 틀 버전 가운데 하나를 고르는 것이다
+// 엔진 어댑터는 코드에 있고(D27), 견주기는 이미 있는 엔진 · 모델 · 커넥터 · 지시문 틀 버전 · 도구 설명 버전 가운데 하나를 고르는 것이다
 export class ConfigTrial extends TableEntity<ConfigTrialRow, ConfigTrialNew> {
   static readonly REASON_MAX = 500;
   static readonly NOTE_MAX = 300;
@@ -37,16 +37,20 @@ export class ConfigTrial extends TableEntity<ConfigTrialRow, ConfigTrialNew> {
   ): ConfigTrial {
     if (!ValueList.has(CONFIG_TRIAL_KIND, f.kind))
       throw new RuleViolation(`kind는 ${CONFIG_TRIAL_KIND.join(' · ')} 중 하나예요`);
-    const prompt = f.kind === 'prompt';
-    if (prompt !== (f.agentId === null))
+    const agentless = ConfigTrials.agentless(f.kind);
+    if (agentless !== (f.agentId === null))
       throw new RuleViolation(
-        prompt ? '지시문 틀은 에이전트 없이 견줘요' : 'agent_id가 있어야 해요',
+        agentless ? '지시문 틀 · 도구 설명은 에이전트 없이 견줘요' : 'agent_id가 있어야 해요',
       );
     const candidate = f.candidate.trim();
     if (candidate === '' || candidate.length > 120)
       throw new RuleViolation('candidate는 1~120자예요');
-    if (prompt && !/^[1-9][0-9]{0,8}$/.test(candidate))
+    if (f.kind === 'prompt' && !/^[1-9][0-9]{0,8}$/.test(candidate))
       throw new RuleViolation('지시문 틀의 candidate는 콘솔 버전 번호예요');
+    if (f.kind === 'tool_text' && ConfigTrials.toolText(candidate) === null)
+      throw new RuleViolation(
+        '도구 설명의 candidate는 "<도구>@<콘솔 버전>"이에요 (예: delegate_task@3)',
+      );
     return new ConfigTrial(
       {
         id: BaseEntity.newId(),

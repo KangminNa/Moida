@@ -189,6 +189,11 @@ export class Engine {
     return this.spec.efforts;
   }
 
+  /** 고를 수 있는 모델 (CLI 기본인 빈 글은 빼고). 모델을 고르지 않는 엔진이면 빈 목록 */
+  get models(): readonly string[] {
+    return (this.spec.models ?? []).map(([value]) => value).filter((v) => v !== '');
+  }
+
   /** 이 엔진이 이 생각 강도를 받는가 (빈 글은 CLI의 기본이라 늘 받는다). 아니면 RuleViolation */
   assertEffort(effort: string): void {
     if (effort !== '' && !this.spec.efforts.includes(effort))

@@ -39,6 +39,7 @@ import { ChatTalk } from './chat/chat-talk';
 import { ChatUpdateHandler } from './chat/chat-update.handler';
 import { ChatUpdateQuery } from './chat/chat-update.query';
 import { ChatUpdateService } from './chat/chat-update.service';
+import { ConfigTrialQuery } from './config-trial/config-trial.query';
 import { ExternalToolController } from './external-tool/external-tool.api';
 import { ExternalToolQuery } from './external-tool/external-tool.query';
 import { ExternalToolService } from './external-tool/external-tool.service';
@@ -234,7 +235,7 @@ import { LinkPreviewController } from './web/link-preview.api';
     LinkPreviewController,
     ...TaskLessons.CONTROLLERS,
   ],
-  exports: [TaskTools, TaskQuery, HookService, ...TaskCapabilities.EXPORTS],
+  exports: [TaskTools, TaskQuery, HookService, ConfigTrialQuery, ...TaskCapabilities.EXPORTS],
 })
 export class TaskModule implements OnModuleInit {
   /** 스케줄의 가장 작은 단위가 분이라 1분마다 본다 */

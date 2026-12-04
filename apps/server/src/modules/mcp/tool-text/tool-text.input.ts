@@ -7,7 +7,7 @@ const VERSION_MAX = 2_147_483_647;
 
 /**
  * POST api/tool-texts/:tool/revisions: 새 판. input은 칸 경로 → 설명 (빈 칸은 기본 글).
- * version은 화면이 불러올 때 받은 값 (콘솔 판이 없으면 0)
+ * version은 화면이 불러올 때 받은 값 (콘솔 판이 없으면 0). use가 false면 쌓기만 한다 (견주기 후보, 기본 true)
  */
 export class SaveToolTextInput extends BaseRequest {
   private constructor(
@@ -17,11 +17,13 @@ export class SaveToolTextInput extends BaseRequest {
     readonly input: Readonly<Record<string, string>>,
     readonly note: string,
     readonly version: number,
+    readonly use: boolean,
   ) {
     super();
   }
 
   static from(tool: string, raw: unknown): SaveToolTextInput {
+    const told = typeof raw === 'object' && raw !== null && 'use' in raw;
     return BaseRequest.read(raw, (f) => {
       if (!TOOL.test(tool)) f.reject('tool', '도구 이름이 틀려요');
       return new SaveToolTextInput(
@@ -31,6 +33,7 @@ export class SaveToolTextInput extends BaseRequest {
         Object.fromEntries(f.textMap('input', ToolText.FIELD_MAX)),
         f.optionalText('note', ToolText.NOTE_MAX) ?? '',
         f.integer('version', 0, VERSION_MAX),
+        told ? f.boolean('use') : true,
       );
     });
   }

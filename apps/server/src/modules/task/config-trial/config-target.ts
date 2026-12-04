@@ -1,4 +1,4 @@
-import { NotFound, RuleViolation, type Sql } from '../../platform';
+import { NotFound, RuleViolation, type Sql, type ToolTextTrials } from '../../platform';
 import type { Agent } from '../agent/agent';
 import { UpdateAgentInput } from '../agent/agent.input';
 import { AgentRepository } from '../agent/agent.repository';
@@ -11,11 +11,13 @@ import { PromptTemplates } from '../skill/prompt-templates';
 import { SkillRepository } from '../skill/skill.repository';
 import { TaskEngine } from '../task/task-engine.policy';
 import type { ConfigTrial } from './config-trial';
+import { ConfigTrials } from './config-trial.policy';
 
 /**
  * 견주는 설정 하나를 부르는 쪽의 트랜잭션에서 다룬다 (P7, AgentEdit과 같은 방식): 지금 값 읽기 · 후보 확인(승인할 때) ·
  * 반영(관리자의 adopt). 엔진 · 모델 · 커넥터는 에이전트 설정(AgentEdit.update, 관리자 고치기와 같은 줄), 지시문 틀은
- * 공간의 moida-runner 콘솔 판을 옮긴다(Skill.activate). 새 엔진 어댑터를 만들지 않는다 (D27: 어댑터는 코드에)
+ * 공간의 moida-runner 콘솔 판을 옮긴다(Skill.activate), 도구 설명은 mcp.tool_texts의 쓰는 판을 옮긴다(platform ToolTextTrials,
+ * mcp가 등록). 새 엔진 어댑터를 만들지 않는다 (D27: 어댑터는 코드에)
  */
 export class ConfigTarget {
   private static readonly REPO = 'repo';
@@ -23,11 +25,16 @@ export class ConfigTarget {
   constructor(
     private readonly tx: Sql,
     private readonly spaceId: string,
+    private readonly toolTexts: ToolTextTrials,
   ) {}
 
   /** 지금 값 (견주기의 current). 후보가 쓸 수 없는 값이면 RuleViolation */
   async check(trial: ConfigTrial, now: Date): Promise<string> {
     if (trial.kind === 'prompt') return this.checkPrompt(trial.candidate);
+    if (trial.kind === 'tool_text') {
+      const { tool, revision } = this.toolTextOf(trial);
+      return this.toolTexts.current(this.tx, this.spaceId, tool, revision);
+    }
     const agent = await this.agent(trial);
     const c = trial.candidate;
     switch (trial.kind) {
@@ -63,6 +70,11 @@ export class ConfigTarget {
       await skills.save(skill);
       return;
     }
+    if (trial.kind === 'tool_text') {
+      const { tool, revision } = this.toolTextOf(trial);
+      await this.toolTexts.activate(this.tx, this.spaceId, tool, revision, now);
+      return;
+    }
     const agent = await this.agent(trial);
     const c = trial.candidate;
     const changes =
@@ -84,6 +96,13 @@ export class ConfigTarget {
       throw new RuleViolation(`지시문 틀에 버전 ${revision}이 없어요`);
     const active = await skills.activeRevision(this.spaceId, PromptTemplates.SKILL);
     return active === null ? ConfigTarget.REPO : String(active.revision);
+  }
+
+  private toolTextOf(trial: ConfigTrial): { tool: string; revision: number } {
+    const parsed = ConfigTrials.toolText(trial.candidate);
+    if (parsed === null)
+      throw new RuleViolation(`도구 설명 후보의 모양이 틀려요: ${trial.candidate}`);
+    return parsed;
   }
 
   private async agent(trial: ConfigTrial): Promise<Agent> {

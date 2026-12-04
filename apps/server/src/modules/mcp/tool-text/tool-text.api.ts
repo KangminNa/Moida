@@ -37,7 +37,7 @@ export class ToolTextController {
     return this.query.revision(actor, tool, Number(revision));
   }
 
-  /** 새 판 (바로 그 판을 쓴다) */
+  /** 새 판 (바로 그 판을 쓴다. use: false면 쌓기만, 견주기 후보) */
   @Post(':tool/revisions')
   async save(
     @CurrentActor() actor: Actor,

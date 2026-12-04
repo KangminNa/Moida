@@ -87,9 +87,13 @@ export class ConfigTrialRunService extends BaseService {
   }
 
   private static label(trial: ConfigTrial): string {
-    const kind = { engine: '엔진', model: '모델', connector: '커넥터', prompt: '지시문 틀 버전' }[
-      trial.kind
-    ];
+    const kind = {
+      engine: '엔진',
+      model: '모델',
+      connector: '커넥터',
+      prompt: '지시문 틀 버전',
+      tool_text: '도구 설명',
+    }[trial.kind];
     return `${kind} ${trial.candidate}`;
   }
 
