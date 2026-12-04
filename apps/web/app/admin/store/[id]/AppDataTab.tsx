@@ -2,10 +2,17 @@
 
 import { useState } from 'react';
 import type { AdminApp } from '../../../_blog/types';
-import type { AppRowPage, AppTableLine, AppTableList } from '../../../_community/types';
-import { api } from '../../../_lib/client-api';
+import type {
+  AppFileValue,
+  AppRowPage,
+  AppTableLine,
+  AppTableList,
+} from '../../../_community/types';
+import { api, uploadFile } from '../../../_lib/client-api';
+import { SHRINK, shrinkImage } from '../../../_lib/image-shrink';
 import { useAction } from '../../../_lib/use-action';
 import { useLiveValue } from '../../../_lib/use-live';
+import { CopyButton } from '../../../_ui/CopyButton';
 import { AppDataForm } from './AppDataForm';
 
 const RULES: Record<string, string> = {
@@ -26,6 +33,8 @@ function shown(value: unknown): string {
 // 표와 칸은 앱 코드의 선언으로만 생긴다 (여기서 만들지 않는다). 선언에서 빠진 표는 닫힌 채 줄이 남는다
 export function AppDataTab({ app }: { app: AdminApp }) {
   const [picked, setPicked] = useState<string | null>(null);
+  /** 방금 올린 그림의 칸 값 (file 칸에 그대로 넣는 JSON) */
+  const [uploaded, setUploaded] = useState<string | null>(null);
   const action = useAction();
   const base = `/api/community/admin/${app.id}`;
   const tables = useLiveValue(
@@ -91,6 +100,14 @@ export function AppDataTab({ app }: { app: AdminApp }) {
           base={base}
           table={table}
           busy={action.busy}
+          uploaded={uploaded}
+          onUpload={async (chosen) => {
+            const file = await shrinkImage(chosen, SHRINK.photo);
+            const sent = await action.run('upload', () =>
+              uploadFile<AppFileValue>(`${base}/files`, file),
+            );
+            if (sent?.ok) setUploaded(JSON.stringify({ hash: sent.data.hash }));
+          }}
           onAdd={(rows) =>
             void action.run('add', () => api('POST', `${base}/data/${table.name}`, { rows }), {
               done: `${rows.length}줄 넣음`,
@@ -125,6 +142,8 @@ function AppDataRows({
   base,
   table,
   busy,
+  uploaded,
+  onUpload,
   onAdd,
   onStatus,
   onRemove,
@@ -132,6 +151,9 @@ function AppDataRows({
   base: string;
   table: AppTableLine;
   busy: string | null;
+  /** 칸 종류 file (S5 남은 일): 그림을 올리고 받은 값을 넣을 줄의 JSON에 붙인다 */
+  uploaded: string | null;
+  onUpload: (file: File) => void;
   onAdd: (rows: unknown[]) => void;
   /** 공개하는 표의 줄 공개 · 내리기 (2026-12-01) */
   onStatus: (id: string, status: string, reload: () => void) => void;
@@ -193,6 +215,31 @@ function AppDataRows({
         </ul>
       )}
       {rows.data?.more && <small>최근 50줄만 보여요 · 전부는 내보내기로</small>}
+      {Object.values(table.columns).includes('file') && (
+        <div className="row">
+          <label className="ghost small">
+            그림 올리기
+            <input
+              type="file"
+              accept="image/png,image/jpeg,image/webp,image/gif"
+              hidden
+              disabled={busy !== null}
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                e.target.value = '';
+                if (file) onUpload(file);
+              }}
+            />
+          </label>
+          <small>PNG · JPEG · WebP · GIF, 5MB까지 · 받은 값을 file 칸에 넣어요</small>
+          {uploaded && (
+            <>
+              <code>{uploaded}</code>
+              <CopyButton text={uploaded} className="ghost small" />
+            </>
+          )}
+        </div>
+      )}
       <AppDataForm columns={table.columns} busy={busy !== null} onSubmit={onAdd} />
     </div>
   );

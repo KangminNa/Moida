@@ -18,10 +18,16 @@ export class AppStarterGateway extends BaseGateway {
    *   community: 시작 코드에 회원 · 회원 글을 켠 선언서(moida.json의 members · community)만 얹은 것 (2026-11-28,
    *     스토어의 "회원 글 · 댓글 받기": 앱 종류 대신 선언서로 정한다)
    *   blog: 시작 코드에 글 표 posts(공개하는 표 · 기록 · RSS)와 그 글을 그리는 app.js를 얹은 것 (Moida 2 S5b, 블로그 → 앱)
+   *   magazine: 시작 코드에 호 표 issues(공개 · 기록 · RSS)와 글 표 posts(issue 칸으로 호를 가리킴),
+   *     호 목록 · 호 · 글 화면의 app.js를 얹은 것 (S5 남은 일)
    */
-  static readonly NAMED: readonly string[] = ['intro', 'community', 'blog'];
+  static readonly NAMED: readonly string[] = ['intro', 'community', 'blog', 'magazine'];
   /** 다른 시작 폴더 위에 얹는 이름 있는 시작 화면: 그 폴더의 파일에 자기 파일을 덮는다 */
-  private static readonly ON: Readonly<Record<string, string>> = { community: 'app', blog: 'app' };
+  private static readonly ON: Readonly<Record<string, string>> = {
+    community: 'app',
+    blog: 'app',
+    magazine: 'app',
+  };
   private starter: ReadonlyMap<string, Buffer> | null = null;
   private readonly named = new Map<string, ReadonlyMap<string, Buffer>>();
 

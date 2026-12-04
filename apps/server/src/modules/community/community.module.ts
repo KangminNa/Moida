@@ -1,6 +1,7 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import {
   ArchiveQuery,
+  BlobStore,
   CapabilityRegistry,
   CoreWorkers,
   EventCatalog,
@@ -35,6 +36,13 @@ import { AppDataService } from './data/app-data.service';
 import { AppRowsTool } from './data/app-data.tool';
 import { AppDataArchiveQuery } from './data/app-data-archive.query';
 import { AppDataRestore } from './data/app-data-restore';
+import {
+  AppFileAdminController,
+  AppFileController,
+  AppFileMemberController,
+} from './data/app-file.api';
+import { AppFileQuery } from './data/app-file.query';
+import { AppFileService } from './data/app-file.service';
 import { AppRemovedHandler } from './data/app-removed.handler';
 import { AppRowQuery } from './data/app-row.query';
 import { AppRowPublishCapability } from './data/app-row-publish.capability';
@@ -113,6 +121,8 @@ import { TopicService } from './topic/topic.service';
     AppDataQuery,
     AppDataArchiveQuery,
     AppDataService,
+    AppFileService,
+    AppFileQuery,
     AppRowPublishService,
     AppRowPublishCapability,
     AppRowSaveService,
@@ -152,6 +162,9 @@ import { TopicService } from './topic/topic.service';
     AppDataAdminController,
     AppFeedController,
     AppRowAdminController,
+    AppFileAdminController,
+    AppFileMemberController,
+    AppFileController,
     TermsController,
     StoreTermsAdminController,
     AccountAdminController,
@@ -199,6 +212,8 @@ export class CommunityModule implements OnModuleInit {
     private readonly callTrim: AppFunctionCallTrimJob,
     private readonly functions: AppFunctionService,
     private readonly rotation: SecretRotation,
+    private readonly blobs: BlobStore,
+    private readonly fileQuery: AppFileQuery,
   ) {}
 
   onModuleInit(): void {
@@ -224,6 +239,10 @@ export class CommunityModule implements OnModuleInit {
     this.lookups.provide('app-members', (a, ids) => this.data.heldMembers(a, ids));
     this.lookups.provide('app-rows', (a, ids) => this.data.heldRows(a, ids));
     this.workers.on(AppRemovedHandler.TOPIC, this.removed);
+    // 앱 표의 그림 (S5 남은 일, 칸 종류 file): 앱이 받은 파일은 줄이 있는 동안 지우지 않는다
+    this.blobs.registerUse(['community.app_files.blob_hash'], (a, h) =>
+      this.fileQuery.usedBlobs(a, h),
+    );
     // 보관 형식의 앱 데이터 (Moida 2 S5 남은 일): 표 · 줄을 내보내고, 복원은 앱(blog) 뒤에
     this.archive.register('community', (actor) => this.dataArchive.files(actor));
     this.archive.registerRestore('community', (files) => AppDataRestore.read(files), ['blog']);

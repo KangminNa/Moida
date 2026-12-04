@@ -35,6 +35,26 @@ export interface AccountRow {
 }
 export type AccountNew = Partial<AccountRow> & Pick<AccountRow, 'id' | 'space_id' | 'password_hash' | 'password_changed_at' | 'age_confirmed_at'>;
 
+/** community.app_files.mime (값 목록 CHECK) */
+export const APP_FILE_MIME = ['image/png', 'image/jpeg', 'image/gif', 'image/webp'] as const;
+export type AppFileMime = (typeof APP_FILE_MIME)[number];
+/** community.app_files.by_kind (값 목록 CHECK) */
+export const APP_FILE_BY_KIND = ['owner', 'member', 'agent', 'restore'] as const;
+export type AppFileByKind = (typeof APP_FILE_BY_KIND)[number];
+/** community.app_files */
+export interface AppFileRow {
+  id: string;
+  space_id: string;
+  app_id: string;
+  blob_hash: string;
+  mime: AppFileMime;
+  size: number;
+  by_kind: AppFileByKind;
+  member_id: string | null;
+  created_at: Date;
+}
+export type AppFileNew = Partial<AppFileRow> & Pick<AppFileRow, 'id' | 'space_id' | 'app_id' | 'blob_hash' | 'mime' | 'size' | 'by_kind'>;
+
 /** community.app_function_calls.trigger (값 목록 CHECK) */
 export const APP_FUNCTION_CALL_TRIGGER = ['call', 'schedule', 'event', 'webhook', 'admin'] as const;
 export type AppFunctionCallTrigger = (typeof APP_FUNCTION_CALL_TRIGGER)[number];

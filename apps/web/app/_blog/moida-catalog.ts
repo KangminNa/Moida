@@ -66,6 +66,22 @@ export const LIBRARY: readonly LibraryEntry[] = [
     types: 'from(table: string): MoidaQuery;',
   },
   {
+    name: 'moida.upload',
+    group: 'moida',
+    plugin: null,
+    use: "const cover = await moida.upload(input.files[0]); await moida.from('posts').insert({ title, cover })",
+    does: '그림 하나 올리기 → { hash, mime, size }: 표의 file 칸에 그대로 넣는다. PNG · JPEG · WebP · GIF, 5MB까지. 회원이 넣을 수 있는 표에 file 칸이 있을 때만',
+    types: 'upload(file: Blob): Promise<MoidaFile>;',
+  },
+  {
+    name: 'moida.fileUrl',
+    group: 'moida',
+    plugin: null,
+    use: "img.src = moida.fileUrl('posts', row, 'cover')",
+    does: '줄의 file 칸 그림 주소 (<img src>에). 누구나 읽는 표의 공개한 줄만 보인다. 격리된 화면 · 미리 보기에서도',
+    types: 'fileUrl(table: string, row: { id: string } | string, column: string): string;',
+  },
+  {
     name: 'moida.community',
     group: 'moida',
     plugin: null,
@@ -132,6 +148,7 @@ export const LIBRARY: readonly LibraryEntry[] = [
 ];
 
 const SHARED_TYPES = `${PLACE}
+interface MoidaFile { hash: string; mime: string; size: number }
 interface MoidaQuery extends PromiseLike<{ rows: Record<string, unknown>[]; more: boolean }> {
   select(): MoidaQuery;
   eq(column: string, value: unknown): MoidaQuery;

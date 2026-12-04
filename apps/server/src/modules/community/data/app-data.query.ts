@@ -1,7 +1,9 @@
+import { buffer } from 'node:stream/consumers';
 import { Injectable } from '@nestjs/common';
 import {
   type Actor,
   BaseQuery,
+  BlobStore,
   Database,
   FunctionActor,
   Lookups,
@@ -14,6 +16,7 @@ import { appTables } from '../community.schema';
 import type { MemberPlace } from '../member/member.input';
 import type { AdminAppInput, AdminDataInput, DataListInput, ToolRowsInput } from './app-data.input';
 import { AppDataSettingsView, AppRowsView, AppTablesView } from './app-data.view';
+import { AppFile } from './app-file';
 import { type AppDataFilter, AppTable } from './app-table';
 import { AppTableRepository } from './app-table.repository';
 
@@ -35,6 +38,7 @@ export class AppDataQuery extends BaseQuery {
   constructor(
     db: Database,
     private readonly lookups: Lookups,
+    private readonly blobs: BlobStore,
   ) {
     super(db);
   }
@@ -230,6 +234,15 @@ export class AppDataQuery extends BaseQuery {
         `terms/${t.kind}-v${t.version}.md`,
         `<!-- ${t.kind} 버전 ${t.version} · ${t.created_at.toISOString()} -->\n\n${t.body}\n`,
       );
+    // 앱이 받은 그림 (칸 종류 file, S5 남은 일): files/<해시>.<확장자>. 칸의 값 { hash }로 줄과 맞춘다
+    const files = await this.sql<{ blob_hash: string; mime: string }[]>`
+      SELECT blob_hash, mime FROM community.app_files WHERE app_id = ${req.appId} ORDER BY blob_hash`;
+    for (const f of files)
+      if (await this.blobs.find(f.blob_hash))
+        zip.add(
+          `files/${f.blob_hash}.${AppFile.EXTENSIONS[f.mime] ?? 'bin'}`,
+          await buffer(await this.blobs.open(f.blob_hash)),
+        );
     return new AppDataExport(`app-data-${now.toISOString().slice(0, 10)}.zip`, zip.toBuffer());
   }
 

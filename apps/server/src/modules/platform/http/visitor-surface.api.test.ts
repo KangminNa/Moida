@@ -51,6 +51,10 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/community/admin/rows/:rowId': 403,
   // 앱 표의 공개 줄 · RSS (Moida 2 S5): 앱 도메인 · 공통 앱 도메인에서만 (기본 도메인에서는 없는 주소)
   'GET /api/community/rows/:appId/:table': 404,
+  'GET /api/community/rows/preview/:ticket/:table': 404,
+  // 앱 표의 그림 (S5 남은 일): 공개한 줄의 file 칸 하나, 미리 보기는 토큰의 앱
+  'GET /api/community/file/:appId/:table/:id/:column': 404,
+  'GET /api/community/file/preview/:ticket/:table/:id/:column': 404,
   'GET /api/community/feed/:appId': 404,
   // 앱 함수 (docs/앱함수.md): 함수 탭은 관리자만, 함수 칸의 입구(api/fn)는 이번 호출의 토큰이 있어야 (없으면 401)
   'GET /api/community/admin/:appId/functions': 403,

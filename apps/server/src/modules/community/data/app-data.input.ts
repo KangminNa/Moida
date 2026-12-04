@@ -314,3 +314,19 @@ export class FeedInput extends BaseRequest {
     return BaseRequest.read({ app_id: appId }, (f) => new FeedInput(f.uuid('app_id')));
   }
 }
+
+/** GET api/community/rows/preview/:ticket/:table: 미리 보기 토큰 (S5 남은 일). 모양만 본다, 여는 것은 app 모듈 */
+export class PreviewTicketInput extends BaseRequest {
+  private static readonly MAX = 2_000;
+
+  private constructor(readonly ticket: string) {
+    super();
+  }
+
+  static from(ticket: string): PreviewTicketInput {
+    return BaseRequest.read(
+      { ticket },
+      (f) => new PreviewTicketInput(f.text('ticket', PreviewTicketInput.MAX)),
+    );
+  }
+}

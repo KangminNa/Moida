@@ -29,6 +29,7 @@ import {
   type TablesShownInput,
 } from './app-data.input';
 import { AppRowsAddedView, AppRowView } from './app-data.view';
+import { AppFileRepository } from './app-file.repository';
 import { AppTable } from './app-table';
 import { AppTableMarkRepository, AppTableRepository } from './app-table.repository';
 import { AppTableMark } from './app-table-mark';
@@ -147,7 +148,7 @@ export class AppDataService extends BaseService {
         return AppDataService.memberInsert(tx, fn.appSpaceId, fn.appId, fn.id, req, now, false);
       const tables = new AppTableRepository(tx);
       const table = await AppDataService.openTable(tables, fn.appId, req.table);
-      const values = table.checked(req.values);
+      const values = await new AppFileRepository(tx).checked(table, req.values);
       const [all] = await tables.countRows(table, null);
       if (all >= AppTable.ROWS_MAX) throw new RuleViolation('표가 가득 찼어요');
       await tables.asApp();
@@ -163,7 +164,7 @@ export class AppDataService extends BaseService {
         return AppDataService.memberUpdate(tx, fn.appSpaceId, fn.appId, fn.id, req, now, false);
       const tables = new AppTableRepository(tx);
       const table = await AppDataService.openTable(tables, fn.appId, req.table);
-      const values = table.edited(table.checked(req.values));
+      const values = table.edited(await new AppFileRepository(tx).checked(table, req.values));
       await tables.asApp();
       if ((await tables.updateRow(table, req.id, values, now)) === 0)
         throw new NotFound('없는 줄이에요');
@@ -200,7 +201,7 @@ export class AppDataService extends BaseService {
     const tables = new AppTableRepository(tx);
     const table = await tables.openOf(appId, req.table);
     if (!table?.memberInserts) throw new NotFound(AppDataService.MISSING);
-    const values = table.checked(req.values);
+    const values = await new AppFileRepository(tx).checked(table, req.values);
     const [all, own] = await tables.countRows(table, member.id);
     if (all >= AppTable.ROWS_MAX) throw new RuleViolation('표가 가득 찼어요');
     if (own >= AppTable.ROWS_PER_MEMBER)
@@ -229,7 +230,7 @@ export class AppDataService extends BaseService {
     const table = await tables.openOf(appId, req.table);
     if (!table?.memberInserts) throw new NotFound(AppDataService.MISSING);
     if (!table.memberEdits) throw new Forbidden('data', '고칠 수 없는 표예요');
-    const values = table.checked(req.values);
+    const values = await new AppFileRepository(tx).checked(table, req.values);
     const listened = signal && (await tables.listened(appId, `${table.name}.update`));
     await tables.asMember(member.id);
     if ((await tables.updateRow(table, req.id, values, now)) === 0)
@@ -330,7 +331,7 @@ export class AppDataService extends BaseService {
     const tables = new AppTableRepository(tx);
     const table = await tables.openOf(req.appId, req.table);
     if (!table?.inSpace(spaceId)) throw new NotFound(AppDataService.MISSING);
-    const rows = req.rows.map((row) => table.checked(row));
+    const rows = await new AppFileRepository(tx).checkedAll(table, req.rows);
     const [all] = await tables.countRows(table, null);
     if (all + rows.length > AppTable.ROWS_MAX) throw new RuleViolation('표가 가득 찼어요');
     if (write) for (const values of rows) await tables.insertRow(table, null, values, now);

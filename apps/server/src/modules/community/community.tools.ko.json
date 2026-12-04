@@ -25,7 +25,7 @@
     }
   },
   "app_row_save": {
-    "description": "공개하는 앱 표(publish: true, get_settings kind: app_data)에 임시 줄을 쓴다: 블로그 · 매거진 앱의 글은 이 표의 줄이다. row_id가 없으면 새 줄, 있으면 그 임시 줄을 고친다 (공개한 줄은 고치지 못한다). 임시 줄은 방문자에게 보이지 않고, 공개하려면 app_row_publish로 승인을 올린다. 글자 칸의 비밀값은 저장 전에 지워진다.",
+    "description": "공개하는 앱 표(publish: true, get_settings kind: app_data)에 임시 줄을 쓴다: 블로그 · 매거진 앱의 글은 이 표의 줄이다. row_id가 없으면 새 줄, 있으면 그 임시 줄을 고친다 (공개한 줄은 고치지 못한다). 임시 줄은 방문자에게 보이지 않고, 공개하려면 app_row_publish로 승인을 올린다. 글자 칸의 비밀값은 저장 전에 지워진다. 그림 칸(file)에는 관리자 · 회원이 이 앱에 올린 그림의 { hash }만 넣는다 (형식 · 크기는 서버가 채운다). 매거진의 글은 issue 칸에 실린 호의 줄 id를 넣는다.",
     "input": {
       "request_id": "이 요청의 id. 응답을 받지 못해 다시 보낼 때는 같은 값을 쓴다",
       "app_id": "앱 id (get_settings app_data의 app_id)",

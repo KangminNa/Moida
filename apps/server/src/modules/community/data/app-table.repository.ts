@@ -331,12 +331,14 @@ export class AppTableRepository extends TableRepository<AppTableRow, AppTable> {
     return done.count;
   }
 
-  /** 앱의 표를 모두 지운다: 앱 스키마(표 · 줄째)와 표 목록. 지운 앱에만 (AppDataService.dropApp) */
+  /** 앱의 표를 모두 지운다: 앱 스키마(표 · 줄째)와 표 목록 · 받은 그림의 줄. 지운 앱에만 (AppDataService.dropApp) */
   async dropApp(appId: string): Promise<void> {
     await this.sql.unsafe(`DROP SCHEMA IF EXISTS "${AppTable.schemaOf(appId)}" CASCADE`);
     await this.deleteRows(appTables, { app_id: appId });
     await this.deleteRows(appTableMarks, { app_id: appId });
     await this.sql`DELETE FROM community.app_row_tasks WHERE app_id = ${appId}`;
+    // 앱이 받은 그림의 줄 (파일은 아무도 쓰지 않으면 platform이 지운다)
+    await this.sql`DELETE FROM community.app_files WHERE app_id = ${appId}`;
   }
 
   /** 내보내기 (스토어 12.5): 표의 줄을 INSERT 문으로 (값은 Postgres가 적는다). 붙인 칸까지 싣는다 */

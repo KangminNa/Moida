@@ -1,0 +1,37 @@
+{
+  "moida": 1,
+  "render": "static",
+  "tables": {
+    "issues": {
+      "columns": {
+        "number": "int",
+        "title": "text",
+        "summary": "text",
+        "cover": "file"
+      },
+      "read": "anyone",
+      "write": "admin",
+      "publish": true,
+      "history": true,
+      "feed": {
+        "title": "title",
+        "summary": "summary",
+        "path": "?issue={id}"
+      }
+    },
+    "posts": {
+      "columns": {
+        "issue": "text",
+        "position": "int",
+        "title": "text",
+        "summary": "text",
+        "body": "text",
+        "cover": "file"
+      },
+      "read": "anyone",
+      "write": "admin",
+      "publish": true,
+      "history": true
+    }
+  }
+}

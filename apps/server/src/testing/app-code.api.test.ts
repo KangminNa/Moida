@@ -485,6 +485,118 @@ describe('앱 코드 (/api/apps/:id/code)', () => {
     assert.equal((feed.items as Json[])[0]?.path, `?id=${saved.row_id}`);
   });
 
+  // S5 남은 일: 매거진 시작 앱도 표 선언만으로 선다. 호(issues)가 RSS를 내고 글(posts)은 issue 칸으로 호를 가리킨다
+  test('시작 화면 magazine: 호 표(공개 · 기록 · RSS)와 글 표가 생기고, 방문자는 공개한 호의 공개한 글만 읽는다', async () => {
+    const app = await newApp(`code-mag-${mark}`);
+    ok(
+      await api.request('POST', `/api/apps/${app.id}/code/starter`, owner, {
+        version: (await appOf(app.id)).version,
+        template: 'magazine',
+      }),
+    );
+    while ((await worker.tick()) > 0);
+    const { tables } = ok(await api.get(`/api/community/admin/${app.id}/data`, owner)) as {
+      tables: Json[];
+    };
+    assert.deepEqual(
+      tables
+        .map((t) => [t.name, t.publish, t.history, (t.feed as Json | null)?.path ?? null])
+        .sort(),
+      [
+        ['issues', true, true, '?issue={id}'],
+        ['posts', true, true, null],
+      ],
+    );
+    const add = async (table: string, row: Json) => {
+      ok(
+        await api.request('POST', `/api/community/admin/${app.id}/data/${table}`, owner, {
+          rows: [row],
+        }),
+        201,
+      );
+      const all = ok(await api.get(`/api/community/admin/${app.id}/data/${table}`, owner))
+        .rows as Json[];
+      const id = String(all.find((r) => r.title === row.title)?.id);
+      const set = await api.request(
+        'PATCH',
+        `/api/community/admin/${app.id}/data/${table}/${id}/status`,
+        owner,
+        { status: 'published' },
+      );
+      assert.equal(set.status, 204, set.text);
+      return id;
+    };
+    const issue = await add('issues', { number: 1, title: '창간호', summary: '첫 호' });
+    await add('posts', { issue, position: 1, title: '여는 글', body: '본문' });
+    ok(
+      await api.request('POST', `/api/community/admin/${app.id}/data/posts`, owner, {
+        rows: [{ issue, position: 2, title: '임시 글', body: 'x' }],
+      }),
+      201,
+    );
+    await publish(app);
+    const posts = ok(
+      await api.request(
+        'GET',
+        `/api/community/rows/${app.id}/posts?issue=eq.${issue}&order=position.asc`,
+        TestUser.visitor,
+      ),
+    ).rows as Json[];
+    assert.deepEqual(
+      posts.map((r) => r.title),
+      ['여는 글'],
+      '임시 글은 방문자에게 없다',
+    );
+    const feed = ok(await api.get(`/api/community/feed/${app.id}`));
+    assert.equal((feed.items as Json[])[0]?.path, `?issue=${issue}`);
+  });
+
+  // S5 남은 일: 비공개 앱의 미리 보기 주소(/<앱>/~<토큰>/_/rows)도 앱 표를 읽는다. 방문자와 같은 눈이라 임시 줄은 없다
+  test('미리 보기 토큰으로 비공개 앱의 표를 읽는다: 공개한 줄만, 틀린 토큰 · 다른 앱의 표는 404', async () => {
+    const app = await newApp(`code-pv-${mark}`);
+    ok(
+      await api.request('POST', `/api/apps/${app.id}/code/starter`, owner, {
+        version: (await appOf(app.id)).version,
+        template: 'blog',
+      }),
+    );
+    while ((await worker.tick()) > 0);
+    const sent = ok(await screen(String(app.slug), '', {}, owner));
+    const token = String(sent.redirect).split('/')[2]?.slice(1) ?? '';
+    ok(
+      await api.request('POST', `/api/community/admin/${app.id}/data/posts`, owner, {
+        rows: [{ title: '임시', body: 'x' }],
+      }),
+      201,
+    );
+    const preview = (t: string) =>
+      api.request('GET', `/api/community/rows/preview/${t}/posts`, TestUser.visitor);
+    assert.deepEqual(ok(await preview(token)).rows, [], '임시 줄은 미리 보기에도 없다');
+    const all = ok(await api.get(`/api/community/admin/${app.id}/data/posts`, owner));
+    const rowId = String((all.rows as Json[])[0]?.id);
+    ok(
+      await api.request(
+        'PATCH',
+        `/api/community/admin/${app.id}/data/posts/${rowId}/status`,
+        owner,
+        { status: 'published' },
+      ),
+      204,
+    );
+    assert.equal((ok(await preview(token)).rows as Json[]).length, 1);
+    assert.equal(
+      (await api.request('GET', `/api/community/rows/${app.id}/posts`, TestUser.visitor)).status,
+      404,
+      '비공개 앱은 토큰 없이 읽지 못한다',
+    );
+    assert.equal((await preview('x')).status, 404);
+    assert.equal(
+      (await api.request('GET', `/api/community/rows/preview/${token}/nope`, TestUser.visitor))
+        .status,
+      404,
+    );
+  });
+
   test('누구나 읽는 표가 아니면 방문자 읽기는 없는 표다 (회원 · 관리자 규칙의 표)', async () => {
     const app = await newApp(`code-rows-${mark}`, 'page');
     ok(

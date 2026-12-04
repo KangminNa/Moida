@@ -296,7 +296,7 @@ export class AppCodeBaseInput extends BaseRequest {
 
 /**
  * 시작 코드로 (POST api/apps/:id/code/starter): { version, template? }. template이 없으면 시작 코드(모든 앱에 하나),
- * 있으면 이름 있는 시작 화면 (2026-11-26, 지금은 intro: Moida 소개 페이지). 이름은 AppStarterGateway.NAMED 안에서만
+ * 있으면 이름 있는 시작 화면 (2026-11-26, intro · community · blog · magazine). 이름은 AppStarterGateway.NAMED 안에서만
  */
 export class StarterCodeInput extends BaseRequest {
   private constructor(

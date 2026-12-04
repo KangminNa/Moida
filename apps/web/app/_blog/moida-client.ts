@@ -14,6 +14,8 @@ import { UI_PLACES } from './moida-ui-places';
 //   moida.from('표').select().eq('칸', 값).order('칸', 'desc').limit(10)   → { rows, more }  (조건: eq neq gt gte lt lte, 내 줄만: .mine())
 //                                       격리된 화면(open 거짓)에서도 누구나 읽는 표(read anyone)는 읽는다: 공개하는 표는 공개한 줄만 (Moida 2 S5b)
 //   moida.from('표').insert({…}) · .update(id, {…}) · .delete(id)
+//   moida.upload(파일)                  → { hash, mime, size }: 그림 하나를 올리고 받은 값을 표의 file 칸에 넣는다 (회원, 그림을 받는 표가 있을 때만, S5 남은 일)
+//   moida.fileUrl('표', 줄, '칸')        → 그 줄의 그림 주소 (공개한 줄의 file 칸만 보인다, 격리된 화면에서도)
 //   moida.fn('함수', 입력?)            → 앱 함수의 결과 (moida.json의 functions, 함수 칸에서 돈다, docs/앱함수.md). 실패면 Error (code: 결과)
 //   moida.community.topics(cursor?) · topic(id) · write({title, body}) · edit(id, {version, title, body}) · remove(id, version)
 //                  · comment(topicId, body) · removeComment(id, version) · report({topicId | commentId, reason, note?})
@@ -138,6 +140,23 @@ const SOURCE = String.raw`(() => {
     if (!res.ok || !body) throw fail((body && body.message) || '읽지 못했어요', res.status, 'rows');
     return body;
   }
+  // 그림 올리기: 본문은 파일 그대로 (형식은 서버가 파일 앞부분으로 다시 본다)
+  async function upload(file) {
+    if (!OPEN) return closed();
+    if (csrf === null) await me();
+    const headers = { 'content-type': file.type || 'application/octet-stream' };
+    if (APP) headers['x-moida-app'] = APP;
+    if (csrf) headers['x-moida-csrf'] = csrf;
+    const res = await fetch(API + '/files', { method: 'POST', headers, credentials: 'same-origin', body: file });
+    const body = await res.json().catch(() => null);
+    if (!res.ok || !body) throw fail((body && body.message) || '올리지 못했어요', res.status, body && body.code);
+    return body;
+  }
+  function fileUrl(table, row, column) {
+    const base = page && typeof page.base === 'string' && page.base !== '/' ? page.base : '';
+    const id = row && typeof row === 'object' ? row.id : row;
+    return base + '/_/file/' + [table, id, column].map((x) => encodeURIComponent(String(x))).join('/');
+  }
   async function data(path, cursor) {
     const base = page && typeof page.base === 'string' && page.base !== '/' ? page.base : '';
     const params = new URLSearchParams({ path: String(path || '').replace(/^\/+/, '') });
@@ -159,6 +178,8 @@ const SOURCE = String.raw`(() => {
       csrf = null;
     },
     from,
+    upload,
+    fileUrl,
     fn,
     community,
     // 플러그인 조각이 자기 API를 부르는 길 (moida-plugins.ts의 api 인자). 앱 코드는 moida.<모듈>을 쓴다

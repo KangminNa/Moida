@@ -53,6 +53,21 @@ export class AppRowQuery extends BaseQuery {
    */
   async publicList(actor: Actor, appId: string, req: DataListInput): Promise<AppRowsView> {
     await this.lookups.assertVisible('app', actor, [appId], '없는 앱이에요');
+    return this.visitorRows(appId, req);
+  }
+
+  /**
+   * 미리 보기 주소의 줄 읽기 (S5 남은 일, /<앱>/~<토큰>/_/rows): 토큰의 앱 하나를 공개된 것처럼 읽는다 (platform Lookups 'app-ticket').
+   * 방문자와 같은 눈이다: 공개하는 표는 공개한 줄만 (토큰 주소는 쿠키 없이 열리고 나눌 수 있어 임시 줄을 싣지 않는다)
+   */
+  async previewList(actor: Actor, ticket: string, req: DataListInput): Promise<AppRowsView> {
+    const appId = (await this.lookups.visible('app-ticket', actor, [ticket])).get(ticket);
+    if (!appId) throw new NotFound('없는 앱이에요');
+    return this.visitorRows(appId, req);
+  }
+
+  /** 누구나 읽는 표(read anyone)만, 회원 쪽 역할로 (공개하는 표는 공개한 줄만, 행 수준 보안이 거른다) */
+  private visitorRows(appId: string, req: DataListInput): Promise<AppRowsView> {
     return this.db.transaction(async (tx) => {
       const tables = new AppTableRepository(tx);
       const table = await tables.openOf(appId, req.table);

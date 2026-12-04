@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { boolean, customType, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { AppFunctionCallResult, AppFunctionCallTrigger, AppTableReadRule, AppTableWriteRule, CommentHiddenBy, CommentState, DecisionAction, DecisionByKind, ReportReason, ReportState, TermByKind, TermKind, TopicHiddenBy, TopicState } from './community.tables';
+import type { AppFileByKind, AppFileMime, AppFunctionCallResult, AppFunctionCallTrigger, AppTableReadRule, AppTableWriteRule, CommentHiddenBy, CommentState, DecisionAction, DecisionByKind, ReportReason, ReportState, TermByKind, TermKind, TopicHiddenBy, TopicState } from './community.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const communitySchema = pgSchema('community');
@@ -36,6 +36,19 @@ export const accounts = communitySchema.table('accounts', {
   left_at: timestamp('left_at', { withTimezone: true }),
   version: integer('version').notNull(),
   news_agreed_at: timestamp('news_agreed_at', { withTimezone: true }),
+});
+
+/** community.app_files */
+export const appFiles = communitySchema.table('app_files', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  app_id: uuid('app_id').notNull(),
+  blob_hash: text('blob_hash').notNull(),
+  mime: text('mime').$type<AppFileMime>().notNull(),
+  size: integer('size').notNull(),
+  by_kind: text('by_kind').$type<AppFileByKind>().notNull(),
+  member_id: uuid('member_id'),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
 /** community.app_function_calls */
