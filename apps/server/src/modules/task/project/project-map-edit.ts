@@ -1,8 +1,4 @@
-import {
-  SettingChangeInput,
-  type SettingChangeLine,
-  type SettingShape,
-} from '../../platform';
+import { SettingChangeInput, type SettingChangeLine, type SettingShape } from '../../platform';
 import { SettingChanges } from '../setting-change/setting-change.policy';
 import type { ProjectRow } from '../task.tables';
 import type { Project, ProjectMapChanges } from './project';

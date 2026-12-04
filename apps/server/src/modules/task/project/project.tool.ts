@@ -1,8 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
 import { ProjectIdInput, SaveProjectMapInput } from './project.input';
-import { ProjectService } from './project.service';
 import { ProjectQuery } from './project.query';
+import { ProjectService } from './project.service';
 import type { ProjectMapSavedView, ToolProjectsView, ToolProjectView } from './project.view';
 
 // AI 도구가 읽는 프로젝트 (docs/운영.md 13.2). 설명 · 칸 설명은 task.tools.ko.json에 적는다.

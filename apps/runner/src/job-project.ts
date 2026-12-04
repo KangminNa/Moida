@@ -1,3 +1,4 @@
+import type { Job } from './job';
 import type { Json } from './json';
 import type { PromptPack } from './prompt-pack';
 
@@ -35,6 +36,11 @@ export class JobProject {
           )
         : [],
     );
+  }
+
+  /** 그 일의 프로젝트 (next_jobs의 project). 없으면 null */
+  static of(job: Job): JobProject | null {
+    return job.notes.find((n): n is JobProject => n instanceof JobProject) ?? null;
   }
 
   /** 그 이름의 명령 (없으면 null) */

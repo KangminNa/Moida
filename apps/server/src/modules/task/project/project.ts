@@ -100,7 +100,8 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
   /** 지도와 함께 다루는 칸: 관리자가 손으로 고치면 에이전트가 덮지 못한다 (원칙 3, map_by) */
   static readonly MAP_COLUMNS = ['map', 'stack', 'commands'] as const;
   static readonly HOSTS_MAX = 20;
-  private static readonly HOST = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
+  private static readonly HOST =
+    /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
   /** 저장소 프로젝트 (관리자가 만든다) */
   static open(spaceId: string, fields: Partial<Unchecked<ProjectRow>>, now: Date): Project {

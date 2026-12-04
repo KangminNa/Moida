@@ -14,7 +14,12 @@ test('node: 패키지 매니저는 packageManager → 잠금 파일, 명령은 s
     files({
       'package.json': JSON.stringify({
         packageManager: 'pnpm@9.1.0',
-        scripts: { build: 'next build', test: 'node --test', check: 'biome check', dev: 'next dev' },
+        scripts: {
+          build: 'next build',
+          test: 'node --test',
+          check: 'biome check',
+          dev: 'next dev',
+        },
         dependencies: { next: '16', react: '19' },
         devDependencies: { typescript: '5' },
       }),
@@ -32,7 +37,9 @@ test('node: 패키지 매니저는 packageManager → 잠금 파일, 명령은 s
   });
   assert.deepEqual(found.hosts, ['registry.npmjs.org']);
 
-  const npm = RepoStack.of(files({ 'package.json': '{"scripts":{"test":""}}', 'package-lock.json': '' }));
+  const npm = RepoStack.of(
+    files({ 'package.json': '{"scripts":{"test":""}}', 'package-lock.json': '' }),
+  );
   assert.deepEqual(npm.commands, { setup: 'npm ci' }, '빈 스크립트는 명령이 아니다');
   const bare = RepoStack.of(files({ 'package.json': '{}' }));
   assert.equal(bare.commands.setup, 'npm install', '잠금 파일이 없으면 ci를 쓰지 않는다');
@@ -54,7 +61,10 @@ test('python: uv · poetry · pip, pytest · ruff는 선언에 있을 때만', (
   assert.deepEqual(uv.hosts, ['pypi.org', 'files.pythonhosted.org']);
 
   const poetry = RepoStack.of(
-    files({ 'pyproject.toml': '[tool.poetry.dependencies]\npython = "^3.12"\n', '.tool-versions': 'python 3.12.4\n' }),
+    files({
+      'pyproject.toml': '[tool.poetry.dependencies]\npython = "^3.12"\n',
+      '.tool-versions': 'python 3.12.4\n',
+    }),
   );
   assert.deepEqual(poetry.stack, ['python 3.12.4', 'poetry']);
   assert.deepEqual(poetry.commands, { setup: 'poetry install --no-interaction' });
@@ -76,7 +86,11 @@ test('go · rust', () => {
 
   const rust = RepoStack.of(files({ 'Cargo.toml': '[package]\nname = "x"\n' }));
   assert.deepEqual(rust.stack, ['rust']);
-  assert.deepEqual(rust.commands, { setup: 'cargo fetch', build: 'cargo build', test: 'cargo test' });
+  assert.deepEqual(rust.commands, {
+    setup: 'cargo fetch',
+    build: 'cargo build',
+    test: 'cargo test',
+  });
   assert.deepEqual(rust.hosts, ['crates.io', 'index.crates.io', 'static.crates.io']);
 });
 
@@ -163,7 +177,10 @@ test('선언 파일 읽기: 크기 한도 · 링크 · 저장소 밖을 읽지 �
 });
 
 test('JSON 읽기: 주석 · 끝 쉼표를 견디고 객체가 아니면 null', () => {
-  assert.deepEqual(StackManifest.json('{"a": [1, 2,], /* x */ "b": "//",}'), { a: [1, 2], b: '//' });
+  assert.deepEqual(StackManifest.json('{"a": [1, 2,], /* x */ "b": "//",}'), {
+    a: [1, 2],
+    b: '//',
+  });
   assert.equal(StackManifest.json('"글자"'), null);
   assert.equal(StackManifest.json(undefined), null);
   assert.equal(StackManifest.hasTable('[tool.poetry]\n', 'tool.poetry'), true);

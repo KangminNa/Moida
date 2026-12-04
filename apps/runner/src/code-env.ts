@@ -79,7 +79,13 @@ export class CodeEnv {
         : fromProject.length > 0
           ? fromProject
           : named((n) => detected.commands[n as keyof StackCommands]);
-    return new CodeEnv(detected, own ?? (held ? null : found), checks, blocked, held ? found : null);
+    return new CodeEnv(
+      detected,
+      own ?? (held ? null : found),
+      checks,
+      blocked,
+      held ? found : null,
+    );
   }
 
   /** 깨끗한 clone의 선언 파일을 읽어 정한다 (실행 · 네트워크 없음) */
@@ -120,8 +126,13 @@ export class CodeEnv {
    * 읽은 환경을 프로젝트에 알린다 (project_map_save의 detected: 빈 칸만 채우고 호스트는 늘 맞춘다, 작업 토큰으로).
    * 프로젝트의 스택이 비었거나 지도 만들기 일일 때만. 못 알려도 일은 그대로 한다
    */
-  async report(job: Job, config: RunnerConfig, maps: boolean, log: RunLog): Promise<void> {
-    const project = job.project;
+  async report(
+    job: Job,
+    project: JobProject | null,
+    config: RunnerConfig,
+    maps: boolean,
+    log: RunLog,
+  ): Promise<void> {
     if (!project?.id || !job.runToken || this.detected.empty) return;
     if (!maps && project.stack.length > 0) return;
     try {
@@ -134,7 +145,9 @@ export class CodeEnv {
         ...(this.blocked === null ? {} : { hosts_blocked: this.blocked }),
       });
     } catch (error) {
-      log.info(`${job.taskId}: 읽은 환경을 프로젝트에 알리지 못했어요: ${(error as Error).message}`);
+      log.info(
+        `${job.taskId}: 읽은 환경을 프로젝트에 알리지 못했어요: ${(error as Error).message}`,
+      );
     }
   }
 }

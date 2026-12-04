@@ -28,9 +28,18 @@ test('명령의 우선순위: 저장소 설정 → 프로젝트의 commands → 
   assert.equal(detected.setup, 'npm ci');
   assert.deepEqual(detected.checks, ['npm run lint', 'npm run test']);
 
-  const fromProject = CodeEnv.plan(none, project({ setup: 'make deps', test: 'make test' }), NODE, null);
+  const fromProject = CodeEnv.plan(
+    none,
+    project({ setup: 'make deps', test: 'make test' }),
+    NODE,
+    null,
+  );
   assert.equal(fromProject.setup, 'make deps');
-  assert.deepEqual(fromProject.checks, ['make test'], '프로젝트가 검사를 정했으면 읽은 값을 섞지 않는다');
+  assert.deepEqual(
+    fromProject.checks,
+    ['make test'],
+    '프로젝트가 검사를 정했으면 읽은 값을 섞지 않는다',
+  );
 
   const partial = CodeEnv.plan(none, project({ build: 'make' }), NODE, null);
   assert.equal(partial.setup, 'npm ci', '프로젝트에 없는 자리는 읽은 값');
@@ -52,7 +61,9 @@ test('명령의 우선순위: 저장소 설정 → 프로젝트의 commands → 
 });
 
 test('허용 목록: 한 줄에 호스트 하나, 앞의 점은 하위 도메인, #은 주석', () => {
-  const allow = EgressAllow.of('# 주석\nregistry.npmjs.org   # npm\n.githubusercontent.com\n\nPyPI.org\n');
+  const allow = EgressAllow.of(
+    '# 주석\nregistry.npmjs.org   # npm\n.githubusercontent.com\n\nPyPI.org\n',
+  );
   assert.equal(allow.allows('registry.npmjs.org'), true);
   assert.equal(allow.allows('REGISTRY.npmjs.org'), true);
   assert.equal(allow.allows('evil-registry.npmjs.org'), false);
@@ -68,7 +79,11 @@ test('허용 목록에 없는 호스트: 열지 않고 알리며, 읽은 setup�
   assert.deepEqual(blocked.blocked, ['registry.npmjs.org']);
   assert.equal(blocked.setup, null);
   assert.equal(blocked.skipped, 'npm ci');
-  assert.deepEqual(blocked.checks, ['npm run lint', 'npm run test'], '검사는 그대로 돌려 결과에 적는다');
+  assert.deepEqual(
+    blocked.checks,
+    ['npm run lint', 'npm run test'],
+    '검사는 그대로 돌려 결과에 적는다',
+  );
   assert.equal(blocked.lines().length, 2);
   assert.match(blocked.lines()[0] ?? '', /허용 목록에 없는 호스트: registry\.npmjs\.org/);
 

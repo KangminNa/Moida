@@ -119,6 +119,9 @@ before(async () => {
     }),
     201,
   );
+  // 다른 테스트 파일이 설계 에이전트를 멈춰 두었어도 일을 빌릴 수 있게
+  await api.service(Database).sql`
+    UPDATE task.agents SET status = 'active' WHERE preset = 'architect' AND deleted_at IS NULL`;
   // 다른 테스트 파일이 남긴 열린 일이 칸의 자리 · 저장소를 쥐고 있지 않게
   await api.service(Database).sql`
     UPDATE task.tasks SET status = 'cancelled', lease_until = NULL, wait_reason = NULL, wait_until = NULL
@@ -220,7 +223,10 @@ describe('프로젝트 지도 만들기 (P2)', () => {
       setup: 'pnpm install --frozen-lockfile',
       test: 'pnpm run test',
     });
-    assert.deepEqual([now.hosts, now.hostsBlocked], [['registry.npmjs.org', 'pypi.org'], ['pypi.org']]);
+    assert.deepEqual(
+      [now.hosts, now.hostsBlocked],
+      [['registry.npmjs.org', 'pypi.org'], ['pypi.org']],
+    );
     assert.equal(now.mapBy, null);
 
     // 에이전트의 저장
@@ -270,6 +276,8 @@ describe('프로젝트 지도 만들기 (P2)', () => {
   });
 
   test('관리자가 손으로 고친 지도는 덮지 않고 승인 대기 제안으로, 승인하면 반영된다 (원칙 3)', async () => {
+    // 다른 테스트 파일이 남긴 처리 못 한 승인 이벤트는 세지 않는다
+    const stuck = await api.unprocessed('task.approval.granted');
     const { made } = await repoProject('held');
     const mine = await edit(made.id, { map: '내가 쓴 지도', commands: { test: 'make test' } });
     assert.equal(mine.mapBy, 'owner');
@@ -278,7 +286,10 @@ describe('프로젝트 지도 만들기 (P2)', () => {
     assert.equal(job.project.map, '내가 쓴 지도');
 
     // 같은 값이면 덮는 것이 없어 그대로 통과한다
-    const same = await tool(token, 'project_map_save', { project_id: made.id, map: '내가 쓴 지도' });
+    const same = await tool(token, 'project_map_save', {
+      project_id: made.id,
+      map: '내가 쓴 지도',
+    });
     assert.equal(same.body.saved, true, JSON.stringify(same.body));
 
     const args = {
@@ -362,7 +373,7 @@ describe('프로젝트 지도 만들기 (P2)', () => {
       [now.map, now.stack, now.commands.test, now.mapBy],
       ['에이전트가 쓴 지도', ['go 1.23'], 'go test ./...', 'agent'],
     );
-    assert.equal(await api.unprocessed('task.approval.granted'), 0);
+    assert.equal(await api.unprocessed('task.approval.granted'), stuck);
 
     // 관리자가 다시 손으로 고치면 다시 관리자의 것
     assert.equal((await edit(made.id, { stack: ['go 1.24'] })).mapBy, 'owner');

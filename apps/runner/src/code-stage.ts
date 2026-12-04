@@ -1,12 +1,14 @@
 import { writeFile } from 'node:fs/promises';
 import type { AgentUser } from './agent-user';
 import { CodeEnv } from './code-env';
+import { CodeMergeAsk, type PullApproval } from './code-merge-ask';
 import { CodeReport } from './code-report';
 import { CodeSpec, CodeSpecProblem } from './code-spec';
 import { ForgePulls, PullRefused } from './forge-pulls';
 import { GitRepo, PatchRejected, type Replayed, RepoRefused, RepoUnreachable } from './git-repo';
 import type { Job } from './job';
-import { McpClient, ServerUnreachable, ToolRefused } from './mcp-client';
+import { JobProject } from './job-project';
+import { ServerUnreachable, ToolRefused } from './mcp-client';
 import { type CodeCredential, MoidaServer } from './moida-server';
 import { RunEvent, RunResult } from './progress';
 import type { PromptPack } from './prompt-pack';
@@ -38,8 +40,6 @@ export class CodeStage implements SandboxStage {
   private static readonly PATCH_MAX = 20 * 1024 * 1024;
   private static readonly PUSH_TRIES = 3;
   private static readonly SUMMARY_MAX = 4_000;
-  static readonly MERGE_ACTION = 'code.pr.merge';
-  static readonly PULL_TARGET = 'pull_request';
   /** 바꾼 파일이 없어도 done이다 (결과물은 덤) */
   readonly needsOutputs = false;
 
@@ -51,13 +51,14 @@ export class CodeStage implements SandboxStage {
   /** code-github의 저장소 토큰과 API 주소 (repo.id가 있는 일만) */
   private credential: Omit<CodeCredential, 'pull'> | null = null;
   /** PR을 열고 남긴 뒤 올릴 결재 */
-  private approval: { pullId: string; version: number; note: string } | null = null;
+  private approval: PullApproval | null = null;
   /** 토큰까지 지우는 Redactor (결과 · 기록에 토큰이 남지 않게) */
   private redactor: Redactor | null = null;
   /** "고쳐 달라"로 다시 온 일: 다시 얹은 앞 PR의 끝과 충돌한 파일 */
   private previous: Replayed | null = null;
   /** 저장소의 선언에서 읽은 환경과 이 일의 명령 (P2) */
   private env: CodeEnv | null = null;
+  private readonly project: JobProject | null;
 
   constructor(
     private readonly job: Job,
@@ -66,7 +67,9 @@ export class CodeStage implements SandboxStage {
     private readonly log: RunLog,
     /** 기기 토큰으로 연 서버 (code_credential · code_pull_opened). 결재는 작업 토큰으로 따로 연다 */
     private readonly server: MoidaServer | null = null,
-  ) {}
+  ) {
+    this.project = JobProject.of(job);
+  }
 
   /** PR을 열어 결재를 올릴 차례인가 (JobRun이 결과물을 올린 뒤 requestApproval을 부른다) */
   get awaitsApproval(): boolean {
@@ -88,9 +91,7 @@ export class CodeStage implements SandboxStage {
     if (!this.spec) return this.job;
     const brief = [
       this.spec.brief(prompts),
-      ...(this.spec.mapsProject && this.env
-        ? [this.env.mapBrief(prompts, this.job.project)]
-        : []),
+      ...(this.spec.mapsProject && this.env ? [this.env.mapBrief(prompts, this.project)] : []),
     ].join('\n\n');
     return this.job.withBrief(
       this.previous === null ? brief : `${brief}\n\n${this.replayBrief(prompts)}`,
@@ -159,12 +160,11 @@ export class CodeStage implements SandboxStage {
     }
     const repo = this.repo;
     // 선언 파일에서 환경을 읽고 (러너의 깨끗한 clone에서, 실행 없이) 이 일의 명령을 정한다
-    const env = await CodeEnv.read(room.cleanDir, spec, this.job.project, this.config.egressAllowFile);
+    const env = await CodeEnv.read(room.cleanDir, spec, this.project, this.config.egressAllowFile);
     this.env = env;
-    spec = spec.withCommands(env.setup, env.checks);
-    this.spec = spec;
+    spec = this.spec = spec.withCommands(env.setup, env.checks);
     for (const line of env.lines()) note(new RunEvent(RunEvent.READ, line, 0));
-    await env.report(this.job, this.config, spec.mapsProject, this.log);
+    await env.report(this.job, this.project, this.config, spec.mapsProject, this.log);
     note(
       new RunEvent(
         RunEvent.RESULT,
@@ -275,15 +275,8 @@ export class CodeStage implements SandboxStage {
     this.log.info(
       `${this.job.taskId}: ${spec.branch}에 올렸어요 (${head.slice(0, 7)}, 파일 ${files.length}개)`,
     );
-    const report = new CodeReport(
-      spec,
-      repo.baseSha,
-      head,
-      files,
-      checks,
-      brief,
-      this.env?.lines() ?? [],
-    );
+    const env = this.env?.lines() ?? [];
+    const report = new CodeReport(spec, repo.baseSha, head, files, checks, brief, env);
     if (this.credential === null)
       return RunEnding.submit('올렸어요', RunResult.done(report.text(), redactor));
     // code-github: draft PR을 열고(있으면 본문만 고침) 남긴다. 결재는 결과물 뒤에 JobRun이 올린다
@@ -301,28 +294,8 @@ export class CodeStage implements SandboxStage {
    * 올리면 null (작업은 결재 대기가 된다), 못 올리면 실패로 끝낼 그 끝
    */
   async requestApproval(signal: AbortSignal, redactor: Redactor): Promise<RunEnding | null> {
-    const { approval } = this;
-    if (approval === null || signal.aborted) return null;
-    const failed = (error: string) => RunEnding.submit(error, RunResult.failed(error, redactor));
-    if (!this.job.runToken) return failed('작업 토큰이 없어 결재를 올리지 못했어요');
-    const asAgent = new MoidaServer(new McpClient(this.config.mcpUrl, this.job.runToken));
-    try {
-      await asAgent.requestApproval({
-        requestId: `code-merge:${this.job.taskId}:${approval.version}`,
-        action: CodeStage.MERGE_ACTION,
-        targetKind: CodeStage.PULL_TARGET,
-        targetId: approval.pullId,
-        targetVersion: approval.version,
-        note: approval.note,
-      });
-      return null;
-    } catch (error) {
-      if (error instanceof ToolRefused)
-        return failed(
-          `PR을 열었지만 결재를 올리지 못했어요: ${error.message} (에이전트의 결재 동작에 ${CodeStage.MERGE_ACTION}가 있어야 해요)`,
-        );
-      return failed(`PR을 열었지만 결재를 올리지 못했어요: ${(error as Error).message}`);
-    }
+    if (this.approval === null || signal.aborted) return null;
+    return CodeMergeAsk.send(this.job, this.config, this.approval, redactor);
   }
 
   /** code_credential. 받지 못하면 그 끝(실패 · 돌려줌), 그만뒀으면 null */

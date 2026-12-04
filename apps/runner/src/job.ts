@@ -274,11 +274,6 @@ export class Job {
   }
 
   /** 콘솔에 넣은 AI 토큰이 도는지 보는 일 */
-  /** 이 일의 프로젝트 (next_jobs의 project). 없으면 null */
-  get project(): JobProject | null {
-    return this.notes.find((n): n is JobProject => n instanceof JobProject) ?? null;
-  }
-
   get isAiTest(): boolean {
     return this.kind === Job.AI_TEST;
   }

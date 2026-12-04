@@ -106,7 +106,9 @@ export class SaveProjectMapInput extends BaseRequest {
             : { map: f.optionalText('map', Project.MAP_MAX) ?? '' }),
           ...(body.stack === undefined
             ? {}
-            : { stack: f.optionalTextList('stack', Project.STACK_MAX, Project.STACK_ITEM_MAX) ?? [] }),
+            : {
+                stack: f.optionalTextList('stack', Project.STACK_MAX, Project.STACK_ITEM_MAX) ?? [],
+              }),
           ...(body.commands === undefined
             ? {}
             : { commands: Object.fromEntries(f.textMap('commands', Project.COMMAND_MAX)) }),

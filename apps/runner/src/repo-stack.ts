@@ -136,7 +136,10 @@ export class RepoStack {
       const name = names.find((n) => typeof scripts[n] === 'string' && scripts[n] !== '');
       return name ? `${pm} run ${name}` : undefined;
     };
-    const deps = { ...StackManifest.record(pkg.dependencies), ...StackManifest.record(pkg.devDependencies) };
+    const deps = {
+      ...StackManifest.record(pkg.dependencies),
+      ...StackManifest.record(pkg.devDependencies),
+    };
     const version = versions.get('node');
     const commands: StackCommands = { setup };
     const found = {
@@ -179,7 +182,10 @@ export class RepoStack {
     if (/\bruff\b/.test(text)) commands.lint = `${via}ruff check .`;
     const version = versions.get('python');
     return {
-      stack: [version ? `python ${version}` : 'python', ...(uv ? ['uv'] : poetry ? ['poetry'] : [])],
+      stack: [
+        version ? `python ${version}` : 'python',
+        ...(uv ? ['uv'] : poetry ? ['poetry'] : []),
+      ],
       commands,
       hosts: ['pypi.org', 'files.pythonhosted.org'],
     };
