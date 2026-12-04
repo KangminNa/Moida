@@ -770,3 +770,37 @@ export interface VerdictRow {
   created_at: Date;
 }
 export type VerdictNew = Partial<VerdictRow> & Pick<VerdictRow, 'id' | 'space_id' | 'task_id' | 'agent_id' | 'kind' | 'target' | 'round' | 'verdict'>;
+
+/** task.work_items.kind (값 목록 CHECK) */
+export const WORK_ITEM_KIND = ['feature', 'bug', 'design', 'refactor', 'chore'] as const;
+export type WorkItemKind = (typeof WORK_ITEM_KIND)[number];
+/** task.work_items.status (값 목록 CHECK) */
+export const WORK_ITEM_STATUS = ['waiting', 'active', 'review', 'done', 'dropped'] as const;
+export type WorkItemStatus = (typeof WORK_ITEM_STATUS)[number];
+/** task.work_items.stage (값 목록 CHECK) */
+export const WORK_ITEM_STAGE = ['plan', 'design', 'architect', 'build', 'test', 'review', 'ship'] as const;
+export type WorkItemStage = (typeof WORK_ITEM_STAGE)[number];
+/** task.work_items.stages_by (값 목록 CHECK) */
+export const WORK_ITEM_STAGES_BY = ['owner', 'agent'] as const;
+export type WorkItemStagesBy = (typeof WORK_ITEM_STAGES_BY)[number];
+/** task.work_items */
+export interface WorkItemRow {
+  id: string;
+  space_id: string;
+  project_id: string;
+  title: string;
+  kind: WorkItemKind;
+  status: WorkItemStatus;
+  stage: WorkItemStage | null;
+  stages: readonly string[];
+  stages_by: WorkItemStagesBy | null;
+  description: string;
+  done_when: readonly string[];
+  chat_id: string | null;
+  issue_url: string | null;
+  version: number;
+  created_at: Date;
+  updated_at: Date;
+  closed_at: Date | null;
+}
+export type WorkItemNew = Partial<WorkItemRow> & Pick<WorkItemRow, 'id' | 'space_id' | 'project_id' | 'title' | 'kind'>;

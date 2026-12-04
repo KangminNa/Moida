@@ -41,6 +41,7 @@ import {
 import texts from './task.tools.ko.json';
 import { FindToolTool } from './tool-finder/tool-finder.tool';
 import { ReadUrlTool } from './web/web.tool';
+import { WorkItemAdvanceTool, WorkItemsTool, WorkItemTool } from './work-item/work-item.tool';
 
 // task가 AI에게 여는 MCP 도구 목록. 새 도구는 여기에만 더한다 (mcp 모듈은 모듈별 목록을 모으기만 한다).
 @Injectable()
@@ -87,6 +88,9 @@ export class TaskTools {
     ProjectsTool,
     ProjectTool,
     ProjectMapSaveTool,
+    WorkItemsTool,
+    WorkItemTool,
+    WorkItemAdvanceTool,
   ] as const;
   readonly tools: readonly BaseTool[];
   /** 도구의 설명 · 칸 설명 (AI가 읽는 글). 코드가 아니라 설명서 파일이 기본이다 */
@@ -133,6 +137,9 @@ export class TaskTools {
     projects: ProjectsTool,
     project: ProjectTool,
     projectMapSave: ProjectMapSaveTool,
+    workItems: WorkItemsTool,
+    workItem: WorkItemTool,
+    workItemAdvance: WorkItemAdvanceTool,
   ) {
     this.tools = [
       nextJobs,
@@ -175,6 +182,9 @@ export class TaskTools {
       projects,
       project,
       projectMapSave,
+      workItems,
+      workItem,
+      workItemAdvance,
     ];
   }
 }

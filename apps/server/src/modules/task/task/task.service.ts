@@ -17,6 +17,7 @@ import { ApprovalRepository } from '../approval/approval.repository';
 import { OutputQuery } from '../output/output.query';
 import { RunnerRepository } from '../runner/runner.repository';
 import { SkillQuery } from '../skill/skill.query';
+import { WorkItemQuery } from '../work-item/work-item.query';
 import { CodeScope } from './code-scope';
 import { DelegationPolicy } from './delegation.policy';
 import { Lessons } from './lesson.policy';
@@ -46,6 +47,7 @@ export class TaskService extends BaseService {
     private readonly skills: SkillQuery,
     private readonly plugins: PluginRegistry,
     private readonly packages: PackageService,
+    private readonly workItems: WorkItemQuery,
   ) {
     super(db);
   }
@@ -114,6 +116,11 @@ export class TaskService extends BaseService {
     const now = new Date();
     // 대상 종류를 등록한 기능 패키지의 위임 지킴이가 먼저 본다 (플러그인 API 0.9: 읽기만, 트랜잭션 밖. 거절은 RuleViolation)
     await this.guardTargets(actor, req.subtasks);
+    // 고른 일감(P3)은 이 공간의 열린 일감이어야 한다 (물려받는 일감은 위 작업이 이미 본 것)
+    await this.workItems.assertOpen(
+      actor,
+      req.subtasks.flatMap((s) => (s.workItemId === null ? [] : [s.workItemId])),
+    );
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);
       const parent = await tasks.lock(spaceId, taskId);

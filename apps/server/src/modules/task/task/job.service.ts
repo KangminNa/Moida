@@ -32,6 +32,7 @@ import { PLAN_USAGE_TOOL, type RunnerRow } from '../task.tables';
 import { PlanUsage } from '../usage/plan-usage';
 import { PlanUsageRepository } from '../usage/plan-usage.repository';
 import { RunUsageRepository } from '../usage/run-usage.repository';
+import { WorkItemQuery } from '../work-item/work-item.query';
 import { AiTestResult } from './ai-test-result';
 import { type JobView, NextJobsView } from './job.view';
 import type { ProgressView } from './job-state.view';
@@ -71,6 +72,7 @@ export class JobService extends BaseService {
     private readonly skillUses: SkillUseQuery,
     private readonly profile: ProfileNoteQuery,
     private readonly projects: ProjectQuery,
+    private readonly workItems: WorkItemQuery,
     private readonly plugins: PluginRegistry,
   ) {
     super(db);
@@ -257,6 +259,8 @@ export class JobService extends BaseService {
         await this.profile.forJob(actor, task.spaceId),
         await this.projects.forJob(actor, task.id),
       );
+    // 일감 (P3): 이 일이 가리키는 열린 일감 (단계 · 완료 조건)
+    if (agent) view.withWorkItem(await this.workItems.forJob(actor, task.id));
     // 역할마다 스킬을 키운다 (2026-11-28): 에이전트가 더 고를 스킬 (자기 역할 것을 점수순으로 먼저, 대표는 맡기기만 해서 뺀다)
     if (agent && !agent.lead)
       view.withSkillChoices(

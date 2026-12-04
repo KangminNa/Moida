@@ -1,0 +1,63 @@
+import type { Json } from './json';
+import type { PromptPack } from './prompt-pack';
+
+/** 일감의 단계 이름 (서버의 work_items.stage 값 목록과 같은 차례) */
+const STAGE_NAMES: Readonly<Record<string, string>> = {
+  plan: '기획',
+  design: '디자인',
+  architect: '설계',
+  build: '구현',
+  test: '테스트',
+  review: '검토',
+  ship: '배포',
+};
+
+/**
+ * 일감 (next_jobs의 work_item, docs/운영.md 13.3 P3): 이 일이 속한 열린 일감의 단계 · 완료 조건.
+ * 프로젝트 지도 다음, 할 일보다 앞에 그린다 (틀 work-item). 없으면 단락이 없다
+ */
+export class JobWorkItem {
+  private constructor(
+    readonly id: string,
+    readonly title: string,
+    readonly kind: string,
+    readonly stage: string | null,
+    readonly stages: readonly string[],
+    readonly description: string,
+    readonly doneWhen: readonly string[],
+  ) {}
+
+  static from(raw: Json): JobWorkItem | null {
+    const value = raw.field('work_item');
+    if (typeof value !== 'object' || value === null) return null;
+    const item = raw.child('work_item');
+    const id = item.optionalText('id') ?? '';
+    if (id === '') return null;
+    const list = (key: string) => (Array.isArray(item.field(key)) ? item.texts(key) : []);
+    return new JobWorkItem(
+      id,
+      item.optionalText('title')?.trim() ?? '',
+      item.optionalText('kind') ?? '',
+      item.optionalText('stage') ?? null,
+      list('stages'),
+      item.optionalText('description')?.trim() ?? '',
+      list('done_when'),
+    );
+  }
+
+  /** 지시문 단락 (틀 work-item): 단계 흐름은 한 줄, 지금 단계는 [ ]로 */
+  part(prompts: PromptPack): string {
+    const plan = this.stages.length === 0 ? Object.keys(STAGE_NAMES) : this.stages;
+    return prompts.fill('work-item', {
+      id: this.id,
+      title: this.title,
+      kind: this.kind,
+      stage: this.stage === null ? null : (STAGE_NAMES[this.stage] ?? this.stage),
+      flow: plan
+        .map((s) => (s === this.stage ? `[${STAGE_NAMES[s] ?? s}]` : (STAGE_NAMES[s] ?? s)))
+        .join(' → '),
+      description: this.description === '' ? null : this.description,
+      doneWhen: this.doneWhen.length === 0 ? null : this.doneWhen.map((d) => `- ${d}`).join('\n'),
+    });
+  }
+}

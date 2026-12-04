@@ -127,6 +127,9 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   // 프로젝트 (docs/운영.md 13.2): 관리자만
   'GET /api/projects': 403,
   'GET /api/projects/:id': 403,
+  // 일감 (docs/운영.md 13.3 P3): 관리자만
+  'GET /api/projects/:projectId/work-items': 403,
+  'GET /api/work-items/:id': 403,
   'GET /api/lessons': 403,
   'GET /api/skill-drafts': 403,
   'GET /api/skill-roles/:role': 403,
@@ -172,6 +175,7 @@ const FILL: Readonly<Record<string, string>> = {
   id: '01a1a000-0000-7000-8000-000000000000',
   appId: '01a1a000-0000-7000-8000-000000000001',
   rowId: '01a1a000-0000-7000-8000-000000000002',
+  projectId: '01a1a000-0000-7000-8000-000000000003',
   seq: '1',
   hash: 'a'.repeat(64),
   slug: 'no-such-post',
