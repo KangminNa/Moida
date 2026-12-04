@@ -24,8 +24,8 @@ export class GoldenRuns {
   static readonly K = 2;
   /** 내리지 않은 과제(후보 + 고른 것)의 상한 */
   static readonly LIVE_MAX = 30;
-  /** 한 묶음에 돌릴 고른 과제의 상한 (사용량) */
-  static readonly ACTIVE_MAX = 20;
+  /** 한 번의 후보 고르기에서 올릴 과제의 상한. 고른 과제의 상한은 유형마다다 (GoldenKinds.ACTIVE_PER_KIND) */
+  static readonly PICK_MAX = 6;
   static readonly PREFIX = 'golden:';
   static readonly PICK_PREFIX = 'golden-pick:';
   static readonly REVIEW = ':review';
@@ -97,9 +97,14 @@ export class GoldenRuns {
       .slice(0, GoldenRuns.BATCHES_MAX);
   }
 
-  /** 묶음의 pass^k (%): 채점이 다 끝난 과제 가운데 k번 모두 통과한 몫. 끝난 과제가 없으면 null */
-  static passK(batch: GoldenBatch): number | null {
-    const scored = batch.goldens.filter((g) => g.scored === g.runs && g.runs > 0);
+  /**
+   * 묶음의 pass^k (%): 채점이 다 끝난 과제 가운데 k번 모두 통과한 몫. 끝난 과제가 없으면 null.
+   * ids를 주면 그 과제들만 센다 (유형별 성적, P6)
+   */
+  static passK(batch: GoldenBatch, ids?: ReadonlySet<string>): number | null {
+    const scored = batch.goldens.filter(
+      (g) => g.scored === g.runs && g.runs > 0 && (!ids || ids.has(g.id)),
+    );
     if (scored.length === 0) return null;
     const all = scored.filter((g) => g.passed === g.runs).length;
     return Math.round((all / scored.length) * 100);

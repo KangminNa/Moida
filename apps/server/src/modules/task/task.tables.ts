@@ -302,6 +302,9 @@ export type ExternalToolNew = Partial<ExternalToolRow> & Pick<ExternalToolRow, '
 /** task.golden_tasks.status (값 목록 CHECK) */
 export const GOLDEN_TASK_STATUS = ['proposed', 'active', 'retired'] as const;
 export type GoldenTaskStatus = (typeof GOLDEN_TASK_STATUS)[number];
+/** task.golden_tasks.kind (값 목록 CHECK) */
+export const GOLDEN_TASK_KIND = ['plan', 'design', 'build', 'write', 'research', 'other'] as const;
+export type GoldenTaskKind = (typeof GOLDEN_TASK_KIND)[number];
 /** task.golden_tasks */
 export interface GoldenTaskRow {
   id: string;
@@ -316,6 +319,7 @@ export interface GoldenTaskRow {
   decided_at: Date | null;
   version: number;
   created_at: Date;
+  kind: GoldenTaskKind;
 }
 export type GoldenTaskNew = Partial<GoldenTaskRow> & Pick<GoldenTaskRow, 'id' | 'space_id' | 'source_task_id' | 'agent_id' | 'title' | 'instruction' | 'criteria'>;
 

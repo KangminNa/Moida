@@ -1,9 +1,11 @@
 import { BaseEntity, RuleViolation, TableEntity } from '../../platform';
-import type { GoldenTaskNew, GoldenTaskRow } from '../task.tables';
+import type { GoldenTaskKind, GoldenTaskNew, GoldenTaskRow } from '../task.tables';
 import { GoldenTaskView } from './golden.view';
+import { GoldenKinds } from './golden-kind.policy';
 
 // 골든 과제 하나 (task.golden_tasks, Moda 2 S4a · D10): 내가 맡겨 한 번에 통과한 일을 같은 지시로 다시 돌려 볼 과제.
-// Moda가 후보로 올리고(proposed) 관리자가 고르면(active) 돌린다. 내리면(retired) 돌리지 않는다 (줄은 남는다)
+// Moda가 후보로 올리고(proposed) 관리자가 고르면(active) 돌린다. 내리면(retired) 돌리지 않는다 (줄은 남는다).
+// 유형(kind, P6)마다 고른 과제의 한도와 성적을 따로 본다: 올릴 때 정하고 관리자가 바꾼다
 export class GoldenTask extends TableEntity<GoldenTaskRow, GoldenTaskNew> {
   static readonly CRITERIA_MAX = 8;
   static readonly LINE_MAX = 200;
@@ -19,6 +21,7 @@ export class GoldenTask extends TableEntity<GoldenTaskRow, GoldenTaskNew> {
       instruction: string;
       criteria: readonly string[];
       note: string | null;
+      kind: string;
     },
     now: Date,
   ): GoldenTask {
@@ -38,6 +41,7 @@ export class GoldenTask extends TableEntity<GoldenTaskRow, GoldenTaskNew> {
         title: fields.title.trim().slice(0, 200) || '골든 과제',
         instruction,
         criteria,
+        kind: GoldenTask.kindOf(fields.kind),
         status: 'proposed',
         note: fields.note?.trim().slice(0, GoldenTask.NOTE_MAX) || null,
         decided_at: null,
@@ -51,7 +55,20 @@ export class GoldenTask extends TableEntity<GoldenTaskRow, GoldenTaskNew> {
     return new GoldenTask(row);
   }
 
-  /** 관리자가 고른다 (후보 · 내린 것 모두) */
+  /** 관리자가 유형을 바꾼다. 고른 과제면 새 유형의 한도는 부르는 쪽(GoldenService)이 센다 */
+  reclassify(kind: string): void {
+    this.put('kind', GoldenTask.kindOf(kind));
+  }
+
+  get kind(): GoldenTaskKind {
+    return this.row.kind;
+  }
+
+  get active(): boolean {
+    return this.row.status === 'active';
+  }
+
+  /** 관리자가 고른다 (후보 · 내린 것 모두). 유형의 한도는 부르는 쪽이 센다 */
   activate(now: Date): void {
     if (this.row.status === 'active') return;
     this.put('status', 'active');
@@ -63,6 +80,12 @@ export class GoldenTask extends TableEntity<GoldenTaskRow, GoldenTaskNew> {
     if (this.row.status === 'retired') return;
     this.put('status', 'retired');
     this.put('decided_at', now);
+  }
+
+  private static kindOf(value: string): GoldenTaskKind {
+    const kind = GoldenKinds.parse(value);
+    if (kind === null) throw new RuleViolation('모르는 골든 과제 유형이에요');
+    return kind;
   }
 
   view(): GoldenTaskView {

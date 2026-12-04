@@ -387,7 +387,8 @@
     "input": {
       "task_id": "후보 목록의 task_id (대화 회차)",
       "criteria": "채점의 완료 조건 1~8개 (예 · 아니오로 판정할 수 있는 문장)",
-      "note": "고른 까닭 한 줄"
+      "note": "고른 까닭 한 줄",
+      "kind": "유형: plan(기획) · design(디자인) · build(개발) · write(글) · research(리서치) · other(그 밖). 빼면 그 회차에서 가장 많이 맡긴 역할로 정한다. 고른 과제의 한도와 성적은 유형마다 따로다"
     }
   },
   "propose_lesson": {

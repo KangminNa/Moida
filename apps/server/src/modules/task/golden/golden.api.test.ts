@@ -152,6 +152,10 @@ describe('골든 과제', () => {
     assert.match(String(pick.instruction), /# 골든 과제 후보 고르기/);
     // 앞 시험의 회차도 후보일 수 있어 고르기는 더 일찍 생길 수 있다: 이 시험의 첫 회차는 늘 후보에 있다
     assert.ok(String(pick.instruction).includes(String(turns[0])), '후보마다 task_id');
+    assert.ok(
+      String(pick.instruction).includes(`task_id ${turns[0]} (유형 짐작 other)`),
+      '맡긴 역할이 없는 회차의 유형 짐작은 그 밖',
+    );
     const token = String(pick.run_token);
     const wrong = await call(token, 'task_golden_propose', {
       task_id: randomUUID(),
@@ -165,6 +169,7 @@ describe('골든 과제', () => {
     });
     assert.equal(proposed.ok, true, JSON.stringify(proposed.body));
     assert.equal(proposed.body.status, 'proposed');
+    assert.equal(proposed.body.kind, 'other', 'kind를 빼면 짐작한 유형');
     const again = await call(token, 'task_golden_propose', {
       task_id: turns[0],
       criteria: ['세 줄 요약이다'],
@@ -174,6 +179,23 @@ describe('골든 과제', () => {
 
     let golden = (await list()).goldens[0] as Json;
     assert.deepEqual([golden.status, golden.criteria], ['proposed', ['세 줄 요약이다']]);
+    // 관리자가 유형을 바꾼다 (모르는 값은 막는다)
+    assert.equal(
+      (
+        await api.request('POST', `/api/golden/${golden.id}/kind`, owner, {
+          version: golden.version,
+          kind: 'poem',
+        })
+      ).status,
+      422,
+    );
+    golden = ok(
+      await api.request('POST', `/api/golden/${golden.id}/kind`, owner, {
+        version: golden.version,
+        kind: 'write',
+      }),
+    );
+    assert.equal(golden.kind, 'write');
     golden = ok(
       await api.request('POST', `/api/golden/${golden.id}/activate`, owner, {
         version: golden.version,
@@ -201,6 +223,17 @@ describe('골든 과제', () => {
       passed: 2,
     });
     assert.deepEqual([now.batches[0].batch, now.batches[0].passK], [batch.batch, 100]);
+    assert.deepEqual(
+      now.kinds,
+      [
+        {
+          kind: 'write',
+          active: 1,
+          batches: [{ batch: batch.batch, at: now.batches[0].at, passK: 100 }],
+        },
+      ],
+      '유형별 성적',
+    );
 
     const retired = ok(
       await api.request('POST', `/api/golden/${golden.id}/retire`, owner, {
@@ -214,5 +247,48 @@ describe('골든 과제', () => {
       4,
       '회차 셋 + 후보 고르기 하나 (골든 두 번은 빠진다)',
     );
+  });
+
+  test('고른 과제의 한도는 유형마다다: 다 찬 유형으로는 고르지도 옮기지도 못한다', async () => {
+    const [agent] =
+      await db.sql`SELECT id, space_id FROM task.agents WHERE lead AND deleted_at IS NULL`;
+    const { activePerKind } = await list();
+    // 출처 일은 외래키라 아직 과제가 아닌 작업을 하나씩 쓴다
+    const sources = (
+      await db.sql`
+        SELECT id FROM task.tasks t WHERE space_id = ${agent?.space_id}
+          AND NOT EXISTS (SELECT 1 FROM task.golden_tasks g WHERE g.source_task_id = t.id)
+        LIMIT ${Number(activePerKind) + 3}`
+    ).map((r) => String(r.id));
+    assert.equal(sources.length, Number(activePerKind) + 3, '출처로 쓸 작업이 모자란다');
+    const insert = (kind: string, status: string) => db.sql`
+      INSERT INTO task.golden_tasks (space_id, source_task_id, agent_id, title, instruction, criteria, status, kind)
+      VALUES (${agent?.space_id}, ${sources.pop() as string}, ${agent?.id}, '한도 시험', '지시', ${['조건']}, ${status}, ${kind})
+      RETURNING id, version`;
+    for (let i = 0; i < Number(activePerKind); i++) await insert('design', 'active');
+    const [extra] = await insert('design', 'proposed');
+    const full = await api.request('POST', `/api/golden/${extra?.id}/activate`, owner, {
+      version: extra?.version,
+    });
+    assert.equal(full.status, 422, full.text);
+    assert.match(full.text, /유형마다/);
+    const [other] = await insert('plan', 'active');
+    const moved = await api.request('POST', `/api/golden/${other?.id}/kind`, owner, {
+      version: other?.version,
+      kind: 'design',
+    });
+    assert.equal(moved.status, 422, '고른 과제를 다 찬 유형으로 옮기지 못한다');
+    // 다른 유형은 그대로 고른다
+    const [plan] = await insert('plan', 'proposed');
+    const picked = ok(
+      await api.request('POST', `/api/golden/${plan?.id}/activate`, owner, {
+        version: plan?.version,
+      }),
+    );
+    assert.equal(picked.status, 'active');
+    const kinds = (await list()).kinds as Json[];
+    assert.equal(kinds.find((k) => k.kind === 'design')?.active, Number(activePerKind));
+    assert.equal(kinds.find((k) => k.kind === 'plan')?.active, 2);
+    await db.sql`UPDATE task.golden_tasks SET status = 'retired' WHERE title = '한도 시험'`;
   });
 });
