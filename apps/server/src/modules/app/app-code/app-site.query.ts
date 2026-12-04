@@ -5,7 +5,7 @@ import { App } from '../app/app';
 import { apps } from '../app.schema';
 import type { AppRow } from '../app.tables';
 import { PageFiles } from '../page/page-files';
-import type { AppFileInput, AppScreenInput } from './app-code.input';
+import { type AppFileInput, AppScreenInput } from './app-code.input';
 import { AppCodeQuery } from './app-code.query';
 import { AppCodeBundle } from './app-code-bundle';
 import type { AppCodeFiles } from './app-code-files';
@@ -129,6 +129,30 @@ export class AppSiteQuery extends BaseQuery {
       // 보이는 버전이 바뀌면 곧 반영되게 짧게. 미리 보기는 어디에도 남기지 않는다
       ticket === null ? 'public, max-age=60' : 'private, no-store',
     );
+  }
+
+  /**
+   * 미리 보기 토큰 → 앱 id (platform Lookups 'app-ticket', S5 남은 일): community가 미리 보기 주소의 앱 표 줄 읽기(/<앱>/~<토큰>/_/rows)에서
+   * 그 토큰의 앱을 묻는다. 틀리거나 끝난 토큰 · 없는 앱은 빠진다. 누가 묻든 같다 (토큰이 곧 허락이다)
+   */
+  async ticketApps(_actor: Actor, tokens: readonly string[]): Promise<ReadonlyMap<string, string>> {
+    const now = new Date();
+    const out = new Map<string, string>();
+    for (const token of tokens) {
+      const ticket = AppSiteQuery.openTicket(this.box, token, now);
+      if (!ticket) continue;
+      const [app] = await this.rows(apps, { id: ticket.appId });
+      if (app && (ticket.seq === null || ticket.seq <= app.code_versions)) out.set(token, app.id);
+    }
+    return out;
+  }
+
+  private static openTicket(box: SecretBox, token: string, now: Date): AppTicket | null {
+    try {
+      return AppTicket.open(box, AppScreenInput.ticketOf(token) ?? '', now);
+    } catch {
+      return null;
+    }
   }
 
   /** 볼 수 있는 앱과 토큰. 관리자가 토큰 없이 연 비공개 앱은 토큰 주소로 보낸다 */

@@ -28,6 +28,7 @@ import {
   DataRowInput,
   DataWriteInput,
   FeedInput,
+  PreviewTicketInput,
   PublishRowInput,
 } from './app-data.input';
 import { AppDataQuery } from './app-data.query';
@@ -195,6 +196,7 @@ export class AppDataAdminController {
 // 방문자 읽기 (Moida 2 S5a · S5b, 블로그 → 앱): 누구나, 기본 도메인. 웹이 앱 화면(/<앱>/_/rows · rss.xml)에 넘긴다.
 //   GET api/community/feed/:appId           feed를 선언한 표의 공개한 줄 20개 (처음 공개한 때의 최근 것부터)
 //   GET api/community/rows/:appId/:table    누구나 읽는 표의 줄 (조건 · 정렬 · 개수는 회원 쪽과 같다, 공개하는 표는 공개한 줄만)
+//   GET api/community/rows/preview/:ticket/:table   미리 보기 토큰의 앱 (비공개 앱도), 방문자와 같은 줄 (S5 남은 일)
 @Controller('api/community')
 export class AppFeedController {
   constructor(private readonly rows: AppRowQuery) {}
@@ -202,6 +204,20 @@ export class AppFeedController {
   @Get('feed/:appId')
   feed(@CurrentActor() actor: Actor, @Param('appId') appId: string): Promise<AppFeedView> {
     return this.rows.feed(actor, FeedInput.from(appId));
+  }
+
+  @Get('rows/preview/:ticket/:table')
+  preview(
+    @CurrentActor() actor: Actor,
+    @Param('ticket') ticket: string,
+    @Param('table') table: string,
+    @Query() query: unknown,
+  ): Promise<AppRowsView> {
+    return this.rows.previewList(
+      actor,
+      PreviewTicketInput.from(ticket).ticket,
+      DataListInput.from(table, query),
+    );
   }
 
   @Get('rows/:appId/:table')

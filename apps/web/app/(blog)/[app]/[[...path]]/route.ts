@@ -2,6 +2,8 @@ import type { NextRequest } from 'next/server';
 import type { SpaceInfo } from '../../../_account/types';
 import { appDataAnswer } from '../../../_blog/app-data';
 import { appOfHost } from '../../../_blog/app-domains';
+import { appFileAnswer } from '../../../_blog/app-files';
+import { appRowsAnswer } from '../../../_blog/app-rows';
 import { appHeaders, openFilePolicy, renderStaticScreen } from '../../../_blog/app-screen';
 import { opensApp } from '../../../_blog/apps-domain';
 import { withConsoleLink } from '../../../_blog/console-link';
@@ -16,6 +18,7 @@ import { serverFetch, serverGet, serverRaw } from '../../../_lib/server-api';
 
 // 앱 화면 (/<앱>/…, 스토어 9.4 · 9.13). 앱은 모두 정적 앱이다 (2026-11-28 템플릿 앱 없앰): 주소가 곧 묶음의 파일이다.
 //   /<앱>/files/<이름>        앱 코드의 파일 (서버가 흘려보낸다)
+//   /<앱>/_/file/<표>/<줄>/<칸>  앱 표의 그림 (%5F/file, 미리 보기 아래는 여기서)
 //   /<앱>/~<토큰>/…           미리 보기 (그 토큰의 앱 · 버전, 비공개 앱도 공개된 것처럼)
 //   /<앱>/<경로>              HTML은 <base>와 그 주소의 데이터 블록(moida-data)만 더해 격리 머리글과 함께, 그 밖의 파일은
 //                              서버가 흘려보낸 그대로. 없는 화면 주소(posts/<글> · m/<메뉴> · t/<글> 따위)는 첫 화면이고 앱 JS가 그린다
@@ -49,6 +52,12 @@ export async function GET(request: NextRequest, { params }: Params): Promise<Res
   // 미리 보기 주소 아래의 화면 데이터 (/<앱>/~<토큰>/_/data, moida.data): 그 토큰의 버전 그대로
   if (ticket !== null && parts.length === 2 && parts[0] === '_' && parts[1] === 'data')
     return appDataAnswer(request, app, ticket);
+  // 미리 보기 주소 아래의 앱 표 줄 읽기 (/<앱>/~<토큰>/_/rows, moida.from): 방문자와 같은 줄 (S5 남은 일)
+  if (ticket !== null && parts.length === 2 && parts[0] === '_' && parts[1] === 'rows')
+    return appRowsAnswer(request, app, ticket);
+  // 미리 보기 주소 아래의 앱 표 그림 (/<앱>/~<토큰>/_/file/<표>/<줄>/<칸>, moida.fileUrl): 방문자와 같은 줄 (S5 남은 일)
+  if (ticket !== null && parts.length === 5 && parts[0] === '_' && parts[1] === 'file')
+    return appFileAnswer(app, parts.slice(2), ticket);
   // 미리 보기 주소 아래의 장소 · 주소 찾기 (/<앱>/~<토큰>/_/map/<동작>, moida.map.search): 토큰과 상관없이 같은 찾기
   if (ticket !== null && parts.length === 3 && parts[0] === '_' && parts[1] === 'map')
     return mapSearchAnswer(request, parts[2] ?? '');

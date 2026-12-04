@@ -52,5 +52,7 @@ export function isAppScreenRoot(pathname: string): boolean {
 
 /** 앱 도메인에서 Moida이 그리는 커뮤니티 고정 화면 (/_/…, 스토어 3-2): 화면 머리글을 proxy.ts가 붙인다 */
 export function isMemberScreen(pathname: string): boolean {
+  // 앱 표의 그림(/_/file/…)은 화면이 아니다: 서버가 붙인 sandbox CSP를 그대로 둔다 (S5 남은 일)
+  if (pathname.startsWith('/_/file/')) return false;
   return pathname === '/_' || pathname.startsWith('/_/');
 }

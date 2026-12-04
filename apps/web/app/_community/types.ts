@@ -8,6 +8,7 @@ import type {
   AppRowsView,
   AppTablesView,
 } from '../../../server/src/modules/community/data/app-data.view';
+import type { AppFileView } from '../../../server/src/modules/community/data/app-file.view';
 import type {
   AppFunctionsView,
   FunctionCallView,
@@ -78,6 +79,8 @@ export type AppTableList = ReturnType<AppTablesView['toJSON']>;
 export type AppTableLine = AppTableList['tables'][number];
 /** GET /api/community/admin/:appId/data/:table: 줄 (관리자에게는 쓴 회원까지) */
 export type AppRowPage = ReturnType<AppRowsView['toJSON']>;
+/** POST /api/community/admin/:appId/files: 올린 그림 { hash, mime, size } (표의 file 칸에 넣는 값, S5 남은 일) */
+export type AppFileValue = ReturnType<AppFileView['toJSON']>;
 /** GET /api/community/feed/:appId: 앱 표의 RSS 줄 (Moida 2 S5b, 웹의 /<앱>/rss.xml) */
 export type AppFeed = ReturnType<AppFeedView['toJSON']>;
 /** GET /api/community/admin/rows/:rowId: 공개하는 표의 줄 하나 (승인 화면, S5c) */

@@ -48,6 +48,10 @@ h2 { font-size: 1.1rem; margin: 32px 0 8px; }
 .date { font-size: 0.85rem; margin-left: 8px; }
 .excerpt { margin: 4px 0 0; }
 .body img { max-width: 100%; height: auto; }
+/* 표의 file 칸 그림 (moida.fileUrl): 목록의 작은 그림 · 글의 대표 사진 */
+.thumb { float: right; width: 96px; height: 64px; margin-left: 12px; object-fit: cover; border-radius: 6px; }
+.cover { display: block; width: 100%; max-height: 420px; margin: 8px 0 24px; object-fit: cover; border-radius: 8px; }
+.list li::after { content: ""; display: block; clear: both; }
 .plain { white-space: pre-wrap; }
 .back, .more { display: inline-block; margin-top: 24px; color: var(--accent); }
 .foot {

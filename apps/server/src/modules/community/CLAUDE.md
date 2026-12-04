@@ -15,6 +15,8 @@
   관리자 `api/community/admin/:appId/data`(표 목록 · 줄 읽기 · 넣기 · 지우기) · `…/export`(`tables.json` · `schema.sql` · `data.sql` · `members.json`의 zip). 역할을 바꾸지 않는다.
   남은 데이터 (2026-11-23, 나눔 2026-11-27): `AppDataQuery.heldMembers` · `heldRows`가 앱마다 회원 수 · 앱 데이터 줄 수를 세어 Lookups `app-members` · `app-rows`로 준다 (관리자만, 없는 앱은 빠짐). blog가 앱을 지우기 전에 묻는다: 회원이 있으면 지우지 않고, 줄은 관리자가 내보낸 뒤 함께 지우기(`withData`)를 골랐을 때만 지운다. 지운 앱은 `AppRemovedHandler`(`app.app.changed`의 deleted)가 `AppDataService.dropApp`으로 앱 스키마(`DROP SCHEMA … CASCADE`)와 `app_tables` 줄을 지운다 (서버 자신만, 두 번 받아도 같다). 앱이 살아 있는 동안에는 지우는 DDL이 여전히 없다.
   보관 형식 (Moida 2 S5 남은 일): 관리자 · 에이전트가 쓰는 열린 표(write admin)마다 `community/apps/<앱 id>/<표>.json`(선언 + 줄, `AppDataArchiveQuery`, 늘 비공개 쪽), 복원은 `AppDataRestore`(blog 다음, 같은 트랜잭션에서 `ensure` 뒤 줄을 id째 넣음, 선언은 `AppTableDeclared`로 다시 검사). 회원이 쓰는 표는 싣지 않는다
+  미리 보기의 읽기 (S5 남은 일): `GET api/community/rows/preview/:ticket/:table`(`AppRowQuery.previewList`): 비공개 앱의 미리 보기 토큰(app 모듈의 `AppTicket`, Lookups `app-ticket`으로 앱을 묻는다)으로 방문자와 같은 줄만, `no-store`.
+  그림 칸 `file` (S5 남은 일, 2026-12-04): 값 `{ hash, mime, size }`, 받은 기록 `community.app_files`(`AppFile` · `AppFileRepository`, 앱 · 해시마다 한 줄, 올린 쪽 owner · member · agent · restore). 받는 그림은 `AppFile.receive`가 앞부분으로 본 PNG · JPEG · GIF · WebP · 5MB까지. 올리기 `AppFileService`: 관리자 `POST api/community/admin/:appId/files` · 회원 `POST api/community/files`(`MemberGuard`, 회원이 넣을 수 있는 표에 file 칸이 있을 때만). 본문은 그림 그대로(platform `HttpSetup`이 `…/files`의 image/*를 raw로). 칸에 넣는 값은 `AppFileRefs`(app-file-ref.policy.ts)가 이 앱의 `app_files`에 있는 hash인지 보고 mime · size를 DB 값으로 바꾼다 (넣기 · 고치기 · `app_row_save` · 함수 모두). 보기 `AppFileController`(`AppFileQuery.publicFile` · `previewFile`): 회원 쪽 역할로 줄을 읽어 누구나 읽는 표의 공개한 줄의 그림만, `nosniff` · `default-src 'none'; sandbox`. 파일은 `BlobStore.registerUse('community.app_files.blob_hash')`(`AppFileQuery.usedBlobs`)로 지키고, 보관 형식 `community/apps/<앱>/files/<해시>.<확장자>`(회원이 올린 것 빼고, `AppDataArchiveQuery.pictures` · 복원 `AppDataRestore`가 해시 · 형식을 다시 본다) · 앱 내보내기 zip `files/`에 든다. 지운 앱은 `dropApp`이 줄도 지운다. 에이전트 결과물에서 바로 넣는 길은 task의 Lookups가 있어야 해서 아직 없다 (`agent`는 자리만)
   에이전트의 넣기는 설정 바꾸기 제안 `app_data`(`AppDataService.SETTING` · `rehearseSetting` · `applySetting`, `community-settings.ts`가 등록, 승인 뒤 반영: 원칙 7). 넣기만 한다.
 - `function/`: 앱 함수 (2026-11-28, [docs/앱함수.md](../../../../../docs/앱함수.md), 원칙 11). 앱의 서버 코드는 여기서 돌지 않는다: 서버는 부를지 정하고 함수 칸(`FunctionRunnerGateway` → `apps/functions`의 `POST /invoke`)에 맡긴다.
   묶음 `AppFunctionSet`(`app_functions`, 앱마다 한 줄: 보이는 버전의 함수 · outbound · 비밀 이름 · 코드 해시 · 스케줄의 다음 때)은 `app.app_code.shown`(`AppFunctionsShownHandler` → `AppFunctionService.apply`)으로 맞추고, 지운 앱은 `AppFunctionsRemovedHandler`가 지운다. 비밀값 `AppSecret`(`app_secrets`, 서버 키로 잠금, 관리자만 · 선언한 이름만, `SecretRotation` 등록 `community.app_secrets`). 호출 기록 `AppFunctionCall`(`app_function_calls`, 추가만, 값 · 비밀값 없음, 30일: `AppFunctionCallTrimJob`).
@@ -49,13 +51,13 @@
 - 글 · 댓글 · 신고 API는 앱 도메인의 공개된 회원 글 앱(선언서의 community)에서만: 요청이 온 곳은 `MemberPlace`(앱 id · 출처 · IP, 기본 도메인이면 404), 회원 글 앱인지는 blog가 주는 Lookups `community-app`으로 (아니면 404)
 
 ## 소유 데이터
-스키마 `community`: accounts, account_sessions, members, topics, topic_revisions(추가만), comments, reports, decisions(추가만), terms(추가만), app_tables, app_table_marks, app_row_tasks(에이전트가 만든 줄과 그 일), app_functions, app_secrets, app_function_calls(추가만, 30일)
+스키마 `community`: accounts, account_sessions, members, topics, topic_revisions(추가만), comments, reports, decisions(추가만), terms(추가만), app_tables, app_table_marks, app_row_tasks(에이전트가 만든 줄과 그 일), app_files(앱이 받은 그림), app_functions, app_secrets, app_function_calls(추가만, 30일)
 스키마 `app_<앱 id>` (앱마다, 실행 중에 생긴다): 앱이 선언한 표. 마이그레이션 · 표 인터페이스에 없고 `AppTableRepository`만 다룬다. 역할 `moida_app`(로그인 없음, 이 스키마들에만 권한)은 마이그레이션이 만든다
 
 ## 데이터 묶음
 - 계정: accounts + account_sessions (가입은 계정과 첫 세션을 한 저장에, 로그인은 세션 하나를 더하고, 비밀번호를 바꾸거나 정지 · 탈퇴하면 세션을 끝낸다. `AccountRepository`의 `load` · `lock` 첫 값은 공간 id)
 - 회원(앱 참여): members (`MemberRepository`의 `load` · `lock` 첫 값은 앱 id). 가입은 계정과 회원을, 계정 탈퇴 · 관리자의 비밀번호 초기화는 계정과 회원을 한 트랜잭션에서 쓴다 (잠그는 순서는 계정 → 회원, 초기화는 회원 → 계정: 결정 기록이 회원에 붙어서)
-- 앱 데이터: app_tables + app_table_marks(보인 순서) + 그 앱 스키마의 표 (`AppTableRepository`: `lockApp`으로 앱 단위로 줄 세운다)
+- 앱 데이터: app_tables + app_table_marks(보인 순서) + 그 앱 스키마의 표. 그림: app_files (`AppFileRepository`, 넣기만 · 지운 앱은 함께 지움) (`AppTableRepository`: `lockApp`으로 앱 단위로 줄 세운다)
 - 앱 함수: app_functions + app_secrets (`AppFunctionSetRepository` · `AppSecretRepository`, 지운 앱은 둘을 함께 지운다). 호출 기록: app_function_calls (`AppFunctionCallRepository`, 넣기 · 30일 지난 줄 지우기만)
 - 글: topics + topic_revisions. 댓글: comments. 약관: terms. 신고: reports. 결정 기록: decisions. 모두 `load` · `lock`의 첫 값은 앱 id
 - 같은 모듈의 묶음 넘나들기 (객체설계 4장 예외): 글 · 댓글 · 신고를 쓰는 `TopicService` · `CommentService` · `ReportService`는 쓴 회원의 행을 `MemberRepository.lock`으로 잠근다 (같은 회원의 쓰기를 줄 세워 한도를 정확히 세려고, 회원 행은 바꾸지 않는다). 잠그는 순서는 회원 → 글 · 댓글 · 신고. `ModerationService`는 결정 하나에 대상(글 · 댓글 · 회원) · 열린 신고 · 결정 기록을 한 트랜잭션에서 쓴다 (잠그는 순서는 대상 → 신고)

@@ -1,5 +1,15 @@
-import { ArchiveFile, ArchivePart, RuleViolation, type Sql } from '../../platform';
+import { createHash } from 'node:crypto';
+import {
+  ArchiveBlob,
+  type ArchiveFile,
+  ArchivePart,
+  FileSniff,
+  RuleViolation,
+  type Sql,
+} from '../../platform';
 import { AppDataArchiveQuery } from './app-data-archive.query';
+import { AppFile } from './app-file';
+import { AppFileRepository } from './app-file.repository';
 import { AppTable } from './app-table';
 import { AppTableRepository } from './app-table.repository';
 
@@ -12,21 +22,40 @@ interface RestoredTable {
   rows: readonly Record<string, unknown>[];
 }
 
+/** 보관 파일 하나: 앱이 받은 그림 (칸 종류 file) */
+interface RestoredPicture {
+  appId: string;
+  hash: string;
+  mime: string;
+  body: Buffer;
+}
+
 // 복원에서 community의 몫 (Moida 2 S5 남은 일): 앱 데이터의 표 · 줄 (community/apps/<앱 id>/<표>.json, AppDataArchiveQuery).
 // 앱(blog)을 먼저 들여온 뒤 같은 트랜잭션에서 표를 선언대로 만들고(AppTableRepository.ensure) 줄을 id째 넣는다.
-// 선언은 지금 규칙(AppTableDeclared)으로 다시 검사하고, 선언 밖의 칸은 넣지 않는다. 이벤트를 남기지 않는다
+// 선언은 지금 규칙(AppTableDeclared)으로 다시 검사하고, 선언 밖의 칸은 넣지 않는다. 이벤트를 남기지 않는다.
+// 그림(community/apps/<앱 id>/files/<해시>.<확장자>)은 해시 · 형식을 다시 보고 트랜잭션 전에 저장한 뒤 app_files에 restore로 남긴다
 export class AppDataRestore extends ArchivePart {
   private static readonly PATH = /^community\/apps\/([0-9a-f-]{36})\/([a-z][a-z0-9_]*)\.json$/;
+  private static readonly PICTURE =
+    /^community\/apps\/([0-9a-f-]{36})\/files\/([0-9a-f]{64})\.([a-z]+)$/;
   private static readonly ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
-  private constructor(private readonly tables: readonly RestoredTable[]) {
+  private constructor(
+    private readonly tables: readonly RestoredTable[],
+    private readonly pictures: readonly RestoredPicture[],
+  ) {
     super();
   }
 
   static read(files: readonly ArchiveFile[]): AppDataRestore {
     const tables: RestoredTable[] = [];
+    const pictures: RestoredPicture[] = [];
     for (const file of files) {
       if (!file.path.startsWith('community/')) continue;
+      if (AppDataRestore.PICTURE.test(file.path)) {
+        pictures.push(AppDataRestore.pictureOf(file));
+        continue;
+      }
       const [, appId = '', name = ''] = AppDataRestore.PATH.exec(file.path) ?? [];
       if (!appId) throw new RuleViolation(`모르는 파일이에요: ${file.path}`);
       tables.push(AppDataRestore.tableOf(file, appId, name));
@@ -35,7 +64,19 @@ export class AppDataRestore extends ArchivePart {
       tables.flatMap((t) => t.rows.map((r) => `${t.appId}:${t.name}:${String(r.id)}`)),
       '앱 데이터 줄 id',
     );
-    return new AppDataRestore(tables);
+    return new AppDataRestore(tables, pictures);
+  }
+
+  private static pictureOf(file: ArchiveFile): RestoredPicture {
+    const [, appId = '', hash = '', extension] = AppDataRestore.PICTURE.exec(file.path) ?? [];
+    if (createHash('sha256').update(file.body).digest('hex') !== hash)
+      throw new RuleViolation(`${file.path}: 내용이 파일 이름의 해시와 달라요`);
+    const mime = FileSniff.mimeOf(file.body);
+    if (!mime || AppFile.EXTENSIONS[mime] !== extension)
+      throw new RuleViolation(`${file.path}: 확장자와 다른 형식의 파일이에요`);
+    if (file.body.length > AppFile.MAX_BYTES)
+      throw new RuleViolation(`${file.path}: 그림이 너무 커요`);
+    return { appId, hash, mime, body: file.body };
   }
 
   private static tableOf(file: ArchiveFile, appId: string, name: string): RestoredTable {
@@ -73,7 +114,12 @@ export class AppDataRestore extends ArchivePart {
     return AppDataRestore.present([
       ['앱 데이터 표', this.tables.length],
       ['앱 데이터 줄', this.tables.reduce((n, t) => n + t.rows.length, 0)],
+      ['앱 그림', this.pictures.length],
     ]);
+  }
+
+  override get blobs(): readonly ArchiveBlob[] {
+    return this.pictures.map((p) => new ArchiveBlob(p.body, p.mime));
   }
 
   /** 있는 앱 표의 수. 끝날 때까지 새 표가 끼어들지 못하게 잠근다 */
@@ -97,6 +143,11 @@ export class AppDataRestore extends ArchivePart {
         );
         await tx`INSERT INTO ${tx(AppTable.schemaOf(t.appId))}.${tx(t.name)} ${tx(row)}`;
       }
+    }
+    const files = new AppFileRepository(tx);
+    for (const p of this.pictures) {
+      const blob = { hash: p.hash, mime: p.mime, size: p.body.length };
+      await files.save(AppFile.receive(spaceId, p.appId, blob, 'restore', null, now));
     }
     return [];
   }

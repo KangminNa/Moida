@@ -93,8 +93,8 @@ export class HttpSetup {
 
   private static isImageUpload(req: UploadRequest): boolean {
     const type = String(req.headers['content-type'] ?? '');
-    // 그림을 받는 경로: 글의 사진(…/assets), 사이트 로고(…/logo), 앱 아이콘(…/icon, 스토어 1단계)
-    return type.startsWith('image/') && /\/(?:assets|logo|icon)(?:\?|$)/.test(req.url ?? '');
+    // 그림을 받는 경로: 글의 사진(…/assets), 사이트 로고(…/logo), 앱 아이콘(…/icon, 스토어 1단계), 앱 표의 그림(…/files, 5MB는 받는 쪽이 본다)
+    return type.startsWith('image/') && /\/(?:assets|logo|icon|files)(?:\?|$)/.test(req.url ?? '');
   }
 
   private static isWebhook(req: UploadRequest): boolean {

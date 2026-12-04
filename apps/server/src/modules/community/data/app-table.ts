@@ -5,6 +5,7 @@ import type {
   AppTableRow,
   AppTableWriteRule,
 } from '../community.tables';
+import { AppFileRefs } from './app-file-ref.policy';
 import { AppTableDeclared, type AppTableFeed } from './app-table-declared.policy';
 
 /** 조회의 조건 하나: 칸 · 연산 · 값 (값은 칸의 타입으로 바꾼 것) */
@@ -47,6 +48,8 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
     bool: 'boolean',
     time: 'timestamptz',
     json: 'jsonb',
+    // 이 앱이 받은 그림 하나 { hash, mime, size } (S5 남은 일, AppFileRefs)
+    file: 'jsonb',
   };
   static readonly OPS: Readonly<Record<string, string>> = {
     eq: '=',
@@ -179,6 +182,11 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
     return this.row.columns as Record<string, string>;
   }
 
+  /** file 칸의 이름 (그림을 내보낼 수 있는 칸) */
+  isFileColumn(column: string): boolean {
+    return this.columns[column] === AppFileRefs.TYPE;
+  }
+
   /** 응답에 싣는 칸 이름 (붙인 칸 + 선언한 칸) */
   get columnNames(): readonly string[] {
     return [
@@ -263,7 +271,8 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
         column,
         `조건은 ${Object.keys(AppTable.OPS).join(' · ')}.<값>으로 적어요`,
       );
-    if (type === 'json') throw AppTable.invalid(column, 'json 칸은 조건에 쓸 수 없어요');
+    if (type === 'json' || type === AppFileRefs.TYPE)
+      throw AppTable.invalid(column, `${type} 칸은 조건에 쓸 수 없어요`);
     const text = expression.slice(at + 1);
     const parsed =
       type === 'int' || type === 'number'
@@ -280,8 +289,9 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
 
   /** 정렬에 쓸 칸인가 (json은 정렬하지 않는다). 아니면 InvalidRequest */
   assertSortable(column: string): void {
-    if (this.kindOf(column) === 'json')
-      throw AppTable.invalid('order', 'json 칸으로는 정렬할 수 없어요');
+    const type = this.kindOf(column);
+    if (type === 'json' || type === AppFileRefs.TYPE)
+      throw AppTable.invalid('order', `${type} 칸으로는 정렬할 수 없어요`);
   }
 
   private kindOf(column: string): string {
@@ -322,6 +332,8 @@ export class AppTable extends TableEntity<AppTableRow, AppTableNew> {
         if (at === null || Number.isNaN(at.getTime())) throw bad('ISO 시각 글자로 보내요');
         return at;
       }
+      case AppFileRefs.TYPE:
+        return AppFileRefs.shapeOf(where, value);
       case 'uuid':
         if (typeof value !== 'string' || !AppTable.UUID.test(value)) throw bad('id가 아니에요');
         return value;

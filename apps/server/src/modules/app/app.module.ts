@@ -104,6 +104,7 @@ export class AppsModule implements OnModuleInit, OnApplicationBootstrap {
     private readonly appCode: AppCodeQuery,
     private readonly lookups: Lookups,
     private readonly gate: HostGate,
+    private readonly site: AppSiteQuery,
     private readonly convert: AppCodeConvertService,
   ) {}
 
@@ -141,6 +142,8 @@ export class AppsModule implements OnModuleInit, OnApplicationBootstrap {
     this.lookups.provide('app', (a, ids) => this.apps.names(a, ids));
     this.lookups.provide('app-url', (a, ids) => this.apps.urls(a, ids));
     this.lookups.provide('app-id', (a, slugs) => this.apps.idsBySlug(a, slugs));
+    // 미리 보기 토큰의 앱 (S5 남은 일): community가 미리 보기 주소의 앱 표 줄 읽기에서 묻는다
+    this.lookups.provide('app-ticket', (a, tokens) => this.site.ticketApps(a, tokens));
     // 커뮤니티 앱 (스토어 3-1): community가 공개된 커뮤니티 앱인지 묻는다 (관리자는 공간의 커뮤니티 앱)
     this.lookups.provide('community-app', (a, ids) => this.apps.names(a, ids, true));
     // 회원을 받는 앱 (스토어 12.3): 커뮤니티 앱과 선언서에 members를 적은 앱. community의 회원 API가 묻는다

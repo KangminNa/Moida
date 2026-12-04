@@ -39,7 +39,15 @@ export class AppManifestCheck {
   static readonly TABLES_MAX = 20;
   static readonly COLUMNS_MAX = 30;
   static readonly PERMISSIONS: readonly string[] = ['microphone', 'camera', 'geolocation'];
-  static readonly TYPES: readonly string[] = ['text', 'int', 'number', 'bool', 'time', 'json'];
+  static readonly TYPES: readonly string[] = [
+    'text',
+    'int',
+    'number',
+    'bool',
+    'time',
+    'json',
+    'file',
+  ];
   static readonly READS: readonly string[] = ['anyone', 'member', 'owner', 'admin'];
   static readonly WRITES: readonly string[] = ['member', 'owner', 'admin'];
   /** Moida이 모든 표에 붙이는 칸 */

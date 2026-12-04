@@ -10,6 +10,7 @@ import {
 } from '../../platform';
 import type { SaveRowInput } from './app-data.input';
 import { AppRowSavedView } from './app-data.view';
+import { AppFileRepository } from './app-file.repository';
 import { AppTable } from './app-table';
 import { AppTableRepository } from './app-table.repository';
 
@@ -50,7 +51,10 @@ export class AppRowSaveService extends BaseService {
         throw new RuleViolation(
           `공개하는 표(publish)에만 써요: ${table.name}은 propose_setting app_data로`,
         );
-      const values = this.scrubbed(table.checked(req.values), table);
+      const values = this.scrubbed(
+        await new AppFileRepository(tx).checked(table, req.values),
+        table,
+      );
       let rowId = req.rowId;
       if (rowId === null) {
         const [all] = await tables.countRows(table, null);

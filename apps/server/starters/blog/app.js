@@ -1,6 +1,7 @@
 // 블로그 시작 앱 (Moida 2 S5b, 블로그 → 앱): 글은 이 앱의 표 posts(moida.json: 공개하는 표 · 기록 · RSS)의 줄이다.
 // 첫 화면은 공개한 글 목록, ?id=<글>이면 그 글. 글은 에이전트가 app_row_save로 임시 줄을 쓰고 관리자가 승인하면 공개된다.
-// 본문은 마크다운 글자를 줄 단위로 나눠 그린다 (제목 # · 목록 - · 문단). 모두 textContent로 넣는다: 앱 화면에 HTML을 넣지 않는다
+// 본문은 마크다운 글자를 줄 단위로 나눠 그린다 (제목 # · 목록 - · 문단). 모두 textContent로 넣는다: 앱 화면에 HTML을 넣지 않는다.
+// 대표 사진 cover는 칸 종류 file(그림)이다: moida.fileUrl로 주소를 받아 <img>에 넣는다 (공개한 글의 그림만 보인다)
 (function () {
   var block = document.getElementById('moida-data');
   var data = block ? JSON.parse(block.textContent) : {};
@@ -31,6 +32,14 @@
     });
   }
   // 마크다운 글자 → 문단 · 제목 · 목록 (글자는 그대로, 꾸밈 문법은 그리지 않는다)
+  function cover(row, cls) {
+    if (!row.cover || typeof moida.fileUrl !== 'function') return null;
+    var img = el('img', cls);
+    img.src = moida.fileUrl('posts', row, 'cover');
+    img.alt = '';
+    img.loading = 'lazy';
+    return img;
+  }
   function body(text) {
     var box = el('div', 'body');
     var list = null;
@@ -76,6 +85,8 @@
         var ul = el('ul', 'list');
         res.rows.forEach(function (row) {
           var li = el('li');
+          var thumb = cover(row, 'thumb');
+          if (thumb) li.appendChild(thumb);
           li.appendChild(link(row.title || '제목 없음', '?id=' + encodeURIComponent(row.id)));
           li.appendChild(el('span', 'date', dateText(row.published_at)));
           if (row.summary) li.appendChild(el('p', 'excerpt', row.summary));
@@ -110,6 +121,8 @@
         var article = el('article', 'article');
         article.appendChild(el('h1', null, row.title));
         article.appendChild(el('p', 'date', dateText(row.published_at)));
+        var picture = cover(row, 'cover');
+        if (picture) article.appendChild(picture);
         article.appendChild(body(row.body));
         article.appendChild(link('목록으로', './', 'back'));
         show([article]);

@@ -31,7 +31,7 @@
       "dependsOn": ["platform"],
       "schemas": ["app", "work"],
       "lookups": {
-        "provides": ["app", "app-id", "app-url", "community-app", "member-app"],
+        "provides": ["app", "app-id", "app-ticket", "app-url", "community-app", "member-app"],
         "asks": ["session", "app-members", "app-rows"]
       },
       "registries": {
@@ -77,7 +77,7 @@
           "task-rows",
           "task-row-revisions"
         ],
-        "asks": ["app", "community-app", "member-app"]
+        "asks": ["app", "app-ticket", "community-app", "member-app"]
       }
     },
     "mcp": {
