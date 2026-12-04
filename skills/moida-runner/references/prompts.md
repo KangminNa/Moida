@@ -588,6 +588,21 @@ AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도
 {{/more}}
 {{/conflicts}}
 
+<!-- project-map -->
+# 프로젝트 지도 만들기{{#name}}: {{name}}{{/name}}
+저장소를 읽고 맨 위의 `AGENTS.md`를 쓰거나 고칩니다 (순서는 스킬 moida-code의 "프로젝트 지도 만들기"). 다른 파일은 고치지 않습니다.
+{{#stack}}
+러너가 선언 파일에서 읽은 스택: {{stack}}
+{{/stack}}
+{{#commands}}
+러너가 읽은 명령 (맞는지 저장소에서 확인합니다):
+{{commands}}
+{{/commands}}
+{{#id}}
+다 쓴 뒤 `project_map_save`를 한 번 부릅니다: `project_id` `{{id}}`, `map`은 AGENTS.md의 글 그대로, `stack` · `commands`는 확인한 값.
+답의 `saved`가 false면 관리자가 손으로 고친 지도라 승인을 기다리는 것입니다. 다시 부르지 않고 결과에 그렇게 적습니다.
+{{/id}}
+
 <!-- make -->
 {{#materials}}
 # 재료

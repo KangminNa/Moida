@@ -130,6 +130,9 @@
     "task.project.changed": {
       "fields": ["projectId", "kind", "archived"]
     },
+    "task.project.map_requested": {
+      "fields": ["projectId", "repoId", "requestId", "agentId", "name"]
+    },
     "task.page.built": {
       "fields": ["taskId", "runId", "pageId", "title", "note", "files"]
     },

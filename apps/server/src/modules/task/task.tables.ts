@@ -411,6 +411,9 @@ export type ProjectKind = (typeof PROJECT_KIND)[number];
 /** task.projects.deploy (값 목록 CHECK) */
 export const PROJECT_DEPLOY = ['none', 'ci', 'moida_app'] as const;
 export type ProjectDeploy = (typeof PROJECT_DEPLOY)[number];
+/** task.projects.map_by (값 목록 CHECK) */
+export const PROJECT_MAP_BY = ['owner', 'agent'] as const;
+export type ProjectMapBy = (typeof PROJECT_MAP_BY)[number];
 /** task.projects */
 export interface ProjectRow {
   id: string;
@@ -429,6 +432,9 @@ export interface ProjectRow {
   created_at: Date;
   updated_at: Date;
   archived_at: Date | null;
+  map_by: ProjectMapBy | null;
+  hosts: readonly string[];
+  hosts_blocked: readonly string[];
 }
 export type ProjectNew = Partial<ProjectRow> & Pick<ProjectRow, 'id' | 'space_id' | 'kind' | 'name' | 'slug'>;
 

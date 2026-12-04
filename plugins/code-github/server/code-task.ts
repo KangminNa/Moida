@@ -49,6 +49,8 @@ export function codeTaskRequested(
   instruction: string,
   paths: readonly string[],
   agentId: string | null,
+  /** 프로젝트 지도 만들기 일인가 (러너가 지시문에 지도 만들기 단락을 더한다) */
+  map = false,
 ): DomainEvent {
   const first =
     instruction
@@ -67,6 +69,7 @@ export function codeTaskRequested(
         paths,
         setup: repo.setup,
         checks: repo.checks,
+        ...(map ? { map: true } : {}),
       },
     },
   });

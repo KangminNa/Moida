@@ -66,6 +66,11 @@ export class RunnerConfig {
      * MOIDA_RUNNER_LINEAGES_DIR, 기본은 러너 사용자의 임시 폴더 아래(홈 밖: Claude가 홈을 막는다). 서버 러너는 compose가 /tmp 아래로 정한다
      */
     readonly lineagesDir: string = RunnerConfig.DEFAULT_LINEAGES_DIR,
+    /**
+     * 칸의 나가는 허용 목록 파일 (MOIDA_EGRESS_ALLOW_FILE, egress/allow.txt를 읽기 전용으로 붙인 것).
+     * 코드 작업이 저장소에 필요한 호스트가 허용 목록에 있는지 알리는 데만 쓴다 (목록을 바꾸지 않는다). 없으면 null
+     */
+    readonly egressAllowFile: string | null = null,
   ) {}
 
   /** uid: 이 프로세스의 사용자 (시험이 바꿔 끼운다) */
@@ -97,6 +102,7 @@ export class RunnerConfig {
       RunnerConfig.foldersOf(env),
       slot === null ? RunnerConfig.concurrencyOf(env, paired !== null) : 1,
       RunnerConfig.lineagesDirOf(env),
+      env.MOIDA_EGRESS_ALLOW_FILE?.trim() || null,
     );
   }
 
@@ -116,6 +122,7 @@ export class RunnerConfig {
       this.folders,
       this.concurrency,
       this.lineagesDir,
+      this.egressAllowFile,
     );
   }
 

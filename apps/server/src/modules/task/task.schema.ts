@@ -2,7 +2,8 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, real, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalStatus, ChatDeliver, ChatEffort, ChatStopMode, ChatUpdateKind, ExternalToolAuth, ExternalToolStatus, GoldenTaskStatus, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, ProjectDeploy, ProjectKind, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, SkillDraftAction, SkillDraftStatus, SkillLessonMarkMark, SkillLessonStatus, SkillLessonWrittenBy, SkillPilotPhase, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict } from './task.tables';
+import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalStatus, ChatDeliver, ChatEffort, ChatStopMode, ChatUpdateKind, ExternalToolAuth, ExternalToolStatus, GoldenTaskStatus, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, ProjectDeploy, ProjectKind,
+  ProjectMapBy, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, SkillDraftAction, SkillDraftStatus, SkillLessonMarkMark, SkillLessonStatus, SkillLessonWrittenBy, SkillPilotPhase, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict } from './task.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const xid8Column = customType<{ data: string }>({ dataType: () => 'xid8' });
@@ -333,6 +334,9 @@ export const projects = taskSchema.table('projects', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   archived_at: timestamp('archived_at', { withTimezone: true }),
+  map_by: text('map_by').$type<ProjectMapBy>(),
+  hosts: text('hosts').array().notNull(),
+  hosts_blocked: text('hosts_blocked').array().notNull(),
 });
 
 /** task.run_usage */

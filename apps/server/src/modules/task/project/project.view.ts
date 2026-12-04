@@ -33,6 +33,12 @@ export class ProjectView {
       commands: commandsOf(r.commands),
       /** none 없음 · ci 저장소의 CI · moida_app Moida 앱 */
       deploy: r.deploy ?? 'none',
+      /** 지도 · 스택 · 명령을 마지막으로 정한 쪽: owner 관리자가 손으로 · agent 에이전트 (아직 없으면 null) */
+      mapBy: r.map_by ?? null,
+      /** 저장소의 선언에서 읽은, 준비 · 빌드에 필요한 패키지 저장소 호스트 */
+      hosts: [...(r.hosts ?? [])],
+      /** 그중 작업 칸의 허용 목록에 없던 것 (배포 파일 egress/allow.txt에 더해야 닿는다) */
+      hostsBlocked: [...(r.hosts_blocked ?? [])],
       archivedAt: r.archived_at?.toISOString() ?? null,
       createdAt: r.created_at.toISOString(),
       updatedAt: r.updated_at.toISOString(),
@@ -87,6 +93,47 @@ export class ToolProjectView {
       stack: [...r.stack],
       commands: commandsOf(r.commands),
       deploy: r.deploy,
+    };
+  }
+}
+
+/** project_map_save의 답: 저장했는지, 관리자가 고친 것이라 제안으로 올렸는지 */
+export class ProjectMapSavedView {
+  constructor(
+    private readonly id: string,
+    private readonly version: number,
+    /** 올린 제안 (승인 id). 바로 저장했으면 null */
+    private readonly approvalId: string | null,
+  ) {}
+
+  toJSON() {
+    return {
+      project_id: this.id,
+      version: this.version,
+      saved: this.approvalId === null,
+      /** 관리자가 손으로 고친 지도라 덮지 않고 승인을 기다린다 */
+      proposed_approval_id: this.approvalId,
+    };
+  }
+}
+
+/** get_settings project_maps의 답: 프로젝트마다 지도와 함께 다루는 칸 */
+export class ProjectMapSettingsView {
+  constructor(private readonly rows: readonly Readonly<ProjectRow>[]) {}
+
+  toJSON() {
+    return { items: this.rows.map((r) => ProjectMapSettingsView.line(r)) };
+  }
+
+  static line(r: Readonly<ProjectRow>) {
+    return {
+      id: r.id,
+      name: r.name,
+      version: r.version,
+      map: r.map ?? '',
+      stack: [...(r.stack ?? [])],
+      commands: commandsOf(r.commands),
+      map_by: r.map_by ?? null,
     };
   }
 }

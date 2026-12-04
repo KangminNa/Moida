@@ -19,6 +19,8 @@ export class CodeReport {
     readonly checks: readonly StageCheck[],
     /** AI의 마지막 답 */
     private readonly summary: string,
+    /** 환경에서 알릴 줄 (허용 목록에 없는 호스트 등, CodeEnv.lines) */
+    private readonly env: readonly string[] = [],
   ) {}
 
   /** 결과 글 (PR 본문의 재료) */
@@ -38,6 +40,7 @@ export class CodeReport {
       for (const failed of checks.filter((c) => !c.ok))
         lines.push('', `--- ${failed.name}의 끝부분 ---`, CodeReport.tail(failed.tail));
     }
+    if (this.env.length > 0) lines.push('', '환경:', ...this.env.map((l) => `- ${l}`));
     lines.push('', '요약:', this.summary || '(요약 없음)');
     return lines.join('\n');
   }

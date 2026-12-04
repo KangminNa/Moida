@@ -1,10 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { Actor, BaseQuery, NotFound } from '../../platform';
+import { Actor, BaseQuery, NotFound, SettingActor, type Sql } from '../../platform';
 import type { ProjectRow } from '../task.tables';
 import type { ProjectIdInput } from './project.input';
-import { ProjectListView, ProjectView, ToolProjectsView, ToolProjectView } from './project.view';
+import {
+  ProjectListView,
+  ProjectMapSettingsView,
+  ProjectView,
+  ToolProjectsView,
+  ToolProjectView,
+} from './project.view';
 
-/** 일에 싣는 프로젝트 (next_jobs의 project): 지도가 있는 것만 */
+/** 일에 싣는 프로젝트 (next_jobs의 project): 대화의 프로젝트는 지도가 있는 것만, 코드 작업은 그 저장소의 프로젝트 */
 export type JobProject = Pick<ProjectRow, 'id' | 'name' | 'kind' | 'map' | 'stack' | 'commands'>;
 
 // 프로젝트 읽기 (docs/운영.md 13.2): 콘솔(관리자) · MCP projects · project(read_all: 에이전트와 연결한 AI 도구) · 일을 빌려 줄 때(러너)
@@ -52,7 +58,8 @@ export class ProjectQuery extends BaseQuery {
 
   /**
    * 일을 빌려 줄 때 (next_jobs의 project): 그 일이 속한 대화(위 작업을 거슬러 맨 위 회차의 대화)의 프로젝트.
-   * 대화가 프로젝트를 정하지 않았으면 그 대화의 앱의 프로젝트. 지도가 비었거나 보관했으면 null
+   * 대화가 프로젝트를 정하지 않았으면 그 대화의 앱의 프로젝트. 지도가 비었거나 보관했으면 null.
+   * 코드 작업(payload.code.repo.id)은 그 저장소를 이은 프로젝트가 먼저고, 지도가 비어도 싣는다 (P2: 명령 · 환경 알리기)
    */
   async forJob(actor: Actor, taskId: string): Promise<JobProject | null> {
     actor.assertCan(Actor.RUN);
@@ -65,13 +72,63 @@ export class ProjectQuery extends BaseQuery {
         WHERE up.step < 10
       )
       SELECT p.id, p.name, p.kind, p.map, p.stack, p.commands
-      FROM (SELECT payload FROM up ORDER BY step DESC LIMIT 1) root
-      JOIN task.chats c ON c.id::text = root.payload->'chat'->>'chatId'
-      JOIN task.projects p ON p.space_id = c.space_id AND p.archived_at IS NULL
-        AND (p.id = c.project_id OR (c.project_id IS NULL AND p.app_id = c.app_id))
-      WHERE p.map <> ''
+      FROM task.tasks own
+      JOIN (SELECT payload FROM up ORDER BY step DESC LIMIT 1) root ON true
+      LEFT JOIN task.chats c ON c.id::text = root.payload->'chat'->>'chatId'
+      JOIN task.projects p ON p.space_id = own.space_id AND p.archived_at IS NULL
+        AND (
+          p.repo_id::text = own.payload->'code'->'repo'->>'id'
+          OR (p.map <> '' AND (p.id = c.project_id OR (c.project_id IS NULL AND p.app_id = c.app_id)))
+        )
+      WHERE own.id = ${taskId}
+      ORDER BY (p.repo_id::text = own.payload->'code'->'repo'->>'id') DESC NULLS LAST, p.created_at
       LIMIT 1`;
     return row ?? null;
+  }
+
+  /** 그 작업의 프로젝트 id (project_map_save가 본다: forJob과 같은 줄, 지도가 비어도). 없으면 null */
+  async idOfTask(actor: Actor, taskId: string): Promise<string | null> {
+    actor.assertCan(Actor.AGENT);
+    const [row] = await this.sql<{ id: string }[]>`
+      WITH RECURSIVE up AS (
+        SELECT id, parent_id, payload, 0 AS step FROM task.tasks WHERE id = ${taskId}
+        UNION ALL
+        SELECT t.id, t.parent_id, t.payload, up.step + 1
+        FROM task.tasks t JOIN up ON t.id = up.parent_id
+        WHERE up.step < 10
+      )
+      SELECT p.id
+      FROM task.tasks own
+      JOIN (SELECT payload FROM up ORDER BY step DESC LIMIT 1) root ON true
+      LEFT JOIN task.chats c ON c.id::text = root.payload->'chat'->>'chatId'
+      JOIN task.projects p ON p.space_id = own.space_id AND p.archived_at IS NULL
+        AND (
+          p.repo_id::text = own.payload->'code'->'repo'->>'id'
+          OR p.id = c.project_id OR (c.project_id IS NULL AND p.app_id = c.app_id)
+        )
+      WHERE own.id = ${taskId}
+      ORDER BY (p.repo_id::text = own.payload->'code'->'repo'->>'id') DESC NULLS LAST, p.created_at
+      LIMIT 1`;
+    return row?.id ?? null;
+  }
+
+  /** 쓰는 트랜잭션에서 본 줄 (막힌 저장을 제안으로 만들 때의 지금 값) */
+  async rowOf(tx: Sql, spaceId: string, id: string): Promise<ProjectRow> {
+    const [row] = await tx<ProjectRow[]>`
+      SELECT * FROM task.projects WHERE space_id = ${spaceId} AND id = ${id}`;
+    if (!row) throw new NotFound('프로젝트를 찾을 수 없어요');
+    return row;
+  }
+
+  /** get_settings project_maps: 보관하지 않은 프로젝트의 지도 · 스택 · 명령 */
+  async mapSettings(actor: Actor): Promise<ProjectMapSettingsView> {
+    return new ProjectMapSettingsView(await this.live(SettingActor.spaceOf(actor)));
+  }
+
+  /** 설정 바꾸기 제안의 지금 값 (없으면 NotFound) */
+  async mapNow(actor: Actor, id: string | null): Promise<Record<string, unknown>> {
+    const row = await this.find(SettingActor.spaceOf(actor), String(id), false);
+    return ProjectMapSettingsView.line(row);
   }
 
   private live(spaceId: string): Promise<ProjectRow[]> {

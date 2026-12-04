@@ -2,23 +2,28 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
+import { useRef } from 'react';
 import { api } from '../../../_lib/client-api';
 import { useAction } from '../../../_lib/use-action';
 import { PROJECT_DEPLOY_LABELS, when } from '../../../_task/labels';
 import { useProject } from '../../../_task/live';
 import type { Project } from '../../../_task/types';
 import { STORE_HREF } from '../../menu';
+import { ProjectEnv } from './ProjectEnv';
 import { type ProjectChanges, ProjectForm } from './ProjectForm';
 
 const CONFLICT = '이미 바뀐 프로젝트예요. 최신 내용을 다시 읽었어요';
 
 // 프로젝트 하나 (docs/운영.md 13.2): 머리(이름 · 주소 · 종류 · 배포)와 고치기 폼(설명 · 스택 · 명령 · 지도).
-// 저장소 프로젝트는 여기서 보관한다. 앱 프로젝트는 앱 관리로 가는 링크를 두고, 앱을 지울 때 함께 보관된다
+// 저장소 프로젝트는 여기서 보관하고, 저장소가 이어져 있으면 지도 만들기를 맡긴다 (P2: 설계 에이전트의 코드 작업 → AGENTS.md PR). 앱 프로젝트는 앱 관리로 가는 링크를 두고, 앱을 지울 때 함께 보관된다
 export function ProjectPanel({ id }: { id: string }) {
   const router = useRouter();
   const project = useProject(id);
   const save = useAction();
   const remove = useAction();
+  const mapping = useAction();
+  // 응답을 못 받아 다시 눌러도 일은 하나만 열리게: 성공한 뒤에만 새 요청 id
+  const mapRequest = useRef<string | null>(null);
   const p = project.data;
 
   function edit(current: Project, changes: ProjectChanges) {
@@ -27,6 +32,17 @@ export function ProjectPanel({ id }: { id: string }) {
       () => api('PATCH', `/api/projects/${id}`, { ...changes, version: current.version }),
       { done: '프로젝트 저장', reload: project.reload, conflict: CONFLICT },
     );
+  }
+
+  async function buildMap() {
+    mapRequest.current ??= crypto.randomUUID();
+    const requestId = mapRequest.current;
+    const reply = await mapping.run(
+      'map',
+      () => api('POST', `/api/projects/${id}/map`, { requestId }),
+      { done: '설계 에이전트에게 지도 만들기를 맡겼어요', reload: project.reload },
+    );
+    if (reply?.ok) mapRequest.current = null;
   }
 
   async function archive(current: Project) {
@@ -71,6 +87,16 @@ export function ProjectPanel({ id }: { id: string }) {
               앱 관리
             </Link>
           )}
+          {p.kind === 'repo' && p.repoId && !p.archivedAt && (
+            <button
+              type="button"
+              className="ghost"
+              disabled={mapping.busy !== null}
+              onClick={() => void buildMap()}
+            >
+              지도 만들기
+            </button>
+          )}
           {p.kind === 'repo' && !p.archivedAt && (
             <button
               type="button"
@@ -83,9 +109,10 @@ export function ProjectPanel({ id }: { id: string }) {
           )}
         </div>
       </header>
-      {(project.error ?? remove.problem) && (
-        <p className="error">{project.error ?? remove.problem}</p>
+      {(project.error ?? remove.problem ?? mapping.problem) && (
+        <p className="error">{project.error ?? remove.problem ?? mapping.problem}</p>
       )}
+      {p.kind === 'repo' && <ProjectEnv project={p} />}
       {p.archivedAt ? (
         <p className="note">보관한 프로젝트예요. 고칠 수 없어요</p>
       ) : (

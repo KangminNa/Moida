@@ -31,6 +31,7 @@ x-code-runner: &code-runner
   networks: [code-internal]   # 바깥으로 가는 길 없음. 서버와 egress만 보인다
   volumes:
     - code-pairing:/run/moida-code:ro
+    - ./egress/allow.txt:/etc/moida/allow.txt:ro   # 읽기만: 저장소에 필요한 호스트가 허용 목록에 있는지 러너가 알린다 (P2)
     - /work                 # 칸마다 자기 작업 자리 (익명 볼륨: 메모리가 아니라 디스크). 작업이 끝나면 비운다
   depends_on:
     server:
@@ -43,6 +44,7 @@ x-code-runner-env: &code-runner-env
   MOIDA_RUNNER_PAIRING_FILE: /run/moida-code/pairing   # 칸 하나에 일 하나 (MOIDA_RUNNER_CONCURRENCY를 보지 않는다)
   HTTPS_PROXY: http://egress:3128   # git · npm · AI CLI는 프록시로만 나간다
   HTTP_PROXY: http://egress:3128    # 평문 HTTP는 프록시가 거절한다 (405)
+  MOIDA_EGRESS_ALLOW_FILE: /etc/moida/allow.txt   # 허용 목록의 사본 (읽기만). 목록을 바꾸는 길은 배포뿐이다
   NO_PROXY: moida-server            # 러너 · AI CLI가 MCP로 서버에 닿을 때는 바로
   NODE_USE_ENV_PROXY: "1"           # 러너의 fetch도 위 프록시 설정을 따른다: GitHub PR API는 프록시로, 서버는 NO_PROXY로 바로 (Node 24)
   CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"   # 허용 목록 밖의 텔레메트리 · 오류 보고를 보내지 않는다

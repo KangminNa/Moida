@@ -48,7 +48,23 @@ export class CodeSpec {
     readonly checks: readonly string[],
     /** code-github가 등록한 저장소. 없으면 PR · 결재 없이 브랜치까지 */
     readonly repoId: string | null = null,
+    /** 프로젝트 지도 만들기 일인가 (payload.code.map, docs/운영.md 13.2 P2): 지시문에 틀 project-map을 더한다 */
+    readonly mapsProject: boolean = false,
   ) {}
+
+  /** 이 일에 쓸 명령으로 바꾼 것 (CodeEnv가 저장소 설정 → 프로젝트 → 선언에서 읽은 값 순서로 정한다) */
+  withCommands(setup: string | null, checks: readonly string[]): CodeSpec {
+    return new CodeSpec(
+      this.taskId,
+      this.repoUrl,
+      this.base,
+      this.paths,
+      CodeSpec.command(setup, 'setup', CodeSpec.SETUP_MAX),
+      CodeSpec.checksOf([...checks]),
+      this.repoId,
+      this.mapsProject,
+    );
+  }
 
   static from(taskId: string, raw: unknown): CodeSpec {
     if (!CodeSpec.TASK_ID.test(taskId)) throw new CodeSpecProblem(`작업 id가 틀려요: ${taskId}`);
@@ -66,6 +82,7 @@ export class CodeSpec {
       ),
       CodeSpec.checksOf(code.checks ?? []),
       CodeSpec.repoIdOf(repo.id),
+      code.map === true,
     );
   }
 

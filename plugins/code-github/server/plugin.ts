@@ -16,6 +16,7 @@ import {
   RequestCode,
   UpdateRepo,
 } from './operations';
+import { MapRequested } from './project-map';
 
 // 코드 작업을 내 서버의 Forgejo와 잇는 기능 패키지 (코드 작업 4단계, docs/코드작업.md, Moida 2 S2 코드 공장).
 // GitHub는 Forgejo의 미러로만 쓴다 (D3): Moida는 GitHub API를 부르지 않는다. 이름 code-github는 옛 이름 그대로다.
@@ -49,6 +50,8 @@ export default class CodeGithubPlugin extends BasePlugin {
     moida.addOperation(new AskTask());
     moida.addOperation(new GetAsk());
     moida.onEvent('task.approval.granted', new StartAsked());
+    // 프로젝트 지도 만들기 (P2): 코어의 요청을 받아 설계 에이전트의 코드 작업을 연다
+    moida.onEvent('task.project.map_requested', new MapRequested());
     for (const closed of ['rejected', 'revision_requested', 'cancelled'])
       moida.onEvent(`task.approval.${closed}`, new DropAsked());
   }

@@ -1,6 +1,11 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post } from '@nestjs/common';
 import { type Actor, CurrentActor, VersionInput } from '../../platform';
-import { CreateProjectInput, ProjectIdInput, UpdateProjectInput } from './project.input';
+import {
+  CreateProjectInput,
+  ProjectIdInput,
+  RequestProjectMapInput,
+  UpdateProjectInput,
+} from './project.input';
 import { ProjectQuery } from './project.query';
 import { ProjectService } from './project.service';
 import type { ProjectListView, ProjectView } from './project.view';
@@ -36,6 +41,16 @@ export class ProjectController {
     @Body() body: unknown,
   ): Promise<ProjectView> {
     return (await this.service.update(actor, UpdateProjectInput.from(id, body))).view();
+  }
+
+  /** 지도 만들기: 설계 에이전트가 저장소를 읽어 AGENTS.md를 PR로 올리고 지도를 남긴다 */
+  @Post(':id/map')
+  async requestMap(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<ProjectView> {
+    return (await this.service.requestMap(actor, RequestProjectMapInput.from(id, body))).view();
   }
 
   @Delete(':id')

@@ -10,11 +10,25 @@ import {
 import { PROJECT_DEPLOY, type ProjectNew, type ProjectRow } from '../task.tables';
 import { ProjectView } from './project.view';
 
+/** 지도와 함께 다루는 칸의 바꿀 값 (에이전트의 저장 · 제안) */
+export type ProjectMapChanges = {
+  map?: string;
+  stack?: readonly string[];
+  commands?: Readonly<Record<string, string>>;
+};
+
+/** 러너가 저장소의 선언에서 읽은 환경 */
+export type ProjectDetected = Omit<ProjectMapChanges, 'map'> & {
+  hosts?: readonly string[];
+  hosts_blocked?: readonly string[];
+};
+
 // 프로젝트 하나 (task.projects, docs/운영.md 13.2): 소프트웨어 하나의 작업 단위.
 // 저장소 프로젝트(repo)는 관리자가 만들고, 앱 프로젝트(app)는 앱이 생길 때 서버가 만들어 앱의 이름 · 주소를 따라간다.
 // 지도(map) · 스택 · 명령은 그 프로젝트의 대화에서 도는 일의 지시문에 실린다. 지우지 않고 보관한다 (archived_at)
 export class Project extends TableEntity<ProjectRow, ProjectNew> {
   static readonly CHANGED = 'task.project.changed';
+  static readonly MAP_REQUESTED = 'task.project.map_requested';
   static readonly NAME_MAX = 60;
   static readonly SLUG_MAX = 30;
   static readonly DESCRIPTION_MAX = 200;
@@ -82,6 +96,11 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
       return value;
     },
   };
+
+  /** 지도와 함께 다루는 칸: 관리자가 손으로 고치면 에이전트가 덮지 못한다 (원칙 3, map_by) */
+  static readonly MAP_COLUMNS = ['map', 'stack', 'commands'] as const;
+  static readonly HOSTS_MAX = 20;
+  private static readonly HOST = /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
   /** 저장소 프로젝트 (관리자가 만든다) */
   static open(spaceId: string, fields: Partial<Unchecked<ProjectRow>>, now: Date): Project {
@@ -152,8 +171,91 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
     const before = this.row;
     this.accept(changes, Project.RULES);
     if (this.row === before) return;
+    if (Project.MAP_COLUMNS.some((c) => !Project.same(before[c], this.row[c])))
+      this.put('map_by', 'owner');
     this.put('updated_at', now);
     this.record(this.changed());
+  }
+
+  /** 지도 · 스택 · 명령을 마지막으로 정한 쪽 (owner · agent, 아직 없으면 null) */
+  get mapBy(): ProjectRow['map_by'] {
+    return this.row.map_by ?? null;
+  }
+
+  /** 에이전트가 저장하려는 값이 관리자가 손으로 고친 것을 덮는가 (그러면 저장하지 않고 제안으로 올린다) */
+  heldFor(changes: ProjectMapChanges): boolean {
+    return this.mapBy === 'owner' && Object.keys(this.mapDiff(changes)).length > 0;
+  }
+
+  /** 받은 값 중 지금과 다른 칸 (규칙을 지난 값으로) */
+  mapDiff(changes: ProjectMapChanges): ProjectMapChanges {
+    const out: Record<string, unknown> = {};
+    if (changes.map !== undefined && Project.RULES.map?.(changes.map) !== (this.row.map ?? ''))
+      out.map = Project.RULES.map?.(changes.map);
+    if (
+      changes.stack !== undefined &&
+      !Project.same(Project.RULES.stack?.(changes.stack), this.row.stack ?? [])
+    )
+      out.stack = Project.RULES.stack?.(changes.stack);
+    if (
+      changes.commands !== undefined &&
+      !Project.same(Project.commandsOf(changes.commands), this.row.commands ?? {})
+    )
+      out.commands = Project.commandsOf(changes.commands);
+    return out as ProjectMapChanges;
+  }
+
+  /** 에이전트의 지도 저장 (project_map_save) · 관리자가 승인한 지도 제안. 정한 쪽은 agent가 된다 */
+  saveMap(changes: ProjectMapChanges, now: Date): void {
+    if (this.archived) throw new RuleViolation('보관한 프로젝트는 고칠 수 없어요');
+    // 바뀌는 칸이 없으면 정한 쪽도 그대로 (관리자가 고친 값과 같은 저장이 표시를 바꾸지 않게)
+    if (Object.keys(this.mapDiff(changes)).length === 0) return;
+    this.accept(changes, Project.RULES);
+    this.put('map_by', 'agent');
+    this.put('updated_at', now);
+    this.record(this.changed());
+  }
+
+  /**
+   * 러너가 저장소의 선언에서 읽은 환경 (project_map_save의 detected): 빈 스택 · 없는 명령만 채우고,
+   * 필요한 호스트와 허용 목록에 없던 호스트는 본 대로 맞춘다. 누가 정했는지(map_by)는 바꾸지 않는다
+   */
+  noteDetected(found: ProjectDetected, now: Date): void {
+    if (this.archived) return;
+    const before = this.row;
+    if ((this.row.stack ?? []).length === 0 && found.stack && found.stack.length > 0)
+      this.accept({ stack: found.stack }, Project.RULES);
+    if (found.commands) {
+      const mine = Project.commandsOf(this.row.commands ?? {});
+      const merged = { ...Project.commandsOf(found.commands), ...mine };
+      if (!Project.same(merged, mine)) this.accept({ commands: merged }, Project.RULES);
+    }
+    for (const column of ['hosts', 'hosts_blocked'] as const) {
+      // 허용 목록을 모르는 러너는 필요한 호스트만 알린다: 예전에 본 막힌 호스트는 지운다
+      const hosts = found[column] ?? (column === 'hosts_blocked' && found.hosts ? [] : undefined);
+      if (hosts !== undefined && !Project.same(Project.hostsOf(hosts), this.row[column] ?? []))
+        this.put(column, Project.hostsOf(hosts));
+    }
+    if (this.row === before) return;
+    this.put('updated_at', now);
+    this.record(this.changed());
+  }
+
+  /** 지도 만들기를 맡긴다 (관리자): 저장소를 이은 저장소 프로젝트만. 코드 플러그인이 받아 설계 에이전트의 코드 작업을 연다 */
+  requestMap(requestId: string, agentId: string): void {
+    if (this.archived) throw new RuleViolation('보관한 프로젝트예요');
+    const repoId = this.row.repo_id ?? null;
+    if (this.row.kind !== 'repo' || repoId === null)
+      throw new RuleViolation('저장소를 이은 프로젝트만 지도를 만들 수 있어요');
+    this.record(
+      new DomainEvent(Project.MAP_REQUESTED, 1, this.row.space_id, {
+        projectId: this.id,
+        repoId,
+        requestId,
+        agentId,
+        name: this.row.name,
+      }),
+    );
   }
 
   /** 앱의 이름 · 주소가 바뀌었다 (app.app.changed). 같으면 그대로 */
@@ -194,6 +296,20 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
       kind: this.row.kind,
       archived: this.archived,
     });
+  }
+
+  private static same(a: unknown, b: unknown): boolean {
+    const sorted = (v: unknown) =>
+      typeof v === 'object' && v !== null && !Array.isArray(v)
+        ? Object.fromEntries(Object.entries(v).sort(([x], [y]) => x.localeCompare(y)))
+        : (v ?? null);
+    return JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+  }
+
+  /** 호스트 이름 목록 (소문자, 겹치는 것은 하나로). 호스트 이름이 아닌 것은 뺀다 */
+  private static hostsOf(value: readonly string[]): readonly string[] {
+    const hosts = value.map((h) => h.trim().toLowerCase()).filter((h) => Project.HOST.test(h));
+    return [...new Set(hosts)].slice(0, Project.HOSTS_MAX);
   }
 
   /** 명령: 이름(test · build · dev …) → 명령 한 줄. 빈 줄은 뺀다 */

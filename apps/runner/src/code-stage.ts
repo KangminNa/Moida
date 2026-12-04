@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises';
 import type { AgentUser } from './agent-user';
+import { CodeEnv } from './code-env';
 import { CodeReport } from './code-report';
 import { CodeSpec, CodeSpecProblem } from './code-spec';
 import { ForgePulls, PullRefused } from './forge-pulls';
@@ -55,6 +56,8 @@ export class CodeStage implements SandboxStage {
   private redactor: Redactor | null = null;
   /** "고쳐 달라"로 다시 온 일: 다시 얹은 앞 PR의 끝과 충돌한 파일 */
   private previous: Replayed | null = null;
+  /** 저장소의 선언에서 읽은 환경과 이 일의 명령 (P2) */
+  private env: CodeEnv | null = null;
 
   constructor(
     private readonly job: Job,
@@ -83,7 +86,12 @@ export class CodeStage implements SandboxStage {
   /** AI에게 줄 일: 저장소 · 고칠 곳 · 검사 단락을 더한다 (이어서 고치는 일이면 다시 얹은 것과 충돌한 파일도) */
   aiJob(prompts: PromptPack): Job {
     if (!this.spec) return this.job;
-    const brief = this.spec.brief(prompts);
+    const brief = [
+      this.spec.brief(prompts),
+      ...(this.spec.mapsProject && this.env
+        ? [this.env.mapBrief(prompts, this.job.project)]
+        : []),
+    ].join('\n\n');
     return this.job.withBrief(
       this.previous === null ? brief : `${brief}\n\n${this.replayBrief(prompts)}`,
     );
@@ -150,6 +158,13 @@ export class CodeStage implements SandboxStage {
       throw error;
     }
     const repo = this.repo;
+    // 선언 파일에서 환경을 읽고 (러너의 깨끗한 clone에서, 실행 없이) 이 일의 명령을 정한다
+    const env = await CodeEnv.read(room.cleanDir, spec, this.job.project, this.config.egressAllowFile);
+    this.env = env;
+    spec = spec.withCommands(env.setup, env.checks);
+    this.spec = spec;
+    for (const line of env.lines()) note(new RunEvent(RunEvent.READ, line, 0));
+    await env.report(this.job, this.config, spec.mapsProject, this.log);
     note(
       new RunEvent(
         RunEvent.RESULT,
@@ -260,7 +275,15 @@ export class CodeStage implements SandboxStage {
     this.log.info(
       `${this.job.taskId}: ${spec.branch}에 올렸어요 (${head.slice(0, 7)}, 파일 ${files.length}개)`,
     );
-    const report = new CodeReport(spec, repo.baseSha, head, files, checks, brief);
+    const report = new CodeReport(
+      spec,
+      repo.baseSha,
+      head,
+      files,
+      checks,
+      brief,
+      this.env?.lines() ?? [],
+    );
     if (this.credential === null)
       return RunEnding.submit('올렸어요', RunResult.done(report.text(), redactor));
     // code-github: draft PR을 열고(있으면 본문만 고침) 남긴다. 결재는 결과물 뒤에 JobRun이 올린다

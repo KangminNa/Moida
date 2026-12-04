@@ -175,7 +175,8 @@
     "event:task.approval.revision_requested",
     "event:task.approval.cancelled",
     "job:merge",
-    "job:ci"
+    "job:ci",
+    "event:task.project.map_requested"
   ],
   "capabilities": {
     "code.task.start": {
