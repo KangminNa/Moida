@@ -277,13 +277,15 @@ describe('만들기 작업의 검사 (검증 고리 V)', () => {
       [
         ['결과물 파일', true, '1개'],
         ['index.html', false, '없음'],
+        // 디자인 기준은 앱만이 아니라 모든 만들기 일의 HTML · CSS에 (P4)
+        ['디자인 기준', true, '1개 통과'],
       ],
     );
     assert.match(noDoor[1]?.tail ?? '', /index\.html가 문이에요/);
     const door = await checksOf(fresh, (dir) => writeFile(join(dir, 'index.html'), '<p>문</p>'));
     assert.deepEqual(
       door.map((c) => c.ok),
-      [true, true],
+      [true, true, true],
     );
     const base = PageBase.from(
       Json.of({ page_id: id(7), title: '현황판', direction: '', seq: 2, files: [] }),

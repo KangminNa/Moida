@@ -65,7 +65,7 @@ export class OutputUploader {
     const stage = place.outputsStage === null ? null : `${place.outputsStage}-shots`;
     const batch = await OutputBatch.collect(dir, stage, place.user, signal);
     const files = batch.files.flatMap((f) => {
-      const name = ResultShots.CARD[f.name];
+      const name = ResultShots.cardName(f.name);
       return name ? [f.asShot(name)] : [];
     });
     if (files.length === 0) return 0;

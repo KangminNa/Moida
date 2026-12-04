@@ -613,4 +613,5 @@ export const workItems = taskSchema.table('work_items', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   closed_at: timestamp('closed_at', { withTimezone: true }),
+  design_output_id: uuid('design_output_id'),
 });

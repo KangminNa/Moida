@@ -17,7 +17,7 @@ import { scheduleLabel } from '../../_task/schedule-label';
 import type { Chat, ChatDetail, ChatNews, OutputSaved } from '../../_task/types';
 import { Tick } from '../../_ui/Tick';
 import { STORE_HREF } from '../menu';
-import { ChatBriefForm } from './ChatBriefForm';
+import { ChatAskPanel } from './ChatAskPanel';
 import { useChatTasks } from './ChatBrowser';
 import { ChatCost } from './ChatCost';
 import { changeMessage, type Decision } from './ChatDecisions';
@@ -211,8 +211,6 @@ export function ChatThreadPanel({
 
   const tool = lead.data?.lead?.id === d.chat.agentId ? lead.data.lead.tool : null;
   const last = d.turns.at(-1);
-  const asked =
-    last?.brief && last.status === 'done' ? { taskId: last.taskId, brief: last.brief } : null;
   // 참조는 새 회차에만: 앞 회차가 끝나지 않았거나 맡기 전이면 덧붙인 말이라 받지 않는다 (서버 ChatHistory.waiting과 같은 규칙)
   const refsEnabled = !!partner && !TURN_OPEN.includes(d.turns.at(-1)?.status ?? '');
 
@@ -297,15 +295,8 @@ export function ChatThreadPanel({
         />
         {waking.problem && <p className="error">{waking.problem}</p>}
         {cancelling.problem && <p className="error">{cancelling.problem}</p>}
-        {/* 목표 확인 질문: 마지막 회차가 묻고 끝났으면 (답하면 다음 회차가 생겨 사라진다) */}
-        {asked && (
-          <ChatBriefForm
-            key={asked.taskId}
-            brief={asked.brief}
-            busy={sending.busy !== null}
-            onAnswer={(message) => send({ message })}
-          />
-        )}
+        {/* 목표 확인 질문 · 시안 고르기: 마지막 회차가 묻고 끝났으면 */}
+        <ChatAskPanel turn={last} sending={sending.busy !== null} send={send} />
         {d.card ? (
           <ChatCardForm
             key={`${d.card.id}:${d.card.version}`}

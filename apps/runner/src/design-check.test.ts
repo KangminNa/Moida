@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { describe, test } from 'node:test';
 import { AppCodeEntry } from './app-code-check';
 import { DesignCheck } from './design-check';
+import { TokenUse } from './token-use-check';
 
 // 디자인 기준 검사 (2026-11-24, 스킬 moida-make의 references/design.md 6장)
 
@@ -72,5 +73,32 @@ button { outline: 0; }
   test('대비는 WCAG 값과 같다', () => {
     assert.equal(DesignCheck.ratio('#000', '#fff').toFixed(1), '21.0');
     assert.equal(DesignCheck.ratio('#767676', '#ffffff').toFixed(2), '4.54');
+  });
+});
+
+describe('토큰 밖 색 · 크기 (TokenUse, P4)', () => {
+  const tokens = file(
+    'tokens.css',
+    ':root { --fg: #17181c; --accent: #2563eb; --text-sm: 0.875rem; }',
+  );
+
+  test('토큰을 둔 묶음은 낸 파일의 바로 쓴 색 · 글자 크기를 짚는다 (토큰 정의 · var() · 그림자는 넘어간다)', () => {
+    const css = file(
+      'app.css',
+      'h1 { color: #ff0000; box-shadow: 0 1px 2px rgba(0,0,0,.2); }\np { color: var(--fg, #000); font-size: 13px; }\na:hover { color: var(--accent); }',
+    );
+    const html = file('index.html', '<p style="background: rgb(1, 2, 3)">x</p>');
+    assert.deepEqual(TokenUse.problems([css, html], [tokens, css, html]), [
+      'app.css: 토큰 밖 값 color: #ff0000 · font-size: 13px (var(--토큰)으로)',
+      'index.html: 토큰 밖 값 background: rgb(1, 2, 3) (var(--토큰)으로)',
+    ]);
+  });
+
+  test('토큰이 없는 묶음은 묻지 않고, 디자인 기준 검사에 함께 실린다', () => {
+    const css = file('a.css', 'h1 { color: #ff0000; }');
+    assert.deepEqual(TokenUse.problems([css], [css]), []);
+    const check = DesignCheck.check([css], [tokens, css]);
+    assert.equal(check?.ok, false);
+    assert.match(check?.tail ?? '', /토큰 밖 값 color: #ff0000/);
   });
 });

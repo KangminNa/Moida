@@ -802,5 +802,6 @@ export interface WorkItemRow {
   created_at: Date;
   updated_at: Date;
   closed_at: Date | null;
+  design_output_id: string | null;
 }
 export type WorkItemNew = Partial<WorkItemRow> & Pick<WorkItemRow, 'id' | 'space_id' | 'project_id' | 'title' | 'kind'>;

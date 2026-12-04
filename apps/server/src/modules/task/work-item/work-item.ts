@@ -192,6 +192,21 @@ export class WorkItem extends TableEntity<WorkItemRow, WorkItemNew> {
     this.moveTo(WorkItemStages.SHIP, now);
   }
 
+  /**
+   * 관리자가 시안 고르기 카드에서 고른 시안 (docs/운영.md 13.4, P4): 개발 단계의 출발점. 디자인 단계에 있으면
+   * 다음 단계로 넘긴다 (다음이 배포면 넘기지 않는다: 배포는 승인 뒤). 끝났거나 그만둔 일감에는 고르지 않는다
+   */
+  pickDesign(outputId: string, now: Date): void {
+    if (this.closed) throw new RuleViolation('끝났거나 그만둔 일감이에요');
+    this.put('design_output_id', outputId);
+    const next =
+      this.stage === WorkItemStages.DESIGN
+        ? WorkItemStages.nextOf(WorkItemStages.planOf(this.row.stages), this.stage)
+        : null;
+    if (next !== null && next !== WorkItemStages.SHIP) this.moveTo(next, now);
+    else this.touch(now);
+  }
+
   view(): WorkItemView {
     return new WorkItemView(this.row);
   }

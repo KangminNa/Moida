@@ -16,7 +16,15 @@ import {
 /** 일에 싣는 일감 (next_jobs의 work_item): 그 일의 payload.work_item_id가 가리키는 열린 일감 */
 export type JobWorkItem = Pick<
   WorkItemRow,
-  'id' | 'title' | 'kind' | 'status' | 'stage' | 'stages' | 'description' | 'done_when'
+  | 'id'
+  | 'title'
+  | 'kind'
+  | 'status'
+  | 'stage'
+  | 'stages'
+  | 'description'
+  | 'done_when'
+  | 'design_output_id'
 >;
 
 type CountedRow = WorkItemRow & WorkItemTaskCounts;
@@ -66,7 +74,8 @@ export class WorkItemQuery extends BaseQuery {
   async forJob(actor: Actor, taskId: string): Promise<JobWorkItem | null> {
     actor.assertCan(Actor.RUN);
     const [row] = await this.sql<JobWorkItem[]>`
-      SELECT w.id, w.title, w.kind, w.status, w.stage, w.stages, w.description, w.done_when
+      SELECT w.id, w.title, w.kind, w.status, w.stage, w.stages, w.description, w.done_when,
+             w.design_output_id
       FROM task.tasks t
       JOIN task.work_items w ON w.id::text = t.payload->>'work_item_id' AND w.space_id = t.space_id
       WHERE t.id = ${taskId} AND w.status NOT IN ('done', 'dropped')`;

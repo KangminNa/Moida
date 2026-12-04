@@ -115,6 +115,18 @@ export class BriefAskedView {
   }
 }
 
+/** offer_drafts의 답 (P4): 낸 시안 수 · 그림을 찍지 못한 시안 수. 이 회차는 한두 줄로 답하고 끝낸다 */
+export class DraftsOfferedView {
+  constructor(
+    private readonly offered: number,
+    private readonly unshot: number,
+  ) {}
+
+  toJSON() {
+    return { offered: this.offered, without_shots: this.unshot, next: 'finish_turn' as const };
+  }
+}
+
 /**
  * note_progress의 답 (2026-11-28 진행 장부): 진전 없음이 이어진 수와 계획을 다시 세울 때인지.
  * replan이면 set_plan으로 단계 · 하지 말 것을 다시 정하고(완료 조건은 그대로) 다른 길로 맡긴다

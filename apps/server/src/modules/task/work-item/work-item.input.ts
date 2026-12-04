@@ -68,6 +68,24 @@ export class UpdateWorkItemInput extends BaseRequest {
   }
 }
 
+/** POST /api/work-items/:id/design { version, outputId }: 시안 고르기 카드에서 고른 시안 (P4). 본 version을 함께 보낸다 */
+export class PickDesignInput extends BaseRequest {
+  private constructor(
+    readonly id: string,
+    readonly version: number,
+    readonly outputId: string,
+  ) {
+    super();
+  }
+
+  static from(id: string, raw: unknown): PickDesignInput {
+    return BaseRequest.read(
+      { ...(raw as object), id },
+      (f) => new PickDesignInput(f.uuid('id'), f.version(), f.uuid('outputId')),
+    );
+  }
+}
+
 /** GET /api/work-items/:id · MCP work_item { id } */
 export class WorkItemIdInput extends BaseRequest {
   private constructor(readonly id: string) {

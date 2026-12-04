@@ -25,6 +25,8 @@ export class JobWorkItem {
     readonly stages: readonly string[],
     readonly description: string,
     readonly doneWhen: readonly string[],
+    /** 관리자가 시안 고르기 카드에서 고른 시안 결과물 (P4). 없으면 null */
+    readonly design: string | null,
   ) {}
 
   static from(raw: Json): JobWorkItem | null {
@@ -42,6 +44,7 @@ export class JobWorkItem {
       list('stages'),
       item.optionalText('description')?.trim() ?? '',
       list('done_when'),
+      item.optionalText('design_output_id') ?? null,
     );
   }
 
@@ -58,6 +61,7 @@ export class JobWorkItem {
         .join(' → '),
       description: this.description === '' ? null : this.description,
       doneWhen: this.doneWhen.length === 0 ? null : this.doneWhen.map((d) => `- ${d}`).join('\n'),
+      design: this.design,
     });
   }
 }

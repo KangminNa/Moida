@@ -30,7 +30,7 @@ description: 코드 러너 칸에서 발표 · 표 · 문서 · 도표 · 영상
 - 정해진 이름의 토큰(색 · 간격 · 글자 · 모서리)을 채우고 체크리스트를 지킨다. 색 · 크기를 화면 코드에 직접 적지 않는다.
 - 참고하되 베끼지 않는다: 로고 · 상표 · 문구 · 사진 · 그림 · 코드는 가져오지 않는다.
 
-앱 코드는 러너가 "디자인 기준" 검사(디자인 문서 · 대비 · viewport · lang · 포커스 · 작은 글자 · alt · 움직임)와 "앱 코드 규칙" 검사([references/app-rules.md](references/app-rules.md))로 본다.
+만든 화면은 러너가 "디자인 기준" 검사(대비 · 토큰 밖 값 · viewport · lang · 포커스 · 작은 글자 · alt · 움직임, 앱 코드면 디자인 문서)와 찍어 보는 검사(결과 화면 · 접근성(axe) · 바뀐 화면, [references/design.md](references/design.md) 7장)로 보고, 앱 코드는 "앱 코드 규칙" 검사([references/app-rules.md](references/app-rules.md))도 본다. 시안 여러 벌은 같은 문서 8장 (`draft-N.html`).
 
 **앱 코드의 순서: 디자인 조사 → 규칙대로 만들기 → 검사 → 비교.** 러너 검사가 알려 준 오류는 모두 고친다 (남으면 새 버전이 되지 않는다). 지도 · 메일 구독은 `moida.json`의 `modules`로 붙인다.
 

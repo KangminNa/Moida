@@ -1,7 +1,7 @@
 import { join } from 'node:path';
 import type { AgentUser, FolderEntry } from './agent-user';
 import type { AppCodeBase } from './app-code-base';
-import { AppCodeCheck } from './app-code-check';
+import { AppCodeCheck, AppCodeEntry } from './app-code-check';
 import { DesignDocCheck } from './design-doc-check';
 import type { PageBase } from './page-base';
 import { ZipIndex } from './zip-index';
@@ -17,6 +17,8 @@ export class ShotBundle {
   private static readonly TOTAL_MAX = 48 * 1024 * 1024;
   private static readonly SCREEN = /\.(html?|css)$/i;
   private static readonly HTML = /\.html?$/i;
+  /** 시안 (P4, docs/운영.md 13.4): 디자이너 에이전트가 draft-1.html ~ draft-3.html로 낸 동작하는 HTML */
+  static readonly DRAFT = /^draft-[1-9]\.html$/i;
 
   private constructor(
     readonly files: ReadonlyMap<string, Buffer>,
@@ -29,7 +31,21 @@ export class ShotBundle {
     readonly screens: boolean,
     /** 앱 코드 일인가: 비교는 design.md의 ## 비교에 (아니면 .moida/compare.md) */
     readonly app: boolean,
+    /** 이번에 낸 파일의 이름 (디자인 기준은 이것만 따진다) */
+    readonly made: readonly string[] = [],
+    /** 앞 버전의 묶음: 앞 버전에 문이 있고 이번에 화면을 고쳤을 때만 (스크린샷 비교, P4). 아니면 null */
+    readonly before: ReadonlyMap<string, Buffer> | null = null,
+    /** 찍을 시안 (이름순) */
+    readonly drafts: readonly string[] = [],
   ) {}
+
+  /** 묶음의 파일을 디자인 기준 검사의 모양으로: 글(HTML · CSS)만 내용을 싣는다 */
+  entries(only: ReadonlySet<string> | null = null): AppCodeEntry[] {
+    const text = (name: string, body: Buffer) =>
+      /\.(html?|css)$/i.test(name) ? body.toString('utf8') : null;
+    const all = [...this.files].map(([n, b]) => new AppCodeEntry(n, b.length, text(n, b)));
+    return only === null ? all : all.filter((f) => only.has(f.name));
+  }
 
   /** 묶음 안의 디자인 문서 (앱) */
   get designDoc(): string | null {
@@ -49,6 +65,7 @@ export class ShotBundle {
         if (f.text === null) known.add(f.name);
         else files.set(f.name, Buffer.from(f.text, 'utf8'));
       }
+    const before = new Map(files);
     const packed =
       made.some((f) => f.name === AppCodeCheck.PACKED) && base !== null && 'app' in base;
     const names = packed
@@ -57,9 +74,20 @@ export class ShotBundle {
     const screens = names.some((n) => ShotBundle.SCREEN.test(n));
     const app = base !== null && 'app' in base;
     const has = (name: string) => files.has(name) || known.has(name);
+    const drafts = names.filter((n) => ShotBundle.DRAFT.test(n) && files.has(n)).sort();
     if (base !== null)
       return has(ShotBundle.ENTRY)
-        ? new ShotBundle(files, known, ShotBundle.ENTRY, null, screens, app)
+        ? new ShotBundle(
+            files,
+            known,
+            ShotBundle.ENTRY,
+            null,
+            screens,
+            app,
+            names,
+            screens && before.has(ShotBundle.ENTRY) ? before : null,
+            drafts,
+          )
         : new ShotBundle(
             files,
             known,
@@ -67,10 +95,24 @@ export class ShotBundle {
             `${ShotBundle.ENTRY}가 없어 찍지 않았어요`,
             screens,
             app,
+            names,
+            null,
+            drafts,
           );
-    const html = names.filter((n) => ShotBundle.HTML.test(n)).sort();
+    // 문은 시안이 아닌 HTML: index.html, 없으면 이름순 첫 것
+    const html = names.filter((n) => ShotBundle.HTML.test(n) && !ShotBundle.DRAFT.test(n)).sort();
     const entry = html.includes(ShotBundle.ENTRY) ? ShotBundle.ENTRY : (html[0] ?? null);
-    return new ShotBundle(files, known, entry, null, entry !== null && screens, app);
+    return new ShotBundle(
+      files,
+      known,
+      entry,
+      null,
+      entry !== null && screens,
+      app,
+      names,
+      null,
+      drafts,
+    );
   }
 
   /** 낸 파일을 읽어 묶음에 얹는다. 읽은 이름들 */

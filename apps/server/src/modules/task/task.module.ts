@@ -31,6 +31,7 @@ import { ChatQuery } from './chat/chat.query';
 import { ChatService } from './chat/chat.service';
 import { ChatCardHandler } from './chat/chat-card.handler';
 import { ChatContinueHandler } from './chat/chat-continue.handler';
+import { ChatDraftsService } from './chat/chat-drafts.service';
 import { ChatPublishService } from './chat/chat-publish.service';
 import { ChatResultHandler } from './chat/chat-result.handler';
 import { ChatResultService } from './chat/chat-result.service';
@@ -50,6 +51,7 @@ import { ExternalToolRefreshJob } from './external-tool/external-tool-refresh.jo
 import { ExternalToolTaskHandler } from './external-tool/external-tool-task.handler';
 import { OAuthGateway } from './external-tool/oauth.gateway';
 import { InboxQuery } from './inbox/inbox.query';
+import { DraftOutputQuery } from './output/draft-output.query';
 import { OutputController } from './output/output.api';
 import { OutputPolicy } from './output/output.policy';
 import { OutputQuery } from './output/output.query';
@@ -165,6 +167,9 @@ import { LinkPreviewController } from './web/link-preview.api';
     ChatService,
     // 대화의 소식 (2차 1-1): 끝난 작업 → 소식(ChatUpdateHandler), agent_updates · post_update
     ChatUpdateService,
+    // 시안 고르기 (docs/운영.md 13.4, P4): offer_drafts · 시안 결과물 읽기
+    ChatDraftsService,
+    DraftOutputQuery,
     ChatPublishService,
     ChatUpdateQuery,
     ChatUpdateHandler,

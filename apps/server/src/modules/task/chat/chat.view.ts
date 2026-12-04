@@ -205,7 +205,9 @@ export class ChatTurnView {
       deliver: text(chat?.deliver),
       deliverNote: text(chat?.deliverNote),
       /** 대표가 맡기 전에 물은 목표 확인 질문 (2026-11-20, MCP ask_brief). 묻지 않았으면 null. 답은 다음 회차의 메시지다 */
-      brief: briefOf(chat?.brief),
+      brief: turnPartOf<{ questions: BriefQuestion[] }>(chat?.brief, 'questions'),
+      /** 대표가 낸 디자인 시안 (P4, MCP offer_drafts). 내지 않았으면 null. 고른 시안이 다음 회차의 메시지다 */
+      drafts: turnPartOf<TurnDrafts>(chat?.drafts, 'drafts'),
       outputs: this.outputs
         .filter((o) => o.root === this.t.id)
         .map((o) => ({ id: o.id, name: o.name, kind: o.kind, shot: o.shot })),
@@ -221,15 +223,20 @@ function changesOf(payload: unknown) {
   return Array.isArray(lines) ? (lines as Line[]) : null;
 }
 
-/** 목표 확인 질문 (turn-brief.policy.ts의 TurnBriefRow와 같은 모양, view는 표 인터페이스만 가져온다). 없으면 null */
-function briefOf(brief: unknown) {
-  const b = brief as { summary?: unknown; questions?: unknown } | null | undefined;
-  if (typeof b?.summary !== 'string' || !Array.isArray(b.questions)) return null;
-  return {
-    summary: b.summary,
-    questions: b.questions as { text: string; why: string; choices: string[]; suggested: string }[],
-  };
+/**
+ * 회차에 서버가 적은 묶음 (목표 확인 질문 turn-brief.policy.ts · 디자인 시안 turn-drafts.policy.ts와 같은 모양,
+ * view는 표 인터페이스만 가져온다): 요약과 list 칸의 목록이 있으면 그대로, 없으면 null
+ */
+function turnPartOf<T>(raw: unknown, list: string): (T & { summary: string }) | null {
+  const v = raw as (T & { summary: string } & Record<string, unknown>) | null | undefined;
+  return typeof v?.summary === 'string' && Array.isArray(v[list]) ? v : null;
 }
+type BriefQuestion = { text: string; why: string; choices: string[]; suggested: string };
+type TurnDraft = { outputId: string; name: string; title: string; note: string } & {
+  desktop: string | null;
+  phone: string | null;
+};
+type TurnDrafts = { workItemId: string | null; drafts: TurnDraft[] };
 
 /** 바꾸는 설정 (agent · goal · notice …, 2026-11-15 D). 설정 바꾸기가 아니면 null */
 function settingOf(payload: unknown): string | null {

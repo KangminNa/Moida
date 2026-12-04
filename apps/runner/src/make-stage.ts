@@ -237,6 +237,9 @@ export class MakeStage implements SandboxStage {
     // 결과 화면 찍기 · 참고 화면과 비교 (2026-11-28): 앞 버전 위에 낸 파일을 얹은 묶음을 찍는다
     const base = this.app ? { app: this.app.code } : this.base ? { page: this.base.page } : null;
     const bundle = await ShotBundle.gather(this.agent, dir, files, base);
+    // 디자인 기준 · 토큰 밖 색 · 크기 (P4): 앱만이 아니라 모든 만들기 일의 낸 HTML · CSS를 묶음 전체와 함께 본다
+    const design = DesignCheck.check(bundle.entries(new Set(bundle.made)), bundle.entries());
+    if (design) checks.push(design);
     checks.push(...(await new ResultShots(this.agent, this.room).checks(bundle, signal, note)));
     // 앱의 동작 테스트는 앱 저장소 CI의 Playwright Test와 테스트 에이전트가 한다 (Moida 2 S2, docs/운영.md 9장): 러너 앱 QA는 없앴다
     return checks;

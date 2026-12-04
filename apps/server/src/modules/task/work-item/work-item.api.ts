@@ -2,6 +2,7 @@ import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { type Actor, CurrentActor } from '../../platform';
 import {
   CreateWorkItemInput,
+  PickDesignInput,
   UpdateWorkItemInput,
   WorkItemIdInput,
   WorkItemProjectInput,
@@ -57,5 +58,15 @@ export class WorkItemController {
     @Body() body: unknown,
   ): Promise<WorkItemView> {
     return (await this.service.update(actor, UpdateWorkItemInput.from(id, body))).view();
+  }
+
+  /** 시안 고르기 카드에서 고른 시안 (P4): 디자인 단계였으면 다음 단계로 */
+  @Post(':id/design')
+  async pickDesign(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<WorkItemView> {
+    return (await this.service.pickDesign(actor, PickDesignInput.from(id, body))).view();
   }
 }

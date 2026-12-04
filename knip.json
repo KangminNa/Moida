@@ -12,7 +12,7 @@
     "apps/runner": {
       "entry": ["src/**/*.test.ts", "e2e/**/*.{ts,mjs}"],
       "project": ["src/**/*.ts", "e2e/**/*.{ts,mjs}"],
-      "ignoreDependencies": ["@playwright/mcp"]
+      "ignoreDependencies": ["@playwright/mcp", "axe-core"]
     },
     "apps/egress": { "entry": ["src/**/*.test.ts"], "project": ["src/**/*.ts"] },
     "apps/functions": {

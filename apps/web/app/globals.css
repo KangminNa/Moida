@@ -4900,6 +4900,69 @@ ul.picked > .chip {
   gap: 6px;
 }
 
+/* 시안 고르기 카드 (P4): 시안마다 데스크톱 그림 위에 폰 그림을 겹쳐 놓고 제목 · 설명 · 열기 · 고르기 */
+.drafts-card header {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.drafts-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drafts-item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.drafts-shots {
+  position: relative;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+.drafts-desktop {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: top;
+}
+
+.drafts-phone {
+  position: absolute;
+  right: 8px;
+  bottom: 8px;
+  width: 22%;
+  aspect-ratio: 390 / 844;
+  object-fit: cover;
+  object-position: top;
+  border-radius: 8px;
+  box-shadow: 0 2px 10px var(--shadow);
+}
+
+.drafts-empty {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  color: var(--faint);
+  font-size: 0.8125rem;
+}
+
+.drafts-body {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 /* 에이전트의 판단 (L1 중간 판단 알림): 회차 아래 접지 않는 작은 카드, 무게 high는 왼쪽 진한 줄 */
 .decisions {
   display: flex;

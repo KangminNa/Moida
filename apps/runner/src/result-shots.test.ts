@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, rm, stat, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, test } from 'node:test';
@@ -158,6 +158,31 @@ describe('참고 화면과 비교 (CompareCheck)', () => {
   });
 });
 
+describe('찍은 그림의 결과물 이름 (ResultShots.cardName, P4)', () => {
+  test('이번 화면 · 앞 버전 · 바뀐 곳 · 시안만 올리고 나머지는 올리지 않는다', () => {
+    assert.deepEqual(
+      [
+        'desktop.png',
+        'phone.png',
+        'before-desktop.png',
+        'diff-phone.png',
+        'draft-3-phone.png',
+        'draft-0-phone.png',
+        'other.png',
+      ].map((n) => ResultShots.cardName(n)),
+      [
+        '결과화면-데스크톱.png',
+        '결과화면-폰.png',
+        '앞버전-데스크톱.png',
+        '바뀐곳-폰.png',
+        'draft-3-폰.png',
+        null,
+        null,
+      ],
+    );
+  });
+});
+
 describe('결과 화면 찍기 (ResultShots, 실제 Chromium)', { skip: noBrowser }, () => {
   /** 찍고 검사한다. 남긴 알림도 함께 */
   async function shoot(files: Readonly<Record<string, string>>, base: AppCodeBase | null = null) {
@@ -184,7 +209,8 @@ describe('결과 화면 찍기 (ResultShots, 실제 Chromium)', { skip: noBrowse
     };
     const first = await shoot(files, app([]));
     try {
-      const [screen, compare] = first.checks;
+      const [screen, a11y, compare] = first.checks;
+      assert.deepEqual([a11y?.name, a11y?.ok], ['접근성(axe)', true]);
       assert.deepEqual(
         [screen?.name, screen?.ok, screen?.how],
         ['결과 화면', true, '데스크톱 · 폰'],
@@ -209,6 +235,7 @@ describe('결과 화면 찍기 (ResultShots, 실제 Chromium)', { skip: noBrowse
         again.map((c) => [c.name, c.ok]),
         [
           ['결과 화면', true],
+          ['접근성(axe)', true],
           ['참고 화면과 비교', true],
         ],
       );
@@ -244,7 +271,62 @@ describe('결과 화면 찍기 (ResultShots, 실제 Chromium)', { skip: noBrowse
     const { r, checks } = await shoot({ 'index.html': '<!doctype html><body></body>' });
     try {
       assert.match(checks[0]?.tail ?? '', /빈 화면이에요/);
-      assert.equal(checks.length, 2);
+      // lang 없는 <html>은 axe가 짚는다 (html-has-lang, serious)
+      assert.deepEqual(
+        checks.map((c) => [c.name, c.ok]),
+        [
+          ['결과 화면', false],
+          ['접근성(axe)', false],
+          ['참고 화면과 비교', false],
+        ],
+      );
+      assert.match(checks[1]?.tail ?? '', /html-has-lang/);
+    } finally {
+      await rm(r.workDir, { recursive: true, force: true });
+    }
+  });
+
+  test('시안(draft-N.html)은 문과 따로 크기마다 찍고 시안 화면 검사로 본다 (P4)', async () => {
+    const page = (title: string) =>
+      `<!doctype html><html lang="ko"><head><meta name="viewport" content="width=device-width, initial-scale=1"><title>${title}</title></head><body><main><h1>${title}</h1><p>시안</p></main></body></html>`;
+    const { r, checks } = await shoot({
+      'draft-1.html': page('시안 하나'),
+      'draft-2.html': '<!doctype html><html lang="ko"><title>둘</title><body></body></html>',
+    });
+    try {
+      assert.deepEqual(
+        checks.map((c) => [c.name, c.ok]),
+        [
+          ['시안 화면', false],
+          ['접근성(axe)', true],
+        ],
+      );
+      assert.match(checks[0]?.tail ?? '', /draft-2\.html: 데스크톱\(1280px\): 빈 화면이에요/);
+      const shots = await readdir(join(r.workDir, ResultShots.DIR));
+      for (const n of ['draft-1-desktop.png', 'draft-1-phone.png', 'draft-2-desktop.png'])
+        assert.ok(shots.includes(n), n);
+      assert.equal(ResultShots.cardName('draft-1-desktop.png'), 'draft-1-데스크톱.png');
+    } finally {
+      await rm(r.workDir, { recursive: true, force: true });
+    }
+  });
+
+  test('앞 버전이 있으면 찍어 견주고 바뀐 곳 그림을 낸다 (바뀐 화면, 늘 통과)', async () => {
+    const before =
+      '<!doctype html><html lang="ko"><title>앞</title><body><h1>앞 버전</h1></body></html>';
+    const now =
+      '<!doctype html><html lang="ko"><title>뒤</title><body><h1 style="font-size:64px">새 버전 제목</h1></body></html>';
+    const { r, checks } = await shoot(
+      { 'index.html': now },
+      app([{ name: 'index.html', text: before }]),
+    );
+    try {
+      const diff = checks.find((c) => c.name === '바뀐 화면');
+      assert.equal(diff?.ok, true);
+      assert.match(diff?.how ?? '', /데스크톱 \d+\.\d% · 폰 \d+\.\d%/);
+      const shots = await readdir(join(r.workDir, ResultShots.DIR));
+      for (const n of ['before-desktop.png', 'diff-desktop.png', 'diff-phone.png'])
+        assert.ok(shots.includes(n), n);
     } finally {
       await rm(r.workDir, { recursive: true, force: true });
     }

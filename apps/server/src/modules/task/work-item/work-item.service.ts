@@ -13,12 +13,14 @@ import {
 } from '../../platform';
 import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
+import { DraftOutputQuery } from '../output/draft-output.query';
 import { ProjectQuery } from '../project/project.query';
 import { SettingChanges } from '../setting-change/setting-change.policy';
 import { WorkItem } from './work-item';
 import type {
   AdvanceWorkItemInput,
   CreateWorkItemInput,
+  PickDesignInput,
   UpdateWorkItemInput,
 } from './work-item.input';
 import { WorkItemQuery } from './work-item.query';
@@ -38,6 +40,7 @@ export class WorkItemService extends EntityService<WorkItem> {
     db: Database,
     private readonly query: WorkItemQuery,
     private readonly projects: ProjectQuery,
+    private readonly drafts: DraftOutputQuery,
   ) {
     super(db);
   }
@@ -67,6 +70,16 @@ export class WorkItemService extends EntityService<WorkItem> {
   /** 고치기 (관리자): 본 version이 지금과 다르면 409 */
   update(actor: Actor, req: UpdateWorkItemInput): Promise<WorkItem> {
     return this.changeAsOwner(actor, req, (item) => item.edit(req.changes, req.move, new Date()));
+  }
+
+  /**
+   * 시안 고르기 (관리자, docs/운영.md 13.4 · P4): 고른 결과물이 이 공간의 시안(HTML)인지 본 뒤 일감에 적고,
+   * 디자인 단계였으면 다음 단계로 (WorkItem.pickDesign). 본 version이 지금과 다르면 409
+   */
+  async pickDesign(actor: Actor, req: PickDesignInput): Promise<WorkItem> {
+    actor.assertOwner();
+    await this.drafts.drafts(actor, actor.requireSpace(), [req.outputId]);
+    return this.changeAsOwner(actor, req, (item) => item.pickDesign(req.outputId, new Date()));
   }
 
   /**

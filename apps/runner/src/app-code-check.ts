@@ -1,7 +1,6 @@
 import type { AppCodeBase } from './app-code-base';
 import { AppManifestCheck } from './app-manifest-check';
 import { AppRulesCheck } from './app-rules-check';
-import { DesignCheck } from './design-check';
 import { DesignDocCheck } from './design-doc-check';
 import { MapCreditCheck } from './map-credit-check';
 import { StageCheck } from './stage-check';
@@ -52,9 +51,7 @@ export class AppCodeCheck {
       // 앱 코드 규칙 (references/app-rules.md): 이번에 낸 파일만 따진다 (앞 버전의 파일을 다시 따지지 않는다)
       AppRulesCheck.check([...all.values()], new Set(made.map((f) => f.name))),
     ];
-    // 디자인 기준 (references/design.md): 낸 HTML · CSS가 있을 때만
-    const design = DesignCheck.check(made, [...all.values()]);
-    if (design) checks.push(design);
+    // 디자인 기준(references/design.md)은 앱만이 아니라 모든 만들기 일에서 MakeStage가 본다 (P4, DesignCheck)
     // 디자인 문서 (references/design-research.md): 화면을 냈으면 묶음에 design.md가 있어야 한다
     const doc = DesignDocCheck.check(made, [...all.values()]);
     if (doc) checks.push(doc);

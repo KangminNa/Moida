@@ -9,6 +9,8 @@ export class WorkItemStages {
   static readonly ALL = WORK_ITEM_STAGE;
   /** 승인 뒤에만 들어가는 단계 */
   static readonly SHIP: WorkItemStage = 'ship';
+  /** 시안을 고르면 다음으로 넘어가는 단계 (P4) */
+  static readonly DESIGN: WorkItemStage = 'design';
 
   /** 받은 단계 목록: 겹침을 빼고 정해진 순서로. 모르는 단계면 422, 빈 목록도 422 (정하려면 하나 이상) */
   static listOf(value: readonly string[]): readonly WorkItemStage[] {

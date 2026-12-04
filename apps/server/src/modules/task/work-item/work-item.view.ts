@@ -44,6 +44,8 @@ export class WorkItemView {
       doneWhen: [...(r.done_when ?? [])],
       chatId: r.chat_id ?? null,
       issueUrl: r.issue_url ?? null,
+      /** 시안 고르기 카드에서 고른 시안 결과물 (P4, 아직 없으면 null) */
+      designOutputId: r.design_output_id ?? null,
       /** 이 일감을 가리키는 일 수 · 그중 끝나지 않은 것 */
       tasks: this.counts.tasks,
       openTasks: this.counts.open_tasks,
@@ -122,6 +124,8 @@ export class ToolWorkItemView {
       done_when: [...r.done_when],
       issue_url: r.issue_url ?? null,
       chat_id: r.chat_id ?? null,
+      /** 관리자가 고른 시안 (결과물 id): 개발 단계는 이 시안에서 출발한다 */
+      design_output_id: r.design_output_id ?? null,
     };
   }
 }
