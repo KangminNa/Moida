@@ -1445,7 +1445,8 @@ describe('코드 작업 (작업 공간)', () => {
       const checks = resultOf(task).checks as Json[];
       assert.deepEqual(
         checks.map((c) => [c.name, c.ok, c.retried]),
-        ['결과물 파일', '앱 코드 묶음', '앱 코드 규칙', '디자인 기준', '디자인 문서'].map((n) => [
+        // 디자인 기준은 P4부터 모든 만들기 일에서 앱 검사 뒤에 본다
+        ['결과물 파일', '앱 코드 묶음', '앱 코드 규칙', '디자인 문서', '디자인 기준'].map((n) => [
           n,
           true,
           false,
