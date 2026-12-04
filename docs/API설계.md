@@ -96,6 +96,7 @@
 | 브라우저 푸시 | `GET /api/push/key` → `{ publicKey, subscriptions }` (VAPID 공개 키, base64url), `POST /api/push/subscriptions { endpoint, keys: { p256dh, auth } }` → 204 (브라우저의 `PushSubscription.toJSON()` 그대로. 같은 주소는 한 줄, 알려진 푸시 서비스의 https 주소가 아니면 422), `POST /api/push/subscriptions/delete { endpoint }` → 204, `POST /api/push/test { endpoint }` → `{ sent, failed }` (없는 구독은 404). 모두 주인만 | 7 |
 
 결재는 작업에 묶이지 않는 경우(한도 변경 등)가 있어 작업 아래에 두지 않는다. 결재 메뉴는 위키 제안도 함께 보여 주되, 데이터는 각 모듈이 따로 가진다.
+| 검색 (Moida 3 S2, [검색](검색.md) 13장) | 누구나 `GET /api/search?q=&limit=` → `{ key, reading: { words, region, from, to, categories }, population: { hash, size }, cards, related }`(카드: `{ id, kind, category, title, line, facts, region, startsOn, endsOn, url, sourceName, score, why }`, 방문자는 기본 도메인 사이트의 공간 · 공개 카드만, 곳마다 1분 30번 429, 빈 질문 · 200자 넘음 400, 기록 `search.queries`). 관리자만: `GET /api/search/plan?q=` → 같은 모양 + `ruleIds` · `weightsSeq` · `relatedCategories`(비공개 포함, 기록 없음), `GET /api/cards?q=&category=&cursor=` → `{ items, next }`, `GET /api/cards/:id`, `POST /api/cards { requestId, kind, category, title, line, facts?, region?, startsOn?, endsOn?, topics?, quote?, url, sourceName, license?, visibility?, fetchedAt?, expiresAt?, replaces? }` → `{ status: saved·duplicate·replaced, card }`, `POST /api/cards/:id/visibility { visibility, version }`, `GET /api/search/rules?kind=&status=` → `{ items }`, `POST /api/search/rules { requestId, kind, term, value }`(같은 종류 · 낱말이 이미 쓰는 중이면 409), `PATCH /api/search/rules/:id { status, version }`, `GET /api/search/weights` → `{ current: { seq, values }, items }`, `POST /api/search/weights { requestId, values }`(새 판) | 검색 S2 |
 
 작업 목록의 `lastEvent`는 마지막 실행 기록의 앞 200자다. `POST /api/tasks`의 제목은 지시의 첫 줄, 종류는 `general`이 기본이다. 일 요청 이벤트는 `kind`, `title`, `target*`, `baseVersion`, `priority`까지 적는다.
 
@@ -149,6 +150,8 @@
 | `write` | `basket_get` (글 도구 `blog_*`는 2026-12-02 S5c에 없앴다: `app_rows` · `app_row_save` · `app_row_publish`) | 에이전트 | 5 |
 | `read_*` | `search_sessions`, `get_session` | AI 도구, 에이전트 | 있음 |
 | `read_*` | `search_wikis`, `get_wiki`, `neighbors` | AI 도구, 에이전트 | 6 |
+| `read_public` · `read_all` | `search_cards { q, limit? }` → `GET /api/search`와 같은 모양 (`read_all`이면 비공개 카드까지, 기록의 묻는 쪽 ai) | AI 도구, 에이전트 | 검색 S2 |
+| 작업 토큰 | `save_card { request_id, kind, category, title, line, facts?, region?, starts_on?, ends_on?, topics?, quote?, url, source_name, license?, fetched_at?, expires_at?, replaces? }` → `{ status: saved·duplicate·replaced, card }` (늘 비공개 · 쓴 쪽 ai · task_id) | 에이전트 | 검색 S2 |
 | `tidy` | `submit_changes` | 에이전트 | 6 |
 | `run` | `browser_tab_pending {}` → `{ reads: [{ id, url, blank, shot }] }`, `browser_tab_save { id, title?, body?, error?, shot? }` → `{ id, status }` | 러너 (탭 읽기, `browser-tabs`가 켜져 있을 때만) | 패키지 |
 | `agent` | `browser_read { request_id, urls[≤10], shot? }` → `{ reads: [{ id, url, status }], note }`, `browser_read_result { ids, wait_seconds? }` → `{ reads: [{ id, url, status, title, text, truncated, error, shot }], note }` + 화면 그림(MCP image) | 에이전트(작업 토큰): 서버 브라우저가 화면에 그린 글자 읽기 (로그인 없는 빈 창 · 내부 주소 막음, 2026-11-24) | 패키지 |

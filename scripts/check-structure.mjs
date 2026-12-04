@@ -94,8 +94,12 @@ function checkMenu() {
   const pages = new Set(['/admin']);
   for (const name of readdirSync(adminDir))
     if (existsSync(join(adminDir, name, 'page.tsx'))) pages.add(`/admin/${name}`);
+  // 메뉴는 한 층 아래 화면도 가리킨다 (/admin/search/cards)
   for (const href of hrefs)
-    if (!pages.has(href))
+    if (
+      !pages.has(href) &&
+      !existsSync(join(adminDir, href.replace(/^\/admin\/?/, ''), 'page.tsx'))
+    )
       problems.push(`app/admin/menu.tsx ${href}의 화면이 없어요 (app${href}/page.tsx)`);
   for (const page of pages)
     if (!hrefs.has(page))

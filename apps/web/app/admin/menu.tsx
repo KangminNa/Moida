@@ -113,6 +113,15 @@ export const MENU = [
     ],
   },
   {
+    label: '검색',
+    advanced: false,
+    items: [
+      { href: '/admin/search', name: '검색 시험대', icon: 'compass' },
+      { href: '/admin/search/cards', name: '카드', icon: 'box' },
+      { href: '/admin/search/rules', name: '규칙', icon: 'tools' },
+    ],
+  },
+  {
     label: '설정',
     advanced: false,
     items: [
