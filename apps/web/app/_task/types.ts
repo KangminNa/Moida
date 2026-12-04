@@ -84,6 +84,7 @@ import type {
   UsageView,
 } from '../../../server/src/modules/task/usage/usage.view';
 import type { LinkPreviewView } from '../../../server/src/modules/task/web/link-preview.view';
+import type { WorkItemListView } from '../../../server/src/modules/task/work-item/work-item.view';
 
 // 서버가 돌려주는 모양. import 없는 view 파일의 toJSON()이 원본이다 (API설계 2장).
 // 서버 코드가 웹 번들에 들어가지 않게 반드시 import type으로만 가져온다.
@@ -108,6 +109,9 @@ export type ProfileNote = ProfileList['notes'][number];
 /** 프로젝트 (docs/운영.md 13.2): 저장소 프로젝트 · 앱 프로젝트 */
 export type ProjectList = ReturnType<ProjectListView['toJSON']>;
 export type Project = ReturnType<ProjectView['toJSON']>;
+/** 일감 (docs/운영.md 13.3 P3): 프로젝트 안의 기능 · 버그 · 디자인 일과 그 단계 */
+export type WorkItemList = ReturnType<WorkItemListView['toJSON']>;
+export type WorkItem = WorkItemList['items'][number];
 /** code-github 패키지의 저장소 목록 (저장소 프로젝트를 만들 때 고른다) */
 export type CodeRepoList = ReturnType<RepoListView['toJSON']>;
 export type GoldenList = ReturnType<GoldenListView['toJSON']>;

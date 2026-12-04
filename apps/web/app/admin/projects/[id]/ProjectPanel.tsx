@@ -11,6 +11,7 @@ import type { Project } from '../../../_task/types';
 import { STORE_HREF } from '../../menu';
 import { ProjectEnv } from './ProjectEnv';
 import { type ProjectChanges, ProjectForm } from './ProjectForm';
+import { WorkItemsPanel } from './WorkItemsPanel';
 
 const CONFLICT = '이미 바뀐 프로젝트예요. 최신 내용을 다시 읽었어요';
 
@@ -112,6 +113,7 @@ export function ProjectPanel({ id }: { id: string }) {
       {(project.error ?? remove.problem ?? mapping.problem) && (
         <p className="error">{project.error ?? remove.problem ?? mapping.problem}</p>
       )}
+      {!p.archivedAt && <WorkItemsPanel projectId={p.id} />}
       {p.kind === 'repo' && <ProjectEnv project={p} />}
       {p.archivedAt ? (
         <p className="note">보관한 프로젝트예요. 고칠 수 없어요</p>

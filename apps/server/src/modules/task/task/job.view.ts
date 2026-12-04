@@ -6,6 +6,7 @@ import type {
   ProfileNoteRow,
   ProjectRow,
   TaskRow,
+  WorkItemRow,
 } from '../task.tables';
 
 // 러너 · 에이전트가 MCP로 받는 작업의 모양 (next_jobs · report_progress · submit_result · delegate_task). 도구의 모양이라 snake_case.
@@ -303,6 +304,15 @@ export class JobView {
     return this;
   }
 
+  /** 일감 (docs/운영.md 13.3 P3, 러너가 틀 work-item으로 그린다): payload.work_item_id가 가리키는 열린 일감 */
+  private workItem: Readonly<Partial<WorkItemRow>> | null = null;
+
+  /** 칸은 WorkItemQuery.forJob이 고른다: id · title · kind · status · stage · stages · description · done_when */
+  withWorkItem(item: typeof this.workItem): this {
+    this.workItem = item;
+    return this;
+  }
+
   /** 에이전트가 더 고를 수 있는 스킬 (2026-11-28 역할마다 스킬을 키운다, 러너가 틀 skill-choices로 그린다) */
   private skillChoices: readonly JobSkillChoice[] = [];
 
@@ -374,6 +384,7 @@ export class JobView {
       tools: this.tools.map((t) => t.toJSON()),
       profile: this.profile.map((p) => ({ block: p.block, body: p.body, certainty: p.certainty })),
       project: this.project ? { ...this.project } : null,
+      work_item: this.workItem ?? null,
       skill_choices: this.skillChoices.map((c) => ({ ...c })),
       search: this.search ? 'server' : 'cli',
       run: this.run?.toJSON() ?? null,

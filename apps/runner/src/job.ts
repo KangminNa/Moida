@@ -8,13 +8,14 @@ import { JobProject } from './job-project';
 import { JobRefs, type RefPhotos } from './job-refs';
 import { JobRoute } from './job-route';
 import { JobTarget } from './job-target';
+import { JobWorkItem } from './job-work-item';
 import type { Json } from './json';
 import type { PromptPack } from './prompt-pack';
 import { SubtaskResult } from './subtask-result';
 import { TeamMember } from './team-member';
 
-/** 역할 소개 바로 다음에 그리는 단락: 나에 대한 기록 · 프로젝트 지도 */
-const first = (n: JobNote) => n instanceof JobProfile || n instanceof JobProject;
+/** 역할 소개 바로 다음에 그리는 단락: 나에 대한 기록 · 프로젝트 지도 · 일감 */
+const first = (n: JobNote) => [JobProfile, JobProject, JobWorkItem].some((c) => n instanceof c);
 
 /**
  * 서버가 실어 보낸 스킬 한 판 (next_jobs의 skill_package). 러너는 디스크의 skills/ 대신 이것으로 깐다:

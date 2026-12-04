@@ -1,0 +1,288 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, describe, test } from 'node:test';
+import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
+import { Database, OutboxWorker } from '../../platform';
+
+// 일감 (docs/운영.md 13.3 · 13.5 P3). 관리자: api/projects/:id/work-items(목록 · 만들기) · api/work-items/:id(하나 · 고치기).
+// 에이전트: MCP work_items · work_item(read_all) · work_item_advance(작업 토큰, 그 작업의 프로젝트 일감만).
+// 단계는 건너뛰지 못하고 되돌아갈 수 있으며, 배포(ship)는 관리자 승인 뒤에 서버가 넘긴다 (원칙 7).
+// 맡길 때 work_item_id를 적으면 하위 작업의 payload에 남고, 일을 빌려 줄 때 next_jobs의 work_item으로 간다.
+// 보는 사람별: 방문자 · write 기기 · 주인 · 다른 프로젝트 대화의 작업 토큰 · 그 프로젝트 대화의 작업 토큰
+
+// biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 테스트 (모양은 assert가 본다)
+type Json = Record<string, any>;
+
+let api: ApiClient;
+let owner: TestUser;
+let writer: Readonly<Record<string, string>>;
+let runner: string;
+let db: Database;
+const mark = randomUUID().slice(0, 8);
+
+function ok(res: ApiResult, status = 200): Json {
+  assert.equal(res.status, status, res.text);
+  return res.json();
+}
+const drain = async () => {
+  const worker = api.service(OutboxWorker);
+  for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
+};
+async function tool(token: string, name: string, args: Json = {}) {
+  const res = await api.mcp(token, 'tools/call', { name, arguments: args });
+  assert.equal(res.status, 200, res.text);
+  const result = res.json().result as Json;
+  return result.isError
+    ? { ok: false, text: JSON.stringify(result.content), body: {} as Json }
+    : { ok: true, text: '', body: (result.structuredContent ?? {}) as Json };
+}
+const newProject = async (slug: string) =>
+  ok(
+    await api.request('POST', '/api/projects', owner, {
+      requestId: randomUUID(),
+      name: `일감 ${slug}`,
+      slug: `${slug}-${mark}`,
+    }),
+    201,
+  );
+const newItem = async (projectId: string, body: Json = {}) =>
+  ok(
+    await api.request('POST', `/api/projects/${projectId}/work-items`, owner, {
+      requestId: randomUUID(),
+      title: '로그인 오류',
+      kind: 'bug',
+      ...body,
+    }),
+    201,
+  );
+const read = async (id: string) => ok(await api.get(`/api/work-items/${id}`, owner));
+
+/** 그 프로젝트의 대화를 열고 대표의 회차를 빌린다 */
+async function turnIn(projectId: string): Promise<Json> {
+  const chat = ok(
+    await api.request('POST', '/api/chats', owner, {
+      requestId: randomUUID(),
+      message: '일감 진행',
+      projectId,
+    }),
+    201,
+  );
+  for (let round = 0; round < 10; round++) {
+    const jobs = ((await tool(runner, 'next_jobs', { limit: 5 })).body.jobs ?? []) as Json[];
+    const turn = jobs.find((j) => j.task.payload.chat?.chatId === chat.id);
+    if (turn) return turn;
+    if (jobs.length === 0) break;
+  }
+  throw new Error('회차를 빌리지 못했어요');
+}
+
+before(async () => {
+  api = await ApiClient.start();
+  owner = await api.signIn();
+  db = api.service(Database);
+  writer = { authorization: `Bearer ${await api.writeDevice(owner, 'work-item-writer')}` };
+  runner = await api.connectDevice(owner, 'work-item-runner');
+  const { devices } = ok(await api.get('/api/devices', owner));
+  const device = (devices as Json[]).find((d) => d.name === 'work-item-runner') as Json;
+  ok(
+    await api.request('PATCH', `/api/devices/${device.id}`, owner, {
+      scopes: [...new Set([...device.scopes, 'run', 'read_all'])],
+      version: device.version,
+    }),
+  );
+  // 다른 테스트 파일이 남긴 열린 일 · 멈춘 역할 에이전트가 이 파일의 일 빌리기를 막지 않게
+  await db.sql`
+    UPDATE task.tasks SET status = 'cancelled', lease_until = NULL, wait_reason = NULL, wait_until = NULL
+    WHERE status IN ('queued', 'running', 'waiting')`;
+  await db.sql`UPDATE task.agents SET status = 'active' WHERE deleted_at IS NULL`;
+});
+after(() => api.close());
+
+describe('work-item (/api/projects/:id/work-items · /api/work-items)', () => {
+  test('방문자와 write 기기는 보지도 만들지도 고치지도 못한다 (403)', async () => {
+    const project = await newProject('guard');
+    const mine = await newItem(project.id);
+    for (const headers of [{}, writer]) {
+      for (const [method, path, body] of [
+        ['GET', `/api/projects/${project.id}/work-items`, undefined],
+        [
+          'POST',
+          `/api/projects/${project.id}/work-items`,
+          { requestId: randomUUID(), title: 'x', kind: 'bug' },
+        ],
+        ['GET', `/api/work-items/${mine.id}`, undefined],
+        ['PATCH', `/api/work-items/${mine.id}`, { version: mine.version, title: '막힘' }],
+      ] as const) {
+        const res = await api.request(method, path, TestUser.visitor, body, headers);
+        assert.equal(res.status, 403, `${method} ${path}: ${res.text}`);
+      }
+    }
+  });
+
+  test('주인은 만들고(같은 requestId는 한 번) 목록 · 하나로 보고 고친다. 낡은 version은 409', async () => {
+    const project = await newProject('owner');
+    const requestId = randomUUID();
+    const body = {
+      requestId,
+      title: '결제 화면',
+      kind: 'feature',
+      description: '카드 결제를 붙인다',
+      doneWhen: ['결제가 된다', '실패하면 안내한다'],
+    };
+    const path = `/api/projects/${project.id}/work-items`;
+    const made = ok(await api.request('POST', path, owner, body), 201);
+    const again = ok(await api.request('POST', path, owner, body), 201);
+    assert.equal(again.id, made.id, '같은 requestId는 처음 것');
+    assert.deepEqual(
+      [made.projectId, made.status, made.stage, made.stages, made.doneWhen, made.tasks],
+      [project.id, 'waiting', null, [], body.doneWhen, 0],
+    );
+    const list = ok(await api.get(path, owner)).items as Json[];
+    assert.deepEqual(
+      list.map((i) => i.id),
+      [made.id],
+    );
+    assert.deepEqual((await read(made.id)).taskList, []);
+
+    const moved = ok(
+      await api.request('PATCH', `/api/work-items/${made.id}`, owner, {
+        version: made.version,
+        status: 'active',
+        stages: ['design', 'build'],
+      }),
+    );
+    assert.deepEqual([moved.status, moved.stage, moved.stagesBy], ['active', 'design', 'owner']);
+    const stale = await api.request('PATCH', `/api/work-items/${made.id}`, owner, {
+      version: made.version,
+      title: '늦은 고치기',
+    });
+    assert.equal(stale.status, 409, stale.text);
+    const bad = await api.request('PATCH', `/api/work-items/${made.id}`, owner, {
+      version: moved.version,
+      stage: 'ship',
+    });
+    assert.equal(bad.status, 422, '목록에 없는 단계');
+    const wrongKind = await api.request('POST', path, owner, {
+      requestId: randomUUID(),
+      title: 'x',
+      kind: 'idea',
+    });
+    assert.equal(wrongKind.status, 422, wrongKind.text);
+    const missing = await api.request('POST', `/api/projects/${randomUUID()}/work-items`, owner, {
+      requestId: randomUUID(),
+      title: 'x',
+      kind: 'bug',
+    });
+    assert.equal(missing.status, 404, missing.text);
+  });
+
+  test('에이전트: 다른 프로젝트 일감은 403, 단계는 하나씩, ship은 승인 뒤, 위임하면 next_jobs의 work_item', async () => {
+    const project = await newProject('agent');
+    const other = await newProject('other');
+    const item = await newItem(project.id, { doneWhen: ['401로 답한다'] });
+    const foreign = await newItem(other.id);
+    const turn = await turnIn(project.id);
+    const token = String(turn.run_token);
+
+    const listed = await tool(token, 'work_items', { project_id: project.id });
+    assert.equal(listed.ok, true, listed.text);
+    assert.deepEqual(
+      (listed.body.items as Json[]).map((i) => i.id),
+      [item.id],
+    );
+    const one = await tool(token, 'work_item', { id: item.id });
+    assert.deepEqual(one.body.done_when, ['401로 답한다']);
+
+    const notMine = await tool(token, 'work_item_advance', {
+      request_id: 'a0',
+      work_item_id: foreign.id,
+    });
+    assert.equal(notMine.ok, false);
+    assert.match(notMine.text, /프로젝트 일감이 아니에요/);
+
+    const first = await tool(token, 'work_item_advance', {
+      request_id: 'a1',
+      work_item_id: item.id,
+      stages: ['build', 'test', 'ship'],
+    });
+    assert.equal(first.ok, true, first.text);
+    assert.deepEqual([first.body.stage, first.body.moved], ['build', true]);
+    const replay = await tool(token, 'work_item_advance', {
+      request_id: 'a1',
+      work_item_id: item.id,
+    });
+    assert.equal(replay.body.stage, 'build', '같은 request_id는 한 번');
+    const skip = await tool(token, 'work_item_advance', {
+      request_id: 'a2',
+      work_item_id: item.id,
+      to: 'ship',
+    });
+    assert.equal(skip.ok, false);
+    assert.match(skip.text, /건너뛸 수 없어요/);
+
+    // 위임: work_item_id가 하위 작업에 남고 빌린 일의 work_item으로 간다
+    const delegated = await tool(token, 'delegate_task', {
+      subtasks: [
+        {
+          request_id: 'fix',
+          title: '로그인 고치기',
+          instruction: '틀린 비밀번호에 401로 답하게 고쳐 주세요',
+          role: 'researcher',
+          work_item_id: item.id,
+        },
+      ],
+    });
+    assert.equal(delegated.ok, true, delegated.text);
+    const [sub] =
+      await db.sql`SELECT id, payload FROM task.tasks WHERE parent_id = ${turn.task.id}`;
+    assert.equal((sub as Json).payload.work_item_id, item.id);
+    let leased: Json | undefined;
+    for (let round = 0; round < 10 && !leased; round++) {
+      const jobs = ((await tool(runner, 'next_jobs', { limit: 5 })).body.jobs ?? []) as Json[];
+      leased = jobs.find((j) => j.task.id === (sub as Json).id);
+      if (jobs.length === 0) break;
+    }
+    assert.ok(leased, '하위 작업을 빌리지 못했다');
+    assert.deepEqual(
+      [leased.work_item?.id, leased.work_item?.stage, leased.work_item?.done_when],
+      [item.id, 'build', ['401로 답한다']],
+    );
+    const counted = await read(item.id);
+    assert.equal(counted.tasks, 1);
+    assert.equal(counted.taskList[0].id, (sub as Json).id);
+
+    const back = await tool(String(leased.run_token), 'work_item_advance', {
+      request_id: 'b1',
+      work_item_id: item.id,
+    });
+    assert.equal(back.body.stage, 'test', '하위 작업의 토큰도 그 프로젝트의 일감을 넘긴다');
+
+    // 배포: 넘기지 않고 승인을 올린다 → 관리자가 승인하면 서버가 ship으로
+    const ship = await tool(token, 'work_item_advance', {
+      request_id: 'a3',
+      work_item_id: item.id,
+      note: '테스트 통과',
+    });
+    assert.equal(ship.ok, true, ship.text);
+    assert.deepEqual([ship.body.stage, ship.body.moved], ['test', false]);
+    const approvalId = String(ship.body.proposed_approval_id);
+    const pending = ok(await api.get(`/api/approvals/${approvalId}`, owner));
+    ok(
+      await api.request('POST', `/api/approvals/${approvalId}/decide`, owner, {
+        version: pending.version,
+        decision: 'approve',
+      }),
+    );
+    await drain();
+    assert.equal((await read(item.id)).stage, 'ship');
+    const done = await tool(token, 'work_item_advance', {
+      request_id: 'a4',
+      work_item_id: item.id,
+      done: true,
+    });
+    assert.equal(done.ok, true, done.text);
+    const closed = await read(item.id);
+    assert.deepEqual([closed.status, closed.stage], ['done', 'ship']);
+    assert.ok(closed.closedAt);
+  });
+});

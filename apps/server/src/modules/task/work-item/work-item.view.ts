@@ -1,0 +1,158 @@
+import type { WorkItemRow } from '../task.tables';
+
+// 일감의 읽기 모양 (docs/운영.md 13.3). 웹이 `import type`으로 가져온다.
+
+/** 일감에 걸린 일의 수 (payload.work_item_id) */
+export interface WorkItemTaskCounts {
+  tasks: number;
+  open_tasks: number;
+}
+
+/** 일감 하나에 걸린 일 (최근 것부터) */
+export interface WorkItemTaskRow {
+  id: string;
+  title: string;
+  status: string;
+  agent_name: string | null;
+  created_at: Date;
+}
+
+/** 일감 하나 (관리자) */
+export class WorkItemView {
+  constructor(
+    private readonly row: Readonly<WorkItemRow>,
+    private readonly counts: WorkItemTaskCounts = { tasks: 0, open_tasks: 0 },
+  ) {}
+
+  toJSON() {
+    const r = this.row;
+    return {
+      id: r.id,
+      projectId: r.project_id,
+      title: r.title,
+      /** feature · bug · design · refactor · chore */
+      kind: r.kind,
+      /** waiting 시작 전 · active 진행 · review 확인 대기 · done 끝 · dropped 그만둠 */
+      status: r.status ?? 'waiting',
+      /** 지금 단계 (시작 전이면 null) */
+      stage: r.stage ?? null,
+      /** 정한 단계 목록 (비었으면 아직 정하지 않음: 일곱 단계 모두를 거친다) */
+      stages: [...(r.stages ?? [])],
+      /** 단계 목록을 정한 쪽: owner 관리자 · agent 에이전트 (아직 없으면 null) */
+      stagesBy: r.stages_by ?? null,
+      description: r.description ?? '',
+      doneWhen: [...(r.done_when ?? [])],
+      chatId: r.chat_id ?? null,
+      issueUrl: r.issue_url ?? null,
+      /** 이 일감을 가리키는 일 수 · 그중 끝나지 않은 것 */
+      tasks: this.counts.tasks,
+      openTasks: this.counts.open_tasks,
+      createdAt: r.created_at.toISOString(),
+      updatedAt: r.updated_at.toISOString(),
+      closedAt: r.closed_at?.toISOString() ?? null,
+      version: r.version ?? 1,
+    };
+  }
+}
+
+/** 프로젝트의 일감 목록 */
+export class WorkItemListView {
+  constructor(private readonly items: readonly WorkItemView[]) {}
+
+  toJSON() {
+    return { items: this.items.map((i) => i.toJSON()) };
+  }
+}
+
+/** 일감 하나와 그 일 (관리자의 상세) */
+export class WorkItemDetailView {
+  constructor(
+    private readonly item: WorkItemView,
+    private readonly tasks: readonly WorkItemTaskRow[],
+  ) {}
+
+  toJSON() {
+    return {
+      ...this.item.toJSON(),
+      taskList: this.tasks.map((t) => ({
+        id: t.id,
+        title: t.title,
+        status: t.status,
+        agentName: t.agent_name,
+        createdAt: t.created_at.toISOString(),
+      })),
+    };
+  }
+}
+
+/** MCP work_items · work_item의 줄 (snake_case) */
+function toolLine(r: Readonly<WorkItemRow>, counts?: WorkItemTaskCounts) {
+  return {
+    id: r.id,
+    project_id: r.project_id,
+    title: r.title,
+    kind: r.kind,
+    status: r.status,
+    stage: r.stage ?? null,
+    stages: [...r.stages],
+    ...(counts ? { tasks: counts.tasks, open_tasks: counts.open_tasks } : {}),
+    version: r.version,
+  };
+}
+
+/** work_items의 답: 프로젝트의 열린 일감 */
+export class ToolWorkItemsView {
+  constructor(private readonly rows: readonly (Readonly<WorkItemRow> & WorkItemTaskCounts)[]) {}
+
+  toJSON() {
+    return { items: this.rows.map((r) => toolLine(r, r)) };
+  }
+}
+
+/** work_item의 답: 하나의 설명 · 완료 조건까지 */
+export class ToolWorkItemView {
+  constructor(private readonly row: Readonly<WorkItemRow>) {}
+
+  toJSON() {
+    const r = this.row;
+    return {
+      ...toolLine(r),
+      stages_by: r.stages_by ?? null,
+      description: r.description,
+      done_when: [...r.done_when],
+      issue_url: r.issue_url ?? null,
+      chat_id: r.chat_id ?? null,
+    };
+  }
+}
+
+/** work_item_advance의 답: 넘겼는지, 배포 단계라 승인을 올렸는지 */
+export class WorkItemAdvancedView {
+  constructor(
+    private readonly row: Readonly<WorkItemRow>,
+    /** 배포 승인 (넘겼으면 null) */
+    private readonly approvalId: string | null,
+  ) {}
+
+  toJSON() {
+    return {
+      ...toolLine(this.row),
+      moved: this.approvalId === null,
+      /** 배포(ship)는 관리자 승인 뒤: 승인되면 서버가 단계를 넘긴다 */
+      proposed_approval_id: this.approvalId,
+    };
+  }
+}
+
+/** get_settings work_items의 답 (배포 승인의 지금 값) */
+export class WorkItemSettingsView {
+  constructor(private readonly rows: readonly Readonly<WorkItemRow>[]) {}
+
+  toJSON() {
+    return { items: this.rows.map((r) => WorkItemSettingsView.line(r)) };
+  }
+
+  static line(r: Readonly<WorkItemRow>) {
+    return { id: r.id, title: r.title, version: r.version, stage: r.stage ?? null };
+  }
+}

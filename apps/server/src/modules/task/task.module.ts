@@ -97,6 +97,7 @@ import { TaskSettings } from './task-settings';
 import { TaskSkills } from './task-skills';
 import { TaskSources } from './task-sources';
 import { TaskTools } from './task-tools';
+import { TaskWorkItems } from './task-work-items';
 import { AiPriceController } from './usage/ai-price.api';
 import { AiPriceService } from './usage/ai-price.service';
 import { UsageController } from './usage/usage.api';
@@ -150,6 +151,8 @@ import { LinkPreviewController } from './web/link-preview.api';
     ...TaskGolden.PROVIDERS,
     // 프로젝트 (docs/운영.md 13.2, P1). 잇기는 TaskProjects
     ...TaskProjects.PROVIDERS,
+    // 일감 (docs/운영.md 13.3, P3). 잇기는 TaskWorkItems
+    ...TaskWorkItems.PROVIDERS,
     // 러너 스킬과 역할마다 스킬을 키우기 (2026-11-28). 잇기는 TaskSkills
     ...TaskSkills.PROVIDERS,
     // 결과물의 공간 한도 · 디스크 여유 (MOIDA_OUTPUTS_MAX_GB · MOIDA_DISK_RESERVE_GB)
@@ -218,6 +221,7 @@ import { LinkPreviewController } from './web/link-preview.api';
     ...TaskProfile.CONTROLLERS,
     ...TaskGolden.CONTROLLERS,
     ...TaskProjects.CONTROLLERS,
+    ...TaskWorkItems.CONTROLLERS,
     OutputController,
     OutputShareController,
     ChatController,

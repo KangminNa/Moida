@@ -336,6 +336,31 @@ export const DELIVER_LABELS: Record<string, string> = {
 };
 
 /** 프로젝트의 배포 방식 (task.projects.deploy, docs/운영.md 13.2) */
+/** 일감의 종류 · 상태 · 단계 (서버 work_items의 값 목록과 같은 차례) */
+export const WORK_ITEM_KIND_LABELS: Record<string, string> = {
+  feature: '기능',
+  bug: '버그',
+  design: '디자인',
+  refactor: '리팩토링',
+  chore: '잡일',
+};
+export const WORK_ITEM_STATUS_LABELS: Record<string, string> = {
+  waiting: '대기',
+  active: '진행 중',
+  review: '검토',
+  done: '끝남',
+  dropped: '그만둠',
+};
+export const WORK_ITEM_STAGE_LABELS: Record<string, string> = {
+  plan: '기획',
+  design: '디자인',
+  architect: '설계',
+  build: '구현',
+  test: '테스트',
+  review: '검토',
+  ship: '배포',
+};
+
 export const PROJECT_DEPLOY_LABELS: Record<string, string> = {
   none: '배포 없음',
   ci: '저장소의 CI',

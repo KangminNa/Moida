@@ -216,6 +216,8 @@ export class DelegationPolicy {
         ...(order.route ? { route: order.route } : {}),
         // 검증받기 (L2): 끝나면 SubtaskService가 검증 일을 연다 (SubtaskVerify)
         ...(order.verify ? { verify: true } : {}),
+        // 일감 (P3): 고른 일감, 없으면 위 작업의 일감 (단계마다 맡긴 일이 일감을 가리킨다)
+        ...DelegationPolicy.workItemOf(parent, order),
         // 앱 코드를 고치는 make 일 (스토어 1-6b): 어느 앱인지만 물려준다. make 일이 아니면 MakeOrder가 막는다
         ...(order.appId ? { appCode: { appId: order.appId } } : {}),
         // 고른 모델 · 낮춘 모델: JobView가 팀원의 설정 대신 보내고, 이 일이 다시 맡기면 그 상한이 된다
@@ -227,6 +229,13 @@ export class DelegationPolicy {
       parent_id: parent.id,
       depth: parent.depth + 1,
     };
+  }
+
+  /** 하위 작업의 일감: 고른 것, 없으면 위 작업의 것 (payload.work_item_id) */
+  private static workItemOf(parent: TaskRow, order: SubtaskOrder): { work_item_id?: string } {
+    const inherited = (parent.payload as { work_item_id?: unknown } | null)?.work_item_id;
+    const id = order.workItemId ?? (typeof inherited === 'string' ? inherited : null);
+    return id === null ? {} : { work_item_id: id };
   }
 
   /** 일에 실린 모델 (payload.runtime.model: 대화의 회차 · 모델을 정해 맡긴 하위 작업). 없으면 빈 글 */

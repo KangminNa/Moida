@@ -77,6 +77,7 @@ export class DelegateTaskTool extends BaseTool {
             engine: { type: 'string', enum: [...Engines.names()] },
             route: { type: 'string', enum: [...SubtaskOrder.ROUTES] },
             verify: { type: 'boolean' },
+            work_item_id: { type: 'string', format: 'uuid' },
             goal: { type: 'string', maxLength: TaskBrief.GOAL_MAX },
             done_when: {
               type: 'array',
