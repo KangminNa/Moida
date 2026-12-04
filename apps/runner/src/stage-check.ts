@@ -18,6 +18,10 @@ export class StageCheck {
   private static readonly SENT_MAX = 20;
   /** 다시 맡길 때 AI에게 보이는 앞 실행의 마지막 답 */
   private static readonly SUMMARY_MAX = 2_000;
+  /** 검사 · 훅에 떨어졌을 때 같은 자리에서 AI에게 되돌리는 횟수 (P5, 최대 2번: 고치지 못하는 일에 구독을 계속 쓰지 않게) */
+  private static readonly CHECK_RETRIES = 2;
+  /** 보기 검사(advisory)만 떨어졌을 때는 한 번만 (2026-12-04: 일을 실패로 끝내지 않는 검사에 사용량을 더 쓰지 않게) */
+  private static readonly ADVICE_RETRIES = 1;
 
   private constructor(
     /** 검사 이름 (코드 작업은 명령 그대로) */
@@ -29,7 +33,7 @@ export class StageCheck {
     readonly tail: string,
     /** AI에게 한 번 더 고치게 한 뒤의 검사인가 */
     readonly retried = false,
-    /** 떨어져도 일을 실패로 끝내지 않는 보기 검사(디자인 · 화면): 되돌림은 한 번만 (JobRun.retriesFor) */
+    /** 떨어져도 일을 실패로 끝내지 않는 보기 검사(디자인 · 화면): 되돌림은 한 번만 (retriesFor) */
     readonly advisory = false,
   ) {}
 
@@ -66,6 +70,13 @@ export class StageCheck {
   }
 
   /** 결과에 더할 칸 (RunResult.with). 검사가 없으면 빈 칸 */
+  /** 떨어진 검사로 정하는 되돌림 한도: 없으면 0, 보기 검사만이면 1, 그 밖이 있으면 2 */
+  static retriesFor(checks: readonly StageCheck[]): number {
+    const failed = checks.filter((c) => !c.ok);
+    if (failed.length === 0) return 0;
+    return failed.every((c) => c.advisory) ? StageCheck.ADVICE_RETRIES : StageCheck.CHECK_RETRIES;
+  }
+
   static resultOf(checks: readonly StageCheck[]): Readonly<Record<string, unknown>> {
     return checks.length === 0 ? {} : { checks: checks.slice(0, StageCheck.SENT_MAX) };
   }
