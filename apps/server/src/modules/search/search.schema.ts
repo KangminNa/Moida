@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { boolean, customType, integer, jsonb, pgSchema, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { CardCreatedBy, CardKind, GoldenCreatedBy, GoldenStatus, JudgmentJudgedBy, LoopRunKind, LoopRunStatus, QueryArm, QueryAskedBy, RuleCreatedBy, RuleKind, RuleStatus, TermKind, TrialCreatedBy, TrialStatus, UsePaidBy, WeightCreatedBy, WriteMode, WriteStatus } from './search.tables';
+import type { CardCreatedBy, CardKind, CollectStatus, CollectWhy, DeliveryStatus, GoldenCreatedBy, GoldenStatus, IssueCadence, IssueFormat, IssueReason, IssueStatus, JudgmentJudgedBy, LoopRunKind, LoopRunStatus, QueryArm, QueryAskedBy, RuleCreatedBy, RuleKind, RuleStatus, SubscriptionCadence, SubscriptionFormat, SubscriptionStatus, TermKind, TopicCreatedBy, TopicStatus, TrialCreatedBy, TrialStatus, UsePaidBy, WeightCreatedBy, WriteMode, WriteStatus } from './search.tables';
 
 const dateColumn = customType<{ data: string }>({ dataType: () => 'date' });
 const searchSchema = pgSchema('search');
@@ -48,6 +48,7 @@ export const cards = searchSchema.table('cards', {
   created_by: text('created_by').$type<CardCreatedBy>().notNull(),
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  collect_id: uuid('collect_id'),
 });
 
 /** search.clicks */
@@ -56,6 +57,41 @@ export const clicks = searchSchema.table('clicks', {
   space_id: uuid('space_id').notNull(),
   query_id: uuid('query_id').notNull(),
   card_id: uuid('card_id').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** search.collects */
+export const collects = searchSchema.table('collects', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  topic_id: uuid('topic_id'),
+  key: text('key').notNull(),
+  q: text('q').notNull(),
+  reading: jsonb('reading').notNull(),
+  why: text('why').$type<CollectWhy>().notNull(),
+  slot: dateColumn('slot').notNull(),
+  status: text('status').$type<CollectStatus>().notNull(),
+  task_id: uuid('task_id'),
+  cards: integer('cards').notNull(),
+  note: text('note').notNull(),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  finished_at: timestamp('finished_at', { withTimezone: true }),
+});
+
+/** search.deliveries */
+export const deliveries = searchSchema.table('deliveries', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  issue_id: uuid('issue_id').notNull(),
+  subscription_id: uuid('subscription_id').notNull(),
+  reader_id: uuid('reader_id').notNull(),
+  status: text('status').$type<DeliveryStatus>().notNull(),
+  tries: integer('tries').notNull(),
+  error: text('error').notNull(),
+  claimed_at: timestamp('claimed_at', { withTimezone: true }),
+  sent_at: timestamp('sent_at', { withTimezone: true }),
+  version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
@@ -71,6 +107,28 @@ export const goldens = searchSchema.table('goldens', {
   task_id: uuid('task_id'),
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** search.issues */
+export const issues = searchSchema.table('issues', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  q: text('q').notNull(),
+  key: text('key').notNull(),
+  cadence: text('cadence').$type<IssueCadence>().notNull(),
+  format: text('format').$type<IssueFormat>().notNull(),
+  slot: dateColumn('slot').notNull(),
+  status: text('status').$type<IssueStatus>().notNull(),
+  reason: text('reason').$type<IssueReason>().notNull(),
+  card_ids: uuid('card_ids').array().notNull(),
+  collect_id: uuid('collect_id'),
+  write_id: uuid('write_id'),
+  article_id: uuid('article_id'),
+  subject: text('subject').notNull(),
+  markdown: text('markdown').notNull(),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  sent_at: timestamp('sent_at', { withTimezone: true }),
 });
 
 /** search.judgments */
@@ -136,6 +194,10 @@ export const quota = searchSchema.table('quota', {
   space_daily: integer('space_daily').notNull(),
   version: integer('version').notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  letters_auto: boolean('letters_auto').notNull(),
+  subscriptions_max: integer('subscriptions_max').notNull(),
+  collects_daily: integer('collects_daily').notNull(),
+  requests_open: integer('requests_open').notNull(),
 });
 
 /** search.reader_sessions */
@@ -177,6 +239,24 @@ export const rules = searchSchema.table('rules', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
+/** search.subscriptions */
+export const subscriptions = searchSchema.table('subscriptions', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  reader_id: uuid('reader_id').notNull(),
+  q: text('q').notNull(),
+  key: text('key').notNull(),
+  category: text('category').notNull(),
+  region: text('region').notNull(),
+  cadence: text('cadence').$type<SubscriptionCadence>().notNull(),
+  format: text('format').$type<SubscriptionFormat>().notNull(),
+  collect_id: uuid('collect_id'),
+  status: text('status').$type<SubscriptionStatus>().notNull(),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  stopped_at: timestamp('stopped_at', { withTimezone: true }),
+});
+
 /** search.terms */
 export const terms = searchSchema.table('terms', {
   id: uuid('id').notNull(),
@@ -184,6 +264,19 @@ export const terms = searchSchema.table('terms', {
   kind: text('kind').$type<TermKind>().notNull(),
   version: integer('version').notNull(),
   body: text('body').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** search.topics */
+export const topics = searchSchema.table('topics', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  category: text('category').notNull(),
+  region: text('region').notNull(),
+  status: text('status').$type<TopicStatus>().notNull(),
+  created_by: text('created_by').$type<TopicCreatedBy>().notNull(),
+  requests: integer('requests').notNull(),
+  version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 

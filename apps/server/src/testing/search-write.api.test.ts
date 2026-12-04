@@ -103,10 +103,15 @@ before(async () => {
       freeTotal: 2,
       weekly: 0,
       spaceDaily: 100,
+      lettersAuto: false,
+      subscriptionsMax: 1,
+      collectsDaily: 30,
+      requestsOpen: 3,
       version: seen,
     }),
   );
-  for (const name of ['한강 축제', '불꽃 축제']) {
+  // 카드가 2장 이하면 글을 쓰지 않는다 (요청 글, 13e): 3장을 넣는다
+  for (const name of ['한강 축제', '불꽃 축제', '등불 축제']) {
     const made = ok(
       await api.request('POST', '/api/cards', owner, {
         requestId: randomUUID(),
@@ -130,6 +135,10 @@ after(async () => {
     freeTotal: 10,
     weekly: 3,
     spaceDaily: 100,
+    lettersAuto: false,
+    subscriptionsMax: 1,
+    collectsDaily: 30,
+    requestsOpen: 3,
     version: seen,
   });
   await api.close();

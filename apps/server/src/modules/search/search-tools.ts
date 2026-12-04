@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { BaseTool, ToolTextBody } from '../platform';
 import { SaveArticleTool, SearchPopulationTool } from './article/article.tool';
 import { SaveCardTool } from './card/card.tool';
+import { FinishCollectTool, SearchCollectBriefTool } from './collect/collect.tool';
 import { ProposeGoldenTool } from './golden/golden.tool';
 import { SaveJudgmentsTool } from './judgment/judgment.tool';
 import { SearchJudgeBatchTool, SearchTuneBatchTool } from './loop/loop.tool';
@@ -26,6 +27,8 @@ export class SearchTools {
     tuneBatch: SearchTuneBatchTool,
     trial: ProposeSearchTrialTool,
     golden: ProposeGoldenTool,
+    collectBrief: SearchCollectBriefTool,
+    finishCollect: FinishCollectTool,
   ) {
     this.tools = [
       save,
@@ -37,6 +40,8 @@ export class SearchTools {
       tuneBatch,
       trial,
       golden,
+      collectBrief,
+      finishCollect,
     ];
   }
 }

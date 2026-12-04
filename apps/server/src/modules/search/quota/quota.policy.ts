@@ -17,12 +17,28 @@ export interface QuotaNumbers {
   readonly freeTotal: number;
   readonly weekly: number;
   readonly spaceDaily: number;
+  /** 구독 메일의 회차를 승인 없이 보내는가 (docs/검색.md 13d, 원칙 7의 예외) */
+  readonly lettersAuto: boolean;
+  /** 사람마다 살아 있는 구독 수 (요청 글은 세지 않는다) */
+  readonly subscriptionsMax: number;
+  /** 공간의 하루 수집 수 (매일 수집은 80%까지, 나머지는 요청 글) */
+  readonly collectsDaily: number;
+  /** 사람마다 끝나지 않은 요청 글 수 */
+  readonly requestsOpen: number;
 }
 
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳 (남은 횟수 · 주 경계)
 export class QuotaRules {
   /** 줄이 없는 공간의 기본값 */
-  static readonly DEFAULTS: QuotaNumbers = { freeTotal: 10, weekly: 3, spaceDaily: 100 };
+  static readonly DEFAULTS: QuotaNumbers = {
+    freeTotal: 10,
+    weekly: 3,
+    spaceDaily: 100,
+    lettersAuto: false,
+    subscriptionsMax: 1,
+    collectsDaily: 30,
+    requestsOpen: 3,
+  };
   /** 글 일이 끝나기를 기다리는 한도: 지나면 failed로 본다 (미리 잡은 몫도 풀린다) */
   static readonly WRITE_MS = 10 * 60_000;
   private static readonly KST_MS = 9 * 3_600_000;

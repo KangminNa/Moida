@@ -76,6 +76,14 @@ export class Write extends TableEntity<WriteRow, WriteNew> {
     return this.row.reader_id;
   }
 
+  get status(): WriteRow['status'] {
+    return this.row.status;
+  }
+
+  get articleId(): string | null {
+    return this.row.article_id;
+  }
+
   get baseArticleId(): string | null {
     return this.row.base_article_id;
   }

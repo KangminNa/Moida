@@ -28,9 +28,16 @@ AI는 검색 순간이 아니라 규칙 · 가중치를 키운다 (S4 발전 루
   글을 받은 검색만 센다: 캐시 글은 검색할 때, 새 글은 저장할 때. 같은 주의 같은 질문은 한 번 (`unique(reader_id, key, week_start)`)
 - `article/`: 글 · 글 일. 글 고르기 `ArticleOffer`(empty · quota · ready · writing · limit · diff · new, 앞 글 14일 `Article.DIFF_DAYS`), 글 일 `Write`(열 때 `task.task.requested` kind `search_write`를 같은 트랜잭션에, 도는 글 일은 (key, 해시)마다 하나, 10분 지나면 failed로 봄, 두 번 떨어지면 failed), 서버 검사 `ArticleCheck`(모집단 밖 카드 · 길이 · 카드 글을 40자 넘게 옮김 · 금지 말과 주소 · 전화 `banned.json`).
   `api/articles`(가입한 사람 · 관리자: 지난 글 · 글 하나), `api/search/writes`(관리자: 목록, 가입한 사람 · 관리자: 하나), MCP `search_population` · `save_article`(그 글 일의 작업 토큰만)
+- `subscription/`: 구독 (`Subscription`: 질문 글 · 때 daily · weekly · once · 모양 newsletter · list · calendar, active → stopped · done). 사람마다 되풀이 구독은 `quota.subscriptions_max`(기본 1, 0이면 422 `subscriptions_closed`), 넘으면 409 `subscription_exists` · `replace`로 바꾸기, 같은 질문 열쇠는 409 `already_subscribed`. once는 요청 글이 만들고 `requests_open`으로 센다.
+  `api/subscriptions`(가입한 사람: 내 구독 · 구독하기 · 바꾸기 · 그만), 해지 링크 `api/subscriptions/unsubscribe?t=`(로그인 없이, t = id + HMAC `UnsubscribeToken`, GET은 보기만 · POST는 늘 204, 메일 앱의 원클릭 해지도 여기)
+- `letter/`: 구독 메일 (S5a, docs/검색.md 13d). 회차 `Issue`(흐름 = 질문 열쇠 · 때 · 모양의 그날 한 통: collecting → writing → ready → sending → sent, 또는 skipped. 지난 30일 회차에 실은 카드는 빼고, 새 카드가 없으면 no_news) · 보내기 줄 `Delivery`(회차 × 구독, 3번 실패하면 failed, 메일 한도에 막히면 pending 그대로).
+  때는 `LetterClock`(Asia/Seoul: 04~06 수집, 07 회차, 매일 수집이 돌면 08까지 기다림, 매주는 금요일), 본문은 `LetterBody`(list · calendar는 카드 그대로, newsletter는 글 일). `SearchLetterJob`(5분마다)이 요청 글 다시 찾기 → 글 일 보기 → 회차 만들기 → 자동 보내기 → 보내기.
+  관리자 `api/search/letters`(목록 · 미리 보기 · send · skip, 422 `not_ready`). 자동 보내기 `quota.letters_auto`가 켜져 있으면 ready는 승인 없이 간다 (원칙 7의 예외, 2026-12-04). 메일은 platform `LetterMail`(웹 주소 · 메일 플러그인이 없으면 422 `mail_closed`)
+- `collect/`: 수집 (S5b, 13e · 17장). 주제 칸 `Topic`(카테고리 · 지역, AI가 올리면 candidate · 관리자가 켜면 active) · 수집 `Collect`(칸 또는 질문 열쇠 하나를 리서처 일 한 번: collecting → done · failed(1시간), 열 때 `task.task.requested` kind `search_collect`, 한 수집 카드 30장). 요청 글 `RequestService`(카드 3장 이상이면 422 `already_found`, 같은 칸의 도는 수집에 함께 탄다, once 구독 + 수집을 기다리는 회차). 매일 수집 `SearchCollectJob`(10분마다, 04~06시에 구독 · 검색 · 요청 순으로 칸을 골라 `collects_daily`의 80%까지).
+  가입한 사람 `POST api/search/requests`, 관리자 `api/search/collects` · `api/search/topics`, MCP `search_collect_brief` · `finish_collect`(그 수집 일의 작업 토큰만), `save_card`의 `collect_id`
 
 ## 소유 데이터
-스키마 `search`: cards(추가만 · replaced_by만 바뀜), rules, weights(추가만), populations(추가만), queries(추가만), readers, reader_sessions, terms(추가만), quota, articles(추가만), writes, uses(추가만), judgments(추가만), goldens, trials, loop_runs, clicks(추가만)
+스키마 `search`: cards(추가만 · replaced_by만 바뀜), rules, weights(추가만), populations(추가만), queries(추가만), readers, reader_sessions, terms(추가만), quota, articles(추가만), writes, uses(추가만), judgments(추가만), goldens, trials, loop_runs, clicks(추가만), topics, collects, subscriptions, issues, deliveries
 
 ## 데이터 묶음
 - 카드: cards
@@ -43,13 +50,18 @@ AI는 검색 순간이 아니라 규칙 · 가중치를 키운다 (S4 발전 루
 - 판정: judgments / 골든 질문: goldens / 견주기: trials / 루프 일: loop_runs / 누름: clicks
 - 검색 한 번은 기록 · 글 일 · 세기를 함께 쓴다: `SearchService`가 여러 저장소를 쓰는 예외 (객체설계 4장, task의 `ExternalToolService`와 같은 까닭)
 - 견주기 반영은 규칙 · 가중치 판 · 견주기를 한 번에 쓴다: `TrialService.adopt`가 그 묶음들의 저장소를 함께 쓰는 예외 (같은 까닭)
+- 구독: subscriptions / 회차 · 보내기: issues + deliveries / 주제 칸: topics / 수집: collects
+- 회차는 글 일 · 모집단 · 보내기 줄을 함께 쓴다: `IssueCompose` · `LetterService` · `DeliveryService`(보내고 세기 `UseCharge`)가 그 저장소들을 함께 쓰는 예외 (같은 까닭)
+- 요청 글은 구독 · 칸 · 수집 · 회차를 한 번에 만든다: `RequestService`가 예외. `CardService`는 수집의 카드 한도를 `CollectRepository`로 본다
 
 ## 공개 API (`index.ts`)
-`SearchModule`, `SearchTools`(MCP 도구 목록, mcp 모듈이 모은다), `SearchLoopJob`(모듈 밖 시험 `testing/search-loop`이 루프를 한 번 돌린다)
+`SearchModule`, `SearchTools`(MCP 도구 목록, mcp 모듈이 모은다), `SearchLoopJob`(모듈 밖 시험 `testing/search-loop`이 루프를 한 번 돌린다), `SearchLetterJob` · `SearchCollectJob`(시험 `testing/search-letters`)
 
 ## 내보내는 이벤트
 - `task.task.requested` (task의 주제): 글 일을 열 때 `{ requestId: search-write:<글 일>, kind: search_write, title, instruction, payload: { writeId }, priority }`. task가 대표(Moda)에게 맡긴다 (S4부터 주인의 구독 엔진에서도)
 - `task.task.requested`: 루프 일을 열 때 `{ requestId: search-judge:<루프 일> · search-tune:<루프 일>, kind: search_judge · search_tune, payload: { runId }, priority: -6 }`
+- `task.task.requested`: 수집을 열 때 `{ requestId: search-collect:<수집>, kind: search_collect, payload: { collectId }, priority: 요청 5 · 매일 -4 }`
+- `search.issue.ready` (알림 묶음, 콘솔 검색 › 구독 메일) · `search.topic.candidate` (알림 묶음, 콘솔 검색 › 수집)
 - `search.trial.won` `{ trialId, why }` (알림 바로, 콘솔 검색 › 성적) · `search.rule.retired` `{ ruleId, kind, term, helpful, harmful }` (알림 묶음, 콘솔 검색 › 규칙). 주제는 `search.events.json`, 알림은 `search-notices.ts`
 
 ## 받는 이벤트
@@ -65,6 +77,8 @@ platform
 - 글은 서버 검사를 통과해야 저장한다. 에이전트가 받는 모집단 · 판정 표본에는 카드 주소를 싣지 않는다
 - AI는 관리자 규칙을 내리지 못하고(422 `owner_rule`), 견주기를 반영하지 못한다 (원칙 3 · 7). 시범을 건너뛰는 것도 관리자의 견주기만
 - 누름에 누른 사람을 남기지 않는다 (검색 기록과 같다)
+- 보내기 줄에 메일 주소를 적지 않는다 (보낼 때 가입한 사람에서 읽고, 탈퇴했으면 skipped). 메일마다 원클릭 해지
+- 메일 보내기(바깥 호출)는 트랜잭션 밖에서: 잡기 → 보내기 → 적기
 - 카드에 개인 연락처를 받지 않고, 뉴스 카드에는 원문 인용을 받지 않는다
 - LIKE에 넣는 낱말은 `CardQuery.literal`로 특수 글자를 글자 그대로
 

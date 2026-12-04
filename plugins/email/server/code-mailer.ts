@@ -1,4 +1,4 @@
-import { BaseMailer, TooManyRequests } from '../../../apps/server/src/plugin-api';
+import { BaseMailer, type Letter, TooManyRequests } from '../../../apps/server/src/plugin-api';
 import { MailMessage } from './mail-message';
 import type { MailTemplate } from './mail-template';
 import { NoticeMail } from './notice-mail';
@@ -10,6 +10,8 @@ import type { MailGate } from './usage';
 // (2026-11-27): 인증코드는 하루 · 한 달 상한을 끝까지 쓸 수 있고(여러 명에게 가는 소식은 80%까지), 닿으면 보내지 않는다.
 // 2026-11-29: 템플릿에 담아 코드를 크게 보인다. 코어의 글은 "<무엇> 인증코드: 123456" 첫 줄 + 안내 줄이고,
 // 제목이 "[앱] …"이면 머리 이름은 그 앱. 코드를 찾지 못하면 글 전체를 본문으로
+// 2026-12-04 (플러그인 API 0.27): 코어의 검색 구독 소식(sendLetter). 마크다운 본문 · 해지 링크 · 원클릭 해지 머리글,
+// 사용량 종류 letter(소식 몫 80% 안). 한도에 닿으면 보내지 않고 blocked (코어가 다음 차례에 다시 해 본다)
 export class CodeMailer extends BaseMailer {
   constructor(
     private readonly smtp: SmtpGateway,
@@ -48,5 +50,34 @@ export class CodeMailer extends BaseMailer {
     if (!(await this.gate.take('code')))
       throw new TooManyRequests('메일 한도에 닿아 확인 메일을 보내지 못했어요');
     await this.smtp.send(this.message(to, subject, text), NoticeMail.NAME, new Date());
+  }
+
+  /** 코어의 구독 소식 → 메일 한 통 */
+  letter(letter: Letter): MailMessage {
+    const parts = {
+      title: letter.subject,
+      markdown: letter.markdown,
+      legal: [
+        { text: '검색 구독을 신청해서 보내는 메일이에요.' },
+        { text: '구독 그만 받기', url: letter.unsubscribeUrl },
+      ],
+    };
+    return new MailMessage(
+      this.from,
+      letter.to,
+      letter.subject,
+      this.template.text(parts),
+      [
+        ['List-Unsubscribe', `<${letter.oneClickUrl}>`],
+        ['List-Unsubscribe-Post', 'List-Unsubscribe=One-Click'],
+      ],
+      this.template.html(letter.subject, parts),
+    );
+  }
+
+  async sendLetter(letter: Letter): Promise<'sent' | 'blocked'> {
+    if (!(await this.gate.take('letter'))) return 'blocked';
+    await this.smtp.send(this.letter(letter), NoticeMail.NAME, new Date());
+    return 'sent';
   }
 }

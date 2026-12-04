@@ -5,6 +5,12 @@
     },
     "search.rule.retired": {
       "fields": ["ruleId", "kind", "term", "helpful", "harmful"]
+    },
+    "search.issue.ready": {
+      "fields": ["issueId", "q", "cadence"]
+    },
+    "search.topic.candidate": {
+      "fields": ["topicId", "category", "region"]
     }
   }
 }

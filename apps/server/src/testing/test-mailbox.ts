@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { BaseMailer, PluginRegistry } from '../modules/platform';
+import { BaseMailer, type Letter, PluginRegistry } from '../modules/platform';
 import type { ApiClient } from './api-client';
 
 /** 보낸 메일 한 통 */
@@ -27,6 +27,14 @@ export class TestMailbox extends BaseMailer {
 
   async send(to: string, subject: string, text: string): Promise<void> {
     this.sent.push(new SentMail(to, subject, text));
+  }
+
+  /** 검색 구독 메일 (S5): 본문 끝에 원클릭 해지 주소를 붙여 둔다 (시험이 해지를 눌러 보게) */
+  async sendLetter(letter: Letter): Promise<'sent' | 'blocked'> {
+    this.sent.push(
+      new SentMail(letter.to, letter.subject, `${letter.markdown}\n\n해지: ${letter.oneClickUrl}`),
+    );
+    return 'sent';
   }
 
   /** 그 주소로 온 메일 */

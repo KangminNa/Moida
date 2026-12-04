@@ -32,6 +32,8 @@
 //     남긴다 (web-search · browser-tabs). SourceTier — 주소의 출처 등급 (공식 · 원문 · 언론 · 커뮤니티 · 모름)
 // 0.26 (2026-12-02, Moida 2 S5c 블로그 → 앱): lookup:post-public을 lookup:row-public으로 — 공개 앱의 공개하는 표에서 공개한 줄
 //     (줄 id → 앱 안 주소). 글 이벤트 blog.post.*는 없어지고 처음 공개한 줄은 community.app_row.published { appId, table, rowId, title, summary, path }
+// 0.27 (2026-12-04, 검색 구독 메일): BaseMailer.sendLetter(Letter) — 구독한 사람 한 명에게 가는 소식 한 통(마크다운 · 원클릭 해지).
+//     메일 플러그인은 소식 몫(한도의 80%) 안에서 보내고 닿으면 'blocked'를 돌려준다 (email)
 export {
   ActionResult,
   Actor,
@@ -55,6 +57,7 @@ export {
   type How,
   InvalidRequest,
   LeasedWork,
+  type Letter,
   LoginIdentity,
   NotFound,
   Operation,

@@ -8,6 +8,9 @@ export class Quota extends TableEntity<QuotaRow, QuotaNew> {
   static readonly FREE_MAX = 10_000;
   static readonly WEEKLY_MAX = 1_000;
   static readonly DAILY_MAX = 100_000;
+  static readonly SUBSCRIPTIONS_MAX = 20;
+  static readonly COLLECTS_MAX = 1_000;
+  static readonly REQUESTS_MAX = 20;
 
   /** 기본값으로 (아직 저장 전) */
   static fresh(spaceId: string, now: Date): Quota {
@@ -19,6 +22,10 @@ export class Quota extends TableEntity<QuotaRow, QuotaNew> {
         free_total: d.freeTotal,
         weekly: d.weekly,
         space_daily: d.spaceDaily,
+        letters_auto: d.lettersAuto,
+        subscriptions_max: d.subscriptionsMax,
+        collects_daily: d.collectsDaily,
+        requests_open: d.requestsOpen,
         updated_at: now,
       },
       true,
@@ -39,6 +46,10 @@ export class Quota extends TableEntity<QuotaRow, QuotaNew> {
       freeTotal: this.row.free_total,
       weekly: this.row.weekly,
       spaceDaily: this.row.space_daily,
+      lettersAuto: this.row.letters_auto,
+      subscriptionsMax: this.row.subscriptions_max,
+      collectsDaily: this.row.collects_daily,
+      requestsOpen: this.row.requests_open,
     };
   }
 
@@ -46,9 +57,16 @@ export class Quota extends TableEntity<QuotaRow, QuotaNew> {
     Quota.range(n.freeTotal, Quota.FREE_MAX, '무료 횟수');
     Quota.range(n.weekly, Quota.WEEKLY_MAX, '주마다 횟수');
     Quota.range(n.spaceDaily, Quota.DAILY_MAX, '하루 새 글');
+    Quota.range(n.subscriptionsMax, Quota.SUBSCRIPTIONS_MAX, '사람마다 구독');
+    Quota.range(n.collectsDaily, Quota.COLLECTS_MAX, '하루 수집');
+    Quota.range(n.requestsOpen, Quota.REQUESTS_MAX, '사람마다 요청 글');
     this.put('free_total', n.freeTotal);
     this.put('weekly', n.weekly);
     this.put('space_daily', n.spaceDaily);
+    this.put('letters_auto', n.lettersAuto);
+    this.put('subscriptions_max', n.subscriptionsMax);
+    this.put('collects_daily', n.collectsDaily);
+    this.put('requests_open', n.requestsOpen);
     this.put('updated_at', now);
   }
 

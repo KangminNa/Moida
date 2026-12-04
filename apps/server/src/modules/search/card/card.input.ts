@@ -23,6 +23,8 @@ export class SaveCardInput extends BaseRequest {
     readonly fetchedAt: Date | null,
     readonly expiresAt: Date | null,
     readonly replaces: string | null,
+    /** 수집 일이 넣는 카드: 그 수집 (작업 토큰의 읽기 허락이 있어야 한다, docs/검색.md 13e) */
+    readonly collectId: string | null,
   ) {
     super();
   }
@@ -41,6 +43,7 @@ export class SaveCardInput extends BaseRequest {
 
   private static fields(f: RequestFields, key: (name: string) => string): SaveCardInput {
     const replaces = f.optionalText(key('replaces'), 36) === null ? null : f.uuid(key('replaces'));
+    const collect = f.optionalText(key('collectId'), 36) === null ? null : f.uuid(key('collectId'));
     return new SaveCardInput(
       f.text(key('requestId'), 200),
       f.text('kind', 20),
@@ -59,6 +62,7 @@ export class SaveCardInput extends BaseRequest {
       f.optionalDate(key('fetchedAt')),
       f.optionalDate(key('expiresAt')),
       replaces,
+      collect,
     );
   }
 }

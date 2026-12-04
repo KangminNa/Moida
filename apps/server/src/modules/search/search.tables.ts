@@ -50,6 +50,7 @@ export interface CardRow {
   created_by: CardCreatedBy;
   version: number;
   created_at: Date;
+  collect_id: string | null;
 }
 export type CardNew = Partial<CardRow> & Pick<CardRow, 'id' | 'space_id' | 'kind' | 'category' | 'title' | 'line' | 'url' | 'source_name' | 'fetched_at' | 'grep_text' | 'digest' | 'created_by'>;
 
@@ -62,6 +63,52 @@ export interface ClickRow {
   created_at: Date;
 }
 export type ClickNew = Partial<ClickRow> & Pick<ClickRow, 'id' | 'space_id' | 'query_id' | 'card_id'>;
+
+/** search.collects.why (값 목록 CHECK) */
+export const COLLECT_WHY = ['request', 'daily'] as const;
+export type CollectWhy = (typeof COLLECT_WHY)[number];
+/** search.collects.status (값 목록 CHECK) */
+export const COLLECT_STATUS = ['collecting', 'done', 'failed'] as const;
+export type CollectStatus = (typeof COLLECT_STATUS)[number];
+/** search.collects */
+export interface CollectRow {
+  id: string;
+  space_id: string;
+  topic_id: string | null;
+  key: string;
+  q: string;
+  reading: unknown;
+  why: CollectWhy;
+  slot: string;
+  status: CollectStatus;
+  task_id: string | null;
+  cards: number;
+  note: string;
+  version: number;
+  created_at: Date;
+  finished_at: Date | null;
+}
+export type CollectNew = Partial<CollectRow> & Pick<CollectRow, 'id' | 'space_id' | 'key' | 'q' | 'why' | 'slot'>;
+
+/** search.deliveries.status (값 목록 CHECK) */
+export const DELIVERY_STATUS = ['pending', 'sent', 'failed', 'skipped'] as const;
+export type DeliveryStatus = (typeof DELIVERY_STATUS)[number];
+/** search.deliveries */
+export interface DeliveryRow {
+  id: string;
+  space_id: string;
+  issue_id: string;
+  subscription_id: string;
+  reader_id: string;
+  status: DeliveryStatus;
+  tries: number;
+  error: string;
+  claimed_at: Date | null;
+  sent_at: Date | null;
+  version: number;
+  created_at: Date;
+}
+export type DeliveryNew = Partial<DeliveryRow> & Pick<DeliveryRow, 'id' | 'space_id' | 'issue_id' | 'subscription_id' | 'reader_id'>;
 
 /** search.goldens.status (값 목록 CHECK) */
 export const GOLDEN_STATUS = ['candidate', 'active', 'retired'] as const;
@@ -83,6 +130,41 @@ export interface GoldenRow {
   created_at: Date;
 }
 export type GoldenNew = Partial<GoldenRow> & Pick<GoldenRow, 'id' | 'space_id' | 'q' | 'must' | 'status' | 'created_by'>;
+
+/** search.issues.cadence (값 목록 CHECK) */
+export const ISSUE_CADENCE = ['daily', 'weekly', 'once'] as const;
+export type IssueCadence = (typeof ISSUE_CADENCE)[number];
+/** search.issues.format (값 목록 CHECK) */
+export const ISSUE_FORMAT = ['newsletter', 'list', 'calendar'] as const;
+export type IssueFormat = (typeof ISSUE_FORMAT)[number];
+/** search.issues.status (값 목록 CHECK) */
+export const ISSUE_STATUS = ['collecting', 'writing', 'ready', 'sending', 'sent', 'skipped'] as const;
+export type IssueStatus = (typeof ISSUE_STATUS)[number];
+/** search.issues.reason (값 목록 CHECK) */
+export const ISSUE_REASON = ['', 'no_news', 'write_failed', 'not_found', 'by_owner'] as const;
+export type IssueReason = (typeof ISSUE_REASON)[number];
+/** search.issues */
+export interface IssueRow {
+  id: string;
+  space_id: string;
+  q: string;
+  key: string;
+  cadence: IssueCadence;
+  format: IssueFormat;
+  slot: string;
+  status: IssueStatus;
+  reason: IssueReason;
+  card_ids: readonly string[];
+  collect_id: string | null;
+  write_id: string | null;
+  article_id: string | null;
+  subject: string;
+  markdown: string;
+  version: number;
+  created_at: Date;
+  sent_at: Date | null;
+}
+export type IssueNew = Partial<IssueRow> & Pick<IssueRow, 'id' | 'space_id' | 'q' | 'key' | 'cadence' | 'format' | 'slot'>;
 
 /** search.judgments.judged_by (값 목록 CHECK) */
 export const JUDGMENT_JUDGED_BY = ['owner', 'ai'] as const;
@@ -166,6 +248,10 @@ export interface QuotaRow {
   space_daily: number;
   version: number;
   updated_at: Date;
+  letters_auto: boolean;
+  subscriptions_max: number;
+  collects_daily: number;
+  requests_open: number;
 }
 export type QuotaNew = Partial<QuotaRow> & Pick<QuotaRow, 'id' | 'space_id' | 'free_total' | 'weekly' | 'space_daily'>;
 
@@ -220,6 +306,34 @@ export interface RuleRow {
 }
 export type RuleNew = Partial<RuleRow> & Pick<RuleRow, 'id' | 'space_id' | 'kind' | 'term' | 'created_by'>;
 
+/** search.subscriptions.cadence (값 목록 CHECK) */
+export const SUBSCRIPTION_CADENCE = ['daily', 'weekly', 'once'] as const;
+export type SubscriptionCadence = (typeof SUBSCRIPTION_CADENCE)[number];
+/** search.subscriptions.format (값 목록 CHECK) */
+export const SUBSCRIPTION_FORMAT = ['newsletter', 'list', 'calendar'] as const;
+export type SubscriptionFormat = (typeof SUBSCRIPTION_FORMAT)[number];
+/** search.subscriptions.status (값 목록 CHECK) */
+export const SUBSCRIPTION_STATUS = ['active', 'stopped', 'done'] as const;
+export type SubscriptionStatus = (typeof SUBSCRIPTION_STATUS)[number];
+/** search.subscriptions */
+export interface SubscriptionRow {
+  id: string;
+  space_id: string;
+  reader_id: string;
+  q: string;
+  key: string;
+  category: string;
+  region: string;
+  cadence: SubscriptionCadence;
+  format: SubscriptionFormat;
+  collect_id: string | null;
+  status: SubscriptionStatus;
+  version: number;
+  created_at: Date;
+  stopped_at: Date | null;
+}
+export type SubscriptionNew = Partial<SubscriptionRow> & Pick<SubscriptionRow, 'id' | 'space_id' | 'reader_id' | 'q' | 'key' | 'cadence' | 'format'>;
+
 /** search.terms.kind (값 목록 CHECK) */
 export const TERM_KIND = ['terms', 'privacy'] as const;
 export type TermKind = (typeof TERM_KIND)[number];
@@ -233,6 +347,26 @@ export interface TermRow {
   created_at: Date;
 }
 export type TermNew = Partial<TermRow> & Pick<TermRow, 'id' | 'space_id' | 'kind' | 'version' | 'body'>;
+
+/** search.topics.status (값 목록 CHECK) */
+export const TOPIC_STATUS = ['candidate', 'active', 'retired'] as const;
+export type TopicStatus = (typeof TOPIC_STATUS)[number];
+/** search.topics.created_by (값 목록 CHECK) */
+export const TOPIC_CREATED_BY = ['owner', 'ai'] as const;
+export type TopicCreatedBy = (typeof TOPIC_CREATED_BY)[number];
+/** search.topics */
+export interface TopicRow {
+  id: string;
+  space_id: string;
+  category: string;
+  region: string;
+  status: TopicStatus;
+  created_by: TopicCreatedBy;
+  requests: number;
+  version: number;
+  created_at: Date;
+}
+export type TopicNew = Partial<TopicRow> & Pick<TopicRow, 'id' | 'space_id' | 'category' | 'created_by'>;
 
 /** search.uses.paid_by (값 목록 CHECK) */
 export const USE_PAID_BY = ['free', 'weekly'] as const;

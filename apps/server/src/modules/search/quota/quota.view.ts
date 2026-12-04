@@ -4,7 +4,18 @@ import type { QuotaRow } from '../search.tables';
 
 export class QuotaView {
   constructor(
-    private readonly row: Readonly<Pick<QuotaRow, 'free_total' | 'weekly' | 'space_daily'>>,
+    private readonly row: Readonly<
+      Pick<
+        QuotaRow,
+        | 'free_total'
+        | 'weekly'
+        | 'space_daily'
+        | 'letters_auto'
+        | 'subscriptions_max'
+        | 'collects_daily'
+        | 'requests_open'
+      >
+    >,
     private readonly version: number,
   ) {}
 
@@ -14,6 +25,10 @@ export class QuotaView {
       freeTotal: r.free_total,
       weekly: r.weekly,
       spaceDaily: r.space_daily,
+      lettersAuto: r.letters_auto,
+      subscriptionsMax: r.subscriptions_max,
+      collectsDaily: r.collects_daily,
+      requestsOpen: r.requests_open,
       version: this.version,
     };
   }

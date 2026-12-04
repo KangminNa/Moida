@@ -30,7 +30,7 @@ export class UseRepository extends TableRepository<UseRow, Use> {
       ON CONFLICT (reader_id, key, week_start) DO NOTHING`;
   }
 
-  /** 셈에 쓰는 수. skipWrite: 지금 끝내는 글 일은 미리 잡은 몫에서 뺀다 */
+  /** 셈에 쓰는 수. 기다리는 글 일 · 요청 글은 몫을 미리 잡는다. skipWrite: 지금 끝내는 글 일은 뺀다 */
   async counts(readerId: string, now: Date, skipWrite: string | null = null): Promise<QuotaCounts> {
     const week = QuotaRules.weekStart(now);
     const stale = new Date(now.getTime() - QuotaRules.WRITE_MS);
@@ -41,7 +41,9 @@ export class UseRepository extends TableRepository<UseRow, Use> {
           WHERE reader_id = ${readerId} AND paid_by = 'weekly' AND week_start = ${week}) AS week,
         (SELECT count(*)::int FROM search.writes
           WHERE reader_id = ${readerId} AND status = 'writing' AND created_at > ${stale}
-            AND id IS DISTINCT FROM ${skipWrite}::uuid) AS pending`;
+            AND id IS DISTINCT FROM ${skipWrite}::uuid)
+        + (SELECT count(*)::int FROM search.subscriptions
+          WHERE reader_id = ${readerId} AND cadence = 'once' AND status = 'active') AS pending`;
     return { freeUsed: row?.free ?? 0, weekUsed: row?.week ?? 0, pending: row?.pending ?? 0 };
   }
 }

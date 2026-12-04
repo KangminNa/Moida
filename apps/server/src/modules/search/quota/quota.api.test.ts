@@ -32,25 +32,76 @@ describe('검색 횟수 설정', () => {
     const now = ok(await api.get('/api/search/quota', owner));
     // 같은 테스트 DB의 다른 파일이 먼저 저장했을 수 있다: 저장 전일 때만 기본값을 본다
     if (now.version === 0)
-      assert.deepEqual(now, { freeTotal: 10, weekly: 3, spaceDaily: 100, version: 0 });
+      assert.deepEqual(now, {
+        freeTotal: 10,
+        weekly: 3,
+        spaceDaily: 100,
+        lettersAuto: false,
+        subscriptionsMax: 1,
+        collectsDaily: 30,
+        requestsOpen: 3,
+        version: 0,
+      });
     else assert.ok(now.version >= 1);
   });
 
   test('바꾸면 판이 오르고, 낡은 판은 409, 범위 밖은 400', async () => {
     const seen = ok(await api.get('/api/search/quota', owner)).version;
-    const saved = ok(await put({ freeTotal: 5, weekly: 2, spaceDaily: 50, version: seen }));
+    const saved = ok(
+      await put({
+        freeTotal: 5,
+        weekly: 2,
+        spaceDaily: 50,
+        lettersAuto: false,
+        subscriptionsMax: 1,
+        collectsDaily: 30,
+        requestsOpen: 3,
+        version: seen,
+      }),
+    );
     assert.equal(saved.freeTotal, 5);
     assert.equal(saved.version, seen + 1);
     assert.equal(
-      (await put({ freeTotal: 6, weekly: 2, spaceDaily: 50, version: seen })).status,
+      (
+        await put({
+          freeTotal: 6,
+          weekly: 2,
+          spaceDaily: 50,
+          lettersAuto: false,
+          subscriptionsMax: 1,
+          collectsDaily: 30,
+          requestsOpen: 3,
+          version: seen,
+        })
+      ).status,
       409,
     );
     assert.equal(
-      (await put({ freeTotal: -1, weekly: 2, spaceDaily: 50, version: saved.version })).status,
+      (
+        await put({
+          freeTotal: -1,
+          weekly: 2,
+          spaceDaily: 50,
+          lettersAuto: false,
+          subscriptionsMax: 1,
+          collectsDaily: 30,
+          requestsOpen: 3,
+          version: saved.version,
+        })
+      ).status,
       400,
     );
     const again = ok(
-      await put({ freeTotal: 10, weekly: 3, spaceDaily: 100, version: saved.version }),
+      await put({
+        freeTotal: 10,
+        weekly: 3,
+        spaceDaily: 100,
+        lettersAuto: false,
+        subscriptionsMax: 1,
+        collectsDaily: 30,
+        requestsOpen: 3,
+        version: saved.version,
+      }),
     );
     assert.equal(again.version, saved.version + 1);
   });
@@ -63,6 +114,10 @@ describe('검색 횟수 설정', () => {
         freeTotal: 99,
         weekly: 9,
         spaceDaily: 9,
+        lettersAuto: false,
+        subscriptionsMax: 1,
+        collectsDaily: 30,
+        requestsOpen: 3,
         version: 0,
       });
       assert.ok([401, 403].includes(res.status));

@@ -30,11 +30,12 @@ import { SearchRecordRepository } from './search-record.repository';
 type Offered =
   | { status: 'ready'; articleId: string }
   | { status: 'writing'; writeId: string }
-  | { status: 'none'; reason: 'empty' | 'limit' };
+  | { status: 'none'; reason: 'empty' | 'thin' | 'limit' };
 
 // 검색 (docs/검색.md 4장 ①~⑤ + 13b ⑥): 모집단을 정하고(읽기, 트랜잭션 밖) 기록 · 모집단 · 글 고르기를 한 트랜잭션에.
 // 가입한 사람 · 관리자만 (아니면 401 login_required). 가입한 사람은 사람마다 1분에 30번, 글을 받으면 몫을 센다.
 // 글이 없으면 글 일을 열어 Moda 에이전트에게 맡긴다 (일 요청 이벤트, 같은 트랜잭션). 에이전트 · 기기(MCP search_cards)는 글 없이 모집단만.
+// 카드가 0~2장이면 글을 쓰지 않고, 가입한 사람에게는 요청 글(canRequest, 13e)을 연다.
 // 검색 흐름은 기록 · 글 · 글 일 · 횟수 묶음을 한 번에 쓰는 한 곳이라 그 묶음들의 Repository를 함께 쓴다 (search/CLAUDE.md)
 @Injectable()
 export class SearchService extends BaseService {
@@ -67,7 +68,13 @@ export class SearchService extends BaseService {
           )
         : offered.status === 'writing'
           ? new SearchArticleView('writing', null, offered.writeId)
-          : new SearchArticleView('none', null, null, offered.reason);
+          : new SearchArticleView(
+              'none',
+              null,
+              null,
+              offered.reason,
+              seat.readerId !== null && offered.reason !== 'limit',
+            );
     const quota = seat.readerId === null ? null : await this.quota.left(actor);
     return SearchQuery.view(found, queryId, article, quota);
   }
@@ -157,6 +164,7 @@ export class SearchService extends BaseService {
     });
     switch (step) {
       case 'empty':
+      case 'thin':
       case 'limit':
         return { status: 'none', reason: step };
       case 'quota':

@@ -147,7 +147,7 @@ export interface SubscriberRow {
 export type SubscriberNew = Partial<SubscriberRow> & Pick<SubscriberRow, 'id' | 'address' | 'status' | 'token'>;
 
 /** email.usage.kind (값 목록 CHECK) */
-export const USAGE_KIND = ['code', 'notice', 'answer', 'test', 'confirm', 'post', 'news', 'notify', 'app', 'list', 'direct'] as const;
+export const USAGE_KIND = ['code', 'notice', 'answer', 'test', 'confirm', 'post', 'news', 'notify', 'app', 'list', 'direct', 'letter'] as const;
 export type UsageKind = (typeof USAGE_KIND)[number];
 /** email.usage */
 export interface UsageRow {

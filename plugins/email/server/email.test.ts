@@ -163,6 +163,26 @@ describe('메일 모양 (템플릿 · HTML, 2026-11-29)', () => {
     assert.match(part(data, 'plain'), /123456/);
   });
 
+  test('검색 구독 소식: 마크다운 본문 · 해지 링크 · 원클릭 해지 머리글', () => {
+    const mailer = new CodeMailer(gateway(), USER, open, template);
+    const data = mailer
+      .letter({
+        to: 'who@mail.example',
+        subject: '성수 팝업 소식 (12월 5일)',
+        markdown: '## 새로 나온 것\n\n- **성수** 팝업 하나',
+        unsubscribeUrl: 'https://moida.example/search/unsubscribe?t=abc',
+        oneClickUrl: 'https://moida.example/api/subscriptions/unsubscribe?t=abc',
+      })
+      .render('Moida', new Date(0));
+    assert.equal(
+      header(data, 'List-Unsubscribe'),
+      '<https://moida.example/api/subscriptions/unsubscribe?t=abc>',
+    );
+    assert.equal(header(data, 'List-Unsubscribe-Post'), 'List-Unsubscribe=One-Click');
+    assert.match(part(data, 'html'), /<strong>성수<\/strong> 팝업 하나/);
+    assert.match(part(data, 'plain'), /search\/unsubscribe\?t=abc/);
+  });
+
   test('설정의 템플릿: 틀린 색은 기본색, 빈 이름은 Moida, 바닥글은 줄을 살리되 5줄 · 빈 줄 없이', () => {
     const t = MailTemplate.of(
       settings({

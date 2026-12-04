@@ -42,6 +42,7 @@ export class Card extends TableEntity<CardRow, CardNew> {
       expiresAt: Date | null;
       taskId: string | null;
       createdBy: Writer;
+      collectId?: string | null;
     },
     now: Date,
   ): Card {
@@ -104,6 +105,7 @@ export class Card extends TableEntity<CardRow, CardNew> {
         task_id: fields.taskId,
         created_by: fields.createdBy,
         created_at: now,
+        collect_id: fields.collectId ?? null,
       },
       true,
     );

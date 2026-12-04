@@ -88,13 +88,17 @@ export class SearchResultView {
   }
 }
 
-/** 검색에 붙는 글: ready(글) · writing(글 일 id, 2초마다 묻는다) · none(까닭 empty · limit) */
+/**
+ * 검색에 붙는 글: ready(글) · writing(글 일 id, 2초마다 묻는다) · none(까닭 empty · thin · limit).
+ * canRequest: 카드가 모자라(0~2장) 가입한 사람이 요청 글(POST api/search/requests)을 고를 수 있다
+ */
 export class SearchArticleView {
   constructor(
     private readonly status: 'ready' | 'writing' | 'none',
     private readonly article: ArticleView | null,
     private readonly writeId: string | null = null,
-    private readonly reason: 'empty' | 'limit' | null = null,
+    private readonly reason: 'empty' | 'thin' | 'limit' | null = null,
+    private readonly canRequest = false,
   ) {}
 
   toJSON() {
@@ -103,6 +107,7 @@ export class SearchArticleView {
       article: this.article?.toJSON() ?? null,
       writeId: this.writeId,
       reason: this.reason,
+      canRequest: this.canRequest,
     };
   }
 }

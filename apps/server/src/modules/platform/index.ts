@@ -26,7 +26,7 @@ export { BaseGateway } from './base/base-gateway';
 export { BaseHandler } from './base/base-handler';
 export { BaseJob, type OwnCall } from './base/base-job';
 export { BaseLogin, LoginIdentity } from './base/base-login';
-export { BaseMailer } from './base/base-mailer';
+export { BaseMailer, type Letter } from './base/base-mailer';
 export { BaseQuery } from './base/base-query';
 export { BaseRepository } from './base/base-repository';
 export { BaseRequest, type ColumnReaders, RequestFields, VersionInput } from './base/base-request';
@@ -107,6 +107,7 @@ export {
   RunRecordTarget,
   SettledFlow,
 } from './plugin/leases';
+export { LetterMail } from './plugin/letter-mail';
 export { PackageService } from './plugin/package.service';
 export { PackageTool } from './plugin/package.tool';
 export { PackageCapability } from './plugin/package-capability';

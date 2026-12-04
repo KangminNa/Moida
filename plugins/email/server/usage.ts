@@ -12,7 +12,15 @@ import { TakeView } from './views';
 /** 하루 · 한 달 상한과 종류마다 쓸 수 있는 몫 */
 export class MailLimits {
   /** 여러 명에게 가는 메일의 종류 */
-  static readonly BULK: readonly UsageKind[] = ['confirm', 'post', 'news', 'notify', 'app', 'list'];
+  static readonly BULK: readonly UsageKind[] = [
+    'confirm',
+    'post',
+    'news',
+    'notify',
+    'app',
+    'list',
+    'letter',
+  ];
   /** 여러 명에게 가는 메일이 쓸 수 있는 몫 (상한의 80%) */
   static readonly BULK_SHARE = 0.8;
 
@@ -76,6 +84,8 @@ export class TakeMail extends Command<TakeInput> {
   readonly name = 'takeMail';
   readonly allow = Operation.SYSTEM;
   static readonly SINGLE: readonly UsageKind[] = ['code', 'notice', 'answer', 'test'];
+  /** 한 통씩 세는 종류: 한 통 메일과 코어의 구독 소식(letter, 0.27, 소식 몫 80% 안) */
+  static readonly KINDS: readonly UsageKind[] = [...TakeMail.SINGLE, 'letter'];
 
   constructor(private readonly limits: MailLimits) {
     super();
@@ -84,8 +94,8 @@ export class TakeMail extends Command<TakeInput> {
   input(raw: unknown): TakeInput {
     return this.fields(raw, (f) => {
       const kind = f.text('kind', 20) as UsageKind;
-      if (!TakeMail.SINGLE.includes(kind))
-        f.reject('kind', 'code · notice · answer · test 중 하나예요');
+      if (!TakeMail.KINDS.includes(kind))
+        f.reject('kind', 'code · notice · answer · test · letter 중 하나예요');
       return { kind };
     });
   }
@@ -99,7 +109,7 @@ export class TakeMail extends Command<TakeInput> {
   }
 }
 
-/** 한 통씩 보내는 메일(인증코드 · 알림 · 자동화 결과 · 테스트)이 보내기 전에 지나는 곳 */
+/** 한 통씩 보내는 메일(인증코드 · 알림 · 자동화 결과 · 테스트 · 구독 소식)이 보내기 전에 지나는 곳 */
 export class MailGate {
   constructor(private readonly own: (operation: string, input: object) => Promise<unknown>) {}
 

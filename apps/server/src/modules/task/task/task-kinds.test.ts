@@ -11,7 +11,13 @@ import { TaskKinds } from './task-kinds';
 
 const ROOT = resolve(__dirname, '../../../../../..');
 const sorted = (list: readonly string[]) => [...list].sort();
-const NARROW = ['community_review', 'search_write', 'search_judge', 'search_tune'];
+const NARROW = [
+  'community_review',
+  'search_write',
+  'search_judge',
+  'search_tune',
+  'search_collect',
+];
 
 describe('작업 종류 목록', () => {
   test('필요한 권한은 에이전트가 가질 수 있는 권한이다 (agents.scopes의 값 목록)', () => {
@@ -52,6 +58,7 @@ describe('작업 종류 목록', () => {
       search_write: 'moida-newsletter',
       search_judge: 'moida-search-judge',
       search_tune: 'moida-search-tune',
+      search_collect: 'moida-search-collect',
     });
   });
 
@@ -72,6 +79,10 @@ describe('작업 종류 목록', () => {
       TaskKinds.toolsOf('search_tune'),
       new Set(['search_tune_batch', 'propose_search_trial', 'propose_golden']),
     );
+    assert.deepEqual(
+      TaskKinds.toolsOf('search_collect'),
+      new Set(['search_collect_brief', 'web_search', 'read_url', 'save_card', 'finish_collect']),
+    );
     assert.deepEqual(TaskKinds.settingsOf('community_review'), ['moderation']);
     for (const kind of TaskKinds.NAMES.filter((k) => !NARROW.includes(k)))
       assert.equal(TaskKinds.toolsOf(kind), null, kind);
@@ -84,6 +95,7 @@ describe('작업 종류 목록', () => {
     assert.deepEqual(TaskKinds.readsOf('search_write', { writeId: 3 }), []);
     assert.deepEqual(TaskKinds.readsOf('search_judge', { runId: 'r1' }), ['r1']);
     assert.deepEqual(TaskKinds.readsOf('search_tune', { runId: 'r2' }), ['r2']);
+    assert.deepEqual(TaskKinds.readsOf('search_collect', { collectId: 'c1' }), ['c1']);
     for (const kind of TaskKinds.NAMES) {
       assert.equal(TaskKinds.forLead(kind), kind.startsWith('search_'), kind);
       assert.equal(TaskKinds.apiKeyOnly(kind), false, kind);

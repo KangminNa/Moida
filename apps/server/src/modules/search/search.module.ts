@@ -8,6 +8,12 @@ import { CardController } from './card/card.api';
 import { CardQuery } from './card/card.query';
 import { CardService } from './card/card.service';
 import { SaveCardTool } from './card/card.tool';
+import { CollectController, RequestController } from './collect/collect.api';
+import { SearchCollectJob } from './collect/collect.job';
+import { CollectQuery } from './collect/collect.query';
+import { CollectService } from './collect/collect.service';
+import { FinishCollectTool, SearchCollectBriefTool } from './collect/collect.tool';
+import { RequestService } from './collect/request.service';
 import { GoldenController } from './golden/golden.api';
 import { GoldenQuery } from './golden/golden.query';
 import { GoldenService } from './golden/golden.service';
@@ -16,6 +22,11 @@ import { JudgmentController } from './judgment/judgment.api';
 import { JudgmentQuery } from './judgment/judgment.query';
 import { JudgmentService } from './judgment/judgment.service';
 import { SaveJudgmentsTool } from './judgment/judgment.tool';
+import { DeliveryService } from './letter/delivery.service';
+import { LetterController } from './letter/letter.api';
+import { SearchLetterJob } from './letter/letter.job';
+import { LetterQuery } from './letter/letter.query';
+import { LetterService } from './letter/letter.service';
 import { LoopController } from './loop/loop.api';
 import { SearchLoopJob } from './loop/loop.job';
 import { LoopQuery } from './loop/loop.query';
@@ -39,6 +50,10 @@ import { RuleService } from './rule/rule.service';
 import events from './search.events.json';
 import { SearchNotices } from './search-notices';
 import { SearchTools } from './search-tools';
+import { SubscriptionController, UnsubscribeController } from './subscription/subscription.api';
+import { SubscriptionQuery } from './subscription/subscription.query';
+import { SubscriptionService } from './subscription/subscription.service';
+import { UnsubscribeQuery } from './subscription/unsubscribe.query';
 import { TermsController } from './terms/terms.api';
 import { TermsQuery } from './terms/terms.query';
 import { TermsService } from './terms/terms.service';
@@ -48,7 +63,8 @@ import { TrialQuery } from './trial/trial.query';
 import { TrialService } from './trial/trial.service';
 import { ProposeSearchTrialTool } from './trial/trial.tool';
 
-// 검색 (Moida 3, docs/검색.md 13장 · 13b · 13c): 카드 · 규칙 · 가중치 판 · 검색 흐름 · 가입 · 약관 · 횟수 · 글 일 · 글 · 발전 루프.
+// 검색 (Moida 3, docs/검색.md 13장 · 13b · 13c · 13d · 13e): 카드 · 규칙 · 가중치 판 · 검색 흐름 · 가입 · 약관 · 횟수 · 글 일 · 글 ·
+// 발전 루프 · 구독 메일(SearchLetterJob) · 요청 글 · 매일 칸 수집(SearchCollectJob).
 // 서버 본체에서 AI 없이 질문 → 모집단 → 캐시 글까지 (원칙 6). 글은 Moda 에이전트가 MCP로 쓴다.
 // 발전 루프(S4): 판정 일 · 제안 일은 AI, 견주기 · 시범 · 세기는 서버(SearchLoopJob), 반영은 관리자
 @Module({
@@ -90,6 +106,19 @@ import { ProposeSearchTrialTool } from './trial/trial.tool';
     TrialService,
     ProposeSearchTrialTool,
     SearchNotices,
+    SubscriptionQuery,
+    SubscriptionService,
+    UnsubscribeQuery,
+    LetterQuery,
+    LetterService,
+    DeliveryService,
+    SearchLetterJob,
+    CollectQuery,
+    CollectService,
+    RequestService,
+    SearchCollectBriefTool,
+    FinishCollectTool,
+    SearchCollectJob,
   ],
   controllers: [
     CardController,
@@ -105,6 +134,11 @@ import { ProposeSearchTrialTool } from './trial/trial.tool';
     GoldenController,
     TrialController,
     LoopController,
+    UnsubscribeController,
+    SubscriptionController,
+    LetterController,
+    RequestController,
+    CollectController,
   ],
   exports: [SearchTools],
 })
@@ -112,10 +146,14 @@ export class SearchModule implements OnModuleInit {
   constructor(
     private readonly workers: CoreWorkers,
     private readonly loop: SearchLoopJob,
+    private readonly letters: SearchLetterJob,
+    private readonly collects: SearchCollectJob,
   ) {}
 
   onModuleInit(): void {
     EventCatalog.define('search', events);
     this.workers.every(this.loop, SearchLoopJob.EVERY_MS);
+    this.workers.every(this.letters, SearchLetterJob.EVERY_MS);
+    this.workers.every(this.collects, SearchCollectJob.EVERY_MS);
   }
 }

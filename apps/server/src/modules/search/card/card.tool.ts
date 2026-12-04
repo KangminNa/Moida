@@ -43,6 +43,7 @@ export class SaveCardTool extends BaseTool {
       fetched_at: { type: 'string', format: 'date-time' },
       expires_at: { type: 'string', format: 'date-time' },
       replaces: { type: 'string', format: 'uuid' },
+      collect_id: { type: 'string', format: 'uuid' },
     },
     required: ['request_id', 'kind', 'category', 'title', 'line', 'url', 'source_name'],
   };

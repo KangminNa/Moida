@@ -42,6 +42,13 @@
     "agent": "lead",
     "recorded": false
   },
+  "search_collect": {
+    "skill": "moida-search-collect",
+    "tools": ["search_collect_brief", "web_search", "read_url", "save_card", "finish_collect"],
+    "reads": ["collectId"],
+    "agent": "lead",
+    "recorded": false
+  },
   "ai_test": { "agentless": true },
   "ai_signin": { "agentless": true },
   "session_note": { "agentless": true },
