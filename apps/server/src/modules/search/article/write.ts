@@ -5,7 +5,7 @@ import { WriteView } from './article.view';
 
 // 글 일 (search.writes, docs/검색.md 13b): Moda 에이전트에게 맡긴 쓰기 하나의 상태. writing → done · failed.
 // search는 task를 모르므로 열 때 일 요청 이벤트(task.task.requested, kind search_write)를 같은 트랜잭션에 남긴다 (신고 검토와 같은 길).
-// 담당은 비운다: task-kinds.json의 agent lead로 대표(Moda)가 맡고, billing api_key로 API 키 엔진에서만 돈다 (원칙 9).
+// 담당은 비운다: task-kinds.json의 agent lead로 대표(Moda)가 맡는다. 주인의 구독 엔진에서도 돈다 (2026-12-04 S4, 기획서 결정 기록).
 // payload의 writeId는 작업 토큰의 읽기 허락이 되어(reads) 그 토큰은 이 글 일 하나에만 닿는다.
 // 10분 안에 끝나지 않으면 failed로 보고, 검사에 두 번 떨어져도 failed
 export class Write extends TableEntity<WriteRow, WriteNew> {

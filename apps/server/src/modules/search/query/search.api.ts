@@ -1,7 +1,8 @@
-import { Controller, Get, Query, UseGuards } from '@nestjs/common';
-import { type Actor, CurrentActor } from '../../platform';
+import { Controller, Get, Param, Query, Res, UseGuards } from '@nestjs/common';
+import { type Actor, CurrentActor, type HttpResponse } from '../../platform';
 import { ReaderGuard } from '../reader/reader.guard';
-import { SearchInput } from './search.input';
+import { ClickService } from './click.service';
+import { ClickInput, SearchInput } from './search.input';
 import { SearchQuery } from './search.query';
 import { SearchService } from './search.service';
 import type { SearchPlanView, SearchResultView } from './search.view';
@@ -26,5 +27,21 @@ export class SearchController {
   @Get('plan')
   plan(@CurrentActor() actor: Actor, @Query() raw: unknown): Promise<SearchPlanView> {
     return this.query.plan(actor, SearchInput.from(raw));
+  }
+}
+
+// 출처 링크 (docs/검색.md 13c): 누구나, 그 검색의 모집단에 든 카드의 주소로 302. 처음 누름만 센다 (시범의 신호)
+@Controller('api/search/go')
+export class SearchGoController {
+  constructor(private readonly clicks: ClickService) {}
+
+  @Get(':queryId/:cardId')
+  async go(
+    @CurrentActor() actor: Actor,
+    @Param('queryId') queryId: string,
+    @Param('cardId') cardId: string,
+    @Res() res: HttpResponse,
+  ): Promise<void> {
+    res.redirect(302, await this.clicks.go(actor, ClickInput.from(queryId, cardId)));
   }
 }

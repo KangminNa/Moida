@@ -6,7 +6,7 @@ import { ApiClient, type ApiResult, TestUser } from './api-client';
 import { SearchSite } from './search-site';
 
 // 검색 글 (Moida 3 S3, docs/검색.md 13b): 가입한 사람의 검색 → 모집단에 글이 없으면 글 일(writing) → task search_write가
-// Moda 에이전트에게 (API 키로 로그인한 엔진에서만) → 작업 토큰은 search_population · save_article만 보고 그 글 일만 읽는다
+// Moda 에이전트에게 (주인의 구독 엔진에서도, 2026-12-04 S4) → 작업 토큰은 search_population · save_article만 보고 그 글 일만 읽는다
 // → 서버 검사(모집단 밖 · 길이 · 옮겨 적기) → 글 저장 · 횟수 차감. 같은 모집단은 다시 쓰지 않고(ready),
 // 같은 사람 · 같은 질문 · 같은 주는 한 번만 센다. 카드가 없으면 쓰지 않고 세지 않는다. 다 쓰면 429 quota_exceeded
 
@@ -93,11 +93,6 @@ before(async () => {
       201,
     ).token,
   );
-  ok(
-    await api.request('PUT', '/api/ai/claude/key', owner, {
-      token: `sk-ant-api03-${randomUUID().replaceAll('-', '')}`,
-    }),
-  );
   // 다른 시험이 남긴 일이 이 러너에게 먼저 가지 않게
   await db.sql`
     UPDATE task.tasks SET status = 'cancelled', lease_until = NULL, wait_reason = NULL, wait_until = NULL
@@ -165,13 +160,6 @@ describe('검색 글', () => {
     const again = ok(await search(question));
     assert.equal(again.article.status, 'writing');
     assert.equal(again.article.writeId, writeId, '같은 모집단에 도는 글 일은 하나');
-  });
-
-  test('구독 로그인으로만 일을 받는 러너는 빌리지 못한다 (API 키 엔진에서만)', async () => {
-    const taskId = await taskOf(writeId);
-    const { body } = await tool(runner, 'next_jobs', { tools: ['claude'], own_logins: ['claude'] });
-    const job = (body.jobs as Json[]).find((j) => (j.task as Json).id === taskId);
-    assert.equal(job, undefined);
   });
 
   test('작업 토큰: 두 도구만 보고, 그 글 일만 읽는다', async () => {

@@ -21,7 +21,7 @@ import { QuotaRepository } from '../quota/quota.repository';
 import { UseCharge } from '../quota/use-charge';
 import { ReaderSeat } from '../reader/reader-seat.policy';
 import type { SearchInput } from './search.input';
-import { type SearchFound, SearchQuery } from './search.query';
+import { type LiveFound, SearchQuery } from './search.query';
 import { SearchArticleView, type SearchResultView } from './search.view';
 import { SearchRecord } from './search-record';
 import { SearchRecordRepository } from './search-record.repository';
@@ -54,10 +54,10 @@ export class SearchService extends BaseService {
     const seat = ReaderSeat.of(actor);
     if (seat.readerId !== null) this.perReader.hit(seat.readerId);
     const now = new Date();
-    const found = await this.searches.collect(seat.spaceId, req, now);
-    const offered = await this.transaction(async (tx) => {
-      await SearchService.keep(tx, seat.spaceId, req.q, found, actor.kind, now);
-      return SearchService.offer(tx, seat, found, now);
+    const found = await this.searches.collectLive(seat.spaceId, req, now);
+    const { queryId, offered } = await this.transaction(async (tx) => {
+      const id = await SearchService.keep(tx, seat.spaceId, req.q, found, actor.kind, now);
+      return { queryId: id, offered: await SearchService.offer(tx, seat, found, now) };
     });
     const article =
       offered.status === 'ready'
@@ -69,7 +69,7 @@ export class SearchService extends BaseService {
           ? new SearchArticleView('writing', null, offered.writeId)
           : new SearchArticleView('none', null, null, offered.reason);
     const quota = seat.readerId === null ? null : await this.quota.left(actor);
-    return SearchQuery.view(found, article, quota);
+    return SearchQuery.view(found, queryId, article, quota);
   }
 
   /** 에이전트 · 기기의 검색 (MCP search_cards): 모집단만, 글 · 횟수 없음 */
@@ -77,20 +77,22 @@ export class SearchService extends BaseService {
     const spaceId = actor.spaceId;
     if (spaceId === null) throw new Unauthenticated('연결한 기기 · 에이전트만 써요');
     const now = new Date();
-    const found = await this.searches.collect(spaceId, req, now);
-    await this.transaction((tx) => SearchService.keep(tx, spaceId, req.q, found, actor.kind, now));
-    return SearchQuery.view(found, null, null);
+    const found = await this.searches.collectLive(spaceId, req, now);
+    const queryId = await this.transaction((tx) =>
+      SearchService.keep(tx, spaceId, req.q, found, actor.kind, now),
+    );
+    return SearchQuery.view(found, queryId, null, null);
   }
 
-  /** 기록 · 모집단 */
+  /** 기록 · 모집단. 기록의 id */
   private static async keep(
     tx: Sql,
     spaceId: string,
     q: string,
-    found: SearchFound,
+    found: LiveFound,
     actorKind: string,
     now: Date,
-  ): Promise<void> {
+  ): Promise<string> {
     const r = found.reading;
     const records = new SearchRecordRepository(tx);
     await records.keepPopulation(spaceId, {
@@ -98,35 +100,38 @@ export class SearchService extends BaseService {
       cardIds: [...found.top, ...found.related].map((s) => s.card.id),
       weightsSeq: found.weightsSeq,
       rulesDigest: r.rulesDigest,
+      trialId: found.trialId,
+      topSize: found.top.length,
     });
-    await records.save(
-      SearchRecord.open(
-        {
-          spaceId,
-          q,
-          key: r.key,
-          reading: {
-            words: r.words,
-            region: r.region,
-            from: r.from,
-            to: r.to,
-            categories: r.categories,
-            related: r.related,
-          },
-          populationHash: found.hash,
-          size: found.top.length + found.related.length,
-          actorKind,
+    const record = SearchRecord.open(
+      {
+        spaceId,
+        q,
+        key: r.key,
+        reading: {
+          words: r.words,
+          region: r.region,
+          from: r.from,
+          to: r.to,
+          categories: r.categories,
+          related: r.related,
         },
-        now,
-      ),
+        populationHash: found.hash,
+        size: found.top.length + found.related.length,
+        actorKind,
+        pilot: found.pilot,
+      },
+      now,
     );
+    await records.save(record);
+    return record.id;
   }
 
   /** ⑥ 글 고르기 (ArticleOffer): 캐시 글 · 도는 글 일 · 새 글 일 · 한도 */
   private static async offer(
     tx: Sql,
     seat: ReaderSeat,
-    found: SearchFound,
+    found: LiveFound,
     now: Date,
   ): Promise<Offered> {
     const { spaceId, readerId } = seat;

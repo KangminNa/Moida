@@ -4,10 +4,15 @@ import { api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
 import type {
   CardPage,
+  GoldenList,
+  JudgedKey,
+  JudgedKeys,
+  LoopBoard,
   Quota,
   ReadersAdmin,
   RuleList,
   TermsNow,
+  TrialList,
   WeightsList,
   WriteList,
 } from './types';
@@ -41,4 +46,32 @@ export function useTermsNow() {
 
 export function useQuota() {
   return useLiveValue('search:quota', () => api<Quota>('GET', '/api/search/quota'), []);
+}
+
+export function useLoopBoard() {
+  return useLiveValue('search:loop', () => api<LoopBoard>('GET', '/api/search/loop'), []);
+}
+
+export function useTrials() {
+  return useLiveValue('search:trials', () => api<TrialList>('GET', '/api/search/trials'), []);
+}
+
+export function useGoldens() {
+  return useLiveValue('search:goldens', () => api<GoldenList>('GET', '/api/search/goldens'), []);
+}
+
+export function useJudgedKeys() {
+  return useLiveValue('search:judged', () => api<JudgedKeys>('GET', '/api/search/judgments'), []);
+}
+
+/** 질문 하나의 판정 (key가 비면 읽지 않는다) */
+export function useJudgedKey(key: string) {
+  return useLiveValue(
+    `search:judged:${key}`,
+    () =>
+      key
+        ? api<JudgedKey>('GET', `/api/search/judgments/key?key=${encodeURIComponent(key)}`)
+        : Promise.resolve({ ok: true as const, data: null }),
+    [],
+  );
 }

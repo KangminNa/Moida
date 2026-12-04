@@ -7,7 +7,7 @@ import { Database } from '../../platform';
 
 // 검색 흐름 (docs/검색.md 4장 ①~⑤, 13.3): 서버가 AI 없이 질문 읽기 → grep → 관련 → 점수 → 모집단.
 // 검색은 메일로 가입한 사람만(S3, 방문자는 401 login_required, 기록이 남는다), 관리자의 시험대는 기록하지 않는다.
-// 카드에는 공개 여부가 없다. 바뀐 카드 · 만료된 카드 · 지난 행사는 빠진다
+// 카드에는 공개 여부가 없다. 바뀐 카드 · 만료된 카드 · 지난 행사는 빠진다. 출처 링크는 /api/search/go로 (S4, 누름을 센다)
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
 type Json = Record<string, any>;
@@ -125,6 +125,22 @@ describe('검색', () => {
     const pops = await db.sql<Json[]>`
       SELECT card_ids FROM search.populations WHERE hash = ${found.population.hash}`;
     assert.equal(pops.length, 1);
+  });
+
+  test('출처 링크 /api/search/go: 그 검색의 모집단 카드만 302, 처음 누름만 센다 (S4)', async () => {
+    const found = ok(await search(`${tag} 송파 축제`));
+    assert.match(String(found.queryId), /^[0-9a-f-]{36}$/);
+    const card = (found.cards as Json[]).find((c) => c.id === ids['송파 축제']) as Json;
+    const go = `/api/search/go/${found.queryId}/${card.id}`;
+    const first = await api.get(go, TestUser.visitor);
+    assert.equal(first.status, 302, first.text);
+    assert.equal(first.location, card.url);
+    assert.equal((await api.get(go, reader)).status, 302);
+    const clicks = await db.sql`SELECT 1 FROM search.clicks WHERE query_id = ${found.queryId}`;
+    assert.equal(clicks.length, 1, '같은 검색 · 같은 카드는 한 번');
+    const outside = await api.get(`/api/search/go/${found.queryId}/${ids['마포 축제']}`, reader);
+    assert.equal(outside.status, 404, outside.text);
+    assert.equal((await api.get(`/api/search/go/nope/${card.id}`, reader)).status, 400);
   });
 
   test('시험대 (관리자): 쓴 규칙 · 가중치 판, 기록하지 않음', async () => {

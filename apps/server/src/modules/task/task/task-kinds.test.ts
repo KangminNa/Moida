@@ -11,6 +11,7 @@ import { TaskKinds } from './task-kinds';
 
 const ROOT = resolve(__dirname, '../../../../../..');
 const sorted = (list: readonly string[]) => [...list].sort();
+const NARROW = ['community_review', 'search_write', 'search_judge', 'search_tune'];
 
 describe('작업 종류 목록', () => {
   test('필요한 권한은 에이전트가 가질 수 있는 권한이다 (agents.scopes의 값 목록)', () => {
@@ -49,10 +50,12 @@ describe('작업 종류 목록', () => {
       make: 'moida-make',
       community_review: 'moida-moderate',
       search_write: 'moida-newsletter',
+      search_judge: 'moida-search-judge',
+      search_tune: 'moida-search-tune',
     });
   });
 
-  test('도구를 좁힌 종류는 신고 검토와 검색 글 쓰기다 (스토어 3-3, Moida 3 S3)', () => {
+  test('도구를 좁힌 종류는 신고 검토와 검색의 세 일이다 (스토어 3-3, Moida 3 S3 · S4)', () => {
     assert.deepEqual(
       TaskKinds.toolsOf('community_review'),
       new Set(['community_case', 'propose_setting']),
@@ -61,22 +64,28 @@ describe('작업 종류 목록', () => {
       TaskKinds.toolsOf('search_write'),
       new Set(['search_population', 'save_article']),
     );
+    assert.deepEqual(
+      TaskKinds.toolsOf('search_judge'),
+      new Set(['search_judge_batch', 'save_judgments']),
+    );
+    assert.deepEqual(
+      TaskKinds.toolsOf('search_tune'),
+      new Set(['search_tune_batch', 'propose_search_trial', 'propose_golden']),
+    );
     assert.deepEqual(TaskKinds.settingsOf('community_review'), ['moderation']);
-    for (const kind of TaskKinds.NAMES.filter(
-      (k) => k !== 'community_review' && k !== 'search_write',
-    ))
+    for (const kind of TaskKinds.NAMES.filter((k) => !NARROW.includes(k)))
       assert.equal(TaskKinds.toolsOf(kind), null, kind);
     for (const kind of TaskKinds.NAMES.filter((k) => k !== 'community_review'))
       assert.equal(TaskKinds.settingsOf(kind), null, kind);
   });
 
-  test('검색 글 쓰기는 대표가 API 키 엔진으로, 그 글 일만 읽는다 (Moida 3 S3)', () => {
-    assert.equal(TaskKinds.forLead('search_write'), true);
-    assert.equal(TaskKinds.apiKeyOnly('search_write'), true);
+  test('검색의 세 일은 대표가 맡고 그 일만 읽으며, API 키로만 도는 종류는 없다 (Moida 3 S3 · S4)', () => {
     assert.deepEqual(TaskKinds.readsOf('search_write', { writeId: 'w1' }), ['w1']);
     assert.deepEqual(TaskKinds.readsOf('search_write', { writeId: 3 }), []);
-    for (const kind of TaskKinds.NAMES.filter((k) => k !== 'search_write')) {
-      assert.equal(TaskKinds.forLead(kind), false, kind);
+    assert.deepEqual(TaskKinds.readsOf('search_judge', { runId: 'r1' }), ['r1']);
+    assert.deepEqual(TaskKinds.readsOf('search_tune', { runId: 'r2' }), ['r2']);
+    for (const kind of TaskKinds.NAMES) {
+      assert.equal(TaskKinds.forLead(kind), kind.startsWith('search_'), kind);
       assert.equal(TaskKinds.apiKeyOnly(kind), false, kind);
     }
   });

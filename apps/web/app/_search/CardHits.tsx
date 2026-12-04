@@ -9,8 +9,16 @@ export function period(from: string | null, to: string | null): string {
   return `${from ?? ''} ~ ${to}`;
 }
 
-/** 모은 자료(모집단의 카드): 글의 바탕. 출처는 새 탭 */
-export function CardHits({ title, cards }: { title: string; cards: readonly Hit[] }) {
+/** 모은 자료(모집단의 카드): 글의 바탕. 출처는 새 탭, 기록한 검색이면 /api/search/go를 거쳐 누름을 센다 (S4 시범의 신호) */
+export function CardHits({
+  title,
+  cards,
+  queryId,
+}: {
+  title: string;
+  cards: readonly Hit[];
+  queryId: string | null;
+}) {
   if (cards.length === 0) return null;
   return (
     <section className="search-cards" aria-label={title}>
@@ -28,7 +36,11 @@ export function CardHits({ title, cards }: { title: string; cards: readonly Hit[
               {c.url && (
                 <>
                   {' · '}
-                  <a href={c.url} target="_blank" rel="noopener noreferrer">
+                  <a
+                    href={queryId ? `/api/search/go/${queryId}/${c.id}` : c.url}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                  >
                     {c.sourceName ?? '출처'}
                   </a>
                 </>

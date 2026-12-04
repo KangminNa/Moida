@@ -2,8 +2,12 @@ import { Injectable } from '@nestjs/common';
 import type { BaseTool, ToolTextBody } from '../platform';
 import { SaveArticleTool, SearchPopulationTool } from './article/article.tool';
 import { SaveCardTool } from './card/card.tool';
+import { ProposeGoldenTool } from './golden/golden.tool';
+import { SaveJudgmentsTool } from './judgment/judgment.tool';
+import { SearchJudgeBatchTool, SearchTuneBatchTool } from './loop/loop.tool';
 import { SearchCardsTool } from './query/search.tool';
 import texts from './search.tools.ko.json';
+import { ProposeSearchTrialTool } from './trial/trial.tool';
 
 // search가 AI에게 여는 MCP 도구 목록 (docs/검색.md 13.3). 새 도구는 여기에만 더한다 (mcp 모듈은 모으기만 한다)
 @Injectable()
@@ -17,7 +21,22 @@ export class SearchTools {
     search: SearchCardsTool,
     population: SearchPopulationTool,
     article: SaveArticleTool,
+    judgeBatch: SearchJudgeBatchTool,
+    judgments: SaveJudgmentsTool,
+    tuneBatch: SearchTuneBatchTool,
+    trial: ProposeSearchTrialTool,
+    golden: ProposeGoldenTool,
   ) {
-    this.tools = [save, search, population, article];
+    this.tools = [
+      save,
+      search,
+      population,
+      article,
+      judgeBatch,
+      judgments,
+      tuneBatch,
+      trial,
+      golden,
+    ];
   }
 }

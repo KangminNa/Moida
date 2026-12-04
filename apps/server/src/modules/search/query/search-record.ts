@@ -12,6 +12,8 @@ export class SearchRecord extends TableEntity<QueryRow, QueryNew> {
       populationHash: string;
       size: number;
       actorKind: string;
+      /** 시범 중이면 그 견주기와 쪽 (지금 판으로 찾은 검색도 적어 같은 기간을 견준다) */
+      pilot: { trialId: string; arm: 'now' | 'pilot' } | null;
     },
     now: Date,
   ): SearchRecord {
@@ -26,6 +28,8 @@ export class SearchRecord extends TableEntity<QueryRow, QueryNew> {
         size: fields.size,
         asked_by: SearchRecord.askedBy(fields.actorKind),
         created_at: now,
+        trial_id: fields.pilot?.trialId ?? null,
+        arm: fields.pilot?.arm ?? null,
       },
       true,
     );

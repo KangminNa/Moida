@@ -65,8 +65,8 @@ export default async function SearchPage({ searchParams }: Props) {
             : '맞는 자료가 없어요. 다른 말로 찾아 보세요'}
         </p>
       )}
-      <CardHits title="모은 자료" cards={result.cards} />
-      <CardHits title="함께 볼 자료" cards={result.related} />
+      <CardHits title="모은 자료" cards={result.cards} queryId={result.queryId} />
+      <CardHits title="함께 볼 자료" cards={result.related} queryId={result.queryId} />
     </SearchFrame>
   );
 }

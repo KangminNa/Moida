@@ -50,6 +50,8 @@ export class CardHitView {
 /** 검색 결과: 질문 읽기 · 모집단 · 카드 */
 export class SearchResultView {
   constructor(
+    /** 기록한 검색이면 그 id (출처 링크 /api/search/go/<검색>/<카드>), 시험대 · 기록 없는 검색은 null */
+    private readonly queryId: string | null,
     private readonly key: string,
     private readonly reading: {
       words: readonly string[];
@@ -68,6 +70,7 @@ export class SearchResultView {
   toJSON() {
     const r = this.reading;
     return {
+      queryId: this.queryId,
       key: this.key,
       reading: {
         words: [...r.words],

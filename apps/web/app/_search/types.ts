@@ -9,6 +9,15 @@ import type {
   CardView,
 } from '../../../server/src/modules/search/card/card.view';
 import type {
+  GoldenListView,
+  GoldenView,
+} from '../../../server/src/modules/search/golden/golden.view';
+import type {
+  JudgedKeysView,
+  JudgedKeyView,
+} from '../../../server/src/modules/search/judgment/judgment.view';
+import type { LoopBoardView } from '../../../server/src/modules/search/loop/loop.view';
+import type {
   ArticleView,
   ReaderMeView,
   SearchPlanView,
@@ -22,6 +31,7 @@ import type {
   WeightsListView,
 } from '../../../server/src/modules/search/rule/rule.view';
 import type { TermsNowView } from '../../../server/src/modules/search/terms/terms.view';
+import type { TrialListView, TrialView } from '../../../server/src/modules/search/trial/trial.view';
 
 // 검색 화면의 응답 타입: 서버 view에서 가져온다 (손으로 적지 않는다)
 export type Card = ReturnType<CardView['toJSON']>;
@@ -40,3 +50,11 @@ export type ReaderMe = ReturnType<ReaderMeView['toJSON']>;
 export type ReadersAdmin = ReturnType<ReadersAdminView['toJSON']>;
 export type TermsNow = ReturnType<TermsNowView['toJSON']>;
 export type Quota = ReturnType<QuotaView['toJSON']>;
+export type LoopBoard = ReturnType<LoopBoardView['toJSON']>;
+export type LoopRun = LoopBoard['runs'][number];
+export type Trial = ReturnType<TrialView['toJSON']>;
+export type TrialList = ReturnType<TrialListView['toJSON']>;
+export type Golden = ReturnType<GoldenView['toJSON']>;
+export type GoldenList = ReturnType<GoldenListView['toJSON']>;
+export type JudgedKeys = ReturnType<JudgedKeysView['toJSON']>;
+export type JudgedKey = ReturnType<JudgedKeyView['toJSON']>;

@@ -119,6 +119,8 @@ export const MENU = [
       { href: '/admin/search', name: '검색 시험대', icon: 'compass' },
       { href: '/admin/search/cards', name: '카드', icon: 'box' },
       { href: '/admin/search/rules', name: '규칙', icon: 'tools' },
+      { href: '/admin/search/judge', name: '판정', icon: 'check' },
+      { href: '/admin/search/loop', name: '성적', icon: 'graph' },
       { href: '/admin/search/writes', name: '글 일', icon: 'post' },
       { href: '/admin/search/readers', name: '가입', icon: 'user' },
     ],

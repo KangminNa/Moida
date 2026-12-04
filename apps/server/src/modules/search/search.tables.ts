@@ -53,6 +53,74 @@ export interface CardRow {
 }
 export type CardNew = Partial<CardRow> & Pick<CardRow, 'id' | 'space_id' | 'kind' | 'category' | 'title' | 'line' | 'url' | 'source_name' | 'fetched_at' | 'grep_text' | 'digest' | 'created_by'>;
 
+/** search.clicks */
+export interface ClickRow {
+  id: string;
+  space_id: string;
+  query_id: string;
+  card_id: string;
+  created_at: Date;
+}
+export type ClickNew = Partial<ClickRow> & Pick<ClickRow, 'id' | 'space_id' | 'query_id' | 'card_id'>;
+
+/** search.goldens.status (값 목록 CHECK) */
+export const GOLDEN_STATUS = ['candidate', 'active', 'retired'] as const;
+export type GoldenStatus = (typeof GOLDEN_STATUS)[number];
+/** search.goldens.created_by (값 목록 CHECK) */
+export const GOLDEN_CREATED_BY = ['owner', 'ai'] as const;
+export type GoldenCreatedBy = (typeof GOLDEN_CREATED_BY)[number];
+/** search.goldens */
+export interface GoldenRow {
+  id: string;
+  space_id: string;
+  q: string;
+  must: readonly string[];
+  must_not: readonly string[];
+  status: GoldenStatus;
+  created_by: GoldenCreatedBy;
+  task_id: string | null;
+  version: number;
+  created_at: Date;
+}
+export type GoldenNew = Partial<GoldenRow> & Pick<GoldenRow, 'id' | 'space_id' | 'q' | 'must' | 'status' | 'created_by'>;
+
+/** search.judgments.judged_by (값 목록 CHECK) */
+export const JUDGMENT_JUDGED_BY = ['owner', 'ai'] as const;
+export type JudgmentJudgedBy = (typeof JUDGMENT_JUDGED_BY)[number];
+/** search.judgments */
+export interface JudgmentRow {
+  id: string;
+  space_id: string;
+  key: string;
+  card_id: string;
+  grade: number;
+  judged_by: JudgmentJudgedBy;
+  task_id: string | null;
+  created_at: Date;
+}
+export type JudgmentNew = Partial<JudgmentRow> & Pick<JudgmentRow, 'id' | 'space_id' | 'key' | 'card_id' | 'grade' | 'judged_by'>;
+
+/** search.loop_runs.kind (값 목록 CHECK) */
+export const LOOP_RUN_KIND = ['judge', 'tune', 'credit'] as const;
+export type LoopRunKind = (typeof LOOP_RUN_KIND)[number];
+/** search.loop_runs.status (값 목록 CHECK) */
+export const LOOP_RUN_STATUS = ['open', 'done', 'failed'] as const;
+export type LoopRunStatus = (typeof LOOP_RUN_STATUS)[number];
+/** search.loop_runs */
+export interface LoopRunRow {
+  id: string;
+  space_id: string;
+  kind: LoopRunKind;
+  day: string;
+  status: LoopRunStatus;
+  batch: unknown;
+  result: unknown;
+  version: number;
+  created_at: Date;
+  done_at: Date | null;
+}
+export type LoopRunNew = Partial<LoopRunRow> & Pick<LoopRunRow, 'id' | 'space_id' | 'kind' | 'day'>;
+
 /** search.populations */
 export interface PopulationRow {
   id: string;
@@ -62,12 +130,17 @@ export interface PopulationRow {
   weights_seq: number;
   rules_digest: string;
   created_at: Date;
+  trial_id: string | null;
+  top_size: number | null;
 }
 export type PopulationNew = Partial<PopulationRow> & Pick<PopulationRow, 'id' | 'space_id' | 'hash' | 'card_ids' | 'weights_seq' | 'rules_digest'>;
 
 /** search.queries.asked_by (값 목록 CHECK) */
 export const QUERY_ASKED_BY = ['owner', 'ai', 'visitor', 'reader'] as const;
 export type QueryAskedBy = (typeof QUERY_ASKED_BY)[number];
+/** search.queries.arm (값 목록 CHECK) */
+export const QUERY_ARM = ['now', 'pilot'] as const;
+export type QueryArm = (typeof QUERY_ARM)[number];
 /** search.queries */
 export interface QueryRow {
   id: string;
@@ -79,6 +152,8 @@ export interface QueryRow {
   size: number;
   asked_by: QueryAskedBy;
   created_at: Date;
+  trial_id: string | null;
+  arm: QueryArm | null;
 }
 export type QueryNew = Partial<QueryRow> & Pick<QueryRow, 'id' | 'space_id' | 'q' | 'key' | 'reading' | 'population_hash' | 'size' | 'asked_by'>;
 
@@ -162,6 +237,32 @@ export type TermNew = Partial<TermRow> & Pick<TermRow, 'id' | 'space_id' | 'kind
 /** search.uses.paid_by (값 목록 CHECK) */
 export const USE_PAID_BY = ['free', 'weekly'] as const;
 export type UsePaidBy = (typeof USE_PAID_BY)[number];
+/** search.trials.status (값 목록 CHECK) */
+export const TRIAL_STATUS = ['comparing', 'piloting', 'won', 'lost', 'adopted', 'dropped'] as const;
+export type TrialStatus = (typeof TRIAL_STATUS)[number];
+/** search.trials.created_by (값 목록 CHECK) */
+export const TRIAL_CREATED_BY = ['owner', 'ai'] as const;
+export type TrialCreatedBy = (typeof TRIAL_CREATED_BY)[number];
+/** search.trials */
+export interface TrialRow {
+  id: string;
+  space_id: string;
+  add_rules: unknown;
+  retire_rule_ids: readonly string[];
+  weights: unknown;
+  why: string;
+  status: TrialStatus;
+  skip_pilot: boolean;
+  compare: unknown;
+  pilot: unknown;
+  created_by: TrialCreatedBy;
+  task_id: string | null;
+  version: number;
+  created_at: Date;
+  decided_at: Date | null;
+}
+export type TrialNew = Partial<TrialRow> & Pick<TrialRow, 'id' | 'space_id' | 'why' | 'created_by'>;
+
 /** search.uses */
 export interface UseRow {
   id: string;

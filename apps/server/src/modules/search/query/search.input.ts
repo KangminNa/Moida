@@ -33,3 +33,20 @@ export class SearchInput extends BaseRequest {
     });
   }
 }
+
+/** 출처 링크: 검색 하나 · 카드 하나 */
+export class ClickInput extends BaseRequest {
+  private constructor(
+    readonly queryId: string,
+    readonly cardId: string,
+  ) {
+    super();
+  }
+
+  static from(queryId: string, cardId: string): ClickInput {
+    return BaseRequest.read(
+      { query_id: queryId, card_id: cardId },
+      (f) => new ClickInput(f.uuid('query_id'), f.uuid('card_id')),
+    );
+  }
+}

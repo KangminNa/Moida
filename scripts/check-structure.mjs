@@ -40,6 +40,8 @@ const TESTED_ELSEWHERE = {
   'app/app-code/app-code.api.ts': '../testing/app-code.api.test.ts',
   // 앱 함수 (docs/앱함수.md): 함수 칸의 입구는 호출 토큰이 있어야 해서 함수를 부르는 흐름 안에서 함께 시험한다
   'community/function/fn-gate.api.ts': 'community/function/app-function.api.test.ts',
+  // 검색 발전 루프 (docs/검색.md 13c): 루프 일 → 일 요청 이벤트(task) → 작업 토큰의 도구 흐름을 함께 시험해 모듈 밖에 둔다
+  'search/loop/loop.api.ts': '../testing/search-loop.api.test.ts',
 };
 
 /** app/_lib/types.ts에 손으로 적어도 되는 타입: 오류 모양(DomainError.toJSON)은 view가 아니라 모든 실패 응답의 모양이다 */

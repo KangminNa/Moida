@@ -66,8 +66,8 @@ export class Weights extends TableEntity<WeightRow, WeightNew> {
     return new WeightsView(this.row);
   }
 
-  /** 모르는 칸 · 0~100 밖의 수는 RuleViolation. 반감기는 1일 이상 */
-  private static clean(raw: Readonly<Record<string, unknown>>): Record<string, number> {
+  /** 모르는 칸 · 0~100 밖의 수는 RuleViolation. 반감기는 1일 이상 (견주기의 후보 가중치도 이 검사) */
+  static clean(raw: Readonly<Record<string, unknown>>): Record<string, number> {
     const out: Record<string, number> = {};
     for (const [key, value] of Object.entries(raw)) {
       if (!(Weights.KEYS as readonly string[]).includes(key))

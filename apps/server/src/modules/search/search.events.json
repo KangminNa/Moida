@@ -1,0 +1,10 @@
+{
+  "topics": {
+    "search.trial.won": {
+      "fields": ["trialId", "why"]
+    },
+    "search.rule.retired": {
+      "fields": ["ruleId", "kind", "term", "helpful", "harmful"]
+    }
+  }
+}

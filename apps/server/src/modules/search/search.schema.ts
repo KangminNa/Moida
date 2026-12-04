@@ -1,8 +1,8 @@
 // 자동으로 만든 파일이라 고치지 않는다. 마이그레이션 뒤 pnpm db:rows로 다시 만든다 (scripts/db-rows.mjs).
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
-import { customType, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { CardCreatedBy, CardKind, QueryAskedBy, RuleCreatedBy, RuleKind, RuleStatus, TermKind, UsePaidBy, WeightCreatedBy, WriteMode, WriteStatus } from './search.tables';
+import { boolean, customType, integer, jsonb, pgSchema, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import type { CardCreatedBy, CardKind, GoldenCreatedBy, GoldenStatus, JudgmentJudgedBy, LoopRunKind, LoopRunStatus, QueryArm, QueryAskedBy, RuleCreatedBy, RuleKind, RuleStatus, TermKind, TrialCreatedBy, TrialStatus, UsePaidBy, WeightCreatedBy, WriteMode, WriteStatus } from './search.tables';
 
 const dateColumn = customType<{ data: string }>({ dataType: () => 'date' });
 const searchSchema = pgSchema('search');
@@ -50,6 +50,55 @@ export const cards = searchSchema.table('cards', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
+/** search.clicks */
+export const clicks = searchSchema.table('clicks', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  query_id: uuid('query_id').notNull(),
+  card_id: uuid('card_id').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** search.goldens */
+export const goldens = searchSchema.table('goldens', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  q: text('q').notNull(),
+  must: uuid('must').array().notNull(),
+  must_not: uuid('must_not').array().notNull(),
+  status: text('status').$type<GoldenStatus>().notNull(),
+  created_by: text('created_by').$type<GoldenCreatedBy>().notNull(),
+  task_id: uuid('task_id'),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** search.judgments */
+export const judgments = searchSchema.table('judgments', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  key: text('key').notNull(),
+  card_id: uuid('card_id').notNull(),
+  grade: smallint('grade').notNull(),
+  judged_by: text('judged_by').$type<JudgmentJudgedBy>().notNull(),
+  task_id: uuid('task_id'),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** search.loop_runs */
+export const loopRuns = searchSchema.table('loop_runs', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  kind: text('kind').$type<LoopRunKind>().notNull(),
+  day: dateColumn('day').notNull(),
+  status: text('status').$type<LoopRunStatus>().notNull(),
+  batch: jsonb('batch').notNull(),
+  result: jsonb('result').notNull(),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  done_at: timestamp('done_at', { withTimezone: true }),
+});
+
 /** search.populations */
 export const populations = searchSchema.table('populations', {
   id: uuid('id').notNull(),
@@ -59,6 +108,8 @@ export const populations = searchSchema.table('populations', {
   weights_seq: integer('weights_seq').notNull(),
   rules_digest: text('rules_digest').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  trial_id: uuid('trial_id'),
+  top_size: integer('top_size'),
 });
 
 /** search.queries */
@@ -72,6 +123,8 @@ export const queries = searchSchema.table('queries', {
   size: integer('size').notNull(),
   asked_by: text('asked_by').$type<QueryAskedBy>().notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  trial_id: uuid('trial_id'),
+  arm: text('arm').$type<QueryArm>(),
 });
 
 /** search.quota */
@@ -132,6 +185,25 @@ export const terms = searchSchema.table('terms', {
   version: integer('version').notNull(),
   body: text('body').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** search.trials */
+export const trials = searchSchema.table('trials', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  add_rules: jsonb('add_rules').notNull(),
+  retire_rule_ids: uuid('retire_rule_ids').array().notNull(),
+  weights: jsonb('weights'),
+  why: text('why').notNull(),
+  status: text('status').$type<TrialStatus>().notNull(),
+  skip_pilot: boolean('skip_pilot').notNull(),
+  compare: jsonb('compare'),
+  pilot: jsonb('pilot'),
+  created_by: text('created_by').$type<TrialCreatedBy>().notNull(),
+  task_id: uuid('task_id'),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  decided_at: timestamp('decided_at', { withTimezone: true }),
 });
 
 /** search.uses */

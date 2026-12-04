@@ -21,6 +21,8 @@ export class SearchRecordRepository extends TableRepository<QueryRow, SearchReco
       cardIds: readonly string[];
       weightsSeq: number;
       rulesDigest: string;
+      trialId: string | null;
+      topSize: number;
     },
   ): Promise<void> {
     await this
@@ -33,6 +35,8 @@ export class SearchRecordRepository extends TableRepository<QueryRow, SearchReco
       card_ids: [...population.cardIds],
       weights_seq: population.weightsSeq,
       rules_digest: population.rulesDigest,
+      trial_id: population.trialId,
+      top_size: population.topSize,
     });
   }
 }

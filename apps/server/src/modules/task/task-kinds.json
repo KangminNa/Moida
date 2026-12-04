@@ -26,7 +26,20 @@
     "tools": ["search_population", "save_article"],
     "reads": ["writeId"],
     "agent": "lead",
-    "billing": "api_key",
+    "recorded": false
+  },
+  "search_judge": {
+    "skill": "moida-search-judge",
+    "tools": ["search_judge_batch", "save_judgments"],
+    "reads": ["runId"],
+    "agent": "lead",
+    "recorded": false
+  },
+  "search_tune": {
+    "skill": "moida-search-tune",
+    "tools": ["search_tune_batch", "propose_search_trial", "propose_golden"],
+    "reads": ["runId"],
+    "agent": "lead",
     "recorded": false
   },
   "ai_test": { "agentless": true },

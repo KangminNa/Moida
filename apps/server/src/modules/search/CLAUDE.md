@@ -1,18 +1,25 @@
 # search 모듈
 
 ## 하는 일
-Moida 3 검색 ([docs/검색.md](../../../../../docs/검색.md) 13장 S2 · 13b S3): 바깥 카드(raw)를 모으고, 질문을 받으면 서버가 AI 없이(원칙 6) 질문 읽기 → grep → 관련 붙이기 → 점수 → 모집단까지 정한다.
+Moida 3 검색 ([docs/검색.md](../../../../../docs/검색.md) 13장 S2 · 13b S3 · 13c S4): 바깥 카드(raw)를 모으고, 질문을 받으면 서버가 AI 없이(원칙 6) 질문 읽기 → grep → 관련 붙이기 → 점수 → 모집단까지 정한다.
 S3부터 메일로 가입한 사람만 검색하고, 모집단이 글이 된다: 서버가 글 캐시를 고르고, 새 글은 Moda 에이전트가 그 모집단만 보고 쓴다.
-AI는 검색 순간이 아니라 규칙 · 가중치를 키운다 (S4). 카드 · 글에 공개 · 비공개가 없다 (2026-12-04 S3).
+AI는 검색 순간이 아니라 규칙 · 가중치를 키운다 (S4 발전 루프: 판정 → 제안 → 서버의 견주기 · 시범 → 관리자 반영). 카드 · 글에 공개 · 비공개가 없다 (2026-12-04 S3).
 
 - `card/`: 카드 (`Card`, 사실 칸 · 연락처 검사 `CardFacts`). 추가만 한다(원칙 2, 트리거 `search.cards_fixed`): 내용은 고치지 않고, 바뀐 내용은 새 카드 + 옛 카드의 `replaced_by`(한 번만).
   같은 내용(`digest`: 주소 · 칸의 sha256)은 공간에 하나라 다시 넣으면 `duplicate`. `grep_text`(카테고리 · 제목 · 한 줄 · 사실 · 인용 · 주제를 소문자로)에 pg_bigm 색인.
   관리자 `api/cards`(목록 · 하나 · 넣기), 에이전트 MCP `save_card`(작업 토큰, `created_by` ai · `task_id`)
-- `rule/`: 규칙 (`Rule`, 종류마다의 값 `RuleValues`) · 가중치 판 (`Weights`, 추가만). 관리자 `api/search/rules`(목록 · 쓰기 · 상태) · `api/search/weights`(지금 값 · 판 목록 · 새 판). 관리자가 쓴 규칙은 바로 active, AI의 후보 · 견주기는 S4
+- `rule/`: 규칙 (`Rule`, 종류마다의 값 `RuleValues`) · 가중치 판 (`Weights`, 추가만). 관리자 `api/search/rules`(목록 · 쓰기 · 상태) · `api/search/weights`(지금 값 · 판 목록 · 새 판). 관리자가 쓴 규칙은 바로 active, AI 규칙은 견주기를 반영할 때 active. 도움 · 해로움은 루프가 세고(`Rule.credit`), AI 규칙은 해로움 5 이상 · 도움의 2배 넘으면 저절로 retired(이벤트 `search.rule.retired`)
 - `query/`: 검색 흐름. 질문 읽기 `QueryReading`(기본 사전 + 쓰는 규칙, 날짜는 Asia/Seoul) · 점수 `SearchScore`(근거 why) · 모집단 `Population`(상위 30 + 관련 10, 해시 = 카드 id들 + 가중치 판 + 쓴 규칙).
-  `SearchQuery.collect`가 정하고(읽기만), `SearchService.search`가 기록(`search.queries`) · 모집단(`search.populations`, 해시마다 한 번) · 글 고르기 · 글 일 열기 · 세기를 한 트랜잭션에 남긴다.
+  `SearchQuery.collectLive`가 시범 중이면 질문 열쇠로 쪽을 골라(`TrialRules.inPilot`) 정하고(읽기만, 후보 판의 해시에는 견주기 id가 붙는다), `SearchService.search`가 기록(`search.queries`) · 모집단(`search.populations`, 해시마다 한 번) · 글 고르기 · 글 일 열기 · 세기를 한 트랜잭션에 남긴다.
   `GET api/search`(가입한 사람 · 관리자, 아니면 401 `login_required`, 가입한 사람마다 1분 30번), 관리자 `GET api/search/plan`(시험대, 기록하지 않음), MCP `search_cards`(read_public · read_all, 모든 카드, 글 없음)
   응답 모양 파일 `search.view.ts`에 글 하나(`ArticleView`) · 남은 횟수(`QuotaLeftView`) · 내 정보(`ReaderMeView`)도 둔다: view는 다른 view 파일을 가져오지 못한다
+  출처 링크 `GET api/search/go/:queryId/:cardId`(누구나, 그 검색의 모집단 카드만 302, 처음 누름만 `clicks`, `ClickService`)
+- `judgment/`: 판정 (`Judgment`, 0 · 1 · 2, 추가만). `JudgmentQuery.grades`는 (key, 카드)마다 관리자의 마지막 판정, 없으면 AI의 것. 관리자 `api/search/judgments`, MCP `save_judgments`(판정 일의 작업 토큰, 표본 밖 422 `outside_batch`)
+- `golden/`: 골든 질문 (`Golden`, 관리자는 active · AI는 candidate, 고른 것 50개, 일마다 5개). 관리자 `api/search/goldens`, MCP `propose_golden`(제안 일의 작업 토큰). 꼭 나올 카드가 모두 만료 · 교체면 쉰다(`GoldenQuery.live`)
+- `trial/`: 견주기 (`Trial`: comparing → piloting · won · lost → adopted · dropped, 열린 것은 공간에 하나). 지표 `SearchMetrics`(nDCG@10 · recall@30) · 판단 `TrialRules`(통과 · 나빠진 질문 · 시범 20% · 끝 · 판정) · 판 `TrialSet`(지금 규칙 + 견주기 = 후보 판), 견주어 보기 `SearchBench`(골든 + 판정한 질문을 지금 판 · 후보 판으로 다시 찾는다, 규칙마다 빼고 잰 도움 · 해로움).
+  관리자 `api/search/trials`(목록 · 하나 · 쓰기 · adopt · drop), MCP `propose_search_trial`. won이 되면 이벤트 `search.trial.won`
+- `loop/`: 발전 루프 (`LoopRun`: judge · tune · credit, 공간마다 하루 하나). `SearchLoopJob`(10분마다)이 판정 일 열기 · 닫기(30분) → 제안 일 열기 · 닫기 → 도움 세기 → 견주기 · 시범 한 걸음. 표본 `LoopPick`(질문 20 × 카드 10, 지난 7일, 시범 질문 먼저).
+  관리자 `api/search/loop`(성적판 · 지금 돌리기), MCP `search_judge_batch` · `search_tune_batch`(그 루프 일의 작업 토큰만)
 - `reader/`: 가입한 사람 (`Reader`, 세션 `ReaderSession`). 메일 6자리 코드(platform `VerifyCodes` · `CodeMail` · `AttemptLimiter`)가 가입이자 로그인, 처음 주소는 지금 약관 두 판에 동의해야 한다(422 `consent_required` · 약관이 없으면 `terms_closed`). 쿠키 `moida_reader`(https면 `__Host-`, 30일), 세션은 토큰 해시로만.
   `ReaderGuard`(컨트롤러마다)가 쿠키를 읽어 platform `ReaderActor`(권한 없음)를 만들고, 쓰기는 같은 출처만 받는다. 자리는 `ReaderPlace`(기본 도메인의 `siteSpaceId`, 없으면 404). 앉을 자리 판단은 `ReaderSeat`(가입한 사람 · 관리자 · 그 밖 401).
   `api/readers`(code · verify · me · logout · 탈퇴 `DELETE me` · 관리자 `admin`). 탈퇴는 email · email_key를 지우고 모든 세션을 끝낸다 (원칙 2의 개인정보 예외)
@@ -23,7 +30,7 @@ AI는 검색 순간이 아니라 규칙 · 가중치를 키운다 (S4). 카드 �
   `api/articles`(가입한 사람 · 관리자: 지난 글 · 글 하나), `api/search/writes`(관리자: 목록, 가입한 사람 · 관리자: 하나), MCP `search_population` · `save_article`(그 글 일의 작업 토큰만)
 
 ## 소유 데이터
-스키마 `search`: cards(추가만 · replaced_by만 바뀜), rules, weights(추가만), populations(추가만), queries(추가만), readers, reader_sessions, terms(추가만), quota, articles(추가만), writes, uses(추가만)
+스키마 `search`: cards(추가만 · replaced_by만 바뀜), rules, weights(추가만), populations(추가만), queries(추가만), readers, reader_sessions, terms(추가만), quota, articles(추가만), writes, uses(추가만), judgments(추가만), goldens, trials, loop_runs, clicks(추가만)
 
 ## 데이터 묶음
 - 카드: cards
@@ -33,13 +40,17 @@ AI는 검색 순간이 아니라 규칙 · 가중치를 키운다 (S4). 카드 �
 - 약관: terms
 - 횟수: quota / 세기: uses
 - 글 일: writes / 글: articles (저장할 때 같은 트랜잭션에서 세기)
+- 판정: judgments / 골든 질문: goldens / 견주기: trials / 루프 일: loop_runs / 누름: clicks
 - 검색 한 번은 기록 · 글 일 · 세기를 함께 쓴다: `SearchService`가 여러 저장소를 쓰는 예외 (객체설계 4장, task의 `ExternalToolService`와 같은 까닭)
+- 견주기 반영은 규칙 · 가중치 판 · 견주기를 한 번에 쓴다: `TrialService.adopt`가 그 묶음들의 저장소를 함께 쓰는 예외 (같은 까닭)
 
 ## 공개 API (`index.ts`)
-`SearchModule`, `SearchTools`(MCP 도구 목록, mcp 모듈이 모은다)
+`SearchModule`, `SearchTools`(MCP 도구 목록, mcp 모듈이 모은다), `SearchLoopJob`(모듈 밖 시험 `testing/search-loop`이 루프를 한 번 돌린다)
 
 ## 내보내는 이벤트
-- `task.task.requested` (task의 주제): 글 일을 열 때 `{ requestId: search-write:<글 일>, kind: search_write, title, instruction, payload: { writeId }, priority }`. task가 대표(Moda)에게 맡기고, API 키 엔진에서만 빌려 준다
+- `task.task.requested` (task의 주제): 글 일을 열 때 `{ requestId: search-write:<글 일>, kind: search_write, title, instruction, payload: { writeId }, priority }`. task가 대표(Moda)에게 맡긴다 (S4부터 주인의 구독 엔진에서도)
+- `task.task.requested`: 루프 일을 열 때 `{ requestId: search-judge:<루프 일> · search-tune:<루프 일>, kind: search_judge · search_tune, payload: { runId }, priority: -6 }`
+- `search.trial.won` `{ trialId, why }` (알림 바로, 콘솔 검색 › 성적) · `search.rule.retired` `{ ruleId, kind, term, helpful, harmful }` (알림 묶음, 콘솔 검색 › 규칙). 주제는 `search.events.json`, 알림은 `search-notices.ts`
 
 ## 받는 이벤트
 없음
@@ -51,7 +62,9 @@ platform
 - 검색 순간에 AI를 부르지 않는다 (원칙 6). 규칙 · 가중치가 바뀔 때만 결과가 바뀐다
 - 검색 기록에 누가 물었는지(IP · 주소)를 남기지 않는다 (`asked_by`만). IP는 시도 제한의 열쇠로 서버 메모리에서만
 - 코드 요청의 답은 늘 204: 가입한 주소인지 드러내지 않는다
-- 글은 서버 검사를 통과해야 저장한다. 에이전트가 받는 모집단에는 카드 주소를 싣지 않는다
+- 글은 서버 검사를 통과해야 저장한다. 에이전트가 받는 모집단 · 판정 표본에는 카드 주소를 싣지 않는다
+- AI는 관리자 규칙을 내리지 못하고(422 `owner_rule`), 견주기를 반영하지 못한다 (원칙 3 · 7). 시범을 건너뛰는 것도 관리자의 견주기만
+- 누름에 누른 사람을 남기지 않는다 (검색 기록과 같다)
 - 카드에 개인 연락처를 받지 않고, 뉴스 카드에는 원문 인용을 받지 않는다
 - LIKE에 넣는 낱말은 `CardQuery.literal`로 특수 글자를 글자 그대로
 
