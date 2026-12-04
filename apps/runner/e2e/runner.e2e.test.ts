@@ -1475,7 +1475,8 @@ describe('코드 작업 (작업 공간)', () => {
       const fixRuns = new Runs();
       const fixed = await appTask(`[fake:app-broken] [fake:app-fix] ${fixRuns.mark}`, fixedApp);
       const done = await taskIn(fixed.id, 'done');
-      assert.equal(fixRuns.count(), 2);
+      // 규칙은 두 번째에 고쳐지지만 테스트용 묶음은 디자인 기준(일을 실패로 끝내지 않는 검사)에 떨어져 한 번 더 되돌린다 (P5: 2번까지)
+      assert.equal(fixRuns.count(), 3);
       const syntax = (resultOf(done).checks as Json[]).find((c) => c.name === '앱 코드 규칙');
       assert.deepEqual([syntax?.ok, syntax?.retried], [true, true]);
       assert.equal((await codeOf(fixedApp)).current, 1);
