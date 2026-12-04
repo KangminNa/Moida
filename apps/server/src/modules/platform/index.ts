@@ -13,6 +13,7 @@ export {
   FunctionActor,
   MemberActor,
   OwnerActor,
+  ReaderActor,
   SettingActor,
   SystemActor,
   VisitorActor,

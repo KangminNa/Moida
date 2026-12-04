@@ -13,6 +13,7 @@ import {
   type VersionInput,
 } from '../../platform';
 import { AgentRepository } from '../agent/agent.repository';
+import { AgentEdit } from '../agent/agent-edit';
 import { ApprovalRepository } from '../approval/approval.repository';
 import { OutputQuery } from '../output/output.query';
 import { RunnerRepository } from '../runner/runner.repository';
@@ -285,7 +286,18 @@ export class TaskService extends BaseService {
       const tasks = new TaskRepository(tx);
       const { agent_id: agentId = null } = req.fields;
       if (agentId !== null) await new AgentRepository(tx).load(spaceId, agentId);
-      return (await tasks.insertOnce(task)) ? task : tasks.findByRequest(spaceId, req.requestId);
+      // 대표가 맡는 종류(task-kinds.json의 agent lead)는 담당을 비워 와도 대표에게 (자동 배정은 대표를 고르지 않는다)
+      const now = new Date();
+      const owned =
+        agentId === null && TaskKinds.forLead(String(req.fields.kind))
+          ? Task.open(
+              spaceId,
+              req.requestId,
+              { ...req.fields, agent_id: (await new AgentEdit(tx, spaceId).lead(now)).id },
+              now,
+            )
+          : task;
+      return (await tasks.insertOnce(owned)) ? owned : tasks.findByRequest(spaceId, req.requestId);
     });
   }
 

@@ -1,12 +1,6 @@
 import { createHash } from 'node:crypto';
 import { BaseEntity, Conflict, RuleViolation, TableEntity, ValueList } from '../../platform';
-import {
-  CARD_CREATED_BY,
-  CARD_KIND,
-  CARD_VISIBILITY,
-  type CardNew,
-  type CardRow,
-} from '../search.tables';
+import { CARD_CREATED_BY, CARD_KIND, type CardNew, type CardRow } from '../search.tables';
 import { CardView } from './card.view';
 import { CardFacts, type FactValue } from './card-facts.policy';
 
@@ -15,7 +9,7 @@ type Writer = CardRow['created_by'];
 
 // 카드 (search.cards, docs/검색.md 5장): grep에 유리한, 구조를 가진 짧은 글. 원문 페이지를 옮기지 않는다.
 // 추가만 한다 (원칙 2, 트리거): 내용은 바꾸지 않고, 바뀐 내용은 새 카드를 쌓아 옛 카드의 replacedBy에 한 번 적는다.
-// 바꿀 수 있는 것은 공개 여부(관리자)뿐이다. grep 칸 · 내용 해시는 여기서 만든다
+// 공개 여부는 없다 (2026-12-04, 검색은 가입한 사람만): 들어온 카드는 모두 검색에 나온다. grep 칸 · 내용 해시는 여기서 만든다
 export class Card extends TableEntity<CardRow, CardNew> {
   static readonly OWNER: Writer = 'owner';
   static readonly AI: Writer = 'ai';
@@ -45,7 +39,6 @@ export class Card extends TableEntity<CardRow, CardNew> {
       sourceName: string;
       license: string;
       fetchedAt: Date | null;
-      visibility: string;
       expiresAt: Date | null;
       taskId: string | null;
       createdBy: Writer;
@@ -54,8 +47,6 @@ export class Card extends TableEntity<CardRow, CardNew> {
   ): Card {
     if (!ValueList.has(CARD_KIND, fields.kind))
       throw new RuleViolation(`kind는 ${CARD_KIND.join(' · ')} 중 하나예요`);
-    if (!ValueList.has(CARD_VISIBILITY, fields.visibility))
-      throw new RuleViolation(`visibility는 ${CARD_VISIBILITY.join(' · ')} 중 하나예요`);
     if (!ValueList.has(CARD_CREATED_BY, fields.createdBy))
       throw new RuleViolation('카드를 넣는 쪽을 알 수 없어요');
     const category = Card.text(fields.category, 'category', Card.CATEGORY_MAX, true);
@@ -108,7 +99,6 @@ export class Card extends TableEntity<CardRow, CardNew> {
         fetched_at: fields.fetchedAt ?? now,
         grep_text: Card.grepText(category, title, line, facts, quote, topics),
         digest,
-        visibility: fields.visibility,
         expires_at: fields.expiresAt,
         replaced_by: null,
         task_id: fields.taskId,
@@ -133,13 +123,6 @@ export class Card extends TableEntity<CardRow, CardNew> {
     if (this.row.replaced_by !== null) throw new Conflict('이미 다른 카드로 바뀐 카드예요');
     if (next.id === this.id) throw new RuleViolation('같은 카드로 바꿀 수 없어요');
     this.put('replaced_by', next.id);
-  }
-
-  /** 공개 여부 (관리자). AI가 넣은 카드도 관리자가 공개할 수 있다 */
-  show(visibility: string): void {
-    if (!ValueList.has(CARD_VISIBILITY, visibility))
-      throw new RuleViolation(`visibility는 ${CARD_VISIBILITY.join(' · ')} 중 하나예요`);
-    this.put('visibility', visibility);
   }
 
   view(): CardView {

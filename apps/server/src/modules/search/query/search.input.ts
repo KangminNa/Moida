@@ -1,4 +1,4 @@
-import { BaseRequest, type HttpRequest } from '../../platform';
+import { BaseRequest } from '../../platform';
 
 // 검색 입력 (docs/검색.md 13.3). REST(?q=&limit=)와 MCP search_cards({ q, limit })가 같은 칸을 받는다
 
@@ -31,19 +31,5 @@ export class SearchInput extends BaseRequest {
         f.optionalInteger('limit', 1, SearchInput.LIMIT_MAX) ?? SearchInput.LIMIT_MAX,
       );
     });
-  }
-}
-
-/** 방문자 검색의 곳: 기본 도메인의 공간 · 시도 제한의 열쇠(IP, 서버 메모리에서만 쓰고 저장하지 않는다) */
-export class SearchPlace extends BaseRequest {
-  private constructor(
-    readonly spaceId: string | null,
-    readonly ip: string,
-  ) {
-    super();
-  }
-
-  static from(req: HttpRequest): SearchPlace {
-    return new SearchPlace(req.siteSpaceId ?? null, req.ip ?? '');
   }
 }

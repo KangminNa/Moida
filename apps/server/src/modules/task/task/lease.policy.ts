@@ -34,6 +34,15 @@ export class LeasePolicy {
     return ownLogins.includes(tool) || !(Engines.rotating().includes(tool) && busy.includes(tool));
   }
 
+  /** API 키로만 도는 일을 이 엔진으로 빌려 줄 수 있는가: 서버의 API 키 로그인이 있고 러너가 자기 로그인을 쓰지 않을 때 */
+  static paidBy(
+    engine: string | null,
+    ownLogins: readonly string[],
+    apiKeyTools: readonly string[],
+  ): boolean {
+    return engine !== null && apiKeyTools.includes(engine) && !ownLogins.includes(engine);
+  }
+
   /** 에이전트 없는 일(배정 · 세션 노트)을 돌릴 서버의 로그인 도구: 엔진 목록의 순서로 쓸 수 있는 첫 것. 없으면 null */
   static serverTool(usableLogins: readonly string[]): string | null {
     return Engines.names().find((name) => usableLogins.includes(name)) ?? null;

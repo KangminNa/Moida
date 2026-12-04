@@ -7,7 +7,7 @@ import { CardService } from './card.service';
 import type { CardReceiptView } from './card.view';
 import { CardFacts } from './card-facts.policy';
 
-// 에이전트가 카드 한 장을 넣는다 (docs/검색.md 13.4). 작업 토큰만, 늘 비공개. 설명 · 칸 설명은 search.tools.ko.json에
+// 에이전트가 카드 한 장을 넣는다 (docs/검색.md 13.4). 작업 토큰만. 설명 · 칸 설명은 search.tools.ko.json에
 @Injectable()
 export class SaveCardTool extends BaseTool {
   readonly name = 'save_card';

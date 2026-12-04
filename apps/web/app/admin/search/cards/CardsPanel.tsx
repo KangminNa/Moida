@@ -8,7 +8,6 @@ import type { Card, CardReceipt } from '../../../_search/types';
 import { when } from '../../../_task/labels';
 import { CARD_KINDS, type CardDraft, CardForm } from './CardForm';
 
-const CONFLICT = '이미 바뀐 카드예요. 최신 내용을 다시 읽었어요';
 const RECEIPT: Record<CardReceipt['status'], string> = {
   saved: '카드 넣음',
   duplicate: '같은 카드가 이미 있어요',
@@ -21,8 +20,8 @@ const BY: Record<Card['createdBy'], string> = {
   collector: '수집기가 넣음',
 };
 
-// 카드 목록 · 넣기 · 공개 여부. 최근 것부터 50장, 찾기는 grep 칸의 부분 일치.
-// AI가 넣은 카드는 비공개로 쌓이고 공개는 여기서 정한다
+// 카드 목록 · 넣기. 최근 것부터 50장, 찾기는 grep 칸의 부분 일치.
+// 카드에는 공개 여부가 없다: 가입한 사람만 검색하고, 들어온 카드는 모두 검색에 나온다 (S3, 2026-12-04)
 export function CardsPanel() {
   const [typed, setTyped] = useState('');
   const [q, setQ] = useState('');
@@ -35,20 +34,6 @@ export function CardsPanel() {
       'add',
       () => api<CardReceipt>('POST', '/api/cards', { ...card, requestId: crypto.randomUUID() }),
       { done: (r) => RECEIPT[r.status], reload: cards.reload },
-    );
-  }
-
-  function toggle(card: Card) {
-    const visibility = card.visibility === 'public' ? 'private' : 'public';
-    if (visibility === 'public' && !window.confirm('이 카드를 방문자 검색에 보일까요?')) return;
-    void action.run(
-      card.id,
-      () => api('POST', `/api/cards/${card.id}/visibility`, { visibility, version: card.version }),
-      {
-        done: visibility === 'public' ? '공개함' : '비공개로 바꿈',
-        reload: cards.reload,
-        conflict: CONFLICT,
-      },
     );
   }
 
@@ -105,7 +90,7 @@ export function CardsPanel() {
                   </b>
                   <small>{card.line}</small>
                   <small>
-                    {card.visibility === 'public' ? '공개' : '비공개'} · {BY[card.createdBy]}
+                    {BY[card.createdBy]}
                     {card.region ? ` · 지역 ${card.region}` : ''}
                     {card.startsOn ? ` · ${card.startsOn} ~ ${card.endsOn ?? ''}` : ''}
                     {card.replacedBy ? ' · 새 카드로 바뀜' : ''} · {when(card.createdAt)}
@@ -114,16 +99,6 @@ export function CardsPanel() {
                 <a className="ghost" href={card.url} target="_blank" rel="noopener noreferrer">
                   {card.sourceName}
                 </a>
-                {!card.replacedBy && (
-                  <button
-                    type="button"
-                    className="ghost"
-                    disabled={action.busy !== null}
-                    onClick={() => toggle(card)}
-                  >
-                    {card.visibility === 'public' ? '비공개로' : '공개'}
-                  </button>
-                )}
               </li>
             ))}
           </ul>

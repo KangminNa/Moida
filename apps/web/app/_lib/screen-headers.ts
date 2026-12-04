@@ -31,6 +31,7 @@ export const WEB_ROUTES: readonly string[] = [
   'mcp',
   'oauth',
   'posts',
+  'search',
   'store',
 ];
 

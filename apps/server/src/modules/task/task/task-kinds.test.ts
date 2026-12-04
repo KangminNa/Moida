@@ -48,18 +48,36 @@ describe('작업 종류 목록', () => {
       code: 'moida-code',
       make: 'moida-make',
       community_review: 'moida-moderate',
+      search_write: 'moida-newsletter',
     });
   });
 
-  test('도구 · 제안할 설정을 좁힌 종류는 신고 검토뿐이다 (2026-11-24, 스토어 3-3)', () => {
+  test('도구를 좁힌 종류는 신고 검토와 검색 글 쓰기다 (스토어 3-3, Moida 3 S3)', () => {
     assert.deepEqual(
       TaskKinds.toolsOf('community_review'),
       new Set(['community_case', 'propose_setting']),
     );
+    assert.deepEqual(
+      TaskKinds.toolsOf('search_write'),
+      new Set(['search_population', 'save_article']),
+    );
     assert.deepEqual(TaskKinds.settingsOf('community_review'), ['moderation']);
-    for (const kind of TaskKinds.NAMES.filter((k) => k !== 'community_review')) {
+    for (const kind of TaskKinds.NAMES.filter(
+      (k) => k !== 'community_review' && k !== 'search_write',
+    ))
       assert.equal(TaskKinds.toolsOf(kind), null, kind);
+    for (const kind of TaskKinds.NAMES.filter((k) => k !== 'community_review'))
       assert.equal(TaskKinds.settingsOf(kind), null, kind);
+  });
+
+  test('검색 글 쓰기는 대표가 API 키 엔진으로, 그 글 일만 읽는다 (Moida 3 S3)', () => {
+    assert.equal(TaskKinds.forLead('search_write'), true);
+    assert.equal(TaskKinds.apiKeyOnly('search_write'), true);
+    assert.deepEqual(TaskKinds.readsOf('search_write', { writeId: 'w1' }), ['w1']);
+    assert.deepEqual(TaskKinds.readsOf('search_write', { writeId: 3 }), []);
+    for (const kind of TaskKinds.NAMES.filter((k) => k !== 'search_write')) {
+      assert.equal(TaskKinds.forLead(kind), false, kind);
+      assert.equal(TaskKinds.apiKeyOnly(kind), false, kind);
     }
   });
 });

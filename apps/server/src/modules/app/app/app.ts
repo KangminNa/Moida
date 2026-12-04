@@ -57,6 +57,7 @@ export class App extends TableEntity<AppRow, AppNew> {
     'pages',
     'posts',
     'rss',
+    'search',
     'share',
     'store',
   ];

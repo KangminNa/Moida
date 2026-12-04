@@ -12,7 +12,15 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core';
-import { Actor, AgentActor, DeviceActor, OwnerActor, SystemActor, VisitorActor } from './actor';
+import {
+  Actor,
+  AgentActor,
+  DeviceActor,
+  OwnerActor,
+  ReaderActor,
+  SystemActor,
+  VisitorActor,
+} from './actor';
 import { AttemptLimiter } from './attempt-limiter';
 import { BaseEntity } from './base-entity';
 import { BaseQuery } from './base-query';
@@ -890,5 +898,31 @@ describe('ZipFile', () => {
     const packed = zip.subarray(30 + nameLength, 30 + nameLength + zip.readUInt32LE(18));
     assert.equal(inflateRawSync(packed).toString('utf8'), '안녕 '.repeat(50));
     assert.ok(packed.length < zip.readUInt32LE(22));
+  });
+});
+
+describe('오류의 까닭 (Moida 3 S3)', () => {
+  test('because를 붙이면 응답에 reason, 없으면 싣지 않는다', () => {
+    const plain = new TooManyRequests('많아요');
+    assert.equal('reason' in plain.toJSON(), false);
+    const tagged = new TooManyRequests('많아요').because('quota_exceeded');
+    assert.equal(tagged.status, 429);
+    assert.deepEqual(tagged.toJSON(), {
+      code: 'too_many_requests',
+      message: '많아요',
+      reason: 'quota_exceeded',
+    });
+  });
+
+  test('가입한 사람(ReaderActor)은 권한이 없고, 아니면 401 login_required', () => {
+    const reader = new ReaderActor('space-1', 'reader-1');
+    assert.equal(reader.can(), false);
+    assert.equal(reader.spaceId, null);
+    assert.equal(ReaderActor.require(reader).id, 'reader-1');
+    assert.throws(
+      () => ReaderActor.require(new VisitorActor()),
+      (e: Error & { status?: number; why?: string }) =>
+        e.status === 401 && e.why === 'login_required',
+    );
   });
 });

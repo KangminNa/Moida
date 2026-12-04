@@ -20,7 +20,6 @@ export class SaveCardInput extends BaseRequest {
     readonly url: string,
     readonly sourceName: string,
     readonly license: string,
-    readonly visibility: string | null,
     readonly fetchedAt: Date | null,
     readonly expiresAt: Date | null,
     readonly replaces: string | null,
@@ -57,7 +56,6 @@ export class SaveCardInput extends BaseRequest {
       f.text('url', 2000),
       f.text(key('sourceName'), 200),
       f.optionalText('license', 60) ?? '',
-      f.optionalText('visibility', 10),
       f.optionalDate(key('fetchedAt')),
       f.optionalDate(key('expiresAt')),
       replaces,
@@ -86,24 +84,6 @@ export class ListCardsInput extends BaseRequest {
         cursor,
       );
     });
-  }
-}
-
-/** 카드의 공개 여부 바꾸기 (POST api/cards/:id/visibility { visibility, version }) */
-export class CardVisibilityInput extends BaseRequest {
-  private constructor(
-    readonly id: string,
-    readonly visibility: string,
-    readonly version: number,
-  ) {
-    super();
-  }
-
-  static from(id: string, raw: unknown): CardVisibilityInput {
-    return BaseRequest.read(
-      { ...(raw as object), id },
-      (f) => new CardVisibilityInput(f.uuid('id'), f.text('visibility', 10), f.version()),
-    );
   }
 }
 

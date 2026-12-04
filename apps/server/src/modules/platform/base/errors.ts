@@ -10,6 +10,8 @@ export abstract class DomainError extends Error {
    * 오류 필터가 같은 일을 "거부된 접근"으로 한 번 더 남기지 않게 한다
    */
   recorded = false;
+  /** 화면이 경우를 가르는 까닭 (같은 status의 다른 뜻: 예: consent_required · quota_exceeded. 응답의 reason). 없으면 싣지 않는다 */
+  why: string | null = null;
 
   constructor(message: string) {
     super(message);
@@ -22,8 +24,16 @@ export abstract class DomainError extends Error {
     return this;
   }
 
+  /** 화면이 가를 까닭을 붙인다 (던지기 전에) */
+  because(reason: string): this {
+    this.why = reason;
+    return this;
+  }
+
   toJSON(): object {
-    return { code: this.code, message: this.message };
+    return this.why === null
+      ? { code: this.code, message: this.message }
+      : { code: this.code, message: this.message, reason: this.why };
   }
 }
 

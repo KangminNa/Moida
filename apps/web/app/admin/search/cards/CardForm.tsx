@@ -22,7 +22,6 @@ export type CardDraft = {
   region?: string;
   startsOn?: string;
   endsOn?: string;
-  visibility: string;
 };
 
 const EMPTY = { category: '', title: '', line: '', url: '', sourceName: '', region: '' };
@@ -39,7 +38,6 @@ export function CardForm({
   const [text, setText] = useState(EMPTY);
   const [startsOn, setStartsOn] = useState('');
   const [endsOn, setEndsOn] = useState('');
-  const [visibility, setVisibility] = useState('private');
   const set = (key: keyof typeof EMPTY) => (e: { target: { value: string } }) =>
     setText({ ...text, [key]: e.target.value });
   const ready = [text.category, text.title, text.line, text.url, text.sourceName].every((v) =>
@@ -62,7 +60,6 @@ export function CardForm({
           ...(text.region.trim() ? { region: text.region.trim() } : {}),
           ...(startsOn ? { startsOn } : {}),
           ...(endsOn ? { endsOn } : {}),
-          visibility,
         });
       }}
     >
@@ -133,14 +130,6 @@ export function CardForm({
           value={endsOn}
           onChange={(e) => setEndsOn(e.target.value)}
         />
-        <select
-          aria-label="공개 여부"
-          value={visibility}
-          onChange={(e) => setVisibility(e.target.value)}
-        >
-          <option value="private">비공개</option>
-          <option value="public">공개</option>
-        </select>
         <button type="submit" disabled={busy || !ready}>
           넣기
         </button>

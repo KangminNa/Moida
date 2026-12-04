@@ -46,6 +46,7 @@ import type { NextJobsInput, ReleaseJobInput, ReportProgressInput } from './task
 import { TaskQuery } from './task.query';
 import { TaskRepository } from './task.repository';
 import { TaskEngine } from './task-engine.policy';
+import { TaskKinds } from './task-kinds';
 import type { TeamRoster } from './team-roster';
 
 // 러너 쪽 작업 쓰기: 빌리기 · 진행 · 끝내기 · 돌려주기(러너), 끝난 임대 되돌리기(에이전트).
@@ -165,7 +166,9 @@ export class JobService extends BaseService {
       const agents = new AgentRepository(tx);
       await this.expire(tx, now);
       // 러너가 할 수 있는 일만: 가진 CLI와 쓸 수 있는 로그인 (LeasePolicy). 빌렸다가 돌려주지 않는다
-      const usable = await new AiLoginRepository(tx).usableTools(spaceId, now);
+      const logins = new AiLoginRepository(tx);
+      const usable = await logins.usableTools(spaceId, now);
+      const apiKeyTools = await logins.apiKeyTools(spaceId);
       const running = await tasks.runningAgentTools(spaceId);
       const workTools = LeasePolicy.workTools(req.tools, req.ownLogins, usable, running);
       // 대표가 엔진을 고를 때 볼 수 있게 이 러너가 돌릴 수 있는 엔진을 적는다 (runners.engines, 2026-11-28).
@@ -223,6 +226,9 @@ export class JobService extends BaseService {
         const engine = agent ? task.toolFor(agent.tool) : null;
         if (engine !== null && workTools !== null && !workTools.includes(engine)) continue;
         if (engine !== null && !LeasePolicy.canStart(engine, req.ownLogins, busy)) continue;
+        // 남에게 여는 일(검색 글 쓰기)은 서버의 API 키 로그인으로만: 러너의 자기 로그인 · 구독은 쓰지 않는다 (원칙 9)
+        if (TaskKinds.paidByKey(task) && !LeasePolicy.paidBy(engine, req.ownLogins, apiKeyTools))
+          continue;
         if (engine !== null) busy.push(engine);
         if (scope) held.push(scope);
         task.lease(runnerId, agent?.id ?? null, now);

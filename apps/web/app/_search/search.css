@@ -1,0 +1,203 @@
+/* 검색 공개 화면 (docs/검색.md 13b). 토큰은 globals.css의 것만 쓴다 */
+.search-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.search-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px max(16px, calc((100% - 760px) / 2));
+}
+
+.search-brand {
+  font-weight: 700;
+  font-size: 1.125rem;
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.search-nav {
+  display: flex;
+  gap: 16px;
+  font-size: 0.9375rem;
+}
+
+.search-nav a,
+.search-foot a {
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.search-main {
+  flex: 1;
+  width: min(760px, 100%);
+  margin: 0 auto;
+  padding: 8px 16px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.search-foot {
+  padding: 24px 16px;
+  text-align: center;
+  font-size: 0.8125rem;
+}
+
+.search-hero {
+  margin-top: 12vh;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: center;
+}
+
+.search-hero h1 {
+  font-size: 1.75rem;
+  margin: 0;
+}
+
+.search-hero p {
+  color: var(--muted);
+  margin: 0;
+}
+
+.search-box {
+  display: flex;
+  gap: 8px;
+}
+
+.search-box .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.search-quota {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.search-article {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 24px;
+  border-radius: var(--radius-card);
+  background: var(--raised);
+  box-shadow: var(--float-1);
+}
+
+.search-article h1 {
+  font-size: 1.5rem;
+  margin: 0 0 4px;
+}
+
+.search-article h2 {
+  font-size: 1rem;
+  margin: 0 0 6px;
+}
+
+.search-article h3 {
+  font-size: 1rem;
+  margin: 0 0 4px;
+}
+
+.search-article small,
+.search-cards small,
+.search-archive small {
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.search-article ul {
+  margin: 0;
+  padding-left: 20px;
+}
+
+.search-lead {
+  font-size: 1.0625rem;
+  margin: 0;
+}
+
+.search-item p {
+  margin: 0 0 4px;
+}
+
+.search-brief {
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--subtle);
+}
+
+.search-cards h2 {
+  font-size: 1rem;
+  margin: 0 0 8px;
+}
+
+.search-count {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.search-cards ul,
+.search-archive {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.search-cards li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--subtle);
+}
+
+.search-cards li p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.search-chip {
+  align-self: flex-start;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.search-archive a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 16px;
+  border-radius: var(--radius);
+  background: var(--subtle);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.search-archive span {
+  color: var(--muted);
+}
+
+.search-term {
+  white-space: pre-wrap;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.search-terms h1 {
+  font-size: 1.25rem;
+  margin: 0 0 4px;
+}

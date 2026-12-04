@@ -1,10 +1,14 @@
 // 웹 전체가 함께 쓰는 것. 서버 응답 모양은 여기에 손으로 적지 않고 서버 view에서 import type으로
 // app/_<모듈>/types.ts에 만든다 (scripts/check-structure.mjs). 오류 모양만은 모든 실패 응답의 모양이라 여기 둔다.
 
-/** 서버의 오류 모양: { code, message, fields?, stale? }. stale은 본 version이 낡은 409 (서버 StaleVersion) */
+/**
+ * 서버의 오류 모양: { code, message, reason?, fields?, stale? }. stale은 본 version이 낡은 409 (서버 StaleVersion),
+ * reason은 화면이 가를 까닭 (서버 DomainError.because, 검색의 consent_required · login_required · quota_exceeded)
+ */
 export type ApiError = {
   code: string;
   message: string;
+  reason?: string;
   fields?: Record<string, string>;
   stale?: boolean;
 };

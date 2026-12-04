@@ -1,12 +1,15 @@
-import { Controller, Get, Query, Req } from '@nestjs/common';
-import { type Actor, CurrentActor, type HttpRequest } from '../../platform';
-import { SearchInput, SearchPlace } from './search.input';
+import { Controller, Get, Query, UseGuards } from '@nestjs/common';
+import { type Actor, CurrentActor } from '../../platform';
+import { ReaderGuard } from '../reader/reader.guard';
+import { SearchInput } from './search.input';
 import { SearchQuery } from './search.query';
 import { SearchService } from './search.service';
 import type { SearchPlanView, SearchResultView } from './search.view';
 
-// 검색 (docs/검색.md 13.3): 누구나 GET api/search(공개 카드, 기록), 관리자 GET api/search/plan(시험대, 기록하지 않음)
+// 검색 (docs/검색.md 13.3 · 13b): 가입한 사람 · 관리자 GET api/search(기록, 글 · 남은 횟수, 로그인 안 했으면 401 login_required),
+// 관리자 GET api/search/plan(시험대, 기록하지 않음)
 @Controller('api/search')
+@UseGuards(ReaderGuard)
 export class SearchController {
   constructor(
     private readonly service: SearchService,
@@ -15,12 +18,8 @@ export class SearchController {
 
   /** ?q=&limit= */
   @Get()
-  search(
-    @CurrentActor() actor: Actor,
-    @Query() raw: unknown,
-    @Req() req: HttpRequest,
-  ): Promise<SearchResultView> {
-    return this.service.search(actor, SearchInput.from(raw), SearchPlace.from(req));
+  search(@CurrentActor() actor: Actor, @Query() raw: unknown): Promise<SearchResultView> {
+    return this.service.search(actor, SearchInput.from(raw));
   }
 
   /** 시험대 ?q=&limit= (관리자만) */

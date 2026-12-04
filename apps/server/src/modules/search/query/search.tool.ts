@@ -4,7 +4,7 @@ import { SearchInput } from './search.input';
 import { SearchService } from './search.service';
 import type { SearchResultView } from './search.view';
 
-// 에이전트 · 연결한 AI 도구의 검색 (docs/검색.md 13.3). 방문자와 같은 흐름, 읽기 권한(read_all)이면 비공개 카드까지.
+// 에이전트 · 연결한 AI 도구의 검색 (docs/검색.md 13.3). 사람의 검색과 같은 모집단, 글 · 횟수는 없다.
 // 설명 · 칸 설명은 search.tools.ko.json에
 @Injectable()
 export class SearchCardsTool extends BaseTool {
@@ -25,6 +25,6 @@ export class SearchCardsTool extends BaseTool {
   }
 
   handle(actor: Actor, raw: unknown): Promise<SearchResultView> {
-    return this.searches.search(actor, SearchInput.from(raw), null);
+    return this.searches.searchByTool(actor, SearchInput.from(raw));
   }
 }

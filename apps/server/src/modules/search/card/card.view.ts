@@ -24,7 +24,6 @@ export class CardView {
       sourceName: r.source_name,
       license: r.license,
       fetchedAt: r.fetched_at.toISOString(),
-      visibility: r.visibility,
       expiresAt: r.expires_at?.toISOString() ?? null,
       replacedBy: r.replaced_by,
       createdBy: r.created_by,

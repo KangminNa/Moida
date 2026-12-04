@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 
-// 카드 (docs/검색.md 13.3): 관리자만 넣고 · 읽고 · 공개 여부를 바꾼다. 같은 내용은 duplicate, 바뀐 내용은 새 카드 + replacedBy.
+// 카드 (docs/검색.md 13.3): 관리자만 넣고 · 읽는다 (카드에는 공개 여부가 없다, 2026-12-04 S3). 같은 내용은 duplicate, 바뀐 내용은 새 카드 + replacedBy.
 // 사실의 모르는 키 · https 아닌 주소 · 개인 연락처 · 뉴스의 인용은 422. 에이전트의 넣기(save_card)는 작업 토큰만
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
@@ -57,11 +57,11 @@ describe('카드', () => {
     assert.equal(device.status, 403);
   });
 
-  test('넣으면 비공개가 기본이고 grep 칸 · 내용 해시가 생긴다. 같은 requestId는 처음 카드', async () => {
+  test('넣으면 grep 칸 · 내용 해시가 생긴다. 같은 requestId는 처음 카드', async () => {
     const body = card();
     const first = ok(await add(body), 201);
     assert.equal(first.status, 'saved');
-    assert.equal(first.card.visibility, 'private');
+    assert.ok(!('visibility' in first.card), '공개 여부는 없다');
     assert.equal(first.card.createdBy, 'owner');
     assert.deepEqual(first.card.facts, {
       time: '19:00~21:00',
@@ -109,20 +109,13 @@ describe('카드', () => {
     assert.equal((await add({ ...card(), title: undefined })).status, 400);
   });
 
-  test('공개 여부는 관리자가 version과 함께 바꾼다 (낡은 version은 409)', async () => {
+  test('공개 여부를 바꾸는 길은 없다 (S3)', async () => {
     const made = ok(await add(card()), 201).card;
-    const shown = ok(
-      await api.request('POST', `/api/cards/${made.id}/visibility`, owner, {
-        visibility: 'public',
-        version: made.version,
-      }),
-    );
-    assert.equal(shown.card.visibility, 'public');
-    const stale = await api.request('POST', `/api/cards/${made.id}/visibility`, owner, {
-      visibility: 'private',
+    const res = await api.request('POST', `/api/cards/${made.id}/visibility`, owner, {
+      visibility: 'public',
       version: made.version,
     });
-    assert.equal(stale.status, 409, stale.text);
+    assert.equal(res.status, 404, res.text);
   });
 
   test('목록은 최근 것부터, q는 grep 칸의 부분 일치 (특수 글자는 글자 그대로)', async () => {

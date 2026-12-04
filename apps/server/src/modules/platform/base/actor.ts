@@ -411,3 +411,30 @@ export class SystemActor extends Actor {
     return true;
   }
 }
+
+/**
+ * 메일로 가입한 사람 (Moida 3 검색 S3, docs/검색.md 13b): 기본 도메인의 검색 쿠키로만 생긴다 (search ReaderGuard).
+ * 권한이 없고(관리 확인은 모두 막힌다) Actor.spaceId도 비워 둔다: 다른 모듈의 읽기에는 방문자와 같다. 닿는 곳은 검색 · 글 · 자기 정보뿐이다
+ */
+export class ReaderActor extends Actor {
+  readonly kind = 'reader';
+
+  constructor(
+    /** 가입한 공간 (Actor.spaceId는 비워 관리 읽기를 막는다) */
+    readonly readerSpaceId: string,
+    readerId: string,
+  ) {
+    super(null, readerId);
+  }
+
+  can(): boolean {
+    return false;
+  }
+
+  /** 가입한 사람이면 그 요청자, 아니면 401 */
+  static require(actor: Actor): ReaderActor & { readonly id: string } {
+    if (actor instanceof ReaderActor && actor.id !== null)
+      return actor as ReaderActor & { readonly id: string };
+    throw new Unauthenticated('가입하고 로그인해야 쓸 수 있어요').because('login_required');
+  }
+}

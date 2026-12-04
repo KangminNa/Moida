@@ -33,6 +33,13 @@ export class AiLoginRepository extends TableRepository<AiLoginRow, AiLogin> {
     return rows.map((r) => r.tool);
   }
 
+  /** 그중 API 키로 로그인한 도구 (billing api_key인 일만 이 엔진으로, 원칙 9) */
+  async apiKeyTools(spaceId: string): Promise<readonly string[]> {
+    const rows = await this.sql<Pick<AiLoginRow, 'tool'>[]>`
+      SELECT tool FROM task.ai_logins WHERE space_id = ${spaceId} AND method = 'api_key'`;
+    return rows.map((r) => r.tool);
+  }
+
   /** 서버 키를 바꿀 때 모두 잠근다 (id 순서) */
   async lockAll(): Promise<readonly AiLogin[]> {
     return this.find({}, { order: ['id'], lock: true });

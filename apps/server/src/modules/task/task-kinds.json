@@ -21,6 +21,14 @@
     "settings": ["moderation"],
     "recorded": false
   },
+  "search_write": {
+    "skill": "moida-newsletter",
+    "tools": ["search_population", "save_article"],
+    "reads": ["writeId"],
+    "agent": "lead",
+    "billing": "api_key",
+    "recorded": false
+  },
   "ai_test": { "agentless": true },
   "ai_signin": { "agentless": true },
   "session_note": { "agentless": true },

@@ -547,11 +547,11 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
 
   /**
    * 이 작업을 하는 에이전트의 요청자. 그 에이전트의 권한만 담아 작업 토큰이 된다.
-   * 만들기 작업이면 주인이 고른 재료 위키에 읽기 허락을 더한다 (get_wiki만 본다)
+   * 만들기 작업이면 주인이 고른 재료 위키에, 종류가 정한 payload의 id(task-kinds.json의 reads)에 읽기 허락을 더한다
    */
   actorFor(agent: Agent): AgentActor {
-    const reads = new Set([...(this.makeMaterials?.wikis ?? []), ...this.refs.readIds]);
-    const only = TaskKinds.toolsOf(this.row.kind);
+    const [only, more] = TaskKinds.tokenOf(this.row.kind, this.payload);
+    const reads = new Set([...(this.makeMaterials?.wikis ?? []), ...this.refs.readIds, ...more]);
     return new AgentActor(this.row.space_id, agent.id, this.id, new Set(agent.scopes), reads, only);
   }
 
@@ -576,7 +576,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
       this.row,
       this.skill,
       this.revisionNote,
-      agent,
+      TaskKinds.jobAgent(this.row.kind, agent),
       runToken,
       roster.members(DelegationPolicy.mayDelegate(this.row) ? agent : null),
       children.map((c) => c.resultView(roster.nameOf(c.row.agent_id))),

@@ -58,8 +58,8 @@ export function SearchBenchPanel() {
   return (
     <>
       <p className="note">
-        질문을 넣으면 서버가 규칙과 가중치만으로 고른 결과를 보여 줘요. 비공개 카드도 보이고 검색
-        기록은 남기지 않아요.
+        질문을 넣으면 서버가 규칙과 가중치만으로 고른 결과를 보여 줘요. 검색 기록 · 횟수는 남기지
+        않아요.
       </p>
       {action.problem && <p className="error">{action.problem}</p>}
       <form
