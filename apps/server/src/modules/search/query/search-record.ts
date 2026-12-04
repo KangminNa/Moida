@@ -1,0 +1,44 @@
+import { BaseEntity, TableEntity } from '../../platform';
+import type { QueryNew, QueryRow } from '../search.tables';
+
+// 검색 기록 한 줄 (search.queries, 추가만). 누가 물었는지(IP 등)는 남기지 않고 쪽(owner · ai · visitor)만
+export class SearchRecord extends TableEntity<QueryRow, QueryNew> {
+  static open(
+    fields: {
+      spaceId: string;
+      q: string;
+      key: string;
+      reading: Readonly<Record<string, unknown>>;
+      populationHash: string;
+      size: number;
+      actorKind: string;
+    },
+    now: Date,
+  ): SearchRecord {
+    return new SearchRecord(
+      {
+        id: BaseEntity.newId(),
+        space_id: fields.spaceId,
+        q: fields.q,
+        key: fields.key,
+        reading: { ...fields.reading },
+        population_hash: fields.populationHash,
+        size: fields.size,
+        asked_by: SearchRecord.askedBy(fields.actorKind),
+        created_at: now,
+      },
+      true,
+    );
+  }
+
+  static restore(row: QueryRow): SearchRecord {
+    return new SearchRecord(row);
+  }
+
+  /** 요청자 종류 → 쪽: 작업 토큰은 ai, 관리자 · 기기 · 서버 자신은 owner, 나머지는 visitor */
+  private static askedBy(kind: string): QueryRow['asked_by'] {
+    if (kind === 'agent') return 'ai';
+    if (kind === 'owner' || kind === 'device' || kind === 'system') return 'owner';
+    return 'visitor';
+  }
+}

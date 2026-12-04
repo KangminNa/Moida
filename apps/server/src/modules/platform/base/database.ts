@@ -98,6 +98,7 @@ export class Database implements OnApplicationShutdown {
     'work',
     'task',
     'community',
+    'search',
     'mcp',
   ];
   /**

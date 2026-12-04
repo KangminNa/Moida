@@ -80,8 +80,12 @@
         "asks": ["app", "app-ticket", "community-app", "member-app"]
       }
     },
+    "search": {
+      "dependsOn": ["platform"],
+      "schemas": ["search"]
+    },
     "mcp": {
-      "dependsOn": ["platform", "account", "vault", "app", "task", "community"],
+      "dependsOn": ["platform", "account", "vault", "app", "task", "community", "search"],
       "schemas": ["mcp"],
       "registries": {
         "provides": ["tool-texts"],
