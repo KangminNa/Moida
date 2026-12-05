@@ -16,7 +16,7 @@ type Recorder = (
   source: PluginSource,
 ) => Promise<void>;
 
-// 출처 장부에 남기기 (플러그인 API 0.25, Moida 2 찾기 F2): 기능 패키지(web-search의 검색어, browser-tabs의 읽은 페이지)가
+// 출처 장부에 남기기 (플러그인 API 0.25, Moida 2 찾기 F2): 기능 패키지(browser-tabs의 읽은 페이지, 2026-12-05까지는 web-search의 검색어도)가
 // 에이전트의 작업 토큰으로 불린 동작에서 work.noteSource로 남긴다. 장부를 가진 모듈(task)이 시작할 때 기록을 등록하고,
 // platform은 누가 등록하는지 모른다 (PluginApprovals와 같은 방식). 작업 토큰이 아닌 부름(관리자 · 러너 기기)은 남기지 않는다
 @Injectable()

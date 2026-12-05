@@ -140,14 +140,6 @@ test('설정: moida MCP는 환경 변수 이름으로 토큰을 받고, 셸 · w
     tools: { exclude: string[] };
   };
   assert.deepEqual(room.tools.exclude, ['web_fetch']);
-  const served = GeminiCli.settings('https://moida.test/mcp', null, false, [], true) as {
-    tools: { exclude: string[] };
-  };
-  assert.deepEqual(
-    served.tools.exclude,
-    ['run_shell_command', 'web_fetch', 'google_web_search'],
-    '서버의 web_search가 있으면 내장 검색도 끈다 (Moida 2 찾기)',
-  );
   const test = GeminiCli.settings(null) as { mcpServers: object };
   assert.deepEqual(test.mcpServers, {});
 });

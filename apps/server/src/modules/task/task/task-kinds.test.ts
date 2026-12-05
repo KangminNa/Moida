@@ -81,7 +81,7 @@ describe('작업 종류 목록', () => {
     );
     assert.deepEqual(
       TaskKinds.toolsOf('search_collect'),
-      new Set(['search_collect_brief', 'web_search', 'read_url', 'save_card', 'finish_collect']),
+      new Set(['search_collect_brief', 'read_url', 'save_card', 'finish_collect']),
     );
     assert.deepEqual(TaskKinds.settingsOf('community_review'), ['moderation']);
     for (const kind of TaskKinds.NAMES.filter((k) => !NARROW.includes(k)))

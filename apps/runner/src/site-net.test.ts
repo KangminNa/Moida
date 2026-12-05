@@ -11,7 +11,7 @@ import { Job } from './job';
 import { Json } from './json';
 
 // 로그인된 사이트 일의 바깥 길 (D5, 2026-12-03)과 관문에 붙는 DevTools MCP (docs/운영.md 8.3).
-//   사이트 일: AI CLI의 내장 웹 검색 · 바깥 MCP 도구 · 바깥 주소를 여는 Moida 도구(read_url · web_search · browser_read)가 없다.
+//   사이트 일: AI CLI의 내장 웹 검색 · 바깥 MCP 도구 · 바깥 주소를 여는 Moida 도구(read_url · browser_read)가 없다.
 //   둘러보기: 로그인이 없으니 그대로 (공개 조사는 이 길로).
 //   DevTools MCP는 그 일의 관문에만 붙고, 조작 도구는 막고, 네트워크 사건의 쿠키 · 인증 머리글은 관문이 가린다.
 
@@ -83,13 +83,15 @@ describe('로그인된 사이트 일의 바깥 길 (D5)', () => {
     const toml = CodexCli.configToml('http://s/mcp', browser);
     assert.match(
       toml,
-      /\[mcp_servers\.moida\]\nurl = .+\nbearer_token_env_var = .+\ndisabled_tools = \["read_url", "web_search", "browser_read"\]/,
+      /\[mcp_servers\.moida\]\nurl = .+\nbearer_token_env_var = .+\ndisabled_tools = \["read_url", "browser_read"\]/,
     );
     const roaming = CodexCli.configToml(
       'http://s/mcp',
       BrowserMcp.for(explore(), 'http://127.0.0.1:9222'),
     );
     assert.doesNotMatch(roaming, /"read_url"/);
+    assert.match(toml, /web_search = "disabled"/, '로그인된 사이트 일은 내장 검색도 끈다');
+    assert.match(roaming, /web_search = "live"/, '둘러보기는 내장 검색을 쓴다');
     const gemini = GeminiCli.settings('http://s/mcp', browser) as {
       mcpServers: { moida: { excludeTools?: string[] } };
       tools: { exclude: string[] };

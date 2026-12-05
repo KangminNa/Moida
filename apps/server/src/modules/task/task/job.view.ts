@@ -281,13 +281,8 @@ export class JobView {
   /** 이 에이전트에게 허락한 외부 도구 (2차 7단계). 러너가 MCP 설정에 더한다. headers에만 토큰이 있다 */
   private tools: readonly JobToolView[] = [];
 
-  /** 웹 검색을 서버의 기능 패키지(web-search)가 하는가 (Moida 2 찾기): 그러면 러너가 CLI 내장 검색을 끈다 */
-  private search = false;
-
-  /** search: 웹 검색 기능 패키지가 동작하는가 */
-  withTools(tools: readonly JobToolView[], search = false): this {
+  withTools(tools: readonly JobToolView[]): this {
     this.tools = tools;
-    this.search = search;
     return this;
   }
 
@@ -388,7 +383,6 @@ export class JobView {
       hooks: this.hooks?.toJSON() ?? null,
       work_item: this.workItem ?? null,
       skill_choices: this.skillChoices.map((c) => ({ ...c })),
-      search: this.search ? 'server' : 'cli',
       run: this.run?.toJSON() ?? null,
     };
   }

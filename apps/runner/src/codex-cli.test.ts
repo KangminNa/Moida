@@ -59,7 +59,7 @@ describe('Codex 설정', () => {
       'network_access = false',
       'sandbox_mode = "workspace-write"',
       'approval_policy = "never"',
-      'web_search = "disabled"',
+      'web_search = "live"',
       'inherit = "core"',
       '[mcp_servers.moida]',
       'url = "http://127.0.0.1:4000/mcp"',
@@ -68,6 +68,10 @@ describe('Codex 설정', () => {
       assert.ok(toml.includes(want), want);
     assert.equal(toml.includes('run-token'), false, '토큰은 파일에 쓰지 않는다');
     assert.equal(CodexCli.configToml(null).includes('mcp_servers'), false, '연결 확인은 MCP 없이');
+    assert.ok(
+      CodexCli.configToml(null).includes('web_search = "disabled"'),
+      '연결 확인은 검색 없이',
+    );
   });
 
   test('코드 러너 칸의 코드 작업만 셸을 연다: Codex sandbox는 끄고(칸이 벽) 셸에 환경을 넘긴다', () => {

@@ -617,15 +617,15 @@ describe('설정 바꾸기: 스토어의 앱 (스토어 1단계)', () => {
 describe('설정 바꾸기: 플러그인 설정 (D)', () => {
   test('켜진 플러그인의 비밀이 아닌 칸만. 줄은 모두 굵고 이름표는 목록 파일의 label, 비밀 칸은 값을 보이지 않는다', async () => {
     ok(
-      await api.request('PUT', '/api/plugins/web-search/settings', owner, {
+      await api.request('PUT', '/api/plugins/map/settings', owner, {
         values: { dailyLimit: '100' },
       }),
     );
-    ok(await api.request('POST', '/api/plugins/web-search/enable', owner));
+    ok(await api.request('POST', '/api/plugins/map/enable', owner));
     try {
       const { token } = await partner();
       const { plugins } = await call(token, 'get_settings', { kind: 'plugins' });
-      const listed = (plugins as Json[]).find((p) => p.name === 'web-search') as Json;
+      const listed = (plugins as Json[]).find((p) => p.name === 'map') as Json;
       assert.equal(listed.enabled, true);
       const sync = (plugins as Json[]).find((p) => p.name === 'sync-github') as Json;
       const secret = (sync.settings as Json[]).find((s) => s.key === 'token') as Json;
@@ -649,9 +649,9 @@ describe('설정 바꾸기: 플러그인 설정 (D)', () => {
         request_id: randomUUID(),
         setting: 'plugin',
         op: 'edit',
-        target_name: 'web-search',
+        target_name: 'map',
         fields: { dailyLimit: '50' },
-        note: '검색을 줄이려고요',
+        note: '찾기를 줄이려고요',
       });
       const [line] = proposed.changes as Json[];
       assert.deepEqual(
@@ -662,13 +662,13 @@ describe('설정 바꾸기: 플러그인 설정 (D)', () => {
       await decide(proposed.approval_id);
       const { token: next } = await partner();
       const { plugins: after } = await call(next, 'get_settings', { kind: 'plugins' });
-      const search = (after as Json[]).find((p) => p.name === 'web-search') as Json;
+      const map = (after as Json[]).find((p) => p.name === 'map') as Json;
       assert.equal(
-        ((search.settings as Json[]).find((x) => x.key === 'dailyLimit') as Json).value,
+        ((map.settings as Json[]).find((x) => x.key === 'dailyLimit') as Json).value,
         '50',
       );
     } finally {
-      await api.request('POST', '/api/plugins/web-search/disable', owner);
+      await api.request('POST', '/api/plugins/map/disable', owner);
     }
   });
 });

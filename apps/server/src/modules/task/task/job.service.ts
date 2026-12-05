@@ -6,7 +6,6 @@ import {
   Database,
   Forbidden,
   Idempotency,
-  PluginRegistry,
   SecretBox,
   type Sql,
   ValueList,
@@ -54,8 +53,6 @@ import type { TeamRoster } from './team-roster';
 // 잠그는 순서는 어디서나 작업 → 결재 → 에이전트.
 @Injectable()
 export class JobService extends BaseService {
-  /** 웹 검색 기능 패키지의 도구 (web-search) */
-  private static readonly SEARCH_TOOL = 'web_search';
   /** 칸이 일을 빌릴 때 겹쳐서 건너뛸 수 있는 만큼 더 보는 후보 수 */
   private static readonly CODE_LOOKAHEAD = 20;
 
@@ -77,7 +74,6 @@ export class JobService extends BaseService {
     private readonly profile: ProfileNoteQuery,
     private readonly projects: ProjectQuery,
     private readonly workItems: WorkItemQuery,
-    private readonly plugins: PluginRegistry,
     private readonly hooks: HookQuery,
   ) {
     super(db);
@@ -295,9 +291,7 @@ export class JobService extends BaseService {
     // 외부 도구 (2차 7단계): 이 에이전트에게 허락한 것만, 토큰은 여기서 풀려 이 일과 함께만 나간다.
     // 커넥터를 견주는 일(P7)이면 그 커넥터 하나를 더한다
     const tools = await this.tools.forJob(actor, agent, task.checkedToolId, extraTool);
-    // 찾기 (Moida 2): 웹 검색 기능 패키지가 동작하면 검색은 그 길 하나 (CLI 내장 검색을 끈다)
-    const search = this.plugins.packageTools().some((t) => t.name === JobService.SEARCH_TOOL);
-    return view.withPrompt(prompt?.jobView() ?? null).withTools(tools, search);
+    return view.withPrompt(prompt?.jobView() ?? null).withTools(tools);
   }
 
   private async expire(tx: Sql, now: Date): Promise<number> {

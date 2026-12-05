@@ -19,7 +19,7 @@ describe('JobBrief', () => {
           goal: '후보를 고르려고',
           doneWhen: ['후보가 셋이다'],
           mustNot: ['광고 글'],
-          tools: ['web_search', 'read_url'],
+          tools: ['read_url', 'browser_read'],
           freshDays: 30,
         },
       }),
@@ -29,7 +29,7 @@ describe('JobBrief', () => {
     assert.match(part, /^# 지시서 \(맡긴 쪽이 정함\)\n- 목표: 후보를 고르려고/);
     assert.match(part, /## 완료 조건[^\n]*\n- 후보가 셋이다/);
     assert.match(part, /## 하지 말 것\n- 광고 글/);
-    assert.match(part, /먼저 쓸 도구: web_search · read_url/);
+    assert.match(part, /먼저 쓸 도구: read_url · browser_read/);
     assert.match(part, /최근 30일 안의 자료만/);
   });
 

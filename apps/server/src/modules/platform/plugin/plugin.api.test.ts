@@ -29,15 +29,7 @@ describe('GET /api/plugins', () => {
     const list = (await api.get('/api/plugins', owner)).json().plugins as Record<string, unknown>[];
     assert.deepEqual(
       list.map((p) => p.name),
-      [
-        'browser-tabs',
-        'code-github',
-        'email',
-        'map',
-        'messenger-telegram',
-        'sync-github',
-        'web-search',
-      ],
+      ['browser-tabs', 'code-github', 'email', 'map', 'messenger-telegram', 'sync-github'],
     );
     const sync = list.find((p) => p.name === 'sync-github') as Record<string, unknown>;
     assert.equal(sync.enabled, false);

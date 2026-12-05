@@ -67,7 +67,6 @@ export class GeminiCli implements AiTool {
     browser: BrowserMcp | null = null,
     shell = false,
     tools: readonly ExternalMcp[] = [],
-    serverSearch = false,
   ): Record<string, unknown> {
     const servers: Record<string, unknown> = {};
     if (mcpUrl !== null) {
@@ -92,11 +91,11 @@ export class GeminiCli implements AiTool {
         servers[tool.server] = { httpUrl: tool.url, headers, trust: true };
       });
     }
-    // 서버의 web_search가 있으면 내장 검색도 끈다 (검색이 장부에 남게, Moida 2 찾기)
+    // 로그인된 사이트 일은 내장 검색도 끈다 (D5). 그 밖에는 내장 검색이 웹 검색의 길 하나 (2026-12-05)
     const off = [
       ...(shell ? [] : [GeminiStream.SHELL]),
       ...GeminiStream.OFF,
-      ...(serverSearch || browser?.loggedIn ? [GeminiStream.SEARCH] : []),
+      ...(browser?.loggedIn ? [GeminiStream.SEARCH] : []),
     ];
     return { mcpServers: servers, tools: { exclude: off } };
   }
@@ -140,13 +139,7 @@ export class GeminiCli implements AiTool {
           ];
     const dir = join(workspace.configDir, '.gemini');
     await mkdir(dir, { recursive: true, mode: 0o700 });
-    const settings = GeminiCli.settings(
-      mcp,
-      this.browser,
-      this.shell,
-      this.tools,
-      job.runtime.serverSearch,
-    );
+    const settings = GeminiCli.settings(mcp, this.browser, this.shell, this.tools);
     await writeFile(join(dir, 'settings.json'), `${JSON.stringify(settings, null, 2)}\n`, {
       mode: 0o600,
     });

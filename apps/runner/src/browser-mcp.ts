@@ -49,11 +49,7 @@ export class BrowserMcp {
    * 로그인된 사이트 일에서 AI에게 주지 않는 Moida 도구 (D5, 2026-12-03): 서버가 대신 바깥 주소를 여는 길이다.
    * 로그인된 페이지에서 읽은 값을 주소에 실어 바깥으로 보내지 못하게. 공개 조사는 로그인 없는 둘러보기 일로 맡긴다
    */
-  static readonly CLOSED_MOIDA_TOOLS: readonly string[] = [
-    'read_url',
-    'web_search',
-    'browser_read',
-  ];
+  static readonly CLOSED_MOIDA_TOOLS: readonly string[] = ['read_url', 'browser_read'];
   /** 브라우저가 살아 있는지 묻는 시간 */
   static readonly PROBE_MS = 3_000;
 

@@ -6,7 +6,7 @@ import type { WebPageView } from '../web/web.view';
 import { Source } from './source';
 import { SourceRepository } from './source.repository';
 
-// 출처 장부 쓰기 (Moida 2 찾기 F2): read_url로 읽은 페이지를 그 일에 남기고, 기능 패키지(web-search · browser-tabs)의
+// 출처 장부 쓰기 (Moida 2 찾기 F2): read_url로 읽은 페이지를 그 일에 남기고, 기능 패키지(browser-tabs)의
 // work.noteSource가 같은 표에 쓰도록 platform PluginSources에 기록을 등록한다. 작업 토큰이 아닌 부름은 남기지 않는다
 @Injectable()
 export class SourceService extends BaseService implements OnModuleInit {

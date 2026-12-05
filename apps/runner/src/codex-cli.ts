@@ -108,12 +108,14 @@ export class CodexCli implements AiTool {
         ? [`model_reasoning_effort = ${JSON.stringify(runtime.effort)}`]
         : []),
     ];
+    // 웹 검색은 CLI 내장 검색 (구독 안에서, 2026-12-05). 연결 확인(MCP 없음) · 로그인된 사이트 일(D5)은 끈다
+    const search = mcpUrl !== null && !browser?.loggedIn;
     const lines = [
       'cli_auth_credentials_store = "file"',
       'approval_policy = "never"',
       ...tuning,
       ...sandbox,
-      'web_search = "disabled"',
+      `web_search = "${search ? 'live' : 'disabled'}"`,
       ...(shell ? [] : ['', '[sandbox_workspace_write]', 'network_access = false']),
       '',
       '[shell_environment_policy]',

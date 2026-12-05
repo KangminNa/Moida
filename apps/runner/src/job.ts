@@ -184,11 +184,7 @@ export class Job {
       ChatTurn.from(payload, raw.field('chat_updates') ? raw.child('chat_updates') : null),
       agent.flag('bound'),
       raw.field('prompt_package') ? SkillPackage.from(raw.child('prompt_package')) : null,
-      CliRuntime.from(
-        agent,
-        JobRoute.from(payload)?.skipsConnectors ? [] : raw.list('tools'),
-        raw.optionalText('search'),
-      ),
+      CliRuntime.from(agent, JobRoute.from(payload)?.skipsConnectors ? [] : raw.list('tools')),
       JobRefs.from(payload),
       JobLineage.from(raw.child('run')),
       raw.optionalText('deliver'),

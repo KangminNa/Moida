@@ -7,7 +7,7 @@ import { Json } from './json';
  * 도구가 받는 강도의 목록은 어댑터가 안다 (Claude --effort, Codex model_reasoning_effort).
  */
 export class CliRuntime {
-  static readonly NONE = new CliRuntime('', '', [], false);
+  static readonly NONE = new CliRuntime('', '', []);
   /** 모델 이름의 글자 (서버 AgentRuntime.MODEL과 같다): 따옴표 · 공백 · 줄바꿈이 설정 파일에 들어가지 않게 */
   private static readonly MODEL = /^[A-Za-z0-9._[\]-]{1,80}$/;
   private static readonly EFFORT = /^[a-z]{1,10}$/;
@@ -19,23 +19,16 @@ export class CliRuntime {
     readonly effort: string,
     /** 이 에이전트에게 허락한 외부 도구. 셸이 있는 칸의 일에는 어댑터가 붙이지 않는다 */
     readonly tools: readonly ExternalMcp[],
-    /** 웹 검색을 서버의 기능 패키지(web_search)가 하는가 (Moida 2 찾기): 그러면 CLI 내장 검색을 끈다 (검색이 장부에 남게) */
-    readonly serverSearch: boolean,
   ) {}
 
-  /** next_jobs의 agent · tools · search 칸에서. 옛 서버면 칸이 없어 기본값 */
-  static from(
-    agent: Json = Json.of({}),
-    tools: readonly Json[] = [],
-    search: string | null = null,
-  ): CliRuntime {
+  /** next_jobs의 agent · tools 칸에서. 옛 서버면 칸이 없어 기본값. 웹 검색은 늘 CLI 내장 검색이다 (2026-12-05) */
+  static from(agent: Json = Json.of({}), tools: readonly Json[] = []): CliRuntime {
     const model = agent.text('model');
     const effort = agent.text('effort');
     return new CliRuntime(
       CliRuntime.MODEL.test(model) ? model : '',
       CliRuntime.EFFORT.test(effort) ? effort : '',
       ExternalMcp.list(tools),
-      search === 'server',
     );
   }
 

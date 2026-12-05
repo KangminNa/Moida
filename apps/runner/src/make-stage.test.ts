@@ -112,19 +112,6 @@ describe('만들기 작업', () => {
     const workspace = await cli.open(probe);
     assert.equal(cli.args(workspace).includes('WebSearch'), false);
     await workspace.remove();
-    // 서버의 web_search가 있으면(search: server, Moida 2 찾기) 내장 검색을 끈다: 검색이 출처 장부에 남게
-    const served = Job.from(
-      Json.parse(
-        JSON.stringify({
-          task: { id: id(95), kind: 'general', title: '일', payload: {} },
-          agent: { name: '일반', role: '', tool: 'claude' },
-          instruction: '찾아 주세요',
-          run_token: 'moida_run_x',
-          search: 'server',
-        }),
-      ) as Json,
-    );
-    assert.deepEqual(await toolsOf(served), ['Read,Write,Edit', false]);
   });
 });
 

@@ -120,8 +120,8 @@ export class ClaudeCli implements AiTool {
     this.shell = job.sandboxed && room !== null && runToken !== null;
     // 로그인된 사이트 일은 바깥 길을 닫는다 (D5): 내장 웹 검색 · 바깥 MCP 도구 · 바깥 주소를 여는 Moida 도구 없이
     this.closed = this.browser?.loggedIn ?? false;
-    // 웹 검색: 서버의 web_search가 있으면 그 길 하나 (내장 WebSearch를 끈다, Moida 2 찾기)
-    this.web = runToken !== null && !job.runtime.serverSearch && !this.closed;
+    // 웹 검색은 CLI 내장 검색 (구독 안에서, 2026-12-05 서버의 web_search를 지움). 로그인된 사이트 일은 닫는다
+    this.web = runToken !== null && !this.closed;
     this.runtime = job.runtime;
     this.tools = runToken === null || job.sandboxed || this.closed ? [] : job.runtime.tools;
     this.memo = runToken !== null && job.lineage !== null;
