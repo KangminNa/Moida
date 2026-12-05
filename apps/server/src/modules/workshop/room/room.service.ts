@@ -1,0 +1,55 @@
+import { Injectable } from '@nestjs/common';
+import { type Actor, Database, EntityService, Idempotency, type Sql } from '../../platform';
+import { ProjectQuery } from '../../task';
+import { Room } from './room';
+import type { CreateRoomInput, EditRoomInput } from './room.input';
+import { RoomRepository } from './room.repository';
+import type { RoomView } from './room.view';
+
+// 작업 쓰기 (docs/작업장.md 12.4): 주인만 만들고 고치고 보관한다. 프로젝트는 task의 보관하지 않은 것만 (없으면 404)
+@Injectable()
+export class RoomService extends EntityService<Room> {
+  private static readonly CREATE = 'room_create';
+
+  constructor(
+    db: Database,
+    private readonly projects: ProjectQuery,
+  ) {
+    super(db);
+  }
+
+  protected store(tx: Sql): RoomRepository {
+    return new RoomRepository(tx);
+  }
+
+  async create(actor: Actor, req: CreateRoomInput): Promise<RoomView> {
+    actor.assertOwner();
+    const spaceId = actor.requireSpace();
+    const projectId = req.fields.project_id;
+    if (typeof projectId === 'string') await this.projects.assertLive(actor, projectId);
+    return this.transaction(async (tx) => {
+      const repo = new RoomRepository(tx);
+      const once = new Idempotency(tx, spaceId, req.requestId, RoomService.CREATE);
+      const before = await once.previous();
+      if (before) return (await repo.load(spaceId, String(before.roomId))).view();
+      const room = Room.open({ spaceId, kind: req.kind }, req.fields, new Date());
+      await repo.save(room);
+      await once.remember({ roomId: room.id });
+      return room.view();
+    });
+  }
+
+  async edit(actor: Actor, req: EditRoomInput): Promise<RoomView> {
+    const projectId = req.changes.project_id;
+    if (typeof projectId === 'string') {
+      actor.assertOwner();
+      await this.projects.assertLive(actor, projectId);
+    }
+    const room = await this.changeAsOwner(actor, req, (r) => {
+      const now = new Date();
+      r.edit(req.changes, now);
+      if (req.archived !== null) r.archive(req.archived, now);
+    });
+    return room.view();
+  }
+}

@@ -1,0 +1,108 @@
+// 자동으로 만든 파일이라 고치지 않는다. 마이그레이션 뒤 pnpm db:rows로 다시 만든다 (scripts/db-rows.mjs).
+// 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
+// drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
+import { bigint, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import type { CommentByKind, GrantRole, GrantState, GrantVia, ItemByKind, ItemKind, ItemVersionByKind, JoinLinkRole, RoomKind, RoomState } from './workshop.tables';
+
+const workshopSchema = pgSchema('workshop');
+
+/** workshop.comments */
+export const comments = workshopSchema.table('comments', {
+  id: uuid('id').notNull(),
+  room_id: uuid('room_id').notNull(),
+  item_version_id: uuid('item_version_id'),
+  anchor: jsonb('anchor'),
+  body: text('body').notNull(),
+  by_kind: text('by_kind').$type<CommentByKind>().notNull(),
+  by_id: uuid('by_id'),
+  resolved_at: timestamp('resolved_at', { withTimezone: true }),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** workshop.grants */
+export const grants = workshopSchema.table('grants', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  member_id: uuid('member_id'),
+  project_id: uuid('project_id'),
+  room_id: uuid('room_id'),
+  role: text('role').$type<GrantRole>().notNull(),
+  state: text('state').$type<GrantState>().notNull(),
+  via: text('via').$type<GrantVia>().notNull(),
+  decided_at: timestamp('decided_at', { withTimezone: true }),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** workshop.invites */
+export const invites = workshopSchema.table('invites', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  grant_id: uuid('grant_id').notNull(),
+  email: text('email'),
+  email_key: text('email_key'),
+  token_hash: text('token_hash').notNull(),
+  expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),
+  used_at: timestamp('used_at', { withTimezone: true }),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** workshop.item_versions */
+export const itemVersions = workshopSchema.table('item_versions', {
+  id: uuid('id').notNull(),
+  item_id: uuid('item_id').notNull(),
+  n: integer('n').notNull(),
+  body: text('body'),
+  blob_hash: text('blob_hash'),
+  mime: text('mime'),
+  bytes: bigint('bytes', { mode: 'number' }).notNull(),
+  output_id: uuid('output_id'),
+  by_kind: text('by_kind').$type<ItemVersionByKind>().notNull(),
+  by_id: uuid('by_id'),
+  engine: text('engine'),
+  note: text('note').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** workshop.items */
+export const items = workshopSchema.table('items', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  room_id: uuid('room_id').notNull(),
+  kind: text('kind').$type<ItemKind>().notNull(),
+  title: text('title').notNull(),
+  by_kind: text('by_kind').$type<ItemByKind>().notNull(),
+  by_id: uuid('by_id'),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** workshop.join_links */
+export const joinLinks = workshopSchema.table('join_links', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  project_id: uuid('project_id'),
+  room_id: uuid('room_id'),
+  role: text('role').$type<JoinLinkRole>().notNull(),
+  token_hash: text('token_hash').notNull(),
+  expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),
+  disabled_at: timestamp('disabled_at', { withTimezone: true }),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** workshop.rooms */
+export const rooms = workshopSchema.table('rooms', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  project_id: uuid('project_id'),
+  kind: text('kind').$type<RoomKind>().notNull(),
+  name: text('name').notNull(),
+  goal: text('goal').notNull(),
+  state: text('state').$type<RoomState>().notNull(),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+});

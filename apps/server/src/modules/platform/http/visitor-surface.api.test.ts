@@ -129,6 +129,12 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/members/me': 401,
   'GET /api/members/admin': 403,
   'GET /api/search/me': 401,
+  // 작업장 (Moida 4, docs/작업장.md 12.4 · 12.5): 관리는 403(참여 목록은 입력 검사가 먼저라 400), 회원의 것은 로그인 전 401
+  'GET /api/rooms': 403,
+  'GET /api/rooms/:id': 403,
+  'GET /api/grants': 400,
+  'GET /api/w/rooms': 401,
+  'GET /api/w/rooms/:id': 401,
   'GET /api/search': 400,
   'GET /api/search/go/:queryId/:cardId': 400,
   'GET /api/search/plan': 400,

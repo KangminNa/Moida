@@ -1,0 +1,10 @@
+{
+  "topics": {
+    "workshop.room.changed": {
+      "fields": ["roomId"]
+    },
+    "workshop.grant.changed": {
+      "fields": ["grantId", "state", "roomId", "projectId"]
+    }
+  }
+}

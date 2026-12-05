@@ -1,0 +1,36 @@
+# workshop 모듈
+
+## 하는 일
+작업장 (Moida 4, [작업장](../../../../../docs/작업장.md) 12장). 작업(room)마다 사람(주인 · 회원)과 에이전트가 결과물을 판으로 쌓는다.
+이름: 모듈은 `workshop`, 작업 하나는 `room` (`space`는 공간(테넌트), `task`는 에이전트의 일이라 겹친다). 화면 말은 "작업".
+
+- `room/`: 작업 (`Room`: 종류 blog · design은 만들 때 정하고 바꾸지 않는다(DB 트리거도), 이름 60자 · 목표 500자, 프로젝트는 `task.projects`의 id만(보관하지 않은 것, task `ProjectQuery.assertLive`), 보관 archived).
+  관리자 `api/rooms`(목록 · 만들기 requestId · 하나(참여 · 살아 있는 참여 링크) · 고치기 version · 보관). 권한 `RoomAccess`(작업의 참여가 있으면 그것, 없으면 프로젝트의 참여. view < comment < edit < request < talk), 회원의 읽기 `RoomQuery.mine` · `forMember` · `memberAccess`(참여하지 않았거나 보관했으면 404)
+- `grant/`: 참여 (`Grant`: 회원 한 사람의 프로젝트 하나 또는 작업 하나의 권한) · 초대 (`Invite`, 7일, 한 번, 초대한 주소의 회원만) · 참여 링크 (`JoinLink`, 30일, 대상마다 살아 있는 것 하나). 토큰은 `AccessToken`(원문은 응답 · 메일에 한 번, DB에는 sha256).
+  **승인은 참여할 때만** (W-D11): 주인이 보낸 초대가 승인이라 회원이 받으면 바로 active, 참여 링크로 청한 것(requested)은 주인이 approve해야 active.
+  관리자 `GrantService` · `api/grants`(목록 · 초대 · 권한 바꾸기 · 빼기 · approve · reject) · `api/join-links`(열기 · 끄기). 회원 `JoinService`(받기 · 청하기)
+- `member/`: 회원의 입구 `api/w` (invites/accept · join · rooms · rooms/:id). 요청자는 account `ActorGuard`의 platform `MemberActor`, 쓰기는 platform `SameSiteGuard`
+
+## 소유 데이터
+스키마 `workshop`: rooms, grants, invites, join_links, items, item_versions(추가만), comments (items · item_versions · comments는 W1b-2에서 쓴다)
+
+## 데이터 묶음
+- 작업: rooms
+- 참여: grants + invites + join_links (초대 · 링크가 참여를 만든다)
+
+## 내보내는 이벤트
+- `workshop.room.changed` `{ roomId }` (만들기 · 고치기 · 보관)
+- `workshop.grant.changed` `{ grantId, state, roomId, projectId }` (초대 · 받기 · 청함 · 정함 · 권한 · 빼기)
+- 알림 (`WorkshopNotices`): 참여 청함(즉시, `workshop.grant.changed`의 state requested, 정하면 읽음으로)
+
+## 받는 이벤트
+없음
+
+## 써도 되는 모듈
+platform, task (`ProjectQuery`: 프로젝트가 살아 있는지). 회원 주소는 platform 등록부 `MemberDirectory`로 (account를 가져오지 않는다), 초대 링크의 사이트 주소는 `HostGate.siteOrigin`
+
+## 지켜야 할 것
+- 참여하지 않은 작업은 있는지도 알리지 않는다 (회원에게 404). 초대 · 링크가 끝났거나 · 썼거나 · 다른 주소면 모두 같은 404
+- 살아 있는 참여(requested · active)는 (회원, 대상)마다 하나 (DB 유일 색인 `grants_live`, 409 `already_joined`). 같은 대상의 참여 쓰기는 `GrantRepository.lockTarget`으로 줄 세운다
+- 초대한 주소는 받으면 지운다 (CHECK `invites_used`). 회원 주소는 이 모듈의 표에 옮겨 두지 않는다
+- 회원은 권한이 없다: 관리 길(`api/rooms` · `api/grants` · `api/join-links`)은 `assertOwner()`

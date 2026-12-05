@@ -46,6 +46,13 @@
         "asks": ["members"]
       }
     },
+    "workshop": {
+      "dependsOn": ["platform", "task"],
+      "schemas": ["workshop"],
+      "registries": {
+        "asks": ["members", "site"]
+      }
+    },
     "mcp": {
       "dependsOn": ["platform", "account", "vault", "task", "search"],
       "schemas": ["mcp"],

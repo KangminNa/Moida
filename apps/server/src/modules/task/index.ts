@@ -3,6 +3,7 @@
 export { CapabilityService } from './capability/capability.service';
 export { ConfigTrialQuery } from './config-trial/config-trial.query';
 export { HookService } from './hook/hook.service';
+export { ProjectQuery } from './project/project.query';
 export { TaskQuery } from './task/task.query';
 export { TaskModule } from './task.module';
 export { TaskTools } from './task-tools';

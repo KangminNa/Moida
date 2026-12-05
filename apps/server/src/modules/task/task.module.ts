@@ -53,6 +53,7 @@ import { InboxQuery } from './inbox/inbox.query';
 import { OutputQuery } from './output/output.query';
 import { OutputService } from './output/output.service';
 import { OutputPurgeJob } from './output/output-purge.job';
+import { ProjectQuery } from './project/project.query';
 import { RunnerController } from './runner/runner.api';
 import { RunnerQuery } from './runner/runner.query';
 import { RunnerService } from './runner/runner.service';
@@ -229,7 +230,14 @@ import { LinkPreviewController } from './web/link-preview.api';
     LinkPreviewController,
     ...TaskLessons.CONTROLLERS,
   ],
-  exports: [TaskTools, TaskQuery, HookService, ConfigTrialQuery, ...TaskCapabilities.EXPORTS],
+  exports: [
+    TaskTools,
+    TaskQuery,
+    HookService,
+    ConfigTrialQuery,
+    ProjectQuery,
+    ...TaskCapabilities.EXPORTS,
+  ],
 })
 export class TaskModule implements OnModuleInit {
   /** 스케줄의 가장 작은 단위가 분이라 1분마다 본다 */

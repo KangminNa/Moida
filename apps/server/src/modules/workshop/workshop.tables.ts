@@ -1,0 +1,141 @@
+// 자동으로 만든 파일이라 고치지 않는다. 마이그레이션 뒤 pnpm db:rows로 다시 만든다 (scripts/db-rows.mjs).
+// 표 하나에 인터페이스 하나. 칼럼 이름은 DB 그대로다.
+// <이름>New는 새 행에 꼭 적어야 하는 칸이고, 나머지는 DB가 채운다.
+
+/** workshop.comments.by_kind (값 목록 CHECK) */
+export const COMMENT_BY_KIND = ['owner', 'member', 'agent'] as const;
+export type CommentByKind = (typeof COMMENT_BY_KIND)[number];
+/** workshop.comments */
+export interface CommentRow {
+  id: string;
+  room_id: string;
+  item_version_id: string | null;
+  anchor: unknown | null;
+  body: string;
+  by_kind: CommentByKind;
+  by_id: string | null;
+  resolved_at: Date | null;
+  version: number;
+  created_at: Date;
+}
+export type CommentNew = Partial<CommentRow> & Pick<CommentRow, 'id' | 'room_id' | 'body' | 'by_kind'>;
+
+/** workshop.grants.role (값 목록 CHECK) */
+export const GRANT_ROLE = ['view', 'comment', 'edit', 'request', 'talk'] as const;
+export type GrantRole = (typeof GRANT_ROLE)[number];
+/** workshop.grants.state (값 목록 CHECK) */
+export const GRANT_STATE = ['invited', 'requested', 'active', 'declined', 'left'] as const;
+export type GrantState = (typeof GRANT_STATE)[number];
+/** workshop.grants.via (값 목록 CHECK) */
+export const GRANT_VIA = ['invite', 'link'] as const;
+export type GrantVia = (typeof GRANT_VIA)[number];
+/** workshop.grants */
+export interface GrantRow {
+  id: string;
+  space_id: string;
+  member_id: string | null;
+  project_id: string | null;
+  room_id: string | null;
+  role: GrantRole;
+  state: GrantState;
+  via: GrantVia;
+  decided_at: Date | null;
+  version: number;
+  created_at: Date;
+}
+export type GrantNew = Partial<GrantRow> & Pick<GrantRow, 'id' | 'space_id' | 'role' | 'state' | 'via'>;
+
+/** workshop.invites */
+export interface InviteRow {
+  id: string;
+  space_id: string;
+  grant_id: string;
+  email: string | null;
+  email_key: string | null;
+  token_hash: string;
+  expires_at: Date;
+  used_at: Date | null;
+  version: number;
+  created_at: Date;
+}
+export type InviteNew = Partial<InviteRow> & Pick<InviteRow, 'id' | 'space_id' | 'grant_id' | 'token_hash' | 'expires_at'>;
+
+/** workshop.item_versions.by_kind (값 목록 CHECK) */
+export const ITEM_VERSION_BY_KIND = ['owner', 'member', 'agent'] as const;
+export type ItemVersionByKind = (typeof ITEM_VERSION_BY_KIND)[number];
+/** workshop.item_versions */
+export interface ItemVersionRow {
+  id: string;
+  item_id: string;
+  n: number;
+  body: string | null;
+  blob_hash: string | null;
+  mime: string | null;
+  bytes: number;
+  output_id: string | null;
+  by_kind: ItemVersionByKind;
+  by_id: string | null;
+  engine: string | null;
+  note: string;
+  created_at: Date;
+}
+export type ItemVersionNew = Partial<ItemVersionRow> & Pick<ItemVersionRow, 'id' | 'item_id' | 'n' | 'by_kind'>;
+
+/** workshop.items.kind (값 목록 CHECK) */
+export const ITEM_KIND = ['post', 'file', 'draft'] as const;
+export type ItemKind = (typeof ITEM_KIND)[number];
+/** workshop.items.by_kind (값 목록 CHECK) */
+export const ITEM_BY_KIND = ['owner', 'member', 'agent'] as const;
+export type ItemByKind = (typeof ITEM_BY_KIND)[number];
+/** workshop.items */
+export interface ItemRow {
+  id: string;
+  space_id: string;
+  room_id: string;
+  kind: ItemKind;
+  title: string;
+  by_kind: ItemByKind;
+  by_id: string | null;
+  version: number;
+  created_at: Date;
+}
+export type ItemNew = Partial<ItemRow> & Pick<ItemRow, 'id' | 'space_id' | 'room_id' | 'kind' | 'title' | 'by_kind'>;
+
+/** workshop.join_links.role (값 목록 CHECK) */
+export const JOIN_LINK_ROLE = ['view', 'comment', 'edit', 'request', 'talk'] as const;
+export type JoinLinkRole = (typeof JOIN_LINK_ROLE)[number];
+/** workshop.join_links */
+export interface JoinLinkRow {
+  id: string;
+  space_id: string;
+  project_id: string | null;
+  room_id: string | null;
+  role: JoinLinkRole;
+  token_hash: string;
+  expires_at: Date;
+  disabled_at: Date | null;
+  version: number;
+  created_at: Date;
+}
+export type JoinLinkNew = Partial<JoinLinkRow> & Pick<JoinLinkRow, 'id' | 'space_id' | 'role' | 'token_hash' | 'expires_at'>;
+
+/** workshop.rooms.kind (값 목록 CHECK) */
+export const ROOM_KIND = ['blog', 'design'] as const;
+export type RoomKind = (typeof ROOM_KIND)[number];
+/** workshop.rooms.state (값 목록 CHECK) */
+export const ROOM_STATE = ['active', 'archived'] as const;
+export type RoomState = (typeof ROOM_STATE)[number];
+/** workshop.rooms */
+export interface RoomRow {
+  id: string;
+  space_id: string;
+  project_id: string | null;
+  kind: RoomKind;
+  name: string;
+  goal: string;
+  state: RoomState;
+  version: number;
+  created_at: Date;
+  updated_at: Date;
+}
+export type RoomNew = Partial<RoomRow> & Pick<RoomRow, 'id' | 'space_id' | 'kind' | 'name'>;

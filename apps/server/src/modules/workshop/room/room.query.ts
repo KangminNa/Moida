@@ -1,0 +1,144 @@
+import { Injectable } from '@nestjs/common';
+import {
+  type Actor,
+  BaseQuery,
+  Database,
+  MemberActor,
+  MemberDirectory,
+  NotFound,
+  RuleViolation,
+} from '../../platform';
+import { rooms } from '../workshop.schema';
+import type { GrantRow, InviteRow, JoinLinkRow, RoomRow } from '../workshop.tables';
+import type { RoomListInput } from './room.input';
+import {
+  GrantLineView,
+  GrantListView,
+  MemberRoomListView,
+  MemberRoomView,
+  RoomDetailView,
+  RoomListView,
+  RoomView,
+} from './room.view';
+import { RoomAccess } from './room-access.policy';
+
+/** 참여 한 줄 + 받지 않은 초대의 주소 */
+type GrantWithInvite = GrantRow & { invite_email: InviteRow['email'] };
+
+// 작업 읽기 (docs/작업장.md 12.4 · 12.5): 주인은 공간의 모든 작업, 회원은 참여한 작업만 (권한은 RoomAccess)
+@Injectable()
+export class RoomQuery extends BaseQuery {
+  constructor(
+    db: Database,
+    private readonly directory: MemberDirectory,
+  ) {
+    super(db);
+  }
+
+  /** 목록 (주인): 프로젝트로 거를 수 있다 */
+  async list(actor: Actor, req: RoomListInput): Promise<RoomListView> {
+    actor.assertOwner();
+    const spaceId = actor.requireSpace();
+    const rows = await this.sql<RoomRow[]>`
+      SELECT * FROM workshop.rooms WHERE space_id = ${spaceId}
+        ${req.projectId === null ? this.sql`` : this.sql`AND project_id = ${req.projectId}`}
+      ORDER BY created_at DESC LIMIT 200`;
+    return new RoomListView(rows.map((r) => new RoomView(r)));
+  }
+
+  /** 하나 (주인): 작업 · 이 작업과 그 프로젝트의 참여 · 살아 있는 참여 링크 */
+  async one(actor: Actor, id: string): Promise<RoomDetailView> {
+    const room = await this.owned(actor, id);
+    const grants = await this.sql<GrantWithInvite[]>`
+      SELECT g.*, i.email AS invite_email FROM workshop.grants g
+      LEFT JOIN workshop.invites i ON i.grant_id = g.id
+      WHERE g.space_id = ${room.space_id}
+        AND (g.room_id = ${room.id} OR (${room.project_id}::uuid IS NOT NULL AND g.project_id = ${room.project_id}))
+      ORDER BY g.created_at`;
+    const [link] = await this.sql<JoinLinkRow[]>`
+      SELECT * FROM workshop.join_links
+      WHERE room_id = ${room.id} AND disabled_at IS NULL AND expires_at > ${new Date()}`;
+    return new RoomDetailView(new RoomView(room), await this.lines(grants), link ?? null);
+  }
+
+  /** 참여 목록 (주인): 한 대상의 참여 */
+  async grants(
+    actor: Actor,
+    target: { projectId: string | null; roomId: string | null },
+  ): Promise<GrantListView> {
+    actor.assertOwner();
+    const spaceId = actor.requireSpace();
+    const rows = await this.sql<GrantWithInvite[]>`
+      SELECT g.*, i.email AS invite_email FROM workshop.grants g
+      LEFT JOIN workshop.invites i ON i.grant_id = g.id
+      WHERE g.space_id = ${spaceId} AND coalesce(g.project_id, g.room_id) = ${target.projectId ?? target.roomId}
+      ORDER BY g.created_at`;
+    return new GrantListView(await this.lines(rows));
+  }
+
+  /** 주인의 쓰기 앞에: 공간의 보관하지 않은 작업 (없으면 404, 보관했으면 422) */
+  async assertOpen(actor: Actor, id: string): Promise<void> {
+    const room = await this.owned(actor, id);
+    if (room.state === 'archived')
+      throw new RuleViolation('보관한 작업이에요').because('room_archived');
+  }
+
+  /** 내가 참여한 작업들 (회원): 작업의 참여 또는 프로젝트의 참여로 */
+  async mine(actor: Actor): Promise<MemberRoomListView> {
+    const me = MemberActor.require(actor);
+    const grants = await this.live(me.id);
+    const ids = new Set(grants.map((g) => g.room_id).filter((id): id is string => id !== null));
+    const projects = grants.map((g) => g.project_id).filter((id): id is string => id !== null);
+    const rows = await this.sql<RoomRow[]>`
+      SELECT * FROM workshop.rooms
+      WHERE space_id = ${me.memberSpaceId} AND state = 'active'
+        AND (id = ANY(${[...ids]}::uuid[]) OR project_id = ANY(${projects}::uuid[]))
+      ORDER BY updated_at DESC LIMIT 200`;
+    return new MemberRoomListView(
+      rows.flatMap((r) => {
+        const access = RoomAccess.of(r, grants);
+        return access ? [new MemberRoomView(new RoomView(r), access.role)] : [];
+      }),
+    );
+  }
+
+  /** 작업 하나 (회원): 참여하지 않았으면 404 */
+  async forMember(actor: Actor, id: string): Promise<MemberRoomView> {
+    const [room, access] = await this.memberAccess(actor, id);
+    return new MemberRoomView(new RoomView(room), access.role);
+  }
+
+  /** 회원의 작업과 권한 (참여하지 않았거나 보관했으면 404). 결과물 · 댓글 쓰기가 같은 판단을 쓴다 */
+  async memberAccess(actor: Actor, id: string): Promise<[RoomRow, RoomAccess]> {
+    const me = MemberActor.require(actor);
+    const room = await this.row(rooms, { id, space_id: me.memberSpaceId, state: 'active' });
+    const access = room ? RoomAccess.of(room, await this.live(me.id)) : null;
+    if (!room || !access) throw new NotFound('없는 작업이에요');
+    return [room, access];
+  }
+
+  private async owned(actor: Actor, id: string): Promise<RoomRow> {
+    actor.assertOwner();
+    const room = await this.row(rooms, { id, space_id: actor.requireSpace() });
+    if (!room) throw new NotFound('없는 작업이에요');
+    return room;
+  }
+
+  private live(memberId: string): Promise<GrantRow[]> {
+    return this.sql<GrantRow[]>`
+      SELECT * FROM workshop.grants WHERE member_id = ${memberId} AND state = 'active'`;
+  }
+
+  /** 참여 줄마다 주소: 받은 참여는 회원 주소록, 받지 않은 초대는 초대한 주소 */
+  private async lines(rows: readonly GrantWithInvite[]): Promise<GrantLineView[]> {
+    const ids = rows.map((r) => r.member_id).filter((id): id is string => id !== null);
+    const profiles = await this.directory.profiles(this.sql, ids);
+    return rows.map(
+      (r) =>
+        new GrantLineView(
+          r,
+          r.member_id === null ? r.invite_email : (profiles.get(r.member_id)?.email ?? null),
+        ),
+    );
+  }
+}
