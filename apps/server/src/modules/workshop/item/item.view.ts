@@ -28,6 +28,8 @@ export class ItemVersionView {
         | 'by_id'
         | 'engine'
         | 'note'
+        | 'template_version_id'
+        | 'card_slots'
         | 'created_at'
       >
     >,
@@ -36,12 +38,20 @@ export class ItemVersionView {
       Pick<ReviewRow, 'id' | 'state' | 'verdict' | 'summary' | 'skip_reason' | 'ended_at'>
     > | null = null,
     /** 템플릿 규칙 검사 (W4a, docs/작업장.md 15.1): [{ template, n, issues: [{ code, message }] }]. 막지 않고 보이기만 */
-    /** 템플릿 규칙 검사 (W4a): 고른 글 템플릿마다 맞지 않은 곳 */
     private readonly checks: readonly {
       template: string;
       n: number;
       issues: readonly { code: string; message: string }[];
     }[] = [],
+    /** 카드뉴스의 장들 (W4b, docs/작업장.md 15.2): PNG는 ?page=N */
+    private readonly pages: readonly {
+      page: number;
+      width: number;
+      height: number;
+      bytes: number;
+    }[] = [],
+    /** 찍은 카드뉴스 템플릿 (W4b) */
+    private readonly templateId: string | null = null,
   ) {}
 
   toJSON() {
@@ -71,6 +81,11 @@ export class ItemVersionView {
           }
         : null,
       checks: this.checks,
+      templateVersionId: r.template_version_id,
+      templateId: this.templateId,
+      // 장마다 슬롯 값 { cards: [{ slots }] } (W4b, 목록에서는 null: 결과물 하나를 열 때만)
+      cardSlots: r.card_slots as { cards: { slots: Record<string, string> }[] } | null,
+      pages: this.pages.map((p) => ({ ...p, bytes: Number(p.bytes) })),
       createdAt: r.created_at.toISOString(),
     };
   }

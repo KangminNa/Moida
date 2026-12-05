@@ -1,5 +1,5 @@
 import { TableRepository } from '../../platform';
-import { items, itemVersions, suggestions } from '../workshop.schema';
+import { cardPages, items, itemVersions, suggestions } from '../workshop.schema';
 import type { ItemRow } from '../workshop.tables';
 import { Item } from './item';
 
@@ -15,6 +15,7 @@ export class ItemRepository extends TableRepository<ItemRow, Item> {
   protected override async saveParts(item: Item): Promise<void> {
     const version = item.addedVersion;
     if (version) await this.insertRows(itemVersions, version);
+    if (item.addedPages.length > 0) await this.insertRows(cardPages, item.addedPages);
     const suggestion = item.addedSuggestion;
     if (suggestion) await this.insertRows(suggestions, suggestion);
   }

@@ -5304,6 +5304,27 @@ button.calendar-date:hover {
   background: var(--raised);
 }
 
+/* 카드뉴스의 장 (W4b): 가로로 넘겨 본다 */
+.card-strip {
+  display: flex;
+  gap: 12px;
+  margin: 0;
+  padding: 0 0 8px;
+  overflow-x: auto;
+  list-style: none;
+  scroll-snap-type: x mandatory;
+}
+
+.card-strip > li {
+  flex: 0 0 min(320px, 80%);
+  scroll-snap-align: start;
+}
+
+.card-strip .room-image {
+  width: 100%;
+  height: auto;
+}
+
 /* HTML 시안: 서버가 sandbox CSP로 격리해 내려준다 (view=1) */
 .room-frame {
   width: 100%;

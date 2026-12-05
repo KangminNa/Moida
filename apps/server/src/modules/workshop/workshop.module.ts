@@ -21,6 +21,10 @@ import { ItemDraftService } from './draft/item-draft.service';
 import { GrantController, JoinLinkController } from './grant/grant.api';
 import { GrantService } from './grant/grant.service';
 import { JoinService } from './grant/join.service';
+import { CardController } from './item/card.api';
+import { CardQuery } from './item/card.query';
+import { CardService } from './item/card.service';
+import { CardRenderGateway } from './item/card-render.gateway';
 import { ItemController } from './item/item.api';
 import { ItemQuery } from './item/item.query';
 import { ItemService } from './item/item.service';
@@ -103,6 +107,13 @@ import { WorkshopTools } from './workshop-tools';
       useFactory: () => new ModaBrowserGateway(),
     },
     {
+      // 카드뉴스 찍기 (W4b): 같은 서버 브라우저, 찍을 때마다 새 컨텍스트 · 네트워크 끊음
+      provide: CardRenderGateway,
+      useFactory: () => new CardRenderGateway(),
+    },
+    CardQuery,
+    CardService,
+    {
       // Penpot MCP (W3f-1): penpot-mcp 칸, 프런트의 /mcp/stream 길 (MOIDA_PENPOT_URL)
       provide: PenpotMcpGateway,
       useFactory: () => PenpotMcpGateway.fromEnv(process.env),
@@ -124,6 +135,7 @@ import { WorkshopTools } from './workshop-tools';
     JoinLinkController,
     WorkshopMemberController,
     ItemController,
+    CardController,
     CommentController,
     SuggestionController,
     BriefController,
@@ -159,7 +171,11 @@ export class WorkshopModule implements OnModuleInit {
     // 판이 가리키는 파일: 쓰는 동안 platform이 지우지 않게
     // Penpot 판의 .penpot 묶음(source_blob_hash, W2d)도 같은 길로 묻는다
     this.blobs.registerUse(
-      ['workshop.item_versions.blob_hash', 'workshop.item_versions.source_blob_hash'],
+      [
+        'workshop.item_versions.blob_hash',
+        'workshop.item_versions.source_blob_hash',
+        'workshop.card_pages.blob_hash',
+      ],
       (actor, hashes) => this.items.usedBlobs(actor, hashes),
     );
     // Penpot (W2c): 참여 · 작업이 바뀌면 팀을 맞추고, 디자인 작업에 참여한 회원만 Penpot에 로그인한다 (account의 OIDC가 묻는다)

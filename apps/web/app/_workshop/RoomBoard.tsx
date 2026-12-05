@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { api, uploadFile } from '../_lib/client-api';
 import { useAction } from '../_lib/use-action';
 import { when } from '../_task/labels';
+import { CardMaker, cardImages } from './CardMaker';
 import { CommentsBox } from './CommentsBox';
 import { FilePick } from './FilePick';
 import { ItemDetail } from './ItemDetail';
@@ -29,7 +30,7 @@ export type BoardMay = {
   who: string;
 };
 
-// 작업의 결과물 (docs/작업장.md 12.5): 새 글(블로그) · 파일 올리기, 결과물 목록(새것부터), 연 결과물(?item=)의 버전 · 댓글,
+// 작업의 결과물 (docs/작업장.md 12.5): 새 글(블로그) · 파일 올리기 · 카드뉴스 만들기(W4b), 결과물 목록(새것부터), 연 결과물(?item=)의 버전 · 댓글,
 // 아무것도 열지 않았으면 작업 전체의 댓글. 관리자 콘솔과 회원 화면이 함께 쓴다 (길이 같다: api/rooms/:id/…)
 export function RoomBoard({
   room,
@@ -49,6 +50,7 @@ export function RoomBoard({
   const save = useAction();
   const [writing, setWriting] = useState(false);
   const [penpot, setPenpot] = useState(false);
+  const [carding, setCarding] = useState(false);
   const b = board.data;
   const writable = may.write && !room.archived;
 
@@ -106,6 +108,14 @@ export function RoomBoard({
             busy={save.busy !== null}
             onPick={upload}
           />
+          <button
+            type="button"
+            className="ghost"
+            aria-expanded={carding}
+            onClick={() => setCarding((open) => !open)}
+          >
+            카드뉴스 만들기
+          </button>
           {room.kind === 'design' && (
             <button
               type="button"
@@ -125,6 +135,20 @@ export function RoomBoard({
             void board.reload();
             router.push(hrefOf(item.id));
           }}
+        />
+      )}
+      {writable && carding && (
+        <CardMaker
+          roomId={room.id}
+          itemId={null}
+          start={{ templateId: '', cards: [] }}
+          images={cardImages(b.items)}
+          onDone={(item) => {
+            setCarding(false);
+            void board.reload();
+            router.push(hrefOf(item.id));
+          }}
+          onClose={() => setCarding(false)}
         />
       )}
       {writing && (
@@ -158,6 +182,7 @@ export function RoomBoard({
             mayResolve={may.resolve}
             live={may.live}
             who={may.who}
+            images={cardImages(b.items)}
             reloadBoard={board.reload}
           />
         </>

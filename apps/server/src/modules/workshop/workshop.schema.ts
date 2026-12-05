@@ -25,6 +25,18 @@ export const briefLines = workshopSchema.table('brief_lines', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
+/** workshop.card_pages */
+export const cardPages = workshopSchema.table('card_pages', {
+  id: uuid('id').notNull(),
+  item_version_id: uuid('item_version_id').notNull(),
+  page: integer('page').notNull(),
+  blob_hash: text('blob_hash').notNull(),
+  bytes: bigint('bytes', { mode: 'number' }).notNull(),
+  width: integer('width').notNull(),
+  height: integer('height').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
 /** workshop.comments */
 export const comments = workshopSchema.table('comments', {
   id: uuid('id').notNull(),
@@ -131,6 +143,8 @@ export const itemVersions = workshopSchema.table('item_versions', {
   source_blob_hash: text('source_blob_hash'),
   source_bytes: bigint('source_bytes', { mode: 'number' }).notNull(),
   penpot_revn: integer('penpot_revn'),
+  card_slots: jsonb('card_slots'),
+  template_version_id: uuid('template_version_id'),
 });
 
 /** workshop.items */

@@ -1,10 +1,19 @@
 import { Injectable } from '@nestjs/common';
-import { Actor, BaseQuery, Database, NotFound } from '../../platform';
+import { Actor, BaseQuery, Database, NotFound, RuleViolation } from '../../platform';
+import type { CardFrame } from '../item/card-render.gateway';
 import { RoomQuery } from '../room/room.query';
+import { RoomSeat } from '../room/room-seat.policy';
 import { templates } from '../workshop.schema';
-import type { TemplateProposalRow, TemplateRow, TemplateVersionRow } from '../workshop.tables';
+import type {
+  RoomRow,
+  TemplateProposalRow,
+  TemplateRow,
+  TemplateVersionRow,
+} from '../workshop.tables';
+import { Template } from './template';
 import { RoomTemplatesInput } from './template.input';
 import {
+  CardTemplatesView,
   RoomTemplatesView,
   TemplateDetailView,
   TemplateJobLineView,
@@ -14,6 +23,7 @@ import {
   TemplateToolView,
   TemplateVersionView,
 } from './template.view';
+import { TemplateSlots } from './template-slots.policy';
 
 /** 템플릿 행 + 함께 센 기다리는 제안 수 */
 type TemplateWithPending = TemplateRow & { pending: number };
@@ -58,6 +68,7 @@ export class TemplateQuery extends BaseQuery {
       new TemplateLineView(row, versions[0] ?? null, pending),
       versions.map((v) => new TemplateVersionView(v)),
       proposals.map((p) => new TemplateProposalView(p, p.room_name)),
+      TemplateSlots.of(versions[0]?.html ?? null).slots,
     );
   }
 
@@ -94,7 +105,7 @@ export class TemplateQuery extends BaseQuery {
 
   /** room_template 도구: 그 일의 작업이 고른 템플릿의 마지막 버전 전체 (html · css 포함). 아니면 404 */
   async forTool(actor: Actor, templateId: string): Promise<TemplateToolView> {
-    actor.assertCan(Actor.AGENT);
+    actor.assertCan(actor.can(Actor.ROOM_AI) ? Actor.ROOM_AI : Actor.AGENT);
     const seat = await this.rooms.seat(actor, await this.rooms.workRoom(actor), false);
     const [row] = await this.sql<(TemplateRow & { v: TemplateVersionRow })[]>`
       SELECT t.*, to_jsonb(v) AS v FROM workshop.room_templates rt
@@ -102,7 +113,71 @@ export class TemplateQuery extends BaseQuery {
       JOIN workshop.template_versions v ON v.template_id = t.id AND v.n = t.last_n
       WHERE rt.room_id = ${seat.room.id} AND t.id = ${templateId}`;
     if (!row) throw new NotFound('이 작업이 고른 템플릿이 아니에요');
-    return new TemplateToolView(row, row.v);
+    return new TemplateToolView(row, row.v, TemplateSlots.of(row.v.html).slots);
+  }
+
+  /** 카드뉴스 만들기에서 고를 템플릿 (W4b): 편집 권한 이상, 보관하지 않은 · 버전 있는 · 그 프로젝트(또는 공간 전체)의 것 */
+  async cardsFor(actor: Actor, roomId: string): Promise<CardTemplatesView> {
+    const seat = await this.rooms.seat(actor, roomId, false);
+    seat.assertMay('edit');
+    const rows = await this.sql<(TemplateRow & { v: TemplateVersionRow; picked: boolean })[]>`
+      SELECT t.*, to_jsonb(v) AS v, EXISTS (SELECT 1 FROM workshop.room_templates rt
+        WHERE rt.room_id = ${seat.room.id} AND rt.template_id = t.id) AS picked
+      FROM workshop.templates t
+      JOIN workshop.template_versions v ON v.template_id = t.id AND v.n = t.last_n
+      WHERE t.space_id = ${seat.room.space_id} AND t.kind = 'card' AND t.archived_at IS NULL
+        AND (t.project_id IS NULL OR t.project_id = ${seat.room.project_id})
+      ORDER BY picked DESC, t.name`;
+    return new CardTemplatesView(
+      rows.map((r) => ({
+        row: r,
+        v: r.v,
+        picked: r.picked,
+        slots: TemplateSlots.of(r.v.html).slots,
+      })),
+    );
+  }
+
+  /**
+   * 카드뉴스를 찍을 템플릿의 마지막 버전 (W4b, docs/작업장.md 15.2). templateId가 없으면 그 결과물의 마지막 버전이 찍은 템플릿.
+   * 카드뉴스가 아니거나 없으면 422 card_template, 보관 · 다른 프로젝트는 assertUsableIn의 422.
+   * picked(에이전트 · 회원의 AI)면 작업이 고른 템플릿만. 자리(room)는 부르는 쪽이 RoomQuery.seat로 본 것
+   */
+  async cardFrame(
+    actor: Actor,
+    room: Readonly<Pick<RoomRow, 'id' | 'space_id' | 'project_id'>>,
+    templateId: string | null,
+    itemId: string | null,
+    picked: boolean,
+  ): Promise<{ versionId: string; frame: CardFrame; slots: TemplateSlots }> {
+    if (RoomSeat.spaceOf(actor) !== room.space_id) throw new NotFound('없는 작업이에요');
+    const id =
+      templateId ??
+      (
+        await this.sql<{ id: string }[]>`
+          SELECT tv.template_id AS id FROM workshop.item_versions iv
+          JOIN workshop.template_versions tv ON tv.id = iv.template_version_id
+          WHERE iv.item_id = ${itemId} ORDER BY iv.n DESC LIMIT 1`
+      )[0]?.id;
+    const [row] = id
+      ? await this.sql<(TemplateRow & { v: TemplateVersionRow; picked: boolean })[]>`
+          SELECT t.*, to_jsonb(v) AS v, EXISTS (SELECT 1 FROM workshop.room_templates rt
+            WHERE rt.room_id = ${room.id} AND rt.template_id = t.id) AS picked
+          FROM workshop.templates t
+          JOIN workshop.template_versions v ON v.template_id = t.id AND v.n = t.last_n
+          WHERE t.id = ${id} AND t.space_id = ${room.space_id}`
+      : [];
+    if (!row || row.kind !== 'card' || !row.v.html || !row.v.width || !row.v.height)
+      throw new RuleViolation('카드뉴스 템플릿을 골라 주세요').because('card_template');
+    const { v, picked: chosen, ...template } = row;
+    Template.restore(template).assertUsableIn(room.project_id);
+    if (picked && !chosen)
+      throw new RuleViolation('이 작업이 고른 템플릿만 써요').because('card_template');
+    return {
+      versionId: v.id,
+      frame: { html: v.html ?? '', css: v.css ?? '', width: v.width ?? 0, height: v.height ?? 0 },
+      slots: TemplateSlots.of(v.html),
+    };
   }
 
   private async lines(rows: readonly TemplateWithPending[]): Promise<TemplateLineView[]> {

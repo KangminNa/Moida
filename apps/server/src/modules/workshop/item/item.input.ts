@@ -88,6 +88,8 @@ export class VersionFileInput extends BaseRequest {
     readonly view: boolean,
     /** Penpot 판의 .penpot 묶음 (part=source, W2d) */
     readonly source: boolean,
+    /** 카드뉴스의 장 번호 (page=N, W4b) */
+    readonly page: number | null,
   ) {
     super();
   }
@@ -96,7 +98,12 @@ export class VersionFileInput extends BaseRequest {
     const q = query as Record<string, unknown> | null;
     const view = q?.view === '1';
     const source = q?.part === 'source';
-    return BaseRequest.read({ id }, (f) => new VersionFileInput(f.uuid('id'), view, source));
+    const page = q?.page === undefined ? null : Number(q.page);
+    return BaseRequest.read({ id }, (f) => {
+      if (page !== null && !(Number.isInteger(page) && page >= 1 && page <= 20))
+        f.reject('page', '1~20의 장 번호여야 해요');
+      return new VersionFileInput(f.uuid('id'), view, source, page);
+    });
   }
 }
 

@@ -5,6 +5,8 @@ import { useState } from 'react';
 import { api, uploadFile } from '../_lib/client-api';
 import { useAction } from '../_lib/use-action';
 import { when } from '../_task/labels';
+import type { CardImage } from './CardForm';
+import { CardMaker } from './CardMaker';
 import { FilePick } from './FilePick';
 import { BY_LABELS, engineLabel, ITEM_KIND_LABELS, reviewLabel } from './labels';
 import { useItem } from './live';
@@ -22,7 +24,7 @@ const CollabEditor = dynamic(() => import('./editor/CollabEditor').then((m) => m
 });
 
 // 결과물 하나 (docs/작업장.md 12.5): 버전 목록(새것부터)과 고른 버전의 내용 · 댓글. 글은 같이 쓰기 편집기에서 버전 저장하면 새 버전 (13장),
-// 파일 · 시안은 새 파일을 올리면 새 버전. 버전은 쌓이기만 한다
+// 파일 · 시안은 새 파일을 올리면 새 버전, 카드뉴스는 슬롯을 고쳐 다시 찍으면 새 버전(W4b). 버전은 쌓이기만 한다
 export function ItemDetail({
   room,
   itemId,
@@ -32,6 +34,7 @@ export function ItemDetail({
   mayResolve,
   live,
   who,
+  images,
   reloadBoard,
 }: {
   room: Room;
@@ -44,6 +47,8 @@ export function ItemDetail({
   live: boolean;
   /** 같이 쓰기의 커서에 보일 이름 */
   who: string;
+  /** 카드뉴스의 그림 슬롯에 고를 그림 (W4b) */
+  images: readonly CardImage[];
   reloadBoard: () => unknown;
 }) {
   const item = useItem(itemId, live);
@@ -126,7 +131,12 @@ export function ItemDetail({
             {writable ? '같이 쓰기' : '쓰는 중 보기'}
           </button>
         )}
-        {writable && it.kind !== 'post' && it.kind !== 'penpot' && (
+        {writable && it.kind === 'card' && !editing && (
+          <button type="button" className="ghost" onClick={() => setEditing(true)}>
+            새 버전 찍기
+          </button>
+        )}
+        {writable && it.kind !== 'post' && it.kind !== 'penpot' && it.kind !== 'card' && (
           <FilePick
             kind={room.kind}
             label="새 버전 올리기"
@@ -135,7 +145,21 @@ export function ItemDetail({
           />
         )}
       </header>
-      {editing && latest && (
+      {editing && latest && it.kind === 'card' && (
+        <CardMaker
+          roomId={room.id}
+          itemId={itemId}
+          start={{ templateId: latest.templateId ?? '', cards: latest.cardSlots?.cards ?? [] }}
+          images={images}
+          onDone={() => {
+            setEditing(false);
+            setPicked(null);
+            void reload();
+          }}
+          onClose={() => setEditing(false)}
+        />
+      )}
+      {editing && latest && it.kind === 'post' && (
         <CollabEditor
           itemId={itemId}
           latest={{ n: latest.n, body: latest.body ?? '' }}

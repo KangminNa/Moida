@@ -8,6 +8,7 @@ import {
   RoomDesignShotTool,
   RoomDesignTool,
 } from './design/design.tool';
+import { RoomCardTool } from './item/card.tool';
 import { RoomPutTool, RoomTool } from './item/item.tool';
 import { RoomReviewDoneTool } from './review/review.tool';
 import { RoomTemplateTool, TemplateProposeTool } from './template/template.tool';
@@ -20,6 +21,7 @@ export class WorkshopTools {
   static readonly PROVIDERS = [
     RoomTool,
     RoomPutTool,
+    RoomCardTool,
     RoomCommentTool,
     RoomBriefTool,
     RoomReviewDoneTool,
@@ -39,6 +41,7 @@ export class WorkshopTools {
   constructor(
     room: RoomTool,
     put: RoomPutTool,
+    card: RoomCardTool,
     comment: RoomCommentTool,
     brief: RoomBriefTool,
     reviewDone: RoomReviewDoneTool,
@@ -55,6 +58,7 @@ export class WorkshopTools {
     this.tools = [
       room,
       put,
+      card,
       comment,
       brief,
       reviewDone,

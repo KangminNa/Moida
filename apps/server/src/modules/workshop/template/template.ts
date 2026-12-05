@@ -16,6 +16,7 @@ import {
   type TemplateVersionRow,
 } from '../workshop.tables';
 import { TemplateRules } from './template-rules.policy';
+import { TemplateSlots } from './template-slots.policy';
 
 // 템플릿 하나 (workshop.templates + template_versions, W4a, docs/작업장.md 15.1): 결과물 종류마다의 틀.
 // 글(post)은 guide(톤 · 구조 · 잘 된 예)와 기계 검사 규칙, 카드뉴스(card)는 그 위에 슬롯 HTML · 토큰 CSS · 크기, 화면(screen)은 guide와 토큰 CSS.
@@ -153,7 +154,7 @@ export class Template extends TableEntity<TemplateRow, TemplateNew> {
       throw new RuleViolation('카드뉴스 템플릿은 html · width · height가 있어야 해요').because(
         'template_shape',
       );
-    if (!/data-slot\s*=\s*["'][a-z][a-z0-9_-]{0,39}["']/i.test(c.html))
+    if (TemplateSlots.of(c.html).empty)
       throw new RuleViolation('카드뉴스 html에 data-slot 칸이 하나도 없어요').because(
         'template_slots',
       );

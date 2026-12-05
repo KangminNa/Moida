@@ -110,6 +110,7 @@ describe('참여자의 AI 토큰 (W3d)', () => {
     const names = ((list.json() as Json).result.tools as Json[]).map((t) => t.name).sort();
     assert.deepEqual(names, [
       'room',
+      'room_card',
       'room_comment',
       'room_design',
       'room_design_api',
@@ -117,6 +118,7 @@ describe('참여자의 AI 토큰 (W3d)', () => {
       'room_design_comment',
       'room_design_shot',
       'room_put',
+      'room_template',
     ]);
     // REST에서는 방문자와 같다
     assert.equal(

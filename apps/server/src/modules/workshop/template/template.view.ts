@@ -90,11 +90,14 @@ export class TemplateDetailView {
     private readonly line: TemplateLineView,
     private readonly versions: readonly TemplateVersionView[],
     private readonly proposals: readonly TemplateProposalView[],
+    /** 마지막 버전의 슬롯 (카드뉴스, W4b) */
+    private readonly slots: readonly SlotLine[],
   ) {}
 
   toJSON() {
     return {
       ...this.line.toJSON(),
+      slots: this.slots,
       versions: this.versions.map((v) => v.toJSON()),
       proposals: this.proposals.map((p) => p.toJSON()),
     };
@@ -132,11 +135,19 @@ export class TemplateJobLineView {
   }
 }
 
+/** 슬롯 하나 (카드뉴스, W4b) */
+interface SlotLine {
+  readonly name: string;
+  readonly type: 'text' | 'image';
+}
+
 /** room_template 도구: 마지막 버전 전체 */
 export class TemplateToolView {
   constructor(
     private readonly row: Readonly<TemplateRow>,
     private readonly v: Readonly<TemplateVersionRow>,
+    /** 카드뉴스의 슬롯 (W4b) */
+    private readonly slots: readonly SlotLine[],
   ) {}
 
   toJSON() {
@@ -152,6 +163,37 @@ export class TemplateToolView {
       css: v.css,
       width: v.width,
       height: v.height,
+      slots: this.slots,
+    };
+  }
+}
+
+/**
+ * 카드뉴스를 찍을 때 고를 템플릿 (W4b, GET api/rooms/:id/card-templates): 그 작업에서 쓸 수 있는 카드뉴스 템플릿의 마지막 버전.
+ * picked는 작업이 고른 것 (에이전트는 이것만 쓴다)
+ */
+export class CardTemplatesView {
+  constructor(
+    private readonly lines: readonly {
+      row: Readonly<TemplateRow>;
+      v: Readonly<Pick<TemplateVersionRow, 'n' | 'guide' | 'width' | 'height'>>;
+      picked: boolean;
+      slots: readonly SlotLine[];
+    }[],
+  ) {}
+
+  toJSON() {
+    return {
+      templates: this.lines.map((l) => ({
+        id: l.row.id,
+        name: l.row.name,
+        n: l.v.n,
+        guide: l.v.guide,
+        width: l.v.width,
+        height: l.v.height,
+        picked: l.picked,
+        slots: l.slots,
+      })),
     };
   }
 }

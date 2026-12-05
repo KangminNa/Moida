@@ -5,7 +5,13 @@ import {
   RuleViolation,
   TableEntity,
 } from '../../platform';
-import type { ItemNew, ItemRow, ItemVersionNew, SuggestionNew } from '../workshop.tables';
+import type {
+  CardPageNew,
+  ItemNew,
+  ItemRow,
+  ItemVersionNew,
+  SuggestionNew,
+} from '../workshop.tables';
 
 // 작업의 결과물 하나 (workshop.items + item_versions, docs/작업장.md 12.2): 글(블로그 작업) · 파일 · 시안(디자인 작업의 HTML).
 // 내용은 판에만 있고 판은 추가만 한다 (원칙 2). 판을 더할 때마다 결과물의 version이 오른다 (두 사람이 같은 판 위에 쓰면 409).
@@ -19,6 +25,7 @@ export class Item extends TableEntity<ItemRow, ItemNew> {
   static readonly SUGGESTION_OPEN_MAX = 10;
   private added: ItemVersionNew | null = null;
   private suggested: SuggestionNew | null = null;
+  private pages: CardPageNew[] = [];
 
   private static readonly RULES: ColumnRules<ItemRow> = {
     title: (v) => {
@@ -64,6 +71,11 @@ export class Item extends TableEntity<ItemRow, ItemNew> {
   /** 이번 저장에 넣을 새 판 (저장소의 saveParts) */
   get addedVersion(): ItemVersionNew | null {
     return this.added;
+  }
+
+  /** 이번 저장에 넣을 카드뉴스의 장들 (W4b, 저장소의 saveParts) */
+  get addedPages(): readonly CardPageNew[] {
+    return this.pages;
   }
 
   /** 이번 저장에 넣을 새 제안 (저장소의 saveParts) */
@@ -152,7 +164,8 @@ export class Item extends TableEntity<ItemRow, ItemNew> {
     note: string,
     now: Date,
   ): void {
-    if (this.row.kind === 'post' || this.row.kind === 'penpot') this.assertKind('file');
+    if (this.row.kind === 'post' || this.row.kind === 'penpot' || this.row.kind === 'card')
+      this.assertKind('file');
     this.revise(
       n,
       { blob_hash: blob.hash, mime: blob.mime, bytes: blob.size, output_id: outputId },
@@ -192,6 +205,49 @@ export class Item extends TableEntity<ItemRow, ItemNew> {
       note,
       now,
     );
+  }
+
+  /**
+   * 카드뉴스의 새 판 (W4b, docs/작업장.md 15.2): 서버 브라우저가 찍은 장들의 PNG와 그 슬롯 값.
+   * 판의 파일은 첫 장(목록의 미리보기), 크기는 모든 장의 합 (작업 · 회원 한도가 그대로 센다)
+   */
+  deck(
+    n: number,
+    template: { versionId: string; width: number; height: number },
+    slots: object,
+    shots: readonly { hash: string; size: number }[],
+    by: [ItemRow['by_kind'], string | null],
+    note: string,
+    now: Date,
+  ): void {
+    this.assertKind('card');
+    const first = shots[0];
+    if (!first) throw new RuleViolation('찍은 장이 없어요').because('card_pages');
+    this.revise(
+      n,
+      {
+        blob_hash: first.hash,
+        mime: 'image/png',
+        bytes: shots.reduce((sum, s) => sum + s.size, 0),
+        card_slots: slots,
+        template_version_id: template.versionId,
+      },
+      null,
+      by,
+      note,
+      now,
+    );
+    const versionId = this.added?.id ?? '';
+    this.pages = shots.map((s, i) => ({
+      id: BaseEntity.newId(),
+      item_version_id: versionId,
+      page: i + 1,
+      blob_hash: s.hash,
+      bytes: s.size,
+      width: template.width,
+      height: template.height,
+      created_at: now,
+    }));
   }
 
   private revise(

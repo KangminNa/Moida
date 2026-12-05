@@ -23,15 +23,16 @@
 - `suggestion/`: AI 제안 (W3e-1, [작업장](../../../../../docs/작업장.md) 14.5). 만들기는 결과물이 한다: `ItemService.put`(MCP `room_put`)이 이미 있는 글이면 `Item.suggest`(판이 아니라 제안, 결과물의 version은 그대로, 글마다 열린 것 `SUGGESTION_OPEN_MAX` 10 `suggestion_full`)로 `ItemRepository.saveParts`가 넣는다. 이 폴더는 닫기만: `Suggestion.close`(사람만, 받은 · 버린 수) · `SuggestionService` · `api/room-suggestions/:id/close`. 읽기는 `ItemQuery`(결과물 하나의 열린 제안은 글까지, 판 목록은 글 없이). 비교 · 받기는 웹 편집기가 한다
 - `review/`: 검토 먼저 (W3e-2, [작업장](../../../../../docs/작업장.md) 14.6). `Review`(`reviews`: 버전마다 하나, queued → open → done · failed, queued → skipped(newer · daily_limit · off), 앞으로만). 작업의 칸 `review_first` · `review_daily`(`Room` RULES, 1~100, 기본 20). `ReviewQueueHandler`(`workshop.item.versioned` → `ReviewService.queue`: 관리자 버전 · 꺼진 작업은 건너뜀, 하루 수는 `ReviewQuery.today`) · `ReviewJob`(1분마다, `Review.WAIT_MS` 2분 뒤 마지막 버전이면 `task.task.requested` kind `room_review`, `OVERDUE_MS` 30분 지나면 failed). 교정은 `room_put` · `room_comment`의 `review_id`(`ReviewQuery.openFor`: 그 검토 일의 토큰 · 열린 검토만, 줄에 `review_id`), 판정 MCP `room_review_done`(`ReviewService.finish`, fix · reject는 교정이 있어야 `review_empty`). 읽기는 `ItemQuery`가 버전마다 붙인다. `RoomDetailView.review { on, daily, today }`
 - `template/`: 템플릿 (W4a, [작업장](../../../../../docs/작업장.md) 15.1). `Template`(`templates` + `template_versions`(추가만, `addVersion`이 본 버전 `baseN`이 마지막이 아니면 409 `template_moved`, 종류마다 칸 `shape`, 카드뉴스 html에 `data-slot`), 작업이 고른 것 `room_templates`(세 개, `assertUsableIn`: 보관 · 버전 없음 · 다른 프로젝트 막기), 제안 `TemplateProposal`(작업 × 템플릿마다 하나, 받으면 새 버전 by agent). 규칙 `TemplateRules`(banned · minChars · maxChars · headingMax, AI 없이 검사). `TemplateCheckHandler`(`workshop.item.versioned` → `TemplateService.check`: 글 판이면 고른 글 템플릿마다 `version_checks` 한 줄, 막지 않음), 판 옆 `checks`는 `ItemQuery`가 붙인다. 일의 `room.templates`는 `BriefQuery.forJob` → `TemplateQuery.forJob`. 회고: `Room.archive(…, templates)`가 처음 보관할 때 `retro`면 `task.task.requested` kind `room_retro`(회고 에이전트, 요청 id `room-retro:<작업>`). MCP `room_template` · `template_propose`(보관한 작업에서도 읽기 자리로)
+- 카드뉴스 (W4b, [작업장](../../../../../docs/작업장.md) 15.2, 결과물 묶음의 쓰기라 item/에): 결과물 종류 card, 버전은 `Item.deck`(파일 = 첫 장, bytes = 모든 장, `card_slots` · `template_version_id`, 장은 `card_pages`를 `ItemRepository.saveParts`가 넣는다). 템플릿은 `TemplateQuery.cardFrame`(카드뉴스 · 쓸 수 있는 것의 마지막 버전, 비우면 결과물의 마지막 버전이 찍은 템플릿, AI는 작업이 고른 것만 422 `card_template`), 슬롯 값은 `CardDeck`(1~20장 `card_pages`, 모르는 슬롯 · 틀린 값 `card_slot`), 그림은 `CardQuery.images`(같은 작업의 그림 파일 버전 → data: 주소). 찍기 `CardRenderGateway`(서버 브라우저의 CDP, `ServerBrowserGateway`를 `ModaBrowserGateway`와 함께 상속: 새 컨텍스트 · 오프라인 · 스크립트 막는 CSP, 한 프로세스에 하나씩 60초 넘게 기다리면 409 `card_busy`, 꺼짐 502 `browser_off`, 실패 502 `card_render`). `CardService`(`create` · `revise` · `put`): 트랜잭션 밖에서 찍고 PNG 저장 → 짧은 트랜잭션에서 한도 · 버전. `CardController`(`api/rooms/:id/cards`, `api/room-items/:id/cards`), 장은 `api/room-versions/:id/file?page=N`, MCP `room_card`(`card.tool.ts`)
 - `member/`: 회원의 입구 `api/w` (invites/accept · join · rooms · rooms/:id). 요청자는 account `ActorGuard`의 platform `MemberActor`, 쓰기는 platform `SameSiteGuard`
 
 ## 소유 데이터
-스키마 `workshop`: rooms, grants, invites, join_links, items, item_versions(추가만), item_drafts(쓰는 중 상태, 덮어씀), comments, brief_lines(추가만, 끝냄 · 제안만 바뀜), room_requests(지우지 않음, 상태는 한 번만), room_keys(지우지 않고 끊음), suggestions(글은 고치지 않음 · 지우지 않음, 닫기만), reviews(지우지 않음, 상태는 앞으로만), templates, template_versions(추가만), room_templates, template_proposals(상태는 한 번만), version_checks(추가만), penpot_settings, penpot_members(맞추기의 사본, 덮어씀 · 지움), design_files(결과물마다 AI 사본 하나), design_runs(추가만)
+스키마 `workshop`: rooms, grants, invites, join_links, items, item_versions(추가만), item_drafts(쓰는 중 상태, 덮어씀), comments, brief_lines(추가만, 끝냄 · 제안만 바뀜), room_requests(지우지 않음, 상태는 한 번만), room_keys(지우지 않고 끊음), suggestions(글은 고치지 않음 · 지우지 않음, 닫기만), reviews(지우지 않음, 상태는 앞으로만), templates, template_versions(추가만), room_templates, template_proposals(상태는 한 번만), version_checks(추가만), card_pages(추가만), penpot_settings, penpot_members(맞추기의 사본, 덮어씀 · 지움), design_files(결과물마다 AI 사본 하나), design_runs(추가만)
 
 ## 데이터 묶음
 - 작업: rooms
 - 참여: grants + invites + join_links (초대 · 링크가 참여를 만든다)
-- 결과물: items + item_versions (판은 결과물과 함께 저장한다)
+- 결과물: items + item_versions + card_pages (판 · 카드뉴스의 장은 결과물과 함께 저장한다)
 - 쓰는 중 상태: item_drafts (결과물마다 한 줄)
 - 댓글: comments
 - 작업 기억: brief_lines
@@ -65,5 +66,5 @@ platform, task (`ProjectQuery`: 프로젝트가 살아 있는지, `OutputQuery.b
 - 참여하지 않은 작업은 있는지도 알리지 않는다 (회원에게 404). 초대 · 링크가 끝났거나 · 썼거나 · 다른 주소면 모두 같은 404
 - 살아 있는 참여(requested · active)는 (회원, 대상)마다 하나 (DB 유일 색인 `grants_live`, 409 `already_joined`). 같은 대상의 참여 쓰기는 `GrantRepository.lockTarget`으로 줄 세운다
 - 초대한 주소는 받으면 지운다 (CHECK `invites_used`). 회원 주소는 이 모듈의 표에 옮겨 두지 않는다
-- 판이 가리키는 파일은 `BlobStore.registerUse(['workshop.item_versions.blob_hash', 'workshop.item_versions.source_blob_hash'])`로 등록한다 (`ItemQuery.usedBlobs`)
+- 판이 가리키는 파일은 `BlobStore.registerUse(['workshop.item_versions.blob_hash', 'workshop.item_versions.source_blob_hash', 'workshop.card_pages.blob_hash'])`로 등록한다 (`ItemQuery.usedBlobs`)
 - 회원은 권한이 없다: 관리 길(`api/rooms` · `api/grants` · `api/join-links`)은 `assertOwner()`

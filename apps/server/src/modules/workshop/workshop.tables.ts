@@ -30,6 +30,19 @@ export interface BriefLineRow {
 }
 export type BriefLineNew = Partial<BriefLineRow> & Pick<BriefLineRow, 'id' | 'space_id' | 'room_id' | 'section' | 'body' | 'by_kind'>;
 
+/** workshop.card_pages */
+export interface CardPageRow {
+  id: string;
+  item_version_id: string;
+  page: number;
+  blob_hash: string;
+  bytes: number;
+  width: number;
+  height: number;
+  created_at: Date;
+}
+export type CardPageNew = Partial<CardPageRow> & Pick<CardPageRow, 'id' | 'item_version_id' | 'page' | 'blob_hash' | 'bytes' | 'width' | 'height'>;
+
 /** workshop.comments.by_kind (값 목록 CHECK) */
 export const COMMENT_BY_KIND = ['owner', 'member', 'agent'] as const;
 export type CommentByKind = (typeof COMMENT_BY_KIND)[number];
@@ -163,11 +176,13 @@ export interface ItemVersionRow {
   source_blob_hash: string | null;
   source_bytes: number;
   penpot_revn: number | null;
+  card_slots: unknown | null;
+  template_version_id: string | null;
 }
 export type ItemVersionNew = Partial<ItemVersionRow> & Pick<ItemVersionRow, 'id' | 'item_id' | 'n' | 'by_kind'>;
 
 /** workshop.items.kind (값 목록 CHECK) */
-export const ITEM_KIND = ['post', 'file', 'draft', 'penpot'] as const;
+export const ITEM_KIND = ['post', 'file', 'draft', 'penpot', 'card'] as const;
 export type ItemKind = (typeof ITEM_KIND)[number];
 /** workshop.items.by_kind (값 목록 CHECK) */
 export const ITEM_BY_KIND = ['owner', 'member', 'agent'] as const;

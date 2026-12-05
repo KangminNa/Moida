@@ -43,6 +43,7 @@ import { PenpotImportService } from './penpot-import.service';
 //   POST api/room-items/:id/versions     { version, body, title?, note? } → 결과물 (글의 새 판, 같은 판 위면 409)
 //   GET  api/room-versions/:id/file?view=1  → 파일 (nosniff · sandbox CSP, HTML 시안은 view=1일 때 격리해서 연다)
 //        ?part=source                     → Penpot 판의 .penpot 묶음 (내려받기)
+//        ?page=N                          → 카드뉴스 판의 N번째 장 PNG (W4b)
 //   GET  api/rooms/:id/penpot/files       → { files: [{ fileId, name, revn, modifiedAt, itemId, lastRevn, newer, aiFor }] } (W2d, aiFor W3f-1)
 //   POST api/rooms/:id/penpot/import      { requestId, fileId, note? } → 결과물 (edit 이상, 같은 revn 409 penpot_same)
 @Controller('api')

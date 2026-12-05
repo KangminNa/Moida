@@ -4,6 +4,7 @@ import { type ApiReply, api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
 import type {
   Brief,
+  CardTemplates,
   GrantList,
   Item,
   ItemBoard,
@@ -81,6 +82,15 @@ export function usePenpotFiles(roomId: string) {
   return useLiveValue(
     `room-penpot:${roomId}`,
     () => api<PenpotFileList>('GET', `/api/rooms/${roomId}/penpot/files`),
+    null,
+  );
+}
+
+/** 카드뉴스 만들기에서 고를 템플릿 (W4b, 편집 권한 이상). 회원 화면도 같은 길이라 신호 없이 */
+export function useCardTemplates(roomId: string) {
+  return useLiveValue(
+    `room-card-templates:${roomId}`,
+    () => api<CardTemplates>('GET', `/api/rooms/${roomId}/card-templates`),
     null,
   );
 }

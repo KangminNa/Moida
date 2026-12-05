@@ -28,6 +28,8 @@ type SuggestionLine = Omit<SuggestionRow, 'body'> & { body: string | null };
 
 /** 판 한 줄 (목록에서는 body가 null), 그 판의 검토 (W3e-2, 없으면 칸이 null) */
 type VersionLine = Omit<ItemVersionRow, 'blob_hash' | 'source_blob_hash'> & {
+  /** 찍은 카드뉴스 템플릿 (W4b) */
+  template_id: string | null;
   has_file: boolean;
   review_id: string | null;
   review_state: ReviewRow['state'] | null;
@@ -37,6 +39,8 @@ type VersionLine = Omit<ItemVersionRow, 'blob_hash' | 'source_blob_hash'> & {
   review_ended_at: Date | null;
   /** 템플릿 규칙 검사 (W4a): [{ template, n, issues }] */
   checks: { template: string; n: number; issues: { code: string; message: string }[] }[];
+  /** 카드뉴스의 장들 (W4b) */
+  pages: { page: number; width: number; height: number; bytes: number }[];
 };
 
 /**
@@ -169,9 +173,28 @@ export class ItemQuery extends BaseQuery {
       SELECT v.*, i.room_id, i.title FROM workshop.item_versions v
       JOIN workshop.items i ON i.id = v.item_id
       WHERE v.id = ${req.id} AND i.space_id = ${space}`;
-    const hash = req.source ? row?.source_blob_hash : row?.blob_hash;
+    // 카드뉴스의 장 (W4b): ?page=N
+    const [page] =
+      row && req.page !== null
+        ? await this.sql<{ blob_hash: string; bytes: string }[]>`
+            SELECT blob_hash, bytes FROM workshop.card_pages
+            WHERE item_version_id = ${row.id} AND page = ${req.page}`
+        : [];
+    const hash = req.source
+      ? row?.source_blob_hash
+      : req.page !== null
+        ? page?.blob_hash
+        : row?.blob_hash;
     if (!row || !hash) throw new NotFound('없는 파일이에요');
     await this.rooms.seat(actor, row.room_id, false);
+    if (page)
+      return new ItemFile(
+        `${row.title}-v${row.n}-${req.page}.png`,
+        'image/png',
+        Number(page.bytes),
+        await this.blobs.open(hash),
+        false,
+      );
     const stream = await this.blobs.open(hash);
     if (req.source)
       return new ItemFile(
@@ -212,7 +235,9 @@ export class ItemQuery extends BaseQuery {
       WHERE blob_hash = ANY(${hashes as string[]}::text[])
       UNION
       SELECT source_blob_hash FROM workshop.item_versions
-      WHERE source_blob_hash = ANY(${hashes as string[]}::text[])`;
+      WHERE source_blob_hash = ANY(${hashes as string[]}::text[])
+      UNION
+      SELECT blob_hash FROM workshop.card_pages WHERE blob_hash = ANY(${hashes as string[]}::text[])`;
     return rows.map((r) => r.hash);
   }
 
@@ -254,7 +279,12 @@ export class ItemQuery extends BaseQuery {
     return this.sql<VersionLine[]>`
       SELECT v.id, v.item_id, v.n, ${withBody ? this.sql`v.body` : this.sql`NULL::text AS body`}, v.mime, v.bytes,
         v.blob_hash IS NOT NULL AS has_file, v.source_bytes, v.penpot_revn, v.output_id, v.by_kind, v.by_id,
-        v.engine, v.note, v.created_at,
+        v.engine, v.note, v.created_at, v.template_version_id,
+        ${withBody ? this.sql`v.card_slots` : this.sql`NULL::jsonb AS card_slots`},
+        (SELECT tv.template_id FROM workshop.template_versions tv WHERE tv.id = v.template_version_id) AS template_id,
+        (SELECT coalesce(jsonb_agg(jsonb_build_object('page', p.page, 'width', p.width, 'height', p.height,
+            'bytes', p.bytes) ORDER BY p.page), '[]'::jsonb)
+          FROM workshop.card_pages p WHERE p.item_version_id = v.id) AS pages,
         r.id AS review_id, r.state AS review_state, r.verdict AS review_verdict, r.summary AS review_summary,
         r.skip_reason AS review_skip_reason, r.ended_at AS review_ended_at,
         (SELECT coalesce(jsonb_agg(jsonb_build_object('template', t.name, 'n', tv.n, 'issues', c.issues)
@@ -304,6 +334,8 @@ export class ItemQuery extends BaseQuery {
                     ended_at: v.review_ended_at,
                   },
               v.checks,
+              v.pages,
+              v.template_id,
             ),
         ),
       open.filter((s) => s.item_id === item.id).map((s) => new SuggestionView(s)),

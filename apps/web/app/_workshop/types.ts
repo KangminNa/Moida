@@ -25,6 +25,7 @@ import type {
   RoomView,
 } from '../../../server/src/modules/workshop/room/room.view';
 import type {
+  CardTemplatesView,
   RoomTemplatesView,
   TemplateDetailView,
   TemplateListView,
@@ -74,3 +75,6 @@ export type TemplateDetail = ReturnType<TemplateDetailView['toJSON']>;
 export type TemplateVersion = TemplateDetail['versions'][number];
 export type TemplateProposal = TemplateDetail['proposals'][number];
 export type RoomTemplates = ReturnType<RoomTemplatesView['toJSON']>;
+/** 카드뉴스를 찍을 때 고를 템플릿 (W4b): 그 작업에서 쓸 수 있는 카드뉴스 템플릿 · 슬롯 */
+export type CardTemplates = ReturnType<CardTemplatesView['toJSON']>;
+export type CardTemplate = CardTemplates['templates'][number];
