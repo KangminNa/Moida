@@ -7,7 +7,6 @@ import type { Room } from '../../_workshop/types';
 /** 칸의 길이 (서버 Room의 RULES와 같다) */
 const NAME_MAX = 60;
 const GOAL_MAX = 500;
-const KINDS = Object.keys(ROOM_KIND_LABELS) as Room['kind'][];
 
 /** 만들 때 보내는 본문 (POST /api/rooms) */
 export type CreateRoomBody = {
@@ -18,15 +17,18 @@ export type CreateRoomBody = {
   projectId: string | null;
 };
 
-// 작업 만들기 (docs/작업장.md 12.8, W-D16): 종류는 만들 때 고르고 바꾸지 않는다 (버전의 모양이 다르다).
+// 작업 만들기 (docs/작업장.md 12.8, W-D16): 종류는 목록의 종류 고르기에서 정해 오고 바꾸지 않는다 (버전의 모양이 다르다).
 // 보낼 본문만 만들고 저장은 패널이 한다
 export function RoomForm({
+  kind,
   projects,
   busy,
   problem,
   onSubmit,
   onClose,
 }: {
+  /** 고른 종류 */
+  kind: Room['kind'];
   /** 고를 프로젝트 (보관하지 않은 것) */
   projects: readonly { id: string; name: string }[];
   busy: boolean;
@@ -35,7 +37,6 @@ export function RoomForm({
   onClose: () => void;
 }) {
   const id = useId();
-  const [kind, setKind] = useState<Room['kind']>('blog');
   const [name, setName] = useState('');
   const [goal, setGoal] = useState('');
   const [projectId, setProjectId] = useState('');
@@ -61,27 +62,7 @@ export function RoomForm({
 
   return (
     <form className="panel stack" onSubmit={submit} aria-label="작업 만들기">
-      <b>새 작업</b>
-      <div className="field">
-        <span>종류</span>
-        <div className="row">
-          {KINDS.map((k) => (
-            <button
-              key={k}
-              type="button"
-              className="chip"
-              aria-pressed={kind === k}
-              onClick={() => edit(() => setKind(k))}
-            >
-              {ROOM_KIND_LABELS[k]}
-            </button>
-          ))}
-        </div>
-        <small className="note">
-          {kind === 'blog' ? '마크다운 글과 파일' : 'HTML 시안 · 그림 · 파일'}. 만든 뒤에는 바꾸지
-          못해요
-        </small>
-      </div>
+      <b>새 {ROOM_KIND_LABELS[kind]} 작업</b>
       <div className="field">
         <label htmlFor={`${id}-name`}>이름</label>
         <input

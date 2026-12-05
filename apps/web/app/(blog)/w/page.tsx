@@ -1,7 +1,8 @@
 import type { Metadata } from 'next';
 import { redirect } from 'next/navigation';
 import { serverFetch } from '../../_lib/server-api';
-import { ROLE_LABELS, ROOM_KIND_LABELS } from '../../_workshop/labels';
+import { ROLE_LABELS } from '../../_workshop/labels';
+import { RoomCard } from '../../_workshop/RoomCard';
 import type { MemberRoomList } from '../../_workshop/types';
 import { joinPath, WorkFrame } from '../../_workshop/WorkFrame';
 
@@ -21,20 +22,14 @@ export default async function WorkRoomsPage() {
         ) : reply.data.items.length === 0 ? (
           <p className="rows-empty">참여한 작업 없음. 받은 초대 메일의 링크로 들어와요</p>
         ) : (
-          <ul className="list">
+          <ul className="room-cards">
             {reply.data.items.map(({ room, role }) => (
-              <li key={room.id} className="list-cell">
-                <a className="item" href={`/w/${room.id}`}>
-                  <div className="item-main">
-                    <b>
-                      {room.name} <span className="pill">{ROOM_KIND_LABELS[room.kind]}</span>
-                    </b>
-                    <small>
-                      {[room.goal, `${ROLE_LABELS[role]} 권한`].filter(Boolean).join(' · ')}
-                    </small>
-                  </div>
-                </a>
-              </li>
+              <RoomCard
+                key={room.id}
+                room={room}
+                href={`/w/${room.id}`}
+                sub={`${ROLE_LABELS[role]} 권한`}
+              />
             ))}
           </ul>
         )}
