@@ -9,6 +9,7 @@ import type {
   ItemBoard,
   PenpotFileList,
   RoomDetail,
+  RoomKeyList,
   RoomList,
   RoomRequestList,
   Talk,
@@ -111,4 +112,13 @@ export function usePendingRequests() {
 /** 회원의 대화 (W3c, 회원 화면만): 신호 없이 읽고, 일하는 중이면 화면이 몇 초마다 다시 읽는다 */
 export function useTalk(id: string) {
   return useLiveValue(`room-talk:${id}`, () => api<Talk>('GET', `/api/rooms/${id}/talk`), null);
+}
+
+/** 참여자의 AI 토큰 (W3d): 바뀜을 알리는 신호가 없어 처음과 만들기 · 끊기 뒤에만 읽는다 */
+export function useRoomKeys(id: string) {
+  return useLiveValue(
+    `room-keys:${id}`,
+    () => api<RoomKeyList>('GET', `/api/rooms/${id}/keys`),
+    null,
+  );
 }

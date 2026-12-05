@@ -8,11 +8,15 @@ type Role = GrantRow['role'];
 // 작업 안에서 쓰는 사람의 자리 (docs/작업장.md 12.2): 주인은 모든 일, 회원은 참여 권한(RoomAccess)만큼.
 // 에이전트는 그 일의 작업에서만 (W1b-3). 결과물 · 판 · 댓글의 쓰기가 같은 판단을 쓴다. 자리는 RoomQuery.seat가 만든다 (참여하지 않은 작업은 거기서 404)
 export class RoomSeat {
+  private static readonly OWN_AI = 'own_ai';
+
   private constructor(
     readonly room: Readonly<RoomRow>,
     private readonly access: RoomAccess | null,
     /** 쓴 사람 (판 · 댓글의 by_kind · by_id) */
     readonly by: [ItemVersionRow['by_kind'], string | null],
+    /** 판의 engine 칸: 회원의 AI(W3d)가 올리면 own_ai, 그 밖은 null */
+    readonly engine: string | null = null,
   ) {}
 
   static owner(room: Readonly<RoomRow>, ownerId: string | null): RoomSeat {
@@ -21,6 +25,11 @@ export class RoomSeat {
 
   static member(room: Readonly<RoomRow>, access: RoomAccess, memberId: string): RoomSeat {
     return new RoomSeat(room, access, ['member', memberId]);
+  }
+
+  /** 회원의 AI (W3d, docs/작업장.md 14.4): 그 회원의 자리 그대로, 올린 판에 회원의 AI라고 남긴다 */
+  static memberAi(room: Readonly<RoomRow>, access: RoomAccess, memberId: string): RoomSeat {
+    return new RoomSeat(room, access, ['member', memberId], RoomSeat.OWN_AI);
   }
 
   /** 에이전트 (W1b-3): 그 일이 가리키는 작업에서 판 · 댓글을 더한다. 남의 판을 고치는 길은 없다 (W-D8) */

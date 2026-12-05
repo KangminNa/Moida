@@ -61,6 +61,11 @@ export class Item extends TableEntity<ItemRow, ItemNew> {
     return this.added;
   }
 
+  /** 방금 더한 판을 올린 쪽의 표시 (회원의 AI(W3d)면 own_ai, null이면 그대로) */
+  via(engine: string | null): void {
+    if (engine !== null && this.added) this.added = { ...this.added, engine };
+  }
+
   /** 같은 결과물의 새 판은 같은 종류의 내용만 (글에 파일을, 시안에 그림을 얹지 않는다) */
   assertKind(kind: ItemRow['kind']): void {
     if (this.row.kind !== kind)

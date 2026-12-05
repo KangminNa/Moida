@@ -1,12 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import {
   type Actor,
+  AttemptLimiter,
   BaseQuery,
   Database,
   Forbidden,
   MemberActor,
   MemberDirectory,
   NotFound,
+  RoomKeyActor,
   RoomTalks,
   RuleViolation,
 } from '../../platform';
@@ -33,6 +35,9 @@ type GrantWithInvite = GrantRow & { invite_email: InviteRow['email'] };
 // 작업 읽기 (docs/작업장.md 12.4 · 12.5): 주인은 공간의 모든 작업, 회원은 참여한 작업만 (권한은 RoomAccess)
 @Injectable()
 export class RoomQuery extends BaseQuery {
+  /** 회원의 AI(W3d)의 쓰기: 토큰마다 한 시간 120번 (서버 메모리) */
+  private static readonly AI_WRITES = new AttemptLimiter(120, 60 * 60_000);
+
   constructor(
     db: Database,
     private readonly directory: MemberDirectory,
@@ -149,6 +154,13 @@ export class RoomQuery extends BaseQuery {
         throw new RuleViolation('보관한 작업이에요').because('room_archived');
       return RoomSeat.agent(room, actor.id ?? '');
     }
+    if (actor instanceof RoomKeyActor) {
+      // 회원의 AI (W3d): 토큰이 열린 작업 하나만. 쓰기는 토큰마다 한 시간 120번
+      if (actor.roomId !== id) throw new NotFound('없는 작업이에요');
+      const [room, access] = await this.memberAccess(actor, id);
+      if (open) RoomQuery.AI_WRITES.hit(actor.keyId);
+      return RoomSeat.memberAi(room, access, actor.id ?? '');
+    }
     if (actor.kind !== 'owner') {
       const [room, access] = await this.memberAccess(actor, id);
       return RoomSeat.member(room, access, MemberActor.require(actor).id);
@@ -171,8 +183,9 @@ export class RoomQuery extends BaseQuery {
     return [seat, MemberActor.require(actor).id];
   }
 
-  /** 에이전트: 그 일이 가리키는 작업 (대화를 열 때 고른 작업 · 일의 payload.room_id). 없으면 422 no_room */
+  /** 에이전트: 그 일이 가리키는 작업 (회원의 AI(W3d)는 토큰이 열린 작업) (대화를 열 때 고른 작업 · 일의 payload.room_id). 없으면 422 no_room */
   async workRoom(actor: Actor): Promise<string> {
+    if (actor instanceof RoomKeyActor) return actor.roomId;
     const id = await this.work.roomOf(actor);
     if (id === null) throw new RuleViolation('이 일에는 작업장의 작업이 없어요').because('no_room');
     return id;

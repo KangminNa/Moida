@@ -6,7 +6,7 @@ import { api, uploadFile } from '../_lib/client-api';
 import { useAction } from '../_lib/use-action';
 import { when } from '../_task/labels';
 import { FilePick } from './FilePick';
-import { BY_LABELS, ITEM_KIND_LABELS } from './labels';
+import { BY_LABELS, engineLabel, ITEM_KIND_LABELS } from './labels';
 import { useItem } from './live';
 import type { Comment, Item, Room } from './types';
 import { VersionCompare } from './VersionCompare';
@@ -177,7 +177,7 @@ export function ItemDetail({
         <>
           <small className="note">
             v{shown.n} · {BY_LABELS[shown.byKind]}
-            {shown.engine ? ` (${shown.engine})` : ''} · {when(shown.createdAt)}
+            {shown.engine ? ` (${engineLabel(shown.engine)})` : ''} · {when(shown.createdAt)}
             {shown.note ? ` · ${shown.note}` : ''}
           </small>
           <VersionPane

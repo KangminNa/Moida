@@ -6,6 +6,10 @@ import type {
   ItemView,
   PenpotFileListView,
 } from '../../../server/src/modules/workshop/item/item.view';
+import type {
+  RoomKeyListView,
+  RoomKeyMadeView,
+} from '../../../server/src/modules/workshop/key/room-key.view';
 import type { PenpotSettingsView } from '../../../server/src/modules/workshop/penpot/penpot.view';
 import type { RoomRequestListView } from '../../../server/src/modules/workshop/request/request.view';
 import type {
@@ -52,3 +56,7 @@ export type RoomRequestList = ReturnType<RoomRequestListView['toJSON']>;
 export type RoomRequest = RoomRequestList['items'][number];
 /** 회원의 대화 (W3c): 내 말 · Moda 에이전트의 답 · 일하는 중 · 새 말을 받지 않는 까닭 */
 export type Talk = ReturnType<RoomTalkView['toJSON']>;
+/** 참여자의 AI 토큰 (W3d): 회원은 자기 것, 관리자는 그 작업의 모두 */
+export type RoomKeyList = ReturnType<RoomKeyListView['toJSON']>;
+/** 만든 토큰: 원문(token)은 이 응답에 한 번 */
+export type RoomKeyMade = ReturnType<RoomKeyMadeView['toJSON']>;

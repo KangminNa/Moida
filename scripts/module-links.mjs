@@ -36,6 +36,7 @@ const REGISTRIES = {
     forJob: ['asks', 'job-rooms'],
     talkBudget: ['asks', 'job-rooms'],
   },
+  RoomKeys: { register: ['provides', 'room-keys'], actorFor: ['asks', 'room-keys'] },
   RoomTalks: {
     register: ['provides', 'room-talks'],
     send: ['asks', 'room-talks'],

@@ -46,6 +46,11 @@ export abstract class Actor {
    * 지금은 AGENT와 같다: 기능 패키지(browser-tabs · map)가 이 이름으로 동작을 열어 둔 약속이라 별칭으로 남긴다
    */
   static readonly AGENT_OUT = 'agent_out';
+  /**
+   * 작업장 회원의 AI (W3d, docs/작업장.md 14.4): 회원이 자기 AI를 작업 하나에 붙인 토큰(`RoomKeyActor`)만 갖는다.
+   * 작업장 도구(room · room_put · room_comment)가 이 권한으로도 열린다
+   */
+  static readonly ROOM_AI = 'room_ai';
 
   abstract readonly kind: string;
 
@@ -356,7 +361,7 @@ export class MemberActor extends Actor {
     super(null, memberId);
   }
 
-  can(): boolean {
+  can(_scope: string): boolean {
     return false;
   }
 
@@ -365,5 +370,36 @@ export class MemberActor extends Actor {
     if (actor instanceof MemberActor && actor.id !== null)
       return actor as MemberActor & { readonly id: string };
     throw new Unauthenticated('가입하고 로그인해야 쓸 수 있어요').because('login_required');
+  }
+}
+
+/**
+ * 작업장 회원의 AI (W3d, docs/작업장.md 14.4): 회원이 자기 AI(자기 구독)를 작업 하나에만 열린 토큰으로 /mcp에 붙인 요청자.
+ * 회원과 같은 자리(참여 권한, 호출마다 다시 본다)에, 그 작업 하나와 작업장 도구 셋만. REST에서는 요청자가 되지 않는다 (account ActorGuard)
+ */
+export class RoomKeyActor extends MemberActor {
+  private static readonly TOOLS: ReadonlySet<string> = new Set([
+    'room',
+    'room_put',
+    'room_comment',
+  ]);
+
+  constructor(
+    memberSpaceId: string,
+    memberId: string,
+    /** 토큰이 열린 작업 */
+    readonly roomId: string,
+    /** 토큰 (room_keys의 id) */
+    readonly keyId: string,
+  ) {
+    super(memberSpaceId, memberId);
+  }
+
+  override can(scope: string): boolean {
+    return scope === Actor.ROOM_AI;
+  }
+
+  override mayUseTool(name: string): boolean {
+    return RoomKeyActor.TOOLS.has(name);
   }
 }

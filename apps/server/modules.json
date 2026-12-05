@@ -14,7 +14,7 @@
       "schemas": ["account"],
       "registries": {
         "provides": ["members", "settings", "site"],
-        "asks": ["seats", "site"]
+        "asks": ["room-keys", "seats", "site"]
       }
     },
     "vault": {
@@ -52,7 +52,7 @@
       "dependsOn": ["platform", "task"],
       "schemas": ["workshop"],
       "registries": {
-        "provides": ["collab-docs", "job-rooms", "seats"],
+        "provides": ["collab-docs", "job-rooms", "room-keys", "seats"],
         "asks": ["members", "plugin-chats", "room-talks", "site"]
       }
     },

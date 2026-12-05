@@ -5,6 +5,7 @@ import {
   EventCatalog,
   JobRooms,
   MemberSeats,
+  RoomKeys,
   SecretRotation,
 } from '../platform';
 import { TaskModule } from '../task';
@@ -22,6 +23,9 @@ import { ItemController } from './item/item.api';
 import { ItemQuery } from './item/item.query';
 import { ItemService } from './item/item.service';
 import { PenpotImportService } from './item/penpot-import.service';
+import { RoomKeyController } from './key/room-key.api';
+import { RoomKeyQuery } from './key/room-key.query';
+import { RoomKeyService } from './key/room-key.service';
 import { WorkshopMemberController } from './member/workshop-member.api';
 import { PenpotSettingsController, RoomPenpotController } from './penpot/penpot.api';
 import { PenpotGateway } from './penpot/penpot.gateway';
@@ -62,6 +66,8 @@ import { WorkshopTools } from './workshop-tools';
     RequestService,
     TalkQuery,
     TalkService,
+    RoomKeyQuery,
+    RoomKeyService,
     ItemDraftQuery,
     ItemDraftService,
     {
@@ -88,6 +94,7 @@ import { WorkshopTools } from './workshop-tools';
     BriefController,
     RequestController,
     TalkController,
+    RoomKeyController,
     PenpotSettingsController,
     RoomPenpotController,
   ],
@@ -104,6 +111,8 @@ export class WorkshopModule implements OnModuleInit {
     private readonly rotation: SecretRotation,
     private readonly penpotSync: PenpotSyncHandler,
     private readonly penpotSettings: PenpotSettingService,
+    private readonly roomKeys: RoomKeys,
+    private readonly keys: RoomKeyQuery,
   ) {}
 
   onModuleInit(): void {
@@ -126,6 +135,8 @@ export class WorkshopModule implements OnModuleInit {
       // 회원 대화(W3c)의 일이 하위 작업을 맡길 때 task가 이번 달 예산을 묻는다
       talkBudget: (sql, spaceId, roomId) => TalkQuery.budget(sql, spaceId, roomId),
     });
+    // 회원의 AI 토큰 (W3d): account의 ActorGuard가 /mcp에서 토큰의 자리를 묻는다
+    this.roomKeys.register({ open: (token, now) => this.keys.open(token, now) });
     this.rotation.register('Penpot 토큰', (actor) => this.penpotSettings.resealSecrets(actor));
   }
 }

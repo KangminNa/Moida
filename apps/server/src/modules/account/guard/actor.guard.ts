@@ -5,6 +5,7 @@ import {
   Cookies,
   Forbidden,
   type HttpRequest,
+  RoomKeys,
   SecretBox,
   SystemActor,
 } from '../../platform';
@@ -18,7 +19,7 @@ import { OwnerQuery } from '../owner/owner.query';
 import { OwnerService } from '../owner/owner.service';
 import { SpaceQuery } from '../space/space.query';
 
-// 모든 요청에서 요청자를 정한다: 작업 토큰 → 에이전트, 그 밖의 Bearer 토큰 → 기기 (둘 다 /mcp에서만),
+// 모든 요청에서 요청자를 정한다: 작업 토큰 → 에이전트, 작업장 AI 토큰 → 회원의 AI(W3d), 그 밖의 Bearer 토큰 → 기기 (모두 /mcp에서만),
 // 로그인 쿠키 → 주인, 기본 도메인에서 주인 로그인이 없으면 회원 쿠키 → 회원(권한 없음, 작업장 W1a), 없으면 방문자.
 // 회원 쿠키의 쓰기 출처는 회원이 쓰는 컨트롤러의 platform SameSiteGuard가 본다 (회원은 권한이 없어 그 밖의 쓰기는 Service가 막는다).
 // AI의 입구는 /mcp 하나다: Bearer 토큰은 REST(/api)에서 요청자가 되지 않아 방문자와 같다.
@@ -42,6 +43,7 @@ export class ActorGuard implements CanActivate {
     private readonly box: SecretBox,
     private readonly members: MemberQuery,
     private readonly memberSessions: MemberService,
+    private readonly roomKeys: RoomKeys,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -53,6 +55,11 @@ export class ActorGuard implements CanActivate {
       if (request.path !== ActorGuard.MCP) return true;
       if (AgentActor.isToken(bearer)) {
         request.actor = AgentActor.open(this.box, bearer) ?? undefined;
+        return true;
+      }
+      if (RoomKeys.isToken(bearer)) {
+        // 작업장 회원의 AI (W3d): 그 작업 하나, 작업장 도구 셋만 (토큰은 workshop이 안다)
+        request.actor = (await this.roomKeys.actorFor(bearer, new Date())) ?? undefined;
         return true;
       }
       const device = await this.devices.actorFor(bearer);

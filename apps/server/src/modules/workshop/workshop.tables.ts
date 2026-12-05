@@ -202,6 +202,27 @@ export interface PenpotSettingRow {
 }
 export type PenpotSettingNew = Partial<PenpotSettingRow> & Pick<PenpotSettingRow, 'id' | 'space_id'>;
 
+/** workshop.room_keys.revoked_by (값 목록 CHECK) */
+export const ROOM_KEY_REVOKED_BY = ['member', 'owner'] as const;
+export type RoomKeyRevokedBy = (typeof ROOM_KEY_REVOKED_BY)[number];
+/** workshop.room_keys */
+export interface RoomKeyRow {
+  id: string;
+  space_id: string;
+  room_id: string;
+  member_id: string;
+  label: string;
+  token_hash: string;
+  request_id: string;
+  expires_at: Date;
+  last_used_at: Date | null;
+  revoked_at: Date | null;
+  revoked_by: RoomKeyRevokedBy | null;
+  version: number;
+  created_at: Date;
+}
+export type RoomKeyNew = Partial<RoomKeyRow> & Pick<RoomKeyRow, 'id' | 'space_id' | 'room_id' | 'member_id' | 'label' | 'token_hash' | 'request_id' | 'expires_at'>;
+
 /** workshop.room_requests.state (값 목록 CHECK) */
 export const ROOM_REQUEST_STATE = ['pending', 'approved', 'rejected', 'withdrawn'] as const;
 export type RoomRequestState = (typeof ROOM_REQUEST_STATE)[number];

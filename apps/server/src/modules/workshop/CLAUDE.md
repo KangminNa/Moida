@@ -18,10 +18,11 @@
 - `brief/`: 작업 기억 (W3a, [작업장](../../../../../docs/작업장.md) 14.1). `BriefLine`(`brief_lines`: 칸 여섯 · 300자 · 작업 6000자 `brief_full`(`BriefRepository.liveLength`가 작업 잠금 안에서 센다), 추가만: 글은 트리거가 막고 바뀐 사실은 끝내고 새로 쓴다). 관리자 `BriefService.add` · `end` · `settle`(끝낼 것 제안 받기 · 버리기), 회원은 보기만 `BriefQuery.forRoom`(`RoomQuery.seat`, writable은 관리자만). `BriefController`(`api/rooms/:id/brief`, `api/brief-lines/:id/end` · `proposal`). MCP `room_brief`(`BriefService.work`: 그 일의 작업에만, 에이전트 줄은 끝내고 관리자 줄은 reason과 함께 `BriefLine.propose`, `request_id`로 한 번). 일에 싣기: `WorkshopModule`이 platform `JobRooms`에 `BriefQuery.forJob`(작업 · 끝내지 않은 줄 · 에이전트가 마지막으로 쓴 뒤(없으면 14일) 새 판 · 댓글 20)을 등록하고, task의 `JobService`가 `next_jobs`의 `room`으로 싣는다
 - `request/`: 회원의 요청 (W3b, [작업장](../../../../../docs/작업장.md) 14.2). `RoomRequest`(`room_requests`: 2000자, pending → approved · rejected · withdrawn 한 번만, 본문은 트리거가 지킨다, 회원마다 기다리는 것 20개 `request_pending_max`(`RequestRepository.pendingOf`가 회원 잠금 안에서 센다)). 회원(요청 권한 이상, `RoomSeat.member`가 없으면 403) `RequestService.create` · `withdraw`(자기 것, 남의 것 404), 관리자 `decide`: 승인하면 같은 트랜잭션에서 platform `PluginChats.send(…, room)`으로 그 작업에 묶인 작업장 범위의 대화를 연다(요청 id `room-request:<id>`, 첫 메시지 `RoomRequest.chatText`: 회원 주소 없이). 읽기 `RequestQuery`(관리자는 주소 · 대화와 함께, 회원은 자기 것). `RequestController`(`api/rooms/:id/requests`, `api/room-requests`, `…/withdraw` · `approve` · `reject`)
 - `talk/`: 회원의 대화 (W3c, [작업장](../../../../../docs/작업장.md) 14.3). 예산은 작업의 칸 `talk_budget_micros`(`Room` RULES, 1~`BUDGET_MAX`, null이면 닫힘, `EditRoomInput`의 `talkBudget` USD), 문은 `TalkGate`(예산 없음 `talk_closed` → API 키 엔진 없음 `talk_no_engine` → 이번 달(UTC) 다 씀 `talk_budget`, 422). 회원 자리는 `RoomQuery.talkSeat`(관리자 · 에이전트 403 `member`, 대화 권한 미만 403 `room_role`). 읽기 `TalkQuery.read`, 보내기 `TalkService.send`(문을 본 트랜잭션에서 platform `RoomTalks.send`). 대화 · 일 · 쓴 돈은 task가 가지고 platform `RoomTalks`로 부른다. task가 하위 작업을 맡길 때의 예산은 `JobRooms.talkBudget`에 `TalkQuery.budget`(보관하지 않은 작업만)을 등록한다. `RoomDetailView`의 `talk { budget, spent, month }`. `TalkController`(`api/rooms/:id/talk`)
+- `key/`: 참여자의 AI 토큰 (W3d, [작업장](../../../../../docs/작업장.md) 14.4). `RoomKey`(`room_keys`: 이름 40자 · 90일 · 회원 × 작업마다 3개 `room_key_max`(`RoomKeyRepository.liveOf`가 advisory lock 안에서 센다), 지우지 않고 `revoke`). `RoomKeyService`(만들기: 편집 권한 이상의 회원만, 원문은 응답에 한 번 · 끊기: 자기 것 · 관리자), `RoomKeyQuery`(목록, `open`: 해시로 찾아 살아 있고 탈퇴하지 않은 회원이면 자리 · 5분마다 `last_used_at`). `open`은 platform `RoomKeys`에 등록하고, `RoomKeyActor`의 도구 호출은 `RoomQuery.seat`가 그 작업만 · 지금 권한으로 · 키마다 한 시간 쓰기 120번으로 보고 버전에 `engine = own_ai`를 남긴다
 - `member/`: 회원의 입구 `api/w` (invites/accept · join · rooms · rooms/:id). 요청자는 account `ActorGuard`의 platform `MemberActor`, 쓰기는 platform `SameSiteGuard`
 
 ## 소유 데이터
-스키마 `workshop`: rooms, grants, invites, join_links, items, item_versions(추가만), item_drafts(쓰는 중 상태, 덮어씀), comments, brief_lines(추가만, 끝냄 · 제안만 바뀜), room_requests(지우지 않음, 상태는 한 번만), penpot_settings, penpot_members(맞추기의 사본, 덮어씀 · 지움)
+스키마 `workshop`: rooms, grants, invites, join_links, items, item_versions(추가만), item_drafts(쓰는 중 상태, 덮어씀), comments, brief_lines(추가만, 끝냄 · 제안만 바뀜), room_requests(지우지 않음, 상태는 한 번만), room_keys(지우지 않고 끊음), penpot_settings, penpot_members(맞추기의 사본, 덮어씀 · 지움)
 
 ## 데이터 묶음
 - 작업: rooms
@@ -46,7 +47,7 @@
 - `workshop.grant.changed` · `workshop.room.changed` → `PenpotSyncHandler`: 그 작업(프로젝트면 그 아래 디자인 작업들)의 Penpot 팀을 맞춘다. 팀이 없으면 건너뛰고, 실패하면 던져 다시 시도
 
 ## 써도 되는 모듈
-platform, task (`ProjectQuery`: 프로젝트가 살아 있는지, `OutputQuery.blobOf`: 가져올 결과물의 파일, `TaskRoomQuery`: 작업 토큰의 일이 가리키는 작업 · 그 일이 낸 결과물). 회원 주소는 platform 등록부 `MemberDirectory`로 (account를 가져오지 않는다), 회원의 Penpot 자리는 platform `MemberSeats`에 등록, 일에 실을 작업 기억은 platform `JobRooms`에 등록, 승인한 요청의 대화는 platform `PluginChats`로 연다, 회원의 대화는 platform `RoomTalks`로 (W3c), 초대 링크의 사이트 주소는 `HostGate.siteOrigin`
+platform, task (`ProjectQuery`: 프로젝트가 살아 있는지, `OutputQuery.blobOf`: 가져올 결과물의 파일, `TaskRoomQuery`: 작업 토큰의 일이 가리키는 작업 · 그 일이 낸 결과물). 회원 주소는 platform 등록부 `MemberDirectory`로 (account를 가져오지 않는다), 회원의 Penpot 자리는 platform `MemberSeats`에 등록, 일에 실을 작업 기억은 platform `JobRooms`에 등록, 승인한 요청의 대화는 platform `PluginChats`로 연다, 회원의 대화는 platform `RoomTalks`로 (W3c), 참여자의 AI 토큰은 platform `RoomKeys`에 등록 (W3d), 초대 링크의 사이트 주소는 `HostGate.siteOrigin`
 
 ## 지켜야 할 것
 - 참여하지 않은 작업은 있는지도 알리지 않는다 (회원에게 404). 초대 · 링크가 끝났거나 · 썼거나 · 다른 주소면 모두 같은 404

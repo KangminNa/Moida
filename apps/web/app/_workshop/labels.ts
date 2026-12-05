@@ -38,6 +38,9 @@ export const BY_LABELS: Record<Item['byKind'], string> = {
   agent: '에이전트',
 };
 
+/** 판을 만든 엔진의 이름. own_ai는 참여자가 토큰으로 붙인 자기 AI (W3d) */
+export const engineLabel = (engine: string): string => (engine === 'own_ai' ? '자기 AI' : engine);
+
 /** 올릴 수 있는 형식 (서버 ItemFiles와 같은 값): 그림 · PDF는 앞부분으로, .md · .txt · .html(디자인)은 이름으로 */
 export const FILE_ACCEPT = {
   blog: '.png,.jpg,.jpeg,.gif,.webp,.pdf,.md,.markdown,.txt',

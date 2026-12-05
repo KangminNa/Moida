@@ -147,6 +147,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/rooms/:id/requests': 401,
   'GET /api/room-requests': 403,
   'GET /api/rooms/:id/talk': 401,
+  'GET /api/rooms/:id/keys': 401,
   'GET /api/penpot-settings': 403,
   'GET /api/room-items/:id': 401,
   'GET /api/room-versions/:id/file': 401,

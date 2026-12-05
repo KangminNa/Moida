@@ -4,19 +4,63 @@ import { api } from '../../../_lib/client-api';
 import { useAction } from '../../../_lib/use-action';
 import { when } from '../../../_task/labels';
 import { GRANT_STATE_LABELS, ROLE_LABELS, ROLES } from '../../../_workshop/labels';
+import { useRoomKeys } from '../../../_workshop/live';
 import type { GrantLine, Role, RoomDetail } from '../../../_workshop/types';
 import { InviteBox } from './InviteBox';
 
 const CONFLICT = '이미 바뀐 참여예요. 최신 내용을 다시 읽었어요';
 
 // 참여 탭 (docs/작업장.md 5장 · 12.4): 참여 청함(승인 · 거절), 참여 중 · 초대 보냄(권한 바꾸기 · 빼기), 끝난 참여.
-// 프로젝트로 받은 참여도 함께 보인다 (그 프로젝트의 모든 작업에 닿는다). 초대 · 참여 링크는 InviteBox
+// 프로젝트로 받은 참여도 함께 보인다 (그 프로젝트의 모든 작업에 닿는다). 초대 · 참여 링크는 InviteBox.
+// 회원이 붙인 자기 AI(W3d)는 회원마다 "AI 연결 n"으로 보이고 관리자가 끊을 수 있다
 export function RoomPeople({ detail, reload }: { detail: RoomDetail; reload: () => unknown }) {
   const act = useAction();
   const { room, grants } = detail;
   const requested = grants.filter((g) => g.state === 'requested');
   const live = grants.filter((g) => g.state === 'active' || g.state === 'invited');
   const ended = grants.filter((g) => g.state === 'declined' || g.state === 'left');
+  const keys = useRoomKeys(room.id);
+  const keysOf = (g: GrantLine) =>
+    (keys.data?.items ?? []).filter((k) => k.memberId === g.memberId);
+
+  function revokeKey(id: string) {
+    if (!window.confirm('이 AI 연결을 끊을까요? 그 AI는 바로 이 작업에 닿지 못해요')) return;
+    void act.run(id, () => api('POST', `/api/room-keys/${id}/revoke`), {
+      done: 'AI 연결 끊음',
+      reload: keys.reload,
+    });
+  }
+
+  const aiOf = (g: GrantLine) => {
+    const mine = keysOf(g);
+    if (mine.length === 0) return null;
+    return (
+      <details>
+        <summary className="note">AI 연결 {mine.length}</summary>
+        <ul className="list">
+          {mine.map((k) => (
+            <li key={k.id} className="list-cell app-row">
+              <div className="item-main">
+                <b>{k.label}</b>
+                <small>
+                  {when(k.expiresAt)}까지 ·{' '}
+                  {k.lastUsedAt ? `마지막 사용 ${when(k.lastUsedAt)}` : '아직 쓰지 않음'}
+                </small>
+              </div>
+              <button
+                type="button"
+                className="ghost"
+                disabled={act.busy !== null}
+                onClick={() => revokeKey(k.id)}
+              >
+                끊기
+              </button>
+            </li>
+          ))}
+        </ul>
+      </details>
+    );
+  };
 
   function decide(g: GrantLine, approve: boolean) {
     void act.run(
@@ -96,7 +140,10 @@ export function RoomPeople({ detail, reload }: { detail: RoomDetail; reload: () 
           <ul className="list">
             {live.map((g) => (
               <li key={g.id} className="list-cell app-row">
-                {who(g)}
+                <div className="stack">
+                  {who(g)}
+                  {aiOf(g)}
+                </div>
                 <div className="row">
                   <select
                     className="input"

@@ -120,10 +120,14 @@ export class ItemService extends BaseService {
    */
   async put(actor: Actor, req: PutInput): Promise<ItemView> {
     const seat = await this.rooms.seat(actor, await this.rooms.workRoom(actor), true);
+    seat.assertMay('edit');
     const spaceId = seat.room.space_id;
     const once = (tx: Sql) =>
       req.requestId === null ? null : new Idempotency(tx, spaceId, req.requestId, ItemService.PUT);
     if (req.outputId !== null) {
+      // 결과물은 에이전트의 일이 낸 것만 (회원의 AI(W3d)는 글만 올린다)
+      if (actor.kind !== 'agent')
+        throw new RuleViolation('결과물은 에이전트의 일에서만 올려요').because('room_output');
       const output = (await this.work.outputOf(actor, req.outputId)).toJSON();
       const free = await this.blobs.freeBytes();
       const kind = ItemFiles.outputKind(output.name, seat.room.kind);
@@ -162,6 +166,7 @@ export class ItemService extends BaseService {
         item = await this.lockIn(repo, seat, req.itemId);
         item.write(await repo.nextN(item.id), body, req.title, seat.by, req.note, now);
       }
+      item.via(seat.engine);
       await repo.save(item);
       await idem?.remember({ itemId: item.id });
       return item.id;
