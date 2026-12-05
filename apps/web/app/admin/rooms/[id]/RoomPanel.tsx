@@ -16,6 +16,7 @@ import type { Room } from '../../../_workshop/types';
 import { ROOMS_HREF } from '../../menu';
 import { type RoomChanges, RoomEditForm } from './RoomEditForm';
 import { RoomPeople } from './RoomPeople';
+import { RoomTemplates } from './RoomTemplates';
 
 /** 관리자는 모두 한다 (보관한 작업의 쓰기는 화면 · 서버가 막는다) */
 const OWNER_MAY = { write: true, comment: true, resolve: () => true, live: true };
@@ -23,7 +24,7 @@ const OWNER_MAY = { write: true, comment: true, resolve: () => true, live: true 
 const CONFLICT = '이미 바뀐 작업이에요. 최신 내용을 다시 읽었어요';
 
 // 작업 하나 (docs/작업장.md 12.8): 머리(이름 · 종류 · 프로젝트 · 목표)와 탭 넷. 결과물 탭은 결과물 · 버전 · 댓글, 기억 탭은 작업 기억(14.1 W3a),
-// 요청 탭은 회원의 요청 승인 · 반려(14.2 W3b),
+// 요청 탭은 회원의 요청 승인 · 반려(14.2 W3b), 템플릿 탭은 작업이 쓸 템플릿 세 개(15.1 W4a),
 // 참여 탭은 초대 · 권한 · 빼기 · 참여 청함 승인 · 참여 링크. 보관한 작업은 읽기만 (되살릴 수 있다)
 export function RoomPanel({
   id,
@@ -31,7 +32,7 @@ export function RoomPanel({
   itemId,
 }: {
   id: string;
-  tab: 'board' | 'brief' | 'requests' | 'people';
+  tab: 'board' | 'brief' | 'requests' | 'templates' | 'people';
   /** 연 결과물 (주소의 ?item=) */
   itemId: string | null;
 }) {
@@ -130,6 +131,7 @@ export function RoomPanel({
           room={room}
           talk={d.talk}
           review={d.review}
+          retro={d.retro}
           projects={(projects.data?.items ?? []).filter(
             (p) => (p.archivedAt === null && p.kind !== 'app') || p.id === room.projectId,
           )}
@@ -163,6 +165,13 @@ export function RoomPanel({
         </a>
         <a
           className="section-tab"
+          href={`${here}?tab=templates`}
+          aria-current={tab === 'templates' ? 'page' : undefined}
+        >
+          템플릿
+        </a>
+        <a
+          className="section-tab"
           href={`${here}?tab=people`}
           aria-current={tab === 'people' ? 'page' : undefined}
         >
@@ -173,6 +182,8 @@ export function RoomPanel({
         <RoomPeople detail={d} reload={detail.reload} />
       ) : tab === 'brief' ? (
         <BriefPanel roomId={id} live />
+      ) : tab === 'templates' ? (
+        <RoomTemplates room={room} />
       ) : tab === 'requests' ? (
         <RequestsPanel roomId={id} live canAsk={false} />
       ) : (

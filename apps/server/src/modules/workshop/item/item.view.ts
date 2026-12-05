@@ -35,6 +35,13 @@ export class ItemVersionView {
     private readonly review: Readonly<
       Pick<ReviewRow, 'id' | 'state' | 'verdict' | 'summary' | 'skip_reason' | 'ended_at'>
     > | null = null,
+    /** 템플릿 규칙 검사 (W4a, docs/작업장.md 15.1): [{ template, n, issues: [{ code, message }] }]. 막지 않고 보이기만 */
+    /** 템플릿 규칙 검사 (W4a): 고른 글 템플릿마다 맞지 않은 곳 */
+    private readonly checks: readonly {
+      template: string;
+      n: number;
+      issues: readonly { code: string; message: string }[];
+    }[] = [],
   ) {}
 
   toJSON() {
@@ -63,6 +70,7 @@ export class ItemVersionView {
             endedAt: this.review.ended_at?.toISOString() ?? null,
           }
         : null,
+      checks: this.checks,
       createdAt: r.created_at.toISOString(),
     };
   }

@@ -277,12 +277,12 @@ describe('역할로 맡기기 (2026-11-28)', () => {
     });
     assert.equal(wrong.ok, false);
     assert.match(wrong.text, /글쓰기 에이전트에게는 general 일만 맡겨요/);
-    // 쉬는 종류(draft_post, 작업장 W4까지)는 맡기지 못한다
+    // 없앤 종류(draft_post, 작업장 W4a에 지움)는 맡기지 못한다
     const closed = await tool(turn.run_token, 'delegate_task', {
       subtasks: [sub('초안', { kind: 'draft_post' })],
     });
     assert.equal(closed.ok, false);
-    assert.match(closed.text, /draft_post/);
+    assert.match(closed.text, /draft_post|kind/);
     assert.equal((await agentsOf(turn.task.id)).size, 0);
   });
 });

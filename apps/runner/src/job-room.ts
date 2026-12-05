@@ -7,6 +7,9 @@ const SECTIONS = ['goal', 'decision', 'rejected', 'feedback', 'question', 'next'
 /** 쓴 쪽 (서버 by_kind) */
 const BY: Readonly<Record<string, string>> = { owner: '관리자', agent: '에이전트', member: '회원' };
 
+/** 템플릿 종류 (서버 workshop.templates.kind) */
+const KINDS: Readonly<Record<string, string>> = { post: '글', card: '카드뉴스', screen: '화면' };
+
 /**
  * 작업장의 작업 (next_jobs의 room, docs/작업장.md 14.1 W3a): 이 일이 속한 작업의 기억(브리프) 줄과 지난번 이후 바뀐 것.
  * 일감 다음, 할 일보다 앞에 그린다 (틀 room). 대표의 일에는 끝내기 전에 room_brief로 적으라는 말을 더한다. 없으면 단락이 없다
@@ -27,6 +30,7 @@ export class JobRoom {
     private readonly since: string | null,
     private readonly changes: readonly { at: string; kind: string; by: string; text: string }[],
     private readonly lead: boolean,
+    private readonly templates: readonly string[],
   ) {}
 
   static from(raw: Json): JobRoom | null {
@@ -63,7 +67,32 @@ export class JobRoom {
       room.optionalText('since') ?? null,
       changes,
       raw.field('agent') === undefined ? false : raw.child('agent').flag('lead'),
+      room.list('templates').map((t) => JobRoom.template(t)),
     );
+  }
+
+  /** 고른 템플릿 하나 (W4a, docs/작업장.md 15.1): 이름 · 종류 · 버전 · 규칙 한 줄 · 안내 */
+  private static template(t: Json): string {
+    const kind = KINDS[t.optionalText('kind') ?? ''] ?? '템플릿';
+    const rules = t.field('rules') === undefined ? null : t.child('rules');
+    const parts: string[] = [];
+    if (rules) {
+      const banned = rules.texts('banned');
+      if (banned.length > 0) parts.push(`쓰지 않을 말: ${banned.join(', ')}`);
+      const min = rules.optionalNumber('minChars');
+      const max = rules.optionalNumber('maxChars');
+      if (min !== null || max !== null) parts.push(`글자 수(공백 빼고) ${min ?? ''}~${max ?? ''}`);
+      const heading = rules.optionalNumber('headingMax');
+      if (heading !== null) parts.push(`제목은 ${'#'.repeat(heading)}까지`);
+    }
+    const guide = t.optionalText('guide')?.trim() ?? '';
+    return [
+      `- **${t.optionalText('name') ?? ''}** (${kind} 템플릿 v${t.optionalNumber('n') ?? 0}, template_id: ${t.optionalText('id') ?? ''})`,
+      parts.length > 0 ? `기계 검사: ${parts.join(' · ')}` : null,
+      guide === '' ? null : guide,
+    ]
+      .filter((l) => l !== null)
+      .join('\n');
   }
 
   /** 지시문 단락 (틀 room): 칸마다 "- 줄 (id · 쓴 쪽)", 바뀐 것은 시각 순서로 */
@@ -100,6 +129,7 @@ export class JobRoom {
       since:
         this.since === null ? '최근 14일' : `${this.since.slice(0, 16).replace('T', ' ')} 이후`,
       lead: this.lead,
+      templates: this.templates.length === 0 ? null : this.templates.join('\n\n'),
     });
   }
 }

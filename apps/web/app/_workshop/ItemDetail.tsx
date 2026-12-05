@@ -9,6 +9,7 @@ import { FilePick } from './FilePick';
 import { BY_LABELS, engineLabel, ITEM_KIND_LABELS, reviewLabel } from './labels';
 import { useItem } from './live';
 import type { Comment, Item, Room, Suggestion } from './types';
+import { VersionChecks } from './VersionChecks';
 import { VersionCompare } from './VersionCompare';
 import { VersionPane } from './VersionPane';
 
@@ -209,6 +210,7 @@ export function ItemDetail({
           {shown.review?.state === 'done' && shown.review.summary && (
             <p className="note">검토 요약: {shown.review.summary}</p>
           )}
+          <VersionChecks checks={shown.checks} />
           <VersionPane
             key={shown.id}
             roomId={room.id}

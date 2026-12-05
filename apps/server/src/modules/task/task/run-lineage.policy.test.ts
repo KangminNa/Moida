@@ -96,7 +96,7 @@ describe('RunLineage', () => {
 
   test('세션 파일을 남기는 일: 브라우저 · 샌드박스 일은 아니다', () => {
     assert.equal(RunLineage.keeps('general'), true);
-    assert.equal(RunLineage.keeps('draft_post'), true);
+    assert.equal(RunLineage.keeps('room_review'), true);
     for (const kind of ['browse', 'code', 'make'])
       assert.equal(RunLineage.keeps(kind), false, kind);
   });

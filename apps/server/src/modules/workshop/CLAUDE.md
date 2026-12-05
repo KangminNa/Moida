@@ -22,10 +22,11 @@
 - `key/`: 참여자의 AI 토큰 (W3d, [작업장](../../../../../docs/작업장.md) 14.4). `RoomKey`(`room_keys`: 이름 40자 · 90일 · 회원 × 작업마다 3개 `room_key_max`(`RoomKeyRepository.liveOf`가 advisory lock 안에서 센다), 지우지 않고 `revoke`). `RoomKeyService`(만들기: 편집 권한 이상의 회원만, 원문은 응답에 한 번 · 끊기: 자기 것 · 관리자), `RoomKeyQuery`(목록, `open`: 해시로 찾아 살아 있고 탈퇴하지 않은 회원이면 자리 · 5분마다 `last_used_at`). `open`은 platform `RoomKeys`에 등록하고, `RoomKeyActor`의 도구 호출은 `RoomQuery.seat`가 그 작업만 · 지금 권한으로 · 키마다 한 시간 쓰기 120번으로 보고 버전에 `engine = own_ai`를 남긴다
 - `suggestion/`: AI 제안 (W3e-1, [작업장](../../../../../docs/작업장.md) 14.5). 만들기는 결과물이 한다: `ItemService.put`(MCP `room_put`)이 이미 있는 글이면 `Item.suggest`(판이 아니라 제안, 결과물의 version은 그대로, 글마다 열린 것 `SUGGESTION_OPEN_MAX` 10 `suggestion_full`)로 `ItemRepository.saveParts`가 넣는다. 이 폴더는 닫기만: `Suggestion.close`(사람만, 받은 · 버린 수) · `SuggestionService` · `api/room-suggestions/:id/close`. 읽기는 `ItemQuery`(결과물 하나의 열린 제안은 글까지, 판 목록은 글 없이). 비교 · 받기는 웹 편집기가 한다
 - `review/`: 검토 먼저 (W3e-2, [작업장](../../../../../docs/작업장.md) 14.6). `Review`(`reviews`: 버전마다 하나, queued → open → done · failed, queued → skipped(newer · daily_limit · off), 앞으로만). 작업의 칸 `review_first` · `review_daily`(`Room` RULES, 1~100, 기본 20). `ReviewQueueHandler`(`workshop.item.versioned` → `ReviewService.queue`: 관리자 버전 · 꺼진 작업은 건너뜀, 하루 수는 `ReviewQuery.today`) · `ReviewJob`(1분마다, `Review.WAIT_MS` 2분 뒤 마지막 버전이면 `task.task.requested` kind `room_review`, `OVERDUE_MS` 30분 지나면 failed). 교정은 `room_put` · `room_comment`의 `review_id`(`ReviewQuery.openFor`: 그 검토 일의 토큰 · 열린 검토만, 줄에 `review_id`), 판정 MCP `room_review_done`(`ReviewService.finish`, fix · reject는 교정이 있어야 `review_empty`). 읽기는 `ItemQuery`가 버전마다 붙인다. `RoomDetailView.review { on, daily, today }`
+- `template/`: 템플릿 (W4a, [작업장](../../../../../docs/작업장.md) 15.1). `Template`(`templates` + `template_versions`(추가만, `addVersion`이 본 버전 `baseN`이 마지막이 아니면 409 `template_moved`, 종류마다 칸 `shape`, 카드뉴스 html에 `data-slot`), 작업이 고른 것 `room_templates`(세 개, `assertUsableIn`: 보관 · 버전 없음 · 다른 프로젝트 막기), 제안 `TemplateProposal`(작업 × 템플릿마다 하나, 받으면 새 버전 by agent). 규칙 `TemplateRules`(banned · minChars · maxChars · headingMax, AI 없이 검사). `TemplateCheckHandler`(`workshop.item.versioned` → `TemplateService.check`: 글 판이면 고른 글 템플릿마다 `version_checks` 한 줄, 막지 않음), 판 옆 `checks`는 `ItemQuery`가 붙인다. 일의 `room.templates`는 `BriefQuery.forJob` → `TemplateQuery.forJob`. 회고: `Room.archive(…, templates)`가 처음 보관할 때 `retro`면 `task.task.requested` kind `room_retro`(회고 에이전트, 요청 id `room-retro:<작업>`). MCP `room_template` · `template_propose`(보관한 작업에서도 읽기 자리로)
 - `member/`: 회원의 입구 `api/w` (invites/accept · join · rooms · rooms/:id). 요청자는 account `ActorGuard`의 platform `MemberActor`, 쓰기는 platform `SameSiteGuard`
 
 ## 소유 데이터
-스키마 `workshop`: rooms, grants, invites, join_links, items, item_versions(추가만), item_drafts(쓰는 중 상태, 덮어씀), comments, brief_lines(추가만, 끝냄 · 제안만 바뀜), room_requests(지우지 않음, 상태는 한 번만), room_keys(지우지 않고 끊음), suggestions(글은 고치지 않음 · 지우지 않음, 닫기만), reviews(지우지 않음, 상태는 앞으로만), penpot_settings, penpot_members(맞추기의 사본, 덮어씀 · 지움), design_files(결과물마다 AI 사본 하나), design_runs(추가만)
+스키마 `workshop`: rooms, grants, invites, join_links, items, item_versions(추가만), item_drafts(쓰는 중 상태, 덮어씀), comments, brief_lines(추가만, 끝냄 · 제안만 바뀜), room_requests(지우지 않음, 상태는 한 번만), room_keys(지우지 않고 끊음), suggestions(글은 고치지 않음 · 지우지 않음, 닫기만), reviews(지우지 않음, 상태는 앞으로만), templates, template_versions(추가만), room_templates, template_proposals(상태는 한 번만), version_checks(추가만), penpot_settings, penpot_members(맞추기의 사본, 덮어씀 · 지움), design_files(결과물마다 AI 사본 하나), design_runs(추가만)
 
 ## 데이터 묶음
 - 작업: rooms
@@ -38,6 +39,7 @@
 - 검토: reviews (교정은 댓글 · 제안의 `review_id`)
 - Penpot 설정: penpot_settings / 맞춘 상태: penpot_members (작업 · 회원마다)
 - AI 디자인: design_files + design_runs (W3f-1)
+- 템플릿: templates + template_versions / 제안: template_proposals / 작업이 고른 것: room_templates (템플릿 묶음이 쓴다) / 판의 검사: version_checks (W4a)
 
 ## 내보내는 이벤트
 - `workshop.room.changed` `{ roomId }` (만들기 · 고치기 · 보관)
@@ -47,11 +49,13 @@
 - `workshop.brief.changed` `{ roomId, lineId }` (기억 줄 더함 · 끝냄 · 제안 · 정함)
 - `workshop.request.changed` `{ requestId, roomId, memberId, state }` (요청 · 정함 · 거둠)
 - `workshop.review.changed` `{ roomId, itemId, reviewId, state }` (검토 줄 섬 · 열림 · 끝남)
-- `task.task.requested` (task의 주제): 검토를 열 때 `{ requestId: room-review:<검토>, kind: room_review, payload: { room_id, reviewId, itemId, itemVersionId }, priority: -3 }`
+- `workshop.template.changed` `{ templateId, n }` (템플릿 만들기 · 새 버전 · 보관 · 제안 · 정함, W4a)
+- `task.task.requested` (task의 주제): 작업을 처음 보관할 때 회고 `{ requestId: room-retro:<작업>, kind: room_retro, payload: { room_id }, priority: -5 }` (W4a). 검토를 열 때 `{ requestId: room-review:<검토>, kind: room_review, payload: { room_id, reviewId, itemId, itemVersionId }, priority: -3 }`
 - 알림 (`WorkshopNotices`): 참여 청함(즉시, `workshop.grant.changed`의 state requested, 정하면 읽음으로), 작업장 요청(즉시 `workshop.request.pending`, 정하거나 거두면 읽음으로)
 
 ## 받는 이벤트
 - `workshop.item.versioned` → `ReviewQueueHandler`: 검토 먼저를 켠 작업의 회원 · 에이전트 버전이면 검토 한 줄 (버전마다 하나)
+- `workshop.item.versioned` → `TemplateCheckHandler`: 글 판이면 작업이 고른 글 템플릿의 규칙으로 검사해 한 줄씩 (W4a)
 - `workshop.grant.changed` · `workshop.room.changed` → `PenpotSyncHandler`: 그 작업(프로젝트면 그 아래 디자인 작업들)의 Penpot 팀을 맞춘다. 팀이 없으면 건너뛰고, 실패하면 던져 다시 시도
 
 ## 써도 되는 모듈

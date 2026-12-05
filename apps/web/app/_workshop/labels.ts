@@ -1,4 +1,13 @@
-import type { BriefLine, GrantLine, Item, ItemVersion, Role, Room, RoomRequest } from './types';
+import type {
+  BriefLine,
+  GrantLine,
+  Item,
+  ItemVersion,
+  Role,
+  Room,
+  RoomRequest,
+  TemplateLine,
+} from './types';
 
 // 작업장의 값 → 화면 문구 (docs/작업장.md 5장 권한, 4.1 결과물 종류)
 
@@ -94,3 +103,10 @@ export function reviewLabel(review: ItemVersion['review']): string | null {
   if (review.state === 'failed') return '검토 못 함';
   return review.skipReason === 'daily_limit' ? '검토 건너뜀 (하루 수)' : null;
 }
+
+/** 템플릿 종류 (W4a) */
+export const TEMPLATE_KIND_LABELS: Record<TemplateLine['kind'], string> = {
+  post: '글',
+  card: '카드뉴스',
+  screen: '화면',
+};

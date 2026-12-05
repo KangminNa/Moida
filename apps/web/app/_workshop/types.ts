@@ -24,6 +24,11 @@ import type {
   RoomListView,
   RoomView,
 } from '../../../server/src/modules/workshop/room/room.view';
+import type {
+  RoomTemplatesView,
+  TemplateDetailView,
+  TemplateListView,
+} from '../../../server/src/modules/workshop/template/template.view';
 
 // 작업장의 응답 모양 (docs/작업장.md 12.4 · 12.5): 서버 view에서 그대로 가져온다
 
@@ -62,3 +67,10 @@ export type Talk = ReturnType<RoomTalkView['toJSON']>;
 export type RoomKeyList = ReturnType<RoomKeyListView['toJSON']>;
 /** 만든 토큰: 원문(token)은 이 응답에 한 번 */
 export type RoomKeyMade = ReturnType<RoomKeyMadeView['toJSON']>;
+/** 템플릿 (W4a): 목록 · 하나(버전 · 회고의 제안) · 작업이 고른 것 */
+export type TemplateList = ReturnType<TemplateListView['toJSON']>;
+export type TemplateLine = TemplateList['templates'][number];
+export type TemplateDetail = ReturnType<TemplateDetailView['toJSON']>;
+export type TemplateVersion = TemplateDetail['versions'][number];
+export type TemplateProposal = TemplateDetail['proposals'][number];
+export type RoomTemplates = ReturnType<RoomTemplatesView['toJSON']>;

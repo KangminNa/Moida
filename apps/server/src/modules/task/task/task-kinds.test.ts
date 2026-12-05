@@ -11,7 +11,14 @@ import { TaskKinds } from './task-kinds';
 
 const ROOT = resolve(__dirname, '../../../../../..');
 const sorted = (list: readonly string[]) => [...list].sort();
-const NARROW = ['search_write', 'search_judge', 'search_tune', 'search_collect', 'room_review'];
+const NARROW = [
+  'search_write',
+  'search_judge',
+  'search_tune',
+  'search_collect',
+  'room_review',
+  'room_retro',
+];
 
 describe('작업 종류 목록', () => {
   test('필요한 권한은 에이전트가 가질 수 있는 권한이다 (agents.scopes의 값 목록)', () => {
@@ -43,7 +50,6 @@ describe('작업 종류 목록', () => {
     });
     assert.deepEqual(TaskKinds.SKILLS, {
       general: 'moida-work',
-      draft_post: 'moida-write',
       tidy_session: 'moida-tidy',
       browse: 'moida-browse',
       code: 'moida-code',
@@ -53,16 +59,8 @@ describe('작업 종류 목록', () => {
       search_tune: 'moida-search-tune',
       search_collect: 'moida-search-collect',
       room_review: 'moida-room-review',
+      room_retro: 'moida-room-retro',
     });
-  });
-
-  test('쉬는 종류(draft_post, 작업장 W4까지)는 맡기기 · 만들기에서 kind_closed', () => {
-    assert.ok(!TaskKinds.DELEGABLE.includes('draft_post'));
-    assert.throws(
-      () => TaskKinds.assertReady(['draft_post'], []),
-      (error: Error & { reason?: string }) => /W4/.test(error.message),
-    );
-    TaskKinds.assertReady(['general'], []);
   });
 
   test('도구를 좁힌 종류는 검색의 일 · 작업장 검토다 (Moida 3 S3 · S4, 작업장 W3e-2. 신고 검토는 2026-12-05 S9에 없앴다)', () => {
@@ -79,6 +77,10 @@ describe('작업 종류 목록', () => {
         'room_design_code',
         'room_design_comment',
       ]),
+    );
+    assert.deepEqual(
+      TaskKinds.toolsOf('room_retro'),
+      new Set(['room', 'room_template', 'template_propose']),
     );
     assert.deepEqual(
       TaskKinds.toolsOf('search_write'),
@@ -116,7 +118,9 @@ describe('작업 종류 목록', () => {
   test('작업장 검토는 검토자 역할 에이전트가 맡고 그 검토만 읽는다 (작업장 W3e-2)', () => {
     assert.equal(TaskKinds.roleOf('room_review'), 'reviewer');
     assert.deepEqual(TaskKinds.readsOf('room_review', { reviewId: 'v1' }), ['v1']);
-    for (const kind of TaskKinds.NAMES.filter((k) => k !== 'room_review'))
+    // 회고 (작업장 W4a): 보관한 작업을 돌아보고 템플릿 제안을 내는 일은 회고 에이전트가
+    assert.equal(TaskKinds.roleOf('room_retro'), 'retro');
+    for (const kind of TaskKinds.NAMES.filter((k) => !k.startsWith('room_')))
       assert.equal(TaskKinds.roleOf(kind), null, kind);
   });
 });

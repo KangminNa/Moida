@@ -146,7 +146,7 @@ describe('함께 든 스킬', () => {
   test('러너 전용 스킬은 사람의 AI 도구에 넣지 않는다', () => {
     const names = SkillPackage.bundled().map((skill) => skill.name);
     assert.ok(names.includes('moida-save'));
-    assert.equal(names.includes('moida-write'), false);
+    assert.equal(names.includes('moida-newsletter'), false);
   });
 });
 

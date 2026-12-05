@@ -52,6 +52,10 @@ import { SuggestionService } from './suggestion/suggestion.service';
 import { TalkController } from './talk/talk.api';
 import { TalkQuery } from './talk/talk.query';
 import { TalkService } from './talk/talk.service';
+import { TemplateController } from './template/template.api';
+import { TemplateCheckHandler } from './template/template.handler';
+import { TemplateQuery } from './template/template.query';
+import { TemplateService } from './template/template.service';
 import events from './workshop.events.json';
 import { WorkshopCollab } from './workshop-collab';
 import { WorkshopNotices } from './workshop-notices';
@@ -75,6 +79,9 @@ import { WorkshopTools } from './workshop-tools';
     ReviewService,
     ReviewQueueHandler,
     ReviewJob,
+    TemplateQuery,
+    TemplateService,
+    TemplateCheckHandler,
     BriefQuery,
     BriefService,
     RequestQuery,
@@ -125,6 +132,7 @@ import { WorkshopTools } from './workshop-tools';
     RoomKeyController,
     PenpotSettingsController,
     RoomPenpotController,
+    TemplateController,
   ],
   exports: [WorkshopTools],
 })
@@ -143,6 +151,7 @@ export class WorkshopModule implements OnModuleInit {
     private readonly keys: RoomKeyQuery,
     private readonly reviewQueue: ReviewQueueHandler,
     private readonly reviewJob: ReviewJob,
+    private readonly templateCheck: TemplateCheckHandler,
   ) {}
 
   onModuleInit(): void {
@@ -169,6 +178,8 @@ export class WorkshopModule implements OnModuleInit {
     // 검토 먼저 (W3e-2): 버전이 저장되면 줄 세우고, 때가 되면 검토 에이전트의 일을 연다
     this.workers.on(ReviewQueueHandler.TOPIC, this.reviewQueue);
     this.workers.every(this.reviewJob, ReviewJob.EVERY_MS);
+    // 템플릿 (W4a): 글의 새 판을 작업이 고른 글 템플릿의 규칙으로 검사해 남긴다
+    this.workers.on(TemplateCheckHandler.TOPIC, this.templateCheck);
     this.roomKeys.register({ open: (token, now) => this.keys.open(token, now) });
     this.rotation.register('Penpot 토큰', (actor) => this.penpotSettings.resealSecrets(actor));
   }

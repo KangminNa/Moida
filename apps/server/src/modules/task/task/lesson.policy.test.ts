@@ -47,7 +47,7 @@ describe('Lessons', () => {
     const lesson = {
       id: 'l-1',
       space_id: 's',
-      skill: 'moida-write',
+      skill: 'moida-newsletter',
       seq: 3,
       body: '제목은 40자 안으로',
       status: 'active',
@@ -63,6 +63,6 @@ describe('Lessons', () => {
       retired_at: null,
     } as const;
     const { lessons } = Lessons.fields([], [lesson]);
-    assert.equal(lessons, '- [moida-write/L3] active · 도움 2 · 해로움 1: 제목은 40자 안으로');
+    assert.equal(lessons, '- [moida-newsletter/L3] active · 도움 2 · 해로움 1: 제목은 40자 안으로');
   });
 });

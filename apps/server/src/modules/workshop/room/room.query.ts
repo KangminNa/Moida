@@ -85,6 +85,7 @@ export class RoomQuery extends BaseQuery {
         daily: room.review_daily,
         today: await ReviewQuery.today(this.sql, room.id, now),
       },
+      room.retro,
     );
   }
 

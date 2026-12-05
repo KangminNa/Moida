@@ -1,5 +1,5 @@
 // 교훈 줄의 도움 · 해로움 세기 (Moida 2 S4c, 배운 규칙의 RuleMarks를 스킬의 교훈으로 옮김). 상태 없음.
-// 에이전트는 답 끝에 "따른 교훈: moida-write/L3, moida-code/L1" 한 줄을 적고(SKILL.md의 "## 교훈" 안내), 서버가 submit_result에서
+// 에이전트는 답 끝에 "따른 교훈: moida-newsletter/L3, moida-code/L1" 한 줄을 적고(SKILL.md의 "## 교훈" 안내), 서버가 submit_result에서
 // 그 줄을 떼어 result.lessons(이름 목록)로 둔다. 검토자는 판정 JSON의 lessons에 이름마다 helpful · harmful을 적을 수 있다
 // (틀 result-review). 둘 다 AI가 쓴 글이라 모양을 믿지 않는다: 이름 모양이 아니거나 너무 많으면 버린다.
 // 세는 근거(source)는 판정 작업 · 결재마다 하나라 두 번 와도 한 번만 센다

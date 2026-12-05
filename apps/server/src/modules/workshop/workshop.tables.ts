@@ -314,6 +314,15 @@ export interface RoomRequestRow {
 }
 export type RoomRequestNew = Partial<RoomRequestRow> & Pick<RoomRequestRow, 'id' | 'space_id' | 'room_id' | 'member_id' | 'body' | 'request_id'>;
 
+/** workshop.room_templates */
+export interface RoomTemplateRow {
+  room_id: string;
+  template_id: string;
+  space_id: string;
+  created_at: Date;
+}
+export type RoomTemplateNew = Partial<RoomTemplateRow> & Pick<RoomTemplateRow, 'room_id' | 'template_id' | 'space_id'>;
+
 /** workshop.rooms.kind (값 목록 CHECK) */
 export const ROOM_KIND = ['blog', 'design'] as const;
 export type RoomKind = (typeof ROOM_KIND)[number];
@@ -337,6 +346,7 @@ export interface RoomRow {
   talk_budget_micros: number | null;
   review_first: boolean;
   review_daily: number;
+  retro: boolean;
 }
 export type RoomNew = Partial<RoomRow> & Pick<RoomRow, 'id' | 'space_id' | 'kind' | 'name'>;
 
@@ -372,3 +382,73 @@ export interface SuggestionRow {
   review_id: string | null;
 }
 export type SuggestionNew = Partial<SuggestionRow> & Pick<SuggestionRow, 'id' | 'space_id' | 'room_id' | 'item_id' | 'base_n' | 'body' | 'by_kind'>;
+
+/** workshop.template_proposals.state (값 목록 CHECK) */
+export const TEMPLATE_PROPOSAL_STATE = ['pending', 'accepted', 'rejected'] as const;
+export type TemplateProposalState = (typeof TEMPLATE_PROPOSAL_STATE)[number];
+/** workshop.template_proposals */
+export interface TemplateProposalRow {
+  id: string;
+  space_id: string;
+  template_id: string;
+  room_id: string;
+  task_id: string | null;
+  base_n: number;
+  guide: string;
+  rules: unknown;
+  reason: string;
+  state: TemplateProposalState;
+  decided_at: Date | null;
+  version: number;
+  created_at: Date;
+}
+export type TemplateProposalNew = Partial<TemplateProposalRow> & Pick<TemplateProposalRow, 'id' | 'space_id' | 'template_id' | 'room_id' | 'base_n' | 'guide' | 'reason'>;
+
+/** workshop.template_versions.by_kind (값 목록 CHECK) */
+export const TEMPLATE_VERSION_BY_KIND = ['owner', 'agent'] as const;
+export type TemplateVersionByKind = (typeof TEMPLATE_VERSION_BY_KIND)[number];
+/** workshop.template_versions */
+export interface TemplateVersionRow {
+  id: string;
+  template_id: string;
+  n: number;
+  guide: string;
+  rules: unknown;
+  html: string | null;
+  css: string | null;
+  width: number | null;
+  height: number | null;
+  by_kind: TemplateVersionByKind;
+  proposal_id: string | null;
+  note: string;
+  created_at: Date;
+}
+export type TemplateVersionNew = Partial<TemplateVersionRow> & Pick<TemplateVersionRow, 'id' | 'template_id' | 'n' | 'by_kind'>;
+
+/** workshop.templates.kind (값 목록 CHECK) */
+export const TEMPLATE_KIND = ['post', 'card', 'screen'] as const;
+export type TemplateKind = (typeof TEMPLATE_KIND)[number];
+/** workshop.templates */
+export interface TemplateRow {
+  id: string;
+  space_id: string;
+  project_id: string | null;
+  kind: TemplateKind;
+  name: string;
+  last_n: number;
+  archived_at: Date | null;
+  version: number;
+  created_at: Date;
+}
+export type TemplateNew = Partial<TemplateRow> & Pick<TemplateRow, 'id' | 'space_id' | 'kind' | 'name'>;
+
+/** workshop.version_checks */
+export interface VersionCheckRow {
+  id: string;
+  space_id: string;
+  item_version_id: string;
+  template_version_id: string;
+  issues: unknown;
+  created_at: Date;
+}
+export type VersionCheckNew = Partial<VersionCheckRow> & Pick<VersionCheckRow, 'id' | 'space_id' | 'item_version_id' | 'template_version_id'>;

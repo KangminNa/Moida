@@ -35,6 +35,8 @@ type VersionLine = Omit<ItemVersionRow, 'blob_hash' | 'source_blob_hash'> & {
   review_summary: string | null;
   review_skip_reason: ReviewRow['skip_reason'];
   review_ended_at: Date | null;
+  /** 템플릿 규칙 검사 (W4a): [{ template, n, issues }] */
+  checks: { template: string; n: number; issues: { code: string; message: string }[] }[];
 };
 
 /**
@@ -254,7 +256,13 @@ export class ItemQuery extends BaseQuery {
         v.blob_hash IS NOT NULL AS has_file, v.source_bytes, v.penpot_revn, v.output_id, v.by_kind, v.by_id,
         v.engine, v.note, v.created_at,
         r.id AS review_id, r.state AS review_state, r.verdict AS review_verdict, r.summary AS review_summary,
-        r.skip_reason AS review_skip_reason, r.ended_at AS review_ended_at
+        r.skip_reason AS review_skip_reason, r.ended_at AS review_ended_at,
+        (SELECT coalesce(jsonb_agg(jsonb_build_object('template', t.name, 'n', tv.n, 'issues', c.issues)
+            ORDER BY t.name), '[]'::jsonb)
+          FROM workshop.version_checks c
+          JOIN workshop.template_versions tv ON tv.id = c.template_version_id
+          JOIN workshop.templates t ON t.id = tv.template_id
+          WHERE c.item_version_id = v.id) AS checks
       FROM workshop.item_versions v
       LEFT JOIN workshop.reviews r ON r.item_version_id = v.id
       WHERE v.item_id = ANY(${itemIds as string[]}::uuid[])
@@ -295,6 +303,7 @@ export class ItemQuery extends BaseQuery {
                     skip_reason: v.review_skip_reason,
                     ended_at: v.review_ended_at,
                   },
+              v.checks,
             ),
         ),
       open.filter((s) => s.item_id === item.id).map((s) => new SuggestionView(s)),

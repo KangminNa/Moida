@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseQuery, Database } from '../../platform';
 import { RoomQuery } from '../room/room.query';
+import { TemplateQuery } from '../template/template.query';
 import { rooms } from '../workshop.schema';
 import type { BriefLineRow } from '../workshop.tables';
 import { BriefView, type RoomChangeRow, RoomJobView } from './brief.view';
@@ -19,6 +20,7 @@ export class BriefQuery extends BaseQuery {
   constructor(
     db: Database,
     private readonly rooms: RoomQuery,
+    private readonly templates: TemplateQuery,
   ) {
     super(db);
   }
@@ -61,6 +63,12 @@ export class BriefQuery extends BaseQuery {
         FROM workshop.comments c
         WHERE c.room_id = ${room.id} AND c.created_at > ${from}
       ) x ORDER BY created_at DESC LIMIT ${BriefQuery.CHANGES}`;
-    return new RoomJobView(room, lines, [...changes].reverse(), since);
+    return new RoomJobView(
+      room,
+      lines,
+      [...changes].reverse(),
+      since,
+      await this.templates.forJob(actor, room.id),
+    );
   }
 }

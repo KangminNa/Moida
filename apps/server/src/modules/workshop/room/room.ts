@@ -15,6 +15,8 @@ import { RoomView } from './room.view';
 // 지우지 않고 보관한다: 보관한 작업에는 새 결과물 · 판 · 참여가 생기지 않는다
 export class Room extends TableEntity<RoomRow, RoomNew> {
   static readonly CHANGED = 'workshop.room.changed';
+  /** 회고는 급하지 않다: 검토(-3)보다 뒤 */
+  private static readonly RETRO_PRIORITY = -5;
 
   private static readonly RULES: ColumnRules<RoomRow> = {
     project_id: (v) => (v === null || v === undefined || v === '' ? null : String(v)),
@@ -38,6 +40,8 @@ export class Room extends TableEntity<RoomRow, RoomNew> {
     },
     // 검토 먼저 (W3e-2, docs/작업장.md 14.6): 켜면 회원 · 에이전트의 새 버전마다 검토 에이전트가 먼저 본다
     review_first: (v) => v === true,
+    // 끝내면(보관) 고른 템플릿마다 새 버전 제안 일 (W4a, docs/작업장.md 15.1)
+    retro: (v) => v !== false,
     review_daily: (v) => {
       const n = Number(v);
       if (!Number.isInteger(n) || n < 1 || n > 100)
@@ -97,10 +101,25 @@ export class Room extends TableEntity<RoomRow, RoomNew> {
     this.touch(now);
   }
 
-  /** 보관하기 · 되돌리기 */
-  archive(archived: boolean, now: Date): void {
+  /**
+   * 보관하기 · 되돌리기. 처음 보관할 때 회고를 켰고(retro) 고른 템플릿(templates)이 있으면
+   * 기획자 에이전트의 회고 일(room_retro)을 연다 (W4a, docs/작업장.md 15.1). 작업마다 한 번 (requestId)
+   */
+  archive(archived: boolean, now: Date, templates = 0): void {
+    const opening = archived && !this.archived && this.row.retro && templates > 0;
     this.put('state', archived ? 'archived' : 'active');
     this.touch(now);
+    if (!opening) return;
+    this.record(
+      new DomainEvent('task.task.requested', 1, this.row.space_id, {
+        requestId: `room-retro:${this.id}`,
+        kind: 'room_retro',
+        title: `회고 · ${this.row.name}`.slice(0, 200),
+        instruction: `보관한 작업을 돌아보고 고른 템플릿의 안내 · 규칙을 고칠 제안을 내요. room_id: ${this.id}`,
+        payload: { room_id: this.id },
+        priority: Room.RETRO_PRIORITY,
+      }),
+    );
   }
 
   /** 보관한 작업에는 쓰지 않는다 */

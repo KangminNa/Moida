@@ -60,7 +60,7 @@ export class Lessons {
     };
   }
 
-  /** 교훈 한 줄: "- [moida-write/L3] active · 도움 2 · 해로움 1: 글" */
+  /** 교훈 한 줄: "- [moida-newsletter/L3] active · 도움 2 · 해로움 1: 글" */
   private static lessonLine(l: SkillLessonRow): string {
     return `- [${l.skill}/L${l.seq}] ${l.status} · 도움 ${l.helpful} · 해로움 ${l.harmful}: ${l.body}`;
   }

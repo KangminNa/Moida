@@ -80,3 +80,35 @@ test('대표의 일에는 끝내기 전에 room_brief로 적으라고 하고, �
   assert.equal(prompt.split('# 작업: ').length, 2, '한 번만');
   assert.match(prompt, /이 회차를 끝내기 전에 room_brief로/);
 });
+
+test('고른 템플릿을 이름 · 종류 · 버전 · 기계 검사 · 안내로 그린다 (작업장 W4a)', () => {
+  const room = JobRoom.from(
+    Json.of({
+      room: {
+        ...ROOM,
+        templates: [
+          {
+            id: 't1',
+            kind: 'post',
+            name: '뉴스레터',
+            n: 3,
+            guide: '짧은 문장으로 씁니다.',
+            rules: { banned: ['혁신'], minChars: 300, headingMax: 2 },
+          },
+          { id: 't2', kind: 'card', name: '봄 카드', n: 1, guide: '', rules: {} },
+        ],
+      },
+    }),
+  );
+  assert.ok(room);
+  const part = room.part(PACK);
+  assert.match(part, /# 이 작업이 고른 템플릿/);
+  assert.match(
+    part,
+    /- \*\*뉴스레터\*\* \(글 템플릿 v3, template_id: t1\)\n기계 검사: 쓰지 않을 말: 혁신 · 글자 수\(공백 빼고\) 300~ · 제목은 ##까지\n짧은 문장으로 씁니다\./,
+  );
+  assert.match(part, /- \*\*봄 카드\*\* \(카드뉴스 템플릿 v1, template_id: t2\)/);
+  const none = JobRoom.from(Json.of({ room: ROOM }));
+  assert.ok(none);
+  assert.equal(none.part(PACK).includes('고른 템플릿'), false);
+});

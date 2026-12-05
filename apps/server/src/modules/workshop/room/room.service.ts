@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { type Actor, Database, EntityService, Idempotency, type Sql } from '../../platform';
 import { ProjectQuery } from '../../task';
+import { TemplateQuery } from '../template/template.query';
 import { Room } from './room';
 import type { CreateRoomInput, EditRoomInput } from './room.input';
 import { RoomRepository } from './room.repository';
@@ -14,6 +15,7 @@ export class RoomService extends EntityService<Room> {
   constructor(
     db: Database,
     private readonly projects: ProjectQuery,
+    private readonly templates: TemplateQuery,
   ) {
     super(db);
   }
@@ -45,10 +47,12 @@ export class RoomService extends EntityService<Room> {
       actor.assertOwner();
       await this.projects.assertLive(actor, projectId);
     }
+    // 보관할 때 회고(W4a)를 열지 정하려고 고른 템플릿 수를 먼저 센다
+    const templates = req.archived === true ? await this.templates.pickedCount(actor, req.id) : 0;
     const room = await this.changeAsOwner(actor, req, (r) => {
       const now = new Date();
       r.edit(req.changes, now);
-      if (req.archived !== null) r.archive(req.archived, now);
+      if (req.archived !== null) r.archive(req.archived, now, templates);
     });
     return room.view();
   }

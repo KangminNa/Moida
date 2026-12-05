@@ -12,7 +12,10 @@ import type {
   RoomKeyList,
   RoomList,
   RoomRequestList,
+  RoomTemplates,
   Talk,
+  TemplateDetail,
+  TemplateList,
 } from './types';
 
 // 작업장의 읽기 (docs/작업장.md 12.4 · 12.5). 변경 신호(/api/stream)는 관리자에게만 열린다:
@@ -120,5 +123,34 @@ export function useRoomKeys(id: string) {
     `room-keys:${id}`,
     () => api<RoomKeyList>('GET', `/api/rooms/${id}/keys`),
     null,
+  );
+}
+
+/** 템플릿 (W4a) */
+const TEMPLATE_TOPICS = ['workshop.template.changed'];
+
+export function useTemplates() {
+  return useLiveValue(
+    'templates',
+    () => api<TemplateList>('GET', '/api/templates'),
+    TEMPLATE_TOPICS,
+  );
+}
+
+/** 템플릿 하나: 버전들 · 회고의 제안들 */
+export function useTemplate(id: string) {
+  return useLiveValue(
+    `template:${id}`,
+    () => api<TemplateDetail>('GET', `/api/templates/${id}`),
+    TEMPLATE_TOPICS,
+  );
+}
+
+/** 작업이 고른 템플릿 (세 개까지) */
+export function useRoomTemplates(id: string) {
+  return useLiveValue(
+    `room-templates:${id}`,
+    () => api<RoomTemplates>('GET', `/api/rooms/${id}/templates`),
+    TEMPLATE_TOPICS,
   );
 }

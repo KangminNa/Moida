@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { BriefLineByKind, BriefLineEndedBy, BriefLineSection, CommentByKind, DesignRunActorKind, GrantRole, GrantState, GrantVia, ItemByKind, ItemDraftUpdatedByKind, ItemKind, ItemVersionByKind, JoinLinkRole, PenpotMemberRole, ReviewSkipReason, ReviewState, ReviewVerdict, RoomKeyRevokedBy, RoomKind, RoomRequestState, RoomState, SuggestionByKind, SuggestionClosedByKind, SuggestionState } from './workshop.tables';
+import type { BriefLineByKind, BriefLineEndedBy, BriefLineSection, CommentByKind, DesignRunActorKind, GrantRole, GrantState, GrantVia, ItemByKind, ItemDraftUpdatedByKind, ItemKind, ItemVersionByKind, JoinLinkRole, PenpotMemberRole, ReviewSkipReason, ReviewState, ReviewVerdict, RoomKeyRevokedBy, RoomKind, RoomRequestState, RoomState, SuggestionByKind, SuggestionClosedByKind, SuggestionState, TemplateKind, TemplateProposalState, TemplateVersionByKind } from './workshop.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const workshopSchema = pgSchema('workshop');
@@ -247,6 +247,14 @@ export const roomRequests = workshopSchema.table('room_requests', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
+/** workshop.room_templates */
+export const roomTemplates = workshopSchema.table('room_templates', {
+  room_id: uuid('room_id').notNull(),
+  template_id: uuid('template_id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
 /** workshop.rooms */
 export const rooms = workshopSchema.table('rooms', {
   id: uuid('id').notNull(),
@@ -264,6 +272,7 @@ export const rooms = workshopSchema.table('rooms', {
   talk_budget_micros: bigint('talk_budget_micros', { mode: 'number' }),
   review_first: boolean('review_first').notNull(),
   review_daily: integer('review_daily').notNull(),
+  retro: boolean('retro').notNull(),
 });
 
 /** workshop.suggestions */
@@ -287,4 +296,61 @@ export const suggestions = workshopSchema.table('suggestions', {
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   review_id: uuid('review_id'),
+});
+
+/** workshop.template_proposals */
+export const templateProposals = workshopSchema.table('template_proposals', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  template_id: uuid('template_id').notNull(),
+  room_id: uuid('room_id').notNull(),
+  task_id: uuid('task_id'),
+  base_n: integer('base_n').notNull(),
+  guide: text('guide').notNull(),
+  rules: jsonb('rules').notNull(),
+  reason: text('reason').notNull(),
+  state: text('state').$type<TemplateProposalState>().notNull(),
+  decided_at: timestamp('decided_at', { withTimezone: true }),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** workshop.template_versions */
+export const templateVersions = workshopSchema.table('template_versions', {
+  id: uuid('id').notNull(),
+  template_id: uuid('template_id').notNull(),
+  n: integer('n').notNull(),
+  guide: text('guide').notNull(),
+  rules: jsonb('rules').notNull(),
+  html: text('html'),
+  css: text('css'),
+  width: integer('width'),
+  height: integer('height'),
+  by_kind: text('by_kind').$type<TemplateVersionByKind>().notNull(),
+  proposal_id: uuid('proposal_id'),
+  note: text('note').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** workshop.templates */
+export const templates = workshopSchema.table('templates', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  project_id: uuid('project_id'),
+  kind: text('kind').$type<TemplateKind>().notNull(),
+  name: text('name').notNull(),
+  last_n: integer('last_n').notNull(),
+  archived_at: timestamp('archived_at', { withTimezone: true }),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** workshop.version_checks */
+export const versionChecks = workshopSchema.table('version_checks', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  item_version_id: uuid('item_version_id').notNull(),
+  template_version_id: uuid('template_version_id').notNull(),
+  issues: jsonb('issues').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });

@@ -86,5 +86,26 @@
       "body": "댓글 (2000자까지)",
       "review_id": "검토 일이면 그 검토 id. 댓글이 그 검토의 교정이 된다"
     }
+  },
+  "room_template": {
+    "description": "이 작업이 고른 템플릿 하나의 마지막 버전 전체를 준다: 안내(guide) · 기계 검사 규칙(rules), 카드뉴스는 슬롯 HTML(data-slot) · 토큰 CSS · 크기. 지시문의 room.templates에는 html · css가 빠져 있으니 카드뉴스를 만들 때 이것으로 읽는다.",
+    "input": {
+      "template_id": "템플릿 id (room.templates[].id)"
+    }
+  },
+  "template_propose": {
+    "description": "회고 일의 결과: 이 작업에서 배운 것으로 템플릿의 안내 · 규칙을 고친 새 판을 제안한다. 템플릿을 바로 고치지 않고 관리자가 받으면 새 버전이 된다. 작업 × 템플릿마다 한 번 (이미 있으면 proposal_exists). base_n은 읽은 버전 번호.",
+    "input": {
+      "request_id": "같은 요청을 두 번 보내도 한 번만 (아무 글자)",
+      "template_id": "템플릿 id (room.templates[].id)",
+      "base_n": "읽은 템플릿 버전 번호 (room.templates[].n)",
+      "guide": "고친 안내 전체 (md, 8000자까지). 비우면 안내 없음",
+      "rules": "고친 규칙 전체: banned(금지 표현 목록) · minChars · maxChars(공백 뺀 글자 수) · headingMax(가장 깊은 제목 단계)",
+      "reason": "무엇을 왜 바꾸는지: 이 작업의 어떤 피드백 · 결정에서 왔는지 (1000자까지)",
+      "rules.banned": "금지 표현 목록 (100개 · 한 말 50자까지, 대소문자 무시)",
+      "rules.minChars": "공백을 뺀 글자 수의 아래 한도",
+      "rules.maxChars": "공백을 뺀 글자 수의 위 한도",
+      "rules.headingMax": "가장 깊은 제목 단계 (1~6, # 수)"
+    }
   }
 }

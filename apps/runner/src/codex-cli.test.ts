@@ -25,24 +25,24 @@ let skills: string;
 const job = (more: object = {}): Job =>
   Job.from(
     Json.of({
-      task: { id: 'task-1', kind: 'draft_post', title: '초안', payload: {} },
+      task: { id: 'task-1', kind: 'room_review', title: '초안', payload: {} },
       instruction: '글을 써 주세요',
       agent: { name: '글쓰기', role: '', tool: 'codex' },
       run_token: 'run-token-secret',
-      skill: 'moida-write',
+      skill: 'moida-newsletter',
       ...more,
     }),
   );
 
 before(async () => {
   skills = await mkdtemp(join(tmpdir(), 'codex-skills-'));
-  await rm(join(skills, 'moida-write'), { recursive: true, force: true });
+  await rm(join(skills, 'moida-newsletter'), { recursive: true, force: true });
   await writeFile(join(skills, 'README'), '');
-  const dir = join(skills, 'moida-write');
+  const dir = join(skills, 'moida-newsletter');
   await (await import('node:fs/promises')).mkdir(dir);
   await writeFile(
     join(dir, 'SKILL.md'),
-    '---\nname: moida-write\n---\n초안은 app_row_save로 저장한다.\n',
+    '---\nname: moida-newsletter\n---\n글은 save_article로 낸다.\n',
   );
 });
 
@@ -141,9 +141,9 @@ describe('Codex 설정', () => {
   });
 
   test('스킬은 셸 없이 읽을 수 없어 지시문에 넣는다', () => {
-    const prompt = job().prompt(REPO_PROMPTS, false, '초안은 app_row_save로 저장한다.');
-    assert.match(prompt, /# 스킬: moida-write/);
-    assert.match(prompt, /app_row_save로 저장한다/);
+    const prompt = job().prompt(REPO_PROMPTS, false, '글은 save_article로 낸다.');
+    assert.match(prompt, /# 스킬: moida-newsletter/);
+    assert.match(prompt, /save_article로 낸다/);
   });
 
   test('auth.json 안의 토큰은 로그에서 지울 값이다', () => {

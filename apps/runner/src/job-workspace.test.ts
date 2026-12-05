@@ -24,7 +24,7 @@ let skillsDir: string;
 
 before(() => {
   skillsDir = mkdtempSync(join(tmpdir(), 'moida-skills-'));
-  const skill = join(skillsDir, 'moida-write');
+  const skill = join(skillsDir, 'moida-newsletter');
   mkdirSync(join(skill, 'references'), { recursive: true });
   mkdirSync(join(skill, 'agents', 'claude'), { recursive: true });
   writeFileSync(join(skill, 'SKILL.md'), '# 글쓰기\n{{SKILL_DIR}}/references/style.md를 읽는다');
@@ -54,9 +54,9 @@ describe('일의 자리', () => {
   });
 
   test('스킬이 있으면 설정 폴더에 넣고 하위 에이전트와 숨김 파일은 뺀다', async () => {
-    const workspace = await open('moida-write');
+    const workspace = await open('moida-newsletter');
     assert.equal(workspace.skillReady, true);
-    const to = join(workspace.configDir, 'skills', 'moida-write');
+    const to = join(workspace.configDir, 'skills', 'moida-newsletter');
     assert.equal(
       readFileSync(join(to, 'SKILL.md'), 'utf8'),
       `# 글쓰기\n${to}/references/style.md를 읽는다`,
@@ -68,7 +68,7 @@ describe('일의 자리', () => {
   });
 
   test('스킬이 없거나 이름이 수상하면 스킬 없이 만든다', async () => {
-    for (const skill of ['moida-tidy', 'not-a-skill', '../moida-write', '/etc', 'A B']) {
+    for (const skill of ['moida-tidy', 'not-a-skill', '../moida-newsletter', '/etc', 'A B']) {
       const workspace = await open(skill);
       assert.equal(workspace.skillReady, false, skill);
       await workspace.remove();
@@ -194,7 +194,7 @@ describe('AI CLI 부르기', () => {
   });
 
   test('스킬이 있을 때만 Skill 도구를 준다', async () => {
-    const workspace = await open('moida-write');
+    const workspace = await open('moida-newsletter');
     const args = [...cli.args(workspace)];
     assert.equal(args[args.indexOf('--tools') + 1], 'Read,Write,Edit,Skill');
     assert.ok(args.includes('Skill'));
@@ -273,9 +273,9 @@ describe('지시문', () => {
   });
 
   test('스킬은 넣어 둔 때만 말한다', () => {
-    const skilled = job({ skill: 'moida-write' });
-    assert.ok(skilled.prompt(REPO_PROMPTS, true).includes('moida-write'));
-    assert.equal(skilled.prompt(REPO_PROMPTS, false).includes('moida-write'), false);
+    const skilled = job({ skill: 'moida-newsletter' });
+    assert.ok(skilled.prompt(REPO_PROMPTS, true).includes('moida-newsletter'));
+    assert.equal(skilled.prompt(REPO_PROMPTS, false).includes('moida-newsletter'), false);
   });
 
   test('내 팀과 위임하는 법, 하위 작업의 결과를 담는다', () => {
@@ -286,7 +286,7 @@ describe('지시문', () => {
           name: '글쓰기 팀원',
           role: '초안을 쓴다\n둘째 줄',
           status: 'active',
-          kinds: ['general', 'draft_post'],
+          kinds: ['general', 'room_review'],
         },
       ],
       subtask_results: [
@@ -310,7 +310,7 @@ describe('지시문', () => {
     }).prompt(REPO_PROMPTS, false);
     assert.ok(
       prompt.includes(
-        '글쓰기 팀원 (agent_id: w1): 초안을 쓴다 · 맡길 수 있는 일: general, draft_post',
+        '글쓰기 팀원 (agent_id: w1): 초안을 쓴다 · 맡길 수 있는 일: general, room_review',
       ),
     );
     assert.equal(prompt.includes('둘째 줄'), false);
@@ -733,22 +733,22 @@ describe('서버가 실어 보낸 스킬', () => {
   const withPackage = (pkg: unknown) =>
     Job.from(
       Json.of({
-        task: { id: 'task-1', kind: 'draft_post', title: '초안', payload: {} },
+        task: { id: 'task-1', kind: 'room_review', title: '초안', payload: {} },
         instruction: '글을 써 주세요',
         agent: { name: '글쓰기', role: '', tool: 'claude' },
         run_token: 'run-token',
-        skill: 'moida-write',
+        skill: 'moida-newsletter',
         skill_package: pkg,
       }),
     );
   const pkg = {
-    name: 'moida-write',
+    name: 'moida-newsletter',
     source: 'console',
     revision: 3,
     hash: 'a'.repeat(64),
     files: {
       'SKILL.md':
-        '---\nname: moida-write\nmoida-where: runner\n---\n콘솔 판. {{SKILL_DIR}}/references/style.md를 읽는다',
+        '---\nname: moida-newsletter\nmoida-where: runner\n---\n콘솔 판. {{SKILL_DIR}}/references/style.md를 읽는다',
       'references/style.md': '콘솔 문체',
     },
   };
@@ -758,7 +758,7 @@ describe('서버가 실어 보낸 스킬', () => {
     assert.equal(job.skillPackage?.revision, 3);
     const cli = new ClaudeCli('claude', 'oauth-token', 'http://x/mcp', skillsDir);
     const workspace = await cli.open(job);
-    const to = join(workspace.configDir, 'skills', 'moida-write');
+    const to = join(workspace.configDir, 'skills', 'moida-newsletter');
     assert.equal(workspace.skillReady, true);
     assert.equal(
       readFileSync(join(to, 'SKILL.md'), 'utf8').includes(`${to}/references/style.md`),
@@ -784,7 +784,7 @@ describe('서버가 실어 보낸 스킬', () => {
     const workspace = await new ClaudeCli('claude', 'oauth-token', 'http://x/mcp', skillsDir).open(
       old,
     );
-    assert.equal(workspace.skillReady, true, '옛 서버: 디스크의 moida-write');
+    assert.equal(workspace.skillReady, true, '옛 서버: 디스크의 moida-newsletter');
     await workspace.remove();
   });
 });

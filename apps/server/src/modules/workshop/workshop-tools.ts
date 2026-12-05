@@ -10,6 +10,7 @@ import {
 } from './design/design.tool';
 import { RoomPutTool, RoomTool } from './item/item.tool';
 import { RoomReviewDoneTool } from './review/review.tool';
+import { RoomTemplateTool, TemplateProposeTool } from './template/template.tool';
 import texts from './workshop.tools.ko.json';
 
 // workshop이 AI에게 여는 MCP 도구 목록 (docs/작업장.md 12.6). 새 도구는 여기에만 더한다 (mcp 모듈은 모으기만 한다)
@@ -27,6 +28,8 @@ export class WorkshopTools {
     RoomDesignApiTool,
     RoomDesignShotTool,
     RoomDesignCommentTool,
+    RoomTemplateTool,
+    TemplateProposeTool,
   ];
 
   readonly tools: readonly BaseTool[];
@@ -44,7 +47,10 @@ export class WorkshopTools {
     designApi: RoomDesignApiTool,
     designShot: RoomDesignShotTool,
     designComment: RoomDesignCommentTool,
+    template: RoomTemplateTool,
+    propose: TemplateProposeTool,
   ) {
+    // 템플릿 (W4a): 읽기 room_template, 회고의 제안 template_propose
     // 디자인 도구 (W3f-1): Moida가 Moda 에이전트의 키로 Penpot MCP를 부른다
     this.tools = [
       room,
@@ -57,6 +63,8 @@ export class WorkshopTools {
       designApi,
       designShot,
       designComment,
+      template,
+      propose,
     ];
   }
 }

@@ -12,6 +12,8 @@ const COLUMNS: ColumnReaders<RoomRow> = {
   /** 검토 먼저 (W3e-2): 켜기 · 하루 검토 수 */
   review_first: (f, n) => f.boolean(n),
   review_daily: (f, n) => f.integer(n, 1, 100),
+  /** 끝내면 템플릿 새 버전 제안 (W4a) */
+  retro: (f, n) => f.boolean(n),
 };
 
 /** 만들기 { requestId, kind, name, goal?, projectId? } */
@@ -33,7 +35,7 @@ export class CreateRoomInput extends BaseRequest {
   }
 }
 
-/** 고치기 { version, name?, goal?, projectId?, archived?, talkBudget? (USD · null), reviewFirst?, reviewDaily? } */
+/** 고치기 { version, name?, goal?, projectId?, archived?, talkBudget? (USD · null), reviewFirst?, reviewDaily?, retro? } */
 export class EditRoomInput extends BaseRequest {
   private constructor(
     readonly id: string,

@@ -14,6 +14,13 @@ const AGENTS_HREF = '/admin/agents';
 export const PROJECTS_HREF = '/admin/projects';
 /** 작업장의 작업 (docs/작업장.md 12.8): 목록과 작업 하나(/admin/rooms/<id>) */
 export const ROOMS_HREF = '/admin/rooms';
+/** 템플릿 (작업장 W4a, docs/작업장.md 15.1): 작업이 골라 쓰는 글 · 카드뉴스 · 화면의 틀 */
+export const TEMPLATES_HREF = '/admin/templates';
+/** 작업 화면의 탭: 작업 · 템플릿 */
+const ROOM_PAGES = [
+  { href: ROOMS_HREF, name: '작업' },
+  { href: TEMPLATES_HREF, name: '템플릿' },
+];
 /** 뉴스레터 공간의 첫 화면: 검색 시험대 (docs/작업장.md 3장) */
 const SEARCH_HREF = '/admin/search';
 /** 보관함 (2차 5단계): 결과물 · 스크랩 · 세션 · 위키를 한 목록으로. S6부터 대화 화면의 탭 */
@@ -124,8 +131,8 @@ export const DOCK: readonly {
     icon: 'box',
     space: 'work',
     side: false,
-    tabs: [],
-    pages: [{ href: ROOMS_HREF, name: '작업' }],
+    tabs: ROOM_PAGES,
+    pages: ROOM_PAGES,
   },
 ];
 

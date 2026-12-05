@@ -61,6 +61,8 @@ export class RoomJobView {
     private readonly lines: readonly Readonly<BriefLineRow>[],
     private readonly changes: readonly RoomChangeRow[],
     private readonly since: Date | null,
+    /** 작업이 고른 템플릿 (W4a, TemplateJobLineView) */
+    private readonly templates: readonly { toJSON(): unknown }[],
   ) {}
 
   toJSON() {
@@ -78,6 +80,7 @@ export class RoomJobView {
         proposed_end: l.proposed_end,
       })),
       since: this.since?.toISOString() ?? null,
+      templates: this.templates,
       changes: this.changes.map((c) =>
         c.change === 'version'
           ? {

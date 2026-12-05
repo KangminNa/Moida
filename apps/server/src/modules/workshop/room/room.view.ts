@@ -98,6 +98,8 @@ export class RoomDetailView {
     private readonly month: string,
     /** 검토 먼저 (W3e-2): 켬 · 하루 수 · 오늘 연 수 (Asia/Seoul, 건너뛴 것 빼고) */
     private readonly review: { on: boolean; daily: number; today: number },
+    /** 끝내면 템플릿 새 버전 제안 (W4a) */
+    private readonly retro: boolean,
   ) {}
 
   toJSON() {
@@ -113,6 +115,7 @@ export class RoomDetailView {
         month: this.month,
       },
       review: this.review,
+      retro: this.retro,
     };
   }
 }
