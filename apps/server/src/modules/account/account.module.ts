@@ -1,6 +1,13 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import { BlobStore, EventCatalog, HostGate, PasswordHasher, SecretBox } from '../platform';
+import {
+  BlobStore,
+  EventCatalog,
+  HostGate,
+  MemberDirectory,
+  PasswordHasher,
+  SecretBox,
+} from '../platform';
 import events from './account.events.json';
 import { AccountNotices } from './account-notices';
 import { AccountSecurity } from './account-security';
@@ -12,6 +19,9 @@ import { OAuthController } from './device/oauth.api';
 import { ServerRunnerGateway } from './device/server-runner.gateway';
 import { ServerRunnerPolicy } from './device/server-runner.policy';
 import { ActorGuard } from './guard/actor.guard';
+import { MemberController } from './member/member.api';
+import { MemberQuery } from './member/member.query';
+import { MemberService } from './member/member.service';
 import { ExternalLoginController } from './owner/external-login.api';
 import { ExternalLoginQuery } from './owner/external-login.query';
 import { LoginController } from './owner/login.api';
@@ -25,8 +35,11 @@ import { InstallPolicy } from './space/install.policy';
 import { SpaceController } from './space/space.api';
 import { SpaceQuery } from './space/space.query';
 import { SpaceService } from './space/space.service';
+import { TermsController } from './terms/terms.api';
+import { TermsQuery } from './terms/terms.query';
+import { TermsService } from './terms/terms.service';
 
-// 블로그 공간, 주인(아이디·비밀번호 로그인 + 로그인 플러그인으로 연결한 외부 계정), 기기(MCP OAuth). 모든 요청의 요청자는 여기의 Guard가 정한다.
+// 블로그 공간, 주인(아이디·비밀번호 로그인 + 로그인 플러그인으로 연결한 외부 계정), 회원(메일 코드, 작업장 W1a), 기기(MCP OAuth). 모든 요청의 요청자는 여기의 Guard가 정한다.
 @Module({
   providers: [
     AccountNotices,
@@ -63,6 +76,10 @@ import { SpaceService } from './space/space.service';
     OwnerMailService,
     DeviceQuery,
     DeviceService,
+    TermsQuery,
+    TermsService,
+    MemberQuery,
+    MemberService,
     { provide: APP_GUARD, useClass: ActorGuard },
   ],
   controllers: [
@@ -73,6 +90,8 @@ import { SpaceService } from './space/space.service';
     ExternalLoginController,
     OAuthController,
     DeviceController,
+    MemberController,
+    TermsController,
   ],
   exports: [InstallPolicy, SpaceQuery, OwnerService, DeviceQuery, ServerRunnerGateway],
 })
@@ -81,6 +100,7 @@ export class AccountModule implements OnModuleInit {
     private readonly blobs: BlobStore,
     private readonly spaces: SpaceQuery,
     private readonly gate: HostGate,
+    private readonly directory: MemberDirectory,
   ) {}
 
   onModuleInit(): void {
@@ -94,5 +114,7 @@ export class AccountModule implements OnModuleInit {
       const space = await this.spaces.info(actor);
       return [space.siteUrl, space.spaceId];
     });
+    // 회원 주소록 (작업장 W1a): search가 구독 메일 · 내 정보에서 부르는 쪽 트랜잭션으로 읽는다
+    this.directory.register({ profiles: (sql, ids) => MemberQuery.profiles(sql, ids) });
   }
 }

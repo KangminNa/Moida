@@ -1,7 +1,6 @@
 import { Controller, Get, Param, Query, UseGuards } from '@nestjs/common';
-import { type Actor, CurrentActor } from '../../platform';
+import { type Actor, CurrentActor, SameSiteGuard } from '../../platform';
 import type { ArticleView } from '../query/search.view';
-import { ReaderGuard } from '../reader/reader.guard';
 import { ArticleIdInput, ListArticlesInput, ListWritesInput, WriteIdInput } from './article.input';
 import { ArticleQuery } from './article.query';
 import type { ArticleListView, WriteListView, WriteView } from './article.view';
@@ -10,7 +9,7 @@ import type { ArticleListView, WriteListView, WriteView } from './article.view';
 //   GET api/articles?category=&cursor=  지난 글 20개씩
 //   GET api/articles/:id                글 + 카드의 출처
 @Controller('api/articles')
-@UseGuards(ReaderGuard)
+@UseGuards(SameSiteGuard)
 export class ArticleController {
   constructor(private readonly query: ArticleQuery) {}
 
@@ -29,7 +28,7 @@ export class ArticleController {
 //   GET api/search/writes?status=  관리자: 최근 100개와 까닭
 //   GET api/search/writes/:id      가입한 사람 · 관리자: 상태 (화면이 2초마다)
 @Controller('api/search/writes')
-@UseGuards(ReaderGuard)
+@UseGuards(SameSiteGuard)
 export class WriteController {
   constructor(private readonly query: ArticleQuery) {}
 

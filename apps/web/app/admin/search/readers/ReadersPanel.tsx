@@ -28,9 +28,7 @@ export function ReadersPanel() {
                 <li key={r.id} className="item">
                   <div className="item-main">
                     <b>{r.email}</b>
-                    <small>
-                      {when(r.joinedAt)} 가입 · 받은 글 {r.uses}개
-                    </small>
+                    <small>{when(r.joinedAt)} 가입</small>
                   </div>
                 </li>
               ))}

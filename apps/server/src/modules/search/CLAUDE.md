@@ -20,10 +20,7 @@ AI는 검색 순간이 아니라 규칙 · 가중치를 키운다 (S4 발전 루
   관리자 `api/search/trials`(목록 · 하나 · 쓰기 · adopt · drop), MCP `propose_search_trial`. won이 되면 이벤트 `search.trial.won`
 - `loop/`: 발전 루프 (`LoopRun`: judge · tune · credit, 공간마다 하루 하나). `SearchLoopJob`(10분마다)이 판정 일 열기 · 닫기(30분) → 제안 일 열기 · 닫기 → 도움 세기 → 견주기 · 시범 한 걸음. 표본 `LoopPick`(질문 20 × 카드 10, 지난 7일, 시범 질문 먼저).
   관리자 `api/search/loop`(성적판 · 지금 돌리기), MCP `search_judge_batch` · `search_tune_batch`(그 루프 일의 작업 토큰만)
-- `reader/`: 가입한 사람 (`Reader`, 세션 `ReaderSession`). 메일 6자리 코드(platform `VerifyCodes` · `CodeMail` · `AttemptLimiter`)가 가입이자 로그인, 처음 주소는 지금 약관 두 판에 동의해야 한다(422 `consent_required` · 약관이 없으면 `terms_closed`). 쿠키 `moida_reader`(https면 `__Host-`, 30일), 세션은 토큰 해시로만.
-  `ReaderGuard`(컨트롤러마다)가 쿠키를 읽어 platform `ReaderActor`(권한 없음)를 만들고, 쓰기는 같은 출처만 받는다. 자리는 `ReaderPlace`(기본 도메인의 `siteSpaceId`, 없으면 404). 앉을 자리 판단은 `ReaderSeat`(가입한 사람 · 관리자 · 그 밖 401).
-  `api/readers`(code · verify · me · logout · 탈퇴 `DELETE me` · 관리자 `admin`). 탈퇴는 email · email_key를 지우고 모든 세션을 끝낸다 (원칙 2의 개인정보 예외)
-- `terms/`: 약관 · 개인정보처리방침 (`Term`, 추가만 하는 판). 누구나 `GET api/readers/terms`, 관리자 `POST api/readers/terms`(requestId)
+- 회원 (2026-12-05 작업장 W1a): 가입한 사람 · 로그인 · 약관은 account의 회원(`account.members`, `api/members`)으로 옮겼다. search는 회원 id(칸 이름은 그대로 `reader_id`)만 갖는다. 요청자는 account의 `ActorGuard`가 정한 platform `MemberActor`, 쓰기는 platform `SameSiteGuard`. 앉을 자리 판단은 `query/reader-seat.policy.ts`의 `ReaderSeat`(회원 · 관리자 · 그 밖 401). 내 정보 `GET api/search/me`(주소 · 가입한 때는 platform `MemberDirectory`, 남은 횟수), 구독 메일의 받는 주소도 보낼 때 `MemberDirectory`로 읽는다. 옛 표 `readers` · `reader_sessions` · `terms`는 기록으로만 남는다 (넣기 · 고치기 · 지우기를 트리거가 막는다)
 - `quota/`: 횟수 (`Quota`: 무료 · 주마다 · 공간 하루 새 글, 줄이 없으면 기본 10 · 3 · 100) · 세기 (`Use`, 추가만, `UseCharge`: 무료 먼저, 주는 월요일 0시 한국 시간 `QuotaRules`). 관리자 `GET · PUT api/search/quota`(version).
   글을 받은 검색만 센다: 캐시 글은 검색할 때, 새 글은 저장할 때. 같은 주의 같은 질문은 한 번 (`unique(reader_id, key, week_start)`)
 - `article/`: 글 · 글 일. 글 고르기 `ArticleOffer`(empty · quota · ready · writing · limit · diff · new, 앞 글 14일 `Article.DIFF_DAYS`), 글 일 `Write`(열 때 `task.task.requested` kind `search_write`를 같은 트랜잭션에, 도는 글 일은 (key, 해시)마다 하나, 10분 지나면 failed로 봄, 두 번 떨어지면 failed), 서버 검사 `ArticleCheck`(모집단 밖 카드 · 길이 · 카드 글을 40자 넘게 옮김 · 금지 말과 주소 · 전화 `banned.json`).
@@ -41,14 +38,12 @@ AI는 검색 순간이 아니라 규칙 · 가중치를 키운다 (S4 발전 루
   관리자 `api/search/feeds`(목록 · 더하기 · 바꾸기 · `:id/run`), 주제 칸 더하기 `POST api/search/topics`
 
 ## 소유 데이터
-스키마 `search`: cards(추가만 · replaced_by만 바뀜), rules, weights(추가만), populations(추가만), queries(추가만), readers, reader_sessions, terms(추가만), quota, articles(추가만), writes, uses(추가만), judgments(추가만), goldens, trials, loop_runs, clicks(추가만), topics, collects, feeds, subscriptions, issues, deliveries
+스키마 `search`: cards(추가만 · replaced_by만 바뀜), rules, weights(추가만), populations(추가만), queries(추가만), readers · reader_sessions · terms(2026-12-05 account로 옮긴 기록, 쓰지 않음), quota, articles(추가만), writes, uses(추가만), judgments(추가만), goldens, trials, loop_runs, clicks(추가만), topics, collects, feeds, subscriptions, issues, deliveries
 
 ## 데이터 묶음
 - 카드: cards
 - 규칙 · 가중치 판: rules / weights (같은 폴더 `rule/`, 저장소는 따로)
 - 검색 기록: queries + populations (기록과 모집단은 한 트랜잭션에)
-- 가입한 사람: readers + reader_sessions
-- 약관: terms
 - 횟수: quota / 세기: uses
 - 글 일: writes / 글: articles (저장할 때 같은 트랜잭션에서 세기)
 - 판정: judgments / 골든 질문: goldens / 견주기: trials / 루프 일: loop_runs / 누름: clicks
@@ -73,7 +68,7 @@ AI는 검색 순간이 아니라 규칙 · 가중치를 키운다 (S4 발전 루
 없음
 
 ## 써도 되는 모듈
-platform
+platform (회원 주소는 등록부 `MemberDirectory`로, account를 가져오지 않는다)
 
 ## 지켜야 할 것
 - 검색 순간에 AI를 부르지 않는다 (원칙 6). 규칙 · 가중치가 바뀔 때만 결과가 바뀐다

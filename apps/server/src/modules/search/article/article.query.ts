@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseQuery, Forbidden, NotFound } from '../../platform';
+import { ReaderSeat } from '../query/reader-seat.policy';
 import { ArticleView } from '../query/search.view';
-import { ReaderSeat } from '../reader/reader-seat.policy';
 import { articles, writes } from '../search.schema';
 import type { ArticleRow, CardRow, WriteRow } from '../search.tables';
 import {

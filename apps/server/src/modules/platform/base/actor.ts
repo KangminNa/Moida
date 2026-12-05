@@ -342,28 +342,28 @@ export class SystemActor extends Actor {
 }
 
 /**
- * 메일로 가입한 사람 (Moida 3 검색 S3, docs/검색.md 13b): 기본 도메인의 검색 쿠키로만 생긴다 (search ReaderGuard).
- * 권한이 없고(관리 확인은 모두 막힌다) Actor.spaceId도 비워 둔다: 다른 모듈의 읽기에는 방문자와 같다. 닿는 곳은 검색 · 글 · 자기 정보뿐이다
+ * 회원 (2026-12-05 작업장 W1a, 예전 검색의 가입한 사람): 기본 도메인의 회원 쿠키로만 생긴다 (account ActorGuard).
+ * 권한이 없고(관리 확인은 모두 막힌다) Actor.spaceId도 비워 둔다: 다른 모듈의 읽기에는 방문자와 같다. 닿는 곳은 검색 · 글 · 구독 · 자기 정보 · 참여한 작업뿐이다
  */
-export class ReaderActor extends Actor {
-  readonly kind = 'reader';
+export class MemberActor extends Actor {
+  readonly kind = 'member';
 
   constructor(
     /** 가입한 공간 (Actor.spaceId는 비워 관리 읽기를 막는다) */
-    readonly readerSpaceId: string,
-    readerId: string,
+    readonly memberSpaceId: string,
+    memberId: string,
   ) {
-    super(null, readerId);
+    super(null, memberId);
   }
 
   can(): boolean {
     return false;
   }
 
-  /** 가입한 사람이면 그 요청자, 아니면 401 */
-  static require(actor: Actor): ReaderActor & { readonly id: string } {
-    if (actor instanceof ReaderActor && actor.id !== null)
-      return actor as ReaderActor & { readonly id: string };
+  /** 회원이면 그 요청자, 아니면 401 */
+  static require(actor: Actor): MemberActor & { readonly id: string } {
+    if (actor instanceof MemberActor && actor.id !== null)
+      return actor as MemberActor & { readonly id: string };
     throw new Unauthenticated('가입하고 로그인해야 쓸 수 있어요').because('login_required');
   }
 }

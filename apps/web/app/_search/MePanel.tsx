@@ -11,14 +11,14 @@ export function MePanel({ me }: { me: ReaderMe }) {
   const action = useAction();
 
   async function logout() {
-    const reply = await action.run('logout', () => api<null>('POST', '/api/readers/logout'));
+    const reply = await action.run('logout', () => api<null>('POST', '/api/members/logout'));
     if (reply?.ok) location.replace('/search');
   }
 
   async function leave() {
     if (!window.confirm('탈퇴하면 메일 주소를 바로 지워요. 남은 횟수도 사라지고 되돌릴 수 없어요'))
       return;
-    const reply = await action.run('leave', () => api<null>('DELETE', '/api/readers/me'));
+    const reply = await action.run('leave', () => api<null>('DELETE', '/api/members/me'));
     if (reply?.ok) location.replace('/search');
   }
 

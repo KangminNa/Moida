@@ -5,7 +5,7 @@ import {
   Database,
   Idempotency,
   LetterMail,
-  ReaderActor,
+  MemberActor,
   RuleViolation,
   TooManyRequests,
 } from '../../platform';
@@ -46,8 +46,8 @@ export class RequestService extends BaseService {
   }
 
   async request(actor: Actor, req: RequestInput): Promise<RequestedView> {
-    const me = ReaderActor.require(actor);
-    const spaceId = me.readerSpaceId;
+    const me = MemberActor.require(actor);
+    const spaceId = me.memberSpaceId;
     this.mail.assertReady();
     const now = new Date();
     const set = await this.searches.ruleSet(spaceId);

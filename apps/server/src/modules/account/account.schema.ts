@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { inet, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { DeviceScope, OauthTokenKind, SpaceMemberRole } from './account.tables';
+import type { DeviceScope, OauthTokenKind, SpaceMemberRole, TermKind } from './account.tables';
 
 const accountSchema = pgSchema('account');
 
@@ -38,6 +38,30 @@ export const loginLinks = accountSchema.table('login_links', {
   subject: text('subject').notNull(),
   user_id: uuid('user_id').notNull(),
   label: text('label'),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** account.member_sessions */
+export const memberSessions = accountSchema.table('member_sessions', {
+  id: uuid('id').notNull(),
+  member_id: uuid('member_id').notNull(),
+  token_hash: text('token_hash').notNull(),
+  expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),
+  ended_at: timestamp('ended_at', { withTimezone: true }),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** account.members */
+export const members = accountSchema.table('members', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  email: text('email'),
+  email_key: text('email_key'),
+  name: text('name'),
+  terms_version: integer('terms_version').notNull(),
+  privacy_version: integer('privacy_version').notNull(),
+  left_at: timestamp('left_at', { withTimezone: true }),
+  version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
@@ -98,6 +122,16 @@ export const spaces = accountSchema.table('spaces', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   version: integer('version').notNull(),
   logo_blob_hash: text('logo_blob_hash'),
+});
+
+/** account.terms */
+export const terms = accountSchema.table('terms', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  kind: text('kind').$type<TermKind>().notNull(),
+  version: integer('version').notNull(),
+  body: text('body').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
 /** account.users */

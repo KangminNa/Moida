@@ -10,8 +10,8 @@ export {
   AgentActor,
   ApprovedActor,
   DeviceActor,
+  MemberActor,
   OwnerActor,
-  ReaderActor,
   SettingActor,
   SystemActor,
   VisitorActor,
@@ -77,6 +77,7 @@ export {
 } from './capability/capability';
 export { type CapabilityDoor, CapabilityGate } from './capability/capability-gate.policy';
 export { CapabilityRegistry } from './capability/capability-registry';
+export { MemberDirectory, type MemberProfile } from './directory/member-directory';
 export { ToolTextTrials } from './directory/tool-text-trials';
 export { FailedEventInput } from './failed-event/failed-event.input';
 export { FailedEventQuery } from './failed-event/failed-event.query';
@@ -87,6 +88,7 @@ export { HostGate } from './http/host-gate';
 export { HttpSetup } from './http/http-setup';
 export type { HttpRequest, HttpResponse, HttpUpload } from './http/http-types';
 export { type RequestLogSink, RequestTrace } from './http/request-trace';
+export { SameSiteGuard } from './http/same-site.guard';
 export { LibraryInput } from './library/library.input';
 export { LibraryQuery } from './library/library.query';
 export type { LibraryRow } from './library/library.view';

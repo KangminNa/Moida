@@ -368,7 +368,7 @@ describe('요청 글', () => {
     const done = (mine.requests as Json[]).find((s) => s.id === subscriptionId);
     assert.ok(!done || done.status === 'done');
     const uses =
-      await db.sql`SELECT 1 FROM search.uses u JOIN search.readers r ON r.id = u.reader_id
+      await db.sql`SELECT 1 FROM search.uses u JOIN account.members r ON r.id = u.reader_id
       WHERE r.email = ${SearchSite.emailOf(readerName)}`;
     assert.equal(uses.length, 0, '찾지 못한 요청은 세지 않는다');
 

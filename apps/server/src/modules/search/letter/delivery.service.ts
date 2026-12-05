@@ -1,5 +1,13 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { type Actor, BaseService, Database, LetterMail, SecretBox, type Sql } from '../../platform';
+import {
+  type Actor,
+  BaseService,
+  Database,
+  LetterMail,
+  MemberDirectory,
+  SecretBox,
+  type Sql,
+} from '../../platform';
 import { UseCharge } from '../quota/use-charge';
 import { SubscriptionRepository } from '../subscription/subscription.repository';
 import { UnsubscribeToken } from '../subscription/unsubscribe-token.policy';
@@ -11,7 +19,7 @@ import { IssueRepository } from './issue.repository';
 type Outcome = 'sent' | 'blocked' | { error: string };
 
 // 구독 메일 보내기 (docs/검색.md 13d, SearchLetterJob이 부른다): 잡기(트랜잭션) → 메일(트랜잭션 밖) → 결과 적기(트랜잭션).
-// 한 차례에 BATCH줄씩 ROUNDS번까지. 주소는 잡을 때 가입한 사람에서 읽어 메모리에서만 쓴다 (기록 · 로그에 남기지 않는다).
+// 한 차례에 BATCH줄씩 ROUNDS번까지. 주소는 잡을 때 회원 주소록(platform MemberDirectory)에서 읽어 메모리에서만 쓴다 (기록 · 로그에 남기지 않는다).
 // 탈퇴했으면(주소 없음) 건너뛰고 그 구독을 멈춘다. 메일 한도에 닿으면 그 줄을 pending으로 돌리고 이번 차례를 끝낸다.
 // 요청 글의 한 통이 끝나면 그 구독을 done으로, 글이 있으면 그 사람의 몫을 센다 (요청할 때는 남은 횟수만 보았다).
 // 보내기 · 구독 · 횟수 묶음을 함께 쓰는 한 곳이다 (search/CLAUDE.md의 예외)
@@ -26,6 +34,7 @@ export class DeliveryService extends BaseService {
     db: Database,
     box: SecretBox,
     private readonly mail: LetterMail,
+    private readonly directory: MemberDirectory,
   ) {
     super(db);
     this.tokens = new UnsubscribeToken(box);
@@ -37,7 +46,7 @@ export class DeliveryService extends BaseService {
     if (!this.mail.ready()) return 0;
     let sent = 0;
     for (let round = 0; round < DeliveryService.ROUNDS; round++) {
-      const claimed = await this.transaction((tx) => DeliveryService.claim(tx, now));
+      const claimed = await this.transaction((tx) => this.claim(tx, now));
       if (claimed.length === 0) break;
       const outcomes = new Map<string, Outcome>();
       for (const c of claimed) {
@@ -74,11 +83,13 @@ export class DeliveryService extends BaseService {
   }
 
   /** 잡는다: 받을 사람이 없는 줄은 여기서 건너뛰고, 나머지는 claimed_at을 적어 돌려준다 */
-  private static async claim(tx: Sql, now: Date): Promise<Claimed[]> {
+  private async claim(tx: Sql, now: Date): Promise<Claimed[]> {
     const repo = new DeliveryRepository(tx);
     const subs = new SubscriptionRepository(tx);
     const ready: Claimed[] = [];
-    for (const c of await repo.claim(DeliveryService.BATCH, now)) {
+    const emailsOf = async (ids: readonly string[]) =>
+      new Map([...(await this.directory.profiles(tx, ids))].map(([id, p]) => [id, p.email]));
+    for (const c of await repo.claim(DeliveryService.BATCH, now, emailsOf)) {
       if (c.email === null || c.subscription !== 'active') {
         c.delivery.skip();
         await repo.save(c.delivery);

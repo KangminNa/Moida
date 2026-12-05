@@ -16,8 +16,8 @@ import {
   Actor,
   AgentActor,
   DeviceActor,
+  MemberActor,
   OwnerActor,
-  ReaderActor,
   SystemActor,
   VisitorActor,
 } from './actor';
@@ -922,13 +922,13 @@ describe('오류의 까닭 (Moida 3 S3)', () => {
     });
   });
 
-  test('가입한 사람(ReaderActor)은 권한이 없고, 아니면 401 login_required', () => {
-    const reader = new ReaderActor('space-1', 'reader-1');
-    assert.equal(reader.can(), false);
-    assert.equal(reader.spaceId, null);
-    assert.equal(ReaderActor.require(reader).id, 'reader-1');
+  test('회원(MemberActor)은 권한이 없고, 아니면 401 login_required', () => {
+    const member = new MemberActor('space-1', 'member-1');
+    assert.equal(member.can(), false);
+    assert.equal(member.spaceId, null);
+    assert.equal(MemberActor.require(member).id, 'member-1');
     assert.throws(
-      () => ReaderActor.require(new VisitorActor()),
+      () => MemberActor.require(new VisitorActor()),
       (e: Error & { status?: number; why?: string }) =>
         e.status === 401 && e.why === 'login_required',
     );

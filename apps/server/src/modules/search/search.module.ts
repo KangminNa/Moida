@@ -45,10 +45,6 @@ import { SearchCardsTool } from './query/search.tool';
 import { QuotaController } from './quota/quota.api';
 import { QuotaQuery } from './quota/quota.query';
 import { QuotaService } from './quota/quota.service';
-import { ReaderController } from './reader/reader.api';
-import { ReaderGuard } from './reader/reader.guard';
-import { ReaderQuery } from './reader/reader.query';
-import { ReaderService } from './reader/reader.service';
 import { RuleController } from './rule/rule.api';
 import { RuleQuery } from './rule/rule.query';
 import { RuleService } from './rule/rule.service';
@@ -59,16 +55,13 @@ import { SubscriptionController, UnsubscribeController } from './subscription/su
 import { SubscriptionQuery } from './subscription/subscription.query';
 import { SubscriptionService } from './subscription/subscription.service';
 import { UnsubscribeQuery } from './subscription/unsubscribe.query';
-import { TermsController } from './terms/terms.api';
-import { TermsQuery } from './terms/terms.query';
-import { TermsService } from './terms/terms.service';
 import { SearchBench } from './trial/search-bench.query';
 import { TrialController } from './trial/trial.api';
 import { TrialQuery } from './trial/trial.query';
 import { TrialService } from './trial/trial.service';
 import { ProposeSearchTrialTool } from './trial/trial.tool';
 
-// 검색 (Moida 3, docs/검색.md 13장 · 13b · 13c · 13d · 13e): 카드 · 규칙 · 가중치 판 · 검색 흐름 · 가입 · 약관 · 횟수 · 글 일 · 글 ·
+// 검색 (Moida 3, docs/검색.md 13장 · 13b · 13c · 13d · 13e): 카드 · 규칙 · 가중치 판 · 검색 흐름 · 횟수(회원 · 약관은 account, 작업장 W1a) · 글 일 · 글 ·
 // 발전 루프 · 구독 메일(SearchLetterJob) · 요청 글 · 매일 칸 수집(SearchCollectJob).
 // 서버 본체에서 AI 없이 질문 → 모집단 → 캐시 글까지 (원칙 6). 글은 Moda 에이전트가 MCP로 쓴다.
 // API 수집(S6, SearchFeedJob): 주제 칸마다 공공데이터 API를 매일 03시에 불러 카드로 (AI 없음).
@@ -90,11 +83,6 @@ import { ProposeSearchTrialTool } from './trial/trial.tool';
     ArticleService,
     SearchPopulationTool,
     SaveArticleTool,
-    ReaderGuard,
-    ReaderQuery,
-    ReaderService,
-    TermsQuery,
-    TermsService,
     ClickService,
     JudgmentQuery,
     JudgmentService,
@@ -135,8 +123,6 @@ import { ProposeSearchTrialTool } from './trial/trial.tool';
     RuleController,
     SearchController,
     QuotaController,
-    ReaderController,
-    TermsController,
     ArticleController,
     WriteController,
     SearchGoController,

@@ -5,10 +5,10 @@ import { TermsQuery } from './terms.query';
 import { TermsService } from './terms.service';
 import type { TermsNowView, TermView } from './terms.view';
 
-// 검색의 약관 · 개인정보처리방침 (docs/검색.md 13b)
-//   GET  api/readers/terms  누구나 (로그인 없이): 지금 판 둘
-//   POST api/readers/terms  관리자: { requestId, kind, body } → 새 판
-@Controller('api/readers/terms')
+// 회원 약관 · 개인정보처리방침 (docs/작업장.md 12.1)
+//   GET  api/members/terms  누구나 (로그인 없이): 지금 판 둘
+//   POST api/members/terms  관리자: { requestId, kind, body } → 새 판
+@Controller('api/members/terms')
 export class TermsController {
   constructor(
     private readonly query: TermsQuery,

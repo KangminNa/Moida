@@ -15,7 +15,7 @@ export function TermsPanel() {
   function add(draft: TermDraft) {
     void action.run(
       'term',
-      () => api('POST', '/api/readers/terms', { ...draft, requestId: crypto.randomUUID() }),
+      () => api('POST', '/api/members/terms', { ...draft, requestId: crypto.randomUUID() }),
       { done: `${TERM_NAMES[draft.kind]} 새 버전`, reload: now.reload },
     );
   }

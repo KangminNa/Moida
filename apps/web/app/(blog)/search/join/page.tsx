@@ -13,7 +13,7 @@ type Props = { searchParams: Promise<{ return?: string }> };
 
 export default async function SearchJoinPage({ searchParams }: Props) {
   const back = safeReturnPath((await searchParams).return, '/search');
-  const terms = await serverGet<TermsNow>('/api/readers/terms', true);
+  const terms = await serverGet<TermsNow>('/api/members/terms', true);
   return (
     <SearchFrame signedIn={false}>
       <section className="panel-card member-card" aria-label="가입 · 로그인">

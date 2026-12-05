@@ -9,8 +9,8 @@ export const metadata: Metadata = { title: '약관 · 검색' };
 
 export default async function SearchTermsPage() {
   const [terms, me] = await Promise.all([
-    serverGet<TermsNow>('/api/readers/terms', true),
-    serverFetch<ReaderMe>('/api/readers/me'),
+    serverGet<TermsNow>('/api/members/terms', true),
+    serverFetch<ReaderMe>('/api/search/me'),
   ]);
   const shown = [
     ['이용약관', terms?.terms ?? null],

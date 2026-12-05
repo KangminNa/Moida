@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type Actor, BaseQuery, Database, ReaderActor } from '../../platform';
+import { type Actor, BaseQuery, Database, MemberActor } from '../../platform';
 import { QuotaQuery } from '../quota/quota.query';
 import type { CollectRow, SubscriptionRow } from '../search.tables';
 import { SubscriptionListView, SubscriptionView } from './subscription.view';
@@ -23,7 +23,7 @@ export class SubscriptionQuery extends BaseQuery {
   }
 
   async mine(actor: Actor): Promise<SubscriptionListView> {
-    const me = ReaderActor.require(actor);
+    const me = MemberActor.require(actor);
     const rows = await this.sql<MineRow[]>`
       (SELECT s.id, s.q, s.cadence, s.format, s.status, s.version, s.created_at, s.stopped_at,
               NULL::text AS collect_status, NULL::int AS collect_cards
@@ -43,7 +43,7 @@ export class SubscriptionQuery extends BaseQuery {
           ? null
           : { status: r.collect_status, cards: r.collect_cards ?? 0 },
       );
-    const n = await this.quota.numbers(me.readerSpaceId);
+    const n = await this.quota.numbers(me.memberSpaceId);
     return new SubscriptionListView(
       rows.filter((r) => r.cadence !== 'once').map(view),
       rows.filter((r) => r.cadence === 'once').map(view),

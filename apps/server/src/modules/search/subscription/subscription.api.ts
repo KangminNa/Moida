@@ -10,8 +10,7 @@ import {
   Query,
   UseGuards,
 } from '@nestjs/common';
-import { type Actor, CurrentActor } from '../../platform';
-import { ReaderGuard } from '../reader/reader.guard';
+import { type Actor, CurrentActor, SameSiteGuard } from '../../platform';
 import {
   SubscribeInput,
   SubscriptionChangeInput,
@@ -23,14 +22,14 @@ import { SubscriptionService } from './subscription.service';
 import type { SubscriptionListView, SubscriptionView, UnsubscribeView } from './subscription.view';
 import { UnsubscribeQuery } from './unsubscribe.query';
 
-// 구독 (docs/검색.md 13d). 가입한 사람 본인만 (ReaderGuard)
+// 구독 (docs/검색.md 13d). 가입한 사람 본인만 (SameSiteGuard)
 //   GET    api/subscriptions            → { subscriptions, requests, limits }
 //   POST   api/subscriptions            { q, cadence, format, replace? } → 201 구독. 한도가 차면 409 subscription_exists,
 //                                       같은 검색이면 409 already_subscribed, 메일을 보낼 수 없으면 422 mail_closed
 //   PATCH  api/subscriptions/:id        { cadence, format, version }
 //   DELETE api/subscriptions/:id        204 그만 받기
 @Controller('api/subscriptions')
-@UseGuards(ReaderGuard)
+@UseGuards(SameSiteGuard)
 export class SubscriptionController {
   constructor(
     private readonly query: SubscriptionQuery,

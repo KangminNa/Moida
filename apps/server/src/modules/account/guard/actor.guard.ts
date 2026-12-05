@@ -9,13 +9,17 @@ import {
 } from '../../platform';
 import { DeviceQuery } from '../device/device.query';
 import { DeviceService } from '../device/device.service';
+import { MemberQuery } from '../member/member.query';
+import { MemberService } from '../member/member.service';
+import { MemberSession } from '../member/member-session';
 import { WebSession } from '../owner/owner';
 import { OwnerQuery } from '../owner/owner.query';
 import { OwnerService } from '../owner/owner.service';
 import { SpaceQuery } from '../space/space.query';
 
 // 모든 요청에서 요청자를 정한다: 작업 토큰 → 에이전트, 그 밖의 Bearer 토큰 → 기기 (둘 다 /mcp에서만),
-// 로그인 쿠키 → 주인, 없으면 방문자.
+// 로그인 쿠키 → 주인, 기본 도메인에서 주인 로그인이 없으면 회원 쿠키 → 회원(권한 없음, 작업장 W1a), 없으면 방문자.
+// 회원 쿠키의 쓰기 출처는 회원이 쓰는 컨트롤러의 platform SameSiteGuard가 본다 (회원은 권한이 없어 그 밖의 쓰기는 Service가 막는다).
 // AI의 입구는 /mcp 하나다: Bearer 토큰은 REST(/api)에서 요청자가 되지 않아 방문자와 같다.
 // REST의 관리 일에 권한 확인이 하나 빠져도 AI 토큰은 닿지 않게 구조로 막는다 (2026-11-06).
 // 누구인지 정하는 것 말고 막는 일은 하나뿐이다: 로그인 쿠키로 오는 쓰기 요청의 출처 확인.
@@ -35,6 +39,8 @@ export class ActorGuard implements CanActivate {
     private readonly deviceAccess: DeviceService,
     private readonly spaces: SpaceQuery,
     private readonly box: SecretBox,
+    private readonly members: MemberQuery,
+    private readonly memberSessions: MemberService,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -55,11 +61,26 @@ export class ActorGuard implements CanActivate {
       return true;
     }
     const token = Cookies.read(request, WebSession.COOKIE);
-    if (!token) return true;
-    if (!ActorGuard.READS.has(request.method.toUpperCase())) await this.assertSameSite(request);
-    const owner = await this.owners.actorFor(token);
-    request.actor = owner ?? undefined;
-    if (owner) await this.note(this.ownerSessions.seen(token, request.ip ?? '', new Date()));
+    if (token) {
+      if (!ActorGuard.READS.has(request.method.toUpperCase())) await this.assertSameSite(request);
+      const owner = await this.owners.actorFor(token);
+      request.actor = owner ?? undefined;
+      if (owner) {
+        await this.note(this.ownerSessions.seen(token, request.ip ?? '', new Date()));
+        return true;
+      }
+    }
+    return this.member(request);
+  }
+
+  /** 기본 도메인의 회원 쿠키 → 회원. 다른 공간 · 끝난 로그인이면 방문자 그대로 */
+  private async member(request: HttpRequest): Promise<boolean> {
+    const token = Cookies.read(request, MemberSession.COOKIE);
+    if (!token || !request.siteSpaceId) return true;
+    const member = await this.members.actorFor(token, request.siteSpaceId);
+    if (!member) return true;
+    request.actor = member;
+    await this.note(this.memberSessions.seen(token));
     return true;
   }
 

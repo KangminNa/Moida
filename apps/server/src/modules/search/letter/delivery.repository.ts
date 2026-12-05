@@ -30,12 +30,18 @@ export class DeliveryRepository extends TableRepository<DeliveryRow, Delivery> {
       ON CONFLICT (issue_id, subscription_id) DO NOTHING`;
   }
 
-  /** 보낼 줄을 잡는다: 아직 잡히지 않았거나 잡은 지 오래된 pending (다른 쪽이 잠근 줄은 건너뛴다) */
-  async claim(limit: number, now: Date): Promise<Claimed[]> {
+  /**
+   * 보낼 줄을 잡는다: 아직 잡히지 않았거나 잡은 지 오래된 pending (다른 쪽이 잠근 줄은 건너뛴다).
+   * 받는 주소는 회원(account)에 있어 부르는 쪽이 platform MemberDirectory로 읽어 넘긴다 (탈퇴했으면 빠진다)
+   */
+  async claim(
+    limit: number,
+    now: Date,
+    emailsOf: (memberIds: readonly string[]) => Promise<ReadonlyMap<string, string>>,
+  ): Promise<Claimed[]> {
     const stale = new Date(now.getTime() - Delivery.CLAIM_MS);
     const rows = await this.sql<
       (DeliveryRow & {
-        email: string | null;
         sub_status: SubscriptionRow['status'];
         i_key: string;
         i_cadence: IssueRow['cadence'];
@@ -44,21 +50,20 @@ export class DeliveryRepository extends TableRepository<DeliveryRow, Delivery> {
         i_article_id: string | null;
       })[]
     >`
-      SELECT d.*, r.email, s.status AS sub_status, i.key AS i_key, i.cadence AS i_cadence,
+      SELECT d.*, s.status AS sub_status, i.key AS i_key, i.cadence AS i_cadence,
              i.subject AS i_subject, i.markdown AS i_markdown, i.article_id AS i_article_id
       FROM search.deliveries d
-      JOIN search.readers r ON r.id = d.reader_id
       JOIN search.subscriptions s ON s.id = d.subscription_id
       JOIN search.issues i ON i.id = d.issue_id
       WHERE d.status = 'pending' AND (d.claimed_at IS NULL OR d.claimed_at < ${stale})
       ORDER BY d.created_at LIMIT ${limit}
       FOR UPDATE OF d SKIP LOCKED`;
+    const emails = await emailsOf([...new Set(rows.map((r) => r.reader_id))]);
     return rows.map((r) => {
-      const { email, sub_status, i_key, i_cadence, i_subject, i_markdown, i_article_id, ...row } =
-        r;
+      const { sub_status, i_key, i_cadence, i_subject, i_markdown, i_article_id, ...row } = r;
       return {
         delivery: Delivery.restore(row),
-        email,
+        email: emails.get(row.reader_id) ?? null,
         subscription: sub_status,
         issue: {
           id: row.issue_id,

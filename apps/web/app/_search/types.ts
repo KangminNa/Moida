@@ -1,3 +1,5 @@
+import type { MembersAdminView } from '../../../server/src/modules/account/member/member.view';
+import type { TermsNowView } from '../../../server/src/modules/account/terms/terms.view';
 import type {
   ArticleListView,
   WriteListView,
@@ -34,7 +36,6 @@ import type {
   SearchResultView,
 } from '../../../server/src/modules/search/query/search.view';
 import type { QuotaView } from '../../../server/src/modules/search/quota/quota.view';
-import type { ReadersAdminView } from '../../../server/src/modules/search/reader/reader.view';
 import type {
   RuleListView,
   RuleView,
@@ -45,7 +46,6 @@ import type {
   SubscriptionView,
   UnsubscribeView,
 } from '../../../server/src/modules/search/subscription/subscription.view';
-import type { TermsNowView } from '../../../server/src/modules/search/terms/terms.view';
 import type { TrialListView, TrialView } from '../../../server/src/modules/search/trial/trial.view';
 
 // 검색 화면의 응답 타입: 서버 view에서 가져온다 (손으로 적지 않는다)
@@ -62,7 +62,7 @@ export type ArticleList = ReturnType<ArticleListView['toJSON']>;
 export type Write = ReturnType<WriteView['toJSON']>;
 export type WriteList = ReturnType<WriteListView['toJSON']>;
 export type ReaderMe = ReturnType<ReaderMeView['toJSON']>;
-export type ReadersAdmin = ReturnType<ReadersAdminView['toJSON']>;
+export type ReadersAdmin = ReturnType<MembersAdminView['toJSON']>;
 export type TermsNow = ReturnType<TermsNowView['toJSON']>;
 export type Quota = ReturnType<QuotaView['toJSON']>;
 export type LoopBoard = ReturnType<LoopBoardView['toJSON']>;

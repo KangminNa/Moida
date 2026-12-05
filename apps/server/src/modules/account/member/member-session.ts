@@ -1,11 +1,11 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { BaseEntity, TableEntity } from '../../platform';
-import type { ReaderSessionNew, ReaderSessionRow } from '../search.tables';
+import type { MemberSessionNew, MemberSessionRow } from '../account.tables';
 
-// 가입한 사람의 로그인 한 번 (search.reader_sessions, docs/검색.md 13b). 기본 도메인의 moida_reader 쿠키다.
-// 관리자 로그인(moida_session) · 커뮤니티 회원(moida_member)과 쿠키 · 표가 따로다. 토큰 원문은 만든 순간에만 메모리에, DB에는 sha256만
-export class ReaderSession extends TableEntity<ReaderSessionRow, ReaderSessionNew> {
-  static readonly COOKIE = 'moida_reader';
+// 회원의 로그인 한 번 (account.member_sessions, docs/작업장.md 12.1). 기본 도메인의 moida_member 쿠키다 (2026-12-05 전에는 search의 moida_reader).
+// 관리자 로그인(moida_session)과 쿠키 · 표가 따로다. 토큰 원문은 만든 순간에만 메모리에, DB에는 sha256만
+export class MemberSession extends TableEntity<MemberSessionRow, MemberSessionNew> {
+  static readonly COOKIE = 'moida_member';
   /** 로그인 유지: 마지막으로 쓴 날부터 30일 */
   static readonly DAYS = 30;
   /** 쿠키는 브라우저가 지키는 가장 긴 기간, 살아 있는지는 서버의 expires_at이 정한다 */
@@ -14,21 +14,21 @@ export class ReaderSession extends TableEntity<ReaderSessionRow, ReaderSessionNe
   static readonly SEEN_MS = 5 * 60_000;
 
   private constructor(
-    row: ReaderSessionRow | ReaderSessionNew,
+    row: MemberSessionRow | MemberSessionNew,
     /** 만든 순간에만 있는 원문 (쿠키로 한 번 나간다) */
     readonly token: string | null,
   ) {
     super(row, token !== null);
   }
 
-  static start(readerId: string, now: Date): ReaderSession {
+  static start(memberId: string, now: Date): MemberSession {
     const token = randomBytes(32).toString('base64url');
-    return new ReaderSession(
+    return new MemberSession(
       {
         id: BaseEntity.newId(),
-        reader_id: readerId,
-        token_hash: ReaderSession.hash(token),
-        expires_at: ReaderSession.expiresFrom(now),
+        member_id: memberId,
+        token_hash: MemberSession.hash(token),
+        expires_at: MemberSession.expiresFrom(now),
         ended_at: null,
         created_at: now,
       },
@@ -42,6 +42,6 @@ export class ReaderSession extends TableEntity<ReaderSessionRow, ReaderSessionNe
 
   /** 이때 썼다면 끝나는 때 */
   static expiresFrom(now: Date): Date {
-    return new Date(now.getTime() + ReaderSession.DAYS * 86_400_000);
+    return new Date(now.getTime() + MemberSession.DAYS * 86_400_000);
   }
 }

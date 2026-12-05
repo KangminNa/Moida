@@ -22,7 +22,7 @@ type Props = { searchParams: Promise<{ q?: string }> };
 export default async function SearchPage({ searchParams }: Props) {
   const q = ((await searchParams).q ?? '').trim().slice(0, 200);
   if (!q) {
-    const me = await serverFetch<ReaderMe>('/api/readers/me');
+    const me = await serverFetch<ReaderMe>('/api/search/me');
     return (
       <SearchFrame signedIn={me.status === 200}>
         <section className="search-hero">

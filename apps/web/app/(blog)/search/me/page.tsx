@@ -11,7 +11,7 @@ export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: '내 정보 · 검색' };
 
 export default async function SearchMePage() {
-  const reply = await serverFetch<ReaderMe>('/api/readers/me');
+  const reply = await serverFetch<ReaderMe>('/api/search/me');
   if (reply.status !== 200 || !reply.data) redirect('/search/join?return=%2Fsearch%2Fme');
   const subs = await serverFetch<SubscriptionList>('/api/subscriptions');
   return (

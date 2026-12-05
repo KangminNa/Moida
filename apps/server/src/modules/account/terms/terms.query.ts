@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, NotFound } from '../../platform';
-import type { TermRow } from '../search.tables';
+import type { TermRow } from '../account.tables';
 import { TermsNowView, TermView } from './terms.view';
 
 /** 지금 판 번호 둘 (없으면 null) */
@@ -9,7 +9,7 @@ export interface TermsVersions {
   readonly privacy: number | null;
 }
 
-// 약관 읽기 (docs/검색.md 13b): 누구나 기본 도메인 공간의 지금 판을 읽는다 (로그인 없이). 가입은 지금 판 번호로 동의를 본다
+// 약관 읽기 (docs/작업장.md 12.1): 누구나 기본 도메인 공간의 지금 판을 읽는다 (로그인 없이). 가입은 지금 판 번호로 동의를 본다
 @Injectable()
 export class TermsQuery extends BaseQuery {
   /** 누구나: 관리자는 자기 공간, 아니면 기본 도메인의 공간 */
@@ -35,7 +35,7 @@ export class TermsQuery extends BaseQuery {
 
   private latest(spaceId: string): Promise<TermRow[]> {
     return this.sql<TermRow[]>`
-      SELECT DISTINCT ON (kind) * FROM search.terms
+      SELECT DISTINCT ON (kind) * FROM account.terms
       WHERE space_id = ${spaceId} ORDER BY kind, version DESC`;
   }
 }

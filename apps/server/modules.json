@@ -13,7 +13,7 @@
       "dependsOn": ["platform"],
       "schemas": ["account"],
       "registries": {
-        "provides": ["settings", "site"]
+        "provides": ["members", "settings", "site"]
       }
     },
     "vault": {
@@ -41,7 +41,10 @@
     },
     "search": {
       "dependsOn": ["platform"],
-      "schemas": ["search"]
+      "schemas": ["search"],
+      "registries": {
+        "asks": ["members"]
+      }
     },
     "mcp": {
       "dependsOn": ["platform", "account", "vault", "task", "search"],

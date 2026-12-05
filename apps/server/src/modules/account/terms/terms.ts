@@ -1,8 +1,8 @@
 import { BaseEntity, RuleViolation, TableEntity, ValueList } from '../../platform';
-import { TERM_KIND, type TermNew, type TermRow } from '../search.tables';
+import { TERM_KIND, type TermNew, type TermRow } from '../account.tables';
 import { TermView } from './terms.view';
 
-// 약관 · 개인정보처리방침의 판 하나 (search.terms, 추가만, docs/검색.md 13b). 판은 종류마다 1부터 하나씩 오른다.
+// 약관 · 개인정보처리방침의 판 하나 (account.terms, 추가만, docs/작업장.md 12.1). 판은 종류마다 1부터 하나씩 오른다.
 // 둘 다 판이 있어야 가입을 받는다 (TermsVersions)
 export class Term extends TableEntity<TermRow, TermNew> {
   static readonly BODY_MAX = 50_000;

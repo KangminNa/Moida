@@ -41,11 +41,11 @@ export function useWrites() {
 }
 
 export function useReaders() {
-  return useLiveValue('search:readers', () => api<ReadersAdmin>('GET', '/api/readers/admin'), []);
+  return useLiveValue('search:readers', () => api<ReadersAdmin>('GET', '/api/members/admin'), []);
 }
 
 export function useTermsNow() {
-  return useLiveValue('search:terms', () => api<TermsNow>('GET', '/api/readers/terms'), []);
+  return useLiveValue('search:terms', () => api<TermsNow>('GET', '/api/members/terms'), []);
 }
 
 export function useQuota() {

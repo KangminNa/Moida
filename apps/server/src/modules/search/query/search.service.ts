@@ -19,7 +19,7 @@ import { QuotaRules } from '../quota/quota.policy';
 import { QuotaQuery } from '../quota/quota.query';
 import { QuotaRepository } from '../quota/quota.repository';
 import { UseCharge } from '../quota/use-charge';
-import { ReaderSeat } from '../reader/reader-seat.policy';
+import { ReaderSeat } from './reader-seat.policy';
 import type { SearchInput } from './search.input';
 import { type LiveFound, SearchQuery } from './search.query';
 import { SearchArticleView, type SearchResultView } from './search.view';

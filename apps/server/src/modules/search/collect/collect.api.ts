@@ -1,17 +1,16 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
-import { type Actor, CurrentActor } from '../../platform';
-import { ReaderGuard } from '../reader/reader.guard';
+import { type Actor, CurrentActor, SameSiteGuard } from '../../platform';
 import { CollectListInput, RequestInput, TopicAddInput, TopicChangeInput } from './collect.input';
 import { CollectQuery } from './collect.query';
 import { CollectService } from './collect.service';
 import type { CollectListView, RequestedView, TopicListView, TopicView } from './collect.view';
 import { RequestService } from './request.service';
 
-// 요청 글 (docs/검색.md 13e). 가입한 사람만 (ReaderGuard)
+// 요청 글 (docs/검색.md 13e). 가입한 사람만 (SameSiteGuard)
 //   POST api/search/requests { requestId, q } → 201 { subscriptionId, collect }.
 //        422 already_found(3장 이상 찾힘) · requests_full · collects_full · mail_closed, 429 quota_exceeded
 @Controller('api/search/requests')
-@UseGuards(ReaderGuard)
+@UseGuards(SameSiteGuard)
 export class RequestController {
   constructor(private readonly service: RequestService) {}
 

@@ -1,6 +1,6 @@
-import type { TermRow } from '../search.tables';
+import type { TermRow } from '../account.tables';
 
-// 약관 · 개인정보처리방침의 응답 모양 (docs/검색.md 13b). 누구나 지금 판을 읽고, 관리자는 새 판을 쓴다
+// 약관 · 개인정보처리방침의 응답 모양 (docs/작업장.md 12.1). 누구나 지금 판을 읽고, 관리자는 새 판을 쓴다
 
 /** 판 하나 */
 export class TermView {

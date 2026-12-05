@@ -1,7 +1,7 @@
 import { BaseRequest } from '../../platform';
 import { Term } from './terms';
 
-// 약관 입력 (docs/검색.md 13b): 관리자가 새 판을 쓴다 { requestId, kind, body }
+// 약관 입력 (docs/작업장.md 12.1): 관리자가 새 판을 쓴다 { requestId, kind, body }
 
 /** 새 판 */
 export class AddTermInput extends BaseRequest {

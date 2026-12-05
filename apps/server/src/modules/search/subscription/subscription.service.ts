@@ -6,7 +6,7 @@ import {
   Database,
   Forbidden,
   LetterMail,
-  ReaderActor,
+  MemberActor,
   RuleViolation,
   SecretBox,
   StaleVersion,
@@ -44,21 +44,21 @@ export class SubscriptionService extends BaseService {
   }
 
   async subscribe(actor: Actor, req: SubscribeInput): Promise<SubscriptionView> {
-    const me = ReaderActor.require(actor);
+    const me = MemberActor.require(actor);
     this.mail.assertReady();
     const now = new Date();
-    const set = await this.searches.ruleSet(me.readerSpaceId);
+    const set = await this.searches.ruleSet(me.memberSpaceId);
     const reading = QueryReading.read(req.q, set.rules, QueryReading.today(now));
     return this.transaction(async (tx) => {
       const repo = new SubscriptionRepository(tx);
       await repo.lockReader(me.id);
-      const max = (await new QuotaRepository(tx).numbers(me.readerSpaceId)).subscriptionsMax;
+      const max = (await new QuotaRepository(tx).numbers(me.memberSpaceId)).subscriptionsMax;
       if (max === 0)
         throw new RuleViolation('지금은 구독을 받지 않아요').because('subscriptions_closed');
       if (await repo.sameKey(me.id, reading.key))
         throw new Conflict('이미 구독한 검색이에요').because('already_subscribed');
       if (req.replace !== null) {
-        const old = await repo.lock(me.readerSpaceId, req.replace);
+        const old = await repo.lock(me.memberSpaceId, req.replace);
         if (old.readerId !== me.id) throw new Forbidden('subscription', '내 구독이 아니에요');
         old.stop(now);
         await repo.save(old);
@@ -67,7 +67,7 @@ export class SubscriptionService extends BaseService {
         throw new Conflict(`구독은 ${max}개까지예요`).because('subscription_exists');
       const subscription = Subscription.open(
         {
-          spaceId: me.readerSpaceId,
+          spaceId: me.memberSpaceId,
           readerId: me.id,
           q: req.q,
           key: reading.key,
@@ -85,7 +85,7 @@ export class SubscriptionService extends BaseService {
   }
 
   async change(actor: Actor, req: SubscriptionChangeInput): Promise<SubscriptionView> {
-    const me = ReaderActor.require(actor);
+    const me = MemberActor.require(actor);
     return this.transaction(async (tx) => {
       const repo = new SubscriptionRepository(tx);
       const subscription = await this.mine(repo, me, req.id);
@@ -98,7 +98,7 @@ export class SubscriptionService extends BaseService {
   }
 
   async stop(actor: Actor, req: SubscriptionIdInput): Promise<void> {
-    const me = ReaderActor.require(actor);
+    const me = MemberActor.require(actor);
     await this.transaction(async (tx) => {
       const repo = new SubscriptionRepository(tx);
       const subscription = await this.mine(repo, me, req.id);
@@ -122,10 +122,10 @@ export class SubscriptionService extends BaseService {
 
   private async mine(
     repo: SubscriptionRepository,
-    me: { readonly readerSpaceId: string; readonly id: string },
+    me: { readonly memberSpaceId: string; readonly id: string },
     id: string,
   ): Promise<Subscription> {
-    const subscription = await repo.lock(me.readerSpaceId, id);
+    const subscription = await repo.lock(me.memberSpaceId, id);
     if (subscription.readerId !== me.id) throw new Forbidden('subscription', '내 구독이 아니에요');
     return subscription;
   }

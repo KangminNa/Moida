@@ -122,11 +122,13 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/wiki-scores/:id': 403,
   // 설정 견주기 (docs/운영.md 13.5 P7): 관리자만
   'GET /api/config-trials': 403,
-  // 검색 (Moida 3, docs/검색.md 13장): 약관은 누구나, 가입한 사람의 것은 로그인 전 401, 관리는 403.
+  // 회원 (작업장 W1a): 약관은 누구나, 회원의 것은 로그인 전 401, 관리는 403.
+  // 검색 (Moida 3, docs/검색.md 13장): 회원의 것은 로그인 전 401.
   // 입력 검사가 먼저인 경로(질문 · 출처 링크 · 해지 토큰 · 시험대 · 판정 열쇠)는 400
-  'GET /api/readers/terms': 200,
-  'GET /api/readers/me': 401,
-  'GET /api/readers/admin': 403,
+  'GET /api/members/terms': 200,
+  'GET /api/members/me': 401,
+  'GET /api/members/admin': 403,
+  'GET /api/search/me': 401,
   'GET /api/search': 400,
   'GET /api/search/go/:queryId/:cardId': 400,
   'GET /api/search/plan': 400,

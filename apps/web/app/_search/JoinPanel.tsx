@@ -25,7 +25,7 @@ export function JoinPanel({ terms, back }: { terms: TermsNow; back: string }) {
 
   async function sendCode() {
     const reply = await sending.run('code', () =>
-      api<null>('POST', '/api/readers/code', { email }),
+      api<null>('POST', '/api/members/code', { email }),
     );
     if (reply?.ok) setSentTo(email.trim());
   }
@@ -37,7 +37,7 @@ export function JoinPanel({ terms, back }: { terms: TermsNow; back: string }) {
         ? { terms: terms.terms.version, privacy: terms.privacy.version }
         : null;
     const reply = await action.run('verify', () =>
-      api<ReaderMe['reader']>('POST', '/api/readers/verify', {
+      api<ReaderMe['reader']>('POST', '/api/members/verify', {
         email,
         code,
         ...(agree ? { agree } : {}),

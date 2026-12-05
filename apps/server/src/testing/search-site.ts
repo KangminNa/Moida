@@ -44,14 +44,14 @@ export class SearchSite {
     });
     assert.equal(put.status, 200, put.text);
     const site = new SearchSite(api, owner, SearchSite.mailbox(api));
-    const now = (await api.get('/api/readers/terms')).json();
+    const now = (await api.get('/api/members/terms')).json();
     for (const kind of ['terms', 'privacy'] as const)
       if (!now[kind]) await site.addTerm(kind, `${kind} 첫 판`);
     return site;
   }
 
   async addTerm(kind: 'terms' | 'privacy', body: string): Promise<ApiResult> {
-    const res = await this.api.request('POST', '/api/readers/terms', this.owner, {
+    const res = await this.api.request('POST', '/api/members/terms', this.owner, {
       requestId: randomUUID(),
       kind,
       body,
@@ -62,7 +62,7 @@ export class SearchSite {
 
   /** 지금 판 둘 (가입할 때 동의하는 값) */
   async agree(): Promise<{ terms: number; privacy: number }> {
-    const now = (await this.api.get('/api/readers/terms')).json();
+    const now = (await this.api.get('/api/members/terms')).json();
     return {
       terms: Number((now.terms as { version: number }).version),
       privacy: Number((now.privacy as { version: number }).version),
@@ -77,7 +77,7 @@ export class SearchSite {
   async code(email: string, ip = SearchSite.nextPlace()): Promise<string> {
     const sent = await this.api.request(
       'POST',
-      '/api/readers/code',
+      '/api/members/code',
       TestUser.visitor,
       { email },
       {
@@ -92,7 +92,7 @@ export class SearchSite {
   verify(email: string, code: string, agree: object | null, ip = SearchSite.nextPlace()) {
     return this.api.request(
       'POST',
-      '/api/readers/verify',
+      '/api/members/verify',
       TestUser.visitor,
       { email, code, ...(agree ? { agree } : {}) },
       { 'x-forwarded-for': ip },

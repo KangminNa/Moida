@@ -39,10 +39,10 @@ export class SearchRecord extends TableEntity<QueryRow, QueryNew> {
     return new SearchRecord(row);
   }
 
-  /** 요청자 종류 → 쪽: 작업 토큰은 ai, 관리자 · 기기 · 서버 자신은 owner, 가입한 사람은 reader */
+  /** 요청자 종류 → 쪽: 작업 토큰은 ai, 관리자 · 기기 · 서버 자신은 owner, 회원은 reader */
   private static askedBy(kind: string): QueryRow['asked_by'] {
     if (kind === 'agent') return 'ai';
     if (kind === 'owner' || kind === 'device' || kind === 'system') return 'owner';
-    return kind === 'reader' ? 'reader' : 'visitor';
+    return kind === 'member' ? 'reader' : 'visitor';
   }
 }

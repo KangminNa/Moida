@@ -4,7 +4,7 @@ import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client
 import { SearchSite } from '../../../testing/search-site';
 
 // 쓸 수 있는 횟수 설정 (Moida 3 S3, docs/검색.md 13b): 공간마다 한 줄, 없으면 기본값(무료 10 · 주마다 3 · 공간 하루 새 글 100)과 version 0.
-// 관리자만 읽고 바꾼다. 낡은 version은 409. 가입한 사람의 남은 횟수는 내 정보(me)의 quota
+// 관리자만 읽고 바꾼다. 낡은 version은 409. 회원의 남은 횟수는 내 정보(me)의 quota
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
 type Json = Record<string, any>;
@@ -124,9 +124,9 @@ describe('검색 횟수 설정', () => {
     }
   });
 
-  test('가입한 사람의 남은 횟수는 설정을 따른다', async () => {
+  test('회원의 남은 횟수는 설정을 따른다', async () => {
     const reader = await site.reader('quota-left');
-    const me = ok(await api.get('/api/readers/me', reader));
+    const me = ok(await api.get('/api/search/me', reader));
     const now = ok(await api.get('/api/search/quota', owner));
     assert.equal(me.quota.freeLeft, now.freeTotal);
   });
