@@ -1,12 +1,15 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { NoticeCatalog, NoticeKind } from '../platform';
 import { Grant } from './grant/grant';
+import { RoomRequest } from './request/room-request';
 
 // workshop이 알리는 것 (docs/작업장.md 12.7). 어디로 · 언제 보낼지는 platform이 정한다.
 //   참여 청함(즉시): 회원이 참여 링크로 작업 · 프로젝트에 참여를 청했다. 주인이 승인 · 거절할 때까지 한 줄
+//   작업장 요청(즉시, W3b): 회원이 작업에 요청을 남겼다. 관리자가 정하거나 회원이 거둘 때까지 한 줄
 @Injectable()
 export class WorkshopNotices implements OnModuleInit {
   static readonly JOIN_REQUESTED = 'workshop.join.requested';
+  static readonly ROOM_REQUESTED = 'workshop.request.pending';
 
   constructor(private readonly catalog: NoticeCatalog) {}
 
@@ -28,6 +31,23 @@ export class WorkshopNotices implements OnModuleInit {
         )
         .settledOn([Grant.CHANGED], (e) =>
           e.data.state === 'requested' ? null : `workshop-grant:${String(e.data.grantId)}`,
+        ),
+    );
+    this.catalog.define(
+      new NoticeKind(WorkshopNotices.ROOM_REQUESTED, '작업장 요청', NoticeKind.IMMEDIATE)
+        .from([RoomRequest.CHANGED], (e) =>
+          e.data.state === 'pending'
+            ? {
+                title: '작업에 요청이 왔어요',
+                body: '승인하면 Moda 에이전트 대화가 열려요',
+                link: `/admin/rooms/${String(e.data.roomId)}?tab=requests`,
+                group_key: `workshop-request:${String(e.data.requestId)}`,
+                data: { requestId: e.data.requestId },
+              }
+            : null,
+        )
+        .settledOn([RoomRequest.CHANGED], (e) =>
+          e.data.state === 'pending' ? null : `workshop-request:${String(e.data.requestId)}`,
         ),
     );
   }

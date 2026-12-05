@@ -89,9 +89,9 @@ before(async () => {
   db = api.service(Database);
   worker = api.service(OutboxWorker);
   restoreReviewer = await pauseGateReviewer(db);
-  runner = await api.connectDevice(owner, 'brief-runner');
+  runner = await api.connectDevice(owner, 'room-brief-runner');
   const { devices } = ok(await api.get('/api/devices', owner)) as { devices: Json[] };
-  const device = devices.find((d) => d.name === 'brief-runner') as Json;
+  const device = devices.find((d) => d.name === 'room-brief-runner') as Json;
   ok(
     await api.request('PATCH', `/api/devices/${device.id}`, owner, {
       scopes: [...device.scopes, 'run'],

@@ -1,7 +1,16 @@
 import { Injectable } from '@nestjs/common';
-import { Actor, BaseQuery, Database, Forbidden, JobRooms, NotFound } from '../../platform';
+import {
+  Actor,
+  BaseQuery,
+  Database,
+  Forbidden,
+  JobRooms,
+  NotFound,
+  RuleViolation,
+} from '../../platform';
 import { OutputBlobView } from '../output/output.view';
 import type { OutputRow } from '../task.tables';
+import { RoomScope } from './room-scope.policy';
 
 // 일의 작업장 자리 (작업장 W1b-3, docs/작업장.md 12.6): 에이전트의 작업 도구(room · room_put · room_comment)가
 // 이 일이 어느 작업에 열리는지, 올릴 수 있는 결과물이 이 일의 것인지 여기에 묻는다. workshop이 가져온다 (task는 workshop을 모른다).
@@ -16,24 +25,39 @@ export class TaskRoomQuery extends BaseQuery {
 
   /**
    * 작업 토큰의 일이 가리키는 작업 (workshop.rooms의 id). 위로 올라가며 가장 가까운 `payload.room_id`,
-   * 없으면 맨 위 일의 대화(`chats.room_id`). 회차 · 덧붙인 말의 답 · 검토 · 하위 작업이 모두 물려받는다. 없으면 null
+   * 없으면 맨 위 일의 대화(`chats.room_id`). 회차 · 덧붙인 말의 답 · 검토 · 하위 작업이 모두 물려받는다. 없으면 null.
+   * 맨 위 대화가 작업장 범위(room_only, W3b)면 늘 그 대화의 작업 (payload로 다른 작업을 가리키지 못한다)
    */
   async roomOf(actor: Actor): Promise<string | null> {
-    return this.roomFor(actor.requireSpace(), TaskRoomQuery.taskOf(actor));
+    return (await this.placeFor(actor.requireSpace(), TaskRoomQuery.taskOf(actor))).roomId;
   }
 
   /**
-   * 일을 빌려 줄 때 (작업장 W3a): 그 일이 가리키는 작업(roomOf와 같은 규칙)의 기억과 바뀐 것.
-   * 읽기는 workshop이 platform JobRooms에 등록한 것 (task는 workshop을 모른다). 작업이 없으면 null
+   * 일을 빌려 줄 때 (작업장 W3a · W3b): 그 일이 가리키는 작업(roomOf와 같은 규칙)의 기억과 바뀐 것, 작업장 범위의 일인가.
+   * 읽기는 workshop이 platform JobRooms에 등록한 것 (task는 workshop을 모른다). 작업이 없으면 room은 null
    */
   async forJob(actor: Actor, spaceId: string, taskId: string) {
     actor.assertCan(Actor.RUN);
-    const roomId = await this.roomFor(spaceId, taskId);
-    return roomId === null ? null : this.jobRooms.forJob(actor, spaceId, roomId);
+    const { roomId, roomOnly } = await this.placeFor(spaceId, taskId);
+    const room = roomId === null ? null : await this.jobRooms.forJob(actor, spaceId, roomId);
+    return { room, roomOnly };
   }
 
-  private async roomFor(spaceId: string, taskId: string): Promise<string | null> {
-    const [row] = await this.sql<{ room_id: string | null }[]>`
+  /**
+   * 작업장 범위의 일(W3b)이 맡기는 하위 작업: RoomScope.KINDS만 (브라우저 · 코드는 관리자의 로그인 · 저장소를 쓴다).
+   * 다른 종류가 없으면 묻지 않는다
+   */
+  async assertKinds(actor: Actor, kinds: readonly string[]): Promise<void> {
+    if (!RoomScope.outside(kinds)) return;
+    const { roomOnly } = await this.placeFor(actor.requireSpace(), TaskRoomQuery.taskOf(actor));
+    if (roomOnly)
+      throw new RuleViolation(
+        `작업장 요청의 일에서는 ${RoomScope.KINDS.join(' · ')} 일만 맡겨요`,
+      ).because('room_only_kind');
+  }
+
+  private async placeFor(spaceId: string, taskId: string) {
+    const [row] = await this.sql<{ room_id: string | null; room_only: boolean | null }[]>`
       WITH RECURSIVE up AS (
         SELECT id, parent_id, payload, space_id, 0 AS step FROM task.tasks
          WHERE id = ${taskId} AND space_id = ${spaceId}
@@ -41,15 +65,21 @@ export class TaskRoomQuery extends BaseQuery {
         SELECT t.id, t.parent_id, t.payload, t.space_id, up.step + 1
         FROM task.tasks t JOIN up ON t.id = up.parent_id
         WHERE up.step < 10
+      ), chat AS (
+        -- 작업장 범위는 대화를 휴지통에 넣어도 그대로 (좁힌 도구가 풀리지 않게), 작업은 살아 있는 대화의 것만
+        SELECT CASE WHEN c.deleted_at IS NULL THEN c.room_id END AS room_id, c.room_only
+        FROM (SELECT payload, space_id FROM up ORDER BY step DESC LIMIT 1) root
+          JOIN task.chats c ON c.space_id = root.space_id
+           AND c.id::text = root.payload->'chat'->>'chatId'
       )
-      SELECT coalesce(
-        (SELECT payload->>'room_id' FROM up
-          WHERE payload->>'room_id' ~ '^[0-9a-f-]{36}$' ORDER BY step LIMIT 1),
-        (SELECT c.room_id::text FROM (SELECT payload, space_id FROM up ORDER BY step DESC LIMIT 1) root
-           JOIN task.chats c ON c.space_id = root.space_id
-            AND c.id::text = root.payload->'chat'->>'chatId' AND c.deleted_at IS NULL)
-      ) AS room_id`;
-    return row?.room_id ?? null;
+      SELECT CASE WHEN (SELECT room_only FROM chat) THEN (SELECT room_id::text FROM chat)
+        ELSE coalesce(
+          (SELECT payload->>'room_id' FROM up
+            WHERE payload->>'room_id' ~ '^[0-9a-f-]{36}$' ORDER BY step LIMIT 1),
+          (SELECT room_id::text FROM chat))
+        END AS room_id,
+        (SELECT room_only FROM chat) AS room_only`;
+    return { roomId: row?.room_id ?? null, roomOnly: row?.room_only === true };
   }
 
   /** 이 일이나 그 아래 일이 낸 결과물 하나의 파일 (room_put의 output_id). 휴지통에 있거나 남의 것이면 404 */

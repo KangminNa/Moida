@@ -253,6 +253,7 @@ export interface ChatRow {
   pinned_at: Date | null;
   project_id: string | null;
   room_id: string | null;
+  room_only: boolean;
 }
 export type ChatNew = Partial<ChatRow> & Pick<ChatRow, 'id' | 'space_id' | 'title' | 'request_id'>;
 

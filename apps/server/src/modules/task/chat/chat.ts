@@ -44,7 +44,8 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
    * 새 대화: 상대 없이 열고 첫 메시지를 pending에 둔다. 같은 트랜잭션에서 대표가 맡는다 (assign, O-2).
    * opening: device_id(기기 MCP ask_agent가 연 대화면 그 기기), goal(목표 한 줄), project(맞춘 git 주소, ChatProject),
    * deliver(받을 것, ChatResult.deliverOf), pending_refs(첫 메시지의 참조, 2026-11-15 B),
-   * project_id(대화의 프로젝트, docs/운영.md 13.2), room_id(작업장의 작업, docs/작업장.md 12.6)
+   * project_id(대화의 프로젝트, docs/운영.md 13.2), room_id(작업장의 작업, docs/작업장.md 12.6),
+   * room_only(작업장 범위: 회원의 요청으로 연 대화, docs/작업장.md 14.2)
    */
   static open(
     spaceId: string,
@@ -53,7 +54,14 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
     now: Date,
     opening: Pick<
       ChatNew,
-      'device_id' | 'goal' | 'project' | 'deliver' | 'pending_refs' | 'project_id' | 'room_id'
+      | 'device_id'
+      | 'goal'
+      | 'project'
+      | 'deliver'
+      | 'pending_refs'
+      | 'project_id'
+      | 'room_id'
+      | 'room_only'
     > = {},
   ): Chat {
     const text = message.trim();
@@ -239,16 +247,7 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
    * instruction은 지시문 틀 result-review로 채운 글. 답은 소식(review)과 결과 카드에 실린다 (검토 루프 2단계, ReviewLoop).
    */
   review(by: Agent, instruction: string, now: Date): Task {
-    return this.task(
-      ChatRequest.review(this.id, this.row.turns),
-      {
-        agent_id: by.id,
-        title: `검토 · ${ChatHistory.firstLine(this.row.title, Chat.TASK_TITLE)}`,
-        instruction,
-        payload: { chat: { chatId: this.id, turn: this.row.turns, review: true } },
-      },
-      now,
-    );
+    return this.check(false, by, instruction, now);
   }
 
   /**
@@ -256,16 +255,19 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
    * 회차마다 하나 (…:accept). 검토처럼 review: true라 맡기지 못하고 회차의 받을 것 · 질문 규칙에 들지 않는다. instruction은 틀 result-accept
    */
   finalCheck(lead: Agent, instruction: string, now: Date): Task {
-    return this.task(
-      ChatRequest.accept(this.id, this.row.turns),
-      {
-        agent_id: lead.id,
-        title: `대표 확인 · ${ChatHistory.firstLine(this.row.title, Chat.TASK_TITLE)}`,
-        instruction,
-        payload: { chat: { chatId: this.id, turn: this.row.turns, review: true, accept: true } },
-      },
-      now,
-    );
+    return this.check(true, lead, instruction, now);
+  }
+
+  /** 검토 · 대표 확인 작업 하나: review: true라 맡기지 못하고 회차의 받을 것 · 질문 규칙에 들지 않는다 */
+  private check(accept: boolean, agent: Agent, instruction: string, now: Date): Task {
+    const turn = this.row.turns;
+    const requestId = accept
+      ? ChatRequest.accept(this.id, turn)
+      : ChatRequest.review(this.id, turn);
+    const label = accept ? '대표 확인' : '검토';
+    const chat = { chatId: this.id, turn, review: true, ...(accept ? { accept: true } : {}) };
+    const title = `${label} · ${ChatHistory.firstLine(this.row.title, Chat.TASK_TITLE)}`;
+    return this.task(requestId, { agent_id: agent.id, title, instruction, payload: { chat } }, now);
   }
 
   /**

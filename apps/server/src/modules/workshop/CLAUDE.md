@@ -16,10 +16,11 @@
 - `penpot/`: Penpot 맞추기 (W2c, [작업장](../../../../../docs/작업장.md) 13.7). 디자인 작업 하나 = Penpot 팀 하나 + 프로젝트 하나(`rooms.penpot_*`, `RoomRepository.linkPenpot`: 처음 한 번, version 그대로). 설정 `PenpotSetting`(공간마다, 접근 토큰 암호화 · 연결 확인, `PenpotSettingService` · `api/penpot-settings`, 관리자만), 맞춘 상태 `PenpotMember`(작업 · 회원마다, 반영한 역할 · 들어옴 · 초대 토큰 암호화 · 오류). 누구를 어떤 역할로는 `PenpotPlan`(`RoomAccess`의 권한: edit 이상 editor, 나머지 viewer, 보관했거나 디자인이 아니면 아무도). `PenpotSyncService.sync`는 늘 Penpot의 지금 멤버 · 초대와 비교해 빼기 · 초대 · 역할을 맞추고(두 번 불려도 같다) 결과를 짧은 트랜잭션으로 적는다. Penpot 호출은 `PenpotGateway`(RPC `/api/main/methods/<이름>`, 트랜잭션 밖, W2d의 파일 · 내보내기 · 썸네일도). 열기 `GET api/rooms/:id/penpot`(`RoomPenpotController`, 주인 · 회원, `RoomQuery.seat`)는 팀을 만들고 맞춘 뒤 302. 회원의 Penpot 로그인 자리는 platform `MemberSeats`에 `PenpotQuery.seat`(도구 `penpot`)로 등록한다
 - Penpot 버전 (W2d, [작업장](../../../../../docs/작업장.md) 13.8, `item/penpot-import.service.ts` `PenpotImportService`, 결과물 묶음의 쓰기라 item/에): `GET api/rooms/:id/penpot/files`(보기 이상) · `POST api/rooms/:id/penpot/import`(edit 이상, `ItemController`). Penpot 프로젝트 · 토큰은 `PenpotQuery.access`(토큰을 푸는 읽기, View에 싣지 않음), 파일 목록 · 내보내기(`export-binfile`: SSE면 끝의 받을 주소를 Penpot과 같은 출처일 때만 받는다) · 썸네일은 `PenpotGateway`(트랜잭션 밖). 결과물 종류 penpot(`items.penpot_file_id`, 파일마다 하나), 판은 `Item.snapshot`(.penpot 묶음 `source_blob_hash` · 썸네일 `blob_hash`(그림이 아니거나 없으면 null) · `penpot_revn`, 제목은 Penpot 파일 이름). 마지막 판과 같은 revn은 409 `penpot_same`(받기 전과 결과물 잠금 안에서 두 번 본다), 같은 `requestId`는 처음 결과물(받기 전 `Idempotency.peek`). 묶음 한도 `ItemFiles.PENPOT_MAX`(200MB), 작업 · 회원 한도는 `bytes + source_bytes`. 내려받기 `api/room-versions/:id/file?part=source`
 - `brief/`: 작업 기억 (W3a, [작업장](../../../../../docs/작업장.md) 14.1). `BriefLine`(`brief_lines`: 칸 여섯 · 300자 · 작업 6000자 `brief_full`(`BriefRepository.liveLength`가 작업 잠금 안에서 센다), 추가만: 글은 트리거가 막고 바뀐 사실은 끝내고 새로 쓴다). 관리자 `BriefService.add` · `end` · `settle`(끝낼 것 제안 받기 · 버리기), 회원은 보기만 `BriefQuery.forRoom`(`RoomQuery.seat`, writable은 관리자만). `BriefController`(`api/rooms/:id/brief`, `api/brief-lines/:id/end` · `proposal`). MCP `room_brief`(`BriefService.work`: 그 일의 작업에만, 에이전트 줄은 끝내고 관리자 줄은 reason과 함께 `BriefLine.propose`, `request_id`로 한 번). 일에 싣기: `WorkshopModule`이 platform `JobRooms`에 `BriefQuery.forJob`(작업 · 끝내지 않은 줄 · 에이전트가 마지막으로 쓴 뒤(없으면 14일) 새 판 · 댓글 20)을 등록하고, task의 `JobService`가 `next_jobs`의 `room`으로 싣는다
+- `request/`: 회원의 요청 (W3b, [작업장](../../../../../docs/작업장.md) 14.2). `RoomRequest`(`room_requests`: 2000자, pending → approved · rejected · withdrawn 한 번만, 본문은 트리거가 지킨다, 회원마다 기다리는 것 20개 `request_pending_max`(`RequestRepository.pendingOf`가 회원 잠금 안에서 센다)). 회원(요청 권한 이상, `RoomSeat.member`가 없으면 403) `RequestService.create` · `withdraw`(자기 것, 남의 것 404), 관리자 `decide`: 승인하면 같은 트랜잭션에서 platform `PluginChats.send(…, room)`으로 그 작업에 묶인 작업장 범위의 대화를 연다(요청 id `room-request:<id>`, 첫 메시지 `RoomRequest.chatText`: 회원 주소 없이). 읽기 `RequestQuery`(관리자는 주소 · 대화와 함께, 회원은 자기 것). `RequestController`(`api/rooms/:id/requests`, `api/room-requests`, `…/withdraw` · `approve` · `reject`)
 - `member/`: 회원의 입구 `api/w` (invites/accept · join · rooms · rooms/:id). 요청자는 account `ActorGuard`의 platform `MemberActor`, 쓰기는 platform `SameSiteGuard`
 
 ## 소유 데이터
-스키마 `workshop`: rooms, grants, invites, join_links, items, item_versions(추가만), item_drafts(쓰는 중 상태, 덮어씀), comments, brief_lines(추가만, 끝냄 · 제안만 바뀜), penpot_settings, penpot_members(맞추기의 사본, 덮어씀 · 지움)
+스키마 `workshop`: rooms, grants, invites, join_links, items, item_versions(추가만), item_drafts(쓰는 중 상태, 덮어씀), comments, brief_lines(추가만, 끝냄 · 제안만 바뀜), room_requests(지우지 않음, 상태는 한 번만), penpot_settings, penpot_members(맞추기의 사본, 덮어씀 · 지움)
 
 ## 데이터 묶음
 - 작업: rooms
@@ -28,6 +29,7 @@
 - 쓰는 중 상태: item_drafts (결과물마다 한 줄)
 - 댓글: comments
 - 작업 기억: brief_lines
+- 요청: room_requests
 - Penpot 설정: penpot_settings / 맞춘 상태: penpot_members (작업 · 회원마다)
 
 ## 내보내는 이벤트
@@ -36,13 +38,14 @@
 - `workshop.item.versioned` `{ roomId, itemId, n, byKind }` (결과물의 새 판)
 - `workshop.comment.changed` `{ roomId, commentId }` (댓글 쓰기 · 끝냄)
 - `workshop.brief.changed` `{ roomId, lineId }` (기억 줄 더함 · 끝냄 · 제안 · 정함)
-- 알림 (`WorkshopNotices`): 참여 청함(즉시, `workshop.grant.changed`의 state requested, 정하면 읽음으로)
+- `workshop.request.changed` `{ requestId, roomId, memberId, state }` (요청 · 정함 · 거둠)
+- 알림 (`WorkshopNotices`): 참여 청함(즉시, `workshop.grant.changed`의 state requested, 정하면 읽음으로), 작업장 요청(즉시 `workshop.request.pending`, 정하거나 거두면 읽음으로)
 
 ## 받는 이벤트
 - `workshop.grant.changed` · `workshop.room.changed` → `PenpotSyncHandler`: 그 작업(프로젝트면 그 아래 디자인 작업들)의 Penpot 팀을 맞춘다. 팀이 없으면 건너뛰고, 실패하면 던져 다시 시도
 
 ## 써도 되는 모듈
-platform, task (`ProjectQuery`: 프로젝트가 살아 있는지, `OutputQuery.blobOf`: 가져올 결과물의 파일, `TaskRoomQuery`: 작업 토큰의 일이 가리키는 작업 · 그 일이 낸 결과물). 회원 주소는 platform 등록부 `MemberDirectory`로 (account를 가져오지 않는다), 회원의 Penpot 자리는 platform `MemberSeats`에 등록, 일에 실을 작업 기억은 platform `JobRooms`에 등록, 초대 링크의 사이트 주소는 `HostGate.siteOrigin`
+platform, task (`ProjectQuery`: 프로젝트가 살아 있는지, `OutputQuery.blobOf`: 가져올 결과물의 파일, `TaskRoomQuery`: 작업 토큰의 일이 가리키는 작업 · 그 일이 낸 결과물). 회원 주소는 platform 등록부 `MemberDirectory`로 (account를 가져오지 않는다), 회원의 Penpot 자리는 platform `MemberSeats`에 등록, 일에 실을 작업 기억은 platform `JobRooms`에 등록, 승인한 요청의 대화는 platform `PluginChats`로 연다, 초대 링크의 사이트 주소는 `HostGate.siteOrigin`
 
 ## 지켜야 할 것
 - 참여하지 않은 작업은 있는지도 알리지 않는다 (회원에게 404). 초대 · 링크가 끝났거나 · 썼거나 · 다른 주소면 모두 같은 404

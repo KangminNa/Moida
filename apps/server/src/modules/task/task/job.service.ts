@@ -6,7 +6,6 @@ import {
   Database,
   Forbidden,
   Idempotency,
-  SecretBox,
   type Sql,
   ValueList,
 } from '../../platform';
@@ -16,37 +15,29 @@ import { AiLoginRepository } from '../ai/ai-login.repository';
 import { Engines } from '../ai/engines';
 import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
-import { ChatUpdateQuery } from '../chat/chat-update.query';
 import { ConfigTrials } from '../config-trial/config-trial.policy';
 import { ConfigTrialRepository } from '../config-trial/config-trial.repository';
-import { ExternalToolQuery } from '../external-tool/external-tool.query';
-import { HookQuery } from '../hook/hook.query';
-import { OutputQuery } from '../output/output.query';
-import { ProfileNoteQuery } from '../profile/profile-note.query';
-import { ProjectQuery } from '../project/project.query';
 import { RunnerRepository } from '../runner/runner.repository';
 import { PromptTemplates } from '../skill/prompt-templates';
 import { RepoSkillGateway } from '../skill/repo-skill.gateway';
 import { SkillRepository } from '../skill/skill.repository';
 import type { SkillPackage } from '../skill/skill-package';
-import { SkillUseQuery } from '../skill-use/skill-use.query';
 import { PLAN_USAGE_TOOL, type RunnerRow } from '../task.tables';
 import { PlanUsage } from '../usage/plan-usage';
 import { PlanUsageRepository } from '../usage/plan-usage.repository';
 import { RunUsageRepository } from '../usage/run-usage.repository';
-import { WorkItemQuery } from '../work-item/work-item.query';
 import { AiTestResult } from './ai-test-result';
-import { type JobView, NextJobsView } from './job.view';
+import type { JobView } from './job.view';
+import { NextJobsView } from './job.view';
+import { JobContextQuery } from './job-context.query';
 import type { ProgressView } from './job-state.view';
 import { LeasePolicy } from './lease.policy';
 import { RunRecord } from './run-record';
 import { Task } from './task';
 import type { NextJobsInput, ReleaseJobInput, ReportProgressInput } from './task.input';
-import { TaskQuery } from './task.query';
 import { TaskRepository } from './task.repository';
 import { TaskEngine } from './task-engine.policy';
 import { TaskKinds } from './task-kinds';
-import { TaskRoomQuery } from './task-room.query';
 import type { TeamRoster } from './team-roster';
 
 // 러너 쪽 작업 쓰기: 빌리기 · 진행 · 끝내기 · 돌려주기(러너), 끝난 임대 되돌리기(에이전트).
@@ -64,19 +55,9 @@ export class JobService extends BaseService {
 
   constructor(
     db: Database,
-    private readonly box: SecretBox,
     private readonly changes: ChangeStream,
     private readonly repoSkills: RepoSkillGateway,
-    private readonly outputs: OutputQuery,
-    private readonly chats: ChatUpdateQuery,
-    private readonly tools: ExternalToolQuery,
-    private readonly progress: TaskQuery,
-    private readonly skillUses: SkillUseQuery,
-    private readonly profile: ProfileNoteQuery,
-    private readonly projects: ProjectQuery,
-    private readonly workItems: WorkItemQuery,
-    private readonly hooks: HookQuery,
-    private readonly rooms: TaskRoomQuery,
+    private readonly context: JobContextQuery,
   ) {
     super(db);
   }
@@ -243,59 +224,21 @@ export class JobService extends BaseService {
         await tasks.save(task);
         const extra = trial?.kind === 'connector' ? trial.candidate : null;
         const tooling = { extra, localMcp: req.localMcp };
-        const view = await this.jobOf(actor, tx, task, agent, roster, skill, prompt, tooling);
+        const children = await tasks.children(task.id);
+        const view = await this.context.jobOf(
+          actor,
+          task,
+          children,
+          agent,
+          roster,
+          skill,
+          prompt,
+          tooling,
+        );
         jobs.push(view.withRun(record.jobView(await tasks.runBefore(task.addedRun))));
       }
       return jobs;
     });
-  }
-
-  /**
-   * 빌려 준 일 하나. 목표 사슬, 바로 아래 팀(팀원 정보), 깨어난 일이면 하위 작업의 결과와 그 결과물, 스킬의 지금 판을 함께 싣는다
-   */
-  private async jobOf(
-    actor: Actor,
-    tx: Sql,
-    task: Task,
-    agent: Agent | null,
-    roster: TeamRoster,
-    skill: SkillPackage | null,
-    prompt: SkillPackage | null,
-    tooling: { extra: string | null; localMcp: boolean },
-  ): Promise<JobView> {
-    const children = await new TaskRepository(tx).children(task.id);
-    const ids = children.map((c) => c.id);
-    const made = await this.outputs.madeBy(actor, ids);
-    // 끝나지 않은 하위 작업의 최근 진행 기록 (2026-11-20): 깨어난 팀장이 어디까지 됐는지 보고 나눠 맡긴다
-    const open = children.filter((c) => c.open).map((c) => c.id);
-    const view = task.jobView(agent, this.box, roster, children, skill?.jobView() ?? null);
-    view.withOutputs(made).withProgress(await this.progress.progressOf(actor, open));
-    view.withChat(await this.chats.forJob(actor, task.id));
-    // 나에 대한 기록 (Moida 2 S4b): 모든 에이전트의 일 맨 앞에 (끝내지 않은 줄)
-    // 훅 (docs/운영.md D28 · 13.5 P5): Moida 전체와 그 프로젝트의 훅 (저장소 파일의 훅은 러너가 직접 읽는다)
-    if (agent) {
-      const projectId = await this.projects.idOfTask(actor, task.id);
-      view.withProfile(
-        await this.profile.forJob(actor, task.spaceId),
-        await this.projects.forJob(actor, task.id),
-        await this.hooks.forJob(actor, task.spaceId, projectId),
-      );
-    }
-    // 일감 (P3): 이 일이 가리키는 열린 일감 (단계 · 완료 조건)
-    if (agent) view.withWorkItem(await this.workItems.forJob(actor, task.id));
-    // 작업장의 작업 (W3a): 이 일이 가리키는 작업의 기억과 지난번 이후 바뀐 것 (workshop이 등록한 읽기)
-    if (agent) view.withRoom(await this.rooms.forJob(actor, task.spaceId, task.id));
-    // 역할마다 스킬을 키운다 (2026-11-28): 에이전트가 더 고를 스킬 (자기 역할 것을 점수순으로 먼저, 대표는 맡기기만 해서 뺀다)
-    if (agent && !agent.lead)
-      view.withSkillChoices(
-        await this.skillUses.forJob(actor, task.spaceId, agent.preset, task.skill),
-      );
-    // 외부 도구 (2차 7단계): 이 에이전트에게 허락한 것만, 토큰은 여기서 풀려 이 일과 함께만 나간다.
-    // 커넥터를 견주는 일(P7)이면 그 커넥터 하나를 더한다
-    // 로컬(npm) 커넥터는 띄울 수 있다고 알린 러너(내 컴퓨터)에게만: 서버 러너 · 칸에는 패키지도 환경 변수도 가지 않는다
-    const { extra, localMcp } = tooling;
-    const tools = await this.tools.forJob(actor, agent, task.checkedToolId, extra, localMcp);
-    return view.withPrompt(prompt?.jobView() ?? null).withTools(tools);
   }
 
   private async expire(tx: Sql, now: Date): Promise<number> {

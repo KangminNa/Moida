@@ -5,7 +5,7 @@ import { MemberRoomPanel } from '../../../_workshop/MemberRoomPanel';
 import type { MemberRoom } from '../../../_workshop/types';
 import { joinPath, WorkFrame } from '../../../_workshop/WorkFrame';
 
-// 작업 하나 (회원, docs/작업장.md 12.8): 결과물 · 버전 · 댓글을 참여 권한만큼, 기억(?tab=brief)은 보기만. 참여하지 않았으면 없는 화면(404)
+// 작업 하나 (회원, docs/작업장.md 12.8): 결과물 · 버전 · 댓글을 참여 권한만큼, 기억(?tab=brief)은 보기만, 요청(?tab=requests)은 요청 권한 이상. 참여하지 않았으면 없는 화면(404)
 export const dynamic = 'force-dynamic';
 export const metadata: Metadata = { title: '작업', robots: { index: false } };
 
@@ -26,7 +26,7 @@ export default async function WorkRoomPage({ params, searchParams }: Props) {
         room={reply.data.room}
         role={reply.data.role}
         itemId={item ?? null}
-        brief={tab === 'brief'}
+        tab={tab === 'brief' || tab === 'requests' ? tab : 'board'}
       />
     </WorkFrame>
   );

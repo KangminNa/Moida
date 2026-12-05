@@ -3,6 +3,7 @@
 import { BriefPanel } from './BriefPanel';
 import { ROLE_LABELS, ROLES, ROOM_KIND_LABELS } from './labels';
 import { PenpotLink } from './PenpotLink';
+import { RequestsPanel } from './RequestsPanel';
 import { RoomBoard } from './RoomBoard';
 import type { Role, Room } from './types';
 
@@ -16,16 +17,18 @@ export function MemberRoomPanel({
   room,
   role,
   itemId,
-  brief,
+  tab,
 }: {
   room: Room;
   role: Role;
   itemId: string | null;
-  /** 기억 탭 (W3a, 보기만) */
-  brief: boolean;
+  /** 기억 탭(W3a, 보기만) · 요청 탭(W3b, 요청 권한 이상) */
+  tab: 'board' | 'brief' | 'requests';
 }) {
   const here = `/w/${room.id}`;
   const edit = atLeast(role, 'edit');
+  const ask = atLeast(role, 'request');
+  const shown = tab === 'requests' && !ask ? 'board' : tab;
   return (
     <section className="stack" aria-label={room.name}>
       <header className="page-head">
@@ -43,19 +46,34 @@ export function MemberRoomPanel({
         </div>
       </header>
       <nav className="section-tabs" aria-label="작업 탭">
-        <a className="section-tab" href={here} aria-current={brief ? undefined : 'page'}>
+        <a
+          className="section-tab"
+          href={here}
+          aria-current={shown === 'board' ? 'page' : undefined}
+        >
           결과물
         </a>
         <a
           className="section-tab"
           href={`${here}?tab=brief`}
-          aria-current={brief ? 'page' : undefined}
+          aria-current={shown === 'brief' ? 'page' : undefined}
         >
           기억
         </a>
+        {ask && (
+          <a
+            className="section-tab"
+            href={`${here}?tab=requests`}
+            aria-current={shown === 'requests' ? 'page' : undefined}
+          >
+            요청
+          </a>
+        )}
       </nav>
-      {brief ? (
+      {shown === 'brief' ? (
         <BriefPanel roomId={room.id} live={false} />
+      ) : shown === 'requests' ? (
+        <RequestsPanel roomId={room.id} live={false} canAsk={!room.archived} />
       ) : (
         <RoomBoard
           room={room}

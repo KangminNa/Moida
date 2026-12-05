@@ -52,7 +52,7 @@
       "schemas": ["workshop"],
       "registries": {
         "provides": ["collab-docs", "job-rooms", "seats"],
-        "asks": ["members", "site"]
+        "asks": ["members", "plugin-chats", "site"]
       }
     },
     "mcp": {

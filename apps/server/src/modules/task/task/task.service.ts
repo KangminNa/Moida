@@ -33,6 +33,7 @@ import { TaskQuery } from './task.query';
 import { TaskRepository } from './task.repository';
 import { TaskEngine } from './task-engine.policy';
 import { TaskKinds } from './task-kinds';
+import { TaskRoomQuery } from './task-room.query';
 
 // 작업 쓰기: 만들기와 취소(주인), 일 요청(이벤트), 위임(에이전트가 작업 토큰으로)과 하위 작업이 끝났을 때 위 작업 깨우기(에이전트).
 // 팀원 기다리기 (2026-11-19, SubtaskWait): 기한 · 실패 · 관리자 재촉으로 먼저 깨우기, 더 기다리기(wait_subtasks).
@@ -49,6 +50,7 @@ export class TaskService extends BaseService {
     private readonly plugins: PluginRegistry,
     private readonly packages: PackageService,
     private readonly workItems: WorkItemQuery,
+    private readonly rooms: TaskRoomQuery,
   ) {
     super(db);
   }
@@ -117,6 +119,11 @@ export class TaskService extends BaseService {
     const now = new Date();
     // 대상 종류를 등록한 기능 패키지의 위임 지킴이가 먼저 본다 (플러그인 API 0.9: 읽기만, 트랜잭션 밖. 거절은 RuleViolation)
     await this.guardTargets(actor, req.subtasks);
+    // 작업장 범위의 일(W3b)은 일반 · 만들기 일만 맡긴다
+    await this.rooms.assertKinds(
+      actor,
+      req.subtasks.map((s) => String(s.fields.kind ?? Task.GENERAL)),
+    );
     // 고른 일감(P3)은 이 공간의 열린 일감이어야 한다 (물려받는 일감은 위 작업이 이미 본 것)
     await this.workItems.assertOpen(
       actor,

@@ -29,6 +29,9 @@ import { PenpotQuery } from './penpot/penpot.query';
 import { PenpotSettingService } from './penpot/penpot-setting.service';
 import { PenpotSyncHandler } from './penpot/penpot-sync.handler';
 import { PenpotSyncService } from './penpot/penpot-sync.service';
+import { RequestController } from './request/request.api';
+import { RequestQuery } from './request/request.query';
+import { RequestService } from './request/request.service';
 import { RoomController } from './room/room.api';
 import { RoomQuery } from './room/room.query';
 import { RoomService } from './room/room.service';
@@ -52,6 +55,8 @@ import { WorkshopTools } from './workshop-tools';
     CommentService,
     BriefQuery,
     BriefService,
+    RequestQuery,
+    RequestService,
     ItemDraftQuery,
     ItemDraftService,
     {
@@ -76,6 +81,7 @@ import { WorkshopTools } from './workshop-tools';
     ItemController,
     CommentController,
     BriefController,
+    RequestController,
     PenpotSettingsController,
     RoomPenpotController,
   ],

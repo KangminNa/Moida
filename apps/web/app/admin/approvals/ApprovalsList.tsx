@@ -9,9 +9,10 @@ import { APPROVAL_TOPICS, countOf, readPages, useAgents } from '../../_task/live
 import { ApprovalPill } from '../../_task/parts';
 import type { ApprovalPage } from '../../_task/types';
 import { useWaitingChanges } from '../../_vault/live';
-import { useRequestedGrants } from '../../_workshop/live';
+import { usePendingRequests, useRequestedGrants } from '../../_workshop/live';
 import { ApprovalBoard } from './ApprovalBoard';
 import { JoinRequests } from './JoinRequests';
+import { RoomRequests } from './RoomRequests';
 import { WikiProposals } from './WikiProposals';
 
 const ALL = 'all';
@@ -22,6 +23,8 @@ const DEFAULT = BOARD;
 const WIKI = 'wiki';
 /** 참여 청함 (작업장 W1c): 작업 승인이 아니라 workshop의 참여 */
 const JOIN = 'join';
+/** 작업장 요청 (W3b): 회원이 작업에 남긴 요청. 승인하면 그 작업의 Moda 에이전트 대화가 열린다 */
+const ASK = 'ask';
 const FILTERS: readonly string[] = [...Object.keys(APPROVAL_STATUS), ALL];
 /** 목록과 내용을 나란히 놓는 폭 (globals.css의 .split과 맞춘다) */
 const SIDE_BY_SIDE = '(min-width: 1041px)';
@@ -30,14 +33,17 @@ function mergePages(before: ApprovalPage, more: ApprovalPage): ApprovalPage {
   return { ...more, approvals: [...before.approvals, ...more.approvals] };
 }
 
-// 승인: 상태 칩 + 왼쪽 목록(기본은 대기) + 오른쪽 내용. 끝의 칩은 AI의 위키 제안과 작업장의 참여 청함이다.
+// 승인: 상태 칩 + 왼쪽 목록(기본은 대기) + 오른쪽 내용. 끝의 칩은 AI의 위키 제안과 작업장의 참여 청함 · 요청이다.
 export function ApprovalsList({ children }: { children: ReactNode }) {
   const asked = useSearchParams().get('status');
   const filter =
-    asked === WIKI || asked === JOIN || (asked && FILTERS.includes(asked)) ? asked : DEFAULT;
+    asked === WIKI || asked === JOIN || asked === ASK || (asked && FILTERS.includes(asked))
+      ? asked
+      : DEFAULT;
   const { id } = useParams<{ id?: string }>();
   const waiting = useWaitingChanges();
   const joins = useRequestedGrants();
+  const asks = usePendingRequests();
 
   return (
     <>
@@ -73,11 +79,20 @@ export function ApprovalsList({ children }: { children: ReactNode }) {
         >
           참여 청함 {countOf(joins.data?.items, null)}
         </Link>
+        <Link
+          className="chip"
+          href={`/admin/approvals?status=${ASK}`}
+          aria-current={filter === ASK ? 'true' : undefined}
+        >
+          작업장 요청 {countOf(asks.data?.items, null)}
+        </Link>
       </nav>
       {filter === WIKI ? (
         <WikiProposals />
       ) : filter === JOIN ? (
         <JoinRequests />
+      ) : filter === ASK ? (
+        <RoomRequests />
       ) : filter === BOARD ? (
         id ? (
           <div className="split-detail">

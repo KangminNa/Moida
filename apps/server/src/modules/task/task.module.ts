@@ -67,8 +67,6 @@ import { SettingQuery } from './setting-change/setting-change.query';
 import { SettingChangeService } from './setting-change/setting-change.service';
 import { AgentlessService } from './task/agentless.service';
 import { AgentlessRequestHandler } from './task/agentless-request.handler';
-import { JobService } from './task/job.service';
-import { JobSubmitService } from './task/job-submit.service';
 import { LeadTalkService } from './task/lead-talk.service';
 import { LeaseJob } from './task/lease.job';
 import { SubtaskService } from './task/subtask.service';
@@ -87,6 +85,7 @@ import { TaskCapabilities } from './task-capabilities';
 import { TaskConnectors } from './task-connectors';
 import { TaskGolden } from './task-golden';
 import { TaskHooks } from './task-hooks';
+import { TaskJobs } from './task-jobs';
 import { TaskLessons } from './task-lessons';
 import { TaskNotices } from './task-notices';
 import { TaskOutputs } from './task-outputs';
@@ -120,7 +119,7 @@ import { LinkPreviewController } from './web/link-preview.api';
     TaskPlanService,
     TaskTrashService,
     LeadTalkService,
-    JobService,
+    ...TaskJobs.PROVIDERS,
     ApprovalQuery,
     ApprovalService,
     UsageQuery,
@@ -172,7 +171,6 @@ import { LinkPreviewController } from './web/link-preview.api';
     ChatUpdateHandler,
     // 결과 결재 (2차 2단계): 가라앉은 회차 → 검사 · 검토 · 결과 카드, 카드의 수정 요청 · 반려 → 멈추고 다음 회차
     ChatResultService,
-    JobSubmitService,
     ChatResultHandler,
     // 검수 (2026-11-20): 끝난 검수 작업 → 결재에 검수의 결정 (통과면 검수자가 승인)
     ChatCardHandler,
@@ -320,8 +318,9 @@ export class TaskModule implements OnModuleInit {
       this.tasks.settledFlow(actor, spaceId, id, card),
     );
     // 기능 패키지의 대화 입구 (플러그인 API 0.10, 텔레그램): 패키지의 트랜잭션에서 관리자의 대화에 말을 넣는다
-    this.pluginChats.register((sql, spaceId, chatId, requestId, text) =>
-      new ChatTalk(sql).fromPlugin(spaceId, chatId, requestId, text, new Date()),
+    // 작업장 회원의 요청(W3b)은 room을 주어 그 작업에 묶인 작업장 범위의 대화로 연다
+    this.pluginChats.register((sql, spaceId, chatId, requestId, text, room) =>
+      new ChatTalk(sql).fromPlugin(spaceId, chatId, requestId, text, new Date(), room),
     );
     // 닫힌 대상의 결재 거두기 (플러그인 API 0.21): 패키지가 스스로 닫은 대상(붙잡은 클릭 등)의 기다리는 결재를 취소만 한다
     this.pluginApprovals.register((sql, spaceId, targetKind, targetId) =>

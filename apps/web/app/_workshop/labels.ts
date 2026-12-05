@@ -1,4 +1,4 @@
-import type { BriefLine, GrantLine, Item, Role, Room } from './types';
+import type { BriefLine, GrantLine, Item, Role, Room, RoomRequest } from './types';
 
 // 작업장의 값 → 화면 문구 (docs/작업장.md 5장 권한, 4.1 결과물 종류)
 
@@ -56,3 +56,11 @@ export const BRIEF_SECTION_LABELS: Record<BriefLine['section'], string> = {
   next: '다음 할 일',
 };
 export const BRIEF_SECTIONS = Object.keys(BRIEF_SECTION_LABELS) as BriefLine['section'][];
+
+/** 회원의 요청 (W3b) */
+export const REQUEST_STATE_LABELS: Record<RoomRequest['state'], string> = {
+  pending: '승인 대기',
+  approved: '승인',
+  rejected: '반려',
+  withdrawn: '거둠',
+};

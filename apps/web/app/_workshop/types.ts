@@ -6,6 +6,7 @@ import type {
   PenpotFileListView,
 } from '../../../server/src/modules/workshop/item/item.view';
 import type { PenpotSettingsView } from '../../../server/src/modules/workshop/penpot/penpot.view';
+import type { RoomRequestListView } from '../../../server/src/modules/workshop/request/request.view';
 import type {
   GrantLineView,
   GrantListView,
@@ -45,3 +46,6 @@ export type Role = GrantLine['role'];
 /** 작업 기억 (W3a): 끝내지 않은 줄 · 최근에 끝낸 줄 · 쓴 양 · 쓸 수 있는가 */
 export type Brief = ReturnType<BriefView['toJSON']>;
 export type BriefLine = Brief['lines'][number];
+/** 회원의 요청 (W3b): 관리자는 요청한 회원의 주소 · 열린 대화도 */
+export type RoomRequestList = ReturnType<RoomRequestListView['toJSON']>;
+export type RoomRequest = RoomRequestList['items'][number];

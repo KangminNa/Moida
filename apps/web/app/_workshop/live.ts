@@ -10,6 +10,7 @@ import type {
   PenpotFileList,
   RoomDetail,
   RoomList,
+  RoomRequestList,
 } from './types';
 
 // 작업장의 읽기 (docs/작업장.md 12.4 · 12.5). 변경 신호(/api/stream)는 관리자에게만 열린다:
@@ -85,5 +86,23 @@ export function useRequestedGrants() {
     'grants:requested',
     () => api<GrantList>('GET', '/api/grants?state=requested'),
     ['workshop.grant.changed'],
+  );
+}
+
+/** 작업의 요청 (W3b): 관리자는 모두, 회원은 자기 것 (회원 화면은 live=false) */
+export function useRoomRequests(id: string, live: boolean) {
+  return useLiveValue(
+    `room-requests:${id}`,
+    () => api<RoomRequestList>('GET', `/api/rooms/${id}/requests`),
+    live ? ['workshop.request.changed'] : null,
+  );
+}
+
+/** 공간의 기다리는 요청 (승인 화면) */
+export function usePendingRequests() {
+  return useLiveValue(
+    'room-requests:pending',
+    () => api<RoomRequestList>('GET', '/api/room-requests?state=pending'),
+    ['workshop.request.changed'],
   );
 }

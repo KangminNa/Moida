@@ -203,6 +203,7 @@ export const chats = taskSchema.table('chats', {
   pinned_at: timestamp('pinned_at', { withTimezone: true }),
   project_id: uuid('project_id'),
   room_id: uuid('room_id'),
+  room_only: boolean('room_only').notNull(),
 });
 
 /** task.config_trials */
