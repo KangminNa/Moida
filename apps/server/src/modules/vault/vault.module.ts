@@ -43,6 +43,7 @@ import { WikiController } from './wiki/wiki.api';
 import { TrashWikisInput } from './wiki/wiki.input';
 import { WikiQuery } from './wiki/wiki.query';
 import { GetWikiTool, SearchWikisTool } from './wiki/wiki.tool';
+import { WikiReadService } from './wiki/wiki-read.service';
 import { WikiScoreController } from './wiki-score/wiki-score.api';
 import { WikiScoreQuery } from './wiki-score/wiki-score.query';
 import { WikiScoreService } from './wiki-score/wiki-score.service';
@@ -73,6 +74,7 @@ import { WikiStaleJob } from './wiki-score/wiki-stale.job';
     ChangeQuery,
     SubmitChangesTool,
     WikiQuery,
+    WikiReadService,
     SearchWikisTool,
     GetWikiTool,
     WikiScoreQuery,

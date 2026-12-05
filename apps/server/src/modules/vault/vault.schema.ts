@@ -246,6 +246,16 @@ export const tidySettings = vaultSchema.table('tidy_settings', {
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   cadence: text('cadence').$type<TidySettingCadence>().notNull(),
   daily_at: timestamp('daily_at', { withTimezone: true }),
+  work_tidy: boolean('work_tidy').notNull(),
+});
+
+/** vault.wiki_reads */
+export const wikiReads = vaultSchema.table('wiki_reads', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  wiki_id: uuid('wiki_id').notNull(),
+  task_id: uuid('task_id').notNull(),
+  read_at: timestamp('read_at', { withTimezone: true }).notNull(),
 });
 
 /** vault.wiki_revisions */

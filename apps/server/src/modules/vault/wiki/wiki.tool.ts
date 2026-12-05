@@ -3,6 +3,7 @@ import { Actor, BaseTool } from '../../platform';
 import { SearchWikisInput, WikiIdInput } from './wiki.input';
 import { WikiQuery } from './wiki.query';
 import type { ToolWikiView, WikiHitPageView } from './wiki.view';
+import { WikiReadService } from './wiki-read.service';
 
 // MCP 도구 search_wikis: 정리된 wiki를 키워드로 찾는다. 요청자가 볼 수 있는 wiki만 나온다.
 @Injectable()
@@ -53,7 +54,7 @@ export class GetWikiTool extends BaseTool {
     required: ['wiki_id'],
   };
 
-  constructor(private readonly wikis: WikiQuery) {
+  constructor(private readonly reads: WikiReadService) {
     super();
   }
 
@@ -63,6 +64,6 @@ export class GetWikiTool extends BaseTool {
   }
 
   handle(actor: Actor, raw: unknown): Promise<ToolWikiView> {
-    return this.wikis.note(actor, WikiIdInput.fromTool(raw));
+    return this.reads.read(actor, WikiIdInput.fromTool(raw));
   }
 }

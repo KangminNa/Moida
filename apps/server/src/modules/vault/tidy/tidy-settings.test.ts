@@ -17,11 +17,13 @@ const settingsOf = (
   autoTidy: boolean,
   cadence: TidySettingCadence = 'save',
   dailyAt: Date | null = null,
+  workTidy = true,
 ) =>
   TidySettings.restore({
     id: SPACE,
     space_id: SPACE,
     auto_tidy: autoTidy,
+    work_tidy: workTidy,
     cadence,
     daily_at: dailyAt,
     version: 1,
@@ -109,5 +111,24 @@ describe('하루 한 번 몰아서 (2차 7단계)', () => {
     const settings = settingsOf(true, 'save');
     settings.turn(true, 'daily', NOW);
     assert.equal(settings.daily, true);
+  });
+});
+
+describe('끝난 요청의 작업 세션 정리 (S7 기억)', () => {
+  test('대화로 맡긴 일은 정리를 꺼 두어도 정리한다 (work_tidy 기본 켬)', () => {
+    assert.equal(settingsOf(false, 'daily').tidiesFlow(true), true);
+    assert.equal(TidySettings.absent(SPACE).tidiesFlow(true), true);
+  });
+
+  test('대화가 아닌 일은 저장마다 정리할 때만, work_tidy를 끄면 대화의 일도 하지 않는다', () => {
+    assert.equal(settingsOf(false, 'daily').tidiesFlow(false), false);
+    assert.equal(settingsOf(true, 'save').tidiesFlow(false), true);
+    assert.equal(settingsOf(false, 'daily', null, false).tidiesFlow(true), false);
+  });
+
+  test('요청하면 일 요청 이벤트 하나', () => {
+    const settings = settingsOf(false, 'daily');
+    settings.flowSettled(session('끝난 일'), 3);
+    assert.equal(settings.pullEvents().length, 1);
   });
 });

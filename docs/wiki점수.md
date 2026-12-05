@@ -36,7 +36,7 @@ wiki마다 "지금도 쓰이는가"를 점수로 매긴다. 점수는 읽는 순
 ## 3. 점수 규칙
 
 1. wiki는 만들어질 때 1점을 받는다.
-2. 세션 · 글 · 더 새로운 wiki가 이 wiki를 쓸 때마다 1점을 더 받는다.
+2. 세션 · 글 · 더 새로운 wiki가 이 wiki를 쓸 때마다 1점을 더 받는다. 에이전트가 일하며 `get_wiki`로 읽은 것도 쓰임이다 (작업 하나에 한 번, `vault.wiki_reads`, 검색 S7 2026-12-05).
 3. 받은 1점은 각각 90일마다 반으로 줄어든다. 남은 값을 모두 더한 것이 **쌓인 점수**다.
 4. 새 wiki는 근거로 삼은 옛 wiki의 쌓인 점수에서 **자기가 준 1점이 지금 남은 값을 뺀 것의 절반**을 물려받는다. 옛 wiki가 물려받은 점수까지 다시 물려받지는 않는다.
 5. 새 wiki가 옛 wiki를 대체하면 절반이 아니라 전부 물려받고, 옛 wiki는 히스토리가 된다. 히스토리를 딛고 있던 다른 wiki는 그 wiki에게서 더 이상 물려받지 않는다(0).
@@ -132,7 +132,7 @@ $$
 | 자리 | 하는 일 |
 |---|---|
 | `vault/wiki-score/wiki-score.policy.ts` | 식. DB를 모르는 입력 → 점수 |
-| `vault/wiki-score/wiki-score.query.ts` | 휴지통에 없는 wiki, 세션 · 글의 쓰임, 선을 읽어 식에 넘기고 순위를 만든다 (주인만) |
+| `vault/wiki-score/wiki-score.query.ts` | 휴지통에 없는 wiki, 세션 · 글 · 에이전트 읽기(`wiki_reads`)의 쓰임, 선을 읽어 식에 넘기고 순위를 만든다 (주인만) |
 | `GET /api/wiki-scores` | 카테고리별 순위(미분류는 끝)와 히스토리 |
 | `GET /api/wiki-scores/:id` | wiki 하나의 점수와 어디서 얼마나 물려받았는지 |
 | `POST /api/wikis/:id/trash` · `restore` `{ version }`, `GET /api/wikis/trash` | 휴지통 (변경 `wiki.trash` · `wiki.restore`, 사람만. 변경 묶음이라 되돌릴 수도 있다) |

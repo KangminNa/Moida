@@ -24,7 +24,7 @@ type BoardWikiRow = ScoredWikiRow & Pick<WikiRow, 'title' | 'category_id' | 'vis
 // wiki 점수 읽기 (docs/wiki점수.md). 점수는 표에 두지 않고 읽을 때 계산한다: 시간이 지나면 값이 계속 줄어서다.
 // 주인만 본다. 비공개 세션 · wiki의 쓰임이 섞인 값이라 방문자에게 보이면 비공개가 드러난다 (원칙 5).
 // 점수를 받는 것은 휴지통에 없는 wiki. 쓰임을 주는 것은 세션(대표 · 재료, 세션 하나에 한 번)과
-// 글(대표 · 참고, 글 하나에 한 번), 그리고 더 새로운 wiki의 링크다.
+// 에이전트의 읽기(작업 하나에 한 번, S7), 그리고 더 새로운 wiki의 링크다.
 @Injectable()
 export class WikiScoreQuery extends BaseQuery {
   /** 카테고리별 순위와 히스토리 */
@@ -166,7 +166,8 @@ export class WikiScoreQuery extends BaseQuery {
 
   /**
    * wiki를 쓴 사건. 세션 하나는 wiki 하나에 한 번만 센다 (대표이면서 재료여도).
-   * 날짜는 세션의 마지막 판. 휴지통의 세션은 세지 않는다. 블로그 글은 세지 않는다 (2026-12-01, 원칙 4)
+   * 날짜는 세션의 마지막 판. 휴지통의 세션은 세지 않는다. 블로그 글은 세지 않는다 (2026-12-01, 원칙 4).
+   * AI 참고 (S7, docs/검색.md 13g): 에이전트가 작업 하나에서 읽은 wiki도 한 번 센다. 날짜는 읽은 때
    */
   private uses(space: string) {
     return this.sql<WikiUseRow[]>`
@@ -179,7 +180,9 @@ export class WikiScoreQuery extends BaseQuery {
       JOIN vault.sessions s ON s.node_id = e.src
       JOIN vault.nodes n ON n.id = s.node_id
       WHERE e.space_id = ${space} AND e.kind = 'material' AND e.deleted_at IS NULL
-        AND n.deleted_at IS NULL`;
+        AND n.deleted_at IS NULL
+      UNION
+      SELECT r.task_id, r.wiki_id, r.read_at FROM vault.wiki_reads r WHERE r.space_id = ${space}`;
   }
 
   /** wiki 사이의 근거: 지우지 않은 링크와 대체 */

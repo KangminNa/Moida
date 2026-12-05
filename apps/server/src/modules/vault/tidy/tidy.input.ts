@@ -2,13 +2,15 @@ import { BaseRequest } from '../../platform';
 
 const VERSION_MAX = 2_147_483_647;
 
-/** PUT /api/tidy/settings { autoTidy, cadence?, version }. 행이 없을 때의 version은 0이다 */
+/** PUT /api/tidy/settings { autoTidy, cadence?, workTidy?, version }. 행이 없을 때의 version은 0이다 */
 export class SaveTidySettingsInput extends BaseRequest {
   private constructor(
     readonly autoTidy: boolean,
     /** 언제: save(저장할 때마다) · daily(하루 한 번). 보내지 않으면 그대로 (2차 7단계) */
     readonly cadence: string | null,
     readonly version: number,
+    /** 끝난 대화의 일을 정리를 꺼 두어도 wiki로 (S7). 보내지 않으면 그대로 */
+    readonly workTidy: boolean | null = null,
   ) {
     super();
   }
@@ -21,6 +23,9 @@ export class SaveTidySettingsInput extends BaseRequest {
           f.boolean('autoTidy'),
           f.optionalText('cadence', 10),
           f.integer('version', 0, VERSION_MAX),
+          (raw as Record<string, unknown> | null)?.workTidy === undefined
+            ? null
+            : f.boolean('workTidy'),
         ),
     );
   }

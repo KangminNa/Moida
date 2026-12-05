@@ -32,4 +32,11 @@ export class WikiRepository extends GraphNodeRepository<LoadedWiki, Wiki> {
     await this.insertRows(wikiRevisions, revision);
     wiki.revisionSaved();
   }
+
+  /** 에이전트가 작업 하나에서 읽었다 (S7 AI 참고, vault.wiki_reads 추가만). 같은 작업의 두 번째 읽기는 그대로 */
+  async noteRead(spaceId: string, wikiId: string, taskId: string): Promise<void> {
+    await this.sql`
+      INSERT INTO vault.wiki_reads (space_id, wiki_id, task_id) VALUES (${spaceId}, ${wikiId}, ${taskId})
+      ON CONFLICT (wiki_id, task_id) DO NOTHING`;
+  }
 }

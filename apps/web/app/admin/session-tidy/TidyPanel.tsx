@@ -25,18 +25,25 @@ export function TidyPanel() {
 
   const on = settings.data?.autoTidy ?? false;
   const cadence = settings.data?.cadence ?? 'daily';
+  const work = settings.data?.workTidy ?? true;
   const tasks = queued.data?.tasks.filter((t) => t.kind === 'tidy_session');
   // 모든 에이전트가 정리할 수 있다 (2026-11-21 팀 없는 에이전트): 멈추지 않은 에이전트가 있으면 된다
   const able = agents.data?.agents.some((a) => a.status === 'active');
   const stuck = able === false && (on || (tasks?.length ?? 0) > 0);
 
   /** 켜기 · 끄기와 언제(저장할 때마다 · 하루 한 번)를 함께 보낸다 */
-  function save(autoTidy: boolean, when: string) {
+  function save(autoTidy: boolean, when: string, workTidy = work) {
     const seen = settings.data;
     if (!seen) return;
     void action.run(
       'toggle',
-      () => api('PUT', '/api/tidy/settings', { autoTidy, cadence: when, version: seen.version }),
+      () =>
+        api('PUT', '/api/tidy/settings', {
+          autoTidy,
+          cadence: when,
+          workTidy,
+          version: seen.version,
+        }),
       { reload: settings.reload },
     );
   }
@@ -85,6 +92,21 @@ export function TidyPanel() {
           aria-label="자동 정리"
           disabled={action.busy !== null || settings.data === null}
           onClick={() => save(!on, cadence)}
+        />
+      </div>
+      <div className="plugin-head">
+        <div>
+          <b>끝난 일 정리</b>
+          <p>대화로 맡긴 일이 끝나면 그 기록을 wiki로 정리 (자동 정리를 꺼 두어도)</p>
+        </div>
+        <button
+          type="button"
+          className="switch"
+          role="switch"
+          aria-checked={work}
+          aria-label="끝난 일 정리"
+          disabled={action.busy !== null || settings.data === null}
+          onClick={() => save(on, cadence, !work)}
         />
       </div>
       <div className="row">

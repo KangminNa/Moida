@@ -14,7 +14,7 @@ export class TidyEdit {
     setting: 'tidy',
     list: 'tidy',
     ops: ['edit'],
-    fields: ['auto_tidy', 'cadence'],
+    fields: ['auto_tidy', 'cadence', 'work_tidy'],
     target: 'one',
     versioned: true,
     grants: [],
@@ -29,9 +29,18 @@ export class TidyEdit {
   async apply(change: SettingChangeInput, now: Date): Promise<TidySettings> {
     const found = await new TidySettingsRepository(this.tx).lock(this.spaceId);
     found.assertVersion(change.version);
-    const { auto_tidy: autoTidy = found.autoTidy, cadence = null } = change.body;
-    const req = SaveTidySettingsInput.from({ autoTidy, cadence, version: change.version });
-    found.turn(req.autoTidy, req.cadence, now);
+    const {
+      auto_tidy: autoTidy = found.autoTidy,
+      cadence = null,
+      work_tidy: workTidy,
+    } = change.body;
+    const req = SaveTidySettingsInput.from({
+      autoTidy,
+      cadence,
+      workTidy,
+      version: change.version,
+    });
+    found.turn(req.autoTidy, req.cadence, now, req.workTidy);
     return found;
   }
 }

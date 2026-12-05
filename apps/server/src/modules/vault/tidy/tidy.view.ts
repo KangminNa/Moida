@@ -7,13 +7,15 @@ export class TidySettingsView {
   constructor(
     private readonly row: Readonly<
       Pick<TidySettingRow, 'auto_tidy' | 'version'> &
-        Partial<Pick<TidySettingRow, 'cadence' | 'daily_at'>>
+        Partial<Pick<TidySettingRow, 'cadence' | 'daily_at' | 'work_tidy'>>
     >,
   ) {}
 
   toJSON() {
     return {
       autoTidy: this.row.auto_tidy,
+      /** 끝난 대화의 일은 자동 정리를 꺼 두어도 wiki로 (S7, 행이 없으면 켬) */
+      workTidy: this.row.work_tidy ?? true,
       /** save(저장할 때마다) · daily(하루 한 번 몰아서, 2차 7단계) */
       cadence: this.row.cadence ?? 'daily',
       /** 하루 한 번의 마지막 차례. 아직 없으면 null */
@@ -28,7 +30,8 @@ export class TidySettingsView {
 export class TidySettingView {
   constructor(
     private readonly row: Readonly<
-      Pick<TidySettingRow, 'auto_tidy' | 'version'> & Partial<Pick<TidySettingRow, 'cadence'>>
+      Pick<TidySettingRow, 'auto_tidy' | 'version'> &
+        Partial<Pick<TidySettingRow, 'cadence' | 'work_tidy'>>
     >,
   ) {}
 
@@ -36,6 +39,7 @@ export class TidySettingView {
     return {
       version: this.row.version,
       auto_tidy: this.row.auto_tidy,
+      work_tidy: this.row.work_tidy ?? true,
       cadence: this.row.cadence ?? 'daily',
     };
   }

@@ -20,7 +20,7 @@ export class TidyQuery extends BaseQuery {
     const row = await this.row(
       tidySettings,
       { space_id: actor.requireSpace() },
-      { columns: ['auto_tidy', 'cadence', 'daily_at', 'version'] },
+      { columns: ['auto_tidy', 'cadence', 'daily_at', 'work_tidy', 'version'] },
     );
     return new TidySettingsView(row ?? { auto_tidy: false, version: 0 });
   }
@@ -30,7 +30,7 @@ export class TidyQuery extends BaseQuery {
     const row = await this.row(
       tidySettings,
       { space_id: SettingActor.spaceOf(actor) },
-      { columns: ['auto_tidy', 'cadence', 'version'] },
+      { columns: ['auto_tidy', 'cadence', 'work_tidy', 'version'] },
     );
     return new TidySettingView(row ?? { auto_tidy: false, version: 0 });
   }

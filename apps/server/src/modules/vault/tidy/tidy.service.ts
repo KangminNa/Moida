@@ -22,6 +22,9 @@ import { TidySettingsRepository } from './tidy-settings.repository';
 // 요청한 판은 같은 트랜잭션에서 세션에 적는다 (`tidy_requested_seq`). 이미 적힌 판은 다시 요청하지 않는다.
 @Injectable()
 export class TidyService extends EntityService<TidySettings> {
+  /** 대화로 맡긴 일의 작업 세션 키 앞머리 (task의 RunLineage.chatFlow와 같은 모양) */
+  private static readonly CHAT_FLOW = 'chat:';
+
   constructor(
     db: Database,
     private readonly query: TidyQuery,
@@ -40,7 +43,7 @@ export class TidyService extends EntityService<TidySettings> {
     const spaceId = actor.requireSpace();
     const target = { id: spaceId, version: req.version };
     const settings = await this.change(spaceId, target, (found) =>
-      found.turn(req.autoTidy, req.cadence, new Date()),
+      found.turn(req.autoTidy, req.cadence, new Date(), req.workTidy),
     );
     return settings.view();
   }
@@ -101,9 +104,9 @@ export class TidyService extends EntityService<TidySettings> {
       const found = await settings.lock(spaceId);
       const sessions = new SessionRepository(tx);
       const session = await sessions.settleFlow(spaceId, settled.flow);
-      if (!session || !found.autoTidy || found.daily) return;
+      if (!session || !found.tidiesFlow(settled.flow.startsWith(TidyService.CHAT_FLOW))) return;
       if (!(await sessions.noteTidyRequested(session.node_id, session.revision_count))) return;
-      found.sessionSaved(session, session.revision_count);
+      found.flowSettled(session, session.revision_count);
       await settings.save(found);
     });
   }

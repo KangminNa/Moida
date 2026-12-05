@@ -325,8 +325,19 @@ export interface TidySettingRow {
   updated_at: Date;
   cadence: TidySettingCadence;
   daily_at: Date | null;
+  work_tidy: boolean;
 }
 export type TidySettingNew = Partial<TidySettingRow> & Pick<TidySettingRow, 'space_id'>;
+
+/** vault.wiki_reads */
+export interface WikiReadRow {
+  id: string;
+  space_id: string;
+  wiki_id: string;
+  task_id: string;
+  read_at: Date;
+}
+export type WikiReadNew = Partial<WikiReadRow> & Pick<WikiReadRow, 'id' | 'space_id' | 'wiki_id' | 'task_id'>;
 
 /** vault.wiki_revisions.kind (값 목록 CHECK) */
 export const WIKI_REVISION_KIND = ['ai', 'human', 'merge'] as const;

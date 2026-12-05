@@ -25,29 +25,25 @@
     "skill": "moida-newsletter",
     "tools": ["search_population", "save_article"],
     "reads": ["writeId"],
-    "agent": "lead",
-    "recorded": false
+    "agent": "lead"
   },
   "search_judge": {
     "skill": "moida-search-judge",
     "tools": ["search_judge_batch", "save_judgments"],
     "reads": ["runId"],
-    "agent": "lead",
-    "recorded": false
+    "agent": "lead"
   },
   "search_tune": {
     "skill": "moida-search-tune",
     "tools": ["search_tune_batch", "propose_search_trial", "propose_golden"],
     "reads": ["runId"],
-    "agent": "lead",
-    "recorded": false
+    "agent": "lead"
   },
   "search_collect": {
     "skill": "moida-search-collect",
     "tools": ["search_collect_brief", "read_url", "save_card", "finish_collect"],
     "reads": ["collectId"],
-    "agent": "lead",
-    "recorded": false
+    "agent": "lead"
   },
   "ai_test": { "agentless": true },
   "ai_signin": { "agentless": true },

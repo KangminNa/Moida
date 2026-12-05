@@ -45,6 +45,7 @@ export class TidySettings extends TableEntity<LoadedTidySettings, NewNode<TidySe
       id: spaceId,
       space_id: spaceId,
       auto_tidy: false,
+      work_tidy: true,
       cadence: TidySettings.DAILY,
       daily_at: null,
       version: 0,
@@ -64,15 +65,32 @@ export class TidySettings extends TableEntity<LoadedTidySettings, NewNode<TidySe
     return (this.row.cadence ?? TidySettings.DAILY) === TidySettings.DAILY;
   }
 
-  /** 자동 정리를 켜거나 끄고, 언제 할지 정한다 (보내지 않으면 그대로) */
-  turn(on: boolean, cadence: string | null, now: Date): void {
+  /** 자동 정리를 켜거나 끄고, 언제 할지 · 끝난 대화의 일을 정리할지 정한다 (보내지 않으면 그대로) */
+  turn(on: boolean, cadence: string | null, now: Date, work: boolean | null = null): void {
     if (cadence !== null && !ValueList.has(TIDY_SETTING_CADENCE, cadence))
       throw new RuleViolation('정리는 저장할 때마다(save)나 하루 한 번(daily)이에요');
     const next = cadence ?? this.row.cadence ?? TidySettings.DAILY;
-    if (on === this.row.auto_tidy && next === this.row.cadence) return;
+    const nextWork = work ?? this.row.work_tidy ?? true;
+    if (on === this.row.auto_tidy && next === this.row.cadence && nextWork === this.row.work_tidy)
+      return;
     this.put('auto_tidy', on);
     this.put('cadence', next);
+    this.put('work_tidy', nextWork);
     this.put('updated_at', now);
+  }
+
+  /**
+   * 끝난 요청의 작업 세션을 지금 정리할까 (S7 기억, docs/검색.md 13g): 저장마다 정리하거나,
+   * 대화로 맡긴 일이고 일 정리(work_tidy, 기본 켬)가 켜졌다. 하루 한 번 정리면 그 차례에 함께 간다
+   */
+  tidiesFlow(chat: boolean): boolean {
+    if (this.row.auto_tidy && !this.daily) return true;
+    return chat && (this.row.work_tidy ?? true);
+  }
+
+  /** 끝난 요청의 작업 세션 정리를 요청한다 (tidiesFlow가 참일 때) */
+  flowSettled(session: TidySessionRow, seq: number): void {
+    this.request(session, seq);
   }
 
   /** 세션의 새 판이 저장되었다: 켜져 있고 저장마다 정리할 때만 요청한다 */

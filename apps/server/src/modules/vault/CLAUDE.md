@@ -48,18 +48,18 @@ wiki는 원본 자료(세션)를 정리한 참고 자료다: 블로그 글 · �
 ## 소유 데이터
 스키마 `vault`: node_kinds, edge_kinds, nodes, sessions, session_revisions, session_transcripts, run_memos, categories, wikis, wiki_revisions,
 edges, project_rules, graph_views, node_layout,
-change_sets, change_ops, review_rules, changes, tidy_settings, stale_wikis
+change_sets, change_ops, review_rules, changes, tidy_settings, stale_wikis, wiki_reads
 
 ## 데이터 묶음
 - 세션: nodes(세션) + sessions + session_revisions + session_transcripts + run_memos(작업 세션의 인수인계 메모)
 - 프로젝트 규칙: project_rules
 - 카테고리: nodes(카테고리) + categories
-- wiki: nodes(wiki) + wikis + wiki_revisions
+- wiki: nodes(wiki) + wikis + wiki_revisions (+ 에이전트가 읽은 기록 wiki_reads: `WikiReadService`가 `get_wiki`마다 작업 하나에 한 번 적고 wiki 점수가 센다)
 - 연결선: edges(`material`·`link`·`replaces`·`similar`)
 - 변경 묶음: change_sets + change_ops (+ 실제로 바뀐 행 changes). 승인함은 검토를 기다리는 change_ops
 - 검토 규칙: review_rules
 - 그래프 보기: graph_views + node_layout
-- 정리 설정: tidy_settings
+- 정리 설정: tidy_settings (`work_tidy`: 대화로 맡긴 일(`chat:` 작업 세션)이 끝나면 정리 요청, 검색 S7)
 - 지울 만한 wiki 알림 기록: stale_wikis (wiki 점수)
 
 ## 공개 API (`index.ts`)

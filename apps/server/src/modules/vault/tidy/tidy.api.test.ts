@@ -55,8 +55,9 @@ const turn = async (autoTidy: boolean, cadence = 'save'): Promise<Json> => {
   const { version } = await settings();
   return ok(await api.request('PUT', '/api/tidy/settings', owner, { autoTidy, cadence, version }));
 };
-const shown = (autoTidy: boolean, version: number, cadence = 'save') => ({
+const shown = (autoTidy: boolean, version: number, cadence = 'save', workTidy = true) => ({
   autoTidy,
+  workTidy,
   cadence,
   dailyAt: null,
   version,
@@ -167,6 +168,24 @@ describe('자동 정리 설정', () => {
     const wrong = await api.request('PUT', '/api/tidy/settings', owner, { autoTidy: 'yes' });
     assert.equal(wrong.status, 400);
     assert.deepEqual(await settings(), shown(true, 1));
+  });
+
+  test('끝난 일 정리(workTidy)는 기본 켬, 보내면 바뀌고 안 보내면 그대로 (S7)', async () => {
+    const off = ok(
+      await api.request('PUT', '/api/tidy/settings', owner, {
+        autoTidy: false,
+        workTidy: false,
+        version: 0,
+      }),
+    );
+    assert.equal(off.workTidy, false);
+    const kept = ok(
+      await api.request('PUT', '/api/tidy/settings', owner, {
+        autoTidy: true,
+        version: off.version,
+      }),
+    );
+    assert.equal(kept.workTidy, false);
   });
 });
 
