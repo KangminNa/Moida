@@ -85,12 +85,17 @@ export class GrantLineView {
   }
 }
 
-/** 작업 하나 (주인): 작업 · 이 작업과 그 프로젝트의 참여 · 살아 있는 참여 링크(토큰 없이) */
+/** 작업 하나 (주인): 작업 · 이 작업과 그 프로젝트의 참여 · 살아 있는 참여 링크(토큰 없이) · 회원 대화의 예산 (USD) */
 export class RoomDetailView {
+  private static readonly MICROS = 1_000_000;
   constructor(
     private readonly room: RoomView,
     private readonly grants: readonly GrantLineView[],
     private readonly link: Readonly<Pick<JoinLinkRow, 'id' | 'role' | 'expires_at'>> | null,
+    /** 회원 대화(W3c)의 이번 달 예산 · 쓴 돈 (USD micros, 예산 null은 닫힘) · 달 (UTC, 2026-12) */
+    private readonly talkBudget: number | null,
+    private readonly talkSpent: number,
+    private readonly month: string,
   ) {}
 
   toJSON() {
@@ -100,6 +105,11 @@ export class RoomDetailView {
       joinLink: this.link
         ? { id: this.link.id, role: this.link.role, expiresAt: this.link.expires_at.toISOString() }
         : null,
+      talk: {
+        budget: this.talkBudget === null ? null : this.talkBudget / RoomDetailView.MICROS,
+        spent: this.talkSpent / RoomDetailView.MICROS,
+        month: this.month,
+      },
     };
   }
 }

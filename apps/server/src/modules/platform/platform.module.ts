@@ -16,6 +16,7 @@ import { CapabilityRegistry } from './capability/capability-registry';
 import { JobRooms } from './directory/job-rooms';
 import { MemberDirectory } from './directory/member-directory';
 import { MemberSeats } from './directory/member-seats';
+import { RoomTalks } from './directory/room-talks';
 import { ToolTextTrials } from './directory/tool-text-trials';
 import { FailedEvent } from './failed-event/failed-event';
 import { FailedEventController } from './failed-event/failed-event.api';
@@ -82,6 +83,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     MemberDirectory,
     MemberSeats,
     JobRooms,
+    RoomTalks,
     Database,
     BlobStore,
     BlobSweepJob,
@@ -164,6 +166,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     MemberDirectory,
     MemberSeats,
     JobRooms,
+    RoomTalks,
     ArchiveQuery,
     ArchiveRestoreService,
     LibraryQuery,

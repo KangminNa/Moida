@@ -89,6 +89,11 @@ export function RoomPanel({
             {room.archived && <span className="pill">보관한 작업</span>}
           </h1>
           <p>{[project?.name, room.goal].filter(Boolean).join(' · ') || '목표 없음'}</p>
+          {d.talk.budget !== null && (
+            <small>
+              회원 대화 이번 달 ${d.talk.spent.toFixed(2)} / ${d.talk.budget.toFixed(2)}
+            </small>
+          )}
         </div>
         {!editing && (
           <div className="row">
@@ -118,6 +123,7 @@ export function RoomPanel({
         <RoomEditForm
           key={room.version}
           room={room}
+          talk={d.talk}
           projects={(projects.data?.items ?? []).filter(
             (p) => (p.archivedAt === null && p.kind !== 'app') || p.id === room.projectId,
           )}

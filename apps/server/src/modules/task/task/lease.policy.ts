@@ -43,6 +43,25 @@ export class LeasePolicy {
     return engine !== null && apiKeyTools.includes(engine) && !ownLogins.includes(engine);
   }
 
+  /**
+   * 회원 대화의 일(작업장 W3c)을 돌릴 엔진: 고른 엔진이 API 키로 돌면 그대로, 아니면 이 러너가 돌릴 수 있는 첫 API 키 엔진
+   * (엔진 목록의 순서). 없으면 null (빌려 주지 않는다)
+   */
+  static keyEngine(
+    engine: string | null,
+    ownLogins: readonly string[],
+    apiKeyTools: readonly string[],
+    workTools: readonly string[] | null,
+  ): string | null {
+    if (LeasePolicy.paidBy(engine, ownLogins, apiKeyTools)) return engine;
+    const runs = (name: string) => workTools === null || workTools.includes(name);
+    return (
+      Engines.names().find(
+        (name) => runs(name) && LeasePolicy.paidBy(name, ownLogins, apiKeyTools),
+      ) ?? null
+    );
+  }
+
   /** 에이전트 없는 일(배정 · 세션 노트)을 돌릴 서버의 로그인 도구: 엔진 목록의 순서로 쓸 수 있는 첫 것. 없으면 null */
   static serverTool(usableLogins: readonly string[]): string | null {
     return Engines.names().find((name) => usableLogins.includes(name)) ?? null;

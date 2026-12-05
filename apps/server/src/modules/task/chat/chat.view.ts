@@ -128,6 +128,8 @@ export class ChatView {
       projectId: r.project_id ?? null,
       /** 작업장의 작업 (workshop.rooms, docs/작업장.md 12.6). 결과 카드의 "작업에 올리기". 없으면 null */
       roomId: r.room_id ?? null,
+      /** 회원의 대화(작업장 W3c)면 그 회원 (account.members). 관리자의 대화면 null */
+      memberId: r.member_id ?? null,
       /** 대화의 모델 · 생각 강도 (2026-11-15 B). null이면 상대 에이전트의 설정 */
       model: r.model ?? null,
       effort: r.effort ?? null,

@@ -1,3 +1,4 @@
+import type { RoomTalkView } from '../../../server/src/modules/task/chat/room-talk.view';
 import type { BriefView } from '../../../server/src/modules/workshop/brief/brief.view';
 import type {
   CommentView,
@@ -49,3 +50,5 @@ export type BriefLine = Brief['lines'][number];
 /** 회원의 요청 (W3b): 관리자는 요청한 회원의 주소 · 열린 대화도 */
 export type RoomRequestList = ReturnType<RoomRequestListView['toJSON']>;
 export type RoomRequest = RoomRequestList['items'][number];
+/** 회원의 대화 (W3c): 내 말 · Moda 에이전트의 답 · 일하는 중 · 새 말을 받지 않는 까닭 */
+export type Talk = ReturnType<RoomTalkView['toJSON']>;

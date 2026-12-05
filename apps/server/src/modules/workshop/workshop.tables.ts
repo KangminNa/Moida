@@ -243,5 +243,6 @@ export interface RoomRow {
   updated_at: Date;
   penpot_team_id: string | null;
   penpot_project_id: string | null;
+  talk_budget_micros: number | null;
 }
 export type RoomNew = Partial<RoomRow> & Pick<RoomRow, 'id' | 'space_id' | 'kind' | 'name'>;

@@ -5,6 +5,7 @@ import { ROLE_LABELS, ROLES, ROOM_KIND_LABELS } from './labels';
 import { PenpotLink } from './PenpotLink';
 import { RequestsPanel } from './RequestsPanel';
 import { RoomBoard } from './RoomBoard';
+import { TalkPanel } from './TalkPanel';
 import type { Role, Room } from './types';
 
 /** 권한이 그 이상인가 (view < comment < edit < request < talk) */
@@ -22,13 +23,14 @@ export function MemberRoomPanel({
   room: Room;
   role: Role;
   itemId: string | null;
-  /** 기억 탭(W3a, 보기만) · 요청 탭(W3b, 요청 권한 이상) */
-  tab: 'board' | 'brief' | 'requests';
+  /** 기억 탭(W3a, 보기만) · 요청 탭(W3b, 요청 권한 이상) · 대화 탭(W3c, 대화 권한) */
+  tab: 'board' | 'brief' | 'requests' | 'talk';
 }) {
   const here = `/w/${room.id}`;
   const edit = atLeast(role, 'edit');
   const ask = atLeast(role, 'request');
-  const shown = tab === 'requests' && !ask ? 'board' : tab;
+  const talk = atLeast(role, 'talk');
+  const shown = (tab === 'requests' && !ask) || (tab === 'talk' && !talk) ? 'board' : tab;
   return (
     <section className="stack" aria-label={room.name}>
       <header className="page-head">
@@ -69,9 +71,20 @@ export function MemberRoomPanel({
             요청
           </a>
         )}
+        {talk && (
+          <a
+            className="section-tab"
+            href={`${here}?tab=talk`}
+            aria-current={shown === 'talk' ? 'page' : undefined}
+          >
+            대화
+          </a>
+        )}
       </nav>
       {shown === 'brief' ? (
         <BriefPanel roomId={room.id} live={false} />
+      ) : shown === 'talk' ? (
+        <TalkPanel roomId={room.id} open={!room.archived} />
       ) : shown === 'requests' ? (
         <RequestsPanel roomId={room.id} live={false} canAsk={!room.archived} />
       ) : (

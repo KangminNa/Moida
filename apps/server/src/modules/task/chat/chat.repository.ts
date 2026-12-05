@@ -27,6 +27,12 @@ export class ChatRepository extends TableRepository<ChatRow, Chat> {
     return this.findOne({ space_id: spaceId, request_id: requestId });
   }
 
+  /** 회원의 대화 (작업장 W3c): 작업 × 회원마다 휴지통에 없는 것 하나 */
+  memberTalk(spaceId: string, roomId: string, memberId: string, lock: boolean) {
+    const where = { space_id: spaceId, room_id: roomId, member_id: memberId, deleted_at: null };
+    return this.findOne(where, { lock });
+  }
+
   /** 이전 대화를 만들 앞 회차들 (최근 ChatHistory.TURNS개, 오래된 것부터) */
   previousTurns(chat: Chat, spaceId: string): Promise<ChatTurnRow[]> {
     const ids = ChatRequest.turns(chat.id, chat.turns - ChatHistory.TURNS + 1, chat.turns);

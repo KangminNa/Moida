@@ -32,6 +32,14 @@ export class TaskEngine {
     return TaskEngine.chosen(payload) ?? agentTool;
   }
 
+  /** 빌려 줄 때 엔진을 바꾼 일의 payload (회원 대화의 일, 작업장 W3c): 다른 엔진의 모델 · 강도는 맞지 않아 엔진만 남긴다 */
+  static runOn(
+    payload: Readonly<Record<string, unknown>>,
+    engine: string | null,
+  ): Record<string, unknown> {
+    return { ...payload, runtime: engine === null ? {} : { tool: engine } };
+  }
+
   /** 에이전트의 도구와 다른 엔진으로 도는가 (에이전트의 모델 · 강도를 넘기지 않는다) */
   static swapped(payload: unknown, agentTool: string): boolean {
     const chosen = TaskEngine.chosen(payload);

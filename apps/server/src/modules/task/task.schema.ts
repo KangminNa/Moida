@@ -204,6 +204,7 @@ export const chats = taskSchema.table('chats', {
   project_id: uuid('project_id'),
   room_id: uuid('room_id'),
   room_only: boolean('room_only').notNull(),
+  member_id: uuid('member_id'),
 });
 
 /** task.config_trials */

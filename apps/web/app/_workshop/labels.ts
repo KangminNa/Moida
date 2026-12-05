@@ -64,3 +64,10 @@ export const REQUEST_STATE_LABELS: Record<RoomRequest['state'], string> = {
   rejected: '반려',
   withdrawn: '거둠',
 };
+
+/** 회원 대화(W3c)가 새 말을 받지 않는 까닭 (서버 TalkGate) */
+export const TALK_CLOSED_LABELS: Readonly<Record<string, string>> = {
+  talk_closed: '관리자가 이 작업의 대화를 열지 않았어요',
+  talk_no_engine: '지금은 대화할 수 없어요. 관리자에게 알려 주세요',
+  talk_budget: '이번 달 대화 예산을 다 썼어요',
+};

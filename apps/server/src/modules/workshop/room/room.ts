@@ -28,7 +28,17 @@ export class Room extends TableEntity<RoomRow, RoomNew> {
       if (goal.length > 500) throw new RuleViolation('목표는 500자까지예요');
       return goal;
     },
+    // 회원 대화의 이번 달 예산 (USD micros, W3c). null이면 닫힘
+    talk_budget_micros: (v) => {
+      if (v === null || v === undefined) return null;
+      const micros = Number(v);
+      if (!Number.isInteger(micros) || micros < 1 || micros > Room.BUDGET_MAX)
+        throw new RuleViolation('대화 예산은 0보다 크고 1000 USD까지예요').because('talk_budget');
+      return micros;
+    },
   };
+  /** 대화 예산의 위 (USD 1000) */
+  private static readonly BUDGET_MAX = 1_000_000_000;
 
   static open(
     fields: { spaceId: string; kind: string },
@@ -46,6 +56,7 @@ export class Room extends TableEntity<RoomRow, RoomNew> {
         name: '',
         goal: '',
         state: 'active',
+        talk_budget_micros: null,
         created_at: now,
         updated_at: now,
       },
@@ -72,7 +83,7 @@ export class Room extends TableEntity<RoomRow, RoomNew> {
     return this.row.state === 'archived';
   }
 
-  /** 이름 · 목표 · 프로젝트 고치기 */
+  /** 이름 · 목표 · 프로젝트 · 대화 예산 고치기 */
   edit(changes: Partial<Unchecked<RoomRow>>, now: Date): void {
     this.accept(changes, Room.RULES);
     this.touch(now);

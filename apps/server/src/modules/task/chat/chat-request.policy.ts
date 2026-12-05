@@ -40,4 +40,20 @@ export class ChatRequest {
   static route(chatId: string): string {
     return `${ChatRequest.ROUTE_PREFIX}${chatId}:`;
   }
+
+  /**
+   * 회원 대화(작업장 W3c)의 일이면 payload.chat에 via: member를 달고 앞 대화의 말한 쪽을 member로 (관리자의 말이 아니다).
+   * 러너가 "작업장 회원과의 대화"로 그린다
+   */
+  static byMember(payload: unknown, member: boolean): unknown {
+    if (!member) return payload;
+    const fields = (payload ?? {}) as Record<string, unknown>;
+    const chat = (fields.chat ?? {}) as Record<string, unknown>;
+    const history = Array.isArray(chat.history)
+      ? chat.history.map((line: Record<string, string>) =>
+          line.from === 'owner' ? { ...line, from: 'member' } : line,
+        )
+      : undefined;
+    return { ...fields, chat: { ...chat, ...(history ? { history } : {}), via: 'member' } };
+  }
 }

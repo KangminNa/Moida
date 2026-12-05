@@ -254,6 +254,7 @@ export interface ChatRow {
   project_id: string | null;
   room_id: string | null;
   room_only: boolean;
+  member_id: string | null;
 }
 export type ChatNew = Partial<ChatRow> & Pick<ChatRow, 'id' | 'space_id' | 'title' | 'request_id'>;
 

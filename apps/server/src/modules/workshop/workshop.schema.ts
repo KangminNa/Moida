@@ -189,4 +189,5 @@ export const rooms = workshopSchema.table('rooms', {
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   penpot_team_id: uuid('penpot_team_id'),
   penpot_project_id: uuid('penpot_project_id'),
+  talk_budget_micros: bigint('talk_budget_micros', { mode: 'number' }),
 });

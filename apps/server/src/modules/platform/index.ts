@@ -82,6 +82,7 @@ export { CapabilityRegistry } from './capability/capability-registry';
 export { JobRooms } from './directory/job-rooms';
 export { MemberDirectory, type MemberProfile } from './directory/member-directory';
 export { MemberSeats } from './directory/member-seats';
+export { RoomTalks } from './directory/room-talks';
 export { ToolTextTrials } from './directory/tool-text-trials';
 export { FailedEventInput } from './failed-event/failed-event.input';
 export { FailedEventQuery } from './failed-event/failed-event.query';

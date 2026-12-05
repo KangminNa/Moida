@@ -91,6 +91,11 @@ export function ChatNav({ pathname }: { pathname: string | null }) {
                     onDragStart={(e) => e.dataTransfer.setData(CHAT_DRAG, c.id)}
                   >
                     <span className="clamp-1">{c.title}</span>
+                    {c.memberId && (
+                      <span className="pill" title="작업장 회원이 Moda 에이전트와 나눈 대화">
+                        작업장 · 회원
+                      </span>
+                    )}
                     {c.tokens > 0 && (
                       <small title="이 대화가 쓴 토큰">{tokens(c.tokens)} 토큰</small>
                     )}

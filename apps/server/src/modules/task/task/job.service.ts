@@ -15,6 +15,7 @@ import { AiLoginRepository } from '../ai/ai-login.repository';
 import { Engines } from '../ai/engines';
 import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
+import { RoomTalkRepository } from '../chat/room-talk.repository';
 import { ConfigTrials } from '../config-trial/config-trial.policy';
 import { ConfigTrialRepository } from '../config-trial/config-trial.repository';
 import { RunnerRepository } from '../runner/runner.repository';
@@ -180,6 +181,10 @@ export class JobService extends BaseService {
         sandbox,
       });
       const busy = [...running];
+      const members = await new RoomTalkRepository(tx).memberRooms(
+        spaceId,
+        picked.map((t) => t.id),
+      );
       const skills = new SkillRepository(tx);
       // 일의 스킬은 시범 중이면 그 일의 몫에 따라 시범 판 (Moda 2 S4c, SkillPilot)
       const packageOf = (name: string, taskId: string | null = null) =>
@@ -199,7 +204,13 @@ export class JobService extends BaseService {
           : ready.find((a) => !a.lead && task.doableWith(a.scopes));
         const agent = task.agentless ? null : worker;
         if (agent === undefined) continue;
-        const engine = agent ? task.toolFor(agent.tool) : null;
+        const chosen = agent ? task.toolFor(agent.tool) : null;
+        // 회원 대화의 일(작업장 W3c)은 API 키 엔진으로만: 고른 엔진이 아니면 러너가 돌릴 수 있는 API 키 엔진으로 바꾼다 (원칙 9)
+        const keyed = members.has(task.id);
+        const engine = keyed
+          ? LeasePolicy.keyEngine(chosen, req.ownLogins, apiKeyTools, workTools)
+          : chosen;
+        if (keyed && engine === null) continue;
         if (engine !== null && workTools !== null && !workTools.includes(engine)) continue;
         if (engine !== null && !LeasePolicy.canStart(engine, req.ownLogins, busy)) continue;
         // 남에게 여는 일(검색 글 쓰기)은 서버의 API 키 로그인으로만: 러너의 자기 로그인 · 구독은 쓰지 않는다 (원칙 9)
@@ -208,6 +219,7 @@ export class JobService extends BaseService {
         if (engine !== null) busy.push(engine);
         if (scope) held.push(scope);
         task.lease(runnerId, agent?.id ?? null, now);
+        if (engine !== chosen) task.declare((p) => TaskEngine.runOn(p, engine));
         const trial = agent
           ? ConfigTrials.mark((f) => task.declare(f), task.id, agent, pilots)
           : null;

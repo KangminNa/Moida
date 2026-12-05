@@ -1,10 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import type { Actor } from '../base/actor';
+import type { Sql } from '../base/database';
 
 /** 작업 기억을 가진 모듈(workshop)이 주는 읽기 */
 interface RoomHandle {
   /** 작업 하나의 이름 · 목표 · 기억 · 지난번 이후 바뀐 것. 없는 작업이면 null */
   forJob(actor: Actor, spaceId: string, roomId: string): Promise<{ toJSON(): unknown } | null>;
+  /** 작업의 이번 달 회원 대화 예산 (USD micros, W3c). 닫혔거나 없는 작업이면 null */
+  talkBudget(sql: Sql, spaceId: string, roomId: string): Promise<number | null>;
 }
 
 // 일에 작업 기억 싣기 (작업장 W3a, docs/작업장.md 14.1): 일을 빌려 주는 것은 task, 작업과 기억은 workshop에 있고
@@ -23,5 +26,10 @@ export class JobRooms {
   /** 등록한 곳이 없으면 null (작업장 없이 돈다) */
   forJob(actor: Actor, spaceId: string, roomId: string): Promise<{ toJSON(): unknown } | null> {
     return this.handle ? this.handle.forJob(actor, spaceId, roomId) : Promise.resolve(null);
+  }
+
+  /** 회원 대화의 예산 (task가 하위 작업을 맡길 때 본다). 등록한 곳이 없으면 null (닫힘) */
+  talkBudget(sql: Sql, spaceId: string, roomId: string): Promise<number | null> {
+    return this.handle ? this.handle.talkBudget(sql, spaceId, roomId) : Promise.resolve(null);
   }
 }

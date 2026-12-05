@@ -8,6 +8,7 @@ import {
   NotFound,
   RuleViolation,
 } from '../../platform';
+import { RoomTalk } from '../chat/room-talk';
 import { OutputBlobView } from '../output/output.view';
 import type { OutputRow } from '../task.tables';
 import { RoomScope } from './room-scope.policy';
@@ -56,8 +57,22 @@ export class TaskRoomQuery extends BaseQuery {
       ).because('room_only_kind');
   }
 
+  /**
+   * 회원 대화의 일(W3c)이 맡기는 하위 작업: 작업의 이번 달 예산이 남아야 한다 (닫혔으면 talk_closed, 다 썼으면 talk_budget).
+   * 회원 대화가 아니면 묻지 않는다
+   */
+  async assertTalkBudget(actor: Actor): Promise<void> {
+    const spaceId = actor.requireSpace();
+    const { talkRoom } = await this.placeFor(spaceId, TaskRoomQuery.taskOf(actor));
+    if (talkRoom === null) return;
+    const budget = await this.jobRooms.talkBudget(this.sql, spaceId, talkRoom);
+    await new RoomTalk(this.sql).assertBudget(spaceId, talkRoom, budget, new Date());
+  }
+
   private async placeFor(spaceId: string, taskId: string) {
-    const [row] = await this.sql<{ room_id: string | null; room_only: boolean | null }[]>`
+    const [row] = await this.sql<
+      { room_id: string | null; room_only: boolean | null; talk_room: string | null }[]
+    >`
       WITH RECURSIVE up AS (
         SELECT id, parent_id, payload, space_id, 0 AS step FROM task.tasks
          WHERE id = ${taskId} AND space_id = ${spaceId}
@@ -67,7 +82,8 @@ export class TaskRoomQuery extends BaseQuery {
         WHERE up.step < 10
       ), chat AS (
         -- 작업장 범위는 대화를 휴지통에 넣어도 그대로 (좁힌 도구가 풀리지 않게), 작업은 살아 있는 대화의 것만
-        SELECT CASE WHEN c.deleted_at IS NULL THEN c.room_id END AS room_id, c.room_only
+        SELECT CASE WHEN c.deleted_at IS NULL THEN c.room_id END AS room_id, c.room_only,
+          CASE WHEN c.member_id IS NOT NULL THEN c.room_id END AS talk_room
         FROM (SELECT payload, space_id FROM up ORDER BY step DESC LIMIT 1) root
           JOIN task.chats c ON c.space_id = root.space_id
            AND c.id::text = root.payload->'chat'->>'chatId'
@@ -78,8 +94,9 @@ export class TaskRoomQuery extends BaseQuery {
             WHERE payload->>'room_id' ~ '^[0-9a-f-]{36}$' ORDER BY step LIMIT 1),
           (SELECT room_id::text FROM chat))
         END AS room_id,
-        (SELECT room_only FROM chat) AS room_only`;
-    return { roomId: row?.room_id ?? null, roomOnly: row?.room_only === true };
+        (SELECT room_only FROM chat) AS room_only, (SELECT talk_room::text FROM chat) AS talk_room`;
+    const talkRoom = row?.talk_room ?? null;
+    return { roomId: row?.room_id ?? null, roomOnly: row?.room_only === true, talkRoom };
   }
 
   /** 이 일이나 그 아래 일이 낸 결과물 하나의 파일 (room_put의 output_id). 휴지통에 있거나 남의 것이면 404 */

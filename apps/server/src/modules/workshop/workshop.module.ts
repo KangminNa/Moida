@@ -35,6 +35,9 @@ import { RequestService } from './request/request.service';
 import { RoomController } from './room/room.api';
 import { RoomQuery } from './room/room.query';
 import { RoomService } from './room/room.service';
+import { TalkController } from './talk/talk.api';
+import { TalkQuery } from './talk/talk.query';
+import { TalkService } from './talk/talk.service';
 import events from './workshop.events.json';
 import { WorkshopCollab } from './workshop-collab';
 import { WorkshopNotices } from './workshop-notices';
@@ -57,6 +60,8 @@ import { WorkshopTools } from './workshop-tools';
     BriefService,
     RequestQuery,
     RequestService,
+    TalkQuery,
+    TalkService,
     ItemDraftQuery,
     ItemDraftService,
     {
@@ -82,6 +87,7 @@ import { WorkshopTools } from './workshop-tools';
     CommentController,
     BriefController,
     RequestController,
+    TalkController,
     PenpotSettingsController,
     RoomPenpotController,
   ],
@@ -117,6 +123,8 @@ export class WorkshopModule implements OnModuleInit {
     // 작업 기억 (W3a): 작업에 묶인 일을 빌려 줄 때 task가 작업 · 기억 · 바뀐 것을 묻는다
     this.jobRooms.register({
       forJob: (actor, spaceId, roomId) => this.brief.forJob(actor, spaceId, roomId),
+      // 회원 대화(W3c)의 일이 하위 작업을 맡길 때 task가 이번 달 예산을 묻는다
+      talkBudget: (sql, spaceId, roomId) => TalkQuery.budget(sql, spaceId, roomId),
     });
     this.rotation.register('Penpot 토큰', (actor) => this.penpotSettings.resealSecrets(actor));
   }

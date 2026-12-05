@@ -31,7 +31,18 @@ const REGISTRIES = {
   },
   MemberDirectory: { register: ['provides', 'members'], profiles: ['asks', 'members'] },
   MemberSeats: { register: ['provides', 'seats'], has: ['asks', 'seats'] },
-  JobRooms: { register: ['provides', 'job-rooms'], forJob: ['asks', 'job-rooms'] },
+  JobRooms: {
+    register: ['provides', 'job-rooms'],
+    forJob: ['asks', 'job-rooms'],
+    talkBudget: ['asks', 'job-rooms'],
+  },
+  RoomTalks: {
+    register: ['provides', 'room-talks'],
+    send: ['asks', 'room-talks'],
+    read: ['asks', 'room-talks'],
+    spent: ['asks', 'room-talks'],
+    keyReady: ['asks', 'room-talks'],
+  },
   ToolTextTrials: {
     register: ['provides', 'tool-texts'],
     current: ['asks', 'tool-texts'],

@@ -3,12 +3,15 @@ import {
   type Actor,
   BaseQuery,
   Database,
+  Forbidden,
   MemberActor,
   MemberDirectory,
   NotFound,
+  RoomTalks,
   RuleViolation,
 } from '../../platform';
 import { TaskRoomQuery } from '../../task';
+import { TalkGate } from '../talk/talk-gate.policy';
 import { rooms } from '../workshop.schema';
 import type { GrantRow, InviteRow, JoinLinkRow, RoomRow } from '../workshop.tables';
 import type { RoomListInput } from './room.input';
@@ -34,6 +37,7 @@ export class RoomQuery extends BaseQuery {
     db: Database,
     private readonly directory: MemberDirectory,
     private readonly work: TaskRoomQuery,
+    private readonly talks: RoomTalks,
   ) {
     super(db);
   }
@@ -61,7 +65,16 @@ export class RoomQuery extends BaseQuery {
     const [link] = await this.sql<JoinLinkRow[]>`
       SELECT * FROM workshop.join_links
       WHERE room_id = ${room.id} AND disabled_at IS NULL AND expires_at > ${new Date()}`;
-    return new RoomDetailView(new RoomView(room), await this.lines(grants), link ?? null);
+    const now = new Date();
+    const spent = await this.talks.spent(this.sql, room.space_id, room.id, now);
+    return new RoomDetailView(
+      new RoomView(room),
+      await this.lines(grants),
+      link ?? null,
+      room.talk_budget_micros,
+      spent,
+      TalkGate.month(now),
+    );
   }
 
   /** 참여 목록 (주인): 한 대상의 참여. requested면 청한 참여만 (대상이 없으면 공간 전체, 승인 화면) */
@@ -144,6 +157,18 @@ export class RoomQuery extends BaseQuery {
     if (open && room.state === 'archived')
       throw new RuleViolation('보관한 작업이에요').because('room_archived');
     return RoomSeat.owner(room, actor.id);
+  }
+
+  /**
+   * 회원의 대화(W3c)를 쓰는 자리: 대화 권한 이상의 회원과 그 회원. 관리자 · 에이전트는 403 (관리자는 콘솔의 대화),
+   * 참여하지 않았거나 보관한 작업은 404
+   */
+  async talkSeat(actor: Actor, id: string): Promise<[RoomSeat, string]> {
+    if (actor.kind === 'owner' || actor.kind === 'agent')
+      throw new Forbidden('member', '회원의 대화예요. 관리자는 콘솔의 대화를 써요');
+    const seat = await this.seat(actor, id, true);
+    seat.assertMay('talk');
+    return [seat, MemberActor.require(actor).id];
   }
 
   /** 에이전트: 그 일이 가리키는 작업 (대화를 열 때 고른 작업 · 일의 payload.room_id). 없으면 422 no_room */

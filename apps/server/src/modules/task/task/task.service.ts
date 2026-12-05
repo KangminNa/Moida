@@ -124,6 +124,8 @@ export class TaskService extends BaseService {
       actor,
       req.subtasks.map((s) => String(s.fields.kind ?? Task.GENERAL)),
     );
+    // 회원 대화의 일(W3c)은 작업의 이번 달 예산 안에서만 더 맡긴다
+    await this.rooms.assertTalkBudget(actor);
     // 고른 일감(P3)은 이 공간의 열린 일감이어야 한다 (물려받는 일감은 위 작업이 이미 본 것)
     await this.workItems.assertOpen(
       actor,

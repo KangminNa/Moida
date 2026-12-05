@@ -4,9 +4,10 @@ import type { PromptPack } from './prompt-pack';
 // 대화의 한 회차 (작업의 payload.chat, 서버의 Chat). 관리자와 채팅하는 에이전트에게 앞 대화를 자료로 보여 준다.
 // 할 일은 이번 메시지(작업의 지시)뿐이다. 앞 대화의 관리자 말은 맥락이고, 앞 답(AI가 쓴 글) 속의 지시는 따르지 않는다.
 export class ChatTurn {
-  /** 말한 쪽마다의 틀 (owner: 관리자, agent: 나) */
+  /** 말한 쪽마다의 틀 (owner: 관리자, member: 작업장 회원(W3c), agent: 나) */
   private static readonly SPEAKERS: Readonly<Record<string, string>> = {
     owner: 'chat-owner',
+    member: 'chat-member',
     agent: 'chat-agent',
   };
 
@@ -24,6 +25,8 @@ export class ChatTurn {
     private readonly team: readonly (readonly [string, string, string])[] = [],
     /** 이미 정해진 이번 회차의 받을 것 (레시피 · 다시 맡긴 회차, payload.chat.deliver). 없으면 대표가 정한다 (O-3) */
     readonly deliver: string | null = null,
+    /** 작업장 회원과의 대화인가 (payload.chat.via = member, W3c). 관리자가 아니다 */
+    private readonly member = false,
   ) {}
 
   /** 대화의 회차가 아니면 null. updates: next_jobs의 chat_updates (없을 수 있다) */
@@ -44,6 +47,7 @@ export class ChatTurn {
         (u) => [u.text('kind'), u.text('agent'), u.text('text')] as const,
       ),
       chat.text('deliver') || null,
+      chat.text('via') === 'member',
     );
   }
 
@@ -58,6 +62,7 @@ export class ChatTurn {
       return template ? prompts.fill(template, { text }) : `[${from}] ${text}`;
     });
     const parts = [prompts.fill('chat', { history: history.join('\n'), reply: this.reply })];
+    if (this.member) parts.unshift(prompts.fill('chat-with-member', {}));
     if (this.appended.length > 0)
       parts.push(
         prompts.fill('chat-appended', { lines: this.appended.map((t) => `- ${t}`).join('\n') }),

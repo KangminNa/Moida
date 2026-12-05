@@ -129,6 +129,8 @@ describe('PromptPack', () => {
       'deliver',
       'chat',
       'chat-owner',
+      'chat-member',
+      'chat-with-member',
       'chat-agent',
       'chat-appended',
       'chat-team',

@@ -11,6 +11,7 @@ import type {
   RoomDetail,
   RoomList,
   RoomRequestList,
+  Talk,
 } from './types';
 
 // 작업장의 읽기 (docs/작업장.md 12.4 · 12.5). 변경 신호(/api/stream)는 관리자에게만 열린다:
@@ -105,4 +106,9 @@ export function usePendingRequests() {
     () => api<RoomRequestList>('GET', '/api/room-requests?state=pending'),
     ['workshop.request.changed'],
   );
+}
+
+/** 회원의 대화 (W3c, 회원 화면만): 신호 없이 읽고, 일하는 중이면 화면이 몇 초마다 다시 읽는다 */
+export function useTalk(id: string) {
+  return useLiveValue(`room-talk:${id}`, () => api<Talk>('GET', `/api/rooms/${id}/talk`), null);
 }

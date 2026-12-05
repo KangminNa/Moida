@@ -34,6 +34,7 @@
           "leases",
           "plugin-approvals",
           "plugin-chats",
+          "room-talks",
           "run-records",
           "settings"
         ],
@@ -52,7 +53,7 @@
       "schemas": ["workshop"],
       "registries": {
         "provides": ["collab-docs", "job-rooms", "seats"],
-        "asks": ["members", "plugin-chats", "site"]
+        "asks": ["members", "plugin-chats", "room-talks", "site"]
       }
     },
     "mcp": {
