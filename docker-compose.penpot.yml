@@ -17,9 +17,12 @@
 #   docker compose exec penpot-postgres pg_dump -U penpot penpot > penpot-<날짜>.sql
 # 판은 frontend · backend · exporter · mcp가 같아야 한다 (PENPOT_VERSION 하나로). 2.19의 저장소 설정 이름은
 # PENPOT_OBJECTS_STORAGE_*다 (옛 PENPOT_ASSETS_STORAGE_*)
+# 2.19는 관리 콘솔(admin-console, Nitrate)이 기본으로 켜져 있어 그 주소가 없으면 모든 로그인 요청을 막는다
+# ("Penpot can't start yet"). 쓰지 않으니 disable-admin-console로 끈다
 x-penpot-flags: &penpot-flags >-
   enable-login-with-oidc disable-login-with-password enable-registration
   enable-access-tokens disable-email-verification disable-onboarding enable-mcp
+  disable-admin-console
 
 services:
   penpot-frontend:
