@@ -20,7 +20,7 @@ import { SiteToolCalls } from './site-tool-calls';
 import { TabCalls } from './tab-calls';
 import type { UploadFile } from './upload-files';
 
-/** code-github의 저장소 자격: 토큰 · Forgejo API 주소 · 이미 연 PR */
+/** code-github의 저장소 자격: 토큰 · GitHub API 주소 · 이미 연 PR */
 export type CodeCredential = {
   token: string;
   apiUrl: string;

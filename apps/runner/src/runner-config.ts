@@ -2,6 +2,7 @@ import { realpathSync, statSync } from 'node:fs';
 import { tmpdir, userInfo } from 'node:os';
 import { basename, isAbsolute, join, resolve, sep } from 'node:path';
 import { AgentUser } from './agent-user';
+import { DownloadPlace } from './cdp-downloads';
 import { type EngineAdapter, EngineAdapters } from './engine-adapter';
 import { SharedFolders } from './shared-folders';
 
@@ -71,6 +72,11 @@ export class RunnerConfig {
      * 코드 작업이 저장소에 필요한 호스트가 허용 목록에 있는지 알리는 데만 쓴다 (목록을 바꾸지 않는다). 없으면 null
      */
     readonly egressAllowFile: string | null = null,
+    /**
+     * 브라우저 내려받기 자리 (검색 S8 (b)): MOIDA_BROWSER_DOWNLOADS(러너가 읽는 폴더)와
+     * MOIDA_BROWSER_DOWNLOADS_AT(Chromium이 쓰는 같은 폴더의 경로, 비우면 같은 경로). 없으면 사이트 일의 내려받기를 막는다
+     */
+    readonly browserDownloads: DownloadPlace | null = null,
   ) {}
 
   /** uid: 이 프로세스의 사용자 (시험이 바꿔 끼운다) */
@@ -103,6 +109,7 @@ export class RunnerConfig {
       slot === null ? RunnerConfig.concurrencyOf(env, paired !== null) : 1,
       RunnerConfig.lineagesDirOf(env),
       env.MOIDA_EGRESS_ALLOW_FILE?.trim() || null,
+      RunnerConfig.downloadsOf(env),
     );
   }
 
@@ -123,7 +130,22 @@ export class RunnerConfig {
       this.concurrency,
       this.lineagesDir,
       this.egressAllowFile,
+      this.browserDownloads,
     );
+  }
+
+  /** 내려받기 자리: 둘 다 절대 경로여야 한다 */
+  private static downloadsOf(
+    env: Readonly<Record<string, string | undefined>>,
+  ): DownloadPlace | null {
+    const runnerDir = env.MOIDA_BROWSER_DOWNLOADS?.trim() || '';
+    if (!runnerDir) return null;
+    const browserDir = env.MOIDA_BROWSER_DOWNLOADS_AT?.trim() || runnerDir;
+    if (!runnerDir.startsWith('/') || !browserDir.startsWith('/'))
+      throw new ConfigProblem(
+        'MOIDA_BROWSER_DOWNLOADS · MOIDA_BROWSER_DOWNLOADS_AT는 절대 경로예요',
+      );
+    return new DownloadPlace(runnerDir, browserDir);
   }
 
   get mcpUrl(): string {

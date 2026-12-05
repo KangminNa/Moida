@@ -1,3 +1,4 @@
+import type { GateDownloads } from './cdp-downloads';
 import { FetchGuard } from './cdp-guard';
 import { HeaderScrub } from './cdp-scrub';
 
@@ -93,6 +94,8 @@ export class CdpFilter {
     private readonly scope: GateScope,
     /** 바깥 가로채기 (사이트 일의 관문, 2026-11-30). 없으면 요청은 거르지 않는다 */
     private readonly guard: FetchGuard | null = null,
+    /** 내려받기 (검색 S8 (b)): 자리를 관문이 정하고 이 일의 것만 센다. 없으면 건드리지 않는다 (테스트) */
+    private readonly downloads: GateDownloads | null = null,
   ) {}
 
   /** Playwright가 보낸 글 */
@@ -122,6 +125,8 @@ export class CdpFilter {
     const { method } = message;
     const params = message.params ?? {};
     if (CdpFilter.DENIED.has(method)) return refuse(method);
+    if (method === 'Browser.setDownloadBehavior' && this.downloads)
+      return new Relay([this.downloads.rewrite(message)]);
     const targetId = typeof params.targetId === 'string' ? params.targetId : undefined;
     if (
       CdpFilter.BY_TARGET.has(method) &&
@@ -177,14 +182,16 @@ export class CdpFilter {
         const info = (message.params?.targetInfo ?? message.params ?? {}) as TargetInfo;
         return this.scope.allows(info) ? new Relay([], [raw]) : new Relay();
       }
-      default:
-        return new Relay([], [raw]);
+      default: {
+        const forward = this.downloads?.saw(message, this.scope.targets) ?? null;
+        return forward === false ? new Relay() : new Relay([], [raw]);
+      }
     }
   }
 
-  /** 연결이 열린 때 먼저 보낼 글 (브라우저 단위는 없다: 가로채기는 탭이 붙을 때 건다) */
+  /** 연결이 열린 때 먼저 보낼 글: 내려받기 자리 (가로채기는 탭이 붙을 때 건다) */
   opened(): string[] {
-    return [];
+    return this.downloads ? [this.downloads.opening(this.ownId++)] : [];
   }
 
   /** 잡아 둔 새 탭을 다 풀어 준다 (만들기의 답이 끝났거나 연결이 끝날 때) */

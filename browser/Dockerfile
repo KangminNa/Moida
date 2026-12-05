@@ -33,3 +33,5 @@ RUN sed -i 's#<maximized>true</maximized>#<maximized>false</maximized>#' /etc/ne
 # (조종 중계 9223 → Chrome 9222)로 Chrome의 버전 정보를 받아 본다. 중계나 Chrome이 죽으면 unhealthy
 HEALTHCHECK --interval=30s --timeout=5s --start-period=40s --retries=3 \
   CMD python3 -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:9223/json/version', timeout=4)"
+# 사이트 일의 내려받기 자리 (검색 S8 (b)): 러너와 함께 붙이는 볼륨이 이 권한을 받는다 (Chromium이 쓰고 러너가 읽고 지운다)
+RUN install -d -m 0777 /home/neko/moida-downloads

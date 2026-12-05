@@ -2,6 +2,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import type { Duplex } from 'node:stream';
 import type { BrowserHost } from './browser-host';
+import { type DownloadPlace, GateDownloads } from './cdp-downloads';
 import { CdpFilter, GateScope, PageFilter, type Relay } from './cdp-filter';
 import { FetchGuard } from './cdp-guard';
 import { CdpHold, type HoldRelay } from './cdp-hold';
@@ -24,6 +25,8 @@ export class CdpGate {
   readonly hold = new CdpHold();
   /** 지금 단계 (누르는 중 · 입력하는 중, 2026-12-05): 관문을 지난 명령의 이름만 본다. SiteTurn이 알린다 */
   readonly step = new CdpStep();
+  /** 이 일의 탭에서 시작한 내려받기 (검색 S8 (b)) */
+  readonly downloads: GateDownloads;
   private closed = false;
 
   private constructor(
@@ -35,7 +38,11 @@ export class CdpGate {
      * 사이트 일은 늘 건다 (2026-12-03 D7). null은 테스트에서만
      */
     readonly origins: readonly string[] | null,
-  ) {}
+    /** 내려받기 자리. 없으면 내려받기를 막는다 */
+    downloads: DownloadPlace | null = null,
+  ) {
+    this.downloads = new GateDownloads(downloads);
+  }
 
   /**
    * 관문을 연다. tabs: 처음부터 허락하는 탭 (일 시작 때 러너가 연 탭).
@@ -45,9 +52,10 @@ export class CdpGate {
     host: BrowserHost,
     tabs: readonly string[],
     origins: readonly string[] | null = null,
+    downloads: DownloadPlace | null = null,
   ): Promise<CdpGate> {
     const server = createServer();
-    const gate = new CdpGate(server, host, new GateScope(tabs), origins);
+    const gate = new CdpGate(server, host, new GateScope(tabs), origins, downloads);
     server.on('request', (req, res) => void gate.serve(req, res));
     server.on('upgrade', (req, socket) => gate.upgrade(req, socket));
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
@@ -63,10 +71,11 @@ export class CdpGate {
     origins: readonly string[] | null = null,
     /** 이어 갈 탭 (승인 뒤 파일을 넣은 탭, 2026-11-30): 있으면 새 탭 대신 그 탭을 허락한다 */
     keep: string | null = null,
+    downloads: DownloadPlace | null = null,
   ): Promise<CdpGate | null> {
     if (host === null) return null;
     try {
-      return await CdpGate.open(host, [keep ?? (await host.openTab())], origins);
+      return await CdpGate.open(host, [keep ?? (await host.openTab())], origins, downloads);
     } catch {
       return null;
     }
@@ -164,7 +173,10 @@ export class CdpGate {
     const guard = this.origins === null ? null : new FetchGuard(this.origins);
     if (guard) this.guards.push(guard);
     if (page) void this.pipe(peer, new PageFilter(guard), () => this.pageSocket(page));
-    else void this.pipe(peer, new CdpFilter(this.scope, guard), () => this.host.socketUrl());
+    else
+      void this.pipe(peer, new CdpFilter(this.scope, guard, this.downloads), () =>
+        this.host.socketUrl(),
+      );
   }
 
   /** 탭 하나의 Chromium 웹소켓 주소 */

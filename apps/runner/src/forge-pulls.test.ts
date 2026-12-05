@@ -3,9 +3,9 @@ import { after, before, describe, test } from 'node:test';
 import { ForgePulls, PullRefused } from './forge-pulls';
 import { FakeForgeApi } from './testing/fake-forge-api';
 
-// 러너가 여는 PR (테스트용 Forgejo REST로).
+// 러너가 여는 PR (테스트용 GitHub REST로).
 
-const TOKEN = 'forgejo_unit_0123456789';
+const TOKEN = 'github_unit_0123456789';
 let forge: FakeForgeApi;
 
 before(async () => {
@@ -37,7 +37,7 @@ describe('ForgePulls', () => {
         'PATCH /repos/me/app/pulls/2',
       ],
     );
-    assert.ok(forge.calls.every((c) => c.authorization === `token ${TOKEN}`));
+    assert.ok(forge.calls.every((c) => c.authorization === `Bearer ${TOKEN}`));
   });
 
   test('토큰이 틀리면 PullRefused, 저장소 주소가 아니면 PullRefused', async () => {

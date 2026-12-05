@@ -11,7 +11,7 @@ import type { Agent, Approval, CodeAsk, CodePull, NewsMail } from './types';
 
 // 승인 화면의 "무엇을 승인하는지" 칸 가운데 한도가 아닌 것. 대상은 서버에서 읽는다 (에이전트의 메모가 아니라).
 
-/** CI 상태 (code-github의 반복 작업 ci가 Forgejo의 커밋 상태에서 읽어 둔 값) */
+/** CI 상태 (code-github의 반복 작업 ci가 GitHub의 커밋 상태 · check run에서 읽어 둔 값) */
 const CI_LABELS: Record<string, string> = {
   success: '통과',
   pending: '도는 중',

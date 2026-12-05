@@ -14,7 +14,7 @@ import { ApiClient, type ApiResult, TestUser } from './api-client';
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 테스트 (모양은 assert가 본다)
 type Json = Record<string, any>;
 const BASE = '/api/p/code-github';
-const TOKEN = 'forgejo_test_only_0123456789';
+const TOKEN = 'github_test_only_0123456789';
 
 let api: ApiClient;
 let owner: TestUser;

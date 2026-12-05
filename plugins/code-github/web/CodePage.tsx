@@ -4,7 +4,7 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react';
 const chatAbout = (repo: { name: string }) =>
   `/admin?${new URLSearchParams({ draft: `${repo.name} 저장소에서 고쳐 주세요: ` }).toString()}`;
 
-// code-github의 콘솔 화면 (운영 › 코드). 코드 작업을 내 서버의 Forgejo와 잇는다 (Moida 2 S2 · D3, GitHub는 미러).
+// code-github의 콘솔 화면 (운영 › 코드). 코드 작업을 GitHub와 잇는다 (검색 S8 (f), Forgejo는 그만둠).
 //   저장소: 등록 · 고치기 · 보관. 칸이 돌리는 명령(setup · checks)은 여기 적은 것만 쓴다
 //   일 맡기기: 대화로 (2026-11-28 정리). 저장소 이름을 채운 새 대화를 열고, 대표가 code_ask_task로 코드 작업을 올린다.
 //     코드 러너 칸이 고쳐 PR을 열고 승인을 올린다
@@ -66,7 +66,7 @@ export default function CodePage({ call, notify }: Props) {
     <div className="stack">
       <p className="note">
         저장소를 등록하고 일을 맡기면 샌드박스의 AI가 고쳐 PR을 열고 승인을 올려요. 승인하면 CI가
-        통과한 뒤 서버가 머지해요. Forgejo 토큰 · API 주소는 설정 › 플러그인 › code-github에 넣어요
+        통과한 뒤 서버가 머지해요. GitHub 토큰은 설정 › 플러그인 › code-github에 넣어요
       </p>
       <AddRepo call={call} notify={notify} onAdded={load} />
       {repos === null ? (

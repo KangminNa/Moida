@@ -3,8 +3,8 @@ import { pause } from './backoff';
 /** 저장소 서비스가 거절함 (권한 · 저장소 없음 · 틀린 요청). 다시 해도 같다 */
 export class PullRefused extends Error {}
 
-// 러너가 여는 PR (코드 작업 4단계, Moida 2 S2부터 내 서버의 Forgejo 하나, D3: GitHub는 Forgejo의 미러). push한 moida/<작업> 브랜치로 PR을 열고,
-// 이미 있으면 본문만 고친다. Forgejo는 draft가 없어 보통 PR이다 (제목의 WIP는 머지를 막아 쓰지 않는다). 머지는 승인 뒤 서버가 한다.
+// 러너가 여는 PR (코드 작업 4단계, GitHub REST. 검색 S8 (f) 2026-12-05에 Forgejo에서 되돌렸다). push한 moida/<작업> 브랜치로 PR을 열고,
+// 이미 있으면 본문만 고친다. 보통 PR이다 (draft는 승인 = 머지를 막는다). 머지는 승인 뒤 서버가 한다.
 // 토큰은 code_credential로 받은 것이고 러너의 메모리에만 있다 (AI에게 가지 않는다). 칸 안에서는 나가는 프록시를 거친다
 // (fetch가 HTTPS_PROXY를 쓰도록 칸에 NODE_USE_ENV_PROXY=1). 외부 라이브러리 없이 REST 두세 번이다.
 export class ForgePulls {
@@ -45,8 +45,9 @@ export class ForgePulls {
     signal?: AbortSignal,
   ): Promise<{ number: number; url: string }> {
     const text = body.slice(0, ForgePulls.BODY_MAX);
-    // Forgejo의 목록은 head로 거르지 못해 열린 PR을 받아 브랜치로 찾는다
-    const open = await this.call('GET', '/pulls?state=open&limit=50', null, signal);
+    // head(owner:브랜치)로 거르고, 받은 목록에서도 브랜치로 한 번 더 찾는다
+    const head = encodeURIComponent(`${this.owner}:${branch}`);
+    const open = await this.call('GET', `/pulls?state=open&head=${head}&per_page=50`, null, signal);
     const list = Array.isArray(open) ? (open as PullJson[]) : [];
     const found = list.find((p) => p.head?.ref === branch);
     if (found) {
@@ -75,8 +76,9 @@ export class ForgePulls {
         res = await fetch(`${this.apiUrl}/repos/${this.owner}/${this.name}${path}`, {
           method,
           headers: {
-            authorization: `token ${this.token}`,
-            accept: 'application/json',
+            authorization: `Bearer ${this.token}`,
+            accept: 'application/vnd.github+json',
+            'x-github-api-version': '2022-11-28',
             'user-agent': 'moida-runner',
             ...(payload ? { 'content-type': 'application/json' } : {}),
           },
@@ -99,7 +101,7 @@ export class ForgePulls {
         wait *= 2;
         continue;
       }
-      throw new PullRefused(`Forgejo ${method} ${path.split('?')[0]}: ${res.status} ${message}`);
+      throw new PullRefused(`GitHub ${method} ${path.split('?')[0]}: ${res.status} ${message}`);
     }
   }
 

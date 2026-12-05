@@ -308,7 +308,7 @@ export class Credential extends Read<{ taskId: string }> {
   constructor(
     /** 패키지 설정의 토큰. 비어 있으면 거절한다 */
     private readonly token: string,
-    /** Forgejo API 주소 (https://<호스트>/api/v1) */
+    /** GitHub API 주소 (기본 https://api.github.com, GitHub Enterprise면 https://<호스트>/api/v3) */
     private readonly apiUrl: string,
   ) {
     super();

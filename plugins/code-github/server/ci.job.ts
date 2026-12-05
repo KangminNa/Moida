@@ -3,7 +3,7 @@ import { type ForgeGateway, ForgeRefused } from './forge.gateway';
 
 type Open = { id: string; headSha: string; url: string };
 
-// 30초마다: 열린 PR의 head 커밋 상태를 읽어(claimChecks → Forgejo, 트랜잭션 밖) CI · 미리 보기를 적는다(reportChecks).
+// 30초마다: 열린 PR의 head 커밋 상태를 읽어(claimChecks → GitHub, 트랜잭션 밖) CI · 미리 보기를 적는다(reportChecks).
 // 승인 카드는 이 값을 보여 준다 (docs/운영.md 8.2 "승인 카드(PR · CI · 미리 보기)"). 닿지 못하면 다음 차례에 다시
 export class CiJob extends BaseJob {
   readonly name = 'ci';

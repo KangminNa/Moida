@@ -5,6 +5,7 @@ import { ApprovalAsk } from './approval-ask';
 import { BrowseHelp } from './browse-help';
 import type { BrowseJob } from './browse-job';
 import { type AskedApproval, BrowseLogin } from './browse-login';
+import { BrowserDownloads } from './browser-downloads';
 import type { BrowserHost } from './browser-host';
 import { BrowsePlan } from './browser-mcp';
 import { BrowserPages, type BrowserTab } from './browser-page';
@@ -151,7 +152,8 @@ export class BrowseStage implements SandboxStage {
         // 같이 하기에서 "이어서 하기"로 왔으면 남긴 탭에서 (2026-11-30): 사람이 바꾼 화면을 한 장 남겨 AI가 먼저 본다
         const { keep, url } = await BrowseHelp.reuse(this.pages, tabs, this.plan, this.dir, signal);
         this.helpedUrl = url;
-        this.gate = await CdpGate.forJob(this.host, site.origins, keep);
+        const place = this.config.browserDownloads;
+        this.gate = await CdpGate.forJob(this.host, site.origins, keep, place);
         this.tap = NetworkTap.forJob(this.pages, site.origins, this.gate?.scope.targets ?? null);
         this.tap.start();
         // 관문이 있으면 내가 하기(사람이 쥠)를 관문의 붙잡기로 받는다 (2026-12-01)
@@ -229,6 +231,9 @@ export class BrowseStage implements SandboxStage {
     this.presses = null;
     if (this.dir)
       await new StepShots(this.server, this.job.taskId).ship(join(this.dir, 'steps'), signal, note);
+    // 내려받은 파일은 결과물로 (검색 S8 (b)): 관문이 센 이 일의 것만
+    const downloads = BrowserDownloads.of(this.config, this.server, this.job.taskId);
+    await downloads?.ship(this.gate?.downloads.completed() ?? [], signal, note);
     // 관문의 바깥 가로채기가 막은 것도 합친다 (탭 이동 · 새 탭 포함, 2026-11-30)
     const gated = this.gate?.blocked();
     if (this.tap)

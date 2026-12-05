@@ -92,8 +92,8 @@ export class CredentialView {
     return {
       token: this.token,
       api_url: this.apiUrl,
-      /** 저장소 서비스는 Forgejo 하나 (D3). 이 칸을 읽는 옛 러너를 위해 남긴다 */
-      forge: 'forgejo',
+      /** 저장소 서비스는 GitHub 하나 (검색 S8 (f)). 이 칸을 읽는 옛 러너를 위해 남긴다 */
+      forge: 'github',
       pull: this.pull ? { number: this.pull.number, branch: this.pull.branch } : null,
     };
   }

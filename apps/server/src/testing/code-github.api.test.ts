@@ -8,11 +8,11 @@ import { ApiClient, type TestUser } from './api-client';
 
 // 기능 패키지 code-github (코드 작업 4단계): 저장소 등록 · 일 맡기기 · 칸 러너의 토큰 · PR 기록 · 결재 마무리.
 // 보는 사람별: 방문자 · write 기기 · 칸이 아닌 러너 · 칸 러너 · 주인. PR은 칸 러너가 열고, 승인 = 머지는 패키지의 반복 작업이
-// 테스트용 Forgejo(plugins/code-github/server/fake-forge.ts, Moida 2 S2 · D3)에 한다. CI · 미리 보기도 반복 작업이 읽는다.
+// 테스트용 GitHub REST(plugins/code-github/server/fake-forge.ts, 검색 S8 (f))에 한다. CI · 미리 보기도 반복 작업이 읽는다.
 
 type Json = Record<string, unknown>;
 const BASE = '/api/p/code-github';
-const TOKEN = 'forgejo_test_only_0123456789';
+const TOKEN = 'github_test_only_0123456789';
 const SHA = (n: number) => n.toString(16).padStart(40, 'a');
 
 let api: ApiClient;
@@ -27,6 +27,7 @@ interface FakeForge {
   url: string;
   pulls: Map<number, { sha: string; merged: boolean }>;
   statuses: Map<string, (string | { state: string; context: string; target_url?: string })[]>;
+  runs: Map<string, { name: string; status: string; conclusion: string | null }[]>;
   merged: [string, number, string][];
   checked: string[];
   start(): Promise<string>;
@@ -280,7 +281,7 @@ describe('code-github: 칸 러너의 토큰과 PR, 결재', () => {
     assert.deepEqual(credential.body, {
       token: TOKEN,
       api_url: forge.url,
-      forge: 'forgejo',
+      forge: 'github',
       pull: null,
     });
     const ownerList = JSON.stringify(ok(await api.get(`${BASE}/repos`, owner)));
@@ -351,7 +352,7 @@ describe('code-github: 칸 러너의 토큰과 PR, 결재', () => {
     return { task, pull };
   }
 
-  test('승인 = 머지: 서버가 CI를 보고 POST merge(Do: squash, head_commit_id)로 머지하면 작업이 끝난다 (Moida 2 S2)', async () => {
+  test('승인 = 머지: 서버가 CI를 보고 PUT merge(merge_method: squash, sha)로 머지하면 작업이 끝난다 (GitHub, 검색 S8 (f))', async () => {
     const { task, pull } = await approvedPull(31, SHA(31));
     assert.equal((await pull()).status, 'merging', '승인 뒤 반복 작업을 기다린다');
     assert.equal((await task()).status, 'running', '승인 뒤 결과를 기다린다');
@@ -359,6 +360,14 @@ describe('code-github: 칸 러너의 토큰과 PR, 결재', () => {
     await runMerges();
     assert.equal((await pull()).status, 'merging', 'CI가 도는 동안은 기다린다');
     forge.statuses.set(SHA(31), ['success']);
+    forge.runs.set(SHA(31), [{ name: 'test', status: 'in_progress', conclusion: null }]);
+    await runMerges();
+    assert.equal(
+      (await pull()).status,
+      'merging',
+      'GitHub Actions의 check run이 도는 동안도 기다린다',
+    );
+    forge.runs.set(SHA(31), [{ name: 'test', status: 'completed', conclusion: 'success' }]);
     await runMerges();
     assert.equal((await pull()).status, 'merged');
     assert.equal((await task()).status, 'done');
@@ -367,7 +376,8 @@ describe('code-github: 칸 러너의 토큰과 PR, 결재', () => {
 
   test('CI가 떨어지면 머지하지 않고 작업이 실패로 끝난다. 판이 다르면 바로 실패', async () => {
     const failing = await approvedPull(32, SHA(32));
-    forge.statuses.set(SHA(32), ['success', 'failure']);
+    forge.statuses.set(SHA(32), ['success']);
+    forge.runs.set(SHA(32), [{ name: 'test', status: 'completed', conclusion: 'failure' }]);
     await runMerges();
     assert.equal((await failing.pull()).status, 'open');
     const failed = await failing.task();

@@ -11,8 +11,8 @@ export class FakeForgeCall {
   ) {}
 }
 
-// 테스트용 Forgejo REST (러너의 ForgePulls와 서버의 승인 = 머지가 쓰는 것만, Moida 2 S2 · D3):
-// 열린 PR 찾기(head.ref) · 열기 · 본문 고치기 · PR 읽기 · 커밋 상태(statuses 없음) · 머지.
+// 테스트용 GitHub REST (러너의 ForgePulls와 서버의 승인 = 머지가 쓰는 것만, 검색 S8 (f)):
+// 열린 PR 찾기(head=owner:브랜치) · 열기 · 본문 고치기 · PR 읽기 · 커밋 상태 · check run(둘 다 없음) · 머지(PUT).
 // 이 컴퓨터의 127.0.0.1에서만 열고, 받은 요청을 남긴다. 토큰은 확인만 한다 (틀리면 401).
 export class FakeForgeApi {
   readonly calls: FakeForgeCall[] = [];
@@ -74,11 +74,13 @@ export class FakeForgeApi {
       res.writeHead(status, { 'content-type': 'application/json' });
       res.end(JSON.stringify(value));
     };
-    if (authorization !== `token ${this.token}`) return send(401, { message: 'Bad credentials' });
+    if (authorization !== `Bearer ${this.token}`) return send(401, { message: 'Bad credentials' });
     if (/\/commits\/[0-9a-f]{40}\/status$/.test(url.pathname))
       return send(200, { state: '', statuses: [] });
+    if (/\/commits\/[0-9a-f]{40}\/check-runs$/.test(url.pathname))
+      return send(200, { total_count: 0, check_runs: [] });
     const merge = /^\/repos\/([^/]+\/[^/]+)\/pulls\/(\d+)\/merge$/.exec(url.pathname);
-    if (merge) {
+    if (merge && req.method === 'PUT') {
       const pull = this.pulls.find((p) => p.repo === merge[1] && p.number === Number(merge[2]));
       if (!pull) return send(404, { message: 'Not Found' });
       pull.merged = true;
@@ -91,7 +93,8 @@ export class FakeForgeApi {
     const mine = this.pulls.filter((p) => p.repo === repo);
     const html = (n: number) => `https://forge.example/${owner}/${name}/pulls/${n}`;
     if (req.method === 'GET' && !number) {
-      const open = mine.filter((p) => !p.merged);
+      const head = url.searchParams.get('head');
+      const open = mine.filter((p) => !p.merged && (!head || head === `${owner}:${p.head}`));
       return send(
         200,
         open.map((p) => ({ number: p.number, html_url: html(p.number), head: { ref: p.head } })),

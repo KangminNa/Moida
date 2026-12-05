@@ -1511,10 +1511,10 @@ describe('코드 작업 (작업 공간)', () => {
     });
   });
 
-  // 4단계: 콘솔 › 코드(code-github)로 맡긴 일. 토큰으로 push하고 PR을 열고(테스트용 Forgejo API) 결재를 올린다.
+  // 4단계: 콘솔 › 코드(code-github)로 맡긴 일. 토큰으로 push하고 PR을 열고(테스트용 GitHub API) 결재를 올린다.
   // 주인이 승인하면 끝나고, "고쳐 달라"면 같은 브랜치에서 이어서 고쳐 같은 PR이 갱신된다
   describe('code-github로 맡긴 일: PR과 결재', () => {
-    const TOKEN = 'forgejo_e2e_only_0123456789';
+    const TOKEN = 'github_e2e_only_0123456789';
     let forge: FakeForgeApi;
     let repo: Json;
     let merger: Json;
@@ -1592,8 +1592,8 @@ describe('코드 작업 (작업 공간)', () => {
       assert.ok(pull, 'PR이 열림');
       assert.equal(pull.base, 'main');
       assert.ok(
-        forge.calls.every((c) => c.authorization === `token ${TOKEN}`),
-        'Forgejo에는 패키지의 토큰으로',
+        forge.calls.every((c) => c.authorization === `Bearer ${TOKEN}`),
+        'GitHub에는 패키지의 토큰으로',
       );
       const approval = await approvalOf(taskId);
       assert.equal(approval.action, 'code.pr.merge');

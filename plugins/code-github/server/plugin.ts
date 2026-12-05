@@ -18,15 +18,15 @@ import {
 } from './operations';
 import { MapRequested } from './project-map';
 
-// 코드 작업을 내 서버의 Forgejo와 잇는 기능 패키지 (코드 작업 4단계, docs/코드작업.md, Moida 2 S2 코드 공장).
-// GitHub는 Forgejo의 미러로만 쓴다 (D3): Moida는 GitHub API를 부르지 않는다. 이름 code-github는 옛 이름 그대로다.
+// 코드 작업을 GitHub와 잇는 기능 패키지 (코드 작업 4단계, docs/코드작업.md). Moida 2 S2의 Forgejo는 그만두고
+// 검색 S8 (f)(2026-12-05)에 GitHub REST로 되돌렸다: 칸이 GitHub에 가지를 올리고 PR을 열며, 승인 = 머지는 그대로다.
 // 코어는 code 작업을 칸에게 빌려 줄 뿐 어느 저장소 서비스인지 모른다: 저장소 · 토큰 · PR은 여기에만 있다.
 // push · PR 열기는 칸 러너가, 승인 = 머지는 이 패키지의 반복 작업이 한다 (CI 상태를 보고, 트랜잭션 밖에서)
 export default class CodeGithubPlugin extends BasePlugin {
   register(moida: PluginContext): void {
     const settings = moida.settings();
     const token = settings.get('token') ?? '';
-    const apiUrl = (settings.get('apiUrl') ?? '').replace(/\/+$/, '');
+    const apiUrl = (settings.get('apiUrl') || 'https://api.github.com').replace(/\/+$/, '');
     const forge = token && apiUrl ? new ForgeGateway(apiUrl, token) : null;
     moida.addOperation(new ListRepos());
     moida.addOperation(new CreateRepo());
