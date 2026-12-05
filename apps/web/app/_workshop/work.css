@@ -600,3 +600,161 @@
     opacity: 1;
   }
 }
+
+/* 글 편집 화면: 위 줄 · 편집기 + 옆 칸 */
+.edit-screen {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.edit-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.edit-top small {
+  color: var(--faint);
+}
+
+.edit-main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 16px;
+  align-items: start;
+}
+
+.edit-tools {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 6px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: var(--float-1);
+}
+
+.edit-tool {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.edit-tool:hover {
+  background: var(--raised);
+}
+
+.edit-tool[aria-pressed="true"] {
+  background: var(--fg);
+  color: var(--bg);
+}
+
+.edit-side {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  border-radius: var(--radius-card);
+  background: var(--subtle);
+}
+
+.edit-vers {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.edit-vers li {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--bg);
+  font-size: 0.8125rem;
+}
+
+.edit-vers b {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.edit-vers small {
+  color: var(--faint);
+  font-size: 0.75rem;
+}
+
+@media (max-width: 960px) {
+  .edit-main {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* 회원 화면 틀 (/w) */
+.work-page {
+  min-height: 100vh;
+  display: flex;
+  flex-direction: column;
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.work-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 16px max(16px, calc((100% - 1120px) / 2));
+}
+
+.work-brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg);
+  font-weight: 700;
+  font-size: 1.0625rem;
+  text-decoration: none;
+}
+
+.work-mark {
+  width: 22px;
+  height: 22px;
+}
+
+.work-main {
+  flex: 1;
+  width: min(1120px, 100%);
+  margin: 0 auto;
+  padding: 8px 16px 48px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.work-foot {
+  padding: 24px 16px;
+  text-align: center;
+  font-size: 0.8125rem;
+}
+
+.work-foot a {
+  color: var(--muted);
+  text-decoration: none;
+}

@@ -10,6 +10,7 @@ import { useEffect, useId, useState } from 'react';
 import * as Y from 'yjs';
 import type { Suggestion } from '../types';
 import { caretSlot, collabUrl, renderCaret } from './collab-url';
+import { EditorToolbar } from './EditorToolbar';
 import { SuggestionPane } from './SuggestionPane';
 
 /** 제안 닫기 (W3e-1): 받은 · 버린 문단 수. 서버에 적는 것은 부른 쪽이 */
@@ -207,6 +208,7 @@ function CollabSession({
         </div>
       )}
       {tooLong && <p className="error">글이 너무 길어 쓰는 중 상태를 저장하지 못했어요 (2MB)</p>}
+      {editor && editable && <EditorToolbar editor={editor} />}
       <EditorContent editor={editor} className="collab-editor" />
       {editor && suggestion && link !== 'connecting' && (
         <section className="panel stack" aria-label="AI 제안 목록">

@@ -7,6 +7,7 @@ import { useAction } from '../_lib/use-action';
 import { when } from '../_task/labels';
 import type { CardImage } from './CardForm';
 import { CardMaker } from './CardMaker';
+import { EditSide } from './EditSide';
 import { FilePick } from './FilePick';
 import { BY_LABELS, engineLabel, ITEM_KIND_LABELS, reviewLabel } from './labels';
 import { useItem } from './live';
@@ -115,6 +116,54 @@ export function ItemDetail({
     setPicked(null);
   }
 
+  if (editing && latest && it.kind === 'post')
+    return (
+      <div className="edit-screen">
+        <header className="edit-top">
+          <button
+            type="button"
+            className="ghost"
+            onClick={() => {
+              save.clear();
+              setEditing(false);
+            }}
+          >
+            ← 편집 닫기
+          </button>
+          <b>{it.title}</b>
+          <small>
+            {ITEM_KIND_LABELS[it.kind]} · v{latest.n}에서 고치는 중
+          </small>
+        </header>
+        <div className="edit-main">
+          <CollabEditor
+            itemId={itemId}
+            latest={{ n: latest.n, body: latest.body ?? '' }}
+            readOnly={!writable}
+            who={who}
+            busy={save.busy !== null}
+            problem={save.problem}
+            onSave={write}
+            suggestions={it.suggestions}
+            onCloseSuggestion={closeSuggestion}
+            onClose={() => {
+              save.clear();
+              setEditing(false);
+            }}
+          />
+          <EditSide
+            room={room}
+            item={it}
+            comments={mine}
+            canComment={canComment && !room.archived}
+            mayResolve={mayResolve}
+            live={live}
+            reload={reloadBoard}
+          />
+        </div>
+      </div>
+    );
+
   return (
     <article className="panel stack" aria-label={it.title}>
       <header className="room-head">
@@ -128,7 +177,7 @@ export function ItemDetail({
         </div>
         {it.kind === 'post' && !editing && (
           <button type="button" className="ghost" onClick={() => setEditing(true)}>
-            {writable ? '같이 쓰기' : '쓰는 중 보기'}
+            {writable ? '편집기 열기' : '쓰는 중 보기'}
           </button>
         )}
         {writable && it.kind === 'card' && !editing && (
@@ -157,23 +206,6 @@ export function ItemDetail({
             void reload();
           }}
           onClose={() => setEditing(false)}
-        />
-      )}
-      {editing && latest && it.kind === 'post' && (
-        <CollabEditor
-          itemId={itemId}
-          latest={{ n: latest.n, body: latest.body ?? '' }}
-          readOnly={!writable}
-          who={who}
-          busy={save.busy !== null}
-          problem={save.problem}
-          onSave={write}
-          suggestions={it.suggestions}
-          onCloseSuggestion={closeSuggestion}
-          onClose={() => {
-            save.clear();
-            setEditing(false);
-          }}
         />
       )}
       {!editing && save.problem && <p className="error">{save.problem}</p>}

@@ -68,7 +68,7 @@ export function BoardSide({
         </p>
       )}
       <Link className="cta small" href={href}>
-        {item.kind === 'post' ? '편집기 열기' : '열기'}
+        열기
       </Link>
       {latest && (
         <CommentsBox

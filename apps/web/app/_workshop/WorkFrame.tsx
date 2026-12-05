@@ -1,22 +1,37 @@
 import type { ReactNode } from 'react';
-import '../_search/search.css';
+import './work.css';
 
-// 회원의 작업 화면 틀 (docs/작업장.md 12.8): 머리(내 작업 · 검색 · 내 정보) · 본문. 콘솔 메뉴는 없다.
-// 가입 · 로그인은 검색과 같은 회원(메일 코드)이라 검색 화면의 모양을 함께 쓴다
+// 회원의 작업 화면 틀 (docs/작업장.md 12.8, F안): 머리(Moida · 내 작업 · 검색 · 내 정보) · 본문 · 약관 링크. 콘솔 메뉴는 없다.
+// 테마 B 그대로(밝기 설정을 따른다). 가입 · 로그인은 검색과 같은 회원(메일 코드)이라 /search/join으로 간다
 export function WorkFrame({ children }: { children: ReactNode }) {
   return (
-    <div className="search-page">
-      <header className="search-top">
-        <a className="search-brand" href="/w">
+    <div className="work-page">
+      <header className="work-top">
+        <a className="work-brand" href="/w">
+          <svg className="work-mark" viewBox="0 0 24 24" aria-hidden="true">
+            <circle
+              cx="12"
+              cy="12"
+              r="9.5"
+              fill="none"
+              stroke="currentColor"
+              strokeDasharray="2.4 2.6"
+            />
+            <circle cx="12" cy="12" r="3" fill="currentColor" />
+          </svg>
           내 작업
         </a>
-        <nav className="search-nav" aria-label="메뉴">
-          <a href="/search">검색</a>
-          <a href="/search/me">내 정보</a>
+        <nav className="chips" aria-label="메뉴">
+          <a className="chip" href="/search">
+            검색
+          </a>
+          <a className="chip" href="/search/me">
+            내 정보
+          </a>
         </nav>
       </header>
-      <main className="search-main">{children}</main>
-      <footer className="search-foot">
+      <main className="work-main">{children}</main>
+      <footer className="work-foot">
         <a href="/search/terms">이용약관 · 개인정보처리방침</a>
       </footer>
     </div>
