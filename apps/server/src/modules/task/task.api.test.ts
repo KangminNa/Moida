@@ -85,7 +85,7 @@ async function newTask(agent: Json | null, more: Json = {}): Promise<Json> {
     await api.request('POST', '/api/tasks', owner, {
       requestId: randomUUID(),
       agentId: agent?.id ?? null,
-      kind: 'draft_post',
+      kind: 'general',
       title: '초안 쓰기',
       instruction: '세션으로 글을 써 주세요',
       ...more,
@@ -283,7 +283,7 @@ describe('가짜 러너', () => {
     const job = await take();
     assert.equal(job.task.id, task.id);
     assert.equal(job.instruction, '세션으로 글을 써 주세요');
-    assert.equal(job.skill, 'moida-write');
+    assert.equal(job.skill, 'moida-work');
     assert.deepEqual(job.target, { kind: 'post', id: postId, version: 3 });
     assert.equal(job.agent.tool, 'claude');
     assert.match(job.run_token, /^moida_run_/);
@@ -755,7 +755,7 @@ describe('중복과 버전', () => {
     const body = {
       requestId: randomUUID(),
       agentId: agent.id,
-      kind: 'draft_post',
+      kind: 'general',
       title: '두 번 누른 작업',
     };
     const results = await Promise.all(
@@ -1083,7 +1083,7 @@ describe('에이전트', () => {
     const res = await api.request('POST', '/api/tasks', owner, {
       requestId: randomUUID(),
       agentId: randomUUID(),
-      kind: 'draft_post',
+      kind: 'general',
       title: '일',
     });
     assert.equal(res.status, 404);
@@ -1119,7 +1119,7 @@ describe('위임', () => {
     assert.equal(job.task.id, parent.id);
     assert.equal(job.goal_chain, undefined, '목표 사슬은 없앴다 (2026-11-28)');
     // 모든 에이전트가 같은 권한이라 맡길 수 있는 일도 같다
-    const kinds = ['general', 'draft_post', 'tidy_session', 'browse', 'code', 'make'];
+    const kinds = ['general', 'tidy_session', 'browse', 'code', 'make'];
     assert.deepEqual(
       ours(job.team, writer, tidier).map((m) => [m.name, m.kinds]),
       [
@@ -1151,7 +1151,7 @@ describe('위임', () => {
 
     const subtasks = [
       order('draft', writer, {
-        kind: 'draft_post',
+        kind: 'general',
         deliver: '초안 한 편과 제목 후보 3개',
         route: 'web',
       }),

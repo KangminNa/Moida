@@ -33,7 +33,7 @@ describe('작업 종류 목록', () => {
     assert.deepEqual(sorted(Task.SANDBOXED), ['code', 'make']);
     assert.deepEqual(
       sorted(Task.DELEGABLE),
-      sorted(['general', 'draft_post', 'tidy_session', 'code', 'make', 'browse']),
+      sorted(['general', 'tidy_session', 'code', 'make', 'browse']),
     );
     assert.deepEqual(Task.SCOPES, {
       tidy_session: ['tidy', 'read_all'],
@@ -53,6 +53,15 @@ describe('작업 종류 목록', () => {
       search_tune: 'moida-search-tune',
       search_collect: 'moida-search-collect',
     });
+  });
+
+  test('쉬는 종류(draft_post, 작업장 W4까지)는 맡기기 · 만들기에서 kind_closed', () => {
+    assert.ok(!TaskKinds.DELEGABLE.includes('draft_post'));
+    assert.throws(
+      () => TaskKinds.assertReady(['draft_post'], []),
+      (error: Error & { reason?: string }) => /W4/.test(error.message),
+    );
+    TaskKinds.assertReady(['general'], []);
   });
 
   test('도구를 좁힌 종류는 검색의 일이다 (Moida 3 S3 · S4. 신고 검토는 2026-12-05 S9에 없앴다)', () => {

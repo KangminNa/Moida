@@ -22,7 +22,7 @@ function runningTask(who: Agent): Task {
   const task = Task.open(
     'space',
     'request',
-    { agent_id: who.id, kind: 'draft_post', title: '글' },
+    { agent_id: who.id, kind: 'general', title: '글' },
     NOW,
   );
   task.lease('runner', who.id, NOW);

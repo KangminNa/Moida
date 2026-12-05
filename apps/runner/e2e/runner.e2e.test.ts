@@ -561,10 +561,10 @@ describe('러너가 일을 처리한다', () => {
   test('스킬이 있으면 설정 폴더에 넣고 따르라고 알린다', async () => {
     const agent = await newAgent();
     const spy = new Spy();
-    const created = await newTask(agent, spy.mark, { kind: 'draft_post', title: '초안' });
+    const created = await newTask(agent, spy.mark, { kind: 'general', title: '초안' });
     const seen = await spy.seen();
     await taskIn(created.id, 'done');
-    assert.ok(String(seen.prompt).includes('moida-write 스킬을 따릅니다'));
+    assert.ok(String(seen.prompt).includes('moida-work 스킬을 따릅니다'));
     assert.ok((seen.configEntries as string[]).includes('skills'));
     const args = seen.argv as string[];
     assert.equal(args[args.indexOf('--tools') + 1], 'Read,Write,Edit,WebSearch,Skill');
@@ -1782,7 +1782,7 @@ describe('Codex로 일한다', () => {
   test('공식 CLI를 셸 없이 띄워 결과와 토큰을 남기고, 스킬은 지시문에 넣는다', async () => {
     const spy = new Spy();
     const created = await newTask(await codexAgent(), spy.mark, {
-      kind: 'draft_post',
+      kind: 'general',
       title: '초안',
     });
     const seen = await spy.seen();
@@ -1796,7 +1796,7 @@ describe('Codex로 일한다', () => {
     const skill = run.skill as Json;
     assert.deepEqual(
       { name: skill.name, source: skill.source },
-      { name: 'moida-write', source: 'repo' },
+      { name: 'moida-work', source: 'repo' },
     );
     const env = seen.env as Json;
     assert.ok(String(env.CODEX_HOME).length > 0);
@@ -1806,7 +1806,7 @@ describe('Codex로 일한다', () => {
     assert.equal(env.CLAUDE_CODE_OAUTH_TOKEN, undefined);
     assert.ok(String(seen.config).includes('shell_tool = false'));
     assert.ok(String(seen.config).includes('[mcp_servers.moida]'));
-    assert.ok(String(seen.prompt).includes('# 스킬: moida-write'), '셸이 없어 스킬은 지시문으로');
+    assert.ok(String(seen.prompt).includes('# 스킬: moida-work'), '셸이 없어 스킬은 지시문으로');
   });
 
   test('대화의 사진은 codex exec --image로 지시에 붙인다 (대화에 사진 넣기)', async () => {

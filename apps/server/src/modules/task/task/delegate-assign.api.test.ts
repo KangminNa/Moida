@@ -239,7 +239,7 @@ describe('역할로 맡기기 (2026-11-28)', () => {
       const delegated = await tool(turn.run_token, 'delegate_task', {
         subtasks: [
           sub('계획', { role: 'planner' }),
-          sub('초안', { kind: 'draft_post' }),
+          sub('초안', { role: 'writer' }),
           sub('조사'),
           // role이 to_agent_id보다 먼저
           sub('비교', { role: 'researcher', to_agent_id: idle.id }),
@@ -248,7 +248,7 @@ describe('역할로 맡기기 (2026-11-28)', () => {
       assert.equal(delegated.ok, true, delegated.text);
       const made = await agentsOf(turn.task.id);
       assert.equal(made.get('계획'), presets.get('planner'));
-      assert.equal(made.get('초안'), presets.get('writer'), 'draft_post의 기본은 작가');
+      assert.equal(made.get('초안'), presets.get('writer'));
       assert.equal(made.get('조사'), presets.get('researcher'), 'general의 기본은 리서처');
       assert.equal(made.get('비교'), presets.get('researcher'));
     });
@@ -257,12 +257,12 @@ describe('역할로 맡기기 (2026-11-28)', () => {
   test('to_agent_id만 적으면 그 에이전트, 역할 에이전트가 모두 멈췄으면 다른 에이전트 가운데서', async () => {
     const turn = await turnOf('정해서 맡겨 줘');
     const delegated = await tool(turn.run_token, 'delegate_task', {
-      subtasks: [sub('지정', { to_agent_id: busy.id }), sub('아무나', { kind: 'draft_post' })],
+      subtasks: [sub('지정', { to_agent_id: busy.id }), sub('아무나')],
     });
     assert.equal(delegated.ok, true, delegated.text);
     const made = await agentsOf(turn.task.id);
     assert.equal(made.get('지정'), busy.id);
-    assert.equal(made.get('아무나'), idle.id, '글쓰기 에이전트가 멈춰 덜 바쁜 에이전트');
+    assert.equal(made.get('아무나'), idle.id, '리서치 에이전트가 멈춰 덜 바쁜 에이전트');
   });
 
   test('모르는 역할은 400, 역할이 받지 않는 종류는 거절한다', async () => {
@@ -276,7 +276,13 @@ describe('역할로 맡기기 (2026-11-28)', () => {
       subtasks: [sub('코드', { role: 'writer', kind: 'make' })],
     });
     assert.equal(wrong.ok, false);
-    assert.match(wrong.text, /글쓰기 에이전트에게는 general · draft_post 일만 맡겨요/);
+    assert.match(wrong.text, /글쓰기 에이전트에게는 general 일만 맡겨요/);
+    // 쉬는 종류(draft_post, 작업장 W4까지)는 맡기지 못한다
+    const closed = await tool(turn.run_token, 'delegate_task', {
+      subtasks: [sub('초안', { kind: 'draft_post' })],
+    });
+    assert.equal(closed.ok, false);
+    assert.match(closed.text, /draft_post/);
     assert.equal((await agentsOf(turn.task.id)).size, 0);
   });
 });

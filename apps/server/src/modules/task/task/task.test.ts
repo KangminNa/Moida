@@ -44,7 +44,7 @@ function queued(): Task {
   return Task.open(
     'space',
     randomUUID(),
-    { agent_id: AGENT, kind: 'draft_post', title: '글 쓰기', instruction: '지시' },
+    { agent_id: AGENT, kind: 'general', title: '글 쓰기', instruction: '지시' },
     NOW,
   );
 }
@@ -203,7 +203,7 @@ describe('작업 상태', () => {
       version: 3,
       space_id: 'space',
       agent_id: AGENT,
-      kind: 'draft_post',
+      kind: 'general',
       title: '글',
       status: Task.RUNNING,
       lease_until: new Date(NOW.getTime() + 1000),
@@ -218,7 +218,7 @@ describe('작업 상태', () => {
   });
 
   test('kind로 스킬을 고른다', () => {
-    assert.equal(job(queued()).skill, 'moida-write');
+    assert.equal(job(queued()).skill, 'moida-work');
     const unknown = Task.open('s', 'r', { kind: 'other', title: 't' }, NOW);
     assert.equal(job(unknown).skill, null);
   });
@@ -298,7 +298,7 @@ describe('위임', () => {
     const { lead, writer } = org();
     const parent = leadTask(lead);
     parent.assertCanDelegate(lead.id, 1, 0, NOW);
-    const child = order(parent, lead, writer, 'draft_post');
+    const child = order(parent, lead, writer, 'general');
     assert.equal(child.unsaved.status, Task.QUEUED);
     assert.equal(child.agentId, writer.id);
     assert.equal(child.unsaved.parent_id, parent.id);

@@ -20,6 +20,7 @@ interface JobAgent
 //              닫는다 (2026-11-24 스토어 3-3 커뮤니티 신고 검토, Actor.mayUseTool)
 //   settings   이 일에서 propose_setting으로 제안할 수 있는 설정 (있으면 그것만, 대표 · 승인 동작과 상관없이. 신고 검토는 moderation)
 //   agent      "lead"면 담당을 비워 맡겨도 공간의 대표(Moda)가 맡는다 (만들 때 정함, 2026-12-04 검색 S3 search_write)
+//   closed     쉬는 종류와 그 까닭: 맡기기 · 만들기를 막는다 (draft_post: 쓰던 앱 도구를 S9에 지워 작업장 W4까지, 2026-12-05)
 //   billing    "api_key"면 API 키로 로그인한 엔진에서만 빌려 준다 (구독 자격은 남에게 여는 쓰임에 쓰지 않는다, 원칙 9)
 //   reads      payload의 이 칸들(id 글자)을 작업 토큰의 읽기 허락으로 봉인한다 (그 일의 대상 하나에만 닿게, 검색 글 일의 writeId)
 //   recorded   false면 에이전트의 일이어도 작업 세션에 원문 · 인수인계 메모를 남기지 않는다 (세션 정리: 정리 일이 또 정리할 세션이 되지 않게,
@@ -48,6 +49,7 @@ export class TaskKinds {
         agent?: 'lead';
         reads?: readonly string[];
         billing?: 'api_key';
+        closed?: string;
       }
     >
   >;
@@ -62,8 +64,9 @@ export class TaskKinds {
   static readonly UNRECORDED: readonly string[] = TaskKinds.NAMES.filter(
     (k) => TaskKinds.ALL[k].agentless || TaskKinds.ALL[k].recorded === false,
   );
+  /** delegate_task로 맡길 수 있는 종류 (쉬는 종류는 빼고) */
   static readonly DELEGABLE: readonly string[] = TaskKinds.NAMES.filter(
-    (k) => TaskKinds.ALL[k].delegable,
+    (k) => TaskKinds.ALL[k].delegable && !TaskKinds.ALL[k].closed,
   );
   /** 종류 → 스킬 이름 (스킬이 있는 종류만) */
   static readonly SKILLS: Readonly<Record<string, string>> = Object.fromEntries(
@@ -153,6 +156,8 @@ export class TaskKinds {
    */
   static assertReady(kinds: readonly string[], running: readonly { name: string }[]): void {
     for (const kind of kinds) {
+      const closed = (TaskKinds.ALL as Record<string, { closed?: string }>)[kind]?.closed;
+      if (closed) throw new RuleViolation(closed).because('kind_closed');
       const plugin = (TaskKinds.ALL as Record<string, { plugin?: { name: string; tool: string } }>)[
         kind
       ]?.plugin;

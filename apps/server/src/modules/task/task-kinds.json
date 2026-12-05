@@ -5,7 +5,8 @@
   },
   "draft_post": {
     "skill": "moida-write",
-    "delegable": true
+    "delegable": true,
+    "closed": "글쓰기 일(draft_post)은 블로그 앱과 함께 쉬어요. 작업장 W4의 글 템플릿 · 바깥 발행에서 다시 열어요. 글은 general 일로 맡겨 주세요"
   },
   "tidy_session": {
     "skill": "moida-tidy",

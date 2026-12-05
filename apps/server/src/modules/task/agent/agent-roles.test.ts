@@ -51,7 +51,6 @@ describe('역할 에이전트 정의', () => {
       const roles = AgentRoles.forKind(kind);
       assert.equal(roles.length, 1, `${kind}: ${roles.map((r) => r.key).join(', ')}`);
     }
-    assert.equal(AgentRoles.forKind('draft_post')[0]?.key, 'writer');
     assert.equal(AgentRoles.forKind('general')[0]?.key, 'researcher');
   });
 
@@ -62,7 +61,7 @@ describe('역할 에이전트 정의', () => {
     AgentRoles.assertEdit(null, { name: '아무 이름' });
     assert.throws(() => AgentRoles.assertEdit('writer', { name: '다른 이름' }), RuleViolation);
     assert.throws(() => AgentRoles.assertEdit('writer', { role: '다른 역할' }), RuleViolation);
-    AgentRoles.assertTakes(writer, 'draft_post');
+    AgentRoles.assertTakes(writer, 'general');
     assert.throws(() => AgentRoles.assertTakes(writer, 'code'), /개발 에이전트/);
   });
 });

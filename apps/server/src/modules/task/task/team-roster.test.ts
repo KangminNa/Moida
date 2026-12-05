@@ -59,8 +59,7 @@ describe('에이전트 정보 (TeamRoster)', () => {
     });
     assert.deepEqual(head?.connectors, ['notion']);
     assert.deepEqual(head?.kinds, second?.kinds, '모두 같은 에이전트');
-    for (const kind of ['general', 'browse', 'draft_post'])
-      assert.ok(head?.kinds.includes(kind), kind);
+    for (const kind of ['general', 'browse']) assert.ok(head?.kinds.includes(kind), kind);
     // 숫자가 없는 에이전트는 0
     assert.equal(second?.agent_id, finder.id);
     assert.deepEqual(second?.recent, { done: 0, failed: 0, revised: 0 });

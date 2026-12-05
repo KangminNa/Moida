@@ -228,7 +228,7 @@ describe('러너에게 실어 보내기 · 실행 기록', () => {
       await api.request('POST', '/api/tasks', owner, {
         requestId: randomUUID(),
         agentId: agent.id,
-        kind: 'draft_post',
+        kind: 'general',
         instruction: '초안을 써 주세요',
       }),
       201,
@@ -273,20 +273,20 @@ describe('러너에게 실어 보내기 · 실행 기록', () => {
 
   test('next_jobs는 지금 쓰는 판(콘솔 판이 있으면 그것)을 파일까지 실어 보낸다', async () => {
     const repoJob = await lease();
-    assert.equal(repoJob.skill, 'moida-write');
+    assert.equal(repoJob.skill, 'moida-work');
     const repoPackage = repoJob.skill_package as Json;
     assert.equal(repoPackage.source, 'repo');
     assert.equal(repoPackage.revision, null);
-    assert.match(String((repoPackage.files as Json)['SKILL.md']), /name: moida-write/);
+    assert.match(String((repoPackage.files as Json)['SKILL.md']), /name: moida-work/);
 
-    const repo = (await detail('moida-write')).repo as Json;
-    ok(await save('moida-write', edited(repo, '콘솔에서 더한 규칙'), 0), 201);
+    const repo = (await detail('moida-work')).repo as Json;
+    ok(await save('moida-work', edited(repo, '콘솔에서 더한 규칙'), 0), 201);
     const consoleJob = await lease();
     const consolePackage = consoleJob.skill_package as Json;
     assert.equal(consolePackage.source, 'console');
     assert.equal(consolePackage.revision, 1);
     assert.match(String((consolePackage.files as Json)['SKILL.md']), /콘솔에서 더한 규칙/);
-    assert.equal(consolePackage.hash, (await detail('moida-write')).hash);
+    assert.equal(consolePackage.hash, (await detail('moida-work')).hash);
   });
 
   test('빌릴 때마다 실행 기록: 에이전트 설정 판 · 스킬 판 · 러너 빌드 · CLI. 모델은 첫 보고가 한 번 채운다', async () => {
@@ -297,7 +297,7 @@ describe('러너에게 실어 보내기 · 실행 기록', () => {
     assert.equal(run.seq, 1);
     assert.equal(run.agentRevision, 1);
     assert.deepEqual(run.skill, {
-      name: 'moida-write',
+      name: 'moida-work',
       source: 'console',
       revision: 1,
       hash: (job.skill_package as Json).hash,
@@ -427,10 +427,10 @@ describe('러너에게 실어 보내기 · 실행 기록', () => {
     assert.equal((await api.get(`/api/agents/${agent.id}/revisions`)).status, 403, '방문자');
   });
   test('스킬 버전 성적표 (2026-11-24): 버전마다 끝냄 · 한 번에 통과 · 고쳐 달라 · 토큰을 세고, 끝난 일이 적으면 판단 보류', async () => {
-    const before = await detail('moida-write');
+    const before = await detail('moida-work');
     const saved = ok(
       await save(
-        'moida-write',
+        'moida-work',
         edited(before.repo as Json, `성적표 ${randomUUID()}`),
         Number(before.version),
       ),
@@ -459,7 +459,7 @@ describe('러너에게 실어 보내기 · 실행 기록', () => {
         (${space}, ${String(second)}, 'task.chat.result', 'chat_turn', ${randomUUID()}, 1,
         'revision_requested', now())`;
 
-    const after = await detail('moida-write');
+    const after = await detail('moida-work');
     assert.deepEqual([after.scoreDays, after.scoreMinFinished], [30, 5]);
     const scores = after.scores as Json[];
     const mine = scores.find((s) => s.source === 'console' && s.revision === saved.revision);
