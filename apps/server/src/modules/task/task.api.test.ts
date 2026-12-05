@@ -611,6 +611,8 @@ describe('일의 종류와 권한', () => {
 
   test('맡을 에이전트가 없으면 대기열에 남고(대표는 고르지 않는다), 에이전트가 생기면 그 에이전트가 맡는다', async () => {
     await leadAgent();
+    // 대표를 처음 갖추면 역할 에이전트도 함께 생긴다 (2026-11-28). 대표만 움직이는 상태를 만들려고 다시 쉬게 한다
+    await db.sql`UPDATE task.agents SET status = 'paused' WHERE NOT lead`;
     const task = await newTask(null, { kind: 'tidy_session', instruction: '정리해 주세요' });
     assert.equal((await next()).length, 0);
     assert.equal((await getTask(task.id)).status, 'queued', '빌렸다가 돌려주지 않는다');
