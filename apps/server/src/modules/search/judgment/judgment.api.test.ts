@@ -38,7 +38,7 @@ before(async () => {
     201,
   );
   cardId = String(made.card.id);
-  const found = ok(await api.get(`/api/search?q=${encodeURIComponent(`${tag} 축제`)}`, owner));
+  const found = ok(await api.request('POST', '/api/search', owner, { q: `${tag} 축제` }));
   key = String(found.key);
 });
 

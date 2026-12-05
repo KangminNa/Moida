@@ -33,18 +33,20 @@ describe('다른 사이트에서 온 GET', () => {
     assert.notEqual(cross.status, 200);
   });
 
-  test('회원: 다른 사이트의 링크로 연 검색은 쓰지 않고 401', async () => {
+  test('회원: 다른 사이트에서 온 GET은 방문자, 검색(POST)은 다른 사이트에서 막힌다', async () => {
     const member = await site.reader(`Cross${randomUUID().slice(0, 6)}`);
     const same = await api.request('GET', '/api/search/me', member, undefined, from('same-origin'));
     assert.equal(same.status, 200, same.text);
-    const cross = await api.request(
-      'GET',
-      `/api/search?q=${encodeURIComponent('다른 사이트')}`,
+    const cross = await api.request('GET', '/api/search/me', member, undefined, from('cross-site'));
+    assert.equal(cross.status, 401, cross.text);
+    const post = await api.request(
+      'POST',
+      '/api/search',
       member,
-      undefined,
+      { q: '다른 사이트' },
       from('cross-site'),
     );
-    assert.equal(cross.status, 401, cross.text);
+    assert.equal(post.status, 403, post.text);
   });
 
   test('로그인 흐름의 입구는 다른 사이트에서 와도 쿠키를 본다', async () => {

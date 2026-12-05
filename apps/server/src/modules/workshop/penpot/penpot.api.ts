@@ -49,11 +49,16 @@ export class PenpotSettingsController {
   }
 }
 
-// Penpot로 열기 (관리자 · 참여한 회원, 아니면 404): 디자인 작업의 Penpot 팀으로 302.
-//   GET api/rooms/:id/penpot   들어간 사람은 그 프로젝트, 아직이면 Penpot의 초대 받기 화면 (로그인은 OIDC로)
+// Penpot로 열기 (관리자 · 참여한 회원, 아니면 404). GET은 읽기만 (GET 정리 G4, 2026-12-06):
+//   GET  api/rooms/:id/penpot        들어간 사람은 그 프로젝트, 아직이면 Penpot의 초대 받기 화면으로 302 (로그인은 OIDC로).
+//                                    팀 · 초대가 아직 없으면 409 penpot_not_ready
+//   POST api/rooms/:id/penpot/sync   팀이 없으면 만들고 참여를 맞춘다 (화면의 "Penpot로 열기"가 먼저 부른다)
 @Controller('api/rooms')
 export class RoomPenpotController {
-  constructor(private readonly sync: PenpotSyncService) {}
+  constructor(
+    private readonly query: PenpotQuery,
+    private readonly sync: PenpotSyncService,
+  ) {}
 
   @Get(':id/penpot')
   async open(
@@ -61,6 +66,12 @@ export class RoomPenpotController {
     @Param('id') id: string,
     @Res() res: HttpResponse,
   ): Promise<void> {
-    res.redirect(302, await this.sync.open(actor, RoomIdInput.from(id).id));
+    res.redirect(302, await this.query.openUrl(actor, RoomIdInput.from(id).id));
+  }
+
+  @HttpCode(204)
+  @Post(':id/penpot/sync')
+  prepare(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<void> {
+    return this.sync.prepare(actor, RoomIdInput.from(id).id);
   }
 }

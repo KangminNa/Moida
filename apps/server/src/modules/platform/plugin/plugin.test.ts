@@ -259,6 +259,43 @@ describe('PluginRegistry: 운영 이미지', () => {
   });
 });
 
+describe('PluginRegistry: GET은 읽기만 (GET 정리 G2)', () => {
+  test('GET 경로에 쓰기 동작을 걸면 켜지지 않고 까닭이 남는다, 읽기 동작이면 그대로 돈다', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'moida-plugins-'));
+    const api = JSON.stringify(join(__dirname, '../../../plugin-api'));
+    const write = (name: string, kind: 'Command' | 'Read') => {
+      const dir = makePlugin(root, name, {
+        name,
+        version: '0.1.0',
+        moida: '>=0.1',
+        server: 'server/plugin.ts',
+        api: { 'GET /poke': 'poke' },
+        uses: ['api'],
+      });
+      mkdirSync(join(dir, 'server'));
+      writeFileSync(join(dir, 'server', 'plugin.ts'), 'throw new Error("컴파일한 .js를 읽어요");');
+      writeFileSync(
+        join(dir, 'server', 'plugin.js'),
+        `const { BasePlugin, ${kind}, Operation } = require(${api});
+         class Poke extends ${kind} { name = 'poke'; allow = Operation.OWNER;
+           input() { return {}; } async run() { return {}; } }
+         class P extends BasePlugin { register(moida) { moida.addOperation(new Poke()); } }
+         exports.default = P;`,
+      );
+    };
+    write('test-get-write', 'Command');
+    write('test-get-read', 'Read');
+    const registry = await PluginRegistry.boot(root, db.sql, box);
+    const service = new PluginService(db, registry, box);
+    await service.enable(owner, 'test-get-write');
+    await service.enable(owner, 'test-get-read');
+    assert.match(registry.problem('test-get-write') ?? '', /GET \/poke에 쓰기 동작 "poke"/);
+    assert.equal(registry.operationAt('test-get-write', 'GET', '/poke'), null);
+    assert.equal(registry.problem('test-get-read'), null);
+    assert.ok(registry.operationAt('test-get-read', 'GET', '/poke'));
+  });
+});
+
 describe('PluginRegistry: 불러오기 실패', () => {
   test('서버 코드를 불러오지 못한 플러그인은 목록에 이유와 함께 동작 안 함으로, 방문자 목록 · 메뉴에서는 빠진다', async () => {
     const root = mkdtempSync(join(tmpdir(), 'moida-plugins-'));

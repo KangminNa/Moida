@@ -11,7 +11,7 @@ AI는 검색 순간이 아니라 규칙 · 가중치를 키운다 (S4 발전 루
 - `rule/`: 규칙 (`Rule`, 종류마다의 값 `RuleValues`) · 가중치 판 (`Weights`, 추가만). 관리자 `api/search/rules`(목록 · 쓰기 · 상태) · `api/search/weights`(지금 값 · 판 목록 · 새 판). 관리자가 쓴 규칙은 바로 active, AI 규칙은 견주기를 반영할 때 active. 도움 · 해로움은 루프가 세고(`Rule.credit`), AI 규칙은 해로움 5 이상 · 도움의 2배 넘으면 저절로 retired(이벤트 `search.rule.retired`)
 - `query/`: 검색 흐름. 질문 읽기 `QueryReading`(기본 사전 + 쓰는 규칙, 날짜는 Asia/Seoul) · 점수 `SearchScore`(근거 why) · 모집단 `Population`(상위 30 + 관련 10, 해시 = 카드 id들 + 가중치 판 + 쓴 규칙).
   `SearchQuery.collectLive`가 시범 중이면 질문 열쇠로 쪽을 골라(`TrialRules.inPilot`) 정하고(읽기만, 후보 판의 해시에는 견주기 id가 붙는다), `SearchService.search`가 기록(`search.queries`) · 모집단(`search.populations`, 해시마다 한 번) · 글 고르기 · 글 일 열기 · 세기를 한 트랜잭션에 남긴다.
-  `GET api/search`(가입한 사람 · 관리자, 아니면 401 `login_required`, 가입한 사람마다 1분 30번), 관리자 `GET api/search/plan`(시험대, 기록하지 않음), MCP `search_cards`(read_public · read_all, 모든 카드, 글 없음)
+  `POST api/search { q, limit }`(기록 · 횟수 · 글 일이 남아 POST, GET 정리 G3 2026-12-06. 가입한 사람 · 관리자, 아니면 401 `login_required`, 가입한 사람마다 1분 30번), 관리자 `GET api/search/plan`(시험대, 기록하지 않음), MCP `search_cards`(read_public · read_all, 모든 카드, 글 없음)
   응답 모양 파일 `search.view.ts`에 글 하나(`ArticleView`) · 남은 횟수(`QuotaLeftView`) · 내 정보(`ReaderMeView`)도 둔다: view는 다른 view 파일을 가져오지 못한다
   출처 링크 `GET api/search/go/:queryId/:cardId`(누구나, 그 검색의 모집단 카드만 302, 처음 누름만 `clicks`, `ClickService`)
 - `judgment/`: 판정 (`Judgment`, 0 · 1 · 2, 추가만). `JudgmentQuery.grades`는 (key, 카드)마다 관리자의 마지막 판정, 없으면 AI의 것. 관리자 `api/search/judgments`, MCP `save_judgments`(판정 일의 작업 토큰, 표본 밖 422 `outside_batch`)

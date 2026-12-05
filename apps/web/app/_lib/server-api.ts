@@ -10,6 +10,19 @@ export type ServerReply<T> = { status: number; data: T | null };
 
 /** asVisitor: 쿠키를 넘기지 않고 방문자로 묻는다 (방문자 화면은 주인이 열어도 방문자가 보는 그대로) */
 export async function serverFetch<T>(path: string, asVisitor = false): Promise<ServerReply<T>> {
+  return serverCall<T>(path, asVisitor);
+}
+
+/** 서버 컴포넌트에서 쓰는 요청 (본문은 JSON). 바꾸는 일이 있는 API는 GET이 아니라 POST다 (GET 정리, API설계 2장) */
+export async function serverPost<T>(path: string, body: unknown): Promise<ServerReply<T>> {
+  return serverCall<T>(path, false, body);
+}
+
+async function serverCall<T>(
+  path: string,
+  asVisitor: boolean,
+  body?: unknown,
+): Promise<ServerReply<T>> {
   const jar = await cookies();
   const cookie = asVisitor
     ? ''
@@ -21,9 +34,11 @@ export async function serverFetch<T>(path: string, asVisitor = false): Promise<S
   try {
     const res = await fetch(`${BASE}${path}`, {
       cache: 'no-store',
+      ...(body === undefined ? {} : { method: 'POST', body: JSON.stringify(body) }),
       headers: {
         ...(cookie ? { cookie } : {}),
         ...(forwarded ? { 'x-forwarded-for': forwarded } : {}),
+        ...(body === undefined ? {} : { 'content-type': 'application/json' }),
       },
     });
     return { status: res.status, data: (await res.json().catch(() => null)) as T | null };

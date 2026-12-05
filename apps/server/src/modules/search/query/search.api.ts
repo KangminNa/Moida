@@ -1,4 +1,14 @@
-import { Controller, Get, Param, Query, Res, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Query,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import { type Actor, CurrentActor, type HttpResponse, SameSiteGuard } from '../../platform';
 import { QuotaQuery } from '../quota/quota.query';
 import { ClickService } from './click.service';
@@ -7,7 +17,7 @@ import { SearchQuery } from './search.query';
 import { SearchService } from './search.service';
 import type { ReaderMeView, SearchPlanView, SearchResultView } from './search.view';
 
-// 검색 (docs/검색.md 13.3 · 13b): 가입한 사람 · 관리자 GET api/search(기록, 글 · 남은 횟수, 로그인 안 했으면 401 login_required),
+// 검색 (docs/검색.md 13.3 · 13b): 가입한 사람 · 관리자 POST api/search { q, limit }(기록, 글 · 남은 횟수, 로그인 안 했으면 401 login_required),
 // 관리자 GET api/search/plan(시험대, 기록하지 않음), 회원 GET api/search/me(주소 · 남은 횟수, 작업장 W1a)
 @Controller('api/search')
 @UseGuards(SameSiteGuard)
@@ -18,9 +28,10 @@ export class SearchController {
     private readonly quota: QuotaQuery,
   ) {}
 
-  /** ?q=&limit= */
-  @Get()
-  search(@CurrentActor() actor: Actor, @Query() raw: unknown): Promise<SearchResultView> {
+  /** { q, limit }: 기록 · 횟수 · 글 일을 남기므로 POST (GET 정리 G3, 2026-12-06) */
+  @Post()
+  @HttpCode(200)
+  search(@CurrentActor() actor: Actor, @Body() raw: unknown): Promise<SearchResultView> {
     return this.service.search(actor, SearchInput.from(raw));
   }
 

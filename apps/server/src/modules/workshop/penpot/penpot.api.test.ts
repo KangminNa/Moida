@@ -314,6 +314,13 @@ describe('Penpot 설정', () => {
   });
 });
 
+/** 화면의 "Penpot로 열기": 맞추기(POST) 뒤 열기(GET, 읽기만) */
+async function openPenpot(roomId: string, who: TestUser) {
+  const synced = await api.request('POST', `/api/rooms/${roomId}/penpot/sync`, who);
+  assert.equal(synced.status, 204, synced.text);
+  return api.get(`/api/rooms/${roomId}/penpot`, who);
+}
+
 describe('Penpot로 열기 · 맞추기', () => {
   test('블로그 작업은 422, 참여하지 않은 회원은 404', async () => {
     const blog = await room('blog');
@@ -334,7 +341,12 @@ describe('Penpot로 열기 · 맞추기', () => {
     await drain();
     assert.equal(penpot.teams.size, teamsBefore, '팀은 처음 열 때 만든다');
 
-    const opened = await api.get(`/api/rooms/${r.id}/penpot`, owner);
+    // GET은 읽기만: 맞추기 전에는 409, 팀을 만들지 않는다 (GET 정리 G4)
+    const early = await api.get(`/api/rooms/${r.id}/penpot`, owner);
+    assert.equal(early.status, 409, early.text);
+    assert.equal(early.json().reason, 'penpot_not_ready');
+    assert.equal(penpot.teams.size, teamsBefore);
+    const opened = await openPenpot(r.id, owner);
     assert.equal(opened.status, 302, opened.text);
     const project = new URL(opened.location ?? '');
     assert.equal(project.origin, penpot.origin);
@@ -345,14 +357,14 @@ describe('Penpot로 열기 · 맞추기', () => {
     );
     // 다시 열어도 팀은 하나
     const before = penpot.teams.size;
-    assert.equal((await api.get(`/api/rooms/${r.id}/penpot`, owner)).status, 302);
+    assert.equal((await openPenpot(r.id, owner)).status, 302);
     assert.equal(penpot.teams.size, before);
 
     const invited = await api.get(`/api/rooms/${r.id}/penpot`, member);
     assert.equal(invited.status, 302, invited.text);
     assert.ok(String(invited.location).includes('#/auth/verify-token?token='));
     penpot.accept(teamId, email);
-    const inside = await api.get(`/api/rooms/${r.id}/penpot`, member);
+    const inside = await openPenpot(r.id, member);
     assert.ok(String(inside.location).includes('#/dashboard/files?team-id='));
 
     const listed = ok(await api.get('/api/penpot-settings', owner));
@@ -427,7 +439,7 @@ describe('Penpot 파일 가져오기 (W2d)', () => {
     const [editor] = await join(r.id, `PenEdit${mark}`, 'edit');
     const notYet = await api.get(`/api/rooms/${r.id}/penpot/files`, owner);
     assert.equal(notYet.status, 404, 'Penpot에서 연 적 없는 작업');
-    const opened = await api.get(`/api/rooms/${r.id}/penpot`, owner);
+    const opened = await openPenpot(r.id, owner);
     const hash = new URL(opened.location ?? '').hash;
     const projectId = new URLSearchParams(hash.split('?')[1]).get('project-id') ?? '';
     const file = penpot.addFile(projectId, '첫 화면');
@@ -537,14 +549,14 @@ describe('Moda 에이전트의 Penpot 계정 (W3f-0)', () => {
 
     // 디자인 작업을 열면 Moda가 editor로 팀에 (관리자 토큰으로 초대 → Moda 토큰으로 받기)
     const r = await room('design');
-    const opened = await api.get(`/api/rooms/${r.id}/penpot`, owner);
+    const opened = await openPenpot(r.id, owner);
     assert.equal(opened.status, 302, opened.text);
     const teamId =
       new URLSearchParams(new URL(opened.location ?? '').hash.split('?')[1]).get('team-id') ?? '';
     const moda = penpot.team(teamId).members.find((m) => m.email === AgentLogins.MODA_EMAIL);
     assert.equal(moda?.canEdit, true);
     // 다시 맞춰도 그대로 (빼지 않는다)
-    await api.get(`/api/rooms/${r.id}/penpot`, owner);
+    await openPenpot(r.id, owner);
     assert.equal(
       penpot.team(teamId).members.filter((m) => m.email === AgentLogins.MODA_EMAIL).length,
       1,
@@ -569,7 +581,7 @@ describe('AI 디자인 도구 (W3f-1)', () => {
     );
     const r = await room('design');
     const [editor] = await join(r.id, `PenAi${mark}`, 'edit');
-    const opened = await api.get(`/api/rooms/${r.id}/penpot`, owner);
+    const opened = await openPenpot(r.id, owner);
     const params = new URLSearchParams(new URL(opened.location ?? '').hash.split('?')[1]);
     const file = penpot.addFile(params.get('project-id') ?? '', '앱 화면');
     const item = ok(

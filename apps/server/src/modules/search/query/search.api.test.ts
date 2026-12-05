@@ -45,8 +45,7 @@ async function add(name: string, over: Json): Promise<Json> {
   return made;
 }
 
-const search = (q: string, as: TestUser = reader) =>
-  api.get(`/api/search?q=${encodeURIComponent(q)}`, as);
+const search = (q: string, as: TestUser = reader) => api.request('POST', '/api/search', as, { q });
 
 async function tool(token: string, args: Json): Promise<Json> {
   const res = await api.mcp(token, 'tools/call', { name: 'search_cards', arguments: args });
@@ -171,7 +170,10 @@ describe('검색', () => {
   test('질문 모양: 비었거나 200자 넘음 · limit 범위 밖은 400, 버릴 말뿐이면 빈 결과', async () => {
     assert.equal((await search('   ')).status, 400);
     assert.equal((await search('가'.repeat(201))).status, 400);
-    assert.equal((await api.get('/api/search?q=a&limit=99', reader)).status, 400);
+    assert.equal(
+      (await api.request('POST', '/api/search', reader, { q: 'a', limit: 99 })).status,
+      400,
+    );
     const empty = ok(await search('추천 좀 알려줘'));
     assert.equal(empty.cards.length, 0);
   });

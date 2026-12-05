@@ -38,8 +38,11 @@ export class PenpotSyncService extends BaseService {
     super(db);
   }
 
-  /** Penpot로 열기: 팀이 없으면 만들고 맞춘 뒤 갈 주소. 관리자는 프로젝트, 회원은 들어왔으면 프로젝트 · 아니면 초대 받기 */
-  async open(actor: Actor, roomId: string): Promise<string> {
+  /**
+   * Penpot 맞추기 (POST, GET 정리 G4): 팀이 없으면 만들고 맞춘다. 끝나면 GET api/rooms/:id/penpot(PenpotQuery.openUrl)이 열린다.
+   * 회원은 들어왔거나 초대가 있어야 끝난다 (없으면 그 까닭으로 실패)
+   */
+  async prepare(actor: Actor, roomId: string): Promise<void> {
     if (actor.kind === 'agent') throw new RuleViolation('사람만 열어요').because('room_role');
     const seat = await this.rooms.seat(actor, roomId, true);
     if (seat.room.kind !== 'design')
@@ -48,20 +51,17 @@ export class PenpotSyncService extends BaseService {
     const token = await this.tokenOf(spaceId);
     if (!this.penpot.origin || !token)
       throw new RuleViolation('Penpot 연결이 꺼져 있어요').because('penpot_off');
-    const [teamId, projectId] = await this.team(seat.room, token);
+    await this.team(seat.room, token);
     const errors = await this.sync(new SystemActor(), spaceId, roomId);
     const memberId = seat.member;
-    if (memberId === null) return this.penpot.projectUrl(teamId, projectId);
+    if (memberId === null) return;
     const row = await this.transaction(async (tx) =>
       (await new PenpotMemberRepository(tx).ofRoom(roomId)).find((m) => m.memberId === memberId),
     );
-    if (row?.joined) return this.penpot.projectUrl(teamId, projectId);
-    const invite = row?.inviteToken(this.box);
-    if (!invite)
-      throw new ExternalFailure(
-        `Penpot 초대를 만들지 못했어요: ${row?.error ?? errors[0] ?? '까닭 모름'}`,
-      );
-    return this.penpot.acceptUrl(invite);
+    if (row?.joined || row?.inviteToken(this.box)) return;
+    throw new ExternalFailure(
+      `Penpot 초대를 만들지 못했어요: ${row?.error ?? errors[0] ?? '까닭 모름'}`,
+    );
   }
 
   /** 작업 하나를 맞춘다. 팀이 없거나 연결이 꺼져 있으면 아무것도 하지 않는다. 실패 문구들을 돌려준다 */

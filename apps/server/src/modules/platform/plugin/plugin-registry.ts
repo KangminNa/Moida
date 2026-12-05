@@ -89,6 +89,7 @@ export class PluginRegistry {
           (name, input) => this.runOwn(manifest.name, name, input),
         );
         PluginRegistry.instantiate(manifest).register(context);
+        PluginRegistry.assertReadsOnGet(manifest, context.operations);
         subscriptions.push(...context.subscriptions);
         reactions.push(...context.reactions);
         guards.push(...context.guards);
@@ -119,6 +120,22 @@ export class PluginRegistry {
     this.mailSender = mailer;
     this.packageOperations = operations;
     this.failures = failures;
+  }
+
+  /**
+   * GET 경로는 읽기 동작만 (GET 정리 G2, 2026-12-06): 링크 · 그림 · 미리 읽기로도 불리는 GET이 무언가를 바꾸지 않게.
+   * 쓰기 동작(Command)을 GET에 걸면 그 플러그인은 켜지지 않고 까닭이 보인다
+   */
+  private static assertReadsOnGet(
+    manifest: PluginManifest,
+    operations: readonly PackageOperation[],
+  ): void {
+    for (const [route, name] of manifest.api) {
+      if (!route.startsWith('GET ')) continue;
+      const op = operations.find((o) => o.operation.name === name);
+      if (op?.operation.writes)
+        throw new Error(`${route}에 쓰기 동작 "${name}"을 걸었어요. GET은 읽기 동작만 받아요`);
+    }
   }
 
   /** 동작하지 못한 이유를 화면에 보일 만큼만: 컴파일러가 붙이는 스택은 빼고 500자까지 */

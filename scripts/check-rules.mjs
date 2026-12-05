@@ -13,6 +13,8 @@
 //   8. 웹이 들이지 않기로 한 라이브러리는 가져오지 않는다: mustache (2026-11-28 템플릿 앱 없앰, 앱은 모두 정적 앱)
 //   9. 새 탭은 연 쪽 창을 건드리지 못하고 주소가 Referer로 새지 않게 (웹 UX U3): target="_blank"에는 rel="noopener noreferrer",
 //      window.open에는 'noopener,noreferrer'
+//  10. GET은 읽기만 (GET 정리 G2, 2026-12-06): *.api.ts의 @Get 핸들러는 Query(와 변경 알림 ChangeStream)만 부른다.
+//      다른 사이트가 보내 주는 로그인 흐름(@CrossSiteEntry)과 아래 GET_WRITES에 까닭을 적은 것만 예외
 //
 // 예외 목록(scripts/ratchet.json)은 줄어들기만 한다: 새 항목을 더하지 않고, 고친 파일은 목록에서 지운다.
 // 목록의 why에는 아직 남은 화면마다 까닭을 적어 둔다 (검사는 보지 않는다).
@@ -240,6 +242,39 @@ for (const file of promptCode) {
         `${at(file)}:${i + 1}: 지시문의 글은 코드에 두지 않아요. skills/moida-runner/references/prompts.md의 틀에 적어요`,
       );
   });
+}
+
+// --- GET은 읽기만 (GET 정리 G2) ---
+// 링크 · 그림 · 미리 읽기도 GET을 부른다. 바꾸는 일은 POST · PATCH · DELETE로 (docs/API설계.md 2장).
+// 핸들러가 부르는 필드(this.<필드>.<메서드>)의 타입이 Query로 끝나야 한다. 늘리지 않는 예외 목록:
+const GET_WRITES = {
+  // 검색 결과의 링크: 누구나 부르고 링크라 GET이어야 하며, 첫 클릭만 센다 (검색.md 13c)
+  'apps/server/src/modules/search/query/search.api.ts:clicks.go': true,
+  // Penpot에서 파일 목록을 읽어 올 뿐 (바깥 호출, 쓰지 않음)
+  'apps/server/src/modules/workshop/item/item.api.ts:penpot.files': true,
+};
+const READ_FIELD = /(Query|ChangeStream)$/;
+const apiFiles = walk(join(root, 'apps/server/src')).filter((f) => f.endsWith('.api.ts'));
+for (const file of apiFiles) {
+  const text = readFileSync(file, 'utf8');
+  const fields = new Map(
+    [...text.matchAll(/private readonly (\w+): (\w+)/g)].map(([, name, type]) => [name, type]),
+  );
+  // 핸들러 하나 = 앞 핸들러의 끝('\n  }\n') 뒤부터 자기 끝까지 (데코레이터는 @Get 앞뒤 어디든)
+  const chunks = text.split('\n  }\n');
+  for (const chunk of chunks) {
+    const get = chunk.match(/@Get\(([^)]*)\)/);
+    if (!get || chunk.includes('@CrossSiteEntry()')) continue;
+    const body = chunk.slice(get.index);
+    for (const [, field, method] of body.matchAll(/this\.(\w+)\.(\w+)\(/g)) {
+      if (READ_FIELD.test(fields.get(field) ?? '')) continue;
+      if (GET_WRITES[`${at(file)}:${field}.${method}`]) continue;
+      const line = text.slice(0, text.indexOf(chunk) + get.index).split('\n').length;
+      problems.push(
+        `${at(file)}:${line}: GET ${get[1] || "''"}이 ${fields.get(field) ?? field}.${method}를 불러요. GET은 Query만 부르고, 바꾸는 일은 POST로 해요`,
+      );
+    }
+  }
 }
 
 if (update) {

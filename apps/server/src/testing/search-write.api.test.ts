@@ -42,8 +42,7 @@ async function drain(): Promise<void> {
   for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
 }
 
-const search = (q: string, as: TestUser = reader) =>
-  api.get(`/api/search?q=${encodeURIComponent(q)}`, as);
+const search = (q: string, as: TestUser = reader) => api.request('POST', '/api/search', as, { q });
 
 /** 글 일의 task id (요청 id search-write:<글 일>) */
 async function taskOf(writeId: string): Promise<string> {

@@ -98,7 +98,7 @@ before(async () => {
     201,
   );
   cardId = String(made.card.id);
-  key = String(ok(await api.get(`/api/search?q=${encodeURIComponent(`${tag} 축제`)}`, owner)).key);
+  key = String(ok(await api.request('POST', '/api/search', owner, { q: `${tag} 축제` })).key);
 });
 
 after(async () => {

@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   type Actor,
   BaseQuery,
+  Conflict,
   Database,
   MemberDirectory,
   NotFound,
@@ -9,11 +10,13 @@ import {
   SecretBox,
   type Sql,
 } from '../../platform';
+import { RoomQuery } from '../room/room.query';
 import { RoomSeat } from '../room/room-seat.policy';
-import { penpotSettings } from '../workshop.schema';
+import { penpotMembers, penpotSettings } from '../workshop.schema';
 import type { GrantRow, PenpotMemberRow, RoomRow } from '../workshop.tables';
 import { PenpotGateway } from './penpot.gateway';
 import { PenpotMemberLineView, PenpotSettingsView } from './penpot.view';
+import { PenpotMember } from './penpot-member';
 import { PenpotPlan, type PenpotWant } from './penpot-plan.policy';
 import { PenpotSetting } from './penpot-setting';
 
@@ -28,8 +31,33 @@ export class PenpotQuery extends BaseQuery {
     private readonly directory: MemberDirectory,
     private readonly penpot: PenpotGateway,
     private readonly box: SecretBox,
+    private readonly roomQuery: RoomQuery,
   ) {
     super(db);
+  }
+
+  /**
+   * Penpot로 열기의 갈 주소 (GET, 읽기만: GET 정리 G4, 2026-12-06). 관리자는 프로젝트, 회원은 들어왔으면 프로젝트 · 아니면 초대 받기.
+   * 팀 · 초대가 아직 없으면 409 penpot_not_ready: 화면이 POST …/penpot/sync로 맞춘 뒤 다시 연다.
+   * 초대 토큰을 푸는 읽기라 엔티티를 거친다 (access와 같음). 주소는 View가 아니라 302로만 나간다
+   */
+  async openUrl(actor: Actor, roomId: string): Promise<string> {
+    if (actor.kind === 'agent') throw new RuleViolation('사람만 열어요').because('room_role');
+    const seat = await this.roomQuery.seat(actor, roomId, true);
+    if (seat.room.kind !== 'design')
+      throw new RuleViolation('디자인 작업에서만 열어요').because('room_kind');
+    const setting = await this.row(penpotSettings, { space_id: seat.room.space_id });
+    if (!this.penpot.origin || !setting?.token_ciphertext)
+      throw new RuleViolation('Penpot 연결이 꺼져 있어요').because('penpot_off');
+    const { penpot_team_id: teamId, penpot_project_id: projectId } = seat.room;
+    const notReady = new Conflict('Penpot을 아직 맞추지 않았어요').because('penpot_not_ready');
+    if (!teamId || !projectId) throw notReady;
+    if (seat.member === null) return this.penpot.projectUrl(teamId, projectId);
+    const row = await this.row(penpotMembers, { room_id: roomId, member_id: seat.member });
+    if (row?.joined) return this.penpot.projectUrl(teamId, projectId);
+    const invite = row ? PenpotMember.restore(row).inviteToken(this.box) : null;
+    if (!invite) throw notReady;
+    return this.penpot.acceptUrl(invite);
   }
 
   /**
