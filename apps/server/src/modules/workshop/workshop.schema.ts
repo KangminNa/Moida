@@ -157,6 +157,13 @@ export const penpotSettings = workshopSchema.table('penpot_settings', {
   error: text('error'),
   version: integer('version').notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  moda_profile_id: uuid('moda_profile_id'),
+  moda_token_ciphertext: byteaColumn('moda_token_ciphertext'),
+  moda_token_nonce: byteaColumn('moda_token_nonce'),
+  moda_mcp_ciphertext: byteaColumn('moda_mcp_ciphertext'),
+  moda_mcp_nonce: byteaColumn('moda_mcp_nonce'),
+  moda_checked_at: timestamp('moda_checked_at', { withTimezone: true }),
+  moda_error: text('moda_error'),
 });
 
 /** workshop.reviews */

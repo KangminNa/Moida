@@ -200,6 +200,13 @@ export interface PenpotSettingRow {
   error: string | null;
   version: number;
   updated_at: Date;
+  moda_profile_id: string | null;
+  moda_token_ciphertext: Buffer | null;
+  moda_token_nonce: Buffer | null;
+  moda_mcp_ciphertext: Buffer | null;
+  moda_mcp_nonce: Buffer | null;
+  moda_checked_at: Date | null;
+  moda_error: string | null;
 }
 export type PenpotSettingNew = Partial<PenpotSettingRow> & Pick<PenpotSettingRow, 'id' | 'space_id'>;
 

@@ -27,6 +27,7 @@ import { RoomKeyController } from './key/room-key.api';
 import { RoomKeyQuery } from './key/room-key.query';
 import { RoomKeyService } from './key/room-key.service';
 import { WorkshopMemberController } from './member/workshop-member.api';
+import { ModaBrowserGateway } from './penpot/moda-browser.gateway';
 import { PenpotSettingsController, RoomPenpotController } from './penpot/penpot.api';
 import { PenpotGateway } from './penpot/penpot.gateway';
 import { PenpotQuery } from './penpot/penpot.query';
@@ -85,6 +86,11 @@ import { WorkshopTools } from './workshop-tools';
       // Penpot (W2c): 주소는 MOIDA_PENPOT_URL (account의 OIDC와 같은 값). 없으면 Penpot 연결이 꺼져 있다
       provide: PenpotGateway,
       useFactory: () => PenpotGateway.fromEnv(process.env),
+    },
+    {
+      // Moda의 Penpot 로그인 (W3f-0): 서버 브라우저의 조종 중계 (docker-compose.browser.yml)
+      provide: ModaBrowserGateway,
+      useFactory: () => new ModaBrowserGateway(),
     },
     PenpotQuery,
     PenpotSettingService,

@@ -86,6 +86,11 @@ export class PenpotGateway extends BaseGateway {
     return this.inviteToken(token, teamId, email);
   }
 
+  /** 초대를 그 사람의 토큰으로 받는다 (W3f-0: Moda 에이전트는 화면 없이 팀에 들어온다) */
+  async acceptInvite(token: string, inviteToken: string): Promise<void> {
+    await this.rpc(token, 'verify-token', { token: inviteToken });
+  }
+
   /** 받지 않은 초대의 토큰 (같은 초대를 받는 링크) */
   async inviteToken(token: string, teamId: string, email: string): Promise<string> {
     const got = await this.rpc(token, 'get-team-invitation-token', { teamId, email });

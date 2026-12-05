@@ -1,3 +1,4 @@
+import { AgentLogins } from '../../platform';
 import { RoomAccess } from '../room/room-access.policy';
 import type { GrantRow, PenpotMemberRole, RoomRow } from '../workshop.tables';
 import type { PenpotPerson } from './penpot.gateway';
@@ -38,9 +39,20 @@ export class PenpotPlan {
     return out;
   }
 
-  /** 팀에서 뺄 사람: 있어야 할 주소가 아니고 owner가 아닌 멤버 · 초대, 끝난 초대 */
-  static extra(people: readonly PenpotPerson[], wanted: readonly PenpotWant[]): PenpotPerson[] {
-    const keep = new Set(wanted.map((w) => w.email));
+  /** Moda 에이전트 (W3f-0): 연결돼 있으면 살아 있는 디자인 작업마다 editor. 회원 줄(penpot_members)은 없다 */
+  static moda(room: Readonly<RoomRow>): PenpotWant | null {
+    return room.state === 'active' && room.kind === 'design'
+      ? { memberId: '', email: AgentLogins.MODA_EMAIL, role: 'editor' }
+      : null;
+  }
+
+  /** 팀에서 뺄 사람: 있어야 할 주소(회원 · Moda)가 아니고 owner가 아닌 멤버 · 초대, 끝난 초대 */
+  static extra(
+    people: readonly PenpotPerson[],
+    wanted: readonly PenpotWant[],
+    moda: PenpotWant | null = null,
+  ): PenpotPerson[] {
+    const keep = new Set([...wanted, ...(moda ? [moda] : [])].map((w) => w.email));
     return people.filter(
       (p) => p.role !== 'owner' && (!keep.has(p.email) || (p.profileId === null && p.expired)),
     );

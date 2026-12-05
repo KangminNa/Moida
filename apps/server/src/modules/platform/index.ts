@@ -80,6 +80,7 @@ export {
 } from './capability/capability';
 export { type CapabilityDoor, CapabilityGate } from './capability/capability-gate.policy';
 export { CapabilityRegistry } from './capability/capability-registry';
+export { AgentLogins } from './directory/agent-logins';
 export { JobRooms } from './directory/job-rooms';
 export { MemberDirectory, type MemberProfile } from './directory/member-directory';
 export { MemberSeats } from './directory/member-seats';

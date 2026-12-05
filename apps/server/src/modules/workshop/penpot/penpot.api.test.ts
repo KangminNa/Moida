@@ -4,7 +4,8 @@ import { createServer, type Server } from 'node:http';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { SearchSite } from '../../../testing/search-site';
-import { OutboxWorker } from '../../platform';
+import { AgentLogins, OutboxWorker } from '../../platform';
+import { ModaBrowserGateway } from './moda-browser.gateway';
 
 // Penpot 맞추기 (작업장 W2c, docs/작업장.md 13.7): 진짜 Penpot 없이 시험 안의 가짜 Penpot RPC 서버로.
 //   설정(토큰 · 연결 확인) → 디자인 작업 Penpot로 열기(팀 · 프로젝트 만들기 + 참여한 회원 초대) → 회원은 초대 받기 화면 →
@@ -15,6 +16,9 @@ type Json = Record<string, any>;
 
 const TOKEN = 'penpot-access-token-good';
 const OWNER_PROFILE = '11111111-1111-4111-8111-111111111111';
+/** Moda 에이전트의 Penpot 토큰 · 프로필 (W3f-0, 가짜 서버 브라우저가 받아 온 것처럼) */
+const MODA_TOKEN = 'penpot-moda-token-good';
+const MODA_PROFILE = '22222222-2222-4222-8222-222222222222';
 
 /** 1×1 PNG (썸네일) */
 const PNG = Buffer.from(
@@ -56,6 +60,21 @@ class FakePenpot {
           res.end(value === null ? '' : JSON.stringify(value));
         };
         const auth = req.headers.authorization === `Token ${TOKEN}`;
+        if (req.headers.authorization === `Token ${MODA_TOKEN}`) {
+          // Moda는 제 프로필 읽기와 초대 받기만 한다
+          if (method === 'get-profile')
+            return send(200, { id: MODA_PROFILE, email: AgentLogins.MODA_EMAIL });
+          if (method === 'verify-token') {
+            const token = String(JSON.parse(body || '{}').token);
+            for (const [teamId, t] of this.teams)
+              if (t.invites.some((i) => `invite-${i.email}` === token)) {
+                this.accept(teamId, AgentLogins.MODA_EMAIL);
+                return send(200, { iss: 'team-invitation', teamId });
+              }
+            return send(400, { type: 'validation', code: 'invalid-token' });
+          }
+          return send(403, { type: 'authorization' });
+        }
         if (method === 'get-profile')
           return send(
             200,
@@ -449,5 +468,67 @@ describe('Penpot 파일 가져오기 (W2d)', () => {
       (await api.get(`/api/room-versions/${latest.id}/file?part=source`, stranger)).status,
       404,
     );
+  });
+});
+
+describe('Moda 에이전트의 Penpot 계정 (W3f-0)', () => {
+  test('관리자만, 서버 브라우저 꺼짐 · 옛 Penpot은 422, 연결하면 토큰 없이 상태만, 디자인 작업 팀에 editor로 들어오고, 끊기', async () => {
+    const browser = api.service(ModaBrowserGateway);
+    const logins = api.service(AgentLogins);
+    assert.notEqual((await api.request('POST', '/api/penpot-settings/moda')).status, 200);
+
+    browser.reachable = async () => false;
+    const off = await api.request('POST', '/api/penpot-settings/moda', owner);
+    assert.equal(off.status, 422, off.text);
+    assert.equal(off.json().reason, 'browser_off');
+
+    let mcpKey: string | null = null;
+    let spaceOfTicket: string | null = null;
+    browser.reachable = async () => true;
+    browser.login = async (origin, ticketed) => {
+      assert.equal(origin, penpot.origin);
+      const url = new URL(ticketed('http://moida.test/oidc/authorize?client_id=penpot'));
+      assert.equal(url.searchParams.get('client_id'), 'penpot', '받은 승인 주소에 표만 더한다');
+      spaceOfTicket = logins.take(String(url.searchParams.get('agent_ticket')), new Date());
+      return { profileId: MODA_PROFILE, token: MODA_TOKEN, mcpKey };
+    };
+    const old = await api.request('POST', '/api/penpot-settings/moda', owner);
+    assert.equal(old.status, 422, old.text);
+    assert.equal(old.json().reason, 'penpot_old');
+    assert.ok(spaceOfTicket, '로그인 표는 이 공간의 것');
+
+    mcpKey = 'penpot-moda-mcp-key';
+    const connected = ok(await api.request('POST', '/api/penpot-settings/moda', owner));
+    assert.deepEqual(
+      { ...connected.moda, checkedAt: null },
+      { connected: true, profileId: MODA_PROFILE, mcpReady: true, checkedAt: null, error: null },
+    );
+    const text = JSON.stringify(connected);
+    assert.equal(
+      text.includes(MODA_TOKEN) || text.includes(mcpKey),
+      false,
+      '토큰 · 키는 나가지 않는다',
+    );
+    const checked = ok(await api.request('POST', '/api/penpot-settings/check', owner));
+    assert.equal(checked.moda.error, null);
+
+    // 디자인 작업을 열면 Moda가 editor로 팀에 (관리자 토큰으로 초대 → Moda 토큰으로 받기)
+    const r = await room('design');
+    const opened = await api.get(`/api/rooms/${r.id}/penpot`, owner);
+    assert.equal(opened.status, 302, opened.text);
+    const teamId =
+      new URLSearchParams(new URL(opened.location ?? '').hash.split('?')[1]).get('team-id') ?? '';
+    const moda = penpot.team(teamId).members.find((m) => m.email === AgentLogins.MODA_EMAIL);
+    assert.equal(moda?.canEdit, true);
+    // 다시 맞춰도 그대로 (빼지 않는다)
+    await api.get(`/api/rooms/${r.id}/penpot`, owner);
+    assert.equal(
+      penpot.team(teamId).members.filter((m) => m.email === AgentLogins.MODA_EMAIL).length,
+      1,
+    );
+
+    const forgot = ok(await api.request('DELETE', '/api/penpot-settings/moda', owner));
+    assert.equal(forgot.moda.connected, false);
+    assert.equal(forgot.moda.mcpReady, false);
   });
 });

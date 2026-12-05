@@ -3,12 +3,12 @@ import { createHash, randomBytes } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { SearchSite } from '../../../testing/search-site';
-import { Database, Jws, type PublicJwk } from '../../platform';
+import { AgentLogins, Database, Jws, type PublicJwk } from '../../platform';
 import { OidcClient } from './oidc-client.policy';
 
 // OIDC 제공자 (작업장 W2c, docs/작업장.md 13.7): Penpot이 하는 순서 그대로 돌린다.
 //   안내 문서 → 승인 요청(로그인한 브라우저) → 코드와 함께 콜백으로 → 코드를 토큰으로(비밀) → 서명 확인 → userinfo
-// 그리고 코드 다시 쓰기 · 돌아올 주소 틀림 · 만료 · 비밀 틀림 · 자리 없는 회원 · 로그인 없음
+// 그리고 코드 다시 쓰기 · 돌아올 주소 틀림 · 만료 · 비밀 틀림 · 자리 없는 회원 · 로그인 없음 · Moda의 로그인 표 (W3f-0)
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
 type Json = Record<string, any>;
@@ -177,5 +177,42 @@ describe('로그인 없음 · 회원', () => {
     const back = await authorize(member);
     assert.equal(back.get('error'), 'access_denied');
     assert.equal(back.get('code'), null);
+  });
+});
+
+describe('Moda 에이전트 (W3f-0)', () => {
+  test('로그인 표가 붙은 승인 요청은 쿠키 없이 그 공간의 Moda로, 표는 한 번만 · 틀린 표는 access_denied', async () => {
+    const [space] = await api.service(Database).sql<{ id: string }[]>`
+      SELECT id FROM account.spaces ORDER BY created_at LIMIT 1`;
+    const spaceId = String(space?.id);
+    const logins = api.service(AgentLogins);
+    const ticket = logins.issue(spaceId, new Date());
+    const back = await authorize(TestUser.visitor, { agent_ticket: ticket });
+    const tokens = ok(await exchange(back.get('code') ?? ''));
+    const { keys } = ok(await api.get('/oidc/jwks')) as { keys: PublicJwk[] };
+    const id = Jws.verify(tokens.id_token, keys);
+    assert.equal(id?.sub, `agent:${spaceId}`);
+    assert.equal(id?.email, AgentLogins.MODA_EMAIL);
+    assert.equal(id?.name, AgentLogins.MODA_NAME);
+    const me = ok(
+      await api.request('GET', '/oidc/userinfo', TestUser.visitor, undefined, {
+        authorization: `Bearer ${tokens.access_token}`,
+      }),
+    );
+    assert.equal(me.email, AgentLogins.MODA_EMAIL);
+    // 같은 표는 다시 쓰지 못한다. 관리자 쿠키가 있어도 표가 붙으면 표로만 본다
+    const again = await authorize(owner, { agent_ticket: ticket });
+    assert.equal(again.get('error'), 'access_denied');
+    assert.equal(again.get('code'), null);
+    assert.equal(
+      (await authorize(owner, { agent_ticket: 'x'.repeat(43) })).get('error'),
+      'access_denied',
+    );
+    // 만료된 표
+    const old = logins.issue(spaceId, new Date(Date.now() - AgentLogins.TTL_MS - 1000));
+    assert.equal(
+      (await authorize(TestUser.visitor, { agent_ticket: old })).get('error'),
+      'access_denied',
+    );
   });
 });

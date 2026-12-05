@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   type Actor,
+  AgentLogins,
   BaseService,
   Database,
   MemberActor,
@@ -31,25 +32,42 @@ export class OidcService extends BaseService {
     private readonly box: SecretBox,
     private readonly seats: MemberSeats,
     private readonly oidc: OidcQuery,
+    private readonly agents: AgentLogins,
   ) {
     super(db);
   }
 
-  /** 승인 요청 → 갈 곳: 로그인이 없으면 가입 · 로그인 화면, 자리가 없으면 access_denied, 아니면 코드와 함께 돌아갈 주소 */
+  /**
+   * 승인 요청 → 갈 곳: 로그인이 없으면 가입 · 로그인 화면, 자리가 없으면 access_denied, 아니면 코드와 함께 돌아갈 주소.
+   * Moda의 로그인 표가 붙어 있으면 (W3f-0) 쿠키 대신 그 표로: 맞으면 그 공간의 Moda, 틀리거나 썼으면 access_denied
+   */
   async authorize(actor: Actor, req: OidcAuthorizeInput): Promise<string> {
     this.client.assertRequest(req.clientId, req.redirectUri);
     const back = new URL(req.redirectUri);
     if (req.state !== null) back.searchParams.set('state', req.state);
+    const agentSpace =
+      req.agentTicket === null ? null : this.agents.take(req.agentTicket, new Date());
     const subject: [OidcCode['subject'][0], string] | null =
-      actor.kind === 'owner' && actor.id
-        ? ['owner', actor.id]
-        : actor instanceof MemberActor && actor.id
-          ? ['member', actor.id]
-          : null;
-    if (!subject) return `/search/join?return=${encodeURIComponent(req.path)}`;
-    const spaceId =
-      subject[0] === 'owner' ? actor.requireSpace() : (actor as MemberActor).memberSpaceId;
+      req.agentTicket !== null
+        ? agentSpace
+          ? ['agent', agentSpace]
+          : null
+        : actor.kind === 'owner' && actor.id
+          ? ['owner', actor.id]
+          : actor instanceof MemberActor && actor.id
+            ? ['member', actor.id]
+            : null;
+    if (!subject && req.agentTicket === null)
+      return `/search/join?return=${encodeURIComponent(req.path)}`;
+    const spaceId = !subject
+      ? null
+      : subject[0] === 'agent'
+        ? subject[1]
+        : subject[0] === 'owner'
+          ? actor.requireSpace()
+          : (actor as MemberActor).memberSpaceId;
     const issued = await this.transaction(async (tx) => {
+      if (!subject || !spaceId) return null;
       if (
         subject[0] === 'member' &&
         !(await this.seats.has(tx, spaceId, subject[1], OidcService.TOOL))

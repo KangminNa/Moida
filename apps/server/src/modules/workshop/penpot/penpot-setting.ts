@@ -52,13 +52,77 @@ export class PenpotSetting extends TableEntity<PenpotSettingRow, PenpotSettingNe
     this.put('checked_at', now);
   }
 
+  /** Moda 에이전트의 Penpot 접근 토큰 (W3f-0, 연결 전이면 null) */
+  modaToken(box: SecretBox): string | null {
+    const r = this.row;
+    return r.moda_token_ciphertext && r.moda_token_nonce
+      ? box.open(new SealedSecret(r.moda_token_ciphertext, r.moda_token_nonce))
+      : null;
+  }
+
+  /** Moda가 연결됐는가 (프로필이 있다) */
+  get modaProfileId(): string | null {
+    return this.row.moda_profile_id;
+  }
+
+  /**
+   * Moda 연결 (서버 브라우저로 로그인해 받은 것): 프로필 · 접근 토큰 · MCP 키를 잠가 둔다. 옛 것은 덮는다.
+   * MCP 키가 없으면(옛 Penpot) 연결하지 않는다 (서비스가 먼저 거른다)
+   */
+  connectModa(
+    box: SecretBox,
+    got: { profileId: string; token: string; mcpKey: string },
+    now: Date,
+  ): void {
+    const token = box.seal(got.token);
+    const mcp = box.seal(got.mcpKey);
+    this.put('moda_profile_id', got.profileId);
+    this.put('moda_token_ciphertext', token.ciphertext);
+    this.put('moda_token_nonce', token.nonce);
+    this.put('moda_mcp_ciphertext', mcp.ciphertext);
+    this.put('moda_mcp_nonce', mcp.nonce);
+    this.modaChecked(null, now);
+    this.put('updated_at', now);
+  }
+
+  /** Moda 연결 끊기 (Penpot의 계정은 그대로, 다음 맞추기에서 팀에서 빠진다) */
+  forgetModa(now: Date): void {
+    this.put('moda_profile_id', null);
+    this.put('moda_token_ciphertext', null);
+    this.put('moda_token_nonce', null);
+    this.put('moda_mcp_ciphertext', null);
+    this.put('moda_mcp_nonce', null);
+    this.put('moda_checked_at', null);
+    this.put('moda_error', null);
+    this.put('updated_at', now);
+  }
+
+  /** Moda 연결 · 확인의 결과 (실패면 까닭) */
+  modaChecked(error: string | null, now: Date): void {
+    this.put('moda_error', error === null ? null : error.slice(0, 500));
+    this.put('moda_checked_at', now);
+  }
+
   /** 서버 키 교체: 옛 키로 잠긴 것만 다시 잠근다. 바꿨으면 true */
   reseal(box: SecretBox): boolean {
-    const sealed = this.sealed;
-    const next = sealed ? box.reseal(sealed) : null;
-    if (!next) return false;
-    this.put('token_ciphertext', next.ciphertext);
-    this.put('token_nonce', next.nonce);
-    return true;
+    let changed = false;
+    for (const [c, n] of PenpotSetting.SEALED) {
+      const r = this.row;
+      const cipher = r[c];
+      const nonce = r[n];
+      const next = cipher && nonce ? box.reseal(new SealedSecret(cipher, nonce)) : null;
+      if (!next) continue;
+      this.put(c, next.ciphertext);
+      this.put(n, next.nonce);
+      changed = true;
+    }
+    return changed;
   }
+
+  /** 잠근 칸들 [암호문, nonce] */
+  private static readonly SEALED = [
+    ['token_ciphertext', 'token_nonce'],
+    ['moda_token_ciphertext', 'moda_token_nonce'],
+    ['moda_mcp_ciphertext', 'moda_mcp_nonce'],
+  ] as const;
 }

@@ -67,8 +67,10 @@ export class PenpotSyncService extends BaseService {
   /** 작업 하나를 맞춘다. 팀이 없거나 연결이 꺼져 있으면 아무것도 하지 않는다. 실패 문구들을 돌려준다 */
   async sync(actor: Actor, spaceId: string, roomId: string): Promise<string[]> {
     const plan = await this.query.plan(actor, spaceId, roomId);
-    const token = plan && this.penpot.origin ? await this.tokenOf(spaceId) : null;
+    const [token, modaToken] =
+      plan && this.penpot.origin ? await this.tokensOf(spaceId) : [null, null];
     if (!plan || !token) return [];
+    const moda = modaToken ? PenpotPlan.moda(plan.room) : null;
     const teamId = plan.room.penpot_team_id ?? '';
     const known = await this.transaction(async (tx) =>
       new PenpotMemberRepository(tx).ofRoom(roomId),
@@ -78,7 +80,7 @@ export class PenpotSyncService extends BaseService {
     const errors: string[] = [];
     try {
       const people = await this.penpot.people(token, teamId);
-      for (const extra of PenpotPlan.extra(people, plan.wanted))
+      for (const extra of PenpotPlan.extra(people, plan.wanted, moda))
         await this.penpot.remove(token, teamId, extra).catch((e: unknown) => {
           errors.push(PenpotSyncService.text(e));
         });
@@ -89,6 +91,10 @@ export class PenpotSyncService extends BaseService {
             (e: unknown) => PenpotSyncService.text(e),
           ),
         );
+      if (moda && modaToken)
+        await this.moda(token, modaToken, teamId, people, moda).catch((e: unknown) => {
+          errors.push(`Moda 에이전트: ${PenpotSyncService.text(e)}`);
+        });
     } catch (e) {
       for (const want of plan.wanted) outcomes.set(want.memberId, PenpotSyncService.text(e));
     }
@@ -114,6 +120,24 @@ export class PenpotSyncService extends BaseService {
       ? await this.penpot.inviteToken(token, teamId, want.email)
       : await this.penpot.invite(token, teamId, want.email, want.role);
     return [want.role, false, this.box.seal(invite)];
+  }
+
+  /** Moda 에이전트 (W3f-0): 멤버면 역할만, 아니면 관리자 토큰으로 초대하고 Moda의 토큰으로 바로 받는다 */
+  private async moda(
+    token: string,
+    modaToken: string,
+    teamId: string,
+    people: readonly PenpotPerson[],
+    want: PenpotWant,
+  ): Promise<void> {
+    const found = PenpotPlan.found(people, want);
+    if (found && found.role !== want.role && found.role !== 'owner')
+      await this.penpot.setRole(token, teamId, found, want.role);
+    if (found?.profileId) return;
+    const invite = found
+      ? await this.penpot.inviteToken(token, teamId, want.email)
+      : await this.penpot.invite(token, teamId, want.email, want.role);
+    await this.penpot.acceptInvite(modaToken, invite);
   }
 
   /** 결과를 적는다: 있어야 할 회원은 줄을 만들거나 고치고, 나머지 줄은 지운다 */
@@ -154,6 +178,14 @@ export class PenpotSyncService extends BaseService {
       .finally(() => this.creating.delete(room.id));
     this.creating.set(room.id, made);
     return made;
+  }
+
+  /** [관리자 토큰, Moda 토큰] (없으면 null) */
+  private tokensOf(spaceId: string): Promise<[string | null, string | null]> {
+    return this.transaction(async (tx) => {
+      const setting = await new PenpotSettingRepository(tx).ofSpace(spaceId);
+      return [setting?.token(this.box) ?? null, setting?.modaToken(this.box) ?? null];
+    });
   }
 
   private tokenOf(spaceId: string): Promise<string | null> {

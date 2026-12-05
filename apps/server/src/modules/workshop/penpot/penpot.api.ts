@@ -1,4 +1,4 @@
-import { Body, Controller, Get, HttpCode, Param, Post, Put, Res } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Res } from '@nestjs/common';
 import { type Actor, CurrentActor, type HttpResponse } from '../../platform';
 import { RoomIdInput } from '../room/room.input';
 import { PenpotTokenInput } from './penpot.input';
@@ -10,7 +10,10 @@ import { PenpotSyncService } from './penpot-sync.service';
 // Penpot 설정 (docs/작업장.md 13.7). 관리자만
 //   GET  api/penpot-settings          → { url, tokenSet, profileEmail, checkedAt, error, version, members }
 //   PUT  api/penpot-settings          { token | null, version | null(처음) }
-//   POST api/penpot-settings/check    토큰으로 Penpot의 내 프로필을 읽어 본다
+//   POST api/penpot-settings/check    토큰으로 Penpot의 내 프로필을 읽어 본다 (Moda가 연결돼 있으면 그 토큰도)
+//   POST   api/penpot-settings/moda   Moda 에이전트 연결 (W3f-0): 서버 브라우저로 Penpot에 Moda로 로그인해 토큰 · MCP 키를 받는다.
+//                                     422 penpot_off(주소 · 관리자 토큰 없음) · browser_off · penpot_old(2.19보다 옛 판)
+//   DELETE api/penpot-settings/moda   Moda 연결 끊기
 @Controller('api/penpot-settings')
 export class PenpotSettingsController {
   constructor(
@@ -32,6 +35,17 @@ export class PenpotSettingsController {
   @Post('check')
   check(@CurrentActor() actor: Actor): Promise<PenpotSettingsView> {
     return this.service.check(actor);
+  }
+
+  @HttpCode(200)
+  @Post('moda')
+  connectModa(@CurrentActor() actor: Actor): Promise<PenpotSettingsView> {
+    return this.service.connectModa(actor);
+  }
+
+  @Delete('moda')
+  forgetModa(@CurrentActor() actor: Actor): Promise<PenpotSettingsView> {
+    return this.service.forgetModa(actor);
   }
 }
 

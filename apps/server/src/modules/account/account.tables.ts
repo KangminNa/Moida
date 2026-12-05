@@ -109,7 +109,7 @@ export interface OauthTokenRow {
 export type OauthTokenNew = Partial<OauthTokenRow> & Pick<OauthTokenRow, 'id' | 'device_id' | 'kind' | 'token_hash' | 'expires_at'>;
 
 /** account.oidc_codes.subject_kind (값 목록 CHECK) */
-export const OIDC_CODE_SUBJECT_KIND = ['owner', 'member'] as const;
+export const OIDC_CODE_SUBJECT_KIND = ['owner', 'member', 'agent'] as const;
 export type OidcCodeSubjectKind = (typeof OIDC_CODE_SUBJECT_KIND)[number];
 /** account.oidc_codes */
 export interface OidcCodeRow {

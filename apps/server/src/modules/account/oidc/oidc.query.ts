@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   type Actor,
+  AgentLogins,
   BaseQuery,
   Database,
   HostGate,
@@ -63,14 +64,16 @@ export class OidcQuery extends BaseQuery {
     return (await new OidcKeyRepository(this.sql).all()).map((k) => k.jwk);
   }
 
-  /** sub 글자 (owner:<id> · member:<id>) → 사람 */
+  /** sub 글자 (owner:<id> · member:<id> · agent:<공간 id>) → 사람 */
   static subjectOf(sub: string): Subject | null {
-    const m = /^(owner|member):([0-9a-f-]{36})$/.exec(sub);
+    const m = /^(owner|member|agent):([0-9a-f-]{36})$/.exec(sub);
     return m ? [m[1] as Subject[0], m[2] as string] : null;
   }
 
-  /** 사람의 메일 · 이름. 탈퇴했거나 메일이 없으면 null (Penpot은 메일로 사람을 맞춘다) */
+  /** 사람의 메일 · 이름. 탈퇴했거나 메일이 없으면 null (Penpot은 메일로 사람을 맞춘다). agent는 그 공간의 Moda 에이전트 */
   static async person(sql: Sql, [kind, id]: Subject): Promise<OidcUserView | null> {
+    if (kind === 'agent')
+      return new OidcUserView(`agent:${id}`, AgentLogins.MODA_EMAIL, AgentLogins.MODA_NAME);
     const [row] =
       kind === 'owner'
         ? await sql<{ email: string; name: string | null }[]>`

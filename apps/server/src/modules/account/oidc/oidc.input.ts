@@ -12,6 +12,8 @@ export class OidcAuthorizeInput extends BaseRequest {
     readonly codeChallenge: string | null,
     /** 이 요청 그대로의 주소 (로그인 뒤 돌아올 곳) */
     readonly path: string,
+    /** Moda 에이전트의 로그인 표 (W3f-0, 서버 브라우저가 붙인다). 사람의 승인에는 없다 */
+    readonly agentTicket: string | null,
   ) {
     super();
   }
@@ -29,6 +31,7 @@ export class OidcAuthorizeInput extends BaseRequest {
           f.optionalText('nonce', 500),
           f.optionalText('code_challenge', 200),
           path,
+          f.optionalText('agent_ticket', 100),
         ),
       })),
     );

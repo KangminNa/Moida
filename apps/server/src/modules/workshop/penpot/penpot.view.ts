@@ -40,6 +40,14 @@ export class PenpotSettingsView {
       checkedAt: r?.checked_at?.toISOString() ?? null,
       error: r?.error ?? null,
       version: r?.version ?? null,
+      /** Moda 에이전트의 Penpot 계정 (W3f-0). 토큰 · MCP 키 원문은 싣지 않는다 */
+      moda: {
+        connected: r?.moda_profile_id != null,
+        profileId: r?.moda_profile_id ?? null,
+        mcpReady: r?.moda_mcp_ciphertext != null,
+        checkedAt: r?.moda_checked_at?.toISOString() ?? null,
+        error: r?.moda_error ?? null,
+      },
       members: this.members.map((m) => m.toJSON()),
     };
   }

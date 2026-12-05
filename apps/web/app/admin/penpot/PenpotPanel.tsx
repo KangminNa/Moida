@@ -5,12 +5,13 @@ import { ago } from '../../_lib/time-ago';
 import { useAction } from '../../_lib/use-action';
 import { useLiveValue } from '../../_lib/use-live';
 import type { PenpotSettings } from '../../_workshop/types';
+import { ModaPenpotBox } from './ModaPenpotBox';
 import { PenpotTokenForm } from './PenpotTokenForm';
 
 const CONFLICT = '다른 곳에서 먼저 바뀌었어요. 새로 읽은 값으로 다시 해 주세요';
 
 // Penpot 연결: 토큰 넣기 · 연결 확인과 디자인 작업에 참여한 회원의 팀 맞추기 상태.
-// 맞추기는 참여가 바뀔 때 서버가 하고, 여기는 결과만 보인다
+// 맞추기는 참여가 바뀔 때 서버가 하고, 여기는 결과만 보인다. Moda 에이전트 연결은 ModaPenpotBox (W3f-0)
 export function PenpotPanel() {
   const settings = useLiveValue(
     'penpot-settings',
@@ -88,6 +89,7 @@ export function PenpotPanel() {
           onSubmit={(token) => void saveToken(token)}
         />
       </section>
+      <ModaPenpotBox settings={s} reload={settings.reload} />
       <section className="panel stack" aria-label="회원 맞추기">
         <h2>회원 맞추기</h2>
         <p className="note">
