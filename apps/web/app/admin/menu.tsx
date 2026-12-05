@@ -14,8 +14,8 @@ export const APPROVALS_HREF = '/admin/approvals';
 const AGENTS_HREF = '/admin/agents';
 /** 프로젝트 (docs/운영.md 13.2): 목록과 프로젝트 하나(/admin/projects/<id>). 스토어 · 앱 관리는 2026-12-05 S9에 없앴다 */
 export const PROJECTS_HREF = '/admin/projects';
-/** 서버 브라우저 (browser-tabs 패키지의 콘솔 화면, B2): 독 내 작업의 첫 칸 */
-export const BROWSER_HREF = '/admin/p/browser-tabs';
+/** 브라우저 창 (B2-2): 서버 브라우저 화면 + 떠 있는 대화 칸. 독 내 작업의 첫 칸. 사이트 · 도구 · 클릭은 설정의 패키지 화면(/admin/p/browser-tabs) */
+export const BROWSER_HREF = '/admin/browser';
 /** 독의 브라우저 칸을 그리게 하는 패키지 */
 export const BROWSER_PLUGIN = 'browser-tabs';
 /** 작업장의 작업 (docs/작업장.md 12.8): 목록과 작업 하나(/admin/rooms/<id>) */

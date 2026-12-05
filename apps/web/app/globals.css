@@ -683,6 +683,124 @@ body:has(.console) > .source {
   z-index: 30;
 }
 
+/* 브라우저 창 (B2-2): 서버 브라우저 화면이 카드 가득, 대화는 오른쪽에 떠 있는 칸. 독 자리는 비우지 않는다 (독이 옅어진다) */
+.console-page:has(.browser-window) {
+  padding-bottom: 0;
+}
+
+.browser-window {
+  position: relative;
+  height: 100%;
+  display: flex;
+  min-height: 0;
+}
+
+.screen-window {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 10px 12px 0;
+  overflow: hidden;
+}
+
+/* 대화 칸이 떠 있는 동안 탭 줄 · 주소가 칸 밑으로 들어가지 않게 */
+.browser-window:not(.folded) .screen-window {
+  padding-right: calc(min(400px, 42%) + 28px);
+}
+
+.screen-window-bar {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.screen-window-picture {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.browser-chat {
+  position: absolute;
+  z-index: 10;
+  top: 12px;
+  right: 12px;
+  bottom: 12px;
+  width: min(400px, 42%);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: var(--radius-sheet);
+  background: var(--bg);
+  box-shadow: var(--float-2);
+}
+
+.browser-chat-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 8px 0 12px;
+}
+
+.browser-chat-bar .input {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 대화 화면을 그대로 넣는다: 대화 칸의 너비로 줄고, 끝은 독 자리만큼 비운다 */
+.browser-chat-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding-bottom: 12px;
+  container: chat-pane / inline-size;
+}
+
+.browser-chat-open {
+  position: absolute;
+  z-index: 10;
+  top: 12px;
+  right: 12px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.875rem;
+  box-shadow: var(--float-2);
+  cursor: pointer;
+}
+
+/* 창이 좁으면 대화 칸의 입력이 가운데 독과 겹친다: 칸 끝을 독 위로 */
+@media (max-width: 1360px) {
+  .browser-chat {
+    bottom: var(--dock-room);
+  }
+}
+
+/* 폰: 대화 칸은 아래 막대 독 위에서 화면 절반을 덮는 시트 */
+@media (max-width: 760px) {
+  .browser-window:not(.folded) .screen-window {
+    padding-right: 12px;
+  }
+
+  .browser-chat {
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: calc(64px + env(safe-area-inset-bottom));
+    width: auto;
+    height: 55%;
+    border-radius: var(--radius-sheet) var(--radius-sheet) 0 0;
+  }
+}
+
 /* 독의 화면 사이: 창이 옆으로 넘어간다 (B2 전에는 위아래) (page-flip.ts가 방향을 정한다). 움직임 줄이기면 끈다 */
 @view-transition {
   navigation: auto;

@@ -16,6 +16,7 @@ import { TabStrip } from './TabStrip';
 // 두 자리에서 쓴다:
 //   콘솔의 브라우저 화면 (pin 없음): 탭을 고르고 주소로 간다. 보는 중에 페이지가 새 탭을 열면 그 탭으로 옮기고
 //     "새 탭으로 옮겼어요"를 잠깐 보인다 (2026-11-29). 쿠키 · 캐시 지우기 (ScreenClear.tsx)
+//   브라우저 창 (full, B2-2 2026-12-05): 콘솔 독의 브라우저. 설명 · 열고 닫기 없이 탭 줄 · 주소 · 화면만 창 가득
 //   승인 카드 (pin, 2026-11-17 대화에서 바로 로그인): 로그인하라고 열어 둔 탭(pin.url과 같은 사이트)에 묶인다.
 //     탭 고르기 · 주소 칸은 없고, 페이지 전체를 카드 폭에 맞춰 보이며 "크게 보기"로 화면을 채운다
 
@@ -41,11 +42,14 @@ const REACTS = new Set([
 export function Screen({
   call,
   pin,
+  full = false,
 }: {
   call: Call;
   pin?: { url?: string; tab?: string | null; open?: boolean; cursor?: ScreenCursor | null };
+  /** 브라우저 창: 처음부터 열고 화면만 창 가득 (pin과 함께 쓰지 않는다) */
+  full?: boolean;
 }) {
-  const [open, setOpen] = useState(pin?.open === true);
+  const [open, setOpen] = useState(pin?.open === true || full);
   // 카드: 화면을 가득 채워 보는 중인가
   const [large, setLarge] = useState(false);
   // 그림이 그려질 폭 (기기 픽셀, 160 단위). 재기 전에는 null (받기를 기다린다), 재지 못하면 0
@@ -187,6 +191,37 @@ export function Screen({
       </div>
     );
 
+  const bar = shown && (
+    <>
+      <div className="row">
+        <TabStrip tabs={feed.tabs} current={feed.current} pick={pick} />
+        {feed.followed === feed.current && (
+          <p className="note" role="status">
+            앞 탭으로 옮겼어요
+          </p>
+        )}
+      </div>
+      <ScreenBar
+        send={send}
+        current={address}
+        scroll={scroll}
+        openTab={openTab}
+        closeTab={closeTab}
+      />
+    </>
+  );
+
+  if (full)
+    return (
+      <section className="screen-live screen-window" aria-label="브라우저 화면">
+        {bar && <div className="screen-window-bar">{bar}</div>}
+        {status}
+        <div ref={box} className="screen-window-picture">
+          {shown && picture}
+        </div>
+      </section>
+    );
+
   return (
     <section className="panel screen-live" aria-label="브라우저 화면">
       <b>화면</b>
@@ -199,21 +234,7 @@ export function Screen({
       {status}
       {open && shown && (
         <>
-          <div className="row">
-            <TabStrip tabs={feed.tabs} current={feed.current} pick={pick} />
-            {feed.followed === feed.current && (
-              <p className="note" role="status">
-                앞 탭으로 옮겼어요
-              </p>
-            )}
-          </div>
-          <ScreenBar
-            send={send}
-            current={address}
-            scroll={scroll}
-            openTab={openTab}
-            closeTab={closeTab}
-          />
+          {bar}
           {feed.current && <ScreenClear call={call} tab={feed.current} url={address} />}
         </>
       )}

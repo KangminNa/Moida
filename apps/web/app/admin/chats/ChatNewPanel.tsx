@@ -19,10 +19,13 @@ import { PHOTO_TYPES } from './chat-photos';
 export function ChatNewPanel({
   draft = { text: '', refs: [] },
   roomId = null,
+  onStarted,
 }: {
   draft?: { text: string; refs: readonly DraftRef[] };
   /** 이 대화가 일할 작업 (작업 화면의 "대화로 맡기기", 주소 ?room=). 없으면 null */
   roomId?: string | null;
+  /** 만든 뒤: 브라우저 창의 대화 칸은 그 자리에서 연다 (B2-2). 없으면 그 대화 화면으로 */
+  onStarted?: (id: string) => void;
 }) {
   const me = useMe();
   const action = useAction();
@@ -63,7 +66,8 @@ export function ChatNewPanel({
     );
     if (!reply?.ok) return;
     requestId.current = crypto.randomUUID();
-    router.push(`/admin/chats/${reply.data.id}`);
+    if (onStarted) onStarted(reply.data.id);
+    else router.push(`/admin/chats/${reply.data.id}`);
   }
 
   return (
