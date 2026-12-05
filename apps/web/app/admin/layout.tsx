@@ -6,7 +6,7 @@ import { loginPath, RETURN_HEADER, safeReturnPath } from '../_lib/return-path';
 import { serverGet } from '../_lib/server-api';
 import type { PluginList } from '../_platform/types';
 import { AdminShell } from './AdminShell';
-import { SIDE_COOKIE } from './menu';
+import { SIDE_COOKIE, SPACE_COOKIE } from './menu';
 
 // 콘솔은 주인만. 로그인하지 않았으면 로그인한 뒤 보던 주소로 돌아온다 (지금 주소는 proxy.ts가 머리글로 붙인다, 웹 UX U2).
 export const dynamic = 'force-dynamic';
@@ -22,7 +22,8 @@ export default async function AdminLayout({ children }: { children: ReactNode })
   ]);
   if (space && !space.installed) redirect('/install');
   if (!owner) redirect(loginPath(safeReturnPath((await headers()).get(RETURN_HEADER))));
-  const sideClosed = (await cookies()).get(SIDE_COOKIE)?.value === 'closed';
+  const jar = await cookies();
+  const sideClosed = jar.get(SIDE_COOKIE)?.value === 'closed';
   return (
     <AdminShell
       ownerName={owner.name}
@@ -31,6 +32,7 @@ export default async function AdminLayout({ children }: { children: ReactNode })
       space={space}
       activePlugins={plugins?.plugins.filter((p) => p.active).map((p) => p.name) ?? []}
       sideClosed={sideClosed}
+      lastSpace={jar.get(SPACE_COOKIE)?.value}
     >
       {children}
     </AdminShell>

@@ -1,0 +1,31 @@
+import type {
+  CommentView,
+  ItemBoardView,
+  ItemView,
+} from '../../../server/src/modules/workshop/item/item.view';
+import type {
+  GrantLineView,
+  GrantListView,
+  InviteSentView,
+  JoinLinkOpenedView,
+  RoomDetailView,
+  RoomListView,
+  RoomView,
+} from '../../../server/src/modules/workshop/room/room.view';
+
+// 작업장의 응답 모양 (docs/작업장.md 12.4 · 12.5): 서버 view에서 그대로 가져온다
+
+export type Room = ReturnType<RoomView['toJSON']>;
+export type RoomList = ReturnType<RoomListView['toJSON']>;
+export type RoomDetail = ReturnType<RoomDetailView['toJSON']>;
+export type GrantLine = ReturnType<GrantLineView['toJSON']>;
+export type GrantList = ReturnType<GrantListView['toJSON']>;
+export type InviteSent = ReturnType<InviteSentView['toJSON']>;
+export type JoinLinkOpened = ReturnType<JoinLinkOpenedView['toJSON']>;
+export type Item = ReturnType<ItemView['toJSON']>;
+export type ItemBoard = ReturnType<ItemBoardView['toJSON']>;
+export type Comment = ReturnType<CommentView['toJSON']>;
+/** 판 하나 */
+export type ItemVersion = Item['versions'][number];
+/** 참여 권한 */
+export type Role = GrantLine['role'];

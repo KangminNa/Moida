@@ -18,7 +18,7 @@ import {
 import { GrantService } from './grant.service';
 
 // 참여 · 주인 (docs/작업장.md 12.4). 관리자만
-//   GET    api/grants?project=|room=      → { items }
+//   GET    api/grants?project=|room=      → { items }. ?state=requested면 청한 참여만 (대상 없이 공간 전체)
 //   POST   api/grants                     { requestId, projectId | roomId, email, role } → 201 { grant, link, mailed }.
 //                                         같은 주소의 받지 않은 초대가 있으면 409 already_invited
 //   PATCH  api/grants/:id                 { version, role?, remove? }

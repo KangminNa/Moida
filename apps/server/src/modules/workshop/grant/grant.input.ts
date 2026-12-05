@@ -94,11 +94,12 @@ export class GrantDecideInput extends BaseRequest {
   }
 }
 
-/** 참여 목록 ?project= | ?room= */
+/** 참여 목록 ?project= | ?room= | ?state=requested (청한 참여: 대상 없이 공간 전체, 승인 화면) */
 export class GrantListInput extends BaseRequest {
   private constructor(
     readonly projectId: string | null,
     readonly roomId: string | null,
+    readonly requested: boolean,
   ) {
     super();
   }
@@ -107,9 +108,14 @@ export class GrantListInput extends BaseRequest {
     return BaseRequest.read(raw, (f) => {
       const projectId = f.optionalText('project', 36) === null ? null : f.uuid('project');
       const roomId = f.optionalText('room', 36) === null ? null : f.uuid('room');
-      if ((projectId === null) === (roomId === null))
+      const state = f.optionalText('state', 20);
+      if (state !== null && state !== 'requested') f.reject('state', 'requested만 받아요');
+      const requested = state === 'requested';
+      if (projectId !== null && roomId !== null)
         f.reject('room', '프로젝트나 작업 중 하나만 골라 주세요');
-      return new GrantListInput(projectId, roomId);
+      else if (!requested && projectId === null && roomId === null)
+        f.reject('room', '프로젝트나 작업 중 하나만 골라 주세요');
+      return new GrantListInput(projectId, roomId, requested);
     });
   }
 }

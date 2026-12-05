@@ -1,0 +1,151 @@
+'use client';
+
+import { useRouter } from 'next/navigation';
+import { useState } from 'react';
+import { api } from '../../../_lib/client-api';
+import { useAction } from '../../../_lib/use-action';
+import { useProjects } from '../../../_task/live';
+import { ROOM_KIND_LABELS } from '../../../_workshop/labels';
+import { useRoom } from '../../../_workshop/live';
+import { RoomBoard } from '../../../_workshop/RoomBoard';
+import type { Room } from '../../../_workshop/types';
+import { ROOMS_HREF } from '../../menu';
+import { type RoomChanges, RoomEditForm } from './RoomEditForm';
+import { RoomPeople } from './RoomPeople';
+
+/** 관리자는 모두 한다 (보관한 작업의 쓰기는 화면 · 서버가 막는다) */
+const OWNER_MAY = { write: true, comment: true, resolve: () => true };
+
+const CONFLICT = '이미 바뀐 작업이에요. 최신 내용을 다시 읽었어요';
+
+// 작업 하나 (docs/작업장.md 12.8): 머리(이름 · 종류 · 프로젝트 · 목표)와 탭 둘. 결과물 탭은 결과물 · 버전 · 댓글,
+// 참여 탭은 초대 · 권한 · 빼기 · 참여 청함 승인 · 참여 링크. 보관한 작업은 읽기만 (되살릴 수 있다)
+export function RoomPanel({
+  id,
+  tab,
+  itemId,
+}: {
+  id: string;
+  tab: 'board' | 'people';
+  /** 연 결과물 (주소의 ?item=) */
+  itemId: string | null;
+}) {
+  const router = useRouter();
+  const detail = useRoom(id);
+  const projects = useProjects();
+  const save = useAction();
+  const [editing, setEditing] = useState(false);
+  const d = detail.data;
+
+  async function edit(room: Room, changes: RoomChanges): Promise<boolean> {
+    const reply = await save.run(
+      'save',
+      () => api('PATCH', `/api/rooms/${id}`, { ...changes, version: room.version }),
+      { done: '작업 저장', reload: detail.reload, conflict: CONFLICT },
+    );
+    if (reply?.ok) setEditing(false);
+    return !!reply?.ok;
+  }
+
+  async function archive(room: Room, archived: boolean) {
+    if (
+      archived &&
+      !window.confirm(
+        `${room.name} 작업을 보관할까요? 참여한 사람에게 보이지 않고 읽기만 돼요. 다시 되살릴 수 있어요`,
+      )
+    )
+      return;
+    const reply = await save.run(
+      'archive',
+      () => api('PATCH', `/api/rooms/${id}`, { archived, version: room.version }),
+      { done: archived ? '작업 보관' : '작업 되살림', reload: detail.reload, conflict: CONFLICT },
+    );
+    if (reply?.ok && archived) router.push(ROOMS_HREF);
+  }
+
+  if (!d)
+    return detail.error ? (
+      <p className="error">{detail.error}</p>
+    ) : (
+      <p className="label-mono loading">불러오는 중…</p>
+    );
+  const room = d.room;
+  const project = projects.data?.items.find((p) => p.id === room.projectId) ?? null;
+  const here = `${ROOMS_HREF}/${id}`;
+  const waiting = d.grants.filter((g) => g.state === 'requested').length;
+
+  return (
+    <>
+      <header className="page-head">
+        <div>
+          <h1>
+            {room.name} <span className="pill">{ROOM_KIND_LABELS[room.kind]}</span>{' '}
+            {room.archived && <span className="pill">보관한 작업</span>}
+          </h1>
+          <p>{[project?.name, room.goal].filter(Boolean).join(' · ') || '목표 없음'}</p>
+        </div>
+        {!editing && (
+          <div className="row">
+            {!room.archived && (
+              <>
+                <a className="cta small" href={`/admin?room=${id}`}>
+                  대화로 맡기기
+                </a>
+                <button type="button" className="ghost" onClick={() => setEditing(true)}>
+                  편집
+                </button>
+              </>
+            )}
+            <button
+              type="button"
+              className="ghost"
+              disabled={save.busy !== null}
+              onClick={() => archive(room, !room.archived)}
+            >
+              {room.archived ? '되살리기' : '보관'}
+            </button>
+          </div>
+        )}
+      </header>
+      {editing && (
+        <RoomEditForm
+          key={room.version}
+          room={room}
+          projects={(projects.data?.items ?? []).filter(
+            (p) => (p.archivedAt === null && p.kind !== 'app') || p.id === room.projectId,
+          )}
+          busy={save.busy !== null}
+          problem={save.problem}
+          onSubmit={(changes) => edit(room, changes)}
+          onClose={() => {
+            save.clear();
+            setEditing(false);
+          }}
+        />
+      )}
+      {!editing && save.problem && <p className="error">{save.problem}</p>}
+      <nav className="section-tabs" aria-label="작업 탭">
+        <a className="section-tab" href={here} aria-current={tab === 'board' ? 'page' : undefined}>
+          결과물
+        </a>
+        <a
+          className="section-tab"
+          href={`${here}?tab=people`}
+          aria-current={tab === 'people' ? 'page' : undefined}
+        >
+          참여 {waiting > 0 && <span className="pill">청함 {waiting}</span>}
+        </a>
+      </nav>
+      {tab === 'people' ? (
+        <RoomPeople detail={d} reload={detail.reload} />
+      ) : (
+        <RoomBoard
+          room={room}
+          itemId={itemId}
+          hrefOf={(item) => (item ? `${here}?item=${item}` : here)}
+          may={OWNER_MAY}
+        />
+      )}
+    </>
+  );
+}

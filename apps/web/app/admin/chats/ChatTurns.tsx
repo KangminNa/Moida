@@ -10,6 +10,7 @@ import { ChatDecisions, type Decision, decisionOf } from './ChatDecisions';
 import { ChatOutputs } from './ChatOutputs';
 import { RefChips } from './ChatRefs';
 import { LinkCards } from './LinkCards';
+import { OutputsToRoom } from './OutputsToRoom';
 
 /** 일하는 중인 회차의 상태 */
 const OPEN = ['queued', 'running', 'waiting'];
@@ -39,6 +40,7 @@ const isBefore = (n: ChatNews, turns: readonly ChatTurn[]) =>
 // 결과물 중심 (O-3): 서버가 연 회차는 지시문 원문 대신 한 줄(note), 결과물을 내는 회차의 긴 답은 세 줄까지 접는다
 export function ChatTurns({
   chatId,
+  roomId,
   turns,
   usage,
   news,
@@ -54,6 +56,8 @@ export function ChatTurns({
 }: {
   /** 대화 id (회차의 결과 HTML 주소) */
   chatId: string;
+  /** 대화를 열 때 고른 작업 (작업장 W1c). 있으면 끝난 회차의 결과물을 그 작업에 올리는 단추 */
+  roomId: string | null;
   turns: readonly ChatTurn[];
   /** 회차마다 쓴 토큰 (O-1). 없는 회차는 아직 실행 기록이 없다 */
   usage: readonly ChatTurnUsage[];
@@ -151,6 +155,9 @@ export function ChatTurns({
               <Status turn={t} news={within} />
               <Reply turn={t} fold={(want !== null && want !== 'answer') || t.outputs.length > 0} />
               <ChatOutputs outputs={t.outputs} />
+              {roomId && t.status === 'done' && (
+                <OutputsToRoom roomId={roomId} outputs={t.outputs.filter((o) => !o.shot)} />
+              )}
               {/* 링크 미리보기는 그림 · 파일 아래에 (답의 글 → 결과물 → 참고한 곳) */}
               {t.status === 'done' && t.reply?.trim() && <LinkCards text={t.reply} />}
               {(t.status === 'queued' || t.status === 'running') && (

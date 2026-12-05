@@ -10,10 +10,19 @@ import { Icon } from '../_ui/Icon';
 import { NotifyContext } from '../_ui/notify';
 import { useToast } from '../_ui/useToast';
 import { useWaitingChanges } from '../_vault/live';
+import { useRequestedGrants } from '../_workshop/live';
 import { ChatNav } from './ChatNav';
 import { ConsoleDock } from './ConsoleDock';
 import { ChatPanes } from './chats/ChatPanes';
-import { CHAT_HREF, CHATS_HREF, NEW_CHAT, placeOf, SIDE_COOKIE } from './menu';
+import {
+  CHAT_HREF,
+  CHATS_HREF,
+  NEW_CHAT,
+  placeOf,
+  SIDE_COOKIE,
+  SPACE_COOKIE,
+  spaceOf,
+} from './menu';
 import { SectionTabs } from './SectionTabs';
 import { ConsoleFoot, SettingsNav } from './SettingsNav';
 import { SignedOutBar } from './SignedOutBar';
@@ -33,6 +42,7 @@ export function AdminShell({
   space,
   activePlugins,
   sideClosed,
+  lastSpace,
   children,
 }: {
   /** 화면에 보일 이름 (정한 이름, 없으면 아이디) */
@@ -46,6 +56,8 @@ export function AdminShell({
   activePlugins: readonly string[];
   /** 옆 칸을 접어 두었는가 (쿠키, 서버에서 읽어 처음부터 그 모양으로) */
   sideClosed: boolean;
+  /** 마지막에 본 공간 (쿠키). 승인 · 설정에서 독을 그 공간으로 그린다 */
+  lastSpace: string | undefined;
   children: ReactNode;
 }) {
   const pathname = usePathname();
@@ -56,11 +68,18 @@ export function AdminShell({
   const [toast, showToast] = useToast();
   const pending = usePendingApprovals();
   const proposals = useWaitingChanges();
-  const toDecide = [...(pending.data?.approvals ?? []), ...(proposals.data?.changes ?? [])];
+  const joins = useRequestedGrants();
+  const toDecide = [
+    ...(pending.data?.approvals ?? []),
+    ...(proposals.data?.changes ?? []),
+    ...(joins.data?.items ?? []),
+  ];
   const pendingCount = toDecide.length
     ? countOf(toDecide, pending.data?.next ?? proposals.data?.next)
     : null;
   const { section } = place;
+  const consoleSpace = spaceOf(section, lastSpace);
+  const ownSpace = 'space' in section && section.space !== 'both';
   const chat = section.key === 'chat';
   /** 대화 하나 · 새 대화 (보관함 탭이 아닌): 화면 나누기(ChatPanes)가 감싼다 */
   const chatPage = chat && (pathname === CHAT_HREF || !!pathname?.startsWith(CHATS_HREF));
@@ -73,6 +92,13 @@ export function AdminShell({
     window.addEventListener('keydown', close);
     return () => window.removeEventListener('keydown', close);
   }, [drawer]);
+
+  // 한 공간의 화면을 열면 그 공간을 기억한다 (승인 · 설정에서 독이 그 공간으로 남게)
+  useEffect(() => {
+    if (!ownSpace) return;
+    // biome-ignore lint/suspicious/noDocumentCookie: 서버가 첫 그림에 읽을 값이라 쿠키에 둔다
+    document.cookie = `${SPACE_COOKIE}=${consoleSpace}; path=/admin; max-age=31536000; samesite=lax`;
+  }, [ownSpace, consoleSpace]);
 
   /** 옆 칸 열기 · 닫기: 폰은 서랍, 데스크톱은 접기 (다음에 열 때도 그대로) */
   function showSide(open: boolean) {
@@ -99,6 +125,7 @@ export function AdminShell({
         />
         <ConsoleDock
           here={section.key}
+          space={consoleSpace}
           pendingCount={pendingCount}
           siteName={siteName}
           logoUrl={logoUrl}

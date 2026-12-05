@@ -1,0 +1,63 @@
+'use client';
+
+import { type ApiReply, api } from '../_lib/client-api';
+import { useLiveValue } from '../_lib/use-live';
+import type { GrantList, Item, ItemBoard, RoomDetail, RoomList } from './types';
+
+// 작업장의 읽기 (docs/작업장.md 12.4 · 12.5). 콘솔(관리자)만 쓴다: 변경 신호(/api/stream)는 관리자에게만 열린다.
+// 회원 화면(/w)은 서버에서 그린다
+
+/** 작업 · 참여 · 결과물 · 댓글이 바뀜 */
+const ROOM_TOPICS = ['workshop.*'];
+
+export function useRooms() {
+  return useLiveValue('rooms', () => api<RoomList>('GET', '/api/rooms'), ROOM_TOPICS);
+}
+
+/** 작업 이름 하나 (새 대화의 "작업에서 일해요"). id가 없으면 읽지 않는다 */
+export function useRoomName(id: string | null): string | null {
+  const detail = useLiveValue(
+    `room-name:${id ?? ''}`,
+    () => (id ? api<RoomDetail>('GET', `/api/rooms/${id}`) : Promise.resolve(NO_ROOM)),
+    [],
+  );
+  return detail.data?.room.name ?? null;
+}
+/** 작업이 없을 때 읽지 않고 돌려주는 답 */
+const NO_ROOM: ApiReply<RoomDetail> = {
+  ok: false,
+  status: 404,
+  error: { code: 'not_found', message: '' },
+};
+
+/** 작업 하나: 작업 · 참여 · 살아 있는 참여 링크 */
+export function useRoom(id: string) {
+  return useLiveValue(`room:${id}`, () => api<RoomDetail>('GET', `/api/rooms/${id}`), ROOM_TOPICS);
+}
+
+/** 작업의 결과물(판과 함께) · 댓글 */
+export function useBoard(id: string) {
+  return useLiveValue(
+    `room-board:${id}`,
+    () => api<ItemBoard>('GET', `/api/rooms/${id}/board`),
+    ROOM_TOPICS,
+  );
+}
+
+/** 결과물 하나: 버전마다 글 본문까지 */
+export function useItem(id: string) {
+  return useLiveValue(
+    `room-item:${id}`,
+    () => api<Item>('GET', `/api/room-items/${id}`),
+    ROOM_TOPICS,
+  );
+}
+
+/** 공간 전체의 참여 청함 (승인 화면) */
+export function useRequestedGrants() {
+  return useLiveValue(
+    'grants:requested',
+    () => api<GrantList>('GET', '/api/grants?state=requested'),
+    ['workshop.grant.changed'],
+  );
+}

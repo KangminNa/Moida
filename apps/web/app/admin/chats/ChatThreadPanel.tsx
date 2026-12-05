@@ -272,6 +272,7 @@ export function ChatThreadPanel({
         {tuning.problem && <p className="error">{tuning.problem}</p>}
         <ChatTurns
           chatId={d.chat.id}
+          roomId={d.chat.roomId}
           turns={d.turns}
           usage={d.usage.turns}
           news={d.news}

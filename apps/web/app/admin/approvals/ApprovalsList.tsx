@@ -9,7 +9,9 @@ import { APPROVAL_TOPICS, countOf, readPages, useAgents } from '../../_task/live
 import { ApprovalPill } from '../../_task/parts';
 import type { ApprovalPage } from '../../_task/types';
 import { useWaitingChanges } from '../../_vault/live';
+import { useRequestedGrants } from '../../_workshop/live';
 import { ApprovalBoard } from './ApprovalBoard';
+import { JoinRequests } from './JoinRequests';
 import { WikiProposals } from './WikiProposals';
 
 const ALL = 'all';
@@ -18,6 +20,8 @@ const BOARD = 'board';
 const DEFAULT = BOARD;
 /** 위키 제안: 작업 승인이 아니라 vault의 검토 대기 변경이다 */
 const WIKI = 'wiki';
+/** 참여 청함 (작업장 W1c): 작업 승인이 아니라 workshop의 참여 */
+const JOIN = 'join';
 const FILTERS: readonly string[] = [...Object.keys(APPROVAL_STATUS), ALL];
 /** 목록과 내용을 나란히 놓는 폭 (globals.css의 .split과 맞춘다) */
 const SIDE_BY_SIDE = '(min-width: 1041px)';
@@ -26,12 +30,14 @@ function mergePages(before: ApprovalPage, more: ApprovalPage): ApprovalPage {
   return { ...more, approvals: [...before.approvals, ...more.approvals] };
 }
 
-// 승인: 상태 칩 + 왼쪽 목록(기본은 대기) + 오른쪽 내용. 마지막 칩은 AI의 위키 제안이다.
+// 승인: 상태 칩 + 왼쪽 목록(기본은 대기) + 오른쪽 내용. 끝의 칩은 AI의 위키 제안과 작업장의 참여 청함이다.
 export function ApprovalsList({ children }: { children: ReactNode }) {
   const asked = useSearchParams().get('status');
-  const filter = asked === WIKI || (asked && FILTERS.includes(asked)) ? asked : DEFAULT;
+  const filter =
+    asked === WIKI || asked === JOIN || (asked && FILTERS.includes(asked)) ? asked : DEFAULT;
   const { id } = useParams<{ id?: string }>();
   const waiting = useWaitingChanges();
+  const joins = useRequestedGrants();
 
   return (
     <>
@@ -60,9 +66,18 @@ export function ApprovalsList({ children }: { children: ReactNode }) {
         >
           위키 제안 {countOf(waiting.data?.changes, waiting.data?.next)}
         </Link>
+        <Link
+          className="chip"
+          href={`/admin/approvals?status=${JOIN}`}
+          aria-current={filter === JOIN ? 'true' : undefined}
+        >
+          참여 청함 {countOf(joins.data?.items, null)}
+        </Link>
       </nav>
       {filter === WIKI ? (
         <WikiProposals />
+      ) : filter === JOIN ? (
+        <JoinRequests />
       ) : filter === BOARD ? (
         id ? (
           <div className="split-detail">

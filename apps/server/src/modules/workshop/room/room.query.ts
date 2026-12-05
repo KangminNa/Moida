@@ -64,18 +64,20 @@ export class RoomQuery extends BaseQuery {
     return new RoomDetailView(new RoomView(room), await this.lines(grants), link ?? null);
   }
 
-  /** 참여 목록 (주인): 한 대상의 참여 */
+  /** 참여 목록 (주인): 한 대상의 참여. requested면 청한 참여만 (대상이 없으면 공간 전체, 승인 화면) */
   async grants(
     actor: Actor,
-    target: { projectId: string | null; roomId: string | null },
+    target: { projectId: string | null; roomId: string | null; requested: boolean },
   ): Promise<GrantListView> {
     actor.assertOwner();
     const spaceId = actor.requireSpace();
     const rows = await this.sql<GrantWithInvite[]>`
       SELECT g.*, i.email AS invite_email FROM workshop.grants g
       LEFT JOIN workshop.invites i ON i.grant_id = g.id
-      WHERE g.space_id = ${spaceId} AND coalesce(g.project_id, g.room_id) = ${target.projectId ?? target.roomId}
-      ORDER BY g.created_at`;
+      WHERE g.space_id = ${spaceId}
+        ${target.projectId === null && target.roomId === null ? this.sql`` : this.sql`AND coalesce(g.project_id, g.room_id) = ${target.projectId ?? target.roomId}`}
+        ${target.requested ? this.sql`AND g.state = 'requested'` : this.sql``}
+      ORDER BY g.created_at LIMIT 500`;
     return new GrantListView(await this.lines(rows));
   }
 

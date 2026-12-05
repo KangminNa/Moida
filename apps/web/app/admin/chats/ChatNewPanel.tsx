@@ -8,6 +8,7 @@ import { SHRINK, shrinkImage } from '../../_lib/image-shrink';
 import { useAction } from '../../_lib/use-action';
 import type { DraftRef } from '../../_task/chat-draft';
 import type { Chat, OutputSaved } from '../../_task/types';
+import { useRoomName } from '../../_workshop/live';
 import { ChatForm, type ChatMessageBody } from './ChatForm';
 import type { RefChoice } from './ChatRefs';
 import { PHOTO_TYPES } from './chat-photos';
@@ -17,8 +18,11 @@ import { PHOTO_TYPES } from './chat-photos';
 // draft: 콘솔의 "대화로 맡기기"가 채워 온 글 · 참조 (2026-11-28, 주소 ?draft= · ?refs=)
 export function ChatNewPanel({
   draft = { text: '', refs: [] },
+  roomId = null,
 }: {
   draft?: { text: string; refs: readonly DraftRef[] };
+  /** 이 대화가 일할 작업 (작업 화면의 "대화로 맡기기", 주소 ?room=). 없으면 null */
+  roomId?: string | null;
 }) {
   const me = useMe();
   const action = useAction();
@@ -28,6 +32,7 @@ export function ChatNewPanel({
   const requestId = useRef('');
   if (!requestId.current) requestId.current = crypto.randomUUID();
   const name = me.data?.name;
+  const room = useRoomName(roomId);
 
   /** 파일을 올려 결과물로 만들고 참조로 넣는다 (올린 파일은 보관함의 결과물이 된다) */
   async function upload(picked: File): Promise<RefChoice | null> {
@@ -54,7 +59,7 @@ export function ChatNewPanel({
 
   async function start(body: ChatMessageBody) {
     const reply = await action.run('start', () =>
-      api<Chat>('POST', '/api/chats', { requestId: requestId.current, ...body }),
+      api<Chat>('POST', '/api/chats', { requestId: requestId.current, ...body, roomId }),
     );
     if (!reply?.ok) return;
     requestId.current = crypto.randomUUID();
@@ -64,6 +69,11 @@ export function ChatNewPanel({
   return (
     <section className="chat-home" aria-labelledby="chat-home-title">
       <h1 id="chat-home-title">{name ? `${name}, 무엇을 맡길까요?` : '무엇을 맡길까요?'}</h1>
+      {roomId && (
+        <p className="note">
+          작업 <b>{room ?? '…'}</b>에서 일해요 · <a href="/admin">작업 없이</a>
+        </p>
+      )}
       <ChatForm
         busy={action.busy !== null}
         problem={action.problem ?? uploading.problem}

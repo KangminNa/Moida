@@ -1,0 +1,46 @@
+import type { GrantLine, Item, Role, Room } from './types';
+
+// 작업장의 값 → 화면 문구 (docs/작업장.md 5장 권한, 4.1 결과물 종류)
+
+export const ROOM_KIND_LABELS: Record<Room['kind'], string> = {
+  blog: '블로그',
+  design: '디자인',
+};
+
+/** 권한: 아래 것을 모두 포함한다 (view < comment < edit < request < talk) */
+export const ROLE_LABELS: Record<Role, string> = {
+  view: '보기',
+  comment: '댓글',
+  edit: '편집',
+  request: '요청',
+  talk: '대화',
+};
+export const ROLES = Object.keys(ROLE_LABELS) as Role[];
+
+export const GRANT_STATE_LABELS: Record<GrantLine['state'], string> = {
+  invited: '초대 보냄',
+  requested: '참여 청함',
+  active: '참여 중',
+  declined: '거절',
+  left: '빠짐',
+};
+
+export const ITEM_KIND_LABELS: Record<Item['kind'], string> = {
+  post: '글',
+  file: '파일',
+  draft: '시안',
+};
+
+export const BY_LABELS: Record<Item['byKind'], string> = {
+  owner: '관리자',
+  member: '회원',
+  agent: '에이전트',
+};
+
+/** 올릴 수 있는 형식 (서버 ItemFiles와 같은 값): 그림 · PDF는 앞부분으로, .md · .txt · .html(디자인)은 이름으로 */
+export const FILE_ACCEPT = {
+  blog: '.png,.jpg,.jpeg,.gif,.webp,.pdf,.md,.markdown,.txt',
+  design: '.png,.jpg,.jpeg,.gif,.webp,.pdf,.md,.markdown,.txt,.html,.htm',
+} as const;
+/** 파일 하나 20MB · 작업 2GB · 회원 1GB (서버 ItemFiles) */
+export const FILE_MAX_MB = 20;

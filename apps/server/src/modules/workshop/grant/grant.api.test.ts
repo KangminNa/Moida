@@ -120,12 +120,19 @@ describe('작업 참여', () => {
     const pending = (list.items as Json[]).find((g) => g.id === asked.grantId) ?? {};
     assert.equal(pending.state, 'requested');
     assert.equal(pending.email, SearchSite.emailOf(`Link${mark}`));
+    // 승인 화면: 청한 참여만, 대상 없이 공간 전체. 대상 없이 state도 없으면 400
+    const asking = ok(await api.get('/api/grants?state=requested', owner));
+    assert.ok((asking.items as Json[]).some((g) => g.id === asked.grantId));
+    assert.ok((asking.items as Json[]).every((g) => g.state === 'requested'));
+    assert.equal((await api.get('/api/grants', owner)).status, 400);
     const approved = ok(
       await api.request('POST', `/api/grants/${asked.grantId}/approve`, owner, {
         version: pending.version,
       }),
     );
     assert.equal(approved.state, 'active');
+    const after = ok(await api.get('/api/grants?state=requested', owner));
+    assert.ok(!(after.items as Json[]).some((g) => g.id === asked.grantId), '정하면 빠진다');
     const twiceDecide = await api.request('POST', `/api/grants/${asked.grantId}/reject`, owner, {
       version: approved.version,
     });
