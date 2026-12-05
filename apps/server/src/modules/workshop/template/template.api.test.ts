@@ -218,7 +218,9 @@ describe('템플릿 (W4a)', () => {
     assert.equal(check.n, 1);
     assert.deepEqual(check.issues.map((i: Json) => i.code).sort(), ['banned', 'too_short']);
 
-    // 보관하면 회고 에이전트의 일이 한 번 열린다
+    // 보관하면 회고 에이전트의 일이 한 번 열린다.
+    // 앞 시험 파일들이 대표 말고 모든 에이전트를 멈춰 두고 끝나므로 회고 에이전트를 켠다 (lesson 시험과 같음)
+    await db.sql`UPDATE task.agents SET status = 'active' WHERE preset = 'retro' AND deleted_at IS NULL`;
     const fresh = ok(await api.get(`/api/rooms/${r.id}`, owner));
     ok(
       await api.request('PATCH', `/api/rooms/${r.id}`, owner, {
