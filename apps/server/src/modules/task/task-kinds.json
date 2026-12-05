@@ -61,7 +61,17 @@
   },
   "room_review": {
     "skill": "moida-room-review",
-    "tools": ["room", "room_put", "room_comment", "room_review_done"],
+    "tools": [
+      "room",
+      "room_put",
+      "room_comment",
+      "room_review_done",
+      "room_design",
+      "room_design_api",
+      "room_design_shot",
+      "room_design_code",
+      "room_design_comment"
+    ],
     "reads": ["reviewId"],
     "agent": "reviewer"
   },

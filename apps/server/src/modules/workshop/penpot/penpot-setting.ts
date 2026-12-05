@@ -60,6 +60,14 @@ export class PenpotSetting extends TableEntity<PenpotSettingRow, PenpotSettingNe
       : null;
   }
 
+  /** Moda 에이전트의 Penpot MCP 키 (W3f-1, 연결 전이면 null) */
+  modaMcp(box: SecretBox): string | null {
+    const r = this.row;
+    return r.moda_mcp_ciphertext && r.moda_mcp_nonce
+      ? box.open(new SealedSecret(r.moda_mcp_ciphertext, r.moda_mcp_nonce))
+      : null;
+  }
+
   /** Moda가 연결됐는가 (프로필이 있다) */
   get modaProfileId(): string | null {
     return this.row.moda_profile_id;

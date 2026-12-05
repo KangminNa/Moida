@@ -941,6 +941,7 @@ describe('오류의 까닭 (Moida 3 S3)', () => {
     assert.equal(key.can(Actor.ROOM_AI), true);
     assert.equal(key.can(Actor.READ_ALL), false);
     assert.equal(key.mayUseTool('room_put'), true);
+    assert.equal(key.mayUseTool('room_design_code'), true);
     assert.equal(key.mayUseTool('room_brief'), false);
     assert.equal(new MemberActor('space-1', 'member-1').can(Actor.ROOM_AI), false);
   });

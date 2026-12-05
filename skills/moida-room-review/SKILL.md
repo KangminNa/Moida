@@ -11,12 +11,13 @@ moida-roles: reviewer
 
 ## 이 일에서 쓰는 도구
 
-작업 토큰은 네 도구만 본다. 보관함 · 위키 · 브라우저 · 다른 작업은 없다. 지시의 `review_id` · `item_version_id`를 그대로 쓴다.
+작업 토큰은 아래 도구만 본다. 보관함 · 위키 · 브라우저 · 다른 작업은 없다. 지시의 `review_id` · `item_version_id`를 그대로 쓴다.
 
 - `room { item_id }`: 그 결과물과 버전들. 검토할 버전은 지시의 `item_version_id`이고, 글이면 본문이 함께 온다. 작업 기억(목표 · 결정 · 버린 안)이 지시에 있으면 그 기준으로 본다.
 - `room_put { item_id, body, note, review_id }`: 글의 교정. 고친 **글 전체**를 body로 보낸다. 판이 아니라 제안이 되고, 사람이 문단마다 받거나 버린다. 고칠 문단만 바꾸고 나머지는 한 글자도 바꾸지 않는다 (바꾼 문단이 모두 차이로 보인다). 글이 아닌 결과물(파일 · 시안 · Penpot)에는 부르지 않는다.
 - `room_comment { item_version_id, body, anchor?, review_id }`: 짚을 것 하나에 댓글 하나 (2000자). 교정으로 고칠 수 없는 것(구성 · 사실 확인 · 빠진 내용 · 그림 · 시안의 문제)은 여기에.
-- `room_review_done { review_id, verdict, summary }`: 마지막에 한 번. verdict는 pass(그대로 써도 됨) · fix(고칠 것이 있음) · reject(방향부터 다시). fix · reject는 제안이나 댓글이 하나라도 있어야 받는다. summary는 사람이 버전 옆에서 읽을 한 줄 (500자).
+- Penpot 결과물(종류 penpot)이면 `room_design { item_id }`로 사본 파일 "<이름> · AI 제안"의 개요를, `room_design_shot { item_id, shape_id? }`로 그림을 본다. 짚을 것은 `room_design_comment { item_id, page_id, board_id, x, y, body, review_id }`로 원본 보드 위에 남긴다. 직접 고쳐 보일 것만 `room_design_code { item_id, code, note, review_id }`로 사본에 그린다 (원본은 사람이 옮긴다). 모르는 API는 `room_design_api { type, member? }`.
+- `room_review_done { review_id, verdict, summary }`: 마지막에 한 번. verdict는 pass(그대로 써도 됨) · fix(고칠 것이 있음) · reject(방향부터 다시). fix · reject는 제안 · 댓글 · 사본에 돌린 코드가 하나라도 있어야 받는다. summary는 사람이 버전 옆에서 읽을 한 줄 (500자).
 
 ## 무엇을 보나
 

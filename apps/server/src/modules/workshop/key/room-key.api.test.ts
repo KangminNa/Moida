@@ -100,7 +100,7 @@ describe('참여자의 AI 토큰 (W3d)', () => {
     assert.equal(ok(await api.get(`/api/rooms/${r.id}/keys`, owner)).items.length, 3);
   });
 
-  test('토큰은 /mcp에서 그 작업과 작업장 도구 셋만. 판은 회원의 AI로 남는다', async () => {
+  test('토큰은 /mcp에서 그 작업과 작업장 도구(디자인 포함)만. 판은 회원의 AI로 남는다', async () => {
     const r = await room();
     const [editor] = await member(r.id, 'edit');
     const { token } = ok(await makeKey(r.id, editor), 201);
@@ -108,7 +108,16 @@ describe('참여자의 AI 토큰 (W3d)', () => {
     const list = await api.mcp(token, 'tools/list');
     assert.equal(list.status, 200, list.text);
     const names = ((list.json() as Json).result.tools as Json[]).map((t) => t.name).sort();
-    assert.deepEqual(names, ['room', 'room_comment', 'room_put']);
+    assert.deepEqual(names, [
+      'room',
+      'room_comment',
+      'room_design',
+      'room_design_api',
+      'room_design_code',
+      'room_design_comment',
+      'room_design_shot',
+      'room_put',
+    ]);
     // REST에서는 방문자와 같다
     assert.equal(
       (

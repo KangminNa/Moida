@@ -1,0 +1,102 @@
+import { Injectable } from '@nestjs/common';
+import { Actor, BaseTool, type ToolAnswer } from '../../platform';
+import { DesignApiInput, DesignCodeInput, DesignLookInput } from './design.input';
+import { DesignService } from './design.service';
+
+// AI의 Penpot 디자인 도구 (docs/작업장.md 14.7, W3f-1): 그 일 · 토큰의 작업에서, 고칠 권한 이상, 사본 파일에만.
+// 설명 · 칸 설명은 workshop.tools.ko.json에
+
+/** 사본을 열고 개요 */
+@Injectable()
+export class RoomDesignTool extends BaseTool {
+  readonly name = 'room_design';
+  readonly scope = Actor.AGENT;
+  override readonly orScope = Actor.ROOM_AI;
+  readonly readOnly = true;
+  readonly inputSchema = {
+    properties: { item_id: { type: 'string', format: 'uuid' } },
+    required: ['item_id'],
+  };
+
+  constructor(private readonly service: DesignService) {
+    super();
+  }
+
+  handle(actor: Actor, raw: unknown): Promise<ToolAnswer> {
+    return this.service.look(actor, DesignLookInput.from(raw));
+  }
+}
+
+/** 사본에서 플러그인 코드 돌리기 */
+@Injectable()
+export class RoomDesignCodeTool extends BaseTool {
+  readonly name = 'room_design_code';
+  readonly scope = Actor.AGENT;
+  override readonly orScope = Actor.ROOM_AI;
+  readonly readOnly = false;
+  readonly inputSchema = {
+    properties: {
+      item_id: { type: 'string', format: 'uuid' },
+      code: { type: 'string', minLength: 1, maxLength: DesignCodeInput.CODE_MAX },
+      note: { type: 'string', maxLength: 300 },
+      review_id: { type: 'string', format: 'uuid' },
+    },
+    required: ['item_id', 'code'],
+  };
+
+  constructor(private readonly service: DesignService) {
+    super();
+  }
+
+  handle(actor: Actor, raw: unknown): Promise<ToolAnswer> {
+    return this.service.code(actor, DesignCodeInput.from(raw));
+  }
+}
+
+/** Penpot 플러그인 API의 설명 */
+@Injectable()
+export class RoomDesignApiTool extends BaseTool {
+  readonly name = 'room_design_api';
+  readonly scope = Actor.AGENT;
+  override readonly orScope = Actor.ROOM_AI;
+  readonly readOnly = true;
+  readonly inputSchema = {
+    properties: {
+      type: { type: 'string', minLength: 1, maxLength: 100 },
+      member: { type: 'string', maxLength: 100 },
+    },
+    required: ['type'],
+  };
+
+  constructor(private readonly service: DesignService) {
+    super();
+  }
+
+  handle(actor: Actor, raw: unknown): Promise<ToolAnswer> {
+    return this.service.api(actor, DesignApiInput.from(raw));
+  }
+}
+
+/** 사본의 도형 하나를 그림으로 */
+@Injectable()
+export class RoomDesignShotTool extends BaseTool {
+  readonly name = 'room_design_shot';
+  readonly scope = Actor.AGENT;
+  override readonly orScope = Actor.ROOM_AI;
+  readonly readOnly = true;
+  readonly inputSchema = {
+    properties: {
+      item_id: { type: 'string', format: 'uuid' },
+      shape_id: { type: 'string', maxLength: 100 },
+    },
+    required: ['item_id'],
+  };
+
+  constructor(private readonly service: DesignService) {
+    super();
+  }
+
+  handle(actor: Actor, raw: unknown): Promise<ToolAnswer> {
+    return this.service.shot(actor, DesignLookInput.from(raw));
+  }
+}

@@ -14,6 +14,8 @@ import { BriefQuery } from './brief/brief.query';
 import { BriefService } from './brief/brief.service';
 import { CommentController } from './comment/comment.api';
 import { CommentService } from './comment/comment.service';
+import { DesignQuery } from './design/design.query';
+import { DesignService } from './design/design.service';
 import { ItemDraftQuery } from './draft/item-draft.query';
 import { ItemDraftService } from './draft/item-draft.service';
 import { GrantController, JoinLinkController } from './grant/grant.api';
@@ -31,6 +33,7 @@ import { ModaBrowserGateway } from './penpot/moda-browser.gateway';
 import { PenpotSettingsController, RoomPenpotController } from './penpot/penpot.api';
 import { PenpotGateway } from './penpot/penpot.gateway';
 import { PenpotQuery } from './penpot/penpot.query';
+import { PenpotMcpGateway } from './penpot/penpot-mcp.gateway';
 import { PenpotSettingService } from './penpot/penpot-setting.service';
 import { PenpotSyncHandler } from './penpot/penpot-sync.handler';
 import { PenpotSyncService } from './penpot/penpot-sync.service';
@@ -92,7 +95,14 @@ import { WorkshopTools } from './workshop-tools';
       provide: ModaBrowserGateway,
       useFactory: () => new ModaBrowserGateway(),
     },
+    {
+      // Penpot MCP (W3f-1): penpot-mcp 칸, 프런트의 /mcp/stream 길 (MOIDA_PENPOT_URL)
+      provide: PenpotMcpGateway,
+      useFactory: () => PenpotMcpGateway.fromEnv(process.env),
+    },
     PenpotQuery,
+    DesignQuery,
+    DesignService,
     PenpotSettingService,
     PenpotSyncService,
     PenpotSyncHandler,

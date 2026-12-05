@@ -86,6 +86,39 @@ export class PenpotGateway extends BaseGateway {
     return this.inviteToken(token, teamId, email);
   }
 
+  /** 파일 사본 (W3f-1: AI가 그리는 "<이름> · AI 제안", 같은 프로젝트에) → 새 파일 id */
+  async duplicate(token: string, fileId: string, name: string): Promise<string> {
+    const made = await this.rpc(token, 'duplicate-file', { fileId, name });
+    const id = String(made.id ?? '');
+    if (!PenpotGateway.UUID.test(id)) throw new ExternalFailure('Penpot이 사본을 만들지 않았어요');
+    return id;
+  }
+
+  /** 캔버스 댓글 (W3f-1: 원본 파일의 보드 위 자리에, Moda의 토큰으로) */
+  async commentOn(
+    token: string,
+    at: { fileId: string; pageId: string; frameId: string; x: number; y: number },
+    content: string,
+  ): Promise<void> {
+    await this.rpc(token, 'create-comment-thread', {
+      fileId: at.fileId,
+      pageId: at.pageId,
+      frameId: at.frameId,
+      position: { x: at.x, y: at.y },
+      content,
+    });
+  }
+
+  /** 프로필 설정 (W3f-0: Moda의 MCP 켜기 mcpEnabled) */
+  async setProps(token: string, props: Record<string, unknown>): Promise<void> {
+    await this.rpc(token, 'update-profile-props', { props });
+  }
+
+  /** 파일을 여는 작업 화면 주소 (W3f-1: 서버 브라우저의 Moda 탭) */
+  workspaceUrl(teamId: string, fileId: string): string {
+    return `${this.base()}/#/workspace?team-id=${teamId}&file-id=${fileId}`;
+  }
+
   /** 초대를 그 사람의 토큰으로 받는다 (W3f-0: Moda 에이전트는 화면 없이 팀에 들어온다) */
   async acceptInvite(token: string, inviteToken: string): Promise<void> {
     await this.rpc(token, 'verify-token', { token: inviteToken });

@@ -51,6 +51,29 @@ export class PenpotQuery extends BaseQuery {
     return { token, projectId: room.penpot_project_id };
   }
 
+  /**
+   * Moda 에이전트의 접근 토큰 · MCP 키와 관리자 토큰 (W3f-1 디자인 도구). 토큰을 푸는 읽기라 엔티티를 거친다 (access와 같음).
+   * 연결되지 않았으면 422 moda_off, 관리자 토큰이 없으면 penpot_off
+   */
+  async moda(
+    actor: Actor,
+    spaceId: string,
+  ): Promise<{ owner: string; token: string; mcpKey: string }> {
+    if (RoomSeat.spaceOf(actor) !== spaceId) throw new NotFound('없는 작업이에요');
+    const row = await this.row(penpotSettings, { space_id: spaceId });
+    const setting = row ? PenpotSetting.restore(row) : null;
+    const owner = setting?.token(this.box);
+    if (!this.penpot.origin || !owner)
+      throw new RuleViolation('Penpot 연결이 꺼져 있어요').because('penpot_off');
+    const token = setting?.modaToken(this.box);
+    const mcpKey = setting?.modaMcp(this.box);
+    if (!token || !mcpKey)
+      throw new RuleViolation('Moda 에이전트가 Penpot에 연결되지 않았어요 (설정 › Penpot)').because(
+        'moda_off',
+      );
+    return { owner, token, mcpKey };
+  }
+
   /** 설정 화면: 주소 · 토큰이 있는지 · 확인 결과 · 회원마다 맞추기 상태 */
   async settings(actor: Actor): Promise<PenpotSettingsView> {
     actor.assertOwner();

@@ -27,6 +27,15 @@ export class CommentInput extends BaseRequest {
     });
   }
 
+  /** 판 없이 자리만 정한 댓글 (W3f-1 디자인 댓글) */
+  static of(
+    body: string,
+    anchor: Readonly<Record<string, unknown>>,
+    reviewId: string | null,
+  ): CommentInput {
+    return new CommentInput(body, null, anchor, reviewId);
+  }
+
   /** MCP room_comment { body, item_version_id?, anchor?, review_id? } (W1b-3, 검토 W3e-2) */
   static fromTool(raw: unknown): CommentInput {
     const body = (raw ?? {}) as Record<string, unknown>;
@@ -35,6 +44,43 @@ export class CommentInput extends BaseRequest {
       f.optionalText('review_id', 36) === null ? null : f.uuid('review_id'),
     );
     return new CommentInput(base.body, base.itemVersionId, base.anchor, reviewId);
+  }
+}
+
+/**
+ * MCP room_design_comment { item_id, page_id, board_id, x, y, body, review_id? } (W3f-1): 원본 Penpot 파일의 보드 위 자리에
+ * 남기는 댓글. Moida 댓글의 자리(anchor)는 { penpot: { itemId, pageId, boardId, x, y } }
+ */
+export class DesignCommentInput extends BaseRequest {
+  private constructor(
+    readonly itemId: string,
+    readonly pageId: string,
+    readonly boardId: string,
+    readonly x: number,
+    readonly y: number,
+    readonly comment: CommentInput,
+  ) {
+    super();
+  }
+
+  static from(raw: unknown): DesignCommentInput {
+    const body = (raw ?? {}) as Record<string, unknown>;
+    const at = BaseRequest.read(body, (f) => ({
+      itemId: f.uuid('item_id'),
+      pageId: f.uuid('page_id'),
+      boardId: f.uuid('board_id'),
+      x: f.integer('x', -1_000_000, 1_000_000),
+      y: f.integer('y', -1_000_000, 1_000_000),
+    }));
+    const base = CommentInput.fromTool({ body: body.body, review_id: body.review_id });
+    return new DesignCommentInput(
+      at.itemId,
+      at.pageId,
+      at.boardId,
+      at.x,
+      at.y,
+      CommentInput.of(base.body, { penpot: at }, base.reviewId),
+    );
   }
 }
 

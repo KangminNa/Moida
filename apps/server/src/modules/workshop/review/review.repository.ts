@@ -55,7 +55,8 @@ export class ReviewRepository extends TableRepository<ReviewRow, Review> {
   async linked(reviewId: string): Promise<number> {
     const [row] = await this.sql<{ n: number }[]>`
       SELECT (SELECT count(*) FROM workshop.comments WHERE review_id = ${reviewId})::int
-        + (SELECT count(*) FROM workshop.suggestions WHERE review_id = ${reviewId})::int AS n`;
+        + (SELECT count(*) FROM workshop.suggestions WHERE review_id = ${reviewId})::int
+        + (SELECT count(*) FROM workshop.design_runs WHERE review_id = ${reviewId})::int AS n`;
     return row?.n ?? 0;
   }
 }

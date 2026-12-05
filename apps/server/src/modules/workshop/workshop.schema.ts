@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { BriefLineByKind, BriefLineEndedBy, BriefLineSection, CommentByKind, GrantRole, GrantState, GrantVia, ItemByKind, ItemDraftUpdatedByKind, ItemKind, ItemVersionByKind, JoinLinkRole, PenpotMemberRole, ReviewSkipReason, ReviewState, ReviewVerdict, RoomKeyRevokedBy, RoomKind, RoomRequestState, RoomState, SuggestionByKind, SuggestionClosedByKind, SuggestionState } from './workshop.tables';
+import type { BriefLineByKind, BriefLineEndedBy, BriefLineSection, CommentByKind, DesignRunActorKind, GrantRole, GrantState, GrantVia, ItemByKind, ItemDraftUpdatedByKind, ItemKind, ItemVersionByKind, JoinLinkRole, PenpotMemberRole, ReviewSkipReason, ReviewState, ReviewVerdict, RoomKeyRevokedBy, RoomKind, RoomRequestState, RoomState, SuggestionByKind, SuggestionClosedByKind, SuggestionState } from './workshop.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const workshopSchema = pgSchema('workshop');
@@ -39,6 +39,36 @@ export const comments = workshopSchema.table('comments', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   space_id: uuid('space_id').notNull(),
   review_id: uuid('review_id'),
+});
+
+/** workshop.design_files */
+export const designFiles = workshopSchema.table('design_files', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  room_id: uuid('room_id').notNull(),
+  item_id: uuid('item_id').notNull(),
+  ai_file_id: uuid('ai_file_id').notNull(),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** workshop.design_runs */
+export const designRuns = workshopSchema.table('design_runs', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  room_id: uuid('room_id').notNull(),
+  item_id: uuid('item_id').notNull(),
+  ai_file_id: uuid('ai_file_id').notNull(),
+  actor_kind: text('actor_kind').$type<DesignRunActorKind>().notNull(),
+  actor_id: uuid('actor_id'),
+  task_id: uuid('task_id'),
+  review_id: uuid('review_id'),
+  code: text('code').notNull(),
+  note: text('note'),
+  ok: boolean('ok').notNull(),
+  result: text('result').notNull(),
+  ms: integer('ms').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
 /** workshop.grants */

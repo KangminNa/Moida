@@ -50,6 +50,41 @@ export interface CommentRow {
 }
 export type CommentNew = Partial<CommentRow> & Pick<CommentRow, 'id' | 'room_id' | 'body' | 'by_kind' | 'space_id'>;
 
+/** workshop.design_files */
+export interface DesignFileRow {
+  id: string;
+  space_id: string;
+  room_id: string;
+  item_id: string;
+  ai_file_id: string;
+  version: number;
+  created_at: Date;
+}
+export type DesignFileNew = Partial<DesignFileRow> & Pick<DesignFileRow, 'id' | 'space_id' | 'room_id' | 'item_id' | 'ai_file_id'>;
+
+/** workshop.design_runs.actor_kind (값 목록 CHECK) */
+export const DESIGN_RUN_ACTOR_KIND = ['agent', 'member'] as const;
+export type DesignRunActorKind = (typeof DESIGN_RUN_ACTOR_KIND)[number];
+/** workshop.design_runs */
+export interface DesignRunRow {
+  id: string;
+  space_id: string;
+  room_id: string;
+  item_id: string;
+  ai_file_id: string;
+  actor_kind: DesignRunActorKind;
+  actor_id: string | null;
+  task_id: string | null;
+  review_id: string | null;
+  code: string;
+  note: string | null;
+  ok: boolean;
+  result: string;
+  ms: number;
+  created_at: Date;
+}
+export type DesignRunNew = Partial<DesignRunRow> & Pick<DesignRunRow, 'id' | 'space_id' | 'room_id' | 'item_id' | 'ai_file_id' | 'actor_kind' | 'code' | 'ok' | 'result' | 'ms'>;
+
 /** workshop.grants.role (값 목록 CHECK) */
 export const GRANT_ROLE = ['view', 'comment', 'edit', 'request', 'talk'] as const;
 export type GrantRole = (typeof GRANT_ROLE)[number];

@@ -198,7 +198,7 @@ export class RoomWorkView {
 
 /**
  * Penpot 프로젝트의 파일들 (W2d 가져오기). 이미 가져온 파일은 그 결과물과 마지막 판의 revn,
- * 지금 revn과 다르면 newer (새 버전 있음)
+ * 지금 revn과 다르면 newer (새 버전 있음), AI의 사본 파일이면 aiFor (W3f-1)
  */
 export class PenpotFileListView {
   constructor(
@@ -208,7 +208,10 @@ export class PenpotFileListView {
       revn: number;
       modifiedAt: string | null;
     }[],
-    private readonly known: ReadonlyMap<string, { itemId: string; lastRevn: number | null }>,
+    private readonly known: ReadonlyMap<
+      string,
+      { itemId: string | null; lastRevn: number | null; aiFor: string | null }
+    >,
   ) {}
 
   toJSON() {
@@ -223,6 +226,8 @@ export class PenpotFileListView {
           itemId: seen?.itemId ?? null,
           lastRevn: seen?.lastRevn ?? null,
           newer: seen?.lastRevn !== f.revn,
+          /** AI의 사본 파일이면 그 원본 결과물 (W3f-1) */
+          aiFor: seen?.aiFor ?? null,
         };
       }),
     };

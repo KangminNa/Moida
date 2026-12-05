@@ -375,13 +375,19 @@ export class MemberActor extends Actor {
 
 /**
  * 작업장 회원의 AI (W3d, docs/작업장.md 14.4): 회원이 자기 AI(자기 구독)를 작업 하나에만 열린 토큰으로 /mcp에 붙인 요청자.
- * 회원과 같은 자리(참여 권한, 호출마다 다시 본다)에, 그 작업 하나와 작업장 도구 셋만. REST에서는 요청자가 되지 않는다 (account ActorGuard)
+ * 회원과 같은 자리(참여 권한, 호출마다 다시 본다)에, 그 작업 하나와 작업장 도구(room · room_put · room_comment, 디자인 room_design* 다섯)만. REST에서는 요청자가 되지 않는다 (account ActorGuard)
  */
 export class RoomKeyActor extends MemberActor {
   private static readonly TOOLS: ReadonlySet<string> = new Set([
     'room',
     'room_put',
     'room_comment',
+    // Penpot 디자인 (W3f-1): 고칠 권한 이상, 사본 파일에만
+    'room_design',
+    'room_design_api',
+    'room_design_shot',
+    'room_design_code',
+    'room_design_comment',
   ]);
 
   constructor(

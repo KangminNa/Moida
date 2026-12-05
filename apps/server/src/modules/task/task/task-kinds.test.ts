@@ -68,7 +68,17 @@ describe('작업 종류 목록', () => {
   test('도구를 좁힌 종류는 검색의 일 · 작업장 검토다 (Moida 3 S3 · S4, 작업장 W3e-2. 신고 검토는 2026-12-05 S9에 없앴다)', () => {
     assert.deepEqual(
       TaskKinds.toolsOf('room_review'),
-      new Set(['room', 'room_put', 'room_comment', 'room_review_done']),
+      new Set([
+        'room',
+        'room_put',
+        'room_comment',
+        'room_review_done',
+        'room_design',
+        'room_design_api',
+        'room_design_shot',
+        'room_design_code',
+        'room_design_comment',
+      ]),
     );
     assert.deepEqual(
       TaskKinds.toolsOf('search_write'),

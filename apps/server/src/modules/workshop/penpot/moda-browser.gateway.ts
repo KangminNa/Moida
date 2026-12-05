@@ -26,6 +26,8 @@ export class ModaBrowserGateway extends BaseGateway {
   private static readonly STEP_MS = 1_000;
   protected readonly name = '서버 브라우저';
   protected override readonly timeoutMs = 75_000;
+  /** Moda 탭 (W3f-1): 오래 두는 컨텍스트 · 탭, 열어 둔 파일 주소. 이 프로세스 메모리에만 */
+  private design: { contextId: string; targetId: string; url: string } | null = null;
 
   constructor(
     /** 조종 중계의 이름 (compose 서비스 이름). 시험은 쓰지 않는다 */
@@ -55,26 +57,12 @@ export class ModaBrowserGateway extends BaseGateway {
           disposeOnDetach: true,
         });
         try {
-          const { targetId } = await send('Target.createTarget', {
-            url: 'about:blank',
-            browserContextId,
-          });
-          const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
-          const tab = (expression: string) =>
-            ModaBrowserGateway.evaluate(send, String(sessionId), expression);
-          const go = (url: string) => send('Page.navigate', { url }, String(sessionId));
-          await go(`${penpot}/`);
-          await ModaBrowserGateway.settle(tab, penpot);
-          const start = await tab(
-            ModaBrowserGateway.rpcCall('/api/auth/oidc', { provider: 'oidc' }),
+          const [tab, , profileId] = await this.signIn(
+            send,
+            String(browserContextId),
+            penpot,
+            ticketed,
           );
-          const authorize = String(start.redirectUri ?? start['redirect-uri'] ?? '');
-          if (!authorize.startsWith('http'))
-            throw new ExternalFailure(
-              'Penpot이 OIDC 로그인을 열지 않았어요 (OIDC 설정을 봐 주세요)',
-            );
-          await go(ticketed(authorize));
-          const profileId = await ModaBrowserGateway.waitProfile(tab, penpot);
           const token = await tab(
             ModaBrowserGateway.rpc('create-access-token', { name: 'Moida · Moda 에이전트' }),
           );
@@ -84,6 +72,11 @@ export class ModaBrowserGateway extends BaseGateway {
           const current = await tab(ModaBrowserGateway.rpc('get-current-mcp-token', {})).catch(
             () => null,
           );
+          // 파일을 열면 MCP 플러그인이 저절로 붙게 (Penpot 2.19의 프로필 설정 mcp-enabled)
+          if (current)
+            await tab(
+              ModaBrowserGateway.rpc('update-profile-props', { props: { mcpEnabled: true } }),
+            );
           if (typeof token.token !== 'string')
             throw new ExternalFailure('Penpot 접근 토큰을 만들지 못했어요');
           return {
@@ -96,6 +89,73 @@ export class ModaBrowserGateway extends BaseGateway {
         }
       }),
     );
+  }
+
+  /**
+   * Moda 탭 (W3f-1): 오래 두는 컨텍스트 하나의 탭 하나에서 파일을 연다. 탭이 없거나 닫혔으면 다시 로그인해 만든다.
+   * 파일을 열면 Penpot이 Moda의 MCP 플러그인을 붙인다 (mcp-enabled). 한 번에 하나의 파일만: 부르는 쪽이 줄을 세운다.
+   * 새로 열었으면 true (플러그인이 붙기를 기다려야 한다)
+   */
+  openDesign(
+    penpot: string,
+    fileUrl: string,
+    ticketed: (authorizeUrl: string) => string,
+  ): Promise<boolean> {
+    return this.call((signal) =>
+      this.browser(signal, async (send) => {
+        const targets = (await send('Target.getTargets')).targetInfos as { targetId: string }[];
+        const kept = this.design && targets.some((t) => t.targetId === this.design?.targetId);
+        if (!kept) {
+          if (this.design)
+            await send('Target.disposeBrowserContext', {
+              browserContextId: this.design.contextId,
+            }).catch(() => undefined);
+          this.design = null;
+          const { browserContextId } = await send('Target.createBrowserContext', {
+            disposeOnDetach: false,
+          });
+          const [, targetId] = await this.signIn(send, String(browserContextId), penpot, ticketed);
+          this.design = { contextId: String(browserContextId), targetId, url: '' };
+        }
+        const design = this.design;
+        if (!design) return false;
+        if (design.url === fileUrl) return false;
+        const { sessionId } = await send('Target.attachToTarget', {
+          targetId: design.targetId,
+          flatten: true,
+        });
+        await send('Page.navigate', { url: fileUrl }, String(sessionId));
+        // 해시만 바뀌면 다시 읽지 않아 플러그인이 붙지 않는다: 늘 새로 읽는다
+        await send('Page.reload', { ignoreCache: false }, String(sessionId));
+        design.url = fileUrl;
+        return true;
+      }),
+    );
+  }
+
+  /** 컨텍스트에 탭을 만들어 Penpot에 Moda로 로그인한다 → [탭에서 식 돌리기, 탭 id, 프로필 id] */
+  private async signIn(
+    send: Send,
+    browserContextId: string,
+    penpot: string,
+    ticketed: (authorizeUrl: string) => string,
+  ): Promise<[(e: string) => Promise<Record<string, unknown>>, string, string]> {
+    const { targetId } = await send('Target.createTarget', {
+      url: 'about:blank',
+      browserContextId,
+    });
+    const { sessionId } = await send('Target.attachToTarget', { targetId, flatten: true });
+    const tab = (expression: string) =>
+      ModaBrowserGateway.evaluate(send, String(sessionId), expression);
+    const go = (url: string) => send('Page.navigate', { url }, String(sessionId));
+    await go(`${penpot}/`);
+    await ModaBrowserGateway.settle(tab, penpot);
+    const start = await tab(ModaBrowserGateway.rpcCall('/api/auth/oidc', { provider: 'oidc' }));
+    const authorize = String(start.redirectUri ?? start['redirect-uri'] ?? '');
+    if (!authorize.startsWith('http'))
+      throw new ExternalFailure('Penpot이 OIDC 로그인을 열지 않았어요 (OIDC 설정을 봐 주세요)');
+    await go(ticketed(authorize));
+    return [tab, String(targetId), await ModaBrowserGateway.waitProfile(tab, penpot)];
   }
 
   /** Penpot 페이지가 그 출처로 열릴 때까지 */

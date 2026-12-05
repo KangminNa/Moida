@@ -4,8 +4,9 @@ import { createServer, type Server } from 'node:http';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { SearchSite } from '../../../testing/search-site';
-import { AgentLogins, OutboxWorker } from '../../platform';
+import { AgentLogins, Database, OutboxWorker } from '../../platform';
 import { ModaBrowserGateway } from './moda-browser.gateway';
+import { PenpotMcpGateway } from './penpot-mcp.gateway';
 
 // Penpot 맞추기 (작업장 W2c, docs/작업장.md 13.7): 진짜 Penpot 없이 시험 안의 가짜 Penpot RPC 서버로.
 //   설정(토큰 · 연결 확인) → 디자인 작업 Penpot로 열기(팀 · 프로젝트 만들기 + 참여한 회원 초대) → 회원은 초대 받기 화면 →
@@ -34,6 +35,8 @@ class FakePenpot {
   /** assets/by-id/<id> → 내용 */
   readonly assets = new Map<string, Buffer>();
   readonly calls: string[] = [];
+  /** Moda가 남긴 댓글 스레드 (W3f-1) */
+  readonly threads: Json[] = [];
   private server: Server | null = null;
   origin = '';
 
@@ -72,6 +75,10 @@ class FakePenpot {
                 return send(200, { iss: 'team-invitation', teamId });
               }
             return send(400, { type: 'validation', code: 'invalid-token' });
+          }
+          if (method === 'create-comment-thread') {
+            this.threads.push(JSON.parse(body || '{}'));
+            return send(200, { id: randomUUID() });
           }
           return send(403, { type: 'authorization' });
         }
@@ -157,6 +164,22 @@ class FakePenpot {
         invites: [],
       });
       return { id, name: p.name };
+    }
+    if (method === 'duplicate-file') {
+      // W3f-1: 사본 파일 "<이름> · AI 제안"
+      for (const files of this.projects.values())
+        if (files.some((f) => f.id === p.fileId)) {
+          const copy = {
+            id: randomUUID(),
+            name: p.name,
+            revn: 1,
+            modifiedAt: '',
+            thumbnailId: null,
+          };
+          files.push(copy);
+          return copy;
+        }
+      throw new Error('없는 파일');
     }
     if (method === 'create-project') {
       const id = randomUUID();
@@ -530,5 +553,159 @@ describe('Moda 에이전트의 Penpot 계정 (W3f-0)', () => {
     const forgot = ok(await api.request('DELETE', '/api/penpot-settings/moda', owner));
     assert.equal(forgot.moda.connected, false);
     assert.equal(forgot.moda.mcpReady, false);
+  });
+});
+
+describe('AI 디자인 도구 (W3f-1)', () => {
+  test('회원의 AI: 사본을 한 번 만들고 그 파일만 연다, 코드 실행은 남는다, 원본 보드에 Moda로 댓글, 글 결과물 · Moda 없음은 422', async () => {
+    const browser = api.service(ModaBrowserGateway);
+    const mcp = api.service(PenpotMcpGateway);
+    const setting = ok(await api.get('/api/penpot-settings', owner));
+    ok(
+      await api.request('PUT', '/api/penpot-settings', owner, {
+        token: TOKEN,
+        version: setting.version ?? null,
+      }),
+    );
+    const r = await room('design');
+    const [editor] = await join(r.id, `PenAi${mark}`, 'edit');
+    const opened = await api.get(`/api/rooms/${r.id}/penpot`, owner);
+    const params = new URLSearchParams(new URL(opened.location ?? '').hash.split('?')[1]);
+    const file = penpot.addFile(params.get('project-id') ?? '', '앱 화면');
+    const item = ok(
+      await api.request('POST', `/api/rooms/${r.id}/penpot/import`, editor, {
+        requestId: randomUUID(),
+        fileId: file.id,
+      }),
+      201,
+    );
+    const { token: key } = ok(
+      await api.request('POST', `/api/rooms/${r.id}/keys`, editor, {
+        requestId: randomUUID(),
+        label: '내 AI',
+      }),
+      201,
+    );
+    const call = async (name: string, args: Json): Promise<[boolean, Json, string]> => {
+      const res = await api.mcp(key, 'tools/call', { name, arguments: args });
+      assert.equal(res.status, 200, res.text);
+      const result = res.json().result as Json;
+      const text = ((result.content ?? []) as Json[]).map((c) => c.text ?? '').join(' ');
+      return [Boolean(result.isError), result.structuredContent ?? {}, text];
+    };
+
+    // Moda가 연결되지 않았으면 422 moda_off
+    const [offError, , offText] = await call('room_design', { item_id: item.id });
+    assert.ok(offError);
+    assert.match(offText, /Moda/);
+
+    browser.reachable = async () => true;
+    browser.login = async () => ({
+      profileId: MODA_PROFILE,
+      token: MODA_TOKEN,
+      mcpKey: 'moda-mcp-key',
+    });
+    ok(await api.request('POST', '/api/penpot-settings/moda', owner));
+
+    const opens: string[] = [];
+    browser.openDesign = async (_origin, url) => {
+      opens.push(url);
+      return opens.length === 1;
+    };
+    const tools: [string, Json][] = [];
+    mcp.tool = async (mcpKey, name, args) => {
+      assert.equal(mcpKey, 'moda-mcp-key');
+      tools.push([name, args]);
+      if (name === 'execute_code' && String(args.code).includes('throw'))
+        return { isError: true, text: 'Error: 없는 메서드', images: [] };
+      if (name === 'export_shape')
+        return { isError: false, text: '', images: [{ data: 'iVBO', mimeType: 'image/png' }] };
+      return { isError: false, text: `${name} 결과`, images: [] };
+    };
+
+    const [lookError, look] = await call('room_design', { item_id: item.id });
+    assert.ok(!lookError, JSON.stringify(look));
+    assert.notEqual(look.aiFileId, file.id, '원본이 아니라 사본');
+    const copy = (penpot.projects.get(params.get('project-id') ?? '') ?? []).find(
+      (f) => f.id === look.aiFileId,
+    );
+    assert.equal(copy?.name, '앱 화면 · AI 제안');
+    const listed = ok(await api.get(`/api/rooms/${r.id}/penpot/files`, editor));
+    assert.deepEqual(
+      (listed.files as Json[]).map((f) => [f.fileId, f.aiFor]),
+      [
+        [file.id, null],
+        [look.aiFileId, item.id],
+      ],
+      '가져오기 목록에 사본은 AI 제안으로',
+    );
+    assert.match(String(opens[0]), new RegExp(`file-id=${look.aiFileId}`));
+    // 처음 열 때 플러그인이 붙기를 기다린 뒤 개요
+    assert.deepEqual(
+      tools.map((t) => t[0]),
+      ['high_level_overview', 'high_level_overview'],
+    );
+
+    const [codeError, ran] = await call('room_design_code', {
+      item_id: item.id,
+      code: 'penpot.createRectangle()',
+      note: '사각형',
+    });
+    assert.ok(!codeError, JSON.stringify(ran));
+    assert.equal(ran.ok, true);
+    const [, failed] = await call('room_design_code', { item_id: item.id, code: 'throw 1' });
+    assert.equal(failed.ok, false, 'Penpot의 실패는 도구 오류가 아니라 ok: false');
+    assert.equal(penpot.calls.filter((c) => c === 'duplicate-file').length, 1, '사본은 한 번만');
+    const runs = await api.service(Database).sql<
+      { actor_kind: string; ok: boolean; note: string | null }[]
+    >`
+      SELECT actor_kind, ok, note FROM workshop.design_runs WHERE item_id = ${item.id} ORDER BY created_at`;
+    assert.deepEqual(
+      runs.map((x) => [x.actor_kind, x.ok, x.note]),
+      [
+        ['member', true, '사각형'],
+        ['member', false, null],
+      ],
+    );
+
+    const [, shot] = await call('room_design_shot', { item_id: item.id });
+    assert.equal(shot.ok, true);
+    const [, apiInfo] = await call('room_design_api', { type: 'Shape' });
+    assert.equal(apiInfo.result, 'penpot_api_info 결과');
+
+    const pageId = randomUUID();
+    const boardId = randomUUID();
+    const [commentError, comment] = await call('room_design_comment', {
+      item_id: item.id,
+      page_id: pageId,
+      board_id: boardId,
+      x: 10,
+      y: 20,
+      body: '제목이 잘려요',
+    });
+    assert.ok(!commentError, JSON.stringify(comment));
+    const thread = penpot.threads.at(-1) ?? {};
+    assert.deepEqual(
+      [thread.fileId, thread.pageId, thread.frameId, thread.position, thread.content],
+      [file.id, pageId, boardId, { x: 10, y: 20 }, '제목이 잘려요'],
+      '원본 파일에 Moda의 토큰으로',
+    );
+    assert.deepEqual(comment.anchor, {
+      penpot: { itemId: item.id, pageId, boardId, x: 10, y: 20 },
+    });
+
+    // 없는 결과물 · Penpot이 아닌 결과물
+    const [missing, , missingText] = await call('room_design', { item_id: randomUUID() });
+    assert.ok(missing);
+    assert.match(missingText, /없는 결과물/);
+    const html = await api.service(Database).sql<{ id: string }[]>`
+      INSERT INTO workshop.items (space_id, room_id, kind, title, by_kind)
+      SELECT space_id, id, 'draft', '시안', 'owner' FROM workshop.rooms WHERE id = ${r.id}
+      RETURNING id`;
+    const [notDesign, , notDesignText] = await call('room_design', {
+      item_id: String(html[0]?.id),
+    });
+    assert.ok(notDesign);
+    assert.match(notDesignText, /Penpot/);
   });
 });

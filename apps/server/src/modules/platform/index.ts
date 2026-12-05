@@ -57,6 +57,7 @@ export { Idempotency } from './base/idempotency';
 export { Jws, type PublicJwk } from './base/jws';
 export { LegacyEnv } from './base/legacy-env';
 export { McpEndpoint } from './base/mcp-endpoint';
+export { McpRemote, type McpRemoteResult } from './base/mcp-remote';
 export { Command, Operation, Read, Work } from './base/operation';
 export { ChangeSignal, Outbox } from './base/outbox';
 export { PasswordHasher } from './base/password-hasher';

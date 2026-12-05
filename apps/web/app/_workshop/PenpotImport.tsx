@@ -46,7 +46,8 @@ export function PenpotImport({
             <li key={f.fileId} className="list-cell app-row">
               <div className="item-main">
                 <b>
-                  {f.name} {f.newer && f.itemId && <span className="pill">새 버전 있음</span>}
+                  {f.name} {f.aiFor && <span className="pill">AI 제안</span>}{' '}
+                  {f.newer && f.itemId && <span className="pill">새 버전 있음</span>}
                 </b>
                 <small>
                   revn {f.revn}
