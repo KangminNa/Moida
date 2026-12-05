@@ -111,7 +111,9 @@ export function SuggestionPane({
   return (
     <section className="stack" aria-label="AI 제안">
       <small className="note">
-        {by} · {when(suggestion.createdAt)} · v{suggestion.baseN}에서
+        {by}
+        {suggestion.reviewId ? ' · 검토' : ''} · {when(suggestion.createdAt)} · v{suggestion.baseN}
+        에서
         {suggestion.note ? ` · ${suggestion.note}` : ''}
       </small>
       {stale && <p className="note">이미 바뀐 문단은 건너뛰었어요</p>}

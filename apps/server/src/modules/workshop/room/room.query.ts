@@ -13,6 +13,7 @@ import {
   RuleViolation,
 } from '../../platform';
 import { TaskRoomQuery } from '../../task';
+import { ReviewQuery } from '../review/review.query';
 import { TalkGate } from '../talk/talk-gate.policy';
 import { rooms } from '../workshop.schema';
 import type { GrantRow, InviteRow, JoinLinkRow, RoomRow } from '../workshop.tables';
@@ -79,6 +80,11 @@ export class RoomQuery extends BaseQuery {
       room.talk_budget_micros,
       spent,
       TalkGate.month(now),
+      {
+        on: room.review_first,
+        daily: room.review_daily,
+        today: await ReviewQuery.today(this.sql, room.id, now),
+      },
     );
   }
 

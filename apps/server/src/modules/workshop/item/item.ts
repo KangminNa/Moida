@@ -83,6 +83,7 @@ export class Item extends TableEntity<ItemRow, ItemNew> {
     note: string,
     open: number,
     now: Date,
+    reviewId: string | null = null,
   ): void {
     this.assertKind('post');
     if (by[0] === 'owner') throw new RuleViolation('제안은 AI만 남겨요').because('suggestion_by');
@@ -104,6 +105,7 @@ export class Item extends TableEntity<ItemRow, ItemNew> {
       by_kind: by[0],
       by_id: by[1],
       engine,
+      review_id: reviewId,
       created_at: now,
     };
     this.record(

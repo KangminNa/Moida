@@ -18,6 +18,7 @@ export class RoomCommentTool extends BaseTool {
       body: { type: 'string', minLength: 1, maxLength: 2000 },
       item_version_id: { type: 'string', format: 'uuid' },
       anchor: { type: 'object' },
+      review_id: { type: 'string', format: 'uuid' },
     },
     required: ['body'],
   };

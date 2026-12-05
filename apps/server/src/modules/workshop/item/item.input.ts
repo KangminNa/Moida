@@ -135,7 +135,7 @@ export class ItemIdInput extends BaseRequest {
 }
 
 /**
- * MCP room_put { request_id?, item_id?, title?, body? | output_id?, note? } (에이전트, W1b-3).
+ * MCP room_put { request_id?, item_id?, title?, body? | output_id?, note?, review_id? } (에이전트, W1b-3).
  * 글(body)이나 이 일이 낸 결과물(output_id) 하나. item_id가 있으면 그 결과물의 새 판, 없으면 새 결과물 (글은 title이 있어야)
  */
 export class PutInput extends BaseRequest {
@@ -146,6 +146,8 @@ export class PutInput extends BaseRequest {
     readonly body: string | null,
     readonly outputId: string | null,
     readonly note: string,
+    /** 검토 에이전트의 교정이면 그 검토 (W3e-2): 이미 있는 글의 제안으로만 */
+    readonly reviewId: string | null,
   ) {
     super();
   }
@@ -161,6 +163,9 @@ export class PutInput extends BaseRequest {
       const title = f.optionalText('title', 120);
       if (itemId === null && body !== null && title === null)
         f.reject('title', '새 글에는 제목이 있어야 해요');
+      const reviewId = id('review_id');
+      if (reviewId !== null && (itemId === null || body === null))
+        f.reject('review_id', '검토의 교정은 이미 있는 글(item_id)에 body로 보내요');
       return new PutInput(
         id('request_id'),
         itemId,
@@ -168,6 +173,7 @@ export class PutInput extends BaseRequest {
         body,
         outputId,
         f.optionalText('note', 300) ?? '',
+        reviewId,
       );
     });
   }

@@ -9,15 +9,18 @@ export type RoomChanges = {
   goal: string;
   projectId: string | null;
   talkBudget: number | null;
+  reviewFirst: boolean;
+  reviewDaily: number;
 };
 
 /** 회원 대화 예산의 위 (USD, 서버 Room.BUDGET_MAX) */
 const BUDGET_MAX = 1000;
 
-// 작업 고치기: 이름 · 목표 · 프로젝트 · 회원 대화의 한 달 예산(W3c, 비우면 닫힘). 종류는 바꾸지 않는다 (W-D16). 저장은 패널이 한다
+// 작업 고치기: 이름 · 목표 · 프로젝트 · 회원 대화의 한 달 예산(W3c, 비우면 닫힘) · 검토 먼저(W3e-2). 종류는 바꾸지 않는다 (W-D16). 저장은 패널이 한다
 export function RoomEditForm({
   room,
   talk,
+  review,
   projects,
   busy,
   problem,
@@ -27,6 +30,8 @@ export function RoomEditForm({
   room: Room;
   /** 회원 대화의 이번 달 예산 · 쓴 돈 (USD) */
   talk: RoomDetail['talk'];
+  /** 검토 먼저: 켬 · 하루 수 · 오늘 수 */
+  review: RoomDetail['review'];
   projects: readonly { id: string; name: string }[];
   busy: boolean;
   problem: string | null;
@@ -38,6 +43,8 @@ export function RoomEditForm({
   const [goal, setGoal] = useState(room.goal);
   const [projectId, setProjectId] = useState(room.projectId ?? '');
   const [budget, setBudget] = useState(talk.budget === null ? '' : String(talk.budget));
+  const [reviewFirst, setReviewFirst] = useState(review.on);
+  const [reviewDaily, setReviewDaily] = useState(String(review.daily));
 
   function submit(event: FormEvent) {
     event.preventDefault();
@@ -47,6 +54,8 @@ export function RoomEditForm({
       goal: goal.trim(),
       projectId: projectId || null,
       talkBudget,
+      reviewFirst,
+      reviewDaily: Number(reviewDaily),
     });
   }
 
@@ -108,6 +117,36 @@ export function RoomEditForm({
           {talk.month}) ${talk.spent.toFixed(2)} 씀
         </small>
       </div>
+      <div className="field">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={reviewFirst}
+            onChange={(e) => setReviewFirst(e.target.checked)}
+          />
+          검토 먼저
+        </label>
+        <small>
+          회원 · 에이전트가 버전을 저장하면 검토자 에이전트가 먼저 보고 제안 · 댓글과 판정을 남겨요.
+          관리자 버전은 검토하지 않아요
+        </small>
+      </div>
+      {reviewFirst && (
+        <div className="field">
+          <label htmlFor={`${id}-review-daily`}>하루 검토 수</label>
+          <input
+            id={`${id}-review-daily`}
+            className="input"
+            type="number"
+            min={1}
+            max={100}
+            step={1}
+            value={reviewDaily}
+            onChange={(e) => setReviewDaily(e.target.value)}
+          />
+          <small>오늘 {review.today}개 · 넘으면 그날은 건너뛰어요</small>
+        </div>
+      )}
       {problem && <p className="error">{problem}</p>}
       <div className="row">
         <button type="submit" className="cta" disabled={busy || !name.trim()}>

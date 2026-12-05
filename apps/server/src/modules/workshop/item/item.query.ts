@@ -4,7 +4,13 @@ import { type Actor, BaseQuery, BlobStore, Database, NotFound } from '../../plat
 import { RoomQuery } from '../room/room.query';
 import { RoomSeat } from '../room/room-seat.policy';
 import { comments, items, suggestions } from '../workshop.schema';
-import type { CommentRow, ItemRow, ItemVersionRow, SuggestionRow } from '../workshop.tables';
+import type {
+  CommentRow,
+  ItemRow,
+  ItemVersionRow,
+  ReviewRow,
+  SuggestionRow,
+} from '../workshop.tables';
 import type { RoomLookInput, VersionFileInput } from './item.input';
 import {
   CommentView,
@@ -20,8 +26,16 @@ import { ItemFiles } from './item-files.policy';
 /** 제안 한 줄 (목록에서는 body가 null) */
 type SuggestionLine = Omit<SuggestionRow, 'body'> & { body: string | null };
 
-/** 판 한 줄 (목록에서는 body가 null) */
-type VersionLine = Omit<ItemVersionRow, 'blob_hash' | 'source_blob_hash'> & { has_file: boolean };
+/** 판 한 줄 (목록에서는 body가 null), 그 판의 검토 (W3e-2, 없으면 칸이 null) */
+type VersionLine = Omit<ItemVersionRow, 'blob_hash' | 'source_blob_hash'> & {
+  has_file: boolean;
+  review_id: string | null;
+  review_state: ReviewRow['state'] | null;
+  review_verdict: ReviewRow['verdict'];
+  review_summary: string | null;
+  review_skip_reason: ReviewRow['skip_reason'];
+  review_ended_at: Date | null;
+};
 
 /**
  * 내려줄 판의 파일 하나. 그림 · PDF · 글자는 바로 보고, HTML 시안은 view=1일 때만 격리해서 연다
@@ -218,10 +232,15 @@ export class ItemQuery extends BaseQuery {
   /** 판들 (새것부터). withBody가 아니면 본문 없이 */
   private lines(itemIds: readonly string[], withBody: boolean): Promise<VersionLine[]> {
     return this.sql<VersionLine[]>`
-      SELECT id, item_id, n, ${withBody ? this.sql`body` : this.sql`NULL::text AS body`}, mime, bytes,
-        blob_hash IS NOT NULL AS has_file, source_bytes, penpot_revn, output_id, by_kind, by_id, engine, note, created_at
-      FROM workshop.item_versions WHERE item_id = ANY(${itemIds as string[]}::uuid[])
-      ORDER BY item_id, n DESC`;
+      SELECT v.id, v.item_id, v.n, ${withBody ? this.sql`v.body` : this.sql`NULL::text AS body`}, v.mime, v.bytes,
+        v.blob_hash IS NOT NULL AS has_file, v.source_bytes, v.penpot_revn, v.output_id, v.by_kind, v.by_id,
+        v.engine, v.note, v.created_at,
+        r.id AS review_id, r.state AS review_state, r.verdict AS review_verdict, r.summary AS review_summary,
+        r.skip_reason AS review_skip_reason, r.ended_at AS review_ended_at
+      FROM workshop.item_versions v
+      LEFT JOIN workshop.reviews r ON r.item_version_id = v.id
+      WHERE v.item_id = ANY(${itemIds as string[]}::uuid[])
+      ORDER BY v.item_id, v.n DESC`;
   }
 
   /** 열린 제안들 (먼저 온 것부터). withBody가 아니면 글 없이 */
@@ -229,7 +248,7 @@ export class ItemQuery extends BaseQuery {
     return this.sql<SuggestionLine[]>`
       SELECT id, space_id, room_id, item_id, base_n,
         ${withBody ? this.sql`body` : this.sql`NULL::text AS body`}, note, by_kind, by_id, engine, state,
-        accepted, dropped, closed_at, closed_by_kind, closed_by_id, version, created_at
+        accepted, dropped, closed_at, closed_by_kind, closed_by_id, review_id, version, created_at
       FROM workshop.suggestions
       WHERE item_id = ANY(${itemIds as string[]}::uuid[]) AND state = 'open'
       ORDER BY item_id, created_at`;
@@ -242,7 +261,24 @@ export class ItemQuery extends BaseQuery {
   ): ItemView {
     return new ItemView(
       item,
-      versions.filter((v) => v.item_id === item.id).map((v) => new ItemVersionView(v)),
+      versions
+        .filter((v) => v.item_id === item.id)
+        .map(
+          (v) =>
+            new ItemVersionView(
+              v,
+              v.review_id === null || v.review_state === null
+                ? null
+                : {
+                    id: v.review_id,
+                    state: v.review_state,
+                    verdict: v.review_verdict,
+                    summary: v.review_summary ?? '',
+                    skip_reason: v.review_skip_reason,
+                    ended_at: v.review_ended_at,
+                  },
+            ),
+        ),
       open.filter((s) => s.item_id === item.id).map((s) => new SuggestionView(s)),
     );
   }

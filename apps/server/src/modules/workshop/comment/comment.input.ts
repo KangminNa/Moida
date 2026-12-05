@@ -8,6 +8,8 @@ export class CommentInput extends BaseRequest {
     readonly body: string,
     readonly itemVersionId: string | null,
     readonly anchor: Readonly<Record<string, unknown>> | null,
+    /** 검토 에이전트의 교정이면 그 검토 (MCP만, W3e-2) */
+    readonly reviewId: string | null = null,
   ) {
     super();
   }
@@ -25,10 +27,14 @@ export class CommentInput extends BaseRequest {
     });
   }
 
-  /** MCP room_comment { body, item_version_id?, anchor? } (W1b-3) */
+  /** MCP room_comment { body, item_version_id?, anchor?, review_id? } (W1b-3, 검토 W3e-2) */
   static fromTool(raw: unknown): CommentInput {
     const body = (raw ?? {}) as Record<string, unknown>;
-    return CommentInput.from({ ...body, itemVersionId: body.item_version_id });
+    const base = CommentInput.from({ ...body, itemVersionId: body.item_version_id });
+    const reviewId = BaseRequest.read(body, (f) =>
+      f.optionalText('review_id', 36) === null ? null : f.uuid('review_id'),
+    );
+    return new CommentInput(base.body, base.itemVersionId, base.anchor, reviewId);
   }
 }
 

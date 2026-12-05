@@ -16,7 +16,7 @@
         "agentId?",
         "priority?"
       ],
-      "from": ["vault", "plugin", "search"]
+      "from": ["vault", "plugin", "search", "workshop"]
     },
     "task.agentless.requested": {
       "fields": ["requestId", "kind", "title", "targetKind", "targetId", "baseVersion"],

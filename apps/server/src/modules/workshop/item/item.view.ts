@@ -2,6 +2,7 @@ import type {
   CommentRow,
   ItemRow,
   ItemVersionRow,
+  ReviewRow,
   RoomRow,
   SuggestionRow,
 } from '../workshop.tables';
@@ -30,6 +31,10 @@ export class ItemVersionView {
         | 'created_at'
       >
     >,
+    /** 이 판의 검토 (W3e-2, 검토 먼저를 켠 작업의 회원 · 에이전트 판) */
+    private readonly review: Readonly<
+      Pick<ReviewRow, 'id' | 'state' | 'verdict' | 'summary' | 'skip_reason' | 'ended_at'>
+    > | null = null,
   ) {}
 
   toJSON() {
@@ -48,6 +53,16 @@ export class ItemVersionView {
       byId: r.by_id,
       engine: r.engine,
       note: r.note,
+      review: this.review
+        ? {
+            id: this.review.id,
+            state: this.review.state,
+            verdict: this.review.verdict,
+            summary: this.review.summary,
+            skipReason: this.review.skip_reason,
+            endedAt: this.review.ended_at?.toISOString() ?? null,
+          }
+        : null,
       createdAt: r.created_at.toISOString(),
     };
   }
@@ -77,6 +92,7 @@ export class SuggestionView {
       accepted: r.accepted,
       dropped: r.dropped,
       closedAt: r.closed_at?.toISOString() ?? null,
+      reviewId: r.review_id,
       version: r.version,
       createdAt: r.created_at.toISOString(),
     };
@@ -136,6 +152,7 @@ export class CommentView {
       byId: r.by_id,
       resolved: r.resolved_at !== null,
       resolvedAt: r.resolved_at?.toISOString() ?? null,
+      reviewId: r.review_id,
       version: r.version,
       createdAt: r.created_at.toISOString(),
     };

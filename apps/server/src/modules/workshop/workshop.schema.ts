@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { BriefLineByKind, BriefLineEndedBy, BriefLineSection, CommentByKind, GrantRole, GrantState, GrantVia, ItemByKind, ItemDraftUpdatedByKind, ItemKind, ItemVersionByKind, JoinLinkRole, PenpotMemberRole, RoomKeyRevokedBy, RoomKind, RoomRequestState, RoomState, SuggestionByKind, SuggestionClosedByKind, SuggestionState } from './workshop.tables';
+import type { BriefLineByKind, BriefLineEndedBy, BriefLineSection, CommentByKind, GrantRole, GrantState, GrantVia, ItemByKind, ItemDraftUpdatedByKind, ItemKind, ItemVersionByKind, JoinLinkRole, PenpotMemberRole, ReviewSkipReason, ReviewState, ReviewVerdict, RoomKeyRevokedBy, RoomKind, RoomRequestState, RoomState, SuggestionByKind, SuggestionClosedByKind, SuggestionState } from './workshop.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const workshopSchema = pgSchema('workshop');
@@ -38,6 +38,7 @@ export const comments = workshopSchema.table('comments', {
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   space_id: uuid('space_id').notNull(),
+  review_id: uuid('review_id'),
 });
 
 /** workshop.grants */
@@ -158,6 +159,23 @@ export const penpotSettings = workshopSchema.table('penpot_settings', {
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
 });
 
+/** workshop.reviews */
+export const reviews = workshopSchema.table('reviews', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  room_id: uuid('room_id').notNull(),
+  item_id: uuid('item_id').notNull(),
+  item_version_id: uuid('item_version_id').notNull(),
+  state: text('state').$type<ReviewState>().notNull(),
+  skip_reason: text('skip_reason').$type<ReviewSkipReason>(),
+  verdict: text('verdict').$type<ReviewVerdict>(),
+  summary: text('summary').notNull(),
+  opened_at: timestamp('opened_at', { withTimezone: true }),
+  ended_at: timestamp('ended_at', { withTimezone: true }),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
 /** workshop.room_keys */
 export const roomKeys = workshopSchema.table('room_keys', {
   id: uuid('id').notNull(),
@@ -207,6 +225,8 @@ export const rooms = workshopSchema.table('rooms', {
   penpot_team_id: uuid('penpot_team_id'),
   penpot_project_id: uuid('penpot_project_id'),
   talk_budget_micros: bigint('talk_budget_micros', { mode: 'number' }),
+  review_first: boolean('review_first').notNull(),
+  review_daily: integer('review_daily').notNull(),
 });
 
 /** workshop.suggestions */
@@ -229,4 +249,5 @@ export const suggestions = workshopSchema.table('suggestions', {
   closed_by_id: uuid('closed_by_id'),
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  review_id: uuid('review_id'),
 });

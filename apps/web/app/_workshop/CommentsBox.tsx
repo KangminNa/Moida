@@ -78,7 +78,8 @@ export function CommentsBox({
         <div className="item-main">
           <small>
             {no !== null && <span className="pin inline">{no}</span>}
-            {BY_LABELS[c.byKind]} · {when(c.createdAt)}
+            {BY_LABELS[c.byKind]}
+            {c.reviewId ? ' · 검토' : ''} · {when(c.createdAt)}
           </small>
           {at && 'quote' in at && <blockquote className="comment-quote">{at.quote}</blockquote>}
           <span className="pre-wrap">{c.body}</span>

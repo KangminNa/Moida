@@ -36,6 +36,10 @@ import { PenpotSyncService } from './penpot/penpot-sync.service';
 import { RequestController } from './request/request.api';
 import { RequestQuery } from './request/request.query';
 import { RequestService } from './request/request.service';
+import { ReviewQueueHandler } from './review/review.handler';
+import { ReviewJob } from './review/review.job';
+import { ReviewQuery } from './review/review.query';
+import { ReviewService } from './review/review.service';
 import { RoomController } from './room/room.api';
 import { RoomQuery } from './room/room.query';
 import { RoomService } from './room/room.service';
@@ -63,6 +67,10 @@ import { WorkshopTools } from './workshop-tools';
     PenpotImportService,
     CommentService,
     SuggestionService,
+    ReviewQuery,
+    ReviewService,
+    ReviewQueueHandler,
+    ReviewJob,
     BriefQuery,
     BriefService,
     RequestQuery,
@@ -117,6 +125,8 @@ export class WorkshopModule implements OnModuleInit {
     private readonly penpotSettings: PenpotSettingService,
     private readonly roomKeys: RoomKeys,
     private readonly keys: RoomKeyQuery,
+    private readonly reviewQueue: ReviewQueueHandler,
+    private readonly reviewJob: ReviewJob,
   ) {}
 
   onModuleInit(): void {
@@ -140,6 +150,9 @@ export class WorkshopModule implements OnModuleInit {
       talkBudget: (sql, spaceId, roomId) => TalkQuery.budget(sql, spaceId, roomId),
     });
     // 회원의 AI 토큰 (W3d): account의 ActorGuard가 /mcp에서 토큰의 자리를 묻는다
+    // 검토 먼저 (W3e-2): 버전이 저장되면 줄 세우고, 때가 되면 검토 에이전트의 일을 연다
+    this.workers.on(ReviewQueueHandler.TOPIC, this.reviewQueue);
+    this.workers.every(this.reviewJob, ReviewJob.EVERY_MS);
     this.roomKeys.register({ open: (token, now) => this.keys.open(token, now) });
     this.rotation.register('Penpot 토큰', (actor) => this.penpotSettings.resealSecrets(actor));
   }

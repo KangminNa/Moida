@@ -78,6 +78,19 @@ export class AgentEdit {
     return lead;
   }
 
+  /**
+   * 공간의 역할 에이전트 하나 (preset, 작업장 W3e-2 검토). 대표를 먼저 갖춰 새 공간이면 역할 에이전트도 함께 생긴다.
+   * 없으면 (휴지통에 있으면) RuleViolation
+   */
+  async role(key: string, now: Date): Promise<Agent> {
+    await this.lead(now);
+    const found = (await new AgentRepository(this.tx).presets(this.spaceId)).find(
+      (a) => a.preset === key,
+    );
+    if (!found) throw new RuleViolation(`역할 에이전트(${key})가 없어요 (서버를 다시 켜면 생겨요)`);
+    return found;
+  }
+
   /** 그 에이전트만 잠근다. 러너 · 검토자는 같은 공간의 것만 (없으면 404) */
   async update(req: UpdateAgentInput): Promise<Agent> {
     await this.assertKnownTools(req.changes.external_tools);

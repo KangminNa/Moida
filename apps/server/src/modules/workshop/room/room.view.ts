@@ -96,6 +96,8 @@ export class RoomDetailView {
     private readonly talkBudget: number | null,
     private readonly talkSpent: number,
     private readonly month: string,
+    /** 검토 먼저 (W3e-2): 켬 · 하루 수 · 오늘 연 수 (Asia/Seoul, 건너뛴 것 빼고) */
+    private readonly review: { on: boolean; daily: number; today: number },
   ) {}
 
   toJSON() {
@@ -110,6 +112,7 @@ export class RoomDetailView {
         spent: this.talkSpent / RoomDetailView.MICROS,
         month: this.month,
       },
+      review: this.review,
     };
   }
 }

@@ -6,7 +6,7 @@ import { api, uploadFile } from '../_lib/client-api';
 import { useAction } from '../_lib/use-action';
 import { when } from '../_task/labels';
 import { FilePick } from './FilePick';
-import { BY_LABELS, engineLabel, ITEM_KIND_LABELS } from './labels';
+import { BY_LABELS, engineLabel, ITEM_KIND_LABELS, reviewLabel } from './labels';
 import { useItem } from './live';
 import type { Comment, Item, Room, Suggestion } from './types';
 import { VersionCompare } from './VersionCompare';
@@ -165,7 +165,9 @@ export function ItemDetail({
             type="button"
             className="chip"
             aria-pressed={v.id === shown?.id}
-            title={[BY_LABELS[v.byKind], v.note, when(v.createdAt)].filter(Boolean).join(' · ')}
+            title={[BY_LABELS[v.byKind], v.note, reviewLabel(v.review), when(v.createdAt)]
+              .filter(Boolean)
+              .join(' · ')}
             onClick={() => setPicked(v.id)}
           >
             v{v.n}
@@ -202,7 +204,11 @@ export function ItemDetail({
             v{shown.n} · {BY_LABELS[shown.byKind]}
             {shown.engine ? ` (${engineLabel(shown.engine)})` : ''} · {when(shown.createdAt)}
             {shown.note ? ` · ${shown.note}` : ''}
+            {reviewLabel(shown.review) ? ` · ${reviewLabel(shown.review)}` : ''}
           </small>
+          {shown.review?.state === 'done' && shown.review.summary && (
+            <p className="note">검토 요약: {shown.review.summary}</p>
+          )}
           <VersionPane
             key={shown.id}
             roomId={room.id}

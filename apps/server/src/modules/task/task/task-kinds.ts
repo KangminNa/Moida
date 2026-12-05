@@ -46,7 +46,7 @@ export class TaskKinds {
         plugin?: { name: string; tool: string };
         tools?: readonly string[];
         settings?: readonly string[];
-        agent?: 'lead';
+        agent?: string;
         reads?: readonly string[];
         billing?: 'api_key';
         closed?: string;
@@ -88,6 +88,15 @@ export class TaskKinds {
   /** 담당을 비워도 대표가 맡는 종류인가 */
   static forLead(kind: string): boolean {
     return (TaskKinds.ALL as Record<string, { agent?: string }>)[kind]?.agent === 'lead';
+  }
+
+  /**
+   * 담당을 비워도 그 역할 에이전트가 맡는 종류의 역할 열쇠 (task-kinds.json의 agent가 lead가 아닌 역할 이름,
+   * 작업장 W3e-2 room_review는 reviewer). 아니면 null
+   */
+  static roleOf(kind: string): string | null {
+    const agent = (TaskKinds.ALL as Record<string, { agent?: string }>)[kind]?.agent;
+    return agent && agent !== 'lead' ? agent : null;
   }
 
   /** 작업 토큰의 읽기 허락으로 봉인할 payload의 id들 (task-kinds.json의 reads) */

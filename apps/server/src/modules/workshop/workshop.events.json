@@ -20,6 +20,9 @@
     },
     "workshop.request.changed": {
       "fields": ["requestId", "roomId", "memberId", "state"]
+    },
+    "workshop.review.changed": {
+      "fields": ["roomId", "itemId", "reviewId", "state"]
     }
   }
 }

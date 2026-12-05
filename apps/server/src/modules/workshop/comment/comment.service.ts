@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type Actor, BaseService, Database, NotFound } from '../../platform';
 import { ItemQuery } from '../item/item.query';
 import type { CommentView } from '../item/item.view';
+import { ReviewQuery } from '../review/review.query';
 import { RoomQuery } from '../room/room.query';
 import { Comment } from './comment';
 import type { CommentInput, ResolveInput } from './comment.input';
@@ -15,11 +16,14 @@ export class CommentService extends BaseService {
     db: Database,
     private readonly rooms: RoomQuery,
     private readonly items: ItemQuery,
+    private readonly reviews: ReviewQuery,
   ) {
     super(db);
   }
 
   async create(actor: Actor, roomId: string, req: CommentInput): Promise<CommentView> {
+    // 검토 에이전트의 교정 (W3e-2): 그 일의 열린 검토여야 (아니면 404 · 409)
+    if (req.reviewId !== null) await this.reviews.openFor(actor, req.reviewId, roomId);
     const seat = await this.rooms.seat(actor, roomId, true);
     seat.assertMay('comment');
     return this.transaction(async (tx) => {
@@ -32,6 +36,7 @@ export class CommentService extends BaseService {
         req.anchor,
         seat.by,
         new Date(),
+        req.reviewId,
       );
       await repo.save(comment);
       return comment.view();

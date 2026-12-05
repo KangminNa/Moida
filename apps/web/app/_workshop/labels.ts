@@ -1,4 +1,4 @@
-import type { BriefLine, GrantLine, Item, Role, Room, RoomRequest } from './types';
+import type { BriefLine, GrantLine, Item, ItemVersion, Role, Room, RoomRequest } from './types';
 
 // 작업장의 값 → 화면 문구 (docs/작업장.md 5장 권한, 4.1 결과물 종류)
 
@@ -74,3 +74,23 @@ export const TALK_CLOSED_LABELS: Readonly<Record<string, string>> = {
   talk_no_engine: '지금은 대화할 수 없어요. 관리자에게 알려 주세요',
   talk_budget: '이번 달 대화 예산을 다 썼어요',
 };
+
+type VersionReview = NonNullable<ItemVersion['review']>;
+
+/** 검토 먼저 (W3e-2): 판정 */
+export const REVIEW_VERDICT_LABELS: Record<NonNullable<VersionReview['verdict']>, string> = {
+  pass: '통과',
+  fix: '고칠 것',
+  reject: '다시',
+};
+
+/** 버전의 검토 한 마디 (검토가 없으면 null) */
+export function reviewLabel(review: ItemVersion['review']): string | null {
+  if (!review) return null;
+  if (review.state === 'done' && review.verdict)
+    return `검토 ${REVIEW_VERDICT_LABELS[review.verdict]}`;
+  if (review.state === 'queued') return '검토 대기';
+  if (review.state === 'open') return '검토 중';
+  if (review.state === 'failed') return '검토 못 함';
+  return review.skipReason === 'daily_limit' ? '검토 건너뜀 (하루 수)' : null;
+}

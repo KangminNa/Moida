@@ -20,10 +20,11 @@
 - `talk/`: 회원의 대화 (W3c, [작업장](../../../../../docs/작업장.md) 14.3). 예산은 작업의 칸 `talk_budget_micros`(`Room` RULES, 1~`BUDGET_MAX`, null이면 닫힘, `EditRoomInput`의 `talkBudget` USD), 문은 `TalkGate`(예산 없음 `talk_closed` → API 키 엔진 없음 `talk_no_engine` → 이번 달(UTC) 다 씀 `talk_budget`, 422). 회원 자리는 `RoomQuery.talkSeat`(관리자 · 에이전트 403 `member`, 대화 권한 미만 403 `room_role`). 읽기 `TalkQuery.read`, 보내기 `TalkService.send`(문을 본 트랜잭션에서 platform `RoomTalks.send`). 대화 · 일 · 쓴 돈은 task가 가지고 platform `RoomTalks`로 부른다. task가 하위 작업을 맡길 때의 예산은 `JobRooms.talkBudget`에 `TalkQuery.budget`(보관하지 않은 작업만)을 등록한다. `RoomDetailView`의 `talk { budget, spent, month }`. `TalkController`(`api/rooms/:id/talk`)
 - `key/`: 참여자의 AI 토큰 (W3d, [작업장](../../../../../docs/작업장.md) 14.4). `RoomKey`(`room_keys`: 이름 40자 · 90일 · 회원 × 작업마다 3개 `room_key_max`(`RoomKeyRepository.liveOf`가 advisory lock 안에서 센다), 지우지 않고 `revoke`). `RoomKeyService`(만들기: 편집 권한 이상의 회원만, 원문은 응답에 한 번 · 끊기: 자기 것 · 관리자), `RoomKeyQuery`(목록, `open`: 해시로 찾아 살아 있고 탈퇴하지 않은 회원이면 자리 · 5분마다 `last_used_at`). `open`은 platform `RoomKeys`에 등록하고, `RoomKeyActor`의 도구 호출은 `RoomQuery.seat`가 그 작업만 · 지금 권한으로 · 키마다 한 시간 쓰기 120번으로 보고 버전에 `engine = own_ai`를 남긴다
 - `suggestion/`: AI 제안 (W3e-1, [작업장](../../../../../docs/작업장.md) 14.5). 만들기는 결과물이 한다: `ItemService.put`(MCP `room_put`)이 이미 있는 글이면 `Item.suggest`(판이 아니라 제안, 결과물의 version은 그대로, 글마다 열린 것 `SUGGESTION_OPEN_MAX` 10 `suggestion_full`)로 `ItemRepository.saveParts`가 넣는다. 이 폴더는 닫기만: `Suggestion.close`(사람만, 받은 · 버린 수) · `SuggestionService` · `api/room-suggestions/:id/close`. 읽기는 `ItemQuery`(결과물 하나의 열린 제안은 글까지, 판 목록은 글 없이). 비교 · 받기는 웹 편집기가 한다
+- `review/`: 검토 먼저 (W3e-2, [작업장](../../../../../docs/작업장.md) 14.6). `Review`(`reviews`: 버전마다 하나, queued → open → done · failed, queued → skipped(newer · daily_limit · off), 앞으로만). 작업의 칸 `review_first` · `review_daily`(`Room` RULES, 1~100, 기본 20). `ReviewQueueHandler`(`workshop.item.versioned` → `ReviewService.queue`: 관리자 버전 · 꺼진 작업은 건너뜀, 하루 수는 `ReviewQuery.today`) · `ReviewJob`(1분마다, `Review.WAIT_MS` 2분 뒤 마지막 버전이면 `task.task.requested` kind `room_review`, `OVERDUE_MS` 30분 지나면 failed). 교정은 `room_put` · `room_comment`의 `review_id`(`ReviewQuery.openFor`: 그 검토 일의 토큰 · 열린 검토만, 줄에 `review_id`), 판정 MCP `room_review_done`(`ReviewService.finish`, fix · reject는 교정이 있어야 `review_empty`). 읽기는 `ItemQuery`가 버전마다 붙인다. `RoomDetailView.review { on, daily, today }`
 - `member/`: 회원의 입구 `api/w` (invites/accept · join · rooms · rooms/:id). 요청자는 account `ActorGuard`의 platform `MemberActor`, 쓰기는 platform `SameSiteGuard`
 
 ## 소유 데이터
-스키마 `workshop`: rooms, grants, invites, join_links, items, item_versions(추가만), item_drafts(쓰는 중 상태, 덮어씀), comments, brief_lines(추가만, 끝냄 · 제안만 바뀜), room_requests(지우지 않음, 상태는 한 번만), room_keys(지우지 않고 끊음), suggestions(글은 고치지 않음 · 지우지 않음, 닫기만), penpot_settings, penpot_members(맞추기의 사본, 덮어씀 · 지움)
+스키마 `workshop`: rooms, grants, invites, join_links, items, item_versions(추가만), item_drafts(쓰는 중 상태, 덮어씀), comments, brief_lines(추가만, 끝냄 · 제안만 바뀜), room_requests(지우지 않음, 상태는 한 번만), room_keys(지우지 않고 끊음), suggestions(글은 고치지 않음 · 지우지 않음, 닫기만), reviews(지우지 않음, 상태는 앞으로만), penpot_settings, penpot_members(맞추기의 사본, 덮어씀 · 지움)
 
 ## 데이터 묶음
 - 작업: rooms
@@ -33,6 +34,7 @@
 - 댓글: comments
 - 작업 기억: brief_lines
 - 요청: room_requests
+- 검토: reviews (교정은 댓글 · 제안의 `review_id`)
 - Penpot 설정: penpot_settings / 맞춘 상태: penpot_members (작업 · 회원마다)
 
 ## 내보내는 이벤트
@@ -42,9 +44,12 @@
 - `workshop.comment.changed` `{ roomId, commentId }` (댓글 쓰기 · 끝냄)
 - `workshop.brief.changed` `{ roomId, lineId }` (기억 줄 더함 · 끝냄 · 제안 · 정함)
 - `workshop.request.changed` `{ requestId, roomId, memberId, state }` (요청 · 정함 · 거둠)
+- `workshop.review.changed` `{ roomId, itemId, reviewId, state }` (검토 줄 섬 · 열림 · 끝남)
+- `task.task.requested` (task의 주제): 검토를 열 때 `{ requestId: room-review:<검토>, kind: room_review, payload: { room_id, reviewId, itemId, itemVersionId }, priority: -3 }`
 - 알림 (`WorkshopNotices`): 참여 청함(즉시, `workshop.grant.changed`의 state requested, 정하면 읽음으로), 작업장 요청(즉시 `workshop.request.pending`, 정하거나 거두면 읽음으로)
 
 ## 받는 이벤트
+- `workshop.item.versioned` → `ReviewQueueHandler`: 검토 먼저를 켠 작업의 회원 · 에이전트 버전이면 검토 한 줄 (버전마다 하나)
 - `workshop.grant.changed` · `workshop.room.changed` → `PenpotSyncHandler`: 그 작업(프로젝트면 그 아래 디자인 작업들)의 Penpot 팀을 맞춘다. 팀이 없으면 건너뛰고, 실패하면 던져 다시 시도
 
 ## 써도 되는 모듈

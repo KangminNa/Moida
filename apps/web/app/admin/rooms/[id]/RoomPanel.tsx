@@ -93,6 +93,11 @@ export function RoomPanel({
             <small>
               회원 대화 이번 달 ${d.talk.spent.toFixed(2)} / ${d.talk.budget.toFixed(2)}
             </small>
+          )}{' '}
+          {d.review.on && (
+            <small>
+              검토 먼저 · 오늘 {d.review.today}/{d.review.daily}
+            </small>
           )}
         </div>
         {!editing && (
@@ -124,6 +129,7 @@ export function RoomPanel({
           key={room.version}
           room={room}
           talk={d.talk}
+          review={d.review}
           projects={(projects.data?.items ?? []).filter(
             (p) => (p.archivedAt === null && p.kind !== 'app') || p.id === room.projectId,
           )}

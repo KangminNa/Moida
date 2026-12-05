@@ -3,19 +3,32 @@ import type { BaseTool, ToolTextBody } from '../platform';
 import { RoomBriefTool } from './brief/brief.tool';
 import { RoomCommentTool } from './comment/comment.tool';
 import { RoomPutTool, RoomTool } from './item/item.tool';
+import { RoomReviewDoneTool } from './review/review.tool';
 import texts from './workshop.tools.ko.json';
 
 // workshop이 AI에게 여는 MCP 도구 목록 (docs/작업장.md 12.6). 새 도구는 여기에만 더한다 (mcp 모듈은 모으기만 한다)
 @Injectable()
 export class WorkshopTools {
   /** 도구 클래스: WorkshopModule이 providers에 펼친다 */
-  static readonly PROVIDERS = [RoomTool, RoomPutTool, RoomCommentTool, RoomBriefTool];
+  static readonly PROVIDERS = [
+    RoomTool,
+    RoomPutTool,
+    RoomCommentTool,
+    RoomBriefTool,
+    RoomReviewDoneTool,
+  ];
 
   readonly tools: readonly BaseTool[];
   /** 도구의 설명 · 칸 설명 (AI가 읽는 글) */
   readonly texts: Readonly<Record<string, ToolTextBody>> = texts;
 
-  constructor(room: RoomTool, put: RoomPutTool, comment: RoomCommentTool, brief: RoomBriefTool) {
-    this.tools = [room, put, comment, brief];
+  constructor(
+    room: RoomTool,
+    put: RoomPutTool,
+    comment: RoomCommentTool,
+    brief: RoomBriefTool,
+    reviewDone: RoomReviewDoneTool,
+  ) {
+    this.tools = [room, put, comment, brief, reviewDone];
   }
 }

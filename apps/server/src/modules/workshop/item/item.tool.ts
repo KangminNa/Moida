@@ -46,6 +46,7 @@ export class RoomPutTool extends BaseTool {
       body: { type: 'string', maxLength: 200_000 },
       output_id: { type: 'string', format: 'uuid' },
       note: { type: 'string', maxLength: 300 },
+      review_id: { type: 'string', format: 'uuid' },
     },
   };
 

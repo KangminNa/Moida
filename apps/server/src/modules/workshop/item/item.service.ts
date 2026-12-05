@@ -11,6 +11,7 @@ import {
   type Sql,
 } from '../../platform';
 import { OutputQuery, TaskRoomQuery } from '../../task';
+import { ReviewQuery } from '../review/review.query';
 import { RoomQuery } from '../room/room.query';
 import type { RoomSeat } from '../room/room-seat.policy';
 import type { ItemRow } from '../workshop.tables';
@@ -38,6 +39,7 @@ export class ItemService extends BaseService {
     private readonly outputs: OutputQuery,
     private readonly items: ItemQuery,
     private readonly work: TaskRoomQuery,
+    private readonly reviews: ReviewQuery,
   ) {
     super(db);
   }
@@ -147,6 +149,9 @@ export class ItemService extends BaseService {
       return this.items.putResult(actor, id, null);
     }
     const body = req.body ?? '';
+    // 검토 에이전트의 교정 (W3e-2): 그 일의 열린 검토여야 (아니면 404 · 409)
+    const review =
+      req.reviewId === null ? null : await this.reviews.openFor(actor, req.reviewId, seat.room.id);
     const ids = await this.transaction(async (tx) => {
       const idem = once(tx);
       const before = await idem?.previous();
@@ -170,9 +175,11 @@ export class ItemService extends BaseService {
       } else {
         // 이미 있는 글이면 판이 아니라 제안 (W3e-1): 사람이 문단마다 골라 받는다. 제목은 바꾸지 않는다
         item = await this.lockIn(repo, seat, req.itemId);
+        if (req.reviewId !== null && review?.item_id !== item.id)
+          throw new RuleViolation('검토하는 결과물에만 교정을 남겨요').because('review_item');
         const open = await repo.openSuggestions(item.id);
         const baseN = (await repo.nextN(item.id)) - 1;
-        item.suggest(baseN, body, seat.by, seat.engine, req.note, open, now);
+        item.suggest(baseN, body, seat.by, seat.engine, req.note, open, now, req.reviewId);
       }
       item.via(seat.engine);
       await repo.save(item);

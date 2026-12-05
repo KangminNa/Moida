@@ -14,6 +14,7 @@ export class Comment extends TableEntity<CommentRow, CommentNew> {
     anchor: Readonly<Record<string, unknown>> | null,
     by: [CommentRow['by_kind'], string | null],
     now: Date,
+    reviewId: string | null = null,
   ): Comment {
     const text = body.trim();
     if (text.length < 1 || text.length > 2000)
@@ -31,6 +32,7 @@ export class Comment extends TableEntity<CommentRow, CommentNew> {
         by_kind: by[0],
         by_id: by[1],
         resolved_at: null,
+        review_id: reviewId,
         created_at: now,
       },
       true,

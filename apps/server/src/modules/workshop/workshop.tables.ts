@@ -46,6 +46,7 @@ export interface CommentRow {
   version: number;
   created_at: Date;
   space_id: string;
+  review_id: string | null;
 }
 export type CommentNew = Partial<CommentRow> & Pick<CommentRow, 'id' | 'room_id' | 'body' | 'by_kind' | 'space_id'>;
 
@@ -202,6 +203,33 @@ export interface PenpotSettingRow {
 }
 export type PenpotSettingNew = Partial<PenpotSettingRow> & Pick<PenpotSettingRow, 'id' | 'space_id'>;
 
+/** workshop.reviews.state (값 목록 CHECK) */
+export const REVIEW_STATE = ['queued', 'open', 'done', 'skipped', 'failed'] as const;
+export type ReviewState = (typeof REVIEW_STATE)[number];
+/** workshop.reviews.skip_reason (값 목록 CHECK) */
+export const REVIEW_SKIP_REASON = ['newer', 'daily_limit', 'off'] as const;
+export type ReviewSkipReason = (typeof REVIEW_SKIP_REASON)[number];
+/** workshop.reviews.verdict (값 목록 CHECK) */
+export const REVIEW_VERDICT = ['pass', 'fix', 'reject'] as const;
+export type ReviewVerdict = (typeof REVIEW_VERDICT)[number];
+/** workshop.reviews */
+export interface ReviewRow {
+  id: string;
+  space_id: string;
+  room_id: string;
+  item_id: string;
+  item_version_id: string;
+  state: ReviewState;
+  skip_reason: ReviewSkipReason | null;
+  verdict: ReviewVerdict | null;
+  summary: string;
+  opened_at: Date | null;
+  ended_at: Date | null;
+  version: number;
+  created_at: Date;
+}
+export type ReviewNew = Partial<ReviewRow> & Pick<ReviewRow, 'id' | 'space_id' | 'room_id' | 'item_id' | 'item_version_id'>;
+
 /** workshop.room_keys.revoked_by (값 목록 CHECK) */
 export const ROOM_KEY_REVOKED_BY = ['member', 'owner'] as const;
 export type RoomKeyRevokedBy = (typeof ROOM_KEY_REVOKED_BY)[number];
@@ -265,6 +293,8 @@ export interface RoomRow {
   penpot_team_id: string | null;
   penpot_project_id: string | null;
   talk_budget_micros: number | null;
+  review_first: boolean;
+  review_daily: number;
 }
 export type RoomNew = Partial<RoomRow> & Pick<RoomRow, 'id' | 'space_id' | 'kind' | 'name'>;
 
@@ -297,5 +327,6 @@ export interface SuggestionRow {
   closed_by_id: string | null;
   version: number;
   created_at: Date;
+  review_id: string | null;
 }
 export type SuggestionNew = Partial<SuggestionRow> & Pick<SuggestionRow, 'id' | 'space_id' | 'room_id' | 'item_id' | 'base_n' | 'body' | 'by_kind'>;
