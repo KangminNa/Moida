@@ -112,8 +112,6 @@ describe('탭의 주인 (2026-12-03)', () => {
     assert.equal(live.touch('s1', 'Z', 0), null, '일의 탭이 아니면 쥐지 않는다');
     assert.equal(live.touch('s1', 'B', 0), null, '관문이 없는 일(둘러보기)은 쥐지 않는다');
     assert.equal(live.touch('s2', 'A', 0), null, '다른 공간의 일은 쥐지 않는다');
-    assert.equal(live.recent('s1', MIN), true, '조작은 적는다 (콘솔 화면이 새 탭을 따라가지 않게)');
-    assert.equal(live.recent('s1', 3 * MIN + 1), false);
     const job = live.touch('s1', 'A', 0);
     assert.ok(job && LiveBrowser.owner(job, 9 * MIN) === 'me');
     live.touch('s1', 'A', 9 * MIN);

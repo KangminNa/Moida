@@ -52,8 +52,6 @@ export type LivePatch = {
 export type TabOwner = 'task' | 'me';
 
 export class LiveBrowser {
-  /** 마지막 조작 뒤 이만큼은 콘솔 화면이 새 탭으로 옮기지 않는다 (화면을 뺏지 않는다) */
-  static readonly RECENT_MS = 3 * 60_000;
   /** 알림이 이만큼 끊긴 일은 목록에서 뺀다 (러너가 죽었거나 일이 끝났는데 알리지 못했다) */
   static readonly STALE_MS = 2 * 60_000;
   /** 끝난 일은 이만큼 남겨 옆 칸이 마지막 화면을 보이게 한다 */
@@ -63,8 +61,6 @@ export class LiveBrowser {
   /** 관리자가 탭을 쥐는 때 (지나면 일에게 돌아간다). 조작할 때마다 다시 센다 */
   static readonly OWN_MS = 10 * 60_000;
 
-  /** 공간마다 관리자가 콘솔 화면을 마지막으로 조작한 때 */
-  private readonly touched = new Map<string, number>();
   private readonly jobs = new Map<string, LiveJob & { space: string }>();
   /** 바뀜을 기다리는 흘려보내기들 */
   private readonly waiters = new Set<() => void>();
@@ -93,7 +89,6 @@ export class LiveBrowser {
    * 쥔 일이 있으면 그 일
    */
   touch(space: string, tabId: string, now = Date.now()): LiveJob | null {
-    this.touched.set(space, now);
     const job = [...this.jobs.values()].find(
       (j) => j.space === space && j.tabId === tabId && LiveBrowser.takeable(j),
     );
@@ -102,12 +97,6 @@ export class LiveBrowser {
     job.holdUntil = now + LiveBrowser.OWN_MS;
     if (!was) this.bump();
     return job;
-  }
-
-  /** 최근에 관리자가 화면을 조작했는가 (콘솔 화면이 새 탭을 따라가지 않는다) */
-  recent(space: string, now = Date.now()): boolean {
-    const at = this.touched.get(space);
-    return at !== undefined && at + LiveBrowser.RECENT_MS > now;
   }
 
   /** 러너의 알림을 적는다. 관리자가 쥔 때는 러너가 바꾸지 못한다 (끝나거나 같이 하기로 멈추면 풀린다) */

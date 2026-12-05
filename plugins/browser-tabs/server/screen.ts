@@ -44,8 +44,8 @@ function viewOf(f: RequestFields, raw: unknown): ViewInput {
 
 /**
  * GET /api/p/browser-tabs/screen/stream?tab=&width=&slow=&follow=: 탭 목록과 고른 탭의 화면 그림을 SSE로 (관리자, 2026-11-29).
- * Chrome이 그림을 보내면 바로 내보내고, 연결이 느리면 밀린 그림을 버린다 (screen-stream.ts). follow=1이면 보는 중에 새로 생긴
- * 탭으로 옮긴다. 콘솔은 이것을 먼저 열고, 열리지 않으면 아래 긴 물음(GET screen)으로 돌아간다
+ * Chrome이 그림을 보내면 바로 내보내고, 연결이 느리면 밀린 그림을 버린다 (screen-stream.ts). follow=1이면 Chrome의 앞 탭이
+ * 바뀔 때 그 탭으로 옮긴다. 콘솔은 이것을 먼저 열고, 열리지 않으면 아래 긴 물음(GET screen)으로 돌아간다
  */
 export class ScreenStreamRead extends Read<ViewInput & { follow: boolean }> {
   readonly name = 'screenStream';
@@ -54,12 +54,11 @@ export class ScreenStreamRead extends Read<ViewInput & { follow: boolean }> {
   constructor(
     private readonly screen: BrowserScreenGateway,
     private readonly cast: ScreenCastGateway,
-    private readonly live?: LiveBrowser,
   ) {
     super();
   }
 
-  /** follow=1이면 새 탭을 따라간다 (콘솔의 화면. 승인 카드는 보내지 않는다) */
+  /** follow=1이면 Chrome의 앞 탭을 따라간다 (콘솔의 화면. 승인 카드는 보내지 않는다) */
   input(raw: unknown): ViewInput & { follow: boolean } {
     return this.fields(raw, (f) => ({
       ...viewOf(f, raw),
@@ -69,14 +68,10 @@ export class ScreenStreamRead extends Read<ViewInput & { follow: boolean }> {
 
   async run(
     _work: unknown,
-    actor: Actor,
+    _actor: Actor,
     input: ViewInput & { follow: boolean },
   ): Promise<ScreenStream> {
-    // 사람이 화면을 조작하는 중이면 새 탭으로 옮기지 않고 알리기만 (화면을 뺏지 않는다, 2026-11-30)
-    const live = this.live;
-    const space = actor.spaceId;
-    const busy = live && space ? () => live.recent(space) : () => false;
-    return new ScreenStream(this.screen, this.cast, input.tab, input.fit, input.follow, busy);
+    return new ScreenStream(this.screen, this.cast, input.tab, input.fit, input.follow);
   }
 }
 

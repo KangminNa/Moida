@@ -6,6 +6,7 @@ import { type ScreenCursor, ScreenPicture } from './ScreenPicture';
 import { ScreenStatus } from './ScreenStatus';
 import { deviceWidthOf, useScreenFeed } from './screen-feed';
 import { type ScreenBody, ScreenQueue } from './screen-queue';
+import { TabStrip } from './TabStrip';
 
 // 서버 브라우저 화면 (2026-11-14): 영상 없이 HTTPS로 화면 그림을 받고, 클릭 · 글자 · 키를 보낸다.
 // 그림은 SSE 하나로 밀려온다 (2026-11-29, screen-feed.ts. 안 되면 긴 물음). 그림 폭은 이 화면의 폭에 맞춘다.
@@ -199,31 +200,10 @@ export function Screen({
       {open && shown && (
         <>
           <div className="row">
-            <label className="field">
-              <span>탭 {feed.tabs.length}개 중 보는 탭</span>
-              <select
-                className="input"
-                value={feed.current ?? ''}
-                onChange={(e) => pick(e.target.value)}
-              >
-                {feed.tabs.map((t, i) => (
-                  <option key={t.id} value={t.id}>
-                    {i + 1}. {t.title || t.url}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <TabStrip tabs={feed.tabs} current={feed.current} pick={pick} />
             {feed.followed === feed.current && (
               <p className="note" role="status">
-                새 탭으로 옮겼어요
-              </p>
-            )}
-            {feed.opened && (
-              <p className="note" role="status">
-                자동 일이 새 탭을 열었어요{' '}
-                <button type="button" className="ghost" onClick={() => pick(feed.opened ?? '')}>
-                  보기
-                </button>
+                앞 탭으로 옮겼어요
               </p>
             )}
           </div>

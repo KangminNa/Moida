@@ -7,8 +7,8 @@ import { ScreenCastGateway } from './screen-cast.gateway';
 import { ScreenClear } from './screen-clear';
 import { ScreenStream } from './screen-stream';
 
-// 새 탭 따라가기 · 쿠키 · 캐시 지우기 (2026-11-29 "탭이 넘어가는데 그 탭을 몰라서", "캐시랑 쿠키 날리는 것도"):
-// 보는 중에 페이지가 새 탭을 열면 콘솔 화면이 그 탭으로 옮기고, 사람이 막 고른 탭 · 승인 카드 · 아직 빈 탭은 따라가지 않는다
+// 앞 탭 따라가기 · 쿠키 · 캐시 지우기 (2026-12-05 "탭이 잘 안따라가네", 2026-11-29 "캐시랑 쿠키 날리는 것도"):
+// 콘솔 화면은 Chrome의 앞 탭(목록의 맨 앞)이 바뀌면 그 탭으로 옮기고, 승인 카드 · 아직 빈 탭은 따라가지 않는다
 
 let cdp: FakeCdp;
 let screen: BrowserScreenGateway;
@@ -61,8 +61,14 @@ async function nextTabs(read: () => Promise<Event>): Promise<Event> {
 
 /** 페이지가 새 탭을 연다 (Chrome처럼 목록의 앞에) */
 const opens = (url: string) => cdp.targets.unshift({ id: E, type: 'page', title: '새 탭', url });
+/** Chrome에서 탭 하나를 앞으로 올린다 (목록의 맨 앞으로) */
+function raise(id: string): void {
+  const at = cdp.targets.findIndex((t) => t.id === id);
+  const [tab] = cdp.targets.splice(at, 1);
+  if (tab) cdp.targets.unshift(tab);
+}
 
-describe('새 탭 따라가기', () => {
+describe('앞 탭 따라가기', () => {
   test('보는 중에 생긴 탭으로 옮기고 followed로 알린다. 이어서 그 탭의 그림이 온다', async () => {
     const source = new ScreenStream(screen, casts, null, fit, true).readable();
     const read = reader(source);
@@ -82,17 +88,23 @@ describe('새 탭 따라가기', () => {
     }
   });
 
-  test('사람이 화면을 쓰는 중이면 옮기지 않고 opened로만 알린다 (2026-11-30 화면 뺏지 않기)', async () => {
-    const source = new ScreenStream(screen, casts, null, fit, true, () => true).readable();
+  test('Chrome에서 다른 탭을 앞으로 올리면 그 탭으로, 다시 올리면 돌아온다. 화면을 만진 뒤에도 같다', async () => {
+    cdp.targets.push({ id: E, type: 'page', title: '뒤 탭', url: 'https://back.example/' });
+    const source = new ScreenStream(screen, casts, null, fit, true).readable();
     const read = reader(source);
     try {
-      await read();
-      opens('https://new.example/');
-      const listed = await nextTabs(read);
-      assert.equal(listed.data.tab, A, '보던 탭 그대로');
-      assert.equal(listed.data.followed, null);
-      assert.equal(listed.data.opened, E, '자동 일이 새 탭을 열었어요 [보기]');
+      const first = await read();
+      assert.equal(first.data.tab, A);
+      raise(E);
+      const moved = await nextTabs(read);
+      assert.equal(moved.data.tab, E);
+      assert.equal(moved.data.followed, E);
+      raise(A);
+      const back = await nextTabs(read);
+      assert.equal(back.data.tab, A);
+      assert.equal(back.data.followed, A);
     } finally {
+      raise(A);
       source.destroy();
     }
   });
@@ -115,25 +127,24 @@ describe('새 탭 따라가기', () => {
     }
   });
 
-  test('사람이 막 고른 탭에서는 그사이 생긴 탭으로 옮기지 않는다', async () => {
-    const source = new ScreenStream(screen, casts, A, fit, true).readable();
+  test('콘솔에서 고른 탭으로 열면 첫 목록의 앞 탭으로 튕기지 않고, 그 탭이 앞에 오면 그대로', async () => {
+    cdp.targets.push({ id: E, type: 'page', title: '뒤 탭', url: 'https://back.example/' });
+    const source = new ScreenStream(screen, casts, E, fit, true).readable();
     const read = reader(source);
     try {
-      await read();
-      opens('https://new.example/');
+      const first = await read();
+      assert.equal(first.data.tab, E, '고른 탭');
+      raise(E);
       const listed = await nextTabs(read);
-      assert.equal(listed.data.tab, A);
-      assert.equal(listed.data.followed, null);
-      assert.ok(
-        (listed.data.tabs as { id: string }[]).some((t) => t.id === E),
-        '목록에는 보인다',
-      );
+      assert.equal(listed.data.tab, E);
+      assert.equal(listed.data.followed, null, '이미 보는 탭');
     } finally {
+      raise(A);
       source.destroy();
     }
   });
 
-  test('처음부터 있던 탭은 새 탭이 아니고, follow가 아니면(승인 카드) 옮기지 않는다', async () => {
+  test('처음 목록에서는 옮기지 않고 맨 앞 탭을 보이며, follow가 아니면(승인 카드) 옮기지 않는다', async () => {
     opens('https://before.example/');
     const source = new ScreenStream(screen, casts, null, fit, true).readable();
     const read = reader(source);
