@@ -5,6 +5,12 @@
     },
     "workshop.grant.changed": {
       "fields": ["grantId", "state", "roomId", "projectId"]
+    },
+    "workshop.item.versioned": {
+      "fields": ["roomId", "itemId", "n", "byKind"]
+    },
+    "workshop.comment.changed": {
+      "fields": ["roomId", "commentId"]
     }
   }
 }

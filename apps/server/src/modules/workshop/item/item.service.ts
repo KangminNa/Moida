@@ -1,0 +1,156 @@
+import { Injectable } from '@nestjs/common';
+import {
+  type Actor,
+  BaseService,
+  BlobStore,
+  Database,
+  FileSniff,
+  Idempotency,
+  NotFound,
+  RuleViolation,
+  type Sql,
+} from '../../platform';
+import { OutputQuery } from '../../task';
+import { RoomQuery } from '../room/room.query';
+import type { RoomSeat } from '../room/room-seat.policy';
+import type { ItemRow } from '../workshop.tables';
+import { Item } from './item';
+import type { FromOutputInput, PostInput, UploadInput, WriteInput } from './item.input';
+import { ItemQuery } from './item.query';
+import { ItemRepository } from './item.repository';
+import type { ItemView } from './item.view';
+import { ItemFiles } from './item-files.policy';
+
+// 결과물 쓰기 (docs/작업장.md 12.2 · 12.4 · 12.5): 주인과 고칠 권한(edit) 이상의 회원이 쓴다 (RoomSeat).
+// 판은 추가만, 결과물의 version으로 같은 판 위의 두 쓰기 중 하나만 통과한다 (409).
+// 파일은 결과물 올리기와 같이 트랜잭션 밖에서 흘려 저장하고, 짧은 트랜잭션에서 작업 · 회원 한도를 다시 센다.
+// 한도를 넘어 줄을 만들지 못한 파일은 아무도 쓰지 않는 파일로 남아 platform BlobSweepJob이 지운다
+@Injectable()
+export class ItemService extends BaseService {
+  private static readonly POST = 'room_post';
+  private static readonly OUTPUT = 'room_output';
+
+  constructor(
+    db: Database,
+    private readonly rooms: RoomQuery,
+    private readonly blobs: BlobStore,
+    private readonly outputs: OutputQuery,
+    private readonly items: ItemQuery,
+  ) {
+    super(db);
+  }
+
+  /** 새 글 (블로그 작업) */
+  async post(actor: Actor, roomId: string, req: PostInput): Promise<ItemView> {
+    const seat = await this.rooms.seat(actor, roomId, true);
+    seat.assertMay('edit');
+    seat.assertPosts();
+    const spaceId = seat.room.space_id;
+    const id = await this.transaction(async (tx) => {
+      const once = new Idempotency(tx, spaceId, req.requestId, ItemService.POST);
+      const before = await once.previous();
+      if (before) return String(before.itemId);
+      const now = new Date();
+      const item = Item.open({ spaceId, roomId, kind: 'post' }, req.title, seat.by, now);
+      item.write(1, req.body, null, seat.by, '', now);
+      await new ItemRepository(tx).save(item);
+      await once.remember({ itemId: item.id });
+      return item.id;
+    });
+    return this.items.detail(actor, id);
+  }
+
+  /** 글의 새 판 */
+  async write(actor: Actor, req: WriteInput): Promise<ItemView> {
+    const seat = await this.rooms.seat(actor, await this.items.roomOf(actor, req.id), true);
+    seat.assertMay('edit');
+    await this.transaction(async (tx) => {
+      const repo = new ItemRepository(tx);
+      const item = await this.lockIn(repo, seat, req.id);
+      item.assertVersion(req.version);
+      item.write(await repo.nextN(item.id), req.body, req.title, seat.by, req.note, new Date());
+      await repo.save(item);
+    });
+    return this.items.detail(actor, req.id);
+  }
+
+  /** 파일 하나 올리기: 새 결과물, itemId가 있으면 그 결과물의 새 판 */
+  async upload(
+    actor: Actor,
+    roomId: string,
+    req: UploadInput,
+    body: AsyncIterable<Uint8Array>,
+    length: number | null,
+  ): Promise<ItemView> {
+    const seat = await this.rooms.seat(actor, roomId, true);
+    seat.assertMay('edit');
+    ItemFiles.assertName(req.name);
+    ItemFiles.assertLength(length);
+    let kind: ItemRow['kind'] = 'file';
+    const blob = await this.blobs.saveStream(body, ItemFiles.FILE_MAX, (head) => {
+      const [k, mime] = ItemFiles.kindOf(req.name, FileSniff.mimeOf(head), seat.room.kind);
+      kind = k;
+      return mime;
+    });
+    if (blob.size === 0) throw new RuleViolation('빈 파일이에요');
+    const free = await this.blobs.freeBytes();
+    const id = await this.keep(seat, kind, req.name, req.itemId, blob, null, req.note, free);
+    return this.items.detail(actor, id);
+  }
+
+  /** 주인: 내 결과물(task)을 작업의 판으로. 파일은 같은 해시를 가리킨다 */
+  async fromOutput(actor: Actor, roomId: string, req: FromOutputInput): Promise<ItemView> {
+    actor.assertOwner();
+    const seat = await this.rooms.seat(actor, roomId, true);
+    const output = (await this.outputs.blobOf(actor, req.outputId)).toJSON();
+    const free = await this.blobs.freeBytes();
+    const spaceId = seat.room.space_id;
+    const kind = ItemFiles.outputKind(output.name, seat.room.kind);
+    const title = output.name.slice(0, ItemFiles.NAME_MAX);
+    const once = (tx: Sql) => new Idempotency(tx, spaceId, req.requestId, ItemService.OUTPUT);
+    const id = await this.keep(seat, kind, title, req.itemId, output, output.id, '', free, once);
+    return this.items.detail(actor, id);
+  }
+
+  /** 받은 파일을 판으로 (잠금 안에서 한도를 다시 센다) */
+  private keep(
+    seat: RoomSeat,
+    kind: ItemRow['kind'],
+    title: string,
+    itemId: string | null,
+    blob: { hash: string; mime: string; size: number },
+    outputId: string | null,
+    note: string,
+    free: number,
+    idempotency: ((tx: Sql) => Idempotency) | null = null,
+  ): Promise<string> {
+    const spaceId = seat.room.space_id;
+    return this.transaction(async (tx) => {
+      const repo = new ItemRepository(tx);
+      const once = idempotency?.(tx) ?? null;
+      const before = await once?.previous();
+      if (before) return String(before.itemId);
+      await repo.lockFiles(seat.room.id, seat.member);
+      const member = seat.member === null ? null : await repo.memberBytes(seat.member);
+      ItemFiles.assertRoom(await repo.roomBytes(seat.room.id), member, blob.size, free);
+      const now = new Date();
+      const item =
+        itemId === null
+          ? Item.open({ spaceId, roomId: seat.room.id, kind }, title, seat.by, now)
+          : await this.lockIn(repo, seat, itemId);
+      item.assertKind(kind);
+      const n = item.isNew ? 1 : await repo.nextN(item.id);
+      item.attach(n, blob, outputId, seat.by, note, now);
+      await repo.save(item);
+      await once?.remember({ itemId: item.id });
+      return item.id;
+    });
+  }
+
+  /** 이 작업의 결과물을 잠근다 (다른 작업의 것이면 404) */
+  private async lockIn(repo: ItemRepository, seat: RoomSeat, itemId: string): Promise<Item> {
+    const item = await repo.lock(seat.room.space_id, itemId);
+    if (item.roomId !== seat.room.id) throw new NotFound('없는 결과물이에요');
+    return item;
+  }
+}

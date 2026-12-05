@@ -37,7 +37,7 @@ export class JoinService extends BaseService {
       const invites = new InviteRepository(tx);
       const invite = await invites.byToken(req.token);
       const now = new Date();
-      if (!invite || !invite.usableBy(email, now)) throw new NotFound(JoinService.GONE);
+      if (!invite?.usableBy(email, now)) throw new NotFound(JoinService.GONE);
       const grants = new GrantRepository(tx);
       const grant = await grants.lock(me.memberSpaceId, invite.grantId);
       await grants.lockTarget(grant.target);
@@ -55,7 +55,7 @@ export class JoinService extends BaseService {
     return this.transaction(async (tx) => {
       const link = await new JoinLinkRepository(tx).byToken(req.token);
       const now = new Date();
-      if (!link || !link.usable(now) || link.spaceId !== me.memberSpaceId)
+      if (!link?.usable(now) || link.spaceId !== me.memberSpaceId)
         throw new NotFound(JoinService.GONE);
       const target = GrantTarget.of(link.target.projectId, link.target.roomId);
       const grants = new GrantRepository(tx);

@@ -25,6 +25,7 @@ import type {
 import { OutputPolicy } from './output.policy';
 import {
   DownloadTicketView,
+  OutputBlobView,
   OutputPageView,
   OutputReadView,
   OutputToolPageView,
@@ -246,6 +247,14 @@ export class OutputQuery extends BaseQuery {
     for (const row of rows)
       made.set(String(row.task_id), [...(made.get(String(row.task_id)) ?? []), row]);
     return made;
+  }
+
+  /** 주인: 휴지통에 없는 결과물 하나의 파일 (작업장의 판으로 가져갈 때). 없으면 404 */
+  async blobOf(actor: Actor, id: string): Promise<OutputBlobView> {
+    actor.assertOwner();
+    const row = await this.row(outputs, { id, space_id: actor.requireSpace(), deleted_at: null });
+    if (!row) throw new NotFound('없거나 휴지통에 있는 결과물이에요');
+    return new OutputBlobView(row);
   }
 
   async liveIds(actor: Actor, spaceId: string, ids: readonly string[]): Promise<string[]> {

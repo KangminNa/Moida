@@ -1,0 +1,108 @@
+import { BaseRequest } from '../../platform';
+
+// 결과물 입력 (docs/작업장.md 12.4 · 12.5). 주인 · 회원이 같은 모양을 보낸다. 권한 · 종류의 뜻은 RoomSeat · Item이 본다
+
+/** 새 글 { requestId, title, body } (블로그 작업) */
+export class PostInput extends BaseRequest {
+  private constructor(
+    readonly requestId: string,
+    readonly title: string,
+    readonly body: string,
+  ) {
+    super();
+  }
+
+  static from(raw: unknown): PostInput {
+    return BaseRequest.read(
+      raw,
+      (f) => new PostInput(f.uuid('requestId'), f.text('title', 120), f.text('body', 200_000)),
+    );
+  }
+}
+
+/** 글의 새 판 { version, body, title?, note? } (version은 본 결과물의 판) */
+export class WriteInput extends BaseRequest {
+  private constructor(
+    readonly id: string,
+    readonly version: number,
+    readonly body: string,
+    readonly title: string | null,
+    readonly note: string,
+  ) {
+    super();
+  }
+
+  static from(id: string, raw: unknown): WriteInput {
+    return BaseRequest.read({ ...(raw as object), id }, (f) => {
+      return new WriteInput(
+        f.uuid('id'),
+        f.version(),
+        f.text('body', 200_000),
+        f.optionalText('title', 120),
+        f.optionalText('note', 300) ?? '',
+      );
+    });
+  }
+}
+
+/** 파일 올리기 ?name=<이름>[&itemId=<결과물>][&note=] (본문은 파일 그대로). itemId가 있으면 그 결과물의 새 판 */
+export class UploadInput extends BaseRequest {
+  private constructor(
+    readonly name: string,
+    readonly itemId: string | null,
+    readonly note: string,
+  ) {
+    super();
+  }
+
+  static from(query: unknown): UploadInput {
+    return BaseRequest.read(query, (f) => {
+      const itemId = f.optionalText('itemId', 36) === null ? null : f.uuid('itemId');
+      return new UploadInput(f.text('name', 120), itemId, f.optionalText('note', 300) ?? '');
+    });
+  }
+}
+
+/** 내 결과물 가져오기 { requestId, outputId, itemId? } (주인만) */
+export class FromOutputInput extends BaseRequest {
+  private constructor(
+    readonly requestId: string,
+    readonly outputId: string,
+    readonly itemId: string | null,
+  ) {
+    super();
+  }
+
+  static from(raw: unknown): FromOutputInput {
+    return BaseRequest.read(raw, (f) => {
+      const itemId = f.optionalText('itemId', 36) === null ? null : f.uuid('itemId');
+      return new FromOutputInput(f.uuid('requestId'), f.uuid('outputId'), itemId);
+    });
+  }
+}
+
+/** 판의 파일 ?view=1 (격리해서 열기 · 바로 보기) */
+export class VersionFileInput extends BaseRequest {
+  private constructor(
+    readonly id: string,
+    readonly view: boolean,
+  ) {
+    super();
+  }
+
+  static from(id: string, query: unknown): VersionFileInput {
+    const view = (query as Record<string, unknown> | null)?.view === '1';
+    return BaseRequest.read({ id }, (f) => new VersionFileInput(f.uuid('id'), view));
+  }
+}
+
+/** 결과물 · 판 · 댓글의 id (경로) */
+export class ItemIdInput extends BaseRequest {
+  private constructor(readonly id: string) {
+    super();
+  }
+
+  static from(id: string): ItemIdInput {
+    return BaseRequest.read({ id }, (f) => new ItemIdInput(f.uuid('id')));
+  }
+}

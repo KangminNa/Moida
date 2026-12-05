@@ -236,6 +236,7 @@ import { LinkPreviewController } from './web/link-preview.api';
     HookService,
     ConfigTrialQuery,
     ProjectQuery,
+    OutputQuery,
     ...TaskCapabilities.EXPORTS,
   ],
 })

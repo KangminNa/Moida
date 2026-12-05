@@ -18,6 +18,7 @@ export const comments = workshopSchema.table('comments', {
   resolved_at: timestamp('resolved_at', { withTimezone: true }),
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  space_id: uuid('space_id').notNull(),
 });
 
 /** workshop.grants */

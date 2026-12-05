@@ -17,8 +17,9 @@ export interface CommentRow {
   resolved_at: Date | null;
   version: number;
   created_at: Date;
+  space_id: string;
 }
-export type CommentNew = Partial<CommentRow> & Pick<CommentRow, 'id' | 'room_id' | 'body' | 'by_kind'>;
+export type CommentNew = Partial<CommentRow> & Pick<CommentRow, 'id' | 'room_id' | 'body' | 'by_kind' | 'space_id'>;
 
 /** workshop.grants.role (값 목록 CHECK) */
 export const GRANT_ROLE = ['view', 'comment', 'edit', 'request', 'talk'] as const;

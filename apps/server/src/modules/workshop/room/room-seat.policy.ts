@@ -1,0 +1,59 @@
+import { type Actor, Forbidden, MemberActor, RuleViolation } from '../../platform';
+import type { CommentRow, GrantRow, ItemVersionRow, RoomRow } from '../workshop.tables';
+import { RoomAccess } from './room-access.policy';
+
+/** 권한 하나 */
+type Role = GrantRow['role'];
+
+// 작업 안에서 쓰는 사람의 자리 (docs/작업장.md 12.2): 주인은 모든 일, 회원은 참여 권한(RoomAccess)만큼.
+// 결과물 · 판 · 댓글의 쓰기가 같은 판단을 쓴다. 자리는 RoomQuery.seat가 만든다 (참여하지 않은 작업은 거기서 404)
+export class RoomSeat {
+  private constructor(
+    readonly room: Readonly<RoomRow>,
+    private readonly access: RoomAccess | null,
+    private readonly memberId: string | null,
+    private readonly ownerId: string | null,
+  ) {}
+
+  static owner(room: Readonly<RoomRow>, ownerId: string | null): RoomSeat {
+    return new RoomSeat(room, null, null, ownerId);
+  }
+
+  static member(room: Readonly<RoomRow>, access: RoomAccess, memberId: string): RoomSeat {
+    return new RoomSeat(room, access, memberId, null);
+  }
+
+  /** 읽을 공간: 주인은 자기 공간, 회원은 가입한 공간 (회원이 아니면 401) */
+  static spaceOf(actor: Actor): string {
+    return actor.kind === 'owner' ? actor.requireSpace() : MemberActor.require(actor).memberSpaceId;
+  }
+
+  /** 쓴 사람 (판 · 댓글의 by_kind · by_id) */
+  get by(): [ItemVersionRow['by_kind'], string | null] {
+    return this.memberId === null ? ['owner', this.ownerId] : ['member', this.memberId];
+  }
+
+  /** 회원만: 회원마다 세는 한도에 쓴다 */
+  get member(): string | null {
+    return this.memberId;
+  }
+
+  /** 이 일을 할 권한이 있는가 (주인은 늘). 없으면 403 */
+  assertMay(need: Role): void {
+    if (this.access !== null && !this.access.allows(need))
+      throw new Forbidden('room_role', '이 작업에서 할 수 없는 일이에요');
+  }
+
+  /** 글은 블로그 작업에만 */
+  assertPosts(): void {
+    if (this.room.kind !== 'blog')
+      throw new RuleViolation('글은 블로그 작업에만 써요').because('room_kind');
+  }
+
+  /** 댓글 끝내기: 주인 · 고칠 권한(edit) 이상 · 그 댓글을 쓴 사람 */
+  assertMayResolve(comment: Readonly<Pick<CommentRow, 'by_kind' | 'by_id'>>): void {
+    if (this.access === null || this.access.allows('edit')) return;
+    if (comment.by_kind === 'member' && comment.by_id === this.memberId) return;
+    throw new Forbidden('room_role', '쓴 사람이나 고칠 권한이 있어야 끝낼 수 있어요');
+  }
+}

@@ -1,0 +1,134 @@
+import {
+  BaseEntity,
+  type ColumnRules,
+  DomainEvent,
+  RuleViolation,
+  TableEntity,
+} from '../../platform';
+import type { ItemNew, ItemRow, ItemVersionNew } from '../workshop.tables';
+
+// 작업의 결과물 하나 (workshop.items + item_versions, docs/작업장.md 12.2): 글(블로그 작업) · 파일 · 시안(디자인 작업의 HTML).
+// 내용은 판에만 있고 판은 추가만 한다 (원칙 2). 판을 더할 때마다 결과물의 version이 오른다 (두 사람이 같은 판 위에 쓰면 409).
+// 판 번호 n은 저장소가 결과물 잠금 안에서 센다 (ItemRepository.nextN)
+export class Item extends TableEntity<ItemRow, ItemNew> {
+  static readonly VERSIONED = 'workshop.item.versioned';
+  static readonly BODY_MAX = 200_000;
+  private added: ItemVersionNew | null = null;
+
+  private static readonly RULES: ColumnRules<ItemRow> = {
+    title: (v) => {
+      const title = String(v ?? '').trim();
+      if (title.length < 1 || title.length > 120)
+        throw new RuleViolation('제목은 1~120자예요').because('item_title');
+      return title;
+    },
+  };
+
+  static open(
+    fields: { spaceId: string; roomId: string; kind: ItemRow['kind'] },
+    title: string,
+    by: [ItemRow['by_kind'], string | null],
+    now: Date,
+  ): Item {
+    const item = new Item(
+      {
+        id: BaseEntity.newId(),
+        space_id: fields.spaceId,
+        room_id: fields.roomId,
+        kind: fields.kind,
+        title: '',
+        by_kind: by[0],
+        by_id: by[1],
+        created_at: now,
+      },
+      true,
+    );
+    item.accept({ title }, Item.RULES);
+    return item;
+  }
+
+  static restore(row: ItemRow): Item {
+    return new Item(row);
+  }
+
+  get roomId(): string {
+    return this.row.room_id;
+  }
+
+  /** 이번 저장에 넣을 새 판 (저장소의 saveParts) */
+  get addedVersion(): ItemVersionNew | null {
+    return this.added;
+  }
+
+  /** 같은 결과물의 새 판은 같은 종류의 내용만 (글에 파일을, 시안에 그림을 얹지 않는다) */
+  assertKind(kind: ItemRow['kind']): void {
+    if (this.row.kind !== kind)
+      throw new RuleViolation('같은 종류의 내용만 새 판으로 올려요').because('item_kind');
+  }
+
+  /** 글의 새 판. 제목도 바꿀 수 있다 (title이 null이면 그대로) */
+  write(
+    n: number,
+    body: string,
+    title: string | null,
+    by: [ItemRow['by_kind'], string | null],
+    note: string,
+    now: Date,
+  ): void {
+    this.assertKind('post');
+    if (body.length > Item.BODY_MAX)
+      throw new RuleViolation('글은 200,000자까지예요').because('item_body');
+    this.revise(n, { body }, title, by, note, now);
+  }
+
+  /** 파일 · 시안의 새 판 (platform.blobs의 해시). 결과물에서 가져오면 outputId */
+  attach(
+    n: number,
+    blob: { hash: string; mime: string; size: number },
+    outputId: string | null,
+    by: [ItemRow['by_kind'], string | null],
+    note: string,
+    now: Date,
+  ): void {
+    if (this.row.kind === 'post') this.assertKind('file');
+    this.revise(
+      n,
+      { blob_hash: blob.hash, mime: blob.mime, bytes: blob.size, output_id: outputId },
+      null,
+      by,
+      note,
+      now,
+    );
+  }
+
+  private revise(
+    n: number,
+    content: Partial<ItemVersionNew>,
+    title: string | null,
+    by: [ItemRow['by_kind'], string | null],
+    note: string,
+    now: Date,
+  ): void {
+    if (note.length > 300) throw new RuleViolation('메모는 300자까지예요').because('item_note');
+    // 제목을 다시 적어 결과물 줄을 고친다: version이 올라 같은 판 위의 두 쓰기 중 하나만 통과한다
+    this.accept({ title: title ?? this.row.title }, Item.RULES);
+    this.added = {
+      id: BaseEntity.newId(),
+      item_id: this.id,
+      n,
+      ...content,
+      by_kind: by[0],
+      by_id: by[1],
+      note,
+      created_at: now,
+    };
+    this.record(
+      new DomainEvent(Item.VERSIONED, 1, this.row.space_id, {
+        roomId: this.row.room_id,
+        itemId: this.id,
+        n,
+        byKind: by[0],
+      }),
+    );
+  }
+}

@@ -172,3 +172,17 @@ export class OutputReadView {
     return { ...this.line.toJSON(), text: this.text, truncated: this.truncated, note: this.note };
   }
 }
+
+/** 다른 모듈이 결과물 파일을 값으로 가져갈 때 (작업장 W1b-2: 주인이 고른 결과물을 작업의 판으로). 파일은 해시로만 */
+export class OutputBlobView {
+  constructor(
+    private readonly row: Readonly<
+      Pick<OutputRow, 'id' | 'name' | 'mime' | 'size_bytes' | 'blob_hash'>
+    >,
+  ) {}
+
+  toJSON() {
+    const r = this.row;
+    return { id: r.id, name: r.name, mime: r.mime, size: r.size_bytes, hash: r.blob_hash };
+  }
+}

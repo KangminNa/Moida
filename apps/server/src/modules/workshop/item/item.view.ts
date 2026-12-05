@@ -1,0 +1,102 @@
+import type { CommentRow, ItemRow, ItemVersionRow } from '../workshop.tables';
+
+// 결과물 · 판 · 댓글의 응답 모양 (docs/작업장.md 12.4 · 12.5). 주인과 회원이 같은 모양을 본다.
+// 파일은 해시를 내보내지 않는다: 판의 id로 GET api/room-versions/:id/file
+
+/** 판 하나. 목록(판)에서는 글 본문을 싣지 않는다 (body null로 읽음) */
+export class ItemVersionView {
+  constructor(
+    private readonly row: Readonly<
+      Pick<
+        ItemVersionRow,
+        | 'id'
+        | 'n'
+        | 'body'
+        | 'mime'
+        | 'bytes'
+        | 'output_id'
+        | 'by_kind'
+        | 'by_id'
+        | 'engine'
+        | 'note'
+        | 'created_at'
+      >
+    >,
+  ) {}
+
+  toJSON() {
+    const r = this.row;
+    return {
+      id: r.id,
+      n: r.n,
+      body: r.body,
+      mime: r.mime,
+      bytes: Number(r.bytes),
+      outputId: r.output_id,
+      byKind: r.by_kind,
+      byId: r.by_id,
+      engine: r.engine,
+      note: r.note,
+      createdAt: r.created_at.toISOString(),
+    };
+  }
+}
+
+/** 결과물 하나와 그 판들 (새 판부터) */
+export class ItemView {
+  constructor(
+    private readonly row: Readonly<ItemRow>,
+    private readonly versions: readonly ItemVersionView[],
+  ) {}
+
+  toJSON() {
+    const r = this.row;
+    return {
+      id: r.id,
+      roomId: r.room_id,
+      kind: r.kind,
+      title: r.title,
+      byKind: r.by_kind,
+      byId: r.by_id,
+      version: r.version,
+      createdAt: r.created_at.toISOString(),
+      versions: this.versions.map((v) => v.toJSON()),
+    };
+  }
+}
+
+/** 댓글 하나. anchor는 화면이 정한 자리 (글의 문단 · 그림의 점 등, 서버는 모양만 본다) */
+export class CommentView {
+  constructor(private readonly row: Readonly<CommentRow>) {}
+
+  toJSON() {
+    const r = this.row;
+    return {
+      id: r.id,
+      itemVersionId: r.item_version_id,
+      anchor: r.anchor,
+      body: r.body,
+      byKind: r.by_kind,
+      byId: r.by_id,
+      resolved: r.resolved_at !== null,
+      resolvedAt: r.resolved_at?.toISOString() ?? null,
+      version: r.version,
+      createdAt: r.created_at.toISOString(),
+    };
+  }
+}
+
+/** 작업의 판: 결과물들(새것부터, 판의 본문 없이)과 댓글들 */
+export class ItemBoardView {
+  constructor(
+    private readonly items: readonly ItemView[],
+    private readonly comments: readonly CommentView[],
+  ) {}
+
+  toJSON() {
+    return {
+      items: this.items.map((i) => i.toJSON()),
+      comments: this.comments.map((c) => c.toJSON()),
+    };
+  }
+}

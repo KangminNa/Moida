@@ -21,6 +21,7 @@ import {
   RoomView,
 } from './room.view';
 import { RoomAccess } from './room-access.policy';
+import { RoomSeat } from './room-seat.policy';
 
 /** 참여 한 줄 + 받지 않은 초대의 주소 */
 type GrantWithInvite = GrantRow & { invite_email: InviteRow['email'] };
@@ -115,6 +116,21 @@ export class RoomQuery extends BaseQuery {
     const access = room ? RoomAccess.of(room, await this.live(me.id)) : null;
     if (!room || !access) throw new NotFound('없는 작업이에요');
     return [room, access];
+  }
+
+  /**
+   * 결과물 · 판 · 댓글을 쓰는 자리 (주인 · 회원 함께, 12.2): 주인은 공간의 작업, 회원은 참여한 작업 (아니면 404).
+   * open이면 보관한 작업은 422 (읽기는 보관해도 주인만 본다: 회원은 memberAccess가 404)
+   */
+  async seat(actor: Actor, id: string, open: boolean): Promise<RoomSeat> {
+    if (actor.kind !== 'owner') {
+      const [room, access] = await this.memberAccess(actor, id);
+      return RoomSeat.member(room, access, MemberActor.require(actor).id);
+    }
+    const room = await this.owned(actor, id);
+    if (open && room.state === 'archived')
+      throw new RuleViolation('보관한 작업이에요').because('room_archived');
+    return RoomSeat.owner(room, actor.id);
   }
 
   private async owned(actor: Actor, id: string): Promise<RoomRow> {

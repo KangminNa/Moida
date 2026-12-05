@@ -1,0 +1,147 @@
+import type { Readable } from 'node:stream';
+import { Injectable } from '@nestjs/common';
+import { type Actor, BaseQuery, BlobStore, Database, NotFound } from '../../platform';
+import { RoomQuery } from '../room/room.query';
+import { RoomSeat } from '../room/room-seat.policy';
+import { comments, items } from '../workshop.schema';
+import type { CommentRow, ItemRow, ItemVersionRow } from '../workshop.tables';
+import type { VersionFileInput } from './item.input';
+import { CommentView, ItemBoardView, ItemVersionView, ItemView } from './item.view';
+import { ItemFiles } from './item-files.policy';
+
+/** 판 한 줄 (목록에서는 body가 null) */
+type VersionLine = Omit<ItemVersionRow, 'blob_hash'>;
+
+/**
+ * 내려줄 판의 파일 하나. 그림 · PDF · 글자는 바로 보고, HTML 시안은 view=1일 때만 격리해서 연다
+ * (task의 OutputFile과 같은 sandbox: 스크립트는 돌지만 다른 출처라 로그인 쿠키 · API에 닿지 못한다). 그 밖은 내려받기
+ */
+export class ItemFile {
+  static readonly CSP = "sandbox; default-src 'none'; img-src 'self'; media-src 'self'";
+  static readonly VIEW_CSP =
+    "sandbox allow-scripts allow-forms allow-modals allow-popups allow-popups-to-escape-sandbox allow-downloads; frame-ancestors 'self'";
+
+  constructor(
+    private readonly name: string,
+    private readonly stored: string,
+    readonly size: number,
+    readonly stream: Readable,
+    private readonly view: boolean,
+  ) {}
+
+  private get isolated(): boolean {
+    return this.view && this.stored === ItemFiles.HTML;
+  }
+
+  get mime(): string {
+    if (this.isolated) return 'text/html; charset=utf-8';
+    return this.stored.startsWith('text/') ? 'text/plain; charset=utf-8' : this.stored;
+  }
+
+  get csp(): string {
+    return this.isolated ? ItemFile.VIEW_CSP : ItemFile.CSP;
+  }
+
+  get disposition(): string {
+    const inline = this.isolated || ItemFiles.canInline(this.stored);
+    const ascii = this.name.replace(/[^\x20-\x7e]/g, '_').replace(/["\\]/g, '_');
+    return `${inline ? 'inline' : 'attachment'}; filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(this.name)}`;
+  }
+}
+
+// 결과물 · 판 · 댓글 읽기 (docs/작업장.md 12.4 · 12.5): 주인은 공간의 작업, 회원은 참여한 작업 (RoomQuery.seat, 아니면 404)
+@Injectable()
+export class ItemQuery extends BaseQuery {
+  constructor(
+    db: Database,
+    private readonly rooms: RoomQuery,
+    private readonly blobs: BlobStore,
+  ) {
+    super(db);
+  }
+
+  /** 작업의 판: 결과물(새것부터 200개)과 판들(본문 없이), 댓글(500개) */
+  async board(actor: Actor, roomId: string): Promise<ItemBoardView> {
+    const seat = await this.rooms.seat(actor, roomId, false);
+    const rows = await this.sql<ItemRow[]>`
+      SELECT * FROM workshop.items WHERE room_id = ${seat.room.id}
+      ORDER BY created_at DESC LIMIT 200`;
+    const versions = await this.lines(
+      rows.map((i) => i.id),
+      false,
+    );
+    const notes = await this.sql<CommentRow[]>`
+      SELECT * FROM workshop.comments WHERE room_id = ${seat.room.id}
+      ORDER BY created_at LIMIT 500`;
+    return new ItemBoardView(
+      rows.map((i) => ItemQuery.viewOf(i, versions)),
+      notes.map((c) => new CommentView(c)),
+    );
+  }
+
+  /** 결과물 하나와 모든 판 (글은 본문까지) */
+  async detail(actor: Actor, itemId: string): Promise<ItemView> {
+    const seat = await this.rooms.seat(actor, await this.roomOf(actor, itemId), false);
+    const item = await this.row(items, { id: itemId, room_id: seat.room.id });
+    if (!item) throw new NotFound('없는 결과물이에요');
+    return ItemQuery.viewOf(item, await this.lines([item.id], true));
+  }
+
+  /** 판의 파일 (파일 · 시안만, 글은 404) */
+  async file(actor: Actor, req: VersionFileInput): Promise<ItemFile> {
+    const space = RoomSeat.spaceOf(actor);
+    const [row] = await this.sql<(ItemVersionRow & { room_id: string; title: string })[]>`
+      SELECT v.*, i.room_id, i.title FROM workshop.item_versions v
+      JOIN workshop.items i ON i.id = v.item_id
+      WHERE v.id = ${req.id} AND i.space_id = ${space} AND v.blob_hash IS NOT NULL`;
+    if (!row?.blob_hash) throw new NotFound('없는 파일이에요');
+    await this.rooms.seat(actor, row.room_id, false);
+    const stream = await this.blobs.open(row.blob_hash);
+    return new ItemFile(
+      row.title,
+      row.mime ?? 'application/octet-stream',
+      Number(row.bytes),
+      stream,
+      req.view,
+    );
+  }
+
+  /** 결과물이 있는 작업 (보는 사람의 공간에서, 없으면 404). 자리는 부르는 쪽이 seat로 본다 */
+  async roomOf(actor: Actor, itemId: string): Promise<string> {
+    const item = await this.row(items, { id: itemId, space_id: RoomSeat.spaceOf(actor) });
+    if (!item) throw new NotFound('없는 결과물이에요');
+    return item.room_id;
+  }
+
+  /** 댓글이 있는 작업 (보는 사람의 공간에서, 없으면 404) */
+  async commentRoom(actor: Actor, commentId: string): Promise<string> {
+    const comment = await this.row(comments, { id: commentId, space_id: RoomSeat.spaceOf(actor) });
+    if (!comment) throw new NotFound('없는 댓글이에요');
+    return comment.room_id;
+  }
+
+  /** 넘긴 해시 중 판이 가리키는 것 (platform BlobSweepJob) */
+  async usedBlobs(actor: Actor, hashes: readonly string[]): Promise<readonly string[]> {
+    actor.assertOwnerOrSystem();
+    const rows = await this.sql<{ hash: string }[]>`
+      SELECT DISTINCT blob_hash AS hash FROM workshop.item_versions
+      WHERE blob_hash = ANY(${hashes as string[]}::text[])`;
+    return rows.map((r) => r.hash);
+  }
+
+  /** 판들 (새것부터). withBody가 아니면 본문 없이 */
+  private lines(itemIds: readonly string[], withBody: boolean): Promise<VersionLine[]> {
+    return this.sql<VersionLine[]>`
+      SELECT id, item_id, n, ${withBody ? this.sql`body` : this.sql`NULL::text AS body`}, mime, bytes,
+        output_id, by_kind, by_id, engine, note, created_at
+      FROM workshop.item_versions WHERE item_id = ANY(${itemIds as string[]}::uuid[])
+      ORDER BY item_id, n DESC`;
+  }
+
+  private static viewOf(item: ItemRow, versions: readonly VersionLine[]): ItemView {
+    return new ItemView(
+      item,
+      versions.filter((v) => v.item_id === item.id).map((v) => new ItemVersionView(v)),
+    );
+  }
+}
