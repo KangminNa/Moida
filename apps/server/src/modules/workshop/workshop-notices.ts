@@ -1,15 +1,18 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { NoticeCatalog, NoticeKind } from '../platform';
 import { Grant } from './grant/grant';
+import { Publish } from './publish/publish';
 import { RoomRequest } from './request/room-request';
 
 // workshop이 알리는 것 (docs/작업장.md 12.7). 어디로 · 언제 보낼지는 platform이 정한다.
 //   참여 청함(즉시): 회원이 참여 링크로 작업 · 프로젝트에 참여를 청했다. 주인이 승인 · 거절할 때까지 한 줄
 //   작업장 요청(즉시, W3b): 회원이 작업에 요청을 남겼다. 관리자가 정하거나 회원이 거둘 때까지 한 줄
+//   발행 계획(즉시, W4c): 결과물 버전을 구독 메일로 보낼 계획이 올라왔다. 관리자가 정하거나 거둘 때까지 한 줄
 @Injectable()
 export class WorkshopNotices implements OnModuleInit {
   static readonly JOIN_REQUESTED = 'workshop.join.requested';
   static readonly ROOM_REQUESTED = 'workshop.request.pending';
+  static readonly PUBLISH_PENDING = 'workshop.publish.pending';
 
   constructor(private readonly catalog: NoticeCatalog) {}
 
@@ -48,6 +51,23 @@ export class WorkshopNotices implements OnModuleInit {
         )
         .settledOn([RoomRequest.CHANGED], (e) =>
           e.data.state === 'pending' ? null : `workshop-request:${String(e.data.requestId)}`,
+        ),
+    );
+    this.catalog.define(
+      new NoticeKind(WorkshopNotices.PUBLISH_PENDING, '발행 계획', NoticeKind.IMMEDIATE)
+        .from([Publish.CHANGED], (e) =>
+          e.data.state === 'pending'
+            ? {
+                title: '구독 메일로 보낼 계획이 올라왔어요',
+                body: '보낼 흐름을 고르고 승인하면 한 번 보내요',
+                link: `/admin/rooms/${String(e.data.roomId)}?tab=publish`,
+                group_key: `workshop-publish:${String(e.data.publishId)}`,
+                data: { publishId: e.data.publishId },
+              }
+            : null,
+        )
+        .settledOn([Publish.CHANGED], (e) =>
+          e.data.state === 'pending' ? null : `workshop-publish:${String(e.data.publishId)}`,
         ),
     );
   }

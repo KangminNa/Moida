@@ -85,6 +85,12 @@ export { AgentLogins } from './directory/agent-logins';
 export { JobRooms } from './directory/job-rooms';
 export { MemberDirectory, type MemberProfile } from './directory/member-directory';
 export { MemberSeats } from './directory/member-seats';
+export {
+  Publishers,
+  type PublishOrder,
+  type PublishPlace,
+  type PublishProgress,
+} from './directory/publishers';
 export { type RoomKeySeat, RoomKeys } from './directory/room-keys';
 export { RoomTalks } from './directory/room-talks';
 export { ToolTextTrials } from './directory/tool-text-trials';

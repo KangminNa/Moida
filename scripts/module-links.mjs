@@ -36,6 +36,13 @@ const REGISTRIES = {
     forJob: ['asks', 'job-rooms'],
     talkBudget: ['asks', 'job-rooms'],
   },
+  Publishers: {
+    register: ['provides', 'publishers'],
+    has: ['asks', 'publishers'],
+    places: ['asks', 'publishers'],
+    queue: ['asks', 'publishers'],
+    progress: ['asks', 'publishers'],
+  },
   RoomKeys: { register: ['provides', 'room-keys'], actorFor: ['asks', 'room-keys'] },
   RoomTalks: {
     register: ['provides', 'room-talks'],

@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { BriefLineByKind, BriefLineEndedBy, BriefLineSection, CommentByKind, DesignRunActorKind, GrantRole, GrantState, GrantVia, ItemByKind, ItemDraftUpdatedByKind, ItemKind, ItemVersionByKind, JoinLinkRole, PenpotMemberRole, ReviewSkipReason, ReviewState, ReviewVerdict, RoomKeyRevokedBy, RoomKind, RoomRequestState, RoomState, SuggestionByKind, SuggestionClosedByKind, SuggestionState, TemplateKind, TemplateProposalState, TemplateVersionByKind } from './workshop.tables';
+import type { BriefLineByKind, BriefLineEndedBy, BriefLineSection, CommentByKind, DesignRunActorKind, GrantRole, GrantState, GrantVia, ItemByKind, ItemDraftUpdatedByKind, ItemKind, ItemVersionByKind, JoinLinkRole, PenpotMemberRole, PublishByKind, PublishState, ReviewSkipReason, ReviewState, ReviewVerdict, RoomKeyRevokedBy, RoomKind, RoomRequestState, RoomState, SuggestionByKind, SuggestionClosedByKind, SuggestionState, TemplateKind, TemplateProposalState, TemplateVersionByKind } from './workshop.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const workshopSchema = pgSchema('workshop');
@@ -208,6 +208,31 @@ export const penpotSettings = workshopSchema.table('penpot_settings', {
   moda_mcp_nonce: byteaColumn('moda_mcp_nonce'),
   moda_checked_at: timestamp('moda_checked_at', { withTimezone: true }),
   moda_error: text('moda_error'),
+});
+
+/** workshop.publishes */
+export const publishes = workshopSchema.table('publishes', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  room_id: uuid('room_id').notNull(),
+  item_id: uuid('item_id').notNull(),
+  item_version_id: uuid('item_version_id').notNull(),
+  target: text('target').notNull(),
+  place: text('place'),
+  place_label: text('place_label'),
+  subject: text('subject').notNull(),
+  intro: text('intro').notNull(),
+  state: text('state').$type<PublishState>().notNull(),
+  by_kind: text('by_kind').$type<PublishByKind>().notNull(),
+  by_id: uuid('by_id'),
+  engine: text('engine'),
+  note: text('note'),
+  sent_ref: uuid('sent_ref'),
+  readers: integer('readers'),
+  request_id: text('request_id').notNull(),
+  decided_at: timestamp('decided_at', { withTimezone: true }),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
 /** workshop.reviews */

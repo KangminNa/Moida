@@ -3,6 +3,7 @@ import type {
   GrantLine,
   Item,
   ItemVersion,
+  Publish,
   Role,
   Room,
   RoomRequest,
@@ -71,6 +72,14 @@ export const BRIEF_SECTION_LABELS: Record<BriefLine['section'], string> = {
 export const BRIEF_SECTIONS = Object.keys(BRIEF_SECTION_LABELS) as BriefLine['section'][];
 
 /** 회원의 요청 (W3b) */
+/** 발행 계획의 상태 (W4c) */
+export const PUBLISH_STATE_LABELS: Record<Publish['state'], string> = {
+  pending: '승인 대기',
+  approved: '보냄',
+  rejected: '버림',
+  withdrawn: '거둠',
+};
+
 export const REQUEST_STATE_LABELS: Record<RoomRequest['state'], string> = {
   pending: '승인 대기',
   approved: '승인',

@@ -11,6 +11,10 @@ import type {
   RoomKeyMadeView,
 } from '../../../server/src/modules/workshop/key/room-key.view';
 import type { PenpotSettingsView } from '../../../server/src/modules/workshop/penpot/penpot.view';
+import type {
+  PublishListView,
+  PublishPlacesView,
+} from '../../../server/src/modules/workshop/publish/publish.view';
 import type { RoomRequestListView } from '../../../server/src/modules/workshop/request/request.view';
 import type {
   GrantLineView,
@@ -62,6 +66,11 @@ export type BriefLine = Brief['lines'][number];
 /** 회원의 요청 (W3b): 관리자는 요청한 회원의 주소 · 열린 대화도 */
 export type RoomRequestList = ReturnType<RoomRequestListView['toJSON']>;
 export type RoomRequest = RoomRequestList['items'][number];
+/** 발행 계획 (W4c): 보낼 곳(place · placeLabel)은 관리자에게만, 승인한 것은 보낸 수(progress) */
+export type PublishList = ReturnType<PublishListView['toJSON']>;
+export type Publish = PublishList['items'][number];
+/** 보낼 수 있는 구독 흐름 (관리자) */
+export type PublishPlaces = ReturnType<PublishPlacesView['toJSON']>;
 /** 회원의 대화 (W3c): 내 말 · Moda 에이전트의 답 · 일하는 중 · 새 말을 받지 않는 까닭 */
 export type Talk = ReturnType<RoomTalkView['toJSON']>;
 /** 참여자의 AI 토큰 (W3d): 회원은 자기 것, 관리자는 그 작업의 모두 */

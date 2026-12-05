@@ -10,6 +10,7 @@ import { BriefPanel } from '../../../_workshop/BriefPanel';
 import { ROOM_KIND_LABELS } from '../../../_workshop/labels';
 import { useRoom } from '../../../_workshop/live';
 import { PenpotLink } from '../../../_workshop/PenpotLink';
+import { PublishPanel } from '../../../_workshop/PublishPanel';
 import { RequestsPanel } from '../../../_workshop/RequestsPanel';
 import { RoomBoard } from '../../../_workshop/RoomBoard';
 import type { Room } from '../../../_workshop/types';
@@ -24,7 +25,7 @@ const OWNER_MAY = { write: true, comment: true, resolve: () => true, live: true 
 const CONFLICT = '이미 바뀐 작업이에요. 최신 내용을 다시 읽었어요';
 
 // 작업 하나 (docs/작업장.md 12.8): 머리(이름 · 종류 · 프로젝트 · 목표)와 탭 넷. 결과물 탭은 결과물 · 버전 · 댓글, 기억 탭은 작업 기억(14.1 W3a),
-// 요청 탭은 회원의 요청 승인 · 반려(14.2 W3b), 템플릿 탭은 작업이 쓸 템플릿 세 개(15.1 W4a),
+// 요청 탭은 회원의 요청 승인 · 반려(14.2 W3b), 템플릿 탭은 작업이 쓸 템플릿 세 개(15.1 W4a), 발행 탭은 구독 메일 발행 계획의 승인(15.3 W4c),
 // 참여 탭은 초대 · 권한 · 빼기 · 참여 청함 승인 · 참여 링크. 보관한 작업은 읽기만 (되살릴 수 있다)
 export function RoomPanel({
   id,
@@ -32,7 +33,7 @@ export function RoomPanel({
   itemId,
 }: {
   id: string;
-  tab: 'board' | 'brief' | 'requests' | 'templates' | 'people';
+  tab: 'board' | 'brief' | 'requests' | 'templates' | 'publish' | 'people';
   /** 연 결과물 (주소의 ?item=) */
   itemId: string | null;
 }) {
@@ -172,6 +173,13 @@ export function RoomPanel({
         </a>
         <a
           className="section-tab"
+          href={`${here}?tab=publish`}
+          aria-current={tab === 'publish' ? 'page' : undefined}
+        >
+          발행
+        </a>
+        <a
+          className="section-tab"
           href={`${here}?tab=people`}
           aria-current={tab === 'people' ? 'page' : undefined}
         >
@@ -184,6 +192,8 @@ export function RoomPanel({
         <BriefPanel roomId={id} live />
       ) : tab === 'templates' ? (
         <RoomTemplates room={room} />
+      ) : tab === 'publish' ? (
+        <PublishPanel roomId={id} live canPlan={!room.archived} />
       ) : tab === 'requests' ? (
         <RequestsPanel roomId={id} live canAsk={false} />
       ) : (

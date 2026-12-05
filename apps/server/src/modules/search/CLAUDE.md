@@ -30,6 +30,7 @@ AI는 검색 순간이 아니라 규칙 · 가중치를 키운다 (S4 발전 루
 - `letter/`: 구독 메일 (S5a, docs/검색.md 13d). 회차 `Issue`(흐름 = 질문 열쇠 · 때 · 모양의 그날 한 통: collecting → writing → ready → sending → sent, 또는 skipped. 지난 30일 회차에 실은 카드는 빼고, 새 카드가 없으면 no_news) · 보내기 줄 `Delivery`(회차 × 구독, 3번 실패하면 failed, 메일 한도에 막히면 pending 그대로).
   때는 `LetterClock`(Asia/Seoul: 04~06 수집, 07 회차, 매일 수집이 돌면 08까지 기다림, 매주는 금요일), 본문은 `LetterBody`(list · calendar는 카드 그대로, newsletter는 글 일). `SearchLetterJob`(5분마다)이 요청 글 다시 찾기 → 글 일 보기 → 회차 만들기 → 자동 보내기 → 보내기.
   관리자 `api/search/letters`(목록 · 미리 보기 · send · skip, 422 `not_ready`). 자동 보내기 `quota.letters_auto`가 켜져 있으면 ready는 승인 없이 간다 (원칙 7의 예외, 2026-12-04). 메일은 platform `LetterMail`(웹 주소 · 메일 플러그인이 없으면 422 `mail_closed`)
+- 작업장 발행분 (W4c, 2026-12-06, docs/검색.md 13d.x · 작업장.md 15.3): `SearchPublishers`가 platform `Publishers`에 `letter`를 등록한다. `LetterPublish`: 보낼 곳 = 살아 있는 되풀이 구독의 흐름(열쇠 `때|모양|질문 열쇠`, 이름은 관리자에게만 가는 질문 글), 받기 = 계획마다 회차 하나(`Issue.published`: `origin = 'workshop'` · `origin_ref`, 처음부터 ready, 바로 `IssueCompose.release`, 받는 사람 0이면 422 `no_readers`), 카드뉴스 장은 `issue_images` + 서명한 링크(`LetterImageToken`, `SecretBox.derive('search-letter-image')`, 내려주기 `LetterImageController` `GET api/letter-images/:token`, 누구나 · 틀리면 404). 그날 흐름의 회차 만들기 · 고르기(`ofSlot` · `dueStreams`)는 `origin = 'search'`만 본다. `LetterPublish`도 회차 · 보내기 줄 · 그림을 함께 쓰는 예외
 - `collect/`: 수집 (S5b, 13e · 17장). 주제 칸 `Topic`(카테고리 · 지역, AI가 올리면 candidate · 관리자가 켜면 active) · 수집 `Collect`(칸 또는 질문 열쇠 하나를 리서처 일 한 번: collecting → done · failed(1시간), 열 때 `task.task.requested` kind `search_collect`, 한 수집 카드 30장). 요청 글 `RequestService`(카드 3장 이상이면 422 `already_found`, 같은 칸의 도는 수집에 함께 탄다, once 구독 + 수집을 기다리는 회차). 매일 수집 `SearchCollectJob`(10분마다, 04~06시에 구독 · 검색 · 요청 순으로 칸을 골라 `collects_daily`의 80%까지).
   가입한 사람 `POST api/search/requests`, 관리자 `api/search/collects` · `api/search/topics`, MCP `search_collect_brief` · `finish_collect`(그 수집 일의 작업 토큰만), `save_card`의 `collect_id`
 
@@ -38,7 +39,7 @@ AI는 검색 순간이 아니라 규칙 · 가중치를 키운다 (S4 발전 루
   관리자 `api/search/feeds`(목록 · 더하기 · 바꾸기 · `:id/run`), 주제 칸 더하기 `POST api/search/topics`
 
 ## 소유 데이터
-스키마 `search`: cards(추가만 · replaced_by만 바뀜), rules, weights(추가만), populations(추가만), queries(추가만), readers · reader_sessions · terms(2026-12-05 account로 옮긴 기록, 쓰지 않음), quota, articles(추가만), writes, uses(추가만), judgments(추가만), goldens, trials, loop_runs, clicks(추가만), topics, collects, feeds, subscriptions, issues, deliveries
+스키마 `search`: cards(추가만 · replaced_by만 바뀜), rules, weights(추가만), populations(추가만), queries(추가만), readers · reader_sessions · terms(2026-12-05 account로 옮긴 기록, 쓰지 않음), quota, articles(추가만), writes, uses(추가만), judgments(추가만), goldens, trials, loop_runs, clicks(추가만), topics, collects, feeds, subscriptions, issues, deliveries, issue_images(추가만, W4c)
 
 ## 데이터 묶음
 - 카드: cards
@@ -68,7 +69,7 @@ AI는 검색 순간이 아니라 규칙 · 가중치를 키운다 (S4 발전 루
 없음
 
 ## 써도 되는 모듈
-platform (회원 주소는 등록부 `MemberDirectory`로, account를 가져오지 않는다)
+platform (회원 주소는 등록부 `MemberDirectory`로, account를 가져오지 않는다. 작업장 발행분은 `Publishers`에 등록만 한다)
 
 ## 지켜야 할 것
 - 검색 순간에 AI를 부르지 않는다 (원칙 6). 규칙 · 가중치가 바뀔 때만 결과가 바뀐다

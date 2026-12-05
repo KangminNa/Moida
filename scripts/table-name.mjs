@@ -10,5 +10,6 @@ function singular(word) {
   if (word === 'series') return word;
   if (word.endsWith('ies')) return `${word.slice(0, -3)}y`;
   if (word.endsWith('ases')) return word.slice(0, -2);
+  if (word.endsWith('shes')) return word.slice(0, -2);
   return word.endsWith('s') ? word.slice(0, -1) : word;
 }

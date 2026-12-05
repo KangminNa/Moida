@@ -17,6 +17,7 @@ import { AgentLogins } from './directory/agent-logins';
 import { JobRooms } from './directory/job-rooms';
 import { MemberDirectory } from './directory/member-directory';
 import { MemberSeats } from './directory/member-seats';
+import { Publishers } from './directory/publishers';
 import { RoomKeys } from './directory/room-keys';
 import { RoomTalks } from './directory/room-talks';
 import { ToolTextTrials } from './directory/tool-text-trials';
@@ -87,6 +88,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     AgentLogins,
     JobRooms,
     RoomTalks,
+    Publishers,
     RoomKeys,
     Database,
     BlobStore,
@@ -172,6 +174,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     AgentLogins,
     JobRooms,
     RoomTalks,
+    Publishers,
     RoomKeys,
     ArchiveQuery,
     ArchiveRestoreService,

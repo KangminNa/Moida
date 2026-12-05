@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { boolean, customType, integer, jsonb, pgSchema, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { CardCreatedBy, CardKind, CollectStatus, CollectWhy, DeliveryStatus, FeedKind, FeedStatus, GoldenCreatedBy, GoldenStatus, IssueCadence, IssueFormat, IssueReason, IssueStatus, JudgmentJudgedBy, LoopRunKind, LoopRunStatus, QueryArm, QueryAskedBy, RuleCreatedBy, RuleKind, RuleStatus, SubscriptionCadence, SubscriptionFormat, SubscriptionStatus, TermKind, TopicCreatedBy, TopicStatus, TrialCreatedBy, TrialStatus, UsePaidBy, WeightCreatedBy, WriteMode, WriteStatus } from './search.tables';
+import type { CardCreatedBy, CardKind, CollectStatus, CollectWhy, DeliveryStatus, FeedKind, FeedStatus, GoldenCreatedBy, GoldenStatus, IssueCadence, IssueFormat, IssueOrigin, IssueReason, IssueStatus, JudgmentJudgedBy, LoopRunKind, LoopRunStatus, QueryArm, QueryAskedBy, RuleCreatedBy, RuleKind, RuleStatus, SubscriptionCadence, SubscriptionFormat, SubscriptionStatus, TermKind, TopicCreatedBy, TopicStatus, TrialCreatedBy, TrialStatus, UsePaidBy, WeightCreatedBy, WriteMode, WriteStatus } from './search.tables';
 
 const dateColumn = customType<{ data: string }>({ dataType: () => 'date' });
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
@@ -134,6 +134,17 @@ export const goldens = searchSchema.table('goldens', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
+/** search.issue_images */
+export const issueImages = searchSchema.table('issue_images', {
+  id: uuid('id').notNull(),
+  issue_id: uuid('issue_id').notNull(),
+  page: integer('page').notNull(),
+  blob_hash: text('blob_hash').notNull(),
+  width: integer('width').notNull(),
+  height: integer('height').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
 /** search.issues */
 export const issues = searchSchema.table('issues', {
   id: uuid('id').notNull(),
@@ -154,6 +165,8 @@ export const issues = searchSchema.table('issues', {
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   sent_at: timestamp('sent_at', { withTimezone: true }),
+  origin: text('origin').$type<IssueOrigin>().notNull(),
+  origin_ref: uuid('origin_ref'),
 });
 
 /** search.judgments */

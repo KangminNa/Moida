@@ -28,10 +28,11 @@ import { JudgmentQuery } from './judgment/judgment.query';
 import { JudgmentService } from './judgment/judgment.service';
 import { SaveJudgmentsTool } from './judgment/judgment.tool';
 import { DeliveryService } from './letter/delivery.service';
-import { LetterController } from './letter/letter.api';
+import { LetterController, LetterImageController } from './letter/letter.api';
 import { SearchLetterJob } from './letter/letter.job';
 import { LetterQuery } from './letter/letter.query';
 import { LetterService } from './letter/letter.service';
+import { LetterImageQuery } from './letter/letter-image.query';
 import { LoopController } from './loop/loop.api';
 import { SearchLoopJob } from './loop/loop.job';
 import { LoopQuery } from './loop/loop.query';
@@ -50,6 +51,7 @@ import { RuleQuery } from './rule/rule.query';
 import { RuleService } from './rule/rule.service';
 import events from './search.events.json';
 import { SearchNotices } from './search-notices';
+import { SearchPublishers } from './search-publishers';
 import { SearchTools } from './search-tools';
 import { SubscriptionController, UnsubscribeController } from './subscription/subscription.api';
 import { SubscriptionQuery } from './subscription/subscription.query';
@@ -107,6 +109,8 @@ import { ProposeSearchTrialTool } from './trial/trial.tool';
     LetterService,
     DeliveryService,
     SearchLetterJob,
+    LetterImageQuery,
+    SearchPublishers,
     CollectQuery,
     CollectService,
     RequestService,
@@ -133,6 +137,7 @@ import { ProposeSearchTrialTool } from './trial/trial.tool';
     UnsubscribeController,
     SubscriptionController,
     LetterController,
+    LetterImageController,
     RequestController,
     CollectController,
     FeedController,

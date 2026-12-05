@@ -1,6 +1,6 @@
 import { TableRepository } from '../../platform';
-import { issues } from '../search.schema';
-import type { IssueRow, SubscriptionRow } from '../search.tables';
+import { issueImages, issues } from '../search.schema';
+import type { IssueImageNew, IssueRow, SubscriptionRow } from '../search.tables';
 import { Issue, type Stream } from './issue';
 import type { LetterCard } from './letter-body.policy';
 import { LetterClock } from './letter-clock.policy';
@@ -29,9 +29,20 @@ export class IssueRepository extends TableRepository<IssueRow, Issue> {
         cadence: stream.cadence,
         format: stream.format,
         slot,
+        origin: 'search',
       },
       { lock: true },
     );
+  }
+
+  /** 작업장 발행 계획 하나가 만든 회차 (작업장 W4c) */
+  ofOrigin(spaceId: string, publishId: string): Promise<Issue | null> {
+    return this.findOne({ space_id: spaceId, origin_ref: publishId });
+  }
+
+  /** 발행분 회차의 그림 (추가만) */
+  async addImages(rows: readonly IssueImageNew[]): Promise<void> {
+    await this.insertRows(issueImages, [...rows]);
   }
 
   /** 이 흐름이 지난 30일 회차에 이미 실은 카드 */

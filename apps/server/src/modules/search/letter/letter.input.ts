@@ -29,3 +29,14 @@ export class IssueIdInput extends BaseRequest {
     return BaseRequest.read({ id }, (f) => new IssueIdInput(f.uuid('id')));
   }
 }
+
+/** 발행분 회차의 그림 링크 (작업장 W4c): GET api/letter-images/:token */
+export class LetterImageInput extends BaseRequest {
+  private constructor(readonly token: string) {
+    super();
+  }
+
+  static from(token: string): LetterImageInput {
+    return BaseRequest.read({ token }, (f) => new LetterImageInput(f.text('token', 120)));
+  }
+}

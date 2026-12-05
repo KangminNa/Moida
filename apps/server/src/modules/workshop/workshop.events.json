@@ -26,6 +26,9 @@
     },
     "workshop.review.changed": {
       "fields": ["roomId", "itemId", "reviewId", "state"]
+    },
+    "workshop.publish.changed": {
+      "fields": ["publishId", "roomId", "state"]
     }
   }
 }

@@ -45,6 +45,7 @@
       "dependsOn": ["platform"],
       "schemas": ["search"],
       "registries": {
+        "provides": ["publishers"],
         "asks": ["members"]
       }
     },
@@ -53,7 +54,7 @@
       "schemas": ["workshop"],
       "registries": {
         "provides": ["collab-docs", "job-rooms", "room-keys", "seats"],
-        "asks": ["members", "plugin-chats", "room-talks", "site"]
+        "asks": ["members", "plugin-chats", "publishers", "room-talks", "site"]
       }
     },
     "mcp": {

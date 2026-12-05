@@ -162,6 +162,18 @@ export interface GoldenRow {
 }
 export type GoldenNew = Partial<GoldenRow> & Pick<GoldenRow, 'id' | 'space_id' | 'q' | 'must' | 'status' | 'created_by'>;
 
+/** search.issue_images */
+export interface IssueImageRow {
+  id: string;
+  issue_id: string;
+  page: number;
+  blob_hash: string;
+  width: number;
+  height: number;
+  created_at: Date;
+}
+export type IssueImageNew = Partial<IssueImageRow> & Pick<IssueImageRow, 'id' | 'issue_id' | 'page' | 'blob_hash' | 'width' | 'height'>;
+
 /** search.issues.cadence (값 목록 CHECK) */
 export const ISSUE_CADENCE = ['daily', 'weekly', 'once'] as const;
 export type IssueCadence = (typeof ISSUE_CADENCE)[number];
@@ -174,6 +186,9 @@ export type IssueStatus = (typeof ISSUE_STATUS)[number];
 /** search.issues.reason (값 목록 CHECK) */
 export const ISSUE_REASON = ['', 'no_news', 'write_failed', 'not_found', 'by_owner'] as const;
 export type IssueReason = (typeof ISSUE_REASON)[number];
+/** search.issues.origin (값 목록 CHECK) */
+export const ISSUE_ORIGIN = ['search', 'workshop'] as const;
+export type IssueOrigin = (typeof ISSUE_ORIGIN)[number];
 /** search.issues */
 export interface IssueRow {
   id: string;
@@ -194,6 +209,8 @@ export interface IssueRow {
   version: number;
   created_at: Date;
   sent_at: Date | null;
+  origin: IssueOrigin;
+  origin_ref: string | null;
 }
 export type IssueNew = Partial<IssueRow> & Pick<IssueRow, 'id' | 'space_id' | 'q' | 'key' | 'cadence' | 'format' | 'slot'>;
 

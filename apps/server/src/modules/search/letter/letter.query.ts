@@ -79,7 +79,7 @@ export class LetterQuery extends BaseQuery {
       WHERE s.space_id = ${spaceId} AND s.status = 'active' AND s.cadence = ${cadence}
         AND NOT EXISTS (SELECT 1 FROM search.issues i
           WHERE i.space_id = s.space_id AND i.key = s.key AND i.cadence = s.cadence
-            AND i.format = s.format AND i.slot = ${slot})
+            AND i.format = s.format AND i.slot = ${slot} AND i.origin = 'search')
       ORDER BY s.key, s.format, s.created_at`;
   }
 

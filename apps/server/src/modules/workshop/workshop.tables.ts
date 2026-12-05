@@ -260,6 +260,38 @@ export interface PenpotSettingRow {
 }
 export type PenpotSettingNew = Partial<PenpotSettingRow> & Pick<PenpotSettingRow, 'id' | 'space_id'>;
 
+/** workshop.publishes.state (값 목록 CHECK) */
+export const PUBLISH_STATE = ['pending', 'approved', 'rejected', 'withdrawn'] as const;
+export type PublishState = (typeof PUBLISH_STATE)[number];
+/** workshop.publishes.by_kind (값 목록 CHECK) */
+export const PUBLISH_BY_KIND = ['owner', 'member', 'agent'] as const;
+export type PublishByKind = (typeof PUBLISH_BY_KIND)[number];
+/** workshop.publishes */
+export interface PublishRow {
+  id: string;
+  space_id: string;
+  room_id: string;
+  item_id: string;
+  item_version_id: string;
+  target: string;
+  place: string | null;
+  place_label: string | null;
+  subject: string;
+  intro: string;
+  state: PublishState;
+  by_kind: PublishByKind;
+  by_id: string | null;
+  engine: string | null;
+  note: string | null;
+  sent_ref: string | null;
+  readers: number | null;
+  request_id: string;
+  decided_at: Date | null;
+  version: number;
+  created_at: Date;
+}
+export type PublishNew = Partial<PublishRow> & Pick<PublishRow, 'id' | 'space_id' | 'room_id' | 'item_id' | 'item_version_id' | 'target' | 'subject' | 'by_kind' | 'request_id'>;
+
 /** workshop.reviews.state (값 목록 CHECK) */
 export const REVIEW_STATE = ['queued', 'open', 'done', 'skipped', 'failed'] as const;
 export type ReviewState = (typeof REVIEW_STATE)[number];

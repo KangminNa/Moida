@@ -33,6 +33,13 @@ export class LetterMail {
       throw new RuleViolation('지금은 메일을 보낼 수 없어요').because('mail_closed');
   }
 
+  /** 메일 본문에 거는 이 사이트의 주소 (웹 주소가 없으면 422 mail_closed) */
+  link(path: string): string {
+    const web = SiteOrigins.fromEnv().web;
+    if (!web) throw new RuleViolation('지금은 메일을 보낼 수 없어요').because('mail_closed');
+    return `${web}${path}`;
+  }
+
   /** 한 통. 한도에 닿으면 'blocked', 메일 서버의 실패는 오류 */
   async send(order: LetterOrder): Promise<'sent' | 'blocked'> {
     const mailer = this.plugins.mailer();

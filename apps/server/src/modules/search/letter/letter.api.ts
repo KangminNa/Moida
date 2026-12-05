@@ -1,9 +1,10 @@
-import { Controller, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
-import { type Actor, CurrentActor } from '../../platform';
-import { IssueIdInput, IssueListInput } from './letter.input';
+import { Controller, Get, HttpCode, Param, Post, Query, Res, StreamableFile } from '@nestjs/common';
+import { type Actor, CurrentActor, type HttpResponse } from '../../platform';
+import { IssueIdInput, IssueListInput, LetterImageInput } from './letter.input';
 import { LetterQuery } from './letter.query';
 import { LetterService } from './letter.service';
 import type { IssueDetailView, IssueListView, IssueView } from './letter.view';
+import { LetterImageQuery } from './letter-image.query';
 
 // 구독 메일 (콘솔 › 검색 › 구독 메일, docs/검색.md 13d). 관리자만
 //   GET  api/search/letters?status=       → { items, lettersAuto, mailReady, subscribers }
@@ -37,5 +38,29 @@ export class LetterController {
   @HttpCode(200)
   skip(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<IssueView> {
     return this.service.skip(actor, IssueIdInput.from(id));
+  }
+}
+
+// 발행분 회차의 그림 (작업장 W4c, docs/작업장.md 15.3, 로그인 없이: t = 회차 id · 장 + 서명)
+//   GET api/letter-images/:token → image/png, 틀린 t · 없는 장은 404
+@Controller('api/letter-images')
+export class LetterImageController {
+  constructor(private readonly query: LetterImageQuery) {}
+
+  @Get(':token')
+  async image(
+    @Param('token') token: string,
+    @Res({ passthrough: true }) res: HttpResponse,
+  ): Promise<StreamableFile> {
+    const image = await this.query.open(LetterImageInput.from(token));
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('Content-Security-Policy', "sandbox; default-src 'none'");
+    res.setHeader('Cache-Control', 'private, max-age=86400');
+    res.setHeader('Referrer-Policy', 'no-referrer');
+    return new StreamableFile(image.stream, {
+      type: 'image/png',
+      disposition: 'inline',
+      length: image.size,
+    });
   }
 }

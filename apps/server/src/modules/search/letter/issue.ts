@@ -42,6 +42,32 @@ export class Issue extends TableEntity<IssueRow, IssueNew> {
     );
   }
 
+  /**
+   * 작업장의 발행분 (작업장 W4c, docs/작업장.md 15.3): 관리자가 승인한 계획 하나가 그 흐름의 회차 하나가 된다.
+   * 카드를 싣지 않고, 그날 흐름의 회차와 따로 선다 (origin workshop). 승인이 곧 보내기라 서비스가 바로 release한다
+   */
+  static published(
+    stream: Stream,
+    spaceId: string,
+    slot: string,
+    publishId: string,
+    subject: string,
+    markdown: string,
+    now: Date,
+  ): Issue {
+    const issue = Issue.open(stream, spaceId, slot, now);
+    issue.put('origin', 'workshop');
+    issue.put('origin_ref', publishId);
+    issue.put('subject', subject.slice(0, 200));
+    issue.put('markdown', markdown.slice(0, 20_000));
+    return issue;
+  }
+
+  /** 발행분 본문 끝에 그림 링크를 붙인다 (카드뉴스의 장) */
+  withImages(links: string): void {
+    this.put('markdown', `${this.row.markdown}\n\n${links}`.slice(0, 20_000));
+  }
+
   static restore(row: IssueRow): Issue {
     return new Issue(row);
   }

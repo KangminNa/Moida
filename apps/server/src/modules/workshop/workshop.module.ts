@@ -41,6 +41,9 @@ import { PenpotMcpGateway } from './penpot/penpot-mcp.gateway';
 import { PenpotSettingService } from './penpot/penpot-setting.service';
 import { PenpotSyncHandler } from './penpot/penpot-sync.handler';
 import { PenpotSyncService } from './penpot/penpot-sync.service';
+import { PublishController } from './publish/publish.api';
+import { PublishQuery } from './publish/publish.query';
+import { PublishService } from './publish/publish.service';
 import { RequestController } from './request/request.api';
 import { RequestQuery } from './request/request.query';
 import { RequestService } from './request/request.service';
@@ -90,6 +93,8 @@ import { WorkshopTools } from './workshop-tools';
     BriefService,
     RequestQuery,
     RequestService,
+    PublishQuery,
+    PublishService,
     TalkQuery,
     TalkService,
     RoomKeyQuery,
@@ -140,6 +145,7 @@ import { WorkshopTools } from './workshop-tools';
     SuggestionController,
     BriefController,
     RequestController,
+    PublishController,
     TalkController,
     RoomKeyController,
     PenpotSettingsController,

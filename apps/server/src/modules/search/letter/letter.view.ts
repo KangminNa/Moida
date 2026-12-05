@@ -20,6 +20,7 @@ export class IssueView {
         | 'version'
         | 'created_at'
         | 'sent_at'
+        | 'origin'
       >
     >,
     private readonly counts: { readers: number; sent: number; failed: number } | null = null,
@@ -40,6 +41,8 @@ export class IssueView {
       version: r.version,
       createdAt: r.created_at.toISOString(),
       sentAt: r.sent_at?.toISOString() ?? null,
+      /** search: 그날 흐름의 회차, workshop: 작업장 발행분 (W4c) */
+      origin: r.origin,
       counts: this.counts ? { ...this.counts } : null,
     };
   }
