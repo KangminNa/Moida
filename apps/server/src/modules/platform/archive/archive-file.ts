@@ -1,26 +1,36 @@
+import type { Readable } from 'node:stream';
 import { RuleViolation } from '../base/errors';
 import { ZipLimits, ZipReader } from '../base/zip-reader';
+import type { ZipPart } from '../base/zip-stream';
+
+/** 열 때 읽는 큰 파일 (작업장의 결과물 파일 · 카드뉴스 장). 내보내기에서만 생긴다 */
+interface LazyBody {
+  readonly size: number;
+  open(): Promise<Readable>;
+}
 
 // 보관 형식(docs/보관형식.md)의 파일 하나. 경로와 내용만 가진다 (경계를 넘는 데이터).
-// 각 모듈이 자기 데이터를 이 파일들로 만들고, 동기화 플러그인은 이 파일들을 그대로 옮긴다.
+// 각 모듈이 자기 데이터를 이 파일들로 만들고, 백업 zip이 이 파일들을 그대로 담는다.
+// 큰 파일(작업장 W5)은 열 때 읽는다(stream): zip으로 흘려 보내고 메모리에 올리지 않는다. 그 파일의 body는 읽을 수 없다
 export class ArchiveFile {
   /**
    * 맨 위 파일은 moida.json, 옛 백업(2026-11-28 이름 cairn → moida 전)은 cairn.json (복원이 읽는다).
    * blog · community · assets는 앱 · 커뮤니티를 지우기 전(2026-12-05 S9)의 백업을 읽을 때만 나온다 (복원은 그 몫을 건너뛴다)
    */
-  private static readonly PATH = /^((moida|cairn)\.json|(blog|vault|community|assets)\/[^\0]+)$/;
+  private static readonly PATH =
+    /^((moida|cairn)\.json|(blog|vault|community|assets|search|workshop)\/[^\0]+)$/;
   /** 따옴표 없이 쓸 수 있는 YAML 글자: 글자로 시작하고 기호가 뜻을 갖지 않는 것 */
   private static readonly PLAIN = /^\p{L}[\p{L}\p{N} _./-]*(?<![ ])$/u;
   private static readonly RESERVED = /^(?:null|true|false|yes|no|on|off|y|n)$/i;
   /** 쌓인 내용을 담는 경로. 나머지(moida.json, 빈 카테고리 목록, 빈 선 목록)만 있으면 빈 Moida이다 */
   private static readonly CONTENT =
-    /^(?:vault\/wikis|vault\/sessions|blog\/posts|blog\/pages|community\/apps|assets)\//;
+    /^(?:vault\/wikis|vault\/sessions|blog\/posts|blog\/pages|community\/apps|assets|search|workshop)\//;
   /** 모르는 앞부분 키를 보관하는 meta 칸 */
   private static readonly META_KEY = 'frontmatter';
 
   private constructor(
     readonly path: string,
-    readonly body: Buffer,
+    private readonly content: Buffer | LazyBody,
   ) {
     if (!ArchiveFile.PATH.test(path) || path.includes('..')) {
       throw new RuleViolation(`보관 형식 밖의 경로예요: ${path}`);
@@ -33,6 +43,22 @@ export class ArchiveFile {
 
   static bytes(path: string, body: Buffer): ArchiveFile {
     return new ArchiveFile(path, body);
+  }
+
+  /** 열 때 읽는 파일 (size는 미리 아는 크기, 다르면 zip이 멈춘다) */
+  static stream(path: string, size: number, open: () => Promise<Readable>): ArchiveFile {
+    return new ArchiveFile(path, { size, open });
+  }
+
+  /** 내용. 열 때 읽는 파일은 읽을 수 없다 (zip으로만 나간다) */
+  get body(): Buffer {
+    if (!Buffer.isBuffer(this.content)) throw new Error(`흘려 읽는 보관 파일이에요: ${this.path}`);
+    return this.content;
+  }
+
+  /** 흘려 쓰는 zip에 넣을 모양 */
+  zipPart(): ZipPart {
+    return { path: this.path, content: this.content };
   }
 
   /** zip을 풀어 보관 파일로. 형식 밖의 경로와 위험한 이름, 한도를 넘는 묶음은 거절한다 */

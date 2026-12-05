@@ -1,5 +1,6 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { CoreWorkers, EventCatalog, SecretRotation } from '../platform';
+import { SearchArchiveQuery } from './archive/search-archive.query';
 import { ArticleController, WriteController } from './article/article.api';
 import { ArticleQuery } from './article/article.query';
 import { ArticleService } from './article/article.service';
@@ -102,6 +103,7 @@ import { ProposeSearchTrialTool } from './trial/trial.tool';
     TrialService,
     ProposeSearchTrialTool,
     SearchNotices,
+    SearchArchiveQuery,
     SubscriptionQuery,
     SubscriptionService,
     UnsubscribeQuery,

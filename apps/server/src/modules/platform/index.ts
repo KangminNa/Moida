@@ -1,10 +1,12 @@
 // platform 모듈의 공개 API. 다른 모듈은 이 파일로만 platform을 쓴다.
 
-export { ArchiveQuery } from './archive/archive.query';
+export { ArchiveDownload, ArchiveQuery } from './archive/archive.query';
 export { ArchiveFile } from './archive/archive-file';
 export { ArchiveBlob, ArchivePart, ArchiveReport } from './archive/archive-part';
 export { ArchiveRecord } from './archive/archive-record';
 export { ArchiveRestoreService } from './archive/archive-restore.service';
+export { type ArchiveRow, ArchiveTable } from './archive/archive-table';
+export { ArchiveTableSet, type ArchiveTableSpec } from './archive/archive-table-set';
 export {
   Actor,
   AgentActor,

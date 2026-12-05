@@ -38,7 +38,7 @@ DB 함수: `platform.uuid_v7()`, `platform.forbid_update_delete()` (모든 모�
 - `SensitivePolicy` · `Redaction`: AI가 보낸 글이 판이 되기 전에 비밀값(토큰 · 키 · 비밀번호 값)을 `[지움: 종류]`로 바꾼다. 모양만 보고, 어느 칸을 지울지는 쓰는 모듈이 정한다 (vault 세션 · wiki, 옛 blog 초안). `scrub(칸, 글, personal)`의 personal이면 개인정보(전화번호 · 이메일 · Luhn이 맞는 카드 번호 · 주민등록번호)도 마스킹한다: 에이전트 실행의 기록(vault 작업 세션)에만 켠다 (2026-11-17, 사람이 쓴 글의 연락처까지 지우지 않게)
 - `NoticeCatalog` · `NoticeKind`: 알림 종류 등록 (7단계). 등급은 `NoticeKind.IMMEDIATE` · `DIGEST` · `LOG`
 - `CoreWorkers`: 코어 모듈의 이벤트 받기 · 반복 작업 · 마감 작업 등록 (`on`, `every`, `due`, `expect`). 마감 작업은 `BaseDueJob`(다음에 깰 시각을 돌려준다, 리팩토링 2단계): 에이전트는 쉬는 동안 DB를 조회하지 않고 신호와 마감 타이머(`WorkScheduler`)로만 깬다. 들을 때마다(처음 · 끊겼다 다시) outbox와 모든 마감 작업을 한 번씩 돈다
-- `ArchiveQuery`: 보관 형식 파일 묶음. 내용을 가진 모듈이 `onModuleInit`에서 `register`로 자기 파일을, `registerRestore`로 복원을 등록한다. 옛 백업(2026-12-05 S9 전)의 `blog/` · `community/` · `assets/` 파일은 읽되 등록한 복원이 없어 건너뛴다
+- `ArchiveQuery`: 보관 형식 파일 묶음. 내용을 가진 모듈이 `onModuleInit`에서 `register`로 자기 파일을, `registerRestore`로 복원을 등록한다. `zip(actor)`은 `ArchiveDownload`(크기 · 흐름)를 돌려준다: 큰 파일은 `ArchiveFile.stream(경로, 크기, 열기)`로 넘기면 `ZipStream`이 열 때 읽는다 (W5). 옛 백업(2026-12-05 S9 전)의 `blog/` · `community/` · `assets/` 파일은 읽되 등록한 복원이 없어 건너뛴다
 - `EventCatalog` (리팩토링 R3c): 이벤트 목록. 모듈마다 `<모듈>.events.json`(주제 → `fields`(`이름?`은 없어도 됨) · 다른 곳이 내면 `from`)을 `onModuleInit` 첫 줄에서 `define`한다. `Outbox.publish`가 내보내기 전에 `check`(모르는 주제는 오류, 칸이 다르면 개발 · 시험은 오류 · 운영은 경고), `PlatformModule.onApplicationBootstrap`이 `CoreWorkers.patterns()`와 알림 종류의 주제를 `unknownPatterns`로 보고 틀리면 시작하지 않는다. 시험이 자기만의 주제를 내려면 그 모듈 이름으로 `define`한다 (`task.probe.*`). 경계 검사(8)가 주제의 모듈 이름 · `from` · 플러그인 목록 파일의 `event:` 무늬를 맞춘다
 - `PluginChats` · `ChatSent` (플러그인 API 0.10, 2026-11-23): 기능 패키지의 대화 입구. 대화를 가진 모듈(task)이 보내기를 한 번 `register`하고, `PackageService`가 `uses`에 `chat`이 있는 패키지의 쓰기 동작에만 같은 트랜잭션에 묶어 `work.sendChat`으로 준다 (platform은 대화가 무엇인지 모른다). 결재는 이 길로 하지 못한다. 마지막 인자 `room`(작업장 W3b, 2026-12-05): 새 대화를 그 작업장 작업에 묶고 작업장 범위로 연다. workshop이 승인한 회원 요청에만 쓴다 (패키지의 `work.sendChat`은 넘기지 않는다)
 - `PluginSources` · `PluginSource` (플러그인 API 0.25, 2026-12-02 Moida 2 찾기): 출처 장부에 남기기. 장부를 가진 모듈(task)이 기록을 한 번 `register`하고, `PackageService`가 `uses`에 `source`가 있는 패키지의 동작에 부른 사람(작업 토큰, `actor.runTask()`)과 연결을 묶어 `work.noteSource`로 준다 (작업 토큰이 아니면 아무것도 남지 않는다). platform은 장부가 무엇인지 모른다
@@ -59,20 +59,21 @@ DB 함수: `platform.uuid_v7()`, `platform.forbid_update_delete()` (모든 모�
 - `CapabilityRegistry` · `BaseCapability` · `CapabilityGate` (`capability/`, Moida 2 S1, docs/운영.md 8.1): 능력 등록부. 능력을 가진 모듈이 `onModuleInit`에서 `register`(이름 · 효과 · 권한 · 입력 모양 · `input` · 바로 하는 `run` 또는 승인을 거치는 `target` + `runApproved`), task(부르기 `CapabilityService` · 승인 뒤 실행 `CapabilityApprovedHandler`)와 mcp(도구 만들기 `CapabilityTool`)가 묻는다. 문은 선언한 효과에서 `CapabilityGate`가 정한다(grant → 관리자 승인, publish · deploy · send · delete · outbound → 승인, tune → 알림, 나머지 바로): 선언한 쪽이 승인을 피하지 못한다. 등록할 때 선언이 문과 맞는지 본다. platform은 능력이 무엇을 하는지 모른다
 - `LibraryQuery` · `LibraryInput` · `LibraryRow`: 보관함 (2차 5단계, `api/library`, 주인만). 종류를 가진 모듈이 `onModuleInit`에서 `register(종류들, (actor, filter) => 행들)`로 자기 읽기를 등록하고(같은 종류를 두 번 등록하면 오류), platform은 종류를 모르는 채 시간 · id 내림차순으로 합쳐 30개씩 자른다. 줄의 `place` · `placeId`는 놓인 곳(블로그 메뉴)이다. 모듈의 읽기는 `BaseQuery.libraryWindow`로 같은 기간 · 커서 조건을 쓴다
 - `LibraryTrashService` · `TrashLibraryInput`: 보관함 일괄 지우기 (2026-11-23, `POST api/library/trash`, 주인만, 100개까지). 종류를 가진 모듈이 `onModuleInit`에서 `register(종류들, (actor, ids) => 지운 수)`로 자기 지우기를 등록한다 (글 · 위키 · 세션 · 결과물은 휴지통, 스크랩은 바로 지움). 등록하지 않은 종류는 `skipped`로 돌려준다. 같은 줄은 한 번만 넘기고, 이미 휴지통에 있으면 세지 않는다
-- `ArchiveRestoreService`: 빈 Moida에 복원 (`preview` · `apply`). GitHub와 zip이 같은 길이다. 주인과 `SystemActor`만 부른다. `steadyRead`: 복원과 겹치지 않게 읽기
+- `ArchiveRestoreService`: 빈 Moida에 복원 (`preview` · `apply`). 입구는 zip 하나(`pnpm run restore`). 관리자와 `SystemActor`만 부른다
+- `ArchiveTable` · `ArchiveTableSet` · `ArchiveTableSpec` · `ArchiveRow` (W5, 2026-12-06): 표를 JSON 행 그대로 보관하는 모듈의 몫. 내보내기는 `ArchiveTable.file(경로, 행들)`(줄마다 한 행), 복원은 `ArchiveTableSet`을 상속해 표 목록(이름 · 표 · 이름표 · 열쇠 · space_id 여부 · 묶음 안 참조)만 적는다: 모르는 파일 · 같은 열쇠 · 묶음에 없는 id를 가리키는 칸은 읽을 때, 표에 없는 칸은 넣을 때 멈춘다. 넣기는 `jsonb_populate_recordset` 10만 줄씩 (search · workshop)
 - `ArchivePart`(모듈의 복원 몫), `ArchiveRecord`(보관 파일의 앞부분·항목 읽기), `ArchiveBlob`, `ArchiveReport`(개수와 알림)
 - `BlobStore`: 내용 주소 파일 저장소 (`Blob`). 트랜잭션 밖에서 부른다. 큰 파일은 `saveStream`(받으며 크기 · 해시를 세고 한도 · 해시가 틀리면 아무것도 남기지 않음), 디스크 여유는 `freeBytes`
   - 지우기: 모듈은 파일을 값으로만 가리켜 DB가 지켜 주지 않는다. 파일을 가리키는 칸을 가진 모듈은 `onModuleInit`에서 `registerUse([칸], (actor, hashes) => 쓰는 해시)`로 등록하고, `BlobSweepJob`(6시간마다)이 아무도 쓰지 않는 7일 지난 파일만 지운다. 같은 해시의 저장 · 지우기는 advisory 잠금으로 겹치지 않고, 다시 저장하면 `created_at`이 새로 된다. `blob-sweep.api.test`가 DB의 `*blob_hash` 칸이 모두 등록됐는지 본다. 코드를 지운 스키마(`modules.json`의 `retiredSchemas`: app · community, 2026-12-05 S9)의 표가 가리키는 파일은 platform의 `RetiredBlobsQuery`가 등록해 지키고(원칙 2: 표와 기록은 남는다), 경계 검사가 그 스키마의 SQL을 platform(keeper)에만 허락한다
 - `FileSniff`: 파일 앞부분으로 형식 알아보기 (account의 로고, task의 결과물)
-- `ZipFile`: 라이브러리 없이 zip 만들기 (node:zlib). AI 도구(ChatGPT · Claude)에 올릴 스킬 묶음, 보관 형식 내보내기
-- `ZipStream` · `ZipPart` (2026-12-06 작업장 W4d): 흘려 쓰는 zip (압축 없음, 파일마다 뒤 표시에 CRC · 크기). 큰 파일은 `open()`으로 열 때 읽어 메모리에 올리지 않는다. `sizeOf`로 Content-Length를 미리 센다. 4GB 아래만
+- `ZipFile`: 라이브러리 없이 zip 만들기 (node:zlib). AI 도구(ChatGPT · Claude)에 올릴 스킬 묶음 (보관 형식은 W5부터 `ZipStream`)
+- `ZipStream` · `ZipPart` (2026-12-06 작업장 W4d): 흘려 쓰는 zip (압축 없음, 파일마다 뒤 표시에 CRC · 크기). 큰 파일은 `open()`으로 열 때 읽어 메모리에 올리지 않는다. `sizeOf`로 Content-Length를 미리 센다. 4GB · 파일 65535개 아래만
 - `ZipReader` · `ZipLimits`: 믿을 수 없는 zip 읽기. 개수·크기 한도, 위험한 이름 거절, CRC 검사. 넘치면 `TooLarge`
 - 오류: `DomainError`와 단계별 하위 클래스(`because(까닭)`: 화면이 가를 까닭을 응답의 `reason`에 싣는다, 검색 S3의 `consent_required` · `login_required` · `quota_exceeded`), `DomainEvent`, `CurrentActor`(Controller 인자 데코레이터)
 
 ## DB 연결
 - 프로세스(server · worker · 명령줄)마다 풀 하나, 최대 10개 (`Database`). LISTEN은 듣기마다 전용 연결 하나(`Listener`, server의 `ChangeStream`, worker의 outbox). 끊기면 1 · 2 · 4 … 30초 간격으로 될 때까지 다시 듣고 그때마다 `onReady`로 놓친 것을 메운다 (라이브러리의 `sql.listen`은 한 번만 다시 시도하고 실패를 삼켜 쓰지 않는다). web · runner는 DB에 닿지 않는다
 - 연결마다 시간 제한 (`Database.LIMITS`): 잠금 대기 5초, 쿼리 30초, 트랜잭션을 연 채 쉬기 60초. 앞의 둘은 입구(REST 필터 · MCP)에서 `Busy`(503 `busy`)가 되고 러너는 busy면 같은 요청을 다시 보낸다. 쉬다 끊긴 트랜잭션은 우리 코드의 버그라 500으로 둔다
-- 시간 제한 없는 트랜잭션(`unlimitedTransaction`)은 복원 쓰기와 `steadyRead` 두 곳만. 새로 쓰기 전에 일을 나눌 수 있는지 먼저 본다
+- 시간 제한 없는 트랜잭션(`unlimitedTransaction`)은 복원 쓰기 한 곳만. 새로 쓰기 전에 일을 나눌 수 있는지 먼저 본다
 - 트랜잭션은 짧게: 안에서 외부 호출 · AI 응답 · 파일 저장(`BlobStore`)을 기다리지 않는다. 긴 폴링 · SSE는 트랜잭션 밖에서 LISTEN 신호로 기다린다
 - 일 빌리기는 `SKIP LOCKED`, 잠그는 순서는 모듈 규칙대로 (task: 작업 → 결재 → 에이전트), 줄이 없을 수도 있는 자리는 advisory 잠금(`pg_advisory_xact_lock`, 트랜잭션이 끝나면 풀림)
 
@@ -91,7 +92,7 @@ DB 함수: `platform.uuid_v7()`, `platform.forbid_update_delete()` (모든 모�
 - 같은 트랜잭션에 들어가야 하는 기능(outbox 등)은 호출한 쪽의 `Sql`(트랜잭션)을 받는 클래스로 만든다
 - 쿠키는 `Cookies`로만 쓴다: 늘 HttpOnly · SameSite=Lax, Secure는 요청이 https(앞단 프록시의 X-Forwarded-Proto, trust proxy)이거나 `MOIDA_WEB_URL`이 https면 (웹 보안 S2). 개발(http://localhost)에서는 붙이지 않는다. 그때(https)는 이름도 `__Host-<이름>`이다 (3-5, 2026-11-27: 공통 앱 도메인 같은 하위 도메인이 Domain=<사이트>로 같은 이름을 심어 덮지 못하게). 읽기는 `__Host-` 이름을 먼저, https면 그것만. 모듈은 앞머리 없는 이름(`moida_session` 등)만 안다
 - 복원은 모듈을 한 트랜잭션에 묶는 유일한 곳이다: 실패하면 Moida이 비어 있는 채로 남아야 해서다. `ArchiveRestoreService`가 트랜잭션을 열고 모듈은 자기 스키마에만 쓴다. 이벤트는 남기지 않는다
-- 복원의 잠금은 두 가지다: 복원끼리와 `steadyRead`는 advisory 잠금, 빈 곳 확인은 모듈이 표를 잠근다 (`ArchivePart.existing`)
+- 복원의 잠금은 두 가지다: 복원끼리는 advisory 잠금, 빈 곳 확인은 모듈이 표를 잠근다 (`ArchivePart.existing`)
 - 푸시는 트랜잭션 밖에서 보낸다. 보내기 전에 다룬 것으로 적는다 (많아야 한 번: 두 번 울리는 것보다 빠지는 것이 낫고, 알림 센터에는 남는다)
 - 푸시 주소는 알려진 서비스만 받는다: 아무 주소나 받으면 서버가 주인 대신 내부망에 요청하는 길이 된다
 

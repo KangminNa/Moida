@@ -1,12 +1,21 @@
+import type { Readable } from 'node:stream';
 import { Injectable } from '@nestjs/common';
 import { Actor } from '../base/actor';
 import { BaseQuery } from '../base/base-query';
-import { ZipFile } from '../base/zip-file';
+import { ZipStream } from '../base/zip-stream';
 import { ArchiveFile } from './archive-file';
 import type { ArchivePart } from './archive-part';
 
 /** 보관 형식 버전. 형식을 바꾸면 올리고 docs/보관형식.md와 복원 쪽을 함께 고친다 */
 const ARCHIVE_FORMAT = 1;
+
+/** 내려줄 백업 zip: 미리 센 크기와 흘려 쓰는 내용 */
+export class ArchiveDownload {
+  constructor(
+    readonly size: number,
+    readonly stream: Readable,
+  ) {}
+}
 
 /** 등록된 복원 하나 */
 class RestoreStep {
@@ -21,7 +30,7 @@ class RestoreStep {
 //
 //   archive.register('vault', (actor) => this.files(actor));
 //
-// 등록하는 일은 자기 Query의 메서드 하나다. SystemActor(동기화 플러그인)로도 불리므로 공간이 없을 수 있다.
+// 등록하는 일은 자기 Query의 메서드 하나다. SystemActor로 부르면 공간이 없을 수 있다.
 // 비밀값(기기, 토큰, 로그인, 비밀 설정)은 어느 모듈도 파일에 넣지 않는다.
 // 복원도 같은 방식이다: 내용을 가진 모듈이 자기 파일을 읽는 방법을 등록한다 (ArchiveRestoreService가 돌린다).
 //
@@ -69,11 +78,13 @@ export class ArchiveQuery extends BaseQuery {
     return files;
   }
 
-  /** 백업: 보관 형식 그대로 묶은 zip (주인만). 비공개 내용이 들어 있다 */
-  async zip(actor: Actor): Promise<Buffer> {
+  /**
+   * 백업: 보관 형식 그대로 묶은 zip (주인만). 비공개 내용이 들어 있다.
+   * 흘려 쓴다 (ZipStream, 작업장 W5): 작업장의 파일은 열 때 읽어 메모리에 올리지 않는다
+   */
+  async zip(actor: Actor): Promise<ArchiveDownload> {
     actor.assertOwner();
-    const zip = new ZipFile();
-    for (const file of await this.files(actor)) zip.add(file.path, file.body);
-    return zip.toBuffer();
+    const parts = (await this.files(actor)).map((file) => file.zipPart());
+    return new ArchiveDownload(ZipStream.sizeOf(parts), ZipStream.of(parts));
   }
 }

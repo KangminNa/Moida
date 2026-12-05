@@ -16,6 +16,8 @@ export class ZipStream {
   /** 일반 플래그: 3번 비트 뒤 표시 + 11번 비트 이름 UTF-8 */
   private static readonly FLAGS = 0x0808;
   private static readonly LIMIT = 0xffff_ffff;
+  /** ZIP64가 없어 파일 수도 65535개까지 */
+  private static readonly ENTRIES_MAX = 0xffff;
 
   /** 파일들을 차례로 담은 zip 흐름. 같은 경로 · 크기가 어긋나면 흐름이 오류로 끝난다 */
   static of(parts: readonly ZipPart[]): Readable {
@@ -40,6 +42,8 @@ export class ZipStream {
   }
 
   private static async *chunks(parts: readonly ZipPart[]): AsyncGenerator<Buffer> {
+    if (parts.length > ZipStream.ENTRIES_MAX)
+      throw new Error(`zip에 넣을 파일이 ${ZipStream.ENTRIES_MAX}개를 넘어요`);
     const seen = new Set<string>();
     const centrals: Buffer[] = [];
     let offset = 0;

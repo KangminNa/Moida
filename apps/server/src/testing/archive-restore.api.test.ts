@@ -544,9 +544,9 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
     ) as { edges: Json[] };
     assert.equal(graph.edges.length, 3);
     assert.equal(
-      exported.some((f) => !f.path.startsWith('vault/') && f.path !== 'moida.json'),
+      exported.some((f) => !/^(vault|search|workshop)\//.test(f.path) && f.path !== 'moida.json'),
       false,
-      '앱 · 페이지는 보관 형식에 없다 (2026-12-05 S9)',
+      '앱 · 페이지는 보관 형식에 없다 (2026-12-05 S9). 검색 · 작업장은 W5부터',
     );
     const dangling = exported.find((f) => f.asText().includes('지운 wiki의 세션'))?.asText();
     assert.ok(dangling);

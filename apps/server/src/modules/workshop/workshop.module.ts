@@ -9,6 +9,7 @@ import {
   SecretRotation,
 } from '../platform';
 import { TaskModule } from '../task';
+import { WorkshopArchiveQuery } from './archive/workshop-archive.query';
 import { BriefController } from './brief/brief.api';
 import { BriefQuery } from './brief/brief.query';
 import { BriefService } from './brief/brief.service';
@@ -81,6 +82,7 @@ import { WorkshopTools } from './workshop-tools';
     JoinService,
     ItemQuery,
     ItemExportQuery,
+    WorkshopArchiveQuery,
     ItemService,
     PenpotImportService,
     CommentService,

@@ -1,9 +1,8 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
-import { inflateRawSync } from 'node:zlib';
 import { ApiClient, type ApiResult, TestUser } from '../../testing/api-client';
-import { ArchiveFile, Database } from '../platform';
+import { ArchiveFile, Database, ZipReader } from '../platform';
 
 // 보관 형식 내보내기 (docs/보관형식.md). zip을 실제로 열어 경로와 내용을 보고, 비밀값이 없는지 확인한다.
 
@@ -27,19 +26,10 @@ function ok(res: ApiResult, status = 200): Json {
   return res.json();
 }
 
-/** zip의 파일들을 읽는다 (지역 머리글을 차례로) */
+/** zip의 파일들을 읽는다 (흘려 쓴 zip: 크기는 중앙 목록에 있다) */
 function unzip(zip: Buffer): Map<string, string> {
   const found = new Map<string, string>();
-  let at = 0;
-  while (zip.readUInt32LE(at) === 0x04034b50) {
-    const size = zip.readUInt32LE(at + 18);
-    const nameLength = zip.readUInt16LE(at + 26);
-    const extra = zip.readUInt16LE(at + 28);
-    const name = zip.subarray(at + 30, at + 30 + nameLength).toString('utf8');
-    const start = at + 30 + nameLength + extra;
-    found.set(name, inflateRawSync(zip.subarray(start, start + size)).toString('utf8'));
-    at = start + size;
-  }
+  for (const [name, body] of ZipReader.read(zip)) found.set(name, body.toString('utf8'));
   return found;
 }
 
@@ -158,7 +148,7 @@ describe('보관 형식 내보내기', () => {
     for (const path of files.keys())
       assert.match(
         path,
-        /^(moida\.json|vault\/categories\.yml|vault\/graph\.json|vault\/wikis\/[^/]+\.md|vault\/sessions\/[^/]+\/\d{4}-\d{2}-\d{2}-[^/]+\.md|vault\/transcripts\/[0-9a-f-]{36}\/[1-9]\d*\.md)$/,
+        /^(moida\.json|vault\/categories\.yml|vault\/graph\.json|vault\/wikis\/[^/]+\.md|vault\/sessions\/[^/]+\/\d{4}-\d{2}-\d{2}-[^/]+\.md|vault\/transcripts\/[0-9a-f-]{36}\/[1-9]\d*\.md|search\/[a-z_]+\.json|workshop\/[a-z_]+\.json|workshop\/files\/[0-9a-f]{64})$/,
         path,
       );
     assert.ok(files.has('vault/categories.yml'));

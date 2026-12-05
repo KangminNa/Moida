@@ -37,6 +37,7 @@ AI는 검색 순간이 아니라 규칙 · 가중치를 키운다 (S4 발전 루
 - `feed/`: API 수집 (S6, 13f). `Feed`(주제 칸 하나의 공공데이터 API, 서비스 키는 `SecretBox`로 잠금 · `address`가 트랜잭션 밖에서만 푼다) · 칸 맞추기 `FeedItems`(틀의 `{자리}` → 카드 칸, 50개까지) · 부르기 `FeedGateway`(GET · https · 넘겨주기 없음 · JSON 2MB · 20초, 오류에 주소를 싣지 않는다).
   `FeedService`가 한 번 돌기(읽기 → 트랜잭션 밖 부르기 → 카드들 + 결과 한 트랜잭션, `created_by` collector · `feed_id`), `SearchFeedJob`(10분마다, 03시에 켠 칸의 켠 API를 하루 한 번). 수집 한도를 쓰지 않는다. 서버 키 교체는 `SecretRotation`의 `search.feeds`.
   관리자 `api/search/feeds`(목록 · 더하기 · 바꾸기 · `:id/run`), 주제 칸 더하기 `POST api/search/topics`
+- `archive/`: 백업의 search 몫 (작업장 W5, 2026-12-06, docs/보관형식.md). `SearchArchiveQuery`가 `search/<표>.json`(topics · feeds(API 키 칸은 빼고) · cards · rules · weights · goldens, 다른 모듈을 가리키는 `task_id` · 싣지 않는 `collect_id`는 비움)을 내보내고, 복원 `SearchRestore`(platform `ArchiveTableSet`)가 같은 순서로 넣는다. 구독자 · 구독 · 회차 · 검색 기록 · 판정 · 견주기 · 글은 싣지 않는다
 
 ## 소유 데이터
 스키마 `search`: cards(추가만 · replaced_by만 바뀜), rules, weights(추가만), populations(추가만), queries(추가만), readers · reader_sessions · terms(2026-12-05 account로 옮긴 기록, 쓰지 않음), quota, articles(추가만), writes, uses(추가만), judgments(추가만), goldens, trials, loop_runs, clicks(추가만), topics, collects, feeds, subscriptions, issues, deliveries, issue_images(추가만, W4c)
