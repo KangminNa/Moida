@@ -23,6 +23,7 @@ export function ItemDetail({
   canWrite,
   canComment,
   mayResolve,
+  live,
   reloadBoard,
 }: {
   room: Room;
@@ -32,9 +33,10 @@ export function ItemDetail({
   canWrite: boolean;
   canComment: boolean;
   mayResolve: (comment: Comment) => boolean;
+  live: boolean;
   reloadBoard: () => unknown;
 }) {
-  const item = useItem(itemId);
+  const item = useItem(itemId, live);
   const save = useAction();
   const [picked, setPicked] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
@@ -90,7 +92,7 @@ export function ItemDetail({
             {it.title} <span className="pill">{ITEM_KIND_LABELS[it.kind]}</span>
           </b>
           <small>
-            버전 {latest?.n ?? 0}개 · {BY_LABELS[it.byKind]}이 시작 · {when(it.createdAt)}
+            버전 {latest?.n ?? 0}개 · 처음 {BY_LABELS[it.byKind]} · {when(it.createdAt)}
           </small>
         </div>
         {writable && !editing && (

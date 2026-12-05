@@ -1,0 +1,50 @@
+'use client';
+
+import { ROLE_LABELS, ROLES, ROOM_KIND_LABELS } from './labels';
+import { RoomBoard } from './RoomBoard';
+import type { Role, Room } from './types';
+
+/** 권한이 그 이상인가 (view < comment < edit < request < talk) */
+const atLeast = (role: Role, need: Role) => ROLES.indexOf(role) >= ROLES.indexOf(need);
+
+// 회원의 작업 하나 (docs/작업장.md 12.8): 관리자 콘솔과 같은 판(RoomBoard)을 권한만큼.
+// 편집 이상은 글 · 파일 · 새 버전과 댓글 끝내기, 댓글 이상은 댓글. 변경 신호는 받지 않는다 (쓴 뒤 · 새로 열 때 읽는다).
+// 내가 쓴 댓글 끝내기는 서버가 받지만, 화면은 내 회원 id를 모르니 편집 이상에만 단추를 둔다
+export function MemberRoomPanel({
+  room,
+  role,
+  itemId,
+}: {
+  room: Room;
+  role: Role;
+  itemId: string | null;
+}) {
+  const here = `/w/${room.id}`;
+  const edit = atLeast(role, 'edit');
+  return (
+    <section className="stack" aria-label={room.name}>
+      <header className="page-head">
+        <div>
+          <h1>
+            {room.name} <span className="pill">{ROOM_KIND_LABELS[room.kind]}</span>
+          </h1>
+          <p>{[room.goal, `${ROLE_LABELS[role]} 권한`].filter(Boolean).join(' · ')}</p>
+        </div>
+        <a className="ghost" href="/w">
+          내 작업
+        </a>
+      </header>
+      <RoomBoard
+        room={room}
+        itemId={itemId}
+        hrefOf={(item) => (item ? `${here}?item=${item}` : here)}
+        may={{
+          write: edit,
+          comment: atLeast(role, 'comment'),
+          resolve: () => edit,
+          live: false,
+        }}
+      />
+    </section>
+  );
+}

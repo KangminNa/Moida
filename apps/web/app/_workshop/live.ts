@@ -4,8 +4,8 @@ import { type ApiReply, api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
 import type { GrantList, Item, ItemBoard, RoomDetail, RoomList } from './types';
 
-// 작업장의 읽기 (docs/작업장.md 12.4 · 12.5). 콘솔(관리자)만 쓴다: 변경 신호(/api/stream)는 관리자에게만 열린다.
-// 회원 화면(/w)은 서버에서 그린다
+// 작업장의 읽기 (docs/작업장.md 12.4 · 12.5). 변경 신호(/api/stream)는 관리자에게만 열린다:
+// 판 · 결과물은 회원 화면(/w)도 같은 길로 읽고, 그때는 live=false (신호 없이 처음과 쓴 뒤에만 읽는다)
 
 /** 작업 · 참여 · 결과물 · 댓글이 바뀜 */
 const ROOM_TOPICS = ['workshop.*'];
@@ -36,20 +36,20 @@ export function useRoom(id: string) {
 }
 
 /** 작업의 결과물(판과 함께) · 댓글 */
-export function useBoard(id: string) {
+export function useBoard(id: string, live: boolean) {
   return useLiveValue(
     `room-board:${id}`,
     () => api<ItemBoard>('GET', `/api/rooms/${id}/board`),
-    ROOM_TOPICS,
+    live ? ROOM_TOPICS : null,
   );
 }
 
 /** 결과물 하나: 버전마다 글 본문까지 */
-export function useItem(id: string) {
+export function useItem(id: string, live: boolean) {
   return useLiveValue(
     `room-item:${id}`,
     () => api<Item>('GET', `/api/room-items/${id}`),
-    ROOM_TOPICS,
+    live ? ROOM_TOPICS : null,
   );
 }
 

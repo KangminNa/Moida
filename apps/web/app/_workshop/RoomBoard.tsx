@@ -22,6 +22,8 @@ export type BoardMay = {
   comment: boolean;
   /** 댓글 끝내기 */
   resolve: (comment: Comment) => boolean;
+  /** 변경 신호를 받는가 (관리자만, 회원 화면은 false) */
+  live: boolean;
 };
 
 // 작업의 결과물 (docs/작업장.md 12.5): 새 글(블로그) · 파일 올리기, 결과물 목록(새것부터), 연 결과물(?item=)의 버전 · 댓글,
@@ -40,7 +42,7 @@ export function RoomBoard({
   may: BoardMay;
 }) {
   const router = useRouter();
-  const board = useBoard(room.id);
+  const board = useBoard(room.id, may.live);
   const save = useAction();
   const [writing, setWriting] = useState(false);
   const b = board.data;
@@ -118,9 +120,11 @@ export function RoomBoard({
       {!writing && save.problem && <p className="error">{save.problem}</p>}
       {itemId && (
         <>
-          <Link className="ghost" href={hrefOf(null)}>
-            목록으로
-          </Link>
+          <div className="row">
+            <Link className="ghost" href={hrefOf(null)}>
+              목록으로
+            </Link>
+          </div>
           <ItemDetail
             key={itemId}
             room={room}
@@ -129,6 +133,7 @@ export function RoomBoard({
             canWrite={may.write}
             canComment={may.comment}
             mayResolve={may.resolve}
+            live={may.live}
             reloadBoard={board.reload}
           />
         </>

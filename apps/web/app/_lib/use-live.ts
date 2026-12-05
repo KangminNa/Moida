@@ -66,11 +66,11 @@ function matches(patterns: readonly string[], topic: string): boolean {
 }
 
 /**
- * 맞는 신호가 오면 onChange를 부른다. id를 주면 그 대상의 신호만 본다 (목록이면 그 가운데 하나, 빈 목록이면 다시 연결될 때만).
+ * 맞는 신호가 오면 onChange를 부른다. topics가 null이면 신호를 받지 않는다 (/api/stream은 관리자만: 회원 화면은 null, 작업장 W1c). id를 주면 그 대상의 신호만 본다 (목록이면 그 가운데 하나, 빈 목록이면 다시 연결될 때만).
  * 첫 신호 뒤 REREAD_MS마다 한 번씩 부른다: 신호가 끊임없이 와도 화면이 멈추지 않게 (끝나기를 기다리지 않는다).
  */
 export function useLive(
-  topics: readonly string[],
+  topics: readonly string[] | null,
   onChange: () => void,
   id?: string | readonly string[],
 ): void {
@@ -78,10 +78,11 @@ export function useLive(
   useEffect(() => {
     latest.current = onChange;
   });
-  const key = topics.join(' ');
+  const key = topics === null ? null : topics.join(' ');
   const one = typeof id === 'string' ? id : '';
   const many = typeof id === 'object' ? id.join(' ') : null;
   useEffect(() => {
+    if (key === null) return;
     const patterns = key.split(' ');
     const list = many === null ? null : new Set(many.split(' ').filter(Boolean));
     const wanted = (target: string) => (list ? list.has(target) : !one || target === one);
@@ -117,7 +118,8 @@ export type LiveValue<T> = {
 export function useLiveValue<T>(
   key: string,
   read: () => Promise<ApiReply<T>>,
-  topics: readonly string[],
+  /** 다시 읽을 신호. null이면 처음과 reload에만 읽는다 (회원 화면) */
+  topics: readonly string[] | null,
   id?: string,
 ): LiveValue<T> {
   const [state, setState] = useState<{

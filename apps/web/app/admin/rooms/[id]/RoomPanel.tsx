@@ -14,7 +14,7 @@ import { type RoomChanges, RoomEditForm } from './RoomEditForm';
 import { RoomPeople } from './RoomPeople';
 
 /** 관리자는 모두 한다 (보관한 작업의 쓰기는 화면 · 서버가 막는다) */
-const OWNER_MAY = { write: true, comment: true, resolve: () => true };
+const OWNER_MAY = { write: true, comment: true, resolve: () => true, live: true };
 
 const CONFLICT = '이미 바뀐 작업이에요. 최신 내용을 다시 읽었어요';
 

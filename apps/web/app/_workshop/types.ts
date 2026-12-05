@@ -8,6 +8,9 @@ import type {
   GrantListView,
   InviteSentView,
   JoinLinkOpenedView,
+  JoinResultView,
+  MemberRoomListView,
+  MemberRoomView,
   RoomDetailView,
   RoomListView,
   RoomView,
@@ -22,6 +25,9 @@ export type GrantLine = ReturnType<GrantLineView['toJSON']>;
 export type GrantList = ReturnType<GrantListView['toJSON']>;
 export type InviteSent = ReturnType<InviteSentView['toJSON']>;
 export type JoinLinkOpened = ReturnType<JoinLinkOpenedView['toJSON']>;
+export type JoinResult = ReturnType<JoinResultView['toJSON']>;
+export type MemberRoom = ReturnType<MemberRoomView['toJSON']>;
+export type MemberRoomList = ReturnType<MemberRoomListView['toJSON']>;
 export type Item = ReturnType<ItemView['toJSON']>;
 export type ItemBoard = ReturnType<ItemBoardView['toJSON']>;
 export type Comment = ReturnType<CommentView['toJSON']>;

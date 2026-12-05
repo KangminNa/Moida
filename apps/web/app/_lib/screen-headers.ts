@@ -28,6 +28,7 @@ export const WEB_ROUTES: readonly string[] = [
   'mcp',
   'oauth',
   'search',
+  'w',
 ];
 
 /** 서버가 격리 머리글을 붙여 내는 웹의 최상위 경로 (결과물 공유 링크) */
