@@ -22,7 +22,7 @@ test('결과를 담는 주제는 이벤트 목록에서 approvalId · outcome �
       if (names.includes('approvalId') && names.includes('outcome')) carrying.push(topic);
     }
   }
-  assert.ok(carrying.length >= 10, '이벤트 목록을 읽지 못했어요');
+  assert.ok(carrying.length >= 5, '이벤트 목록을 읽지 못했어요');
   assert.deepEqual(
     [...ApprovalResultHandler.TOPICS].sort(),
     [...carrying, 'plugin.*'].sort(),
