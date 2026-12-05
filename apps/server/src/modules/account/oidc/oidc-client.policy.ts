@@ -4,10 +4,10 @@ import { OAuthError } from '../device/oauth-error';
 
 // OIDC 클라이언트 (docs/작업장.md 13.7, W2c): 하나뿐이라 표가 없다. Penpot의 주소는 MOIDA_PENPOT_URL(compose가 같은 값을 쓴다),
 // 비밀은 서버 키에서 만든다 (저장하지 않고 `pnpm run penpot secret`으로만 보여 Penpot의 .env에 넣는다).
-// 돌아올 주소는 Penpot의 OIDC 콜백 하나만 받는다
+// 돌아올 주소는 Penpot의 OIDC 콜백 하나만 받는다. Penpot 2.19부터 /api/auth/oidc/callback (2.4는 /api/auth/oauth/oidc/callback)
 export class OidcClient {
   static readonly ID = 'penpot';
-  private static readonly CALLBACK = '/api/auth/oauth/oidc/callback';
+  private static readonly CALLBACK = '/api/auth/oidc/callback';
 
   constructor(
     private readonly box: SecretBox,

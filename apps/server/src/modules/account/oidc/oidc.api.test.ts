@@ -14,7 +14,7 @@ import { OidcClient } from './oidc-client.policy';
 type Json = Record<string, any>;
 
 const PENPOT = 'http://127.0.0.1:9001';
-const CALLBACK = `${PENPOT}/api/auth/oauth/oidc/callback`;
+const CALLBACK = `${PENPOT}/api/auth/oidc/callback`;
 let api: ApiClient;
 let owner: TestUser;
 let site: SearchSite;

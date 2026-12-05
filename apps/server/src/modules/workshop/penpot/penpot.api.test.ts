@@ -378,7 +378,7 @@ describe('Penpot로 열기 · 맞추기', () => {
       `/oidc/authorize?${new URLSearchParams({
         response_type: 'code',
         client_id: 'penpot',
-        redirect_uri: `${penpot.origin}/api/auth/oauth/oidc/callback`,
+        redirect_uri: `${penpot.origin}/api/auth/oidc/callback`,
         scope: 'openid email',
       })}`,
       member,

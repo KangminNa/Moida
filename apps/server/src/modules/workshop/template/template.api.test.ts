@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
+import { activateAgent } from '../../../testing/activate-agent';
 import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
 import { Database, OutboxWorker } from '../../platform';
 
@@ -220,7 +221,7 @@ describe('템플릿 (W4a)', () => {
 
     // 보관하면 회고 에이전트의 일이 한 번 열린다.
     // 앞 시험 파일들이 대표 말고 모든 에이전트를 멈춰 두고 끝나므로 회고 에이전트를 켠다 (lesson 시험과 같음)
-    await db.sql`UPDATE task.agents SET status = 'active' WHERE preset = 'retro' AND deleted_at IS NULL`;
+    await activateAgent(db, 'retro');
     const fresh = ok(await api.get(`/api/rooms/${r.id}`, owner));
     ok(
       await api.request('PATCH', `/api/rooms/${r.id}`, owner, {
