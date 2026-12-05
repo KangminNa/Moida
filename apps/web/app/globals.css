@@ -302,44 +302,6 @@ a {
   font-weight: 700;
 }
 
-/* 공간 전환 (작업장 W1c): 뉴스레터 · 내 작업. 고른 공간은 칠한 면 + 굵게 */
-.dock-spaces {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  width: 60px;
-  flex: none;
-  padding: 3px;
-  box-sizing: border-box;
-  border-radius: 14px;
-  background: var(--raised);
-}
-
-.dock-space {
-  display: block;
-  padding: 5px 0;
-  border-radius: 11px;
-  color: var(--faint);
-  font-size: 0.625rem;
-  font-weight: 500;
-  line-height: 1.1;
-  letter-spacing: -0.03em;
-  text-align: center;
-  text-decoration: none;
-  white-space: nowrap;
-}
-
-.dock-space:hover {
-  color: var(--fg);
-}
-
-.dock-space[aria-current="true"] {
-  background: var(--bg);
-  color: var(--fg);
-  font-weight: 700;
-  box-shadow: var(--float-1);
-}
-
 /* 기다리는 승인 · 안 읽은 알림 수 */
 .dock-count {
   position: absolute;
@@ -3565,12 +3527,6 @@ ul.picked > .chip {
 
   .dock-brand {
     display: none;
-  }
-
-  .dock-spaces {
-    flex: none;
-    align-self: center;
-    width: 56px;
   }
 
   .dock > .dock-item {

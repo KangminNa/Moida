@@ -24,13 +24,16 @@ export const ROOMS_HREF = '/admin/rooms';
 export const TEMPLATES_HREF = '/admin/templates';
 /** 작업 화면의 탭: 작업 · 템플릿 */
 /** 프로젝트 화면의 탭 (B2 2026-12-05): 작업 · 템플릿은 독의 따로 된 칸이었다. 프로젝트 → 작업 모델(C) 전까지 탭으로 둔다 */
-const PROJECT_PAGES = [
+/** 뉴스레터 프로젝트의 첫 화면: 검색 시험대 (docs/작업장.md 3장). 2026-12-05까지는 독의 "뉴스레터" 공간이었다 */
+const SEARCH_HREF = '/admin/search';
+/** 프로젝트 화면의 탭 줄: 뉴스레터는 프로젝트 하나 (기획서 결정 2026-12-05). 화면은 아래 뉴스레터 칸의 것 */
+const PROJECT_TABS = [
   { href: PROJECTS_HREF, name: '프로젝트' },
+  { href: SEARCH_HREF, name: '뉴스레터' },
   { href: ROOMS_HREF, name: '작업' },
   { href: TEMPLATES_HREF, name: '템플릿' },
 ];
-/** 뉴스레터 공간의 첫 화면: 검색 시험대 (docs/작업장.md 3장) */
-const SEARCH_HREF = '/admin/search';
+const PROJECT_PAGES = PROJECT_TABS.filter((t) => t.href !== SEARCH_HREF);
 /** 보관함 (2차 5단계): 결과물 · 스크랩 · 세션 · 위키를 한 목록으로. S6부터 대화 화면의 탭 */
 export const LIBRARY_HREF = '/admin/library';
 /** 설정 › AI 계정 */
@@ -38,16 +41,6 @@ export const AI_HREF = '/admin/ai';
 
 /** 옆 칸(대화 목록 · 설정 메뉴)을 접어 둔 것을 기억하는 쿠키. 콘솔 틀(layout)이 서버에서 읽어 처음부터 그 모양으로 그린다 */
 export const SIDE_COOKIE = 'moida_side';
-/** 마지막에 본 공간(뉴스레터 · 내 작업)을 기억하는 쿠키. 두 공간이 함께 쓰는 승인 · 설정에서 독을 그 공간으로 그린다 */
-export const SPACE_COOKIE = 'moida_space';
-
-/** 콘솔의 두 공간 (작업장 W-D1): 뉴스레터와 내 작업. 설정 · 승인은 함께 쓴다 */
-export type ConsoleSpace = 'news' | 'work';
-export const CONSOLE_SPACES: readonly { key: ConsoleSpace; name: string; href: string }[] = [
-  { key: 'news', name: '뉴스레터', href: SEARCH_HREF },
-  { key: 'work', name: '내 작업', href: CHAT_HREF },
-];
-
 /** 새 대화 (대화 목록 맨 위) */
 export const NEW_CHAT = { href: CHAT_HREF, name: '새 대화', icon: 'new' };
 
@@ -55,7 +48,7 @@ export const NEW_CHAT = { href: CHAT_HREF, name: '새 대화', icon: 'new' };
 export type SectionTab = { href: string; name: string; also?: readonly string[] };
 
 /** 보관함의 페이지들 (대화 화면의 탭, S6) */
-/** 뉴스레터 공간의 검색 화면들 (탭 줄). 2026-12-05 W1c 전에는 설정 칸의 "검색" 묶음이었다 */
+/** 뉴스레터 프로젝트의 검색 화면들 (탭 줄). W1c 전에는 설정 칸의 "검색" 묶음, 2026-12-05까지는 독의 뉴스레터 공간 */
 const SEARCH_PAGES = [
   { href: SEARCH_HREF, name: '시험대' },
   { href: '/admin/search/cards', name: '카드' },
@@ -86,28 +79,17 @@ export const DOCK: readonly {
   href: string;
   name: string;
   icon: string;
-  /** 속한 공간. both면 두 공간에 함께 보인다 (승인) */
-  space: ConsoleSpace | 'both';
+  /** 독에 칸이 없고 이 화면의 아래로 보인다 (뉴스레터는 프로젝트 아래). 독은 그 화면을 켠다 */
+  under?: string;
   side: boolean;
   tabs: readonly SectionTab[];
   pages: readonly { href: string; name: string }[];
 }[] = [
   {
-    key: 'search',
-    href: SEARCH_HREF,
-    name: '검색',
-    icon: 'compass',
-    space: 'news',
-    side: false,
-    tabs: SEARCH_PAGES,
-    pages: SEARCH_PAGES,
-  },
-  {
     key: 'browser',
     href: BROWSER_HREF,
     name: '브라우저',
     icon: 'site',
-    space: 'work',
     side: false,
     tabs: [],
     pages: [{ href: BROWSER_HREF, name: '브라우저' }],
@@ -117,7 +99,6 @@ export const DOCK: readonly {
     href: CHAT_HREF,
     name: '대화',
     icon: 'chat',
-    space: 'work',
     side: true,
     tabs: [{ href: CHAT_HREF, name: '대화', also: [CHATS_HREF] }, ...LIBRARY_PAGES],
     pages: [NEW_CHAT, { href: CHATS_HREF, name: '대화' }, ...LIBRARY_PAGES],
@@ -127,7 +108,6 @@ export const DOCK: readonly {
     href: APPROVALS_HREF,
     name: '승인',
     icon: 'approve',
-    space: 'both',
     side: false,
     tabs: [],
     pages: [{ href: APPROVALS_HREF, name: '승인' }],
@@ -137,10 +117,19 @@ export const DOCK: readonly {
     href: PROJECTS_HREF,
     name: '프로젝트',
     icon: 'store',
-    space: 'work',
     side: false,
-    tabs: PROJECT_PAGES,
+    tabs: PROJECT_TABS,
     pages: PROJECT_PAGES,
+  },
+  {
+    key: 'search',
+    href: SEARCH_HREF,
+    name: '뉴스레터',
+    icon: 'compass',
+    under: 'projects',
+    side: false,
+    tabs: SEARCH_PAGES,
+    pages: SEARCH_PAGES,
   },
 ];
 
@@ -220,13 +209,4 @@ export function placeOf(pathname: string | null): {
   if (found) return found;
   const item = MENU.flatMap((g) => g.items).find((i) => fits(i.href)) ?? null;
   return { section: SETTINGS_SECTION, index: DOCK.length, page: item };
-}
-
-/** 독에 그릴 공간: 그 화면이 한 공간의 것이면 그 공간, 함께 쓰는 화면(승인 · 설정)이면 마지막에 본 공간 */
-export function spaceOf(
-  section: ReturnType<typeof placeOf>['section'],
-  remembered: string | undefined,
-): ConsoleSpace {
-  if ('space' in section && section.space !== 'both') return section.space;
-  return remembered === 'news' ? 'news' : 'work';
 }

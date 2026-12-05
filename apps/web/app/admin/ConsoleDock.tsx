@@ -1,33 +1,23 @@
 import { Icon } from '../_ui/Icon';
 import { MoidaMark } from '../_ui/MoidaMark';
 import { Tick } from '../_ui/Tick';
-import {
-  APPROVALS_HREF,
-  BROWSER_HREF,
-  CHAT_HREF,
-  CONSOLE_SPACES,
-  type ConsoleSpace,
-  DOCK,
-  SETTINGS_SECTION,
-} from './menu';
+import { APPROVALS_HREF, BROWSER_HREF, CHAT_HREF, DOCK, SETTINGS_SECTION } from './menu';
 import { NotificationBell } from './NotificationBell';
 
 // 독 (2026-11-16 떠 있는 화면, 2026-12-05 B2 아래로): 데스크톱은 화면 아래 가운데에 가로로 떠 있는 반투명 층이고
 // 자리를 차지하지 않는다 (창이 화면 끝까지, 서버 브라우저 화면 위에서는 작게 줄고 옅어진다). 폰은 아래에 붙은 막대.
-// 왼쪽부터 공간 전환(뉴스레터 · 내 작업, 작업장 W1c), 고른 공간의 화면들, 끝 묶음은 알림 · 설정 (폰에서는 위쪽 줄 오른쪽).
+// 왼쪽부터 화면들(브라우저 · 대화 · 승인 · 프로젝트), 끝 묶음은 알림 · 설정 (폰에서는 위쪽 줄 오른쪽).
+// 뉴스레터 · 내 작업 공간 전환은 2026-12-05에 없앴다: 뉴스레터는 프로젝트 하나라 프로젝트 아래(under)에 있다.
 // 메뉴는 일반 링크로 둔다: 글 편집기의 "저장 안 한 내용" 확인(beforeunload)이 페이지를 떠날 때 돌아야 한다.
 export function ConsoleDock({
   here,
-  space,
   pendingCount,
   siteName,
   logoUrl,
   browserOn,
 }: {
-  /** 지금 화면 (menu.tsx placeOf의 section.key) */
+  /** 지금 화면 (menu.tsx placeOf의 section.key, 아래 화면이면 그 위 화면) */
   here: string;
-  /** 그릴 공간 (menu.tsx spaceOf) */
-  space: ConsoleSpace;
   /** 기다리는 승인 수. 없으면 null */
   pendingCount: string | null;
   siteName: string;
@@ -48,21 +38,7 @@ export function ConsoleDock({
           </>
         )}
       </a>
-      <div className="dock-spaces">
-        {CONSOLE_SPACES.map((c) => (
-          <a
-            key={c.key}
-            className="dock-space"
-            href={c.href}
-            aria-current={space === c.key ? 'true' : undefined}
-          >
-            {c.name}
-          </a>
-        ))}
-      </div>
-      {DOCK.filter(
-        (s) => (s.space === space || s.space === 'both') && (browserOn || s.href !== BROWSER_HREF),
-      ).map((s) => (
+      {DOCK.filter((s) => !s.under && (browserOn || s.href !== BROWSER_HREF)).map((s) => (
         <a
           key={s.key}
           className="dock-item"
