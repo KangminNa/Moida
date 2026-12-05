@@ -4,13 +4,14 @@
 // 2026-12-01: 맡기자마자 연다(러너를 기다림 · 탭을 여는 중), 같이 하기는 도와주세요, 내가 쥔 동안은 남은 시간,
 // 2026-12-03 탭 주인 하나: 탭의 주인은 일(task) 또는 관리자(me). 예전의 사람 우선 기다림 · 지금 하게 하기는 없앴다.
 // 끝나도 접지 않고 마지막 화면을 둔다 (사용자가 접거나 닫을 때만)
+// 2026-12-05 "일하는 중" 층: 러너의 관문이 알린 단계(누르는 중 · 입력하는 중)와 누른 자리, 걸린 시간
 
 import type { BrowserLive, ChatTeamMember } from '../../_task/types';
 
 /** 서버가 알린 도는 브라우저 일 하나 */
 export type LiveJob = BrowserLive['jobs'][number];
 /** 대화의 끝나지 않은 작업 한 줄 (대화 상세의 team) */
-export type TeamTask = Pick<ChatTeamMember, 'taskId' | 'kind' | 'status'>;
+export type TeamTask = Pick<ChatTeamMember, 'taskId' | 'kind' | 'status' | 'version'>;
 
 /** 브라우저 일의 종류 (task-kinds.json) */
 const BROWSE = 'browse';
@@ -85,4 +86,52 @@ export function known(before: ReadonlySet<string>, ids: readonly string[]): Set<
   const next = new Set(before);
   for (const id of ids) next.add(id);
   return next;
+}
+
+/** 단계 이름 (러너 cdp-step.ts의 종류) */
+const STEP_LABELS: Record<NonNullable<LiveJob['step']>['kind'], string> = {
+  read: '페이지 읽는 중',
+  look: '화면 보는 중',
+  click: '누르는 중',
+  type: '입력하는 중',
+  scroll: '굴리는 중',
+  navigate: '이동하는 중',
+};
+/** 명령이 이만큼 없으면 생각하는 중 */
+export const THINKING_MS = 5_000;
+
+/** AI가 쓰는 동안의 단계. 관문이 없는 일(둘러보기)은 단계를 모른다 */
+export function stepLabel(job: LiveJob | null, now: number): string {
+  const step = job?.step;
+  if (!step) return '일하는 중';
+  if (now - Date.parse(step.at) > THINKING_MS) return '생각하는 중';
+  return STEP_LABELS[step.kind];
+}
+
+/** 걸린 시간: 42초 · 3분 · 1시간 5분 */
+export function elapsedOf(startedAt: string | null | undefined, now: number): string {
+  if (!startedAt) return '';
+  const seconds = Math.max(0, Math.floor((now - Date.parse(startedAt)) / 1000));
+  if (seconds < 60) return `${seconds}초`;
+  const minutes = Math.floor(seconds / 60);
+  if (minutes < 60) return `${minutes}분`;
+  return `${Math.floor(minutes / 60)}시간 ${minutes % 60}분`;
+}
+
+/** 대화의 작업 줄에 붙는 한 줄: 브라우저 · 입력하는 중 · 42초. 도는 동안만 */
+export function browseLine(shown: Shown | null, now: number): string | null {
+  if (!shown?.job) return null;
+  const { job, phase } = shown;
+  if (phase === 'live')
+    return ['브라우저', stepLabel(job, now), elapsedOf(job.startedAt, now)].join(' · ');
+  if (phase === 'held') return '브라우저 · 내가 쓰는 중';
+  if (phase === 'help') return '브라우저 · 도와주세요';
+  return null;
+}
+
+/** AI가 마지막으로 누른 자리 (CSS px). 누르기가 아니면 null */
+export function cursorOf(job: LiveJob | null): { x: number; y: number; key: string } | null {
+  const step = job?.step;
+  if (step?.kind !== 'click' || step.x === null || step.y === null) return null;
+  return { x: step.x, y: step.y, key: step.at };
 }

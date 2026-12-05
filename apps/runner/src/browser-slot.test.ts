@@ -153,7 +153,7 @@ describe('사이트 차례 · 탭 알리기', () => {
     const hold = new CdpHold();
     const lines: string[] = [];
     const turn = new SiteTurn(new BrowserSlot(), calls, 't1');
-    turn.follow(pages, new Set(['T1']), new Set(), hold, (e) => lines.push(e.body));
+    turn.follow(pages, new Set(['T1']), new Set(), { hold }, (e) => lines.push(e.body));
     await tick();
     assert.equal(hold.held(), true);
     until = null;

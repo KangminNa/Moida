@@ -1,13 +1,18 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
+  browseLine,
+  cursorOf,
+  elapsedOf,
   jobOf,
   known,
   type LiveJob,
   minutesLeft,
   phaseOf,
   shownOf,
+  stepLabel,
   type TeamTask,
+  THINKING_MS,
 } from './chat-browser.ts';
 
 // 대화 옆 칸 브라우저 화면 (2026-11-30): 이 대화의 일의 탭만, 탭의 주인 (2026-12-03) · 끝남
@@ -21,10 +26,12 @@ const job = (taskId: string, more: Partial<LiveJob> = {}): LiveJob => ({
   canHold: false,
   owner: 'task',
   holdUntil: null,
+  step: null,
+  startedAt: new Date(0).toISOString(),
   ...more,
 });
 const task = (taskId: string, status: string, kind = 'browse') =>
-  ({ taskId, kind, status }) as TeamTask;
+  ({ taskId, kind, status, version: 1 }) as TeamTask;
 
 test('대화의 작업이 시작한 사이트 일만 고른다 (다른 대화의 일은 보이지 않는다)', () => {
   const jobs = [job('mine'), job('other')];
@@ -96,4 +103,35 @@ test('관리자가 쥔 탭: 남은 시간 동안 held, 지나면 다시 AI가 �
   assert.equal(minutesLeft(until, now), 10);
   assert.equal(phaseOf(held, now + 10 * 60_000), 'live');
   assert.equal(minutesLeft(null, now), 0);
+});
+
+test('단계: 관문이 알린 단계, 명령이 끊기면 생각하는 중, 단계를 모르면 일하는 중', () => {
+  const at = new Date(10_000).toISOString();
+  const typing = job('a', { step: { kind: 'type', x: null, y: null, at } });
+  assert.equal(stepLabel(typing, 11_000), '입력하는 중');
+  assert.equal(stepLabel(typing, 10_000 + THINKING_MS + 1), '생각하는 중');
+  assert.equal(stepLabel(job('a'), 11_000), '일하는 중');
+});
+
+test('걸린 시간과 작업 줄의 한 줄', () => {
+  assert.equal(elapsedOf(new Date(0).toISOString(), 42_000), '42초');
+  assert.equal(elapsedOf(new Date(0).toISOString(), 185_000), '3분');
+  assert.equal(elapsedOf(new Date(0).toISOString(), 3_900_000), '1시간 5분');
+  const at = new Date(40_000).toISOString();
+  const live = job('a', { step: { kind: 'type', x: null, y: null, at } });
+  assert.equal(
+    browseLine({ taskId: 'a', job: live, phase: 'live' }, 42_000),
+    '브라우저 · 입력하는 중 · 42초',
+  );
+  assert.equal(browseLine({ taskId: 'a', job: live, phase: 'done' }, 42_000), null);
+});
+
+test('누른 자리는 누르기만', () => {
+  const at = new Date(0).toISOString();
+  assert.deepEqual(cursorOf(job('a', { step: { kind: 'click', x: 5, y: 6, at } })), {
+    x: 5,
+    y: 6,
+    key: at,
+  });
+  assert.equal(cursorOf(job('a', { step: { kind: 'read', x: null, y: null, at } })), null);
 });

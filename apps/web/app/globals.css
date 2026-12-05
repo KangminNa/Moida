@@ -3774,6 +3774,112 @@ ul.picked > .chip {
   margin-left: 8px;
 }
 
+/* "일하는 중" 층 (2026-12-05): 화면을 감싼 테두리 · 위 띠 · 아래 단계 칩. 움직임 줄이기면 테두리는 그대로 선다 */
+.browse-stage {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 8px;
+  border-radius: var(--radius-card);
+}
+
+.browse-stage[data-phase="live"] {
+  box-shadow:
+    0 0 0 2px var(--accent),
+    0 0 18px color-mix(in srgb, var(--accent) 35%, transparent);
+  animation: browse-breathe 2.4s ease-in-out infinite;
+}
+
+.browse-stage[data-phase="held"] {
+  box-shadow: 0 0 0 2px var(--line-strong);
+}
+
+.browse-stage[data-phase="help"] {
+  box-shadow: 0 0 0 2px var(--accent);
+  animation: browse-blink 1s steps(2, jump-none) infinite;
+}
+
+.browse-band {
+  justify-self: center;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 6px 4px 12px;
+  border-radius: 999px;
+  background: var(--bg);
+  box-shadow: var(--float-1);
+  font-size: 0.8125rem;
+}
+
+.browse-stage[data-phase="live"] .browse-band span {
+  color: var(--accent-ink);
+  font-weight: 600;
+}
+
+.browse-chip {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--bg);
+  box-shadow: var(--float-1);
+  font-size: 0.75rem;
+  pointer-events: none;
+}
+
+/* AI가 누른 자리: 점과 한 번 퍼지는 물결 (ScreenPicture의 cursor) */
+.ai-cursor {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--bg);
+  pointer-events: none;
+  transition:
+    left 0.25s ease,
+    top 0.25s ease;
+}
+
+.ai-cursor::after {
+  content: "";
+  position: absolute;
+  inset: -6px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  opacity: 0;
+  animation: ai-ripple 0.9s ease-out;
+}
+
+@keyframes browse-breathe {
+  50% {
+    box-shadow:
+      0 0 0 2px var(--accent),
+      0 0 6px color-mix(in srgb, var(--accent) 15%, transparent);
+  }
+}
+
+@keyframes browse-blink {
+  50% {
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
+
+@keyframes ai-ripple {
+  from {
+    opacity: 0.9;
+    transform: scale(0.6);
+  }
+  to {
+    opacity: 0;
+    transform: scale(2.2);
+  }
+}
+
 /* 옆 칸에서는 머리 줄이 위 단추 줄 아래에 붙는다 */
 .chat-pane.side .chat-top {
   top: 46px;

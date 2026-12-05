@@ -9,6 +9,8 @@
 //     돌려주기는 같이 하기 카드의 결정(이어서 하기)이다: 같은 작업이 그 탭으로 다시 온다.
 //   예전의 사이트 단위 "사람 우선 3분" · 지금 하게 하기는 없앴다: 일마다 자기 탭을 쓰고, 사람은 그 탭을 잡아서 끼어든다.
 //   바뀔 때마다 기다리는 흘려보내기(GET screen/live/stream)를 깨운다 (changed)
+//   지금 단계 (2026-12-05, "일하는 중" 층): 러너의 관문이 명령 이름으로 나눈 단계(읽기 · 보기 · 누르기 · 입력 · 굴리기 · 이동)와
+//     누른 자리(CSS px)만 받는다. 입력한 글 · 읽은 글은 오지 않는다 (원칙 8). 일이 처음 알린 때(startedAt)로 걸린 시간을 센다
 
 /** 도는 브라우저 일 하나의 지금 */
 export type LiveJob = {
@@ -22,8 +24,18 @@ export type LiveJob = {
   canHold: boolean;
   /** 관리자가 탭을 쥔 때가 끝나는 시각 (내가 하기), 아니면 null (일의 탭) */
   holdUntil: number | null;
+  /** 지금 단계 (관문이 있는 사이트 일만, 2026-12-05). at은 서버가 받은 때 */
+  step: LiveStep | null;
+  /** 이 일을 처음 알린 때 */
+  startedAt: number;
   at: number;
 };
+
+/** 단계의 종류: 관문이 명령 이름으로 나눈다 (러너 cdp-step.ts) */
+export type StepKind = 'read' | 'look' | 'click' | 'type' | 'scroll' | 'navigate';
+
+/** 지금 단계 하나 */
+export type LiveStep = { kind: StepKind; x: number | null; y: number | null; at: number };
 
 /** 러너가 알리는 것 */
 export type LivePatch = {
@@ -32,6 +44,8 @@ export type LivePatch = {
   done: boolean;
   help: boolean;
   canHold: boolean;
+  /** 지난 알림 뒤 명령이 있었으면 그 단계, 없었으면 null (앞의 단계를 그대로 둔다) */
+  step: Omit<LiveStep, 'at'> | null;
 };
 
 /** 탭의 주인: 일(AI) · 관리자 */
@@ -109,6 +123,8 @@ export class LiveBrowser {
       help: patch.help,
       canHold: patch.canHold,
       holdUntil: stopped ? null : (before?.holdUntil ?? null),
+      step: patch.step ? { ...patch.step, at: now } : (before?.step ?? null),
+      startedAt: before?.startedAt ?? now,
       at: now,
     };
     this.jobs.set(taskId, job);
@@ -143,9 +159,10 @@ export class LiveBrowser {
     return !job.done && !job.help && job.canHold;
   }
 
-  /** 옆 칸에 보이는 값이 바뀌었는가를 볼 글자 (탭 · 주소 · 끝남 · 같이 하기 · 쥠) */
+  /** 옆 칸에 보이는 값이 바뀌었는가를 볼 글자 (탭 · 주소 · 끝남 · 같이 하기 · 쥠 · 단계) */
   private static shown(job: LiveJob): string {
-    return [job.tabId, job.url, job.done, job.help, job.canHold, job.holdUntil].join('|');
+    const step = job.step ? `${job.step.kind}:${job.step.x}:${job.step.y}` : '';
+    return [job.tabId, job.url, job.done, job.help, job.canHold, job.holdUntil, step].join('|');
   }
 
   /** 공간의 도는 일들 (오래 끊긴 것 · 끝난 지 오래인 것은 지운다) */

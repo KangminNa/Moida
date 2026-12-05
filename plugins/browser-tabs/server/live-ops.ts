@@ -9,7 +9,7 @@ import {
   type Work,
 } from '../../../apps/server/src/plugin-api';
 import { leasedBrowse, pageUrlOf } from './job';
-import type { LiveBrowser, LivePatch, TabOwner } from './live';
+import type { LiveBrowser, LivePatch, LiveStep, StepKind, TabOwner } from './live';
 import { LiveJobView, LiveListView } from './live-views';
 import { BrowserScreenGateway } from './screen.gateway';
 
@@ -17,6 +17,21 @@ import { BrowserScreenGateway } from './screen.gateway';
 // 2026-12-01: 둘러보기 일도 알리고, 같이 하기(help) · 내가 하기 · 바뀌면 바로 알리는 흘려보내기(screen/live/stream)
 
 type LiveInput = LivePatch & { taskId: string };
+
+const STEPS: readonly StepKind[] = ['read', 'look', 'click', 'type', 'scroll', 'navigate'];
+
+/** 단계: 종류와 누른 자리(CSS px)만 읽는다. 다른 칸은 버린다 (원칙 8: 글이 실려 와도 남기지 않는다) */
+function stepOf(f: RequestFields, raw: unknown): Omit<LiveStep, 'at'> | null {
+  if ((raw as Record<string, unknown> | null)?.step === undefined) return null;
+  const step = f.nested('step');
+  const kind = step.text('kind', 20) as StepKind;
+  if (!STEPS.includes(kind)) step.reject('kind', '모르는 단계예요');
+  return {
+    kind,
+    x: step.optionalInteger('x', 0, 100_000),
+    y: step.optionalInteger('y', 0, 100_000),
+  };
+}
 
 /** 읽은 칸이 참인가 (없으면 거짓) */
 function flag(f: RequestFields, raw: unknown, key: string): boolean {
@@ -50,6 +65,7 @@ export class JobLive extends Read<LiveInput> {
         done: flag(f, raw, 'done'),
         help: flag(f, raw, 'help'),
         canHold: flag(f, raw, 'can_hold'),
+        step: stepOf(f, raw),
       };
     });
   }

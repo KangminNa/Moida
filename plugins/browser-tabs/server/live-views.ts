@@ -41,6 +41,12 @@ export class LiveListView {
         /** 관리자가 쥔 때가 끝나는 시각 (내가 하기 중일 때만) */
         holdUntil:
           LiveBrowser.held(j, this.now) && j.holdUntil ? new Date(j.holdUntil).toISOString() : null,
+        /** 지금 단계와 누른 자리(CSS px), 받은 때 (관문이 있는 사이트 일만, 2026-12-05) */
+        step: j.step
+          ? { kind: j.step.kind, x: j.step.x, y: j.step.y, at: new Date(j.step.at).toISOString() }
+          : null,
+        /** 이 일을 처음 알린 때 (걸린 시간) */
+        startedAt: new Date(j.startedAt).toISOString(),
       })),
     };
   }

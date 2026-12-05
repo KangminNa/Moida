@@ -156,7 +156,7 @@ export class BrowseStage implements SandboxStage {
         this.tap.start();
         // 관문이 있으면 내가 하기(사람이 쥠)를 관문의 붙잡기로 받는다 (2026-12-01)
         const targets = this.gate?.scope.targets ?? null;
-        turn.follow(this.pages, targets, this.before, this.gate?.hold ?? null, note);
+        turn.follow(this.pages, targets, this.before, this.gate, note);
         if (this.plan.clickPlan) {
           const tabOf = (url: string, s: AbortSignal) => this.tabOf(url, s);
           this.presses = new PressLoop(

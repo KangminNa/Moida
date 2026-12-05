@@ -2,6 +2,7 @@ import { pause } from './backoff';
 import type { BrowserPages, BrowserTab } from './browser-page';
 import { BrowserSlot } from './browser-slot';
 import type { CdpHold } from './cdp-hold';
+import type { BrowserStep, CdpStep } from './cdp-step';
 import { McpClient } from './mcp-client';
 import { RunEvent } from './progress';
 
@@ -28,6 +29,7 @@ export class LiveCalls {
       done?: boolean;
       help?: boolean;
       canHold?: boolean;
+      step?: BrowserStep | null;
     },
   ): Promise<LiveReply> {
     const url = now.tab?.url;
@@ -38,10 +40,20 @@ export class LiveCalls {
       ...(now.done ? { done: true } : {}),
       ...(now.help ? { help: true } : {}),
       ...(now.canHold ? { can_hold: true } : {}),
+      ...(now.step ? { step: LiveCalls.stepOf(now.step) } : {}),
     });
     const until = body.flag('held') ? body.optionalText('hold_until') : null;
     const at = until ? Date.parse(until) : Number.NaN;
     return { holdUntil: Number.isFinite(at) ? at : null };
+  }
+
+  /** 단계는 종류와 누른 자리만 (원칙 8: 글은 싣지 않는다) */
+  private static stepOf(step: BrowserStep): Record<string, unknown> {
+    return {
+      kind: step.kind,
+      ...(step.x !== null ? { x: step.x } : {}),
+      ...(step.y !== null ? { y: step.y } : {}),
+    };
   }
 }
 
@@ -57,6 +69,8 @@ export class SiteTurn {
   static readonly FOLLOW_MS = 3_000;
   /** 사람이 쥔 동안 알리는 간격 (넘겨받기를 빨리 알아채게) */
   static readonly HELD_MS = 1_000;
+  /** 단계가 바뀌면 바로 알리되 이보다 잦지 않게 (2026-12-05) */
+  static readonly STEP_MS = 700;
   /** 관문이 없는 일(둘러보기)이 잡은 탭 → 그 일. 같은 러너의 여러 둘러보기가 서로의 탭을 알리지 않게 */
   private static readonly claimed = new Map<string, string>();
 
@@ -109,14 +123,19 @@ export class SiteTurn {
     return free ?? null;
   }
 
-  /** 이 일의 탭을 따라 알린다. end로 멈춘다. hold가 있으면(관문이 있는 사이트 일) 내가 하기를 받는다 */
+  /**
+   * 이 일의 탭을 따라 알린다. end로 멈춘다. gate가 있으면(관문이 있는 사이트 일) 내가 하기를 받고(hold),
+   * 단계가 바뀔 때 바로 알린다(step, 0.7초에 한 번까지, 2026-12-05)
+   */
   follow(
     pages: BrowserPages,
     targets: ReadonlySet<string> | null,
     before: ReadonlySet<string>,
-    hold: CdpHold | null = null,
+    gate: { hold: CdpHold; step?: CdpStep | null } | null = null,
     note: (event: RunEvent) => void = () => {},
   ): void {
+    const hold = gate?.hold ?? null;
+    const step = gate?.step ?? null;
     const stop = new AbortController();
     const loop = async () => {
       while (!stop.signal.aborted) {
@@ -127,9 +146,16 @@ export class SiteTurn {
             ? SiteTurn.mine(tabs, targets, before)
             : SiteTurn.claim(tabs, before, this.taskId);
         // 바뀌지 않아도 알린다: 서버는 2분 소식이 없으면 그 일을 목록에서 뺀다
-        const reply = tab ? await this.tell({ tab, canHold: hold !== null }) : null;
+        const reply = tab
+          ? await this.tell({ tab, canHold: hold !== null, step: step?.take() ?? null })
+          : null;
         if (hold && reply && hold.set(reply.holdUntil)) note(SiteTurn.holdLine(hold.held()));
-        await pause(hold?.held() ? SiteTurn.HELD_MS : SiteTurn.FOLLOW_MS, stop.signal);
+        const wait = hold?.held() ? SiteTurn.HELD_MS : SiteTurn.FOLLOW_MS;
+        if (!step) await pause(wait, stop.signal);
+        else {
+          await pause(SiteTurn.STEP_MS, stop.signal);
+          await step.wait(wait - SiteTurn.STEP_MS, stop.signal);
+        }
       }
     };
     const running = loop();

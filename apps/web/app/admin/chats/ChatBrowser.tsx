@@ -1,6 +1,14 @@
 'use client';
 
-import { createContext, type ReactNode, useCallback, useContext, useEffect, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { useLiveValue } from '../../_lib/use-live';
@@ -8,7 +16,17 @@ import { Screen } from '../../_plugins/installed/browser-tabs/Screen';
 import { callFor } from '../../_plugins/packages';
 import type { BrowserLive } from '../../_task/types';
 import { Icon } from '../../_ui/Icon';
-import { jobOf, known, type LiveJob, minutesLeft, shownOf, type TeamTask } from './chat-browser';
+import { ChatBrowseOverlay } from './ChatBrowseOverlay';
+import {
+  cursorOf,
+  jobOf,
+  known,
+  type LiveJob,
+  minutesLeft,
+  type Shown,
+  shownOf,
+  type TeamTask,
+} from './chat-browser';
 
 // 대화 옆 칸 브라우저 화면 (2026-11-30, 2026-12-01 매끄럽게): 크게 보는 대화에 브라우저 일을 맡기면 옆 칸이 바로 열린다
 // (러너를 기다림 → 탭을 여는 중 → 일하는 화면). 그 일의 탭만 보인다 (서버가 알린 일 → 탭 id, chat-browser.ts).
@@ -18,6 +36,8 @@ import { jobOf, known, type LiveJob, minutesLeft, shownOf, type TeamTask } from 
 // [돌려주기]를 누르면 AI가 화면을 다시 읽고 이어 간다. 같이 하기로 멈춘 탭은 카드의 [돌려주기]로.
 // 서버의 바뀜은 흘려보내기(screen/live/stream)로 바로 받고, 열리지 않으면 SLOW_MS마다 묻는다.
 // 폰 폭에서는 대화 위의 접히는 카드다 (globals.css .chat-pane.browse)
+// 2026-12-05 "일하는 중" 층(ChatBrowseOverlay): 띠 · 테두리 · 누른 자리 · 단계 칩, [멈추기]는 작업 취소.
+// 지금 보이는 일은 대화의 작업 줄(ChatTeamPanel)에도 한 줄로 보인다 (useBrowseShown)
 
 const browserCall = callFor('browser-tabs');
 const LIVE = '/api/p/browser-tabs/screen/live';
@@ -32,16 +52,26 @@ const CLOCK_MS = 15_000;
 type View = { ids: ReadonlySet<string>; team: readonly TeamTask[] };
 type Report = (chat: string, team: readonly TeamTask[]) => void;
 const ChatTasks = createContext<Report | null>(null);
+/** 옆 칸이 지금 보이는 일 (작업 줄의 "브라우저 · 입력하는 중 · 42초") */
+const BrowseShown = createContext<{
+  shown: Shown | null;
+  tell: (shown: Shown | null) => void;
+} | null>(null);
+
+/** 옆 칸이 지금 보이는 일 (작업 줄이 그 일의 한 줄을 그린다) */
+export function useBrowseShown(): Shown | null {
+  return useContext(BrowseShown)?.shown ?? null;
+}
 
 /** 대화 화면이 그 대화의 끝나지 않은 작업(종류 · 상태)을 알린다 (옆 칸이 그 일의 탭만 고르고, 맡기자마자 연다) */
 export function useChatTasks(chat: string, team: readonly TeamTask[]): void {
   const report = useContext(ChatTasks);
-  const joined = team.map((t) => `${t.taskId}:${t.kind}:${t.status}`).join(',');
+  const joined = team.map((t) => `${t.taskId}:${t.kind}:${t.status}:${t.version}`).join(',');
   useEffect(() => {
     const rows = joined
       ? joined.split(',').map((line) => {
-          const [taskId = '', kind = '', status = ''] = line.split(':');
-          return { taskId, kind, status } as TeamTask;
+          const [taskId = '', kind = '', status = '', version = '0'] = line.split(':');
+          return { taskId, kind, status, version: Number(version) } as TeamTask;
         })
       : [];
     report?.(chat, rows);
@@ -69,11 +99,15 @@ export function ChatTasksProvider({
       return new Map(was).set(from, { ids, team });
     });
   }, []);
+  const [shown, tell] = useState<Shown | null>(null);
+  const browse = useMemo(() => ({ shown, tell }), [shown]);
   const view = chat ? tasks.get(chat) : undefined;
   return (
     <ChatTasks.Provider value={report}>
-      {children}
-      {view && view.ids.size > 0 && render(view)}
+      <BrowseShown.Provider value={browse}>
+        {children}
+        {view && view.ids.size > 0 && render(view)}
+      </BrowseShown.Provider>
     </ChatTasks.Provider>
   );
 }
@@ -124,6 +158,8 @@ function useBrowserLive() {
 export function ChatBrowser({ ids, team }: View) {
   const { data, reload, take } = useBrowserLive();
   const holding = useAction();
+  const stopping = useAction();
+  const tell = useContext(BrowseShown)?.tell;
   const [now, setNow] = useState(() => Date.now());
   const [closed, setClosed] = useState<string | null>(null);
   const [folded, setFolded] = useState(false);
@@ -145,6 +181,13 @@ export function ChatBrowser({ ids, team }: View) {
   }, [foundKey]);
 
   const shown = shownOf(data?.jobs ?? [], ids, team, last, now);
+  // 작업 줄에 알린다 (보이는 것이 바뀔 때만: 대화 전체를 다시 그리지 않게)
+  const shownKey = shown && closed !== shown.taskId ? JSON.stringify(shown) : '';
+  // biome-ignore lint/correctness/useExhaustiveDependencies: 보이는 것이 바뀔 때만 (shownKey가 shown의 글자)
+  useEffect(() => {
+    tell?.(shownKey ? (JSON.parse(shownKey) as Shown) : null);
+  }, [shownKey, tell]);
+  useEffect(() => () => tell?.(null), [tell]);
   // 새 일이면 다시 펼친다 (닫은 일은 그대로 닫혀 있다)
   useEffect(() => {
     if (!shown || shown.taskId === lastTask) return;
@@ -163,6 +206,15 @@ export function ChatBrowser({ ids, team }: View) {
     if (reply?.ok) take(reply.data);
   };
   const left = minutesLeft(job?.holdUntil ?? null, now);
+  const row = team.find((t) => t.taskId === shown.taskId);
+  const stop = () => {
+    if (!row || !window.confirm('이 브라우저 일을 멈춰요. 하던 일은 이어지지 않아요')) return;
+    void stopping.run(
+      `stop:${row.taskId}`,
+      () => api('POST', `/api/tasks/${row.taskId}/cancel`, { version: row.version }),
+      { done: '브라우저 일을 멈췄어요', reload, conflict: '이미 바뀐 작업이에요. 다시 읽었어요' },
+    );
+  };
   const title = {
     queued: '러너를 기다려요',
     opening: '탭을 여는 중',
@@ -183,26 +235,6 @@ export function ChatBrowser({ ids, team }: View) {
         <b className="chat-browse-title" role="status">
           {title}
         </b>
-        {phase === 'live' && job?.canHold && (
-          <button
-            type="button"
-            className="cta small"
-            disabled={holding.busy !== null}
-            onClick={() => void own('me')}
-          >
-            내가 하기
-          </button>
-        )}
-        {phase === 'held' && (
-          <button
-            type="button"
-            className="cta small"
-            disabled={holding.busy !== null}
-            onClick={() => void own('task')}
-          >
-            돌려주기
-          </button>
-        )}
         {folded ? (
           <button type="button" className="ghost" onClick={() => setFolded(false)}>
             다시 펼치기
@@ -228,7 +260,9 @@ export function ChatBrowser({ ids, team }: View) {
       </div>
       {!folded && (
         <div className="chat-browse-body">
-          {holding.problem && <p className="error">{holding.problem}</p>}
+          {(holding.problem ?? stopping.problem) && (
+            <p className="error">{holding.problem ?? stopping.problem}</p>
+          )}
           {phase === 'queued' && <p className="note">러너가 일을 받으면 바로 화면이 떠요</p>}
           {phase === 'held' && (
             <p className="note">AI는 기다려요. 다 하면 돌려주기 (10분 동안 손대지 않으면 저절로)</p>
@@ -239,7 +273,23 @@ export function ChatBrowser({ ids, team }: View) {
             </p>
           )}
           {job?.tabId ? (
-            <Screen call={browserCall} pin={{ tab: job.tabId, open: true }} />
+            <ChatBrowseOverlay
+              phase={phase}
+              job={job}
+              left={left}
+              busy={holding.busy !== null || stopping.busy !== null}
+              onHold={job.canHold ? (owner) => void own(owner) : null}
+              onStop={row ? stop : null}
+            >
+              <Screen
+                call={browserCall}
+                pin={{
+                  tab: job.tabId,
+                  open: true,
+                  cursor: phase === 'live' ? cursorOf(job) : null,
+                }}
+              />
+            </ChatBrowseOverlay>
           ) : (
             phase === 'opening' && <p className="label-mono loading">탭을 여는 중…</p>
           )}

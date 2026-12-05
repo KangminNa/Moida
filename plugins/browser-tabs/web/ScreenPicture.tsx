@@ -12,6 +12,8 @@ import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } fr
 
 export type ScreenShot = { image: string; width: number; height: number };
 export type ScreenSend = (body: Record<string, unknown>) => void;
+/** AI가 마지막으로 누른 자리 (CSS px, 2026-12-05 "일하는 중" 층). key가 바뀌면 물결을 다시 그린다 */
+export type ScreenCursor = { x: number; y: number; key: string };
 
 /** 누른 자리 동그라미가 보이는 시간 */
 const RING_MS = 1200;
@@ -52,9 +54,12 @@ export function ScreenPicture({
   shot,
   send,
   onDrawn,
+  cursor = null,
 }: {
   shot: ScreenShot;
   send: ScreenSend;
+  /** AI가 누른 자리: 점과 물결로 그린다 (대화 옆 칸) */
+  cursor?: ScreenCursor | null;
   /** 받은 그림이 화면에 그려졌다 (반응 속도 재기) */
   onDrawn?: () => void;
 }) {
@@ -268,6 +273,17 @@ export function ScreenPicture({
             style={{ display: 'block', width: '100%', height: 'auto' }}
           />
         </button>
+        {cursor && cursor.x <= shot.width && cursor.y <= shot.height && (
+          <span
+            key={cursor.key}
+            aria-hidden="true"
+            className="ai-cursor"
+            style={{
+              left: `${(cursor.x / shot.width) * 100}%`,
+              top: `${(cursor.y / shot.height) * 100}%`,
+            }}
+          />
+        )}
         {mark && ring && (
           <span
             aria-hidden="true"

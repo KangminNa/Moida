@@ -8,7 +8,7 @@ import { LiveJobView, LiveListView } from './live-views';
 const T1 = '019a0000-0000-7000-8000-000000000001';
 const T2 = '019a0000-0000-7000-8000-000000000002';
 const MIN = 60_000;
-const idle = { tabId: null, url: null, done: false, help: false, canHold: false };
+const idle = { tabId: null, url: null, done: false, help: false, canHold: false, step: null };
 
 describe('도는 일의 탭', () => {
   test('러너가 알린 탭을 공간마다 보인다', () => {
@@ -37,8 +37,8 @@ describe('도는 일의 탭', () => {
 
   test('콘솔에 주는 모양 (screen/live): 탭의 주인이 실린다', () => {
     const view = new LiveListView([
-      { ...idle, taskId: T1, tabId: 'A', canHold: true, holdUntil: null, at: 0 },
-      { ...idle, taskId: T2, tabId: 'B', help: true, holdUntil: null, at: 0 },
+      { ...idle, taskId: T1, tabId: 'A', canHold: true, holdUntil: null, startedAt: 0, at: 0 },
+      { ...idle, taskId: T2, tabId: 'B', help: true, holdUntil: null, startedAt: 0, at: 0 },
     ]);
     assert.deepEqual(JSON.parse(JSON.stringify(view)), {
       jobs: [
@@ -51,6 +51,8 @@ describe('도는 일의 탭', () => {
           owner: 'task',
           canHold: true,
           holdUntil: null,
+          step: null,
+          startedAt: '1970-01-01T00:00:00.000Z',
         },
         {
           taskId: T2,
@@ -61,6 +63,8 @@ describe('도는 일의 탭', () => {
           owner: 'me',
           canHold: false,
           holdUntil: null,
+          step: null,
+          startedAt: '1970-01-01T00:00:00.000Z',
         },
       ],
     });
@@ -131,6 +135,29 @@ describe('탭의 주인 (2026-12-03)', () => {
     const stop = new AbortController();
     const woke = live.changed(stop.signal, 60_000).then(() => 'woke');
     live.report('s1', T1, { ...idle, tabId: 'A' });
+    assert.equal(await woke, 'woke');
+  });
+
+  test('단계: 명령이 없던 알림은 앞의 단계를 두고, 시작한 때는 처음 알린 때다', () => {
+    const live = new LiveBrowser();
+    const click = { kind: 'click' as const, x: 10, y: 20 };
+    live.report('s1', T1, { ...idle, tabId: 'A', canHold: true }, 0);
+    live.report('s1', T1, { ...idle, tabId: 'A', canHold: true, step: click }, 1_000);
+    live.report('s1', T1, { ...idle, tabId: 'A', canHold: true }, 4_000);
+    const [job] = live.list('s1', 4_000);
+    assert.deepEqual(job?.step, { ...click, at: 1_000 });
+    assert.equal(job?.startedAt, 0);
+    const json = JSON.parse(JSON.stringify(new LiveListView(live.list('s1', 4_000), 4_000)));
+    assert.equal(json.jobs[0].step.kind, 'click');
+    assert.equal(json.jobs[0].startedAt, '1970-01-01T00:00:00.000Z');
+  });
+
+  test('단계가 바뀌면 흘려보내기를 깨운다', async () => {
+    const live = new LiveBrowser();
+    live.report('s1', T1, { ...idle, tabId: 'A' });
+    const stop = new AbortController();
+    const woke = live.changed(stop.signal, 60_000).then(() => 'woke');
+    live.report('s1', T1, { ...idle, tabId: 'A', step: { kind: 'type', x: null, y: null } });
     assert.equal(await woke, 'woke');
   });
 });

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Call } from './browser-types';
 import { ScreenBar } from './ScreenBar';
 import { ScreenClear } from './ScreenClear';
-import { ScreenPicture } from './ScreenPicture';
+import { type ScreenCursor, ScreenPicture } from './ScreenPicture';
 import { ScreenStatus } from './ScreenStatus';
 import { deviceWidthOf, useScreenFeed } from './screen-feed';
 import { type ScreenBody, ScreenQueue } from './screen-queue';
@@ -35,14 +35,14 @@ const REACTS = new Set([
 
 /**
  * pin: 카드 · 옆 칸의 화면. url이면 그 사이트의 탭(승인 카드), tab이면 그 탭만(대화 옆 칸, 2026-11-30).
- * open이면 처음부터 연다
+ * open이면 처음부터 연다. cursor면 AI가 누른 자리를 그린다 (대화 옆 칸, 2026-12-05)
  */
 export function Screen({
   call,
   pin,
 }: {
   call: Call;
-  pin?: { url?: string; tab?: string | null; open?: boolean };
+  pin?: { url?: string; tab?: string | null; open?: boolean; cursor?: ScreenCursor | null };
 }) {
   const [open, setOpen] = useState(pin?.open === true);
   // 카드: 화면을 가득 채워 보는 중인가
@@ -153,7 +153,12 @@ export function Screen({
   const shown = feed.picture && feed.current;
   const address = feed.tabs.find((t) => t.id === feed.current)?.url ?? '';
   const picture = feed.picture && (
-    <ScreenPicture shot={feed.picture} send={send} onDrawn={feed.drawn} />
+    <ScreenPicture
+      shot={feed.picture}
+      send={send}
+      onDrawn={feed.drawn}
+      cursor={pin?.cursor ?? null}
+    />
   );
 
   if (pin)

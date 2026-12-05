@@ -5,6 +5,7 @@ import type { BrowserHost } from './browser-host';
 import { CdpFilter, GateScope, PageFilter, type Relay } from './cdp-filter';
 import { FetchGuard } from './cdp-guard';
 import { CdpHold, type HoldRelay } from './cdp-hold';
+import { CdpStep } from './cdp-step';
 import { WsPeer } from './ws-peer';
 
 // 일 하나 전용 CDP 관문 (2026-11-30, 브라우저 설계 3번 A단계: 탭이 쌓이거나 멈춘 탭이 있으면 Playwright MCP의 붙기가
@@ -21,6 +22,8 @@ export class CdpGate {
   private readonly guards: FetchGuard[] = [];
   /** 내가 하기: 사람이 쥔 동안 AI의 명령을 붙잡는다 (SiteTurn이 서버의 답으로 정한다) */
   readonly hold = new CdpHold();
+  /** 지금 단계 (누르는 중 · 입력하는 중, 2026-12-05): 관문을 지난 명령의 이름만 본다. SiteTurn이 알린다 */
+  readonly step = new CdpStep();
   private closed = false;
 
   private constructor(
@@ -205,6 +208,7 @@ export class CdpGate {
       } catch {
         return;
       }
+      if (relay.up.includes(text)) this.step.saw(text);
       if (upstream?.readyState === WebSocket.OPEN) send(relay);
       else {
         for (const down of relay.down) peer.send(down);

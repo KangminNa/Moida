@@ -58,7 +58,10 @@ export type ChatUpdateLine = ChatUpdateRow & { agent: string | null };
 export type ChatBoardRow = ChatRow & { partner: string | null; state: string; active: number };
 /** 이 대화에서 시작해 아직 끝나지 않은 작업 하나 (팀이 동시에 일하는 칸, 2026-11-15) */
 export type ChatTeamRow = Pick<TaskRow, 'id' | 'agent_id' | 'title' | 'status' | 'parent_id'> &
-  Pick<ChatTurnTaskRow, 'wait_reason' | 'wait_until' | 'created_at' | 'last_event' | 'kind'> &
+  Pick<
+    ChatTurnTaskRow,
+    'wait_reason' | 'wait_until' | 'created_at' | 'last_event' | 'kind' | 'version'
+  > &
   Pick<ChatUpdateLine, 'agent'> & {
     /**
      * 지금 단계 (2026-11-26 에이전트 진행 단계): lease 빌리기를 기다림 · prepare 빌려 준비 중(이번 실행의 기록 없음) · run 실행(기록이 쌓임,
@@ -85,12 +88,8 @@ function refsOf(raw: unknown) {
  * 대화의 토큰 한 묶음 (O-1): 회차(배정은 null) · 일한 에이전트(에이전트 없는 일은 null)마다의 합.
  * 수는 러너가 보고한 실행 기록의 tokens (입력 + 캐시 쓰기 + 출력, 설정 › AI 한도와 같은 수)
  */
-export type ChatTokenRow = {
-  turn: number | null;
-  agent_id: string | null;
-  agent: string | null;
-  tokens: number | string;
-};
+export type ChatTokenRow = Pick<TaskRow, 'agent_id'> &
+  Pick<ChatUpdateLine, 'agent'> & { turn: number | null; tokens: number | string };
 
 type TokenShare = { agentId: string | null; name: string | null; tokens: number };
 /** 합계와 에이전트별 몫 (많은 순) */
@@ -406,6 +405,8 @@ export class ChatDetailView {
         /** 일의 종류 (2026-12-01: 대화 옆 칸이 브라우저 일을 맡기자마자 연다) */
         kind: t.kind,
         status: t.status,
+        /** 멈추기(작업 취소)에 함께 보낸다 (2026-12-05 대화 옆 칸의 [멈추기]) */
+        version: t.version,
         waitReason: t.wait_reason,
         /** 하위 작업을 기다리는 기한 (지나면 다 끝나지 않아도 깬다, 팀원 기다리기) */
         waitUntil: t.wait_until?.toISOString() ?? null,
