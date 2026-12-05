@@ -124,6 +124,16 @@ export class Database implements OnApplicationShutdown {
   private static readonly TIMED_OUT: readonly string[] = ['55P03', '57014'];
   /** bigint도 number로 읽는다. 쓰는 값(토큰 수, 파일 크기, 순번)은 안전한 정수 범위 안이다 */
   private static readonly BIGINT = { to: 20, from: [20], serialize: String, parse: Number };
+  /**
+   * date는 글자("YYYY-MM-DD")로 읽는다. 라이브러리는 Date(UTC 자정)로 바꾸지만 표 인터페이스는 글자이고,
+   * 날짜끼리 글자로 견주는 코드(검색의 회차 · 카드 기간)가 Date를 받으면 조용히 어긋난다
+   */
+  private static readonly DATE = {
+    to: 1082,
+    from: [1082],
+    serialize: (v: unknown) => (v instanceof Date ? v.toISOString().slice(0, 10) : String(v)),
+    parse: (v: string) => v,
+  };
   readonly sql: Sql;
   private readonly url: string;
   /** 이 프로세스가 연 듣기. 내려갈 때 함께 닫는다 */
@@ -135,7 +145,7 @@ export class Database implements OnApplicationShutdown {
     this.url = url;
     this.sql = postgres(url, {
       max: 10,
-      types: { bigint: Database.BIGINT },
+      types: { bigint: Database.BIGINT, date: Database.DATE },
       connection: Database.SESSION,
     });
   }

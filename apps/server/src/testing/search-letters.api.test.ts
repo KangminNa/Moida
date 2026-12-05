@@ -70,7 +70,7 @@ async function lease(collectId: string): Promise<string> {
     SELECT id FROM task.tasks WHERE request_id = ${`search-collect:${collectId}`}`;
   assert.equal(rows.length, 1, '수집마다 일 하나');
   for (let i = 0; i < 20; i++) {
-    const { body } = await tool(runner, 'next_jobs', { tools: ['claude'] });
+    const { body } = await tool(runner, 'next_jobs', { tools: ['claude'], own_logins: ['claude'] });
     const job = (body.jobs as Json[]).find((j) => (j.task as Json).id === rows[0]?.id);
     if (job) return String(job.run_token);
   }

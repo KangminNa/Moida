@@ -4,6 +4,7 @@ import { after, before, describe, test } from 'node:test';
 import { Database, OutboxWorker } from '../modules/platform';
 import { SearchLoopJob } from '../modules/search';
 import { ApiClient, type ApiResult, TestUser } from './api-client';
+import { SearchSite } from './search-site';
 
 // 발전 루프 (docs/검색.md 13c): 공간마다 하루 한 번 판정 일(search_judge) → 제안 일(search_tune) → 도움 세기(credit).
 // 일은 Moda 에이전트에게 가고(task.task.requested), 작업 토큰은 자기 도구만 보며 그 루프 일 하나만 읽는다.
@@ -49,7 +50,7 @@ async function lease(kind: 'judge' | 'tune', runId: string): Promise<string> {
   assert.equal(rows.length, 1, `${kind} 일이 하나`);
   const taskId = String(rows[0]?.id);
   for (let i = 0; i < 20; i++) {
-    const { body } = await tool(runner, 'next_jobs', { tools: ['claude'] });
+    const { body } = await tool(runner, 'next_jobs', { tools: ['claude'], own_logins: ['claude'] });
     const job = (body.jobs as Json[]).find((j) => (j.task as Json).id === taskId);
     if (job) return String(job.run_token);
   }
@@ -66,6 +67,8 @@ before(async () => {
   db = api.service(Database);
   worker = api.service(OutboxWorker);
   loop = api.service(SearchLoopJob);
+  // 작업 토큰의 MCP 주소는 사이트 주소로 만든다 (없으면 422)
+  await SearchSite.open(api, owner);
   runner = String(
     ok(
       await api.request('POST', '/api/devices/runner', owner, {

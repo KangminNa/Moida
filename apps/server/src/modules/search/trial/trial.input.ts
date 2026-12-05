@@ -57,8 +57,10 @@ export class ProposeTrialInput extends BaseRequest {
   }
 
   static from(raw: unknown): ProposeTrialInput {
+    // 내리기만 · 더하기만인 제안도 받는다 (빠진 목록은 빈 목록)
+    const source = { add_rules: [], ...(raw as Record<string, unknown>) };
     return BaseRequest.read(
-      raw,
+      source,
       (f) =>
         new ProposeTrialInput(
           f.uuid('run_id'),

@@ -508,6 +508,14 @@ describe('조건 규칙 (코어의 쿼리 도구)', () => {
   });
 });
 
+describe('Database: date 칸', () => {
+  test('date는 글자 "YYYY-MM-DD"로 읽고, 글자 · Date를 그대로 날짜로 넘긴다', async () => {
+    const [row] = await db.sql<{ a: unknown; b: unknown; c: unknown }[]>`
+      SELECT ${'2026-12-05'}::date AS a, ${new Date('2026-12-06T00:00:00Z')}::date AS b, '2026-12-07'::date AS c`;
+    assert.deepEqual(row, { a: '2026-12-05', b: '2026-12-06', c: '2026-12-07' });
+  });
+});
+
 describe('Outbox', () => {
   test('이벤트는 트랜잭션과 함께 커밋되거나 함께 취소된다', async () => {
     const spaceId = '0192d2a0-0000-7000-8000-00000000abcd';

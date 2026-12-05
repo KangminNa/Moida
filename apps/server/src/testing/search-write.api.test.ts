@@ -58,7 +58,7 @@ async function lease(writeId: string): Promise<{ token: string; job: Json }> {
   await drain();
   const taskId = await taskOf(writeId);
   for (let i = 0; i < 20; i++) {
-    const { body } = await tool(runner, 'next_jobs', { tools: ['claude'] });
+    const { body } = await tool(runner, 'next_jobs', { tools: ['claude'], own_logins: ['claude'] });
     const job = (body.jobs as Json[]).find((j) => (j.task as Json).id === taskId);
     if (job) return { token: String(job.run_token), job };
   }
