@@ -2,6 +2,7 @@
 
 import { useRouter } from 'next/navigation';
 import { useState } from 'react';
+import { useMe } from '../../../_account/live';
 import { api } from '../../../_lib/client-api';
 import { useAction } from '../../../_lib/use-action';
 import { useProjects } from '../../../_task/live';
@@ -33,6 +34,7 @@ export function RoomPanel({
   const router = useRouter();
   const detail = useRoom(id);
   const projects = useProjects();
+  const me = useMe();
   const save = useAction();
   const [editing, setEditing] = useState(false);
   const d = detail.data;
@@ -143,7 +145,7 @@ export function RoomPanel({
           room={room}
           itemId={itemId}
           hrefOf={(item) => (item ? `${here}?item=${item}` : here)}
-          may={OWNER_MAY}
+          may={{ ...OWNER_MAY, who: me.data?.name ?? '관리자' }}
         />
       )}
     </>

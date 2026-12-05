@@ -48,6 +48,11 @@ export class HostGate {
     return (await this.read()).siteOrigin;
   }
 
+  /** 기본 도메인의 공간 (미들웨어를 지나지 않는 웹소켓 업그레이드, 같이 쓰기 CollabHub) */
+  async siteSpaceId(): Promise<string | null> {
+    return (await this.read()).siteSpaceId;
+  }
+
   /** HttpSetup이 본문 읽기 전에 건다 */
   middleware(): (req: GateRequest, res: unknown, next: (error?: unknown) => void) => void {
     return (req, _res, next) => {

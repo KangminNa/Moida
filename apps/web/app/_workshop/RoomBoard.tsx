@@ -24,6 +24,8 @@ export type BoardMay = {
   resolve: (comment: Comment) => boolean;
   /** 변경 신호를 받는가 (관리자만, 회원 화면은 false) */
   live: boolean;
+  /** 같이 쓰기의 커서에 보일 이름 */
+  who: string;
 };
 
 // 작업의 결과물 (docs/작업장.md 12.5): 새 글(블로그) · 파일 올리기, 결과물 목록(새것부터), 연 결과물(?item=)의 버전 · 댓글,
@@ -134,6 +136,7 @@ export function RoomBoard({
             canComment={may.comment}
             mayResolve={may.resolve}
             live={may.live}
+            who={may.who}
             reloadBoard={board.reload}
           />
         </>

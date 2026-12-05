@@ -61,6 +61,23 @@ export interface InviteRow {
 }
 export type InviteNew = Partial<InviteRow> & Pick<InviteRow, 'id' | 'space_id' | 'grant_id' | 'token_hash' | 'expires_at'>;
 
+/** workshop.item_drafts.updated_by_kind (값 목록 CHECK) */
+export const ITEM_DRAFT_UPDATED_BY_KIND = ['owner', 'member'] as const;
+export type ItemDraftUpdatedByKind = (typeof ITEM_DRAFT_UPDATED_BY_KIND)[number];
+/** workshop.item_drafts */
+export interface ItemDraftRow {
+  id: string;
+  item_id: string;
+  space_id: string;
+  state: Buffer;
+  base_n: number;
+  updated_by_kind: ItemDraftUpdatedByKind;
+  updated_by_id: string | null;
+  version: number;
+  updated_at: Date;
+}
+export type ItemDraftNew = Partial<ItemDraftRow> & Pick<ItemDraftRow, 'id' | 'item_id' | 'space_id' | 'state' | 'updated_by_kind'>;
+
 /** workshop.item_versions.by_kind (값 목록 CHECK) */
 export const ITEM_VERSION_BY_KIND = ['owner', 'member', 'agent'] as const;
 export type ItemVersionByKind = (typeof ITEM_VERSION_BY_KIND)[number];

@@ -43,6 +43,7 @@ export function MemberRoomPanel({
           comment: atLeast(role, 'comment'),
           resolve: () => edit,
           live: false,
+          who: '회원',
         }}
       />
     </section>

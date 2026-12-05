@@ -23,6 +23,15 @@
   --accent-ink: #3a45b8;
   --on-accent: #ffffff;
   --danger: #e5484d;
+  /* 같이 쓰기의 다른 사람 커서 (작업장 W2a). 사람을 가르는 색이라 강조색 규칙 밖, 두 테마에서 함께 읽힌다 */
+  --caret-1: #2563eb;
+  --caret-2: #16a34a;
+  --caret-3: #d97706;
+  --caret-4: #9333ea;
+  --caret-5: #db2777;
+  --caret-6: #0891b2;
+  --diff-add: color-mix(in srgb, #16a34a 14%, transparent);
+  --diff-del: var(--raised);
   --shadow: rgba(0, 0, 0, 0.12);
   --ui: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
@@ -5313,4 +5322,177 @@ button.calendar-date:hover {
 label.ghost.disabled {
   opacity: 0.5;
   pointer-events: none;
+}
+
+/* 같이 쓰기 편집기 (작업장 W2a, _workshop/editor/CollabEditor) */
+.collab-editor {
+  background: var(--subtle);
+  border-radius: var(--radius);
+  padding: 16px;
+  min-height: 240px;
+}
+.collab-body {
+  outline: none;
+  min-height: 208px;
+  line-height: 1.7;
+}
+.collab-body > * + * {
+  margin-top: 0.6em;
+}
+.collab-body pre {
+  background: var(--raised);
+  border-radius: 8px;
+  padding: 12px;
+  font-family: var(--mono);
+  overflow-x: auto;
+}
+.collab-body blockquote {
+  border-left: 3px solid var(--line-strong);
+  padding-left: 12px;
+  color: var(--muted);
+}
+.caret-1 {
+  --caret: var(--caret-1);
+}
+.caret-2 {
+  --caret: var(--caret-2);
+}
+.caret-3 {
+  --caret: var(--caret-3);
+}
+.caret-4 {
+  --caret: var(--caret-4);
+}
+.caret-5 {
+  --caret: var(--caret-5);
+}
+.caret-6 {
+  --caret: var(--caret-6);
+}
+.caret-selection {
+  background: color-mix(in srgb, var(--caret) 18%, transparent);
+}
+.chip[class*="caret-"] {
+  color: var(--caret);
+}
+.collaboration-carets__caret {
+  position: relative;
+  margin: 0 -1px;
+  border-left: 1px solid var(--caret);
+  border-right: 1px solid var(--caret);
+  word-break: normal;
+  pointer-events: none;
+}
+.collaboration-carets__label {
+  position: absolute;
+  top: -1.4em;
+  left: -1px;
+  padding: 1px 6px;
+  border-radius: 6px 6px 6px 0;
+  background: var(--caret);
+  color: var(--on-accent);
+  font-size: 0.75rem;
+  font-weight: 600;
+  white-space: nowrap;
+  user-select: none;
+}
+
+/* 작업장 W2b: 버전 비교 · 핀 댓글 (docs/작업장.md 13.5) */
+.compare-pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+.compare-pair figure {
+  margin: 0;
+  min-width: 0;
+}
+
+@media (max-width: 720px) {
+  .compare-pair {
+    grid-template-columns: 1fr;
+  }
+}
+
+.diff-lines {
+  margin: 0;
+  padding: 8px 0;
+  list-style: none;
+  border-radius: 10px;
+  background: var(--subtle);
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  overflow-x: auto;
+}
+
+.diff-lines li {
+  padding: 1px 12px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.diff-mark {
+  display: inline-block;
+  width: 1.25em;
+  color: var(--faint);
+}
+
+.diff-add {
+  background: var(--diff-add);
+}
+
+.diff-del {
+  background: var(--diff-del);
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.pin-board {
+  position: relative;
+}
+
+.pin {
+  position: absolute;
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 11px;
+  transform: translate(-50%, -50%);
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 0.75rem;
+  font-weight: 700;
+  box-shadow: var(--float-1);
+  pointer-events: none;
+}
+
+.pin.pending {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.pin.inline {
+  position: static;
+  margin-right: 6px;
+  transform: none;
+  box-shadow: none;
+}
+
+.pin-layer {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  border-radius: 10px;
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+  cursor: crosshair;
+}
+
+.comment-quote {
+  margin: 2px 0;
+  padding: 2px 10px;
+  border-left: 3px solid var(--line-strong);
+  color: var(--muted);
 }

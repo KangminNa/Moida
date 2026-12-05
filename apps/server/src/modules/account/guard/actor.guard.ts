@@ -1,5 +1,6 @@
 import { type CanActivate, type ExecutionContext, Injectable, Logger } from '@nestjs/common';
 import {
+  type Actor,
   AgentActor,
   Cookies,
   Forbidden,
@@ -60,28 +61,51 @@ export class ActorGuard implements CanActivate {
         await this.note(this.deviceAccess.seen(device.id, request.ip ?? '', new Date()));
       return true;
     }
+    if (
+      !ActorGuard.READS.has(request.method.toUpperCase()) &&
+      Cookies.read(request, WebSession.COOKIE)
+    )
+      await this.assertSameSite(request);
+    await this.fromCookies(request);
+    return true;
+  }
+
+  /**
+   * 웹소켓 업그레이드 (같이 쓰기 /api/collab, 작업장 W2a): Nest를 지나지 않아 여기서 쿠키로 요청자를 정한다.
+   * 연결은 쓰기와 같아 출처를 늘 본다 (다른 사이트의 화면이 쿠키로 붙지 못하게). 기본 도메인의 공간은 부르는 쪽이 적는다
+   */
+  async upgradeActor(request: HttpRequest): Promise<Actor | null> {
+    if (!Cookies.read(request, WebSession.COOKIE) && !Cookies.read(request, MemberSession.COOKIE))
+      return null;
+    if (typeof request.headers.origin !== 'string')
+      throw new Forbidden('origin', '이 블로그에서 연 화면에서만 붙을 수 있어요');
+    await this.assertSameSite(request);
+    await this.fromCookies(request);
+    return (request.actor as Actor | undefined) ?? null;
+  }
+
+  /** 로그인 쿠키 → 주인, 없으면 회원 쿠키 → 회원 */
+  private async fromCookies(request: HttpRequest): Promise<void> {
     const token = Cookies.read(request, WebSession.COOKIE);
     if (token) {
-      if (!ActorGuard.READS.has(request.method.toUpperCase())) await this.assertSameSite(request);
       const owner = await this.owners.actorFor(token);
       request.actor = owner ?? undefined;
       if (owner) {
         await this.note(this.ownerSessions.seen(token, request.ip ?? '', new Date()));
-        return true;
+        return;
       }
     }
-    return this.member(request);
+    await this.member(request);
   }
 
   /** 기본 도메인의 회원 쿠키 → 회원. 다른 공간 · 끝난 로그인이면 방문자 그대로 */
-  private async member(request: HttpRequest): Promise<boolean> {
+  private async member(request: HttpRequest): Promise<void> {
     const token = Cookies.read(request, MemberSession.COOKIE);
-    if (!token || !request.siteSpaceId) return true;
+    if (!token || !request.siteSpaceId) return;
     const member = await this.members.actorFor(token, request.siteSpaceId);
-    if (!member) return true;
+    if (!member) return;
     request.actor = member;
     await this.note(this.memberSessions.seen(token));
-    return true;
   }
 
   /** 마지막 접근 적기를 기다린다. 실패해도 요청은 그대로 */

@@ -1,8 +1,11 @@
 import type { INestApplication, INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
-import { InstallPolicy, ServerRunnerGateway, SpaceQuery } from './modules/account';
+import { ActorGuard, InstallPolicy, ServerRunnerGateway, SpaceQuery } from './modules/account';
 import {
+  CollabHub,
+  HostGate,
+  type HttpRequest,
   HttpSetup,
   LegacyEnv,
   OutboxWorker,
@@ -33,8 +36,31 @@ export class MoidaApp {
     const app = await NestFactory.create(AppModule, options.quiet ? { logger: false } : {});
     if (options.signals !== false) app.enableShutdownHooks();
     HttpSetup.apply(app, options.log);
+    MoidaApp.collab(app);
     await app.listen(options.port ?? Number(process.env.PORT ?? 4000), options.host ?? '0.0.0.0');
     return app;
+  }
+
+  /**
+   * 같이 쓰기 길 (/api/collab, 작업장 W2a): Nest를 지나지 않는 웹소켓 업그레이드라 요청자는 account ActorGuard가 쿠키로,
+   * 기본 도메인의 공간은 HostGate가 적는다. 내려갈 때 기다리는 저장을 끝낸다
+   */
+  private static collab(app: INestApplication): void {
+    const hub = app.get(CollabHub);
+    const guard = app.get(ActorGuard);
+    const gate = app.get(HostGate);
+    hub.attach(app.getHttpServer(), async (incoming) => {
+      const request: HttpRequest = {
+        method: 'GET',
+        originalUrl: incoming.url,
+        headers: incoming.headers,
+        query: {},
+        ip: incoming.socket.remoteAddress,
+        protocol: 'encrypted' in incoming.socket && incoming.socket.encrypted ? 'https' : 'http',
+        siteSpaceId: (await gate.siteSpaceId()) ?? undefined,
+      };
+      return guard.upgradeActor(request);
+    });
   }
 
   /** 운영 서버 (main.api.ts): api와, 운영에서만 하는 일 (러너 연결 값 쓰기, 설치 코드 알리기) */

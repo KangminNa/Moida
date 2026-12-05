@@ -44,8 +44,10 @@ const REGISTRIES = {
   HostGate: {
     registerSite: ['provides', 'site'],
     siteOrigin: ['asks', 'site'],
+    siteSpaceId: null,
     stale: null,
   },
+  CollabHub: { registerDocs: ['provides', 'collab-docs'], attach: null },
 };
 
 const empty = () => ({ provides: new Set(), asks: new Set() });

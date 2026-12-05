@@ -4,6 +4,7 @@ import { type FormEvent, useState } from 'react';
 import { api } from '../_lib/client-api';
 import { useAction } from '../_lib/use-action';
 import { when } from '../_task/labels';
+import { type Anchor, anchorOf } from './comment-anchor';
 import { BY_LABELS } from './labels';
 import type { Comment } from './types';
 
@@ -19,6 +20,9 @@ export function CommentsBox({
   canComment,
   mayResolve,
   reload,
+  anchor = null,
+  onAnchorClear,
+  pinNo,
 }: {
   roomId: string;
   /** 이 자리의 댓글 (작업 전체면 itemVersionId가 null인 것, 결과물이면 그 버전들의 것) */
@@ -28,6 +32,11 @@ export function CommentsBox({
   canComment: boolean;
   mayResolve: (comment: Comment) => boolean;
   reload: () => unknown;
+  /** 새 댓글이 붙을 자리 (핀 · 인용, W2b). 없으면 자리 없는 댓글 */
+  anchor?: Anchor | null;
+  onAnchorClear?: () => void;
+  /** 핀 댓글의 번호 (화면의 점과 같다) */
+  pinNo?: (comment: Comment) => number | null;
 }) {
   const write = useAction();
   const resolve = useAction();
@@ -39,10 +48,17 @@ export function CommentsBox({
     event.preventDefault();
     const reply = await write.run(
       'comment',
-      () => api('POST', `/api/rooms/${roomId}/comments`, { body: body.trim(), itemVersionId }),
+      () =>
+        api('POST', `/api/rooms/${roomId}/comments`, {
+          body: body.trim(),
+          itemVersionId,
+          anchor: anchor ?? undefined,
+        }),
       { done: '댓글 남김', reload },
     );
-    if (reply?.ok) setBody('');
+    if (!reply?.ok) return;
+    setBody('');
+    onAnchorClear?.();
   }
 
   function toggle(c: Comment) {
@@ -54,26 +70,32 @@ export function CommentsBox({
     );
   }
 
-  const line = (c: Comment) => (
-    <li key={c.id} className="list-cell">
-      <div className="item-main">
-        <small>
-          {BY_LABELS[c.byKind]} · {when(c.createdAt)}
-        </small>
-        <span className="pre-wrap">{c.body}</span>
-      </div>
-      {mayResolve(c) && (
-        <button
-          type="button"
-          className="ghost"
-          disabled={resolve.busy !== null}
-          onClick={() => toggle(c)}
-        >
-          {c.resolved ? '다시 열기' : '끝내기'}
-        </button>
-      )}
-    </li>
-  );
+  const line = (c: Comment) => {
+    const at = anchorOf(c.anchor);
+    const no = pinNo?.(c) ?? null;
+    return (
+      <li key={c.id} className="list-cell">
+        <div className="item-main">
+          <small>
+            {no !== null && <span className="pin inline">{no}</span>}
+            {BY_LABELS[c.byKind]} · {when(c.createdAt)}
+          </small>
+          {at && 'quote' in at && <blockquote className="comment-quote">{at.quote}</blockquote>}
+          <span className="pre-wrap">{c.body}</span>
+        </div>
+        {mayResolve(c) && (
+          <button
+            type="button"
+            className="ghost"
+            disabled={resolve.busy !== null}
+            onClick={() => toggle(c)}
+          >
+            {c.resolved ? '다시 열기' : '끝내기'}
+          </button>
+        )}
+      </li>
+    );
+  };
 
   return (
     <section className="stack" aria-label="댓글">
@@ -92,6 +114,20 @@ export function CommentsBox({
       )}
       {canComment && (
         <form className="stack" onSubmit={submit} aria-label="댓글 쓰기">
+          {anchor && (
+            <div className="row note">
+              {'quote' in anchor ? (
+                <blockquote className="comment-quote">{anchor.quote}</blockquote>
+              ) : (
+                <span>
+                  <span className="pin inline pending">+</span> 고른 자리에 남김
+                </span>
+              )}
+              <button type="button" className="ghost small" onClick={onAnchorClear}>
+                자리 빼기
+              </button>
+            </div>
+          )}
           <textarea
             className="input"
             rows={2}

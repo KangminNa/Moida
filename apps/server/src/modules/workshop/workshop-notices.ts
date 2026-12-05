@@ -18,7 +18,9 @@ export class WorkshopNotices implements OnModuleInit {
             ? {
                 title: '작업에 참여를 청했어요',
                 body: '승인하면 함께 작업할 수 있어요',
-                link: e.data.roomId ? `/admin/work/rooms/${String(e.data.roomId)}` : '/admin/work',
+                link: e.data.roomId
+                  ? `/admin/rooms/${String(e.data.roomId)}?tab=people`
+                  : '/admin/rooms',
                 group_key: `workshop-grant:${String(e.data.grantId)}`,
                 data: { grantId: e.data.grantId },
               }

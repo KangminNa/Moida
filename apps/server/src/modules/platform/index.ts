@@ -31,6 +31,7 @@ export { BaseRequest, type ColumnReaders, RequestFields, VersionInput } from './
 export { BaseService, EntityService, type VersionTarget } from './base/base-service';
 export { BaseTool, type ToolAnswer } from './base/base-tool';
 export { Blob, BlobStore } from './base/blob-store';
+export { type CollabDoor, CollabHub } from './base/collab-hub';
 export { Database, type Row, type Sql } from './base/database';
 export { EmailAddress } from './base/email-address';
 export {

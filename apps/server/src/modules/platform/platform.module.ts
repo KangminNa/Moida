@@ -4,6 +4,7 @@ import { APP_FILTER } from '@nestjs/core';
 import { ArchiveQuery } from './archive/archive.query';
 import { ArchiveRestoreService } from './archive/archive-restore.service';
 import { BlobStore } from './base/blob-store';
+import { CollabHub } from './base/collab-hub';
 import { Database } from './base/database';
 import { EventCatalog } from './base/event-catalog';
 import { Outbox } from './base/outbox';
@@ -107,6 +108,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     LibraryQuery,
     LibraryTrashService,
     HostGate,
+    CollabHub,
     CapabilityRegistry,
     SettingKinds,
     PlatformSettings,
@@ -161,6 +163,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     LibraryQuery,
     LibraryTrashService,
     HostGate,
+    CollabHub,
     CapabilityRegistry,
     SettingKinds,
     ChangeStream,

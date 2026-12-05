@@ -1,20 +1,26 @@
 'use client';
 
+import dynamic from 'next/dynamic';
 import { useState } from 'react';
 import { api, uploadFile } from '../_lib/client-api';
 import { useAction } from '../_lib/use-action';
 import { when } from '../_task/labels';
-import { CommentsBox } from './CommentsBox';
 import { FilePick } from './FilePick';
 import { BY_LABELS, ITEM_KIND_LABELS } from './labels';
 import { useItem } from './live';
-import { type PostDraft, PostForm } from './PostForm';
-import type { Comment, Room } from './types';
-import { VersionView } from './VersionView';
+import type { Comment, Item, Room } from './types';
+import { VersionCompare } from './VersionCompare';
+import { VersionPane } from './VersionPane';
 
 const CONFLICT = '그사이 새 버전이 생겼어요. 최신 버전을 다시 읽었어요';
 
-// 결과물 하나 (docs/작업장.md 12.5): 버전 목록(새것부터)과 고른 버전의 내용 · 댓글. 글은 고쳐 저장하면 새 버전,
+/** 같이 쓰기 편집기: 글을 열 때만 싣는다 (Tiptap · Yjs 묶음이 크다) */
+const CollabEditor = dynamic(() => import('./editor/CollabEditor').then((m) => m.CollabEditor), {
+  ssr: false,
+  loading: () => <p className="label-mono loading">불러오는 중…</p>,
+});
+
+// 결과물 하나 (docs/작업장.md 12.5): 버전 목록(새것부터)과 고른 버전의 내용 · 댓글. 글은 같이 쓰기 편집기에서 버전 저장하면 새 버전 (13장),
 // 파일 · 시안은 새 파일을 올리면 새 버전. 버전은 쌓이기만 한다
 export function ItemDetail({
   room,
@@ -24,6 +30,7 @@ export function ItemDetail({
   canComment,
   mayResolve,
   live,
+  who,
   reloadBoard,
 }: {
   room: Room;
@@ -34,12 +41,16 @@ export function ItemDetail({
   canComment: boolean;
   mayResolve: (comment: Comment) => boolean;
   live: boolean;
+  /** 같이 쓰기의 커서에 보일 이름 */
+  who: string;
   reloadBoard: () => unknown;
 }) {
   const item = useItem(itemId, live);
   const save = useAction();
   const [picked, setPicked] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  /** 비교할 옛 버전 (W2b). 없으면 고른 버전 하나와 그 댓글 */
+  const [against, setAgainst] = useState<string | null>(null);
   const it = item.data;
   if (!it)
     return item.error ? (
@@ -49,29 +60,28 @@ export function ItemDetail({
     );
   const latest = it.versions[0];
   const shown = it.versions.find((v) => v.id === picked) ?? latest;
+  const base = it.versions.find((v) => v.id === against && v.id !== shown?.id) ?? null;
   const ids = new Set(it.versions.map((v) => v.id));
   const mine = comments.filter((c) => c.itemVersionId !== null && ids.has(c.itemVersionId));
   const writable = canWrite && !room.archived;
   const reload = () => Promise.all([item.reload(), reloadBoard()]);
 
-  async function write(draft: PostDraft): Promise<boolean> {
-    if (!it) return false;
+  /** 같이 쓰기의 버전 저장: 지금 글(md)이 새 버전. 새 버전 번호 (실패면 null) */
+  async function write(body: string, note: string): Promise<number | null> {
+    if (!it) return null;
     const reply = await save.run(
       'write',
       () =>
-        api('POST', `/api/room-items/${itemId}/versions`, {
+        api<Item>('POST', `/api/room-items/${itemId}/versions`, {
           version: it.version,
-          body: draft.body,
-          title: draft.title,
-          note: draft.note,
+          body,
+          note,
         }),
       { done: '새 버전 저장', reload, conflict: CONFLICT },
     );
-    if (reply?.ok) {
-      setEditing(false);
-      setPicked(null);
-    }
-    return !!reply?.ok;
+    if (!reply?.ok) return null;
+    setPicked(null);
+    return reply.data.versions[0]?.n ?? null;
   }
 
   function upload(file: File) {
@@ -95,30 +105,29 @@ export function ItemDetail({
             버전 {latest?.n ?? 0}개 · 처음 {BY_LABELS[it.byKind]} · {when(it.createdAt)}
           </small>
         </div>
-        {writable && !editing && (
-          <div className="row">
-            {it.kind === 'post' ? (
-              <button type="button" className="ghost" onClick={() => setEditing(true)}>
-                편집
-              </button>
-            ) : (
-              <FilePick
-                kind={room.kind}
-                label="새 버전 올리기"
-                busy={save.busy !== null}
-                onPick={upload}
-              />
-            )}
-          </div>
+        {it.kind === 'post' && !editing && (
+          <button type="button" className="ghost" onClick={() => setEditing(true)}>
+            {writable ? '같이 쓰기' : '쓰는 중 보기'}
+          </button>
+        )}
+        {writable && it.kind !== 'post' && (
+          <FilePick
+            kind={room.kind}
+            label="새 버전 올리기"
+            busy={save.busy !== null}
+            onPick={upload}
+          />
         )}
       </header>
       {editing && latest && (
-        <PostForm
-          start={{ title: it.title, body: latest.body ?? '' }}
-          withNote
+        <CollabEditor
+          itemId={itemId}
+          latest={{ n: latest.n, body: latest.body ?? '' }}
+          readOnly={!writable}
+          who={who}
           busy={save.busy !== null}
           problem={save.problem}
-          onSubmit={write}
+          onSave={write}
           onClose={() => {
             save.clear();
             setEditing(false);
@@ -139,19 +148,44 @@ export function ItemDetail({
             v{v.n}
           </button>
         ))}
+        {it.versions.length > 1 && (
+          <select
+            className="input small"
+            aria-label="비교할 버전"
+            value={base?.id ?? ''}
+            onChange={(e) => setAgainst(e.target.value || null)}
+          >
+            <option value="">비교 안 함</option>
+            {it.versions
+              .filter((v) => v.id !== shown?.id)
+              .map((v) => (
+                <option key={v.id} value={v.id}>
+                  v{v.n}과 비교
+                </option>
+              ))}
+          </select>
+        )}
       </div>
-      {shown && (
+      {shown && base && (
+        <VersionCompare
+          older={base.n < shown.n ? base : shown}
+          newer={base.n < shown.n ? shown : base}
+          title={it.title}
+        />
+      )}
+      {shown && !base && (
         <>
           <small className="note">
             v{shown.n} · {BY_LABELS[shown.byKind]}
             {shown.engine ? ` (${shown.engine})` : ''} · {when(shown.createdAt)}
             {shown.note ? ` · ${shown.note}` : ''}
           </small>
-          <VersionView version={shown} title={it.title} />
-          <CommentsBox
+          <VersionPane
+            key={shown.id}
             roomId={room.id}
+            version={shown}
+            title={it.title}
             comments={mine.filter((c) => c.itemVersionId === shown.id)}
-            itemVersionId={shown.id}
             canComment={canComment && !room.archived}
             mayResolve={mayResolve}
             reload={reloadBoard}

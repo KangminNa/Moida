@@ -40,10 +40,14 @@ export class RoomSeat {
     return this.by[0] === 'member' ? this.by[1] : null;
   }
 
+  /** 이 일을 할 권한이 있는가 (주인 · 에이전트는 늘) */
+  may(need: Role): boolean {
+    return this.access === null || this.access.allows(need);
+  }
+
   /** 이 일을 할 권한이 있는가 (주인은 늘). 없으면 403 */
   assertMay(need: Role): void {
-    if (this.access !== null && !this.access.allows(need))
-      throw new Forbidden('room_role', '이 작업에서 할 수 없는 일이에요');
+    if (!this.may(need)) throw new Forbidden('room_role', '이 작업에서 할 수 없는 일이에요');
   }
 
   /** 글은 블로그 작업에만 */

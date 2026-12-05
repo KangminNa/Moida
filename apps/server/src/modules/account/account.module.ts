@@ -80,7 +80,8 @@ import { TermsService } from './terms/terms.service';
     TermsService,
     MemberQuery,
     MemberService,
-    { provide: APP_GUARD, useClass: ActorGuard },
+    ActorGuard,
+    { provide: APP_GUARD, useExisting: ActorGuard },
   ],
   controllers: [
     InstallController,
@@ -93,7 +94,7 @@ import { TermsService } from './terms/terms.service';
     MemberController,
     TermsController,
   ],
-  exports: [InstallPolicy, SpaceQuery, OwnerService, DeviceQuery, ServerRunnerGateway],
+  exports: [InstallPolicy, SpaceQuery, OwnerService, DeviceQuery, ServerRunnerGateway, ActorGuard],
 })
 export class AccountModule implements OnModuleInit {
   constructor(

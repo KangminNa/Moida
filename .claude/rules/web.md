@@ -68,6 +68,13 @@ paths:
 
 - 푸시 구독 · 상태는 `_lib/browser-push.ts` 한 곳 (설정 › 알림의 `PushBox`와 독 알림 칸의 `BellPush`가 함께 쓴다). 콘솔이 열려 있는 동안의 새 즉시 알림은 `NotificationBell`이 아래 한 줄(`useNotify`)로 알린다. 창을 닫았을 때는 서비스 워커(`/sw.js`)의 푸시가 맡는다
 
+## 글 같이 쓰기 (작업장 W2a, 2026-12-05)
+
+- 편집기는 `_workshop/editor/` 폴더만 `@tiptap/*` · `yjs` · `@hocuspocus/provider`를 가져온다. 화면은 `next/dynamic`(ssr 끔)으로 늦게 싣는다.
+- 연결(`HocuspocusProvider`)은 `useEffect` 안에서 만들고 닫을 때 끝낸다 (`useMemo`는 개발 모드의 두 번 붙기에 끊긴 연결이 남는다). 주소는 같은 사이트의 `/api/collab`(`collabUrl`), 쿠키가 실린다.
+- 처음 여는 사람만(문서가 비고 혼자) 마지막 판의 md로 채우고 그 번호를 문서 `meta.baseN`에 적는다. 새 판이 앞서면 알리기만 하고 덮지 않는다.
+- 커서 색은 토큰 `--caret-1..6`과 클래스 `caret-<n>`(`caretSlot(이름)`)이다: 라이브러리가 `var()` 색을 지워 색 값 대신 클래스로 그린다.
+
 ## 대화의 사진 (2026-11-19)
 
 - 사진은 따로 올리는 길이 없다: 파일 올리기(`POST /api/outputs/files`)로 결과물이 되고 참조(`image`)로 붙는다. 사진인지는 서버가 앞부분으로 알아본 형식(`chat-photos.ts`의 `PHOTO_TYPES`)으로 정한다.
