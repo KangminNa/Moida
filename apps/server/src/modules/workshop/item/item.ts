@@ -25,7 +25,7 @@ export class Item extends TableEntity<ItemRow, ItemNew> {
   };
 
   static open(
-    fields: { spaceId: string; roomId: string; kind: ItemRow['kind'] },
+    fields: { spaceId: string; roomId: string; kind: ItemRow['kind']; penpotFileId?: string },
     title: string,
     by: [ItemRow['by_kind'], string | null],
     now: Date,
@@ -36,6 +36,7 @@ export class Item extends TableEntity<ItemRow, ItemNew> {
         space_id: fields.spaceId,
         room_id: fields.roomId,
         kind: fields.kind,
+        penpot_file_id: fields.penpotFileId ?? null,
         title: '',
         by_kind: by[0],
         by_id: by[1],
@@ -90,11 +91,42 @@ export class Item extends TableEntity<ItemRow, ItemNew> {
     note: string,
     now: Date,
   ): void {
-    if (this.row.kind === 'post') this.assertKind('file');
+    if (this.row.kind === 'post' || this.row.kind === 'penpot') this.assertKind('file');
     this.revise(
       n,
       { blob_hash: blob.hash, mime: blob.mime, bytes: blob.size, output_id: outputId },
       null,
+      by,
+      note,
+      now,
+    );
+  }
+
+  /**
+   * Penpot 파일의 새 판 (W2d, docs/작업장.md 13.8): .penpot 묶음과 미리 보기 그림(없을 수 있음).
+   * 제목은 Penpot의 파일 이름을 따른다. 같은 revn은 저장소가 먼저 막는다 (ItemRepository.lastRevn)
+   */
+  snapshot(
+    n: number,
+    file: { name: string; revn: number },
+    source: { hash: string; size: number },
+    preview: { hash: string; mime: string; size: number } | null,
+    by: [ItemRow['by_kind'], string | null],
+    note: string,
+    now: Date,
+  ): void {
+    this.assertKind('penpot');
+    this.revise(
+      n,
+      {
+        blob_hash: preview?.hash ?? null,
+        mime: preview?.mime ?? null,
+        bytes: preview?.size ?? 0,
+        source_blob_hash: source.hash,
+        source_bytes: source.size,
+        penpot_revn: file.revn,
+      },
+      file.name.slice(0, 120),
       by,
       note,
       now,

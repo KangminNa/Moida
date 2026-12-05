@@ -1,10 +1,21 @@
 import { Injectable } from '@nestjs/common';
-import { type Actor, BaseQuery, Database, MemberDirectory, type Sql } from '../../platform';
+import {
+  type Actor,
+  BaseQuery,
+  Database,
+  MemberDirectory,
+  NotFound,
+  RuleViolation,
+  SecretBox,
+  type Sql,
+} from '../../platform';
+import { RoomSeat } from '../room/room-seat.policy';
 import { penpotSettings } from '../workshop.schema';
 import type { GrantRow, PenpotMemberRow, RoomRow } from '../workshop.tables';
 import { PenpotGateway } from './penpot.gateway';
 import { PenpotMemberLineView, PenpotSettingsView } from './penpot.view';
 import { PenpotPlan, type PenpotWant } from './penpot-plan.policy';
+import { PenpotSetting } from './penpot-setting';
 
 /** 맞추기 상태 한 줄 + 작업 이름 */
 type MemberLine = PenpotMemberRow & { room_name: RoomRow['name'] };
@@ -16,8 +27,28 @@ export class PenpotQuery extends BaseQuery {
     db: Database,
     private readonly directory: MemberDirectory,
     private readonly penpot: PenpotGateway,
+    private readonly box: SecretBox,
   ) {
     super(db);
+  }
+
+  /**
+   * 디자인 작업의 Penpot 프로젝트와 부를 토큰 (W2d 가져오기). 자리는 부르는 쪽이 이미 확인했다.
+   * 토큰을 푸는 읽기라 엔티티를 거친다 (객체설계 4장의 예외, task ExternalTool.jobView와 같음). View에 싣지 않는다
+   */
+  async access(
+    actor: Actor,
+    room: Readonly<Pick<RoomRow, 'space_id' | 'kind' | 'penpot_project_id'>>,
+  ): Promise<{ token: string; projectId: string }> {
+    if (RoomSeat.spaceOf(actor) !== room.space_id) throw new NotFound('없는 작업이에요');
+    if (room.kind !== 'design')
+      throw new RuleViolation('디자인 작업에서만 가져와요').because('room_kind');
+    const row = await this.row(penpotSettings, { space_id: room.space_id });
+    const token = row ? PenpotSetting.restore(row).token(this.box) : null;
+    if (!this.penpot.origin || !token)
+      throw new RuleViolation('Penpot 연결이 꺼져 있어요').because('penpot_off');
+    if (!room.penpot_project_id) throw new NotFound('Penpot에서 연 적 없는 작업이에요');
+    return { token, projectId: room.penpot_project_id };
   }
 
   /** 설정 화면: 주소 · 토큰이 있는지 · 확인 결과 · 회원마다 맞추기 상태 */

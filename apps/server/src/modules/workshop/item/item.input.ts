@@ -86,13 +86,40 @@ export class VersionFileInput extends BaseRequest {
   private constructor(
     readonly id: string,
     readonly view: boolean,
+    /** Penpot 판의 .penpot 묶음 (part=source, W2d) */
+    readonly source: boolean,
   ) {
     super();
   }
 
   static from(id: string, query: unknown): VersionFileInput {
-    const view = (query as Record<string, unknown> | null)?.view === '1';
-    return BaseRequest.read({ id }, (f) => new VersionFileInput(f.uuid('id'), view));
+    const q = query as Record<string, unknown> | null;
+    const view = q?.view === '1';
+    const source = q?.part === 'source';
+    return BaseRequest.read({ id }, (f) => new VersionFileInput(f.uuid('id'), view, source));
+  }
+}
+
+/** Penpot 파일 가져오기 (POST api/rooms/:id/penpot/import, W2d) */
+export class PenpotImportInput extends BaseRequest {
+  private constructor(
+    readonly requestId: string,
+    readonly fileId: string,
+    readonly note: string,
+  ) {
+    super();
+  }
+
+  static from(body: unknown): PenpotImportInput {
+    return BaseRequest.read(
+      body,
+      (f) =>
+        new PenpotImportInput(
+          f.uuid('requestId'),
+          f.uuid('fileId'),
+          f.optionalText('note', 300) ?? '',
+        ),
+    );
   }
 }
 

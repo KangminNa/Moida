@@ -10,7 +10,7 @@ import { CommentView, ItemBoardView, ItemVersionView, ItemView, RoomWorkView } f
 import { ItemFiles } from './item-files.policy';
 
 /** 판 한 줄 (목록에서는 body가 null) */
-type VersionLine = Omit<ItemVersionRow, 'blob_hash'>;
+type VersionLine = Omit<ItemVersionRow, 'blob_hash' | 'source_blob_hash'> & { has_file: boolean };
 
 /**
  * 내려줄 판의 파일 하나. 그림 · PDF · 글자는 바로 보고, HTML 시안은 view=1일 때만 격리해서 연다
@@ -114,10 +114,19 @@ export class ItemQuery extends BaseQuery {
     const [row] = await this.sql<(ItemVersionRow & { room_id: string; title: string })[]>`
       SELECT v.*, i.room_id, i.title FROM workshop.item_versions v
       JOIN workshop.items i ON i.id = v.item_id
-      WHERE v.id = ${req.id} AND i.space_id = ${space} AND v.blob_hash IS NOT NULL`;
-    if (!row?.blob_hash) throw new NotFound('없는 파일이에요');
+      WHERE v.id = ${req.id} AND i.space_id = ${space}`;
+    const hash = req.source ? row?.source_blob_hash : row?.blob_hash;
+    if (!row || !hash) throw new NotFound('없는 파일이에요');
     await this.rooms.seat(actor, row.room_id, false);
-    const stream = await this.blobs.open(row.blob_hash);
+    const stream = await this.blobs.open(hash);
+    if (req.source)
+      return new ItemFile(
+        `${row.title}-v${row.n}.penpot`,
+        'application/octet-stream',
+        Number(row.source_bytes),
+        stream,
+        false,
+      );
     return new ItemFile(
       row.title,
       row.mime ?? 'application/octet-stream',
@@ -145,16 +154,34 @@ export class ItemQuery extends BaseQuery {
   async usedBlobs(actor: Actor, hashes: readonly string[]): Promise<readonly string[]> {
     actor.assertOwnerOrSystem();
     const rows = await this.sql<{ hash: string }[]>`
-      SELECT DISTINCT blob_hash AS hash FROM workshop.item_versions
-      WHERE blob_hash = ANY(${hashes as string[]}::text[])`;
+      SELECT blob_hash AS hash FROM workshop.item_versions
+      WHERE blob_hash = ANY(${hashes as string[]}::text[])
+      UNION
+      SELECT source_blob_hash FROM workshop.item_versions
+      WHERE source_blob_hash = ANY(${hashes as string[]}::text[])`;
     return rows.map((r) => r.hash);
+  }
+
+  /** 작업의 Penpot 결과물: 파일 id → 결과물 · 마지막 판의 revn (W2d 가져오기 목록) */
+  async penpotItems(
+    actor: Actor,
+    roomId: string,
+  ): Promise<Map<string, { itemId: string; lastRevn: number | null }>> {
+    const seat = await this.rooms.seat(actor, roomId, false);
+    const rows = await this.sql<{ file: string; item: string; revn: number | null }[]>`
+      SELECT i.penpot_file_id AS file, i.id AS item,
+        (SELECT v.penpot_revn FROM workshop.item_versions v
+          WHERE v.item_id = i.id ORDER BY v.n DESC LIMIT 1) AS revn
+      FROM workshop.items i
+      WHERE i.room_id = ${seat.room.id} AND i.penpot_file_id IS NOT NULL`;
+    return new Map(rows.map((r) => [r.file, { itemId: r.item, lastRevn: r.revn }]));
   }
 
   /** 판들 (새것부터). withBody가 아니면 본문 없이 */
   private lines(itemIds: readonly string[], withBody: boolean): Promise<VersionLine[]> {
     return this.sql<VersionLine[]>`
       SELECT id, item_id, n, ${withBody ? this.sql`body` : this.sql`NULL::text AS body`}, mime, bytes,
-        output_id, by_kind, by_id, engine, note, created_at
+        blob_hash IS NOT NULL AS has_file, source_bytes, penpot_revn, output_id, by_kind, by_id, engine, note, created_at
       FROM workshop.item_versions WHERE item_id = ANY(${itemIds as string[]}::uuid[])
       ORDER BY item_id, n DESC`;
   }

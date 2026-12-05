@@ -34,10 +34,26 @@ export class ItemRepository extends TableRepository<ItemRow, Item> {
         .sql`SELECT pg_advisory_xact_lock(hashtextextended(${`workshop.item_files:${key}`}, 0))`;
   }
 
-  /** 한 작업의 판이 가리키는 파일 크기 합 */
+  /** 작업의 Penpot 파일 결과물을 잠근다 (W2d). 없으면 null */
+  async lockPenpot(roomId: string, fileId: string): Promise<Item | null> {
+    const [row] = await this.sql<ItemRow[]>`
+      SELECT * FROM workshop.items WHERE room_id = ${roomId} AND penpot_file_id = ${fileId}
+      FOR UPDATE`;
+    return row ? Item.restore(row) : null;
+  }
+
+  /** 결과물의 마지막 판이 가져온 Penpot revn (없으면 null) */
+  async lastRevn(itemId: string): Promise<number | null> {
+    const [row] = await this.sql<{ revn: number | null }[]>`
+      SELECT penpot_revn AS revn FROM workshop.item_versions
+      WHERE item_id = ${itemId} ORDER BY n DESC LIMIT 1`;
+    return row?.revn ?? null;
+  }
+
+  /** 한 작업의 판이 가리키는 파일 크기 합 (Penpot 묶음 포함) */
   async roomBytes(roomId: string): Promise<number> {
     const [row] = await this.sql<{ bytes: string | null }[]>`
-      SELECT sum(v.bytes) AS bytes FROM workshop.item_versions v
+      SELECT sum(v.bytes + v.source_bytes) AS bytes FROM workshop.item_versions v
       JOIN workshop.items i ON i.id = v.item_id WHERE i.room_id = ${roomId}`;
     return Number(row?.bytes ?? 0);
   }
@@ -45,7 +61,7 @@ export class ItemRepository extends TableRepository<ItemRow, Item> {
   /** 한 회원이 올린 파일 크기 합 (모든 작업) */
   async memberBytes(memberId: string): Promise<number> {
     const [row] = await this.sql<{ bytes: string | null }[]>`
-      SELECT sum(bytes) AS bytes FROM workshop.item_versions
+      SELECT sum(bytes + source_bytes) AS bytes FROM workshop.item_versions
       WHERE by_kind = 'member' AND by_id = ${memberId}`;
     return Number(row?.bytes ?? 0);
   }

@@ -14,6 +14,8 @@ export class ItemVersionView {
         | 'body'
         | 'mime'
         | 'bytes'
+        | 'source_bytes'
+        | 'penpot_revn'
         | 'output_id'
         | 'by_kind'
         | 'by_id'
@@ -32,6 +34,9 @@ export class ItemVersionView {
       body: r.body,
       mime: r.mime,
       bytes: Number(r.bytes),
+      // Penpot 판 (W2d): .penpot 묶음은 ?part=source, 그 파일의 revn
+      sourceBytes: Number(r.source_bytes),
+      penpotRevn: r.penpot_revn,
       outputId: r.output_id,
       byKind: r.by_kind,
       byId: r.by_id,
@@ -56,6 +61,7 @@ export class ItemView {
       roomId: r.room_id,
       kind: r.kind,
       title: r.title,
+      penpotFileId: r.penpot_file_id,
       byKind: r.by_kind,
       byId: r.by_id,
       version: r.version,
@@ -119,6 +125,39 @@ export class RoomWorkView {
         archived: r.state === 'archived',
       },
       ...this.board.toJSON(),
+    };
+  }
+}
+
+/**
+ * Penpot 프로젝트의 파일들 (W2d 가져오기). 이미 가져온 파일은 그 결과물과 마지막 판의 revn,
+ * 지금 revn과 다르면 newer (새 버전 있음)
+ */
+export class PenpotFileListView {
+  constructor(
+    private readonly files: readonly {
+      id: string;
+      name: string;
+      revn: number;
+      modifiedAt: string | null;
+    }[],
+    private readonly known: ReadonlyMap<string, { itemId: string; lastRevn: number | null }>,
+  ) {}
+
+  toJSON() {
+    return {
+      files: this.files.map((f) => {
+        const seen = this.known.get(f.id);
+        return {
+          fileId: f.id,
+          name: f.name,
+          revn: f.revn,
+          modifiedAt: f.modifiedAt,
+          itemId: seen?.itemId ?? null,
+          lastRevn: seen?.lastRevn ?? null,
+          newer: seen?.lastRevn !== f.revn,
+        };
+      }),
     };
   }
 }

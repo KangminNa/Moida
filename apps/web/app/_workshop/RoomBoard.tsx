@@ -11,6 +11,7 @@ import { FilePick } from './FilePick';
 import { ItemDetail } from './ItemDetail';
 import { BY_LABELS, ITEM_KIND_LABELS } from './labels';
 import { useBoard } from './live';
+import { PenpotImport } from './PenpotImport';
 import { type PostDraft, PostForm } from './PostForm';
 import type { Comment, Item, Room } from './types';
 
@@ -47,6 +48,7 @@ export function RoomBoard({
   const board = useBoard(room.id, may.live);
   const save = useAction();
   const [writing, setWriting] = useState(false);
+  const [penpot, setPenpot] = useState(false);
   const b = board.data;
   const writable = may.write && !room.archived;
 
@@ -104,7 +106,26 @@ export function RoomBoard({
             busy={save.busy !== null}
             onPick={upload}
           />
+          {room.kind === 'design' && (
+            <button
+              type="button"
+              className="ghost"
+              aria-expanded={penpot}
+              onClick={() => setPenpot((open) => !open)}
+            >
+              Penpot에서 가져오기
+            </button>
+          )}
         </div>
+      )}
+      {writable && penpot && room.kind === 'design' && (
+        <PenpotImport
+          roomId={room.id}
+          onDone={(item) => {
+            void board.reload();
+            router.push(hrefOf(item.id));
+          }}
+        />
       )}
       {writing && (
         <PostForm

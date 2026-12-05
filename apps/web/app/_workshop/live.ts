@@ -2,7 +2,7 @@
 
 import { type ApiReply, api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
-import type { GrantList, Item, ItemBoard, RoomDetail, RoomList } from './types';
+import type { GrantList, Item, ItemBoard, PenpotFileList, RoomDetail, RoomList } from './types';
 
 // 작업장의 읽기 (docs/작업장.md 12.4 · 12.5). 변경 신호(/api/stream)는 관리자에게만 열린다:
 // 판 · 결과물은 회원 화면(/w)도 같은 길로 읽고, 그때는 live=false (신호 없이 처음과 쓴 뒤에만 읽는다)
@@ -50,6 +50,15 @@ export function useItem(id: string, live: boolean) {
     `room-item:${id}`,
     () => api<Item>('GET', `/api/room-items/${id}`),
     live ? ROOM_TOPICS : null,
+  );
+}
+
+/** 디자인 작업의 Penpot 파일들 (W2d). Penpot을 부르는 읽기라 신호로 다시 읽지 않는다 */
+export function usePenpotFiles(roomId: string) {
+  return useLiveValue(
+    `room-penpot:${roomId}`,
+    () => api<PenpotFileList>('GET', `/api/rooms/${roomId}/penpot/files`),
+    null,
   );
 }
 

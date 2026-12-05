@@ -16,9 +16,19 @@ type Json = Record<string, any>;
 const TOKEN = 'penpot-access-token-good';
 const OWNER_PROFILE = '11111111-1111-4111-8111-111111111111';
 
-/** 가짜 Penpot: 팀마다 멤버 · 초대. 토큰이 맞아야 답한다 */
+/** 1×1 PNG (썸네일) */
+const PNG = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+
+/** 가짜 Penpot: 팀마다 멤버 · 초대, 프로젝트마다 파일 (W2d). 토큰이 맞아야 답한다 */
 class FakePenpot {
   readonly teams = new Map<string, { members: Json[]; invites: Json[] }>();
+  /** 프로젝트 id → 파일들 (id · name · revn · thumbnailId) */
+  readonly projects = new Map<string, Json[]>();
+  /** assets/by-id/<id> → 내용 */
+  readonly assets = new Map<string, Buffer>();
   readonly calls: string[] = [];
   private server: Server | null = null;
   origin = '';
@@ -30,6 +40,15 @@ class FakePenpot {
         body += c.toString();
       });
       req.on('end', () => {
+        if (req.method === 'GET' && String(req.url).startsWith('/assets/by-id/')) {
+          const asset = this.assets.get(String(req.url).slice('/assets/by-id/'.length));
+          if (!asset || req.headers.authorization !== `Token ${TOKEN}`) {
+            res.writeHead(404);
+            return res.end();
+          }
+          res.writeHead(200, { 'content-type': 'application/octet-stream' });
+          return res.end(asset);
+        }
         const method = String(req.url).replace('/api/main/methods/', '');
         this.calls.push(method);
         const send = (status: number, value: unknown) => {
@@ -45,6 +64,15 @@ class FakePenpot {
               : { id: '00000000-0000-0000-0000-000000000000' },
           );
         if (!auth) return send(401, { type: 'authentication', code: 'authentication-required' });
+        if (method === 'export-binfile') {
+          // Penpot 2.x: 진행을 SSE로, 끝에 받을 주소
+          const file = this.fileOf(String(JSON.parse(body || '{}').fileId));
+          const id = randomUUID();
+          this.assets.set(id, Buffer.from(`PK-penpot-${file.id}-${file.revn}`));
+          res.writeHead(200, { 'content-type': 'text/event-stream' });
+          res.write('event: progress\ndata: {"section":"files"}\n\n');
+          return res.end(`event: end\ndata: "${this.origin}/assets/by-id/${id}"\n\n`);
+        }
         send(200, this.handle(method, JSON.parse(body || '{}') as Json));
       });
     });
@@ -78,7 +106,31 @@ class FakePenpot {
     });
   }
 
+  /** 프로젝트에 파일 하나 (썸네일 있음) */
+  addFile(projectId: string, name: string): Json {
+    const thumbnailId = randomUUID();
+    this.assets.set(thumbnailId, PNG);
+    const file = {
+      id: randomUUID(),
+      name,
+      revn: 1,
+      modifiedAt: new Date().toISOString(),
+      thumbnailId,
+    };
+    this.projects.set(projectId, [...(this.projects.get(projectId) ?? []), file]);
+    return file;
+  }
+
+  private fileOf(id: string): Json {
+    for (const files of this.projects.values()) {
+      const found = files.find((f) => f.id === id);
+      if (found) return found;
+    }
+    throw new Error(`없는 파일 ${id}`);
+  }
+
   private handle(method: string, p: Json): unknown {
+    if (method === 'get-project-files') return this.projects.get(String(p.projectId)) ?? [];
     if (method === 'create-team') {
       const id = randomUUID();
       this.teams.set(id, {
@@ -87,7 +139,11 @@ class FakePenpot {
       });
       return { id, name: p.name };
     }
-    if (method === 'create-project') return { id: randomUUID(), teamId: p.teamId };
+    if (method === 'create-project') {
+      const id = randomUUID();
+      this.projects.set(id, []);
+      return { id, teamId: p.teamId };
+    }
     const t = this.team(String(p.teamId));
     switch (method) {
       case 'get-team-members':
@@ -306,6 +362,92 @@ describe('Penpot로 열기 · 맞추기', () => {
     assert.equal(
       (after.members as Json[]).some((x) => x.roomId === r.id),
       false,
+    );
+  });
+});
+
+describe('Penpot 파일 가져오기 (W2d)', () => {
+  test('보기는 목록만, 고칠 권한은 가져오기, 같은 revn은 409, 새 revn은 새 판, .penpot 묶음 내려받기', async () => {
+    const setting = ok(await api.get('/api/penpot-settings', owner));
+    ok(
+      await api.request('PUT', '/api/penpot-settings', owner, {
+        token: TOKEN,
+        version: setting.version ?? null,
+      }),
+    );
+    const blog = await room('blog');
+    const blogFiles = await api.get(`/api/rooms/${blog.id}/penpot/files`, owner);
+    assert.equal(blogFiles.status, 422, blogFiles.text);
+    assert.equal(blogFiles.json().reason, 'room_kind');
+
+    const r = await room('design');
+    const [viewer] = await join(r.id, `PenView${mark}`, 'view');
+    const [editor] = await join(r.id, `PenEdit${mark}`, 'edit');
+    const notYet = await api.get(`/api/rooms/${r.id}/penpot/files`, owner);
+    assert.equal(notYet.status, 404, 'Penpot에서 연 적 없는 작업');
+    const opened = await api.get(`/api/rooms/${r.id}/penpot`, owner);
+    const hash = new URL(opened.location ?? '').hash;
+    const projectId = new URLSearchParams(hash.split('?')[1]).get('project-id') ?? '';
+    const file = penpot.addFile(projectId, '첫 화면');
+
+    assert.notEqual((await api.get(`/api/rooms/${r.id}/penpot/files`)).status, 200, '방문자');
+    const listed = ok(await api.get(`/api/rooms/${r.id}/penpot/files`, viewer));
+    assert.deepEqual(
+      (listed.files as Json[]).map((f) => [f.fileId, f.name, f.revn, f.itemId, f.newer]),
+      [[file.id, '첫 화면', 1, null, true]],
+    );
+    const importOf = (who: TestUser, fileId: string, requestId = randomUUID()) =>
+      api.request('POST', `/api/rooms/${r.id}/penpot/import`, who, { requestId, fileId });
+    const denied = await importOf(viewer, file.id);
+    assert.equal(denied.status, 403, denied.text);
+    assert.equal((await importOf(editor, randomUUID())).status, 404, '이 작업의 파일이 아님');
+
+    const requestId = randomUUID();
+    const item = ok(await importOf(editor, file.id, requestId), 201);
+    assert.equal(item.kind, 'penpot');
+    assert.equal(item.penpotFileId, file.id);
+    assert.equal(item.title, '첫 화면');
+    const v1 = (item.versions as Json[])[0] ?? {};
+    assert.equal(v1.penpotRevn, 1);
+    assert.equal(v1.mime, 'image/png');
+    assert.equal(v1.sourceBytes, `PK-penpot-${file.id}-1`.length);
+    assert.equal(v1.byKind, 'member');
+    const again = ok(await importOf(editor, file.id, requestId), 201);
+    assert.equal(again.id, item.id, '같은 requestId는 처음 결과물');
+    const same = await importOf(owner, file.id);
+    assert.equal(same.status, 409, same.text);
+    assert.equal(same.json().reason, 'penpot_same');
+
+    file.revn = 4;
+    file.name = '첫 화면 고침';
+    const next = ok(await importOf(owner, file.id), 201);
+    assert.equal(next.id, item.id);
+    assert.deepEqual(
+      (next.versions as Json[]).map((v) => [v.n, v.penpotRevn]),
+      [
+        [2, 4],
+        [1, 1],
+      ],
+    );
+    assert.equal(next.title, '첫 화면 고침', '제목은 Penpot 파일 이름을 따른다');
+    const after = ok(await api.get(`/api/rooms/${r.id}/penpot/files`, owner));
+    assert.deepEqual(
+      (after.files as Json[]).map((f) => [f.itemId, f.lastRevn, f.newer]),
+      [[item.id, 4, false]],
+    );
+
+    const latest = (next.versions as Json[])[0] ?? {};
+    const source = await api.get(`/api/room-versions/${latest.id}/file?part=source`, viewer);
+    assert.equal(source.status, 200, source.text);
+    assert.equal(source.text, `PK-penpot-${file.id}-4`);
+    assert.match(String(source.header('content-disposition')), /^attachment;.*\.penpot/);
+    const preview = await api.get(`/api/room-versions/${latest.id}/file`, viewer);
+    assert.equal(preview.status, 200);
+    assert.equal(preview.header('content-type'), 'image/png');
+    const stranger = await site.reader(`PenStranger${mark}`);
+    assert.equal(
+      (await api.get(`/api/room-versions/${latest.id}/file?part=source`, stranger)).status,
+      404,
     );
   });
 });

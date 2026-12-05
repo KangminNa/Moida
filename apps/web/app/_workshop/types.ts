@@ -2,6 +2,7 @@ import type {
   CommentView,
   ItemBoardView,
   ItemView,
+  PenpotFileListView,
 } from '../../../server/src/modules/workshop/item/item.view';
 import type { PenpotSettingsView } from '../../../server/src/modules/workshop/penpot/penpot.view';
 import type {
@@ -34,6 +35,8 @@ export type ItemBoard = ReturnType<ItemBoardView['toJSON']>;
 export type Comment = ReturnType<CommentView['toJSON']>;
 /** Penpot 연결 설정과 회원마다 맞추기 상태 (W2c) */
 export type PenpotSettings = ReturnType<PenpotSettingsView['toJSON']>;
+/** Penpot 프로젝트의 파일들과 가져온 버전 (W2d) */
+export type PenpotFileList = ReturnType<PenpotFileListView['toJSON']>;
 /** 판 하나 */
 export type ItemVersion = Item['versions'][number];
 /** 참여 권한 */

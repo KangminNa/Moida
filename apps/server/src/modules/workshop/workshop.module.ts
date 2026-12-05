@@ -11,6 +11,7 @@ import { JoinService } from './grant/join.service';
 import { ItemController } from './item/item.api';
 import { ItemQuery } from './item/item.query';
 import { ItemService } from './item/item.service';
+import { PenpotImportService } from './item/penpot-import.service';
 import { WorkshopMemberController } from './member/workshop-member.api';
 import { PenpotSettingsController, RoomPenpotController } from './penpot/penpot.api';
 import { PenpotGateway } from './penpot/penpot.gateway';
@@ -37,6 +38,7 @@ import { WorkshopTools } from './workshop-tools';
     JoinService,
     ItemQuery,
     ItemService,
+    PenpotImportService,
     CommentService,
     ItemDraftQuery,
     ItemDraftService,
@@ -80,8 +82,10 @@ export class WorkshopModule implements OnModuleInit {
   onModuleInit(): void {
     EventCatalog.define('workshop', events);
     // 판이 가리키는 파일: 쓰는 동안 platform이 지우지 않게
-    this.blobs.registerUse(['workshop.item_versions.blob_hash'], (actor, hashes) =>
-      this.items.usedBlobs(actor, hashes),
+    // Penpot 판의 .penpot 묶음(source_blob_hash, W2d)도 같은 길로 묻는다
+    this.blobs.registerUse(
+      ['workshop.item_versions.blob_hash', 'workshop.item_versions.source_blob_hash'],
+      (actor, hashes) => this.items.usedBlobs(actor, hashes),
     );
     // Penpot (W2c): 참여 · 작업이 바뀌면 팀을 맞추고, 디자인 작업에 참여한 회원만 Penpot에 로그인한다 (account의 OIDC가 묻는다)
     for (const topic of PenpotSyncHandler.TOPICS) this.workers.on(topic, this.penpotSync);

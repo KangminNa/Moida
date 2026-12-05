@@ -79,6 +79,9 @@ export const itemVersions = workshopSchema.table('item_versions', {
   engine: text('engine'),
   note: text('note').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  source_blob_hash: text('source_blob_hash'),
+  source_bytes: bigint('source_bytes', { mode: 'number' }).notNull(),
+  penpot_revn: integer('penpot_revn'),
 });
 
 /** workshop.items */
@@ -92,6 +95,7 @@ export const items = workshopSchema.table('items', {
   by_id: uuid('by_id'),
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  penpot_file_id: uuid('penpot_file_id'),
 });
 
 /** workshop.join_links */

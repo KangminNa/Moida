@@ -11,11 +11,25 @@ export interface PenpotPerson {
   readonly expired: boolean;
 }
 
+/** 프로젝트의 파일 하나 (W2d) */
+export interface PenpotFile {
+  readonly id: string;
+  readonly name: string;
+  /** Penpot이 고칠 때마다 올리는 번호 */
+  readonly revn: number;
+  readonly modifiedAt: string | null;
+  /** 대시보드 썸네일 (assets/by-id). 없으면 null */
+  readonly thumbnailId: string | null;
+}
+
 // Penpot RPC (docs/작업장.md 13.7, W2c): /api/main/methods/<이름>, 접근 토큰은 `Authorization: Token <토큰>`.
 // JSON으로 보내고 받는다 (Penpot이 camelCase ↔ kebab을 바꾼다). 트랜잭션 밖에서 부른다.
 // 주소(MOIDA_PENPOT_URL)가 없으면 Penpot 연결이 꺼진 것이다. 오류 문구에 토큰 · 초대 토큰을 싣지 않는다
 export class PenpotGateway extends BaseGateway {
   static readonly ANONYMOUS = '00000000-0000-0000-0000-000000000000';
+  private static readonly UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  /** 내보내기 · 그림 받기는 본문까지 이만큼 (묶음이 클 수 있다) */
+  private static readonly OPEN_MS = 300_000;
   protected readonly name = 'Penpot';
   protected override readonly timeoutMs = 15_000;
 
@@ -97,6 +111,46 @@ export class PenpotGateway extends BaseGateway {
     else await this.rpc(token, 'delete-team-invitation', { teamId, email: person.email });
   }
 
+  /** 프로젝트의 파일들 (W2d, docs/작업장.md 13.8) */
+  async files(token: string, projectId: string): Promise<PenpotFile[]> {
+    const rows = await this.list(token, 'get-project-files', { projectId });
+    return rows
+      .filter((f) => PenpotGateway.UUID.test(String(f.id ?? '')))
+      .map((f) => ({
+        id: String(f.id),
+        name: String(f.name ?? '').trim() || 'Penpot 파일',
+        revn: Math.max(0, Math.trunc(Number(f.revn) || 0)),
+        modifiedAt: typeof f.modifiedAt === 'string' ? f.modifiedAt : null,
+        thumbnailId: PenpotGateway.UUID.test(String(f.thumbnailId ?? ''))
+          ? String(f.thumbnailId)
+          : null,
+      }));
+  }
+
+  /**
+   * 파일 전체를 .penpot 묶음으로 (export-binfile, 그림까지 담음). Penpot 2.x는 진행을 SSE로 보내고 끝에
+   * 받을 주소를 준다: 그 주소(Penpot과 같은 출처만)를 받는다. 묶음을 바로 주는 판이면 그대로 흘린다
+   */
+  async exportFile(token: string, fileId: string): Promise<AsyncIterable<Uint8Array>> {
+    const res = await this.open(token, `${this.base()}/api/main/methods/export-binfile`, {
+      fileId,
+      includeLibraries: false,
+      embedAssets: true,
+    });
+    const type = res.headers.get('content-type') ?? '';
+    if (!type.includes('event-stream') && !type.includes('json')) return this.chunks(res);
+    const text = await res.text();
+    const url = this.assetUrl(text);
+    if (!url) throw new ExternalFailure('Penpot이 내보낸 파일의 주소를 주지 않았어요');
+    return this.chunks(await this.open(token, url, null));
+  }
+
+  /** 썸네일 그림 (assets/by-id) */
+  async thumbnail(token: string, thumbnailId: string): Promise<AsyncIterable<Uint8Array>> {
+    if (!PenpotGateway.UUID.test(thumbnailId)) throw new ExternalFailure('틀린 썸네일 id예요');
+    return this.chunks(await this.open(token, `${this.base()}/assets/by-id/${thumbnailId}`, null));
+  }
+
   /** 그 팀 · 프로젝트의 파일 목록 화면 */
   projectUrl(teamId: string, projectId: string): string {
     return `${this.base()}/#/dashboard/files?team-id=${teamId}&project-id=${projectId}`;
@@ -110,6 +164,54 @@ export class PenpotGateway extends BaseGateway {
   private base(): string {
     if (!this.origin) throw new ExternalFailure('Penpot 주소(MOIDA_PENPOT_URL)가 없어요');
     return this.origin;
+  }
+
+  /** 내보내기 끝의 받을 주소: Penpot과 같은 출처의 절대 주소나 /assets/ 경로 (마지막 것) */
+  private assetUrl(text: string): string | null {
+    const origin = this.base();
+    let found: string | null = null;
+    for (const raw of text.match(/(?:https?:\/\/[^\s"'\\]+|\/assets\/[^\s"'\\]+)/g) ?? []) {
+      try {
+        const url = new URL(raw, origin);
+        if (url.origin === origin) found = url.toString();
+      } catch {
+        // 주소가 아니면 넘어간다
+      }
+    }
+    return found;
+  }
+
+  /** 오래 걸리는 받기 (본문을 다 읽을 때까지 OPEN_MS). body가 null이면 GET */
+  private open(token: string, url: string, body: object | null): Promise<Response> {
+    return this.call(async () => {
+      const res = await fetch(url, {
+        method: body === null ? 'GET' : 'POST',
+        signal: AbortSignal.timeout(PenpotGateway.OPEN_MS),
+        redirect: 'error',
+        headers: {
+          ...(body === null ? {} : { 'content-type': 'application/json' }),
+          authorization: `Token ${token}`,
+        },
+        ...(body === null ? {} : { body: JSON.stringify(body) }),
+      });
+      if (!res.ok || !res.body) {
+        const reason = PenpotGateway.reason(await res.text());
+        throw new Error(`답 코드 ${res.status} ${reason}`);
+      }
+      return res;
+    });
+  }
+
+  /** 본문을 조각으로. 읽다가 끊기면 ExternalFailure */
+  private async *chunks(res: Response): AsyncIterable<Uint8Array> {
+    if (!res.body) return;
+    try {
+      for await (const chunk of res.body as unknown as AsyncIterable<Uint8Array>) yield chunk;
+    } catch (e) {
+      throw new ExternalFailure(
+        `Penpot에서 받다가 끊겼어요: ${e instanceof Error ? e.name : '까닭 모름'}`,
+      );
+    }
   }
 
   private async list(

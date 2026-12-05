@@ -110,7 +110,7 @@ export function ItemDetail({
             {writable ? '같이 쓰기' : '쓰는 중 보기'}
           </button>
         )}
-        {writable && it.kind !== 'post' && (
+        {writable && it.kind !== 'post' && it.kind !== 'penpot' && (
           <FilePick
             kind={room.kind}
             label="새 버전 올리기"

@@ -8,6 +8,8 @@ import type { ItemRow, RoomRow } from '../workshop.tables';
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. 올리기 · 가져오기 · 내려주기가 함께 쓴다
 export class ItemFiles {
   static readonly FILE_MAX = 20 * 1024 * 1024;
+  /** Penpot 파일의 .penpot 묶음 하나 (그림까지 담아 크다, W2d) */
+  static readonly PENPOT_MAX = 200 * 1024 * 1024;
   static readonly ROOM_MAX = 2 * 1024 * 1024 * 1024;
   static readonly MEMBER_MAX = 1024 * 1024 * 1024;
   static readonly NAME_MAX = 120;

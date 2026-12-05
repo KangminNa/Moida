@@ -29,6 +29,7 @@ export const ITEM_KIND_LABELS: Record<Item['kind'], string> = {
   post: '글',
   file: '파일',
   draft: '시안',
+  penpot: 'Penpot',
 };
 
 export const BY_LABELS: Record<Item['byKind'], string> = {

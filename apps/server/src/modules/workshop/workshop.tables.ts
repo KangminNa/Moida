@@ -96,11 +96,14 @@ export interface ItemVersionRow {
   engine: string | null;
   note: string;
   created_at: Date;
+  source_blob_hash: string | null;
+  source_bytes: number;
+  penpot_revn: number | null;
 }
 export type ItemVersionNew = Partial<ItemVersionRow> & Pick<ItemVersionRow, 'id' | 'item_id' | 'n' | 'by_kind'>;
 
 /** workshop.items.kind (값 목록 CHECK) */
-export const ITEM_KIND = ['post', 'file', 'draft'] as const;
+export const ITEM_KIND = ['post', 'file', 'draft', 'penpot'] as const;
 export type ItemKind = (typeof ITEM_KIND)[number];
 /** workshop.items.by_kind (값 목록 CHECK) */
 export const ITEM_BY_KIND = ['owner', 'member', 'agent'] as const;
@@ -116,6 +119,7 @@ export interface ItemRow {
   by_id: string | null;
   version: number;
   created_at: Date;
+  penpot_file_id: string | null;
 }
 export type ItemNew = Partial<ItemRow> & Pick<ItemRow, 'id' | 'space_id' | 'room_id' | 'kind' | 'title' | 'by_kind'>;
 

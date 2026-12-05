@@ -21,6 +21,7 @@ import { RoomIdInput } from '../room/room.input';
 import {
   FromOutputInput,
   ItemIdInput,
+  PenpotImportInput,
   PostInput,
   UploadInput,
   VersionFileInput,
@@ -28,7 +29,8 @@ import {
 } from './item.input';
 import { ItemQuery } from './item.query';
 import { ItemService } from './item.service';
-import type { ItemBoardView, ItemView } from './item.view';
+import type { ItemBoardView, ItemView, PenpotFileListView } from './item.view';
+import { PenpotImportService } from './penpot-import.service';
 
 // 작업의 결과물 · 판 (docs/작업장.md 12.4 · 12.5). 주인(콘솔)과 회원(/w)이 같은 길을 쓴다: 누가 무엇을 하는지는 RoomSeat.
 // 참여하지 않은 작업 · 결과물은 404, 권한이 모자라면 403 room_role, 보관한 작업에 쓰면 422 room_archived.
@@ -40,12 +42,16 @@ import type { ItemBoardView, ItemView } from './item.view';
 //   GET  api/room-items/:id              → 결과물과 모든 판 (글은 본문까지)
 //   POST api/room-items/:id/versions     { version, body, title?, note? } → 결과물 (글의 새 판, 같은 판 위면 409)
 //   GET  api/room-versions/:id/file?view=1  → 파일 (nosniff · sandbox CSP, HTML 시안은 view=1일 때 격리해서 연다)
+//        ?part=source                     → Penpot 판의 .penpot 묶음 (내려받기)
+//   GET  api/rooms/:id/penpot/files       → { files: [{ fileId, name, revn, modifiedAt, itemId, lastRevn, newer }] } (W2d)
+//   POST api/rooms/:id/penpot/import      { requestId, fileId, note? } → 결과물 (edit 이상, 같은 revn 409 penpot_same)
 @Controller('api')
 @UseGuards(SameSiteGuard)
 export class ItemController {
   constructor(
     private readonly query: ItemQuery,
     private readonly service: ItemService,
+    private readonly penpot: PenpotImportService,
   ) {}
 
   @Get('rooms/:id/board')
@@ -86,6 +92,20 @@ export class ItemController {
     @Body() body: unknown,
   ): Promise<ItemView> {
     return this.service.fromOutput(actor, RoomIdInput.from(id).id, FromOutputInput.from(body));
+  }
+
+  @Get('rooms/:id/penpot/files')
+  penpotFiles(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<PenpotFileListView> {
+    return this.penpot.files(actor, RoomIdInput.from(id).id);
+  }
+
+  @Post('rooms/:id/penpot/import')
+  penpotImport(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<ItemView> {
+    return this.penpot.import(actor, RoomIdInput.from(id).id, PenpotImportInput.from(body));
   }
 
   @Get('room-items/:id')
