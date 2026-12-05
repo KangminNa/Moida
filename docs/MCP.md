@@ -173,7 +173,7 @@
 | C2 추천 목록 | 끝남 (2026-11-28): 서비스가 자기 문서에 공개한 공식 원격 MCP(주소가 그 서비스 도메인 아래 · https · streamable HTTP)를 `task/external-tool/connector-presets.json`에 두고(Notion · Linear · Sentry · Figma · Atlassian · Asana는 OAuth, GitHub는 토큰. 뒤의 셋은 검색 S8 (e) 2026-12-05), 설정 › 커넥터의 "추천 커넥터"에서 "더하기" 한 번에 커넥터를 만들고 지우지 않은 모든 에이전트에게 허락한다 (`GET api/external-tools/presets` · `POST api/external-tools/presets/:key`, 관리자만, 같은 이름이 있으면 409). 로그인 · 토큰은 그 뒤 커넥터 목록에서, 붙는지는 연결 확인(tools/list)이 본다. 돈이 움직이는 서비스(결제 등)와 남에게 메시지를 보내는 서비스(Slack · Intercom 등)는 넣지 않는다: 커넥터의 도구는 부를 때마다 승인을 받지 않는다(원칙 7). 공식 MCP 레지스트리는 참고만 한다. 목록의 주소는 이 환경에서 바깥에 닿지 못해 배포 서버의 연결 확인으로 처음 확인한다 |
 | 나중 후보 | 도구 만들기에서 화면 클릭 대신 사이트의 내부 요청을 찾는 데 Chrome DevTools MCP 쓰기 |
 
-하지 않는 것: 공식 MCP를 미리 다 켜 두기, 로컬(stdio) MCP, 브라우저 MCP 늘리기(서버 브라우저는 Playwright MCP 하나로 움직인다).
+하지 않는 것: 공식 MCP를 미리 다 켜 두기, 브라우저 MCP 늘리기(서버 브라우저는 Playwright MCP 하나로 움직인다). 로컬(stdio) MCP는 2026-12-05에 열었다: 관리자가 npm 패키지(정확한 버전)로 더하고 내 컴퓨터 러너만 띄운다 ([검색](검색.md) 13h (a)).
 
 ### 8.1 인증 한 층 · 연결 둘 (2026-11-29)
 

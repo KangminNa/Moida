@@ -54,6 +54,20 @@ export class ExternalToolView {
       lastError: r.last_error,
       /** OAuth 로그인의 상태 (C1). header 방식이면 null */
       oauth: r.auth === 'oauth' ? ExternalToolView.oauth(r) : null,
+      /**
+       * 로컬(npm) 커넥터 (검색 S8 (a)): 내 컴퓨터 러너가 npx로 띄운다. 원격이면 null.
+       * 환경 변수는 이름과 값을 넣었는지만 (값은 내보내지 않는다), integrity는 처음 확인한 패키지의 것
+       */
+      local:
+        r.transport === 'stdio'
+          ? {
+              package: r.package ?? '',
+              args: Array.isArray(r.args) ? (r.args as string[]) : [],
+              envNames: [...r.env_names],
+              hasEnv: r.env !== null,
+              integrity: r.integrity,
+            }
+          : null,
     };
   }
 

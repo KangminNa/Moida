@@ -9,6 +9,7 @@ import type { ExternalTool, ExternalToolOAuthStart } from '../../_task/types';
 import { CatalogDrift, ConnectorHealth, connectorState, oauthReturn } from './ConnectorHealth';
 import { ExternalToolActions } from './ExternalToolActions';
 import { type ExternalToolBody, ExternalToolForm } from './ExternalToolForm';
+import { LocalEnvForm } from './LocalToolFields';
 import { type OAuthClientBody, OAuthClientForm } from './OAuthClientForm';
 
 const NEW = 'new';
@@ -146,6 +147,15 @@ export function ExternalToolPanel({
     );
   }
 
+  async function putEnv(tool: ExternalTool, env: Record<string, string>) {
+    const reply = await token.run(
+      tool.id,
+      () => api('POST', `/api/external-tools/${tool.id}/env`, { env, version: tool.version }),
+      { done: `${tool.title} 환경 변수 저장`, reload: tools.reload, conflict: CONFLICT },
+    );
+    if (reply?.ok) setSecretFor(null);
+  }
+
   async function putSecret(event: FormEvent, tool: ExternalTool) {
     event.preventDefault();
     const reply = await token.run(
@@ -214,7 +224,10 @@ export function ExternalToolPanel({
                     </span>
                   </b>
                   <small>
-                    x-{t.name} · {t.url}
+                    x-{t.name} · {t.local ? `npm ${t.local.package}` : t.url}
+                    {t.local?.envNames.length
+                      ? ` · 환경 변수 ${t.local.hasEnv ? '있음' : '없음'}`
+                      : ''}
                     {t.headerName ? ` · 토큰 ${t.hasSecret ? '있음' : '없음'}` : ''}
                     {t.oauth
                       ? ` · OAuth${t.oauth.issuer ? ` ${new URL(t.oauth.issuer).host}` : ''}`
@@ -224,7 +237,15 @@ export function ExternalToolPanel({
                   {t.note && <small className="clamp">제안한 까닭: {t.note}</small>}
                   <ConnectorHealth tool={t} />
                   <CatalogDrift tool={t} />
-                  {secretFor === t.id && (
+                  {secretFor === t.id && t.local && (
+                    <LocalEnvForm
+                      names={t.local.envNames}
+                      busy={token.busy !== null}
+                      onSubmit={(env) => void putEnv(t, env)}
+                      onEdit={token.clear}
+                    />
+                  )}
+                  {secretFor === t.id && !t.local && (
                     <form className="row" onSubmit={(e) => putSecret(e, t)}>
                       <input
                         className="input"
@@ -267,6 +288,7 @@ export function ExternalToolPanel({
                   onLogin={() => void login(t)}
                   onClient={() => setClientFor(clientFor === t.id ? null : t.id)}
                   onSecret={() => setSecretFor(secretFor === t.id ? null : t.id)}
+                  onEnv={() => setSecretFor(secretFor === t.id ? null : t.id)}
                   onToggle={() => toggle(t)}
                   onEdit={() => setOpen(t.id)}
                   onRemove={() => remove(t)}

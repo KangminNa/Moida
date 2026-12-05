@@ -16,6 +16,8 @@ import { SigninTerminal } from './signin-terminal';
 //   runnerBuild  러너의 빌드 (이미지의 MOIDA_RUNNER_BUILD, 내 컴퓨터는 git 커밋): 어느 단락을 넣는지(Job.prompt)의 판이라 실행 기록에 남는다.
 //                지시문의 글은 러너 스킬 moida-runner의 틀이고 그 판은 서버가 따로 남긴다
 //   cliVersions  도구마다 CLI 버전 (--version). 실행 기록에 남는다
+//   localMcp     로컬(npm) MCP 커넥터를 npx로 띄울 수 있는가: 내 컴퓨터 러너(연결 값 파일 · 칸이 아님)이고 npx · npm이 있을 때만.
+//                서버 러너 · 칸은 알리지 않아 서버가 그 커넥터(패키지 · 환경 변수)를 싣지 않는다 (검색 S8 (a))
 //   slot         코드 러너 칸의 번호 (MOIDA_RUNNER_SLOT). 칸은 코드 작업만 받는다. next_jobs에는 싣지 않는다:
 //                칸인지는 서버가 기기의 권한(sandbox)으로 정한다 (러너가 말한 값을 믿지 않게)
 // 설치는 시작할 때 한 번 본다. CLI를 새로 깔면 러너를 다시 켠다.
@@ -31,6 +33,7 @@ export class RunnerAbility {
     readonly slot: string | null = null,
     readonly runnerBuild: string | null = null,
     readonly cliVersions: Readonly<Record<string, string>> = {},
+    readonly localMcp = false,
   ) {}
 
   static detect(
@@ -57,6 +60,7 @@ export class RunnerAbility {
           return version === null ? [] : [[engine.name, version] as const];
         }),
       ),
+      config.pairingFile === null && config.slot === null && has('npx') && has('npm'),
     );
   }
 
@@ -143,6 +147,7 @@ export class RunnerAbility {
     own_logins: string[];
     browser: boolean;
     connector_check: boolean;
+    local_mcp: boolean;
     runner_build?: string;
     cli_versions?: Record<string, string>;
   } {
@@ -153,6 +158,7 @@ export class RunnerAbility {
       browser: this.browser,
       // 커넥터 확인(ToolCheckRun)은 AI 없이 도니 어느 러너든 한다. 칸은 서버가 코드 일만 준다
       connector_check: true,
+      local_mcp: this.localMcp,
       ...(this.runnerBuild === null ? {} : { runner_build: this.runnerBuild }),
       ...(Object.keys(this.cliVersions).length === 0
         ? {}

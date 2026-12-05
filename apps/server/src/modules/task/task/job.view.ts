@@ -164,31 +164,6 @@ export class JobSkillView {
 }
 
 /**
- * 러너에게 가는 외부 도구 하나 (2차 7단계): 표의 칸에 일을 빌려 줄 때 푼 머리글(토큰)을 더했다.
- * 봉인한 칸을 푸는 것은 엔티티(`ExternalTool.jobView`)다 (객체설계 4장의 예외: 비밀값을 푸는 읽기)
- */
-export class JobToolView {
-  constructor(
-    private readonly row: Readonly<Pick<ExternalToolRow, 'name' | 'title' | 'url'>>,
-    /** 푼 머리글. 머리글이 없는 도구는 빈 객체 */
-    private readonly headers: Readonly<Record<string, string>>,
-    /** 지시문에 싣는 도구 한 줄씩 ("search — 문서 찾기", 2026-11-15 MCP 1단계). MCP 먼저의 순서를 정할 만큼만 */
-    private readonly catalog: readonly string[] = [],
-  ) {}
-
-  toJSON() {
-    const r = this.row;
-    return {
-      name: r.name,
-      title: r.title,
-      url: r.url,
-      headers: this.headers,
-      catalog: this.catalog,
-    };
-  }
-}
-
-/**
  * 이번 실행의 세션 키와 CLI 세션 (기획서 결정 2026-11-17, RunLineage). 작업 세션에 기록하지 않는 일에는 없다.
  * keep: 러너가 CLI 세션 파일을 남겨도 되는지 (브라우저 · 샌드박스 일은 false). resume: 재개할 수 있는 CLI 세션 (서버의 후보,
  * 러너는 세션 파일이 있고 앞 실행이 잘 끝났을 때만 재개한다)
@@ -279,9 +254,9 @@ export class JobView {
   }
 
   /** 이 에이전트에게 허락한 외부 도구 (2차 7단계). 러너가 MCP 설정에 더한다. headers에만 토큰이 있다 */
-  private tools: readonly JobToolView[] = [];
+  private tools: readonly { toJSON(): object }[] = [];
 
-  withTools(tools: readonly JobToolView[]): this {
+  withTools(tools: readonly { toJSON(): object }[]): this {
     this.tools = tools;
     return this;
   }

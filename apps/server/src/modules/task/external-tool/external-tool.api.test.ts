@@ -557,3 +557,143 @@ describe('연결 확인 · 도구 목록 · 사용 기록 (2026-11-15 MCP 1단�
     assert.equal((await one('not-mine'))?.lastUsedAt, null, '허락받지 않은 이름은 남기지 않는다');
   });
 });
+
+describe('로컬(npm) MCP 커넥터 (검색 S8 (a))', () => {
+  const INTEGRITY = `sha512-${'B'.repeat(40)}`;
+  const local = (name: string, more: Json = {}) =>
+    create({
+      name,
+      title: '로컬',
+      transport: 'stdio',
+      package: '@scope/files-mcp@1.2.3',
+      args: ['--root', '/data'],
+      envNames: ['FILES_TOKEN'],
+      env: { FILES_TOKEN: 'local-secret-999' },
+      ...more,
+    });
+
+  /** 이 일을 러너가 빌린다 (local_mcp를 알리는지 고른다) */
+  async function lease(taskId: unknown, more: Json): Promise<Json | null> {
+    for (let i = 0; i < 50; i++) {
+      const { jobs } = (await call(runner, 'next_jobs', more)) as { jobs: Json[] };
+      const mine = jobs.find((j) => j.task.id === taskId);
+      if (mine) return mine;
+      if (jobs.length === 0) return null;
+    }
+    return null;
+  }
+
+  test('관리자만 더하고, 화면에는 환경 변수 이름과 넣었는지만 보인다', async () => {
+    const res = await api.request(
+      'POST',
+      '/api/external-tools',
+      TestUser.visitor,
+      { requestId: randomUUID(), name: 'local-v', title: 'x', transport: 'stdio' },
+      writer,
+    );
+    assert.equal(res.status, 403, res.text);
+    const made = ok(await local('local-view'), 201);
+    assert.deepEqual(made.local, {
+      package: '@scope/files-mcp@1.2.3',
+      args: ['--root', '/data'],
+      envNames: ['FILES_TOKEN'],
+      hasEnv: true,
+      integrity: null,
+    });
+    assert.equal(made.url, '');
+    assert.equal(JSON.stringify(await listed()).includes('local-secret'), false);
+  });
+
+  test('범위 버전 · 주소 · 머리글 · 실행을 바꾸는 환경 변수 이름은 받지 않는다 (422)', async () => {
+    for (const more of [
+      { package: 'files-mcp@^1.2.0' },
+      { url: 'https://mcp.local.example.com', name: 'local-url' },
+      { headerName: 'Authorization' },
+      { envNames: ['NODE_OPTIONS'], env: {} },
+      { env: { OTHER: 'x' } },
+    ]) {
+      const res = await local(`local-bad-${randomUUID().slice(0, 4)}`, more);
+      assert.equal(res.status, 422, `${JSON.stringify(more)} ${res.text}`);
+    }
+  });
+
+  test('local_mcp를 알린 러너에게만 패키지 · 환경 변수가 간다', async () => {
+    ok(await local('local-job'), 201);
+    const a = await agent({ externalTools: ['local-job'] });
+    const task = ok(
+      await api.request('POST', '/api/tasks', owner, {
+        requestId: randomUUID(),
+        agentId: a.id,
+        instruction: '파일 보기',
+      }),
+      201,
+    );
+    const server = await lease(task.id, {});
+    assert.ok(server, '서버 러너도 일은 빌린다');
+    assert.deepEqual(server.tools, [], '알리지 않은 러너에게는 싣지 않는다');
+    await call(runner, 'release_job', { task_id: task.id, reason: '시험' });
+    const mine = (await lease(task.id, { local_mcp: true })) as Json;
+    const [sent] = mine.tools as Json[];
+    assert.equal(sent?.url, '');
+    assert.deepEqual(sent?.local, {
+      package: '@scope/files-mcp@1.2.3',
+      args: ['--root', '/data'],
+      env: { FILES_TOKEN: 'local-secret-999' },
+      integrity: null,
+    });
+  });
+
+  test('처음 확인이 integrity를 남기고, 패키지를 바꾸면 지운다. 확인은 local_mcp 러너만', async () => {
+    const made = ok(await local('local-check'), 201);
+    const check = ok(
+      await api.request('POST', `/api/external-tools/${made.id}/check`, owner, {}),
+      202,
+    );
+    assert.equal(await lease(check.id, { connector_check: true }), null);
+    assert.ok(await lease(check.id, { connector_check: true, local_mcp: true }));
+    await call(runner, 'submit_result', {
+      task_id: check.id,
+      request_id: randomUUID(),
+      status: 'done',
+      result: {
+        tools: [{ name: 'read', description: '파일 읽기' }],
+        package: '@scope/files-mcp@1.2.3',
+        integrity: INTEGRITY,
+      },
+    });
+    await drain();
+    const checked = (await one('local-check')) as Json;
+    assert.equal(checked.local.integrity, INTEGRITY);
+    const edited = ok(
+      await api.request('PATCH', `/api/external-tools/${made.id}`, owner, {
+        version: checked.version,
+        package: '@scope/files-mcp@1.3.0',
+      }),
+    );
+    assert.equal(edited.local.integrity, null);
+    assert.deepEqual(edited.catalog, []);
+  });
+
+  test('환경 변수 이름을 바꾸면 값은 다시 넣는다', async () => {
+    const made = ok(await local('local-env'), 201);
+    const renamed = ok(
+      await api.request('PATCH', `/api/external-tools/${made.id}`, owner, {
+        version: made.version,
+        envNames: ['FILES_KEY'],
+      }),
+    );
+    assert.equal(renamed.local.hasEnv, false);
+    const wrong = await api.request('POST', `/api/external-tools/${made.id}/env`, owner, {
+      version: renamed.version,
+      env: { FILES_TOKEN: 'x' },
+    });
+    assert.equal(wrong.status, 422, wrong.text);
+    const set = ok(
+      await api.request('POST', `/api/external-tools/${made.id}/env`, owner, {
+        version: renamed.version,
+        env: { FILES_KEY: 'k-1' },
+      }),
+    );
+    assert.equal(set.local.hasEnv, true);
+  });
+});

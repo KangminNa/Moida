@@ -243,7 +243,10 @@ export class JobService extends BaseService {
         task.recordRun(runnerId, record, now);
         await tasks.save(task);
         const extra = trial?.kind === 'connector' ? trial.candidate : null;
-        const view = await this.jobOf(actor, tx, task, agent, roster, skill, prompt, extra);
+        const view = await this.jobOf(actor, tx, task, agent, roster, skill, prompt, {
+          extra,
+          localMcp: req.localMcp,
+        });
         jobs.push(view.withRun(record.jobView(await tasks.runBefore(task.addedRun))));
       }
       return jobs;
@@ -261,7 +264,7 @@ export class JobService extends BaseService {
     roster: TeamRoster,
     skill: SkillPackage | null,
     prompt: SkillPackage | null,
-    extraTool: string | null,
+    tooling: { extra: string | null; localMcp: boolean },
   ): Promise<JobView> {
     const children = await new TaskRepository(tx).children(task.id);
     const ids = children.map((c) => c.id);
@@ -290,7 +293,9 @@ export class JobService extends BaseService {
       );
     // 외부 도구 (2차 7단계): 이 에이전트에게 허락한 것만, 토큰은 여기서 풀려 이 일과 함께만 나간다.
     // 커넥터를 견주는 일(P7)이면 그 커넥터 하나를 더한다
-    const tools = await this.tools.forJob(actor, agent, task.checkedToolId, extraTool);
+    // 로컬(npm) 커넥터는 띄울 수 있다고 알린 러너(내 컴퓨터)에게만: 서버 러너 · 칸에는 패키지도 환경 변수도 가지 않는다
+    const { extra, localMcp } = tooling;
+    const tools = await this.tools.forJob(actor, agent, task.checkedToolId, extra, localMcp);
     return view.withPrompt(prompt?.jobView() ?? null).withTools(tools);
   }
 

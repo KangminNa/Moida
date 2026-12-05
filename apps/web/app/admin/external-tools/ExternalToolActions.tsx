@@ -12,6 +12,7 @@ export function ExternalToolActions({
   onLogin,
   onClient,
   onSecret,
+  onEnv,
   onToggle,
   onEdit,
   onRemove,
@@ -24,6 +25,8 @@ export function ExternalToolActions({
   onLogin: () => void;
   onClient: () => void;
   onSecret: () => void;
+  /** 로컬(npm) 커넥터의 환경 변수 넣기 */
+  onEnv: () => void;
   onToggle: () => void;
   onEdit: () => void;
   onRemove: () => void;
@@ -60,6 +63,11 @@ export function ExternalToolActions({
       {t.headerName && decided && (
         <button type="button" className="ghost" onClick={onSecret}>
           토큰 넣기
+        </button>
+      )}
+      {t.local && t.local.envNames.length > 0 && (
+        <button type="button" className="ghost" onClick={onEnv}>
+          환경 변수 넣기
         </button>
       )}
       {decided && (

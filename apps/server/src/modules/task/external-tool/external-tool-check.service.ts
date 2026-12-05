@@ -19,6 +19,7 @@ import type {
 } from './external-tool.input';
 import { ExternalToolQuery } from './external-tool.query';
 import { ExternalToolRepository } from './external-tool.repository';
+import { LocalMcp } from './local-mcp.policy';
 import { ToolCatalog } from './tool-catalog.policy';
 
 // 커넥터의 연결 확인과 사용 기록 (2026-11-15 MCP 1단계, docs/MCP.md). 서버는 원격 MCP에 붙지 않는다 (SSRF):
@@ -82,6 +83,10 @@ export class ExternalToolCheckService extends BaseService {
               ExternalToolCheckService.heldNotice(spaceId, toolId, approved.title),
             );
         } else await tools.noteCheck(spaceId, toolId, catalog, error, at);
+        // 로컬(npm) 커넥터의 처음 확인: 받은 패키지의 integrity를 남긴다 (그 뒤로 다르면 러너가 띄우지 않는다)
+        const seen = LocalMcp.integrityOf(done.result);
+        if (catalog !== null && seen)
+          await tools.noteIntegrity(spaceId, toolId, seen.pkg, seen.integrity);
         await tools.announce(ExternalTool.noted(spaceId, { toolId }));
         return;
       }

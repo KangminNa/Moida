@@ -88,7 +88,14 @@ export class GeminiCli implements AiTool {
         const headers = Object.fromEntries(
           Object.keys(tool.headers).map((name, j) => [name, `$${GeminiCli.toolEnv(i, j)}`]),
         );
-        servers[tool.server] = { httpUrl: tool.url, headers, trust: true };
+        servers[tool.server] = tool.local
+          ? {
+              command: tool.local.command,
+              args: tool.local.argv,
+              env: { ...tool.local.env },
+              trust: true,
+            }
+          : { httpUrl: tool.url, headers, trust: true };
       });
     }
     // 로그인된 사이트 일은 내장 검색도 끈다 (D5). 그 밖에는 내장 검색이 웹 검색의 길 하나 (2026-12-05)

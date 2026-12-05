@@ -7,6 +7,7 @@ import {
 import type { ExternalToolRow } from '../task.tables';
 import { ExternalTool } from './external-tool';
 import { ExternalToolUrl } from './external-tool-url.policy';
+import { LocalMcp } from './local-mcp.policy';
 import { OAuthClient } from './oauth-client.policy';
 
 // 외부 도구 입력의 모양 (2차 7단계). 뜻(주소 · 머리글 · 이름의 규칙)은 ExternalTool이 검사한다.
@@ -20,7 +21,16 @@ const COLUMNS: ColumnReaders<ExternalToolRow> = {
   url: (f, n) => f.optionalText(n, ExternalToolUrl.MAX) ?? undefined,
   header_name: (f, n) => f.optionalText(n, 40),
   auth: (f, n) => f.optionalText(n, 10) ?? undefined,
+  package: (f, n) => f.optionalText(n, LocalMcp.PACKAGE_MAX) ?? undefined,
+  args: (f, n) => f.optionalTextList(n, LocalMcp.ARGS_MAX, LocalMcp.ARG_MAX) ?? undefined,
+  env_names: (f, n) => f.optionalTextList(n, LocalMcp.ENV_MAX, 64) ?? undefined,
 };
+
+/** 로컬 커넥터의 환경 변수 값 (만들기 · 값 넣기가 함께 쓴다). 이름 · 줄바꿈 · 길이는 LocalMcp.envValuesOf가 본다 */
+function envOf(f: RequestFields): Record<string, string> | null {
+  const env = f.textMap('env', LocalMcp.ENV_VALUE_MAX);
+  return env.size === 0 ? null : Object.fromEntries(env);
+}
 
 /** 토큰 칸 (만들기 · 토큰 넣기가 함께 쓴다). 줄바꿈 · 길이는 ExternalTool.secretOf가 본다 */
 function secretOf(f: RequestFields, required: boolean): string | null {
@@ -38,11 +48,16 @@ export class CreateExternalToolInput extends BaseRequest {
     readonly fields: Partial<Unchecked<ExternalToolRow>>,
     /** 머리글의 값. 없으면 토큰 없이 (나중에 넣을 수 있다) */
     readonly secret: string | null,
+    /** local: 로컬(npm) 커넥터 (주소 대신 package · args · env_names, 검색 S8 (a)) */
+    readonly local: boolean,
+    /** 로컬 커넥터의 환경 변수 값. 없으면 나중에 */
+    readonly env: Record<string, string> | null,
   ) {
     super();
   }
 
   static from(raw: unknown): CreateExternalToolInput {
+    const local = (raw as { transport?: unknown } | null)?.transport === 'stdio';
     return BaseRequest.read(
       raw,
       (f) =>
@@ -51,10 +66,12 @@ export class CreateExternalToolInput extends BaseRequest {
           f.text('name', ExternalTool.NAME_MAX),
           {
             title: f.text('title', ExternalTool.TITLE_MAX),
-            url: f.text('url', ExternalToolUrl.MAX),
+            url: local ? '' : f.text('url', ExternalToolUrl.MAX),
             ...f.columns(COLUMNS),
           },
-          secretOf(f, false),
+          local ? null : secretOf(f, false),
+          local,
+          local ? envOf(f) : null,
         ),
     );
   }
@@ -101,6 +118,24 @@ export class ExternalToolSecretInput extends BaseRequest {
     return BaseRequest.read(
       { ...(raw as object), id },
       (f) => new ExternalToolSecretInput(f.uuid('id'), f.version(), secretOf(f, true) ?? ''),
+    );
+  }
+}
+
+/** POST /api/external-tools/:id/env: 로컬 커넥터의 환경 변수 값을 넣거나 바꾼다 (정한 이름마다, 검색 S8 (a)) */
+export class ExternalToolEnvInput extends BaseRequest {
+  private constructor(
+    readonly id: string,
+    readonly version: number,
+    readonly env: Record<string, string>,
+  ) {
+    super();
+  }
+
+  static from(id: string, raw: unknown): ExternalToolEnvInput {
+    return BaseRequest.read(
+      { ...(raw as object), id },
+      (f) => new ExternalToolEnvInput(f.uuid('id'), f.version(), envOf(f) ?? {}),
     );
   }
 }

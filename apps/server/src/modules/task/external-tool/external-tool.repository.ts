@@ -58,6 +58,19 @@ export class ExternalToolRepository
       WHERE space_id = ${spaceId} AND id = ${toolId} AND (checked_at IS NULL OR checked_at <= ${at})`;
   }
 
+  /** 로컬 커넥터의 처음 integrity (검색 S8 (a)): 아직 없고 확인한 패키지가 지금 패키지일 때만 (버전 없이) */
+  async noteIntegrity(
+    spaceId: string,
+    toolId: string,
+    pkg: string,
+    integrity: string,
+  ): Promise<void> {
+    await this.sql`
+      UPDATE task.external_tools SET integrity = ${integrity}
+      WHERE space_id = ${spaceId} AND id = ${toolId} AND transport = 'stdio'
+        AND package = ${pkg} AND integrity IS NULL`;
+  }
+
   /**
    * 승인한 목록과 다른 목록을 받았다 (C3 바뀜 감지, 2026-11-25): 승인한 목록은 두고 새 목록을 기다리게 둔다.
    * 기다리던 목록과 같으면 처음 바뀐 때를 그대로 둔다. 새로 기다리게 됐으면 true (알림을 한 번만)

@@ -13,7 +13,7 @@ export class ProbeFailed extends Error {}
  */
 export class McpProbe {
   static readonly TIMEOUT_MS = 15_000;
-  private static readonly PROTOCOL = '2025-06-18';
+  static readonly PROTOCOL = '2025-06-18';
   private static readonly BODY_MAX = 1024 * 1024;
   private static readonly PAGES_MAX = 5;
   private static readonly TOOLS_MAX = 100;
@@ -50,11 +50,7 @@ export class McpProbe {
         deadline,
       );
       const result = listed.result as { tools?: unknown; nextCursor?: unknown };
-      for (const t of Array.isArray(result.tools) ? result.tools : []) {
-        const { name, description } = (t ?? {}) as { name?: unknown; description?: unknown };
-        if (typeof name === 'string')
-          found.push({ name, description: typeof description === 'string' ? description : '' });
-      }
+      found.push(...McpProbe.toolsOf(result.tools));
       cursor =
         typeof result.nextCursor === 'string' && result.nextCursor ? result.nextCursor : null;
       if (cursor === null) break;
@@ -134,6 +130,16 @@ export class McpProbe {
       chunks.push(value);
     }
     return Buffer.concat(chunks).toString('utf8');
+  }
+
+  /** tools/list의 도구들 (이름이 있는 것만) */
+  static toolsOf(raw: unknown): ProbedTool[] {
+    return (Array.isArray(raw) ? raw : []).flatMap((t) => {
+      const { name, description } = (t ?? {}) as { name?: unknown; description?: unknown };
+      return typeof name === 'string'
+        ? [{ name, description: typeof description === 'string' ? description : '' }]
+        : [];
+    });
   }
 
   /** 이 요청(id)에 대한 JSON-RPC 메시지 */

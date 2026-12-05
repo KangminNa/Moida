@@ -33,7 +33,10 @@ export function oauthReturn(problem: string | null, tool: { title: string } | un
 /** 확인할 수 있는 커넥터: 켜져 있고 토큰이 갖춰짐 (OAuth면 로그인함) */
 export function checkable(tool: ExternalTool): boolean {
   return (
-    tool.status === 'active' && !(tool.headerName && !tool.hasSecret) && !tool.oauth?.needsLogin
+    tool.status === 'active' &&
+    !(tool.headerName && !tool.hasSecret) &&
+    !tool.oauth?.needsLogin &&
+    !(tool.local && tool.local.envNames.length > 0 && !tool.local.hasEnv)
   );
 }
 

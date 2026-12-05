@@ -59,6 +59,9 @@ export class NextJobsTool extends BaseTool {
       connector_check: {
         type: 'boolean',
       },
+      local_mcp: {
+        type: 'boolean',
+      },
     },
   };
 

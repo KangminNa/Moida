@@ -294,6 +294,9 @@ export type ExternalToolStatus = (typeof EXTERNAL_TOOL_STATUS)[number];
 /** task.external_tools.auth (값 목록 CHECK) */
 export const EXTERNAL_TOOL_AUTH = ['header', 'oauth'] as const;
 export type ExternalToolAuth = (typeof EXTERNAL_TOOL_AUTH)[number];
+/** task.external_tools.transport (값 목록 CHECK) */
+export const EXTERNAL_TOOL_TRANSPORT = ['http', 'stdio'] as const;
+export type ExternalToolTransport = (typeof EXTERNAL_TOOL_TRANSPORT)[number];
 /** task.external_tools */
 export interface ExternalToolRow {
   id: string;
@@ -329,6 +332,13 @@ export interface ExternalToolRow {
   oauth_client_id: string | null;
   oauth_client_secret: Buffer | null;
   oauth_client_nonce: Buffer | null;
+  transport: ExternalToolTransport;
+  package: string | null;
+  args: unknown;
+  env_names: readonly string[];
+  env: Buffer | null;
+  env_nonce: Buffer | null;
+  integrity: string | null;
 }
 export type ExternalToolNew = Partial<ExternalToolRow> & Pick<ExternalToolRow, 'id' | 'space_id' | 'name' | 'title' | 'url'>;
 

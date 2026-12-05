@@ -81,7 +81,7 @@ describe('연결 확인 일 (ExternalTool.checkTask)', () => {
     assert.equal(task.agentless, true);
     assert.equal(task.agentId, null);
     assert.equal(task.checkedToolId, tool.id);
-    assert.deepEqual(task.unsaved.payload, { toolId: tool.id, toolVersion: 1 });
+    assert.deepEqual(task.unsaved.payload, { toolId: tool.id, toolVersion: 1, local: false });
   });
 
   test('토큰이 없는 머리글 도구 · 꺼진 도구는 확인하지 않는다', () => {

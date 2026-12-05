@@ -1,4 +1,5 @@
 import type { Json } from './json';
+import { LocalMcp } from './local-mcp';
 
 /**
  * 외부 도구 하나 (2차 7단계): 에이전트에게 허락한 바깥 서비스의 원격 MCP 서버. 서버가 일과 함께 보낸다 (next_jobs의 tools).
@@ -19,6 +20,8 @@ export class ExternalMcp {
     readonly headers: Readonly<Record<string, string>>,
     /** 연결 확인으로 받은 도구 줄 ("search — 문서 찾기"). 확인 전이면 비어 있다 (2026-11-15 MCP 1단계) */
     readonly catalog: readonly string[] = [],
+    /** 로컬(npm) 커넥터면 그 실행 (검색 S8 (a)). 원격이면 null이고 url이 있다 */
+    readonly local: LocalMcp | null = null,
   ) {}
 
   /** next_jobs의 tools. 모양이 틀린 것은 뺀다 */
@@ -27,13 +30,17 @@ export class ExternalMcp {
       const name = tool.text('name');
       const url = tool.text('url');
       const headers = ExternalMcp.headersOf(tool.field('headers'));
-      if (!ExternalMcp.NAME.test(name) || !ExternalMcp.https(url) || headers === null) return [];
+      const raw = tool.field('local');
+      const local = raw === undefined || raw === null ? null : LocalMcp.of(tool.child('local'));
+      if (raw !== undefined && raw !== null && local === null) return [];
+      const reach = local !== null ? url === '' : ExternalMcp.https(url);
+      if (!ExternalMcp.NAME.test(name) || !reach || headers === null) return [];
       const catalog = tool
         .texts('catalog')
         .map((line) => line.replace(/\s+/g, ' ').trim().slice(0, ExternalMcp.LINE_MAX))
         .filter((line) => line !== '')
         .slice(0, ExternalMcp.CATALOG_LINES);
-      return [new ExternalMcp(name, url, headers, catalog)];
+      return [new ExternalMcp(name, url, headers, catalog, local)];
     });
   }
 
@@ -50,7 +57,7 @@ export class ExternalMcp {
 
   /** 로그와 기록에서 지울 값 */
   get secrets(): readonly string[] {
-    return Object.values(this.headers);
+    return [...Object.values(this.headers), ...Object.values(this.local?.env ?? {})];
   }
 
   private static https(url: string): boolean {

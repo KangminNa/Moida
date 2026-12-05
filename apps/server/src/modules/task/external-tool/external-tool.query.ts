@@ -10,7 +10,7 @@ import {
   type SettingChangeInput,
 } from '../../platform';
 import type { Agent } from '../agent/agent';
-import type { JobToolView } from '../task/job.view';
+import type { JobToolView } from '../task/job-tool.view';
 import { externalTools } from '../task.schema';
 import type { TaskRow } from '../task.tables';
 import { ConnectorPresets } from './connector-preset.policy';
@@ -121,10 +121,11 @@ export class ExternalToolQuery extends BaseQuery {
     agent: Agent | null,
     checkedToolId: string | null,
     extra: string | null = null,
+    localMcp = false,
   ): Promise<readonly JobToolView[]> {
     actor.assertCan(Actor.RUN);
     // 커넥터 확인 (tool_check, 2026-11-15 MCP 1단계): 에이전트가 없고 확인할 도구 하나만 (러너가 tools/list를 부른다)
-    if (checkedToolId !== null) return this.checked(actor.requireSpace(), checkedToolId);
+    if (checkedToolId !== null) return this.checked(actor.requireSpace(), checkedToolId, localMcp);
     // 설정 견주기(P7)로 커넥터를 견주는 일이면 그 이름 하나를 더한다 (허락은 반영할 때 관리자가)
     const names =
       extra === null ? [...(agent?.externalTools ?? [])] : [...(agent?.externalTools ?? []), extra];
@@ -135,9 +136,11 @@ export class ExternalToolQuery extends BaseQuery {
       status: ExternalTool.ACTIVE,
     });
     const now = new Date();
+    // 로컬(npm) 커넥터는 띄울 수 있다고 알린 러너에게만, 코드 러너 칸에는 늘 싣지 않는다
+    const local = localMcp && !actor.inSandbox();
     return rows
       .map((r) => ExternalTool.restore(r))
-      .filter((t) => t.usable(now))
+      .filter((t) => t.usable(now) && (local || !t.local))
       .map((t) => t.jobView(this.box));
   }
 
@@ -155,12 +158,16 @@ export class ExternalToolQuery extends BaseQuery {
     return row ?? null;
   }
 
-  private async checked(spaceId: string, toolId: string): Promise<readonly JobToolView[]> {
+  private async checked(
+    spaceId: string,
+    toolId: string,
+    localMcp: boolean,
+  ): Promise<readonly JobToolView[]> {
     const rows = await this.rows(externalTools, { space_id: spaceId, id: toolId });
     const now = new Date();
     return rows
       .map((r) => ExternalTool.restore(r))
-      .filter((t) => t.ready(now))
+      .filter((t) => t.ready(now) && (localMcp || !t.local))
       .map((t) => t.jobView(this.box));
   }
 }

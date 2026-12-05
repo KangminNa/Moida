@@ -160,6 +160,15 @@ export class CodexCli implements AiTool {
         const headers = Object.keys(tool.headers).map(
           (name, j) => `${JSON.stringify(name)} = ${JSON.stringify(CodexCli.toolEnv(i, j))}`,
         );
+        if (tool.local) {
+          // 로컬(npm) 커넥터: 환경 변수 값은 설정 파일에 남기지 않고 이름만 넘긴다 (env_vars, 값은 Codex의 환경으로)
+          const { command, argv, env } = tool.local;
+          lines.push('', `[mcp_servers.${tool.server}]`, `command = ${JSON.stringify(command)}`);
+          lines.push(`args = ${CodexCli.list(argv)}`);
+          if (Object.keys(env).length > 0)
+            lines.push(`env_vars = ${CodexCli.list(Object.keys(env))}`);
+          return;
+        }
         lines.push('', `[mcp_servers.${tool.server}]`, `url = ${JSON.stringify(tool.url)}`);
         if (headers.length > 0) lines.push(`env_http_headers = { ${headers.join(', ')} }`);
       });
@@ -179,9 +188,10 @@ export class CodexCli implements AiTool {
   /** 외부 도구의 머리글 값들 (환경 변수 이름 → 값) */
   private static toolValues(tools: readonly ExternalMcp[]): Record<string, string> {
     return Object.fromEntries(
-      tools.flatMap((tool, i) =>
-        Object.values(tool.headers).map((value, j) => [CodexCli.toolEnv(i, j), value]),
-      ),
+      tools.flatMap((tool, i) => [
+        ...Object.values(tool.headers).map((value, j) => [CodexCli.toolEnv(i, j), value]),
+        ...Object.entries(tool.local?.env ?? {}),
+      ]),
     );
   }
 

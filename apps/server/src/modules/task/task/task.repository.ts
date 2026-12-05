@@ -49,11 +49,7 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
    */
   async lockNext(
     spaceId: string,
-    {
-      ready,
-      able,
-      work,
-    }: { ready: readonly Agent[]; able: readonly Agent[]; work: readonly string[] },
+    pool: { ready: readonly Agent[]; able: readonly Agent[]; work: readonly string[] },
     limit: number,
     tools: {
       testTools: readonly string[] | null;
@@ -61,10 +57,13 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
       browser: boolean;
       /** 커넥터 확인(tool_check)을 할 수 있다고 알린 러너인가 */
       connectorCheck: boolean;
+      /** 로컬(npm) 커넥터를 띄울 수 있다고 알린 러너인가 (아니면 그 커넥터의 확인은 빼고) */
+      localMcp: boolean;
       /** 코드 러너 칸(sandbox 기기)인가. 칸은 SANDBOXED만, 다른 러너는 SANDBOXED가 아닌 일만 */
       sandbox: boolean;
     },
   ): Promise<readonly Task[]> {
+    const { ready, able, work } = pool;
     const rows = await this.sql<TaskRow[]>`
       SELECT * FROM task.tasks
       WHERE space_id = ${spaceId} AND status = ${Task.QUEUED}
@@ -76,6 +75,7 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
         ${this.byTool([Task.AI_SIGNIN], tools.signinTools)}
         ${tools.browser ? this.sql`` : this.sql`AND kind <> ${Task.BROWSE}`}
         ${tools.connectorCheck ? this.sql`` : this.sql`AND kind <> ${Task.TOOL_CHECK}`}
+        ${tools.localMcp ? this.sql`` : this.sql`AND NOT (kind = ${Task.TOOL_CHECK} AND coalesce(payload->>'local', '') = 'true')`}
         AND (kind = ANY(${Task.SANDBOXED as string[]}::text[])) = ${tools.sandbox}
       ORDER BY priority DESC, id
       LIMIT ${limit}

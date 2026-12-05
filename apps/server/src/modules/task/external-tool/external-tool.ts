@@ -11,7 +11,7 @@ import {
 } from '../../platform';
 import type { Agent } from '../agent/agent';
 import { AiTasks } from '../ai/ai-task';
-import { JobToolView } from '../task/job.view';
+import { JobToolView } from '../task/job-tool.view';
 import { Task } from '../task/task';
 import {
   EXTERNAL_TOOL_AUTH,
@@ -21,8 +21,11 @@ import {
 } from '../task.tables';
 import { ExternalToolView, ProposedToolView } from './external-tool.view';
 import { ExternalToolUrl } from './external-tool-url.policy';
+import { LocalMcp } from './local-mcp.policy';
 import { OAuthGrant } from './oauth-grant.policy';
 import { ToolCatalog } from './tool-catalog.policy';
+import { ToolHeader } from './tool-header.policy';
+import { ToolSecrets } from './tool-secrets.policy';
 
 // 외부 도구 하나 (task.external_tools, 2차 7단계): 바깥 서비스의 원격 MCP 서버. 에이전트마다 허락하면 러너가 그 일에만 붙인다.
 // 붙이는 길은 둘: 관리자가 콘솔에서 더하면 바로 쓴다(active). AI가 제안하면(propose_tool) proposed로 두고,
@@ -43,6 +46,8 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
   /** 끝나 가는 OAuth 토큰을 갱신하는 마감 작업 (ExternalToolRefreshJob, C1). 로그인 칸의 저장이 깨운다 */
   static readonly REFRESH_JOB = 'task.external_tools.refresh';
   static readonly OAUTH = 'oauth';
+  /** 로컬(stdio) MCP: 내 컴퓨터 러너가 npm 패키지를 npx로 띄운다 (검색 S8 (a)) */
+  static readonly STDIO = 'stdio';
   static readonly OFF = 'off';
   static readonly NAME_MAX = 30;
   static readonly TITLE_MAX = 60;
@@ -51,15 +56,6 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
   /** 러너 안의 MCP 서버 이름 앞부분: moida · playwright와 겹치지 않게 */
   static readonly SERVER_PREFIX = 'x-';
   private static readonly NAME = /^[a-z][a-z0-9-]{1,29}$/;
-  private static readonly HEADER = /^[A-Za-z0-9-]{1,40}$/;
-  /** 토큰을 싣지 않는 머리글: 요청의 모양을 바꾸는 것 */
-  private static readonly RESERVED_HEADERS = [
-    'host',
-    'content-length',
-    'content-type',
-    'transfer-encoding',
-    'connection',
-  ];
 
   /** 주인(또는 제안한 AI)이 정하는 칸과 그 규칙. 이름은 만들 때 한 번만 (nameOf) */
   private static readonly RULES: ColumnRules<ExternalToolRow> = {
@@ -69,22 +65,16 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
         throw new RuleViolation(`이름표는 1~${ExternalTool.TITLE_MAX}자예요`);
       return title;
     },
-    url: (value) => ExternalToolUrl.check(value),
+    url: (value) => (value === '' ? '' : ExternalToolUrl.check(value)),
+    package: (value) => (value === null ? null : LocalMcp.packageOf(value)),
+    args: (value) => LocalMcp.argsOf(value),
+    env_names: (value) => LocalMcp.envNamesOf(value as readonly string[]),
     auth: (value) => {
       if (!ValueList.has(EXTERNAL_TOOL_AUTH, value))
         throw new RuleViolation('로그인 방식은 header(토큰) · oauth(로그인)예요');
       return value;
     },
-    header_name: (value) => {
-      if (value === null || value.trim() === '') return null;
-      const header = value.trim();
-      if (
-        !ExternalTool.HEADER.test(header) ||
-        ExternalTool.RESERVED_HEADERS.includes(header.toLowerCase())
-      )
-        throw new RuleViolation('토큰을 실을 머리글 이름이 맞지 않아요 (예: Authorization)');
-      return header;
-    },
+    header_name: (value) => ToolHeader.check(value),
     note: (value) => {
       if (value.length > ExternalTool.NOTE_MAX)
         throw new RuleViolation(`까닭은 ${ExternalTool.NOTE_MAX}자까지예요`);
@@ -92,14 +82,15 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
     },
   };
 
-  /** 관리자가 더한 도구: 바로 쓴다 */
+  /** 관리자가 더한 도구: 바로 쓴다. 로컬(stdio)은 관리자만 더한다 (AI의 제안은 원격만) */
   static open(
     spaceId: string,
     name: string,
     fields: Partial<Unchecked<ExternalToolRow>>,
     now: Date,
+    local = false,
   ): ExternalTool {
-    return ExternalTool.start(spaceId, name, fields, ExternalTool.ACTIVE, null, now);
+    return ExternalTool.start(spaceId, name, fields, ExternalTool.ACTIVE, null, now, local);
   }
 
   /** AI가 제안한 도구: 결재(task.tool.plug)를 기다린다. 토큰은 받지 않는다 (AI는 비밀을 다루지 않는다) */
@@ -120,6 +111,7 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
     status: ExternalToolStatus,
     proposedBy: string | null,
     now: Date,
+    local = false,
   ): ExternalTool {
     const tool = new ExternalTool(
       {
@@ -134,12 +126,17 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
         status,
         note: '',
         proposed_by: proposedBy,
+        transport: local ? ExternalTool.STDIO : 'http',
+        package: null,
+        args: [],
+        env_names: [],
         created_at: now,
         updated_at: now,
       },
       true,
     );
-    tool.accept({ title: '', url: '', header_name: null, note: '', ...fields }, ExternalTool.RULES);
+    const base = { title: '', url: '', header_name: null, note: '' };
+    tool.accept({ ...base, ...fields }, ExternalTool.RULES);
     tool.settle();
     return tool;
   }
@@ -171,6 +168,10 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
     return this.row.proposed_by;
   }
 
+  get local(): boolean {
+    return this.row.transport === ExternalTool.STDIO;
+  }
+
   get proposed(): boolean {
     return this.row.status === ExternalTool.PROPOSED;
   }
@@ -181,6 +182,7 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
    */
   ready(now: Date): boolean {
     if (this.row.status !== ExternalTool.ACTIVE) return false;
+    if (this.local) return this.row.env_names.length === 0 || this.row.env !== null;
     if (this.row.auth !== ExternalTool.OAUTH)
       return this.row.header_name === null || this.row.secret !== null;
     const until = this.row.token_expires_at ?? null;
@@ -207,7 +209,8 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
     const fields = {
       kind: Task.TOOL_CHECK,
       title: `커넥터 확인: ${this.row.title}`,
-      payload: { toolId: this.id, toolVersion: this.row.version ?? 1 },
+      // 로컬(npm) 커넥터의 확인은 local_mcp를 알린 러너만 빌린다 (TaskRepository.lockNext)
+      payload: { toolId: this.id, toolVersion: this.row.version ?? 1, local: this.local },
       priority: AiTasks.PRIORITY,
     };
     return Task.open(this.row.space_id, BaseEntity.newId(), fields, now);
@@ -215,12 +218,16 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
 
   /** 주인이 고친 칸을 적는다. 머리글을 비우면 토큰도 지우고, 주소 · 로그인 방식을 바꾸면 로그인도 지운다 */
   edit(changes: Partial<Unchecked<ExternalToolRow>>, now: Date): void {
-    const { auth, url } = this.row;
+    const { auth, url, package: pkg, env_names: names } = this.row;
     this.accept(changes, ExternalTool.RULES);
     this.settle();
     if (this.row.auth !== auth || this.row.url !== url) this.signOut();
-    // 다른 서버면 승인한 도구 목록도 처음부터: 다음 확인의 목록이 그대로 승인한 목록이 된다 (관리자가 바꾼 주소)
-    if (this.row.url !== url) {
+    // 정한 환경 변수가 바뀌면 넣은 값은 다시 받는다 (값을 풀지 않고는 맞춰 볼 수 없다)
+    if (this.row.env_names.join() !== names.join()) this.putEnv(null, null);
+    // 다른 서버 · 다른 패키지면 승인한 도구 목록도 처음부터: 다음 확인의 목록이 그대로 승인한 목록이 된다.
+    // 패키지면 처음 확인한 integrity도 버린다 (새 버전의 것을 다음 확인이 남긴다)
+    if (this.row.package !== pkg) this.put('integrity', null);
+    if (this.row.url !== url || this.row.package !== pkg) {
       this.put('catalog', []);
       this.put('catalog_pending', null);
       this.put('catalog_changed_at', null);
@@ -240,6 +247,19 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
     if (this.row.header_name === null) throw new RuleViolation('토큰을 실을 머리글을 먼저 정해요');
     this.put('secret', sealed.ciphertext);
     this.put('nonce', sealed.nonce);
+    this.put('updated_at', now);
+  }
+
+  /** 로컬 커넥터의 환경 변수 값을 넣거나 바꾼다: 정한 이름만 받아 JSON 하나로 잠근다 (seal은 서버 키) */
+  setEnv(
+    values: Readonly<Record<string, string>>,
+    seal: (text: string) => SealedSecret,
+    now: Date,
+  ): void {
+    if (!this.local) throw new RuleViolation('환경 변수는 로컬(npm) 커넥터에만 넣어요');
+    if (this.row.env_names.length === 0) throw new RuleViolation('환경 변수 이름을 먼저 정해요');
+    const sealed = seal(LocalMcp.envValuesOf(this.row.env_names, values));
+    this.putEnv(sealed.ciphertext, sealed.nonce);
     this.put('updated_at', now);
   }
 
@@ -292,23 +312,11 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
     return new DomainEvent('task.external_tool.noted', 1, spaceId, data);
   }
 
-  /** 서버 키를 바꾼 뒤 지금 키로 다시 잠근다 (머리글의 토큰 · OAuth 토큰 · 클라이언트 비밀값). 바꿨으면 true */
+  /** 서버 키를 바꾼 뒤 지금 키로 다시 잠근다 (ToolSecrets의 짝들). 바꿨으면 true */
   reseal(box: SecretBox): boolean {
-    const pairs = [
-      ['secret', 'nonce'],
-      ['token', 'token_nonce'],
-      ['oauth_client_secret', 'oauth_client_nonce'],
-    ] as const;
-    let changed = false;
-    for (const [c, n] of pairs) {
-      const [value, nonce] = [this.row[c], this.row[n]];
-      const again = value && nonce ? box.reseal(new SealedSecret(value, nonce)) : null;
-      if (!again) continue;
-      this.put(c, again.ciphertext);
-      this.put(n, again.nonce);
-      changed = true;
-    }
-    return changed;
+    const changed = Object.entries(ToolSecrets.resealed(this.row, box));
+    for (const [c, value] of changed) this.put(c as keyof ExternalToolRow, value as never);
+    return changed.length > 0;
   }
 
   /** 관리 화면의 한 줄. agents는 이 도구를 허락한 에이전트 (이름) */
@@ -326,7 +334,13 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
    * OAuth면 접근 토큰을 Authorization: Bearer로 (러너는 머리글 하나로 받아 그대로 싣는다)
    */
   jobView(box: SecretBox): JobToolView {
-    return new JobToolView(this.row, this.headers(box), ToolCatalog.jobLines(this.row.catalog));
+    const lines = ToolCatalog.jobLines(this.row.catalog);
+    return new JobToolView(
+      this.row,
+      ToolSecrets.headers(this.row, box),
+      lines,
+      ToolSecrets.env(this.row, box),
+    );
   }
 
   private plugProblem(targetVersion: number | null, agent: Agent | null): string | null {
@@ -341,28 +355,20 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
     this.put('nonce', null);
   }
 
-  /** 머리글 · 토큰의 짝을 맞춘다: OAuth면 머리글을 쓰지 않고, 머리글이 없으면 토큰도 없다 */
+  /**
+   * 머리글 · 토큰의 짝을 맞춘다: OAuth면 머리글을 쓰지 않고, 머리글이 없으면 토큰도 없다.
+   * 로컬(stdio)은 주소 · 로그인 없이 패키지가, 원격은 패키지 · 인수 · 환경 변수 없이 주소가 있어야 한다 (DB CHECK와 같은 규칙)
+   */
   private settle(): void {
+    LocalMcp.assertShape(this.row);
     if (this.row.auth === ExternalTool.OAUTH && this.row.header_name !== null)
       this.put('header_name', null);
     if (this.row.header_name === null && this.row.secret !== null) this.clearSecret();
   }
 
-  /** 러너에 싣는 머리글 (푼 값). OAuth면 접근 토큰을 Bearer로 */
-  private headers(box: SecretBox): Record<string, string> {
-    const { secret, nonce, header_name: header } = this.row;
-    if (this.row.auth === ExternalTool.OAUTH) {
-      const bundle = this.tokenBundle(box);
-      return bundle === null ? {} : { Authorization: `Bearer ${OAuthGrant.accessOf(bundle)}` };
-    }
-    const value = secret && nonce && header ? box.open(new SealedSecret(secret, nonce)) : null;
-    return header && value ? { [header]: value } : {};
-  }
-
-  /** 잠근 토큰 묶음을 푼 글 (OAuthGrant가 읽는다). 없으면 null */
-  private tokenBundle(box: SecretBox): string | null {
-    const { token, token_nonce: nonce } = this.row;
-    return token && nonce ? box.open(new SealedSecret(token, nonce)) : null;
+  private putEnv(ciphertext: Buffer | null, nonce: Buffer | null): void {
+    this.put('env', ciphertext);
+    this.put('env_nonce', nonce);
   }
 
   private dropToken(): void {

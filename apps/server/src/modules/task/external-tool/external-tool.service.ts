@@ -22,6 +22,7 @@ import { ExternalTool } from './external-tool';
 import type {
   AddPresetInput,
   CreateExternalToolInput,
+  ExternalToolEnvInput,
   ExternalToolSecretInput,
   PlugDecisionInput,
   ProposeToolInput,
@@ -66,8 +67,9 @@ export class ExternalToolService extends EntityService<ExternalTool> {
       const before = await once.previous();
       if (before) return tools.load(spaceId, String(before.id));
       const now = new Date();
-      const tool = ExternalTool.open(spaceId, req.name, req.fields, now);
+      const tool = ExternalTool.open(spaceId, req.name, req.fields, now, req.local);
       if (secret) tool.setSecret(secret, now);
+      if (req.env) tool.setEnv(req.env, (text) => this.box.seal(text), now);
       await tools.save(tool);
       await once.remember({ id: tool.id });
       return tool;
@@ -143,6 +145,12 @@ export class ExternalToolService extends EntityService<ExternalTool> {
   setSecret(actor: Actor, req: ExternalToolSecretInput): Promise<ExternalTool> {
     const sealed = this.box.seal(ExternalTool.secretOf(req.secret));
     return this.changeAsOwner(actor, req, (tool) => tool.setSecret(sealed, new Date()));
+  }
+
+  /** 로컬 커넥터의 환경 변수 값 (검색 S8 (a)). 잠가 두고 일을 빌려 줄 때만 푼다 */
+  setEnv(actor: Actor, req: ExternalToolEnvInput): Promise<ExternalTool> {
+    const seal = (text: string) => this.box.seal(text);
+    return this.changeAsOwner(actor, req, (tool) => tool.setEnv(req.env, seal, new Date()));
   }
 
   /** 지운다. 허락한 에이전트에서도 뗀다 (같은 트랜잭션) */

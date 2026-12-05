@@ -6,6 +6,7 @@ import {
   ApproveCatalogInput,
   CheckExternalToolInput,
   CreateExternalToolInput,
+  ExternalToolEnvInput,
   ExternalToolSecretInput,
   RemoveExternalToolInput,
   UpdateExternalToolInput,
@@ -90,6 +91,17 @@ export class ExternalToolController {
     @Body() body: unknown,
   ): Promise<ExternalToolView> {
     return (await this.service.setSecret(actor, ExternalToolSecretInput.from(id, body))).view();
+  }
+
+  /** 로컬(npm) 커넥터의 환경 변수 값 (검색 S8 (a)). 값은 돌려주지 않는다 (hasEnv만) */
+  @Post(':id/env')
+  @HttpCode(200)
+  async env(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<ExternalToolView> {
+    return (await this.service.setEnv(actor, ExternalToolEnvInput.from(id, body))).view();
   }
 
   @Post(':id/delete')

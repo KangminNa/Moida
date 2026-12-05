@@ -2,6 +2,7 @@
 
 import { type FormEvent, useId, useRef, useState } from 'react';
 import type { ExternalTool } from '../../_task/types';
+import { type LocalFields, LocalToolFields, localBody } from './LocalToolFields';
 
 /** 칸의 길이 (서버 ExternalTool · ExternalToolUrl의 값과 같다) */
 const NAME_MAX = 30;
@@ -20,6 +21,12 @@ export type ExternalToolBody = {
   auth: Auth;
   headerName: string | null;
   secret?: string;
+  /** stdio: 로컬(npm) 커넥터 (만들 때만) */
+  transport?: 'stdio';
+  package?: string;
+  args?: string[];
+  envNames?: string[];
+  env?: Record<string, string>;
 };
 
 // 외부 도구 하나를 더하거나 고치는 폼 (2차 7단계): 칸의 상태와 보낼 본문만 가진다. 저장은 패널이 돌린다.
@@ -49,6 +56,13 @@ export function ExternalToolForm({
   const [auth, setAuth] = useState<Auth>(tool?.auth ?? 'header');
   const [headerName, setHeaderName] = useState(tool?.headerName ?? '');
   const [secret, setSecret] = useState('');
+  const [local, setLocal] = useState(tool ? tool.local !== null : false);
+  const [fields, setFields] = useState<LocalFields>({
+    package: tool?.local?.package ?? '',
+    args: tool?.local?.args.join('\n') ?? '',
+    envNames: tool?.local?.envNames.join(' ') ?? '',
+    env: {},
+  });
   // 같은 내용을 다시 보내면 같은 requestId: 응답을 놓쳐 다시 눌러도 도구는 하나다
   const requestId = useRef<string | null>(null);
 
@@ -61,6 +75,13 @@ export function ExternalToolForm({
   async function submit(event: FormEvent) {
     event.preventDefault();
     requestId.current ??= crypto.randomUUID();
+    if (local) {
+      const made = tool ? {} : { name: name.trim(), transport: 'stdio' as const };
+      const body = { title: title.trim(), url: '', auth: 'header' as const, headerName: null };
+      const sent = { ...body, ...made, ...localBody(fields, !tool) };
+      if (await onSubmit(sent, requestId.current)) setFields({ ...fields, env: {} });
+      return;
+    }
     const header = auth === 'oauth' ? null : headerName.trim() || null;
     const body: ExternalToolBody = {
       title: title.trim(),
@@ -107,41 +128,66 @@ export function ExternalToolForm({
           onChange={(e) => change(() => setTitle(e.target.value))}
         />
       </div>
-      <div className="field">
-        <label htmlFor={`${id}-url`}>MCP 주소</label>
-        <input
-          id={`${id}-url`}
-          className="input"
-          type="url"
-          value={url}
-          required
-          maxLength={URL_MAX}
-          placeholder="https://mcp.example.com/mcp"
-          aria-describedby={`${id}-url-help`}
-          onChange={(e) => change(() => setUrl(e.target.value))}
+      {!tool && (
+        <div className="field">
+          <label htmlFor={`${id}-kind`}>연결</label>
+          <select
+            id={`${id}-kind`}
+            className="input"
+            value={local ? 'local' : 'remote'}
+            onChange={(e) => change(() => setLocal(e.target.value === 'local'))}
+          >
+            <option value="remote">원격 MCP (https)</option>
+            <option value="local">로컬 MCP (npm)</option>
+          </select>
+        </div>
+      )}
+      {local && (
+        <LocalToolFields
+          fields={fields}
+          creating={!tool}
+          onChange={(next) => change(() => setFields(next))}
         />
-        <small id={`${id}-url-help`}>https 원격 MCP만. 내부망 · IP 주소는 안 됨</small>
-      </div>
-      <div className="field">
-        <label htmlFor={`${id}-auth`}>로그인 방식</label>
-        <select
-          id={`${id}-auth`}
-          className="input"
-          value={auth}
-          aria-describedby={`${id}-auth-help`}
-          onChange={(e) => change(() => setAuth(e.target.value === 'oauth' ? 'oauth' : 'header'))}
-        >
-          <option value="header">토큰</option>
-          <option value="oauth">OAuth 로그인</option>
-        </select>
-        <small id={`${id}-auth-help`}>
-          {auth === 'oauth'
-            ? '저장한 뒤 "로그인"으로 그 서비스에서 승인. 토큰은 서버가 잠가 두고 갱신함'
-            : '정해진 토큰을 머리글에 실음'}
-          {tool && tool.auth !== auth ? '. 바꾸면 넣어 둔 토큰 · 로그인을 지움' : ''}
-        </small>
-      </div>
-      {auth === 'header' && (
+      )}
+      {!local && (
+        <div className="field">
+          <label htmlFor={`${id}-url`}>MCP 주소</label>
+          <input
+            id={`${id}-url`}
+            className="input"
+            type="url"
+            value={url}
+            required
+            maxLength={URL_MAX}
+            placeholder="https://mcp.example.com/mcp"
+            aria-describedby={`${id}-url-help`}
+            onChange={(e) => change(() => setUrl(e.target.value))}
+          />
+          <small id={`${id}-url-help`}>https 원격 MCP만. 내부망 · IP 주소는 안 됨</small>
+        </div>
+      )}
+      {!local && (
+        <div className="field">
+          <label htmlFor={`${id}-auth`}>로그인 방식</label>
+          <select
+            id={`${id}-auth`}
+            className="input"
+            value={auth}
+            aria-describedby={`${id}-auth-help`}
+            onChange={(e) => change(() => setAuth(e.target.value === 'oauth' ? 'oauth' : 'header'))}
+          >
+            <option value="header">토큰</option>
+            <option value="oauth">OAuth 로그인</option>
+          </select>
+          <small id={`${id}-auth-help`}>
+            {auth === 'oauth'
+              ? '저장한 뒤 "로그인"으로 그 서비스에서 승인. 토큰은 서버가 잠가 두고 갱신함'
+              : '정해진 토큰을 머리글에 실음'}
+            {tool && tool.auth !== auth ? '. 바꾸면 넣어 둔 토큰 · 로그인을 지움' : ''}
+          </small>
+        </div>
+      )}
+      {!local && auth === 'header' && (
         <div className="field">
           <label htmlFor={`${id}-header`}>토큰 머리글</label>
           <input
@@ -158,7 +204,7 @@ export function ExternalToolForm({
           </small>
         </div>
       )}
-      {!tool && auth === 'header' && headerName.trim() !== '' && (
+      {!tool && !local && auth === 'header' && headerName.trim() !== '' && (
         <div className="field">
           <label htmlFor={`${id}-secret`}>토큰</label>
           <input

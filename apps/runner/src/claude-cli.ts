@@ -193,7 +193,14 @@ export class ClaudeCli implements AiTool {
         args: devtools.args,
       };
     for (const tool of tools)
-      servers[tool.server] = { type: 'http', url: tool.url, headers: { ...tool.headers } };
+      servers[tool.server] = tool.local
+        ? {
+            type: 'stdio',
+            command: tool.local.command,
+            args: tool.local.argv,
+            env: { ...tool.local.env },
+          }
+        : { type: 'http', url: tool.url, headers: { ...tool.headers } };
     return JSON.stringify({ mcpServers: servers });
   }
 
