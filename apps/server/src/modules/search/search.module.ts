@@ -1,5 +1,5 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
-import { CoreWorkers, EventCatalog } from '../platform';
+import { CoreWorkers, EventCatalog, SecretRotation } from '../platform';
 import { ArticleController, WriteController } from './article/article.api';
 import { ArticleQuery } from './article/article.query';
 import { ArticleService } from './article/article.service';
@@ -14,6 +14,11 @@ import { CollectQuery } from './collect/collect.query';
 import { CollectService } from './collect/collect.service';
 import { FinishCollectTool, SearchCollectBriefTool } from './collect/collect.tool';
 import { RequestService } from './collect/request.service';
+import { FeedController } from './feed/feed.api';
+import { FeedGateway } from './feed/feed.gateway';
+import { SearchFeedJob } from './feed/feed.job';
+import { FeedQuery } from './feed/feed.query';
+import { FeedService } from './feed/feed.service';
 import { GoldenController } from './golden/golden.api';
 import { GoldenQuery } from './golden/golden.query';
 import { GoldenService } from './golden/golden.service';
@@ -66,6 +71,7 @@ import { ProposeSearchTrialTool } from './trial/trial.tool';
 // 검색 (Moida 3, docs/검색.md 13장 · 13b · 13c · 13d · 13e): 카드 · 규칙 · 가중치 판 · 검색 흐름 · 가입 · 약관 · 횟수 · 글 일 · 글 ·
 // 발전 루프 · 구독 메일(SearchLetterJob) · 요청 글 · 매일 칸 수집(SearchCollectJob).
 // 서버 본체에서 AI 없이 질문 → 모집단 → 캐시 글까지 (원칙 6). 글은 Moda 에이전트가 MCP로 쓴다.
+// API 수집(S6, SearchFeedJob): 주제 칸마다 공공데이터 API를 매일 03시에 불러 카드로 (AI 없음).
 // 발전 루프(S4): 판정 일 · 제안 일은 AI, 견주기 · 시범 · 세기는 서버(SearchLoopJob), 반영은 관리자
 @Module({
   providers: [
@@ -119,6 +125,10 @@ import { ProposeSearchTrialTool } from './trial/trial.tool';
     SearchCollectBriefTool,
     FinishCollectTool,
     SearchCollectJob,
+    FeedGateway,
+    FeedQuery,
+    FeedService,
+    SearchFeedJob,
   ],
   controllers: [
     CardController,
@@ -139,6 +149,7 @@ import { ProposeSearchTrialTool } from './trial/trial.tool';
     LetterController,
     RequestController,
     CollectController,
+    FeedController,
   ],
   exports: [SearchTools],
 })
@@ -148,6 +159,9 @@ export class SearchModule implements OnModuleInit {
     private readonly loop: SearchLoopJob,
     private readonly letters: SearchLetterJob,
     private readonly collects: SearchCollectJob,
+    private readonly feedJob: SearchFeedJob,
+    private readonly feeds: FeedService,
+    private readonly rotation: SecretRotation,
   ) {}
 
   onModuleInit(): void {
@@ -155,5 +169,7 @@ export class SearchModule implements OnModuleInit {
     this.workers.every(this.loop, SearchLoopJob.EVERY_MS);
     this.workers.every(this.letters, SearchLetterJob.EVERY_MS);
     this.workers.every(this.collects, SearchCollectJob.EVERY_MS);
+    this.workers.every(this.feedJob, SearchFeedJob.EVERY_MS);
+    this.rotation.register('search.feeds', (actor) => this.feeds.resealKeys(actor));
   }
 }

@@ -2,9 +2,10 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { boolean, customType, integer, jsonb, pgSchema, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { CardCreatedBy, CardKind, CollectStatus, CollectWhy, DeliveryStatus, GoldenCreatedBy, GoldenStatus, IssueCadence, IssueFormat, IssueReason, IssueStatus, JudgmentJudgedBy, LoopRunKind, LoopRunStatus, QueryArm, QueryAskedBy, RuleCreatedBy, RuleKind, RuleStatus, SubscriptionCadence, SubscriptionFormat, SubscriptionStatus, TermKind, TopicCreatedBy, TopicStatus, TrialCreatedBy, TrialStatus, UsePaidBy, WeightCreatedBy, WriteMode, WriteStatus } from './search.tables';
+import type { CardCreatedBy, CardKind, CollectStatus, CollectWhy, DeliveryStatus, FeedKind, FeedStatus, GoldenCreatedBy, GoldenStatus, IssueCadence, IssueFormat, IssueReason, IssueStatus, JudgmentJudgedBy, LoopRunKind, LoopRunStatus, QueryArm, QueryAskedBy, RuleCreatedBy, RuleKind, RuleStatus, SubscriptionCadence, SubscriptionFormat, SubscriptionStatus, TermKind, TopicCreatedBy, TopicStatus, TrialCreatedBy, TrialStatus, UsePaidBy, WeightCreatedBy, WriteMode, WriteStatus } from './search.tables';
 
 const dateColumn = customType<{ data: string }>({ dataType: () => 'date' });
+const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const searchSchema = pgSchema('search');
 
 /** search.articles */
@@ -49,6 +50,7 @@ export const cards = searchSchema.table('cards', {
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   collect_id: uuid('collect_id'),
+  feed_id: uuid('feed_id'),
 });
 
 /** search.clicks */
@@ -91,6 +93,29 @@ export const deliveries = searchSchema.table('deliveries', {
   error: text('error').notNull(),
   claimed_at: timestamp('claimed_at', { withTimezone: true }),
   sent_at: timestamp('sent_at', { withTimezone: true }),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** search.feeds */
+export const feeds = searchSchema.table('feeds', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  topic_id: uuid('topic_id').notNull(),
+  name: text('name').notNull(),
+  url: text('url').notNull(),
+  key_ciphertext: byteaColumn('key_ciphertext'),
+  key_nonce: byteaColumn('key_nonce'),
+  items_path: text('items_path').notNull(),
+  fields: jsonb('fields').notNull(),
+  kind: text('kind').$type<FeedKind>().notNull(),
+  source_name: text('source_name').notNull(),
+  license: text('license').notNull(),
+  status: text('status').$type<FeedStatus>().notNull(),
+  last_slot: dateColumn('last_slot'),
+  last_run_at: timestamp('last_run_at', { withTimezone: true }),
+  last_cards: integer('last_cards').notNull(),
+  last_error: text('last_error').notNull(),
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });

@@ -1,7 +1,7 @@
 import { Body, Controller, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
 import { type Actor, CurrentActor } from '../../platform';
 import { ReaderGuard } from '../reader/reader.guard';
-import { CollectListInput, RequestInput, TopicChangeInput } from './collect.input';
+import { CollectListInput, RequestInput, TopicAddInput, TopicChangeInput } from './collect.input';
 import { CollectQuery } from './collect.query';
 import { CollectService } from './collect.service';
 import type { CollectListView, RequestedView, TopicListView, TopicView } from './collect.view';
@@ -24,6 +24,7 @@ export class RequestController {
 // 수집 · 주제 칸 (콘솔 › 검색 › 수집, docs/검색.md 17장). 관리자만
 //   GET   api/search/collects?status=   → { items, today: { daily, request, limit } }
 //   GET   api/search/topics             → { items }
+//   POST  api/search/topics             { category, region? } → 201 TopicView (바로 active, 있으면 그 칸)
 //   PATCH api/search/topics/:id         { status, version }
 @Controller('api/search')
 export class CollectController {
@@ -40,6 +41,11 @@ export class CollectController {
   @Get('topics')
   topics(@CurrentActor() actor: Actor): Promise<TopicListView> {
     return this.query.topics(actor);
+  }
+
+  @Post('topics')
+  addTopic(@CurrentActor() actor: Actor, @Body() body: unknown): Promise<TopicView> {
+    return this.service.addTopic(actor, TopicAddInput.from(body));
   }
 
   @Patch('topics/:id')

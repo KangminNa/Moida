@@ -36,8 +36,12 @@ AI는 검색 순간이 아니라 규칙 · 가중치를 키운다 (S4 발전 루
 - `collect/`: 수집 (S5b, 13e · 17장). 주제 칸 `Topic`(카테고리 · 지역, AI가 올리면 candidate · 관리자가 켜면 active) · 수집 `Collect`(칸 또는 질문 열쇠 하나를 리서처 일 한 번: collecting → done · failed(1시간), 열 때 `task.task.requested` kind `search_collect`, 한 수집 카드 30장). 요청 글 `RequestService`(카드 3장 이상이면 422 `already_found`, 같은 칸의 도는 수집에 함께 탄다, once 구독 + 수집을 기다리는 회차). 매일 수집 `SearchCollectJob`(10분마다, 04~06시에 구독 · 검색 · 요청 순으로 칸을 골라 `collects_daily`의 80%까지).
   가입한 사람 `POST api/search/requests`, 관리자 `api/search/collects` · `api/search/topics`, MCP `search_collect_brief` · `finish_collect`(그 수집 일의 작업 토큰만), `save_card`의 `collect_id`
 
+- `feed/`: API 수집 (S6, 13f). `Feed`(주제 칸 하나의 공공데이터 API, 서비스 키는 `SecretBox`로 잠금 · `address`가 트랜잭션 밖에서만 푼다) · 칸 맞추기 `FeedItems`(틀의 `{자리}` → 카드 칸, 50개까지) · 부르기 `FeedGateway`(GET · https · 넘겨주기 없음 · JSON 2MB · 20초, 오류에 주소를 싣지 않는다).
+  `FeedService`가 한 번 돌기(읽기 → 트랜잭션 밖 부르기 → 카드들 + 결과 한 트랜잭션, `created_by` collector · `feed_id`), `SearchFeedJob`(10분마다, 03시에 켠 칸의 켠 API를 하루 한 번). 수집 한도를 쓰지 않는다. 서버 키 교체는 `SecretRotation`의 `search.feeds`.
+  관리자 `api/search/feeds`(목록 · 더하기 · 바꾸기 · `:id/run`), 주제 칸 더하기 `POST api/search/topics`
+
 ## 소유 데이터
-스키마 `search`: cards(추가만 · replaced_by만 바뀜), rules, weights(추가만), populations(추가만), queries(추가만), readers, reader_sessions, terms(추가만), quota, articles(추가만), writes, uses(추가만), judgments(추가만), goldens, trials, loop_runs, clicks(추가만), topics, collects, subscriptions, issues, deliveries
+스키마 `search`: cards(추가만 · replaced_by만 바뀜), rules, weights(추가만), populations(추가만), queries(추가만), readers, reader_sessions, terms(추가만), quota, articles(추가만), writes, uses(추가만), judgments(추가만), goldens, trials, loop_runs, clicks(추가만), topics, collects, feeds, subscriptions, issues, deliveries
 
 ## 데이터 묶음
 - 카드: cards
@@ -52,6 +56,7 @@ AI는 검색 순간이 아니라 규칙 · 가중치를 키운다 (S4 발전 루
 - 견주기 반영은 규칙 · 가중치 판 · 견주기를 한 번에 쓴다: `TrialService.adopt`가 그 묶음들의 저장소를 함께 쓰는 예외 (같은 까닭)
 - 구독: subscriptions / 회차 · 보내기: issues + deliveries / 주제 칸: topics / 수집: collects
 - 회차는 글 일 · 모집단 · 보내기 줄을 함께 쓴다: `IssueCompose` · `LetterService` · `DeliveryService`(보내고 세기 `UseCharge`)가 그 저장소들을 함께 쓰는 예외 (같은 까닭)
+- API 수집: feeds. 한 번 돌기는 카드와 결과를 함께 쓴다: `FeedService`가 `CardRepository`를 쓰는 예외 (같은 까닭)
 - 요청 글은 구독 · 칸 · 수집 · 회차를 한 번에 만든다: `RequestService`가 예외. `CardService`는 수집의 카드 한도를 `CollectRepository`로 본다
 
 ## 공개 API (`index.ts`)

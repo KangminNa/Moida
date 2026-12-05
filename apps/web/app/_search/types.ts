@@ -13,6 +13,7 @@ import type {
   RequestedView,
   TopicListView,
 } from '../../../server/src/modules/search/collect/collect.view';
+import type { FeedListView, FeedRunView } from '../../../server/src/modules/search/feed/feed.view';
 import type {
   GoldenListView,
   GoldenView,
@@ -83,3 +84,7 @@ export type CollectList = ReturnType<CollectListView['toJSON']>;
 export type Collect = CollectList['items'][number];
 export type TopicList = ReturnType<TopicListView['toJSON']>;
 export type Topic = TopicList['items'][number];
+
+export type FeedList = ReturnType<FeedListView['toJSON']>;
+export type Feed = FeedList['items'][number];
+export type FeedRun = ReturnType<FeedRunView['toJSON']>;

@@ -19,7 +19,15 @@
       "fetched_at": "출처를 읽은 때 (ISO 8601, 없으면 지금)",
       "expires_at": "이 카드가 검색에서 빠질 때 (ISO 8601)",
       "replaces": "이 카드로 바꿀 옛 카드 id",
-      "collect_id": "수집 일이면 지시의 collect_id (그 수집의 카드로 적힌다, 한 수집에 30장까지)"
+      "collect_id": "수집 일이면 지시의 collect_id (그 수집의 카드로 적힌다, 한 수집에 30장까지)",
+      "facts.time": "시간 (예: 19:00~21:00)",
+      "facts.place": "장소 이름",
+      "facts.address": "주소 (도로명)",
+      "facts.price": "가격 (예: 1만 원)",
+      "facts.free": "무료면 true",
+      "facts.host": "주최 · 주관",
+      "facts.age": "대상 나이 (예: 만 19세 이상)",
+      "facts.deadline": "신청 마감 (YYYY-MM-DD)"
     }
   },
   "search_cards": {
@@ -45,7 +53,10 @@
       "glance": "한눈에 (1~3줄, 줄마다 120자)",
       "items": "본 항목 (1~12개): card_id(모집단의 카드) · title(80자) · lines(1~3줄, 줄마다 200자, 우리 문장으로)",
       "related": "함께 보면 좋은 것: 관련 카드 id (0~6개)",
-      "brief": "짧게 (0~5줄, 줄마다 120자)"
+      "brief": "짧게 (0~5줄, 줄마다 120자)",
+      "items[].card_id": "이 항목의 카드 id (모집단의 카드만)",
+      "items[].title": "항목 제목 (카드 제목을 그대로 옮기지 않는다)",
+      "items[].lines": "항목 본문 줄들 (카드 글을 40자 넘게 옮기지 않는다)"
     }
   },
   "search_judge_batch": {
@@ -58,7 +69,10 @@
     "description": "표본의 (질문, 카드)마다 관련도를 남긴다: 2 질문에 꼭 맞음 · 1 조금 맞음 · 0 맞지 않음. 표본 밖의 것이 하나라도 있으면 저장하지 않는다. 여러 번 나눠 내도 되고 마지막 판정이 쓰인다. 사람 판정이 있으면 사람 판정이 앞선다.",
     "input": {
       "run_id": "지시에 적힌 루프 일 id",
-      "items": "판정들 (200개까지): key(표본의 질문 열쇠) · card_id(그 질문의 카드) · grade(0 · 1 · 2)"
+      "items": "판정들 (200개까지): key(표본의 질문 열쇠) · card_id(그 질문의 카드) · grade(0 · 1 · 2)",
+      "items[].key": "표본의 질문 열쇠",
+      "items[].card_id": "표본의 카드 id",
+      "items[].grade": "관련도: 0 관련 없음 · 1 조금 · 2 딱 맞음"
     }
   },
   "search_tune_batch": {
@@ -74,7 +88,10 @@
       "add_rules": "더할 규칙 (20개까지): kind(synonym · region · when · category · stop · relate) · term(질문에 나오는 낱말, 60자까지) · value(종류마다: synonym {words: [...]} · region {code: \"11440\"} · when {span: today · tomorrow · this_weekend · next_weekend · this_week · next_week · this_month · next_month} · category {category: \"행사\"} · stop {} · relate {categories: [...]})",
       "retire_rule_ids": "내릴 규칙 id (20개까지, 쓰는 규칙만)",
       "weights": "바꿀 가중치 칸만 (title · line · facts · category · region · date · fresh: 0~100, half_life_days: 1~100)",
-      "why": "까닭 (500자까지): 어떤 질문이 왜 나아지는지"
+      "why": "까닭 (500자까지): 어떤 질문이 왜 나아지는지",
+      "add_rules[].kind": "규칙 종류 (search_judge_batch · search_tune_batch가 준 목록의 하나)",
+      "add_rules[].term": "규칙의 낱말",
+      "add_rules[].value": "규칙의 값 (종류마다 모양이 다르다)"
     }
   },
   "propose_golden": {

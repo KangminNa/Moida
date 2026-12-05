@@ -104,3 +104,20 @@ export class TopicChangeInput extends BaseRequest {
     );
   }
 }
+
+/** 주제 칸 더하기 { category, region? } (관리자: 바로 켠 칸, 이미 있으면 그 칸) */
+export class TopicAddInput extends BaseRequest {
+  private constructor(
+    readonly category: string,
+    readonly region: string,
+  ) {
+    super();
+  }
+
+  static from(raw: unknown): TopicAddInput {
+    return BaseRequest.read(
+      raw,
+      (f) => new TopicAddInput(f.text('category', 30), f.optionalText('region', 10) ?? ''),
+    );
+  }
+}

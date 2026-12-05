@@ -54,6 +54,11 @@ export class Topic extends TableEntity<TopicRow, TopicNew> {
     return this.row.status;
   }
 
+  /** 칸 (카테고리, 지역): API 수집의 카드가 이 칸으로 들어간다 */
+  cell(): { category: string; region: string } {
+    return { category: this.row.category, region: this.row.region };
+  }
+
   /** 요청 글이 이 칸에 왔다 */
   requested(): void {
     this.put('requests', this.row.requests + 1);

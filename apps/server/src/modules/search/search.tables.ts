@@ -51,6 +51,7 @@ export interface CardRow {
   version: number;
   created_at: Date;
   collect_id: string | null;
+  feed_id: string | null;
 }
 export type CardNew = Partial<CardRow> & Pick<CardRow, 'id' | 'space_id' | 'kind' | 'category' | 'title' | 'line' | 'url' | 'source_name' | 'fetched_at' | 'grep_text' | 'digest' | 'created_by'>;
 
@@ -109,6 +110,36 @@ export interface DeliveryRow {
   created_at: Date;
 }
 export type DeliveryNew = Partial<DeliveryRow> & Pick<DeliveryRow, 'id' | 'space_id' | 'issue_id' | 'subscription_id' | 'reader_id'>;
+
+/** search.feeds.kind (값 목록 CHECK) */
+export const FEED_KIND = ['event', 'place', 'policy', 'notice', 'fact', 'news'] as const;
+export type FeedKind = (typeof FEED_KIND)[number];
+/** search.feeds.status (값 목록 CHECK) */
+export const FEED_STATUS = ['active', 'paused'] as const;
+export type FeedStatus = (typeof FEED_STATUS)[number];
+/** search.feeds */
+export interface FeedRow {
+  id: string;
+  space_id: string;
+  topic_id: string;
+  name: string;
+  url: string;
+  key_ciphertext: Buffer | null;
+  key_nonce: Buffer | null;
+  items_path: string;
+  fields: unknown;
+  kind: FeedKind;
+  source_name: string;
+  license: string;
+  status: FeedStatus;
+  last_slot: string | null;
+  last_run_at: Date | null;
+  last_cards: number;
+  last_error: string;
+  version: number;
+  created_at: Date;
+}
+export type FeedNew = Partial<FeedRow> & Pick<FeedRow, 'id' | 'space_id' | 'topic_id' | 'name' | 'url' | 'fields' | 'kind' | 'source_name'>;
 
 /** search.goldens.status (값 목록 CHECK) */
 export const GOLDEN_STATUS = ['candidate', 'active', 'retired'] as const;
@@ -368,9 +399,6 @@ export interface TopicRow {
 }
 export type TopicNew = Partial<TopicRow> & Pick<TopicRow, 'id' | 'space_id' | 'category' | 'created_by'>;
 
-/** search.uses.paid_by (값 목록 CHECK) */
-export const USE_PAID_BY = ['free', 'weekly'] as const;
-export type UsePaidBy = (typeof USE_PAID_BY)[number];
 /** search.trials.status (값 목록 CHECK) */
 export const TRIAL_STATUS = ['comparing', 'piloting', 'won', 'lost', 'adopted', 'dropped'] as const;
 export type TrialStatus = (typeof TRIAL_STATUS)[number];
@@ -383,12 +411,12 @@ export interface TrialRow {
   space_id: string;
   add_rules: unknown;
   retire_rule_ids: readonly string[];
-  weights: unknown;
+  weights: unknown | null;
   why: string;
   status: TrialStatus;
   skip_pilot: boolean;
-  compare: unknown;
-  pilot: unknown;
+  compare: unknown | null;
+  pilot: unknown | null;
   created_by: TrialCreatedBy;
   task_id: string | null;
   version: number;
@@ -397,6 +425,9 @@ export interface TrialRow {
 }
 export type TrialNew = Partial<TrialRow> & Pick<TrialRow, 'id' | 'space_id' | 'why' | 'created_by'>;
 
+/** search.uses.paid_by (값 목록 CHECK) */
+export const USE_PAID_BY = ['free', 'weekly'] as const;
+export type UsePaidBy = (typeof USE_PAID_BY)[number];
 /** search.uses */
 export interface UseRow {
   id: string;

@@ -13,6 +13,8 @@ type Writer = CardRow['created_by'];
 export class Card extends TableEntity<CardRow, CardNew> {
   static readonly OWNER: Writer = 'owner';
   static readonly AI: Writer = 'ai';
+  /** 서버의 API 수집 (S6, AI 없음) */
+  static readonly COLLECTOR: Writer = 'collector';
   static readonly TITLE_MAX = 200;
   static readonly LINE_MAX = 200;
   static readonly QUOTE_MAX = 300;
@@ -43,6 +45,8 @@ export class Card extends TableEntity<CardRow, CardNew> {
       taskId: string | null;
       createdBy: Writer;
       collectId?: string | null;
+      /** API 수집이 넣는 카드 (S6) */
+      feedId?: string | null;
     },
     now: Date,
   ): Card {
@@ -106,6 +110,7 @@ export class Card extends TableEntity<CardRow, CardNew> {
         created_by: fields.createdBy,
         created_at: now,
         collect_id: fields.collectId ?? null,
+        feed_id: fields.feedId ?? null,
       },
       true,
     );

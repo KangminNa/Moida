@@ -5,6 +5,7 @@ import { useLiveValue } from '../_lib/use-live';
 import type {
   CardPage,
   CollectList,
+  FeedList,
   GoldenList,
   IssueList,
   JudgedKey,
@@ -90,6 +91,10 @@ export function useLetters(status: string) {
 
 export function useCollects() {
   return useLiveValue('search:collects', () => api<CollectList>('GET', '/api/search/collects'), []);
+}
+
+export function useFeeds() {
+  return useLiveValue('search:feeds', () => api<FeedList>('GET', '/api/search/feeds'), []);
 }
 
 export function useTopics() {

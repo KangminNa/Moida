@@ -3,7 +3,7 @@ import { type Actor, BaseService, Database, Forbidden, StaleVersion } from '../.
 import { LetterClock } from '../letter/letter-clock.policy';
 import { QuotaRepository } from '../quota/quota.repository';
 import { Collect } from './collect';
-import type { FinishCollectInput, TopicChangeInput } from './collect.input';
+import type { FinishCollectInput, TopicAddInput, TopicChangeInput } from './collect.input';
 import type { DailyCell } from './collect.query';
 import { CollectRepository } from './collect.repository';
 import { FinishedCollectView, type TopicView } from './collect.view';
@@ -50,6 +50,23 @@ export class CollectService extends BaseService {
       collect.finish(cards, req.note, topic?.id ?? null, now);
       await repo.save(collect);
       return new FinishedCollectView(cards, topic ? { id: topic.id, status: topic.status } : null);
+    });
+  }
+
+  /** 주제 칸 더하기 (관리자, 바로 active). 이미 있는 칸이면 그대로 돌려준다 */
+  addTopic(actor: Actor, req: TopicAddInput): Promise<TopicView> {
+    actor.assertOwner();
+    const spaceId = actor.requireSpace();
+    return this.transaction(async (tx) => {
+      const repo = new TopicRepository(tx);
+      const found = await repo.cell(spaceId, req.category, req.region);
+      if (found) return found.view();
+      const topic = Topic.open(
+        { spaceId, category: req.category, region: req.region, createdBy: 'owner' },
+        new Date(),
+      );
+      await repo.save(topic);
+      return topic.view();
     });
   }
 

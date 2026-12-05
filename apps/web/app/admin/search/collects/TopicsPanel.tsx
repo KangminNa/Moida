@@ -4,6 +4,7 @@ import { api } from '../../../_lib/client-api';
 import { useAction } from '../../../_lib/use-action';
 import { useTopics } from '../../../_search/live';
 import type { Topic } from '../../../_search/types';
+import { TopicForm } from './TopicForm';
 
 const STATUS: Record<Topic['status'], string> = {
   candidate: '후보',
@@ -32,11 +33,19 @@ export function TopicsPanel() {
     );
   }
 
+  function add(draft: { category: string; region: string }) {
+    void action.run('add', () => api('POST', '/api/search/topics', draft), {
+      done: `${draft.category} 칸 더함`,
+      reload: topics.reload,
+    });
+  }
+
   return (
     <section className="panel" aria-labelledby="topics-list">
       <div className="sec-title flat">
         <h2 id="topics-list">주제 칸</h2>
       </div>
+      <TopicForm busy={action.busy === 'add'} onSubmit={add} />
       {(topics.error ?? action.problem) && (
         <p className="error">{topics.error ?? action.problem}</p>
       )}
