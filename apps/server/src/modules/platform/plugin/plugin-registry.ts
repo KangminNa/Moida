@@ -1,7 +1,5 @@
 import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import type { ArchiveQuery } from '../archive/archive.query';
-import type { ArchiveRestoreService } from '../archive/archive-restore.service';
 import type { BaseMailer } from '../base/base-mailer';
 import type { Sql } from '../base/database';
 import type { DomainEvent } from '../base/event';
@@ -43,20 +41,12 @@ export class PluginRegistry {
   private constructor(
     private readonly catalog: ReadonlyMap<string, PluginManifest>,
     private readonly sql: Sql,
-    private readonly archive: ArchiveQuery,
     private readonly box: SecretBox,
-    private readonly restore: ArchiveRestoreService,
   ) {}
 
-  static async boot(
-    pluginsDir: string,
-    sql: Sql,
-    archive: ArchiveQuery,
-    box: SecretBox,
-    restore: ArchiveRestoreService,
-  ): Promise<PluginRegistry> {
+  static async boot(pluginsDir: string, sql: Sql, box: SecretBox): Promise<PluginRegistry> {
     const catalog = PluginRegistry.readCatalog(pluginsDir);
-    const registry = new PluginRegistry(catalog, sql, archive, box, restore);
+    const registry = new PluginRegistry(catalog, sql, box);
     await registry.reload();
     return registry;
   }
@@ -96,8 +86,6 @@ export class PluginRegistry {
         const context = new PluginContext(
           manifest,
           state.resolve(manifest, this.box),
-          this.archive,
-          this.restore,
           (name, input) => this.runOwn(manifest.name, name, input),
         );
         PluginRegistry.instantiate(manifest).register(context);

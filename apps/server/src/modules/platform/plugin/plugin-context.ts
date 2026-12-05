@@ -1,7 +1,3 @@
-import type { ArchiveQuery } from '../archive/archive.query';
-import type { ArchiveFile } from '../archive/archive-file';
-import type { ArchiveRestoreService } from '../archive/archive-restore.service';
-import { SystemActor } from '../base/actor';
 import type { BaseAction } from '../base/base-action';
 import type { BaseHandler } from '../base/base-handler';
 import type { BaseJob, OwnCall } from '../base/base-job';
@@ -114,8 +110,6 @@ export class PluginContext {
   constructor(
     private readonly manifest: PluginManifest,
     private readonly values: ReadonlyMap<string, string>,
-    private readonly archive: ArchiveQuery,
-    private readonly restore: ArchiveRestoreService,
     /** 자기 동작을 서버 자신으로 부르는 길 (own, 0.16). 레지스트리가 이 패키지 이름으로 묶어 넘긴다 */
     private readonly ownCall: OwnCall,
   ) {}
@@ -214,21 +208,6 @@ export class PluginContext {
     if (this.operations.some((o) => o.operation.name === operation.name))
       throw new Error(`같은 이름의 동작이 둘이에요: ${operation.name}`);
     this.operations.push(new PackageOperation(this.manifest, operation));
-  }
-
-  /**
-   * 보관 형식 파일을 읽는 함수. 서버 자신의 자격으로 읽으므로 목록 파일에 archive:read가 있어야 한다.
-   * 복원과 겹치지 않게 읽어서, 동기화가 절반만 복원된 모습을 보고 원격 파일을 지우는 일이 없다.
-   */
-  archiveReader(): () => Promise<readonly ArchiveFile[]> {
-    this.require('archive:read');
-    return () => this.restore.steadyRead(() => this.archive.files(new SystemActor()));
-  }
-
-  /** 보관 파일을 빈 Moida에 들여오는 창구. 부른 사람이 주인이어야 한다. 목록 파일에 archive:restore가 있어야 한다 */
-  archiveRestorer(): ArchiveRestoreService {
-    this.require('archive:restore');
-    return this.restore;
   }
 
   private require(use: string): void {

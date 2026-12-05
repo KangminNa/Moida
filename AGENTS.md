@@ -21,7 +21,7 @@ apps/egress/   나가는 프록시. 코드 러너 칸은 허용 목록(egress/al
 apps/extension/ 브라우저 확장 (Chrome MV3, 번들러 없음). 웹 AI 대화 모으기 · 페이지 보관 · 맡기기 · 결재 배지. OAuth scope=extension으로 연결하고 MCP로만 서버와 이야기한다
 db/            DB 이미지(Postgres 17 + pgvector + pg_bigm)와 SQL 마이그레이션(dbmate)
 packages/cli/  연결 명령 moida connect · status (스킬 넣기 + MCP 등록 + 로그인 + 소식 · 세션 저장 훅). 배포 전에는 pnpm moida
-plugins/       플러그인 (sync-github · browser-tabs · code-github · email · messenger-telegram. web-search · map은 2026-12-05에 지웠다: 웹 검색은 CLI 내장 검색). 규칙은 plugins/CLAUDE.md, 객체설계 12장
+plugins/       플러그인 (browser-tabs · code-github · email · messenger-telegram. web-search · map은 2026-12-05에 지웠다: 웹 검색은 CLI 내장 검색. sync-github(GitHub 동기화)는 2026-12-06에 지웠다: 백업은 zip). 규칙은 plugins/CLAUDE.md, 객체설계 12장
 scripts/       모듈 경계 검사, 구조 검사, 규칙 검사(+ 예외 목록 ratchet.json), 묶음 생성기(templates/), 플러그인 화면 맞추기
 skills/        AI 도구와 러너의 스킬 (moida-save · moida-recall · moida-team, 러너 전용 moida-work(general 일) · moida-newsletter · moida-tidy · moida-browse · moida-code · moida-make, 지시문 틀 moida-runner). 도구 입력 모양을 바꾸면 스킬도 함께 고친다
                AI에게 가는 지시문의 글은 코드가 아니라 moida-runner의 틀(references/prompts.md)에 둔다 (러너 PromptPack · 서버 PromptTemplates가 채운다)

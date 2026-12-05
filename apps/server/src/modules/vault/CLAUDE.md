@@ -117,7 +117,7 @@ platform
 - 그래프는 대표 하나 + 선: 대표는 열(`sessions.wiki_id`, `wikis.category_id`), 비어 있으면 도착 구역·미분류. 옮기기는 대표 값 하나만 바꾼다
 - 부모를 지워도 자식을 지우지 않는다 (`RESTRICT`·`SET NULL`). 세션은 사람이 직접 지울 때만 휴지통으로 (`session.trash`는 `ChangeOps.FOR_AI`에 없다)
 - AI가 쓴 wiki 본문·제목도 판이 되기 전에 `SensitivePolicy`로 지운다 (`ChangeService.submit`)
-- 보관 파일에 비밀값을 넣지 않는다. 동기화 플러그인은 공간 없는 `SystemActor`로 읽으므로 공간 조건을 그에 맞춘다
+- 보관 파일에 비밀값을 넣지 않는다. 공간 없는 `SystemActor`로도 읽힌다 (예전 GitHub 동기화의 길, 2026-12-06 지움)
 - 블로그 글은 그래프 · wiki 점수에 없다. 글과 wiki를 잇는 칸 · 사본 · 처리기를 두지 않는다 (2026-12-01, 원칙 4)
 - 방문자 그래프는 비공개를 흔적 없이 뺀다
 - 방문자 그래프의 주소가 비공개 점을 가리키면 null로 둔다 (공개 세션의 대표가 비공개 wiki인 경우). `api/graph/public`은 주인이 불러도 방문자가 보는 그대로다

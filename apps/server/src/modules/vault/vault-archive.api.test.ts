@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { inflateRawSync } from 'node:zlib';
 import { ApiClient, type ApiResult, TestUser } from '../../testing/api-client';
-import { ArchiveFile, ArchiveQuery, Database, SystemActor } from '../platform';
+import { ArchiveFile, Database } from '../platform';
 
 // 보관 형식 내보내기 (docs/보관형식.md). zip을 실제로 열어 경로와 내용을 보고, 비밀값이 없는지 확인한다.
 
@@ -242,15 +242,6 @@ describe('보관 형식 내보내기', () => {
     ])
       assert.equal(all.includes(secret), false, secret.slice(0, 8));
     assert.equal(all.includes('[지움: GitHub 토큰]'), true);
-  });
-
-  test('동기화 플러그인의 길(공간 없는 SystemActor)로도 같은 파일이 나온다', async () => {
-    const synced = await api.service(ArchiveQuery).files(new SystemActor());
-    assert.ok(synced.every((f) => f instanceof ArchiveFile));
-    assert.deepEqual(synced.map((f) => f.path).sort(), [...files.keys()].sort());
-    const vault = synced.filter((f) => f.isPrivateArea());
-    assert.ok(vault.length > 0);
-    assert.ok(synced.some((f) => !f.isPrivateArea()));
   });
 
   test('휴지통에 간 것은 빠진다', async () => {

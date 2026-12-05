@@ -1,7 +1,7 @@
 # 플러그인
 
 코어가 몰라도 되는 기능은 플러그인으로 만든다 (기획서 결정 기록 2026-10-10, 객체설계 12장).
-지금 있는 플러그인 (`comments-giscus`는 2026-12-02 Moida 2 S5c에 지웠다: 글 화면이 앱 코드가 되어 꽂을 자리가 없다. `web-search`(Brave 검색 API)는 2026-12-05에 지웠다: 웹 검색은 AI CLI의 내장 검색, 구독 안에서): `sync-github`(보관 형식을 GitHub에 동기화), `browser-tabs`(서버 브라우저, 기능 패키지), `code-github`(코드 작업을 내 서버의 Forgejo와 잇기(D3: GitHub는 Forgejo의 push mirror로만, Moida는 GitHub API를 부르지 않는다), 승인 = 머지는 반복 작업 `merge`가 CI를 보고 하고, 반복 작업 `ci`가 승인 카드의 CI · 미리 보기를 남긴다(Moida 2 S2), 기능 패키지), `map`(지도 API 등록 · 장소 · 주소 찾기: 앱 코드의 `moida.map`이 쓴다, 회사 정보는 `providers.json`, 찾기는 서버 키로 `/api/p/map/…`, 콘솔 › 운영 › 지도에 오늘 찾기 횟수 · 한도, 에이전트 도구 `map_geocode`(주소 확인, `AGENT_OUT`), docs/지도.md), `messenger-telegram`(텔레그램 봇으로 대표와 대화, 기능 패키지, 대화 입구 `uses: chat`, 테스트는 테스트용 Bot API로 `apps/server/src/testing/telegram.api.test.ts`), `email`(콘솔의 알림과 "메일로 받기"를 켠 자동화의 결과를 관리자 메일로 · 방문자의 앱 소식 구독(스토어의 `store.after`, 두 번 확인, 관리자가 보내기) · 코어의 인증코드 메일(`uses: mail`, `provideMail`) · 앱 함수의 회원 한 사람 알림 메일(`notify`, 관리자가 켠 앱 · 받기를 켠 회원, 원칙 7의 예외) · 앱 소식 메일(2026-12-01: 앱의 구독자 + 그 앱 소식 받기를 켠 회원, 함수의 `broadcast`는 관리자가 콘솔에서 보내기 · 에이전트의 `mail_app_draft`는 결재 `email.app.send`, 앱마다 하루 한도 · 보내지 않는 시간대 `email.app_mail`) · 받는 사람 목록(2026-12-01: 관리자가 콘솔에서 만든 목록 `email.lists`에 넣고 확인한 사람만, 에이전트는 `mail_lists`로 이름 · 수만 보고 `mail_list_draft` → 같은 결재 `email.app.send`, 주소로 보내는 길 없음) · 앱 구독자 탭(2026-12-01: 앱 관리의 플러그인 탭 `app.tab`, 구독자 + 회원 한 목록 · 사람마다 받는 것 `gets_posts` · `gets_news`(켜기는 본인 확인) · 삭제 · 관리자 직접 보내기 `sends.kind direct`) · 메일 알림 › 사람 탭(2026-12-01: 모든 앱 · 목록 · 가입자 소식의 받는 사람을 사람마다, 주소 바꾸기는 새 주소 확인 뒤 `subscribers.move_*` · 더하기 · 켜기는 확인 메일 · 회원 줄은 끄기만) · 메일 사용량과 하루 · 한 달 상한(`email.usage`) · 모든 메일을 템플릿에 담은 HTML + 글자로(마크다운 본문은 서식으로, `mail-template.ts` · `mail-markdown.ts`), SMTP 465, docs/이메일.md).
+지금 있는 플러그인 (`comments-giscus`는 2026-12-02 Moida 2 S5c에 지웠다: 글 화면이 앱 코드가 되어 꽂을 자리가 없다. `web-search`(Brave 검색 API)는 2026-12-05에 지웠다: 웹 검색은 AI CLI의 내장 검색, 구독 안에서. `sync-github`(보관 형식을 GitHub에 동기화)는 2026-12-06에 지웠다: 백업은 콘솔의 zip(`api/archive.zip`) · 복원은 `pnpm run restore`, 확장 지점 `archive:read` · `archive:restore`도 함께 없앴다): `browser-tabs`(서버 브라우저, 기능 패키지), `code-github`(코드 작업을 내 서버의 Forgejo와 잇기(D3: GitHub는 Forgejo의 push mirror로만, Moida는 GitHub API를 부르지 않는다), 승인 = 머지는 반복 작업 `merge`가 CI를 보고 하고, 반복 작업 `ci`가 승인 카드의 CI · 미리 보기를 남긴다(Moida 2 S2), 기능 패키지), `map`(지도 API 등록 · 장소 · 주소 찾기: 앱 코드의 `moida.map`이 쓴다, 회사 정보는 `providers.json`, 찾기는 서버 키로 `/api/p/map/…`, 콘솔 › 운영 › 지도에 오늘 찾기 횟수 · 한도, 에이전트 도구 `map_geocode`(주소 확인, `AGENT_OUT`), docs/지도.md), `messenger-telegram`(텔레그램 봇으로 대표와 대화, 기능 패키지, 대화 입구 `uses: chat`, 테스트는 테스트용 Bot API로 `apps/server/src/testing/telegram.api.test.ts`), `email`(콘솔의 알림과 "메일로 받기"를 켠 자동화의 결과를 관리자 메일로 · 방문자의 앱 소식 구독(스토어의 `store.after`, 두 번 확인, 관리자가 보내기) · 코어의 인증코드 메일(`uses: mail`, `provideMail`) · 앱 함수의 회원 한 사람 알림 메일(`notify`, 관리자가 켠 앱 · 받기를 켠 회원, 원칙 7의 예외) · 앱 소식 메일(2026-12-01: 앱의 구독자 + 그 앱 소식 받기를 켠 회원, 함수의 `broadcast`는 관리자가 콘솔에서 보내기 · 에이전트의 `mail_app_draft`는 결재 `email.app.send`, 앱마다 하루 한도 · 보내지 않는 시간대 `email.app_mail`) · 받는 사람 목록(2026-12-01: 관리자가 콘솔에서 만든 목록 `email.lists`에 넣고 확인한 사람만, 에이전트는 `mail_lists`로 이름 · 수만 보고 `mail_list_draft` → 같은 결재 `email.app.send`, 주소로 보내는 길 없음) · 앱 구독자 탭(2026-12-01: 앱 관리의 플러그인 탭 `app.tab`, 구독자 + 회원 한 목록 · 사람마다 받는 것 `gets_posts` · `gets_news`(켜기는 본인 확인) · 삭제 · 관리자 직접 보내기 `sends.kind direct`) · 메일 알림 › 사람 탭(2026-12-01: 모든 앱 · 목록 · 가입자 소식의 받는 사람을 사람마다, 주소 바꾸기는 새 주소 확인 뒤 `subscribers.move_*` · 더하기 · 켜기는 확인 메일 · 회원 줄은 끄기만) · 메일 사용량과 하루 · 한 달 상한(`email.usage`) · 모든 메일을 템플릿에 담은 HTML + 글자로(마크다운 본문은 서식으로, `mail-template.ts` · `mail-markdown.ts`), SMTP 465, docs/이메일.md).
 
 ## 폴더 하나 = 플러그인 하나
 
@@ -27,7 +27,7 @@ plugins/<이름>/
 - `capabilities`: 승인을 거치는 능력 (플러그인 API 0.24, 2026-12-02 Moida 2 S1-c, docs/운영.md 8.1). 이름(`email.app.send`) → `effects`(바깥으로 나가는 효과만: send · publish · deploy · delete · outbound · grant) · `target`(결재의 대상 종류) · `id`(대상 id를 받는 입력 칸) · `version`(대상 버전을 받는 입력 칸, 없으면 1) · `description` · `input`(그 칸 · `request_id` · `note`의 글). 동작 중인 동안 MCP 도구(점을 밑줄로, `email_app_send`)가 생기고, 부르면 코어가 결재(대상 버전은 `version` 칸의 값, 없으면 1)를 올린다. 그 이름은 `request_approval`로 올리지 못한다. 승인 뒤 실행은 지금처럼 패키지가 `event:task.approval.granted`로 한다 (`email` · `code-github`의 `code.task.start` · `browser-tabs`의 `browser.integration.write` · `enable`)
 - `uses`의 `source` (플러그인 API 0.25, 2026-12-02 Moida 2 찾기): 에이전트(작업 토큰)가 부른 동작이 `work.noteSource({ kind: 'query', query } | { kind: 'page', url, title })`로 그 일의 출처 장부(task.sources)에 남긴다. 답의 출처 검사가 "이 일에서 읽은 주소인가"를 이 장부로 본다 (`web-search`의 검색어, `browser-tabs`의 `browser_read_result`가 읽은 페이지). 주소의 등급은 `SourceTier`(plugin-api)
 - 검색 구독 메일 (플러그인 API 0.27, 2026-12-04 Moida 3 S5): 메일 길(`provideMail`)의 `BaseMailer`에 `sendLetter(letter)`가 더해졌다: 코어 search가 구독 메일 한 통(받는 주소 · 제목 · 마크다운 · 해지 주소 · 원클릭 해지 주소)을 주고 `'sent' | 'blocked'`(사용량 한도)를 받는다. 해지 링크 · `List-Unsubscribe` 머리글은 플러그인이 붙인다 (`email`, docs/이메일.md)
-- `server`, `uses`: 서버 코드와 쓰는 확장 지점 (`event:<무늬>`, `job:<이름>`, `action:<이름>`, `archive:read`, `archive:restore`, `login:<이름>`, `delegate:<대상 종류>`). 객체설계 12장
+- `server`, `uses`: 서버 코드와 쓰는 확장 지점 (`event:<무늬>`, `job:<이름>`, `action:<이름>`, `login:<이름>`, `delegate:<대상 종류>`). 객체설계 12장
 
 ## 켜기·설정
 
@@ -35,10 +35,10 @@ plugins/<이름>/
 
 ```
 pnpm plugin                                   들어 있는 플러그인과 상태
-pnpm plugin enable sync-github                켜기 (쓰는 권한을 보여주고 허락)
-pnpm plugin set sync-github repo me/archive   값 넣기
-echo -n "<토큰>" | pnpm plugin set sync-github token   비밀값은 표준 입력으로
-pnpm plugin sync-github check                 관리 동작
+pnpm plugin enable messenger-telegram                              켜기 (쓰는 권한을 보여주고 허락)
+pnpm plugin set messenger-telegram siteUrl https://blog.example.com   값 넣기
+echo -n "<토큰>" | pnpm plugin set messenger-telegram token           비밀값은 표준 입력으로
+pnpm plugin messenger-telegram connect                             관리 동작
 ```
 
 - 플러그인 코드는 환경 변수를 직접 읽지 않는다. 이 Moida의 웹 주소 · 공통 앱 도메인은 `moida.site()`(`SiteOrigins { web, apps, owns(주소) }`, 플러그인 API 0.20)로 묻는다 (`email`: 바깥 주소를 비우면 웹 주소, 다른 호스트면 경고)
@@ -54,7 +54,7 @@ pnpm plugin sync-github check                 관리 동작
 ## 지켜야 할 것
 
 - 웹 화면은 `react`와 자기 폴더 안의 파일만, 서버 코드는 `node:*`와 `apps/server/src/plugin-api`만 import한다 (`pnpm check`가 막는다). 웹 화면의 테스트(`web/*.test.ts`)만 `node:*`를 더 쓴다: 웹으로 복사돼 웹 테스트(`apps/web`의 `node --test`)로 돌고, 타입만 지우고 돌므로 매개변수 속성(`constructor(private x)`) 같은 문법은 쓰지 않는다
-- 외부 서비스 호출은 `BaseGateway`를 상속한 클래스 하나에 모은다. 테스트는 가짜 서버로 (예: `sync-github/server/fake-github.ts`)
+- 외부 서비스 호출은 `BaseGateway`를 상속한 클래스 하나에 모은다. 테스트는 가짜 서버로 (예: 텔레그램은 테스트용 Bot API `apps/server/src/testing/telegram.api.test.ts`)
 - 화면이 받는 값은 `settings`(공개 설정)와 `context`(자리마다 정해진 값, `post.after`는 글 id·주소·제목)뿐이다
 - 설정이 비어 있으면 방문자에게는 아무것도 보이지 않게 한다 (`context.preview`일 때만 안내)
 - 로그인 플러그인은 "누구인지"만 알려준다. 주인인지는 코어가 정하므로, 주인이 계정 화면에서 연결한 계정으로만 로그인된다 (확장 지점 `login:<이름>`은 플러그인 API 약속이라 남겨 둔다. 쓰던 `login-github`은 2026-11-28에 지웠다: 관리자 로그인은 메일 + 비밀번호)

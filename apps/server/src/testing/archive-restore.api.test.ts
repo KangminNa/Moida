@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import {
   ArchiveFile,
@@ -324,8 +324,6 @@ function assertSameFiles(actual: readonly ArchiveFile[], wanted: readonly Archiv
   for (const file of actual)
     assert.equal(file.asText(), expected.get(file.path)?.asText(), file.path);
   for (const file of actual) assert.ok(file.body.equals(expected.get(file.path)?.body as Buffer));
-  for (const file of actual)
-    assert.equal(file.isPrivateArea(), expected.get(file.path)?.isPrivateArea(), file.path);
 }
 
 let source: Moida;
@@ -773,34 +771,6 @@ describe('두 복원이 겹치면', () => {
     assert.match(failed.reason.message, /빈 Moida에만/);
     assertSameFiles(await moida.files(), exported);
   });
-
-  test('복원 중에는 내보내기가 끝나기를 기다린다: 절반만 복원된 모습을 보지 않는다', async () => {
-    const moida = await boot('steady');
-    let release = (): void => {};
-    const hold = new Promise<void>((resolve) => {
-      release = resolve;
-    });
-    let locked = (): void => {};
-    const taken = new Promise<void>((resolve) => {
-      locked = resolve;
-    });
-    const restoring = moida.api.service(Database).transaction(async (tx) => {
-      await tx`SELECT pg_advisory_xact_lock(hashtextextended('platform.archive.restore', 0))`;
-      locked();
-      await hold;
-    });
-    await taken;
-    let read = false;
-    const reading = moida.restores.steadyRead(async () => {
-      read = true;
-    });
-    await new Promise((resolve) => setTimeout(resolve, 150));
-    assert.equal(read, false);
-    release();
-    await restoring;
-    await reading;
-    assert.equal(read, true);
-  });
 });
 
 describe('다른 묶음', () => {
@@ -904,86 +874,5 @@ describe('moida-admin restore (표준 입력의 zip)', () => {
     const twice = admin(moida, ['--apply'], zip);
     assert.equal(twice.status, 1);
     assert.match(twice.stderr, /빈 Moida에만/);
-  });
-});
-
-/** 플러그인의 가짜 GitHub. 서버 코드는 src 밖을 가져오지 못해 실행 중에 불러온다 (플러그인 등록과 같은 길) */
-interface FakeGithub {
-  isPrivate: boolean;
-  start(): Promise<string>;
-  stop(): Promise<void>;
-  filesAt(branch: string): Map<string, string>;
-}
-
-describe('sync-github: 저장소에서 복원', () => {
-  let fake: FakeGithub;
-  let apiUrl: string;
-
-  const connect = async (moida: Moida): Promise<void> => {
-    const { api, owner } = moida;
-    ok(await api.request('POST', '/api/plugins/sync-github/enable', owner));
-    ok(
-      await api.request('PUT', '/api/plugins/sync-github/settings', owner, {
-        values: { repo: 'me/backup', token: 't0ken', branch: 'main', apiUrl },
-      }),
-    );
-  };
-  const run = (moida: Moida, action: string) =>
-    moida.api.request('POST', `/api/plugins/sync-github/actions/${action}`, moida.owner);
-
-  before(async () => {
-    const entry = resolve(process.cwd(), '../../plugins/sync-github/server/fake-github');
-    const loaded = require(entry) as { FakeGithub: new () => FakeGithub };
-    fake = new loaded.FakeGithub();
-    apiUrl = await fake.start();
-    await connect(source);
-    const pushed = ok(await run(source, 'sync-now'));
-    assert.equal(pushed.ok, true, String(pushed.message));
-  });
-  after(() => fake.stop());
-
-  test('빈 Moida의 동기화는 백업을 지우지 않고 복원을 가리킨다', async () => {
-    const moida = await boot('plugin');
-    await connect(moida);
-    const backup = fake.filesAt('main');
-    const refused = ok(await run(moida, 'sync-now'));
-    assert.equal(refused.ok, false);
-    assert.match(String(refused.message), /비어 있는 Moida라 동기화를 멈췄어요/);
-    assert.match(String(refused.details), /restore-preview/);
-    assert.deepEqual(fake.filesAt('main'), backup);
-
-    const preview = ok(await run(moida, 'restore-preview'));
-    assert.equal(preview.ok, true, preview.message as string);
-    assert.match(String(preview.message), /세션 7개 · 원문 3개 · 선 3개$/);
-    assert.equal(await moida.rows(), 0);
-
-    const restored = ok(await run(moida, 'restore'));
-    assert.equal(restored.ok, true, restored.message as string);
-    assert.match(String(restored.details), /기기는 다시 연결/);
-    assertSameFiles(await moida.files(), exported);
-
-    const synced = ok(await run(moida, 'sync-now'));
-    assert.equal(synced.message, '바뀐 것이 없어요');
-    assert.deepEqual(fake.filesAt('main'), backup);
-
-    const twice = await run(moida, 'restore');
-    assert.equal(twice.status, 422);
-    assert.match(twice.text, /빈 Moida에만/);
-    const visitor = await moida.api.request('POST', '/api/plugins/sync-github/actions/restore');
-    assert.equal(visitor.status, 403);
-  });
-
-  test('write 권한을 가진 기기도 복원하지 못한다 (주인만)', async () => {
-    const moida = await boot('writer');
-    await connect(moida);
-    const writer = await moida.device('writer', ['write']);
-    for (const action of ['restore-preview', 'restore']) {
-      const res = await fetch(`${moida.api.baseUrl}/api/plugins/sync-github/actions/${action}`, {
-        method: 'POST',
-        headers: { authorization: `Bearer ${writer}` },
-      });
-      assert.equal(res.status, 403, await res.text());
-    }
-    assert.equal(await moida.rows(), 0);
   });
 });

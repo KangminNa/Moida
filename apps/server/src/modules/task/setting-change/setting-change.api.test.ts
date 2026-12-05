@@ -534,15 +534,15 @@ describe('설정 바꾸기: 플러그인 설정 (D)', () => {
       const { plugins } = await call(token, 'get_settings', { kind: 'plugins' });
       const listed = (plugins as Json[]).find((p) => p.name === 'browser-tabs') as Json;
       assert.equal(listed.enabled, true);
-      const sync = (plugins as Json[]).find((p) => p.name === 'sync-github') as Json;
-      const secret = (sync.settings as Json[]).find((s) => s.key === 'token') as Json;
+      const bot = (plugins as Json[]).find((p) => p.name === 'messenger-telegram') as Json;
+      const secret = (bot.settings as Json[]).find((s) => s.key === 'token') as Json;
       assert.deepEqual(['value' in secret, typeof secret.set], [false, 'boolean']);
 
       const off = await tool(token, 'propose_setting', {
         request_id: randomUUID(),
         setting: 'plugin',
         op: 'edit',
-        target_name: 'sync-github',
+        target_name: 'messenger-telegram',
         fields: { token: 'x' },
         note: '왜',
       });

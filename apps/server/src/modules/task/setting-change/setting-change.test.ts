@@ -335,17 +335,17 @@ describe('ProposeSettingInput (D)', () => {
     const plugin = propose({
       setting: 'plugin',
       op: 'edit',
-      target_name: 'sync-github',
+      target_name: 'messenger-telegram',
       fields: { repo: 'x' },
     });
-    assert.deepEqual([plugin.targetName, plugin.version], ['sync-github', 0]);
+    assert.deepEqual([plugin.targetName, plugin.version], ['messenger-telegram', 0]);
     const change = plugin.change(plugin.fields, []);
     assert.deepEqual(change.payload(), {
       setting: 'plugin',
       op: 'edit',
       body: { repo: 'x' },
       changes: [],
-      target_name: 'sync-github',
+      target_name: 'messenger-telegram',
     });
   });
 

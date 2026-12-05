@@ -26,7 +26,7 @@ import { MoidaApp } from './moida-app';
 //   pnpm plugin enable <플러그인>                 켜기 (쓰는 권한을 보여주고 허락)
 //   pnpm plugin disable <플러그인>                끄기
 //   pnpm plugin set <플러그인> <설정> [값]         값 넣기. 값을 빼면 표준 입력에서 읽음 (비밀값용)
-//   pnpm plugin <플러그인> <동작>                  관리 동작 (예: sync-github check)
+//   pnpm plugin <플러그인> <동작>                  관리 동작 (예: messenger-telegram connect)
 //   pnpm secret:rotate                           저장된 비밀값을 지금 서버 키로 다시 암호화 (순서는 .env.example)
 //   pnpm run restore < 백업.zip                  백업 zip을 검사하고 무엇이 몇 개 들어올지 보여줌. 아무것도 쓰지 않음
 //   pnpm run restore --apply < 백업.zip          빈 Moida에 정말 들여옴

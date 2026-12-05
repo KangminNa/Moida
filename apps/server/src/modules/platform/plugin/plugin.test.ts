@@ -4,10 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, beforeEach, describe, test } from 'node:test';
 import { ApiClient } from '../../../testing/api-client';
-import { ArchiveQuery } from '../archive/archive.query';
-import { ArchiveRestoreService } from '../archive/archive-restore.service';
 import { OwnerActor, VisitorActor } from '../base/actor';
-import { BlobStore } from '../base/blob-store';
 import { Database } from '../base/database';
 import { Forbidden, RuleViolation } from '../base/errors';
 import { DomainEvent } from '../base/event';
@@ -24,8 +21,6 @@ import { PluginRegistry } from './plugin-registry';
 // 플러그인 목록 파일 검사, 비밀값 암호화, DB에 저장하는 켜기·끄기·설정.
 
 const db = new Database();
-const archive = new ArchiveQuery(db);
-const restore = new ArchiveRestoreService(db, archive, new BlobStore(db));
 const box = SecretBox.fromEnv({ MOIDA_SECRET_KEY: SecretBox.newKey() });
 const owner = new OwnerActor('s', 'u');
 after(async () => {
@@ -190,7 +185,7 @@ describe('PluginService (DB)', () => {
   test('켜기·설정·끄기가 DB에 남고, 비밀값은 암호화돼 저장된다', async () => {
     const root = mkdtempSync(join(tmpdir(), 'moida-plugins-'));
     makePlugin(root, 'test-giscus', sample('test-giscus'), ['web/Box.tsx']);
-    const registry = await PluginRegistry.boot(root, db.sql, archive, box, restore);
+    const registry = await PluginRegistry.boot(root, db.sql, box);
     const plugins = new PluginService(db, registry, box);
 
     await assert.rejects(plugins.enable(new VisitorActor(), 'test-giscus'), Forbidden);
@@ -220,7 +215,7 @@ describe('PluginService (DB)', () => {
     const root = mkdtempSync(join(tmpdir(), 'moida-plugins-'));
     const v1 = { name: 'test-grow', version: '0.1.0', moida: '>=0.1' };
     makePlugin(root, 'test-grow', v1);
-    const first = await PluginRegistry.boot(root, db.sql, archive, box, restore);
+    const first = await PluginRegistry.boot(root, db.sql, box);
     await new PluginService(db, first, box).enable(owner, 'test-grow');
 
     mkdirSync(join(root, 'test-grow', 'server'), { recursive: true });
@@ -229,14 +224,12 @@ describe('PluginService (DB)', () => {
       ...v1,
       version: '0.2.0',
       server: 'server/plugin.ts',
-      uses: ['archive:read'],
+      uses: ['job:grow'],
     });
-    const upgraded = await PluginRegistry.boot(root, db.sql, archive, box, restore);
+    const upgraded = await PluginRegistry.boot(root, db.sql, box);
     const m = upgraded.manifest('test-grow');
     assert.ok(m);
-    assert.deepEqual(m.needsGrant(new Set(upgraded.state('test-grow')?.grantedUses)), [
-      'archive:read',
-    ]);
+    assert.deepEqual(m.needsGrant(new Set(upgraded.state('test-grow')?.grantedUses)), ['job:grow']);
     assert.equal(upgraded.state('test-grow')?.isActiveFor(m), false);
   });
 });
@@ -259,7 +252,7 @@ describe('PluginRegistry: 운영 이미지', () => {
        class Compiled extends BasePlugin { register(moida) { moida.addAction('hello', {}); } }
        exports.default = Compiled;`,
     );
-    const registry = await PluginRegistry.boot(root, db.sql, archive, box, restore);
+    const registry = await PluginRegistry.boot(root, db.sql, box);
     await new PluginService(db, registry, box).enable(owner, 'test-compiled');
     assert.equal(registry.problem('test-compiled'), null);
     assert.ok(registry.action('test-compiled', 'hello'));
@@ -280,7 +273,7 @@ describe('PluginRegistry: 불러오기 실패', () => {
     mkdirSync(join(dir, 'server'));
     // 짝이 맞지 않는 괄호 (2026-11-19 browser-tabs의 남은 `};`처럼)
     writeFileSync(join(dir, 'server', 'plugin.ts'), 'export default class X {\n};\n}\n');
-    const registry = await PluginRegistry.boot(root, db.sql, archive, box, restore);
+    const registry = await PluginRegistry.boot(root, db.sql, box);
     await new PluginService(db, registry, box).enable(owner, 'test-broken');
 
     const problem = registry.problem('test-broken');
@@ -339,7 +332,7 @@ describe('서버 키 교체 (DB)', () => {
 
   /** plugins 폴더 하나와, 그 폴더를 읽는 서비스 */
   async function serviceFor(root: string, withBox: SecretBox): Promise<PluginService> {
-    const registry = await PluginRegistry.boot(root, db.sql, archive, withBox, restore);
+    const registry = await PluginRegistry.boot(root, db.sql, withBox);
     return new PluginService(db, registry, withBox);
   }
 

@@ -970,13 +970,13 @@ describe('write 기기와 관리 일', () => {
           { name: '가로챔', siteUrl: 'https://evil.example', version: siteVersion },
         ],
         ['PUT', '/api/space/hosted-apps', { on: true, version: siteVersion }],
-        ['POST', '/api/plugins/sync-github/enable'],
+        ['POST', '/api/plugins/messenger-telegram/enable'],
         [
           'PUT',
-          '/api/plugins/sync-github/settings',
+          '/api/plugins/messenger-telegram/settings',
           { values: { apiUrl: 'https://evil.example' } },
         ],
-        ['POST', '/api/plugins/sync-github/actions/check'],
+        ['POST', '/api/plugins/messenger-telegram/actions/connect'],
         ['GET', '/api/auth/links'],
         ['DELETE', '/api/auth/links/github'],
       ];

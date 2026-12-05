@@ -157,8 +157,8 @@ export class Database implements OnApplicationShutdown {
   }
 
   /**
-   * 시간 제한 없는 트랜잭션. 복원(쓰기)과 복원을 피하는 읽기(steadyRead) 두 곳만 쓴다:
-   * 큰 복원은 오래 걸리고, steadyRead는 읽는 동안 잠금만 쥐고 쉰다. 새 자리에 쓰기 전에 일을 나눌 수 있는지 먼저 본다.
+   * 시간 제한 없는 트랜잭션. 보관 파일 복원 한 곳만 쓴다 (큰 복원은 오래 걸린다).
+   * 새 자리에 쓰기 전에 일을 나눌 수 있는지 먼저 본다.
    * SET LOCAL이라 이 트랜잭션이 끝나면 연결은 LIMITS로 돌아간다
    */
   unlimitedTransaction<T>(work: (tx: Sql) => Promise<T>): Promise<T> {

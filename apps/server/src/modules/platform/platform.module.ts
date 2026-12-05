@@ -130,14 +130,9 @@ import { OutboxWorker } from './worker/outbox-worker';
     {
       // 들어 있는 플러그인을 시작할 때 모두 읽고(목록 파일이 틀리면 서버가 뜨지 않음), 켜짐·설정은 DB에서
       provide: PluginRegistry,
-      useFactory: (
-        db: Database,
-        archive: ArchiveQuery,
-        box: SecretBox,
-        restore: ArchiveRestoreService,
-      ) =>
-        PluginRegistry.boot(resolve(process.cwd(), '../../plugins'), db.sql, archive, box, restore),
-      inject: [Database, ArchiveQuery, SecretBox, ArchiveRestoreService],
+      useFactory: (db: Database, box: SecretBox) =>
+        PluginRegistry.boot(resolve(process.cwd(), '../../plugins'), db.sql, box),
+      inject: [Database, SecretBox],
     },
     { provide: APP_FILTER, useClass: DomainErrorFilter },
   ],
