@@ -12,3 +12,12 @@ export const FORMAT: Record<Subscription['format'], string> = {
   list: '자료 목록',
   calendar: '날짜순 달력',
 };
+
+// 검색 첫 화면의 고르는 말 (E안). 누르면 그 말로 검색한다
+export const CATEGORIES = ['행사', '여행', '정책', '날씨', '교통', '생활'] as const;
+
+export const EXAMPLES = [
+  '아이랑 갈 만한 겨울 축제',
+  '이번 달 무료 전시',
+  '제주 12월 행사',
+] as const;

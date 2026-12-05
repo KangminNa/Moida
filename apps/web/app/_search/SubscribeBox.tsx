@@ -46,28 +46,34 @@ export function SubscribeBox({ q }: { q: string }) {
   return (
     <section className="search-letter" aria-label="메일로 구독">
       <h2>이 검색을 메일로 받기</h2>
+      <p className="note">새 카드가 모였을 때만 보내요</p>
       <div className="search-letter-row">
-        <select
-          className="input"
-          value={cadence}
-          onChange={(e) => setCadence(e.target.value as Cadence)}
-          aria-label="받는 때"
-        >
-          <option value="weekly">{CADENCE.weekly}</option>
-          <option value="daily">{CADENCE.daily}</option>
-        </select>
-        <select
-          className="input"
-          value={format}
-          onChange={(e) => setFormat(e.target.value as Format)}
-          aria-label="받는 모양"
-        >
-          {(Object.keys(FORMAT) as Format[]).map((f) => (
-            <option key={f} value={f}>
-              {FORMAT[f]}
-            </option>
+        <fieldset className="chips" aria-label="받는 때">
+          {(['daily', 'weekly'] as const).map((c) => (
+            <button
+              key={c}
+              className="chip"
+              type="button"
+              aria-pressed={cadence === c}
+              onClick={() => setCadence(c)}
+            >
+              {CADENCE[c]}
+            </button>
           ))}
-        </select>
+        </fieldset>
+        <fieldset className="chips" aria-label="받는 모양">
+          {(Object.keys(FORMAT) as Format[]).map((f) => (
+            <button
+              key={f}
+              className="chip"
+              type="button"
+              aria-pressed={format === f}
+              onClick={() => setFormat(f)}
+            >
+              {FORMAT[f]}
+            </button>
+          ))}
+        </fieldset>
         <button
           className="cta"
           type="button"

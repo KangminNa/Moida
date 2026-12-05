@@ -1,13 +1,19 @@
 import { period } from './CardHits';
 import type { Article } from './types';
 
+/** 한국어 글을 1분에 읽는 글자 수 (어림) */
+const CHARS_PER_MIN = 500;
+
 /** 글 하나: 제목 · 한 문단 · 한눈에 · 항목(카드마다 출처) · 함께 볼 것 · 짧게 */
 export function ArticleBody({ article }: { article: Article }) {
   const b = article.body;
   const source = new Map(article.sources.map((s) => [s.cardId, s]));
+  const text = [b.title, b.lead, ...b.glance, ...b.items.flatMap((i) => [i.title, ...i.lines])];
+  const minutes = Math.max(1, Math.round(text.join('').length / CHARS_PER_MIN));
   return (
     <article className="search-article">
       <header>
+        <span className="search-tag">AI로 정리한 글 · {minutes}분</span>
         <h1>{b.title}</h1>
         <small>
           {new Date(article.createdAt).toLocaleDateString('ko-KR', { timeZone: 'Asia/Seoul' })}

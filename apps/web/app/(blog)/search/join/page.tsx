@@ -18,6 +18,9 @@ export default async function SearchJoinPage({ searchParams }: Props) {
     <SearchFrame signedIn={false}>
       <section className="panel-card member-card" aria-label="가입 · 로그인">
         <h1>가입 · 로그인</h1>
+        {back.startsWith('/search?q=') && (
+          <p className="member-hint">메일 코드 하나로 가입하면 이 글을 바로 받아요.</p>
+        )}
         {terms?.open ? (
           <JoinPanel terms={terms} back={back} />
         ) : (
