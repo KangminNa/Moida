@@ -25,9 +25,11 @@ import { CardController } from './item/card.api';
 import { CardQuery } from './item/card.query';
 import { CardService } from './item/card.service';
 import { CardRenderGateway } from './item/card-render.gateway';
+import { ExportController } from './item/export.api';
 import { ItemController } from './item/item.api';
 import { ItemQuery } from './item/item.query';
 import { ItemService } from './item/item.service';
+import { ItemExportQuery } from './item/item-export.query';
 import { PenpotImportService } from './item/penpot-import.service';
 import { RoomKeyController } from './key/room-key.api';
 import { RoomKeyQuery } from './key/room-key.query';
@@ -78,6 +80,7 @@ import { WorkshopTools } from './workshop-tools';
     GrantService,
     JoinService,
     ItemQuery,
+    ItemExportQuery,
     ItemService,
     PenpotImportService,
     CommentService,
@@ -140,6 +143,7 @@ import { WorkshopTools } from './workshop-tools';
     JoinLinkController,
     WorkshopMemberController,
     ItemController,
+    ExportController,
     CardController,
     CommentController,
     SuggestionController,

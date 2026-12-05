@@ -115,6 +115,9 @@ export function RoomPanel({
                 </button>
               </>
             )}
+            <a className="ghost" href={`/api/rooms/${id}/export`} download>
+              내보내기 (zip)
+            </a>
             <button
               type="button"
               className="ghost"

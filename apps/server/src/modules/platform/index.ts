@@ -73,6 +73,7 @@ export { ValueList } from './base/value-list';
 export { VerifyCodes } from './base/verify-codes';
 export { ZipFile } from './base/zip-file';
 export { ZipLimits, ZipReader } from './base/zip-reader';
+export { type ZipPart, ZipStream } from './base/zip-stream';
 export {
   type ApprovedCall,
   BaseCapability,

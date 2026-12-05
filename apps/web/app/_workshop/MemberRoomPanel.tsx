@@ -46,6 +46,11 @@ export function MemberRoomPanel({
         </div>
         <div className="row">
           {room.kind === 'design' && !room.archived && <PenpotLink roomId={room.id} />}
+          {edit && (
+            <a className="ghost" href={`/api/rooms/${room.id}/export`} download>
+              내보내기 (zip)
+            </a>
+          )}
           <a className="ghost" href="/w">
             내 작업
           </a>
