@@ -5,16 +5,18 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api, uploadFile } from '../_lib/client-api';
 import { useAction } from '../_lib/use-action';
-import { when } from '../_task/labels';
+import { BoardActions } from './BoardActions';
+import { BoardSide } from './BoardSide';
+import { BoardStage } from './BoardStage';
+import { fileProblem, pastedName, takesFileVersion } from './board-drop';
 import { CardMaker, cardImages } from './CardMaker';
-import { CommentsBox } from './CommentsBox';
-import { FilePick } from './FilePick';
+import { DropAsk } from './DropAsk';
 import { ItemDetail } from './ItemDetail';
-import { BY_LABELS, ITEM_KIND_LABELS } from './labels';
 import { useBoard } from './live';
 import { PenpotImport } from './PenpotImport';
 import { type PostDraft, PostForm } from './PostForm';
 import type { Comment, Item, Room } from './types';
+import './work.css';
 
 /** 이 화면에서 할 수 있는 것 (관리자는 모두, 회원은 참여 권한만큼. 서버가 다시 본다) */
 export type BoardMay = {
@@ -30,8 +32,9 @@ export type BoardMay = {
   who: string;
 };
 
-// 작업의 결과물 (docs/작업장.md 12.5): 새 글(블로그) · 파일 올리기 · 카드뉴스 만들기(W4b), 결과물 목록(새것부터), 연 결과물(?item=)의 버전 · 댓글,
-// 아무것도 열지 않았으면 작업 전체의 댓글. 관리자 콘솔과 회원 화면이 함께 쓴다 (길이 같다: api/rooms/:id/…)
+// 작업의 결과물 (docs/작업장.md 12.5, F안 보드): 결과물마다 프레임 한 장과 옆 칸(고른 결과물의 버전 · 댓글, 없으면 작업 전체의 댓글).
+// 더하기는 새 글(블로그) · 파일 올리기 · 카드뉴스(W4b) · Penpot, 끌어 놓기 · 붙여넣기도 된다 (프레임 위면 새 버전을 묻는다).
+// 결과물을 열면(?item=) 그 결과물 하나. 관리자 콘솔과 회원 화면이 함께 쓴다 (길이 같다: api/rooms/:id/…)
 export function RoomBoard({
   room,
   itemId,
@@ -48,9 +51,10 @@ export function RoomBoard({
   const router = useRouter();
   const board = useBoard(room.id, may.live);
   const save = useAction();
-  const [writing, setWriting] = useState(false);
-  const [penpot, setPenpot] = useState(false);
-  const [carding, setCarding] = useState(false);
+  const [adding, setAdding] = useState<'post' | 'card' | 'penpot' | null>(null);
+  const [selected, setSelected] = useState<string | null>(null);
+  const [ask, setAsk] = useState<{ file: File; target: Item } | null>(null);
+  const [refused, setRefused] = useState<string | null>(null);
   const b = board.data;
   const writable = may.write && !room.archived;
 
@@ -67,23 +71,35 @@ export function RoomBoard({
       { done: '글 저장', reload: board.reload },
     );
     if (reply?.ok) {
-      setWriting(false);
+      setAdding(null);
       router.push(hrefOf(reply.data.id));
     }
     return !!reply?.ok;
   }
 
-  function upload(file: File) {
-    void save.run(
-      'upload',
-      () =>
-        uploadFile<Item>(
-          `/api/rooms/${room.id}/files?${new URLSearchParams({ name: file.name })}`,
-          file,
-          'application/octet-stream',
-        ),
-      { done: '파일 올림', reload: board.reload },
+  /** 파일 하나 올리기: itemId가 있으면 그 결과물의 새 버전 */
+  async function upload(file: File, target: Item | null) {
+    const q = new URLSearchParams({ name: file.name, ...(target ? { itemId: target.id } : {}) });
+    const reply = await save.run(
+      target ? `upload-${target.id}` : 'upload',
+      () => uploadFile<Item>(`/api/rooms/${room.id}/files?${q}`, file, 'application/octet-stream'),
+      { done: target ? `${target.title} 새 버전` : '파일 올림', reload: board.reload },
     );
+    if (reply?.ok) setSelected(reply.data.id);
+  }
+
+  /** 놓은 · 붙여 넣은 파일: 하나를 파일 결과물 위에 놓았으면 묻고, 아니면 새 결과물로 차례로 */
+  async function received(files: File[], target: Item | null) {
+    const named = files.map(pastedName);
+    const bad = named.map((f) => fileProblem(f, room.kind)).find(Boolean) ?? null;
+    setRefused(bad);
+    const fine = named.filter((f) => !fileProblem(f, room.kind));
+    const [one] = fine;
+    if (fine.length === 1 && one && target && takesFileVersion(target)) {
+      setAsk({ file: one, target });
+      return;
+    }
+    for (const file of fine) await upload(file, null);
   }
 
   if (!b)
@@ -93,65 +109,68 @@ export function RoomBoard({
       <p className="label-mono loading">불러오는 중…</p>
     );
 
+  if (itemId)
+    return (
+      <div className="room-board">
+        <div className="row">
+          <Link className="ghost" href={hrefOf(null)}>
+            보드로
+          </Link>
+        </div>
+        <ItemDetail
+          key={itemId}
+          room={room}
+          itemId={itemId}
+          comments={b.comments}
+          canWrite={may.write}
+          canComment={may.comment}
+          mayResolve={may.resolve}
+          live={may.live}
+          who={may.who}
+          images={cardImages(b.items)}
+          reloadBoard={board.reload}
+        />
+      </div>
+    );
+
+  const picked = b.items.find((it) => it.id === selected) ?? null;
   return (
     <div className="room-board">
-      {writable && !writing && (
-        <div className="row">
-          {room.kind === 'blog' && (
-            <button type="button" className="cta small" onClick={() => setWriting(true)}>
-              새 글
-            </button>
-          )}
-          <FilePick
-            kind={room.kind}
-            label="파일 올리기"
-            busy={save.busy !== null}
-            onPick={upload}
-          />
-          <button
-            type="button"
-            className="ghost"
-            aria-expanded={carding}
-            onClick={() => setCarding((open) => !open)}
-          >
-            카드뉴스 만들기
-          </button>
-          {room.kind === 'design' && (
-            <button
-              type="button"
-              className="ghost"
-              aria-expanded={penpot}
-              onClick={() => setPenpot((open) => !open)}
-            >
-              Penpot에서 가져오기
-            </button>
-          )}
-        </div>
+      {writable && adding === null && (
+        <BoardActions
+          room={room}
+          busy={save.busy !== null}
+          onWrite={() => setAdding('post')}
+          onUpload={(file) => void upload(file, null)}
+          onCard={() => setAdding('card')}
+          onPenpot={() => setAdding('penpot')}
+        />
       )}
-      {writable && penpot && room.kind === 'design' && (
+      {writable && adding === 'penpot' && room.kind === 'design' && (
         <PenpotImport
           roomId={room.id}
           onDone={(item) => {
+            setAdding(null);
             void board.reload();
             router.push(hrefOf(item.id));
           }}
         />
       )}
-      {writable && carding && (
+      {writable && adding === 'card' && (
         <CardMaker
           roomId={room.id}
           itemId={null}
           start={{ templateId: '', cards: [] }}
           images={cardImages(b.items)}
           onDone={(item) => {
-            setCarding(false);
+            setAdding(null);
             void board.reload();
             router.push(hrefOf(item.id));
           }}
-          onClose={() => setCarding(false)}
+          onClose={() => setAdding(null)}
         />
       )}
-      {writing && (
+      {adding === 'post' && (
         <PostForm
           start={{ title: '', body: '' }}
           withNote={false}
@@ -160,71 +179,56 @@ export function RoomBoard({
           onSubmit={post}
           onClose={() => {
             save.clear();
-            setWriting(false);
+            setAdding(null);
           }}
         />
       )}
-      {!writing && save.problem && <p className="error">{save.problem}</p>}
-      {itemId && (
-        <>
-          <div className="row">
-            <Link className="ghost" href={hrefOf(null)}>
-              목록으로
-            </Link>
-          </div>
-          <ItemDetail
-            key={itemId}
-            room={room}
-            itemId={itemId}
-            comments={b.comments}
-            canWrite={may.write}
-            canComment={may.comment}
-            mayResolve={may.resolve}
-            live={may.live}
-            who={may.who}
-            images={cardImages(b.items)}
-            reloadBoard={board.reload}
-          />
-        </>
-      )}
-      {b.items.length === 0 ? (
-        <p className="rows-empty">결과물 없음</p>
-      ) : (
-        <ul className="list" aria-label="결과물">
-          {b.items.map((it) => {
-            const v = it.versions[0];
-            return (
-              <li
-                key={it.id}
-                className="list-cell app-row"
-                aria-current={it.id === itemId ? 'true' : undefined}
-              >
-                <div className="item-main">
-                  <b>
-                    {it.title} <span className="pill">{ITEM_KIND_LABELS[it.kind]}</span>
-                  </b>
-                  <small>
-                    {v ? `v${v.n} · ${BY_LABELS[v.byKind]} · ${when(v.createdAt)}` : '버전 없음'}
-                  </small>
-                </div>
-                <Link className="ghost" href={hrefOf(it.id)}>
-                  열기
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      )}
-      {!itemId && (
-        <CommentsBox
-          roomId={room.id}
-          comments={b.comments.filter((c) => c.itemVersionId === null)}
-          itemVersionId={null}
+      {adding !== 'post' && save.problem && <p className="error">{save.problem}</p>}
+      {refused && <p className="error">{refused}</p>}
+      <div className="board">
+        <BoardStage
+          items={b.items}
+          comments={b.comments}
+          selected={selected}
+          hint={
+            writable
+              ? `결과물 ${b.items.length}개 · 끌어 놓기 · 붙여넣기로 올려요`
+              : `결과물 ${b.items.length}개`
+          }
+          canDrop={writable && adding === null}
+          onSelect={setSelected}
+          onOpen={(id) => router.push(hrefOf(id))}
+          onFiles={(files, target) => void received(files, target)}
+        />
+        <BoardSide
+          room={room}
+          item={picked}
+          comments={b.comments}
+          href={picked ? hrefOf(picked.id) : null}
           canComment={may.comment && !room.archived}
+          canUpload={writable}
           mayResolve={may.resolve}
           reload={board.reload}
         />
-      )}
+        {ask && (
+          <DropAsk
+            file={ask.file}
+            targetTitle={ask.target.title}
+            busy={save.busy !== null}
+            onVersion={() => {
+              const { file, target } = ask;
+              setAsk(null);
+              void upload(file, target);
+            }}
+            onNew={() => {
+              const { file } = ask;
+              setAsk(null);
+              void upload(file, null);
+            }}
+            onCancel={() => setAsk(null)}
+          />
+        )}
+      </div>
     </div>
   );
 }
