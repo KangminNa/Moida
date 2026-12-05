@@ -4,7 +4,6 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { Database, OutboxWorker } from '../modules/platform';
 import { ReviewJob } from '../modules/workshop';
 import { ApiClient, type ApiResult, type TestUser } from './api-client';
-import { pauseGateReviewer } from './gate-reviewer';
 
 // 검토 먼저 (docs/작업장.md 14.6, W3e-2): 관리자가 작업에 켜면 회원 · 에이전트의 새 버전마다 검토가 줄 서고,
 // 2분 뒤 그 버전이 아직 마지막이면 검토자 에이전트의 일(room_review)이 열린다. 교정은 review_id를 붙인 제안 · 댓글,
@@ -20,7 +19,6 @@ let db: Database;
 let runner: string;
 let worker: OutboxWorker;
 let job: ReviewJob;
-let restoreReviewer: (() => Promise<void>) | undefined;
 
 function ok(res: ApiResult, status = 200): Json {
   assert.equal(res.status, status, res.text);
@@ -105,7 +103,8 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   db = api.service(Database);
-  restoreReviewer = await pauseGateReviewer(db);
+  // 검토자 에이전트가 이 일을 맡으니 멈추지 않는다 (pauseGateReviewer를 쓰지 않는다). 앞 파일이 멈췄으면 깨운다
+  await db.sql`UPDATE task.agents SET status = 'active' WHERE preset = 'reviewer' AND deleted_at IS NULL`;
   worker = api.service(OutboxWorker);
   job = api.service(ReviewJob);
   const { version } = (await api.get('/api/space')).json() as { version: number };
@@ -125,7 +124,6 @@ before(async () => {
   );
 });
 after(async () => {
-  await restoreReviewer?.();
   await api.close();
 });
 beforeEach(async () => {
