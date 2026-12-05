@@ -453,3 +453,150 @@
     justify-content: center;
   }
 }
+
+/* 작업 기억: 칸을 두 줄로, 쓴 양 막대 */
+.brief-used {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  color: var(--faint);
+  font-size: 0.75rem;
+}
+
+.brief-bar {
+  flex: 0 0 200px;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--raised);
+  overflow: hidden;
+}
+
+.brief-bar i {
+  display: block;
+  height: 100%;
+  background: var(--accent);
+}
+
+.brief-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 16px 28px;
+}
+
+.brief-sec h3 {
+  margin: 0 0 6px;
+  font-size: 0.8125rem;
+}
+
+.brief-sec ul,
+.brief-ended {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.brief-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 4px 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+}
+
+.brief-line:hover {
+  background: var(--subtle);
+}
+
+.brief-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.brief-prop {
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 0.75rem;
+}
+
+.brief-who {
+  flex: none;
+  padding-top: 2px;
+  color: var(--faint);
+  font-size: 0.6875rem;
+}
+
+.brief-acts {
+  display: flex;
+  gap: 6px;
+}
+
+.brief-end {
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--faint);
+  font: inherit;
+  font-size: 0.75rem;
+  cursor: pointer;
+  opacity: 0;
+}
+
+.brief-line:hover .brief-end,
+.brief-end:focus-visible {
+  opacity: 1;
+}
+
+/* 참여: 얼굴 · 이름 · 권한 · 빼기 */
+.people-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 4px;
+  border-bottom: 1px solid var(--line);
+}
+
+.people-row > .stack {
+  flex: 1;
+  min-width: 0;
+}
+
+.face {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.people-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+@media (max-width: 720px) {
+  .brief-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .brief-end {
+    opacity: 1;
+  }
+}

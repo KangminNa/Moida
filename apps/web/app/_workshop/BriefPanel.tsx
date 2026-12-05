@@ -4,6 +4,7 @@ import { api } from '../_lib/client-api';
 import { useAction } from '../_lib/use-action';
 import { share, when } from '../_task/labels';
 import { BriefForm } from './BriefForm';
+import './work.css';
 import { BRIEF_SECTION_LABELS, BRIEF_SECTIONS, BY_LABELS } from './labels';
 import { useBrief } from './live';
 import type { BriefLine } from './types';
@@ -54,17 +55,20 @@ export function BriefPanel({ roomId, live }: { roomId: string; live: boolean }) 
   }
 
   const row = (l: BriefLine) => (
-    <li key={l.id} className="list-cell">
-      <div className="item-main">
+    <li key={l.id} className="brief-line">
+      <span className="brief-text">
         <span className="pre-wrap">{l.body}</span>
-        <small>
-          {BY_LABELS[l.byKind]} · {when(l.createdAt)}
-          {l.endedAt && ` · 끝냄 ${when(l.endedAt)}`}
-        </small>
-        {l.proposedEnd && <p className="note">에이전트가 끝내자고 함: {l.proposedEnd}</p>}
-      </div>
+        {l.proposedEnd && (
+          <span className="brief-prop">
+            <span className="board-ai">AI</span> 끝낼 것 제안: {l.proposedEnd}
+          </span>
+        )}
+      </span>
+      <small className="brief-who">
+        {l.byKind === 'agent' ? 'AI' : BY_LABELS[l.byKind]} · {when(l.endedAt ?? l.createdAt)}
+      </small>
       {b.writable && !l.endedAt && (
-        <div className="row">
+        <span className="brief-acts">
           {l.proposedEnd ? (
             <>
               <button
@@ -77,7 +81,7 @@ export function BriefPanel({ roomId, live }: { roomId: string; live: boolean }) 
               </button>
               <button
                 type="button"
-                className="ghost"
+                className="ghost small"
                 disabled={change.busy !== null}
                 onClick={() => settle(l, false)}
               >
@@ -87,14 +91,14 @@ export function BriefPanel({ roomId, live }: { roomId: string; live: boolean }) 
           ) : (
             <button
               type="button"
-              className="ghost"
+              className="brief-end"
               disabled={change.busy !== null}
               onClick={() => end(l)}
             >
               끝내기
             </button>
           )}
-        </div>
+        </span>
       )}
     </li>
   );
@@ -103,19 +107,30 @@ export function BriefPanel({ roomId, live }: { roomId: string; live: boolean }) 
     <section className="stack" aria-label="기억">
       <p className="note">
         에이전트가 이 작업의 일을 받을 때 함께 받는 기억이에요. 줄은 고치지 않고, 바뀌면 끝내고 새로
-        써요 · {b.used.toLocaleString()}/{b.max.toLocaleString()}자 ({share(b.used, b.max)})
+        써요{b.writable ? ' · 회원은 보기만' : ''}
       </p>
+      <div className="brief-used">
+        <span>
+          끝내지 않은 줄 {b.used.toLocaleString()}자 / {b.max.toLocaleString()}자 (
+          {share(b.used, b.max)})
+        </span>
+        <span className="brief-bar" aria-hidden="true">
+          <i style={{ width: `${Math.min(100, (b.used / Math.max(1, b.max)) * 100)}%` }} />
+        </span>
+      </div>
       {b.lines.length === 0 && <p className="rows-empty">아직 기억 없음</p>}
-      {BRIEF_SECTIONS.map((s) => {
-        const lines = b.lines.filter((l) => l.section === s);
-        if (lines.length === 0) return null;
-        return (
-          <div key={s} className="stack">
-            <b>{BRIEF_SECTION_LABELS[s]}</b>
-            <ul className="list">{lines.map(row)}</ul>
-          </div>
-        );
-      })}
+      <div className="brief-grid">
+        {BRIEF_SECTIONS.map((s) => {
+          const lines = b.lines.filter((l) => l.section === s);
+          if (lines.length === 0) return null;
+          return (
+            <div key={s} className="brief-sec">
+              <h3>{BRIEF_SECTION_LABELS[s]}</h3>
+              <ul>{lines.map(row)}</ul>
+            </div>
+          );
+        })}
+      </div>
       {change.problem && <p className="error">{change.problem}</p>}
       {b.writable && (
         <BriefForm
@@ -130,7 +145,7 @@ export function BriefPanel({ roomId, live }: { roomId: string; live: boolean }) 
       {b.ended.length > 0 && (
         <details>
           <summary className="note">끝낸 줄 {b.ended.length}개 (최근)</summary>
-          <ul className="list">{b.ended.map(row)}</ul>
+          <ul className="brief-ended">{b.ended.map(row)}</ul>
         </details>
       )}
     </section>

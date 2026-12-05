@@ -7,6 +7,7 @@ import { GRANT_STATE_LABELS, ROLE_LABELS, ROLES } from '../../../_workshop/label
 import { useRoomKeys } from '../../../_workshop/live';
 import type { GrantLine, Role, RoomDetail } from '../../../_workshop/types';
 import { InviteBox } from './InviteBox';
+import '../../../_workshop/work.css';
 
 const CONFLICT = '이미 바뀐 참여예요. 최신 내용을 다시 읽었어요';
 
@@ -137,9 +138,12 @@ export function RoomPeople({ detail, reload }: { detail: RoomDetail; reload: () 
         {live.length === 0 ? (
           <p className="rows-empty">아직 참여한 사람 없음</p>
         ) : (
-          <ul className="list">
+          <ul className="people-list">
             {live.map((g) => (
-              <li key={g.id} className="list-cell app-row">
+              <li key={g.id} className="people-row">
+                <span className="face" aria-hidden="true">
+                  {(g.email ?? '?').slice(0, 1)}
+                </span>
                 <div className="stack">
                   {who(g)}
                   {aiOf(g)}
