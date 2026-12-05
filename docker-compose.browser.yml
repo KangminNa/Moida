@@ -1,24 +1,24 @@
 # 브라우저 에이전트 (선택). 운영 구성에 더해 쓴다: .env에 COMPOSE_FILE=docker-compose.prod.yml:docker-compose.browser.yml
-# 서버 브라우저(neko 이미지의 Chromium)를 띄우고, 서버 러너를 그 네트워크 안에 넣는다: 러너에게 브라우저는 127.0.0.1이라
+# 서버 브라우저(Debian + Xvfb + Google Chrome, browser/Dockerfile)를 띄우고, 서버 러너를 그 네트워크 안에 넣는다: 러너에게 브라우저는 127.0.0.1이라
 # Chrome의 Host 검사를 지나고, CDP는 컨테이너 밖으로 열리지 않는다.
 # 화면은 콘솔(운영 › 브라우저)에서 HTTPS로 본다: 서버가 전용 망(browser)으로 조종 중계(9223)에 붙어 그림을 받고
-# 클릭 · 입력을 보내고 사이트 세션을 지운다. 밖으로 여는 포트도 비밀번호도 없다 (neko의 실시간 영상은 2026-11-14에 지웠다)
+# 클릭 · 입력을 보내고 사이트 세션을 지운다. 밖으로 여는 포트도 비밀번호도 없다
 services:
   browser:
     build:
       context: .
-      dockerfile: browser/Dockerfile   # neko 3.2.0 (amd64 · arm64)
+      dockerfile: browser/Dockerfile   # Google Chrome (amd64 · arm64), 2026-12-06 neko Chromium에서 바꿈
     image: moida-browser:${MOIDA_IMAGE_TAG:-${CAIRN_IMAGE_TAG:-dev}}
     restart: unless-stopped
     logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
-    shm_size: 1g    # Chromium은 --disable-dev-shm-usage로 /dev/shm 대신 /tmp를 써서 탭이 많아도 늘릴 까닭이 없다 (browser/chromium.conf)
+    shm_size: 1g    # Chromium은 --disable-dev-shm-usage로 /dev/shm 대신 /tmp를 써서 탭이 많아도 늘릴 까닭이 없다 (browser/supervisord.conf)
     # 넘치면 브라우저만 죽는다 (시험: 쉬면 약 250MB, 화면을 보면 약 290MB). 1GB였을 때 무거운 편집기 탭 여러 개로 한도에 닿아
     # Playwright MCP의 붙기가 30초를 넘겼다 (2026-11-30). 서버(24GB)에 여유가 있어 6GB로
     mem_limit: 6g
     networks: [browser]   # 서버와만 붙는 망. 웹 · DB · 일꾼은 이 망에 없어 조종 중계(9223)에 닿지 않는다
     volumes:
-      - browser-profile:/home/neko/.config/chromium   # 로그인 유지
-      - browser-downloads:/home/neko/moida-downloads   # 사이트 일의 내려받기 (러너와 함께 본다, 검색 S8 (b))
+      - chrome-profile:/home/chrome/profile   # 로그인 유지 (Chrome으로 바꾸며 새 볼륨: 옛 browser-profile은 Chromium 것)
+      - browser-downloads:/home/chrome/moida-downloads   # 사이트 일의 내려받기 (러너와 함께 본다, 검색 S8 (b))
 
   # 서버: 콘솔 화면을 위해 브라우저의 전용 망에도 붙는다 (러너가 같은 이름으로 서버를 찾는다)
   server:
@@ -37,9 +37,9 @@ services:
         condition: service_started
     environment:
       MOIDA_BROWSER_URL: http://127.0.0.1:9222
-      # 사이트 일의 내려받기 (검색 S8 (b)): Chromium이 /home/neko/moida-downloads에 쓴 파일을 러너가 결과물로 올리고 지운다
+      # 사이트 일의 내려받기 (검색 S8 (b)): Chrome이 /home/chrome/moida-downloads에 쓴 파일을 러너가 결과물로 올리고 지운다
       MOIDA_BROWSER_DOWNLOADS: /var/moida/browser-downloads
-      MOIDA_BROWSER_DOWNLOADS_AT: /home/neko/moida-downloads
+      MOIDA_BROWSER_DOWNLOADS_AT: /home/chrome/moida-downloads
       # 로그인된 브라우저 옆 러너는 자유 인터넷에 나가지 않는다 (D5, 2026-12-03): 러너 · AI CLI는 프록시로 모델 API만,
       # 서버(MCP)와 브라우저(CDP)에는 바로. 사이트에는 브라우저가 닿고, 관문이 그 일의 허용 출처만 지나게 한다.
       # AI CLI에는 셸이 없어 프록시를 비켜 갈 길이 없다. 공개 조사는 로그인 없는 둘러보기 일로 맡긴다
@@ -72,5 +72,5 @@ networks:
   browser: {}   # 서버 브라우저 전용 (바깥 인터넷은 나간다: 브라우저 · 서버 러너가 쓴다)
 
 volumes:
-  browser-profile:
+  chrome-profile:
   browser-downloads:

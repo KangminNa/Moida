@@ -5,7 +5,7 @@ import { CdpFilter, GateScope } from './cdp-filter';
 
 // 브라우저 내려받기 (검색 S8 (b)): 관문이 자리를 정하고 이 일의 탭에서 시작한 것만 센다
 describe('GateDownloads', () => {
-  const place = new DownloadPlace('/var/moida/downloads', '/home/neko/moida-downloads');
+  const place = new DownloadPlace('/var/moida/downloads', '/home/chrome/moida-downloads');
 
   test('Playwright의 설정은 관문의 자리로 바꿔 보내고, 연결이 열리면 먼저 자리를 정한다', () => {
     const downloads = new GateDownloads(place);
@@ -26,13 +26,13 @@ describe('GateDownloads', () => {
       method: 'Browser.setDownloadBehavior',
       params: {
         behavior: 'allowAndName',
-        downloadPath: '/home/neko/moida-downloads',
+        downloadPath: '/home/chrome/moida-downloads',
         eventsEnabled: true,
         browserContextId: 'c1',
       },
     });
     const [opening] = filter.opened();
-    assert.equal(JSON.parse(opening ?? '{}').params.downloadPath, '/home/neko/moida-downloads');
+    assert.equal(JSON.parse(opening ?? '{}').params.downloadPath, '/home/chrome/moida-downloads');
   });
 
   test('자리가 없으면 내려받기를 막는다', () => {

@@ -300,7 +300,7 @@ flowchart LR
 | 쿼리와 마이그레이션 | drizzle-orm(쿼리 빌더로만), postgres.js, dbmate | 마이그레이션은 SQL 그대로 두고, 표 인터페이스는 DB에서 생성합니다. 라이브러리는 `platform/base` 안에서만 씁니다 |
 | AI 연결 | MCP(`@modelcontextprotocol/sdk`, Streamable HTTP), OAuth 2.1 | 어떤 AI 클라이언트든 같은 입구로 붙고, 권한을 토큰에 담습니다 |
 | 에이전트 | Claude Code CLI, Codex CLI, `@playwright/mcp` | 공식 CLI의 에이전트 루프를 그대로 쓰고, 러너는 가두고 이어 주는 일만 합니다 |
-| 격리 | Docker 칸, egress 허용 목록 프록시, neko(Chromium, CDP) | 코드와 브라우저 일은 내 서버 안에서 돌지만 바깥으로는 허락한 곳만 나갑니다 |
+| 격리 | Docker 칸, egress 허용 목록 프록시, Google Chrome(CDP) | 코드와 브라우저 일은 내 서버 안에서 돌지만 바깥으로는 허락한 곳만 나갑니다 |
 | 웹 | Next.js App Router, React, unified(remark, rehype-sanitize) | 콘솔은 React, 앱 화면은 앱 코드의 정적 파일에 데이터 블록을 붙여 격리해 보냅니다 |
 | 품질 | Biome, tsc, knip, `node:test`, 자체 검사(모듈 경계 · 구조 · 규칙 · 스킬) | 규칙을 문서에만 두지 않고 `pnpm check`가 막습니다 |
 | 배포 | Docker Compose | 서버 한 대에서 `git pull && docker compose up -d --build`로 업데이트합니다 |
