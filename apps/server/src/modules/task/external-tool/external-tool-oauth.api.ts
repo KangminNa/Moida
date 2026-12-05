@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
 import {
   type Actor,
+  CrossSiteEntry,
   CurrentActor,
   DomainError,
   Forbidden,
@@ -46,6 +47,7 @@ export class ExternalToolOAuthController {
     return this.oauth.setClient(actor, OAuthClientInput.from(id, body));
   }
 
+  @CrossSiteEntry()
   @Get('oauth/callback')
   async callback(
     @CurrentActor() actor: Actor,

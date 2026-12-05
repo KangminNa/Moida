@@ -1,6 +1,7 @@
 import { Body, Controller, Get, HttpCode, Param, Post, Req, Res } from '@nestjs/common';
 import {
   type Actor,
+  CrossSiteEntry,
   CurrentActor,
   DomainError,
   Forbidden,
@@ -45,6 +46,7 @@ export class ApiConnectorOAuthController {
     return this.oauth.start(actor, VersionInput.from(id, body));
   }
 
+  @CrossSiteEntry()
   @Get('oauth/callback')
   async callback(
     @CurrentActor() actor: Actor,

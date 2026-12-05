@@ -2,6 +2,7 @@ import { Controller, Delete, Get, Param, Req, Res } from '@nestjs/common';
 import {
   type Actor,
   Cookies,
+  CrossSiteEntry,
   CurrentActor,
   DomainError,
   type HttpRequest,
@@ -73,6 +74,7 @@ export class ExternalLoginController {
    * 돌아온 곳. 브라우저가 직접 여는 주소라 실패도 JSON 대신 화면으로 돌려보낸다:
    * 로그인 실패는 /login?error=…, 연결 실패는 돌아갈 곳?error=…
    */
+  @CrossSiteEntry()
   @Get('login/:method/callback')
   async callback(
     @CurrentActor() actor: Actor,

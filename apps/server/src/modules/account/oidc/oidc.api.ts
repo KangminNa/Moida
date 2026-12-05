@@ -1,5 +1,11 @@
 import { Body, Controller, Get, Header, HttpCode, Post, Req, Res } from '@nestjs/common';
-import { type Actor, CurrentActor, type HttpRequest, type HttpResponse } from '../../platform';
+import {
+  type Actor,
+  CrossSiteEntry,
+  CurrentActor,
+  type HttpRequest,
+  type HttpResponse,
+} from '../../platform';
 import { OidcAuthorizeInput, OidcBearerInput, OidcTokenInput } from './oidc.input';
 import { OidcQuery } from './oidc.query';
 import { OidcService } from './oidc.service';
@@ -24,6 +30,7 @@ export class OidcController {
     return this.oidc.jwks(actor);
   }
 
+  @CrossSiteEntry()
   @Get('authorize')
   async authorize(
     @CurrentActor() actor: Actor,

@@ -1,5 +1,11 @@
 import { Body, Controller, Get, Header, HttpCode, Post, Req, Res } from '@nestjs/common';
-import { type Actor, CurrentActor, type HttpRequest, type HttpResponse } from '../../platform';
+import {
+  type Actor,
+  CrossSiteEntry,
+  CurrentActor,
+  type HttpRequest,
+  type HttpResponse,
+} from '../../platform';
 import { AuthorizeInput, RegisterClientInput, RevokeTokenInput, TokenInput } from './device.input';
 import { DeviceQuery } from './device.query';
 import { DeviceService } from './device.service';
@@ -42,6 +48,7 @@ export class OAuthController {
     return (await this.service.registerClient(actor, input, req.ip ?? '')).view();
   }
 
+  @CrossSiteEntry()
   @Get('oauth/authorize')
   async authorize(
     @CurrentActor() actor: Actor,

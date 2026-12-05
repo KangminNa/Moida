@@ -22,7 +22,8 @@
 
 | 항목 | 규칙 |
 |---|---|
-| 주소 | 명사 복수형. 상태를 바꾸는 동작은 `POST /:id/<동사>` |
+| 주소 | 명사 복수형. 상태를 바꾸는 동작은 `POST /:id/<동사>`. **GET은 읽기만 한다** (기록 · 횟수 · 바깥 호출 · 초대 만들기도 쓰기다, GET 정리 2026-12-06) |
+| 다른 사이트에서 온 요청 | 쓰기(POST · PUT · PATCH · DELETE)는 로그인 쿠키가 있으면 `Sec-Fetch-Site: cross-site` · 다른 `Origin`이면 403 `origin`. GET · HEAD는 `cross-site`면 쿠키를 보지 않고 방문자로 다룬다 (G1). 예외는 바깥 사이트가 보내 주는 로그인 흐름의 입구(`@CrossSiteEntry()`: `/oauth/authorize` · `/oidc/authorize` · 외부 로그인 · 커넥터 · API 커넥터의 OAuth 돌아오는 곳)뿐이고, 그 흐름은 state · PKCE · 한 번 쓰는 코드로 따로 확인한다 |
 | 버전 | REST는 웹과 함께 배포하므로 주소에 버전을 두지 않는다. MCP는 필드 추가만 하고, 깨지는 변경은 새 도구 이름으로 만들며 스킬을 함께 고친다 |
 | 생성 | `requestId`로 중복을 막는다 |
 | 수정 | `version`으로 낙관적 잠금. 어긋나면 409 |

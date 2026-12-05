@@ -1,8 +1,10 @@
 import { type CanActivate, type ExecutionContext, Injectable, Logger } from '@nestjs/common';
+import { Reflector } from '@nestjs/core';
 import {
   type Actor,
   AgentActor,
   Cookies,
+  CROSS_SITE_ENTRY,
   Forbidden,
   type HttpRequest,
   RoomKeys,
@@ -24,7 +26,10 @@ import { SpaceQuery } from '../space/space.query';
 // 회원 쿠키의 쓰기 출처는 회원이 쓰는 컨트롤러의 platform SameSiteGuard가 본다 (회원은 권한이 없어 그 밖의 쓰기는 Service가 막는다).
 // AI의 입구는 /mcp 하나다: Bearer 토큰은 REST(/api)에서 요청자가 되지 않아 방문자와 같다.
 // REST의 관리 일에 권한 확인이 하나 빠져도 AI 토큰은 닿지 않게 구조로 막는다 (2026-11-06).
-// 누구인지 정하는 것 말고 막는 일은 하나뿐이다: 로그인 쿠키로 오는 쓰기 요청의 출처 확인.
+// 누구인지 정하는 것 말고 막는 일은 둘이다: 로그인 쿠키로 오는 쓰기 요청의 출처 확인, 그리고
+// 다른 사이트의 링크로 연 GET(Sec-Fetch-Site: cross-site)은 쿠키를 보지 않고 방문자로 둔다 (GET 정리 G1, 2026-12-06:
+// SameSite=Lax 쿠키는 맨 위 이동에 실려, 링크 하나로 로그인한 사람의 이름으로 읽기 · 기록 · 횟수 쓰기가 일어나지 않게).
+// 바깥 사이트가 보내 주는 로그인 흐름(OAuth · OIDC 승인과 돌아오는 곳)만 platform `@CrossSiteEntry()`로 예외다.
 // 그 밖의 권한은 Service 첫 줄에서 확인한다 (/mcp는 기기나 살아 있는 작업이 아니면 401).
 // 알아본 로그인 · 기기는 마지막 접근을 남긴다 (보안 화면, Service가 5분에 한 번만 적는다).
 // 마지막 접근을 적지 못해도 요청은 막지 않는다 (서버 로그에 남긴다).
@@ -44,6 +49,7 @@ export class ActorGuard implements CanActivate {
     private readonly members: MemberQuery,
     private readonly memberSessions: MemberService,
     private readonly roomKeys: RoomKeys,
+    private readonly reflector: Reflector,
   ) {}
 
   async canActivate(context: ExecutionContext): Promise<boolean> {
@@ -73,8 +79,27 @@ export class ActorGuard implements CanActivate {
       Cookies.read(request, WebSession.COOKIE)
     )
       await this.assertSameSite(request);
+    if (ActorGuard.crossSiteRead(request) && !this.entry(context)) return true;
     await this.fromCookies(request);
     return true;
+  }
+
+  /** 다른 사이트에서 온 읽기 요청 (링크 · 그림 · 리다이렉트로 연 것). 주소창에 직접 친 것은 none */
+  private static crossSiteRead(request: HttpRequest): boolean {
+    return (
+      ActorGuard.READS.has(request.method.toUpperCase()) &&
+      String(request.headers['sec-fetch-site'] ?? '') === 'cross-site'
+    );
+  }
+
+  /** 바깥 사이트가 보내 주는 로그인 흐름의 입구인가 (platform `@CrossSiteEntry()`) */
+  private entry(context: ExecutionContext): boolean {
+    return (
+      this.reflector.getAllAndOverride<boolean>(CROSS_SITE_ENTRY, [
+        context.getHandler(),
+        context.getClass(),
+      ]) === true
+    );
   }
 
   /**

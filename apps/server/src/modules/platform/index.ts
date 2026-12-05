@@ -101,6 +101,7 @@ export { FailedEventInput } from './failed-event/failed-event.input';
 export { FailedEventQuery } from './failed-event/failed-event.query';
 export { FailedEventService } from './failed-event/failed-event.service';
 export { Cookies } from './http/cookies';
+export { CROSS_SITE_ENTRY, CrossSiteEntry } from './http/cross-site-entry';
 export { CurrentActor } from './http/current-actor';
 export { HostGate } from './http/host-gate';
 export { HttpSetup } from './http/http-setup';
