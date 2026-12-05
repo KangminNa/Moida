@@ -60,11 +60,15 @@ async function room(daily = 20): Promise<Json> {
   return r;
 }
 
+/** 맞는 일이 나올 때까지 빌린다. 전체 시험에서는 앞 시험들의 일이 대기열에 남아 있어 비워 가며 찾는다 */
 async function jobOf(match: (j: Json) => boolean): Promise<Json> {
-  for (let i = 0; i < 5; i++) {
+  let empty = 0;
+  for (let i = 0; i < 100 && empty < 3; i++) {
     const { jobs } = await tool(runner, 'next_jobs', { limit: 5 });
     const found = (jobs as Json[]).find(match);
     if (found) return found;
+    if ((jobs as Json[]).length > 0) continue;
+    empty += 1;
     await drain();
   }
   throw new Error('일을 빌리지 못했다');

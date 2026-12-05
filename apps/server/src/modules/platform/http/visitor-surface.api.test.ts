@@ -162,7 +162,6 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/publish-places': 403,
   // 서명한 링크로만 (틀리면 404)
   'GET /api/letter-images/:token': 404,
-  'GET /api/search': 400,
   'GET /api/search/go/:queryId/:cardId': 400,
   'GET /api/search/plan': 400,
   'GET /api/search/judgments/key': 400,
