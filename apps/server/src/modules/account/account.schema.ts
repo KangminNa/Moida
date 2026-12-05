@@ -1,9 +1,10 @@
 // 자동으로 만든 파일이라 고치지 않는다. 마이그레이션 뒤 pnpm db:rows로 다시 만든다 (scripts/db-rows.mjs).
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
-import { inet, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { DeviceScope, OauthTokenKind, SpaceMemberRole, TermKind } from './account.tables';
+import { customType, inet, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import type { DeviceScope, OauthTokenKind, OidcCodeSubjectKind, SpaceMemberRole, TermKind } from './account.tables';
 
+const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const accountSchema = pgSchema('account');
 
 /** account.device_tokens */
@@ -95,6 +96,34 @@ export const oauthTokens = accountSchema.table('oauth_tokens', {
   scopes: text('scopes').array().notNull(),
   expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),
   revoked_at: timestamp('revoked_at', { withTimezone: true }),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** account.oidc_codes */
+export const oidcCodes = accountSchema.table('oidc_codes', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  code_hash: text('code_hash').notNull(),
+  client_id: text('client_id').notNull(),
+  subject_kind: text('subject_kind').$type<OidcCodeSubjectKind>().notNull(),
+  subject_id: uuid('subject_id').notNull(),
+  redirect_uri: text('redirect_uri').notNull(),
+  nonce: text('nonce'),
+  code_challenge: text('code_challenge'),
+  expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),
+  used_at: timestamp('used_at', { withTimezone: true }),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** account.oidc_keys */
+export const oidcKeys = accountSchema.table('oidc_keys', {
+  id: uuid('id').notNull(),
+  kid: text('kid').notNull(),
+  private_ciphertext: byteaColumn('private_ciphertext').notNull(),
+  private_nonce: byteaColumn('private_nonce').notNull(),
+  public_jwk: jsonb('public_jwk').notNull(),
+  version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 

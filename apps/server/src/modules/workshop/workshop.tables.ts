@@ -137,6 +137,39 @@ export interface JoinLinkRow {
 }
 export type JoinLinkNew = Partial<JoinLinkRow> & Pick<JoinLinkRow, 'id' | 'space_id' | 'role' | 'token_hash' | 'expires_at'>;
 
+/** workshop.penpot_members.role (값 목록 CHECK) */
+export const PENPOT_MEMBER_ROLE = ['viewer', 'editor'] as const;
+export type PenpotMemberRole = (typeof PENPOT_MEMBER_ROLE)[number];
+/** workshop.penpot_members */
+export interface PenpotMemberRow {
+  id: string;
+  space_id: string;
+  room_id: string;
+  member_id: string;
+  role: PenpotMemberRole | null;
+  joined: boolean;
+  invite_ciphertext: Buffer | null;
+  invite_nonce: Buffer | null;
+  error: string | null;
+  version: number;
+  updated_at: Date;
+}
+export type PenpotMemberNew = Partial<PenpotMemberRow> & Pick<PenpotMemberRow, 'id' | 'space_id' | 'room_id' | 'member_id'>;
+
+/** workshop.penpot_settings */
+export interface PenpotSettingRow {
+  id: string;
+  space_id: string;
+  token_ciphertext: Buffer | null;
+  token_nonce: Buffer | null;
+  profile_email: string | null;
+  checked_at: Date | null;
+  error: string | null;
+  version: number;
+  updated_at: Date;
+}
+export type PenpotSettingNew = Partial<PenpotSettingRow> & Pick<PenpotSettingRow, 'id' | 'space_id'>;
+
 /** workshop.rooms.kind (값 목록 CHECK) */
 export const ROOM_KIND = ['blog', 'design'] as const;
 export type RoomKind = (typeof ROOM_KIND)[number];
@@ -155,5 +188,7 @@ export interface RoomRow {
   version: number;
   created_at: Date;
   updated_at: Date;
+  penpot_team_id: string | null;
+  penpot_project_id: string | null;
 }
 export type RoomNew = Partial<RoomRow> & Pick<RoomRow, 'id' | 'space_id' | 'kind' | 'name'>;

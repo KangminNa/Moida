@@ -1,6 +1,7 @@
 'use client';
 
 import { ROLE_LABELS, ROLES, ROOM_KIND_LABELS } from './labels';
+import { PenpotLink } from './PenpotLink';
 import { RoomBoard } from './RoomBoard';
 import type { Role, Room } from './types';
 
@@ -30,9 +31,12 @@ export function MemberRoomPanel({
           </h1>
           <p>{[room.goal, `${ROLE_LABELS[role]} 권한`].filter(Boolean).join(' · ')}</p>
         </div>
-        <a className="ghost" href="/w">
-          내 작업
-        </a>
+        <div className="row">
+          {room.kind === 'design' && !room.archived && <PenpotLink roomId={room.id} />}
+          <a className="ghost" href="/w">
+            내 작업
+          </a>
+        </div>
       </header>
       <RoomBoard
         room={room}

@@ -108,6 +108,39 @@ export interface OauthTokenRow {
 }
 export type OauthTokenNew = Partial<OauthTokenRow> & Pick<OauthTokenRow, 'id' | 'device_id' | 'kind' | 'token_hash' | 'expires_at'>;
 
+/** account.oidc_codes.subject_kind (값 목록 CHECK) */
+export const OIDC_CODE_SUBJECT_KIND = ['owner', 'member'] as const;
+export type OidcCodeSubjectKind = (typeof OIDC_CODE_SUBJECT_KIND)[number];
+/** account.oidc_codes */
+export interface OidcCodeRow {
+  id: string;
+  space_id: string;
+  code_hash: string;
+  client_id: string;
+  subject_kind: OidcCodeSubjectKind;
+  subject_id: string;
+  redirect_uri: string;
+  nonce: string | null;
+  code_challenge: string | null;
+  expires_at: Date;
+  used_at: Date | null;
+  version: number;
+  created_at: Date;
+}
+export type OidcCodeNew = Partial<OidcCodeRow> & Pick<OidcCodeRow, 'id' | 'space_id' | 'code_hash' | 'client_id' | 'subject_kind' | 'subject_id' | 'redirect_uri' | 'expires_at'>;
+
+/** account.oidc_keys */
+export interface OidcKeyRow {
+  id: string;
+  kid: string;
+  private_ciphertext: Buffer;
+  private_nonce: Buffer;
+  public_jwk: unknown;
+  version: number;
+  created_at: Date;
+}
+export type OidcKeyNew = Partial<OidcKeyRow> & Pick<OidcKeyRow, 'id' | 'kid' | 'private_ciphertext' | 'private_nonce' | 'public_jwk'>;
+
 /** account.settings */
 export interface SettingRow {
   space_id: string;

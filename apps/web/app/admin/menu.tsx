@@ -161,6 +161,7 @@ export const MENU = [
       { href: AI_HREF, name: 'AI 계정', icon: 'key' },
       { href: '/admin/external-tools', name: '커넥터', icon: 'plug' },
       { href: '/admin/site', name: '사이트', icon: 'site' },
+      { href: '/admin/penpot', name: 'Penpot', icon: 'puzzle' },
       { href: '/admin/notices', name: '알림', icon: 'bell' },
       { href: '/admin/session-tidy', name: '세션 정리', icon: 'session' },
       { href: '/admin/account', name: '계정', icon: 'user' },

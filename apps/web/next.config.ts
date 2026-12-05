@@ -3,7 +3,7 @@ import { deployEnv } from './app/_lib/deploy-env';
 import { devOrigins } from './app/_lib/dev-origins';
 import { SCREEN_HEADERS, WEB_ROUTES } from './app/_lib/screen-headers';
 
-// 외부 주소는 하나: /api · /mcp · /oauth · /.well-known · /share 는 서버로, 나머지는 웹.
+// 외부 주소는 하나: /api · /mcp · /oauth · /oidc · /.well-known · /share 는 서버로, 나머지는 웹.
 // 운영에서는 리버스 프록시가 나누고, 웹 하나만 열어 둔 개발 환경에서는 여기서 서버로 넘긴다.
 const server = process.env.API_URL ?? 'http://localhost:4000';
 
@@ -83,6 +83,8 @@ const config: NextConfig = {
       { source: '/mcp', destination: `${server}/mcp` },
       { source: '/oauth/:path*', destination: `${server}/oauth/:path*` },
       { source: '/.well-known/:path*', destination: `${server}/.well-known/:path*` },
+      // Penpot 로그인의 OIDC 제공자 (작업장 W2c). issuer가 <사이트>/oidc
+      { source: '/oidc/:path*', destination: `${server}/oidc/:path*` },
       // 결과물 공유 링크 (기획서 결정 2026-11-19). 파일과 격리 머리글은 서버가 낸다
       { source: '/share/:token', destination: `${server}/api/output-shares/open/:token` },
     ];

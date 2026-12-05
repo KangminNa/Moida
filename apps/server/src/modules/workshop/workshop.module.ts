@@ -1,5 +1,5 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
-import { BlobStore, EventCatalog } from '../platform';
+import { BlobStore, CoreWorkers, EventCatalog, MemberSeats, SecretRotation } from '../platform';
 import { TaskModule } from '../task';
 import { CommentController } from './comment/comment.api';
 import { CommentService } from './comment/comment.service';
@@ -12,6 +12,12 @@ import { ItemController } from './item/item.api';
 import { ItemQuery } from './item/item.query';
 import { ItemService } from './item/item.service';
 import { WorkshopMemberController } from './member/workshop-member.api';
+import { PenpotSettingsController, RoomPenpotController } from './penpot/penpot.api';
+import { PenpotGateway } from './penpot/penpot.gateway';
+import { PenpotQuery } from './penpot/penpot.query';
+import { PenpotSettingService } from './penpot/penpot-setting.service';
+import { PenpotSyncHandler } from './penpot/penpot-sync.handler';
+import { PenpotSyncService } from './penpot/penpot-sync.service';
 import { RoomController } from './room/room.api';
 import { RoomQuery } from './room/room.query';
 import { RoomService } from './room/room.service';
@@ -21,7 +27,7 @@ import { WorkshopNotices } from './workshop-notices';
 import { WorkshopTools } from './workshop-tools';
 
 // 작업장 (Moida 4, docs/작업장.md): 작업(room)마다 사람(주인 · 회원)과 에이전트가 결과를 판으로 쌓는다.
-// W1b-1: 작업 · 참여(초대 · 참여 링크 · 승인) · 회원의 작업 보기. W1b-2: 결과물 · 판 · 댓글 · 파일 올리기. W1b-3: 에이전트의 작업 도구(room · room_put · room_comment). W2a: 글 같이 쓰기(쓰는 중 상태, platform CollabHub). 회원은 account에 있고 주소는 platform MemberDirectory로 읽는다
+// W1b-1: 작업 · 참여(초대 · 참여 링크 · 승인) · 회원의 작업 보기. W1b-2: 결과물 · 판 · 댓글 · 파일 올리기. W1b-3: 에이전트의 작업 도구(room · room_put · room_comment). W2a: 글 같이 쓰기(쓰는 중 상태, platform CollabHub). W2c: Penpot 맞추기(팀 · 초대 · 역할, 열기 길). 회원은 account에 있고 주소는 platform MemberDirectory로 읽는다
 @Module({
   imports: [TaskModule],
   providers: [
@@ -34,6 +40,15 @@ import { WorkshopTools } from './workshop-tools';
     CommentService,
     ItemDraftQuery,
     ItemDraftService,
+    {
+      // Penpot (W2c): 주소는 MOIDA_PENPOT_URL (account의 OIDC와 같은 값). 없으면 Penpot 연결이 꺼져 있다
+      provide: PenpotGateway,
+      useFactory: () => PenpotGateway.fromEnv(process.env),
+    },
+    PenpotQuery,
+    PenpotSettingService,
+    PenpotSyncService,
+    PenpotSyncHandler,
     WorkshopNotices,
     WorkshopCollab,
     WorkshopTools,
@@ -46,6 +61,8 @@ import { WorkshopTools } from './workshop-tools';
     WorkshopMemberController,
     ItemController,
     CommentController,
+    PenpotSettingsController,
+    RoomPenpotController,
   ],
   exports: [WorkshopTools],
 })
@@ -53,6 +70,11 @@ export class WorkshopModule implements OnModuleInit {
   constructor(
     private readonly blobs: BlobStore,
     private readonly items: ItemQuery,
+    private readonly workers: CoreWorkers,
+    private readonly seats: MemberSeats,
+    private readonly rotation: SecretRotation,
+    private readonly penpotSync: PenpotSyncHandler,
+    private readonly penpotSettings: PenpotSettingService,
   ) {}
 
   onModuleInit(): void {
@@ -61,5 +83,12 @@ export class WorkshopModule implements OnModuleInit {
     this.blobs.registerUse(['workshop.item_versions.blob_hash'], (actor, hashes) =>
       this.items.usedBlobs(actor, hashes),
     );
+    // Penpot (W2c): 참여 · 작업이 바뀌면 팀을 맞추고, 디자인 작업에 참여한 회원만 Penpot에 로그인한다 (account의 OIDC가 묻는다)
+    for (const topic of PenpotSyncHandler.TOPICS) this.workers.on(topic, this.penpotSync);
+    this.seats.register({
+      has: (sql, spaceId, memberId, tool) =>
+        tool === 'penpot' ? PenpotQuery.seat(sql, spaceId, memberId) : Promise.resolve(false),
+    });
+    this.rotation.register('Penpot 토큰', (actor) => this.penpotSettings.resealSecrets(actor));
   }
 }

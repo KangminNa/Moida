@@ -3,6 +3,7 @@ import type {
   ItemBoardView,
   ItemView,
 } from '../../../server/src/modules/workshop/item/item.view';
+import type { PenpotSettingsView } from '../../../server/src/modules/workshop/penpot/penpot.view';
 import type {
   GrantLineView,
   GrantListView,
@@ -31,6 +32,8 @@ export type MemberRoomList = ReturnType<MemberRoomListView['toJSON']>;
 export type Item = ReturnType<ItemView['toJSON']>;
 export type ItemBoard = ReturnType<ItemBoardView['toJSON']>;
 export type Comment = ReturnType<CommentView['toJSON']>;
+/** Penpot 연결 설정과 회원마다 맞추기 상태 (W2c) */
+export type PenpotSettings = ReturnType<PenpotSettingsView['toJSON']>;
 /** 판 하나 */
 export type ItemVersion = Item['versions'][number];
 /** 참여 권한 */

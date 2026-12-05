@@ -13,14 +13,14 @@ import { RequestTrace } from './request-trace';
 // 알 수 없는 오류(우리 버그)는 스택을 요청 번호와 함께 서버 로그에 남기고, 응답에는 번호만 싣는다 (리팩토링 6단계):
 //   500 { code: 'internal', message: '서버 오류예요 (요청 번호 …)', requestId }
 //
-// 거부된 접근(보안 기록 `access.denied`, 2026-11-15): /api · /mcp · /oauth에서 401 · 403 · 429가 나면 남긴다.
+// 거부된 접근(보안 기록 `access.denied`, 2026-11-15): /api · /mcp · /oauth · /oidc에서 401 · 403 · 429가 나면 남긴다.
 // 401은 토큰이나 쿠키를 내민 요청만 (그냥 찾아온 방문자는 남기지 않는다). 모듈이 이미 사건으로 남긴 오류(`recorded`)는 건너뛴다.
 // 응답을 늦추지 않게 기다리지 않고, 남기지 못하면 서버 로그에 적는다 (응답은 그대로).
 @Catch()
 @Injectable()
 export class DomainErrorFilter extends BaseExceptionFilter {
   private static readonly DENIED = [401, 403, 429];
-  private static readonly WATCHED = /^\/(api|mcp|oauth)(\/|$)/;
+  private static readonly WATCHED = /^\/(api|mcp|oauth|oidc)(\/|$)/;
   private static readonly PATH_MAX = 200;
   private readonly logger = new Logger('보안 기록');
 

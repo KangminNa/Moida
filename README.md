@@ -68,9 +68,13 @@ Moida는 컨테이너 여러 개(db · migrate · server · worker · web · run
 
 ```caddyfile
 moida.example.com {
-	@server path /api/* /mcp /oauth/* /.well-known/*
+	@server path /api/* /mcp /oauth/* /oidc/* /.well-known/*
 	reverse_proxy @server 127.0.0.1:4000
 	reverse_proxy 127.0.0.1:3000
+}
+# Penpot을 함께 띄웠으면 (docker-compose.penpot.yml)
+design.moida.example.com {
+	reverse_proxy 127.0.0.1:9001
 }
 ```
 

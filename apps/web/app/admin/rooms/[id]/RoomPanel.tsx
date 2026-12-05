@@ -8,6 +8,7 @@ import { useAction } from '../../../_lib/use-action';
 import { useProjects } from '../../../_task/live';
 import { ROOM_KIND_LABELS } from '../../../_workshop/labels';
 import { useRoom } from '../../../_workshop/live';
+import { PenpotLink } from '../../../_workshop/PenpotLink';
 import { RoomBoard } from '../../../_workshop/RoomBoard';
 import type { Room } from '../../../_workshop/types';
 import { ROOMS_HREF } from '../../menu';
@@ -93,6 +94,7 @@ export function RoomPanel({
                 <a className="cta small" href={`/admin?room=${id}`}>
                   대화로 맡기기
                 </a>
+                {room.kind === 'design' && <PenpotLink roomId={id} />}
                 <button type="button" className="ghost" onClick={() => setEditing(true)}>
                   편집
                 </button>

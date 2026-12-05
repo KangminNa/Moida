@@ -29,6 +29,11 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /.well-known/oauth-protected-resource': 200,
   'GET /.well-known/oauth-protected-resource/mcp': 200,
   'GET /oauth/authorize': 400,
+  // Penpot 로그인 (작업장 W2c, OIDC 제공자): 안내 문서 · 공개 키는 누구나, 승인 요청은 입력 검사가 먼저라 400, userinfo는 토큰 없이 401
+  'GET /oidc/.well-known/openid-configuration': 200,
+  'GET /oidc/jwks': 200,
+  'GET /oidc/authorize': 400,
+  'GET /oidc/userinfo': 401,
   'GET /mcp': 401,
   // 로그인 흐름: 없는 방법은 404, 돌아오는 주소는 확인값이 없으면 400
   'GET /api/auth/links/:method/start': 404,
@@ -136,6 +141,8 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/w/rooms': 401,
   'GET /api/w/rooms/:id': 401,
   'GET /api/rooms/:id/board': 401,
+  'GET /api/rooms/:id/penpot': 401,
+  'GET /api/penpot-settings': 403,
   'GET /api/room-items/:id': 401,
   'GET /api/room-versions/:id/file': 401,
   'GET /api/search': 400,

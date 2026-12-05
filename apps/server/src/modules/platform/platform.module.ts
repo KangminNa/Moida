@@ -14,6 +14,7 @@ import { SecretRotation } from './base/secret-rotation';
 import { SensitivePolicy } from './base/sensitive-policy';
 import { CapabilityRegistry } from './capability/capability-registry';
 import { MemberDirectory } from './directory/member-directory';
+import { MemberSeats } from './directory/member-seats';
 import { ToolTextTrials } from './directory/tool-text-trials';
 import { FailedEvent } from './failed-event/failed-event';
 import { FailedEventController } from './failed-event/failed-event.api';
@@ -78,6 +79,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     PluginSources,
     ToolTextTrials,
     MemberDirectory,
+    MemberSeats,
     Database,
     BlobStore,
     BlobSweepJob,
@@ -158,6 +160,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     PluginSources,
     ToolTextTrials,
     MemberDirectory,
+    MemberSeats,
     ArchiveQuery,
     ArchiveRestoreService,
     LibraryQuery,

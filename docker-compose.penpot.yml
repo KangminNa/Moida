@@ -1,0 +1,85 @@
+# Penpot (선택, 작업장 W2c, docs/작업장.md 13.7): 디자인 작업을 여는 Penpot을 같은 서버에 띄운다.
+# 운영 구성에 더해 쓴다: .env에 COMPOSE_FILE=docker-compose.prod.yml:docker-compose.penpot.yml
+#
+# 순서
+#   1. DNS와 앞단 프록시에 design.<사이트>를 더한다 (README의 Caddy 예시). .env에 MOIDA_PENPOT_URL=https://design.<사이트>
+#   2. pnpm run penpot secret 이 보여 주는 두 줄(PENPOT_OIDC_CLIENT_ID · PENPOT_OIDC_CLIENT_SECRET)을 .env에 넣는다
+#      (비밀은 서버 키에서 만든다: 서버 키를 바꾸면 다시 넣는다). PENPOT_SECRET_KEY · PENPOT_DB_PASSWORD도 한 번 만든다
+#   3. docker compose up -d → Penpot에 Moida 관리자 계정으로 로그인(OIDC) → Penpot의 설정 › 접근 토큰에서 토큰을 만들어
+#      콘솔 설정 › Penpot에 넣고 연결 확인
+# 로그인은 Moida의 OIDC 하나뿐이다 (비밀번호 로그인 끔). Moida가 디자인 작업에 참여한 회원만 들여보내고(자리),
+# 처음 들어온 사람은 Penpot이 계정을 만든다(registration). 팀 · 초대는 Moida가 접근 토큰으로 맞춘다
+x-penpot-flags: &penpot-flags >-
+  enable-login-with-oidc disable-login-with-password enable-registration
+  enable-access-tokens disable-email-verification disable-onboarding
+
+services:
+  penpot-frontend:
+    image: penpotapp/frontend:${PENPOT_VERSION:-2.4.3}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${PENPOT_PORT:-9001}:8080"   # 이 컴퓨터에서만. 밖에는 앞의 https 프록시만 연다
+    volumes:
+      - penpot-assets:/opt/data/assets
+    environment:
+      PENPOT_FLAGS: *penpot-flags
+    depends_on: [penpot-backend, penpot-exporter]
+    networks: [penpot]
+
+  penpot-backend:
+    image: penpotapp/backend:${PENPOT_VERSION:-2.4.3}
+    restart: unless-stopped
+    volumes:
+      - penpot-assets:/opt/data/assets
+    environment:
+      PENPOT_FLAGS: *penpot-flags
+      PENPOT_PUBLIC_URI: ${MOIDA_PENPOT_URL:?MOIDA_PENPOT_URL을 .env에 넣어 주세요}
+      PENPOT_SECRET_KEY: ${PENPOT_SECRET_KEY:?PENPOT_SECRET_KEY를 .env에 넣어 주세요 (openssl rand -base64 48)}
+      PENPOT_DATABASE_URI: postgresql://penpot-postgres/penpot
+      PENPOT_DATABASE_USERNAME: penpot
+      PENPOT_DATABASE_PASSWORD: ${PENPOT_DB_PASSWORD:?PENPOT_DB_PASSWORD를 .env에 넣어 주세요}
+      PENPOT_REDIS_URI: redis://penpot-valkey/0
+      PENPOT_ASSETS_STORAGE_BACKEND: assets-fs
+      PENPOT_STORAGE_ASSETS_FS_DIRECTORY: /opt/data/assets
+      PENPOT_TELEMETRY_ENABLED: "false"
+      # 로그인: Moida가 OIDC 제공자다 (issuer <사이트>/oidc)
+      PENPOT_OIDC_BASE_URI: ${MOIDA_WEB_URL:?MOIDA_WEB_URL을 .env에 넣어 주세요}/oidc/
+      PENPOT_OIDC_CLIENT_ID: ${PENPOT_OIDC_CLIENT_ID:-penpot}
+      PENPOT_OIDC_CLIENT_SECRET: ${PENPOT_OIDC_CLIENT_SECRET:?pnpm run penpot secret 의 값을 .env에 넣어 주세요}
+      PENPOT_OIDC_SCOPES: openid email profile
+    depends_on: [penpot-postgres, penpot-valkey]
+    networks: [penpot]
+
+  penpot-exporter:
+    image: penpotapp/exporter:${PENPOT_VERSION:-2.4.3}
+    restart: unless-stopped
+    environment:
+      PENPOT_PUBLIC_URI: http://penpot-frontend:8080
+      PENPOT_REDIS_URI: redis://penpot-valkey/0
+    networks: [penpot]
+
+  penpot-postgres:
+    image: postgres:15
+    restart: unless-stopped
+    stop_signal: SIGINT
+    volumes:
+      - penpot-db:/var/lib/postgresql/data
+    environment:
+      POSTGRES_DB: penpot
+      POSTGRES_USER: penpot
+      POSTGRES_PASSWORD: ${PENPOT_DB_PASSWORD:?PENPOT_DB_PASSWORD를 .env에 넣어 주세요}
+      POSTGRES_INITDB_ARGS: --data-checksums
+    networks: [penpot]
+
+  penpot-valkey:
+    image: valkey/valkey:8.1
+    restart: unless-stopped
+    networks: [penpot]
+
+# Penpot은 Moida의 DB · 서버와 망을 나눈다. Moida 서버는 Penpot을 바깥 주소(MOIDA_PENPOT_URL)로 부른다
+networks:
+  penpot: {}
+
+volumes:
+  penpot-assets:
+  penpot-db:

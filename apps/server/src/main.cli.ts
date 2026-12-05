@@ -1,5 +1,5 @@
 import 'reflect-metadata';
-import { InstallPolicy, OwnerService, SpaceQuery } from './modules/account';
+import { InstallPolicy, OidcClient, OwnerService, SpaceQuery } from './modules/account';
 import {
   ArchiveFile,
   ArchiveRestoreService,
@@ -32,6 +32,7 @@ import { MoidaApp } from './moida-app';
 //   pnpm run restore --apply < 백업.zip          빈 Moida에 정말 들여옴
 //   pnpm run events failed                       8번 실패해 멈춘 이벤트 (최근 50개)
 //   pnpm run events retry <번호|--all>            멈춘 이벤트를 다시 시도 (웹의 설정 › 일 › 처리 실패와 같다)
+//   pnpm run penpot secret                       Penpot의 OIDC 클라이언트 비밀 (Penpot .env의 PENPOT_OIDC_CLIENT_SECRET, 작업장 W2c)
 //
 // 컨테이너 안에서는 개발·운영 모두 moida-admin <명령>으로 부른다 (Dockerfile).
 const owner = new OwnerActor('local', 'cli');
@@ -55,6 +56,7 @@ async function main() {
       return await restore(app.get(ArchiveRestoreService), app.get(SpaceQuery), args);
     if (command === 'events')
       return await events(app.get(FailedEventQuery), app.get(FailedEventService), args);
+    if (command === 'penpot' && args[0] === 'secret') return penpotSecret(app.get(OidcClient));
     if (command === 'secret' && args[0] === 'rotate')
       return await rotateSecrets(app.get(SecretRotation));
     throw new Error('명령을 알 수 없어요. 쓰는 법은 apps/server/src/main.cli.ts 맨 위에');
@@ -81,6 +83,14 @@ async function resetPassword(owners: OwnerService): Promise<void> {
   );
   const owner = await owners.resetPassword(new SystemActor(), plain);
   console.log(`✔ ${owner.login}의 비밀번호를 다시 정했어요. 모든 로그인이 끝났어요`);
+}
+
+/** Penpot의 OIDC 클라이언트 비밀 (작업장 W2c). 서버 키에서 만들어 저장하지 않는다: 화면 · 로그가 아니라 여기서만 보인다 */
+function penpotSecret(client: OidcClient): void {
+  if (!client.origin) throw new Error('MOIDA_PENPOT_URL을 먼저 정하세요 (.env.example)');
+  console.log(`PENPOT_OIDC_CLIENT_ID=${OidcClient.ID}`);
+  console.log(`PENPOT_OIDC_CLIENT_SECRET=${client.secret()}`);
+  console.log('서버 키를 바꾸면 이 값도 바뀌어요. 그때 Penpot의 .env도 다시 넣으세요');
 }
 
 async function rotateSecrets(rotation: SecretRotation): Promise<void> {

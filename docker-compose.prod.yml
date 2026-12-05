@@ -85,6 +85,7 @@ services:
       DATABASE_URL: *db-url
       PORT: 4000
       MOIDA_WEB_URL: ${MOIDA_WEB_URL:-${CAIRN_WEB_URL:-http://localhost:${WEB_PORT:-3000}}}   # 사람이 여는 웹 주소 (설치 코드 안내에 씀)
+      MOIDA_PENPOT_URL: ${MOIDA_PENPOT_URL:-}   # Penpot 주소 (작업장 W2c, 비우면 디자인 작업을 Penpot로 열지 않는다)
       MOIDA_BLOBS_DIR: /data/blobs   # 올린 사진. DB와 함께 백업한다
       MOIDA_OUTPUTS_MAX_GB: ${MOIDA_OUTPUTS_MAX_GB:-${CAIRN_OUTPUTS_MAX_GB:-80}}     # 결과물(AI가 만든 파일)을 모두 더한 한도
       MOIDA_DISK_RESERVE_GB: ${MOIDA_DISK_RESERVE_GB:-${CAIRN_DISK_RESERVE_GB:-20}}   # 디스크에 늘 남길 몫. 이보다 적으면 결과물을 받지 않는다 (DB를 지키려고)
@@ -114,6 +115,7 @@ services:
       <<: *secret-keys
       DATABASE_URL: *db-url
       MOIDA_WEB_URL: ${MOIDA_WEB_URL:-${CAIRN_WEB_URL:-http://localhost:${WEB_PORT:-3000}}}   # 브라우저 푸시의 연락처 (https일 때)
+      MOIDA_PENPOT_URL: ${MOIDA_PENPOT_URL:-}   # Penpot 주소 (작업장 W2c, 비우면 디자인 작업을 Penpot로 열지 않는다)
       MOIDA_BLOBS_DIR: /data/blobs   # 서버와 같은 파일 저장소: 이벤트를 받는 쪽이 파일을 읽고 쓴다 (안 쓰는 파일 지우기)
     volumes:
       - blob-data:/data/blobs

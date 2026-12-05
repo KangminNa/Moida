@@ -10,7 +10,7 @@ import type { DeviceRow } from '../account.tables';
 import { OAuthError } from './oauth-error';
 
 /** BaseRequest가 모은 모양 오류를 OAuth 오류 모양으로 (AI 도구는 OAuth 모양만 읽는다) */
-function asOAuth<R>(code: string, read: () => R): R {
+export function asOAuth<R>(code: string, read: () => R): R {
   try {
     return read();
   } catch (error) {

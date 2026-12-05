@@ -53,6 +53,7 @@ export { EventCatalog } from './base/event-catalog';
 export { EventStream, type StreamEvent } from './base/event-stream';
 export { FileSniff } from './base/file-sniff';
 export { Idempotency } from './base/idempotency';
+export { Jws, type PublicJwk } from './base/jws';
 export { LegacyEnv } from './base/legacy-env';
 export { McpEndpoint } from './base/mcp-endpoint';
 export { Command, Operation, Read, Work } from './base/operation';
@@ -79,6 +80,7 @@ export {
 export { type CapabilityDoor, CapabilityGate } from './capability/capability-gate.policy';
 export { CapabilityRegistry } from './capability/capability-registry';
 export { MemberDirectory, type MemberProfile } from './directory/member-directory';
+export { MemberSeats } from './directory/member-seats';
 export { ToolTextTrials } from './directory/tool-text-trials';
 export { FailedEventInput } from './failed-event/failed-event.input';
 export { FailedEventQuery } from './failed-event/failed-event.query';

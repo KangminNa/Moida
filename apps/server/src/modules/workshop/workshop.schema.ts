@@ -1,8 +1,8 @@
 // 자동으로 만든 파일이라 고치지 않는다. 마이그레이션 뒤 pnpm db:rows로 다시 만든다 (scripts/db-rows.mjs).
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
-import { bigint, customType, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { CommentByKind, GrantRole, GrantState, GrantVia, ItemByKind, ItemDraftUpdatedByKind, ItemKind, ItemVersionByKind, JoinLinkRole, RoomKind, RoomState } from './workshop.tables';
+import { bigint, boolean, customType, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import type { CommentByKind, GrantRole, GrantState, GrantVia, ItemByKind, ItemDraftUpdatedByKind, ItemKind, ItemVersionByKind, JoinLinkRole, PenpotMemberRole, RoomKind, RoomState } from './workshop.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const workshopSchema = pgSchema('workshop');
@@ -108,6 +108,34 @@ export const joinLinks = workshopSchema.table('join_links', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
+/** workshop.penpot_members */
+export const penpotMembers = workshopSchema.table('penpot_members', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  room_id: uuid('room_id').notNull(),
+  member_id: uuid('member_id').notNull(),
+  role: text('role').$type<PenpotMemberRole>(),
+  joined: boolean('joined').notNull(),
+  invite_ciphertext: byteaColumn('invite_ciphertext'),
+  invite_nonce: byteaColumn('invite_nonce'),
+  error: text('error'),
+  version: integer('version').notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+});
+
+/** workshop.penpot_settings */
+export const penpotSettings = workshopSchema.table('penpot_settings', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  token_ciphertext: byteaColumn('token_ciphertext'),
+  token_nonce: byteaColumn('token_nonce'),
+  profile_email: text('profile_email'),
+  checked_at: timestamp('checked_at', { withTimezone: true }),
+  error: text('error'),
+  version: integer('version').notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+});
+
 /** workshop.rooms */
 export const rooms = workshopSchema.table('rooms', {
   id: uuid('id').notNull(),
@@ -120,4 +148,6 @@ export const rooms = workshopSchema.table('rooms', {
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  penpot_team_id: uuid('penpot_team_id'),
+  penpot_project_id: uuid('penpot_project_id'),
 });

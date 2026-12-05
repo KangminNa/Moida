@@ -27,6 +27,7 @@ export const WEB_ROUTES: readonly string[] = [
   'login',
   'mcp',
   'oauth',
+  'oidc',
   'search',
   'w',
 ];

@@ -7,6 +7,7 @@ import {
   MemberDirectory,
   PasswordHasher,
   SecretBox,
+  SecretRotation,
 } from '../platform';
 import events from './account.events.json';
 import { AccountNotices } from './account-notices';
@@ -22,6 +23,10 @@ import { ActorGuard } from './guard/actor.guard';
 import { MemberController } from './member/member.api';
 import { MemberQuery } from './member/member.query';
 import { MemberService } from './member/member.service';
+import { OidcController } from './oidc/oidc.api';
+import { OidcQuery } from './oidc/oidc.query';
+import { OidcService } from './oidc/oidc.service';
+import { OidcClient } from './oidc/oidc-client.policy';
 import { ExternalLoginController } from './owner/external-login.api';
 import { ExternalLoginQuery } from './owner/external-login.query';
 import { LoginController } from './owner/login.api';
@@ -66,6 +71,12 @@ import { TermsService } from './terms/terms.service';
         ),
       inject: [ServerRunnerPolicy],
     },
+    {
+      // Penpot 로그인 (작업장 W2c): 주소는 MOIDA_PENPOT_URL, 비밀은 서버 키에서. 없으면 OIDC는 닫혀 있다
+      provide: OidcClient,
+      useFactory: (box: SecretBox) => OidcClient.fromEnv(box, process.env),
+      inject: [SecretBox],
+    },
     { provide: PasswordHasher, useValue: new PasswordHasher() },
     { provide: PasswordPolicy, useValue: new PasswordPolicy() },
     SpaceQuery,
@@ -80,6 +91,8 @@ import { TermsService } from './terms/terms.service';
     TermsService,
     MemberQuery,
     MemberService,
+    OidcQuery,
+    OidcService,
     ActorGuard,
     { provide: APP_GUARD, useExisting: ActorGuard },
   ],
@@ -93,8 +106,17 @@ import { TermsService } from './terms/terms.service';
     DeviceController,
     MemberController,
     TermsController,
+    OidcController,
   ],
-  exports: [InstallPolicy, SpaceQuery, OwnerService, DeviceQuery, ServerRunnerGateway, ActorGuard],
+  exports: [
+    InstallPolicy,
+    OidcClient,
+    SpaceQuery,
+    OwnerService,
+    DeviceQuery,
+    ServerRunnerGateway,
+    ActorGuard,
+  ],
 })
 export class AccountModule implements OnModuleInit {
   constructor(
@@ -102,6 +124,8 @@ export class AccountModule implements OnModuleInit {
     private readonly spaces: SpaceQuery,
     private readonly gate: HostGate,
     private readonly directory: MemberDirectory,
+    private readonly rotation: SecretRotation,
+    private readonly oidc: OidcService,
   ) {}
 
   onModuleInit(): void {
@@ -117,5 +141,7 @@ export class AccountModule implements OnModuleInit {
     });
     // 회원 주소록 (작업장 W1a): search가 구독 메일 · 내 정보에서 부르는 쪽 트랜잭션으로 읽는다
     this.directory.register({ profiles: (sql, ids) => MemberQuery.profiles(sql, ids) });
+    // OIDC 서명 키 (작업장 W2c): 서버 키를 바꾸면 개인 키를 새 키로 다시 잠근다
+    this.rotation.register('OIDC 서명 키', (actor) => this.oidc.resealKeys(actor));
   }
 }

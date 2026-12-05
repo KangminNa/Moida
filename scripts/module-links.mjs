@@ -30,6 +30,7 @@ const REGISTRIES = {
     withdraw: ['asks', 'plugin-approvals'],
   },
   MemberDirectory: { register: ['provides', 'members'], profiles: ['asks', 'members'] },
+  MemberSeats: { register: ['provides', 'seats'], has: ['asks', 'seats'] },
   ToolTextTrials: {
     register: ['provides', 'tool-texts'],
     current: ['asks', 'tool-texts'],

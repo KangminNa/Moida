@@ -13,7 +13,8 @@
       "dependsOn": ["platform"],
       "schemas": ["account"],
       "registries": {
-        "provides": ["members", "settings", "site"]
+        "provides": ["members", "settings", "site"],
+        "asks": ["seats", "site"]
       }
     },
     "vault": {
@@ -50,7 +51,7 @@
       "dependsOn": ["platform", "task"],
       "schemas": ["workshop"],
       "registries": {
-        "provides": ["collab-docs"],
+        "provides": ["collab-docs", "seats"],
         "asks": ["members", "site"]
       }
     },
