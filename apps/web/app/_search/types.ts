@@ -9,6 +9,11 @@ import type {
   CardView,
 } from '../../../server/src/modules/search/card/card.view';
 import type {
+  CollectListView,
+  RequestedView,
+  TopicListView,
+} from '../../../server/src/modules/search/collect/collect.view';
+import type {
   GoldenListView,
   GoldenView,
 } from '../../../server/src/modules/search/golden/golden.view';
@@ -16,6 +21,10 @@ import type {
   JudgedKeysView,
   JudgedKeyView,
 } from '../../../server/src/modules/search/judgment/judgment.view';
+import type {
+  IssueDetailView,
+  IssueListView,
+} from '../../../server/src/modules/search/letter/letter.view';
 import type { LoopBoardView } from '../../../server/src/modules/search/loop/loop.view';
 import type {
   ArticleView,
@@ -30,6 +39,11 @@ import type {
   RuleView,
   WeightsListView,
 } from '../../../server/src/modules/search/rule/rule.view';
+import type {
+  SubscriptionListView,
+  SubscriptionView,
+  UnsubscribeView,
+} from '../../../server/src/modules/search/subscription/subscription.view';
 import type { TermsNowView } from '../../../server/src/modules/search/terms/terms.view';
 import type { TrialListView, TrialView } from '../../../server/src/modules/search/trial/trial.view';
 
@@ -58,3 +72,14 @@ export type Golden = ReturnType<GoldenView['toJSON']>;
 export type GoldenList = ReturnType<GoldenListView['toJSON']>;
 export type JudgedKeys = ReturnType<JudgedKeysView['toJSON']>;
 export type JudgedKey = ReturnType<JudgedKeyView['toJSON']>;
+export type Subscription = ReturnType<SubscriptionView['toJSON']>;
+export type SubscriptionList = ReturnType<SubscriptionListView['toJSON']>;
+export type Unsubscribe = ReturnType<UnsubscribeView['toJSON']>;
+export type Requested = ReturnType<RequestedView['toJSON']>;
+export type IssueList = ReturnType<IssueListView['toJSON']>;
+export type Issue = IssueList['items'][number];
+export type IssueDetail = ReturnType<IssueDetailView['toJSON']>;
+export type CollectList = ReturnType<CollectListView['toJSON']>;
+export type Collect = CollectList['items'][number];
+export type TopicList = ReturnType<TopicListView['toJSON']>;
+export type Topic = TopicList['items'][number];

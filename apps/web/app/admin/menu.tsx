@@ -122,6 +122,8 @@ export const MENU = [
       { href: '/admin/search/judge', name: '판정', icon: 'check' },
       { href: '/admin/search/loop', name: '성적', icon: 'graph' },
       { href: '/admin/search/writes', name: '글 일', icon: 'post' },
+      { href: '/admin/search/letters', name: '구독 메일', icon: 'mail' },
+      { href: '/admin/search/collects', name: '수집', icon: 'database' },
       { href: '/admin/search/readers', name: '가입', icon: 'user' },
     ],
   },

@@ -4,7 +4,9 @@ import { api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
 import type {
   CardPage,
+  CollectList,
   GoldenList,
+  IssueList,
   JudgedKey,
   JudgedKeys,
   LoopBoard,
@@ -12,6 +14,7 @@ import type {
   ReadersAdmin,
   RuleList,
   TermsNow,
+  TopicList,
   TrialList,
   WeightsList,
   WriteList,
@@ -74,4 +77,21 @@ export function useJudgedKey(key: string) {
         : Promise.resolve({ ok: true as const, data: null }),
     [],
   );
+}
+
+export function useLetters(status: string) {
+  const query = status ? `?status=${status}` : '';
+  return useLiveValue(
+    `search:letters:${status}`,
+    () => api<IssueList>('GET', `/api/search/letters${query}`),
+    [],
+  );
+}
+
+export function useCollects() {
+  return useLiveValue('search:collects', () => api<CollectList>('GET', '/api/search/collects'), []);
+}
+
+export function useTopics() {
+  return useLiveValue('search:topics', () => api<TopicList>('GET', '/api/search/topics'), []);
 }

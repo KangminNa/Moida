@@ -201,3 +201,31 @@
   font-size: 1.25rem;
   margin: 0 0 4px;
 }
+
+.search-letter {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--radius);
+  background: var(--subtle);
+}
+
+.search-letter h2 {
+  font-size: 1rem;
+  margin: 0;
+}
+
+.search-letter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.search-letter-row .input {
+  flex: 1 1 140px;
+}
+
+.search-letter-swap p {
+  margin: 0 0 4px;
+}
