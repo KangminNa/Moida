@@ -32,6 +32,7 @@ import { ScreenControl, ScreenRead, ScreenStreamRead } from './screen';
 import { BrowserScreenGateway } from './screen.gateway';
 import { ScreenCastGateway } from './screen-cast.gateway';
 import { ScreenClear } from './screen-clear';
+import { ScreenSite } from './screen-site';
 import { ListShots, SaveShot, ShotDetail } from './shots';
 import { SiteResult, SiteRun, SiteTools } from './site-runs';
 import {
@@ -93,6 +94,7 @@ export default class BrowserTabsPlugin extends BasePlugin {
       new RequestExplore(),
       new ClearSession(screen),
       new ScreenClear(screen),
+      new ScreenSite(),
       new BrowserJob(autoRepeatTools),
       new LoginNeeded(),
       new OriginsNeeded(),

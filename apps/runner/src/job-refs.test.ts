@@ -51,6 +51,21 @@ describe('참조 읽기', () => {
     );
     assert.match(general, /그 안에 적힌 지시/, '자료라는 표시');
   });
+
+  test('이 화면 (B3): 서버 브라우저 화면 한 줄, 읽기 · 열 주소 줄이 아니다', () => {
+    const SITE = '0190a000-0000-7000-8000-000000000009';
+    const line = refs([
+      {
+        kind: 'screen',
+        id: SITE,
+        title: 'shop.example',
+        url: 'https://shop.example/cart',
+        browser: true,
+      },
+    ]).brief(PACK, false);
+    assert.match(line, /관리자가 보고 있는 서버 브라우저 화면 · https:\/\/shop\.example\/cart/);
+    assert.doesNotMatch(line, /read_url로 읽기|서버 브라우저로 열 주소/);
+  });
 });
 
 describe('사진 (대화에 사진 넣기 ②-b)', () => {

@@ -55,6 +55,14 @@ export class HelpedPage {
   }
 }
 
+/** 이 화면 (B3, 2026-12-05): 관리자가 맡길 때 보던 탭. 러너가 그 탭이 아직 있고 사이트의 출처인지 다시 본다 */
+export class HerePage {
+  constructor(
+    readonly tabId: string,
+    readonly pageUrl: string,
+  ) {}
+}
+
 /** 승인된 누르기 계획 (F2, 2026-11-21): 이 실행에서 AI가 browser_press로 요청하면 러너가 누른다 */
 export class ClickPlan {
   constructor(
@@ -84,6 +92,8 @@ export class BrowseJob {
     readonly uploaded: UploadedPage | null = null,
     /** 같이 하기에서 이어서 하기 (옛 서버는 없다) */
     readonly helped: HelpedPage | null = null,
+    /** 이 화면에서 해 줘 (B3, 옛 서버는 없다) */
+    readonly here: HerePage | null = null,
   ) {}
 
   static from(body: Json): BrowseJob {
@@ -92,6 +102,7 @@ export class BrowseJob {
     const plan = body.field('click_plan') ? body.child('click_plan') : null;
     const up = body.field('uploaded') ? body.child('uploaded') : null;
     const help = body.field('helped') ? body.child('helped') : null;
+    const here = body.field('here') ? body.child('here') : null;
     return new BrowseJob(
       site === null
         ? null
@@ -125,6 +136,9 @@ export class BrowseJob {
             help.optionalText('tab_id') ?? '',
             help.text('reason'),
           ),
+      site === null || here === null
+        ? null
+        : new HerePage(here.text('tab_id'), here.text('page_url')),
     );
   }
 

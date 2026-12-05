@@ -21,7 +21,12 @@ const REFS_MAX = 10;
 /** 보낼 본문: 메시지와 참조 (보관함은 종류 · id, 주소는 url · 서버 브라우저로) */
 export type ChatMessageBody = {
   message: string;
-  refs?: ({ kind: string; id: string | null } | { kind: 'url'; url: string; browser: boolean })[];
+  refs?: (
+    | { kind: string; id: string | null }
+    | { kind: 'url'; url: string; browser: boolean }
+    // 이 화면 (B3, 2026-12-05): 브라우저 창이 보낼 때 붙인다
+    | { kind: 'screen'; siteId: string; tab: string; url: string }
+  )[];
 };
 
 // 대화 안의 메시지 입력 칸. Enter로 보내고 Shift+Enter로 줄을 바꾼다 (한글 조합 중의 Enter는 보내지 않는다).

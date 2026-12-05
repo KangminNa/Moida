@@ -6,6 +6,7 @@ import type { BrowserPages, BrowserTab } from './browser-page';
 import type { BrowserStop } from './browser-stop';
 import type { HelpCalls } from './help-calls';
 import { ServerUnreachable, ToolRefused } from './mcp-client';
+import { OriginRule } from './origin-rule';
 
 // 같이 하기 (2026-11-30, 사용자 승인): 사이트 일의 AI가 막혔거나 사람이 골라야 할 때 help({ reason, ask })로 멈추면
 // 러너(AI 없음)가 그 탭을 남기고(BrowseStage의 keepTab) 화면 · 까닭 · 물음을 서버에 적은 뒤(browser_help_needed)
@@ -59,6 +60,9 @@ export class BrowseHelp {
     }
   }
 
+  /** 이 화면 (B3)의 탭이 없거나 사이트 밖으로 옮겼을 때 */
+  static readonly MISSED = '가리킨 탭을 찾지 못해 새 탭에서 해요';
+
   /**
    * 앞 실행이 남긴 탭에서 이어 간다 (승인 뒤 파일을 넣은 탭 · 같이 하기의 탭): 관문이 허락할 탭 id와,
    * 같이 하기에서 왔으면 그 탭의 지금 화면(seen)
@@ -69,13 +73,20 @@ export class BrowseHelp {
     plan: BrowseJob,
     dir: string | null,
     signal: AbortSignal,
-  ): Promise<{ keep: string | null; url: string | null }> {
-    const { uploaded, helped } = plan;
+  ): Promise<{ keep: string | null; url: string | null; missed: boolean }> {
+    const { uploaded, helped, here } = plan;
     const kept = tabs.find((t) => t.id === (uploaded?.tabId ?? helped?.tabId));
-    if (!kept) return { keep: null, url: null };
+    if (!kept) {
+      // 이 화면 (B3): 관리자가 보던 탭이 아직 있고 사이트의 출처면 그 탭에서 (없으면 새 탭, 알린다)
+      const origins = plan.site?.origins ?? [];
+      const pointed = here
+        ? tabs.find((t) => t.id === here.tabId && OriginRule.allows(origins, t.url))
+        : undefined;
+      return { keep: pointed?.id ?? null, url: null, missed: here !== null && !pointed };
+    }
     const url =
       helped && dir ? await BrowseHelp.seen(pages, kept, join(dir, 'steps'), signal) : null;
-    return { keep: kept.id, url };
+    return { keep: kept.id, url, missed: false };
   }
 
   /**

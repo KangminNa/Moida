@@ -2,6 +2,7 @@ import { BaseRequest, InvalidRequest, type RequestFields } from '../../platform'
 import { AgentRoles } from '../agent/agent-roles';
 import type { TaskNew } from '../task.tables';
 import { TaskBrief, type TaskBriefPayload } from './task-brief.policy';
+import type { TaskRefs } from './task-refs.policy';
 
 /** 대상의 판(target_version) 위쪽 끝 (Postgres integer) */
 const VERSION_MAX = 2_147_483_647;
@@ -55,6 +56,21 @@ export class SubtaskOrder extends BaseRequest {
   /** 서버가 고른 에이전트를 적은 하위 작업 (받은 모양에도 적어 앞 단계 뒤에 만들 때 같은 에이전트) */
   assigned(agentId: string): SubtaskOrder {
     return SubtaskOrder.saved({ ...this.raw, to_agent_id: agentId });
+  }
+
+  /**
+   * 이 화면 (B3, 2026-12-05): 대상 없이 맡긴 browse 일이고 위 작업에 이 화면 참조가 있으면
+   * 그 사이트(browser_site)의 일로 채우고 이 화면 참조를 넘긴다 (handOn이 사이트 id로 고른다). 아니면 그대로
+   */
+  onScreen(refs: TaskRefs): SubtaskOrder {
+    const target = refs.screenTarget(String(this.fields.kind ?? ''), this.fields.target_kind);
+    if (target === null) return this;
+    const picked = Array.isArray(this.raw.refs) ? (this.raw.refs as unknown[]) : [];
+    return SubtaskOrder.saved({
+      ...this.raw,
+      ...target,
+      refs: picked.includes(target.target_id) ? picked : [...picked, target.target_id],
+    });
   }
 
   /** 위 작업에 적어 둔 하위 작업을 다시 읽는다 (앞 단계가 끝났을 때) */

@@ -8,6 +8,7 @@ import { type LoginForm, LoginTrust } from './login-inbox';
 import { settlePlans } from './plans';
 import { noteBrowse } from './repeats';
 import { clickPlans, sites } from './schema';
+import { screenHereOf } from './screen-site';
 import { addShot, decodeImage, imageOf } from './shots';
 import { siteForPage } from './sites';
 import { lastUpload } from './uploads';
@@ -48,7 +49,9 @@ export class BrowserJob extends Command<{ taskId: string }> {
     const plan = await work.row(clickPlans, { task_id: input.taskId, status: 'approved' });
     const uploaded = place.site ? await lastUpload(work, input.taskId) : null;
     const helped = place.site ? await lastHelped(work, input.taskId) : null;
-    return new JobView(place.site, place.held, build, plan, uploaded, helped);
+    // "이 화면에서 해 줘" (B3): 대화가 가리킨 탭이 이 사이트면 그 탭에서 (같이 하기 · 파일 넣기로 이어 가는 탭이 먼저)
+    const here = screenHereOf(job.payload, place.site);
+    return new JobView(place.site, place.held, build, plan, uploaded, helped, here);
   }
 }
 

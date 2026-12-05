@@ -66,9 +66,7 @@ export async function siteForPage(work: Work, actor: Actor, pageUrl: string): Pr
   const space = actor.requireSpace();
   const { origin, host } = new URL(pageUrl);
   if (!ORIGIN.test(origin)) throw new RuleViolation(`사이트로 쓸 수 없는 주소예요: ${origin}`);
-  const [found] = await work.sql<SiteRow[]>`
-    SELECT * FROM browser_tabs.sites WHERE space_id = ${space} AND ${origin} = ANY(origins)
-    ORDER BY id LIMIT 1`;
+  const found = await siteMatching(work, actor, pageUrl);
   if (found) return found;
   await work.insertRows(sites, {
     space_id: space,
@@ -83,6 +81,19 @@ export async function siteForPage(work: Work, actor: Actor, pageUrl: string): Pr
   );
   if (!made) throw new NotFound('만든 사이트를 찾지 못했어요');
   return made;
+}
+
+/**
+ * 이 주소를 허용 출처로 가진 사이트 (와일드카드 https://*.도메인 포함, 먼저 만든 것). 없으면 null.
+ * 사이트는 공간마다 손으로 등록하는 몇십 개라 모두 읽어 OriginRule로 본다 (러너와 같은 규칙)
+ */
+export async function siteMatching(
+  work: Work,
+  actor: Actor,
+  pageUrl: string,
+): Promise<SiteRow | null> {
+  const rows = await work.rows(sites, { space_id: actor.requireSpace() }, { order: ['id'] });
+  return rows.find((r) => OriginRule.allows(r.origins, pageUrl)) ?? null;
 }
 
 async function siteOf(work: Work, actor: Actor, id: string): Promise<SiteRow> {

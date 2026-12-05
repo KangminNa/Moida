@@ -141,3 +141,37 @@ describe('사진 (대화에 사진 넣기, 2026-11-19)', () => {
     );
   });
 });
+
+describe('이 화면 (B3, 2026-12-05)', () => {
+  const SITE = '0190a000-0000-7000-8000-0000000000aa';
+  const screen = {
+    kind: 'screen',
+    id: SITE,
+    url: 'https://shop.example/cart',
+    browser: true,
+    tab: 'T1',
+  };
+
+  test('보관함에 묻지 않고 읽기 허락도 없다. 한 메시지에 하나', () => {
+    assert.deepEqual(TaskRefs.idsOf([screen]), []);
+    const refs = TaskRefs.resolve([screen], []);
+    assert.deepEqual(refs.readIds, []);
+    assert.deepEqual(
+      [refs.screen?.title, refs.screen?.tab, refs.screen?.id],
+      ['shop.example', 'T1', SITE],
+    );
+    assert.throws(() => TaskRefs.resolve([screen, screen], []), /이 화면은 한 메시지에 하나예요/);
+  });
+
+  test('대상 없이 맡긴 browse 일만 이 화면의 사이트 일로', () => {
+    const refs = TaskRefs.of(TaskRefs.resolve([screen], []).payload);
+    assert.deepEqual(refs.screenTarget('browse', null), {
+      target_kind: 'browser_site',
+      target_id: SITE,
+    });
+    assert.equal(refs.screenTarget('browse', 'browser_site'), null, '대상을 고르면 그대로');
+    assert.equal(refs.screenTarget('general', null), null);
+    assert.equal(TaskRefs.of({}).screenTarget('browse', null), null);
+    assert.equal(refs.handOn([SITE]).screen?.id, SITE, '사이트 id로 넘긴다');
+  });
+});

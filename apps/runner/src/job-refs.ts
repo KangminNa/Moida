@@ -78,8 +78,10 @@ class JobRef {
       session: kind === 'session',
       file: kind === 'output' && filesHere,
       handoff: kind === 'output' && !filesHere && photo === null,
-      read: this.url !== null && !this.browser,
-      browser: this.url !== null && this.browser,
+      // 이 화면 (B3, 2026-12-05): 관리자가 보던 서버 브라우저의 탭. 브라우저 담당에게 넘기면 그 탭에서 이어 한다
+      screen: kind === 'screen' && this.url !== null,
+      read: kind !== 'screen' && this.url !== null && !this.browser,
+      browser: kind !== 'screen' && this.url !== null && this.browser,
       ...photo,
     });
   }

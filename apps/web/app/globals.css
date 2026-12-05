@@ -711,6 +711,28 @@ body:has(.console) > .source {
   min-width: 0;
 }
 
+/* 이 화면 칩 (B3): 새 회차에 지금 탭을 붙인다 */
+.browser-here {
+  display: flex;
+  padding: 6px 12px 0;
+  min-width: 0;
+}
+
+.browser-here .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 100%;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.browser-here .icon-button {
+  width: 20px;
+  height: 20px;
+}
+
 /* 대화 화면을 그대로 넣는다: 대화 칸의 너비로 줄고, 끝은 독 자리만큼 비운다 */
 .browser-chat-body {
   flex: 1;

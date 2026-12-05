@@ -297,6 +297,7 @@ describe('브라우저 에이전트: 관리자 입구', () => {
       click_plan: null,
       uploaded: null,
       helped: null,
+      here: null,
     });
     const held = await hold(String(task.id));
     assert.equal(held.ok, false);
@@ -394,6 +395,7 @@ describe('브라우저 에이전트: 결재된 클릭', () => {
       click_plan: null,
       uploaded: null,
       helped: null,
+      here: null,
     });
     const step = await tool(runner, 'browser_shot_save', {
       task_id: taskId,
@@ -2078,5 +2080,109 @@ describe('같이 하기 (browser.site.help, 2026-11-30)', () => {
     const job = await leased(mark);
     const refused = await needed(runner, String((job.task as Json).id));
     assert.equal(refused.ok, false, '둘러보기에는 함께 볼 탭이 남지 않는다');
+  });
+});
+
+describe('이 화면에서 해 줘: 탭 → 사이트 (B3, 2026-12-05)', () => {
+  const path = `${BASE}/screen/site`;
+  const tab = 'B3TAB0000000000000000000000000001';
+
+  test('방문자 · write 기기는 못 한다 (403)', async () => {
+    for (const headers of [{}, writer]) {
+      const res = await api.request(
+        'POST',
+        path,
+        TestUser.visitor,
+        { tab, url: 'https://x.example/' },
+        headers,
+      );
+      assert.equal(res.status, 403, res.text);
+    }
+  });
+
+  test('처음 보는 출처면 그 출처 하나로 사이트를 만들고, 다음부터는 같은 사이트', async () => {
+    const url = 'https://b3-shop.example/cart?item=1';
+    const first = ok(await api.request('POST', path, owner, { tab, url }));
+    assert.equal(first.created, true);
+    assert.equal(first.origin, 'https://b3-shop.example');
+    assert.equal(first.name, 'b3-shop.example');
+    const again = ok(
+      await api.request('POST', path, owner, { tab, url: 'https://b3-shop.example/' }),
+    );
+    assert.equal(again.siteId, first.siteId);
+    assert.equal(again.created, false);
+    const sites = ok(await api.request('GET', `${BASE}/sites`, owner)).sites as Json[];
+    const made = sites.find((s) => s.id === first.siteId);
+    assert.deepEqual(made?.origins, ['https://b3-shop.example']);
+  });
+
+  test('와일드카드 출처의 사이트가 있으면 하위 도메인도 그 사이트', async () => {
+    const wild = ok(
+      await api.request('POST', `${BASE}/sites`, owner, {
+        name: '와일드',
+        startUrl: 'https://www.b3-wild.example/',
+        origins: ['https://*.b3-wild.example'],
+      }),
+    );
+    const found = ok(
+      await api.request('POST', path, owner, { tab, url: 'https://app.b3-wild.example/x' }),
+    );
+    assert.equal(found.siteId, wild.id);
+    assert.equal(found.created, false);
+  });
+
+  test('http(s)가 아닌 화면은 422, 맞지 않는 탭 id는 400', async () => {
+    for (const url of ['about:blank', 'chrome://settings'])
+      assert.equal((await api.request('POST', path, owner, { tab, url })).status, 422, url);
+    const bad = { tab: '../x', url: 'https://b3-shop.example/' };
+    assert.equal((await api.request('POST', path, owner, bad)).status, 400);
+  });
+
+  test('대화의 이 화면 참조: 대상 없이 맡긴 browse 일이 그 사이트 일이 되고, browser_job이 그 탭을 알린다', async () => {
+    const url = 'https://b3-here.example/list?page=2';
+    const screen = ok(await api.request('POST', path, owner, { tab, url }));
+    const ref = { kind: 'screen', siteId: screen.siteId, tab, url };
+    const mark = randomUUID().slice(0, 8);
+    const two = await api.request('POST', '/api/chats', owner, {
+      requestId: randomUUID(),
+      message: `두 화면 ${mark}`,
+      refs: [ref, ref],
+    });
+    assert.equal(two.status, 422, two.text);
+    const badTab = await api.request('POST', '/api/chats', owner, {
+      requestId: randomUUID(),
+      message: `나쁜 탭 ${mark}`,
+      refs: [{ ...ref, tab: '../x' }],
+    });
+    assert.equal(badTab.status, 400, badTab.text);
+    ok(
+      await api.request('POST', '/api/chats', owner, {
+        requestId: randomUUID(),
+        message: `이 화면에서 목록 정리 ${mark}`,
+        refs: [ref],
+      }),
+      201,
+    );
+    const turn = await leased(mark);
+    const member = await newAgent('이 화면 담당');
+    const sub = randomUUID().slice(0, 8);
+    const done = await tool(String(turn.run_token), 'delegate_task', {
+      subtasks: [
+        {
+          request_id: randomUUID(),
+          to_agent_id: member,
+          kind: 'browse',
+          title: `목록 정리 ${sub}`,
+          instruction: '2쪽의 오래된 줄을 골라 주세요',
+        },
+      ],
+    });
+    assert.equal(done.ok, true, JSON.stringify(done.body));
+    const job = await leased(sub);
+    const target = job.target as Json;
+    assert.deepEqual([target.kind, target.id], ['browser_site', screen.siteId]);
+    const plan = await tool(runner, 'browser_job', { task_id: (job.task as Json).id });
+    assert.equal(plan.ok, true, JSON.stringify(plan.body));
+    assert.deepEqual(plan.body.here, { tab_id: tab, page_url: url });
   });
 });

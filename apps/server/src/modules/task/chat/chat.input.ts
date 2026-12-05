@@ -7,20 +7,29 @@ import { Chat } from './chat';
 
 /**
  * 메시지의 참조 (refs, 2026-11-15 B): [{ kind, id }] (보관함: wiki · session · post · page · output · link)
- * 또는 [{ kind: 'url', url, browser? }] (http · https 주소, browser면 서버 브라우저로 연다). 모양만 보고 뜻은 TaskRefs.resolve가
+ * 또는 [{ kind: 'url', url, browser? }] (http · https 주소, browser면 서버 브라우저로 연다),
+ * [{ kind: 'screen', siteId, tab, url }] (이 화면, B3 2026-12-05). 모양만 보고 뜻은 TaskRefs.resolve가
  */
 function refsOf(f: RequestFields, body: Record<string, unknown>): readonly RefPick[] {
   if (body.refs === undefined || body.refs === null) return [];
   const raw = Array.isArray(body.refs) ? (body.refs as Record<string, unknown>[]) : [];
   return f.nestedList('refs', TaskRefs.MAX).map((r, i) => {
     const kind = r.text('kind', 20);
+    if (kind === TaskRefs.SCREEN) {
+      // 이 화면 (B3): browser-tabs가 정한 사이트 · 그 탭 · 탭의 주소
+      const url = r.text('url', 2000);
+      if (url && !/^https?:\/\//i.test(url)) r.reject('url', 'http · https 주소예요');
+      const tab = r.text('tab', 64);
+      if (tab && !/^[A-Za-z0-9]{1,64}$/.test(tab)) r.reject('tab', '맞지 않는 탭 id예요');
+      return { kind, id: r.uuid('siteId'), url, browser: true, tab };
+    }
     if (kind === TaskRefs.URL) {
       const url = r.text('url', 2000);
       if (url && !/^https?:\/\//i.test(url)) r.reject('url', 'http · https 주소예요');
       return { kind, id: null, url, browser: raw[i]?.browser === true };
     }
     if (kind && !TaskRefs.KINDS.includes(kind))
-      r.reject('kind', `${TaskRefs.KINDS.join(' · ')} · url 중 하나예요`);
+      r.reject('kind', `${TaskRefs.KINDS.join(' · ')} · url · screen 중 하나예요`);
     return { kind, id: r.uuid('id'), url: null, browser: false };
   });
 }

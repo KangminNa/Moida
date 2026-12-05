@@ -4,7 +4,7 @@ import { ScreenBar } from './ScreenBar';
 import { ScreenClear } from './ScreenClear';
 import { type ScreenCursor, ScreenPicture } from './ScreenPicture';
 import { ScreenStatus } from './ScreenStatus';
-import { deviceWidthOf, useScreenFeed } from './screen-feed';
+import { deviceWidthOf, type Tab, useScreenFeed } from './screen-feed';
 import { type ScreenBody, ScreenQueue } from './screen-queue';
 import { TabStrip } from './TabStrip';
 
@@ -43,11 +43,14 @@ export function Screen({
   call,
   pin,
   full = false,
+  onTab,
 }: {
   call: Call;
   pin?: { url?: string; tab?: string | null; open?: boolean; cursor?: ScreenCursor | null };
   /** 브라우저 창: 처음부터 열고 화면만 창 가득 (pin과 함께 쓰지 않는다) */
   full?: boolean;
+  /** 지금 보는 탭이 바뀔 때 (브라우저 창의 "이 화면" 칩, B3). 탭이 없으면 null */
+  onTab?: (tab: Tab | null) => void;
 }) {
   const [open, setOpen] = useState(pin?.open === true || full);
   // 카드: 화면을 가득 채워 보는 중인가
@@ -55,6 +58,16 @@ export function Screen({
   // 그림이 그려질 폭 (기기 픽셀, 160 단위). 재기 전에는 null (받기를 기다린다), 재지 못하면 0
   const [width, setWidth] = useState<number | null>(null);
   const feed = useScreenFeed(call, open, pin?.url ?? null, width, pin?.tab ?? null);
+  const here = feed.tabs.find((t) => t.id === feed.current) ?? null;
+  // 지금 탭을 알린다 (B3): 그림마다 새로 읽은 목록이라 탭 id · 주소 · 제목이 바뀔 때만
+  const told = useRef<string | null>(null);
+  useEffect(() => {
+    if (!onTab) return;
+    const key = here ? `${here.id}\n${here.url}\n${here.title}` : '';
+    if (key === told.current) return;
+    told.current = key;
+    onTab(here);
+  }, [onTab, here]);
   const { tab, setProblem, pressed, retarget } = feed;
   const box = useRef<HTMLDivElement>(null);
 
@@ -156,7 +169,7 @@ export function Screen({
     </button>
   );
   const shown = feed.picture && feed.current;
-  const address = feed.tabs.find((t) => t.id === feed.current)?.url ?? '';
+  const address = here?.url ?? '';
   const picture = feed.picture && (
     <ScreenPicture
       shot={feed.picture}

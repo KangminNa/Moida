@@ -117,19 +117,22 @@ export class TaskService extends BaseService {
     if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
     const { spaceId, agentId, taskId } = actor;
     const now = new Date();
+    // 대상 없이 맡긴 browse 일은 관리자가 보던 화면의 사이트 일로 (B3, 이 화면 참조)
+    const refs = await this.query.refsOf(actor);
+    const subtasks = req.subtasks.map((s) => s.onScreen(refs));
     // 대상 종류를 등록한 기능 패키지의 위임 지킴이가 먼저 본다 (플러그인 API 0.9: 읽기만, 트랜잭션 밖. 거절은 RuleViolation)
-    await this.guardTargets(actor, req.subtasks);
+    await this.guardTargets(actor, subtasks);
     // 작업장 범위의 일(W3b)은 일반 · 만들기 일만 맡긴다
     await this.rooms.assertKinds(
       actor,
-      req.subtasks.map((s) => String(s.fields.kind ?? Task.GENERAL)),
+      subtasks.map((s) => String(s.fields.kind ?? Task.GENERAL)),
     );
     // 회원 대화의 일(W3c)은 작업의 이번 달 예산 안에서만 더 맡긴다
     await this.rooms.assertTalkBudget(actor);
     // 고른 일감(P3)은 이 공간의 열린 일감이어야 한다 (물려받는 일감은 위 작업이 이미 본 것)
     await this.workItems.assertOpen(
       actor,
-      req.subtasks.flatMap((s) => (s.workItemId === null ? [] : [s.workItemId])),
+      subtasks.flatMap((s) => (s.workItemId === null ? [] : [s.workItemId])),
     );
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);
@@ -139,12 +142,7 @@ export class TaskService extends BaseService {
       const manager = org.find((a) => a.id === agentId);
       if (!manager) throw new Forbidden(Actor.AGENT);
       // 담당을 비운 하위 작업은 덜 바쁜 에이전트에게 (D3)
-      const orders = DelegationPolicy.assign(
-        manager,
-        org,
-        await agents.loads(spaceId),
-        req.subtasks,
-      );
+      const orders = DelegationPolicy.assign(manager, org, await agents.loads(spaceId), subtasks);
       // 고른 엔진(2026-11-28)은 지금 그 엔진으로 일할 러너가 있어야 한다 (runners.engines)
       const chosen = orders.map((s) =>
         TaskEngine.forSubtask(s.engine, org.find((a) => a.id === s.toAgentId)?.tool ?? ''),

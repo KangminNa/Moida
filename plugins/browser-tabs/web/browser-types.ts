@@ -114,3 +114,6 @@ export type BuildSeed = {
   /** 폼의 처음 모드. 쓰기 API 제안이면 write */
   mode?: 'read' | 'write';
 };
+
+/** 이 화면 (B3, 2026-12-05, server/screen-site.ts의 ScreenSiteView): 탭의 사이트. created면 처음 보는 출처라 방금 만들었다 */
+export type ScreenSite = { siteId: string; name: string; origin: string; created: boolean };

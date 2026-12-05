@@ -23,6 +23,8 @@ export class JobView {
     private readonly uploaded: Readonly<ClickRow> | null = null,
     /** 같이 하기에서 "이어서 하기"로 돌아온 실행이면 그 탭 (2026-11-30) */
     private readonly helped: Readonly<HelpRow> | null = null,
+    /** "이 화면에서 해 줘"로 맡긴 일이면 그 탭 (B3, 2026-12-05) */
+    private readonly here: { tab: string; url: string } | null = null,
   ) {}
 
   toJSON() {
@@ -56,6 +58,7 @@ export class JobView {
       helped: helped
         ? { page_url: helped.page_url, tab_id: helped.tab_id, reason: helped.reason }
         : null,
+      here: this.here ? { tab_id: this.here.tab, page_url: this.here.url } : null,
     };
   }
 }

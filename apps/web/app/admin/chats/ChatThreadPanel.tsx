@@ -38,10 +38,13 @@ const TURN_OPEN = ['queued', 'running', 'waiting'];
 export function ChatThreadPanel({
   id,
   onGone,
+  prepare,
 }: {
   id: string;
   /** 휴지통으로 보낸 뒤: 옆 칸이면 칸만 닫는다 (없으면 대화 첫 화면으로) */
   onGone?: () => void;
+  /** 새 회차를 보내기 직전에 메시지를 고친다 (브라우저 창의 이 화면 참조, B3). 덧붙인 말에는 쓰지 않는다 */
+  prepare?: (body: ChatMessageBody) => Promise<ChatMessageBody | null>;
 }) {
   // 대상(id)으로 거르지 않는다: 신호의 대상은 회차 작업 · 승인이라 대화 id가 아니다
   const detail = useLiveValue(
@@ -97,7 +100,10 @@ export function ChatThreadPanel({
   const hint =
     d.state === 'working' ? '일하는 중. 보내면 덧붙인 말이 되고 짧게 답해요 (회차마다 5개)' : null;
 
-  async function send(body: ChatMessageBody): Promise<boolean> {
+  async function send(typed: ChatMessageBody): Promise<boolean> {
+    // 참조는 새 회차에만 (일하는 중의 덧붙인 말은 서버가 422)
+    const body = prepare && refsEnabled ? await prepare(typed) : typed;
+    if (!body) return false;
     const reply = await sending.run(
       'send',
       () =>

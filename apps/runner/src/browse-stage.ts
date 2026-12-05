@@ -150,10 +150,11 @@ export class BrowseStage implements SandboxStage {
         // 관문이 바깥 가로채기를 건다: Playwright MCP는 이 관문으로만 붙어 이 일의 탭 · 허용 출처만 쓴다 (2026-12-03, D7)
         // 승인 뒤 파일을 넣은 탭이 있으면 그 탭에서 이어 간다 (2026-11-30): 관문이 그 탭을 이 일의 탭으로 허락한다
         // 같이 하기에서 "이어서 하기"로 왔으면 남긴 탭에서 (2026-11-30): 사람이 바꾼 화면을 한 장 남겨 AI가 먼저 본다
-        const { keep, url } = await BrowseHelp.reuse(this.pages, tabs, this.plan, this.dir, signal);
-        this.helpedUrl = url;
+        const reused = await BrowseHelp.reuse(this.pages, tabs, this.plan, this.dir, signal);
+        this.helpedUrl = reused.url;
+        if (reused.missed) note(new RunEvent(RunEvent.READ, BrowseHelp.MISSED, 0));
         const place = this.config.browserDownloads;
-        this.gate = await CdpGate.forJob(this.host, site.origins, keep, place);
+        this.gate = await CdpGate.forJob(this.host, site.origins, reused.keep, place);
         this.tap = NetworkTap.forJob(this.pages, site.origins, this.gate?.scope.targets ?? null);
         this.tap.start();
         // 관문이 있으면 내가 하기(사람이 쥠)를 관문의 붙잡기로 받는다 (2026-12-01)

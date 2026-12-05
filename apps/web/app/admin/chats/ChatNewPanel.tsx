@@ -20,12 +20,15 @@ export function ChatNewPanel({
   draft = { text: '', refs: [] },
   roomId = null,
   onStarted,
+  prepare,
 }: {
   draft?: { text: string; refs: readonly DraftRef[] };
   /** 이 대화가 일할 작업 (작업 화면의 "대화로 맡기기", 주소 ?room=). 없으면 null */
   roomId?: string | null;
   /** 만든 뒤: 브라우저 창의 대화 칸은 그 자리에서 연다 (B2-2). 없으면 그 대화 화면으로 */
   onStarted?: (id: string) => void;
+  /** 보내기 직전에 메시지를 고친다 (브라우저 창의 이 화면 참조, B3). null이면 보내지 않는다 */
+  prepare?: (body: ChatMessageBody) => Promise<ChatMessageBody | null>;
 }) {
   const me = useMe();
   const action = useAction();
@@ -60,7 +63,9 @@ export function ChatNewPanel({
     };
   }
 
-  async function start(body: ChatMessageBody) {
+  async function start(typed: ChatMessageBody) {
+    const body = prepare ? await prepare(typed) : typed;
+    if (!body) return;
     const reply = await action.run('start', () =>
       api<Chat>('POST', '/api/chats', { requestId: requestId.current, ...body, roomId }),
     );

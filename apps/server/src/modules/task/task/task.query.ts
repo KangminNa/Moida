@@ -24,6 +24,7 @@ import {
   TaskRunView,
   TaskView,
 } from './task.view';
+import { TaskRefs } from './task-refs.policy';
 import { TaskSignin } from './task-signin';
 
 /** 끝난 요청인지 볼 맨 위 작업: 기록한 실행이 있는지, 대화의 일이면 아직 가라앉지 않았거나 결과 카드를 기다리는지 */
@@ -168,6 +169,15 @@ export class TaskQuery extends BaseQuery {
       SELECT count(DISTINCT side) = 2 AS ok FROM up WHERE parent_id IS NULL
       GROUP BY id ORDER BY ok DESC LIMIT 1`;
     return hit?.ok === true;
+  }
+
+  /** 맡기는 에이전트의 이 일의 참조 (delegate_task가 이 화면으로 대상을 채울 때, B3). 작업 토큰만 */
+  async refsOf(actor: Actor): Promise<TaskRefs> {
+    actor.assertCan(Actor.AGENT);
+    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
+    const row = await this.row(tasks, { space_id: actor.spaceId, id: actor.taskId });
+    if (!row) throw new NotFound('작업을 찾을 수 없어요');
+    return TaskRefs.of(row.payload);
   }
 
   /**

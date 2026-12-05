@@ -65,6 +65,7 @@
     "GET /screen/stream": "screenStream",
     "POST /screen/control": "screenControl",
     "POST /screen/clear": "screenClear",
+    "POST /screen/site": "screenSite",
     "GET /screen/live": "screenLive",
     "GET /screen/live/stream": "screenLiveStream",
     "POST /screen/owner": "screenOwner",

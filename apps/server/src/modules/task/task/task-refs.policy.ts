@@ -13,10 +13,18 @@ export type TaskRef = {
   url: string | null;
   browser: boolean;
   image: boolean;
+  /** kind screen만: 관리자가 보던 서버 브라우저의 탭 id (B3, 2026-12-05) */
+  tab?: string;
 };
 
-/** 관리자가 고른 참조 하나 (입력의 모양만 검사한 것) */
-export type RefPick = { kind: string; id: string | null; url: string | null; browser: boolean };
+/** 관리자가 고른 참조 하나 (입력의 모양만 검사한 것). tab은 kind screen만 */
+export type RefPick = {
+  kind: string;
+  id: string | null;
+  url: string | null;
+  browser: boolean;
+  tab?: string;
+};
 
 /** 보관함이 알려 준 줄 (LibraryQuery.describe): 무엇인지, 공개 범위, 바깥 주소(읽은 글 · 공개 페이지) */
 export type RefFound = {
@@ -38,6 +46,11 @@ export class TaskRefs {
   /** 보관함의 종류 (LibraryQuery에 등록된 종류) */
   static readonly KINDS: readonly string[] = ['wiki', 'session', 'post', 'page', 'output', 'link'];
   static readonly URL = 'url';
+  /**
+   * 이 화면 (B3, 2026-12-05, docs/브라우저.md 11장): 관리자가 서버 브라우저에서 보던 탭. id는 browser-tabs가 정한 사이트,
+   * url은 그 탭의 주소. 보관함의 것이 아니라 읽기 허락이 없고, 브라우저 담당에게 넘기면 그 사이트 일이 그 탭에서 이어 한다
+   */
+  static readonly SCREEN = 'screen';
   /** 공개로 보는 값 (보관함 줄의 visibility: 위키 · 세션 · 페이지는 public, 글은 published) */
   private static readonly PUBLIC: readonly string[] = ['public', 'published'];
 
@@ -59,7 +72,20 @@ export class TaskRefs {
     images: ReadonlySet<string> = new Set(),
   ): TaskRefs {
     if (picks.length > TaskRefs.MAX) throw new RuleViolation(`참조는 ${TaskRefs.MAX}개까지예요`);
+    if (picks.filter((p) => p.kind === TaskRefs.SCREEN).length > 1)
+      throw new RuleViolation('이 화면은 한 메시지에 하나예요');
     const lines = picks.map((p): TaskRef => {
+      if (p.kind === TaskRefs.SCREEN)
+        return {
+          kind: p.kind,
+          id: p.id,
+          title: TaskRefs.hostOf(p.url ?? ''),
+          private: false,
+          url: p.url,
+          browser: true,
+          image: false,
+          tab: p.tab ?? '',
+        };
       if (p.kind === TaskRefs.URL)
         return {
           kind: p.kind,
@@ -99,7 +125,7 @@ export class TaskRefs {
 
   /** 보관함에서 확인할 id (주소가 아닌 것) */
   static idsOf(picks: readonly RefPick[]): string[] {
-    return picks.flatMap((p) => (p.kind === TaskRefs.URL || !p.id ? [] : [p.id]));
+    return picks.flatMap((p) => (TaskRefs.outside(p.kind) || !p.id ? [] : [p.id]));
   }
 
   /** 사진인지 물을 결과물의 id */
@@ -113,7 +139,25 @@ export class TaskRefs {
 
   /** 작업 토큰에 봉인할 읽기 허락 (주소가 아닌 것의 id) */
   get readIds(): string[] {
-    return this.lines.flatMap((l) => (l.id ? [l.id] : []));
+    return this.lines.flatMap((l) => (l.id && !TaskRefs.outside(l.kind) ? [l.id] : []));
+  }
+
+  /** 이 화면 참조 (있으면 하나) */
+  get screen(): TaskRef | null {
+    return this.lines.find((l) => l.kind === TaskRefs.SCREEN) ?? null;
+  }
+
+  /**
+   * 위임: 대상 없이 맡긴 browse 일은 이 화면의 사이트 일이 된다 (B3). 이 화면 참조가 없으면 null.
+   * 넘길 참조에도 이 화면이 들어가야 browser_job이 그 탭을 알린다 (SubtaskOrder.onScreen)
+   */
+  screenTarget(
+    kind: string,
+    targetKind: unknown,
+  ): { target_kind: string; target_id: string } | null {
+    const screen = this.screen;
+    if (kind !== 'browse' || targetKind || !screen?.id) return null;
+    return { target_kind: 'browser_site', target_id: screen.id };
   }
 
   /** 러너가 받아 inputs/에 둘 결과물 (begin_download가 허락한다) */
@@ -137,6 +181,19 @@ export class TaskRefs {
   /** 작업의 payload에 펼칠 칸 (없으면 빈 객체) */
   get payload(): Record<string, unknown> {
     return this.empty ? {} : { refs: this.lines };
+  }
+
+  /** 보관함 밖의 참조 (읽기 허락 없음): 주소 · 이 화면 */
+  private static outside(kind: string): boolean {
+    return kind === TaskRefs.URL || kind === TaskRefs.SCREEN;
+  }
+
+  private static hostOf(url: string): string {
+    try {
+      return new URL(url).host || url;
+    } catch {
+      return url;
+    }
   }
 
   private static key(line: TaskRef): string {
