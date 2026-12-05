@@ -24,6 +24,12 @@ export class CommentInput extends BaseRequest {
       );
     });
   }
+
+  /** MCP room_comment { body, item_version_id?, anchor? } (W1b-3) */
+  static fromTool(raw: unknown): CommentInput {
+    const body = (raw ?? {}) as Record<string, unknown>;
+    return CommentInput.from({ ...body, itemVersionId: body.item_version_id });
+  }
 }
 
 /** 끝내기 · 되돌리기 { version, resolved } */

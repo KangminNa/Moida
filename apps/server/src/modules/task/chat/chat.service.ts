@@ -75,6 +75,7 @@ export class ChatService extends BaseService {
         deliver: ChatResult.deliverOf(req.deliver),
         pending_refs: refs.empty ? null : refs.lines,
         project_id: projectId,
+        room_id: req.roomId,
       });
       return new ChatTalk(tx).open(chat, now);
     });

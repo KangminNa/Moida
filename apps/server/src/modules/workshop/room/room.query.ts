@@ -8,6 +8,7 @@ import {
   NotFound,
   RuleViolation,
 } from '../../platform';
+import { TaskRoomQuery } from '../../task';
 import { rooms } from '../workshop.schema';
 import type { GrantRow, InviteRow, JoinLinkRow, RoomRow } from '../workshop.tables';
 import type { RoomListInput } from './room.input';
@@ -32,6 +33,7 @@ export class RoomQuery extends BaseQuery {
   constructor(
     db: Database,
     private readonly directory: MemberDirectory,
+    private readonly work: TaskRoomQuery,
   ) {
     super(db);
   }
@@ -123,6 +125,15 @@ export class RoomQuery extends BaseQuery {
    * open이면 보관한 작업은 422 (읽기는 보관해도 주인만 본다: 회원은 memberAccess가 404)
    */
   async seat(actor: Actor, id: string, open: boolean): Promise<RoomSeat> {
+    if (actor.kind === 'agent') {
+      // 에이전트는 그 일이 가리키는 작업만 (W1b-3). 다른 작업은 있는지도 알리지 않는다
+      if ((await this.work.roomOf(actor)) !== id) throw new NotFound('없는 작업이에요');
+      const room = await this.row(rooms, { id, space_id: actor.requireSpace() });
+      if (!room) throw new NotFound('없는 작업이에요');
+      if (open && room.state === 'archived')
+        throw new RuleViolation('보관한 작업이에요').because('room_archived');
+      return RoomSeat.agent(room, actor.id ?? '');
+    }
     if (actor.kind !== 'owner') {
       const [room, access] = await this.memberAccess(actor, id);
       return RoomSeat.member(room, access, MemberActor.require(actor).id);
@@ -131,6 +142,13 @@ export class RoomQuery extends BaseQuery {
     if (open && room.state === 'archived')
       throw new RuleViolation('보관한 작업이에요').because('room_archived');
     return RoomSeat.owner(room, actor.id);
+  }
+
+  /** 에이전트: 그 일이 가리키는 작업 (대화를 열 때 고른 작업 · 일의 payload.room_id). 없으면 422 no_room */
+  async workRoom(actor: Actor): Promise<string> {
+    const id = await this.work.roomOf(actor);
+    if (id === null) throw new RuleViolation('이 일에는 작업장의 작업이 없어요').because('no_room');
+    return id;
   }
 
   private async owned(actor: Actor, id: string): Promise<RoomRow> {

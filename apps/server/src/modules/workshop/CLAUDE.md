@@ -11,6 +11,7 @@
   관리자 `GrantService` · `api/grants`(목록 · 초대 · 권한 바꾸기 · 빼기 · approve · reject) · `api/join-links`(열기 · 끄기). 회원 `JoinService`(받기 · 청하기)
 - `item/`: 결과물 (`Item`: 종류 post(블로그 작업만) · file · draft(디자인 작업의 HTML), 판 `item_versions`는 추가만, 판을 더할 때마다 결과물의 version이 오른다. 번호는 결과물 잠금 안에서 `ItemRepository.nextN`). 파일 형식 · 한도는 `ItemFiles`(그림 · PDF는 앞부분으로, .md · .txt · .html은 이름으로, 20MB · 작업 2GB · 회원 1GB), 올리기는 트랜잭션 밖에서 `BlobStore.saveStream` → 잠금(`lockFiles`: 작업 → 회원) 안에서 한도를 다시 센다. 주인은 내 결과물(task `OutputQuery.blobOf`)을 판으로 가져온다(같은 해시). 내려주기는 `ItemFile`(nosniff · sandbox CSP, HTML 시안은 `view=1`일 때만 격리). 길은 주인 · 회원 함께 `ItemController`(`api/rooms/:id/board` · `posts` · `files` · `outputs`, `api/room-items`, `api/room-versions/:id/file`), 누가 무엇을 하는지는 `RoomSeat`(`RoomQuery.seat`: 주인은 모두, 회원은 참여 권한만큼, 보관한 작업의 쓰기 422)
 - `comment/`: 댓글 (`Comment`: 작업 전체나 그 작업의 판 하나에, 자리 `anchor`는 화면이 정한 객체 1000자. 지우지 않고 끝냄만). comment 이상이 쓰고, 끝내기는 주인 · edit 이상 · 쓴 사람 (`RoomSeat.assertMayResolve`). `CommentController`(`api/rooms/:id/comments`, `api/room-comments/:id`)
+- MCP (W1b-3, `workshop-tools.ts` `WorkshopTools`, 글은 `workshop.tools.ko.json`, mcp가 모은다): `room { item_id? }`(`ItemQuery.forWork`) · `room_put`(`ItemService.put`: 글이나 이 일 · 그 아래 일이 낸 결과물 task `TaskRoomQuery.outputOf`, 판은 쌓기만이라 version을 묻지 않음, `request_id`로 한 번) · `room_comment`(`CommentService.createForWork`). 작업 토큰은 그 일이 가리키는 작업에만(`RoomQuery.workRoom` → task `TaskRoomQuery.roomOf`, 없으면 422 `no_room`), 자리는 `RoomSeat.agent`(쓴 사람 agent, 다른 작업은 404)
 - `member/`: 회원의 입구 `api/w` (invites/accept · join · rooms · rooms/:id). 요청자는 account `ActorGuard`의 platform `MemberActor`, 쓰기는 platform `SameSiteGuard`
 
 ## 소유 데이터
@@ -33,7 +34,7 @@
 없음
 
 ## 써도 되는 모듈
-platform, task (`ProjectQuery`: 프로젝트가 살아 있는지, `OutputQuery.blobOf`: 가져올 결과물의 파일). 회원 주소는 platform 등록부 `MemberDirectory`로 (account를 가져오지 않는다), 초대 링크의 사이트 주소는 `HostGate.siteOrigin`
+platform, task (`ProjectQuery`: 프로젝트가 살아 있는지, `OutputQuery.blobOf`: 가져올 결과물의 파일, `TaskRoomQuery`: 작업 토큰의 일이 가리키는 작업 · 그 일이 낸 결과물). 회원 주소는 platform 등록부 `MemberDirectory`로 (account를 가져오지 않는다), 초대 링크의 사이트 주소는 `HostGate.siteOrigin`
 
 ## 지켜야 할 것
 - 참여하지 않은 작업은 있는지도 알리지 않는다 (회원에게 404). 초대 · 링크가 끝났거나 · 썼거나 · 다른 주소면 모두 같은 404

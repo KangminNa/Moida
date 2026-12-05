@@ -38,6 +38,11 @@ export class CommentService extends BaseService {
     });
   }
 
+  /** 에이전트 (MCP room_comment, W1b-3): 그 일의 작업에 (검토 에이전트의 교정) */
+  async createForWork(actor: Actor, req: CommentInput): Promise<CommentView> {
+    return this.create(actor, await this.rooms.workRoom(actor), req);
+  }
+
   async resolve(actor: Actor, req: ResolveInput): Promise<CommentView> {
     const seat = await this.rooms.seat(actor, await this.items.commentRoom(actor, req.id), true);
     return this.transaction(async (tx) => {

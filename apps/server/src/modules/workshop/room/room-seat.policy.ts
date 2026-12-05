@@ -6,36 +6,38 @@ import { RoomAccess } from './room-access.policy';
 type Role = GrantRow['role'];
 
 // 작업 안에서 쓰는 사람의 자리 (docs/작업장.md 12.2): 주인은 모든 일, 회원은 참여 권한(RoomAccess)만큼.
-// 결과물 · 판 · 댓글의 쓰기가 같은 판단을 쓴다. 자리는 RoomQuery.seat가 만든다 (참여하지 않은 작업은 거기서 404)
+// 에이전트는 그 일의 작업에서만 (W1b-3). 결과물 · 판 · 댓글의 쓰기가 같은 판단을 쓴다. 자리는 RoomQuery.seat가 만든다 (참여하지 않은 작업은 거기서 404)
 export class RoomSeat {
   private constructor(
     readonly room: Readonly<RoomRow>,
     private readonly access: RoomAccess | null,
-    private readonly memberId: string | null,
-    private readonly ownerId: string | null,
+    /** 쓴 사람 (판 · 댓글의 by_kind · by_id) */
+    readonly by: [ItemVersionRow['by_kind'], string | null],
   ) {}
 
   static owner(room: Readonly<RoomRow>, ownerId: string | null): RoomSeat {
-    return new RoomSeat(room, null, null, ownerId);
+    return new RoomSeat(room, null, ['owner', ownerId]);
   }
 
   static member(room: Readonly<RoomRow>, access: RoomAccess, memberId: string): RoomSeat {
-    return new RoomSeat(room, access, memberId, null);
+    return new RoomSeat(room, access, ['member', memberId]);
   }
 
-  /** 읽을 공간: 주인은 자기 공간, 회원은 가입한 공간 (회원이 아니면 401) */
+  /** 에이전트 (W1b-3): 그 일이 가리키는 작업에서 판 · 댓글을 더한다. 남의 판을 고치는 길은 없다 (W-D8) */
+  static agent(room: Readonly<RoomRow>, agentId: string): RoomSeat {
+    return new RoomSeat(room, null, ['agent', agentId]);
+  }
+
+  /** 읽을 공간: 주인 · 에이전트는 자기 공간, 회원은 가입한 공간 (회원이 아니면 401) */
   static spaceOf(actor: Actor): string {
-    return actor.kind === 'owner' ? actor.requireSpace() : MemberActor.require(actor).memberSpaceId;
-  }
-
-  /** 쓴 사람 (판 · 댓글의 by_kind · by_id) */
-  get by(): [ItemVersionRow['by_kind'], string | null] {
-    return this.memberId === null ? ['owner', this.ownerId] : ['member', this.memberId];
+    return actor.kind === 'owner' || actor.kind === 'agent'
+      ? actor.requireSpace()
+      : MemberActor.require(actor).memberSpaceId;
   }
 
   /** 회원만: 회원마다 세는 한도에 쓴다 */
   get member(): string | null {
-    return this.memberId;
+    return this.by[0] === 'member' ? this.by[1] : null;
   }
 
   /** 이 일을 할 권한이 있는가 (주인은 늘). 없으면 403 */
@@ -53,7 +55,7 @@ export class RoomSeat {
   /** 댓글 끝내기: 주인 · 고칠 권한(edit) 이상 · 그 댓글을 쓴 사람 */
   assertMayResolve(comment: Readonly<Pick<CommentRow, 'by_kind' | 'by_id'>>): void {
     if (this.access === null || this.access.allows('edit')) return;
-    if (comment.by_kind === 'member' && comment.by_id === this.memberId) return;
+    if (comment.by_kind === this.by[0] && comment.by_id === this.by[1]) return;
     throw new Forbidden('room_role', '쓴 사람이나 고칠 권한이 있어야 끝낼 수 있어요');
   }
 }

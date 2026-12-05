@@ -12,6 +12,7 @@ import {
 import { SearchTools } from '../search';
 import { CapabilityService, TaskTools } from '../task';
 import { VaultTools } from '../vault';
+import { WorkshopTools } from '../workshop';
 import { CapabilityTool } from './capability.tool';
 import instructions from './mcp.instructions.ko.json';
 
@@ -36,13 +37,14 @@ export class McpToolbox implements OnApplicationBootstrap {
     vault: VaultTools,
     task: TaskTools,
     search: SearchTools,
+    workshop: WorkshopTools,
     private readonly registry: PluginRegistry,
     private readonly packages: PackageService,
     private readonly capabilities: CapabilityRegistry,
     private readonly caller: CapabilityService,
   ) {
-    this.tools = [...vault.tools, ...task.tools, ...search.tools];
-    this.texts = ToolTexts.of(vault.texts, task.texts, search.texts);
+    this.tools = [...vault.tools, ...task.tools, ...search.tools, ...workshop.tools];
+    this.texts = ToolTexts.of(vault.texts, task.texts, search.texts, workshop.texts);
   }
 
   onApplicationBootstrap(): void {

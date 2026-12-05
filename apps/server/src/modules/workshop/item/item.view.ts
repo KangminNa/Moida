@@ -1,4 +1,4 @@
-import type { CommentRow, ItemRow, ItemVersionRow } from '../workshop.tables';
+import type { CommentRow, ItemRow, ItemVersionRow, RoomRow } from '../workshop.tables';
 
 // 결과물 · 판 · 댓글의 응답 모양 (docs/작업장.md 12.4 · 12.5). 주인과 회원이 같은 모양을 본다.
 // 파일은 해시를 내보내지 않는다: 판의 id로 GET api/room-versions/:id/file
@@ -97,6 +97,28 @@ export class ItemBoardView {
     return {
       items: this.items.map((i) => i.toJSON()),
       comments: this.comments.map((c) => c.toJSON()),
+    };
+  }
+}
+
+/** MCP room (에이전트, W1b-3): 그 일의 작업 개요와 판 (결과물 · 최근 판들 · 열린 댓글) */
+export class RoomWorkView {
+  constructor(
+    private readonly room: Readonly<Pick<RoomRow, 'id' | 'kind' | 'name' | 'goal' | 'state'>>,
+    private readonly board: ItemBoardView,
+  ) {}
+
+  toJSON() {
+    const r = this.room;
+    return {
+      room: {
+        id: r.id,
+        kind: r.kind,
+        name: r.name,
+        goal: r.goal,
+        archived: r.state === 'archived',
+      },
+      ...this.board.toJSON(),
     };
   }
 }

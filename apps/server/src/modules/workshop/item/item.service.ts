@@ -10,12 +10,12 @@ import {
   RuleViolation,
   type Sql,
 } from '../../platform';
-import { OutputQuery } from '../../task';
+import { OutputQuery, TaskRoomQuery } from '../../task';
 import { RoomQuery } from '../room/room.query';
 import type { RoomSeat } from '../room/room-seat.policy';
 import type { ItemRow } from '../workshop.tables';
 import { Item } from './item';
-import type { FromOutputInput, PostInput, UploadInput, WriteInput } from './item.input';
+import type { FromOutputInput, PostInput, PutInput, UploadInput, WriteInput } from './item.input';
 import { ItemQuery } from './item.query';
 import { ItemRepository } from './item.repository';
 import type { ItemView } from './item.view';
@@ -29,6 +29,7 @@ import { ItemFiles } from './item-files.policy';
 export class ItemService extends BaseService {
   private static readonly POST = 'room_post';
   private static readonly OUTPUT = 'room_output';
+  private static readonly PUT = 'room_put';
 
   constructor(
     db: Database,
@@ -36,6 +37,7 @@ export class ItemService extends BaseService {
     private readonly blobs: BlobStore,
     private readonly outputs: OutputQuery,
     private readonly items: ItemQuery,
+    private readonly work: TaskRoomQuery,
   ) {
     super(db);
   }
@@ -112,6 +114,61 @@ export class ItemService extends BaseService {
     return this.items.detail(actor, id);
   }
 
+  /**
+   * 에이전트 (MCP room_put, W1b-3): 그 일의 작업에 글이나 이 일이 낸 결과물을 새 결과물 · 새 판으로.
+   * 판은 추가만이라 본 판(version)을 묻지 않는다. request_id가 있으면 같은 값은 처음 결과물
+   */
+  async put(actor: Actor, req: PutInput): Promise<ItemView> {
+    const seat = await this.rooms.seat(actor, await this.rooms.workRoom(actor), true);
+    const spaceId = seat.room.space_id;
+    const once = (tx: Sql) =>
+      req.requestId === null ? null : new Idempotency(tx, spaceId, req.requestId, ItemService.PUT);
+    if (req.outputId !== null) {
+      const output = (await this.work.outputOf(actor, req.outputId)).toJSON();
+      const free = await this.blobs.freeBytes();
+      const kind = ItemFiles.outputKind(output.name, seat.room.kind);
+      const title = (req.title ?? output.name).slice(0, ItemFiles.NAME_MAX);
+      const id = await this.keep(
+        seat,
+        kind,
+        title,
+        req.itemId,
+        output,
+        output.id,
+        req.note,
+        free,
+        once,
+      );
+      return this.items.detail(actor, id);
+    }
+    const body = req.body ?? '';
+    const id = await this.transaction(async (tx) => {
+      const idem = once(tx);
+      const before = await idem?.previous();
+      if (before) return String(before.itemId);
+      const repo = new ItemRepository(tx);
+      const now = new Date();
+      let item: Item;
+      if (req.itemId === null) {
+        seat.assertPosts();
+        item = Item.open(
+          { spaceId, roomId: seat.room.id, kind: 'post' },
+          req.title ?? '',
+          seat.by,
+          now,
+        );
+        item.write(1, body, null, seat.by, req.note, now);
+      } else {
+        item = await this.lockIn(repo, seat, req.itemId);
+        item.write(await repo.nextN(item.id), body, req.title, seat.by, req.note, now);
+      }
+      await repo.save(item);
+      await idem?.remember({ itemId: item.id });
+      return item.id;
+    });
+    return this.items.detail(actor, id);
+  }
+
   /** 받은 파일을 판으로 (잠금 안에서 한도를 다시 센다) */
   private keep(
     seat: RoomSeat,
@@ -122,7 +179,7 @@ export class ItemService extends BaseService {
     outputId: string | null,
     note: string,
     free: number,
-    idempotency: ((tx: Sql) => Idempotency) | null = null,
+    idempotency: ((tx: Sql) => Idempotency | null) | null = null,
   ): Promise<string> {
     const spaceId = seat.room.space_id;
     return this.transaction(async (tx) => {

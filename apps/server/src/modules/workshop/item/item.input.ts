@@ -106,3 +106,56 @@ export class ItemIdInput extends BaseRequest {
     return BaseRequest.read({ id }, (f) => new ItemIdInput(f.uuid('id')));
   }
 }
+
+/**
+ * MCP room_put { request_id?, item_id?, title?, body? | output_id?, note? } (에이전트, W1b-3).
+ * 글(body)이나 이 일이 낸 결과물(output_id) 하나. item_id가 있으면 그 결과물의 새 판, 없으면 새 결과물 (글은 title이 있어야)
+ */
+export class PutInput extends BaseRequest {
+  private constructor(
+    readonly requestId: string | null,
+    readonly itemId: string | null,
+    readonly title: string | null,
+    readonly body: string | null,
+    readonly outputId: string | null,
+    readonly note: string,
+  ) {
+    super();
+  }
+
+  static from(raw: unknown): PutInput {
+    return BaseRequest.read(raw, (f) => {
+      const id = (key: string) => (f.optionalText(key, 36) === null ? null : f.uuid(key));
+      const body = f.optionalText('body', 200_000);
+      const outputId = id('output_id');
+      if ((body === null) === (outputId === null))
+        f.reject('body', 'body와 output_id 중 하나만 보내요');
+      const itemId = id('item_id');
+      const title = f.optionalText('title', 120);
+      if (itemId === null && body !== null && title === null)
+        f.reject('title', '새 글에는 제목이 있어야 해요');
+      return new PutInput(
+        id('request_id'),
+        itemId,
+        title,
+        body,
+        outputId,
+        f.optionalText('note', 300) ?? '',
+      );
+    });
+  }
+}
+
+/** MCP room { item_id? } (에이전트, W1b-3) */
+export class RoomLookInput extends BaseRequest {
+  private constructor(readonly itemId: string | null) {
+    super();
+  }
+
+  static from(raw: unknown): RoomLookInput {
+    return BaseRequest.read(
+      raw,
+      (f) => new RoomLookInput(f.optionalText('item_id', 36) === null ? null : f.uuid('item_id')),
+    );
+  }
+}

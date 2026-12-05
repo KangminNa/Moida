@@ -5,8 +5,8 @@ import { RoomQuery } from '../room/room.query';
 import { RoomSeat } from '../room/room-seat.policy';
 import { comments, items } from '../workshop.schema';
 import type { CommentRow, ItemRow, ItemVersionRow } from '../workshop.tables';
-import type { VersionFileInput } from './item.input';
-import { CommentView, ItemBoardView, ItemVersionView, ItemView } from './item.view';
+import type { RoomLookInput, VersionFileInput } from './item.input';
+import { CommentView, ItemBoardView, ItemVersionView, ItemView, RoomWorkView } from './item.view';
 import { ItemFiles } from './item-files.policy';
 
 /** 판 한 줄 (목록에서는 body가 null) */
@@ -62,7 +62,27 @@ export class ItemQuery extends BaseQuery {
 
   /** 작업의 판: 결과물(새것부터 200개)과 판들(본문 없이), 댓글(500개) */
   async board(actor: Actor, roomId: string): Promise<ItemBoardView> {
-    const seat = await this.rooms.seat(actor, roomId, false);
+    return this.boardOf(await this.rooms.seat(actor, roomId, false), false);
+  }
+
+  /**
+   * 에이전트 (MCP room, W1b-3): 그 일의 작업 개요 · 결과물과 판(본문 없이) · 열린 댓글.
+   * item_id를 주면 그 결과물 하나와 모든 판 (글은 본문까지)
+   */
+  async forWork(actor: Actor, req: RoomLookInput): Promise<RoomWorkView | ItemView> {
+    if (req.itemId !== null) {
+      const item = await this.row(items, {
+        id: req.itemId,
+        room_id: await this.rooms.workRoom(actor),
+      });
+      if (!item) throw new NotFound('없는 결과물이에요');
+      return this.detail(actor, item.id);
+    }
+    const seat = await this.rooms.seat(actor, await this.rooms.workRoom(actor), false);
+    return new RoomWorkView(seat.room, await this.boardOf(seat, true));
+  }
+
+  private async boardOf(seat: RoomSeat, openOnly: boolean): Promise<ItemBoardView> {
     const rows = await this.sql<ItemRow[]>`
       SELECT * FROM workshop.items WHERE room_id = ${seat.room.id}
       ORDER BY created_at DESC LIMIT 200`;
@@ -72,6 +92,7 @@ export class ItemQuery extends BaseQuery {
     );
     const notes = await this.sql<CommentRow[]>`
       SELECT * FROM workshop.comments WHERE room_id = ${seat.room.id}
+        ${openOnly ? this.sql`AND resolved_at IS NULL` : this.sql``}
       ORDER BY created_at LIMIT 500`;
     return new ItemBoardView(
       rows.map((i) => ItemQuery.viewOf(i, versions)),

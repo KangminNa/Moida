@@ -26,9 +26,9 @@ function refsOf(f: RequestFields, body: Record<string, unknown>): readonly RefPi
 }
 
 /**
- * POST /api/chats { requestId, message, goal?, project?, deliver?, refs?, projectId? }. 대화와 첫 메시지를 함께. 같은 requestId는 처음 만든 대화.
+ * POST /api/chats { requestId, message, goal?, project?, deliver?, refs?, projectId?, roomId? }. 대화와 첫 메시지를 함께. 같은 requestId는 처음 만든 대화.
  * 상대는 늘 대표 (O-2): 예전 화면이 보내는 agentId는 읽지 않는다.
- * projectId: 대화의 프로젝트 (docs/운영.md 13.2, 열 때만)
+ * projectId: 대화의 프로젝트 (docs/운영.md 13.2, 열 때만). roomId: 작업장의 작업 (docs/작업장.md 12.6, 열 때만)
  */
 export class CreateChatInput extends BaseRequest {
   private constructor(
@@ -41,6 +41,7 @@ export class CreateChatInput extends BaseRequest {
     readonly deliver: string | null,
     readonly refs: readonly RefPick[],
     readonly projectId: string | null,
+    readonly roomId: string | null,
   ) {
     super();
   }
@@ -58,6 +59,7 @@ export class CreateChatInput extends BaseRequest {
           f.optionalText('deliver', 20),
           refsOf(f, body),
           body.projectId === undefined || body.projectId === null ? null : f.uuid('projectId'),
+          body.roomId === undefined || body.roomId === null ? null : f.uuid('roomId'),
         ),
     );
   }

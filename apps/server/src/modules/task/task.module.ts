@@ -80,6 +80,7 @@ import { TaskQuery } from './task/task.query';
 import { TaskService } from './task/task.service';
 import { TaskPlanService } from './task/task-plan.service';
 import { TaskRequestedHandler } from './task/task-requested.handler';
+import { TaskRoomQuery } from './task/task-room.query';
 import { TaskTrashService } from './task/task-trash.service';
 import events from './task.events.json';
 import { TaskCapabilities } from './task-capabilities';
@@ -114,6 +115,7 @@ import { LinkPreviewController } from './web/link-preview.api';
     AgentQuery,
     AgentService,
     TaskQuery,
+    TaskRoomQuery,
     TaskService,
     TaskPlanService,
     TaskTrashService,
@@ -233,6 +235,7 @@ import { LinkPreviewController } from './web/link-preview.api';
   exports: [
     TaskTools,
     TaskQuery,
+    TaskRoomQuery,
     HookService,
     ConfigTrialQuery,
     ProjectQuery,

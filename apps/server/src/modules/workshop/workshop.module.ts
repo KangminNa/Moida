@@ -15,9 +15,10 @@ import { RoomQuery } from './room/room.query';
 import { RoomService } from './room/room.service';
 import events from './workshop.events.json';
 import { WorkshopNotices } from './workshop-notices';
+import { WorkshopTools } from './workshop-tools';
 
 // 작업장 (Moida 4, docs/작업장.md): 작업(room)마다 사람(주인 · 회원)과 에이전트가 결과를 판으로 쌓는다.
-// W1b-1: 작업 · 참여(초대 · 참여 링크 · 승인) · 회원의 작업 보기. W1b-2: 결과물 · 판 · 댓글 · 파일 올리기. 회원은 account에 있고 주소는 platform MemberDirectory로 읽는다
+// W1b-1: 작업 · 참여(초대 · 참여 링크 · 승인) · 회원의 작업 보기. W1b-2: 결과물 · 판 · 댓글 · 파일 올리기. W1b-3: 에이전트의 작업 도구(room · room_put · room_comment). 회원은 account에 있고 주소는 platform MemberDirectory로 읽는다
 @Module({
   imports: [TaskModule],
   providers: [
@@ -29,6 +30,8 @@ import { WorkshopNotices } from './workshop-notices';
     ItemService,
     CommentService,
     WorkshopNotices,
+    WorkshopTools,
+    ...WorkshopTools.PROVIDERS,
   ],
   controllers: [
     RoomController,
@@ -38,6 +41,7 @@ import { WorkshopNotices } from './workshop-notices';
     ItemController,
     CommentController,
   ],
+  exports: [WorkshopTools],
 })
 export class WorkshopModule implements OnModuleInit {
   constructor(

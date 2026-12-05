@@ -1,0 +1,55 @@
+import { Injectable } from '@nestjs/common';
+import { Actor, BaseTool } from '../../platform';
+import { PutInput, RoomLookInput } from './item.input';
+import { ItemQuery } from './item.query';
+import { ItemService } from './item.service';
+import type { ItemView, RoomWorkView } from './item.view';
+import { ItemFiles } from './item-files.policy';
+
+// 에이전트의 작업 도구 (docs/작업장.md 12.6, W1b-3). 작업 토큰이 가리키는 작업(대화의 room_id · 일의 payload.room_id)에만 열린다.
+// 설명 · 칸 설명은 workshop.tools.ko.json에
+
+/** 그 일의 작업 보기 */
+@Injectable()
+export class RoomTool extends BaseTool {
+  readonly name = 'room';
+  readonly scope = Actor.AGENT;
+  readonly readOnly = true;
+  readonly inputSchema = {
+    properties: { item_id: { type: 'string', format: 'uuid' } },
+  };
+
+  constructor(private readonly query: ItemQuery) {
+    super();
+  }
+
+  handle(actor: Actor, raw: unknown): Promise<RoomWorkView | ItemView> {
+    return this.query.forWork(actor, RoomLookInput.from(raw));
+  }
+}
+
+/** 새 결과물이나 새 판 올리기 */
+@Injectable()
+export class RoomPutTool extends BaseTool {
+  readonly name = 'room_put';
+  readonly scope = Actor.AGENT;
+  readonly readOnly = false;
+  readonly inputSchema = {
+    properties: {
+      request_id: { type: 'string', format: 'uuid' },
+      item_id: { type: 'string', format: 'uuid' },
+      title: { type: 'string', maxLength: ItemFiles.NAME_MAX },
+      body: { type: 'string', maxLength: 200_000 },
+      output_id: { type: 'string', format: 'uuid' },
+      note: { type: 'string', maxLength: 300 },
+    },
+  };
+
+  constructor(private readonly service: ItemService) {
+    super();
+  }
+
+  handle(actor: Actor, raw: unknown): Promise<ItemView> {
+    return this.service.put(actor, PutInput.from(raw));
+  }
+}

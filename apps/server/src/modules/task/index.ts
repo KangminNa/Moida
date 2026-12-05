@@ -6,5 +6,6 @@ export { HookService } from './hook/hook.service';
 export { OutputQuery } from './output/output.query';
 export { ProjectQuery } from './project/project.query';
 export { TaskQuery } from './task/task.query';
+export { TaskRoomQuery } from './task/task-room.query';
 export { TaskModule } from './task.module';
 export { TaskTools } from './task-tools';
