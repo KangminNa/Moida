@@ -15,6 +15,9 @@
     "workshop.brief.changed": {
       "fields": ["roomId", "lineId"]
     },
+    "workshop.suggestion.changed": {
+      "fields": ["roomId", "itemId", "suggestionId"]
+    },
     "workshop.request.changed": {
       "fields": ["requestId", "roomId", "memberId", "state"]
     }

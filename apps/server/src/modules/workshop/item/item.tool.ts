@@ -3,7 +3,7 @@ import { Actor, BaseTool } from '../../platform';
 import { PutInput, RoomLookInput } from './item.input';
 import { ItemQuery } from './item.query';
 import { ItemService } from './item.service';
-import type { ItemView, RoomWorkView } from './item.view';
+import type { ItemPutView, ItemView, RoomWorkView } from './item.view';
 import { ItemFiles } from './item-files.policy';
 
 // 에이전트의 작업 도구 (docs/작업장.md 12.6, W1b-3). 작업 토큰이 가리키는 작업(대화의 room_id · 일의 payload.room_id)에만 열린다.
@@ -30,7 +30,7 @@ export class RoomTool extends BaseTool {
   }
 }
 
-/** 새 결과물이나 새 판 올리기 */
+/** 새 결과물이나 새 판 올리기. 이미 있는 글에는 제안 (W3e-1) */
 @Injectable()
 export class RoomPutTool extends BaseTool {
   readonly name = 'room_put';
@@ -53,7 +53,7 @@ export class RoomPutTool extends BaseTool {
     super();
   }
 
-  handle(actor: Actor, raw: unknown): Promise<ItemView> {
+  handle(actor: Actor, raw: unknown): Promise<ItemPutView> {
     return this.service.put(actor, PutInput.from(raw));
   }
 }

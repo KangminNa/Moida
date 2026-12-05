@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { BriefLineByKind, BriefLineEndedBy, BriefLineSection, CommentByKind, GrantRole, GrantState, GrantVia, ItemByKind, ItemDraftUpdatedByKind, ItemKind, ItemVersionByKind, JoinLinkRole, PenpotMemberRole, RoomKeyRevokedBy, RoomKind, RoomRequestState, RoomState } from './workshop.tables';
+import type { BriefLineByKind, BriefLineEndedBy, BriefLineSection, CommentByKind, GrantRole, GrantState, GrantVia, ItemByKind, ItemDraftUpdatedByKind, ItemKind, ItemVersionByKind, JoinLinkRole, PenpotMemberRole, RoomKeyRevokedBy, RoomKind, RoomRequestState, RoomState, SuggestionByKind, SuggestionClosedByKind, SuggestionState } from './workshop.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const workshopSchema = pgSchema('workshop');
@@ -207,4 +207,26 @@ export const rooms = workshopSchema.table('rooms', {
   penpot_team_id: uuid('penpot_team_id'),
   penpot_project_id: uuid('penpot_project_id'),
   talk_budget_micros: bigint('talk_budget_micros', { mode: 'number' }),
+});
+
+/** workshop.suggestions */
+export const suggestions = workshopSchema.table('suggestions', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  room_id: uuid('room_id').notNull(),
+  item_id: uuid('item_id').notNull(),
+  base_n: integer('base_n').notNull(),
+  body: text('body').notNull(),
+  note: text('note').notNull(),
+  by_kind: text('by_kind').$type<SuggestionByKind>().notNull(),
+  by_id: uuid('by_id'),
+  engine: text('engine'),
+  state: text('state').$type<SuggestionState>().notNull(),
+  accepted: integer('accepted').notNull(),
+  dropped: integer('dropped').notNull(),
+  closed_at: timestamp('closed_at', { withTimezone: true }),
+  closed_by_kind: text('closed_by_kind').$type<SuggestionClosedByKind>(),
+  closed_by_id: uuid('closed_by_id'),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });

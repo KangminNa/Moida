@@ -8,7 +8,7 @@ import { when } from '../_task/labels';
 import { FilePick } from './FilePick';
 import { BY_LABELS, engineLabel, ITEM_KIND_LABELS } from './labels';
 import { useItem } from './live';
-import type { Comment, Item, Room } from './types';
+import type { Comment, Item, Room, Suggestion } from './types';
 import { VersionCompare } from './VersionCompare';
 import { VersionPane } from './VersionPane';
 
@@ -47,6 +47,7 @@ export function ItemDetail({
 }) {
   const item = useItem(itemId, live);
   const save = useAction();
+  const decide = useAction();
   const [picked, setPicked] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
   /** 비교할 옛 버전 (W2b). 없으면 고른 버전 하나와 그 댓글 */
@@ -82,6 +83,20 @@ export function ItemDetail({
     if (!reply?.ok) return null;
     setPicked(null);
     return reply.data.versions[0]?.n ?? null;
+  }
+
+  /** AI 제안 닫기 (W3e-1): 받은 · 버린 문단 수를 적는다 */
+  function closeSuggestion(s: Suggestion, accepted: number, dropped: number) {
+    void decide.run(
+      s.id,
+      () =>
+        api('POST', `/api/room-suggestions/${s.id}/close`, {
+          version: s.version,
+          accepted,
+          dropped,
+        }),
+      { done: accepted > 0 ? `제안 ${accepted}문단 받음` : '제안 닫음', reload: item.reload },
+    );
   }
 
   function upload(file: File) {
@@ -128,6 +143,8 @@ export function ItemDetail({
           busy={save.busy !== null}
           problem={save.problem}
           onSave={write}
+          suggestions={it.suggestions}
+          onCloseSuggestion={closeSuggestion}
           onClose={() => {
             save.clear();
             setEditing(false);
@@ -135,6 +152,12 @@ export function ItemDetail({
         />
       )}
       {!editing && save.problem && <p className="error">{save.problem}</p>}
+      {decide.problem && <p className="error">{decide.problem}</p>}
+      {!editing && it.suggestions.length > 0 && (
+        <p className="note">
+          AI 제안 {it.suggestions.length}개: 같이 쓰기에서 문단마다 받거나 버려요
+        </p>
+      )}
       <div className="row">
         {it.versions.map((v) => (
           <button

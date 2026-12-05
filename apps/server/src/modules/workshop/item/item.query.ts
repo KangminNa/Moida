@@ -3,11 +3,22 @@ import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, BlobStore, Database, NotFound } from '../../platform';
 import { RoomQuery } from '../room/room.query';
 import { RoomSeat } from '../room/room-seat.policy';
-import { comments, items } from '../workshop.schema';
-import type { CommentRow, ItemRow, ItemVersionRow } from '../workshop.tables';
+import { comments, items, suggestions } from '../workshop.schema';
+import type { CommentRow, ItemRow, ItemVersionRow, SuggestionRow } from '../workshop.tables';
 import type { RoomLookInput, VersionFileInput } from './item.input';
-import { CommentView, ItemBoardView, ItemVersionView, ItemView, RoomWorkView } from './item.view';
+import {
+  CommentView,
+  ItemBoardView,
+  ItemPutView,
+  ItemVersionView,
+  ItemView,
+  RoomWorkView,
+  SuggestionView,
+} from './item.view';
 import { ItemFiles } from './item-files.policy';
+
+/** 제안 한 줄 (목록에서는 body가 null) */
+type SuggestionLine = Omit<SuggestionRow, 'body'> & { body: string | null };
 
 /** 판 한 줄 (목록에서는 body가 null) */
 type VersionLine = Omit<ItemVersionRow, 'blob_hash' | 'source_blob_hash'> & { has_file: boolean };
@@ -94,8 +105,12 @@ export class ItemQuery extends BaseQuery {
       SELECT * FROM workshop.comments WHERE room_id = ${seat.room.id}
         ${openOnly ? this.sql`AND resolved_at IS NULL` : this.sql``}
       ORDER BY created_at LIMIT 500`;
+    const open = await this.openOf(
+      rows.map((i) => i.id),
+      false,
+    );
     return new ItemBoardView(
-      rows.map((i) => ItemQuery.viewOf(i, versions)),
+      rows.map((i) => ItemQuery.viewOf(i, versions, open)),
       notes.map((c) => new CommentView(c)),
     );
   }
@@ -105,7 +120,30 @@ export class ItemQuery extends BaseQuery {
     const seat = await this.rooms.seat(actor, await this.roomOf(actor, itemId), false);
     const item = await this.row(items, { id: itemId, room_id: seat.room.id });
     if (!item) throw new NotFound('없는 결과물이에요');
-    return ItemQuery.viewOf(item, await this.lines([item.id], true));
+    return ItemQuery.viewOf(
+      item,
+      await this.lines([item.id], true),
+      await this.openOf([item.id], true),
+    );
+  }
+
+  /** MCP room_put의 답 (W3e-1): 결과물과 방금 낸 제안 */
+  async putResult(actor: Actor, itemId: string, suggestionId: string | null): Promise<ItemPutView> {
+    const item = await this.detail(actor, itemId);
+    if (suggestionId === null) return new ItemPutView(item, null);
+    const row = await this.row(suggestions, { id: suggestionId, item_id: itemId });
+    if (!row) throw new NotFound('없는 제안이에요');
+    return new ItemPutView(item, new SuggestionView(row));
+  }
+
+  /** 제안이 있는 작업 (보는 사람의 공간에서, 없으면 404) */
+  async suggestionRoom(actor: Actor, suggestionId: string): Promise<string> {
+    const row = await this.row(suggestions, {
+      id: suggestionId,
+      space_id: RoomSeat.spaceOf(actor),
+    });
+    if (!row) throw new NotFound('없는 제안이에요');
+    return row.room_id;
   }
 
   /** 판의 파일 (파일 · 시안만, 글은 404) */
@@ -186,10 +224,26 @@ export class ItemQuery extends BaseQuery {
       ORDER BY item_id, n DESC`;
   }
 
-  private static viewOf(item: ItemRow, versions: readonly VersionLine[]): ItemView {
+  /** 열린 제안들 (먼저 온 것부터). withBody가 아니면 글 없이 */
+  private openOf(itemIds: readonly string[], withBody: boolean): Promise<SuggestionLine[]> {
+    return this.sql<SuggestionLine[]>`
+      SELECT id, space_id, room_id, item_id, base_n,
+        ${withBody ? this.sql`body` : this.sql`NULL::text AS body`}, note, by_kind, by_id, engine, state,
+        accepted, dropped, closed_at, closed_by_kind, closed_by_id, version, created_at
+      FROM workshop.suggestions
+      WHERE item_id = ANY(${itemIds as string[]}::uuid[]) AND state = 'open'
+      ORDER BY item_id, created_at`;
+  }
+
+  private static viewOf(
+    item: ItemRow,
+    versions: readonly VersionLine[],
+    open: readonly SuggestionLine[],
+  ): ItemView {
     return new ItemView(
       item,
       versions.filter((v) => v.item_id === item.id).map((v) => new ItemVersionView(v)),
+      open.filter((s) => s.item_id === item.id).map((s) => new SuggestionView(s)),
     );
   }
 }

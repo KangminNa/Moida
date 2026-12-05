@@ -39,6 +39,8 @@ import { RequestService } from './request/request.service';
 import { RoomController } from './room/room.api';
 import { RoomQuery } from './room/room.query';
 import { RoomService } from './room/room.service';
+import { SuggestionController } from './suggestion/suggestion.api';
+import { SuggestionService } from './suggestion/suggestion.service';
 import { TalkController } from './talk/talk.api';
 import { TalkQuery } from './talk/talk.query';
 import { TalkService } from './talk/talk.service';
@@ -60,6 +62,7 @@ import { WorkshopTools } from './workshop-tools';
     ItemService,
     PenpotImportService,
     CommentService,
+    SuggestionService,
     BriefQuery,
     BriefService,
     RequestQuery,
@@ -91,6 +94,7 @@ import { WorkshopTools } from './workshop-tools';
     WorkshopMemberController,
     ItemController,
     CommentController,
+    SuggestionController,
     BriefController,
     RequestController,
     TalkController,

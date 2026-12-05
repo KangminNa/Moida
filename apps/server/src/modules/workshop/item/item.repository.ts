@@ -1,5 +1,5 @@
 import { TableRepository } from '../../platform';
-import { items, itemVersions } from '../workshop.schema';
+import { items, itemVersions, suggestions } from '../workshop.schema';
 import type { ItemRow } from '../workshop.tables';
 import { Item } from './item';
 
@@ -15,6 +15,15 @@ export class ItemRepository extends TableRepository<ItemRow, Item> {
   protected override async saveParts(item: Item): Promise<void> {
     const version = item.addedVersion;
     if (version) await this.insertRows(itemVersions, version);
+    const suggestion = item.addedSuggestion;
+    if (suggestion) await this.insertRows(suggestions, suggestion);
+  }
+
+  /** 글의 열린 제안 수 (W3e-1). 결과물을 잠근 뒤에 부른다 */
+  async openSuggestions(itemId: string): Promise<number> {
+    const [row] = await this.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM workshop.suggestions WHERE item_id = ${itemId} AND state = 'open'`;
+    return row?.n ?? 0;
   }
 
   /** 다음 판 번호. 결과물을 잠근 뒤에 부른다 (새 결과물이면 1) */

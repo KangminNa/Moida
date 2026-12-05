@@ -38,6 +38,8 @@ export type JoinResult = ReturnType<JoinResultView['toJSON']>;
 export type MemberRoom = ReturnType<MemberRoomView['toJSON']>;
 export type MemberRoomList = ReturnType<MemberRoomListView['toJSON']>;
 export type Item = ReturnType<ItemView['toJSON']>;
+/** AI 제안 (W3e-1): 열린 것만, 결과물 하나에서는 글까지 */
+export type Suggestion = Item['suggestions'][number];
 export type ItemBoard = ReturnType<ItemBoardView['toJSON']>;
 export type Comment = ReturnType<CommentView['toJSON']>;
 /** Penpot 연결 설정과 회원마다 맞추기 상태 (W2c) */

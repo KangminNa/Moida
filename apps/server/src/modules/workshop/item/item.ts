@@ -5,7 +5,7 @@ import {
   RuleViolation,
   TableEntity,
 } from '../../platform';
-import type { ItemNew, ItemRow, ItemVersionNew } from '../workshop.tables';
+import type { ItemNew, ItemRow, ItemVersionNew, SuggestionNew } from '../workshop.tables';
 
 // 작업의 결과물 하나 (workshop.items + item_versions, docs/작업장.md 12.2): 글(블로그 작업) · 파일 · 시안(디자인 작업의 HTML).
 // 내용은 판에만 있고 판은 추가만 한다 (원칙 2). 판을 더할 때마다 결과물의 version이 오른다 (두 사람이 같은 판 위에 쓰면 409).
@@ -13,7 +13,12 @@ import type { ItemNew, ItemRow, ItemVersionNew } from '../workshop.tables';
 export class Item extends TableEntity<ItemRow, ItemNew> {
   static readonly VERSIONED = 'workshop.item.versioned';
   static readonly BODY_MAX = 200_000;
+  /** 제안이 열리고 닫힘 (W3e-1). 닫기는 Suggestion이 같은 주제로 */
+  static readonly SUGGESTION_CHANGED = 'workshop.suggestion.changed';
+  /** 글마다 열린 제안 (AI가 쏟아내지 않게) */
+  static readonly SUGGESTION_OPEN_MAX = 10;
   private added: ItemVersionNew | null = null;
+  private suggested: SuggestionNew | null = null;
 
   private static readonly RULES: ColumnRules<ItemRow> = {
     title: (v) => {
@@ -59,6 +64,55 @@ export class Item extends TableEntity<ItemRow, ItemNew> {
   /** 이번 저장에 넣을 새 판 (저장소의 saveParts) */
   get addedVersion(): ItemVersionNew | null {
     return this.added;
+  }
+
+  /** 이번 저장에 넣을 새 제안 (저장소의 saveParts) */
+  get addedSuggestion(): SuggestionNew | null {
+    return this.suggested;
+  }
+
+  /**
+   * AI 제안 (W3e-1, docs/작업장.md 14.5): AI(에이전트 · 회원의 AI)가 이미 있는 글에 내놓은 글 전체.
+   * 판이 아니라 결과물의 version은 오르지 않는다 (사람의 "버전 저장"과 부딪히지 않는다). open은 지금 열린 제안 수
+   */
+  suggest(
+    baseN: number,
+    body: string,
+    by: [ItemRow['by_kind'], string | null],
+    engine: string | null,
+    note: string,
+    open: number,
+    now: Date,
+  ): void {
+    this.assertKind('post');
+    if (by[0] === 'owner') throw new RuleViolation('제안은 AI만 남겨요').because('suggestion_by');
+    if (body.length > Item.BODY_MAX)
+      throw new RuleViolation('글은 200,000자까지예요').because('item_body');
+    if (note.length > 300) throw new RuleViolation('메모는 300자까지예요').because('item_note');
+    if (open >= Item.SUGGESTION_OPEN_MAX)
+      throw new RuleViolation(
+        `열린 제안이 ${Item.SUGGESTION_OPEN_MAX}개예요. 사람이 정리한 뒤에 남겨 주세요`,
+      ).because('suggestion_full');
+    this.suggested = {
+      id: BaseEntity.newId(),
+      space_id: this.row.space_id,
+      room_id: this.row.room_id,
+      item_id: this.id,
+      base_n: Math.max(1, baseN),
+      body,
+      note,
+      by_kind: by[0],
+      by_id: by[1],
+      engine,
+      created_at: now,
+    };
+    this.record(
+      new DomainEvent(Item.SUGGESTION_CHANGED, 1, this.row.space_id, {
+        roomId: this.row.room_id,
+        itemId: this.id,
+        suggestionId: this.suggested.id,
+      }),
+    );
   }
 
   /** 방금 더한 판을 올린 쪽의 표시 (회원의 AI(W3d)면 own_ai, null이면 그대로) */

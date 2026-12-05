@@ -8,7 +8,12 @@ import { EditorContent, useEditor } from '@tiptap/react';
 import StarterKit from '@tiptap/starter-kit';
 import { useEffect, useId, useState } from 'react';
 import * as Y from 'yjs';
+import type { Suggestion } from '../types';
 import { caretSlot, collabUrl, renderCaret } from './collab-url';
+import { SuggestionPane } from './SuggestionPane';
+
+/** 제안 닫기 (W3e-1): 받은 · 버린 문단 수. 서버에 적는 것은 부른 쪽이 */
+export type CloseSuggestion = (suggestion: Suggestion, accepted: number, dropped: number) => void;
 
 /** 버전 저장: 본문(md) · 바꾼 것 → 새 판 번호 (실패면 null, 오류는 부른 쪽이 보인다) */
 export type SaveVersion = (body: string, note: string) => Promise<number | null>;
@@ -67,6 +72,8 @@ function CollabSession({
   problem,
   onSave,
   onClose,
+  suggestions,
+  onCloseSuggestion,
 }: {
   itemId: string;
   /** 지금 마지막 판 (번호 · md) */
@@ -79,6 +86,9 @@ function CollabSession({
   problem: string | null;
   onSave: SaveVersion;
   onClose: () => void;
+  /** 열린 AI 제안들 (W3e-1, 먼저 온 것부터) */
+  suggestions: readonly Suggestion[];
+  onCloseSuggestion: CloseSuggestion;
   session: Session;
 }) {
   const id = useId();
@@ -87,6 +97,7 @@ function CollabSession({
   const [people, setPeople] = useState<readonly (readonly [number, string])[]>([]);
   const [note, setNote] = useState('');
   const [tooLong, setTooLong] = useState(false);
+  const [pickedSuggestion, setPickedSuggestion] = useState<string | null>(null);
   const { doc, provider } = session;
   const editable = !readOnly && link === 'synced';
 
@@ -172,6 +183,7 @@ function CollabSession({
   }
 
   const behind = baseN !== null && latest.n > baseN;
+  const suggestion = suggestions.find((s) => s.id === pickedSuggestion) ?? suggestions[0] ?? null;
   return (
     <section className="panel stack" aria-label="같이 쓰기">
       <div className="row">
@@ -196,6 +208,33 @@ function CollabSession({
       )}
       {tooLong && <p className="error">글이 너무 길어 쓰는 중 상태를 저장하지 못했어요 (2MB)</p>}
       <EditorContent editor={editor} className="collab-editor" />
+      {editor && suggestion && link !== 'connecting' && (
+        <section className="panel stack" aria-label="AI 제안 목록">
+          <div className="row">
+            <b>AI 제안 {suggestions.length}</b>
+            {suggestions.length > 1 &&
+              suggestions.map((s, i) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  className="chip"
+                  aria-pressed={s.id === suggestion.id}
+                  onClick={() => setPickedSuggestion(s.id)}
+                >
+                  {i + 1}
+                </button>
+              ))}
+          </div>
+          <SuggestionPane
+            key={suggestion.id}
+            editor={editor}
+            suggestion={suggestion}
+            editable={editable}
+            busy={busy}
+            onClose={(accepted, dropped) => onCloseSuggestion(suggestion, accepted, dropped)}
+          />
+        </section>
+      )}
       {editable && (
         <div className="field">
           <label htmlFor={`${id}-note`}>바꾼 것</label>

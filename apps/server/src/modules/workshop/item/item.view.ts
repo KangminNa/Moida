@@ -1,4 +1,10 @@
-import type { CommentRow, ItemRow, ItemVersionRow, RoomRow } from '../workshop.tables';
+import type {
+  CommentRow,
+  ItemRow,
+  ItemVersionRow,
+  RoomRow,
+  SuggestionRow,
+} from '../workshop.tables';
 
 // 결과물 · 판 · 댓글의 응답 모양 (docs/작업장.md 12.4 · 12.5). 주인과 회원이 같은 모양을 본다.
 // 파일은 해시를 내보내지 않는다: 판의 id로 GET api/room-versions/:id/file
@@ -47,11 +53,42 @@ export class ItemVersionView {
   }
 }
 
-/** 결과물 하나와 그 판들 (새 판부터) */
+/**
+ * AI 제안 하나 (W3e-1, docs/작업장.md 14.5). 목록(판)에서는 글을 싣지 않는다 (body null로 읽음).
+ * 편집기가 지금 초안과 문단 단위로 견준다
+ */
+export class SuggestionView {
+  constructor(
+    private readonly row: Readonly<Omit<SuggestionRow, 'body'> & { body: string | null }>,
+  ) {}
+
+  toJSON() {
+    const r = this.row;
+    return {
+      id: r.id,
+      itemId: r.item_id,
+      baseN: r.base_n,
+      body: r.body,
+      note: r.note,
+      byKind: r.by_kind,
+      byId: r.by_id,
+      engine: r.engine,
+      state: r.state,
+      accepted: r.accepted,
+      dropped: r.dropped,
+      closedAt: r.closed_at?.toISOString() ?? null,
+      version: r.version,
+      createdAt: r.created_at.toISOString(),
+    };
+  }
+}
+
+/** 결과물 하나와 그 판들 (새 판부터), 열린 제안들 (먼저 온 것부터) */
 export class ItemView {
   constructor(
     private readonly row: Readonly<ItemRow>,
     private readonly versions: readonly ItemVersionView[],
+    private readonly suggestions: readonly SuggestionView[] = [],
   ) {}
 
   toJSON() {
@@ -67,7 +104,20 @@ export class ItemView {
       version: r.version,
       createdAt: r.created_at.toISOString(),
       versions: this.versions.map((v) => v.toJSON()),
+      suggestions: this.suggestions.map((s) => s.toJSON()),
     };
+  }
+}
+
+/** MCP room_put의 답: 결과물과, 이미 있는 글에 낸 것이면 그 제안 (아니면 null) */
+export class ItemPutView {
+  constructor(
+    private readonly item: ItemView,
+    private readonly suggestion: SuggestionView | null,
+  ) {}
+
+  toJSON() {
+    return { item: this.item.toJSON(), suggestion: this.suggestion?.toJSON() ?? null };
   }
 }
 

@@ -267,3 +267,35 @@ export interface RoomRow {
   talk_budget_micros: number | null;
 }
 export type RoomNew = Partial<RoomRow> & Pick<RoomRow, 'id' | 'space_id' | 'kind' | 'name'>;
+
+/** workshop.suggestions.by_kind (값 목록 CHECK) */
+export const SUGGESTION_BY_KIND = ['agent', 'member'] as const;
+export type SuggestionByKind = (typeof SUGGESTION_BY_KIND)[number];
+/** workshop.suggestions.state (값 목록 CHECK) */
+export const SUGGESTION_STATE = ['open', 'closed'] as const;
+export type SuggestionState = (typeof SUGGESTION_STATE)[number];
+/** workshop.suggestions.closed_by_kind (값 목록 CHECK) */
+export const SUGGESTION_CLOSED_BY_KIND = ['owner', 'member'] as const;
+export type SuggestionClosedByKind = (typeof SUGGESTION_CLOSED_BY_KIND)[number];
+/** workshop.suggestions */
+export interface SuggestionRow {
+  id: string;
+  space_id: string;
+  room_id: string;
+  item_id: string;
+  base_n: number;
+  body: string;
+  note: string;
+  by_kind: SuggestionByKind;
+  by_id: string | null;
+  engine: string | null;
+  state: SuggestionState;
+  accepted: number;
+  dropped: number;
+  closed_at: Date | null;
+  closed_by_kind: SuggestionClosedByKind | null;
+  closed_by_id: string | null;
+  version: number;
+  created_at: Date;
+}
+export type SuggestionNew = Partial<SuggestionRow> & Pick<SuggestionRow, 'id' | 'space_id' | 'room_id' | 'item_id' | 'base_n' | 'body' | 'by_kind'>;

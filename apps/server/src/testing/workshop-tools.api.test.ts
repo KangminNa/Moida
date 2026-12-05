@@ -126,34 +126,40 @@ describe('에이전트의 작업 도구 (W1b-3)', () => {
     assert.deepEqual(seen.items, []);
 
     const once = randomUUID();
-    const first = await tool(job.run_token, 'room_put', {
+    const { item: first, suggestion: none } = await tool(job.run_token, 'room_put', {
       request_id: once,
       title: '첫 글',
       body: '# 안녕',
     });
     assert.equal(first.kind, 'post');
+    assert.equal(none, null, '새 글은 제안이 아니라 v1');
     const again = await tool(job.run_token, 'room_put', {
       request_id: once,
       title: '첫 글',
       body: '# 안녕',
     });
-    assert.equal(again.id, first.id, '같은 request_id는 처음 결과물');
+    assert.equal(again.item.id, first.id, '같은 request_id는 처음 결과물');
 
+    // 이미 있는 글에는 판이 아니라 제안 (W3e-1): 판은 그대로, 사람이 문단마다 골라 받는다
     const second = await tool(job.run_token, 'room_put', {
       item_id: first.id,
       body: '# 안녕하세요',
       note: '인사를 고침',
     });
     assert.deepEqual(
-      second.versions.map((v: Json) => v.n),
-      [2, 1],
+      second.item.versions.map((v: Json) => v.n),
+      [1],
     );
+    assert.equal(second.suggestion.baseN, 1);
+    assert.equal(second.suggestion.byKind, 'agent');
+    assert.equal(second.suggestion.body, '# 안녕하세요');
     const one = await tool(job.run_token, 'room', { item_id: first.id });
-    assert.equal(one.versions[0].body, '# 안녕하세요');
+    assert.equal(one.versions[0].body, '# 안녕');
+    assert.equal(one.suggestions[0].note, '인사를 고침');
 
     const note = await tool(job.run_token, 'room_comment', {
       body: '제목을 더 짧게',
-      item_version_id: second.versions[0].id,
+      item_version_id: first.versions[0].id,
       anchor: { line: 1 },
     });
     assert.equal(note.byKind, 'agent');
@@ -224,11 +230,12 @@ describe('에이전트의 작업 도구 (W1b-3)', () => {
       (await call(subJob.run_token, 'room_put', { output_id: stranger })).error,
       /이 일이 낸 결과물이 아니에요/,
     );
-    const put = await tool(subJob.run_token, 'room_put', { output_id: draft });
+    const { item: put } = await tool(subJob.run_token, 'room_put', { output_id: draft });
     assert.equal(put.kind, 'draft');
-    // 위 작업은 아래 일이 낸 것도 올린다
+    // 위 작업은 아래 일이 낸 것도 올린다 (시안은 제안이 아니라 새 판)
     const more = await tool(turn.run_token, 'room_put', { item_id: put.id, output_id: draft });
-    assert.equal(more.versions.length, 2);
+    assert.equal(more.item.versions.length, 2);
+    assert.equal(more.suggestion, null);
     // 시안 작업에는 글을 쓰지 않는다
     assert.match(
       (await call(turn.run_token, 'room_put', { title: '글', body: '본문' })).error,

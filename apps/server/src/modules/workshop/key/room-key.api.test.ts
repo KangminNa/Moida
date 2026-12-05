@@ -128,8 +128,8 @@ describe('참여자의 AI 토큰 (W3d)', () => {
       body: '# 첫 판',
     });
     assert.ok(!putError, JSON.stringify(put));
-    assert.equal(put.versions[0].byKind, 'member');
-    assert.equal(put.versions[0].engine, 'own_ai');
+    assert.equal(put.item.versions[0].byKind, 'member');
+    assert.equal(put.item.versions[0].engine, 'own_ai');
     const [, commentError] = await tool(token, 'room_comment', { body: '이 부분 다듬었어요' });
     assert.ok(!commentError);
 

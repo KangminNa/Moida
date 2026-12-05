@@ -18,7 +18,7 @@ import { Item } from './item';
 import type { FromOutputInput, PostInput, PutInput, UploadInput, WriteInput } from './item.input';
 import { ItemQuery } from './item.query';
 import { ItemRepository } from './item.repository';
-import type { ItemView } from './item.view';
+import type { ItemPutView, ItemView } from './item.view';
 import { ItemFiles } from './item-files.policy';
 
 // 결과물 쓰기 (docs/작업장.md 12.2 · 12.4 · 12.5): 주인과 고칠 권한(edit) 이상의 회원이 쓴다 (RoomSeat).
@@ -115,10 +115,11 @@ export class ItemService extends BaseService {
   }
 
   /**
-   * 에이전트 (MCP room_put, W1b-3): 그 일의 작업에 글이나 이 일이 낸 결과물을 새 결과물 · 새 판으로.
+   * 에이전트 · 회원의 AI (MCP room_put, W1b-3 · W3d): 그 일의 작업에 새 글이나 이 일이 낸 결과물을 새 결과물 · 새 판으로,
+   * 이미 있는 글에는 제안으로 (W3e-1).
    * 판은 추가만이라 본 판(version)을 묻지 않는다. request_id가 있으면 같은 값은 처음 결과물
    */
-  async put(actor: Actor, req: PutInput): Promise<ItemView> {
+  async put(actor: Actor, req: PutInput): Promise<ItemPutView> {
     const seat = await this.rooms.seat(actor, await this.rooms.workRoom(actor), true);
     seat.assertMay('edit');
     const spaceId = seat.room.space_id;
@@ -143,13 +144,17 @@ export class ItemService extends BaseService {
         free,
         once,
       );
-      return this.items.detail(actor, id);
+      return this.items.putResult(actor, id, null);
     }
     const body = req.body ?? '';
-    const id = await this.transaction(async (tx) => {
+    const ids = await this.transaction(async (tx) => {
       const idem = once(tx);
       const before = await idem?.previous();
-      if (before) return String(before.itemId);
+      if (before)
+        return [
+          String(before.itemId),
+          before.suggestionId ? String(before.suggestionId) : null,
+        ] as const;
       const repo = new ItemRepository(tx);
       const now = new Date();
       let item: Item;
@@ -163,15 +168,19 @@ export class ItemService extends BaseService {
         );
         item.write(1, body, null, seat.by, req.note, now);
       } else {
+        // 이미 있는 글이면 판이 아니라 제안 (W3e-1): 사람이 문단마다 골라 받는다. 제목은 바꾸지 않는다
         item = await this.lockIn(repo, seat, req.itemId);
-        item.write(await repo.nextN(item.id), body, req.title, seat.by, req.note, now);
+        const open = await repo.openSuggestions(item.id);
+        const baseN = (await repo.nextN(item.id)) - 1;
+        item.suggest(baseN, body, seat.by, seat.engine, req.note, open, now);
       }
       item.via(seat.engine);
       await repo.save(item);
-      await idem?.remember({ itemId: item.id });
-      return item.id;
+      const suggestionId = item.addedSuggestion?.id ?? null;
+      await idem?.remember({ itemId: item.id, suggestionId });
+      return [item.id, suggestionId] as const;
     });
-    return this.items.detail(actor, id);
+    return this.items.putResult(actor, ...ids);
   }
 
   /** 받은 파일을 판으로 (잠금 안에서 한도를 다시 센다) */
