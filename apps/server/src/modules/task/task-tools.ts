@@ -10,7 +10,6 @@ import {
 import { RequestApprovalTool } from './approval/approval.tool';
 import { AskAgentTool } from './chat/chat.tool';
 import { OfferDraftsTool } from './chat/chat-drafts.tool';
-import { PublishAppTool } from './chat/chat-publish.tool';
 import {
   AgentUpdatesTool,
   AskBriefTool,
@@ -76,7 +75,6 @@ export class TaskTools {
     AskBriefTool,
     OfferDraftsTool,
     NoteProgressTool,
-    PublishAppTool,
     ProposeToolTool,
     FindToolTool,
     ProposeApiTool,
@@ -127,7 +125,6 @@ export class TaskTools {
     askBrief: AskBriefTool,
     offerDrafts: OfferDraftsTool,
     noteProgress: NoteProgressTool,
-    publishApp: PublishAppTool,
     proposeTool: ProposeToolTool,
     findTool: FindToolTool,
     proposeApi: ProposeApiTool,
@@ -174,7 +171,6 @@ export class TaskTools {
       askBrief,
       offerDrafts,
       noteProgress,
-      publishApp,
       proposeTool,
       findTool,
       proposeApi,

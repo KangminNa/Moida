@@ -74,29 +74,22 @@ export class PackageOperation {
 }
 
 /**
- * 이 Moida의 바깥 주소 (플러그인 API 0.20, 2026-11-29): 배포가 정한 웹 주소(MOIDA_WEB_URL)와 공통 앱 도메인(MOIDA_APPS_URL)의 출처.
+ * 이 Moida의 바깥 주소 (플러그인 API 0.20, 2026-11-29): 배포가 정한 웹 주소(MOIDA_WEB_URL)의 출처 (공통 앱 도메인은 0.28에 뺐다).
  * 없거나 틀린 주소면 null. 플러그인은 환경 변수를 직접 읽지 않고 이것으로 링크의 앞부분을 정한다 (email의 메일 링크)
  */
 export class SiteOrigins {
-  constructor(
-    readonly web: string | null,
-    readonly apps: string | null,
-  ) {}
+  constructor(readonly web: string | null) {}
 
   static fromEnv(): SiteOrigins {
     return new SiteOrigins(
       SiteOrigins.originOf(process.env.MOIDA_WEB_URL ?? process.env.CAIRN_WEB_URL),
-      SiteOrigins.originOf(process.env.MOIDA_APPS_URL),
     );
   }
 
-  /** 이 주소의 호스트가 웹 주소나 공통 앱 도메인의 호스트인가 */
+  /** 이 주소의 호스트가 웹 주소의 호스트인가 */
   owns(url: string): boolean {
     const host = SiteOrigins.originOf(url);
-    return (
-      host !== null &&
-      [this.web, this.apps].some((o) => o !== null && new URL(o).host === new URL(host).host)
-    );
+    return host !== null && this.web !== null && new URL(this.web).host === new URL(host).host;
   }
 
   private static originOf(raw: string | undefined): string | null {
@@ -210,11 +203,10 @@ export class PluginContext {
   addOperation(operation: Operation): void {
     const routed = [...this.manifest.api.values()].includes(operation.name);
     const tooled = [...this.manifest.tools.values()].some((t) => t.operation === operation.name);
-    // 반복 작업만 부르는 동작 (0.13): 서버 자신만(SYSTEM) 부를 수 있고, 반복 작업을 허락받은 패키지에만
-    const jobOnly =
-      operation.allow === Operation.SYSTEM &&
-      [...this.manifest.uses].some((u) => u.startsWith('job:'));
-    if (!routed && !tooled && !jobOnly)
+    // 서버 자신만(SYSTEM) 부르는 동작: 반복 작업(0.13)이나 own()(0.16)으로 부른다. 바깥 길이 없어 목록 파일에 적지 않는다
+    // (2026-12-05 S9: email의 반복 작업이 없어진 뒤에도 사용량 세기 takeMail은 own()으로 남는다)
+    const systemOnly = operation.allow === Operation.SYSTEM;
+    if (!routed && !tooled && !systemOnly)
       throw new Error(`목록 파일의 api · tools가 가리키지 않는 동작이에요: ${operation.name}`);
     if (routed) this.require('api');
     for (const [tool, spec] of this.manifest.tools)

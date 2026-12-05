@@ -2,9 +2,10 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, integer, jsonb, pgSchema, real, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { CategoryOrigin, ChangeActorType, ChangeDomain, ChangeOp, ChangeOpStatus, ChangeOpTargetKind, ChangeOpVerdict, ChangeSetActorType, ChangeSetKind, ChangeSetStatus, EdgeActorType, EdgeDeletedByType, EdgeOrigin, GraphViewAudience, ProjectRuleDefaultVisibility, ReviewRuleAction, RunMemoWrittenBy, SessionRevisionActorType, SessionRevisionKind, SessionTranscriptActorType, SessionVisibility, TidySettingCadence, WikiOrigin, WikiRevisionActorType, WikiRevisionKind, WikiVisibility } from './vault.tables';
+import type { BasketItemActorType, BasketItemKind, CategoryOrigin, ChangeActorType, ChangeDomain, ChangeOp, ChangeOpStatus, ChangeOpTargetKind, ChangeOpVerdict, ChangeSetActorType, ChangeSetKind, ChangeSetStatus, EdgeActorType, EdgeDeletedByType, EdgeOrigin, GraphViewAudience, ProjectRuleDefaultVisibility, ReviewRuleAction, RunMemoWrittenBy, SessionRevisionActorType, SessionRevisionKind, SessionTranscriptActorType, SessionVisibility, TidySettingCadence, WikiOrigin, WikiRevisionActorType, WikiRevisionKind, WikiVisibility } from './vault.tables';
 
 const vaultSchema = pgSchema('vault');
+const workSchema = pgSchema('work');
 
 /** vault.categories */
 export const categories = vaultSchema.table('categories', {
@@ -292,4 +293,29 @@ export const wikis = vaultSchema.table('wikis', {
   pinned_sections: text('pinned_sections').array().notNull(),
   head_text: text('head_text'),
   revision_count: integer('revision_count').notNull(),
+});
+
+/** work.basket_items */
+export const basketItems = workSchema.table('basket_items', {
+  id: uuid('id').notNull(),
+  basket_id: uuid('basket_id').notNull(),
+  kind: text('kind').$type<BasketItemKind>().notNull(),
+  ref_id: uuid('ref_id'),
+  blob_hash: text('blob_hash'),
+  url: text('url'),
+  title: text('title'),
+  note: text('note'),
+  sort: integer('sort').notNull(),
+  actor_type: text('actor_type').$type<BasketItemActorType>().notNull(),
+  actor_id: uuid('actor_id'),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** work.baskets */
+export const baskets = workSchema.table('baskets', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  name: text('name').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  archived_at: timestamp('archived_at', { withTimezone: true }),
 });

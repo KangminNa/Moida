@@ -5,7 +5,10 @@ import { ZipLimits, ZipReader } from '../base/zip-reader';
 // 보관 형식(docs/보관형식.md)의 파일 하나. 경로와 내용만 가진다 (경계를 넘는 데이터).
 // 각 모듈이 자기 데이터를 이 파일들로 만들고, 동기화 플러그인은 이 파일들을 그대로 옮긴다.
 export class ArchiveFile {
-  /** 맨 위 파일은 moida.json, 옛 백업(2026-11-28 이름 cairn → moida 전)은 cairn.json (복원이 읽는다) */
+  /**
+   * 맨 위 파일은 moida.json, 옛 백업(2026-11-28 이름 cairn → moida 전)은 cairn.json (복원이 읽는다).
+   * blog · community · assets는 앱 · 커뮤니티를 지우기 전(2026-12-05 S9)의 백업을 읽을 때만 나온다 (복원은 그 몫을 건너뛴다)
+   */
   private static readonly PATH = /^((moida|cairn)\.json|(blog|vault|community|assets)\/[^\0]+)$/;
   /** 따옴표 없이 쓸 수 있는 YAML 글자: 글자로 시작하고 기호가 뜻을 갖지 않는 것 */
   private static readonly PLAIN = /^\p{L}[\p{L}\p{N} _./-]*(?<![ ])$/u;

@@ -1,6 +1,12 @@
 {
-  "general": { "skill": "moida-work", "delegable": true },
-  "draft_post": { "skill": "moida-write", "delegable": true },
+  "general": {
+    "skill": "moida-work",
+    "delegable": true
+  },
+  "draft_post": {
+    "skill": "moida-write",
+    "delegable": true
+  },
   "tidy_session": {
     "skill": "moida-tidy",
     "scopes": ["tidy", "read_all"],
@@ -11,15 +17,22 @@
     "skill": "moida-browse",
     "scopes": ["browse"],
     "delegable": true,
-    "plugin": { "name": "browser-tabs", "tool": "browser_job" }
+    "plugin": {
+      "name": "browser-tabs",
+      "tool": "browser_job"
+    }
   },
-  "code": { "skill": "moida-code", "scopes": ["code"], "delegable": true, "sandboxed": true },
-  "make": { "skill": "moida-make", "scopes": ["make"], "delegable": true, "sandboxed": true },
-  "community_review": {
-    "skill": "moida-moderate",
-    "tools": ["community_case", "propose_setting"],
-    "settings": ["moderation"],
-    "recorded": false
+  "code": {
+    "skill": "moida-code",
+    "scopes": ["code"],
+    "delegable": true,
+    "sandboxed": true
+  },
+  "make": {
+    "skill": "moida-make",
+    "scopes": ["make"],
+    "delegable": true,
+    "sandboxed": true
   },
   "search_write": {
     "skill": "moida-newsletter",
@@ -45,8 +58,16 @@
     "reads": ["collectId"],
     "agent": "lead"
   },
-  "ai_test": { "agentless": true },
-  "ai_signin": { "agentless": true },
-  "session_note": { "agentless": true },
-  "tool_check": { "agentless": true }
+  "ai_test": {
+    "agentless": true
+  },
+  "ai_signin": {
+    "agentless": true
+  },
+  "session_note": {
+    "agentless": true
+  },
+  "tool_check": {
+    "agentless": true
+  }
 }

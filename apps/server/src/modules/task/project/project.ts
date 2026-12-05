@@ -40,13 +40,6 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
   private static readonly SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
   private static readonly COMMAND_NAME = /^[a-z][a-z0-9_-]{0,19}$/;
   private static readonly UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-  /** 앱 프로젝트에서 관리자가 고치지 못하는 칸 (앱을 따라간다) */
-  private static readonly APP_FIXED: readonly (keyof ProjectRow)[] = [
-    'name',
-    'slug',
-    'repo_id',
-    'deploy',
-  ];
 
   /** 관리자가 정하는 칸과 그 규칙 */
   private static readonly RULES: ColumnRules<ProjectRow> = {
@@ -122,53 +115,17 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
     return item;
   }
 
-  /** 앱 프로젝트 (앱이 생길 때 서버가 만든다). 배포는 Moida 앱 */
-  static openForApp(
-    spaceId: string,
-    appId: string,
-    name: string,
-    slug: string,
-    now: Date,
-  ): Project {
-    const item = new Project(
-      {
-        id: BaseEntity.newId(),
-        space_id: spaceId,
-        kind: 'app',
-        app_id: appId,
-        name: Project.appName(name),
-        slug,
-        deploy: 'moida_app',
-        created_at: now,
-        updated_at: now,
-      },
-      true,
-    );
-    item.record(item.changed());
-    return item;
-  }
-
   static restore(row: ProjectRow): Project {
     return new Project(row);
-  }
-
-  /** 앱의 이름은 프로젝트 이름 길이에 맞춘다 */
-  static appName(name: string): string {
-    return name.trim().slice(0, Project.NAME_MAX) || '앱';
   }
 
   get archived(): boolean {
     return (this.row.archived_at ?? null) !== null;
   }
 
-  /** 관리자가 고친 칸을 적는다. 앱 프로젝트의 이름 · 주소 · 저장소 · 배포는 앱을 따라가서 고치지 못한다 */
+  /** 관리자가 고친 칸을 적는다 */
   edit(changes: Partial<Unchecked<ProjectRow>>, now: Date): void {
     if (this.archived) throw new RuleViolation('보관한 프로젝트는 고칠 수 없어요');
-    if (
-      this.row.kind === 'app' &&
-      Project.APP_FIXED.some((column) => changes[column] !== undefined)
-    )
-      throw new RuleViolation('앱 프로젝트의 이름 · 주소 · 배포는 앱 관리에서 바꿔요');
     const before = this.row;
     this.accept(changes, Project.RULES);
     if (this.row === before) return;
@@ -259,36 +216,16 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
     );
   }
 
-  /** 앱의 이름 · 주소가 바뀌었다 (app.app.changed). 같으면 그대로 */
-  followApp(name: string, slug: string, now: Date): void {
-    const next = Project.appName(name);
-    if (this.archived || (this.row.name === next && this.row.slug === slug)) return;
-    this.put('name', next);
-    this.put('slug', slug);
-    this.put('updated_at', now);
-    this.record(this.changed());
-  }
-
-  /** 관리자의 보관: 저장소 프로젝트만 (앱 프로젝트는 앱을 지울 때 함께 보관된다) */
+  /** 관리자의 보관 (앱 프로젝트는 2026-12-05 S9에 앱과 함께 코드를 지웠다: 남은 줄도 보관할 수 있다) */
   archive(now: Date): void {
-    if (this.row.kind === 'app') throw new RuleViolation('앱 프로젝트는 앱을 지우면 함께 보관돼요');
-    this.shelve(now);
-  }
-
-  /** 지운 앱의 프로젝트를 보관한다. 이미 보관했으면 그대로 */
-  archiveWithApp(now: Date): void {
-    this.shelve(now);
-  }
-
-  view(): ProjectView {
-    return new ProjectView(this.row);
-  }
-
-  private shelve(now: Date): void {
     if (this.archived) return;
     this.put('archived_at', now);
     this.put('updated_at', now);
     this.record(this.changed());
+  }
+
+  view(): ProjectView {
+    return new ProjectView(this.row);
   }
 
   private changed(): DomainEvent {

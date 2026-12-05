@@ -43,35 +43,36 @@ export class ChatResult {
   static readonly BY_REVIEW = 'review';
   /**
    * 받을 것마다 결과에 있어야 하는 것: 이름 끝이 그것인 결과물(빈 글이면 어떤 결과물이든), 또는 그 동작 중 하나의 결재
-   * (블로그는 글 하나의 발행이나 매거진 호의 발행, 2차 6단계). answer(짧은 답)는 없다: 검사하지 않는다 (O-3).
-   * made: 결재 대신 이번 회차에서 끝난 그 주문의 일도 증거다 (앱 코드: 비공개 앱의 새 버전은 승인 없이 바로 보인다, 스토어 2-6)
+   * answer(짧은 답)는 없다: 검사하지 않는다 (O-3). 앱 코드 · 글(app_code · blog)은 2026-12-05 S9에 앱과 함께 없앴다 (DB 값은 기록으로 남는다)
    */
   private static readonly NEEDS: Readonly<
-    Record<string, { output?: string; actions?: readonly string[]; made?: string }>
+    Record<string, { output?: string; actions?: readonly string[] }>
   > = {
     file: { output: '' },
     html: { output: '.html' },
-    app_code: { actions: ['app.app_code.show'], made: 'appCode' },
-    blog: { actions: ['app.row.publish'] },
     browser: { actions: ['browser.site.publish'] },
     code: { actions: ['code.pr.merge'] },
     setting: { actions: ['task.setting.change'] },
   };
 
-  /** 받을 것의 모양 검사 (DB의 값 목록). 비우면 null (대화 답) */
+  /** 새로 정할 수 있는 받을 것 (DB 값 목록에서 없앤 앱 코드 · 글을 뺀다) */
+  static readonly DELIVERS: readonly ChatDeliver[] = CHAT_DELIVER.filter(
+    (d) => d !== 'app_code' && d !== 'blog',
+  );
+
+  /** 받을 것의 모양 검사. 비우면 null (대화 답) */
   static deliverOf(raw: string | null): ChatDeliver | null {
     if (raw === null) return null;
-    if (!ValueList.has(CHAT_DELIVER, raw))
-      throw new RuleViolation(`받을 것은 ${CHAT_DELIVER.join(' · ')} 중 하나예요`);
+    if (!ValueList.has(CHAT_DELIVER, raw) || !ChatResult.DELIVERS.includes(raw))
+      throw new RuleViolation(`받을 것은 ${ChatResult.DELIVERS.join(' · ')} 중 하나예요`);
     return raw;
   }
 
-  /** 받을 것이 결과에 없으면 그 받을 것, 있거나 정하지 않았으면 null. made는 이번 회차에서 끝난 주문 (appCode) */
+  /** 받을 것이 결과에 없으면 그 받을 것, 있거나 정하지 않았으면 null */
   static missing(
     deliver: string | null,
     actions: readonly string[],
     outputs: readonly string[],
-    made: readonly string[] = [],
   ): string | null {
     const need = deliver === null ? undefined : ChatResult.NEEDS[deliver];
     if (!need) return null;
@@ -79,8 +80,7 @@ export class ChatResult {
     const has =
       ending !== undefined
         ? outputs.some((name) => name.toLowerCase().endsWith(ending))
-        : (need.actions ?? []).some((action) => actions.includes(action)) ||
-          (need.made !== undefined && made.includes(need.made));
+        : (need.actions ?? []).some((action) => actions.includes(action));
     return has ? null : deliver;
   }
 
@@ -94,11 +94,6 @@ export class ChatResult {
         a.action === SettingKinds.ACTION &&
         (a.payload as { continue?: unknown } | null)?.continue === true,
     );
-  }
-
-  /** 받을 것이 이번 회차에서 끝난 주문으로도 채워지는가 (그때만 그 일을 찾아본다) */
-  static countsMade(deliver: string | null): string | null {
-    return (deliver === null ? undefined : ChatResult.NEEDS[deliver]?.made) ?? null;
   }
 
   /** 있어야 하는 것의 이름 (검사 실패 지시문에 싣는다) */

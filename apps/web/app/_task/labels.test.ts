@@ -31,7 +31,11 @@ describe('taskStatusLabel', () => {
 describe('actionLabel', () => {
   test('승인 동작마다 이름이 있고, 모르는 동작은 그대로 보인다', () => {
     assert.equal(actionLabel(ORIGINS_SITE), '사이트 허용 출처 더하기');
-    assert.equal(actionLabel('email.news.send'), '가입자에게 소식 메일 보내기');
+    assert.equal(
+      actionLabel('email.news.send'),
+      '가입자에게 소식 메일 보내기 (없앤 기능)',
+      '기록으로 남은 승인',
+    );
     assert.equal(actionLabel('plugin.new.thing'), 'plugin.new.thing');
   });
 

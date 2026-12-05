@@ -421,6 +421,7 @@ describe('MCP', () => {
         'neighbors',
         'save_transcript',
         'keep_page',
+        'search_cards',
       ],
       '기본 권한(올리기 + 공개 읽기)으로 보이는 도구',
     );
@@ -437,6 +438,7 @@ describe('MCP', () => {
       ['neighbors', true, false],
       ['save_transcript', false, false],
       ['keep_page', false, false],
+      ['search_cards', true, false],
     ]);
     const instructions = String(
       (init.json().result as { instructions?: string }).instructions ?? '',
@@ -672,8 +674,6 @@ describe('러너 추가', () => {
       'save_note',
       'run_memos',
       'save_run_record',
-      'page_base',
-      'app_code_base',
       'next_jobs',
       'report_progress',
       'submit_result',

@@ -1,4 +1,4 @@
-import type { AppCodeEntry } from './app-code-check';
+import type { ScreenFile } from './screen-file';
 
 /** CSS 선언 하나 */
 class TokenDecl {
@@ -28,7 +28,7 @@ export class TokenUse {
   private static readonly PER_FILE = 3;
 
   /** made: 이번에 낸 파일, all: 묶음 전체 (토큰은 앞 코드의 tokens.css에 있을 수 있다) */
-  static problems(made: readonly AppCodeEntry[], all: readonly AppCodeEntry[]): string[] {
+  static problems(made: readonly ScreenFile[], all: readonly ScreenFile[]): string[] {
     const defs = all
       .flatMap((f) => TokenUse.declarations(f.name, f.text ?? ''))
       .filter((d) => d.custom);

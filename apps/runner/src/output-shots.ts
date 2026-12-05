@@ -49,7 +49,7 @@ export class OutputShots {
         ),
       ];
     }
-    const bundle = await ShotBundle.gather(agent, dir, files, null);
+    const bundle = await ShotBundle.gather(agent, dir, files);
     const room = { workDir: this.place.workDir, env: () => this.env() };
     return new ResultShots(agent, room).checks(bundle, signal, note, false);
   }

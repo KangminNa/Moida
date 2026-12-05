@@ -300,66 +300,6 @@ describe('검토 루프', () => {
     assert.equal(jobs.filter((j) => j.task.payload.chat?.chatId === chat.id).length, 0);
   });
 
-  test('검수 승인을 켜면: 루프를 통과한 글 공개는 검토자가 승인하고 카드에 싣지 않는다', async () => {
-    const pair = ok(
-      await api.request('POST', '/api/agents', owner, {
-        requestId: randomUUID(),
-        name: `짝 ${randomUUID().slice(0, 6)}`,
-        tool: 'codex',
-      }),
-      201,
-    );
-    const boss = await lead();
-    ok(
-      await api.request('PATCH', `/api/agents/${boss.id}`, owner, {
-        reviewerId: pair.id,
-        reviewerApproves: true,
-        version: boss.version,
-      }),
-    );
-    try {
-      const chat = await open('글 하나 써서 공개해 줘');
-      const turn = await job(chat.id, 'turn');
-      const saved = await tool(turn.run_token, 'app_row_save', {
-        request_id: randomUUID(),
-        app_id: await api.blogApp(owner),
-        table: 'posts',
-        values: { title: '루프를 지날 글', body: '본문' },
-      });
-      const asked = await tool(turn.run_token, 'app_row_publish', {
-        request_id: randomUUID(),
-        row_id: saved.row_id,
-        note: '공개해도 될까요',
-      });
-      await drain();
-      const review = await job(chat.id, 'review');
-      assert.equal(review.agent.id, pair.id, '검토는 대표의 짝이');
-      assert.match(
-        review.instruction,
-        new RegExp(`바로 공개된다 \\(검수 승인\\)[\\s\\S]*## 공개할 글\\n- 줄 id ${saved.row_id}`),
-        '검토 일은 그 줄을 app_rows로 읽는다',
-      );
-      await done(review, PASS);
-      await done(await job(chat.id, 'accept'), PASS);
-      const [row] = await db.sql`
-        SELECT status, decided_by, agent_decided, card_id FROM task.approvals WHERE id = ${asked.approval_id}`;
-      assert.deepEqual(
-        [row?.status, row?.decided_by, row?.agent_decided, row?.card_id],
-        ['approved', pair.id, true, null],
-      );
-      assert.equal((await detail(chat.id)).card, null, '실을 것이 남지 않으면 카드가 없다');
-      const [left] = await db.sql`SELECT status FROM task.tasks WHERE id = ${turn.task.id}`;
-      assert.notEqual(left?.status, 'waiting', '승인을 기다리던 회차가 이어진다');
-    } finally {
-      const now = await lead();
-      await api.request('PATCH', `/api/agents/${now.id}`, owner, {
-        reviewerId: null,
-        version: now.version,
-      });
-      await db.sql`UPDATE task.agents SET deleted_at = now() WHERE id = ${pair.id}`;
-    }
-  });
-
   test('고치는 횟수: 관리자는 1~5로 바꾸고, Moda는 task_lead_review_rounds로 승인 없이 바꾸고 알린다', async () => {
     assert.equal((await rounds(6)).status, 422, '1~5번 (AgentLead.rounds)');
     assert.equal((await rounds(0)).status, 400);

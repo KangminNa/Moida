@@ -1,5 +1,15 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
-import { CoreWorkers, EventCatalog, LibraryQuery, LibraryTrashService, Lookups } from '../platform';
+import {
+  BlobStore,
+  CoreWorkers,
+  EventCatalog,
+  LibraryQuery,
+  LibraryTrashService,
+} from '../platform';
+import { BasketController } from './basket/basket.api';
+import { BasketQuery } from './basket/basket.query';
+import { BasketService } from './basket/basket.service';
+import { BasketGetTool, KeepPageTool } from './basket/basket.tool';
 import { CategoryController } from './category/category.api';
 import { CategoryQuery } from './category/category.query';
 import { ChangeController } from './change/change.api';
@@ -50,7 +60,7 @@ import { WikiScoreService } from './wiki-score/wiki-score.service';
 import { WikiStaleJob } from './wiki-score/wiki-stale.job';
 
 // AI 작업 세션과 그래프: 세션 저장·찾기·읽기(원문 · 프로젝트 규칙 포함), wiki · 카테고리, 변경 묶음(검토·되돌리기), 세션 정리 요청,
-// 그래프 보기(wiki끼리), 보관 형식 내보내기, wiki 점수. 블로그 글과는 잇지 않는다 (2026-12-01, 원칙 4).
+// 그래프 보기(wiki끼리), 보관 형식 내보내기, wiki 점수, 소재(스크랩, 2026-12-05 S9에 app 모듈에서 옮김). 검색의 카드 · 글과는 잇지 않는다 (원칙 4).
 @Module({
   providers: [
     VaultNotices,
@@ -89,6 +99,10 @@ import { WikiStaleJob } from './wiki-score/wiki-stale.job';
     GraphQuery,
     NeighborsTool,
     VaultArchiveQuery,
+    BasketService,
+    BasketQuery,
+    BasketGetTool,
+    KeepPageTool,
     VaultTools,
   ],
   controllers: [
@@ -101,6 +115,7 @@ import { WikiStaleJob } from './wiki-score/wiki-stale.job';
     TidyController,
     GraphController,
     ArchiveController,
+    BasketController,
   ],
   exports: [VaultTools],
 })
@@ -114,9 +129,11 @@ export class VaultModule implements OnModuleInit {
     private readonly library: LibraryQuery,
     private readonly sessions: SessionQuery,
     private readonly wikis: WikiQuery,
-    private readonly lookups: Lookups,
     private readonly libraryTrash: LibraryTrashService,
     private readonly changes: ChangeService,
+    private readonly basket: BasketQuery,
+    private readonly basketService: BasketService,
+    private readonly blobs: BlobStore,
   ) {}
 
   onModuleInit(): void {
@@ -125,8 +142,6 @@ export class VaultModule implements OnModuleInit {
     // 끝난 요청의 작업 세션을 wiki 정리에 (S2): 맨 위 작업이 끝나거나 결과 카드를 정했을 때
     this.workers.on(FlowEventInput.TASK_CHANGED, this.flowSettled);
     for (const topic of FlowEventInput.APPROVAL_TOPICS) this.workers.on(topic, this.flowSettled);
-    // 모듈 사이 읽기 (리팩토링 R3b): blog가 스크랩의 세션을 vault를 가져오지 않고 확인한다
-    this.lookups.provide('session', (a, ids) => this.sessions.titles(a, ids));
     // 보관함 (2차 5단계): 세션 · 위키
     this.library.register([SessionQuery.LIBRARY_KIND], (a, f) => this.sessions.library(a, f));
     this.library.register([WikiQuery.LIBRARY_KIND], (a, f) => this.wikis.library(a, f));
@@ -136,6 +151,14 @@ export class VaultModule implements OnModuleInit {
     );
     this.libraryTrash.register([WikiQuery.LIBRARY_KIND], async (a, ids) =>
       this.changes.trashMany(a, TrashWikisInput.of(await this.wikis.liveVersions(a, ids))),
+    );
+    // 소재(스크랩): 보관함의 읽은 글 · 하나씩 지울 때처럼 바로 지우는 일괄 지우기, 파일을 가리키는 칸
+    this.library.register([BasketQuery.LIBRARY_KIND], (a, f) => this.basket.library(a, f));
+    this.libraryTrash.register([BasketQuery.LIBRARY_KIND], (a, ids) =>
+      this.basketService.removeMany(a, ids),
+    );
+    this.blobs.registerUse(['work.basket_items.blob_hash'], (actor, hashes) =>
+      this.basket.usedBlobs(actor, hashes),
     );
     this.workers.every(this.stale, WikiStaleJob.EVERY_MS);
     // 세션 정리를 하루 한 번 몰아서 (2차 7단계)

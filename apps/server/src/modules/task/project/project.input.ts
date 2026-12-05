@@ -130,29 +130,3 @@ export class ProjectIdInput extends BaseRequest {
     return BaseRequest.read(raw, (f) => new ProjectIdInput(f.uuid('id')));
   }
 }
-
-/** app.app.changed의 내용: 앱 프로젝트를 맞춘다. 이름 · 주소가 없는 옛 이벤트는 null */
-export class AppChangedInput extends BaseRequest {
-  private constructor(
-    readonly appId: string,
-    readonly name: string | null,
-    readonly slug: string | null,
-    readonly deleted: boolean,
-  ) {
-    super();
-  }
-
-  static from(raw: unknown): AppChangedInput {
-    const body = (raw ?? {}) as Record<string, unknown>;
-    return BaseRequest.read(
-      raw,
-      (f) =>
-        new AppChangedInput(
-          f.uuid('appId'),
-          f.optionalText('name', 200),
-          f.optionalText('slug', Project.SLUG_MAX),
-          body.deleted === true,
-        ),
-    );
-  }
-}

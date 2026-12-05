@@ -350,16 +350,16 @@ describe('역할마다 스킬을 키운다', () => {
     const token = String(job.run_token);
     const first = await call(token, 'propose_skill', {
       request_id: randomUUID(),
-      name: 'moida-moderate',
-      roles: ['reviewer'],
-      use_when: '검토자가 신고를 볼 때 쓴다',
+      name: 'moida-newsletter',
+      roles: ['writer'],
+      use_when: '구독 메일의 글을 쓸 때 쓴다',
       body: BODY,
     });
     const second = await call(token, 'propose_skill', {
       request_id: randomUUID(),
-      name: 'moida-moderate',
-      roles: ['reviewer'],
-      use_when: '검토자가 신고를 볼 때 쓴다',
+      name: 'moida-newsletter',
+      roles: ['writer'],
+      use_when: '구독 메일의 글을 쓸 때 쓴다',
       body: `${BODY}\n4. 폰 폭에서도 본다.`,
     });
     await finish(job);
@@ -381,9 +381,9 @@ describe('역할마다 스킬을 키운다', () => {
     );
     assert.equal(dismissed.status, 'dismissed');
     // 되돌려 두기 (다른 시험이 저장소 판을 본다. 이 시험만 쓰는 스킬)
-    const detail = ok(await api.get('/api/runner-skills/moida-moderate', owner));
+    const detail = ok(await api.get('/api/runner-skills/moida-newsletter', owner));
     ok(
-      await api.request('PUT', '/api/runner-skills/moida-moderate/active', owner, {
+      await api.request('PUT', '/api/runner-skills/moida-newsletter/active', owner, {
         revision: null,
         version: detail.version,
       }),
@@ -397,7 +397,7 @@ describe('역할마다 스킬을 키운다', () => {
       request_id: randomUUID(),
       name: 'moida-make',
       roles: ['designer', 'developer'],
-      use_when: '사람에게 줄 파일 · 페이지 · 앱 코드를 만들 때 쓴다',
+      use_when: '사람에게 줄 파일 · 페이지를 만들 때 쓴다',
       body: `${BODY}\n4. 만든 화면을 찍은 그림으로 확인한다.`,
     });
     await finish(job);
@@ -411,8 +411,8 @@ describe('역할마다 스킬을 키운다', () => {
     assert.equal(adopted.status, 'adopted');
     const detail = ok(await api.get('/api/runner-skills/moida-make', owner));
     const files = Object.keys(detail.files as Json);
-    assert.ok(files.length > 10, `참고 글이 남는다: ${files.length}개`);
-    assert.ok(files.includes('references/app-functions.md'));
+    assert.ok(files.length >= 10, `참고 글이 남는다: ${files.length}개`);
+    assert.ok(files.includes('references/design.md'));
     assert.match(String(detail.files['SKILL.md']), /찍은 그림으로 확인한다/);
     ok(
       await api.request('PUT', '/api/runner-skills/moida-make/active', owner, {
@@ -423,13 +423,13 @@ describe('역할마다 스킬을 키운다', () => {
   });
   // Moda 2 S4c: 내 승인이 필요하지 않은 새 버전은 일이 끝나면 시범으로 간다 (일의 일부만 새 버전)
   test('시범: 일이 끝나면 새 버전을 일의 일부에 쓰고, 시범 중에는 판을 바꾸지 않으며, 견줄 일이 없으면 거두고, 되돌리기도 된다', async () => {
-    const name = 'moida-moderate'; // 다른 시험 파일이 콘솔 판 없음을 보는 스킬은 피한다
+    const name = 'moida-newsletter'; // 다른 시험 파일이 콘솔 판 없음을 보는 스킬은 피한다
     const propose = async (token: string, line: string) =>
       call(token, 'propose_skill', {
         request_id: randomUUID(),
         name,
-        roles: ['reviewer'],
-        use_when: '검토자가 신고를 볼 때 쓴다',
+        roles: ['writer'],
+        use_when: '구독 메일의 글을 쓸 때 쓴다',
         body: `${BODY}\n${line}`,
       });
     const job = await take(maker);
@@ -449,7 +449,10 @@ describe('역할마다 스킬을 키운다', () => {
       '시험 전에는 그대로',
     );
     const [asked] = await checks('pass');
-    assert.match(String(asked), /# 스킬 시험: moida-moderate[\s\S]*## 더한 줄\n[\s\S]*4\. 제목은/);
+    assert.match(
+      String(asked),
+      /# 스킬 시험: moida-newsletter[\s\S]*## 더한 줄\n[\s\S]*4\. 제목은/,
+    );
 
     const list = await drafts();
     const piloting = list.find((d) => d.id === first.draft_id) as Json;
@@ -519,13 +522,13 @@ describe('역할마다 스킬을 키운다', () => {
   });
 
   test('시험에서 떨어진 제안은 시범 없이 버리고 한 줄 알린다', async () => {
-    const name = 'moida-moderate';
+    const name = 'moida-newsletter';
     const job = await take(maker);
     const proposed = await call(String(job.run_token), 'propose_skill', {
       request_id: randomUUID(),
       name,
-      roles: ['reviewer'],
-      use_when: '검토자가 신고를 볼 때 쓴다',
+      roles: ['writer'],
+      use_when: '구독 메일의 글을 쓸 때 쓴다',
       body: `${BODY}\n4. 확인 없이 바로 낸다.`,
     });
     await finish(job);

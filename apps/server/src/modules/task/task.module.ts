@@ -24,15 +24,12 @@ import { ApprovalService } from './approval/approval.service';
 import { ApprovalResultHandler } from './approval/approval-result.handler';
 import { ApprovalWithdraw } from './approval/approval-withdraw';
 import { DecisionLapseJob } from './approval/decision-lapse.job';
-import { AppCodeCardHandler } from './chat/app-code-card.handler';
-import { AppCodeCardService } from './chat/app-code-card.service';
 import { ChatController } from './chat/chat.api';
 import { ChatQuery } from './chat/chat.query';
 import { ChatService } from './chat/chat.service';
 import { ChatCardHandler } from './chat/chat-card.handler';
 import { ChatContinueHandler } from './chat/chat-continue.handler';
 import { ChatDraftsService } from './chat/chat-drafts.service';
-import { ChatPublishService } from './chat/chat-publish.service';
 import { ChatResultHandler } from './chat/chat-result.handler';
 import { ChatResultService } from './chat/chat-result.service';
 import { ChatTalk } from './chat/chat-talk';
@@ -168,13 +165,11 @@ import { LinkPreviewController } from './web/link-preview.api';
     ChatUpdateService,
     // 시안 고르기 (docs/운영.md 13.4, P4): offer_drafts
     ChatDraftsService,
-    ChatPublishService,
     ChatUpdateQuery,
     ChatUpdateHandler,
     // 결과 결재 (2차 2단계): 가라앉은 회차 → 검사 · 검토 · 결과 카드, 카드의 수정 요청 · 반려 → 멈추고 다음 회차
     ChatResultService,
     JobSubmitService,
-    AppCodeCardService,
     ChatResultHandler,
     // 검수 (2026-11-20): 끝난 검수 작업 → 결재에 검수의 결정 (통과면 검수자가 승인)
     ChatCardHandler,
@@ -182,7 +177,6 @@ import { LinkPreviewController } from './web/link-preview.api';
     VerdictService,
     VerdictHandler,
     // 대화의 만들기 일이 낸 앱 코드의 확인 대기 버전 → 결과 카드의 공개 승인 (스토어 1-6b)
-    AppCodeCardHandler,
     // 승인 뒤 이어서 (O-2): 대표가 continue로 올린 설정 바꾸기가 적용되어 끝난 회차 → 같은 대화의 다음 회차
     ChatContinueHandler,
     // 주소 읽기 (read_url) · 링크 미리보기 · 출처 장부 (Moida 2 찾기). 목록은 TaskSources
@@ -262,7 +256,6 @@ export class TaskModule implements OnModuleInit {
     private readonly chatResults: ChatResultHandler,
     private readonly verdicts: VerdictHandler,
     private readonly chatCards: ChatCardHandler,
-    private readonly appCodeCards: AppCodeCardHandler,
     private readonly chatContinues: ChatContinueHandler,
     private readonly agentless: AgentlessRequestHandler,
     private readonly library: LibraryQuery,
@@ -286,7 +279,6 @@ export class TaskModule implements OnModuleInit {
     for (const topic of ChatResultHandler.TOPICS) this.workers.on(topic, this.chatResults);
     this.workers.on(Task.CHANGED, this.verdicts);
     for (const topic of ChatCardHandler.TOPICS) this.workers.on(topic, this.chatCards);
-    this.workers.on(AppCodeCardHandler.TOPIC, this.appCodeCards);
     this.workers.on(Task.CHANGED, this.chatContinues);
     this.workers.on(Task.CHANGED, this.follows);
     for (const topic of ApprovalResultHandler.TOPICS) this.workers.on(topic, this.results);

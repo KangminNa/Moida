@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { OutboxWorker } from '../../platform';
 
 // 프로젝트 (docs/운영.md 13.2, P1): 보는 사람별 결과 (방문자 · write 기기 · 주인),
 // 앱마다 앱 프로젝트 하나(app.app.changed), 대화의 프로젝트와 일에 실리는 지도(next_jobs의 project), AI의 읽기(MCP projects · project)
@@ -15,7 +14,6 @@ let owner: TestUser;
 /** write 권한을 준 기기의 Bearer 머리글. 관리 일은 이 기기에게도 막혀야 한다 */
 let writer: Readonly<Record<string, string>>;
 let runner: string;
-let worker: OutboxWorker;
 const mark = randomUUID().slice(0, 8);
 
 function ok(res: ApiResult, status = 200): Json {
@@ -32,10 +30,6 @@ async function tool(token: string, name: string, args: Json = {}) {
     : { ok: true, body: (result.structuredContent ?? {}) as Json };
 }
 
-async function drain(): Promise<void> {
-  for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
-}
-
 const create = (body: Json, as = owner, headers: Record<string, string> = {}) =>
   api.request('POST', '/api/projects', as, { requestId: randomUUID(), ...body }, headers);
 
@@ -43,24 +37,9 @@ async function projects(): Promise<Json[]> {
   return ok(await api.get('/api/projects', owner)).items as Json[];
 }
 
-async function newApp(slug: string, name = `앱 ${slug}`): Promise<Json> {
-  const app = ok(
-    await api.request('POST', '/api/apps', owner, {
-      requestId: randomUUID(),
-      kind: 'blog',
-      name,
-      slug,
-    }),
-    201,
-  );
-  await drain();
-  return app;
-}
-
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  worker = api.service(OutboxWorker);
   writer = { authorization: `Bearer ${await api.writeDevice(owner, 'project-writer')}` };
   runner = await api.connectDevice(owner, 'project-runner');
   const { devices } = ok(await api.get('/api/devices', owner));
@@ -105,8 +84,8 @@ describe('project (/api/projects)', () => {
     const again = ok(await api.request('POST', '/api/projects', owner, body), 201);
     assert.equal(again.id, made.id, '같은 requestId는 처음 것');
     assert.deepEqual(
-      [made.kind, made.name, made.slug, made.description, made.repoId, made.appId],
-      ['repo', '쇼핑몰', `shop-${mark}`, '주문 받는 웹', body.repoId, null],
+      [made.kind, made.name, made.slug, made.description, made.repoId],
+      ['repo', '쇼핑몰', `shop-${mark}`, '주문 받는 웹', body.repoId],
     );
     assert.deepEqual(
       [made.map, made.stack, made.commands, made.deploy, made.archivedAt],
@@ -185,69 +164,8 @@ describe('project (/api/projects)', () => {
   });
 });
 
-describe('앱 프로젝트 (app.app.changed)', () => {
-  test('앱을 만들면 앱 프로젝트가 하나 생기고, 이름이 바뀌면 따라가고, 앱을 지우면 보관된다', async () => {
-    const app = await newApp(`papp-${mark}`);
-    const find = async () => (await projects()).find((p) => p.appId === app.id);
-    const project = (await find()) as Json;
-    assert.ok(project, '앱 프로젝트가 생긴다');
-    assert.deepEqual(
-      [project.kind, project.name, project.slug, project.deploy],
-      ['app', app.name, app.slug, 'moida_app'],
-    );
-
-    const renamed = ok(
-      await api.request('PATCH', `/api/apps/${app.id}`, owner, {
-        version: app.version,
-        name: '새 이름',
-      }),
-    );
-    await drain();
-    const followed = (await find()) as Json;
-    assert.equal(followed.name, '새 이름');
-    assert.equal(followed.id, project.id, '앱마다 프로젝트는 하나');
-    assert.equal(await api.unprocessed('app.app.changed'), 0);
-
-    // 이름 · 주소 · 배포는 앱을 따른다: 프로젝트에서 바꾸지 못한다. 지도는 고친다
-    for (const changes of [{ name: '따로' }, { slug: 'other-slug' }, { deploy: 'ci' }]) {
-      const res = await api.request('PATCH', `/api/projects/${project.id}`, owner, {
-        version: followed.version,
-        ...changes,
-      });
-      assert.equal(res.status, 422, `${JSON.stringify(changes)}: ${res.text}`);
-    }
-    const mapped = ok(
-      await api.request('PATCH', `/api/projects/${project.id}`, owner, {
-        version: followed.version,
-        map: '앱 화면은 index.html 하나',
-      }),
-    );
-    const kept = await api.request('DELETE', `/api/projects/${project.id}`, owner, {
-      version: mapped.version,
-    });
-    assert.equal(kept.status, 422, '앱 프로젝트는 앱을 지울 때만 보관된다');
-
-    ok(
-      await api.request('POST', `/api/apps/${app.id}/delete`, owner, { version: renamed.version }),
-      204,
-    );
-    await drain();
-    assert.equal(await find(), undefined);
-    assert.ok(ok(await api.get(`/api/projects/${project.id}`, owner)).archivedAt);
-  });
-
-  test('저장소 프로젝트가 먼저 쓴 주소면 앱 프로젝트는 다른 주소로 생긴다', async () => {
-    const slug = `taken-${mark}`;
-    ok(await create({ name: '먼저', slug }), 201);
-    const app = await newApp(slug);
-    const project = (await projects()).find((p) => p.appId === app.id) as Json;
-    assert.ok(project);
-    assert.notEqual(project.slug, slug);
-  });
-});
-
 describe('대화의 프로젝트 · 일에 실리는 지도 · AI의 읽기', () => {
-  test('대화는 살아 있는 프로젝트로만 열고, 앱 대화는 그 앱의 프로젝트를 갖는다', async () => {
+  test('대화는 살아 있는 프로젝트로만 연다', async () => {
     const open = (body: Json) =>
       api.request('POST', '/api/chats', owner, {
         requestId: randomUUID(),
@@ -263,10 +181,6 @@ describe('대화의 프로젝트 · 일에 실리는 지도 · AI의 읽기', ()
     const chat = ok(await open({ projectId: project.id }), 201);
     assert.equal(chat.projectId, project.id);
     assert.equal(ok(await open({}), 201).projectId, null);
-
-    const app = await newApp(`chat-app-${mark}`);
-    const appProject = (await projects()).find((p) => p.appId === app.id) as Json;
-    assert.equal(ok(await open({ appId: app.id }), 201).projectId, appProject.id);
   });
 
   test('지도가 있는 프로젝트의 대화 일에는 next_jobs의 project가 실린다', async () => {

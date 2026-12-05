@@ -138,7 +138,7 @@ describe('검색', () => {
     assert.equal((await api.get(go, reader)).status, 302);
     const clicks = await db.sql`SELECT 1 FROM search.clicks WHERE query_id = ${found.queryId}`;
     assert.equal(clicks.length, 1, '같은 검색 · 같은 카드는 한 번');
-    const outside = await api.get(`/api/search/go/${found.queryId}/${ids['마포 축제']}`, reader);
+    const outside = await api.get(`/api/search/go/${found.queryId}/${ids['만료 축제']}`, reader);
     assert.equal(outside.status, 404, outside.text);
     assert.equal((await api.get(`/api/search/go/nope/${card.id}`, reader)).status, 400);
   });

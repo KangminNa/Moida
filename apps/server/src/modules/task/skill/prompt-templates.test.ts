@@ -89,7 +89,7 @@ describe('PromptTemplates', () => {
       t.fill('lessons', { count: 1, notes: '-', lessons: '- [moida-write/L3] active · 도움 2' }),
       /## 지금 스킬의 교훈[^\n]*\n- \[moida-write\/L3\] active · 도움 2/,
     );
-    // 검토 루프 (Moda 2 S4a): 고치기 틀은 떨어진 단계와 횟수 · 방법 바꾸기 · 이 대화의 초안을, Moda 판단 틀은 검사 · 검토 점수를 싣는다
+    // 검토 루프 (Moda 2 S4a): 고치기 틀은 떨어진 단계와 횟수 · 방법 바꾸기를, Moda 판단 틀은 검사 · 검토 점수를 싣는다
     assert.match(
       t.fill('result-fix', { stage: 'Moda 판단', round: '2', max: '3', fixes: '- 삭제 기능 QA' }),
       /^## 검토 루프에서 떨어졌어요: Moda 판단 \(고치기 2\/3\)[\s\S]*- 삭제 기능 QA/,
@@ -101,9 +101,8 @@ describe('PromptTemplates', () => {
         max: '3',
         fixes: '- 글이 없음',
         replan: 'true',
-        drafts: '- row_id p1: 초안',
       }),
-      /### 방법을 바꿔요[\s\S]*### 이 대화의 일이 만든 임시 글[\s\S]*- row_id p1: 초안/,
+      /### 방법을 바꿔요[\s\S]*### 고칠 것\n- 글이 없음/,
     );
     assert.match(t.fill('result-fix', { fixes: '- 고칠 것' }), /^## 검토에서 고칠 것이 나왔어요/);
     assert.match(
@@ -125,20 +124,10 @@ describe('PromptTemplates', () => {
       }),
       /## 팀이 따랐다고 적은 교훈\n- moida-write\/L3: 제목은 짧게/,
     );
-    // 공개할 글 · 앱 화면과 검수 승인 (예전 공개 전 검수가 검토에 들어왔다)
-    const look = t.fill('result-review', {
-      message: '-',
-      answer: '-',
-      posts: '- 줄 id p1',
-      app: 'a1',
-      approves: 'true',
-    });
-    assert.match(look, /바로 공개된다 \(검수 승인\)/);
-    assert.match(look, /## 공개할 글\n- 줄 id p1\n- 글\(앱 표의 줄\)마다 app_rows/);
-    assert.match(look, /## 공개할 앱 화면\n- 앱 id a1/);
+    // 공개할 글 · 앱 화면과 검수 승인은 2026-12-05 S9에 앱과 함께 없앴다
     assert.doesNotMatch(
       t.fill('result-review', { message: '-', answer: '-' }),
-      /공개할 글|검수 승인/,
+      /공개할 글|검수 승인|공개할 앱 화면/,
     );
     assert.throws(() => t.fill('rules', {}), '배운 규칙 틀은 지웠다 (Moida 2 S4c)');
   });

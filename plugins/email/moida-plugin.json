@@ -1,21 +1,14 @@
 {
   "name": "email",
-  "version": "0.16.0",
+  "version": "0.17.0",
   "moida": ">=0.27",
-  "description": "콘솔의 알림과 \"메일로 받기\"를 켠 자동화의 결과를 관리자 메일로 보내고, 방문자가 첫 화면의 앱 보기에서 앱의 새 글 소식을 메일로 구독한다. 회원 가입 · 비밀번호 다시 정하기의 인증코드 메일도 이 SMTP로 나간다. Gmail 같은 메일 회사의 SMTP(465, TLS)로 보낸다. 구독은 확인 메일의 링크를 눌러야 시작되고(두 번 확인), 메일마다 해지 링크가 있다. 새 글 소식은 관리자가 콘솔(일 › 메일 구독)에서 보내기를 눌러야 나간다",
+  "description": "콘솔의 알림과 \"메일로 받기\"를 켠 자동화의 결과를 관리자 메일로 보낸다. 가입 · 비밀번호 다시 정하기의 인증코드 메일과 검색 구독 소식 메일도 이 SMTP로 나간다. Gmail 같은 메일 회사의 SMTP(465, TLS)로 보낸다. 앱 소식 구독 · 가입자 소식 · 회원 알림 · 받는 사람 목록은 2026-12-05에 앱과 함께 없앴다",
   "guide": {
     "does": [
       "콘솔 알림(승인 요청 · 작업 실패 등)을 관리자 메일로도 보내요",
       "\"메일로 받기\"를 켠 자동화의 결과(답 · 실패)를 관리자 메일로 보내요",
-      "가입할 때 소식 메일 받기에 동의한 가입자에게, 대표가 쓰고 내가 승인한 소식 메일을 보내요",
-      "회원 가입 · 비밀번호 다시 정하기의 인증코드 메일을 보내요. 꺼 두면 회원 가입을 받지 않아요",
-      "방문자가 스토어에서 새 글 소식을 메일로 구독할 수 있어요. 소식은 내가 보내기를 눌러야 나가요",
-      "앱마다 받는 사람(구독자 + 그 앱 소식 받기를 켠 회원)에게 앱 소식 메일을 보내요. 앱 함수가 남기면 내가 일 › 메일 구독에서 보내기를, 에이전트가 쓰면 결과 카드에서 승인해야 나가요. 앱마다 하루 1~3통 · 보내지 않는 시간대를 정해요",
-      "일 › 메일 구독 › 사람 탭에서 모든 앱 · 받는 사람 목록의 구독자와 회원을 사람마다 보고, 구독자의 주소를 바꾸거나 구독을 끊고 더해요. 더하기 · 켜기 · 새 주소는 그 사람에게 확인 메일이 가고 본인이 눌러야 받아요",
-      "앱 관리 › 구독자 탭에서 앱의 구독자 · 회원을 한 목록으로 보고, 사람마다 받는 것(새 글 소식 · 앱 소식 · 회원 알림)을 끄거나 지우고, 고른 사람에게 메일을 바로 보내요. 켜기는 그 사람에게 확인 메일이 가고 본인이 골라야 켜져요",
-      "관리자가 만든 받는 사람 목록(예: 운영팀)에 메일을 보내요. 사람을 넣으면 확인 메일이 가고 확인한 사람만 받아요. 에이전트는 목록 이름과 사람 수만 보고 초안을 쓰며, 결과 카드에서 승인해야 나가요",
-      "내가 앱 관리 › 모듈에서 켠 앱은 앱 함수로 회원 한 사람에게 알림 메일을 보내요. 알림 메일 받기를 켠 회원에게만, 하루 5개까지, 10분 안의 알림은 한 통으로 가요",
-      "보내는 메일 수를 날 · 달마다 세고, 정한 상한(무료 한도)에 닿으면 더 보내지 않아요. 일 › 메일 구독에서 사용량을 봐요",
+      "인증코드 메일과 검색 구독 소식 메일을 보내요. 꺼 두면 메일 가입을 받지 않아요",
+      "보내는 메일 수를 날 · 달마다 세고, 정한 상한(무료 한도)에 닿으면 더 보내지 않아요. 일 › 메일에서 사용량을 봐요",
       "보내는 메일은 모두 같은 틀(머리 이름 · 강조색 · 바닥글)에 담겨, 굵게 · 목록 · 링크 같은 서식이 입혀진 메시지로 나가요"
     ],
     "setup": [
@@ -23,15 +16,11 @@
       "Gmail · Workspace는 계정의 2단계 인증을 켜고 앱 비밀번호(16자리)를 만들어요",
       "아래에 SMTP 서버 · 보내는 계정 · 앱 비밀번호 · 이 사이트의 바깥 주소를 넣고 저장해요",
       "\"테스트 메일 보내기\"를 눌러 받은편지함(없으면 스팸함)에 오는지 확인해요",
-      "메일 모양은 아래 \"메일 머리 이름 · 강조색 · 바닥글\"에서 정하고, 일 › 메일 구독에서 미리 봐요",
-      "잘 오면 \"스토어에 구독 칸 보이기\"를 켜요"
+      "메일 모양은 아래 \"메일 머리 이름 · 강조색 · 바닥글\"에서 정하고, 일 › 메일에서 미리 봐요"
     ]
   },
   "schema": "email",
   "server": "server/plugin.ts",
-  "web": {
-    "store.after": "web/Subscribe.tsx"
-  },
   "settings": {
     "host": {
       "label": "SMTP 서버",
@@ -65,7 +54,7 @@
     "siteUrl": {
       "label": "이 Moida의 바깥 주소",
       "type": "url",
-      "help": "메일 속 링크(구독 확인 · 콘솔)의 앞부분. 비우면 이 Moida의 주소를 써요. 메일 서버 주소가 아니에요 (예: https://blog.example.com)"
+      "help": "메일 속 링크(콘솔)의 앞부분. 비우면 이 Moida의 주소를 써요. 메일 서버 주소가 아니에요 (예: https://moida.example.com)"
     },
     "detail": {
       "label": "알림 본문도 싣기",
@@ -77,7 +66,7 @@
       "label": "메일 머리 이름",
       "type": "text",
       "default": "Moida",
-      "help": "메일 맨 위에 보이는 이름. 앱의 새 글 소식 · 구독 확인 메일에는 앱 이름이 들어가요"
+      "help": "메일 맨 위에 보이는 이름"
     },
     "templateColor": {
       "label": "메일 강조색",
@@ -88,20 +77,13 @@
     "templateFooter": {
       "label": "메일 바닥글",
       "type": "textarea",
-      "help": "메일 맨 아래 작은 글 (예: 회사 이름 · 주소 · 연락처, 5줄 · 300자까지). 광고 표시 · 보낸 곳 · 수신 거부 줄은 이와 따로 늘 붙어요"
-    },
-    "subscriptions": {
-      "label": "스토어에 구독 칸 보이기",
-      "type": "boolean",
-      "default": "false",
-      "public": true,
-      "help": "켜면 첫 화면의 앱 카드 아래에 '새 글을 메일로 받기' 칸이 보여요. 테스트 메일이 잘 가는지 확인한 뒤 켜요"
+      "help": "메일 맨 아래 작은 글 (예: 회사 이름 · 주소 · 연락처, 5줄 · 300자까지). 보낸 곳 · 수신 거부 줄은 이와 따로 늘 붙어요"
     },
     "dailyMax": {
       "label": "하루에 보내는 메일 수 상한",
       "type": "text",
       "default": "300",
-      "help": "모든 메일(인증코드 · 알림 · 자동화 결과 · 구독 · 소식)을 합친 수. 날은 UTC로 센다. 쓰는 메일 회사의 무료 한도보다 조금 낮게 둬요 (예: Gmail 약 500, Brevo 무료 300, Resend 무료 100). 구독 · 소식 메일은 이 수의 80%까지만 써서 인증코드가 막히지 않게 해요"
+      "help": "모든 메일(인증코드 · 알림 · 자동화 결과 · 검색 구독 소식)을 합친 수. 날은 UTC로 센다. 쓰는 메일 회사의 무료 한도보다 조금 낮게 둬요 (예: Gmail 약 500, Brevo 무료 300, Resend 무료 100). 구독 소식 메일은 이 수의 80%까지만 써서 인증코드가 막히지 않게 해요"
     },
     "monthlyMax": {
       "label": "한 달에 보내는 메일 수 상한",
@@ -110,190 +92,13 @@
       "help": "0이면 한 달 상한 없이 하루 상한만 봐요. 한 달 한도가 있는 메일 회사면 넣어요 (예: Resend 무료 3,000). 달은 UTC로 센다"
     }
   },
-  "tools": {
-    "mail_news_draft": {
-      "operation": "draftNews",
-      "description": "가입할 때 소식 메일을 받기로 한 가입자 모두에게 보낼 메일 한 통(제목 · 본문)을 남긴다. 보내지 않는다: 답의 send_id로 email_news_send를 불러 승인을 올린다. 관리자가 결과 카드에서 승인하면 나간다(제목 앞에 (광고), 끝에 수신 거부 링크가 붙는다). 받을 가입자가 없으면 거절한다. 반려 · 수정 요청이면 고쳐서 새 request_id로 다시 쓴다. 관리자 한 사람에게 보내는 결과 메일은 이 도구가 아니라 자동화의 mail 칸이다.",
-      "input": {
-        "properties": {
-          "request_id": {
-            "type": "string",
-            "maxLength": 100,
-            "description": "이 요청의 id. 응답을 받지 못해 다시 보낼 때는 같은 값을 쓴다"
-          },
-          "subject": {
-            "type": "string",
-            "maxLength": 150,
-            "description": "메일 제목 ((광고)는 서버가 붙인다)"
-          },
-          "body": {
-            "type": "string",
-            "maxLength": 20000,
-            "description": "메일 본문 (마크다운: 제목 · 굵게 · 목록 · 링크 · 인용 · 표). 메일에서는 템플릿에 담겨 서식이 입혀진 메시지로 보인다. 그림은 넣지 않는다(링크로). 개인 정보 · 비밀을 넣지 않는다"
-          }
-        },
-        "required": ["request_id", "subject", "body"]
-      }
-    },
-    "mail_audience": {
-      "operation": "mailAudience",
-      "description": "앱 하나의 소식 메일을 받는 사람 수를 본다 (방문자 구독 subscribers · 그 앱 소식 받기를 켠 회원 members · 같은 주소를 하나로 센 total). 주소는 주지 않는다. mail_app_draft 전에 받는 사람이 있는지 볼 때 쓴다.",
-      "input": {
-        "properties": {
-          "app": {
-            "type": "string",
-            "maxLength": 100,
-            "description": "앱 id 또는 앱 주소(slug). 공개된 앱만"
-          }
-        },
-        "required": ["app"]
-      }
-    },
-    "mail_app_draft": {
-      "operation": "draftAppMail",
-      "description": "앱 하나의 받는 사람(그 앱 구독자 + 그 앱 소식 받기를 켠 회원)에게 보낼 소식 메일 한 통(제목 · 본문)을 남긴다. 보내지 않는다: 답의 send_id로 email_app_send를 불러 승인을 올리고, 관리자가 결과 카드에서 승인하면 나간다. posts에 이 메일이 소개하는 글(공개하는 앱 표의 줄) id를 적으면 그 글이 모두 공개된 뒤에 나간다(24시간 안에 공개되지 않으면 취소). 앱마다 하루 한도(기본 1통) · 보내지 않는 시간대가 있고, 받는 사람이 없거나 한도를 넘으면 거절한다. 스토어 가입자 모두에게 보내는 메일은 이 도구가 아니라 mail_news_draft다.",
-      "input": {
-        "properties": {
-          "request_id": {
-            "type": "string",
-            "maxLength": 100,
-            "description": "이 요청의 id. 응답을 받지 못해 다시 보낼 때는 같은 값을 쓴다"
-          },
-          "app": {
-            "type": "string",
-            "maxLength": 100,
-            "description": "앱 id 또는 앱 주소(slug). 공개된 앱만"
-          },
-          "subject": {
-            "type": "string",
-            "maxLength": 150,
-            "description": "메일 제목 (앞에 [앱 이름]이 붙는다)"
-          },
-          "body": {
-            "type": "string",
-            "maxLength": 20000,
-            "description": "메일 본문 (마크다운: 제목 · 굵게 · 목록 · 링크). 글은 링크로 소개한다. 개인 정보 · 비밀을 넣지 않는다"
-          },
-          "posts": {
-            "type": "array",
-            "maxItems": 10,
-            "items": {
-              "type": "string"
-            },
-            "description": "이 메일이 소개하는 글(공개하는 앱 표의 줄, app_rows의 id) id (있으면 모두 공개된 뒤에 나간다)"
-          }
-        },
-        "required": ["request_id", "app", "subject", "body"]
-      }
-    },
-    "mail_lists": {
-      "operation": "mailLists",
-      "description": "관리자가 콘솔(일 › 메일 구독)에서 만든 받는 사람 목록을 본다: 목록 이름 · 받기를 확인한 사람 수(confirmed) · 하루 한도(daily_max) · 오늘 만든 메일 수(today). 주소 · 사람 이름은 주지 않는다. \"운영팀에게 보내줘\"처럼 정한 사람들에게 보낼 때 mail_list_draft 전에 쓴다. 대화에 적힌 메일 주소로는 보내지 못한다: 그런 요청이면 관리자에게 콘솔에서 목록에 넣어 달라고 안내한다.",
-      "input": {
-        "properties": {},
-        "required": []
-      }
-    },
-    "mail_list_draft": {
-      "operation": "draftListMail",
-      "description": "받는 사람 목록 하나(받기를 확인한 사람들)에게 보낼 메일 한 통(제목 · 본문)을 남긴다. 보내지 않는다: 답의 send_id로 email_app_send를 불러 승인을 올리고, 관리자가 결과 카드에서 승인하면 나간다. posts에 이 메일이 소개하는 글(공개하는 앱 표의 줄) id를 적으면 그 글이 모두 공개된 뒤에 나간다. 목록마다 하루 한도(기본 1통)가 있고, 없는 목록 · 확인한 사람이 없는 목록 · 한도를 넘으면 거절한다. 메일 주소로는 보내지 못한다(목록 이름만 받는다): 주소를 받았으면 관리자에게 콘솔에서 목록에 넣어 달라고 안내한다.",
-      "input": {
-        "properties": {
-          "request_id": {
-            "type": "string",
-            "maxLength": 100,
-            "description": "이 요청의 id. 응답을 받지 못해 다시 보낼 때는 같은 값을 쓴다"
-          },
-          "list": {
-            "type": "string",
-            "maxLength": 40,
-            "description": "받는 사람 목록의 이름 (mail_lists의 name)"
-          },
-          "subject": {
-            "type": "string",
-            "maxLength": 150,
-            "description": "메일 제목 (앞에 [목록 이름]이 붙는다)"
-          },
-          "body": {
-            "type": "string",
-            "maxLength": 20000,
-            "description": "메일 본문 (마크다운: 제목 · 굵게 · 목록 · 링크). 개인 정보 · 비밀을 넣지 않는다"
-          },
-          "posts": {
-            "type": "array",
-            "maxItems": 10,
-            "items": {
-              "type": "string"
-            },
-            "description": "이 메일이 소개하는 글(공개하는 앱 표의 줄, app_rows의 id) id (있으면 모두 공개된 뒤에 나간다)"
-          }
-        },
-        "required": ["request_id", "list", "subject", "body"]
-      }
-    }
-  },
   "api": {
-    "POST /subscribe": "subscribe",
-    "POST /confirm/:token": "confirm",
-    "POST /unsubscribe/:token": "unsubscribe",
     "GET /overview": "overview",
-    "POST /subscribers/:id/remove": "removeSubscriber",
-    "POST /sends/:id/start": "startSend",
-    "POST /sends/:id/cancel": "cancelSend",
-    "GET /news/:id": "getNews",
-    "GET /template/preview": "templatePreview",
-    "GET /apps/:app/usage": "appUsage",
-    "POST /apps/:app/notify": "notifySwitch",
-    "POST /notify": "notify",
-    "POST /notify-off/:token": "notifyOff",
-    "POST /app-audience": "audience",
-    "POST /app-broadcast": "broadcast",
-    "GET /apps/:app/mail": "appMail",
-    "POST /apps/:app/mail": "appMailSave",
-    "POST /apps/:app/post-notices": "postNoticesSwitch",
-    "GET /app-sends/:id": "getAppSend",
-    "GET /lists": "lists",
-    "POST /lists": "listCreate",
-    "POST /lists/:id": "listSave",
-    "POST /lists/:id/remove": "listRemove",
-    "POST /lists/:id/people": "personAdd",
-    "POST /lists/:id/people/:person/remove": "personRemove",
-    "GET /apps/:app/people": "people",
-    "GET /apps/:app/people/:id/mails": "personMails",
-    "POST /apps/:app/people/:id": "personSet",
-    "POST /apps/:app/people/:id/remove": "personDrop",
-    "POST /apps/:app/direct/count": "directCount",
-    "POST /apps/:app/direct": "directSend",
-    "GET /people": "peopleAll",
-    "POST /people/add": "peopleAdd",
-    "POST /people/move": "peopleMove",
-    "POST /people/move/cancel": "peopleMoveCancel",
-    "POST /people/remove": "peopleRemove",
-    "POST /people/rows/:id": "peopleRowSet",
-    "POST /people/rows/:id/remove": "peopleRowRemove",
-    "POST /people/rows/:id/resend": "peopleRowResend",
-    "POST /people/rows/:id/withdraw": "peopleRowWithdraw",
-    "POST /people/members/:member/notify-off": "peopleNotifyOff",
-    "GET /prefs/:token": "prefs",
-    "POST /prefs/:token": "prefsSave"
-  },
-  "client": {
-    "file": "client/mail.js",
-    "provides": ["moida.mail"]
-  },
-  "app": {
-    "limits": {
-      "subscribesPerHour": 10
-    },
-    "usage": "GET /apps/:app/usage",
-    "tab": {
-      "name": "구독자",
-      "page": "web/AppSubscribers.tsx"
-    }
+    "GET /template/preview": "templatePreview"
   },
   "menu": {
     "group": "일",
-    "name": "메일 구독",
+    "name": "메일",
     "icon": "bell",
     "page": "web/MailPage.tsx"
   },
@@ -301,55 +106,9 @@
     "table",
     "api",
     "menu",
-    "lookup:app",
-    "lookup:app-id",
-    "lookup:app-url",
     "event:platform.notice.sent",
     "event:task.chat.said",
-    "event:community.account.news",
-    "event:task.approval.granted",
-    "event:task.approval.rejected",
-    "event:task.approval.revision_requested",
-    "event:task.approval.cancelled",
-    "lookup:news-address",
-    "lookup:member-address",
-    "event:community.member.notify",
-    "tool:mail_news_draft",
-    "event:community.app_row.published",
-    "job:deliver",
     "action:test",
-    "event:community.member.news",
-    "lookup:member-news-address",
-    "lookup:row-public",
-    "tool:mail_audience",
-    "tool:mail_app_draft",
-    "mail",
-    "tool:mail_lists",
-    "tool:mail_list_draft",
-    "lookup:member-name"
-  ],
-  "capabilities": {
-    "email.app.send": {
-      "effects": ["send"],
-      "target": "email_send",
-      "id": "send_id",
-      "description": "앱 소식 메일 · 받는 사람 목록 메일 한 통(mail_app_draft · mail_list_draft의 send_id)의 보내기 승인을 관리자에게 올린다. 직접 보내지 않는다: 관리자가 결과 카드에서 승인하면 나간다. 답의 status가 pending이면 이 실행은 여기서 끝낸다.",
-      "input": {
-        "send_id": "mail_app_draft · mail_list_draft 답의 send_id",
-        "request_id": "이 요청의 id. 응답을 받지 못해 다시 보낼 때는 같은 값을 쓴다",
-        "note": "관리자에게 남길 말"
-      }
-    },
-    "email.news.send": {
-      "effects": ["send"],
-      "target": "email_send",
-      "id": "send_id",
-      "description": "가입자 소식 메일 한 통(mail_news_draft의 send_id)의 보내기 승인을 관리자에게 올린다. 직접 보내지 않는다: 관리자가 결과 카드에서 승인하면 나간다(제목 앞에 (광고), 끝에 수신 거부 링크). 답의 status가 pending이면 이 실행은 여기서 끝낸다.",
-      "input": {
-        "send_id": "mail_news_draft 답의 send_id",
-        "request_id": "이 요청의 id. 응답을 받지 못해 다시 보낼 때는 같은 값을 쓴다",
-        "note": "관리자에게 남길 말"
-      }
-    }
-  }
+    "mail"
+  ]
 }

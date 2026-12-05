@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseQuery, LibraryInput, type LibraryRow } from '../../platform';
-import type { BasketItemRow } from '../app.tables';
+import type { BasketItemRow } from '../vault.tables';
 import { BasketItem } from './basket';
 import { BasketItemView, BasketView, ToolBasketView } from './basket.view';
 

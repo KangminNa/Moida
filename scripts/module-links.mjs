@@ -16,7 +16,6 @@ const REGISTRIES = {
     all: ['asks', 'capabilities'],
     exposed: ['asks', 'capabilities'],
   },
-  ActionChecks: { register: ['provides', 'action-checks'], problemsOf: ['asks', 'action-checks'] },
   Leases: {
     register: ['provides', 'leases'],
     of: ['asks', 'leases'],
@@ -42,14 +41,9 @@ const REGISTRIES = {
     all: ['asks', 'settings'],
   },
   HostGate: {
-    registerApps: ['provides', 'app-hosts'],
     registerSite: ['provides', 'site'],
-    siteHost: ['asks', 'site'],
     siteOrigin: ['asks', 'site'],
-    appsHost: null,
-    appsOrigin: null,
     stale: null,
-    openPaths: null,
   },
 };
 
@@ -126,7 +120,7 @@ export class ModuleLinks {
     return givers;
   }
 
-  /** platform Database.MODULE_SCHEMAS(서버 이미지에는 modules.json이 없다)와 modules.json의 schemas */
+  /** platform Database.MODULE_SCHEMAS(서버 이미지에는 modules.json이 없다)와 modules.json의 schemas + 코드를 지운 스키마(retiredSchemas) */
   checkSchemaList(modulesDir) {
     const text = readFileSync(join(modulesDir, 'platform/base/database.ts'), 'utf8');
     const list = /MODULE_SCHEMAS[^=]*=\s*\[([^\]]*)\]/.exec(text)?.[1] ?? '';
@@ -134,8 +128,10 @@ export class ModuleLinks {
       .map((m) => m[1])
       .sort()
       .join(', ');
-    const want = this.modules
-      .flatMap((m) => this.map.modules[m].schemas)
+    const want = [
+      ...this.modules.flatMap((m) => this.map.modules[m].schemas),
+      ...(this.map.retiredSchemas?.schemas ?? []),
+    ]
       .sort()
       .join(', ');
     if (have !== want)

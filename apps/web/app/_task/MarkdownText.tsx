@@ -1,6 +1,6 @@
 'use client';
 
-import '../_blog/blog.css';
+import '../_ui/prose.css';
 import { useMemo } from 'react';
 import { renderMarkdown } from '../_lib/markdown';
 

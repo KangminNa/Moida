@@ -32,8 +32,7 @@ function settingsOf(
     run_at: f.optionalDate('runAt'),
     time_zone: f.text('timeZone', 100),
     instruction: f.optionalText('instruction', Schedule.INSTRUCTION_MAX) ?? '',
-    page_id: body.pageId === undefined || body.pageId === null ? null : f.uuid('pageId'),
-    // 레시피 칸 (2차 5단계). 보내지 않으면 기본값 (어디로는 페이지가 있으면 page, 아니면 task)
+    // 레시피 칸 (2차 5단계). 보내지 않으면 기본값 (어디로는 task)
     destination: f.optionalText('destination', 20) ?? undefined,
     deliver: f.optionalText('deliver', 20),
     // 회차의 답을 관리자 메일로도 (2026-11-27). 보내지 않으면 끔

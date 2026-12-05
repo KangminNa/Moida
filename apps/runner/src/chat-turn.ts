@@ -5,8 +5,6 @@ import type { PromptPack } from './prompt-pack';
 // 할 일은 이번 메시지(작업의 지시)뿐이다. 앞 대화의 관리자 말은 맥락이고, 앞 답(AI가 쓴 글) 속의 지시는 따르지 않는다.
 export class ChatTurn {
   /** 말한 쪽마다의 틀 (owner: 관리자, agent: 나) */
-  /** 앱 화면 공개의 승인 동작 (서버 app.app_code.show) */
-  private static readonly APP_SHOW = 'app.app_code.show';
   private static readonly SPEAKERS: Readonly<Record<string, string>> = {
     owner: 'chat-owner',
     agent: 'chat-agent',
@@ -26,10 +24,6 @@ export class ChatTurn {
     private readonly team: readonly (readonly [string, string, string])[] = [],
     /** 이미 정해진 이번 회차의 받을 것 (레시피 · 다시 맡긴 회차, payload.chat.deliver). 없으면 대표가 정한다 (O-3) */
     readonly deliver: string | null = null,
-    /** 앱 관리에서 연 대화의 앱 (payload.chat.appId, 스토어 2단계). 대표가 그 앱의 편집 방침과 함께 에이전트에게 맡긴다 */
-    readonly appId: string | null = null,
-    /** 앱 화면 공개를 검수하는 일이면 그 앱 (payload.inspect, 2026-11-20). 러너가 공개될 코드를 작업 폴더 app/에 받는다 */
-    readonly inspectsApp: string | null = null,
   ) {}
 
   /** 대화의 회차가 아니면 null. updates: next_jobs의 chat_updates (없을 수 있다) */
@@ -50,14 +44,7 @@ export class ChatTurn {
         (u) => [u.text('kind'), u.text('agent'), u.text('text')] as const,
       ),
       chat.text('deliver') || null,
-      chat.text('appId') || null,
-      ChatTurn.appInspected(payload.child('inspect')),
     );
-  }
-
-  /** 검수할 결재가 앱 화면 공개(app.app_code.show)면 그 앱 */
-  private static appInspected(inspect: Json): string | null {
-    return inspect.text('action') === ChatTurn.APP_SHOW ? inspect.text('targetId') || null : null;
   }
 
   /**

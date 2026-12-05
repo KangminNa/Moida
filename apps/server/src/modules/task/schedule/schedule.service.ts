@@ -26,7 +26,6 @@ import type { PromptTemplates } from '../skill/prompt-templates';
 import { SkillQuery } from '../skill/skill.query';
 import type { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
-import type { ScheduleRow } from '../task.tables';
 import { TaskNotices } from '../task-notices';
 import { Schedule } from './schedule';
 import type { CreateScheduleInput, UpdateScheduleInput } from './schedule.input';
@@ -35,7 +34,7 @@ import { ScheduleRepository } from './schedule.repository';
 import { ScheduleEdit } from './schedule-edit';
 
 // 스케줄(자동화 레시피) 쓰기: 주인이 만들고 · 고치고 · 지우고 · 지금 한 번 돌리고, 에이전트가 1분마다 때가 된 것을 돌린다.
-// 한 번 돌리기는 어디로에 따라 작업 하나(task) · 페이지 만들기 일 하나(page) · 대표의 대화 회차 하나(chat, 처음이면 대화를 연다, O-2).
+// 한 번 돌리기는 어디로에 따라 작업 하나(task) · 대표의 대화 회차 하나(chat, 처음이면 대화를 연다, O-2).
 // 작업은 request_id(schedule:<스케줄>:<시각>)로, 회차는 그 요청(payload.chat.requestId)으로 한 번만 생긴다.
 // 지시와 지킬 것은 지시문 틀 recipe로 묶는다. 앞 레시피의 일이 끝나면 그 뒤의 레시피가 돈다 (follow, ScheduleFollowHandler).
 @Injectable()
@@ -210,7 +209,7 @@ export class ScheduleService extends EntityService<Schedule> {
   }
 
   /**
-   * 레시피 한 번: 어디로에 따라 작업 하나(task · page)나 대표의 대화 회차 하나(chat). 처음 도는 대화 레시피는 대화를 열고
+   * 레시피 한 번: 어디로에 따라 작업 하나(task)나 대표의 대화 회차 하나(chat). 처음 도는 대화 레시피는 대화를 열고
    * 기억한다. 받을 것은 회차마다 싣는다 (O-3 · O-4: 대표가 바꾸지 못하고, 레시피를 고쳐도 같은 대화에 이어 쌓인다).
    * 만든 작업, 같은 차례의 일이 이미 있으면 null
    */
@@ -273,12 +272,11 @@ export class ScheduleService extends EntityService<Schedule> {
     return chat && !who ? true : who?.ready === true;
   }
 
-  /** 앞 일이 아직 끝나지 않았는가: 이 레시피의 작업 · 가리키는 페이지를 고치는 일 · 대화의 마지막 회차 */
+  /** 앞 일이 아직 끝나지 않았는가: 이 레시피의 작업 · 대화의 마지막 회차 */
   private async busy(tx: Sql, schedule: Schedule): Promise<boolean> {
     const tasks = new TaskRepository(tx);
-    const { spaceId, pageId, chatId } = schedule;
+    const { spaceId, chatId } = schedule;
     if (await tasks.hasOpenRequest(spaceId, schedule.requestPrefix)) return true;
-    if (pageId !== null && (await tasks.hasOpenPage(spaceId, pageId))) return true;
     if (chatId === null) return false;
     const chats = new ChatRepository(tx);
     const chat = await chats.lock(spaceId, chatId);

@@ -2,21 +2,11 @@
 
 import Link from 'next/link';
 import { useRef, useState } from 'react';
-import type { AppRowFound } from '../_community/types';
 import { api } from '../_lib/client-api';
 import { useAction } from '../_lib/use-action';
 import { useLiveValue } from '../_lib/use-live';
-import { AppMailTarget, SEND_APP_MAIL } from './AppMailApproval';
 import { Stamps } from './ApprovalStamps';
-import {
-  AskTarget,
-  LimitTarget,
-  NewsTarget,
-  OtherTarget,
-  PullTarget,
-  RowTarget,
-  SEND_NEWS,
-} from './ApprovalTargets';
+import { AskTarget, LimitTarget, OtherTarget, PullTarget } from './ApprovalTargets';
 import { ClickTarget, LoginDecide, LoginTarget, PlanTarget } from './BrowserApproval';
 import { ChatCardApproval } from './ChatCardApproval';
 import { DecisionDecide, DecisionTarget } from './DecisionApproval';
@@ -28,7 +18,6 @@ import {
   HELP_SITE,
   LOGIN_SITE,
   MERGE_PULL,
-  PUBLISH_ROW,
   PUBLISH_SITE,
   RAISE_LIMIT,
   START_CODE,
@@ -45,12 +34,6 @@ const DONE_NOTES: Record<string, string> = {
   reject: '반려됨',
 };
 const NO_VALUE = { ok: true, data: null } as const;
-/** 승인 직전에 다시 읽은 글이 보던 것과 다르다. 서버에 보내지 않고 이 오류로 멈춘다 */
-const POST_MOVED = {
-  ok: false,
-  status: 0,
-  error: { code: 'moved', message: '바뀐 글이에요. 달라진 내용을 확인한 뒤 다시 승인해 주세요' },
-} as const;
 
 // 승인 하나. 판단은 에이전트의 메모가 아니라 서버에서 읽은 대상 내용으로 한다.
 export function ApprovalDetail({ id }: { id: string }) {
@@ -93,41 +76,15 @@ function Loaded({
   reload: () => Promise<void>;
   problem: string | null;
 }) {
-  const isRow = a.action === PUBLISH_ROW;
-  const found = useLiveValue<AppRowFound | null>(
-    isRow ? `app-row:${a.target.id}` : 'no-row',
-    () =>
-      isRow
-        ? api<AppRowFound>('GET', `/api/community/admin/rows/${a.target.id}`)
-        : Promise.resolve(NO_VALUE),
-    [],
-  );
   const task = useLiveValue<TaskDetail | null>(
     a.taskId ? `task:${a.taskId}` : 'no-task',
     () => (a.taskId ? api<TaskDetail>('GET', `/api/tasks/${a.taskId}`) : Promise.resolve(NO_VALUE)),
     ['task.task.changed'],
     a.taskId ?? undefined,
   );
-  /**
-   * 임시 줄은 고쳐도 신호가 없어 화면이 옛 내용일 수 있다.
-   * 승인 직전에 다시 읽어 보던 내용과 다르면 멈춘다: 읽지 않은 내용을 승인하지 않게.
-   */
-  async function unchanged(): Promise<boolean> {
-    if (!isRow) return true;
-    const fresh = await api<AppRowFound>('GET', `/api/community/admin/rows/${a.target.id}`);
-    const same = fresh.ok && fresh.data.row.updated_at === found.data?.row.updated_at;
-    if (!same) await found.reload();
-    return same;
-  }
-
   const agent = agents?.find((x) => x.id === a.agentId);
   const limitAgent = a.action === RAISE_LIMIT ? agents?.find((x) => x.id === a.target.id) : null;
-  const heading =
-    isRow && found.data && typeof found.data.row.title === 'string'
-      ? found.data.row.title
-      : limitAgent
-        ? `${limitAgent.name} 월 한도`
-        : actionLabel(a.action);
+  const heading = limitAgent ? `${limitAgent.name} 월 한도` : actionLabel(a.action);
 
   return (
     <article className="panel" aria-label={heading}>
@@ -141,18 +98,12 @@ function Loaded({
         <ApprovalPill status={a.status} />
       </div>
       <Stamps approval={a} requester={agent?.name ?? '서버'} />
-      {isRow ? (
-        <RowTarget approval={a} found={found.data} status={found.status} error={found.error} />
-      ) : a.action === RAISE_LIMIT ? (
+      {a.action === RAISE_LIMIT ? (
         <LimitTarget approval={a} agent={limitAgent ?? null} />
       ) : a.action === MERGE_PULL ? (
         <PullTarget approval={a} />
       ) : a.action === START_CODE ? (
         <AskTarget approval={a} />
-      ) : a.action === SEND_APP_MAIL ? (
-        <AppMailTarget approval={a} />
-      ) : a.action === SEND_NEWS ? (
-        <NewsTarget approval={a} />
       ) : a.action === PUBLISH_SITE && a.target.kind === 'browser_click_plan' ? (
         <PlanTarget approval={a} />
       ) : a.action === PUBLISH_SITE ? (
@@ -211,29 +162,12 @@ function Loaded({
         a.action !== LOGIN_SITE &&
         a.action !== HELP_SITE &&
         a.action !== DECIDE &&
-        a.target.kind !== 'chat' && (
-          <Decide
-            approval={a}
-            canApprove={!isRow || (found.data !== null && found.error === null)}
-            unchanged={unchanged}
-            reload={reload}
-          />
-        )}
+        a.target.kind !== 'chat' && <Decide approval={a} reload={reload} />}
     </article>
   );
 }
 
-function Decide({
-  approval,
-  canApprove,
-  unchanged,
-  reload,
-}: {
-  approval: Approval;
-  canApprove: boolean;
-  unchanged: () => Promise<boolean>;
-  reload: () => Promise<void>;
-}) {
+function Decide({ approval, reload }: { approval: Approval; reload: () => Promise<void> }) {
   const action = useAction();
   const [note, setNote] = useState('');
   const [noteProblem, setNoteProblem] = useState<string | null>(null);
@@ -250,14 +184,12 @@ function Decide({
     setNoteProblem(null);
     void action.run(
       decision,
-      async () =>
-        decision === 'approve' && !(await unchanged())
-          ? POST_MOVED
-          : api<Approval>('POST', `/api/approvals/${approval.id}/decide`, {
-              version: approval.version,
-              decision,
-              ...(note.trim() ? { note: note.trim() } : {}),
-            }),
+      () =>
+        api<Approval>('POST', `/api/approvals/${approval.id}/decide`, {
+          version: approval.version,
+          decision,
+          ...(note.trim() ? { note: note.trim() } : {}),
+        }),
       {
         done: DONE_NOTES[decision] ?? '결정됨',
         reload,
@@ -294,7 +226,7 @@ function Decide({
         <button
           type="button"
           className="cta small"
-          disabled={busy || !canApprove}
+          disabled={busy}
           onClick={() => decide('approve')}
         >
           {APPROVE_LABELS[approval.action] ?? '승인'}

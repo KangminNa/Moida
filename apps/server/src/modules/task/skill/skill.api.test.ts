@@ -176,7 +176,10 @@ describe('콘솔 판', () => {
     const current = await detail('moida-make');
     const repo = current.repo as Json;
     const files = (repo as { files: Record<string, string> }).files;
-    assert.ok(Object.keys(files).length > 10, '저장소 판이 10개를 넘는다');
+    assert.ok(
+      Object.keys(files).length >= 10,
+      '저장소 판이 10개 이상이다 (2026-12-05 S9에 앱 참고 글을 지워 줄었다)',
+    );
     const made = ok(
       await save('moida-make', edited(repo, '콘솔에서 한 줄'), Number(current.version)),
       201,

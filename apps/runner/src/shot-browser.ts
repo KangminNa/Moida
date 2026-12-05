@@ -23,8 +23,6 @@ export class ShotView {
     /** 화면보다 넓은 만큼(px)과 넘치는 요소 */
     readonly overflow: number,
     readonly wide: readonly string[],
-    /** 비어 있는 부품 · 지도 자리 */
-    readonly empty: readonly string[],
     /** 이 묶음에 없는 파일 (404) */
     readonly missing: readonly string[],
     /** 어느 화면인가: 그림 이름의 앞부분 ('' 이번 화면 · 'before-' 앞 버전 · 'draft-1-' 시안) */
@@ -161,7 +159,6 @@ export class ShotBrowser {
             v.number('media'),
             v.number('overflow'),
             v.texts('wide'),
-            v.texts('empty'),
             v.texts('missing'),
             v.optionalText('page') ?? '',
             v.texts('a11y'),

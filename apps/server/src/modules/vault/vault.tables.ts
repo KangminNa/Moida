@@ -388,3 +388,36 @@ export interface WikiRow {
   revision_count: number;
 }
 export type WikiNew = Partial<WikiRow> & Pick<WikiRow, 'node_id' | 'space_id' | 'title' | 'slug' | 'origin'>;
+
+/** work.basket_items.kind (값 목록 CHECK) */
+export const BASKET_ITEM_KIND = ['session', 'photo', 'file', 'link', 'note'] as const;
+export type BasketItemKind = (typeof BASKET_ITEM_KIND)[number];
+/** work.basket_items.actor_type (값 목록 CHECK) */
+export const BASKET_ITEM_ACTOR_TYPE = ['user', 'device', 'ai', 'system'] as const;
+export type BasketItemActorType = (typeof BASKET_ITEM_ACTOR_TYPE)[number];
+/** work.basket_items */
+export interface BasketItemRow {
+  id: string;
+  basket_id: string;
+  kind: BasketItemKind;
+  ref_id: string | null;
+  blob_hash: string | null;
+  url: string | null;
+  title: string | null;
+  note: string | null;
+  sort: number;
+  actor_type: BasketItemActorType;
+  actor_id: string | null;
+  created_at: Date;
+}
+export type BasketItemNew = Partial<BasketItemRow> & Pick<BasketItemRow, 'id' | 'basket_id' | 'kind' | 'actor_type'>;
+
+/** work.baskets */
+export interface BasketRow {
+  id: string;
+  space_id: string;
+  name: string;
+  created_at: Date;
+  archived_at: Date | null;
+}
+export type BasketNew = Partial<BasketRow> & Pick<BasketRow, 'id' | 'space_id'>;

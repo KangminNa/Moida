@@ -24,7 +24,7 @@ const rule = (kind: string, term: string, value: Json, requestId = randomUUID())
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  writerDevice = { authorization: `Bearer ${await api.writeDevice(owner, 'rule-writer')}` };
+  writerDevice = { authorization: `Bearer ${await api.writeDevice(owner, 'search-rule-writer')}` };
 });
 
 after(async () => {

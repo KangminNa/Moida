@@ -18,7 +18,6 @@ let restoreReviewer: (() => Promise<void>) | undefined;
 let db: Database;
 let runner: string;
 let worker: OutboxWorker;
-let blogId: string;
 
 function ok(res: ApiResult, status = 200): Json {
   assert.equal(res.status, status, res.text);
@@ -111,7 +110,6 @@ before(async () => {
       version: device.version,
     }),
   );
-  blogId = await api.blogApp(owner);
 });
 after(async () => {
   await restoreReviewer?.();
@@ -148,14 +146,14 @@ describe('회차의 받을 것 (O-3 set_deliver)', () => {
   });
 
   test('관리자가 대화에 정한 받을 것이 있으면 그 값만 받는다 (by admin)', async () => {
-    const chat = await open('글로 써 줘', { deliver: 'blog' });
+    const chat = await open('파일로 줘', { deliver: 'file' });
     const job = await turnJob(chat.id);
     assert.match(
       (await call(job.run_token, 'set_deliver', { deliver: 'html' })).error,
-      /관리자가 정했어요 \(blog\)/,
+      /관리자가 정했어요 \(file\)/,
     );
-    assert.deepEqual(await tool(job.run_token, 'set_deliver', { deliver: 'blog' }), {
-      deliver: 'blog',
+    assert.deepEqual(await tool(job.run_token, 'set_deliver', { deliver: 'file' }), {
+      deliver: 'file',
       by: 'admin',
     });
   });
@@ -203,31 +201,6 @@ describe('회차의 받을 것 (O-3 set_deliver)', () => {
     await drain();
     const card = (await detail(chat.id)).card;
     assert.deepEqual([card.deliver, card.passed], ['file', true]);
-  });
-
-  test('앱 표의 임시 줄(글)에 공개 승인이 없으면 서버가 올려 결과 카드에 싣는다: 다시 맡기지 않고 두 번 올리지 않는다 (2026-12-01 → S5c)', async () => {
-    const chat = await open('오늘 링크 글로 올려 줘', { deliver: 'blog' });
-    const job = await turnJob(chat.id);
-    const saved = await tool(job.run_token, 'app_row_save', {
-      request_id: randomUUID(),
-      app_id: blogId,
-      table: 'posts',
-      values: { title: `오늘 링크 ${randomUUID().slice(0, 6)}`, body: '본문' },
-    });
-    await done(job, '글을 저장했어요');
-    await drain();
-    await drain();
-    const room = await detail(chat.id);
-    assert.equal(room.turns.length, 1, '받을 것이 채워져 다시 맡기지 않는다');
-    const asked = await db.sql`
-      SELECT task_id, target_version, card_id, status FROM task.approvals
-      WHERE action = 'app.row.publish' AND target_id = ${saved.row_id}`;
-    assert.equal(asked.length, 1, '한 번만 올린다');
-    assert.deepEqual(
-      [asked[0]?.task_id, asked[0]?.target_version, asked[0]?.status],
-      [null, 1, 'pending'],
-    );
-    // 결과 카드에 실리는 것은 전달 전 검토(대표 확인)를 지난 뒤다 (review-loop.api.test.ts)
   });
 
   test('answer(짧은 답)는 검사하지 않는다: 결과물 없이 끝나도 다시 맡기지 않는다', async () => {

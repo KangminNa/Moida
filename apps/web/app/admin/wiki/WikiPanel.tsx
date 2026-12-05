@@ -1,6 +1,6 @@
 'use client';
 
-import '../../_blog/blog.css';
+import '../../_ui/prose.css';
 import '../../_vault/vault.css';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';

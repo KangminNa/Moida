@@ -16,8 +16,6 @@
       ".claude/**/*.mjs",
       "!**/next-env.d.ts",
       "!apps/web/app/_plugins/installed",
-      "!apps/server/starters",
-      "!**/slots.generated.ts",
       "!**/packages.generated.ts",
       "!**/*.tables.ts",
       "!**/*.schema.ts",

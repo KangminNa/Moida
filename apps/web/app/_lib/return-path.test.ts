@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { loginPath, safeReturnPath } from './return-path.ts';
 
 test('돌아갈 곳: 이 사이트 안의 경로는 해석한 모양 그대로, 없으면 콘솔', () => {
-  assert.equal(safeReturnPath('/admin/store?tab=team#top'), '/admin/store?tab=team#top');
+  assert.equal(safeReturnPath('/admin/projects?tab=team#top'), '/admin/projects?tab=team#top');
   assert.equal(safeReturnPath('/connect?request=abc%2Fdef'), '/connect?request=abc%2Fdef');
   assert.equal(safeReturnPath('/%5Cevil.com'), '/%5Cevil.com');
   assert.equal(safeReturnPath(undefined), '/admin');

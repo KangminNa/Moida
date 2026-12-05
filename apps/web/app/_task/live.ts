@@ -70,15 +70,6 @@ export function useChats(q = '') {
   );
 }
 
-/** 한 앱의 대화 (스토어 2단계: 앱 관리의 개요) */
-export function useAppChats(appId: string) {
-  return useLiveValue(
-    `chats:app:${appId}`,
-    () => api<ChatList>('GET', `/api/chats?app=${encodeURIComponent(appId)}`),
-    CHAT_LIST_TOPICS,
-  );
-}
-
 export function useAgents() {
   return useLiveValue('agents', () => api<AgentList>('GET', '/api/agents'), AGENT_TOPICS);
 }
@@ -229,29 +220,6 @@ export function useTasksIn(status: string) {
     () => api<TaskPage>('GET', `/api/tasks?status=${status}`),
     TASK_LOG_TOPICS,
   );
-}
-
-/** 결과를 페이지로 내보내는 일 가운데 아직 끝나지 않은 것 (페이지 메뉴의 "만드는 중"). 대기와 실행의 첫 쪽에서 고른다 */
-/** 대기 · 실행 중인 작업 (한 작업은 한 번만) */
-function useOpenTasks() {
-  const running = useTasksIn('running');
-  const queued = useTasksIn('queued');
-  // 두 목록은 따로 읽는다: 대기에서 실행으로 넘어가는 순간에는 같은 작업이 양쪽에 있을 수 있어 하나만 남긴다
-  const byId = new Map(
-    [...(queued.data?.tasks ?? []), ...(running.data?.tasks ?? [])].map((t) => [t.id, t]),
-  );
-  return { tasks: [...byId.values()], error: running.error ?? queued.error };
-}
-
-export function usePageTasks() {
-  const open = useOpenTasks();
-  return { tasks: open.tasks.filter((t) => t.page !== null), error: open.error };
-}
-
-/** 이 앱의 코드를 고치는 중인 작업 (스토어 1-6, payload.appCode) */
-export function useAppCodeTasks(appId: string) {
-  const open = useOpenTasks();
-  return { tasks: open.tasks.filter((t) => t.appCode?.appId === appId), error: open.error };
 }
 
 export function usePendingApprovals() {

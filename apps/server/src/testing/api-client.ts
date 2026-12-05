@@ -1,12 +1,11 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
 import type { INestApplication } from '@nestjs/common';
 import { InstallPolicy, ServerRunnerPolicy } from '../modules/account';
-import { Database, OutboxWorker, type RequestLogSink, SecretBox } from '../modules/platform';
+import { Database, type RequestLogSink } from '../modules/platform';
 import { MoidaApp } from '../moida-app';
 
 /** blogApp이 읽는 앱 목록의 줄 */
-type BlogListed = { id: string; slug: string; visibility: string; version: number };
 
 /** 테스트에서 요청하는 사람: 쿠키 묶음. 방문자는 쿠키가 없다 */
 export class TestUser {
@@ -240,37 +239,6 @@ export class ApiClient {
     if (done.status !== 200 || !session)
       throw new Error(`로그인 실패: ${done.status} ${done.text}`);
     return new TestUser({ moida_session: session });
-  }
-
-  /**
-   * 글을 넣을 공개 앱 (2026-12-02 Moida 2 S5c: 글은 앱 표 posts의 줄). 주소 blog의 앱을 찾고, 없거나 비공개면
-   * 블로그 시작 화면(글 표 posts)을 새 코드로 두고 공개로 바꾼다. 시험이 같은 DB를 함께 써서 찾거나 만든다. 앱 id를 돌려준다
-   */
-  async blogApp(owner: TestUser): Promise<string> {
-    const find = async () =>
-      ((await this.get('/api/apps', owner)).json() as { apps: BlogListed[] }).apps.find(
-        (a) => a.slug === 'blog',
-      );
-    const body = { requestId: randomUUID(), kind: 'blog', name: '블로그', slug: 'blog' };
-    const app =
-      (await find()) ??
-      ((await this.request('POST', '/api/apps', owner, body)).json() as BlogListed);
-    if (app.visibility === 'public') return app.id;
-    const starter = { version: app.version, template: 'blog' };
-    const coded = ApiClient.must(
-      await this.request('POST', `/api/apps/${app.id}/code/starter`, owner, starter),
-    );
-    const worker = this.service(OutboxWorker);
-    for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
-    const open = { version: coded.version, visibility: 'public' };
-    ApiClient.must(await this.request('PATCH', `/api/apps/${app.id}`, owner, open));
-    return app.id;
-  }
-
-  private static must(res: ApiResult): { version: number } {
-    if (res.status !== 200)
-      throw new Error(`블로그 앱을 준비하지 못했어요: ${res.status} ${res.text}`);
-    return res.json() as { version: number };
   }
 
   /**

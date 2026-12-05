@@ -175,9 +175,7 @@ export function SchedulesPanel({ agentId }: { agentId: string | null }) {
                     {todayRuns(s)}/{s.dailyMax}
                     {s.nextRunAt ? ` · 다음 ${when(s.nextRunAt)}` : ''}
                     {' · '}
-                    {s.pageId ? (
-                      <Link href={`/admin/library/pages/${s.pageId}`}>페이지</Link>
-                    ) : s.chatId ? (
+                    {s.chatId ? (
                       <Link href={`/admin/chats/${s.chatId}`}>대화</Link>
                     ) : (
                       (DESTINATION_LABELS[s.destination] ?? s.destination)

@@ -25,13 +25,11 @@ export type LeadBody = Runtime & {
   fiveHourLimit: number | null;
   planStopPercent: number | null;
   reviewerId: string | null;
-  /** 검수 승인 (2026-11-20): 검토 루프를 통과하면 앱 안의 공개(글 · 앱 화면)를 검토자가 관리자 대신 승인 */
-  reviewerApproves: boolean;
   /** 검토 루프에서 고치는 횟수 (2026-11-29, 1~5. 2026-12-02부터 Moda도 바꾸고 알린다) */
   reviewRounds: number;
 };
 
-// 대표의 설정 (O-2, 설정 › AI): 이름 · AI 도구 · 모델 · 생각 강도 · 한도 · 검토자 · 검수 승인. 역할 · 권한은 서버가 정한다
+// 대표의 설정 (O-2, 설정 › AI): 이름 · AI 도구 · 모델 · 생각 강도 · 한도 · 검토자. 역할 · 권한은 서버가 정한다 (검수 승인은 2026-12-05 S9에 앱과 함께 없앴다)
 export function LeadForm({
   lead,
   agents,
@@ -55,7 +53,6 @@ export function LeadForm({
   const [tool, setTool] = useState<string>(lead.tool);
   const [runtime, setRuntime] = useState<Runtime>({ model: lead.model, effort: lead.effort });
   const [reviewerId, setReviewerId] = useState(lead.reviewerId ?? '');
-  const [approves, setApproves] = useState(lead.reviewerApproves);
   const [rounds, setRounds] = useState(lead.reviewRounds);
   const [limit, setLimit] = useState(lead.monthlyLimit?.toString() ?? '');
   const [fiveHour, setFiveHour] = useState(lead.fiveHourLimit?.toString() ?? '');
@@ -89,7 +86,6 @@ export function LeadForm({
       fiveHourLimit,
       planStopPercent,
       reviewerId: reviewerId || null,
-      reviewerApproves: approves && reviewerId !== '',
       reviewRounds: rounds,
     });
   }
@@ -153,22 +149,6 @@ export function LeadForm({
         <small>
           만든 결과는 기계 검사 · 검토 점수 · Moda 판단을 모두 통과해야 결과 카드에 통과로 실려요.
           떨어지면 이 횟수까지 고쳐서 처음부터 다시 봐요. Moda도 바꾸고 알려요
-        </small>
-      </div>
-      <div className="field">
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={approves && reviewerId !== ''}
-            disabled={reviewerId === ''}
-            onChange={(e) => setApproves(e.target.checked)}
-          />
-          검수 통과면 바로 공개
-        </label>
-        <small>
-          검토 루프를 통과한 앱의 글 공개 · 앱 화면 공개는 승인 없이 공개해요. 검토자가 시중의
-          비슷한 결과물 · AI 말투 · 완료 조건으로 봐요. 권한 · 에이전트 · 플러그인 · 설정 바꾸기 ·
-          메일 · 배포는 늘 승인을 받아요
         </small>
       </div>
       <LimitField

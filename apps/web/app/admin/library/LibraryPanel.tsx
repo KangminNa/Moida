@@ -14,7 +14,6 @@ import type { ProjectRules } from '../../_vault/types';
 /** 종류 → 화면 이름 (서버의 LIBRARY_KIND) */
 const KINDS: ReadonlyArray<readonly [string, string]> = [
   ['output', '결과물'],
-  ['page', '페이지'],
   ['link', '스크랩'],
   ['session', '세션'],
   ['wiki', '위키'],
@@ -31,7 +30,7 @@ const PERIODS: ReadonlyArray<readonly [number | null, string]> = [
   [30, '최근 30일'],
 ];
 /** 무엇이든 새로 쌓이면 다시 읽는다 */
-const TOPICS = ['task.task.changed', 'app.page.changed', 'vault.session.*', 'vault.wiki.saved'];
+const TOPICS = ['task.task.changed', 'vault.session.*', 'vault.wiki.saved'];
 const NO_TOPICS: readonly string[] = [];
 
 function mergePages(before: LibraryPage, more: LibraryPage): LibraryPage {

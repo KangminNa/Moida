@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
 import { ProgressLedger } from '../task/progress-ledger.policy';
-import { CHAT_DELIVER } from '../task.tables';
+import { ChatResult } from './chat-result.policy';
 import {
   AgentUpdatesInput,
   AskBriefInput,
@@ -103,7 +103,7 @@ export class SetDeliverTool extends BaseTool {
   override readonly idempotent = true;
   readonly inputSchema = {
     properties: {
-      deliver: { type: 'string', enum: [...CHAT_DELIVER] },
+      deliver: { type: 'string', enum: [...ChatResult.DELIVERS] },
       note: { type: 'string', maxLength: TurnDeliver.NOTE_MAX },
     },
     required: ['deliver'],

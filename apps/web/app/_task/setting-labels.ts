@@ -1,7 +1,5 @@
-import { APP_KIND_LABELS } from '../_blog/labels';
-import { CONTENT_STATE_LABELS } from '../_community/labels';
-
 // 설정 바꾸기 (2026-11-15 C · D)의 화면 문구: 설정 이름, 칸 이름과 값. 결과 카드 · 승인 화면의 바뀔 칸(ChangeLines)이 쓴다
+// 앱 · 메뉴 · 신고 검토 설정은 2026-12-05 S9에 없앴다: 기록으로 남은 승인을 읽을 수 있게 이름만 둔다
 
 /** 바꾸는 설정 (서버 propose_setting의 setting) */
 export const SETTING_NAMES: Readonly<Record<string, string>> = {
@@ -78,8 +76,8 @@ export const SETTING_FIELDS: Readonly<Record<string, string>> = {
 
 /** 칸마다 따로 읽는 값 (켜고 끔 · 영어 값으로 읽으면 뜻이 틀리는 것). 키는 "칸" 또는 같은 칸 이름이 설정마다 뜻이 다르면 "설정.칸" */
 const SETTING_VALUES: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  'app.kind': APP_KIND_LABELS,
-  'moderation.state': CONTENT_STATE_LABELS,
+  'app.kind': { blog: '블로그', magazine: '매거진', page: '페이지 앱', community: '커뮤니티' },
+  'moderation.state': { shown: '보임', hidden: '가림', removed: '내림', deleted: '쓴 회원이 지움' },
   'moderation.target': { topic: '글', comment: '댓글', member: '회원' },
   'moderation.blocked_until': { forever: '기한 없음' },
   'notice.mail': { on: '켬', off: '끔' },

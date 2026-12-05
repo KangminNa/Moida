@@ -92,25 +92,20 @@ describe('권한 (2026-11-21: 모두 같은 에이전트)', () => {
     fresh.assertMayRequest('browser.site.publish');
   });
 
-  test('대표는 승인 동작에 넣지 않아도 글 발행 승인을 올리고, 에이전트는 넣어 준 경우만 (2026-11-30)', () => {
+  test('대표는 승인 동작에 넣지 않아도 코드 작업 시작 승인을 올리고, 에이전트는 넣어 준 경우만 (2026-11-30)', () => {
     const lead = Agent.openLead('space', 'claude', NOW);
-    lead.assertMayRequest('app.row.publish');
+    lead.assertMayRequest('code.task.start');
     const worker = Agent.open('space', { name: '작가', tool: 'claude' }, NOW);
-    assert.throws(() => worker.assertMayRequest('app.row.publish'), /맡기지 않은 동작/);
-    worker.edit({ approval_actions: ['app.row.publish'] });
-    worker.assertMayRequest('app.row.publish');
+    assert.throws(() => worker.assertMayRequest('code.task.start'), /맡기지 않은 동작/);
+    worker.edit({ approval_actions: ['code.task.start'] });
+    worker.assertMayRequest('code.task.start');
   });
-});
 
-describe('역할의 승인 동작 (2026-12-01)', () => {
-  test('작가 역할 에이전트는 승인 동작에 넣지 않아도 글 발행 승인을 올리고, 다른 역할은 아니다', () => {
+  test('역할 에이전트도 승인 동작에 넣어 준 결재만 올린다 (작가의 글 발행은 2026-12-05 S9에 앱과 함께 없앴다)', () => {
     const writer = AgentRoles.find('writer');
-    const researcher = AgentRoles.find('researcher');
-    assert.ok(writer && researcher);
-    Agent.openPreset('space', writer, 'claude', NOW).assertMayRequest('app.row.publish');
+    assert.ok(writer);
     assert.throws(
-      () =>
-        Agent.openPreset('space', researcher, 'claude', NOW).assertMayRequest('app.row.publish'),
+      () => Agent.openPreset('space', writer, 'claude', NOW).assertMayRequest('code.task.start'),
       /맡기지 않은 동작/,
     );
   });

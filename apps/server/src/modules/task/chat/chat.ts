@@ -43,7 +43,7 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
   /**
    * 새 대화: 상대 없이 열고 첫 메시지를 pending에 둔다. 같은 트랜잭션에서 대표가 맡는다 (assign, O-2).
    * opening: device_id(기기 MCP ask_agent가 연 대화면 그 기기), goal(목표 한 줄), project(맞춘 git 주소, ChatProject),
-   * deliver(받을 것, ChatResult.deliverOf), pending_refs(첫 메시지의 참조, 2026-11-15 B), app_id(앱 관리에서 연 대화의 앱, 스토어 2단계),
+   * deliver(받을 것, ChatResult.deliverOf), pending_refs(첫 메시지의 참조, 2026-11-15 B),
    * project_id(대화의 프로젝트, docs/운영.md 13.2)
    */
   static open(
@@ -53,7 +53,7 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
     now: Date,
     opening: Pick<
       ChatNew,
-      'device_id' | 'goal' | 'project' | 'deliver' | 'pending_refs' | 'app_id' | 'project_id'
+      'device_id' | 'goal' | 'project' | 'deliver' | 'pending_refs' | 'project_id'
     > = {},
   ): Chat {
     const text = message.trim();
@@ -195,7 +195,6 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
             ...(note ? { note } : {}),
             ...(deliver ? { deliver } : {}),
             ...(mail ? { mail: true } : {}),
-            ...(this.row.app_id ? { appId: this.row.app_id } : {}),
           },
           ...refs.payload,
           ...AgentRuntime.turnPayload(agent.tool, this.row.model, this.row.effort),
@@ -238,16 +237,15 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
   /**
    * 회차의 결과를 결재 전에 검토자(다른 AI 도구의 에이전트)가 본다 (검토자 짝, 2차 2단계). 회차마다 하나 (request_id).
    * instruction은 지시문 틀 result-review로 채운 글. 답은 소식(review)과 결과 카드에 실린다 (검토 루프 2단계, ReviewLoop).
-   * look: 실을 글의 읽기 허락 · 앱 화면 공개면 그 앱 (ReviewLoop.lookAt)
    */
-  review(by: Agent, instruction: string, now: Date, look: Record<string, unknown> = {}): Task {
+  review(by: Agent, instruction: string, now: Date): Task {
     return this.task(
       ChatRequest.review(this.id, this.row.turns),
       {
         agent_id: by.id,
         title: `검토 · ${ChatHistory.firstLine(this.row.title, Chat.TASK_TITLE)}`,
         instruction,
-        payload: { chat: { chatId: this.id, turn: this.row.turns, review: true }, ...look },
+        payload: { chat: { chatId: this.id, turn: this.row.turns, review: true } },
       },
       now,
     );
@@ -305,7 +303,6 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
             turn,
             reply: true,
             requestId,
-            ...(this.row.app_id ? { appId: this.row.app_id } : {}),
             history: ChatHistory.of(previous),
             ...(deviceId === null ? {} : { via: 'device', device: deviceId }),
           },

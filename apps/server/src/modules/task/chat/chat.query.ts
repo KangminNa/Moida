@@ -50,7 +50,7 @@ export class ChatQuery extends BaseQuery {
 
   /** 대화 목록 (최근 것부터): 맡은 에이전트의 이름과 상태 (상태판과 같은 규칙). 앱을 주면 그 앱의 대화만 (스토어 2단계) */
   async list(actor: Actor, req: ListChatsInput): Promise<ChatListView> {
-    const rows = await this.updates.ownerBoard(actor, null, ChatQuery.PAGE, req.appId, req.q);
+    const rows = await this.updates.ownerBoard(actor, null, ChatQuery.PAGE, req.q);
     if (rows.length === 0) return new ChatListView(rows);
     return new ChatListView(
       rows,
@@ -65,11 +65,11 @@ export class ChatQuery extends BaseQuery {
   async trash(actor: Actor): Promise<ChatTrashView> {
     actor.assertOwner();
     const rows = await this.sql<
-      (Pick<ChatRow, 'id' | 'title' | 'turns' | 'app_id' | 'updated_at' | 'version'> & {
+      (Pick<ChatRow, 'id' | 'title' | 'turns' | 'updated_at' | 'version'> & {
         deleted_at: Date;
       })[]
     >`
-      SELECT id, title, turns, app_id, updated_at, version, deleted_at FROM task.chats
+      SELECT id, title, turns, updated_at, version, deleted_at FROM task.chats
       WHERE space_id = ${actor.requireSpace()} AND deleted_at IS NOT NULL
       ORDER BY deleted_at DESC, id DESC LIMIT ${ChatQuery.TRASH_LIMIT}`;
     return new ChatTrashView(rows.map((r) => new ChatTrashLineView(r)));

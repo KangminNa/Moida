@@ -3,16 +3,10 @@ import type { ApiError } from './types';
 // 브라우저에서 서버 API 부르기. 같은 주소(/api/…)라 쿠키가 함께 간다.
 export type ApiReply<T> = { ok: true; data: T } | { ok: false; status: number; error: ApiError };
 
-/** headers: 더 실을 머리글 (커뮤니티 회원 쓰기의 X-Moida-CSRF, 스토어 3-2) */
-export async function api<T>(
-  method: string,
-  path: string,
-  body?: object,
-  headers: Readonly<Record<string, string>> = {},
-): Promise<ApiReply<T>> {
+export async function api<T>(method: string, path: string, body?: object): Promise<ApiReply<T>> {
   return send<T>(path, {
     method,
-    headers: { ...(body ? { 'content-type': 'application/json' } : {}), ...headers },
+    headers: body ? { 'content-type': 'application/json' } : {},
     body: body ? JSON.stringify(body) : undefined,
   });
 }
@@ -31,32 +25,6 @@ export async function uploadFile<T>(
     headers: { 'content-type': type },
     body: file,
   });
-}
-
-/**
- * 파일을 받아 이 브라우저에 내려받기로 저장한다 (앱 삭제 전의 데이터 내보내기, 2026-11-27). 다 받은 뒤에 ok:
- * 저장이 끝나기 전에 다음 동작(삭제)으로 넘어가지 않게. 이름은 서버의 Content-Disposition, 없으면 fallback
- */
-export async function downloadFile(path: string, fallback: string): Promise<ApiReply<null>> {
-  try {
-    const res = await fetch(path);
-    if (!res.ok) return failed(res);
-    const blob = await res.blob();
-    const named = /filename="([^"]+)"/.exec(res.headers.get('content-disposition') ?? '')?.[1];
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    link.href = url;
-    link.download = named ?? fallback;
-    link.click();
-    setTimeout(() => URL.revokeObjectURL(url), 60_000);
-    return { ok: true, data: null };
-  } catch {
-    return {
-      ok: false,
-      status: 0,
-      error: { code: 'network', message: '내보내기 파일을 받지 못했어요. 잠시 뒤 다시 해 주세요' },
-    };
-  }
 }
 
 /**

@@ -2,13 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, test } from 'node:test';
-import { AppCodeEntry } from './app-code-check';
 import { DesignCheck } from './design-check';
+import { ScreenFile } from './screen-file';
 import { TokenUse } from './token-use-check';
 
 // 디자인 기준 검사 (2026-11-24, 스킬 moida-make의 references/design.md 6장)
 
-const file = (name: string, text: string) => new AppCodeEntry(name, text.length, text);
+const file = (name: string, text: string) => new ScreenFile(name, text.length, text);
 const GOOD_HEAD =
   '<!doctype html><html lang="ko"><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body><img src="a.png" alt=""></body></html>';
 const GOOD_CSS = `:root { --bg: #ffffff; --fg: #17181c; --muted: #5b5f69; --accent: #2563eb; --accent-fg: #fff; }

@@ -72,7 +72,6 @@ export class DelegateTaskTool extends BaseTool {
               maxItems: SubtaskOrder.AFTER_MAX,
               items: { type: 'string', maxLength: 200 },
             },
-            app_id: { type: 'string', format: 'uuid' },
             model: { type: 'string', enum: [...ModelTier.CHOICES] },
             engine: { type: 'string', enum: [...Engines.names()] },
             route: { type: 'string', enum: [...SubtaskOrder.ROUTES] },

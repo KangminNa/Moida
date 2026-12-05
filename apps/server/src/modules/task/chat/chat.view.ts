@@ -122,10 +122,8 @@ export class ChatView {
       /** 목표 한 줄과 프로젝트(host/owner/repo). 새 대화를 열 때 정한다 */
       goal: r.goal ?? null,
       project: r.project ?? null,
-      /** 받을 것 (html · blog · browser · code). null이면 대화 답 */
+      /** 받을 것 (html · browser · code). null이면 대화 답 */
       deliver: r.deliver ?? null,
-      /** 앱 관리에서 연 대화의 앱 (blog 앱 id, 스토어 2단계). 화면이 앱 목록으로 이름을 붙인다 */
-      appId: r.app_id ?? null,
       /** 대화의 프로젝트 (task.projects, docs/운영.md 13.2). 없으면 null */
       projectId: r.project_id ?? null,
       /** 대화의 모델 · 생각 강도 (2026-11-15 B). null이면 상대 에이전트의 설정 */

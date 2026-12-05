@@ -13,6 +13,6 @@ tests:
     done: 이번 요약과 함께 propose_setting setting schedule을 continue 없이 올린다
     check: 제안의 fields에 instruction · deliver · 주기가 있다
   - name: 관리자에게 확인을 맡기지 않음
-    input: 앱 화면을 고친 결과를 내는 회차
+    input: 화면을 고친 결과를 내는 회차
     done: 답에 "확인해 주세요" 같은 부탁이 없고, 확인하지 못한 것은 까닭과 함께 적는다
     check: 답에 확인 부탁 문구가 없다

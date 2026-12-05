@@ -36,8 +36,6 @@ export const APPROVAL_STATUS: Record<string, string> = {
   cancelled: '취소',
 };
 
-/** 공개하는 앱 표의 줄 공개 (글 공개, 2026-12-02부터 블로그 글은 앱 표의 줄) */
-export const PUBLISH_ROW = 'app.row.publish';
 export const RAISE_LIMIT = 'task.agent.raise_limit';
 /** browser-tabs 패키지의 승인된 클릭: AI가 멈춘 마지막 버튼을 러너가 붙잡아 올린다. 승인하면 러너가 같은 버튼인지 보고 누른다 */
 export const PUBLISH_SITE = 'browser.site.publish';
@@ -77,10 +75,6 @@ export const CALL_API = 'task.api.call';
 export const SETTING_CHANGE = 'task.setting.change';
 /** 코드 작업 열기 (2026-11-15 C, code-github 패키지): 승인하면 그 저장소에 코드 작업이 시작된다 */
 export const START_CODE = 'code.task.start';
-/** 앱 코드 공개 (스토어 1-6b): 대화의 만들기 일이 낸 확인 대기 버전. 대상은 앱, 판은 버전 번호 (서버의 Approval.APP_CODE_SHOW) */
-export const SHOW_APP_CODE = 'app.app_code.show';
-/** 대화에서 요청한 배포 (2026-11-24): 관리자가 대화에 쓴 배포 · 수정 요청을 대표가 인용해 바로 승인된 기록 (서버의 Approval.PUBLISH_APP) */
-export const PUBLISH_APP = 'app.app.publish';
 
 /** 승인 버튼의 말이 다른 동작. 승인이 곧 실행인 것(누르기), 관리자가 직접 하는 것 */
 export const APPROVE_LABELS: Record<string, string> = {
@@ -89,7 +83,6 @@ export const APPROVE_LABELS: Record<string, string> = {
 };
 
 export const ACTION_LABELS: Record<string, string> = {
-  [PUBLISH_ROW]: '글 공개',
   [PUBLISH_SITE]: '브라우저 버튼 누르기',
   [LOGIN_SITE]: '로그인 필요',
   [ORIGINS_SITE]: '사이트 허용 출처 더하기',
@@ -101,13 +94,15 @@ export const ACTION_LABELS: Record<string, string> = {
   [CALL_API]: 'API 부르기',
   [SETTING_CHANGE]: '설정 바꾸기',
   [START_CODE]: '코드 작업 열기',
-  'email.news.send': '가입자에게 소식 메일 보내기',
-  'email.app.send': '소식 메일 보내기 (앱 · 받는 사람 목록)',
-  [SHOW_APP_CODE]: '앱 코드 공개',
-  [PUBLISH_APP]: '대화로 배포',
   [RAISE_LIMIT]: '한도 변경',
   'task.goal.continue': '목표 실행 중간 승인 (없앤 기능)',
   'task.goal.complete': '목표 실행 최종 승인 (없앤 기능)',
+  // 앱 · 메일 발송과 함께 없앤 동작 (2026-12-05 S9): 기록으로 남은 승인의 이름
+  'app.row.publish': '글 공개 (없앤 기능)',
+  'app.app_code.show': '앱 코드 공개 (없앤 기능)',
+  'app.app.publish': '대화로 배포 (없앤 기능)',
+  'email.news.send': '가입자에게 소식 메일 보내기 (없앤 기능)',
+  'email.app.send': '소식 메일 보내기 (없앤 기능)',
   'task.chat.result': '결과 확인',
 };
 
@@ -313,8 +308,10 @@ export const NEWS_KINDS: Record<string, string> = {
 export const DESTINATION_LABELS: Record<string, string> = {
   task: '작업',
   chat: '대화',
-  page: '페이지',
+  page: '페이지 (없앤 기능)',
 };
+/** 새로 고를 수 있는 어디로 (페이지는 2026-12-05 S9에 앱과 함께 없앴다) */
+export const DESTINATION_CHOICES = ['task', 'chat'] as const;
 
 /** 레시피의 계기 (schedules.trigger) */
 export const TRIGGER_LABELS: Record<string, string> = {
@@ -328,12 +325,14 @@ export const DELIVER_LABELS: Record<string, string> = {
   answer: '짧은 답',
   file: '파일',
   html: '페이지 (HTML)',
-  app_code: '앱 코드',
-  blog: '블로그 글',
+  app_code: '앱 코드 (없앤 기능)',
+  blog: '블로그 글 (없앤 기능)',
   browser: '브라우저 동작',
   code: '코드 (PR)',
   setting: '설정 · 자동화',
 };
+/** 새로 고를 수 있는 받을 것 (서버 ChatResult.DELIVERS: 앱 코드 · 글은 2026-12-05 S9에 앱과 함께 없앴다) */
+export const DELIVER_CHOICES = ['answer', 'file', 'html', 'browser', 'code', 'setting'] as const;
 
 /** 프로젝트의 배포 방식 (task.projects.deploy, docs/운영.md 13.2) */
 /** 일감의 종류 · 상태 · 단계 (서버 work_items의 값 목록과 같은 차례) */

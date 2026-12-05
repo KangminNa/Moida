@@ -35,6 +35,7 @@ wiki는 원본 자료(세션)를 정리한 참고 자료다: 블로그 글 · �
   언제(`cadence`, 2차 7단계): save면 저장마다, daily(기본)면 `TidyRequestHandler`는 요청하지 않고 `TidyDailyJob`(마감 작업: 가장 이른 다음 차례에 깨고, 정리 설정을 저장하면 `TidySettingsRepository.save`가 깨운다)이 차례가 된 공간(`daily_at`에서 23시간)의 새 판이 쌓인 세션을 50개까지 요청하고 `daily_at`을 적는다 (`TidyService.daily`, 설정을 잠근 뒤 다시 본다)
 - `graph/`: 그래프 읽기(`GraphQuery`). `api/graph`(주인), `api/graph/public`(방문자), MCP `neighbors`(`read_public`이나 `read_all`)
 - `vault-archive.query.ts`: 보관 형식 파일 (`ArchiveQuery.register`로 등록). 노트가 없는 세션도, 세션 원문도 나간다. `vault-archive.api.ts`: `api/archive.zip`(주인만). platform은 모듈 파일을 모르고, 이 경로의 자리가 다른 곳에 없어 여기 둔다
+- `basket/`: 스크랩 바구니 (2026-12-05 S9에 app 모듈에서 옮김: 앱 · 커뮤니티를 지우며 남는 것). 소재(`BasketItem`: 세션 · 링크 · 메모, 담고 지우기만)를 `work.basket_items`에 둔다 (`work.baskets`는 바구니 줄). 세션은 id만 값으로 갖고 담을 때 `SessionQuery.titles`로 볼 수 있는지 확인한다. `api/basket/items`(주인만), MCP `basket_get`(소재 읽기) · `keep_page`(브라우저 확장의 "이 페이지 보관": 링크로 담고 읽은 글은 민감정보를 지운 메모, 같은 주소는 한 번만). 파일을 가리키는 칸 `work.basket_items.blob_hash`는 `BlobStore.registerUse`로 등록한다. 보관함 종류 · 휴지통(바로 지움)은 platform `LibraryQuery` · `LibraryTrashService`에 등록한다
 - `restore/`: 복원의 vault 몫(`VaultRestore`, `ArchiveQuery.registerRestore`로 등록). 파일을 읽는 `RestoredCategory` · `RestoredWiki` · `RestoredSession`(노트 없는 세션 `moida_note: false`는 판 없이) · `RestoredTranscript`(세션 원문, 모르는 앞부분 키는 보관할 칸이 없어 거절) · `RestoredEdge` · `RestoredPin`, 새 행만 넣는 `VaultRestoreRepository`. blog 파일은 읽지 않는다 (2026-12-01). 원문은 들어오는 세션을 가리키고 세션 안에서 번호가 1부터 이어지고 내용이 겹치지 않아야 한다 (`VaultRestore.transcriptsOf`). 세션의 `transcript_count`는 원문 수, `noted_seq`는 `moida_noted_seq`
 
 엔티티는 `TableEntity`(platform)로 표 한 줄을 들고, Repository(`TableRepository`)는 바뀐 칸만 저장한다 (객체설계 6장). 칼럼을 아는 곳은 `vault.tables.ts`, Entity의 `RULES`, Input의 `COLUMNS`, View의 `toJSON`, 그리고 칸을 다른 형식으로 옮기는 `ChangeOp`의 payload · `snapshot` · 보관 · 복원이다.
@@ -49,6 +50,7 @@ wiki는 원본 자료(세션)를 정리한 참고 자료다: 블로그 글 · �
 스키마 `vault`: node_kinds, edge_kinds, nodes, sessions, session_revisions, session_transcripts, run_memos, categories, wikis, wiki_revisions,
 edges, project_rules, graph_views, node_layout,
 change_sets, change_ops, review_rules, changes, tidy_settings, stale_wikis, wiki_reads
+스키마 `work` (2026-12-05 S9에 app에서 넘겨받음): baskets, basket_items
 
 ## 데이터 묶음
 - 세션: nodes(세션) + sessions + session_revisions + session_transcripts + run_memos(작업 세션의 인수인계 메모)
@@ -61,9 +63,10 @@ change_sets, change_ops, review_rules, changes, tidy_settings, stale_wikis, wiki
 - 그래프 보기: graph_views + node_layout
 - 정리 설정: tidy_settings (`work_tidy`: 대화로 맡긴 일(`chat:` 작업 세션)이 끝나면 정리 요청, 검색 S7)
 - 지울 만한 wiki 알림 기록: stale_wikis (wiki 점수)
+- 스크랩: work.baskets + work.basket_items
 
 ## 공개 API (`index.ts`)
-`VaultModule`, `VaultTools`(세션·wiki·그래프·변경 묶음 도구 목록, mcp 모듈이 모아서 연다). 다른 모듈의 확인은 platform `Lookups`에 등록한다 (리팩토링 R3b): `session`(볼 수 있는 세션의 id → 노트 제목, `SessionQuery.titles`: 읽기 권한이 없으면 Forbidden)
+`VaultModule`, `VaultTools`(세션·wiki·그래프·변경 묶음 · 스크랩 도구 목록, mcp 모듈이 모아서 연다). platform `Lookups`(세션 제목을 app이 묻던 길)는 2026-12-05 S9에 묻는 쪽이 없어져 지웠다
 
 ## 내보내는 이벤트 / 받는 이벤트
 칸의 원본은 `vault.events.json` (리팩토링 R3c): 여기는 뜻을 적고, 칸이 바뀌면 그 파일을 고친다. 목록에 없는 주제 · 칸은 내보낼 때 막힌다.

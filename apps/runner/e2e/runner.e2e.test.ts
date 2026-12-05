@@ -857,36 +857,6 @@ describe('러너가 일을 처리한다', () => {
     assert.ok([200, 204].includes(stopped.status), stopped.text);
   });
 
-  test('앱 관리에서 연 대화의 대표 지시문에 그 앱이 실린다 (스토어 2단계: 그 앱의 운영 팀장에게)', async () => {
-    const app = ok(
-      await api.request('POST', '/api/apps', owner, {
-        requestId: randomUUID(),
-        kind: 'blog',
-        name: '운영 앱',
-        slug: `ops-${randomUUID().slice(0, 6)}`,
-      }),
-      201,
-    );
-    const spy = new Spy();
-    const chat = ok(
-      await api.request('POST', '/api/chats', owner, {
-        requestId: randomUUID(),
-        message: `이 앱에 글 하나 써 줘\n${spy.mark}`,
-        appId: app.id,
-      }),
-      201,
-    );
-    const prompt = String((await spy.seen()).prompt);
-    assert.ok(prompt.includes(`이 대화는 앱 하나의 일입니다 (app_id: ${app.id})`), prompt);
-    assert.ok(prompt.includes('get_settings kind: apps'));
-    await settle();
-    const now = ok(await api.get(`/api/chats/${chat.id}`, owner)) as { chat: Json };
-    const stopped = await api.request('POST', `/api/chats/${chat.id}/stop`, owner, {
-      version: now.chat.version,
-    });
-    assert.ok([200, 204].includes(stopped.status), stopped.text);
-  });
-
   test('대표가 대화에서 자동화를 제안하고, 승인하면 그 대화에 묶인다 (O-3 대화로 자동화)', async () => {
     const title = `아침 정리 ${randomUUID().slice(0, 6)}`;
     const chat = ok(
@@ -1416,86 +1386,6 @@ describe('코드 작업 (작업 공간)', () => {
       assert.match(prompt, /moida-make 스킬을 따릅니다/);
       const bodies = events(task).map((e) => String(e.body));
       assert.ok(bodies.includes('재료 파일 1개를 받았어요'), bodies.join(' | '));
-      await roomsLeft();
-    });
-
-    // 스토어 1-6c: 앱 코드를 고치는 만들기 일. 러너가 지금 코드(app_code_base)를 inputs/app/에 두고, AI가 낸 파일을
-    // 그 위에 얹어 묶음 · 앱 코드 규칙을 검사한다 (2026-11-28 템플릿 앱 없앰: 앱은 모두 정적 앱). 끝나면 서버가 같은 코드 위에 얹은 새 버전을 만든다 (task.app_code.built)
-    const newApp = async (slug: string) =>
-      ok(
-        await api.request('POST', '/api/apps', owner, {
-          requestId: randomUUID(),
-          kind: 'blog',
-          name: `앱 ${slug}`,
-          slug,
-        }),
-        201,
-      );
-    const appTask = (marks: string, app: Json) =>
-      newTask(maker, marks, { kind: 'make', appCode: { appId: app.id } });
-    const codeOf = async (app: Json) => {
-      while ((await api.service(OutboxWorker).tick()) > 0);
-      return ok(await api.get(`/api/apps/${app.id}/code`, owner));
-    };
-
-    test('앱 코드: 바꾼 파일만 낸 결과가 시작 코드 위에 얹힌 새 버전이 된다', async () => {
-      const app = await newApp(`e2e-app-${randomUUID().slice(0, 6)}`);
-      const created = await appTask('[fake:app]', app);
-      const task = await taskIn(created.id, 'done');
-      const checks = resultOf(task).checks as Json[];
-      assert.deepEqual(
-        checks.map((c) => [c.name, c.ok, c.retried]),
-        // 디자인 기준은 P4부터 모든 만들기 일에서 앱 검사 뒤에 본다
-        ['결과물 파일', '앱 코드 묶음', '앱 코드 규칙', '디자인 문서', '디자인 기준'].map((n) => [
-          n,
-          true,
-          false,
-        ]),
-      );
-      const bodies = events(task).map((e) => String(e.body));
-      assert.ok(bodies.includes('고칠 앱 코드(시작 코드)를 받았어요'), bodies.join(' | '));
-
-      const code = await codeOf(app);
-      assert.equal(code.current, 1, '비공개 앱의 새 버전은 바로 보인다');
-      assert.equal((code.versions as Json[])[0]?.source, 'task');
-      const files = (code.files as Json[]).map((f) => f.name);
-      assert.ok(
-        files.includes('app.js') && files.includes('app.css'),
-        '내지 않은 시작 코드는 남는다',
-      );
-      const { url } = ok(await api.request('POST', `/api/apps/${app.id}/code/preview`, owner, {}));
-      const ticket = String(url).split('~')[1];
-      const screen = ok(await api.get(`/api/apps/site/${app.slug}/screen?path=&ticket=${ticket}`));
-      assert.match(String((screen.static as Json).text), /fake-made/);
-      await roomsLeft();
-    });
-
-    test('앱 코드: 규칙(앱 밖을 가리키는 / 주소)에 떨어지면 두 번까지 다시 맡기고, 고치면 버전이 되고 그래도 틀리면 버전 없이 실패한다', async () => {
-      const fixedApp = await newApp(`e2e-fix-${randomUUID().slice(0, 6)}`);
-      const fixRuns = new Runs();
-      const fixed = await appTask(`[fake:app-broken] [fake:app-fix] ${fixRuns.mark}`, fixedApp);
-      const done = await taskIn(fixed.id, 'done');
-      // 규칙은 두 번째에 고쳐진다. 남은 디자인 기준은 보기 검사라 더 되돌리지 않는다
-      assert.equal(fixRuns.count(), 2);
-      const syntax = (resultOf(done).checks as Json[]).find((c) => c.name === '앱 코드 규칙');
-      assert.deepEqual([syntax?.ok, syntax?.retried], [true, true]);
-      assert.equal((await codeOf(fixedApp)).current, 1);
-
-      const brokenApp = await newApp(`e2e-broken-${randomUUID().slice(0, 6)}`);
-      const runs = new Runs();
-      const broken = await appTask(`[fake:app-broken] ${runs.mark}`, brokenApp);
-      const failed = await taskIn(broken.id, 'failed');
-      assert.equal(runs.count(), 3);
-      assert.match(
-        String(resultOf(failed).error),
-        /앱 코드 규칙 검사에 떨어져 새 버전을 만들지 않았어요/,
-      );
-      const code = await codeOf(brokenApp);
-      assert.deepEqual(
-        [code.current, code.versions],
-        [null, []],
-        '규칙에 떨어진 코드는 버전이 되지 않는다',
-      );
       await roomsLeft();
     });
 

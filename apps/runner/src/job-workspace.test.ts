@@ -546,8 +546,8 @@ describe('지시문', () => {
       '되풀이할 일은 자동화를 제안한다',
     );
     assert.ok(free.includes('답 글은 두세 줄로'));
-    const fixed = turn({ chatId: 'chat-8', deliver: 'blog' });
-    assert.ok(fixed.includes('이번 회차의 받을 것은 이미 정해져 있습니다: blog'));
+    const fixed = turn({ chatId: 'chat-8', deliver: 'html' });
+    assert.ok(fixed.includes('이번 회차의 받을 것은 이미 정해져 있습니다: html'));
     assert.equal(fixed.includes('set_deliver로 이번 회차의'), false);
   });
 
@@ -558,7 +558,7 @@ describe('지시문', () => {
       task: {
         id: 't',
         title: '대화 · 일정표도',
-        payload: { chat: { chatId: 'chat-3', turn: 1, history: [], reply: true, appId: 'app-1' } },
+        payload: { chat: { chatId: 'chat-3', turn: 1, history: [], reply: true } },
       },
     }).prompt(REPO_PROMPTS, false);
     assert.ok(reply.includes('# 덧붙인 말에 답하는 법'));
@@ -566,44 +566,26 @@ describe('지시문', () => {
     assert.equal(reply.includes('새로 나눠 맡기거나 큰 일을 하지 않습니다'), false);
     assert.equal(reply.includes('set_deliver로 이번 회차의'), false, 'set_deliver는 회차만');
     assert.ok(reply.includes('받을 것(set_deliver)은 회차의 것이라 정하지 않습니다'));
-    assert.ok(reply.includes('이 대화는 앱 하나의 일입니다 (app_id: app-1)'), '그 앱의 일만');
   });
 
-  test('대표의 앱 일 (스토어 2단계): 앱의 편집 방침을 지시에 적고, 앱으로 연 대화면 그 앱 하나만', () => {
-    const lead = { id: 'l', name: '대표', role: '', tool: 'claude', lead: true };
-    const turn = (chat: object) =>
-      job({
-        agent: lead,
-        task: { id: 't', title: '대화 · 글', payload: { chat: { turn: 1, history: [], ...chat } } },
-      }).prompt(REPO_PROMPTS, false);
-    const plain = turn({ chatId: 'chat-1' });
-    assert.ok(plain.includes('get_settings kind: apps'), '앱의 편집 방침을 읽는다 (늘 있는 줄)');
-    assert.equal(plain.includes('agent_id }'), false, '운영 팀장은 없다 (2026-11-21)');
-    assert.equal(plain.includes('이 대화는 앱 하나의 일입니다'), false);
-    const inApp = turn({ chatId: 'chat-2', appId: 'app-9' });
-    assert.ok(inApp.includes('이 대화는 앱 하나의 일입니다 (app_id: app-9)'));
-  });
-
-  test('대표의 새 앱 만들기 (스토어 2-6): 방문자가 하는 일로 종류를 고르고 승인 한 번에', () => {
+  test('대표의 상황별 절차는 moida-work 스킬에 있다', () => {
     const lead = { id: 'l', name: '대표', role: '', tool: 'claude', lead: true };
     const prompt = job({
       agent: lead,
       task: {
         id: 't',
-        title: '대화 · 앱',
+        title: '대화',
         payload: { chat: { chatId: 'c', turn: 1, history: [] } },
       },
     }).prompt(REPO_PROMPTS, false);
     // 상황별 절차는 대표의 일이 까는 moida-work 스킬의 "6. 대표일 때"로 옮겼다 (Moida 2 S4c, 지시문 줄이기)
     assert.ok(prompt.includes('moida-work 스킬의 "6. 대표일 때"'), '대표 단락은 스킬을 가리킨다');
     const work = readFileSync(join(__dirname, '../../../skills/moida-work/SKILL.md'), 'utf8');
-    assert.ok(work.includes('방문자가 무엇을 하는지로 종류를 고릅니다'), '늘 있는 줄');
-    assert.ok(work.includes('kind: page (페이지 없이 만들고 화면은 앱 코드로'));
-    assert.ok(work.includes('page면 app_code(첫 화면)'), '받을 것은 앱의 첫 결과');
+    assert.ok(work.includes('## 6. 대표일 때'));
     assert.equal(
-      prompt.includes('new_team') || work.includes('new_team'),
+      prompt.includes('publish_app') || work.includes('publish_app'),
       false,
-      '앱 운영 팀은 없다',
+      '앱은 없다',
     );
   });
 

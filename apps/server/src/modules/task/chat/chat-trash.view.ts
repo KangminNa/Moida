@@ -5,10 +5,7 @@ import type { ChatRow } from '../task.tables';
 /** 휴지통의 대화 한 줄: 되살릴 때 쓸 version과 휴지통에 넣은 때 */
 export class ChatTrashLineView {
   constructor(
-    private readonly row: Pick<
-      ChatRow,
-      'id' | 'title' | 'turns' | 'app_id' | 'updated_at' | 'version'
-    > & {
+    private readonly row: Pick<ChatRow, 'id' | 'title' | 'turns' | 'updated_at' | 'version'> & {
       deleted_at: Date;
     },
   ) {}
@@ -19,7 +16,6 @@ export class ChatTrashLineView {
       id: r.id,
       title: r.title,
       turns: r.turns,
-      appId: r.app_id,
       updatedAt: r.updated_at.toISOString(),
       trashedAt: r.deleted_at.toISOString(),
       version: r.version,

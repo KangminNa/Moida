@@ -9,11 +9,9 @@ export const CHATS_HREF = '/admin/chats';
 export const APPROVALS_HREF = '/admin/approvals';
 /** 에이전트: 대표와 에이전트 (2026-11-21 팀 없는 에이전트). 설정 칸의 첫 묶음이고 설정을 열면 처음 보인다 (S6) */
 const AGENTS_HREF = '/admin/agents';
-/** 프로젝트 (docs/운영.md 13.2, P1: 독의 "앱"을 넓혔다. 주소는 그대로): 프로젝트 목록(앱 · 저장소) · 스토어(앱 만들기) · 앱 관리(/admin/store/<앱 id>) */
-export const STORE_HREF = '/admin/store';
-/** 보관함 (2차 5단계): 결과물 · 페이지 · 스크랩 · 세션 · 위키를 한 목록으로. S6부터 대화 화면의 탭 */
-/** 저장소 프로젝트 하나 (/admin/projects/<id>). 목록은 STORE_HREF */
+/** 프로젝트 (docs/운영.md 13.2): 목록과 프로젝트 하나(/admin/projects/<id>). 스토어 · 앱 관리는 2026-12-05 S9에 없앴다 */
 export const PROJECTS_HREF = '/admin/projects';
+/** 보관함 (2차 5단계): 결과물 · 스크랩 · 세션 · 위키를 한 목록으로. S6부터 대화 화면의 탭 */
 export const LIBRARY_HREF = '/admin/library';
 /** 설정 › AI 계정 */
 export const AI_HREF = '/admin/ai';
@@ -31,7 +29,6 @@ export type SectionTab = { href: string; name: string; also?: readonly string[] 
 const LIBRARY_PAGES = [
   { href: LIBRARY_HREF, name: '보관함' },
   { href: `${LIBRARY_HREF}/outputs`, name: '결과물' },
-  { href: `${LIBRARY_HREF}/pages`, name: '페이지' },
   { href: `${LIBRARY_HREF}/basket`, name: '스크랩' },
   { href: '/admin/wiki', name: '위키' },
   { href: '/admin/sessions', name: '세션' },
@@ -70,20 +67,13 @@ export const DOCK: readonly {
     pages: [{ href: APPROVALS_HREF, name: '승인' }],
   },
   {
-    key: 'apps',
-    href: STORE_HREF,
+    key: 'projects',
+    href: PROJECTS_HREF,
     name: '프로젝트',
     icon: 'store',
     side: false,
-    tabs: [
-      { href: STORE_HREF, name: '프로젝트', also: [PROJECTS_HREF] },
-      { href: `${STORE_HREF}/new`, name: '스토어' },
-    ],
-    pages: [
-      { href: STORE_HREF, name: '프로젝트' },
-      { href: `${STORE_HREF}/new`, name: '스토어' },
-      { href: PROJECTS_HREF, name: '프로젝트' },
-    ],
+    tabs: [],
+    pages: [{ href: PROJECTS_HREF, name: '프로젝트' }],
   },
 ];
 
@@ -137,7 +127,6 @@ export const MENU = [
       { href: '/admin/notices', name: '알림', icon: 'bell' },
       { href: '/admin/session-tidy', name: '세션 정리', icon: 'session' },
       { href: '/admin/account', name: '계정', icon: 'user' },
-      { href: '/admin/members', name: '회원 계정', icon: 'team' },
       { href: '/admin/security', name: '보안', icon: 'lock' },
     ],
   },

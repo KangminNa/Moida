@@ -34,6 +34,8 @@
 //     (줄 id → 앱 안 주소). 글 이벤트 blog.post.*는 없어지고 처음 공개한 줄은 community.app_row.published { appId, table, rowId, title, summary, path }
 // 0.27 (2026-12-04, 검색 구독 메일): BaseMailer.sendLetter(Letter) — 구독한 사람 한 명에게 가는 소식 한 통(마크다운 · 원클릭 해지).
 //     메일 플러그인은 소식 몫(한도의 80%) 안에서 보내고 닿으면 'blocked'를 돌려준다 (email)
+// 0.28 (2026-12-05, 검색 S9 호스팅 지우기): 앱 · 커뮤니티와 함께 뺐다 — work.appId · work.appSpaceId · work.lookup(uses의 lookup:<종류>),
+//     Operation.FUNCTION, 목록 파일 client · app · web(화면 자리 store.after). 위 0.13 · 0.15 · 0.17 · 0.19 · 0.22 · 0.23 · 0.26의 그 칸은 지난 기록이다
 export {
   ActionResult,
   Actor,

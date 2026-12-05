@@ -36,8 +36,6 @@ export class PackageController {
       path,
       { ...query, ...fromBody },
       place,
-      // 부른 앱 (0.17): HostGate가 앱 도메인 · 공통 앱 도메인(x-moida-app)에서 정한 앱. 기본 도메인이면 없다
-      request.appId ?? null,
     );
     if (!(answer instanceof EventStream)) return answer;
     // 압축 · 앞단 버퍼가 모아 두지 않게 (API설계 6장). 끊기면 흘려보내기를 멈춘다

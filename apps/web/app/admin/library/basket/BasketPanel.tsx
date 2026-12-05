@@ -2,11 +2,11 @@
 
 import Link from 'next/link';
 import { type FormEvent, useRef, useState } from 'react';
-import type { Basket, BasketItem as Item } from '../../../_blog/types';
 import { api } from '../../../_lib/client-api';
 import { useAction } from '../../../_lib/use-action';
 import { useLiveValue } from '../../../_lib/use-live';
 import { chatDraftHref } from '../../../_task/chat-draft';
+import type { Basket, BasketItem as Item } from '../../../_vault/types';
 
 type NewKind = 'link' | 'note';
 

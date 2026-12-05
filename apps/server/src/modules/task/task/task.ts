@@ -12,9 +12,8 @@ import {
 } from '../../platform';
 import type { Agent } from '../agent/agent';
 import { AiSigninRelayView, AiTestView } from '../ai/ai-login.view';
-import type { OutputRow, TaskEventRow, TaskNew, TaskRow, TaskRunNew } from '../task.tables';
+import type { TaskEventRow, TaskNew, TaskRow, TaskRunNew } from '../task.tables';
 import { TASK_EVENT_KIND, type TaskWaitReason } from '../task.tables';
-import { AppCodeOrder } from './app-code-order';
 import { CodeScope } from './code-scope';
 import { DelegatedView } from './delegated.view';
 import { DelegationPolicy } from './delegation.policy';
@@ -22,7 +21,6 @@ import { type JobSkillView, JobSubtaskResultView, JobView } from './job.view';
 import { JobStateView, ProgressView } from './job-state.view';
 import { LeadTalk } from './lead-talk.policy';
 import { MakeMaterials } from './make-materials';
-import { MakeOrder } from './make-order';
 import type { RunRecord } from './run-record';
 import type { SubtaskOrder } from './subtask-order.input';
 import { SubtaskWait } from './subtask-wait.policy';
@@ -129,7 +127,6 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
     if (fields.kind === Task.MAKE) MakeMaterials.of(fields.payload);
     else if (MakeMaterials.given(fields.payload))
       throw new RuleViolation('재료(make)는 만들기 일에만 적어요');
-    MakeOrder.check(fields.kind, Task.MAKE, fields.payload);
     const task = new Task(
       {
         agent_id: null,
@@ -434,25 +431,14 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
     result: Readonly<Record<string, unknown>>,
     error: string | null,
     now: Date,
-    /** 결과를 페이지 · 앱 코드로 내보내는 일이면 이번 실행의 결과물 (MakeOrder) */
-    made: readonly OutputRow[] | null = null,
   ): void {
     this.assertHeldBy(runnerId, now);
-    const page = status === Task.DONE && made !== null ? MakeOrder.of(this.row.payload) : null;
-    const refusal = page === null || made === null ? null : page.refusal(made);
     // 웹 로그인은 자격(ai_signin credential)이 와야 끝난다. 러너가 실패만 알린다 (웹 로그인은 만들기 일이 아니다)
     if (this.is(Task.AI_SIGNIN) && status === Task.DONE)
       throw new RuleViolation('웹 로그인은 ai_signin으로 자격을 보내야 끝나요');
-    if (refusal !== null) this.fail(refusal, now);
-    else if (status === Task.DONE) this.finish(result, now);
+    if (status === Task.DONE) this.finish(result, now);
     else if (status === Task.FAILED) this.fail(error ?? '러너가 실패로 끝냈어요', now, result);
     else throw new RuleViolation(`결과는 ${Task.DONE} · ${Task.FAILED} 중 하나예요`);
-    if (refusal === null && page && made)
-      this.record(
-        page instanceof AppCodeOrder
-          ? page.built(this.row, made, status === Task.DONE ? (result.qa ?? null) : null)
-          : page.built(this.row, made),
-      );
   }
 
   /**

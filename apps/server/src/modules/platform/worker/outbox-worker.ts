@@ -6,7 +6,6 @@ import { Database, type Listener } from '../base/database';
 import { DomainEvent } from '../base/event';
 import { Outbox } from '../base/outbox';
 import { Trace } from '../base/trace';
-import { Lookups } from '../directory/lookups';
 import { FailedEvent } from '../failed-event/failed-event';
 import { Notices } from '../notice/notices';
 import type { OutboxRow } from '../platform.tables';
@@ -67,12 +66,10 @@ export class OutboxWorker implements OnApplicationShutdown {
     leases: Leases = new Leases(),
     /** 이벤트로 도는 패키지 동작의 대화 입구 (플러그인 API 0.10): task가 등록한 것과 같은 하나 */
     chats: PluginChats = new PluginChats(),
-    /** 패키지 동작의 코어 읽기 (플러그인 API 0.13): 모듈이 등록한 것과 같은 하나 */
-    lookups: Lookups = new Lookups(),
     /** 패키지 동작의 결재 거두기 (플러그인 API 0.21): task가 등록한 것과 같은 하나 */
     approvals: PluginApprovals = new PluginApprovals(),
   ) {
-    this.packages = new PackageService(db, registry, leases, chats, lookups, approvals);
+    this.packages = new PackageService(db, registry, leases, chats, approvals);
   }
 
   /** 듣기를 시작한다. 들으면(onReady) 한 번 다 돈다. 처음 듣기가 실패해도 한 번은 돌고, 듣기는 뒤에서 다시 시도된다 */

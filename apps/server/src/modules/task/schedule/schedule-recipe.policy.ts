@@ -14,7 +14,6 @@ export class ScheduleRecipe {
       Unchecked<ScheduleRow>,
       | 'id'
       | 'destination'
-      | 'page_id'
       | 'agent_id'
       | 'instruction'
       | 'deliver'
@@ -27,8 +26,8 @@ export class ScheduleRecipe {
     const { destination, deliver, trigger } = r;
     if (!ValueList.has(SCHEDULE_DESTINATION, destination))
       throw new RuleViolation(`어디로는 ${SCHEDULE_DESTINATION.join(' · ')} 중 하나예요`);
-    if ((destination === 'page') !== (r.page_id !== null))
-      throw new RuleViolation('페이지로 보내면 페이지를 골라요 (다른 곳이면 비워요)');
+    // 페이지로 보내기(page)는 2026-12-05 S9에 앱과 함께 없앴다 (DB 값은 기록으로 남는다)
+    if (destination === 'page') throw new RuleViolation('어디로는 task · chat 중 하나예요');
     const chat = destination === 'chat';
     // 대화로 보내는 레시피는 대표가 맡는다 (O-2): 담당은 비운다
     if (chat && r.agent_id !== null)

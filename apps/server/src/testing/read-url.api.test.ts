@@ -3,7 +3,6 @@ import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { after, before, describe, test } from 'node:test';
-import { OutboxWorker } from '../modules/platform';
 import { ApiClient, type TestUser } from './api-client';
 
 // MCP read_url: 작업 토큰을 쥔 AI만. 공개 주소면 어디든 연다: 모든 에이전트가 비공개도 읽어(2026-11-21)

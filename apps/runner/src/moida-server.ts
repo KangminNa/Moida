@@ -1,5 +1,4 @@
 import { AiLogin } from './ai-login';
-import { AppCodeBase } from './app-code-base';
 import { ApprovedClick, BrowseJob } from './browse-job';
 import type { AskedApproval } from './browse-login';
 import type { HeldButton, PressResult } from './browser-page';
@@ -11,7 +10,6 @@ import type { DownloadTicket } from './material-downloader';
 import type { McpClient } from './mcp-client';
 import { NoteSource } from './note-source';
 import { OriginCalls } from './origin-calls';
-import { PageBase } from './page-base';
 import { PressCalls } from './press-calls';
 import { type ProgressBatch, ProgressState, type RunResult } from './progress';
 import type { RunRecordBody } from './run-recorder';
@@ -294,16 +292,6 @@ export class MoidaServer {
   async saveNote(taskId: string, answer: string): Promise<string> {
     const body = await this.mcp.call('save_note', { task_id: taskId, answer });
     return `${body.text('status')} · 판 ${body.number('seq')}`;
-  }
-
-  /** 고칠 페이지의 가장 새 판 (blog page_base, 쥔 만들기 일의 것만). 처음 만드는 페이지면 null */
-  async pageBase(taskId: string, stop?: AbortSignal): Promise<PageBase | null> {
-    return PageBase.from(await this.mcp.call('page_base', { task_id: taskId }, 0, stop));
-  }
-
-  /** 고칠 앱의 지금 코드 (blog app_code_base, 쥔 만들기 일의 것만): 가장 새 버전, 없으면 시작 코드. 고칠 앱이 없으면 null */
-  async appCodeBase(taskId: string, stop?: AbortSignal): Promise<AppCodeBase | null> {
-    return AppCodeBase.from(await this.mcp.call('app_code_base', { task_id: taskId }, 0, stop));
   }
 
   /** browser-tabs: 빌린 browse 작업이 어디서 도는지 (사이트 · 둘러보기). 패키지가 꺼져 있거나 사이트가 없으면 ToolRefused */

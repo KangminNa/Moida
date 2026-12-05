@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { ChangeLines } from './ChangeLines';
 import { ChatCardGate } from './ChatCardGate';
 import { ChatCardReview, checksLine } from './ChatCardReview';
-import { actionLabel, DELIVER_LABELS, SHOW_APP_CODE } from './labels';
+import { actionLabel, DELIVER_LABELS } from './labels';
 import { OutputOpen } from './parts';
 import type { ChatCard } from './types';
 
@@ -84,14 +84,6 @@ export function ChatCardForm({
                 </label>
                 {item.kind === 'output' ? (
                   <OutputOpen id={item.id} name={item.label} />
-                ) : item.action === SHOW_APP_CODE ? (
-                  // 앱 코드 공개: 그 버전을 격리된 미리 보기로 (스토어 1-6b)
-                  <Link
-                    className="ghost"
-                    href={`/admin/store/${item.targetId}/code/${item.targetVersion}`}
-                  >
-                    미리 보기
-                  </Link>
                 ) : (
                   // 대상의 실제 내용(글 · 클릭의 페이지 · 버튼 · 화면 · PR)은 승인 화면이 대상 모듈에서 읽어 보인다
                   <Link className="ghost" href={`/admin/approvals/${item.id}`}>

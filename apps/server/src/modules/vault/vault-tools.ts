@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { BaseTool, ToolTextBody } from '../platform';
+import { BasketGetTool, KeepPageTool } from './basket/basket.tool';
 import { SubmitChangesTool } from './change/change.tool';
 import { NeighborsTool } from './graph/graph.tool';
 import { RunMemosTool, SaveRunRecordTool } from './session/run-record.tool';
@@ -34,6 +35,8 @@ export class VaultTools {
     saveNote: SaveNoteTool,
     runMemos: RunMemosTool,
     saveRunRecord: SaveRunRecordTool,
+    basketGet: BasketGetTool,
+    keepPage: KeepPageTool,
   ) {
     this.tools = [
       checkSession,
@@ -49,6 +52,8 @@ export class VaultTools {
       saveNote,
       runMemos,
       saveRunRecord,
+      basketGet,
+      keepPage,
     ];
   }
 }

@@ -1,6 +1,6 @@
 import { TableRepository } from '../../platform';
-import { basketItems, baskets } from '../app.schema';
-import type { BasketItemRow, BasketRow } from '../app.tables';
+import { basketItems, baskets } from '../vault.schema';
+import type { BasketItemRow, BasketRow } from '../vault.tables';
 import { BasketItem } from './basket';
 
 // work.baskets + basket_items ↔ BasketItem. MVP는 공간마다 기본 상자 하나.

@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { CommunitySite } from '../../../testing/community-site';
 import { SearchSite } from '../../../testing/search-site';
 import { Database } from '../../platform';
 
@@ -71,7 +70,7 @@ describe('검색 가입', () => {
       '/api/readers/code',
       TestUser.visitor,
       { email: SearchSite.emailOf(`Ghost${mark}`) },
-      { 'x-forwarded-for': CommunitySite.nextPlace() },
+      { 'x-forwarded-for': SearchSite.nextPlace() },
     );
     assert.equal(res.status, 204);
   });

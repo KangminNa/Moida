@@ -28,11 +28,6 @@ export abstract class Operation<I = unknown> {
   static readonly OWNER = 'owner';
   /** 서버 자신만: 이벤트로 도는 동작 (moida.onEvent에 넘긴 Command). REST · MCP로는 누구도 부르지 못한다 */
   static readonly SYSTEM = 'system';
-  /**
-   * 앱 함수만 (플러그인 API 0.19, 2026-11-29): 앱 함수가 붙인 모듈로 부르는 동작 (moida.module(패키지).이름).
-   * REST · MCP로는 누구도 부르지 못하고, 코어가 부른 함수의 앱(work.appId)을 붙여 방문자의 눈으로 돌린다 (email의 notify)
-   */
-  static readonly FUNCTION = 'function';
 
   /** 패키지 안에서 유일한 이름. 목록 파일의 api · tools가 이 이름으로 가리킨다 */
   abstract readonly name: string;
@@ -55,8 +50,6 @@ export abstract class Operation<I = unknown> {
   check(actor: Actor): void {
     if (this.allow === Operation.SYSTEM) {
       if (actor.kind !== 'system') throw new Forbidden(Operation.SYSTEM);
-    } else if (this.allow === Operation.FUNCTION) {
-      if (actor.kind !== 'visitor') throw new Forbidden(Operation.FUNCTION);
     } else if (this.allow === Operation.OWNER) actor.assertOwner();
     else if (this.allow !== Operation.ANYONE) actor.assertCan(this.allow);
   }
@@ -71,9 +64,6 @@ export abstract class Read<I = unknown> extends Operation<I> {
 export abstract class Command<I = unknown> extends Operation<I> {
   readonly writes = true;
 }
-
-/** 코어의 읽기 (플러그인 API 0.13): 종류 · ids → 방문자가 볼 수 있는 것의 id → 제목. 허락받지 않은 종류는 오류 */
-type LookupPort = (kind: string, ids: readonly string[]) => Promise<ReadonlyMap<string, string>>;
 
 /** 대화 입구: 부르는 쪽의 연결(트랜잭션)에 묶인 PluginChats.send */
 type ChatPort = (
@@ -115,21 +105,8 @@ export class Work extends TableWriter {
      * 방문자가 부르는 동작이 곳마다 횟수를 셀 때 쓴다. MCP · 이벤트로 돈 일은 null
      */
     readonly place: string | null = null,
-    /** 코어의 읽기 (플러그인 API 0.13, uses의 lookup:<종류>) */
-    private readonly lookups: LookupPort = () =>
-      Promise.reject(new Error('코어의 읽기를 쓰려면 목록 파일의 uses에 lookup:<종류>를 적어요')),
-    /**
-     * 부른 앱 (플러그인 API 0.17, 2026-11-28 앱 모듈): 앱 도메인 · 공통 앱 도메인으로 온 요청이면 그 앱의 id
-     * (코어의 HostGate가 Host · x-moida-app으로 정한다, 공개 앱만). 기본 도메인 · MCP · 이벤트로 돈 일은 null
-     */
-    readonly appId: string | null = null,
     /** 닫힌 대상의 결재 거두기 (플러그인 API 0.21). 쓰기 동작에서만 (읽기 · 테스트는 null) */
     private readonly approvals: ApprovalPort | null = null,
-    /**
-     * 부른 앱의 공간 (플러그인 API 0.22, 2026-12-01): 앱 함수의 moida.module로 온 동작에서만 (함수의 호출 토큰이 가진 값).
-     * 공간을 모르는 방문자의 동작에서 그 앱의 공간으로 적어야 할 때 (email의 앱 소식). 그 밖은 null
-     */
-    readonly appSpaceId: string | null = null,
     /** 출처 장부 (플러그인 API 0.25, uses의 source). 허락받지 않았으면 null */
     private readonly sources: SourcePort | null = null,
   ) {
@@ -153,15 +130,6 @@ export class Work extends TableWriter {
   withdrawApprovals(spaceId: string, targetKind: string, targetId: string): Promise<number> {
     if (!this.approvals) throw new Error('결재 거두기는 쓰기 동작에서만 불러요');
     return this.approvals(spaceId, targetKind, targetId);
-  }
-
-  /**
-   * 코어가 가진 것의 이름 (플러그인 API 0.13, uses의 lookup:<종류>): ids 가운데 방문자가 볼 수 있는 것의 id → 제목.
-   * 지금 종류: app(공개 앱 id → 이름) · app-id(공개 앱의 주소 slug → id, 방문자 화면은 id를 모른다)
-   * · app-url(공개 앱 id → 바깥 주소: 확인한 도메인이면 https://<도메인>/, 아니면 /<주소>)
-   */
-  lookup(kind: string, ids: readonly string[]): Promise<ReadonlyMap<string, string>> {
-    return this.lookups(kind, ids);
   }
 
   /**

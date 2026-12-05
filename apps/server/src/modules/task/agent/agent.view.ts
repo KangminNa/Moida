@@ -29,8 +29,6 @@ export class AgentSavedView {
       runnerId: r.runner_id ?? null,
       /** 검토자 짝 (다른 AI 도구의 에이전트, 2차 2단계) */
       reviewerId: r.reviewer_id ?? null,
-      /** 검수 승인 (대표만, 2026-11-20): 검토 루프를 통과하면 검토자가 앱 안의 공개를 관리자 대신 승인 */
-      reviewerApproves: r.reviewer_approves === true,
       /** 검토 루프에서 고치는 횟수 (대표만 쓴다, 2026-11-29, 1~5) */
       reviewRounds: r.review_rounds,
       status: r.status,

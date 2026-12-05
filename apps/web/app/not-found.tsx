@@ -1,6 +1,6 @@
-import './_blog/blog.css';
+import './_ui/prose.css';
 
-// 없는 페이지 (스토어 1-4). 비공개 앱의 주소(/<앱>/…)도 이 화면 · 같은 404라 앱이 있다는 사실이 드러나지 않는다 (원칙 5)
+// 없는 페이지
 export default function NotFound() {
   return (
     <div className="blog">

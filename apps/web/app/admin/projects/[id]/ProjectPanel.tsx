@@ -1,6 +1,5 @@
 'use client';
 
-import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useRef } from 'react';
 import { api } from '../../../_lib/client-api';
@@ -8,7 +7,7 @@ import { useAction } from '../../../_lib/use-action';
 import { PROJECT_DEPLOY_LABELS, when } from '../../../_task/labels';
 import { useProject } from '../../../_task/live';
 import type { Project } from '../../../_task/types';
-import { STORE_HREF } from '../../menu';
+import { PROJECTS_HREF } from '../../menu';
 import { HooksPanel } from './HooksPanel';
 import { ProjectEnv } from './ProjectEnv';
 import { type ProjectChanges, ProjectForm } from './ProjectForm';
@@ -59,7 +58,7 @@ export function ProjectPanel({ id }: { id: string }) {
       () => api('DELETE', `/api/projects/${id}`, { version: current.version }),
       { done: '프로젝트 보관', reload: project.reload, conflict: CONFLICT },
     );
-    if (reply?.ok) router.push(STORE_HREF);
+    if (reply?.ok) router.push(PROJECTS_HREF);
   }
 
   if (!p)
@@ -77,18 +76,13 @@ export function ProjectPanel({ id }: { id: string }) {
           <p>
             {[
               p.slug,
-              p.kind === 'app' ? '앱 프로젝트' : '저장소 프로젝트',
+              p.kind === 'app' ? '앱 프로젝트 (없앤 기능)' : '저장소 프로젝트',
               PROJECT_DEPLOY_LABELS[p.deploy],
               p.archivedAt ? `보관 ${when(p.archivedAt)}` : `고침 ${when(p.updatedAt)}`,
             ].join(' · ')}
           </p>
         </div>
         <div className="row">
-          {p.appId && (
-            <Link className="ghost" href={`${STORE_HREF}/${p.appId}`}>
-              앱 관리
-            </Link>
-          )}
           {p.kind === 'repo' && p.repoId && !p.archivedAt && (
             <button
               type="button"

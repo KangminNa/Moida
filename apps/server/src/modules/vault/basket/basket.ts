@@ -12,7 +12,7 @@ import {
   type BasketItemKind,
   type BasketItemNew,
   type BasketItemRow,
-} from '../app.tables';
+} from '../vault.tables';
 import { BasketItemView, KeptPageView } from './basket.view';
 
 // 소재 하나 (work.basket_items). 모아 두는 세션·링크·메모 (스크랩). 글 소재는 2026-12-02(Moida 2 S5c)에 없앴다.

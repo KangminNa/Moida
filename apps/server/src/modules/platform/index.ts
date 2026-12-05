@@ -10,8 +10,6 @@ export {
   AgentActor,
   ApprovedActor,
   DeviceActor,
-  FunctionActor,
-  MemberActor,
   OwnerActor,
   ReaderActor,
   SettingActor,
@@ -79,8 +77,6 @@ export {
 } from './capability/capability';
 export { type CapabilityDoor, CapabilityGate } from './capability/capability-gate.policy';
 export { CapabilityRegistry } from './capability/capability-registry';
-export { ActionChecks, type ActionTarget } from './directory/action-checks';
-export { Lookups } from './directory/lookups';
 export { ToolTextTrials } from './directory/tool-text-trials';
 export { FailedEventInput } from './failed-event/failed-event.input';
 export { FailedEventQuery } from './failed-event/failed-event.query';
@@ -112,7 +108,6 @@ export { PackageService } from './plugin/package.service';
 export { PackageTool } from './plugin/package.tool';
 export { PackageCapability } from './plugin/package-capability';
 export { PluginService } from './plugin/plugin.service';
-export type { PluginAppSetting } from './plugin/plugin-app';
 export { PluginApprovals } from './plugin/plugin-approvals';
 export { ChatSent, PluginChats } from './plugin/plugin-chats';
 export type { PluginContext, SiteOrigins } from './plugin/plugin-context';

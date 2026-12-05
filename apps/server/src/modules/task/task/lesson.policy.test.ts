@@ -11,7 +11,6 @@ const note = (more: Partial<LessonNoteRow> = {}): LessonNoteRow => ({
   decided_at: new Date('2026-11-20T03:00:00Z'),
   agent_name: '작가',
   task_title: '초안 쓰기',
-  app_id: null,
   ...more,
 });
 
@@ -32,16 +31,13 @@ describe('Lessons', () => {
     assert.ok(at('2026-11-20T00:00:00Z').startsWith(`${Lessons.PREFIX}s:`));
   });
 
-  test('메모 한 줄: 날 · 동작 · 일 · 올린 에이전트 · 앱, 줄바꿈은 한 줄로', () => {
-    const { count, notes, lessons } = Lessons.fields(
-      [note({ app_id: 'app-1' }), note({ agent_name: null })],
-      [],
-    );
+  test('메모 한 줄: 날 · 동작 · 일 · 올린 에이전트, 줄바꿈은 한 줄로', () => {
+    const { count, notes, lessons } = Lessons.fields([note(), note({ agent_name: null })], []);
     assert.equal(lessons, null);
     assert.equal(count, 2);
     assert.equal(
       String(notes).split('\n')[0],
-      '- [2026-11-20] blog.post.publish · 일: 초안 쓰기 · 올린 에이전트: 작가 · app_id: app-1',
+      '- [2026-11-20] blog.post.publish · 일: 초안 쓰기 · 올린 에이전트: 작가',
     );
     assert.match(String(notes), /관리자 메모: 제목을 짧게/);
     assert.match(String(notes), /- \[2026-11-20\] blog\.post\.publish · 일: 초안 쓰기\n/);

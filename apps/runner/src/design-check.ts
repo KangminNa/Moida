@@ -1,4 +1,4 @@
-import type { AppCodeEntry } from './app-code-check';
+import type { ScreenFile } from './screen-file';
 import { StageCheck } from './stage-check';
 import { TokenUse } from './token-use-check';
 
@@ -34,7 +34,7 @@ export class DesignCheck {
   }
 
   /** made: 이번에 낸 파일, all: 앞 코드 위에 얹은 전체. 낸 HTML · CSS가 없으면 null (볼 것이 없다) */
-  static check(made: readonly AppCodeEntry[], all: readonly AppCodeEntry[]): StageCheck | null {
+  static check(made: readonly ScreenFile[], all: readonly ScreenFile[]): StageCheck | null {
     const mine = made.filter(
       (f) => f.text !== null && (DesignCheck.isStyle(f.name) || DesignCheck.PAGE.test(f.name)),
     );
@@ -64,7 +64,7 @@ export class DesignCheck {
   }
 
   /** :root 블록마다 함께 적힌 색 짝만 잰다 (어두운 화면 블록도 하나의 블록) */
-  private static contrast(files: readonly AppCodeEntry[]): string[] {
+  private static contrast(files: readonly ScreenFile[]): string[] {
     const problems: string[] = [];
     for (const f of files)
       for (const block of DesignCheck.blocks(f.text ?? ''))
@@ -85,7 +85,7 @@ export class DesignCheck {
    * viewport 메타: 이번에 <head>를 쓴 화면이 있을 때만 화면 전체(앞 코드 + 낸 것)에서 찾는다.
    * 조각(list.html)만 고친 일은 머리 조각(head.html)을 그대로 쓰므로 묻지 않는다
    */
-  private static screen(pages: readonly AppCodeEntry[], mine: readonly AppCodeEntry[]): string[] {
+  private static screen(pages: readonly ScreenFile[], mine: readonly ScreenFile[]): string[] {
     const wroteHead = mine.some(
       (f) => DesignCheck.PAGE.test(f.name) && /<head[\s>]/i.test(f.text ?? ''),
     );

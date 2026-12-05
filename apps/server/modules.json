@@ -18,34 +18,15 @@
     },
     "vault": {
       "dependsOn": ["platform"],
-      "schemas": ["vault"],
-      "lookups": {
-        "provides": ["session"]
-      },
+      "schemas": ["vault", "work"],
       "registries": {
         "provides": ["settings"],
         "asks": ["leases", "run-records"]
       }
     },
-    "app": {
-      "dependsOn": ["platform"],
-      "schemas": ["app", "work"],
-      "lookups": {
-        "provides": ["app", "app-id", "app-ticket", "app-url", "community-app", "member-app"],
-        "asks": ["session", "app-members", "app-rows"]
-      },
-      "registries": {
-        "provides": ["action-checks", "app-hosts", "capabilities", "settings"],
-        "asks": ["leases", "site"]
-      }
-    },
     "task": {
       "dependsOn": ["platform"],
       "schemas": ["task"],
-      "lookups": {
-        "provides": [],
-        "asks": ["app", "task-rows", "task-row-revisions"]
-      },
       "registries": {
         "provides": [
           "capabilities",
@@ -55,29 +36,7 @@
           "run-records",
           "settings"
         ],
-        "asks": ["action-checks", "capabilities", "settings", "site", "tool-texts"]
-      }
-    },
-    "community": {
-      "dependsOn": ["platform"],
-      "schemas": ["community"],
-      "registries": {
-        "provides": ["capabilities", "settings"],
-        "asks": ["site"]
-      },
-      "lookups": {
-        "provides": [
-          "app-members",
-          "app-rows",
-          "news-address",
-          "member-address",
-          "member-news-address",
-          "member-name",
-          "row-public",
-          "task-rows",
-          "task-row-revisions"
-        ],
-        "asks": ["app", "app-ticket", "community-app", "member-app"]
+        "asks": ["capabilities", "settings", "site", "tool-texts"]
       }
     },
     "search": {
@@ -85,13 +44,18 @@
       "schemas": ["search"]
     },
     "mcp": {
-      "dependsOn": ["platform", "account", "vault", "app", "task", "community", "search"],
+      "dependsOn": ["platform", "account", "vault", "task", "search"],
       "schemas": ["mcp"],
       "registries": {
         "provides": ["tool-texts"],
         "asks": ["capabilities"]
       }
     }
+  },
+  "retiredSchemas": {
+    "$comment": "코드는 지웠고 표와 기록만 남은 스키마 (2026-12-05 S9, docs/검색.md 14장: 앱 · 커뮤니티). 주인 모듈이 없어도 DB 검사가 세지 않는다. SQL로는 keeper(platform의 RetiredBlobsQuery: 그 표가 가리키는 파일을 지우지 않게)만 읽는다",
+    "keeper": "platform",
+    "schemas": ["app", "community"]
   },
   "frameworkPackages": ["@nestjs/common", "@nestjs/core", "node:"],
   "libraryHome": "platform/base"

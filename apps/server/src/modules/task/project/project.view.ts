@@ -18,15 +18,13 @@ export class ProjectView {
     const r = this.row;
     return {
       id: r.id,
-      /** repo 저장소 프로젝트 · app 앱 프로젝트 */
+      /** repo 저장소 프로젝트 · app 앱 프로젝트(2026-12-05 S9에 앱과 함께 코드를 지웠다, 남은 줄) */
       kind: r.kind,
       name: r.name,
       slug: r.slug,
       description: r.description ?? '',
       /** 코드 플러그인의 저장소 id (없으면 null) */
       repoId: r.repo_id ?? null,
-      /** 앱 프로젝트의 앱 id */
-      appId: r.app_id ?? null,
       /** 프로젝트 지도: 그 프로젝트의 대화에서 도는 일의 지시문에 실린다 */
       map: r.map ?? '',
       stack: [...(r.stack ?? [])],
@@ -88,7 +86,6 @@ export class ToolProjectView {
       slug: r.slug,
       description: r.description,
       repo_id: r.repo_id ?? null,
-      app_id: r.app_id ?? null,
       map: r.map,
       stack: [...r.stack],
       commands: commandsOf(r.commands),

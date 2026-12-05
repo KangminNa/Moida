@@ -26,9 +26,7 @@ export class ScheduleView {
       runAt: r.run_at?.toISOString() ?? null,
       timeZone: r.time_zone,
       instruction: r.instruction,
-      /** 새 판을 만들 페이지 (자라는 페이지). 없으면 null */
-      pageId: r.page_id,
-      /** 레시피 (2차 5단계): 어디로(task · chat · page) · 받을 것 · 지킬 것 · 계기(time · manual · after)와 앞 레시피 */
+      /** 레시피 (2차 5단계): 어디로(task · chat) · 받을 것 · 지킬 것 · 계기(time · manual · after)와 앞 레시피 */
       destination: r.destination,
       deliver: r.deliver,
       /** 회차의 답 · 실패를 관리자 메일로도 보낸다 (2026-11-27, 대화로 보낼 때만, 메일 플러그인이 보낸다) */

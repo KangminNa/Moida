@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { api } from '../../../_lib/client-api';
 import { useAction } from '../../../_lib/use-action';
 import { useLiveValue } from '../../../_lib/use-live';
@@ -10,7 +10,6 @@ import { bytes, INLINE_MIMES, OUTPUT_KINDS, share, TEXT_MIMES, when } from '../.
 import { readPages } from '../../../_task/live';
 import { isHtmlOutput, OutputOpen } from '../../../_task/parts';
 import type { Output, OutputPage, OutputSaved, OutputUsage } from '../../../_task/types';
-import { NewTabLink } from '../../../_ui/NewTabLink';
 import { fileUrl, Preview } from './OutputPreview';
 import { OutputSharePanel } from './OutputSharePanel';
 

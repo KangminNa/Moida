@@ -255,7 +255,7 @@ export class SessionQuery extends BaseQuery {
   }
 
   /**
-   * ids 중 볼 수 있는 세션의 id → 노트 제목 (blog의 스크랩이 platform Lookups의 'session'으로 묻는다, 리팩토링 R3b).
+   * ids 중 볼 수 있는 세션의 id → 노트 제목 (스크랩 바구니 `vault/basket`이 세션을 확인할 때, 2026-12-05 S9에 app에서 옮김).
    * note와 같은 규칙: 읽기 권한이 없으면 Forbidden, 없거나 볼 수 없거나 노트가 아직 없는 세션은 빠진다
    */
   async titles(actor: Actor, ids: readonly string[]): Promise<ReadonlyMap<string, string>> {

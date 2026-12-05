@@ -15,8 +15,14 @@ export class JudgmentQuery extends BaseQuery {
   private static readonly CARDS = 10;
 
   /** 열쇠들의 쓰는 관련도 (관리자 · 서버 자신) */
-  async grades(actor: Actor, spaceId: string, keys: readonly string[]): Promise<GradeBook> {
-    actor.assertOwnerOrSystem();
+  /** runId: 그 루프 일을 맡은 작업 토큰도 읽는다 (제안 일의 재료, `LoopQuery.tuneBatch`가 루프 일을 먼저 확인한다) */
+  async grades(
+    actor: Actor,
+    spaceId: string,
+    keys: readonly string[],
+    runId?: string,
+  ): Promise<GradeBook> {
+    if (!(runId && actor.mayRead(runId))) actor.assertOwnerOrSystem();
     const book = new Map<string, Map<string, number>>();
     if (keys.length === 0) return book;
     const rows = await this.sql<Pick<JudgmentRow, 'key' | 'card_id' | 'grade'>[]>`

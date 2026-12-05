@@ -58,14 +58,12 @@ const sample = (name: string) => ({
     footer: { label: '바닥글', type: 'textarea' },
     site: { label: '바깥 주소', type: 'url' },
   },
-  web: { 'store.after': 'web/Box.tsx' },
 });
 
 describe('PluginManifest', () => {
   test('올바른 목록 파일을 읽는다', () => {
     const root = mkdtempSync(join(tmpdir(), 'moida-plugins-'));
     const m = PluginManifest.read(makePlugin(root, 'test-ok', sample('test-ok'), ['web/Box.tsx']));
-    assert.deepEqual([...m.webSlots.keys()], ['store.after']);
     assert.equal(m.setting('token')?.isSecret, true);
     assert.equal(m.setting('mode')?.problemWith('c'), '모드: a, b 중 하나로 넣어 주세요');
     // 여러 줄은 textarea만 (2026-11-29). text는 한 줄
@@ -106,13 +104,12 @@ describe('PluginManifest', () => {
       );
   });
 
-  test('moida.site(): 배포가 정한 웹 주소 · 공통 앱 도메인의 출처, 같은 호스트인지 (플러그인 API 0.20)', () => {
-    const saved = [process.env.MOIDA_WEB_URL, process.env.MOIDA_APPS_URL];
+  test('moida.site(): 배포가 정한 웹 주소의 출처, 같은 호스트인지 (플러그인 API 0.20)', () => {
+    const saved = [process.env.MOIDA_WEB_URL];
     process.env.MOIDA_WEB_URL = 'https://blog.example/admin';
-    process.env.MOIDA_APPS_URL = 'not a url';
     try {
       const site = SiteOrigins.fromEnv();
-      assert.deepEqual([site.web, site.apps], ['https://blog.example', null]);
+      assert.equal(site.web, 'https://blog.example');
       assert.equal(site.owns('https://blog.example/'), true);
       assert.equal(site.owns('http://blog.example'), true, '호스트로만 본다');
       assert.equal(site.owns('https://mail.blog.example'), false);
@@ -120,8 +117,6 @@ describe('PluginManifest', () => {
     } finally {
       if (saved[0] === undefined) delete process.env.MOIDA_WEB_URL;
       else process.env.MOIDA_WEB_URL = saved[0];
-      if (saved[1] === undefined) delete process.env.MOIDA_APPS_URL;
-      else process.env.MOIDA_APPS_URL = saved[1];
     }
   });
 
@@ -165,7 +160,6 @@ describe('PluginManifest', () => {
         pick: { label: '고르기', type: 'select' },
         key: { label: '키', type: 'secret', public: true },
       },
-      web: { 'graph.unknown': 'web/None.tsx' },
     };
     assert.throws(
       () => PluginManifest.read(makePlugin(root, 'bad', bad)),
@@ -176,73 +170,7 @@ describe('PluginManifest', () => {
           'moida',
           'options가 없어요',
           '비밀 설정 "key"는 공개할 수 없어요',
-          '모르는 화면 자리',
         ].every((w) => e.message.includes(w)),
-    );
-  });
-
-  test('client: 앱 라이브러리(moida.js)에 붙이는 것. file은 client/ 안의 .js, provides는 moida.<이름> · <moida-이름>', () => {
-    const root = mkdtempSync(join(tmpdir(), 'moida-plugins-'));
-    const base = { version: '0.1.0', moida: '>=0.1' };
-    const named = PluginManifest.read(
-      makePlugin(root, 'test-client-a', {
-        ...base,
-        name: 'test-client-a',
-        client: { provides: ['moida.thing', '<moida-thing>'] },
-      }),
-    );
-    assert.deepEqual(named.client, { file: null, provides: ['moida.thing', '<moida-thing>'] });
-    const withFile = makePlugin(root, 'test-client-b', {
-      ...base,
-      name: 'test-client-b',
-      client: { file: 'client/thing.js', provides: ['moida.thing'] },
-    });
-    mkdirSync(join(withFile, 'client'));
-    writeFileSync(join(withFile, 'client/thing.js'), 'moida.thing = () => settings;');
-    assert.equal(PluginManifest.read(withFile).client?.file, 'client/thing.js');
-    assert.equal(
-      PluginManifest.read(makePlugin(root, 'test-client-c', { ...base, name: 'test-client-c' }))
-        .client,
-      null,
-    );
-    assert.throws(
-      () =>
-        PluginManifest.read(
-          makePlugin(root, 'test-client-d', {
-            ...base,
-            name: 'test-client-d',
-            client: { file: 'web/thing.js', provides: ['thing'] },
-          }),
-        ),
-      (e: Error) => e.message.includes('client.file') && e.message.includes('client.provides'),
-    );
-  });
-
-  test('app: 앱 모듈로서의 칸 (플러그인 API 0.17). 앱마다 설정 칸 · 하루 한도 · 사용량 경로(api의 GET)', () => {
-    const root = mkdtempSync(join(tmpdir(), 'moida-plugins-'));
-    const base = { version: '0.1.0', moida: '>=0.17' };
-    const read = (name: string, app: unknown) =>
-      PluginManifest.read(makePlugin(root, name, { ...base, name, app }));
-    const ok = read('test-app-a', {
-      settings: { from: { label: '보내는 이름' } },
-      limits: { perHour: 10 },
-    });
-    assert.deepEqual(ok.app, {
-      settings: [{ key: 'from', label: '보내는 이름', type: 'text', options: [], help: '' }],
-      limits: { perHour: 10 },
-      usage: null,
-      tab: null,
-    });
-    assert.equal(read('test-app-b', undefined).app, null);
-    // 앱 관리의 탭 (0.23): web/ 안에 있는 .tsx만
-    assert.throws(
-      () => read('test-app-d', { tab: { name: '구독자', page: 'web/None.tsx' } }),
-      (e: Error) => e.message.includes('app.tab.page'),
-    );
-    // 사용량 경로는 목록 파일 api에 적은 GET이어야 한다 (email의 GET /apps/:app/usage)
-    assert.throws(
-      () => read('test-app-c', { limits: { perHour: -1 }, usage: 'GET /none' }),
-      (e: Error) => e.message.includes('app.limits') && e.message.includes('app.usage'),
     );
   });
 });
@@ -286,27 +214,6 @@ describe('PluginService (DB)', () => {
 
     await plugins.disable(owner, 'test-giscus');
     assert.equal(registry.state('test-giscus')?.isActiveFor(m), false);
-  });
-
-  test('libraries: 켜져 동작하는 플러그인이 앱 라이브러리에 주는 것만', async () => {
-    const root = mkdtempSync(join(tmpdir(), 'moida-plugins-'));
-    makePlugin(root, 'test-lib', {
-      name: 'test-lib',
-      version: '0.1.0',
-      moida: '>=0.1',
-      client: { provides: ['moida.lib', '<moida-lib>'] },
-    });
-    makePlugin(root, 'test-nolib', { name: 'test-nolib', version: '0.1.0', moida: '>=0.1' });
-    const registry = await PluginRegistry.boot(root, db.sql, archive, box, restore);
-    const plugins = new PluginService(db, registry, box);
-    assert.deepEqual(registry.libraries(), [], '꺼져 있으면 없다');
-    await plugins.enable(owner, 'test-lib');
-    await plugins.enable(owner, 'test-nolib');
-    assert.deepEqual(registry.libraries(), [
-      { plugin: 'test-lib', provides: ['moida.lib', '<moida-lib>'] },
-    ]);
-    await plugins.disable(owner, 'test-lib');
-    assert.deepEqual(registry.libraries(), []);
   });
 
   test('새 버전이 확장 지점을 더 쓰면 다시 켤 때까지 동작하지 않는다', async () => {
@@ -362,20 +269,14 @@ describe('PluginRegistry: 운영 이미지', () => {
 describe('PluginRegistry: 불러오기 실패', () => {
   test('서버 코드를 불러오지 못한 플러그인은 목록에 이유와 함께 동작 안 함으로, 방문자 목록 · 메뉴에서는 빠진다', async () => {
     const root = mkdtempSync(join(tmpdir(), 'moida-plugins-'));
-    const dir = makePlugin(
-      root,
-      'test-broken',
-      {
-        name: 'test-broken',
-        version: '0.1.0',
-        moida: '>=0.1',
-        description: '깨진 서버 코드',
-        server: 'server/plugin.ts',
-        uses: ['action:hello'],
-        web: { 'store.after': 'web/Box.tsx' },
-      },
-      ['web/Box.tsx'],
-    );
+    const dir = makePlugin(root, 'test-broken', {
+      name: 'test-broken',
+      version: '0.1.0',
+      moida: '>=0.1',
+      description: '깨진 서버 코드',
+      server: 'server/plugin.ts',
+      uses: ['action:hello'],
+    });
     mkdirSync(join(dir, 'server'));
     // 짝이 맞지 않는 괄호 (2026-11-19 browser-tabs의 남은 `};`처럼)
     writeFileSync(join(dir, 'server', 'plugin.ts'), 'export default class X {\n};\n}\n');

@@ -184,6 +184,7 @@ export class LoopQuery extends BaseQuery {
       actor,
       spaceId,
       latest.map((l) => l.key),
+      run.id,
     );
     const titles = await this.sql<{ id: string; title: string; category: string }[]>`
       SELECT id, title, category FROM search.cards

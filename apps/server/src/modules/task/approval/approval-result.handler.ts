@@ -15,8 +15,6 @@ export class ApprovalResultHandler extends BaseHandler {
     'platform.setting.changed',
     'account.setting.changed',
     'vault.setting.changed',
-    'app.setting.changed',
-    'community.setting.changed',
     'task.setting.changed',
     'task.external_tool.plugged',
     'task.external_tool.plug_failed',

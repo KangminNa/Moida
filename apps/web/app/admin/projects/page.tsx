@@ -1,7 +1,12 @@
-import { redirect } from 'next/navigation';
-import { STORE_HREF } from '../menu';
+import { RepoProjectsPanel } from './RepoProjectsPanel';
 
-// 프로젝트 목록은 독의 프로젝트 화면(/admin/store)이다. 이 주소는 저장소 프로젝트 하나(/admin/projects/<id>)의 위 주소일 뿐이다
+export const metadata = { title: '프로젝트 · Moida', robots: { index: false } };
+
+// 프로젝트 (docs/운영.md 13.2): 저장소 프로젝트 목록. 앱 프로젝트는 2026-12-05 S9에 앱과 함께 없앴다 (남은 줄은 기록으로 보이고 보관할 수 있다)
 export default function ProjectsPage() {
-  redirect(STORE_HREF);
+  return (
+    <section className="console-inner narrow" aria-label="프로젝트">
+      <RepoProjectsPanel />
+    </section>
+  );
 }

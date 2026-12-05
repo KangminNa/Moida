@@ -1,3 +1,7 @@
+import type {
+  BasketItemView,
+  BasketView,
+} from '../../../server/src/modules/vault/basket/basket.view';
 import type { CategoryListView } from '../../../server/src/modules/vault/category/category.view';
 import type {
   ChangeSetView,
@@ -60,3 +64,7 @@ export type WaitingChange = WaitingChangePage['changes'][number];
 export type ChangeSet = ReturnType<ChangeSetView['toJSON']>;
 export type TidySettings = ReturnType<TidySettingsView['toJSON']>;
 export type TidyBacklog = ReturnType<TidyBacklogView['toJSON']>;
+
+/** 스크랩 (vault/basket, 2026-12-05 S9에 app 모듈에서 옮겼다) */
+export type BasketItem = ReturnType<BasketItemView['toJSON']>;
+export type Basket = ReturnType<BasketView['toJSON']>;

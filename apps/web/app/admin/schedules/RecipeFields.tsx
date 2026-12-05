@@ -1,16 +1,20 @@
 'use client';
 
-import { usePages } from '../../_blog/live';
-import { DELIVER_LABELS, DESTINATION_LABELS, TRIGGER_LABELS } from '../../_task/labels';
+import {
+  DELIVER_CHOICES,
+  DELIVER_LABELS,
+  DESTINATION_CHOICES,
+  DESTINATION_LABELS,
+  TRIGGER_LABELS,
+} from '../../_task/labels';
 import type { Schedule } from '../../_task/types';
 
 /** 지킬 것의 길이 (서버 Schedule.RULES_MAX와 같다) */
 const RULES_MAX = 2000;
 
-/** 레시피 칸의 값: 어디로 · 페이지 · 받을 것 · 메일로 받기 · 지킬 것 · 계기 · 앞 레시피 (빈 글은 없음) */
+/** 레시피 칸의 값: 어디로 · 받을 것 · 메일로 받기 · 지킬 것 · 계기 · 앞 레시피 (빈 글은 없음) */
 export type Recipe = {
   destination: string;
-  pageId: string;
   deliver: string;
   mail: boolean;
   rules: string;
@@ -22,7 +26,6 @@ export type Recipe = {
 export function recipeOf(schedule: Schedule | null): Recipe {
   return {
     destination: schedule?.destination ?? 'task',
-    pageId: schedule?.pageId ?? '',
     deliver: schedule?.deliver ?? '',
     mail: schedule?.mail ?? false,
     rules: schedule?.rules ?? '',
@@ -101,9 +104,7 @@ export function RecipeFields({
   value: Recipe;
   onChange: (next: Recipe) => void;
 }) {
-  const pages = usePages();
   const set = (more: Partial<Recipe>) => onChange({ ...value, ...more });
-  const pageList = pages.data?.pages ?? [];
 
   return (
     <>
@@ -125,43 +126,20 @@ export function RecipeFields({
           id={`${id}-destination`}
           className="input"
           value={value.destination}
-          onChange={(e) =>
-            set({ destination: e.target.value, pageId: '', deliver: '', mail: false })
-          }
+          onChange={(e) => set({ destination: e.target.value, deliver: '', mail: false })}
         >
-          {Object.entries(DESTINATION_LABELS).map(([key, label]) => (
-            <option key={key} value={key} disabled={key === 'page' && pageList.length === 0}>
-              {label}
+          {DESTINATION_CHOICES.map((key) => (
+            <option key={key} value={key}>
+              {DESTINATION_LABELS[key]}
             </option>
           ))}
         </select>
         <small>
           {value.destination === 'chat'
             ? '담당과의 대화에 회차로 쌓임. 결과는 대화의 결과 카드로'
-            : value.destination === 'page'
-              ? '차례마다 페이지의 새 버전. 담당은 만들기 권한이 있어야 함'
-              : '차례마다 작업 하나'}
+            : '차례마다 작업 하나'}
         </small>
       </div>
-      {value.destination === 'page' && (
-        <div className="field">
-          <label htmlFor={`${id}-page`}>페이지</label>
-          <select
-            id={`${id}-page`}
-            className="input"
-            value={value.pageId}
-            required
-            onChange={(e) => set({ pageId: e.target.value })}
-          >
-            <option value="">고르기</option>
-            {pageList.map((page) => (
-              <option key={page.id} value={page.id}>
-                {page.title}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
       {value.destination === 'chat' && (
         <div className="field">
           <label htmlFor={`${id}-deliver`}>받을 것</label>
@@ -172,9 +150,9 @@ export function RecipeFields({
             onChange={(e) => set({ deliver: e.target.value })}
           >
             <option value="">대표가 정함</option>
-            {Object.entries(DELIVER_LABELS).map(([key, label]) => (
+            {DELIVER_CHOICES.map((key) => (
               <option key={key} value={key}>
-                {label}
+                {DELIVER_LABELS[key]}
               </option>
             ))}
           </select>

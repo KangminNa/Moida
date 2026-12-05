@@ -5,7 +5,7 @@ import { Backoff, pause } from './backoff';
 import { CredentialWriteBack } from './credential-write-back';
 import { EngineAdapters } from './engine-adapter';
 import type { Job } from './job';
-import { JobInputs } from './job-inputs';
+import { JobPhotos } from './job-photos';
 import { JobWorkspace } from './job-workspace';
 import { LineageStore } from './lineage-store';
 import { AccessDenied, ServerUnreachable, ToolRefused } from './mcp-client';
@@ -59,8 +59,8 @@ export class JobRun {
   private readonly recorder: RunRecorder;
   /** 일의 엔진으로 만든 실행 어댑터. 토큰이 없거나 모르는 엔진이면 null (perform이 시작 전에 끝낸다) */
   private readonly tool: AiTool | null;
-  /** 대화에 넣은 사진(photos/, ②-b) · 검수할 앱 코드(app/, 2026-11-20): 작업 자리에 받아 AI CLI가 직접 본다 */
-  private readonly inputs: JobInputs;
+  /** 대화에 넣은 사진(photos/, ②-b): 작업 자리에 받아 AI CLI가 직접 본다 */
+  private readonly inputs: JobPhotos;
 
   constructor(
     private readonly job: Job,
@@ -75,7 +75,7 @@ export class JobRun {
   ) {
     const engine = EngineAdapters.of(job.tool);
     this.tool = login.toolFor(engine, config);
-    this.inputs = new JobInputs(job, server, config.serverUrl, engine?.photos ?? null);
+    this.inputs = new JobPhotos(job, server, config.serverUrl, engine?.photos ?? null);
     // 자격 안의 토큰 (Codex auth.json의 access · refresh) · 외부 도구의 머리글 값까지 로그와 기록에서 지운다
     this.redactor = [...(this.tool?.secrets ?? []), ...job.runtime.secrets].reduce(
       (r, secret) => r.with(secret),

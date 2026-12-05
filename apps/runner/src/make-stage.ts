@@ -1,11 +1,5 @@
-import { join } from 'node:path';
-import type { AgentUser, FolderEntry } from './agent-user';
-import type { AppCodeBase } from './app-code-base';
-import { AppCodeCheck, AppCodeEntry } from './app-code-check';
-import { AppManifestCheck } from './app-manifest-check';
-import { AppRulesCheck } from './app-rules-check';
+import type { AgentUser } from './agent-user';
 import { DesignCheck } from './design-check';
-import { DesignDocCheck } from './design-doc-check';
 import { HookSteps } from './hook-steps';
 import type { Job } from './job';
 import { JobHooks } from './job-hooks';
@@ -16,10 +10,9 @@ import {
   type MaterialFile,
   MaterialGone,
 } from './material-downloader';
-import { ServerUnreachable, ToolRefused } from './mcp-client';
+import { ServerUnreachable } from './mcp-client';
 import type { MoidaServer } from './moida-server';
 import { OutputBatch } from './output-batch';
-import type { PageBase } from './page-base';
 import { RunEvent, RunResult } from './progress';
 import type { PromptPack } from './prompt-pack';
 import type { Redactor, RunLog } from './redactor';
@@ -30,23 +23,17 @@ import { SandboxRoom } from './sandbox-room';
 import type { SandboxStage } from './sandbox-stage';
 import { ShotBundle } from './shot-bundle';
 import { StageCheck } from './stage-check';
-import { ZipIndex } from './zip-index';
 
 // 만들기 작업의 앞뒤 (결과물 2차). 칸 안에서 AI가 셸로 PPT · 문서 · 영상을 만들어 outputs/에 두면 JobRun이 결과물로 올린다.
-//   앞: 자리 → 고칠 페이지의 지금 판(page_base, 글 파일을 inputs/page/에) · 고칠 앱의 지금 코드(app_code_base, inputs/app/에)
-//       → 재료 결과물을 표로 받아 inputs/에(러너) → 빈 작업 폴더 · 재료를 agent에게
-//   검사: outputs 폴더에 올릴 파일이 있는가, 페이지 일이면 문(index.html)이 있는가, 앱 코드 일이면 묶음 · 템플릿(AppCodeCheck).
-//       떨어지면 JobRun이 AI에게 한 번 더 맡긴다. 앱 코드의 묶음 · 문법이 그래도 틀리면 실패로 끝낸다 (틀린 템플릿이 버전이 되지 않게)
+//   앞: 자리 → 재료 결과물을 표로 받아 inputs/에(러너) → 빈 작업 폴더 · 재료를 agent에게
+//   검사: outputs 폴더에 올릴 파일이 있는가, 디자인 기준 · 결과 화면. 떨어지면 JobRun이 AI에게 한 번 더 맡긴다
+//   (페이지 · 앱 코드를 고치는 일(page_base · app_code_base)은 2026-12-05 S9에 앱 · 페이지와 함께 없앴다)
 //   뒤: agent 프로세스를 모두 끄고(띄워 둔 변환기 · 서버) 요약을 결과로. 올린 결과물이 없으면 JobRun이 실패로 끝낸다
 //       (검사를 지나도 서버가 받지 않으면 없을 수 있다)
 // 재료 위키는 받지 않는다: 작업 토큰에 봉인한 허락으로 AI가 get_wiki로 읽는다 (지시문에 id만).
 // 결재는 없다: Moida 안에 보관하는 것은 발행이 아니다.
 export class MakeStage implements SandboxStage {
   private static readonly SUMMARY_MAX = 4_000;
-  /** 페이지의 문 (서버의 PageOrder.ENTRY) */
-  private static readonly ENTRY = 'index.html';
-  /** 앱 코드의 moida.json 한도 (서버의 AppCodeBundle.MANIFEST_BYTES_MAX) */
-  private static readonly MANIFEST_MAX = 16 * 1024;
   /** 훅 명령 하나의 시간 한도 (P5) */
   private static readonly HOOK_MS = 10 * 60_000;
   readonly awaitsApproval = false;
@@ -58,10 +45,6 @@ export class MakeStage implements SandboxStage {
   private files: readonly MaterialFile[] = [];
   /** 그사이 휴지통에 가 받지 못한 재료 */
   private gone: readonly string[] = [];
-  /** 고칠 페이지의 가장 새 판과 그 글 파일을 둔 폴더 (자라는 페이지). 처음 만드는 페이지면 null */
-  private base: { page: PageBase; dir: string } | null = null;
-  /** 고칠 앱의 지금 코드와 그 글 파일을 둔 폴더 (앱 코드 일만, 스토어 1-6) */
-  private app: { code: AppCodeBase; dir: string } | null = null;
   private unreached = false;
   /** 훅 명령의 출력을 지울 것 (prepare에서 받는다) */
   private redactor: Redactor | null = null;
@@ -90,35 +73,19 @@ export class MakeStage implements SandboxStage {
     return brief === null ? this.job : this.job.withBrief(brief);
   }
 
-  /** AI에게 재료와 페이지 규칙을 알리는 단락 (틀 make). 알릴 것이 없으면 null. 서버는 페이지 일에 index.html이 없으면 실패로 끝낸다 */
+  /** AI에게 재료를 알리는 단락 (틀 make). 알릴 것이 없으면 null */
   private brief(prompts: PromptPack): string | null {
     const { files, gone, room } = this;
     const { wikis } = this.materials;
     const materials = files.length > 0 || wikis.length > 0 || gone.length > 0;
-    if (!materials && !this.job.page && !this.app) return null;
+    if (!materials) return null;
     const shown = room === null ? [] : files;
-    const base = this.base;
-    const app = this.app;
     return prompts.fill('make', {
       materials,
       inputs: room?.inputsDir ?? null,
       files: shown.map((f) => `- ${f.name} (${MakeStage.sizeOf(f.size)})`).join('\n'),
       wikis: wikis.map((id) => `- wiki_id: ${id}`).join('\n'),
       gone: gone.length,
-      page: this.job.page,
-      base: base?.dir ?? null,
-      baseTitle: base?.page.title ?? null,
-      baseSeq: base?.page.seq ?? null,
-      baseFiles: base?.page.listing ?? null,
-      direction: base?.page.direction ?? null,
-      app: app !== null,
-      appName: app?.code.name ?? null,
-      appKind: app?.code.kind ?? null,
-      appVersion: app?.code.version ?? null,
-      appDir: app?.dir ?? null,
-      appFiles: app?.code.listing ?? null,
-      appHosts: app?.code.hosts.join(' · ') || null,
-      appLibrary: app?.code.libraryLine ?? null,
     });
   }
 
@@ -132,31 +99,7 @@ export class MakeStage implements SandboxStage {
     this.room = room;
     // 재료(payload.make)와 대화 · 위임으로 넣은 참조 결과물(payload.refs)을 함께 받는다 (2026-11-15 B)
     const outputs = [...new Set([...this.materials.outputs, ...this.job.refs.outputs])];
-    const id = this.job.taskId;
-    const page = this.job.page
-      ? await this.fetchBase('고칠 페이지', () => this.server.pageBase(id, signal), signal, failed)
-      : null;
-    if (page instanceof RunEnding || page === undefined) return page ?? null;
-    const app = this.job.appCode
-      ? await this.fetchBase(
-          '고칠 앱 코드',
-          () => this.server.appCodeBase(id, signal),
-          signal,
-          failed,
-        )
-      : null;
-    if (app instanceof RunEnding || app === undefined) return app ?? null;
-    if (this.job.appCode && app === null) return failed('고칠 앱을 찾지 못했어요');
-    const opened = outputs.length > 0 || page !== null || app !== null;
-    const inputs = opened ? await room.openInputs() : null;
-    if (page !== null && inputs !== null) {
-      this.base = { page, dir: await page.writeTo(inputs) };
-      note(new RunEvent(RunEvent.READ, `고칠 페이지의 버전 ${page.seq}를 받았어요`, 0));
-    }
-    if (app !== null && inputs !== null) {
-      this.app = { code: app, dir: await app.writeTo(inputs) };
-      note(new RunEvent(RunEvent.READ, `고칠 앱 코드(${app.version})를 받았어요`, 0));
-    }
+    const inputs = outputs.length > 0 ? await room.openInputs() : null;
     if (outputs.length > 0 && inputs !== null) {
       const dir = inputs;
       const downloader = new MaterialDownloader(this.server, this.config.serverUrl);
@@ -204,32 +147,8 @@ export class MakeStage implements SandboxStage {
   }
 
   /**
-   * 고칠 페이지 · 앱 코드를 서버에서 받는다. 서버가 거절하면 실패, 닿지 못하면 돌려주기(RunEnding),
-   * 멈췄으면 undefined (끝낼 것 없이 나간다)
-   */
-  private async fetchBase<T>(
-    what: string,
-    fetch: () => Promise<T>,
-    signal: AbortSignal,
-    failed: (error: string) => RunEnding,
-  ): Promise<T | RunEnding | undefined> {
-    try {
-      return await fetch();
-    } catch (error) {
-      if (signal.aborted) return undefined;
-      if (error instanceof ToolRefused) return failed(`${what}를 받지 못했어요: ${error.message}`);
-      if (error instanceof ServerUnreachable) {
-        this.unreached = true;
-        return RunEnding.release(`${what}를 받지 못해 돌려줘요: ${error.message}`);
-      }
-      throw error;
-    }
-  }
-
-  /**
    * 만든 파일이 outputs 폴더 바로 아래에 있는가 (OutputBatch가 올리는 이름의 보통 파일).
-   * 새 페이지를 만드는 일이면 문(index.html)도 (고치는 일은 바뀐 파일만 내도 된다: 서버의 PageOrder.refusal).
-   * 앱 코드 일이면 받은 코드 위에 얹은 묶음 · 템플릿 (AppCodeCheck). 그 밖에는 목록만 읽고 파일은 열지 않는다
+   * 목록만 읽고, 결과 화면 묶음(ShotBundle)이 낸 파일을 agent 권한으로 읽는다
    */
   async check(signal: AbortSignal, note: (event: RunEvent) => void): Promise<StageCheck[]> {
     if (this.room === null) return [];
@@ -246,18 +165,11 @@ export class MakeStage implements SandboxStage {
     const checks = [
       StageCheck.seen('결과물 파일', made, made ? `${names.length}개` : '없음', none),
     ];
-    if (this.app !== null) checks.push(...(await this.codeChecks(this.app.code, dir, files)));
-    else if (this.job.page && this.base === null) {
-      const entry = names.includes(MakeStage.ENTRY);
-      const why = `새 페이지는 ${dir}/${MakeStage.ENTRY}가 문이에요. 없으면 페이지가 되지 않아요`;
-      checks.push(StageCheck.seen(MakeStage.ENTRY, entry, entry ? '있음' : '없음', why));
-    }
     // 훅 after_change · before_finish (P5): 떨어지면 검사처럼 AI에게 되돌린다
     checks.push(...(await this.hooks(false, signal, note)));
     if (!made) return checks;
-    // 결과 화면 찍기 · 참고 화면과 비교 (2026-11-28): 앞 버전 위에 낸 파일을 얹은 묶음을 찍는다
-    const base = this.app ? { app: this.app.code } : this.base ? { page: this.base.page } : null;
-    const bundle = await ShotBundle.gather(this.agent, dir, files, base);
+    // 결과 화면 찍기 · 참고 화면과 비교 (2026-11-28): 낸 파일의 묶음을 찍는다
+    const bundle = await ShotBundle.gather(this.agent, dir, files);
     // 디자인 기준 · 토큰 밖 색 · 크기 (P4): 앱만이 아니라 모든 만들기 일의 낸 HTML · CSS를 묶음 전체와 함께 본다
     const design = DesignCheck.check(bundle.entries(new Set(bundle.made)), bundle.entries());
     if (design) checks.push(design);
@@ -266,80 +178,15 @@ export class MakeStage implements SandboxStage {
     return checks;
   }
 
-  /**
-   * 앱 코드 일의 검사. app.zip을 냈으면 그 안이 묶음 전체다 (폴더가 든 정적 앱, 스토어 9.13): zip의 파일 목록과 moida.json을 본다.
-   * 그 밖에는 받은 코드 위에 낸 파일을 얹은 모양을 본다
-   */
-  private async codeChecks(
-    code: AppCodeBase,
-    dir: string,
-    files: readonly FolderEntry[],
-  ): Promise<StageCheck[]> {
-    if (!files.some((f) => f.name === AppCodeCheck.PACKED))
-      return AppCodeCheck.checks(code, await this.madeCode(dir, files));
-    const bytes = await this.agent.readBytes(
-      join(dir, AppCodeCheck.PACKED),
-      AppCodeCheck.BYTES_MAX,
-    );
-    const zip = bytes === null ? null : ZipIndex.read(bytes);
-    if (zip === null) return AppCodeCheck.packed(code, null);
-    return AppCodeCheck.packed(
-      code,
-      zip.entries.map(
-        (e) =>
-          new AppCodeEntry(
-            e.name,
-            e.size,
-            AppManifestCheck.isManifest(e.name)
-              ? zip.text(e.name, MakeStage.MANIFEST_MAX)
-              : e.name === DesignDocCheck.FILE
-                ? zip.text(e.name, DesignDocCheck.BYTES_MAX)
-                : AppRulesCheck.TEXT.test(e.name)
-                  ? zip.text(e.name, AppCodeCheck.HTML_BYTES_MAX)
-                  : null,
-          ),
-      ),
-    );
-  }
-
-  /**
-   * 앱 코드 일에서 AI가 낸 파일: 크기와, 템플릿 · CSS · moida.json의 글. 글은 agent 권한으로 읽는다 (AI가 둔 링크를 러너가 따라가지 않게).
-   * 한도를 넘는 글은 null (검사가 떨어진다)
-   */
-  private async madeCode(dir: string, files: readonly FolderEntry[]): Promise<AppCodeEntry[]> {
-    const made: AppCodeEntry[] = [];
-    for (const { name, size } of files) {
-      const path = join(dir, name);
-      // CSS도 글로 읽는다: 디자인 기준 검사가 색 토큰 · 포커스 · 움직임을 본다. JS는 앱 코드 규칙이 본다
-      const max =
-        AppCodeCheck.isHtml(name) || DesignCheck.isStyle(name) || AppRulesCheck.TEXT.test(name)
-          ? AppCodeCheck.HTML_BYTES_MAX
-          : AppManifestCheck.isManifest(name)
-            ? MakeStage.MANIFEST_MAX
-            : name === DesignDocCheck.FILE
-              ? DesignDocCheck.BYTES_MAX
-              : -1;
-      const text = max < 0 ? null : await this.agent.readFile(path, max);
-      made.push(new AppCodeEntry(name, size, text));
-    }
-    return made;
-  }
-
   async finish(
     summary: string,
-    checks: readonly StageCheck[],
+    _checks: readonly StageCheck[],
     _signal: AbortSignal,
     _note: (event: RunEvent) => void,
     redactor: Redactor,
   ): Promise<RunEnding> {
     // 결과물을 모으기 전에: AI가 띄워 둔 변환기 · 서버가 파일을 쥐고 있지 않게
     await this.agent.killAll();
-    // 앱 코드의 묶음 · 문법이 한 번 더 고친 뒤에도 틀리면 올리지 않는다 (틀린 템플릿이 버전이 되지 않게)
-    const broken = this.app === null ? null : AppCodeCheck.fatal(checks);
-    if (broken) {
-      const error = `앱 코드의 ${broken.name} 검사에 떨어져 새 버전을 만들지 않았어요 (${broken.how})`;
-      return RunEnding.submit(error, RunResult.failed(error, redactor));
-    }
     const brief = summary.trim().slice(0, MakeStage.SUMMARY_MAX) || '(요약 없음)';
     return RunEnding.submit('만들었어요', RunResult.done(brief, redactor));
   }

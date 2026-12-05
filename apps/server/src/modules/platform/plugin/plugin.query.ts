@@ -95,7 +95,7 @@ export class PluginQuery extends BaseQuery {
   }
 
   private static summary(m: PluginManifest): PluginSummaryView {
-    return new PluginSummaryView(m.name, m.version, m.description, [...m.webSlots.keys()]);
+    return new PluginSummaryView(m.name, m.version, m.description);
   }
 
   private view(m: PluginManifest, state: PluginState | null): PluginView {
@@ -127,7 +127,6 @@ export class PluginQuery extends BaseQuery {
         .filter((a) => a.plugin === m.name)
         .map((a) => new PluginActionView(a.name, a.action.label)),
       { does: m.guideDoes, setup: m.guideSetup },
-      m.client || m.app ? { provides: m.client?.provides ?? [], app: m.app } : null,
     );
   }
 }

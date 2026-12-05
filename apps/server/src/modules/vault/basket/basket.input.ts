@@ -1,5 +1,5 @@
 import { BaseRequest, type RequestFields, type Unchecked, ValueList } from '../../platform';
-import type { BasketItemRow } from '../app.tables';
+import type { BasketItemRow } from '../vault.tables';
 import { BasketItem } from './basket';
 
 /**

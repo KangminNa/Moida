@@ -284,22 +284,8 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
         throw new RuleViolation('검토자는 다른 AI 도구를 쓰는 에이전트예요');
     }
     this.put('reviewer_id', reviewer?.id ?? null);
-    // 검토자를 빼면 검수 승인도 뺀다 (승인할 에이전트가 없다)
+    // 검수 승인(reviewer_approves)은 2026-12-05 S9에 앱과 함께 없앴다: 칸은 기록으로 남고, 검토자를 빼면 함께 끈다
     if (reviewer === null && this.row.reviewer_approves) this.put('reviewer_approves', false);
-  }
-
-  /** 검수 승인을 켜 두었는가: 검토 루프를 통과하면 검토자가 앱 안의 공개를 관리자 대신 승인한다 (2026-11-20 · 2026-12-02) */
-  get reviewerApproves(): boolean {
-    return this.row.reviewer_approves === true && this.row.reviewer_id !== null;
-  }
-
-  /**
-   * 검수 승인을 켜거나 끈다 (원칙 7, 2026-11-20 사용자 결정): 대표만, 검토자가 있어야 켠다.
-   * 앱 안의 공개(글 · 앱 화면, ReviewLoop.SELF_APPROVED)만 검토자가 승인하고, 그 밖의 승인은 늘 관리자에게 간다
-   */
-  letReviewerApprove(on: boolean): void {
-    if (on) AgentLead.assertInspector(this.lead, this.row.reviewer_id);
-    this.put('reviewer_approves', on);
   }
 
   /** 정해진 러너에 묶였는가 (그 러너만 일을 빌린다) */
@@ -389,7 +375,6 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
     // (어느 설정인지는 SettingQuery.reader가 막았다)
     if (task !== null && action === SettingKinds.ACTION && TaskKinds.proposes(task)) return;
     if (this.row.lead && AgentLead.PARTNER_ACTIONS.includes(action)) return;
-    if (AgentRoles.mayRequest(this.row.preset, action)) return;
     if (Agent.ANY_ACTIONS.includes(action)) return;
     if (!this.row.approval_actions.includes(action))
       throw new Forbidden(action, `이 에이전트에게 맡기지 않은 동작이에요: ${action}`);

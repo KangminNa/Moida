@@ -74,19 +74,13 @@ async function shoot(browser, p, v) {
       if (r.right > width + 1 && r.width > 0 && getComputedStyle(n).position !== 'fixed') wide.push(label(n) + ' (' + Math.round(r.right) + 'px)');
       if (wide.length >= 5) break;
     }
-    const empty = [...((window.__moidaShot && window.__moidaShot.empty) || [])];
-    for (const n of document.querySelectorAll('moida-place-list,moida-map,moida-account,moida-rows')) {
-      const r = n.getBoundingClientRect();
-      if (r.width < 4 || r.height < 4 || !n.firstElementChild) empty.push(label(n));
-    }
     return {
       text: ((body && body.innerText) || '').trim().length,
       media: document.querySelectorAll('img,svg,canvas,video,iframe').length,
       overflow: Math.max(0, Math.max(doc.scrollWidth, body ? body.scrollWidth : 0) - width),
       wide,
-      empty: empty.slice(0, 10),
     };
-  }, v.width).catch((e) => ({ text: 0, media: 0, overflow: 0, wide: [], empty: [], failed: cut(e.message) }));
+  }, v.width).catch((e) => ({ text: 0, media: 0, overflow: 0, wide: [], failed: cut(e.message) }));
   const file = path.join(job.outDir, p.prefix + v.name + '.png');
   await page.screenshot({ path: file }).catch((e) => errors.push('찍기: ' + cut(e.message)));
   const found = p.axe && loadError === null ? await a11y(page) : [];

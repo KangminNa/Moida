@@ -1,4 +1,3 @@
-import type { Approval } from '../approval/approval';
 import { Task } from '../task/task';
 import type { ChatReviewVerdict, ReviewStage, ReviewTrail } from './chat.view';
 import type { ChatTurnRow } from './chat-history.policy';
@@ -10,7 +9,7 @@ import { TurnDeliver } from './turn-deliver.policy';
 export type ReviewLoopInput = {
   /** 지금 회차 맨 위 작업의 상태 */
   root: string | null;
-  /** 1단계: 받을 것이 결과에 없거나 그 동작의 대상을 가진 모듈이 짚은 빠진 점 (ChatResult.missing · ActionChecks) */
+  /** 1단계: 받을 것이 결과에 없음 (ChatResult.missing) */
   missing?: readonly string[];
   /** 1단계: 이번 회차의 하네스 검사 가운데 떨어진 것 (ReviewLoop.qaOf) */
   qa: readonly string[];
@@ -46,8 +45,8 @@ export type ReviewLoopStep = {
 // 떨어진 단계가 있으면 그 문제를 실어 대표에게 다시 맡기고(result-fix), 고친 회차는 1단계부터 다시 본다. 고치는 횟수는
 // 대표의 review_rounds(기본 3, 1~5) 하나로 센다. 고쳐도 나아지지 않으면(정체) 한 번은 방법을 바꿔 다시 맡기고, 또 정체면 멈춘다.
 // 다 쓰거나 멈추면 남은 문제와 함께 "통과하지 못함"으로 카드에 싣는다 (실을 것이 없으면 대화에 한 줄, ChatResultService).
-// 짧은 답만 낸 회차는 루프를 돌지 않는다 (바깥으로 나가는 것이 아니다). 승인(원칙 7)은 그대로다: 루프는 카드가 준비됐는지만 정하고,
-// 검수 승인을 켰을 때만 통과한 앱 안의 공개를 2단계의 검토자가 승인한다 (SELF_APPROVED)
+// 짧은 답만 낸 회차는 루프를 돌지 않는다 (바깥으로 나가는 것이 아니다). 승인(원칙 7)은 그대로다: 루프는 카드가 준비됐는지만 정한다
+// (검수 승인은 2026-12-05 S9에 앱과 함께 없앴다)
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. 결과 결재의 서비스 · 읽기가 함께 쓴다
 export class ReviewLoop {
   static readonly QA = 'qa';
@@ -66,10 +65,6 @@ export class ReviewLoop {
   private static readonly NOTE_MAX = 300;
   private static readonly NOTES_MAX = 10;
 
-  /** 검수 승인을 켰을 때 루프를 통과하면 검토자가 승인하는 앱 안의 공개 (원칙 7의 예외): 앱 표의 글(줄) · 앱 화면 */
-  static readonly SELF_APPROVED: readonly string[] = ['app.row.publish', 'app.app_code.show'];
-  private static readonly ROW = 'app.row.publish';
-  private static readonly APP = 'app.app_code.show';
   /** 대표 확인의 다음 (result-accept의 next) */
   static readonly REPLAN = 'replan';
   static readonly STOP = 'stop';
@@ -77,10 +72,9 @@ export class ReviewLoop {
   /** 대화에 한 줄로 알리는 멈춤 (일이 끝나지 못한 것은 작업 실패 알림이 따로 간다) */
   private static readonly SAY_STOPPED: readonly string[] = ['rounds', 'stalled', 'stopped'];
 
-  /** 1단계의 받을 것 문제: 모듈이 짚은 빠진 점, 없으면 있어야 하는 것 (빠지지 않았으면 없음) */
-  static missingNotes(missing: string | null, problems: readonly string[]): string[] {
+  /** 1단계의 받을 것 문제: 있어야 하는 것 (빠지지 않았으면 없음) */
+  static missingNotes(missing: string | null): string[] {
     if (missing === null) return [];
-    if (problems.length > 0) return [...problems];
     return [`받을 것(${TurnDeliver.label(missing)})이 결과에 없음: ${ChatResult.needOf(missing)}`];
   }
 
@@ -214,36 +208,6 @@ export class ReviewLoop {
     return rounds;
   }
 
-  /**
-   * 검토 작업에 실을 것: 실을 글마다 이 작업에서만 읽는 참조(초안이라 비공개), 앱 화면 공개면 그 앱 하나(payload.inspect:
-   * 러너가 공개될 코드를 작업 폴더 app/에 받고 blog의 app_code_base가 읽는다)
-   */
-  static lookAt(actions: readonly Approval[]): Record<string, unknown> {
-    // 앱 표의 글(줄)은 검토 에이전트가 app_rows로 읽는다 (모든 에이전트가 write를 가진다): 읽기 허락을 따로 싣지 않는다
-    const app = actions.find((a) => a.action === ReviewLoop.APP);
-    return app
-      ? {
-          inspect: {
-            approvalId: app.id,
-            action: app.action,
-            targetKind: app.targetKind,
-            targetId: app.targetId,
-          },
-        }
-      : {};
-  }
-
-  /** 지시문 틀 result-review의 글 · 앱 자리와 검수 승인으로 바로 공개되는지 */
-  static lookFields(actions: readonly Approval[], approves: boolean) {
-    const rows = actions.filter((a) => a.action === ReviewLoop.ROW).map((a) => a.targetId);
-    const app = actions.find((a) => a.action === ReviewLoop.APP)?.targetId ?? null;
-    return {
-      posts: rows.length > 0 ? rows.map((id) => `- 줄 id ${id}`).join('\n') : null,
-      app,
-      approves: approves && (rows.length > 0 || app !== null) ? 'true' : null,
-    };
-  }
-
   /** 고친 회차의 payload에 그 회차를 연 검토 기록과 방법을 바꿨는지를 남긴다 (Task.declare) */
   static stamp(stages: readonly ReviewStage[], replan = false) {
     return (payload: Readonly<Record<string, unknown>>): Record<string, unknown> => {
@@ -277,7 +241,7 @@ export class ReviewLoop {
     review: ChatReviewVerdict | null,
     round: number,
     max: number,
-    more: { replan?: boolean; drafts?: string | null } = {},
+    more: { replan?: boolean } = {},
   ): Record<string, string | null> {
     const base = review
       ? ChatReview.fixFields(review)
@@ -289,7 +253,6 @@ export class ReviewLoop {
       round: String(round),
       max: String(max),
       replan: more.replan ? 'true' : null,
-      drafts: more.drafts || null,
     };
   }
 

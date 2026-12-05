@@ -66,9 +66,9 @@ describe('골든 질문', () => {
     assert.equal(list.activeMax, 50);
   });
 
-  test('없는 카드는 404, 꼭 나올 카드가 없으면 400, 카드 id 모양이 틀리면 400', async () => {
+  test('없는 카드는 404, 꼭 나올 카드가 없으면 422(규칙), 카드 id 모양이 틀리면 400', async () => {
     assert.equal((await add({ q: `${tag} 없음`, must: [randomUUID()] })).status, 404);
-    assert.equal((await add({ q: `${tag} 빈`, must: [] })).status, 400);
+    assert.equal((await add({ q: `${tag} 빈`, must: [] })).status, 422);
     assert.equal((await add({ q: `${tag} 모양`, must: ['card-1'] })).status, 400);
   });
 

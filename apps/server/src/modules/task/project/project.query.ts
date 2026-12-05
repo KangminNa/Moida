@@ -47,15 +47,6 @@ export class ProjectQuery extends BaseQuery {
     await this.find(actor.requireSpace(), id, false);
   }
 
-  /** 앱 관리에서 연 대화의 프로젝트: 그 앱의 보관하지 않은 프로젝트 id (아직 없으면 null) */
-  async idOfApp(actor: Actor, appId: string): Promise<string | null> {
-    actor.assertOwner();
-    const [row] = await this.sql<{ id: string }[]>`
-      SELECT id FROM task.projects
-      WHERE space_id = ${actor.requireSpace()} AND app_id = ${appId} AND archived_at IS NULL`;
-    return row?.id ?? null;
-  }
-
   /**
    * 일을 빌려 줄 때 (next_jobs의 project): 그 일이 속한 대화(위 작업을 거슬러 맨 위 회차의 대화)의 프로젝트.
    * 대화가 프로젝트를 정하지 않았으면 그 대화의 앱의 프로젝트. 지도가 비었거나 보관했으면 null.
@@ -78,7 +69,7 @@ export class ProjectQuery extends BaseQuery {
       JOIN task.projects p ON p.space_id = own.space_id AND p.archived_at IS NULL
         AND (
           p.repo_id::text = own.payload->'code'->'repo'->>'id'
-          OR (p.map <> '' AND (p.id = c.project_id OR (c.project_id IS NULL AND p.app_id = c.app_id)))
+          OR (p.map <> '' AND p.id = c.project_id)
         )
       WHERE own.id = ${taskId}
       ORDER BY (p.repo_id::text = own.payload->'code'->'repo'->>'id') DESC NULLS LAST, p.created_at
@@ -105,7 +96,7 @@ export class ProjectQuery extends BaseQuery {
       JOIN task.projects p ON p.space_id = own.space_id AND p.archived_at IS NULL
         AND (
           p.repo_id::text = own.payload->'code'->'repo'->>'id'
-          OR p.id = c.project_id OR (c.project_id IS NULL AND p.app_id = c.app_id)
+          OR p.id = c.project_id
         )
       WHERE own.id = ${taskId}
       ORDER BY (p.repo_id::text = own.payload->'code'->'repo'->>'id') DESC NULLS LAST, p.created_at

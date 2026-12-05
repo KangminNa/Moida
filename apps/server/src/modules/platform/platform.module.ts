@@ -7,12 +7,11 @@ import { BlobStore } from './base/blob-store';
 import { Database } from './base/database';
 import { EventCatalog } from './base/event-catalog';
 import { Outbox } from './base/outbox';
+import { RetiredBlobsQuery } from './base/retired-blobs.query';
 import { SecretBox } from './base/secret-box';
 import { SecretRotation } from './base/secret-rotation';
 import { SensitivePolicy } from './base/sensitive-policy';
 import { CapabilityRegistry } from './capability/capability-registry';
-import { ActionChecks } from './directory/action-checks';
-import { Lookups } from './directory/lookups';
 import { ToolTextTrials } from './directory/tool-text-trials';
 import { FailedEvent } from './failed-event/failed-event';
 import { FailedEventController } from './failed-event/failed-event.api';
@@ -79,6 +78,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     Database,
     BlobStore,
     BlobSweepJob,
+    RetiredBlobsQuery,
     HealthQuery,
     NotificationQuery,
     NotificationService,
@@ -104,9 +104,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     ArchiveRestoreService,
     LibraryQuery,
     LibraryTrashService,
-    Lookups,
     HostGate,
-    ActionChecks,
     CapabilityRegistry,
     SettingKinds,
     PlatformSettings,
@@ -159,9 +157,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     ArchiveRestoreService,
     LibraryQuery,
     LibraryTrashService,
-    Lookups,
     HostGate,
-    ActionChecks,
     CapabilityRegistry,
     SettingKinds,
     ChangeStream,
@@ -181,7 +177,8 @@ export class PlatformModule implements OnModuleInit, OnApplicationBootstrap {
     private readonly notices: NoticeCatalog,
     private readonly push: NoticePushJob,
     private readonly securityPurge: SecurityLogPurgeJob,
-    private readonly gate: HostGate,
+    private readonly blobs: BlobStore,
+    private readonly retired: RetiredBlobsQuery,
   ) {}
 
   onModuleInit(): void {
@@ -192,15 +189,13 @@ export class PlatformModule implements OnModuleInit, OnApplicationBootstrap {
     this.notices.define(new NoticeKind(FailedEvent.NOTICE, '처리 실패', NoticeKind.IMMEDIATE));
     this.rotation.register('플러그인 설정', (actor) => this.plugins.resealSecrets(actor));
     this.workers.every(this.sweep, BlobSweepJob.EVERY_MS);
+    // 코드를 지운 스키마(앱 · 커뮤니티, 2026-12-05 S9)의 표가 가리키는 파일도 남긴다 (원칙 2)
+    this.blobs.registerUse(RetiredBlobsQuery.COLUMNS, (actor, hashes) =>
+      this.retired.usedBlobs(actor, hashes),
+    );
     this.workers.due(this.push);
     this.workers.every(this.securityPurge, SecurityLogPurgeJob.EVERY_MS);
-    // 기능 패키지의 입구(/api/p/…)는 앱 도메인 · 공통 앱 도메인에서도 연다 (2026-11-28: 앱 보기의 메일 구독이 "없는 주소예요"로
-    // 막히던 것). 앱 도메인의 요청은 늘 방문자라(ActorGuard) 지나가는 것은 누구나 부르는 동작(Operation.ANYONE)뿐이다
-    this.gate.openPaths([PlatformModule.PACKAGE_PATHS], true);
   }
-
-  /** 기능 패키지의 입구 */
-  static readonly PACKAGE_PATHS = /^\/api\/p\/[a-z0-9-]+\//;
 
   /** 모든 모듈이 등록을 마친 뒤: 듣는 무늬(받기 · 마감 작업 · 알림)가 이벤트 목록의 주제와 맞는지. 틀리면 서버가 뜨지 않는다 */
   onApplicationBootstrap(): void {

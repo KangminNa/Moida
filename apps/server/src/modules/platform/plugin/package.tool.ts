@@ -28,7 +28,7 @@ export class PackageTool extends BaseTool {
     this.scope =
       allow === Operation.ANYONE
         ? Actor.READ_PUBLIC
-        : allow === Operation.OWNER || allow === Operation.FUNCTION
+        : allow === Operation.OWNER
           ? PackageTool.NOBODY
           : allow;
     this.readOnly = !found.operation.writes;

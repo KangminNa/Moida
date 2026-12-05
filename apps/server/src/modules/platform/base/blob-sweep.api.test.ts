@@ -4,7 +4,7 @@ import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import { ApiClient, type TestUser } from '../../../testing/api-client';
+import { ApiClient } from '../../../testing/api-client';
 import { SystemActor } from './actor';
 import { BlobStore } from './blob-store';
 import { Database } from './database';
@@ -16,7 +16,6 @@ const DAY = 24 * 60 * 60 * 1000;
 const PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
 
 let api: ApiClient;
-let owner: TestUser;
 let dir: string;
 let store: BlobStore;
 let db: Database;
@@ -31,7 +30,7 @@ before(async () => {
   dir = await mkdtemp(join(tmpdir(), 'moida-sweep-test-'));
   process.env.MOIDA_BLOBS_DIR = dir;
   api = await ApiClient.start();
-  owner = await api.signIn();
+  await api.signIn();
   store = api.service(BlobStore);
   db = api.service(Database);
 });
@@ -57,23 +56,13 @@ describe('쓰지 않는 파일 지우기', () => {
     );
   });
 
-  test('아무도 가리키지 않는 오래된 파일만 지운다. 앱 아이콘과 새 파일은 남는다', async () => {
-    const created = await api.request('POST', '/api/apps', owner, {
-      requestId: randomUUID(),
-      name: '아이콘 앱',
-      slug: `icon-${randomUUID().slice(0, 6)}`,
-    });
-    assert.equal(created.status, 201, created.text);
-    const app = created.json() as { id: string; version: number };
-    const res = await fetch(`${api.baseUrl}/api/apps/${app.id}/icon?version=${app.version}`, {
-      method: 'PUT',
-      headers: { 'content-type': 'image/png', cookie: owner.header ?? '' },
-      body: Buffer.concat([PNG, randomBytes(32)]),
-    });
-    assert.equal(res.status, 200, await res.clone().text());
-    const [row] = await db.sql<{ icon_blob_hash: string }[]>`
-      SELECT icon_blob_hash FROM app.apps WHERE id = ${app.id}`;
-    const photo = String(row?.icon_blob_hash);
+  test('아무도 가리키지 않는 오래된 파일만 지운다. 코드를 지운 표(앱 · 커뮤니티)가 가리키는 파일과 새 파일은 남는다', async () => {
+    // 앱 · 커뮤니티의 코드는 지웠어도 표와 기록은 남는다 (2026-12-05 S9): 그 표의 파일은 platform이 지킨다
+    const photo = (await store.save(Buffer.concat([PNG, randomBytes(32)]), 'image/png')).hash;
+    const [space] = await db.sql<{ id: string }[]>`SELECT id FROM account.spaces LIMIT 1`;
+    await db.sql`
+      INSERT INTO community.app_files (space_id, app_id, blob_hash, mime, size, by_kind)
+      VALUES (${String(space?.id)}, ${randomUUID()}, ${photo}, 'image/png', 40, 'owner')`;
 
     const orphan = (await store.save(randomBytes(64), 'application/octet-stream')).hash;
     const fresh = (await store.save(randomBytes(64), 'application/octet-stream')).hash;
@@ -83,7 +72,7 @@ describe('쓰지 않는 파일 지우기', () => {
     assert.ok((await sweep()) >= 1);
     assert.equal(await store.find(orphan), null);
     assert.equal(await onDisk(orphan), false);
-    assert.notEqual(await store.find(photo), null, '앱 아이콘');
+    assert.notEqual(await store.find(photo), null, '남은 커뮤니티 표의 그림');
     assert.equal(await onDisk(photo), true);
     assert.notEqual(await store.find(fresh), null, '7일이 안 된 파일');
   });

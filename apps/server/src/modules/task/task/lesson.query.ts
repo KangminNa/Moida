@@ -41,7 +41,7 @@ export class LessonQuery extends BaseQuery {
 
   /**
    * since 뒤에 관리자가 수정 요청으로 남긴 메모 (최근 것부터 NOTES_MAX개). 사람이 정한 것만(agent_decided가 아님),
-   * 메모가 빈 것 · 신호(Lessons.SKIP)는 뺀다. 앱은 대상이 앱이면 그 앱, 아니면 대화의 앱
+   * 메모가 빈 것 · 신호(Lessons.SKIP)는 뺀다
    */
   async notes(
     actor: Actor,
@@ -51,12 +51,10 @@ export class LessonQuery extends BaseQuery {
     LessonQuery.assertSpace(actor, spaceId);
     return this.sql<LessonNoteRow[]>`
       SELECT a.id, a.action, a.target_kind, a.note, a.decided_at,
-        g.name AS agent_name, t.title AS task_title,
-        CASE WHEN a.target_kind = 'app' THEN a.target_id::text ELSE c.app_id::text END AS app_id
+        g.name AS agent_name, t.title AS task_title
       FROM task.approvals a
       LEFT JOIN task.agents g ON g.id = a.agent_id
       LEFT JOIN task.tasks t ON t.id = a.task_id
-      LEFT JOIN task.chats c ON c.id = a.chat_id
       WHERE a.space_id = ${spaceId} AND a.status = 'revision_requested' AND NOT a.agent_decided
         AND a.decided_by IS NOT NULL AND btrim(coalesce(a.note, '')) <> ''
         AND NOT (a.action = ANY(${Lessons.SKIP as string[]}::text[]))

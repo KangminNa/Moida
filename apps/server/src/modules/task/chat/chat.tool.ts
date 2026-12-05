@@ -29,7 +29,7 @@ export class AskAgentTool extends BaseTool {
       },
       goal: { type: 'string', maxLength: Chat.GOAL_MAX },
       project: { type: 'string', maxLength: 400 },
-      deliver: { type: 'string', enum: ['html', 'blog', 'browser', 'code'] },
+      deliver: { type: 'string', enum: ['html', 'browser', 'code'] },
       wait_seconds: { type: 'integer', minimum: 0, maximum: AskAgentInput.WAIT_MAX },
     },
     required: ['request_id', 'message'],

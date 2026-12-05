@@ -1,7 +1,7 @@
-import { ChangeSignal, Conflict, Database, Rule, TableRepository } from '../../platform';
+import { ChangeSignal, Rule, TableRepository } from '../../platform';
 import type { Agent } from '../agent/agent';
 import { taskEvents, taskRuns, tasks } from '../task.schema';
-import type { OutputRow, TaskRow, TaskRunNew, TaskRunRow, TaskStatus } from '../task.tables';
+import type { TaskRow, TaskRunNew, TaskRunRow, TaskStatus } from '../task.tables';
 import { type AfterOrderRow, type AfterSiblingRow, SubtaskAfter } from './subtask-after.policy';
 import type { VerifyRow } from './subtask-verify.policy';
 import { Task } from './task';
@@ -11,8 +11,6 @@ import type { TaskKind } from './task-kinds';
 // task.tasks + task_events ↔ Task. 불러오기·잠그기·저장(바뀐 칸만)은 기반이 하고, 여기에는 대기열 SQL과 실행 기록이 있다.
 export class TaskRepository extends TableRepository<TaskRow, Task> {
   /** 한 페이지에 대기 · 실행 · 기다림 중인 일은 하나 (DB의 부분 유일 인덱스) */
-  private static readonly ONE_OPEN_PAGE = 'tasks_one_open_page';
-  private static readonly ONE_OPEN_APP_CODE = 'tasks_one_open_app_code';
   /** 작업 기록의 휴지통에 넣을 수 있는 상태 (DB CHECK tasks_trash_finished와 같다) */
   private static readonly FINISHED: readonly TaskStatus[] = ['done', 'failed', 'cancelled'];
 
@@ -97,15 +95,6 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
       status: [Task.RUNNING, Task.WAITING],
     });
     return rows.filter((t) => t.holdsCode);
-  }
-
-  /** 이 페이지를 고치는 일(payload.page.pageId)이 아직 끝나지 않았는가 (스케줄이 건너뛸 때) */
-  async hasOpenPage(spaceId: string, pageId: string): Promise<boolean> {
-    const [row] = await this.sql`
-      SELECT 1 FROM task.tasks
-      WHERE space_id = ${spaceId} AND payload->'page'->>'pageId' = ${pageId}
-        AND status = ANY(${[Task.QUEUED, Task.RUNNING, Task.WAITING]}::text[]) LIMIT 1`;
-    return row !== undefined;
   }
 
   /** 에이전트 없는 일의 종류 하나를 payload의 도구로 거른다 */
@@ -312,14 +301,6 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
       INSERT INTO task.tasks ${this.sql(task.unsaved as never)}
       ON CONFLICT (space_id, request_id) DO NOTHING
       RETURNING *`.catch((error: unknown) => {
-      // 한 페이지를 고치는 일은 한 번에 하나 (자라는 페이지, 2차 5단계)
-      if (Database.isUniqueViolation(error, TaskRepository.ONE_OPEN_PAGE))
-        throw new Conflict('이 페이지를 고치는 일이 이미 돌고 있어요. 끝난 뒤에 다시 맡겨 주세요');
-      // 한 앱의 코드를 고치는 일도 한 번에 하나 (스토어 1-6)
-      if (Database.isUniqueViolation(error, TaskRepository.ONE_OPEN_APP_CODE))
-        throw new Conflict(
-          '이 앱의 코드를 고치는 일이 이미 돌고 있어요. 끝난 뒤에 다시 맡겨 주세요',
-        );
       throw error;
     });
     if (!row) return false;
@@ -375,20 +356,6 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
     await ChangeSignal.send(this.sql, [
       new ChangeSignal(task.spaceId, TaskRepository.LOGGED, task.id),
     ]);
-  }
-
-  /**
-   * 만들기 작업의 마지막 실행이 올린 결과물 (휴지통 제외, 이름 순). 만들기가 아니면 null.
-   * 끝난 작업을 페이지로 알릴 때 읽는다 (PageOrder)
-   */
-  async madeBy(task: Task): Promise<readonly OutputRow[] | null> {
-    if (task.makeMaterials === null) return null;
-    return this.sql<OutputRow[]>`
-      SELECT o.* FROM task.outputs o
-      WHERE o.task_id = ${task.id} AND o.deleted_at IS NULL AND NOT o.shot
-        AND o.run_id = (
-          SELECT id FROM task.task_runs WHERE task_id = ${task.id} ORDER BY seq DESC LIMIT 1)
-      ORDER BY o.name`;
   }
 
   /**

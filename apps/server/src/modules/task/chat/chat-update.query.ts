@@ -129,18 +129,17 @@ export class ChatUpdateQuery extends BaseQuery {
   }
 
   /**
-   * 관리자의 상태판 (대화 목록 · 상세): 공간의 대화 limit개, chatId를 주면 그 대화 하나, appId를 주면 그 앱의 대화만 (스토어 2단계).
+   * 관리자의 상태판 (대화 목록 · 상세): 공간의 대화 limit개, chatId를 주면 그 대화 하나.
    * q를 주면 제목이나 관리자가 보낸 메시지(회차의 지시, 서버가 연 회차는 빼고)에 그 글자가 든 대화만 (Moida 2 S6)
    */
   ownerBoard(
     actor: Actor,
     chatId: string | null,
     limit = ChatUpdateQuery.BOARD,
-    appId: string | null = null,
     q: string | null = null,
   ) {
     actor.assertOwner();
-    return this.board(actor.requireSpace(), null, chatId, null, limit, appId, q);
+    return this.board(actor.requireSpace(), null, chatId, null, limit, q);
   }
 
   private async lastNumber(spaceId: string): Promise<number> {
@@ -185,7 +184,6 @@ export class ChatUpdateQuery extends BaseQuery {
     chatId: string | null,
     project: string | null,
     limit = ChatUpdateQuery.BOARD,
-    appId: string | null = null,
     q: string | null = null,
   ): Promise<ChatBoardRow[]> {
     const sql = this.sql;
@@ -219,7 +217,6 @@ export class ChatUpdateQuery extends BaseQuery {
         ${device === null ? sql`` : sql`AND c.device_id = ${device}`}
         ${chatId === null ? sql`` : sql`AND c.id = ${chatId}`}
         ${project === null ? sql`` : sql`AND c.project = ${project}`}
-        ${appId === null ? sql`` : sql`AND c.app_id = ${appId}`}
         ${q === null ? sql`` : this.matching(q)}
       ORDER BY c.pinned_at DESC NULLS LAST, c.updated_at DESC, c.id DESC LIMIT ${limit}`;
   }

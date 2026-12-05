@@ -1,10 +1,9 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { extname } from 'node:path';
-import { SHOT_LIBRARY } from './shot-library';
 
 // 결과 화면 찍기의 웹 서버 (2026-11-28). 묶음의 파일을 메모리에 들고 127.0.0.1의 빈 포트에서만 답한다 (찍는 동안만 뜬다).
-// _/moida.js(옛 이름 _/cairn.js)는 예시 데이터로 채운 것(SHOT_LIBRARY). 그림처럼 내용을 받지 못한 파일(앞 버전의 그림)은
+// 그림처럼 내용을 받지 못한 파일(한도를 넘은 것)은
 // 1×1 투명 그림이나 빈 글로 답한다: 묶음에는 있으니 찍기가 "없는 파일"로 세지 않게. 그 밖의 경로는 404
 export class ShotSite {
   private static readonly TYPES: Readonly<Record<string, string>> = {
@@ -27,7 +26,6 @@ export class ShotSite {
     '.txt': 'text/plain; charset=utf-8',
     '.md': 'text/plain; charset=utf-8',
   };
-  private static readonly LIBRARY = new Set(['_/moida.js', '_/cairn.js']);
   /** 1×1 투명 PNG */
   private static readonly PIXEL = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==',
@@ -52,7 +50,6 @@ export class ShotSite {
         res.writeHead(status, { 'content-type': as, 'cache-control': 'no-store' });
         res.end(body);
       };
-      if (ShotSite.LIBRARY.has(name)) return send(200, SHOT_LIBRARY, ShotSite.TYPES['.js']);
       const body = files.get(name);
       if (body !== undefined) return send(200, body);
       if (known.has(name)) return send(200, type.startsWith('image/') ? ShotSite.PIXEL : '');

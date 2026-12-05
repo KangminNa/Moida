@@ -1,5 +1,4 @@
 import {
-  Actor,
   type CodeMail,
   RuleViolation,
   type SettingChangeInput,
@@ -36,7 +35,6 @@ export class ScheduleEdit {
       'run_at',
       'time_zone',
       'instruction',
-      'page_id',
       'destination',
       'deliver',
       'mail',
@@ -89,11 +87,8 @@ export class ScheduleEdit {
   }
 
   private async assertRefs(settings: Partial<Unchecked<ScheduleRow>>, self: string | null = null) {
-    const agent = settings.agent_id
-      ? await new AgentRepository(this.tx).load(this.spaceId, settings.agent_id)
-      : null;
-    if (settings.page_id && agent && !agent.scopes.includes(Actor.MAKE))
-      throw new RuleViolation('페이지의 새 버전은 만들기(make) 권한이 있는 에이전트가 맡아요');
+    // 담당은 있는 에이전트여야 한다 (없으면 NotFound)
+    if (settings.agent_id) await new AgentRepository(this.tx).load(this.spaceId, settings.agent_id);
     if (settings.after_id) {
       const schedules = new ScheduleRepository(this.tx);
       await schedules.load(this.spaceId, settings.after_id);

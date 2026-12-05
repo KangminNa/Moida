@@ -6,10 +6,9 @@
 //   3. 콘솔 메뉴(app/admin/menu.tsx의 href)와 app/admin/<주소>/page.tsx가 하나씩 맞는다
 //   4. 웹은 서버 응답 모양을 손으로 적지 않는다: app/_lib/types.ts에는 HAND_WRITTEN_TYPES(오류 모양)만.
 //      응답 타입은 서버 view에서 import type으로 만든다 (ReturnType<XxxView['toJSON']>, app/_<모듈>/types.ts)
-//   5. 웹의 최상위 경로(app/의 폴더 · (묶음) 안의 폴더, next.config의 rewrites)는 앱 주소로 못 쓰는 이름(App.RESERVED)이다:
-//      빠지면 그 이름의 앱 주소(/<앱>)가 웹의 화면에 가려진다 (docs/스토어.md 8.7)
+//   5. 웹의 최상위 경로(app/의 폴더 · (묶음) 안의 폴더, next.config의 rewrites)는 화면 머리글 목록(WEB_ROUTES)에 있다
 //   6. compose의 에이전트(worker)은 서버와 같은 파일 저장소(blob-data · MOIDA_BLOBS_DIR)를 붙인다: 이벤트를 받는 쪽이 파일을 읽고 쓴다.
-//      빠지면 에이전트가 서버가 받은 파일을 찾지 못한다 (2026-11-23 배포 서버: task.app_code.built가 "파일을 찾을 수 없어요"로 멈춤)
+//      빠지면 에이전트가 서버가 받은 파일을 찾지 못한다 (2026-11-23 배포 서버: 이벤트가 "파일을 찾을 수 없어요"로 멈춤)
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, relative, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -34,12 +33,6 @@ const TESTED_ELSEWHERE = {
   'task/task/task.api.ts': 'task/task.api.test.ts',
   // 알림은 알리는 모듈의 흐름에서 (platform은 무엇을 알리는지 모른다): 지울 만한 wiki 알림
   'platform/notice/notification.api.ts': 'vault/wiki-score/wiki-score.api.test.ts',
-  // 페이지는 만들기 작업(task) → 이벤트 → app을 잇는 흐름이라 모듈을 가로지르는 시험 폴더에서
-  'app/page/page.api.ts': '../testing/page.api.test.ts',
-  // 앱 코드 (스토어 1-6): AI 작업(task) → 이벤트 → 버전 흐름을 함께 시험해 모듈 밖에 둔다
-  'app/app-code/app-code.api.ts': '../testing/app-code.api.test.ts',
-  // 앱 함수 (docs/앱함수.md): 함수 칸의 입구는 호출 토큰이 있어야 해서 함수를 부르는 흐름 안에서 함께 시험한다
-  'community/function/fn-gate.api.ts': 'community/function/app-function.api.test.ts',
   // 검색 발전 루프 (docs/검색.md 13c): 루프 일 → 일 요청 이벤트(task) → 작업 토큰의 도구 흐름을 함께 시험해 모듈 밖에 둔다
   'search/loop/loop.api.ts': '../testing/search-loop.api.test.ts',
   // 구독 · 요청 글 · 구독 메일 · 수집은 한 흐름 (요청 → 수집 일 → 회차 → 메일 → 해지)
@@ -134,8 +127,8 @@ function checkWebTypes() {
       );
 }
 
-/** 앱 주소의 모양 (App.SLUG와 같다): 점 · 밑줄이 든 이름(_next · sw.js · rss.xml)은 앱 주소가 될 수 없어 보지 않는다 */
-const APP_SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+/** 경로 이름의 모양: 점 · 밑줄이 든 이름(_next · sw.js · rss.xml)은 화면 경로가 아니라 보지 않는다 */
+const ROUTE_NAME = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 
 /** 웹의 최상위 경로 이름: app/의 폴더와 (묶음) 안의 폴더 ([동적]과 _비공개 폴더는 빼고), 파일 경로 · rewrites의 첫 칸 */
 function topRoutes() {
@@ -151,30 +144,13 @@ function topRoutes() {
   visit(webAppDir);
   const config = readFileSync(join(root, 'apps/web/next.config.ts'), 'utf8');
   for (const [, first] of config.matchAll(/source:\s*'\/([^/:'(]+)/g)) names.add(first);
-  return [...names].filter((n) => APP_SLUG.test(n));
-}
-
-function checkReserved() {
-  const file = join(modulesDir, 'app/app/app.ts');
-  const block = /static readonly RESERVED[^=]*=\s*\[([^\]]*)\]/.exec(
-    readFileSync(file, 'utf8'),
-  )?.[1];
-  if (!block) {
-    problems.push(`${at(file)} App.RESERVED를 찾지 못했어요`);
-    return;
-  }
-  const reserved = new Set([...block.matchAll(/'([^']+)'/g)].map((m) => m[1]));
-  for (const name of topRoutes())
-    if (!reserved.has(name))
-      problems.push(
-        `웹의 최상위 경로 /${name}이(가) App.RESERVED에 없어요 (${at(file)}): 그 이름의 앱 주소가 화면에 가려진다`,
-      );
+  return [...names].filter((n) => ROUTE_NAME.test(n));
 }
 
 /**
- * screen-headers.ts의 WEB_ROUTES(화면 머리글을 붙이는 웹의 최상위 경로, 스토어 1-6)가 웹의 최상위 경로를 모두 담는가.
- * 빠지면 그 화면에 frame-ancestors 'none' · X-Frame-Options가 붙지 않는다 (앱 화면으로 여겨진다).
- * /pages · /share는 서버가 격리 머리글을 붙여 내는 경로라 SERVER_ISOLATED_ROUTES에 따로 적는다
+ * screen-headers.ts의 WEB_ROUTES(화면 머리글을 붙이는 웹의 최상위 경로)가 웹의 최상위 경로를 모두 담는가.
+ * 빠지면 그 화면에 frame-ancestors 'none' · X-Frame-Options가 붙지 않는다.
+ * /share는 서버가 격리 머리글을 붙여 내는 경로라 SERVER_ISOLATED_ROUTES에 따로 적는다
  */
 function checkWebRoutes() {
   const file = join(root, 'apps/web/app/_lib/screen-headers.ts');
@@ -197,7 +173,7 @@ function checkWebRoutes() {
 /** compose 파일에서 서비스 하나의 줄들 (들여쓰기 두 칸의 "<이름>:"부터 다음 서비스 앞까지) */
 function serviceBlock(text, name) {
   const lines = text.split('\n');
-  const start = lines.findIndex((line) => line === `  ${name}:`);
+  const start = lines.indexOf(`  ${name}:`);
   if (start < 0) return null;
   const rest = lines.slice(start + 1);
   const end = rest.findIndex((line) => /^ {0,2}\S/.test(line) && !line.trimStart().startsWith('#'));
@@ -228,7 +204,6 @@ checkNames(files);
 checkTests(files);
 checkMenu();
 checkWebTypes();
-checkReserved();
 checkWebRoutes();
 checkCompose();
 

@@ -25,13 +25,6 @@ export class ProjectRepository extends TableRepository<ProjectRow, Project> {
     }
   }
 
-  /** 앱의 프로젝트를 잠근다 (앱마다 하나, 보관한 것도). 없으면 null */
-  async lockByApp(appId: string): Promise<Project | null> {
-    const [row] = await this.sql<ProjectRow[]>`
-      SELECT * FROM task.projects WHERE app_id = ${appId} FOR UPDATE`;
-    return row ? this.toEntity(row) : null;
-  }
-
   /** 그 주소를 쓰는 보관하지 않은 프로젝트가 있는가 (except는 빼고) */
   async slugTaken(spaceId: string, slug: string, except: string | null): Promise<boolean> {
     const [row] = await this.sql<{ id: string }[]>`

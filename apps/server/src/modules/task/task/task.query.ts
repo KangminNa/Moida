@@ -293,7 +293,7 @@ export class TaskQuery extends BaseQuery {
             AND NOT o.shot AND o.task_id IN (
               WITH RECURSIVE down AS (SELECT id, payload FROM tree UNION ALL
                 SELECT c.id, c.payload FROM task.tasks c JOIN down ON c.parent_id = down.id)
-              SELECT id FROM down WHERE NOT coalesce(payload ? 'appCode', false))) AS open
+              SELECT id FROM down)) AS open
       FROM task.tasks t WHERE t.space_id = ${spaceId} AND t.id = ${id}`;
     const done = root ? RunLineage.settledOf(root, root.recorded, root.open) : null;
     return done === null || !root ? null : new SettledFlow(RunLineage.flowOf(root), done);

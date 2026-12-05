@@ -12,11 +12,9 @@ import {
   ORIGINS_SITE,
   PLUG_API,
   PLUG_TOOL,
-  PUBLISH_ROW,
   PUBLISH_SITE,
   RAISE_LIMIT,
   SETTING_CHANGE,
-  SHOW_APP_CODE,
   START_CODE,
 } from '../../_task/labels';
 import { APPROVAL_TOPICS, readPages, useAgents } from '../../_task/live';
@@ -31,7 +29,7 @@ const CHAT_RESULT = 'task.chat.result';
 /**
  * 칸반의 열: 승인할 때 관리자가 무엇을 하는지로 나눈다 (2026-11-24). 동작이 어느 열에도 없으면 마지막 열(직접 할 것)에 둔다.
  *   결과 확인     대화의 결과 카드: 고른 것만 남긴다
- *   내보내기 · 실행 밖으로 나가거나 되돌리기 어려운 동작: 공개 · 발행 · 버튼 누르기 · 머지 · 코드 작업
+ *   내보내기 · 실행 밖으로 나가거나 되돌리기 어려운 동작: 버튼 누르기 · 머지 · 코드 작업 · API 부르기
  *   설정 바꾸기   AI가 제안한 바뀔 값: 바뀐 점 줄을 보고 승인
  *   직접 할 것    관리자가 먼저 무언가 해야 하는 것: 로그인 · 목표 실행의 다음 걸음
  */
@@ -40,7 +38,7 @@ const COLUMNS: readonly { key: string; title: string; actions: readonly string[]
   {
     key: 'out',
     title: '내보내기 · 실행',
-    actions: [PUBLISH_ROW, SHOW_APP_CODE, PUBLISH_SITE, MERGE_PULL, START_CODE, CALL_API],
+    actions: [PUBLISH_SITE, MERGE_PULL, START_CODE, CALL_API],
   },
   {
     key: 'setting',

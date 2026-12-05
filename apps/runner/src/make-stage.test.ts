@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
 import { describe, test } from 'node:test';
 import { AgentUser } from './agent-user';
 import { ClaudeCli } from './claude-cli';
@@ -10,8 +10,6 @@ import { Json } from './json';
 import { MakeMaterials } from './make-materials';
 import { MakeStage } from './make-stage';
 import type { MoidaServer } from './moida-server';
-import { PageBase } from './page-base';
-import { PromptPack } from './prompt-pack';
 import { Redactor, RunLog } from './redactor';
 import { RunnerConfig } from './runner-config';
 
@@ -57,7 +55,7 @@ describe('만들기 작업', () => {
     assert.equal(general.makePayload, null);
   });
 
-  test('웹 검색은 작업 토큰이 있는 모든 일에 연다 (페이지 일 표시는 그대로 읽는다)', async () => {
+  test('웹 검색은 작업 토큰이 있는 모든 일에 연다', async () => {
     const raw = (payload: object) =>
       Json.parse(
         JSON.stringify({
@@ -67,10 +65,7 @@ describe('만들기 작업', () => {
           run_token: 'moida_run_x',
         }),
       ) as Json;
-    const page = Job.from(raw({ page: { title: '서울 데이트 코스' } }));
     const plain = Job.from(raw({ make: { outputs: [], wikis: [] } }));
-    assert.deepEqual([page.page, plain.page], [true, false]);
-    assert.equal(page.withBrief('# 페이지').page, true, '단락을 더해도 그대로');
     const toolsOf = async (job: Job) => {
       const cli = new ClaudeCli(
         'claude',
@@ -83,9 +78,8 @@ describe('만들기 작업', () => {
       await workspace.remove();
       return [args[args.indexOf('--tools') + 1], args.includes('WebSearch')];
     };
-    assert.deepEqual(await toolsOf(page), ['Read,Write,Edit,WebSearch', true]);
     assert.deepEqual(await toolsOf(plain), ['Read,Write,Edit,WebSearch', true]);
-    // 다른 종류의 일은 page를 적어도 페이지 일이 아니다. 웹 검색은 열린다
+    // 다른 종류의 일도 웹 검색은 열린다
     const general = Job.from(
       Json.parse(
         JSON.stringify({
@@ -96,7 +90,6 @@ describe('만들기 작업', () => {
         }),
       ) as Json,
     );
-    assert.equal(general.page, false);
     assert.deepEqual(await toolsOf(general), ['Read,Write,Edit,WebSearch', true]);
     // 작업 토큰이 없는 일(연결 확인)은 도구가 없다
     const probe = Job.from(
@@ -115,75 +108,6 @@ describe('만들기 작업', () => {
   });
 });
 
-describe('자라는 페이지의 지금 판 (page_base)', () => {
-  const base = (body: object) => PageBase.from(Json.of(body));
-
-  test('고칠 페이지가 없으면 null. 디스크에 쓰기 전에 파일 이름을 다시 본다', () => {
-    assert.equal(base({ page_id: null, files: [] }), null);
-    const page = base({
-      page_id: id(5),
-      title: '현황판',
-      direction: '매주 채워요',
-      seq: 3,
-      files: [
-        { name: 'index.html', text: '<p>3판</p>' },
-        { name: '../up.html', text: 'x' },
-        { name: '.hidden', text: 'x' },
-        { name: 'a\nb', text: 'x' },
-        { name: 'logo.png', text: null },
-      ],
-    });
-    assert.ok(page);
-    assert.deepEqual(
-      page.files.map((f) => f.name),
-      ['index.html', 'logo.png'],
-    );
-    assert.deepEqual([page.title, page.direction, page.seq], ['현황판', '매주 채워요', 3]);
-    assert.match(page.listing, /^- index\.html\n- logo\.png \(그대로 남아요/);
-  });
-
-  test('글 파일만 inputs/page/에 쓰고, 지시문은 바뀐 파일만 내라고 알린다', async () => {
-    const dir = await mkdtemp(join(tmpdir(), 'moida-page-base-'));
-    try {
-      const page = base({
-        page_id: id(6),
-        title: '여행 지도',
-        direction: '도시별로 묶어요',
-        seq: 2,
-        files: [
-          { name: 'index.html', text: '<p>2판</p>' },
-          { name: 'data.json', text: '{"a":1}' },
-          { name: 'photo.jpg', text: null },
-        ],
-      });
-      assert.ok(page);
-      const into = await page.writeTo(dir);
-      assert.equal(into, join(dir, 'page'));
-      assert.deepEqual((await readdir(into)).sort(), ['data.json', 'index.html']);
-      assert.equal(await readFile(join(into, 'index.html'), 'utf8'), '<p>2판</p>');
-
-      const pack = PromptPack.read(resolve(__dirname, '../../../skills'));
-      const growing = pack.fill('make', {
-        page: true,
-        base: into,
-        baseTitle: page.title,
-        baseSeq: page.seq,
-        baseFiles: page.listing,
-        direction: page.direction,
-      });
-      assert.match(growing, /# 고칠 페이지: 여행 지도 \(지금 버전 2\)/);
-      assert.match(growing, /바뀐 파일만 결과물 폴더에 내요/);
-      assert.match(growing, /## 이 페이지의 방향[^\n]*\n도시별로 묶어요/);
-      assert.doesNotMatch(growing, /index\.html을 꼭/, '고치는 일은 문을 다시 내지 않아도 된다');
-      const fresh = pack.fill('make', { page: true });
-      assert.match(fresh, /index\.html을 꼭 만들어요/);
-      assert.doesNotMatch(fresh, /고칠 페이지/);
-    } finally {
-      await rm(dir, { recursive: true, force: true });
-    }
-  });
-});
-
 describe('만들기 작업의 검사 (검증 고리 V)', () => {
   const makeJob = (n: number, payload: object) =>
     Job.from(
@@ -197,11 +121,7 @@ describe('만들기 작업의 검사 (검증 고리 V)', () => {
       ) as Json,
     );
   /** 자리를 열고(self) 검사를 돌린다. made: AI가 outputs에 둔 것 */
-  const checksOf = async (
-    job: Job,
-    made: (outputs: string) => Promise<void>,
-    page: PageBase | null = null,
-  ) => {
+  const checksOf = async (job: Job, made: (outputs: string) => Promise<void>) => {
     const work = await mkdtemp(join(tmpdir(), 'moida-make-check-'));
     const config = new RunnerConfig(
       'http://moida',
@@ -215,7 +135,7 @@ describe('만들기 작업의 검사 (검증 고리 V)', () => {
       AgentUser.parse('self'),
       work,
     );
-    const server = { pageBase: async () => page } as unknown as MoidaServer;
+    const server = {} as unknown as MoidaServer;
     const redactor = new Redactor([]);
     const stage = new MakeStage(
       job,
@@ -256,32 +176,15 @@ describe('만들기 작업의 검사 (검증 고리 V)', () => {
     assert.deepEqual(made, [{ name: '결과물 파일', ok: true, how: '2개', tail: '' }]);
   });
 
-  test('새 페이지는 문(index.html)도 본다. 고치는 페이지는 바뀐 파일만 내도 된다', async () => {
-    const fresh = makeJob(91, { page: { title: '데이트 코스' } });
-    const noDoor = await checksOf(fresh, (dir) => writeFile(join(dir, 'style.css'), 'p{}'));
+  test('낸 HTML · CSS는 디자인 기준을 본다 (P4)', async () => {
+    const plain = makeJob(91, { make: { outputs: [], wikis: [] } });
+    const styled = await checksOf(plain, (dir) => writeFile(join(dir, 'style.css'), 'p{}'));
     assert.deepEqual(
-      noDoor.map((c) => [c.name, c.ok, c.how]),
+      styled.map((c) => [c.name, c.ok, c.how]),
       [
         ['결과물 파일', true, '1개'],
-        ['index.html', false, '없음'],
-        // 디자인 기준은 앱만이 아니라 모든 만들기 일의 HTML · CSS에 (P4)
         ['디자인 기준', true, '1개 통과'],
       ],
-    );
-    assert.match(noDoor[1]?.tail ?? '', /index\.html가 문이에요/);
-    const door = await checksOf(fresh, (dir) => writeFile(join(dir, 'index.html'), '<p>문</p>'));
-    assert.deepEqual(
-      door.map((c) => c.ok),
-      [true, true, true],
-    );
-    const base = PageBase.from(
-      Json.of({ page_id: id(7), title: '현황판', direction: '', seq: 2, files: [] }),
-    );
-    const growing = makeJob(92, { page: { pageId: id(7) } });
-    const changed = await checksOf(growing, (dir) => writeFile(join(dir, 'data.json'), '{}'), base);
-    assert.deepEqual(
-      changed.map((c) => c.name),
-      ['결과물 파일'],
     );
   });
 });

@@ -1,7 +1,6 @@
 import type {
   AgentRow,
   ChatUpdateRow,
-  ExternalToolRow,
   OutputRow,
   ProfileNoteRow,
   ProjectRow,

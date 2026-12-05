@@ -22,7 +22,9 @@ export class ReaderGuard implements CanActivate {
   async canActivate(context: ExecutionContext): Promise<boolean> {
     const request = context.switchToHttp().getRequest<HttpRequest>();
     if (!ReaderGuard.READS.has(request.method.toUpperCase())) ReaderGuard.assertSameSite(request);
-    if (!(request.actor instanceof VisitorActor) || !request.siteSpaceId) return true;
+    // ActorGuard는 방문자면 request.actor를 비워 둔다 (current-actor가 방문자로 채운다)
+    const visitor = request.actor === undefined || request.actor instanceof VisitorActor;
+    if (!visitor || !request.siteSpaceId) return true;
     const token = Cookies.read(request, ReaderSession.COOKIE);
     if (!token) return true;
     const reader = await this.query.actorFor(token, request.siteSpaceId);

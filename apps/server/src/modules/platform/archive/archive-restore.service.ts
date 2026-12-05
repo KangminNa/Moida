@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import type { Actor } from '../base/actor';
 import { BaseService } from '../base/base-service';
 import { BlobStore } from '../base/blob-store';
@@ -17,7 +17,6 @@ import { type ArchivePart, ArchiveReport } from './archive-part';
 export class ArchiveRestoreService extends BaseService {
   private static readonly LOCK = 'platform.archive.restore';
   private static readonly UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-  private readonly log = new Logger('복원');
 
   constructor(
     db: Database,
@@ -55,21 +54,7 @@ export class ArchiveRestoreService extends BaseService {
       for (const part of parts) written.push(...(await part.write(tx, spaceId)));
       return written;
     });
-    return ArchiveRestoreService.report(parts, [...notes, ...(await this.afterRestore())]);
-  }
-
-  /** 커밋한 뒤 모듈의 복원 뒤 일. 실패는 알림 한 줄과 로그로 남기고 복원은 그대로 둔다 (모듈이 다음 시작 때 다시 한다) */
-  private async afterRestore(): Promise<string[]> {
-    const notes: string[] = [];
-    for (const [name, run] of this.archive.afterRestoreSteps()) {
-      try {
-        notes.push(...(await run()));
-      } catch (error) {
-        this.log.error(`복원 뒤 ${name}의 일을 하지 못했어요`, error);
-        notes.push(`${name}: 복원 뒤 정리를 하지 못했어요. 서버를 다시 시작하면 다시 해요`);
-      }
-    }
-    return notes;
+    return ArchiveRestoreService.report(parts, notes);
   }
 
   /**

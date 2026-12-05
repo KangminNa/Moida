@@ -32,8 +32,6 @@ export class SubtaskOrder extends BaseRequest {
     readonly refs: readonly string[] | null,
     /** 받을 것: 하위 작업이 돌려줄 결과의 형식 (D1, 2026-11-17). 하위 작업의 deliver, 위 작업의 subtask_results[].deliver */
     readonly deliver: string | null,
-    /** make 일의 결과를 이 앱 코드의 새 버전으로 (payload.appCode, 스토어 1-6b). 다른 일에는 없다 */
-    readonly appId: string | null,
     /** 이 일의 모델 (haiku · sonnet · opus, 맡기는 일의 모델 이하, ModelTier). 없으면 팀원의 설정 */
     readonly model: string | null,
     /** 이 일을 돌릴 엔진 (2026-11-28, engines.json의 이름). 없으면 에이전트의 도구. 지금 돌릴 러너가 있는지는 TaskService가 본다 (TaskEngine) */
@@ -82,7 +80,6 @@ export class SubtaskOrder extends BaseRequest {
       f.optionalTextList('paths', SubtaskOrder.PATHS_SHAPE, SubtaskOrder.PATH_SHAPE),
       f.optionalTextList('refs', SubtaskOrder.REFS_SHAPE, SubtaskOrder.REF_SHAPE),
       f.optionalText('deliver', SubtaskOrder.DELIVER_MAX),
-      f.optionalText('app_id', 36) === null ? null : f.uuid('app_id'),
       f.optionalText('model', 20),
       f.optionalText('engine', 20),
       f.optionalTextList('after', SubtaskOrder.AFTER_MAX, 200) ?? [],

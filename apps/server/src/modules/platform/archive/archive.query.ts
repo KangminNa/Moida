@@ -25,7 +25,7 @@ class RestoreStep {
 // 비밀값(기기, 토큰, 로그인, 비밀 설정)은 어느 모듈도 파일에 넣지 않는다.
 // 복원도 같은 방식이다: 내용을 가진 모듈이 자기 파일을 읽는 방법을 등록한다 (ArchiveRestoreService가 돌린다).
 //
-//   archive.registerRestore('blog', (files) => PostRestore.read(files), ['vault']);
+//   archive.registerRestore('vault', (files) => VaultRestore.read(files));
 @Injectable()
 export class ArchiveQuery extends BaseQuery {
   /** 앞부분의 `moida_format` 값 */
@@ -33,7 +33,6 @@ export class ArchiveQuery extends BaseQuery {
 
   private readonly sources = new Map<string, (actor: Actor) => Promise<readonly ArchiveFile[]>>();
   private readonly restores = new Map<string, RestoreStep>();
-  private readonly afters = new Map<string, () => Promise<readonly string[]>>();
 
   register(name: string, files: (actor: Actor) => Promise<readonly ArchiveFile[]>): void {
     if (this.sources.has(name)) throw new Error(`이미 등록된 보관 파일이에요: ${name}`);
@@ -48,20 +47,6 @@ export class ArchiveQuery extends BaseQuery {
   ): void {
     if (this.restores.has(name)) throw new Error(`이미 등록된 복원이에요: ${name}`);
     this.restores.set(name, new RestoreStep(read, after));
-  }
-
-  /**
-   * 복원이 커밋된 뒤 모듈이 한 번 더 할 일 (2026-11-29: 옛 백업의 템플릿 앱을 서버 재시작 전에 전환).
-   * 복원 트랜잭션 밖에서 돌고, 돌려준 글은 복원 결과의 알림이 된다. 실패해도 복원은 그대로다 (다음 시작 때 다시)
-   */
-  registerAfterRestore(name: string, run: () => Promise<readonly string[]>): void {
-    if (this.afters.has(name)) throw new Error(`이미 등록된 복원 뒤 일이에요: ${name}`);
-    this.afters.set(name, run);
-  }
-
-  /** 등록한 복원 뒤 일 (이름 → 할 일) */
-  afterRestoreSteps(): ReadonlyMap<string, () => Promise<readonly string[]>> {
-    return this.afters;
   }
 
   /** 등록한 복원을 들여올 순서대로 */

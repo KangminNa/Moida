@@ -26,9 +26,9 @@ function refsOf(f: RequestFields, body: Record<string, unknown>): readonly RefPi
 }
 
 /**
- * POST /api/chats { requestId, message, goal?, project?, deliver?, refs?, appId?, projectId? }. 대화와 첫 메시지를 함께. 같은 requestId는 처음 만든 대화.
- * 상대는 늘 대표 (O-2): 예전 화면이 보내는 agentId는 읽지 않는다. appId: 앱 관리에서 연 대화의 앱 (스토어 2단계, 정하면 그대로).
- * projectId: 대화의 프로젝트 (docs/운영.md 13.2, 열 때만. 비우면 앱 대화는 그 앱의 프로젝트)
+ * POST /api/chats { requestId, message, goal?, project?, deliver?, refs?, projectId? }. 대화와 첫 메시지를 함께. 같은 requestId는 처음 만든 대화.
+ * 상대는 늘 대표 (O-2): 예전 화면이 보내는 agentId는 읽지 않는다.
+ * projectId: 대화의 프로젝트 (docs/운영.md 13.2, 열 때만)
  */
 export class CreateChatInput extends BaseRequest {
   private constructor(
@@ -40,7 +40,6 @@ export class CreateChatInput extends BaseRequest {
     /** 받을 것 (html · blog · browser · code, 비우면 대화 답. ChatResult.deliverOf가 본다) */
     readonly deliver: string | null,
     readonly refs: readonly RefPick[],
-    readonly appId: string | null,
     readonly projectId: string | null,
   ) {
     super();
@@ -58,17 +57,15 @@ export class CreateChatInput extends BaseRequest {
           f.optionalText('project', 400),
           f.optionalText('deliver', 20),
           refsOf(f, body),
-          body.appId === undefined || body.appId === null ? null : f.uuid('appId'),
           body.projectId === undefined || body.projectId === null ? null : f.uuid('projectId'),
         ),
     );
   }
 }
 
-/** GET /api/chats?app=<앱 id>: 그 앱의 대화만 (스토어 2단계). 없으면 모든 대화 */
+/** GET /api/chats?q=: 찾기. 없으면 모든 대화 */
 export class ListChatsInput extends BaseRequest {
   private constructor(
-    readonly appId: string | null,
     /** 찾기 (Moida 2 S6): 제목이나 관리자가 보낸 메시지에 든 글자 */
     readonly q: string | null,
   ) {
@@ -79,11 +76,7 @@ export class ListChatsInput extends BaseRequest {
     const body = (query ?? {}) as Record<string, unknown>;
     return BaseRequest.read(
       body,
-      (f) =>
-        new ListChatsInput(
-          body.app === undefined || body.app === '' ? null : f.uuid('app'),
-          f.optionalText('q', 100)?.trim() || null,
-        ),
+      (f) => new ListChatsInput(f.optionalText('q', 100)?.trim() || null),
     );
   }
 }
@@ -227,41 +220,5 @@ export class AskAgentInput extends BaseRequest {
           f.optionalInteger('wait_seconds', 0, AskAgentInput.WAIT_MAX) ?? 0,
         ),
     );
-  }
-}
-
-/**
- * app.app_code.added (스토어 1-6b): 앱 코드에 새 버전이 쌓였다. AI 작업(taskId)이 만든 확인 대기(pending) 버전만
- * 결과 카드에 공개 승인으로 싣는다 (AppCodeCardService.offerAppCode가 대화의 일인지 본다)
- */
-export class AppCodeAddedInput extends BaseRequest {
-  private constructor(
-    readonly appId: string,
-    readonly name: string,
-    readonly seq: number,
-    readonly pending: boolean,
-    readonly taskId: string | null,
-  ) {
-    super();
-  }
-
-  static from(data: unknown): AppCodeAddedInput {
-    const raw = (data ?? {}) as { taskId?: unknown; pending?: unknown };
-    return BaseRequest.read(
-      data,
-      (f) =>
-        new AppCodeAddedInput(
-          f.uuid('appId'),
-          f.text('name', 200),
-          f.integer('seq', 1, 2_147_483_647),
-          raw.pending === true,
-          typeof raw.taskId === 'string' ? f.uuid('taskId') : null,
-        ),
-    );
-  }
-
-  /** 카드에 실을 버전인가: AI 작업이 만든 확인 대기 버전 */
-  get offered(): boolean {
-    return this.pending && this.taskId !== null;
   }
 }

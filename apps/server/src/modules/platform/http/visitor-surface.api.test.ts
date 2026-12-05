@@ -17,56 +17,6 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/install': 200,
   // 기능 패키지의 입구: 없는 패키지 · 경로는 404, 동작마다 권한은 패키지의 allow (package.api.test.ts)
   'GET /api/p/:plugin/*rest': 404,
-  'GET /api/pages': 200,
-  // 스토어 1단계: 공개 앱 목록은 누구나, 없는 앱 · 아이콘은 404
-  'GET /api/apps': 200,
-  // 스토어 3-0: 도메인으로 여는 공개 앱 (웹이 Host로 앱을 고른다). 연결 확인 값은 앱 도메인에서만 (기본 도메인은 404)
-  'GET /api/apps/domains': 200,
-  'GET /.well-known/moida-domain': 404,
-  // 스토어 3-1: 커뮤니티 회원 API는 앱 도메인에서만 (기본 도메인에서는 없는 주소)
-  'GET /api/community/me': 404,
-  'GET /api/community/topics': 404,
-  'GET /api/community/topics/:id': 404,
-  // 스토어 3-4: 약관은 앱 도메인에서만 (회원 화면 /_/terms · /_/privacy), 관리는 관리자만
-  'GET /api/community/terms/:kind': 404,
-  'GET /api/community/terms/store/:kind': 404,
-  // 스토어에서 가입 (2026-11-26): 기본 도메인의 가입 화면이 읽는 공통 약관 (누구나, 모르는 종류는 400)
-  'GET /api/store/me': 404,
-  'GET /api/store/terms/:kind': 400,
-  'GET /api/community/admin/terms': 403,
-  'GET /api/community/admin/accounts': 403,
-  'GET /api/community/admin/:appId/terms': 403,
-  // 스토어 3-1c: 커뮤니티 관리는 관리자만 (기본 도메인에서)
-  'GET /api/community/admin/:appId/topics': 403,
-  'GET /api/community/admin/:appId/topics/:id': 403,
-  'GET /api/community/admin/:appId/reports': 403,
-  'GET /api/community/admin/:appId/members': 403,
-  'GET /api/community/admin/:appId/decisions': 403,
-  // 앱 플랫폼 (스토어 12장): 앱 데이터의 회원 쪽은 앱 도메인에서만, 관리 · 내보내기는 관리자만
-  'GET /api/community/data/:table': 404,
-  'GET /api/community/admin/:appId/data': 403,
-  'GET /api/community/admin/:appId/data/:table': 403,
-  'GET /api/community/admin/:appId/export': 403,
-  'GET /api/community/admin/:appId/data/:table/:id/history': 403,
-  'GET /api/community/admin/rows/:rowId': 403,
-  // 앱 표의 공개 줄 · RSS (Moida 2 S5): 앱 도메인 · 공통 앱 도메인에서만 (기본 도메인에서는 없는 주소)
-  'GET /api/community/rows/:appId/:table': 404,
-  'GET /api/community/rows/preview/:ticket/:table': 404,
-  // 앱 표의 그림 (S5 남은 일): 공개한 줄의 file 칸 하나, 미리 보기는 토큰의 앱
-  'GET /api/community/file/:appId/:table/:id/:column': 404,
-  'GET /api/community/file/preview/:ticket/:table/:id/:column': 404,
-  'GET /api/community/feed/:appId': 404,
-  // 앱 함수 (docs/앱함수.md): 함수 탭은 관리자만, 함수 칸의 입구(api/fn)는 이번 호출의 토큰이 있어야 (없으면 401)
-  'GET /api/community/admin/:appId/functions': 403,
-  'GET /api/fn/data/:table': 401,
-  'GET /api/fn/egress': 401,
-  'GET /api/fn/files/:hash': 401,
-  'GET /api/apps/by-slug/:slug': 404,
-  'GET /api/apps/by-slug/:slug/icon': 404,
-  // 스토어 1-6: 앱 화면 · 앱 코드의 파일은 누구나 (없는 앱 · 비공개 앱은 404)
-  'GET /api/apps/site/:slug/screen': 404,
-  'GET /api/apps/site/:slug/files/*path': 404,
-  'GET /api/pages/site/*path': 404,
   'GET /api/plugins': 200,
   'GET /api/space': 200,
   // 사이트 로고: 누구나 보지만 올린 적이 없으면 404
@@ -147,11 +97,6 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/tool-texts': 403,
   'GET /api/tool-texts/:tool': 403,
   'GET /api/tool-texts/:tool/revisions/:revision': 403,
-  'GET /api/pages/:id': 403,
-  'GET /api/apps/:id/code': 403,
-  'GET /api/apps/:id/code/versions/:seq/changes': 403,
-  'GET /api/apps/:id/code/versions/:seq/zip': 403,
-  'GET /api/pages/:id/revisions/:seq/changes': 403,
   'GET /api/library': 403,
   'GET /api/link-preview': 400,
   'GET /api/link-preview/image': 400,
@@ -175,17 +120,45 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/wikis/trash': 403,
   'GET /api/wiki-scores': 403,
   'GET /api/wiki-scores/:id': 403,
+  // 설정 견주기 (docs/운영.md 13.5 P7): 관리자만
+  'GET /api/config-trials': 403,
+  // 검색 (Moida 3, docs/검색.md 13장): 약관은 누구나, 가입한 사람의 것은 로그인 전 401, 관리는 403.
+  // 입력 검사가 먼저인 경로(질문 · 출처 링크 · 해지 토큰 · 시험대 · 판정 열쇠)는 400
+  'GET /api/readers/terms': 200,
+  'GET /api/readers/me': 401,
+  'GET /api/readers/admin': 403,
+  'GET /api/search': 400,
+  'GET /api/search/go/:queryId/:cardId': 400,
+  'GET /api/search/plan': 400,
+  'GET /api/search/judgments/key': 400,
+  'GET /api/subscriptions/unsubscribe': 400,
+  'GET /api/articles': 401,
+  'GET /api/articles/:id': 401,
+  'GET /api/search/writes/:id': 401,
+  'GET /api/subscriptions': 401,
+  'GET /api/cards': 403,
+  'GET /api/cards/:id': 403,
+  'GET /api/search/collects': 403,
+  'GET /api/search/feeds': 403,
+  'GET /api/search/goldens': 403,
+  'GET /api/search/judgments': 403,
+  'GET /api/search/letters': 403,
+  'GET /api/search/letters/:id': 403,
+  'GET /api/search/loop': 403,
+  'GET /api/search/quota': 403,
+  'GET /api/search/rules': 403,
+  'GET /api/search/topics': 403,
+  'GET /api/search/trials': 403,
+  'GET /api/search/trials/:id': 403,
+  'GET /api/search/weights': 403,
+  'GET /api/search/writes': 403,
 };
 
 /** 경로의 :자리를 채울 값. 모두 없는 것이다 (skill 파일만 실제 이름: 있어도 방문자에게는 닫혀 있어야 한다) */
 const FILL: Readonly<Record<string, string>> = {
   id: '01a1a000-0000-7000-8000-000000000000',
-  appId: '01a1a000-0000-7000-8000-000000000001',
-  rowId: '01a1a000-0000-7000-8000-000000000002',
   projectId: '01a1a000-0000-7000-8000-000000000003',
   seq: '1',
-  hash: 'a'.repeat(64),
-  slug: 'no-such-post',
   name: 'no-such-plugin',
   method: 'no-such-login',
   file: 'moida-save.zip',

@@ -292,13 +292,10 @@ describe('Schedule', () => {
     assert.deepEqual((row.payload as { schedule: { at: string } }).schedule.at, slot.toISOString());
   });
 
-  test('레시피: 어디로 ↔ 페이지 · 담당 · 지시, 받을 것은 대화에만, 계기 ↔ 앞 레시피, 대화는 대표가 (O-2)', () => {
-    const page = daily({ page_id: 'page-1' });
-    assert.equal(page.destination, Schedule.PAGE, '페이지가 있으면 기본은 페이지로');
+  test('레시피: 어디로 · 담당 · 지시, 받을 것은 대화에만, 계기 ↔ 앞 레시피, 대화는 대표가 (O-2)', () => {
     const bad = [
       { destination: 'mail' },
       { destination: 'page' },
-      { destination: 'task', page_id: 'page-1' },
       { destination: 'chat', agent_id: null, instruction: '' },
       { destination: 'chat', instruction: '요약' }, // 담당이 있으면: 대화는 대표가 맡는다
       { deliver: 'html' },

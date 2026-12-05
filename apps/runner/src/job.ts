@@ -125,8 +125,6 @@ export class Job {
     readonly skillPackage: SkillPackage | null = null,
     /** 만들기 작업의 payload.make 그대로 (재료). 모양은 MakeMaterials가 본다 (그 밖의 일은 null) */
     readonly makePayload: unknown = null,
-    /** 결과를 페이지로 내보내는 만들기 작업인가 (payload.page). 문(index.html)을 만들어야 하고 웹 검색을 쓴다 */
-    readonly page = false,
     /** 대화의 회차 (payload.chat): 앞 대화와 답하는 법. 그 밖의 일은 null */
     readonly chat: ChatTurn | null = null,
     /** 이 러너에 묶인 에이전트의 일 (서버가 알린다). 이때만 이 러너가 나눈 폴더를 연다 (SharedFolders) */
@@ -141,8 +139,6 @@ export class Job {
     readonly lineage: JobLineage | null = null,
     /** 맡긴 쪽이 정한 결과 형식 (위임 계약 D1). 맡긴 일이 아니거나 정하지 않았으면 null */
     readonly deliver: string | null = null,
-    /** 결과를 앱 코드의 새 버전으로 내는 만들기 작업인가 (payload.appCode, 스토어 1-6). 받은 코드 위에 바뀐 파일만 낸다 */
-    readonly appCode = false,
     /** 공간의 대표의 일 (agent.lead, O-2): 지시문 틀의 lead 단락(나눠 맡기기 · 설정 제안 · 결과 중심)을 넣는다 */
     readonly lead = false,
     /** 하위 작업을 기다리다 깬 까닭 (next_jobs의 wake, 팀원 기다리기). 처음 빌린 일이면 null */
@@ -180,7 +176,6 @@ export class Job {
       null,
       raw.field('skill_package') ? SkillPackage.from(raw.child('skill_package')) : null,
       task.text('kind') === Job.MAKE ? (payload.field('make') ?? null) : null,
-      task.text('kind') === Job.MAKE && Boolean(payload.field('page')),
       ChatTurn.from(payload, raw.field('chat_updates') ? raw.child('chat_updates') : null),
       agent.flag('bound'),
       raw.field('prompt_package') ? SkillPackage.from(raw.child('prompt_package')) : null,
@@ -188,7 +183,6 @@ export class Job {
       JobRefs.from(payload),
       JobLineage.from(raw.child('run')),
       raw.optionalText('deliver'),
-      task.text('kind') === Job.MAKE && Boolean(payload.field('appCode')),
       agent.flag('lead'),
       raw.optionalText('wake'),
       Boolean(payload.optionalText('delegatedBy')),
@@ -249,7 +243,6 @@ export class Job {
       brief,
       this.skillPackage,
       this.makePayload,
-      this.page,
       this.chat,
       this.bound,
       this.promptPackage,
@@ -257,7 +250,6 @@ export class Job {
       photos ? this.refs.withPhotos(photos) : this.refs,
       lineage,
       this.deliver,
-      this.appCode,
       this.lead,
       this.wake,
       this.delegated,
@@ -358,13 +350,12 @@ export class Job {
           ceiling: (this.tool === 'claude' && this.runtime.model) || 'opus',
         }),
       );
-    // 대표 (O-2 · O-3 · 스토어 2단계): 이 대화의 id(자동화 찾기), 이미 정해진 받을 것, 대화의 앱
+    // 대표 (O-2 · O-3): 이 대화의 id(자동화 찾기), 이미 정해진 받을 것
     if (this.lead)
       parts.push(
         prompts.fill('lead', {
           chat: this.chat?.chatId ?? null,
           deliver: this.chat?.deliver ?? null,
-          app: this.chat?.appId ?? null,
           // 덧붙인 말의 답: 받을 것은 회차의 것이라 정하지 않는다 (set_deliver는 회차만)
           reply: this.chat?.reply ?? false,
         }),

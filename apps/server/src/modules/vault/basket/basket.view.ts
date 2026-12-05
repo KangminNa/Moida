@@ -1,4 +1,4 @@
-import type { BasketItemRow } from '../app.tables';
+import type { BasketItemRow } from '../vault.tables';
 
 // 소재의 읽기 모양. 웹이 `import type`으로 가져온다 (객체설계 6장).
 // 표의 칸 중 무엇을 내보내는지는 여기 한 곳에만 적는다.

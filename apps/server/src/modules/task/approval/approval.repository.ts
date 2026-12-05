@@ -2,7 +2,6 @@ import { TableRepository } from '../../platform';
 import { approvals } from '../task.schema';
 import type { ApprovalRow } from '../task.tables';
 import { Approval } from './approval';
-import { RowApproval } from './row-approval.policy';
 
 // task.approvals ↔ Approval. 불러오기와 저장은 기반이 하고, 여기에는 찾는 SQL만 있다.
 export class ApprovalRepository extends TableRepository<ApprovalRow, Approval> {
@@ -75,52 +74,6 @@ export class ApprovalRepository extends TableRepository<ApprovalRow, Approval> {
       { chat_id: chatId, status: Approval.PENDING, card_id: null },
       { order: ['id'], lock: true },
     );
-  }
-
-  /** 줄들에 올라온 공개 결재 (서버가 올릴 줄 공개 결재를 고르는 데, RowApproval.due) */
-  async publishSeen(
-    spaceId: string,
-    rowIds: readonly string[],
-  ): Promise<Pick<ApprovalRow, 'target_id' | 'status' | 'target_version'>[]> {
-    if (rowIds.length === 0) return [];
-    return this.sql<Pick<ApprovalRow, 'target_id' | 'status' | 'target_version'>[]>`
-      SELECT target_id, status, target_version FROM task.approvals
-      WHERE space_id = ${spaceId} AND action = ${RowApproval.ACTION}
-        AND target_id = ANY(${rowIds as string[]}::uuid[])`;
-  }
-
-  /** 이 대화에서 관리자가 그 앱의 배포 · 수정을 요청한 마지막 말 (since 뒤, AppApproval.ownerAsked). 없으면 null */
-  async askedFor(chatId: string, appId: string, since: Date): Promise<string | null> {
-    const [row] = await this.sql<{ quote: string | null }[]>`
-      SELECT payload->>'quote' AS quote FROM task.approvals
-      WHERE chat_id = ${chatId} AND action = ${Approval.PUBLISH_APP} AND target_id = ${appId}
-        AND status = ${Approval.APPROVED} AND decided_at >= ${since}
-      ORDER BY decided_at DESC LIMIT 1`;
-    return row?.quote ?? null;
-  }
-
-  /** 이 대화에서 기다리는 그 앱의 코드 공개 중 아직 카드에 실리지 않은 것 (카드에 실린 것은 카드에서 정한다) */
-  lockUncardedAppCode(chatId: string, appId: string): Promise<readonly Approval[]> {
-    return this.find(
-      {
-        chat_id: chatId,
-        action: Approval.APP_CODE_SHOW,
-        target_id: appId,
-        status: Approval.PENDING,
-        card_id: null,
-      },
-      { order: ['id'], lock: true },
-    );
-  }
-
-  /** 대화의 카드에 아직 싣지 않은 기다리는 결재가 묶인 작업들 (읽기만: 검수 승인 때 작업을 결재보다 먼저 잠근다) */
-  async uncardedTasks(chatId: string): Promise<string[]> {
-    const rows = await this.sql<{ task_id: string }[]>`
-      SELECT DISTINCT task_id FROM task.approvals
-      WHERE chat_id = ${chatId} AND status = ${Approval.PENDING} AND card_id IS NULL
-        AND task_id IS NOT NULL
-      ORDER BY task_id`;
-    return rows.map((r) => r.task_id);
   }
 
   /** 카드에 실린 기다리는 결재 (읽기만: 작업을 먼저 잠근 뒤 lock으로 다시 잠근다) */

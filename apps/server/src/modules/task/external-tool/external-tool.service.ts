@@ -7,7 +7,6 @@ import {
   EntityService,
   Forbidden,
   Idempotency,
-  RuleViolation,
   SecretBox,
   SettingActor,
   type SettingChangeInput,

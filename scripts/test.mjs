@@ -68,11 +68,6 @@ execFileSync('pnpm', ['--filter', '@moida/egress', 'test', ...extra], {
   cwd: root,
   stdio: 'inherit',
 });
-// 앱 함수 칸의 감독 (docs/앱함수.md). 실제 Deno 시험은 deno가 있을 때만 돈다 (FN_TEST_DENO · PATH)
-execFileSync('pnpm', ['--filter', '@moida/functions', 'test', ...extra], {
-  cwd: root,
-  stdio: 'inherit',
-});
 for (const script of ['test', 'test:e2e'])
   execFileSync('pnpm', ['--filter', '@moida/runner', script, ...extra], {
     cwd: root,

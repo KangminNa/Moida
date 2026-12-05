@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { CommunitySite } from '../../../testing/community-site';
 import { pauseGateReviewer } from '../../../testing/gate-reviewer';
 import { Database, OutboxWorker } from '../../platform';
 
@@ -522,110 +521,18 @@ describe('설정 바꾸기: 다른 모듈의 설정 (D)', () => {
   });
 });
 
-describe('설정 바꾸기: 스토어의 앱 (스토어 1단계)', () => {
-  const propose = (token: string, fields: Json) =>
-    call(token, 'propose_setting', { request_id: randomUUID(), note: '왜', ...fields });
-
-  test('만들기는 승인 뒤에 비공개로 생긴다. 공개 여부는 제안하지 못한다', async () => {
-    const { token } = await partner();
-    const slug = `ai-${randomUUID().slice(0, 6)}`;
-    const made = await propose(token, {
-      setting: 'app',
-      op: 'create',
-      fields: { name: '요리 블로그', slug, kind: 'blog' },
-    });
-    assert.equal((await api.get(`/api/apps/by-slug/${slug}`, owner)).status, 404, '승인 전');
-    await decide(made.approval_id);
-    const { token: next } = await partner();
-    const { apps } = await call(next, 'get_settings', { kind: 'apps' });
-    const app = (apps as Json[]).find((a) => a.slug === slug) as Json;
-    assert.deepEqual([app.name, app.kind, app.visibility], ['요리 블로그', 'blog', 'private']);
-    const open = await tool(next, 'propose_setting', {
-      request_id: randomUUID(),
-      setting: 'app',
-      op: 'edit',
-      target_id: app.id,
-      version: app.version,
-      fields: { visibility: 'public' },
-      note: '공개해 주세요',
-    });
-    assert.equal(open.body.code, 'invalid_request', '공개는 관리자가 앱 관리에서');
-    const kind = await tool(next, 'propose_setting', {
-      request_id: randomUUID(),
-      setting: 'app',
-      op: 'edit',
-      target_id: app.id,
-      version: app.version,
-      fields: { kind: 'magazine' },
-      note: '왜',
-    });
-    assert.equal(kind.body.code, 'rule_violation', '종류는 만들 때만');
-  });
-
-  test('편집 방침은 제안 → 승인. 운영 팀 칸(agent_id · new_team)은 없고 첫 화면 고정은 제안하지 못한다', async () => {
-    const { token } = await partner();
-    const slug = `policy-${randomUUID().slice(0, 6)}`;
-    const made = ok(
-      await api.request('POST', '/api/apps', owner, {
-        requestId: randomUUID(),
-        kind: 'blog',
-        name: '방침 앱',
-        slug,
-      }),
-      201,
-    );
-    const edit = (fields: Json) =>
-      tool(token, 'propose_setting', {
-        request_id: randomUUID(),
-        setting: 'app',
-        op: 'edit',
-        target_id: made.id,
-        version: made.version,
-        fields,
-        note: '왜',
-      });
-    for (const fields of [{ agent_id: randomUUID() }, { new_team: true }, { home: true }])
-      assert.equal((await edit(fields)).body.code, 'invalid_request', JSON.stringify(fields));
-    const proposed = await edit({ policy: '사진 한 장 이상' });
-    assert.equal(proposed.ok, true, JSON.stringify(proposed.body));
-    await decide(proposed.body.approval_id);
-    const { token: next } = await partner();
-    const { apps } = await call(next, 'get_settings', { kind: 'apps' });
-    const app = (apps as Json[]).find((a) => a.slug === slug) as Json;
-    assert.deepEqual([app.policy, app.home, 'agent_id' in app], ['사진 한 장 이상', false, false]);
-  });
-
-  test('페이지 앱은 승인 한 번에 페이지 없이 생긴다. 에이전트는 늘지 않는다 (2026-11-21)', async () => {
-    const { token } = await partner();
-    const slug = `trip-${randomUUID().slice(0, 6)}`;
-    const agentsNow = async () => ok(await api.get('/api/agents', owner)).agents as Json[];
-    const before = (await agentsNow()).length;
-    const made = await propose(token, {
-      setting: 'app',
-      op: 'create',
-      fields: { name: '여행 계획', slug, kind: 'page' },
-    });
-    await decide(made.approval_id);
-    const app = (ok(await api.get('/api/apps', owner)).apps as Json[]).find(
-      (a) => a.slug === slug,
-    ) as Json;
-    assert.deepEqual([app.kind, app.visibility], ['page', 'private']);
-    assert.equal((await agentsNow()).length, before);
-  });
-});
-
 describe('설정 바꾸기: 플러그인 설정 (D)', () => {
   test('켜진 플러그인의 비밀이 아닌 칸만. 줄은 모두 굵고 이름표는 목록 파일의 label, 비밀 칸은 값을 보이지 않는다', async () => {
     ok(
-      await api.request('PUT', '/api/plugins/map/settings', owner, {
-        values: { dailyLimit: '100' },
+      await api.request('PUT', '/api/plugins/browser-tabs/settings', owner, {
+        values: { autoRepair: 'true' },
       }),
     );
-    ok(await api.request('POST', '/api/plugins/map/enable', owner));
+    ok(await api.request('POST', '/api/plugins/browser-tabs/enable', owner));
     try {
       const { token } = await partner();
       const { plugins } = await call(token, 'get_settings', { kind: 'plugins' });
-      const listed = (plugins as Json[]).find((p) => p.name === 'map') as Json;
+      const listed = (plugins as Json[]).find((p) => p.name === 'browser-tabs') as Json;
       assert.equal(listed.enabled, true);
       const sync = (plugins as Json[]).find((p) => p.name === 'sync-github') as Json;
       const secret = (sync.settings as Json[]).find((s) => s.key === 'token') as Json;
@@ -649,26 +556,30 @@ describe('설정 바꾸기: 플러그인 설정 (D)', () => {
         request_id: randomUUID(),
         setting: 'plugin',
         op: 'edit',
-        target_name: 'map',
-        fields: { dailyLimit: '50' },
-        note: '찾기를 줄이려고요',
+        target_name: 'browser-tabs',
+        fields: { autoRepair: 'false' },
+        note: '고치는 일을 줄이려고요',
       });
       const [line] = proposed.changes as Json[];
       assert.deepEqual(
         [line?.field, line?.before, line?.after, line?.grant],
-        ['dailyLimit', '100', '50', true],
+        ['autoRepair', 'true', 'false', true],
       );
       assert.equal(typeof line?.label, 'string');
       await decide(proposed.approval_id);
       const { token: next } = await partner();
       const { plugins: after } = await call(next, 'get_settings', { kind: 'plugins' });
-      const map = (after as Json[]).find((p) => p.name === 'map') as Json;
+      const tabs = (after as Json[]).find((p) => p.name === 'browser-tabs') as Json;
       assert.equal(
-        ((map.settings as Json[]).find((x) => x.key === 'dailyLimit') as Json).value,
-        '50',
+        ((tabs.settings as Json[]).find((x) => x.key === 'autoRepair') as Json).value,
+        'false',
       );
     } finally {
-      await api.request('POST', '/api/plugins/map/disable', owner);
+      // 되돌려 둔다: 같은 DB를 쓰는 뒤 파일(site-tools)이 저절로 고치기를 본다
+      await api.request('PUT', '/api/plugins/browser-tabs/settings', owner, {
+        values: { autoRepair: 'true' },
+      });
+      await api.request('POST', '/api/plugins/browser-tabs/disable', owner);
     }
   });
 });
@@ -818,97 +729,5 @@ describe('승인 뒤 이어서 (O-2): 대표의 propose_setting continue', () =>
     const [row] = await db.sql`
       SELECT payload ? 'continue' AS has FROM task.approvals WHERE id = ${theirs.approval_id}`;
     assert.equal(row?.has, false);
-  });
-});
-
-describe('설정 바꾸기: 앱 데이터 (앱 플랫폼, 스토어 12.4)', () => {
-  test('표에 줄 넣기는 승인 뒤에 들어간다. 없는 표 · 틀린 값은 제안에서 막힌다', async () => {
-    const mark = randomUUID().slice(0, 6);
-    const site = await CommunitySite.openPage(api, owner, `lessons-${mark}`, {
-      tables: {
-        lessons: { columns: { title: 'text', level: 'int' }, read: 'anyone', write: 'admin' },
-      },
-    });
-    const { token, job } = await partner();
-    const { app_data: tables } = await call(token, 'get_settings', { kind: 'app_data' });
-    const mine = (tables as Json[]).find((t) => t.app_id === site.appId) as Json;
-    assert.deepEqual([mine.table, mine.columns], ['lessons', { title: 'text', level: 'int' }]);
-
-    const propose = (fields: Json) =>
-      tool(token, 'propose_setting', {
-        request_id: randomUUID(),
-        note: '오늘의 레슨',
-        setting: 'app_data',
-        op: 'create',
-        fields: { app_id: site.appId, ...fields },
-      });
-    assert.equal((await propose({ table: 'nothing', rows: [{ title: 'x' }] })).ok, false);
-    assert.equal((await propose({ table: 'lessons', rows: [{ level: '높음' }] })).ok, false);
-
-    const made = await propose({
-      table: 'lessons',
-      rows: [
-        { title: '인사하기', level: 1 },
-        { title: '길 묻기', level: 2 },
-      ],
-    });
-    assert.equal(made.ok, true, JSON.stringify(made.body));
-    const before = ok(await site.at('/api/community/data/lessons'));
-    assert.equal(before.rows.length, 0, '승인 전에는 들어가지 않는다');
-    await decide(made.body.approval_id);
-    const after = ok(await site.at('/api/community/data/lessons?order=level.asc'));
-    assert.deepEqual(
-      (after.rows as Json[]).map((r) => r.title),
-      ['인사하기', '길 묻기'],
-    );
-    // 넣은 결과(community.setting.changed)를 받아 기다리던 작업이 끝난다 (ApprovalResultHandler)
-    assert.equal(ok(await api.get(`/api/tasks/${job.task.id}`, owner)).status, 'done');
-  });
-});
-
-describe('설정 바꾸기: 약관 (스토어 3-4)', () => {
-  test('에이전트가 약관의 새 버전을 제안하면 승인 뒤에 공개되고 기록은 approved, 그사이 관리자가 고쳤으면 실패한다', async () => {
-    const mark = randomUUID().slice(0, 6);
-    const site = await CommunitySite.open(api, owner, `terms-${mark}`);
-    let { token } = await partner();
-    const { terms } = await call(token, 'get_settings', { kind: 'terms' });
-    assert.equal(
-      (terms as Json[]).filter((t) => t.app_id === site.appId).length,
-      2,
-      '이용약관 · 개인정보처리방침의 지금 버전',
-    );
-    const propose = (body: string) =>
-      tool(token, 'propose_setting', {
-        request_id: randomUUID(),
-        note: '연락처를 채움',
-        setting: 'terms',
-        op: 'update',
-        target_id: site.appId,
-        fields: { app_id: site.appId, kind: 'terms', body },
-      });
-    assert.equal((await propose('')).ok, false, '빈 약관은 미리 해 보기에서 막힌다');
-    const made = await propose('# 이용약관\n\n문의: 운영자');
-    assert.equal(made.ok, true, JSON.stringify(made.body));
-    assert.equal(ok(await site.at('/api/community/terms/terms')).version, 1, '승인 전에는 그대로');
-    await decide(made.body.approval_id);
-    const now = ok(await site.at('/api/community/terms/terms'));
-    assert.deepEqual([now.version, now.body], [2, '# 이용약관\n\n문의: 운영자']);
-    const admin = ok(await api.get(`/api/community/admin/${site.appId}/terms`, owner));
-    const first = (admin.items as Json[])[0];
-    assert.equal((first?.current as Json | undefined)?.approved, true);
-
-    // 승인하면 기다리던 작업이 끝나 그 작업 토큰도 끝난다: 다음 제안은 새 일에서
-    token = (await partner()).token;
-    const late = await propose('# 이용약관\n\n늦은 제안');
-    assert.equal(late.ok, true);
-    ok(
-      await api.request('POST', `/api/community/admin/${site.appId}/terms/terms`, owner, {
-        version: 2,
-        body: '# 관리자가 고침',
-      }),
-      201,
-    );
-    await decide(late.body.approval_id);
-    assert.equal(ok(await site.at('/api/community/terms/terms')).body, '# 관리자가 고침');
   });
 });

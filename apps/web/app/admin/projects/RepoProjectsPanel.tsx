@@ -12,8 +12,9 @@ import type { CodeRepoList, Project } from '../../_task/types';
 import { PROJECTS_HREF } from '../menu';
 import { type CreateProjectBody, RepoProjectForm } from './RepoProjectForm';
 
-// 저장소 프로젝트 (docs/운영.md 13.2): 앱이 아닌 소프트웨어(저장소의 코드)를 프로젝트로 둔다.
-// 줄을 누르면 프로젝트 화면(지도 · 스택 · 명령 · 배포). 만들 때 코드 플러그인에 등록한 저장소를 고를 수 있다
+// 프로젝트 (docs/운영.md 13.2): 소프트웨어(저장소의 코드)를 프로젝트로 둔다. 독의 프로젝트 화면이다.
+// 줄을 누르면 프로젝트 화면(지도 · 스택 · 명령 · 배포). 만들 때 코드 플러그인에 등록한 저장소를 고를 수 있다.
+// 앱 프로젝트(2026-12-05 S9에 앱과 함께 없앰)의 남은 줄도 함께 보인다
 export function RepoProjectsPanel() {
   const router = useRouter();
   const projects = useProjects();
@@ -25,7 +26,7 @@ export function RepoProjectsPanel() {
     () => api<CodeRepoList>('GET', '/api/p/code-github/repos'),
     ['plugin.code_github.*', 'platform.plugin.changed'],
   );
-  const list = projects.data?.items.filter((p) => p.kind === 'repo') ?? null;
+  const list = projects.data?.items ?? null;
   const choices = (repos.data?.repos ?? []).filter((r) => r.archivedAt === null);
 
   async function create(body: CreateProjectBody): Promise<boolean> {
@@ -40,15 +41,18 @@ export function RepoProjectsPanel() {
   }
 
   return (
-    <section aria-labelledby="repo-projects">
-      <div className="sec-title flat">
-        <h2 id="repo-projects">저장소</h2>
+    <>
+      <header className="page-head">
+        <div>
+          <h1>프로젝트</h1>
+          <p>{list ? `프로젝트 ${list.length}개` : '저장소의 코드'}</p>
+        </div>
         {!making && (
-          <button type="button" className="ghost" onClick={() => setMaking(true)}>
-            저장소 프로젝트 만들기
+          <button type="button" className="cta small" onClick={() => setMaking(true)}>
+            프로젝트 만들기
           </button>
         )}
-      </div>
+      </header>
       {making && (
         <RepoProjectForm
           repos={choices}
@@ -65,14 +69,15 @@ export function RepoProjectsPanel() {
       {list === null ? (
         !projects.error && <p className="label-mono loading">불러오는 중…</p>
       ) : list.length === 0 ? (
-        <p className="rows-empty">저장소 프로젝트 없음</p>
+        <p className="rows-empty">프로젝트 없음</p>
       ) : (
-        <ul className="list" aria-label="저장소 프로젝트">
+        <ul className="list" aria-label="프로젝트">
           {list.map((p) => (
             <li key={p.id} className="list-cell app-row">
               <div className="item-main">
                 <b>
-                  {p.name} {p.map === '' && <span className="pill">지도 없음</span>}
+                  {p.name} {p.kind === 'app' && <span className="pill">앱 (없앰)</span>}{' '}
+                  {p.map === '' && <span className="pill">지도 없음</span>}
                 </b>
                 <small>
                   {[p.slug, p.description, PROJECT_DEPLOY_LABELS[p.deploy]]
@@ -89,6 +94,6 @@ export function RepoProjectsPanel() {
           ))}
         </ul>
       )}
-    </section>
+    </>
   );
 }

@@ -276,7 +276,7 @@ describe('save_session (AI 도구)', () => {
       version: device?.version,
     });
     assert.equal(changed.status, 200, changed.text);
-    assert.deepEqual(await toolNames(token), READ_TOOLS);
+    assert.deepEqual(await toolNames(token), [...READ_TOOLS, 'search_cards']);
     const res = await save(token, note('conv-denied', '일'));
     assert.deepEqual([res.ok, res.body.code, res.body.scope], [false, 'forbidden', 'upload']);
   });
@@ -389,7 +389,8 @@ describe('세션 읽기 도구 (search_sessions · get_session)', () => {
 
   describe('권한', () => {
     test('read_public이나 read_all 하나만 있어도 보이고, 둘 다 없으면 목록에 없고 불러도 forbidden', async () => {
-      assert.deepEqual(await toolNames(publicReader), READ_TOOLS);
+      // 검색 카드 읽기(search_cards, Moida 3 S2)도 같은 읽기 권한으로 보인다
+      assert.deepEqual(await toolNames(publicReader), [...READ_TOOLS, 'search_cards']);
       // read_all은 결과물 읽기(task의 list_outputs · get_output, 2026-11-27)와 프로젝트 읽기(projects · project, 2026-12-03) · 일감 읽기(work_items · work_item, P3)도 본다. read_public은 못 본다
       assert.deepEqual(await toolNames(allReader), [
         ...READ_TOOLS,
@@ -399,6 +400,7 @@ describe('세션 읽기 도구 (search_sessions · get_session)', () => {
         'project',
         'work_items',
         'work_item',
+        'search_cards',
       ]);
       assert.deepEqual(await toolNames(uploadOnly), [
         'check_session',
@@ -419,9 +421,10 @@ describe('세션 읽기 도구 (search_sessions · get_session)', () => {
 
     test('도구는 읽기 전용으로 표시된다', async () => {
       const list = (await api.mcp(publicReader, 'tools/list')).json().result as {
-        tools: { annotations: { readOnlyHint: boolean; idempotentHint: boolean } }[];
+        tools: { name: string; annotations: { readOnlyHint: boolean; idempotentHint: boolean } }[];
       };
-      for (const tool of list.tools)
+      // 이 모듈의 읽기 도구만 (search_cards는 검색 기록을 남겨 같은 결과를 내지 않는다)
+      for (const tool of list.tools.filter((t) => READ_TOOLS.includes(t.name)))
         assert.deepEqual(
           [tool.annotations.readOnlyHint, tool.annotations.idempotentHint],
           [true, true],

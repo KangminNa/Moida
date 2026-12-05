@@ -120,27 +120,6 @@ describe('메일 모양 (템플릿 · HTML, 2026-11-29)', () => {
     assert.doesNotMatch(html, /<script/i);
   });
 
-  test('소식 메일: 마크다운은 서식으로, 광고 표시 · 보낸 곳 · 수신 거부는 두 part와 머리글에 늘 붙는다', () => {
-    const data = styled
-      .news('a@b.example', 'tok123', '이번 주', '## 새 카페\n\n**성수** 세 곳\n\n- 하나\n- 둘')
-      .render('Moida', new Date(0));
-    assert.equal(decode(header(data, 'Subject')), '(광고) 이번 주');
-    assert.equal(
-      header(data, 'List-Unsubscribe'),
-      '<https://moida.example/api/p/email/unsubscribe/tok123>',
-    );
-    const html = part(data, 'html');
-    assert.match(html, /<h2[^>]*>새 카페<\/h2>/);
-    assert.match(html, /<strong>성수<\/strong> 세 곳/);
-    assert.match(html, /<li[^>]*>하나<\/li><li[^>]*>둘<\/li>/);
-    assert.match(html, /store\?mail=unsubscribe&amp;token=tok123/);
-    assert.match(html, /보낸 곳: https:\/\/moida\.example/);
-    const text = part(data, 'plain');
-    assert.doesNotMatch(text, /\*\*|##/, '글자 part에는 마크다운 기호가 없다');
-    assert.match(text, /• 하나/);
-    assert.match(text, /수신 거부: https:\/\/moida\.example\/store\?mail=unsubscribe&token=tok123/);
-  });
-
   test('본문 싣기를 꺼 두면 알림 본문은 HTML에도 없다', () => {
     const off = new NoticeMail(USER, USER, 'https://moida.example', false, template);
     const data = off.notice('제목', '비공개 내용', '/admin').render('Moida', new Date(0));
@@ -198,7 +177,7 @@ describe('메일 모양 (템플릿 · HTML, 2026-11-29)', () => {
   });
 });
 
-describe('새 글 소식 · 여러 줄 바닥글 (2026-11-29)', () => {
+describe('여러 줄 바닥글 (2026-11-29)', () => {
   const template = new MailTemplate(
     '카페 지도',
     '#0a7d55',
@@ -206,79 +185,10 @@ describe('새 글 소식 · 여러 줄 바닥글 (2026-11-29)', () => {
   );
   const styled = new NoticeMail(USER, USER, 'https://moida.example', true, template);
 
-  test('새 글 소식은 제목 아래 글의 앞부분을 글자 그대로(인용 모양) 싣고, 미리 보기 줄에도 쓴다', () => {
-    const data = styled
-      .post(
-        'a@b.example',
-        'tok9',
-        '카페 지도',
-        '성수 새 카페',
-        'https://x.example/p',
-        '1. <b>성수</b> **세** 곳',
-      )
-      .render('Moida', new Date(0));
-    const html = part(data, 'html');
-    assert.match(
-      html,
-      /border-left:3px solid #0a7d55[^>]*>1\. &lt;b&gt;성수&lt;\/b&gt; \*\*세\*\* 곳<\/p>/,
-    );
-    assert.doesNotMatch(html, /<b>성수/, '요약의 HTML은 글자로');
-    assert.doesNotMatch(html, /<ol/, '요약은 마크다운으로 읽지 않는다');
-    assert.match(html, /display:none[^>]*>1\. &lt;b&gt;성수/);
-    assert.match(part(data, 'plain'), /1\. <b>성수<\/b> \*\*세\*\* 곳/);
-    const bare = styled.post('a@b.example', 'tok9', '카페 지도', '제목', 'https://x.example/p');
-    assert.doesNotMatch(part(bare.render('Moida', new Date(0)), 'html'), /border-left:3px/);
-  });
-
   test('바닥글의 줄은 HTML에서 <br>, 글자 part에서는 줄이고 이스케이프는 그대로', () => {
     const data = styled.test().render('Moida', new Date(0));
     assert.match(part(data, 'html'), /모이다 · 서울<br>문의 &lt;hello@moida\.example&gt;/);
     assert.match(part(data, 'plain'), /모이다 · 서울\r?\n문의 <hello@moida\.example>/);
-  });
-});
-
-describe('회원 한 사람 알림 메일 (2026-11-29)', () => {
-  const token = 'n'.repeat(43);
-
-  test('SMTP로 간 실제 MIME: 앱 이름 머리 · 묶인 알림 · 해지 링크 · 원클릭 해지 머리글 (회원 알림만 끄는 길)', async () => {
-    await gateway().send(
-      mail.notify('member@mail.example', token, '카페 지도', [
-        { subject: '예약 확인', body: '**성수점** 3시 예약이 잡혔어요' },
-        { subject: '자리 알림', body: '- 창가 자리\n- 2명' },
-      ]),
-      '카페 지도',
-      new Date(0),
-    );
-    const sent = smtp.mails.at(-1);
-    assert.ok(sent);
-    assert.equal(sent.to, 'member@mail.example');
-    assert.equal(decode(header(sent.data, 'Subject')), '[카페 지도] 카페 지도 알림 2개');
-    assert.equal(
-      header(sent.data, 'List-Unsubscribe'),
-      `<https://moida.example/api/p/email/notify-off/${token}>`,
-    );
-    assert.equal(header(sent.data, 'List-Unsubscribe-Post'), 'List-Unsubscribe=One-Click');
-    const html = part(sent.data, 'html');
-    assert.match(html, />카페 지도</, '머리 이름은 앱 이름');
-    assert.match(html, /<strong>성수점<\/strong> 3시 예약이 잡혔어요/);
-    assert.match(html, /예약 확인/);
-    assert.match(html, /store\?mail=notify-off&amp;token=n{43}/);
-    const text = part(sent.data, 'plain');
-    assert.match(text, /카페 지도의 알림 메일 받기를 켜서 보내는 메일이에요/);
-    assert.match(
-      text,
-      /알림 메일 그만 받기: https:\/\/moida\.example\/store\?mail=notify-off&token=n{43}/,
-    );
-    assert.doesNotMatch(text, /\(광고\)/, '알림은 광고가 아니다 (광고는 소식 메일로)');
-  });
-
-  test('알림이 하나면 그 제목이 메일 제목이다', () => {
-    const data = mail
-      .notify('member@mail.example', token, '카페 지도', [
-        { subject: '예약 확인', body: '3시예요' },
-      ])
-      .render('카페 지도', new Date(0));
-    assert.equal(decode(header(data, 'Subject')), '[카페 지도] 예약 확인');
   });
 });
 
@@ -388,13 +298,12 @@ describe('NoticeMail · NoticeSentHandler', () => {
     );
     const origins = new (class {
       readonly web = web;
-      readonly apps = 'https://apps.example';
       owns(url: string) {
-        return [this.web, this.apps].includes(new URL(url).origin);
+        return this.web === new URL(url).origin;
       }
     })();
     assert.equal(NoticeMail.isForeign(web, origins), false);
-    assert.equal(NoticeMail.isForeign('https://apps.example', origins), false);
+    assert.equal(NoticeMail.isForeign('https://apps.example', origins), true);
     assert.equal(NoticeMail.isForeign('http://mail.example', origins), true);
     assert.equal(NoticeMail.isForeign('', origins), false);
   });

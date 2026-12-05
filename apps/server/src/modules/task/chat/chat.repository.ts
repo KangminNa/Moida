@@ -37,23 +37,6 @@ export class ChatRepository extends TableRepository<ChatRow, Chat> {
       ORDER BY created_at, id`;
   }
 
-  /**
-   * 관리자가 콘솔에서 이 대화로 보낸 말 (2026-11-24 OwnerAsk): 회차 · 덧붙인 말의 답 작업의 지시 중 요청 id가 콘솔의 UUID인 것만.
-   * 기기(via) · 서버가 연 회차(fix) · 자동화(schedule:) · 기능 패키지(텔레그램 telegram:, 패키지는 UUID 모양을 쓰지 못한다)는 빠진다
-   */
-  async ownerWords(spaceId: string, chatId: string, since: Date): Promise<string[]> {
-    const prefix = `${ChatRequest.TURN_PREFIX}${chatId}:`;
-    const rows = await this.sql<Pick<TaskRow, 'instruction'>[]>`
-      SELECT instruction FROM task.tasks
-      WHERE space_id = ${spaceId} AND request_id LIKE ${`${prefix}%`}
-        AND substr(request_id, ${prefix.length + 1}) ~ '^[0-9]+(:reply:[0-9]+)?$'
-        AND payload->'chat'->>'via' IS NULL AND payload->'chat'->>'fix' IS NULL
-        AND payload->'chat'->>'requestId' ~ ${ChatRepository.CONSOLE_REQUEST}
-        AND created_at >= ${since}
-      ORDER BY created_at DESC LIMIT 50`;
-    return rows.map((r) => r.instruction);
-  }
-
   /** 이 회차 작업에 쌓인 그 종류의 소식 수 (덧붙인 말 · post_update의 한도) */
   async countUpdates(taskId: string, kinds: readonly string[]): Promise<number> {
     const [row] = await this.sql<{ count: number }[]>`
@@ -191,39 +174,6 @@ export class ChatRepository extends TableRepository<ChatRow, Chat> {
       )
       SELECT result FROM tree WHERE status = ${Task.DONE} AND result ? 'checks' ORDER BY id`;
     return rows.map((r) => r.result);
-  }
-
-  /**
-   * 이 대화의 일(모든 회차 · 답 · 검토와 그 아래)의 id, 최근 14일 (2026-12-01): 다시 맡긴 회차가 앞 회차가 만든 초안을 찾는다
-   * (platform Lookups 'task-rows')
-   */
-  async chatTaskIds(chat: Chat): Promise<string[]> {
-    const rows = await this.sql<Pick<TaskRow, 'id'>[]>`
-      WITH RECURSIVE tree AS (
-        SELECT id FROM task.tasks
-        WHERE space_id = ${chat.spaceId} AND request_id LIKE ${`${ChatRequest.TURN_PREFIX}${chat.id}:%`}
-          AND created_at > now() - interval '14 days'
-        UNION ALL
-        SELECT t.id FROM task.tasks t JOIN tree ON t.parent_id = tree.id
-      )
-      SELECT id FROM tree LIMIT 500`;
-    return rows.map((r) => r.id);
-  }
-
-  /**
-   * 이번 회차(맨 위 회차 작업과 그 아래)에서 앱 코드 만들기 일(payload.appCode)이 끝났는가 (스토어 2-6).
-   * 비공개 앱의 새 버전은 승인 없이 바로 보여서 받을 것 app_code의 증거가 이것뿐이다
-   */
-  async madeAppCode(chat: Chat): Promise<boolean> {
-    const [row] = await this.sql<{ made: boolean }[]>`
-      WITH RECURSIVE tree AS (
-        SELECT id, status, payload FROM task.tasks
-        WHERE space_id = ${chat.spaceId} AND request_id = ${ChatRequest.turn(chat.id, chat.turns)}
-        UNION ALL
-        SELECT t.id, t.status, t.payload FROM task.tasks t JOIN tree ON t.parent_id = tree.id
-      )
-      SELECT EXISTS (SELECT 1 FROM tree WHERE status = ${Task.DONE} AND payload ? 'appCode') AS made`;
-    return row?.made === true;
   }
 
   /** 쌓은 소식의 번호 (커서). 저장한 뒤에 읽는다 */

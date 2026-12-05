@@ -47,7 +47,7 @@ export class SettingQuery extends BaseQuery {
   /** 설정을 읽고 제안해도 되는 에이전트인가. 그렇다면 그 모듈에 넘길 제안자 */
   async reader(actor: Actor, setting: string | null = null): Promise<SettingActor> {
     if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
-    // 정한 설정만 제안하는 일 (2026-11-24, task-kinds.json의 settings: 신고 검토는 moderation만): 그 일의 에이전트면 그 설정만
+    // 정한 설정만 제안하는 일 (2026-11-24, task-kinds.json의 settings): 그 일의 에이전트면 그 설정만
     const task = await this.row(tasks, { space_id: actor.spaceId, id: actor.taskId });
     const only = task ? TaskKinds.settingsOf(task.kind) : null;
     if (only !== null) {
@@ -57,15 +57,13 @@ export class SettingQuery extends BaseQuery {
     }
     const me = await this.row(agents, { space_id: actor.spaceId, id: actor.agentId });
     if (!me) throw new Forbidden(Actor.AGENT);
-    // 배우기 일 (Moda 2 S4c): 맡은 에이전트(회고 에이전트)는 앱의 편집 방침만 제안한다 (교훈은 propose_lesson)
-    if (!me.lead && Lessons.isLesson(task?.request_id ?? null)) {
-      if (setting !== null && !Lessons.PROPOSES.includes(setting))
-        throw new Forbidden(
-          Approval.SETTING_CHANGE,
-          `이 일에서는 ${Lessons.PROPOSES.join(' · ')}만 제안해요`,
-        );
-      return new SettingActor(actor.spaceId, actor.agentId);
-    }
+    // 배우기 일 (Moda 2 S4c): 맡은 에이전트(회고 에이전트)는 설정을 제안하지 않는다 (교훈은 propose_lesson.
+    // 앱의 편집 방침 제안은 2026-12-05 S9에 앱과 함께 없앴다)
+    if (!me.lead && Lessons.isLesson(task?.request_id ?? null))
+      throw new Forbidden(
+        Approval.SETTING_CHANGE,
+        '이 일에서는 설정을 제안하지 않아요 (교훈은 propose_lesson)',
+      );
     if (!me.lead && !me.approval_actions.includes(Approval.SETTING_CHANGE))
       throw new Forbidden(
         Approval.SETTING_CHANGE,

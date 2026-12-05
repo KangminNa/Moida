@@ -4,7 +4,6 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { useMe } from '../../_account/live';
-import { useApps } from '../../_blog/live';
 import { api, uploadFile } from '../../_lib/client-api';
 import { SHRINK, shrinkImage } from '../../_lib/image-shrink';
 import { useAction } from '../../_lib/use-action';
@@ -16,7 +15,6 @@ import { CHAT_DETAIL_TOPICS, CHAT_LOG_TOPICS, useLead } from '../../_task/live';
 import { scheduleLabel } from '../../_task/schedule-label';
 import type { Chat, ChatDetail, ChatNews, OutputSaved } from '../../_task/types';
 import { Tick } from '../../_ui/Tick';
-import { STORE_HREF } from '../menu';
 import { ChatAskPanel } from './ChatAskPanel';
 import { useChatTasks } from './ChatBrowser';
 import { ChatCost } from './ChatCost';
@@ -57,7 +55,6 @@ export function ChatThreadPanel({
   // 대화 옆 칸 브라우저 화면이 이 대화의 일의 탭만 고르고, 브라우저 일을 맡기자마자 열리게 (2026-11-30 · 12-01)
   useChatTasks(id, detail.data?.team ?? []);
   const me = useMe();
-  const apps = useApps();
   const sending = useAction();
   const cancelling = useAction();
   const deciding = useAction();
@@ -236,11 +233,6 @@ export function ChatThreadPanel({
           )}
           <ChatCost chatId={d.chat.id} />
           {d.chat.deviceId && <span className="pill">기기에서</span>}
-          {d.chat.appId && (
-            <Link className="pill" href={`${STORE_HREF}/${d.chat.appId}`} title="이 대화의 앱">
-              앱 · {apps.data?.apps.find((a) => a.id === d.chat.appId)?.name ?? '…'}
-            </Link>
-          )}
           {d.automations.map((a) => (
             <Link key={a.id} className="pill" href="/admin/schedules" title={a.title}>
               자동화 · {scheduleLabel(a)}

@@ -108,9 +108,7 @@ function SpaceForm({ space, submitLabel, onSaved, withSource = false }: Props) {
             onChange={(e) => setSourceUrl(e.target.value)}
             placeholder="https://github.com/me/moida"
           />
-          <small>
-            첫 화면 소개의 GitHub 링크 · 직접 돌려 보기에 쓰여요. 비우면 그 링크를 숨겨요
-          </small>
+          <small>공개한 소스 코드의 주소. 비워도 돼요</small>
         </label>
       )}
       {save.problem && <p className="error">{save.problem}</p>}

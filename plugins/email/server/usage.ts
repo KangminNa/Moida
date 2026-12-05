@@ -1,11 +1,17 @@
-import { type Actor, Command, Operation, type Work } from '../../../apps/server/src/plugin-api';
+import {
+  type Actor,
+  Command,
+  Operation,
+  Read,
+  type Work,
+} from '../../../apps/server/src/plugin-api';
 import type { UsageKind } from './tables';
-import { TakeView } from './views';
+import { OverviewView, TakeView, UsageView } from './views';
 
 // 메일 사용량과 한도 (2026-11-27, 사용자 "메일 사용량도 우리 무료 사용량에 맞춰서 모니터링 및 제한").
 // 이 플러그인이 내보내는 모든 메일을 보내기 전에 센다 (email.usage, 날 · 달은 UTC: 메일 회사들의 하루가 대개 UTC다).
 //   하루 상한(dailyMax) · 한 달 상한(monthlyMax, 0이면 없음)은 모든 메일을 합친 수다.
-//   여러 명에게 가는 메일(구독 확인 · 글 소식 · 가입자 소식 · 회원 알림)은 상한의 80%까지만 쓴다: 남은 20%는 인증코드 ·
+//   여러 명에게 가는 메일(코어의 검색 구독 소식 letter, 앱과 함께 없앤 구독 확인 · 글 소식 · 가입자 소식 · 회원 알림의 기록)은 상한의 80%까지만 쓴다: 남은 20%는 인증코드 ·
 //   관리자 알림 · 자동화 결과 · 테스트 메일의 몫이라, 소식을 보내다 한도를 다 써도 가입 · 로그인이 막히지 않는다.
 //   한도에 닿아 보내지 않은 메일은 blocked로 센다 (콘솔의 메일 화면이 보인다)
 
@@ -117,5 +123,43 @@ export class MailGate {
   async take(kind: UsageKind): Promise<boolean> {
     const answer = (await this.own('takeMail', { kind })) as { ok?: unknown };
     return answer.ok === true;
+  }
+}
+
+/** GET /api/p/email/overview (관리자): 보낼 수 있는지와 오늘(종류마다) · 이번 달 사용량 (콘솔의 메일 화면) */
+export class Overview extends Read<Record<string, never>> {
+  readonly name = 'overview';
+  readonly allow = Operation.OWNER;
+
+  constructor(
+    private readonly ready: boolean,
+    private readonly limits: MailLimits,
+  ) {
+    super();
+  }
+
+  input(): Record<string, never> {
+    return {};
+  }
+
+  async run(work: Work, _actor: Actor): Promise<OverviewView> {
+    const rows = await work.sql<
+      { kind: UsageKind; today: boolean; sent: number; blocked: number }[]
+    >`
+      SELECT kind, day = (now() AT TIME ZONE 'UTC')::date AS today, sent, blocked FROM email.usage
+      WHERE day >= date_trunc('month', now() AT TIME ZONE 'UTC')::date`;
+    const today = new Map<UsageKind, { sent: number; blocked: number }>();
+    let month = 0;
+    let monthBlocked = 0;
+    for (const r of rows) {
+      month += r.sent;
+      monthBlocked += r.blocked;
+      if (r.today) today.set(r.kind, { sent: r.sent, blocked: r.blocked });
+    }
+    const l = this.limits;
+    return new OverviewView(
+      this.ready,
+      new UsageView(today, month, monthBlocked, l.dailyMax, l.monthlyMax, MailLimits.BULK_SHARE),
+    );
   }
 }

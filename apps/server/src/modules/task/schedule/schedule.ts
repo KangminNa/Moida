@@ -1,9 +1,7 @@
 import { BaseEntity, RuleViolation, TableEntity, type Unchecked, ValueList } from '../../platform';
 import { Task } from '../task/task';
 import {
-  SCHEDULE_DESTINATION,
   SCHEDULE_MODE,
-  SCHEDULE_TRIGGER,
   type ScheduleDeliver,
   type ScheduleDestination,
   type ScheduleNew,
@@ -15,7 +13,7 @@ import { ScheduleRecipe } from './schedule-recipe.policy';
 
 // 스케줄 하나 (task.schedules, 7단계). 정해진 시각에 지시대로 작업을 만든다. 하트비트를 넓힌 것이다.
 // 2차 5단계에서 자동화 레시피가 되었다 (새 표 없이): 언제(계기) · 누가(담당) · 무엇을(지시 · 지킬 것) · 받을 것 · 어디로.
-//   어디로: task(작업 하나) · chat(담당의 대화 회차 하나: 결과 카드 · 검사를 그대로) · page(페이지의 새 판, payload.page)
+//   어디로: task(작업 하나) · chat(담당의 대화 회차 하나: 결과 카드 · 검사를 그대로). page(페이지의 새 판)는 2026-12-05 S9에 앱과 함께 없앴다
 //   계기: time(정한 시각) · manual(손으로만) · after(다른 레시피의 일이 끝나면, after_id)
 // 담당이 정해져 있고 지시가 비어 있으면 "정기 확인"(맡은 목표와 진행 중인 일을 확인)이 된다.
 // 주기는 매일(시각 + 요일) · N시간마다 · N분마다(2026-11-20) · 한 번(2026-11-27, 캘린더에서 날짜를 눌러 등록, 돈 뒤 꺼진다). 켜져 있으면 늘 다음 시각(next_run_at)이 있다 (DB CHECK).
@@ -41,7 +39,6 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
   ].join('\n');
   static readonly TASK = 'task';
   static readonly CHAT = 'chat';
-  static readonly PAGE = 'page';
   static readonly TIME = 'time';
   static readonly MANUAL = 'manual';
   static readonly AFTER = 'after';
@@ -147,8 +144,7 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
       run_at: runAt = null,
       time_zone: timeZone = '',
       instruction = '',
-      page_id: pageId = null,
-      destination = pageId === null ? Schedule.TASK : Schedule.PAGE,
+      destination = Schedule.TASK,
       deliver = null,
       mail = false,
       rules = '',
@@ -160,7 +156,6 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
     const recipe = ScheduleRecipe.check({
       id: this.id,
       destination,
-      page_id: pageId,
       agent_id: agentId,
       instruction,
       deliver,
@@ -207,7 +202,7 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
     // 회차를 쌓는 대화는 대화로 보내는 동안 그대로 둔다 (O-4: 상대는 늘 대표, 받을 것은 회차마다 싣는다).
     // 대화가 아닌 곳으로 보내게 바뀌면 놓는다 (다시 대화로 보내면 다음 차례에 새 대화를 연다)
     if (recipe.destination !== Schedule.CHAT) this.put('chat_id', null);
-    this.put('page_id', pageId);
+    this.put('page_id', null);
     this.put('destination', recipe.destination);
     this.put('deliver', recipe.deliver);
     this.put('mail', mail);
@@ -287,29 +282,22 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
   }
 
   /**
-   * 이 시각에 만드는 작업. 담당이 없으면 빌릴 때 자동 배정.
-   * 페이지를 가리키면 그 페이지의 새 판을 만드는 만들기 일 (make 권한이 있는 에이전트가 맡는다)
+   * 이 시각에 만드는 작업. 담당이 없으면 빌릴 때 자동 배정
    */
   wake(slot: Date, instruction: string, now: Date): Task {
-    const pageId = this.row.page_id;
     const schedule = { id: this.id, at: slot.toISOString() };
     return Task.open(
       this.row.space_id,
       this.requestIdFor(slot),
       {
         agent_id: this.row.agent_id,
-        kind: pageId ? Task.MAKE : Task.GENERAL,
+        kind: Task.GENERAL,
         title: this.titleFor(slot),
         instruction,
-        payload: pageId ? { schedule, page: { pageId } } : { schedule },
+        payload: { schedule },
       },
       now,
     );
-  }
-
-  /** 가리키는 페이지 (자라는 페이지). 없으면 null */
-  get pageId(): string | null {
-    return this.row.page_id;
   }
 
   /** 이 시각에 만드는 작업의 제목: 스케줄 이름과 시간대 기준 날짜 · 시각 */
@@ -330,7 +318,7 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
     return this.row.instruction.trim() || Schedule.DEFAULT_INSTRUCTION;
   }
 
-  /** 작업의 request_id(task · page)나 대화 회차의 requestId(chat)에서 그 일을 만든 스케줄. 스케줄의 일이 아니면 null */
+  /** 작업의 request_id(task)나 대화 회차의 requestId(chat)에서 그 일을 만든 스케줄. 스케줄의 일이 아니면 null */
   static sourceOf(requestId: string | null): string | null {
     const match = /^schedule:([0-9a-f-]{36}):/.exec(requestId ?? '');
     return match ? (match[1] as string) : null;
