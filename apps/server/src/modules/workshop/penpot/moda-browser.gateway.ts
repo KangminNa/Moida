@@ -150,15 +150,29 @@ export class ModaBrowserGateway extends ServerBrowserGateway {
     penpot: string,
   ): Promise<string> {
     const until = Date.now() + ModaBrowserGateway.LOGIN_MS;
+    let last = '';
     while (Date.now() < until) {
       await ModaBrowserGateway.pause();
-      const at = await tab('({ origin: location.origin })').catch(() => ({}));
-      if ((at as { origin?: unknown }).origin !== penpot) continue;
+      const at = (await tab(
+        "({ origin: location.origin, path: location.pathname, error: new URLSearchParams(location.search).get('error') ?? '' })",
+      ).catch(() => ({}))) as { origin?: unknown; path?: unknown; error?: unknown };
+      last = `${String(at.origin ?? '')}${String(at.path ?? '')}`;
+      if (at.origin !== penpot) continue;
+      // Penpot은 콜백에서 거절하면 /?screen=auth-login&error=<코드>로 돌려보낸다: 기다리지 않고 그 코드를 싣는다
+      const refused = ModaBrowserGateway.code(at.error);
+      if (refused) throw new ExternalFailure(`Penpot이 Moda 로그인을 거절했어요 (${refused})`);
       const me = await tab(ModaBrowserGateway.rpc('get-profile', {})).catch(() => ({}));
       const id = String((me as { id?: unknown }).id ?? '');
       if (/^[0-9a-f-]{36}$/.test(id) && !/^0{8}-0{4}-0{4}-0{4}-0{12}$/.test(id)) return id;
     }
-    throw new ExternalFailure('Penpot 로그인이 끝나지 않았어요 (OIDC · 사이트 주소를 봐 주세요)');
+    // 멈춘 곳은 출처 · 경로만 싣는다 (질의 문자열에는 코드 · 표가 담긴다)
+    throw new ExternalFailure(`Penpot 로그인이 끝나지 않았어요 (멈춘 곳 ${last || '알 수 없음'})`);
+  }
+
+  /** Penpot의 오류 코드만 (영문 소문자 · 숫자 · -, 60자). 그 밖의 글자는 싣지 않는다 */
+  private static code(value: unknown): string {
+    const text = typeof value === 'string' ? value : '';
+    return /^[a-z0-9-]{1,60}$/.test(text) ? text : '';
   }
 
   private static pause(): Promise<void> {
