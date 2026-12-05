@@ -11,7 +11,7 @@ import { TaskKinds } from './task-kinds';
 
 const ROOT = resolve(__dirname, '../../../../../..');
 const sorted = (list: readonly string[]) => [...list].sort();
-const NARROW = ['search_write', 'search_judge', 'search_tune', 'search_collect'];
+const NARROW = ['search_write', 'search_judge', 'search_tune', 'search_collect', 'room_review'];
 
 describe('작업 종류 목록', () => {
   test('필요한 권한은 에이전트가 가질 수 있는 권한이다 (agents.scopes의 값 목록)', () => {
@@ -52,6 +52,7 @@ describe('작업 종류 목록', () => {
       search_judge: 'moida-search-judge',
       search_tune: 'moida-search-tune',
       search_collect: 'moida-search-collect',
+      room_review: 'moida-room-review',
     });
   });
 
@@ -64,7 +65,11 @@ describe('작업 종류 목록', () => {
     TaskKinds.assertReady(['general'], []);
   });
 
-  test('도구를 좁힌 종류는 검색의 일이다 (Moida 3 S3 · S4. 신고 검토는 2026-12-05 S9에 없앴다)', () => {
+  test('도구를 좁힌 종류는 검색의 일 · 작업장 검토다 (Moida 3 S3 · S4, 작업장 W3e-2. 신고 검토는 2026-12-05 S9에 없앴다)', () => {
+    assert.deepEqual(
+      TaskKinds.toolsOf('room_review'),
+      new Set(['room', 'room_put', 'room_comment', 'room_review_done']),
+    );
     assert.deepEqual(
       TaskKinds.toolsOf('search_write'),
       new Set(['search_population', 'save_article']),
@@ -96,5 +101,12 @@ describe('작업 종류 목록', () => {
       assert.equal(TaskKinds.forLead(kind), kind.startsWith('search_'), kind);
       assert.equal(TaskKinds.apiKeyOnly(kind), false, kind);
     }
+  });
+
+  test('작업장 검토는 검토자 역할 에이전트가 맡고 그 검토만 읽는다 (작업장 W3e-2)', () => {
+    assert.equal(TaskKinds.roleOf('room_review'), 'reviewer');
+    assert.deepEqual(TaskKinds.readsOf('room_review', { reviewId: 'v1' }), ['v1']);
+    for (const kind of TaskKinds.NAMES.filter((k) => k !== 'room_review'))
+      assert.equal(TaskKinds.roleOf(kind), null, kind);
   });
 });
