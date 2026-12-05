@@ -15,6 +15,7 @@ import { ChatNav } from './ChatNav';
 import { ConsoleDock } from './ConsoleDock';
 import { ChatPanes } from './chats/ChatPanes';
 import {
+  BROWSER_PLUGIN,
   CHAT_HREF,
   CHATS_HREF,
   NEW_CHAT,
@@ -31,7 +32,7 @@ import { SiteAddressBar } from './SiteAddressBar';
 /** 폰 화면 (globals.css의 좁은 화면과 같은 폭): 옆 칸이 접히는 대신 서랍으로 열린다 */
 const PHONE = '(max-width: 760px)';
 
-// 콘솔의 틀 (2026-11-16 떠 있는 화면): 떠 있는 독 + 옆 칸 + 남은 자리를 채우는 카드.
+// 콘솔의 틀 (2026-11-16 떠 있는 화면, 2026-12-05 B2): 창 하나(옆 칸 + 카드)가 화면을 채우고, 독은 그 위에 떠 있는 층.
 // 옆 칸은 화면에 따라 대화 목록(대화, 보관함 탭에서도) · 설정 메뉴(설정)이고, 그 밖의 화면은 카드가 자리를 채운다.
 // 데스크톱에서는 옆 칸을 접고 펴고(쿠키로 기억), 폰에서는 위쪽 줄의 단추로 서랍처럼 연다.
 // 대화(대화 · 보관함, S6) · 앱은 카드 위에 탭 줄. 독의 화면 사이를 오가면 카드가 위아래로 넘어간다 (page-flip.ts).
@@ -129,72 +130,75 @@ export function AdminShell({
           pendingCount={pendingCount}
           siteName={siteName}
           logoUrl={logoUrl}
+          browserOn={packages.some((p) => p.plugin === BROWSER_PLUGIN)}
         />
-        {section.side && (
-          <aside className="console-side" aria-label={chat ? '대화 목록' : '설정 메뉴'}>
-            <div className="side-head">
+        <div className="console-window">
+          {section.side && (
+            <aside className="console-side" aria-label={chat ? '대화 목록' : '설정 메뉴'}>
+              <div className="side-head">
+                {chat ? (
+                  <a className="chat-new" href={NEW_CHAT.href}>
+                    <Icon name={NEW_CHAT.icon} />
+                    {NEW_CHAT.name}
+                  </a>
+                ) : (
+                  <b className="side-title">설정</b>
+                )}
+                <button
+                  type="button"
+                  className="icon-button"
+                  aria-label={chat ? '대화 목록 닫기' : '설정 메뉴 닫기'}
+                  onClick={() => showSide(false)}
+                >
+                  <Icon name="back" />
+                </button>
+              </div>
               {chat ? (
-                <a className="chat-new" href={NEW_CHAT.href}>
-                  <Icon name={NEW_CHAT.icon} />
-                  {NEW_CHAT.name}
-                </a>
+                <ChatNav pathname={pathname} />
               ) : (
-                <b className="side-title">설정</b>
+                <SettingsNav pathname={pathname} packages={packages} />
               )}
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={chat ? '대화 목록 닫기' : '설정 메뉴 닫기'}
-                onClick={() => showSide(false)}
-              >
-                <Icon name="back" />
-              </button>
-            </div>
-            {chat ? (
-              <ChatNav pathname={pathname} />
-            ) : (
-              <SettingsNav pathname={pathname} packages={packages} />
-            )}
-            {!chat && <ConsoleFoot ownerName={ownerName} />}
-          </aside>
-        )}
-        <main className="console-work">
-          {section.side && closed && (
-            <button
-              type="button"
-              className="icon-button side-open"
-              aria-label={chat ? '대화 목록 열기' : '설정 메뉴 열기'}
-              onClick={() => showSide(true)}
-            >
-              <Icon name="panel" />
-            </button>
+              {!chat && <ConsoleFoot ownerName={ownerName} />}
+            </aside>
           )}
-          <header className="console-top">
-            {section.side && (
+          <main className="console-work">
+            {section.side && closed && (
               <button
                 type="button"
-                className="console-menu"
+                className="icon-button side-open"
                 aria-label={chat ? '대화 목록 열기' : '설정 메뉴 열기'}
                 onClick={() => showSide(true)}
               >
                 <Icon name="panel" />
               </button>
             )}
-            <span className="console-title">
-              <b>{titleOf(place, packages, pathname)}</b>
-            </span>
-          </header>
-          {section.tabs.length > 0 && (
-            <SectionTabs
-              label={section.name}
-              tabs={section.tabs}
-              current={place.page?.href ?? null}
-            />
-          )}
-          <div className="console-page">
-            {chatPage ? <ChatPanes>{children}</ChatPanes> : children}
-          </div>
-        </main>
+            <header className="console-top">
+              {section.side && (
+                <button
+                  type="button"
+                  className="console-menu"
+                  aria-label={chat ? '대화 목록 열기' : '설정 메뉴 열기'}
+                  onClick={() => showSide(true)}
+                >
+                  <Icon name="panel" />
+                </button>
+              )}
+              <span className="console-title">
+                <b>{titleOf(place, packages, pathname)}</b>
+              </span>
+            </header>
+            {section.tabs.length > 0 && (
+              <SectionTabs
+                label={section.name}
+                tabs={section.tabs}
+                current={place.page?.href ?? null}
+              />
+            )}
+            <div className="console-page">
+              {chatPage ? <ChatPanes>{children}</ChatPanes> : children}
+            </div>
+          </main>
+        </div>
       </div>
       {toast && (
         <div className="toast" role="status">

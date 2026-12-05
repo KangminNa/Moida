@@ -94,9 +94,12 @@ function checkMenu() {
   for (const name of readdirSync(adminDir))
     if (existsSync(join(adminDir, name, 'page.tsx'))) pages.add(`/admin/${name}`);
   // 메뉴는 한 층 아래 화면도 가리킨다 (/admin/search/cards)
+  // 플러그인 화면(/admin/p/<플러그인>)은 한 길 app/admin/p/[plugin]이 그린다 (B2: 독의 브라우저)
+  const plugin = existsSync(join(adminDir, 'p', '[plugin]', 'page.tsx'));
   for (const href of hrefs)
     if (
       !pages.has(href) &&
+      !(plugin && /^\/admin\/p\/[a-z0-9-]+$/.test(href)) &&
       !existsSync(join(adminDir, href.replace(/^\/admin\/?/, ''), 'page.tsx'))
     )
       problems.push(`app/admin/menu.tsx ${href}의 화면이 없어요 (app${href}/page.tsx)`);

@@ -1,5 +1,7 @@
 // 콘솔 메뉴. 메뉴 하나 = app/admin/<주소>/ 폴더 하나 + 여기 한 줄. 기능이 생길 때 더한다.
-// 왼쪽에 떠 있는 독(DOCK)이 보는 화면들이고, 대화가 처음 화면이다 (2026-11-16 떠 있는 화면, 스토어 1-5).
+// 독(DOCK)이 보는 화면들이고, 대화가 처음 화면이다 (2026-11-16 떠 있는 화면, 스토어 1-5).
+// 2026-12-05 브라우저가 중심(B2, docs/브라우저.md 11장): 독은 화면 아래 가운데에 떠 있는 반투명 층이고 자리를 차지하지 않는다.
+// 내 작업의 첫 독 칸은 서버 브라우저(browser-tabs 패키지 화면)다. 패키지가 꺼져 있으면 그 칸은 보이지 않는다.
 // 작업장 W1c (2026-12-05, docs/작업장.md 3장): 독 맨 위의 전환으로 두 공간을 오간다. 뉴스레터는 검색(탭 아홉) · 승인, 내 작업은 대화 · 승인 · 프로젝트 · 작업.
 // Moida 2 S6 (2026-12-02, 콘솔 네 화면): 보관함은 대화 화면의 탭으로, 에이전트는 설정 칸의 첫 묶음으로 옮겼다. 주소는 그대로다.
 // 설정에는 바꾸는 것만 둔다: 설정 묶음과 접어 둔 "고급" (MENU, 2026-11-15 화면 정리: 설정은 대화에서 하고 화면은 덜어 둔다).
@@ -12,12 +14,18 @@ export const APPROVALS_HREF = '/admin/approvals';
 const AGENTS_HREF = '/admin/agents';
 /** 프로젝트 (docs/운영.md 13.2): 목록과 프로젝트 하나(/admin/projects/<id>). 스토어 · 앱 관리는 2026-12-05 S9에 없앴다 */
 export const PROJECTS_HREF = '/admin/projects';
+/** 서버 브라우저 (browser-tabs 패키지의 콘솔 화면, B2): 독 내 작업의 첫 칸 */
+export const BROWSER_HREF = '/admin/p/browser-tabs';
+/** 독의 브라우저 칸을 그리게 하는 패키지 */
+export const BROWSER_PLUGIN = 'browser-tabs';
 /** 작업장의 작업 (docs/작업장.md 12.8): 목록과 작업 하나(/admin/rooms/<id>) */
 export const ROOMS_HREF = '/admin/rooms';
 /** 템플릿 (작업장 W4a, docs/작업장.md 15.1): 작업이 골라 쓰는 글 · 카드뉴스 · 화면의 틀 */
 export const TEMPLATES_HREF = '/admin/templates';
 /** 작업 화면의 탭: 작업 · 템플릿 */
-const ROOM_PAGES = [
+/** 프로젝트 화면의 탭 (B2 2026-12-05): 작업 · 템플릿은 독의 따로 된 칸이었다. 프로젝트 → 작업 모델(C) 전까지 탭으로 둔다 */
+const PROJECT_PAGES = [
+  { href: PROJECTS_HREF, name: '프로젝트' },
   { href: ROOMS_HREF, name: '작업' },
   { href: TEMPLATES_HREF, name: '템플릿' },
 ];
@@ -69,7 +77,7 @@ const LIBRARY_PAGES = [
 ];
 
 /**
- * 독 (2026-11-16 떠 있는 화면): 보는 화면들. 이 순서가 화면이 위아래로 넘어가는 방향이다 (page-flip.ts).
+ * 독 (2026-11-16 떠 있는 화면): 보는 화면들. 이 순서가 화면이 옆으로 넘어가는 방향이다 (page-flip.ts, B2부터 좌우).
  * pages는 그 화면에 속한 주소들이고, tabs가 있으면 카드 위에 탭 줄로 보인다. side면 옆 칸(대화 목록)이 있다.
  * 설정(SETTINGS_SECTION)은 독의 아래 묶음이고, 그 밖의 콘솔 주소는 모두 설정에 속한다.
  */
@@ -93,6 +101,16 @@ export const DOCK: readonly {
     side: false,
     tabs: SEARCH_PAGES,
     pages: SEARCH_PAGES,
+  },
+  {
+    key: 'browser',
+    href: BROWSER_HREF,
+    name: '브라우저',
+    icon: 'site',
+    space: 'work',
+    side: false,
+    tabs: [],
+    pages: [{ href: BROWSER_HREF, name: '브라우저' }],
   },
   {
     key: 'chat',
@@ -121,18 +139,8 @@ export const DOCK: readonly {
     icon: 'store',
     space: 'work',
     side: false,
-    tabs: [],
-    pages: [{ href: PROJECTS_HREF, name: '프로젝트' }],
-  },
-  {
-    key: 'rooms',
-    href: ROOMS_HREF,
-    name: '작업',
-    icon: 'box',
-    space: 'work',
-    side: false,
-    tabs: ROOM_PAGES,
-    pages: ROOM_PAGES,
+    tabs: PROJECT_PAGES,
+    pages: PROJECT_PAGES,
   },
 ];
 

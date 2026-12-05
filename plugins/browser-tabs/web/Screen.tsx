@@ -188,7 +188,7 @@ export function Screen({
     );
 
   return (
-    <section className="panel" aria-label="브라우저 화면">
+    <section className="panel screen-live" aria-label="브라우저 화면">
       <b>화면</b>
       <p className="note">
         화면을 누르면 그 자리를 클릭하고 이어서 키보드로 치면 서버 브라우저에 들어가요 (한글 · 붙여

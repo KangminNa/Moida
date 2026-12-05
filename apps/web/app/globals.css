@@ -182,39 +182,65 @@ a {
   white-space: nowrap;
 }
 
-/* 콘솔 (2026-11-16 떠 있는 화면): 바탕 위에 독 · 옆 칸 · 카드. 바깥 여백은 --edge 하나 */
+/* 콘솔 (2026-11-16 떠 있는 화면, 2026-12-05 B2): 바탕 위에 창 하나(옆 칸 + 카드)가 화면을 채우고, 독은 그 위에 떠 있다.
+   바깥 여백은 --edge 하나. 독은 자리를 차지하지 않는다: 창의 내용이 독 밑까지 가고, 끝은 --dock-room만큼 비워 독 위로 올라온다 */
 .console {
+  --dock-room: 104px;
   display: flex;
-  gap: var(--edge);
   height: 100dvh;
   padding: var(--edge);
   background: var(--canvas);
+}
+
+/* 창: 옆 칸(대화 목록 · 설정 메뉴)과 카드를 한 장으로. 화면 사이를 오가면 창이 옆으로 넘어간다 (page-flip.ts) */
+.console-window {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  overflow: hidden;
+  border-radius: var(--radius-sheet);
+  background: var(--bg);
+  box-shadow: var(--float-1);
+  view-transition-name: console-card;
 }
 
 .console-scrim {
   display: none;
 }
 
-/* 독: 세로로 떠 있는 흰 알약. 위는 화면 다섯, 아래 묶음은 알림 · 설정. 고른 칸은 회색 면 + 굵게 */
-/* z-index: 알림 목록이 독 안에서 떠도 카드 위에 보이게 (독은 화면 전환 이름이 있어 따로 쌓인다) */
+/* 독 (B2): 화면 아래 가운데에 가로로 떠 있는 반투명 알약. 뒤의 창이 흐리게 비친다. 고른 칸은 회색 면 + 굵게 */
+/* z-index: 알림 목록이 독 안에서 떠도 창 위에 보이게 (독은 화면 전환 이름이 있어 따로 쌓인다) */
 .dock {
-  position: relative;
+  position: fixed;
   z-index: 20;
-  flex: none;
-  align-self: center;
+  left: 50%;
+  bottom: calc(var(--edge) + 8px);
+  transform: translateX(-50%);
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   align-items: center;
   gap: 4px;
-  max-height: 100%;
-  overflow-y: auto;
+  max-width: calc(100vw - 2 * var(--edge));
   padding: 6px;
   border-radius: var(--radius-dock);
-  background: var(--bg);
+  background: color-mix(in srgb, var(--bg) 62%, transparent);
+  -webkit-backdrop-filter: blur(18px) saturate(1.6);
+  backdrop-filter: blur(18px) saturate(1.6);
   color: var(--faint);
-  box-shadow: var(--float-2);
-  scrollbar-width: none;
+  box-shadow:
+    var(--float-2),
+    inset 0 0 0 1px color-mix(in srgb, var(--bg) 55%, transparent);
   view-transition-name: console-dock;
+  transition:
+    transform 0.2s var(--ease-out),
+    opacity 0.2s;
+}
+
+/* 서버 브라우저 화면 위에서는 독이 작게 줄고 옅어진다 (B2 (a)): 화면 아래쪽을 덜 가린다. 독에 올리면 다시 커진다 */
+.console:has(.screen-live) .dock:not(:hover):not(:focus-within) {
+  transform: translateX(-50%) scale(0.72);
+  transform-origin: 50% 100%;
+  opacity: 0.55;
 }
 
 .dock-brand {
@@ -282,6 +308,7 @@ a {
   flex-direction: column;
   gap: 2px;
   width: 60px;
+  flex: none;
   padding: 3px;
   box-sizing: border-box;
   border-radius: 14px;
@@ -334,25 +361,23 @@ a {
 
 .dock-extra {
   display: flex;
-  flex-direction: column;
+  flex-direction: row;
   gap: 4px;
-  margin-top: 4px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
+  margin-left: 4px;
+  padding-left: 8px;
+  border-left: 1px solid var(--line);
 }
 
-/* 옆 칸: 대화 목록 · 설정 메뉴. 데스크톱에서는 접을 수 있다 (쿠키 moida_side) */
+/* 옆 칸: 대화 목록 · 설정 메뉴. 창 안의 왼쪽 칸이고, 데스크톱에서는 접을 수 있다 (쿠키 moida_side) */
 .console-side {
   flex: 0 0 240px;
   display: flex;
   flex-direction: column;
   gap: 1px;
-  padding: 10px;
+  padding: 10px 10px var(--dock-room);
   overflow-y: auto;
-  border-radius: var(--radius-sheet);
+  border-right: 1px solid var(--line);
   background: var(--bg);
-  box-shadow: var(--float-1);
-  view-transition-name: console-side;
 }
 
 .console[data-side="closed"] .console-side {
@@ -589,10 +614,7 @@ body:has(.console) > .source {
   display: flex;
   flex-direction: column;
   overflow: hidden;
-  border-radius: var(--radius-sheet);
   background: var(--bg);
-  box-shadow: var(--float-1);
-  view-transition-name: console-card;
 }
 
 /* 위쪽 줄: 폰에서만 (옆 칸 여는 단추 · 화면 이름, 오른쪽에 알림 · 설정) */
@@ -657,11 +679,11 @@ body:has(.console) > .source {
   background: var(--bg);
 }
 
-.console-work:has(.screen-embed.large) {
+.console-window:has(.screen-embed.large) {
   z-index: 30;
 }
 
-/* 독의 화면 사이: 카드가 위아래로 넘어간다 (page-flip.ts가 방향을 정한다). 움직임 줄이기면 끈다 */
+/* 독의 화면 사이: 창이 옆으로 넘어간다 (B2 전에는 위아래) (page-flip.ts가 방향을 정한다). 움직임 줄이기면 끈다 */
 @view-transition {
   navigation: auto;
 }
@@ -697,25 +719,25 @@ html:active-view-transition-type(flip-down)::view-transition-new(console-card) {
 
 @keyframes flip-out-up {
   to {
-    transform: translateY(-100%);
+    transform: translateX(-100%);
   }
 }
 
 @keyframes flip-in-up {
   from {
-    transform: translateY(100%);
+    transform: translateX(100%);
   }
 }
 
 @keyframes flip-out-down {
   to {
-    transform: translateY(100%);
+    transform: translateX(100%);
   }
 }
 
 @keyframes flip-in-down {
   from {
-    transform: translateY(-100%);
+    transform: translateX(-100%);
   }
 }
 
@@ -827,6 +849,7 @@ html:active-view-transition-type(flip-down)::view-transition-new(console-card) {
   flex: 1;
   min-height: 0;
   overflow-y: auto;
+  padding-bottom: var(--dock-room);
 }
 
 .console-inner {
@@ -3372,7 +3395,8 @@ ul.picked > .chip {
     padding: 0;
   }
 
-  .console-work {
+  .console-window {
+    flex-direction: column;
     border-radius: 0;
     box-shadow: none;
   }
@@ -3404,9 +3428,17 @@ ul.picked > .chip {
     justify-content: space-around;
     max-height: none;
     overflow: visible;
+    max-width: none;
+    transform: none;
     padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
     border-radius: 0;
+    background: var(--bg);
     box-shadow: inset 0 1px 0 var(--line);
+  }
+
+  .console:has(.screen-live) .dock:not(:hover):not(:focus-within) {
+    transform: none;
+    opacity: 1;
   }
 
   .dock > .dock-item[aria-current="page"] {
