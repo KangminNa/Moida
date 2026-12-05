@@ -2,10 +2,28 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { CommentByKind, GrantRole, GrantState, GrantVia, ItemByKind, ItemDraftUpdatedByKind, ItemKind, ItemVersionByKind, JoinLinkRole, PenpotMemberRole, RoomKind, RoomState } from './workshop.tables';
+import type { BriefLineByKind, BriefLineEndedBy, BriefLineSection, CommentByKind, GrantRole, GrantState, GrantVia, ItemByKind, ItemDraftUpdatedByKind, ItemKind, ItemVersionByKind, JoinLinkRole, PenpotMemberRole, RoomKind, RoomState } from './workshop.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const workshopSchema = pgSchema('workshop');
+
+/** workshop.brief_lines */
+export const briefLines = workshopSchema.table('brief_lines', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  room_id: uuid('room_id').notNull(),
+  section: text('section').$type<BriefLineSection>().notNull(),
+  body: text('body').notNull(),
+  by_kind: text('by_kind').$type<BriefLineByKind>().notNull(),
+  by_id: uuid('by_id'),
+  task_id: uuid('task_id'),
+  ended_at: timestamp('ended_at', { withTimezone: true }),
+  ended_by: text('ended_by').$type<BriefLineEndedBy>(),
+  proposed_end: text('proposed_end'),
+  proposed_by: uuid('proposed_by'),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
 
 /** workshop.comments */
 export const comments = workshopSchema.table('comments', {

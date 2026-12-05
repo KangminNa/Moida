@@ -2,6 +2,34 @@
 // 표 하나에 인터페이스 하나. 칼럼 이름은 DB 그대로다.
 // <이름>New는 새 행에 꼭 적어야 하는 칸이고, 나머지는 DB가 채운다.
 
+/** workshop.brief_lines.section (값 목록 CHECK) */
+export const BRIEF_LINE_SECTION = ['goal', 'decision', 'rejected', 'feedback', 'question', 'next'] as const;
+export type BriefLineSection = (typeof BRIEF_LINE_SECTION)[number];
+/** workshop.brief_lines.by_kind (값 목록 CHECK) */
+export const BRIEF_LINE_BY_KIND = ['owner', 'agent'] as const;
+export type BriefLineByKind = (typeof BRIEF_LINE_BY_KIND)[number];
+/** workshop.brief_lines.ended_by (값 목록 CHECK) */
+export const BRIEF_LINE_ENDED_BY = ['owner', 'agent'] as const;
+export type BriefLineEndedBy = (typeof BRIEF_LINE_ENDED_BY)[number];
+/** workshop.brief_lines */
+export interface BriefLineRow {
+  id: string;
+  space_id: string;
+  room_id: string;
+  section: BriefLineSection;
+  body: string;
+  by_kind: BriefLineByKind;
+  by_id: string | null;
+  task_id: string | null;
+  ended_at: Date | null;
+  ended_by: BriefLineEndedBy | null;
+  proposed_end: string | null;
+  proposed_by: string | null;
+  version: number;
+  created_at: Date;
+}
+export type BriefLineNew = Partial<BriefLineRow> & Pick<BriefLineRow, 'id' | 'space_id' | 'room_id' | 'section' | 'body' | 'by_kind'>;
+
 /** workshop.comments.by_kind (값 목록 CHECK) */
 export const COMMENT_BY_KIND = ['owner', 'member', 'agent'] as const;
 export type CommentByKind = (typeof COMMENT_BY_KIND)[number];

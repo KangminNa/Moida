@@ -1,6 +1,16 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
-import { BlobStore, CoreWorkers, EventCatalog, MemberSeats, SecretRotation } from '../platform';
+import {
+  BlobStore,
+  CoreWorkers,
+  EventCatalog,
+  JobRooms,
+  MemberSeats,
+  SecretRotation,
+} from '../platform';
 import { TaskModule } from '../task';
+import { BriefController } from './brief/brief.api';
+import { BriefQuery } from './brief/brief.query';
+import { BriefService } from './brief/brief.service';
 import { CommentController } from './comment/comment.api';
 import { CommentService } from './comment/comment.service';
 import { ItemDraftQuery } from './draft/item-draft.query';
@@ -40,6 +50,8 @@ import { WorkshopTools } from './workshop-tools';
     ItemService,
     PenpotImportService,
     CommentService,
+    BriefQuery,
+    BriefService,
     ItemDraftQuery,
     ItemDraftService,
     {
@@ -63,6 +75,7 @@ import { WorkshopTools } from './workshop-tools';
     WorkshopMemberController,
     ItemController,
     CommentController,
+    BriefController,
     PenpotSettingsController,
     RoomPenpotController,
   ],
@@ -74,6 +87,8 @@ export class WorkshopModule implements OnModuleInit {
     private readonly items: ItemQuery,
     private readonly workers: CoreWorkers,
     private readonly seats: MemberSeats,
+    private readonly jobRooms: JobRooms,
+    private readonly brief: BriefQuery,
     private readonly rotation: SecretRotation,
     private readonly penpotSync: PenpotSyncHandler,
     private readonly penpotSettings: PenpotSettingService,
@@ -92,6 +107,10 @@ export class WorkshopModule implements OnModuleInit {
     this.seats.register({
       has: (sql, spaceId, memberId, tool) =>
         tool === 'penpot' ? PenpotQuery.seat(sql, spaceId, memberId) : Promise.resolve(false),
+    });
+    // 작업 기억 (W3a): 작업에 묶인 일을 빌려 줄 때 task가 작업 · 기억 · 바뀐 것을 묻는다
+    this.jobRooms.register({
+      forJob: (actor, spaceId, roomId) => this.brief.forJob(actor, spaceId, roomId),
     });
     this.rotation.register('Penpot 토큰', (actor) => this.penpotSettings.resealSecrets(actor));
   }

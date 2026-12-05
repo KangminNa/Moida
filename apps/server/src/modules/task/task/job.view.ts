@@ -287,6 +287,14 @@ export class JobView {
     return this;
   }
 
+  /** 작업장의 작업 (작업장 W3a, 러너가 틀 room으로 그린다): 이름 · 목표 · 기억 · 지난번 이후 바뀐 것. workshop이 platform JobRooms로 준다 */
+  private room: { toJSON(): unknown } | null = null;
+
+  withRoom(room: typeof this.room): this {
+    this.room = room;
+    return this;
+  }
+
   /** 에이전트가 더 고를 수 있는 스킬 (2026-11-28 역할마다 스킬을 키운다, 러너가 틀 skill-choices로 그린다) */
   private skillChoices: readonly JobSkillChoice[] = [];
 
@@ -356,6 +364,7 @@ export class JobView {
       project: this.project ? { ...this.project } : null,
       hooks: this.hooks?.toJSON() ?? null,
       work_item: this.workItem ?? null,
+      room: this.room?.toJSON() ?? null,
       skill_choices: this.skillChoices.map((c) => ({ ...c })),
       run: this.run?.toJSON() ?? null,
     };

@@ -1,0 +1,27 @@
+import { Injectable } from '@nestjs/common';
+import type { Actor } from '../base/actor';
+
+/** 작업 기억을 가진 모듈(workshop)이 주는 읽기 */
+interface RoomHandle {
+  /** 작업 하나의 이름 · 목표 · 기억 · 지난번 이후 바뀐 것. 없는 작업이면 null */
+  forJob(actor: Actor, spaceId: string, roomId: string): Promise<{ toJSON(): unknown } | null>;
+}
+
+// 일에 작업 기억 싣기 (작업장 W3a, docs/작업장.md 14.1): 일을 빌려 주는 것은 task, 작업과 기억은 workshop에 있고
+// workshop이 task를 쓰므로 task는 workshop을 가져오지 못한다. workshop이 시작할 때 읽기를 등록하고 task의 JobService가 부른다.
+// platform은 작업이 무엇인지 모른다 (MemberSeats와 같은 방식)
+@Injectable()
+export class JobRooms {
+  private handle: RoomHandle | null = null;
+
+  /** 작업을 가진 모듈이 한 번 등록한다 */
+  register(handle: RoomHandle): void {
+    if (this.handle) throw new Error('작업 기억 읽기는 한 곳만 등록해요');
+    this.handle = handle;
+  }
+
+  /** 등록한 곳이 없으면 null (작업장 없이 돈다) */
+  forJob(actor: Actor, spaceId: string, roomId: string): Promise<{ toJSON(): unknown } | null> {
+    return this.handle ? this.handle.forJob(actor, spaceId, roomId) : Promise.resolve(null);
+  }
+}

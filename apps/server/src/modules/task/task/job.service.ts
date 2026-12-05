@@ -46,6 +46,7 @@ import { TaskQuery } from './task.query';
 import { TaskRepository } from './task.repository';
 import { TaskEngine } from './task-engine.policy';
 import { TaskKinds } from './task-kinds';
+import { TaskRoomQuery } from './task-room.query';
 import type { TeamRoster } from './team-roster';
 
 // 러너 쪽 작업 쓰기: 빌리기 · 진행 · 끝내기 · 돌려주기(러너), 끝난 임대 되돌리기(에이전트).
@@ -75,6 +76,7 @@ export class JobService extends BaseService {
     private readonly projects: ProjectQuery,
     private readonly workItems: WorkItemQuery,
     private readonly hooks: HookQuery,
+    private readonly rooms: TaskRoomQuery,
   ) {
     super(db);
   }
@@ -189,16 +191,13 @@ export class JobService extends BaseService {
         ? (await tasks.holdingCode(spaceId)).flatMap((t) => t.codeScope ?? [])
         : [];
       const look = sandbox ? req.limit + JobService.CODE_LOOKAHEAD : req.limit;
-      const picked = await tasks.lockNext(
-        spaceId,
-        { ready, able, work: workTools ?? Engines.names() },
-        look,
-        {
-          testTools: LeasePolicy.testTools(req.tools, usable),
-          ...req.leaseFilter,
-          sandbox,
-        },
-      );
+      const pool = { ready, able, work: workTools ?? Engines.names() };
+      const testTools = LeasePolicy.testTools(req.tools, usable);
+      const picked = await tasks.lockNext(spaceId, pool, look, {
+        testTools,
+        ...req.leaseFilter,
+        sandbox,
+      });
       const busy = [...running];
       const skills = new SkillRepository(tx);
       // 일의 스킬은 시범 중이면 그 일의 몫에 따라 시범 판 (Moda 2 S4c, SkillPilot)
@@ -243,10 +242,8 @@ export class JobService extends BaseService {
         task.recordRun(runnerId, record, now);
         await tasks.save(task);
         const extra = trial?.kind === 'connector' ? trial.candidate : null;
-        const view = await this.jobOf(actor, tx, task, agent, roster, skill, prompt, {
-          extra,
-          localMcp: req.localMcp,
-        });
+        const tooling = { extra, localMcp: req.localMcp };
+        const view = await this.jobOf(actor, tx, task, agent, roster, skill, prompt, tooling);
         jobs.push(view.withRun(record.jobView(await tasks.runBefore(task.addedRun))));
       }
       return jobs;
@@ -286,6 +283,8 @@ export class JobService extends BaseService {
     }
     // 일감 (P3): 이 일이 가리키는 열린 일감 (단계 · 완료 조건)
     if (agent) view.withWorkItem(await this.workItems.forJob(actor, task.id));
+    // 작업장의 작업 (W3a): 이 일이 가리키는 작업의 기억과 지난번 이후 바뀐 것 (workshop이 등록한 읽기)
+    if (agent) view.withRoom(await this.rooms.forJob(actor, task.spaceId, task.id));
     // 역할마다 스킬을 키운다 (2026-11-28): 에이전트가 더 고를 스킬 (자기 역할 것을 점수순으로 먼저, 대표는 맡기기만 해서 뺀다)
     if (agent && !agent.lead)
       view.withSkillChoices(

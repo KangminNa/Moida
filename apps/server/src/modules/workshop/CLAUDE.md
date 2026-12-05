@@ -11,14 +11,15 @@
   관리자 `GrantService` · `api/grants`(목록 · 초대 · 권한 바꾸기 · 빼기 · approve · reject) · `api/join-links`(열기 · 끄기). 회원 `JoinService`(받기 · 청하기)
 - `item/`: 결과물 (`Item`: 종류 post(블로그 작업만) · file · draft(디자인 작업의 HTML), 판 `item_versions`는 추가만, 판을 더할 때마다 결과물의 version이 오른다. 번호는 결과물 잠금 안에서 `ItemRepository.nextN`). 파일 형식 · 한도는 `ItemFiles`(그림 · PDF는 앞부분으로, .md · .txt · .html은 이름으로, 20MB · 작업 2GB · 회원 1GB), 올리기는 트랜잭션 밖에서 `BlobStore.saveStream` → 잠금(`lockFiles`: 작업 → 회원) 안에서 한도를 다시 센다. 주인은 내 결과물(task `OutputQuery.blobOf`)을 판으로 가져온다(같은 해시). 내려주기는 `ItemFile`(nosniff · sandbox CSP, HTML 시안은 `view=1`일 때만 격리). 길은 주인 · 회원 함께 `ItemController`(`api/rooms/:id/board` · `posts` · `files` · `outputs`, `api/room-items`, `api/room-versions/:id/file`), 누가 무엇을 하는지는 `RoomSeat`(`RoomQuery.seat`: 주인은 모두, 회원은 참여 권한만큼, 보관한 작업의 쓰기 422)
 - `comment/`: 댓글 (`Comment`: 작업 전체나 그 작업의 판 하나에, 자리 `anchor`는 화면이 정한 객체 1000자. 지우지 않고 끝냄만). comment 이상이 쓰고, 끝내기는 주인 · edit 이상 · 쓴 사람 (`RoomSeat.assertMayResolve`). `CommentController`(`api/rooms/:id/comments`, `api/room-comments/:id`)
-- MCP (W1b-3, `workshop-tools.ts` `WorkshopTools`, 글은 `workshop.tools.ko.json`, mcp가 모은다): `room { item_id? }`(`ItemQuery.forWork`) · `room_put`(`ItemService.put`: 글이나 이 일 · 그 아래 일이 낸 결과물 task `TaskRoomQuery.outputOf`, 판은 쌓기만이라 version을 묻지 않음, `request_id`로 한 번) · `room_comment`(`CommentService.createForWork`). 작업 토큰은 그 일이 가리키는 작업에만(`RoomQuery.workRoom` → task `TaskRoomQuery.roomOf`, 없으면 422 `no_room`), 자리는 `RoomSeat.agent`(쓴 사람 agent, 다른 작업은 404)
+- MCP (W1b-3, `workshop-tools.ts` `WorkshopTools`, 글은 `workshop.tools.ko.json`, mcp가 모은다): `room { item_id? }`(`ItemQuery.forWork`) · `room_put`(`ItemService.put`: 글이나 이 일 · 그 아래 일이 낸 결과물 task `TaskRoomQuery.outputOf`, 판은 쌓기만이라 version을 묻지 않음, `request_id`로 한 번) · `room_comment`(`CommentService.createForWork`) · `room_brief`(W3a, `brief/`). 작업 토큰은 그 일이 가리키는 작업에만(`RoomQuery.workRoom` → task `TaskRoomQuery.roomOf`, 없으면 422 `no_room`), 자리는 `RoomSeat.agent`(쓴 사람 agent, 다른 작업은 404)
 - `draft/`: 글 같이 쓰기의 쓰는 중 상태 (W2a, `item_drafts`, [작업장](../../../../../docs/작업장.md) 13장). `WorkshopCollab`이 platform `CollabHub.registerDocs('item', …)`로 문서 `item:<결과물 id>`의 열기를 등록한다: `ItemDraftQuery.seat`(글 결과물이 아니면 404) · `readOnly`(보관한 작업 · edit 미만), 저장은 `ItemDraftService.keep`(edit 이상 · 에이전트 아님, 한 줄을 덮어쓴다, 2MB 넘으면 422 `draft_too_long`). 판이 아니다: 판은 "버전 저장"이 지금 길 `POST api/room-items/:id/versions`로 만든다. 출발한 판 번호는 문서의 `meta.baseN`을 함께 적는다
 - `penpot/`: Penpot 맞추기 (W2c, [작업장](../../../../../docs/작업장.md) 13.7). 디자인 작업 하나 = Penpot 팀 하나 + 프로젝트 하나(`rooms.penpot_*`, `RoomRepository.linkPenpot`: 처음 한 번, version 그대로). 설정 `PenpotSetting`(공간마다, 접근 토큰 암호화 · 연결 확인, `PenpotSettingService` · `api/penpot-settings`, 관리자만), 맞춘 상태 `PenpotMember`(작업 · 회원마다, 반영한 역할 · 들어옴 · 초대 토큰 암호화 · 오류). 누구를 어떤 역할로는 `PenpotPlan`(`RoomAccess`의 권한: edit 이상 editor, 나머지 viewer, 보관했거나 디자인이 아니면 아무도). `PenpotSyncService.sync`는 늘 Penpot의 지금 멤버 · 초대와 비교해 빼기 · 초대 · 역할을 맞추고(두 번 불려도 같다) 결과를 짧은 트랜잭션으로 적는다. Penpot 호출은 `PenpotGateway`(RPC `/api/main/methods/<이름>`, 트랜잭션 밖, W2d의 파일 · 내보내기 · 썸네일도). 열기 `GET api/rooms/:id/penpot`(`RoomPenpotController`, 주인 · 회원, `RoomQuery.seat`)는 팀을 만들고 맞춘 뒤 302. 회원의 Penpot 로그인 자리는 platform `MemberSeats`에 `PenpotQuery.seat`(도구 `penpot`)로 등록한다
 - Penpot 버전 (W2d, [작업장](../../../../../docs/작업장.md) 13.8, `item/penpot-import.service.ts` `PenpotImportService`, 결과물 묶음의 쓰기라 item/에): `GET api/rooms/:id/penpot/files`(보기 이상) · `POST api/rooms/:id/penpot/import`(edit 이상, `ItemController`). Penpot 프로젝트 · 토큰은 `PenpotQuery.access`(토큰을 푸는 읽기, View에 싣지 않음), 파일 목록 · 내보내기(`export-binfile`: SSE면 끝의 받을 주소를 Penpot과 같은 출처일 때만 받는다) · 썸네일은 `PenpotGateway`(트랜잭션 밖). 결과물 종류 penpot(`items.penpot_file_id`, 파일마다 하나), 판은 `Item.snapshot`(.penpot 묶음 `source_blob_hash` · 썸네일 `blob_hash`(그림이 아니거나 없으면 null) · `penpot_revn`, 제목은 Penpot 파일 이름). 마지막 판과 같은 revn은 409 `penpot_same`(받기 전과 결과물 잠금 안에서 두 번 본다), 같은 `requestId`는 처음 결과물(받기 전 `Idempotency.peek`). 묶음 한도 `ItemFiles.PENPOT_MAX`(200MB), 작업 · 회원 한도는 `bytes + source_bytes`. 내려받기 `api/room-versions/:id/file?part=source`
+- `brief/`: 작업 기억 (W3a, [작업장](../../../../../docs/작업장.md) 14.1). `BriefLine`(`brief_lines`: 칸 여섯 · 300자 · 작업 6000자 `brief_full`(`BriefRepository.liveLength`가 작업 잠금 안에서 센다), 추가만: 글은 트리거가 막고 바뀐 사실은 끝내고 새로 쓴다). 관리자 `BriefService.add` · `end` · `settle`(끝낼 것 제안 받기 · 버리기), 회원은 보기만 `BriefQuery.forRoom`(`RoomQuery.seat`, writable은 관리자만). `BriefController`(`api/rooms/:id/brief`, `api/brief-lines/:id/end` · `proposal`). MCP `room_brief`(`BriefService.work`: 그 일의 작업에만, 에이전트 줄은 끝내고 관리자 줄은 reason과 함께 `BriefLine.propose`, `request_id`로 한 번). 일에 싣기: `WorkshopModule`이 platform `JobRooms`에 `BriefQuery.forJob`(작업 · 끝내지 않은 줄 · 에이전트가 마지막으로 쓴 뒤(없으면 14일) 새 판 · 댓글 20)을 등록하고, task의 `JobService`가 `next_jobs`의 `room`으로 싣는다
 - `member/`: 회원의 입구 `api/w` (invites/accept · join · rooms · rooms/:id). 요청자는 account `ActorGuard`의 platform `MemberActor`, 쓰기는 platform `SameSiteGuard`
 
 ## 소유 데이터
-스키마 `workshop`: rooms, grants, invites, join_links, items, item_versions(추가만), item_drafts(쓰는 중 상태, 덮어씀), comments, penpot_settings, penpot_members(맞추기의 사본, 덮어씀 · 지움)
+스키마 `workshop`: rooms, grants, invites, join_links, items, item_versions(추가만), item_drafts(쓰는 중 상태, 덮어씀), comments, brief_lines(추가만, 끝냄 · 제안만 바뀜), penpot_settings, penpot_members(맞추기의 사본, 덮어씀 · 지움)
 
 ## 데이터 묶음
 - 작업: rooms
@@ -26,6 +27,7 @@
 - 결과물: items + item_versions (판은 결과물과 함께 저장한다)
 - 쓰는 중 상태: item_drafts (결과물마다 한 줄)
 - 댓글: comments
+- 작업 기억: brief_lines
 - Penpot 설정: penpot_settings / 맞춘 상태: penpot_members (작업 · 회원마다)
 
 ## 내보내는 이벤트
@@ -33,13 +35,14 @@
 - `workshop.grant.changed` `{ grantId, state, roomId, projectId }` (초대 · 받기 · 청함 · 정함 · 권한 · 빼기)
 - `workshop.item.versioned` `{ roomId, itemId, n, byKind }` (결과물의 새 판)
 - `workshop.comment.changed` `{ roomId, commentId }` (댓글 쓰기 · 끝냄)
+- `workshop.brief.changed` `{ roomId, lineId }` (기억 줄 더함 · 끝냄 · 제안 · 정함)
 - 알림 (`WorkshopNotices`): 참여 청함(즉시, `workshop.grant.changed`의 state requested, 정하면 읽음으로)
 
 ## 받는 이벤트
 - `workshop.grant.changed` · `workshop.room.changed` → `PenpotSyncHandler`: 그 작업(프로젝트면 그 아래 디자인 작업들)의 Penpot 팀을 맞춘다. 팀이 없으면 건너뛰고, 실패하면 던져 다시 시도
 
 ## 써도 되는 모듈
-platform, task (`ProjectQuery`: 프로젝트가 살아 있는지, `OutputQuery.blobOf`: 가져올 결과물의 파일, `TaskRoomQuery`: 작업 토큰의 일이 가리키는 작업 · 그 일이 낸 결과물). 회원 주소는 platform 등록부 `MemberDirectory`로 (account를 가져오지 않는다), 회원의 Penpot 자리는 platform `MemberSeats`에 등록, 초대 링크의 사이트 주소는 `HostGate.siteOrigin`
+platform, task (`ProjectQuery`: 프로젝트가 살아 있는지, `OutputQuery.blobOf`: 가져올 결과물의 파일, `TaskRoomQuery`: 작업 토큰의 일이 가리키는 작업 · 그 일이 낸 결과물). 회원 주소는 platform 등록부 `MemberDirectory`로 (account를 가져오지 않는다), 회원의 Penpot 자리는 platform `MemberSeats`에 등록, 일에 실을 작업 기억은 platform `JobRooms`에 등록, 초대 링크의 사이트 주소는 `HostGate.siteOrigin`
 
 ## 지켜야 할 것
 - 참여하지 않은 작업은 있는지도 알리지 않는다 (회원에게 404). 초대 · 링크가 끝났거나 · 썼거나 · 다른 주소면 모두 같은 404

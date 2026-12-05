@@ -1,4 +1,4 @@
-import type { GrantLine, Item, Role, Room } from './types';
+import type { BriefLine, GrantLine, Item, Role, Room } from './types';
 
 // 작업장의 값 → 화면 문구 (docs/작업장.md 5장 권한, 4.1 결과물 종류)
 
@@ -45,3 +45,14 @@ export const FILE_ACCEPT = {
 } as const;
 /** 파일 하나 20MB · 작업 2GB · 회원 1GB (서버 ItemFiles) */
 export const FILE_MAX_MB = 20;
+
+/** 기억의 칸 (서버 workshop.brief_lines.section, 이 차례로 그린다) */
+export const BRIEF_SECTION_LABELS: Record<BriefLine['section'], string> = {
+  goal: '목표',
+  decision: '결정',
+  rejected: '버린 안',
+  feedback: '피드백',
+  question: '열린 질문',
+  next: '다음 할 일',
+};
+export const BRIEF_SECTIONS = Object.keys(BRIEF_SECTION_LABELS) as BriefLine['section'][];

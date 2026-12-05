@@ -23,5 +23,17 @@
       "item_version_id": "가리킬 판 id (room의 items[].versions[].id). 비우면 작업 전체",
       "anchor": "판 안의 자리 (화면이 정한 객체, 예: { \"line\": 12 }). 1000자까지"
     }
+  },
+  "room_brief": {
+    "description": "그 작업의 기억(브리프)을 고친다. 일을 끝내기 전에 이번에 정한 것을 남긴다: 결정과 그 까닭(decision), 버린 안(rejected), 참여자 피드백의 경향(feedback), 열린 질문(question), 다음 할 일(next), 목표가 바뀌었으면 goal. 줄은 한 줄 300자이고 고치지 않는다: 바뀐 사실은 옛 줄을 end로 끝내고 새 줄을 add한다. 에이전트가 쓴 줄은 바로 끝나고, 관리자가 쓴 줄은 끝나지 않고 reason과 함께 끝낼 것 제안으로 남는다(관리자가 정한다). 작업마다 끝내지 않은 줄은 합쳐 6000자까지라 짧게 쓰고 낡은 줄은 끝낸다. 줄 id는 일의 '작업' 단락에 있다.",
+    "input": {
+      "request_id": "요청마다 새로 만드는 값. 같은 값으로 다시 보내면 처음 결과를 돌려준다",
+      "add": "더할 줄 [{ section, body }] (12개까지). section은 goal · decision · rejected · feedback · question · next",
+      "add[].section": "칸: goal(목표) · decision(결정과 까닭) · rejected(버린 안) · feedback(피드백 경향) · question(열린 질문) · next(다음 할 일)",
+      "add[].body": "한 줄 300자까지. 다음 일이 이 줄만 보고 이어 갈 수 있게 쓴다",
+      "end": "끝낼 줄 [{ id, reason? }] (12개까지). 관리자가 쓴 줄은 reason(끝낼 까닭)이 꼭 있어야 한다",
+      "end[].id": "끝낼 줄의 id (일의 '작업' 단락에 있다)",
+      "end[].reason": "끝낼 까닭. 관리자가 쓴 줄이면 꼭 적는다: 끝내지 않고 관리자에게 제안으로 간다"
+    }
   }
 }

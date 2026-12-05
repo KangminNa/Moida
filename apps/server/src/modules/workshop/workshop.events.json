@@ -11,6 +11,9 @@
     },
     "workshop.comment.changed": {
       "fields": ["roomId", "commentId"]
+    },
+    "workshop.brief.changed": {
+      "fields": ["roomId", "lineId"]
     }
   }
 }

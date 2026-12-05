@@ -13,6 +13,7 @@ import { SecretBox } from './base/secret-box';
 import { SecretRotation } from './base/secret-rotation';
 import { SensitivePolicy } from './base/sensitive-policy';
 import { CapabilityRegistry } from './capability/capability-registry';
+import { JobRooms } from './directory/job-rooms';
 import { MemberDirectory } from './directory/member-directory';
 import { MemberSeats } from './directory/member-seats';
 import { ToolTextTrials } from './directory/tool-text-trials';
@@ -80,6 +81,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     ToolTextTrials,
     MemberDirectory,
     MemberSeats,
+    JobRooms,
     Database,
     BlobStore,
     BlobSweepJob,
@@ -161,6 +163,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     ToolTextTrials,
     MemberDirectory,
     MemberSeats,
+    JobRooms,
     ArchiveQuery,
     ArchiveRestoreService,
     LibraryQuery,

@@ -1,5 +1,6 @@
 'use client';
 
+import { BriefPanel } from './BriefPanel';
 import { ROLE_LABELS, ROLES, ROOM_KIND_LABELS } from './labels';
 import { PenpotLink } from './PenpotLink';
 import { RoomBoard } from './RoomBoard';
@@ -15,10 +16,13 @@ export function MemberRoomPanel({
   room,
   role,
   itemId,
+  brief,
 }: {
   room: Room;
   role: Role;
   itemId: string | null;
+  /** 기억 탭 (W3a, 보기만) */
+  brief: boolean;
 }) {
   const here = `/w/${room.id}`;
   const edit = atLeast(role, 'edit');
@@ -38,18 +42,34 @@ export function MemberRoomPanel({
           </a>
         </div>
       </header>
-      <RoomBoard
-        room={room}
-        itemId={itemId}
-        hrefOf={(item) => (item ? `${here}?item=${item}` : here)}
-        may={{
-          write: edit,
-          comment: atLeast(role, 'comment'),
-          resolve: () => edit,
-          live: false,
-          who: '회원',
-        }}
-      />
+      <nav className="section-tabs" aria-label="작업 탭">
+        <a className="section-tab" href={here} aria-current={brief ? undefined : 'page'}>
+          결과물
+        </a>
+        <a
+          className="section-tab"
+          href={`${here}?tab=brief`}
+          aria-current={brief ? 'page' : undefined}
+        >
+          기억
+        </a>
+      </nav>
+      {brief ? (
+        <BriefPanel roomId={room.id} live={false} />
+      ) : (
+        <RoomBoard
+          room={room}
+          itemId={itemId}
+          hrefOf={(item) => (item ? `${here}?item=${item}` : here)}
+          may={{
+            write: edit,
+            comment: atLeast(role, 'comment'),
+            resolve: () => edit,
+            live: false,
+            who: '회원',
+          }}
+        />
+      )}
     </section>
   );
 }

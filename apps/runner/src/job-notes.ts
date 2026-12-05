@@ -7,6 +7,7 @@ import { JobLedger } from './job-ledger';
 import { JobPlan } from './job-plan';
 import { JobProfile } from './job-profile';
 import { JobProject } from './job-project';
+import { JobRoom } from './job-room';
 import { JobRoute } from './job-route';
 import { JobSkills } from './job-skills';
 import { JobVerify } from './job-verify';
@@ -20,7 +21,7 @@ export interface JobNote {
 }
 
 /**
- * 지시문에 더할 payload의 단락들 (있는 것만, 이 순서로): 나에 대한 기록(JobProfile, next_jobs의 profile, Moida 2 S4b: 역할 소개 다음에 그린다) · 프로젝트 지도(JobProject, next_jobs의 project, docs/운영.md 13.2: 그 다음에) · 일감(JobWorkItem, next_jobs의 work_item, 13.3 P3: 그 다음에) · 맡긴 쪽의 지시서(JobBrief, Moda 2 S4a) · set_plan으로 정한 계획(JobPlan, 2026-11-20) · 앞 단계의 결과
+ * 지시문에 더할 payload의 단락들 (있는 것만, 이 순서로): 나에 대한 기록(JobProfile, next_jobs의 profile, Moida 2 S4b: 역할 소개 다음에 그린다) · 프로젝트 지도(JobProject, next_jobs의 project, docs/운영.md 13.2: 그 다음에) · 일감(JobWorkItem, next_jobs의 work_item, 13.3 P3: 그 다음에) · 작업장의 작업(JobRoom, next_jobs의 room, 작업장.md 14.1: 그 다음에) · 맡긴 쪽의 지시서(JobBrief, Moda 2 S4a) · set_plan으로 정한 계획(JobPlan, 2026-11-20) · 앞 단계의 결과
  * (JobAfter, D2 순서가 있는 위임) · 대표의 답(JobLeadReplies, 2026-11-24 대표 ↔ 에이전트 대화) · 이 일의 방법(JobRoute, C4 2026-11-27) · 검증 · 고치기(JobVerify, L2 2026-11-27) ·
  * 확인 필요 판단의 답(JobDecided, L3 2026-11-28) · 계획을 다시 세울 때(JobLedger, 2026-11-28 진행 장부) · 에이전트 훅(JobHooks, next_jobs의 hooks, P5) ·
  * 쓸 수 있는 스킬(JobSkills, next_jobs의 skill_choices, 2026-11-28 역할마다 스킬을 키운다:
@@ -37,6 +38,8 @@ export class JobNotes {
       JobProject.from(raw),
       // 일감 (docs/운영.md 13.3 P3): 프로젝트 지도 다음, 할 일 앞
       JobWorkItem.from(raw),
+      // 작업장의 작업 (docs/작업장.md 14.1 W3a): 일감 다음, 할 일 앞
+      JobRoom.from(raw),
       JobBrief.from(payload),
       JobPlan.from(payload),
       JobAfter.from(payload),

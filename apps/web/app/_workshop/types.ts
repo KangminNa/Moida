@@ -1,3 +1,4 @@
+import type { BriefView } from '../../../server/src/modules/workshop/brief/brief.view';
 import type {
   CommentView,
   ItemBoardView,
@@ -41,3 +42,6 @@ export type PenpotFileList = ReturnType<PenpotFileListView['toJSON']>;
 export type ItemVersion = Item['versions'][number];
 /** 참여 권한 */
 export type Role = GrantLine['role'];
+/** 작업 기억 (W3a): 끝내지 않은 줄 · 최근에 끝낸 줄 · 쓴 양 · 쓸 수 있는가 */
+export type Brief = ReturnType<BriefView['toJSON']>;
+export type BriefLine = Brief['lines'][number];
