@@ -15,6 +15,9 @@ import { Sites } from './Sites';
 export default function BrowserPage({ call, notify }: Props) {
   return (
     <div className="stack">
+      <p className="note">
+        <a href="/admin/browser">서버 브라우저 창 열기</a>
+      </p>
       <Screen call={call} />
       <Sites call={call} notify={notify} />
       <Integrations call={call} notify={notify} />

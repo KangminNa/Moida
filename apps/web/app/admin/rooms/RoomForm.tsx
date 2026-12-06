@@ -22,6 +22,7 @@ export type CreateRoomBody = {
 // 코드 작업은 저장소가 있는 프로젝트를 꼭 고르고, 브라우저 작업은 다룰 사이트를 고를 수 있다 (C). 보낼 본문만 만들고 저장은 패널이 한다
 export function RoomForm({
   kind,
+  fixedProjectId = null,
   projects,
   sites,
   busy,
@@ -31,6 +32,8 @@ export function RoomForm({
 }: {
   /** 고른 종류 */
   kind: Room['kind'];
+  /** 프로젝트 판의 "+"(콘솔 K1): 이 프로젝트에 만들고 고르기를 보이지 않는다 */
+  fixedProjectId?: string | null;
   /** 고를 프로젝트 (보관하지 않은 것). hasRepo: 저장소가 이어진 것 (코드 작업은 이것만) */
   projects: readonly { id: string; name: string; hasRepo: boolean }[];
   /** 브라우저 작업이 고를 사이트 (서버 브라우저가 꺼져 있으면 빈 목록) */
@@ -43,7 +46,7 @@ export function RoomForm({
   const id = useId();
   const [name, setName] = useState('');
   const [goal, setGoal] = useState('');
-  const [projectId, setProjectId] = useState('');
+  const [projectId, setProjectId] = useState(fixedProjectId ?? '');
   const [siteId, setSiteId] = useState('');
   const choices = kind === 'code' ? projects.filter((p) => p.hasRepo) : projects;
   const requestId = useRef<string | null>(null);
@@ -94,12 +97,12 @@ export function RoomForm({
           onChange={(e) => edit(() => setGoal(e.target.value))}
         />
       </div>
-      {kind === 'code' && choices.length === 0 && (
+      {kind === 'code' && !fixedProjectId && choices.length === 0 && (
         <p className="note">
           코드 작업은 저장소가 이어진 프로젝트에 만들어요. 그런 프로젝트가 아직 없어요
         </p>
       )}
-      {choices.length > 0 && (
+      {!fixedProjectId && choices.length > 0 && (
         <div className="field">
           <label htmlFor={`${id}-project`}>프로젝트</label>
           <select

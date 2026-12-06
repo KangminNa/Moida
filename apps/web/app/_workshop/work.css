@@ -830,3 +830,70 @@
   font-size: 1.25rem;
   margin: 0 0 4px;
 }
+
+/* 프로젝트 판 (콘솔 K1, docs/작업장.md 19장): 레인들 + 오른쪽 Moda 칸. 폰에서는 위아래로 */
+.project-board {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 280px;
+  gap: 14px;
+  align-items: start;
+}
+
+.board-lanes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.board-lane {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--subtle);
+}
+
+.board-lane > header {
+  align-items: center;
+}
+
+.board-lane > header button {
+  margin-left: auto;
+}
+
+.board-cards {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.board-cards .room-card {
+  background: var(--bg);
+  padding: 12px;
+}
+
+.board-flow {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.board-moda .list a {
+  display: flex;
+  flex-direction: column;
+  color: inherit;
+  text-decoration: none;
+}
+
+@media (max-width: 720px) {
+  .project-board {
+    grid-template-columns: 1fr;
+  }
+}

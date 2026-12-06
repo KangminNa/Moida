@@ -149,3 +149,51 @@ describe('넘겨주기', () => {
     assert.ok(!(list.items as Json[]).some((r) => r.name === name));
   });
 });
+
+// 프로젝트 판 (콘솔 K1, docs/작업장.md 19장, GET api/rooms/board): 넘김을 함께 세므로 이 파일의 도움 함수를 쓴다
+describe('프로젝트 판', () => {
+  test('종류마다 레인 · 마지막 버전 · 받은 넘김, 레인 사이의 넘김 수. 보관한 작업은 빼고 다른 프로젝트는 빈 판', async () => {
+    const p = await project();
+    const browse = await room(p.id, { kind: 'browser', name: '조사' });
+    const design = await room(p.id, { name: '시안' });
+    const gone = await room(p.id, { name: '보관' });
+    ok(
+      await api.request('PATCH', `/api/rooms/${gone.id}`, owner, {
+        version: gone.version,
+        archived: true,
+      }),
+    );
+    const v = await version(design.id);
+    ok(await hand(design.id, { itemVersionId: v, toRoomId: browse.id }), 201);
+
+    const board = (id: string, who: TestUser = owner) =>
+      api.get(`/api/rooms/board?projectId=${id}`, who);
+    assert.equal((await board(p.id, TestUser.visitor)).status, 403);
+    assert.equal((await board('글자')).status, 400);
+
+    const b = ok(await board(p.id));
+    assert.deepEqual(
+      b.lanes.map((l: Json) => [l.kind, l.rooms.map((r: Json) => r.name)]),
+      [
+        ['browser', ['조사']],
+        ['design', ['시안']],
+        ['code', []],
+      ],
+    );
+    const [draft] = b.lanes[1].rooms;
+    assert.deepEqual([draft.last?.n, draft.last?.itemKind, draft.handoffsIn], [1, 'post', 0]);
+    assert.equal(b.lanes[0].rooms[0].last, null);
+    assert.equal(b.lanes[0].rooms[0].handoffsIn, 1);
+    assert.deepEqual(
+      b.flow.map((f: Json) => [f.fromKind, f.toKind, f.count]),
+      [['design', 'browser', 1]],
+    );
+
+    const empty = ok(await board(randomUUID()));
+    assert.deepEqual(
+      empty.lanes.map((l: Json) => l.rooms.length),
+      [0, 0, 0],
+    );
+    assert.deepEqual(empty.flow, []);
+  });
+});

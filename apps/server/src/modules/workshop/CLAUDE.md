@@ -29,6 +29,7 @@
 - 내보내기 (W4d, [작업장](../../../../../docs/작업장.md) 15.4, 읽기라 item/에): `ItemExportQuery`(버전 하나 md · 카드뉴스 zip, 작업 전체 zip), 이름 · md 모양은 `ItemExportShape`(`item-export.policy.ts`), 길은 `export.api.ts`. 파일은 트랜잭션 밖에서 `BlobStore` → platform `ZipStream`으로 흘린다. 사람만 (에이전트 403)
 - 발행 계획 (W4c, `publish/`)은 2026-12-06 뉴스레터와 함께 지웠다: 받는 곳이 구독 메일뿐이었다. 표 `publishes`만 남는다 (원칙 2)
 - `archive/`: 백업의 workshop 몫 (W5, 2026-12-06, [작업장](../../../../../docs/작업장.md) 16장). `WorkshopArchiveQuery`가 `workshop/<표>.json`(`WorkshopRestore.SPECS`의 열 표, 결과물은 모든 버전 · 댓글 포함, 다른 모듈 · 싣지 않는 표를 가리키는 칸은 비움)과 파일 `workshop/files/<sha256>`(`ArchiveFile.stream`, 열 때 `BlobStore`에서. 카드뉴스 버전의 bytes는 장의 합이라 그 파일의 크기는 `card_pages`에서)을 내보낸다. 복원 `WorkshopRestore`(platform `ArchiveTableSet`)는 파일 이름 = 내용 sha256, 버전 · 장이 가리키는 파일이 모두 있는지 본다. 참여 · 초대 · 요청 · AI 토큰 · 제안 · 검토 · 발행 계획 · Penpot은 싣지 않는다
+- 프로젝트 판 (콘솔 K1, [작업장](../../../../../docs/작업장.md) 19장, 작업 묶음의 읽기라 room/에): `RoomBoardQuery`(`GET api/rooms/board?projectId=`, 관리자만): 레인 차례 `LANES`(browser · design · code, 남은 blog 작업은 `OLD_LANES`), 작업마다 마지막 버전 · 받은 넘김 수, 레인 사이의 넘김 수. 프로젝트는 값으로만 본다(없으면 빈 판)
 - `member/`: 회원의 입구 `api/w` (invites/accept · join · rooms · rooms/:id). 요청자는 account `ActorGuard`의 platform `MemberActor`, 쓰기는 platform `SameSiteGuard`
 
 ## 소유 데이터

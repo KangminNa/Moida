@@ -7,19 +7,21 @@ import { useAction } from '../../../_lib/use-action';
 import { PROJECT_DEPLOY_LABELS, when } from '../../../_task/labels';
 import { useProject } from '../../../_task/live';
 import type { Project } from '../../../_task/types';
-import { PROJECTS_HREF } from '../../menu';
+import { HOME_HREF } from '../../menu';
 import { HooksPanel } from './HooksPanel';
 import { ProjectAutomationsPanel } from './ProjectAutomationsPanel';
+import { ProjectBoardPanel } from './ProjectBoardPanel';
+import { ProjectChatPanel } from './ProjectChatPanel';
 import { ProjectEnv } from './ProjectEnv';
 import { type ProjectChanges, ProjectForm } from './ProjectForm';
-import { ProjectOverviewPanel, ProjectRoomsPanel } from './ProjectOverviewPanel';
+import { ProjectOverviewPanel } from './ProjectOverviewPanel';
 import { ProjectTabs } from './ProjectTabs';
 import { WorkItemsPanel } from './WorkItemsPanel';
 
 const CONFLICT = '이미 바뀐 프로젝트예요. 최신 내용을 다시 읽었어요';
 
-/** 프로젝트 화면의 탭 (C, docs/작업장.md 17.5) */
-export type ProjectTab = 'overview' | 'rooms' | 'setup' | 'automations';
+/** 프로젝트 화면의 탭 (C, docs/작업장.md 17.5 · 콘솔 K1 19장): 판 · 저장소(설정) · 자동화 */
+export type ProjectTab = 'board' | 'setup' | 'automations';
 
 /** 종류의 이름 */
 const KIND_NAMES: Record<string, string> = {
@@ -72,7 +74,7 @@ export function ProjectPanel({ id, tab }: { id: string; tab: ProjectTab }) {
       () => api('DELETE', `/api/projects/${id}`, { version: current.version }),
       { done: '프로젝트 보관', reload: project.reload, conflict: CONFLICT },
     );
-    if (reply?.ok) router.push(PROJECTS_HREF);
+    if (reply?.ok) router.push(HOME_HREF);
   }
 
   if (!p)
@@ -125,8 +127,15 @@ export function ProjectPanel({ id, tab }: { id: string; tab: ProjectTab }) {
         <p className="error">{project.error ?? remove.problem ?? mapping.problem}</p>
       )}
       <ProjectTabs project={p} tab={tab} />
-      {tab === 'overview' && <ProjectOverviewPanel projectId={p.id} rooms={!p.archivedAt} />}
-      {tab === 'rooms' && <ProjectRoomsPanel projectId={p.id} />}
+      {tab === 'board' && (
+        <>
+          <ProjectOverviewPanel projectId={p.id} />
+          <div className="project-board">
+            <ProjectBoardPanel projectId={p.id} hasRepo={p.repoId !== null} open={!p.archivedAt} />
+            <ProjectChatPanel projectId={p.id} open={!p.archivedAt} />
+          </div>
+        </>
+      )}
       {tab === 'automations' && <ProjectAutomationsPanel projectId={p.id} />}
       {tab === 'setup' && (
         <>

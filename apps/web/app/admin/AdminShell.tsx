@@ -14,7 +14,7 @@ import { useRequestedGrants } from '../_workshop/live';
 import { ChatNav } from './ChatNav';
 import { ConsoleDock } from './ConsoleDock';
 import { ChatPanes } from './chats/ChatPanes';
-import { BROWSER_PLUGIN, CHAT_HREF, CHATS_HREF, NEW_CHAT, placeOf, SIDE_COOKIE } from './menu';
+import { CHAT_HREF, CHATS_HREF, NEW_CHAT, placeOf, SIDE_COOKIE } from './menu';
 import { SectionTabs } from './SectionTabs';
 import { ConsoleFoot, SettingsNav } from './SettingsNav';
 import { SignedOutBar } from './SignedOutBar';
@@ -108,7 +108,6 @@ export function AdminShell({
           pendingCount={pendingCount}
           siteName={siteName}
           logoUrl={logoUrl}
-          browserOn={packages.some((p) => p.plugin === BROWSER_PLUGIN)}
         />
         <div className="console-window">
           {section.side && (

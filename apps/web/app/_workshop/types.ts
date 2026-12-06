@@ -25,6 +25,7 @@ import type {
   RoomListView,
   RoomView,
 } from '../../../server/src/modules/workshop/room/room.view';
+import type { RoomBoardView } from '../../../server/src/modules/workshop/room/room-board.view';
 import type {
   CardTemplatesView,
   RoomTemplatesView,
@@ -37,6 +38,9 @@ import type {
 export type Room = ReturnType<RoomView['toJSON']>;
 export type RoomList = ReturnType<RoomListView['toJSON']>;
 export type RoomDetail = ReturnType<RoomDetailView['toJSON']>;
+/** 프로젝트 판 (콘솔 K1): 종류마다 레인, 레인 사이의 넘김 */
+export type RoomBoard = ReturnType<RoomBoardView['toJSON']>;
+export type BoardRoom = RoomBoard['lanes'][number]['rooms'][number];
 export type GrantLine = ReturnType<GrantLineView['toJSON']>;
 export type GrantList = ReturnType<GrantListView['toJSON']>;
 export type InviteSent = ReturnType<InviteSentView['toJSON']>;

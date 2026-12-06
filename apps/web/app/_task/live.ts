@@ -72,6 +72,15 @@ export function useChats(q = '') {
   );
 }
 
+/** 프로젝트의 대화 (콘솔 K1: 프로젝트 판의 Moda 칸, 최근 것부터) */
+export function useProjectChats(projectId: string) {
+  return useLiveValue(
+    `chats:project:${projectId}`,
+    () => api<ChatList>('GET', `/api/chats?projectId=${projectId}`),
+    CHAT_LIST_TOPICS,
+  );
+}
+
 export function useAgents() {
   return useLiveValue('agents', () => api<AgentList>('GET', '/api/agents'), AGENT_TOPICS);
 }

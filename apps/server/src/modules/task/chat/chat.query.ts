@@ -50,7 +50,7 @@ export class ChatQuery extends BaseQuery {
 
   /** 대화 목록 (최근 것부터): 맡은 에이전트의 이름과 상태 (상태판과 같은 규칙). 앱을 주면 그 앱의 대화만 (스토어 2단계) */
   async list(actor: Actor, req: ListChatsInput): Promise<ChatListView> {
-    const rows = await this.updates.ownerBoard(actor, null, ChatQuery.PAGE, req.q);
+    const rows = await this.updates.ownerBoard(actor, null, ChatQuery.PAGE, req.q, req.projectId);
     if (rows.length === 0) return new ChatListView(rows);
     return new ChatListView(
       rows,

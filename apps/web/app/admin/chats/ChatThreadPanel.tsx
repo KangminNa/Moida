@@ -15,6 +15,7 @@ import { CHAT_DETAIL_TOPICS, CHAT_LOG_TOPICS, useLead } from '../../_task/live';
 import { scheduleLabel } from '../../_task/schedule-label';
 import type { Chat, ChatDetail, ChatNews, OutputSaved } from '../../_task/types';
 import { Tick } from '../../_ui/Tick';
+import { CHAT_HREF } from '../menu';
 import { ChatAskPanel } from './ChatAskPanel';
 import { useChatTasks } from './ChatBrowser';
 import { ChatCost } from './ChatCost';
@@ -168,7 +169,7 @@ export function ChatThreadPanel({
     });
     if (!reply?.ok) return;
     if (onGone) onGone();
-    else router.replace('/admin');
+    else router.replace(CHAT_HREF);
   };
 
   /** 에이전트를 기다리는 작업을 지금까지의 결과로 마무리하게 깨운다 (에이전트 기다리기) */

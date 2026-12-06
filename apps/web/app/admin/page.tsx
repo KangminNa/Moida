@@ -1,26 +1,26 @@
-import { draftOf } from '../_task/chat-draft';
-import { ChatNewPanel } from './chats/ChatNewPanel';
+import { redirect } from 'next/navigation';
+import { CHAT_HREF } from './menu';
+import { RepoProjectsPanel } from './projects/RepoProjectsPanel';
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+export const metadata = { title: '프로젝트 · Moida', robots: { index: false } };
 
-export const metadata = { title: '새 대화 · Moida', robots: { index: false } };
-
-// 처음 화면은 대화다 (2차 1-5): 입력 하나로 맡기면 맞는 에이전트가 맡는다.
-// 콘솔의 "대화로 맡기기"는 ?draft= · ?refs=로 글 · 참조를 채워 연다 (2026-11-28, _task/chat-draft.ts).
-// 작업 화면의 "대화로 맡기기"는 ?room=<작업>: 그 대화의 일이 그 작업에서 일한다 (작업장 W1c, chats.room_id)
+// 콘솔의 첫 화면은 프로젝트 목록이다 (콘솔 K1 2026-12-06, docs/작업장.md 19장. 전에는 새 대화).
+// 예전 "대화로 맡기기" 주소(/admin?draft= · ?refs= · ?room=)는 새 대화(/admin/chat)로 그대로 넘긴다
 export default async function AdminHome({
   searchParams,
 }: {
   searchParams: Promise<{ draft?: string; refs?: string; room?: string }>;
 }) {
   const asked = await searchParams;
-  const draft = draftOf(asked);
-  const roomId = asked.room && UUID.test(asked.room) ? asked.room : null;
+  const query = new URLSearchParams();
+  for (const key of ['draft', 'refs', 'room'] as const) {
+    const value = asked[key];
+    if (typeof value === 'string') query.set(key, value);
+  }
+  if (query.size > 0) redirect(`${CHAT_HREF}?${query.toString()}`);
   return (
-    <ChatNewPanel
-      key={`${draft.text}|${draft.refs.length}|${roomId}`}
-      draft={draft}
-      roomId={roomId}
-    />
+    <section className="console-inner narrow" aria-label="프로젝트">
+      <RepoProjectsPanel />
+    </section>
   );
 }

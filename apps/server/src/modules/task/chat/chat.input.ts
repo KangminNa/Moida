@@ -79,6 +79,8 @@ export class ListChatsInput extends BaseRequest {
   private constructor(
     /** 찾기 (Moida 2 S6): 제목이나 관리자가 보낸 메시지에 든 글자 */
     readonly q: string | null,
+    /** 프로젝트의 대화만 (콘솔 K1: 프로젝트 판 옆의 Moda 대화 칸) */
+    readonly projectId: string | null,
   ) {
     super();
   }
@@ -87,7 +89,11 @@ export class ListChatsInput extends BaseRequest {
     const body = (query ?? {}) as Record<string, unknown>;
     return BaseRequest.read(
       body,
-      (f) => new ListChatsInput(f.optionalText('q', 100)?.trim() || null),
+      (f) =>
+        new ListChatsInput(
+          f.optionalText('q', 100)?.trim() || null,
+          f.optionalText('projectId', 36) === null ? null : f.uuid('projectId'),
+        ),
     );
   }
 }

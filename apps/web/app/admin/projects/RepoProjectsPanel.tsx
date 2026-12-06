@@ -9,10 +9,10 @@ import { useLiveValue } from '../../_lib/use-live';
 import { PROJECT_DEPLOY_LABELS } from '../../_task/labels';
 import { useProjects } from '../../_task/live';
 import type { CodeRepoList, Project } from '../../_task/types';
-import { PROJECTS_HREF } from '../menu';
+import { PROJECTS_HREF, ROOMS_HREF } from '../menu';
 import { type CreateProjectBody, RepoProjectForm } from './RepoProjectForm';
 
-// 프로젝트 (docs/운영.md 13.2): 소프트웨어(저장소의 코드)를 프로젝트로 둔다. 독의 프로젝트 화면이다.
+// 프로젝트 (docs/운영.md 13.2): 소프트웨어(저장소의 코드)를 프로젝트로 둔다. 콘솔의 첫 화면(/admin, K1)이다.
 // 줄을 누르면 프로젝트 화면(지도 · 스택 · 명령 · 배포). 만들 때 코드 플러그인에 등록한 저장소를 고를 수 있다.
 // 앱 프로젝트(2026-12-05 S9에 앱과 함께 없앰)의 남은 줄도 함께 보인다
 export function RepoProjectsPanel() {
@@ -99,6 +99,9 @@ export function RepoProjectsPanel() {
           ))}
         </ul>
       )}
+      <p className="note">
+        프로젝트 없는 작업까지 모두 보려면 <Link href={ROOMS_HREF}>작업 목록</Link>
+      </p>
     </>
   );
 }

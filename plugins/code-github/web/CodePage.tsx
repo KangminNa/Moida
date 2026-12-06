@@ -1,8 +1,8 @@
 import { type FormEvent, useCallback, useEffect, useState } from 'react';
 
-/** 이 저장소의 일을 채운 새 대화 (콘솔의 /admin?draft=, 웹 _task/chat-draft.ts와 같은 주소) */
+/** 이 저장소의 일을 채운 새 대화 (콘솔의 /admin/chat?draft=, 웹 _task/chat-draft.ts와 같은 주소) */
 const chatAbout = (repo: { name: string }) =>
-  `/admin?${new URLSearchParams({ draft: `${repo.name} 저장소에서 고쳐 주세요: ` }).toString()}`;
+  `/admin/chat?${new URLSearchParams({ draft: `${repo.name} 저장소에서 고쳐 주세요: ` }).toString()}`;
 
 // code-github의 콘솔 화면 (운영 › 코드). 코드 작업을 GitHub와 잇는다 (검색 S8 (f), Forgejo는 그만둠).
 //   저장소: 등록 · 고치기 · 보관. 칸이 돌리는 명령(setup · checks)은 여기 적은 것만 쓴다

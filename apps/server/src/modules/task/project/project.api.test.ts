@@ -181,6 +181,13 @@ describe('대화의 프로젝트 · 일에 실리는 지도 · AI의 읽기', ()
     const chat = ok(await open({ projectId: project.id }), 201);
     assert.equal(chat.projectId, project.id);
     assert.equal(ok(await open({}), 201).projectId, null);
+    // 대화 목록을 프로젝트로 거른다 (콘솔 K1: 프로젝트 판 옆의 Moda 대화 칸)
+    const listed = ok(await api.get(`/api/chats?projectId=${project.id}`, owner));
+    assert.deepEqual(
+      listed.chats.map((c: Json) => c.id),
+      [chat.id],
+    );
+    assert.equal((await api.get('/api/chats?projectId=글자', owner)).status, 400);
   });
 
   test('지도가 있는 프로젝트의 대화 일에는 next_jobs의 project가 실린다', async () => {

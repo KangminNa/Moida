@@ -119,6 +119,17 @@ export class RoomListInput extends BaseRequest {
   }
 }
 
+/** GET api/rooms/board?projectId= (콘솔 K1): 프로젝트 하나의 판 */
+export class RoomBoardInput extends BaseRequest {
+  private constructor(readonly projectId: string) {
+    super();
+  }
+
+  static from(raw: unknown): RoomBoardInput {
+    return BaseRequest.read(raw, (f) => new RoomBoardInput(f.uuid('projectId')));
+  }
+}
+
 /** 작업 id 하나 */
 export class RoomIdInput extends BaseRequest {
   private constructor(readonly id: string) {

@@ -56,6 +56,7 @@ import { HandoffQuery } from './room/handoff.query';
 import { RoomController } from './room/room.api';
 import { RoomQuery } from './room/room.query';
 import { RoomService } from './room/room.service';
+import { RoomBoardQuery } from './room/room-board.query';
 import { SuggestionController } from './suggestion/suggestion.api';
 import { SuggestionService } from './suggestion/suggestion.service';
 import { TalkController } from './talk/talk.api';
@@ -76,6 +77,7 @@ import { WorkshopTools } from './workshop-tools';
   imports: [TaskModule],
   providers: [
     RoomQuery,
+    RoomBoardQuery,
     RoomService,
     HandoffQuery,
     GrantService,

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { chatDraftHref, type DraftRef, draftOf } from './chat-draft.ts';
 
-// 대화로 맡기기 (2026-11-28): 콘솔의 "맡기기"는 지시 글 · 참조를 채운 새 대화를 /admin?draft=…&refs=…로 연다.
+// 대화로 맡기기 (2026-11-28): 콘솔의 "맡기기"는 지시 글 · 참조를 채운 새 대화를 /admin/chat?draft=…&refs=…로 연다.
 // 주소는 누구나 만들 수 있어 읽을 때 모양이 틀린 참조는 버린다 (서버가 다시 확인한다)
 
 const ID = '0192f3a4-5b6c-7d8e-9f00-112233445566';
@@ -17,7 +17,7 @@ describe('chatDraftHref → draftOf', () => {
   test('글과 참조가 주소를 지나 그대로 돌아온다 (한글 · 줄바꿈 · & 포함)', () => {
     const refs: DraftRef[] = [{ kind: 'wiki', id: ID, title: '카페 & 지도', image: false }];
     const href = chatDraftHref('이 글을\n요약해 줘 & 정리', refs);
-    assert.ok(href.startsWith('/admin?'));
+    assert.ok(href.startsWith('/admin/chat?'));
     assert.deepEqual(readBack(href), { text: '이 글을\n요약해 줘 & 정리', refs });
   });
 

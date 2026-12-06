@@ -1,5 +1,5 @@
 // 대화로 맡기기 (2026-11-28 정리): 콘솔 곳곳의 "맡기기"는 일을 바로 만들지 않고(POST /api/tasks), 지시 글 · 참조를
-// 채운 새 대화를 연다. 대표가 받아 에이전트에게 나눠 맡긴다. 주소는 /admin?draft=<글>&refs=<JSON> (첫 화면 = 새 대화)
+// 채운 새 대화를 연다. 대표가 받아 에이전트에게 나눠 맡긴다. 주소는 /admin/chat?draft=<글>&refs=<JSON> (새 대화, 콘솔 K1)
 
 /** 대화의 참조로 넣을 수 있는 것 (서버 TaskRefs.KINDS 중 주소가 아닌 것) */
 const KINDS = ['wiki', 'session', 'post', 'page', 'output'] as const;
@@ -20,7 +20,7 @@ export interface DraftRef {
 export function chatDraftHref(text: string, refs: readonly DraftRef[] = []): string {
   const query = new URLSearchParams({ draft: text.slice(0, TEXT_MAX) });
   if (refs.length > 0) query.set('refs', JSON.stringify(refs.slice(0, REFS_MAX)));
-  return `/admin?${query.toString()}`;
+  return `/admin/chat?${query.toString()}`;
 }
 
 /** 주소의 값을 읽는다. 모양이 틀린 참조는 버린다 (주소는 누구나 만들 수 있다: 서버가 다시 확인한다) */

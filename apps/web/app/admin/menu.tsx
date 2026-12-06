@@ -1,20 +1,23 @@
 // 콘솔 메뉴. 메뉴 하나 = app/admin/<주소>/ 폴더 하나 + 여기 한 줄. 기능이 생길 때 더한다.
-// 독(DOCK)이 보는 화면들이고, 대화가 처음 화면이다 (2026-11-16 떠 있는 화면, 스토어 1-5).
-// 2026-12-05 브라우저가 중심(B2, docs/브라우저.md 11장): 독은 화면 아래 가운데에 떠 있는 반투명 층이고 자리를 차지하지 않는다.
-// 내 작업의 첫 독 칸은 서버 브라우저(browser-tabs 패키지 화면)다. 패키지가 꺼져 있으면 그 칸은 보이지 않는다.
+// 독(DOCK)이 보는 화면들이고, 프로젝트가 처음 화면이다 (콘솔 K1 2026-12-06, docs/작업장.md 19장. 전에는 대화).
+// 독은 화면 아래 가운데에 떠 있는 반투명 층이고 자리를 차지하지 않는다 (B2 2026-12-05).
+// 서버 브라우저(/admin/browser)는 K1에 독에서 뺐다: 브라우저 작업 · 설정 › 사이트에서 연다.
 // 뉴스레터(검색)는 2026-12-06에 그만둬 독에서 뺐다. 회원 · 약관은 설정 › 회원.
 // Moida 2 S6 (2026-12-02, 콘솔 네 화면): 보관함은 대화 화면의 탭으로, 에이전트는 설정 칸의 첫 묶음으로 옮겼다. 주소는 그대로다.
 // 설정에는 바꾸는 것만 둔다: 설정 묶음과 접어 둔 "고급" (MENU, 2026-11-15 화면 정리: 설정은 대화에서 하고 화면은 덜어 둔다).
 // 아이콘 이름은 _ui/Icon.tsx의 선 아이콘이다 (2026-11-16 테마 B).
 
-export const CHAT_HREF = '/admin';
+/** 새 대화 (K1부터 /admin은 프로젝트 목록) */
+export const CHAT_HREF = '/admin/chat';
 export const CHATS_HREF = '/admin/chats';
 export const APPROVALS_HREF = '/admin/approvals';
 /** 에이전트: 대표와 에이전트 (2026-11-21 팀 없는 에이전트). 설정 칸의 첫 묶음이고 설정을 열면 처음 보인다 (S6) */
 const AGENTS_HREF = '/admin/agents';
-/** 프로젝트 (docs/운영.md 13.2): 목록과 프로젝트 하나(/admin/projects/<id>). 스토어 · 앱 관리는 2026-12-05 S9에 없앴다 */
+/** 프로젝트 목록 = 콘솔의 첫 화면 (K1) */
+export const HOME_HREF = '/admin';
+/** 프로젝트 하나(/admin/projects/<id>). 목록 /admin/projects는 /admin으로 넘긴다 (K1) */
 export const PROJECTS_HREF = '/admin/projects';
-/** 브라우저 창 (B2-2): 서버 브라우저 화면 + 떠 있는 대화 칸. 독 내 작업의 첫 칸. 사이트 · 도구 · 클릭은 설정의 패키지 화면(/admin/p/browser-tabs) */
+/** 브라우저 창 (B2-2): 서버 브라우저 화면 + 떠 있는 대화 칸. K1부터 독에 칸이 없다 (hidden, 브라우저 작업 · 설정 › 사이트에서 연다) */
 export const BROWSER_HREF = '/admin/browser';
 /** 독의 브라우저 칸을 그리게 하는 패키지 */
 export const BROWSER_PLUGIN = 'browser-tabs';
@@ -22,15 +25,12 @@ export const BROWSER_PLUGIN = 'browser-tabs';
 export const ROOMS_HREF = '/admin/rooms';
 /** 템플릿 (작업장 W4a, docs/작업장.md 15.1): 작업이 골라 쓰는 글 · 카드뉴스 · 화면의 틀 */
 export const TEMPLATES_HREF = '/admin/templates';
-/** 작업 화면의 탭: 작업 · 템플릿 */
-/** 프로젝트 화면의 탭 (B2 2026-12-05): 작업 · 템플릿은 독의 따로 된 칸이었다. 프로젝트 → 작업 모델(C) 전까지 탭으로 둔다 */
-/** 프로젝트 화면의 탭 줄 */
-const PROJECT_TABS = [
+/** 프로젝트 화면에 속한 주소 (K1): 목록 · 프로젝트 하나 · 작업. 작업은 프로젝트 판에서 열고, 프로젝트 없는 작업은 목록의 링크로 */
+const PROJECT_PAGES = [
+  { href: HOME_HREF, name: '프로젝트' },
   { href: PROJECTS_HREF, name: '프로젝트' },
   { href: ROOMS_HREF, name: '작업' },
-  { href: TEMPLATES_HREF, name: '템플릿' },
 ];
-const PROJECT_PAGES = PROJECT_TABS;
 /** 보관함 (2차 5단계): 결과물 · 스크랩 · 세션 · 위키를 한 목록으로. S6부터 대화 화면의 탭 */
 export const LIBRARY_HREF = '/admin/library';
 /** 설정 › AI 계정 */
@@ -64,17 +64,20 @@ export const DOCK: readonly {
   name: string;
   icon: string;
   side: boolean;
+  /** 독에 칸이 없는 화면 (브라우저, K1): 창 모양 · 넘기는 방향만 이 화면을 따른다 */
+  hidden: boolean;
   tabs: readonly SectionTab[];
   pages: readonly { href: string; name: string }[];
 }[] = [
   {
-    key: 'browser',
-    href: BROWSER_HREF,
-    name: '브라우저',
-    icon: 'site',
+    key: 'projects',
+    href: HOME_HREF,
+    name: '프로젝트',
+    icon: 'store',
     side: false,
+    hidden: false,
     tabs: [],
-    pages: [{ href: BROWSER_HREF, name: '브라우저' }],
+    pages: PROJECT_PAGES,
   },
   {
     key: 'chat',
@@ -82,6 +85,7 @@ export const DOCK: readonly {
     name: '대화',
     icon: 'chat',
     side: true,
+    hidden: false,
     tabs: [{ href: CHAT_HREF, name: '대화', also: [CHATS_HREF] }, ...LIBRARY_PAGES],
     pages: [NEW_CHAT, { href: CHATS_HREF, name: '대화' }, ...LIBRARY_PAGES],
   },
@@ -91,17 +95,19 @@ export const DOCK: readonly {
     name: '승인',
     icon: 'approve',
     side: false,
+    hidden: false,
     tabs: [],
     pages: [{ href: APPROVALS_HREF, name: '승인' }],
   },
   {
-    key: 'projects',
-    href: PROJECTS_HREF,
-    name: '프로젝트',
-    icon: 'store',
+    key: 'browser',
+    href: BROWSER_HREF,
+    name: '브라우저',
+    icon: 'site',
     side: false,
-    tabs: PROJECT_TABS,
-    pages: PROJECT_PAGES,
+    hidden: true,
+    tabs: [],
+    pages: [{ href: BROWSER_HREF, name: '브라우저' }],
   },
 ];
 
@@ -128,6 +134,7 @@ export const MENU = [
       { href: '/admin/trials', name: '설정 견주기', icon: 'check' },
       { href: '/admin/tasks', name: '작업 기록', icon: 'task' },
       { href: '/admin/skills', name: '스킬', icon: 'puzzle' },
+      { href: TEMPLATES_HREF, name: '템플릿', icon: 'task' },
     ],
   },
   {
@@ -165,7 +172,7 @@ export const MENU = [
   },
 ];
 
-/** 콘솔 주소 → 속한 화면과 그 안의 페이지. 가장 길게 맞는 주소가 이긴다 (대화 › 결과물). 독에 없으면 설정 */
+/** 콘솔 주소 → 속한 화면과 그 안의 페이지. 가장 길게 맞는 주소가 이긴다 (대화 › 결과물), /admin은 그 주소만. 독에 없으면 설정 */
 export function placeOf(pathname: string | null): {
   section: (typeof DOCK)[number] | typeof SETTINGS_SECTION;
   index: number;
@@ -173,7 +180,7 @@ export function placeOf(pathname: string | null): {
 } {
   const path = pathname ?? '';
   const fits = (href: string) =>
-    path === href || (href !== CHAT_HREF && path.startsWith(`${href}/`));
+    path === href || (href !== HOME_HREF && path.startsWith(`${href}/`));
   let found: ReturnType<typeof placeOf> | null = null;
   for (const [index, section] of DOCK.entries())
     for (const page of section.pages)

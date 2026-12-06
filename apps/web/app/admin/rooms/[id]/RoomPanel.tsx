@@ -13,7 +13,7 @@ import { PenpotLink } from '../../../_workshop/PenpotLink';
 import { RequestsPanel } from '../../../_workshop/RequestsPanel';
 import { RoomBoard } from '../../../_workshop/RoomBoard';
 import type { Room } from '../../../_workshop/types';
-import { ROOMS_HREF } from '../../menu';
+import { BROWSER_HREF, CHAT_HREF, ROOMS_HREF } from '../../menu';
 import { HandoffPanel } from './HandoffPanel';
 import { type RoomChanges, RoomEditForm } from './RoomEditForm';
 import { RoomPeople } from './RoomPeople';
@@ -106,10 +106,15 @@ export function RoomPanel({
           <div className="row">
             {!room.archived && (
               <>
-                <a className="cta small" href={`/admin?room=${id}`}>
+                <a className="cta small" href={`${CHAT_HREF}?room=${id}`}>
                   대화로 맡기기
                 </a>
                 {room.kind === 'design' && <PenpotLink roomId={id} />}
+                {room.kind === 'browser' && (
+                  <a className="ghost" href={BROWSER_HREF}>
+                    서버 브라우저
+                  </a>
+                )}
                 <button type="button" className="ghost" onClick={() => setEditing(true)}>
                   편집
                 </button>

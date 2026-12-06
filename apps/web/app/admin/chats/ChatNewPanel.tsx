@@ -7,8 +7,10 @@ import { api, uploadFile } from '../../_lib/client-api';
 import { SHRINK, shrinkImage } from '../../_lib/image-shrink';
 import { useAction } from '../../_lib/use-action';
 import type { DraftRef } from '../../_task/chat-draft';
+import { useProjects } from '../../_task/live';
 import type { Chat, OutputSaved } from '../../_task/types';
 import { useRoomName } from '../../_workshop/live';
+import { CHAT_HREF } from '../menu';
 import { ChatForm, type ChatMessageBody } from './ChatForm';
 import type { RefChoice } from './ChatRefs';
 import { PHOTO_TYPES } from './chat-photos';
@@ -19,12 +21,15 @@ import { PHOTO_TYPES } from './chat-photos';
 export function ChatNewPanel({
   draft = { text: '', refs: [] },
   roomId = null,
+  projectId = null,
   onStarted,
   prepare,
 }: {
   draft?: { text: string; refs: readonly DraftRef[] };
   /** 이 대화가 일할 작업 (작업 화면의 "대화로 맡기기", 주소 ?room=). 없으면 null */
   roomId?: string | null;
+  /** 이 대화의 프로젝트 (프로젝트 판의 Moda 칸 "새 대화", 주소 ?project=, 콘솔 K1). 없으면 null */
+  projectId?: string | null;
   /** 만든 뒤: 브라우저 창의 대화 칸은 그 자리에서 연다 (B2-2). 없으면 그 대화 화면으로 */
   onStarted?: (id: string) => void;
   /** 보내기 직전에 메시지를 고친다 (브라우저 창의 이 화면 참조, B3). null이면 보내지 않는다 */
@@ -39,6 +44,10 @@ export function ChatNewPanel({
   if (!requestId.current) requestId.current = crypto.randomUUID();
   const name = me.data?.name;
   const room = useRoomName(roomId);
+  const projects = useProjects();
+  const project = projectId
+    ? (projects.data?.items.find((p) => p.id === projectId)?.name ?? null)
+    : null;
 
   /** 파일을 올려 결과물로 만들고 참조로 넣는다 (올린 파일은 보관함의 결과물이 된다) */
   async function upload(picked: File): Promise<RefChoice | null> {
@@ -67,7 +76,12 @@ export function ChatNewPanel({
     const body = prepare ? await prepare(typed) : typed;
     if (!body) return;
     const reply = await action.run('start', () =>
-      api<Chat>('POST', '/api/chats', { requestId: requestId.current, ...body, roomId }),
+      api<Chat>('POST', '/api/chats', {
+        requestId: requestId.current,
+        ...body,
+        roomId,
+        projectId,
+      }),
     );
     if (!reply?.ok) return;
     requestId.current = crypto.randomUUID();
@@ -80,7 +94,12 @@ export function ChatNewPanel({
       <h1 id="chat-home-title">{name ? `${name}, 무엇을 맡길까요?` : '무엇을 맡길까요?'}</h1>
       {roomId && (
         <p className="note">
-          작업 <b>{room ?? '…'}</b>에서 일해요 · <a href="/admin">작업 없이</a>
+          작업 <b>{room ?? '…'}</b>에서 일해요 · <a href={CHAT_HREF}>작업 없이</a>
+        </p>
+      )}
+      {projectId && !roomId && (
+        <p className="note">
+          프로젝트 <b>{project ?? '…'}</b>의 대화 · <a href={CHAT_HREF}>프로젝트 없이</a>
         </p>
       )}
       <ChatForm
