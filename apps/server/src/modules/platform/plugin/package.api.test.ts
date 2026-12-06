@@ -103,12 +103,15 @@ describe('기능 패키지 (browser-tabs)', () => {
     assert.equal((await api.request('POST', PATH, owner, { url: 'ftp://x' })).status, 422);
   });
 
-  test('러너에게는 러너 도구만 보이고, 끄면 경로와 도구가 사라진다', async () => {
+  test('러너에게는 러너 도구만 보이고, 끄면 경로(422 plugin_off)와 도구가 사라진다', async () => {
     const names = await toolNames(runner);
     assert.ok(names.includes('browser_tab_pending') && names.includes('browser_tab_save'));
     const off = await api.request('POST', '/api/plugins/browser-tabs/disable', owner);
     assert.equal(off.status, 200, off.text);
-    assert.equal((await api.request('GET', PATH, owner)).status, 404);
+    // 들어 있는 플러그인이 꺼진 것이면 없는 경로가 아니라 까닭을 말한다 (2026-12-06)
+    const closed = await api.request('GET', PATH, owner);
+    assert.equal(closed.status, 422, closed.text);
+    assert.equal(closed.json().reason, 'plugin_off');
     assert.equal((await toolNames(runner)).includes('browser_tab_pending'), false);
     await api.request('POST', '/api/plugins/browser-tabs/enable', owner);
   });

@@ -57,6 +57,15 @@ function PluginRow({
     if (!plugin.enabled) setOpen(true);
   }
 
+  async function regrant() {
+    const reply = await action.run(
+      'regrant',
+      () => api('POST', `/api/plugins/${plugin.name}/enable`),
+      { reload },
+    );
+    if (reply?.ok) onMessage(`${plugin.name}의 새 권한을 허락했어요`);
+  }
+
   // 설정 저장은 줄이 돌린다 (폼은 칸만). 됐으면 true
   async function saveSettings(values: Record<string, string>): Promise<boolean> {
     const reply = await save.run(
@@ -124,6 +133,20 @@ function PluginRow({
             ))}
           </ul>
         </details>
+      )}
+      {plugin.enabled && plugin.needsGrant.length > 0 && (
+        // 새 판에 권한이 더해지면 다시 허락하기 전까지 멈춘다: 끄고 켜지 않아도 여기서 허락한다
+        <p className="note">
+          새 권한 {plugin.needsGrant.length}가지가 더해져 멈춰 있어요.{' '}
+          <button
+            type="button"
+            className="cta"
+            disabled={action.busy !== null}
+            onClick={() => void regrant()}
+          >
+            다시 허락
+          </button>
+        </p>
       )}
       {plugin.enabled && plugin.problem && (
         <p className="error">동작하지 못해요: {plugin.problem}</p>

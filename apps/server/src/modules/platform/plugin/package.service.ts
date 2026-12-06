@@ -3,7 +3,7 @@ import { type Actor, SystemActor } from '../base/actor';
 import { BaseService } from '../base/base-service';
 import type { ToolAnswer } from '../base/base-tool';
 import { Database, type Sql } from '../base/database';
-import { NotFound } from '../base/errors';
+import { NotFound, RuleViolation } from '../base/errors';
 import { Work } from '../base/operation';
 import { Outbox } from '../base/outbox';
 import { Leases } from './leases';
@@ -40,8 +40,32 @@ export class PackageService extends BaseService {
     place: string | null = null,
   ): Promise<ToolAnswer> {
     const at = this.registry.operationAt(plugin, method, path);
-    if (!at) throw new NotFound(`없는 경로예요: ${method} /api/p/${plugin}/${path}`);
+    if (!at) throw this.missing(plugin, `${method} /api/p/${plugin}/${path}`);
     return this.run(actor, at.found, { ...raw, ...at.params }, place);
+  }
+
+  /**
+   * 경로를 찾지 못한 까닭 (2026-12-06): 들어 있는 플러그인이 멈춘 것이면 그 까닭을 말한다.
+   * 새 권한(uses)이 붙은 판으로 올리면 다시 허락하기 전까지 멈춰서 경로가 모두 "없는 경로"로 보였다
+   */
+  private missing(plugin: string, route: string): Error {
+    const manifest = this.registry.manifest(plugin);
+    if (!manifest) return new NotFound(`없는 경로예요: ${route}`);
+    const state = this.registry.state(plugin);
+    const problem = this.registry.problem(plugin);
+    if (!state?.enabled)
+      return new RuleViolation(`${plugin} 플러그인이 꺼져 있어요 (설정 › 플러그인)`).because(
+        'plugin_off',
+      );
+    if (!state.isActiveFor(manifest))
+      return new RuleViolation(
+        `${plugin} 플러그인의 새 권한을 허락해야 해요 (설정 › 플러그인 › 다시 허락)`,
+      ).because('plugin_grant');
+    if (problem)
+      return new RuleViolation(`${plugin} 플러그인이 동작하지 못해요: ${problem}`).because(
+        'plugin_problem',
+      );
+    return new NotFound(`없는 경로예요: ${route}`);
   }
 
   /**
