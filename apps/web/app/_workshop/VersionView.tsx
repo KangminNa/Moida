@@ -1,4 +1,5 @@
 import { renderMarkdown } from '../_lib/markdown';
+import { LINK_KIND_LABELS, LINK_STATE_LABELS } from './labels';
 import type { ItemVersion } from './types';
 
 /** 그림으로 바로 보이는 형식 */
@@ -10,12 +11,26 @@ function mb(bytes: number): string {
 }
 
 // 버전 하나의 내용: 글은 마크다운으로, 그림은 그대로, HTML 시안은 격리한 틀(view=1: 서버의 sandbox CSP) 안에,
-// 그 밖의 파일(PDF · 글 파일)은 새 탭으로 여는 링크.
+// 그 밖의 파일(PDF · 글 파일)은 새 탭으로 여는 링크. 코드 작업의 링크(C)는 종류 · 상태와 주소 (새 탭).
 // Penpot 버전(W2d)은 썸네일과 .penpot 묶음 받기 (?part=source), 카드뉴스(W4b)는 장들을 가로로 (?page=N). 파일은 GET api/room-versions/:id/file
 // 글은 md로, 카드뉴스는 장 PNG 묶음(zip)으로 받는다 (W4d, GET api/room-versions/:id/export)
 export function VersionView({ version, title }: { version: ItemVersion; title: string }) {
   const file = `/api/room-versions/${version.id}/file`;
   const exported = `/api/room-versions/${version.id}/export`;
+  if (version.link)
+    return (
+      <p className="row">
+        <span className="pill">{LINK_KIND_LABELS[version.link.kind] ?? version.link.kind}</span>
+        {version.link.state && (
+          <span className="pill">
+            {LINK_STATE_LABELS[version.link.state] ?? version.link.state}
+          </span>
+        )}
+        <a className="ghost" href={version.link.url} target="_blank" rel="noopener noreferrer">
+          {version.link.url}
+        </a>
+      </p>
+    );
   if (version.body !== null)
     return (
       <div className="stack">

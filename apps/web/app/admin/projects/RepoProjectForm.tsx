@@ -10,13 +10,16 @@ const DESCRIPTION_MAX = 200;
 /** 만들 때 보내는 본문 (POST /api/projects) */
 export type CreateProjectBody = {
   requestId: string;
+  /** repo 저장소 프로젝트 · plain 저장소 없이 디자인 · 브라우저 작업 (C) */
+  kind: 'repo' | 'plain';
   name: string;
   slug: string;
   description: string;
   repoId: string | null;
 };
 
-// 저장소 프로젝트 만들기 (docs/운영.md 13.2): 이름 · 주소 · 설명, 코드 플러그인에 등록한 저장소가 있으면 하나를 고른다.
+// 프로젝트 만들기 (docs/운영.md 13.2 · 작업장.md 17장): 종류(저장소 · 일반) · 이름 · 주소 · 설명, 저장소 프로젝트는 코드 플러그인에 등록한 저장소를 고른다.
+// 뉴스레터 프로젝트는 서버가 하나 갖춘다 (만들지 않는다).
 // 지도 · 스택 · 명령 · 배포는 만든 뒤 프로젝트 화면에서 적는다. 보낼 본문만 만들고 저장은 패널이 한다
 export function RepoProjectForm({
   repos,
@@ -38,6 +41,7 @@ export function RepoProjectForm({
   const [slug, setSlug] = useState('');
   const [description, setDescription] = useState('');
   const [repoId, setRepoId] = useState('');
+  const [kind, setKind] = useState<'repo' | 'plain'>('repo');
   const requestId = useRef<string | null>(null);
 
   function edit(apply: () => void) {
@@ -50,17 +54,36 @@ export function RepoProjectForm({
     requestId.current ??= crypto.randomUUID();
     const made = await onSubmit({
       requestId: requestId.current,
+      kind,
       name: name.trim(),
       slug: slug.trim(),
       description: description.trim(),
-      repoId: repoId || null,
+      repoId: kind === 'repo' && repoId ? repoId : null,
     });
     if (made) requestId.current = null;
   }
 
   return (
-    <form className="panel stack" onSubmit={submit} aria-label="저장소 프로젝트 만들기">
-      <b>저장소 프로젝트</b>
+    <form className="panel stack" onSubmit={submit} aria-label="프로젝트 만들기">
+      <b>새 프로젝트</b>
+      <fieldset className="chips" aria-label="종류">
+        <button
+          type="button"
+          className="chip"
+          aria-pressed={kind === 'repo'}
+          onClick={() => edit(() => setKind('repo'))}
+        >
+          저장소 (코드 작업)
+        </button>
+        <button
+          type="button"
+          className="chip"
+          aria-pressed={kind === 'plain'}
+          onClick={() => edit(() => setKind('plain'))}
+        >
+          일반 (디자인 · 브라우저 작업)
+        </button>
+      </fieldset>
       <div className="field">
         <label htmlFor={`${id}-name`}>이름</label>
         <input
@@ -99,7 +122,7 @@ export function RepoProjectForm({
           onChange={(e) => edit(() => setDescription(e.target.value))}
         />
       </div>
-      {repos.length > 0 && (
+      {kind === 'repo' && repos.length > 0 && (
         <div className="field">
           <label htmlFor={`${id}-repo`}>저장소</label>
           <select

@@ -15,13 +15,15 @@ export type CreateRoomBody = {
   name: string;
   goal: string;
   projectId: string | null;
+  siteId: string | null;
 };
 
-// 작업 만들기 (docs/작업장.md 12.8, W-D16): 종류는 목록의 종류 고르기에서 정해 오고 바꾸지 않는다 (버전의 모양이 다르다).
-// 보낼 본문만 만들고 저장은 패널이 한다
+// 작업 만들기 (docs/작업장.md 12.8 · 17.5, W-D16): 종류는 목록의 종류 고르기에서 정해 오고 바꾸지 않는다 (버전의 모양이 다르다).
+// 코드 작업은 저장소가 있는 프로젝트를 꼭 고르고, 브라우저 작업은 다룰 사이트를 고를 수 있다 (C). 보낼 본문만 만들고 저장은 패널이 한다
 export function RoomForm({
   kind,
   projects,
+  sites,
   busy,
   problem,
   onSubmit,
@@ -29,8 +31,10 @@ export function RoomForm({
 }: {
   /** 고른 종류 */
   kind: Room['kind'];
-  /** 고를 프로젝트 (보관하지 않은 것) */
-  projects: readonly { id: string; name: string }[];
+  /** 고를 프로젝트 (보관하지 않은 것). hasRepo: 저장소가 이어진 것 (코드 작업은 이것만) */
+  projects: readonly { id: string; name: string; hasRepo: boolean }[];
+  /** 브라우저 작업이 고를 사이트 (서버 브라우저가 꺼져 있으면 빈 목록) */
+  sites: readonly { id: string; name: string }[];
   busy: boolean;
   problem: string | null;
   onSubmit: (body: CreateRoomBody) => Promise<boolean>;
@@ -40,6 +44,8 @@ export function RoomForm({
   const [name, setName] = useState('');
   const [goal, setGoal] = useState('');
   const [projectId, setProjectId] = useState('');
+  const [siteId, setSiteId] = useState('');
+  const choices = kind === 'code' ? projects.filter((p) => p.hasRepo) : projects;
   const requestId = useRef<string | null>(null);
 
   function edit(apply: () => void) {
@@ -56,6 +62,7 @@ export function RoomForm({
       name: name.trim(),
       goal: goal.trim(),
       projectId: projectId || null,
+      siteId: kind === 'browser' && siteId ? siteId : null,
     });
     if (made) requestId.current = null;
   }
@@ -87,17 +94,23 @@ export function RoomForm({
           onChange={(e) => edit(() => setGoal(e.target.value))}
         />
       </div>
-      {projects.length > 0 && (
+      {kind === 'code' && choices.length === 0 && (
+        <p className="note">
+          코드 작업은 저장소가 이어진 프로젝트에 만들어요. 그런 프로젝트가 아직 없어요
+        </p>
+      )}
+      {choices.length > 0 && (
         <div className="field">
           <label htmlFor={`${id}-project`}>프로젝트</label>
           <select
             id={`${id}-project`}
             className="input"
             value={projectId}
+            required={kind === 'code'}
             onChange={(e) => edit(() => setProjectId(e.target.value))}
           >
-            <option value="">고르지 않음</option>
-            {projects.map((p) => (
+            <option value="">{kind === 'code' ? '저장소 프로젝트 고르기' : '고르지 않음'}</option>
+            {choices.map((p) => (
               <option key={p.id} value={p.id}>
                 {p.name}
               </option>
@@ -106,9 +119,31 @@ export function RoomForm({
           <small className="note">프로젝트에 참여한 사람은 그 아래 작업에도 참여해요</small>
         </div>
       )}
+      {kind === 'browser' && sites.length > 0 && (
+        <div className="field">
+          <label htmlFor={`${id}-site`}>사이트</label>
+          <select
+            id={`${id}-site`}
+            className="input"
+            value={siteId}
+            onChange={(e) => edit(() => setSiteId(e.target.value))}
+          >
+            <option value="">고르지 않음 (처음 대화의 이 화면 사이트)</option>
+            {sites.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.name}
+              </option>
+            ))}
+          </select>
+        </div>
+      )}
       {problem && <p className="error">{problem}</p>}
       <div className="row">
-        <button type="submit" className="cta" disabled={busy || !name.trim()}>
+        <button
+          type="submit"
+          className="cta"
+          disabled={busy || !name.trim() || (kind === 'code' && !projectId)}
+        >
           {busy ? '만드는 중' : '만들기'}
         </button>
         <button type="button" className="ghost" disabled={busy} onClick={onClose}>

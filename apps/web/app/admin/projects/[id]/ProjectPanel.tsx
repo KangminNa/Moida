@@ -9,15 +9,29 @@ import { useProject } from '../../../_task/live';
 import type { Project } from '../../../_task/types';
 import { PROJECTS_HREF } from '../../menu';
 import { HooksPanel } from './HooksPanel';
+import { ProjectAutomationsPanel } from './ProjectAutomationsPanel';
 import { ProjectEnv } from './ProjectEnv';
 import { type ProjectChanges, ProjectForm } from './ProjectForm';
+import { ProjectOverviewPanel, ProjectRoomsPanel } from './ProjectOverviewPanel';
+import { ProjectTabs } from './ProjectTabs';
 import { WorkItemsPanel } from './WorkItemsPanel';
 
 const CONFLICT = '이미 바뀐 프로젝트예요. 최신 내용을 다시 읽었어요';
 
+/** 프로젝트 화면의 탭 (C, docs/작업장.md 17.5) */
+export type ProjectTab = 'overview' | 'rooms' | 'setup' | 'automations';
+
+/** 종류의 이름 */
+const KIND_NAMES: Record<string, string> = {
+  repo: '저장소 프로젝트',
+  plain: '일반 프로젝트',
+  newsletter: '뉴스레터',
+  app: '앱 프로젝트 (없앤 기능)',
+};
+
 // 프로젝트 하나 (docs/운영.md 13.2): 머리(이름 · 주소 · 종류 · 배포)와 고치기 폼(설명 · 스택 · 명령 · 지도).
 // 저장소 프로젝트는 여기서 보관하고, 저장소가 이어져 있으면 지도 만들기를 맡긴다 (P2: 설계 에이전트의 코드 작업 → AGENTS.md PR). 앱 프로젝트는 앱 관리로 가는 링크를 두고, 앱을 지울 때 함께 보관된다
-export function ProjectPanel({ id }: { id: string }) {
+export function ProjectPanel({ id, tab }: { id: string; tab: ProjectTab }) {
   const router = useRouter();
   const project = useProject(id);
   const save = useAction();
@@ -76,10 +90,12 @@ export function ProjectPanel({ id }: { id: string }) {
           <p>
             {[
               p.slug,
-              p.kind === 'app' ? '앱 프로젝트 (없앤 기능)' : '저장소 프로젝트',
-              PROJECT_DEPLOY_LABELS[p.deploy],
+              KIND_NAMES[p.kind] ?? p.kind,
+              p.kind === 'repo' ? PROJECT_DEPLOY_LABELS[p.deploy] : null,
               p.archivedAt ? `보관 ${when(p.archivedAt)}` : `고침 ${when(p.updatedAt)}`,
-            ].join(' · ')}
+            ]
+              .filter(Boolean)
+              .join(' · ')}
           </p>
         </div>
         <div className="row">
@@ -93,7 +109,7 @@ export function ProjectPanel({ id }: { id: string }) {
               지도 만들기
             </button>
           )}
-          {p.kind === 'repo' && !p.archivedAt && (
+          {(p.kind === 'repo' || p.kind === 'plain') && !p.archivedAt && (
             <button
               type="button"
               className="ghost danger"
@@ -108,20 +124,28 @@ export function ProjectPanel({ id }: { id: string }) {
       {(project.error ?? remove.problem ?? mapping.problem) && (
         <p className="error">{project.error ?? remove.problem ?? mapping.problem}</p>
       )}
-      {!p.archivedAt && <WorkItemsPanel projectId={p.id} />}
-      {p.kind === 'repo' && <ProjectEnv project={p} />}
-      {!p.archivedAt && <HooksPanel projectId={p.id} />}
-      {p.archivedAt ? (
-        <p className="note">보관한 프로젝트예요. 고칠 수 없어요</p>
-      ) : (
-        <ProjectForm
-          key={p.version}
-          project={p}
-          busy={save.busy !== null}
-          saved={save.done !== null}
-          problem={save.problem}
-          onSubmit={(changes) => edit(p, changes)}
-        />
+      <ProjectTabs project={p} tab={tab} />
+      {tab === 'overview' && <ProjectOverviewPanel projectId={p.id} rooms={!p.archivedAt} />}
+      {tab === 'rooms' && <ProjectRoomsPanel projectId={p.id} />}
+      {tab === 'automations' && <ProjectAutomationsPanel projectId={p.id} />}
+      {tab === 'setup' && (
+        <>
+          {p.kind === 'repo' && !p.archivedAt && <WorkItemsPanel projectId={p.id} />}
+          {p.kind === 'repo' && <ProjectEnv project={p} />}
+          {!p.archivedAt && <HooksPanel projectId={p.id} />}
+          {p.archivedAt ? (
+            <p className="note">보관한 프로젝트예요. 고칠 수 없어요</p>
+          ) : (
+            <ProjectForm
+              key={p.version}
+              project={p}
+              busy={save.busy !== null}
+              saved={save.done !== null}
+              problem={save.problem}
+              onSubmit={(changes) => edit(p, changes)}
+            />
+          )}
+        </>
       )}
     </>
   );

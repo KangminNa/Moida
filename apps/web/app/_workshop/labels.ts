@@ -57,6 +57,20 @@ export const engineLabel = (engine: string): string => (engine === 'own_ai' ? '�
 
 /** 올릴 수 있는 형식 (서버 ItemFiles와 같은 값): 그림 · PDF는 앞부분으로, .md · .txt · .html(디자인)은 이름으로 */
 const FILE_BASE = '.png,.jpg,.jpeg,.gif,.webp,.pdf,.md,.markdown,.txt';
+/** 링크 결과물의 종류 · 상태 (코드 작업, 서버 ItemLink) */
+export const LINK_KIND_LABELS: Record<string, string> = {
+  pull_request: 'PR',
+  preview: '미리 보기',
+  branch: '브랜치',
+};
+export const LINK_STATE_LABELS: Record<string, string> = {
+  open: '열림',
+  merged: '머지됨',
+  closed: '닫힘',
+  ready: '준비됨',
+  failed: '실패',
+};
+
 /** HTML 시안은 디자인 작업에만 (서버 ItemFiles) */
 export const FILE_ACCEPT: Record<Room['kind'], string> = {
   blog: FILE_BASE,

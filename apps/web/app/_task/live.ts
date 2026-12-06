@@ -21,7 +21,9 @@ import type {
   LessonList,
   ProfileList,
   Project,
+  ProjectAutomationList,
   ProjectList,
+  ProjectOverview,
   Runner,
   RunnerList,
   ScheduleList,
@@ -161,6 +163,24 @@ export function useProject(id: string) {
     `project:${id}`,
     () => api<Project>('GET', `/api/projects/${id}`),
     PROJECT_TOPICS,
+  );
+}
+
+/** 프로젝트의 개요 세 칸 · 자동화 수 (C): 일 · 승인 · 프로젝트가 바뀌면 다시 읽는다 */
+export function useProjectOverview(id: string) {
+  return useLiveValue(
+    `project-overview:${id}`,
+    () => api<ProjectOverview>('GET', `/api/projects/${id}/overview`),
+    [...TASK_TOPICS, ...PROJECT_TOPICS],
+  );
+}
+
+/** 프로젝트에 건 자동화 (C): 스케줄과 모듈의 반복 작업 */
+export function useProjectAutomations(id: string) {
+  return useLiveValue(
+    `project-automations:${id}`,
+    () => api<ProjectAutomationList>('GET', `/api/projects/${id}/automations`),
+    [...TASK_TOPICS, ...PROJECT_TOPICS],
   );
 }
 

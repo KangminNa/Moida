@@ -185,14 +185,18 @@ export function ItemDetail({
             새 버전 찍기
           </button>
         )}
-        {writable && it.kind !== 'post' && it.kind !== 'penpot' && it.kind !== 'card' && (
-          <FilePick
-            kind={room.kind}
-            label="새 버전 올리기"
-            busy={save.busy !== null}
-            onPick={upload}
-          />
-        )}
+        {writable &&
+          it.kind !== 'post' &&
+          it.kind !== 'penpot' &&
+          it.kind !== 'card' &&
+          it.kind !== 'link' && (
+            <FilePick
+              kind={room.kind}
+              label="새 버전 올리기"
+              busy={save.busy !== null}
+              onPick={upload}
+            />
+          )}
       </header>
       {editing && latest && it.kind === 'card' && (
         <CardMaker

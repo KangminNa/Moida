@@ -6,6 +6,7 @@ import type {
 import type { IntegrationListView } from '../../../../plugins/browser-tabs/server/integration-views';
 import type { LiveListView } from '../../../../plugins/browser-tabs/server/live-views';
 import type { LoginCardView } from '../../../../plugins/browser-tabs/server/login-views';
+import type { SiteListView } from '../../../../plugins/browser-tabs/server/views';
 import type {
   PullView,
   RepoListView,
@@ -56,6 +57,10 @@ import type {
   ProjectListView,
   ProjectView,
 } from '../../../server/src/modules/task/project/project.view';
+import type {
+  ProjectAutomationsView,
+  ProjectOverviewView,
+} from '../../../server/src/modules/task/project/project-board.view';
 import type {
   RunnerListView,
   RunnerView,
@@ -112,6 +117,9 @@ export type ProfileNote = ProfileList['notes'][number];
 /** 프로젝트 (docs/운영.md 13.2): 저장소 프로젝트 · 앱 프로젝트 */
 export type ProjectList = ReturnType<ProjectListView['toJSON']>;
 export type Project = ReturnType<ProjectView['toJSON']>;
+/** 프로젝트의 자동화 · 개요 (C, docs/작업장.md 17.4) */
+export type ProjectAutomationList = ReturnType<ProjectAutomationsView['toJSON']>;
+export type ProjectOverview = ReturnType<ProjectOverviewView['toJSON']>;
 /** 일감 (docs/운영.md 13.3 P3): 프로젝트 안의 기능 · 버그 · 디자인 일과 그 단계 */
 export type WorkItemList = ReturnType<WorkItemListView['toJSON']>;
 export type WorkItem = WorkItemList['items'][number];
@@ -121,6 +129,8 @@ export type MoidaHooks = ReturnType<MoidaHooksView['toJSON']>;
 export type HookPoints = MoidaHooks['hooks'];
 /** code-github 패키지의 저장소 목록 (저장소 프로젝트를 만들 때 고른다) */
 export type CodeRepoList = ReturnType<RepoListView['toJSON']>;
+/** 서버 브라우저의 사이트 (browser-tabs, 브라우저 작업의 사이트 고르기 C) */
+export type BrowserSiteList = ReturnType<SiteListView['toJSON']>;
 export type GoldenList = ReturnType<GoldenListView['toJSON']>;
 export type Golden = GoldenList['goldens'][number];
 /** 설정 견주기 (P7): 엔진 · 모델 · 커넥터 · 지시문 틀 하나를 골든 과제로 견준다 */

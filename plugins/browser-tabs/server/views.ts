@@ -1,6 +1,8 @@
-import type { ScreenTab } from './screen.gateway';
 import type { CastFrame } from './screen-cast';
 import type { ReadRow, SiteRow } from './tables';
+
+/** 서버 브라우저의 탭 하나 (콘솔에 보이는 것) */
+export type ScreenTab = { id: string; title: string; url: string };
 
 // 이 패키지가 내보내는 모양. 보는 사람마다 나눈다: 콘솔(주인)은 camelCase, 러너(MCP)는 snake_case.
 

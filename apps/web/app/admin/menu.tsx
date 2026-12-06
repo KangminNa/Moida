@@ -26,14 +26,13 @@ export const TEMPLATES_HREF = '/admin/templates';
 /** 프로젝트 화면의 탭 (B2 2026-12-05): 작업 · 템플릿은 독의 따로 된 칸이었다. 프로젝트 → 작업 모델(C) 전까지 탭으로 둔다 */
 /** 뉴스레터 프로젝트의 첫 화면: 검색 시험대 (docs/작업장.md 3장). 2026-12-05까지는 독의 "뉴스레터" 공간이었다 */
 const SEARCH_HREF = '/admin/search';
-/** 프로젝트 화면의 탭 줄: 뉴스레터는 프로젝트 하나 (기획서 결정 2026-12-05). 화면은 아래 뉴스레터 칸의 것 */
+/** 프로젝트 화면의 탭 줄. 뉴스레터는 프로젝트 목록 맨 앞의 프로젝트 하나다 (C, docs/작업장.md 17.5): 그 탭이 검색 화면들로 간다 */
 const PROJECT_TABS = [
   { href: PROJECTS_HREF, name: '프로젝트' },
-  { href: SEARCH_HREF, name: '뉴스레터' },
   { href: ROOMS_HREF, name: '작업' },
   { href: TEMPLATES_HREF, name: '템플릿' },
 ];
-const PROJECT_PAGES = PROJECT_TABS.filter((t) => t.href !== SEARCH_HREF);
+const PROJECT_PAGES = PROJECT_TABS;
 /** 보관함 (2차 5단계): 결과물 · 스크랩 · 세션 · 위키를 한 목록으로. S6부터 대화 화면의 탭 */
 export const LIBRARY_HREF = '/admin/library';
 /** 설정 › AI 계정 */

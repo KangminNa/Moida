@@ -5674,3 +5674,20 @@ label.ghost.disabled {
   --float-2: 0 0 0 1px var(--field-line);
   accent-color: var(--field-paper);
 }
+
+/* 프로젝트 개요의 네 칸 (C, docs/작업장.md 17.5): 돌고 있음 · 지켜보는 중 · 사람 기다림 · 자동화 */
+.project-stats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+  gap: 10px;
+}
+.project-stats li {
+  display: grid;
+  gap: 4px;
+}
+.project-stats b {
+  font-size: 1.5rem;
+}

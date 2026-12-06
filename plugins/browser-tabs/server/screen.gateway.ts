@@ -1,15 +1,13 @@
 import { lookup } from 'node:dns/promises';
 import { BaseGateway } from '../../../apps/server/src/plugin-api';
 import { type ScreenAction, ScreenActions, type Send } from './screen-actions';
+import type { ScreenTab } from './views';
 
 // 서버 브라우저의 화면을 콘솔로 중계하는 길 (CDP, 2026-11-14). 영상 없이 HTTPS만으로 보고 누르고, 사이트 세션을 지운다.
 // 브라우저 컨테이너 안의 중계(cdp-relay.py 9223 → Chrome 127.0.0.1:9222)는 서버와 브라우저만 붙는 망(browser)에서만 닿는다
 // (docker-compose.browser.yml). Chrome은 Host가 이름이면 거절해서, 이름을 IP로 풀어 그 주소로 붙는다.
 // 부를 때마다 탭 하나에 붙었다가 닫는다: 탭에 AI의 Playwright가 붙어 있어도 함께 붙을 수 있다.
 // 입력한 글자(로그인의 비밀번호일 수 있다) · 주소 · 화면은 어디에도 남기지 않는다.
-
-/** 탭 하나 (콘솔에 보이는 것) */
-export type ScreenTab = { id: string; title: string; url: string };
 
 /** 화면을 그린 결과: 탭 목록, 그린 탭, JPEG(base64), 그림이 덮는 화면의 크기(CSS 픽셀, 클릭 좌표의 기준) */
 export type ScreenShot = {

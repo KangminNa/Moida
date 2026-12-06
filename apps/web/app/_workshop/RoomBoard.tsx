@@ -12,6 +12,7 @@ import { fileProblem, pastedName, takesFileVersion } from './board-drop';
 import { CardMaker, cardImages } from './CardMaker';
 import { DropAsk } from './DropAsk';
 import { ItemDetail } from './ItemDetail';
+import { type LinkDraft, LinkForm } from './LinkForm';
 import { useBoard } from './live';
 import { PenpotImport } from './PenpotImport';
 import { type PostDraft, PostForm } from './PostForm';
@@ -51,7 +52,7 @@ export function RoomBoard({
   const router = useRouter();
   const board = useBoard(room.id, may.live);
   const save = useAction();
-  const [adding, setAdding] = useState<'post' | 'card' | 'penpot' | null>(null);
+  const [adding, setAdding] = useState<'post' | 'card' | 'penpot' | 'link' | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
   const [ask, setAsk] = useState<{ file: File; target: Item } | null>(null);
   const [refused, setRefused] = useState<string | null>(null);
@@ -69,6 +70,28 @@ export function RoomBoard({
           body: draft.body,
         }),
       { done: '글 저장', reload: board.reload },
+    );
+    if (reply?.ok) {
+      setAdding(null);
+      router.push(hrefOf(reply.data.id));
+    }
+    return !!reply?.ok;
+  }
+
+  /** 코드 작업의 링크 (C): PR · 미리 보기 · 브랜치 */
+  async function link(draft: LinkDraft): Promise<boolean> {
+    const requestId = crypto.randomUUID();
+    const reply = await save.run(
+      'link',
+      () =>
+        api<Item>('POST', `/api/rooms/${room.id}/links`, {
+          requestId,
+          title: draft.title,
+          kind: draft.kind,
+          url: draft.url,
+          state: draft.state,
+        }),
+      { done: '링크 올림', reload: board.reload },
     );
     if (reply?.ok) {
       setAdding(null);
@@ -144,6 +167,7 @@ export function RoomBoard({
           onUpload={(file) => void upload(file, null)}
           onCard={() => setAdding('card')}
           onPenpot={() => setAdding('penpot')}
+          onLink={() => setAdding('link')}
         />
       )}
       {writable && adding === 'penpot' && room.kind === 'design' && (
@@ -183,7 +207,20 @@ export function RoomBoard({
           }}
         />
       )}
-      {adding !== 'post' && save.problem && <p className="error">{save.problem}</p>}
+      {adding === 'link' && room.kind === 'code' && (
+        <LinkForm
+          busy={save.busy !== null}
+          problem={save.problem}
+          onSubmit={link}
+          onClose={() => {
+            save.clear();
+            setAdding(null);
+          }}
+        />
+      )}
+      {adding !== 'post' && adding !== 'link' && save.problem && (
+        <p className="error">{save.problem}</p>
+      )}
       {refused && <p className="error">{refused}</p>}
       <div className="board">
         <BoardStage

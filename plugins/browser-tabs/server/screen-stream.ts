@@ -1,7 +1,8 @@
 import { EventStream, type StreamEvent } from '../../../apps/server/src/plugin-api';
-import type { BrowserScreenGateway, ScreenTab } from './screen.gateway';
+import type { BrowserScreenGateway } from './screen.gateway';
 import type { Cast, CastFit } from './screen-cast';
 import type { ScreenCastGateway } from './screen-cast.gateway';
+import type { ScreenTab } from './views';
 
 // 콘솔의 서버 브라우저 화면을 SSE 하나로 (2026-11-29 "서버 브라우저 반응이 너무 느린데"): 긴 물음은 그림마다
 // 답 → 0.1초 쉼 → 다시 묻기의 왕복이 있었다. 이제 Chrome이 그림을 보내면 바로 내보낸다.

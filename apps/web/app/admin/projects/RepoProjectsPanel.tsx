@@ -45,7 +45,7 @@ export function RepoProjectsPanel() {
       <header className="page-head">
         <div>
           <h1>프로젝트</h1>
-          <p>{list ? `프로젝트 ${list.length}개` : '저장소의 코드'}</p>
+          <p>{list ? `프로젝트 ${list.length}개` : '뉴스레터 · 저장소 · 일반'}</p>
         </div>
         {!making && (
           <button type="button" className="cta small" onClick={() => setMaking(true)}>
@@ -76,11 +76,17 @@ export function RepoProjectsPanel() {
             <li key={p.id} className="list-cell app-row">
               <div className="item-main">
                 <b>
-                  {p.name} {p.kind === 'app' && <span className="pill">앱 (없앰)</span>}{' '}
-                  {p.map === '' && <span className="pill">지도 없음</span>}
+                  {p.name} {p.kind === 'app' && <span className="pill">앱 (없앰)</span>}
+                  {p.kind === 'newsletter' && <span className="pill">뉴스레터</span>}
+                  {p.kind === 'plain' && <span className="pill">일반</span>}{' '}
+                  {p.kind === 'repo' && p.map === '' && <span className="pill">지도 없음</span>}
                 </b>
                 <small>
-                  {[p.slug, p.description, PROJECT_DEPLOY_LABELS[p.deploy]]
+                  {[
+                    p.slug,
+                    p.description,
+                    p.kind === 'repo' ? PROJECT_DEPLOY_LABELS[p.deploy] : null,
+                  ]
                     .filter(Boolean)
                     .join(' · ')}
                 </small>

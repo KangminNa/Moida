@@ -4,7 +4,9 @@ import { useRouter } from 'next/navigation';
 import { useState } from 'react';
 import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
+import { useLiveValue } from '../../_lib/use-live';
 import { useProjects } from '../../_task/live';
+import type { BrowserSiteList } from '../../_task/types';
 import { ROOM_KIND_LABELS } from '../../_workshop/labels';
 import { useRooms } from '../../_workshop/live';
 import { RoomCard } from '../../_workshop/RoomCard';
@@ -14,8 +16,9 @@ import { type CreateRoomBody, RoomForm } from './RoomForm';
 
 /** 새 작업의 종류 고르기 (F안): 종류마다 한 줄 설명 */
 const KIND_PICKS: readonly { kind: Room['kind']; note: string }[] = [
-  { kind: 'blog', note: '같이 편집 · 저장하면 새 버전 · md로 내보내기' },
-  { kind: 'design', note: 'Penpot으로 열기 · 그림과 시안을 버전으로' },
+  { kind: 'design', note: '글 · 카드뉴스 · Penpot · 시안을 버전으로' },
+  { kind: 'code', note: '저장소 프로젝트의 일감 · PR과 미리 보기를 버전으로' },
+  { kind: 'browser', note: '서버 브라우저의 사이트 하나를 다루는 대화' },
 ];
 
 // 작업 목록 (docs/작업장.md 12.8, F안): 독 › 내 작업 › 작업. 프로젝트 칩으로 거르고, 카드를 누르면 작업 하나.
@@ -31,6 +34,12 @@ export function RoomsPanel() {
   const list = rooms.data?.items ?? null;
   const live = (projects.data?.items ?? []).filter(
     (p) => p.archivedAt === null && p.kind !== 'app',
+  );
+  // 서버 브라우저가 꺼져 있으면 패키지 경로가 없다 (404): 사이트 고르기 없이 만든다
+  const sites = useLiveValue(
+    'browser-sites',
+    () => api<BrowserSiteList>('GET', '/api/p/browser-tabs/sites'),
+    ['plugin.browser_tabs.*', 'platform.plugin.changed'],
   );
   const projectName = new Map((projects.data?.items ?? []).map((p) => [p.id, p.name]));
 
@@ -97,7 +106,8 @@ export function RoomsPanel() {
       {making && (
         <RoomForm
           kind={making}
-          projects={live}
+          projects={live.map((p) => ({ id: p.id, name: p.name, hasRepo: p.repoId !== null }))}
+          sites={(sites.data?.sites ?? []).map((x) => ({ id: x.id, name: x.name }))}
           busy={save.busy !== null}
           problem={save.problem}
           onSubmit={create}
