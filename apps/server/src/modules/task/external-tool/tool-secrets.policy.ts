@@ -36,7 +36,18 @@ export class ToolSecrets {
     }
     const header = row.header_name;
     const value = header ? ToolSecrets.open(row.secret, row.nonce, box) : null;
-    return header && value ? { [header]: value } : {};
+    return header && value ? { [header]: ToolSecrets.withScheme(header, value) } : {};
+  }
+
+  /**
+   * Authorization에 토큰만 넣었으면(방식 없이, 띄어쓰기 없음) Bearer를 붙여 보낸다 (2026-12-06: GitHub 토큰을 그대로 붙여 넣으면
+   * 401이던 것). "Bearer x" · "token x"처럼 방식이 있으면 그대로. 저장된 값은 바꾸지 않는다
+   */
+  static withScheme(header: string, value: string): string {
+    const trimmed = value.trim();
+    return header.toLowerCase() === 'authorization' && !/\s/.test(trimmed)
+      ? `Bearer ${trimmed}`
+      : value;
   }
 
   /** 로컬(npm) 커넥터면 푼 환경 변수, 원격이면 null */

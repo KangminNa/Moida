@@ -5,6 +5,7 @@ import { Agent } from '../agent/agent';
 import type { AgentRow, ExternalToolRow } from '../task.tables';
 import { ExternalTool } from './external-tool';
 import { ExternalToolUrl } from './external-tool-url.policy';
+import { ToolSecrets } from './tool-secrets.policy';
 
 // 외부 도구 (2차 7단계)의 규칙. DB 없이 돈다.
 
@@ -148,5 +149,18 @@ describe('에이전트의 외부 도구 칸', () => {
     assert.equal(held.ready(NOW), true);
     assert.equal(held.usable(NOW), false);
     assert.equal(ExternalTool.restore(row).usable(NOW), true);
+  });
+});
+
+describe('머리글의 방식 (ToolSecrets.withScheme)', () => {
+  test('Authorization에 토큰만 넣었으면 Bearer를 붙이고, 방식이 있거나 다른 머리글이면 그대로', () => {
+    assert.equal(
+      ToolSecrets.withScheme('Authorization', 'github_pat_abc'),
+      'Bearer github_pat_abc',
+    );
+    assert.equal(ToolSecrets.withScheme('authorization', ' tok '), 'Bearer tok');
+    assert.equal(ToolSecrets.withScheme('Authorization', 'Bearer tok'), 'Bearer tok');
+    assert.equal(ToolSecrets.withScheme('Authorization', 'token tok'), 'token tok');
+    assert.equal(ToolSecrets.withScheme('X-Api-Key', 'tok'), 'tok');
   });
 });

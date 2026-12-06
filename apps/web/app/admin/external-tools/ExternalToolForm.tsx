@@ -214,11 +214,13 @@ export function ExternalToolForm({
             autoComplete="off"
             value={secret}
             maxLength={SECRET_MAX}
-            placeholder="Bearer …"
+            placeholder="토큰"
             aria-describedby={`${id}-secret-help`}
             onChange={(e) => change(() => setSecret(e.target.value))}
           />
-          <small id={`${id}-secret-help`}>머리글에 그대로 실림. 저장한 뒤 다시 보이지 않음</small>
+          <small id={`${id}-secret-help`}>
+            토큰만 넣으면 됨 (Authorization이면 Bearer를 붙여 보냄). 저장한 뒤 다시 보이지 않음
+          </small>
         </div>
       )}
       {problem && <p className="error">{problem}</p>}

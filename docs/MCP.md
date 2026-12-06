@@ -255,6 +255,7 @@ MCP는 AI 앱(클라이언트)이 바깥의 도구 · 자료를 쓰는 규격이
 
 - 화면 말: "커넥터"는 "MCP", "API 커넥터"는 "API"로 부른다 (설정 › 연결 › MCP · API). 식별자 · API 경로 · 표 이름은 그대로다.
 - 자격 빌리기: platform 등록부 `Credentials`(`directory/credentials.ts`). task가 시작할 때 `github`를 등록하고(`TaskModule.onModuleInit`), 읽기는 MCP 목록의 GitHub 항목(주소가 `https://api.githubcopilot.com/`로 시작, `GithubCredential`)의 토큰이다 (`ExternalToolQuery.githubToken`: 켜짐 · 원격 · 토큰이 있음). 부를 때마다 읽어 관리자가 토큰을 바꾸면 바로 쓴다.
+- 토큰 모양 (2026-12-06): 관리자는 토큰만 넣는다. 머리글이 `Authorization`이고 값에 방식(띄어쓰기)이 없으면 러너에 실을 때 `Bearer `를 붙인다(`ToolSecrets.withScheme`, 저장된 값은 그대로). 토큰만 붙여 넣으면 GitHub MCP 연결 확인이 401이던 것
 - 플러그인 API 0.30: `uses`의 `credential:<종류>`와 `moida.credential(종류).token(spaceId)`. code-github는 토큰 설정을 없애고(`apiUrl`만) GitHub 항목의 토큰을 빌린다. 없으면 `code_credential`이 422(`rule_violation`), GitHub이 토큰을 거절(401)하면 "설정 › 연결 › MCP의 GitHub 토큰을 확인해 주세요".
 - 옛 설정 옮기기: 목록 파일의 `moved { "<옛 설정 키>": "credential:<종류>" }`. 서버가 시작할 때(`PlatformModule.onApplicationBootstrap` → `PluginService.adoptMoved`) 남은 옛 값을 `Credentials.adopt`로 넘기고 지운다. task는 공간마다 GitHub 항목에 토큰이 비었으면 넣고, 항목이 없으면 추천 목록으로 만든 뒤 넣는다(`ExternalToolService.adoptGithub`). 토큰이 이미 있는 항목은 덮지 않는다. 두 번 돌아도 같다.
 - 읽기 전용 GitHub MCP: 추천 주소를 `https://api.githubcopilot.com/mcp/readonly`로 바꾸고 있던 항목도 마이그레이션 `20261206140000_github_mcp_readonly`로 옮겼다 (승인한 도구 목록은 처음부터). 같은 토큰으로 에이전트가 MCP의 머지 도구를 부르면 PR 머지 승인(원칙 7)을 건너뛰기 때문이다. 쓰기(push · PR · 머지)는 code-github의 러너 · 승인 길만.

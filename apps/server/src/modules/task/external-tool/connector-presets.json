@@ -33,7 +33,7 @@
       "auth": "header",
       "header": "Authorization",
       "does": "저장소 · 이슈 · PR 읽기 (읽기 전용: 머지 · 쓰기는 코드 작업과 승인으로). 이 토큰을 코드 작업(code-github)도 빌려 쓴다",
-      "setup": "GitHub 설정의 Fine-grained 토큰(등록할 저장소만, Contents · Pull requests 읽기 · 쓰기, Commit statuses · Checks 읽기)을 \"Bearer <토큰>\" 모양으로 토큰 넣기에"
+      "setup": "GitHub 설정의 Fine-grained 토큰(등록할 저장소만, Contents · Pull requests 읽기 · 쓰기, Commit statuses · Checks 읽기)을 토큰 넣기에 그대로 (앞에 Bearer를 붙이지 않아도 된다)"
     },
     {
       "key": "figma",
