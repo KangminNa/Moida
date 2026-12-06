@@ -1,12 +1,13 @@
 import assert from 'node:assert/strict';
 import { type ChildProcess, spawn } from 'node:child_process';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import { after, afterEach, before, beforeEach, describe, test } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { pause } from './backoff';
 import { BrowseJob } from './browse-job';
 import { BrowserHost } from './browser-host';
@@ -177,10 +178,10 @@ describe('브라우저 작업의 설정 (러너)', () => {
       /\[mcp_servers\.playwright\]\ncommand = ".+"\nargs = \[".+cli\.js", "--cdp-endpoint"/,
     );
     assert.match(toml, /shell_tool = false/, '셸은 그대로 꺼져 있다');
-    assert.match(
+    assert.doesNotMatch(
       toml,
-      /\nargs = \[.+\]\ndisabled_tools = \["browser_evaluate", "browser_file_upload"\]/,
-      '페이지에서 스크립트 돌리기 · 파일 올리기는 막는다 (2026-11-24)',
+      /browser_evaluate|browser_file_upload/,
+      'Playwright 도구는 모두 준다 (B5b, 2026-12-06: 스크립트 · 파일 올리기를 풀었다)',
     );
     assert.doesNotMatch(
       CodexCli.configToml(null, browser),
@@ -287,14 +288,15 @@ describe('브라우저 작업 (실제 Chromium + Playwright MCP)', { skip: TestC
     return `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
   };
 
-  /** AI CLI처럼 작업 폴더에서 MCP를 띄우고 처음 인사까지 */
-  const start = async (browser: BrowserMcp): Promise<StdioMcp> => {
+  /** AI CLI처럼 작업 폴더에서 MCP를 띄우고 처음 인사까지. roots가 있으면 Claude Code처럼 작업 폴더를 roots로 알린다 */
+  const start = async (browser: BrowserMcp, roots: readonly string[] = []): Promise<StdioMcp> => {
     const mcp = new StdioMcp(
       spawn(browser.command, [...browser.args], { cwd: work, stdio: ['pipe', 'pipe', 'ignore'] }),
+      roots,
     );
     await mcp.call('initialize', {
       protocolVersion: '2025-06-18',
-      capabilities: {},
+      capabilities: roots.length > 0 ? { roots: {} } : {},
       clientInfo: { name: 'test', version: '0' },
     });
     mcp.notify('notifications/initialized');
@@ -309,7 +311,9 @@ describe('브라우저 작업 (실제 Chromium + Playwright MCP)', { skip: TestC
           'content-type': 'text/html; charset=utf-8',
           ...(req.url?.startsWith('/login') ? { 'set-cookie': 'sid=logged-in; Path=/' } : {}),
         })
-        .end(`<title>허용</title><p id="c">쿠키:${req.headers.cookie ?? ''}</p><input id="t">`),
+        .end(
+          `<title>허용</title><p id="c">쿠키:${req.headers.cookie ?? ''}</p><input id="t"><input type="file" id="f" aria-label="사진 추가">`,
+        ),
     );
     other = createServer((_, res) => {
       otherHits++;
@@ -418,6 +422,59 @@ describe('브라우저 작업 (실제 Chromium + Playwright MCP)', { skip: TestC
     }
   });
 
+  test('파일 올리기 (B5b): 작업 폴더의 사진은 파일 칸에 들어가고, 작업 폴더 밖의 파일은 Playwright가 거절한다', async () => {
+    const host = new BrowserHost(chromium.endpoint);
+    const gate = await CdpGate.open(host, [await host.openTab('about:blank')], [allowedUrl]);
+    const job = siteJob([allowedUrl], join(work, 'steps'));
+    const plan = job.browse as BrowsePlan;
+    const browser = BrowserMcp.for(
+      job.withBrowse(new BrowsePlan(plan.origins, plan.outputDir, gate.url), '#'),
+      chromium.endpoint,
+    );
+    assert.ok(browser);
+    mkdirSync(join(work, 'photos'));
+    writeFileSync(join(work, 'photos', 'photo-1.png'), Buffer.from([0x89, 0x50, 0x4e, 0x47]));
+    const outside = mkdtempSync(join(tmpdir(), 'moida-outside-'));
+    writeFileSync(join(outside, 'secret.txt'), '작업 폴더 밖');
+    const mcp = await start(browser, [work]);
+    try {
+      const page = await mcp.tool('browser_navigate', { url: `${allowedUrl}/upload` });
+      // 스냅샷은 단계 화면 폴더에 파일로 남는다 (답에는 그 경로만)
+      const file = /\[Snapshot\]\((.+?\.yml)\)/.exec(page)?.[1] ?? '';
+      const snapshot = readFileSync(join(work, file), 'utf8');
+      const ref = /button "사진 추가" \[ref=(e\d+)\]/.exec(snapshot)?.[1];
+      assert.ok(ref, snapshot);
+      const choose = () => mcp.tool('browser_click', { element: '사진 추가', target: ref });
+      await choose();
+      const put = await mcp.tool('browser_file_upload', { paths: ['photos/photo-1.png'] });
+      assert.doesNotMatch(put, /denied|Error/, put);
+      const names = async () => {
+        const tabs = await new BrowserPages(chromium.endpoint).tabs(AbortSignal.timeout(5_000));
+        const tab = tabs.find((t) => t.url === `${allowedUrl}/upload`);
+        assert.ok(tab);
+        const session = await DevToolsSession.open(tab.socket, AbortSignal.timeout(5_000));
+        const read = await session.send('Runtime.evaluate', {
+          expression: "[...document.querySelector('#f').files].map((f) => f.name).join(',')",
+          returnByValue: true,
+        });
+        session.close();
+        return (read.result as { value?: string }).value;
+      };
+      assert.equal(await names(), 'photo-1.png', '작업 폴더의 사진이 들어갔다');
+      await choose();
+      const refused = await mcp.tool('browser_file_upload', {
+        paths: [join(outside, 'secret.txt')],
+      });
+      assert.match(refused, /outside allowed roots/, '작업 폴더 밖은 거절한다');
+      assert.equal(await names(), 'photo-1.png', '밖의 파일은 들어가지 않았다');
+    } finally {
+      mcp.close();
+      await gate.close();
+      host.close();
+      rmSync(outside, { recursive: true, force: true });
+    }
+  });
+
   test('사이트 일: 관문이 바깥 가로채기를 걸어 Playwright MCP는 --allowed-origins 없이도 허용 출처만 연다', async () => {
     const host = new BrowserHost(chromium.endpoint);
     const gate = await CdpGate.open(host, [await host.openTab('about:blank')], [allowedUrl]);
@@ -443,15 +500,21 @@ describe('브라우저 작업 (실제 Chromium + Playwright MCP)', { skip: TestC
   });
 });
 
-/** 시험용 MCP 클라이언트 (줄마다 JSON-RPC 하나) */
+/** 시험용 MCP 클라이언트 (줄마다 JSON-RPC 하나). 서버가 roots를 물으면 받은 폴더로 답한다 */
 class StdioMcp {
   private next = 1;
   private readonly waiting = new Map<number, (reply: Record<string, unknown>) => void>();
 
-  constructor(private readonly child: ChildProcess) {
+  constructor(
+    private readonly child: ChildProcess,
+    roots: readonly string[] = [],
+  ) {
     createInterface({ input: child.stdout as NodeJS.ReadableStream }).on('line', (line) => {
       const reply = JSON.parse(line) as Record<string, unknown>;
-      if (typeof reply.id === 'number') this.waiting.get(reply.id)?.(reply);
+      if (reply.method === 'roots/list') {
+        const result = { roots: roots.map((r) => ({ uri: pathToFileURL(r).href })) };
+        child.stdin?.write(`${JSON.stringify({ jsonrpc: '2.0', id: reply.id, result })}\n`);
+      } else if (typeof reply.id === 'number') this.waiting.get(reply.id)?.(reply);
     });
   }
 

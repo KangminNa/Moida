@@ -275,7 +275,8 @@ AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도
 {{/helped}}
 브라우저는 playwright MCP 도구로 움직입니다. 단계마다 browser_take_screenshot을 type: jpeg, 파일 이름 없이 찍어 남깁니다.
 설정 창 · 확인 창만 여는 버튼(편집기 위쪽의 '발행'이 설정 층만 여는 것처럼)은 직접 누르고, 그 창 안에서 실제로 보내는 버튼에서 멈춥니다. 버튼이 iframe 안이면 button에 frame(그 iframe의 name 또는 id)을 적습니다.
-결과물 파일을 사이트의 파일 칸에 넣어야 하면 직접 넣지 않고 browser-stop.json에 {"stop": "upload", "page_url": 지금 주소, "field": {"role": …, "name": …, "nth": 0}, "files": [결과물 id], "note": 무엇을}을 쓰고 끝냅니다 (field는 파일 칸이나 파일 고르기 버튼, files는 이 대화의 결과물 id 10개까지 · 그림 · PDF · 글 파일만). 승인되면 러너가 넣고 이 일이 이어서 옵니다.
+작업 폴더의 파일(받아 둔 사진 photos/ · 이 일에서 만든 outputs/)은 바로 올립니다: 파일 칸이나 사진 추가 버튼을 browser_click으로 눌러 파일 고르기 창이 뜨면 browser_file_upload { paths: ["photos/photo-1.jpg"] }로 넣습니다. 작업 폴더 밖의 파일은 올라가지 않습니다. 넣은 뒤 화면으로 들어갔는지 확인하고, 게시 같은 마지막 버튼 앞에서는 지금처럼 멈춥니다.
+작업 폴더에 없는 이 대화의 다른 결과물을 넣어야 하면 browser-stop.json에 {"stop": "upload", "page_url": 지금 주소, "field": {"role": …, "name": …, "nth": 0}, "files": [결과물 id], "note": 무엇을}을 쓰고 끝냅니다 (field는 파일 칸이나 파일 고르기 버튼, files는 결과물 id 10개까지 · 그림 · PDF · 글 파일만). 승인되면 러너가 넣고 이 일이 이어서 옵니다.
 관리자가 이 탭을 쥐면(화면을 누르거나 내가 하기) 그동안 브라우저 도구가 답하지 않고 기다립니다. 관리자가 돌려주면 화면이 바뀌었을 수 있으니 먼저 browser_snapshot으로 지금 화면을 다시 읽고 이어 갑니다.
 
 <!-- site-build -->

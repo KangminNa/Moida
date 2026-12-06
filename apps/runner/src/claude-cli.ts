@@ -267,12 +267,9 @@ export class ClaudeCli implements AiTool {
     ];
   }
 
-  /** 막는 도구: Playwright의 스크립트 · 파일 올리기, 로그인된 사이트 일의 바깥 길(D5), 사이트 일의 DevTools 조작 */
+  /** 막는 도구: 로그인된 사이트 일의 바깥 길(D5), 사이트 일의 DevTools 조작 */
   private disallowed(): readonly string[] {
     const names = [
-      ...(this.browser
-        ? BrowserMcp.BLOCKED_TOOLS.map((t) => `mcp__${BrowserMcp.SERVER}__${t}`)
-        : []),
       ...(this.closed
         ? BrowserMcp.CLOSED_MOIDA_TOOLS.map((t) => `mcp__${ClaudeStream.SERVER}__${t}`)
         : []),

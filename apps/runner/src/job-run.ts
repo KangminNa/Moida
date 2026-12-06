@@ -161,9 +161,9 @@ export class JobRun {
    * 두 번째 실행도 첫 실행과 같이 지켜본다: 취소 · 멈춤 · 임대 · 격리가 깨지면 끄고 끝낸다
    */
   private async supervise(place: JobWorkspace, tool: AiTool, prompts: PromptPack): Promise<void> {
-    const job = this.recorder.onto(
-      this.stage?.aiJob(prompts) ?? place.withShared(this.inputs.onto(this.job), prompts),
-    );
+    // 받은 사진은 단계의 일에도 싣는다 (B5b: 브라우저 일의 AI가 photos/의 사진을 사이트에 바로 올린다. 칸의 일은 받지 않아 그대로)
+    const own = this.stage ? this.inputs.onto(this.stage.aiJob(prompts)) : null;
+    const job = this.recorder.onto(own ?? place.withShared(this.inputs.onto(this.job), prompts));
     let run = await this.runAi(job, place, tool, prompts);
     // 칸이 없는 일도 outputs의 화면(HTML)은 올리기 전에 찍어 본다 (OutputShots, 2026-11-29)
     const checker = this.stage ?? new OutputShots(place, this.config.agentUser);

@@ -31,12 +31,10 @@ export class BrowsePlan {
 export class BrowserMcp {
   /** AI CLI의 MCP 설정에 쓰는 서버 이름. 격리 검사(ClaudeStream · CodexStream)가 browse 작업에서만 허락한다 */
   static readonly SERVER = 'playwright';
-  /**
-   * AI에게 주지 않는 Playwright MCP 도구 (2026-11-24): 페이지에서 스크립트 돌리기 · 파일 올리기.
-   * 스크립트는 로그인된 페이지에서 마지막 버튼을 대신 누를 수 있고(원칙 7의 멈춤을 건너뜀), 파일 올리기는 작업 폴더의 것을 사이트로 내보낸다.
-   * Claude는 --disallowedTools, Codex는 config.toml의 disabled_tools로 막는다
-   */
-  static readonly BLOCKED_TOOLS: readonly string[] = ['browser_evaluate', 'browser_file_upload'];
+  // Playwright MCP 도구는 모두 준다 (B5b, 2026-12-06: 2026-11-24에 막았던 browser_evaluate · browser_file_upload를 풀었다).
+  // 일마다 새 컨텍스트에 그 사이트의 쿠키만 있고(B5a) 요청은 관문이 허용 출처로만 보낸다. 파일은 Playwright가 작업 폴더
+  // (AI CLI가 roots로 알린 곳: photos/ · outputs/)와 단계 화면 폴더 밖이면 스스로 거절한다. 원격 Chrome에는 경로가 아니라
+  // 내용(50MB까지)을 실어 보낸다
   /**
    * 로그인된 사이트 일에서 AI에게 주지 않는 Moida 도구 (D5, 2026-12-03): 서버가 대신 바깥 주소를 여는 길이다.
    * 로그인된 페이지에서 읽은 값을 주소에 실어 바깥으로 보내지 못하게. 공개 조사는 browser_read · 웹 검색이 있는 다른 일로 맡긴다

@@ -81,7 +81,6 @@ export class GeminiCli implements AiTool {
         servers[BrowserMcp.SERVER] = {
           command: browser.command,
           args: [...browser.args],
-          excludeTools: [...BrowserMcp.BLOCKED_TOOLS],
           trust: true,
         };
       tools.forEach((tool, i) => {
