@@ -30,6 +30,7 @@ import type { SandboxStage } from './sandbox-stage';
 import { SigninRun } from './signin-run';
 import { TabReader } from './tab-reader';
 import { ToolCheckRun } from './tool-check-run';
+import { UploadFiles } from './upload-files';
 
 /** 다시 시도해도 소용없음: 토큰이나 설치를 사람이 고쳐야 한다 */
 export class RunnerHalted extends Error {}
@@ -158,9 +159,10 @@ export class Runner {
           .run(stop)
           .catch(aside)
       : null;
+    const uploads = UploadFiles.of(this.config);
     const clicks =
       this.pages && this.ability.browser
-        ? new ClickRunner(this.server, this.pages, this.slot, this.log, bell, this.jobTabs)
+        ? new ClickRunner(this.server, this.pages, this.slot, this.log, bell, this.jobTabs, uploads)
             .run(stop)
             .catch(aside)
         : null;

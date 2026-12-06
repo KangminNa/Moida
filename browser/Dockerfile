@@ -36,6 +36,7 @@ RUN curl -fsSL https://dl.google.com/linux/linux_signing_key.pub \
 RUN useradd --create-home --uid 1000 --shell /usr/sbin/nologin chrome \
   && install -d -o chrome -g chrome /home/chrome/profile \
   && install -d -m 0777 /home/chrome/moida-downloads \
+  && install -d -m 0755 /home/chrome/moida-uploads \
   && install -d /var/log/moida-browser \
   && install -d -m 1777 /tmp/.X11-unix
 

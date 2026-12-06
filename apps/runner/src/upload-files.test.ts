@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { mkdtemp, readdir, rm } from 'node:fs/promises';
+import { mkdtemp, readdir, rm, stat } from 'node:fs/promises';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -12,7 +12,7 @@ import { BrowserStop } from './browser-stop';
 import { ToolRefused } from './mcp-client';
 import type { MoidaServer } from './moida-server';
 import { StopHold } from './stop-hold';
-import { UploadFiles } from './upload-files';
+import { UploadFiles, UploadPlace } from './upload-files';
 
 // 승인 뒤 파일 올리기의 러너 쪽 (2026-11-30): 파일 칸을 붙잡고, 올릴 결과물을 이 일의 임대로 받아 두고, 파일 목록과 함께 붙잡는다.
 // 받지 못하는 결과물(같은 대화가 아님 · 형식)이면 붙잡지 않는다. 승인 뒤에는 받아 둔 자리에서 꺼내고, 넣은 뒤 지운다
@@ -33,7 +33,7 @@ let http: Server;
 let url: string;
 let root: string;
 
-function setup() {
+function setup(place = new UploadPlace(root, root)) {
   const held: Record<string, unknown>[] = [];
   const server = {
     async beginDownload(_task: string, id: string) {
@@ -68,7 +68,7 @@ function setup() {
       );
     },
   } as unknown as BrowserPages;
-  const uploads = new UploadFiles(root);
+  const uploads = new UploadFiles(place);
   return { hold: new StopHold(server, pages, TASK, url, uploads), held, tab, uploads };
 }
 const stopOf = (ids: string[]) =>
@@ -114,6 +114,17 @@ describe('승인 뒤 파일 올리기 붙잡기 (StopHold.upload · UploadFiles)
     assert.equal(await uploads.paths(CLICK, ['img1.png']), null, '넣은 뒤 지운다');
   });
 
+  test('서버 브라우저와 함께 보는 폴더: Chrome 쪽 경로로 넘기고 Chrome이 읽게 연다 (2026-12-06)', async () => {
+    const { hold, tab, uploads } = setup(new UploadPlace(root, '/home/chrome/moida-uploads'));
+    const out = await hold.upload(tab, stopOf([PNG]), AbortSignal.timeout(5000));
+    assert.ok('approval' in out, JSON.stringify(out));
+    const paths = await uploads.paths(CLICK, ['img1.png']);
+    assert.deepEqual(paths, [`/home/chrome/moida-uploads/${CLICK}/img1.png`]);
+    assert.equal((await stat(join(root, CLICK))).mode & 0o777, 0o755);
+    assert.equal((await stat(join(root, CLICK, 'img1.png'))).mode & 0o777, 0o644);
+    await uploads.drop(CLICK);
+  });
+
   test('같은 대화의 결과물이 아니거나 형식이 다르면 붙잡지 않고, 받은 것도 남기지 않는다', async () => {
     for (const ids of [[OTHER], [PNG, ZIP]]) {
       const { hold, held, tab } = setup();
@@ -132,7 +143,7 @@ describe('승인 뒤 파일 올리기 붙잡기 (StopHold.upload · UploadFiles)
   });
 
   test('받아 둔 파일이 없으면(러너가 다시 뜸) null', async () => {
-    const uploads = new UploadFiles(root);
+    const uploads = new UploadFiles(new UploadPlace(root, root));
     assert.equal(await uploads.paths('00000000-0000-7000-8000-0000000000d1', ['img1.png']), null);
   });
 });

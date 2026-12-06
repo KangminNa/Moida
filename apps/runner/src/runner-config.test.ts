@@ -93,6 +93,26 @@ describe('러너 설정', () => {
     );
   });
 
+  test('승인 뒤 파일 넣기의 함께 보는 폴더: 없으면 null, 둘 다 절대 경로여야 한다 (2026-12-06)', () => {
+    assert.equal(RunnerConfig.fromEnv(env).browserUploads, null);
+    const config = RunnerConfig.fromEnv({
+      ...env,
+      MOIDA_BROWSER_UPLOADS: '/var/moida/browser-uploads',
+      MOIDA_BROWSER_UPLOADS_AT: '/home/chrome/moida-uploads',
+    });
+    assert.equal(config.browserUploads?.runnerDir, '/var/moida/browser-uploads');
+    assert.equal(config.browserUploads?.browserDir, '/home/chrome/moida-uploads');
+    assert.equal(
+      config.withToken('other').browserUploads?.browserDir,
+      '/home/chrome/moida-uploads',
+    );
+    assert.throws(
+      () => RunnerConfig.fromEnv({ ...env, MOIDA_BROWSER_UPLOADS: 'uploads' }),
+      (error: Error) =>
+        error instanceof ConfigProblem && /MOIDA_BROWSER_UPLOADS/.test(error.message),
+    );
+  });
+
   test('http(s) 주소가 아니면 시작하지 않는다', () => {
     for (const url of ['blog.example', 'ftp://blog.example', 'https://'])
       assert.throws(() => RunnerConfig.fromEnv({ ...env, MOIDA_RUNNER_URL: url }), ConfigProblem);

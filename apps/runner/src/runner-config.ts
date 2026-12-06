@@ -5,6 +5,7 @@ import { AgentUser } from './agent-user';
 import { DownloadPlace } from './cdp-downloads';
 import { type EngineAdapter, EngineAdapters } from './engine-adapter';
 import { SharedFolders } from './shared-folders';
+import { UploadPlace } from './upload-files';
 
 /** 설정이 빠졌거나 틀림. 시작하지 않고 이 문구만 보여 준다 */
 export class ConfigProblem extends Error {}
@@ -77,6 +78,11 @@ export class RunnerConfig {
      * MOIDA_BROWSER_DOWNLOADS_AT(Chromium이 쓰는 같은 폴더의 경로, 비우면 같은 경로). 없으면 사이트 일의 내려받기를 막는다
      */
     readonly browserDownloads: DownloadPlace | null = null,
+    /**
+     * 승인 뒤 올릴 파일의 자리 (2026-12-06): MOIDA_BROWSER_UPLOADS(러너가 쓰는 폴더)와
+     * MOIDA_BROWSER_UPLOADS_AT(Chrome이 읽는 같은 폴더의 경로, 비우면 같은 경로). 없으면 러너의 임시 폴더 (브라우저가 같은 기계)
+     */
+    readonly browserUploads: UploadPlace | null = null,
   ) {}
 
   /** uid: 이 프로세스의 사용자 (시험이 바꿔 끼운다) */
@@ -110,6 +116,7 @@ export class RunnerConfig {
       RunnerConfig.lineagesDirOf(env),
       env.MOIDA_EGRESS_ALLOW_FILE?.trim() || null,
       RunnerConfig.downloadsOf(env),
+      RunnerConfig.uploadsOf(env),
     );
   }
 
@@ -131,6 +138,7 @@ export class RunnerConfig {
       this.lineagesDir,
       this.egressAllowFile,
       this.browserDownloads,
+      this.browserUploads,
     );
   }
 
@@ -146,6 +154,16 @@ export class RunnerConfig {
         'MOIDA_BROWSER_DOWNLOADS · MOIDA_BROWSER_DOWNLOADS_AT는 절대 경로예요',
       );
     return new DownloadPlace(runnerDir, browserDir);
+  }
+
+  /** 올릴 파일의 자리: 둘 다 절대 경로여야 한다 */
+  private static uploadsOf(env: Readonly<Record<string, string | undefined>>): UploadPlace | null {
+    const runnerDir = env.MOIDA_BROWSER_UPLOADS?.trim() || '';
+    if (!runnerDir) return null;
+    const browserDir = env.MOIDA_BROWSER_UPLOADS_AT?.trim() || runnerDir;
+    if (!runnerDir.startsWith('/') || !browserDir.startsWith('/'))
+      throw new ConfigProblem('MOIDA_BROWSER_UPLOADS · MOIDA_BROWSER_UPLOADS_AT는 절대 경로예요');
+    return new UploadPlace(runnerDir, browserDir);
   }
 
   get mcpUrl(): string {

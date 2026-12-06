@@ -19,6 +19,7 @@ services:
     volumes:
       - chrome-profile:/home/chrome/profile   # 로그인 유지 (Chrome으로 바꾸며 새 볼륨: 옛 browser-profile은 Chromium 것)
       - browser-downloads:/home/chrome/moida-downloads   # 사이트 일의 내려받기 (러너와 함께 본다, 검색 S8 (b))
+      - browser-uploads:/home/chrome/moida-uploads:ro    # 승인 뒤 파일 넣기 (러너가 받아 두고 Chrome은 읽기만, 2026-12-06)
 
   # 서버: 콘솔 화면을 위해 브라우저의 전용 망에도 붙는다 (러너가 같은 이름으로 서버를 찾는다)
   server:
@@ -40,6 +41,8 @@ services:
       # 사이트 일의 내려받기 (검색 S8 (b)): Chrome이 /home/chrome/moida-downloads에 쓴 파일을 러너가 결과물로 올리고 지운다
       MOIDA_BROWSER_DOWNLOADS: /var/moida/browser-downloads
       MOIDA_BROWSER_DOWNLOADS_AT: /home/chrome/moida-downloads
+      MOIDA_BROWSER_UPLOADS: /var/moida/browser-uploads
+      MOIDA_BROWSER_UPLOADS_AT: /home/chrome/moida-uploads
       # 로그인된 브라우저 옆 러너는 자유 인터넷에 나가지 않는다 (D5, 2026-12-03): 러너 · AI CLI는 프록시로 모델 API만,
       # 서버(MCP)와 브라우저(CDP)에는 바로. 사이트에는 브라우저가 닿고, 관문이 그 일의 허용 출처만 지나게 한다.
       # AI CLI에는 셸이 없어 프록시를 비켜 갈 길이 없다. 공개 조사는 로그인 없는 둘러보기 일로 맡긴다
@@ -50,6 +53,7 @@ services:
       CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: "1"   # 허용 목록 밖의 텔레메트리 · 오류 보고를 보내지 않는다
     volumes:
       - browser-downloads:/var/moida/browser-downloads
+      - browser-uploads:/var/moida/browser-uploads
 
   # 서버 러너의 나가는 프록시: 코드 칸의 egress와 같은 이미지, 허용 목록만 다르다 (egress/browser-allow.txt: 모델 API)
   browser-egress:
@@ -74,3 +78,4 @@ networks:
 volumes:
   chrome-profile:
   browser-downloads:
+  browser-uploads:
