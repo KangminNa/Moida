@@ -6,7 +6,7 @@ import {
   type Work,
 } from '../../../apps/server/src/plugin-api';
 import { reads } from './schema';
-import { PageReadListView } from './views';
+import { PageKeptView, PageReadListView } from './views';
 
 // 에이전트의 화면 읽기 (2026-11-24 사용자 결정 "자바스크립트로 그리는 화면이어도 결국 가져올 수 있잖아, 탭 읽기도 기본 기능으로").
 // read_url(서버가 HTML만 받음)은 자바스크립트로 그리는 페이지에서 껍데기만 받는다. 그래서 탭 읽기를 에이전트에게도 연다:
@@ -26,6 +26,10 @@ const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 type AskInput = { requestId: string; urls: readonly string[]; shot: boolean };
 type ResultInput = { ids: readonly string[]; waitSeconds: number };
+type KeepInput = { id: string; title: string; note: string };
+
+/** 남긴 화면 결과물의 이름 앞머리 (G2 벤치마킹 판) */
+const KEEP_PREFIX = '벤치마킹 · ';
 
 /** 열어도 되는 주소의 모양 (http · https, 아이디 · 비밀번호 없음). 내부 주소는 러너의 프록시가 막는다 */
 function urlProblem(url: string): string | null {
@@ -122,5 +126,52 @@ export class PageReadResults extends Read<ResultInput> {
       }
       await new Promise((done) => setTimeout(done, 1000));
     }
+  }
+}
+
+/**
+ * MCP browser_read_keep (G2 벤치마킹 판, 2026-12-06, 플러그인 API 0.32): 맡긴 읽기의 화면 그림(shot)을 그 일이 가리키는
+ * 작업의 파일 결과물 "벤치마킹 · <제목>"으로 남긴다. 출처 주소는 버전 메모에. 맡긴 에이전트만, 다 읽고 화면이 있는 것만.
+ * 같은 읽기는 한 번만 남는다 (두 번 불러도 같은 결과물). 파일 저장이 트랜잭션 밖이어야 해서 읽기 동작이다
+ */
+export class KeepPageRead extends Read<KeepInput> {
+  readonly name = 'keepPageRead';
+  readonly allow = Actor.AGENT_OUT;
+
+  input(raw: unknown): KeepInput {
+    return this.fields(raw, (f) => {
+      const id = f.text('id', 36);
+      if (!UUID.test(id)) f.reject('id', 'browser_read가 준 id예요');
+      return {
+        id,
+        title: f.text('title', 100),
+        note: f.optionalText('note', 200) ?? '',
+      };
+    });
+  }
+
+  async run(work: Work, actor: Actor, input: KeepInput): Promise<PageKeptView> {
+    const row = await work.row(reads, {
+      space_id: actor.requireSpace(),
+      agent_id: actor.id ?? '',
+      id: input.id,
+    });
+    if (!row) throw new RuleViolation('맡긴 읽기가 없어요 (7일 지나면 지워져요)');
+    if (row.status !== 'done') throw new RuleViolation('아직 다 읽지 않은 주소예요');
+    if (!row.shot)
+      throw new RuleViolation('화면 그림이 없어요: browser_read에 shot: true로 다시 맡겨요');
+    const png = row.shot[0] === 0x89;
+    const kept = await work.keepImage({
+      requestId: `read:${row.id}`,
+      // 파일 이름에 못 쓰는 글자(/ \\ 제어 문자)와 겹친 공백은 한 칸으로
+      title: `${KEEP_PREFIX}${input.title || row.title || row.url}`
+        .replace(/[\p{Cc}/\\\s]+/gu, ' ')
+        .trim(),
+      note: input.note,
+      link: row.url,
+      bytes: row.shot,
+      mime: png ? 'image/png' : 'image/jpeg',
+    });
+    return new PageKeptView(kept);
   }
 }

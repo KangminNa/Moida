@@ -6,6 +6,7 @@ import { Database, type Sql } from '../base/database';
 import { NotFound, RuleViolation } from '../base/errors';
 import { Work } from '../base/operation';
 import { Outbox } from '../base/outbox';
+import { RoomImages } from '../directory/room-images';
 import { Leases } from './leases';
 import { PluginApprovals } from './plugin-approvals';
 import { PluginChats } from './plugin-chats';
@@ -25,6 +26,7 @@ export class PackageService extends BaseService {
     private readonly chats: PluginChats,
     private readonly approvals: PluginApprovals = new PluginApprovals(),
     private readonly sources: PluginSources = new PluginSources(),
+    private readonly images: RoomImages = new RoomImages(),
   ) {
     super(db);
     registry.useOwnRunner((found, input) => this.run(new SystemActor(), found, input));
@@ -99,6 +101,9 @@ export class PackageService extends BaseService {
           place,
           null,
           sourcesOn(this.db.sql),
+          null,
+          // 일의 작업에 그림 남기기 (0.32): 읽기 동작에서만, 부른 사람으로 (남기기는 작업을 가진 모듈의 권한 확인을 거친다)
+          (image) => this.images.keep(actor, image),
         ),
         actor,
         input,

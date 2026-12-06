@@ -1,4 +1,5 @@
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
+import type { RoomImage, RoomImageKept } from '../directory/room-images';
 import type { LeasedWork } from '../plugin/leases';
 import type { ChatSent } from '../plugin/plugin-chats';
 import type { PluginSource } from '../plugin/plugin-sources';
@@ -89,6 +90,9 @@ type SendBackPort = (
 /** 출처 장부에 남기기 (플러그인 API 0.25): 부른 사람(작업 토큰)과 연결에 묶인 PluginSources.note */
 type SourcePort = (source: PluginSource) => Promise<void>;
 
+/** 일의 작업에 그림 남기기 (플러그인 API 0.32): 부른 사람에 묶인 RoomImages.keep */
+type ImagePort = (image: RoomImage) => Promise<RoomImageKept | null>;
+
 /**
  * 동작이 일하는 자리: 자기 스키마의 표만 조건 규칙으로 읽고 쓰고, 이벤트를 남긴다.
  * 그 기능만의 쿼리(표 잇기 · 모으기)는 work.sql로 쓴다 (자기 스키마만: pnpm check가 본다).
@@ -121,6 +125,8 @@ export class Work extends TableWriter {
     private readonly sources: SourcePort | null = null,
     /** 결재 돌려보내기 (플러그인 API 0.31). 쓰기 동작에서만 */
     private readonly sendBacks: SendBackPort | null = null,
+    /** 일의 작업에 그림 남기기 (플러그인 API 0.32). 읽기 동작에서만 (파일 저장이 트랜잭션 밖이어야 해서) */
+    private readonly images: ImagePort | null = null,
   ) {
     super();
   }
@@ -133,6 +139,16 @@ export class Work extends TableWriter {
   noteSource(source: PluginSource): Promise<void> {
     if (!this.sources) throw new Error('출처 장부를 쓰려면 목록 파일의 uses에 source를 적어요');
     return this.sources(source);
+  }
+
+  /**
+   * 에이전트가 지금 하는 일이 가리키는 작업에 그림 하나를 파일 결과물로 남긴다 (플러그인 API 0.32, 2026-12-06 G2):
+   * 읽기 동작에서만 (파일 저장 · 짧은 트랜잭션은 작업을 가진 모듈이 연다). 같은 requestId는 한 번만.
+   * 일에 작업이 없거나 작업 토큰이 아니면 그 모듈의 오류(422 no_room · 403), 작업을 가진 모듈이 없으면 null
+   */
+  keepImage(image: RoomImage): Promise<RoomImageKept | null> {
+    if (!this.images) throw new Error('그림 남기기는 읽기 동작에서만 불러요');
+    return this.images(image);
   }
 
   /**

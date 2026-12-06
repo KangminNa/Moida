@@ -6,7 +6,7 @@
       "schemas": ["platform"],
       "registries": {
         "provides": ["settings"],
-        "asks": ["credentials", "leases", "plugin-approvals", "plugin-chats"]
+        "asks": ["credentials", "leases", "plugin-approvals", "plugin-chats", "room-images"]
       }
     },
     "account": {
@@ -46,7 +46,7 @@
       "dependsOn": ["platform", "task"],
       "schemas": ["workshop"],
       "registries": {
-        "provides": ["collab-docs", "job-rooms", "room-keys", "seats"],
+        "provides": ["collab-docs", "job-rooms", "room-images", "room-keys", "seats"],
         "asks": ["members", "plugin-chats", "room-talks", "site"]
       }
     },

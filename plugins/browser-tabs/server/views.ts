@@ -209,3 +209,20 @@ export class ConfirmedView {
     return { confirmed: this.confirmed };
   }
 }
+
+/** browser_read_keep의 답 (에이전트에게, G2): 화면을 남긴 작업의 결과물 · 버전 */
+export class PageKeptView {
+  constructor(
+    private readonly kept: { roomId: string; itemId: string; versionId: string } | null,
+  ) {}
+
+  toJSON() {
+    if (!this.kept) return { kept: false, note: '작업장이 없는 Moida라 남기지 못했어요' };
+    return {
+      kept: true,
+      room_id: this.kept.roomId,
+      item_id: this.kept.itemId,
+      version_id: this.kept.versionId,
+    };
+  }
+}

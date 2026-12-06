@@ -8,7 +8,7 @@ import { PluginMoved } from './plugin-moved.policy';
 // 서버를 시작할 때 들어 있는 플러그인을 모두 읽고 검사한다. 틀리면 시작하지 않는다.
 
 /** 플러그인이 지원하는 Moida 플러그인 API 버전 */
-const MOIDA_PLUGIN_API = '0.31';
+const MOIDA_PLUGIN_API = '0.32';
 
 /**
  * 서버 확장 지점. 목록 파일의 `uses`에 적고, 켤 때 주인이 허락한 것만 PluginContext가 열어 준다.

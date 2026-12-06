@@ -1845,6 +1845,96 @@ describe('에이전트의 화면 읽기 browser_read (2026-11-24)', () => {
     assert.ok(listed.reads.every((r) => !('shot' in r)));
   });
 
+  test('browser_read_keep (G2): 화면을 일의 작업에 "벤치마킹 · <제목>" 파일 결과물로 한 번 남기고, 작업 없는 일 · 남의 읽기는 거절', async () => {
+    const room = ok(
+      await api.request('POST', '/api/rooms', owner, {
+        requestId: randomUUID(),
+        kind: 'browser',
+        name: `벤치마킹 ${randomUUID().slice(0, 6)}`,
+      }),
+      201,
+    );
+    const mark = randomUUID().slice(0, 8);
+    const task = ok(
+      await api.request('POST', '/api/tasks', owner, {
+        requestId: randomUUID(),
+        agentId,
+        title: `벤치마킹 ${mark}`,
+        instruction: '비슷한 서비스 첫 화면',
+      }),
+      201,
+    );
+    await api.service(Database).sql`
+      UPDATE task.tasks SET payload = payload || jsonb_build_object('room_id', ${String(room.id)}::text)
+      WHERE id = ${String(task.id)}`;
+    const run = String((await leased(mark)).run_token);
+    const asked = await tool(run, 'browser_read', {
+      request_id: randomUUID(),
+      urls: ['https://bench.example/', 'https://plain.example/'],
+      shot: true,
+    });
+    const [withShot, noShot] = (asked.body.reads as Json[]).map((r) => String(r.id));
+    const png = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13]);
+    const notYet = await tool(run, 'browser_read_keep', { id: withShot, title: '벤치' });
+    assert.equal(notYet.ok, false, '다 읽기 전에는 남기지 못한다');
+    const saved = await tool(runner, 'browser_tab_save', {
+      id: withShot,
+      title: '벤치 서비스',
+      body: '첫 화면',
+      shot: png.toString('base64'),
+    });
+    assert.equal(saved.ok, true, JSON.stringify(saved.body));
+    assert.equal(
+      (await tool(runner, 'browser_tab_save', { id: noShot, title: '그림 없음', body: '글' })).ok,
+      true,
+    );
+    const kept = await tool(run, 'browser_read_keep', {
+      id: withShot,
+      title: '벤치 / 첫 화면',
+      note: '큰 머리글과 단추 하나',
+    });
+    assert.equal(kept.ok, true, JSON.stringify(kept.body));
+    assert.equal(kept.body.room_id, room.id);
+    const again = await tool(run, 'browser_read_keep', { id: withShot, title: '다른 이름' });
+    assert.deepEqual(
+      [again.body.item_id, again.body.version_id],
+      [kept.body.item_id, kept.body.version_id],
+      '같은 읽기는 한 번만 남는다',
+    );
+    const item = ok(await api.get(`/api/room-items/${String(kept.body.item_id)}`, owner));
+    const json = JSON.stringify(item);
+    assert.match(json, /벤치마킹 · 벤치 첫 화면/);
+    assert.match(json, /image\/png/);
+    assert.match(json, /출처: https:\/\/bench\.example\//);
+    const file = await api.get(`/api/room-versions/${String(kept.body.version_id)}/file`, owner);
+    assert.equal(file.status, 200);
+
+    const none = await tool(run, 'browser_read_keep', { id: noShot, title: '없음' });
+    assert.equal(none.ok, false);
+    assert.match(JSON.stringify(none.body), /shot: true/);
+    const plain = await runTokenOf(agentId);
+    const mine = await tool(plain, 'browser_read', {
+      request_id: randomUUID(),
+      urls: ['https://noroom.example/'],
+      shot: true,
+    });
+    const id = String((mine.body.reads as Json[])[0]?.id);
+    const plainSaved = await tool(runner, 'browser_tab_save', {
+      id,
+      title: 't',
+      body: 'b',
+      shot: png.toString('base64'),
+    });
+    assert.equal(plainSaved.ok, true, JSON.stringify(plainSaved.body));
+    const noRoom = await tool(plain, 'browser_read_keep', { id, title: '작업 없음' });
+    assert.equal(noRoom.ok, false);
+    assert.match(JSON.stringify(noRoom.body), /작업장의 작업이 없어요/);
+    const other = await runTokenOf(await newAgent('다른 벤치마킹 에이전트'));
+    const stranger = await tool(other, 'browser_read_keep', { id: withShot, title: '남의 것' });
+    assert.equal(stranger.ok, false, '남의 읽기는 남기지 못한다');
+    assert.match(JSON.stringify(stranger.body), /맡긴 읽기가 없어요/);
+  });
+
   test('주소 모양 · 개수를 거르고, 기기 토큰은 부르지 못한다', async () => {
     const run = await runTokenOf(agentId);
     for (const urls of [[], ['ftp://files.example/a'], ['https://me:pw@site.example/']]) {

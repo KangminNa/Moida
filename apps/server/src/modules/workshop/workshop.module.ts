@@ -5,6 +5,7 @@ import {
   EventCatalog,
   JobRooms,
   MemberSeats,
+  RoomImages,
   RoomKeys,
   SecretRotation,
 } from '../platform';
@@ -33,6 +34,7 @@ import { ItemController } from './item/item.api';
 import { ItemQuery } from './item/item.query';
 import { ItemService } from './item/item.service';
 import { ItemExportQuery } from './item/item-export.query';
+import { PageKeepService } from './item/page-keep.service';
 import { PenpotImportService } from './item/penpot-import.service';
 import { PenpotItemQuery } from './item/penpot-item.query';
 import { RoomKeyController } from './key/room-key.api';
@@ -140,6 +142,7 @@ import { WorkshopTools } from './workshop-tools';
     DesignService,
     DesignTabGateway,
     DesignKeepService,
+    PageKeepService,
     PenpotSettingService,
     PenpotSyncService,
     PenpotSyncHandler,
@@ -186,6 +189,8 @@ export class WorkshopModule implements OnModuleInit {
     private readonly reviewQueue: ReviewQueueHandler,
     private readonly reviewJob: ReviewJob,
     private readonly templateCheck: TemplateCheckHandler,
+    private readonly roomImages: RoomImages,
+    private readonly pageKeep: PageKeepService,
   ) {}
 
   onModuleInit(): void {
@@ -223,6 +228,8 @@ export class WorkshopModule implements OnModuleInit {
     // 템플릿 (W4a): 글의 새 판을 작업이 고른 글 템플릿의 규칙으로 검사해 남긴다
     this.workers.on(TemplateCheckHandler.TOPIC, this.templateCheck);
     this.roomKeys.register({ open: (token, now) => this.keys.open(token, now) });
+    // 벤치마킹 판 (G2): 기능 패키지가 에이전트의 일의 작업에 찍은 화면을 파일 결과물로 남긴다 (플러그인 API 0.32)
+    this.roomImages.register((actor, image) => this.pageKeep.keep(actor, image));
     this.rotation.register('Penpot 토큰', (actor) => this.penpotSettings.resealSecrets(actor));
   }
 }

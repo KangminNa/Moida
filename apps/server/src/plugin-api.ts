@@ -42,6 +42,8 @@
 //     (PluginCredential.token(공간 id), 없으면 null). 목록 파일 moved — 설정에서 뺀 이름 → credential:<종류>, 시작할 때 옛 값을 넘기고 지운다
 // 0.31 (2026-12-06, K3b-2): work.sendBackApprovals(공간, 대상 종류, 대상 id, 동작, 정한 쪽 id, 고칠 말) — 패키지의 판단으로
 //     기다리는 결재를 수정 요청(agent_decided)으로 돌려보내 그 작업이 다시 하게 한다 (code-github의 PR 검토 fix). 승인 · 실행은 못 한다
+// 0.32 (2026-12-06, G2 벤치마킹 판): work.keepImage(그림) — 읽기 동작(트랜잭션 없음)에서 에이전트의 일이 가리키는 작업에
+//     그림 하나를 파일 결과물로 남긴다 (RoomImages, 작업을 가진 workshop이 등록). 같은 requestId는 한 번만 (browser-tabs의 browser_read_keep)
 export {
   ActionResult,
   Actor,

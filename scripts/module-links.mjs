@@ -44,6 +44,7 @@ const REGISTRIES = {
     liveRoom: ['asks', 'job-rooms'],
     draftVersions: ['asks', 'job-rooms'],
   },
+  RoomImages: { register: ['provides', 'room-images'], keep: ['asks', 'room-images'] },
   RoomKeys: { register: ['provides', 'room-keys'], actorFor: ['asks', 'room-keys'] },
   RoomTalks: {
     register: ['provides', 'room-talks'],

@@ -1,5 +1,5 @@
 import { BasePlugin, type PluginContext } from '../../../apps/server/src/plugin-api';
-import { AskPageReads, PageReadResults } from './agent-reads';
+import { AskPageReads, KeepPageRead, PageReadResults } from './agent-reads';
 import { SaveRequests } from './api-tools';
 import { ApprovalDecided, TaskSettled } from './approvals';
 import { BrowserJob, LoginNeeded } from './browse';
@@ -84,6 +84,7 @@ export default class BrowserTabsPlugin extends BasePlugin {
       new SaveRead(),
       new AskPageReads(),
       new PageReadResults(),
+      new KeepPageRead(),
       new ListSites(),
       new AgentSites(),
       new CreateSite(),

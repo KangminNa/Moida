@@ -1,7 +1,7 @@
 {
   "name": "browser-tabs",
   "version": "0.26.0",
-  "moida": ">=0.29",
+  "moida": ">=0.32",
   "description": "서버 브라우저로 하는 일: 주소를 탭으로 읽고, 등록한 사이트(로그인된 프로필)에서 AI 에이전트가 일하고, 마지막 버튼은 결재 뒤 러너가 같은 버튼인지 확인하고 누른다. 콘솔에서 화면을 보고 누르고 사이트 세션을 지운다. 되풀이하는 일은 사이트 도구(Playwright 코드)로 굳혀 에이전트가 AI 없이 부른다 (쓰기 도구는 검토자 짝 · 부를 때마다 결재)",
   "guide": {
     "does": [
@@ -168,6 +168,30 @@
           }
         },
         "required": ["ids"]
+      }
+    },
+    "browser_read_keep": {
+      "operation": "keepPageRead",
+      "description": "browser_read(shot: true)로 찍은 공개 사이트의 첫 화면을 지금 일이 가리키는 작업의 파일 결과물 \"벤치마킹 · <title>\"으로 남긴다 (출처 주소는 버전 메모에). 벤치마킹 사이트를 조사할 때 고른 사이트마다 부르면 프로젝트의 결과물 줄에 보인다. 다 읽고(done) 화면이 있는 읽기만, 같은 읽기는 한 번만 남는다. 작업이 없는 일이면 거절된다 (delegate_task의 room_id로 작업을 가리켜 맡긴다).",
+      "input": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "browser_read가 준 읽기 id"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "사이트 이름 (예: Linear 첫 화면)"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200,
+            "description": "참고할 점 한 줄 (선택)"
+          }
+        },
+        "required": ["id", "title"]
       }
     },
     "browser_sites": {
@@ -1180,6 +1204,7 @@
     "tool:browser_tab_save",
     "tool:browser_read",
     "tool:browser_read_result",
+    "tool:browser_read_keep",
     "tool:browser_sites",
     "tool:browser_job",
     "tool:browser_shot_save",

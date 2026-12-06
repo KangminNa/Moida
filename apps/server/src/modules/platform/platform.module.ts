@@ -25,6 +25,7 @@ import { Credentials } from './directory/credentials';
 import { JobRooms } from './directory/job-rooms';
 import { MemberDirectory } from './directory/member-directory';
 import { MemberSeats } from './directory/member-seats';
+import { RoomImages } from './directory/room-images';
 import { RoomKeys } from './directory/room-keys';
 import { RoomTalks } from './directory/room-talks';
 import { ToolTextTrials } from './directory/tool-text-trials';
@@ -95,6 +96,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     Credentials,
     AgentLogins,
     JobRooms,
+    RoomImages,
     RoomTalks,
     RoomKeys,
     Database,
@@ -176,6 +178,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     Credentials,
     AgentLogins,
     JobRooms,
+    RoomImages,
     RoomTalks,
     RoomKeys,
     ArchiveQuery,
