@@ -205,6 +205,8 @@ export class RoomWorkView {
   constructor(
     private readonly room: Readonly<Pick<RoomRow, 'id' | 'kind' | 'name' | 'goal' | 'state'>>,
     private readonly board: ItemBoardView,
+    /** 앞 작업에서 받은 것 (H 넘겨주기, HandoffJobView) */
+    private readonly received: readonly { toJSON(): unknown }[] = [],
   ) {}
 
   toJSON() {
@@ -218,6 +220,7 @@ export class RoomWorkView {
         archived: r.state === 'archived',
       },
       ...this.board.toJSON(),
+      received: this.received.map((r) => r.toJSON()),
     };
   }
 }

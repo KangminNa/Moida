@@ -18,12 +18,17 @@ const COLUMNS: ColumnReaders<RoomRow> = {
   retro: (f, n) => f.boolean(n),
 };
 
-/** 만들기 { requestId, kind: design · code · browser, name, goal?, projectId?, siteId? } */
+/**
+ * 만들기 { requestId, kind: design · code · browser, name, goal?, projectId?, siteId?, fromVersionId?, handoffNote? }.
+ * fromVersionId: 같은 프로젝트의 다른 작업 판 하나를 열면서 넘긴다 (H 넘겨주기, docs/작업장.md 18.3)
+ */
 export class CreateRoomInput extends BaseRequest {
   private constructor(
     readonly requestId: string,
     readonly kind: string,
     readonly fields: Partial<Unchecked<RoomRow>>,
+    readonly fromVersionId: string | null,
+    readonly handoffNote: string | null,
   ) {
     super();
   }
@@ -32,11 +37,17 @@ export class CreateRoomInput extends BaseRequest {
     return BaseRequest.read(
       raw,
       (f) =>
-        new CreateRoomInput(f.uuid('requestId'), f.text('kind', 20), f.columns(COLUMNS, ['name'])),
+        new CreateRoomInput(
+          f.uuid('requestId'),
+          f.text('kind', 20),
+          f.columns(COLUMNS, ['name']),
+          f.optionalText('fromVersionId', 36) === null ? null : f.uuid('fromVersionId'),
+          f.optionalText('handoffNote', 2000),
+        ),
     );
   }
 
-  /** MCP room_open { request_id, project_id, kind, name, goal?, site_id? } (C2): 프로젝트가 꼭 있어야 */
+  /** MCP room_open { request_id, project_id, kind, name, goal?, site_id?, from_version_id?, note? } (C2 · H): 프로젝트가 꼭 있어야 */
   static fromTool(raw: unknown): CreateRoomInput {
     const r = (raw ?? {}) as Record<string, unknown>;
     BaseRequest.read(r, (f) => f.uuid('project_id'));
@@ -47,6 +58,8 @@ export class CreateRoomInput extends BaseRequest {
       goal: r.goal,
       projectId: r.project_id,
       siteId: r.site_id,
+      fromVersionId: r.from_version_id,
+      handoffNote: r.note,
     });
   }
 }

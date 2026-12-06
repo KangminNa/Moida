@@ -31,7 +31,7 @@ const FILE_COLUMNS = [
 ] as const;
 
 // 복원에서 workshop의 몫 (작업장 W5, docs/보관형식.md): 템플릿과 그 버전, 작업, 작업이 고른 템플릿, 기억 줄,
-// 결과물과 모든 버전, 카드뉴스 장, 버전 검사, 댓글, 그리고 버전이 가리키는 파일(workshop/files/<sha256>).
+// 결과물과 모든 버전, 카드뉴스 장, 버전 검사, 댓글, 넘김(H), 그리고 버전이 가리키는 파일(workshop/files/<sha256>).
 // 파일은 이름(해시)과 내용이 맞아야 하고, 버전이 가리키는 파일이 묶음에 없으면 멈춘다.
 // 참여자 · 초대 · AI 토큰 · 요청 · 제안 · 검토 · 발행 계획 · 같이 쓰는 초안은 백업에 없다: 복원한 작업에는 관리자만 있다
 export class WorkshopRestore extends ArchiveTableSet {
@@ -75,6 +75,11 @@ export class WorkshopRestore extends ArchiveTableSet {
     spec('comments', '댓글', [
       ['room_id', 'rooms', false],
       ['item_version_id', 'item_versions', true],
+    ]),
+    spec('handoffs', '넘김', [
+      ['from_room_id', 'rooms', false],
+      ['to_room_id', 'rooms', false],
+      ['item_version_id', 'item_versions', false],
     ]),
   ];
 

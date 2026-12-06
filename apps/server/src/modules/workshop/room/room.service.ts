@@ -4,11 +4,16 @@ import {
   Database,
   EntityService,
   Idempotency,
+  NotFound,
   RuleViolation,
   type Sql,
 } from '../../platform';
 import { ProjectQuery } from '../../task';
 import { TemplateQuery } from '../template/template.query';
+import { Handoff } from './handoff';
+import type { HandoffInput } from './handoff.input';
+import { HandoffRepository } from './handoff.repository';
+import type { HandoffSavedView } from './handoff.view';
 import { Room } from './room';
 import type { CreateRoomInput, EditRoomInput } from './room.input';
 import { RoomRepository } from './room.repository';
@@ -19,6 +24,7 @@ import type { RoomView } from './room.view';
 export class RoomService extends EntityService<Room> {
   private static readonly CREATE = 'room_create';
   private static readonly OPEN = 'room_open';
+  private static readonly HANDOFF = 'room_handoff';
   /** Moda 에이전트가 하루(24시간)에 여는 작업 수 (C-D4) */
   static readonly AGENT_DAILY = 10;
 
@@ -77,8 +83,68 @@ export class RoomService extends EntityService<Room> {
       }
       const room = Room.open({ spaceId, kind: req.kind, by }, req.fields, now);
       await repo.save(room);
+      if (req.fromVersionId !== null) {
+        // 열면서 넘기기 (H): 판의 작업에서 이 새 작업으로. 실패하면 작업도 열리지 않는다
+        const handoffs = new HandoffRepository(tx);
+        const ends = await handoffs.lockEnds(spaceId, null, req.fromVersionId, room.id);
+        if (!ends) throw new NotFound('없는 버전이에요');
+        const fields = { spaceId, requestId: req.requestId, versionId: req.fromVersionId };
+        const by_: [typeof by, string | null] = [by, by === 'agent' ? actor.id : null];
+        await handoffs.save(
+          Handoff.open({ ...fields, note: req.handoffNote }, ends[0], ends[1], by_, now),
+        );
+      }
       await once.remember({ roomId: room.id });
       return room.view();
+    });
+  }
+
+  /** 관리자가 작업의 판 하나를 같은 프로젝트의 다른 작업에 넘긴다 (H, docs/작업장.md 18.3). 승인 없음 (H-D3) */
+  async handOff(actor: Actor, req: HandoffInput): Promise<HandoffSavedView> {
+    actor.assertOwner();
+    return this.hand(actor, req, ['owner', null]);
+  }
+
+  /** MCP room_handoff: Moda 에이전트만 (프로젝트의 대표인지는 task의 ProjectQuery.forRoom이 본다) */
+  async handOffByAgent(actor: Actor, req: HandoffInput): Promise<HandoffSavedView> {
+    actor.assertCan(Actor.AGENT);
+    const spaceId = actor.requireSpace();
+    const from = await this.transaction((tx) =>
+      new RoomRepository(tx).load(spaceId, req.fromRoomId),
+    );
+    if (from.projectId === null)
+      throw new RuleViolation('같은 프로젝트의 작업끼리만 넘겨요').because('handoff_project');
+    await this.projects.forRoom(actor, from.projectId);
+    return this.hand(actor, req, ['agent', actor.id]);
+  }
+
+  private hand(
+    actor: Actor,
+    req: HandoffInput,
+    by: ['owner' | 'agent', string | null],
+  ): Promise<HandoffSavedView> {
+    const spaceId = actor.requireSpace();
+    return this.transaction(async (tx) => {
+      const repo = new HandoffRepository(tx);
+      const once = new Idempotency(tx, spaceId, req.requestId, RoomService.HANDOFF);
+      const before = await once.previous();
+      if (before) return (await repo.load(spaceId, String(before.handoffId))).view();
+      const ends = await repo.lockEnds(spaceId, req.fromRoomId, req.itemVersionId, req.toRoomId);
+      if (!ends) throw new NotFound('없는 버전이나 작업이에요');
+      // 같은 판을 같은 작업에 다시 넘기면 처음 것 (H-D4)
+      const same = await repo.same(req.itemVersionId, req.toRoomId);
+      const handoff =
+        same ??
+        Handoff.open(
+          { spaceId, requestId: req.requestId, versionId: req.itemVersionId, note: req.note },
+          ends[0],
+          ends[1],
+          by,
+          new Date(),
+        );
+      if (!same) await repo.save(handoff);
+      await once.remember({ handoffId: handoff.id });
+      return handoff.view();
     });
   }
 

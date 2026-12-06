@@ -12,7 +12,7 @@ import { RoomCardTool } from './item/card.tool';
 import { RoomPutTool, RoomTool } from './item/item.tool';
 import { RoomPublishTool } from './publish/publish.tool';
 import { RoomReviewDoneTool } from './review/review.tool';
-import { ProjectRoomsTool, RoomOpenTool } from './room/room.tool';
+import { ProjectRoomsTool, RoomHandoffTool, RoomOpenTool } from './room/room.tool';
 import { RoomTemplateTool, TemplateProposeTool } from './template/template.tool';
 import texts from './workshop.tools.ko.json';
 
@@ -37,6 +37,7 @@ export class WorkshopTools {
     TemplateProposeTool,
     ProjectRoomsTool,
     RoomOpenTool,
+    RoomHandoffTool,
   ];
 
   readonly tools: readonly BaseTool[];
@@ -60,8 +61,9 @@ export class WorkshopTools {
     propose: TemplateProposeTool,
     projectRooms: ProjectRoomsTool,
     open: RoomOpenTool,
+    handoff: RoomHandoffTool,
   ) {
-    // 프로젝트의 작업 (C2): project_rooms · room_open(Moda 에이전트만)
+    // 프로젝트의 작업 (C2): project_rooms · room_open · room_handoff(H)(Moda 에이전트만)
     // 템플릿 (W4a): 읽기 room_template, 회고의 제안 template_propose
     // 디자인 도구 (W3f-1): Moida가 Moda 에이전트의 키로 Penpot MCP를 부른다
     this.tools = [
@@ -81,6 +83,7 @@ export class WorkshopTools {
       propose,
       projectRooms,
       open,
+      handoff,
     ];
   }
 }

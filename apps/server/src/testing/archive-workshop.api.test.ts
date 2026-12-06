@@ -163,6 +163,12 @@ async function fill(m: Moida): Promise<void> {
   const versions = (second.versions ?? []) as Json[];
   const pinned = versions.find((v) => v.n === 1) ?? versions[0];
   await m.post(`/api/rooms/${room.id}/comments`, { body: '첫 버전에', itemVersionId: pinned?.id });
+  // 넘김 (H): 같은 프로젝트 규칙은 Handoff가 보고, 백업은 줄 그대로 (작업의 프로젝트는 비운다)
+  const next = await m.post('/api/rooms', { kind: 'design', name: '다음 작업' });
+  await m.api.service(Database).sql`
+    INSERT INTO workshop.handoffs (space_id, from_room_id, to_room_id, item_version_id, note, by_kind, by_id, request_id)
+    SELECT space_id, ${room.id}, ${next.id}, ${String(pinned?.id)}, '이어서', 'agent', platform.uuid_v7(), 'archive-test'
+    FROM workshop.rooms WHERE id = ${room.id}`;
 }
 
 /** 받은 zip의 검색 · 작업장 경로와 바이트 */
@@ -199,6 +205,13 @@ describe('백업의 검색 · 작업장 (W5)', () => {
     );
     assert.equal(comments.length, 2);
     assert.ok(comments.some((c: Json) => c.item_version_id));
+    const handoffs = JSON.parse(
+      Buffer.from(String(files.get('workshop/handoffs.json')), 'base64').toString(),
+    );
+    assert.deepEqual(
+      handoffs.map((h: Json) => [h.note, h.by_kind, h.by_id]),
+      [['이어서', 'agent', null]],
+    );
     const blobs = [...files.keys()].filter((p) => p.startsWith('workshop/files/'));
     assert.equal(blobs.length, 3, '카드뉴스 두 장 · 메모');
 

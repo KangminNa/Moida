@@ -158,6 +158,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/rooms/:id/export': 401,
   'GET /api/rooms/:id/card-templates': 401,
   'GET /api/rooms/:id/publishes': 401,
+  'GET /api/rooms/:id/handoffs': 403,
   'GET /api/rooms/:id/templates': 403,
   'GET /api/templates': 403,
   'GET /api/templates/:id': 403,

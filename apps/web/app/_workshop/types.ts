@@ -16,6 +16,7 @@ import type {
   PublishPlacesView,
 } from '../../../server/src/modules/workshop/publish/publish.view';
 import type { RoomRequestListView } from '../../../server/src/modules/workshop/request/request.view';
+import type { HandoffListView } from '../../../server/src/modules/workshop/room/handoff.view';
 import type {
   GrantLineView,
   GrantListView,
@@ -87,3 +88,6 @@ export type RoomTemplates = ReturnType<RoomTemplatesView['toJSON']>;
 /** 카드뉴스를 찍을 때 고를 템플릿 (W4b): 그 작업에서 쓸 수 있는 카드뉴스 템플릿 · 슬롯 */
 export type CardTemplates = ReturnType<CardTemplatesView['toJSON']>;
 export type CardTemplate = CardTemplates['templates'][number];
+/** 넘김 (H, docs/작업장.md 18장): 작업이 앞 작업에서 받은 것 · 다음 작업에 넘긴 것 */
+export type HandoffList = ReturnType<HandoffListView['toJSON']>;
+export type Handoff = HandoffList['received'][number];

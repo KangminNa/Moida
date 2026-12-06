@@ -358,4 +358,65 @@ describe('에이전트의 작업 도구 (W1b-3)', () => {
       /하루 10개/,
     );
   });
+  test('Moda 에이전트가 앞 작업의 버전을 다음 작업에 넘긴다 (H): 받은 작업의 일 · room에 received', async () => {
+    const project = ok(
+      await api.request('POST', '/api/projects', owner, {
+        requestId: randomUUID(),
+        kind: 'plain',
+        name: '넘김 시험',
+        slug: `hand-${randomUUID().slice(0, 6)}`,
+      }),
+      201,
+    );
+    const mk = async (name: string) =>
+      ok(
+        await api.request('POST', '/api/rooms', owner, {
+          requestId: randomUUID(),
+          kind: 'design',
+          name,
+          projectId: project.id,
+        }),
+        201,
+      );
+    const a = await mk('조사');
+    const b = await mk('시안');
+    const item = ok(
+      await api.request('POST', `/api/rooms/${a.id}/posts`, owner, {
+        requestId: randomUUID(),
+        title: '조사 결과',
+        body: '경쟁 서비스 셋',
+      }),
+      201,
+    );
+    const v = String(item.versions[0].id);
+
+    const turn = await turnOf((await open('조사를 시안 작업에 넘겨 줘')).id);
+    const args = {
+      request_id: randomUUID(),
+      from_room_id: a.id,
+      item_version_id: v,
+      to_room_id: b.id,
+      note: '셋 다 보기',
+    };
+    const handed = await tool(turn.run_token, 'room_handoff', args);
+    assert.equal(handed.byKind, 'agent');
+    assert.equal((await tool(turn.run_token, 'room_handoff', args)).id, handed.id);
+    const { notifications } = ok(await api.get('/api/notifications', owner)) as {
+      notifications: Json[];
+    };
+    assert.ok(notifications.some((n) => n.title === 'Moda 에이전트가 버전을 넘겼어요'));
+
+    // 받은 작업의 일: next_jobs의 room.received와 MCP room의 received
+    const chat = await open('시안 이어 가기', { roomId: b.id });
+    const job = await turnOf(chat.id);
+    assert.deepEqual(
+      job.room.received.map((r: Json) => [r.from_room.name, r.version.id, r.note, r.body]),
+      [['조사', v, '셋 다 보기', '경쟁 서비스 셋']],
+    );
+    const seen = await tool(job.run_token, 'room');
+    assert.equal(seen.received[0].item.title, '조사 결과');
+    // 넘긴 작업의 room에는 없다
+    const back = await turnOf((await open('조사 이어 가기', { roomId: a.id })).id);
+    assert.deepEqual((await tool(back.run_token, 'room')).received, []);
+  });
 });

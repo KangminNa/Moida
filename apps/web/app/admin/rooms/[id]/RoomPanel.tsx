@@ -15,6 +15,7 @@ import { RequestsPanel } from '../../../_workshop/RequestsPanel';
 import { RoomBoard } from '../../../_workshop/RoomBoard';
 import type { Room } from '../../../_workshop/types';
 import { ROOMS_HREF } from '../../menu';
+import { HandoffPanel } from './HandoffPanel';
 import { type RoomChanges, RoomEditForm } from './RoomEditForm';
 import { RoomPeople } from './RoomPeople';
 import { RoomTemplates } from './RoomTemplates';
@@ -24,7 +25,7 @@ const OWNER_MAY = { write: true, comment: true, resolve: () => true, live: true 
 
 const CONFLICT = '이미 바뀐 작업이에요. 최신 내용을 다시 읽었어요';
 
-// 작업 하나 (docs/작업장.md 12.8): 머리(이름 · 종류 · 프로젝트 · 목표)와 탭 넷. 결과물 탭은 결과물 · 버전 · 댓글, 기억 탭은 작업 기억(14.1 W3a),
+// 작업 하나 (docs/작업장.md 12.8): 머리(이름 · 종류 · 프로젝트 · 목표)와 탭들. 결과물 탭은 결과물 · 버전 · 댓글, 기억 탭은 작업 기억(14.1 W3a), 넘김 탭은 받은 것 · 넘긴 것 · 넘기기(18.4 H),
 // 요청 탭은 회원의 요청 승인 · 반려(14.2 W3b), 템플릿 탭은 작업이 쓸 템플릿 세 개(15.1 W4a), 발행 탭은 구독 메일 발행 계획의 승인(15.3 W4c),
 // 참여 탭은 초대 · 권한 · 빼기 · 참여 청함 승인 · 참여 링크. 보관한 작업은 읽기만 (되살릴 수 있다)
 export function RoomPanel({
@@ -33,7 +34,7 @@ export function RoomPanel({
   itemId,
 }: {
   id: string;
-  tab: 'board' | 'brief' | 'requests' | 'templates' | 'publish' | 'people';
+  tab: 'board' | 'brief' | 'handoffs' | 'requests' | 'templates' | 'publish' | 'people';
   /** 연 결과물 (주소의 ?item=) */
   itemId: string | null;
 }) {
@@ -162,6 +163,13 @@ export function RoomPanel({
         </a>
         <a
           className="section-tab"
+          href={`${here}?tab=handoffs`}
+          aria-current={tab === 'handoffs' ? 'page' : undefined}
+        >
+          넘김
+        </a>
+        <a
+          className="section-tab"
           href={`${here}?tab=requests`}
           aria-current={tab === 'requests' ? 'page' : undefined}
         >
@@ -193,6 +201,8 @@ export function RoomPanel({
         <RoomPeople detail={d} reload={detail.reload} />
       ) : tab === 'brief' ? (
         <BriefPanel roomId={id} live />
+      ) : tab === 'handoffs' ? (
+        <HandoffPanel room={room} />
       ) : tab === 'templates' ? (
         <RoomTemplates room={room} />
       ) : tab === 'publish' ? (

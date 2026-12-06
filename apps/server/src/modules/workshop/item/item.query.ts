@@ -1,6 +1,7 @@
 import type { Readable } from 'node:stream';
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, BlobStore, Database, NotFound } from '../../platform';
+import { HandoffQuery } from '../room/handoff.query';
 import { RoomQuery } from '../room/room.query';
 import { RoomSeat } from '../room/room-seat.policy';
 import { comments, items, suggestions } from '../workshop.schema';
@@ -87,6 +88,7 @@ export class ItemQuery extends BaseQuery {
     db: Database,
     private readonly rooms: RoomQuery,
     private readonly blobs: BlobStore,
+    private readonly handoffs: HandoffQuery,
   ) {
     super(db);
   }
@@ -110,7 +112,12 @@ export class ItemQuery extends BaseQuery {
       return this.detail(actor, item.id);
     }
     const seat = await this.rooms.seat(actor, await this.rooms.workRoom(actor), false);
-    return new RoomWorkView(seat.room, await this.boardOf(seat, true));
+    return new RoomWorkView(
+      seat.room,
+      await this.boardOf(seat, true),
+      // 받은 것은 그 작업의 에이전트에게만 (회원의 AI 토큰은 회원 화면과 같게 보지 않는다)
+      actor.kind === 'agent' ? await this.handoffs.received(seat.room.space_id, seat.room.id) : [],
+    );
   }
 
   private async boardOf(seat: RoomSeat, openOnly: boolean): Promise<ItemBoardView> {

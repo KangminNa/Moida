@@ -93,6 +93,12 @@ export class WorkshopArchiveQuery extends BaseQuery implements OnModuleInit {
         this.sql`SELECT (to_jsonb(c) - 'space_id') || '{"review_id": null}'::jsonb AS row
           FROM workshop.comments c WHERE ${space('c')} ORDER BY c.id`,
       ),
+      // 넘김 (H): 넘긴 에이전트 id는 task의 것이라 비운다
+      await file(
+        'handoffs',
+        this.sql`SELECT (to_jsonb(h) - 'space_id') || '{"by_id": null}'::jsonb AS row
+          FROM workshop.handoffs h WHERE ${space('h')} ORDER BY h.id`,
+      ),
     ];
     return [...tables, ...(await this.blobFiles(sp))];
   }

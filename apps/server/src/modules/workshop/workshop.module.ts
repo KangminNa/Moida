@@ -54,6 +54,8 @@ import { ReviewQueueHandler } from './review/review.handler';
 import { ReviewJob } from './review/review.job';
 import { ReviewQuery } from './review/review.query';
 import { ReviewService } from './review/review.service';
+import { HandoffController } from './room/handoff.api';
+import { HandoffQuery } from './room/handoff.query';
 import { RoomController } from './room/room.api';
 import { RoomQuery } from './room/room.query';
 import { RoomService } from './room/room.service';
@@ -78,6 +80,7 @@ import { WorkshopTools } from './workshop-tools';
   providers: [
     RoomQuery,
     RoomService,
+    HandoffQuery,
     GrantService,
     JoinService,
     ItemQuery,
@@ -141,6 +144,7 @@ import { WorkshopTools } from './workshop-tools';
   ],
   controllers: [
     RoomController,
+    HandoffController,
     GrantController,
     JoinLinkController,
     WorkshopMemberController,

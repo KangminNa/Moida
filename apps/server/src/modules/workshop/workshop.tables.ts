@@ -123,6 +123,24 @@ export interface GrantRow {
 }
 export type GrantNew = Partial<GrantRow> & Pick<GrantRow, 'id' | 'space_id' | 'role' | 'state' | 'via'>;
 
+/** workshop.handoffs.by_kind (값 목록 CHECK) */
+export const HANDOFF_BY_KIND = ['owner', 'agent'] as const;
+export type HandoffByKind = (typeof HANDOFF_BY_KIND)[number];
+/** workshop.handoffs */
+export interface HandoffRow {
+  id: string;
+  space_id: string;
+  from_room_id: string;
+  to_room_id: string;
+  item_version_id: string;
+  note: string | null;
+  by_kind: HandoffByKind;
+  by_id: string | null;
+  request_id: string;
+  created_at: Date;
+}
+export type HandoffNew = Partial<HandoffRow> & Pick<HandoffRow, 'id' | 'space_id' | 'from_room_id' | 'to_room_id' | 'item_version_id' | 'by_kind' | 'request_id'>;
+
 /** workshop.invites */
 export interface InviteRow {
   id: string;

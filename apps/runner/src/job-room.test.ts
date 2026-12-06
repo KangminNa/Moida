@@ -112,3 +112,49 @@ test('고른 템플릿을 이름 · 종류 · 버전 · 기계 검사 · 안내�
   assert.ok(none);
   assert.equal(none.part(PACK).includes('고른 템플릿'), false);
 });
+
+test('앞 작업에서 받은 것 (H): 어디서 · 버전 · 메모 · 글 앞부분 · 링크 · get_output, 없으면 단락이 없다', () => {
+  const room = JobRoom.from(
+    Json.of({
+      room: {
+        ...ROOM,
+        kind: 'code',
+        received: [
+          {
+            from_room: { id: 'r0', name: '경쟁 조사', kind: 'browser' },
+            item: { id: 'i1', title: '조사 결과', kind: 'post' },
+            version: { id: 'v1', n: 2, mime: null },
+            note: '셋 다 보기',
+            body: '경쟁 서비스 셋',
+            body_cut: true,
+            link: null,
+            output_id: null,
+            at: '2026-12-06T01:00:00.000Z',
+          },
+          {
+            from_room: { id: 'r2', name: '시안', kind: 'design' },
+            item: { id: 'i2', title: '첫 화면', kind: 'file' },
+            version: { id: 'v2', n: 1, mime: 'text/html' },
+            note: null,
+            body: null,
+            body_cut: false,
+            link: { kind: 'preview', url: 'https://example.com/p', state: null },
+            output_id: 'o1',
+            at: '2026-12-06T02:00:00.000Z',
+          },
+        ],
+      },
+    }),
+  );
+  assert.ok(room);
+  const part = room.part(PACK);
+  assert.match(part, /# 작업: 봄 카드뉴스 \(코드\)/);
+  assert.match(part, /# 앞 작업에서 받은 것/);
+  assert.match(
+    part,
+    /- \*\*조사 결과\*\* \(글 v2, version_id: v1\) ← 경쟁 조사 \(브라우저\)\n메모: 셋 다 보기\n앞부분:\n경쟁 서비스 셋/,
+  );
+  assert.match(part, /링크: https:\/\/example.com\/p\n파일: get_output으로 \(output_id: o1\)/);
+  const bare = JobRoom.from(Json.of({ room: ROOM }));
+  assert.equal(bare?.part(PACK).includes('앞 작업에서 받은 것'), false);
+});

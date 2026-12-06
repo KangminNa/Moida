@@ -6,6 +6,7 @@ import type {
   Brief,
   CardTemplates,
   GrantList,
+  HandoffList,
   Item,
   ItemBoard,
   PenpotFileList,
@@ -50,6 +51,15 @@ const NO_ROOM: ApiReply<RoomDetail> = {
 /** 작업 하나: 작업 · 참여 · 살아 있는 참여 링크 */
 export function useRoom(id: string) {
   return useLiveValue(`room:${id}`, () => api<RoomDetail>('GET', `/api/rooms/${id}`), ROOM_TOPICS);
+}
+
+/** 작업이 받은 것 · 넘긴 것 (H, 관리자) */
+export function useHandoffs(id: string) {
+  return useLiveValue(
+    `room-handoffs:${id}`,
+    () => api<HandoffList>('GET', `/api/rooms/${id}/handoffs`),
+    ['workshop.room.handed'],
+  );
 }
 
 /** 작업의 결과물(판과 함께) · 댓글 */

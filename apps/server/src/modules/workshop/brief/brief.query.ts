@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseQuery, Database } from '../../platform';
+import { HandoffQuery } from '../room/handoff.query';
 import { RoomQuery } from '../room/room.query';
 import { TemplateQuery } from '../template/template.query';
 import { rooms } from '../workshop.schema';
@@ -21,6 +22,7 @@ export class BriefQuery extends BaseQuery {
     db: Database,
     private readonly rooms: RoomQuery,
     private readonly templates: TemplateQuery,
+    private readonly handoffs: HandoffQuery,
   ) {
     super(db);
   }
@@ -69,6 +71,7 @@ export class BriefQuery extends BaseQuery {
       [...changes].reverse(),
       since,
       await this.templates.forJob(actor, room.id),
+      await this.handoffs.received(spaceId, room.id),
     );
   }
 }

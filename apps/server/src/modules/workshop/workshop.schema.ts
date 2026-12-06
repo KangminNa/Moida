@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { BriefLineByKind, BriefLineEndedBy, BriefLineSection, CommentByKind, DesignRunActorKind, GrantRole, GrantState, GrantVia, ItemByKind, ItemDraftUpdatedByKind, ItemKind, ItemVersionByKind, JoinLinkRole, PenpotMemberRole, PublishByKind, PublishState, ReviewSkipReason, ReviewState, ReviewVerdict, RoomKeyRevokedBy, RoomKind, RoomOpenedBy, RoomRequestState, RoomState, SuggestionByKind, SuggestionClosedByKind, SuggestionState, TemplateKind, TemplateProposalState, TemplateVersionByKind } from './workshop.tables';
+import type { BriefLineByKind, BriefLineEndedBy, BriefLineSection, CommentByKind, DesignRunActorKind, GrantRole, GrantState, GrantVia, HandoffByKind, ItemByKind, ItemDraftUpdatedByKind, ItemKind, ItemVersionByKind, JoinLinkRole, PenpotMemberRole, PublishByKind, PublishState, ReviewSkipReason, ReviewState, ReviewVerdict, RoomKeyRevokedBy, RoomKind, RoomOpenedBy, RoomRequestState, RoomState, SuggestionByKind, SuggestionClosedByKind, SuggestionState, TemplateKind, TemplateProposalState, TemplateVersionByKind } from './workshop.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const workshopSchema = pgSchema('workshop');
@@ -95,6 +95,20 @@ export const grants = workshopSchema.table('grants', {
   via: text('via').$type<GrantVia>().notNull(),
   decided_at: timestamp('decided_at', { withTimezone: true }),
   version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** workshop.handoffs */
+export const handoffs = workshopSchema.table('handoffs', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  from_room_id: uuid('from_room_id').notNull(),
+  to_room_id: uuid('to_room_id').notNull(),
+  item_version_id: uuid('item_version_id').notNull(),
+  note: text('note'),
+  by_kind: text('by_kind').$type<HandoffByKind>().notNull(),
+  by_id: uuid('by_id'),
+  request_id: text('request_id').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 

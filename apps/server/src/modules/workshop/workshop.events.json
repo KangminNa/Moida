@@ -6,6 +6,9 @@
     "workshop.room.opened": {
       "fields": ["roomId", "kind", "projectId", "name", "goal", "by"]
     },
+    "workshop.room.handed": {
+      "fields": ["handoffId", "roomId", "fromRoomId", "byKind"]
+    },
     "workshop.grant.changed": {
       "fields": ["grantId", "state", "roomId", "projectId"]
     },

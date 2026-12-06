@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
+import { HandoffInput } from './handoff.input';
+import type { HandoffSavedView } from './handoff.view';
 import { CreateRoomInput, ProjectRoomsInput } from './room.input';
 import { RoomQuery } from './room.query';
 import { RoomService } from './room.service';
@@ -41,6 +43,8 @@ export class RoomOpenTool extends BaseTool {
       name: { type: 'string', maxLength: 200 },
       goal: { type: 'string', maxLength: 2000 },
       site_id: { type: 'string', format: 'uuid' },
+      from_version_id: { type: 'string', format: 'uuid' },
+      note: { type: 'string', maxLength: 500 },
     },
     required: ['request_id', 'project_id', 'kind', 'name'],
   };
@@ -51,5 +55,31 @@ export class RoomOpenTool extends BaseTool {
 
   handle(actor: Actor, raw: unknown): Promise<RoomView> {
     return this.service.openByAgent(actor, CreateRoomInput.fromTool(raw));
+  }
+}
+
+/** 프로젝트의 한 작업에서 다른 작업으로 결과물 버전 하나를 넘기기 (Moda 에이전트만, H) */
+@Injectable()
+export class RoomHandoffTool extends BaseTool {
+  readonly name = 'room_handoff';
+  readonly scope = Actor.AGENT;
+  readonly readOnly = false;
+  readonly inputSchema = {
+    properties: {
+      request_id: { type: 'string', format: 'uuid' },
+      from_room_id: { type: 'string', format: 'uuid' },
+      item_version_id: { type: 'string', format: 'uuid' },
+      to_room_id: { type: 'string', format: 'uuid' },
+      note: { type: 'string', maxLength: 500 },
+    },
+    required: ['request_id', 'from_room_id', 'item_version_id', 'to_room_id'],
+  };
+
+  constructor(private readonly service: RoomService) {
+    super();
+  }
+
+  handle(actor: Actor, raw: unknown): Promise<HandoffSavedView> {
+    return this.service.handOffByAgent(actor, HandoffInput.fromTool(raw));
   }
 }

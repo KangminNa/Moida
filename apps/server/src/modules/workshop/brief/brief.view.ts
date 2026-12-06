@@ -63,6 +63,8 @@ export class RoomJobView {
     private readonly since: Date | null,
     /** 작업이 고른 템플릿 (W4a, TemplateJobLineView) */
     private readonly templates: readonly { toJSON(): unknown }[],
+    /** 앞 작업에서 받은 것 (H 넘겨주기, HandoffJobView). 읽기만 */
+    private readonly received: readonly { toJSON(): unknown }[] = [],
   ) {}
 
   toJSON() {
@@ -81,6 +83,7 @@ export class RoomJobView {
       })),
       since: this.since?.toISOString() ?? null,
       templates: this.templates,
+      received: this.received.map((r) => r.toJSON()),
       changes: this.changes.map((c) =>
         c.change === 'version'
           ? {

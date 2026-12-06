@@ -7,6 +7,24 @@ const SECTIONS = ['goal', 'decision', 'rejected', 'feedback', 'question', 'next'
 /** 쓴 쪽 (서버 by_kind) */
 const BY: Readonly<Record<string, string>> = { owner: '관리자', agent: '에이전트', member: '회원' };
 
+/** 작업 종류 (서버 workshop.rooms.kind) */
+const ROOM_KINDS: Readonly<Record<string, string>> = {
+  design: '디자인',
+  code: '코드',
+  browser: '브라우저',
+  blog: '블로그',
+};
+
+/** 결과물 종류 (서버 workshop.items.kind) */
+const ITEM_KINDS: Readonly<Record<string, string>> = {
+  post: '글',
+  file: '파일',
+  draft: '시안',
+  penpot: 'Penpot',
+  card: '카드뉴스',
+  link: '링크',
+};
+
 /** 템플릿 종류 (서버 workshop.templates.kind) */
 const KINDS: Readonly<Record<string, string>> = { post: '글', card: '카드뉴스', screen: '화면' };
 
@@ -31,6 +49,7 @@ export class JobRoom {
     private readonly changes: readonly { at: string; kind: string; by: string; text: string }[],
     private readonly lead: boolean,
     private readonly templates: readonly string[],
+    private readonly received: readonly string[],
   ) {}
 
   static from(raw: Json): JobRoom | null {
@@ -68,7 +87,31 @@ export class JobRoom {
       changes,
       raw.field('agent') === undefined ? false : raw.child('agent').flag('lead'),
       room.list('templates').map((t) => JobRoom.template(t)),
+      room.list('received').map((r) => JobRoom.handed(r)),
     );
+  }
+
+  /**
+   * 앞 작업에서 받은 것 하나 (H 넘겨주기, docs/작업장.md 18장): 어디서 · 무엇의 몇 번째 버전 · 메모 · 글 앞부분 · 링크.
+   * 내 결과물에서 온 버전은 output_id로 get_output을 부른다
+   */
+  private static handed(r: Json): string {
+    const from = r.child('from_room');
+    const item = r.child('item');
+    const version = r.child('version');
+    const link = r.field('link') === undefined || r.field('link') === null ? null : r.child('link');
+    const body = r.optionalText('body')?.trim() ?? '';
+    const note = r.optionalText('note')?.trim() ?? '';
+    const output = r.optionalText('output_id');
+    return [
+      `- **${item.optionalText('title') ?? ''}** (${ITEM_KINDS[item.optionalText('kind') ?? ''] ?? '결과물'} v${version.optionalNumber('n') ?? 0}, version_id: ${version.optionalText('id') ?? ''}) ← ${from.optionalText('name') ?? ''} (${ROOM_KINDS[from.optionalText('kind') ?? ''] ?? '작업'})`,
+      note === '' ? null : `메모: ${note}`,
+      link ? `링크: ${link.optionalText('url') ?? ''}` : null,
+      output ? `파일: get_output으로 (output_id: ${output})` : null,
+      body === '' ? null : `${r.flag('body_cut') ? '앞부분' : '본문'}:\n${body}`,
+    ]
+      .filter((l) => l !== null)
+      .join('\n');
   }
 
   /** 고른 템플릿 하나 (W4a, docs/작업장.md 15.1): 이름 · 종류 · 버전 · 규칙 한 줄 · 안내 */
@@ -121,7 +164,7 @@ export class JobRoom {
     return prompts.fill('room', {
       id: this.id,
       name: this.name,
-      kind: this.kind === 'design' ? '디자인' : '블로그',
+      kind: ROOM_KINDS[this.kind] ?? '작업',
       roomGoal: this.goal === '' ? null : this.goal,
       ...brief,
       empty,
@@ -130,6 +173,7 @@ export class JobRoom {
         this.since === null ? '최근 14일' : `${this.since.slice(0, 16).replace('T', ' ')} 이후`,
       lead: this.lead,
       templates: this.templates.length === 0 ? null : this.templates.join('\n\n'),
+      received: this.received.length === 0 ? null : this.received.join('\n\n'),
     });
   }
 }
