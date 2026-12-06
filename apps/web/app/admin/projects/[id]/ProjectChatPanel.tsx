@@ -29,7 +29,7 @@ export function ProjectChatPanel({ projectId, open }: { projectId: string; open:
       ) : list.length === 0 ? (
         <p className="rows-empty">대화 없음</p>
       ) : (
-        <ul className="list">
+        <ul className="board-chats">
           {list.map((c) => (
             <li key={c.id}>
               <Link href={`${CHATS_HREF}/${c.id}`}>

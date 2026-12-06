@@ -841,8 +841,12 @@
 
 .board-lanes {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(var(--lanes, 3), minmax(0, 1fr));
   gap: 12px;
+}
+
+.board-lane {
+  min-width: 0;
 }
 
 .board-lane {
@@ -885,15 +889,45 @@
   gap: 6px;
 }
 
-.board-moda .list a {
+.board-moda > header {
+  align-items: center;
+  justify-content: space-between;
+}
+
+.board-chats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
   display: flex;
   flex-direction: column;
+  gap: 6px;
+}
+
+.board-chats a {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--radius-card);
+  background: var(--subtle);
   color: inherit;
   text-decoration: none;
 }
 
+.board-chats a:hover {
+  background: var(--raised);
+}
+
+.board-chats small {
+  color: var(--faint);
+}
+
 @media (max-width: 720px) {
   .project-board {
+    grid-template-columns: 1fr;
+  }
+
+  .board-lanes {
     grid-template-columns: 1fr;
   }
 }

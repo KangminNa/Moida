@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useState } from 'react';
+import { type CSSProperties, useState } from 'react';
 import { api } from '../../../_lib/client-api';
 import { useAction } from '../../../_lib/use-action';
 import { useLiveValue } from '../../../_lib/use-live';
@@ -84,7 +84,7 @@ export function ProjectBoardPanel({
       {b === null ? (
         !board.error && <p className="label-mono loading">불러오는 중…</p>
       ) : (
-        <div className="board-lanes">
+        <div className="board-lanes" style={{ '--lanes': b.lanes.length } as CSSProperties}>
           {b.lanes.map((lane) => (
             <section
               key={lane.kind}
@@ -101,7 +101,7 @@ export function ProjectBoardPanel({
                     aria-label={`${ROOM_KIND_LABELS[lane.kind]} 작업 만들기`}
                     onClick={() => setMaking(lane.kind)}
                   >
-                    <Icon name="new" />
+                    <Icon name="plus" />
                   </button>
                 )}
               </header>
