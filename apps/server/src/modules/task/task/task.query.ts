@@ -3,6 +3,7 @@ import {
   Actor,
   AgentActor,
   BaseQuery,
+  Database,
   Forbidden,
   LeasedWork,
   NotFound,
@@ -13,6 +14,7 @@ import {
 import { Approval } from '../approval/approval';
 import { approvals, sources, taskRuns, tasks } from '../task.schema';
 import type { OutputRow, TaskEventRow, TaskRow, TaskRunRow } from '../task.tables';
+import { MaterialReachQuery } from './material-reach.query';
 import { RunLineage } from './run-lineage.policy';
 import { Task } from './task';
 import type { ListTasksInput, TaskIdInput } from './task.input';
@@ -40,6 +42,13 @@ type RecordRootRow = TaskRow & {
 // 작업 읽기. 목록과 상세는 주인만. mcp 모듈은 작업 토큰이 아직 살아 있는지 여기에 묻는다.
 @Injectable()
 export class TaskQuery extends BaseQuery {
+  constructor(
+    db: Database,
+    private readonly reach: MaterialReachQuery,
+  ) {
+    super(db);
+  }
+
   private static readonly PAGE = 30;
   /** 상세 화면에 보내는 실행 기록. 최근 것부터 이만큼 */
   private static readonly EVENTS = 500;
@@ -143,32 +152,14 @@ export class TaskQuery extends BaseQuery {
     if (!task.refs.outputs.includes(outputId)) {
       const materials = task.makeMaterials;
       if (materials !== null) materials.assertOutput(outputId);
-      else if (!task.is(Task.BROWSE) || !(await this.sameTree(actor, taskId, outputId)))
+      else if (task.is(Task.CODE)) {
+        // 코드 일은 일감의 시안과 그 폰 · 데스크톱 그림을 받는다 (K3b-1, docs/작업장.md 18.5)
+        if (!(await this.reach.workItemDesign(actor, taskId, outputId)))
+          throw new RuleViolation('참조도, 일감의 시안도 아니에요');
+      } else if (!task.is(Task.BROWSE) || !(await this.reach.sameTree(actor, taskId, outputId)))
         throw new RuleViolation('만들기 작업의 재료도, 참조도, 같은 대화의 결과물도 아니에요');
     }
     return this.runOf(actor, taskId);
-  }
-
-  /** 결과물을 만든 작업이 이 작업과 같은 맨 위 작업 아래에 있는가 (휴지통의 결과물은 아님) */
-  private async sameTree(actor: Actor, taskId: string, outputId: string): Promise<boolean> {
-    const spaceId = actor.requireSpace();
-    const [hit] = await this.sql<{ ok: boolean }[]>`
-      WITH RECURSIVE up AS (
-        SELECT id, parent_id, 0 AS step, 'mine' AS side FROM task.tasks
-        WHERE space_id = ${spaceId} AND id = ${taskId}
-        UNION ALL
-        SELECT id, parent_id, 0, 'made' FROM task.tasks
-        WHERE space_id = ${spaceId} AND id = (
-          SELECT task_id FROM task.outputs
-          WHERE space_id = ${spaceId} AND id = ${outputId} AND deleted_at IS NULL)
-        UNION ALL
-        SELECT t.id, t.parent_id, up.step + 1, up.side FROM task.tasks t
-        JOIN up ON t.id = up.parent_id AND t.space_id = ${spaceId}
-        WHERE up.step < 10
-      )
-      SELECT count(DISTINCT side) = 2 AS ok FROM up WHERE parent_id IS NULL
-      GROUP BY id ORDER BY ok DESC LIMIT 1`;
-    return hit?.ok === true;
   }
 
   /** 맡기는 에이전트의 이 일의 참조 (delegate_task가 이 화면으로 대상을 채울 때, B3). 작업 토큰만 */

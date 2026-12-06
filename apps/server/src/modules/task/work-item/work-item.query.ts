@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseQuery, NotFound, SettingActor, type Sql } from '../../platform';
+import { DraftOutputQuery } from '../output/draft-output.query';
 import type { WorkItemRow } from '../task.tables';
 import type { WorkItemIdInput, WorkItemProjectInput } from './work-item.input';
 import {
@@ -25,7 +26,11 @@ export type JobWorkItem = Pick<
   | 'description'
   | 'done_when'
   | 'design_output_id'
->;
+> & {
+  /** 고른 시안의 찍은 그림 (같은 작업의 `<이름>-데스크톱.png` · `-폰.png`, K3b-1: 코드 칸이 inputs/handoff/시안/에 받는다) */
+  design_desktop_id: string | null;
+  design_phone_id: string | null;
+};
 
 type CountedRow = WorkItemRow & WorkItemTaskCounts;
 
@@ -75,9 +80,19 @@ export class WorkItemQuery extends BaseQuery {
     actor.assertCan(Actor.RUN);
     const [row] = await this.sql<JobWorkItem[]>`
       SELECT w.id, w.title, w.kind, w.status, w.stage, w.stages, w.description, w.done_when,
-             w.design_output_id
+             w.design_output_id,
+             (SELECT s.id FROM task.outputs s
+               WHERE s.task_id = d.task_id AND s.shot AND s.deleted_at IS NULL
+                 AND s.name = regexp_replace(d.name, '[.]html?$', '', 'i') || ${DraftOutputQuery.DESKTOP}
+               ORDER BY s.created_at DESC LIMIT 1) AS design_desktop_id,
+             (SELECT s.id FROM task.outputs s
+               WHERE s.task_id = d.task_id AND s.shot AND s.deleted_at IS NULL
+                 AND s.name = regexp_replace(d.name, '[.]html?$', '', 'i') || ${DraftOutputQuery.PHONE}
+               ORDER BY s.created_at DESC LIMIT 1) AS design_phone_id
       FROM task.tasks t
       JOIN task.work_items w ON w.id::text = t.payload->>'work_item_id' AND w.space_id = t.space_id
+      LEFT JOIN task.outputs d
+        ON d.id = w.design_output_id AND d.space_id = w.space_id AND d.deleted_at IS NULL
       WHERE t.id = ${taskId} AND w.status NOT IN ('done', 'dropped')`;
     return row ?? null;
   }

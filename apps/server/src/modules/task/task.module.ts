@@ -69,6 +69,7 @@ import { AgentlessService } from './task/agentless.service';
 import { AgentlessRequestHandler } from './task/agentless-request.handler';
 import { LeadTalkService } from './task/lead-talk.service';
 import { LeaseJob } from './task/lease.job';
+import { MaterialReachQuery } from './task/material-reach.query';
 import { SubtaskService } from './task/subtask.service';
 import { SubtaskSettledHandler } from './task/subtask-settled.handler';
 import { SubtaskWaitJob } from './task/subtask-wait.job';
@@ -114,6 +115,7 @@ import { LinkPreviewController } from './web/link-preview.api';
     AgentQuery,
     AgentService,
     TaskQuery,
+    MaterialReachQuery,
     TaskRoomQuery,
     TaskService,
     TaskPlanService,

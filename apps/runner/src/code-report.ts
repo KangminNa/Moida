@@ -1,4 +1,6 @@
 import type { CodeSpec } from './code-spec';
+import type { Replayed } from './git-repo';
+import type { PromptPack } from './prompt-pack';
 import type { StageCheck } from './stage-check';
 
 // 코드 작업의 결과 글: 결과(submit_result)의 text, PR 본문, 머지 결재의 메모 (4단계).
@@ -22,6 +24,18 @@ export class CodeReport {
     /** 환경에서 알릴 줄 (허용 목록에 없는 호스트 등, CodeEnv.lines) */
     private readonly env: readonly string[] = [],
   ) {}
+
+  /** 다시 얹은 앞 PR을 AI에게 알리는 단락 (틀 code-replay, 5단계) */
+  static replayBrief(prompts: PromptPack, previous: Replayed, spec: CodeSpec, sha: string): string {
+    const shown = previous.conflicts.slice(0, CodeReport.FILES_SHOWN);
+    return prompts.fill('code-replay', {
+      branch: spec.branch,
+      base: spec.base,
+      sha: sha.slice(0, 7),
+      conflicts: shown.map((f) => `- ${f}`).join('\n'),
+      more: previous.conflicts.length - shown.length,
+    });
+  }
 
   /** 결과 글 (PR 본문의 재료) */
   text(): string {

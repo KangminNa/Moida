@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, Database, NotFound } from '../../platform';
 import { rooms } from '../workshop.schema';
 import { HandoffJobView, type HandoffLineRow, HandoffListView } from './handoff.view';
+import { HandoffFiles } from './handoff-file.policy';
 
 // 넘김 읽기 (H 넘겨주기, docs/작업장.md 18.3): 관리자 화면의 받은 것 · 넘긴 것, 에이전트의 일 · 도구의 받은 것
 @Injectable()
@@ -35,7 +36,7 @@ export class HandoffQuery extends BaseQuery {
    */
   async received(spaceId: string, roomId: string): Promise<HandoffJobView[]> {
     const rows = await this.lines(spaceId, 'to', roomId, HandoffQuery.JOB, true);
-    return rows.map((r) => new HandoffJobView(r, HandoffQuery.BODY_MAX));
+    return rows.map((r) => new HandoffJobView(r, HandoffQuery.BODY_MAX, HandoffFiles.list(r)));
   }
 
   private lines(
@@ -49,7 +50,9 @@ export class HandoffQuery extends BaseQuery {
     return this.sql<HandoffLineRow[]>`
       SELECT h.*, fr.name AS from_name, fr.kind AS from_kind, tr.name AS to_name, tr.kind AS to_kind,
         i.id AS item_id, i.title AS item_title, i.kind AS item_kind,
-        v.n, v.mime, v.bytes, v.link, v.output_id,
+        v.n, v.mime, v.bytes, v.link, v.output_id, v.blob_hash, v.source_blob_hash, v.source_bytes,
+        octet_length(v.body) AS body_bytes,
+        (SELECT count(*) FROM workshop.card_pages cp WHERE cp.item_version_id = v.id)::int AS pages,
         ${withBody ? this.sql`left(v.body, ${HandoffQuery.BODY_MAX + 1})` : this.sql`NULL`} AS body
       FROM workshop.handoffs h
       JOIN workshop.rooms fr ON fr.id = h.from_room_id

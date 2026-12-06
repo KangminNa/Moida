@@ -1,3 +1,5 @@
+import { ReceivedVersion } from './handoff-inputs';
+import type { Job } from './job';
 import type { Json } from './json';
 import type { PromptPack } from './prompt-pack';
 
@@ -50,7 +52,13 @@ export class JobRoom {
     private readonly lead: boolean,
     private readonly templates: readonly string[],
     private readonly received: readonly string[],
+    /** 받은 버전의 파일 목록 (K3b-1: 코드 칸이 inputs/handoff/에 받는다) */
+    readonly versions: readonly ReceivedVersion[],
   ) {}
+
+  static of(job: Job): JobRoom | null {
+    return job.notes.find((n): n is JobRoom => n instanceof JobRoom) ?? null;
+  }
 
   static from(raw: Json): JobRoom | null {
     const value = raw.field('room');
@@ -88,6 +96,7 @@ export class JobRoom {
       raw.field('agent') === undefined ? false : raw.child('agent').flag('lead'),
       room.list('templates').map((t) => JobRoom.template(t)),
       room.list('received').map((r) => JobRoom.handed(r)),
+      room.list('received').map((r) => ReceivedVersion.from(r)),
     );
   }
 

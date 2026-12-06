@@ -152,5 +152,12 @@
       "to_room_id": "받을 작업 id (같은 프로젝트, project_rooms로 찾는다)",
       "note": "받는 쪽에 남길 메모 (500자까지, 선택)"
     }
+  },
+  "room_download_begin": {
+    "description": "코드 칸의 러너가 부른다: 이 일의 작업이 넘겨받은 결과물 버전의 파일 하나를 받을 표를 낸다 (10분). 표를 머리글에 실어 download_path에서 받는다. 받을 수 있는 것은 room의 received[].files에 있는 것뿐이고, 넘겨받지 않은 버전 · 없는 파일은 404다.",
+    "input": {
+      "version_id": "넘겨받은 버전 id (room의 received[].item_version_id)",
+      "part": "받을 파일 (received[].files[].part: main · source · body · page-N)"
+    }
   }
 }

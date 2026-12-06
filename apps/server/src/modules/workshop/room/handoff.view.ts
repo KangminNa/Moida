@@ -11,7 +11,23 @@ export type HandoffLineRow = HandoffRow & {
   item_id: ItemRow['id'];
   item_title: ItemRow['title'];
   item_kind: ItemRow['kind'];
-} & Pick<ItemVersionRow, 'n' | 'mime' | 'bytes' | 'link' | 'output_id' | 'body'>;
+} & Pick<
+    ItemVersionRow,
+    | 'n'
+    | 'mime'
+    | 'bytes'
+    | 'link'
+    | 'output_id'
+    | 'body'
+    | 'blob_hash'
+    | 'source_blob_hash'
+    | 'source_bytes'
+  > & {
+    /** 글의 바이트 수 (글이 없으면 null) */
+    body_bytes: number | null;
+    /** 카드뉴스의 장 수 */
+    pages: number | null;
+  };
 
 /** 방금 넘긴 것 (만들기의 응답) */
 export class HandoffSavedView {
@@ -74,6 +90,7 @@ export class HandoffJobView {
   constructor(
     private readonly row: Readonly<HandoffLineRow>,
     private readonly bodyMax: number,
+    private readonly files: readonly HandoffFileView[],
   ) {}
 
   toJSON() {
@@ -88,7 +105,44 @@ export class HandoffJobView {
       body_cut: body !== null && body.length > this.bodyMax,
       link: r.link ?? null,
       output_id: r.output_id,
+      /** 코드 칸의 러너가 room_download_begin으로 받아 inputs/handoff/에 둘 파일 (K3b-1) */
+      files: this.files.map((f) => f.toJSON()),
       at: r.created_at.toISOString(),
+    };
+  }
+}
+
+/** 넘겨받은 버전의 파일 하나 (K3b-1). bytes: 카드뉴스의 장은 모른다(null) */
+export class HandoffFileView {
+  constructor(
+    readonly part: string,
+    readonly name: string,
+    readonly mime: string,
+    readonly bytes: number | null,
+  ) {}
+
+  toJSON() {
+    return { part: this.part, name: this.name, mime: this.mime, bytes: this.bytes };
+  }
+}
+
+/** MCP room_download_begin의 답: 표로 GET download_path에서 파일 하나를 받는다 */
+export class HandoffTicketView {
+  constructor(
+    private readonly path: string,
+    private readonly header: string,
+    private readonly token: string,
+    private readonly expiresAt: Date,
+    private readonly file: HandoffFileView,
+  ) {}
+
+  toJSON() {
+    return {
+      download_path: this.path,
+      header: this.header,
+      token: this.token,
+      expires_at: this.expiresAt.toISOString(),
+      ...this.file.toJSON(),
     };
   }
 }

@@ -9,7 +9,7 @@ import type { AgentUser } from './agent-user';
 //   git-home/     러너만: 러너의 git이 쓰는 빈 홈
 //   change.patch  러너만: agent가 만든 변경을 받아 둔 파일
 //   work/         agent: AI · setup · checks가 도는 작업 폴더. 코드 작업은 clean의 사본, 만들기 작업은 빈 폴더
-//   inputs/       agent: 만들기 작업의 재료 파일 (러너가 begin_download로 받아 넘긴다)
+//   inputs/       agent: 만들기 작업의 재료 파일, 코드 작업의 넘겨받은 디자인 inputs/handoff/ (러너가 받아 넘긴다, K3b-1)
 //   home/ · tmp/  agent: AI와 명령들의 홈과 임시 폴더 (공용 /tmp를 쓰지 않는다)
 //   ai/           agent: AI CLI의 설정 폴더와 mcp.json (JobWorkspace가 채운다)
 //   outputs/      agent: AI가 사람에게 줄 파일을 두는 곳. 저장소 밖이라 patch에 들어가지 않는다

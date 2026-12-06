@@ -1,3 +1,5 @@
+import { PickedDesign } from './handoff-inputs';
+import type { Job } from './job';
 import type { Json } from './json';
 import type { PromptPack } from './prompt-pack';
 
@@ -27,7 +29,18 @@ export class JobWorkItem {
     readonly doneWhen: readonly string[],
     /** 관리자가 시안 고르기 카드에서 고른 시안 결과물 (P4). 없으면 null */
     readonly design: string | null,
+    /** 고른 시안의 찍은 그림 (K3b-1: 코드 칸이 inputs/handoff/시안/에 받는다) */
+    private readonly shots: readonly [string | null, string | null] = [null, null],
   ) {}
+
+  static of(job: Job): JobWorkItem | null {
+    return job.notes.find((n): n is JobWorkItem => n instanceof JobWorkItem) ?? null;
+  }
+
+  /** 코드 칸에 받을 시안 (고른 것이 없으면 null) */
+  get picked(): PickedDesign | null {
+    return this.design === null ? null : new PickedDesign(this.design, ...this.shots);
+  }
 
   static from(raw: Json): JobWorkItem | null {
     const value = raw.field('work_item');
@@ -45,6 +58,10 @@ export class JobWorkItem {
       item.optionalText('description')?.trim() ?? '',
       list('done_when'),
       item.optionalText('design_output_id') ?? null,
+      [
+        item.optionalText('design_desktop_id') ?? null,
+        item.optionalText('design_phone_id') ?? null,
+      ],
     );
   }
 

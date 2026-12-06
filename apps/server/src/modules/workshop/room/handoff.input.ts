@@ -40,3 +40,24 @@ export class HandoffInput extends BaseRequest {
     });
   }
 }
+
+/** MCP room_download_begin { version_id, part } (코드 칸의 러너, 작업 토큰, K3b-1) */
+export class HandoffDownloadInput extends BaseRequest {
+  private static readonly PART = /^(main|source|body|page-\d{1,2})$/;
+
+  private constructor(
+    readonly versionId: string,
+    readonly part: string,
+  ) {
+    super();
+  }
+
+  static from(raw: unknown): HandoffDownloadInput {
+    return BaseRequest.read(raw, (f) => {
+      const part = f.text('part', 10);
+      if (!HandoffDownloadInput.PART.test(part))
+        f.reject('part', 'main · source · body · page-N 중 하나예요');
+      return new HandoffDownloadInput(f.uuid('version_id'), part);
+    });
+  }
+}

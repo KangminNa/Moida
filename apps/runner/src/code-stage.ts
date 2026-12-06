@@ -6,10 +6,13 @@ import { CodeReport } from './code-report';
 import { CodeSpec, CodeSpecProblem } from './code-spec';
 import { ForgePulls, PullRefused } from './forge-pulls';
 import { GitRepo, PatchRejected, type Replayed, RepoRefused, RepoUnreachable } from './git-repo';
+import { HandoffInputs } from './handoff-inputs';
 import { HookSteps } from './hook-steps';
 import type { Job } from './job';
 import { JobHooks } from './job-hooks';
 import { JobProject } from './job-project';
+import { JobRoom } from './job-room';
+import { JobWorkItem } from './job-work-item';
 import { ServerUnreachable, ToolRefused } from './mcp-client';
 import { type CodeCredential, MoidaServer } from './moida-server';
 import { RunEvent, RunResult } from './progress';
@@ -63,6 +66,8 @@ export class CodeStage implements SandboxStage {
   /** 검증 묶음 · 훅의 명령 (P5): Moida 전체 · 프로젝트 · 저장소 파일 */
   private steps = new HookSteps(JobHooks.EMPTY);
   private readonly project: JobProject | null;
+  /** 넘겨받은 디자인 · 결과물 (K3b-1, inputs/handoff/) */
+  private handoff: HandoffInputs | null = null;
 
   constructor(
     private readonly job: Job,
@@ -90,33 +95,21 @@ export class CodeStage implements SandboxStage {
     return this.room;
   }
 
-  /** AI에게 줄 일: 저장소 · 고칠 곳 · 검사 단락을 더한다 (이어서 고치는 일이면 다시 얹은 것과 충돌한 파일도) */
+  /** AI에게 줄 일: 저장소 · 고칠 곳 · 검사 단락에 넘겨받은 파일 · 다시 얹은 것과 충돌한 파일을 더한다 */
   aiJob(prompts: PromptPack): Job {
-    if (!this.spec) return this.job;
-    const brief = [
-      this.spec.brief(prompts),
-      ...(this.spec.mapsProject && this.env ? [this.env.mapBrief(prompts, this.project)] : []),
-      this.steps.repoPart(prompts),
-    ]
-      .filter(Boolean)
-      .join('\n\n');
+    const { spec, env, previous, repo } = this;
+    if (!spec) return this.job;
     return this.job.withBrief(
-      this.previous === null ? brief : `${brief}\n\n${this.replayBrief(prompts)}`,
+      [
+        spec.brief(prompts),
+        spec.mapsProject && env ? env.mapBrief(prompts, this.project) : null,
+        this.steps.repoPart(prompts),
+        this.handoff?.brief(prompts),
+        previous && repo ? CodeReport.replayBrief(prompts, previous, spec, repo.baseSha) : null,
+      ]
+        .filter(Boolean)
+        .join('\n\n'),
     );
-  }
-
-  /** 다시 얹은 앞 PR을 AI에게 알리는 단락 (틀 code-replay) */
-  private replayBrief(prompts: PromptPack): string {
-    const { previous, spec, repo } = this;
-    if (previous === null || spec === null || repo === null) return '';
-    const shown = previous.conflicts.slice(0, CodeReport.FILES_SHOWN);
-    return prompts.fill('code-replay', {
-      branch: spec.branch,
-      base: spec.base,
-      sha: repo.baseSha.slice(0, 7),
-      conflicts: shown.map((f) => `- ${f}`).join('\n'),
-      more: previous.conflicts.length - shown.length,
-    });
   }
 
   /** AI 전에. 끝낼 이유가 생기면 그 끝, 아니면 null */
@@ -188,6 +181,20 @@ export class CodeStage implements SandboxStage {
           0,
         ),
       );
+    this.handoff = await HandoffInputs.fetch({
+      ...{ inputs: () => room.openInputs(), taskId: this.job.taskId, runToken: this.job.runToken },
+      ...{
+        received: JobRoom.of(this.job)?.versions ?? [],
+        design: JobWorkItem.of(this.job)?.picked ?? null,
+      },
+      ...{
+        server: this.server,
+        serverUrl: this.config.serverUrl,
+        mcpUrl: this.config.mcpUrl,
+        signal,
+        note,
+      },
+    });
     await room.handOver();
     // 다시 얹은 작업 트리는 AI의 사본으로 넘어갔다. 깨끗한 clone은 base로 되돌려 patch를 견줄 자리로 둔다
     if (this.previous !== null) await repo.restore();
