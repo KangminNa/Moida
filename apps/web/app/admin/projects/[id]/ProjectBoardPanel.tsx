@@ -55,7 +55,7 @@ export function ProjectBoardPanel({
   const canMake = (kind: Room['kind']) => open && kind !== 'blog' && (kind !== 'code' || hasRepo);
 
   return (
-    <section className="stack" aria-label="프로젝트 판">
+    <section className="stack" aria-label="프로젝트 작업공간">
       {board.error && <p className="error">{board.error}</p>}
       {b && b.flow.length > 0 && (
         <ul className="board-flow" aria-label="넘김">
@@ -122,7 +122,7 @@ export function ProjectBoardPanel({
   );
 }
 
-/** 판의 작업 카드: 이름 · 마지막 버전 · 받은 넘김 */
+/** 작업공간의 작업 카드: 이름 · 마지막 버전 · 받은 넘김 */
 function BoardCard({ room }: { room: BoardRoom }) {
   const last = room.last
     ? `v${room.last.n} · ${ITEM_KIND_LABELS[room.last.itemKind]} · ${when(room.last.at)}`

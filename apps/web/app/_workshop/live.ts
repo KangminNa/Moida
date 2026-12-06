@@ -27,7 +27,7 @@ import type {
 /** 작업 · 참여 · 결과물 · 댓글이 바뀜 */
 const ROOM_TOPICS = ['workshop.*'];
 
-/** 프로젝트 판 (콘솔 K1, docs/작업장.md 19장): 종류마다 레인 · 마지막 버전 · 넘김 */
+/** 프로젝트 작업공간 (콘솔 K1, docs/작업장.md 19장): 종류마다 레인 · 마지막 버전 · 넘김 */
 export function useRoomBoard(projectId: string) {
   return useLiveValue(
     `room-board:${projectId}`,

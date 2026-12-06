@@ -17,7 +17,7 @@ export function ProjectTabs({ project, tab }: { project: Project; tab: ProjectTa
   );
   return (
     <nav className="section-tabs" aria-label="프로젝트 탭">
-      {item('board', '판')}
+      {item('board', '작업공간')}
       {item('setup', project.kind === 'repo' ? '저장소' : '설정')}
       {item('automations', '자동화')}
     </nav>

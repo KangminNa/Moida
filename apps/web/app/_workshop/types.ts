@@ -38,7 +38,7 @@ import type {
 export type Room = ReturnType<RoomView['toJSON']>;
 export type RoomList = ReturnType<RoomListView['toJSON']>;
 export type RoomDetail = ReturnType<RoomDetailView['toJSON']>;
-/** 프로젝트 판 (콘솔 K1): 종류마다 레인, 레인 사이의 넘김 */
+/** 프로젝트 작업공간 (콘솔 K1): 종류마다 레인, 레인 사이의 넘김 */
 export type RoomBoard = ReturnType<RoomBoardView['toJSON']>;
 export type BoardRoom = RoomBoard['lanes'][number]['rooms'][number];
 export type GrantLine = ReturnType<GrantLineView['toJSON']>;

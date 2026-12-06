@@ -32,7 +32,7 @@ export function RoomForm({
 }: {
   /** 고른 종류 */
   kind: Room['kind'];
-  /** 프로젝트 판의 "+"(콘솔 K1): 이 프로젝트에 만들고 고르기를 보이지 않는다 */
+  /** 프로젝트 작업공간의 "+"(콘솔 K1): 이 프로젝트에 만들고 고르기를 보이지 않는다 */
   fixedProjectId?: string | null;
   /** 고를 프로젝트 (보관하지 않은 것). hasRepo: 저장소가 이어진 것 (코드 작업은 이것만) */
   projects: readonly { id: string; name: string; hasRepo: boolean }[];

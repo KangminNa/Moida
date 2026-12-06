@@ -20,7 +20,7 @@ import { WorkItemsPanel } from './WorkItemsPanel';
 
 const CONFLICT = '이미 바뀐 프로젝트예요. 최신 내용을 다시 읽었어요';
 
-/** 프로젝트 화면의 탭 (C, docs/작업장.md 17.5 · 콘솔 K1 19장): 판 · 저장소(설정) · 자동화 */
+/** 프로젝트 화면의 탭 (C, docs/작업장.md 17.5 · 콘솔 K1 19장): 작업공간 · 저장소(설정) · 자동화 */
 export type ProjectTab = 'board' | 'setup' | 'automations';
 
 /** 종류의 이름 */
