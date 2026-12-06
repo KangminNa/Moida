@@ -88,6 +88,15 @@ export class PackageService extends BaseService {
       // 닫힌 대상의 결재 거두기 (0.21): 쓰기 동작이면 모두, 같은 트랜잭션에서 (취소뿐이라 허락을 따로 받지 않는다)
       const withdraw = (spaceId: string, kind: string, id: string) =>
         this.approvals.withdraw(tx, spaceId, kind, id);
+      // 결재 돌려보내기 (0.31): 쓰기 동작이면 모두, 같은 트랜잭션에서 (수정 요청뿐이라 허락을 따로 받지 않는다)
+      const sendBack = (
+        spaceId: string,
+        kind: string,
+        id: string,
+        action: string,
+        by: string,
+        note: string,
+      ) => this.approvals.sendBack(tx, spaceId, kind, id, action, by, note);
       const work = new Work(
         tx,
         manifest.schema,
@@ -97,6 +106,7 @@ export class PackageService extends BaseService {
         place,
         withdraw,
         sourcesOn(tx),
+        sendBack,
       );
       const answer = await operation.run(work, actor, input);
       await new Outbox(tx).publish(work.events);

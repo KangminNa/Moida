@@ -40,6 +40,8 @@
 //     콘솔 화면(menu.page)은 props.settings로 자기 설정을 읽고 고친다
 // 0.30 (2026-12-06, M1): moida.credential(종류)(uses의 credential:<종류>) — MCP 목록에 넣은 바깥 서비스의 토큰을 쓸 때마다 빌린다
 //     (PluginCredential.token(공간 id), 없으면 null). 목록 파일 moved — 설정에서 뺀 이름 → credential:<종류>, 시작할 때 옛 값을 넘기고 지운다
+// 0.31 (2026-12-06, K3b-2): work.sendBackApprovals(공간, 대상 종류, 대상 id, 동작, 정한 쪽 id, 고칠 말) — 패키지의 판단으로
+//     기다리는 결재를 수정 요청(agent_decided)으로 돌려보내 그 작업이 다시 하게 한다 (code-github의 PR 검토 fix). 승인 · 실행은 못 한다
 export {
   ActionResult,
   Actor,

@@ -2,7 +2,6 @@ import {
   Actor,
   Command,
   Conflict,
-  NotFound,
   Operation,
   Read,
   type RequestFields,
@@ -22,15 +21,7 @@ import {
 import type { ForgeSource } from './forge.gateway';
 import { pulls, repos } from './schema';
 import type { PullRow, RepoRow } from './tables';
-import {
-  AskedView,
-  CredentialView,
-  PullListView,
-  PullOpenedView,
-  PullView,
-  RepoListView,
-  RepoView,
-} from './views';
+import { AskedView, CredentialView, PullOpenedView, RepoListView, RepoView } from './views';
 
 // code-github의 동작 (코드 작업 4단계, docs/코드작업.md 5장).
 //   주인: 저장소 등록 · 고치기 · 보관, 일 맡기기(task:request, kind code), PR 보기
@@ -49,6 +40,8 @@ const LOCAL_HTTP = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\//;
 const BASE = /^[A-Za-z0-9._/-]{1,100}$/;
 const CHECKS_MAX = 10;
 const CHECK_MAX = 500;
+const SPEC_MAX = 20_000;
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 type RepoInput = {
   name: string;
@@ -57,7 +50,9 @@ type RepoInput = {
   setup: string;
   checks: readonly string[];
 };
-type RepoChange = { id: string; version: number } & Partial<Omit<RepoInput, 'url'>>;
+type RepoChange = { id: string; version: number; reviewPost?: boolean } & Partial<
+  Omit<RepoInput, 'url'>
+>;
 
 function checksOf(f: RequestFields): readonly string[] | undefined {
   const list = f.optionalTextList('checks', CHECKS_MAX, CHECK_MAX);
@@ -82,13 +77,20 @@ async function leasedCode(
   work: Work,
   actor: Actor,
   taskId: string,
-): Promise<{ repo: RepoRow; taskId: string }> {
+): Promise<{ repo: RepoRow; taskId: string; spec: string; workItemId: string | null }> {
   if (!actor.inSandbox()) throw new RuleViolation('코드 러너 칸만 부를 수 있어요');
   const task = await work.leased(taskId);
   if (task.kind !== CODE_KIND) throw new RuleViolation('코드 작업이 아니에요');
   const repoId = (task.payload as { code?: { repo?: { id?: unknown } } } | null)?.code?.repo?.id;
   if (typeof repoId !== 'string') throw new RuleViolation('이 패키지가 맡긴 코드 작업이 아니에요');
-  return { repo: await repoOf(work, actor.requireSpace(), repoId), taskId: task.id };
+  const item = (task.payload as { work_item_id?: unknown } | null)?.work_item_id;
+  return {
+    repo: await repoOf(work, actor.requireSpace(), repoId),
+    taskId: task.id,
+    // PR 검토(K3b-2)가 읽을 원래 일의 지시와 일감
+    spec: task.instruction.slice(0, SPEC_MAX),
+    workItemId: typeof item === 'string' && UUID.test(item) ? item : null,
+  };
 }
 
 /** GET /api/p/code-github/repos: 등록한 저장소 (주인). 보관한 것은 빼고 */
@@ -143,7 +145,10 @@ export class CreateRepo extends Command<RepoInput> {
   }
 }
 
-/** PATCH /api/p/code-github/repos/:id { version, name?, base?, setup?, checks? }: 고치기 (주인). 주소는 바꾸지 않는다 */
+/**
+ * PATCH /api/p/code-github/repos/:id { version, name?, base?, setup?, checks?, reviewPost? }: 고치기 (주인). 주소는 바꾸지 않는다.
+ * reviewPost: AI PR 검토의 판정을 GitHub PR에 COMMENT로 옮길지 (K3b-2, 기본 꺼짐)
+ */
 export class UpdateRepo extends Command<RepoChange> {
   readonly name = 'updateRepo';
   readonly allow = Operation.OWNER;
@@ -159,6 +164,10 @@ export class UpdateRepo extends Command<RepoChange> {
           ? ''
           : (f.optionalText('setup', 2000) ?? undefined),
       checks: checksOf(f),
+      reviewPost:
+        typeof (raw as { reviewPost?: unknown } | null)?.reviewPost === 'boolean'
+          ? f.boolean('reviewPost')
+          : undefined,
     }));
   }
 
@@ -180,6 +189,7 @@ export class UpdateRepo extends Command<RepoChange> {
         base: repo.base,
         setup: repo.setup,
         checks: [...repo.checks],
+        review_post: input.reviewPost ?? row.review_post,
         version: input.version + 1,
         updated_at: Rule.now,
       },
@@ -263,44 +273,6 @@ export class RequestCode extends Command<CodeInput> {
   }
 }
 
-/** GET /api/p/code-github/pulls?status=: 러너가 연 PR (주인). 최근 것부터 */
-export class ListPulls extends Read<{ status: string | null }> {
-  static readonly LIMIT = 100;
-  readonly name = 'listPulls';
-  readonly allow = Operation.OWNER;
-
-  input(raw: unknown): { status: string | null } {
-    return this.fields(raw, (f) => ({ status: f.optionalText('status', 20) }));
-  }
-
-  async run(work: Work, actor: Actor, input: { status: string | null }): Promise<PullListView> {
-    const rows = await work.sql<(PullRow & { repo_name: string })[]>`
-      SELECT p.*, r.name AS repo_name FROM code_github.pulls p
-      JOIN code_github.repos r ON r.id = p.repo_id
-      WHERE p.space_id = ${actor.requireSpace()}
-        ${input.status === null ? work.sql`` : work.sql`AND p.status = ${input.status}`}
-      ORDER BY p.id DESC LIMIT ${ListPulls.LIMIT}`;
-    return new PullListView(rows.map((r) => new PullView(r, r.repo_name)));
-  }
-}
-
-/** GET /api/p/code-github/pulls/:id: PR 하나 (주인. 결재 화면이 code.pr.merge의 대상을 보여 줄 때) */
-export class GetPull extends Read<{ id: string }> {
-  readonly name = 'pull';
-  readonly allow = Operation.OWNER;
-
-  input(raw: unknown): { id: string } {
-    return this.fields(raw, (f) => ({ id: f.uuid('id') }));
-  }
-
-  async run(work: Work, actor: Actor, input: { id: string }): Promise<PullView> {
-    const space = actor.requireSpace();
-    const row = await work.row(pulls, { id: input.id, space_id: space });
-    if (!row) throw new NotFound('없는 PR이에요');
-    return new PullView(row, (await repoOf(work, space, row.repo_id)).name);
-  }
-}
-
 /** MCP code_credential { task_id }: 저장소 토큰과 이미 연 PR (칸 러너. 그 작업의 임대를 쥔 칸만) */
 export class Credential extends Read<{ taskId: string }> {
   readonly name = 'credential';
@@ -358,7 +330,7 @@ export class PullOpened extends Command<OpenedInput> {
   }
 
   async run(work: Work, actor: Actor, input: OpenedInput): Promise<PullOpenedView> {
-    const { repo, taskId } = await leasedCode(work, actor, input.taskId);
+    const { repo, taskId, spec, workItemId } = await leasedCode(work, actor, input.taskId);
     const space = actor.requireSpace();
     // 옛 이름의 브랜치(cairn/<작업>)도 받는다: 2026-11-28 이름 cairn → moida 전의 러너 · 그때 연 PR
     if (input.branch !== `moida/${taskId}` && input.branch !== `cairn/${taskId}`)
@@ -376,6 +348,8 @@ export class PullOpened extends Command<OpenedInput> {
         url: input.url,
         head_sha: input.headSha,
         checks: input.checks,
+        spec,
+        work_item_id: workItemId,
       });
     } else {
       const moved = before.head_sha !== input.headSha || before.number !== input.number;
@@ -386,6 +360,8 @@ export class PullOpened extends Command<OpenedInput> {
           url: input.url,
           head_sha: input.headSha,
           checks: input.checks,
+          spec,
+          work_item_id: workItemId,
           status: 'open',
           version: moved ? before.version + 1 : before.version,
           // head가 바뀌면 CI · 미리 보기는 새 커밋 것을 다시 읽는다 (CiJob)

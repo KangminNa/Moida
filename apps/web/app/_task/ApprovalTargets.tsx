@@ -5,6 +5,7 @@ import { useLiveValue } from '../_lib/use-live';
 import { NewTabLink } from '../_ui/NewTabLink';
 import { ChangeLines } from './ChangeLines';
 import { share, TARGET_LABELS, tokens } from './labels';
+import { PullReviewNote } from './PullReviewNote';
 import type { Agent, Approval, CodeAsk, CodePull } from './types';
 
 // 승인 화면의 "무엇을 승인하는지" 칸 가운데 한도가 아닌 것. 대상은 서버에서 읽는다 (에이전트의 메모가 아니라).
@@ -66,6 +67,7 @@ export function PullTarget({ approval }: { approval: Approval }) {
           )}
         </dd>
       </dl>
+      {pull.review && <PullReviewNote review={pull.review} />}
       {pull.mergeError && <p className="warn">머지하지 못함: {pull.mergeError}</p>}
     </section>
   );

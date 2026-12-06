@@ -2,6 +2,42 @@
 // 표 하나에 인터페이스 하나. 칼럼 이름은 DB 그대로다.
 // <이름>New는 새 행에 꼭 적어야 하는 칸이고, 나머지는 DB가 채운다.
 
+/** code_github.pull_reviews.state (값 목록 CHECK) */
+export const PULL_REVIEW_STATE = ['open', 'done', 'stale'] as const;
+export type PullReviewState = (typeof PULL_REVIEW_STATE)[number];
+/** code_github.pull_reviews.verdict (값 목록 CHECK) */
+export const PULL_REVIEW_VERDICT = ['pass', 'fix'] as const;
+export type PullReviewVerdict = (typeof PULL_REVIEW_VERDICT)[number];
+/** code_github.pull_reviews.next (값 목록 CHECK) */
+export const PULL_REVIEW_NEXT = ['redo', 'approval'] as const;
+export type PullReviewNext = (typeof PULL_REVIEW_NEXT)[number];
+/** code_github.pull_reviews.post_state (값 목록 CHECK) */
+export const PULL_REVIEW_POST_STATE = ['due', 'posted', 'failed'] as const;
+export type PullReviewPostState = (typeof PULL_REVIEW_POST_STATE)[number];
+/** code_github.pull_reviews */
+export interface PullReviewRow {
+  id: string;
+  space_id: string;
+  pull_id: string;
+  task_id: string;
+  approval_id: string;
+  head_sha: string;
+  round: number;
+  state: PullReviewState;
+  verdict: PullReviewVerdict | null;
+  summary: string | null;
+  findings: unknown;
+  resolved: readonly string[];
+  next: PullReviewNext | null;
+  post_state: PullReviewPostState | null;
+  post_error: string | null;
+  github_review_id: number | null;
+  posted_at: Date | null;
+  created_at: Date;
+  decided_at: Date | null;
+}
+export type PullReviewNew = Partial<PullReviewRow> & Pick<PullReviewRow, 'id' | 'space_id' | 'pull_id' | 'task_id' | 'approval_id' | 'head_sha' | 'round'>;
+
 /** code_github.pulls.status (값 목록 CHECK) */
 export const PULL_STATUS = ['open', 'merging', 'merged', 'closed'] as const;
 export type PullStatus = (typeof PULL_STATUS)[number];
@@ -29,6 +65,9 @@ export interface PullRow {
   ci: PullCi | null;
   preview_url: string | null;
   ci_checked_at: Date | null;
+  spec: string;
+  work_item_id: string | null;
+  summary_comment_id: number | null;
 }
 export type PullNew = Partial<PullRow> & Pick<PullRow, 'id' | 'space_id' | 'repo_id' | 'task_id' | 'branch' | 'number' | 'url' | 'head_sha'>;
 
@@ -45,6 +84,7 @@ export interface RepoRow {
   created_at: Date;
   updated_at: Date;
   archived_at: Date | null;
+  review_post: boolean;
 }
 export type RepoNew = Partial<RepoRow> & Pick<RepoRow, 'id' | 'space_id' | 'name' | 'url' | 'base'>;
 

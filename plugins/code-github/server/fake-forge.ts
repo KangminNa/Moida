@@ -24,6 +24,17 @@ export class FakeForge {
   readonly repos: Json[] = [];
   /** 커밋 상태를 읽은 sha들 */
   readonly checked: string[] = [];
+  /** PR 번호 → diff 글 (K3b-2 검토) */
+  readonly diffs = new Map<number, string>();
+  /** PR 번호 → 바뀐 파일 (GitHub의 칸 그대로) */
+  readonly files = new Map<number, Json[]>();
+  /** 올라온 리뷰: [PR 번호, 본문(JSON)] */
+  readonly reviews: [number, Json][] = [];
+  /** 요약 댓글: 댓글 id → [PR 번호, 본문] */
+  readonly comments = new Map<number, [number, string]>();
+  /** 줄 댓글이 있는 리뷰를 422로 거절한다 (줄이 diff 밖) */
+  rejectLines = false;
+  private nextId = 1000;
   private server: Server | null = null;
   url = '';
 
@@ -47,8 +58,10 @@ export class FakeForge {
     const text = Buffer.concat(chunks).toString('utf8');
     const body = (text ? JSON.parse(text) : {}) as Json;
     const send = (status: number, value: unknown) => {
-      res.writeHead(status, { 'content-type': 'application/json' });
-      res.end(JSON.stringify(value));
+      // diff는 글 그대로, 나머지는 JSON
+      const raw = typeof value === 'string';
+      res.writeHead(status, { 'content-type': raw ? 'text/plain' : 'application/json' });
+      res.end(raw ? value : JSON.stringify(value));
     };
     if (String(req.headers.authorization ?? '') !== `Bearer ${this.token}`)
       return send(401, { message: 'Bad credentials' });
@@ -70,14 +83,20 @@ export class FakeForge {
     }
     const runs = /\/commits\/([0-9a-f]{40})\/check-runs$/.exec(path);
     if (runs) return send(200, { check_runs: this.runs.get(runs[1] ?? '') ?? [] });
+    const review = this.review(req.method ?? 'GET', path, body, String(req.headers.accept ?? ''));
+    if (review) return send(review[0], review[1]);
     const pull = /\/pulls\/(\d+)(\/merge)?$/.exec(path);
     const found = pull ? this.pulls.get(Number(pull[1])) : undefined;
     if (!pull || !found) return send(404, { message: 'Not Found' });
     if (!pull[2])
       return send(200, {
+        number: Number(pull[1]),
+        title: `PR ${pull[1]}`,
+        body: '',
         state: found.merged ? 'closed' : 'open',
         merged: found.merged,
-        head: { sha: found.sha },
+        head: { sha: found.sha, ref: 'moida/x' },
+        base: { ref: 'main' },
       });
     if (req.method !== 'PUT') return send(405, { message: 'Method Not Allowed' });
     const sha = String(body.sha ?? '');
@@ -85,5 +104,41 @@ export class FakeForge {
     found.merged = true;
     this.merged.push([String(body.merge_method), Number(pull[1]), sha]);
     return send(200, {});
+  }
+
+  /** 검토 쪽 길 (K3b-2): diff · 파일 · 줄 댓글 읽기, COMMENT 리뷰 · 요약 댓글 쓰기. 아니면 null */
+  private review(
+    method: string,
+    path: string,
+    body: Json,
+    accept: string,
+  ): [number, unknown] | null {
+    const diff = /\/pulls\/(\d+)$/.exec(path);
+    if (diff && method === 'GET' && accept.includes('diff'))
+      return [200, this.diffs.get(Number(diff[1])) ?? ''];
+    const files = /\/pulls\/(\d+)\/files$/.exec(path);
+    if (files) return [200, this.files.get(Number(files[1])) ?? []];
+    if (/\/pulls\/\d+\/comments$/.test(path)) return [200, []];
+    const reviews = /\/pulls\/(\d+)\/reviews$/.exec(path);
+    if (reviews && method === 'POST') {
+      if (this.rejectLines && Array.isArray(body.comments) && body.comments.length > 0)
+        return [422, { message: 'Line could not be resolved' }];
+      this.reviews.push([Number(reviews[1]), body]);
+      return [200, { id: this.nextId++ }];
+    }
+    const made = /\/issues\/(\d+)\/comments$/.exec(path);
+    if (made && method === 'POST') {
+      const id = this.nextId++;
+      this.comments.set(id, [Number(made[1]), String(body.body)]);
+      return [201, { id }];
+    }
+    const edit = /\/issues\/comments\/(\d+)$/.exec(path);
+    if (edit && method === 'PATCH') {
+      const found = this.comments.get(Number(edit[1]));
+      if (!found) return [404, { message: 'Not Found' }];
+      this.comments.set(Number(edit[1]), [found[0], String(body.body)]);
+      return [200, { id: Number(edit[1]) }];
+    }
+    return null;
   }
 }

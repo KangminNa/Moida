@@ -47,6 +47,12 @@
     "reads": ["reviewId"],
     "agent": "reviewer"
   },
+  "code_review": {
+    "skill": "moida-code-review",
+    "tools": ["code_pr_read", "code_pr_verdict"],
+    "reads": ["reviewId"],
+    "agent": "code-reviewer"
+  },
   "room_retro": {
     "skill": "moida-room-retro",
     "tools": ["room", "room_template", "template_propose"],

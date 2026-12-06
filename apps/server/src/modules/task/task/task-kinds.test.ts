@@ -11,7 +11,7 @@ import { TaskKinds } from './task-kinds';
 
 const ROOT = resolve(__dirname, '../../../../../..');
 const sorted = (list: readonly string[]) => [...list].sort();
-const NARROW = ['room_review', 'room_retro'];
+const NARROW = ['room_review', 'room_retro', 'code_review'];
 
 describe('작업 종류 목록', () => {
   test('필요한 권한은 에이전트가 가질 수 있는 권한이다 (agents.scopes의 값 목록)', () => {
@@ -48,11 +48,12 @@ describe('작업 종류 목록', () => {
       code: 'moida-code',
       make: 'moida-make',
       room_review: 'moida-room-review',
+      code_review: 'moida-code-review',
       room_retro: 'moida-room-retro',
     });
   });
 
-  test('도구를 좁힌 종류는 작업장 검토 · 회고다 (작업장 W3e-2 · W4a. 신고 검토 · 검색의 일은 없앴다)', () => {
+  test('도구를 좁힌 종류는 작업장 검토 · 회고 · PR 검토다 (작업장 W3e-2 · W4a · K3b-2. 신고 검토 · 검색의 일은 없앴다)', () => {
     assert.deepEqual(
       TaskKinds.toolsOf('room_review'),
       new Set([
@@ -66,6 +67,11 @@ describe('작업 종류 목록', () => {
         'room_design_code',
         'room_design_comment',
       ]),
+    );
+    // PR 검토 (K3b-2): code-github의 읽기 · 판정 도구만
+    assert.deepEqual(
+      TaskKinds.toolsOf('code_review'),
+      new Set(['code_pr_read', 'code_pr_verdict']),
     );
     assert.deepEqual(
       TaskKinds.toolsOf('room_retro'),
@@ -88,7 +94,10 @@ describe('작업 종류 목록', () => {
     assert.deepEqual(TaskKinds.readsOf('room_review', { reviewId: 'v1' }), ['v1']);
     // 회고 (작업장 W4a): 보관한 작업을 돌아보고 템플릿 제안을 내는 일은 회고 에이전트가
     assert.equal(TaskKinds.roleOf('room_retro'), 'retro');
-    for (const kind of TaskKinds.NAMES.filter((k) => !k.startsWith('room_')))
+    // PR 검토 (K3b-2): 코드 검토 에이전트가, 봉인한 그 검토만
+    assert.equal(TaskKinds.roleOf('code_review'), 'code-reviewer');
+    assert.deepEqual(TaskKinds.readsOf('code_review', { reviewId: 'r1' }), ['r1']);
+    for (const kind of TaskKinds.NAMES.filter((k) => !k.startsWith('room_') && k !== 'code_review'))
       assert.equal(TaskKinds.roleOf(kind), null, kind);
   });
 });

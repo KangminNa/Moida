@@ -29,7 +29,7 @@ export class RemoteRepo {
   ) {}
 }
 
-type Json = Record<string, unknown>;
+export type Json = Record<string, unknown>;
 
 // 저장소 서비스: GitHub (검색 S8 (f), 2026-12-05: Moida 2 S2의 Forgejo를 그만두고 GitHub REST로 되돌렸다).
 // 승인 = 머지: 서버는 승인한 PR의 head가 그대로인지, CI가 통과했는지 보고 squash로 머지한다. 트랜잭션 밖에서만 부른다 (MergeJob · CiJob)
@@ -46,7 +46,7 @@ export class ForgeGateway extends BaseGateway {
   private static readonly PASSED = ['success', 'neutral', 'skipped'];
 
   constructor(
-    private readonly apiUrl: string,
+    protected readonly apiUrl: string,
     private readonly token: string,
   ) {
     super();
@@ -135,21 +135,35 @@ export class ForgeGateway extends BaseGateway {
     return found;
   }
 
-  private repoPath(repoUrl: string): string {
+  protected repoPath(repoUrl: string): string {
     const found = ForgeGateway.REPO.exec(repoUrl);
     if (!found) throw new ForgeRefused(`저장소 주소가 아니에요: ${repoUrl}`);
     return `/repos/${found[1]}/${found[2]}`;
   }
 
-  /** 부르기 하나. 4xx는 ForgeRefused(다시 해도 같다), 닿지 못함 · 5xx는 ExternalFailure */
-  private async request(method: string, path: string, body?: object): Promise<unknown> {
+  /** 부르기 하나의 JSON 답 */
+  protected async request(method: string, path: string, body?: object): Promise<unknown> {
+    const text = await this.send(method, path, body);
+    return text ? JSON.parse(text) : {};
+  }
+
+  /**
+   * 부르기 하나의 글 답 (accept로 diff 같은 다른 모양도). 4xx는 ForgeRefused(다시 해도 같다),
+   * 닿지 못함 · 5xx는 ExternalFailure. 토큰은 머리글에만 싣고 오류 문구에 넣지 않는다
+   */
+  protected async send(
+    method: string,
+    path: string,
+    body?: object,
+    accept = 'application/vnd.github+json',
+  ): Promise<string> {
     const answer = await this.call(async (signal) => {
       const res = await fetch(`${this.apiUrl}${path}`, {
         method,
         signal,
         headers: {
           authorization: `Bearer ${this.token}`,
-          accept: 'application/vnd.github+json',
+          accept,
           'x-github-api-version': '2022-11-28',
           'user-agent': 'moida',
           ...(body ? { 'content-type': 'application/json' } : {}),
@@ -173,7 +187,7 @@ export class ForgeGateway extends BaseGateway {
         );
       throw new ForgeRefused(`${this.name} ${method} ${answer.status}: ${message}`);
     }
-    return answer.text ? JSON.parse(answer.text) : {};
+    return answer.text;
   }
 }
 

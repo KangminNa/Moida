@@ -1,4 +1,4 @@
-import type { PullRow, RepoRow, TaskAskRow } from './tables';
+import type { PullReviewRow, PullRow, RepoRow, TaskAskRow } from './tables';
 
 // 이 패키지가 내보내는 모양. 보는 사람마다 나눈다: 콘솔(주인)은 camelCase, 러너(MCP)는 snake_case.
 
@@ -15,6 +15,8 @@ export class RepoView {
       base: r.base,
       setup: r.setup,
       checks: r.checks,
+      /** 판정을 GitHub PR에 COMMENT로 옮기는가 (K3b-2, 관리자가 켠다) */
+      reviewPost: r.review_post,
       archivedAt: r.archived_at?.toISOString() ?? null,
       version: r.version,
     };
@@ -35,6 +37,8 @@ export class PullView {
   constructor(
     private readonly row: Readonly<PullRow>,
     private readonly repoName: string,
+    /** 이 PR의 마지막 검토 (K3b-2, 승인 카드). 목록에는 싣지 않는다 */
+    private readonly review: ReviewView | null = null,
   ) {}
 
   toJSON() {
@@ -57,6 +61,7 @@ export class PullView {
       ciCheckedAt: r.ci_checked_at?.toISOString() ?? null,
       mergeError: r.merge_error,
       updatedAt: r.updated_at.toISOString(),
+      review: this.review?.toJSON() ?? null,
     };
   }
 }
@@ -253,5 +258,82 @@ export class RemoteRepoListView {
 
   toJSON() {
     return { repos: this.repos.map((r) => r.toJSON()) };
+  }
+}
+
+/** 검토를 열었나 (이벤트 처리의 답). 머지 결재가 아니거나 열 PR이 없으면 null */
+export class ReviewOpenedView {
+  constructor(private readonly reviewId: string | null) {}
+
+  toJSON() {
+    return { reviewId: this.reviewId };
+  }
+}
+
+/** PR 검토 하나 (K3b-2): 승인 카드 · code_pr_verdict의 답 */
+export class ReviewView {
+  constructor(private readonly row: Readonly<PullReviewRow>) {}
+
+  toJSON() {
+    const r = this.row;
+    return {
+      reviewId: r.id,
+      round: r.round,
+      headSha: r.head_sha,
+      state: r.state,
+      verdict: r.verdict,
+      summary: r.summary,
+      findings: r.findings as {
+        path: string;
+        line: number | null;
+        start_line: number | null;
+        side: string;
+        severity: 'must' | 'should' | 'nit';
+        body: string;
+      }[],
+      resolved: r.resolved,
+      /** redo: 원래 코드 일에 돌려보냄 · approval: 사람의 승인 카드로 */
+      next: r.next,
+      /** GitHub로 옮긴 상태 (저장소에 켰을 때만, 아니면 null) */
+      postState: r.post_state,
+      postError: r.post_error,
+      decidedAt: r.decided_at?.toISOString() ?? null,
+    };
+  }
+}
+
+/** code_pr_verdict의 답: { review_id, next: redo · approval · stale } */
+export class VerdictView {
+  constructor(private readonly row: Readonly<PullReviewRow>) {}
+
+  toJSON() {
+    const r = this.row;
+    return {
+      review_id: r.id,
+      state: r.state,
+      verdict: r.verdict,
+      next: r.state === 'stale' ? 'stale' : r.next,
+    };
+  }
+}
+
+/** code_pr_read의 답: 읽은 method와 그 내용 */
+export class PrReadView {
+  constructor(
+    private readonly method: string,
+    private readonly data: Readonly<Record<string, unknown>>,
+  ) {}
+
+  toJSON() {
+    return { method: this.method, ...this.data };
+  }
+}
+
+/** 반복 작업이 GitHub로 옮길 검토 (서버 자신만) */
+export class PostQueueView {
+  constructor(private readonly reviews: readonly object[]) {}
+
+  toJSON() {
+    return { reviews: this.reviews };
   }
 }

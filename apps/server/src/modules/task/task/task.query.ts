@@ -152,8 +152,8 @@ export class TaskQuery extends BaseQuery {
     if (!task.refs.outputs.includes(outputId)) {
       const materials = task.makeMaterials;
       if (materials !== null) materials.assertOutput(outputId);
-      else if (task.is(Task.CODE)) {
-        // 코드 일은 일감의 시안과 그 폰 · 데스크톱 그림을 받는다 (K3b-1, docs/작업장.md 18.5)
+      else if (task.is(Task.CODE) || task.is(Task.CODE_REVIEW)) {
+        // 코드 일 · 코드 검토 일은 일감의 시안과 그 폰 · 데스크톱 그림을 받는다 (K3b-1 · K3b-2, docs/작업장.md 18.6)
         if (!(await this.reach.workItemDesign(actor, taskId, outputId)))
           throw new RuleViolation('참조도, 일감의 시안도 아니에요');
       } else if (!task.is(Task.BROWSE) || !(await this.reach.sameTree(actor, taskId, outputId)))

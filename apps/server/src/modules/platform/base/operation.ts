@@ -76,6 +76,16 @@ type ChatPort = (
 /** 닫힌 대상의 결재 거두기 (플러그인 API 0.21): 부르는 쪽의 연결(트랜잭션)에 묶인 PluginApprovals.withdraw */
 type ApprovalPort = (spaceId: string, targetKind: string, targetId: string) => Promise<number>;
 
+/** 결재 돌려보내기 (플러그인 API 0.31): 부르는 쪽의 연결(트랜잭션)에 묶인 PluginApprovals.sendBack */
+type SendBackPort = (
+  spaceId: string,
+  targetKind: string,
+  targetId: string,
+  action: string,
+  deciderId: string,
+  note: string,
+) => Promise<number>;
+
 /** 출처 장부에 남기기 (플러그인 API 0.25): 부른 사람(작업 토큰)과 연결에 묶인 PluginSources.note */
 type SourcePort = (source: PluginSource) => Promise<void>;
 
@@ -109,6 +119,8 @@ export class Work extends TableWriter {
     private readonly approvals: ApprovalPort | null = null,
     /** 출처 장부 (플러그인 API 0.25, uses의 source). 허락받지 않았으면 null */
     private readonly sources: SourcePort | null = null,
+    /** 결재 돌려보내기 (플러그인 API 0.31). 쓰기 동작에서만 */
+    private readonly sendBacks: SendBackPort | null = null,
   ) {
     super();
   }
@@ -130,6 +142,23 @@ export class Work extends TableWriter {
   withdrawApprovals(spaceId: string, targetKind: string, targetId: string): Promise<number> {
     if (!this.approvals) throw new Error('결재 거두기는 쓰기 동작에서만 불러요');
     return this.approvals(spaceId, targetKind, targetId);
+  }
+
+  /**
+   * 그 대상 · 동작의 기다리는 결재를 수정 요청으로 돌려보낸다 (플러그인 API 0.31, 2026-12-06 K3b-2): 이 일과 같은 트랜잭션에서.
+   * 결재를 올린 작업이 고칠 말(note)을 받아 다시 대기열로 간다. 사람의 결정이 아니라 agent_decided로 남는다.
+   * 돌려보낸 수 (기다리는 결재가 없으면 0). 승인 · 실행은 이 길로 하지 못한다 (code-github의 PR 검토)
+   */
+  sendBackApprovals(
+    spaceId: string,
+    targetKind: string,
+    targetId: string,
+    action: string,
+    deciderId: string,
+    note: string,
+  ): Promise<number> {
+    if (!this.sendBacks) throw new Error('결재 돌려보내기는 쓰기 동작에서만 불러요');
+    return this.sendBacks(spaceId, targetKind, targetId, action, deciderId, note);
   }
 
   /**

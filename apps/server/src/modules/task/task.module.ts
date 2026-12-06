@@ -325,9 +325,7 @@ export class TaskModule implements OnModuleInit {
       new ChatTalk(sql).fromPlugin(spaceId, chatId, requestId, text, new Date(), room),
     );
     // 닫힌 대상의 결재 거두기 (플러그인 API 0.21): 패키지가 스스로 닫은 대상(붙잡은 클릭 등)의 기다리는 결재를 취소만 한다
-    this.pluginApprovals.register((sql, spaceId, targetKind, targetId) =>
-      new ApprovalWithdraw(sql).target(spaceId, targetKind, targetId),
-    );
+    this.pluginApprovals.register((sql) => new ApprovalWithdraw(sql));
     // 결과물이 가리키는 파일: 쓰는 동안 platform이 지우지 않게
     this.blobs.registerUse(['task.outputs.blob_hash'], (actor, hashes) =>
       this.outputs.usedBlobs(actor, hashes),

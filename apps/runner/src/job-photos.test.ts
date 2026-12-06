@@ -230,3 +230,31 @@ describe('사진 받기', () => {
     assert.equal(JobPhotos.formatOf(Buffer.alloc(0)), null);
   });
 });
+
+describe('PR 검토의 시안 그림 (K3b-2)', () => {
+  const jobOfKind = (kind: string) =>
+    Job.from(
+      Json.of({
+        task: { id: 't', kind, title: '검토', payload: {} },
+        instruction: '검토해',
+        agent: { name: '코드 검토', role: '', tool: 'claude' },
+        work_item: {
+          id: 'w',
+          design_output_id: 'o1',
+          design_desktop_id: 'o2',
+          design_phone_id: 'o3',
+        },
+      }),
+    );
+
+  test('code_review는 일감이 고른 시안의 데스크톱 · 폰 그림을 사진으로 받고, 다른 일은 참조의 사진만', () => {
+    assert.deepEqual(
+      [...JobPhotos.wanted(jobOfKind('code_review'))],
+      [
+        ['o2', '시안 데스크톱'],
+        ['o3', '시안 폰'],
+      ],
+    );
+    assert.equal(JobPhotos.wanted(jobOfKind('general')).size, 0);
+  });
+});

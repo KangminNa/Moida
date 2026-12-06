@@ -2,6 +2,7 @@ import { mkdir, open, rename, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { Job } from './job';
 import { RefPhotos } from './job-refs';
+import { JobWorkItem } from './job-work-item';
 import type { JobWorkspace } from './job-workspace';
 import { MaterialDownloader } from './material-downloader';
 import type { MoidaServer } from './moida-server';
@@ -25,6 +26,7 @@ export class JobPhotos {
   /** 사진을 모두 받는 데 쓰는 시간의 끝: 덤이라 오래 기다리지 않는다 (그동안에도 JobRun이 임대를 늘린다) */
   private static readonly RECEIVE_MS = 2 * 60_000;
   private static readonly HEAD_BYTES = 12;
+  private static readonly CODE_REVIEW = 'code_review';
   private static readonly PNG = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
   private static readonly JPEG = Buffer.from([0xff, 0xd8, 0xff]);
 
@@ -48,7 +50,7 @@ export class JobPhotos {
     signal: AbortSignal,
     note: (event: RunEvent) => void,
   ): Promise<void> {
-    const photos = this.job.sandboxed ? new Map<string, string>() : this.job.refs.photos;
+    const photos = this.job.sandboxed ? new Map<string, string>() : JobPhotos.wanted(this.job);
     if (photos.size === 0) return;
     const { workDir } = workspace;
     const files = new Map<string, string>();
@@ -70,6 +72,19 @@ export class JobPhotos {
       note(new RunEvent(RunEvent.RESULT, `사진 ${files.size}장을 받았어요`, 0));
     }
     this.received = new RefPhotos(this.sight === 'attach', workDir, files);
+  }
+
+  /**
+   * 받을 사진: 참조의 사진, PR 검토(code_review, K3b-2)면 일감이 고른 시안의 데스크톱 · 폰 그림도
+   * (화면이 시안과 크게 다른지 본다. 서버는 그 일의 일감 시안만 내려준다: TaskQuery.heldMaterial)
+   */
+  static wanted(job: Job): ReadonlyMap<string, string> {
+    const picked = job.kind === JobPhotos.CODE_REVIEW ? JobWorkItem.of(job)?.picked : null;
+    if (!picked) return job.refs.photos;
+    const photos = new Map(job.refs.photos);
+    if (picked.desktop) photos.set(picked.desktop, '시안 데스크톱');
+    if (picked.phone) photos.set(picked.phone, '시안 폰');
+    return photos;
   }
 
   /** 받은 사진을 실은 같은 일 (지시문의 사진 줄 · 지시에 붙일 파일). 받으려 한 사진이 없으면 그대로 */

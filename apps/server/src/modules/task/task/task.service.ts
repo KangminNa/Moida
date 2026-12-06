@@ -23,6 +23,7 @@ import { CodeScope } from './code-scope';
 import { DelegationPolicy } from './delegation.policy';
 import { Lessons } from './lesson.policy';
 import { LessonQuery } from './lesson.query';
+import { ReviewEngine } from './review-engine';
 import { SubtaskAfter } from './subtask-after.policy';
 import type { SubtaskOrder } from './subtask-order.input';
 import type { WaitSubtasksInput } from './subtask-wait.input';
@@ -322,6 +323,9 @@ export class TaskService extends BaseService {
         assigned === null
           ? task
           : Task.open(spaceId, req.requestId, { ...req.fields, agent_id: assigned.id }, now);
+      // 검토 일(PR 검토 code_review)은 만든 쪽과 다른 엔진으로 (K3b-2)
+      if (assigned !== null && role !== null)
+        await new ReviewEngine(tx, spaceId).pick(owned, req.fields.payload, assigned, now);
       return (await tasks.insertOnce(owned)) ? owned : tasks.findByRequest(spaceId, req.requestId);
     });
   }

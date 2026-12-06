@@ -1,18 +1,20 @@
 {
   "name": "code-github",
-  "version": "0.7.0",
-  "moida": ">=0.30",
-  "description": "코드 작업을 GitHub와 잇는다: 저장소를 등록하고 일을 맡기면 샌드박스의 AI가 고쳐 PR을 열고, CI가 통과한 PR을 관리자가 승인하면 서버가 머지한다. 승인 카드에 CI 상태와 미리 보기 주소가 실린다. 대화의 에이전트가 코드 작업을 요청하면 승인 뒤에 연다",
+  "version": "0.8.0",
+  "moida": ">=0.31",
+  "description": "코드 작업을 GitHub와 잇는다: 저장소를 등록하고 일을 맡기면 샌드박스의 AI가 고쳐 PR을 열고, CI가 통과한 PR을 관리자가 승인하면 서버가 머지한다. 머지 승인 전에 코드 검토 에이전트가 PR을 먼저 검토해 고칠 것은 코드 일에 돌려보낸다. 승인 카드에 CI 상태와 미리 보기 주소가 실린다. 대화의 에이전트가 코드 작업을 요청하면 승인 뒤에 연다",
   "guide": {
     "does": [
       "대화에서 \"이 버그 고쳐 줘\"처럼 코드 일을 맡기면, AI가 샌드박스 안에서 저장소를 받아 고쳐요",
       "고친 내용은 GitHub에 PR로 올라가요. 승인 카드에서 CI 상태와 미리 보기를 보고, CI가 통과한 PR을 승인하면 서버가 squash로 머지해요",
+      "PR이 올라오면 코드 검토 에이전트가 먼저 읽고 줄마다 고칠 것을 짚어요. 고칠 것이 있으면 코드 에이전트가 같은 브랜치에서 다시 고치고(기본 2회차까지), 통과하면 그 요약이 승인 카드에 붙어요. 머지는 늘 관리자의 승인이에요",
       "AI가 쓰는 권한은 등록한 저장소의 코드 · PR 쓰기뿐이에요. CI 설정(.github/workflows)은 건드리지 못해요"
     ],
     "setup": [
       "GitHub: 설정 › Developer settings › Fine-grained tokens에서 등록할 저장소만 골라 토큰을 만들어요. 권한은 Contents · Pull requests 읽기 · 쓰기, Commit statuses · Checks 읽기 (Workflows는 주지 않아요)",
       "만든 토큰은 설정 › 연결 › MCP에서 GitHub를 더하고 그 토큰 넣기에 \"Bearer <토큰>\"으로 넣어요. 에이전트의 GitHub MCP(읽기 전용)와 코드 작업이 같은 토큰을 써요",
-      "콘솔의 코드 메뉴에서 저장소를 등록하면 대화에서 코드 일을 맡길 수 있어요"
+      "콘솔의 코드 메뉴에서 저장소를 등록하면 대화에서 코드 일을 맡길 수 있어요",
+      "저장소마다 \"검토를 GitHub에 남기기\"를 켜면 판정이 PR에 COMMENT 리뷰와 요약 댓글 하나로 남아요 (승인 · 변경 요청은 하지 않아요). 토큰에 Pull requests · Issues 쓰기가 있어야 해요"
     ]
   },
   "schema": "code_github",
@@ -23,6 +25,13 @@
       "type": "text",
       "required": false,
       "help": "비우면 https://api.github.com (GitHub Enterprise면 https://<호스트>/api/v3)"
+    },
+    "reviewRounds": {
+      "label": "PR 검토로 돌려보낼 회차",
+      "type": "select",
+      "options": ["0", "1", "2", "3", "4", "5"],
+      "default": "2",
+      "help": "코드 검토 에이전트가 고칠 것(fix)을 내면 이 회차까지 코드 일에 돌려보내요. 넘으면 남은 지적과 함께 승인 카드로 와요. 0이면 돌려보내지 않아요"
     }
   },
   "moved": {
@@ -150,6 +159,115 @@
         },
         "required": ["request_id", "repo_id", "paths", "instruction"]
       }
+    },
+    "code_pr_read": {
+      "operation": "prRead",
+      "description": "코드 검토 일(code_review)에서 검토할 PR을 읽는다. method마다 하나: get(제목 · 본문 · 브랜치 · head) · get_spec(원래 코드 일의 지시) · get_files(바뀐 파일) · get_diff(전체 diff, 앞 200KB) · get_status(CI 상태 · 미리 보기) · get_check_runs(체크와 실패한 것의 출력 끝) · get_review_comments(이미 달린 줄 댓글). 서버가 GitHub를 읽어 답만 준다.",
+      "input": {
+        "properties": {
+          "review_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "지시의 review_id"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "get",
+              "get_spec",
+              "get_files",
+              "get_diff",
+              "get_status",
+              "get_check_runs",
+              "get_review_comments"
+            ],
+            "description": "읽을 것"
+          }
+        },
+        "required": ["review_id", "method"]
+      }
+    },
+    "code_pr_verdict": {
+      "operation": "prVerdict",
+      "description": "PR 검토의 판정을 한 번 낸다. pass(합쳐도 됨) · fix(고칠 것이 있음, must · should 지적이 하나 이상). fix면 서버가 찾은 것을 원래 코드 일에 돌려보내 같은 브랜치에서 다시 고치게 한다(회차 안에서). 답의 next: redo(돌려보냄) · approval(관리자의 승인 카드로) · stale(그사이 새 커밋이 와서 이 검토는 닫힘).",
+      "input": {
+        "properties": {
+          "review_id": {
+            "type": "string",
+            "format": "uuid",
+            "description": "지시의 review_id"
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "이 판정의 id. 응답을 받지 못해 다시 보낼 때는 같은 값을 쓴다"
+          },
+          "head_sha": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{40}$",
+            "description": "검토한 커밋 (code_pr_read get의 head_sha)"
+          },
+          "verdict": {
+            "type": "string",
+            "enum": ["pass", "fix"]
+          },
+          "summary": {
+            "type": "string",
+            "maxLength": 2000,
+            "description": "승인 카드에서 사람이 읽을 요약"
+          },
+          "findings": {
+            "type": "array",
+            "maxItems": 30,
+            "description": "찾은 것. 고칠 것이 없으면 빈 목록",
+            "items": {
+              "type": "object",
+              "properties": {
+                "path": {
+                  "type": "string",
+                  "maxLength": 300,
+                  "description": "저장소 안의 파일 경로"
+                },
+                "line": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "diff 오른쪽(새 코드)의 줄. 파일 전체에 대한 지적이면 비운다"
+                },
+                "start_line": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "description": "여러 줄이면 첫 줄 (line보다 앞)"
+                },
+                "side": {
+                  "type": "string",
+                  "enum": ["LEFT", "RIGHT"],
+                  "description": "지운 코드면 LEFT, 기본 RIGHT"
+                },
+                "severity": {
+                  "type": "string",
+                  "enum": ["must", "should", "nit"]
+                },
+                "body": {
+                  "type": "string",
+                  "maxLength": 1000,
+                  "description": "무엇이 왜 문제이고 어떻게 고치면 되는지"
+                }
+              },
+              "required": ["path", "severity", "body"]
+            }
+          },
+          "resolved": {
+            "type": "array",
+            "maxItems": 30,
+            "items": {
+              "type": "string",
+              "maxLength": 500
+            },
+            "description": "지난 회차 지적 중 풀린 것 (한 줄씩)"
+          }
+        },
+        "required": ["review_id", "request_id", "head_sha", "verdict", "summary", "findings"]
+      }
     }
   },
   "menu": {
@@ -174,7 +292,11 @@
     "job:merge",
     "job:ci",
     "event:task.project.map_requested",
-    "credential:github"
+    "credential:github",
+    "tool:code_pr_read",
+    "tool:code_pr_verdict",
+    "event:task.approval.requested",
+    "job:review-post"
   ],
   "capabilities": {
     "code.task.start": {

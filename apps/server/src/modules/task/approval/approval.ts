@@ -314,6 +314,15 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
     } else if (r.status === Approval.REJECTED) task.cancel(now);
   }
 
+  /**
+   * 서버가 기능 패키지의 판단으로 돌려보낸다 (K3b-2, PR 검토의 fix): 사람의 수정 요청이 아니라 agent_decided로 남아
+   * 성적의 돌려보냄에 세지 않는다 (TaskScore.sentBack). 고칠 말은 늘 있어야 한다
+   */
+  sendBackBy(deciderId: string, note: string, now: Date): void {
+    this.put('agent_decided', true);
+    this.requestRevision(deciderId, note, now);
+  }
+
   /** 대화에서 관리자가 한 말을 대표가 같이 하기에 전한다 (reply_worker, 2026-11-30): "이어서 하기"와 같다 */
   relayHelp(leadId: string, said: string, now: Date): void {
     if (this.row.action !== HelpWait.ACTION) throw new RuleViolation('같이 하기가 아니에요');

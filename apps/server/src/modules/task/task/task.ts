@@ -84,6 +84,8 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   static readonly BROWSE: TaskKind = 'browse';
   /** 코드 작업: 코드 러너 칸에서 셸로 저장소를 고친다 (docs/코드작업.md) */
   static readonly CODE: TaskKind = 'code';
+  /** 코드 검토 (K3b-2): code-github가 PR을 열 때 맡기는 검토 일. 일감의 시안 그림도 받는다 */
+  static readonly CODE_REVIEW: TaskKind = 'code_review';
   /** 만들기 작업: 코드 러너 칸에서 셸로 PPT · 문서 · 영상을 만들어 결과물로 남긴다 (결과물 2차) */
   static readonly MAKE: TaskKind = 'make';
   /**

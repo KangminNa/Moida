@@ -761,7 +761,7 @@ describe('GitHub 토큰은 MCP 목록 한 곳에 (M1, 플러그인 API 0.30)', (
     const code = plugins.find((p) => p.name === 'code-github') as Json;
     assert.deepEqual(
       (code.settings as Json[]).map((s) => s.key),
-      ['apiUrl'],
+      ['apiUrl', 'reviewRounds'],
       'code-github에는 토큰 칸이 없다',
     );
 

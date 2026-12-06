@@ -5,7 +5,7 @@ const chatAbout = (repo: { name: string }) =>
   `/admin/chat?${new URLSearchParams({ draft: `${repo.name} 저장소에서 고쳐 주세요: ` }).toString()}`;
 
 // code-github의 콘솔 화면 (운영 › 코드). 코드 작업을 GitHub와 잇는다 (검색 S8 (f), Forgejo는 그만둠).
-//   저장소: 등록 · 고치기 · 보관. 칸이 돌리는 명령(setup · checks)은 여기 적은 것만 쓴다
+//   저장소: 등록 · 고치기 · 보관 · 검토를 GitHub에 남기기(K3b-2). 칸이 돌리는 명령(setup · checks)은 여기 적은 것만 쓴다
 //   일 맡기기: 대화로 (2026-11-28 정리). 저장소 이름을 채운 새 대화를 열고, 대표가 code_ask_task로 코드 작업을 올린다.
 //     코드 러너 칸이 고쳐 PR을 열고 승인을 올린다
 //   PR: 러너가 연 PR. 승인하면 서버가 CI 통과를 보고 머지한다 (승인 = 머지)
@@ -23,6 +23,7 @@ type Repo = {
   base: string;
   setup: string;
   checks: string[];
+  reviewPost: boolean;
   version: number;
 };
 type Pull = {
@@ -176,6 +177,17 @@ function RepoItem({
     onChanged();
   }
 
+  /** AI PR 검토의 판정을 GitHub PR에 COMMENT로 남길지 (K3b-2) */
+  async function togglePost(on: boolean) {
+    const reply = await call('PATCH', `repos/${repo.id}`, {
+      version: repo.version,
+      reviewPost: on,
+    });
+    if (!reply.ok) return notify(reply.message);
+    notify(on ? '검토를 GitHub에 남겨요' : '검토를 GitHub에 남기지 않아요');
+    onChanged();
+  }
+
   return (
     <li className="panel">
       <b>{repo.name}</b>
@@ -185,6 +197,16 @@ function RepoItem({
         {repo.checks.length > 0 ? ` · checks: ${repo.checks.join(' / ')}` : ''}
       </span>
       <div className="stack">
+        <label className="row">
+          <input
+            type="checkbox"
+            checked={repo.reviewPost}
+            onChange={(e) => togglePost(e.target.checked)}
+          />
+          <span>
+            검토를 GitHub에 남기기 (COMMENT 리뷰와 요약 댓글, 승인 · 변경 요청은 하지 않음)
+          </span>
+        </label>
         <div className="row">
           <a className="cta small" href={chatAbout(repo)}>
             대화로 맡기기

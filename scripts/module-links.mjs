@@ -28,6 +28,7 @@ const REGISTRIES = {
   PluginApprovals: {
     register: ['provides', 'plugin-approvals'],
     withdraw: ['asks', 'plugin-approvals'],
+    sendBack: ['asks', 'plugin-approvals'],
   },
   MemberDirectory: { register: ['provides', 'members'], profiles: ['asks', 'members'] },
   MemberSeats: { register: ['provides', 'seats'], has: ['asks', 'seats'] },
