@@ -15,7 +15,8 @@ interface LazyBody {
 export class ArchiveFile {
   /**
    * 맨 위 파일은 moida.json, 옛 백업(2026-11-28 이름 cairn → moida 전)은 cairn.json (복원이 읽는다).
-   * blog · community · assets는 앱 · 커뮤니티를 지우기 전(2026-12-05 S9)의 백업을 읽을 때만 나온다 (복원은 그 몫을 건너뛴다)
+   * blog · community · assets는 앱 · 커뮤니티를 지우기 전(2026-12-05 S9)의, search는 뉴스레터를 지우기 전(2026-12-06)의
+   * 백업을 읽을 때만 나온다 (복원은 그 몫을 건너뛴다)
    */
   private static readonly PATH =
     /^((moida|cairn)\.json|(blog|vault|community|assets|search|workshop)\/[^\0]+)$/;

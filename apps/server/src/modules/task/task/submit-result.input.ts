@@ -65,7 +65,7 @@ export class SubmitResultInput extends BaseRequest {
   }
 
   /**
-   * 따른 교훈 (Moida 2 S4c): 결과 글 끝의 "따른 교훈: moida-newsletter/L3" 줄을 떼어 result.lessons(이름)로 둔다.
+   * 따른 교훈 (Moida 2 S4c): 결과 글 끝의 "따른 교훈: moida-make/L3" 줄을 떼어 result.lessons(이름)로 둔다.
    * 러너가 lessons를 이미 실었으면 글은 그대로 둔다 (관리자에게 보이는 답에 그 줄이 남지 않게 서버가 뗀다)
    */
   private static followed(result: Readonly<Record<string, unknown>>) {

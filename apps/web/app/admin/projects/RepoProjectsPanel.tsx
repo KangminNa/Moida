@@ -45,7 +45,7 @@ export function RepoProjectsPanel() {
       <header className="page-head">
         <div>
           <h1>프로젝트</h1>
-          <p>{list ? `프로젝트 ${list.length}개` : '뉴스레터 · 저장소 · 일반'}</p>
+          <p>{list ? `프로젝트 ${list.length}개` : '저장소 · 일반'}</p>
         </div>
         {!making && (
           <button type="button" className="cta small" onClick={() => setMaking(true)}>
@@ -77,7 +77,6 @@ export function RepoProjectsPanel() {
               <div className="item-main">
                 <b>
                   {p.name} {p.kind === 'app' && <span className="pill">앱 (없앰)</span>}
-                  {p.kind === 'newsletter' && <span className="pill">뉴스레터</span>}
                   {p.kind === 'plain' && <span className="pill">일반</span>}{' '}
                   {p.kind === 'repo' && p.map === '' && <span className="pill">지도 없음</span>}
                 </b>

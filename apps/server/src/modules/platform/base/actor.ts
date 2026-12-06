@@ -385,8 +385,6 @@ export class RoomKeyActor extends MemberActor {
     // 카드뉴스 (W4b): 고른 템플릿의 슬롯을 보고 찍기
     'room_template',
     'room_card',
-    // 발행 계획 (W4c): 올리기만, 보낼 곳 · 승인은 관리자
-    'room_publish',
     // Penpot 디자인 (W3f-1): 고칠 권한 이상, 사본 파일에만
     'room_design',
     'room_design_api',

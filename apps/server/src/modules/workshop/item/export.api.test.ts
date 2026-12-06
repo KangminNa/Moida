@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { SearchSite } from '../../../testing/search-site';
+import { MemberSite } from '../../../testing/member-site';
 import { ZipReader } from '../../platform';
 import { CardRenderGateway } from './card-render.gateway';
 
@@ -15,7 +15,7 @@ type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
-let site: SearchSite;
+let site: MemberSite;
 const PNG = (n: number) =>
   Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -39,7 +39,7 @@ async function member(roomId: string, role: string): Promise<TestUser> {
     await api.request('POST', '/api/grants', owner, {
       requestId: randomUUID(),
       roomId,
-      email: SearchSite.emailOf(name),
+      email: MemberSite.emailOf(name),
       role,
     }),
     201,
@@ -53,7 +53,7 @@ async function member(roomId: string, role: string): Promise<TestUser> {
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await SearchSite.open(api, owner);
+  site = await MemberSite.open(api, owner);
   const render = api.service(CardRenderGateway);
   render.reachable = async () => true;
   render.render = async (_frame, slots) => slots.map((_, i) => PNG(i + 1));

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { SearchSite } from '../../../testing/search-site';
+import { MemberSite } from '../../../testing/member-site';
 
 // 참여 (docs/작업장.md 12.3 · 12.4): 승인은 참여할 때만.
 //   주인의 초대 → 회원이 받으면 바로 active (초대가 승인). 초대한 주소의 회원만 받는다
@@ -14,7 +14,7 @@ type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
-let site: SearchSite;
+let site: MemberSite;
 const mark = randomUUID().slice(0, 6);
 
 function ok(res: ApiResult, status = 200): Json {
@@ -50,7 +50,7 @@ async function invite(roomId: string, email: string, role = 'edit'): Promise<Jso
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await SearchSite.open(api, owner);
+  site = await MemberSite.open(api, owner);
 });
 after(() => api.close());
 
@@ -58,7 +58,7 @@ describe('작업 참여', () => {
   test('초대: 링크 · 메일, 초대한 주소의 회원이 받으면 active, 한 번만', async () => {
     const r = await room();
     const name = `Inv${mark}`;
-    const email = SearchSite.emailOf(name);
+    const email = MemberSite.emailOf(name);
     const sent = await invite(r.id, email.toUpperCase());
     assert.equal(sent.grant.state, 'invited');
     assert.equal(sent.grant.email, email);
@@ -119,7 +119,7 @@ describe('작업 참여', () => {
     const list = ok(await api.get(`/api/grants?room=${r.id}`, owner));
     const pending = (list.items as Json[]).find((g) => g.id === asked.grantId) ?? {};
     assert.equal(pending.state, 'requested');
-    assert.equal(pending.email, SearchSite.emailOf(`Link${mark}`));
+    assert.equal(pending.email, MemberSite.emailOf(`Link${mark}`));
     // 승인 화면: 청한 참여만, 대상 없이 공간 전체. 대상 없이 state도 없으면 400
     const asking = ok(await api.get('/api/grants?state=requested', owner));
     assert.ok((asking.items as Json[]).some((g) => g.id === asked.grantId));
@@ -164,7 +164,7 @@ describe('작업 참여', () => {
   test('권한 바꾸기 · 빼기: 빼면 회원은 더 보지 못한다', async () => {
     const r = await room();
     const name = `Out${mark}`;
-    const sent = await invite(r.id, SearchSite.emailOf(name), 'view');
+    const sent = await invite(r.id, MemberSite.emailOf(name), 'view');
     const member = await site.reader(name);
     ok(await api.request('POST', '/api/w/invites/accept', member, { token: tokenOf(sent.link) }));
     const grant = ((ok(await api.get(`/api/grants?room=${r.id}`, owner)).items as Json[]).find(

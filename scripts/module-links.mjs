@@ -37,17 +37,6 @@ const REGISTRIES = {
     talkBudget: ['asks', 'job-rooms'],
     liveRoom: ['asks', 'job-rooms'],
   },
-  Publishers: {
-    register: ['provides', 'publishers'],
-    has: ['asks', 'publishers'],
-    places: ['asks', 'publishers'],
-    queue: ['asks', 'publishers'],
-    progress: ['asks', 'publishers'],
-  },
-  ProjectAutomations: {
-    register: ['provides', 'project-automations'],
-    list: ['asks', 'project-automations'],
-  },
   RoomKeys: { register: ['provides', 'room-keys'], actorFor: ['asks', 'room-keys'] },
   RoomTalks: {
     register: ['provides', 'room-talks'],

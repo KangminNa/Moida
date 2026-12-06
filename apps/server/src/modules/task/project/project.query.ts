@@ -152,7 +152,7 @@ export class ProjectQuery extends BaseQuery {
   private live(spaceId: string): Promise<ProjectRow[]> {
     return this.sql<ProjectRow[]>`
       SELECT * FROM task.projects WHERE space_id = ${spaceId} AND archived_at IS NULL
-      ORDER BY (kind = 'newsletter') DESC, updated_at DESC, id DESC`;
+      ORDER BY updated_at DESC, id DESC`;
   }
 
   private async find(spaceId: string, id: string, archived: boolean): Promise<ProjectRow> {

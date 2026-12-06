@@ -59,7 +59,7 @@ describe('누가 쓸 수 있나', () => {
     assert.equal(asWriter.status, 403);
     const put = await api.request(
       'POST',
-      '/api/runner-skills/moida-newsletter/revisions',
+      '/api/runner-skills/moida-room-review/revisions',
       TestUser.visitor,
       { requestId: randomUUID(), files: {}, version: 0 },
       writer,
@@ -73,7 +73,7 @@ describe('콘솔 판', () => {
     const { skills } = ok(await api.get('/api/runner-skills', owner)) as { skills: Json[] };
     const names = skills.map((s) => s.name);
     for (const name of [
-      'moida-newsletter',
+      'moida-room-review',
       'moida-tidy',
       'moida-browse',
       'moida-code',
@@ -82,7 +82,7 @@ describe('콘솔 판', () => {
     ])
       assert.ok(names.includes(name), name);
     assert.equal(names.includes('moida-save'), false);
-    const write = skills.find((s) => s.name === 'moida-newsletter') as Json;
+    const write = skills.find((s) => s.name === 'moida-room-review') as Json;
     assert.equal(write.source, 'repo');
     assert.match(String(write.hash), /^[0-9a-f]{64}$/);
     assert.equal((await api.get('/api/runner-skills/moida-save', owner)).status, 404);
@@ -149,7 +149,7 @@ describe('콘솔 판', () => {
     const files = (repo as { files: Record<string, string> }).files;
     const skillMd = files['SKILL.md'] as string;
     for (const [label, bad] of [
-      ['다른 이름', { 'SKILL.md': skillMd.replace('name: moida-code', 'name: moida-newsletter') }],
+      ['다른 이름', { 'SKILL.md': skillMd.replace('name: moida-code', 'name: moida-room-review') }],
       ['러너 표시를 지움', { 'SKILL.md': skillMd.replace('moida-where: runner\n', '') }],
       ['스크립트', { 'SKILL.md': skillMd, 'scripts/run.sh': 'rm -rf /' }],
       ['폴더 밖', { 'SKILL.md': skillMd, '../x.md': 'x' }],

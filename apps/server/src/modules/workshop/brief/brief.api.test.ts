@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
 import { pauseGateReviewer } from '../../../testing/gate-reviewer';
-import { SearchSite } from '../../../testing/search-site';
+import { MemberSite } from '../../../testing/member-site';
 import { Database, OutboxWorker } from '../../platform';
 
 // 작업 기억 (작업장 W3a, docs/작업장.md 14.1): 줄로 쌓고 고치지 않는다. 주인은 쓰고 · 끝내고 · 제안을 정하고,
@@ -15,7 +15,7 @@ type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
-let site: SearchSite;
+let site: MemberSite;
 let db: Database;
 let worker: OutboxWorker;
 let runner: string;
@@ -43,7 +43,7 @@ async function member(roomId: string, role: string): Promise<TestUser> {
     await api.request('POST', '/api/grants', owner, {
       requestId: randomUUID(),
       roomId,
-      email: SearchSite.emailOf(name),
+      email: MemberSite.emailOf(name),
       role,
     }),
     201,
@@ -89,7 +89,7 @@ async function turnOf(chatId: string): Promise<Json> {
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await SearchSite.open(api, owner);
+  site = await MemberSite.open(api, owner);
   db = api.service(Database);
   worker = api.service(OutboxWorker);
   restoreReviewer = await pauseGateReviewer(db);

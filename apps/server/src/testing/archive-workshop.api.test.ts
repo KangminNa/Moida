@@ -15,7 +15,7 @@ import { CardRenderGateway } from '../modules/workshop';
 import { ApiClient, type ApiResult, type TestUser } from './api-client';
 import { FreshDatabase } from './fresh-database';
 
-// 백업의 검색 · 작업장 몫 (작업장 W5, docs/보관형식.md). 채운 Moida의 /api/archive.zip을 받아
+// 백업의 작업장 몫 (작업장 W5, docs/보관형식.md). 채운 Moida의 /api/archive.zip을 받아
 // 새 DB의 빈 Moida에 복원하고 다시 받아 경로마다 바이트를 견준다. 파일이 바뀌거나 빠진 묶음은 거절한다.
 // 카드뉴스는 진짜 서버 브라우저 없이 CardRenderGateway.render를 바꿔 낀다
 
@@ -96,39 +96,8 @@ class Moida {
   }
 }
 
-/** 검색 · 작업장을 채운다: 모든 버전 · 카드뉴스 · 파일 · 기억 · 템플릿 · 댓글 · 핀 댓글 */
+/** 작업장을 채운다: 모든 버전 · 카드뉴스 · 파일 · 기억 · 템플릿 · 댓글 · 핀 댓글 */
 async function fill(m: Moida): Promise<void> {
-  const topic = await m.post('/api/search/topics', { category: '축제' });
-  assert.ok(topic.id);
-  const old = (
-    await m.post('/api/cards', {
-      kind: 'event',
-      category: '축제',
-      title: '옛 축제',
-      line: '한 줄',
-      url: 'https://example.org/old',
-      sourceName: '시험',
-    })
-  ).card;
-  const card = (
-    await m.post('/api/cards', {
-      kind: 'event',
-      category: '축제',
-      title: '새 축제',
-      line: '바뀐 줄',
-      url: 'https://example.org/new',
-      sourceName: '시험',
-      replaces: old.id,
-    })
-  ).card;
-  await m.post('/api/search/rules', {
-    kind: 'relate',
-    term: '축제',
-    value: { categories: ['교통'] },
-  });
-  await m.post('/api/search/weights', { values: { title: 5 } });
-  await m.post('/api/search/goldens', { q: '축제', must: [card.id], mustNot: [] });
-
   const room = await m.post('/api/rooms', { kind: 'design', name: '봄 특집' });
   await m.post(`/api/rooms/${room.id}/brief`, { section: 'decision', body: '사진은 세로로' });
   const template = await m.post('/api/templates', {
@@ -171,11 +140,11 @@ async function fill(m: Moida): Promise<void> {
     FROM workshop.rooms WHERE id = ${room.id}`;
 }
 
-/** 받은 zip의 검색 · 작업장 경로와 바이트 */
+/** 받은 zip의 작업장 경로와 바이트 */
 function partOf(zip: Buffer): Map<string, string> {
   const out = new Map<string, string>();
   for (const [path, body] of ZipReader.read(zip))
-    if (/^(search|workshop)\//.test(path)) out.set(path, body.toString('base64'));
+    if (/^workshop\//.test(path)) out.set(path, body.toString('base64'));
   return out;
 }
 
@@ -191,11 +160,13 @@ after(async () => {
   await source.close();
 });
 
-describe('백업의 검색 · 작업장 (W5)', () => {
+describe('백업의 작업장 (W5)', () => {
   test('내려받기 → 빈 Moida에 복원 → 다시 받으면 같은 바이트', async () => {
     const files = partOf(exported);
-    for (const name of ['topics', 'feeds', 'cards', 'rules', 'weights', 'goldens'])
-      assert.ok(files.has(`search/${name}.json`), name);
+    assert.ok(
+      ![...ArchiveFile.unzip(exported)].some((f) => f.path.startsWith('search/')),
+      '검색 몫은 없다',
+    );
     const versions = JSON.parse(
       Buffer.from(String(files.get('workshop/item_versions.json')), 'base64').toString(),
     );
@@ -247,7 +218,7 @@ describe('백업의 검색 · 작업장 (W5)', () => {
       const missing = files.filter((f) => f !== blob);
       await assert.rejects(target.restore(missing), /없|빠/);
       const [row] = await target.api.service(Database).sql`
-        SELECT (SELECT count(*) FROM workshop.rooms) + (SELECT count(*) FROM search.cards) AS n`;
+        SELECT count(*) AS n FROM workshop.rooms`;
       assert.equal(Number(row?.n), 0);
     } finally {
       await target.close();

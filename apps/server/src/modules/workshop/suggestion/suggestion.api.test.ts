@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { SearchSite } from '../../../testing/search-site';
+import { MemberSite } from '../../../testing/member-site';
 
 // AI 제안 (작업장 W3e-1, docs/작업장.md 14.5): AI가 이미 있는 글에 room_put을 부르면 판이 아니라 제안이 생긴다.
 // 읽기는 결과물(GET api/room-items/:id)의 suggestions, 닫기는 편집 권한 이상인 사람(관리자 · 회원)만.
@@ -13,7 +13,7 @@ type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
-let site: SearchSite;
+let site: MemberSite;
 
 function ok(res: ApiResult, status = 200): Json {
   assert.equal(res.status, status, res.text);
@@ -28,7 +28,7 @@ async function member(roomId: string, role: string): Promise<TestUser> {
     await api.request('POST', '/api/grants', owner, {
       requestId: randomUUID(),
       roomId,
-      email: SearchSite.emailOf(name),
+      email: MemberSite.emailOf(name),
       role,
     }),
     201,
@@ -85,7 +85,7 @@ async function suggest(token: string, itemId: string, body: string): Promise<[bo
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await SearchSite.open(api, owner);
+  site = await MemberSite.open(api, owner);
 });
 after(async () => {
   await api.close();

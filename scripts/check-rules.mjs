@@ -248,8 +248,6 @@ for (const file of promptCode) {
 // 링크 · 그림 · 미리 읽기도 GET을 부른다. 바꾸는 일은 POST · PATCH · DELETE로 (docs/API설계.md 2장).
 // 핸들러가 부르는 필드(this.<필드>.<메서드>)의 타입이 Query로 끝나야 한다. 늘리지 않는 예외 목록:
 const GET_WRITES = {
-  // 검색 결과의 링크: 누구나 부르고 링크라 GET이어야 하며, 첫 클릭만 센다 (검색.md 13c)
-  'apps/server/src/modules/search/query/search.api.ts:clicks.go': true,
   // Penpot에서 파일 목록을 읽어 올 뿐 (바깥 호출, 쓰지 않음)
   'apps/server/src/modules/workshop/item/item.api.ts:penpot.files': true,
 };

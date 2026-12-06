@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { SearchSite } from '../../../testing/search-site';
+import { MemberSite } from '../../../testing/member-site';
 import { OutboxWorker } from '../../platform';
 
 // 작업 (docs/작업장.md 12.4 · 17장): 관리자만 만들고 고치고 보관한다. 종류(design · code · browser)는 만들 때 정하고 바꾸지 않는다.
@@ -13,7 +13,7 @@ type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
-let site: SearchSite;
+let site: MemberSite;
 
 function ok(res: ApiResult, status = 200): Json {
   assert.equal(res.status, status, res.text);
@@ -23,7 +23,7 @@ function ok(res: ApiResult, status = 200): Json {
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await SearchSite.open(api, owner);
+  site = await MemberSite.open(api, owner);
 });
 after(() => api.close());
 

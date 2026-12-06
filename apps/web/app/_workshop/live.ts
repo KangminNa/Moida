@@ -10,8 +10,6 @@ import type {
   Item,
   ItemBoard,
   PenpotFileList,
-  PublishList,
-  PublishPlaces,
   RoomDetail,
   RoomKeyList,
   RoomList,
@@ -131,33 +129,6 @@ export function usePendingRequests() {
     'room-requests:pending',
     () => api<RoomRequestList>('GET', '/api/room-requests?state=pending'),
     ['workshop.request.changed'],
-  );
-}
-
-/** 작업의 발행 계획 (W4c): 관리자는 신호로, 회원 화면은 처음과 쓴 뒤에만 */
-export function useRoomPublishes(id: string, live: boolean) {
-  return useLiveValue(
-    `room-publishes:${id}`,
-    () => api<PublishList>('GET', `/api/rooms/${id}/publishes`),
-    live ? ['workshop.publish.changed'] : null,
-  );
-}
-
-/** 공간의 기다리는 발행 계획 (승인 화면) */
-export function usePendingPublishes() {
-  return useLiveValue(
-    'publishes:pending',
-    () => api<PublishList>('GET', '/api/publishes?state=pending'),
-    ['workshop.publish.changed'],
-  );
-}
-
-/** 보낼 수 있는 구독 흐름 (관리자만 부른다): 구독이 바뀌는 신호는 받지 않고 열 때 읽는다 */
-export function usePublishPlaces() {
-  return useLiveValue(
-    'publish-places',
-    () => api<PublishPlaces>('GET', '/api/publish-places'),
-    null,
   );
 }
 

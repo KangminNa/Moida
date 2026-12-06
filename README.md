@@ -191,7 +191,7 @@ sequenceDiagram
 
 AI에게 가는 글은 코드에 흩어 두지 않습니다.
 
-- `skills/`: 일의 종류마다 하는 법 (`moida-work` 일반, `moida-code` 코드, `moida-make` 결과물과 앱, `moida-browse` 브라우저, `moida-newsletter` 검색 글 …). 러너는 서버가 일과 함께 준 스킬 버전을 씁니다. 콘솔에서 고친 버전이 저장소 판 위에 쌓이고, 버전마다 첫 판정 통과율을 봅니다.
+- `skills/`: 일의 종류마다 하는 법 (`moida-work` 일반, `moida-code` 코드, `moida-make` 결과물과 앱, `moida-browse` 브라우저 …). 러너는 서버가 일과 함께 준 스킬 버전을 씁니다. 콘솔에서 고친 버전이 저장소 판 위에 쌓이고, 버전마다 첫 판정 통과율을 봅니다.
 - `skills/moida-runner/references/prompts.md`: 지시문 틀. 러너와 서버는 값만 채웁니다.
 - `apps/server/src/modules/*/<모듈>.tools.ko.json`: MCP 도구 설명. 콘솔에서 고칠 수 있습니다.
 

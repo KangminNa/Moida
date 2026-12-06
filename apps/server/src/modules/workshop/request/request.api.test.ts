@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
 import { pauseGateReviewer } from '../../../testing/gate-reviewer';
-import { SearchSite } from '../../../testing/search-site';
+import { MemberSite } from '../../../testing/member-site';
 import { Database, OutboxWorker } from '../../platform';
 
 // 회원의 요청 (작업장 W3b, docs/작업장.md 14.2): 요청 권한(request) 이상인 회원이 남기고(comment 이하 403, 참여하지 않으면 404,
@@ -16,7 +16,7 @@ type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
-let site: SearchSite;
+let site: MemberSite;
 let db: Database;
 let worker: OutboxWorker;
 let runner: string;
@@ -44,7 +44,7 @@ async function member(roomId: string, role: string): Promise<TestUser> {
     await api.request('POST', '/api/grants', owner, {
       requestId: randomUUID(),
       roomId,
-      email: SearchSite.emailOf(name),
+      email: MemberSite.emailOf(name),
       role,
     }),
     201,
@@ -90,7 +90,7 @@ async function turnOf(chatId: string): Promise<Json> {
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await SearchSite.open(api, owner);
+  site = await MemberSite.open(api, owner);
   db = api.service(Database);
   worker = api.service(OutboxWorker);
   restoreReviewer = await pauseGateReviewer(db);

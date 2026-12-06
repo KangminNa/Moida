@@ -1,4 +1,4 @@
-import { Injectable, Logger, type OnApplicationBootstrap } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import {
   Actor,
   AgentActor,
@@ -33,9 +33,8 @@ import { ProjectMapEdit } from './project-map-edit';
 // 프로젝트 쓰기 (docs/운영.md 13.2). 저장소 프로젝트는 관리자만 만들고 고치고 보관한다.
 // 앱 프로젝트는 서버가 앱의 바뀜(app.app.changed)에 맞춘다: 없으면 만들고, 이름 · 주소를 따라가고, 지운 앱이면 보관한다.
 @Injectable()
-export class ProjectService extends EntityService<Project> implements OnApplicationBootstrap {
+export class ProjectService extends EntityService<Project> {
   private static readonly CREATE = 'create_project';
-  private readonly log = new Logger('ProjectService');
   private static readonly MAP = 'project_map';
   private static readonly HELD = 'project_map_held';
   /** 지도를 만드는 역할 (task/agent-roles.json) */
@@ -50,22 +49,6 @@ export class ProjectService extends EntityService<Project> implements OnApplicat
 
   protected store(tx: Sql): ProjectRepository {
     return new ProjectRepository(tx);
-  }
-
-  /**
-   * 서버를 켤 때 대표가 있는 공간마다 뉴스레터 프로젝트를 하나 갖춘다 (C-D3, docs/작업장.md 17.2).
-   * 공간마다 잠그고 있는지 본 뒤 만든다 (서버 · 에이전트가 함께 켜져도 하나). 실패하면 로그만 남기고 켜기를 막지 않는다
-   */
-  async onApplicationBootstrap(): Promise<void> {
-    const spaces = await this.transaction((tx) => new AgentRepository(tx).leadSpaces());
-    for (const spaceId of spaces)
-      await this.transaction(async (tx) => {
-        const items = new ProjectRepository(tx);
-        const slug = await items.lockNewsletterSlot(spaceId);
-        if (slug !== null) await items.save(Project.newsletter(spaceId, slug, new Date()));
-      }).catch((error: unknown) =>
-        this.log.error(`뉴스레터 프로젝트를 갖추지 못했어요 (${spaceId}): ${String(error)}`),
-      );
   }
 
   /** 저장소 · 일반 프로젝트 만들기. 같은 requestId가 다시 오면 처음 만든 것을 돌려준다. 쓰는 주소면 409 */

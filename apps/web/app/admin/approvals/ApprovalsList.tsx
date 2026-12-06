@@ -9,10 +9,9 @@ import { APPROVAL_TOPICS, countOf, readPages, useAgents } from '../../_task/live
 import { ApprovalPill } from '../../_task/parts';
 import type { ApprovalPage } from '../../_task/types';
 import { useWaitingChanges } from '../../_vault/live';
-import { usePendingPublishes, usePendingRequests, useRequestedGrants } from '../../_workshop/live';
+import { usePendingRequests, useRequestedGrants } from '../../_workshop/live';
 import { ApprovalBoard } from './ApprovalBoard';
 import { JoinRequests } from './JoinRequests';
-import { RoomPublishes } from './RoomPublishes';
 import { RoomRequests } from './RoomRequests';
 import { WikiProposals } from './WikiProposals';
 
@@ -26,8 +25,6 @@ const WIKI = 'wiki';
 const JOIN = 'join';
 /** 작업장 요청 (W3b): 회원이 작업에 남긴 요청. 승인하면 그 작업의 Moda 에이전트 대화가 열린다 */
 const ASK = 'ask';
-/** 발행 계획 (W4c): 작업장의 글 · 카드뉴스를 구독 메일 흐름에 보낼 계획 */
-const PUBLISH = 'publish';
 const FILTERS: readonly string[] = [...Object.keys(APPROVAL_STATUS), ALL];
 /** 목록과 내용을 나란히 놓는 폭 (globals.css의 .split과 맞춘다) */
 const SIDE_BY_SIDE = '(min-width: 1041px)';
@@ -36,22 +33,17 @@ function mergePages(before: ApprovalPage, more: ApprovalPage): ApprovalPage {
   return { ...more, approvals: [...before.approvals, ...more.approvals] };
 }
 
-// 승인: 상태 칩 + 왼쪽 목록(기본은 대기) + 오른쪽 내용. 끝의 칩은 AI의 위키 제안과 작업장의 참여 청함 · 요청 · 발행 계획이다.
+// 승인: 상태 칩 + 왼쪽 목록(기본은 대기) + 오른쪽 내용. 끝의 칩은 AI의 위키 제안과 작업장의 참여 청함 · 요청이다.
 export function ApprovalsList({ children }: { children: ReactNode }) {
   const asked = useSearchParams().get('status');
   const filter =
-    asked === WIKI ||
-    asked === JOIN ||
-    asked === ASK ||
-    asked === PUBLISH ||
-    (asked && FILTERS.includes(asked))
+    asked === WIKI || asked === JOIN || asked === ASK || (asked && FILTERS.includes(asked))
       ? asked
       : DEFAULT;
   const { id } = useParams<{ id?: string }>();
   const waiting = useWaitingChanges();
   const joins = useRequestedGrants();
   const asks = usePendingRequests();
-  const publishes = usePendingPublishes();
 
   return (
     <>
@@ -94,13 +86,6 @@ export function ApprovalsList({ children }: { children: ReactNode }) {
         >
           작업장 요청 {countOf(asks.data?.items, null)}
         </Link>
-        <Link
-          className="chip"
-          href={`/admin/approvals?status=${PUBLISH}`}
-          aria-current={filter === PUBLISH ? 'true' : undefined}
-        >
-          발행 {countOf(publishes.data?.items, null)}
-        </Link>
       </nav>
       {filter === WIKI ? (
         <WikiProposals />
@@ -108,8 +93,6 @@ export function ApprovalsList({ children }: { children: ReactNode }) {
         <JoinRequests />
       ) : filter === ASK ? (
         <RoomRequests />
-      ) : filter === PUBLISH ? (
-        <RoomPublishes />
       ) : filter === BOARD ? (
         id ? (
           <div className="split-detail">

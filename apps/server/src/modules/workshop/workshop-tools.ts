@@ -10,7 +10,6 @@ import {
 } from './design/design.tool';
 import { RoomCardTool } from './item/card.tool';
 import { RoomPutTool, RoomTool } from './item/item.tool';
-import { RoomPublishTool } from './publish/publish.tool';
 import { RoomReviewDoneTool } from './review/review.tool';
 import { ProjectRoomsTool, RoomHandoffTool, RoomOpenTool } from './room/room.tool';
 import { RoomTemplateTool, TemplateProposeTool } from './template/template.tool';
@@ -24,7 +23,6 @@ export class WorkshopTools {
     RoomTool,
     RoomPutTool,
     RoomCardTool,
-    RoomPublishTool,
     RoomCommentTool,
     RoomBriefTool,
     RoomReviewDoneTool,
@@ -48,7 +46,6 @@ export class WorkshopTools {
     room: RoomTool,
     put: RoomPutTool,
     card: RoomCardTool,
-    publish: RoomPublishTool,
     comment: RoomCommentTool,
     brief: RoomBriefTool,
     reviewDone: RoomReviewDoneTool,
@@ -70,7 +67,6 @@ export class WorkshopTools {
       room,
       put,
       card,
-      publish,
       comment,
       brief,
       reviewDone,

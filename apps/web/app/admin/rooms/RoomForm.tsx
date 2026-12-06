@@ -78,7 +78,7 @@ export function RoomForm({
           value={name}
           required
           maxLength={NAME_MAX}
-          placeholder="예: 12월 뉴스레터 글"
+          placeholder="예: 랜딩 페이지 시안"
           onChange={(e) => edit(() => setName(e.target.value))}
         />
       </div>

@@ -2,7 +2,7 @@
 // 독(DOCK)이 보는 화면들이고, 대화가 처음 화면이다 (2026-11-16 떠 있는 화면, 스토어 1-5).
 // 2026-12-05 브라우저가 중심(B2, docs/브라우저.md 11장): 독은 화면 아래 가운데에 떠 있는 반투명 층이고 자리를 차지하지 않는다.
 // 내 작업의 첫 독 칸은 서버 브라우저(browser-tabs 패키지 화면)다. 패키지가 꺼져 있으면 그 칸은 보이지 않는다.
-// 작업장 W1c (2026-12-05, docs/작업장.md 3장): 독 맨 위의 전환으로 두 공간을 오간다. 뉴스레터는 검색(탭 아홉) · 승인, 내 작업은 대화 · 승인 · 프로젝트 · 작업.
+// 뉴스레터(검색)는 2026-12-06에 그만둬 독에서 뺐다. 회원 · 약관은 설정 › 회원.
 // Moida 2 S6 (2026-12-02, 콘솔 네 화면): 보관함은 대화 화면의 탭으로, 에이전트는 설정 칸의 첫 묶음으로 옮겼다. 주소는 그대로다.
 // 설정에는 바꾸는 것만 둔다: 설정 묶음과 접어 둔 "고급" (MENU, 2026-11-15 화면 정리: 설정은 대화에서 하고 화면은 덜어 둔다).
 // 아이콘 이름은 _ui/Icon.tsx의 선 아이콘이다 (2026-11-16 테마 B).
@@ -24,9 +24,7 @@ export const ROOMS_HREF = '/admin/rooms';
 export const TEMPLATES_HREF = '/admin/templates';
 /** 작업 화면의 탭: 작업 · 템플릿 */
 /** 프로젝트 화면의 탭 (B2 2026-12-05): 작업 · 템플릿은 독의 따로 된 칸이었다. 프로젝트 → 작업 모델(C) 전까지 탭으로 둔다 */
-/** 뉴스레터 프로젝트의 첫 화면: 검색 시험대 (docs/작업장.md 3장). 2026-12-05까지는 독의 "뉴스레터" 공간이었다 */
-const SEARCH_HREF = '/admin/search';
-/** 프로젝트 화면의 탭 줄. 뉴스레터는 프로젝트 목록 맨 앞의 프로젝트 하나다 (C, docs/작업장.md 17.5): 그 탭이 검색 화면들로 간다 */
+/** 프로젝트 화면의 탭 줄 */
 const PROJECT_TABS = [
   { href: PROJECTS_HREF, name: '프로젝트' },
   { href: ROOMS_HREF, name: '작업' },
@@ -47,19 +45,6 @@ export const NEW_CHAT = { href: CHAT_HREF, name: '새 대화', icon: 'new' };
 export type SectionTab = { href: string; name: string; also?: readonly string[] };
 
 /** 보관함의 페이지들 (대화 화면의 탭, S6) */
-/** 뉴스레터 프로젝트의 검색 화면들 (탭 줄). W1c 전에는 설정 칸의 "검색" 묶음, 2026-12-05까지는 독의 뉴스레터 공간 */
-const SEARCH_PAGES = [
-  { href: SEARCH_HREF, name: '시험대' },
-  { href: '/admin/search/cards', name: '카드' },
-  { href: '/admin/search/rules', name: '규칙' },
-  { href: '/admin/search/judge', name: '판정' },
-  { href: '/admin/search/loop', name: '성적' },
-  { href: '/admin/search/writes', name: '글 일' },
-  { href: '/admin/search/letters', name: '구독 메일' },
-  { href: '/admin/search/collects', name: '수집' },
-  { href: '/admin/search/readers', name: '가입' },
-];
-
 const LIBRARY_PAGES = [
   { href: LIBRARY_HREF, name: '보관함' },
   { href: `${LIBRARY_HREF}/outputs`, name: '결과물' },
@@ -78,8 +63,6 @@ export const DOCK: readonly {
   href: string;
   name: string;
   icon: string;
-  /** 독에 칸이 없고 이 화면의 아래로 보인다 (뉴스레터는 프로젝트 아래). 독은 그 화면을 켠다 */
-  under?: string;
   side: boolean;
   tabs: readonly SectionTab[];
   pages: readonly { href: string; name: string }[];
@@ -120,16 +103,6 @@ export const DOCK: readonly {
     tabs: PROJECT_TABS,
     pages: PROJECT_PAGES,
   },
-  {
-    key: 'search',
-    href: SEARCH_HREF,
-    name: '뉴스레터',
-    icon: 'compass',
-    under: 'projects',
-    side: false,
-    tabs: SEARCH_PAGES,
-    pages: SEARCH_PAGES,
-  },
 ];
 
 /** 독 아래 묶음의 설정: 옆 칸이 설정 메뉴(MENU)다 */
@@ -164,6 +137,7 @@ export const MENU = [
       { href: AI_HREF, name: 'AI 계정', icon: 'key' },
       { href: '/admin/external-tools', name: '커넥터', icon: 'plug' },
       { href: '/admin/site', name: '사이트', icon: 'site' },
+      { href: '/admin/members', name: '회원', icon: 'user' },
       { href: '/admin/penpot', name: 'Penpot', icon: 'puzzle' },
       { href: '/admin/notices', name: '알림', icon: 'bell' },
       { href: '/admin/session-tidy', name: '세션 정리', icon: 'session' },

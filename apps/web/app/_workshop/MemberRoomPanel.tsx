@@ -4,7 +4,6 @@ import { BriefPanel } from './BriefPanel';
 import { KeysPanel } from './KeysPanel';
 import { ROLE_LABELS, ROLES, ROOM_KIND_LABELS } from './labels';
 import { PenpotLink } from './PenpotLink';
-import { PublishPanel } from './PublishPanel';
 import { RequestsPanel } from './RequestsPanel';
 import { RoomBoard } from './RoomBoard';
 import { TalkPanel } from './TalkPanel';
@@ -26,7 +25,7 @@ export function MemberRoomPanel({
   role: Role;
   itemId: string | null;
   /** 기억 탭(W3a, 보기만) · 요청 탭(W3b, 요청 권한 이상) · 대화 탭(W3c, 대화 권한) · AI 연결 탭(W3d, 편집 권한 이상) */
-  tab: 'board' | 'brief' | 'requests' | 'publish' | 'talk' | 'ai';
+  tab: 'board' | 'brief' | 'requests' | 'talk' | 'ai';
 }) {
   const here = `/w/${room.id}`;
   const edit = atLeast(role, 'edit');
@@ -80,13 +79,6 @@ export function MemberRoomPanel({
             요청
           </a>
         )}
-        <a
-          className="section-tab"
-          href={`${here}?tab=publish`}
-          aria-current={shown === 'publish' ? 'page' : undefined}
-        >
-          발행
-        </a>
         {talk && (
           <a
             className="section-tab"
@@ -112,8 +104,6 @@ export function MemberRoomPanel({
         <KeysPanel roomId={room.id} open={!room.archived} />
       ) : shown === 'talk' ? (
         <TalkPanel roomId={room.id} open={!room.archived} />
-      ) : shown === 'publish' ? (
-        <PublishPanel roomId={room.id} live={false} canPlan={edit && !room.archived} />
       ) : shown === 'requests' ? (
         <RequestsPanel roomId={room.id} live={false} canAsk={!room.archived} />
       ) : (

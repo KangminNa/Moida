@@ -9,7 +9,6 @@ import {
   type ToolTextBody,
   ToolTexts,
 } from '../platform';
-import { SearchTools } from '../search';
 import { CapabilityService, TaskTools } from '../task';
 import { VaultTools } from '../vault';
 import { WorkshopTools } from '../workshop';
@@ -36,15 +35,14 @@ export class McpToolbox implements OnApplicationBootstrap {
   constructor(
     vault: VaultTools,
     task: TaskTools,
-    search: SearchTools,
     workshop: WorkshopTools,
     private readonly registry: PluginRegistry,
     private readonly packages: PackageService,
     private readonly capabilities: CapabilityRegistry,
     private readonly caller: CapabilityService,
   ) {
-    this.tools = [...vault.tools, ...task.tools, ...search.tools, ...workshop.tools];
-    this.texts = ToolTexts.of(vault.texts, task.texts, search.texts, workshop.texts);
+    this.tools = [...vault.tools, ...task.tools, ...workshop.tools];
+    this.texts = ToolTexts.of(vault.texts, task.texts, workshop.texts);
   }
 
   onApplicationBootstrap(): void {

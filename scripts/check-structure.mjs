@@ -33,12 +33,6 @@ const TESTED_ELSEWHERE = {
   'task/task/task.api.ts': 'task/task.api.test.ts',
   // 알림은 알리는 모듈의 흐름에서 (platform은 무엇을 알리는지 모른다): 지울 만한 wiki 알림
   'platform/notice/notification.api.ts': 'vault/wiki-score/wiki-score.api.test.ts',
-  // 검색 발전 루프 (docs/검색.md 13c): 루프 일 → 일 요청 이벤트(task) → 작업 토큰의 도구 흐름을 함께 시험해 모듈 밖에 둔다
-  'search/loop/loop.api.ts': '../testing/search-loop.api.test.ts',
-  // 구독 · 요청 글 · 구독 메일 · 수집은 한 흐름 (요청 → 수집 일 → 회차 → 메일 → 해지)
-  'search/subscription/subscription.api.ts': '../testing/search-letters.api.test.ts',
-  'search/letter/letter.api.ts': '../testing/search-letters.api.test.ts',
-  'search/collect/collect.api.ts': '../testing/search-letters.api.test.ts',
 };
 
 /** app/_lib/types.ts에 손으로 적어도 되는 타입: 오류 모양(DomainError.toJSON)은 view가 아니라 모든 실패 응답의 모양이다 */
@@ -93,7 +87,7 @@ function checkMenu() {
   const pages = new Set(['/admin']);
   for (const name of readdirSync(adminDir))
     if (existsSync(join(adminDir, name, 'page.tsx'))) pages.add(`/admin/${name}`);
-  // 메뉴는 한 층 아래 화면도 가리킨다 (/admin/search/cards)
+  // 메뉴는 한 층 아래 화면도 가리킨다 (/admin/rooms/<id> 같은)
   for (const href of hrefs)
     if (
       !pages.has(href) &&

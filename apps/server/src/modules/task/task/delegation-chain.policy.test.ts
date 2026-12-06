@@ -73,7 +73,7 @@ describe('위임받은 일의 한도 (DelegationPolicy)', () => {
   test('검토 · 검증 일과 도구 목록을 정해 둔 일에서는 맡기지 않는다', () => {
     assert.equal(DelegationPolicy.mayDelegate(task(1, 0, { verifyOf: 't' })), false);
     assert.equal(DelegationPolicy.mayDelegate(task(0, 0, { chat: { review: true } })), false);
-    assert.equal(DelegationPolicy.mayDelegate(task(1, 0, {}, 'search_write')), false);
+    assert.equal(DelegationPolicy.mayDelegate(task(1, 0, {}, 'room_retro')), false);
     assert.equal(DelegationPolicy.mayDelegate(task(1)), true);
     assert.throws(
       () => DelegationPolicy.assertLimits(task(1, 0, { verifyOf: 't' }), 1, 0),

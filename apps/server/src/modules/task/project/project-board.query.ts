@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type Actor, BaseQuery, Database, ProjectAutomations } from '../../platform';
+import { type Actor, BaseQuery, Database } from '../../platform';
 import type { ProjectRow, ScheduleRow } from '../task.tables';
 import type { ProjectIdInput } from './project.input';
 import { ProjectQuery } from './project.query';
@@ -12,18 +12,13 @@ export class ProjectBoardQuery extends BaseQuery {
   constructor(
     db: Database,
     private readonly projects: ProjectQuery,
-    private readonly registry: ProjectAutomations,
   ) {
     super(db);
   }
 
   async automations(actor: Actor, req: ProjectIdInput): Promise<ProjectAutomationsView> {
     const project = await this.projects.rowOfOwner(actor, req.id);
-    const [schedules, modules] = await Promise.all([
-      this.schedulesOf(project),
-      this.registry.list(this.sql, project.kind, project.space_id),
-    ]);
-    return new ProjectAutomationsView(schedules, modules);
+    return new ProjectAutomationsView(await this.schedulesOf(project));
   }
 
   async overview(actor: Actor, req: ProjectIdInput): Promise<ProjectOverviewView> {
@@ -48,11 +43,7 @@ export class ProjectBoardQuery extends BaseQuery {
             AND (a.task_id IN (SELECT id FROM mine)
               OR a.chat_id IN (SELECT c.id FROM task.chats c
                 WHERE c.space_id = ${space} AND c.project_id = ${id})))::int AS waiting`;
-    const [schedules, modules] = await Promise.all([
-      this.schedulesOf(project),
-      this.registry.list(this.sql, project.kind, space),
-    ]);
-    const all = [...schedules.map((s) => s.enabled), ...modules.map((m) => m.enabled)];
+    const all = (await this.schedulesOf(project)).map((s) => s.enabled);
     return new ProjectOverviewView(row ?? { running: 0, watching: 0, waiting: 0 }, {
       enabled: all.filter(Boolean).length,
       total: all.length,

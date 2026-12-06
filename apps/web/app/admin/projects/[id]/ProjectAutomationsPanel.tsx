@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { when } from '../../../_task/labels';
 import { useProjectAutomations } from '../../../_task/live';
 
-// 프로젝트의 자동화 (docs/작업장.md 17.5, C-D6): 이 프로젝트 · 그 작업에 건 스케줄과, 뉴스레터면 검색의 반복 작업(수집 · 회차 · 판정 · 제안).
+// 프로젝트의 자동화 (docs/작업장.md 17.5, C-D6): 이 프로젝트 · 그 작업에 건 스케줄.
 // 줄을 누르면 그것을 고치는 화면. 새 자동화는 대화에서 Moda 에이전트에게 말한다 (propose_setting schedule)
 export function ProjectAutomationsPanel({ projectId }: { projectId: string }) {
   const automations = useProjectAutomations(projectId);
@@ -28,7 +28,6 @@ export function ProjectAutomationsPanel({ projectId }: { projectId: string }) {
                 </b>
                 <small>
                   {[
-                    a.source === 'module' ? a.when : null,
                     a.nextRunAt ? `다음 ${when(a.nextRunAt)}` : null,
                     a.lastRunAt ? `지난 ${when(a.lastRunAt)}` : '아직 안 돎',
                   ]

@@ -139,7 +139,7 @@ export class AccountModule implements OnModuleInit {
       const space = await this.spaces.info(actor);
       return [space.siteUrl, space.spaceId];
     });
-    // 회원 주소록 (작업장 W1a): search가 구독 메일 · 내 정보에서 부르는 쪽 트랜잭션으로 읽는다
+    // 회원 주소록 (작업장 W1a): workshop이 부르는 쪽 트랜잭션으로 읽는다
     this.directory.register({ profiles: (sql, ids) => MemberQuery.profiles(sql, ids) });
     // OIDC 서명 키 (작업장 W2c): 서버 키를 바꾸면 개인 키를 새 키로 다시 잠근다
     this.rotation.register('OIDC 서명 키', (actor) => this.oidc.resealKeys(actor));

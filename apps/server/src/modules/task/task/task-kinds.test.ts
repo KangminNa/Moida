@@ -11,14 +11,7 @@ import { TaskKinds } from './task-kinds';
 
 const ROOT = resolve(__dirname, '../../../../../..');
 const sorted = (list: readonly string[]) => [...list].sort();
-const NARROW = [
-  'search_write',
-  'search_judge',
-  'search_tune',
-  'search_collect',
-  'room_review',
-  'room_retro',
-];
+const NARROW = ['room_review', 'room_retro'];
 
 describe('작업 종류 목록', () => {
   test('필요한 권한은 에이전트가 가질 수 있는 권한이다 (agents.scopes의 값 목록)', () => {
@@ -54,16 +47,12 @@ describe('작업 종류 목록', () => {
       browse: 'moida-browse',
       code: 'moida-code',
       make: 'moida-make',
-      search_write: 'moida-newsletter',
-      search_judge: 'moida-search-judge',
-      search_tune: 'moida-search-tune',
-      search_collect: 'moida-search-collect',
       room_review: 'moida-room-review',
       room_retro: 'moida-room-retro',
     });
   });
 
-  test('도구를 좁힌 종류는 검색의 일 · 작업장 검토다 (Moida 3 S3 · S4, 작업장 W3e-2. 신고 검토는 2026-12-05 S9에 없앴다)', () => {
+  test('도구를 좁힌 종류는 작업장 검토 · 회고다 (작업장 W3e-2 · W4a. 신고 검토 · 검색의 일은 없앴다)', () => {
     assert.deepEqual(
       TaskKinds.toolsOf('room_review'),
       new Set([
@@ -82,35 +71,14 @@ describe('작업 종류 목록', () => {
       TaskKinds.toolsOf('room_retro'),
       new Set(['room', 'room_template', 'template_propose']),
     );
-    assert.deepEqual(
-      TaskKinds.toolsOf('search_write'),
-      new Set(['search_population', 'save_article']),
-    );
-    assert.deepEqual(
-      TaskKinds.toolsOf('search_judge'),
-      new Set(['search_judge_batch', 'save_judgments']),
-    );
-    assert.deepEqual(
-      TaskKinds.toolsOf('search_tune'),
-      new Set(['search_tune_batch', 'propose_search_trial', 'propose_golden']),
-    );
-    assert.deepEqual(
-      TaskKinds.toolsOf('search_collect'),
-      new Set(['search_collect_brief', 'read_url', 'save_card', 'finish_collect']),
-    );
     for (const kind of TaskKinds.NAMES.filter((k) => !NARROW.includes(k)))
       assert.equal(TaskKinds.toolsOf(kind), null, kind);
     for (const kind of TaskKinds.NAMES) assert.equal(TaskKinds.settingsOf(kind), null, kind);
   });
 
-  test('검색의 세 일은 대표가 맡고 그 일만 읽으며, API 키로만 도는 종류는 없다 (Moida 3 S3 · S4)', () => {
-    assert.deepEqual(TaskKinds.readsOf('search_write', { writeId: 'w1' }), ['w1']);
-    assert.deepEqual(TaskKinds.readsOf('search_write', { writeId: 3 }), []);
-    assert.deepEqual(TaskKinds.readsOf('search_judge', { runId: 'r1' }), ['r1']);
-    assert.deepEqual(TaskKinds.readsOf('search_tune', { runId: 'r2' }), ['r2']);
-    assert.deepEqual(TaskKinds.readsOf('search_collect', { collectId: 'c1' }), ['c1']);
+  test('담당을 비워 대표가 맡는 종류 · API 키로만 도는 종류는 지금 없다 (검색의 일은 2026-12-06에 없앴다)', () => {
     for (const kind of TaskKinds.NAMES) {
-      assert.equal(TaskKinds.forLead(kind), kind.startsWith('search_'), kind);
+      assert.equal(TaskKinds.forLead(kind), false, kind);
       assert.equal(TaskKinds.apiKeyOnly(kind), false, kind);
     }
   });

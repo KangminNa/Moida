@@ -58,7 +58,7 @@ export class OidcService extends BaseService {
             ? ['member', actor.id]
             : null;
     if (!subject && req.agentTicket === null)
-      return `/search/join?return=${encodeURIComponent(req.path)}`;
+      return `/w/signin?return=${encodeURIComponent(req.path)}`;
     const spaceId = !subject
       ? null
       : subject[0] === 'agent'

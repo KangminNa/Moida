@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { SearchSite } from '../../../testing/search-site';
+import { MemberSite } from '../../../testing/member-site';
 
 // 결과물 · 판 · 댓글 (docs/작업장.md 12.2 · 12.4 · 12.5): 주인과 회원이 같은 길을 쓰고 권한은 참여로 정한다.
 //   방문자 401 · 참여하지 않은 회원 404 · view는 읽기만 · comment는 댓글까지 · edit는 결과물 · 판까지
@@ -13,7 +13,7 @@ type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
-let site: SearchSite;
+let site: MemberSite;
 const mark = randomUUID().slice(0, 6);
 const PNG = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -39,7 +39,7 @@ async function member(roomId: string, role: string): Promise<TestUser> {
     await api.request('POST', '/api/grants', owner, {
       requestId: randomUUID(),
       roomId,
-      email: SearchSite.emailOf(name),
+      email: MemberSite.emailOf(name),
       role,
     }),
     201,
@@ -76,7 +76,7 @@ const post = (roomId: string, who: TestUser, title = '첫 글') =>
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await SearchSite.open(api, owner);
+  site = await MemberSite.open(api, owner);
 });
 after(() => api.close());
 

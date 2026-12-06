@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { SearchSite } from '../../../testing/search-site';
+import { MemberSite } from '../../../testing/member-site';
 import { OutboxWorker } from '../../platform';
 import { type CardFrame, CardRenderGateway, type CardSlots } from './card-render.gateway';
 
@@ -16,7 +16,7 @@ type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
-let site: SearchSite;
+let site: MemberSite;
 let worker: OutboxWorker;
 let runner: string;
 let render: CardRenderGateway;
@@ -91,7 +91,7 @@ async function member(roomId: string, role: string): Promise<TestUser> {
     await api.request('POST', '/api/grants', owner, {
       requestId: randomUUID(),
       roomId,
-      email: SearchSite.emailOf(name),
+      email: MemberSite.emailOf(name),
       role,
     }),
     201,
@@ -105,7 +105,7 @@ async function member(roomId: string, role: string): Promise<TestUser> {
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await SearchSite.open(api, owner);
+  site = await MemberSite.open(api, owner);
   worker = api.service(OutboxWorker);
   render = api.service(CardRenderGateway);
   const name = `card-runner-${randomUUID().slice(0, 6)}`;

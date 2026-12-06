@@ -758,3 +758,75 @@
   color: var(--muted);
   text-decoration: none;
 }
+
+/* 회원 가입 · 내 정보 · 약관 (2026-12-06 검색 화면에서 옮겼다) */
+.work-main > .member-card {
+  align-self: center;
+  border: 0;
+  border-radius: var(--radius-field);
+  background: var(--raised);
+}
+
+.member-hint {
+  margin: 0;
+  color: var(--muted);
+}
+
+.member-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.member-inline {
+  display: flex;
+  gap: 8px;
+}
+
+.member-inline .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.member-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.member-terms summary {
+  cursor: pointer;
+  color: var(--muted);
+}
+
+.member-facts {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 6px 16px;
+  margin: 0;
+}
+
+.member-facts dt {
+  color: var(--muted);
+}
+
+.member-facts dd {
+  margin: 0;
+}
+
+.member-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.member-term {
+  white-space: pre-wrap;
+  font-size: 0.875rem;
+  line-height: 1.6;
+}
+
+.member-term-page h1 {
+  font-size: 1.25rem;
+  margin: 0 0 4px;
+}

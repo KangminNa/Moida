@@ -109,7 +109,6 @@ describe('역할별 스킬 · 성장 점검', () => {
     const role = ok(await api.get('/api/skill-roles/writer', owner));
     const names = (role.skills as Json[]).map((s) => s.name);
     assert.equal(role.roleName, '글쓰기 에이전트');
-    assert.ok(names.includes('moida-newsletter'), '작가의 스킬 (moida-roles: writer)');
     assert.ok(names.includes('moida-work'), 'moida-roles가 없으면 모든 역할');
     assert.equal(names.includes('moida-code'), false, '다른 역할의 스킬은 빼고');
     assert.equal(names.includes('moida-runner'), false, '지시문 틀은 스킬 목록이 아니다');
@@ -133,7 +132,7 @@ describe('역할별 스킬 · 성장 점검', () => {
     assert.equal(made[0]?.agent_id, writer);
     assert.equal(made[0]?.priority, SkillReviews.PRIORITY);
     assert.match(String(made[0]?.instruction), /^# 스킬 점검: 글쓰기 에이전트/);
-    assert.match(String(made[0]?.instruction), /moida-newsletter/);
+    assert.match(String(made[0]?.instruction), /moida-work/);
     // 점검 일이 열려 있으면 더 만들지 않고, 점검 일 자체가 끝난 것은 세지 않는다
     await handler.handle(event(await doneTask()));
     assert.equal((await reviews()).length, 1);

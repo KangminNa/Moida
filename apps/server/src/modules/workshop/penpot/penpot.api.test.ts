@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { SearchSite } from '../../../testing/search-site';
+import { MemberSite } from '../../../testing/member-site';
 import { AgentLogins, Database, OutboxWorker } from '../../platform';
 import { ModaBrowserGateway } from './moda-browser.gateway';
 import { PenpotMcpGateway } from './penpot-mcp.gateway';
@@ -224,7 +224,7 @@ class FakePenpot {
 
 let api: ApiClient;
 let owner: TestUser;
-let site: SearchSite;
+let site: MemberSite;
 let worker: OutboxWorker;
 const penpot = new FakePenpot();
 const mark = randomUUID().slice(0, 6);
@@ -257,7 +257,7 @@ async function join(roomId: string, name: string, role: string): Promise<[TestUs
     await api.request('POST', '/api/grants', owner, {
       requestId: randomUUID(),
       roomId,
-      email: SearchSite.emailOf(name),
+      email: MemberSite.emailOf(name),
       role,
     }),
     201,
@@ -272,7 +272,7 @@ before(async () => {
   process.env.MOIDA_PENPOT_URL = penpot.origin;
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await SearchSite.open(api, owner);
+  site = await MemberSite.open(api, owner);
   worker = api.service(OutboxWorker);
 });
 after(async () => {
@@ -335,7 +335,7 @@ describe('Penpot로 열기 · 맞추기', () => {
   test('관리자가 열면 팀 · 프로젝트, 회원은 초대 받기 → 들어오면 프로젝트, 권한 · 빼기가 팀에 간다', async () => {
     const r = await room('design');
     const name = `Pen${mark}`;
-    const email = SearchSite.emailOf(name);
+    const email = MemberSite.emailOf(name);
     const [member, grant] = await join(r.id, name, 'edit');
     const teamsBefore = penpot.teams.size;
     await drain();

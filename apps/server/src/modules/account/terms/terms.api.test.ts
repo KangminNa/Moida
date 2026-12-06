@@ -2,19 +2,19 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, TestUser } from '../../../testing/api-client';
-import { SearchSite } from '../../../testing/search-site';
+import { MemberSite } from '../../../testing/member-site';
 
 // 회원 약관 · 개인정보처리방침 (Moida 3 S3, docs/작업장.md 12.1): 판을 추가만 하고 지금 판은 마지막 것.
 // 누구나 읽고(기본 도메인), 관리자만 쓴다. 둘 다 있어야 가입을 받는다(open)
 
 let api: ApiClient;
 let owner: TestUser;
-let site: SearchSite;
+let site: MemberSite;
 
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await SearchSite.open(api, owner);
+  site = await MemberSite.open(api, owner);
 });
 after(() => api.close());
 

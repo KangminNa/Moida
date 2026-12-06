@@ -13,7 +13,7 @@ import { MembersAdminView, MemberView } from './member.view';
 import { MemberSession } from './member-session';
 
 // 회원 읽기 (docs/작업장.md 12.1): 쿠키 → 요청자(ActorGuard), 내 정보(본인), 가입 보기(관리자),
-// 다른 모듈에 주는 메일 주소(platform MemberDirectory, search의 구독 메일 보내기)
+// 다른 모듈에 주는 메일 주소(platform MemberDirectory, 작업장의 참여 화면)
 @Injectable()
 export class MemberQuery extends BaseQuery {
   private static readonly RECENT = 50;

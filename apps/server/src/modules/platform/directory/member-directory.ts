@@ -13,8 +13,8 @@ interface MemberHandle {
   profiles(sql: Sql, ids: readonly string[]): Promise<Map<string, MemberProfile>>;
 }
 
-// 회원 주소록 (docs/작업장.md 12.1, W-D12): 회원은 account에 있고 검색의 구독 메일(search)이 보낼 때 주소가 든다.
-// search는 account를 가져오지 않으므로 account가 시작할 때 읽기를 등록하고 search가 부른다.
+// 회원 주소록 (docs/작업장.md 12.1, W-D12): 회원은 account에 있고 작업장(workshop)이 초대 · 참여 화면에서 주소를 읽는다.
+// workshop은 account를 가져오지 않으므로 account가 시작할 때 읽기를 등록하고 workshop이 부른다.
 // 주소는 보내는 순간에만 읽는다: 다른 모듈의 표 · 화면 · AI에 주소를 옮겨 두지 않는다 (platform은 누가 등록하는지 모른다)
 @Injectable()
 export class MemberDirectory {

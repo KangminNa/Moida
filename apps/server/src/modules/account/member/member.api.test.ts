@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { SearchSite } from '../../../testing/search-site';
+import { MemberSite } from '../../../testing/member-site';
 import { Database } from '../../platform';
 
 // 회원 가입 · 로그인 (작업장 W1a, 예전 검색 S3, docs/작업장.md 12.1): 비밀번호 없이 메일 → 6자리 코드 → 가입이자 로그인.
@@ -14,7 +14,7 @@ type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
-let site: SearchSite;
+let site: MemberSite;
 let db: Database;
 const mark = randomUUID().slice(0, 6);
 
@@ -27,13 +27,13 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   db = api.service(Database);
-  site = await SearchSite.open(api, owner);
+  site = await MemberSite.open(api, owner);
 });
 after(() => api.close());
 
 describe('회원 가입', () => {
   test('처음: 동의 없이 확인하면 422 consent_required, 동의하면 가입 + 쿠키', async () => {
-    const email = SearchSite.emailOf(`Join${mark}`);
+    const email = MemberSite.emailOf(`Join${mark}`);
     const code = await site.code(email.toUpperCase());
     const bare = await site.verify(email, code, null);
     assert.equal(bare.status, 422, bare.text);
@@ -44,15 +44,10 @@ describe('회원 가입', () => {
     const me = ok(await api.get('/api/members/me', reader));
     assert.equal(me.email, email);
     assert.ok(me.joinedAt);
-    // 검색의 내 정보는 같은 회원 쿠키로 (주소는 회원 주소록에서)
-    const search = ok(await api.get('/api/search/me', reader));
-    assert.equal(search.reader.email, email);
-    assert.equal(typeof search.quota.freeLeft, 'number');
-    assert.ok(search.quota.resetsAt);
   });
 
   test('낡은 약관 판에 동의하면 거절, 회원은 다시 동의하지 않는다', async () => {
-    const email = SearchSite.emailOf(`Old${mark}`);
+    const email = MemberSite.emailOf(`Old${mark}`);
     const code = await site.code(email);
     const now = await site.agree();
     const stale = await site.verify(email, code, { terms: now.terms + 5, privacy: now.privacy });
@@ -61,7 +56,7 @@ describe('회원 가입', () => {
   });
 
   test('틀린 코드 · 모양이 아닌 코드', async () => {
-    const email = SearchSite.emailOf(`Wrong${mark}`);
+    const email = MemberSite.emailOf(`Wrong${mark}`);
     const code = await site.code(email);
     const wrong = code === '000000' ? '111111' : '000000';
     assert.ok([400, 422].includes((await site.verify(email, wrong, await site.agree())).status));
@@ -73,8 +68,8 @@ describe('회원 가입', () => {
       'POST',
       '/api/members/code',
       TestUser.visitor,
-      { email: SearchSite.emailOf(`Ghost${mark}`) },
-      { 'x-forwarded-for': SearchSite.nextPlace() },
+      { email: MemberSite.emailOf(`Ghost${mark}`) },
+      { 'x-forwarded-for': MemberSite.nextPlace() },
     );
     assert.equal(res.status, 204);
   });
@@ -84,7 +79,7 @@ describe('회원 가입', () => {
       'POST',
       '/api/members/code',
       TestUser.visitor,
-      { email: SearchSite.emailOf(`Cross${mark}`) },
+      { email: MemberSite.emailOf(`Cross${mark}`) },
       { 'sec-fetch-site': 'cross-site' },
     );
     assert.equal(res.status, 403);
@@ -92,7 +87,7 @@ describe('회원 가입', () => {
       'POST',
       '/api/members/code',
       TestUser.visitor,
-      { email: SearchSite.emailOf(`Cross${mark}`) },
+      { email: MemberSite.emailOf(`Cross${mark}`) },
       { origin: 'https://evil.example.com' },
     );
     assert.equal(other.status, 403);
@@ -102,10 +97,9 @@ describe('회원 가입', () => {
     const reader = await site.reader(`Admin${mark}`);
     assert.equal((await api.get('/api/members/me')).status, 401);
     assert.ok([401, 403].includes((await api.get('/api/members/admin', reader)).status));
-    assert.ok([401, 403].includes((await api.get('/api/search/quota', reader)).status));
     const seen = ok(await api.get('/api/members/admin', owner));
     assert.ok(seen.total >= 1);
-    assert.ok((seen.recent as Json[]).some((r) => r.email === SearchSite.emailOf(`Admin${mark}`)));
+    assert.ok((seen.recent as Json[]).some((r) => r.email === MemberSite.emailOf(`Admin${mark}`)));
   });
 
   test('로그아웃하면 그 쿠키는 더 통하지 않는다', async () => {

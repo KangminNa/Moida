@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { SearchSite } from '../../../testing/search-site';
+import { MemberSite } from '../../../testing/member-site';
 
 // 참여자의 AI 토큰 (작업장 W3d, docs/작업장.md 14.4): 편집 권한 이상인 회원이 만들고(관리자 · 댓글 권한 403, 참여하지 않으면 404,
 // 방문자 401), 토큰은 /mcp에서 그 작업 하나와 작업장 도구 셋만 연다. 쓸 때마다 참여 권한을 다시 보고, 끊으면 바로 닫힌다
@@ -12,7 +12,7 @@ type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
-let site: SearchSite;
+let site: MemberSite;
 
 function ok(res: ApiResult, status = 200): Json {
   assert.equal(res.status, status, res.text);
@@ -28,7 +28,7 @@ async function room(): Promise<Json> {
 
 async function member(roomId: string, role: string): Promise<[TestUser, string]> {
   const name = `key${randomUUID().slice(0, 6)}`;
-  const email = SearchSite.emailOf(name);
+  const email = MemberSite.emailOf(name);
   const sent = ok(
     await api.request('POST', '/api/grants', owner, {
       requestId: randomUUID(),
@@ -61,7 +61,7 @@ async function tool(
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await SearchSite.open(api, owner);
+  site = await MemberSite.open(api, owner);
 });
 after(async () => {
   await api.close();
@@ -117,7 +117,6 @@ describe('참여자의 AI 토큰 (W3d)', () => {
       'room_design_code',
       'room_design_comment',
       'room_design_shot',
-      'room_publish',
       'room_put',
       'room_template',
     ]);

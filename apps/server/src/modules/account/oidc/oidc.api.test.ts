@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { SearchSite } from '../../../testing/search-site';
+import { MemberSite } from '../../../testing/member-site';
 import { AgentLogins, Database, Jws, type PublicJwk } from '../../platform';
 import { OidcClient } from './oidc-client.policy';
 
@@ -17,7 +17,7 @@ const PENPOT = 'http://127.0.0.1:9001';
 const CALLBACK = `${PENPOT}/api/auth/oidc/callback`;
 let api: ApiClient;
 let owner: TestUser;
-let site: SearchSite;
+let site: MemberSite;
 let secret: string;
 
 function ok(res: ApiResult, status = 200): Json {
@@ -65,7 +65,7 @@ before(async () => {
   process.env.MOIDA_PENPOT_URL = PENPOT;
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await SearchSite.open(api, owner);
+  site = await MemberSite.open(api, owner);
   secret = api.service(OidcClient).secret();
 });
 after(() => api.close());
@@ -168,7 +168,7 @@ describe('로그인 없음 · 회원', () => {
     const res = await api.get(authorizePath());
     assert.equal(res.status, 302);
     const to = new URL(res.location ?? '', api.baseUrl);
-    assert.equal(to.pathname, '/search/join');
+    assert.equal(to.pathname, '/w/signin');
     assert.ok(to.searchParams.get('return')?.startsWith('/oidc/authorize?'));
   });
 

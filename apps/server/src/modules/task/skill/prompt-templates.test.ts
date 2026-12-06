@@ -89,9 +89,9 @@ describe('PromptTemplates', () => {
       t.fill('lessons', {
         count: 1,
         notes: '-',
-        lessons: '- [moida-newsletter/L3] active · 도움 2',
+        lessons: '- [moida-make/L3] active · 도움 2',
       }),
-      /## 지금 스킬의 교훈[^\n]*\n- \[moida-newsletter\/L3\] active · 도움 2/,
+      /## 지금 스킬의 교훈[^\n]*\n- \[moida-make\/L3\] active · 도움 2/,
     );
     // 검토 루프 (Moda 2 S4a): 고치기 틀은 떨어진 단계와 횟수 · 방법 바꾸기를, Moda 판단 틀은 검사 · 검토 점수를 싣는다
     assert.match(
@@ -124,9 +124,9 @@ describe('PromptTemplates', () => {
       t.fill('result-review', {
         message: '-',
         answer: '-',
-        lessons: '- moida-newsletter/L3: 제목은 짧게',
+        lessons: '- moida-make/L3: 제목은 짧게',
       }),
-      /## 팀이 따랐다고 적은 교훈\n- moida-newsletter\/L3: 제목은 짧게/,
+      /## 팀이 따랐다고 적은 교훈\n- moida-make\/L3: 제목은 짧게/,
     );
     // 공개할 글 · 앱 화면과 검수 승인은 2026-12-05 S9에 앱과 함께 없앴다
     assert.doesNotMatch(

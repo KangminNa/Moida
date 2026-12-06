@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { pauseGateReviewer } from '../../../testing/gate-reviewer';
-import { SearchSite } from '../../../testing/search-site';
+import { MemberSite } from '../../../testing/member-site';
 import { Database } from '../../platform';
 
 // 회원의 대화 (작업장 W3c, docs/작업장.md 14.3): 대화 권한(talk)의 회원만 (관리자 · request 이하 403, 참여하지 않으면 404,
@@ -15,7 +15,7 @@ type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
-let site: SearchSite;
+let site: MemberSite;
 let db: Database;
 let runner: string;
 let restoreReviewer: (() => Promise<void>) | undefined;
@@ -43,7 +43,7 @@ async function member(roomId: string, role: string): Promise<TestUser> {
     await api.request('POST', '/api/grants', owner, {
       requestId: randomUUID(),
       roomId,
-      email: SearchSite.emailOf(name),
+      email: MemberSite.emailOf(name),
       role,
     }),
     201,
@@ -84,7 +84,7 @@ async function jobsFor(chatId: string, ownLogins: string[]): Promise<Json[]> {
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await SearchSite.open(api, owner);
+  site = await MemberSite.open(api, owner);
   db = api.service(Database);
   restoreReviewer = await pauseGateReviewer(db);
   runner = await api.connectDevice(owner, 'talk-runner');

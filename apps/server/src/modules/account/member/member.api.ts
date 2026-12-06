@@ -16,7 +16,7 @@ import { MemberSession } from './member-session';
 // 회원 가입 · 로그인 (docs/작업장.md 12.1). 기본 도메인에서만 (MemberPlace: siteSpaceId가 없으면 404)
 //   POST   api/members/code    { email } → 204 (늘 같음)
 //   POST   api/members/verify  { email, code, agree? } → 200 { email, joinedAt } + 쿠키. 처음인데 동의가 없으면 422 consent_required
-//   GET    api/members/me      회원: 주소 · 가입한 때 (검색의 남은 횟수는 api/search/me)
+//   GET    api/members/me      회원: 주소 · 가입한 때
 //   POST   api/members/logout  204
 //   DELETE api/members/me      탈퇴 204 (주소를 지우고 모든 로그인을 끝낸다)
 //   GET    api/members/admin   관리자: 가입 수 · 최근 가입

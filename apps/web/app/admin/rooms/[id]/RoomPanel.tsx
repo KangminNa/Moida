@@ -10,7 +10,6 @@ import { BriefPanel } from '../../../_workshop/BriefPanel';
 import { ROOM_KIND_LABELS } from '../../../_workshop/labels';
 import { useRoom } from '../../../_workshop/live';
 import { PenpotLink } from '../../../_workshop/PenpotLink';
-import { PublishPanel } from '../../../_workshop/PublishPanel';
 import { RequestsPanel } from '../../../_workshop/RequestsPanel';
 import { RoomBoard } from '../../../_workshop/RoomBoard';
 import type { Room } from '../../../_workshop/types';
@@ -34,7 +33,7 @@ export function RoomPanel({
   itemId,
 }: {
   id: string;
-  tab: 'board' | 'brief' | 'handoffs' | 'requests' | 'templates' | 'publish' | 'people';
+  tab: 'board' | 'brief' | 'handoffs' | 'requests' | 'templates' | 'people';
   /** 연 결과물 (주소의 ?item=) */
   itemId: string | null;
 }) {
@@ -184,13 +183,6 @@ export function RoomPanel({
         </a>
         <a
           className="section-tab"
-          href={`${here}?tab=publish`}
-          aria-current={tab === 'publish' ? 'page' : undefined}
-        >
-          발행
-        </a>
-        <a
-          className="section-tab"
           href={`${here}?tab=people`}
           aria-current={tab === 'people' ? 'page' : undefined}
         >
@@ -205,8 +197,6 @@ export function RoomPanel({
         <HandoffPanel room={room} />
       ) : tab === 'templates' ? (
         <RoomTemplates room={room} />
-      ) : tab === 'publish' ? (
-        <PublishPanel roomId={id} live canPlan={!room.archived} />
       ) : tab === 'requests' ? (
         <RequestsPanel roomId={id} live canAsk={false} />
       ) : (

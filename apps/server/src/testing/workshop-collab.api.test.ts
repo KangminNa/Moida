@@ -5,7 +5,7 @@ import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/pro
 import WebSocket from 'ws';
 import * as Y from 'yjs';
 import { ApiClient, type ApiResult, TestUser } from './api-client';
-import { SearchSite } from './search-site';
+import { MemberSite } from './member-site';
 
 // 글 같이 쓰기 (docs/작업장.md 13장, W2a): 웹소켓 /api/collab, 문서 "item:<결과물 id>".
 //   쿠키 없음 401 · 다른 사이트의 화면 403 · 참여하지 않은 회원 · 글이 아닌 결과물은 같은 거절(not_found)
@@ -16,7 +16,7 @@ type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
-let site: SearchSite;
+let site: MemberSite;
 const open: { destroy(): void }[] = [];
 
 function ok(res: ApiResult, status = 200): Json {
@@ -96,7 +96,7 @@ async function member(roomId: string, role: string): Promise<TestUser> {
     await api.request('POST', '/api/grants', owner, {
       requestId: randomUUID(),
       roomId,
-      email: SearchSite.emailOf(name),
+      email: MemberSite.emailOf(name),
       role,
     }),
     201,
@@ -109,7 +109,7 @@ async function member(roomId: string, role: string): Promise<TestUser> {
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await SearchSite.open(api, owner);
+  site = await MemberSite.open(api, owner);
 });
 after(async () => {
   for (const p of open) p.destroy();

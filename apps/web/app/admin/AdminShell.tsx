@@ -104,7 +104,7 @@ export function AdminShell({
           onClick={() => setDrawer(false)}
         />
         <ConsoleDock
-          here={('under' in section && section.under) || section.key}
+          here={section.key}
           pendingCount={pendingCount}
           siteName={siteName}
           logoUrl={logoUrl}

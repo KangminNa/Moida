@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { Actor } from './actor';
 import { BaseQuery } from './base-query';
 
-// 코드를 지운 스키마(modules.json retiredSchemas: 앱 · 커뮤니티, 2026-12-05 S9)의 표와 기록은 남는다 (원칙 2).
+// 코드를 지운 스키마(modules.json retiredSchemas: 앱 · 커뮤니티 2026-12-05 S9, 검색 2026-12-06)의 표와 기록은 남는다 (원칙 2).
 // 그 표가 가리키는 파일도 남도록 BlobStore.registerUse로 이 읽기를 등록한다 (platform이 지키는 쪽, 읽기만)
 @Injectable()
 export class RetiredBlobsQuery extends BaseQuery {
@@ -12,6 +12,7 @@ export class RetiredBlobsQuery extends BaseQuery {
     'app.page_revisions.files',
     'app.app_code_versions.files',
     'community.app_files.blob_hash',
+    'search.issue_images.blob_hash',
   ];
 
   /** hashes 가운데 남은 표가 가리키는 파일 */
@@ -27,7 +28,9 @@ export class RetiredBlobsQuery extends BaseQuery {
       SELECT f->>'blobHash' FROM app.app_code_versions v, jsonb_array_elements(v.files) f
       WHERE f->>'blobHash' = ANY(${list}::text[])
       UNION
-      SELECT blob_hash FROM community.app_files WHERE blob_hash = ANY(${list}::text[])`;
+      SELECT blob_hash FROM community.app_files WHERE blob_hash = ANY(${list}::text[])
+      UNION
+      SELECT blob_hash FROM search.issue_images WHERE blob_hash = ANY(${list}::text[])`;
     return rows.map((row) => row.hash);
   }
 }
