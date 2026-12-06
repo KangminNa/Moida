@@ -102,8 +102,7 @@ export class McpProbe {
         body: JSON.stringify(body),
       });
     } catch (error) {
-      const timedOut = (error as Error).name === 'TimeoutError';
-      throw new ProbeFailed(timedOut ? '15초 안에 답이 없어요' : '연결하지 못했어요');
+      throw new ProbeFailed(McpProbe.reasonOf(error));
     }
     if (res.status >= 300 && res.status < 400)
       throw new ProbeFailed('다른 주소로 넘겨서 따라가지 않았어요');
@@ -111,6 +110,20 @@ export class McpProbe {
       throw new ProbeFailed(`토큰을 확인해요 (${res.status})`);
     if (!res.ok) throw new ProbeFailed(`HTTP ${res.status}`);
     return res;
+  }
+
+  /**
+   * 요청이 나가지 못한 까닭 (2026-12-06). 프록시를 거치는 러너(서버 브라우저 옆)에서 허용 목록에 없는 호스트는
+   * 프록시가 터널을 거절하고 Node는 "Request was cancelled"만 남긴다. 그 밖에는 오류 코드(ENOTFOUND 등)만 붙인다
+   */
+  static reasonOf(error: unknown, proxied = Boolean(process.env.HTTPS_PROXY)): string {
+    if ((error as Error)?.name === 'TimeoutError') return '15초 안에 답이 없어요';
+    const cause = (error as { cause?: { code?: unknown; message?: unknown } })?.cause;
+    const message = typeof cause?.message === 'string' ? cause.message : '';
+    if (proxied && /cancel|tunnel|proxy|403/i.test(message))
+      return '프록시가 막았어요 (허용 목록에 이 호스트를 더해요)';
+    const code = typeof cause?.code === 'string' && /^[A-Z_]+$/.test(cause.code) ? cause.code : '';
+    return code ? `연결하지 못했어요 (${code})` : '연결하지 못했어요';
   }
 
   /** 응답 본문 (1MB까지, 넘으면 그만 읽는다): JSON 하나이거나 SSE의 data: 줄들 */

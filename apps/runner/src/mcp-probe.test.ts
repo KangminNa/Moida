@@ -129,3 +129,25 @@ describe('ExternalMcp의 도구 줄', () => {
     assert.equal(bare?.promptLines, '- x-linear (도구 목록은 MCP로 받습니다)');
   });
 });
+
+describe('McpProbe.reasonOf (나가지 못한 까닭)', () => {
+  const failed = (cause: object) => Object.assign(new TypeError('fetch failed'), { cause });
+
+  test('프록시를 거칠 때 터널 거절은 허용 목록을 가리킨다', () => {
+    const reason = McpProbe.reasonOf(failed({ message: 'Request was cancelled.' }), true);
+    assert.match(reason, /프록시가 막았어요/);
+  });
+
+  test('프록시 없이는 오류 코드만 붙인다', () => {
+    assert.equal(
+      McpProbe.reasonOf(failed({ code: 'ENOTFOUND', message: 'getaddrinfo ENOTFOUND x' }), false),
+      '연결하지 못했어요 (ENOTFOUND)',
+    );
+    assert.equal(McpProbe.reasonOf(new Error('x'), false), '연결하지 못했어요');
+  });
+
+  test('시간 초과', () => {
+    const timeout = Object.assign(new Error('t'), { name: 'TimeoutError' });
+    assert.equal(McpProbe.reasonOf(timeout, true), '15초 안에 답이 없어요');
+  });
+});

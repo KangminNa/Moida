@@ -67,11 +67,12 @@ describe('허용 목록', () => {
     assert.equal(allow.allows('example.com'), false);
   });
 
-  test('로그인된 브라우저 옆 러너의 허용 목록(egress/browser-allow.txt)은 모델 API만 (D5)', () => {
+  test('로그인된 브라우저 옆 러너의 허용 목록(egress/browser-allow.txt)은 모델 API와 켜 둔 원격 MCP만 (D5)', () => {
     const text = readFileSync(join(__dirname, '../../../egress/browser-allow.txt'), 'utf8');
     const allow = AllowList.parse(text);
     assert.equal(allow.allows('api.anthropic.com'), true);
     assert.equal(allow.allows('api.openai.com'), true);
+    assert.equal(allow.allows('api.githubcopilot.com'), true);
     for (const host of ['github.com', 'registry.npmjs.org', 'example.com', 'pastebin.com'])
       assert.equal(allow.allows(host), false, host);
   });
