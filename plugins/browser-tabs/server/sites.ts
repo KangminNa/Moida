@@ -20,7 +20,7 @@ import type { IntegrationRow, SiteRow } from './tables';
 import { AskedView, ClearedView, SiteListView, SiteView } from './views';
 
 // 브라우저 에이전트가 일하는 사이트 (2026-11-08)와 일 맡기기. 사이트(이름 · 시작 주소 · 허용 출처)를 등록하고,
-// 사이트에 일을 맡기거나(대상 browser_site) 둘러보기를 맡긴다(대상 없음). 작업은 코어가 만든다 (task:request).
+// 사이트에 일을 맡긴다(대상 browser_site, 2026-12-06 B4: 둘러보기는 없앴다). 작업은 코어가 만든다 (task:request).
 // 브라우저를 움직이는 건 서버 러너다(Playwright MCP + 결재된 클릭). 서버는 콘솔 화면 · 세션 지우기로만 브라우저에 붙는다.
 
 /** 출처 하나: http(s)://호스트[:포트] (경로 · 사용자 정보 없음). 허용 출처 목록은 https://*.도메인도 받는다 (OriginRule) */
@@ -56,7 +56,7 @@ function checkSite(site: SiteInput): SiteInput {
 }
 
 /**
- * 등록 없이 (2026-11-19 사용자 결정): 둘러보기가 사람이 해야 하는 화면(로그인 · 인증)을 만나면 그 주소의 출처로 사이트를 쓴다.
+ * 등록 없이 (2026-11-19 사용자 결정, 2026-12-05 B3부터 "이 화면에서 해 줘"): 관리자가 보던 화면의 주소 출처로 사이트를 쓴다.
  * 그 출처를 가진 사이트가 있으면 그것, 없으면 만든다 (이름은 호스트, 시작 주소는 출처의 첫 화면). 관리자는 사이트를 미리
  * 등록하지 않고, 로그인 승인으로 그 사이트를 쓰게 된다. 허용 출처는 그 출처 하나. 화면이 다른 출처(CDN)의 파일을 쓰면 일이 막힌 출처를
  * 승인으로 더하거나(origins.ts, 2026-11-29) 관리자가 사이트 편집에서 넓힌다.
@@ -288,33 +288,6 @@ export class RequestBrowse extends Command<AskInput> {
         targetKind: SITE_TARGET,
         targetId: site.id,
         baseVersion: site.version,
-      }),
-    );
-    return new AskedView(requestId);
-  }
-}
-
-/**
- * POST /api/p/browser-tabs/explore { requestId, instruction, agentId? }: 둘러보기를 맡긴다 (관리자).
- * 대상이 없는 browse 작업: 러너가 일마다 새 빈 컨텍스트(로그인 없음, 내부 주소 막힘)로 공개 사이트를 연다
- */
-export class RequestExplore extends Command<AskInput> {
-  readonly name = 'requestExplore';
-  readonly allow = Operation.OWNER;
-
-  input(raw: unknown): AskInput {
-    return this.fields(raw, (f) => askOf(f, raw, false));
-  }
-
-  async run(work: Work, actor: Actor, input: AskInput): Promise<AskedView> {
-    const requestId = `browser-tabs:${input.requestId}`;
-    work.record(
-      new DomainEvent('task.task.requested', 1, actor.requireSpace(), {
-        requestId,
-        kind: BROWSE_KIND,
-        title: titleOf('둘러보기', input.instruction),
-        instruction: input.instruction,
-        agentId: input.agentId,
       }),
     );
     return new AskedView(requestId);

@@ -13,7 +13,6 @@ import type { BrowserSlot } from './browser-slot';
 import { BrowserStop, BrowserStopProblem } from './browser-stop';
 import { BrowserUnavailable } from './browser-tabs';
 import { CdpGate } from './cdp-gate';
-import { ExploreProxy } from './explore-proxy';
 import { HelpCalls } from './help-calls';
 import { IntegrationExec } from './integration-exec';
 import type { Job } from './job';
@@ -40,8 +39,8 @@ type Note = (event: RunEvent) => void;
 
 // 브라우저 작업(browse)의 앞뒤 (2차 3단계 서버 브라우저 목표, 2026-11-14). AI는 Playwright MCP로 채우기까지만 하고,
 // 마지막 버튼 · 로그인은 러너(AI 없음)가 한다.
-//   앞: browser_job으로 어디서 돌지 받는다. 둘러보기면 내부 주소를 막는 프록시를 띄우고(ExploreProxy) 여럿이 함께 돈다.
-//       사이트 일이면 브라우저 자리(BrowserSlot)를 잡고 지금 탭을 기억한다. 로그인이 필요하다고 적혀 있으면 AI 없이 로그인 결재로
+//   앞: browser_job으로 어디서 돌지 받는다 (사이트 일만, 둘러보기는 2026-12-06 B4에 없앴다).
+//       브라우저 자리(BrowserSlot)를 잡고 지금 탭을 기억한다. 로그인이 필요하다고 적혀 있으면 AI 없이 로그인 결재로
 //   뒤: AI가 단계마다 찍은 화면을 올린다(browser_shot_save). browser-stop.json이 있으면
 //       final_click → 그 탭에서 버튼을 다시 찾아 지문 · 화면과 함께 붙잡고(browser_click_hold) 클릭 결재를 올린다
 //       login → 로그인 화면을 남기고(browser_login_needed) 로그인 결재를 올린다 ("로그인했어요"면 같은 작업이 처음부터 이어서)
@@ -54,8 +53,6 @@ type Note = (event: RunEvent) => void;
 // 결재는 AI가 아니라 러너가 올린다: 지문과 화면이 있어야 승인 뒤에 "같은 버튼"을 확인할 수 있다 (ClickRunner가 누른다).
 export class BrowseStage implements SandboxStage {
   private static readonly STOPPING = '러너가 멈춰요';
-  private static readonly EXPLORE_STOP =
-    '둘러보기에서는 누르거나 출처를 더하지 않아요 (멈춘 자리는 두고 끝내요)';
 
   readonly workspaceRoom = null;
   readonly needsOutputs = false;
@@ -63,10 +60,9 @@ export class BrowseStage implements SandboxStage {
   private plan: BrowseJob | null = null;
   /** 이 일의 자리 (단계 화면 폴더) */
   private dir: string | null = null;
-  private proxy: ExploreProxy | null = null;
   /** 잡은 브라우저 자리를 놓는다 (사이트 일만) */
   private free: (() => void) | null = null;
-  /** 차례와 화면 알리기 (대화 옆 칸, 사이트 일 · 둘러보기 모두) */
+  /** 차례와 화면 알리기 (대화 옆 칸) */
   private turn: SiteTurn | null = null;
   /**
    * AI가 뜨기 전에 열려 있던 탭: AI가 새로 연 탭을 먼저 본다. 끝날 때 이 밖의 탭은 이 일이 연 것이라 닫는다
@@ -131,14 +127,6 @@ export class BrowseStage implements SandboxStage {
     const { site } = this.plan;
     const turn = new SiteTurn(this.slot, LiveCalls.of(this.config), this.job.taskId);
     this.turn = turn;
-    if (site === null) {
-      this.proxy = await ExploreProxy.start();
-      note(new RunEvent(RunEvent.READ, '둘러보기: 로그인 없는 새 창 (내부 주소는 막혀요)', 0));
-      // 둘러보기도 대화 옆 칸에 보인다 (2026-12-01): 일이 시작한 뒤 생긴 탭을 이 일이 잡아 알린다. 탭을 못 읽으면 알리지 않는다
-      const opened = await this.pages.tabs(signal).catch(() => null);
-      if (opened) turn.follow(this.pages, null, new Set(opened.map((t) => t.id)));
-      return null;
-    }
     // 같은 사이트는 차례로 (SiteTurn, 2026-11-30)
     this.free = await turn.take(site.startUrl, signal);
     if (this.free === null) return RunEnding.release(BrowseStage.STOPPING);
@@ -188,28 +176,22 @@ export class BrowseStage implements SandboxStage {
     }
   }
 
-  /** AI에게 줄 일: 사이트 · 둘러보기 단락(지시문 틀 site)과 Playwright MCP를 띄울 자리 */
+  /** AI에게 줄 일: 사이트 단락(지시문 틀 site)과 Playwright MCP를 띄울 자리 */
   aiJob(prompts: PromptPack): Job {
     const { plan, dir } = this;
     if (plan === null || dir === null) return this.job;
     const site = plan.site;
     const part = prompts.fill('site', {
-      explore: site === null,
-      name: site?.name ?? null,
-      start: site?.startUrl ?? null,
-      origins: site?.origins.join(', ') ?? null,
+      name: site.name,
+      start: site.startUrl,
+      origins: site.origins.join(', '),
       held: plan.held?.pageUrl ?? null,
       plan: plan.clickPlan?.summary ?? null,
       left: plan.clickPlan?.left ?? null,
       uploaded: plan.uploaded?.line ?? null,
       helped: plan.helped?.line(this.helpedUrl) ?? null,
     });
-    const browse = new BrowsePlan(
-      site?.origins ?? [],
-      join(dir, 'steps'),
-      this.proxy?.url ?? null,
-      this.gate?.url ?? null,
-    );
+    const browse = new BrowsePlan(site.origins, join(dir, 'steps'), this.gate?.url ?? null);
     const build = plan.build ? `\n\n${SiteBuild.part(prompts, plan.build)}` : '';
     return this.job.withBrowse(browse, part + build);
   }
@@ -241,7 +223,7 @@ export class BrowseStage implements SandboxStage {
       this.blocked = await this.tap.ship(this.server.siteTools, this.job.taskId, note, gated);
     this.tap = null;
     // 사이트 도구 굳히기: 남긴 파일로 시험을 돌려 채점받는다. 통과하면 읽기 도구는 서버가 바로 켜고, 그 밖은 켜기 결재 (SiteBuild)
-    if (this.plan?.build && this.plan.site) {
+    if (this.plan?.build) {
       const exec = new IntegrationExec(this.config.browserUrl ?? '', this.host);
       const build = new SiteBuild(this.server.siteTools, exec, this.job.taskId);
       const built = await build.finish(
@@ -263,14 +245,11 @@ export class BrowseStage implements SandboxStage {
       if (!(error instanceof BrowserStopProblem)) throw error;
       return failed(`멈춘 자리를 읽지 못했어요: ${error.message}`);
     }
-    const site = this.plan?.site ?? null;
-    if (stop === null) return done;
-    // 사람이 해야 하는 화면: 사이트 일이면 AI가 연 탭을, 둘러보기면 유지 프로필에 같은 주소를 열어 (등록 없이, 2026-11-19)
+    if (stop === null || this.plan === null) return done;
+    const { site } = this.plan;
+    // 사람이 해야 하는 화면: AI가 연 탭을 남겨 관리자가 거기서 로그인한다
     if (stop.kind === 'login') {
-      const origin = new URL(stop.pageUrl).origin;
-      const tab = site
-        ? await this.tabOf(stop.pageUrl, signal)
-        : await this.login.tab(stop.pageUrl, [origin], signal).catch(() => null);
+      const tab = await this.tabOf(stop.pageUrl, signal);
       this.keepTab = tab?.id ?? null;
       const asked = this.needLogin(
         stop.pageUrl,
@@ -282,12 +261,6 @@ export class BrowseStage implements SandboxStage {
         stop.form,
       );
       return (await asked) ?? done;
-    }
-    if (site === null) {
-      // 둘러보기의 창은 일이 끝나면 사라져 함께 볼 탭이 없다: 막힌 까닭을 실패로 알린다 (대표가 사이트 일로 다시 맡긴다)
-      if (stop.kind === 'help') return failed(`둘러보기에서 막혔어요: ${stop.help?.reason ?? ''}`);
-      note(new RunEvent(RunEvent.ERROR, BrowseStage.EXPLORE_STOP, 0));
-      return done;
     }
     // 같이 하기는 러너의 기기 토큰으로 남긴다 (browser_help_needed, StopHold.help)
     const { serverUrl } = this.config;
@@ -327,7 +300,7 @@ export class BrowseStage implements SandboxStage {
     await this.gate?.close();
     this.gate = null;
     // 이 일이 연 탭을 닫는다 (성공 · 실패 · 시간 초과 · 취소 모두, 자리를 놓기 전에). 승인을 기다리는 탭 하나만 남긴다.
-    // 사이트 일만: 둘러보기의 탭은 Playwright MCP가 끝나면 빈 컨텍스트째 사라진다. 닫지 못해도 일은 그대로
+    // 닫지 못해도 일은 그대로
     const { jobTabs, before } = this;
     if (jobTabs && before !== null && this.free !== null) {
       this.before = null;
@@ -338,8 +311,6 @@ export class BrowseStage implements SandboxStage {
     }
     this.free?.();
     this.free = null;
-    await this.proxy?.close();
-    this.proxy = null;
     if (this.dir) await rm(this.dir, { recursive: true, force: true });
   }
 

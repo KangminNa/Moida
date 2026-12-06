@@ -98,7 +98,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
    * 위임할 수 있는 일의 종류. 받는 에이전트의 권한으로 할 수 있어야 한다 (SCOPES).
    * code는 code 작업에서만: 하위 작업은 위 작업의 저장소를 물려받고 경로만 좁힌다 (CodeScope)
    * make는 재료 없이 지시만 (2026-11-14): 주인이 고른 재료(파일 · 위키)는 물려주지 않는다 (payload.make 없음)
-   * browse는 대상(browser_site)이 있으면 그 사이트, 없으면 둘러보기. 맡기는 쪽도 비공개를 읽지 못해야 한다 (DelegationPolicy)
+   * browse는 대상(browser_site)이 꼭 있어야 한다 (TaskKinds.assertTarget, 2026-12-06 B4: 둘러보기는 없앴다)
    */
   static readonly DELEGABLE = TaskKinds.DELEGABLE;
   /** 실행 기록의 종류 */

@@ -8,7 +8,7 @@ import { JobTabs } from './job-tabs';
 import { TestChromium } from './testing/test-chromium';
 
 // 사이트 일이 연 탭의 수명 (실제 Chromium, 2026-11-30): 일이 끝나면 그 일이 연 기본 프로필의 탭만 닫고,
-// 승인을 기다리는 탭은 남겼다가 같은 작업이 다시 끝날 때 · 클릭이 끝날 때 · 오래되면 닫는다. 빈 컨텍스트(둘러보기)의 탭은 건드리지 않는다.
+// 승인을 기다리는 탭은 남겼다가 같은 작업이 다시 끝날 때 · 클릭이 끝날 때 · 오래되면 닫는다. 빈 컨텍스트(탭 읽기)의 탭은 건드리지 않는다.
 
 describe('사이트 일의 탭 닫기 (실제 Chromium)', { skip: TestChromium.skip }, () => {
   let chromium: TestChromium;
@@ -133,7 +133,7 @@ describe('사이트 일의 탭 닫기 (실제 Chromium)', { skip: TestChromium.s
     assert.deepEqual(tabs.keptTabs(), []);
   });
 
-  test('빈 컨텍스트(둘러보기 · 탭 읽기)의 탭은 건드리지 않는다', async () => {
+  test('빈 컨텍스트(탭 읽기)의 탭은 건드리지 않는다', async () => {
     const tabs = new JobTabs(new BrowserHost(chromium.endpoint));
     const start = await ids();
     const info = (await (await fetch(`${chromium.endpoint}/json/version`)).json()) as {

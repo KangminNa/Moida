@@ -2,7 +2,7 @@ import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import type { Props, Site } from './browser-types';
 import { SiteOrigins } from './SiteOrigins';
 
-// 사이트(로그인된 프로필로 일할 곳)와 둘러보기(로그인 없는 새 창) 맡기기. 사이트마다 로그인 필요 표시와 세션 지우기.
+// 사이트(로그인된 프로필로 일할 곳) 맡기기. 사이트마다 로그인 필요 표시와 세션 지우기.
 
 const originsOf = (text: string): string[] =>
   text
@@ -55,7 +55,6 @@ export function Sites({ call, notify }: Props) {
 
   return (
     <section className="stack" aria-label="사이트">
-      <Explore call={call} notify={notify} />
       <form className="panel" onSubmit={add}>
         <b>사이트 등록</b>
         <label className="field">
@@ -107,45 +106,6 @@ export function Sites({ call, notify }: Props) {
         </ul>
       )}
     </section>
-  );
-}
-
-/** 둘러보기: 로그인 없는 새 창으로 공개 사이트를 조사한다 (내부 주소는 막힌다) */
-function Explore({ call, notify }: Props) {
-  const [instruction, setInstruction] = useState('');
-  const [busy, setBusy] = useState(false);
-
-  async function ask(event: FormEvent) {
-    event.preventDefault();
-    setBusy(true);
-    const reply = await call('POST', 'explore', { requestId: crypto.randomUUID(), instruction });
-    setBusy(false);
-    if (!reply.ok) return notify(reply.message);
-    setInstruction('');
-    notify('둘러보기를 맡겼어요. 작업 메뉴에서 진행을 볼 수 있어요');
-  }
-
-  return (
-    <form className="panel" onSubmit={ask}>
-      <b>둘러보기</b>
-      <label className="field">
-        <span>조사할 것</span>
-        <textarea
-          required
-          rows={4}
-          value={instruction}
-          placeholder="예: 14인치 노트북 세 모델의 가격과 무게를 비교해 주세요"
-          onChange={(e) => setInstruction(e.target.value)}
-        />
-      </label>
-      <p className="note">
-        로그인 없는 새 창으로 공개 사이트만 열어요. 이 서버 · 내부망 주소는 막혀 있고 제출 · 결제는
-        하지 않아요
-      </p>
-      <button type="submit" className="cta small fit" disabled={busy || instruction === ''}>
-        맡기기
-      </button>
-    </form>
   );
 }
 

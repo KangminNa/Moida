@@ -120,6 +120,13 @@ export class TaskService extends BaseService {
     // 대상 없이 맡긴 browse 일은 관리자가 보던 화면의 사이트 일로 (B3, 이 화면 참조)
     const refs = await this.query.refsOf(actor);
     const subtasks = req.subtasks.map((s) => s.onScreen(refs));
+    // 대상이 꼭 있어야 하는 종류(browse)는 이 화면으로 채운 뒤에도 대상이 없으면 거절 (B4: 둘러보기는 없앴다)
+    TaskKinds.assertTarget(
+      subtasks.map((s) => ({
+        kind: String(s.fields.kind ?? Task.GENERAL),
+        targetKind: s.fields.target_kind,
+      })),
+    );
     // 대상 종류를 등록한 기능 패키지의 위임 지킴이가 먼저 본다 (플러그인 API 0.9: 읽기만, 트랜잭션 밖. 거절은 RuleViolation)
     await this.guardTargets(actor, subtasks);
     // 작업장 범위의 일(W3b)은 일반 · 만들기 일만 맡긴다
@@ -285,6 +292,7 @@ export class TaskService extends BaseService {
   private async open(actor: Actor, spaceId: string, req: CreateTaskInput): Promise<Task> {
     const task = Task.open(spaceId, req.requestId, req.fields, new Date());
     TaskKinds.assertReady([String(req.fields.kind)], this.plugins.packageTools());
+    TaskKinds.assertTarget([{ kind: String(req.fields.kind), targetKind: req.fields.target_kind }]);
     // 만들기의 재료 결과물은 트랜잭션 밖에서 미리 본다. 그사이 휴지통에 가면 러너가 받을 때 빼고 기록한다
     const materials = task.makeMaterials;
     if (materials !== null && materials.outputs.length > 0)

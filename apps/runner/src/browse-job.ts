@@ -1,5 +1,6 @@
 import { ButtonRef } from './browser-page';
 import type { Json } from './json';
+import { ToolRefused } from './mcp-client';
 import { SiteBuildPlan } from './site-build';
 
 /** 브라우저 작업의 사이트 (browser_job). 결재 · 로그인 필요의 대상이다 */
@@ -74,14 +75,15 @@ export class ClickPlan {
 }
 
 // browser_job의 답: 러너가 빌린 browse 작업이 어디서 도는지 (browser-tabs 패키지가 작업의 대상으로 정한다).
-// 사이트 일(대상 browser_site · browser_click)이면 사이트 값과 로그인 필요, 대상이 없으면 둘러보기.
+// 사이트 일(대상 browser_site · browser_click)의 사이트 값과 로그인 필요. 대상 없는 일은 받지 않는다 (B4).
 // 서버가 걸렀지만 러너도 출처 모양만 본다: http(s)://호스트[:포트], 경로 없음
 export class BrowseJob {
   private static readonly ORIGIN = /^https?:\/\/[^/\s;]+$/i;
+  /** 대상 없는 browse 일의 실패 까닭 */
+  static readonly NO_EXPLORE = '둘러보기는 없앴어요. 사이트를 골라 맡겨요';
 
   private constructor(
-    /** 둘러보기면 null */
-    readonly site: BrowseSite | null,
+    readonly site: BrowseSite,
     readonly loginNeeded: boolean,
     readonly held: HeldPage | null,
     /** 사이트 도구를 굳히는 일이면 그 몫 (2026-11-16 MCP 2단계, SiteBuild) */
@@ -97,31 +99,31 @@ export class BrowseJob {
   ) {}
 
   static from(body: Json): BrowseJob {
-    const site = body.field('site') ? body.child('site') : null;
+    // 대상 없는 일(둘러보기)은 2026-12-06 B4에 없앴다: 새 서버는 browser_job에서 거절하고, 옛 서버의 답도 여기서 막는다
+    if (!body.field('site')) throw new ToolRefused('rule', BrowseJob.NO_EXPLORE);
+    const site = body.child('site');
     const held = body.field('held') ? body.child('held') : null;
     const plan = body.field('click_plan') ? body.child('click_plan') : null;
     const up = body.field('uploaded') ? body.child('uploaded') : null;
     const help = body.field('helped') ? body.child('helped') : null;
     const here = body.field('here') ? body.child('here') : null;
     return new BrowseJob(
-      site === null
-        ? null
-        : new BrowseSite(
-            site.text('id'),
-            site.number('version'),
-            site.text('name'),
-            site.text('start_url'),
-            site.texts('origins').filter((o) => BrowseJob.ORIGIN.test(o)),
-          ),
+      new BrowseSite(
+        site.text('id'),
+        site.number('version'),
+        site.text('name'),
+        site.text('start_url'),
+        site.texts('origins').filter((o) => BrowseJob.ORIGIN.test(o)),
+      ),
       body.flag('login_needed'),
       held === null
         ? null
         : new HeldPage(held.text('click_id'), held.text('page_url'), held.text('tab_id')),
-      site === null ? null : SiteBuildPlan.from(body),
-      site === null || plan === null
+      SiteBuildPlan.from(body),
+      plan === null
         ? null
         : new ClickPlan(plan.text('id'), plan.text('summary'), plan.number('left')),
-      site === null || up === null
+      up === null
         ? null
         : new UploadedPage(
             up.text('page_url'),
@@ -129,21 +131,15 @@ export class BrowseJob {
             up.text('field'),
             up.texts('files'),
           ),
-      site === null || help === null
+      help === null
         ? null
         : new HelpedPage(
             help.text('page_url'),
             help.optionalText('tab_id') ?? '',
             help.text('reason'),
           ),
-      site === null || here === null
-        ? null
-        : new HerePage(here.text('tab_id'), here.text('page_url')),
+      here === null ? null : new HerePage(here.text('tab_id'), here.text('page_url')),
     );
-  }
-
-  get explore(): boolean {
-    return this.site === null;
   }
 }
 

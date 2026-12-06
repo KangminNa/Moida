@@ -40,7 +40,12 @@ describe('참조 읽기', () => {
     const general = got.brief(PACK, false);
     assert.match(general, /여행 메모 \(비공개\): 위키 · get_wiki의 wiki_id 0190a000/);
     assert.match(general, /read_url로 읽기 · https:\/\/example\.com\/a/);
-    assert.match(general, /서버 브라우저로 열 주소 · https:\/\/shop\.example\.com/);
+    assert.match(
+      general,
+      /read_url로 읽기 · https:\/\/shop\.example\.com/,
+      '옛 서버 브라우저 주소도 읽기로 (B4)',
+    );
+    assert.doesNotMatch(general, /서버 브라우저로 열 주소/);
     assert.match(
       general,
       /report\.pdf \(비공개\): 결과물 파일 \(id .*\) · 이 일에서는 열 수 없습니다/,

@@ -182,7 +182,7 @@ export class BrowserScreenGateway extends BaseGateway {
   }
 
   /**
-   * 로그인된 프로필(기본 컨텍스트)에서 하려고 빈 탭을 새로 열어 쓰고 닫는다 (/json/list의 탭은 둘러보기 컨텍스트일 수 있다).
+   * 로그인된 프로필(기본 컨텍스트)에서 하려고 빈 탭을 새로 열어 쓰고 닫는다 (/json/list의 탭은 빈 컨텍스트(에이전트의 읽기)일 수 있다).
    * 콘솔 화면은 빈 탭을 따라가지 않는다 (screen-stream.ts)
    */
   private inBlank<T>(use: (send: Send) => Promise<T>): Promise<T> {

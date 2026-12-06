@@ -100,7 +100,7 @@ const STEP_LABELS: Record<NonNullable<LiveJob['step']>['kind'], string> = {
 /** 명령이 이만큼 없으면 생각하는 중 */
 export const THINKING_MS = 5_000;
 
-/** AI가 쓰는 동안의 단계. 관문이 없는 일(둘러보기)은 단계를 모른다 */
+/** AI가 쓰는 동안의 단계. 관문이 없는 일은 단계를 모른다 */
 export function stepLabel(job: LiveJob | null, now: number): string {
   const step = job?.step;
   if (!step) return '일하는 중';

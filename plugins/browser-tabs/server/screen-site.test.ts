@@ -22,11 +22,10 @@ test('이 사이트를 가리키는 이 화면 참조면 그 탭', () => {
   });
 });
 
-test('다른 사이트 · 출처 밖 주소 · 맞지 않는 탭 id · 사이트 없음이면 null (새 탭에서)', () => {
+test('다른 사이트 · 출처 밖 주소 · 맞지 않는 탭 id 이면 null (새 탭에서)', () => {
   assert.equal(screenHereOf({ refs: [ref({ id: 'site-2' })] }, site), null);
   assert.equal(screenHereOf({ refs: [ref({ url: 'https://evil.example/' })] }, site), null);
   assert.equal(screenHereOf({ refs: [ref({ tab: '../x' })] }, site), null);
-  assert.equal(screenHereOf({ refs: [ref()] }, null), null);
   assert.equal(
     screenHereOf({ refs: [{ kind: 'url', url: 'https://shop.example.com/' }] }, site),
     null,

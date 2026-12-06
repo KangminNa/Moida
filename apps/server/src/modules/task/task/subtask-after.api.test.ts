@@ -227,8 +227,24 @@ describe('거절', () => {
     const [write, browser] = members as [Json, Json];
     ok(await api.request('POST', '/api/plugins/browser-tabs/enable', owner));
     t.after(() => api.request('POST', '/api/plugins/browser-tabs/disable', owner));
+    // browse는 사이트가 있어야 맡긴다 (2026-12-06 B4)
+    const site = ok(
+      await api.request('POST', '/api/p/browser-tabs/sites', owner, {
+        name: '순서 시험 사이트',
+        startUrl: 'https://after-test.example/',
+        origins: ['https://after-test.example'],
+      }),
+    ) as Json;
     const res = await tool(token, 'delegate_task', {
-      subtasks: [order(write, 'w1'), order(browser, 'b1', { kind: 'browse', after: ['w1'] })],
+      subtasks: [
+        order(write, 'w1'),
+        order(browser, 'b1', {
+          kind: 'browse',
+          after: ['w1'],
+          target_kind: 'browser_site',
+          target_id: site.id,
+        }),
+      ],
     });
     assert.equal(res.ok, true, JSON.stringify(res.body));
     assert.equal((res.body.subtasks as Json[]).length, 1, '바로 만든 것은 앞 일 하나');

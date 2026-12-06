@@ -11,7 +11,7 @@ import { clickPlans, clicks, integrations, sites } from './schema';
 import type { ClickRow, ClickStatus, IntegrationRow, SiteRow } from './tables';
 
 // 브라우저 작업(browse) 하나가 어디서 도는지: 작업의 대상이 사이트(browser_site)면 그 사이트, 클릭(browser_click, 클릭 결재에서
-// 고쳐 달라로 다시 온 일)이면 그 클릭의 사이트, 사이트 도구(browser_integration, 굳히기)면 그 도구의 사이트, 대상이 없으면 둘러보기.
+// 고쳐 달라로 다시 온 일)이면 그 클릭의 사이트, 사이트 도구(browser_integration, 굳히기)면 그 도구의 사이트. 대상이 없는 일은 받지 않는다 (2026-12-06 B4: 둘러보기는 없앴다).
 // 코어의 표는 읽지 않고 임대 확인(work.leased)이 주는 대상만 본다.
 
 /** 코어의 일 종류 */
@@ -41,9 +41,9 @@ const CLICK_DONE = 'plugin.browser_tabs.click_done';
 /** 열린 클릭 (작업 하나에 하나뿐, DB의 부분 유일 인덱스) */
 export const OPEN_CLICK: readonly ClickStatus[] = ['held', 'approved', 'clicking'];
 
-/** 작업이 도는 자리: 사이트 일이면 사이트(와 앞에서 붙잡은 클릭 · 굳히는 도구), 둘러보기면 모두 null */
+/** 작업이 도는 자리: 사이트(와 앞에서 붙잡은 클릭 · 굳히는 도구) */
 export type BrowsePlace = {
-  site: SiteRow | null;
+  site: SiteRow;
   held: ClickRow | null;
   integration: IntegrationRow | null;
 };
@@ -55,10 +55,13 @@ export async function leasedBrowse(work: Work, taskId: string): Promise<LeasedWo
   return job;
 }
 
-/** 작업의 대상으로 자리를 찾는다. 지운 사이트 · 모르는 대상은 거절 */
+/** 대상 없는 browse 일 (B4 전에 쌓인 둘러보기): 러너가 받으면 이 글로 실패한다 */
+export const NO_EXPLORE = '둘러보기는 없앴어요. 사이트를 골라 맡겨요';
+
+/** 작업의 대상으로 자리를 찾는다. 대상 없음 · 지운 사이트 · 모르는 대상은 거절 */
 export async function placeOf(work: Work, actor: Actor, job: LeasedWork): Promise<BrowsePlace> {
   const space = actor.requireSpace();
-  if (job.targetKind === null) return { site: null, held: null, integration: null };
+  if (job.targetKind === null) throw new RuleViolation(NO_EXPLORE);
   let held: ClickRow | null = null;
   let integration: IntegrationRow | null = null;
   let siteId: string | null = null;
@@ -81,9 +84,7 @@ export async function placeOf(work: Work, actor: Actor, job: LeasedWork): Promis
 
 /** 사이트 일이어야 하는 도구 (로그인 필요 · 클릭 붙잡기) */
 export async function siteOfJob(work: Work, actor: Actor, taskId: string): Promise<SiteRow> {
-  const { site } = await placeOf(work, actor, await leasedBrowse(work, taskId));
-  if (!site) throw new RuleViolation('둘러보기에서는 누르거나 로그인하지 않아요');
-  return site;
+  return (await placeOf(work, actor, await leasedBrowse(work, taskId))).site;
 }
 
 /** http(s) 주소 칸 (모양만) */

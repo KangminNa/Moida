@@ -13,7 +13,7 @@ import { integrations, sites } from './schema';
 // 통과하는 길 둘:
 //   · 그 대표가 최근 TRIED_MINUTES 안에 그 사이트의 도구를 불러 봤다 (runs: 실패했거나 모양이 안 맞아 브라우저가 필요해진 경우)
 //   · 지시에 그 도구의 이름을 적었다 (도구로 할 수 없는 일: 사이트를 바꾸는 일 · 도구가 못 읽는 것. 왜 못 쓰는지 함께 적는다)
-// 읽기만 하고(코어의 트랜잭션 밖), 거절은 RuleViolation의 글로 대표에게 돌아간다. 둘러보기(대상 없음)는 지킴이를 지나지 않는다
+// 읽기만 하고(코어의 트랜잭션 밖), 거절은 RuleViolation의 글로 대표에게 돌아간다. 대상 없는 browse는 코어가 먼저 거절한다 (B4)
 
 type GuardInput = { targetId: string; instruction: string; agentId: string };
 const TRIED_MINUTES = 30;

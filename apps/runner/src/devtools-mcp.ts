@@ -43,7 +43,7 @@ export class DevtoolsMcp {
     if (!cli || job.runToken === null) return null;
     if (job.sandboxed) return new DevtoolsMcp(cli, null);
     const plan = job.isBrowse ? job.browse : null;
-    if (plan && !plan.explore && plan.gate !== null) return new DevtoolsMcp(cli, plan.gate);
+    if (plan && plan.gate !== null) return new DevtoolsMcp(cli, plan.gate);
     return null;
   }
 

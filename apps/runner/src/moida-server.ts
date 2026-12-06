@@ -294,7 +294,7 @@ export class MoidaServer {
     return `${body.text('status')} · 판 ${body.number('seq')}`;
   }
 
-  /** browser-tabs: 빌린 browse 작업이 어디서 도는지 (사이트 · 둘러보기). 패키지가 꺼져 있거나 사이트가 없으면 ToolRefused */
+  /** browser-tabs: 빌린 browse 작업이 어디서 도는지 (사이트). 패키지가 꺼져 있거나 대상 · 사이트가 없으면 ToolRefused */
   async browserJob(taskId: string, stop?: AbortSignal): Promise<BrowseJob> {
     return BrowseJob.from(await this.mcp.call('browser_job', { task_id: taskId }, 0, stop));
   }

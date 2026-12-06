@@ -18,17 +18,17 @@ import { ClaudeCli } from './claude-cli';
 import { ClaudeStream } from './claude-stream';
 import { CodexCli } from './codex-cli';
 import { CodexStream } from './codex-stream';
-import { ExploreProxy } from './explore-proxy';
 import { Job } from './job';
 import { Json } from './json';
+import { ToolRefused } from './mcp-client';
 import { RunnerAbility } from './runner-ability';
 import { RunnerConfig } from './runner-config';
 import { REPO_PROMPTS } from './testing/repo-prompts';
 import { TestChromium } from './testing/test-chromium';
 
-// 브라우저 작업(browse): browser_job의 답으로 사이트 · 둘러보기를 정하고, 그 일에만 Playwright MCP를 붙이고,
+// 브라우저 작업(browse): browser_job의 답으로 사이트를 정하고(대상 없는 일은 거절, B4), 그 일에만 Playwright MCP를 붙이고,
 // 격리 검사가 그 일에만 playwright를 허락한다. 실제 시험은 진짜 Chromium + 진짜 Playwright MCP로 본다:
-// 사이트 일은 허용 출처만 열리고 MCP가 끝나도 채운 탭이 남는다(결재된 클릭의 전제), 둘러보기는 로그인 쿠키가 없고 내부 주소가 막히며 끝나면 사라진다.
+// 사이트 일은 허용 출처만 열리고 MCP가 끝나도 채운 탭이 남는다(결재된 클릭의 전제).
 
 const browseJob = (kind = 'browse') =>
   Job.from(
@@ -48,10 +48,10 @@ const SITE = {
 };
 /** 러너가 사이트 일로 받은 작업 (BrowseStage.aiJob이 하는 일) */
 const siteJob = (origins: readonly string[], outputDir = '/tmp/steps', job = browseJob()) =>
-  job.withBrowse(new BrowsePlan(origins, outputDir, null), '# 사이트');
+  job.withBrowse(new BrowsePlan(origins, outputDir), '# 사이트');
 
 describe('브라우저 작업의 설정 (러너)', () => {
-  test('browser_job의 답: 사이트 일은 사이트 값(모양이 틀린 출처는 버림) · 로그인 필요 · 붙잡은 페이지, 대상이 없으면 둘러보기', () => {
+  test('browser_job의 답: 사이트 일은 사이트 값(모양이 틀린 출처는 버림) · 로그인 필요 · 붙잡은 페이지, 대상이 없으면 거절 (B4)', () => {
     const site = BrowseJob.from(
       Json.of({
         mode: 'site',
@@ -60,12 +60,14 @@ describe('브라우저 작업의 설정 (러너)', () => {
         held: { click_id: 'c1', page_url: 'https://blog.example/write?d=1', tab_id: 'T1' },
       }),
     );
-    assert.equal(site.explore, false);
-    assert.deepEqual(site.site?.origins, ['https://blog.example']);
+    assert.deepEqual(site.site.origins, ['https://blog.example']);
     assert.equal(site.loginNeeded, true);
     assert.equal(site.held?.pageUrl, 'https://blog.example/write?d=1');
-    const explore = BrowseJob.from(Json.of({ mode: 'explore', site: null, held: null }));
-    assert.deepEqual([explore.explore, explore.site, explore.held], [true, null, null]);
+    assert.throws(
+      () => BrowseJob.from(Json.of({ mode: 'explore', site: null, held: null })),
+      (e: Error) => e instanceof ToolRefused && e.message === BrowseJob.NO_EXPLORE,
+      '옛 서버의 둘러보기 답은 받지 않는다',
+    );
     assert.equal(site.clickPlan, null, '옛 서버 · 계획 없음');
     const planned = BrowseJob.from(
       Json.of({
@@ -86,9 +88,8 @@ describe('브라우저 작업의 설정 (러너)', () => {
     );
   });
 
-  test('지시문 틀 site: 사이트 일 · 붙잡은 페이지 · 둘러보기', () => {
+  test('지시문 틀 site: 사이트 일 · 붙잡은 페이지', () => {
     const site = REPO_PROMPTS.fill('site', {
-      explore: false,
       name: '블로그',
       start: 'https://blog.example/write',
       origins: 'https://blog.example',
@@ -100,7 +101,6 @@ describe('브라우저 작업의 설정 (러너)', () => {
     assert.match(site, /"stop": "click_plan"/, '여러 번 누르는 일은 계획으로 멈춘다');
     assert.doesNotMatch(site, /승인된 누르기 계획/);
     const planned = REPO_PROMPTS.fill('site', {
-      explore: false,
       name: '지도',
       start: 'https://map.example',
       origins: 'https://map.example',
@@ -113,9 +113,6 @@ describe('브라우저 작업의 설정 (러너)', () => {
     assert.doesNotMatch(site, /browser_run/, 'browser_run은 지웠다 (2026-12-03 D7)');
     assert.match(site, /"stop": "upload"/, '파일 올리기는 browser-stop.json으로 멈춘다');
     assert.match(site, /돌려주면[\s\S]*browser_snapshot/, '사람이 돌려주면 화면을 다시 읽는다');
-    const explore = REPO_PROMPTS.fill('site', { explore: true });
-    assert.match(explore, /# 둘러보기/);
-    assert.doesNotMatch(explore, /# 사이트/);
     const job = siteJob(['https://blog.example']);
     const prompt = job.prompt(REPO_PROMPTS, false);
     assert.match(prompt, /# 할 일[\s\S]*# 사이트/);
@@ -154,19 +151,14 @@ describe('브라우저 작업의 설정 (러너)', () => {
       '--output-dir',
       '/tmp/steps',
     ]);
-    const explore = BrowserMcp.for(
-      browseJob().withBrowse(new BrowsePlan([], '/tmp/e', 'http://127.0.0.1:4567'), '# 둘러보기'),
-      'http://127.0.0.1:9222',
+    assert.equal(
+      BrowserMcp.for(
+        browseJob().withBrowse(new BrowsePlan([], '/tmp/e'), '#'),
+        'http://127.0.0.1:9222',
+      ),
+      null,
+      '허용 출처가 없으면 띄우지 않는다',
     );
-    assert.deepEqual(explore?.args.slice(1), [
-      '--cdp-endpoint',
-      'http://127.0.0.1:9222',
-      '--isolated',
-      '--proxy-server',
-      'http://127.0.0.1:4567',
-      '--output-dir',
-      '/tmp/e',
-    ]);
   });
 
   test('Claude · Codex 설정: 브라우저 작업에만 playwright를 더한다 (작업 토큰은 moida에만)', () => {
@@ -201,7 +193,7 @@ describe('브라우저 작업의 설정 (러너)', () => {
   test('관문이 있으면 --allowed-origins 없이 관문으로만 붙고, 관문이 없으면 --allowed-origins (2026-12-03 D7)', () => {
     const gated = BrowserMcp.for(
       browseJob().withBrowse(
-        new BrowsePlan(['https://blog.example'], '/tmp/steps', null, 'http://127.0.0.1:7777'),
+        new BrowsePlan(['https://blog.example'], '/tmp/steps', 'http://127.0.0.1:7777'),
         '# 사이트',
       ),
       'http://127.0.0.1:9222',
@@ -210,7 +202,7 @@ describe('브라우저 작업의 설정 (러너)', () => {
     assert.equal(gated.endpoint, 'http://127.0.0.1:7777');
     assert.equal(gated.args.includes('--allowed-origins'), false);
     const bare = BrowserMcp.for(
-      browseJob().withBrowse(new BrowsePlan(['https://blog.example'], '/tmp/steps', null), '#'),
+      browseJob().withBrowse(new BrowsePlan(['https://blog.example'], '/tmp/steps'), '#'),
       'http://127.0.0.1:9222',
     );
     assert.ok(bare);
@@ -401,7 +393,7 @@ describe('브라우저 작업 (실제 Chromium + Playwright MCP)', { skip: TestC
     const job = siteJob([allowedUrl], join(work, 'steps'));
     const plan = job.browse as BrowsePlan;
     const browser = BrowserMcp.for(
-      job.withBrowse(new BrowsePlan(plan.origins, plan.outputDir, null, gate.url), '# 사이트'),
+      job.withBrowse(new BrowsePlan(plan.origins, plan.outputDir, gate.url), '# 사이트'),
       chromium.endpoint,
     );
     assert.ok(browser);
@@ -432,7 +424,7 @@ describe('브라우저 작업 (실제 Chromium + Playwright MCP)', { skip: TestC
     const job = siteJob([allowedUrl], join(work, 'steps'));
     const plan = job.browse as BrowsePlan;
     const browser = BrowserMcp.for(
-      job.withBrowse(new BrowsePlan(plan.origins, plan.outputDir, null, gate.url), '#'),
+      job.withBrowse(new BrowsePlan(plan.origins, plan.outputDir, gate.url), '#'),
       chromium.endpoint,
     );
     assert.ok(browser);
@@ -447,52 +439,6 @@ describe('브라우저 작업 (실제 Chromium + Playwright MCP)', { skip: TestC
       mcp.close();
       await gate.close();
       host.close();
-    }
-  });
-
-  test('둘러보기: 새 빈 창이라 로그인 쿠키가 없고, 내부 주소는 프록시가 막고, 끝나면 창이 사라진다', async () => {
-    // 로그인된 프로필(기본 컨텍스트)에 허용 사이트의 쿠키를 심는다
-    await fetch(`${chromium.endpoint}/json/new?${allowedUrl}/login`, { method: 'PUT' });
-    await pause(500);
-    // 시험의 사이트도 127.0.0.1이라, 다른 출처(otherUrl)만 내부 주소처럼 막는 규칙으로 본다
-    const otherPort = Number(new URL(otherUrl).port);
-    const proxy = await ExploreProxy.start((_, port) => port === otherPort);
-    const hitsBefore = otherHits;
-    const browser = BrowserMcp.for(
-      browseJob().withBrowse(new BrowsePlan([], join(work, 'steps'), proxy.url), '# 둘러보기'),
-      chromium.endpoint,
-    );
-    assert.ok(browser);
-    const mcp = await start(browser);
-    try {
-      const opened = await mcp.tool('browser_navigate', { url: `${allowedUrl}/explore` });
-      assert.match(opened, /Page Title: 허용/);
-      const sent = await mcp.tool('browser_evaluate', {
-        function: "() => document.querySelector('#c').textContent",
-      });
-      assert.match(sent, /"쿠키:"/, '로그인된 프로필의 쿠키가 가지 않는다');
-      assert.ok(
-        (await chromium.openUrls()).includes(`${allowedUrl}/explore`),
-        '둘러보기 창이 열려 있다',
-      );
-      const blocked = await mcp.tool('browser_navigate', { url: `${otherUrl}/` });
-      assert.doesNotMatch(blocked, /다른 출처/);
-      assert.equal(otherHits, hitsBefore, '막힌 주소에 요청이 가지 않았다');
-      mcp.close();
-      await pause(1_000);
-      const left = await chromium.openUrls();
-      assert.equal(
-        left.some((u) => u.endsWith('/explore') || u.startsWith('chrome-error:')),
-        false,
-        'MCP가 끝나면 그 창도 사라진다',
-      );
-      assert.ok(
-        (await chromium.openUrls()).includes(`${allowedUrl}/login`),
-        '로그인된 프로필의 탭은 그대로',
-      );
-    } finally {
-      mcp.close();
-      await proxy.close();
     }
   });
 });

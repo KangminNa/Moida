@@ -128,7 +128,7 @@ describe('사이트 차례 · 탭 알리기', () => {
     assert.deepEqual(told.at(-1), { help: true }, '같이 하기로 멈춤 (한 번만)');
   });
 
-  test('둘러보기: 일이 시작한 뒤 생긴 탭을 잡고, 다른 일이 잡은 탭은 알리지 않는다', () => {
+  test('관문 없는 일: 일이 시작한 뒤 생긴 탭을 잡고, 다른 일이 잡은 탭은 알리지 않는다', () => {
     const tab = (id: string) => ({ id, url: `https://a.com/${id}` }) as BrowserTab;
     const before = new Set(['0']);
     assert.equal(SiteTurn.claim([tab('0'), tab('1')], before, 'a')?.id, '1');

@@ -80,7 +80,6 @@ export function RefPicker({
 }) {
   const [tab, setTab] = useState<'library' | 'url'>('library');
   const [url, setUrl] = useState('');
-  const [browser, setBrowser] = useState(false);
   const [uploading, setUploading] = useState(false);
   const goodUrl = /^https?:\/\/\S+$/i.test(url.trim());
 
@@ -133,14 +132,6 @@ export function RefPicker({
             value={url}
             onChange={(e) => setUrl(e.target.value)}
           />
-          <label className="row">
-            <input
-              type="checkbox"
-              checked={browser}
-              onChange={(e) => setBrowser(e.target.checked)}
-            />
-            서버 브라우저로 열기 (로그인 · 누르기가 필요한 사이트)
-          </label>
           <button
             type="button"
             className="cta small fit"
@@ -151,11 +142,11 @@ export function RefPicker({
                 id: null,
                 title: url.trim(),
                 url: url.trim(),
-                browser,
+                // 주소는 read_url로만 읽는다 (서버 브라우저로 열기는 2026-12-06 B4에 둘러보기와 함께 없앴다)
+                browser: false,
                 image: false,
               });
               setUrl('');
-              setBrowser(false);
             }}
           >
             넣기

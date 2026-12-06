@@ -9,12 +9,12 @@ import type { ClickPlanRow, ClickRow, HelpRow, IntegrationRow, ShotRow, SiteRow 
 export type ShotMeta = Omit<ShotRow, 'image'>;
 
 /**
- * browser_job의 답: 사이트 일인지 둘러보기인지, 사이트의 값, 로그인이 필요한지, 앞에서 붙잡은 페이지,
+ * browser_job의 답: 사이트 일(mode는 늘 site, 옛 러너를 위해 남긴다), 사이트의 값, 로그인이 필요한지, 앞에서 붙잡은 페이지,
  * 사이트 도구를 굳히는 일이면 그 몫(build, 2026-11-16). 굳히기도 사이트 일이라 build를 모르는 러너는 보통 사이트 일로 돈다
  */
 export class JobView {
   constructor(
-    private readonly site: Readonly<SiteRow> | null,
+    private readonly site: Readonly<SiteRow>,
     private readonly held: Readonly<ClickRow> | null,
     private readonly build: BuildPartView | null = null,
     /** 승인된 누르기 계획 (F2, 2026-11-21) */
@@ -30,17 +30,15 @@ export class JobView {
   toJSON() {
     const { site, held, helped } = this;
     return {
-      mode: site ? 'site' : 'explore',
-      site: site
-        ? {
-            id: site.id,
-            version: site.version,
-            name: site.name,
-            start_url: site.start_url,
-            origins: site.origins,
-          }
-        : null,
-      login_needed: site?.login_needed_at != null,
+      mode: 'site',
+      site: {
+        id: site.id,
+        version: site.version,
+        name: site.name,
+        start_url: site.start_url,
+        origins: site.origins,
+      },
+      login_needed: site.login_needed_at != null,
       held: held ? { click_id: held.id, page_url: held.page_url, tab_id: held.tab_id } : null,
       build: this.build?.toJSON() ?? null,
       click_plan: this.plan ? new PlanPartView(this.plan).toJSON() : null,

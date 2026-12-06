@@ -123,9 +123,9 @@ describe('SiteBuildPlan', () => {
     assert.match(String(job.build?.last), /버전 2[\s\S]*- b: \$\.p: number/);
     assert.deepEqual(job.build?.errors, ['표를 찾지 못했어요']);
     assert.equal(
-      BrowseJob.from(Json.of({ build: body.field('build') })).build,
+      BrowseJob.from(Json.of({ site: body.field('site'), build: null })).build,
       null,
-      '둘러보기에는 없다',
+      '굳히기가 아니면 없다',
     );
   });
 });

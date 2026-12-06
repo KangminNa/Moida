@@ -22,6 +22,7 @@ interface JobAgent
 //   agent      "lead"면 담당을 비워 맡겨도 공간의 대표(Moda)가 맡는다 (만들 때 정함, 2026-12-04 검색 S3 search_write)
 //   billing    "api_key"면 API 키로 로그인한 엔진에서만 빌려 준다 (구독 자격은 남에게 여는 쓰임에 쓰지 않는다, 원칙 9)
 //   reads      payload의 이 칸들(id 글자)을 작업 토큰의 읽기 허락으로 봉인한다 (그 일의 대상 하나에만 닿게, 검색 글 일의 writeId)
+//   target     "required"면 대상(target_kind)이 있어야 만들고 맡긴다 (assertTarget, 2026-12-06 B4: browse는 사이트 일만, 둘러보기는 없앴다)
 //   recorded   false면 에이전트의 일이어도 작업 세션에 원문 · 인수인계 메모를 남기지 않는다 (세션 정리: 정리 일이 또 정리할 세션이 되지 않게,
 //              기획서 결정 2026-11-17). 에이전트 없는 일도 남기지 않는다
 // Task는 여기서 목록을 만든다. 시험이 권한 이름 · 스킬 폴더를 맞춰 보고, 러너 시험이 러너가 아는 종류가 다 있는지 본다.
@@ -48,6 +49,7 @@ export class TaskKinds {
         agent?: string;
         reads?: readonly string[];
         billing?: 'api_key';
+        target?: 'required';
       }
     >
   >;
@@ -169,6 +171,20 @@ export class TaskKinds {
       if (plugin && !running.some((t) => t.name === plugin.tool))
         throw new RuleViolation(
           `${kind} 일은 ${plugin.name} 플러그인이 동작해야 해요. 설정 › 플러그인에서 켜 주세요`,
+        );
+    }
+  }
+
+  /**
+   * 대상이 꼭 있어야 하는 종류(task-kinds.json의 target)를 대상 없이 만들거나 맡기면 RuleViolation.
+   * browse는 사이트 일만 한다 (2026-12-06 B4: 둘러보기를 없앴다). 위임에서는 이 화면 참조로 채운 뒤에 본다
+   */
+  static assertTarget(orders: readonly { kind: string; targetKind: unknown }[]): void {
+    for (const { kind, targetKind } of orders) {
+      const need = (TaskKinds.ALL as Record<string, { target?: string }>)[kind]?.target;
+      if (need === 'required' && (typeof targetKind !== 'string' || targetKind === ''))
+        throw new RuleViolation(
+          `${kind} 일은 사이트가 있어야 해요 (browser_sites에서 고르거나, 관리자가 이 화면에서 맡겨요)`,
         );
     }
   }

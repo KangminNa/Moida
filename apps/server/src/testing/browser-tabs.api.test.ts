@@ -5,7 +5,7 @@ import { Database, DomainEvent, Outbox, OutboxWorker } from '../modules/platform
 import { ApiClient, TestUser } from './api-client';
 
 // 기능 패키지 browser-tabs의 브라우저 에이전트 (2차 3단계 서버 브라우저 목표, 2026-11-14).
-// 사이트 일 · 둘러보기 맡기기, 러너의 browser_job · 단계 화면 · 로그인 필요 · 결재된 클릭(붙잡기 → 승인 → 누르기 · 바뀜),
+// 사이트 일 맡기기(둘러보기는 2026-12-06 B4에 없앴다), 러너의 browser_job · 단계 화면 · 로그인 필요 · 결재된 클릭(붙잡기 → 승인 → 누르기 · 바뀜),
 // 세션 지우기, 브라우저 일의 위임 규칙(대표 · 에이전트 모두 맡긴다, 2026-11-28). 보는 사람별: 방문자 · write 기기 · 러너(쥔 · 쥐지 않은) · 에이전트 · 관리자.
 // 브라우저는 없다 (러너 쪽은 apps/runner의 단위 · 통합 테스트가 진짜 Chromium으로 본다).
 
@@ -179,12 +179,11 @@ after(async () => {
 });
 
 describe('브라우저 에이전트: 관리자 입구', () => {
-  test('방문자 · write 기기는 사이트 · 둘러보기 · 클릭 · 화면 · 세션 지우기를 못 한다 (403)', async () => {
+  test('방문자 · write 기기는 사이트 · 클릭 · 화면 · 세션 지우기를 못 한다 (403)', async () => {
     const id = randomUUID();
     const calls = [
       ['GET', `${BASE}/sites`, undefined],
       ['POST', `${BASE}/sites`, SITE],
-      ['POST', `${BASE}/explore`, { requestId: randomUUID(), instruction: '가격 비교' }],
       ['POST', `${BASE}/sites/${id}/clear-session`, {}],
       ['GET', `${BASE}/clicks`, undefined],
       ['GET', `${BASE}/clicks/${id}`, undefined],
@@ -272,94 +271,27 @@ describe('브라우저 에이전트: 관리자 입구', () => {
     assert.equal(bad.status, 400, bad.text);
   });
 
-  test('둘러보기를 맡기면 대상 없는 browse 작업이 되고, 러너에게는 explore. 누르기는 거절', async () => {
-    const mark = randomUUID().slice(0, 8);
-    ok(
-      await api.request('POST', `${BASE}/explore`, owner, {
-        requestId: randomUUID(),
-        instruction: `노트북 가격 비교 ${mark}`,
-        agentId,
-      }),
-    );
-    await drain();
-    const job = await leased(mark);
-    const task = job.task as Json;
-    assert.equal(task.kind, 'browse');
-    assert.match(String(task.title), /^둘러보기: 노트북 가격 비교/);
-    assert.equal((job.target as Json | null)?.kind ?? null, null);
-    const plan = await tool(runner, 'browser_job', { task_id: task.id });
-    assert.deepEqual(plan.body, {
-      mode: 'explore',
-      site: null,
-      login_needed: false,
-      held: null,
-      build: null,
-      click_plan: null,
-      uploaded: null,
-      helped: null,
-      here: null,
+  test('둘러보기는 없앴다 (B4): explore는 404, 대상 없는 browse는 만들지 못하고, 그 전에 쌓인 일은 browser_job이 거절', async () => {
+    const gone = await api.request('POST', `${BASE}/explore`, owner, {
+      requestId: randomUUID(),
+      instruction: '노트북 가격 비교',
     });
-    const held = await hold(String(task.id));
-    assert.equal(held.ok, false);
-    assert.match(JSON.stringify(held.body), /둘러보기에서는/);
-  });
-
-  test('등록 없이 (2026-11-19): 둘러보기가 로그인 화면을 만나면 그 출처로 사이트가 생기고, "로그인했어요" 뒤에 같은 작업이 사이트 일로 이어진다', async () => {
-    const mark = randomUUID().slice(0, 8);
-    ok(
-      await api.request('POST', `${BASE}/explore`, owner, {
-        requestId: randomUUID(),
-        instruction: `shop-${mark}.example에서 내 주문 목록 정리`,
-        agentId,
-      }),
-    );
-    await drain();
-    const job = await leased(mark);
-    const taskId = String((job.task as Json).id);
-    const page = `https://shop-${mark}.example/login?next=/orders`;
-    const noticed = await tool(runner, 'browser_login_needed', {
-      task_id: taskId,
-      page_url: page,
-      page_title: '로그인',
-      image: JPEG,
+    assert.equal(gone.status, 404, gone.text);
+    const made = await api.request('POST', '/api/tasks', owner, {
+      requestId: randomUUID(),
+      kind: 'browse',
+      instruction: '노트북 가격 비교',
+      agentId,
     });
-    assert.equal(noticed.ok, true, JSON.stringify(noticed.body));
-    assert.equal(noticed.body.site_name, `shop-${mark}.example`);
-    const made = (ok(await api.get(`${BASE}/sites`, owner)).sites as Json[]).find(
-      (s) => s.id === noticed.body.site_id,
-    ) as Json;
-    assert.deepEqual(
-      [made.startUrl, made.origins, made.loginNeededAt !== null],
-      [`https://shop-${mark}.example/`, [`https://shop-${mark}.example`], true],
-    );
-    // 같은 출처면 같은 사이트를 쓴다 (또 만들지 않는다)
-    const again = await tool(runner, 'browser_login_needed', { task_id: taskId, page_url: page });
-    assert.equal(again.body.site_id, noticed.body.site_id);
-
-    const asked = await tool(String(job.run_token), 'request_approval', {
-      request_id: `login-${taskId}`,
-      action: 'browser.site.login',
-      target_kind: 'browser_site',
-      target_id: noticed.body.site_id,
-      target_version: noticed.body.site_version,
-      note: `로그인 필요: shop-${mark}.example`,
-    });
-    assert.equal(asked.ok, true, JSON.stringify(asked.body));
-    await decide(
-      ok(await api.get(`/api/approvals/${asked.body.approval_id}`, owner)),
-      'revise',
-      '로그인했어요',
-    );
-    assert.equal((await taskOf(taskId)).status, 'queued');
-    const back = await leased(mark);
-    assert.deepEqual(back.target, {
-      kind: 'browser_site',
-      id: noticed.body.site_id,
-      version: noticed.body.site_version,
-    });
+    assert.equal(made.status, 422, made.text);
+    assert.match(made.text, /browse 일은 사이트가 있어야 해요/);
+    // B4 전에 대기열에 쌓인 둘러보기: 대상을 지운 일로 흉내 낸다
+    const { taskId } = await siteJob(await newSite());
+    await api.service(Database).sql`
+      UPDATE task.tasks SET target_kind = NULL, target_id = NULL, base_version = NULL WHERE id = ${taskId}`;
     const plan = await tool(runner, 'browser_job', { task_id: taskId });
-    assert.equal(plan.body.mode, 'site', '로그인된 브라우저의 사이트 일로 이어진다');
-    assert.equal(plan.body.login_needed, false);
+    assert.equal(plan.ok, false);
+    assert.match(JSON.stringify(plan.body), /둘러보기는 없앴어요/);
   });
 });
 
@@ -1497,10 +1429,22 @@ describe('로그인 카드 (2026-11-19)', () => {
     });
     assert.equal(refused.status, 422, refused.text);
 
-    const explore = async (instruction: string) => {
+    // 저절로 만든 사이트 (B3 "이 화면에서 해 줘"의 screen/site, 둘러보기는 2026-12-06 B4에 없앴다)
+    const host = `mall-${randomUUID().slice(0, 6)}.co.kr`;
+    const page = `https://www.${host}/member/login`;
+    const auto = ok(
+      await api.request('POST', `${BASE}/screen/site`, owner, { tab: 'B'.repeat(32), url: page }),
+    ) as Json;
+    const autoSite = (ok(await api.get(`${BASE}/sites`, owner)).sites as Json[]).find(
+      (x) => x.id === auto.siteId,
+    ) as Json;
+    // 사이트 일의 제목에 사이트 이름이 붙으니, 도메인이 지시에 없는 경우를 보려고 이름을 바꿔 둔다
+    await api.service(Database).sql`
+      UPDATE browser_tabs.sites SET name = '쇼핑몰' WHERE id = ${String(autoSite.id)}`;
+    const ask = async (instruction: string) => {
       const mark = randomUUID().slice(0, 8);
       ok(
-        await api.request('POST', `${BASE}/explore`, owner, {
+        await api.request('POST', `${BASE}/sites/${autoSite.id}/tasks`, owner, {
           requestId: randomUUID(),
           instruction: `${instruction} ${mark}`,
           agentId,
@@ -1509,18 +1453,17 @@ describe('로그인 카드 (2026-11-19)', () => {
       await drain();
       return { job: await leased(mark), mark };
     };
-    const host = `mall-${randomUUID().slice(0, 6)}.co.kr`;
-    const quiet = await explore('주문 내역을 정리해 주세요');
-    const page = `https://www.${host}/member/login`;
+    const quiet = await ask('주문 내역을 정리해 주세요');
     const unknown = await tool(runner, 'browser_login_needed', {
       task_id: (quiet.job.task as Json).id,
       page_url: page,
       form: FORM,
     });
+    assert.equal(unknown.body.site_id, autoSite.id);
     assert.equal(unknown.body.login_card, false, '저절로 만든 사이트 · 지시에 없는 도메인');
     assert.equal((await card(unknown.body.site_id)).trusted, false);
 
-    const named = await explore(`${host}에서 주문 내역을 정리해 주세요`);
+    const named = await ask(`${host}에서 주문 내역을 정리해 주세요`);
     const mentioned = await tool(runner, 'browser_login_needed', {
       task_id: (named.job.task as Json).id,
       page_url: page,
@@ -1625,24 +1568,7 @@ describe('API 기록 → API 사이트 도구 (B2 · B3, 2026-11-19)', () => {
     assert.deepEqual(endpoints[0]?.response, { items: [] });
   });
 
-  test('둘러보기 · 쥐지 않은 러너는 남기지 못하고, JSON이 아닌 모양은 받지 않는다', async () => {
-    const mark = randomUUID().slice(0, 8);
-    ok(
-      await api.request('POST', `${BASE}/explore`, owner, {
-        requestId: randomUUID(),
-        instruction: `가격 비교 ${mark}`,
-        agentId,
-      }),
-    );
-    await drain();
-    const job = await leased(mark);
-    const explore = await tool(runner, 'browser_requests_save', {
-      task_id: (job.task as Json).id,
-      requests: [call('GET', 'https://blog.example', '/api/x')],
-    });
-    assert.equal(explore.ok, false);
-    assert.match(JSON.stringify(explore.body), /둘러보기에서는 기록하지 않아요/);
-
+  test('쥐지 않은 러너는 남기지 못하고, JSON이 아닌 모양은 받지 않는다', async () => {
     const site = await newSite();
     const { taskId } = await siteJob(site);
     const stranger = await tool(other, 'browser_requests_save', { task_id: taskId, requests: [] });
@@ -1696,22 +1622,24 @@ describe('브라우저 일의 위임', () => {
       : {}),
   });
 
-  test('대표는 비공개를 읽어도 에이전트에게 사이트 일 · 둘러보기를 맡긴다 (2026-11-21). 사이트는 browser_sites로 고른다', async () => {
+  test('대표는 비공개를 읽어도 에이전트에게 사이트 일을 맡긴다 (2026-11-21). 사이트는 browser_sites로 고르고, 대상이 없으면 거절 (B4)', async () => {
     const { run, member, site } = await jobOf(await leadId());
     const sites = await tool(run, 'browser_sites');
     assert.ok(
       (sites.body.sites as Json[]).some((s) => s.id === site.id && s.start_url === SITE.startUrl),
     );
-    const done = await tool(run, 'delegate_task', {
+    const roaming = await tool(run, 'delegate_task', {
       subtasks: [subtask(member, site), subtask(member, null)],
     });
+    assert.deepEqual([roaming.ok, roaming.body.code], [false, 'rule_violation']);
+    assert.match(String(roaming.body.message), /browse 일은 사이트가 있어야 해요/);
+    const done = await tool(run, 'delegate_task', { subtasks: [subtask(member, site)] });
     assert.equal(done.ok, true, JSON.stringify(done.body));
-    const [siteJob, explore] = (await Promise.all(
+    const [siteJob] = (await Promise.all(
       (done.body.subtasks as Json[]).map((s) => taskOf(String(s.task_id))),
-    )) as [Json, Json];
+    )) as [Json];
     const target = siteJob.target as Json;
     assert.deepEqual([siteJob.kind, target.kind, target.id], ['browse', 'browser_site', site.id]);
-    assert.deepEqual([explore.kind, explore.target], ['browse', null], '대상 없으면 둘러보기');
   });
 
   test('사이트에 켜진 도구가 있으면 브라우저 위임을 거절한다 (위임 지킴이, 2026-11-21): 지시에 도구 이름을 적거나 도구를 써 봤으면 통과', async () => {
@@ -2056,7 +1984,7 @@ describe('같이 하기 (browser.site.help, 2026-11-30)', () => {
     assert.equal((await helpRow(helpId))?.status, 'closed');
   });
 
-  test('보는 사람별: 쥐지 않은 러너 · 둘러보기 · 까닭 없음은 받지 않고, 두 번째 같이 하기는 앞 줄을 닫는다', async () => {
+  test('보는 사람별: 쥐지 않은 러너 · 까닭 없음은 받지 않고, 두 번째 같이 하기는 앞 줄을 닫는다', async () => {
     const site = await newSite();
     const { taskId } = await siteJob(site);
     const stranger = await needed(other, taskId);
@@ -2068,18 +1996,6 @@ describe('같이 하기 (browser.site.help, 2026-11-30)', () => {
     assert.equal(second.ok, true, JSON.stringify(second.body));
     assert.equal((await helpRow(String(first.body.help_id)))?.status, 'closed');
     assert.equal((await helpRow(String(second.body.help_id)))?.ask, null);
-    const mark = randomUUID().slice(0, 8);
-    ok(
-      await api.request('POST', `${BASE}/explore`, owner, {
-        requestId: randomUUID(),
-        instruction: `노트북 가격 비교 ${mark}`,
-        agentId,
-      }),
-    );
-    await drain();
-    const job = await leased(mark);
-    const refused = await needed(runner, String((job.task as Json).id));
-    assert.equal(refused.ok, false, '둘러보기에는 함께 볼 탭이 남지 않는다');
   });
 });
 

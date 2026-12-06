@@ -197,7 +197,7 @@ export class Job {
     return this.withBrowse(this.browse, brief);
   }
 
-  /** 브라우저 작업이 도는 곳과 그 단락(사이트 · 둘러보기)을 더한 같은 일 (BrowseStage) */
+  /** 브라우저 작업이 도는 곳과 그 단락(사이트)을 더한 같은 일 (BrowseStage) */
   withBrowse(browse: BrowsePlan | null, brief: string): Job {
     return this.copy(this.instruction, browse, brief);
   }

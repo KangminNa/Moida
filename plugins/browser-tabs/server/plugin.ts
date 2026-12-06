@@ -42,14 +42,13 @@ import {
   DeleteSite,
   ListSites,
   RequestBrowse,
-  RequestExplore,
   UpdateSite,
 } from './sites';
 import { ManualRun } from './write-runs';
 
 // 첫 기능 패키지: 서버 브라우저를 쓰는 일 (docs/브라우저.md).
 //   탭 읽기: 관리자가 고른 주소를 러너가 탭으로 열어 읽고 남긴다 (AI 없음)
-//   브라우저 에이전트: 등록한 사이트(로그인된 프로필)나 둘러보기(일마다 새 빈 컨텍스트)에서 서버 러너의 AI가 일한다.
+//   브라우저 에이전트: 등록한 사이트(로그인된 프로필)에서 서버 러너의 AI가 일한다 (둘러보기는 2026-12-06 B4에 없앴다).
 //     AI는 마지막 버튼 앞에서 멈추고, 러너(AI 없음)가 버튼 · 지문 · 화면을 붙잡아 결재를 올린다. 승인되면 러너가
 //     같은 페이지 · 같은 버튼인지 다시 보고 누른다 (결재된 클릭). 로그인이 풀려 있으면 "로그인 필요" 결재로 기다린다
 //   단계 화면: AI가 단계마다 찍은 화면과 러너가 찍은 화면을 작업에 남긴다
@@ -91,7 +90,6 @@ export default class BrowserTabsPlugin extends BasePlugin {
       new UpdateSite(),
       new DeleteSite(),
       new RequestBrowse(),
-      new RequestExplore(),
       new ClearSession(screen),
       new ScreenClear(screen),
       new ScreenSite(),

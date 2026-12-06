@@ -3,7 +3,6 @@ import {
   Command,
   type LeasedWork,
   type RequestFields,
-  RuleViolation,
   type Work,
 } from '../../../apps/server/src/plugin-api';
 import { RequestsSavedView } from './integration-views';
@@ -109,7 +108,6 @@ export class SaveRequests extends Command<SaveInput> {
   async run(work: Work, actor: Actor, input: SaveInput): Promise<RequestsSavedView> {
     const job = await leasedBrowse(work, input.taskId);
     const { site } = await placeOf(work, actor, job);
-    if (!site) throw new RuleViolation('둘러보기에서는 기록하지 않아요');
     const space = actor.requireSpace();
     const kept = input.requests.filter((r) => OriginRule.allows(site.origins, r.origin));
     const json = (shape: unknown) => (shape === null ? null : work.sql.json(shape as never));

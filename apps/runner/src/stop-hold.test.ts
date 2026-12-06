@@ -76,7 +76,7 @@ describe('같이 하기 붙잡기 (StopHold.help, 2026-11-30)', () => {
   test('탭을 못 찾거나 서버가 거절하면 실패로 끝낼 까닭', async () => {
     const refused = {
       needed: async () => {
-        throw new ToolRefused('rule', '둘러보기에서는 누르거나 로그인하지 않아요');
+        throw new ToolRefused('rule', '둘러보기는 없앴어요. 사이트를 골라 맡겨요');
       },
     } as unknown as HelpCalls;
     const hold = new StopHold({} as MoidaServer, pages, 'task-1', '', undefined, refused);

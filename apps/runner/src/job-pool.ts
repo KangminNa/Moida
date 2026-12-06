@@ -1,7 +1,7 @@
 // 러너의 자리 (MOIDA_RUNNER_CONCURRENCY): 동시에 도는 일을 세고, 자리가 빌 때까지 기다리게 한다.
 // 일 하나는 다른 일과 상관없이 끝까지 간다 (JobRun · SigninRun이 각자 자리 · AI CLI · 보고를 가진다).
 // 사이트 일(대상이 있는 브라우저 작업)은 자리가 남아도 브라우저 자리 수(BrowserSlot.size, 기본 3)까지만 빌린다 (2026-11-30).
-// 같은 사이트끼리의 차례 · 결재된 클릭과의 차례는 BrowserSlot이 나눈다. 둘러보기는 일마다 새 컨텍스트라 여럿이 함께 돈다.
+// 같은 사이트끼리의 차례 · 결재된 클릭과의 차례는 BrowserSlot이 나눈다.
 export class JobPool {
   private readonly running = new Set<Promise<void>>();
   private readonly browsing = new Set<Promise<void>>();

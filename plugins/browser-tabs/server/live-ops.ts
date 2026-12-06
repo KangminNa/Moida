@@ -14,7 +14,7 @@ import { LiveJobView, LiveListView } from './live-views';
 import { BrowserScreenGateway } from './screen.gateway';
 
 // 대화 옆 칸 화면 · 탭의 주인 (2026-11-30, 2026-12-03 탭 주인 하나). 값은 서버 메모리(LiveBrowser)에만 있고 표를 쓰지 않는다.
-// 2026-12-01: 둘러보기 일도 알리고, 같이 하기(help) · 내가 하기 · 바뀌면 바로 알리는 흘려보내기(screen/live/stream)
+// 2026-12-01: 같이 하기(help) · 내가 하기 · 바뀌면 바로 알리는 흘려보내기(screen/live/stream)
 
 type LiveInput = LivePatch & { taskId: string };
 
@@ -39,7 +39,7 @@ function flag(f: RequestFields, raw: unknown, key: string): boolean {
 }
 
 /**
- * MCP browser_job_live: 러너(AI 없음)가 도는 브라우저 일(사이트 · 둘러보기)의 지금 탭 ·
+ * MCP browser_job_live: 러너(AI 없음)가 도는 브라우저 일(사이트)의 지금 탭 ·
  * 끝남 · 같이 하기로 멈춤을 알린다. 답의 held면 관리자가 탭을 쥐고 있다 (러너가 AI의 브라우저 명령을 붙잡는다). 그 작업의 임대를 쥔 러너만
  */
 export class JobLive extends Read<LiveInput> {

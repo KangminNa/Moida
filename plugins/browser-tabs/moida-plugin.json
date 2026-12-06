@@ -2,7 +2,7 @@
   "name": "browser-tabs",
   "version": "0.26.0",
   "moida": ">=0.25",
-  "description": "서버 브라우저로 하는 일: 주소를 탭으로 읽고, 등록한 사이트(로그인된 프로필)나 둘러보기(새 빈 창)에서 AI 에이전트가 일하고, 마지막 버튼은 결재 뒤 러너가 같은 버튼인지 확인하고 누른다. 콘솔에서 화면을 보고 누르고 사이트 세션을 지운다. 되풀이하는 일은 사이트 도구(Playwright 코드)로 굳혀 에이전트가 AI 없이 부른다 (쓰기 도구는 검토자 짝 · 부를 때마다 결재)",
+  "description": "서버 브라우저로 하는 일: 주소를 탭으로 읽고, 등록한 사이트(로그인된 프로필)에서 AI 에이전트가 일하고, 마지막 버튼은 결재 뒤 러너가 같은 버튼인지 확인하고 누른다. 콘솔에서 화면을 보고 누르고 사이트 세션을 지운다. 되풀이하는 일은 사이트 도구(Playwright 코드)로 굳혀 에이전트가 AI 없이 부른다 (쓰기 도구는 검토자 짝 · 부를 때마다 결재)",
   "guide": {
     "does": [
       "AI가 서버의 브라우저로 웹 페이지를 읽고, 사이트에서 일을 해요 (검색 · 양식 채우기 등)",
@@ -55,7 +55,6 @@
     "POST /sites/:id/clear-session": "clearSession",
     "GET /sites/:id/login": "loginCard",
     "POST /sites/:id/login": "sendLogin",
-    "POST /explore": "requestExplore",
     "GET /clicks": "listClicks",
     "GET /clicks/:id": "click",
     "POST /clicks/:id/manual": "manualClick",
@@ -180,7 +179,7 @@
     },
     "browser_job": {
       "operation": "job",
-      "description": "러너가 빌린 browse 작업이 어디서 도는지 받는다: mode(site · explore), 사이트 값(시작 주소 · 허용 출처), 로그인이 필요한지, 고쳐 달라로 다시 온 일이면 앞에서 붙잡은 페이지. 그 작업의 임대를 쥔 러너만.",
+      "description": "러너가 빌린 browse 작업이 어디서 도는지 받는다: mode(늘 site, 대상 없는 일은 거절), 사이트 값(시작 주소 · 허용 출처), 로그인이 필요한지, 고쳐 달라로 다시 온 일이면 앞에서 붙잡은 페이지. 그 작업의 임대를 쥔 러너만.",
       "input": {
         "properties": {
           "task_id": {
@@ -222,7 +221,7 @@
     },
     "browser_login_needed": {
       "operation": "loginNeeded",
-      "description": "브라우저 일이 로그인 화면을 만났다고 남긴다 (사이트의 로그인 필요 표시와 그 화면). 둘러보기면 page_url의 출처로 사이트를 찾거나 만든다 (등록 없이, 2026-11-19, 답의 site_name). form은 러너가 그 화면에서 다시 찾아 확인한 로그인 칸(종류 · 역할 · 이름, 값 없음)이고, 믿는 출처(관리자가 등록 · 로그인한 사이트, 관리자의 지시에 적힌 도메인)일 때만 로그인 카드에 칸으로 뜬다 (답의 login_card). 받은 site_id · site_version으로 request_approval(browser.site.login, target_kind browser_site)을 올린다. 그 작업의 임대를 쥔 러너만.",
+      "description": "브라우저 일이 로그인 화면을 만났다고 남긴다 (사이트의 로그인 필요 표시와 그 화면). form은 러너가 그 화면에서 다시 찾아 확인한 로그인 칸(종류 · 역할 · 이름, 값 없음)이고, 믿는 출처(관리자가 등록 · 로그인한 사이트, 관리자의 지시에 적힌 도메인)일 때만 로그인 카드에 칸으로 뜬다 (답의 login_card). 받은 site_id · site_version으로 request_approval(browser.site.login, target_kind browser_site)을 올린다. 그 작업의 임대를 쥔 러너만.",
       "input": {
         "properties": {
           "task_id": {
@@ -1120,7 +1119,7 @@
     "browser_job_live": {
       "polled": true,
       "operation": "jobLive",
-      "description": "대화 옆 칸 화면 (2026-11-30): 러너(AI 없음)가 도는 브라우저 일(사이트 · 둘러보기)의 지금 탭(tab_id · page_url), 끝남(done), 같이 하기로 멈춤(help), 붙잡을 수 있는지(can_hold), 지금 단계(step: 누르는 중 · 입력하는 중과 누른 자리, 2026-12-05)를 알린다. 답의 held가 참이면 탭의 주인이 관리자다(그 탭을 조작했거나 내가 하기를 눌렀다): 러너는 AI의 브라우저 명령을 붙잡는다 (2026-12-03 탭 주인 하나). 서버 메모리에만 두고 관리자의 대화 옆 칸이 그 일의 탭만 보여 준다. 그 작업의 임대를 쥔 러너만.",
+      "description": "대화 옆 칸 화면 (2026-11-30): 러너(AI 없음)가 도는 브라우저 일(사이트)의 지금 탭(tab_id · page_url), 끝남(done), 같이 하기로 멈춤(help), 붙잡을 수 있는지(can_hold), 지금 단계(step: 누르는 중 · 입력하는 중과 누른 자리, 2026-12-05)를 알린다. 답의 held가 참이면 탭의 주인이 관리자다(그 탭을 조작했거나 내가 하기를 눌렀다): 러너는 AI의 브라우저 명령을 붙잡는다 (2026-12-03 탭 주인 하나). 서버 메모리에만 두고 관리자의 대화 옆 칸이 그 일의 탭만 보여 준다. 그 작업의 임대를 쥔 러너만.",
       "input": {
         "properties": {
           "task_id": {

@@ -894,10 +894,17 @@ describe('내 컴퓨터의 AI 도구가 서버 팀에 맡기기 (MCP ask_agent �
 });
 
 describe('대표 (O-2): 나눠 맡기기 · 브라우저 규칙', () => {
-  const delegate = (job: Json, agentId: unknown, title: string, kind = 'general') =>
+  const delegate = (job: Json, agentId: unknown, title: string, kind = 'general', site?: string) =>
     call(job.run_token, 'delegate_task', {
       subtasks: [
-        { request_id: randomUUID(), to_agent_id: agentId, kind, title, instruction: title },
+        {
+          request_id: randomUUID(),
+          to_agent_id: agentId,
+          kind,
+          title,
+          instruction: title,
+          ...(site ? { target_kind: 'browser_site', target_id: site } : {}),
+        },
       ],
     });
   const turnOf = async (chatId: unknown) =>
@@ -942,15 +949,27 @@ describe('대표 (O-2): 나눠 맡기기 · 브라우저 규칙', () => {
   test('브라우저 일은 browser-tabs가 동작해야 맡긴다. 비공개를 읽은 대화 · 비공개 참조가 있어도 맡긴다 (2026-11-21)', async (t) => {
     const browser = await agent('브라우저 에이전트');
     const reader = await agent('비공개 담당');
-    const clean = ok(await open('사이트 둘러봐 줘'), 201);
+    const clean = ok(await open('사이트에 글 채워 줘'), 201);
     const cleanTurn = await turnOf(clean.id);
+    // 대상 없는 browse(둘러보기)는 없앴다 (2026-12-06 B4): 사이트를 골라야 맡긴다
+    const roaming = await delegate(cleanTurn, browser.id, '둘러보기', 'browse');
+    assert.deepEqual([roaming.ok, roaming.body.code], [false, 'rule_violation']);
+    assert.match(roaming.body.message, /browse 일은 사이트가 있어야 해요/);
     // 브라우저 일은 browser-tabs가 동작해야 맡긴다 (러너가 browser_job이 없어 실패하기 전에, 2026-11-21)
-    const off = await delegate(cleanTurn, browser.id, '둘러보기', 'browse');
+    const off = await delegate(cleanTurn, browser.id, '채우기', 'browse', randomUUID());
     assert.deepEqual([off.ok, off.body.code], [false, 'rule_violation']);
     assert.match(off.body.message, /browser-tabs 플러그인이 동작해야 해요/);
     ok(await api.request('POST', '/api/plugins/browser-tabs/enable', owner));
     t.after(() => api.request('POST', '/api/plugins/browser-tabs/disable', owner));
-    const fine = await delegate(cleanTurn, browser.id, '둘러보기', 'browse');
+    const site = ok(
+      await api.request('POST', '/api/p/browser-tabs/sites', owner, {
+        name: '대화 시험 사이트',
+        startUrl: 'https://chat-test.example/write',
+        origins: ['https://chat-test.example'],
+      }),
+    ) as Json;
+    const siteId = String(site.id);
+    const fine = await delegate(cleanTurn, browser.id, '채우기', 'browse', siteId);
     assert.equal(fine.ok, true, JSON.stringify(fine.body));
 
     // 비공개를 읽는 에이전트가 일한 회차 뒤에도 브라우저 일을 맡긴다 (바깥을 바꾸는 클릭은 원칙 7대로 승인 뒤)
@@ -966,7 +985,7 @@ describe('대표 (O-2): 나눠 맡기기 · 브라우저 규칙', () => {
     });
     await drain();
     const woken = (await jobs()).find((j) => j.task.id === turn.task.id) as Json;
-    const upload = await delegate(woken, browser.id, '올리기', 'browse');
+    const upload = await delegate(woken, browser.id, '올리기', 'browse', siteId);
     assert.equal(upload.ok, true, JSON.stringify(upload.body));
 
     const referred = ok(await open('이 위키로 사이트 채워 줘'), 201);
@@ -975,7 +994,7 @@ describe('대표 (O-2): 나눠 맡기기 · 브라우저 규칙', () => {
       UPDATE task.tasks
       SET payload = payload || ${db.sql.json({ refs: [{ kind: 'wiki', id: randomUUID(), title: '메모', private: true, url: null, browser: false }] })}::jsonb
       WHERE id = ${withRef.task.id}`;
-    const byRef = await delegate(withRef, browser.id, '채우기', 'browse');
+    const byRef = await delegate(withRef, browser.id, '채우기', 'browse', siteId);
     assert.equal(byRef.ok, true, JSON.stringify(byRef.body));
   });
 });

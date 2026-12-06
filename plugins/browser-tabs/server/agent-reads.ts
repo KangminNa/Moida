@@ -12,7 +12,7 @@ import { PageReadListView } from './views';
 // read_url(서버가 HTML만 받음)은 자바스크립트로 그리는 페이지에서 껍데기만 받는다. 그래서 탭 읽기를 에이전트에게도 연다:
 //   browser_read { request_id, urls } → 서버 러너(AI 없음)가 탭으로 열어 글자가 더 늘지 않을 때까지 내리며 기다린 뒤 읽는다
 //   browser_read_result { ids, wait_seconds } → 다 읽을 때까지 기다려 제목 · 글자를 받는다
-// 에이전트의 읽기는 로그인 없는 새 빈 컨텍스트에서 내부 주소를 막는 프록시로만 나간다 (러너 TabReader · BlankRoom, 둘러보기와 같은 길).
+// 에이전트의 읽기는 로그인 없는 새 빈 컨텍스트에서 내부 주소를 막는 프록시로만 나간다 (러너 TabReader · BlankRoom).
 // 읽기만 하고 누르기 · 입력은 없어서 승인 없이 쓴다. 관리자의 탭 읽기(로그인된 프로필)는 reads.ts 그대로다
 
 const URLS_MAX = 10;

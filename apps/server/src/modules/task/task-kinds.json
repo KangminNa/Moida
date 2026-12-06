@@ -12,6 +12,7 @@
   "browse": {
     "skill": "moida-browse",
     "scopes": ["browse"],
+    "target": "required",
     "delegable": true,
     "plugin": {
       "name": "browser-tabs",

@@ -4,7 +4,7 @@ import type { AddressInfo, Socket } from 'node:net';
 import { after, before, describe, test } from 'node:test';
 import { ExploreProxy } from './explore-proxy';
 
-// 둘러보기의 나가는 길: 이름을 풀어 본 주소로만 붙고, 이 서버 · 내부망 · 메타데이터 주소는 막는다 (http · CONNECT 모두).
+// 빈 컨텍스트(에이전트의 읽기)의 나가는 길: 이름을 풀어 본 주소로만 붙고, 이 서버 · 내부망 · 메타데이터 주소는 막는다 (http · CONNECT 모두).
 // 진짜 Chromium + Playwright MCP로 하는 시험은 browser-mcp.test.ts.
 
 let site: Server;
@@ -65,7 +65,7 @@ function tunnel(proxy: ExploreProxy, target: string): Promise<{ status: number; 
   });
 }
 
-describe('둘러보기 프록시', () => {
+describe('빈 컨텍스트 프록시', () => {
   test('내부 주소: 사설 · 루프백 · 링크 로컬(메타데이터) · CGNAT · IPv6 내부와 IPv4를 담은 IPv6', () => {
     for (const ip of [
       '127.0.0.1',

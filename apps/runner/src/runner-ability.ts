@@ -12,7 +12,7 @@ import { SigninTerminal } from './signin-terminal';
 //   ownLogins    러너가 스스로 가진 로그인 (엔진의 환경 변수 토큰, 지금은 Claude의 CLAUDE_CODE_OAUTH_TOKEN)
 //   browser      서버 브라우저에 붙어 있는가: 서버 러너(연결 값 파일)이고 MOIDA_BROWSER_URL이 있을 때만.
 //                내 컴퓨터 러너의 브라우저는 탭 읽기에만 쓴다 (평소 쓰는 계정에 가까워 AI에게 맡기지 않는다).
-//                사이트 일(대상이 있는 브라우저 작업)이 도는 동안은 알리지 않는다 (withoutBrowser: 한 번에 하나, 둘러보기는 여럿)
+//                사이트 일(대상이 있는 브라우저 작업)이 도는 동안은 알리지 않는다 (withoutBrowser: 한 번에 하나)
 //   runnerBuild  러너의 빌드 (이미지의 MOIDA_RUNNER_BUILD, 내 컴퓨터는 git 커밋): 어느 단락을 넣는지(Job.prompt)의 판이라 실행 기록에 남는다.
 //                지시문의 글은 러너 스킬 moida-runner의 틀이고 그 판은 서버가 따로 남긴다
 //   cliVersions  도구마다 CLI 버전 (--version). 실행 기록에 남는다

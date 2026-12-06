@@ -39,7 +39,6 @@ class JobRef {
     readonly title: string,
     readonly hidden: boolean,
     readonly url: string | null,
-    readonly browser: boolean,
     /** 서버가 사진(앞부분으로 알아본 PNG · JPEG · GIF · WebP)으로 본 결과물 */
     readonly image: boolean,
   ) {}
@@ -57,7 +56,6 @@ class JobRef {
       raw.text('title').slice(0, 200),
       raw.flag('private'),
       url,
-      raw.flag('browser'),
       kind === 'output' && id !== null && raw.flag('image'),
     );
   }
@@ -80,8 +78,8 @@ class JobRef {
       handoff: kind === 'output' && !filesHere && photo === null,
       // 이 화면 (B3, 2026-12-05): 관리자가 보던 서버 브라우저의 탭. 브라우저 담당에게 넘기면 그 탭에서 이어 한다
       screen: kind === 'screen' && this.url !== null,
-      read: kind !== 'screen' && this.url !== null && !this.browser,
-      browser: kind !== 'screen' && this.url !== null && this.browser,
+      // 주소는 read_url로만 읽는다. 옛 대화의 "서버 브라우저로 열 주소"(browser: true)는 둘러보기와 함께 없앴다 (2026-12-06 B4)
+      read: kind !== 'screen' && this.url !== null,
       ...photo,
     });
   }

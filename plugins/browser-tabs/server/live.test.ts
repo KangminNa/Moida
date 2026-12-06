@@ -110,7 +110,7 @@ describe('탭의 주인 (2026-12-03)', () => {
     live.report('s1', T1, { ...idle, tabId: 'A', canHold: true }, 0);
     live.report('s1', T2, { ...idle, tabId: 'B' }, 0);
     assert.equal(live.touch('s1', 'Z', 0), null, '일의 탭이 아니면 쥐지 않는다');
-    assert.equal(live.touch('s1', 'B', 0), null, '관문이 없는 일(둘러보기)은 쥐지 않는다');
+    assert.equal(live.touch('s1', 'B', 0), null, '관문이 없는 일은 쥐지 않는다');
     assert.equal(live.touch('s2', 'A', 0), null, '다른 공간의 일은 쥐지 않는다');
     const job = live.touch('s1', 'A', 0);
     assert.ok(job && LiveBrowser.owner(job, 9 * MIN) === 'me');

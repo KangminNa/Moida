@@ -11,8 +11,8 @@ import { type AddressInfo, BlockList, connect, isIP, type Socket } from 'node:ne
 /** 막을 주소인가 (풀어 본 IP와 포트) */
 export type AddressRule = (address: string, port: number) => boolean;
 
-// 둘러보기(2차 3단계, 2026-11-14)의 나가는 길. 둘러보기 일의 새 빈 컨텍스트는 이 프록시로만 나간다 (Playwright MCP --proxy-server →
-// 그 컨텍스트에만 걸리는 프록시, 다른 탭 · 로그인된 프로필은 그대로). 이름을 풀어 본 뒤 그 주소로만 붙어서
+// 로그인 없는 새 빈 컨텍스트의 나가는 길 (2차 3단계 2026-11-14 둘러보기에서 시작, 둘러보기는 2026-12-06 B4에 없앴다).
+// 에이전트의 읽기(browser_read, TabReader)가 이 프록시로만 나간다 (그 컨텍스트에만 걸리는 프록시, 다른 탭 · 로그인된 프로필은 그대로). 이름을 풀어 본 뒤 그 주소로만 붙어서
 // 이 서버 · 내부망 · 메타데이터 · Tailscale(CGNAT) 주소를 막는다: 페이지가 리다이렉트 · 하위 요청으로 가도 같다.
 // 브라우저 정책(URLBlocklist)은 이름 몇 개만 막을 수 있고 IP 대역을 적을 수 없어서 대역은 여기서 막는다.
 // 프록시는 일마다 띄우고 끝나면 닫는다. 127.0.0.1에만 열린다 (서버 러너는 브라우저와 같은 네트워크다).
@@ -97,7 +97,7 @@ export class ExploreProxy {
     if (url === null || address === null) {
       res
         .writeHead(403, { 'content-type': 'text/plain; charset=utf-8' })
-        .end('Moida 둘러보기: 막힌 주소예요');
+        .end('Moida: 막힌 주소예요');
       return;
     }
     const headers = { ...req.headers };

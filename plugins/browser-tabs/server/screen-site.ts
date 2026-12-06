@@ -47,9 +47,8 @@ export class ScreenSite extends Command<ScreenSiteInput> {
  */
 export function screenHereOf(
   payload: unknown,
-  site: Readonly<SiteRow> | null,
+  site: Readonly<SiteRow>,
 ): { tab: string; url: string } | null {
-  if (!site) return null;
   const refs = (payload as { refs?: unknown } | null)?.refs;
   if (!Array.isArray(refs)) return null;
   for (const ref of refs as Record<string, unknown>[]) {
