@@ -286,4 +286,47 @@ describe('work-item (/api/projects/:id/work-items · /api/work-items)', () => {
     assert.deepEqual([closed.status, closed.stage], ['done', 'ship']);
     assert.ok(closed.closedAt);
   });
+  test('위임의 room_id (G3): 없는 작업은 거절, 고른 작업은 하위 작업의 payload.room_id가 되어 그 작업의 도구가 열린다', async () => {
+    const project = await newProject('room-pick');
+    const room = ok(
+      await api.request('POST', '/api/rooms', owner, {
+        requestId: randomUUID(),
+        kind: 'design',
+        name: '시안 작업',
+        projectId: project.id,
+      }),
+      201,
+    );
+    const turn = await turnIn(project.id);
+    const token = String(turn.run_token);
+    const order = (roomId: string) => ({
+      subtasks: [
+        {
+          request_id: `draw-${roomId.slice(0, 8)}`,
+          title: '시안 자료',
+          instruction: '첫 화면 시안의 참고 자료',
+          role: 'researcher',
+          room_id: roomId,
+        },
+      ],
+    });
+    const missing = await tool(token, 'delegate_task', order(randomUUID()));
+    assert.equal(missing.ok, false);
+    assert.match(missing.text, /없거나 보관한 작업/);
+    const delegated = await tool(token, 'delegate_task', order(room.id));
+    assert.equal(delegated.ok, true, delegated.text);
+    const [sub] =
+      await db.sql`SELECT id, payload FROM task.tasks WHERE parent_id = ${turn.task.id}`;
+    assert.equal((sub as Json).payload.room_id, room.id);
+    let leased: Json | undefined;
+    for (let round = 0; round < 10 && !leased; round++) {
+      const jobs = ((await tool(runner, 'next_jobs', { limit: 5 })).body.jobs ?? []) as Json[];
+      leased = jobs.find((j) => j.task.id === (sub as Json).id);
+      if (jobs.length === 0) break;
+    }
+    assert.ok(leased, '하위 작업을 빌리지 못했다');
+    const seen = await tool(String(leased.run_token), 'room', {});
+    assert.equal(seen.ok, true, seen.text);
+    assert.equal(seen.body.room?.id ?? seen.body.id, room.id);
+  });
 });

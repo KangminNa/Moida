@@ -91,6 +91,16 @@
       "shape_id": "도형 id. 비우면 지금 페이지 전체"
     }
   },
+  "room_design_keep": {
+    "description": "사본 파일의 보드 하나를 PNG 그림으로 받아 그 작업의 새 결과물 \"시안 · <title>\"로 남긴다 (서버가 받는다). 시안 고르기에 낼 보드마다 한 번씩 부른다: 시안 2~3벌이면 사본에 보드를 2~3개 그리고 보드마다 남긴다. 답의 item.versions[0].id(새 결과물이라 버전 하나)를 Moda 에이전트가 offer_drafts의 room_version_id로 낸다. AI 사본이 있어야 한다 (room_design으로 먼저 연다). 다시 보낼 수 있으면 request_id를 준다.",
+    "input": {
+      "item_id": "Penpot 결과물 id",
+      "shape_id": "남길 보드의 id (room_design의 개요에서)",
+      "title": "시안 이름 (80자), 예: \"차분한 카드형\"",
+      "note": "이 시안이 다른 시안과 무엇이 다른지 한 줄 (300자)",
+      "request_id": "같은 값으로 다시 보내면 처음 결과물을 돌려준다"
+    }
+  },
   "room_design_comment": {
     "description": "원본 Penpot 파일의 보드 위 자리에 Moda 에이전트로 댓글을 남긴다. 같은 글이 작업의 댓글로도 남는다. 원본을 고치지 않고 의견만 남길 때 쓴다. 댓글은 지우지 않는다.",
     "input": {

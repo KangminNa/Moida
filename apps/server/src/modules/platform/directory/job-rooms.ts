@@ -14,6 +14,20 @@ interface RoomHandle {
     spaceId: string,
     roomId: string,
   ): Promise<{ projectId: string | null; siteId: string | null } | null>;
+  /** 시안 고르기의 Penpot 시안 버전 (G3, 보낸 순서대로, 없거나 그림이 아니면 null) */
+  draftVersions(
+    sql: Sql,
+    spaceId: string,
+    ids: readonly string[],
+  ): Promise<(DraftVersion | null)[]>;
+}
+
+/** 작업의 그림 버전 하나 (시안 고르기, G3) */
+export interface DraftVersion {
+  versionId: string;
+  itemId: string;
+  roomId: string;
+  title: string;
 }
 
 // 일에 작업 기억 싣기 (작업장 W3a, docs/작업장.md 14.1): 일을 빌려 주는 것은 task, 작업과 기억은 workshop에 있고
@@ -46,5 +60,16 @@ export class JobRooms {
     roomId: string,
   ): Promise<{ projectId: string | null; siteId: string | null } | null> {
     return this.handle ? this.handle.liveRoom(sql, spaceId, roomId) : Promise.resolve(null);
+  }
+
+  /** 시안 고르기의 Penpot 시안 버전. 등록한 곳이 없으면 모두 null (없는 버전) */
+  draftVersions(
+    sql: Sql,
+    spaceId: string,
+    ids: readonly string[],
+  ): Promise<(DraftVersion | null)[]> {
+    return this.handle
+      ? this.handle.draftVersions(sql, spaceId, ids)
+      : Promise.resolve(ids.map(() => null));
   }
 }

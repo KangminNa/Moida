@@ -218,6 +218,8 @@ export class DelegationPolicy {
         ...(order.verify ? { verify: true } : {}),
         // 일감 (P3): 고른 일감, 없으면 위 작업의 일감 (단계마다 맡긴 일이 일감을 가리킨다)
         ...DelegationPolicy.workItemOf(parent, order),
+        // 작업장의 작업 (G3): 고르면 그 작업의 도구(room · room_design_* …)가 이 일에 열린다. 없으면 위로 올라가 찾는다
+        ...(order.roomId ? { room_id: order.roomId } : {}),
         // 고른 모델 · 낮춘 모델: JobView가 팀원의 설정 대신 보내고, 이 일이 다시 맡기면 그 상한이 된다
         ...(model || engine
           ? { runtime: { ...(model ? { model } : {}), ...(engine ? { tool: engine } : {}) } }

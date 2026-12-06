@@ -22,8 +22,9 @@ export function ChatAskPanel({
   const picking = useAction();
   if (!turn || turn.status !== 'done') return null;
 
-  async function pick(workItemId: string | null, outputId: string, message: string) {
-    if (workItemId) {
+  async function pick(workItemId: string | null, outputId: string | null, message: string) {
+    // Penpot 시안(G3)은 일감 없이 낸다: 고른 것이 다음 회차의 메시지일 뿐
+    if (workItemId && outputId) {
       const picked = await picking.run('pick', async () => {
         const item = await api<WorkItem>('GET', `/api/work-items/${workItemId}`);
         if (!item.ok) return item;

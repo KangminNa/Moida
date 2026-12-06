@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type Actor, BaseQuery } from '../../platform';
+import { type Actor, BaseQuery, type Sql } from '../../platform';
 import type { RoomKind } from '../workshop.tables';
 import type { RoomBoardInput } from './room.input';
 import {
@@ -62,5 +62,28 @@ export class RoomBoardQuery extends BaseQuery {
       flow,
       outputs,
     );
+  }
+
+  /**
+   * 시안 고르기의 Penpot 시안 (G3, 2026-12-06): 보낸 순서대로 그 공간의 보관하지 않은 작업의 그림 버전.
+   * task가 offer_drafts에서 JobRooms로 묻는다 (task는 workshop을 가져오지 못한다). 없거나 그림이 아니면 그 자리는 null
+   */
+  static async draftVersions(
+    sql: Sql,
+    spaceId: string,
+    ids: readonly string[],
+  ): Promise<({ versionId: string; itemId: string; roomId: string; title: string } | null)[]> {
+    const rows = await sql<{ id: string; item_id: string; room_id: string; title: string }[]>`
+      SELECT v.id, v.item_id, i.room_id, i.title
+      FROM workshop.item_versions v
+      JOIN workshop.items i ON i.id = v.item_id
+      JOIN workshop.rooms r ON r.id = i.room_id
+      WHERE v.id = ANY(${ids as string[]}::uuid[]) AND r.space_id = ${spaceId} AND r.state = 'active'
+        AND v.mime LIKE 'image/%'`;
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return ids.map((id) => {
+      const r = byId.get(id);
+      return r ? { versionId: r.id, itemId: r.item_id, roomId: r.room_id, title: r.title } : null;
+    });
   }
 }

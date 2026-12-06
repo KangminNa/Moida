@@ -6,11 +6,22 @@ import { type TurnDraftRow, TurnDrafts, type TurnDraftsRow } from './turn-drafts
 
 const draft = (outputId: string): TurnDraftRow => ({
   outputId,
+  roomVersionId: null,
+  itemId: null,
+  roomId: null,
   name: `${outputId}.html`,
   title: outputId,
   note: '',
   desktop: null,
   phone: null,
+});
+/** Penpot 시안 (G3): 결과물 대신 작업의 그림 버전 */
+const penpot = (versionId: string): TurnDraftRow => ({
+  ...draft(versionId),
+  outputId: null,
+  roomVersionId: versionId,
+  itemId: `item-${versionId}`,
+  roomId: 'room',
 });
 const DRAFTS: TurnDraftsRow = {
   summary: '첫 화면',
@@ -45,6 +56,19 @@ describe('TurnDrafts', () => {
     assert.throws(
       () => TurnDrafts.declare(turn({}), { ...DRAFTS, drafts: [draft('a'), draft('a')] }),
       /두 번/,
+    );
+  });
+
+  test('Penpot 시안 (G3): 결과물과 섞어 내고, 같은 버전 두 번 · 일감과 함께는 안 됨', () => {
+    const mixed = { ...DRAFTS, drafts: [draft('a'), penpot('v1')] };
+    assert.equal(TurnDrafts.offered(TurnDrafts.declare(turn({}), mixed)), true);
+    assert.throws(
+      () => TurnDrafts.declare(turn({}), { ...DRAFTS, drafts: [penpot('v1'), penpot('v1')] }),
+      /두 번/,
+    );
+    assert.throws(
+      () => TurnDrafts.declare(turn({}), { ...mixed, workItemId: 'w1' }),
+      /work_item_id 없이/,
     );
   });
 });

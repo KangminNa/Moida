@@ -233,10 +233,9 @@ function turnPartOf<T>(raw: unknown, list: string): (T & { summary: string }) | 
   return typeof v?.summary === 'string' && Array.isArray(v[list]) ? v : null;
 }
 type BriefQuestion = { text: string; why: string; choices: string[]; suggested: string };
-type TurnDraft = { outputId: string; name: string; title: string; note: string } & {
-  desktop: string | null;
-  phone: string | null;
-};
+/** 시안 하나: HTML 시안은 결과물 · 찍은 그림, Penpot 시안(G3)은 작업의 그림 버전 · 결과물 · 작업 (아닌 쪽은 null) */
+type TurnDraft = Record<'name' | 'title' | 'note', string> &
+  Record<'outputId' | 'desktop' | 'phone' | 'roomVersionId' | 'itemId' | 'roomId', string | null>;
 type TurnDrafts = { workItemId: string | null; drafts: TurnDraft[] };
 
 /** 바꾸는 설정 (agent · goal · notice …, 2026-11-15 D). 설정 바꾸기가 아니면 null */

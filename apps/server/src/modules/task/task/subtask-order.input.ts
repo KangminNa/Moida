@@ -47,6 +47,8 @@ export class SubtaskOrder extends BaseRequest {
     readonly brief: TaskBriefPayload | null,
     /** 이 일이 속한 일감 (P3, docs/운영.md 13.3): payload.work_item_id. 없으면 위 작업의 일감을 물려받는다 */
     readonly workItemId: string | null,
+    /** 이 일이 일할 작업장의 작업 (G3 2026-12-06): payload.room_id. 없으면 위 작업 · 대화의 작업을 물려받는다 (TaskRoomQuery.roomOf) */
+    readonly roomId: string | null,
     /** 받은 모양 그대로 (after가 있으면 위 작업에 적어 두었다가 그대로 다시 읽는다, SubtaskOrder.saved) */
     readonly raw: Readonly<Record<string, unknown>>,
   ) {
@@ -112,6 +114,7 @@ export class SubtaskOrder extends BaseRequest {
       (raw as { verify?: unknown } | null)?.verify === undefined ? false : f.boolean('verify'),
       TaskBrief.read(f),
       f.optionalText('work_item_id', 36) === null ? null : f.uuid('work_item_id'),
+      f.optionalText('room_id', 36) === null ? null : f.uuid('room_id'),
       (raw ?? {}) as Record<string, unknown>,
     );
   }

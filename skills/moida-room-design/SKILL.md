@@ -1,6 +1,6 @@
 ---
 name: moida-room-design
-description: 작업장의 디자인 작업에서 Penpot 결과물에 그린다. 일의 작업이 design이고 Penpot 결과물을 고치라는 지시면 쓴다. room_design으로 사본 파일을 열고, room_design_api로 API를 찾아 room_design_code로 사본에 그리고, room_design_shot으로 확인한 뒤 원본에는 room_design_comment로 의견만 남긴다.
+description: 작업장의 디자인 작업에서 Penpot 결과물에 그린다. 일의 작업이 design이고 Penpot 결과물을 고치라는 지시면 쓴다. room_design으로 사본 파일을 열고, room_design_api로 API를 찾아 room_design_code로 사본에 그리고, room_design_shot으로 확인한 뒤 원본에는 room_design_comment로 의견만 남긴다. 시안 2~3벌을 맡으면 보드마다 room_design_keep으로 그림 버전을 남긴다.
 moida-where: runner
 moida-roles: designer
 ---
@@ -16,6 +16,7 @@ moida-roles: designer
 - `room_design_api { type, member? }`: Penpot 플러그인 API 설명. 모르는 메서드는 짐작하지 않고 여기서 찾는다.
 - `room_design_code { item_id, code, note }`: 사본에서 플러그인 코드(JavaScript, `penpot` 객체)를 돌린다. 한 번에 한 가지만 바꾸고 `note`에 무엇을 바꿨는지 한 줄. 결과가 `ok: false`면 `result`의 오류를 읽고 고쳐 다시 한다. 돌린 코드는 모두 남는다.
 - `room_design_shot { item_id, shape_id? }`: 사본의 보드 · 도형을 그림으로 본다. 그린 뒤 꼭 확인한다.
+- `room_design_keep { item_id, shape_id, title, note? }`: 사본의 보드 하나를 PNG로 찍어 작업에 "시안 · <title>" 그림 결과물로 남긴다. 답의 `item.versions[0].id`가 Moda 에이전트가 시안 고르기(`offer_drafts`의 `room_version_id`)에 내는 id다.
 - `room_design_comment { item_id, page_id, board_id, x, y, body }`: 원본의 보드 위 자리에 의견을 남긴다 (Moda 에이전트 이름으로, 작업 댓글로도 남는다).
 
 ## 순서
@@ -26,6 +27,10 @@ moida-roles: designer
 4. `room_design_shot`으로 보고 글자 넘침 · 잘림 · 정렬 · 색을 확인한다. 어긋나면 3으로.
 5. 사람이 원본에서 볼 곳에 `room_design_comment`로 "사본의 어느 보드를 보라"는 한 줄을 남긴다.
 6. 답 끝에 바꾼 보드와 돌린 코드 수를 한 줄로 적는다.
+
+## 시안 2~3벌
+
+지시가 "시안 N벌"이면 사본에 방향이 다른 보드를 N개 그린다 (같은 화면, 다른 갈래: 여백 · 글꼴 크기 · 배치 · 색의 무게). 보드마다 `room_design_shot`으로 확인한 뒤 `room_design_keep`으로 남기고, 답에 시안마다 `제목 — 버전 id — 다른 시안과 무엇이 다른지 한 줄`을 적는다. 하나를 고르지 않는다 (고르는 것은 관리자다).
 
 ## 지킬 것
 

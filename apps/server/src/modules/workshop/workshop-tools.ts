@@ -5,6 +5,7 @@ import { RoomCommentTool, RoomDesignCommentTool } from './comment/comment.tool';
 import {
   RoomDesignApiTool,
   RoomDesignCodeTool,
+  RoomDesignKeepTool,
   RoomDesignShotTool,
   RoomDesignTool,
 } from './design/design.tool';
@@ -31,6 +32,7 @@ export class WorkshopTools {
     RoomDesignCodeTool,
     RoomDesignApiTool,
     RoomDesignShotTool,
+    RoomDesignKeepTool,
     RoomDesignCommentTool,
     RoomTemplateTool,
     TemplateProposeTool,
@@ -55,6 +57,7 @@ export class WorkshopTools {
     designCode: RoomDesignCodeTool,
     designApi: RoomDesignApiTool,
     designShot: RoomDesignShotTool,
+    designKeep: RoomDesignKeepTool,
     designComment: RoomDesignCommentTool,
     template: RoomTemplateTool,
     propose: TemplateProposeTool,
@@ -78,6 +81,7 @@ export class WorkshopTools {
       designCode,
       designApi,
       designShot,
+      designKeep,
       designComment,
       template,
       propose,

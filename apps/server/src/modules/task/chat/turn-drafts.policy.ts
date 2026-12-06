@@ -1,8 +1,14 @@
 import { Actor, Forbidden, RuleViolation } from '../../platform';
 
-/** 시안 하나: 결과물(HTML) · 제목 · 한 줄 설명 · 러너가 찍은 그림 (없으면 null) */
+/**
+ * 시안 하나: 결과물(HTML) · 제목 · 한 줄 설명 · 러너가 찍은 그림 (없으면 null).
+ * Penpot 시안(G3)이면 결과물 대신 작업의 그림 버전(roomVersionId · itemId · roomId)이고 그림 칸은 비운다
+ */
 export interface TurnDraftRow {
-  outputId: string;
+  outputId: string | null;
+  roomVersionId: string | null;
+  itemId: string | null;
+  roomId: string | null;
   name: string;
   title: string;
   note: string;
@@ -49,8 +55,13 @@ export class TurnDrafts {
     const n = drafts.drafts.length;
     if (n < TurnDrafts.MIN || n > TurnDrafts.MAX)
       throw new RuleViolation(`시안은 ${TurnDrafts.MIN}~${TurnDrafts.MAX}벌이에요`);
-    if (new Set(drafts.drafts.map((d) => d.outputId)).size !== n)
-      throw new RuleViolation('같은 결과물을 두 번 냈어요');
+    if (new Set(drafts.drafts.map((d) => d.outputId ?? d.roomVersionId)).size !== n)
+      throw new RuleViolation('같은 시안을 두 번 냈어요');
+    // 일감의 고른 시안은 결과물(HTML)만 적는다 (work_items.design_output_id): Penpot 시안은 일감 없이 낸다
+    if (drafts.workItemId !== null && drafts.drafts.some((d) => d.outputId === null))
+      throw new RuleViolation(
+        'Penpot 시안은 work_item_id 없이 내요 (일감의 고른 시안은 HTML 결과물만)',
+      );
     return { ...payload, chat: { ...chat, drafts } };
   }
 

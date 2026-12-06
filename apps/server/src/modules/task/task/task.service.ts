@@ -140,6 +140,11 @@ export class TaskService extends BaseService {
     );
     // 회원 대화의 일(W3c)은 작업의 이번 달 예산 안에서만 더 맡긴다
     await this.rooms.assertTalkBudget(actor);
+    // 고른 작업(G3)은 이 공간의 보관하지 않은 작업이어야 한다 (작업장 범위의 대화는 늘 그 대화의 작업이라 고르지 못한다)
+    await this.rooms.assertRooms(
+      actor,
+      subtasks.flatMap((s) => (s.roomId === null ? [] : [s.roomId])),
+    );
     // 고른 일감(P3)은 이 공간의 열린 일감이어야 한다 (물려받는 일감은 위 작업이 이미 본 것)
     await this.workItems.assertOpen(
       actor,

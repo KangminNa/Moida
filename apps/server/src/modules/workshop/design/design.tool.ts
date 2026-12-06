@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool, type ToolAnswer } from '../../platform';
-import { DesignApiInput, DesignCodeInput, DesignLookInput } from './design.input';
+import { DesignKeepService } from '../item/design-keep.service';
+import { DesignApiInput, DesignCodeInput, DesignKeepInput, DesignLookInput } from './design.input';
 import { DesignService } from './design.service';
 
 // AI의 Penpot 디자인 도구 (docs/작업장.md 14.7, W3f-1): 그 일 · 토큰의 작업에서, 고칠 권한 이상, 사본 파일에만.
@@ -98,5 +99,32 @@ export class RoomDesignShotTool extends BaseTool {
 
   handle(actor: Actor, raw: unknown): Promise<ToolAnswer> {
     return this.service.shot(actor, DesignLookInput.from(raw));
+  }
+}
+
+/** 사본의 보드 하나를 그림 버전으로 남기기 (G3): 시안 고르기 카드에 낼 그림 */
+@Injectable()
+export class RoomDesignKeepTool extends BaseTool {
+  readonly name = 'room_design_keep';
+  readonly scope = Actor.AGENT;
+  override readonly orScope = Actor.ROOM_AI;
+  readonly readOnly = false;
+  readonly inputSchema = {
+    properties: {
+      item_id: { type: 'string', format: 'uuid' },
+      shape_id: { type: 'string', minLength: 1, maxLength: 100 },
+      title: { type: 'string', minLength: 1, maxLength: DesignKeepInput.TITLE_MAX },
+      note: { type: 'string', maxLength: 300 },
+      request_id: { type: 'string', maxLength: 100 },
+    },
+    required: ['item_id', 'shape_id', 'title'],
+  };
+
+  constructor(private readonly service: DesignKeepService) {
+    super();
+  }
+
+  handle(actor: Actor, raw: unknown): Promise<ToolAnswer> {
+    return this.service.keep(actor, DesignKeepInput.from(raw));
   }
 }

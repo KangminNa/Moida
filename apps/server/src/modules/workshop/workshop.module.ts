@@ -17,6 +17,7 @@ import { CommentController } from './comment/comment.api';
 import { CommentService } from './comment/comment.service';
 import { DesignQuery } from './design/design.query';
 import { DesignService } from './design/design.service';
+import { DesignTabGateway } from './design/design-tab.gateway';
 import { ItemDraftQuery } from './draft/item-draft.query';
 import { ItemDraftService } from './draft/item-draft.service';
 import { GrantController, JoinLinkController } from './grant/grant.api';
@@ -26,6 +27,7 @@ import { CardController } from './item/card.api';
 import { CardQuery } from './item/card.query';
 import { CardService } from './item/card.service';
 import { CardRenderGateway } from './item/card-render.gateway';
+import { DesignKeepService } from './item/design-keep.service';
 import { ExportController } from './item/export.api';
 import { ItemController } from './item/item.api';
 import { ItemQuery } from './item/item.query';
@@ -136,6 +138,8 @@ import { WorkshopTools } from './workshop-tools';
     PenpotQuery,
     DesignQuery,
     DesignService,
+    DesignTabGateway,
+    DesignKeepService,
     PenpotSettingService,
     PenpotSyncService,
     PenpotSyncHandler,
@@ -209,6 +213,8 @@ export class WorkshopModule implements OnModuleInit {
       talkBudget: (sql, spaceId, roomId) => TalkQuery.budget(sql, spaceId, roomId),
       // 스케줄 · 일감이 작업을 가리킬 때 (C) task가 작업이 살아 있는지와 그 프로젝트를 묻는다
       liveRoom: (sql, spaceId, roomId) => RoomQuery.liveRoom(sql, spaceId, roomId),
+      // 시안 고르기 (G3): Moda가 offer_drafts에 낸 Penpot 시안 버전을 task가 묻는다
+      draftVersions: (sql, spaceId, ids) => RoomBoardQuery.draftVersions(sql, spaceId, ids),
     });
     // 회원의 AI 토큰 (W3d): account의 ActorGuard가 /mcp에서 토큰의 자리를 묻는다
     // 검토 먼저 (W3e-2): 버전이 저장되면 줄 세우고, 때가 되면 검토 에이전트의 일을 연다

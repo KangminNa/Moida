@@ -68,6 +68,27 @@ async function output(job: Json, name: string, shot = false): Promise<string> {
   return String(row?.id);
 }
 
+/** 디자인 작업에 그림 한 장 (room_design_keep이 남기는 그림 버전과 같은 모양: 파일 결과물의 첫 버전) */
+async function roomImage(
+  roomId: string,
+  name: string,
+): Promise<{ versionId: string; itemId: string }> {
+  const res = await fetch(
+    `${api.baseUrl}/api/rooms/${roomId}/files?${new URLSearchParams({ name })}`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/octet-stream', cookie: owner.header },
+      body: Buffer.concat([
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+        Buffer.from(name),
+      ]),
+    },
+  );
+  const json = (await res.json()) as Json;
+  assert.equal(res.status, 201, JSON.stringify(json));
+  return { versionId: json.versions[0].id, itemId: json.id };
+}
+
 const detail = async (chatId: string) => ok(await api.get(`/api/chats/${chatId}`, owner));
 
 before(async () => {
@@ -196,6 +217,9 @@ describe('시안 고르기', () => {
       drafts: [
         {
           outputId: one,
+          roomVersionId: null,
+          itemId: null,
+          roomId: null,
           name: 'draft-1.html',
           title: '카드형',
           note: '목록을 카드로',
@@ -204,6 +228,9 @@ describe('시안 고르기', () => {
         },
         {
           outputId: two,
+          roomVersionId: null,
+          itemId: null,
+          roomId: null,
           name: 'draft-2.html',
           title: '표형',
           note: '',
@@ -284,6 +311,79 @@ describe('시안 고르기', () => {
         ],
       }),
       /대표만/,
+    );
+  });
+  test('Penpot 시안 (G3): 작업의 그림 버전을 room_version_id로 내고, 없는 버전 · 일감과 함께 · 둘 다는 거절', async () => {
+    const room = ok(
+      await api.request('POST', '/api/rooms', owner, {
+        requestId: randomUUID(),
+        kind: 'design',
+        name: `Penpot 시안 ${mark}`,
+      }),
+      201,
+    );
+    const a = await roomImage(room.id, '시안 · 차분.png');
+    const b = await roomImage(room.id, '시안 · 굵게.png');
+    const chat = ok(
+      await api.request('POST', '/api/chats', owner, {
+        requestId: randomUUID(),
+        message: 'Penpot으로 시안 잡아 줘',
+      }),
+      201,
+    );
+    const turn = await turnOf(chat.id, 1);
+    const html = await output(turn, 'draft-1.html');
+    const drafts = [
+      { room_version_id: a.versionId, title: '차분', note: '여백 넓게' },
+      { room_version_id: b.versionId, title: '굵게' },
+    ];
+    assert.match(
+      await refused(turn.run_token, 'offer_drafts', {
+        summary: '첫 화면',
+        drafts: [drafts[0], { room_version_id: randomUUID(), title: '없음' }],
+      }),
+      /그림이 아닌 작업의 버전/,
+    );
+    assert.match(
+      await refused(turn.run_token, 'offer_drafts', {
+        summary: '첫 화면',
+        drafts: [drafts[0], { output_id: html, room_version_id: b.versionId, title: '둘 다' }],
+      }),
+      /하나만/,
+    );
+    assert.match(
+      await refused(turn.run_token, 'offer_drafts', {
+        summary: '첫 화면',
+        work_item_id: randomUUID(),
+        drafts,
+      }),
+      /work_item_id|일감/,
+    );
+    assert.deepEqual(
+      await tool(turn.run_token, 'offer_drafts', { summary: 'Penpot 두 갈래', drafts }),
+      { offered: 2, without_shots: 0, next: 'finish_turn' },
+    );
+    await tool(runner, 'submit_result', {
+      task_id: turn.task.id,
+      request_id: randomUUID(),
+      status: 'done',
+      result: { text: '골라 주세요' },
+    });
+    await drain();
+    const offered = (await detail(chat.id)).turns[0].drafts;
+    assert.deepEqual(
+      offered.drafts.map((d: Json) => [
+        d.outputId,
+        d.roomVersionId,
+        d.itemId,
+        d.roomId,
+        d.name,
+        d.title,
+      ]),
+      [
+        [null, a.versionId, a.itemId, room.id, '시안 · 차분.png', '차분'],
+        [null, b.versionId, b.itemId, room.id, '시안 · 굵게.png', '굵게'],
+      ],
     );
   });
 });

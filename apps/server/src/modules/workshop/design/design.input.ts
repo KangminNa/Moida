@@ -63,3 +63,32 @@ export class DesignApiInput extends BaseRequest {
     );
   }
 }
+
+/** room_design_keep { item_id, shape_id, title, note?, request_id? }: 사본의 보드 하나를 그림 버전으로 남긴다 (G3) */
+export class DesignKeepInput extends BaseRequest {
+  static readonly TITLE_MAX = 80;
+
+  private constructor(
+    readonly itemId: string,
+    readonly shapeId: string,
+    readonly title: string,
+    readonly note: string,
+    readonly requestId: string | null,
+  ) {
+    super();
+  }
+
+  static from(raw: unknown): DesignKeepInput {
+    return BaseRequest.read(
+      raw,
+      (f) =>
+        new DesignKeepInput(
+          f.uuid('item_id'),
+          f.text('shape_id', 100),
+          f.text('title', DesignKeepInput.TITLE_MAX).trim(),
+          f.optionalText('note', 300)?.trim() ?? '',
+          f.optionalText('request_id', 100),
+        ),
+    );
+  }
+}

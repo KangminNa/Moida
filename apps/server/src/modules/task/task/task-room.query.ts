@@ -41,6 +41,35 @@ export class TaskRoomQuery extends BaseQuery {
     return room?.siteId ?? null;
   }
 
+  /** delegate_task가 고른 작업들 (G3): 이 공간의 보관하지 않은 작업. 작업장 범위의 일(W3b)은 다른 작업을 고르지 못한다 */
+  async assertRooms(actor: Actor, roomIds: readonly string[]): Promise<void> {
+    if (roomIds.length === 0) return;
+    const spaceId = actor.requireSpace();
+    const { roomId, roomOnly } = await this.placeFor(spaceId, TaskRoomQuery.taskOf(actor));
+    for (const id of roomIds) {
+      if (roomOnly && id !== roomId)
+        throw new RuleViolation('작업장 범위의 일은 그 작업에서만 맡겨요').because(
+          'room_only_room',
+        );
+      if (!(await this.jobRooms.liveRoom(this.sql, spaceId, id)))
+        throw new NotFound(`없거나 보관한 작업이에요: ${id}`);
+    }
+  }
+
+  /**
+   * 시안 고르기의 Penpot 시안 (G3, 2026-12-06): 그 공간의 보관하지 않은 작업의 그림 버전들을 보낸 순서대로.
+   * 하나라도 없거나 그림이 아니면 404 (에이전트가 고칠 수 있게 id를 적는다). workshop이 JobRooms에 등록한 읽기
+   */
+  async draftVersions(actor: Actor, ids: readonly string[]) {
+    actor.assertCan(Actor.AGENT);
+    if (ids.length === 0) return [];
+    const found = await this.jobRooms.draftVersions(this.sql, actor.requireSpace(), ids);
+    return found.map((v, i) => {
+      if (v === null) throw new NotFound(`없거나 그림이 아닌 작업의 버전이에요: ${ids[i]}`);
+      return v;
+    });
+  }
+
   /**
    * 일을 빌려 줄 때 (작업장 W3a · W3b): 그 일이 가리키는 작업(roomOf와 같은 규칙)의 기억과 바뀐 것, 작업장 범위의 일인가.
    * 읽기는 workshop이 platform JobRooms에 등록한 것 (task는 workshop을 모른다). 작업이 없으면 room은 null

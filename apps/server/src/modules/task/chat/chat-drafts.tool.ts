@@ -25,10 +25,11 @@ export class OfferDraftsTool extends BaseTool {
           type: 'object',
           properties: {
             output_id: { type: 'string' },
+            room_version_id: { type: 'string' },
             title: { type: 'string', maxLength: TurnDrafts.TITLE_MAX },
             note: { type: 'string', maxLength: TurnDrafts.NOTE_MAX },
           },
-          required: ['output_id', 'title'],
+          required: ['title'],
         },
       },
     },

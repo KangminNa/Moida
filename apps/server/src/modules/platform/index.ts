@@ -86,7 +86,7 @@ export { type CapabilityDoor, CapabilityGate } from './capability/capability-gat
 export { CapabilityRegistry } from './capability/capability-registry';
 export { AgentLogins } from './directory/agent-logins';
 export { Credentials } from './directory/credentials';
-export { JobRooms } from './directory/job-rooms';
+export { type DraftVersion, JobRooms } from './directory/job-rooms';
 export { MemberDirectory, type MemberProfile } from './directory/member-directory';
 export { MemberSeats } from './directory/member-seats';
 export { type RoomKeySeat, RoomKeys } from './directory/room-keys';

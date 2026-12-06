@@ -1,13 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import {
   type Actor,
-  AgentLogins,
   BaseService,
   Database,
   ExternalFailure,
   type McpRemoteResult,
 } from '../../platform';
-import { ModaBrowserGateway } from '../penpot/moda-browser.gateway';
 import { PenpotGateway } from '../penpot/penpot.gateway';
 import { PenpotQuery } from '../penpot/penpot.query';
 import { PenpotMcpGateway } from '../penpot/penpot-mcp.gateway';
@@ -18,6 +16,7 @@ import { DesignFileRepository, DesignRunRepository } from './design.repository';
 import { DesignAnswerView } from './design.view';
 import { DesignFile } from './design-file';
 import { DesignRun } from './design-run';
+import { DesignTabGateway } from './design-tab.gateway';
 
 // AI의 Penpot 디자인 (docs/작업장.md 14.7, W3f-1). 에이전트 · 회원의 AI는 Moida의 room_design_* 도구만 부르고,
 // 서버가 Moda 에이전트의 MCP 키로 Penpot MCP를 부른다. 그리는 곳은 사본 파일 "<이름> · AI 제안"뿐이다 (원본은 W-D8로 사람이).
@@ -25,9 +24,6 @@ import { DesignRun } from './design-run';
 // Penpot · 브라우저 호출은 트랜잭션 밖이고, 실행 기록만 짧은 트랜잭션으로 남긴다
 @Injectable()
 export class DesignService extends BaseService {
-  /** 파일을 새로 열고 플러그인이 붙기를 기다리는 시간 */
-  private static readonly READY_MS = 30_000;
-
   constructor(
     db: Database,
     private readonly query: DesignQuery,
@@ -35,8 +31,7 @@ export class DesignService extends BaseService {
     private readonly reviews: ReviewQuery,
     private readonly penpot: PenpotGateway,
     private readonly mcp: PenpotMcpGateway,
-    private readonly browser: ModaBrowserGateway,
-    private readonly logins: AgentLogins,
+    private readonly tab: DesignTabGateway,
   ) {
     super(db);
   }
@@ -128,16 +123,9 @@ export class DesignService extends BaseService {
     const room = target.seat.room;
     const keys = await this.penpotQuery.moda(actor, room.space_id);
     const aiFileId = target.aiFileId ?? (await this.copy(keys.owner, target));
-    const origin = this.penpot.workspaceUrl(String(room.penpot_team_id), aiFileId);
-    return this.browser.exclusive(async () => {
-      const opened = await this.browser.openDesign(new URL(origin).origin, origin, (url) => {
-        const ticketed = new URL(url);
-        ticketed.searchParams.set('agent_ticket', this.logins.issue(room.space_id, new Date()));
-        return ticketed.toString();
-      });
-      if (opened) await this.ready(keys.mcpKey);
-      return [aiFileId, await this.mcp.tool(keys.mcpKey, tool, args)];
-    });
+    const teamId = String(room.penpot_team_id);
+    const out = await this.tab.run(room.space_id, teamId, aiFileId, keys.mcpKey, tool, args);
+    return [aiFileId, out];
   }
 
   /** 사본 만들기 (관리자 토큰으로 같은 프로젝트에). 그사이 다른 쪽이 만들었으면 그것을 쓴다 */
@@ -161,18 +149,5 @@ export class DesignService extends BaseService {
       );
       return made;
     });
-  }
-
-  /** 파일을 새로 열면 플러그인이 붙을 때까지 개요를 물어본다 */
-  private async ready(mcpKey: string): Promise<void> {
-    const until = Date.now() + DesignService.READY_MS;
-    while (Date.now() < until) {
-      const out = await this.mcp.tool(mcpKey, 'high_level_overview', {}).catch(() => null);
-      if (out && !out.isError) return;
-      await new Promise((done) => setTimeout(done, 2_000));
-    }
-    throw new ExternalFailure(
-      'Penpot MCP 플러그인이 붙지 않았어요 (서버 브라우저의 Moda 탭)',
-    ).because('design_tab');
   }
 }
