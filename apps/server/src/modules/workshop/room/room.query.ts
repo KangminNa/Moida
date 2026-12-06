@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
-  type Actor,
+  Actor,
   AttemptLimiter,
   BaseQuery,
   Database,
@@ -18,7 +18,7 @@ import { ReviewQuery } from '../review/review.query';
 import { TalkGate } from '../talk/talk-gate.policy';
 import { rooms } from '../workshop.schema';
 import type { GrantRow, InviteRow, JoinLinkRow, RoomRow } from '../workshop.tables';
-import type { RoomListInput } from './room.input';
+import type { ProjectRoomsInput, RoomListInput } from './room.input';
 import {
   GrantLineView,
   GrantListView,
@@ -27,6 +27,7 @@ import {
   RoomDetailView,
   RoomListView,
   RoomView,
+  ToolRoomListView,
 } from './room.view';
 import { RoomAccess } from './room-access.policy';
 import { RoomSeat } from './room-seat.policy';
@@ -58,6 +59,16 @@ export class RoomQuery extends BaseQuery {
         ${req.projectId === null ? this.sql`` : this.sql`AND project_id = ${req.projectId}`}
       ORDER BY created_at DESC LIMIT 200`;
     return new RoomListView(rows.map((r) => new RoomView(r)));
+  }
+
+  /** MCP project_rooms (C2): 프로젝트의 보관하지 않은 작업. 에이전트가 읽는다 */
+  async forProject(actor: Actor, req: ProjectRoomsInput): Promise<ToolRoomListView> {
+    actor.assertCan(Actor.AGENT);
+    const rows = await this.sql<RoomRow[]>`
+      SELECT * FROM workshop.rooms
+      WHERE space_id = ${actor.requireSpace()} AND project_id = ${req.projectId} AND state = 'active'
+      ORDER BY created_at DESC LIMIT 100`;
+    return new ToolRoomListView(rows);
   }
 
   /** 하나 (주인): 작업 · 이 작업과 그 프로젝트의 참여 · 살아 있는 참여 링크 */

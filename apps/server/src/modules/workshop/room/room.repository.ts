@@ -13,6 +13,18 @@ export class RoomRepository extends TableRepository<RoomRow, Room> {
   }
 
   /**
+   * Moda 에이전트가 since 뒤에 연 작업 수 (room_open의 하루 한도, C2). 공간마다 잠그고 센다:
+   * 함께 들어온 두 요청이 한도를 함께 넘지 않게 (트랜잭션이 끝나면 풀린다)
+   */
+  async lockAgentOpens(spaceId: string, since: Date): Promise<number> {
+    await this.sql`SELECT pg_advisory_xact_lock(hashtext(${`workshop.room_open:${spaceId}`}))`;
+    const [row] = await this.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM workshop.rooms
+      WHERE space_id = ${spaceId} AND opened_by = 'agent' AND created_at > ${since}`;
+    return row?.n ?? 0;
+  }
+
+  /**
    * Penpot 팀 · 프로젝트를 잇는다 (W2c). 이미 이어져 있으면 그대로 두고 이어진 것을 돌려준다.
    * 작업의 고치기가 아니라 version을 올리지 않는다 (콘솔에서 고치던 작업이 409가 되지 않게)
    */

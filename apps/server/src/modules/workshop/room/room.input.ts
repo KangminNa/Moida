@@ -35,6 +35,31 @@ export class CreateRoomInput extends BaseRequest {
         new CreateRoomInput(f.uuid('requestId'), f.text('kind', 20), f.columns(COLUMNS, ['name'])),
     );
   }
+
+  /** MCP room_open { request_id, project_id, kind, name, goal?, site_id? } (C2): 프로젝트가 꼭 있어야 */
+  static fromTool(raw: unknown): CreateRoomInput {
+    const r = (raw ?? {}) as Record<string, unknown>;
+    BaseRequest.read(r, (f) => f.uuid('project_id'));
+    return CreateRoomInput.from({
+      requestId: r.request_id,
+      kind: r.kind,
+      name: r.name,
+      goal: r.goal,
+      projectId: r.project_id,
+      siteId: r.site_id,
+    });
+  }
+}
+
+/** MCP project_rooms { project_id } (C2) */
+export class ProjectRoomsInput extends BaseRequest {
+  private constructor(readonly projectId: string) {
+    super();
+  }
+
+  static from(raw: unknown): ProjectRoomsInput {
+    return BaseRequest.read(raw, (f) => new ProjectRoomsInput(f.uuid('project_id')));
+  }
 }
 
 /** 고치기 { version, name?, goal?, projectId?, archived?, talkBudget? (USD · null), reviewFirst?, reviewDaily?, retro? } */

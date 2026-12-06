@@ -4,7 +4,7 @@
       "fields": ["roomId"]
     },
     "workshop.room.opened": {
-      "fields": ["roomId", "kind", "projectId", "name", "goal"]
+      "fields": ["roomId", "kind", "projectId", "name", "goal", "by"]
     },
     "workshop.grant.changed": {
       "fields": ["grantId", "state", "roomId", "projectId"]

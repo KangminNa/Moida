@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Actor, BaseQuery, NotFound, SettingActor, type Sql } from '../../platform';
+import { Actor, BaseQuery, NotFound, RuleViolation, SettingActor, type Sql } from '../../platform';
 import type { ProjectRow } from '../task.tables';
 import type { ProjectIdInput } from './project.input';
 import {
@@ -53,7 +53,7 @@ export class ProjectQuery extends BaseQuery {
    */
   async forRoom(actor: Actor, id: string): Promise<{ kind: string; hasRepo: boolean }> {
     if (actor.kind === 'owner') actor.assertOwner();
-    else actor.assertCan(Actor.AGENT);
+    else await this.assertLead(actor);
     const row = await this.find(actor.requireSpace(), id, false);
     return { kind: row.kind, hasRepo: row.repo_id !== null };
   }
@@ -138,6 +138,15 @@ export class ProjectQuery extends BaseQuery {
   async mapNow(actor: Actor, id: string | null): Promise<Record<string, unknown>> {
     const row = await this.find(SettingActor.spaceOf(actor), String(id), false);
     return ProjectMapSettingsView.line(row);
+  }
+
+  /** 작업 토큰의 에이전트가 그 공간의 Moda 에이전트(대표)인가 (room_open, C-D4) */
+  private async assertLead(actor: Actor): Promise<void> {
+    actor.assertCan(Actor.AGENT);
+    const [agent] = await this.sql<{ lead: boolean }[]>`
+      SELECT lead FROM task.agents
+      WHERE space_id = ${actor.requireSpace()} AND id = ${actor.id} AND deleted_at IS NULL`;
+    if (!agent?.lead) throw new RuleViolation('작업은 Moda 에이전트만 열어요').because('room_lead');
   }
 
   private live(spaceId: string): Promise<ProjectRow[]> {

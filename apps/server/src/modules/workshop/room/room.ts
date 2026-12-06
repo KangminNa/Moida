@@ -59,7 +59,7 @@ export class Room extends TableEntity<RoomRow, RoomNew> {
   private static readonly BUDGET_MAX = 1_000_000_000;
 
   static open(
-    fields: { spaceId: string; kind: string },
+    fields: { spaceId: string; kind: string; by: RoomRow['opened_by'] },
     changes: Partial<Unchecked<RoomRow>>,
     now: Date,
   ): Room {
@@ -76,6 +76,7 @@ export class Room extends TableEntity<RoomRow, RoomNew> {
         goal: '',
         state: 'active',
         talk_budget_micros: null,
+        opened_by: fields.by,
         created_at: now,
         updated_at: now,
       },
@@ -91,6 +92,7 @@ export class Room extends TableEntity<RoomRow, RoomNew> {
         projectId: room.row.project_id,
         name: room.row.name,
         goal: room.row.goal,
+        by: fields.by,
       }),
     );
     // 코드 작업은 그 프로젝트의 일감 하나와 이어진다 (task가 만든다, 작업마다 하나)

@@ -377,6 +377,9 @@ export type RoomKind = (typeof ROOM_KIND)[number];
 /** workshop.rooms.state (값 목록 CHECK) */
 export const ROOM_STATE = ['active', 'archived'] as const;
 export type RoomState = (typeof ROOM_STATE)[number];
+/** workshop.rooms.opened_by (값 목록 CHECK) */
+export const ROOM_OPENED_BY = ['owner', 'agent'] as const;
+export type RoomOpenedBy = (typeof ROOM_OPENED_BY)[number];
 /** workshop.rooms */
 export interface RoomRow {
   id: string;
@@ -396,6 +399,7 @@ export interface RoomRow {
   review_daily: number;
   retro: boolean;
   site_id: string | null;
+  opened_by: RoomOpenedBy;
 }
 export type RoomNew = Partial<RoomRow> & Pick<RoomRow, 'id' | 'space_id' | 'kind' | 'name'>;
 

@@ -16,6 +16,7 @@ export class RoomView {
         | 'goal'
         | 'state'
         | 'version'
+        | 'opened_by'
         | 'created_at'
         | 'updated_at'
       >
@@ -27,6 +28,8 @@ export class RoomView {
     return {
       id: r.id,
       projectId: r.project_id,
+      /** owner 관리자 · agent Moda 에이전트 (C2 room_open) */
+      openedBy: r.opened_by,
       kind: r.kind,
       /** 브라우저 작업의 사이트 (C) */
       siteId: r.site_id,
@@ -46,6 +49,30 @@ export class RoomListView {
 
   toJSON() {
     return { items: this.rooms.map((r) => r.toJSON()) };
+  }
+}
+
+/** MCP project_rooms의 답 (C2, snake_case) */
+export class ToolRoomListView {
+  constructor(
+    private readonly rows: readonly Pick<
+      RoomRow,
+      'id' | 'kind' | 'name' | 'goal' | 'site_id' | 'opened_by' | 'created_at'
+    >[],
+  ) {}
+
+  toJSON() {
+    return {
+      rooms: this.rows.map((r) => ({
+        id: r.id,
+        kind: r.kind,
+        name: r.name,
+        goal: r.goal,
+        site_id: r.site_id,
+        opened_by: r.opened_by,
+        created_at: r.created_at.toISOString(),
+      })),
+    };
   }
 }
 

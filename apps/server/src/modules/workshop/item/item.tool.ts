@@ -47,6 +47,15 @@ export class RoomPutTool extends BaseTool {
       output_id: { type: 'string', format: 'uuid' },
       note: { type: 'string', maxLength: 300 },
       review_id: { type: 'string', format: 'uuid' },
+      link: {
+        type: 'object',
+        properties: {
+          kind: { type: 'string', enum: ['pull_request', 'preview', 'branch'] },
+          url: { type: 'string', maxLength: 2000 },
+          state: { type: 'string', enum: ['open', 'merged', 'closed', 'ready', 'failed'] },
+        },
+        required: ['kind', 'url'],
+      },
     },
   };
 

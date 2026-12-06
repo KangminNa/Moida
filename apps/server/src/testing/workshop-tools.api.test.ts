@@ -254,4 +254,108 @@ describe('에이전트의 작업 도구 (W1b-3)', () => {
       /보관한 작업/,
     );
   });
+
+  test('Moda 에이전트가 프로젝트에 작업을 연다 (C2): 같은 request_id는 하나, 하루 10개, 다른 에이전트는 못 연다', async () => {
+    const project = ok(
+      await api.request('POST', '/api/projects', owner, {
+        requestId: randomUUID(),
+        kind: 'repo',
+        name: '열기 시험',
+        slug: `open-${randomUUID().slice(0, 6)}`,
+        repoId: randomUUID(),
+      }),
+      201,
+    );
+    const chat = await open('이 프로젝트에 코드 작업 하나 열어 줘');
+    const turn = await turnOf(chat.id);
+    assert.deepEqual(
+      (await tool(turn.run_token, 'project_rooms', { project_id: project.id })).rooms,
+      [],
+    );
+
+    const args = {
+      request_id: randomUUID(),
+      project_id: project.id,
+      kind: 'code',
+      name: '결제 고치기',
+      goal: '결제 실패 줄이기',
+    };
+    const opened = await tool(turn.run_token, 'room_open', args);
+    assert.equal(opened.kind, 'code');
+    assert.equal(opened.openedBy, 'agent');
+    assert.equal((await tool(turn.run_token, 'room_open', args)).id, opened.id);
+    const rooms = (await tool(turn.run_token, 'project_rooms', { project_id: project.id }))
+      .rooms as Json[];
+    assert.deepEqual(
+      rooms.map((r) => [r.id, r.opened_by]),
+      [[opened.id, 'agent']],
+    );
+    const { notifications } = ok(await api.get('/api/notifications', owner)) as {
+      notifications: Json[];
+    };
+    assert.ok(notifications.some((n) => n.title === 'Moda 에이전트가 작업을 열었어요'));
+    // 코드 작업은 저장소 프로젝트에만, 디자인 작업은 어디에나
+    const plain = ok(
+      await api.request('POST', '/api/projects', owner, {
+        requestId: randomUUID(),
+        kind: 'plain',
+        name: '저장소 없음',
+        slug: `plain-${randomUUID().slice(0, 6)}`,
+      }),
+      201,
+    );
+    assert.match(
+      (
+        await call(turn.run_token, 'room_open', {
+          ...args,
+          request_id: randomUUID(),
+          project_id: plain.id,
+        })
+      ).error,
+      /저장소가 있는 프로젝트/,
+    );
+
+    // 다른 에이전트(하위 작업)는 열지 못한다
+    const maker = ok(
+      await api.request('POST', '/api/agents', owner, {
+        requestId: randomUUID(),
+        name: `열기 ${randomUUID().slice(0, 6)}`,
+        tool: 'claude',
+        scopes: ['read_public'],
+      }),
+      201,
+    );
+    const delegated = await tool(turn.run_token, 'delegate_task', {
+      subtasks: [
+        { request_id: 'a', title: '살피기', instruction: '살피기', to_agent_id: maker.id },
+      ],
+    });
+    const sub = await jobOf((j) => j.task.id === String(delegated.subtasks[0].task_id));
+    assert.match(
+      (
+        await call(sub.run_token, 'room_open', {
+          ...args,
+          request_id: randomUUID(),
+          kind: 'design',
+        })
+      ).error,
+      /Moda 에이전트만/,
+    );
+
+    // 하루 10개: 이미 연 하나 + 9개면 다음은 막힌다
+    await db.sql`
+      INSERT INTO workshop.rooms (id, space_id, kind, name, opened_by)
+      SELECT platform.uuid_v7(), space_id, 'design', '채우기', 'agent'
+      FROM workshop.rooms, generate_series(1, 9) WHERE id = ${opened.id}`;
+    assert.match(
+      (
+        await call(turn.run_token, 'room_open', {
+          ...args,
+          request_id: randomUUID(),
+          kind: 'design',
+        })
+      ).error,
+      /하루 10개/,
+    );
+  });
 });
