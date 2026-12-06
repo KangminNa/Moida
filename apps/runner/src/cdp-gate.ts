@@ -6,6 +6,7 @@ import { type DownloadPlace, GateDownloads } from './cdp-downloads';
 import { CdpFilter, GateScope, PageFilter, type Relay } from './cdp-filter';
 import { FetchGuard } from './cdp-guard';
 import { CdpHold, type HoldRelay } from './cdp-hold';
+import { HomeContext } from './cdp-home';
 import { CdpStep } from './cdp-step';
 import { WsPeer } from './ws-peer';
 
@@ -52,9 +53,12 @@ export class CdpGate {
     tabs: readonly string[],
     origins: readonly string[] | null = null,
     downloads: DownloadPlace | null = null,
+    /** 그 일의 컨텍스트 (B5): 있으면 그 안의 탭은 모두 이 일의 것이고 기본 컨텍스트 명령이 그리로 간다 */
+    home: string | null = null,
   ): Promise<CdpGate> {
     const server = createServer();
-    const gate = new CdpGate(server, host, new GateScope(tabs), origins, downloads);
+    const scope = new GateScope(tabs, home ? new HomeContext(home) : null);
+    const gate = new CdpGate(server, host, scope, origins, downloads);
     server.on('request', (req, res) => void gate.serve(req, res));
     server.on('upgrade', (req, socket) => gate.upgrade(req, socket));
     await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
@@ -62,7 +66,8 @@ export class CdpGate {
   }
 
   /**
-   * 사이트 일의 관문: 로그인된 프로필에 빈 탭 하나를 열고 그 탭만 허락한다.
+   * 사이트 일의 관문: 일의 컨텍스트(허용 출처의 쿠키만, 2026-12-06 B5)에 빈 탭 하나를 열고 그 컨텍스트만 허락한다.
+   * 이어 가는 탭이 러너가 만든 컨텍스트에 있으면 그 컨텍스트로, 예전 탭(로그인된 프로필)이면 그 탭만 허락한다.
    * 못 열면 null: 그 일은 예전처럼 서버 브라우저에 바로 붙는다 (일을 막지 않는다)
    */
   static async forJob(
@@ -74,7 +79,12 @@ export class CdpGate {
   ): Promise<CdpGate | null> {
     if (host === null) return null;
     try {
-      return await CdpGate.open(host, [keep ?? (await host.openTab())], origins, downloads);
+      if (keep !== null) {
+        const home = await host.contextOf(keep);
+        return await CdpGate.open(host, [keep], origins, downloads, home);
+      }
+      const opened = await host.openJobTab(origins ?? []);
+      return await CdpGate.open(host, [opened.targetId], origins, downloads, opened.contextId);
     } catch {
       return null;
     }
@@ -129,7 +139,7 @@ export class CdpGate {
         const query = String(req.url).split('?').slice(1).join('?') || 'about:blank';
         if (query !== 'about:blank' && !/^https?:\/\//i.test(query))
           return json(400, { error: 'http · https 주소만 열어요' });
-        const id = await this.host.openTab(query);
+        const id = await this.host.openTab(query, this.scope.home?.id ?? null);
         this.scope.targets.add(id);
         const made = (await this.listed()).find((t) => t.id === id);
         return json(200, made ?? { id, type: 'page', url: query });

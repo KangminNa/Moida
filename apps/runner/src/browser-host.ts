@@ -1,4 +1,5 @@
 import { BrowserUnavailable, DevToolsSession } from './browser-tabs';
+import { type BrowserCookie, JobCookies } from './job-cookies';
 
 /** /json/list의 탭 하나 (관문이 걸러 보여 준다) */
 export type ListedTarget = { id?: string; type?: string; url?: string } & Record<string, unknown>;
@@ -13,6 +14,8 @@ export class BrowserHost {
   static readonly CONNECT_MS = 5_000;
   private session: DevToolsSession | null = null;
   private opening: Promise<DevToolsSession> | null = null;
+  /** 일마다 만든 컨텍스트 (2026-12-06 B5). 탭이 다 닫히면 다음 일을 열 때 치운다. 러너가 다시 뜨면 잊는다 */
+  private readonly made = new Set<string>();
 
   constructor(
     /** CDP 주소 (예: http://127.0.0.1:9222) */
@@ -43,7 +46,7 @@ export class BrowserHost {
     return session.send(method, params);
   }
 
-  /** 로그인된 프로필(기본 컨텍스트)의 페이지 id */
+  /** 일의 페이지 id: 로그인된 프로필(기본 컨텍스트)과 러너가 일마다 만든 컨텍스트의 페이지 (끝난 일의 탭 닫기) */
   async pages(): Promise<Set<string>> {
     const { targetInfos } = (await this.send('Target.getTargets')) as {
       targetInfos?: { targetId?: string; type?: string; browserContextId?: string }[];
@@ -51,7 +54,7 @@ export class BrowserHost {
     const { browserContextIds } = (await this.send('Target.getBrowserContexts')) as {
       browserContextIds?: string[];
     };
-    const others = new Set(browserContextIds ?? []);
+    const others = new Set((browserContextIds ?? []).filter((id) => !this.made.has(id)));
     return new Set(
       (targetInfos ?? [])
         .filter((t) => t.type === 'page' && t.targetId && !others.has(t.browserContextId ?? ''))
@@ -63,10 +66,64 @@ export class BrowserHost {
    * 로그인된 프로필에 탭을 연다. 그 탭의 id. 앞으로 연다: 뒤의 탭은 그리지 않아 화면 찍기가 답하지 않는다
    * (`/json/new`와 같다, 실제 Chromium에서 로그인 화면 찍기가 30초 멈췄다)
    */
-  async openTab(url = 'about:blank'): Promise<string> {
-    const { targetId } = await this.send('Target.createTarget', { url });
+  async openTab(url = 'about:blank', context: string | null = null): Promise<string> {
+    const { targetId } = await this.send('Target.createTarget', {
+      url,
+      ...(context ? { browserContextId: context } : {}),
+    });
     if (typeof targetId !== 'string') throw new BrowserUnavailable('탭을 열지 못했어요');
     return targetId;
+  }
+
+  /**
+   * 일 하나의 탭 (2026-12-06 B5): 새 브라우저 컨텍스트를 만들고 로그인된 프로필의 쿠키 가운데 허용 출처의 것만 넣은 뒤
+   * 그 안에 빈 탭을 연다. 다른 사이트의 로그인 · 저장소는 이 컨텍스트에 없다. 쿠키 값은 이 연결 안에서만 오간다
+   */
+  async openJobTab(origins: readonly string[]): Promise<{ targetId: string; contextId: string }> {
+    await this.sweep();
+    const { browserContextId } = await this.send('Target.createBrowserContext', {
+      disposeOnDetach: false,
+    });
+    if (typeof browserContextId !== 'string')
+      throw new BrowserUnavailable('컨텍스트를 만들지 못했어요');
+    this.made.add(browserContextId);
+    const { cookies } = (await this.send('Storage.getCookies')) as { cookies?: BrowserCookie[] };
+    const carried = JobCookies.pick(cookies ?? [], origins);
+    if (carried.length > 0)
+      await this.send('Storage.setCookies', { cookies: carried, browserContextId });
+    const { targetId } = await this.send('Target.createTarget', {
+      url: 'about:blank',
+      browserContextId,
+    });
+    if (typeof targetId !== 'string') throw new BrowserUnavailable('탭을 열지 못했어요');
+    return { targetId, contextId: browserContextId };
+  }
+
+  /** 러너가 만든 일의 컨텍스트에 있는 탭이면 그 컨텍스트 (이어 가는 탭, 아니면 null) */
+  async contextOf(targetId: string): Promise<string | null> {
+    try {
+      const { targetInfo } = (await this.send('Target.getTargetInfo', { targetId })) as {
+        targetInfo?: { browserContextId?: string };
+      };
+      const id = targetInfo?.browserContextId;
+      return id && this.made.has(id) ? id : null;
+    } catch {
+      return null;
+    }
+  }
+
+  /** 탭이 하나도 남지 않은 일의 컨텍스트를 지운다 */
+  private async sweep(): Promise<void> {
+    if (this.made.size === 0) return;
+    const { targetInfos } = (await this.send('Target.getTargets')) as {
+      targetInfos?: { browserContextId?: string }[];
+    };
+    const used = new Set((targetInfos ?? []).map((t) => t.browserContextId));
+    for (const id of [...this.made]) {
+      if (used.has(id)) continue;
+      this.made.delete(id);
+      await this.send('Target.disposeBrowserContext', { browserContextId: id }).catch(() => {});
+    }
   }
 
   /** 탭을 닫는다. 닫았으면 true (이미 없으면 false) */

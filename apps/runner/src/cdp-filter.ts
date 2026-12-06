@@ -1,5 +1,6 @@
 import type { GateDownloads } from './cdp-downloads';
 import { FetchGuard } from './cdp-guard';
+import type { HomeContext } from './cdp-home';
 import { HeaderScrub } from './cdp-scrub';
 
 type Message = {
@@ -17,13 +18,20 @@ type TargetInfo = {
   browserContextId?: string;
 };
 
-/** 관문 하나(일 하나)가 보여 주는 범위: 허락한 탭과, 그 관문으로 만든 빈 컨텍스트. 연결이 여럿이어도 함께 쓴다 */
+/**
+ * 관문 하나(일 하나)가 보여 주는 범위: 허락한 탭과, 그 관문으로 만든 빈 컨텍스트. 연결이 여럿이어도 함께 쓴다.
+ * home: 그 일의 컨텍스트 (2026-12-06 B5). 있으면 그 안의 탭은 모두 이 일의 것이고, Playwright에게는 기본 컨텍스트로 보인다
+ */
 export class GateScope {
   readonly targets: Set<string>;
   readonly contexts = new Set<string>();
 
-  constructor(targets: Iterable<string>) {
+  constructor(
+    targets: Iterable<string>,
+    readonly home: HomeContext | null = null,
+  ) {
     this.targets = new Set(targets);
+    if (home) this.contexts.add(home.id);
   }
 
   allows(info: TargetInfo): boolean {
@@ -125,8 +133,11 @@ export class CdpFilter {
     const { method } = message;
     const params = message.params ?? {};
     if (CdpFilter.DENIED.has(method)) return refuse(method);
+    const home = this.scope.home;
+    if (home?.disposes(message)) return refuse('이 일의 컨텍스트는 러너가 치워요');
+    const sent = home ? home.rewrite(raw, message) : raw;
     if (method === 'Browser.setDownloadBehavior' && this.downloads)
-      return new Relay([this.downloads.rewrite(message)]);
+      return new Relay([this.downloads.rewrite(JSON.parse(sent) as Message)]);
     const targetId = typeof params.targetId === 'string' ? params.targetId : undefined;
     if (
       CdpFilter.BY_TARGET.has(method) &&
@@ -135,12 +146,12 @@ export class CdpFilter {
     )
       return refuse('이 일의 탭이 아니에요');
     if (method === 'Target.createTarget' || method === 'Target.disposeBrowserContext') {
-      const context = params.browserContextId;
+      const context = (JSON.parse(sent) as Message).params?.browserContextId;
       if (typeof context === 'string' && !this.scope.contexts.has(context))
         return refuse('이 일의 컨텍스트가 아니에요');
     }
     this.asked.set(message.id, { method, targetId });
-    return new Relay([raw]);
+    return new Relay([sent]);
   }
 
   /** Chromium이 보낸 글 */
@@ -191,7 +202,9 @@ export class CdpFilter {
 
   /** 연결이 열린 때 먼저 보낼 글: 내려받기 자리 (가로채기는 탭이 붙을 때 건다) */
   opened(): string[] {
-    return this.downloads ? [this.downloads.opening(this.ownId++)] : [];
+    return this.downloads
+      ? [this.downloads.opening(this.ownId++, this.scope.home?.id ?? null)]
+      : [];
   }
 
   /** 잡아 둔 새 탭을 다 풀어 준다 (만들기의 답이 끝났거나 연결이 끝날 때) */

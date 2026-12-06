@@ -37,8 +37,9 @@ export class GateDownloads {
   constructor(private readonly place: DownloadPlace | null) {}
 
   /** 연결이 열릴 때 관문이 먼저 보낼 설정 (사건이 이 연결로 오게) */
-  opening(id: number): string {
-    return JSON.stringify({ id, method: 'Browser.setDownloadBehavior', params: this.behavior() });
+  opening(id: number, context: string | null = null): string {
+    const params = { ...this.behavior(), ...(context ? { browserContextId: context } : {}) };
+    return JSON.stringify({ id, method: 'Browser.setDownloadBehavior', params });
   }
 
   /** Playwright의 내려받기 설정은 관문의 자리로 바꿔 보낸다 (그 경로는 러너 쪽이라 브라우저에 없다) */

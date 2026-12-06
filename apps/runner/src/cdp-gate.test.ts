@@ -23,6 +23,7 @@ type Page = {
 type Context = {
   pages(): Page[];
   newPage(): Promise<Page>;
+  clearCookies(): Promise<void>;
   waitForEvent(name: 'page', o: { timeout: number }): Promise<Page>;
 };
 type Browser = {
@@ -304,6 +305,54 @@ describe('CDP 관문 (실제 Chromium)', { skip: TestChromium.skip }, () => {
         stranger.addEventListener('error', () => done(true), { once: true });
       });
       assert.equal(failed, true, '허락 밖 탭에는 탭 단위로도 붙지 못한다');
+    } finally {
+      await gate.close();
+    }
+  });
+
+  test('일의 관문은 새 컨텍스트에 허용 출처의 쿠키만 넣고, AI의 새 탭 · 쿠키 지우기는 그 컨텍스트에서 일어난다 (B5)', async () => {
+    const cookie = (name: string, domain: string) => ({
+      name,
+      value: `v-${name}`,
+      domain,
+      path: '/',
+    });
+    await host.send('Storage.setCookies', {
+      cookies: [cookie('mine', '127.0.0.1'), cookie('other', 'other.example')],
+    });
+    const gate = await CdpGate.forJob(host, [base]);
+    assert.ok(gate, '관문이 열린다');
+    const home = gate.scope.home?.id ?? '';
+    assert.ok(home, '일의 컨텍스트가 있다');
+    const names = async (browserContextId?: string) => {
+      const { cookies } = (await host.send('Storage.getCookies', {
+        ...(browserContextId ? { browserContextId } : {}),
+      })) as { cookies: { name: string }[] };
+      return cookies.map((c) => c.name).sort();
+    };
+    try {
+      assert.deepEqual(await names(home), ['mine'], '다른 사이트의 쿠키는 넘기지 않는다');
+      const browser = await playwright().chromium.connectOverCDP(gate.url, { timeout: 10_000 });
+      const context = browser.contexts()[0];
+      assert.ok(context);
+      const page = await context.newPage();
+      await page.goto(`${base}/cookie`);
+      assert.equal(await page.evaluate<string>('document.cookie'), 'mine=v-mine');
+      const made = gate.tabs().filter((id) => id !== gate.tabs()[0]);
+      for (const targetId of made) {
+        const { targetInfo } = (await host.send('Target.getTargetInfo', { targetId })) as {
+          targetInfo: { browserContextId: string };
+        };
+        assert.equal(targetInfo.browserContextId, home, 'AI가 연 탭도 일의 컨텍스트에');
+      }
+      await context.clearCookies();
+      assert.deepEqual(await names(home), []);
+      assert.ok((await names()).includes('other'), '로그인된 프로필의 쿠키는 그대로');
+      await browser.close();
+      assert.ok(
+        (await host.pages()).has(gate.tabs()[0] ?? ''),
+        '끝난 일의 탭 정리에 일의 탭도 보인다',
+      );
     } finally {
       await gate.close();
     }
