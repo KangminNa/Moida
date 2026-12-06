@@ -3,6 +3,7 @@ import { SettingKinds } from '../platform';
 import { ProjectController } from './project/project.api';
 import { ProjectQuery } from './project/project.query';
 import { ProjectService } from './project/project.service';
+import { ProjectActivityQuery } from './project/project-activity.query';
 import { ProjectBoardQuery } from './project/project-board.query';
 import { ProjectMapEdit } from './project/project-map-edit';
 
@@ -15,6 +16,7 @@ export class TaskProjects implements OnModuleInit {
     TaskProjects,
     ProjectQuery,
     ProjectBoardQuery,
+    ProjectActivityQuery,
     ProjectService,
   ] as const;
   static readonly CONTROLLERS = [ProjectController] as const;

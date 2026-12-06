@@ -831,53 +831,193 @@
   margin: 0 0 4px;
 }
 
-/* 프로젝트 판 (콘솔 K1, docs/작업장.md 19장): 레인들 + 오른쪽 Moda 칸. 폰에서는 위아래로 */
-.project-board {
+/* 프로젝트 작업공간 (콘솔 K1 · K2a, docs/작업장.md 19장): 왼쪽 작업 목록 + Moda 칸, 오른쪽 고른 작업. 폰에서는 위아래로.
+   상태 점: 승인 기다림만 강조색(나에게 온 것), 일하는 중은 글자색, 결과 있음은 옅게, 대기는 선 색 */
+.workspace {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 280px;
+  grid-template-columns: minmax(260px, 340px) minmax(0, 1fr);
   gap: 14px;
   align-items: start;
 }
 
-.board-lanes {
-  display: grid;
-  grid-template-columns: repeat(var(--lanes, 3), minmax(0, 1fr));
-  gap: 12px;
-}
-
-.board-lane {
+.ws-list {
   min-width: 0;
 }
 
-.board-lane {
+.ws-lane {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  padding: 12px;
-  border-radius: var(--radius-card);
-  background: var(--subtle);
+  gap: 6px;
 }
 
-.board-lane > header {
+.ws-lane > header {
   align-items: center;
 }
 
-.board-lane > header button {
+.ws-lane > header button {
   margin-left: auto;
 }
 
-.board-cards {
+.ws-rows {
   list-style: none;
   margin: 0;
   padding: 0;
   display: flex;
   flex-direction: column;
+  gap: 4px;
+}
+
+.ws-row {
+  display: grid;
+  grid-template-columns: 10px minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 8px;
+  row-gap: 2px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+  background: var(--subtle);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.ws-row:hover {
+  background: var(--raised);
+}
+
+.ws-row.is-picked {
+  background: var(--bg);
+  box-shadow: var(--float-1);
+}
+
+.ws-row > small {
+  grid-column: 2 / -1;
+  color: var(--faint);
+}
+
+.ws-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+
+.ws-dot.is-working {
+  background: var(--fg);
+}
+
+.ws-dot.is-waiting {
+  background: var(--accent);
+}
+
+.ws-dot.is-done {
+  background: var(--faint);
+}
+
+.ws-state {
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.ws-state.is-waiting {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.ws-detail {
+  min-width: 0;
+}
+
+.ws-detail-head {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.ws-detail-head > small {
+  color: var(--faint);
+}
+
+.ws-detail-head > a {
+  margin-left: auto;
+}
+
+.ws-now {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--subtle);
+}
+
+.ws-now p {
+  margin: 0;
+}
+
+.ws-now small {
+  color: var(--faint);
+}
+
+.ws-plan ol {
+  margin: 0;
+  padding-left: 1.2em;
+}
+
+.ws-items {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
   gap: 8px;
 }
 
-.board-cards .room-card {
-  background: var(--bg);
-  padding: 12px;
+.ws-items li {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: var(--radius);
+  background: var(--subtle);
+}
+
+.ws-items li > a:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.ws-items img {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--raised);
+  margin-bottom: 4px;
+}
+
+.ws-items small {
+  color: var(--faint);
+}
+
+.ws-approval {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--accent-soft);
+}
+
+.ws-approval .note {
+  margin: 2px 0 0;
+}
+
+.ws-actions {
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 .board-flow {
@@ -923,11 +1063,7 @@
 }
 
 @media (max-width: 720px) {
-  .project-board {
-    grid-template-columns: 1fr;
-  }
-
-  .board-lanes {
+  .workspace {
     grid-template-columns: 1fr;
   }
 }

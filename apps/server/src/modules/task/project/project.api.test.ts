@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
+import { Database } from '../../platform';
 
 // 프로젝트 (docs/운영.md 13.2, P1): 보는 사람별 결과 (방문자 · write 기기 · 주인),
 // 앱마다 앱 프로젝트 하나(app.app.changed), 대화의 프로젝트와 일에 실리는 지도(next_jobs의 project), AI의 읽기(MCP projects · project)
@@ -306,5 +307,85 @@ describe('프로젝트 종류 · 자동화 · 개요 (C, docs/작업장.md 17장
       writer,
     );
     assert.equal(writerSees.status, 403, writerSees.text);
+  });
+});
+
+describe('작업공간의 지금 (콘솔 K2a, docs/작업장.md 19.4)', () => {
+  test('작업마다 도는 일 · 마지막 소식 · 계획 · 기다리는 승인. 하위 작업은 자기 room_id. 주인만', async () => {
+    const db = api.service(Database);
+    const made = ok(await create({ kind: 'plain', name: '지금', slug: `now-${mark}` }), 201);
+    const other = ok(await create({ kind: 'plain', name: '남의 것', slug: `other-${mark}` }), 201);
+    const space = String(
+      (
+        await db.sql<{ space_id: string }[]>`
+        SELECT space_id FROM task.projects WHERE id = ${made.id}`
+      )[0]?.space_id,
+    );
+    const [research, design, quiet] = [randomUUID(), randomUUID(), randomUUID()];
+    const chat = randomUUID();
+    const otherChat = randomUUID();
+    await db.sql`
+      INSERT INTO task.chats (id, space_id, title, request_id, pending, project_id, room_id)
+      VALUES (${chat}, ${space}, '조사', ${randomUUID()}, '조사해 줘', ${made.id}, ${research}),
+             (${otherChat}, ${space}, '다른 곳', ${randomUUID()}, '다른 일', ${other.id}, ${quiet})`;
+    const ids = (
+      await db.sql<
+        { id: string }[]
+      >`SELECT platform.uuid_v7()::text AS id FROM generate_series(1, 5)`
+    ).map((r) => r.id);
+    const [root, sub, done, elsewhere, finished] = ids as [string, string, string, string, string];
+    const payload = (extra: Json = {}) => ({ chat: { chatId: chat }, ...extra });
+    await db.sql`
+      INSERT INTO task.tasks (id, space_id, kind, title, status, payload)
+      VALUES (${root}, ${space}, 'general', '경쟁사 조사', 'running',
+        ${db.sql.json(payload({ plan: { steps: ['찾기', '정리'], criteria: ['표'], mustNot: [] } }))}),
+        (${elsewhere}, ${space}, 'general', '다른 프로젝트', 'running',
+        ${db.sql.json({ chat: { chatId: otherChat } })}),
+        (${finished}, ${space}, 'general', '끝난 일', 'done', ${db.sql.json(payload())})`;
+    await db.sql`
+      INSERT INTO task.tasks (id, space_id, kind, title, status, wait_reason, payload, parent_id, depth)
+      VALUES (${sub}, ${space}, 'general', '시안', 'waiting', 'approval',
+        ${db.sql.json({ room_id: design })}, ${root}, 1),
+        (${done}, ${space}, 'general', '찾기', 'done', NULL, ${db.sql.json({})}, ${root}, 1)`;
+    await db.sql`
+      INSERT INTO task.chat_updates (id, space_id, chat_id, kind, text, task_id)
+      VALUES (${randomUUID()}, ${space}, ${chat}, 'progress', '두 곳 읽는 중', ${root}),
+             (${randomUUID()}, ${space}, ${chat}, 'final', '답', ${root})`;
+    const approval = randomUUID();
+    await db.sql`
+      INSERT INTO task.approvals (id, space_id, task_id, action, target_kind, target_id, target_version, note)
+      VALUES (${approval}, ${space}, ${sub}, 'code.pr.merge', 'code_pull', ${randomUUID()}, 1, '머지할까요')`;
+
+    const rooms = ok(await api.get(`/api/projects/${made.id}/activity`, owner)).rooms as Json[];
+    assert.deepEqual(
+      rooms.map((r) => r.roomId).sort(),
+      [research, design].sort(),
+      '남의 프로젝트 · 끝난 일 없음',
+    );
+    const r = rooms.find((x) => x.roomId === research) as Json;
+    assert.deepEqual(
+      [r.state, r.taskId, r.title, r.agent, r.now?.text],
+      ['working', root, '경쟁사 조사', null, '두 곳 읽는 중'],
+    );
+    assert.deepEqual(r.plan, { steps: ['찾기', '정리'], subDone: 1, subTotal: 2 });
+    assert.deepEqual(r.approvals, []);
+    const d = rooms.find((x) => x.roomId === design) as Json;
+    assert.deepEqual([d.state, d.taskId], ['waiting', sub]);
+    assert.deepEqual(
+      (d.approvals as Json[]).map((a) => [a.id, a.action, a.note]),
+      [[approval, 'code.pr.merge', '머지할까요']],
+    );
+
+    assert.equal((await api.get(`/api/projects/${made.id}/activity`)).status, 403);
+    const writerSees = await api.request(
+      'GET',
+      `/api/projects/${made.id}/activity`,
+      TestUser.visitor,
+      undefined,
+      writer,
+    );
+    assert.equal(writerSees.status, 403, writerSees.text);
+    assert.equal((await api.get(`/api/projects/${randomUUID()}/activity`, owner)).status, 404);
+    assert.equal((await api.get('/api/projects/nope/activity', owner)).status, 400);
   });
 });

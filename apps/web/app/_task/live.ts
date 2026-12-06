@@ -21,6 +21,7 @@ import type {
   LessonList,
   ProfileList,
   Project,
+  ProjectActivity,
   ProjectAutomationList,
   ProjectList,
   ProjectOverview,
@@ -80,6 +81,17 @@ export function useProjectChats(projectId: string) {
     CHAT_LIST_TOPICS,
   );
 }
+
+/** 작업공간의 지금 (콘솔 K2a): 작업마다 도는 일 · 소식 · 기다리는 승인 */
+export function useProjectActivity(projectId: string) {
+  return useLiveValue(
+    `project-activity:${projectId}`,
+    () => api<ProjectActivity>('GET', `/api/projects/${projectId}/activity`),
+    ACTIVITY_TOPICS,
+  );
+}
+/** 작업공간이 다시 읽는 신호: 일의 상태 · 소식 · 승인 (실행 기록 task.event.added는 걸지 않는다) */
+const ACTIVITY_TOPICS = ['task.task.changed', 'task.chat.updated', 'task.approval.*'];
 
 export function useAgents() {
   return useLiveValue('agents', () => api<AgentList>('GET', '/api/agents'), AGENT_TOPICS);

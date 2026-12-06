@@ -9,6 +9,8 @@ import {
 import { ProjectQuery } from './project.query';
 import { ProjectService } from './project.service';
 import type { ProjectListView, ProjectView } from './project.view';
+import { ProjectActivityQuery } from './project-activity.query';
+import type { ProjectActivityView } from './project-activity.view';
 import { ProjectBoardQuery } from './project-board.query';
 import type { ProjectAutomationsView, ProjectOverviewView } from './project-board.view';
 
@@ -20,6 +22,7 @@ export class ProjectController {
     private readonly query: ProjectQuery,
     private readonly service: ProjectService,
     private readonly board: ProjectBoardQuery,
+    private readonly activities: ProjectActivityQuery,
   ) {}
 
   @Get()
@@ -50,6 +53,12 @@ export class ProjectController {
   @Get(':id/overview')
   overview(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<ProjectOverviewView> {
     return this.board.overview(actor, ProjectIdInput.from({ id }));
+  }
+
+  /** 작업마다 지금: 도는 일 · 마지막 소식 · 계획 · 기다리는 승인 (콘솔 K2a) */
+  @Get(':id/activity')
+  activity(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<ProjectActivityView> {
+    return this.activities.activity(actor, ProjectIdInput.from({ id }));
   }
 
   @Patch(':id')

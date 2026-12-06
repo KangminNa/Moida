@@ -33,7 +33,16 @@ const KIND_NAMES: Record<string, string> = {
 
 // 프로젝트 하나 (docs/운영.md 13.2): 머리(이름 · 주소 · 종류 · 배포)와 고치기 폼(설명 · 스택 · 명령 · 지도).
 // 저장소 프로젝트는 여기서 보관하고, 저장소가 이어져 있으면 지도 만들기를 맡긴다 (P2: 설계 에이전트의 코드 작업 → AGENTS.md PR). 앱 프로젝트는 앱 관리로 가는 링크를 두고, 앱을 지울 때 함께 보관된다
-export function ProjectPanel({ id, tab }: { id: string; tab: ProjectTab }) {
+export function ProjectPanel({
+  id,
+  tab,
+  roomId,
+}: {
+  id: string;
+  tab: ProjectTab;
+  /** 작업공간에서 고른 작업 (?room=) */
+  roomId: string | null;
+}) {
   const router = useRouter();
   const project = useProject(id);
   const save = useAction();
@@ -130,10 +139,13 @@ export function ProjectPanel({ id, tab }: { id: string; tab: ProjectTab }) {
       {tab === 'board' && (
         <>
           <ProjectOverviewPanel projectId={p.id} />
-          <div className="project-board">
-            <ProjectBoardPanel projectId={p.id} hasRepo={p.repoId !== null} open={!p.archivedAt} />
-            <ProjectChatPanel projectId={p.id} open={!p.archivedAt} />
-          </div>
+          <ProjectBoardPanel
+            projectId={p.id}
+            hasRepo={p.repoId !== null}
+            open={!p.archivedAt}
+            roomId={roomId}
+            moda={<ProjectChatPanel projectId={p.id} open={!p.archivedAt} />}
+          />
         </>
       )}
       {tab === 'automations' && <ProjectAutomationsPanel projectId={p.id} />}
