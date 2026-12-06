@@ -52,6 +52,8 @@ describe('GET /api/plugins', () => {
       options: [],
       value: null,
       isSet: false,
+      group: '',
+      setAt: null,
     });
   });
 });

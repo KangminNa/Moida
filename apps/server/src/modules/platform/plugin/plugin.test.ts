@@ -153,8 +153,13 @@ describe('PluginManifest', () => {
       menu: { group: '기능', name: '옆', icon: 'site', page: 'web/Box.tsx', aside: 'web/Side.tsx' },
     };
     manifest.settings.token = { ...manifest.settings.token, group: '연결' } as never;
+    mkdirSync(join(root, 'test-aside', 'server'), { recursive: true });
     const m = PluginManifest.read(
-      makePlugin(root, 'test-aside', manifest, ['web/Box.tsx', 'web/Side.tsx']),
+      makePlugin(root, 'test-aside', { ...manifest, server: 'server/plugin.ts' }, [
+        'web/Box.tsx',
+        'web/Side.tsx',
+        'server/plugin.ts',
+      ]),
     );
     assert.equal(m.menu?.aside, 'web/Side.tsx');
     assert.equal(m.setting('token')?.group, '연결');

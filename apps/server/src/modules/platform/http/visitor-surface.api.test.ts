@@ -87,6 +87,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/projects': 403,
   'GET /api/projects/:id': 403,
   // 프로젝트의 자동화 · 개요 (작업장.md 17.4 C): 관리자만
+  'GET /api/projects/:id/activity': 403,
   'GET /api/projects/:id/automations': 403,
   'GET /api/projects/:id/overview': 403,
   // 일감 (docs/운영.md 13.3 P3): 관리자만
@@ -139,6 +140,8 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   // 작업장 (Moida 4, docs/작업장.md 12.4 · 12.5): 관리는 403(참여 목록은 입력 검사가 먼저라 400), 회원의 것은 로그인 전 401
   'GET /api/rooms': 403,
   'GET /api/rooms/:id': 403,
+  // 콘솔 K1의 프로젝트 작업공간: projectId 없이 부르면 입력 검사(400)가 먼저다
+  'GET /api/rooms/board': 400,
   'GET /api/grants': 400,
   'GET /api/w/rooms': 401,
   'GET /api/w/rooms/:id': 401,
