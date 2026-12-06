@@ -7,6 +7,8 @@ import type { AgentRow } from '../task.tables';
 //   name      에이전트 이름 (화면 · 에이전트 목록)
 //   kinds     이 역할에 맡길 수 있는 작업 종류 (task-kinds.json의 이름)
 //   defaults  대표가 역할을 고르지 않고 맡겼을 때 이 역할이 받는 종류
+//   approvals 이 역할이 늘 올릴 수 있는 승인 동작 (없으면 빈 목록. 개발 · 테스트 에이전트가 연 PR의 머지 승인 code.pr.merge, 2026-12-06).
+//             관리자가 승인 동작 칸에서 빼도 남는다: 역할의 일이 끝나는 길이라서. 승인하는 것은 여전히 관리자다
 //   role      역할 설명 (11-20 ECC형 형식: 첫 줄 "언제 맡기나" 한 문장, 그다음 하는 일 · 일하는 순서 · 결과 형식 · 끝내기 전에
 //             확인 · 하지 않는 것). 지시문 맨 앞(intro)에 실리고, 대표의 에이전트 목록에는 첫 줄만 보인다
 // 서버가 공간마다 역할 에이전트를 갖춘다(AgentRoster). 관리자는 이름 · 역할 설명을 바꾸거나 지우지 못한다 (도구 · 모델 · 한도 등은 바꾼다)
@@ -17,14 +19,15 @@ export type AgentRoleDef = {
   name: string;
   kinds: readonly string[];
   defaults: readonly string[];
+  approvals: readonly string[];
   role: string;
 };
 
 // biome-ignore lint/complexity/noStaticOnlyClass: 역할 정의 파일을 읽는 한 곳 (TaskKinds · Engines와 같은 모양)
 export class AgentRoles {
   static readonly ALL: readonly AgentRoleDef[] = Object.entries(
-    ROLES as Record<string, Omit<AgentRoleDef, 'key'>>,
-  ).map(([key, def]) => ({ key, ...def }));
+    ROLES as Record<string, Omit<AgentRoleDef, 'key' | 'approvals'> & { approvals?: string[] }>,
+  ).map(([key, def]) => ({ key, ...def, approvals: def.approvals ?? [] }));
   static readonly KEYS: readonly string[] = AgentRoles.ALL.map((r) => r.key);
   /** 관리자가 역할 에이전트에서 바꾸지 못하는 칸 */
   private static readonly FIXED: readonly ('name' | 'role')[] = ['name', 'role'];

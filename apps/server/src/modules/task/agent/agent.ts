@@ -376,6 +376,8 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
     if (task !== null && action === SettingKinds.ACTION && TaskKinds.proposes(task)) return;
     if (this.row.lead && AgentLead.PARTNER_ACTIONS.includes(action)) return;
     if (Agent.ANY_ACTIONS.includes(action)) return;
+    // 역할이 늘 올리는 승인 (agent-roles.json의 approvals): 개발 에이전트가 연 PR의 머지 승인
+    if (AgentRoles.find(this.preset)?.approvals.includes(action)) return;
     if (!this.row.approval_actions.includes(action))
       throw new Forbidden(action, `이 에이전트에게 맡기지 않은 동작이에요: ${action}`);
   }

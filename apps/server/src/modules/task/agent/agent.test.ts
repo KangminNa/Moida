@@ -111,6 +111,22 @@ describe('권한 (2026-11-21: 모두 같은 에이전트)', () => {
   });
 });
 
+test('개발 · 테스트 에이전트는 승인 동작 칸과 상관없이 연 PR의 머지 승인을 올린다 (2026-12-06)', () => {
+  for (const key of ['developer', 'tester']) {
+    const def = AgentRoles.find(key);
+    assert.ok(def);
+    const agent = Agent.openPreset('space', def, 'claude', NOW);
+    agent.edit({ approval_actions: [] });
+    agent.assertMayRequest('code.pr.merge');
+  }
+  const writer = AgentRoles.find('writer');
+  assert.ok(writer);
+  assert.throws(
+    () => Agent.openPreset('space', writer, 'claude', NOW).assertMayRequest('code.pr.merge'),
+    /맡기지 않은 동작/,
+  );
+});
+
 describe('한도 칸', () => {
   test('범위를 벗어나면 거절한다', () => {
     const agent = agentWith(null, null);
