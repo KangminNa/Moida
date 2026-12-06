@@ -14,7 +14,7 @@ export class ApiConnectorRepository
   /** 끝나 가는 OAuth 토큰을 갱신하는 마감 작업 */
   static readonly REFRESH_JOB = 'task.api_connectors.refresh';
   protected readonly table = apiConnectors;
-  protected readonly noun = 'API 커넥터';
+  protected readonly noun = 'API';
 
   protected toEntity(row: ApiConnectorRow): ApiConnector {
     return ApiConnector.restore(row);

@@ -90,7 +90,7 @@ export class ConfigScout {
     return agents
       .map(
         (a) =>
-          `- ${a.name} (agent_id ${a.id}) · ${a.tool}${a.model ? ` ${a.model}` : ''} · 커넥터 ${a.external_tools.join(', ') || '없음'}`,
+          `- ${a.name} (agent_id ${a.id}) · ${a.tool}${a.model ? ` ${a.model}` : ''} · MCP ${a.external_tools.join(', ') || '없음'}`,
       )
       .join('\n');
   }

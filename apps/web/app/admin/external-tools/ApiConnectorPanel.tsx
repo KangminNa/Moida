@@ -14,7 +14,7 @@ import { type ApiTryBody, ApiTryForm } from './ApiTryForm';
 import { loginLine, oauthReturn } from './ConnectorHealth';
 import { type OAuthClientBody, OAuthClientForm } from './OAuthClientForm';
 
-const CONFLICT = '이미 바뀐 커넥터예요. 최신 내용을 다시 읽었어요';
+const CONFLICT = '이미 바뀐 API예요. 최신 내용을 다시 읽었어요';
 /** 줄 안에 펼친 것 */
 type Opened = 'keys' | 'try' | 'calls' | 'client';
 const EFFECT: Readonly<Record<string, string>> = {
@@ -146,7 +146,7 @@ export function ApiConnectorPanel({ connected }: { connected: string | null }) {
     <>
       <header className="page-head">
         <div>
-          <h2>API 커넥터</h2>
+          <h2>API</h2>
           <p>
             원격 MCP가 없는 서비스. 에이전트가 API 문서로 정의서를 내고 승인하면 모든 에이전트가 씀.
             부르기는 서버가 하고 키는 서버 밖으로 나가지 않음
@@ -168,10 +168,10 @@ export function ApiConnectorPanel({ connected }: { connected: string | null }) {
         !connectors.error && <p className="label-mono loading">불러오는 중…</p>
       ) : list.length === 0 ? (
         <p className="rows-empty">
-          API 커넥터 없음. 대화에서 "○○ 붙여줘"라고 하면 에이전트가 찾아 제안해요
+          API 없음. 대화에서 "○○ 붙여줘"라고 하면 에이전트가 찾아 제안해요
         </p>
       ) : (
-        <ul className="list" aria-label="API 커넥터">
+        <ul className="list" aria-label="API">
           {list.map((c) => (
             <li key={c.id} className="list-cell schedule-row connector-row">
               <div className="item-main">

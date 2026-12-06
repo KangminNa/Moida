@@ -31,6 +31,11 @@ const REGISTRIES = {
   },
   MemberDirectory: { register: ['provides', 'members'], profiles: ['asks', 'members'] },
   MemberSeats: { register: ['provides', 'seats'], has: ['asks', 'seats'] },
+  Credentials: {
+    register: ['provides', 'credentials'],
+    token: ['asks', 'credentials'],
+    adopt: ['asks', 'credentials'],
+  },
   JobRooms: {
     register: ['provides', 'job-rooms'],
     forJob: ['asks', 'job-rooms'],

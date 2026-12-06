@@ -4,6 +4,7 @@ import type { BaseMailer } from '../base/base-mailer';
 import type { Sql } from '../base/database';
 import type { DomainEvent } from '../base/event';
 import type { SecretBox } from '../base/secret-box';
+import { Credentials } from '../directory/credentials';
 import { BasePlugin } from './base-plugin';
 import { PackageCapability } from './package-capability';
 import { PluginRepository } from './plugin.repository';
@@ -42,11 +43,17 @@ export class PluginRegistry {
     private readonly catalog: ReadonlyMap<string, PluginManifest>,
     private readonly sql: Sql,
     private readonly box: SecretBox,
+    private readonly credentials: Credentials,
   ) {}
 
-  static async boot(pluginsDir: string, sql: Sql, box: SecretBox): Promise<PluginRegistry> {
+  static async boot(
+    pluginsDir: string,
+    sql: Sql,
+    box: SecretBox,
+    credentials = new Credentials(),
+  ): Promise<PluginRegistry> {
     const catalog = PluginRegistry.readCatalog(pluginsDir);
-    const registry = new PluginRegistry(catalog, sql, box);
+    const registry = new PluginRegistry(catalog, sql, box, credentials);
     await registry.reload();
     return registry;
   }
@@ -87,6 +94,7 @@ export class PluginRegistry {
           manifest,
           state.resolve(manifest, this.box),
           (name, input) => this.runOwn(manifest.name, name, input),
+          this.credentials,
         );
         PluginRegistry.instantiate(manifest).register(context);
         PluginRegistry.assertReadsOnGet(manifest, context.operations);

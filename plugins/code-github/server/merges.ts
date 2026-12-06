@@ -95,9 +95,16 @@ export class ClaimMerges extends Read<Record<string, never>> {
 
   async run(work: Work): Promise<MergeQueueView> {
     const rows = await work.sql<
-      { id: string; number: number; head_sha: string; merge_asked_at: Date; url: string }[]
+      {
+        id: string;
+        number: number;
+        head_sha: string;
+        merge_asked_at: Date;
+        url: string;
+        space_id: string;
+      }[]
     >`
-      SELECT p.id, p.number, p.head_sha, p.merge_asked_at, r.url
+      SELECT p.id, p.number, p.head_sha, p.merge_asked_at, r.url, p.space_id
       FROM code_github.pulls p JOIN code_github.repos r ON r.id = p.repo_id
       WHERE p.status = 'merging' ORDER BY p.merge_asked_at LIMIT 10`;
     return new MergeQueueView(rows);

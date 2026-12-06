@@ -8,7 +8,7 @@ import type { TrialList } from '../../_task/types';
 export const TRIAL_KINDS: Record<ConfigTrialKind, string> = {
   model: '모델',
   engine: '엔진',
-  connector: '커넥터',
+  connector: 'MCP',
   prompt: '지시문 틀',
   tool_text: '도구 설명',
 };

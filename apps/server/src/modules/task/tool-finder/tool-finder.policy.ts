@@ -98,7 +98,7 @@ export class ToolFinder {
     domain: string | null,
   ): string {
     if (!url)
-      return '원격 주소가 없는 로컬 실행용이라 바로 붙이지 않아요 (API 문서로 API 커넥터를 만드세요)';
+      return '원격 주소가 없는 로컬 실행용이라 바로 붙이지 않아요 (API 문서가 있으면 propose_api로 붙이세요)';
     if (official) return `공식: 게시자 도메인과 원격 주소가 모두 ${domain} 아래예요`;
     if (domain === null)
       return `서비스 도메인을 주지 않아 공식인지 보지 않았어요 (게시자 ${publisher.label}, 주소 ${host})`;

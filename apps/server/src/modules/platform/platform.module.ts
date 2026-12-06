@@ -1,8 +1,15 @@
 import { resolve } from 'node:path';
-import { Global, Module, type OnApplicationBootstrap, type OnModuleInit } from '@nestjs/common';
+import {
+  Global,
+  Logger,
+  Module,
+  type OnApplicationBootstrap,
+  type OnModuleInit,
+} from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { ArchiveQuery } from './archive/archive.query';
 import { ArchiveRestoreService } from './archive/archive-restore.service';
+import { SystemActor } from './base/actor';
 import { BlobStore } from './base/blob-store';
 import { CollabHub } from './base/collab-hub';
 import { Database } from './base/database';
@@ -14,6 +21,7 @@ import { SecretRotation } from './base/secret-rotation';
 import { SensitivePolicy } from './base/sensitive-policy';
 import { CapabilityRegistry } from './capability/capability-registry';
 import { AgentLogins } from './directory/agent-logins';
+import { Credentials } from './directory/credentials';
 import { JobRooms } from './directory/job-rooms';
 import { MemberDirectory } from './directory/member-directory';
 import { MemberSeats } from './directory/member-seats';
@@ -84,6 +92,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     ToolTextTrials,
     MemberDirectory,
     MemberSeats,
+    Credentials,
     AgentLogins,
     JobRooms,
     RoomTalks,
@@ -128,9 +137,9 @@ import { OutboxWorker } from './worker/outbox-worker';
     {
       // 들어 있는 플러그인을 시작할 때 모두 읽고(목록 파일이 틀리면 서버가 뜨지 않음), 켜짐·설정은 DB에서
       provide: PluginRegistry,
-      useFactory: (db: Database, box: SecretBox) =>
-        PluginRegistry.boot(resolve(process.cwd(), '../../plugins'), db.sql, box),
-      inject: [Database, SecretBox],
+      useFactory: (db: Database, box: SecretBox, credentials: Credentials) =>
+        PluginRegistry.boot(resolve(process.cwd(), '../../plugins'), db.sql, box, credentials),
+      inject: [Database, SecretBox, Credentials],
     },
     { provide: APP_FILTER, useClass: DomainErrorFilter },
   ],
@@ -164,6 +173,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     ToolTextTrials,
     MemberDirectory,
     MemberSeats,
+    Credentials,
     AgentLogins,
     JobRooms,
     RoomTalks,
@@ -185,6 +195,7 @@ import { OutboxWorker } from './worker/outbox-worker';
   ],
 })
 export class PlatformModule implements OnModuleInit, OnApplicationBootstrap {
+  private static readonly logger = new Logger('플러그인');
   constructor(
     private readonly rotation: SecretRotation,
     private readonly plugins: PluginService,
@@ -214,7 +225,7 @@ export class PlatformModule implements OnModuleInit, OnApplicationBootstrap {
   }
 
   /** 모든 모듈이 등록을 마친 뒤: 듣는 무늬(받기 · 마감 작업 · 알림)가 이벤트 목록의 주제와 맞는지. 틀리면 서버가 뜨지 않는다 */
-  onApplicationBootstrap(): void {
+  async onApplicationBootstrap(): Promise<void> {
     const unknown = EventCatalog.unknownPatterns([
       ...this.workers.patterns(),
       ...this.notices.all().flatMap((kind) => kind.watched),
@@ -223,5 +234,13 @@ export class PlatformModule implements OnModuleInit, OnApplicationBootstrap {
       throw new Error(
         `이벤트 목록(<모듈>.events.json)에 없는 주제를 들어요: ${unknown.join(', ')}`,
       );
+    // 옮긴 플러그인 설정 (0.30, M1: code-github의 토큰 → MCP 목록의 GitHub). 실패해도 서버는 뜨고 다음 시작에 다시
+    try {
+      await this.plugins.adoptMoved(new SystemActor());
+    } catch (error) {
+      PlatformModule.logger.warn(
+        `옮긴 플러그인 설정을 넘기지 못했어요: ${(error as Error).message}`,
+      );
+    }
   }
 }

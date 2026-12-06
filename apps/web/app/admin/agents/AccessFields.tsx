@@ -48,12 +48,11 @@ export function AccessFields({
         ))}
       </fieldset>
       <fieldset className="checks">
-        <legend>커넥터</legend>
+        <legend>MCP</legend>
         <small>
-          이 에이전트의 일에만 붙음. 커넥터는 대화에서 붙여 달라고 하거나 설정 › 연결 › 커넥터에서
-          추가
+          이 에이전트의 일에만 붙음. MCP는 대화에서 붙여 달라고 하거나 설정 › 연결 › MCP에서 추가
         </small>
-        {pick.length === 0 && <small>커넥터 없음</small>}
+        {pick.length === 0 && <small>MCP 없음</small>}
         {pick.map((t) => (
           <label key={t.name} className="check">
             <input

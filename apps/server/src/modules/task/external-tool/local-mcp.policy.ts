@@ -44,10 +44,10 @@ export class LocalMcp {
   static assertShape(r: Readonly<ExternalToolRow>): void {
     if (r.transport === 'stdio') {
       if (r.url !== '' || r.auth === 'oauth' || r.header_name !== null || !r.package)
-        throw new RuleViolation('로컬(npm) 커넥터는 주소 · 로그인 없이 패키지만 정해요');
+        throw new RuleViolation('로컬(npm) MCP는 주소 · 로그인 없이 패키지만 정해요');
     } else if (r.url === '') throw new RuleViolation('주소를 적어 주세요 (https)');
     else if (r.package !== null || (r.args as unknown[]).length > 0 || r.env_names.length > 0)
-      throw new RuleViolation('패키지 · 인수 · 환경 변수는 로컬(npm) 커넥터에만 정해요');
+      throw new RuleViolation('패키지 · 인수 · 환경 변수는 로컬(npm) MCP에만 정해요');
   }
 
   /** 인수: 글자 목록, 한 줄씩 */

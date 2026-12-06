@@ -12,7 +12,7 @@ import {
 import type { Agent } from '../agent/agent';
 import type { JobToolView } from '../task/job-tool.view';
 import { externalTools } from '../task.schema';
-import type { TaskRow } from '../task.tables';
+import type { ExternalToolRow, TaskRow } from '../task.tables';
 import { ConnectorPresets } from './connector-preset.policy';
 import { ExternalTool } from './external-tool';
 import {
@@ -23,9 +23,10 @@ import {
   ExternalToolListView,
 } from './external-tool.view';
 import { ExternalToolOAuthService } from './external-tool-oauth.service';
+import { GithubCredential } from './github-credential.policy';
 
 // 외부 도구 읽기 (2차 7단계). 관리 화면의 목록과, 일을 빌려 줄 때 그 에이전트에게 붙일 도구.
-// 토큰을 푸는 곳은 forJob 하나뿐이다 (러너에게 가는 일에만 싣는다).
+// 토큰을 푸는 곳은 forJob(러너에게 가는 일)과 githubToken(기능 패키지가 빌리는 GitHub 자격, M1) 둘이다.
 @Injectable()
 export class ExternalToolQuery extends BaseQuery {
   constructor(
@@ -98,7 +99,7 @@ export class ExternalToolQuery extends BaseQuery {
       change.targetId === null
         ? null
         : await this.row(externalTools, { space_id: spaceId, id: change.targetId });
-    if (!row || row.status === 'proposed') throw new NotFound('커넥터를 찾을 수 없어요');
+    if (!row || row.status === 'proposed') throw new NotFound('MCP를 찾을 수 없어요');
     return new ConnectorSettingView(row, (await this.grantedAgents(spaceId))(row.name));
   }
 
@@ -109,6 +110,21 @@ export class ExternalToolQuery extends BaseQuery {
       WHERE space_id = ${spaceId} AND deleted_at IS NULL AND cardinality(external_tools) > 0
       ORDER BY name`;
     return (tool) => agents.filter((a) => a.external_tools.includes(tool)).map((a) => a.name);
+  }
+
+  /**
+   * GitHub 자격 (M1, platform `Credentials`의 github): 그 공간의 켜진 GitHub MCP 항목(주소가 GitHub 원격 MCP)의 토큰.
+   * 서버 자신만 (기능 패키지가 쓸 때마다 묻는다). 바뀐 도구 목록을 기다리는 항목도 토큰은 준다: 승인은 AI의 도구를 막는 일이라서
+   */
+  async githubToken(actor: Actor, spaceId: string): Promise<string | null> {
+    actor.assertOwnerOrSystem();
+    const [row] = await this.sql<ExternalToolRow[]>`
+      SELECT * FROM task.external_tools
+      WHERE space_id = ${spaceId} AND status = ${ExternalTool.ACTIVE} AND transport = 'http'
+        AND starts_with(url, ${GithubCredential.URL_PREFIX})
+        AND (secret IS NOT NULL OR token IS NOT NULL)
+      ORDER BY id LIMIT 1`;
+    return row ? GithubCredential.tokenOf(row, this.box) : null;
   }
 
   /**

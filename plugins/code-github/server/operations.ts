@@ -19,6 +19,7 @@ import {
   PATHS_MAX,
   repoOf,
 } from './code-task';
+import type { ForgeSource } from './forge.gateway';
 import { pulls, repos } from './schema';
 import type { PullRow, RepoRow } from './tables';
 import {
@@ -305,12 +306,8 @@ export class Credential extends Read<{ taskId: string }> {
   readonly name = 'credential';
   readonly allow = Actor.RUN;
 
-  constructor(
-    /** 패키지 설정의 토큰. 비어 있으면 거절한다 */
-    private readonly token: string,
-    /** GitHub API 주소 (기본 https://api.github.com, GitHub Enterprise면 https://<호스트>/api/v3) */
-    private readonly apiUrl: string,
-  ) {
+  /** forges: 공간마다 GitHub 토큰 (MCP 목록의 GitHub 항목, M1) · API 주소 */
+  constructor(private readonly forges: ForgeSource) {
     super();
   }
 
@@ -320,10 +317,12 @@ export class Credential extends Read<{ taskId: string }> {
 
   async run(work: Work, actor: Actor, input: { taskId: string }): Promise<CredentialView> {
     const { taskId } = await leasedCode(work, actor, input.taskId);
-    if (!this.token || !this.apiUrl)
-      throw new RuleViolation('토큰 · API 주소가 없어요. 플러그인 설정(code-github)에 넣어 주세요');
-    const pull = await work.row(pulls, { task_id: taskId, space_id: actor.requireSpace() });
-    return new CredentialView(this.token, this.apiUrl, pull);
+    const spaceId = actor.requireSpace();
+    const token = await this.forges.token(spaceId);
+    if (!token)
+      throw new RuleViolation('GitHub 토큰이 없어요. 설정 › 연결 › MCP의 GitHub에 넣어 주세요');
+    const pull = await work.row(pulls, { task_id: taskId, space_id: spaceId });
+    return new CredentialView(token, this.forges.apiUrl, pull);
   }
 }
 

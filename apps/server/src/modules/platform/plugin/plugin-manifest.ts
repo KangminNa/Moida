@@ -2,12 +2,13 @@ import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { Database } from '../base/database';
 import { type PackageCapabilitySpec, PluginCapabilities } from './plugin-capabilities';
+import { PluginMoved } from './plugin-moved.policy';
 
 // 플러그인 목록 파일(moida-plugin.json). 플러그인이 무엇을 쓰는지 여기에 적힌 것만 허락된다.
 // 서버를 시작할 때 들어 있는 플러그인을 모두 읽고 검사한다. 틀리면 시작하지 않는다.
 
 /** 플러그인이 지원하는 Moida 플러그인 API 버전 */
-const MOIDA_PLUGIN_API = '0.29';
+const MOIDA_PLUGIN_API = '0.30';
 
 /**
  * 서버 확장 지점. 목록 파일의 `uses`에 적고, 켤 때 주인이 허락한 것만 PluginContext가 열어 준다.
@@ -24,6 +25,7 @@ const MOIDA_PLUGIN_API = '0.29';
  *   task:request  동작이 task.task.requested 이벤트로 에이전트에게 일을 맡긴다
  *   chat          쓰기 동작이 관리자의 대화에 말을 넣는다 (work.sendChat, 메신저 패키지. 결재는 못 한다)
  *   source        에이전트가 부른 동작이 그 일의 출처 장부에 검색어 · 읽은 페이지를 남긴다 (work.noteSource, 0.25)
+ *   credential:<종류>  MCP 목록에 넣은 바깥 서비스의 토큰을 빌려 쓴다 (moida.credential, 0.30. 예: credential:github)
  */
 const USES = [
   /^table$/,
@@ -39,6 +41,7 @@ const USES = [
   /^action:[a-z][a-z0-9-]*$/,
   /^login:[a-z][a-z0-9-]*$/,
   /^mail$/,
+  /^credential:[a-z][a-z0-9-]*$/,
 ];
 
 /** textarea: 여러 줄 글 (2026-11-29, 메일 바닥글). text는 한 줄로 쓴다 */
@@ -147,6 +150,8 @@ export class PluginManifest {
     readonly guideSetup: readonly string[] = [],
     /** 승인을 거치는 능력 (목록 파일 capabilities, 플러그인 API 0.24, Moida 2 S1-c) */
     readonly capabilities: ReadonlyMap<string, PackageCapabilitySpec> = new Map(),
+    /** 옮긴 설정 (목록 파일 moved, 0.30): 지운 설정 이름 → 넘겨받을 자격 종류. 서버가 시작할 때 옛 값을 넘긴다 */
+    readonly moved: ReadonlyMap<string, string> = new Map(),
   ) {}
 
   /** guide의 목록 하나: 글자만, 한 줄 300자 · 12줄까지 (넘으면 목록 파일 문제) */
@@ -177,6 +182,7 @@ export class PluginManifest {
     if (use === 'menu') return '콘솔에 메뉴와 화면을 더해요';
     if (use === 'task:request') return 'AI 에이전트에게 작업을 맡겨요 (승인은 그대로 관리자가)';
     if (use === 'chat') return '관리자의 대화에 메시지를 보내요 (승인은 그대로 콘솔에서)';
+    if (kind === 'credential') return `MCP 목록에 넣은 "${arg}" 토큰을 빌려 써요`;
     return use;
   }
 
@@ -339,6 +345,7 @@ export class PluginManifest {
     const guideSetup = PluginManifest.lines(guide.setup, 'setup', problems);
 
     const capabilities = PluginCapabilities.of(raw.capabilities, problems);
+    const moved = PluginMoved.of(raw.moved, settings, uses, problems);
 
     if (problems.length > 0) {
       throw new Error(`플러그인 ${name || dir} 목록 파일 문제:\n- ${problems.join('\n- ')}`);
@@ -358,6 +365,7 @@ export class PluginManifest {
       guideDoes,
       guideSetup,
       capabilities,
+      moved,
     );
   }
 

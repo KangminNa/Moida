@@ -52,9 +52,9 @@ export class ConfigTarget {
         if (AgentRuntime.model(c) === '') throw new RuleViolation('견줄 모델 이름이 있어야 해요');
         return agent.model;
       default: {
-        if (agent.externalTools.includes(c)) throw new RuleViolation(`이미 쓰는 커넥터예요: ${c}`);
+        if (agent.externalTools.includes(c)) throw new RuleViolation(`이미 쓰는 MCP예요: ${c}`);
         const missing = await new ExternalToolRepository(this.tx).missing(this.spaceId, [c]);
-        if (missing.length > 0) throw new RuleViolation(`없는 커넥터예요: ${c}`);
+        if (missing.length > 0) throw new RuleViolation(`없는 MCP예요: ${c}`);
         return agent.externalTools.join(', ');
       }
     }

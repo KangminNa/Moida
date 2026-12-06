@@ -163,6 +163,22 @@ export class ExternalToolRepository
     return names.filter((n) => !found.has(n));
   }
 
+  /** 지우지 않은 에이전트가 있는 공간 (옛 플러그인 토큰을 넘겨받을 곳, M1) */
+  async spaces(): Promise<readonly string[]> {
+    const rows = await this.sql<{ space_id: string }[]>`
+      SELECT DISTINCT space_id FROM task.agents WHERE deleted_at IS NULL ORDER BY space_id`;
+    return rows.map((r) => r.space_id);
+  }
+
+  /** 공간의 GitHub 원격 MCP 항목 (상태와 상관없이 먼저 만든 것), 잠근다. 없으면 null */
+  async lockGithub(spaceId: string, prefix: string): Promise<ExternalTool | null> {
+    const [row] = await this.sql<ExternalToolRow[]>`
+      SELECT * FROM task.external_tools
+      WHERE space_id = ${spaceId} AND transport = 'http' AND starts_with(url, ${prefix})
+      ORDER BY id LIMIT 1 FOR UPDATE`;
+    return row ? this.toEntity(row) : null;
+  }
+
   /** 서버 키를 바꾼 뒤 다시 잠글 것 (머리글의 토큰 · OAuth 토큰이 있는 도구 전부) */
   async lockSealed(): Promise<readonly ExternalTool[]> {
     const rows = await this.sql<ExternalToolRow[]>`

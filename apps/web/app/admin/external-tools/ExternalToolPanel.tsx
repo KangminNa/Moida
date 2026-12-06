@@ -85,7 +85,7 @@ export function ExternalToolPanel({
   function approveCatalog(tool: ExternalTool) {
     if (
       !window.confirm(
-        `${tool.title}의 바뀐 도구를 승인할까요? 승인하면 에이전트가 다시 이 커넥터를 써요`,
+        `${tool.title}의 바뀐 도구를 승인할까요? 승인하면 에이전트가 다시 이 MCP를 써요`,
       )
     )
       return;
@@ -184,12 +184,12 @@ export function ExternalToolPanel({
     <>
       <header className="page-head">
         <div>
-          <h1>커넥터</h1>
+          <h1>MCP</h1>
           <p>바깥 서비스의 MCP. 에이전트 화면에서 허락한 에이전트의 일에만 붙고 일할 때 먼저 씀</p>
         </div>
         {open !== NEW && (
           <button type="button" className="cta small" onClick={() => setOpen(NEW)}>
-            커넥터 추가
+            MCP 추가
           </button>
         )}
       </header>
@@ -206,9 +206,9 @@ export function ExternalToolPanel({
       {list === null ? (
         !problem && <p className="label-mono loading">불러오는 중…</p>
       ) : list.length === 0 ? (
-        <p className="rows-empty">커넥터 없음</p>
+        <p className="rows-empty">MCP 없음</p>
       ) : (
-        <ul className="list" aria-label="커넥터">
+        <ul className="list" aria-label="MCP">
           {list.map((t) =>
             open === t.id ? (
               <li key={t.id} className="list-cell">

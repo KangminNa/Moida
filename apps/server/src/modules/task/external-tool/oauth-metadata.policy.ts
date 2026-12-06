@@ -142,7 +142,7 @@ export class OAuthMetadata {
   static registrationUrl(server: OAuthServer): URL {
     if (!server.registration_endpoint)
       throw new RuleViolation(
-        '자동 등록을 지원하지 않는 로그인 서버예요. 그 서비스에서 OAuth 클라이언트를 만들어 커넥터 화면의 "클라이언트"에 넣어요',
+        '자동 등록을 지원하지 않는 로그인 서버예요. 그 서비스에서 OAuth 클라이언트를 만들어 MCP 화면의 "클라이언트"에 넣어요',
       );
     return new URL(server.registration_endpoint);
   }

@@ -5,6 +5,7 @@ import { BaseService } from '../base/base-service';
 import { Database } from '../base/database';
 import { NotFound } from '../base/errors';
 import { SecretBox } from '../base/secret-box';
+import { Credentials } from '../directory/credentials';
 import type { SettingChangeInput } from '../setting/setting-change.input';
 import { SettingOutcome } from '../setting/setting-outcome';
 import { PluginRepository } from './plugin.repository';
@@ -22,8 +23,36 @@ export class PluginService extends BaseService {
     db: Database,
     private readonly registry: PluginRegistry,
     private readonly box: SecretBox,
+    private readonly credentials: Credentials,
   ) {
     super(db);
+  }
+
+  /**
+   * 옮긴 설정 넘기기 (목록 파일 moved, 플러그인 API 0.30): 서버가 시작할 때 한 번. 옛 값을 자격의 주인(task의 MCP 목록)에게
+   * 넘기고 받았으면 지운다. 넘겨받는 쪽이 트랜잭션을 따로 열어 이 트랜잭션과 겹치지 않는다. 넘긴 수를 돌려준다
+   */
+  async adoptMoved(actor: Actor): Promise<number> {
+    actor.assertOwnerOrSystem();
+    let count = 0;
+    const states = await this.transaction((tx) => new PluginRepository(tx).all());
+    for (const state of states) {
+      const manifest = this.registry.manifest(state.name);
+      for (const [key, kind] of manifest?.moved ?? []) {
+        const value = state.movedValue(key, this.box);
+        if (!value || !(await this.credentials.adopt(kind, value))) continue;
+        await this.transaction(async (tx) => {
+          const plugins = new PluginRepository(tx);
+          const locked = await plugins.lock(state.name);
+          if (!locked) return;
+          locked.dropMoved(key);
+          await plugins.save(locked, `${actor.kind}:${actor.id ?? ''}`);
+        });
+        count += 1;
+      }
+    }
+    if (count > 0) await this.registry.reload();
+    return count;
   }
 
   /** 켠다. 목록 파일이 쓰는 확장 지점(uses)을 이 순간 허락한 것으로 기록한다 */

@@ -176,6 +176,12 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
     return this.row.status === ExternalTool.PROPOSED;
   }
 
+  /** 머리글에 실을 토큰을 아직 넣지 않았다 (옛 플러그인 토큰을 넘겨받을 자리, M1) */
+  get awaitsSecret(): boolean {
+    const { auth, header_name, secret } = this.row;
+    return auth !== ExternalTool.OAUTH && header_name !== null && !secret;
+  }
+
   /**
    * 러너에 붙일 수 있는가: 켜져 있고, 머리글이 있으면 토큰도 있다.
    * OAuth면 로그인했고 접근 토큰이 건넬 만큼(OAuthGrant.HAND_MS) 남았다 (끝난 토큰은 건네지 않는다)
@@ -185,10 +191,8 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
     if (this.local) return this.row.env_names.length === 0 || this.row.env !== null;
     if (this.row.auth !== ExternalTool.OAUTH)
       return this.row.header_name === null || this.row.secret !== null;
-    const until = this.row.token_expires_at ?? null;
-    return (
-      !!this.row.token && (until === null || until.getTime() > now.getTime() + OAuthGrant.HAND_MS)
-    );
+    const until = this.row.token_expires_at?.getTime() ?? Number.POSITIVE_INFINITY;
+    return !!this.row.token && until > now.getTime() + OAuthGrant.HAND_MS;
   }
 
   /**
@@ -205,10 +209,10 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
    */
   checkTask(now: Date): Task {
     if (!this.ready(now))
-      throw new RuleViolation('켜져 있고 토큰 · 로그인이 갖춰진 커넥터만 확인해요');
+      throw new RuleViolation('켜져 있고 토큰 · 로그인이 갖춰진 MCP만 확인해요');
     const fields = {
       kind: Task.TOOL_CHECK,
-      title: `커넥터 확인: ${this.row.title}`,
+      title: `MCP 확인: ${this.row.title}`,
       // 로컬(npm) 커넥터의 확인은 local_mcp를 알린 러너만 빌린다 (TaskRepository.lockNext)
       payload: { toolId: this.id, toolVersion: this.row.version ?? 1, local: this.local },
       priority: AiTasks.PRIORITY,
@@ -256,7 +260,7 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
     seal: (text: string) => SealedSecret,
     now: Date,
   ): void {
-    if (!this.local) throw new RuleViolation('환경 변수는 로컬(npm) 커넥터에만 넣어요');
+    if (!this.local) throw new RuleViolation('환경 변수는 로컬(npm) MCP에만 넣어요');
     if (this.row.env_names.length === 0) throw new RuleViolation('환경 변수 이름을 먼저 정해요');
     const sealed = seal(LocalMcp.envValuesOf(this.row.env_names, values));
     this.putEnv(sealed.ciphertext, sealed.nonce);

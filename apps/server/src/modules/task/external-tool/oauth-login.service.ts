@@ -65,7 +65,7 @@ export abstract class OAuthLoginService<L extends AnyLogin> extends BaseService 
     actor.assertOwner();
     const spaceId = actor.requireSpace();
     const found = await this.store(this.db.sql).login(spaceId, req.id, false);
-    if (!found) throw new NotFound('커넥터를 찾지 못했어요');
+    if (!found) throw new NotFound('MCP를 찾지 못했어요');
     found.assertVersion(req.version);
     found.assertOAuth();
     this.assertStartable(found);
@@ -79,7 +79,7 @@ export abstract class OAuthLoginService<L extends AnyLogin> extends BaseService 
     await this.transaction(async (tx) => {
       const store = this.store(tx);
       const login = await store.login(spaceId, req.id, true);
-      if (!login) throw new NotFound('커넥터를 찾지 못했어요');
+      if (!login) throw new NotFound('MCP를 찾지 못했어요');
       login.begin(found.url, server, pending);
       await store.saveLogin(login);
     });
@@ -98,7 +98,7 @@ export abstract class OAuthLoginService<L extends AnyLogin> extends BaseService 
     await this.transaction(async (tx) => {
       const store = this.store(tx);
       const login = await store.login(spaceId, req.id, true);
-      if (!login) throw new NotFound('커넥터를 찾지 못했어요');
+      if (!login) throw new NotFound('MCP를 찾지 못했어요');
       login.assertVersion(req.version);
       login.setClient(req.clientId, sealed);
       await store.saveLogin(login);
@@ -118,7 +118,7 @@ export abstract class OAuthLoginService<L extends AnyLogin> extends BaseService 
     const taken = await this.transaction(async (tx) => {
       const store = this.store(tx);
       const login = await store.login(spaceId, id, true);
-      if (!login) throw new OAuthStop(OAuthStop.STATE, '지운 커넥터예요');
+      if (!login) throw new OAuthStop(OAuthStop.STATE, '지운 MCP예요');
       const found = login.take(this.box, req.state, now);
       await store.saveLogin(login);
       return { login, ...found };
@@ -151,7 +151,7 @@ export abstract class OAuthLoginService<L extends AnyLogin> extends BaseService 
     await this.transaction(async (tx) => {
       const store = this.store(tx);
       const login = await store.login(spaceId, id, true);
-      if (!login) throw new OAuthStop(OAuthStop.CHANGED, '로그인하는 사이 커넥터를 지웠어요');
+      if (!login) throw new OAuthStop(OAuthStop.CHANGED, '로그인하는 사이 MCP를 지웠어요');
       login.connect(before.url, sealed, tokens.expiresAt, tokens.refreshAt, new Date());
       await store.saveLogin(login);
     });

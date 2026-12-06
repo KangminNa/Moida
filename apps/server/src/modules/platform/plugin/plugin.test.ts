@@ -11,6 +11,7 @@ import { DomainEvent } from '../base/event';
 import { Work } from '../base/operation';
 import { SealedSecret, SecretBox } from '../base/secret-box';
 import { SecretRotation } from '../base/secret-rotation';
+import { Credentials } from '../directory/credentials';
 import { PluginQuery } from './plugin.query';
 import { PluginRepository } from './plugin.repository';
 import { PluginService } from './plugin.service';
@@ -230,7 +231,7 @@ describe('PluginService (DB)', () => {
     const root = mkdtempSync(join(tmpdir(), 'moida-plugins-'));
     makePlugin(root, 'test-giscus', sample('test-giscus'), ['web/Box.tsx']);
     const registry = await PluginRegistry.boot(root, db.sql, box);
-    const plugins = new PluginService(db, registry, box);
+    const plugins = new PluginService(db, registry, box, new Credentials());
 
     await assert.rejects(plugins.enable(new VisitorActor(), 'test-giscus'), Forbidden);
     await plugins.enable(owner, 'test-giscus');
@@ -271,7 +272,7 @@ describe('PluginService (DB)', () => {
     const v1 = { name: 'test-grow', version: '0.1.0', moida: '>=0.1' };
     makePlugin(root, 'test-grow', v1);
     const first = await PluginRegistry.boot(root, db.sql, box);
-    await new PluginService(db, first, box).enable(owner, 'test-grow');
+    await new PluginService(db, first, box, new Credentials()).enable(owner, 'test-grow');
 
     mkdirSync(join(root, 'test-grow', 'server'), { recursive: true });
     writeFileSync(join(root, 'test-grow', 'server', 'plugin.ts'), 'export default class {}');
@@ -286,6 +287,83 @@ describe('PluginService (DB)', () => {
     assert.ok(m);
     assert.deepEqual(m.needsGrant(new Set(upgraded.state('test-grow')?.grantedUses)), ['job:grow']);
     assert.equal(upgraded.state('test-grow')?.isActiveFor(m), false);
+  });
+});
+
+describe('자격 빌리기 · 옮긴 설정 (플러그인 API 0.30, M1)', () => {
+  test('credential:<종류>를 쓴 플러그인은 쓸 때마다 등록부에 묻고, 옛 설정은 넘겨받으면 지운다', async () => {
+    const root = mkdtempSync(join(tmpdir(), 'moida-plugins-'));
+    const dir = makePlugin(root, 'test-borrow', {
+      name: 'test-borrow',
+      version: '0.1.0',
+      moida: '>=0.30',
+      server: 'server/plugin.ts',
+      uses: ['credential:github', 'action:peek'],
+      moved: { token: 'credential:github' },
+    });
+    mkdirSync(join(dir, 'server'));
+    writeFileSync(join(dir, 'server', 'plugin.ts'), 'throw new Error("소스를 읽었어요");');
+    writeFileSync(
+      join(dir, 'server', 'plugin.js'),
+      `const { BasePlugin } = require(${JSON.stringify(join(__dirname, '../../../plugin-api'))});
+       class Borrow extends BasePlugin {
+         register(moida) {
+           const github = moida.credential('github');
+           moida.addAction('peek', { label: 'peek', run: async () => ({ ok: true, message: String(await github.token('s1')) }) });
+         }
+       }
+       exports.default = Borrow;`,
+    );
+    const credentials = new Credentials();
+    const adopted: string[] = [];
+    const tokens = new Map<string, string>();
+    credentials.register('github', {
+      token: async (spaceId) => tokens.get(spaceId) ?? null,
+      adopt: async (value) => {
+        adopted.push(value);
+        tokens.set('s1', value);
+        return true;
+      },
+    });
+    const registry = await PluginRegistry.boot(root, db.sql, box, credentials);
+    const plugins = new PluginService(db, registry, box, credentials);
+    await plugins.enable(owner, 'test-borrow');
+    assert.equal(registry.problem('test-borrow'), null);
+    assert.equal((await plugins.runAction(owner, 'test-borrow', 'peek')).message, 'null');
+
+    // 옛 판이 넣어 둔 비밀값 (목록 파일에는 이제 없는 이름)
+    const sealed = box.seal('ghp_old');
+    await db.sql`
+      INSERT INTO platform.plugin_settings (plugin, key, secret_ciphertext, secret_nonce, updated_by)
+      VALUES ('test-borrow', 'token', ${sealed.ciphertext}, ${sealed.nonce}, 'test')`;
+    assert.equal(await plugins.adoptMoved(owner), 1);
+    assert.deepEqual(adopted, ['ghp_old']);
+    const left = await db.sql`
+      SELECT 1 FROM platform.plugin_settings WHERE plugin = 'test-borrow' AND key = 'token'`;
+    assert.equal(left.length, 0, '넘긴 값은 지운다');
+    assert.equal((await plugins.runAction(owner, 'test-borrow', 'peek')).message, 'ghp_old');
+    assert.equal(await plugins.adoptMoved(owner), 0, '두 번 돌려도 같다');
+  });
+
+  test('moved는 uses에 있는 credential로만, 지금 설정과 같은 이름은 안 된다', () => {
+    const root = mkdtempSync(join(tmpdir(), 'moida-plugins-'));
+    const dir = makePlugin(root, 'test-moved', {
+      name: 'test-moved',
+      version: '0.1.0',
+      moida: '>=0.30',
+      server: 'server/plugin.ts',
+      uses: ['credential:github'],
+      settings: { apiUrl: { label: 'API', type: 'text' } },
+      moved: { apiUrl: 'credential:github', token: 'credential:gitlab' },
+    });
+    mkdirSync(join(dir, 'server'));
+    writeFileSync(join(dir, 'server', 'plugin.ts'), 'export default class {}');
+    assert.throws(
+      () => PluginManifest.read(dir),
+      (e: Error) =>
+        e.message.includes('moved의 "apiUrl"는 지금 설정에 없는') &&
+        e.message.includes('moved의 "token"는 uses에 있는 credential:<종류>로만'),
+    );
   });
 });
 
@@ -308,7 +386,7 @@ describe('PluginRegistry: 운영 이미지', () => {
        exports.default = Compiled;`,
     );
     const registry = await PluginRegistry.boot(root, db.sql, box);
-    await new PluginService(db, registry, box).enable(owner, 'test-compiled');
+    await new PluginService(db, registry, box, new Credentials()).enable(owner, 'test-compiled');
     assert.equal(registry.problem('test-compiled'), null);
     assert.ok(registry.action('test-compiled', 'hello'));
   });
@@ -341,7 +419,7 @@ describe('PluginRegistry: GET은 읽기만 (GET 정리 G2)', () => {
     write('test-get-write', 'Command');
     write('test-get-read', 'Read');
     const registry = await PluginRegistry.boot(root, db.sql, box);
-    const service = new PluginService(db, registry, box);
+    const service = new PluginService(db, registry, box, new Credentials());
     await service.enable(owner, 'test-get-write');
     await service.enable(owner, 'test-get-read');
     assert.match(registry.problem('test-get-write') ?? '', /GET \/poke에 쓰기 동작 "poke"/);
@@ -366,7 +444,7 @@ describe('PluginRegistry: 불러오기 실패', () => {
     // 짝이 맞지 않는 괄호 (2026-11-19 browser-tabs의 남은 `};`처럼)
     writeFileSync(join(dir, 'server', 'plugin.ts'), 'export default class X {\n};\n}\n');
     const registry = await PluginRegistry.boot(root, db.sql, box);
-    await new PluginService(db, registry, box).enable(owner, 'test-broken');
+    await new PluginService(db, registry, box, new Credentials()).enable(owner, 'test-broken');
 
     const problem = registry.problem('test-broken');
     assert.ok(problem, '이유가 남는다');
@@ -425,7 +503,7 @@ describe('서버 키 교체 (DB)', () => {
   /** plugins 폴더 하나와, 그 폴더를 읽는 서비스 */
   async function serviceFor(root: string, withBox: SecretBox): Promise<PluginService> {
     const registry = await PluginRegistry.boot(root, db.sql, withBox);
-    return new PluginService(db, registry, withBox);
+    return new PluginService(db, registry, withBox, new Credentials());
   }
 
   // 교체는 DB의 모든 플러그인을 보므로, 앞선 테스트가 다른 키로 남긴 값을 비운다

@@ -4,6 +4,7 @@ import type { BaseJob, OwnCall } from '../base/base-job';
 import type { BaseLogin } from '../base/base-login';
 import type { BaseMailer } from '../base/base-mailer';
 import { Command, Operation, type Read } from '../base/operation';
+import type { Credentials } from '../directory/credentials';
 import type { PluginManifest } from './plugin-manifest';
 
 /** 등록된 이벤트 받기 하나 */
@@ -95,6 +96,22 @@ export class SiteOrigins {
   }
 }
 
+/**
+ * 빌려 쓰는 자격 하나 (플러그인 API 0.30, M1 2026-12-06): MCP 목록에 넣은 바깥 서비스의 토큰. 쓸 때마다 묻는다:
+ * 관리자가 토큰을 바꾸거나 끄면 다음 호출부터 바로 따른다. 등록 때 값을 들고 있지 않는다
+ */
+export class PluginCredential {
+  constructor(
+    private readonly kind: string,
+    private readonly credentials: Credentials,
+  ) {}
+
+  /** 그 공간의 토큰 (푼 값). MCP 목록에 없거나 꺼져 있으면 null */
+  token(spaceId: string): Promise<string | null> {
+    return this.credentials.token(this.kind, spaceId);
+  }
+}
+
 // 플러그인이 확장 지점에 등록하는 창구. 목록 파일 `uses`에 적지 않은 것을 쓰면 그 플러그인은 켜지지 않는다.
 export class PluginContext {
   readonly subscriptions: EventSubscription[] = [];
@@ -112,6 +129,8 @@ export class PluginContext {
     private readonly values: ReadonlyMap<string, string>,
     /** 자기 동작을 서버 자신으로 부르는 길 (own, 0.16). 레지스트리가 이 패키지 이름으로 묶어 넘긴다 */
     private readonly ownCall: OwnCall,
+    /** 빌려 쓰는 자격 (credential, 0.30) */
+    private readonly credentials: Credentials,
   ) {}
 
   /** 자기 설정 값 전부 (비밀값은 풀어서, 비어 있으면 기본값). 다른 플러그인의 설정은 볼 수 없다 */
@@ -158,6 +177,12 @@ export class PluginContext {
   }
 
   /** 이 Moida의 바깥 주소 (0.20). 부를 때마다 배포 설정을 읽는다 */
+  /** MCP 목록의 자격 하나를 빌린다 (uses의 credential:<종류>). 토큰은 PluginCredential.token으로 쓸 때마다 */
+  credential(kind: string): PluginCredential {
+    this.require(`credential:${kind}`);
+    return new PluginCredential(kind, this.credentials);
+  }
+
   site(): SiteOrigins {
     return SiteOrigins.fromEnv();
   }

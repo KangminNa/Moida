@@ -6,7 +6,7 @@
       "schemas": ["platform"],
       "registries": {
         "provides": ["settings"],
-        "asks": ["leases", "plugin-approvals", "plugin-chats"]
+        "asks": ["credentials", "leases", "plugin-approvals", "plugin-chats"]
       }
     },
     "account": {
@@ -31,6 +31,7 @@
       "registries": {
         "provides": [
           "capabilities",
+          "credentials",
           "leases",
           "plugin-approvals",
           "plugin-chats",

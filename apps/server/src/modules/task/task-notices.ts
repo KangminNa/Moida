@@ -103,7 +103,7 @@ export class TaskNotices implements OnModuleInit {
       new NoticeKind(TaskNotices.SCHEDULE_STOPPED, '자동화 멈춤', NoticeKind.IMMEDIATE),
     );
     this.catalog.define(
-      new NoticeKind(TaskNotices.CONNECTOR_CHANGED, '커넥터 도구 바뀜', NoticeKind.IMMEDIATE),
+      new NoticeKind(TaskNotices.CONNECTOR_CHANGED, 'MCP 도구 바뀜', NoticeKind.IMMEDIATE),
     );
     this.catalog.define(new NoticeKind(TaskNotices.LEAD_TUNED, 'Moda의 설정 바꿈', NoticeKind.LOG));
     this.catalog.define(new NoticeKind(TaskNotices.SKILL_CHANGED, '스킬 바뀜', NoticeKind.LOG));

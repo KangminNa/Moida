@@ -108,7 +108,7 @@ export class ApiConnectorService extends EntityService<ApiConnector> {
       } else {
         const result = connector
           ? connector.plugApproved(req.approvalId, req.targetVersion, now)
-          : ApiConnector.failed(spaceId, req.targetId, req.approvalId, '제안한 커넥터를 지웠어요');
+          : ApiConnector.failed(spaceId, req.targetId, req.approvalId, '제안한 API를 지웠어요');
         if (connector && result.data.outcome === 'done') await connectors.save(connector);
         await connectors.announce(result);
       }

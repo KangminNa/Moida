@@ -75,7 +75,7 @@ export class OAuthClient {
     const method = server.token_auth ?? OAuthClient.NONE;
     if (method === OAuthClient.NONE) return { form, headers: {} };
     if (secret === null || !server.client_id)
-      throw new RuleViolation('client_secret이 없어요. 커넥터 화면의 클라이언트에 다시 넣어요');
+      throw new RuleViolation('client_secret이 없어요. MCP 화면의 클라이언트에 다시 넣어요');
     const sent = new URLSearchParams(form);
     if (method === OAuthClient.POST) {
       sent.set('client_secret', secret);

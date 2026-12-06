@@ -18,15 +18,15 @@ export function ConnectorPresets() {
     const reply = await action.run(
       `preset:${key}`,
       () => api('POST', `/api/external-tools/presets/${key}`, { requestId }),
-      { done: '커넥터를 더했어요' },
+      { done: 'MCP를 더했어요' },
     );
     if (reply?.ok) setRequestId(crypto.randomUUID());
   }
 
   if (list === null || list.every((p) => p.added)) return null;
   return (
-    <section className="result" aria-label="추천 커넥터">
-      <b>추천 커넥터</b>
+    <section className="result" aria-label="추천 MCP">
+      <b>추천 MCP</b>
       {(action.problem ?? presets.error) && (
         <p className="error">{action.problem ?? presets.error}</p>
       )}

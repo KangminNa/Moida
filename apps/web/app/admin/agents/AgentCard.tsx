@@ -132,7 +132,7 @@ export function AgentCard({
       />
       {agent.role && <p className="agent-role clamp">{agent.role}</p>}
       {chips > 0 && (
-        <ul className="perm" aria-label="커넥터 · 승인 동작">
+        <ul className="perm" aria-label="MCP · 승인 동작">
           {agent.externalTools.map((t) => (
             <li key={t}>
               <Icon name="plug" />

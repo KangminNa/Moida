@@ -29,7 +29,7 @@ export class ConnectorEdit {
   ) {}
 
   async apply(change: SettingChangeInput, now: Date): Promise<ExternalTool> {
-    if (change.targetId === null) throw new RuleViolation('바꿀 커넥터의 id를 보내요');
+    if (change.targetId === null) throw new RuleViolation('바꿀 MCP의 id를 보내요');
     const tool = await new ExternalToolRepository(this.tx).lock(this.spaceId, change.targetId);
     tool.assertVersion(change.version);
     const { enabled, title } = change.body;

@@ -217,7 +217,7 @@ export class ProposedApiView {
       name: this.row.name,
       status: this.row.status,
       approval_id: this.approvalId,
-      note: '관리자가 승인하면 켜져요. 키가 필요한 서비스면 관리자에게 커넥터 화면에서 키를 넣어 달라고 하세요',
+      note: '관리자가 승인하면 켜져요. 키가 필요한 서비스면 관리자에게 MCP 화면에서 키를 넣어 달라고 하세요',
     };
   }
 }

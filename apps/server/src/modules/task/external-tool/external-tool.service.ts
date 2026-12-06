@@ -29,6 +29,7 @@ import type {
   UpdateExternalToolInput,
 } from './external-tool.input';
 import { ExternalToolRepository } from './external-tool.repository';
+import { GithubCredential } from './github-credential.policy';
 
 // 외부 도구 쓰기 (2차 7단계). 관리 일은 assertOwner(), 제안은 작업 토큰(AgentActor)으로.
 // 예외 (객체설계 4장): 도구를 붙이고 떼는 일은 에이전트의 허락 목록(agents.external_tools)과 한 트랜잭션이라
@@ -91,20 +92,56 @@ export class ExternalToolService extends EntityService<ExternalTool> {
       const before = await once.previous();
       if (before) return tools.load(spaceId, String(before.id));
       if ((await tools.missing(spaceId, [preset.name])).length === 0)
-        throw new Conflict(`같은 이름의 커넥터가 있어요: ${preset.name}`);
+        throw new Conflict(`같은 이름의 MCP가 있어요: ${preset.name}`);
       const now = new Date();
       const tool = ExternalTool.open(spaceId, preset.name, ConnectorPresets.fields(preset), now);
       await tools.save(tool);
-      const agents = new AgentRepository(tx);
-      for (const agent of await agents.lockAll(spaceId)) {
-        // 대표는 커넥터를 쓰지 않는다 (맡기기만, 고치는 칸은 AgentLead.assertEdit). 에이전트에게만
-        if (agent.lead || agent.toolProblem(preset.name) !== null) continue;
-        agent.plugTool(preset.name);
-        await agents.save(agent);
-      }
+      await this.plugAll(tx, spaceId, preset.name);
       await once.remember({ id: tool.id });
       return tool;
     });
+  }
+
+  /**
+   * 옛 code-github 토큰 넘겨받기 (M1, platform `Credentials.adopt`의 github, 서버가 시작할 때): 에이전트가 있는 공간마다
+   * GitHub 항목이 없으면 추천 칸으로 만들어 모든 에이전트에게 허락하고, 토큰이 빈 항목이면 넣는다. 이미 토큰이 있으면 그대로
+   * (관리자가 넣은 것이 먼저, 원칙 3). 같은 이름의 다른 항목이 있는 공간은 건너뛴다. 두 번 돌아도 같다
+   */
+  async adoptGithub(actor: Actor, token: string): Promise<boolean> {
+    actor.assertOwnerOrSystem();
+    const sealed = this.box.seal(ExternalTool.secretOf(GithubCredential.headerValueOf(token)));
+    const preset = ConnectorPresets.find(GithubCredential.KIND);
+    const spaces = await this.transaction((tx) => this.store(tx).spaces());
+    for (const spaceId of spaces) {
+      await this.transaction(async (tx) => {
+        const tools = this.store(tx);
+        const now = new Date();
+        const found = await tools.lockGithub(spaceId, GithubCredential.URL_PREFIX);
+        if (found) {
+          if (!found.awaitsSecret) return;
+          found.setSecret(sealed, now);
+          await tools.save(found);
+          return;
+        }
+        if ((await tools.missing(spaceId, [preset.name])).length === 0) return;
+        const tool = ExternalTool.open(spaceId, preset.name, ConnectorPresets.fields(preset), now);
+        tool.setSecret(sealed, now);
+        await tools.save(tool);
+        await this.plugAll(tx, spaceId, preset.name);
+      });
+    }
+    return true;
+  }
+
+  /** 지우지 않은 모든 에이전트에게 허락한다 (허락할 자리가 남은 에이전트만). 잠그는 순서는 도구 → 에이전트 */
+  private async plugAll(tx: Sql, spaceId: string, name: string): Promise<void> {
+    const agents = new AgentRepository(tx);
+    for (const agent of await agents.lockAll(spaceId)) {
+      // 대표는 커넥터를 쓰지 않는다 (맡기기만, 고치는 칸은 AgentLead.assertEdit). 에이전트에게만
+      if (agent.lead || agent.toolProblem(name) !== null) continue;
+      agent.plugTool(name);
+      await agents.save(agent);
+    }
   }
 
   /** 칸 · 켜기 · 끄기. 본 version이 지금과 다르면 409 */

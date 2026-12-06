@@ -1,4 +1,8 @@
-import { BaseGateway, ExternalFailure } from '../../../apps/server/src/plugin-api';
+import {
+  BaseGateway,
+  ExternalFailure,
+  type PluginCredential,
+} from '../../../apps/server/src/plugin-api';
 
 /** 저장소 서비스가 거절함 (권한 · 바뀐 PR · CI 실패). 다시 해도 같다 */
 export class ForgeRefused extends Error {}
@@ -123,8 +127,35 @@ export class ForgeGateway extends BaseGateway {
       } catch {
         // JSON이 아닌 답
       }
+      if (answer.status === 401)
+        throw new ForgeRefused(
+          `${this.name}이 토큰을 받지 않아요. 설정 › 연결 › MCP의 GitHub 토큰을 확인해 주세요`,
+        );
       throw new ForgeRefused(`${this.name} ${method} ${answer.status}: ${message}`);
     }
     return answer.text ? JSON.parse(answer.text) : {};
+  }
+}
+
+/**
+ * 공간마다 GitHub 길 (M1, 2026-12-06): 토큰은 패키지 설정이 아니라 MCP 목록의 GitHub 항목에 있고
+ * 쓸 때마다 빌린다 (moida.credential('github'), 플러그인 API 0.30). 관리자가 토큰을 바꾸면 다음 차례부터 따른다
+ */
+export class ForgeSource {
+  constructor(
+    /** GitHub API 주소 (기본 https://api.github.com, GitHub Enterprise면 https://<호스트>/api/v3) */
+    readonly apiUrl: string,
+    private readonly github: PluginCredential,
+  ) {}
+
+  /** 그 공간의 토큰. MCP 목록에 GitHub 토큰이 없으면 null */
+  token(spaceId: string): Promise<string | null> {
+    return this.github.token(spaceId);
+  }
+
+  /** 그 공간의 GitHub 길. 토큰이 없으면 null */
+  async of(spaceId: string): Promise<ForgeGateway | null> {
+    const token = await this.github.token(spaceId);
+    return token ? new ForgeGateway(this.apiUrl, token) : null;
   }
 }

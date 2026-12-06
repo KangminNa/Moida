@@ -38,6 +38,8 @@
 //     Operation.FUNCTION, 목록 파일 client · app · web(화면 자리 store.after). 위 0.13 · 0.15 · 0.17 · 0.19 · 0.22 · 0.23 · 0.26의 그 칸은 지난 기록이다
 // 0.29 (2026-12-06, 콘솔 U): 목록 파일 menu.aside(web/ 안의 옆 칸 화면, 독에 칸이 생긴다)와 설정 칸의 group(화면에서 칸을 묶는 이름, 40자).
 //     콘솔 화면(menu.page)은 props.settings로 자기 설정을 읽고 고친다
+// 0.30 (2026-12-06, M1): moida.credential(종류)(uses의 credential:<종류>) — MCP 목록에 넣은 바깥 서비스의 토큰을 쓸 때마다 빌린다
+//     (PluginCredential.token(공간 id), 없으면 null). 목록 파일 moved — 설정에서 뺀 이름 → credential:<종류>, 시작할 때 옛 값을 넘기고 지운다
 export {
   ActionResult,
   Actor,
@@ -68,6 +70,7 @@ export {
   type OwnCall,
   OwnerActor,
   type PluginContext,
+  type PluginCredential,
   type PluginSource,
   Read,
   type RequestFields,

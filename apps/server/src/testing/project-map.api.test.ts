@@ -108,7 +108,7 @@ before(async () => {
   ok(await api.request('POST', '/api/plugins/code-github/enable', owner));
   ok(
     await api.request('PUT', '/api/plugins/code-github/settings', owner, {
-      values: { token: TOKEN, apiUrl: forge.url },
+      values: { apiUrl: forge.url },
     }),
   );
   // 역할 에이전트(설계 에이전트)는 대표를 만들 때 함께 생긴다

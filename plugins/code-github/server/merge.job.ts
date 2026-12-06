@@ -1,22 +1,28 @@
 import { BaseJob, ExternalFailure, type OwnCall } from '../../../apps/server/src/plugin-api';
-import { type ForgeGateway, ForgeRefused } from './forge.gateway';
+import { ForgeRefused, type ForgeSource } from './forge.gateway';
 import { MERGE_WAIT_MS } from './merges';
 
-type Waiting = { id: string; number: number; headSha: string; askedAt: string; url: string };
+type Waiting = {
+  id: string;
+  number: number;
+  headSha: string;
+  askedAt: string;
+  url: string;
+  spaceId: string;
+};
 
 // 30초마다: 승인된 PR을 잡고(claimMerges) → CI 상태를 보고 머지(트랜잭션 밖) → 결과를 적는다(reportMerge).
 // CI가 도는 중이거나 저장소 서비스에 닿지 못하면 다음 차례에 다시 보고, 승인 뒤 MERGE_WAIT_MS가 지나면 떨어진 것으로 적는다.
 // CI가 없는 저장소(상태 0개)는 그대로 머지한다: 칸 러너가 돌린 검사가 PR 본문 · 결재에 있다
 export class MergeJob extends BaseJob {
   readonly name = 'merge';
+  static readonly NO_TOKEN = 'GitHub 토큰이 없어요. 설정 › 연결 › MCP의 GitHub에 넣어 주세요';
 
-  constructor(private readonly forge: ForgeGateway | null) {
+  constructor(private readonly forges: ForgeSource) {
     super();
   }
 
   async run(own: OwnCall): Promise<void> {
-    const forge = this.forge;
-    if (!forge) return;
     // own은 동작의 View를 그대로 돌려준다: 응답 모양(toJSON)으로 읽는다
     const { pulls } = JSON.parse(JSON.stringify(await own('claimMerges', {}))) as {
       pulls: Waiting[];
@@ -25,6 +31,12 @@ export class MergeJob extends BaseJob {
       const late = Date.now() - new Date(pull.askedAt).getTime() > MERGE_WAIT_MS;
       const report = (outcome: 'merged' | 'failed' | 'wait', error: string | null = null) =>
         own('reportMerge', { pullId: pull.id, outcome, error });
+      const forge = await this.forges.of(pull.spaceId);
+      if (!forge) {
+        // 토큰을 넣을 때까지 기다리다 늦으면 떨어진 것으로
+        await report(late ? 'failed' : 'wait', late ? MergeJob.NO_TOKEN : null);
+        continue;
+      }
       try {
         const { checks } = await forge.status(pull.url, pull.headSha);
         if (checks === 'failure') {

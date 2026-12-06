@@ -29,13 +29,13 @@ export class ApiLogin extends OAuthLogin<ApiConnectorRow, ApiConnectorNew> {
   /** 지금 정의서의 로그인 설정 */
   spec(): ApiOAuth {
     const oauth = ApiSpec.stored(this.row.spec).oauth;
-    if (!oauth) throw new RuleViolation('OAuth 로그인 커넥터가 아니에요');
+    if (!oauth) throw new RuleViolation('OAuth 로그인 API가 아니에요');
     return oauth;
   }
 
   /** 제안 중인 커넥터는 승인 뒤에 로그인한다 */
   assertApproved(): void {
     if (this.row.status === 'proposed')
-      throw new RuleViolation('승인한 커넥터만 로그인해요. 승인에서 먼저 정해요');
+      throw new RuleViolation('승인한 API만 로그인해요. 승인에서 먼저 정해요');
   }
 }

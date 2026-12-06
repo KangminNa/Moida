@@ -131,6 +131,21 @@ export class PluginState extends BaseEntity {
     }
   }
 
+  /** 옮긴 설정(목록 파일 moved)의 넣어 둔 값 (비밀값은 풀어서). 없으면 null */
+  movedValue(key: string, box: SecretBox): string | null {
+    const s = this.settings.get(key);
+    if (!s) return null;
+    const sealed = PluginState.sealedIn(s);
+    return sealed ? box.open(sealed) : (s.value ?? null);
+  }
+
+  /** 옮긴 설정을 넘겨준 뒤 지운다 (목록 파일에 없는 이름이라 set으로는 지울 수 없다) */
+  dropMoved(key: string): void {
+    if (!this.settings.delete(key)) return;
+    this.changed.add(key);
+    this.touched();
+  }
+
   /** 지금 동작해야 하는가: 켜져 있고, 새 버전이 허락받지 않은 확장 지점을 쓰지 않음 */
   isActiveFor(manifest: PluginManifest): boolean {
     return this.row.enabled && manifest.needsGrant(new Set(this.row.granted_uses)).length === 0;

@@ -96,11 +96,11 @@ export class ApiApproval {
       write: '바깥에 남김 · 부를 때마다 승인',
     };
     return [
-      `${connector.proposed ? 'API 커넥터 붙이기' : 'API 커넥터 새 버전'}: ${connector.name}${note ? ` (${note})` : ''}`,
+      `${connector.proposed ? 'API 붙이기' : 'API 새 버전'}: ${connector.name}${note ? ` (${note})` : ''}`,
       `주소: ${spec.base}`,
       `동작: ${spec.operations.map((o) => `${o.title}(${effect[o.effect]})`).join(' · ')}`,
       spec.headers.length
-        ? `키를 넣을 머리글: ${spec.headers.map((h) => h.name).join(' · ')} (승인 뒤 커넥터 화면에서)`
+        ? `키를 넣을 머리글: ${spec.headers.map((h) => h.name).join(' · ')} (승인 뒤 MCP 화면에서)`
         : spec.oauth
           ? null
           : '키 없음',
@@ -116,7 +116,7 @@ export class ApiApproval {
     if (!oauth) return '';
     const server = oauth.host ?? '기본 주소에서 찾음';
     const scope = oauth.scope ? ` · 범위 ${oauth.scope}` : '';
-    return `OAuth 로그인: ${server}${scope} (승인 뒤 커넥터 화면에서 로그인, 자동 등록이 없으면 클라이언트를 먼저 넣음)`;
+    return `OAuth 로그인: ${server}${scope} (승인 뒤 MCP 화면에서 로그인, 자동 등록이 없으면 클라이언트를 먼저 넣음)`;
   }
 
   private static clip(text: string): string {

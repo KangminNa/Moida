@@ -126,6 +126,7 @@ export class MergeQueueView {
       head_sha: string;
       merge_asked_at: Date;
       url: string;
+      space_id: string;
     }[],
   ) {}
 
@@ -137,6 +138,7 @@ export class MergeQueueView {
         headSha: r.head_sha,
         askedAt: r.merge_asked_at.toISOString(),
         url: r.url,
+        spaceId: r.space_id,
       })),
     };
   }
@@ -153,10 +155,24 @@ export class MergeReportedView {
 
 /** 반복 작업 CiJob이 CI 상태를 읽을 열린 PR */
 export class CiQueueView {
-  constructor(private readonly rows: readonly { id: string; head_sha: string; url: string }[]) {}
+  constructor(
+    private readonly rows: readonly {
+      id: string;
+      head_sha: string;
+      url: string;
+      space_id: string;
+    }[],
+  ) {}
 
   toJSON() {
-    return { pulls: this.rows.map((r) => ({ id: r.id, headSha: r.head_sha, url: r.url })) };
+    return {
+      pulls: this.rows.map((r) => ({
+        id: r.id,
+        headSha: r.head_sha,
+        url: r.url,
+        spaceId: r.space_id,
+      })),
+    };
   }
 }
 

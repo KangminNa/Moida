@@ -182,7 +182,7 @@ export class ApiCallService extends EntityService<ApiCall> {
           ? await connectors.lockByName(spaceId, req.connector)
           : await connectors.lock(spaceId, req.id);
       if (!connector)
-        throw new NotFound(`없는 커넥터예요: ${'connector' in req ? req.connector : req.id}`);
+        throw new NotFound(`없는 API예요: ${'connector' in req ? req.connector : req.id}`);
       connector.assertReady(this.box, now);
       const op = connector.spec().operation(req.operation);
       const input = op.inputOf(req.input);

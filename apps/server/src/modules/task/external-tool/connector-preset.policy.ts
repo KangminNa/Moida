@@ -24,7 +24,7 @@ export class ConnectorPresets {
   /** 키로 하나. 목록에 없으면 404 */
   static find(key: string): ConnectorPresetRow {
     const found = ConnectorPresets.ALL.find((p) => p.key === key);
-    if (!found) throw new NotFound('추천 목록에 없는 커넥터예요');
+    if (!found) throw new NotFound('추천 목록에 없는 MCP예요');
     return found;
   }
 

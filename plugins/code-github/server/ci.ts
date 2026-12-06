@@ -26,8 +26,8 @@ export class ClaimChecks extends Read<Record<string, never>> {
   }
 
   async run(work: Work): Promise<CiQueueView> {
-    const rows = await work.sql<{ id: string; head_sha: string; url: string }[]>`
-      SELECT p.id, p.head_sha, r.url
+    const rows = await work.sql<{ id: string; head_sha: string; url: string; space_id: string }[]>`
+      SELECT p.id, p.head_sha, r.url, p.space_id
       FROM code_github.pulls p JOIN code_github.repos r ON r.id = p.repo_id
       WHERE p.status = 'open'
         AND (p.ci IS NULL OR p.ci = 'pending' OR p.ci_checked_at < now() - interval '10 minutes')

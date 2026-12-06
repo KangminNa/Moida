@@ -116,20 +116,20 @@ export class ApiConnector extends TableEntity<ApiConnectorRow, ApiConnectorNew> 
   /** 부를 수 있는가: 켜져 있고 머리글마다 키가 있고, OAuth면 접근 토큰이 1분 넘게 남았다 */
   assertReady(box: SecretBox, now: Date): void {
     if (this.row.status !== ApiConnector.ACTIVE)
-      throw new RuleViolation(`${this.row.name}: 켜진 커넥터가 아니에요`);
+      throw new RuleViolation(`${this.row.name}: 켜진 API가 아니에요`);
     const until = this.row.token_expires_at?.getTime() ?? null;
     if (
       this.row.auth === ApiConnector.OAUTH &&
       (!this.row.token || (until !== null && until <= now.getTime() + OAuthGrant.HAND_MS))
     )
       throw new RuleViolation(
-        `${this.row.name}: 로그인이 필요해요. 관리자에게 커넥터 화면에서 로그인해 달라고 하세요`,
+        `${this.row.name}: 로그인이 필요해요. 관리자에게 MCP 화면에서 로그인해 달라고 하세요`,
       );
     const keys = this.keys(box);
     for (const h of this.spec().headers)
       if (!keys[h.name])
         throw new RuleViolation(
-          `${this.row.name}: 키가 아직 없어요. 관리자에게 콘솔의 커넥터 화면에서 키를 넣어 달라고 하세요`,
+          `${this.row.name}: 키가 아직 없어요. 관리자에게 콘솔의 MCP 화면에서 키를 넣어 달라고 하세요`,
         );
   }
 
@@ -199,7 +199,7 @@ export class ApiConnector extends TableEntity<ApiConnectorRow, ApiConnectorNew> 
   edit(changes: Partial<Unchecked<ApiConnectorRow>>, enabled: boolean | null, now: Date): void {
     this.accept(changes, ApiConnector.RULES);
     if (enabled !== null) {
-      if (this.proposed) throw new RuleViolation('제안한 커넥터는 승인으로 정해요');
+      if (this.proposed) throw new RuleViolation('제안한 API는 승인으로 정해요');
       this.put('status', enabled ? ApiConnector.ACTIVE : ApiConnector.OFF);
     }
     this.put('updated_at', now);
@@ -208,7 +208,7 @@ export class ApiConnector extends TableEntity<ApiConnectorRow, ApiConnectorNew> 
   /** 관리자: 머리글마다 키를 넣는다 (넣은 것만 바꾸고 나머지는 둔다). 값은 한 줄, 정의서에 있는 머리글만 */
   setKeys(values: Readonly<Record<string, string>>, box: SecretBox, now: Date): void {
     const names = this.spec().headers.map((h) => h.name);
-    if (names.length === 0) throw new RuleViolation('이 커넥터는 키를 쓰지 않아요');
+    if (names.length === 0) throw new RuleViolation('이 API는 키를 쓰지 않아요');
     for (const [name, value] of Object.entries(values)) {
       if (!names.includes(name)) throw new RuleViolation(`정의서에 없는 머리글이에요: ${name}`);
       if (value.length < 1 || value.length > ApiConnector.SECRET_MAX || /[\r\n]/.test(value))

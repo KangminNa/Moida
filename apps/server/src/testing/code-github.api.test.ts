@@ -3,7 +3,14 @@ import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { ServerRunnerPolicy } from '../modules/account';
-import { OutboxWorker, PluginRegistry } from '../modules/platform';
+import {
+  Database,
+  OutboxWorker,
+  PluginRegistry,
+  PluginService,
+  SecretBox,
+  SystemActor,
+} from '../modules/platform';
 import { ApiClient, type TestUser } from './api-client';
 
 // 기능 패키지 code-github (코드 작업 4단계): 저장소 등록 · 일 맡기기 · 칸 러너의 토큰 · PR 기록 · 결재 마무리.
@@ -21,6 +28,26 @@ let writer: Readonly<Record<string, string>>;
 let runner: string;
 let slot: string;
 let agentId: string;
+
+/** MCP 목록의 GitHub 항목에 토큰을 넣는다 (없으면 추천 칸으로 만든다). 항목 id */
+async function githubToken(secret: string): Promise<string> {
+  const listed = ok(await api.get('/api/external-tools', owner)).tools as Json[];
+  const found =
+    listed.find((t) => String(t.url).startsWith('https://api.githubcopilot.com/')) ??
+    ok(
+      await api.request('POST', '/api/external-tools/presets/github', owner, {
+        requestId: randomUUID(),
+      }),
+      201,
+    );
+  ok(
+    await api.request('POST', `/api/external-tools/${found.id}/secret`, owner, {
+      version: found.version,
+      secret,
+    }),
+  );
+  return String(found.id);
+}
 
 /** 가짜 저장소 서비스. 서버 코드는 src 밖을 가져오지 못해 실행 중에 불러온다 */
 interface FakeForge {
@@ -153,9 +180,11 @@ before(async () => {
   ok(await api.request('POST', '/api/plugins/code-github/enable', owner));
   ok(
     await api.request('PUT', '/api/plugins/code-github/settings', owner, {
-      values: { token: TOKEN, apiUrl: forge.url },
+      values: { apiUrl: forge.url },
     }),
   );
+  // 토큰은 MCP 목록의 GitHub 항목에 (M1, 플러그인 API 0.30): code-github는 쓸 때마다 빌린다
+  await githubToken(`Bearer ${TOKEN}`);
   agentId = String(
     ok(
       await api.request('POST', '/api/agents', owner, {
@@ -719,5 +748,63 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
       writer,
     );
     assert.equal(asWriter.status, 403);
+  });
+});
+
+describe('GitHub 토큰은 MCP 목록 한 곳에 (M1, 플러그인 API 0.30)', () => {
+  test('추천 GitHub 항목은 읽기 전용 주소이고, 토큰을 바꾸면 다음 code_credential부터 새 토큰이다', async () => {
+    const listed = ok(await api.get('/api/external-tools', owner)).tools as Json[];
+    const github = listed.find((t) => t.name === 'github');
+    assert.equal(github?.url, 'https://api.githubcopilot.com/mcp/readonly');
+    const plugins = ok(await api.get('/api/plugins', owner)).plugins as Json[];
+    const code = plugins.find((p) => p.name === 'code-github') as Json;
+    assert.deepEqual(
+      (code.settings as Json[]).map((s) => s.key),
+      ['apiUrl'],
+      'code-github에는 토큰 칸이 없다',
+    );
+
+    await githubToken('Bearer github_next_token_987654321');
+    const repo = await newRepo();
+    const job = await leasedJob(repo);
+    const credential = await tool(slot, 'code_credential', { task_id: (job.task as Json).id });
+    assert.equal(credential.body.token, 'github_next_token_987654321', '"Bearer "는 떼고 준다');
+    await githubToken(`Bearer ${TOKEN}`);
+  });
+
+  test('GitHub 항목이 없으면 칸 러너는 토큰을 받지 못한다 (422). 옛 패키지 토큰은 시작할 때 GitHub 항목으로 옮긴다', async () => {
+    const repo = await newRepo();
+    const job = await leasedJob(repo);
+    const taskId = (job.task as Json).id;
+    const listed = ok(await api.get('/api/external-tools', owner)).tools as Json[];
+    const github = listed.find((t) => t.name === 'github') as Json;
+    const removed = await api.request('POST', `/api/external-tools/${github.id}/delete`, owner, {
+      version: github.version,
+    });
+    assert.equal(removed.status, 204, removed.text);
+    const missing = await tool(slot, 'code_credential', { task_id: taskId });
+    assert.equal(missing.ok, false);
+    assert.equal(missing.body.code, 'rule_violation');
+
+    // 0.5까지의 code-github가 넣어 둔 토큰 (목록 파일에서는 빠진 이름)
+    const box = SecretBox.fromEnv(process.env);
+    const sealed = box.seal(TOKEN);
+    const db = api.service(Database);
+    await db.sql`
+      INSERT INTO platform.plugin_settings (plugin, key, secret_ciphertext, secret_nonce, updated_by)
+      VALUES ('code-github', 'token', ${sealed.ciphertext}, ${sealed.nonce}, 'test')
+      ON CONFLICT (plugin, key) DO UPDATE SET secret_ciphertext = EXCLUDED.secret_ciphertext,
+        secret_nonce = EXCLUDED.secret_nonce, value = NULL`;
+    assert.equal(await api.service(PluginService).adoptMoved(new SystemActor()), 1);
+    const left = await db.sql`
+      SELECT 1 FROM platform.plugin_settings WHERE plugin = 'code-github' AND key = 'token'`;
+    assert.equal(left.length, 0, '옮긴 값은 패키지 설정에서 지운다');
+    const adopted = (ok(await api.get('/api/external-tools', owner)).tools as Json[]).find(
+      (t) => t.name === 'github',
+    );
+    assert.equal(adopted?.url, 'https://api.githubcopilot.com/mcp/readonly');
+    assert.equal(adopted?.hasSecret, true);
+    const credential = await tool(slot, 'code_credential', { task_id: taskId });
+    assert.equal(credential.body.token, TOKEN);
   });
 });

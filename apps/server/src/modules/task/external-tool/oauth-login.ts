@@ -77,7 +77,7 @@ export abstract class OAuthLogin<
   /** OAuth 로그인 커넥터여야 한다 (로그인 서버를 찾기 전에) */
   assertOAuth(): void {
     if (this.row.auth !== OAuthLogin.OAUTH)
-      throw new RuleViolation('OAuth 로그인 커넥터가 아니에요. 로그인 방식을 먼저 바꿔요');
+      throw new RuleViolation('OAuth 로그인 MCP가 아니에요. 로그인 방식을 먼저 바꿔요');
   }
 
   /**
@@ -149,10 +149,7 @@ export abstract class OAuthLogin<
     now: Date,
   ): void {
     if (this.row.auth !== OAuthLogin.OAUTH || this.url !== url)
-      throw new OAuthStop(
-        OAuthStop.CHANGED,
-        '로그인하는 사이 커넥터가 바뀌었어요. 다시 로그인해요',
-      );
+      throw new OAuthStop(OAuthStop.CHANGED, '로그인하는 사이 MCP가 바뀌었어요. 다시 로그인해요');
     this.putToken(sealed, expiresAt, refreshAt);
     this.connected(now);
   }

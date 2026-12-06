@@ -90,7 +90,7 @@ export class ConfigTrialRunService extends BaseService {
     const kind = {
       engine: '엔진',
       model: '모델',
-      connector: '커넥터',
+      connector: 'MCP',
       prompt: '지시문 틀 버전',
       tool_text: '도구 설명',
     }[trial.kind];

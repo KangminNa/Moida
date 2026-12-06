@@ -27,7 +27,7 @@ export const SETTING_FIELDS: Readonly<Record<string, string>> = {
   approval_actions: '승인 동작',
   reviewer_id: '검토자',
   runner_id: '러너',
-  external_tools: '커넥터',
+  external_tools: 'MCP',
   monthly_limit: '한 달 한도',
   five_hour_limit: '5시간 한도',
   plan_stop_percent: '구독 멈춤값',

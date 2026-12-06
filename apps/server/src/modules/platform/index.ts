@@ -85,6 +85,7 @@ export {
 export { type CapabilityDoor, CapabilityGate } from './capability/capability-gate.policy';
 export { CapabilityRegistry } from './capability/capability-registry';
 export { AgentLogins } from './directory/agent-logins';
+export { Credentials } from './directory/credentials';
 export { JobRooms } from './directory/job-rooms';
 export { MemberDirectory, type MemberProfile } from './directory/member-directory';
 export { MemberSeats } from './directory/member-seats';
@@ -125,7 +126,7 @@ export { PackageCapability } from './plugin/package-capability';
 export { PluginService } from './plugin/plugin.service';
 export { PluginApprovals } from './plugin/plugin-approvals';
 export { ChatSent, PluginChats } from './plugin/plugin-chats';
-export type { PluginContext, SiteOrigins } from './plugin/plugin-context';
+export type { PluginContext, PluginCredential, SiteOrigins } from './plugin/plugin-context';
 export { LoginMethod } from './plugin/plugin-context';
 export { PluginManifest } from './plugin/plugin-manifest';
 export { PluginRegistry } from './plugin/plugin-registry';
