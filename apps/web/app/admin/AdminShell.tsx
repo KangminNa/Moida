@@ -12,9 +12,10 @@ import { useToast } from '../_ui/useToast';
 import { useWaitingChanges } from '../_vault/live';
 import { useRequestedGrants } from '../_workshop/live';
 import { ChatNav } from './ChatNav';
+import { ConsoleAside, useConsoleAside } from './ConsoleAside';
 import { ConsoleDock } from './ConsoleDock';
 import { ChatPanes } from './chats/ChatPanes';
-import { CHAT_HREF, CHATS_HREF, NEW_CHAT, placeOf, SIDE_COOKIE } from './menu';
+import { BROWSER_HREF, CHAT_HREF, CHATS_HREF, NEW_CHAT, placeOf, SIDE_COOKIE } from './menu';
 import { SectionTabs } from './SectionTabs';
 import { ConsoleFoot, SettingsNav } from './SettingsNav';
 import { SignedOutBar } from './SignedOutBar';
@@ -55,6 +56,10 @@ export function AdminShell({
   const [drawer, setDrawer] = useState(false);
   const [closed, setClosed] = useState(sideClosed);
   const [toast, showToast] = useToast();
+  const side = useConsoleAside();
+  /** 옆 칸 화면을 가진 켜진 패키지 (콘솔 U2). 브라우저 창에서는 화면이 이미 창 가득이라 열지 않는다 */
+  const asideEntry = packages.find((p) => p.Aside) ?? null;
+  const inBrowser = !!pathname?.startsWith(BROWSER_HREF);
   const pending = usePendingApprovals();
   const proposals = useWaitingChanges();
   const joins = useRequestedGrants();
@@ -108,6 +113,14 @@ export function AdminShell({
           pendingCount={pendingCount}
           siteName={siteName}
           logoUrl={logoUrl}
+          aside={
+            asideEntry && {
+              name: asideEntry.name,
+              icon: asideEntry.icon,
+              open: side.open && !inBrowser,
+              toggle: side.toggle,
+            }
+          }
         />
         <div className="console-window">
           {section.side && (
@@ -175,6 +188,14 @@ export function AdminShell({
               {chatPage ? <ChatPanes>{children}</ChatPanes> : children}
             </div>
           </main>
+          {asideEntry && side.open && !inBrowser && (
+            <ConsoleAside
+              entry={asideEntry}
+              width={side.width}
+              onResize={side.resize}
+              onClose={side.toggle}
+            />
+          )}
         </div>
       </div>
       {toast && (

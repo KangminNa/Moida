@@ -50,7 +50,7 @@ export function AccessFields({
       <fieldset className="checks">
         <legend>커넥터</legend>
         <small>
-          이 에이전트의 일에만 붙음. 커넥터는 대화에서 붙여 달라고 하거나 설정 › 고급 › 커넥터에서
+          이 에이전트의 일에만 붙음. 커넥터는 대화에서 붙여 달라고 하거나 설정 › 연결 › 커넥터에서
           추가
         </small>
         {pick.length === 0 && <small>커넥터 없음</small>}

@@ -97,7 +97,7 @@
     "GET /template/preview": "templatePreview"
   },
   "menu": {
-    "group": "일",
+    "group": "기능",
     "name": "메일",
     "icon": "bell",
     "page": "web/MailPage.tsx"

@@ -6,7 +6,7 @@ import { after, beforeEach, describe, test } from 'node:test';
 import { ApiClient } from '../../../testing/api-client';
 import { OwnerActor, VisitorActor } from '../base/actor';
 import { Database } from '../base/database';
-import { Forbidden, RuleViolation } from '../base/errors';
+import { Forbidden, RuleViolation, StaleVersion } from '../base/errors';
 import { DomainEvent } from '../base/event';
 import { Work } from '../base/operation';
 import { SealedSecret, SecretBox } from '../base/secret-box';
@@ -145,6 +145,45 @@ describe('PluginManifest', () => {
     assert.equal(work.events.length, 1);
   });
 
+  test('옆 칸 화면(menu.aside)과 설정 묶음(group)을 읽는다 (플러그인 API 0.29 콘솔 U)', () => {
+    const root = mkdtempSync(join(tmpdir(), 'moida-plugins-'));
+    const manifest = {
+      ...sample('test-aside'),
+      uses: ['menu'],
+      menu: { group: '기능', name: '옆', icon: 'site', page: 'web/Box.tsx', aside: 'web/Side.tsx' },
+    };
+    manifest.settings.token = { ...manifest.settings.token, group: '연결' } as never;
+    const m = PluginManifest.read(
+      makePlugin(root, 'test-aside', manifest, ['web/Box.tsx', 'web/Side.tsx']),
+    );
+    assert.equal(m.menu?.aside, 'web/Side.tsx');
+    assert.equal(m.setting('token')?.group, '연결');
+    assert.equal(m.setting('mode')?.group, '', '없으면 빈 이름');
+  });
+
+  test('옆 칸 화면이 web/ 밖이거나 없으면, group이 글자 한 줄 40자가 아니면 막는다', () => {
+    const root = mkdtempSync(join(tmpdir(), 'moida-plugins-'));
+    for (const [name, aside, group] of [
+      ['test-aside-out', '../x.tsx', '연결'],
+      ['test-aside-gone', 'web/None.tsx', '연결'],
+      ['test-group-long', 'web/Box.tsx', 'ㄱ'.repeat(41)],
+      ['test-group-type', 'web/Box.tsx', 3],
+      ['test-group-line', 'web/Box.tsx', 'a\nb'],
+    ] as const) {
+      const manifest = {
+        ...sample(name),
+        uses: ['menu'],
+        menu: { group: '기능', name, icon: 'site', page: 'web/Box.tsx', aside },
+        settings: { host: { label: '서버', type: 'text', group } },
+      };
+      assert.throws(
+        () => PluginManifest.read(makePlugin(root, name, manifest, ['web/Box.tsx'])),
+        (e: Error) => /옆 칸 화면 파일|group은 한 줄 40자/.test(e.message),
+        name,
+      );
+    }
+  });
+
   test('틀린 곳을 모두 모아 알린다', () => {
     const root = mkdtempSync(join(tmpdir(), 'moida-plugins-'));
     const bad = {
@@ -206,6 +245,17 @@ describe('PluginService (DB)', () => {
     assert.deepEqual(Object.fromEntries(state.publicValues(m)), { repoId: 'R_1' });
     assert.equal(state.resolve(m, box).get('token'), 'ghp_secret');
     assert.equal(state.resolve(m, box).get('mode'), 'a', '비어 있으면 기본값');
+
+    // 설정 버전 (0.29 콘솔 U3): 본 버전이 낡았으면 409, 버전 없이는 덮어쓴다
+    const seen = state.settingsVersion;
+    assert.ok(seen > 0);
+    await plugins.configure(owner, 'test-giscus', new Map([['repoId', 'R_2']]), seen);
+    assert.ok((registry.state('test-giscus')?.settingsVersion ?? 0) >= seen, '다시 읽은 버전');
+    await assert.rejects(
+      plugins.configure(owner, 'test-giscus', new Map([['repoId', 'R_3']]), seen - 1),
+      StaleVersion,
+    );
+    await plugins.configure(owner, 'test-giscus', new Map([['repoId', 'R_4']]));
 
     await plugins.disable(owner, 'test-giscus');
     assert.equal(registry.state('test-giscus')?.isActiveFor(m), false);

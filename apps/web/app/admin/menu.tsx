@@ -4,7 +4,7 @@
 // 서버 브라우저(/admin/browser)는 K1에 독에서 뺐다: 브라우저 작업 · 설정 › 사이트에서 연다.
 // 뉴스레터(검색)는 2026-12-06에 그만둬 독에서 뺐다. 회원 · 약관은 설정 › 회원.
 // Moida 2 S6 (2026-12-02, 콘솔 네 화면): 보관함은 대화 화면의 탭으로, 에이전트는 설정 칸의 첫 묶음으로 옮겼다. 주소는 그대로다.
-// 설정에는 바꾸는 것만 둔다: 설정 묶음과 접어 둔 "고급" (MENU, 2026-11-15 화면 정리: 설정은 대화에서 하고 화면은 덜어 둔다).
+// 설정에는 바꾸는 것만 둔다 (2026-11-15 화면 정리). 콘솔 U1(2026-12-06)부터 다섯 묶음의 나무(SETTINGS_TREE)다.
 // 아이콘 이름은 _ui/Icon.tsx의 선 아이콘이다 (2026-11-16 테마 B).
 
 /** 새 대화 (K1부터 /admin은 프로젝트 목록) */
@@ -122,55 +122,78 @@ export const SETTINGS_SECTION = {
   pages: [] as { href: string; name: string }[],
 };
 
-/** 설정 칸의 묶음. advanced는 "고급" 안에 접어 둔다 (대화로 하게 될 것 · 직접 손볼 때만 쓰는 것) */
-export const MENU = [
+/** 설정 › 시스템 › 처리 실패 (나무에 빨간 점이 붙는 화면) */
+export const FAILED_EVENTS_HREF = '/admin/events';
+
+/** 설정 나무의 잎: 화면 하나. hint는 "설정 찾기"가 함께 보는 설명 한 줄 */
+export type SettingsLeaf = { href: string; name: string; icon: string; hint?: string };
+/** 설정 나무의 가지: 묶음 하나 (그 안에 잎 · 가지) */
+export type SettingsGroup = { label: string; items: readonly (SettingsLeaf | SettingsGroup)[] };
+
+/** 기능 패키지 화면이 들어갈 묶음 (목록 파일 menu.group이 나무에 없을 때도 여기) */
+export const PACKAGE_GROUP = '기능';
+
+/**
+ * 설정 나무 (콘솔 U1, 2026-12-06): 다섯 묶음 아래로 접는다. 기능 패키지 화면(목록 파일 menu)은 group과 같은 이름의 묶음 끝에 붙는다.
+ * 전에는 평평한 묶음 넷과 접어 둔 "고급"이었다 (2026-11-15 화면 정리)
+ */
+export const SETTINGS_TREE: readonly SettingsGroup[] = [
   {
     label: '에이전트',
-    advanced: false,
     items: [
-      { href: AGENTS_HREF, name: '에이전트', icon: 'worker' },
-      { href: '/admin/profile', name: '나에 대한 기록', icon: 'user' },
-      { href: '/admin/golden', name: '골든 과제', icon: 'check' },
-      { href: '/admin/trials', name: '설정 견주기', icon: 'check' },
-      { href: '/admin/tasks', name: '작업 기록', icon: 'task' },
-      { href: '/admin/skills', name: '스킬', icon: 'puzzle' },
-      { href: TEMPLATES_HREF, name: '템플릿', icon: 'task' },
-    ],
-  },
-  {
-    label: '설정',
-    advanced: false,
-    items: [
-      { href: AI_HREF, name: 'AI 계정', icon: 'key' },
-      { href: '/admin/external-tools', name: '커넥터', icon: 'plug' },
-      { href: '/admin/site', name: '사이트', icon: 'site' },
-      { href: '/admin/members', name: '회원', icon: 'user' },
-      { href: '/admin/penpot', name: 'Penpot', icon: 'puzzle' },
-      { href: '/admin/notices', name: '알림', icon: 'bell' },
-      { href: '/admin/session-tidy', name: '세션 정리', icon: 'session' },
-      { href: '/admin/account', name: '계정', icon: 'user' },
-      { href: '/admin/security', name: '보안', icon: 'lock' },
-    ],
-  },
-  {
-    label: '일',
-    advanced: true,
-    items: [
-      { href: '/admin/schedules', name: '스케줄', icon: 'clock' },
-      { href: '/admin/events', name: '처리 실패', icon: 'warn' },
+      { href: AGENTS_HREF, name: '에이전트', icon: 'worker', hint: 'Moda 역할 엔진' },
+      { href: '/admin/skills', name: '스킬', icon: 'puzzle', hint: '지시문 판' },
+      { href: TEMPLATES_HREF, name: '템플릿', icon: 'task', hint: '글 카드뉴스 화면 틀' },
+      { href: '/admin/profile', name: '나에 대한 기록', icon: 'user', hint: '선호 메모' },
+      {
+        label: '품질',
+        items: [
+          { href: '/admin/golden', name: '골든 과제', icon: 'check', hint: '채점' },
+          { href: '/admin/trials', name: '설정 견주기', icon: 'check', hint: '시범 비교' },
+          { href: '/admin/tasks', name: '작업 기록', icon: 'task', hint: '실행 기록' },
+        ],
+      },
     ],
   },
   {
     label: '연결',
-    advanced: true,
     items: [
-      { href: '/admin/runners', name: '러너', icon: 'runner' },
-      { href: '/admin/devices', name: '연결된 기기', icon: 'device' },
-      { href: '/admin/plugins', name: '플러그인', icon: 'brick' },
-      { href: '/admin/tool-texts', name: 'MCP 도구 설명', icon: 'wrench' },
+      { href: AI_HREF, name: 'AI 계정', icon: 'key', hint: 'Claude Codex Gemini 구독 API 키' },
+      { href: '/admin/external-tools', name: '커넥터', icon: 'plug', hint: 'MCP API 만든 도구' },
+      { href: '/admin/penpot', name: 'Penpot', icon: 'puzzle', hint: '디자인' },
+    ],
+  },
+  { label: PACKAGE_GROUP, items: [] },
+  {
+    label: '사람 · 보안',
+    items: [
+      { href: '/admin/members', name: '회원', icon: 'user', hint: '작업장 회원 약관' },
+      { href: '/admin/account', name: '계정', icon: 'user', hint: '비밀번호 이름' },
+      { href: '/admin/security', name: '보안', icon: 'lock', hint: '로그인 기록' },
+      { href: '/admin/devices', name: '연결된 기기', icon: 'device', hint: '확장 CLI 토큰' },
+    ],
+  },
+  {
+    label: '시스템',
+    items: [
+      { href: '/admin/notices', name: '알림', icon: 'bell', hint: '푸시 메일' },
+      { href: '/admin/site', name: '사이트', icon: 'site', hint: '이름 로고 주소' },
+      { href: '/admin/session-tidy', name: '세션 정리', icon: 'session', hint: '위키' },
+      { href: '/admin/schedules', name: '스케줄', icon: 'clock', hint: '반복 일' },
+      { href: '/admin/runners', name: '러너', icon: 'runner', hint: '서버 내 컴퓨터' },
+      { href: '/admin/plugins', name: '플러그인', icon: 'brick', hint: '켜기 끄기 설정' },
+      { href: '/admin/tool-texts', name: 'MCP 도구 설명', icon: 'wrench', hint: '도구 글' },
+      { href: FAILED_EVENTS_HREF, name: '처리 실패', icon: 'warn', hint: '이벤트 다시 시도' },
     ],
   },
 ];
+
+/** 나무의 잎을 모두 (차례대로) */
+export function settingsLeaves(
+  groups: readonly (SettingsLeaf | SettingsGroup)[] = SETTINGS_TREE,
+): SettingsLeaf[] {
+  return groups.flatMap((g) => ('href' in g ? [g] : settingsLeaves(g.items)));
+}
 
 /** 콘솔 주소 → 속한 화면과 그 안의 페이지. 가장 길게 맞는 주소가 이긴다 (대화 › 결과물), /admin은 그 주소만. 독에 없으면 설정 */
 export function placeOf(pathname: string | null): {
@@ -187,6 +210,6 @@ export function placeOf(pathname: string | null): {
       if (fits(page.href) && page.href.length > (found?.page?.href.length ?? 0))
         found = { section, index, page };
   if (found) return found;
-  const item = MENU.flatMap((g) => g.items).find((i) => fits(i.href)) ?? null;
+  const item = settingsLeaves().find((i) => fits(i.href)) ?? null;
   return { section: SETTINGS_SECTION, index: DOCK.length, page: item };
 }

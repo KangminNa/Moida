@@ -49,8 +49,10 @@ export class PluginService extends BaseService {
     actor: Actor,
     name: string,
     values: ReadonlyMap<string, string>,
+    seenVersion: number | null = null,
   ): Promise<PluginState> {
     return this.change(actor, name, (state, manifest) => {
+      state.assertSettingsVersion(seenVersion);
       for (const [key, value] of values) {
         const spec = manifest.setting(key);
         if (!spec) throw new NotFound(`${name}에 없는 설정이에요: ${key}`);

@@ -155,7 +155,7 @@
     }
   },
   "menu": {
-    "group": "일",
+    "group": "기능",
     "name": "코드",
     "icon": "code",
     "page": "web/CodePage.tsx"

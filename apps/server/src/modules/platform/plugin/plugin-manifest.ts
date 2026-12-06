@@ -7,7 +7,7 @@ import { type PackageCapabilitySpec, PluginCapabilities } from './plugin-capabil
 // 서버를 시작할 때 들어 있는 플러그인을 모두 읽고 검사한다. 틀리면 시작하지 않는다.
 
 /** 플러그인이 지원하는 Moida 플러그인 API 버전 */
-const MOIDA_PLUGIN_API = '0.28';
+const MOIDA_PLUGIN_API = '0.29';
 
 /**
  * 서버 확장 지점. 목록 파일의 `uses`에 적고, 켤 때 주인이 허락한 것만 PluginContext가 열어 준다.
@@ -67,6 +67,8 @@ export interface PackageMenu {
   readonly icon: string;
   /** 콘솔 화면 파일 (web/ 안) */
   readonly page: string;
+  /** 콘솔 옆 칸 화면 파일 (web/ 안, 플러그인 API 0.29 콘솔 U2). 있으면 독에 이 패키지의 칸이 생긴다 */
+  readonly aside: string | null;
 }
 
 /** 설정 항목 하나. 설치 마법사·관리 화면의 칸이 이것으로 만들어진다 */
@@ -80,6 +82,8 @@ export class PluginSettingSpec {
     readonly defaultValue: string,
     readonly options: readonly string[],
     readonly isPublic: boolean,
+    /** 화면에서 칸을 묶는 이름 (플러그인 API 0.29, 40자까지). 없으면 빈 글자 */
+    readonly group: string = '',
   ) {}
 
   get isSecret(): boolean {
@@ -244,6 +248,9 @@ export class PluginManifest {
       if (type === 'select' && options.length === 0) {
         problems.push(`설정 "${key}"(select)에 options가 없어요`);
       }
+      const group = spec?.group === undefined ? '' : spec.group;
+      if (typeof group !== 'string' || group.length > 40 || group.includes('\n'))
+        problems.push(`설정 "${key}"의 group은 한 줄 40자까지의 글자예요`);
       if (type === 'secret' && spec?.public === true) {
         problems.push(`비밀 설정 "${key}"는 공개할 수 없어요`);
       }
@@ -257,6 +264,7 @@ export class PluginManifest {
           typeof spec?.default === 'string' ? spec.default : '',
           options,
           spec?.public === true && type !== 'secret',
+          typeof group === 'string' ? group.trim() : '',
         ),
       );
     }
@@ -314,11 +322,15 @@ export class PluginManifest {
       if (!page.startsWith('web/') || !existsSync(join(dir, page)))
         problems.push(`메뉴 화면 파일이 web/ 안에 없어요: ${page}`);
       if (!uses.has('menu')) problems.push('menu를 쓰려면 uses에 menu가 있어야 해요');
+      const aside = m.aside === undefined ? null : String(m.aside);
+      if (aside !== null && (!/^web\/[^/]+\.tsx$/.test(aside) || !existsSync(join(dir, aside))))
+        problems.push(`옆 칸 화면 파일이 web/ 안에 없어요: ${aside}`);
       menu = {
         group: String(m.group ?? ''),
         name: String(m.name ?? name),
         icon: String(m.icon ?? 'plug'),
         page,
+        aside,
       };
     }
 

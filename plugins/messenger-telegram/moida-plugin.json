@@ -43,7 +43,7 @@
     "POST /links/:id/unlink": "unlink"
   },
   "menu": {
-    "group": "일",
+    "group": "기능",
     "name": "텔레그램",
     "icon": "chat",
     "page": "web/TelegramPage.tsx"

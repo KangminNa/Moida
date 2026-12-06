@@ -16,11 +16,17 @@ export class PluginSettingView {
     private readonly options: readonly string[],
     private readonly value: string | null,
     private readonly isSet: boolean,
+    /** 칸을 묶는 이름 (목록 파일 group, 0.29). 없으면 빈 글자 */
+    private readonly group: string,
+    /** 비밀값을 넣은 때 (비밀값만, 화면의 "넣음 · 날짜") */
+    private readonly setAt: Date | null,
   ) {}
 
   toJSON() {
     return {
       key: this.key,
+      group: this.group,
+      setAt: this.setAt?.toISOString() ?? null,
       label: this.label,
       type: this.type,
       required: this.required,
@@ -77,6 +83,10 @@ export class PluginView {
     private readonly actions: readonly PluginActionView[],
     /** 쉬운 말 안내: 하는 일 · 설정 순서 (목록 파일의 guide, 없으면 빈 목록) */
     private readonly guide: { readonly does: readonly string[]; readonly setup: readonly string[] },
+    /** 설정 버전 (저장할 때 함께 보낸다, 0.29) */
+    private readonly settingsVersion: number,
+    /** 옆 칸 화면이 있는가 (목록 파일 menu.aside, 0.29): 콘솔 독이 칸을 그린다 */
+    private readonly hasAside: boolean,
   ) {}
 
   toJSON() {
@@ -91,6 +101,8 @@ export class PluginView {
       needsGrant: [...this.needsGrant],
       missing: [...this.missing],
       settings: this.settings.map((s) => s.toJSON()),
+      settingsVersion: this.settingsVersion,
+      hasAside: this.hasAside,
       actions: this.actions.map((a) => a.toJSON()),
     };
   }

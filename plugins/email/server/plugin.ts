@@ -42,7 +42,7 @@ export default class EmailPlugin extends BasePlugin {
     moida.onEvent(ChatSaidHandler.TOPIC, new ChatSaidHandler(smtp, mail, gate));
     moida.addOperation(new Overview(smtp !== null, limits));
     moida.addOperation(new TakeMail(limits));
-    moida.addOperation(new TemplatePreview(template, site, NoticeMail.isForeign(site, origins)));
+    moida.addOperation(new TemplatePreview(settings, site, NoticeMail.isForeign(site, origins)));
     moida.addAction('test', new TestAction(smtp, mail, gate, NoticeMail.isForeign(site, origins)));
     // 코어의 확인 메일 (가입 · 비밀번호 다시 정하기의 인증코드): 보낼 수 있을 때만 길을 연다
     if (smtp && mail) moida.provideMail(new CodeMailer(smtp, mail.from, gate, template));

@@ -237,7 +237,7 @@ a {
 }
 
 /* 서버 브라우저 화면 위에서는 독이 작게 줄고 옅어진다 (B2 (a)): 화면 아래쪽을 덜 가린다. 독에 올리면 다시 커진다 */
-.console:has(.screen-live) .dock:not(:hover):not(:focus-within) {
+.console:has(.console-page .screen-live) .dock:not(:hover):not(:focus-within) {
   transform: translateX(-50%) scale(0.72);
   transform-origin: 50% 100%;
   opacity: 0.55;
@@ -425,24 +425,79 @@ a {
   height: 18px;
 }
 
-/* 고급: 접어 둔 메뉴 묶음 */
-.console-more > summary {
-  list-style: none;
+/* 설정 나무 (콘솔 U1): 묶음 이름은 펼치고 접는 단추, 안쪽 묶음은 한 칸 들여 쓴다 */
+.console-find {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0 6px;
+  padding: 0 10px;
+  min-height: 34px;
+  border-radius: 9px;
+  background: var(--hover);
+  color: var(--faint);
 }
 
-.console-more > summary::-webkit-details-marker {
-  display: none;
+.console-find svg {
+  width: 15px;
+  height: 15px;
+  flex: none;
 }
 
-.console-more > summary::after {
+.console-find input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font-size: 0.8125rem;
+  outline: none;
+}
+
+.console-branch {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  padding: 12px 10px 4px;
+  border: 0;
+  background: transparent;
+  color: var(--faint);
+  font-size: 0.7188rem;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  text-align: left;
+  cursor: pointer;
+}
+
+.console-branch:disabled {
+  cursor: default;
+}
+
+.console-branch::after {
   content: "›";
   margin-left: auto;
-  color: var(--faint);
   transition: transform 0.15s;
 }
 
-.console-more[open] > summary::after {
+.console-branch[aria-expanded="true"]::after {
   transform: rotate(90deg);
+}
+
+.console-tree[data-depth="1"] {
+  padding-left: 12px;
+}
+
+.console-tree[data-depth="1"] > .console-branch {
+  padding-top: 6px;
+}
+
+.console-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin-left: auto;
+  border-radius: 50%;
+  background: var(--danger);
 }
 
 /* 왼쪽 아래: 나 · 화면 밝기 · 블로그 열기 · 로그아웃 · 소스 */
@@ -577,6 +632,106 @@ body:has(.console) > .source {
   flex-direction: column;
   overflow: hidden;
   background: var(--bg);
+}
+
+/* 콘솔 옆 칸 (U2): 기능 패키지의 옆 칸 화면(서버 브라우저)을 창의 오른쪽에. 너비는 ConsoleAside가 style로 (320~560px) */
+.console-aside {
+  position: relative;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  padding: 10px 12px var(--dock-room);
+  overflow-y: auto;
+  border-left: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.console-aside-grip {
+  position: absolute;
+  z-index: 2;
+  top: 0;
+  bottom: 0;
+  left: -4px;
+  width: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: col-resize;
+  touch-action: none;
+}
+
+.console-aside-grip:hover,
+.console-aside-grip:focus-visible {
+  background: var(--hover);
+}
+
+.console-aside-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 8px;
+}
+
+.console-aside-head svg {
+  width: 16px;
+  height: 16px;
+  flex: none;
+}
+
+.console-aside-head b {
+  flex: 1;
+  min-width: 0;
+}
+
+.browser-aside-body {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 0;
+}
+
+.browser-aside-who {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--hover);
+  font-size: 0.8125rem;
+}
+
+.browser-aside-who .clamp-1 {
+  flex: 1;
+  min-width: 0;
+}
+
+.dock-item[aria-pressed="true"] {
+  background: var(--raised);
+  color: var(--fg);
+}
+
+/* 카드보다 좁은 창: 옆 칸이 카드 위에 떠 있다 */
+@media (max-width: 1100px) {
+  .console-window {
+    position: relative;
+  }
+
+  .console-aside {
+    position: absolute;
+    z-index: 15;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    max-width: 90%;
+    box-shadow: var(--float-2);
+  }
+}
+
+@media (max-width: 760px) {
+  .console-aside {
+    display: none;
+  }
 }
 
 /* 위쪽 줄: 폰에서만 (옆 칸 여는 단추 · 화면 이름, 오른쪽에 알림 · 설정) */
@@ -2062,6 +2217,23 @@ textarea.input {
 }
 
 /* 누름 단추 묶음 (미리 보기 너비): fieldset의 기본 테두리 · 여백을 지운다 */
+/* 플러그인 설정 칸의 묶음 (목록 파일 group, 플러그인 API 0.29) */
+.setting-group {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.setting-group > legend {
+  padding: 0 0 4px;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--muted);
+}
+
 fieldset.chips {
   margin: 0;
   padding: 0;
@@ -3538,7 +3710,7 @@ ul.picked > .chip {
     box-shadow: inset 0 1px 0 var(--line);
   }
 
-  .console:has(.screen-live) .dock:not(:hover):not(:focus-within) {
+  .console:has(.console-page .screen-live) .dock:not(:hover):not(:focus-within) {
     transform: none;
     opacity: 1;
   }

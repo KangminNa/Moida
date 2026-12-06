@@ -57,7 +57,7 @@ export class PluginController {
     @Body() body: unknown,
   ): Promise<PluginStateView> {
     const input = PluginSettingsInput.from(body);
-    return (await this.service.configure(actor, name, input.values)).view();
+    return (await this.service.configure(actor, name, input.values, input.version)).view();
   }
 
   /** 관리 동작 (예: 연결 확인) */

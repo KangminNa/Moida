@@ -1,15 +1,32 @@
+import { useEffect, useState } from 'react';
 import { api } from '../_lib/client-api';
+import { useLiveValue } from '../_lib/use-live';
+import type { FailedEventList } from '../_platform/types';
 import type { PackageEntry } from '../_plugins/package-types';
 import { Icon } from '../_ui/Icon';
 import { NewTabLink } from '../_ui/NewTabLink';
 import { SOURCE_URL } from '../_ui/source';
 import { ThemeToggle } from '../_ui/ThemeToggle';
-import { MENU } from './menu';
+import {
+  FAILED_EVENTS_HREF,
+  PACKAGE_GROUP,
+  SETTINGS_TREE,
+  type SettingsGroup,
+  type SettingsLeaf,
+  settingsLeaves,
+} from './menu';
 import { TextSize } from './TextSize';
 
+/** 펼친 묶음을 기억하는 곳 (이 브라우저만) */
+const OPEN_KEY = 'moida_settings_open';
+const OPEN_DEFAULT = ['에이전트', '연결', PACKAGE_GROUP];
+/** 처리 실패가 생기면 알림이 함께 온다 (FailedEventsPanel과 같은 신호) */
+const FAILED_TOPICS = ['platform.notification'];
+
 /**
- * 설정 옆 칸의 메뉴: 설정 묶음, 접어 둔 "고급"(지금 화면이 그 안이면 펼친다).
- * 기능 패키지는 목록 파일의 묶음(설정 · 일 · 연결)에 붙고, 모르는 묶음은 고급의 맨 아래
+ * 설정 옆 칸의 메뉴 (콘솔 U1 2026-12-06): 다섯 묶음의 나무와 "설정 찾기".
+ * 펼친 묶음은 이 브라우저에 기억하고, 지금 화면이 든 묶음은 늘 펼친다.
+ * 기능 패키지는 목록 파일의 묶음(menu.group)과 같은 이름의 묶음에, 모르는 묶음이면 "기능"에 붙는다
  */
 export function SettingsNav({
   pathname,
@@ -18,69 +35,117 @@ export function SettingsNav({
   pathname: string | null;
   packages: readonly PackageEntry[];
 }) {
-  const groupOf = (p: PackageEntry) => p.group;
-  const settings = MENU.filter((g) => !g.advanced);
-  const advanced = MENU.filter((g) => g.advanced);
-  const inAdvanced =
-    advanced.some((g) => g.items.some((i) => pathname?.startsWith(i.href))) ||
-    packages.some((p) => pathname?.startsWith(`/admin/p/${p.plugin}`));
-  const loose = packages.filter((p) => !MENU.some((g) => g.label === groupOf(p)));
-  const group = (g: (typeof MENU)[number]) => (
-    <nav key={g.label} aria-label={g.label}>
-      {g.advanced && <div className="console-label">{g.label}</div>}
-      {g.items.map((item) => (
-        <a
-          key={item.href}
-          className="console-link"
-          href={item.href}
-          aria-current={pathname?.startsWith(item.href) ? 'page' : undefined}
-        >
-          <Icon name={item.icon} />
-          {item.name}
-        </a>
-      ))}
-      {packages
-        .filter((p) => groupOf(p) === g.label)
-        .map((p) => (
-          <PackageLink key={p.plugin} entry={p} pathname={pathname} />
-        ))}
-    </nav>
+  const [query, setQuery] = useState('');
+  const [open, setOpen] = useState<readonly string[]>(OPEN_DEFAULT);
+  useEffect(() => {
+    try {
+      const saved = JSON.parse(localStorage.getItem(OPEN_KEY) ?? 'null');
+      if (Array.isArray(saved)) setOpen(saved.filter((x) => typeof x === 'string'));
+    } catch {
+      // 기억이 없거나 막혀 있으면 기본대로
+    }
+  }, []);
+  const failed = useLiveValue(
+    'failed-events',
+    () => api<FailedEventList>('GET', '/api/events/failed'),
+    FAILED_TOPICS,
   );
-  return (
-    <>
-      {settings.map(group)}
-      <details className="console-more" open={inAdvanced || undefined}>
-        <summary className="console-link">
-          <Icon name="tools" />
-          고급
-        </summary>
-        {advanced.map(group)}
-        {loose.length > 0 && (
-          <nav aria-label="기능 패키지">
-            <div className="console-label">기능 패키지</div>
-            {loose.map((p) => (
-              <PackageLink key={p.plugin} entry={p} pathname={pathname} />
-            ))}
+  const failedCount = failed.data?.items.length ?? 0;
+  const tree = withPackages(SETTINGS_TREE, packages);
+  const here = (href: string) => Boolean(pathname?.startsWith(href));
+
+  function toggle(label: string) {
+    const next = open.includes(label) ? open.filter((x) => x !== label) : [...open, label];
+    setOpen(next);
+    try {
+      localStorage.setItem(OPEN_KEY, JSON.stringify(next));
+    } catch {
+      // 기억하지 못해도 지금 화면에서는 펼쳐진다
+    }
+  }
+
+  const leaf = (item: SettingsLeaf) => (
+    <a
+      key={item.href}
+      className="console-link"
+      href={item.href}
+      title={item.hint}
+      aria-current={here(item.href) ? 'page' : undefined}
+    >
+      <Icon name={item.icon} />
+      <span className="clamp-1">{item.name}</span>
+      {item.href === FAILED_EVENTS_HREF && failedCount > 0 && (
+        <span className="console-dot" role="img" aria-label={`처리 실패 ${failedCount}개`} />
+      )}
+    </a>
+  );
+
+  const group = (g: SettingsGroup, depth: number) => {
+    const holdsHere = settingsLeaves([g]).some((i) => here(i.href));
+    const isOpen = holdsHere || open.includes(g.label);
+    return (
+      <div key={g.label} className="console-tree" data-depth={depth}>
+        <button
+          type="button"
+          className="console-branch"
+          aria-expanded={isOpen}
+          onClick={() => toggle(g.label)}
+          disabled={holdsHere}
+        >
+          {g.label}
+        </button>
+        {isOpen && (
+          <nav aria-label={g.label}>
+            {g.items.map((i) => ('href' in i ? leaf(i) : group(i, depth + 1)))}
           </nav>
         )}
-      </details>
+      </div>
+    );
+  };
+
+  const words = query.trim().toLowerCase();
+  const found = words
+    ? settingsLeaves(tree).filter((i) => `${i.name} ${i.hint ?? ''}`.toLowerCase().includes(words))
+    : [];
+  return (
+    <>
+      <label className="console-find">
+        <Icon name="search" />
+        <input
+          type="search"
+          placeholder="설정 찾기"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+      </label>
+      {words ? (
+        <nav aria-label="찾은 설정">
+          {found.map(leaf)}
+          {found.length === 0 && <p className="console-label">맞는 설정 없음</p>}
+        </nav>
+      ) : (
+        tree.map((g) => group(g, 0))
+      )}
     </>
   );
 }
 
-/** 기능 패키지의 메뉴 한 줄 (목록 파일 menu). 화면은 /admin/p/<패키지> */
-function PackageLink({ entry, pathname }: { entry: PackageEntry; pathname: string | null }) {
-  const href = `/admin/p/${entry.plugin}`;
-  return (
-    <a
-      className="console-link"
-      href={href}
-      aria-current={pathname?.startsWith(href) ? 'page' : undefined}
-    >
-      <Icon name={entry.icon} />
-      {entry.name}
-    </a>
-  );
+/** 나무에 기능 패키지의 화면(/admin/p/<패키지>)을 붙인다 */
+function withPackages(
+  tree: readonly SettingsGroup[],
+  packages: readonly PackageEntry[],
+): SettingsGroup[] {
+  const home = (p: PackageEntry) =>
+    tree.some((g) => g.label === p.group) ? p.group : PACKAGE_GROUP;
+  return tree.map((g) => ({
+    label: g.label,
+    items: [
+      ...g.items,
+      ...packages
+        .filter((p) => home(p) === g.label)
+        .map((p) => ({ href: `/admin/p/${p.plugin}`, name: p.name, icon: p.icon })),
+    ],
+  }));
 }
 
 /** 설정 옆 칸의 아래: 나 · 화면 밝기 · 글자 크기 · 블로그 열기 · 로그아웃 · 소스 */

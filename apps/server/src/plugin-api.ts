@@ -36,6 +36,8 @@
 //     메일 플러그인은 소식 몫(한도의 80%) 안에서 보내고 닿으면 'blocked'를 돌려준다 (email)
 // 0.28 (2026-12-05, 검색 S9 호스팅 지우기): 앱 · 커뮤니티와 함께 뺐다 — work.appId · work.appSpaceId · work.lookup(uses의 lookup:<종류>),
 //     Operation.FUNCTION, 목록 파일 client · app · web(화면 자리 store.after). 위 0.13 · 0.15 · 0.17 · 0.19 · 0.22 · 0.23 · 0.26의 그 칸은 지난 기록이다
+// 0.29 (2026-12-06, 콘솔 U): 목록 파일 menu.aside(web/ 안의 옆 칸 화면, 독에 칸이 생긴다)와 설정 칸의 group(화면에서 칸을 묶는 이름, 40자).
+//     콘솔 화면(menu.page)은 props.settings로 자기 설정을 읽고 고친다
 export {
   ActionResult,
   Actor,

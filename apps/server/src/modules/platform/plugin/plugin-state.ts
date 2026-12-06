@@ -1,5 +1,5 @@
 import { BaseEntity } from '../base/base-entity';
-import { RuleViolation } from '../base/errors';
+import { RuleViolation, StaleVersion } from '../base/errors';
 import { DomainEvent } from '../base/event';
 import { SealedSecret, type SecretBox } from '../base/secret-box';
 import type { PluginNew, PluginRow, PluginSettingNew, PluginSettingRow } from '../platform.tables';
@@ -58,6 +58,24 @@ export class PluginState extends BaseEntity {
   /** 저장된 설정 행. 없으면(지웠거나 넣은 적 없음) null */
   storedSetting(key: string): Readonly<PluginSettingNew> | null {
     return this.settings.get(key) ?? null;
+  }
+
+  /**
+   * 설정의 버전: 저장된 설정 중 마지막으로 바뀐 때(밀리초), 없으면 0 (플러그인 API 0.29 콘솔 U3).
+   * 표에 version 칸이 없어 바뀐 때로 낡은 저장을 가린다
+   */
+  get settingsVersion(): number {
+    let last = 0;
+    for (const s of this.settings.values()) last = Math.max(last, s.updated_at?.getTime() ?? 0);
+    return last;
+  }
+
+  /** 화면이 본 설정 버전이 지금과 다르면 409 (null이면 보지 않는다: 설치 마법사 · 대화의 설정 바꾸기) */
+  assertSettingsVersion(seen: number | null): void {
+    if (seen !== null && seen !== this.settingsVersion)
+      throw new StaleVersion(
+        `설정이 그 사이 바뀌었어요 (본 버전 ${seen}, 지금 ${this.settingsVersion})`,
+      );
   }
 
   /** 켠다. 목록 파일이 쓰는 확장 지점을 지금 허락한다 (켜는 사람이 목록을 보고 결정한 것) */
