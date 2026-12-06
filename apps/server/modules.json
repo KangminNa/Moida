@@ -38,14 +38,21 @@
           "run-records",
           "settings"
         ],
-        "asks": ["capabilities", "job-rooms", "settings", "site", "tool-texts"]
+        "asks": [
+          "capabilities",
+          "job-rooms",
+          "project-automations",
+          "settings",
+          "site",
+          "tool-texts"
+        ]
       }
     },
     "search": {
       "dependsOn": ["platform"],
       "schemas": ["search"],
       "registries": {
-        "provides": ["publishers"],
+        "provides": ["project-automations", "publishers"],
         "asks": ["members"]
       }
     },

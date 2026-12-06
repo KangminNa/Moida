@@ -24,7 +24,7 @@ function ok(res: ApiResult, status = 200): Json {
 
 const tokenOf = (link: string): string => String(new URL(link, 'http://x').searchParams.get('t'));
 
-async function room(kind = 'blog'): Promise<Json> {
+async function room(kind = 'design'): Promise<Json> {
   return ok(
     await api.request('POST', '/api/rooms', owner, {
       requestId: randomUUID(),

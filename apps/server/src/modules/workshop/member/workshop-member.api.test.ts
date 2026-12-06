@@ -31,7 +31,7 @@ describe('회원의 작업', () => {
   test('참여하지 않은 작업은 404, 틀린 토큰은 400 · 404, 다른 사이트의 쓰기는 403', async () => {
     const room = await api.request('POST', '/api/rooms', owner, {
       requestId: randomUUID(),
-      kind: 'blog',
+      kind: 'design',
       name: '숨은 작업',
     });
     const member = await site.reader(`Hide${randomUUID().slice(0, 6)}`);

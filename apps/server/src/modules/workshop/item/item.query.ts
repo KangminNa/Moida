@@ -279,7 +279,7 @@ export class ItemQuery extends BaseQuery {
     return this.sql<VersionLine[]>`
       SELECT v.id, v.item_id, v.n, ${withBody ? this.sql`v.body` : this.sql`NULL::text AS body`}, v.mime, v.bytes,
         v.blob_hash IS NOT NULL AS has_file, v.source_bytes, v.penpot_revn, v.output_id, v.by_kind, v.by_id,
-        v.engine, v.note, v.created_at, v.template_version_id,
+        v.engine, v.note, v.created_at, v.template_version_id, v.link,
         ${withBody ? this.sql`v.card_slots` : this.sql`NULL::jsonb AS card_slots`},
         (SELECT tv.template_id FROM workshop.template_versions tv WHERE tv.id = v.template_version_id) AS template_id,
         (SELECT coalesce(jsonb_agg(jsonb_build_object('page', p.page, 'width', p.width, 'height', p.height,

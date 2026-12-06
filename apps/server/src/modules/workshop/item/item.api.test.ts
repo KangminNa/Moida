@@ -27,7 +27,7 @@ function ok(res: ApiResult, status = 200): Json {
 
 const tokenOf = (link: string): string => String(new URL(link, 'http://x').searchParams.get('t'));
 
-async function room(kind = 'blog'): Promise<Json> {
+async function room(kind = 'design'): Promise<Json> {
   const body = { requestId: randomUUID(), kind, name: `결과물 ${mark}` };
   return ok(await api.request('POST', '/api/rooms', owner, body), 201);
 }
@@ -109,8 +109,9 @@ describe('결과물 · 판', () => {
     const board = ok(await api.get(`/api/rooms/${r.id}/board`, owner));
     assert.equal(board.items.length, 1);
     assert.equal(board.items[0].versions[0].body, null);
-    const design = await room('design');
-    assert.equal((await post(design.id, owner)).json().reason, 'room_kind');
+    // 글은 디자인 · 글 작업에만 (C): 브라우저 작업에는 422
+    const browser = await room('browser');
+    assert.equal((await post(browser.id, owner)).json().reason, 'room_kind');
   });
 
   test('파일: 받는 형식만, 그림은 바로 보고 HTML 시안은 디자인 작업에서 view=1일 때만 격리', async () => {
@@ -130,7 +131,8 @@ describe('결과물 · 판', () => {
     const exe = await upload(r.id, owner, 'run.exe', Buffer.from('MZ...'));
     assert.equal(exe.status, 422);
     assert.equal(exe.json.reason, 'file_type');
-    assert.equal((await upload(r.id, owner, 'a.html', Buffer.from('<p>x</p>'))).status, 422);
+    const b = await room('browser');
+    assert.equal((await upload(b.id, owner, 'a.html', Buffer.from('<p>x</p>'))).status, 422);
     const second = await upload(r.id, owner, '그림2.png', PNG, png.json.id);
     assert.deepEqual(
       second.json.versions.map((v: Json) => v.n),
@@ -175,6 +177,64 @@ describe('결과물 · 판', () => {
       outputId: output.id,
     });
     assert.equal(denied.status, 403);
+  });
+
+  test('링크(C): 코드 작업에만, https만, 같은 결과물에 새 판', async () => {
+    const project = ok(
+      await api.request('POST', '/api/projects', owner, {
+        requestId: randomUUID(),
+        kind: 'repo',
+        name: `링크 ${mark}`,
+        slug: `link-${randomUUID().slice(0, 6)}`,
+        repoId: randomUUID(),
+      }),
+      201,
+    );
+    const code = ok(
+      await api.request('POST', '/api/rooms', owner, {
+        requestId: randomUUID(),
+        kind: 'code',
+        name: `코드 ${mark}`,
+        projectId: project.id,
+      }),
+      201,
+    );
+    const link = (extra: Json) =>
+      api.request('POST', `/api/rooms/${code.id}/links`, owner, {
+        requestId: randomUUID(),
+        kind: 'pull_request',
+        url: 'https://example.com/pull/1',
+        state: 'open',
+        ...extra,
+      });
+    assert.equal(
+      (await link({ title: 'PR', url: 'http://example.com/pull/1' })).json().reason,
+      'item_link',
+    );
+    assert.equal((await link({ title: 'PR', kind: 'video' })).json().reason, 'item_link');
+    const made = ok(await link({ title: '로그인 PR' }), 201);
+    assert.equal(made.kind, 'link');
+    assert.deepEqual(made.versions[0].link, {
+      kind: 'pull_request',
+      url: 'https://example.com/pull/1',
+      state: 'open',
+    });
+    const merged = ok(await link({ itemId: made.id, state: 'merged', note: '머지' }), 201);
+    assert.equal(merged.id, made.id);
+    assert.deepEqual(
+      merged.versions.map((v: Json) => v.link.state),
+      ['merged', 'open'],
+    );
+    // 디자인 작업에는 링크를 두지 않는다
+    const design = await room();
+    const wrong = await api.request('POST', `/api/rooms/${design.id}/links`, owner, {
+      requestId: randomUUID(),
+      title: 'PR',
+      kind: 'pull_request',
+      url: 'https://example.com/pull/2',
+    });
+    assert.equal(wrong.status, 422, wrong.text);
+    assert.equal(wrong.json().reason, 'room_kind');
   });
 });
 

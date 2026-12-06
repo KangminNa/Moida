@@ -201,6 +201,8 @@ export class WorkshopModule implements OnModuleInit {
       forJob: (actor, spaceId, roomId) => this.brief.forJob(actor, spaceId, roomId),
       // 회원 대화(W3c)의 일이 하위 작업을 맡길 때 task가 이번 달 예산을 묻는다
       talkBudget: (sql, spaceId, roomId) => TalkQuery.budget(sql, spaceId, roomId),
+      // 스케줄 · 일감이 작업을 가리킬 때 (C) task가 작업이 살아 있는지와 그 프로젝트를 묻는다
+      liveRoom: (sql, spaceId, roomId) => RoomQuery.liveRoom(sql, spaceId, roomId),
     });
     // 회원의 AI 토큰 (W3d): account의 ActorGuard가 /mcp에서 토큰의 자리를 묻는다
     // 검토 먼저 (W3e-2): 버전이 저장되면 줄 세우고, 때가 되면 검토 에이전트의 일을 연다

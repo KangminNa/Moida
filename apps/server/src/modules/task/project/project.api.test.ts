@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
+import { ProjectService } from './project.service';
 
 // 프로젝트 (docs/운영.md 13.2, P1): 보는 사람별 결과 (방문자 · write 기기 · 주인),
 // 앱마다 앱 프로젝트 하나(app.app.changed), 대화의 프로젝트와 일에 실리는 지도(next_jobs의 project), AI의 읽기(MCP projects · project)
@@ -247,5 +248,80 @@ describe('대화의 프로젝트 · 일에 실리는 지도 · AI의 읽기', ()
 
     const token = writer.authorization?.slice('Bearer '.length) ?? '';
     assert.equal((await tool(token, 'projects')).ok, false);
+  });
+});
+
+describe('프로젝트 종류 · 뉴스레터 · 자동화 · 개요 (C, docs/작업장.md 17장)', () => {
+  test('일반 프로젝트(plain)는 저장소 없이, 뉴스레터는 손으로 만들지 못한다', async () => {
+    const plain = ok(
+      await create({ kind: 'plain', name: '여름 행사', slug: `plain-${mark}` }),
+      201,
+    );
+    assert.equal(plain.kind, 'plain');
+    const news = await create({ kind: 'newsletter', name: '소식', slug: `news-${mark}` });
+    assert.equal(news.status, 422, news.text);
+    assert.equal(news.json().reason, 'project_kind');
+  });
+
+  test('서버를 켤 때 공간마다 뉴스레터 프로젝트 하나, 목록 맨 앞, 보관하지 못한다', async () => {
+    const boot = api.service(ProjectService);
+    await boot.onApplicationBootstrap();
+    await boot.onApplicationBootstrap();
+    const list = await projects();
+    const letters = list.filter((p) => p.kind === 'newsletter');
+    assert.equal(letters.length, 1);
+    assert.equal(list[0]?.kind, 'newsletter');
+    const letter = letters[0] as Json;
+    const gone = await api.request('DELETE', `/api/projects/${letter.id}`, owner, {
+      version: letter.version,
+    });
+    assert.equal(gone.status, 422, gone.text);
+    assert.equal(gone.json().reason, 'project_kind');
+  });
+
+  test('자동화: 프로젝트의 스케줄, 뉴스레터는 검색의 자동화 줄까지. 개요는 세 칸. 주인만', async () => {
+    const made = ok(await create({ kind: 'plain', name: '자동화', slug: `auto-${mark}` }), 201);
+    ok(
+      await api.request('POST', '/api/schedules', owner, {
+        requestId: randomUUID(),
+        title: '매주 정리',
+        enabled: true,
+        mode: 'daily',
+        atTime: '09:00',
+        weekdays: [1],
+        timeZone: 'Asia/Seoul',
+        instruction: '이번 주 정리',
+        dailyMax: 1,
+        projectId: made.id,
+      }),
+      201,
+    );
+    const mine = ok(await api.get(`/api/projects/${made.id}/automations`, owner))
+      .automations as Json[];
+    assert.deepEqual(
+      mine.map((a) => [a.source, a.title]),
+      [['schedule', '매주 정리']],
+    );
+    const letter = (await projects()).find((p) => p.kind === 'newsletter') as Json;
+    const lines = ok(await api.get(`/api/projects/${letter.id}/automations`, owner))
+      .automations as Json[];
+    assert.deepEqual(
+      lines.filter((a) => a.source === 'module').map((a) => a.key),
+      ['search.collect', 'search.letters', 'search.judge', 'search.tune'],
+    );
+    const overview = ok(await api.get(`/api/projects/${made.id}/overview`, owner));
+    assert.deepEqual(
+      [overview.running, overview.watching, overview.waiting, overview.automations.total],
+      [0, 0, 0, 1],
+    );
+    assert.equal((await api.get(`/api/projects/${made.id}/overview`)).status, 403);
+    const writerSees = await api.request(
+      'GET',
+      `/api/projects/${made.id}/automations`,
+      TestUser.visitor,
+      undefined,
+      writer,
+    );
+    assert.equal(writerSees.status, 403, writerSees.text);
   });
 });

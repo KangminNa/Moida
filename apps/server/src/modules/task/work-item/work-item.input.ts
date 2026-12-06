@@ -142,3 +142,30 @@ export class AdvanceWorkItemInput extends BaseRequest {
     });
   }
 }
+
+/** 이벤트 task.work_item.requested (C, workshop의 코드 작업이 열림) { requestId, projectId, roomId, title, description? } */
+export class WorkItemRequestedInput extends BaseRequest {
+  private constructor(
+    readonly requestId: string,
+    readonly projectId: string,
+    readonly roomId: string,
+    readonly title: string,
+    readonly description: string,
+  ) {
+    super();
+  }
+
+  static from(raw: unknown): WorkItemRequestedInput {
+    return BaseRequest.read(
+      raw,
+      (f) =>
+        new WorkItemRequestedInput(
+          f.text('requestId', 200),
+          f.uuid('projectId'),
+          f.uuid('roomId'),
+          f.text('title', 200),
+          f.optionalText('description', 4000) ?? '',
+        ),
+    );
+  }
+}

@@ -88,6 +88,7 @@ export { AgentLogins } from './directory/agent-logins';
 export { JobRooms } from './directory/job-rooms';
 export { MemberDirectory, type MemberProfile } from './directory/member-directory';
 export { MemberSeats } from './directory/member-seats';
+export { type ProjectAutomation, ProjectAutomations } from './directory/project-automations';
 export {
   Publishers,
   type PublishOrder,

@@ -32,7 +32,11 @@ function ok(res: ApiResult, status = 200): Json {
 }
 
 async function room(): Promise<Json> {
-  const body = { requestId: randomUUID(), kind: 'blog', name: `발행 ${randomUUID().slice(0, 6)}` };
+  const body = {
+    requestId: randomUUID(),
+    kind: 'design',
+    name: `발행 ${randomUUID().slice(0, 6)}`,
+  };
   return ok(await api.request('POST', '/api/rooms', owner, body), 201);
 }
 

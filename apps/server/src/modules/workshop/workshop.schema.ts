@@ -145,6 +145,7 @@ export const itemVersions = workshopSchema.table('item_versions', {
   penpot_revn: integer('penpot_revn'),
   card_slots: jsonb('card_slots'),
   template_version_id: uuid('template_version_id'),
+  link: jsonb('link'),
 });
 
 /** workshop.items */
@@ -312,6 +313,7 @@ export const rooms = workshopSchema.table('rooms', {
   review_first: boolean('review_first').notNull(),
   review_daily: integer('review_daily').notNull(),
   retro: boolean('retro').notNull(),
+  site_id: uuid('site_id'),
 });
 
 /** workshop.suggestions */

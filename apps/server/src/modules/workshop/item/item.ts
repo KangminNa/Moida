@@ -13,7 +13,7 @@ import type {
   SuggestionNew,
 } from '../workshop.tables';
 
-// 작업의 결과물 하나 (workshop.items + item_versions, docs/작업장.md 12.2): 글(블로그 작업) · 파일 · 시안(디자인 작업의 HTML).
+// 작업의 결과물 하나 (workshop.items + item_versions, docs/작업장.md 12.2): 글 · 파일 · 시안(디자인 작업의 HTML) · 링크(코드 작업, C).
 // 내용은 판에만 있고 판은 추가만 한다 (원칙 2). 판을 더할 때마다 결과물의 version이 오른다 (두 사람이 같은 판 위에 쓰면 409).
 // 판 번호 n은 저장소가 결과물 잠금 안에서 센다 (ItemRepository.nextN)
 export class Item extends TableEntity<ItemRow, ItemNew> {
@@ -205,6 +205,18 @@ export class Item extends TableEntity<ItemRow, ItemNew> {
       note,
       now,
     );
+  }
+
+  /** 코드 작업의 링크 판 (C): PR · 미리 보기 · 브랜치. 값은 ItemLink.check를 지난 것 */
+  link(
+    n: number,
+    value: { kind: string; url: string; state: string | null },
+    by: [ItemRow['by_kind'], string | null],
+    note: string,
+    now: Date,
+  ): void {
+    this.assertKind('link');
+    this.revise(n, { link: value }, null, by, note, now);
   }
 
   /**

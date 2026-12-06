@@ -9,6 +9,8 @@ const COLUMNS: ColumnReaders<RoomRow> = {
   goal: (f, n) => f.optionalText(n, 2000) ?? '',
   /** null · ""은 프로젝트에서 빼기 */
   project_id: (f, n) => (f.optionalText(n, 36) === null ? null : f.uuid(n)),
+  /** 브라우저 작업의 사이트 (C). null · ""은 빼기 */
+  site_id: (f, n) => (f.optionalText(n, 36) === null ? null : f.uuid(n)),
   /** 검토 먼저 (W3e-2): 켜기 · 하루 검토 수 */
   review_first: (f, n) => f.boolean(n),
   review_daily: (f, n) => f.integer(n, 1, 100),
@@ -16,7 +18,7 @@ const COLUMNS: ColumnReaders<RoomRow> = {
   retro: (f, n) => f.boolean(n),
 };
 
-/** 만들기 { requestId, kind, name, goal?, projectId? } */
+/** 만들기 { requestId, kind: design · code · browser, name, goal?, projectId?, siteId? } */
 export class CreateRoomInput extends BaseRequest {
   private constructor(
     readonly requestId: string,

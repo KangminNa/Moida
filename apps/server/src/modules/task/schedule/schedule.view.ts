@@ -36,6 +36,9 @@ export class ScheduleView {
       afterId: r.after_id,
       /** 대화로 보내는 레시피가 회차를 쌓는 대화 (처음 돌 때 연다) */
       chatId: r.chat_id,
+      /** 자동화가 걸린 프로젝트 · 작업 (C, docs/작업장.md 17장) */
+      projectId: r.project_id,
+      roomId: r.room_id,
       dailyMax: r.daily_max,
       /** 이 날(시간대 기준)에 만든 작업 수. 화면이 오늘인지 견준다 */
       runDay: r.run_day,

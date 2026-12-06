@@ -48,7 +48,11 @@ async function tool(token: string, name: string, args: Json = {}): Promise<Json>
 
 /** 검토 먼저를 켠 블로그 작업 */
 async function room(daily = 20): Promise<Json> {
-  const body = { requestId: randomUUID(), kind: 'blog', name: `검토 ${randomUUID().slice(0, 6)}` };
+  const body = {
+    requestId: randomUUID(),
+    kind: 'design',
+    name: `검토 ${randomUUID().slice(0, 6)}`,
+  };
   const r = ok(await api.request('POST', '/api/rooms', owner, body), 201);
   ok(
     await api.request('PATCH', `/api/rooms/${r.id}`, owner, {
@@ -309,7 +313,7 @@ describe('검토 먼저 (W3e-2)', () => {
     const plain = ok(
       await api.request('POST', '/api/rooms', owner, {
         requestId: randomUUID(),
-        kind: 'blog',
+        kind: 'design',
         name: '끈 작업',
       }),
       201,

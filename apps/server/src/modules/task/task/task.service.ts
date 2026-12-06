@@ -117,9 +117,12 @@ export class TaskService extends BaseService {
     if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
     const { spaceId, agentId, taskId } = actor;
     const now = new Date();
-    // 대상 없이 맡긴 browse 일은 관리자가 보던 화면의 사이트 일로 (B3, 이 화면 참조)
+    // 대상 없이 맡긴 browse 일은 관리자가 보던 화면의 사이트 일로 (B3, 이 화면 참조), 아니면 브라우저 작업의 사이트로 (C)
     const refs = await this.query.refsOf(actor);
-    const subtasks = req.subtasks.map((s) => s.onScreen(refs));
+    const screened = req.subtasks.map((s) => s.onScreen(refs));
+    const bare = screened.some((s) => s.fields.kind === 'browse' && !s.fields.target_kind);
+    const site = bare ? await this.rooms.siteOf(actor) : null;
+    const subtasks = screened.map((s) => s.onRoomSite(site));
     // 대상이 꼭 있어야 하는 종류(browse)는 이 화면으로 채운 뒤에도 대상이 없으면 거절 (B4: 둘러보기는 없앴다)
     TaskKinds.assertTarget(
       subtasks.map((s) => ({

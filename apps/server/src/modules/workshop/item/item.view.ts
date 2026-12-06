@@ -23,6 +23,7 @@ export class ItemVersionView {
         | 'bytes'
         | 'source_bytes'
         | 'penpot_revn'
+        | 'link'
         | 'output_id'
         | 'by_kind'
         | 'by_id'
@@ -65,6 +66,8 @@ export class ItemVersionView {
       // Penpot 판 (W2d): .penpot 묶음은 ?part=source, 그 파일의 revn
       sourceBytes: Number(r.source_bytes),
       penpotRevn: r.penpot_revn,
+      /** 코드 작업의 링크 판 (C): { kind: pull_request · preview · branch, url, state } */
+      link: (r.link ?? null) as { kind: string; url: string; state: string | null } | null,
       outputId: r.output_id,
       byKind: r.by_kind,
       byId: r.by_id,

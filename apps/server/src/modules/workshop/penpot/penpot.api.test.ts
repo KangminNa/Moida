@@ -322,9 +322,9 @@ async function openPenpot(roomId: string, who: TestUser) {
 }
 
 describe('Penpot로 열기 · 맞추기', () => {
-  test('블로그 작업은 422, 참여하지 않은 회원은 404', async () => {
-    const blog = await room('blog');
-    const res = await api.get(`/api/rooms/${blog.id}/penpot`, owner);
+  test('디자인이 아닌 작업은 422, 참여하지 않은 회원은 404', async () => {
+    const browser = await room('browser');
+    const res = await api.get(`/api/rooms/${browser.id}/penpot`, owner);
     assert.equal(res.status, 422, res.text);
     assert.equal(res.json().reason, 'room_kind');
     const design = await room('design');
@@ -429,7 +429,7 @@ describe('Penpot 파일 가져오기 (W2d)', () => {
         version: setting.version ?? null,
       }),
     );
-    const blog = await room('blog');
+    const blog = await room('browser');
     const blogFiles = await api.get(`/api/rooms/${blog.id}/penpot/files`, owner);
     assert.equal(blogFiles.status, 422, blogFiles.text);
     assert.equal(blogFiles.json().reason, 'room_kind');

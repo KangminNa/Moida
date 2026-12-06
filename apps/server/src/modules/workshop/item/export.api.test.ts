@@ -67,7 +67,7 @@ describe('결과물 내보내기 (W4d)', () => {
     const r = ok(
       await api.request('POST', '/api/rooms', owner, {
         requestId: randomUUID(),
-        kind: 'blog',
+        kind: 'design',
         name: '봄/호 "특집"',
       }),
       201,

@@ -3,6 +3,7 @@ import { SettingKinds } from '../platform';
 import { ProjectController } from './project/project.api';
 import { ProjectQuery } from './project/project.query';
 import { ProjectService } from './project/project.service';
+import { ProjectBoardQuery } from './project/project-board.query';
 import { ProjectMapEdit } from './project/project-map-edit';
 
 // 프로젝트 (docs/운영.md 13.2, P1)를 모듈에 잇는다 (task.module이 길어지지 않게 TaskProfile처럼 따로):
@@ -10,7 +11,12 @@ import { ProjectMapEdit } from './project/project-map-edit';
 // 프로젝트 대화의 일에 지도 싣기(JobService → next_jobs의 project)
 @Injectable()
 export class TaskProjects implements OnModuleInit {
-  static readonly PROVIDERS = [TaskProjects, ProjectQuery, ProjectService] as const;
+  static readonly PROVIDERS = [
+    TaskProjects,
+    ProjectQuery,
+    ProjectBoardQuery,
+    ProjectService,
+  ] as const;
   static readonly CONTROLLERS = [ProjectController] as const;
 
   constructor(

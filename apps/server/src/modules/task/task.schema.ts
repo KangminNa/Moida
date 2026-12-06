@@ -460,6 +460,8 @@ export const schedules = taskSchema.table('schedules', {
   every_minutes: integer('every_minutes'),
   mail: boolean('mail').notNull(),
   run_at: timestamp('run_at', { withTimezone: true }),
+  project_id: uuid('project_id'),
+  room_id: uuid('room_id'),
 });
 
 /** task.skill_drafts */
@@ -673,4 +675,5 @@ export const workItems = taskSchema.table('work_items', {
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   closed_at: timestamp('closed_at', { withTimezone: true }),
   design_output_id: uuid('design_output_id'),
+  room_id: uuid('room_id'),
 });

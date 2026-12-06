@@ -47,7 +47,7 @@ async function tool(token: string, name: string, args: Json = {}): Promise<Json>
   return answer;
 }
 
-async function room(kind = 'blog'): Promise<Json> {
+async function room(kind = 'design'): Promise<Json> {
   const body = { requestId: randomUUID(), kind, name: `도구 ${randomUUID().slice(0, 6)}` };
   return ok(await api.request('POST', '/api/rooms', owner, body), 201);
 }
@@ -122,7 +122,7 @@ describe('에이전트의 작업 도구 (W1b-3)', () => {
 
     const seen = await tool(job.run_token, 'room');
     assert.equal(seen.room.id, r.id);
-    assert.equal(seen.room.kind, 'blog');
+    assert.equal(seen.room.kind, 'design');
     assert.deepEqual(seen.items, []);
 
     const once = randomUUID();
@@ -236,11 +236,9 @@ describe('에이전트의 작업 도구 (W1b-3)', () => {
     const more = await tool(turn.run_token, 'room_put', { item_id: put.id, output_id: draft });
     assert.equal(more.item.versions.length, 2);
     assert.equal(more.suggestion, null);
-    // 시안 작업에는 글을 쓰지 않는다
-    assert.match(
-      (await call(turn.run_token, 'room_put', { title: '글', body: '본문' })).error,
-      /블로그 작업/,
-    );
+    // 디자인 작업에는 글도 둔다 (C: 글 작업을 디자인 작업에 합쳤다)
+    const text = await tool(turn.run_token, 'room_put', { title: '글', body: '본문' });
+    assert.equal(text.item.kind, 'post');
 
     // 보관한 작업은 읽기만
     const now = ok(await api.get(`/api/rooms/${r.id}`, owner));

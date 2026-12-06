@@ -1,4 +1,4 @@
-import { BaseRequest } from '../../platform';
+import { BaseRequest, type RequestFields } from '../../platform';
 
 // 결과물 입력 (docs/작업장.md 12.4 · 12.5). 주인 · 회원이 같은 모양을 보낸다. 권한 · 종류의 뜻은 RoomSeat · Item이 본다
 
@@ -17,6 +17,56 @@ export class PostInput extends BaseRequest {
       raw,
       (f) => new PostInput(f.uuid('requestId'), f.text('title', 120), f.text('body', 200_000)),
     );
+  }
+}
+
+/** 링크 칸 { kind, url, state? } 읽기 (모양만, 뜻은 ItemLink) */
+class LinkFields {
+  static optional(
+    f: RequestFields,
+    raw: unknown,
+    name: string,
+  ): { kind: string; url: string; state: string | null } | null {
+    const value = (raw as Record<string, unknown> | null)?.[name];
+    if (value === undefined || value === null) return null;
+    const inner = f.nested(name);
+    return {
+      kind: inner.text('kind', 20),
+      url: inner.text('url', 2000),
+      state: inner.optionalText('state', 20),
+    };
+  }
+}
+
+/** 링크 결과물 { requestId, title, kind, url, state?, itemId?, note? } (C, 코드 작업). itemId가 있으면 그 링크의 새 판 */
+export class LinkInput extends BaseRequest {
+  private constructor(
+    readonly requestId: string,
+    readonly title: string | null,
+    readonly itemId: string | null,
+    readonly link: { kind: string; url: string; state: string | null },
+    readonly note: string,
+  ) {
+    super();
+  }
+
+  static from(raw: unknown): LinkInput {
+    return BaseRequest.read(raw, (f) => {
+      const itemId = f.optionalText('itemId', 36) === null ? null : f.uuid('itemId');
+      const title = f.optionalText('title', 120);
+      if (itemId === null && title === null) f.reject('title', '새 링크에는 제목이 있어야 해요');
+      return new LinkInput(
+        f.uuid('requestId'),
+        title,
+        itemId,
+        {
+          kind: f.text('kind', 20),
+          url: f.text('url', 2000),
+          state: f.optionalText('state', 20),
+        },
+        f.optionalText('note', 300) ?? '',
+      );
+    });
   }
 }
 
@@ -155,6 +205,8 @@ export class PutInput extends BaseRequest {
     readonly note: string,
     /** 검토 에이전트의 교정이면 그 검토 (W3e-2): 이미 있는 글의 제안으로만 */
     readonly reviewId: string | null,
+    /** 코드 작업의 링크 (C): { kind, url, state? } */
+    readonly link: { kind: string; url: string; state: string | null } | null,
   ) {
     super();
   }
@@ -164,12 +216,13 @@ export class PutInput extends BaseRequest {
       const id = (key: string) => (f.optionalText(key, 36) === null ? null : f.uuid(key));
       const body = f.optionalText('body', 200_000);
       const outputId = id('output_id');
-      if ((body === null) === (outputId === null))
-        f.reject('body', 'body와 output_id 중 하나만 보내요');
+      const link = LinkFields.optional(f, raw, 'link');
+      if ([body, outputId, link].filter((v) => v !== null).length !== 1)
+        f.reject('body', 'body · output_id · link 중 하나만 보내요');
       const itemId = id('item_id');
       const title = f.optionalText('title', 120);
-      if (itemId === null && body !== null && title === null)
-        f.reject('title', '새 글에는 제목이 있어야 해요');
+      if (itemId === null && (body !== null || link !== null) && title === null)
+        f.reject('title', '새 글 · 링크에는 제목이 있어야 해요');
       const reviewId = id('review_id');
       if (reviewId !== null && (itemId === null || body === null))
         f.reject('review_id', '검토의 교정은 이미 있는 글(item_id)에 body로 보내요');
@@ -181,6 +234,7 @@ export class PutInput extends BaseRequest {
         outputId,
         f.optionalText('note', 300) ?? '',
         reviewId,
+        link,
       );
     });
   }

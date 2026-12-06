@@ -80,7 +80,7 @@ async function until(check: () => boolean, ms = 5000): Promise<void> {
 
 const tokenOf = (link: string): string => String(new URL(link, 'http://x').searchParams.get('t'));
 
-async function room(kind = 'blog'): Promise<string> {
+async function room(kind = 'design'): Promise<string> {
   const body = { requestId: randomUUID(), kind, name: `같이 쓰기 ${kind}` };
   return ok(await api.request('POST', '/api/rooms', owner, body), 201).id;
 }

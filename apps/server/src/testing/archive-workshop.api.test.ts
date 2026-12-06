@@ -129,7 +129,7 @@ async function fill(m: Moida): Promise<void> {
   await m.post('/api/search/weights', { values: { title: 5 } });
   await m.post('/api/search/goldens', { q: '축제', must: [card.id], mustNot: [] });
 
-  const room = await m.post('/api/rooms', { kind: 'blog', name: '봄 특집' });
+  const room = await m.post('/api/rooms', { kind: 'design', name: '봄 특집' });
   await m.post(`/api/rooms/${room.id}/brief`, { section: 'decision', body: '사진은 세로로' });
   const template = await m.post('/api/templates', {
     kind: 'card',

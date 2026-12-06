@@ -22,6 +22,7 @@ import type {
   CreateWorkItemInput,
   PickDesignInput,
   UpdateWorkItemInput,
+  WorkItemRequestedInput,
 } from './work-item.input';
 import { WorkItemQuery } from './work-item.query';
 import { WorkItemRepository } from './work-item.repository';
@@ -35,6 +36,7 @@ export class WorkItemService extends EntityService<WorkItem> {
   private static readonly CREATE = 'create_work_item';
   private static readonly ADVANCE = 'work_item_advance';
   private static readonly SHIP = 'work_item_ship';
+  private static readonly ROOM = 'work_item_room';
 
   constructor(
     db: Database,
@@ -64,6 +66,26 @@ export class WorkItemService extends EntityService<WorkItem> {
       await items.save(item);
       await once.remember({ id: item.id });
       return item;
+    });
+  }
+
+  /**
+   * 코드 작업의 일감 (C, 이벤트 task.work_item.requested → WorkItemRequestedHandler, 시스템).
+   * 작업마다 하나: 같은 requestId · 이미 그 작업의 일감이 있으면 아무것도 하지 않는다 (두 번 불려도 같다).
+   * 프로젝트를 보관했으면 만들지 않는다
+   */
+  async openForRoom(actor: Actor, spaceId: string, req: WorkItemRequestedInput): Promise<void> {
+    actor.assertOwnerOrSystem();
+    await this.transaction(async (tx) => {
+      const once = new Idempotency(tx, spaceId, req.requestId, WorkItemService.ROOM);
+      if (await once.previous()) return;
+      const items = this.store(tx);
+      const project = await this.projects.rowOf(tx, spaceId, req.projectId);
+      if (project.archived_at === null && !(await items.hasRoom(spaceId, req.roomId))) {
+        const fields = { title: req.title, description: req.description };
+        await items.save(WorkItem.forRoom(spaceId, req.projectId, req.roomId, fields, new Date()));
+      }
+      await once.remember({ roomId: req.roomId });
     });
   }
 

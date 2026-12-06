@@ -8,6 +8,12 @@ interface RoomHandle {
   forJob(actor: Actor, spaceId: string, roomId: string): Promise<{ toJSON(): unknown } | null>;
   /** 작업의 이번 달 회원 대화 예산 (USD micros, W3c). 닫혔거나 없는 작업이면 null */
   talkBudget(sql: Sql, spaceId: string, roomId: string): Promise<number | null>;
+  /** 보관하지 않은 작업의 프로젝트 · 사이트 (C, 스케줄이 작업을 가리킬 때 · browse 일의 대상 채우기). 없는 작업이면 null */
+  liveRoom(
+    sql: Sql,
+    spaceId: string,
+    roomId: string,
+  ): Promise<{ projectId: string | null; siteId: string | null } | null>;
 }
 
 // 일에 작업 기억 싣기 (작업장 W3a, docs/작업장.md 14.1): 일을 빌려 주는 것은 task, 작업과 기억은 workshop에 있고
@@ -31,5 +37,14 @@ export class JobRooms {
   /** 회원 대화의 예산 (task가 하위 작업을 맡길 때 본다). 등록한 곳이 없으면 null (닫힘) */
   talkBudget(sql: Sql, spaceId: string, roomId: string): Promise<number | null> {
     return this.handle ? this.handle.talkBudget(sql, spaceId, roomId) : Promise.resolve(null);
+  }
+
+  /** 작업이 살아 있는지와 그 프로젝트. 등록한 곳이 없으면 null (없는 작업) */
+  liveRoom(
+    sql: Sql,
+    spaceId: string,
+    roomId: string,
+  ): Promise<{ projectId: string | null; siteId: string | null } | null> {
+    return this.handle ? this.handle.liveRoom(sql, spaceId, roomId) : Promise.resolve(null);
   }
 }

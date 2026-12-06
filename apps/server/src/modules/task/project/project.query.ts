@@ -48,6 +48,23 @@ export class ProjectQuery extends BaseQuery {
   }
 
   /**
+   * 작업을 만들 때 (workshop, C): 보관하지 않은 프로젝트의 종류 · 저장소가 있는지 (아니면 NotFound).
+   * 관리자와 Moda 에이전트의 작업 토큰(room_open)이 묻는다
+   */
+  async forRoom(actor: Actor, id: string): Promise<{ kind: string; hasRepo: boolean }> {
+    if (actor.kind === 'owner') actor.assertOwner();
+    else actor.assertCan(Actor.AGENT);
+    const row = await this.find(actor.requireSpace(), id, false);
+    return { kind: row.kind, hasRepo: row.repo_id !== null };
+  }
+
+  /** 관리자가 보는 프로젝트 하나의 줄 (보관하지 않은 것, 화면의 자동화 · 개요) */
+  async rowOfOwner(actor: Actor, id: string): Promise<ProjectRow> {
+    actor.assertOwner();
+    return this.find(actor.requireSpace(), id, false);
+  }
+
+  /**
    * 일을 빌려 줄 때 (next_jobs의 project): 그 일이 속한 대화(위 작업을 거슬러 맨 위 회차의 대화)의 프로젝트.
    * 대화가 프로젝트를 정하지 않았으면 그 대화의 앱의 프로젝트. 지도가 비었거나 보관했으면 null.
    * 코드 작업(payload.code.repo.id)은 그 저장소를 이은 프로젝트가 먼저고, 지도가 비어도 싣는다 (P2: 명령 · 환경 알리기)
@@ -126,7 +143,7 @@ export class ProjectQuery extends BaseQuery {
   private live(spaceId: string): Promise<ProjectRow[]> {
     return this.sql<ProjectRow[]>`
       SELECT * FROM task.projects WHERE space_id = ${spaceId} AND archived_at IS NULL
-      ORDER BY updated_at DESC, id DESC`;
+      ORDER BY (kind = 'newsletter') DESC, updated_at DESC, id DESC`;
   }
 
   private async find(spaceId: string, id: string, archived: boolean): Promise<ProjectRow> {

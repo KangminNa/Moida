@@ -29,7 +29,11 @@ const tokenOf = (link: string): string => String(new URL(link, 'http://x').searc
 const anthropicKey = (): string => `sk-ant-api03-${randomUUID().replaceAll('-', '')}`;
 
 async function room(): Promise<Json> {
-  const body = { requestId: randomUUID(), kind: 'blog', name: `대화 ${randomUUID().slice(0, 6)}` };
+  const body = {
+    requestId: randomUUID(),
+    kind: 'design',
+    name: `대화 ${randomUUID().slice(0, 6)}`,
+  };
   return ok(await api.request('POST', '/api/rooms', owner, body), 201);
 }
 

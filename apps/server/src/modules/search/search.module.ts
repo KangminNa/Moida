@@ -51,6 +51,7 @@ import { RuleController } from './rule/rule.api';
 import { RuleQuery } from './rule/rule.query';
 import { RuleService } from './rule/rule.service';
 import events from './search.events.json';
+import { SearchAutomations } from './search-automations';
 import { SearchNotices } from './search-notices';
 import { SearchPublishers } from './search-publishers';
 import { SearchTools } from './search-tools';
@@ -113,6 +114,7 @@ import { ProposeSearchTrialTool } from './trial/trial.tool';
     SearchLetterJob,
     LetterImageQuery,
     SearchPublishers,
+    SearchAutomations,
     CollectQuery,
     CollectService,
     RequestService,

@@ -7,7 +7,7 @@ import {
   type Unchecked,
   ValueList,
 } from '../../platform';
-import { PROJECT_DEPLOY, type ProjectNew, type ProjectRow } from '../task.tables';
+import { PROJECT_DEPLOY, type ProjectKind, type ProjectNew, type ProjectRow } from '../task.tables';
 import { ProjectView } from './project.view';
 
 /** 지도와 함께 다루는 칸의 바꿀 값 (에이전트의 저장 · 제안) */
@@ -24,7 +24,8 @@ export type ProjectDetected = Omit<ProjectMapChanges, 'map'> & {
 };
 
 // 프로젝트 하나 (task.projects, docs/운영.md 13.2): 소프트웨어 하나의 작업 단위.
-// 저장소 프로젝트(repo)는 관리자가 만들고, 앱 프로젝트(app)는 앱이 생길 때 서버가 만들어 앱의 이름 · 주소를 따라간다.
+// 저장소 프로젝트(repo) · 일반 프로젝트(plain, 저장소 없이 디자인 · 브라우저 작업)는 관리자가 만들고, 뉴스레터 프로젝트(newsletter)는
+// 공간마다 하나를 서버가 켤 때 만든다 (C-D3, docs/작업장.md 17장: 데이터는 search 그대로). 옛 앱 프로젝트(app)는 남은 줄뿐.
 // 지도(map) · 스택 · 명령은 그 프로젝트의 대화에서 도는 일의 지시문에 실린다. 지우지 않고 보관한다 (archived_at)
 export class Project extends TableEntity<ProjectRow, ProjectNew> {
   static readonly CHANGED = 'task.project.changed';
@@ -96,13 +97,24 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
   private static readonly HOST =
     /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
-  /** 저장소 프로젝트 (관리자가 만든다) */
-  static open(spaceId: string, fields: Partial<Unchecked<ProjectRow>>, now: Date): Project {
+  /** 관리자가 만드는 종류 (뉴스레터는 서버가 하나만) */
+  static readonly OPEN_KINDS: readonly ProjectKind[] = ['repo', 'plain'];
+  static readonly NEWSLETTER = 'newsletter';
+
+  /** 저장소 · 일반 프로젝트 (관리자가 만든다) */
+  static open(
+    spaceId: string,
+    fields: Partial<Unchecked<ProjectRow>>,
+    now: Date,
+    kind = 'repo',
+  ): Project {
+    const open = Project.OPEN_KINDS.find((k) => k === kind);
+    if (!open) throw new RuleViolation('종류는 repo · plain 중 하나예요').because('project_kind');
     const item = new Project(
       {
         id: BaseEntity.newId(),
         space_id: spaceId,
-        kind: 'repo',
+        kind: open,
         name: '',
         slug: '',
         created_at: now,
@@ -111,6 +123,25 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
       true,
     );
     item.accept(fields, Project.RULES);
+    item.record(item.changed());
+    return item;
+  }
+
+  /** 뉴스레터 프로젝트 (서버가 켤 때 공간마다 하나, ProjectService.onApplicationBootstrap) */
+  static newsletter(spaceId: string, slug: string, now: Date): Project {
+    const item = new Project(
+      {
+        id: BaseEntity.newId(),
+        space_id: spaceId,
+        kind: Project.NEWSLETTER,
+        name: '뉴스레터',
+        slug,
+        description: '검색 · 구독 메일 · 수집 · 품질',
+        created_at: now,
+        updated_at: now,
+      },
+      true,
+    );
     item.record(item.changed());
     return item;
   }
@@ -219,6 +250,8 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
   /** 관리자의 보관 (앱 프로젝트는 2026-12-05 S9에 앱과 함께 코드를 지웠다: 남은 줄도 보관할 수 있다) */
   archive(now: Date): void {
     if (this.archived) return;
+    if (this.row.kind === Project.NEWSLETTER)
+      throw new RuleViolation('뉴스레터 프로젝트는 보관하지 않아요').because('project_kind');
     this.put('archived_at', now);
     this.put('updated_at', now);
     this.record(this.changed());

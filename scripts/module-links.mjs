@@ -35,6 +35,7 @@ const REGISTRIES = {
     register: ['provides', 'job-rooms'],
     forJob: ['asks', 'job-rooms'],
     talkBudget: ['asks', 'job-rooms'],
+    liveRoom: ['asks', 'job-rooms'],
   },
   Publishers: {
     register: ['provides', 'publishers'],
@@ -42,6 +43,10 @@ const REGISTRIES = {
     places: ['asks', 'publishers'],
     queue: ['asks', 'publishers'],
     progress: ['asks', 'publishers'],
+  },
+  ProjectAutomations: {
+    register: ['provides', 'project-automations'],
+    list: ['asks', 'project-automations'],
   },
   RoomKeys: { register: ['provides', 'room-keys'], actorFor: ['asks', 'room-keys'] },
   RoomTalks: {

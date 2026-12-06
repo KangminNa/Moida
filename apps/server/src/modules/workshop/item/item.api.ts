@@ -21,6 +21,7 @@ import { RoomIdInput } from '../room/room.input';
 import {
   FromOutputInput,
   ItemIdInput,
+  LinkInput,
   PenpotImportInput,
   PostInput,
   UploadInput,
@@ -36,7 +37,8 @@ import { PenpotImportService } from './penpot-import.service';
 // 참여하지 않은 작업 · 결과물은 404, 권한이 모자라면 403 room_role, 보관한 작업에 쓰면 422 room_archived.
 // 쓰기는 같은 사이트에서만 (SameSiteGuard, 주인의 로그인 쿠키는 ActorGuard도 본다)
 //   GET  api/rooms/:id/board             → { items: [{ …, versions: [판, 본문 없이] }], comments }
-//   POST api/rooms/:id/posts             { requestId, title, body } → 결과물 (블로그 작업만)
+//   POST api/rooms/:id/posts             { requestId, title, body } → 결과물 (디자인 · 글 작업)
+//   POST api/rooms/:id/links             { requestId, title?, kind, url, state?, itemId?, note? } → 결과물 (코드 작업, C)
 //   POST api/rooms/:id/files?name=&itemId=&note=  본문은 파일 그대로 → 결과물 (20MB · 작업 2GB · 회원 1GB)
 //   POST api/rooms/:id/outputs           { requestId, outputId, itemId? } → 결과물 (주인만: 내 결과물을 판으로)
 //   GET  api/room-items/:id              → 결과물과 모든 판 (글은 본문까지)
@@ -67,6 +69,16 @@ export class ItemController {
     @Body() body: unknown,
   ): Promise<ItemView> {
     return this.service.post(actor, RoomIdInput.from(id).id, PostInput.from(body));
+  }
+
+  /** 코드 작업의 링크 (C): PR · 미리 보기 · 브랜치 */
+  @Post('rooms/:id/links')
+  link(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<ItemView> {
+    return this.service.link(actor, RoomIdInput.from(id).id, LinkInput.from(body));
   }
 
   @Post('rooms/:id/files')

@@ -178,11 +178,12 @@ export interface ItemVersionRow {
   penpot_revn: number | null;
   card_slots: unknown | null;
   template_version_id: string | null;
+  link: unknown | null;
 }
 export type ItemVersionNew = Partial<ItemVersionRow> & Pick<ItemVersionRow, 'id' | 'item_id' | 'n' | 'by_kind'>;
 
 /** workshop.items.kind (값 목록 CHECK) */
-export const ITEM_KIND = ['post', 'file', 'draft', 'penpot', 'card'] as const;
+export const ITEM_KIND = ['post', 'file', 'draft', 'penpot', 'card', 'link'] as const;
 export type ItemKind = (typeof ITEM_KIND)[number];
 /** workshop.items.by_kind (값 목록 CHECK) */
 export const ITEM_BY_KIND = ['owner', 'member', 'agent'] as const;
@@ -371,7 +372,7 @@ export interface RoomTemplateRow {
 export type RoomTemplateNew = Partial<RoomTemplateRow> & Pick<RoomTemplateRow, 'room_id' | 'template_id' | 'space_id'>;
 
 /** workshop.rooms.kind (값 목록 CHECK) */
-export const ROOM_KIND = ['blog', 'design'] as const;
+export const ROOM_KIND = ['blog', 'design', 'code', 'browser'] as const;
 export type RoomKind = (typeof ROOM_KIND)[number];
 /** workshop.rooms.state (값 목록 CHECK) */
 export const ROOM_STATE = ['active', 'archived'] as const;
@@ -394,6 +395,7 @@ export interface RoomRow {
   review_first: boolean;
   review_daily: number;
   retro: boolean;
+  site_id: string | null;
 }
 export type RoomNew = Partial<RoomRow> & Pick<RoomRow, 'id' | 'space_id' | 'kind' | 'name'>;
 

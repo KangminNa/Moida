@@ -33,6 +33,14 @@ export class TaskRoomQuery extends BaseQuery {
     return (await this.placeFor(actor.requireSpace(), TaskRoomQuery.taskOf(actor))).roomId;
   }
 
+  /** 그 일의 작업이 브라우저 작업이면 그 사이트 (C: 대상 없이 맡긴 browse 일을 채운다). 없으면 null */
+  async siteOf(actor: Actor): Promise<string | null> {
+    const roomId = await this.roomOf(actor);
+    if (roomId === null) return null;
+    const room = await this.jobRooms.liveRoom(this.sql, actor.requireSpace(), roomId);
+    return room?.siteId ?? null;
+  }
+
   /**
    * 일을 빌려 줄 때 (작업장 W3a · W3b): 그 일이 가리키는 작업(roomOf와 같은 규칙)의 기억과 바뀐 것, 작업장 범위의 일인가.
    * 읽기는 workshop이 platform JobRooms에 등록한 것 (task는 workshop을 모른다). 작업이 없으면 room은 null

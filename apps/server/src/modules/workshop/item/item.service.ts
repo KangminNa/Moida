@@ -16,11 +16,19 @@ import { RoomQuery } from '../room/room.query';
 import type { RoomSeat } from '../room/room-seat.policy';
 import type { ItemRow } from '../workshop.tables';
 import { Item } from './item';
-import type { FromOutputInput, PostInput, PutInput, UploadInput, WriteInput } from './item.input';
+import type {
+  FromOutputInput,
+  LinkInput,
+  PostInput,
+  PutInput,
+  UploadInput,
+  WriteInput,
+} from './item.input';
 import { ItemQuery } from './item.query';
 import { ItemRepository } from './item.repository';
 import type { ItemPutView, ItemView } from './item.view';
 import { ItemFiles } from './item-files.policy';
+import { ItemLink } from './item-link.policy';
 
 // 결과물 쓰기 (docs/작업장.md 12.2 · 12.4 · 12.5): 주인과 고칠 권한(edit) 이상의 회원이 쓴다 (RoomSeat).
 // 판은 추가만, 결과물의 version으로 같은 판 위의 두 쓰기 중 하나만 통과한다 (409).
@@ -31,6 +39,7 @@ export class ItemService extends BaseService {
   private static readonly POST = 'room_post';
   private static readonly OUTPUT = 'room_output';
   private static readonly PUT = 'room_put';
+  private static readonly LINK = 'room_link';
 
   constructor(
     db: Database,
@@ -116,6 +125,16 @@ export class ItemService extends BaseService {
     return this.items.detail(actor, id);
   }
 
+  /** 링크 결과물 (C, 코드 작업): 새 링크나 itemId 링크의 새 판 (상태가 바뀌면) */
+  async link(actor: Actor, roomId: string, req: LinkInput): Promise<ItemView> {
+    const seat = await this.rooms.seat(actor, roomId, true);
+    seat.assertMay('edit');
+    const spaceId = seat.room.space_id;
+    const once = (tx: Sql) => new Idempotency(tx, spaceId, req.requestId, ItemService.LINK);
+    const id = await this.keepLink(seat, req.title, req.itemId, req.link, req.note, once);
+    return this.items.detail(actor, id);
+  }
+
   /**
    * 에이전트 · 회원의 AI (MCP room_put, W1b-3 · W3d): 그 일의 작업에 새 글이나 이 일이 낸 결과물을 새 결과물 · 새 판으로,
    * 이미 있는 글에는 제안으로 (W3e-1).
@@ -146,6 +165,10 @@ export class ItemService extends BaseService {
         free,
         once,
       );
+      return this.items.putResult(actor, id, null);
+    }
+    if (req.link !== null) {
+      const id = await this.keepLink(seat, req.title, req.itemId, req.link, req.note, once);
       return this.items.putResult(actor, id, null);
     }
     const body = req.body ?? '';
@@ -219,6 +242,40 @@ export class ItemService extends BaseService {
       item.assertKind(kind);
       const n = item.isNew ? 1 : await repo.nextN(item.id);
       item.attach(n, blob, outputId, seat.by, note, now);
+      await repo.save(item);
+      await once?.remember({ itemId: item.id });
+      return item.id;
+    });
+  }
+
+  /** 링크를 판으로 (코드 작업만, https만). 같은 requestId는 처음 결과물 */
+  private keepLink(
+    seat: RoomSeat,
+    title: string | null,
+    itemId: string | null,
+    link: { kind: string; url: string; state: string | null },
+    note: string,
+    idempotency: (tx: Sql) => Idempotency | null,
+  ): Promise<string> {
+    seat.assertLinks();
+    const value = ItemLink.check(link.kind, link.url, link.state);
+    return this.transaction(async (tx) => {
+      const once = idempotency(tx);
+      const before = await once?.previous();
+      if (before) return String(before.itemId);
+      const repo = new ItemRepository(tx);
+      const now = new Date();
+      const item =
+        itemId === null
+          ? Item.open(
+              { spaceId: seat.room.space_id, roomId: seat.room.id, kind: 'link' },
+              title ?? '',
+              seat.by,
+              now,
+            )
+          : await this.lockIn(repo, seat, itemId);
+      item.link(item.isNew ? 1 : await repo.nextN(item.id), value, seat.by, note, now);
+      item.via(seat.engine);
       await repo.save(item);
       await once?.remember({ itemId: item.id });
       return item.id;

@@ -492,7 +492,7 @@ export interface ProfileNoteRow {
 export type ProfileNoteNew = Partial<ProfileNoteRow> & Pick<ProfileNoteRow, 'id' | 'space_id' | 'block' | 'body' | 'certainty' | 'written_by'>;
 
 /** task.projects.kind (값 목록 CHECK) */
-export const PROJECT_KIND = ['repo', 'app'] as const;
+export const PROJECT_KIND = ['repo', 'app', 'plain', 'newsletter'] as const;
 export type ProjectKind = (typeof PROJECT_KIND)[number];
 /** task.projects.deploy (값 목록 CHECK) */
 export const PROJECT_DEPLOY = ['none', 'ci', 'moida_app'] as const;
@@ -604,6 +604,8 @@ export interface ScheduleRow {
   every_minutes: number | null;
   mail: boolean;
   run_at: Date | null;
+  project_id: string | null;
+  room_id: string | null;
 }
 export type ScheduleNew = Partial<ScheduleRow> & Pick<ScheduleRow, 'id' | 'space_id' | 'title' | 'mode' | 'time_zone'>;
 
@@ -889,5 +891,6 @@ export interface WorkItemRow {
   updated_at: Date;
   closed_at: Date | null;
   design_output_id: string | null;
+  room_id: string | null;
 }
 export type WorkItemNew = Partial<WorkItemRow> & Pick<WorkItemRow, 'id' | 'space_id' | 'project_id' | 'title' | 'kind'>;

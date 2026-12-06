@@ -105,6 +105,31 @@ export class WorkItem extends TableEntity<WorkItemRow, WorkItemNew> {
     return item;
   }
 
+  /**
+   * 코드 작업이 열리면 (C, docs/작업장.md 17.3, task.work_item.requested): 그 작업의 일감 하나.
+   * 작업마다 하나 (DB 유일 색인 work_items_room). 단계는 Moda가 정한다
+   */
+  static forRoom(
+    spaceId: string,
+    projectId: string,
+    roomId: string,
+    fields: { title: string; description: string },
+    now: Date,
+  ): WorkItem {
+    const item = WorkItem.open(
+      spaceId,
+      projectId,
+      null,
+      {
+        title: fields.title.slice(0, WorkItem.TITLE_MAX),
+        description: fields.description.slice(0, WorkItem.DESCRIPTION_MAX),
+      },
+      now,
+    );
+    item.put('room_id', roomId);
+    return item;
+  }
+
   static restore(row: WorkItemRow): WorkItem {
     return new WorkItem(row);
   }

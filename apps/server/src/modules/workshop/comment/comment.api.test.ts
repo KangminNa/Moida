@@ -21,7 +21,7 @@ async function roomWithPost(): Promise<[Json, Json]> {
   const room = ok(
     await api.request('POST', '/api/rooms', owner, {
       requestId: randomUUID(),
-      kind: 'blog',
+      kind: 'design',
       name: '댓글 작업',
     }),
     201,

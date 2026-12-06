@@ -5,21 +5,27 @@ import {
   RuleViolation,
   TableEntity,
   type Unchecked,
-  ValueList,
 } from '../../platform';
-import { ROOM_KIND, type RoomNew, type RoomRow } from '../workshop.tables';
+import type { RoomKind, RoomNew, RoomRow } from '../workshop.tables';
 import { RoomView } from './room.view';
 
-// 작업 하나 (workshop.rooms, docs/작업장.md 12.2): 사람과 에이전트가 결과물을 판으로 쌓는 곳.
-// 종류(블로그 · 디자인)는 만들 때 정하고 바꾸지 않는다 (W-D16, DB 트리거도 막는다). 프로젝트는 id만 (task.projects, 외래키 없음).
+// 작업 하나 (workshop.rooms, docs/작업장.md 12.2 · 17장): 사람과 에이전트가 결과물을 판으로 쌓는 곳.
+// 종류(디자인 · 코드 · 브라우저, C)는 만들 때 정하고 바꾸지 않는다 (W-D16, DB 트리거도 막는다). 옛 blog는 값으로만 남고 새로 만들지 않는다.
+// 프로젝트는 id만 (task.projects, 외래키 없음). 코드 작업은 저장소가 있는 프로젝트에만, 사이트는 브라우저 작업에만.
 // 지우지 않고 보관한다: 보관한 작업에는 새 결과물 · 판 · 참여가 생기지 않는다
 export class Room extends TableEntity<RoomRow, RoomNew> {
   static readonly CHANGED = 'workshop.room.changed';
+  /** 새로 열린 작업 (C): 코드 작업이면 task가 그 프로젝트의 일감을 만든다 */
+  static readonly OPENED = 'workshop.room.opened';
+  /** 새로 만들 수 있는 종류 (C-D2). blog는 옛 작업의 값으로만 */
+  static readonly OPEN_KINDS: readonly RoomKind[] = ['design', 'code', 'browser'];
   /** 회고는 급하지 않다: 검토(-3)보다 뒤 */
   private static readonly RETRO_PRIORITY = -5;
 
   private static readonly RULES: ColumnRules<RoomRow> = {
     project_id: (v) => (v === null || v === undefined || v === '' ? null : String(v)),
+    // 브라우저 작업의 사이트 (browser-tabs의 사이트 id, C). 맡긴 browse 일의 대상이 비면 이 사이트로 채운다
+    site_id: (v) => (v === null || v === undefined || v === '' ? null : String(v)),
     name: (v) => {
       const name = String(v ?? '').trim();
       if (name.length < 1 || name.length > 60) throw new RuleViolation('이름은 1~60자예요');
@@ -57,14 +63,15 @@ export class Room extends TableEntity<RoomRow, RoomNew> {
     changes: Partial<Unchecked<RoomRow>>,
     now: Date,
   ): Room {
-    if (!ValueList.has(ROOM_KIND, fields.kind))
-      throw new RuleViolation('종류는 blog · design 중 하나예요').because('room_kind');
+    const kind = Room.OPEN_KINDS.find((k) => k === fields.kind);
+    if (!kind)
+      throw new RuleViolation('종류는 design · code · browser 중 하나예요').because('room_kind');
     const room = new Room(
       {
         id: BaseEntity.newId(),
         space_id: fields.spaceId,
         project_id: null,
-        kind: fields.kind,
+        kind,
         name: '',
         goal: '',
         state: 'active',
@@ -75,7 +82,28 @@ export class Room extends TableEntity<RoomRow, RoomNew> {
       true,
     );
     room.accept({ goal: '', ...changes }, Room.RULES);
+    room.assertShape();
     room.touch(now);
+    room.record(
+      new DomainEvent(Room.OPENED, 1, fields.spaceId, {
+        roomId: room.id,
+        kind,
+        projectId: room.row.project_id,
+        name: room.row.name,
+        goal: room.row.goal,
+      }),
+    );
+    // 코드 작업은 그 프로젝트의 일감 하나와 이어진다 (task가 만든다, 작업마다 하나)
+    if (kind === 'code' && room.row.project_id)
+      room.record(
+        new DomainEvent('task.work_item.requested', 1, fields.spaceId, {
+          requestId: `room-open:${room.id}`,
+          projectId: room.row.project_id,
+          roomId: room.id,
+          title: room.row.name,
+          description: room.row.goal,
+        }),
+      );
     return room;
   }
 
@@ -98,6 +126,7 @@ export class Room extends TableEntity<RoomRow, RoomNew> {
   /** 이름 · 목표 · 프로젝트 · 대화 예산 고치기 */
   edit(changes: Partial<Unchecked<RoomRow>>, now: Date): void {
     this.accept(changes, Room.RULES);
+    this.assertShape();
     this.touch(now);
   }
 
@@ -125,6 +154,20 @@ export class Room extends TableEntity<RoomRow, RoomNew> {
   /** 보관한 작업에는 쓰지 않는다 */
   assertOpen(): void {
     if (this.archived) throw new RuleViolation('보관한 작업이에요').because('room_archived');
+  }
+
+  get kind(): RoomKind {
+    return this.row.kind;
+  }
+
+  /** 사이트는 브라우저 작업에만, 코드 작업은 프로젝트가 있어야 (DB CHECK도) */
+  private assertShape(): void {
+    if (this.row.site_id && this.row.kind !== 'browser')
+      throw new RuleViolation('사이트는 브라우저 작업에만 정해요').because('room_site');
+    if (this.row.kind === 'code' && !this.row.project_id)
+      throw new RuleViolation('코드 작업은 저장소가 있는 프로젝트에 만들어요').because(
+        'room_project',
+      );
   }
 
   view(): RoomView {

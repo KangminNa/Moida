@@ -41,6 +41,10 @@ function settingsOf(
     trigger: f.optionalText('trigger', 20) ?? undefined,
     after_id: body.afterId === undefined || body.afterId === null ? null : f.uuid('afterId'),
     daily_max: f.integer('dailyMax', 1, Schedule.DAILY_MAX_LIMIT),
+    // 프로젝트 · 작업에 건 자동화 (C, docs/작업장.md 17장). 작업만 보내면 그 작업의 프로젝트로 채운다
+    project_id:
+      body.projectId === undefined || body.projectId === null ? null : f.uuid('projectId'),
+    room_id: body.roomId === undefined || body.roomId === null ? null : f.uuid('roomId'),
   };
 }
 

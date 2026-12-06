@@ -17,11 +17,13 @@ const COLUMNS: ColumnReaders<ProjectRow> = {
   deploy: (f, n) => f.text(n, 20),
 };
 
-/** POST /api/projects { requestId, name, slug, description?, repoId?, map?, stack?, commands?, deploy? }. 같은 requestId는 처음 만든 것 */
+/** POST /api/projects { requestId, kind?: repo | plain, name, slug, description?, repoId?, map?, stack?, commands?, deploy? }. 같은 requestId는 처음 만든 것 */
 export class CreateProjectInput extends BaseRequest {
   private constructor(
     readonly requestId: string,
     readonly fields: Partial<Unchecked<ProjectRow>>,
+    /** repo · plain (뉴스레터는 서버가 만든다) */
+    readonly kind: string,
   ) {
     super();
   }
@@ -30,11 +32,15 @@ export class CreateProjectInput extends BaseRequest {
     return BaseRequest.read(
       raw,
       (f) =>
-        new CreateProjectInput(f.uuid('requestId'), {
-          ...f.columns(COLUMNS),
-          name: f.text('name', Project.NAME_MAX),
-          slug: f.text('slug', Project.SLUG_MAX),
-        }),
+        new CreateProjectInput(
+          f.uuid('requestId'),
+          {
+            ...f.columns(COLUMNS),
+            name: f.text('name', Project.NAME_MAX),
+            slug: f.text('slug', Project.SLUG_MAX),
+          },
+          f.optionalText('kind', 20) ?? 'repo',
+        ),
     );
   }
 }

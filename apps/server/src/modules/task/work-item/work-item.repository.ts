@@ -11,4 +11,9 @@ export class WorkItemRepository extends TableRepository<WorkItemRow, WorkItem> {
   protected toEntity(row: WorkItemRow): WorkItem {
     return WorkItem.restore(row);
   }
+
+  /** 그 작업(workshop의 코드 작업, C)의 일감이 이미 있는가 */
+  async hasRoom(spaceId: string, roomId: string): Promise<boolean> {
+    return (await this.findOne({ space_id: spaceId, room_id: roomId })) !== null;
+  }
 }

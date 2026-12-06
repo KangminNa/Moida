@@ -22,7 +22,7 @@ function ok(res: ApiResult, status = 200): Json {
 const tokenOf = (link: string): string => String(new URL(link, 'http://x').searchParams.get('t'));
 
 async function room(): Promise<Json> {
-  const body = { requestId: randomUUID(), kind: 'blog', name: `AI ${randomUUID().slice(0, 6)}` };
+  const body = { requestId: randomUUID(), kind: 'design', name: `AI ${randomUUID().slice(0, 6)}` };
   return ok(await api.request('POST', '/api/rooms', owner, body), 201);
 }
 

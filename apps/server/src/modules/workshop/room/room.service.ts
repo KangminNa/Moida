@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { type Actor, Database, EntityService, Idempotency, type Sql } from '../../platform';
+import {
+  type Actor,
+  Database,
+  EntityService,
+  Idempotency,
+  RuleViolation,
+  type Sql,
+} from '../../platform';
 import { ProjectQuery } from '../../task';
 import { TemplateQuery } from '../template/template.query';
 import { Room } from './room';
@@ -28,7 +35,12 @@ export class RoomService extends EntityService<Room> {
     actor.assertOwner();
     const spaceId = actor.requireSpace();
     const projectId = req.fields.project_id;
-    if (typeof projectId === 'string') await this.projects.assertLive(actor, projectId);
+    const project =
+      typeof projectId === 'string' ? await this.projects.forRoom(actor, projectId) : null;
+    if (req.kind === 'code' && !project?.hasRepo)
+      throw new RuleViolation('코드 작업은 저장소가 있는 프로젝트에 만들어요').because(
+        'room_project',
+      );
     return this.transaction(async (tx) => {
       const repo = new RoomRepository(tx);
       const once = new Idempotency(tx, spaceId, req.requestId, RoomService.CREATE);

@@ -11,6 +11,7 @@ import {
   RoomKeyActor,
   RoomTalks,
   RuleViolation,
+  type Sql,
 } from '../../platform';
 import { TaskRoomQuery } from '../../task';
 import { ReviewQuery } from '../review/review.query';
@@ -221,5 +222,17 @@ export class RoomQuery extends BaseQuery {
           r.member_id === null ? r.invite_email : (profiles.get(r.member_id)?.email ?? null),
         ),
     );
+  }
+
+  /** 보관하지 않은 작업의 프로젝트 · 사이트 (C, platform JobRooms: task의 스케줄 · browse 일의 대상). 없으면 null */
+  static async liveRoom(
+    sql: Sql,
+    spaceId: string,
+    roomId: string,
+  ): Promise<{ projectId: string | null; siteId: string | null } | null> {
+    const [row] = await sql<{ project_id: string | null; site_id: string | null }[]>`
+      SELECT project_id, site_id FROM workshop.rooms
+      WHERE id = ${roomId} AND space_id = ${spaceId} AND state = 'active'`;
+    return row ? { projectId: row.project_id, siteId: row.site_id } : null;
   }
 }

@@ -73,6 +73,15 @@ export class SubtaskOrder extends BaseRequest {
     });
   }
 
+  /**
+   * 이 화면 참조로도 채우지 못한 browse 일은 그 일의 작업(브라우저 작업, C)의 사이트로.
+   * 사이트가 없거나 대상을 고른 일은 그대로 (그 뒤 TaskKinds.assertTarget이 본다)
+   */
+  onRoomSite(siteId: string | null): SubtaskOrder {
+    if (siteId === null || this.fields.kind !== 'browse' || this.fields.target_kind) return this;
+    return SubtaskOrder.saved({ ...this.raw, target_kind: 'browser_site', target_id: siteId });
+  }
+
   /** 위 작업에 적어 둔 하위 작업을 다시 읽는다 (앞 단계가 끝났을 때) */
   static saved(raw: unknown): SubtaskOrder {
     return BaseRequest.read({ order: raw }, (f) => SubtaskOrder.from(f.nested('order'), raw));

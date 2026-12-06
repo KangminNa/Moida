@@ -11,6 +11,7 @@ export class RoomView {
         | 'id'
         | 'project_id'
         | 'kind'
+        | 'site_id'
         | 'name'
         | 'goal'
         | 'state'
@@ -27,6 +28,8 @@ export class RoomView {
       id: r.id,
       projectId: r.project_id,
       kind: r.kind,
+      /** 브라우저 작업의 사이트 (C) */
+      siteId: r.site_id,
       name: r.name,
       goal: r.goal,
       archived: r.state === 'archived',
