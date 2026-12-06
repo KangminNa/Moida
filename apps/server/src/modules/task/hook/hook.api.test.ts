@@ -37,6 +37,7 @@ async function newProject(slug: string): Promise<Json> {
       requestId: randomUUID(),
       name: `훅 ${slug}`,
       slug,
+      repoId: randomUUID(),
     }),
     201,
   );

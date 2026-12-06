@@ -42,6 +42,7 @@ const newProject = async (slug: string) =>
       requestId: randomUUID(),
       name: `일감 ${slug}`,
       slug: `${slug}-${mark}`,
+      repoId: randomUUID(),
     }),
     201,
   );

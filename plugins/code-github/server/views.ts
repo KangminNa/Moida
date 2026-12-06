@@ -223,3 +223,35 @@ export class TaskAskView {
     };
   }
 }
+
+/** GitHub 저장소 하나 (콘솔, K3a). 이미 등록했으면 repoId */
+export class RemoteRepoView {
+  constructor(
+    private readonly fullName: string,
+    private readonly url: string,
+    private readonly defaultBranch: string,
+    private readonly isPrivate: boolean,
+    private readonly pushedAt: string | null,
+    private readonly repoId: string | null,
+  ) {}
+
+  toJSON() {
+    return {
+      fullName: this.fullName,
+      url: this.url,
+      defaultBranch: this.defaultBranch,
+      private: this.isPrivate,
+      pushedAt: this.pushedAt,
+      repoId: this.repoId,
+    };
+  }
+}
+
+/** 새 프로젝트에서 고를 GitHub 저장소 목록 (콘솔) */
+export class RemoteRepoListView {
+  constructor(private readonly repos: readonly RemoteRepoView[]) {}
+
+  toJSON() {
+    return { repos: this.repos.map((r) => r.toJSON()) };
+  }
+}

@@ -361,7 +361,7 @@ export const WORK_ITEM_STAGE_LABELS: Record<string, string> = {
 };
 
 export const PROJECT_DEPLOY_LABELS: Record<string, string> = {
-  none: '배포 없음',
-  ci: '저장소의 CI',
-  moida_app: 'Moida 앱',
+  none: '배포: 직접',
+  ci: '배포: 저장소 CI',
+  moida_app: '배포: Moida 앱 (그만둠)',
 };

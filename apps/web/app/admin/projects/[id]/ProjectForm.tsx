@@ -134,7 +134,8 @@ export function ProjectForm({
             value={deploy}
             onChange={(e) => setDeploy(e.target.value)}
           >
-            {['none', 'ci'].map((d) => (
+            {/* Moida 앱 배포는 그만둬 새로 고르지 못한다: 이미 그 값인 프로젝트에만 보인다 (K3a) */}
+            {['none', 'ci', ...(deploy === 'moida_app' ? ['moida_app'] : [])].map((d) => (
               <option key={d} value={d}>
                 {PROJECT_DEPLOY_LABELS[d]}
               </option>

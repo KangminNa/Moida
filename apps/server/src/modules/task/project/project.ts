@@ -99,6 +99,8 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
 
   /** 관리자가 만드는 종류 */
   static readonly OPEN_KINDS: readonly ProjectKind[] = ['repo', 'plain'];
+  /** 그만둔 배포 (K3a, 2026-12-06): 남은 줄의 값으로만, 새로 고르지 못한다 */
+  private static readonly RETIRED_DEPLOY = 'moida_app';
 
   /** 저장소 · 일반 프로젝트 (관리자가 만든다) */
   static open(
@@ -121,9 +123,42 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
       },
       true,
     );
-    item.accept(fields, Project.RULES);
+    item.assertDeploy(fields.deploy);
+    item.accept(
+      { ...fields, slug: fields.slug ?? Project.slugOf(fields.name, item.id) },
+      Project.RULES,
+    );
+    if (open === 'repo' && (item.row.repo_id ?? null) === null)
+      throw new RuleViolation('저장소를 골라 주세요').because('repo_required');
     item.record(item.changed());
     return item;
+  }
+
+  /**
+   * 주소를 정하지 않고 만들 때의 주소 (K3a): 이름의 영문 소문자 · 숫자를 하이픈으로 잇고, 남는 것이 없으면 p-<id 앞 6자>.
+   * 쓰는 주소면 서버가 attempt로 -2, -3 …을 붙인다 (`withSuffix`)
+   */
+  static slugOf(name: unknown, id: string): string {
+    const base = String(name ?? '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-+|-+$/g, '')
+      .slice(0, Project.SLUG_MAX)
+      .replace(/-+$/, '');
+    return base.length >= 2 ? base : `p-${id.replace(/-/g, '').slice(0, 6)}`;
+  }
+
+  /** 자동으로 정한 주소가 겹칠 때 뒤에 -n을 붙인다 (만들기 전에만) */
+  withSuffix(base: string, n: number): void {
+    const tail = `-${n}`;
+    const head = base.slice(0, Project.SLUG_MAX - tail.length).replace(/-+$/, '');
+    this.accept({ slug: `${head}${tail}` }, Project.RULES);
+  }
+
+  /** 그만둔 배포는 새로 고르지 못한다. 이미 그 값인 줄은 그대로 둔다 */
+  private assertDeploy(value: unknown): void {
+    if (value === Project.RETIRED_DEPLOY && this.row.deploy !== Project.RETIRED_DEPLOY)
+      throw new RuleViolation('Moida 앱 배포는 그만뒀어요').because('deploy_retired');
   }
 
   static restore(row: ProjectRow): Project {
@@ -138,6 +173,7 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
   edit(changes: Partial<Unchecked<ProjectRow>>, now: Date): void {
     if (this.archived) throw new RuleViolation('보관한 프로젝트는 고칠 수 없어요');
     const before = this.row;
+    this.assertDeploy(changes.deploy);
     this.accept(changes, Project.RULES);
     if (this.row === before) return;
     if (Project.MAP_COLUMNS.some((c) => !Project.same(before[c], this.row[c])))

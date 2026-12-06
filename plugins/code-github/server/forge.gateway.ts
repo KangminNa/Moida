@@ -18,6 +18,17 @@ export class ForgeStatus {
   ) {}
 }
 
+/** 토큰으로 볼 수 있는 GitHub 저장소 하나 (새 프로젝트에서 고른다, K3a) */
+export class RemoteRepo {
+  constructor(
+    readonly fullName: string,
+    readonly url: string,
+    readonly defaultBranch: string,
+    readonly isPrivate: boolean,
+    readonly pushedAt: string | null,
+  ) {}
+}
+
 type Json = Record<string, unknown>;
 
 // 저장소 서비스: GitHub (검색 S8 (f), 2026-12-05: Moida 2 S2의 Forgejo를 그만두고 GitHub REST로 되돌렸다).
@@ -29,6 +40,8 @@ export class ForgeGateway extends BaseGateway {
   /** https://<호스트>/<owner>/<이름>[.git] */
   private static readonly REPO = /^https?:\/\/[^/@\s]+\/([^/\s]+)\/([^/\s]+?)(?:\.git)?$/;
   private static readonly URL_MAX = 500;
+  /** 저장소 목록은 100개씩 이만큼만 (300개) */
+  private static readonly PAGES = 3;
   /** check run의 결과 중 통과로 보는 것 */
   private static readonly PASSED = ['success', 'neutral', 'skipped'];
 
@@ -93,6 +106,33 @@ export class ForgeGateway extends BaseGateway {
       merge_method: 'squash',
       sha,
     });
+  }
+
+  /** 토큰으로 볼 수 있는 저장소 (최근 push 순, 100개씩 PAGES쪽까지). 주소가 https가 아닌 줄은 뺀다 */
+  async listRepos(): Promise<RemoteRepo[]> {
+    const found: RemoteRepo[] = [];
+    for (let page = 1; page <= ForgeGateway.PAGES; page++) {
+      const rows = (await this.request(
+        'GET',
+        `/user/repos?sort=pushed&per_page=100&page=${page}`,
+      )) as Json[];
+      for (const r of Array.isArray(rows) ? rows : []) {
+        const url = String(r.html_url ?? '');
+        if (!/^https:\/\/\S+$/.test(url) || url.length > ForgeGateway.URL_MAX) continue;
+        const pushed = r.pushed_at ? String(r.pushed_at) : null;
+        found.push(
+          new RemoteRepo(
+            String(r.full_name ?? ''),
+            url,
+            String(r.default_branch ?? 'main'),
+            r.private === true,
+            pushed,
+          ),
+        );
+      }
+      if (!Array.isArray(rows) || rows.length < 100) break;
+    }
+    return found;
   }
 
   private repoPath(repoUrl: string): string {

@@ -116,6 +116,7 @@ describe('시안 고르기', () => {
         requestId: randomUUID(),
         name: '시안 프로젝트',
         slug: `drafts-${mark}`,
+        repoId: randomUUID(),
       }),
       201,
     );

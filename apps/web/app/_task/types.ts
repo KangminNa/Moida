@@ -9,6 +9,7 @@ import type { LoginCardView } from '../../../../plugins/browser-tabs/server/logi
 import type { SiteListView } from '../../../../plugins/browser-tabs/server/views';
 import type {
   PullView,
+  RemoteRepoListView,
   RepoListView,
   TaskAskView,
 } from '../../../../plugins/code-github/server/views';
@@ -132,6 +133,10 @@ export type MoidaHooks = ReturnType<MoidaHooksView['toJSON']>;
 export type HookPoints = MoidaHooks['hooks'];
 /** code-github 패키지의 저장소 목록 (저장소 프로젝트를 만들 때 고른다) */
 export type CodeRepoList = ReturnType<RepoListView['toJSON']>;
+export type CodeRepo = CodeRepoList['repos'][number];
+/** 토큰으로 보이는 GitHub 저장소 (새 프로젝트에서 고른다, K3a) */
+export type RemoteRepoList = ReturnType<RemoteRepoListView['toJSON']>;
+export type RemoteRepo = RemoteRepoList['repos'][number];
 /** 서버 브라우저의 사이트 (browser-tabs, 브라우저 작업의 사이트 고르기 C) */
 export type BrowserSiteList = ReturnType<SiteListView['toJSON']>;
 export type GoldenList = ReturnType<GoldenListView['toJSON']>;

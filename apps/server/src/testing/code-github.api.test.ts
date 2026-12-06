@@ -56,6 +56,7 @@ interface FakeForge {
   statuses: Map<string, (string | { state: string; context: string; target_url?: string })[]>;
   runs: Map<string, { name: string; status: string; conclusion: string | null }[]>;
   merged: [string, number, string][];
+  repos: Json[];
   checked: string[];
   start(): Promise<string>;
   stop(): Promise<void>;
@@ -806,5 +807,54 @@ describe('GitHub 토큰은 MCP 목록 한 곳에 (M1, 플러그인 API 0.30)', (
     assert.equal(adopted?.hasSecret, true);
     const credential = await tool(slot, 'code_credential', { task_id: taskId });
     assert.equal(credential.body.token, TOKEN);
+  });
+});
+
+describe('새 프로젝트의 GitHub 저장소 목록 (K3a, GET remote-repos)', () => {
+  const remote = (name: string, extra: Json = {}) => ({
+    full_name: `me/${name}`,
+    html_url: `https://github.com/me/${name}`,
+    default_branch: 'main',
+    private: true,
+    pushed_at: '2026-12-01T00:00:00Z',
+    ...extra,
+  });
+
+  test('토큰으로 보이는 저장소를 주고, 등록한 저장소면 repoId를 함께 준다. 주인만', async () => {
+    const mine = await newRepo();
+    const fresh = `fresh-${randomUUID().slice(0, 8)}`;
+    forge.repos.splice(
+      0,
+      forge.repos.length,
+      remote(String(mine.name)),
+      remote(fresh, { default_branch: 'dev' }),
+    );
+    const listed = ok(await api.get(`${BASE}/remote-repos`, owner)).repos as Json[];
+    assert.deepEqual(
+      listed.map((r) => [r.fullName, r.defaultBranch, r.private, r.repoId]),
+      [
+        [`me/${mine.name}`, 'main', true, mine.id],
+        [`me/${fresh}`, 'dev', true, null],
+      ],
+    );
+    assert.equal((await api.get(`${BASE}/remote-repos`)).status, 403);
+    const asWriter = await api.request('GET', `${BASE}/remote-repos`, owner, undefined, writer);
+    assert.equal(asWriter.status, 403, asWriter.text);
+  });
+
+  test('GitHub가 토큰을 받지 않으면 422 forge_refused, 토큰이 없으면 422', async () => {
+    await githubToken('Bearer github_wrong_token_000000');
+    const refused = await api.get(`${BASE}/remote-repos`, owner);
+    assert.equal(refused.status, 422, refused.text);
+    assert.equal(refused.json().reason, 'forge_refused');
+    const listed = ok(await api.get('/api/external-tools', owner)).tools as Json[];
+    const github = listed.find((t) => t.name === 'github') as Json;
+    const removed = await api.request('POST', `/api/external-tools/${github.id}/delete`, owner, {
+      version: github.version,
+    });
+    assert.equal(removed.status, 204, removed.text);
+    const missing = await api.get(`${BASE}/remote-repos`, owner);
+    assert.equal(missing.status, 422, missing.text);
+    await githubToken(`Bearer ${TOKEN}`);
   });
 });

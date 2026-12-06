@@ -35,6 +35,8 @@ import { ProjectMapEdit } from './project-map-edit';
 @Injectable()
 export class ProjectService extends EntityService<Project> {
   private static readonly CREATE = 'create_project';
+  /** 자동 주소에 붙여 볼 번호의 끝 */
+  private static readonly SLUG_TRIES = 50;
   private static readonly MAP = 'project_map';
   private static readonly HELD = 'project_map_held';
   /** 지도를 만드는 역할 (task/agent-roles.json) */
@@ -51,7 +53,7 @@ export class ProjectService extends EntityService<Project> {
     return new ProjectRepository(tx);
   }
 
-  /** 저장소 · 일반 프로젝트 만들기. 같은 requestId가 다시 오면 처음 만든 것을 돌려준다. 쓰는 주소면 409 */
+  /** 저장소 · 일반 프로젝트 만들기. 같은 requestId가 다시 오면 처음 만든 것을 돌려준다. 정해 준 주소가 쓰는 주소면 409 */
   async create(actor: Actor, req: CreateProjectInput): Promise<Project> {
     actor.assertOwner();
     const spaceId = actor.requireSpace();
@@ -61,8 +63,13 @@ export class ProjectService extends EntityService<Project> {
       const before = await once.previous();
       if (before) return items.load(spaceId, String(before.id));
       const item = Project.open(spaceId, req.fields, new Date(), req.kind);
-      if (await items.slugTaken(spaceId, item.view().toJSON().slug, null))
-        throw new Conflict('이미 쓰는 주소예요');
+      const base = item.view().toJSON().slug;
+      // 정해 준 주소가 겹치면 409, 서버가 정한 주소면 -2, -3 …을 붙인다 (K3a)
+      for (let n = 2; await items.slugTaken(spaceId, item.view().toJSON().slug, null); n++) {
+        if (req.fields.slug !== undefined || n > ProjectService.SLUG_TRIES)
+          throw new Conflict('이미 쓰는 주소예요');
+        item.withSuffix(base, n);
+      }
       await items.save(item);
       await once.remember({ id: item.id });
       return item;

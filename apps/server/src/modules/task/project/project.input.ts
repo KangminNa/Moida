@@ -17,7 +17,7 @@ const COLUMNS: ColumnReaders<ProjectRow> = {
   deploy: (f, n) => f.text(n, 20),
 };
 
-/** POST /api/projects { requestId, kind?: repo | plain, name, slug, description?, repoId?, map?, stack?, commands?, deploy? }. 같은 requestId는 처음 만든 것 */
+/** POST /api/projects { requestId, kind?: repo | plain, name, slug?, description?, repoId?(repo면 꼭), map?, stack?, commands?, deploy? }. 같은 requestId는 처음 만든 것. slug를 빼면 서버가 이름에서 정한다 (K3a) */
 export class CreateProjectInput extends BaseRequest {
   private constructor(
     readonly requestId: string,
@@ -37,7 +37,6 @@ export class CreateProjectInput extends BaseRequest {
           {
             ...f.columns(COLUMNS),
             name: f.text('name', Project.NAME_MAX),
-            slug: f.text('slug', Project.SLUG_MAX),
           },
           f.optionalText('kind', 20) ?? 'repo',
         ),

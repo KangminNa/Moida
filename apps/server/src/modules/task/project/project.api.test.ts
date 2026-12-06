@@ -31,8 +31,15 @@ async function tool(token: string, name: string, args: Json = {}) {
     : { ok: true, body: (result.structuredContent ?? {}) as Json };
 }
 
+/** 종류를 빼면 저장소 프로젝트라 저장소 id를 함께 보낸다 (K3a: 저장소 프로젝트는 저장소가 꼭 있다) */
 const create = (body: Json, as = owner, headers: Record<string, string> = {}) =>
-  api.request('POST', '/api/projects', as, { requestId: randomUUID(), ...body }, headers);
+  api.request(
+    'POST',
+    '/api/projects',
+    as,
+    { requestId: randomUUID(), ...(body.kind ? {} : { repoId: randomUUID() }), ...body },
+    headers,
+  );
 
 async function projects(): Promise<Json[]> {
   return ok(await api.get('/api/projects', owner)).items as Json[];
@@ -123,7 +130,6 @@ describe('project (/api/projects)', () => {
   });
 
   test('모양 · 규칙이 틀리면 400 · 422, 같은 주소는 409', async () => {
-    assert.equal((await create({ name: '주소 없음' })).status, 400);
     assert.equal((await create({ name: '', slug: `empty-${mark}` })).status, 400);
     assert.equal((await create({ name: '대문자', slug: 'Bad_Slug' })).status, 422);
     const made = ok(await create({ name: '하나', slug: `same-${mark}` }), 201);
@@ -255,6 +261,44 @@ describe('대화의 프로젝트 · 일에 실리는 지도 · AI의 읽기', ()
 
     const token = writer.authorization?.slice('Bearer '.length) ?? '';
     assert.equal((await tool(token, 'projects')).ok, false);
+  });
+});
+
+describe('주소 · 저장소 · 배포 (K3a, docs/운영.md 13.2)', () => {
+  test('주소를 빼면 이름에서 정하고 겹치면 -2, 영문이 없으면 p-<id 6자>', async () => {
+    const name = `Store ${mark}`;
+    const first = ok(await create({ name }), 201);
+    assert.equal(first.slug, `store-${mark}`);
+    const second = ok(await create({ name }), 201);
+    assert.equal(second.slug, `store-${mark}-2`);
+    const korean = ok(await create({ kind: 'plain', name: '여름 행사' }), 201);
+    assert.equal(korean.slug, `p-${String(korean.id).replace(/-/g, '').slice(0, 6)}`);
+    const given = await create({ name: '정한 주소', slug: `store-${mark}` });
+    assert.equal(given.status, 409, '정해 준 주소가 겹치면 그대로 409');
+  });
+
+  test('저장소 프로젝트는 저장소가 있어야 한다 (422 repo_required)', async () => {
+    const res = await create({ kind: 'repo', name: '저장소 없음' });
+    assert.equal(res.status, 422, res.text);
+    assert.equal(res.json().reason, 'repo_required');
+  });
+
+  test('Moida 앱 배포는 새로 고르지 못한다 (422 deploy_retired)', async () => {
+    const made = ok(await create({ name: '배포' }), 201);
+    const res = await api.request('PATCH', `/api/projects/${made.id}`, owner, {
+      version: made.version,
+      deploy: 'moida_app',
+    });
+    assert.equal(res.status, 422, res.text);
+    assert.equal(res.json().reason, 'deploy_retired');
+    const born = await create({ name: '처음부터', deploy: 'moida_app' });
+    assert.equal(born.status, 422, born.text);
+    ok(
+      await api.request('PATCH', `/api/projects/${made.id}`, owner, {
+        version: made.version,
+        deploy: 'ci',
+      }),
+    );
   });
 });
 

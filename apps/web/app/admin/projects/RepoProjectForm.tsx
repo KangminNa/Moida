@@ -1,52 +1,70 @@
 'use client';
 
 import { type FormEvent, useId, useRef, useState } from 'react';
+import type { RemoteRepo } from '../../_task/types';
 
 /** 칸의 길이 (서버 Project의 값과 같다) */
 const NAME_MAX = 60;
-const SLUG_MAX = 30;
 const DESCRIPTION_MAX = 200;
 
-/** 만들 때 보내는 본문 (POST /api/projects) */
-export type CreateProjectBody = {
+/** 만들 때 패널에 넘기는 것. 주소(slug)는 서버가 이름에서 정한다 (K3a) */
+export type NewProject = {
   requestId: string;
   /** repo 저장소 프로젝트 · plain 저장소 없이 디자인 · 브라우저 작업 (C) */
   kind: 'repo' | 'plain';
   name: string;
-  slug: string;
   description: string;
-  repoId: string | null;
+  /** 고른 GitHub 저장소 (repo만). 아직 등록하지 않았으면 패널이 먼저 등록한다 */
+  repo: RemoteRepo | null;
 };
 
-// 프로젝트 만들기 (docs/운영.md 13.2 · 작업장.md 17장): 종류(저장소 · 일반) · 이름 · 주소 · 설명, 저장소 프로젝트는 코드 플러그인에 등록한 저장소를 고른다.
-// 뉴스레터 프로젝트는 2026-12-06에 그만뒀다 (남은 줄은 보관).
-// 지도 · 스택 · 명령 · 배포는 만든 뒤 프로젝트 화면에서 적는다. 보낼 본문만 만들고 저장은 패널이 한다
+/** 저장소 이름 (owner/name의 name) */
+const shortName = (repo: RemoteRepo) => repo.fullName.split('/').pop() ?? repo.fullName;
+
+// 프로젝트 만들기 (docs/운영.md 13.2 · 작업장.md 17장 · K3a): 종류(저장소 · 일반) · 이름 · 설명.
+// 저장소 프로젝트는 GitHub 토큰으로 보이는 저장소를 골라야 만든다 (이름은 저장소 이름으로 채운다).
+// 지도 · 스택 · 명령 · 배포는 만든 뒤 프로젝트 화면에서 적는다. 보낼 것만 만들고 저장은 패널이 한다
 export function RepoProjectForm({
   repos,
+  reposProblem,
   busy,
   problem,
   onSubmit,
   onClose,
 }: {
-  /** 고를 저장소 (코드 플러그인이 꺼져 있거나 등록한 저장소가 없으면 빈 목록) */
-  repos: readonly { id: string; name: string }[];
+  /** 고를 GitHub 저장소 (불러오는 중이면 null) */
+  repos: readonly RemoteRepo[] | null;
+  /** 저장소 목록을 읽지 못한 까닭 (토큰 없음 · 코드 플러그인 꺼짐) */
+  reposProblem: string | null;
   busy: boolean;
   problem: string | null;
   /** 만들기. 됐으면 true */
-  onSubmit: (body: CreateProjectBody) => Promise<boolean>;
+  onSubmit: (project: NewProject) => Promise<boolean>;
   onClose: () => void;
 }) {
   const id = useId();
   const [name, setName] = useState('');
-  const [slug, setSlug] = useState('');
   const [description, setDescription] = useState('');
-  const [repoId, setRepoId] = useState('');
+  const [picked, setPicked] = useState('');
   const [kind, setKind] = useState<'repo' | 'plain'>('repo');
   const requestId = useRef<string | null>(null);
+  const repo = repos?.find((r) => r.url === picked) ?? null;
+  const ready = name.trim() !== '' && (kind === 'plain' || repo !== null);
 
   function edit(apply: () => void) {
     requestId.current = null;
     apply();
+  }
+
+  function pick(url: string) {
+    edit(() => {
+      const next = repos?.find((r) => r.url === url) ?? null;
+      // 이름이 비었거나 앞에 고른 저장소 이름 그대로면 새 저장소 이름으로
+      const before = repos?.find((r) => r.url === picked);
+      if (next && (name.trim() === '' || (before && name === shortName(before))))
+        setName(shortName(next));
+      setPicked(url);
+    });
   }
 
   async function submit(event: FormEvent) {
@@ -56,9 +74,8 @@ export function RepoProjectForm({
       requestId: requestId.current,
       kind,
       name: name.trim(),
-      slug: slug.trim(),
       description: description.trim(),
-      repoId: kind === 'repo' && repoId ? repoId : null,
+      repo: kind === 'repo' ? repo : null,
     });
     if (made) requestId.current = null;
   }
@@ -84,6 +101,36 @@ export function RepoProjectForm({
           일반 (디자인 · 브라우저 작업)
         </button>
       </fieldset>
+      {kind === 'repo' && (
+        <div className="field">
+          <label htmlFor={`${id}-repo`}>GitHub 저장소</label>
+          {reposProblem ? (
+            <p className="error">{reposProblem}</p>
+          ) : repos === null ? (
+            <p className="label-mono loading">불러오는 중…</p>
+          ) : (
+            <select
+              id={`${id}-repo`}
+              className="input"
+              value={picked}
+              required
+              onChange={(e) => pick(e.target.value)}
+            >
+              <option value="">저장소 고르기</option>
+              {repos.map((r) => (
+                <option key={r.url} value={r.url}>
+                  {r.fullName}
+                  {r.private ? ' · 비공개' : ''}
+                  {r.repoId ? ' · 등록됨' : ''}
+                </option>
+              ))}
+            </select>
+          )}
+          <small className="note">
+            설정 › 연결 › MCP의 GitHub 토큰으로 보이는 저장소, 최근에 올린 순서로 300개까지
+          </small>
+        </div>
+      )}
       <div className="field">
         <label htmlFor={`${id}-name`}>이름</label>
         <input
@@ -97,21 +144,6 @@ export function RepoProjectForm({
         />
       </div>
       <div className="field">
-        <label htmlFor={`${id}-slug`}>주소</label>
-        <input
-          id={`${id}-slug`}
-          className="input"
-          value={slug}
-          required
-          minLength={2}
-          maxLength={SLUG_MAX}
-          pattern="[a-z0-9]+(-[a-z0-9]+)*"
-          placeholder="예: shop-web"
-          onChange={(e) => edit(() => setSlug(e.target.value))}
-        />
-        <small className="note">영어 소문자 · 숫자 · 하이픈, 2~{SLUG_MAX}자</small>
-      </div>
-      <div className="field">
         <label htmlFor={`${id}-description`}>설명</label>
         <input
           id={`${id}-description`}
@@ -122,27 +154,9 @@ export function RepoProjectForm({
           onChange={(e) => edit(() => setDescription(e.target.value))}
         />
       </div>
-      {kind === 'repo' && repos.length > 0 && (
-        <div className="field">
-          <label htmlFor={`${id}-repo`}>저장소</label>
-          <select
-            id={`${id}-repo`}
-            className="input"
-            value={repoId}
-            onChange={(e) => edit(() => setRepoId(e.target.value))}
-          >
-            <option value="">고르지 않음</option>
-            {repos.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
       {problem && <p className="error">{problem}</p>}
       <div className="row">
-        <button type="submit" className="cta" disabled={busy || !name.trim() || !slug.trim()}>
+        <button type="submit" className="cta" disabled={busy || !ready}>
           {busy ? '만드는 중' : '만들기'}
         </button>
         <button type="button" className="ghost" disabled={busy} onClick={onClose}>

@@ -148,6 +148,7 @@ describe('프로젝트 지도 만들기 (P2)', () => {
     const bare = ok(
       await api.request('POST', '/api/projects', owner, {
         requestId: randomUUID(),
+        kind: 'plain',
         name: '저장소 없음',
         slug: `bare-${mark}`,
       }),

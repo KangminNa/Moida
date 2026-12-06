@@ -17,6 +17,7 @@ import {
   UpdateRepo,
 } from './operations';
 import { MapRequested } from './project-map';
+import { RemoteRepos } from './remote-repos';
 
 // 코드 작업을 GitHub와 잇는 기능 패키지 (코드 작업 4단계, docs/코드작업.md). Moida 2 S2의 Forgejo는 그만두고
 // 검색 S8 (f)(2026-12-05)에 GitHub REST로 되돌렸다: 칸이 GitHub에 가지를 올리고 PR을 열며, 승인 = 머지는 그대로다.
@@ -28,6 +29,8 @@ export default class CodeGithubPlugin extends BasePlugin {
     // 토큰은 MCP 목록의 GitHub 항목 한 곳에 (M1, 2026-12-06): 쓸 때마다 공간의 토큰을 빌린다
     const forges = new ForgeSource(apiUrl, moida.credential('github'));
     moida.addOperation(new ListRepos());
+    // 새 프로젝트에서 고를 GitHub 저장소 (K3a)
+    moida.addOperation(new RemoteRepos(forges));
     moida.addOperation(new CreateRepo());
     moida.addOperation(new UpdateRepo());
     moida.addOperation(new ArchiveRepo());

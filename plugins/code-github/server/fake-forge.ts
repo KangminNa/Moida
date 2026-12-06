@@ -20,6 +20,8 @@ export class FakeForge {
   >();
   /** 머지한 것: [방법, 번호, sha] */
   readonly merged: [string, number, string][] = [];
+  /** 토큰으로 보이는 저장소 (GET /user/repos, GitHub의 칸 그대로) */
+  readonly repos: Json[] = [];
   /** 커밋 상태를 읽은 sha들 */
   readonly checked: string[] = [];
   private server: Server | null = null;
@@ -50,7 +52,13 @@ export class FakeForge {
     };
     if (String(req.headers.authorization ?? '') !== `Bearer ${this.token}`)
       return send(401, { message: 'Bad credentials' });
-    const path = new URL(req.url ?? '/', 'http://127.0.0.1').pathname;
+    const address = new URL(req.url ?? '/', 'http://127.0.0.1');
+    const path = address.pathname;
+    if (path === '/user/repos') {
+      const page = Number(address.searchParams.get('page') ?? '1');
+      const size = Number(address.searchParams.get('per_page') ?? '30');
+      return send(200, this.repos.slice((page - 1) * size, page * size));
+    }
     const status = /\/commits\/([0-9a-f]{40})\/status$/.exec(path);
     if (status) {
       const sha = status[1] ?? '';
