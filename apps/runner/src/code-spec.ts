@@ -50,6 +50,8 @@ export class CodeSpec {
     readonly repoId: string | null = null,
     /** 프로젝트 지도 만들기 일인가 (payload.code.map, docs/운영.md 13.2 P2): 지시문에 틀 project-map을 더한다 */
     readonly mapsProject: boolean = false,
+    /** 읽기만 하는 일인가 (payload.code.read, G4 저장소 분석 2026-12-06): 검사 · 올리기 · PR 없이 AI의 답이 결과다 */
+    readonly readOnly: boolean = false,
   ) {}
 
   /** 이 일에 쓸 명령으로 바꾼 것 (CodeEnv가 저장소 설정 → 프로젝트 → 선언에서 읽은 값 순서로 정한다) */
@@ -63,6 +65,7 @@ export class CodeSpec {
       CodeSpec.checksOf([...checks]),
       this.repoId,
       this.mapsProject,
+      this.readOnly,
     );
   }
 
@@ -83,6 +86,7 @@ export class CodeSpec {
       CodeSpec.checksOf(code.checks ?? []),
       CodeSpec.repoIdOf(repo.id),
       code.map === true,
+      code.read === true,
     );
   }
 
@@ -112,6 +116,8 @@ export class CodeSpec {
 
   /** AI에게 주는 단락 (틀 code). 주소에는 자격이 없다 */
   brief(prompts: PromptPack): string {
+    // 읽기만 하는 일 (G4): 고칠 곳 · 검사 대신 읽기 단락
+    if (this.readOnly) return prompts.fill('code-read', { repo: this.repoUrl, base: this.base });
     return prompts.fill('code', {
       repo: this.repoUrl,
       base: this.base,

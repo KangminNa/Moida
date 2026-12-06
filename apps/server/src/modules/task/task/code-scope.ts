@@ -22,6 +22,8 @@ export class CodeScope {
     /** 같은 저장소인지 비교하는 값: 소문자, 끝의 `/`와 `.git`을 뺀 주소 */
     readonly repo: string,
     readonly paths: readonly string[],
+    /** 읽기만 하는 일 (payload.code.read, G4 저장소 분석): 고치지 않아 다른 일과 겹치지 않는다 */
+    readonly readOnly: boolean = false,
   ) {}
 
   /** 작업 payload의 code에서. 저장소 주소나 경로가 없으면 null (code 작업이 아니거나 모양이 틀림) */
@@ -32,7 +34,12 @@ export class CodeScope {
     if (typeof repo?.url !== 'string' || !Array.isArray(paths)) return null;
     const clean = paths.filter((p): p is string => typeof p === 'string').map(CodeScope.normal);
     if (clean.length === 0) return null;
-    return new CodeScope(code as Record<string, unknown>, CodeScope.repoKey(repo.url), clean);
+    return new CodeScope(
+      code as Record<string, unknown>,
+      CodeScope.repoKey(repo.url),
+      clean,
+      (code as { read?: unknown }).read === true,
+    );
   }
 
   /**
@@ -58,12 +65,14 @@ export class CodeScope {
     const outside = clean.filter((p) => !this.paths.some((mine) => CodeScope.contains(mine, p)));
     if (outside.length > 0)
       throw new RuleViolation(`이 작업의 고칠 수 있는 곳 밖이에요: ${outside.join(', ')}`);
-    return new CodeScope(this.code, this.repo, clean);
+    return new CodeScope(this.code, this.repo, clean, this.readOnly);
   }
 
   /** 같은 저장소에서 경로가 겹치는가 */
   overlaps(other: CodeScope): boolean {
     return (
+      !this.readOnly &&
+      !other.readOnly &&
       this.repo === other.repo &&
       this.paths.some((a) =>
         other.paths.some((b) => CodeScope.contains(a, b) || CodeScope.contains(b, a)),

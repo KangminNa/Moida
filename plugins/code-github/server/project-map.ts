@@ -44,7 +44,7 @@ export class MapRequested extends Command<MapInput> {
         `프로젝트 지도 만들기 (${input.name})`,
         MAP_PATHS,
         input.agentId,
-        true,
+        { map: true },
       ),
     );
     return new ConfirmedView(true);

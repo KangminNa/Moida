@@ -15,6 +15,18 @@ describe('CodeScope', () => {
     assert.equal(scope(APP, []), null);
   });
 
+  test('읽기만 하는 일 (G4, code.read)은 저장소 전체여도 어떤 일과도 겹치지 않고, 좁혀도 읽기만이다', () => {
+    const read = CodeScope.of({ code: { repo: { url: APP }, paths: ['.'], read: true } });
+    const write = scope(APP, ['src']);
+    assert.ok(read?.readOnly);
+    assert.ok(read && write && !read.overlaps(write) && !write.overlaps(read));
+    assert.ok(read && !read.overlaps(read));
+    const narrowed = read?.narrowTo(['src']);
+    assert.equal(narrowed?.readOnly, true);
+    assert.equal(narrowed?.toPayload().read, true, '하위 작업도 읽기만');
+    assert.equal(write?.readOnly, false);
+  });
+
   test('같은 저장소는 주소의 대소문자 · 끝의 / · .git과 상관없다', () => {
     const a = scope('https://github.com/Me/App.git', ['src']);
     const b = scope(`${APP}/`, ['src/x']);

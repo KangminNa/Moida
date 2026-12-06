@@ -337,3 +337,16 @@ export class PostQueueView {
     return { reviews: this.reviews };
   }
 }
+
+/** code_analyze의 답 (에이전트에게, G4): 연 읽기 일의 요청 id. 결과는 그 일이 끝나면 작업 화면 · 작업에 */
+export class AnalyzeOpenedView {
+  constructor(private readonly requestId: string) {}
+
+  toJSON() {
+    return {
+      opened: true,
+      request_id: this.requestId,
+      note: '읽기만 하는 코드 작업을 열었어요 (승인 · PR 없음). 끝나면 답(분석)이 그 작업의 결과로 남아요',
+    };
+  }
+}

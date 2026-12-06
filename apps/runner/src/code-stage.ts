@@ -2,6 +2,7 @@ import { writeFile } from 'node:fs/promises';
 import type { AgentUser } from './agent-user';
 import { CodeEnv } from './code-env';
 import { CodeMergeAsk, type PullApproval } from './code-merge-ask';
+import { CodePatch } from './code-patch';
 import { CodeReport } from './code-report';
 import { CodeSpec, CodeSpecProblem } from './code-spec';
 import { ForgePulls, PullRefused } from './forge-pulls';
@@ -40,11 +41,10 @@ import { StageCheck } from './stage-check';
 export class CodeStage implements SandboxStage {
   private static readonly SETUP_MS = 15 * 60_000;
   private static readonly CHECK_MS = 10 * 60_000;
-  private static readonly PATCH_MS = 2 * 60_000;
-  /** 한 번에 올리는 변경의 한도 */
-  private static readonly PATCH_MAX = 20 * 1024 * 1024;
   private static readonly PUSH_TRIES = 3;
   private static readonly SUMMARY_MAX = 4_000;
+  /** 읽기만 하는 일의 답 (G4): 분석이라 요약보다 길게 */
+  private static readonly READ_MAX = 20_000;
   /** 바꾼 파일이 없어도 done이다 (결과물은 덤) */
   readonly needsOutputs = false;
 
@@ -217,6 +217,8 @@ export class CodeStage implements SandboxStage {
   async check(signal: AbortSignal, note: (event: RunEvent) => void): Promise<StageCheck[]> {
     const { spec, room, redactor } = this;
     if (!spec || !room || !redactor) throw new Error('준비하지 않은 코드 작업이에요');
+    // 읽기만 하는 일 (G4)은 바꾼 것이 없어 검사하지 않는다
+    if (spec.readOnly) return [];
     // after_change → 검증 묶음 → before_finish (P5). 그만두게 하면 돌린 데까지
     const steps = this.steps.finish(spec.checks);
     const opts = { timeoutMs: CodeStage.CHECK_MS, signal, note, redactor, stopOnFail: false };
@@ -235,8 +237,14 @@ export class CodeStage implements SandboxStage {
     if (!spec || !room || !repo) throw new Error('준비하지 않은 코드 작업이에요');
     const failed = (error: string) => RunEnding.submit(error, RunResult.failed(error, redactor));
 
+    // 읽기만 하는 일 (G4 저장소 분석): 바뀐 것을 모으지도 올리지도 않는다. AI의 답(분석)이 결과다
+    if (spec.readOnly) {
+      const answer = summary.trim().slice(0, CodeStage.READ_MAX);
+      if (!answer) return failed('분석한 답이 없어요');
+      return RunEnding.submit('읽었어요', RunResult.done(answer, redactor));
+    }
     // 바뀐 것: agent 권한으로 사본에서 기준 커밋과의 차이를 patch 하나로 (러너는 AI의 .git에서 git을 돌리지 않는다)
-    const patch = await this.patchOf(room, repo.baseSha, signal);
+    const patch = await CodePatch.of(this.agent, room, repo.baseSha, signal);
     if (signal.aborted) return RunEnding.quiet('바뀐 것을 모으다 그만뒀어요');
     if (typeof patch === 'string') return failed(patch);
     // 토큰을 쓰기 전에: AI가 띄워 둔 프로세스가 하나도 남지 않게
@@ -367,37 +375,6 @@ export class CodeStage implements SandboxStage {
     } catch (error) {
       this.log.info(`${this.job.taskId}: 작업 자리를 지우지 못했어요: ${(error as Error).message}`);
     }
-  }
-
-  /** agent 권한으로 만든 patch. 실패면 그 이유 글 */
-  private async patchOf(
-    room: SandboxRoom,
-    base: string,
-    signal: AbortSignal,
-  ): Promise<Buffer | string> {
-    const options = { cwd: room.workDir, env: room.env(), timeoutMs: CodeStage.PATCH_MS, signal };
-    const added = await this.agent.exec('git', ['add', '-A'], options);
-    if (!added.ok) return `바뀐 것을 모으지 못했어요 (git add ${added.how}): ${added.tail}`;
-    const diff = await this.agent.exec(
-      'git',
-      [
-        '-c',
-        'core.quotePath=false',
-        'diff',
-        '--cached',
-        '--binary',
-        '--no-color',
-        '--no-ext-diff',
-        '--no-renames',
-        base,
-      ],
-      { ...options, stdoutMax: CodeStage.PATCH_MAX },
-    );
-    if (diff.ok && diff.stdout === null)
-      return `바뀐 것이 너무 커서 올리지 않았어요 (${CodeStage.PATCH_MAX / 1024 / 1024}MB 넘음)`;
-    if (!diff.ok || diff.stdout === null)
-      return `바뀐 것을 모으지 못했어요 (git diff ${diff.how}): ${diff.tail}`;
-    return diff.stdout;
   }
 
   /** 잠깐 닿지 못하면 몇 번 더. 끝내 안 되면 그 이유 (AI의 일을 처음부터 다시 하지 않게 실패로 끝낸다) */

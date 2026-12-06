@@ -38,6 +38,18 @@ describe('코드 작업의 저장소 정보', () => {
     refused({ repo: { ...good.repo, id: 7 } }, '숫자 id');
   });
 
+  test('읽기만 하는 일 (G4): code.read면 readOnly, 단락은 고칠 곳 · 검사 대신 읽기 (명령을 바꿔도 그대로)', () => {
+    assert.equal(spec().readOnly, false);
+    const read = spec({ read: true, paths: ['.'] });
+    assert.equal(read.readOnly, true);
+    assert.equal(read.withCommands(null, []).readOnly, true);
+    const brief = read.brief(REPO_PROMPTS);
+    assert.match(brief, /읽기만 합니다/);
+    assert.match(brief, /PR도 없습니다/);
+    assert.doesNotMatch(brief, /고칠 수 있는 곳/);
+    assert.equal(spec({ read: 'yes' }).readOnly, false, 'true만');
+  });
+
   test('고쳐도 되는 곳: 폴더 아래 전부와 파일 하나. 이름이 비슷한 이웃은 아니다', () => {
     const s = spec();
     assert.equal(s.allows('apps/server/src/modules/app/post/post.ts'), true);

@@ -1,5 +1,5 @@
 import { BasePlugin, type PluginContext } from '../../../apps/server/src/plugin-api';
-import { AskTask, DropAsked, GetAsk, ListAgentRepos, StartAsked } from './asks';
+import { AnalyzeRepo, AskTask, DropAsked, GetAsk, ListAgentRepos, StartAsked } from './asks';
 import { ClaimChecks, ReportChecks } from './ci';
 import { CiJob } from './ci.job';
 import { ForgeSource } from './forge.gateway';
@@ -52,6 +52,7 @@ export default class CodeGithubPlugin extends BasePlugin {
     // 코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 결재 code.task.start → 승인되면 코드 작업을 연다
     moida.addOperation(new ListAgentRepos());
     moida.addOperation(new AskTask());
+    moida.addOperation(new AnalyzeRepo());
     moida.addOperation(new GetAsk());
     moida.onEvent('task.approval.granted', new StartAsked());
     // 프로젝트 지도 만들기 (P2): 코어의 요청을 받아 설계 에이전트의 코드 작업을 연다

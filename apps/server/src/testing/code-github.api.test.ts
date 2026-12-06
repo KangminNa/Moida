@@ -736,6 +736,47 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
     assert.equal(archived.body.code, 'rule_violation');
   });
 
+  test('code_analyze (G4): 승인 없이 읽기만 하는 코드 작업(저장소 전체 · code.read · room_id)을 바로 열고, 같은 요청은 하나', async () => {
+    const repo = await newRepo();
+    const { token } = await partnerToken();
+    const roomId = randomUUID();
+    const args = {
+      request_id: `analyze-${randomUUID().slice(0, 8)}`,
+      repo_id: repo.id,
+      question: '예약 화면을 더하려면 어디를 고치나',
+      room_id: roomId,
+    };
+    const opened = await tool(token, 'code_analyze', args);
+    assert.equal(opened.ok, true, JSON.stringify(opened.body));
+    assert.equal(opened.body.opened, true);
+    assert.equal((await tool(token, 'code_analyze', args)).ok, true);
+    await drain();
+    const rows = await api.service(Database).sql<{ kind: string; status: string; payload: Json }[]>`
+      SELECT kind, status, payload FROM task.tasks WHERE request_id = ${String(opened.body.request_id)}`;
+    assert.equal(rows.length, 1, '같은 request_id는 작업 하나');
+    const [task] = rows;
+    assert.equal(task?.kind, 'code');
+    const code = task?.payload.code as Json;
+    assert.deepEqual([code.read, code.paths], [true, ['.']]);
+    assert.equal(task?.payload.room_id, roomId);
+    const approvals = ok(await api.get('/api/approvals?status=pending', owner)) as {
+      approvals?: Json[];
+    };
+    assert.ok(
+      !(approvals.approvals ?? []).some(
+        (a) => a.action === 'code.task.start' && JSON.stringify(a).includes('예약 화면'),
+      ),
+      '승인을 올리지 않는다',
+    );
+    ok(
+      await api.request('POST', `${BASE}/repos/${repo.id}/archive`, owner, {
+        version: repo.version,
+      }),
+    );
+    const archived = await tool(token, 'code_analyze', { ...args, request_id: 'again' });
+    assert.equal(archived.body.code, 'rule_violation');
+  });
+
   test('요청 보기는 주인만 (방문자 · write 기기는 못 본다)', async () => {
     const repo = await newRepo();
     const { token } = await partnerToken();

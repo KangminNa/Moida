@@ -12,7 +12,13 @@ import {
 import { checkPaths, codeTaskRequested, PATH_MAX, PATHS_MAX, repoOf } from './code-task';
 import { repos, taskAsks } from './schema';
 import type { TaskAskRow } from './tables';
-import { AgentRepoListView, ConfirmedView, TaskAskedView, TaskAskView } from './views';
+import {
+  AgentRepoListView,
+  AnalyzeOpenedView,
+  ConfirmedView,
+  TaskAskedView,
+  TaskAskView,
+} from './views';
 
 // 코드 작업 열기 (2026-11-15 C, 기획서 결정): 대화의 에이전트가 코드 작업을 요청하고, 관리자가 승인하면 연다.
 //   에이전트(작업 토큰): code_repos(저장소 목록) → code_ask_task(요청 한 줄) → 능력 도구 code_task_start(결재 code.task.start, 대상 code_github_ask)
@@ -191,5 +197,43 @@ export class DropAsked extends AskDecision {
       { id: input.targetId, space_id: input.spaceId, status: ASKED },
     );
     return new ConfirmedView(true);
+  }
+}
+
+type AnalyzeInput = { requestId: string; repoId: string; question: string; roomId: string | null };
+
+/**
+ * code_analyze (작업 토큰, G4 저장소 분석 2026-12-06, docs/코드작업.md 9e): 저장소를 읽기만 하는 코드 작업을 바로 연다.
+ * 승인이 없다: 고치지도 올리지도 않고(러너가 patch · push · PR을 하지 않는다, payload.code.read) 답(분석)만 남아서다.
+ * 저장소 전체를 읽고 다른 코드 일과 겹쳐도 막지 않는다 (코어 CodeScope). 같은 에이전트의 같은 request_id는 작업 하나
+ */
+export class AnalyzeRepo extends Command<AnalyzeInput> {
+  readonly name = 'analyzeRepo';
+  readonly allow = Actor.AGENT;
+
+  input(raw: unknown): AnalyzeInput {
+    const room = (raw as { room_id?: unknown } | null)?.room_id;
+    return this.fields(raw, (f) => ({
+      requestId: f.text('request_id', 100),
+      repoId: f.uuid('repo_id'),
+      question: f.text('question', 20_000),
+      roomId: room === undefined || room === null ? null : f.uuid('room_id'),
+    }));
+  }
+
+  async run(work: Work, actor: Actor, input: AnalyzeInput): Promise<AnalyzeOpenedView> {
+    const space = actor.requireSpace();
+    const askedBy = actor.id;
+    if (!askedBy) throw new RuleViolation('에이전트의 일에서만 요청해요');
+    const repo = await repoOf(work, space, input.repoId);
+    if (repo.archived_at) throw new RuleViolation('보관한 저장소는 읽지 않아요');
+    const requestId = `code-github:analyze:${askedBy}:${input.requestId}`;
+    work.record(
+      codeTaskRequested(space, repo, requestId, `저장소 분석: ${input.question}`, ['.'], null, {
+        read: true,
+        roomId: input.roomId,
+      }),
+    );
+    return new AnalyzeOpenedView(requestId);
   }
 }
