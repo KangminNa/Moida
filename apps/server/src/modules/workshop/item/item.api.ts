@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   Param,
   Post,
   Query,
@@ -22,6 +23,7 @@ import {
   FromOutputInput,
   ItemIdInput,
   LinkInput,
+  PenpotApplyInput,
   PenpotImportInput,
   PostInput,
   UploadInput,
@@ -48,6 +50,8 @@ import { PenpotImportService } from './penpot-import.service';
 //        ?page=N                          → 카드뉴스 판의 N번째 장 PNG (W4b)
 //   GET  api/rooms/:id/penpot/files       → { files: [{ fileId, name, revn, modifiedAt, itemId, lastRevn, newer, aiFor }] } (W2d, aiFor W3f-1)
 //   POST api/rooms/:id/penpot/import      { requestId, fileId, note? } → 결과물 (edit 이상, 같은 revn 409 penpot_same)
+//   POST api/room-items/:id/penpot/apply  { requestId, version } → 결과물 (K2c: AI 사본을 본 파일로. 사람 · edit 이상,
+//        422 no_ai_copy · 409 design_busy · penpot_moved · penpot_taken · 502 penpot_apply)
 @Controller('api')
 @UseGuards(SameSiteGuard)
 export class ItemController {
@@ -119,6 +123,16 @@ export class ItemController {
     @Body() body: unknown,
   ): Promise<ItemView> {
     return this.penpot.import(actor, RoomIdInput.from(id).id, PenpotImportInput.from(body));
+  }
+
+  @Post('room-items/:id/penpot/apply')
+  @HttpCode(200)
+  penpotApply(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<ItemView> {
+    return this.penpot.apply(actor, PenpotApplyInput.from(id, body));
   }
 
   @Get('room-items/:id')

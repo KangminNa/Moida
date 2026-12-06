@@ -35,6 +35,8 @@ class FakePenpot {
   /** assets/by-id/<id> → 내용 */
   readonly assets = new Map<string, Buffer>();
   readonly calls: string[] = [];
+  /** 이 파일의 이름 바꾸기는 실패 (K2c 되돌리기 시험) */
+  failRename: string | null = null;
   /** Moda가 남긴 댓글 스레드 (W3f-1) */
   readonly threads: Json[] = [];
   private server: Server | null = null;
@@ -99,7 +101,10 @@ class FakePenpot {
           res.write('event: progress\ndata: {"section":"files"}\n\n');
           return res.end(`event: end\ndata: "${this.origin}/assets/by-id/${id}"\n\n`);
         }
-        send(200, this.handle(method, JSON.parse(body || '{}') as Json));
+        const params = JSON.parse(body || '{}') as Json;
+        if (method === 'rename-file' && params.id === this.failRename)
+          return send(500, { type: 'internal' });
+        send(200, this.handle(method, params));
       });
     });
     await new Promise<void>((done) => this.server?.listen(0, '127.0.0.1', done));
@@ -180,6 +185,12 @@ class FakePenpot {
           return copy;
         }
       throw new Error('없는 파일');
+    }
+    if (method === 'rename-file') {
+      // K2c: 원본 · 사본 이름 맞바꾸기
+      const file = this.fileOf(String(p.id));
+      file.name = p.name;
+      return null;
     }
     if (method === 'create-project') {
       const id = randomUUID();
@@ -719,5 +730,90 @@ describe('AI 디자인 도구 (W3f-1)', () => {
     });
     assert.ok(notDesign);
     assert.match(notDesignText, /Penpot/);
+  });
+});
+
+describe('AI 제안을 본 파일로 적용 (K2c)', () => {
+  test('사람 · 고칠 권한만, 원본을 판으로 남기고 이름을 맞바꿔 사본이 본 파일, 이름 바꾸기 실패는 되돌림', async () => {
+    const setting = ok(await api.get('/api/penpot-settings', owner));
+    ok(
+      await api.request('PUT', '/api/penpot-settings', owner, {
+        token: TOKEN,
+        version: setting.version ?? null,
+      }),
+    );
+    const r = await room('design');
+    const [editor] = await join(r.id, `PenApply${mark}`, 'edit');
+    const [commenter] = await join(r.id, `PenApplyC${mark}`, 'comment');
+    const opened = await openPenpot(r.id, owner);
+    const projectId =
+      new URLSearchParams(new URL(opened.location ?? '').hash.split('?')[1]).get('project-id') ??
+      '';
+    const main = penpot.addFile(projectId, '로그인 화면');
+    const item = ok(
+      await api.request('POST', `/api/rooms/${r.id}/penpot/import`, editor, {
+        requestId: randomUUID(),
+        fileId: main.id,
+      }),
+      201,
+    );
+    const applyOf = (who: TestUser, version: unknown, requestId = randomUUID()) =>
+      api.request('POST', `/api/room-items/${item.id}/penpot/apply`, who, { requestId, version });
+
+    const none = await applyOf(editor, item.version);
+    assert.equal(none.status, 422, none.text);
+    assert.equal(none.json().reason, 'no_ai_copy');
+
+    // AI가 사본을 만들고 그린 것처럼 (W3f-1의 design_files 줄)
+    const copy = penpot.addFile(projectId, '로그인 화면 · AI 제안');
+    copy.revn = 3;
+    await api.service(Database).sql`
+      INSERT INTO workshop.design_files (id, space_id, room_id, item_id, ai_file_id)
+      SELECT ${randomUUID()}, space_id, room_id, id, ${copy.id} FROM workshop.items WHERE id = ${item.id}`;
+    const shown = ok(await api.get(`/api/room-items/${item.id}`, editor));
+    assert.equal((shown.aiCopy as Json)?.fileId, copy.id);
+    assert.equal((shown.aiCopy as Json)?.runs, 0);
+
+    assert.notEqual((await applyOf(commenter, item.version)).status, 200, '댓글 권한');
+    assert.equal((await applyOf(commenter, item.version)).status, 403);
+    const stale = await applyOf(editor, Number(item.version) + 5);
+    assert.equal(stale.status, 409, stale.text);
+
+    // 이름 바꾸기가 실패하면 앞의 것을 되돌리고 502
+    penpot.failRename = copy.id;
+    main.revn = 2;
+    const broken = await applyOf(editor, item.version);
+    assert.equal(broken.status, 502, broken.text);
+    assert.equal(broken.json().reason, 'penpot_apply');
+    assert.equal(main.name, '로그인 화면', '원본 이름 되돌림');
+    assert.equal(copy.name, '로그인 화면 · AI 제안');
+    penpot.failRename = null;
+
+    const before = ok(await api.get(`/api/room-items/${item.id}`, editor));
+    const requestId = randomUUID();
+    const applied = ok(await applyOf(editor, before.version, requestId));
+    assert.equal(applied.penpotFileId, copy.id, '결과물이 사본을 가리킨다');
+    assert.equal(applied.aiCopy, null);
+    assert.equal(applied.title, '로그인 화면');
+    assert.deepEqual(
+      (applied.versions as Json[]).map((v) => [v.n, v.penpotRevn, v.note]),
+      [
+        [3, 3, 'AI 제안 적용'],
+        [2, 2, ''],
+        [1, 1, ''],
+      ],
+      '바뀐 원본을 먼저 판으로 남기고 사본의 판',
+    );
+    assert.equal(copy.name, '로그인 화면');
+    assert.match(String(main.name), /^로그인 화면 · 이전 \(\d{4}-\d{2}-\d{2}\)$/);
+    const again = ok(await applyOf(editor, before.version, requestId));
+    assert.equal((again.versions as Json[]).length, 3, '같은 requestId는 처음 결과');
+    const [row] = await api.service(Database).sql<
+      { applied_by_kind: string; replaced_file_id: string }[]
+    >`SELECT applied_by_kind, replaced_file_id FROM workshop.design_files WHERE item_id = ${item.id}`;
+    assert.deepEqual([row?.applied_by_kind, row?.replaced_file_id], ['member', main.id]);
+    const twice = await applyOf(owner, applied.version);
+    assert.equal(twice.status, 422, '적용한 뒤에는 새 사본이 없다');
+    assert.equal(twice.json().reason, 'no_ai_copy');
   });
 });

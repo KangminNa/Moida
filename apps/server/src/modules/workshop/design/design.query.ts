@@ -34,7 +34,7 @@ export class DesignQuery extends BaseQuery {
     if (!item) throw new NotFound('없는 결과물이에요');
     if (item.kind !== 'penpot' || !item.penpot_file_id)
       throw new RuleViolation('Penpot에서 가져온 결과물에서만 그려요').because('not_design');
-    const file = await this.row(designFiles, { item_id: item.id });
+    const file = await this.row(designFiles, { item_id: item.id, applied_at: null });
     return { seat, item, aiFileId: file?.ai_file_id ?? null };
   }
 

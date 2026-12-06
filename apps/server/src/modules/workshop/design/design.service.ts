@@ -3,7 +3,6 @@ import {
   type Actor,
   AgentLogins,
   BaseService,
-  Conflict,
   Database,
   ExternalFailure,
   type McpRemoteResult,
@@ -26,11 +25,8 @@ import { DesignRun } from './design-run';
 // Penpot · 브라우저 호출은 트랜잭션 밖이고, 실행 기록만 짧은 트랜잭션으로 남긴다
 @Injectable()
 export class DesignService extends BaseService {
-  /** 탭을 기다리는 가장 긴 시간 */
-  private static readonly WAIT_MS = 60_000;
   /** 파일을 새로 열고 플러그인이 붙기를 기다리는 시간 */
   private static readonly READY_MS = 30_000;
-  private queue: Promise<unknown> = Promise.resolve();
 
   constructor(
     db: Database,
@@ -133,7 +129,7 @@ export class DesignService extends BaseService {
     const keys = await this.penpotQuery.moda(actor, room.space_id);
     const aiFileId = target.aiFileId ?? (await this.copy(keys.owner, target));
     const origin = this.penpot.workspaceUrl(String(room.penpot_team_id), aiFileId);
-    return this.exclusive(async () => {
+    return this.browser.exclusive(async () => {
       const opened = await this.browser.openDesign(new URL(origin).origin, origin, (url) => {
         const ticketed = new URL(url);
         ticketed.searchParams.set('agent_ticket', this.logins.issue(room.space_id, new Date()));
@@ -178,32 +174,5 @@ export class DesignService extends BaseService {
     throw new ExternalFailure(
       'Penpot MCP 플러그인이 붙지 않았어요 (서버 브라우저의 Moda 탭)',
     ).because('design_tab');
-  }
-
-  /** Moda 탭은 하나라 줄을 세운다. 60초 넘게 기다리면 409 design_busy */
-  private async exclusive<T>(work: () => Promise<T>): Promise<T> {
-    const before = this.queue;
-    let release = () => {};
-    const mine = new Promise<void>((done) => {
-      release = done;
-    });
-    this.queue = before.then(() => mine);
-    let clock: NodeJS.Timeout | undefined;
-    const timer = new Promise<false>((done) => {
-      clock = setTimeout(() => done(false), DesignService.WAIT_MS);
-    });
-    const got = await Promise.race([before.then(() => true as const), timer]);
-    clearTimeout(clock);
-    if (!got) {
-      void before.then(release);
-      throw new Conflict('다른 디자인 일이 Penpot을 쓰고 있어요. 잠시 뒤 다시 해 주세요').because(
-        'design_busy',
-      );
-    }
-    try {
-      return await work();
-    } finally {
-      release();
-    }
   }
 }

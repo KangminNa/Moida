@@ -68,6 +68,12 @@ export class Item extends TableEntity<ItemRow, ItemNew> {
     return this.row.room_id;
   }
 
+  /** Penpot 결과물의 본 파일 (K2c 적용의 비교). Penpot이 아니면 422 */
+  get penpotFileId(): string {
+    this.assertKind('penpot');
+    return this.row.penpot_file_id as string;
+  }
+
   /** 이번 저장에 넣을 새 판 (저장소의 saveParts) */
   get addedVersion(): ItemVersionNew | null {
     return this.added;
@@ -205,6 +211,12 @@ export class Item extends TableEntity<ItemRow, ItemNew> {
       note,
       now,
     );
+  }
+
+  /** Penpot 결과물의 본 파일을 바꾼다 (K2c: AI 사본을 본 파일로 적용). 판은 따로 snapshot으로 */
+  adopt(penpotFileId: string): void {
+    this.assertKind('penpot');
+    this.put('penpot_file_id', penpotFileId);
   }
 
   /** 코드 작업의 링크 판 (C): PR · 미리 보기 · 브랜치. 값은 ItemLink.check를 지난 것 */

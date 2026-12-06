@@ -180,6 +180,24 @@ export class PenpotImportInput extends BaseRequest {
   }
 }
 
+/** AI 사본을 본 파일로 적용 (POST api/room-items/:id/penpot/apply, K2c) */
+export class PenpotApplyInput extends BaseRequest {
+  private constructor(
+    readonly id: string,
+    readonly requestId: string,
+    readonly version: number,
+  ) {
+    super();
+  }
+
+  static from(id: string, body: unknown): PenpotApplyInput {
+    return BaseRequest.read(
+      { ...(body as object), id },
+      (f) => new PenpotApplyInput(f.uuid('id'), f.uuid('requestId'), f.version()),
+    );
+  }
+}
+
 /** 결과물 · 판 · 댓글의 id (경로) */
 export class ItemIdInput extends BaseRequest {
   private constructor(readonly id: string) {

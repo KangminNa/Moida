@@ -7,6 +7,7 @@ import { RoomSeat } from '../room/room-seat.policy';
 import { comments, items, suggestions } from '../workshop.schema';
 import type {
   CommentRow,
+  DesignFileRow,
   ItemRow,
   ItemVersionRow,
   ReviewRow,
@@ -24,6 +25,8 @@ import {
 } from './item.view';
 import { ItemFiles } from './item-files.policy';
 
+/** 적용하지 않은 AI 사본 (design_files 줄 + 실행 수) */
+type AiCopyLine = Pick<DesignFileRow, 'created_at'> & { file_id: string; runs: number };
 /** 제안 한 줄 (목록에서는 body가 null) */
 type SuggestionLine = Omit<SuggestionRow, 'body'> & { body: string | null };
 
@@ -136,8 +139,9 @@ export class ItemQuery extends BaseQuery {
       rows.map((i) => i.id),
       false,
     );
+    const copies = await this.aiCopies(rows.map((i) => i.id));
     return new ItemBoardView(
-      rows.map((i) => ItemQuery.viewOf(i, versions, open)),
+      rows.map((i) => ItemQuery.viewOf(i, versions, open, copies)),
       notes.map((c) => new CommentView(c)),
     );
   }
@@ -151,6 +155,7 @@ export class ItemQuery extends BaseQuery {
       item,
       await this.lines([item.id], true),
       await this.openOf([item.id], true),
+      await this.aiCopies([item.id]),
     );
   }
 
@@ -248,39 +253,6 @@ export class ItemQuery extends BaseQuery {
     return rows.map((r) => r.hash);
   }
 
-  /** 작업의 Penpot 결과물: 파일 id → 결과물 · 마지막 판의 revn (W2d 가져오기 목록) */
-  async penpotItems(
-    actor: Actor,
-    roomId: string,
-  ): Promise<
-    Map<string, { itemId: string | null; lastRevn: number | null; aiFor: string | null }>
-  > {
-    const seat = await this.rooms.seat(actor, roomId, false);
-    const rows = await this.sql<{ file: string; item: string; revn: number | null }[]>`
-      SELECT i.penpot_file_id AS file, i.id AS item,
-        (SELECT v.penpot_revn FROM workshop.item_versions v
-          WHERE v.item_id = i.id ORDER BY v.n DESC LIMIT 1) AS revn
-      FROM workshop.items i
-      WHERE i.room_id = ${seat.room.id} AND i.penpot_file_id IS NOT NULL`;
-    // AI의 사본 파일 "<이름> · AI 제안" (W3f-1): 목록에서 어느 결과물의 사본인지 보인다
-    const copies = await this.sql<{ file: string; item: string }[]>`
-      SELECT ai_file_id AS file, item_id AS item FROM workshop.design_files
-      WHERE room_id = ${seat.room.id}`;
-    const known = new Map(
-      rows.map((r) => [
-        r.file,
-        { itemId: r.item as string | null, lastRevn: r.revn, aiFor: null as string | null },
-      ]),
-    );
-    for (const c of copies)
-      known.set(c.file, {
-        itemId: known.get(c.file)?.itemId ?? null,
-        lastRevn: known.get(c.file)?.lastRevn ?? null,
-        aiFor: c.item,
-      });
-    return known;
-  }
-
   /** 판들 (새것부터). withBody가 아니면 본문 없이 */
   private lines(itemIds: readonly string[], withBody: boolean): Promise<VersionLine[]> {
     return this.sql<VersionLine[]>`
@@ -317,10 +289,23 @@ export class ItemQuery extends BaseQuery {
       ORDER BY item_id, created_at`;
   }
 
+  /** 적용하지 않은 Penpot AI 사본과 그 실행 수 (K2c: 결과물 화면 · 작업공간의 "본 파일로 적용") */
+  private async aiCopies(itemIds: readonly string[]): Promise<Map<string, AiCopyLine>> {
+    if (itemIds.length === 0) return new Map();
+    const rows = await this.sql<(AiCopyLine & { item_id: string })[]>`
+      SELECT f.item_id, f.ai_file_id AS file_id, f.created_at,
+        (SELECT count(*)::int FROM workshop.design_runs r
+          WHERE r.item_id = f.item_id AND r.ai_file_id = f.ai_file_id) AS runs
+      FROM workshop.design_files f
+      WHERE f.item_id = ANY(${itemIds as string[]}::uuid[]) AND f.applied_at IS NULL`;
+    return new Map(rows.map((r) => [r.item_id, r]));
+  }
+
   private static viewOf(
     item: ItemRow,
     versions: readonly VersionLine[],
     open: readonly SuggestionLine[],
+    copies: ReadonlyMap<string, AiCopyLine>,
   ): ItemView {
     return new ItemView(
       item,
@@ -346,6 +331,7 @@ export class ItemQuery extends BaseQuery {
             ),
         ),
       open.filter((s) => s.item_id === item.id).map((s) => new SuggestionView(s)),
+      copies.get(item.id) ?? null,
     );
   }
 }

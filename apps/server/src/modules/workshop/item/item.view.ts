@@ -131,16 +131,20 @@ export class ItemView {
     private readonly row: Readonly<ItemRow>,
     private readonly versions: readonly ItemVersionView[],
     private readonly suggestions: readonly SuggestionView[] = [],
+    /** 적용하지 않은 Penpot AI 사본 (K2c, design_files 줄 하나와 그 실행 수). 없으면 null */
+    private readonly aiCopy: { file_id: string; created_at: Date; runs: number } | null = null,
   ) {}
 
   toJSON() {
     const r = this.row;
+    const c = this.aiCopy;
     return {
       id: r.id,
       roomId: r.room_id,
       kind: r.kind,
       title: r.title,
       penpotFileId: r.penpot_file_id,
+      aiCopy: c && { fileId: c.file_id, createdAt: c.created_at.toISOString(), runs: c.runs },
       byKind: r.by_kind,
       byId: r.by_id,
       version: r.version,

@@ -32,6 +32,7 @@ import { ItemQuery } from './item/item.query';
 import { ItemService } from './item/item.service';
 import { ItemExportQuery } from './item/item-export.query';
 import { PenpotImportService } from './item/penpot-import.service';
+import { PenpotItemQuery } from './item/penpot-item.query';
 import { RoomKeyController } from './key/room-key.api';
 import { RoomKeyQuery } from './key/room-key.query';
 import { RoomKeyService } from './key/room-key.service';
@@ -87,6 +88,7 @@ import { WorkshopTools } from './workshop-tools';
     WorkshopArchiveQuery,
     ItemService,
     PenpotImportService,
+    PenpotItemQuery,
     CommentService,
     SuggestionService,
     ReviewQuery,

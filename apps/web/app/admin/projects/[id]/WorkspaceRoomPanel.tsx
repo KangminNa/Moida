@@ -5,9 +5,9 @@ import { api } from '../../../_lib/client-api';
 import { useAction } from '../../../_lib/use-action';
 import { actionLabel, when } from '../../../_task/labels';
 import type { RoomActivity } from '../../../_task/types';
-import { ROOM_KIND_LABELS } from '../../../_workshop/labels';
+import { APPLY_COPY_CONFIRM, ROOM_KIND_LABELS } from '../../../_workshop/labels';
 import { useBoard } from '../../../_workshop/live';
-import type { BoardRoom, Item, Suggestion } from '../../../_workshop/types';
+import type { BoardRoom, Item, ItemBoard, Suggestion } from '../../../_workshop/types';
 import { CHAT_HREF, ROOMS_HREF } from '../../menu';
 import type { WorkspaceHandoffBody } from './WorkspaceHandoffForm';
 import { WorkspaceItems } from './WorkspaceItems';
@@ -68,6 +68,20 @@ export function WorkspaceRoomPanel({
           version: suggestion.version,
         }),
       { done: '제안을 새 버전으로 받음', reload: board.reload },
+    );
+  }
+
+  /** AI 제안을 본 파일로 (K2c): Penpot 결과물에 적용하지 않은 사본이 있을 때 */
+  function applyCopy(item: ItemBoard['items'][number]) {
+    if (!window.confirm(APPLY_COPY_CONFIRM)) return;
+    void applying.run(
+      `apply:${item.id}`,
+      () =>
+        api<Item>('POST', `/api/room-items/${item.id}/penpot/apply`, {
+          requestId: crypto.randomUUID(),
+          version: item.version,
+        }),
+      { done: 'AI 제안을 본 파일로 적용', reload: board.reload },
     );
   }
 
@@ -132,6 +146,7 @@ export function WorkspaceRoomPanel({
             busy={applying.busy !== null}
             onHand={hand}
             onAccept={accept}
+            onApply={applyCopy}
           />
         )}
       </div>

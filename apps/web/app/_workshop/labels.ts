@@ -132,3 +132,7 @@ export const TEMPLATE_KIND_LABELS: Record<TemplateLine['kind'], string> = {
   card: '카드뉴스',
   screen: '화면',
 };
+
+/** AI 사본을 본 파일로 적용하기 전에 묻는 말 (K2c, 결과물 화면 · 작업공간) */
+export const APPLY_COPY_CONFIRM =
+  "지금 본 파일은 '· 이전' 이름으로 남고, AI 제안이 본 파일이 돼요. 적용할까요?";

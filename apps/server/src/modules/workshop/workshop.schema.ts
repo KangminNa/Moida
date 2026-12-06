@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { BriefLineByKind, BriefLineEndedBy, BriefLineSection, CommentByKind, DesignRunActorKind, GrantRole, GrantState, GrantVia, HandoffByKind, ItemByKind, ItemDraftUpdatedByKind, ItemKind, ItemVersionByKind, JoinLinkRole, PenpotMemberRole, PublishByKind, PublishState, ReviewSkipReason, ReviewState, ReviewVerdict, RoomKeyRevokedBy, RoomKind, RoomOpenedBy, RoomRequestState, RoomState, SuggestionByKind, SuggestionClosedByKind, SuggestionState, TemplateKind, TemplateProposalState, TemplateVersionByKind } from './workshop.tables';
+import type { BriefLineByKind, BriefLineEndedBy, BriefLineSection, CommentByKind, DesignFileAppliedByKind, DesignRunActorKind, GrantRole, GrantState, GrantVia, HandoffByKind, ItemByKind, ItemDraftUpdatedByKind, ItemKind, ItemVersionByKind, JoinLinkRole, PenpotMemberRole, PublishByKind, PublishState, ReviewSkipReason, ReviewState, ReviewVerdict, RoomKeyRevokedBy, RoomKind, RoomOpenedBy, RoomRequestState, RoomState, SuggestionByKind, SuggestionClosedByKind, SuggestionState, TemplateKind, TemplateProposalState, TemplateVersionByKind } from './workshop.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const workshopSchema = pgSchema('workshop');
@@ -62,6 +62,10 @@ export const designFiles = workshopSchema.table('design_files', {
   ai_file_id: uuid('ai_file_id').notNull(),
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  applied_at: timestamp('applied_at', { withTimezone: true }),
+  applied_by_kind: text('applied_by_kind').$type<DesignFileAppliedByKind>(),
+  applied_by_id: uuid('applied_by_id'),
+  replaced_file_id: uuid('replaced_file_id'),
 });
 
 /** workshop.design_runs */

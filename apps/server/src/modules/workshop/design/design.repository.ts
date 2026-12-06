@@ -13,9 +13,9 @@ export class DesignFileRepository extends TableRepository<DesignFileRow, DesignF
     return DesignFile.restore(row);
   }
 
-  /** 결과물의 사본 (잠금). 없으면 null */
+  /** 결과물의 적용하지 않은 사본 (잠금). 없으면 null */
   ofItem(itemId: string, lock = false): Promise<DesignFile | null> {
-    return this.findOne({ item_id: itemId }, { lock });
+    return this.findOne({ item_id: itemId, applied_at: null }, { lock });
   }
 }
 

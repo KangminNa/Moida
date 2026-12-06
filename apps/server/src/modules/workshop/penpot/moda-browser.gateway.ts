@@ -1,4 +1,4 @@
-import { ExternalFailure } from '../../platform';
+import { Conflict, ExternalFailure } from '../../platform';
 import { type Send, ServerBrowserGateway } from '../server-browser.gateway';
 
 /** Moda가 Penpot에 들어가 받은 것. MCP 키가 null이면 그 Penpot에는 MCP가 없다 (2.19보다 옛 판) */
@@ -20,6 +20,9 @@ export class ModaBrowserGateway extends ServerBrowserGateway {
   protected override readonly timeoutMs = 75_000;
   /** Moda 탭 (W3f-1): 오래 두는 컨텍스트 · 탭, 열어 둔 파일 주소. 이 프로세스 메모리에만 */
   private design: { contextId: string; targetId: string; url: string } | null = null;
+  /** Moda 탭 줄을 기다리는 가장 긴 시간 */
+  private static readonly WAIT_MS = 60_000;
+  private queue: Promise<unknown> = Promise.resolve();
 
   /** 새 컨텍스트에서 Penpot에 Moda로 로그인해 토큰 · MCP 키를 만든다. ticketed는 받은 승인 주소에 로그인 표를 붙인다 */
   login(penpot: string, ticketed: (authorizeUrl: string) => string): Promise<ModaPenpotLogin> {
@@ -205,5 +208,34 @@ export class ModaBrowserGateway extends ServerBrowserGateway {
     if (out.exceptionDetails) throw new ExternalFailure('Penpot 페이지에서 실패했어요');
     const value = (out.result as { value?: unknown } | undefined)?.value;
     return value && typeof value === 'object' ? (value as Record<string, unknown>) : {};
+  }
+
+  /**
+   * Moda 탭은 하나라 줄을 세운다 (디자인 도구 W3f-1 · 사본 적용 K2c가 함께). 한 프로세스 안, 60초 넘게 기다리면 409 design_busy
+   */
+  async exclusive<T>(work: () => Promise<T>): Promise<T> {
+    const before = this.queue;
+    let release = () => {};
+    const mine = new Promise<void>((done) => {
+      release = done;
+    });
+    this.queue = before.then(() => mine);
+    let clock: NodeJS.Timeout | undefined;
+    const timer = new Promise<false>((done) => {
+      clock = setTimeout(() => done(false), ModaBrowserGateway.WAIT_MS);
+    });
+    const got = await Promise.race([before.then(() => true as const), timer]);
+    clearTimeout(clock);
+    if (!got) {
+      void before.then(release);
+      throw new Conflict('다른 디자인 일이 Penpot을 쓰고 있어요. 잠시 뒤 다시 해 주세요').because(
+        'design_busy',
+      );
+    }
+    try {
+      return await work();
+    } finally {
+      release();
+    }
   }
 }

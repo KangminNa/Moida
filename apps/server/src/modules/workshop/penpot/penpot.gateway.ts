@@ -94,6 +94,11 @@ export class PenpotGateway extends BaseGateway {
     return id;
   }
 
+  /** 파일 이름 바꾸기 (K2c: AI 사본을 본 파일로 적용할 때 원본 · 사본을 맞바꾼다) */
+  async rename(token: string, fileId: string, name: string): Promise<void> {
+    await this.rpc(token, 'rename-file', { id: fileId, name: name.slice(0, 250) });
+  }
+
   /** 캔버스 댓글 (W3f-1: 원본 파일의 보드 위 자리에, Moda의 토큰으로) */
   async commentOn(
     token: string,

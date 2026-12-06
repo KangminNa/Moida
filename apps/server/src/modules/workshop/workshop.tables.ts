@@ -63,6 +63,9 @@ export interface CommentRow {
 }
 export type CommentNew = Partial<CommentRow> & Pick<CommentRow, 'id' | 'room_id' | 'body' | 'by_kind' | 'space_id'>;
 
+/** workshop.design_files.applied_by_kind (값 목록 CHECK) */
+export const DESIGN_FILE_APPLIED_BY_KIND = ['owner', 'member'] as const;
+export type DesignFileAppliedByKind = (typeof DESIGN_FILE_APPLIED_BY_KIND)[number];
 /** workshop.design_files */
 export interface DesignFileRow {
   id: string;
@@ -72,6 +75,10 @@ export interface DesignFileRow {
   ai_file_id: string;
   version: number;
   created_at: Date;
+  applied_at: Date | null;
+  applied_by_kind: DesignFileAppliedByKind | null;
+  applied_by_id: string | null;
+  replaced_file_id: string | null;
 }
 export type DesignFileNew = Partial<DesignFileRow> & Pick<DesignFileRow, 'id' | 'space_id' | 'room_id' | 'item_id' | 'ai_file_id'>;
 

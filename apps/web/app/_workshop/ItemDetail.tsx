@@ -9,12 +9,20 @@ import type { CardImage } from './CardForm';
 import { CardMaker } from './CardMaker';
 import { EditSide } from './EditSide';
 import { FilePick } from './FilePick';
-import { BY_LABELS, engineLabel, ITEM_KIND_LABELS, reviewLabel } from './labels';
+import { ItemSuggestions } from './ItemSuggestions';
+import {
+  APPLY_COPY_CONFIRM,
+  BY_LABELS,
+  engineLabel,
+  ITEM_KIND_LABELS,
+  reviewLabel,
+} from './labels';
 import { useItem } from './live';
 import type { Comment, Item, Room, Suggestion } from './types';
 import { VersionChecks } from './VersionChecks';
 import { VersionCompare } from './VersionCompare';
 import { VersionPane } from './VersionPane';
+import { VersionPicker } from './VersionPicker';
 
 const CONFLICT = '그사이 새 버전이 생겼어요. 최신 버전을 다시 읽었어요';
 
@@ -116,6 +124,20 @@ export function ItemDetail({
     );
   }
 
+  /** AI 제안을 본 파일로 (K2c, 19.4): 서버가 Penpot의 두 파일 이름을 맞바꾸고 사본을 새 버전으로 */
+  function applyCopy() {
+    if (!it || !window.confirm(APPLY_COPY_CONFIRM)) return;
+    void decide.run(
+      'apply-copy',
+      () =>
+        api<Item>('POST', `/api/room-items/${itemId}/penpot/apply`, {
+          requestId: crypto.randomUUID(),
+          version: it.version,
+        }),
+      { done: 'AI 제안을 본 파일로 적용', reload, conflict: CONFLICT },
+    );
+  }
+
   function upload(file: File) {
     const q = new URLSearchParams({ name: file.name, itemId });
     void save.run(
@@ -190,6 +212,17 @@ export function ItemDetail({
             {writable ? '편집기 열기' : '쓰는 중 보기'}
           </button>
         )}
+        {writable && it.aiCopy && (
+          <button
+            type="button"
+            className="ghost"
+            disabled={decide.busy !== null}
+            onClick={applyCopy}
+            title={`AI 실행 ${it.aiCopy.runs}번`}
+          >
+            AI 제안 · 본 파일로 적용
+          </button>
+        )}
         {writable && it.kind === 'card' && !editing && (
           <button type="button" className="ghost" onClick={() => setEditing(true)}>
             새 버전 찍기
@@ -224,66 +257,22 @@ export function ItemDetail({
       )}
       {!editing && save.problem && <p className="error">{save.problem}</p>}
       {decide.problem && <p className="error">{decide.problem}</p>}
-      {!editing && it.suggestions.length > 0 && (
-        <div className="stack">
-          <p className="note">
-            AI 제안 {it.suggestions.length}개: 같이 쓰기에서 문단마다 받거나 버려요. 원래 글이
-            그대로면 모두 받기로 새 버전이 돼요
-          </p>
-          {writable &&
-            it.suggestions.map((s) => (
-              <div key={s.id} className="row">
-                <small>
-                  {[`v${s.baseN}에서`, s.note, when(s.createdAt)].filter(Boolean).join(' · ')}
-                </small>
-                <button
-                  type="button"
-                  className="small"
-                  disabled={decide.busy !== null || s.baseN !== latest?.n}
-                  title={
-                    s.baseN !== latest?.n ? '새 버전이 생겨 편집기에서 골라 받아요' : undefined
-                  }
-                  onClick={() => acceptSuggestion(s)}
-                >
-                  모두 받기
-                </button>
-              </div>
-            ))}
-        </div>
+      {!editing && (
+        <ItemSuggestions
+          suggestions={it.suggestions}
+          latestN={latest?.n ?? null}
+          writable={writable}
+          busy={decide.busy !== null}
+          onAccept={acceptSuggestion}
+        />
       )}
-      <div className="row">
-        {it.versions.map((v) => (
-          <button
-            key={v.id}
-            type="button"
-            className="chip"
-            aria-pressed={v.id === shown?.id}
-            title={[BY_LABELS[v.byKind], v.note, reviewLabel(v.review), when(v.createdAt)]
-              .filter(Boolean)
-              .join(' · ')}
-            onClick={() => setPicked(v.id)}
-          >
-            v{v.n}
-          </button>
-        ))}
-        {it.versions.length > 1 && (
-          <select
-            className="input small"
-            aria-label="비교할 버전"
-            value={base?.id ?? ''}
-            onChange={(e) => setAgainst(e.target.value || null)}
-          >
-            <option value="">비교 안 함</option>
-            {it.versions
-              .filter((v) => v.id !== shown?.id)
-              .map((v) => (
-                <option key={v.id} value={v.id}>
-                  v{v.n}과 비교
-                </option>
-              ))}
-          </select>
-        )}
-      </div>
+      <VersionPicker
+        versions={it.versions}
+        shownId={shown?.id ?? null}
+        baseId={base?.id ?? null}
+        onPick={setPicked}
+        onAgainst={setAgainst}
+      />
       {shown && base && (
         <VersionCompare
           older={base.n < shown.n ? base : shown}
