@@ -50,6 +50,9 @@ test('기억을 칸마다 · 바뀐 것을 시각 순서로 그린다. room이 �
   );
   assert.match(part, /정한 결정 · 버린 안이 있으면/, '대표가 아니면 짧은 말');
   assert.equal(part.includes('아직 기억이 없습니다'), false);
+  assert.equal(part.includes('조사 글'), false, '브라우저 작업만 조사 글 줄');
+  const browser = JobRoom.from(Json.of({ room: { ...ROOM, kind: 'browser' } }));
+  assert.match(browser?.part(PACK) ?? '', /조사 글\(요약 · 출처 주소 · 화면에서 본 값\)/);
 
   const empty = JobRoom.from(Json.of({ room: { ...ROOM, brief: [], changes: [], since: null } }));
   assert.ok(empty);

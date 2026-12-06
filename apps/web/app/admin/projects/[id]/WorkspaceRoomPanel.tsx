@@ -5,10 +5,12 @@ import { api } from '../../../_lib/client-api';
 import { useAction } from '../../../_lib/use-action';
 import { actionLabel, when } from '../../../_task/labels';
 import type { RoomActivity } from '../../../_task/types';
-import { ITEM_KIND_LABELS, ROOM_KIND_LABELS } from '../../../_workshop/labels';
+import { ROOM_KIND_LABELS } from '../../../_workshop/labels';
 import { useBoard } from '../../../_workshop/live';
-import type { BoardRoom } from '../../../_workshop/types';
+import type { BoardRoom, Item, Suggestion } from '../../../_workshop/types';
 import { CHAT_HREF, ROOMS_HREF } from '../../menu';
+import type { WorkspaceHandoffBody } from './WorkspaceHandoffForm';
+import { WorkspaceItems } from './WorkspaceItems';
 import { workspaceState } from './workspace-state';
 
 /** 결과 칸에 보이는 결과물 수 (새것부터) */
@@ -19,12 +21,16 @@ const SHOWN = 3;
 export function WorkspaceRoomPanel({
   room,
   activity,
+  targets,
 }: {
   room: BoardRoom;
   activity: RoomActivity | null;
+  /** 넘길 수 있는 작업 (같은 프로젝트의 다른 작업) */
+  targets: readonly BoardRoom[];
 }) {
   const board = useBoard(room.id, true);
   const deciding = useAction();
+  const applying = useAction();
   const state = workspaceState(room, activity);
   const items = board.data?.items.slice(0, SHOWN) ?? null;
 
@@ -38,6 +44,30 @@ export function WorkspaceRoomPanel({
         done: decision === 'approve' ? '승인했어요' : '반려했어요',
         conflict: '그사이 승인이 바뀌었어요. 다시 읽었어요',
       },
+    );
+  }
+
+  /** 마지막 버전을 같은 프로젝트의 다른 작업으로 (K2b) */
+  async function hand(body: WorkspaceHandoffBody): Promise<boolean> {
+    const target = targets.find((r) => r.id === body.toRoomId);
+    const res = await applying.run(
+      `hand:${body.itemVersionId}`,
+      () => api('POST', `/api/rooms/${room.id}/handoffs`, body),
+      { done: `${target?.name ?? '작업'}에 넘김` },
+    );
+    return Boolean(res?.ok);
+  }
+
+  /** 제안 모두 받기 (K2b): 원래 글이 그대로일 때만 서버가 새 버전으로. 아니면 편집기에서 문단마다 */
+  function accept(suggestion: Suggestion) {
+    if (!window.confirm('제안 글 전체를 새 버전으로 받을까요? 지난 버전은 그대로 남아요')) return;
+    void applying.run(
+      `accept:${suggestion.id}`,
+      () =>
+        api<Item>('POST', `/api/room-suggestions/${suggestion.id}/accept`, {
+          version: suggestion.version,
+        }),
+      { done: '제안을 새 버전으로 받음', reload: board.reload },
     );
   }
 
@@ -95,44 +125,14 @@ export function WorkspaceRoomPanel({
         ) : items.length === 0 ? (
           <p className="rows-empty">결과물 없음</p>
         ) : (
-          <ul className="ws-items">
-            {items.map((item) => {
-              const last = item.versions[0];
-              const open = item.suggestions.length;
-              return (
-                <li key={item.id}>
-                  <Link href={`${ROOMS_HREF}/${room.id}?item=${item.id}`}>
-                    {last?.mime?.startsWith('image/') && (
-                      // biome-ignore lint/performance/noImgElement: 로그인 쿠키로 받는 버전 파일이라 Next의 이미지 최적화를 거치지 않는다
-                      <img src={`/api/room-versions/${last.id}/file`} alt="" />
-                    )}
-                    <b className="clamp-1">{item.title}</b>
-                    <small>
-                      {[
-                        ITEM_KIND_LABELS[item.kind],
-                        last ? `v${last.n}` : '버전 없음',
-                        last ? when(last.createdAt) : null,
-                        open > 0 ? `열린 제안 ${open}` : null,
-                        last?.review?.verdict ? `검토 ${last.review.verdict}` : null,
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </small>
-                  </Link>
-                  {last?.link && (
-                    <a
-                      className="ghost small"
-                      href={last.link.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      {last.link.kind === 'pull_request' ? 'PR 열기' : '링크 열기'}
-                    </a>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+          <WorkspaceItems
+            roomId={room.id}
+            items={items}
+            targets={targets}
+            busy={applying.busy !== null}
+            onHand={hand}
+            onAccept={accept}
+          />
         )}
       </div>
 
@@ -168,13 +168,14 @@ export function WorkspaceRoomPanel({
         </div>
       )}
       {deciding.problem && <p className="error">{deciding.problem}</p>}
+      {applying.problem && <p className="error">{applying.problem}</p>}
 
       <footer className="row ws-actions">
         <Link className="small" href={`${CHAT_HREF}?room=${room.id}`}>
           수정 요청
         </Link>
         <Link className="small" href={`${ROOMS_HREF}/${room.id}?tab=handoffs`}>
-          다른 작업으로 넘기기
+          넘김 기록
         </Link>
       </footer>
     </section>

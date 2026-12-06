@@ -1,4 +1,5 @@
 import { TableRepository } from '../../platform';
+import type { LastPost } from '../suggestion/suggestion';
 import { cardPages, items, itemVersions, suggestions } from '../workshop.schema';
 import type { ItemRow } from '../workshop.tables';
 import { Item } from './item';
@@ -25,6 +26,20 @@ export class ItemRepository extends TableRepository<ItemRow, Item> {
     const [row] = await this.sql<{ n: number }[]>`
       SELECT count(*)::int AS n FROM workshop.suggestions WHERE item_id = ${itemId} AND state = 'open'`;
     return row?.n ?? 0;
+  }
+
+  /**
+   * 글의 마지막 판과, 같이 쓰기 초안이 그 판 뒤에 바뀌었는가 (제안 모두 받기, K2b). 결과물을 잠근 뒤에 부른다.
+   * 버전 저장 직후 편집기가 문서에 판 번호를 적어 초안이 조금 늦게 바뀌므로 30초는 같은 때로 본다
+   */
+  async lastPost(itemId: string): Promise<LastPost> {
+    const [row] = await this.sql<LastPost[]>`
+      SELECT v.n, v.body, coalesce(d.updated_at > v.created_at + interval '30 seconds', false) AS draft_ahead
+      FROM workshop.item_versions v
+      LEFT JOIN workshop.item_drafts d ON d.item_id = v.item_id
+      WHERE v.item_id = ${itemId}
+      ORDER BY v.n DESC LIMIT 1`;
+    return row ?? { n: 0, body: null, draft_ahead: false };
   }
 
   /** 다음 판 번호. 결과물을 잠근 뒤에 부른다 (새 결과물이면 1) */

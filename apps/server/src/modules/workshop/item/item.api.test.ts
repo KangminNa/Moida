@@ -109,9 +109,9 @@ describe('결과물 · 판', () => {
     const board = ok(await api.get(`/api/rooms/${r.id}/board`, owner));
     assert.equal(board.items.length, 1);
     assert.equal(board.items[0].versions[0].body, null);
-    // 글은 디자인 · 글 작업에만 (C): 브라우저 작업에는 422
+    // 브라우저 작업도 글(조사 글)을 받는다 (K2b, 19.4). 코드 작업만 422
     const browser = await room('browser');
-    assert.equal((await post(browser.id, owner)).json().reason, 'room_kind');
+    assert.equal((await post(browser.id, owner)).status, 201);
   });
 
   test('파일: 받는 형식만, 그림은 바로 보고 HTML 시안은 디자인 작업에서 view=1일 때만 격리', async () => {

@@ -26,3 +26,20 @@ export class CloseSuggestionInput extends BaseRequest {
     );
   }
 }
+
+/** 모두 받기 { version } (K2b): 본 제안의 version */
+export class AcceptSuggestionInput extends BaseRequest {
+  private constructor(
+    readonly id: string,
+    readonly version: number,
+  ) {
+    super();
+  }
+
+  static from(id: string, raw: unknown): AcceptSuggestionInput {
+    return BaseRequest.read(
+      { ...(raw as object), id },
+      (f) => new AcceptSuggestionInput(f.uuid('id'), f.version()),
+    );
+  }
+}

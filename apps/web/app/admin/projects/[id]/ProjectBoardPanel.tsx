@@ -142,6 +142,7 @@ export function ProjectBoardPanel({
               key={picked.id}
               room={picked}
               activity={live.get(picked.id) ?? null}
+              targets={all.filter((r) => r.id !== picked.id)}
             />
           ) : (
             <p className="rows-empty">작업 없음 · 레인의 + 로 만들기</p>

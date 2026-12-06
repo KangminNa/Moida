@@ -1015,6 +1015,10 @@
   margin: 2px 0 0;
 }
 
+.ws-hand select {
+  max-width: 180px;
+}
+
 .ws-actions {
   flex-wrap: wrap;
   gap: 8px;

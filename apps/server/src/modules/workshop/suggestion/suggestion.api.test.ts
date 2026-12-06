@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { MemberSite } from '../../../testing/member-site';
+import { Database } from '../../platform';
 
 // AI 제안 (작업장 W3e-1, docs/작업장.md 14.5): AI가 이미 있는 글에 room_put을 부르면 판이 아니라 제안이 생긴다.
 // 읽기는 결과물(GET api/room-items/:id)의 suggestions, 닫기는 편집 권한 이상인 사람(관리자 · 회원)만.
@@ -154,5 +155,71 @@ describe('AI 제안 (W3e-1)', () => {
       }),
     );
     assert.equal(byOwner.state, 'closed');
+  });
+
+  test('모두 받기 (K2b): 제안 글이 새 버전, 제안은 닫힘. 낡은 제안 · 같이 쓰는 초안은 409', async () => {
+    const { roomId, itemId, editor, token } = await setup();
+    const [, first] = await suggest(token, itemId, '첫 문단을 고침\n\n둘째 문단');
+    const [, second] = await suggest(token, itemId, '다른 안\n\n둘째 문단');
+    const accept = (who: TestUser | undefined, id: string, version = 1) =>
+      api.request('POST', `/api/room-suggestions/${id}/accept`, who, { version });
+
+    const commenter = await member(roomId, 'comment');
+    assert.equal((await accept(commenter, first.suggestion.id)).status, 403);
+    assert.equal((await accept(TestUser.visitor, first.suggestion.id)).status, 401);
+    const outsider = await member((await setup()).roomId, 'edit');
+    assert.equal((await accept(outsider, first.suggestion.id)).status, 404);
+    assert.equal((await accept(editor, first.suggestion.id, 9)).status, 409, '버전이 다름');
+
+    const item = ok(await accept(editor, first.suggestion.id));
+    assert.equal(item.versions.length, 2);
+    assert.equal(item.versions[0].n, 2);
+    assert.equal(item.versions[0].byKind, 'member');
+    assert.equal(item.versions[0].note, '제안 받음 · 다듬음');
+    assert.deepEqual(
+      item.suggestions.map((s: Json) => s.id),
+      [second.suggestion.id],
+    );
+    const latest = ok(await api.get(`/api/room-items/${itemId}`, owner)).versions[0];
+    assert.equal(latest.body, '첫 문단을 고침\n\n둘째 문단');
+    assert.equal((await accept(owner, first.suggestion.id, 2)).status, 409, '이미 닫은 제안');
+
+    const stale = await accept(owner, second.suggestion.id);
+    assert.equal(stale.status, 409, stale.text);
+    assert.equal(stale.json().reason, 'suggestion_stale');
+
+    // 같이 쓰기 초안이 마지막 버전보다 새것이면 덮지 않는다
+    const [, third] = await suggest(token, itemId, '셋째 안');
+    const db = api.service(Database);
+    await db.sql`
+      INSERT INTO workshop.item_drafts (id, item_id, space_id, state, base_n, updated_by_kind, updated_at)
+      SELECT ${randomUUID()}, i.id, i.space_id, '\\x00'::bytea, 2, 'owner', now() + interval '1 minute'
+      FROM workshop.items i WHERE i.id = ${itemId}`;
+    const ahead = await accept(owner, third.suggestion.id);
+    assert.equal(ahead.status, 409, ahead.text);
+    assert.equal(ahead.json().reason, 'draft_ahead');
+  });
+
+  test('브라우저 작업도 조사 글을 받는다 (K2b)', async () => {
+    const make = async (kind: string) =>
+      ok(
+        await api.request('POST', '/api/rooms', owner, {
+          requestId: randomUUID(),
+          kind,
+          name: `조사 ${randomUUID().slice(0, 6)}`,
+        }),
+        201,
+      );
+    const browser = await make('browser');
+    const post = ok(
+      await api.request('POST', `/api/rooms/${browser.id}/posts`, owner, {
+        requestId: randomUUID(),
+        title: '경쟁사 조사',
+        body: '요약\n\n출처: https://example.com',
+      }),
+      201,
+    );
+    assert.equal(post.kind, 'post');
+    assert.equal(post.versions[0].n, 1);
   });
 });

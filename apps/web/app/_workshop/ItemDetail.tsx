@@ -106,6 +106,16 @@ export function ItemDetail({
     );
   }
 
+  /** 제안 모두 받기 (K2b, 19.4): 원래 글이 그대로면 서버가 제안 글 전체를 새 버전으로. 아니면 409로 편집기 안내 */
+  function acceptSuggestion(s: Suggestion) {
+    if (!window.confirm('제안 글 전체를 새 버전으로 받을까요? 지난 버전은 그대로 남아요')) return;
+    void decide.run(
+      `accept:${s.id}`,
+      () => api<Item>('POST', `/api/room-suggestions/${s.id}/accept`, { version: s.version }),
+      { done: '제안을 새 버전으로 받음', reload },
+    );
+  }
+
   function upload(file: File) {
     const q = new URLSearchParams({ name: file.name, itemId });
     void save.run(
@@ -215,9 +225,31 @@ export function ItemDetail({
       {!editing && save.problem && <p className="error">{save.problem}</p>}
       {decide.problem && <p className="error">{decide.problem}</p>}
       {!editing && it.suggestions.length > 0 && (
-        <p className="note">
-          AI 제안 {it.suggestions.length}개: 같이 쓰기에서 문단마다 받거나 버려요
-        </p>
+        <div className="stack">
+          <p className="note">
+            AI 제안 {it.suggestions.length}개: 같이 쓰기에서 문단마다 받거나 버려요. 원래 글이
+            그대로면 모두 받기로 새 버전이 돼요
+          </p>
+          {writable &&
+            it.suggestions.map((s) => (
+              <div key={s.id} className="row">
+                <small>
+                  {[`v${s.baseN}에서`, s.note, when(s.createdAt)].filter(Boolean).join(' · ')}
+                </small>
+                <button
+                  type="button"
+                  className="small"
+                  disabled={decide.busy !== null || s.baseN !== latest?.n}
+                  title={
+                    s.baseN !== latest?.n ? '새 버전이 생겨 편집기에서 골라 받아요' : undefined
+                  }
+                  onClick={() => acceptSuggestion(s)}
+                >
+                  모두 받기
+                </button>
+              </div>
+            ))}
+        </div>
       )}
       <div className="row">
         {it.versions.map((v) => (

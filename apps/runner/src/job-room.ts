@@ -172,6 +172,7 @@ export class JobRoom {
       since:
         this.since === null ? '최근 14일' : `${this.since.slice(0, 16).replace('T', ' ')} 이후`,
       lead: this.lead,
+      browser: this.kind === 'browser',
       templates: this.templates.length === 0 ? null : this.templates.join('\n\n'),
       received: this.received.length === 0 ? null : this.received.join('\n\n'),
     });

@@ -59,10 +59,10 @@ export class RoomSeat {
     if (!this.may(need)) throw new Forbidden('room_role', '이 작업에서 할 수 없는 일이에요');
   }
 
-  /** 글은 디자인 · 글 작업에만 (옛 blog와 design, C: 디자인 작업이 글 작업을 함께 맡는다) */
+  /** 글은 디자인 · 글 · 브라우저 작업에만 (옛 blog와 design, C: 디자인 작업이 글 작업을 함께 맡는다, K2b: 브라우저 작업의 조사 글) */
   assertPosts(): void {
-    if (this.room.kind !== 'blog' && this.room.kind !== 'design')
-      throw new RuleViolation('글은 디자인 · 글 작업에만 써요').because('room_kind');
+    if (this.room.kind === 'code')
+      throw new RuleViolation('글은 디자인 · 브라우저 작업에만 써요').because('room_kind');
   }
 
   /** 링크(PR · 미리 보기 · 브랜치)는 코드 작업에만 (C) */
