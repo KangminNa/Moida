@@ -124,7 +124,7 @@ export function ProjectBoardPanel({
                     {lane.rooms.map((r) => (
                       <WorkspaceRow
                         key={r.id}
-                        href={`${PROJECTS_HREF}/${projectId}?room=${r.id}`}
+                        href={`${PROJECTS_HREF}/${projectId}?tab=board&room=${r.id}`}
                         room={r}
                         activity={live.get(r.id) ?? null}
                         picked={r.id === picked?.id}

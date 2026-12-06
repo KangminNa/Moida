@@ -188,6 +188,12 @@ describe('프로젝트 판', () => {
       b.flow.map((f: Json) => [f.fromKind, f.toKind, f.count]),
       [['design', 'browser', 1]],
     );
+    // 결과물 한 줄 (G1): 보관한 작업은 빼고 결과물마다 마지막 버전
+    assert.deepEqual(
+      b.outputs.map((o: Json) => [o.roomName, o.roomKind, o.itemKind, o.n, o.image, o.link]),
+      [['시안', 'design', 'post', 1, false, null]],
+    );
+    assert.equal(b.outputs[0].versionId, v);
 
     const empty = ok(await board(randomUUID()));
     assert.deepEqual(
@@ -195,5 +201,6 @@ describe('프로젝트 판', () => {
       [0, 0, 0],
     );
     assert.deepEqual(empty.flow, []);
+    assert.deepEqual(empty.outputs, []);
   });
 });

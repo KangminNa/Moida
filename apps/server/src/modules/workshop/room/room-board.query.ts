@@ -2,7 +2,12 @@ import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery } from '../../platform';
 import type { RoomKind } from '../workshop.tables';
 import type { RoomBoardInput } from './room.input';
-import { type BoardFlowRow, type BoardRoomRow, RoomBoardView } from './room-board.view';
+import {
+  type BoardFlowRow,
+  type BoardOutputRow,
+  type BoardRoomRow,
+  RoomBoardView,
+} from './room-board.view';
 
 // 프로젝트 판 읽기 (콘솔 K1, docs/작업장.md 19장). 관리자만. 프로젝트는 task의 것이라 값으로만 보고,
 // 없거나 다른 공간의 프로젝트면 빈 판이다 (작업 목록과 같은 규칙). 보관한 작업은 뺀다
@@ -12,6 +17,8 @@ export class RoomBoardQuery extends BaseQuery {
   static readonly LANES: readonly RoomKind[] = ['browser', 'design', 'code'];
   /** 지금은 만들지 않는 종류: 작업이 남아 있을 때만 레인이 된다 */
   static readonly OLD_LANES: readonly RoomKind[] = ['blog'];
+  /** 결과물 한 줄에 싣는 수 (G1) */
+  static readonly OUTPUTS_MAX = 40;
 
   async board(actor: Actor, req: RoomBoardInput): Promise<RoomBoardView> {
     actor.assertOwner();
@@ -35,6 +42,17 @@ export class RoomBoardQuery extends BaseQuery {
       JOIN workshop.rooms t ON t.id = h.to_room_id
       WHERE h.space_id = ${spaceId} AND f.project_id = ${req.projectId}
       GROUP BY f.kind, t.kind ORDER BY f.kind, t.kind`;
+    // 결과물 한 줄 (G1, 2026-12-06): 프로젝트의 보관하지 않은 작업의 결과물마다 마지막 버전, 최근 것부터
+    const outputs = await this.sql<BoardOutputRow[]>`
+      SELECT i.id AS item_id, i.kind AS item_kind, i.title, i.room_id, r.name AS room_name, r.kind AS room_kind,
+        v.id AS version_id, v.n, v.mime, v.link, v.note, v.by_kind, v.created_at
+      FROM workshop.items i
+      JOIN workshop.rooms r ON r.id = i.room_id
+      JOIN LATERAL (
+        SELECT * FROM workshop.item_versions x WHERE x.item_id = i.id ORDER BY x.n DESC LIMIT 1
+      ) v ON true
+      WHERE r.space_id = ${spaceId} AND r.project_id = ${req.projectId} AND r.state = 'active'
+      ORDER BY v.created_at DESC, v.id DESC LIMIT ${RoomBoardQuery.OUTPUTS_MAX}`;
     const kinds = [
       ...RoomBoardQuery.LANES,
       ...RoomBoardQuery.OLD_LANES.filter((k) => rooms.some((r) => r.kind === k)),
@@ -42,6 +60,7 @@ export class RoomBoardQuery extends BaseQuery {
     return new RoomBoardView(
       kinds.map((kind) => ({ kind, rooms: rooms.filter((r) => r.kind === kind) })),
       flow,
+      outputs,
     );
   }
 }

@@ -14,14 +14,15 @@ import { ProjectBoardPanel } from './ProjectBoardPanel';
 import { ProjectChatPanel } from './ProjectChatPanel';
 import { ProjectEnv } from './ProjectEnv';
 import { type ProjectChanges, ProjectForm } from './ProjectForm';
+import { ProjectHomePanel } from './ProjectHomePanel';
 import { ProjectOverviewPanel } from './ProjectOverviewPanel';
 import { ProjectTabs } from './ProjectTabs';
 import { WorkItemsPanel } from './WorkItemsPanel';
 
 const CONFLICT = '이미 바뀐 프로젝트예요. 최신 내용을 다시 읽었어요';
 
-/** 프로젝트 화면의 탭 (C, docs/작업장.md 17.5 · 콘솔 K1 19장): 작업공간 · 저장소(설정) · 자동화 */
-export type ProjectTab = 'board' | 'setup' | 'automations';
+/** 프로젝트 화면의 탭 (C, docs/작업장.md 17.5 · 콘솔 K1 19장 · G1 19.6): Moda(대화 + 결과물) · 작업 · 저장소(설정) · 자동화 */
+export type ProjectTab = 'home' | 'board' | 'setup' | 'automations';
 
 /** 종류의 이름 */
 const KIND_NAMES: Record<string, string> = {
@@ -37,11 +38,14 @@ export function ProjectPanel({
   id,
   tab,
   roomId,
+  chatId,
 }: {
   id: string;
   tab: ProjectTab;
   /** 작업공간에서 고른 작업 (?room=) */
   roomId: string | null;
+  /** Moda 탭에서 고른 대화 (?chat=, new면 새 대화) */
+  chatId: string | null;
 }) {
   const router = useRouter();
   const project = useProject(id);
@@ -136,6 +140,7 @@ export function ProjectPanel({
         <p className="error">{project.error ?? remove.problem ?? mapping.problem}</p>
       )}
       <ProjectTabs project={p} tab={tab} />
+      {tab === 'home' && <ProjectHomePanel projectId={p.id} chatId={chatId} open={!p.archivedAt} />}
       {tab === 'board' && (
         <>
           <ProjectOverviewPanel projectId={p.id} />
