@@ -86,6 +86,9 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   // 프로젝트 (docs/운영.md 13.2): 관리자만
   'GET /api/projects': 403,
   'GET /api/projects/:id': 403,
+  // 프로젝트의 자동화 · 개요 (작업장.md 17.4 C): 관리자만
+  'GET /api/projects/:id/automations': 403,
+  'GET /api/projects/:id/overview': 403,
   // 일감 (docs/운영.md 13.3 P3): 관리자만
   'GET /api/projects/:projectId/work-items': 403,
   'GET /api/work-items/:id': 403,
