@@ -268,7 +268,8 @@ describe('지시문', () => {
   test('결과물 폴더를 알려 주면 그 폴더와 한도를 담는다', () => {
     assert.equal(job().prompt(REPO_PROMPTS, false).includes('결과물'), false);
     const prompt = job().prompt(REPO_PROMPTS, false, null, '/tmp/run/work/outputs');
-    assert.match(prompt, /만들면 \/tmp\/run\/work\/outputs 바로 아래에 둡니다/);
+    assert.match(prompt, /만든 파일은 \/tmp\/run\/work\/outputs 바로 아래에 둡니다/);
+    assert.match(prompt, /달라고 할 때만 만듭니다/);
     assert.match(prompt, /100MB, 200개까지/);
   });
 

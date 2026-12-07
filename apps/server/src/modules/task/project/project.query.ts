@@ -96,9 +96,20 @@ export class ProjectQuery extends BaseQuery {
 
   /** 그 작업의 프로젝트 id (project_map_save · 훅이 본다: forJob과 같은 줄, 지도가 비어도). 없으면 null */
   async idOfTask(actor: Actor, taskId: string): Promise<string | null> {
+    return (await this.hereOf(actor, taskId))?.id ?? null;
+  }
+
+  /**
+   * 그 작업의 프로젝트 (idOfTask와 같은 줄): 이름 · 종류 · 이은 저장소. Moda 회차의 next_jobs `here`(2026-12-07)가 싣는다.
+   * 코드 작업은 그 저장소를 이은 프로젝트가 먼저, 아니면 맨 위 대화의 프로젝트
+   */
+  async hereOf(
+    actor: Actor,
+    taskId: string,
+  ): Promise<Pick<ProjectRow, 'id' | 'name' | 'kind' | 'repo_id'> | null> {
     // 러너도 묻는다: 일을 빌려 줄 때 그 프로젝트의 훅을 싣는다 (docs/운영.md D28 · 13.5 P5)
     actor.assertCan(actor.can(Actor.RUN) ? Actor.RUN : Actor.AGENT);
-    const [row] = await this.sql<{ id: string }[]>`
+    const [row] = await this.sql<Pick<ProjectRow, 'id' | 'name' | 'kind' | 'repo_id'>[]>`
       WITH RECURSIVE up AS (
         SELECT id, parent_id, payload, 0 AS step FROM task.tasks WHERE id = ${taskId}
         UNION ALL
@@ -106,7 +117,7 @@ export class ProjectQuery extends BaseQuery {
         FROM task.tasks t JOIN up ON t.id = up.parent_id
         WHERE up.step < 10
       )
-      SELECT p.id
+      SELECT p.id, p.name, p.kind, p.repo_id
       FROM task.tasks own
       JOIN (SELECT payload FROM up ORDER BY step DESC LIMIT 1) root ON true
       LEFT JOIN task.chats c ON c.id::text = root.payload->'chat'->>'chatId'
@@ -118,7 +129,7 @@ export class ProjectQuery extends BaseQuery {
       WHERE own.id = ${taskId}
       ORDER BY (p.repo_id::text = own.payload->'code'->'repo'->>'id') DESC NULLS LAST, p.created_at
       LIMIT 1`;
-    return row?.id ?? null;
+    return row ?? null;
   }
 
   /** 쓰는 트랜잭션에서 본 줄 (막힌 저장을 제안으로 만들 때의 지금 값) */

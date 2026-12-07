@@ -24,6 +24,9 @@ export class FakeCdp {
     { id: 'D'.repeat(32), type: 'page', title: '둘째 탭', url: 'https://example.org/' },
   ];
 
+  /** Runtime.evaluate(returnByValue)가 돌려줄 값 (screen_read 시험). null이면 빈 답 */
+  evaluated: unknown = null;
+
   /** 새 탭으로 연 주소 (순서대로) */
   readonly opened: string[] = [];
 
@@ -131,9 +134,11 @@ export class FakeCdp {
           params: Record<string, unknown>;
         };
         this.calls.push({ tab, method: message.method, params: message.params });
-        socket.write(
-          FakeCdp.frame(JSON.stringify({ id: message.id, ...FakeCdp.answer(message.method) })),
-        );
+        const answer =
+          message.method === 'Runtime.evaluate' && this.evaluated !== null
+            ? { result: { result: { type: 'object', value: this.evaluated } } }
+            : FakeCdp.answer(message.method);
+        socket.write(FakeCdp.frame(JSON.stringify({ id: message.id, ...answer })));
         // 흘려보내기: 시작하면 그림 하나, 받았다는 답(ack)마다 다음 그림 하나 (screencast 켤 때만)
         if (this.screencast && message.method === 'Page.startScreencast') this.pushFrame(socket);
         if (

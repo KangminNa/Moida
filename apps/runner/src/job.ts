@@ -1,6 +1,7 @@
 import type { BrowsePlan } from './browser-mcp';
 import { ChatTurn } from './chat-turn';
 import { CliRuntime } from './cli-runtime';
+import { JobHere } from './job-here';
 import { JobLineage } from './job-lineage';
 import { type JobNote, JobNotes } from './job-notes';
 import { JobProfile } from './job-profile';
@@ -15,9 +16,9 @@ import type { PromptPack } from './prompt-pack';
 import { SubtaskResult } from './subtask-result';
 import { TeamMember } from './team-member';
 
-/** 역할 소개 바로 다음에 그리는 단락: 나에 대한 기록 · 프로젝트 지도 · 일감 · 작업장의 작업 */
+/** 역할 소개 바로 다음에 그리는 단락: 나에 대한 기록 · 프로젝트 지도 · 일감 · 작업장의 작업 · 지금 자리 */
 const first = (n: JobNote) =>
-  [JobProfile, JobProject, JobWorkItem, JobRoom].some((c) => n instanceof c);
+  [JobProfile, JobProject, JobWorkItem, JobRoom, JobHere].some((c) => n instanceof c);
 
 /**
  * 서버가 실어 보낸 스킬 한 판 (next_jobs의 skill_package). 러너는 디스크의 skills/ 대신 이것으로 깐다:

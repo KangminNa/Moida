@@ -236,3 +236,42 @@ describe('화면 동작의 입력', () => {
       );
   });
 });
+
+describe('지금 화면 글자 (screen_read, 2026-12-07)', () => {
+  test('앞 탭(http(s), 빈 탭은 건너뛴다)에 innerText만 묻고, 넘치면 자른다', async () => {
+    const saved = cdp.targets;
+    cdp.targets = [{ id: 'E'.repeat(32), type: 'page', title: '', url: 'about:blank' }, ...saved];
+    cdp.evaluated = { url: 'https://example.com/a', title: '첫 탭', text: '가나다라마' };
+    cdp.calls.length = 0;
+    try {
+      const page = await screen.text(3);
+      assert.deepEqual(page, {
+        url: 'https://example.com/a',
+        title: '첫 탭',
+        text: '가나다',
+        truncated: true,
+      });
+      const asked = cdp.calls.find((c) => c.method === 'Runtime.evaluate');
+      assert.equal(asked?.tab, A, '빈 탭이 아니라 그 다음 페이지 탭');
+      assert.match(String(asked?.params.expression), /innerText/);
+      assert.doesNotMatch(
+        String(asked?.params.expression),
+        /\.value/,
+        '입력 칸의 값은 읽지 않는다',
+      );
+    } finally {
+      cdp.targets = saved;
+      cdp.evaluated = null;
+    }
+  });
+
+  test('열린 페이지가 없으면 실패', async () => {
+    const saved = cdp.targets;
+    cdp.targets = [];
+    try {
+      await assert.rejects(screen.text(10), /열린 페이지가 없어요/);
+    } finally {
+      cdp.targets = saved;
+    }
+  });
+});

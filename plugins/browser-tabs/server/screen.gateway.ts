@@ -87,6 +87,36 @@ export class BrowserScreenGateway extends BaseGateway {
     });
   }
 
+  /**
+   * 앞 탭(콘솔이 보여 주는 탭)의 주소 · 제목 · 화면 글자 (screen_read, 2026-12-07). http(s) 탭만, 빈 탭은 건너뛴다.
+   * innerText만 읽어 입력 칸의 값(비밀번호일 수 있다)은 담기지 않는다. 글자는 max까지
+   */
+  text(max: number): Promise<{ url: string; title: string; text: string; truncated: boolean }> {
+    return this.call(async (signal) => {
+      const base = await this.base();
+      const tab = (await this.tabs(base, signal)).find((t) => /^https?:\/\//.test(t.url));
+      if (!tab) throw new Error('열린 페이지가 없어요');
+      return this.session(base, tab.id, signal, async (send) => {
+        const answer = await send('Runtime.evaluate', {
+          expression: `({ url: location.href, title: document.title, text: document.body ? document.body.innerText : '' })`,
+          returnByValue: true,
+        });
+        const value = ((answer.result as { value?: unknown } | undefined)?.value ?? {}) as {
+          url?: unknown;
+          title?: unknown;
+          text?: unknown;
+        };
+        const all = String(value.text ?? '');
+        return {
+          url: String(value.url ?? tab.url),
+          title: String(value.title ?? tab.title),
+          text: all.slice(0, max),
+          truncated: all.length > max,
+        };
+      });
+    });
+  }
+
   /** 조종 중계의 주소 (호스트:포트). 화면 흘려보내기가 탭에 오래 붙을 때 쓴다 */
   address(): Promise<string> {
     return this.base();

@@ -58,6 +58,10 @@ interface FakeForge {
   merged: [string, number, string][];
   repos: Json[];
   checked: string[];
+  trees: Map<string, Json[]>;
+  contents: Map<string, string>;
+  searchItems: Json[];
+  searched: string[];
   start(): Promise<string>;
   stop(): Promise<void>;
 }
@@ -815,6 +819,47 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
       'queued',
       '분석이 끝나면 부른 일이 깨어난다',
     );
+  });
+
+  test('repo_tree · repo_read · repo_search (2026-12-07): 맡기지 않고 서버가 GitHub에서 바로 읽어 답만 준다', async () => {
+    const repo = await newRepo();
+    await newRepo();
+    const { token } = await partnerToken();
+    forge.trees.set('main', [
+      { path: 'src', type: 'tree' },
+      { path: 'src/app.ts', type: 'blob', size: 30 },
+      { path: 'README.md', type: 'blob', size: 5 },
+    ]);
+    const tree = await tool(token, 'repo_tree', { repo_id: repo.id, path: 'src' });
+    assert.equal(tree.ok, true, JSON.stringify(tree.body));
+    assert.deepEqual(
+      (tree.body.entries as Json[]).map((e) => [e.path, e.type]),
+      [['src/app.ts', 'file']],
+    );
+    assert.equal(tree.body.ref, 'main', '빼면 저장소의 기준 가지');
+    forge.contents.set('main:src/app.ts', 'line 1\nline 2\nline 3\n');
+    const part = await tool(token, 'repo_read', {
+      repo_id: repo.id,
+      path: 'src/app.ts',
+      start_line: 2,
+      lines: 1,
+    });
+    assert.deepEqual(
+      [part.body.text, part.body.start_line, part.body.total_lines, part.body.truncated],
+      ['line 2', 2, 4, true],
+    );
+    const missing = await tool(token, 'repo_read', { repo_id: repo.id, path: 'nope.ts' });
+    assert.equal(missing.body.code, 'not_found');
+    forge.contents.set('main:logo.png', 'PNG\u0000\u0001');
+    const binary = await tool(token, 'repo_read', { repo_id: repo.id, path: 'logo.png' });
+    assert.equal(binary.body.reason, 'binary');
+    forge.searchItems.push({ path: 'src/app.ts', text_matches: [{ fragment: 'line 2' }] });
+    const found = await tool(token, 'repo_search', { repo_id: repo.id, query: 'line' });
+    assert.deepEqual(found.body.hits, [{ path: 'src/app.ts', fragments: ['line 2'] }]);
+    assert.match(forge.searched.at(-1) ?? '', new RegExp(`repo:me/${String(repo.name)}`));
+    const many = await tool(token, 'repo_tree', {});
+    assert.equal(many.body.reason, 'repo_required', '저장소가 여럿이면 repo_id를 묻는다');
+    assert.ok(!JSON.stringify([tree, part, found]).includes(TOKEN), '토큰은 답에 없다');
   });
 
   test('요청 보기는 주인만 (방문자 · write 기기는 못 본다)', async () => {

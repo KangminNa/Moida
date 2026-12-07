@@ -19,6 +19,7 @@ import { MapRequested } from './project-map';
 import { PullDiff } from './pull-diff';
 import { GetPull, ListPulls } from './pull-reads';
 import { RemoteRepos } from './remote-repos';
+import { RepoFile, RepoSearch, RepoTree } from './repo-reads';
 import { ClaimPosts, ReportPost, ReviewPostJob } from './review-post';
 import { OpenReview, PrVerdict } from './reviews';
 
@@ -54,6 +55,10 @@ export default class CodeGithubPlugin extends BasePlugin {
     moida.addOperation(new ListAgentRepos());
     moida.addOperation(new AskTask());
     moida.addOperation(new AnalyzeRepo());
+    // Moda가 직접 보는 저장소 (2026-12-07): 맡기지 않고 회차 안에서 트리 · 파일 · 검색
+    moida.addOperation(new RepoTree(forges));
+    moida.addOperation(new RepoFile(forges));
+    moida.addOperation(new RepoSearch(forges));
     moida.addOperation(new GetAsk());
     moida.onEvent('task.approval.granted', new StartAsked());
     // 프로젝트 지도 만들기 (P2): 코어의 요청을 받아 설계 에이전트의 코드 작업을 연다

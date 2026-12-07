@@ -73,12 +73,14 @@ export class JobContextQuery extends BaseQuery {
     // 나에 대한 기록 (Moida 2 S4b): 모든 에이전트의 일 맨 앞에 (끝내지 않은 줄)
     // 훅 (docs/운영.md D28 · 13.5 P5): Moida 전체와 그 프로젝트의 훅 (저장소 파일의 훅은 러너가 직접 읽는다)
     if (agent && !roomOnly) {
-      const projectId = await this.projects.idOfTask(actor, task.id);
+      const here = await this.projects.hereOf(actor, task.id);
       view.withProfile(
         await this.profile.forJob(actor, task.spaceId),
         await this.projects.forJob(actor, task.id),
-        await this.hooks.forJob(actor, task.spaceId, projectId),
+        await this.hooks.forJob(actor, task.spaceId, here?.id ?? null),
       );
+      // 지금 자리 (2026-12-07): Moda의 일에만. 맡기기 전에 repo_* · screen_read로 직접 보게
+      if (agent.lead) view.withHere(here);
     }
     // 일감 (P3): 이 일이 가리키는 열린 일감 (단계 · 완료 조건)
     if (agent) view.withWorkItem(await this.workItems.forJob(actor, task.id));

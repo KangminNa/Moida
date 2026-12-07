@@ -279,6 +279,14 @@ export class JobView {
     return this;
   }
 
+  /** 지금 자리 (2026-12-07, 러너가 틀 here로 그린다): Moda 회차의 프로젝트와 이은 저장소. Moda가 repo_* · screen_read로 먼저 직접 본다 */
+  private here: Pick<ProjectRow, 'id' | 'name' | 'kind' | 'repo_id'> | null = null;
+
+  withHere(here: typeof this.here): this {
+    this.here = here;
+    return this;
+  }
+
   /** 일감 (docs/운영.md 13.3 P3, 러너가 틀 work-item으로 그린다): payload.work_item_id가 가리키는 열린 일감 */
   private workItem:
     | (Readonly<Partial<WorkItemRow>> & {
@@ -371,6 +379,10 @@ export class JobView {
       hooks: this.hooks?.toJSON() ?? null,
       work_item: this.workItem ?? null,
       room: this.room?.toJSON() ?? null,
+      here: this.here && {
+        project: { id: this.here.id, name: this.here.name, kind: this.here.kind },
+        repo_id: this.here.repo_id,
+      },
       skill_choices: this.skillChoices.map((c) => ({ ...c })),
       run: this.run?.toJSON() ?? null,
     };

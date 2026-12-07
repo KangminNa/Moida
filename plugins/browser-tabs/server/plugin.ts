@@ -33,6 +33,7 @@ import { BrowserScreenGateway } from './screen.gateway';
 import { ScreenCastGateway } from './screen-cast.gateway';
 import { ScreenClear } from './screen-clear';
 import { ScreenSite } from './screen-site';
+import { ScreenText } from './screen-text';
 import { ListShots, SaveShot, ShotDetail } from './shots';
 import { SiteResult, SiteRun, SiteTools } from './site-runs';
 import {
@@ -118,6 +119,8 @@ export default class BrowserTabsPlugin extends BasePlugin {
       new ShotDetail(),
       new ScreenRead(screen, cast),
       new ScreenStreamRead(screen, cast),
+      // Moda가 직접 보는 지금 화면 (2026-12-07): 앞 탭의 글자
+      new ScreenText(screen),
       new ScreenControl(cast, live),
       new JobLive(live),
       new LiveScreens(live),

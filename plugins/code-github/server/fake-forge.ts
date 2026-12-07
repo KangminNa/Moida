@@ -32,6 +32,13 @@ export class FakeForge {
   readonly reviews: [number, Json][] = [];
   /** 요약 댓글: 댓글 id → [PR 번호, 본문] */
   readonly comments = new Map<number, [number, string]>();
+  /** 가지 → 트리 (git/trees의 tree 칸 그대로, 2026-12-07 repo_tree) */
+  readonly trees = new Map<string, Json[]>();
+  /** "<가지>:<경로>" → 파일 글 (repo_read) */
+  readonly contents = new Map<string, string>();
+  /** 코드 검색의 답 (search/code의 items 그대로) · 받은 검색어 */
+  readonly searchItems: Json[] = [];
+  readonly searched: string[] = [];
   /** 줄 댓글이 있는 리뷰를 422로 거절한다 (줄이 diff 밖) */
   rejectLines = false;
   private nextId = 1000;
@@ -72,6 +79,8 @@ export class FakeForge {
       const size = Number(address.searchParams.get('per_page') ?? '30');
       return send(200, this.repos.slice((page - 1) * size, page * size));
     }
+    const read = this.read(path, address.searchParams);
+    if (read) return send(read[0], read[1]);
     const status = /\/commits\/([0-9a-f]{40})\/status$/.exec(path);
     if (status) {
       const sha = status[1] ?? '';
@@ -104,6 +113,26 @@ export class FakeForge {
     found.merged = true;
     this.merged.push([String(body.merge_method), Number(pull[1]), sha]);
     return send(200, {});
+  }
+
+  /** 저장소 읽기 쪽 길 (2026-12-07): 트리 · 파일(raw) · 코드 검색. 아니면 null */
+  private read(path: string, query: URLSearchParams): [number, unknown] | null {
+    const tree = /\/git\/trees\/([^/]+)$/.exec(path);
+    if (tree) {
+      const found = this.trees.get(decodeURIComponent(tree[1] ?? ''));
+      return found ? [200, { tree: found, truncated: false }] : [404, { message: 'Not Found' }];
+    }
+    const file = /\/repos\/[^/]+\/[^/]+\/contents\/(.+)$/.exec(path);
+    if (file) {
+      const key = `${query.get('ref') ?? ''}:${decodeURIComponent(file[1] ?? '')}`;
+      const text = this.contents.get(key);
+      return text === undefined ? [404, { message: 'Not Found' }] : [200, text];
+    }
+    if (path === '/search/code') {
+      this.searched.push(query.get('q') ?? '');
+      return [200, { total_count: this.searchItems.length, items: this.searchItems }];
+    }
+    return null;
   }
 
   /** 검토 쪽 길 (K3b-2): diff · 파일 · 줄 댓글 읽기, COMMENT 리뷰 · 요약 댓글 쓰기. 아니면 null */
