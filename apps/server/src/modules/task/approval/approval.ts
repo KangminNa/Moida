@@ -6,6 +6,7 @@ import type { ApprovalNew, ApprovalRow, ApprovalStatus } from '../task.tables';
 import { ApprovalProposedView, ApprovalRequestedView, ApprovalView } from './approval.view';
 import { DecisionAsk } from './decision-ask.policy';
 import { HelpWait } from './help-wait.policy';
+import { ModaApprove } from './moda-approve.policy';
 
 // 결재 하나. 위험한 동작을 대상·판 번호와 함께 저장만 하고, 주인이 승인한 뒤에 다른 모듈이 실행한다.
 //   pending → approved · rejected · revision_requested · cancelled
@@ -68,7 +69,11 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
         task_id: task.id,
         agent_id: agent.id,
         note: Approval.cleanNote(note),
-        chat_id: Approval.IMMEDIATE.includes(action) ? null : chatId,
+        // Moda가 정하는 승인(ModaApprove)도 카드에 싣지 않는다: 서버가 바로 정한다
+        chat_id:
+          Approval.IMMEDIATE.includes(action) || ModaApprove.silent(action, payload)
+            ? null
+            : chatId,
         payload,
       },
       now,
@@ -239,6 +244,13 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
   }
 
   /** 승인한 한도 올리기인가 (task 모듈 안의 일이라 이벤트를 기다리지 않고 같은 트랜잭션에서 한다) */
+  /** 아직 기다리고, Moda가 정할 수 있는 승인 (ModaApprove, 2026-12-07) */
+  get modaMayDecide(): boolean {
+    return (
+      this.row.status === Approval.PENDING && ModaApprove.covers(this.row.action, this.row.payload)
+    );
+  }
+
   get raisesLimit(): boolean {
     return this.approved && this.row.action === Approval.RAISE_LIMIT;
   }

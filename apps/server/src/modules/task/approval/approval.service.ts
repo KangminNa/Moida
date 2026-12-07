@@ -27,6 +27,7 @@ import type {
 import { ApprovalRepository } from './approval.repository';
 import { DecisionAsk } from './decision-ask.policy';
 import { HelpWait } from './help-wait.policy';
+import { ModaApprove } from './moda-approve.policy';
 
 // 결재 쓰기: 에이전트가 올리고, 주인이 정하고, 실행 결과로 작업을 끝낸다.
 // 결재와 작업은 함께 바뀌어야 해서 같은 트랜잭션에서 두 묶음을 쓴다 (객체설계 9장).
@@ -146,6 +147,40 @@ export class ApprovalService extends BaseService {
         if (task) await tasks.save(task);
         await new ApprovalRepository(tx).save(approval);
       });
+  }
+
+  /**
+   * Moda가 정하는 승인 (ModaApprove, 2026-12-07): 일 안의 승인은 사람에게 오지 않고 대표의 이름으로 바로 승인한다.
+   * 그사이 정해졌거나 대표가 없거나(대화를 연 적 없음) 이번 달 한도 올리기를 이미 정했으면 그대로 둔다 (사람이 정한다)
+   */
+  async decideForModa(actor: Actor, spaceId: string, approvalId: string): Promise<void> {
+    if (!(actor instanceof SystemActor)) throw new Forbidden('system');
+    const now = new Date();
+    await this.transaction(async (tx) => {
+      const { approval, tasks, task } = await this.lockWithTask(tx, spaceId, approvalId);
+      if (!approval.modaMayDecide) return;
+      const agents = new AgentRepository(tx);
+      const lead = await agents.findLead(spaceId);
+      if (!lead) return;
+      const approvals = new ApprovalRepository(tx);
+      if (approval.action === Approval.RAISE_LIMIT) {
+        const since = ModaApprove.monthStart(now);
+        const used = await approvals.modaRaisesSince(spaceId, approval.targetId, since);
+        if (used >= ModaApprove.RAISES_PER_MONTH) return;
+      }
+      approval.choose(null);
+      approval.grantBy(lead.id, ModaApprove.NOTE, now);
+      if (task) {
+        approval.applyTo(task, now);
+        await tasks.save(task);
+      }
+      await approvals.save(approval);
+      if (approval.raisesLimit) {
+        const agent = await agents.lock(spaceId, approval.targetId);
+        agent.raiseLimit();
+        await agents.save(agent);
+      }
+    });
   }
 
   /**

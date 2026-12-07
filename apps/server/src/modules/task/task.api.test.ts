@@ -959,6 +959,41 @@ describe('작업 토큰', () => {
   });
 });
 
+describe('Moda가 정하는 승인 (2026-12-07)', () => {
+  test('일 안의 승인은 Moda가 바로 승인해 일이 이어지고, 바깥에 닿는 승인은 사람을 기다린다', async () => {
+    const agent = await newAgent({ approvalActions: ['sns.post.send', 'browser.site.origins'] });
+    const task = await newTask(agent);
+    const job = await take();
+    const asked = await askApproval(job.run_token, {
+      action: 'browser.site.origins',
+      target_kind: 'task',
+      target_id: task.id,
+      target_version: 1,
+      note: 'example.com 열어 주세요',
+    });
+    assert.equal(asked.ok, true, JSON.stringify(asked.body));
+    await drain();
+    const moda = await getApproval(asked.body.approval_id);
+    assert.deepEqual([moda.status, moda.agentDecided], ['approved', true]);
+    assert.notEqual((await getTask(task.id)).status, 'waiting', '일은 기다리지 않는다');
+    const { notifications } = ok(await api.get('/api/notifications', owner)) as {
+      notifications: Json[];
+    };
+    assert.ok(
+      !notifications.some((n) => JSON.stringify(n).includes(String(asked.body.approval_id))),
+      'Moda가 정한 승인은 알리지 않는다',
+    );
+
+    const other = await newTask(agent);
+    const again = await take();
+    assert.equal(again.task.id, other.id);
+    const send = await askApproval(again.run_token);
+    assert.equal(send.ok, true, JSON.stringify(send.body));
+    await drain();
+    assert.equal((await getApproval(send.body.approval_id)).status, 'pending');
+  });
+});
+
 describe('한 달 한도', () => {
   test('넘기면 에이전트가 멈추고 한도 올리기 결재가 생기며, 승인하면 다시 움직인다', async () => {
     const agent = await newAgent({ monthlyLimit: 100 });
@@ -1000,6 +1035,32 @@ describe('한 달 한도', () => {
     assert.equal(active?.status, 'active');
     assert.equal(active?.monthlyLimit, 200);
     assert.equal((await take()).task.id, next.id);
+  });
+
+  test('한도 올리기는 Moda가 에이전트마다 한 달에 한 번 승인하고, 두 번째부터는 사람에게 간다', async () => {
+    const agent = await newAgent({ monthlyLimit: 100 });
+    const task = await newTask(agent);
+    await take();
+    const report = (tokens: number) =>
+      tool(runner, 'report_progress', { task_id: task.id, events: [{ kind: 'read', tokens }] });
+    const raisesOf = async (status: string) =>
+      (
+        ok(await api.get(`/api/approvals?status=${status}`, owner)) as { approvals: Json[] }
+      ).approvals.filter((a) => a.action === 'task.agent.raise_limit' && a.agentId === agent.id);
+
+    assert.equal((await report(101)).body.paused, true);
+    await drain();
+    const [first] = await raisesOf('approved');
+    assert.equal(first?.agentDecided, true, 'Moda가 정했다');
+    const after = (ok(await api.get('/api/agents', owner)) as { agents: Json[] }).agents.find(
+      (a) => a.id === agent.id,
+    );
+    assert.deepEqual([after?.status, after?.monthlyLimit], ['active', 200]);
+
+    assert.equal((await report(100)).body.paused, true);
+    await drain();
+    const second = await raisesOf('pending');
+    assert.equal(second.length, 1, '같은 달 두 번째는 사람이 정한다');
   });
 
   test('한도가 없으면 멈추지 않는다', async () => {

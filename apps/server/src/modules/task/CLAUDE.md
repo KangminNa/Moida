@@ -157,7 +157,7 @@
 
 ## 알리는 것 (`TaskNotices`, 7단계)
 `onModuleInit`에서 platform의 `NoticeCatalog`에 등록한다. 알림 글과 주소는 여기서 정하고, 어디로 · 언제 보낼지는 platform이 정한다.
-- `task.approval.requested` 결재 요청 (즉시): 결재가 올라오면. 결재가 끝나면(승인 · 거절 · 고쳐 달라 · 취소) 그 알림은 읽음 (`approval:<결재>`). 대화의 결재(`chatId`)는 알리지 않고 결과 카드가 생길 때 한 번 ("결과를 골라 주세요", 대화로 가는 주소)
+- `task.approval.requested` 결재 요청 (즉시): 결재가 올라오면. Moda가 정하는 승인(`ModaApprove.silent`, 2026-12-07)은 알리지 않는다. 결재가 끝나면(승인 · 거절 · 고쳐 달라 · 취소) 그 알림은 읽음 (`approval:<결재>`). 대화의 결재(`chatId`)는 알리지 않고 결과 카드가 생길 때 한 번 ("결과를 골라 주세요", 대화로 가는 주소)
 - `task.task.failed` 작업 실패 (즉시): `task.task.changed`의 `failed`에서. 본문은 이벤트의 `error`
 - `task.chat.answered` 대화의 답 (즉시): 회차의 답. 메일은 기본 끔(`noMailByDefault`, 2026-11-27): 관리자가 알림 설정에서 켜거나, 자동화는 레시피의 "메일로 받기"로
 - `task.schedule.stopped` 자동화 멈춤 (즉시): 레시피의 일이 3번 잇달아 실패해 끈 때 `ScheduleService.checkHealth`가 같은 트랜잭션에서 `Notices.post`로
@@ -169,6 +169,7 @@
 - `task.task.changed` · `task.approval.requested` · `task.approval.inspected`(자기 이벤트): 대화의 일이 가라앉았으면 다시 맡김 · 검수 · 검토 · 결과 카드 (`ChatResultHandler`, 2차 2단계)
 - `task.task.changed`(자기 이벤트): 끝난 검토 작업의 판정을 `task.verdicts`에 (`VerdictHandler`), 실패한 레시피의 일이면 건강 검사 (`ScheduleFollowHandler`) (2026-11-20 평가가 남는 팀)
 - `task.task.changed`(자기 이벤트): 역할 에이전트가 일을 끝낸 수가 쌓였으면 그 에이전트에게 스킬 점검 일 (`SkillReviewHandler`, 2026-11-28)
+- `task.approval.requested`(자기 이벤트): 일 안의 승인(`ModaApprove`: `code.task.start` · `task.decision`(confirm이 repeat_limit · direction) · `browser.site.origins` · `task.hook.tool` · `task.agent.raise_limit`(에이전트마다 한 달(UTC) 한 번))이면 서버가 대표의 이름으로 바로 승인한다 (`ModaApproveHandler` → `ApprovalService.decideForModa`, `agent_decided`, 메모 "Moda가 승인했어요", 2026-12-07). 결과 카드(`chat_id`)에 싣지 않는다. 한도 올리기는 Moda가 못 정할 수도 있어 카드 · 알림에 그대로 간다. 코드 일이 연 PR의 머지 승인(`code.pr.merge`)은 맡은 에이전트의 역할과 상관없이 올린다 (`Agent.assertMayRequest`)
 - `task.approval.revision_requested`(자기 이벤트): 관리자의 수정 요청 메모가 쌓였으면 대표에게 피드백에서 배우기 일 (`LessonHandler`, 2026-11-20), 그 일이 따른 교훈의 해로움 (`SkillLessonHarmHandler`, 2026-12-03)
 - `task.agentless.requested`: 에이전트 없이 서버의 로그인으로 돌 일 (2차 4단계, 지금은 vault의 세션 노트). 내용 `requestId, kind, title, targetKind, targetId, baseVersion?`. 같은 `requestId`는 작업 하나 (`AgentlessRequestHandler`)
 - `task.task.requested`: 어느 모듈이든 일을 요청한다. 내용 `requestId, kind, title, instruction?, payload?, targetKind?, targetId?, baseVersion?, agentId?, priority?`. 같은 `requestId`는 작업 하나 (`TaskRequestedHandler`)

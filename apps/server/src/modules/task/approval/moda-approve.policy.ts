@@ -1,0 +1,42 @@
+// Moda가 정하는 승인 (2026-12-07, 사용자 "승인절차를 에이전트와 모다의 승인절차로", 기획서 결정 · 원칙 7).
+// 일 안에서 끝나고 바깥에 닿지 않는 승인은 사람에게 오지 않고 서버가 Moda(대표)의 이름으로 바로 정한다 (agent_decided).
+// 머지 · 배포 · 바깥 게시 · 전송 · 로그인 · 같이 하기 · 권한 · 도구 붙이기 · 설정 바꾸기 · 돈 드는 부르기는 그대로 사람.
+//   code.task.start        코드 작업 열기: 브랜치 · PR까지만, main은 머지 승인(사람)
+//   task.decision          중간 판단: 추천안으로 (기한이 지났을 때와 같다). 되돌리기 어려운 판단 · 멈춤 기준 "모두"로만 멈춘 판단은 사람
+//   browser.site.origins   막힌 출처 더하기: 서버가 이 일에서 실제로 막힌 출처만 올린다 (StopHold.origins)
+//   task.hook.tool         훅의 물어보기: 그 일의 그 호출만 지나가게 한다
+//   task.agent.raise_limit 토큰 한도 올리기: 에이전트마다 한 달(UTC)에 한 번까지, 두 번째부터는 사람 (그래서 알림은 늘 간다)
+// 정하는 곳은 ModaApproveHandler(task.approval.requested) → ApprovalService.decideForModa. 결과 카드 · 알림에 싣지 않는다
+// biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 규칙 한 곳. Approval · ApprovalService · TaskNotices가 쓴다
+export class ModaApprove {
+  static readonly ACTIONS: readonly string[] = [
+    'code.task.start',
+    'task.decision',
+    'browser.site.origins',
+    'task.hook.tool',
+    'task.agent.raise_limit',
+  ];
+  static readonly NOTE = 'Moda가 승인했어요';
+  /** Moda가 고르는 판단의 확인 까닭. 되돌리기 어려운 판단 · 관리자가 "모두"로 멈추게 한 판단(confirm 없음)은 사람 */
+  private static readonly DECIDES_CONFIRM: readonly string[] = ['repeat_limit', 'direction'];
+  /** 한도 올리기를 Moda가 정하는 횟수 (에이전트마다 한 달) */
+  static readonly RAISES_PER_MONTH = 1;
+
+  /** Moda가 정할 수 있는 승인인가. payload는 승인 요청에 실린 것 (판단 승인의 confirm) */
+  static covers(action: string, payload: unknown): boolean {
+    if (!ModaApprove.ACTIONS.includes(action)) return false;
+    if (action !== 'task.decision') return true;
+    const confirm = (payload as { confirm?: unknown } | null)?.confirm;
+    return typeof confirm === 'string' && ModaApprove.DECIDES_CONFIRM.includes(confirm);
+  }
+
+  /** 사람에게 아예 보이지 않는가 (결과 카드 · 알림에 싣지 않는다). 한도 올리기는 Moda가 못 정할 수도 있어 늘 보인다 */
+  static silent(action: string, payload: unknown): boolean {
+    return action !== 'task.agent.raise_limit' && ModaApprove.covers(action, payload);
+  }
+
+  /** 이번 달(UTC)의 처음 */
+  static monthStart(now: Date): Date {
+    return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
+  }
+}

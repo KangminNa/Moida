@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { CapabilityRegistry, CoreWorkers } from '../platform';
 import { LeadReviewRoundsCapability } from './agent/lead-tune.capability';
+import { ModaApproveHandler } from './approval/moda-approve.handler';
 import { CapabilityService } from './capability/capability.service';
 import { CapabilityApprovedHandler } from './capability/capability-approved.handler';
 import { ExternalToolPlugCapability } from './external-tool/external-tool-plug.capability';
@@ -16,6 +17,7 @@ export class TaskCapabilities implements OnModuleInit {
     CapabilityApprovedHandler,
     ExternalToolPlugCapability,
     LeadReviewRoundsCapability,
+    ModaApproveHandler,
   ] as const;
   /** mcp가 능력 도구를 만들 때 부르는 것 */
   static readonly EXPORTS = [CapabilityService] as const;
@@ -26,6 +28,7 @@ export class TaskCapabilities implements OnModuleInit {
     private readonly capabilities: CapabilityRegistry,
     private readonly toolPlug: ExternalToolPlugCapability,
     private readonly reviewRounds: LeadReviewRoundsCapability,
+    private readonly modaApproves: ModaApproveHandler,
   ) {}
 
   onModuleInit(): void {
@@ -36,5 +39,7 @@ export class TaskCapabilities implements OnModuleInit {
     this.capabilities.register(this.toolPlug);
     // Moda가 정하고 알리는 품질 칸 (효과 tune, D1)
     this.capabilities.register(this.reviewRounds);
+    // 일 안의 승인은 Moda가 바로 정한다 (ModaApprove, 2026-12-07)
+    this.workers.on(ModaApproveHandler.TOPIC, this.modaApproves);
   }
 }

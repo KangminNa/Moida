@@ -1,5 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { NoticeCatalog, NoticeKind } from '../platform';
+import { ModaApprove } from './approval/moda-approve.policy';
 
 // task가 알리는 것 (7단계). 무엇을 알릴지는 알리는 모듈이 정하고 platform의 NoticeCatalog에 등록한다.
 //   결재 요청(즉시): 결재가 끝나면(승인 · 거절 · 고쳐 달라 · 취소) 그 알림을 읽음으로
@@ -53,8 +54,9 @@ export class TaskNotices implements OnModuleInit {
     this.catalog.define(
       new NoticeKind(TaskNotices.APPROVAL, '승인 요청', NoticeKind.IMMEDIATE)
         // 대화의 일에서 올라온 결재(chatId)는 따로 알리지 않는다: 결과 카드(task.chat.result)가 생길 때 한 번 (2차 2단계)
+        // Moda가 정하는 승인(ModaApprove, 2026-12-07)도 사람에게 알리지 않는다
         .from(['task.approval.requested'], (e) =>
-          e.data.chatId
+          e.data.chatId || ModaApprove.silent(String(e.data.action), e.data.payload)
             ? null
             : {
                 title: TaskNotices.TITLES[String(e.data.action)] ?? '승인을 기다려요',

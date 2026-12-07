@@ -1,6 +1,7 @@
 import { RuleViolation } from '../../platform';
 import { DecisionNote, type DecisionNoteRow } from '../chat/decision-note.policy';
 import type { Task } from '../task/task';
+import { ModaApprove } from './moda-approve.policy';
 
 /** 판단 승인의 payload (승인 요청에 실린다): 판단 한 줄 · 고른 안(추천안) · 다른 안 · 까닭 · 확인 필요의 까닭 · 대화 */
 interface DecisionAskRow {
@@ -55,7 +56,7 @@ export class DecisionAsk {
 
   /**
    * 정해진 판단을 작업 payload에 넘긴다 (Task.declare). picked가 없으면 고쳐 말한 것.
-   * note: 승인의 메모 (결정하며 남긴 말이 없으면 판단 한 줄 그대로라 넘기지 않는다). lapsed: 기한이 지나 서버가 정했다
+   * note: 승인의 메모 (결정하며 남긴 말이 없으면 판단 한 줄 그대로라 넘기지 않는다). lapsed: 서버가 정했다 (기한 · Moda, Moda면 lapsed로 넘기지 않는다)
    */
   static answered(
     payload: unknown,
@@ -63,10 +64,18 @@ export class DecisionAsk {
     lapsed: boolean,
   ): (task: Readonly<Record<string, unknown>>) => Record<string, unknown> {
     const p = payload as DecisionAskRow;
-    const said = note === p.text || note === DecisionAsk.LAPSED ? null : note;
+    // Moda가 추천안으로 정했으면 (ModaApprove) 관리자의 말도, 기한이 지난 것도 아니다
+    const byModa = note === ModaApprove.NOTE;
+    const said = note === p.text || note === DecisionAsk.LAPSED || byModa ? null : note;
     return (task) => ({
       ...task,
-      decided: { text: p.text, chosen: p.chosen, picked: p.picked ?? null, note: said, lapsed },
+      decided: {
+        text: p.text,
+        chosen: p.chosen,
+        picked: p.picked ?? null,
+        note: said,
+        lapsed: lapsed && !byModa,
+      },
     });
   }
 }

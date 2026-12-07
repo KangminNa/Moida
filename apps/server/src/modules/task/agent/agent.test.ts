@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import { RuleViolation } from '../../platform';
+import { Task } from '../task/task';
 import type { AgentRow } from '../task.tables';
 import { Agent } from './agent';
 import { AgentRoles } from './agent-roles';
@@ -125,6 +126,9 @@ test('개발 · 테스트 에이전트는 승인 동작 칸과 상관없이 연 
     () => Agent.openPreset('space', writer, 'claude', NOW).assertMayRequest('code.pr.merge'),
     /맡기지 않은 동작/,
   );
+  // 코드 일이 연 PR은 맡은 에이전트가 누구든 머지 승인을 올린다 (2026-12-07)
+  const code = Task.open('space', 'r', { kind: 'code', title: '로그인 고치기' }, NOW);
+  Agent.openPreset('space', writer, 'claude', NOW).assertMayRequest('code.pr.merge', code);
 });
 
 describe('한도 칸', () => {

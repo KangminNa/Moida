@@ -103,7 +103,7 @@ beforeEach(async () => {
 });
 
 describe('확인 필요 판단', () => {
-  test('기본(confirm): 알림 판단은 그대로 가고, confirm 판단은 고를 안 승인으로 멈춘다. 고르면 그 안이 일에 돌아간다', async () => {
+  test('기본(confirm): 알림 판단은 그대로 가고, confirm 판단은 Moda가 추천안으로 정한다. 되돌리기 어려운 판단만 사람이 고른다', async () => {
     const { chat, job } = await openChat('예약 잡아 줘');
     const plain = await tool(job.run_token, 'post_update', {
       kind: 'decision',
@@ -120,23 +120,37 @@ describe('확인 필요 판단', () => {
     });
     assert.equal(stopped.waiting, 'approval');
     assert.ok(stopped.approval_id);
-    const left = Date.parse(stopped.expires_at) - Date.now();
-    assert.ok(left > 9 * 60_000 && left <= 10 * 60_000, '기한은 wait_minutes 뒤');
-    const waiting = await taskOf(job.task.id);
-    assert.deepEqual([waiting.status, waiting.wait_reason], ['waiting', 'approval']);
 
-    // 대화: 판단 칸에 승인 id · 기한, 회차 아래에 그 승인
-    const room = ok(await api.get(`/api/chats/${chat.id}`, owner));
-    const news = room.news.find((n: Json) => n.text === '방문 시각');
-    assert.equal(news.decision.approval_id, stopped.approval_id);
-    assert.equal(news.decision.confirm, 'direction');
-    assert.deepEqual(room.turns[0].approvalIds, [stopped.approval_id]);
-    const shown = ok(await api.get(`/api/approvals/${stopped.approval_id}`, owner));
-    assert.equal(shown.action, 'task.decision');
-    assert.equal(shown.decision.chosen, '토요일 2시');
-    assert.deepEqual(shown.decision.alternatives, ASK.alternatives);
-    assert.equal(shown.expiresAt, stopped.expires_at);
+    // Moda가 정하는 승인 (2026-12-07): 결과 카드 · 알림에 싣지 않고 서버가 Moda의 이름으로 추천안을 고른다
     await drain();
+    const moda = ok(await api.get(`/api/approvals/${stopped.approval_id}`, owner));
+    assert.equal(moda.status, 'approved');
+    assert.equal(moda.agentDecided, true);
+    const room = ok(await api.get(`/api/chats/${chat.id}`, owner));
+    assert.deepEqual(room.turns[0].approvalIds ?? [], [], 'Moda가 정한 승인은 카드에 싣지 않는다');
+    const first = await taskOf(job.task.id);
+    assert.equal(first.status, 'queued');
+    assert.deepEqual(first.payload.decided, {
+      text: '방문 시각',
+      chosen: '토요일 2시',
+      picked: '토요일 2시',
+      note: null,
+      lapsed: false,
+    });
+
+    // 되돌리기 어려운 판단은 사람: 알림이 가고, 고른 안이 일에 돌아간다
+    const again = await turnOf(chat.id);
+    const hard = await tool(again.run_token, 'post_update', {
+      kind: 'decision',
+      text: '결제 카드',
+      decision: { ...ASK, confirm: 'irreversible' },
+    });
+    assert.equal(hard.waiting, 'approval');
+    await drain();
+    const shown = ok(await api.get(`/api/approvals/${hard.approval_id}`, owner));
+    assert.equal(shown.status, 'pending');
+    assert.equal(shown.action, 'task.decision');
+    assert.deepEqual(shown.decision.alternatives, ASK.alternatives);
     const { notifications } = ok(await api.get('/api/notifications', owner));
     const notice = notifications.find((x: Json) => x.title === '판단을 골라 주세요');
     assert.equal(notice?.link, `/admin/chats/${chat.id}`, '휴대폰 알림을 누르면 그 대화로');
@@ -144,7 +158,7 @@ describe('확인 필요 판단', () => {
     // 없는 안은 고르지 못한다
     assert.equal(
       (
-        await api.request('POST', `/api/approvals/${stopped.approval_id}/decide`, owner, {
+        await api.request('POST', `/api/approvals/${hard.approval_id}/decide`, owner, {
           version: shown.version,
           decision: 'approve',
           choice: 3,
@@ -153,7 +167,7 @@ describe('확인 필요 판단', () => {
       422,
     );
     ok(
-      await api.request('POST', `/api/approvals/${stopped.approval_id}/decide`, owner, {
+      await api.request('POST', `/api/approvals/${hard.approval_id}/decide`, owner, {
         version: shown.version,
         decision: 'approve',
         choice: 1,
@@ -162,14 +176,12 @@ describe('확인 필요 판단', () => {
     const back = await taskOf(job.task.id);
     assert.equal(back.status, 'queued');
     assert.deepEqual(back.payload.decided, {
-      text: '방문 시각',
+      text: '결제 카드',
       chosen: '토요일 2시',
       picked: '일요일 11시',
       note: null,
       lapsed: false,
     });
-    const again = await turnOf(chat.id);
-    assert.equal(again.task.payload.decided.picked, '일요일 11시');
   });
 
   test('끝에서만(end): 확인 필요 판단도 멈추지 않지만 되돌리기 어려운 판단은 기한 없이 멈춘다. 고쳐 말하면 그 말이 간다', async () => {

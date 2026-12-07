@@ -99,4 +99,13 @@ export class ApprovalRepository extends TableRepository<ApprovalRow, Approval> {
   inCard(cardId: string): Promise<readonly Approval[]> {
     return this.find({ card_id: cardId, status: Approval.PENDING }, { order: ['id'] });
   }
+
+  /** 이 에이전트의 한도 올리기를 Moda가 정한 수 (since 뒤로, ModaApprove.RAISES_PER_MONTH) */
+  async modaRaisesSince(spaceId: string, agentId: string, since: Date): Promise<number> {
+    const [row] = await this.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM task.approvals
+      WHERE space_id = ${spaceId} AND action = ${Approval.RAISE_LIMIT} AND target_id = ${agentId}
+        AND status = ${Approval.APPROVED} AND agent_decided AND decided_at >= ${since}`;
+    return row?.n ?? 0;
+  }
 }
