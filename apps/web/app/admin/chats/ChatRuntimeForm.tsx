@@ -48,7 +48,7 @@ export function ChatRuntimeForm({
         <input
           className="input small"
           aria-label="모델"
-          placeholder="에이전트 설정"
+          placeholder="모델: 기본"
           value={typed}
           disabled={busy}
           onChange={(e) => setTyped(e.target.value)}
@@ -62,7 +62,7 @@ export function ChatRuntimeForm({
         disabled={busy}
         onChange={(e) => send({ effort: e.target.value })}
       >
-        <option value="">생각 · 에이전트 설정</option>
+        <option value="">생각: 기본</option>
         {efforts.map((e) => (
           <option key={e} value={e}>
             생각 {EFFORT_LABELS[e] ?? e}

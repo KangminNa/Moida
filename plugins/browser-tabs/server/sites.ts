@@ -127,17 +127,37 @@ export class ListSites extends Read<null> {
   }
 }
 
-/** MCP browser_sites: 등록한 사이트 (에이전트. 대표가 브라우저 에이전트에게 맡길 사이트를 고른다) */
-export class AgentSites extends Read<null> {
+/** 에이전트가 처음 여는 사이트 주소: https · 이름 있는 공개 호스트만 (IP · localhost · 포트 · 내부 이름은 안 된다) */
+const OPEN_HOST = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/;
+
+/**
+ * MCP browser_sites { open? }: 등록한 사이트 (에이전트. 대표가 브라우저 에이전트에게 맡길 사이트를 고른다).
+ * open에 주소를 주면 그 출처의 사이트를 돌려주고, 없으면 등록 없이 만든다 (2026-12-07 예약 · 웹 작업: 처음 가는 사이트도 대화만으로.
+ * "이 화면에서 해 줘"(B3)의 siteForPage와 같다: 허용 출처는 그 출처 하나, 믿는 출처가 아니라 로그인 카드의 칸은 관리자가 화면에서
+ * 로그인하거나 지시에 그 도메인을 적어야 뜬다. 마지막 버튼 · 로그인 · 결제는 지금처럼 사람)
+ */
+export class AgentSites extends Command<{ open: string | null }> {
   readonly name = 'agentSites';
   readonly allow = Actor.AGENT;
 
-  input(): null {
-    return null;
+  input(raw: unknown): { open: string | null } {
+    return this.fields(raw ?? {}, (f) => ({ open: f.optionalText('open', 2000) }));
   }
 
-  async run(work: Work, actor: Actor): Promise<AgentSitesView> {
+  async run(work: Work, actor: Actor, input: { open: string | null }): Promise<AgentSitesView> {
     const space = actor.requireSpace();
+    let opened: string | null = null;
+    if (input.open !== null) {
+      let url: URL;
+      try {
+        url = new URL(input.open.trim());
+      } catch {
+        throw new RuleViolation('열 수 없는 주소예요');
+      }
+      if (url.protocol !== 'https:' || url.port !== '' || !OPEN_HOST.test(url.hostname))
+        throw new RuleViolation('https의 공개 사이트 주소만 열어요');
+      opened = (await siteForPage(work, actor, url.toString())).id;
+    }
     const tools = new Map<string, IntegrationRow[]>();
     for (const t of await work.rows(
       integrations,
@@ -148,6 +168,7 @@ export class AgentSites extends Read<null> {
     return new AgentSitesView(
       await work.rows(sites, { space_id: space }, { order: ['id desc'] }),
       tools,
+      opened,
     );
   }
 }

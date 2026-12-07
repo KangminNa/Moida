@@ -21,6 +21,7 @@ import { useChatTasks } from './ChatBrowser';
 import { ChatCost } from './ChatCost';
 import { changeMessage, type Decision } from './ChatDecisions';
 import { ChatForm, type ChatMessageBody } from './ChatForm';
+import { ChatMore } from './ChatMore';
 import type { RefChoice } from './ChatRefs';
 import { ChatRuntimeForm } from './ChatRuntimeForm';
 import { ChatTeamPanel } from './ChatTeamPanel';
@@ -235,31 +236,6 @@ export function ChatThreadPanel({
       <div className="chat-page">
         <header className="chat-top">
           <ChatTitle chat={d.chat} onChanged={detail.reload} />
-          {d.usage.tokens > 0 && (
-            <small
-              className="chat-tokens"
-              title="이 대화의 일이 쓴 토큰 (설정 › AI 한도와 같은 수)"
-            >
-              토큰 <Tick value={tokens(d.usage.tokens)} />
-            </small>
-          )}
-          <ChatCost chatId={d.chat.id} />
-          {d.chat.deviceId && <span className="pill">기기에서</span>}
-          {d.chat.memberId && <span className="pill">작업장 · 회원의 대화</span>}
-          {d.automations.map((a) => (
-            <Link key={a.id} className="pill" href="/admin/schedules" title={a.title}>
-              자동화 · {scheduleLabel(a)}
-            </Link>
-          ))}
-          {tool && (
-            <ChatRuntimeForm
-              key={d.chat.version}
-              tool={tool}
-              chat={d.chat}
-              busy={tuning.busy !== null}
-              onSubmit={tune}
-            />
-          )}
           {(RUNNING.includes(d.state) || d.card) && (
             <button
               type="button"
@@ -270,14 +246,41 @@ export function ChatThreadPanel({
               {stopping.busy ? '멈추는 중' : '멈추기'}
             </button>
           )}
-          <button
-            type="button"
-            className="ghost small"
-            disabled={trashing.busy !== null}
-            onClick={trash}
-          >
-            휴지통으로
-          </button>
+          <ChatMore>
+            {d.usage.tokens > 0 && (
+              <small
+                className="chat-tokens"
+                title="이 대화의 일이 쓴 토큰 (설정 › AI 한도와 같은 수)"
+              >
+                토큰 <Tick value={tokens(d.usage.tokens)} />
+              </small>
+            )}
+            <ChatCost chatId={d.chat.id} />
+            {d.chat.deviceId && <span className="pill">기기에서</span>}
+            {d.chat.memberId && <span className="pill">작업장 · 회원의 대화</span>}
+            {d.automations.map((a) => (
+              <Link key={a.id} className="pill" href="/admin/schedules" title={a.title}>
+                자동화 · {scheduleLabel(a)}
+              </Link>
+            ))}
+            {tool && (
+              <ChatRuntimeForm
+                key={d.chat.version}
+                tool={tool}
+                chat={d.chat}
+                busy={tuning.busy !== null}
+                onSubmit={tune}
+              />
+            )}
+            <button
+              type="button"
+              className="ghost small"
+              disabled={trashing.busy !== null}
+              onClick={trash}
+            >
+              휴지통으로
+            </button>
+          </ChatMore>
         </header>
         {detail.error && <p className="error">{detail.error}</p>}
         {stopping.problem && <p className="error">{stopping.problem}</p>}

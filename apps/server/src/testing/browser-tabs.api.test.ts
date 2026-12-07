@@ -1642,6 +1642,41 @@ describe('브라우저 일의 위임', () => {
     assert.deepEqual([siteJob.kind, target.kind, target.id], ['browse', 'browser_site', site.id]);
   });
 
+  test('처음 가는 사이트는 browser_sites { open }으로 등록 없이 열고 맡긴다 (2026-12-07 예약 · 웹 작업): 같은 출처는 한 번만, https 공개 주소만', async () => {
+    const { run, member } = await jobOf(await leadId());
+    const host = `book-${randomUUID().slice(0, 8)}.example`;
+    const opened = await tool(run, 'browser_sites', { open: `https://${host}/shop/123?date=1208` });
+    assert.equal(opened.ok, true, JSON.stringify(opened.body));
+    const id = String(opened.body.opened_site_id);
+    const made = (opened.body.sites as Json[]).find((s) => s.id === id) as Json;
+    assert.deepEqual(
+      [made.start_url, made.origins],
+      [`https://${host}/`, [`https://${host}`]],
+      '허용 출처는 그 출처 하나, 경로 · 질의는 남기지 않는다',
+    );
+    const again = await tool(run, 'browser_sites', { open: `https://${host}/other` });
+    assert.equal(again.body.opened_site_id, id, '같은 출처면 있던 사이트');
+    const trusted = await api.service(Database).sql<{ trusted_at: Date | null }[]>`
+      SELECT trusted_at FROM browser_tabs.sites WHERE id = ${id}`;
+    assert.equal(trusted[0]?.trusted_at, null, '에이전트가 연 사이트는 믿는 출처가 아니다');
+    for (const bad of [
+      'http://plain.example/',
+      'https://127.0.0.1/',
+      'https://localhost/',
+      'https://shop.example:8443/',
+      '아무 말',
+    ]) {
+      const refused = await tool(run, 'browser_sites', { open: bad });
+      assert.deepEqual([refused.ok, refused.body.code], [false, 'rule_violation'], bad);
+    }
+    const listed = await tool(run, 'browser_sites');
+    assert.equal(listed.body.opened_site_id, null, '목록만 볼 때는 연 것 없음');
+    const done = await tool(run, 'delegate_task', {
+      subtasks: [subtask(member, made)],
+    });
+    assert.equal(done.ok, true, JSON.stringify(done.body));
+  });
+
   test('사이트에 켜진 도구가 있으면 브라우저 위임을 거절한다 (위임 지킴이, 2026-11-21): 지시에 도구 이름을 적거나 도구를 써 봤으면 통과', async () => {
     const lead = await leadId();
     const db = api.service(Database);

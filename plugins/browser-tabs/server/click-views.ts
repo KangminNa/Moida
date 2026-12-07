@@ -67,10 +67,13 @@ export class AgentSitesView {
     private readonly sites: readonly Readonly<SiteRow>[],
     /** 사이트마다 켜진 사이트 도구 (2026-11-21: 있으면 브라우저 대신 도구를 먼저 쓴다. 위임 지킴이가 지킨다) */
     private readonly tools: ReadonlyMap<string, readonly Readonly<IntegrationRow>[]>,
+    /** open으로 연 사이트의 id (없으면 null) */
+    private readonly opened: string | null = null,
   ) {}
 
   toJSON() {
     return {
+      opened_site_id: this.opened,
       sites: this.sites.map((s) => ({
         id: s.id,
         version: s.version,

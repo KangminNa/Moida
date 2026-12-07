@@ -55,26 +55,25 @@ export function ChatDraftsForm({
       <ol className="drafts-list">
         {drafts.drafts.map((d, i) => (
           <li key={d.roomVersionId ?? d.outputId} className="drafts-item">
-            <div className="drafts-shots">
-              {shotOf(d) ? (
+            {/* 그림이 없는 시안은 빈 상자 대신 제목 · 설명만 (2026-12-07 폰) */}
+            {shotOf(d) && (
+              <div className="drafts-shots">
                 <img
                   className="drafts-desktop"
                   src={shotOf(d) ?? undefined}
                   alt={`시안 ${i + 1} 데스크톱 화면`}
                   loading="lazy"
                 />
-              ) : (
-                <span className="drafts-empty">찍은 그림 없음</span>
-              )}
-              {d.phone && (
-                <img
-                  className="drafts-phone"
-                  src={file(d.phone, 'inline=1')}
-                  alt={`시안 ${i + 1} 폰 화면`}
-                  loading="lazy"
-                />
-              )}
-            </div>
+                {d.phone && (
+                  <img
+                    className="drafts-phone"
+                    src={file(d.phone, 'inline=1')}
+                    alt={`시안 ${i + 1} 폰 화면`}
+                    loading="lazy"
+                  />
+                )}
+              </div>
+            )}
             <div className="drafts-body">
               <b>
                 {i + 1}. {d.title}

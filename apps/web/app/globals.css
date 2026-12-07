@@ -5133,6 +5133,80 @@ button.moda-chip {
   }
 }
 
+/* 대화 머리의 덧붙은 칸 (2026-12-07 폰): 넓은 화면은 머리 줄에 그대로, 폰은 ⋯로 펼친다 */
+.chat-more {
+  display: contents;
+}
+
+.chat-more-toggle {
+  display: none;
+}
+
+@media (max-width: 760px) {
+  .chat-top {
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+
+  .chat-top h1 {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  .chat-more-toggle {
+    display: inline-flex;
+    font-size: 1.125rem;
+    line-height: 1;
+  }
+
+  .chat-more {
+    display: none;
+  }
+
+  .chat-more.open {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+  }
+
+  .chat-more .chat-runtime {
+    width: 100%;
+  }
+
+  .chat-more .chat-runtime .input.small {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+  }
+
+  /* 입력 칸은 한 줄로 시작해 쓰는 만큼 늘어난다 */
+  .chat-box {
+    padding: 10px 10px 8px 14px;
+    border-radius: 20px;
+  }
+
+  .chat-box-input {
+    field-sizing: content;
+    min-height: 24px;
+    max-height: 160px;
+  }
+
+  /* 승인 단추는 엄지로 누르기 좋게 한 줄을 나눠 크게 */
+  .decide .row {
+    flex-wrap: wrap;
+  }
+
+  .decide .row > button {
+    flex: 1 1 0;
+    justify-content: center;
+    height: 48px;
+    border-radius: 14px;
+    font-size: 0.9375rem;
+  }
+}
+
 /* 설정 바꾸기의 바뀔 칸 (2026-11-15 C): "칸: 전 → 후" 한 줄씩. 권한을 더하는 줄은 굵게 */
 .change-lines {
   display: flex;
@@ -5425,6 +5499,21 @@ button.moda-chip {
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+/* 폰 (2026-12-07): 시안은 한 장씩 옆으로 넘긴다 */
+@media (max-width: 760px) {
+  .drafts-list {
+    display: flex;
+    overflow-x: auto;
+    scroll-snap-type: x mandatory;
+    padding-bottom: 6px;
+  }
+
+  .drafts-item {
+    flex: 0 0 85%;
+    scroll-snap-align: start;
+  }
 }
 
 /* 에이전트의 판단 (L1 중간 판단 알림): 회차 아래 접지 않는 작은 카드, 무게 high는 왼쪽 진한 줄 */
