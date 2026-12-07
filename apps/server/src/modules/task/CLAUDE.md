@@ -101,7 +101,7 @@
 도구 모양은 docs/API설계.md 4장이 원본이다. `report_progress`는 기록을 모아 받고, 러너가 쓰므로 바꾸면 `apps/runner`도 함께 고친다.
 
 ## 소유 데이터
-스키마 `task`: projects, work_items, config_trials, hook_sets, hook_blocks(추가만), agents, agent_revisions(추가만), verdicts(추가만), skill_lessons(글 · 스킬 · 번호는 고치지 않음), skill_lesson_marks(추가만), external_tools, api_connectors, api_calls, chats, chat_updates(추가만), goals, schedules, tasks, task_events(추가만), task_runs(추가만, model · cli_session · resumed만 한 번), approvals, plan_usage, ai_logins, runners, skills, skill_revisions(추가만), skill_uses(추가만), skill_drafts(글은 고치지 않음), outputs, output_shares, goal_runs · goal_rounds(2026-11-28 없앤 목표 실행의 기록, 쓰지 않음)
+스키마 `task`: projects, work_items, config_trials, hook_sets, hook_blocks(추가만), agents, agent_revisions(추가만), verdicts(추가만), skill_lessons(글 · 스킬 · 번호는 고치지 않음), skill_lesson_marks(추가만), external_tools, api_connectors, api_calls, chats, chat_updates(추가만), goals, schedules, tasks, task_events(추가만), task_runs(추가만, model · cli_session · resumed만 한 번), approvals, plan_usage, ai_logins, runners, skills, skill_revisions(추가만), skill_uses(추가만), skill_drafts(글은 고치지 않음), outputs, output_shares, service_keys(지우지 않고 끊음), service_runs(바깥 요청의 큐, 상태는 앞으로만), goal_runs · goal_rounds(2026-11-28 없앤 목표 실행의 기록, 쓰지 않음)
 
 ## 데이터 묶음
 - 에이전트: agents + agent_revisions (설정 판은 `settings_revision`. 보고 라인 `reports_to`는 2026-11-21에 지웠다)
@@ -127,6 +127,7 @@
 - 훅: hook_sets / 훅 막힘: hook_blocks (쌓기만)
 - 일감: work_items (일감의 일은 tasks의 `payload.work_item_id`라 작업 묶음에 저장한다)
 - 설정 견주기: config_trials (골든 일은 tasks의 줄, 반영은 에이전트 · 스킬 묶음에 같은 트랜잭션에서 저장한다)
+- 바깥 연결 키: service_keys / 바깥 요청: service_runs (2026-12-07, [바깥 연결](../../../../../docs/바깥연결.md), `service/`). 큐 `ServiceQueue`는 부르는 쪽의 트랜잭션에서 키마다 잠그고(`lockQueue`) 요청 하나 = 대화 하나(`chats.service_key_id`, 요청 id `svc:<요청>`)를 연다. `ChatResultService`가 카드를 만들 차례(CARD · NONE)에 `ServiceQueue.settle`을 먼저 불러 바깥 요청의 대화면 카드 대신 요청을 끝낸다 (승인을 기다리면 거두고 failed). 그 대화는 `via: service`(관리자의 말 아님) · 좁힌 범위(`TaskRoomQuery.placeFor`) · API 키 엔진으로만(`RoomTalkRepository.keyedTasks`) · 콘솔 대화 목록 · 소식에서 빠진다. 키 확인은 platform `ServiceKeys`에 `ServiceKeyQuery.open`을 등록하고 account `ActorGuard`가 `/api/ext/`에서 묻는다. 끝나면 `task.service_run.finished` → `ServiceWebhookHandler`가 웹훅(서명 `ServiceSecret`, 비밀은 서버 키에서)
 
 ## 공개 API (`index.ts`)
 `TaskModule`, `TaskTools`(mcp 모듈이 모아서 연다. 도구 클래스 목록 `TaskTools.PROVIDERS`를 `TaskModule`이 providers에 펼친다), `TaskQuery`(`isLive`: mcp 입구가 호출마다 작업 토큰이 살아 있는지 묻는다). `OutputQuery`(`blobOf`: 작업장이 주인이 고른 결과물의 파일(이름 · 형식 · 크기 · 해시)을 판으로 가져갈 때, 2026-12-05 W1b-2). `TaskRoomQuery`(작업장 W1b-3, 작업 토큰만: `roomOf` 그 일이 가리키는 작업장의 작업(맨 위 대화가 작업장 범위 `chats.room_only`면 늘 그 대화의 작업, 아니면 가장 가까운 `payload.room_id`, 없으면 맨 위 일의 대화 `chats.room_id`), `outputOf` 그 일이나 아래 일이 낸 결과물의 파일, `forJob` 일을 빌려 줄 때 그 일의 작업의 기억 · 바뀐 것(W3a): platform `JobRooms`로 workshop에 묻고 `JobService`가 `next_jobs`의 `room`에 싣는다). 기능 패키지에게는 platform의 `Leases`에 `TaskQuery.leasedWork`를 등록해 "이 러너가 지금 쥔 작업"(id · 종류 · 보인 입력 · 대상 · 지시 · 관리자가 쓴 지시 `TaskQuery.ownerText`)을 알려 준다 (`work.leased`, code-github · browser-tabs의 사이트 · 클릭). vault에게는 platform `Leases.registerRecord`에 `TaskQuery.recordTarget`을 등록해 실행 기록의 자리(그 러너의 마지막 실행 · 세션 키 · 작업 세션 키와 제목 · 에이전트)를 알려 준다 (2026-11-17, 작업 세션). `Leases.registerSettled`에는 `TaskQuery.settledFlow`를 등록해 작업 세션의 요청이 끝났는지(맨 위 작업 완료 · 대화는 가라앉고 카드를 기다리지 않음 · 결과 카드 승인 → 끝, 실패 · 취소 · 카드 반려 → 원문으로만, 판단은 `RunLineage.settledOf` · `settledCard`)를 알려 준다 (S2, 2026-11-28). 기능 패키지의 대화 입구는 platform `PluginChats`에 `ChatTalk.fromPlugin`을 등록한다 (플러그인 API 0.10, 2026-11-23 텔레그램). 기능 패키지가 스스로 닫은 대상의 기다리는 결재 거두기는 platform `PluginApprovals`에 `ApprovalWithdraw`(거두기 `withdraw` · 돌려보내기 `sendBack`)를 등록한다 (플러그인 API 0.21, 2026-11-30: 대상 종류 · id가 같은 공간의 기다리는 결재를 잠그고 `Approval.cancel`, 작업은 건드리지 않는다. 0.31, 2026-12-06 K3b-2: `sendBack`은 작업 → 결재 차례로 잠그고 `Approval.sendBackBy`로 `agent_decided` + 작업의 고쳐 달라는 요청). 일 종류 `code_review`(K3b-2): code-github가 맡기는 PR 검토, 역할 `code-reviewer`, `ReviewEngine`이 `payload.reviewOf`의 일과 다른 엔진을 고른다, `heldMaterial`로 일감의 시안 그림을 읽는다
@@ -137,6 +138,8 @@
 | 이벤트 | 내용 |
 |---|---|
 | `task.task.changed` | `taskId, status, title`, 실패면 `error`(앞 300자). 상태가 바뀔 때마다 |
+| `task.service_key.changed` | `keyId, projectId`. 바깥 연결 키를 만들고 · 고치고 · 끊을 때 (2026-12-07) |
+| `task.service_run.finished` | `runId, keyId, status`. 바깥 요청이 끝날 때 (done · failed · cancelled · expired). `ServiceWebhookHandler`가 받는다 |
 | `task.external_tool.noted` | `toolId` 또는 `names`. 커넥터의 연결 확인 결과 · 사용 기록을 적음 (2026-11-15 MCP 1단계, 화면이 다시 읽는다) |
 | `task.external_tool.plugged` · `plug_failed` | `toolId, name?, agentId?, approvalId, outcome`, 실패면 `error`. 제안한 외부 도구의 결재(`task.tool.plug`)를 실행한 결과 (2차 7단계, 받는 쪽은 `ApprovalResultHandler`) |
 | `task.agent.changed` | `agentId, status` |

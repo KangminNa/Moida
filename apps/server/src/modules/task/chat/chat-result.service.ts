@@ -13,6 +13,7 @@ import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
 import { OutputRepository } from '../output/output.repository';
 import { RunnerRepository } from '../runner/runner.repository';
+import { ServiceQueue } from '../service/service-queue';
 import { SkillQuery } from '../skill/skill.query';
 import { SkillLessonRepository } from '../skill-lesson/skill-lesson.repository';
 import { Task } from '../task/task';
@@ -139,6 +140,10 @@ export class ChatResultService extends BaseService {
         (open !== null && open.targetVersion === chat.turns) ||
         (await approvals.cardDecided(chat.id, chat.turns));
       const step = ChatResult.next({ items, carded, gate: judged?.step ?? null });
+      // 바깥 요청의 대화(2026-12-07): 카드 대신 그 답으로 요청을 끝낸다 (바깥 요청은 관리자의 승인을 받지 않는다)
+      if (step === ChatResult.CARD || step === ChatResult.NONE) {
+        if (await new ServiceQueue(tx).settle(chat, turn, prompts, now)) return;
+      }
       const look = { goal: chat.goal, message: turn.instruction ?? '', answer: answer || '-' };
       const names = [...actions.map((a) => a.action), ...made.map((o) => o.name)];
       const list = names.map((name) => `- ${name}`).join('\n') || null;

@@ -166,7 +166,7 @@ export class ChatUpdateQuery extends BaseQuery {
       LEFT JOIN task.agents a ON a.id = u.agent_id
       WHERE u.space_id = ${spaceId} AND c.deleted_at IS NULL
         ${device === null ? sql`` : sql`AND c.device_id = ${device}`}
-        ${chatId === null ? sql`` : sql`AND c.id = ${chatId}`}
+        ${chatId === null ? sql`AND c.service_key_id IS NULL` : sql`AND c.id = ${chatId}`}
         ${project === null ? sql`` : sql`AND c.project = ${project}`}
         AND u.tx < pg_snapshot_xmin(pg_current_snapshot())
         ${after === null ? sql`` : sql`AND u.n > ${after}`}
@@ -218,7 +218,7 @@ export class ChatUpdateQuery extends BaseQuery {
         ON last.space_id = c.space_id AND last.request_id = ${prefix} || c.id || ':' || c.turns
       WHERE c.space_id = ${spaceId} AND c.deleted_at IS NULL
         ${device === null ? sql`` : sql`AND c.device_id = ${device}`}
-        ${chatId === null ? sql`` : sql`AND c.id = ${chatId}`}
+        ${chatId === null ? sql`AND c.service_key_id IS NULL` : sql`AND c.id = ${chatId}`}
         ${project === null ? sql`` : sql`AND c.project = ${project}`}
         ${q === null ? sql`` : this.matching(q)}
         ${projectId === null ? sql`` : sql`AND c.project_id = ${projectId}`}

@@ -28,6 +28,7 @@ import { MemberSeats } from './directory/member-seats';
 import { RoomImages } from './directory/room-images';
 import { RoomKeys } from './directory/room-keys';
 import { RoomTalks } from './directory/room-talks';
+import { ServiceKeys } from './directory/service-keys';
 import { ToolTextTrials } from './directory/tool-text-trials';
 import { FailedEvent } from './failed-event/failed-event';
 import { FailedEventController } from './failed-event/failed-event.api';
@@ -99,6 +100,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     RoomImages,
     RoomTalks,
     RoomKeys,
+    ServiceKeys,
     Database,
     BlobStore,
     BlobSweepJob,
@@ -181,6 +183,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     RoomImages,
     RoomTalks,
     RoomKeys,
+    ServiceKeys,
     ArchiveQuery,
     ArchiveRestoreService,
     LibraryQuery,

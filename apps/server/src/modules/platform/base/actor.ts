@@ -412,3 +412,36 @@ export class RoomKeyActor extends MemberActor {
     return RoomKeyActor.TOOLS.has(name);
   }
 }
+
+/**
+ * 바깥 연결의 키 (docs/바깥연결.md, 2026-12-07): 관리자가 프로젝트 하나에 만든 키로 바깥 서비스(내 뉴스레터 서버 등)가
+ * `/api/ext/`에 요청을 넣는 요청자. 권한이 없고(관리 확인은 모두 막힌다) 닿는 곳은 그 키의 요청 큐뿐이다.
+ * Actor.spaceId는 그 공간이지만 kind가 service라 주인 · 기기의 일은 하지 못한다. MCP · 다른 REST에서는 요청자가 되지 않는다 (account ActorGuard)
+ */
+export class ServiceKeyActor extends Actor {
+  readonly kind = 'service';
+
+  constructor(
+    spaceId: string,
+    /** 키 (service_keys의 id) */
+    readonly keyId: string,
+    /** 키가 묶인 프로젝트 */
+    readonly projectId: string,
+  ) {
+    super(spaceId, keyId);
+  }
+
+  can(_scope: string): boolean {
+    return false;
+  }
+
+  override mayUseTool(_name: string): boolean {
+    return false;
+  }
+
+  /** 바깥 연결의 키면 그 요청자, 아니면 401 */
+  static require(actor: Actor): ServiceKeyActor {
+    if (actor instanceof ServiceKeyActor) return actor;
+    throw new Unauthenticated('바깥 연결 키가 필요해요').because('service_key');
+  }
+}

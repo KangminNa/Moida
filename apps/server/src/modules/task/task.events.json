@@ -153,6 +153,12 @@
     "task.setting.changed": {
       "fields": ["approvalId", "outcome", "error?"]
     },
+    "task.service_key.changed": {
+      "fields": ["keyId", "projectId"]
+    },
+    "task.service_run.finished": {
+      "fields": ["runId", "keyId", "status"]
+    },
     "task.api_connector.plugged": {
       "fields": ["connectorId", "approvalId", "outcome"]
     },

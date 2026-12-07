@@ -42,18 +42,22 @@ export class ChatRequest {
   }
 
   /**
-   * 회원 대화(작업장 W3c)의 일이면 payload.chat에 via: member를 달고 앞 대화의 말한 쪽을 member로 (관리자의 말이 아니다).
-   * 러너가 "작업장 회원과의 대화"로 그린다
+   * 관리자가 아닌 상대의 대화면 payload.chat에 via를 달고 앞 대화의 말한 쪽을 그 상대로 (관리자의 말이 아니다):
+   * 회원 대화(작업장 W3c)는 member, 바깥 요청의 대화(2026-12-07)는 service. 러너가 그 상대와의 대화로 그린다
    */
-  static byMember(payload: unknown, member: boolean): unknown {
-    if (!member) return payload;
+  static byMember(
+    payload: unknown,
+    chat: { member_id: string | null; service_key_id: string | null },
+  ): unknown {
+    const via = chat.member_id ? 'member' : chat.service_key_id ? 'service' : null;
+    if (via === null) return payload;
     const fields = (payload ?? {}) as Record<string, unknown>;
-    const chat = (fields.chat ?? {}) as Record<string, unknown>;
-    const history = Array.isArray(chat.history)
-      ? chat.history.map((line: Record<string, string>) =>
-          line.from === 'owner' ? { ...line, from: 'member' } : line,
+    const inner = (fields.chat ?? {}) as Record<string, unknown>;
+    const history = Array.isArray(inner.history)
+      ? inner.history.map((line: Record<string, string>) =>
+          line.from === 'owner' ? { ...line, from: via } : line,
         )
       : undefined;
-    return { ...fields, chat: { ...chat, ...(history ? { history } : {}), via: 'member' } };
+    return { ...fields, chat: { ...inner, ...(history ? { history } : {}), via } };
   }
 }

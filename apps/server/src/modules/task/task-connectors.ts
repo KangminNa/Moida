@@ -11,6 +11,7 @@ import { ApiDecisionHandler } from './api-connector/api-decision.handler';
 import { ExternalToolQuery } from './external-tool/external-tool.query';
 import { ExternalToolService } from './external-tool/external-tool.service';
 import { GithubCredential } from './external-tool/github-credential.policy';
+import { TaskServices } from './task-services';
 import { ToolFinderQuery } from './tool-finder/tool-finder.query';
 import { ToolRegistryGateway } from './tool-finder/tool-registry.gateway';
 
@@ -33,6 +34,8 @@ export class TaskConnectors implements OnModuleInit {
     ApiDecisionHandler,
     ToolRegistryGateway,
     ToolFinderQuery,
+    // 바깥 연결 (2026-12-07): 키 · 요청 큐 · 웹훅. 잇기는 TaskServices
+    ...TaskServices.PROVIDERS,
   ] as const;
 
   constructor(

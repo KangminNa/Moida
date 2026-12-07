@@ -9,6 +9,7 @@ import {
   type HttpRequest,
   RoomKeys,
   SecretBox,
+  ServiceKeys,
   SystemActor,
 } from '../../platform';
 import { DeviceQuery } from '../device/device.query';
@@ -21,7 +22,8 @@ import { OwnerQuery } from '../owner/owner.query';
 import { OwnerService } from '../owner/owner.service';
 import { SpaceQuery } from '../space/space.query';
 
-// 모든 요청에서 요청자를 정한다: 작업 토큰 → 에이전트, 작업장 AI 토큰 → 회원의 AI(W3d), 그 밖의 Bearer 토큰 → 기기 (모두 /mcp에서만),
+// 모든 요청에서 요청자를 정한다: 바깥 연결의 키 → 바깥 서비스(/api/ext/에서만, 2026-12-07),
+// 작업 토큰 → 에이전트, 작업장 AI 토큰 → 회원의 AI(W3d), 그 밖의 Bearer 토큰 → 기기 (모두 /mcp에서만),
 // 로그인 쿠키 → 주인, 기본 도메인에서 주인 로그인이 없으면 회원 쿠키 → 회원(권한 없음, 작업장 W1a), 없으면 방문자.
 // 회원 쿠키의 쓰기 출처는 회원이 쓰는 컨트롤러의 platform SameSiteGuard가 본다 (회원은 권한이 없어 그 밖의 쓰기는 Service가 막는다).
 // AI의 입구는 /mcp 하나다: Bearer 토큰은 REST(/api)에서 요청자가 되지 않아 방문자와 같다.
@@ -49,6 +51,7 @@ export class ActorGuard implements CanActivate {
     private readonly members: MemberQuery,
     private readonly memberSessions: MemberService,
     private readonly roomKeys: RoomKeys,
+    private readonly serviceKeys: ServiceKeys,
     private readonly reflector: Reflector,
   ) {}
 
@@ -58,6 +61,12 @@ export class ActorGuard implements CanActivate {
     if (bearer) {
       // AI 토큰은 MCP 입구에서만 쓴다. 작업 토큰은 호출마다 작업을 확인하는 곳이 거기뿐이고,
       // 기기 토큰이 REST에서 write 권한으로 통하면 기기 권한 바꾸기처럼 주인의 일까지 닿는다
+      // 바깥 연결의 키 (2026-12-07): /api/ext/ 아래의 요청 큐에서만, 그 키의 요청만
+      if (ServiceKeys.isToken(bearer)) {
+        if (request.path.startsWith(ServiceKeys.PATH))
+          request.actor = (await this.serviceKeys.actorFor(bearer, new Date())) ?? undefined;
+        return true;
+      }
       if (request.path !== ActorGuard.MCP) return true;
       if (AgentActor.isToken(bearer)) {
         request.actor = AgentActor.open(this.box, bearer) ?? undefined;

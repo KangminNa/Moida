@@ -46,6 +46,7 @@ const REGISTRIES = {
   },
   RoomImages: { register: ['provides', 'room-images'], keep: ['asks', 'room-images'] },
   RoomKeys: { register: ['provides', 'room-keys'], actorFor: ['asks', 'room-keys'] },
+  ServiceKeys: { register: ['provides', 'service-keys'], actorFor: ['asks', 'service-keys'] },
   RoomTalks: {
     register: ['provides', 'room-talks'],
     send: ['asks', 'room-talks'],

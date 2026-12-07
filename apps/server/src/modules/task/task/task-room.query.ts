@@ -119,7 +119,9 @@ export class TaskRoomQuery extends BaseQuery {
         WHERE up.step < 10
       ), chat AS (
         -- 작업장 범위는 대화를 휴지통에 넣어도 그대로 (좁힌 도구가 풀리지 않게), 작업은 살아 있는 대화의 것만
-        SELECT CASE WHEN c.deleted_at IS NULL THEN c.room_id END AS room_id, c.room_only,
+        -- 바깥 요청의 대화(2026-12-07)도 좁힌 범위다: 관리자의 기록 · 커넥터 · 설정에 닿지 않는다
+        SELECT CASE WHEN c.deleted_at IS NULL THEN c.room_id END AS room_id,
+          (c.room_only OR c.service_key_id IS NOT NULL) AS room_only,
           CASE WHEN c.member_id IS NOT NULL THEN c.room_id END AS talk_room
         FROM (SELECT payload, space_id FROM up ORDER BY step DESC LIMIT 1) root
           JOIN task.chats c ON c.space_id = root.space_id

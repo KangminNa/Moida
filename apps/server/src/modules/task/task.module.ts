@@ -92,6 +92,7 @@ import { TaskNotices } from './task-notices';
 import { TaskOutputs } from './task-outputs';
 import { TaskProfile } from './task-profile';
 import { TaskProjects } from './task-projects';
+import { TaskServices } from './task-services';
 import { TaskSettings } from './task-settings';
 import { TaskSkills } from './task-skills';
 import { TaskSources } from './task-sources';
@@ -224,6 +225,7 @@ import { LinkPreviewController } from './web/link-preview.api';
     ...TaskWorkItems.CONTROLLERS,
     ...TaskHooks.CONTROLLERS,
     ...TaskOutputs.CONTROLLERS,
+    ...TaskServices.CONTROLLERS,
     ChatController,
     ExternalToolController,
     ExternalToolOAuthController,

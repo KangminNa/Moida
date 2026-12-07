@@ -181,7 +181,7 @@ export class JobService extends BaseService {
         sandbox,
       });
       const busy = [...running];
-      const members = await new RoomTalkRepository(tx).memberRooms(
+      const keyedTasks = await new RoomTalkRepository(tx).keyedTasks(
         spaceId,
         picked.map((t) => t.id),
       );
@@ -205,8 +205,8 @@ export class JobService extends BaseService {
         const agent = task.agentless ? null : worker;
         if (agent === undefined) continue;
         const chosen = agent ? task.toolFor(agent.tool) : null;
-        // 회원 대화의 일(작업장 W3c)은 API 키 엔진으로만: 고른 엔진이 아니면 러너가 돌릴 수 있는 API 키 엔진으로 바꾼다 (원칙 9)
-        const keyed = members.has(task.id);
+        // 회원 대화(작업장 W3c) · 바깥 요청의 일은 API 키 엔진으로만: 고른 엔진이 아니면 러너가 돌릴 수 있는 API 키 엔진으로 (원칙 9)
+        const keyed = keyedTasks.has(task.id);
         const engine = keyed
           ? LeasePolicy.keyEngine(chosen, req.ownLogins, apiKeyTools, workTools)
           : chosen;

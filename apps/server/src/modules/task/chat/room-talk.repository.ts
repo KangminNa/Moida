@@ -58,12 +58,12 @@ export class RoomTalkRepository extends BaseRepository<never> {
   }
 
   /**
-   * 일들 가운데 회원 대화에 묶인 것과 그 작업 (일을 빌려 줄 때 · 맡길 때): 맨 위 일의 대화에 member_id가 있는 것.
-   * 대화를 휴지통에 넣어도 그대로 (돈을 내는 길이 바뀌지 않게)
+   * 일들 가운데 API 키 엔진으로만 도는 것 (일을 빌려 줄 때): 맨 위 일의 대화가 회원 대화(member_id · room_id)이거나
+   * 바깥 요청의 대화(service_key_id, 2026-12-07)인 것. 대화를 휴지통에 넣어도 그대로 (돈을 내는 길이 바뀌지 않게, 원칙 9)
    */
-  async memberRooms(spaceId: string, taskIds: readonly string[]): Promise<Map<string, string>> {
-    if (taskIds.length === 0) return new Map();
-    const rows = await this.sql<{ id: string; room_id: string }[]>`
+  async keyedTasks(spaceId: string, taskIds: readonly string[]): Promise<Set<string>> {
+    if (taskIds.length === 0) return new Set();
+    const rows = await this.sql<{ id: string }[]>`
       WITH RECURSIVE up AS (
         SELECT id AS start, parent_id, payload, 0 AS step FROM task.tasks
         WHERE space_id = ${spaceId} AND id = ANY(${taskIds as string[]}::uuid[])
@@ -72,9 +72,10 @@ export class RoomTalkRepository extends BaseRepository<never> {
         FROM task.tasks t JOIN up ON t.id = up.parent_id
         WHERE up.step < 10
       )
-      SELECT up.start AS id, c.room_id FROM up
+      SELECT up.start AS id FROM up
         JOIN task.chats c ON c.space_id = ${spaceId} AND c.id::text = up.payload->'chat'->>'chatId'
-      WHERE up.parent_id IS NULL AND c.member_id IS NOT NULL AND c.room_id IS NOT NULL`;
-    return new Map(rows.map((r) => [r.id, r.room_id]));
+      WHERE up.parent_id IS NULL
+        AND ((c.member_id IS NOT NULL AND c.room_id IS NOT NULL) OR c.service_key_id IS NOT NULL)`;
+    return new Set(rows.map((r) => r.id));
   }
 }

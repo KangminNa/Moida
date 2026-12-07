@@ -261,6 +261,7 @@ export interface ChatRow {
   room_id: string | null;
   room_only: boolean;
   member_id: string | null;
+  service_key_id: string | null;
 }
 export type ChatNew = Partial<ChatRow> & Pick<ChatRow, 'id' | 'space_id' | 'title' | 'request_id'>;
 
@@ -614,6 +615,56 @@ export interface ScheduleRow {
   room_id: string | null;
 }
 export type ScheduleNew = Partial<ScheduleRow> & Pick<ScheduleRow, 'id' | 'space_id' | 'title' | 'mode' | 'time_zone'>;
+
+/** task.service_keys */
+export interface ServiceKeyRow {
+  id: string;
+  space_id: string;
+  project_id: string;
+  label: string;
+  token_hash: string;
+  request_id: string;
+  webhook_url: string | null;
+  budget_micros: number;
+  concurrency: number;
+  queue_max: number;
+  last_used_at: Date | null;
+  revoked_at: Date | null;
+  version: number;
+  created_at: Date;
+}
+export type ServiceKeyNew = Partial<ServiceKeyRow> & Pick<ServiceKeyRow, 'id' | 'space_id' | 'project_id' | 'label' | 'token_hash' | 'request_id' | 'budget_micros'>;
+
+/** task.service_runs.format (값 목록 CHECK) */
+export const SERVICE_RUN_FORMAT = ['text', 'json'] as const;
+export type ServiceRunFormat = (typeof SERVICE_RUN_FORMAT)[number];
+/** task.service_runs.status (값 목록 CHECK) */
+export const SERVICE_RUN_STATUS = ['queued', 'running', 'done', 'failed', 'cancelled', 'expired'] as const;
+export type ServiceRunStatus = (typeof SERVICE_RUN_STATUS)[number];
+/** task.service_runs */
+export interface ServiceRunRow {
+  id: string;
+  space_id: string;
+  key_id: string;
+  request_id: string;
+  body_hash: string;
+  label: string | null;
+  instruction: string;
+  input: unknown | null;
+  format: ServiceRunFormat;
+  status: ServiceRunStatus;
+  chat_id: string | null;
+  result_text: string | null;
+  result_json: unknown | null;
+  error: string | null;
+  cost_micros: number | null;
+  started_at: Date | null;
+  finished_at: Date | null;
+  notified_at: Date | null;
+  version: number;
+  created_at: Date;
+}
+export type ServiceRunNew = Partial<ServiceRunRow> & Pick<ServiceRunRow, 'id' | 'space_id' | 'key_id' | 'request_id' | 'body_hash' | 'instruction'>;
 
 /** task.skill_drafts.action (값 목록 CHECK) */
 export const SKILL_DRAFT_ACTION = ['write', 'retire'] as const;

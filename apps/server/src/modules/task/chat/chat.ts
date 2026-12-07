@@ -63,6 +63,7 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
       | 'room_id'
       | 'room_only'
       | 'member_id'
+      | 'service_key_id'
     > = {},
   ): Chat {
     const text = message.trim();
@@ -413,10 +414,10 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
   }
 
   /** 대화의 일 하나 (회차 · 덧붙인 말의 답 · 검토): 관리자가 기다리는 일이라 대기열에서 먼저 (ChatRequest.PRIORITY) */
-  // 회원 대화(W3c)의 일은 payload.chat.via = member: 관리자의 말로 보지 않는다 (TaskQuery.ownerText · 나에 대한 기록)
+  // 회원 대화(W3c) · 바깥 요청(2026-12-07)의 일은 payload.chat.via: 관리자의 말로 보지 않는다 (TaskQuery.ownerText · 나에 대한 기록)
   private task(requestId: string, fields: Omit<TaskNew, 'id' | 'space_id' | 'kind'>, now: Date) {
     const order = { kind: Task.GENERAL, priority: ChatRequest.PRIORITY };
-    const payload = ChatRequest.byMember(fields.payload, Boolean(this.row.member_id));
+    const payload = ChatRequest.byMember(fields.payload, this.row);
     return Task.open(this.row.space_id, requestId, { ...fields, payload, ...order }, now);
   }
 }

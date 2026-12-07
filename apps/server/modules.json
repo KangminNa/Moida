@@ -14,7 +14,7 @@
       "schemas": ["account"],
       "registries": {
         "provides": ["members", "settings", "site"],
-        "asks": ["room-keys", "seats", "site"]
+        "asks": ["room-keys", "seats", "service-keys", "site"]
       }
     },
     "vault": {
@@ -37,6 +37,7 @@
           "plugin-chats",
           "room-talks",
           "run-records",
+          "service-keys",
           "settings"
         ],
         "asks": ["capabilities", "job-rooms", "settings", "site", "tool-texts"]
