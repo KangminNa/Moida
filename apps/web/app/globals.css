@@ -5928,3 +5928,110 @@ label.ghost.disabled {
     flex-wrap: wrap;
   }
 }
+
+/* Moda 화면의 프로젝트 줄 (콘솔 U4d): 왼쪽 칸, 폰에서는 위 가로 줄 */
+.moda-projects {
+  flex: none;
+  width: 232px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 8px 12px 12px;
+  overflow-y: auto;
+  border-right: 1px solid var(--line);
+}
+
+.moda-project {
+  display: grid;
+  grid-template-columns: 12px 1fr;
+  column-gap: 8px;
+  align-items: center;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.moda-project:hover,
+.moda-project[aria-current="true"] {
+  background: var(--raised);
+}
+
+.moda-project.new {
+  margin-bottom: 6px;
+  color: var(--muted);
+}
+
+.moda-project-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.moda-project.new .moda-project-name {
+  font-weight: 500;
+}
+
+.moda-project-sub {
+  grid-column: 2;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.moda-project-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line);
+}
+
+.moda-project-dot[data-state="work"] {
+  background: var(--accent);
+}
+
+.moda-project-dot[data-state="me"] {
+  background: var(--danger);
+}
+
+.moda-project-title {
+  align-self: flex-start;
+  margin: 0 0 4px;
+  font-size: 1rem;
+}
+
+.moda-project-pick {
+  max-width: 200px;
+}
+
+@media (max-width: 760px) {
+  .moda-home {
+    flex-direction: column;
+  }
+
+  .moda-home > .moda-projects {
+    width: auto;
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 8px 12px;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
+  }
+
+  .moda-home .moda-project {
+    flex: none;
+    width: auto;
+    max-width: 200px;
+  }
+
+  .moda-home .moda-project.new {
+    margin-bottom: 0;
+  }
+
+  .moda-home .moda-project-sub {
+    display: none;
+  }
+}
