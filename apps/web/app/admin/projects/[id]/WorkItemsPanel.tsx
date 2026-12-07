@@ -12,6 +12,7 @@ import {
 import { useWorkItems } from '../../../_task/live';
 import type { WorkItem } from '../../../_task/types';
 import { type WorkItemDraft, WorkItemForm } from './WorkItemForm';
+import { WorkItemSpecPanel } from './WorkItemSpecPanel';
 
 const CONFLICT = '이미 바뀐 일감이에요. 최신 내용을 다시 읽었어요';
 /** 묶어 보이는 차례: 열린 것 먼저 */
@@ -39,6 +40,8 @@ export function WorkItemsPanel({ projectId }: { projectId: string }) {
   const create = useAction();
   const change = useAction();
   const [adding, setAdding] = useState(false);
+  /** 설계서를 펼친 일감 하나 */
+  const [specOf, setSpecOf] = useState<string | null>(null);
   // 응답을 못 받아 다시 눌러도 하나만 생기게: 성공한 뒤에만 새 요청 id
   const createRequest = useRef<string | null>(null);
 
@@ -144,6 +147,14 @@ export function WorkItemsPanel({ projectId }: { projectId: string }) {
                         </option>
                       ))}
                     </select>
+                    <button
+                      type="button"
+                      className="ghost"
+                      aria-expanded={specOf === item.id}
+                      onClick={() => setSpecOf((v) => (v === item.id ? null : item.id))}
+                    >
+                      {item.specRevision > 0 ? `설계서 ${item.specRevision}판` : '설계서 없음'}
+                    </button>
                     {item.issueUrl && (
                       <a
                         className="ghost"
@@ -155,6 +166,7 @@ export function WorkItemsPanel({ projectId }: { projectId: string }) {
                       </a>
                     )}
                   </div>
+                  {specOf === item.id && <WorkItemSpecPanel item={item} />}
                 </li>
               ))}
             </ul>

@@ -42,8 +42,27 @@ test('단계 흐름 · 지금 단계 · 완료 조건을 그린다. work_item이
   assert.match(plain, /단계: 기획 → 디자인 → 설계 → 구현 → 테스트 → 검토 → 배포\n/);
   assert.equal(plain.includes('## 일감의 완료 조건'), false);
 
+  assert.equal(plain.includes('## 설계서'), false);
+
   assert.equal(JobWorkItem.from(Json.of({ work_item: null })), null);
   assert.equal(JobWorkItem.from(Json.of({})), null);
+});
+
+test('설계서가 있으면 판 · 쓴 쪽과 함께 그리고, 다르게 하려면 ask_lead로 묻게 한다', () => {
+  const spec = { revision: 2, body: '## 범위\n로그인 API만', by: 'agent' };
+  const item = JobWorkItem.from(Json.of({ work_item: { ...ITEM, spec } }));
+  assert.ok(item);
+  const part = item.part(PACK);
+  assert.match(part, /## 설계서 \(2판 · Moda 에이전트\)/);
+  assert.match(part, /## 범위\n로그인 API만/);
+  assert.match(part, /ask_lead/);
+
+  const owner = JobWorkItem.from(
+    Json.of({ work_item: { ...ITEM, spec: { ...spec, by: 'owner' } } }),
+  );
+  assert.match(owner?.part(PACK) ?? '', /## 설계서 \(2판 · 관리자\)/);
+  const blank = JobWorkItem.from(Json.of({ work_item: { ...ITEM, spec: { ...spec, body: ' ' } } }));
+  assert.equal(blank?.part(PACK).includes('## 설계서'), false);
 });
 
 test('지시문에서 프로젝트 지도 다음, 할 일보다 앞에 온다', () => {

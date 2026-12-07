@@ -18,7 +18,7 @@ import { ApprovalRepository } from '../approval/approval.repository';
 import { OutputQuery } from '../output/output.query';
 import { RunnerRepository } from '../runner/runner.repository';
 import { SkillQuery } from '../skill/skill.query';
-import { WorkItemQuery } from '../work-item/work-item.query';
+import { WorkItemSpecQuery } from '../work-item/work-item-spec.query';
 import { CodeScope } from './code-scope';
 import { DelegationPolicy } from './delegation.policy';
 import { Lessons } from './lesson.policy';
@@ -51,7 +51,7 @@ export class TaskService extends BaseService {
     private readonly skills: SkillQuery,
     private readonly plugins: PluginRegistry,
     private readonly packages: PackageService,
-    private readonly workItems: WorkItemQuery,
+    private readonly specs: WorkItemSpecQuery,
     private readonly rooms: TaskRoomQuery,
   ) {
     super(db);
@@ -146,10 +146,10 @@ export class TaskService extends BaseService {
       actor,
       subtasks.flatMap((s) => (s.roomId === null ? [] : [s.roomId])),
     );
-    // 고른 일감(P3)은 이 공간의 열린 일감이어야 한다 (물려받는 일감은 위 작업이 이미 본 것)
-    await this.workItems.assertOpen(
+    // 고른 일감(P3)은 열린 일감, 코드 · 만들기는 완료 조건과 함께, 설계 단계가 있는 일감의 개발은 설계서가 먼저 (P8, D29)
+    await this.specs.assertDelegable(
       actor,
-      subtasks.flatMap((s) => (s.workItemId === null ? [] : [s.workItemId])),
+      subtasks.map((s) => s.specOrder()),
     );
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);

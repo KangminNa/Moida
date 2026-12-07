@@ -1,11 +1,12 @@
-import type { WorkItemRow } from '../task.tables';
+import type { WorkItemRow, WorkItemSpecRow } from '../task.tables';
 
 // 일감의 읽기 모양 (docs/운영.md 13.3). 웹이 `import type`으로 가져온다.
 
-/** 일감에 걸린 일의 수 (payload.work_item_id) */
+/** 일감에 걸린 일의 수 (payload.work_item_id)와 설계서의 마지막 판 (P8, 없으면 0) */
 export interface WorkItemTaskCounts {
   tasks: number;
   open_tasks: number;
+  spec_revision: number;
 }
 
 /** 일감 하나에 걸린 일 (최근 것부터) */
@@ -21,7 +22,7 @@ export interface WorkItemTaskRow {
 export class WorkItemView {
   constructor(
     private readonly row: Readonly<WorkItemRow>,
-    private readonly counts: WorkItemTaskCounts = { tasks: 0, open_tasks: 0 },
+    private readonly counts: WorkItemTaskCounts = { tasks: 0, open_tasks: 0, spec_revision: 0 },
   ) {}
 
   toJSON() {
@@ -49,6 +50,8 @@ export class WorkItemView {
       /** 이 일감을 가리키는 일 수 · 그중 끝나지 않은 것 */
       tasks: this.counts.tasks,
       openTasks: this.counts.open_tasks,
+      /** 설계서의 마지막 판 (P8, 없으면 0) */
+      specRevision: this.counts.spec_revision,
       createdAt: r.created_at.toISOString(),
       updatedAt: r.updated_at.toISOString(),
       closedAt: r.closed_at?.toISOString() ?? null,
@@ -97,7 +100,9 @@ function toolLine(r: Readonly<WorkItemRow>, counts?: WorkItemTaskCounts) {
     status: r.status,
     stage: r.stage ?? null,
     stages: [...r.stages],
-    ...(counts ? { tasks: counts.tasks, open_tasks: counts.open_tasks } : {}),
+    ...(counts
+      ? { tasks: counts.tasks, open_tasks: counts.open_tasks, spec_revision: counts.spec_revision }
+      : {}),
     version: r.version,
   };
 }
@@ -113,7 +118,11 @@ export class ToolWorkItemsView {
 
 /** work_item의 답: 하나의 설명 · 완료 조건까지 */
 export class ToolWorkItemView {
-  constructor(private readonly row: Readonly<WorkItemRow>) {}
+  constructor(
+    private readonly row: Readonly<WorkItemRow>,
+    /** 마지막 설계서 판 (P8): work_item_spec의 base_revision으로 쓴다 */
+    private readonly spec: Readonly<WorkItemSpecRow> | null,
+  ) {}
 
   toJSON() {
     const r = this.row;
@@ -126,6 +135,8 @@ export class ToolWorkItemView {
       chat_id: r.chat_id ?? null,
       /** 관리자가 고른 시안 (결과물 id): 개발 단계는 이 시안에서 출발한다 */
       design_output_id: r.design_output_id ?? null,
+      /** 설계서 마지막 판 (없으면 null): 고치려면 그 revision을 base_revision으로 보낸다 */
+      spec: this.spec === null ? null : specLine(this.spec),
     };
   }
 }
@@ -158,5 +169,74 @@ export class WorkItemSettingsView {
 
   static line(r: Readonly<WorkItemRow>) {
     return { id: r.id, title: r.title, version: r.version, stage: r.stage ?? null };
+  }
+}
+
+/** 설계서 판의 MCP 줄 (snake_case) */
+function specLine(r: Readonly<WorkItemSpecRow>) {
+  return { revision: r.revision, body: r.body, by: r.by, created_at: r.created_at.toISOString() };
+}
+
+/** 설계서 한 판 (관리자) */
+export class WorkItemSpecView {
+  constructor(private readonly row: Readonly<WorkItemSpecRow>) {}
+
+  toJSON() {
+    const r = this.row;
+    return {
+      revision: r.revision,
+      body: r.body,
+      /** owner 관리자 · agent Moda 에이전트 */
+      by: r.by,
+      taskId: r.task_id ?? null,
+      createdAt: r.created_at.toISOString(),
+    };
+  }
+}
+
+/** 일감의 설계서 판들 (최근 것부터 50개) */
+export class WorkItemSpecListView {
+  constructor(private readonly rows: readonly Readonly<WorkItemSpecRow>[]) {}
+
+  toJSON() {
+    return { specs: this.rows.map((r) => new WorkItemSpecView(r).toJSON()) };
+  }
+}
+
+/** work_item_spec의 답: 쌓은 판, 관리자 판 위라 제안으로 올렸으면 revision null과 승인 id */
+export class WorkItemSpecSavedView {
+  constructor(
+    private readonly workItemId: string,
+    private readonly revision: number | null,
+    private readonly approvalId: string | null,
+  ) {}
+
+  toJSON() {
+    return {
+      work_item_id: this.workItemId,
+      revision: this.revision,
+      proposed_approval_id: this.approvalId,
+    };
+  }
+}
+
+/** get_settings work_item_specs: 설정 바꾸기 제안의 지금 값 (본문은 앞 300자) */
+export class WorkItemSpecSettingsView {
+  constructor(
+    private readonly rows: readonly (Readonly<WorkItemSpecRow> & { item_id: string })[],
+  ) {}
+
+  toJSON() {
+    return {
+      items: this.rows.map((r) => WorkItemSpecSettingsView.line(r.item_id, r.revision ? r : null)),
+    };
+  }
+
+  static line(id: string, spec: Readonly<WorkItemSpecRow> | null) {
+    return {
+      id,
+      version: spec?.revision ?? 0,
+      body: spec?.body.slice(0, 300) ?? '',
+    };
   }
 }

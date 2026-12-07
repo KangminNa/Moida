@@ -286,6 +286,228 @@ describe('work-item (/api/projects/:id/work-items · /api/work-items)', () => {
     assert.deepEqual([closed.status, closed.stage], ['done', 'ship']);
     assert.ok(closed.closedAt);
   });
+  test('설계서 (P8): 방문자 · write 기기는 못 보고 못 쓴다, 주인은 판을 쌓는다 (낡은 판 409)', async () => {
+    const project = await newProject('spec-owner');
+    const item = await newItem(project.id);
+    for (const headers of [{}, writer]) {
+      const seen = await api.request(
+        'GET',
+        `/api/work-items/${item.id}/specs`,
+        TestUser.visitor,
+        undefined,
+        headers,
+      );
+      assert.ok([401, 403].includes(seen.status), seen.text);
+      const wrote = await api.request(
+        'POST',
+        `/api/work-items/${item.id}/specs`,
+        TestUser.visitor,
+        { requestId: randomUUID(), body: '## 범위', baseRevision: 0 },
+        headers,
+      );
+      assert.ok([401, 403].includes(wrote.status), wrote.text);
+    }
+    const requestId = randomUUID();
+    const first = ok(
+      await api.request('POST', `/api/work-items/${item.id}/specs`, owner, {
+        requestId,
+        body: '## 범위\n- 로그인',
+        baseRevision: 0,
+      }),
+      201,
+    );
+    assert.deepEqual([first.revision, first.by], [1, 'owner']);
+    const again = ok(
+      await api.request('POST', `/api/work-items/${item.id}/specs`, owner, {
+        requestId,
+        body: '## 범위\n- 로그인',
+        baseRevision: 0,
+      }),
+      201,
+    );
+    assert.equal(again.revision, 1, '같은 requestId는 한 번');
+    const stale = await api.request('POST', `/api/work-items/${item.id}/specs`, owner, {
+      requestId: randomUUID(),
+      body: '다른 판',
+      baseRevision: 0,
+    });
+    assert.equal(stale.status, 409, stale.text);
+    const empty = await api.request('POST', `/api/work-items/${item.id}/specs`, owner, {
+      requestId: randomUUID(),
+      body: '   ',
+      baseRevision: 1,
+    });
+    assert.equal(empty.status, 422, empty.text);
+    assert.equal((await read(item.id)).specRevision, 1);
+  });
+
+  test('설계서 (P8): Moda만 쓰고, 설계서 없이는 개발로 못 넘기며, 관리자 판 위는 승인 뒤에 쌓인다', async () => {
+    const project = await newProject('spec-agent');
+    const item = await newItem(project.id, { stages: ['architect', 'build', 'test'] });
+    const turn = await turnIn(project.id);
+    const token = String(turn.run_token);
+
+    const start = await tool(token, 'work_item_advance', {
+      request_id: 's0',
+      work_item_id: item.id,
+    });
+    assert.equal(start.body.stage, 'architect', start.text);
+    const early = await tool(token, 'work_item_advance', {
+      request_id: 's1',
+      work_item_id: item.id,
+    });
+    assert.equal(early.ok, false);
+    assert.match(early.text, /설계서가 먼저/);
+
+    // 코드 · 만들기는 완료 조건과 함께 맡긴다 (brief_required)
+    const bare = await tool(token, 'delegate_task', {
+      subtasks: [
+        {
+          request_id: 'm1',
+          title: '시안',
+          instruction: '만들어 주세요',
+          kind: 'make',
+          role: 'designer',
+        },
+      ],
+    });
+    assert.equal(bare.ok, false);
+    assert.match(bare.text, /done_when/);
+
+    // 설계서는 Moda만: 하위 작업의 토큰은 lead_only
+    const sub = await tool(token, 'delegate_task', {
+      subtasks: [
+        {
+          request_id: 'r1',
+          title: '현황 조사',
+          instruction: '지금 로그인 흐름을 조사해 주세요',
+          role: 'researcher',
+          work_item_id: item.id,
+        },
+      ],
+    });
+    assert.equal(sub.ok, true, sub.text);
+
+    const wrote = await tool(token, 'work_item_spec', {
+      request_id: 'w1',
+      work_item_id: item.id,
+      body: '## 범위\n- 로그인 오류',
+      base_revision: 0,
+    });
+    assert.equal(wrote.ok, true, wrote.text);
+    assert.deepEqual([wrote.body.revision, wrote.body.proposed_approval_id], [1, null]);
+    const replay = await tool(token, 'work_item_spec', {
+      request_id: 'w1',
+      work_item_id: item.id,
+      body: '다른 글',
+      base_revision: 0,
+    });
+    assert.equal(replay.body.revision, 1, '같은 request_id는 한 번');
+    const stale = await tool(token, 'work_item_spec', {
+      request_id: 'w2',
+      work_item_id: item.id,
+      body: '낡은 판 위',
+      base_revision: 0,
+    });
+    assert.equal(stale.ok, false);
+    assert.match(stale.text, /마지막 판은 1/);
+    const readBack = await tool(token, 'work_item', { id: item.id });
+    assert.equal(readBack.body.spec.revision, 1);
+
+    const [child] = await db.sql`SELECT id FROM task.tasks WHERE parent_id = ${turn.task.id}`;
+    let leased: Json | undefined;
+    for (let round = 0; round < 10 && !leased; round++) {
+      const jobs = ((await tool(runner, 'next_jobs', { limit: 5 })).body.jobs ?? []) as Json[];
+      leased = jobs.find((j) => j.task.id === (child as Json).id);
+      if (jobs.length === 0) break;
+    }
+    assert.ok(leased, '하위 작업을 빌리지 못했다');
+    assert.deepEqual(
+      [leased.work_item?.spec?.revision, leased.work_item?.spec?.by],
+      [1, 'agent'],
+      '일을 빌려 줄 때 마지막 설계서를 싣는다',
+    );
+    const notLead = await tool(String(leased.run_token), 'work_item_spec', {
+      request_id: 'x1',
+      work_item_id: item.id,
+      body: '내가 쓴 설계',
+      base_revision: 1,
+    });
+    assert.equal(notLead.ok, false);
+    assert.match(notLead.text, /Moda 에이전트가 직접/);
+
+    const moved = await tool(token, 'work_item_advance', {
+      request_id: 's2',
+      work_item_id: item.id,
+    });
+    assert.equal(moved.body.stage, 'build', moved.text);
+
+    // 관리자가 고친 판 위의 Moda 판은 승인으로 → 승인하면 Moda의 판으로 쌓인다
+    ok(
+      await api.request('POST', `/api/work-items/${item.id}/specs`, owner, {
+        requestId: randomUUID(),
+        body: '## 범위\n- 로그인 오류\n- 비밀번호 찾기는 빼요',
+        baseRevision: 1,
+      }),
+      201,
+    );
+    const held = await tool(token, 'work_item_spec', {
+      request_id: 'w3',
+      work_item_id: item.id,
+      body: '## 범위\n- 로그인 오류\n## 인터페이스\n- POST /login',
+      base_revision: 2,
+    });
+    assert.equal(held.ok, true, held.text);
+    assert.equal(held.body.revision, null);
+    const approvalId = String(held.body.proposed_approval_id);
+    const pending = ok(await api.get(`/api/approvals/${approvalId}`, owner));
+    ok(
+      await api.request('POST', `/api/approvals/${approvalId}/decide`, owner, {
+        version: pending.version,
+        decision: 'approve',
+      }),
+    );
+    await drain();
+    const { specs } = ok(await api.get(`/api/work-items/${item.id}/specs`, owner));
+    assert.deepEqual(
+      (specs as Json[]).map((x) => [x.revision, x.by]),
+      [
+        [3, 'agent'],
+        [2, 'owner'],
+        [1, 'agent'],
+      ],
+    );
+  });
+
+  test('설계서 (P8): 설계 단계가 있는 일감의 개발 이후 코드 일은 설계서가 있어야 맡긴다', async () => {
+    const project = await newProject('spec-code');
+    const item = await newItem(project.id, { stages: ['architect', 'build'] });
+    const now = await read(item.id);
+    ok(
+      await api.request('PATCH', `/api/work-items/${item.id}`, owner, {
+        version: now.version,
+        status: 'active',
+        stage: 'build',
+      }),
+    );
+    const turn = await turnIn(project.id);
+    const blocked = await tool(String(turn.run_token), 'delegate_task', {
+      subtasks: [
+        {
+          request_id: 'c1',
+          title: '로그인 고치기',
+          instruction: '고쳐 주세요',
+          kind: 'code',
+          role: 'developer',
+          work_item_id: item.id,
+          done_when: ['401로 답한다'],
+        },
+      ],
+    });
+    assert.equal(blocked.ok, false);
+    assert.match(blocked.text, /설계서가 먼저/);
+  });
+
   test('위임의 room_id (G3): 없는 작업은 거절, 고른 작업은 하위 작업의 payload.room_id가 되어 그 작업의 도구가 열린다', async () => {
     const project = await newProject('room-pick');
     const room = ok(

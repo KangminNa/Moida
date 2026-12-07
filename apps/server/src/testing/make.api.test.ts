@@ -363,6 +363,7 @@ describe('만들기 위임', () => {
           title: '발표 슬라이드',
           instruction: '세 장: 문제 · 해결 · 숫자',
           kind: 'make',
+          done_when: ['세 장이 나온다'],
         },
       ],
     });

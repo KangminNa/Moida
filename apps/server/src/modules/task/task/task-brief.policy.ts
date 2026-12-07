@@ -1,4 +1,4 @@
-import type { RequestFields } from '../../platform';
+import { type RequestFields, RuleViolation } from '../../platform';
 
 /** 하위 작업의 지시서 (payload.brief): 비운 칸은 없다 */
 export type TaskBriefPayload = {
@@ -44,6 +44,20 @@ export class TaskBrief {
       ...(freshDays !== null ? { freshDays } : {}),
     };
     return Object.keys(brief).length > 0 ? brief : null;
+  }
+
+  /** 완료 조건이 꼭 있어야 하는 종류 (P8, docs/운영.md D29): 코드 · 만들기는 Moda가 무엇이 끝인지 정해 맡긴다 */
+  static readonly DONE_REQUIRED: readonly string[] = ['code', 'make'];
+
+  /** 코드 · 만들기 하위 작업에 done_when이 없으면 brief_required */
+  static assertRequired(orders: readonly { kind: string; brief: TaskBriefPayload | null }[]): void {
+    const bare = orders.find(
+      (o) => TaskBrief.DONE_REQUIRED.includes(o.kind) && !o.brief?.doneWhen?.length,
+    );
+    if (bare)
+      throw new RuleViolation(
+        `${bare.kind} 일은 done_when(완료 조건)을 적어 맡겨요: 무엇이 되면 끝인지`,
+      ).because('brief_required');
   }
 
   /** 작업 payload의 지시서 (없거나 모양이 틀리면 null) */

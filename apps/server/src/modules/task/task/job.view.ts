@@ -6,6 +6,7 @@ import type {
   ProjectRow,
   TaskRow,
   WorkItemRow,
+  WorkItemSpecRow,
 } from '../task.tables';
 
 // 러너 · 에이전트가 MCP로 받는 작업의 모양 (next_jobs · report_progress · submit_result · delegate_task). 도구의 모양이라 snake_case.
@@ -279,9 +280,14 @@ export class JobView {
   }
 
   /** 일감 (docs/운영.md 13.3 P3, 러너가 틀 work-item으로 그린다): payload.work_item_id가 가리키는 열린 일감 */
-  private workItem: Readonly<Partial<WorkItemRow>> | null = null;
+  private workItem:
+    | (Readonly<Partial<WorkItemRow>> & {
+        /** 마지막 설계서 판 (P8, docs/운영.md D29): Moda가 직접 쓴 핵심 설계. 없으면 null */
+        spec?: Readonly<Pick<WorkItemSpecRow, 'revision' | 'body' | 'by'>> | null;
+      })
+    | null = null;
 
-  /** 칸은 WorkItemQuery.forJob이 고른다: id · title · kind · status · stage · stages · description · done_when */
+  /** 칸은 WorkItemQuery.forJob이 고른다: id · title · kind · status · stage · stages · description · done_when · spec */
   withWorkItem(item: typeof this.workItem): this {
     this.workItem = item;
     return this;

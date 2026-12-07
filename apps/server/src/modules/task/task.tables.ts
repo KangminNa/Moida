@@ -919,6 +919,22 @@ export interface VerdictRow {
 }
 export type VerdictNew = Partial<VerdictRow> & Pick<VerdictRow, 'id' | 'space_id' | 'task_id' | 'agent_id' | 'kind' | 'target' | 'round' | 'verdict'>;
 
+/** task.work_item_specs.by (값 목록 CHECK) */
+export const WORK_ITEM_SPEC_BY = ['owner', 'agent'] as const;
+export type WorkItemSpecBy = (typeof WORK_ITEM_SPEC_BY)[number];
+/** task.work_item_specs */
+export interface WorkItemSpecRow {
+  id: string;
+  space_id: string;
+  work_item_id: string;
+  revision: number;
+  body: string;
+  by: WorkItemSpecBy;
+  task_id: string | null;
+  created_at: Date;
+}
+export type WorkItemSpecNew = Partial<WorkItemSpecRow> & Pick<WorkItemSpecRow, 'id' | 'space_id' | 'work_item_id' | 'revision' | 'body' | 'by'>;
+
 /** task.work_items.kind (값 목록 CHECK) */
 export const WORK_ITEM_KIND = ['feature', 'bug', 'design', 'refactor', 'chore'] as const;
 export type WorkItemKind = (typeof WORK_ITEM_KIND)[number];

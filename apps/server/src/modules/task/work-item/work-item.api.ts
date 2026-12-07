@@ -9,7 +9,16 @@ import {
 } from './work-item.input';
 import { WorkItemQuery } from './work-item.query';
 import { WorkItemService } from './work-item.service';
-import type { WorkItemDetailView, WorkItemListView, WorkItemView } from './work-item.view';
+import type {
+  WorkItemDetailView,
+  WorkItemListView,
+  WorkItemSpecListView,
+  WorkItemSpecView,
+  WorkItemView,
+} from './work-item.view';
+import { PostWorkItemSpecInput } from './work-item-spec.input';
+import { WorkItemSpecQuery } from './work-item-spec.query';
+import { WorkItemSpecService } from './work-item-spec.service';
 
 // 일감 API (docs/운영.md 13.3, 관리자만). Input 만들기 → Service·Query 메서드 하나 → View.
 // 지우지 않는다: 그만두면 status dropped
@@ -44,6 +53,8 @@ export class WorkItemController {
   constructor(
     private readonly query: WorkItemQuery,
     private readonly service: WorkItemService,
+    private readonly specQuery: WorkItemSpecQuery,
+    private readonly specs: WorkItemSpecService,
   ) {}
 
   @Get(':id')
@@ -68,5 +79,21 @@ export class WorkItemController {
     @Body() body: unknown,
   ): Promise<WorkItemView> {
     return (await this.service.pickDesign(actor, PickDesignInput.from(id, body))).view();
+  }
+
+  /** 설계서의 판들 (P8, 최근 것부터) */
+  @Get(':id/specs')
+  specList(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<WorkItemSpecListView> {
+    return this.specQuery.list(actor, WorkItemIdInput.from({ id }));
+  }
+
+  /** 관리자가 쓴 설계서의 새 판: 그 뒤 Moda의 판은 제안으로 올라온다 (원칙 3) */
+  @Post(':id/specs')
+  writeSpec(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<WorkItemSpecView> {
+    return this.specs.post(actor, PostWorkItemSpecInput.from(id, body));
   }
 }

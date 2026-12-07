@@ -84,6 +84,11 @@ export class SubtaskOrder extends BaseRequest {
     return SubtaskOrder.saved({ ...this.raw, target_kind: 'browser_site', target_id: siteId });
   }
 
+  /** 설계서 · 완료 조건 검사(P8, WorkItemSpecQuery.assertDelegable)가 보는 것: 종류 · 지시서 · 고른 일감 */
+  specOrder(): { kind: string; brief: TaskBriefPayload | null; workItemId: string | null } {
+    return { kind: String(this.fields.kind), brief: this.brief, workItemId: this.workItemId };
+  }
+
   /** 위 작업에 적어 둔 하위 작업을 다시 읽는다 (앞 단계가 끝났을 때) */
   static saved(raw: unknown): SubtaskOrder {
     return BaseRequest.read({ order: raw }, (f) => SubtaskOrder.from(f.nested('order'), raw));

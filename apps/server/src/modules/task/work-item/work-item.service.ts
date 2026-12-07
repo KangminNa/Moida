@@ -28,6 +28,7 @@ import { WorkItemQuery } from './work-item.query';
 import { WorkItemRepository } from './work-item.repository';
 import { WorkItemAdvancedView } from './work-item.view';
 import { WorkItemShip } from './work-item-ship';
+import { WorkItemSpecRepository } from './work-item-spec.repository';
 
 // 일감 쓰기 (docs/운영.md 13.3 · 13.5 P3). 관리자는 만들고 고친다(상태 · 단계 포함, 지우지 않는다).
 // 에이전트(Moda)는 그 작업의 프로젝트 일감만 단계를 넘기고(work_item_advance), 배포 단계는 관리자 승인 뒤에 서버가 넘긴다 (원칙 7)
@@ -124,7 +125,8 @@ export class WorkItemService extends EntityService<WorkItem> {
         const row = await this.query.rowOf(tx, spaceId, item.id);
         return new WorkItemAdvancedView(row, (before.approvalId as string | null) ?? null);
       }
-      const moved = item.advance(req.step, now);
+      const spec = await new WorkItemSpecRepository(tx).latest(item.id);
+      const moved = item.advance(req.step, now, spec?.revision ?? 0);
       await items.save(item);
       const approvalId =
         moved === 'needs_approval'

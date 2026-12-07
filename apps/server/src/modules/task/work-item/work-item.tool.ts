@@ -4,7 +4,15 @@ import { WORK_ITEM_STAGE } from '../task.tables';
 import { AdvanceWorkItemInput, WorkItemIdInput, WorkItemProjectInput } from './work-item.input';
 import { WorkItemQuery } from './work-item.query';
 import { WorkItemService } from './work-item.service';
-import type { ToolWorkItemsView, ToolWorkItemView, WorkItemAdvancedView } from './work-item.view';
+import type {
+  ToolWorkItemsView,
+  ToolWorkItemView,
+  WorkItemAdvancedView,
+  WorkItemSpecSavedView,
+} from './work-item.view';
+import { WorkItemSpec } from './work-item-spec';
+import { WriteWorkItemSpecInput } from './work-item-spec.input';
+import { WorkItemSpecService } from './work-item-spec.service';
 
 // AI 도구가 읽고 넘기는 일감 (docs/운영.md 13.3). 설명 · 칸 설명은 task.tools.ko.json에 적는다.
 
@@ -73,5 +81,31 @@ export class WorkItemAdvanceTool extends BaseTool {
 
   handle(actor: Actor, raw: unknown): Promise<WorkItemAdvancedView> {
     return this.service.advance(actor, AdvanceWorkItemInput.from(raw));
+  }
+}
+
+/** work_item_spec: 설계서의 새 판 (Moda만, 그 작업의 프로젝트 일감, 관리자 판 위면 제안) */
+@Injectable()
+export class WorkItemSpecTool extends BaseTool {
+  readonly name = 'work_item_spec';
+  readonly scope = Actor.AGENT;
+  readonly readOnly = false;
+  override readonly idempotent = true;
+  readonly inputSchema = {
+    properties: {
+      request_id: { type: 'string', minLength: 1, maxLength: 100 },
+      work_item_id: { type: 'string', format: 'uuid' },
+      body: { type: 'string', minLength: 1, maxLength: WorkItemSpec.BODY_MAX },
+      base_revision: { type: 'integer', minimum: 0 },
+    },
+    required: ['request_id', 'work_item_id', 'body', 'base_revision'],
+  };
+
+  constructor(private readonly service: WorkItemSpecService) {
+    super();
+  }
+
+  handle(actor: Actor, raw: unknown): Promise<WorkItemSpecSavedView> {
+    return this.service.write(actor, WriteWorkItemSpecInput.from(raw));
   }
 }

@@ -31,6 +31,8 @@ export class JobWorkItem {
     readonly design: string | null,
     /** 고른 시안의 찍은 그림 (K3b-1: 코드 칸이 inputs/handoff/시안/에 받는다) */
     private readonly shots: readonly [string | null, string | null] = [null, null],
+    /** 마지막 설계서 판 (P8, docs/운영.md D29: Moda가 직접 쓴 핵심 설계). 없으면 null */
+    private readonly spec: { revision: number; body: string; by: string } | null = null,
   ) {}
 
   static of(job: Job): JobWorkItem | null {
@@ -62,7 +64,22 @@ export class JobWorkItem {
         item.optionalText('design_desktop_id') ?? null,
         item.optionalText('design_phone_id') ?? null,
       ],
+      JobWorkItem.specOf(item),
     );
+  }
+
+  /** 설계서 판: 글이 있을 때만 */
+  private static specOf(item: Json): { revision: number; body: string; by: string } | null {
+    const value = item.field('spec');
+    if (typeof value !== 'object' || value === null) return null;
+    const spec = item.child('spec');
+    const body = spec.optionalText('body')?.trim() ?? '';
+    if (body === '') return null;
+    return {
+      revision: spec.optionalNumber('revision') ?? 0,
+      body,
+      by: spec.optionalText('by') === 'owner' ? '관리자' : 'Moda 에이전트',
+    };
   }
 
   /** 지시문 단락 (틀 work-item): 단계 흐름은 한 줄, 지금 단계는 [ ]로 */
@@ -79,6 +96,9 @@ export class JobWorkItem {
       description: this.description === '' ? null : this.description,
       doneWhen: this.doneWhen.length === 0 ? null : this.doneWhen.map((d) => `- ${d}`).join('\n'),
       design: this.design,
+      spec: this.spec?.body ?? null,
+      specRevision: this.spec?.revision ?? null,
+      specBy: this.spec?.by ?? null,
     });
   }
 }

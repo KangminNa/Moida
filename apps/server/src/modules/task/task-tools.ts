@@ -42,7 +42,12 @@ import {
 import texts from './task.tools.ko.json';
 import { FindToolTool } from './tool-finder/tool-finder.tool';
 import { ReadUrlTool } from './web/web.tool';
-import { WorkItemAdvanceTool, WorkItemsTool, WorkItemTool } from './work-item/work-item.tool';
+import {
+  WorkItemAdvanceTool,
+  WorkItemSpecTool,
+  WorkItemsTool,
+  WorkItemTool,
+} from './work-item/work-item.tool';
 
 // task가 AI에게 여는 MCP 도구 목록. 새 도구는 여기에만 더한다 (mcp 모듈은 모듈별 목록을 모으기만 한다).
 @Injectable()
@@ -92,6 +97,7 @@ export class TaskTools {
     WorkItemsTool,
     WorkItemTool,
     WorkItemAdvanceTool,
+    WorkItemSpecTool,
     RepoHooksSaveTool,
   ] as const;
   readonly tools: readonly BaseTool[];
@@ -142,6 +148,7 @@ export class TaskTools {
     workItems: WorkItemsTool,
     workItem: WorkItemTool,
     workItemAdvance: WorkItemAdvanceTool,
+    workItemSpec: WorkItemSpecTool,
     repoHooksSave: RepoHooksSaveTool,
   ) {
     this.tools = [
@@ -188,6 +195,7 @@ export class TaskTools {
       workItems,
       workItem,
       workItemAdvance,
+      workItemSpec,
       repoHooksSave,
     ];
   }

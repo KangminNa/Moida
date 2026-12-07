@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseQuery, NotFound, SettingActor, type Sql } from '../../platform';
 import { DraftOutputQuery } from '../output/draft-output.query';
-import type { WorkItemRow } from '../task.tables';
+import type { WorkItemRow, WorkItemSpecRow } from '../task.tables';
 import type { WorkItemIdInput, WorkItemProjectInput } from './work-item.input';
 import {
   ToolWorkItemsView,
@@ -30,6 +30,8 @@ export type JobWorkItem = Pick<
   /** 고른 시안의 찍은 그림 (같은 작업의 `<이름>-데스크톱.png` · `-폰.png`, K3b-1: 코드 칸이 inputs/handoff/시안/에 받는다) */
   design_desktop_id: string | null;
   design_phone_id: string | null;
+  /** 마지막 설계서 판 (P8): 개발 · 만들기 일은 이 설계를 따른다 */
+  spec: Pick<WorkItemSpecRow, 'revision' | 'body' | 'by'> | null;
 };
 
 type CountedRow = WorkItemRow & WorkItemTaskCounts;
@@ -72,7 +74,12 @@ export class WorkItemQuery extends BaseQuery {
   /** MCP work_item: 하나의 설명 · 완료 조건까지 */
   async oneForTool(actor: Actor, req: WorkItemIdInput): Promise<ToolWorkItemView> {
     actor.assertCan(Actor.READ_ALL);
-    return new ToolWorkItemView(await this.find(actor.requireSpace(), req.id));
+    const spaceId = actor.requireSpace();
+    const row = await this.find(spaceId, req.id);
+    const [spec] = await this.sql<WorkItemSpecRow[]>`
+      SELECT * FROM task.work_item_specs WHERE space_id = ${spaceId} AND work_item_id = ${req.id}
+      ORDER BY revision DESC LIMIT 1`;
+    return new ToolWorkItemView(row, spec ?? null);
   }
 
   /** 일을 빌려 줄 때 (next_jobs의 work_item): 그 일이 가리키는 닫히지 않은 일감. 없으면 null */
@@ -88,7 +95,10 @@ export class WorkItemQuery extends BaseQuery {
              (SELECT s.id FROM task.outputs s
                WHERE s.task_id = d.task_id AND s.shot AND s.deleted_at IS NULL
                  AND s.name = regexp_replace(d.name, '[.]html?$', '', 'i') || ${DraftOutputQuery.PHONE}
-               ORDER BY s.created_at DESC LIMIT 1) AS design_phone_id
+               ORDER BY s.created_at DESC LIMIT 1) AS design_phone_id,
+             (SELECT json_build_object('revision', p.revision, 'body', p.body, 'by', p.by)
+               FROM task.work_item_specs p WHERE p.work_item_id = w.id
+               ORDER BY p.revision DESC LIMIT 1) AS spec
       FROM task.tasks t
       JOIN task.work_items w ON w.id::text = t.payload->>'work_item_id' AND w.space_id = t.space_id
       LEFT JOIN task.outputs d
@@ -147,7 +157,9 @@ export class WorkItemQuery extends BaseQuery {
           WHERE t.space_id = w.space_id AND t.payload->>'work_item_id' = w.id::text) AS tasks,
         (SELECT count(*)::int FROM task.tasks t
           WHERE t.space_id = w.space_id AND t.payload->>'work_item_id' = w.id::text
-            AND t.status IN ('queued', 'running', 'waiting')) AS open_tasks
+            AND t.status IN ('queued', 'running', 'waiting')) AS open_tasks,
+        (SELECT coalesce(max(p.revision), 0)::int FROM task.work_item_specs p
+          WHERE p.work_item_id = w.id) AS spec_revision
       FROM task.work_items w
       WHERE w.space_id = ${spaceId} AND w.project_id = ${projectId}
         AND (${!openOnly} OR w.status IN ('waiting', 'active', 'review'))
@@ -158,9 +170,11 @@ export class WorkItemQuery extends BaseQuery {
   private async countsOf(spaceId: string, id: string): Promise<WorkItemTaskCounts> {
     const [row] = await this.sql<WorkItemTaskCounts[]>`
       SELECT count(*)::int AS tasks,
-        (count(*) FILTER (WHERE status IN ('queued', 'running', 'waiting')))::int AS open_tasks
+        (count(*) FILTER (WHERE status IN ('queued', 'running', 'waiting')))::int AS open_tasks,
+        (SELECT coalesce(max(p.revision), 0)::int FROM task.work_item_specs p
+          WHERE p.space_id = ${spaceId} AND p.work_item_id = ${id}) AS spec_revision
       FROM task.tasks WHERE space_id = ${spaceId} AND payload->>'work_item_id' = ${id}`;
-    return row ?? { tasks: 0, open_tasks: 0 };
+    return row ?? { tasks: 0, open_tasks: 0, spec_revision: 0 };
   }
 
   private async assertProject(spaceId: string, projectId: string): Promise<void> {

@@ -15,6 +15,7 @@ import {
   type WorkItemStage,
 } from '../task.tables';
 import { WorkItemView } from './work-item.view';
+import { WorkItemSpecs } from './work-item-specs.policy';
 import { WorkItemStages } from './work-item-stages.policy';
 
 /** 에이전트의 단계 넘기기 (MCP work_item_advance) */
@@ -180,9 +181,10 @@ export class WorkItem extends TableEntity<WorkItemRow, WorkItemNew> {
   /**
    * 에이전트의 단계 넘기기 (work_item_advance). 단계 목록은 비었을 때만 정하고(stages_by agent),
    * 갈 단계가 배포(ship)면 넘기지 않고 needs_approval을 돌려준다 (서비스가 승인을 올린다).
-   * done은 마지막 단계에서만: 배포가 마지막이면(이미 승인됨) 끝, 아니면 관리자 확인 대기(review)
+   * done은 마지막 단계에서만: 배포가 마지막이면(이미 승인됨) 끝, 아니면 관리자 확인 대기(review).
+   * 설계 → 개발은 설계서가 있어야 한다 (specRevision, P8 WorkItemSpecs)
    */
-  advance(step: WorkItemStep, now: Date): WorkItemMove {
+  advance(step: WorkItemStep, now: Date, specRevision: number): WorkItemMove {
     if (this.closed) throw new RuleViolation('끝났거나 그만둔 일감이에요');
     if (step.stages !== undefined) this.planBy(step.stages);
     const plan = WorkItemStages.planOf(this.row.stages);
@@ -200,6 +202,7 @@ export class WorkItem extends TableEntity<WorkItemRow, WorkItemNew> {
         : WorkItemStages.stageOf(step.to);
     if (to === null) throw new RuleViolation('마지막 단계예요: 끝났으면 done으로 보내요');
     WorkItemStages.assertMove(plan, this.stage, to);
+    WorkItemSpecs.assertMove(this.row.stages, this.stage, to, specRevision);
     if (to === WorkItemStages.SHIP && this.stage !== WorkItemStages.SHIP) {
       if (step.stages !== undefined) this.touch(now);
       return 'needs_approval';
@@ -230,6 +233,11 @@ export class WorkItem extends TableEntity<WorkItemRow, WorkItemNew> {
         : null;
     if (next !== null && next !== WorkItemStages.SHIP) this.moveTo(next, now);
     else this.touch(now);
+  }
+
+  /** 설계서에 새 판이 쌓였다: 고친 때만 바꿔 화면이 다시 읽게 (P8) */
+  specWritten(now: Date): void {
+    this.touch(now);
   }
 
   view(): WorkItemView {

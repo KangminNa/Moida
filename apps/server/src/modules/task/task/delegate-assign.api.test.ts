@@ -273,7 +273,7 @@ describe('역할로 맡기기 (2026-11-28)', () => {
     assert.equal(unknown.ok, false);
     assert.match(unknown.text, /role/);
     const wrong = await tool(turn.run_token, 'delegate_task', {
-      subtasks: [sub('코드', { role: 'writer', kind: 'make' })],
+      subtasks: [sub('코드', { role: 'writer', kind: 'make', done_when: ['시안이 나온다'] })],
     });
     assert.equal(wrong.ok, false);
     assert.match(wrong.text, /글쓰기 에이전트에게는 general 일만 맡겨요/);

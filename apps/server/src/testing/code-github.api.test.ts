@@ -505,6 +505,7 @@ describe('코드 작업 5단계: 나눠 맡기기와 겹침', () => {
     kind: 'code',
     title,
     instruction: '맡은 곳을 고쳐 주세요',
+    done_when: ['테스트가 통과한다'],
     ...(paths ? { paths } : {}),
   });
 
