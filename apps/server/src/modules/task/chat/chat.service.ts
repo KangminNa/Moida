@@ -16,6 +16,7 @@ import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
 import { OutputQuery } from '../output/output.query';
 import { ProjectQuery } from '../project/project.query';
+import { ProjectStart } from '../project/project-start';
 import { ScheduleRepository } from '../schedule/schedule.repository';
 import { SkillQuery } from '../skill/skill.query';
 import { Task } from '../task/task';
@@ -64,11 +65,14 @@ export class ChatService extends BaseService {
     const refs = await this.refsOf(actor, req.refs);
     // 대화의 프로젝트 (docs/운영.md 13.2): 고른 것은 이 공간의 보관하지 않은 프로젝트여야 한다
     if (req.projectId !== null) await this.projects.assertLive(actor, req.projectId);
-    const projectId = req.projectId;
     const now = new Date();
     return this.transaction(async (tx) => {
       const before = await new ChatRepository(tx).findByRequest(spaceId, req.requestId);
       if (before) return before;
+      // 대화 시작 = 프로젝트 시작 (2026-12-07, ProjectStart): 고르지 않았고 작업에서 연 대화도 아니면 새로 연다
+      const projectId =
+        req.projectId ??
+        (req.roomId === null ? await new ProjectStart(tx).open(spaceId, req.message, now) : null);
       const chat = Chat.open(spaceId, req.requestId, req.message, now, {
         goal: req.goal,
         project: ChatProject.of(req.project),
