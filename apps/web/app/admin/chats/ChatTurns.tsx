@@ -6,10 +6,12 @@ import { ApprovalDetail } from '../../_task/ApprovalDetail';
 import { DELIVER_LABELS, NEWS_KINDS, tokens, when } from '../../_task/labels';
 import { MarkdownText } from '../../_task/MarkdownText';
 import type { ChatNews, ChatTurn, ChatTurnUsage } from '../../_task/types';
+import { ModaFace, type ModaMood } from '../../_ui/ModaFace';
 import { ChatDecisions, type Decision, decisionOf } from './ChatDecisions';
 import { ChatOutputs } from './ChatOutputs';
 import { RefChips } from './ChatRefs';
 import { LinkCards } from './LinkCards';
+import { ModaHead } from './ModaHead';
 import { OutputsToRoom } from './OutputsToRoom';
 
 /** 일하는 중인 회차의 상태 */
@@ -148,10 +150,11 @@ export function ChatTurns({
               chatId={chatId}
             />
             <div className="bubble theirs" aria-live={t.finishedAt ? undefined : 'polite'}>
-              <span className="bubble-meta">
-                {partner ?? '에이전트'}
-                {t.finishedAt ? ` · ${when(t.finishedAt)}` : ''}
-              </span>
+              <ModaHead
+                turn={t}
+                name={partner}
+                tail={t.finishedAt ? ` · ${when(t.finishedAt)}` : ''}
+              />
               <Status turn={t} news={within} />
               <Reply turn={t} fold={(want !== null && want !== 'answer') || t.outputs.length > 0} />
               <ChatOutputs outputs={t.outputs} />
@@ -176,7 +179,7 @@ export function ChatTurns({
             {/* 결과 카드에 싣지 않는 승인(사이트 로그인 등)도 대표의 말로 보인다 (F2, 2026-11-21: 대화에는 AI 하나) */}
             {t.approvalIds.length > 0 && (
               <div className="bubble theirs">
-                <span className="bubble-meta">{partner ?? '에이전트'} · 승인 필요</span>
+                <ModaHead mood="wait" name={partner} tail=" · 승인 필요" />
                 {t.approvalIds.map((id) => (
                   <div key={id} className="chat-approval">
                     <ApprovalDetail id={id} />

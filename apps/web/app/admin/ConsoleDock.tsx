@@ -1,12 +1,12 @@
 import { Icon } from '../_ui/Icon';
-import { MoidaMark } from '../_ui/MoidaMark';
+import { ModaFace } from '../_ui/ModaFace';
 import { Tick } from '../_ui/Tick';
 import { APPROVALS_HREF, DOCK, HOME_HREF, SETTINGS_SECTION } from './menu';
 import { NotificationBell } from './NotificationBell';
 
 // 독 (2026-11-16 떠 있는 화면, 2026-12-05 B2 아래로): 데스크톱은 화면 아래 가운데에 가로로 떠 있는 반투명 층이고
 // 자리를 차지하지 않는다 (창이 화면 끝까지, 서버 브라우저 화면 위에서는 작게 줄고 옅어진다). 폰은 아래에 붙은 막대.
-// 왼쪽부터 화면들(프로젝트 · 대화 · 승인, 콘솔 K1), 끝 묶음은 알림 · 설정 (폰에서는 위쪽 줄 오른쪽).
+// 왼쪽 끝은 Moda 얼굴(O.D, 2026-12-07, 누르면 새 대화), 화면들(대화 · 프로젝트 · 승인, 2026-12-07 대화 먼저), 끝 묶음은 알림 · 설정 (폰에서는 위쪽 줄 오른쪽).
 // 서버 브라우저는 K1부터 독에 화면 칸이 없고, U2(2026-12-06)부터 화면 대신 옆 칸을 여닫는 단추다 (ConsoleAside).
 // 뉴스레터 · 내 작업 공간 전환은 2026-12-05에, 뉴스레터는 2026-12-06에 없앴다.
 // 메뉴는 일반 링크로 둔다: 글 편집기의 "저장 안 한 내용" 확인(beforeunload)이 페이지를 떠날 때 돌아야 한다.
@@ -34,7 +34,7 @@ export function ConsoleDock({
           <img className="brand-logo" src={logoUrl} alt={siteName || 'Moida'} />
         ) : (
           <>
-            <MoidaMark />
+            <ModaFace size={30} />
             <span className="sr">{siteName || 'Moida'}</span>
           </>
         )}

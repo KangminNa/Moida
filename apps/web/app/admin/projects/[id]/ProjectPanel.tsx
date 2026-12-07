@@ -7,7 +7,7 @@ import { useAction } from '../../../_lib/use-action';
 import { PROJECT_DEPLOY_LABELS, when } from '../../../_task/labels';
 import { useProject } from '../../../_task/live';
 import type { Project } from '../../../_task/types';
-import { HOME_HREF } from '../../menu';
+import { PROJECTS_HREF } from '../../menu';
 import { HooksPanel } from './HooksPanel';
 import { ProjectAutomationsPanel } from './ProjectAutomationsPanel';
 import { ProjectBoardPanel } from './ProjectBoardPanel';
@@ -87,7 +87,7 @@ export function ProjectPanel({
       () => api('DELETE', `/api/projects/${id}`, { version: current.version }),
       { done: '프로젝트 보관', reload: project.reload, conflict: CONFLICT },
     );
-    if (reply?.ok) router.push(HOME_HREF);
+    if (reply?.ok) router.push(PROJECTS_HREF);
   }
 
   if (!p)

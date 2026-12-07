@@ -5863,3 +5863,40 @@ label.ghost.disabled {
 .project-stats b {
   font-size: 1.5rem;
 }
+
+/* Moda 얼굴 "O.D" (2026-12-07, _ui/ModaFace.tsx): 일하는 중에는 점이 뛴다 */
+.moda-face {
+  flex: none;
+  display: block;
+}
+
+.moda-face.work .moda-dot {
+  animation: moda-hop 1.1s ease-in-out infinite;
+}
+
+@keyframes moda-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .moda-face.work .moda-dot {
+    animation: none;
+  }
+}
+
+/* 대화 첫 화면의 큰 얼굴 · 답 머리의 작은 얼굴 */
+.chat-home .moda-face {
+  margin: 0 auto;
+}
+
+.bubble-meta.moda {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}

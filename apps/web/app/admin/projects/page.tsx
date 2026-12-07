@@ -1,7 +1,12 @@
-import { redirect } from 'next/navigation';
-import { HOME_HREF } from '../menu';
+import { RepoProjectsPanel } from './RepoProjectsPanel';
 
-// 프로젝트 목록은 콘솔의 첫 화면(/admin)으로 옮겼다 (콘솔 K1 2026-12-06). 예전 주소는 그리로 넘긴다
+export const metadata = { title: '프로젝트 · Moida', robots: { index: false } };
+
+// 프로젝트 목록 (2026-12-07부터 독의 둘째 화면, K1(2026-12-06)에는 콘솔의 첫 화면 /admin)
 export default function ProjectsPage() {
-  redirect(HOME_HREF);
+  return (
+    <section className="console-inner narrow" aria-label="프로젝트">
+      <RepoProjectsPanel />
+    </section>
+  );
 }

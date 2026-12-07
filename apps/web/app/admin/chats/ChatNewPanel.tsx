@@ -9,13 +9,14 @@ import { useAction } from '../../_lib/use-action';
 import type { DraftRef } from '../../_task/chat-draft';
 import { useProjects } from '../../_task/live';
 import type { Chat, OutputSaved } from '../../_task/types';
+import { ModaFace } from '../../_ui/ModaFace';
 import { useRoomName } from '../../_workshop/live';
 import { CHAT_HREF } from '../menu';
 import { ChatForm, type ChatMessageBody } from './ChatForm';
 import type { RefChoice } from './ChatRefs';
 import { PHOTO_TYPES } from './chat-photos';
 
-// 새 대화 (2차 1-5, 처음 화면): 인사와 입력 하나. 상대 · 프로젝트 · 받을 것은 고르지 않는다:
+// 새 대화 (2차 1-5, 2026-12-07부터 콘솔의 첫 화면): Moda 얼굴(O.D) · 인사와 입력 하나. 상대 · 프로젝트 · 받을 것은 고르지 않는다:
 // 대표가 받아 에이전트에게 나눠 맡긴다 (O-2). 보내면 그 대화로 간다.
 // draft: 콘솔의 "대화로 맡기기"가 채워 온 글 · 참조 (2026-11-28, 주소 ?draft= · ?refs=)
 export function ChatNewPanel({
@@ -91,7 +92,8 @@ export function ChatNewPanel({
 
   return (
     <section className="chat-home" aria-labelledby="chat-home-title">
-      <h1 id="chat-home-title">{name ? `${name}, 무엇을 맡길까요?` : '무엇을 맡길까요?'}</h1>
+      <ModaFace size={72} />
+      <h1 id="chat-home-title">{name ? `${name}, 무엇을 만들까요?` : '무엇을 만들까요?'}</h1>
       {roomId && (
         <p className="note">
           작업 <b>{room ?? '…'}</b>에서 일해요 · <a href={CHAT_HREF}>작업 없이</a>

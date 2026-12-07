@@ -1,26 +1,8 @@
-import { redirect } from 'next/navigation';
-import { CHAT_HREF } from './menu';
-import { RepoProjectsPanel } from './projects/RepoProjectsPanel';
+import NewChat from './chat/page';
 
-export const metadata = { title: '프로젝트 · Moida', robots: { index: false } };
+export const metadata = { title: 'Moda · Moida', robots: { index: false } };
 
-// 콘솔의 첫 화면은 프로젝트 목록이다 (콘솔 K1 2026-12-06, docs/작업장.md 19장. 전에는 새 대화).
-// 예전 "대화로 맡기기" 주소(/admin?draft= · ?refs= · ?room=)는 새 대화(/admin/chat)로 그대로 넘긴다
-export default async function AdminHome({
-  searchParams,
-}: {
-  searchParams: Promise<{ draft?: string; refs?: string; room?: string }>;
-}) {
-  const asked = await searchParams;
-  const query = new URLSearchParams();
-  for (const key of ['draft', 'refs', 'room'] as const) {
-    const value = asked[key];
-    if (typeof value === 'string') query.set(key, value);
-  }
-  if (query.size > 0) redirect(`${CHAT_HREF}?${query.toString()}`);
-  return (
-    <section className="console-inner narrow" aria-label="프로젝트">
-      <RepoProjectsPanel />
-    </section>
-  );
-}
+// 콘솔의 첫 화면은 Moda와의 새 대화다 (2026-12-07 대화 먼저, docs/작업장.md 19.8. K1(2026-12-06)에는 프로젝트 목록).
+// 새 대화 화면(/admin/chat)과 같은 것을 그린다: 주소의 ?draft= · ?refs= · ?room= · ?project=도 그대로 받는다.
+// 프로젝트를 새로 열지, 있는 것을 다시 쓸지는 대화에서 Moda가 정한다
+export default NewChat;

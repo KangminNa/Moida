@@ -1,5 +1,5 @@
 // 콘솔 메뉴. 메뉴 하나 = app/admin/<주소>/ 폴더 하나 + 여기 한 줄. 기능이 생길 때 더한다.
-// 독(DOCK)이 보는 화면들이고, 프로젝트가 처음 화면이다 (콘솔 K1 2026-12-06, docs/작업장.md 19장. 전에는 대화).
+// 독(DOCK)이 보는 화면들이고, Moda와의 대화가 처음 화면이다 (2026-12-07 대화 먼저, docs/작업장.md 19.8. K1(2026-12-06)에는 프로젝트).
 // 독은 화면 아래 가운데에 떠 있는 반투명 층이고 자리를 차지하지 않는다 (B2 2026-12-05).
 // 서버 브라우저(/admin/browser)는 K1에 독에서 뺐다: 브라우저 작업 · 설정 › 사이트에서 연다.
 // 뉴스레터(검색)는 2026-12-06에 그만둬 독에서 뺐다. 회원 · 약관은 설정 › 회원.
@@ -7,15 +7,15 @@
 // 설정에는 바꾸는 것만 둔다 (2026-11-15 화면 정리). 콘솔 U1(2026-12-06)부터 다섯 묶음의 나무(SETTINGS_TREE)다.
 // 아이콘 이름은 _ui/Icon.tsx의 선 아이콘이다 (2026-11-16 테마 B).
 
-/** 새 대화 (K1부터 /admin은 프로젝트 목록) */
+/** 새 대화 (2026-12-07부터 /admin도 새 대화를 그린다) */
 export const CHAT_HREF = '/admin/chat';
 export const CHATS_HREF = '/admin/chats';
 export const APPROVALS_HREF = '/admin/approvals';
 /** 에이전트: 대표와 에이전트 (2026-11-21 팀 없는 에이전트). 설정 칸의 첫 묶음이고 설정을 열면 처음 보인다 (S6) */
 const AGENTS_HREF = '/admin/agents';
-/** 프로젝트 목록 = 콘솔의 첫 화면 (K1) */
+/** 콘솔의 첫 화면 = Moda와의 새 대화 (2026-12-07 대화 먼저) */
 export const HOME_HREF = '/admin';
-/** 프로젝트 하나(/admin/projects/<id>). 목록 /admin/projects는 /admin으로 넘긴다 (K1) */
+/** 프로젝트 목록과 하나(/admin/projects/<id>). 2026-12-07부터 목록은 여기 (K1에는 /admin) */
 export const PROJECTS_HREF = '/admin/projects';
 /** 브라우저 창 (B2-2): 서버 브라우저 화면 + 떠 있는 대화 칸. K1부터 독에 칸이 없다 (hidden, 브라우저 작업 · 설정 › 사이트에서 연다) */
 export const BROWSER_HREF = '/admin/browser';
@@ -27,7 +27,6 @@ export const ROOMS_HREF = '/admin/rooms';
 export const TEMPLATES_HREF = '/admin/templates';
 /** 프로젝트 화면에 속한 주소 (K1): 목록 · 프로젝트 하나 · 작업. 작업은 프로젝트 판에서 열고, 프로젝트 없는 작업은 목록의 링크로 */
 const PROJECT_PAGES = [
-  { href: HOME_HREF, name: '프로젝트' },
   { href: PROJECTS_HREF, name: '프로젝트' },
   { href: ROOMS_HREF, name: '작업' },
 ];
@@ -70,24 +69,29 @@ export const DOCK: readonly {
   pages: readonly { href: string; name: string }[];
 }[] = [
   {
-    key: 'projects',
+    key: 'chat',
     href: HOME_HREF,
+    name: '대화',
+    icon: 'chat',
+    side: true,
+    hidden: false,
+    tabs: [{ href: HOME_HREF, name: '대화', also: [CHAT_HREF, CHATS_HREF] }, ...LIBRARY_PAGES],
+    pages: [
+      { href: HOME_HREF, name: '새 대화' },
+      NEW_CHAT,
+      { href: CHATS_HREF, name: '대화' },
+      ...LIBRARY_PAGES,
+    ],
+  },
+  {
+    key: 'projects',
+    href: PROJECTS_HREF,
     name: '프로젝트',
     icon: 'store',
     side: false,
     hidden: false,
     tabs: [],
     pages: PROJECT_PAGES,
-  },
-  {
-    key: 'chat',
-    href: CHAT_HREF,
-    name: '대화',
-    icon: 'chat',
-    side: true,
-    hidden: false,
-    tabs: [{ href: CHAT_HREF, name: '대화', also: [CHATS_HREF] }, ...LIBRARY_PAGES],
-    pages: [NEW_CHAT, { href: CHATS_HREF, name: '대화' }, ...LIBRARY_PAGES],
   },
   {
     key: 'approvals',
