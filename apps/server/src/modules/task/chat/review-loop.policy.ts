@@ -122,7 +122,8 @@ export class ReviewLoop {
 
   /**
    * 다음에 할 일과 이번 검토 회차의 기록. 단계는 차례로: 1이 떨어지면 2 · 3을 보지 않고 고친다.
-   * 고칠 수 있는 때: 회차가 끝났고(승인을 기다리는 회차는 새 회차를 열 수 없다) 한도가 남았다.
+   * 고칠 수 있는 때: 한도가 남았다. 승인만 기다리는 회차도 검토 · Moda 판단의 피드백은 고친다 (2026-12-07 "피드백은 수행하고 결과만 승인"):
+   * 서버가 그 회차의 기다리는 승인을 거두고 고친 회차를 연다 (ChatResultService). 사람은 고친 결과만 승인한다.
    * 정체(같은 단계, 점수가 오르지 않음)면 한 번은 방법을 바꿔(replan) 다시 맡기고, 이미 바꿨으면 멈춘다.
    * 대표 확인이 그만(stop)이라고 하면 바로 멈추고, 방법 바꾸기(replan)라고 하면 방법을 바꿔 다시 맡긴다
    */
@@ -138,7 +139,9 @@ export class ReviewLoop {
     const fail = (stage: ReviewStage, fix: string, asked: string | null = null): ReviewLoopStep => {
       stages.push(stage);
       if (asked === ReviewLoop.STOP) return card('stopped');
-      if (s.root !== Task.DONE) return card('waiting');
+      // 승인만 기다리는 회차: 검토 · Moda 판단의 피드백은 고친다(서버가 승인을 거둔다). 기계 검사는 승인 뒤에 낼 것
+      // (설정 바꾸기의 continue 등)이 아직 없을 수 있어 그대로 카드로
+      if (s.root !== Task.DONE && stage.stage === ReviewLoop.QA) return card('waiting');
       if (s.before.length >= s.roundsMax) return card('rounds');
       const stalled = ReviewLoop.stalled(stage, s.before.at(-1));
       if (stalled && s.replanned) return card('stalled');

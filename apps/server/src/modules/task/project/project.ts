@@ -165,6 +165,11 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
     return new Project(row);
   }
 
+  /** 대화 하나의 프로젝트(plain): 대화 이름을 바꾸면 함께 바뀐다 (ProjectStart.rename) */
+  get plain(): boolean {
+    return this.row.kind === 'plain';
+  }
+
   get archived(): boolean {
     return (this.row.archived_at ?? null) !== null;
   }

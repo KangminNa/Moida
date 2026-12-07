@@ -24,6 +24,7 @@ import { ChatForm, type ChatMessageBody } from './ChatForm';
 import type { RefChoice } from './ChatRefs';
 import { ChatRuntimeForm } from './ChatRuntimeForm';
 import { ChatTeamPanel } from './ChatTeamPanel';
+import { ChatTitle } from './ChatTitle';
 import { ChatTurns } from './ChatTurns';
 import { PHOTO_TYPES } from './chat-photos';
 
@@ -229,7 +230,7 @@ export function ChatThreadPanel({
     <div className="chat-split">
       <div className="chat-page">
         <header className="chat-top">
-          <h1 className="clamp-1">{d.chat.title}</h1>
+          <ChatTitle chat={d.chat} onChanged={detail.reload} />
           {d.usage.tokens > 0 && (
             <small
               className="chat-tokens"

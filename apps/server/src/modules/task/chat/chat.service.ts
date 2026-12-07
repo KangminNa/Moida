@@ -177,8 +177,12 @@ export class ChatService extends BaseService {
       const chat = await chats.lock(spaceId, req.id);
       chat.assertSender(null);
       chat.assertVersion(req.version);
-      chat.arrange(req.title, req.pinned, new Date());
+      const now = new Date();
+      chat.arrange(req.title, req.pinned, now);
       await chats.save(chat);
+      const { projectId } = chat.view().toJSON();
+      if (req.title !== null && projectId)
+        await new ProjectStart(tx).rename(spaceId, projectId, req.title, now);
       return chat;
     });
   }

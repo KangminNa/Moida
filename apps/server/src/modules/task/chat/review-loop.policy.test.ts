@@ -181,7 +181,11 @@ describe('ReviewLoop', () => {
       '읽지 못한 판정은 고치지 않는다',
     );
     const waiting = ReviewLoop.judge({ ...failing, root: 'waiting' });
-    assert.deepEqual([waiting.step, waiting.stopped], [ChatResult.CARD, 'waiting']);
+    assert.deepEqual(
+      [waiting.step, waiting.stopped],
+      [ChatResult.REVIEW_FIX, null],
+      '승인만 기다리는 회차도 고친다 (기다리는 승인은 서버가 거둔다)',
+    );
     const trail = ReviewLoop.trail([round], cap.stages, cap.stopped);
     assert.deepEqual([trail.passed, trail.stopped, trail.rounds.length], [false, 'rounds', 2]);
   });

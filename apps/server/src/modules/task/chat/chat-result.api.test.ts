@@ -464,7 +464,7 @@ describe('결과 카드', () => {
     );
   });
 
-  test('검토 루프: 결재만 기다리는 회차도 카드 전에 검토한다 (고칠 것이 나와도 다시 맡기지 않고 카드에)', async () => {
+  test('검토 루프: 승인만 기다리는 회차도 검토하고, 고칠 것이 나오면 승인을 거두고 고친다 (결과만 승인)', async () => {
     const sender = await agent('결재 고리', { approvalActions: ['qa.post.send'] });
     const other = await agent('다른 도구', { tool: 'codex' });
     ok(await pair(other.id));
@@ -494,11 +494,16 @@ describe('결과 카드', () => {
     );
     await drain();
     const room = await detail(chat.id);
-    assert.equal(room.chat.turns, 1);
-    assert.deepEqual(
-      [room.card.review.verdict, room.card.gate.stopped, room.card.items.length],
-      ['fix', 'waiting', 1],
-    );
+    assert.equal(room.chat.turns, 2, '피드백은 사람에게 묻지 않고 고친 회차로');
+    assert.equal(room.card, null, '고치는 동안 카드가 없다');
+    const [asked] = await db.sql`
+      SELECT a.status AS action, t.status AS task FROM task.approvals a
+      JOIN task.tasks t ON t.id = a.task_id WHERE a.task_id = ${job.task.id}`;
+    assert.deepEqual(asked, { action: 'cancelled', task: 'cancelled' });
+    const fix = (await jobs()).find(
+      (j) => j.task.payload.chat?.chatId === chat.id && j.task.payload.chat?.fix === true,
+    ) as Json;
+    assert.match(fix.instruction, /받는 사람을 적는다/);
     ok(await pair(null));
   });
 

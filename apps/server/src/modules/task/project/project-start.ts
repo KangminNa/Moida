@@ -29,6 +29,18 @@ export class ProjectStart {
   }
 
   /** 이름의 영문 주소, 없으면 p-<무작위 8자> */
+  /**
+   * 대화 이름을 바꾸면 그 대화의 프로젝트 이름도 바꾼다 (2026-12-07, 대화 하나 = 프로젝트 하나).
+   * 일반 프로젝트(plain)만: 저장소 프로젝트는 여러 대화가 함께 쓴다. 보관한 프로젝트 · 주소는 그대로
+   */
+  async rename(spaceId: string, projectId: string, title: string, now: Date): Promise<void> {
+    const items = new ProjectRepository(this.tx);
+    const item = await items.lock(spaceId, projectId);
+    if (!item.plain || item.archived) return;
+    item.edit({ name: ProjectStart.nameOf(title) }, now);
+    await items.save(item);
+  }
+
   static slugOf(name: string): string {
     const random = BaseEntity.newId().replace(/-/g, '').slice(-8);
     const slug = Project.slugOf(name, random);

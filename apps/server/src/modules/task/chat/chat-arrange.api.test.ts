@@ -47,6 +47,9 @@ describe('대화 관리', () => {
     assert.equal((await arrange(chat, { version: chat.version, title: '늦은 이름' })).status, 409);
     const detail = ok(await api.get(`/api/chats/${chat.id}`, owner));
     assert.equal(detail.chat.title, `새 이름 ${mark}`);
+    // 대화 하나 = 프로젝트 하나 (2026-12-07): 대화 이름을 바꾸면 그 대화의 프로젝트 이름도
+    const project = ok(await api.get(`/api/projects/${detail.chat.projectId}`, owner));
+    assert.equal(project.name, `새 이름 ${mark}`);
   });
 
   test('고정한 대화는 더 늦게 고친 대화보다 위에, 풀면 제자리로', async () => {
