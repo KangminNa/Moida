@@ -28,6 +28,8 @@ import type {
   Runner,
   RunnerList,
   ScheduleList,
+  ServiceKeyList,
+  ServiceRunList,
   TaskPage,
   TrialList,
   Usage,
@@ -202,6 +204,27 @@ export function useProjectAutomations(id: string) {
     `project-automations:${id}`,
     () => api<ProjectAutomationList>('GET', `/api/projects/${id}/automations`),
     [...TASK_TOPICS, ...PROJECT_TOPICS],
+  );
+}
+
+/** 바깥 연결이 바뀌면 다시 읽는다: 키 · 끝난 요청 · 일의 상태(큐가 움직임) */
+const SERVICE_TOPICS = ['task.service_key.changed', 'task.service_run.finished', ...TASK_TOPICS];
+
+/** 프로젝트의 바깥 연결 키와 큐 (docs/바깥연결.md) */
+export function useServiceKeys(projectId: string) {
+  return useLiveValue(
+    `service-keys:${projectId}`,
+    () => api<ServiceKeyList>('GET', `/api/projects/${projectId}/service-keys`),
+    SERVICE_TOPICS,
+  );
+}
+
+/** 키 하나의 최근 요청 50개 */
+export function useServiceRuns(keyId: string) {
+  return useLiveValue(
+    `service-runs:${keyId}`,
+    () => api<ServiceRunList>('GET', `/api/service-keys/${keyId}/runs`),
+    SERVICE_TOPICS,
   );
 }
 

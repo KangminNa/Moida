@@ -73,6 +73,13 @@ import type {
   ScheduleView,
 } from '../../../server/src/modules/task/schedule/schedule.view';
 import type {
+  ServiceKeyListView,
+  ServiceKeyMadeView,
+  ServiceKeyView,
+  ServiceWebhookSecretView,
+} from '../../../server/src/modules/task/service/service-key.view';
+import type { ServiceRunListView } from '../../../server/src/modules/task/service/service-run.view';
+import type {
   SkillDetailView,
   SkillListView,
   SkillSavedView,
@@ -124,6 +131,14 @@ export type ProjectAutomationList = ReturnType<ProjectAutomationsView['toJSON']>
 export type ProjectOverview = ReturnType<ProjectOverviewView['toJSON']>;
 export type ProjectActivity = ReturnType<ProjectActivityView['toJSON']>;
 export type RoomActivity = ProjectActivity['rooms'][number];
+/** 바깥 연결 (docs/바깥연결.md, 2026-12-07): 프로젝트의 키 · 큐 · 최근 요청 */
+export type ServiceKeyList = ReturnType<ServiceKeyListView['toJSON']>;
+export type ServiceKeyLine = ServiceKeyList['items'][number];
+export type ServiceKey = ReturnType<ServiceKeyView['toJSON']>;
+export type ServiceKeyMade = ReturnType<ServiceKeyMadeView['toJSON']>;
+export type ServiceWebhookSecret = ReturnType<ServiceWebhookSecretView['toJSON']>;
+export type ServiceRunList = ReturnType<ServiceRunListView['toJSON']>;
+export type ServiceRun = ServiceRunList['items'][number];
 /** 일감 (docs/운영.md 13.3 P3): 프로젝트 안의 기능 · 버그 · 디자인 일과 그 단계 */
 export type WorkItemList = ReturnType<WorkItemListView['toJSON']>;
 export type WorkItem = WorkItemList['items'][number];
