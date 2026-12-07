@@ -41,9 +41,4 @@ export type PackageEntry = {
   name: string;
   icon: string;
   Page(props: PackagePageProps): ReactNode;
-  /** 옆 칸 화면 (목록 파일 menu.aside, 콘솔 U2): 있으면 독에 이 패키지의 칸이 생긴다 */
-  Aside?(props: PackageAsideProps): ReactNode;
 };
-
-/** 옆 칸 화면이 받는 값: 서버 호출과 알림만 */
-export type PackageAsideProps = { call: PackageCall; notify: (text: string) => void };

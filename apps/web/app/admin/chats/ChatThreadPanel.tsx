@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useEffect, useRef, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 import { useMe } from '../../_account/live';
 import { api, uploadFile } from '../../_lib/client-api';
 import { SHRINK, shrinkImage } from '../../_lib/image-shrink';
@@ -35,18 +35,22 @@ const TURN_OPEN = ['queued', 'running', 'waiting'];
 
 // 대화 하나 (2차 1-5, ChatGPT · Claude 같은 모양): 가운데 주고받음, 아래 입력 칸 하나.
 // 에이전트가 일하는 동안에는 오른쪽에 "에이전트가 동시에 일하는 중" 칸이 붙는다 (ChatTeamPanel, 좁은 화면에서는 숨긴다).
-// 상대는 늘 대표 (O-2): 대표가 에이전트에게 나눠 맡기고, 승인은 결과 카드 하나로 정한다 (2차 2단계).
-// 일하는 중에도 보낸다: 덧붙인 말이 되고 대표가 짧게 답한다 (2차 1-1). 신호가 오면 다시 읽는다
+// 상대는 늘 Moda 에이전트 (O-2): 에이전트에게 나눠 맡기고, 승인은 결과 카드 하나로 정한다 (2차 2단계).
+// 일하는 중에도 보낸다: 덧붙인 말이 되고 Moda가 짧게 답한다 (2차 1-1). 신호가 오면 다시 읽는다.
+// 콘솔 U4a부터 Moda 화면(ModaThread)이 감싸고, 입력 위에 이어 말할 프로젝트 칩(chips)을 둔다
 export function ChatThreadPanel({
   id,
   onGone,
   prepare,
+  chips,
 }: {
   id: string;
   /** 휴지통으로 보낸 뒤: 옆 칸이면 칸만 닫는다 (없으면 대화 첫 화면으로) */
   onGone?: () => void;
   /** 새 회차를 보내기 직전에 메시지를 고친다 (브라우저 창의 이 화면 참조, B3). 덧붙인 말에는 쓰지 않는다 */
   prepare?: (body: ChatMessageBody) => Promise<ChatMessageBody | null>;
+  /** 입력 칸 위의 칩 줄 (Moda 화면의 프로젝트 칩, U4a) */
+  chips?: ReactNode;
 }) {
   // 대상(id)으로 거르지 않는다: 신호의 대상은 회차 작업 · 승인이라 대화 id가 아니다
   const detail = useLiveValue(
@@ -98,7 +102,7 @@ export function ChatThreadPanel({
 
   // 상대가 없으면(O-2 전에 맡기 전이던 대화) 보내는 말에 대표가 맡는다
   const { partner } = d;
-  const blocked = partner?.paused ? '대표를 멈췄어요. 설정 › AI에서 다시 시작해요' : null;
+  const blocked = partner?.paused ? 'Moda를 멈췄어요. 설정 › AI에서 다시 시작해요' : null;
   const hint =
     d.state === 'working' ? '일하는 중. 보내면 덧붙인 말이 되고 짧게 답해요 (회차마다 5개)' : null;
 
@@ -128,7 +132,7 @@ export function ChatThreadPanel({
     if (!(await send({ message: changeMessage(news, decision, change) }))) return;
     if (turn?.status !== 'waiting' || turn.waitReason !== 'subtasks') return;
     await waking.run('wake', () => api('POST', `/api/tasks/${turn.taskId}/wake`), {
-      done: '대표가 바뀐 판단으로 다시 맡겨요',
+      done: 'Moda가 바뀐 판단으로 다시 맡겨요',
       reload: detail.reload,
     });
   }
@@ -310,6 +314,7 @@ export function ChatThreadPanel({
         ) : (
           settled && <CardSettled key={settled.card.id} settled={settled} />
         )}
+        {chips}
         <ChatForm
           key={sent}
           busy={sending.busy !== null}

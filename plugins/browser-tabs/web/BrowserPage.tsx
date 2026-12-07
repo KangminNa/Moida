@@ -5,7 +5,7 @@ import { Reads } from './Reads';
 import { Sites } from './Sites';
 
 // browser-tabs의 콘솔 화면 (설정 › 기능 › 브라우저). 서버 브라우저의 설정을 한곳에서 본다.
-//   화면 자체는 콘솔 U2(2026-12-06)부터 독의 "브라우저" 옆 칸(BrowserAside.tsx)과 브라우저 창(/admin/browser)에서 본다.
+//   화면 자체는 독의 "브라우저"(브라우저 창 /admin/browser, 콘솔 U4 2026-12-07)에서 본다.
 //   로그인 · 바뀌어 누르지 못한 버튼은 그 화면에서 직접
 //   사이트: 에이전트가 일할 곳(로그인된 프로필). 사이트마다 세션 지우기 (Sites.tsx)
 //   승인된 클릭: 멈춘 버튼과 누른 결과. 직접 한 것을 기록한다 (Clicks.tsx)

@@ -10,7 +10,10 @@ import type {
   RoomKeyListView,
   RoomKeyMadeView,
 } from '../../../server/src/modules/workshop/key/room-key.view';
-import type { PenpotSettingsView } from '../../../server/src/modules/workshop/penpot/penpot.view';
+import type {
+  DesignFileListView,
+  PenpotSettingsView,
+} from '../../../server/src/modules/workshop/penpot/penpot.view';
 import type { RoomRequestListView } from '../../../server/src/modules/workshop/request/request.view';
 import type { HandoffListView } from '../../../server/src/modules/workshop/room/handoff.view';
 import type {
@@ -57,6 +60,10 @@ export type Comment = ReturnType<CommentView['toJSON']>;
 export type PenpotSettings = ReturnType<PenpotSettingsView['toJSON']>;
 /** Penpot 프로젝트의 파일들과 가져온 버전 (W2d) */
 export type PenpotFileList = ReturnType<PenpotFileListView['toJSON']>;
+/** Penpot 화면의 파일 목록: 디자인 작업들의 Penpot 결과물 (콘솔 U4c) */
+export type DesignFileList = ReturnType<DesignFileListView['toJSON']>;
+/** Penpot 화면의 파일 하나 */
+export type DesignFile = DesignFileList['files'][number];
 /** 판 하나 */
 export type ItemVersion = Item['versions'][number];
 /** 참여 권한 */

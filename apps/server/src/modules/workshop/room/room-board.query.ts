@@ -86,4 +86,24 @@ export class RoomBoardQuery extends BaseQuery {
       return r ? { versionId: r.id, itemId: r.item_id, roomId: r.room_id, title: r.title } : null;
     });
   }
+
+  /** "이 파일" 참조 (콘솔 U4c): 보관하지 않은 디자인 작업의 Penpot 결과물을 보낸 순서대로. 없으면 null */
+  static async designItems(
+    sql: Sql,
+    spaceId: string,
+    ids: readonly string[],
+  ): Promise<({ itemId: string; roomId: string; title: string } | null)[]> {
+    if (ids.length === 0) return [];
+    const rows = await sql<{ id: string; room_id: string; title: string }[]>`
+      SELECT i.id, i.room_id, i.title
+      FROM workshop.items i
+      JOIN workshop.rooms r ON r.id = i.room_id
+      WHERE i.id = ANY(${ids as string[]}::uuid[]) AND r.space_id = ${spaceId} AND r.state = 'active'
+        AND r.kind = 'design' AND i.kind = 'penpot'`;
+    const byId = new Map(rows.map((r) => [r.id, r]));
+    return ids.map((id) => {
+      const r = byId.get(id);
+      return r ? { itemId: r.id, roomId: r.room_id, title: r.title } : null;
+    });
+  }
 }

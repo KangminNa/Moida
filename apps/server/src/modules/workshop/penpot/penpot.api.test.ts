@@ -817,3 +817,78 @@ describe('AI 제안을 본 파일로 적용 (K2c)', () => {
     assert.equal(twice.json().reason, 'no_ai_copy');
   });
 });
+
+describe('Penpot 화면 (U4c)', () => {
+  test('관리자만 파일 목록 · 열기(본 파일 · AI 사본), 대화의 이 파일 참조에 작업이 붙는다', async () => {
+    const setting = ok(await api.get('/api/penpot-settings', owner));
+    ok(
+      await api.request('PUT', '/api/penpot-settings', owner, {
+        token: TOKEN,
+        version: setting.version ?? null,
+      }),
+    );
+    const r = await room('design');
+    const opened = await openPenpot(r.id, owner);
+    const projectId =
+      new URLSearchParams(new URL(opened.location ?? '').hash.split('?')[1]).get('project-id') ??
+      '';
+    const main = penpot.addFile(projectId, `화면 목록 ${mark}`);
+    const item = ok(
+      await api.request('POST', `/api/rooms/${r.id}/penpot/import`, owner, {
+        requestId: randomUUID(),
+        fileId: main.id,
+      }),
+      201,
+    );
+
+    assert.equal((await api.get('/api/design-files')).status, 403);
+    const [member] = await join(r.id, `PenScreen${mark}`, 'edit');
+    assert.equal((await api.get('/api/design-files', member)).status, 403);
+    const list = ok(await api.get('/api/design-files', owner));
+    assert.equal(list.connected, true);
+    const line = (list.files as Json[]).find((f) => f.itemId === item.id);
+    assert.equal(line?.roomId, r.id);
+    assert.equal(line?.hasFile, true);
+    assert.equal(line?.hasAiCopy, false);
+
+    const open = await api.get(`/api/design-files/${item.id}/open`, owner);
+    assert.equal(open.status, 302, open.text);
+    assert.match(String(open.location), /#\/workspace\?team-id=[0-9a-f-]+&file-id=/);
+    assert.ok(String(open.location).includes(`file-id=${main.id}`));
+    const noCopy = await api.get(`/api/design-files/${item.id}/open?copy=1`, owner);
+    assert.equal(noCopy.status, 409, noCopy.text);
+    assert.equal(noCopy.json().reason, 'no_ai_copy');
+    assert.equal((await api.get(`/api/design-files/${randomUUID()}/open`, owner)).status, 404);
+    assert.equal((await api.get(`/api/design-files/${item.id}/open`, member)).status, 403);
+
+    const copy = penpot.addFile(projectId, `화면 목록 ${mark} · AI 제안`);
+    await api.service(Database).sql`
+      INSERT INTO workshop.design_files (id, space_id, room_id, item_id, ai_file_id)
+      SELECT ${randomUUID()}, space_id, room_id, id, ${copy.id} FROM workshop.items WHERE id = ${item.id}`;
+    const withCopy = ok(await api.get('/api/design-files', owner));
+    assert.equal((withCopy.files as Json[]).find((f) => f.itemId === item.id)?.hasAiCopy, true);
+    const ai = await api.get(`/api/design-files/${item.id}/open?copy=1`, owner);
+    assert.equal(ai.status, 302, ai.text);
+    assert.ok(String(ai.location).includes(`file-id=${copy.id}`));
+
+    const unknown = await api.request('POST', '/api/chats', owner, {
+      requestId: randomUUID(),
+      message: '이 파일 고쳐줘',
+      refs: [{ kind: 'design', id: randomUUID() }],
+    });
+    assert.equal(unknown.status, 422, unknown.text);
+    const said = `이 파일의 버튼 정리 ${mark}`;
+    ok(
+      await api.request('POST', '/api/chats', owner, {
+        requestId: randomUUID(),
+        message: said,
+        refs: [{ kind: 'design', id: item.id }],
+      }),
+      201,
+    );
+    const [task] = await api.service(Database).sql<{ payload: Json }[]>`
+      SELECT payload FROM task.tasks WHERE payload::text LIKE ${`%${item.id}%`} ORDER BY id DESC LIMIT 1`;
+    const ref = (task?.payload.refs as Json[])?.[0];
+    assert.deepEqual([ref?.kind, ref?.id, ref?.room], ['design', item.id, r.id]);
+  });
+});

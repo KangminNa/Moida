@@ -71,7 +71,7 @@ export function reportFileName(detail: ChatDetail, turn: ChatTurn): string {
 /** 회차 하나의 결과 HTML. site는 결과물 · 대화로 가는 링크의 앞부분 (사이트 주소) */
 export function chatReportHtml(detail: ChatDetail, turn: ChatTurn, site: string): string {
   const title = esc(detail.chat.title || '대화');
-  const partner = detail.partner?.name ?? '대표';
+  const partner = detail.partner?.name ?? 'Moda';
   const when = stamp(turn.finishedAt ?? turn.createdAt);
   const answer = turn.reply
     ? renderMarkdown(turn.reply)

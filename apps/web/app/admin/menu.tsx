@@ -1,9 +1,10 @@
 // 콘솔 메뉴. 메뉴 하나 = app/admin/<주소>/ 폴더 하나 + 여기 한 줄. 기능이 생길 때 더한다.
-// 독(DOCK)이 보는 화면들이고, Moda와의 대화가 처음 화면이다 (2026-12-07 대화 먼저, docs/작업장.md 19.8. K1(2026-12-06)에는 프로젝트).
+// 독(DOCK)이 보는 화면들이고, Moda와의 대화가 처음 화면이다 (2026-12-07 대화 먼저, docs/작업장.md 19.10. K1(2026-12-06)에는 프로젝트).
 // 독은 화면 아래 가운데에 떠 있는 반투명 층이고 자리를 차지하지 않는다 (B2 2026-12-05).
-// 서버 브라우저(/admin/browser)는 K1에 독에서 뺐다: 브라우저 작업 · 설정 › 사이트에서 연다.
+// 콘솔 U4 (2026-12-07, docs/작업장.md 19.11): 독은 Moda · 프로젝트 · 승인 · 브라우저(K1에 뺐다가 다시) · Penpot(U4c). 대화 목록은 없고
+// 대화들은 Moda 화면에 구분선으로 이어진다. 보관함은 대화 화면의 탭에서 설정 나무로 옮겼다.
 // 뉴스레터(검색)는 2026-12-06에 그만둬 독에서 뺐다. 회원 · 약관은 설정 › 회원.
-// Moida 2 S6 (2026-12-02, 콘솔 네 화면): 보관함은 대화 화면의 탭으로, 에이전트는 설정 칸의 첫 묶음으로 옮겼다. 주소는 그대로다.
+// Moida 2 S6 (2026-12-02, 콘솔 네 화면): 에이전트는 설정 칸의 첫 묶음으로 옮겼다. 주소는 그대로다.
 // 설정에는 바꾸는 것만 둔다 (2026-11-15 화면 정리). 콘솔 U1(2026-12-06)부터 다섯 묶음의 나무(SETTINGS_TREE)다.
 // 아이콘 이름은 _ui/Icon.tsx의 선 아이콘이다 (2026-11-16 테마 B).
 
@@ -17,8 +18,10 @@ const AGENTS_HREF = '/admin/agents';
 export const HOME_HREF = '/admin';
 /** 프로젝트 목록과 하나(/admin/projects/<id>). 2026-12-07부터 목록은 여기 (K1에는 /admin) */
 export const PROJECTS_HREF = '/admin/projects';
-/** 브라우저 창 (B2-2): 서버 브라우저 화면 + 떠 있는 대화 칸. K1부터 독에 칸이 없다 (hidden, 브라우저 작업 · 설정 › 사이트에서 연다) */
+/** 브라우저 창 (B2-2, 콘솔 U4b): 서버 브라우저 화면 + 오른쪽 Moda 칸. K1에 독에서 뺐다가 U4에 다시 넣었다 */
 export const BROWSER_HREF = '/admin/browser';
+/** Penpot 화면 (콘솔 U4c): 디자인 파일 목록 + Penpot 편집기 + 오른쪽 Moda 칸 */
+export const DESIGN_HREF = '/admin/design';
 /** 독의 브라우저 칸을 그리게 하는 패키지 */
 export const BROWSER_PLUGIN = 'browser-tabs';
 /** 작업장의 작업 (docs/작업장.md 12.8): 목록과 작업 하나(/admin/rooms/<id>) */
@@ -30,31 +33,20 @@ const PROJECT_PAGES = [
   { href: PROJECTS_HREF, name: '프로젝트' },
   { href: ROOMS_HREF, name: '작업' },
 ];
-/** 보관함 (2차 5단계): 결과물 · 스크랩 · 세션 · 위키를 한 목록으로. S6부터 대화 화면의 탭 */
+/** 보관함 (2차 5단계): 결과물 · 스크랩 · 세션 · 위키를 한 목록으로. U4부터 설정 나무의 묶음 */
 export const LIBRARY_HREF = '/admin/library';
 /** 설정 › AI 계정 */
 export const AI_HREF = '/admin/ai';
 
-/** 옆 칸(대화 목록 · 설정 메뉴)을 접어 둔 것을 기억하는 쿠키. 콘솔 틀(layout)이 서버에서 읽어 처음부터 그 모양으로 그린다 */
+/** 옆 칸(설정 메뉴)을 접어 둔 것을 기억하는 쿠키. 콘솔 틀(layout)이 서버에서 읽어 처음부터 그 모양으로 그린다 */
 export const SIDE_COOKIE = 'moida_side';
-/** 새 대화 (대화 목록 맨 위) */
-export const NEW_CHAT = { href: CHAT_HREF, name: '새 대화', icon: 'new' };
 
-/** 탭 하나: 그 화면의 주소. also의 주소에 있어도 이 탭이 켜진다 (대화 탭: 새 대화 · 대화 하나) */
+/** 탭 하나: 그 화면의 주소. also의 주소에 있어도 이 탭이 켜진다 */
 export type SectionTab = { href: string; name: string; also?: readonly string[] };
-
-/** 보관함의 페이지들 (대화 화면의 탭, S6) */
-const LIBRARY_PAGES = [
-  { href: LIBRARY_HREF, name: '보관함' },
-  { href: `${LIBRARY_HREF}/outputs`, name: '결과물' },
-  { href: `${LIBRARY_HREF}/basket`, name: '스크랩' },
-  { href: '/admin/wiki', name: '위키' },
-  { href: '/admin/sessions', name: '세션' },
-];
 
 /**
  * 독 (2026-11-16 떠 있는 화면): 보는 화면들. 이 순서가 화면이 옆으로 넘어가는 방향이다 (page-flip.ts, B2부터 좌우).
- * pages는 그 화면에 속한 주소들이고, tabs가 있으면 카드 위에 탭 줄로 보인다. side면 옆 칸(대화 목록)이 있다.
+ * pages는 그 화면에 속한 주소들이고, tabs가 있으면 카드 위에 탭 줄로 보인다. side면 옆 칸이 있다 (지금은 설정만).
  * 설정(SETTINGS_SECTION)은 독의 아래 묶음이고, 그 밖의 콘솔 주소는 모두 설정에 속한다.
  */
 export const DOCK: readonly {
@@ -63,7 +55,7 @@ export const DOCK: readonly {
   name: string;
   icon: string;
   side: boolean;
-  /** 독에 칸이 없는 화면 (브라우저, K1): 창 모양 · 넘기는 방향만 이 화면을 따른다 */
+  /** 독에 칸이 없는 화면: 창 모양 · 넘기는 방향만 이 화면을 따른다 (K1의 브라우저, U4부터 없음) */
   hidden: boolean;
   tabs: readonly SectionTab[];
   pages: readonly { href: string; name: string }[];
@@ -71,16 +63,15 @@ export const DOCK: readonly {
   {
     key: 'chat',
     href: HOME_HREF,
-    name: '대화',
+    name: 'Moda',
     icon: 'chat',
-    side: true,
+    side: false,
     hidden: false,
-    tabs: [{ href: HOME_HREF, name: '대화', also: [CHAT_HREF, CHATS_HREF] }, ...LIBRARY_PAGES],
+    tabs: [],
     pages: [
-      { href: HOME_HREF, name: '새 대화' },
-      NEW_CHAT,
+      { href: HOME_HREF, name: 'Moda' },
+      { href: CHAT_HREF, name: '새 대화' },
       { href: CHATS_HREF, name: '대화' },
-      ...LIBRARY_PAGES,
     ],
   },
   {
@@ -109,9 +100,19 @@ export const DOCK: readonly {
     name: '브라우저',
     icon: 'site',
     side: false,
-    hidden: true,
+    hidden: false,
     tabs: [],
     pages: [{ href: BROWSER_HREF, name: '브라우저' }],
+  },
+  {
+    key: 'design',
+    href: DESIGN_HREF,
+    name: 'Penpot',
+    icon: 'brick',
+    side: false,
+    hidden: false,
+    tabs: [],
+    pages: [{ href: DESIGN_HREF, name: 'Penpot' }],
   },
 ];
 
@@ -169,6 +170,16 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
   },
   { label: PACKAGE_GROUP, items: [] },
   {
+    label: '보관함',
+    items: [
+      { href: LIBRARY_HREF, name: '보관함', icon: 'box', hint: '모아 둔 것 전체' },
+      { href: `${LIBRARY_HREF}/outputs`, name: '결과물', icon: 'post', hint: '만든 파일' },
+      { href: `${LIBRARY_HREF}/basket`, name: '스크랩', icon: 'photo', hint: '모아 둔 페이지' },
+      { href: '/admin/wiki', name: '위키', icon: 'book', hint: '정리한 지식' },
+      { href: '/admin/sessions', name: '세션', icon: 'session', hint: 'AI 대화 원본' },
+    ],
+  },
+  {
     label: '사람 · 보안',
     items: [
       { href: '/admin/members', name: '회원', icon: 'user', hint: '작업장 회원 약관' },
@@ -199,7 +210,7 @@ export function settingsLeaves(
   return groups.flatMap((g) => ('href' in g ? [g] : settingsLeaves(g.items)));
 }
 
-/** 콘솔 주소 → 속한 화면과 그 안의 페이지. 가장 길게 맞는 주소가 이긴다 (대화 › 결과물), /admin은 그 주소만. 독에 없으면 설정 */
+/** 콘솔 주소 → 속한 화면과 그 안의 페이지. 가장 길게 맞는 주소가 이긴다, /admin은 그 주소만. 독에 없으면 설정 */
 export function placeOf(pathname: string | null): {
   section: (typeof DOCK)[number] | typeof SETTINGS_SECTION;
   index: number;

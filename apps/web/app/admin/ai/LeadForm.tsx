@@ -91,7 +91,7 @@ export function LeadForm({
   }
 
   return (
-    <form className="panel" onSubmit={submit} aria-label="대표 설정">
+    <form className="panel" onSubmit={submit} aria-label="Moda 에이전트 설정">
       <div className="field">
         <label htmlFor={`${id}-name`}>이름</label>
         <input

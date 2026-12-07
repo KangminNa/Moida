@@ -85,8 +85,6 @@ export class PluginView {
     private readonly guide: { readonly does: readonly string[]; readonly setup: readonly string[] },
     /** 설정 버전 (저장할 때 함께 보낸다, 0.29) */
     private readonly settingsVersion: number,
-    /** 옆 칸 화면이 있는가 (목록 파일 menu.aside, 0.29): 콘솔 독이 칸을 그린다 */
-    private readonly hasAside: boolean,
   ) {}
 
   toJSON() {
@@ -102,7 +100,6 @@ export class PluginView {
       missing: [...this.missing],
       settings: this.settings.map((s) => s.toJSON()),
       settingsVersion: this.settingsVersion,
-      hasAside: this.hasAside,
       actions: this.actions.map((a) => a.toJSON()),
     };
   }

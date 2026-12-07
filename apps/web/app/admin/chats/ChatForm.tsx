@@ -24,8 +24,16 @@ export type ChatMessageBody = {
   refs?: (
     | { kind: string; id: string | null }
     | { kind: 'url'; url: string; browser: boolean }
-    // 이 화면 (B3, 2026-12-05): 브라우저 창이 보낼 때 붙인다
-    | { kind: 'screen'; siteId: string; tab: string; url: string }
+    // 이 화면 (B3, 2026-12-05): 브라우저 창이 보낼 때 붙인다. area는 가리킨 영역 (0~1 비율, U4b)
+    | {
+        kind: 'screen';
+        siteId: string;
+        tab: string;
+        url: string;
+        area?: { x: number; y: number; w: number; h: number };
+      }
+    // 이 파일 (U4c): Penpot 화면이 보낼 때 붙인다. id는 디자인 작업의 Penpot 결과물
+    | { kind: 'design'; id: string }
   )[];
 };
 

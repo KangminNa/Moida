@@ -42,9 +42,14 @@ import { RoomKeyQuery } from './key/room-key.query';
 import { RoomKeyService } from './key/room-key.service';
 import { WorkshopMemberController } from './member/workshop-member.api';
 import { ModaBrowserGateway } from './penpot/moda-browser.gateway';
-import { PenpotSettingsController, RoomPenpotController } from './penpot/penpot.api';
+import {
+  PenpotFileController,
+  PenpotSettingsController,
+  RoomPenpotController,
+} from './penpot/penpot.api';
 import { PenpotGateway } from './penpot/penpot.gateway';
 import { PenpotQuery } from './penpot/penpot.query';
+import { PenpotFileQuery } from './penpot/penpot-file.query';
 import { PenpotMcpGateway } from './penpot/penpot-mcp.gateway';
 import { PenpotSettingService } from './penpot/penpot-setting.service';
 import { PenpotSyncHandler } from './penpot/penpot-sync.handler';
@@ -138,6 +143,7 @@ import { WorkshopTools } from './workshop-tools';
       useFactory: () => PenpotMcpGateway.fromEnv(process.env),
     },
     PenpotQuery,
+    PenpotFileQuery,
     DesignQuery,
     DesignService,
     DesignTabGateway,
@@ -169,6 +175,7 @@ import { WorkshopTools } from './workshop-tools';
     RoomKeyController,
     PenpotSettingsController,
     RoomPenpotController,
+    PenpotFileController,
     TemplateController,
   ],
   exports: [WorkshopTools],
@@ -220,6 +227,7 @@ export class WorkshopModule implements OnModuleInit {
       liveRoom: (sql, spaceId, roomId) => RoomQuery.liveRoom(sql, spaceId, roomId),
       // 시안 고르기 (G3): Moda가 offer_drafts에 낸 Penpot 시안 버전을 task가 묻는다
       draftVersions: (sql, spaceId, ids) => RoomBoardQuery.draftVersions(sql, spaceId, ids),
+      designItems: (sql, spaceId, ids) => RoomBoardQuery.designItems(sql, spaceId, ids),
     });
     // 회원의 AI 토큰 (W3d): account의 ActorGuard가 /mcp에서 토큰의 자리를 묻는다
     // 검토 먼저 (W3e-2): 버전이 저장되면 줄 세우고, 때가 되면 검토 에이전트의 일을 연다

@@ -17,7 +17,7 @@ const PRESET_LABELS: Readonly<Record<string, readonly [string, string]>> = {
   record: ['기록만', '세션 저장 · 공개 자료 읽기'],
   work: [
     '업무용',
-    '대표에게 맡기기 · 결과 · 결과물 · 승인 대기 보기 · 비공개 읽기 · 비공개 글 쓰기',
+    'Moda에게 맡기기 · 결과 · 결과물 · 승인 대기 보기 · 비공개 읽기 · 비공개 글 쓰기',
   ],
   all: ['전부', '업무용 + 세션 정리'],
 };

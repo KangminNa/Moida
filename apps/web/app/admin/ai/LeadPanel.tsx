@@ -20,9 +20,9 @@ export function LeadPanel() {
       'save',
       () => api('PATCH', `/api/agents/${boss.id}`, { ...body, version: boss.version }),
       {
-        done: '대표 설정을 저장했어요',
+        done: 'Moda 에이전트 설정을 저장했어요',
         reload: lead.reload,
-        conflict: '그사이 바뀐 대표 설정이에요. 다시 읽었어요',
+        conflict: '그사이 바뀐 Moda 에이전트 설정이에요. 다시 읽었어요',
       },
     );
   }
@@ -30,7 +30,7 @@ export function LeadPanel() {
   return (
     <>
       <header className="page-head">
-        <h2>대표{boss ? ` · ${boss.name}` : ''}</h2>
+        <h2>Moda 에이전트{boss && boss.name !== 'Moda' ? ` · ${boss.name}` : ''}</h2>
         {boss && boss.usedThisMonth > 0 && (
           <small className="label-mono">
             {boss.monthlyLimit === null
@@ -52,7 +52,7 @@ export function LeadPanel() {
           onSubmit={submit}
         />
       ) : (
-        lead.data && <p className="rows-empty">첫 대화를 열면 대표가 생겨요</p>
+        lead.data && <p className="rows-empty">첫 대화를 열면 Moda 에이전트가 생겨요</p>
       )}
     </>
   );

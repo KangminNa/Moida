@@ -5,6 +5,7 @@ import { useLiveValue } from '../_lib/use-live';
 import type {
   Brief,
   CardTemplates,
+  DesignFileList,
   GrantList,
   HandoffList,
   Item,
@@ -26,6 +27,15 @@ import type {
 
 /** 작업 · 참여 · 결과물 · 댓글이 바뀜 */
 const ROOM_TOPICS = ['workshop.*'];
+
+/** Penpot 화면의 파일 목록 (콘솔 U4c, 관리자만) */
+export function useDesignFiles() {
+  return useLiveValue(
+    'design-files',
+    () => api<DesignFileList>('GET', '/api/design-files'),
+    ROOM_TOPICS,
+  );
+}
 
 /** 프로젝트 작업공간 (콘솔 K1, docs/작업장.md 19장): 종류마다 레인 · 마지막 버전 · 넘김 */
 export function useRoomBoard(projectId: string) {

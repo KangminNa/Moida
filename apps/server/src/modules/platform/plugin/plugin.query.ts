@@ -130,7 +130,6 @@ export class PluginQuery extends BaseQuery {
         .map((a) => new PluginActionView(a.name, a.action.label)),
       { does: m.guideDoes, setup: m.guideSetup },
       state?.settingsVersion ?? 0,
-      m.menu?.aside != null,
     );
   }
 }

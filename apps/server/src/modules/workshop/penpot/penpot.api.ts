@@ -1,9 +1,22 @@
-import { Body, Controller, Delete, Get, HttpCode, Param, Post, Put, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Delete,
+  Get,
+  HttpCode,
+  Param,
+  Post,
+  Put,
+  Query,
+  Res,
+} from '@nestjs/common';
 import { type Actor, CurrentActor, type HttpResponse } from '../../platform';
+import { ItemIdInput } from '../item/item.input';
 import { RoomIdInput } from '../room/room.input';
 import { PenpotTokenInput } from './penpot.input';
 import { PenpotQuery } from './penpot.query';
-import type { PenpotSettingsView } from './penpot.view';
+import type { DesignFileListView, PenpotSettingsView } from './penpot.view';
+import { PenpotFileQuery } from './penpot-file.query';
 import { PenpotSettingService } from './penpot-setting.service';
 import { PenpotSyncService } from './penpot-sync.service';
 
@@ -73,5 +86,28 @@ export class RoomPenpotController {
   @Post(':id/penpot/sync')
   prepare(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<void> {
     return this.sync.prepare(actor, RoomIdInput.from(id).id);
+  }
+}
+
+// 콘솔의 Penpot 화면 (U4c 2026-12-07, docs/작업장.md 19.11). 관리자만
+//   GET api/design-files              → { connected, files: [{ itemId, title, roomId, roomName, projectId, thumbVersionId, hasFile, hasAiCopy, updatedAt }] }
+//   GET api/design-files/:id/open     → 302 그 파일의 Penpot 편집기 (?copy=1이면 AI 사본). 422 penpot_off · 409 penpot_not_ready · no_ai_copy
+@Controller('api/design-files')
+export class PenpotFileController {
+  constructor(private readonly files: PenpotFileQuery) {}
+
+  @Get()
+  list(@CurrentActor() actor: Actor): Promise<DesignFileListView> {
+    return this.files.list(actor);
+  }
+
+  @Get(':id/open')
+  async open(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Query('copy') copy: string | undefined,
+    @Res() res: HttpResponse,
+  ): Promise<void> {
+    res.redirect(302, await this.files.openUrl(actor, ItemIdInput.from(id).id, copy === '1'));
   }
 }

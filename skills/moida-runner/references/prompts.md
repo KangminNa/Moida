@@ -642,7 +642,7 @@ Moda 에이전트가 정한 핵심 설계입니다. 범위 · 인터페이스 ·
 {{lines}}
 
 <!-- ref -->
-- {{title}}{{#private}} (비공개){{/private}}: {{#wiki}}위키 · get_wiki의 wiki_id {{id}}{{/wiki}}{{#session}}세션 · get_session의 session_id {{id}}{{/session}}{{#file}}결과물 파일 · inputs/에 재료로 받아 두었습니다{{/file}}{{#handoff}}결과물 파일 (id {{id}}) · 이 일에서는 열 수 없습니다. 내용이 필요하면 결과에 적어 관리자에게 알립니다{{/handoff}}{{#photoPath}}사진 · {{photoPath}}에 받아 두었습니다. 그 파일을 읽어 사진을 직접 봅니다{{/photoPath}}{{#photoNumber}}사진 · 이 지시에 붙인 그림 {{photoNumber}}번입니다{{/photoNumber}}{{#photoMissed}}사진 (id {{id}}) · 받지 못해 볼 수 없습니다. 사진의 내용을 짐작하지 말고, 필요하면 결과에 적어 관리자에게 알립니다{{/photoMissed}}{{#read}}read_url로 읽기 · {{url}}{{/read}}{{#screen}}관리자가 보고 있는 서버 브라우저 화면 · {{url}} (이 화면에서 할 일은 browse로 맡깁니다. target은 비워 두면 서버가 이 화면의 사이트로 채우고, 브라우저 에이전트가 그 탭에서 이어 합니다){{/screen}}
+- {{title}}{{#private}} (비공개){{/private}}: {{#wiki}}위키 · get_wiki의 wiki_id {{id}}{{/wiki}}{{#session}}세션 · get_session의 session_id {{id}}{{/session}}{{#file}}결과물 파일 · inputs/에 재료로 받아 두었습니다{{/file}}{{#handoff}}결과물 파일 (id {{id}}) · 이 일에서는 열 수 없습니다. 내용이 필요하면 결과에 적어 관리자에게 알립니다{{/handoff}}{{#photoPath}}사진 · {{photoPath}}에 받아 두었습니다. 그 파일을 읽어 사진을 직접 봅니다{{/photoPath}}{{#photoNumber}}사진 · 이 지시에 붙인 그림 {{photoNumber}}번입니다{{/photoNumber}}{{#photoMissed}}사진 (id {{id}}) · 받지 못해 볼 수 없습니다. 사진의 내용을 짐작하지 말고, 필요하면 결과에 적어 관리자에게 알립니다{{/photoMissed}}{{#read}}read_url로 읽기 · {{url}}{{/read}}{{#screen}}관리자가 보고 있는 서버 브라우저 화면 · {{url}} (이 화면에서 할 일은 browse로 맡깁니다. target은 비워 두면 서버가 이 화면의 사이트로 채우고, 브라우저 에이전트가 그 탭에서 이어 합니다){{#area}} · 관리자가 가리킨 영역: {{area}} (화면 크기에 대한 비율, 이 영역의 것을 말합니다){{/area}}{{/screen}}{{#design}}관리자가 Penpot 화면에서 보고 있는 디자인 파일 · 작업 room_id {{room}}의 결과물 item_id {{id}} (이 파일을 고치는 일은 room_design 도구로 그 작업의 AI 사본에서 합니다. 본 파일에 바로 그리지 않습니다){{/design}}
 
 <!-- resumed -->
 # 이어서 하는 실행

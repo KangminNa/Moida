@@ -199,6 +199,11 @@ export class PenpotGateway extends BaseGateway {
     return `${this.base()}/#/dashboard/files?team-id=${teamId}&project-id=${projectId}`;
   }
 
+  /** 파일 하나의 편집기 (콘솔 U4c Penpot 화면) */
+  fileUrl(teamId: string, fileId: string): string {
+    return `${this.base()}/#/workspace?team-id=${teamId}&file-id=${fileId}`;
+  }
+
   /** 초대 받기 화면 (Penpot 로그인은 OIDC로) */
   acceptUrl(inviteToken: string): string {
     return `${this.base()}/#/auth/verify-token?token=${encodeURIComponent(inviteToken)}`;

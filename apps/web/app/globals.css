@@ -353,11 +353,6 @@ a {
   padding-bottom: 6px;
 }
 
-.side-head .chat-new {
-  flex: 1;
-  margin: 0;
-}
-
 .side-title {
   flex: 1;
   padding: 0 8px;
@@ -634,106 +629,6 @@ body:has(.console) > .source {
   background: var(--bg);
 }
 
-/* 콘솔 옆 칸 (U2): 기능 패키지의 옆 칸 화면(서버 브라우저)을 창의 오른쪽에. 너비는 ConsoleAside가 style로 (320~560px) */
-.console-aside {
-  position: relative;
-  flex: none;
-  display: flex;
-  flex-direction: column;
-  min-width: 0;
-  padding: 10px 12px var(--dock-room);
-  overflow-y: auto;
-  border-left: 1px solid var(--line);
-  background: var(--bg);
-}
-
-.console-aside-grip {
-  position: absolute;
-  z-index: 2;
-  top: 0;
-  bottom: 0;
-  left: -4px;
-  width: 8px;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  cursor: col-resize;
-  touch-action: none;
-}
-
-.console-aside-grip:hover,
-.console-aside-grip:focus-visible {
-  background: var(--hover);
-}
-
-.console-aside-head {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding-bottom: 8px;
-}
-
-.console-aside-head svg {
-  width: 16px;
-  height: 16px;
-  flex: none;
-}
-
-.console-aside-head b {
-  flex: 1;
-  min-width: 0;
-}
-
-.browser-aside-body {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-  min-height: 0;
-}
-
-.browser-aside-who {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--hover);
-  font-size: 0.8125rem;
-}
-
-.browser-aside-who .clamp-1 {
-  flex: 1;
-  min-width: 0;
-}
-
-.dock-item[aria-pressed="true"] {
-  background: var(--raised);
-  color: var(--fg);
-}
-
-/* 카드보다 좁은 창: 옆 칸이 카드 위에 떠 있다 */
-@media (max-width: 1100px) {
-  .console-window {
-    position: relative;
-  }
-
-  .console-aside {
-    position: absolute;
-    z-index: 15;
-    top: 0;
-    right: 0;
-    bottom: 0;
-    max-width: 90%;
-    box-shadow: var(--float-2);
-  }
-}
-
-@media (max-width: 760px) {
-  .console-aside {
-    display: none;
-  }
-}
-
 /* 위쪽 줄: 폰에서만 (옆 칸 여는 단추 · 화면 이름, 오른쪽에 알림 · 설정) */
 .console-top {
   flex: none;
@@ -822,9 +717,72 @@ body:has(.console) > .source {
   overflow: hidden;
 }
 
-/* 대화 칸이 떠 있는 동안 탭 줄 · 주소가 칸 밑으로 들어가지 않게 */
+/* 왼쪽 화면 기둥: 에이전트 줄 + 서버 브라우저 (U4b) */
+.browser-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+/* 화면 위 한 줄: 지금 탭을 쓰는 에이전트와 단계, 내가 하기 · 돌려주기 (U4b) */
+.browser-agent-line {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 12px 0;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  background: var(--raised);
+  font-size: 0.875rem;
+  min-width: 0;
+}
+
+.browser-agent-line[data-held="on"] {
+  box-shadow: inset 0 0 0 2px var(--accent);
+}
+
+/* 대화 칸이 떠 있는 동안 탭 줄 · 주소 · 에이전트 줄이 칸 밑으로 들어가지 않게 */
 .browser-window:not(.folded) .screen-window {
   padding-right: calc(min(400px, 42%) + 28px);
+}
+
+.browser-window:not(.folded) .browser-agent-line {
+  margin-right: calc(min(400px, 42%) + 40px);
+}
+
+/* 탭 줄의 에이전트 표시: O.D (U4b) */
+.tab-mark {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-right: 4px;
+  font-weight: 700;
+  font-size: 0.6875rem;
+  letter-spacing: -0.02em;
+}
+
+/* 가리키기 층: 화면 위를 덮고 끌어 영역을 고른다 (U4b) */
+.screen-point {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+  touch-action: none;
+  background: color-mix(in srgb, var(--fg) 6%, transparent);
+}
+
+.screen-point-box {
+  position: absolute;
+  border: 2px solid var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  pointer-events: none;
+}
+
+.moda-chip-shot {
+  width: 28px;
+  height: 20px;
+  object-fit: cover;
+  border-radius: 4px;
 }
 
 .screen-window-bar {
@@ -861,31 +819,9 @@ body:has(.console) > .source {
   padding: 8px 8px 0 12px;
 }
 
-.browser-chat-bar .input {
+.browser-chat-bar b {
   flex: 1;
   min-width: 0;
-}
-
-/* 이 화면 칩 (B3): 새 회차에 지금 탭을 붙인다 */
-.browser-here {
-  display: flex;
-  padding: 6px 12px 0;
-  min-width: 0;
-}
-
-.browser-here .chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  max-width: 100%;
-  overflow: hidden;
-  white-space: nowrap;
-  text-overflow: ellipsis;
-}
-
-.browser-here .icon-button {
-  width: 20px;
-  height: 20px;
 }
 
 /* 대화 화면을 그대로 넣는다: 대화 칸의 너비로 줄고, 끝은 독 자리만큼 비운다 */
@@ -927,6 +863,10 @@ body:has(.console) > .source {
 @media (max-width: 760px) {
   .browser-window:not(.folded) .screen-window {
     padding-right: 12px;
+  }
+
+  .browser-window:not(.folded) .browser-agent-line {
+    margin-right: 12px;
   }
 
   .browser-chat {
@@ -3707,6 +3647,9 @@ ul.picked > .chip {
     padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
     border-radius: 0;
     background: var(--bg);
+    /* 흐림을 두면 이 막대가 fixed 자식(알림 · 설정 묶음)의 기준이 되어 위쪽 줄 대신 막대 안에 겹친다 */
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
     box-shadow: inset 0 1px 0 var(--line);
   }
 
@@ -3894,65 +3837,7 @@ ul.picked > .chip {
   min-width: 0;
 }
 
-/* 대화 칸 (2차 1-5, ChatGPT · Claude 같은 모양): 왼쪽은 대화 목록, 가운데는 주고받음 하나와 입력 칸 하나 */
-.chat-nav {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  min-height: 0;
-}
-
-.chat-new {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 42px;
-  padding: 0 12px;
-  border-radius: var(--radius);
-  background: var(--raised);
-  font-weight: 600;
-  text-decoration: none;
-}
-
-.chat-new:hover {
-  background: var(--hover);
-}
-
-.chat-day {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.chat-link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  min-height: 42px;
-  padding: 0 12px;
-  border-radius: var(--radius);
-  color: var(--muted);
-  font-size: 0.9062rem;
-  text-decoration: none;
-}
-
-.chat-link:hover {
-  background: var(--hover);
-}
-
-.chat-link[aria-current="page"] {
-  background: var(--raised);
-  color: var(--fg);
-  font-weight: 600;
-}
-
-.chat-link .pill {
-  flex: none;
-}
-
-/* 대화가 쓴 토큰 (O-1): 목록 줄 끝과 대화 머리에 작게 */
-.chat-link small,
+/* 대화가 쓴 토큰 (O-1): 대화 머리에 작게 */
 .chat-tokens {
   flex: none;
   color: var(--muted);
@@ -4068,8 +3953,8 @@ ul.picked > .chip {
   font-size: 0.8125rem;
 }
 
-/* 대화 화면 나누기 (2026-11-25): 대화 목록의 대화를 끌어 놓으면 오른쪽에 그 대화. 칸마다 따로 내린다.
-   칸이 하나여도 이 틀이 내리는 곳이라 머리 줄(chat-top) · 입력 칸(chat-compose)이 칸 안에 붙는다 */
+/* 대화 틀 (2026-11-25 화면 나누기에서 남은 것, 콘솔 U4부터 나누지 않는다): 칸이 내리는 곳이라
+   머리 줄(chat-top) · 입력 칸(chat-compose)이 칸 안에 붙는다. 옆에는 일의 브라우저 화면(chat-pane.browse)만 */
 .chat-panes {
   position: relative;
   display: flex;
@@ -4085,11 +3970,6 @@ ul.picked > .chip {
   container: chat-pane / inline-size;
 }
 
-.chat-pane.side {
-  flex: 0 0 50%;
-  background: var(--bg);
-}
-
 .chat-pane-bar {
   position: sticky;
   top: 0;
@@ -4100,6 +3980,118 @@ ul.picked > .chip {
   gap: 6px;
   padding: 8px 12px 0;
   background: var(--bg);
+}
+
+/* Moda 화면 (콘솔 U4a): 지난 대화는 위에 구분선("── 이름 ──")으로 접히고, 입력 위에 이어 말할 프로젝트 칩 */
+.moda-past {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  max-width: 792px;
+  margin: 0 auto;
+  padding: 12px 16px 0;
+  box-sizing: border-box;
+}
+
+.moda-divider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 0;
+  border: 0;
+  background: none;
+  color: var(--muted);
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.moda-divider::before,
+.moda-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+.moda-divider > span {
+  flex: 0 1 auto;
+  max-width: 70%;
+}
+
+.moda-divider-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+  color: var(--fg);
+}
+
+.moda-divider-state .dot {
+  background: var(--danger);
+}
+
+.moda-divider:hover,
+.moda-divider:focus-visible {
+  color: var(--fg);
+}
+
+.moda-trash {
+  align-self: flex-end;
+  color: var(--muted);
+  font-size: 0.75rem;
+}
+
+.moda-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: -8px;
+}
+
+.moda-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: 100%;
+  min-height: 30px;
+  padding: 0 4px 0 10px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--raised);
+  font-size: 0.8125rem;
+}
+
+button.moda-chip {
+  padding-right: 12px;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.moda-chip svg {
+  width: 14px;
+  height: 14px;
+  flex: none;
+}
+
+.moda-chip-x {
+  display: grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.moda-chip-x:hover {
+  background: var(--hover);
+  color: var(--fg);
 }
 
 /* 대화 옆 칸 브라우저 화면 (2026-11-30): 크게 보는 대화의 사이트 일이 쓰는 탭. 접으면 단추 줄만 */
@@ -4238,132 +4230,6 @@ ul.picked > .chip {
   }
 }
 
-/* 옆 칸에서는 머리 줄이 위 단추 줄 아래에 붙는다 */
-.chat-pane.side .chat-top {
-  top: 46px;
-}
-
-.chat-pane-divider {
-  flex: none;
-  width: 9px;
-  margin: 0 -4px;
-  z-index: 7;
-  cursor: col-resize;
-  touch-action: none;
-  background: linear-gradient(var(--line), var(--line)) center / 1px 100% no-repeat;
-}
-
-.chat-pane-divider:hover,
-.chat-pane-divider:focus-visible {
-  background: linear-gradient(var(--accent), var(--accent)) center / 3px 100% no-repeat;
-  outline: none;
-}
-
-.chat-drop {
-  position: absolute;
-  inset: 12px 12px 12px 50%;
-  z-index: 8;
-  display: grid;
-  place-items: center;
-  border-radius: var(--radius-card);
-  background: var(--raised);
-  box-shadow: var(--float-1);
-  color: var(--muted);
-  font-size: 0.875rem;
-  pointer-events: none;
-}
-
-/* 대화 목록 한 줄과 "옆에 열기" 단추 (줄에 올리거나 키보드로 닿았을 때만 보인다) */
-.chat-row {
-  position: relative;
-}
-
-.chat-row .chat-link {
-  cursor: pointer;
-}
-
-.chat-beside {
-  position: absolute;
-  top: 50%;
-  right: 6px;
-  transform: translateY(-50%);
-  opacity: 0;
-  background: var(--raised);
-}
-
-.chat-row:hover .chat-beside,
-.chat-beside:focus-visible {
-  opacity: 1;
-}
-
-/* 대화 찾기 칸 (Moida 2 S6): 엔터로 찾는다 */
-.chat-search input {
-  width: 100%;
-}
-
-/* 대화 관리 ⋯ (고정 · 이름 바꾸기): 줄에 올리거나 열었을 때만 보인다. 옆에 열기 단추는 그 왼쪽으로 */
-.chat-more {
-  position: absolute;
-  top: 50%;
-  right: 6px;
-  z-index: 2;
-  transform: translateY(-50%);
-  opacity: 0;
-}
-
-.chat-more[open] {
-  z-index: 10;
-}
-
-.chat-more summary {
-  list-style: none;
-  cursor: pointer;
-  padding: 2px 8px;
-  border-radius: 8px;
-  background: var(--raised);
-  color: var(--muted);
-}
-
-.chat-more summary::-webkit-details-marker {
-  display: none;
-}
-
-.chat-row:hover .chat-more,
-.chat-more[open],
-.chat-more summary:focus-visible {
-  opacity: 1;
-}
-
-.chat-row .chat-beside {
-  right: 44px;
-}
-
-.chat-more-menu {
-  position: absolute;
-  right: 0;
-  top: calc(100% + 4px);
-  z-index: 5;
-  display: flex;
-  flex-direction: column;
-  min-width: 120px;
-  padding: 4px;
-  border-radius: var(--radius);
-  background: var(--bg);
-  box-shadow: var(--float-2);
-}
-
-.chat-more-menu button {
-  border: 0;
-  text-align: left;
-  background: none;
-  padding: 8px 10px;
-  border-radius: 8px;
-}
-
-.chat-more-menu button:hover {
-  background: var(--hover);
-}
-
 /* 칸이 좁으면 대화 옆의 "에이전트가 동시에 일하는 중" 칸을 숨긴다 (나눈 화면) */
 @container chat-pane (max-width: 1000px) {
   .chat-team {
@@ -4371,7 +4237,7 @@ ul.picked > .chip {
   }
 }
 
-/* 폰 폭에서는 나누지 않는다: 옆 칸 · 구분선 · 옆에 열기를 그리지 않는다 */
+/* 폰 폭: 일의 브라우저 화면은 대화 위로 */
 @media (max-width: 760px) {
   /* 일의 화면은 대화 위의 접히는 카드 */
   .chat-panes:has(.chat-pane.browse) {
@@ -4386,13 +4252,6 @@ ul.picked > .chip {
     max-height: 55vh;
     margin: 8px 12px 0;
     border-radius: var(--radius-card);
-  }
-
-  .chat-pane.side,
-  .chat-pane-divider,
-  .chat-beside,
-  .chat-drop {
-    display: none;
   }
 }
 
@@ -5918,4 +5777,154 @@ label.ghost.disabled {
   display: flex;
   align-items: center;
   gap: 8px;
+}
+
+/* Penpot 화면 (콘솔 U4c): 왼쪽 파일 목록 · 가운데 편집기 · 오른쪽 Moda 칸(브라우저 창과 같은 칸) */
+.design-files {
+  width: 220px;
+  flex: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 8px 12px 12px;
+  overflow-y: auto;
+}
+
+.design-file {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  grid-template-rows: auto auto;
+  column-gap: 8px;
+  align-items: center;
+  padding: 6px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.design-file:hover,
+.design-file[aria-current="true"] {
+  background: var(--raised);
+}
+
+.design-file img,
+.design-file-blank {
+  grid-row: 1 / 3;
+  width: 56px;
+  height: 40px;
+  object-fit: cover;
+  border-radius: 6px;
+  background: var(--raised);
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+}
+
+.design-file-name {
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.design-file-room {
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+.design-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 12px 0 4px;
+}
+
+.browser-window.design-window:not(.folded) .design-main {
+  padding-right: calc(min(400px, 42%) + 28px);
+}
+
+.design-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.design-which {
+  display: inline-flex;
+  gap: 4px;
+  margin-left: auto;
+}
+
+.design-bar .ghost {
+  margin-left: auto;
+}
+
+.design-which + .ghost {
+  margin-left: 0;
+}
+
+.design-which .chip,
+.design-bar .ghost {
+  white-space: nowrap;
+}
+
+.design-frame {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+.design-still {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  border-radius: var(--radius);
+  background: var(--raised);
+  padding: 16px;
+}
+
+.design-still img {
+  max-width: 100%;
+  max-height: 70%;
+  object-fit: contain;
+  border-radius: 6px;
+}
+
+/* 폰: 파일 목록은 위 가로 줄, 편집기 아래, Moda 칸은 아래 시트 */
+@media (max-width: 760px) {
+  .design-window {
+    flex-direction: column;
+  }
+
+  .design-files {
+    width: auto;
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 8px 12px;
+  }
+
+  .design-file {
+    flex: none;
+    width: 180px;
+  }
+
+  .browser-window.design-window:not(.folded) .design-main {
+    padding: 0 12px;
+  }
+
+  .design-bar {
+    flex-wrap: wrap;
+  }
 }

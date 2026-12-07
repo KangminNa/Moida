@@ -1,4 +1,4 @@
-import { RuleViolation } from '../../platform';
+import { type DesignItem, RuleViolation } from '../../platform';
 
 /**
  * 참조 한 줄 (회차 · 하위 작업의 payload.refs). 보관함의 것은 kind · id · title · private, 주소는 kind url · url · browser.
@@ -15,7 +15,14 @@ export type TaskRef = {
   image: boolean;
   /** kind screen만: 관리자가 보던 서버 브라우저의 탭 id (B3, 2026-12-05) */
   tab?: string;
+  /** kind screen만: 관리자가 끌어 가리킨 영역 (콘솔 U4b, 2026-12-07). 없으면 null */
+  area?: ScreenArea | null;
+  /** kind design만: 그 결과물의 디자인 작업 (콘솔 U4c, 2026-12-07) */
+  room?: string;
 };
+
+/** 화면에서 가리킨 영역: 화면 크기에 대한 비율 0~1 (자른 그림은 AI에게 가지 않는다, 원칙 8) */
+export type ScreenArea = { x: number; y: number; w: number; h: number };
 
 /** 관리자가 고른 참조 하나 (입력의 모양만 검사한 것). tab은 kind screen만 */
 export type RefPick = {
@@ -24,6 +31,7 @@ export type RefPick = {
   url: string | null;
   browser: boolean;
   tab?: string;
+  area?: ScreenArea | null;
 };
 
 /** 보관함이 알려 준 줄 (LibraryQuery.describe): 무엇인지, 공개 범위, 바깥 주소(읽은 글 · 공개 페이지) */
@@ -51,6 +59,11 @@ export class TaskRefs {
    * url은 그 탭의 주소. 보관함의 것이 아니라 읽기 허락이 없고, 브라우저 담당에게 넘기면 그 사이트 일이 그 탭에서 이어 한다
    */
   static readonly SCREEN = 'screen';
+  /**
+   * 이 파일 (콘솔 U4c, 2026-12-07, docs/작업장.md 19.11): Penpot 화면에서 보던 디자인 작업의 Penpot 결과물. id는 workshop의
+   * 결과물, room은 그 작업. 보관함의 것이 아니라 읽기 허락이 없고, 에이전트는 작업 도구(room_design …)로 그 작업에서 그린다
+   */
+  static readonly DESIGN = 'design';
   /** 공개로 보는 값 (보관함 줄의 visibility: 위키 · 세션 · 페이지는 public, 글은 published) */
   private static readonly PUBLIC: readonly string[] = ['public', 'published'];
 
@@ -70,6 +83,7 @@ export class TaskRefs {
     picks: readonly RefPick[],
     found: readonly RefFound[],
     images: ReadonlySet<string> = new Set(),
+    designs: readonly DesignItem[] = [],
   ): TaskRefs {
     if (picks.length > TaskRefs.MAX) throw new RuleViolation(`참조는 ${TaskRefs.MAX}개까지예요`);
     if (picks.filter((p) => p.kind === TaskRefs.SCREEN).length > 1)
@@ -85,7 +99,22 @@ export class TaskRefs {
           browser: true,
           image: false,
           tab: p.tab ?? '',
+          area: p.area ?? null,
         };
+      if (p.kind === TaskRefs.DESIGN) {
+        const design = designs.find((d) => d.itemId === p.id);
+        if (!design) throw new RuleViolation('없거나 보관한 디자인 작업의 파일이에요');
+        return {
+          kind: p.kind,
+          id: design.itemId,
+          title: design.title,
+          private: false,
+          url: null,
+          browser: false,
+          image: false,
+          room: design.roomId,
+        };
+      }
       if (p.kind === TaskRefs.URL)
         return {
           kind: p.kind,
@@ -126,6 +155,11 @@ export class TaskRefs {
   /** 보관함에서 확인할 id (주소가 아닌 것) */
   static idsOf(picks: readonly RefPick[]): string[] {
     return picks.flatMap((p) => (TaskRefs.outside(p.kind) || !p.id ? [] : [p.id]));
+  }
+
+  /** 디자인 작업에서 확인할 결과물의 id (이 파일) */
+  static designIdsOf(picks: readonly RefPick[]): string[] {
+    return picks.flatMap((p) => (p.kind === TaskRefs.DESIGN && p.id ? [p.id] : []));
   }
 
   /** 사진인지 물을 결과물의 id */
@@ -183,9 +217,9 @@ export class TaskRefs {
     return this.empty ? {} : { refs: this.lines };
   }
 
-  /** 보관함 밖의 참조 (읽기 허락 없음): 주소 · 이 화면 */
+  /** 보관함 밖의 참조 (읽기 허락 없음): 주소 · 이 화면 · 이 파일 */
   private static outside(kind: string): boolean {
-    return kind === TaskRefs.URL || kind === TaskRefs.SCREEN;
+    return kind === TaskRefs.URL || kind === TaskRefs.SCREEN || kind === TaskRefs.DESIGN;
   }
 
   private static hostOf(url: string): string {

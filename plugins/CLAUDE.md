@@ -67,7 +67,7 @@ pnpm plugin messenger-telegram connect                             관리 동작
 
 ```
 plugins/<이름>/
-  moida-plugin.json     "schema", "api", "tools", "menu"(page · group · icon, 옆 칸 aside: 0.29) + uses: table · api · tool:<이름> · menu · task:request · credential:<종류>(0.30)
+  moida-plugin.json     "schema", "api", "tools", "menu"(page · group · icon. 옆 칸 aside(0.29)는 콘솔 U4에 없앴다) + uses: table · api · tool:<이름> · menu · task:request · credential:<종류>(0.30)
                         (옛 설정을 코어의 자격으로 옮기면 "moved": { "<옛 키>": "credential:<종류>" }: 서버가 시작할 때 넘기고 지운다)
                         (러너가 몇 초마다 묻는 도구는 "polled": true: 성공한 부름은 서버 요청 로그에 남기지 않는다)
   migrations/           <시각>_<이름>.sql (dbmate). 자기 스키마만 만들고 바꾼다

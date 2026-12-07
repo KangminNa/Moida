@@ -22,6 +22,7 @@ import { SkillQuery } from '../skill/skill.query';
 import { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
 import { type RefPick, TaskRefs } from '../task/task-refs.policy';
+import { TaskRoomQuery } from '../task/task-room.query';
 import { Chat } from './chat';
 import type {
   ArrangeChatInput,
@@ -54,6 +55,7 @@ export class ChatService extends BaseService {
     private readonly outputs: OutputQuery,
     private readonly updates: ChatUpdateQuery,
     private readonly projects: ProjectQuery,
+    private readonly rooms: TaskRoomQuery,
   ) {
     super(db);
   }
@@ -319,10 +321,11 @@ export class ChatService extends BaseService {
   /** 고른 참조를 보관함으로 확인하고 사진인 결과물을 적는다 (트랜잭션 밖에서, 관리자만). 없으면 빈 참조 */
   private async refsOf(actor: Actor, picks: readonly RefPick[]): Promise<TaskRefs> {
     if (picks.length === 0) return TaskRefs.of(null);
-    const [found, images] = await Promise.all([
+    const [found, images, designs] = await Promise.all([
       this.library.describe(actor, TaskRefs.idsOf(picks)),
       this.outputs.imageIds(actor, TaskRefs.outputIdsOf(picks)),
+      this.rooms.designItems(actor, TaskRefs.designIdsOf(picks)),
     ]);
-    return TaskRefs.resolve(picks, found, images);
+    return TaskRefs.resolve(picks, found, images, designs);
   }
 }

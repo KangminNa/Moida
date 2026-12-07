@@ -17,7 +17,7 @@ import {
 describe('taskStatusLabel', () => {
   test('기다리는 작업은 무엇을 기다리는지로, 모르는 까닭은 승인 대기로', () => {
     assert.equal(taskStatusLabel('waiting', 'subtasks'), '에이전트 기다리는 중');
-    assert.equal(taskStatusLabel('waiting', 'lead'), '대표의 답 기다림');
+    assert.equal(taskStatusLabel('waiting', 'lead'), 'Moda의 답 기다림');
     assert.equal(taskStatusLabel('waiting', 'new_reason'), '승인 대기');
     assert.equal(taskStatusLabel('waiting'), '승인 대기');
   });

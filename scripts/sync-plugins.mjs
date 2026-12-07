@@ -53,11 +53,8 @@ for (const name of names) {
       .replace(/^web\//, '')
       .replace(/\.tsx?$/, '');
   pageImports.push(`import ${id} from './installed/${name}/${fileOf(menu.page)}';`);
-  // 옆 칸 화면 (menu.aside, 플러그인 API 0.29 콘솔 U2): 독의 칸으로 어느 화면에서든 오른쪽에 연다
-  const aside = menu.aside ? `Aside${id.slice(4)}` : null;
-  if (aside) pageImports.push(`import ${aside} from './installed/${name}/${fileOf(menu.aside)}';`);
   packages.push(
-    `{ plugin: '${name}', group: ${JSON.stringify(String(menu.group ?? ''))}, name: ${JSON.stringify(String(menu.name ?? name))}, icon: ${JSON.stringify(String(menu.icon ?? 'plug'))}, Page: ${id}${aside ? `, Aside: ${aside}` : ''} }`,
+    `{ plugin: '${name}', group: ${JSON.stringify(String(menu.group ?? ''))}, name: ${JSON.stringify(String(menu.name ?? name))}, icon: ${JSON.stringify(String(menu.icon ?? 'plug'))}, Page: ${id} }`,
   );
 }
 

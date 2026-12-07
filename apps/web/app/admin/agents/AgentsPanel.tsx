@@ -137,7 +137,7 @@ export function AgentsPanel() {
           {lead && <LeadCard lead={lead} work={workOf(lead)} hold={hold(lead)} total={total} />}
           <div className="panel">
             <b>에이전트 없음</b>
-            <p className="note">대화를 처음 열면 대표와 역할 에이전트가 함께 생겨요</p>
+            <p className="note">대화를 처음 열면 Moda와 역할 에이전트가 함께 생겨요</p>
           </div>
         </>
       ) : (

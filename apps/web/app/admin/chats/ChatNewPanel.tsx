@@ -1,7 +1,7 @@
 'use client';
 
 import { useRouter } from 'next/navigation';
-import { useRef } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { useMe } from '../../_account/live';
 import { api, uploadFile } from '../../_lib/client-api';
 import { SHRINK, shrinkImage } from '../../_lib/image-shrink';
@@ -17,7 +17,7 @@ import type { RefChoice } from './ChatRefs';
 import { PHOTO_TYPES } from './chat-photos';
 
 // 새 대화 (2차 1-5, 2026-12-07부터 콘솔의 첫 화면): Moda 얼굴(O.D) · 인사와 입력 하나. 상대 · 프로젝트 · 받을 것은 고르지 않는다:
-// 대표가 받아 에이전트에게 나눠 맡긴다 (O-2). 보내면 그 대화로 간다.
+// Moda 에이전트가 받아 에이전트들에게 나눠 맡긴다 (O-2). 보내면 그 대화로 간다. 보내면 새 프로젝트도 함께 열린다 (ProjectStart).
 // draft: 콘솔의 "대화로 맡기기"가 채워 온 글 · 참조 (2026-11-28, 주소 ?draft= · ?refs=)
 export function ChatNewPanel({
   draft = { text: '', refs: [] },
@@ -25,6 +25,7 @@ export function ChatNewPanel({
   projectId = null,
   onStarted,
   prepare,
+  chips,
 }: {
   draft?: { text: string; refs: readonly DraftRef[] };
   /** 이 대화가 일할 작업 (작업 화면의 "대화로 맡기기", 주소 ?room=). 없으면 null */
@@ -35,6 +36,8 @@ export function ChatNewPanel({
   onStarted?: (id: string) => void;
   /** 보내기 직전에 메시지를 고친다 (브라우저 창의 이 화면 참조, B3). null이면 보내지 않는다 */
   prepare?: (body: ChatMessageBody) => Promise<ChatMessageBody | null>;
+  /** 입력 칸 위의 칩 줄 (Moda 화면의 "이어 말하기", U4a) */
+  chips?: ReactNode;
 }) {
   const me = useMe();
   const action = useAction();
@@ -104,6 +107,7 @@ export function ChatNewPanel({
           프로젝트 <b>{project ?? '…'}</b>의 대화 · <a href={CHAT_HREF}>프로젝트 없이</a>
         </p>
       )}
+      {chips}
       <ChatForm
         busy={action.busy !== null}
         problem={action.problem ?? uploading.problem}
@@ -124,7 +128,7 @@ export function ChatNewPanel({
         }))}
       />
       <p className="note">
-        대표가 받아 에이전트에게 나눠 맡기고 결과를 모아 답해요. + 단추나 @로 위키 · 파일 · 주소를
+        Moda가 받아 에이전트에게 나눠 맡기고 결과를 모아 답해요. + 단추나 @로 위키 · 파일 · 주소를
         함께 넣어요
       </p>
     </section>

@@ -41,7 +41,21 @@ class JobRef {
     readonly url: string | null,
     /** 서버가 사진(앞부분으로 알아본 PNG · JPEG · GIF · WebP)으로 본 결과물 */
     readonly image: boolean,
+    /** kind screen만: 관리자가 끌어 가리킨 영역의 글 (화면 비율, 콘솔 U4b). 없으면 null */
+    readonly area: string | null = null,
+    /** kind design만: 그 결과물의 디자인 작업 id (콘솔 U4c) */
+    readonly room: string | null = null,
   ) {}
+
+  /** 가리킨 영역 → "왼쪽 10% · 위 25% · 폭 50% · 높이 12%". 모양이 틀리면 null (좌표만 온다, 그림은 없다) */
+  private static areaOf(raw: Json): string | null {
+    if (!raw.field('area')) return null;
+    const area = raw.child('area');
+    const parts = (['x', 'y', 'w', 'h'] as const).map((k) => area.optionalNumber(k));
+    if (parts.some((n) => n === null || n < 0 || n > 1)) return null;
+    const [x, y, w, h] = parts.map((n) => Math.round((n ?? 0) * 100));
+    return `왼쪽 ${x}% · 위 ${y}% · 폭 ${w}% · 높이 ${h}%`;
+  }
 
   static from(raw: Json): JobRef | null {
     const id = raw.optionalText('id');
@@ -57,7 +71,15 @@ class JobRef {
       raw.flag('private'),
       url,
       kind === 'output' && id !== null && raw.flag('image'),
+      kind === 'screen' ? JobRef.areaOf(raw) : null,
+      kind === 'design' ? JobRef.roomOf(raw) : null,
     );
+  }
+
+  /** 이 파일의 작업 id (uuid가 아니면 null) */
+  private static roomOf(raw: Json): string | null {
+    const room = raw.optionalText('room');
+    return room !== null && JobRef.UUID.test(room) ? room : null;
   }
 
   /**
@@ -78,6 +100,10 @@ class JobRef {
       handoff: kind === 'output' && !filesHere && photo === null,
       // 이 화면 (B3, 2026-12-05): 관리자가 보던 서버 브라우저의 탭. 브라우저 담당에게 넘기면 그 탭에서 이어 한다
       screen: kind === 'screen' && this.url !== null,
+      area: this.area ?? '',
+      // 이 파일 (콘솔 U4c): 디자인 작업의 Penpot 결과물. 작업 도구로 그 작업에서 그린다
+      design: kind === 'design' && this.room !== null,
+      room: this.room ?? '',
       // 주소는 read_url로만 읽는다. 옛 대화의 "서버 브라우저로 열 주소"(browser: true)는 둘러보기와 함께 없앴다 (2026-12-06 B4)
       read: kind !== 'screen' && this.url !== null,
       ...photo,

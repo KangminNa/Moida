@@ -149,7 +149,7 @@ export function RecipeFields({
             value={value.deliver}
             onChange={(e) => set({ deliver: e.target.value })}
           >
-            <option value="">대표가 정함</option>
+            <option value="">Moda가 정함</option>
             {DELIVER_CHOICES.map((key) => (
               <option key={key} value={key}>
                 {DELIVER_LABELS[key]}

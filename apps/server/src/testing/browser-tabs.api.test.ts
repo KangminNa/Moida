@@ -2161,15 +2161,30 @@ describe('이 화면에서 해 줘: 탭 → 사이트 (B3, 2026-12-05)', () => {
       refs: [{ ...ref, tab: '../x' }],
     });
     assert.equal(badTab.status, 400, badTab.text);
+    // 가리키기 (U4b): 영역은 0~1 비율만, 넘치거나 비면 400
+    for (const area of [
+      { x: 0.5, y: 0.5, w: 0.6, h: 0.1 },
+      { x: 0, y: 0, w: 0, h: 0.2 },
+      { x: '0', y: 0, w: 0.2, h: 0.2 },
+    ]) {
+      const bad = await api.request('POST', '/api/chats', owner, {
+        requestId: randomUUID(),
+        message: `나쁜 영역 ${mark}`,
+        refs: [{ ...ref, area }],
+      });
+      assert.equal(bad.status, 400, bad.text);
+    }
     ok(
       await api.request('POST', '/api/chats', owner, {
         requestId: randomUUID(),
         message: `이 화면에서 목록 정리 ${mark}`,
-        refs: [ref],
+        refs: [{ ...ref, area: { x: 0.1, y: 0.25, w: 0.5, h: 0.12345 } }],
       }),
       201,
     );
     const turn = await leased(mark);
+    const refs = ((turn.task as Json).payload as Json).refs as Json[];
+    assert.deepEqual(refs[0]?.area, { x: 0.1, y: 0.25, w: 0.5, h: 0.123 });
     const member = await newAgent('이 화면 담당');
     const sub = randomUUID().slice(0, 8);
     const done = await tool(String(turn.run_token), 'delegate_task', {

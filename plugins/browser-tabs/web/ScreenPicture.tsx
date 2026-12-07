@@ -1,4 +1,5 @@
 import { type KeyboardEvent, type PointerEvent, useEffect, useRef, useState } from 'react';
+import { type ScreenArea, ScreenPoint } from './ScreenPoint';
 
 // 서버 브라우저 화면의 그림과 입력 (Screen.tsx가 쓴다).
 // 그림을 누르면 그 자리를 클릭하고, 그다음 키보드로 치는 글자가 서버 브라우저로 간다 (보이지 않는 입력 칸이 받는다).
@@ -55,6 +56,7 @@ export function ScreenPicture({
   send,
   onDrawn,
   cursor = null,
+  point = null,
 }: {
   shot: ScreenShot;
   send: ScreenSend;
@@ -62,6 +64,8 @@ export function ScreenPicture({
   cursor?: ScreenCursor | null;
   /** 받은 그림이 화면에 그려졌다 (반응 속도 재기) */
   onDrawn?: () => void;
+  /** 가리키기 중이면 누르기 대신 끌어 영역을 고른다 (브라우저 창, U4b) */
+  point?: ((area: ScreenArea, preview: string) => void) | null;
 }) {
   // 키보드가 서버 브라우저로 가는 중인가
   const [typing, setTyping] = useState(false);
@@ -70,6 +74,7 @@ export function ScreenPicture({
   const [ring, setRing] = useState(false);
   const keys = useRef<HTMLTextAreaElement>(null);
   const picture = useRef<HTMLButtonElement>(null);
+  const drawn = useRef<HTMLImageElement>(null);
 
   // 누른 자리 동그라미는 잠깐만
   useEffect(() => {
@@ -266,6 +271,7 @@ export function ScreenPicture({
           }}
         >
           <img
+            ref={drawn}
             src={`data:image/jpeg;base64,${shot.image}`}
             alt=""
             draggable={false}
@@ -273,6 +279,7 @@ export function ScreenPicture({
             style={{ display: 'block', width: '100%', height: 'auto' }}
           />
         </button>
+        {point && <ScreenPoint image={drawn.current} onArea={point} />}
         {cursor && cursor.x <= shot.width && cursor.y <= shot.height && (
           <span
             key={cursor.key}

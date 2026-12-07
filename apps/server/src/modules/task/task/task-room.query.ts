@@ -70,6 +70,14 @@ export class TaskRoomQuery extends BaseQuery {
     });
   }
 
+  /** 대화의 "이 파일" 참조 (콘솔 U4c): 이 공간의 보관하지 않은 디자인 작업의 Penpot 결과물. 없는 것은 빠진다 */
+  async designItems(actor: Actor, ids: readonly string[]) {
+    actor.assertOwner();
+    if (ids.length === 0) return [];
+    const found = await this.jobRooms.designItems(this.sql, actor.requireSpace(), ids);
+    return found.filter((d) => d !== null);
+  }
+
   /**
    * 일을 빌려 줄 때 (작업장 W3a · W3b): 그 일이 가리키는 작업(roomOf와 같은 규칙)의 기억과 바뀐 것, 작업장 범위의 일인가.
    * 읽기는 workshop이 platform JobRooms에 등록한 것 (task는 workshop을 모른다). 작업이 없으면 room은 null

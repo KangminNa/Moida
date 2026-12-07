@@ -3,10 +3,11 @@ import type { Call } from './browser-types';
 import { ScreenBar } from './ScreenBar';
 import { ScreenClear } from './ScreenClear';
 import { type ScreenCursor, ScreenPicture } from './ScreenPicture';
+import type { ScreenArea } from './ScreenPoint';
 import { ScreenStatus } from './ScreenStatus';
 import { deviceWidthOf, type Tab, useScreenFeed } from './screen-feed';
 import { type ScreenBody, ScreenQueue } from './screen-queue';
-import { TabStrip } from './TabStrip';
+import { type TabMark, TabStrip } from './TabStrip';
 
 // 서버 브라우저 화면 (2026-11-14): 영상 없이 HTTPS로 화면 그림을 받고, 클릭 · 글자 · 키를 보낸다.
 // 그림은 SSE 하나로 밀려온다 (2026-11-29, screen-feed.ts. 안 되면 긴 물음). 그림 폭은 이 화면의 폭에 맞춘다.
@@ -44,6 +45,8 @@ export function Screen({
   pin,
   full = false,
   onTab,
+  marks,
+  point = null,
 }: {
   call: Call;
   pin?: { url?: string; tab?: string | null; open?: boolean; cursor?: ScreenCursor | null };
@@ -51,6 +54,10 @@ export function Screen({
   full?: boolean;
   /** 지금 보는 탭이 바뀔 때 (브라우저 창의 "이 화면" 칩, B3). 탭이 없으면 null */
   onTab?: (tab: Tab | null) => void;
+  /** 브라우저 창: 에이전트가 쓰는 탭의 표시 (U4b) */
+  marks?: ReadonlyMap<string, TabMark>;
+  /** 브라우저 창: 가리키기 중이면 끌어 고른 영역을 받는다 (U4b). null이면 누르기 */
+  point?: ((area: ScreenArea, preview: string) => void) | null;
 }) {
   const [open, setOpen] = useState(pin?.open === true || full);
   // 카드: 화면을 가득 채워 보는 중인가
@@ -176,6 +183,7 @@ export function Screen({
       send={send}
       onDrawn={feed.drawn}
       cursor={pin?.cursor ?? null}
+      point={point}
     />
   );
 
@@ -207,7 +215,7 @@ export function Screen({
   const bar = shown && (
     <>
       <div className="row">
-        <TabStrip tabs={feed.tabs} current={feed.current} pick={pick} />
+        <TabStrip tabs={feed.tabs} current={feed.current} pick={pick} marks={marks} />
         {feed.followed === feed.current && (
           <p className="note" role="status">
             앞 탭으로 옮겼어요

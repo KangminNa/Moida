@@ -1194,8 +1194,7 @@
     "group": "기능",
     "name": "브라우저",
     "icon": "site",
-    "page": "web/BrowserPage.tsx",
-    "aside": "web/BrowserAside.tsx"
+    "page": "web/BrowserPage.tsx"
   },
   "uses": [
     "table",

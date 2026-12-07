@@ -70,8 +70,6 @@ export interface PackageMenu {
   readonly icon: string;
   /** 콘솔 화면 파일 (web/ 안) */
   readonly page: string;
-  /** 콘솔 옆 칸 화면 파일 (web/ 안, 플러그인 API 0.29 콘솔 U2). 있으면 독에 이 패키지의 칸이 생긴다 */
-  readonly aside: string | null;
 }
 
 /** 설정 항목 하나. 설치 마법사·관리 화면의 칸이 이것으로 만들어진다 */
@@ -328,15 +326,11 @@ export class PluginManifest {
       if (!page.startsWith('web/') || !existsSync(join(dir, page)))
         problems.push(`메뉴 화면 파일이 web/ 안에 없어요: ${page}`);
       if (!uses.has('menu')) problems.push('menu를 쓰려면 uses에 menu가 있어야 해요');
-      const aside = m.aside === undefined ? null : String(m.aside);
-      if (aside !== null && (!/^web\/[^/]+\.tsx$/.test(aside) || !existsSync(join(dir, aside))))
-        problems.push(`옆 칸 화면 파일이 web/ 안에 없어요: ${aside}`);
       menu = {
         group: String(m.group ?? ''),
         name: String(m.name ?? name),
         icon: String(m.icon ?? 'plug'),
         page,
-        aside,
       };
     }
 

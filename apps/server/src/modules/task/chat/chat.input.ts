@@ -1,5 +1,5 @@
 import { BaseRequest, type RequestFields, ValueList } from '../../platform';
-import { type RefPick, TaskRefs } from '../task/task-refs.policy';
+import { type RefPick, type ScreenArea, TaskRefs } from '../task/task-refs.policy';
 import { CHAT_STOP_MODE, type ChatStopMode } from '../task.tables';
 import { Chat } from './chat';
 
@@ -8,7 +8,8 @@ import { Chat } from './chat';
 /**
  * 메시지의 참조 (refs, 2026-11-15 B): [{ kind, id }] (보관함: wiki · session · post · page · output · link)
  * 또는 [{ kind: 'url', url, browser? }] (http · https 주소, browser면 서버 브라우저로 연다),
- * [{ kind: 'screen', siteId, tab, url }] (이 화면, B3 2026-12-05). 모양만 보고 뜻은 TaskRefs.resolve가
+ * [{ kind: 'screen', siteId, tab, url, area? }] (이 화면, B3 2026-12-05 · 가리키기 U4b 2026-12-07),
+ * [{ kind: 'design', id }] (이 파일: 디자인 작업의 Penpot 결과물, U4c 2026-12-07). 모양만 보고 뜻은 TaskRefs.resolve가
  */
 function refsOf(f: RequestFields, body: Record<string, unknown>): readonly RefPick[] {
   if (body.refs === undefined || body.refs === null) return [];
@@ -21,17 +22,36 @@ function refsOf(f: RequestFields, body: Record<string, unknown>): readonly RefPi
       if (url && !/^https?:\/\//i.test(url)) r.reject('url', 'http · https 주소예요');
       const tab = r.text('tab', 64);
       if (tab && !/^[A-Za-z0-9]{1,64}$/.test(tab)) r.reject('tab', '맞지 않는 탭 id예요');
-      return { kind, id: r.uuid('siteId'), url, browser: true, tab };
+      const area = areaOf(r.optionalRecord('area'));
+      if (area === false) r.reject('area', 'x · y · w · h가 0~1 안의 영역이어야 해요');
+      return { kind, id: r.uuid('siteId'), url, browser: true, tab, area: area || null };
     }
+    // 이 파일 (U4c): 디자인 작업의 Penpot 결과물
+    if (kind === TaskRefs.DESIGN) return { kind, id: r.uuid('id'), url: null, browser: false };
     if (kind === TaskRefs.URL) {
       const url = r.text('url', 2000);
       if (url && !/^https?:\/\//i.test(url)) r.reject('url', 'http · https 주소예요');
       return { kind, id: null, url, browser: raw[i]?.browser === true };
     }
     if (kind && !TaskRefs.KINDS.includes(kind))
-      r.reject('kind', `${TaskRefs.KINDS.join(' · ')} · url · screen 중 하나예요`);
+      r.reject('kind', `${TaskRefs.KINDS.join(' · ')} · url · screen · design 중 하나예요`);
     return { kind, id: r.uuid('id'), url: null, browser: false };
   });
+}
+
+/**
+ * 가리킨 영역 (콘솔 U4b, docs/브라우저.md 12장): 화면 크기에 대한 비율 0~1. 비었으면 null, 모양이 틀리면 false.
+ * 자른 그림은 오지 않는다 (좌표만)
+ */
+function areaOf(raw: Readonly<Record<string, unknown>>): ScreenArea | null | false {
+  if (Object.keys(raw).length === 0) return null;
+  const [x, y, w, h] = (['x', 'y', 'w', 'h'] as const).map((k) => raw[k]);
+  const nums = [x, y, w, h].filter((n): n is number => typeof n === 'number' && Number.isFinite(n));
+  if (nums.length !== 4) return false;
+  const [ax, ay, aw, ah] = nums as [number, number, number, number];
+  if (ax < 0 || ay < 0 || aw <= 0 || ah <= 0 || ax + aw > 1.0001 || ay + ah > 1.0001) return false;
+  const round = (n: number) => Math.round(n * 1000) / 1000;
+  return { x: round(ax), y: round(ay), w: round(aw), h: round(ah) };
 }
 
 /**

@@ -113,7 +113,7 @@ export function ChatTasksProvider({
 }
 
 /** 도는 브라우저 일: 흘려보내기로 바로 받고, 열리지 않으면 가끔 묻는다 */
-function useBrowserLive() {
+export function useBrowserLive() {
   const live = useLiveValue('browser-live', () => api<BrowserLive>('GET', LIVE), []);
   const { reload } = live;
   const [pushed, setPushed] = useState<BrowserLive | null>(null);

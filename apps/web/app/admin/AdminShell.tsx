@@ -11,11 +11,8 @@ import { NotifyContext } from '../_ui/notify';
 import { useToast } from '../_ui/useToast';
 import { useWaitingChanges } from '../_vault/live';
 import { useRequestedGrants } from '../_workshop/live';
-import { ChatNav } from './ChatNav';
-import { ConsoleAside, useConsoleAside } from './ConsoleAside';
 import { ConsoleDock } from './ConsoleDock';
-import { ChatPanes } from './chats/ChatPanes';
-import { BROWSER_HREF, CHAT_HREF, CHATS_HREF, NEW_CHAT, placeOf, SIDE_COOKIE } from './menu';
+import { placeOf, SIDE_COOKIE } from './menu';
 import { SectionTabs } from './SectionTabs';
 import { ConsoleFoot, SettingsNav } from './SettingsNav';
 import { SignedOutBar } from './SignedOutBar';
@@ -25,9 +22,10 @@ import { SiteAddressBar } from './SiteAddressBar';
 const PHONE = '(max-width: 760px)';
 
 // 콘솔의 틀 (2026-11-16 떠 있는 화면, 2026-12-05 B2): 창 하나(옆 칸 + 카드)가 화면을 채우고, 독은 그 위에 떠 있는 층.
-// 옆 칸은 화면에 따라 대화 목록(대화, 보관함 탭에서도) · 설정 메뉴(설정)이고, 그 밖의 화면은 카드가 자리를 채운다.
+// 옆 칸은 설정 메뉴(설정)뿐이고, 그 밖의 화면은 카드가 자리를 채운다 (콘솔 U4 2026-12-07: 대화 목록을 없앴다, Moda 화면이 대화들을 잇는다).
 // 데스크톱에서는 옆 칸을 접고 펴고(쿠키로 기억), 폰에서는 위쪽 줄의 단추로 서랍처럼 연다.
-// 대화(대화 · 보관함, S6) · 앱은 카드 위에 탭 줄. 독의 화면 사이를 오가면 카드가 위아래로 넘어간다 (page-flip.ts).
+// 탭이 있는 화면은 카드 위에 탭 줄. 독의 화면 사이를 오가면 카드가 옆으로 넘어간다 (page-flip.ts).
+// U2의 서버 브라우저 옆 칸(ConsoleAside)은 브라우저가 독의 화면이 되며 없앴다.
 export function AdminShell({
   ownerName,
   siteName,
@@ -56,10 +54,6 @@ export function AdminShell({
   const [drawer, setDrawer] = useState(false);
   const [closed, setClosed] = useState(sideClosed);
   const [toast, showToast] = useToast();
-  const side = useConsoleAside();
-  /** 옆 칸 화면을 가진 켜진 패키지 (콘솔 U2). 브라우저 창에서는 화면이 이미 창 가득이라 열지 않는다 */
-  const asideEntry = packages.find((p) => p.Aside) ?? null;
-  const inBrowser = !!pathname?.startsWith(BROWSER_HREF);
   const pending = usePendingApprovals();
   const proposals = useWaitingChanges();
   const joins = useRequestedGrants();
@@ -72,9 +66,6 @@ export function AdminShell({
     ? countOf(toDecide, pending.data?.next ?? proposals.data?.next)
     : null;
   const { section } = place;
-  const chat = section.key === 'chat';
-  /** 대화 하나 · 새 대화 (보관함 탭이 아닌): 화면 나누기(ChatPanes)가 감싼다 */
-  const chatPage = chat && (pathname === CHAT_HREF || !!pathname?.startsWith(CHATS_HREF));
 
   useEffect(() => {
     if (!drawer) return;
@@ -113,42 +104,23 @@ export function AdminShell({
           pendingCount={pendingCount}
           siteName={siteName}
           logoUrl={logoUrl}
-          aside={
-            asideEntry && {
-              name: asideEntry.name,
-              icon: asideEntry.icon,
-              open: side.open && !inBrowser,
-              toggle: side.toggle,
-            }
-          }
         />
         <div className="console-window">
           {section.side && (
-            <aside className="console-side" aria-label={chat ? '대화 목록' : '설정 메뉴'}>
+            <aside className="console-side" aria-label="설정 메뉴">
               <div className="side-head">
-                {chat ? (
-                  <a className="chat-new" href={NEW_CHAT.href}>
-                    <Icon name={NEW_CHAT.icon} />
-                    {NEW_CHAT.name}
-                  </a>
-                ) : (
-                  <b className="side-title">설정</b>
-                )}
+                <b className="side-title">설정</b>
                 <button
                   type="button"
                   className="icon-button"
-                  aria-label={chat ? '대화 목록 닫기' : '설정 메뉴 닫기'}
+                  aria-label="설정 메뉴 닫기"
                   onClick={() => showSide(false)}
                 >
                   <Icon name="back" />
                 </button>
               </div>
-              {chat ? (
-                <ChatNav pathname={pathname} />
-              ) : (
-                <SettingsNav pathname={pathname} packages={packages} />
-              )}
-              {!chat && <ConsoleFoot ownerName={ownerName} />}
+              <SettingsNav pathname={pathname} packages={packages} />
+              <ConsoleFoot ownerName={ownerName} />
             </aside>
           )}
           <main className="console-work">
@@ -156,7 +128,7 @@ export function AdminShell({
               <button
                 type="button"
                 className="icon-button side-open"
-                aria-label={chat ? '대화 목록 열기' : '설정 메뉴 열기'}
+                aria-label="설정 메뉴 열기"
                 onClick={() => showSide(true)}
               >
                 <Icon name="panel" />
@@ -167,7 +139,7 @@ export function AdminShell({
                 <button
                   type="button"
                   className="console-menu"
-                  aria-label={chat ? '대화 목록 열기' : '설정 메뉴 열기'}
+                  aria-label="설정 메뉴 열기"
                   onClick={() => showSide(true)}
                 >
                   <Icon name="panel" />
@@ -184,18 +156,8 @@ export function AdminShell({
                 current={place.page?.href ?? null}
               />
             )}
-            <div className="console-page">
-              {chatPage ? <ChatPanes>{children}</ChatPanes> : children}
-            </div>
+            <div className="console-page">{children}</div>
           </main>
-          {asideEntry && side.open && !inBrowser && (
-            <ConsoleAside
-              entry={asideEntry}
-              width={side.width}
-              onResize={side.resize}
-              onClose={side.toggle}
-            />
-          )}
         </div>
       </div>
       {toast && (

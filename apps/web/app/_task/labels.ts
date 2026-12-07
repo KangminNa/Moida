@@ -16,7 +16,7 @@ export const WAIT_LABELS: Record<string, string> = {
   approval: '승인 대기',
   subtasks: '에이전트 기다리는 중',
   /** 에이전트가 ask_lead로 묻고 대표의 답을 기다림 (2026-11-24 대표 ↔ 에이전트 대화) */
-  lead: '대표의 답 기다림',
+  lead: 'Moda의 답 기다림',
 };
 
 /** 작업 상태의 이름. 기다리는 중이면 무엇을 기다리는지까지 */

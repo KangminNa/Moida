@@ -20,6 +20,15 @@ interface RoomHandle {
     spaceId: string,
     ids: readonly string[],
   ): Promise<(DraftVersion | null)[]>;
+  /** 대화의 "이 파일" 참조 (콘솔 U4c): 보관하지 않은 디자인 작업의 Penpot 결과물. 없으면 null */
+  designItems(sql: Sql, spaceId: string, ids: readonly string[]): Promise<(DesignItem | null)[]>;
+}
+
+/** 디자인 작업의 Penpot 결과물 하나 (콘솔 U4c) */
+export interface DesignItem {
+  itemId: string;
+  roomId: string;
+  title: string;
 }
 
 /** 작업의 그림 버전 하나 (시안 고르기, G3) */
@@ -70,6 +79,13 @@ export class JobRooms {
   ): Promise<(DraftVersion | null)[]> {
     return this.handle
       ? this.handle.draftVersions(sql, spaceId, ids)
+      : Promise.resolve(ids.map(() => null));
+  }
+
+  /** "이 파일" 참조의 결과물. 등록한 곳이 없으면 모두 null (없는 결과물) */
+  designItems(sql: Sql, spaceId: string, ids: readonly string[]): Promise<(DesignItem | null)[]> {
+    return this.handle
+      ? this.handle.designItems(sql, spaceId, ids)
       : Promise.resolve(ids.map(() => null));
   }
 }

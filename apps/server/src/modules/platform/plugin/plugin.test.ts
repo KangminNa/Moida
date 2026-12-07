@@ -146,45 +146,41 @@ describe('PluginManifest', () => {
     assert.equal(work.events.length, 1);
   });
 
-  test('옆 칸 화면(menu.aside)과 설정 묶음(group)을 읽는다 (플러그인 API 0.29 콘솔 U)', () => {
+  test('설정 묶음(group)을 읽는다 (플러그인 API 0.29 콘솔 U)', () => {
     const root = mkdtempSync(join(tmpdir(), 'moida-plugins-'));
     const manifest = {
       ...sample('test-aside'),
       uses: ['menu'],
-      menu: { group: '기능', name: '옆', icon: 'site', page: 'web/Box.tsx', aside: 'web/Side.tsx' },
+      menu: { group: '기능', name: '옆', icon: 'site', page: 'web/Box.tsx' },
     };
     manifest.settings.token = { ...manifest.settings.token, group: '연결' } as never;
     mkdirSync(join(root, 'test-aside', 'server'), { recursive: true });
     const m = PluginManifest.read(
       makePlugin(root, 'test-aside', { ...manifest, server: 'server/plugin.ts' }, [
         'web/Box.tsx',
-        'web/Side.tsx',
         'server/plugin.ts',
       ]),
     );
-    assert.equal(m.menu?.aside, 'web/Side.tsx');
     assert.equal(m.setting('token')?.group, '연결');
     assert.equal(m.setting('mode')?.group, '', '없으면 빈 이름');
   });
 
-  test('옆 칸 화면이 web/ 밖이거나 없으면, group이 글자 한 줄 40자가 아니면 막는다', () => {
+  test('group이 글자 한 줄 40자가 아니면 막는다', () => {
     const root = mkdtempSync(join(tmpdir(), 'moida-plugins-'));
-    for (const [name, aside, group] of [
-      ['test-aside-out', '../x.tsx', '연결'],
-      ['test-aside-gone', 'web/None.tsx', '연결'],
-      ['test-group-long', 'web/Box.tsx', 'ㄱ'.repeat(41)],
-      ['test-group-type', 'web/Box.tsx', 3],
-      ['test-group-line', 'web/Box.tsx', 'a\nb'],
+    for (const [name, group] of [
+      ['test-group-long', 'ㄱ'.repeat(41)],
+      ['test-group-type', 3],
+      ['test-group-line', 'a\nb'],
     ] as const) {
       const manifest = {
         ...sample(name),
         uses: ['menu'],
-        menu: { group: '기능', name, icon: 'site', page: 'web/Box.tsx', aside },
+        menu: { group: '기능', name, icon: 'site', page: 'web/Box.tsx' },
         settings: { host: { label: '서버', type: 'text', group } },
       };
       assert.throws(
         () => PluginManifest.read(makePlugin(root, name, manifest, ['web/Box.tsx'])),
-        (e: Error) => /옆 칸 화면 파일|group은 한 줄 40자/.test(e.message),
+        (e: Error) => /group은 한 줄 40자/.test(e.message),
         name,
       );
     }
