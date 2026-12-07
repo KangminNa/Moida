@@ -114,6 +114,8 @@ export class GetAsk extends Read<{ id: string }> {
 
 type DecidedInput = {
   approvalId: string;
+  /** 승인을 올린 작업 (Moda의 일). 연 코드 작업을 그 아래에 붙인다 */
+  taskId: string | null;
   action: string;
   spaceId: string;
   targetId: string | null;
@@ -125,9 +127,10 @@ abstract class AskDecision extends Command<DecidedInput> {
   readonly allow = Operation.SYSTEM;
 
   input(raw: unknown): DecidedInput {
-    const r = (raw ?? {}) as { targetId?: unknown; targetVersion?: unknown };
+    const r = (raw ?? {}) as { targetId?: unknown; targetVersion?: unknown; taskId?: unknown };
     return this.fields(raw, (f) => ({
       approvalId: f.uuid('approvalId'),
+      taskId: typeof r.taskId === 'string' ? f.uuid('taskId') : null,
       action: f.text('action', 100),
       spaceId: f.uuid('spaceId'),
       targetId: typeof r.targetId === 'string' ? f.uuid('targetId') : null,
@@ -139,7 +142,8 @@ abstract class AskDecision extends Command<DecidedInput> {
 
 /**
  * code.task.start가 승인되면 (task.approval.granted): 요청한 판 · 상태 · 저장소를 보고 코드 작업을 연다.
- * 결과(plugin.code_github.task_started: approvalId · outcome)는 코어의 ApprovalResultHandler가 받아 요청한 작업을 끝낸다.
+ * 연 코드 작업은 승인을 올린 작업(Moda의 일) 아래에 붙는다 (parentId, 2026-12-07 코드작업.md 9f): 진행 · 머지 승인이
+ * 그 대화로 가고, 결과(plugin.code_github.task_started: outcome continue)를 받은 코어는 요청한 작업이 코드 작업을 기다리게 한다.
  * 같은 결재가 두 번 와도 작업은 하나 (requestId code-github:ask:<요청>), 결과도 같다
  */
 export class StartAsked extends AskDecision {
@@ -166,7 +170,17 @@ export class StartAsked extends AskDecision {
     if (ask && repo && !problem) {
       const requestId = `code-github:ask:${ask.id}`;
       work.record(
-        codeTaskRequested(input.spaceId, repo, requestId, ask.instruction, ask.paths, ask.agent_id),
+        codeTaskRequested(
+          input.spaceId,
+          repo,
+          requestId,
+          ask.instruction,
+          ask.paths,
+          ask.agent_id,
+          {
+            parentId: input.taskId,
+          },
+        ),
       );
       await work.updateRows(
         taskAsks,
@@ -177,7 +191,9 @@ export class StartAsked extends AskDecision {
     work.record(
       new DomainEvent('plugin.code_github.task_started', 1, input.spaceId, {
         approvalId: input.approvalId,
-        outcome: problem ? 'failed' : 'done',
+        // 요청한 작업 아래에 붙였으면 그 작업은 끝나지 않고 코드 작업을 기다린다 (continue + awaitsSubtask, API 0.33)
+        outcome: problem ? 'failed' : input.taskId ? 'continue' : 'done',
+        ...(!problem && input.taskId ? { awaitsSubtask: true } : {}),
         ...(problem ? { error: problem } : {}),
       }),
     );

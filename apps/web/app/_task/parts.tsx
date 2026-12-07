@@ -1,6 +1,6 @@
 import { NewTabLink } from '../_ui/NewTabLink';
-import { APPROVAL_STATUS, share, taskStatusLabel, tokens } from './labels';
-import type { Agent } from './types';
+import { APPROVAL_STATUS, MERGE_PULL, share, taskStatusLabel, tokens } from './labels';
+import type { Agent, Approval } from './types';
 
 // 상태는 색 없이 채움·테두리·굵기로 구분한다.
 
@@ -38,6 +38,19 @@ export function ApprovalPill({ status }: { status: string }) {
           ? 'pill off'
           : 'pill';
   return <span className={look}>{APPROVAL_STATUS[status] ?? status}</span>;
+}
+
+/**
+ * 승인 뒤 실행 결과 한 줄 (2026-12-07): 승인했는데 결과가 아직 없으면 실행 중, 실패면 그 까닭.
+ * 승인하지 않았거나 결과 카드(실린 동작마다 따로 보인다)면 null
+ */
+export function outcomeText(
+  a: Pick<Approval, 'status' | 'action' | 'outcome' | 'outcomeError'>,
+): string | null {
+  if (a.status !== 'approved' || a.action === 'task.chat.result') return null;
+  if (a.outcome === null) return '실행 중';
+  if (a.outcome === 'failed') return `실패: ${a.outcomeError ?? '까닭을 모름'}`;
+  return a.action === MERGE_PULL ? '머지됨' : '완료';
 }
 
 /**

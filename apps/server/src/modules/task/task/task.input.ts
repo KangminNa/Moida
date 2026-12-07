@@ -24,8 +24,17 @@ export class CreateTaskInput extends BaseRequest {
   private constructor(
     readonly requestId: string,
     readonly fields: Omit<TaskNew, 'id' | 'space_id'>,
+    /** 이 일을 요청한 작업 (일 요청 이벤트의 parentId, TaskParent 2026-12-07). 콘솔은 늘 null */
+    readonly parentId: string | null = null,
   ) {
     super();
+  }
+
+  /** 일 요청 이벤트(task.task.requested): from에 요청한 작업(parentId)을 더한다 */
+  static requested(raw: unknown): CreateTaskInput {
+    const req = CreateTaskInput.from(raw);
+    const parentId = BaseRequest.read(raw, (f) => CreateTaskInput.optionalUuid(f, raw, 'parentId'));
+    return new CreateTaskInput(req.requestId, req.fields, parentId);
   }
 
   static from(raw: unknown): CreateTaskInput {

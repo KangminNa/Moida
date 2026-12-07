@@ -6,7 +6,7 @@ import { type ReactNode, useEffect, useRef } from 'react';
 import { useLiveValue } from '../../_lib/use-live';
 import { APPROVAL_STATUS, actionLabel, when } from '../../_task/labels';
 import { APPROVAL_TOPICS, countOf, readPages, useAgents } from '../../_task/live';
-import { ApprovalPill } from '../../_task/parts';
+import { ApprovalPill, outcomeText } from '../../_task/parts';
 import type { ApprovalPage } from '../../_task/types';
 import { useWaitingChanges } from '../../_vault/live';
 import { usePendingRequests, useRequestedGrants } from '../../_workshop/live';
@@ -169,6 +169,7 @@ function TaskApprovals({ filter, children }: { filter: string; children: ReactNo
                       <b>{actionLabel(a.action)}</b>
                       <small>
                         {nameOf(a.agentId)} · {when(a.createdAt)}
+                        {outcomeText(a) ? ` · ${outcomeText(a)}` : ''}
                       </small>
                     </div>
                     <ApprovalPill status={a.status} />

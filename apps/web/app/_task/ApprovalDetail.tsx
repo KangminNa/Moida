@@ -25,7 +25,7 @@ import {
   when,
 } from './labels';
 import { APPROVAL_TOPICS, useAgents } from './live';
-import { ApprovalPill } from './parts';
+import { ApprovalPill, outcomeText } from './parts';
 import type { Agent, Approval, TaskDetail } from './types';
 
 const DONE_NOTES: Record<string, string> = {
@@ -129,6 +129,12 @@ function Loaded({
           <>
             <dt>결정</dt>
             <dd>{when(a.decidedAt)}</dd>
+          </>
+        )}
+        {outcomeText(a) && (
+          <>
+            <dt>실행</dt>
+            <dd className={a.outcome === 'failed' ? 'strong' : undefined}>{outcomeText(a)}</dd>
           </>
         )}
         {a.note && (

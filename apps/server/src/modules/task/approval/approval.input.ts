@@ -129,6 +129,11 @@ export class ApprovalResultInput extends BaseRequest {
     readonly succeeded: boolean,
     readonly error: string | null,
     readonly continues: boolean,
+    /**
+     * 승인해 연 일을 이 작업 아래에 붙였다 (플러그인 API 0.33, 코드 작업 열기 2026-12-07): continue와 함께만.
+     * 작업은 대기열 대신 하위 작업을 기다린다. 여는 이벤트와 이 결과 이벤트의 처리 순서에 기대지 않는다
+     */
+    readonly awaitsSubtask: boolean,
   ) {
     super();
   }
@@ -149,6 +154,7 @@ export class ApprovalResultInput extends BaseRequest {
           data.outcome === ApprovalResultInput.DONE,
           f.optionalText('error', 4000),
           data.outcome === ApprovalResultInput.CONTINUE,
+          data.outcome === ApprovalResultInput.CONTINUE && data.awaitsSubtask === true,
         ),
     );
   }

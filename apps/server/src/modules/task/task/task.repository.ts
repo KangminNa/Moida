@@ -154,6 +154,16 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
     return this.findOne({ space_id: spaceId, id });
   }
 
+  /** 이벤트로 요청한 일을 붙일 위 작업 (TaskParent): 잠가서 읽는다. id가 없거나 없는 작업이면 null */
+  async lockParentRow(
+    id: string | null,
+  ): Promise<Pick<TaskRow, 'id' | 'space_id' | 'status' | 'depth'> | null> {
+    if (id === null) return null;
+    const [row] = await this.sql<Pick<TaskRow, 'id' | 'space_id' | 'status' | 'depth'>[]>`
+      SELECT id, space_id, status, depth FROM task.tasks WHERE id = ${id} FOR UPDATE`;
+    return row ?? null;
+  }
+
   /** 이 작업을 맡긴 위 작업의 id. 없으면 null */
   async parentOf(id: string): Promise<string | null> {
     return (await this.row(tasks, { id }, { columns: ['parent_id'] }))?.parent_id ?? null;

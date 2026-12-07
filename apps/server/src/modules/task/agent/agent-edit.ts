@@ -9,6 +9,7 @@ import { Engines } from '../ai/engines';
 import { ExternalToolRepository } from '../external-tool/external-tool.repository';
 import { RunnerRepository } from '../runner/runner.repository';
 import { LeasePolicy } from '../task/lease.policy';
+import { TaskKinds } from '../task/task-kinds';
 import { Agent } from './agent';
 import { type CreateAgentInput, UpdateAgentInput } from './agent.input';
 import { AgentRepository } from './agent.repository';
@@ -82,6 +83,16 @@ export class AgentEdit {
    * 공간의 역할 에이전트 하나 (preset, 작업장 W3e-2 검토). 대표를 먼저 갖춰 새 공간이면 역할 에이전트도 함께 생긴다.
    * 없으면 (휴지통에 있으면) RuleViolation
    */
+  /**
+   * 담당을 비워 온 일의 담당 (TaskService.open): 역할이 정해진 종류(agent가 역할 이름, 작업장 W3e-2 room_review)는
+   * 그 역할 에이전트, 대표가 맡는 종류(task-kinds.json의 agent lead)는 대표. 자동 배정은 대표를 고르지 않는다. 아니면 null
+   */
+  async assignee(kind: string, now: Date): Promise<Agent | null> {
+    const role = TaskKinds.roleOf(kind);
+    if (role !== null) return this.role(role, now);
+    return TaskKinds.forLead(kind) ? this.lead(now) : null;
+  }
+
   async role(key: string, now: Date): Promise<Agent> {
     await this.lead(now);
     const found = (await new AgentRepository(this.tx).presets(this.spaceId)).find(

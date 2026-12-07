@@ -66,6 +66,10 @@ export class ApprovalView {
       /** 답을 기다리는 기한 (L3). 지나면 서버가 정한 대로 한다 (판단은 추천안). 기한 없으면 null */
       expiresAt: r.expires_at?.toISOString() ?? null,
       decision: decisionOf(r.action, r.payload),
+      /** 승인 뒤 실행 결과 (2026-12-07): 승인했는데 null이면 실행 중, done · failed(까닭은 outcomeError) */
+      outcome: r.outcome,
+      outcomeError: r.outcome_error,
+      outcomeAt: r.outcome_at?.toISOString() ?? null,
     };
   }
 }

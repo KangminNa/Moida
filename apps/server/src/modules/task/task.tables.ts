@@ -174,6 +174,9 @@ export type ApiConnectorNew = Partial<ApiConnectorRow> & Pick<ApiConnectorRow, '
 /** task.approvals.status (값 목록 CHECK) */
 export const APPROVAL_STATUS = ['pending', 'revision_requested', 'approved', 'rejected', 'cancelled'] as const;
 export type ApprovalStatus = (typeof APPROVAL_STATUS)[number];
+/** task.approvals.outcome (값 목록 CHECK) */
+export const APPROVAL_OUTCOME = ['done', 'failed'] as const;
+export type ApprovalOutcome = (typeof APPROVAL_OUTCOME)[number];
 /** task.approvals */
 export interface ApprovalRow {
   id: string;
@@ -196,6 +199,9 @@ export interface ApprovalRow {
   inspected_at: Date | null;
   agent_decided: boolean;
   expires_at: Date | null;
+  outcome: ApprovalOutcome | null;
+  outcome_error: string | null;
+  outcome_at: Date | null;
 }
 export type ApprovalNew = Partial<ApprovalRow> & Pick<ApprovalRow, 'id' | 'space_id' | 'action' | 'target_kind' | 'target_id' | 'target_version'>;
 

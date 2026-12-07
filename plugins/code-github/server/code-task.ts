@@ -52,9 +52,10 @@ export function codeTaskRequested(
   /**
    * map: 프로젝트 지도 만들기 일 (러너가 지시문에 지도 만들기 단락을 더한다).
    * read: 읽기만 하는 일 (G4 저장소 분석: 러너가 검사 · 올리기 · PR 없이 AI의 답을 결과로, 코어는 경로가 겹쳐도 막지 않는다).
-   * roomId: 그 일이 일할 작업장의 작업 (payload.room_id, 작업 도구가 그 작업에 열린다)
+   * roomId: 그 일이 일할 작업장의 작업 (payload.room_id, 작업 도구가 그 작업에 열린다).
+   * parentId: 이 일을 요청한 작업 (코어가 그 아래에 붙인다, 2026-12-07)
    */
-  opts: { map?: boolean; read?: boolean; roomId?: string | null } = {},
+  opts: { map?: boolean; read?: boolean; roomId?: string | null; parentId?: string | null } = {},
 ): DomainEvent {
   const first =
     instruction
@@ -67,6 +68,7 @@ export function codeTaskRequested(
     title: `${repo.name}: ${first}`.slice(0, TITLE_MAX),
     instruction,
     agentId,
+    ...(opts.parentId ? { parentId: opts.parentId } : {}),
     payload: {
       code: {
         repo: { id: repo.id, url: repo.url, base: repo.base },

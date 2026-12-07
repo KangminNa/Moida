@@ -4,6 +4,7 @@ import { HookAsk } from '../hook/hook-ask.policy';
 import { Task } from '../task/task';
 import type { ApprovalNew, ApprovalRow, ApprovalStatus } from '../task.tables';
 import { ApprovalProposedView, ApprovalRequestedView, ApprovalView } from './approval.view';
+import { ApprovalOutcome } from './approval-outcome.policy';
 import { DecisionAsk } from './decision-ask.policy';
 import { HelpWait } from './help-wait.policy';
 import { ModaApprove } from './moda-approve.policy';
@@ -43,7 +44,6 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
     HelpWait.ACTION,
   ];
   private static readonly NOTE_MAX = 4000;
-
   /**
    * 에이전트가 올린다. 작업은 결재를 기다린다. 요청자·작업은 작업 토큰에서 나온다.
    * chatId: 작업이 대화의 일이면 그 대화 (결과 카드에 실린다. IMMEDIATE 동작은 빼고)
@@ -103,21 +103,15 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
   }
 
   /** 대화 한 회차의 결과 카드 (서버가 올린다). 작업에 묶이지 않고, 실린 결재 · 결과물은 card_id로 가리킨다 */
-  static forChat(
-    spaceId: string,
-    chatId: string,
-    agentId: string,
-    turn: number,
-    now: Date,
-  ): Approval {
+  static forChat(space: string, chat: string, agent: string, turn: number, now: Date): Approval {
     return Approval.open(
       {
-        space_id: spaceId,
+        space_id: space,
         task_id: null,
-        agent_id: agentId,
+        agent_id: agent,
         action: Approval.CARD,
         target_kind: Approval.CHAT,
-        target_id: chatId,
+        target_id: chat,
         target_version: turn,
         note: null,
       },
@@ -243,14 +237,25 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
     return this.row.note ? `${head}: ${this.row.note}` : head;
   }
 
-  /** 승인한 한도 올리기인가 (task 모듈 안의 일이라 이벤트를 기다리지 않고 같은 트랜잭션에서 한다) */
   /** 아직 기다리고, Moda가 정할 수 있는 승인 (ModaApprove, 2026-12-07) */
   get modaMayDecide(): boolean {
-    return (
-      this.row.status === Approval.PENDING && ModaApprove.covers(this.row.action, this.row.payload)
-    );
+    const r = this.row;
+    return r.status === Approval.PENDING && ModaApprove.covers(r.action, r.payload);
   }
 
+  /**
+   * 승인한 동작의 실행 결과 (2026-12-07, 코드작업.md 9f): 대상 모듈의 결과 이벤트(ApprovalService.applyResult)나
+   * 코어 안에서 바로 한 것(판단 · 훅 · 한도). 한 번만 적고, 다시 오면 그대로다 (false)
+   */
+  settle(succeeded: boolean, error: string | null, now: Date): boolean {
+    if (!this.approved || this.row.outcome !== null) return false;
+    this.put('outcome', succeeded ? 'done' : 'failed');
+    this.put('outcome_error', ApprovalOutcome.errorOf(succeeded, error));
+    this.put('outcome_at', now);
+    return true;
+  }
+
+  /** 승인한 한도 올리기인가 (task 모듈 안의 일이라 이벤트를 기다리지 않고 같은 트랜잭션에서 한다) */
   get raisesLimit(): boolean {
     return this.approved && this.row.action === Approval.RAISE_LIMIT;
   }
@@ -266,6 +271,7 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
   /** 승인: 대상을 가진 모듈이 이 이벤트를 받아 실행한다 */
   approve(deciderId: string, note: string | null, now: Date): void {
     this.close(Approval.APPROVED, deciderId, note, now);
+    if (ApprovalOutcome.doneOnApprove(this.row.action)) this.settle(true, null, now);
     this.announce('task.approval.granted');
   }
 

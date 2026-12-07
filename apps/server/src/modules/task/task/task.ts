@@ -251,8 +251,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
 
   /** 이 권한을 가진 에이전트가 맡을 수 있는 일인가 */
   doableWith(scopes: readonly string[]): boolean {
-    const needed = Task.SCOPES[this.row.kind];
-    return needed === undefined || needed.every((scope) => scopes.includes(scope));
+    return Task.SCOPES[this.row.kind]?.every((scope) => scopes.includes(scope)) ?? true;
   }
 
   /**
@@ -456,11 +455,14 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
 
   /**
    * 승인한 것을 같은 작업이 이어서 한다 (플러그인 API 0.8, browser-tabs의 누르기 계획): 승인 뒤 결과를 기다리던
-   * running(임대 없음) → queued. 다시 빌려 가는 일이라 시도 횟수는 새로 센다. 그 밖의 상태면 그대로 (두 번 와도 같다)
+   * running(임대 없음) → queued. 다시 빌려 가는 일이라 시도 횟수는 새로 센다. 그 밖의 상태면 그대로 (두 번 와도 같다).
+   * 승인해 연 일을 이 작업 아래에 붙였으면(awaits, 코드 작업 열기 2026-12-07 TaskParent) 대기열 대신 그 일을 기다린다.
+   * 그 일이 아직 열리지 않았어도 기다린다: 열리면 아래에 붙고, 끝나면 깬다 (기한이 지나도 깬다)
    */
-  continueAfterApproval(now: Date): void {
+  continueAfterApproval(now: Date, awaits = false): void {
     if (this.row.status !== Task.RUNNING || this.row.lease_until !== null) return;
-    this.move([Task.RUNNING], Task.QUEUED);
+    if (awaits) this.waitForSubtasks(...SubtaskWait.asked(now));
+    else this.move([Task.RUNNING], Task.QUEUED);
     this.put('attempts', 0);
     this.log(Task.LOG_READ, '승인받아 이어서 해요', 0, now);
   }

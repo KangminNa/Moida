@@ -34,6 +34,7 @@ import { TaskQuery } from './task.query';
 import { TaskRepository } from './task.repository';
 import { TaskEngine } from './task-engine.policy';
 import { TaskKinds } from './task-kinds';
+import { TaskParent } from './task-parent.policy';
 import { TaskRoomQuery } from './task-room.query';
 
 // 작업 쓰기: 만들기와 취소(주인), 일 요청(이벤트), 위임(에이전트가 작업 토큰으로)과 하위 작업이 끝났을 때 위 작업 깨우기(에이전트).
@@ -308,28 +309,23 @@ export class TaskService extends BaseService {
       materials.assertLive(await this.outputs.liveIds(actor, spaceId, materials.outputs));
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);
+      // 요청한 작업 아래에 붙인다 (TaskParent, 2026-12-07). 잠그는 순서: 위 작업 → 새 작업
+      const under = TaskParent.fields(spaceId, await tasks.lockParentRow(req.parentId));
       const { agent_id: agentId = null } = req.fields;
       if (agentId !== null) await new AgentRepository(tx).load(spaceId, agentId);
-      // 대표가 맡는 종류(task-kinds.json의 agent lead)는 담당을 비워 와도 대표에게 (자동 배정은 대표를 고르지 않는다)
-      // 역할이 정해진 종류(agent가 역할 이름, 작업장 W3e-2 room_review)는 그 역할 에이전트에게
+      // 담당을 비워 온 일: 역할이 정해진 종류는 그 역할 에이전트, 대표가 맡는 종류는 대표 (AgentEdit.assignee)
       const now = new Date();
       const kind = String(req.fields.kind);
-      const role = TaskKinds.roleOf(kind);
-      const edit = new AgentEdit(tx, spaceId);
       const assigned =
-        agentId !== null
-          ? null
-          : role !== null
-            ? await edit.role(role, now)
-            : TaskKinds.forLead(kind)
-              ? await edit.lead(now)
-              : null;
-      const owned =
-        assigned === null
-          ? task
-          : Task.open(spaceId, req.requestId, { ...req.fields, agent_id: assigned.id }, now);
+        agentId !== null ? null : await new AgentEdit(tx, spaceId).assignee(kind, now);
+      const owned = Task.open(
+        spaceId,
+        req.requestId,
+        { ...req.fields, ...under, agent_id: assigned?.id ?? agentId },
+        now,
+      );
       // 검토 일(PR 검토 code_review)은 만든 쪽과 다른 엔진으로 (K3b-2)
-      if (assigned !== null && role !== null)
+      if (assigned !== null && TaskKinds.roleOf(kind) !== null)
         await new ReviewEngine(tx, spaceId).pick(owned, req.fields.payload, assigned, now);
       return (await tasks.insertOnce(owned)) ? owned : tasks.findByRequest(spaceId, req.requestId);
     });

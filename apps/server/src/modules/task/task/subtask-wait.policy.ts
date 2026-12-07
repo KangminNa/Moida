@@ -48,6 +48,19 @@ export class SubtaskWait {
     return new Date(now.getTime() + chosen * 60_000);
   }
 
+  /**
+   * 승인해 연 일(코드 작업 열기, 2026-12-07 TaskParent)을 기다리는 waitForSubtasks의 인자: 기한은 고를 수 있는 가장 긴 분,
+   * 맡기기 라운드로 세지 않는다
+   */
+  static asked(now: Date): [note: string, until: Date, now: Date, round: boolean] {
+    return [
+      '승인받아 연 코드 작업을 기다려요',
+      SubtaskWait.until(now, SubtaskWait.MINUTES_MAX, []),
+      now,
+      false,
+    ];
+  }
+
   /** 끝나지 않은 하위 작업이 없는데 기다리면: 러너가 AI를 끈 뒤에 바로 깨운다 */
   static soon(now: Date): Date {
     return new Date(now.getTime() + SubtaskWait.GRACE_MS);

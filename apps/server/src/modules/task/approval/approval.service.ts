@@ -184,18 +184,25 @@ export class ApprovalService extends BaseService {
   }
 
   /**
-   * 다른 모듈이 알린 실행 결과로 작업을 끝낸다. 같은 이벤트가 두 번 와도 결과가 같다.
-   * 모르는 결재나 작업이 없는 결재의 결과는 그냥 넘어간다
+   * 다른 모듈이 알린 실행 결과를 승인에 적고(승인 화면 · 대화 카드의 실행 결과, 2026-12-07) 작업을 끝낸다.
+   * 같은 이벤트가 두 번 와도 결과가 같다. 모르는 결재의 결과는 그냥 넘어가고, 작업이 없는 결재는 결과만 적는다
    */
   async applyResult(actor: Actor, spaceId: string, req: ApprovalResultInput): Promise<void> {
     if (!(actor instanceof SystemActor)) throw new Forbidden('system');
     const now = new Date();
     await this.transaction(async (tx) => {
-      const seen = await new ApprovalRepository(tx).findIn(spaceId, req.approvalId);
-      if (!seen?.approved || seen.taskId === null) return;
+      const approvals = new ApprovalRepository(tx);
+      const seen = await approvals.findIn(spaceId, req.approvalId);
+      if (!seen?.approved) return;
+      // 잠그는 순서: 작업 → 결재. 결과는 승인에 한 번만 적는다 (이어서 하기는 열었다는 뜻이라 done)
       const tasks = new TaskRepository(tx);
-      const task = await tasks.lock(spaceId, seen.taskId);
-      if (req.continues) task.continueAfterApproval(now);
+      const task = seen.taskId === null ? null : await tasks.lock(spaceId, seen.taskId);
+      const approval = await approvals.lock(spaceId, req.approvalId);
+      if (approval.settle(req.succeeded || req.continues, req.error, now))
+        await approvals.save(approval);
+      if (task === null) return;
+      // 승인해 연 일을 이 작업 아래에 붙였으면(코드 작업 열기, TaskParent) 대기열 대신 그 일을 기다린다
+      if (req.continues) task.continueAfterApproval(now, req.awaitsSubtask);
       else task.concludeExecution(req.succeeded, req.error, now);
       await tasks.save(task);
     });

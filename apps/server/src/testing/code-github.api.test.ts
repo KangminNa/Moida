@@ -379,12 +379,14 @@ describe('code-github: 칸 러너의 토큰과 PR, 결재', () => {
     await drain();
     const task = async () => ok(await api.get(`/api/tasks/${taskId}`, owner));
     const pull = async () => ok(await api.get(`${BASE}/pulls/${opened.body.pull_id}`, owner));
-    return { task, pull };
+    const approved = async () => ok(await api.get(`/api/approvals/${pending.id}`, owner));
+    return { task, pull, approved };
   }
 
   test('승인 = 머지: 서버가 CI를 보고 PUT merge(merge_method: squash, sha)로 머지하면 작업이 끝난다 (GitHub, 검색 S8 (f))', async () => {
-    const { task, pull } = await approvedPull(31, SHA(31));
+    const { task, pull, approved } = await approvedPull(31, SHA(31));
     assert.equal((await pull()).status, 'merging', '승인 뒤 반복 작업을 기다린다');
+    assert.equal((await approved()).outcome, null, '승인했고 실행 중 (2026-12-07)');
     assert.equal((await task()).status, 'running', '승인 뒤 결과를 기다린다');
     forge.statuses.set(SHA(31), ['pending']);
     await runMerges();
@@ -401,6 +403,7 @@ describe('code-github: 칸 러너의 토큰과 PR, 결재', () => {
     await runMerges();
     assert.equal((await pull()).status, 'merged');
     assert.equal((await task()).status, 'done');
+    assert.equal((await approved()).outcome, 'done');
     assert.deepEqual(forge.merged.at(-1), ['squash', 31, SHA(31)]);
   });
 
@@ -413,6 +416,9 @@ describe('code-github: 칸 러너의 토큰과 PR, 결재', () => {
     const failed = await failing.task();
     assert.equal(failed.status, 'failed');
     assert.match(String((failed.result as Json).error), /CI가 통과하지 않았어요/);
+    const outcome = await failing.approved();
+    assert.equal(outcome.outcome, 'failed', '승인의 실행 결과에 실패와 까닭');
+    assert.match(String(outcome.outcomeError), /CI가 통과하지 않았어요/);
     assert.equal(forge.pulls.get(32)?.merged, false);
 
     const stale = await approvedPull(33, SHA(33), 99);
@@ -684,7 +690,7 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
     await drain();
   }
 
-  test('저장소 목록 → 요청 → 승인하면 그 저장소의 코드 작업이 열리고, 요청한 작업은 이어진다', async () => {
+  test('저장소 목록 → 요청 → 승인하면 코드 작업이 요청한 작업 아래에 열리고, 요청한 작업은 그 일을 기다렸다 결과를 받는다 (2026-12-07)', async () => {
     const repo = await newRepo();
     const { token, taskId } = await partnerToken();
     const listed = await tool(token, 'code_repos');
@@ -697,11 +703,27 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
     await decide(approvalId, 'approve');
     assert.equal(ok(await api.get(`${BASE}/asks/${askId}`, owner)).status, 'started');
     const { tasks } = ok(await api.get('/api/tasks?status=queued', owner)) as { tasks: Json[] };
-    assert.ok(
-      tasks.some((t) => t.kind === 'code' && String(t.title).startsWith(`${repo.name}:`)),
-      '코드 작업이 열렸다',
+    const code = tasks.find(
+      (t) => t.kind === 'code' && String(t.title).startsWith(`${repo.name}:`),
     );
-    assert.notEqual(ok(await api.get(`/api/tasks/${taskId}`, owner)).status, 'waiting');
+    assert.ok(code, '코드 작업이 열렸다');
+    assert.equal(code.parentId, taskId, '요청한 작업 아래에 붙는다');
+    const waiting = ok(await api.get(`/api/tasks/${taskId}`, owner));
+    assert.deepEqual(
+      [waiting.status, waiting.waitReason],
+      ['waiting', 'subtasks'],
+      '코드 작업을 기다린다',
+    );
+    const opened = ok(await api.get(`/api/approvals/${approvalId}`, owner));
+    assert.deepEqual([opened.outcome, opened.outcomeError], ['done', null], '승인의 실행 결과');
+
+    // 코드 작업이 끝나면(여기서는 멈춤) 요청한 작업이 깨어 결과를 받는다
+    const child = ok(await api.get(`/api/tasks/${code.id}`, owner));
+    ok(
+      await api.request('POST', `/api/tasks/${code.id}/cancel`, owner, { version: child.version }),
+    );
+    await drain();
+    assert.equal(ok(await api.get(`/api/tasks/${taskId}`, owner)).status, 'queued');
   });
 
   test('반려하면 요청이 닫히고 코드 작업은 열리지 않는다', async () => {

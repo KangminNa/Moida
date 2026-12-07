@@ -14,7 +14,8 @@
         "targetId?",
         "baseVersion?",
         "agentId?",
-        "priority?"
+        "priority?",
+        "parentId?"
       ],
       "from": ["vault", "plugin", "workshop"]
     },
