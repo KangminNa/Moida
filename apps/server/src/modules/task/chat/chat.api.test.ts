@@ -98,8 +98,6 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   db = api.service(Database);
-  // 카드의 모양만 본다: 전달 전 검토의 검토자 역할 에이전트를 멈춘다 (전달 전 검토는 review-loop.api.test.ts)
-  restoreReviewer = await pauseGateReviewer(db);
   worker = api.service(OutboxWorker);
   const { version } = (await api.get('/api/space')).json() as { version: number };
   await api.request('PUT', '/api/space', owner, { name: '대화', siteUrl: api.baseUrl, version });
@@ -115,6 +113,8 @@ before(async () => {
   // 대표는 첫 대화에서 생긴다 (같은 DB를 쓰는 앞 파일이 이미 만들었을 수 있다)
   if (!ok(await api.get('/api/agents/lead', owner)).lead)
     ok(await open('대표를 만드는 첫 대화'), 201);
+  // 카드의 모양만 본다: 전달 전 검토의 검토자 역할 에이전트를 멈춘다 (전달 전 검토는 review-loop.api.test.ts)
+  restoreReviewer = await pauseGateReviewer(api, owner);
 });
 after(async () => {
   await restoreReviewer?.();

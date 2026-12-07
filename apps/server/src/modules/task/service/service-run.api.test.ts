@@ -141,7 +141,6 @@ before(async () => {
   owner = await api.signIn();
   db = api.service(Database);
   worker = api.service(OutboxWorker);
-  restoreReviewer = await pauseGateReviewer(db);
   const { version } = (await api.get('/api/space')).json() as { version: number };
   await api.request('PUT', '/api/space', owner, { name: '바깥', siteUrl: api.baseUrl, version });
   runner = await api.connectDevice(owner, 'svc-runner');
@@ -174,6 +173,7 @@ before(async () => {
     await api.request('POST', '/api/chats', owner, { requestId: randomUUID(), message: '안녕' }),
     201,
   );
+  restoreReviewer = await pauseGateReviewer(api, owner);
 });
 after(async () => {
   await restoreReviewer?.();

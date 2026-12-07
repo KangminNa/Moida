@@ -622,7 +622,7 @@ describe('승인 뒤 이어서 (O-2): 대표의 propose_setting continue', () =>
   // 카드의 모양 · 결재 흐름만 본다: 검토 루프의 검토 에이전트를 멈춰 카드가 바로 실리게 (검토 루프는 review-loop.api.test)
   let restoreReviewer: () => Promise<void> = async () => {};
   before(async () => {
-    restoreReviewer = await pauseGateReviewer(db);
+    restoreReviewer = await pauseGateReviewer(api, owner);
   });
   after(async () => {
     await restoreReviewer();

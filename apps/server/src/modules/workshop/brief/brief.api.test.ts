@@ -92,7 +92,7 @@ before(async () => {
   site = await MemberSite.open(api, owner);
   db = api.service(Database);
   worker = api.service(OutboxWorker);
-  restoreReviewer = await pauseGateReviewer(db);
+  restoreReviewer = await pauseGateReviewer(api, owner);
   runner = await api.connectDevice(owner, 'room-brief-runner');
   const { devices } = ok(await api.get('/api/devices', owner)) as { devices: Json[] };
   const device = devices.find((d) => d.name === 'room-brief-runner') as Json;

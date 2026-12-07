@@ -96,8 +96,6 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   db = api.service(Database);
-  // 카드의 모양만 본다: 전달 전 검토의 검토자 역할 에이전트를 멈춘다 (전달 전 검토는 review-loop.api.test.ts)
-  restoreReviewer = await pauseGateReviewer(db);
   worker = api.service(OutboxWorker);
   const { version } = (await api.get('/api/space')).json() as { version: number };
   await api.request('PUT', '/api/space', owner, { name: '받을 것', siteUrl: api.baseUrl, version });
@@ -110,6 +108,8 @@ before(async () => {
       version: device.version,
     }),
   );
+  // 카드의 모양만 본다: 전달 전 검토의 검토자 역할 에이전트를 멈춘다 (전달 전 검토는 review-loop.api.test.ts)
+  restoreReviewer = await pauseGateReviewer(api, owner);
 });
 after(async () => {
   await restoreReviewer?.();

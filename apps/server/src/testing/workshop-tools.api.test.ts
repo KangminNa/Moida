@@ -83,7 +83,7 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   db = api.service(Database);
-  restoreReviewer = await pauseGateReviewer(db);
+  restoreReviewer = await pauseGateReviewer(api, owner);
   worker = api.service(OutboxWorker);
   const { version } = (await api.get('/api/space')).json() as { version: number };
   await api.request('PUT', '/api/space', owner, {

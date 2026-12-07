@@ -86,7 +86,7 @@ before(async () => {
   owner = await api.signIn();
   site = await MemberSite.open(api, owner);
   db = api.service(Database);
-  restoreReviewer = await pauseGateReviewer(db);
+  restoreReviewer = await pauseGateReviewer(api, owner);
   runner = await api.connectDevice(owner, 'talk-runner');
   const { devices } = ok(await api.get('/api/devices', owner)) as { devices: Json[] };
   const device = devices.find((d) => d.name === 'talk-runner') as Json;
