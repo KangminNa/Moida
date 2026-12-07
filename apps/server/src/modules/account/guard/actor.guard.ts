@@ -63,8 +63,17 @@ export class ActorGuard implements CanActivate {
       // 기기 토큰이 REST에서 write 권한으로 통하면 기기 권한 바꾸기처럼 주인의 일까지 닿는다
       // 바깥 연결의 키 (2026-12-07): /api/ext/ 아래의 요청 큐에서만, 그 키의 요청만
       if (ServiceKeys.isToken(bearer)) {
-        if (request.path.startsWith(ServiceKeys.PATH))
-          request.actor = (await this.serviceKeys.actorFor(bearer, new Date())) ?? undefined;
+        // 요청 서명(2026-12-07)을 함께 본다: 키가 새도 서명 비밀 없이는 부르지 못하고, 본문이 바뀌면 맞지 않는다
+        if (request.path.startsWith(ServiceKeys.PATH)) {
+          const signature = request.headers[ServiceKeys.SIGNATURE];
+          const proof = {
+            signature: typeof signature === 'string' ? signature : null,
+            method: request.method.toUpperCase(),
+            path: request.originalUrl ?? request.path,
+            body: request.rawBody ?? '',
+          };
+          request.actor = (await this.serviceKeys.actorFor(bearer, proof, new Date())) ?? undefined;
+        }
         return true;
       }
       if (request.path !== ActorGuard.MCP) return true;

@@ -19,6 +19,8 @@ export type HttpRequest = {
   quiet?: boolean;
   /** 기본 도메인의 공간 (HostGate, 2026-11-26: 검색의 가입 · 약관이 어느 공간인지) */
   siteSpaceId?: string;
+  /** 읽기 전 그대로의 JSON 본문 (바깥 연결 /api/ext/만, 요청 서명을 본다. HttpSetup) */
+  rawBody?: string;
 };
 
 /** 본문을 흘려 읽는 요청 (JSON으로 읽지 않은 본문: 결과물 올리기). 받는 쪽이 크기를 세며 읽는다 */

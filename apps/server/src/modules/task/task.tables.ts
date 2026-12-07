@@ -663,6 +663,9 @@ export interface ServiceRunRow {
   notified_at: Date | null;
   version: number;
   created_at: Date;
+  done_when: readonly string[];
+  must_not: readonly string[];
+  output_schema: unknown | null;
 }
 export type ServiceRunNew = Partial<ServiceRunRow> & Pick<ServiceRunRow, 'id' | 'space_id' | 'key_id' | 'request_id' | 'body_hash' | 'instruction'>;
 

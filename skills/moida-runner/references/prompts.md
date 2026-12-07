@@ -198,11 +198,27 @@ AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도
 {{input}}
 ```
 {{/input}}
+{{#doneWhen}}
+
+# 완료 조건 (바깥 서비스가 정함. 검토 에이전트와 Moda 판단이 이 조건으로 채점합니다)
+{{doneWhen}}
+{{/doneWhen}}
+{{#mustNot}}
+
+# 하지 말 것
+{{mustNot}}
+{{/mustNot}}
 {{#json}}
 
 # 답의 모양
 답은 JSON 값 하나만 적습니다. 설명 · 머리말 · 코드 울타리 없이 JSON만.
 {{/json}}
+{{#schema}}
+서버가 아래 JSON Schema로 답을 검사합니다. 맞지 않으면 고치는 회차가 다시 옵니다.
+```json
+{{schema}}
+```
+{{/schema}}
 
 <!-- chat-agent -->
 [나] {{text}}

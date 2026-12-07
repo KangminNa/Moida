@@ -54,13 +54,14 @@ export class ServiceKeyListView {
 }
 
 /**
- * 만든 키: 원문(token)과 웹훅 서명 비밀(webhookSecret, 웹훅 주소가 있을 때)은 이 응답에 한 번.
- * 같은 requestId로 다시 보낸 요청에는 둘 다 null. endpoint는 바깥 서비스가 부를 주소 (사이트 주소를 모르면 null)
+ * 만든 키: 원문(token) · 요청 서명 비밀(requestSecret) · 웹훅 서명 비밀(webhookSecret, 웹훅 주소가 있을 때)은 이 응답에 한 번.
+ * 같은 requestId로 다시 보낸 요청에는 모두 null (비밀은 서명 비밀 보기로 다시 본다). endpoint는 바깥 서비스가 부를 주소 (사이트 주소를 모르면 null)
  */
 export class ServiceKeyMadeView {
   constructor(
     private readonly key: ServiceKeyView,
     private readonly token: string | null,
+    private readonly requestSecret: string | null,
     private readonly webhookSecret: string | null,
     private readonly endpoint: string | null,
   ) {}
@@ -69,17 +70,21 @@ export class ServiceKeyMadeView {
     return {
       key: this.key.toJSON(),
       token: this.token,
+      requestSecret: this.requestSecret,
       webhookSecret: this.webhookSecret,
       endpoint: this.endpoint,
     };
   }
 }
 
-/** 웹훅 서명 비밀을 다시 본다 (관리자, 서버 키가 바뀌면 바뀐다) */
-export class ServiceWebhookSecretView {
-  constructor(private readonly secret: string) {}
+/** 서명 비밀을 다시 본다 (관리자, 서버 키가 바뀌면 바뀐다). 웹훅 비밀은 웹훅 주소가 있을 때만 */
+export class ServiceKeySecretsView {
+  constructor(
+    private readonly requestSecret: string,
+    private readonly webhookSecret: string | null,
+  ) {}
 
   toJSON() {
-    return { webhookSecret: this.secret };
+    return { requestSecret: this.requestSecret, webhookSecret: this.webhookSecret };
   }
 }

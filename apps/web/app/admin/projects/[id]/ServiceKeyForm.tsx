@@ -92,7 +92,9 @@ export function ServiceKeyForm({
           placeholder="https://…"
           onChange={(e) => setWebhook(e.target.value)}
         />
-        <small className="note">https만. 비우면 GET으로만 결과를 읽어요</small>
+        <small className="note">
+          https만. 끝나면 결과 전체를 POST해요. 비우면 GET으로만 읽어요
+        </small>
       </label>
       <div className="row">
         <label className="field">

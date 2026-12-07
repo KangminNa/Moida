@@ -37,7 +37,7 @@ export class ServiceKeyService extends BaseService {
     return this.transaction(async (tx) => {
       const repo = new ServiceKeyRepository(tx);
       const before = await repo.sent(space, req.requestId);
-      if (before) return new ServiceKeyMadeView(before.view(), null, null, endpoint);
+      if (before) return new ServiceKeyMadeView(before.view(), null, null, null, endpoint);
       const now = new Date();
       const token = ServiceSecret.token();
       const fields = {
@@ -49,7 +49,8 @@ export class ServiceKeyService extends BaseService {
       const key = ServiceKey.open(fields, req.fields, await repo.liveOf(projectId), now);
       await repo.save(key);
       const secret = key.webhookUrl === null ? null : ServiceSecret.webhookOf(this.box, key.id);
-      return new ServiceKeyMadeView(key.view(), token, secret, endpoint);
+      const signing = ServiceSecret.requestOf(this.box, key.id);
+      return new ServiceKeyMadeView(key.view(), token, signing, secret, endpoint);
     });
   }
 

@@ -75,8 +75,8 @@ import type {
 import type {
   ServiceKeyListView,
   ServiceKeyMadeView,
+  ServiceKeySecretsView,
   ServiceKeyView,
-  ServiceWebhookSecretView,
 } from '../../../server/src/modules/task/service/service-key.view';
 import type { ServiceRunListView } from '../../../server/src/modules/task/service/service-run.view';
 import type {
@@ -136,7 +136,7 @@ export type ServiceKeyList = ReturnType<ServiceKeyListView['toJSON']>;
 export type ServiceKeyLine = ServiceKeyList['items'][number];
 export type ServiceKey = ReturnType<ServiceKeyView['toJSON']>;
 export type ServiceKeyMade = ReturnType<ServiceKeyMadeView['toJSON']>;
-export type ServiceWebhookSecret = ReturnType<ServiceWebhookSecretView['toJSON']>;
+export type ServiceKeySecrets = ReturnType<ServiceKeySecretsView['toJSON']>;
 export type ServiceRunList = ReturnType<ServiceRunListView['toJSON']>;
 export type ServiceRun = ServiceRunList['items'][number];
 /** 일감 (docs/운영.md 13.3 P3): 프로젝트 안의 기능 · 버그 · 디자인 일과 그 단계 */

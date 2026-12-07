@@ -32,7 +32,7 @@ export class TaskServices implements OnModuleInit {
   ) {}
 
   onModuleInit(): void {
-    this.serviceKeys.register({ open: (token, now) => this.keys.open(token, now) });
+    this.serviceKeys.register({ open: (token, proof, now) => this.keys.open(token, proof, now) });
     this.workers.on(ServiceWebhookHandler.TOPIC, this.webhooks);
   }
 }

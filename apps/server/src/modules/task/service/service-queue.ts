@@ -1,6 +1,7 @@
 import type { Sql } from '../../platform';
 import { ApprovalRepository } from '../approval/approval.repository';
 import { Chat } from '../chat/chat';
+import type { ReviewTrail } from '../chat/chat.view';
 import { ChatResult, type ChatTurnStateRow } from '../chat/chat-result.policy';
 import { ChatTalk } from '../chat/chat-talk';
 import type { PromptTemplates } from '../skill/prompt-templates';
@@ -58,11 +59,13 @@ export class ServiceQueue {
   /**
    * 바깥 요청의 대화가 카드를 만들 차례에 (ChatResultService): 카드 대신 그 회차의 답으로 요청을 끝내고 다음 요청을 연다.
    * 실패한 회차면 failed. 승인을 기다리는 동작 · 남은 일은 거둔다 (바깥 요청은 관리자의 승인을 받지 않는다).
+   * trail: 검토 루프의 기록. 통과하지 못했으면 답은 싣고 failed (까닭에 떨어진 조건).
    * 바깥 요청의 대화가 아니면 false (부르는 쪽이 카드를 만든다)
    */
   async settle(
     chat: Chat,
     turn: Pick<ChatTurnStateRow, 'status' | 'result'>,
+    trail: ReviewTrail | null,
     prompts: PromptTemplates,
     now: Date,
   ): Promise<boolean> {
@@ -74,12 +77,43 @@ export class ServiceQueue {
     await this.withdraw(chat.spaceId, chat.id, now);
     const cost = await this.spent(chat.spaceId, key.id, new Date(0), chat.id);
     const text = ChatResult.textOf(turn.result);
-    if (turn.status === Task.DONE) run.finish(text, cost, now);
+    if (turn.status === Task.DONE) run.finish(text, ServiceQueue.unmetOf(trail), cost, now);
     else if (turn.status === Task.WAITING) run.fail(ServiceQueue.NEEDS_APPROVAL, cost, now);
     else run.fail(text.slice(0, 300) || '회차가 끝나지 못했어요', cost, now);
     await runs.save(run);
     await this.pump(key, prompts, now);
     return true;
+  }
+
+  /** 이 대화가 바깥 요청의 것이면 그 요청 (검토 루프가 조건 · 답 모양을 본다). 아니면 null */
+  runOf(chat: Chat): Promise<ServiceRun | null> {
+    return new ServiceRunRepository(this.tx).runningByChat(chat.spaceId, chat.id);
+  }
+
+  /** 검토 · Moda 판단 틀의 완료 조건 · 하지 말 것: Moda의 계획에 요청의 조건을 앞에 더한다 */
+  static planFields<T extends { criteria: string | null; mustNot: string | null }>(
+    run: ServiceRun | null,
+    plan: T,
+  ): T {
+    if (run === null) return plan;
+    const join = (lines: readonly string[], more: string | null) =>
+      [...lines.map((l) => `- ${l} (바깥 요청의 조건)`), ...(more ? [more] : [])].join('\n') ||
+      null;
+    return {
+      ...plan,
+      criteria: join(run.doneWhen, plan.criteria),
+      mustNot: join(run.mustNot, plan.mustNot),
+    };
+  }
+
+  /** 검토 루프를 통과하지 못한 까닭 (통과 · 기록 없음은 null) */
+  static unmetOf(trail: ReviewTrail | null): string | null {
+    // 떨어진 채 한도 · 정체 · 그만으로 멈췄을 때만. 검토가 돌지 못한 것(검토자 없음 · 판정을 읽지 못함, unfinished)은
+    // 실패로 치지 않는다: 답 모양은 finish가 따로 본다
+    if (trail === null || trail.passed || trail.stopped === 'unfinished') return null;
+    const failed = trail.rounds.at(-1)?.find((s) => !s.ok);
+    const notes = failed?.notes.slice(0, 2).join(' / ');
+    return `검토를 통과하지 못했어요 (${trail.stopped ?? '끝나지 못함'})${notes ? `: ${notes}` : ''}`;
   }
 
   /** 도는 요청 하나를 거둔다 (바깥 서비스의 취소 · 키 끊기): 그 대화의 남은 일 · 승인도 함께 */
@@ -117,13 +151,17 @@ export class ServiceQueue {
     }
   }
 
-  /** 첫 메시지: 지시와 함께 보낸 자료 · 답의 모양 (틀 service-request) */
+  /** 첫 메시지: 지시와 함께 보낸 자료 · 완료 조건 · 하지 말 것 · 답의 모양 (틀 service-request) */
   private static message(run: ServiceRun, prompts: PromptTemplates): string {
     const input = run.input === null ? null : JSON.stringify(run.input, null, 2);
+    const list = (lines: readonly string[]) => lines.map((l) => `- ${l}`).join('\n') || null;
     return prompts.fill('service-request', {
       instruction: run.instruction,
       input,
+      doneWhen: list(run.doneWhen),
+      mustNot: list(run.mustNot),
       json: run.format === 'json' ? 'json' : null,
+      schema: run.schema === null ? null : JSON.stringify(run.schema, null, 2),
     });
   }
 }

@@ -12,6 +12,7 @@ import {
   type ServiceRunRow,
   type ServiceRunStatus,
 } from '../task.tables';
+import { JsonShape } from './json-shape.policy';
 import { ServiceRunView } from './service-run.view';
 
 /** 바깥 서비스가 보낸 요청의 본문 (ServiceRunInput이 모양을 본다) */
@@ -21,6 +22,11 @@ export interface ServiceRunAsk {
   readonly label: string | null;
   readonly input: unknown;
   readonly format: string;
+  /** 완료 조건 · 하지 말 것 (검토 루프의 기준) */
+  readonly doneWhen: readonly string[];
+  readonly mustNot: readonly string[];
+  /** 답의 JSON 모양 (format json만, JsonShape) */
+  readonly schema: unknown;
 }
 
 // 바깥 요청 하나 = 큐의 한 줄 (docs/바깥연결.md, 2026-12-07). queued → running(대화 하나를 열어 Moda 에이전트가 맡음) →
@@ -35,6 +41,11 @@ export class ServiceRun extends TableEntity<ServiceRunRow, ServiceRunNew> {
   static open(spaceId: string, keyId: string, ask: ServiceRunAsk, bodyHash: string, now: Date) {
     if (!ValueList.has(SERVICE_RUN_FORMAT, ask.format))
       throw new RuleViolation(`format은 ${SERVICE_RUN_FORMAT.join(' · ')} 중 하나예요`);
+    if (ask.schema !== null) {
+      if (ask.format !== 'json')
+        throw new RuleViolation('output.schema는 format json에만 둬요').because('output_schema');
+      JsonShape.assertSchema(ask.schema);
+    }
     return new ServiceRun(
       {
         id: BaseEntity.newId(),
@@ -46,6 +57,9 @@ export class ServiceRun extends TableEntity<ServiceRunRow, ServiceRunNew> {
         instruction: ask.instruction,
         input: ask.input ?? null,
         format: ask.format,
+        done_when: [...ask.doneWhen],
+        must_not: [...ask.mustNot],
+        output_schema: ask.schema,
         status: 'queued',
         created_at: now,
       },
@@ -93,6 +107,29 @@ export class ServiceRun extends TableEntity<ServiceRunRow, ServiceRunNew> {
     return this.row.input;
   }
 
+  get doneWhen(): readonly string[] {
+    return this.row.done_when;
+  }
+
+  get mustNot(): readonly string[] {
+    return this.row.must_not;
+  }
+
+  get schema(): unknown {
+    return this.row.output_schema;
+  }
+
+  /**
+   * 답이 요청의 모양에 맞지 않는 곳 (검토 루프의 1단계 · 끝낼 때). text는 늘 맞고,
+   * json은 JSON 하나로 읽혀야 하고 모양이 있으면 그 모양에 맞아야 한다
+   */
+  answerProblems(text: string): string[] {
+    if (this.row.format !== 'json') return [];
+    const json = JsonShape.parse(text);
+    if (json === undefined) return ['답이 JSON 하나가 아니에요 (설명 없이 JSON만)'];
+    return this.row.output_schema === null ? [] : JsonShape.problems(json, this.row.output_schema);
+  }
+
   get notified(): boolean {
     return this.row.notified_at !== null;
   }
@@ -118,19 +155,20 @@ export class ServiceRun extends TableEntity<ServiceRunRow, ServiceRunNew> {
     this.put('started_at', now);
   }
 
-  /** 끝난 답: 글과 (json이면) 읽은 값. 답이 JSON이 아니면 실패로 */
-  finish(text: string, cost: number, now: Date): void {
-    if (this.row.format === 'json') {
-      const json = ServiceRun.jsonOf(text);
-      if (json === undefined) {
-        this.put('result_text', text);
-        this.fail('답이 JSON이 아니에요', cost, now);
-        return;
-      }
-      this.put('result_json', json);
-    }
+  /**
+   * 끝난 답: 글과 (json이면) 읽은 값. 모양이 맞지 않으면 실패(그래도 글은 싣는다).
+   * unmet: 검토 루프를 통과하지 못한 까닭 (없으면 null): 답은 싣고 실패로 끝낸다
+   */
+  finish(text: string, unmet: string | null, cost: number, now: Date): void {
     this.put('result_text', text);
-    this.close('done', null, cost, now);
+    const problems = this.answerProblems(text);
+    if (problems.length > 0) {
+      this.fail(`답이 모양에 맞지 않아요: ${problems.slice(0, 3).join(' / ')}`, cost, now);
+      return;
+    }
+    if (this.row.format === 'json') this.put('result_json', JsonShape.parse(text));
+    if (unmet !== null) this.fail(unmet, cost, now);
+    else this.close('done', null, cost, now);
   }
 
   fail(reason: string, cost: number | null, now: Date): void {
@@ -174,19 +212,5 @@ export class ServiceRun extends TableEntity<ServiceRunRow, ServiceRunNew> {
     if (!from.includes(this.row.status))
       throw new Conflict(`이미 ${this.row.status} 상태인 요청이에요`).because('run_state');
     this.put('status', to);
-  }
-
-  /** 답 글에서 JSON 하나: 그대로, 아니면 ``` 울타리 안. 아니면 undefined */
-  private static jsonOf(text: string): unknown {
-    const fenced = /```(?:json)?\s*\n([\s\S]*?)\n```/.exec(text)?.[1];
-    for (const candidate of [text.trim(), fenced?.trim()]) {
-      if (!candidate) continue;
-      try {
-        return JSON.parse(candidate) as unknown;
-      } catch {
-        // 다음 후보
-      }
-    }
-    return undefined;
   }
 }

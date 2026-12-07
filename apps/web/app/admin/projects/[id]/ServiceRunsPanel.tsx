@@ -28,7 +28,7 @@ const runLine = (r: ServiceRun) =>
     .filter(Boolean)
     .join(' · ');
 
-// 키 하나의 최근 요청 (docs/바깥연결.md): 상태 · 비용 · 지난 시간, 실패면 까닭. 지시 · 결과 글은 싣지 않는다 (보낸 쪽이 GET으로 읽는다)
+// 키 하나의 최근 요청 (docs/바깥연결.md): 상태 · 비용 · 지난 시간, 실패면 까닭. 지시 · 결과 글은 싣지 않는다 (보낸 쪽이 웹훅 · GET으로 받는다)
 export function ServiceRunsPanel({ keyId }: { keyId: string }) {
   const runs = useServiceRuns(keyId);
   const items = runs.data?.items ?? null;

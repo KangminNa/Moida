@@ -13,7 +13,7 @@ import { type RequestLogSink, RequestTrace } from './request-trace';
 // - 본문을 읽기 전에 HostGate가 기본 도메인의 공간을 적는다 (검색의 가입 · 약관).
 // - 모든 응답은 캐시에 남지 않게(no-store) 하고, 서버 종류를 알리지 않는다.
 //   나중에 캐시해도 되는 공개 응답(글 등)은 그 Response에서만 Cache-Control을 바꾼다.
-// - JSON 본문은 512KB까지 (save_session 한 번의 최대 크기가 들어가게).
+// - JSON 본문은 512KB까지 (save_session 한 번의 최대 크기가 들어가게). 바깥 연결(/api/ext/)은 읽기 전 글을 rawBody에도 둔다 (요청 서명, 2026-12-07).
 // - 이미지 본문은 주소가 /logo로 끝날 때만 그대로(Buffer) 받고 10MB까지. 다른 주소로 큰 본문을 보내 서버 메모리를 쓰게 두지 않는다. multipart는 쓰지 않는다. 형식은 머리글이 아니라 파일의 앞부분으로 받는 쪽이 본다.
 //   (앱 코드 zip · 앱 함수의 웹훅 · 글의 사진 · 앱 아이콘 · 앱 표의 그림 본문은 2026-12-05 S9에 앱과 함께 없앴다. 결과물 파일은 받는 쪽이 흘려 읽는다)
 // - 본문이 한도를 넘으면 다른 오류와 같은 모양으로 413.
@@ -24,6 +24,8 @@ type UploadRequest = { url?: string; headers: Record<string, string | string[] |
 export class HttpSetup {
   static readonly JSON_LIMIT = '512kb';
   static readonly IMAGE_LIMIT = '10mb';
+  /** 요청 서명을 보는 경로 (ServiceKeys.PATH와 같다) */
+  private static readonly SIGNED_PATH = '/api/ext/';
 
   static apply(app: INestApplication, log?: RequestLogSink): void {
     const express = app.getHttpAdapter().getInstance() as {
@@ -59,10 +61,14 @@ export class HttpSetup {
     const parsers = app as unknown as {
       useBodyParser(
         type: 'json' | 'raw',
-        options: { limit: string; type?: (req: UploadRequest) => boolean },
+        options: {
+          limit: string;
+          type?: (req: UploadRequest) => boolean;
+          verify?: (req: UploadRequest, res: unknown, buffer: Buffer) => void;
+        },
       ): void;
     };
-    parsers.useBodyParser('json', { limit: HttpSetup.JSON_LIMIT });
+    parsers.useBodyParser('json', { limit: HttpSetup.JSON_LIMIT, verify: HttpSetup.keepSigned });
     parsers.useBodyParser('raw', { limit: HttpSetup.IMAGE_LIMIT, type: HttpSetup.isImageUpload });
     express.use((req, _res, next) => {
       const id = (req as HttpRequest).requestId;
@@ -83,6 +89,12 @@ export class HttpSetup {
       const next = `x-moida-${name.slice('x-cairn-'.length)}`;
       if (headers[next] === undefined) headers[next] = headers[name];
     }
+  }
+
+  /** 서명을 보는 경로(바깥 연결)만 읽기 전 본문을 남긴다: 서명은 보낸 글자 그대로에 건다 */
+  private static keepSigned(req: UploadRequest, _res: unknown, buffer: Buffer): void {
+    if ((req.url ?? '').startsWith(HttpSetup.SIGNED_PATH))
+      (req as unknown as HttpRequest).rawBody = buffer.toString('utf8');
   }
 
   private static isImageUpload(req: UploadRequest): boolean {

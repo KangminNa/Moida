@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHmac, randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 
@@ -18,13 +18,29 @@ function ok(res: ApiResult, status = 200): Json {
   return res.json();
 }
 
-const ask = (token: string) =>
+/** 키 원문 → 요청 서명 비밀 (만든 응답에서 받아 둔다) */
+const signing = new Map<string, string>();
+
+/** X-Moida-Signature: t=<초>,v1=HMAC(요청 비밀, "t.METHOD.경로.본문") */
+function signed(token: string, method: string, path: string, body?: object, at = Date.now()) {
+  const t = Math.floor(at / 1000);
+  const raw = body ? JSON.stringify(body) : '';
+  const v1 = createHmac('sha256', signing.get(token) ?? 'none')
+    .update(`${t}.${method}.${path}.${raw}`)
+    .digest('hex');
+  return { authorization: `Bearer ${token}`, 'x-moida-signature': `t=${t},v1=${v1}` };
+}
+
+const ask = (
+  token: string,
+  body: object = { requestId: randomUUID(), instruction: '오늘 글 요약' },
+) =>
   api.request(
     'POST',
     '/api/ext/v1/runs',
     TestUser.visitor,
-    { requestId: randomUUID(), instruction: '오늘 글 요약' },
-    { authorization: `Bearer ${token}` },
+    body,
+    signed(token, 'POST', '/api/ext/v1/runs', body),
   );
 
 async function project(): Promise<Json> {
@@ -33,12 +49,18 @@ async function project(): Promise<Json> {
 }
 
 const makeKey = (projectId: string, more: Json = {}, as = owner) =>
-  api.request('POST', `/api/projects/${projectId}/service-keys`, as, {
-    requestId: randomUUID(),
-    label: '뉴스레터 서버',
-    budgetUsd: 10,
-    ...more,
-  });
+  api
+    .request('POST', `/api/projects/${projectId}/service-keys`, as, {
+      requestId: randomUUID(),
+      label: '뉴스레터 서버',
+      budgetUsd: 10,
+      ...more,
+    })
+    .then((res) => {
+      const made = res.status === 201 ? res.json() : null;
+      if (made?.token) signing.set(String(made.token), String(made.requestSecret));
+      return res;
+    });
 
 before(async () => {
   api = await ApiClient.start();
@@ -59,12 +81,20 @@ describe('바깥 연결 키', () => {
     const made = ok(await makeKey(p.id, { requestId, webhookUrl: hookUrl }), 201);
     assert.match(made.token, /^moida_svc_[A-Za-z0-9_-]{40,}$/);
     assert.match(made.webhookSecret, /^whsec_/);
+    assert.match(made.requestSecret, /^msk_/);
     assert.equal(made.endpoint, `${api.baseUrl}/api/ext/v1/runs`);
     assert.ok(!JSON.stringify(made.key).includes('hash'));
     const again = ok(await makeKey(p.id, { requestId }), 201);
-    assert.deepEqual([again.key.id, again.token, again.webhookSecret], [made.key.id, null, null]);
-    const shown = ok(await api.get(`/api/service-keys/${made.key.id}/webhook-secret`, owner));
-    assert.equal(shown.webhookSecret, made.webhookSecret);
+    assert.deepEqual(
+      [again.key.id, again.token, again.requestSecret, again.webhookSecret],
+      [made.key.id, null, null, null],
+    );
+    assert.equal((await api.get(`/api/service-keys/${made.key.id}/secrets`)).status, 403);
+    const shown = ok(await api.get(`/api/service-keys/${made.key.id}/secrets`, owner));
+    assert.deepEqual(shown, {
+      requestSecret: made.requestSecret,
+      webhookSecret: made.webhookSecret,
+    });
     assert.equal((await makeKey(p.id, { webhookUrl: 'http://example.com/x' })).status, 422);
 
     // 키는 /api/ext/에서만 요청자다: 콘솔 API에는 방문자
@@ -73,6 +103,21 @@ describe('바깥 연결 키', () => {
     });
     assert.ok([401, 403].includes(consoleApi.status), consoleApi.text);
     assert.equal((await ask('moida_svc_nope')).status, 401);
+    // 서명: 없거나 · 본문이 다르거나 · 5분 넘게 지난 서명은 401 bad_signature
+    const body = { requestId: randomUUID(), instruction: '오늘 글 요약' };
+    const path = '/api/ext/v1/runs';
+    const send = (headers: Record<string, string>, sent: object = body) =>
+      api.request('POST', path, TestUser.visitor, sent, headers);
+    const unsigned = await send({ authorization: `Bearer ${made.token}` });
+    assert.equal(unsigned.status, 401);
+    assert.equal(unsigned.json().reason, 'bad_signature');
+    const tampered = await send(signed(made.token, 'POST', path, body), {
+      ...body,
+      instruction: '다른 일',
+    });
+    assert.equal(tampered.json().reason, 'bad_signature');
+    const stale = await send(signed(made.token, 'POST', path, body, Date.now() - 10 * 60_000));
+    assert.equal(stale.json().reason, 'bad_signature');
     const noEngine = await ask(made.token);
     assert.equal(noEngine.status, 422, 'API 키 엔진이 없으면 받지 않는다');
     assert.equal(noEngine.json().reason, 'no_api_key_engine');

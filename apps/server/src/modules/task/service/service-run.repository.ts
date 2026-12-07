@@ -52,6 +52,11 @@ export class ServiceRunRepository extends TableRepository<ServiceRunRow, Service
     return row ? ServiceRun.restore(row) : null;
   }
 
+  /** 대화의 도는 요청 (잠그지 않고 읽기만) */
+  runningByChat(spaceId: string, chatId: string): Promise<ServiceRun | null> {
+    return this.findOne({ space_id: spaceId, chat_id: chatId, status: 'running' });
+  }
+
   /** 키의 요청 하나 (남의 키의 것은 null) */
   ofKey(keyId: string, id: string, lock: boolean): Promise<ServiceRun | null> {
     return this.findOne({ id, key_id: keyId }, { lock });

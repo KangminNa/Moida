@@ -508,6 +508,9 @@ export const serviceRuns = taskSchema.table('service_runs', {
   notified_at: timestamp('notified_at', { withTimezone: true }),
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  done_when: text('done_when').array().notNull(),
+  must_not: text('must_not').array().notNull(),
+  output_schema: jsonb('output_schema'),
 });
 
 /** task.skill_drafts */

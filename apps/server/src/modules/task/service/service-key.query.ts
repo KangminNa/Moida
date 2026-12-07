@@ -6,11 +6,12 @@ import {
   HostGate,
   NotFound,
   SecretBox,
+  type ServiceKeyProof,
   type ServiceKeySeat,
   type Sql,
 } from '../../platform';
 import type { ServiceKeyRow, ServiceRunRow } from '../task.tables';
-import { ServiceKeyListView, ServiceKeyView, ServiceWebhookSecretView } from './service-key.view';
+import { ServiceKeyListView, ServiceKeySecretsView, ServiceKeyView } from './service-key.view';
 import { ServiceQueue } from './service-queue';
 import { ServiceRunListView, ServiceRunView } from './service-run.view';
 import { ServiceSecret } from './service-secret.policy';
@@ -76,11 +77,12 @@ export class ServiceKeyQuery extends BaseQuery {
     return new ServiceRunListView(rows.map((r) => new ServiceRunView(r, r.position)));
   }
 
-  /** 웹훅 서명 비밀을 다시 본다 (관리자) */
-  async webhookSecret(actor: Actor, keyId: string): Promise<ServiceWebhookSecretView> {
+  /** 요청 · 웹훅 서명 비밀을 다시 본다 (관리자) */
+  async secrets(actor: Actor, keyId: string): Promise<ServiceKeySecretsView> {
     actor.assertOwner();
     const key = await this.keyOf(actor.requireSpace(), keyId);
-    return new ServiceWebhookSecretView(ServiceSecret.webhookOf(this.box, key.id));
+    const webhook = key.webhook_url === null ? null : ServiceSecret.webhookOf(this.box, key.id);
+    return new ServiceKeySecretsView(ServiceSecret.requestOf(this.box, key.id), webhook);
   }
 
   /** 끝난 요청의 웹훅 (시스템): 키에 주소가 있고 아직 보내지 않았을 때. 본문은 GET과 같은 요청 모양 */
@@ -107,12 +109,13 @@ export class ServiceKeyQuery extends BaseQuery {
    * 키의 자리 (account ActorGuard가 /api/ext/에서 platform ServiceKeys로 묻는다): 끊지 않은 키일 때.
    * 프로젝트를 보관했으면 null (보관한 프로젝트에는 맡기지 않는다)
    */
-  async open(token: string, now: Date): Promise<ServiceKeySeat | null> {
+  async open(token: string, proof: ServiceKeyProof, now: Date): Promise<ServiceKeySeat | null> {
     const [row] = await this.sql<(ServiceKeyRow & { archived: boolean })[]>`
       SELECT k.*, (p.archived_at IS NOT NULL) AS archived FROM task.service_keys k
         JOIN task.projects p ON p.id = k.project_id
       WHERE k.token_hash = ${ServiceSecret.hashOf(token)} AND k.revoked_at IS NULL`;
     if (!row || row.archived) return null;
+    ServiceSecret.assertRequest(ServiceSecret.requestOf(this.box, row.id), proof, now);
     if (!row.last_used_at || now.getTime() - row.last_used_at.getTime() > ServiceKeyQuery.SEEN_MS)
       await ServiceKeyQuery.seen(this.sql, row.id, now);
     return { spaceId: row.space_id, keyId: row.id, projectId: row.project_id };

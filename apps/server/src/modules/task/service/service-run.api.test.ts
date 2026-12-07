@@ -41,13 +41,26 @@ async function tool(token: string, name: string, args: Json = {}): Promise<Json>
   return result.structuredContent ?? {};
 }
 
+/** 키 원문 → 요청 서명 비밀 (만든 응답에서 받아 둔다) */
+const signing = new Map<string, string>();
+
+/** X-Moida-Signature: t=<초>,v1=HMAC(요청 비밀, "t.METHOD.경로.본문") */
+function signed(token: string, method: string, path: string, body?: object, at = Date.now()) {
+  const t = Math.floor(at / 1000);
+  const raw = body ? JSON.stringify(body) : '';
+  const v1 = createHmac('sha256', signing.get(token) ?? 'none')
+    .update(`${t}.${method}.${path}.${raw}`)
+    .digest('hex');
+  return { authorization: `Bearer ${token}`, 'x-moida-signature': `t=${t},v1=${v1}` };
+}
+
 const ext = (method: string, path: string, token: string | null, body?: object) =>
   api.request(
     method,
     `/api/ext/v1${path}`,
     TestUser.visitor,
     body,
-    token ? { authorization: `Bearer ${token}` } : {},
+    token ? signed(token, method, `/api/ext/v1${path}`, body) : {},
   );
 
 async function project(): Promise<Json> {
@@ -56,29 +69,66 @@ async function project(): Promise<Json> {
 }
 
 const makeKey = (projectId: string, more: Json = {}, as = owner) =>
-  api.request('POST', `/api/projects/${projectId}/service-keys`, as, {
-    requestId: randomUUID(),
-    label: '뉴스레터 서버',
-    budgetUsd: 10,
-    ...more,
-  });
+  api
+    .request('POST', `/api/projects/${projectId}/service-keys`, as, {
+      requestId: randomUUID(),
+      label: '뉴스레터 서버',
+      budgetUsd: 10,
+      ...more,
+    })
+    .then((res) => {
+      const made = res.status === 201 ? res.json() : null;
+      if (made?.token) signing.set(String(made.token), String(made.requestSecret));
+      return res;
+    });
 
 const ask = (token: string, more: Json = {}) =>
   ext('POST', '/runs', token, { requestId: randomUUID(), instruction: '오늘 글 요약', ...more });
 
-/** 바깥 요청의 대화에서 회차 일 하나를 빌려 답한다 */
+const PASS = JSON.stringify({
+  verdict: 'pass',
+  summary: '조건을 채움',
+  checklist: [{ item: '요약', score: 5, ok: true, note: '확인함' }],
+  fixes: [],
+  skip: [],
+});
+
+/**
+ * 바깥 요청의 대화를 한 번 돌린다: 회차 일에 text로 답하고, 검토 · Moda 판단 일은 통과로 답한다.
+ * 다른 대화의 일은 돌려준다. 회차에 답한 뒤 더 빌릴 일이 없으면 끝
+ */
 async function answer(chatId: string, text: string): Promise<void> {
-  const { jobs } = await tool(runner, 'next_jobs', { limit: 5, tools: ['claude'], own_logins: [] });
-  const job = (jobs as Json[]).find((j) => j.task.payload.chat?.chatId === chatId);
-  assert.ok(job, '바깥 요청의 일이 빌려지지 않았다');
-  assert.equal(job.task.payload.chat.via, 'service');
-  await tool(runner, 'submit_result', {
-    task_id: job.task.id,
-    request_id: randomUUID(),
-    status: 'done',
-    result: { text },
-  });
-  await drain();
+  let answered = false;
+  for (let i = 0; i < 6; i++) {
+    const { jobs } = await tool(runner, 'next_jobs', {
+      limit: 5,
+      tools: ['claude'],
+      own_logins: [],
+    });
+    const mine = (jobs as Json[]).filter((j) => j.task.payload.chat?.chatId === chatId);
+    for (const j of jobs as Json[])
+      if (!mine.includes(j))
+        await tool(runner, 'release_job', { task_id: j.task.id, reason: '시험: 다른 일' });
+    if (mine.length === 0) break;
+    for (const job of mine) {
+      assert.equal(job.task.payload.chat.via, 'service');
+      const judging = job.task.payload.chat.review === true;
+      if (!judging && answered) {
+        await tool(runner, 'release_job', { task_id: job.task.id, reason: '시험: 다음 회차' });
+        continue;
+      }
+      answered ||= !judging;
+      await tool(runner, 'submit_result', {
+        task_id: job.task.id,
+        request_id: randomUUID(),
+        status: 'done',
+        result: { text: judging ? PASS : text },
+      });
+    }
+    await drain();
+    if (mine.every((j) => j.task.payload.chat.review !== true) && answered && i > 0) break;
+  }
+  assert.ok(answered, '바깥 요청의 일이 빌려지지 않았다');
 }
 
 const chatOf = async (runId: string): Promise<string> => {
@@ -191,5 +241,44 @@ describe('바깥 요청 큐', () => {
       runs.items.map((r: Json) => r.status),
       ['running', 'cancelled', 'done'],
     );
+  });
+  test('조건 · 답 모양: 모르는 열쇠는 422, 모양이 틀린 답은 Moda가 한 번 더 고친다', async () => {
+    const p = await project();
+    const made = ok(await makeKey(p.id), 201);
+    const bad = await ask(made.token, {
+      output: { format: 'json', schema: { type: 'object', pattern: 'a+' } },
+    });
+    assert.equal(bad.status, 422, bad.text);
+    assert.equal(bad.json().reason, 'output_schema');
+    const textSchema = await ask(made.token, {
+      output: { format: 'text', schema: { type: 'object' } },
+    });
+    assert.equal(textSchema.status, 422, textSchema.text);
+
+    const schema = {
+      type: 'object',
+      required: ['title', 'tags'],
+      additionalProperties: false,
+      properties: {
+        title: { type: 'string', maxLength: 20 },
+        tags: { type: 'array', items: { type: 'string' } },
+      },
+    };
+    const run = ok(
+      await ask(made.token, {
+        doneWhen: ['제목은 20자 이하'],
+        mustNot: ['광고 문구'],
+        output: { format: 'json', schema },
+      }),
+      202,
+    );
+    const chatId = await chatOf(run.id);
+    await answer(chatId, '{"title":"요약"}');
+    const retry = ok(await ext('GET', `/runs/${run.id}`, made.token));
+    assert.equal(retry.status, 'running', '모양이 틀리면 고치는 회차가 열린다');
+    await answer(chatId, '{"title":"요약","tags":["뉴스"]}');
+    const done = ok(await ext('GET', `/runs/${run.id}`, made.token));
+    assert.equal(done.status, 'done', JSON.stringify(done));
+    assert.deepEqual(done.result.json, { title: '요약', tags: ['뉴스'] });
   });
 });

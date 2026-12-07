@@ -8,10 +8,21 @@ export interface ServiceKeySeat {
   readonly projectId: string;
 }
 
+/** 요청의 서명을 볼 재료 (X-Moida-Signature, 경로는 쿼리까지, 본문은 받은 글자 그대로 · 없으면 "") */
+export interface ServiceKeyProof {
+  readonly signature: string | null;
+  readonly method: string;
+  readonly path: string;
+  readonly body: string;
+}
+
 /** 키를 가진 모듈(task)이 주는 읽기. 요청마다 트랜잭션 밖에서 (Guard) */
 interface ServiceKeyHandle {
-  /** 살아 있는(끊지 않은) 키의 자리. 아니면 null. 마지막 사용도 여기서 적는다 */
-  open(token: string, now: Date): Promise<ServiceKeySeat | null>;
+  /**
+   * 살아 있는(끊지 않은) 키의 자리. 아니면 null. 서명이 맞지 않으면 던진다(401 bad_signature).
+   * 마지막 사용도 여기서 적는다
+   */
+  open(token: string, proof: ServiceKeyProof, now: Date): Promise<ServiceKeySeat | null>;
 }
 
 // 바깥 연결의 키 (docs/바깥연결.md, 2026-12-07): 요청자는 account의 ActorGuard가 정하는데 키는 프로젝트에 묶여 task에 있고
@@ -20,6 +31,8 @@ interface ServiceKeyHandle {
 export class ServiceKeys {
   /** 키의 앞부분 (기기 · 작업 · 작업장 토큰과 가른다) */
   static readonly PREFIX = 'moida_svc_';
+  /** 요청 서명의 머리글 (웹훅과 같은 모양 t=<초>,v1=<hex>) */
+  static readonly SIGNATURE = 'x-moida-signature';
   /** 키가 요청자가 되는 주소의 앞부분 */
   static readonly PATH = '/api/ext/';
   private handle: ServiceKeyHandle | null = null;
@@ -35,8 +48,12 @@ export class ServiceKeys {
   }
 
   /** 키의 요청자. 등록한 곳이 없거나 살아 있지 않으면 null (방문자와 같다) */
-  async actorFor(token: string, now: Date): Promise<ServiceKeyActor | null> {
-    const seat = this.handle ? await this.handle.open(token, now) : null;
+  async actorFor(
+    token: string,
+    proof: ServiceKeyProof,
+    now: Date,
+  ): Promise<ServiceKeyActor | null> {
+    const seat = this.handle ? await this.handle.open(token, proof, now) : null;
     return seat && new ServiceKeyActor(seat.spaceId, seat.keyId, seat.projectId);
   }
 }

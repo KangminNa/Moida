@@ -4,7 +4,7 @@ import { useRef, useState } from 'react';
 import { api } from '../../../_lib/client-api';
 import { useAction } from '../../../_lib/use-action';
 import { useServiceKeys } from '../../../_task/live';
-import type { ServiceKey, ServiceKeyMade, ServiceWebhookSecret } from '../../../_task/types';
+import type { ServiceKey, ServiceKeyMade, ServiceKeySecrets } from '../../../_task/types';
 import { CopyButton } from '../../../_ui/CopyButton';
 import { ServiceKeyCard } from './ServiceKeyCard';
 import { type ServiceKeyChanges, ServiceKeyForm } from './ServiceKeyForm';
@@ -14,13 +14,14 @@ const LIVE_MAX = 5;
 const CONFLICT = '이미 바뀐 키예요. 최신 내용을 다시 읽었어요';
 
 // 바깥 연결 (docs/바깥연결.md, 2026-12-07, 시안 ④): 따로 배포한 서비스가 키 하나로 Moda 에이전트에게 일을 맡긴다.
-// 요청은 키마다 큐에 쌓여 차례로 돌고, 결과는 GET · 웹훅으로 돌려준다. 키 원문 · 웹훅 비밀은 만든 이 화면에서 한 번
+// 요청은 서명(X-Moida-Signature)과 함께 와서 키마다 큐에 쌓여 차례로 돌고, 결과는 웹훅 POST로 돌려준다(GET은 다시 읽기).
+// 키 원문은 만든 이 화면에서 한 번, 서명 비밀은 서버 키에서 만들어 "서명 비밀 보기"로 다시 본다
 export function ProjectServicePanel({ projectId, open }: { projectId: string; open: boolean }) {
   const keys = useServiceKeys(projectId);
   const act = useAction();
   const [editing, setEditing] = useState<string | null>(null);
   const [made, setMade] = useState<ServiceKeyMade | null>(null);
-  const [secrets, setSecrets] = useState<Record<string, string>>({});
+  const [secrets, setSecrets] = useState<Record<string, ServiceKeySecrets>>({});
   const requestId = useRef<string | null>(null);
   const items = keys.data?.items ?? null;
   const endpoint = keys.data?.endpoint ?? made?.endpoint ?? null;
@@ -74,9 +75,9 @@ export function ProjectServicePanel({ projectId, open }: { projectId: string; op
 
   async function showSecret(id: string) {
     const reply = await act.run(id, () =>
-      api<ServiceWebhookSecret>('GET', `/api/service-keys/${id}/webhook-secret`),
+      api<ServiceKeySecrets>('GET', `/api/service-keys/${id}/secrets`),
     );
-    if (reply?.ok) setSecrets((s) => ({ ...s, [id]: reply.data.webhookSecret }));
+    if (reply?.ok) setSecrets((s) => ({ ...s, [id]: reply.data }));
   }
 
   return (
@@ -84,11 +85,13 @@ export function ProjectServicePanel({ projectId, open }: { projectId: string; op
       <section className="panel stack" aria-label="흐름">
         <b>흐름</b>
         <p className="mono">
-          바깥 서비스 → POST /api/ext/v1/runs → 큐 → Moda 에이전트 → 웹훅 · GET
+          바깥 서비스 → 서명한 POST /api/ext/v1/runs → 큐 → Moda 에이전트 → 검토 → 웹훅 POST
         </p>
         <small className="note">
-          요청은 키마다 차례로 돌고, 결과는 글 · JSON으로 돌려줘요. 보내기 · 배포는 바깥 서비스가
-          해요. 승인이 필요한 일은 하지 않고, API 키로 로그인한 엔진으로만 돌아요 (설정 › AI)
+          요청에 완료 조건(doneWhen) · 하지 말 것(mustNot) · 답 모양(output.schema)을 실으면 검토가
+          그 기준으로 봐요. 결과는 웹훅 본문에 다 실려 가고, GET은 놓친 것을 다시 읽을 때 써요.
+          보내기 · 배포는 바깥 서비스가 해요. 승인이 필요한 일은 하지 않고, API 키로 로그인한
+          엔진으로만 돌아요 (설정 › AI)
         </small>
         {endpoint && (
           <div className="row">
@@ -105,12 +108,15 @@ export function ProjectServicePanel({ projectId, open }: { projectId: string; op
         <section className="panel stack" aria-label="새 키">
           <b>{made.key.label}</b>
           <small className="note">
-            이 화면을 떠나면 다시 볼 수 없어요. 바깥 서비스의 비밀 저장소(GitHub Actions secrets ·
-            환경 변수)에 넣어 두세요
+            키는 이 화면을 떠나면 다시 볼 수 없어요. 키와 서명 비밀을 바깥 서비스의 비밀
+            저장소(GitHub Actions secrets · 환경 변수)에 넣어 두세요
           </small>
           <code className="pre-wrap">{made.token}</code>
           <div className="row">
             <CopyButton text={made.token} label="키 복사" />
+            {made.requestSecret && (
+              <CopyButton text={made.requestSecret} label="요청 서명 비밀 복사" />
+            )}
             {made.webhookSecret && <CopyButton text={made.webhookSecret} label="웹훅 비밀 복사" />}
           </div>
         </section>
@@ -135,7 +141,7 @@ export function ProjectServicePanel({ projectId, open }: { projectId: string; op
             <ServiceKeyCard
               key={k.id}
               line={k}
-              secret={secrets[k.id] ?? null}
+              secrets={secrets[k.id] ?? null}
               busy={act.busy !== null || !open}
               onEdit={() => setEditing(k.id)}
               onRevoke={() => revoke(k.id, k.label)}

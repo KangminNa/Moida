@@ -93,7 +93,7 @@ export { MemberSeats } from './directory/member-seats';
 export { type RoomImage, type RoomImageKept, RoomImages } from './directory/room-images';
 export { type RoomKeySeat, RoomKeys } from './directory/room-keys';
 export { RoomTalks } from './directory/room-talks';
-export { type ServiceKeySeat, ServiceKeys } from './directory/service-keys';
+export { type ServiceKeyProof, type ServiceKeySeat, ServiceKeys } from './directory/service-keys';
 export { ToolTextTrials } from './directory/tool-text-trials';
 export { FailedEventInput } from './failed-event/failed-event.input';
 export { FailedEventQuery } from './failed-event/failed-event.query';
