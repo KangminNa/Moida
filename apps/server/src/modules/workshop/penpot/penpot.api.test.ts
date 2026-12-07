@@ -170,6 +170,20 @@ class FakePenpot {
       });
       return { id, name: p.name };
     }
+    if (method === 'create-file') {
+      // room_design_new (2026-12-07): 프로젝트에 빈 파일
+      const made = {
+        id: randomUUID(),
+        name: String(p.name),
+        revn: 0,
+        modifiedAt: '',
+        thumbnailId: null,
+      };
+      const files = this.projects.get(String(p.projectId)) ?? [];
+      files.push(made);
+      this.projects.set(String(p.projectId), files);
+      return made;
+    }
     if (method === 'duplicate-file') {
       // W3f-1: 사본 파일 "<이름> · AI 제안"
       for (const files of this.projects.values())
@@ -730,6 +744,26 @@ describe('AI 디자인 도구 (W3f-1)', () => {
     });
     assert.ok(notDesign);
     assert.match(notDesignText, /Penpot/);
+
+    // 새 디자인을 Penpot에서 (room_design_new, 2026-12-07): 빈 파일 + 결과물 + AI 사본, 같은 request_id는 같은 파일
+    const requestId = randomUUID();
+    const [newError, made] = await call('room_design_new', { request_id: requestId, name: '랜딩' });
+    assert.ok(!newError, JSON.stringify(made));
+    const files = penpot.projects.get(params.get('project-id') ?? '') ?? [];
+    assert.equal(files.find((f) => f.id === made.file_id)?.name, '랜딩');
+    assert.equal(files.find((f) => f.id === made.copy_file_id)?.name, '랜딩 · AI 제안');
+    const [, again] = await call('room_design_new', { request_id: requestId, name: '랜딩' });
+    assert.deepEqual(again, made);
+    assert.equal(penpot.calls.filter((c) => c === 'create-file').length, 1, '파일은 한 번만');
+    const before = penpot.calls.filter((c) => c === 'duplicate-file').length;
+    const [, drew] = await call('room_design_code', { item_id: made.item_id, code: 'penpot.root' });
+    assert.equal(drew.ok, true);
+    assert.equal(
+      penpot.calls.filter((c) => c === 'duplicate-file').length,
+      before,
+      '사본을 다시 만들지 않는다',
+    );
+    assert.ok(String(opens.at(-1)).includes(`file-id=${made.copy_file_id}`));
   });
 });
 

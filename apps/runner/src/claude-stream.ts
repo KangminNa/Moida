@@ -5,6 +5,7 @@ import { LoopWatch } from './loop-watch';
 import { PlanWindow, RunEvent } from './progress';
 import { RunTranscript } from './run-transcript';
 import { RunUsage, UsageMeter } from './run-usage';
+import { ToolErrorText } from './tool-error-text';
 
 // claude -p --output-format stream-json의 줄을 실행 기록으로 바꾼다. 한 줄 = JSON 객체 하나.
 //   system(init)  →  붙은 MCP 서버를 본다
@@ -230,8 +231,10 @@ export class ClaudeStream implements AiStream {
       );
     const failed = results.filter((block) => block.flag('is_error'));
     for (const block of failed)
-      this.calls.failed(block.text('tool_use_id'), ClaudeStream.resultBody(block));
-    return failed.map((block) => new RunEvent(RunEvent.ERROR, ClaudeStream.resultBody(block), 0));
+      this.calls.failed(block.text('tool_use_id'), ToolErrorText.body(block));
+    return failed.map(
+      (block) => new RunEvent(RunEvent.ERROR, ToolErrorText.readable(ToolErrorText.body(block)), 0),
+    );
   }
 
   get connectorCalls(): readonly ConnectorCall[] {
@@ -360,16 +363,5 @@ export class ClaudeStream implements AiStream {
   private static describe(name: string, input: Json): string {
     const target = ClaudeStream.TARGETS.map((key) => input.text(key)).find((value) => value);
     return target ? `${ClaudeStream.shortName(name)} ${target}` : ClaudeStream.shortName(name);
-  }
-
-  /** tool_result의 content는 글이거나 블록 목록이다 */
-  private static resultBody(block: Json): string {
-    return (
-      block.text('content') ||
-      block
-        .list('content')
-        .map((part) => part.text('text'))
-        .join('\n')
-    );
   }
 }

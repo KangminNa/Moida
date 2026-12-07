@@ -377,10 +377,10 @@ describe('만들기 위임', () => {
 
     assert.equal(await lease(runner, subId), null, '칸이 아닌 러너는 빌리지 못한다');
     assert.ok(await lease(slot, subId), '칸이 빌린다');
-    const bytes = Buffer.from('# 문제\n# 해결\n# 숫자\n');
+    const bytes = Buffer.from('장,제목\n1,문제\n2,해결\n');
     const ticket = await mcp(slot, 'begin_upload', {
       task_id: subId,
-      name: '발표 개요.md',
+      name: '발표 개요.csv',
       size: bytes.length,
       sha256: sha(bytes),
     });
@@ -408,6 +408,6 @@ describe('만들기 위임', () => {
     assert.ok(back, '하위 작업이 끝나 대표가 깨어난다');
     const result = (back.subtask_results as Json[])[0] as Json;
     assert.equal(result.summary, '세 장 개요를 만들었어요');
-    assert.deepEqual(result.outputs, [{ id: output.id, name: '발표 개요.md', kind: output.kind }]);
+    assert.deepEqual(result.outputs, [{ id: output.id, name: '발표 개요.csv', kind: output.kind }]);
   });
 });

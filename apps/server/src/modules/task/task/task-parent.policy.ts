@@ -20,4 +20,18 @@ export class TaskParent {
     if (parent.depth + 1 > DelegationPolicy.DEPTH_MAX) return {};
     return { parent_id: parent.id, depth: parent.depth + 1 };
   }
+
+  /** 요청한 작업이 이 일을 기다리는가 (parentWaits, 2026-12-07): 붙였고 지금 돌고 있을 때만 */
+  static waits(
+    parent: Pick<TaskRow, 'id' | 'status'> | null,
+    under: { parent_id?: string },
+    parentWaits: boolean,
+  ): parent is Pick<TaskRow, 'id' | 'status'> {
+    return (
+      parentWaits &&
+      parent !== null &&
+      under.parent_id === parent.id &&
+      parent.status === Task.RUNNING
+    );
+  }
 }

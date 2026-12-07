@@ -329,6 +329,31 @@ export class PrReadView {
   }
 }
 
+/** PR의 바뀐 코드 (콘솔, 2026-12-07): 파일마다 더한 · 지운 줄 수와 통째 diff */
+export class PullDiffView {
+  constructor(
+    private readonly pull: Pick<PullRow, 'id' | 'url' | 'number' | 'status' | 'head_sha'>,
+    private readonly files: readonly Record<string, unknown>[],
+    private readonly diff: string,
+    private readonly truncated: boolean,
+  ) {}
+
+  toJSON() {
+    const p = this.pull;
+    return {
+      pull: { id: p.id, url: p.url, number: p.number, status: p.status, headSha: p.head_sha },
+      files: this.files.map((f) => ({
+        path: String(f.path ?? ''),
+        status: String(f.status ?? ''),
+        additions: Number(f.additions ?? 0),
+        deletions: Number(f.deletions ?? 0),
+      })),
+      diff: this.diff,
+      truncated: this.truncated,
+    };
+  }
+}
+
 /** 반복 작업이 GitHub로 옮길 검토 (서버 자신만) */
 export class PostQueueView {
   constructor(private readonly reviews: readonly object[]) {}
@@ -338,7 +363,7 @@ export class PostQueueView {
   }
 }
 
-/** code_analyze의 답 (에이전트에게, G4): 연 읽기 일의 요청 id. 결과는 그 일이 끝나면 작업 화면 · 작업에 */
+/** code_analyze의 답 (에이전트에게, G4): 연 읽기 일의 요청 id. 이 일은 분석이 끝날 때까지 기다리고, 끝나면 결과를 받는다 */
 export class AnalyzeOpenedView {
   constructor(private readonly requestId: string) {}
 
@@ -346,7 +371,7 @@ export class AnalyzeOpenedView {
     return {
       opened: true,
       request_id: this.requestId,
-      note: '읽기만 하는 코드 작업을 열었어요 (승인 · PR 없음). 끝나면 답(분석)이 그 작업의 결과로 남아요',
+      note: '읽기만 하는 코드 작업을 이 일 아래에 열었어요 (승인 · PR 없음). 이 일은 곧 분석을 기다리는 상태가 되고, 끝나면 깨어나 분석 결과를 받아요. 지금 답을 내거나 끝내지 말고 다른 맡길 일이 없으면 여기서 멈추세요',
     };
   }
 }

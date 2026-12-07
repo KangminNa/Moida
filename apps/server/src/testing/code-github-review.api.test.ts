@@ -275,6 +275,23 @@ describe('AI PR 검토 (K3b-2)', () => {
     assert.equal(other.ok, false);
   });
 
+  test('관리자는 PR 주소로 바뀐 코드를 본다 (2026-12-07). 이 공간의 PR이 아니면 404, 방문자는 못 본다', async () => {
+    const code = await codeJob();
+    await openPull(code, code.job, 511, SHA(511));
+    const url = `https://github.com/me/${code.name}/pull/511`;
+    const seen = ok(await api.get(`${BASE}/diff?url=${encodeURIComponent(url)}`, owner));
+    assert.equal((seen.pull as Json).number, 511);
+    assert.match(String(seen.diff), /const x = 1/);
+    assert.deepEqual(
+      (seen.files as Json[]).map((f) => [f.path, f.additions, f.deletions]),
+      [['src/a.ts', 1, 0]],
+    );
+    assert.equal(JSON.stringify(seen).includes(TOKEN), false, '토큰은 싣지 않는다');
+    const elsewhere = encodeURIComponent('https://github.com/other/repo/pull/1');
+    assert.equal((await api.get(`${BASE}/diff?url=${elsewhere}`, owner)).status, 404);
+    assert.notEqual((await api.get(`${BASE}/diff?url=${encodeURIComponent(url)}`)).status, 200);
+  });
+
   test('fix는 must · should가 있어야 받고, 회차 안이면 승인을 돌려보내 같은 코드 일이 다시 한다. 다음 회차 pass는 승인 카드로', async () => {
     const code = await codeJob();
     const first = await openPull(code, code.job, 502, SHA(502));

@@ -1,7 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool, type ToolAnswer } from '../../platform';
 import { DesignKeepService } from '../item/design-keep.service';
-import { DesignApiInput, DesignCodeInput, DesignKeepInput, DesignLookInput } from './design.input';
+import { DesignNewService } from '../item/design-new.service';
+import {
+  DesignApiInput,
+  DesignCodeInput,
+  DesignKeepInput,
+  DesignLookInput,
+  DesignNewInput,
+} from './design.input';
 import { DesignService } from './design.service';
 
 // AI의 Penpot 디자인 도구 (docs/작업장.md 14.7, W3f-1): 그 일 · 토큰의 작업에서, 고칠 권한 이상, 사본 파일에만.
@@ -126,5 +133,29 @@ export class RoomDesignKeepTool extends BaseTool {
 
   handle(actor: Actor, raw: unknown): Promise<ToolAnswer> {
     return this.service.keep(actor, DesignKeepInput.from(raw));
+  }
+}
+
+/** 디자인 작업에 빈 Penpot 파일 + AI 사본 만들기 (2026-12-07): 새 디자인을 HTML이 아니라 Penpot에서 */
+@Injectable()
+export class RoomDesignNewTool extends BaseTool {
+  readonly name = 'room_design_new';
+  readonly scope = Actor.AGENT;
+  override readonly orScope = Actor.ROOM_AI;
+  readonly readOnly = false;
+  readonly inputSchema = {
+    properties: {
+      request_id: { type: 'string', format: 'uuid' },
+      name: { type: 'string', minLength: 1, maxLength: DesignNewInput.NAME_MAX },
+    },
+    required: ['request_id', 'name'],
+  };
+
+  constructor(private readonly service: DesignNewService) {
+    super();
+  }
+
+  handle(actor: Actor, raw: unknown): Promise<ToolAnswer> {
+    return this.service.create(actor, DesignNewInput.from(raw));
   }
 }

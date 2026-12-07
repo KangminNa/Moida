@@ -284,6 +284,24 @@ describe('에이전트의 작업 도구 (W1b-3)', () => {
     assert.equal(opened.kind, 'code');
     assert.equal(opened.openedBy, 'agent');
     assert.equal((await tool(turn.run_token, 'room_open', args)).id, opened.id);
+    // 회차에 연 작업 카드 (2026-12-07): 그 회차에 연 작업이 대화 상세에 보인다
+    const detail = ok(await api.get(`/api/chats/${chat.id}`, owner)) as { turns: Json[] };
+    assert.deepEqual(detail.turns.at(-1)?.rooms, [
+      { id: opened.id, name: '결제 고치기', kind: 'code', state: 'active', link: null },
+    ]);
+    // PR 링크를 남기면 카드가 그 PR을 여는 곳으로 싣는다
+    const pr = 'https://github.com/acme/shop/pull/7';
+    ok(
+      await api.request('POST', `/api/rooms/${opened.id}/links`, owner, {
+        requestId: randomUUID(),
+        title: 'PR #7',
+        kind: 'pr',
+        url: pr,
+      }),
+      201,
+    );
+    const again = ok(await api.get(`/api/chats/${chat.id}`, owner)) as { turns: Json[] };
+    assert.equal((((again.turns.at(-1) as Json).rooms as Json[])[0] as Json).link, pr);
     const rooms = (await tool(turn.run_token, 'project_rooms', { project_id: project.id }))
       .rooms as Json[];
     assert.deepEqual(

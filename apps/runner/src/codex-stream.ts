@@ -5,6 +5,7 @@ import { LoopWatch } from './loop-watch';
 import { type PlanWindow, RunEvent } from './progress';
 import { RunTranscript } from './run-transcript';
 import { RunUsage, UsageMeter } from './run-usage';
+import { ToolErrorText } from './tool-error-text';
 
 // codex exec --json의 줄을 실행 기록으로 바꾼다. 한 줄 = 사건 하나 (Codex 0.164.0으로 확인한 모양).
 //   item.started  mcp_tool_call     →  read · write. 허락하지 않은 서버면 격리가 깨진 것
@@ -198,7 +199,9 @@ export class CodexStream implements AiStream {
     if (!CodexStream.failed(item)) return [];
     const why = item.child('error').text('message') || '도구가 실패했어요';
     this.calls.failed(item.text('server'), why);
-    return [new RunEvent(RunEvent.ERROR, `${item.text('tool')}: ${why}`, 0)];
+    return [
+      new RunEvent(RunEvent.ERROR, `${item.text('tool')}: ${ToolErrorText.readable(why)}`, 0),
+    ];
   }
 
   get connectorCalls(): readonly ConnectorCall[] {

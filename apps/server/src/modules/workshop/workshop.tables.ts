@@ -425,6 +425,7 @@ export interface RoomRow {
   retro: boolean;
   site_id: string | null;
   opened_by: RoomOpenedBy;
+  opened_task_id: string | null;
 }
 export type RoomNew = Partial<RoomRow> & Pick<RoomRow, 'id' | 'space_id' | 'kind' | 'name'>;
 

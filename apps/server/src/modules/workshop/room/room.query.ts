@@ -246,4 +246,47 @@ export class RoomQuery extends BaseQuery {
       WHERE id = ${roomId} AND space_id = ${spaceId} AND state = 'active'`;
     return row ? { projectId: row.project_id, siteId: row.site_id } : null;
   }
+
+  /** 일들이 연 작업 (회차에 연 작업 카드, 2026-12-07, platform JobRooms: task의 대화 상세). 연 순서대로 */
+  static async openedBy(
+    sql: Sql,
+    spaceId: string,
+    taskIds: readonly string[],
+    penpotUrl: (teamId: string, fileId: string) => string,
+  ): Promise<
+    { taskId: string; id: string; name: string; kind: string; state: string; link: string | null }[]
+  > {
+    // 여는 곳 (2026-12-07): 코드 작업은 마지막 링크 버전(PR), 디자인 작업은 적용하지 않은 마지막 AI 사본
+    const rows = await sql<
+      (Pick<RoomRow, 'id' | 'name' | 'kind' | 'state' | 'penpot_team_id'> & {
+        opened_task_id: string;
+        pr: string | null;
+        ai_file_id: string | null;
+      })[]
+    >`
+      SELECT r.id, r.name, r.kind, r.state, r.penpot_team_id, r.opened_task_id,
+        (SELECT v.link->>'url' FROM workshop.item_versions v
+           JOIN workshop.items i ON i.id = v.item_id
+          WHERE i.room_id = r.id AND v.link IS NOT NULL
+          ORDER BY v.created_at DESC, v.id DESC LIMIT 1) AS pr,
+        (SELECT d.ai_file_id FROM workshop.design_files d
+          WHERE d.room_id = r.id AND d.applied_at IS NULL
+          ORDER BY d.id DESC LIMIT 1) AS ai_file_id
+      FROM workshop.rooms r
+      WHERE r.space_id = ${spaceId} AND r.opened_task_id = ANY(${taskIds as string[]}::uuid[])
+      ORDER BY r.id`;
+    return rows.map((r) => ({
+      taskId: r.opened_task_id,
+      id: r.id,
+      name: r.name,
+      kind: r.kind,
+      state: r.state,
+      link:
+        r.kind === 'code'
+          ? r.pr
+          : r.kind === 'design' && r.ai_file_id && r.penpot_team_id
+            ? penpotUrl(r.penpot_team_id, r.ai_file_id)
+            : null,
+    }));
+  }
 }

@@ -171,8 +171,20 @@ describe('러너가 결과물을 올린다', () => {
       ['표지.png'],
     );
     // 앞부분에 표시가 없는 글자 파일은 이름으로
-    const md = await upload(taskId, '요약.md', Buffer.from('# 요약\n본문'));
-    assert.deepEqual([md.kind, md.mime], ['document', 'text/markdown']);
+    const md = await upload(taskId, '요약.csv', Buffer.from('항목,값\n본문,1'));
+    assert.deepEqual([md.kind, md.mime], ['sheet', 'text/csv']);
+    // 글 파일은 결과물로 받지 않는다: 답에 바로 쓴다 (2026-12-07)
+    for (const name of ['요약.md', '메모.txt']) {
+      const bytes = Buffer.from('# 글');
+      const refused = await mcp(runner, 'begin_upload', {
+        task_id: taskId,
+        name,
+        size: bytes.length,
+        sha256: sha(bytes),
+      });
+      assert.equal(refused.ok, false, name);
+      assert.match(JSON.stringify(refused.body), /답에 바로 써요/);
+    }
     // 이름이 png여도 내용이 HTML이면 그림으로 보지 않는다
     const fake = await upload(taskId, 'fake.png', Buffer.from('<script>alert(1)</script>'));
     assert.deepEqual(
@@ -258,7 +270,7 @@ describe('주인이 결과물을 본다', () => {
   before(async () => {
     taskId = await leased();
     image = await upload(taskId, '그림.png', png());
-    note = await upload(taskId, '메모.md', Buffer.from('<html><script>alert(1)</script>'));
+    note = await upload(taskId, '메모.csv', Buffer.from('<html><script>alert(1)</script>'));
   });
 
   test('내려받기는 늘 attachment + sandbox, 한글 이름은 filename*. 미리 보기는 앞부분으로 알아본 그림 · PDF · 영상만', async () => {
@@ -268,7 +280,7 @@ describe('주인이 결과물을 본다', () => {
     assert.equal(res.status, 200);
     const disposition = String(res.headers.get('content-disposition'));
     assert.match(disposition, /^attachment;/);
-    assert.match(disposition, /filename\*=UTF-8''%EB%A9%94%EB%AA%A8\.md/);
+    assert.match(disposition, /filename\*=UTF-8''%EB%A9%94%EB%AA%A8\.csv/);
     assert.match(String(res.headers.get('content-security-policy')), /sandbox/);
     assert.equal(res.headers.get('x-content-type-options'), 'nosniff');
     const inline = await fetch(`${api.baseUrl}/api/outputs/${image.id}/file?inline=1`, {
@@ -322,7 +334,7 @@ describe('주인이 결과물을 본다', () => {
     assert.match(
       String(md.headers.get('content-disposition')),
       /^attachment;/,
-      '이름이 .md면 HTML로 열지 않는다',
+      '이름이 .csv면 HTML로 열지 않는다',
     );
     assert.equal((await fetch(`${api.baseUrl}/api/outputs/${page.id}/file?view=1`)).status, 403);
   });
@@ -376,7 +388,7 @@ describe('주인이 결과물을 본다', () => {
     const task = ok(await api.get(`/api/tasks/${taskId}`, owner));
     assert.deepEqual(
       (task.outputs as Json[]).map((o) => o.name),
-      ['메모.md'],
+      ['메모.csv'],
       '작업 상세에는 휴지통 것이 없다',
     );
     const back = ok(
@@ -435,7 +447,7 @@ describe('바깥 AI 도구가 결과물을 읽는다 (list_outputs · get_output
 
   before(async () => {
     taskId = await leased();
-    doc = await upload(taskId, '보고서.md', Buffer.from('# 보고서\n결론은 이렇다'));
+    doc = await upload(taskId, '보고서.csv', Buffer.from('결론,이렇다'));
     picture = await upload(taskId, '사진.png', png());
     plain = await api.connectDevice(owner, 'outputs-plain');
     reader = await api.connectDevice(owner, 'outputs-reader', undefined, 'work');
@@ -452,7 +464,7 @@ describe('바깥 AI 도구가 결과물을 읽는다 (list_outputs · get_output
     const rows = body.outputs as Json[];
     assert.deepEqual(
       rows.map((r) => r.name),
-      ['사진.png', '보고서.md'],
+      ['사진.png', '보고서.csv'],
     );
     assert.equal(rows[1]?.link, `/admin/library/outputs?task=${taskId}`);
     assert.equal(body.next_cursor, null);
@@ -461,7 +473,7 @@ describe('바깥 AI 도구가 결과물을 읽는다 (list_outputs · get_output
   test('글자 파일은 내용까지, 그림은 내용 없이 까닭을. 없는 id는 오류', async () => {
     const text = await mcp(reader, 'get_output', { output_id: doc.id });
     assert.ok(text.ok, JSON.stringify(text.body));
-    assert.equal(text.body.text, '# 보고서\n결론은 이렇다');
+    assert.equal(text.body.text, '결론,이렇다');
     assert.equal(text.body.truncated, false);
     const image = await mcp(reader, 'get_output', { output_id: picture.id });
     assert.equal(image.body.text, null);

@@ -5,6 +5,7 @@ import { useLiveValue } from '../_lib/use-live';
 import { NewTabLink } from '../_ui/NewTabLink';
 import { ChangeLines } from './ChangeLines';
 import { share, TARGET_LABELS, tokens } from './labels';
+import { PullDiff } from './PullDiff';
 import { PullReviewNote } from './PullReviewNote';
 import type { Agent, Approval, CodeAsk, CodePull } from './types';
 
@@ -68,6 +69,7 @@ export function PullTarget({ approval }: { approval: Approval }) {
         </dd>
       </dl>
       {pull.review && <PullReviewNote review={pull.review} />}
+      <PullDiff url={pull.url} />
       {pull.mergeError && <p className="warn">머지하지 못함: {pull.mergeError}</p>}
     </section>
   );

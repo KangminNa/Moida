@@ -22,6 +22,19 @@ interface RoomHandle {
   ): Promise<(DraftVersion | null)[]>;
   /** 대화의 "이 파일" 참조 (콘솔 U4c): 보관하지 않은 디자인 작업의 Penpot 결과물. 없으면 null */
   designItems(sql: Sql, spaceId: string, ids: readonly string[]): Promise<(DesignItem | null)[]>;
+  /** 일들이 연 작업 (회차에 연 작업 카드, 2026-12-07). 연 순서대로 */
+  openedBy(sql: Sql, spaceId: string, taskIds: readonly string[]): Promise<OpenedRoom[]>;
+}
+
+/** 일이 연 작업 하나 (회차에 연 작업 카드) */
+export interface OpenedRoom {
+  taskId: string;
+  id: string;
+  name: string;
+  kind: string;
+  state: string;
+  /** 여는 곳: 코드는 PR, 디자인은 Penpot AI 사본 (2026-12-07) */
+  link: string | null;
 }
 
 /** 디자인 작업의 Penpot 결과물 하나 (콘솔 U4c) */
@@ -87,5 +100,12 @@ export class JobRooms {
     return this.handle
       ? this.handle.designItems(sql, spaceId, ids)
       : Promise.resolve(ids.map(() => null));
+  }
+
+  /** 일들이 연 작업. 등록한 곳이 없으면 빈 목록 */
+  openedBy(sql: Sql, spaceId: string, taskIds: readonly string[]): Promise<OpenedRoom[]> {
+    return this.handle && taskIds.length > 0
+      ? this.handle.openedBy(sql, spaceId, taskIds)
+      : Promise.resolve([]);
   }
 }

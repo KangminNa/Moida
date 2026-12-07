@@ -101,6 +101,13 @@
       "request_id": "같은 값으로 다시 보내면 처음 결과물을 돌려준다"
     }
   },
+  "room_design_new": {
+    "description": "디자인 작업에 새 디자인을 Penpot 파일로 시작한다: 그 작업의 Penpot 프로젝트에 빈 파일 <name>을 만들어 결과물(Penpot)로 남기고, 그릴 AI 사본 \"<name> · AI 제안\"도 함께 만든다. 답은 { item_id, file_id, copy_file_id, ai_file_url }이고 그 item_id로 room_design · room_design_code를 부른다. 이미 있는 Penpot 결과물을 고칠 때는 부르지 않는다. 같은 request_id는 같은 파일을 돌려준다. Penpot이 꺼졌으면 422 penpot_off · Moda가 연결되지 않았으면 moda_off · 디자인 작업이 아니면 not_design.",
+    "input": {
+      "request_id": "새 uuid. 다시 보낼 때는 같은 값",
+      "name": "파일 이름 (120자), 예: \"랜딩 페이지\""
+    }
+  },
   "room_design_comment": {
     "description": "원본 Penpot 파일의 보드 위 자리에 Moda 에이전트로 댓글을 남긴다. 같은 글이 작업의 댓글로도 남는다. 원본을 고치지 않고 의견만 남길 때 쓴다. 댓글은 지우지 않는다.",
     "input": {

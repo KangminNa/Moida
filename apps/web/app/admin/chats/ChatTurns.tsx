@@ -157,7 +157,7 @@ export function ChatTurns({
               />
               <Status turn={t} news={within} />
               <Reply turn={t} fold={(want !== null && want !== 'answer') || t.outputs.length > 0} />
-              <ChatOutputs outputs={t.outputs} />
+              <ChatOutputs outputs={t.outputs} rooms={t.rooms} />
               {roomId && t.status === 'done' && (
                 <OutputsToRoom roomId={roomId} outputs={t.outputs.filter((o) => !o.shot)} />
               )}

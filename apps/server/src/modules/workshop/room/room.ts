@@ -59,7 +59,7 @@ export class Room extends TableEntity<RoomRow, RoomNew> {
   private static readonly BUDGET_MAX = 1_000_000_000;
 
   static open(
-    fields: { spaceId: string; kind: string; by: RoomRow['opened_by'] },
+    fields: { spaceId: string; kind: string; by: RoomRow['opened_by']; task?: string | null },
     changes: Partial<Unchecked<RoomRow>>,
     now: Date,
   ): Room {
@@ -77,6 +77,7 @@ export class Room extends TableEntity<RoomRow, RoomNew> {
         state: 'active',
         talk_budget_micros: null,
         opened_by: fields.by,
+        opened_task_id: fields.task ?? null,
         created_at: now,
         updated_at: now,
       },

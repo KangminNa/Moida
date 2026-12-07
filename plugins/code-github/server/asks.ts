@@ -221,7 +221,9 @@ type AnalyzeInput = { requestId: string; repoId: string; question: string; roomI
 /**
  * code_analyze (작업 토큰, G4 저장소 분석 2026-12-06, docs/코드작업.md 9e): 저장소를 읽기만 하는 코드 작업을 바로 연다.
  * 승인이 없다: 고치지도 올리지도 않고(러너가 patch · push · PR을 하지 않는다, payload.code.read) 답(분석)만 남아서다.
- * 저장소 전체를 읽고 다른 코드 일과 겹쳐도 막지 않는다 (코어 CodeScope). 같은 에이전트의 같은 request_id는 작업 하나
+ * 저장소 전체를 읽고 다른 코드 일과 겹쳐도 막지 않는다 (코어 CodeScope). 같은 에이전트의 같은 request_id는 작업 하나.
+ * 연 일은 부른 에이전트의 작업 아래에 붙고 그 작업이 기다린다 (parentWaits, 2026-12-07): 대화의 진행에 보이고, 분석이 끝나면
+ * Moda가 깨어 결과를 받아 대화로 답한다 (전에는 따로 열려 "열었어요"로 회차가 끝났다)
  */
 export class AnalyzeRepo extends Command<AnalyzeInput> {
   readonly name = 'analyzeRepo';
@@ -248,6 +250,8 @@ export class AnalyzeRepo extends Command<AnalyzeInput> {
       codeTaskRequested(space, repo, requestId, `저장소 분석: ${input.question}`, ['.'], null, {
         read: true,
         roomId: input.roomId,
+        parentId: actor.runTask(),
+        parentWaits: true,
       }),
     );
     return new AnalyzeOpenedView(requestId);

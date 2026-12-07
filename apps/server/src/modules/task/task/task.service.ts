@@ -310,7 +310,8 @@ export class TaskService extends BaseService {
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);
       // 요청한 작업 아래에 붙인다 (TaskParent, 2026-12-07). 잠그는 순서: 위 작업 → 새 작업
-      const under = TaskParent.fields(spaceId, await tasks.lockParentRow(req.parentId));
+      const above = await tasks.lockParentRow(req.parentId);
+      const under = TaskParent.fields(spaceId, above);
       const { agent_id: agentId = null } = req.fields;
       if (agentId !== null) await new AgentRepository(tx).load(spaceId, agentId);
       // 담당을 비워 온 일: 역할이 정해진 종류는 그 역할 에이전트, 대표가 맡는 종류는 대표 (AgentEdit.assignee)
@@ -318,16 +319,20 @@ export class TaskService extends BaseService {
       const kind = String(req.fields.kind);
       const assigned =
         agentId !== null ? null : await new AgentEdit(tx, spaceId).assignee(kind, now);
-      const owned = Task.open(
-        spaceId,
-        req.requestId,
-        { ...req.fields, ...under, agent_id: assigned?.id ?? agentId },
-        now,
-      );
+      const fields = { ...req.fields, ...under, agent_id: assigned?.id ?? agentId };
+      const owned = Task.open(spaceId, req.requestId, fields, now);
       // 검토 일(PR 검토 code_review)은 만든 쪽과 다른 엔진으로 (K3b-2)
       if (assigned !== null && TaskKinds.roleOf(kind) !== null)
         await new ReviewEngine(tx, spaceId).pick(owned, req.fields.payload, assigned, now);
-      return (await tasks.insertOnce(owned)) ? owned : tasks.findByRequest(spaceId, req.requestId);
+      if (!(await tasks.insertOnce(owned))) return tasks.findByRequest(spaceId, req.requestId);
+      // 도구로 연 일을 요청한 작업이 기다린다 (parentWaits, 2026-12-07): 돌고 있으면 기다리게 해 러너가 AI를 끄고,
+      // 이 일이 끝나면 SubtaskSettledHandler가 깨운다. 이미 끝났으면 위에서 붙이지 않았다 (따로 돈다)
+      const parent = TaskParent.waits(above, under, req.parentWaits)
+        ? await tasks.lockById(above.id)
+        : null;
+      parent?.waitForSubtasks(...SubtaskWait.opened(now, String(req.fields.title)));
+      if (parent) await tasks.save(parent);
+      return owned;
     });
   }
 

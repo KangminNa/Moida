@@ -81,7 +81,9 @@ export class RoomService extends EntityService<Room> {
             `Moda 에이전트는 하루 ${RoomService.AGENT_DAILY}개까지 작업을 열어요`,
           ).because('room_daily');
       }
-      const room = Room.open({ spaceId, kind: req.kind, by }, req.fields, now);
+      // 연 일 (회차에 연 작업 카드, 2026-12-07): Moda의 대화 일이 연 작업이면 그 일을 적어 대화가 찾는다
+      const task = by === 'agent' ? actor.runTask() : null;
+      const room = Room.open({ spaceId, kind: req.kind, by, task }, req.fields, now);
       await repo.save(room);
       if (req.fromVersionId !== null) {
         // 열면서 넘기기 (H): 판의 작업에서 이 새 작업으로. 실패하면 작업도 열리지 않는다

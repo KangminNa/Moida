@@ -157,7 +157,6 @@ export function ChatForm({
 
   return (
     <form className="chat-compose" onSubmit={send}>
-      {blocked ? <p className="note">{blocked}</p> : hint && <p className="note">{hint}</p>}
       {problem && (
         <p className="error" role="alert">
           {problem}
@@ -244,6 +243,12 @@ export function ChatForm({
           </button>
         </div>
       </fieldset>
+      {/* 안내는 입력 상자 아래에: 위쪽은 투명하게 비쳐 지나가는 말풍선 · 진행 줄과 겹친다 (2026-12-07) */}
+      {blocked ? (
+        <p className="note chat-compose-hint">{blocked}</p>
+      ) : (
+        hint && <p className="note chat-compose-hint">{hint}</p>
+      )}
     </form>
   );
 }

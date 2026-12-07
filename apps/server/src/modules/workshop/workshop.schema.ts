@@ -333,6 +333,7 @@ export const rooms = workshopSchema.table('rooms', {
   retro: boolean('retro').notNull(),
   site_id: uuid('site_id'),
   opened_by: text('opened_by').$type<RoomOpenedBy>().notNull(),
+  opened_task_id: uuid('opened_task_id'),
 });
 
 /** workshop.suggestions */

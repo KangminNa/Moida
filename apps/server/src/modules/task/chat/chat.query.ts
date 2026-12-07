@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type Actor, BaseQuery, Database, NotFound } from '../../platform';
+import { type Actor, BaseQuery, Database, JobRooms, NotFound } from '../../platform';
 import { Approval } from '../approval/approval';
 import { Task } from '../task/task';
 import type { ApprovalRow, ChatRow, TaskRow } from '../task.tables';
@@ -14,6 +14,7 @@ import {
   ChatListView,
   type ChatOutputRow,
   type ChatPartnerRow,
+  type ChatRoomRow,
   type ChatTeamRow,
   type ChatTokenRow,
   type ChatTurnTaskRow,
@@ -44,6 +45,7 @@ export class ChatQuery extends BaseQuery {
   constructor(
     db: Database,
     private readonly updates: ChatUpdateQuery,
+    private readonly jobRooms: JobRooms,
   ) {
     super(db);
   }
@@ -86,7 +88,7 @@ export class ChatQuery extends BaseQuery {
     const [[partner], views, [board], news, automations, card, team, tokens] = await Promise.all([
       this.sql<ChatPartnerRow[]>`
         SELECT name, status, deleted_at FROM task.agents WHERE id = ${chat.agent_id}`,
-      this.turns(spaceId, ids).then((turns) => this.views(turns)),
+      this.turns(spaceId, ids).then((turns) => this.views(spaceId, turns)),
       this.updates.ownerBoard(actor, chat.id),
       this.news(chat.id),
       this.automations(spaceId, chat.id),
@@ -268,10 +270,36 @@ export class ChatQuery extends BaseQuery {
   }
 
   /** 회차마다 그 아래의 결과물 · 기다리는 결재를 붙인다 */
-  private async views(turns: readonly ChatTurnTaskRow[]): Promise<ChatTurnView[]> {
+  private async views(spaceId: string, turns: readonly ChatTurnTaskRow[]): Promise<ChatTurnView[]> {
     const roots = turns.map((t) => t.id);
-    const [outputs, approvals] = await Promise.all([this.outputs(roots), this.approvals(roots)]);
-    return turns.map((t) => new ChatTurnView(t, outputs, approvals));
+    const [outputs, approvals, rooms] = await Promise.all([
+      this.outputs(roots),
+      this.approvals(roots),
+      this.rooms(spaceId, roots),
+    ]);
+    return turns.map((t) => new ChatTurnView(t, outputs, approvals, rooms.get(t.id) ?? []));
+  }
+
+  /** 회차마다 그 아래(하위 작업 포함)의 일이 연 작업 (회차에 연 작업 카드, 2026-12-07). 작업은 workshop이 JobRooms로 준다 */
+  private async rooms(
+    spaceId: string,
+    roots: readonly string[],
+  ): Promise<Map<string, ChatRoomRow[]>> {
+    const byTurn = new Map<string, ChatRoomRow[]>();
+    if (roots.length === 0) return byTurn;
+    const tree = await this.sql<{ id: string; root: string }[]>`
+      WITH RECURSIVE tree AS (
+        SELECT id, id AS root FROM task.tasks WHERE id = ANY(${roots as string[]}::uuid[])
+        UNION ALL
+        SELECT c.id, tree.root FROM task.tasks c JOIN tree ON c.parent_id = tree.id)
+      SELECT id, root FROM tree`;
+    const rootOf = new Map(tree.map((r) => [r.id, r.root]));
+    const opened = await this.jobRooms.openedBy(this.sql, spaceId, [...rootOf.keys()]);
+    for (const { taskId, ...room } of opened) {
+      const root = rootOf.get(taskId);
+      if (root) byTurn.set(root, [...(byTurn.get(root) ?? []), room]);
+    }
+    return byTurn;
   }
 
   private turns(spaceId: string, ids: readonly string[]): Promise<ChatTurnTaskRow[]> {

@@ -43,6 +43,7 @@ export class OutputService extends EntityService<Output> {
   async beginUpload(actor: Actor, req: BeginUploadInput): Promise<UploadTicketView> {
     const run = await this.tasks.heldRun(actor, req.taskId);
     OutputPolicy.assertName(req.name);
+    if (!req.shot) OutputPolicy.assertDeliverable(req.name);
     const now = new Date();
     const ticket = new UploadTicket(
       run.space_id,

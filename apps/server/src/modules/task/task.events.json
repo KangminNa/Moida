@@ -15,7 +15,8 @@
         "baseVersion?",
         "agentId?",
         "priority?",
-        "parentId?"
+        "parentId?",
+        "parentWaits?"
       ],
       "from": ["vault", "plugin", "workshop"]
     },

@@ -86,6 +86,14 @@ export class PenpotGateway extends BaseGateway {
     return this.inviteToken(token, teamId, email);
   }
 
+  /** 빈 파일 만들기 (room_design_new, 2026-12-07: AI가 Penpot에서 새로 그릴 때) → 새 파일 id */
+  async createFile(token: string, projectId: string, name: string): Promise<string> {
+    const made = await this.rpc(token, 'create-file', { projectId, name: name.slice(0, 250) });
+    const id = String(made.id ?? '');
+    if (!PenpotGateway.UUID.test(id)) throw new ExternalFailure('Penpot이 파일을 만들지 않았어요');
+    return id;
+  }
+
   /** 파일 사본 (W3f-1: AI가 그리는 "<이름> · AI 제안", 같은 프로젝트에) → 새 파일 id */
   async duplicate(token: string, fileId: string, name: string): Promise<string> {
     const made = await this.rpc(token, 'duplicate-file', { fileId, name });

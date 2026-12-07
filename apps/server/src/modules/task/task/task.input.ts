@@ -26,6 +26,11 @@ export class CreateTaskInput extends BaseRequest {
     readonly fields: Omit<TaskNew, 'id' | 'space_id'>,
     /** 이 일을 요청한 작업 (일 요청 이벤트의 parentId, TaskParent 2026-12-07). 콘솔은 늘 null */
     readonly parentId: string | null = null,
+    /**
+     * 요청한 작업이 이 일을 기다리는가 (일 요청 이벤트의 parentWaits, 플러그인 API 0.34 2026-12-07): 붙이면서
+     * 돌고 있던 위 작업을 waiting(subtasks)으로. 에이전트가 도구로 연 일(code_analyze)이 끝나면 그 에이전트가 깨어 결과를 받는다
+     */
+    readonly parentWaits = false,
   ) {
     super();
   }
@@ -34,7 +39,8 @@ export class CreateTaskInput extends BaseRequest {
   static requested(raw: unknown): CreateTaskInput {
     const req = CreateTaskInput.from(raw);
     const parentId = BaseRequest.read(raw, (f) => CreateTaskInput.optionalUuid(f, raw, 'parentId'));
-    return new CreateTaskInput(req.requestId, req.fields, parentId);
+    const waits = (raw as { parentWaits?: unknown } | null)?.parentWaits === true;
+    return new CreateTaskInput(req.requestId, req.fields, parentId, parentId !== null && waits);
   }
 
   static from(raw: unknown): CreateTaskInput {

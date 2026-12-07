@@ -99,6 +99,18 @@ export class OutputPolicy {
       );
   }
 
+  /** 글 파일: 에이전트는 결과물로 내지 않고 답에 바로 쓴다 (2026-12-07) */
+  private static readonly PROSE = new Set(['md', 'markdown', 'txt']);
+
+  /**
+   * 에이전트가 낸 결과물인가 (2026-12-07, 기획서 결정 "파일은 요청할 때만"): 보고 · 조사 · 분석 같은 글은
+   * 결과물 파일이 아니라 대화의 답이다. 러너는 받지 않은 파일을 빼고 이어 간다. 관리자가 직접 올리는 파일은 보지 않는다
+   */
+  static assertDeliverable(name: string): void {
+    if (OutputPolicy.PROSE.has(OutputPolicy.extension(name)))
+      throw new RuleViolation(`글은 답에 바로 써요: ${name}`).because('write_in_answer');
+  }
+
   /** 종류. 앞부분으로 알아본 형식이 먼저다 */
   static kindOf(name: string, sniffed: string | null): OutputKind {
     const known = sniffed === null ? undefined : OutputPolicy.SNIFFED_KIND[sniffed];

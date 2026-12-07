@@ -61,6 +61,19 @@ export class SubtaskWait {
     ];
   }
 
+  /**
+   * 에이전트가 도구로 연 일(code_analyze의 저장소 분석, parentWaits 2026-12-07)을 기다리는 waitForSubtasks의 인자:
+   * 기한은 고를 수 있는 가장 긴 분, 맡기기 라운드로 세지 않는다
+   */
+  static opened(now: Date, title: string): [note: string, until: Date, now: Date, round: boolean] {
+    return [
+      `연 일을 기다려요: ${title}`.slice(0, 200),
+      SubtaskWait.until(now, SubtaskWait.MINUTES_MAX, []),
+      now,
+      false,
+    ];
+  }
+
   /** 끝나지 않은 하위 작업이 없는데 기다리면: 러너가 AI를 끈 뒤에 바로 깨운다 */
   static soon(now: Date): Date {
     return new Date(now.getTime() + SubtaskWait.GRACE_MS);

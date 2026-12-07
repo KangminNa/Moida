@@ -16,6 +16,7 @@ import {
 } from './operations';
 import { PrRead } from './pr-read';
 import { MapRequested } from './project-map';
+import { PullDiff } from './pull-diff';
 import { GetPull, ListPulls } from './pull-reads';
 import { RemoteRepos } from './remote-repos';
 import { ClaimPosts, ReportPost, ReviewPostJob } from './review-post';
@@ -61,6 +62,7 @@ export default class CodeGithubPlugin extends BasePlugin {
     const rounds = Number(moida.settings().get('reviewRounds') || '2');
     moida.onEvent('task.approval.requested', new OpenReview());
     moida.addOperation(new PrRead(forges));
+    moida.addOperation(new PullDiff(forges));
     moida.addOperation(new PrVerdict(Number.isInteger(rounds) ? rounds : 2));
     moida.addOperation(new ClaimPosts());
     moida.addOperation(new ReportPost());

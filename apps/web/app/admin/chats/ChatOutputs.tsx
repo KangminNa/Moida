@@ -4,6 +4,7 @@ import { ResultShotList } from '../../_task/ResultShotList';
 import { splitShots } from '../../_task/result-shots';
 import type { ChatTurn } from '../../_task/types';
 import { NewTabLink } from '../../_ui/NewTabLink';
+import { OpenedRooms } from './OpenedRooms';
 
 /** 대화 안에서 바로 보이는 결과물 종류: 서버가 파일 앞부분으로 알아본 그림 · 영상 (?inline=1이 받는 형식) */
 const MEDIA = ['image', 'video'];
@@ -12,8 +13,15 @@ const MEDIA = ['image', 'video'];
 // 그림은 답 아래에 바로 크게, 영상은 그 자리에서 재생한다. 누르면 새 탭에서 원본 크기로 (서버의 view=1).
 // 그 밖의 파일(문서 · 표 · HTML)은 지금처럼 이름 한 줄과 열기 · 내려받기.
 // 러너가 찍은 결과 화면(shot, 2026-11-29)은 맨 위에 따로 "결과 화면"으로
-export function ChatOutputs({ outputs }: { outputs: ChatTurn['outputs'] }) {
-  if (outputs.length === 0) return null;
+// 회차의 결과물과 그 회차에 연 작업 (2026-12-07)
+export function ChatOutputs({
+  outputs,
+  rooms,
+}: {
+  outputs: ChatTurn['outputs'];
+  rooms: ChatTurn['rooms'];
+}) {
+  if (outputs.length === 0) return <OpenedRooms rooms={rooms} />;
   const { shots, rest } = splitShots(outputs);
   const media = rest.filter((o) => MEDIA.includes(o.kind));
   const files = rest.filter((o) => !MEDIA.includes(o.kind));
@@ -51,6 +59,7 @@ export function ChatOutputs({ outputs }: { outputs: ChatTurn['outputs'] }) {
           ))}
         </ul>
       )}
+      <OpenedRooms rooms={rooms} />
     </>
   );
 }

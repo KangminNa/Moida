@@ -761,7 +761,7 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
 
   test('code_analyze (G4): 승인 없이 읽기만 하는 코드 작업(저장소 전체 · code.read · room_id)을 바로 열고, 같은 요청은 하나', async () => {
     const repo = await newRepo();
-    const { token } = await partnerToken();
+    const { token, taskId } = await partnerToken();
     const roomId = randomUUID();
     const args = {
       request_id: `analyze-${randomUUID().slice(0, 8)}`,
@@ -782,6 +782,12 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
     const code = task?.payload.code as Json;
     assert.deepEqual([code.read, code.paths], [true, ['.']]);
     assert.equal(task?.payload.room_id, roomId);
+    // 부른 일 아래에 붙고 그 일은 분석을 기다린다 (parentWaits 2026-12-07): 분석이 끝나면 깨어 결과를 받는다
+    const [child] = await api.service(Database).sql<{ id: string; parent_id: string | null }[]>`
+      SELECT id, parent_id FROM task.tasks WHERE request_id = ${String(opened.body.request_id)}`;
+    assert.equal(child?.parent_id, taskId, '부른 일 아래에 붙는다');
+    const waiting = ok(await api.get(`/api/tasks/${taskId}`, owner));
+    assert.deepEqual([waiting.status, waiting.waitReason], ['waiting', 'subtasks']);
     const approvals = ok(await api.get('/api/approvals?status=pending', owner)) as {
       approvals?: Json[];
     };
@@ -798,6 +804,17 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
     );
     const archived = await tool(token, 'code_analyze', { ...args, request_id: 'again' });
     assert.equal(archived.body.code, 'rule_violation');
+
+    const row = ok(await api.get(`/api/tasks/${child?.id}`, owner));
+    ok(
+      await api.request('POST', `/api/tasks/${child?.id}/cancel`, owner, { version: row.version }),
+    );
+    await drain();
+    assert.equal(
+      ok(await api.get(`/api/tasks/${taskId}`, owner)).status,
+      'queued',
+      '분석이 끝나면 부른 일이 깨어난다',
+    );
   });
 
   test('요청 보기는 주인만 (방문자 · write 기기는 못 본다)', async () => {

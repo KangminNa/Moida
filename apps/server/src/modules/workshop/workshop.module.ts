@@ -29,6 +29,7 @@ import { CardQuery } from './item/card.query';
 import { CardService } from './item/card.service';
 import { CardRenderGateway } from './item/card-render.gateway';
 import { DesignKeepService } from './item/design-keep.service';
+import { DesignNewService } from './item/design-new.service';
 import { ExportController } from './item/export.api';
 import { ItemController } from './item/item.api';
 import { ItemQuery } from './item/item.query';
@@ -148,6 +149,7 @@ import { WorkshopTools } from './workshop-tools';
     DesignService,
     DesignTabGateway,
     DesignKeepService,
+    DesignNewService,
     PageKeepService,
     PenpotSettingService,
     PenpotSyncService,
@@ -198,6 +200,7 @@ export class WorkshopModule implements OnModuleInit {
     private readonly templateCheck: TemplateCheckHandler,
     private readonly roomImages: RoomImages,
     private readonly pageKeep: PageKeepService,
+    private readonly penpot: PenpotGateway,
   ) {}
 
   onModuleInit(): void {
@@ -228,6 +231,9 @@ export class WorkshopModule implements OnModuleInit {
       // 시안 고르기 (G3): Moda가 offer_drafts에 낸 Penpot 시안 버전을 task가 묻는다
       draftVersions: (sql, spaceId, ids) => RoomBoardQuery.draftVersions(sql, spaceId, ids),
       designItems: (sql, spaceId, ids) => RoomBoardQuery.designItems(sql, spaceId, ids),
+      // 회차에 연 작업 카드 (2026-12-07): 대화 상세가 회차 아래 일들이 연 작업을 묻는다
+      openedBy: (sql, spaceId, ids) =>
+        RoomQuery.openedBy(sql, spaceId, ids, (team, file) => this.penpot.workspaceUrl(team, file)),
     });
     // 회원의 AI 토큰 (W3d): account의 ActorGuard가 /mcp에서 토큰의 자리를 묻는다
     // 검토 먼저 (W3e-2): 버전이 저장되면 줄 세우고, 때가 되면 검토 에이전트의 일을 연다

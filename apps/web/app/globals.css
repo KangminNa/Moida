@@ -2061,6 +2061,12 @@ textarea.input {
   background: linear-gradient(transparent, var(--bg) 24px);
 }
 
+/* 입력 상자 아래의 안내 한 줄 (일하는 중 · 막힘) */
+.chat-compose-hint {
+  margin: 0;
+  font-size: 0.8125rem;
+}
+
 /* 입력 상자: 둥근 상자 안에 글 칸과 도구 줄 */
 .chat-box {
   display: flex;
@@ -4535,6 +4541,122 @@ button.moda-chip {
   margin: 0;
   color: var(--muted);
   font-size: 0.8125rem;
+}
+
+/* 회차에 연 작업 카드 (2026-12-07) */
+.chat-rooms {
+  display: grid;
+  gap: 4px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-rooms li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: var(--radius);
+  background: var(--subtle);
+  font-size: 0.875rem;
+}
+
+.chat-rooms-kind,
+.chat-rooms-state {
+  color: var(--muted);
+}
+
+.chat-rooms-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-rooms li {
+  flex-wrap: wrap;
+}
+
+/* PR의 바뀐 코드 (2026-12-07): 대화의 코드 작업 카드 · 머지 승인 카드 */
+.code-diff-box {
+  flex-basis: 100%;
+  display: grid;
+  justify-items: start;
+  gap: 6px;
+  min-width: 0;
+}
+
+.code-diff {
+  display: grid;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+}
+
+.code-diff-sum {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.code-diff-add {
+  color: var(--fg);
+}
+
+.code-diff-del {
+  color: var(--muted);
+}
+
+.code-diff details {
+  border-radius: var(--radius);
+  background: var(--bg);
+  min-width: 0;
+}
+
+.code-diff summary {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 10px;
+  cursor: pointer;
+  font-size: 0.8125rem;
+}
+
+.code-diff-path {
+  flex: 1;
+  min-width: 0;
+  font-family: var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.code-diff pre {
+  margin: 0;
+  padding: 6px 0;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  overflow-x: auto;
+}
+
+.code-diff pre span {
+  display: block;
+  padding: 0 10px;
+  white-space: pre;
+}
+
+.code-diff pre .add {
+  background: var(--diff-add);
+}
+
+.code-diff pre .del {
+  background: var(--diff-del);
+  color: var(--muted);
+}
+
+.code-diff pre .hunk {
+  color: var(--faint);
 }
 
 /* 답 칸의 상태 한 줄 (F2): 회차가 도는 동안 대표가 지금 하는 일 */

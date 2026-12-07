@@ -46,6 +46,8 @@
 //     그림 하나를 파일 결과물로 남긴다 (RoomImages, 작업을 가진 workshop이 등록). 같은 requestId는 한 번만 (browser-tabs의 browser_read_keep)
 // 0.33 (2026-12-07, 코드작업.md 9f): 일 요청 이벤트(task.task.requested)의 parentId — 요청한 작업 아래에 연다(같은 공간의 끝나지 않은 작업).
 //     결과 이벤트의 awaitsSubtask(outcome continue와 함께) — 승인을 올린 작업이 대기열 대신 그 하위 작업을 기다린다 (code-github의 코드 작업 열기)
+// 0.34 (2026-12-07, 코드작업.md 9e): 일 요청 이벤트의 parentWaits(parentId와 함께) — 에이전트가 도구로 연 일을 그 에이전트의 작업이
+//     기다린다 (돌고 있으면 waiting(subtasks), 끝나면 깨어 결과를 받는다. code-github의 code_analyze)
 export {
   ActionResult,
   Actor,

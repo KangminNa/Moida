@@ -49,6 +49,10 @@ export type ReviewStage = { stage: string; ok: boolean; notes: string[]; score: 
 export type ReviewTrail = { passed: boolean; stopped: string | null; rounds: ReviewStage[][] };
 /** 회차(맨 위 작업 root)와 그 아래에서 기다리는 결재 */
 export type ChatApprovalRow = Pick<ApprovalRow, 'id'> & { root: string };
+/** 회차 아래 일이 연 작업 (workshop이 platform JobRooms로 준다, 2026-12-07) */
+export type ChatRoomRow = Record<'id' | 'name' | 'kind' | 'state', string> & {
+  link: string | null;
+};
 /** 소식 한 줄과 남긴 에이전트의 이름 */
 export type ChatUpdateLine = ChatUpdateRow & { agent: string | null };
 /**
@@ -57,11 +61,9 @@ export type ChatUpdateLine = ChatUpdateRow & { agent: string | null };
  */
 export type ChatBoardRow = ChatRow & { partner: string | null; state: string; active: number };
 /** 이 대화에서 시작해 아직 끝나지 않은 작업 하나 (팀이 동시에 일하는 칸, 2026-11-15) */
-export type ChatTeamRow = Pick<TaskRow, 'id' | 'agent_id' | 'title' | 'status' | 'parent_id'> &
-  Pick<
-    ChatTurnTaskRow,
-    'wait_reason' | 'wait_until' | 'created_at' | 'last_event' | 'kind' | 'version'
-  > &
+export type ChatTeamRow = Pick<ChatTurnTaskRow, 'id' | 'agent_id' | 'title' | 'status' | 'kind'> &
+  Pick<ChatTurnTaskRow, 'parent_id' | 'wait_reason' | 'wait_until' | 'created_at' | 'version'> &
+  Pick<ChatTurnTaskRow, 'last_event'> &
   Pick<ChatUpdateLine, 'agent'> & {
     /**
      * 지금 단계 (2026-11-26 에이전트 진행 단계): lease 빌리기를 기다림 · prepare 빌려 준비 중(이번 실행의 기록 없음) · run 실행(기록이 쌓임,
@@ -173,6 +175,7 @@ export class ChatTurnView {
     private readonly t: Readonly<ChatTurnTaskRow>,
     private readonly outputs: readonly ChatOutputRow[],
     private readonly approvals: readonly ChatApprovalRow[],
+    private readonly rooms: readonly ChatRoomRow[],
   ) {}
 
   toJSON() {
@@ -213,6 +216,8 @@ export class ChatTurnView {
         .filter((o) => o.root === this.t.id)
         .map((o) => ({ id: o.id, name: o.name, kind: o.kind, shot: o.shot })),
       approvalIds: this.approvals.filter((a) => a.root === this.t.id).map((a) => a.id),
+      /** 이 회차에서 연 작업 (2026-12-07): 대화에 카드로, 누르면 그 작업으로 */
+      rooms: this.rooms,
     };
   }
 }

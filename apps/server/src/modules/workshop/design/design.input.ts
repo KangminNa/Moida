@@ -92,3 +92,22 @@ export class DesignKeepInput extends BaseRequest {
     );
   }
 }
+
+/** room_design_new { request_id, name }: 디자인 작업에 빈 Penpot 파일과 AI 사본을 만든다 (2026-12-07) */
+export class DesignNewInput extends BaseRequest {
+  static readonly NAME_MAX = 120;
+
+  private constructor(
+    readonly requestId: string,
+    readonly name: string,
+  ) {
+    super();
+  }
+
+  static from(raw: unknown): DesignNewInput {
+    return BaseRequest.read(
+      raw,
+      (f) => new DesignNewInput(f.uuid('request_id'), f.text('name', DesignNewInput.NAME_MAX)),
+    );
+  }
+}
