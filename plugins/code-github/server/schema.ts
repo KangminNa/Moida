@@ -4,7 +4,7 @@
 import { TableColumns } from '../../../apps/server/src/plugin-api';
 
 const { bigint, boolean, integer, jsonb, pgSchema, text, timestamp, uuid } = TableColumns;
-import type { PullCi, PullReviewNext, PullReviewPostState, PullReviewState, PullReviewVerdict, PullStatus, TaskAskStatus } from './tables';
+import type { PullCi, PullReviewNext, PullReviewPostState, PullReviewState, PullReviewVerdict, PullStatus, RepoAskKind, RepoAskStatus, TaskAskStatus } from './tables';
 
 const codeGithubSchema = pgSchema('code_github');
 
@@ -55,6 +55,27 @@ export const pulls = codeGithubSchema.table('pulls', {
   spec: text('spec').notNull(),
   work_item_id: uuid('work_item_id'),
   summary_comment_id: bigint('summary_comment_id', { mode: 'number' }),
+});
+
+/** code_github.repo_asks */
+export const repoAsks = codeGithubSchema.table('repo_asks', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  asked_by: uuid('asked_by').notNull(),
+  request_id: text('request_id').notNull(),
+  kind: text('kind').$type<RepoAskKind>().notNull(),
+  project_id: uuid('project_id').notNull(),
+  name: text('name').notNull(),
+  description: text('description').notNull(),
+  private: boolean('private').notNull(),
+  repo_id: uuid('repo_id'),
+  status: text('status').$type<RepoAskStatus>().notNull(),
+  approval_id: uuid('approval_id'),
+  claimed_at: timestamp('claimed_at', { withTimezone: true }),
+  error: text('error'),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
 });
 
 /** code_github.repos */

@@ -268,6 +268,21 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
     );
   }
 
+  /**
+   * 저장소 잇기 (2026-12-07, docs/코드작업.md 9h): Moda가 대화에서 찾거나 만든 저장소를 잇는다.
+   * 비었으면 잇고, 같으면 그대로, 다른 저장소가 이어져 있으면 사람이 승인한 바꾸기(replace)일 때만 바꾼다 (원칙 3)
+   */
+  linkRepo(repoId: string, replace: boolean, now: Date): 'linked' | 'same' | 'taken' {
+    if (this.archived) throw new RuleViolation('보관한 프로젝트예요');
+    const current = this.row.repo_id ?? null;
+    if (current === repoId) return 'same';
+    if (current !== null && !replace) return 'taken';
+    this.accept({ repo_id: repoId }, Project.RULES);
+    this.put('updated_at', now);
+    this.record(this.changed());
+    return 'linked';
+  }
+
   /** 관리자의 보관 (앱 프로젝트는 2026-12-05 S9에 앱과 함께 코드를 지웠다: 남은 줄도 보관할 수 있다) */
   archive(now: Date): void {
     if (this.archived) return;

@@ -24,6 +24,9 @@ test('프로젝트 · 저장소를 그리고, 저장소가 없으면 저장소 �
   );
   assert.ok(plain);
   assert.equal(plain.part(PACK).includes('repo_id'), false);
+  // 저장소가 없으면 Moda가 먼저 잇는다 (2026-12-07 GitHub 연결을 대화로)
+  assert.match(plain.part(PACK), /github_repos/);
+  assert.equal(part.includes('github_repos'), false);
 
   assert.equal(JobHere.from(Json.of({ here: null })), null);
   assert.equal(JobHere.from(Json.of({})), null);

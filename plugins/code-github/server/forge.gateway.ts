@@ -40,6 +40,8 @@ export class ForgeGateway extends BaseGateway {
   /** https://<호스트>/<owner>/<이름>[.git] */
   private static readonly REPO = /^https?:\/\/[^/@\s]+\/([^/\s]+)\/([^/\s]+?)(?:\.git)?$/;
   private static readonly URL_MAX = 500;
+  /** owner/이름 (GitHub의 글자만) */
+  static readonly FULL_NAME = /^[A-Za-z0-9-]{1,39}\/[A-Za-z0-9._-]{1,100}$/;
   /** 저장소 목록은 100개씩 이만큼만 (300개) */
   private static readonly PAGES = 3;
   /** check run의 결과 중 통과로 보는 것 */
@@ -135,6 +137,47 @@ export class ForgeGateway extends BaseGateway {
     return found;
   }
 
+  /** 저장소 하나 (owner/이름). 토큰으로 보이지 않으면 ForgeRefused(404) */
+  async repo(fullName: string): Promise<RemoteRepo> {
+    if (!ForgeGateway.FULL_NAME.test(fullName))
+      throw new ForgeRefused(`저장소 이름은 owner/이름 모양이에요: ${fullName}`);
+    return this.remoteOf((await this.request('GET', `/repos/${fullName}`)) as Json);
+  }
+
+  /**
+   * 토큰 주인의 계정에 새 저장소 (2026-12-07 GitHub 연결을 대화로). README 하나로 시작해 기본 가지가 생긴다.
+   * 같은 이름이 이미 있으면(앞 차례에 만들고 적지 못한 것) 그 저장소를 돌려준다: 다시 해도 같다
+   */
+  async createRepo(name: string, description: string, isPrivate: boolean): Promise<RemoteRepo> {
+    try {
+      return this.remoteOf(
+        (await this.request('POST', '/user/repos', {
+          name,
+          description,
+          private: isPrivate,
+          auto_init: true,
+        })) as Json,
+      );
+    } catch (error) {
+      if (!(error instanceof ForgeRefused) || !/already exists/i.test(error.message)) throw error;
+      const me = (await this.request('GET', '/user')) as Json;
+      return this.repo(`${String(me.login ?? '')}/${name}`);
+    }
+  }
+
+  private remoteOf(r: Json): RemoteRepo {
+    const url = String(r.html_url ?? '');
+    if (!/^https:\/\/\S+$/.test(url) || url.length > ForgeGateway.URL_MAX)
+      throw new ForgeRefused('GitHub가 준 저장소 주소가 https가 아니에요');
+    return new RemoteRepo(
+      String(r.full_name ?? ''),
+      url,
+      String(r.default_branch ?? 'main'),
+      r.private === true,
+      r.pushed_at ? String(r.pushed_at) : null,
+    );
+  }
+
   protected repoPath(repoUrl: string): string {
     const found = ForgeGateway.REPO.exec(repoUrl);
     if (!found) throw new ForgeRefused(`저장소 주소가 아니에요: ${repoUrl}`);
@@ -177,13 +220,22 @@ export class ForgeGateway extends BaseGateway {
     if (!answer.ok) {
       let message = answer.text.slice(0, 200);
       try {
-        message = String((JSON.parse(answer.text) as Json).message ?? message);
+        const json = JSON.parse(answer.text) as Json;
+        // 422는 까닭이 errors[].message에 있다 (저장소 만들기의 "name already exists on this account")
+        const reasons = (Array.isArray(json.errors) ? json.errors : [])
+          .map((e) => String((e as Json).message ?? ''))
+          .filter(Boolean);
+        message = [String(json.message ?? message), ...reasons].join(' ').slice(0, 300);
       } catch {
         // JSON이 아닌 답
       }
       if (answer.status === 401)
         throw new ForgeRefused(
           `${this.name}이 토큰을 받지 않아요. 설정 › 연결 › MCP의 GitHub 토큰을 확인해 주세요`,
+        );
+      if (answer.status === 403 && method === 'POST' && path === '/user/repos')
+        throw new ForgeRefused(
+          'GitHub 토큰에 저장소 만들기 권한이 없어요. 토큰의 Administration을 Read and write로 더해 주세요',
         );
       throw new ForgeRefused(`${this.name} ${method} ${answer.status}: ${message}`);
     }

@@ -6,7 +6,14 @@
       "schemas": ["platform"],
       "registries": {
         "provides": ["settings"],
-        "asks": ["credentials", "leases", "plugin-approvals", "plugin-chats", "room-images"]
+        "asks": [
+          "credentials",
+          "leases",
+          "plugin-approvals",
+          "plugin-chats",
+          "project-repos",
+          "room-images"
+        ]
       }
     },
     "account": {
@@ -35,6 +42,7 @@
           "leases",
           "plugin-approvals",
           "plugin-chats",
+          "project-repos",
           "room-talks",
           "run-records",
           "service-keys",

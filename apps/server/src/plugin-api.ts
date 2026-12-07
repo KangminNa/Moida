@@ -48,6 +48,9 @@
 //     결과 이벤트의 awaitsSubtask(outcome continue와 함께) — 승인을 올린 작업이 대기열 대신 그 하위 작업을 기다린다 (code-github의 코드 작업 열기)
 // 0.34 (2026-12-07, 코드작업.md 9e): 일 요청 이벤트의 parentWaits(parentId와 함께) — 에이전트가 도구로 연 일을 그 에이전트의 작업이
 //     기다린다 (돌고 있으면 waiting(subtasks), 끝나면 깨어 결과를 받는다. code-github의 code_analyze)
+// 0.35 (2026-12-07, 코드작업.md 9h): work.projectHere() · work.linkProjectRepo(공간, 프로젝트, 저장소 id, replace) (uses의 project:repo) —
+//     에이전트의 일이 가리키는 프로젝트를 보고, 쓰기 동작의 트랜잭션에서 거기 저장소를 잇는다. 다른 저장소가 이어져 있으면
+//     replace(사람이 승인한 바꾸기)일 때만 바꾸고 아니면 taken (ProjectRepos, 프로젝트를 가진 task가 등록. code-github의 repo_link)
 export {
   ActionResult,
   Actor,
@@ -80,6 +83,8 @@ export {
   type PluginContext,
   type PluginCredential,
   type PluginSource,
+  type ProjectHere,
+  type ProjectLinked,
   Read,
   type RequestFields,
   type RowOf,

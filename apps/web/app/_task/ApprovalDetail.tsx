@@ -6,7 +6,7 @@ import { api } from '../_lib/client-api';
 import { useAction } from '../_lib/use-action';
 import { useLiveValue } from '../_lib/use-live';
 import { Stamps } from './ApprovalStamps';
-import { AskTarget, LimitTarget, OtherTarget, PullTarget } from './ApprovalTargets';
+import { AskTarget, LimitTarget, OtherTarget, PullTarget, RepoAskTarget } from './ApprovalTargets';
 import { ClickTarget, LoginDecide, LoginTarget, PlanTarget } from './BrowserApproval';
 import { ChatCardApproval } from './ChatCardApproval';
 import { DecisionDecide, DecisionTarget } from './DecisionApproval';
@@ -104,6 +104,8 @@ function Loaded({
         <PullTarget approval={a} />
       ) : a.action === START_CODE ? (
         <AskTarget approval={a} />
+      ) : a.target.kind === 'code_github_repo_ask' ? (
+        <RepoAskTarget approval={a} />
       ) : a.action === PUBLISH_SITE && a.target.kind === 'browser_click_plan' ? (
         <PlanTarget approval={a} />
       ) : a.action === PUBLISH_SITE ? (

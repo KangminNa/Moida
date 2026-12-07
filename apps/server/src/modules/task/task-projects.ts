@@ -1,15 +1,16 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { SettingKinds } from '../platform';
+import { ProjectRepos, SettingKinds } from '../platform';
 import { ProjectController } from './project/project.api';
 import { ProjectQuery } from './project/project.query';
 import { ProjectService } from './project/project.service';
 import { ProjectActivityQuery } from './project/project-activity.query';
 import { ProjectBoardQuery } from './project/project-board.query';
 import { ProjectMapEdit } from './project/project-map-edit';
+import { ProjectRepoLink } from './project/project-repo-link';
 
 // 프로젝트 (docs/운영.md 13.2, P1)를 모듈에 잇는다 (task.module이 길어지지 않게 TaskProfile처럼 따로):
 // 관리자의 콘솔(api/projects), AI의 읽기(MCP projects · project),
-// 프로젝트 대화의 일에 지도 싣기(JobService → next_jobs의 project)
+// 프로젝트 대화의 일에 지도 싣기(JobService → next_jobs의 project), 기능 패키지의 저장소 잇기(ProjectRepos)
 @Injectable()
 export class TaskProjects implements OnModuleInit {
   static readonly PROVIDERS = [
@@ -25,6 +26,7 @@ export class TaskProjects implements OnModuleInit {
     private readonly kinds: SettingKinds,
     private readonly query: ProjectQuery,
     private readonly projects: ProjectService,
+    private readonly repos: ProjectRepos,
   ) {}
 
   onModuleInit(): void {
@@ -35,6 +37,13 @@ export class TaskProjects implements OnModuleInit {
       current: (a, c) => this.query.mapNow(a, c.targetId),
       rehearse: (a, c) => this.projects.rehearseSetting(a, c),
       apply: (a, c) => this.projects.applySetting(a, c),
+    });
+    // 프로젝트에 저장소 잇기 (플러그인 API 0.35, 2026-12-07): code-github가 Moda의 대화에서 찾거나 만든 저장소
+    const link = new ProjectRepoLink(this.query);
+    this.repos.register({
+      here: (actor) => link.here(actor),
+      link: (sql, spaceId, projectId, repoId, replace) =>
+        link.link(sql, spaceId, projectId, repoId, replace),
     });
   }
 }

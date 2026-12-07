@@ -6,6 +6,8 @@ import { Database, type Listener } from '../base/database';
 import { DomainEvent } from '../base/event';
 import { Outbox } from '../base/outbox';
 import { Trace } from '../base/trace';
+import { ProjectRepos } from '../directory/project-repos';
+import { RoomImages } from '../directory/room-images';
 import { FailedEvent } from '../failed-event/failed-event';
 import { Notices } from '../notice/notices';
 import type { OutboxRow } from '../platform.tables';
@@ -15,6 +17,7 @@ import { PluginApprovals } from '../plugin/plugin-approvals';
 import { PluginChats } from '../plugin/plugin-chats';
 import type { ScheduledJob } from '../plugin/plugin-context';
 import { PluginRegistry } from '../plugin/plugin-registry';
+import { PluginSources } from '../plugin/plugin-sources';
 import { CoreWorkers } from './core-workers';
 import { WorkScheduler } from './work-scheduler';
 
@@ -68,8 +71,20 @@ export class OutboxWorker implements OnApplicationShutdown {
     chats: PluginChats = new PluginChats(),
     /** 패키지 동작의 결재 거두기 (플러그인 API 0.21): task가 등록한 것과 같은 하나 */
     approvals: PluginApprovals = new PluginApprovals(),
+    /** 패키지 동작의 그림 남기기 · 프로젝트 저장소 (0.32 · 0.35): 등록한 모듈의 것과 같은 하나 */
+    images: RoomImages = new RoomImages(),
+    projectRepos: ProjectRepos = new ProjectRepos(),
   ) {
-    this.packages = new PackageService(db, registry, leases, chats, approvals);
+    this.packages = new PackageService(
+      db,
+      registry,
+      leases,
+      chats,
+      approvals,
+      new PluginSources(),
+      images,
+      projectRepos,
+    );
   }
 
   /** 듣기를 시작한다. 들으면(onReady) 한 번 다 돈다. 처음 듣기가 실패해도 한 번은 돌고, 듣기는 뒤에서 다시 시도된다 */

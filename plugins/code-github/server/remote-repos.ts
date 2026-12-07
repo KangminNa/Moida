@@ -55,7 +55,7 @@ export class RemoteRepos extends Read<null> {
   }
 
   /** 같은 저장소인지 볼 열쇠: 끝의 .git · / 와 대소문자를 뺀다 */
-  private static key(url: string): string {
+  static key(url: string): string {
     return url
       .trim()
       .replace(/\/+$/, '')

@@ -7,6 +7,7 @@ import type { IntegrationListView } from '../../../../plugins/browser-tabs/serve
 import type { LiveListView } from '../../../../plugins/browser-tabs/server/live-views';
 import type { LoginCardView } from '../../../../plugins/browser-tabs/server/login-views';
 import type { SiteListView } from '../../../../plugins/browser-tabs/server/views';
+import type { RepoAskView } from '../../../../plugins/code-github/server/repo-ask-views';
 import type {
   PullDiffView,
   PullView,
@@ -224,6 +225,8 @@ export type CodePull = ReturnType<PullView['toJSON']>;
 export type CodePullDiff = ReturnType<PullDiffView['toJSON']>;
 /** code-github 패키지의 코드 작업 요청 (승인 화면의 code.task.start 대상, 2026-11-15 C) */
 export type CodeAsk = ReturnType<TaskAskView['toJSON']>;
+/** code-github의 저장소 요청 (승인 화면의 code.repo.* 대상, 2026-12-07 GitHub 연결을 대화로) */
+export type CodeRepoAsk = ReturnType<RepoAskView['toJSON']>;
 /** browser-tabs 패키지의 사이트 도구 목록 (외부 도구 화면의 "만든 도구", 2026-11-27) */
 export type SiteToolList = ReturnType<IntegrationListView['toJSON']>;
 export type SiteTool = SiteToolList['integrations'][number];

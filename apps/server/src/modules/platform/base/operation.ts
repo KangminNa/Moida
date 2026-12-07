@@ -1,4 +1,5 @@
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
+import type { ProjectHere, ProjectLinked } from '../directory/project-repos';
 import type { RoomImage, RoomImageKept } from '../directory/room-images';
 import type { LeasedWork } from '../plugin/leases';
 import type { ChatSent } from '../plugin/plugin-chats';
@@ -93,6 +94,19 @@ type SourcePort = (source: PluginSource) => Promise<void>;
 /** 일의 작업에 그림 남기기 (플러그인 API 0.32): 부른 사람에 묶인 RoomImages.keep */
 type ImagePort = (image: RoomImage) => Promise<RoomImageKept | null>;
 
+/** 프로젝트의 저장소 (플러그인 API 0.35): 부른 사람에 묶인 ProjectRepos.here, 쓰기면 트랜잭션에 묶인 link */
+export interface ProjectRepoPort {
+  here: () => Promise<ProjectHere | null>;
+  link:
+    | ((
+        spaceId: string,
+        projectId: string,
+        repoId: string,
+        replace: boolean,
+      ) => Promise<ProjectLinked>)
+    | null;
+}
+
 /**
  * 동작이 일하는 자리: 자기 스키마의 표만 조건 규칙으로 읽고 쓰고, 이벤트를 남긴다.
  * 그 기능만의 쿼리(표 잇기 · 모으기)는 work.sql로 쓴다 (자기 스키마만: pnpm check가 본다).
@@ -127,6 +141,8 @@ export class Work extends TableWriter {
     private readonly sendBacks: SendBackPort | null = null,
     /** 일의 작업에 그림 남기기 (플러그인 API 0.32). 읽기 동작에서만 (파일 저장이 트랜잭션 밖이어야 해서) */
     private readonly images: ImagePort | null = null,
+    /** 프로젝트의 저장소 (플러그인 API 0.35, uses의 project:repo). 허락받지 않았으면 null */
+    private readonly projects: ProjectRepoPort | null = null,
   ) {
     super();
   }
@@ -149,6 +165,31 @@ export class Work extends TableWriter {
   keepImage(image: RoomImage): Promise<RoomImageKept | null> {
     if (!this.images) throw new Error('그림 남기기는 읽기 동작에서만 불러요');
     return this.images(image);
+  }
+
+  /**
+   * 에이전트가 지금 하는 일이 가리키는 프로젝트와 이은 저장소 (플러그인 API 0.35, uses의 project:repo).
+   * 작업 토큰이 아니거나 프로젝트가 없으면 null
+   */
+  projectHere(): Promise<ProjectHere | null> {
+    if (!this.projects)
+      throw new Error('프로젝트를 보려면 목록 파일의 uses에 project:repo를 적어요');
+    return this.projects.here();
+  }
+
+  /**
+   * 프로젝트에 저장소를 잇는다 (플러그인 API 0.35): 이 일과 같은 트랜잭션에서. 비었으면 잇고(linked) 같으면 그대로(same),
+   * 다른 저장소가 이어져 있으면 replace(사람이 승인한 바꾸기)일 때만 바꾸고 아니면 두고 taken (원칙 3)
+   */
+  linkProjectRepo(
+    spaceId: string,
+    projectId: string,
+    repoId: string,
+    replace: boolean,
+  ): Promise<ProjectLinked> {
+    if (!this.projects?.link)
+      throw new Error('프로젝트 잇기는 project:repo를 허락받은 쓰기 동작에서만 불러요');
+    return this.projects.link(spaceId, projectId, repoId, replace);
   }
 
   /**

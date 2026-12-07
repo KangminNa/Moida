@@ -6,6 +6,7 @@ import { Database, type Sql } from '../base/database';
 import { NotFound, RuleViolation } from '../base/errors';
 import { Work } from '../base/operation';
 import { Outbox } from '../base/outbox';
+import { ProjectRepos } from '../directory/project-repos';
 import { RoomImages } from '../directory/room-images';
 import { Leases } from './leases';
 import { PluginApprovals } from './plugin-approvals';
@@ -27,6 +28,7 @@ export class PackageService extends BaseService {
     private readonly approvals: PluginApprovals = new PluginApprovals(),
     private readonly sources: PluginSources = new PluginSources(),
     private readonly images: RoomImages = new RoomImages(),
+    private readonly projectRepos: ProjectRepos = new ProjectRepos(),
   ) {
     super(db);
     registry.useOwnRunner((found, input) => this.run(new SystemActor(), found, input));
@@ -90,6 +92,17 @@ export class PackageService extends BaseService {
       manifest.allows('source')
         ? (source: PluginSource) => this.sources.note(sql, actor, via, source)
         : null;
+    // 프로젝트의 저장소 (0.35): 허락받은 패키지만, 부른 사람으로 (잇기는 쓰기 동작의 트랜잭션에서만)
+    const projectsOn = (sql: Sql | null) =>
+      manifest.allows('project:repo')
+        ? {
+            here: () => this.projectRepos.here(actor),
+            link: sql
+              ? (spaceId: string, projectId: string, repoId: string, replace: boolean) =>
+                  this.projectRepos.link(sql, spaceId, projectId, repoId, replace)
+              : null,
+          }
+        : null;
     if (!operation.writes)
       return operation.run(
         new Work(
@@ -104,6 +117,7 @@ export class PackageService extends BaseService {
           null,
           // 일의 작업에 그림 남기기 (0.32): 읽기 동작에서만, 부른 사람으로 (남기기는 작업을 가진 모듈의 권한 확인을 거친다)
           (image) => this.images.keep(actor, image),
+          projectsOn(null),
         ),
         actor,
         input,
@@ -136,6 +150,8 @@ export class PackageService extends BaseService {
         withdraw,
         sourcesOn(tx),
         sendBack,
+        null,
+        projectsOn(tx),
       );
       const answer = await operation.run(work, actor, input);
       await new Outbox(tx).publish(work.events);

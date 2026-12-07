@@ -71,6 +71,34 @@ export interface PullRow {
 }
 export type PullNew = Partial<PullRow> & Pick<PullRow, 'id' | 'space_id' | 'repo_id' | 'task_id' | 'branch' | 'number' | 'url' | 'head_sha'>;
 
+/** code_github.repo_asks.kind (값 목록 CHECK) */
+export const REPO_ASK_KIND = ['create', 'link'] as const;
+export type RepoAskKind = (typeof REPO_ASK_KIND)[number];
+/** code_github.repo_asks.status (값 목록 CHECK) */
+export const REPO_ASK_STATUS = ['asked', 'started', 'done', 'failed', 'dropped'] as const;
+export type RepoAskStatus = (typeof REPO_ASK_STATUS)[number];
+/** code_github.repo_asks */
+export interface RepoAskRow {
+  id: string;
+  space_id: string;
+  asked_by: string;
+  request_id: string;
+  kind: RepoAskKind;
+  project_id: string;
+  name: string;
+  description: string;
+  private: boolean;
+  repo_id: string | null;
+  status: RepoAskStatus;
+  approval_id: string | null;
+  claimed_at: Date | null;
+  error: string | null;
+  version: number;
+  created_at: Date;
+  updated_at: Date;
+}
+export type RepoAskNew = Partial<RepoAskRow> & Pick<RepoAskRow, 'id' | 'space_id' | 'asked_by' | 'request_id' | 'kind' | 'project_id' | 'name'>;
+
 /** code_github.repos */
 export interface RepoRow {
   id: string;

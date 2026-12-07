@@ -14,6 +14,8 @@ import {
   PLUG_TOOL,
   PUBLISH_SITE,
   RAISE_LIMIT,
+  REPO_CREATE_PUBLIC,
+  REPO_LINK,
   SETTING_CHANGE,
   START_CODE,
 } from '../../_task/labels';
@@ -38,7 +40,7 @@ const COLUMNS: readonly { key: string; title: string; actions: readonly string[]
   {
     key: 'out',
     title: '내보내기 · 실행',
-    actions: [PUBLISH_SITE, MERGE_PULL, START_CODE, CALL_API],
+    actions: [PUBLISH_SITE, MERGE_PULL, START_CODE, REPO_CREATE_PUBLIC, REPO_LINK, CALL_API],
   },
   {
     key: 'setting',

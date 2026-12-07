@@ -8,7 +8,7 @@ import { PluginMoved } from './plugin-moved.policy';
 // 서버를 시작할 때 들어 있는 플러그인을 모두 읽고 검사한다. 틀리면 시작하지 않는다.
 
 /** 플러그인이 지원하는 Moida 플러그인 API 버전 */
-const MOIDA_PLUGIN_API = '0.34';
+const MOIDA_PLUGIN_API = '0.35';
 
 /**
  * 서버 확장 지점. 목록 파일의 `uses`에 적고, 켤 때 주인이 허락한 것만 PluginContext가 열어 준다.
@@ -26,6 +26,7 @@ const MOIDA_PLUGIN_API = '0.34';
  *   chat          쓰기 동작이 관리자의 대화에 말을 넣는다 (work.sendChat, 메신저 패키지. 결재는 못 한다)
  *   source        에이전트가 부른 동작이 그 일의 출처 장부에 검색어 · 읽은 페이지를 남긴다 (work.noteSource, 0.25)
  *   credential:<종류>  MCP 목록에 넣은 바깥 서비스의 토큰을 빌려 쓴다 (moida.credential, 0.30. 예: credential:github)
+ *   project:repo  에이전트의 일이 가리키는 프로젝트를 보고 거기 저장소를 잇는다 (work.projectHere · linkProjectRepo, 0.35)
  */
 const USES = [
   /^table$/,
@@ -42,6 +43,7 @@ const USES = [
   /^login:[a-z][a-z0-9-]*$/,
   /^mail$/,
   /^credential:[a-z][a-z0-9-]*$/,
+  /^project:repo$/,
 ];
 
 /** textarea: 여러 줄 글 (2026-11-29, 메일 바닥글). text는 한 줄로 쓴다 */

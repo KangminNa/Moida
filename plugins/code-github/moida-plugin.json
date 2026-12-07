@@ -1,20 +1,22 @@
 {
   "name": "code-github",
-  "version": "0.8.0",
-  "moida": ">=0.34",
+  "version": "0.9.0",
+  "moida": ">=0.35",
   "description": "코드 작업을 GitHub와 잇는다: 저장소를 등록하고 일을 맡기면 샌드박스의 AI가 고쳐 PR을 열고, CI가 통과한 PR을 관리자가 승인하면 서버가 머지한다. 머지 승인 전에 코드 검토 에이전트가 PR을 먼저 검토해 고칠 것은 코드 일에 돌려보낸다. 승인 카드에 CI 상태와 미리 보기 주소가 실린다. 대화의 에이전트가 코드 작업을 요청하면 승인 뒤에 연다",
   "guide": {
     "does": [
       "대화에서 \"이 버그 고쳐 줘\"처럼 코드 일을 맡기면, AI가 샌드박스 안에서 저장소를 받아 고쳐요",
       "고친 내용은 GitHub에 PR로 올라가요. 승인 카드에서 CI 상태와 미리 보기를 보고, CI가 통과한 PR을 승인하면 서버가 squash로 머지해요",
       "PR이 올라오면 코드 검토 에이전트가 먼저 읽고 줄마다 고칠 것을 짚어요. 고칠 것이 있으면 코드 에이전트가 같은 브랜치에서 다시 고치고(기본 2회차까지), 통과하면 그 요약이 승인 카드에 붙어요. 머지는 늘 관리자의 승인이에요",
-      "AI가 쓰는 권한은 등록한 저장소의 코드 · PR 쓰기뿐이에요. CI 설정(.github/workflows)은 건드리지 못해요"
+      "AI가 쓰는 권한은 등록한 저장소의 코드 · PR 쓰기뿐이에요. CI 설정(.github/workflows)은 건드리지 못해요",
+      "프로젝트에 저장소가 없으면 Moda가 토큰으로 저장소를 찾아 잇거나, 비공개 저장소를 새로 만들어 이어요. 공개 저장소 만들기 · 이은 저장소 바꾸기는 관리자 승인이에요"
     ],
     "setup": [
       "GitHub: 설정 › Developer settings › Fine-grained tokens에서 등록할 저장소만 골라 토큰을 만들어요. 권한은 Contents · Pull requests 읽기 · 쓰기, Commit statuses · Checks 읽기 (Workflows는 주지 않아요)",
       "만든 토큰은 설정 › 연결 › MCP에서 GitHub를 더하고 그 토큰 넣기에 \"Bearer <토큰>\"으로 넣어요. 에이전트의 GitHub MCP(읽기 전용)와 코드 작업이 같은 토큰을 써요",
       "콘솔의 코드 메뉴에서 저장소를 등록하면 대화에서 코드 일을 맡길 수 있어요",
-      "저장소마다 \"검토를 GitHub에 남기기\"를 켜면 판정이 PR에 COMMENT 리뷰와 요약 댓글 하나로 남아요 (승인 · 변경 요청은 하지 않아요). 토큰에 Pull requests · Issues 쓰기가 있어야 해요"
+      "저장소마다 \"검토를 GitHub에 남기기\"를 켜면 판정이 PR에 COMMENT 리뷰와 요약 댓글 하나로 남아요 (승인 · 변경 요청은 하지 않아요). 토큰에 Pull requests · Issues 쓰기가 있어야 해요",
+      "새 저장소를 대화에서 만들게 하려면 토큰에 Administration 쓰기를 더하고, 저장소 범위를 All repositories로 해요 (없으면 Moda가 이어 둔 저장소만 써요)"
     ]
   },
   "schema": "code_github",
@@ -47,7 +49,8 @@
     "GET /pulls": "listPulls",
     "GET /pulls/:id": "pull",
     "GET /diff": "pullDiff",
-    "GET /asks/:id": "ask"
+    "GET /asks/:id": "ask",
+    "GET /repo-asks/:id": "repoAsk"
   },
   "tools": {
     "code_credential": {
@@ -380,6 +383,66 @@
         },
         "required": ["review_id", "request_id", "head_sha", "verdict", "summary", "findings"]
       }
+    },
+    "github_repos": {
+      "operation": "githubRepos",
+      "description": "관리자의 GitHub 토큰으로 보이는 저장소를 최근 push 순으로 30개까지 본다 (등록했는지 · repo_id와 함께). 대화의 프로젝트에 저장소가 없을 때(here.repo_id 없음) 먼저 이것으로 맞는 저장소를 찾고 repo_link로 잇는다. 맞는 것이 없으면 repo_create.",
+      "input": {
+        "properties": {
+          "query": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "이름에 든 글자 (선택)"
+          }
+        }
+      }
+    },
+    "repo_link": {
+      "operation": "repoLink",
+      "description": "GitHub 저장소 하나를 (등록하지 않았으면 등록하고) 이 대화의 프로젝트에 잇는다. 승인 없이 바로 되고 관리자에게 기록이 남는다. 프로젝트에 다른 저장소가 이미 이어져 있으면 덮지 않고 status needs_approval과 ask_id · version을 준다: 바꿔야 하면 code_repo_link로 관리자 승인을 올린다.",
+      "input": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "이 요청의 id. 응답을 받지 못해 다시 보낼 때는 같은 값을 쓴다"
+          },
+          "repo": {
+            "type": "string",
+            "maxLength": 140,
+            "description": "owner/이름 (github_repos의 full_name)"
+          }
+        },
+        "required": ["request_id", "repo"]
+      }
+    },
+    "repo_create": {
+      "operation": "repoCreate",
+      "description": "이 대화의 프로젝트에 새 GitHub 저장소를 만드는 요청 한 줄을 남긴다 (프로젝트에 저장소가 없을 때만). 답의 next 능력 도구로 승인을 올린다: 비공개(code_repo_create)는 바로 승인되고, 공개(code_repo_create_public)는 관리자 승인이다. 승인되면 서버가 GitHub에 만들고(README 하나로 시작) 프로젝트에 잇는다.",
+      "input": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "이 요청의 id. 응답을 받지 못해 다시 보낼 때는 같은 값을 쓴다"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "저장소 이름 (영문 · 숫자 · . _ -)"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 350,
+            "description": "저장소 설명 (선택)"
+          },
+          "private": {
+            "type": "boolean",
+            "description": "비공개 여부. 기본 true"
+          }
+        },
+        "required": ["request_id", "name"]
+      }
     }
   },
   "menu": {
@@ -412,7 +475,12 @@
     "job:review-post",
     "tool:repo_tree",
     "tool:repo_read",
-    "tool:repo_search"
+    "tool:repo_search",
+    "tool:github_repos",
+    "tool:repo_link",
+    "tool:repo_create",
+    "project:repo",
+    "job:repo-create"
   ],
   "capabilities": {
     "code.task.start": {
@@ -424,6 +492,45 @@
       "input": {
         "ask_id": "code_ask_task 답의 ask_id",
         "version": "code_ask_task 답의 version",
+        "request_id": "이 요청의 id. 응답을 받지 못해 다시 보낼 때는 같은 값을 쓴다",
+        "note": "관리자에게 남길 말"
+      }
+    },
+    "code.repo.create": {
+      "effects": ["outbound"],
+      "target": "code_github_repo_ask",
+      "id": "ask_id",
+      "version": "version",
+      "description": "비공개 저장소 만들기 요청(repo_create의 ask_id · version)의 승인을 올린다. Moda가 바로 승인하고, 서버가 GitHub에 만들어 프로젝트에 잇는다. 끝나면 이 일이 깨어 결과를 받는다.",
+      "input": {
+        "ask_id": "repo_create 답의 ask_id",
+        "version": "repo_create 답의 version",
+        "request_id": "이 요청의 id. 응답을 받지 못해 다시 보낼 때는 같은 값을 쓴다",
+        "note": "관리자에게 남길 말"
+      }
+    },
+    "code.repo.create_public": {
+      "effects": ["outbound"],
+      "target": "code_github_repo_ask",
+      "id": "ask_id",
+      "version": "version",
+      "description": "공개 저장소 만들기 요청(repo_create의 ask_id · version)의 승인을 관리자에게 올린다. 승인되면 서버가 GitHub에 만들어 프로젝트에 잇는다. 답의 status가 pending이면 이 실행은 여기서 끝낸다.",
+      "input": {
+        "ask_id": "repo_create 답의 ask_id",
+        "version": "repo_create 답의 version",
+        "request_id": "이 요청의 id. 응답을 받지 못해 다시 보낼 때는 같은 값을 쓴다",
+        "note": "관리자에게 남길 말"
+      }
+    },
+    "code.repo.link": {
+      "effects": ["outbound"],
+      "target": "code_github_repo_ask",
+      "id": "ask_id",
+      "version": "version",
+      "description": "프로젝트에 이어 둔 저장소를 다른 저장소로 바꾸는 승인을 관리자에게 올린다 (repo_link가 needs_approval로 준 ask_id · version). 답의 status가 pending이면 이 실행은 여기서 끝낸다.",
+      "input": {
+        "ask_id": "repo_link 답의 ask_id",
+        "version": "repo_link 답의 version",
         "request_id": "이 요청의 id. 응답을 받지 못해 다시 보낼 때는 같은 값을 쓴다",
         "note": "관리자에게 남길 말"
       }

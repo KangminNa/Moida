@@ -23,6 +23,8 @@ export class TaskNotices implements OnModuleInit {
   static readonly SKILL_CHANGED = 'task.skill.changed';
   /** 설정 견주기의 판정 (P7: 골든 비교 · 시범이 정해지면, 반영은 관리자가 한다, 기록만) */
   static readonly CONFIG_TRIAL = 'task.config_trial.decided';
+  /** Moda가 대화에서 프로젝트에 저장소를 이음 (2026-12-07, ProjectRepoLink가 같은 트랜잭션에서 Notices.post로, 기록만) */
+  static readonly REPO_LINKED = 'task.project.repo_linked';
   private static readonly APPROVAL_ENDED = [
     'task.approval.granted',
     'task.approval.rejected',
@@ -111,6 +113,9 @@ export class TaskNotices implements OnModuleInit {
     this.catalog.define(new NoticeKind(TaskNotices.SKILL_CHANGED, '스킬 바뀜', NoticeKind.LOG));
     this.catalog.define(
       new NoticeKind(TaskNotices.CONFIG_TRIAL, '설정 견주기 결과', NoticeKind.LOG),
+    );
+    this.catalog.define(
+      new NoticeKind(TaskNotices.REPO_LINKED, '프로젝트 저장소 이음', NoticeKind.LOG),
     );
   }
 }

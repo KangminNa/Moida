@@ -7,7 +7,7 @@ import { ChangeLines } from './ChangeLines';
 import { share, TARGET_LABELS, tokens } from './labels';
 import { PullDiff } from './PullDiff';
 import { PullReviewNote } from './PullReviewNote';
-import type { Agent, Approval, CodeAsk, CodePull } from './types';
+import type { Agent, Approval, CodeAsk, CodePull, CodeRepoAsk } from './types';
 
 // 승인 화면의 "무엇을 승인하는지" 칸 가운데 한도가 아닌 것. 대상은 서버에서 읽는다 (에이전트의 메모가 아니라).
 
@@ -99,6 +99,50 @@ export function AskTarget({ approval }: { approval: Approval }) {
         <dd>{ask.paths.join(' · ')}</dd>
         <dt>지시</dt>
         <dd className="text">{ask.instruction}</dd>
+      </dl>
+    </section>
+  );
+}
+
+/** 저장소 만들기 · 바꿔 잇기 (code.repo.*, 2026-12-07): 무엇을 만들거나 이을지 */
+export function RepoAskTarget({ approval }: { approval: Approval }) {
+  const { id, version } = approval.target;
+  const { data: ask, error } = useLiveValue(
+    `code-repo-ask:${id}`,
+    () => api<CodeRepoAsk>('GET', `/api/p/code-github/repo-asks/${id}`),
+    [],
+  );
+
+  if (error) return <p className="error">{error}</p>;
+  if (!ask) return <p className="label-mono">요청 불러오는 중…</p>;
+  return (
+    <section className="preview" aria-label="저장소 요청">
+      <b>
+        {ask.repoUrl ? <NewTabLink href={ask.repoUrl}>{ask.name}</NewTabLink> : ask.name}
+        {ask.kind === 'create' && ` · ${ask.private ? '비공개' : '공개'}`}
+      </b>
+      {ask.version !== version && (
+        <p className="warn">승인 뒤 요청이 바뀌었어요. 승인해도 반영되지 않아요</p>
+      )}
+      <dl className="kv">
+        <dt>할 일</dt>
+        <dd>
+          {ask.kind === 'create'
+            ? 'GitHub에 새로 만들어 프로젝트에 잇기'
+            : '프로젝트의 저장소를 이것으로 바꾸기'}
+        </dd>
+        {ask.description && (
+          <>
+            <dt>설명</dt>
+            <dd className="text">{ask.description}</dd>
+          </>
+        )}
+        {ask.error && (
+          <>
+            <dt>실패</dt>
+            <dd className="error">{ask.error}</dd>
+          </>
+        )}
       </dl>
     </section>
   );

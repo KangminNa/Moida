@@ -2,6 +2,7 @@
 // 일 안에서 끝나고 바깥에 닿지 않는 승인은 사람에게 오지 않고 서버가 Moda(대표)의 이름으로 바로 정한다 (agent_decided).
 // 머지 · 배포 · 바깥 게시 · 전송 · 로그인 · 같이 하기 · 권한 · 도구 붙이기 · 설정 바꾸기 · 돈 드는 부르기는 그대로 사람.
 //   code.task.start        코드 작업 열기: 브랜치 · PR까지만, main은 머지 승인(사람)
+//   code.repo.create       비공개 GitHub 저장소 만들기: 대화의 프로젝트에 잇는다 (공개 · 바꿔 잇기는 사람, 9h)
 //   task.decision          중간 판단: 추천안으로 (기한이 지났을 때와 같다). 되돌리기 어려운 판단 · 멈춤 기준 "모두"로만 멈춘 판단은 사람
 //   browser.site.origins   막힌 출처 더하기: 서버가 이 일에서 실제로 막힌 출처만 올린다 (StopHold.origins)
 //   task.hook.tool         훅의 물어보기: 그 일의 그 호출만 지나가게 한다
@@ -11,6 +12,7 @@
 export class ModaApprove {
   static readonly ACTIONS: readonly string[] = [
     'code.task.start',
+    'code.repo.create',
     'task.decision',
     'browser.site.origins',
     'task.hook.tool',

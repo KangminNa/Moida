@@ -75,6 +75,10 @@ export const CALL_API = 'task.api.call';
 export const SETTING_CHANGE = 'task.setting.change';
 /** 코드 작업 열기 (2026-11-15 C, code-github 패키지): 승인하면 그 저장소에 코드 작업이 시작된다 */
 export const START_CODE = 'code.task.start';
+/** GitHub 저장소 만들기 · 바꿔 잇기 (2026-12-07, code-github): 비공개 만들기는 Moda가, 공개 · 바꿔 잇기는 관리자가 승인 */
+export const REPO_CREATE = 'code.repo.create';
+export const REPO_CREATE_PUBLIC = 'code.repo.create_public';
+export const REPO_LINK = 'code.repo.link';
 
 /** 승인 버튼의 말이 다른 동작. 승인이 곧 실행인 것(누르기), 관리자가 직접 하는 것 */
 export const APPROVE_LABELS: Record<string, string> = {
@@ -94,6 +98,9 @@ export const ACTION_LABELS: Record<string, string> = {
   [CALL_API]: 'API 부르기',
   [SETTING_CHANGE]: '설정 바꾸기',
   [START_CODE]: '코드 작업 열기',
+  [REPO_CREATE]: '비공개 저장소 만들기',
+  [REPO_CREATE_PUBLIC]: '공개 저장소 만들기',
+  [REPO_LINK]: '프로젝트 저장소 바꾸기',
   [RAISE_LIMIT]: '한도 변경',
   'task.goal.continue': '목표 실행 중간 승인 (없앤 기능)',
   'task.goal.complete': '목표 실행 최종 승인 (없앤 기능)',
@@ -128,6 +135,7 @@ export const TARGET_LABELS: Record<string, string> = {
   /** 새로 만들기, 또는 공간에 하나인 설정(알림 · 사이트 · 세션 정리 …)의 바꾸기 (2026-11-15 D) */
   space: '공간',
   code_github_ask: '코드 작업 요청',
+  code_github_repo_ask: '저장소 요청',
 };
 
 export const EVENT_KINDS: Record<string, string> = {

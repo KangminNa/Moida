@@ -46,6 +46,11 @@ const REGISTRIES = {
     designItems: ['asks', 'job-rooms'],
     openedBy: ['asks', 'job-rooms'],
   },
+  ProjectRepos: {
+    register: ['provides', 'project-repos'],
+    here: ['asks', 'project-repos'],
+    link: ['asks', 'project-repos'],
+  },
   RoomImages: { register: ['provides', 'room-images'], keep: ['asks', 'room-images'] },
   RoomKeys: { register: ['provides', 'room-keys'], actorFor: ['asks', 'room-keys'] },
   ServiceKeys: { register: ['provides', 'service-keys'], actorFor: ['asks', 'service-keys'] },
