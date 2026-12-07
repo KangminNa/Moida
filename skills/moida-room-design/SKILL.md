@@ -12,7 +12,7 @@ moida-roles: designer
 ## 도구
 
 - `room { item_id? }`: 작업 · 결과물. Penpot 결과물은 종류가 penpot이다.
-- `room_design_new { request_id, name }`: Penpot 결과물이 없을 때 새 파일을 만든다 (빈 원본 + AI 사본, 답의 `item_id`로 이어 그린다). 이미 있는 결과물을 고칠 때는 부르지 않는다. `penpot_off` · `moda_off`면 Penpot을 쓸 수 없다는 뜻이니 그리지 말고 그대로 보고한다 (Moda 에이전트가 HTML로 바꾼다).
+- `room_design_new { request_id, name }`: Penpot 결과물이 없을 때 새 파일을 만든다 (빈 원본 + AI 사본, 답의 `item_id`로 이어 그린다). 이미 있는 결과물을 고칠 때는 부르지 않는다. `penpot_off` · `moda_off`면 Penpot을 쓸 수 없다는 뜻이니 그리지 말고 그대로 보고한다. HTML 같은 다른 형식으로 대신 만들지 않는다 (Moda 에이전트가 관리자에게 묻는다).
 - `room_design { item_id }`: 사본을 열고(없으면 만들고) 개요(페이지 · 보드 · 도형 id)를 받는다. 그리기 전에 늘 먼저 부른다.
 - `room_design_api { type, member? }`: Penpot 플러그인 API 설명. 모르는 메서드는 짐작하지 않고 여기서 찾는다.
 - `room_design_code { item_id, code, note }`: 사본에서 플러그인 코드(JavaScript, `penpot` 객체)를 돌린다. 한 번에 한 가지만 바꾸고 `note`에 무엇을 바꿨는지 한 줄. 결과가 `ok: false`면 `result`의 오류를 읽고 고쳐 다시 한다. 돌린 코드는 모두 남는다.
@@ -37,4 +37,4 @@ moida-roles: designer
 
 - 원본 파일 id로 코드를 돌리지 않는다 (도구가 사본만 연다).
 - 정한 색 · 글꼴(작업 기억의 결정)을 벗어나지 않는다. 버린 안으로 돌아가지 않는다.
-- Penpot이 바쁘다(`design_busy`)거나 탭이 안 붙으면(`design_tab`) 잠시 뒤 한 번만 다시 하고, 그래도 안 되면 그대로 보고한다.
+- Penpot이 바쁘다(`design_busy`)거나 탭이 안 붙으면(`design_tab`) 잠시 뒤 한 번만 다시 하고, 그래도 안 되면 HTML로 대신 만들지 말고 받은 오류 한 줄과 함께 그대로 보고한다.

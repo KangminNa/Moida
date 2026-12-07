@@ -73,8 +73,11 @@ moida.example.com {
 	reverse_proxy 127.0.0.1:3000
 }
 # Penpot을 함께 띄웠으면 (docker-compose.penpot.yml)
+# 콘솔의 Penpot 화면이 편집기를 품게 한다: Penpot의 X-Frame-Options(SAMEORIGIN)를 지우고 콘솔 주소만 허락
 design.moida.example.com {
 	reverse_proxy 127.0.0.1:9001
+	header -X-Frame-Options
+	header Content-Security-Policy "frame-ancestors https://moida.example.com"
 }
 ```
 

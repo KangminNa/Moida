@@ -69,6 +69,8 @@ export class ModaBrowserGateway extends ServerBrowserGateway {
   /**
    * Moda 탭 (W3f-1): 오래 두는 컨텍스트 하나의 탭 하나에서 파일을 연다. 탭이 없거나 닫혔으면 다시 로그인해 만든다.
    * 파일을 열면 Penpot이 Moda의 MCP 플러그인을 붙인다 (mcp-enabled). 한 번에 하나의 파일만: 부르는 쪽이 줄을 세운다.
+   * 남겨 둔 탭이 목록에는 있는데 죽었으면(렌더러가 죽음 · 떨어짐, "Not attached to an active page") 그 컨텍스트를 버리고
+   * 새로 로그인해 한 번만 다시 한다 (2026-12-07). 다시도 실패하면 처음 탭의 상태(종류 · 붙음 · 출처와 경로)를 오류에 싣는다.
    * 새로 열었으면 true (플러그인이 붙기를 기다려야 한다)
    */
   openDesign(
@@ -78,34 +80,97 @@ export class ModaBrowserGateway extends ServerBrowserGateway {
   ): Promise<boolean> {
     return this.call((signal) =>
       this.browser(signal, async (send) => {
-        const targets = (await send('Target.getTargets')).targetInfos as { targetId: string }[];
-        const kept = this.design && targets.some((t) => t.targetId === this.design?.targetId);
-        if (!kept) {
-          if (this.design)
-            await send('Target.disposeBrowserContext', {
-              browserContextId: this.design.contextId,
-            }).catch(() => undefined);
-          this.design = null;
-          const { browserContextId } = await send('Target.createBrowserContext', {
-            disposeOnDetach: false,
-          });
-          const [, targetId] = await this.signIn(send, String(browserContextId), penpot, ticketed);
-          this.design = { contextId: String(browserContextId), targetId, url: '' };
+        const reused = this.design;
+        try {
+          return await this.show(send, penpot, fileUrl, ticketed);
+        } catch (error) {
+          if (!reused || !ModaBrowserGateway.tabFailed(error)) throw error;
+          const was = await ModaBrowserGateway.tabState(send, reused.targetId);
+          await this.forget(send);
+          try {
+            return await this.show(send, penpot, fileUrl, ticketed);
+          } catch (again) {
+            if (!(again instanceof ExternalFailure)) throw again;
+            throw new ExternalFailure(`${again.message} (새로 열어도 실패, 처음 탭: ${was})`);
+          }
         }
-        const design = this.design;
-        if (!design) return false;
-        if (design.url === fileUrl) return false;
-        const { sessionId } = await send('Target.attachToTarget', {
-          targetId: design.targetId,
-          flatten: true,
-        });
-        await send('Page.navigate', { url: fileUrl }, String(sessionId));
-        // 해시만 바뀌면 다시 읽지 않아 플러그인이 붙지 않는다: 늘 새로 읽는다
-        await send('Page.reload', { ignoreCache: false }, String(sessionId));
-        design.url = fileUrl;
-        return true;
       }),
     );
+  }
+
+  /** 남은 Moda 탭(살아 있는 page일 때만)이나 새로 로그인한 탭에서 파일을 연다. 같은 파일이면 탭이 답하는지만 본다 */
+  private async show(
+    send: Send,
+    penpot: string,
+    fileUrl: string,
+    ticketed: (authorizeUrl: string) => string,
+  ): Promise<boolean> {
+    const targets = (await send('Target.getTargets')).targetInfos as {
+      targetId: string;
+      type?: string;
+    }[];
+    const kept =
+      this.design && targets.some((t) => t.targetId === this.design?.targetId && t.type === 'page');
+    if (!kept) {
+      await this.forget(send);
+      const { browserContextId } = await send('Target.createBrowserContext', {
+        disposeOnDetach: false,
+      });
+      const [, targetId] = await this.signIn(send, String(browserContextId), penpot, ticketed);
+      this.design = { contextId: String(browserContextId), targetId, url: '' };
+    }
+    const design = this.design;
+    if (!design) return false;
+    const { sessionId } = await send('Target.attachToTarget', {
+      targetId: design.targetId,
+      flatten: true,
+    });
+    if (design.url === fileUrl) {
+      await ModaBrowserGateway.evaluate(
+        send,
+        String(sessionId),
+        '({ ready: document.readyState })',
+      );
+      return false;
+    }
+    await send('Page.navigate', { url: fileUrl }, String(sessionId));
+    // 해시만 바뀌면 다시 읽지 않아 플러그인이 붙지 않는다: 늘 새로 읽는다
+    await send('Page.reload', { ignoreCache: false }, String(sessionId));
+    design.url = fileUrl;
+    return true;
+  }
+
+  /** 남겨 둔 Moda 컨텍스트를 버린다 (없으면 그대로) */
+  private async forget(send: Send): Promise<void> {
+    const old = this.design;
+    this.design = null;
+    if (old)
+      await send('Target.disposeBrowserContext', { browserContextId: old.contextId }).catch(
+        () => undefined,
+      );
+  }
+
+  /** 브라우저가 그 탭 · 세션의 명령을 거절했는가 (CDP 오류). 연결이 끊기거나 붙지 못한 것은 아니다 */
+  private static tabFailed(error: unknown): boolean {
+    return error instanceof ExternalFailure && error.message.startsWith('서버 브라우저: ');
+  }
+
+  /** 탭의 상태 한 줄: 종류 · 붙음 · 출처와 경로 (질의 문자열 · 해시에는 표 · id가 담겨 싣지 않는다) */
+  private static async tabState(send: Send, targetId: string): Promise<string> {
+    try {
+      const { targetInfo } = (await send('Target.getTargetInfo', { targetId })) as {
+        targetInfo?: { type?: string; attached?: boolean; url?: string };
+      };
+      if (!targetInfo) return '없음';
+      let where = '알 수 없음';
+      try {
+        const u = new URL(String(targetInfo.url ?? ''));
+        where = `${u.origin}${u.pathname}`;
+      } catch {}
+      return `종류 ${targetInfo.type ?? '?'} · 붙음 ${targetInfo.attached ? '예' : '아니오'} · ${where}`;
+    } catch {
+      return '없음';
+    }
   }
 
   /** 컨텍스트에 탭을 만들어 Penpot에 Moda로 로그인한다 → [탭에서 식 돌리기, 탭 id, 프로필 id] */
