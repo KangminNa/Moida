@@ -4,14 +4,16 @@ FROM pgvector/pgvector:pg17
 ARG PG_MAJOR=17
 ARG PG_BIGM_VERSION=1.2-20250903
 
+# libicu-dev: Postgres 17 헤더(pg_locale.h)가 unicode/ucol.h를 읽는다. 예전엔 postgresql-server-dev가 끌고 왔지만
+# 2026-12에 새로 받은 베이스 이미지에서 빠져 pg_bigm 빌드가 깨졌다. 빌드할 때만 깔고 아래에서 지운다 (런타임 libicu는 postgres가 쥔다)
 RUN set -eux; \
     apt-get update; \
-    apt-get install -y --no-install-recommends build-essential ca-certificates curl "postgresql-server-dev-${PG_MAJOR}"; \
+    apt-get install -y --no-install-recommends build-essential ca-certificates curl libicu-dev "postgresql-server-dev-${PG_MAJOR}"; \
     curl -fsSL "https://github.com/pgbigm/pg_bigm/archive/refs/tags/v${PG_BIGM_VERSION}.tar.gz" -o /tmp/pg_bigm.tar.gz; \
     mkdir -p /tmp/pg_bigm; \
     tar -xzf /tmp/pg_bigm.tar.gz -C /tmp/pg_bigm --strip-components=1; \
     make -C /tmp/pg_bigm USE_PGXS=1; \
     make -C /tmp/pg_bigm USE_PGXS=1 install; \
     rm -rf /tmp/pg_bigm /tmp/pg_bigm.tar.gz; \
-    apt-get purge -y --auto-remove build-essential curl "postgresql-server-dev-${PG_MAJOR}"; \
+    apt-get purge -y --auto-remove build-essential curl libicu-dev "postgresql-server-dev-${PG_MAJOR}"; \
     rm -rf /var/lib/apt/lists/*
