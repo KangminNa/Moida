@@ -32,11 +32,13 @@ RUN curl -fsSL https://dl.google.com/linux/linux_signing_key.pub \
   && rm -rf /var/lib/apt/lists/* \
   && google-chrome-stable --version
 
-# Chrome은 사람 아닌 사용자(chrome)로 돈다. 프로필 · 내려받기 자리는 볼륨이 이 권한을 받는다
+# Chrome은 사람 아닌 사용자(chrome)로 돈다. 프로필 · 내려받기 자리는 볼륨이 이 권한을 받는다.
+# 올리기 자리(browser-uploads)는 러너(node, uid 1000)가 쓰고 Chrome은 읽기 전용으로 붙인다. 브라우저가 먼저 떠서 볼륨이
+# 이 폴더의 주인을 받으므로 uid 1000(chrome = 러너의 node)의 것으로 둔다. root였을 때 러너가 EACCES로 파일을 못 받았다 (2026-12-08)
 RUN useradd --create-home --uid 1000 --shell /usr/sbin/nologin chrome \
   && install -d -o chrome -g chrome /home/chrome/profile \
   && install -d -m 0777 /home/chrome/moida-downloads \
-  && install -d -m 0755 /home/chrome/moida-uploads \
+  && install -d -o chrome -g chrome -m 0755 /home/chrome/moida-uploads \
   && install -d /var/log/moida-browser \
   && install -d -m 1777 /tmp/.X11-unix
 
