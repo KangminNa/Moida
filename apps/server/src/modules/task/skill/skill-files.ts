@@ -15,7 +15,8 @@ export class SkillFiles {
   /**
    * 파일 하나 (2026-11-27 64KB → 96KB, 2026-12-02 → 128KB: 지시문 틀 prompts.md가 다시 넘었다).
    * 2026-12-03 다시 96KB: Moida 2 S4c에서 대표의 상황별 절차 · 나누는 법을 moida-work 스킬로 옮겨 지시문 틀이 약 86KB가 됐다
-   * (docs/운영.md 5장). 이미 쌓인 버전은 다시 보지 않는다(trusted)
+   * (docs/운영.md 5장). 이미 쌓인 버전은 다시 보지 않는다(trusted).
+   * 2026-12-08 지시문 틀이 다시 96KB에 닿아 references/prompts*.md 네 파일로 나눴다: 한도를 올리지 않고 파일을 나눈다
    */
   static readonly FILE_MAX = 96 * 1024;
   static readonly TOTAL_MAX = 160 * 1024;

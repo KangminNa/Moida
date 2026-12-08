@@ -9,7 +9,7 @@
 //   5. 패턴 목록(객체설계 11장)이 본보기로 가리키는 파일이 실제로 있다
 //   6. AI가 읽는 글은 코드에 두지 않는다 (2차 1-0): MCP 도구(*.tool.ts)의 설명 · 칸 설명은 <모듈>.tools.ko.json에
 //   7. 지시문의 글도 코드에 두지 않는다 (2차 1-0): 러너와 task 모듈의 코드에 마크다운 제목('# …')으로 시작하는 글자를 쓰지 않는다.
-//      글은 러너 스킬 moida-runner의 틀(skills/moida-runner/references/prompts.md)에
+//      글은 러너 스킬 moida-runner의 틀(skills/moida-runner/references/prompts*.md)에
 //   8. 웹이 들이지 않기로 한 라이브러리는 가져오지 않는다: mustache (2026-11-28 템플릿 앱 없앰, 앱은 모두 정적 앱)
 //   9. 새 탭은 연 쪽 창을 건드리지 못하고 주소가 Referer로 새지 않게 (웹 UX U3): target="_blank"에는 rel="noopener noreferrer",
 //      window.open에는 'noopener,noreferrer'
@@ -239,7 +239,7 @@ for (const file of promptCode) {
     if (/^\s*\/\//.test(line) || /^\s*\*/.test(line)) return;
     if (/(['"`]|\\n)#{1,3} /.test(line))
       problems.push(
-        `${at(file)}:${i + 1}: 지시문의 글은 코드에 두지 않아요. skills/moida-runner/references/prompts.md의 틀에 적어요`,
+        `${at(file)}:${i + 1}: 지시문의 글은 코드에 두지 않아요. skills/moida-runner/references/prompts*.md의 틀에 적어요`,
       );
   });
 }
