@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
+import { DesignPlan } from '../../../testing/design-plan';
 import { pauseGateReviewer } from '../../../testing/gate-reviewer';
 import { Database, OutboxWorker } from '../../platform';
 
@@ -31,7 +32,10 @@ function ok(res: ApiResult, status = 200): Json {
 }
 
 async function tool(token: string, name: string, args: Json = {}): Promise<Json> {
-  const res = await api.mcp(token, 'tools/call', { name, arguments: args });
+  const res = await api.mcp(token, 'tools/call', {
+    name,
+    arguments: await DesignPlan.before(api, token, name, args),
+  });
   assert.equal(res.status, 200, res.text);
   const result = res.json().result as { isError?: boolean; structuredContent?: Json };
   assert.ok(!result.isError, JSON.stringify(result));
@@ -71,7 +75,10 @@ async function take(): Promise<Json> {
 
 /** 기기 토큰으로 MCP 도구를 부른다. 실패면 ok: false와 오류 모양 */
 async function call(token: string, name: string, args: Json): Promise<{ ok: boolean; body: Json }> {
-  const res = await api.mcp(token, 'tools/call', { name, arguments: args });
+  const res = await api.mcp(token, 'tools/call', {
+    name,
+    arguments: await DesignPlan.before(api, token, name, args),
+  });
   assert.equal(res.status, 200, res.text);
   const result = res.json().result as Json;
   return result.isError

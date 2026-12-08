@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
+import { DesignPlan } from '../../../testing/design-plan';
 import { pauseGateReviewer } from '../../../testing/gate-reviewer';
 import { MemberSite } from '../../../testing/member-site';
 import { Database } from '../../platform';
@@ -65,7 +66,10 @@ const say = (roomId: string, who: TestUser | undefined, text: string, requestId 
   api.request('POST', `/api/rooms/${roomId}/talk`, who, { requestId, text });
 
 async function call(token: string, name: string, args: Json = {}): Promise<Json> {
-  const res = await api.mcp(token, 'tools/call', { name, arguments: args });
+  const res = await api.mcp(token, 'tools/call', {
+    name,
+    arguments: await DesignPlan.before(api, token, name, args),
+  });
   assert.equal(res.status, 200, res.text);
   const result = res.json().result as { isError?: boolean; structuredContent?: Json };
   assert.ok(!result.isError, res.text);
@@ -215,9 +219,9 @@ describe('회원의 대화 (W3c)', () => {
     assert.equal(detail.talk.spent, 0.6);
     const more = await api.mcp(job.run_token as string, 'tools/call', {
       name: 'delegate_task',
-      arguments: {
+      arguments: await DesignPlan.before(api, job.run_token as string, 'delegate_task', {
         subtasks: [{ request_id: 'w1', title: '더 찾기', instruction: '자료를 더 찾는다' }],
-      },
+      }),
     });
     const refused = more.json().result as { isError?: boolean; content?: { text: string }[] };
     assert.equal(refused.isError, true, more.text);

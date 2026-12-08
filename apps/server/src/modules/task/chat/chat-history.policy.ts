@@ -21,6 +21,8 @@ export type ChatTurnExtra = {
   deliver?: string | null;
   mail?: boolean;
   refs?: TaskRefs;
+  /** 고치는 회차가 물려받는 앞 회차의 설계 (payload.plan, 2026-12-08 설계 먼저) */
+  plan?: unknown;
 };
 
 // 회차 작업에 싣는 이전 대화 (payload.chat.history). 러너가 "이전 대화 (자료)"로 그린다.

@@ -24,9 +24,9 @@ import {
 import { ChatRequest } from './chat-request.policy';
 import { ChatResult } from './chat-result.policy';
 import { ChatReview } from './chat-review.policy';
-import { ChatTrashLineView, ChatTrashView } from './chat-trash.view';
 import { ChatUpdateQuery } from './chat-update.query';
 import { ReviewLoop } from './review-loop.policy';
+import { TurnBudgetQuery } from './turn-budget.query';
 import { TurnDeliver } from './turn-deliver.policy';
 
 // 대화 읽기 (관리자만). 회차는 작업이라 그 대화의 회차 request_id로 작업을 찾는다.
@@ -36,7 +36,6 @@ import { TurnDeliver } from './turn-deliver.policy';
 @Injectable()
 export class ChatQuery extends BaseQuery {
   private static readonly PAGE = 100;
-  private static readonly TRASH_LIMIT = 200;
   /** 상세에 싣는 최근 회차 수 */
   private static readonly TURNS = 100;
   /** 상세에 싣는 최근 소식 수 */
@@ -46,6 +45,7 @@ export class ChatQuery extends BaseQuery {
     db: Database,
     private readonly updates: ChatUpdateQuery,
     private readonly jobRooms: JobRooms,
+    private readonly budgets: TurnBudgetQuery,
   ) {
     super(db);
   }
@@ -63,20 +63,6 @@ export class ChatQuery extends BaseQuery {
     );
   }
 
-  /** 휴지통의 대화 (관리자만). 넣은 때가 늦은 순으로 TRASH_LIMIT개까지 (2026-11-19 휴지통 A) */
-  async trash(actor: Actor): Promise<ChatTrashView> {
-    actor.assertOwner();
-    const rows = await this.sql<
-      (Pick<ChatRow, 'id' | 'title' | 'turns' | 'updated_at' | 'version'> & {
-        deleted_at: Date;
-      })[]
-    >`
-      SELECT id, title, turns, updated_at, version, deleted_at FROM task.chats
-      WHERE space_id = ${actor.requireSpace()} AND deleted_at IS NOT NULL
-      ORDER BY deleted_at DESC, id DESC LIMIT ${ChatQuery.TRASH_LIMIT}`;
-    return new ChatTrashView(rows.map((r) => new ChatTrashLineView(r)));
-  }
-
   async get(actor: Actor, req: ChatIdInput): Promise<ChatDetailView> {
     actor.assertOwner();
     const spaceId = actor.requireSpace();
@@ -85,17 +71,19 @@ export class ChatQuery extends BaseQuery {
     if (!chat) throw new NotFound('대화를 찾을 수 없어요');
     const ids = ChatRequest.turns(chat.id, chat.turns - ChatQuery.TURNS + 1, chat.turns);
     // 서로 기다리지 않는 읽기는 함께 보낸다 (2026-11-24 속도: 차례로 열 번 넘게 왕복하던 것)
-    const [[partner], views, [board], news, automations, card, team, tokens] = await Promise.all([
-      this.sql<ChatPartnerRow[]>`
+    const [[partner], views, [board], news, automations, card, team, tokens, budget] =
+      await Promise.all([
+        this.sql<ChatPartnerRow[]>`
         SELECT name, status, deleted_at FROM task.agents WHERE id = ${chat.agent_id}`,
-      this.turns(spaceId, ids).then((turns) => this.views(spaceId, turns)),
-      this.updates.ownerBoard(actor, chat.id),
-      this.news(chat.id),
-      this.automations(spaceId, chat.id),
-      this.card(chat),
-      this.team(spaceId, chat.id),
-      this.tokens(spaceId, chat.id),
-    ]);
+        this.turns(spaceId, ids).then((turns) => this.views(spaceId, turns)),
+        this.updates.ownerBoard(actor, chat.id),
+        this.news(chat.id),
+        this.automations(spaceId, chat.id),
+        this.card(chat),
+        this.team(spaceId, chat.id),
+        this.tokens(spaceId, chat.id),
+        this.budgets.percentOf(actor, chat.id, new Date()),
+      ]);
     // 맡을 에이전트를 묻는 질문은 O-2에서 없앴다 (상대는 늘 대표). 칸은 O-3에서 지운다
     return new ChatDetailView(
       chat,
@@ -107,6 +95,7 @@ export class ChatQuery extends BaseQuery {
       card,
       team,
       tokens,
+      budget,
     );
   }
 

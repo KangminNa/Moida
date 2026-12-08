@@ -10,6 +10,7 @@ import type { SubtaskOrder } from './subtask-order.input';
 import { SubtaskWait } from './subtask-wait.policy';
 import { TaskEngine } from './task-engine.policy';
 import { TaskKinds } from './task-kinds';
+import { TaskPlan } from './task-plan.policy';
 import { TaskRefs } from './task-refs.policy';
 
 // 위임 하나의 판단 (Task.assertCanDelegate · subtask가 부른다): 한도와 하위 작업의 모양. 받는 쪽 · 종류는 코드가 막고 LLM에게 맡기지 않는다.
@@ -21,18 +22,22 @@ import { TaskRefs } from './task-refs.policy';
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳
 export class DelegationPolicy {
   /** 위임 한도: 깊이(주인이 맡긴 작업이 0), 작업 하나가 위임하는 횟수, 한 번에, 작업 하나에 (맨 위 일: 대표 · 관리자가 맡긴 일) */
-  static readonly DEPTH_MAX = 3;
+  static readonly DEPTH_MAX = 2;
   static readonly ROUNDS_MAX = 3;
   static readonly DELEGATE_AT_ONCE = 5;
   static readonly SUBTASKS_MAX = 10;
   /** 위임받은 일(깊이 1 이상)이 다시 맡길 때의 한도: 라운드 · 한 번에 · 작업 하나에 (2026-11-28 에이전트도 맡김) */
   static readonly NESTED = { rounds: 2, atOnce: 3, subtasks: 5 } as const;
 
-  /** 이 일에서 맡길 수 있는가 (깊이 한도 안, 검토 · 검증 일이 아님, 도구 목록을 정해 둔 종류가 아님). 아니면 러너에 에이전트 목록을 싣지 않는다 */
+  /**
+   * 이 일에서 맡길 수 있는가 (깊이 한도 안, 검토 · 검증 일이 아님, 도구 목록을 정해 둔 종류가 아님). 아니면 러너에 에이전트 목록을 싣지 않는다.
+   * 위임은 Moda → 역할 에이전트 한 층 (2026-12-08 설계 먼저): 맡은 일은 다시 맡기지 않는다. 코드 일만 경로를 나눠 한 번 더 (CodeScope)
+   */
   static mayDelegate(task: Pick<TaskRow, 'kind' | 'depth' | 'payload'>): boolean {
     const p = (task.payload ?? {}) as { verifyOf?: unknown; chat?: { review?: unknown } };
     return (
       task.depth < DelegationPolicy.DEPTH_MAX &&
+      (task.depth === 0 || task.kind === 'code') &&
       TaskKinds.toolsOf(task.kind) === null &&
       p.verifyOf === undefined &&
       p.chat?.review !== true
@@ -93,6 +98,30 @@ export class DelegationPolicy {
       throw new RuleViolation(
         `작업 하나가 위임하거나 더 기다릴 수 있는 횟수는 ${rounds}번이에요 (한도)`,
       );
+  }
+
+  /**
+   * 맨 위 일(깊이 0)은 설계를 먼저 정하고(set_plan) 하위 작업마다 그 단계 번호(step)를 가리킨다 (2026-12-08 설계 먼저).
+   * 단계의 목표가 비운 완료 조건이 되고 코드 아닌 일은 단계 검토를 받는다 (SubtaskOrder.forStep). 아래 일(코드 나누기)은 그대로
+   */
+  static designed(
+    parent: Pick<TaskRow, 'depth' | 'payload'>,
+    orders: readonly SubtaskOrder[],
+  ): SubtaskOrder[] {
+    if (parent.depth > 0) return [...orders];
+    const design = TaskPlan.of(parent.payload)?.design ?? [];
+    if (design.length === 0)
+      throw new RuleViolation(
+        '먼저 set_plan으로 설계를 정해요: 왜 · 단계마다 누가 · 무엇을 · 왜 · 목표',
+      ).because('design_required');
+    return orders.map((order) => {
+      const step = order.step === null ? null : design[order.step - 1];
+      if (!step)
+        throw new RuleViolation(
+          `하위 작업마다 설계의 단계 번호(step, 1~${design.length})를 적어요`,
+        ).because('design_required');
+      return order.forStep(step.goal);
+    });
   }
 
   /** 이 일의 한도: 맨 위 일은 그대로, 위임받은 일은 NESTED */
@@ -214,6 +243,8 @@ export class DelegationPolicy {
         ...(order.brief ? { brief: order.brief } : {}),
         // 이 일의 방법 (C4): 러너가 도구를 고른다 (web이면 커넥터를 붙이지 않는다)
         ...(order.route ? { route: order.route } : {}),
+        // 설계의 단계 (2026-12-08): 러너가 하위 에이전트에게 무엇을 · 왜 · 목표를 보이고, 단계 검토가 목표에 비춰 본다
+        ...DelegationPolicy.stepOf(parent, order),
         // 검증받기 (L2): 끝나면 SubtaskService가 검증 일을 연다 (SubtaskVerify)
         ...(order.verify ? { verify: true } : {}),
         // 일감 (P3): 고른 일감, 없으면 위 작업의 일감 (단계마다 맡긴 일이 일감을 가리킨다)
@@ -228,6 +259,15 @@ export class DelegationPolicy {
       priority: parent.priority,
       parent_id: parent.id,
       depth: parent.depth + 1,
+    };
+  }
+
+  /** 하위 작업이 가리킨 설계의 단계 (payload.step). 설계 밖이면 없음 */
+  private static stepOf(parent: TaskRow, order: SubtaskOrder): { step?: Record<string, unknown> } {
+    const step = order.step === null ? null : TaskPlan.stepOf(parent.payload, order.step);
+    if (!step) return {};
+    return {
+      step: { n: order.step, role: step.role, what: step.what, why: step.why, goal: step.goal },
     };
   }
 

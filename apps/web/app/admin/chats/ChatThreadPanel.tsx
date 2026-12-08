@@ -18,6 +18,7 @@ import { Tick } from '../../_ui/Tick';
 import { CHAT_HREF } from '../menu';
 import { ChatAskPanel } from './ChatAskPanel';
 import { useChatTasks } from './ChatBrowser';
+import { ChatBudget } from './ChatBudget';
 import { ChatCost } from './ChatCost';
 import { changeMessage, type Decision } from './ChatDecisions';
 import { ChatForm, type ChatMessageBody } from './ChatForm';
@@ -246,6 +247,7 @@ export function ChatThreadPanel({
               {stopping.busy ? '멈추는 중' : '멈추기'}
             </button>
           )}
+          <ChatBudget percent={d.usage.budget} />
           <ChatMore>
             {d.usage.tokens > 0 && (
               <small
@@ -301,6 +303,7 @@ export function ChatThreadPanel({
           onCancel={cancel}
           changing={sending.busy !== null || waking.busy !== null}
           onChangeDecision={changeDecision}
+          best={d.card?.gate?.best ?? null}
         />
         {waking.problem && <p className="error">{waking.problem}</p>}
         {cancelling.problem && <p className="error">{cancelling.problem}</p>}

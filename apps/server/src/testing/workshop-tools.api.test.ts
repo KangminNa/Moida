@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { Database, OutboxWorker } from '../modules/platform';
 import { ApiClient, type ApiResult, type TestUser } from './api-client';
+import { DesignPlan } from './design-plan';
 import { pauseGateReviewer } from './gate-reviewer';
 
 // 에이전트의 작업 도구 (docs/작업장.md 12.6, W1b-3): 대화를 열 때 고른 작업(chats.room_id)을 회차 · 하위 작업이 물려받고,
@@ -31,7 +32,10 @@ async function drain(): Promise<void> {
 
 /** MCP 도구 한 번. 실패면 { error: 글 } */
 async function call(token: string, name: string, args: Json = {}): Promise<Json> {
-  const res = await api.mcp(token, 'tools/call', { name, arguments: args });
+  const res = await api.mcp(token, 'tools/call', {
+    name,
+    arguments: await DesignPlan.before(api, token, name, args),
+  });
   assert.equal(res.status, 200, res.text);
   const result = res.json().result as {
     isError?: boolean;

@@ -26,7 +26,8 @@ export type VerifyStep =
  */
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳 (SubtaskService가 부른다)
 export class SubtaskVerify {
-  static readonly ROUND_MAX = 3;
+  /** 단계 검토는 한 번만 다시 한다 (2026-12-08: 처음 + 고친 판 하나, 회차 비교가 그 위에서 고른다) */
+  static readonly ROUND_MAX = 2;
   /** 검증 일에 싣는 결과 글 · 지시의 길이 */
   private static readonly TEXT_MAX = 6_000;
 

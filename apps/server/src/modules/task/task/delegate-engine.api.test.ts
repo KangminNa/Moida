@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
+import { DesignPlan } from '../../../testing/design-plan';
 import { Database } from '../../platform';
 
 // 대표가 엔진을 고른다 (2026-11-28, 사용자 "코덱스랑 제미나이랑 코파일럿까지 등록해서 쓸 수 있을라나, 그땐 대표가
@@ -23,7 +24,10 @@ function ok(res: ApiResult, status = 200): Json {
 }
 
 async function tool(token: string, name: string, args: Json = {}) {
-  const res = await api.mcp(token, 'tools/call', { name, arguments: args });
+  const res = await api.mcp(token, 'tools/call', {
+    name,
+    arguments: await DesignPlan.before(api, token, name, args),
+  });
   assert.equal(res.status, 200, res.text);
   const result = res.json().result as {
     isError?: boolean;

@@ -24,6 +24,10 @@ const COLUMNS: ColumnReaders<AgentRow> = {
   external_tools: (f, n) => f.optionalTextList(n, 10, 30) ?? undefined,
   /** 전달 전 검토에서 고치는 횟수 (대표만, 2026-11-29). 범위는 AgentLead.rounds가 본다 */
   review_rounds: (f, n) => f.optionalInteger(n, 1, 100) ?? undefined,
+  /** 요청 하나의 예산 (대표만, 2026-12-08): 분 · 토큰 · 실행 수. 범위는 TurnBudget.check가 본다 */
+  turn_minutes: (f, n) => f.optionalInteger(n, 1, 100_000) ?? undefined,
+  turn_tokens: (f, n) => f.optionalInteger(n, 1, 100_000_000) ?? undefined,
+  turn_runs: (f, n) => f.optionalInteger(n, 1, 100_000) ?? undefined,
 };
 
 /** 일을 맡을 러너 칸 (만들기 · 고치기가 함께 쓴다): 보내지 않으면 undefined, null이면 아무 러너 */

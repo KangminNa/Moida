@@ -15,6 +15,7 @@ import {
 import { AgentRepository } from '../agent/agent.repository';
 import { AgentEdit } from '../agent/agent-edit';
 import { ApprovalRepository } from '../approval/approval.repository';
+import { TurnBudgetQuery } from '../chat/turn-budget.query';
 import { OutputQuery } from '../output/output.query';
 import { RunnerRepository } from '../runner/runner.repository';
 import { SkillQuery } from '../skill/skill.query';
@@ -35,6 +36,7 @@ import { TaskRepository } from './task.repository';
 import { TaskEngine } from './task-engine.policy';
 import { TaskKinds } from './task-kinds';
 import { TaskParent } from './task-parent.policy';
+import { TaskRefs } from './task-refs.policy';
 import { TaskRoomQuery } from './task-room.query';
 
 // 작업 쓰기: 만들기와 취소(주인), 일 요청(이벤트), 위임(에이전트가 작업 토큰으로)과 하위 작업이 끝났을 때 위 작업 깨우기(에이전트).
@@ -53,6 +55,7 @@ export class TaskService extends BaseService {
     private readonly packages: PackageService,
     private readonly specs: WorkItemSpecQuery,
     private readonly rooms: TaskRoomQuery,
+    private readonly budget: TurnBudgetQuery,
   ) {
     super(db);
   }
@@ -120,11 +123,15 @@ export class TaskService extends BaseService {
     const { spaceId, agentId, taskId } = actor;
     const now = new Date();
     // 대상 없이 맡긴 browse 일은 관리자가 보던 화면의 사이트 일로 (B3, 이 화면 참조), 아니면 브라우저 작업의 사이트로 (C)
-    const refs = await this.query.refsOf(actor);
-    const screened = req.subtasks.map((s) => s.onScreen(refs));
+    const self = await this.query.delegatorOf(actor);
+    const screened = req.subtasks.map((s) => s.onScreen(TaskRefs.of(self.payload)));
     const bare = screened.some((s) => s.fields.kind === 'browse' && !s.fields.target_kind);
     const site = bare ? await this.rooms.siteOf(actor) : null;
-    const subtasks = screened.map((s) => s.onRoomSite(site));
+    // 맨 위 일은 설계(set_plan)의 단계를 가리켜 맡기고, 단계의 목표가 완료 조건 · 단계 검토가 된다 (2026-12-08 설계 먼저).
+    // 뒤의 검사(완료 조건이 꼭 있어야 하는 종류 등)가 채운 값을 보도록 먼저
+    const placed = screened.map((s) => s.onRoomSite(site));
+    const subtasks = DelegationPolicy.designed(self, placed);
+    const kinds = subtasks.map((s) => String(s.fields.kind ?? Task.GENERAL));
     // 대상이 꼭 있어야 하는 종류(browse)는 이 화면으로 채운 뒤에도 대상이 없으면 거절 (B4: 둘러보기는 없앴다)
     TaskKinds.assertTarget(
       subtasks.map((s) => ({
@@ -135,22 +142,17 @@ export class TaskService extends BaseService {
     // 대상 종류를 등록한 기능 패키지의 위임 지킴이가 먼저 본다 (플러그인 API 0.9: 읽기만, 트랜잭션 밖. 거절은 RuleViolation)
     await this.guardTargets(actor, subtasks);
     // 작업장 범위의 일(W3b)은 일반 · 만들기 일만 맡긴다
-    await this.rooms.assertKinds(
-      actor,
-      subtasks.map((s) => String(s.fields.kind ?? Task.GENERAL)),
-    );
+    await this.rooms.assertKinds(actor, kinds);
     // 회원 대화의 일(W3c)은 작업의 이번 달 예산 안에서만 더 맡긴다
     await this.rooms.assertTalkBudget(actor);
+    // 대화의 요청 하나가 예산(시간 · 토큰 · 실행)을 넘었으면 더 맡기지 않는다 (2026-12-08)
+    await this.budget.assertLeft(actor, now);
     // 고른 작업(G3)은 이 공간의 보관하지 않은 작업이어야 한다 (작업장 범위의 대화는 늘 그 대화의 작업이라 고르지 못한다)
-    await this.rooms.assertRooms(
-      actor,
-      subtasks.flatMap((s) => (s.roomId === null ? [] : [s.roomId])),
-    );
+    const rooms = subtasks.flatMap((s) => (s.roomId === null ? [] : [s.roomId]));
+    await this.rooms.assertRooms(actor, rooms);
     // 고른 일감(P3)은 열린 일감, 코드 · 만들기는 완료 조건과 함께, 설계 단계가 있는 일감의 개발은 설계서가 먼저 (P8, D29)
-    await this.specs.assertDelegable(
-      actor,
-      subtasks.map((s) => s.specOrder()),
-    );
+    const specs = subtasks.map((s) => s.specOrder());
+    await this.specs.assertDelegable(actor, specs);
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);
       const parent = await tasks.lock(spaceId, taskId);

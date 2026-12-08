@@ -50,6 +50,9 @@ export interface AgentRow {
   reviewer_approves: boolean;
   preset: string | null;
   review_rounds: number;
+  turn_minutes: number;
+  turn_tokens: number;
+  turn_runs: number;
 }
 export type AgentNew = Partial<AgentRow> & Pick<AgentRow, 'id' | 'space_id' | 'name' | 'tool'>;
 

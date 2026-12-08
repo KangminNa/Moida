@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
+import { DesignPlan } from '../../../testing/design-plan';
 import { Database, OutboxWorker } from '../../platform';
 
 // 일감 (docs/운영.md 13.3 · 13.5 P3). 관리자: api/projects/:id/work-items(목록 · 만들기) · api/work-items/:id(하나 · 고치기).
@@ -29,7 +30,10 @@ const drain = async () => {
   for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
 };
 async function tool(token: string, name: string, args: Json = {}) {
-  const res = await api.mcp(token, 'tools/call', { name, arguments: args });
+  const res = await api.mcp(token, 'tools/call', {
+    name,
+    arguments: await DesignPlan.before(api, token, name, args),
+  });
   assert.equal(res.status, 200, res.text);
   const result = res.json().result as Json;
   return result.isError

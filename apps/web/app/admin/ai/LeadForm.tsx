@@ -16,6 +16,14 @@ function limitOf(text: string, max = Number.MAX_SAFE_INTEGER): number | null | u
   return Number.isSafeInteger(limit) && limit >= 1 && limit <= max ? limit : undefined;
 }
 
+/** 꼭 있어야 하는 정수 칸: 범위 안이면 그 수, 아니면 undefined (요청 예산) */
+function rangeOf(text: string, min: number, max: number): number | undefined {
+  const value = Number(text.trim());
+  return text.trim() !== '' && Number.isInteger(value) && value >= min && value <= max
+    ? value
+    : undefined;
+}
+
 /** 대표의 고치기 본문 (PATCH /api/agents/:id). 서버가 받는 칸은 이것뿐이다 (AgentLead) */
 export type LeadBody = Runtime & {
   /** 대표의 이름 (2026-11-24): 관리자가 대화에서 부르는 이름 */
@@ -25,8 +33,12 @@ export type LeadBody = Runtime & {
   fiveHourLimit: number | null;
   planStopPercent: number | null;
   reviewerId: string | null;
-  /** 검토 루프에서 고치는 횟수 (2026-11-29, 1~5. 2026-12-02부터 Moda도 바꾸고 알린다) */
+  /** 검토 회차 (2026-11-29, 1~5. 2026-12-08부터 처음 회차를 포함한 모두 도는 수. Moda도 바꾸고 알린다) */
   reviewRounds: number;
+  /** 요청 하나의 예산 (2026-12-08): 분 · 토큰 · 실행 수. 넘으면 멈추고 가장 나은 회차로 정리한다 */
+  turnMinutes: number;
+  turnTokens: number;
+  turnRuns: number;
 };
 
 // 대표의 설정 (O-2, 설정 › AI): 이름 · AI 도구 · 모델 · 생각 강도 · 한도 · 검토자. 역할 · 권한은 서버가 정한다 (검수 승인은 2026-12-05 S9에 앱과 함께 없앴다)
@@ -57,6 +69,9 @@ export function LeadForm({
   const [limit, setLimit] = useState(lead.monthlyLimit?.toString() ?? '');
   const [fiveHour, setFiveHour] = useState(lead.fiveHourLimit?.toString() ?? '');
   const [planStop, setPlanStop] = useState(lead.planStopPercent?.toString() ?? '');
+  const [minutes, setMinutes] = useState(String(lead.turnMinutes));
+  const [turnTokens, setTurnTokens] = useState(String(lead.turnTokens));
+  const [runs, setRuns] = useState(String(lead.turnRuns));
   const [problems, setProblems] = useState<Record<string, string>>({});
 
   function submit(event: FormEvent) {
@@ -64,17 +79,28 @@ export function LeadForm({
     const monthlyLimit = limitOf(limit);
     const fiveHourLimit = limitOf(fiveHour);
     const planStopPercent = limitOf(planStop, 100);
+    const turnMinutes = rangeOf(minutes, 10, 720);
+    const turnTokensValue = rangeOf(turnTokens, 100_000, 10_000_000);
+    const turnRuns = rangeOf(runs, 5, 200);
     setProblems({
       ...(name.trim() === '' ? { name: '이름을 적어 주세요' } : {}),
       ...(monthlyLimit === undefined ? { limit: '1 이상의 정수를 입력해 주세요' } : {}),
       ...(fiveHourLimit === undefined ? { fiveHour: '1 이상의 정수를 입력해 주세요' } : {}),
       ...(planStopPercent === undefined ? { planStop: '1~100 사이의 정수를 입력해 주세요' } : {}),
+      ...(turnMinutes === undefined ? { minutes: '10~720 사이의 정수를 입력해 주세요' } : {}),
+      ...(turnTokensValue === undefined
+        ? { turnTokens: '100000~10000000 사이의 정수를 입력해 주세요' }
+        : {}),
+      ...(turnRuns === undefined ? { runs: '5~200 사이의 정수를 입력해 주세요' } : {}),
     });
     if (
       name.trim() === '' ||
       monthlyLimit === undefined ||
       fiveHourLimit === undefined ||
-      planStopPercent === undefined
+      planStopPercent === undefined ||
+      turnMinutes === undefined ||
+      turnTokensValue === undefined ||
+      turnRuns === undefined
     )
       return;
     onSubmit({
@@ -87,6 +113,9 @@ export function LeadForm({
       planStopPercent,
       reviewerId: reviewerId || null,
       reviewRounds: rounds,
+      turnMinutes,
+      turnTokens: turnTokensValue,
+      turnRuns,
     });
   }
 
@@ -133,7 +162,7 @@ export function LeadForm({
         onChange={setReviewerId}
       />
       <div className="field">
-        <label htmlFor={`${id}-rounds`}>검토 루프에서 고치는 횟수</label>
+        <label htmlFor={`${id}-rounds`}>검토 회차</label>
         <select
           id={`${id}-rounds`}
           className="input"
@@ -147,8 +176,8 @@ export function LeadForm({
           ))}
         </select>
         <small>
-          만든 결과는 기계 검사 · 검토 점수 · Moda 판단을 모두 통과해야 결과 카드에 통과로 실려요.
-          떨어지면 이 횟수까지 고쳐서 처음부터 다시 봐요. Moda도 바꾸고 알려요
+          만든 결과는 기계 검사 · 검토 점수 · Moda 판단을 거쳐요. 통과하면 바로 끝나고, 떨어지면 이
+          회차까지 고쳐 다시 봐요. 결과 카드에는 가장 나은 회차 하나만 실려요. Moda도 바꾸고 알려요
         </small>
       </div>
       <LimitField
@@ -174,6 +203,30 @@ export function LeadForm({
         help="1~100. 비우면 멈추지 않음"
         problem={problems.planStop}
         onChange={setPlanStop}
+      />
+      <LimitField
+        id={`${id}-turn-minutes`}
+        label="요청 하나의 시간 (분)"
+        value={minutes}
+        help="10~720. 승인을 기다린 시간은 빼요. 넘으면 멈추고 가장 나은 회차로 정리"
+        problem={problems.minutes}
+        onChange={setMinutes}
+      />
+      <LimitField
+        id={`${id}-turn-tokens`}
+        label="요청 하나의 토큰"
+        value={turnTokens}
+        help="100,000~10,000,000. 회차와 그 아래 일을 모두 더한 수"
+        problem={problems.turnTokens}
+        onChange={setTurnTokens}
+      />
+      <LimitField
+        id={`${id}-turn-runs`}
+        label="요청 하나의 실행 수"
+        value={runs}
+        help="5~200. 80%를 넘으면 대화에 알려요. Moda도 바꾸고 알려요"
+        problem={problems.runs}
+        onChange={setRuns}
       />
       {problem && <p className="error">{problem}</p>}
       <div className="row">

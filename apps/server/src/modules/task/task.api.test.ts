@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../testing/api-client';
+import { DesignPlan } from '../../testing/design-plan';
 import {
   BaseHandler,
   ChangeStream,
@@ -44,7 +45,10 @@ async function tool(
   name: string,
   args: Json = {},
 ): Promise<{ ok: boolean; body: Json }> {
-  const res = await api.mcp(token, 'tools/call', { name, arguments: args });
+  const res = await api.mcp(token, 'tools/call', {
+    name,
+    arguments: await DesignPlan.before(api, token, name, args),
+  });
   assert.equal(res.status, 200, res.text);
   const result = res.json().result as {
     isError?: boolean;

@@ -403,7 +403,7 @@ describe('지시문', () => {
       team: [{ agent_id: 'm', name: '팀원', role: '', status: 'active', kinds: [] }],
       rounds_left: 1,
     });
-    assert.ok(lead.prompt(REPO_PROMPTS, false).includes('set_plan으로 계획을 한 번 정합니다'));
+    assert.ok(lead.prompt(REPO_PROMPTS, false).includes('늘 set_plan으로 설계를 먼저 정합니다'));
   });
 
   test('위임받은 에이전트에게는 "맡길 때"를 싣는다 (2026-11-28 에이전트도 맡김)', () => {

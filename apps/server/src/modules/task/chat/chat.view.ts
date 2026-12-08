@@ -17,9 +17,8 @@ import type {
 export type ChatPartnerRow = Pick<AgentRow, 'name' | 'status' | 'deleted_at'>;
 /** 회차 작업 한 줄 + 마지막 진행 기록과 끝나지 않은 하위 작업 수 */
 /** checking: 이 회차의 검토 루프(검토 · Moda 확인)가 아직 도는가 (2026-12-08) */
-export type ChatTurnTaskRow = TaskRow & { last_event: string | null; open_subtasks: number } & {
-  checking?: boolean;
-};
+type TurnTaskExtra = { last_event: string | null; open_subtasks: number; checking?: boolean };
+export type ChatTurnTaskRow = TaskRow & TurnTaskExtra;
 /** 회차(맨 위 작업 root)와 그 아래에서 만든 결과물 */
 export type ChatOutputRow = Pick<OutputRow, 'id' | 'name' | 'kind' | 'shot'> & { root: string };
 /** 결과 카드에 실린 결과물 (2차 2단계). task_id: 만든 작업 (그 작업의 하네스 검사를 옆에 보인다) */
@@ -47,15 +46,16 @@ export type ChatReviewVerdict = {
 export type ReviewStage = { stage: string; ok: boolean; notes: string[]; score: number | null };
 /**
  * 검토 루프의 기록: rounds는 검토 회차마다 본 단계들 (앞 회차들은 떨어져 고친 회차). passed면 세 단계를 모두 통과했다.
- * stopped는 통과하지 못하고 멈춘 까닭: rounds(검토 횟수를 다 씀) · stalled(방법을 바꿔도 나아지지 않음) · stopped(Moda가 그만함) · waiting(승인을 기다려 고치지 못함) · unfinished(일이나 검토가 끝나지 못함)
+ * stopped는 통과하지 못하고 멈춘 까닭: rounds(정한 회차를 다 돎) · stalled(방법을 바꿔도 나아지지 않음) · stopped(Moda가 그만함) · waiting(승인을 기다려 고치지 못함) · unfinished(일이나 검토가 끝나지 못함, 요청 예산을 넘어 멈춤 포함).
+ * best: 여러 회차를 돌았으면 가장 나은 회차(0부터), 카드는 그 회차의 결과물을 싣는다 (2026-12-08)
  */
-export type ReviewTrail = { passed: boolean; stopped: string | null; rounds: ReviewStage[][] };
+type TrailEnd = { passed: boolean; stopped: string | null; best?: number | null };
+export type ReviewTrail = TrailEnd & { rounds: ReviewStage[][] };
 /** 회차(맨 위 작업 root)와 그 아래에서 기다리는 결재 */
 export type ChatApprovalRow = Pick<ApprovalRow, 'id'> & { root: string };
 /** 회차 아래 일이 연 작업 (workshop이 platform JobRooms로 준다, 2026-12-07) */
-export type ChatRoomRow = Record<'id' | 'name' | 'kind' | 'state', string> & {
-  link: string | null;
-};
+type RoomLink = { link: string | null };
+export type ChatRoomRow = Record<'id' | 'name' | 'kind' | 'state', string> & RoomLink;
 /** 소식 한 줄과 남긴 에이전트의 이름 */
 export type ChatUpdateLine = ChatUpdateRow & { agent: string | null };
 /**
@@ -247,12 +247,10 @@ type TurnDraft = Record<'name' | 'title' | 'note', string> &
   Record<'outputId' | 'desktop' | 'phone' | 'roomVersionId' | 'itemId' | 'roomId', string | null>;
 type TurnDrafts = { workItemId: string | null; drafts: TurnDraft[] };
 
+/** 글자면 그대로, 아니면 null */
+const textOf = (v: unknown) => (typeof v === 'string' ? v : null);
 /** 바꾸는 설정 (agent · goal · notice …, 2026-11-15 D). 설정 바꾸기가 아니면 null */
 const settingOf = (payload: unknown) => textOf((payload as { setting?: unknown } | null)?.setting);
-/** 글자면 그대로, 아니면 null */
-function textOf(v: unknown) {
-  return typeof v === 'string' ? v : null;
-}
 
 /** 작업 결과의 하네스 검사 (러너가 submit_result의 result.checks로 보냈고 서버가 모양을 봤다). 없으면 null */
 function checksOf(result: unknown) {
@@ -356,6 +354,8 @@ export class ChatDetailView {
     private readonly team: readonly ChatTeamRow[] = [],
     /** 이 대화의 일이 쓴 토큰 (O-1) */
     private readonly tokens: readonly ChatTokenRow[] = [],
+    /** 일하는 중인 요청이 쓴 예산의 몫 (0~, 가장 많이 쓴 칸, 2026-12-08). 일하지 않으면 null */
+    private readonly budget: number | null = null,
   ) {}
 
   toJSON() {
@@ -400,6 +400,7 @@ export class ChatDetailView {
       card: this.card?.toJSON() ?? null,
       /** 쓴 토큰 (O-1): 대화 전체 · 에이전트별, 회차마다 (배정은 대화 합계에만) */
       usage: {
+        budget: this.budget,
         ...tokensOf(this.tokens),
         turns: [...new Set(this.tokens.flatMap((r) => (r.turn === null ? [] : [r.turn])))]
           .sort((a, b) => a - b)

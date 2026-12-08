@@ -10,7 +10,7 @@ export interface ChainLink {
 type ChainRow = Pick<TaskRow, 'agent_id' | 'instruction' | 'payload' | 'depth'>;
 
 // 위임 사슬 (2026-11-28, 에이전트도 맡김): 하위 작업의 payload.chain에 위 작업들(맨 위부터 바로 위까지)의 담당 · 지시를 싣고
-// 맡길 때마다 본다. 깊이 한도(DelegationPolicy.DEPTH_MAX)가 있어 길어야 세 칸이다. 막는 것 둘:
+// 맡길 때마다 본다. 깊이 한도(DelegationPolicy.DEPTH_MAX)가 있어 길어야 두 칸이다. 막는 것 둘:
 // - 고리: 위에서 이미 그 에이전트가 같은 지시로 받은 일을 다시 그 에이전트에게 (A → B → A로 같은 일이 돌아감)
 // - 통째로 넘기기: 위임받은 에이전트가 받은 지시를 그대로 다른 에이전트에게 (나눌 부분만 맡긴다). 맨 위 일(대표 · 관리자가 맡긴 일)은 그대로 넘겨도 된다
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. DelegationPolicy.subtask가 부른다

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
+import { DesignPlan } from '../../../testing/design-plan';
 import { Database, OutboxWorker } from '../../platform';
 
 // 목표 확인 질문 (2026-11-20, MCP ask_brief): 대표가 결과물 일을 맡기 전에 핵심을 묻고 회차를 끝낸다.
@@ -26,8 +27,11 @@ async function drain(): Promise<void> {
   for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
 }
 
-const call = (token: string, name: string, args: Json = {}) =>
-  api.mcp(token, 'tools/call', { name, arguments: args });
+const call = async (token: string, name: string, args: Json = {}) =>
+  api.mcp(token, 'tools/call', {
+    name,
+    arguments: await DesignPlan.before(api, token, name, args),
+  });
 
 async function tool(token: string, name: string, args: Json = {}): Promise<Json> {
   const res = await call(token, name, args);

@@ -49,6 +49,8 @@ export class SubtaskOrder extends BaseRequest {
     readonly workItemId: string | null,
     /** 이 일이 일할 작업장의 작업 (G3 2026-12-06): payload.room_id. 없으면 위 작업 · 대화의 작업을 물려받는다 (TaskRoomQuery.roomOf) */
     readonly roomId: string | null,
+    /** 설계의 단계 번호 (2026-12-08 설계 먼저, 1부터): 맨 위 일은 꼭 (DelegationPolicy.assertDesigned) */
+    readonly step: number | null,
     /** 받은 모양 그대로 (after가 있으면 위 작업에 적어 두었다가 그대로 다시 읽는다, SubtaskOrder.saved) */
     readonly raw: Readonly<Record<string, unknown>>,
   ) {
@@ -82,6 +84,20 @@ export class SubtaskOrder extends BaseRequest {
   onRoomSite(siteId: string | null): SubtaskOrder {
     if (siteId === null || this.fields.kind !== 'browse' || this.fields.target_kind) return this;
     return SubtaskOrder.saved({ ...this.raw, target_kind: 'browser_site', target_id: siteId });
+  }
+
+  /**
+   * 설계의 단계를 가리킨 하위 작업 (2026-12-08 설계 먼저): 완료 조건을 비웠으면 그 단계의 목표로,
+   * 코드가 아닌 일은 verify를 비웠으면 단계 검토(검토자 에이전트가 목표에 비춰 본다)를 켠다. 코드는 PR 검토가 대신한다
+   */
+  forStep(goal: readonly string[] | null): SubtaskOrder {
+    if (goal === null) return this;
+    const raw = this.raw;
+    return SubtaskOrder.saved({
+      ...raw,
+      ...(raw.done_when === undefined && goal.length > 0 ? { done_when: [...goal] } : {}),
+      ...(raw.verify === undefined && this.fields.kind !== 'code' ? { verify: true } : {}),
+    });
   }
 
   /** 설계서 · 완료 조건 검사(P8, WorkItemSpecQuery.assertDelegable)가 보는 것: 종류 · 지시서 · 고른 일감 */
@@ -120,6 +136,7 @@ export class SubtaskOrder extends BaseRequest {
       TaskBrief.read(f),
       f.optionalText('work_item_id', 36) === null ? null : f.uuid('work_item_id'),
       f.optionalText('room_id', 36) === null ? null : f.uuid('room_id'),
+      f.optionalInteger('step', 1, 99),
       (raw ?? {}) as Record<string, unknown>,
     );
   }

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
+import { DesignPlan } from '../../../testing/design-plan';
 import { Database, OutboxWorker } from '../../platform';
 
 // 검증 루프 (L2 verify, 2026-11-27): 대표가 verify로 맡긴 하위 작업이 끝나면 서버가 다른 에이전트에게 검증 일을 열고,
@@ -21,7 +22,10 @@ function ok(res: ApiResult, status = 200): Json {
 }
 
 async function tool(token: string, name: string, args: Json = {}) {
-  const res = await api.mcp(token, 'tools/call', { name, arguments: args });
+  const res = await api.mcp(token, 'tools/call', {
+    name,
+    arguments: await DesignPlan.before(api, token, name, args),
+  });
   assert.equal(res.status, 200, res.text);
   const result = res.json().result as {
     isError?: boolean;

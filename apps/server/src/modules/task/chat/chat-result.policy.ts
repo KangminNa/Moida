@@ -128,13 +128,20 @@ export class ChatResult {
 
   /**
    * 카드에 실을 결과물 가운데 고친 것으로 바뀐 앞의 것 (검증 고리 V): 같은 이름이면 마지막 것만 싣는다.
-   * 다시 맡긴 회차가 같은 파일을 고쳐 내면 앞의 것은 휴지통으로 (카드에서 고르지 않은 결과물과 같다)
+   * 다시 맡긴 회차가 같은 파일을 고쳐 내면 앞의 것은 휴지통으로 (카드에서 고르지 않은 결과물과 같다).
+   * upTo(가장 나은 회차 다음 회차 작업의 id, 2026-12-08): 그 뒤의 같은 이름은 싣지 않고 가장 나은 회차까지의 것을 싣는다.
+   * id는 UUIDv7이라 만든 순서다
    */
   static superseded<T extends { readonly id: string; readonly name: string }>(
     made: readonly T[],
+    upTo: string | null = null,
   ): readonly T[] {
     const last = new Map<string, string>();
-    for (const output of made) last.set(output.name.toLowerCase(), output.id);
+    for (const output of made) {
+      const key = output.name.toLowerCase();
+      if (upTo !== null && output.id >= upTo && last.has(key)) continue;
+      last.set(key, output.id);
+    }
     return made.filter((output) => last.get(output.name.toLowerCase()) !== output.id);
   }
 

@@ -42,6 +42,7 @@ export class DelegateTaskTool extends BaseTool {
               maxLength: 200,
             },
             to_agent_id: { type: 'string', format: 'uuid' },
+            step: { type: 'integer', minimum: 1, maximum: TaskPlan.STEPS_MAX },
             role: { type: 'string', enum: [...AgentRoles.KEYS] },
             kind: {
               type: 'string',
@@ -137,7 +138,8 @@ export class WaitSubtasksTool extends BaseTool {
   }
 }
 
-// MCP 도구 set_plan (2026-11-20 큰 일은 계획 먼저): 맡은 일의 단계 · 완료 조건 · 하지 말 것을 한 번 정한다. 완료 조건은 바꿀 수 없다
+// MCP 도구 set_plan (2026-11-20 큰 일은 계획 먼저, 2026-12-08 설계 먼저): 왜 · 단계마다 누가 · 무엇을 · 왜 · 목표와
+// 완료 조건 · 하지 말 것을 한 번 정한다. 맡기기(delegate_task)는 이 설계의 단계 번호로만 한다. 완료 조건은 바꿀 수 없다
 // (진전 없음이 이어지면 단계 · 하지 말 것만 다시, 2026-11-28 진행 장부). 처음 정할 때 완료 조건이 없으면 TaskPlan이 거절한다
 @Injectable()
 export class SetPlanTool extends BaseTool {
@@ -146,12 +148,27 @@ export class SetPlanTool extends BaseTool {
   readonly readOnly = false;
   readonly inputSchema = {
     properties: {
-      steps: SetPlanTool.list(TaskPlan.STEPS_MAX),
+      why: { type: 'string', maxLength: TaskPlan.LINE_MAX },
+      steps: {
+        type: 'array',
+        maxItems: TaskPlan.STEPS_MAX,
+        items: {
+          type: 'object',
+          properties: {
+            role: { type: 'string', maxLength: 40 },
+            what: { type: 'string', maxLength: TaskPlan.LINE_MAX },
+            why: { type: 'string', maxLength: TaskPlan.LINE_MAX },
+            goal: SetPlanTool.list(TaskPlan.GOAL_MAX),
+          },
+          required: ['what', 'why', 'goal'],
+        },
+      },
       criteria: SetPlanTool.list(TaskPlan.CRITERIA_MAX),
       must_not: SetPlanTool.list(TaskPlan.MUST_NOT_MAX),
       facts: SetPlanTool.list(TaskPlan.FACTS_MAX),
       guesses: SetPlanTool.list(TaskPlan.GUESSES_MAX),
     },
+    required: ['why', 'steps'],
   };
 
   private static list(max: number) {

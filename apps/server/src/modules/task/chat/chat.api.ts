@@ -11,6 +11,7 @@ import {
 import { ChatQuery } from './chat.query';
 import { ChatService } from './chat.service';
 import type { ChatDetailView, ChatListView, ChatView } from './chat.view';
+import { ChatTrashQuery } from './chat-trash.query';
 import type { ChatTrashView } from './chat-trash.view';
 
 // 대화 (콘솔 운영 › 대화). 모두 관리자만 (Service · Query 첫 줄에서 확인).
@@ -21,6 +22,7 @@ export class ChatController {
   constructor(
     private readonly query: ChatQuery,
     private readonly service: ChatService,
+    private readonly trashes: ChatTrashQuery,
   ) {}
 
   @Get()
@@ -30,7 +32,7 @@ export class ChatController {
 
   @Get('trash')
   trash(@CurrentActor() actor: Actor): Promise<ChatTrashView> {
-    return this.query.trash(actor);
+    return this.trashes.trash(actor);
   }
 
   @Get(':id')

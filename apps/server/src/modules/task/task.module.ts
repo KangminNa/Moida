@@ -25,17 +25,11 @@ import { ApprovalResultHandler } from './approval/approval-result.handler';
 import { ApprovalWithdraw } from './approval/approval-withdraw';
 import { DecisionLapseJob } from './approval/decision-lapse.job';
 import { ChatController } from './chat/chat.api';
-import { ChatQuery } from './chat/chat.query';
-import { ChatService } from './chat/chat.service';
 import { ChatCardHandler } from './chat/chat-card.handler';
 import { ChatContinueHandler } from './chat/chat-continue.handler';
-import { ChatDraftsService } from './chat/chat-drafts.service';
 import { ChatResultHandler } from './chat/chat-result.handler';
-import { ChatResultService } from './chat/chat-result.service';
 import { ChatTalk } from './chat/chat-talk';
 import { ChatUpdateHandler } from './chat/chat-update.handler';
-import { ChatUpdateQuery } from './chat/chat-update.query';
-import { ChatUpdateService } from './chat/chat-update.service';
 import { ConfigTrialQuery } from './config-trial/config-trial.query';
 import { ExternalToolController } from './external-tool/external-tool.api';
 import { ExternalToolQuery } from './external-tool/external-tool.query';
@@ -83,6 +77,7 @@ import { TaskRoomQuery } from './task/task-room.query';
 import { TaskTrashService } from './task/task-trash.service';
 import events from './task.events.json';
 import { TaskCapabilities } from './task-capabilities';
+import { TaskChats } from './task-chats';
 import { TaskConnectors } from './task-connectors';
 import { TaskGolden } from './task-golden';
 import { TaskHooks } from './task-hooks';
@@ -164,16 +159,11 @@ import { LinkPreviewController } from './web/link-preview.api';
     ...TaskSkills.PROVIDERS,
     // 결과물 · 공유 링크 · 시안 읽기. 목록은 TaskOutputs
     ...TaskOutputs.PROVIDERS,
-    ChatQuery,
-    ChatService,
-    // 대화의 소식 (2차 1-1): 끝난 작업 → 소식(ChatUpdateHandler), agent_updates · post_update
-    ChatUpdateService,
-    // 시안 고르기 (docs/운영.md 13.4, P4): offer_drafts
-    ChatDraftsService,
-    ChatUpdateQuery,
+    // 대화의 읽기 · 쓰기 · 소식 · 시안 · 결과 결재. 목록은 TaskChats
+    ...TaskChats.PROVIDERS,
+    // 끝난 작업 → 소식 (2차 1-1)
     ChatUpdateHandler,
     // 결과 결재 (2차 2단계): 가라앉은 회차 → 검사 · 검토 · 결과 카드, 카드의 수정 요청 · 반려 → 멈추고 다음 회차
-    ChatResultService,
     ChatResultHandler,
     // 검수 (2026-11-20): 끝난 검수 작업 → 결재에 검수의 결정 (통과면 검수자가 승인)
     ChatCardHandler,

@@ -31,6 +31,10 @@ export class AgentSavedView {
       reviewerId: r.reviewer_id ?? null,
       /** 검토 루프에서 고치는 횟수 (대표만 쓴다, 2026-11-29, 1~5) */
       reviewRounds: r.review_rounds,
+      /** 요청 하나의 예산 (대표만 쓴다, 2026-12-08): 분 · 토큰 · 실행 수 */
+      turnMinutes: r.turn_minutes,
+      turnTokens: r.turn_tokens,
+      turnRuns: r.turn_runs,
       status: r.status,
       /** 휴지통에 넣은 때. null이면 쓰는 에이전트 */
       deletedAt: r.deleted_at?.toISOString() ?? null,

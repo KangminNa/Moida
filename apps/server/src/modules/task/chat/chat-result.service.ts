@@ -22,7 +22,8 @@ import { TaskEngine } from '../task/task-engine.policy';
 import { TaskPlan } from '../task/task-plan.policy';
 import type { Chat } from './chat';
 import { ChatRepository } from './chat.repository';
-import type { ReviewStage } from './chat.view';
+import type { ReviewStage, ReviewTrail } from './chat.view';
+import type { ChatTurnRow } from './chat-history.policy';
 import { ChatRequest } from './chat-request.policy';
 import { ChatResult } from './chat-result.policy';
 import { ChatReview } from './chat-review.policy';
@@ -160,13 +161,17 @@ export class ChatResultService extends BaseService {
               ? accept
               : null;
         const round = before.length + 1;
+        // 회차들의 기록을 함께 싣는다: 다음 회차는 지금까지 가장 나은 회차에서 이어서 고친다 (2026-12-08)
         const message = prompts.fill(
           'result-fix',
-          ReviewLoop.fixFields(failed, verdict, round, roundsMax, { replan: judged.replan }),
+          ReviewLoop.fixFields(failed, verdict, round, roundsMax, {
+            replan: judged.replan,
+            history: ReviewLoop.history([...before, judged.stages]),
+          }),
         );
         const by = failed.stage === ReviewLoop.REVIEW ? ChatResult.BY_REVIEW : failed.stage;
         const how = judged.replan ? ' · 방법을 바꿔' : '';
-        const note = `검토 루프 ${round}: ${ReviewLoop.label(failed.stage)} 고칠 것 ${failed.notes.length}개${how} (고치기 ${round}/${roundsMax})`;
+        const note = `검토 루프 ${round}: ${ReviewLoop.label(failed.stage)} 고칠 것 ${failed.notes.length}개${how} (회차 ${round + 1}/${roundsMax})`;
         // 승인만 기다리는 회차: 피드백을 사람에게 묻지 않고 기다리는 승인 · 일을 거둔 뒤 고친다 (결과만 승인, 2026-12-07)
         const waited = turn.status === Task.WAITING;
         if (waited) await ChatResultService.withdraw(tx, spaceId, chat.id, actions, now);
@@ -202,6 +207,7 @@ export class ChatResultService extends BaseService {
           ...ModaCheck.acceptFields(qa, review, afterDeploy),
           round: String(before.length + 1),
           max: String(roundsMax),
+          history: ReviewLoop.history(before),
         });
         await tasks.insertOnce(chat.finalCheck(partner, instruction, now));
       } else if (step === ChatResult.CARD) {
@@ -221,8 +227,12 @@ export class ChatResultService extends BaseService {
           await approvals.save(action);
         }
         // 다시 맡긴 회차가 있을 때만: 한 회차 안의 같은 이름(다른 팀원이 각자 낸 index.html 등)은 그대로 싣는다
+        // 여러 회차를 돌았으면 가장 나은 회차의 결과물을 싣는다 (그 뒤 회차의 같은 이름은 휴지통, 2026-12-08)
+        const upTo = ChatResultService.bestBoundary(trail, previous);
         const replaced = new Set(
-          ChatResult.fixesIn(previous) > 0 ? ChatResult.superseded(made).map((o) => o.id) : [],
+          ChatResult.fixesIn(previous) > 0
+            ? ChatResult.superseded(made, upTo).map((o) => o.id)
+            : [],
         );
         for (const output of made) {
           if (replaced.has(output.id)) output.trash(now);
@@ -231,6 +241,21 @@ export class ChatResultService extends BaseService {
         }
       }
     });
+  }
+
+  /**
+   * 가장 나은 회차가 마지막이 아니면 그 다음 회차 작업의 id (그 뒤 결과물은 싣지 않는다). 회차 작업과 기록의 수가
+   * 어긋나면(설정 바꾸기로 이어진 회차 등) null: 마지막 것을 싣는다
+   */
+  private static bestBoundary(
+    trail: ReviewTrail | null,
+    previous: readonly ChatTurnRow[],
+  ): string | null {
+    const best = trail?.best ?? null;
+    if (trail === null || best === null || best >= trail.rounds.length - 1) return null;
+    const turns = ReviewLoop.turnsIn(previous);
+    if (turns.length !== trail.rounds.length) return null;
+    return turns[best + 1]?.id ?? null;
   }
 
   /** 고치기 전에 그 회차의 기다리는 일과 카드에 싣지 않은 승인을 거둔다 (고친 회차가 다시 올린다) */

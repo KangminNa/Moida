@@ -207,6 +207,7 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
             ...(mail ? { mail: true } : {}),
           },
           ...refs.payload,
+          ...(extra.plan ? { plan: extra.plan } : {}),
           ...AgentRuntime.turnPayload(agent.tool, this.row.model, this.row.effort),
         },
       },
@@ -240,6 +241,7 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
     now: Date,
     { by, note }: { by?: string; note: string },
   ) {
+    // 앞 회차의 받을 것과 설계를 물려받는다 (설계는 2026-12-08: 방법을 바꿀 때만 set_plan으로 다시 세운다)
     const extra = { fix: true, fixBy: by, note, ...TurnDeliver.carry(previous.at(-1)?.payload) };
     return this.send(agent, `fix:${this.row.turns + 1}`, message, previous, now, extra);
   }

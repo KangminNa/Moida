@@ -160,8 +160,8 @@ describe('ReviewLoop', () => {
       { stage: 'qa', ok: true, notes: [], score: null },
       { stage: 'review', ok: false, notes: ['삭제 버튼을 단다'], score: 2 },
     ];
-    const cap = ReviewLoop.judge({ ...failing, before: [round, round, round] });
-    assert.deepEqual([cap.step, cap.stopped], [ChatResult.CARD, 'rounds']);
+    const cap = ReviewLoop.judge({ ...failing, before: [round, round] });
+    assert.deepEqual([cap.step, cap.stopped], [ChatResult.CARD, 'rounds'], '처음 회차까지 3회차');
     const stalled = ReviewLoop.judge({ ...failing, before: [round] });
     assert.deepEqual(
       [stalled.step, stalled.stopped, stalled.replan],
@@ -223,5 +223,68 @@ describe('ReviewLoop', () => {
       stages,
     ]);
     assert.deepEqual(ReviewLoop.roundsIn([{ payload }, plain]), []);
+  });
+
+  test('회차는 처음 회차를 포함해 review_rounds번, 끝나면 가장 나은 회차를 고른다 (2026-12-08)', () => {
+    const stage = (name: string, ok: boolean, score: number | null): ReviewStage => ({
+      stage: name,
+      ok,
+      notes: ok ? [] : ['고칠 것'],
+      score,
+    });
+    const qaFail = [stage('qa', false, null)];
+    const review2 = [stage('qa', true, null), stage('review', false, 2)];
+    const review4 = [stage('qa', true, null), stage('review', false, 4)];
+    assert.equal(ReviewLoop.best([review2, review4, qaFail]), 1, '통과한 단계 수 → 점수');
+    assert.equal(ReviewLoop.best([review4, review4]), 1, '같으면 나중 회차');
+    assert.equal(ReviewLoop.best([]), null);
+    const trail = ReviewLoop.trail([review2, review4], qaFail, 'rounds');
+    assert.deepEqual([trail.passed, trail.best], [false, 1]);
+    const passed = ReviewLoop.trail(
+      [review2],
+      [stage('qa', true, null), stage('review', true, 5), stage('accept', true, 5)],
+      null,
+    );
+    assert.deepEqual([passed.passed, passed.best], [true, 1], '통과하면 그 회차 (일찍 끝)');
+    assert.match(String(ReviewLoop.history([review2, review4])), /2회차 \(지금까지 가장 나음\)/);
+    const one = ReviewLoop.judge({
+      ...base,
+      reviewStatus: 'done',
+      review: ChatReview.parse(FIX),
+      roundsMax: 1,
+    });
+    assert.deepEqual([one.step, one.stopped], [ChatResult.CARD, 'rounds'], '1회차면 고치지 않는다');
+  });
+
+  test('이번 루프의 회차 작업: 끝의 고친 회차들과 그 앞의 처음 회차', () => {
+    const turn = (id: string, fix: boolean) => ({
+      id,
+      payload: { chat: fix ? { fix: true } : {} },
+    });
+    const turns = [turn('a', false), turn('b', false), turn('c', true), turn('d', true)];
+    assert.deepEqual(
+      ReviewLoop.turnsIn(turns).map((t) => t.id),
+      ['b', 'c', 'd'],
+    );
+  });
+});
+
+describe('가장 나은 회차의 결과물 (ChatResult.superseded, 2026-12-08)', () => {
+  test('같은 이름은 마지막 것만, upTo가 있으면 그 앞(가장 나은 회차까지)의 것', () => {
+    const made = [
+      { id: '01-a', name: 'index.html' },
+      { id: '02-b', name: 'index.html' },
+      { id: '03-c', name: 'index.html' },
+      { id: '04-d', name: 'notes.html' },
+    ];
+    assert.deepEqual(
+      ChatResult.superseded(made).map((o) => o.id),
+      ['01-a', '02-b'],
+    );
+    assert.deepEqual(
+      ChatResult.superseded(made, '03').map((o) => o.id),
+      ['01-a', '03-c'],
+      '3회차 앞까지의 index.html, 그 뒤에만 있는 이름은 그대로',
+    );
   });
 });

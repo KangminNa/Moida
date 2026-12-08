@@ -42,6 +42,8 @@ export class TaskPlanService extends BaseService {
         await chats.save(chat);
       }
       return new PlanSetView(
+        plan.why ?? '',
+        plan.design ?? [],
         plan.steps,
         plan.criteria,
         plan.mustNot,

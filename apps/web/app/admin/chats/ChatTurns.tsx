@@ -51,7 +51,10 @@ export function ChatTurns({
   onCancel,
   changing,
   onChangeDecision,
+  best = null,
 }: {
+  /** 검토 루프가 고른 회차 (결과 카드의 gate.best). 마지막 묶음은 그 회차의 답을 보인다 */
+  best?: number | null;
   /** 대화 id (회차의 결과 HTML 주소) */
   chatId: string;
   /** 대화를 열 때 고른 작업 (작업장 W1c). 있으면 끝난 회차의 결과물을 그 작업에 올리는 단추 */
@@ -86,7 +89,7 @@ export function ChatTurns({
           <Before items={before} me={me} />
         </li>
       )}
-      {groupRounds(turns).map((g, i, groups) => {
+      {groupRounds(turns, best).map((g, i, groups) => {
         const t = g.head;
         const last = g.last;
         const loop = looping(g);

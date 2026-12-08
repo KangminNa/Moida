@@ -12,6 +12,7 @@ import {
   SystemActor,
 } from '../modules/platform';
 import { ApiClient, type TestUser } from './api-client';
+import { DesignPlan } from './design-plan';
 
 // 기능 패키지 code-github (코드 작업 4단계): 저장소 등록 · 일 맡기기 · 칸 러너의 토큰 · PR 기록 · 결재 마무리.
 // 보는 사람별: 방문자 · write 기기 · 칸이 아닌 러너 · 칸 러너 · 주인. PR은 칸 러너가 열고, 승인 = 머지는 패키지의 반복 작업이
@@ -101,7 +102,10 @@ async function tool(
   name: string,
   args: Json = {},
 ): Promise<{ ok: boolean; body: Json }> {
-  const res = await api.mcp(token, 'tools/call', { name, arguments: args });
+  const res = await api.mcp(token, 'tools/call', {
+    name,
+    arguments: await DesignPlan.before(api, token, name, args),
+  });
   assert.equal(res.status, 200, res.text);
   const result = res.json().result as {
     isError?: boolean;

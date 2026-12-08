@@ -65,8 +65,10 @@ export class TurnDeliver {
   }
 
   /** 서버가 다시 맡긴 회차(Chat.fix)가 앞 회차에서 물려받는 것: 받을 것과 메일로 받기 */
-  static carry(payload: unknown): { deliver: string | null; mail: boolean } {
-    return { deliver: TurnDeliver.of(payload), mail: TurnDeliver.mailOf(payload) };
+  static carry(payload: unknown): { deliver: string | null; mail: boolean; plan?: unknown } {
+    const plan = (payload as { plan?: unknown } | null)?.plan;
+    const out = { deliver: TurnDeliver.of(payload), mail: TurnDeliver.mailOf(payload) };
+    return plan === undefined ? out : { ...out, plan };
   }
 
   /** 회차 작업의 payload에 적힌 받을 것. 없으면 null */

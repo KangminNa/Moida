@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { Database, DomainEvent, Outbox, OutboxWorker } from '../modules/platform';
 import { ApiClient, TestUser } from './api-client';
+import { DesignPlan } from './design-plan';
 
 // 기능 패키지 browser-tabs의 브라우저 에이전트 (2차 3단계 서버 브라우저 목표, 2026-11-14).
 // 사이트 일 맡기기(둘러보기는 2026-12-06 B4에 없앴다), 러너의 browser_job · 단계 화면 · 로그인 필요 · 결재된 클릭(붙잡기 → 승인 → 누르기 · 바뀜),
@@ -41,7 +42,10 @@ async function tool(
   name: string,
   args: Json = {},
 ): Promise<{ ok: boolean; body: Json }> {
-  const res = await api.mcp(token, 'tools/call', { name, arguments: args });
+  const res = await api.mcp(token, 'tools/call', {
+    name,
+    arguments: await DesignPlan.before(api, token, name, args),
+  });
   assert.equal(res.status, 200, res.text);
   const result = res.json().result as {
     isError?: boolean;

@@ -8,6 +8,7 @@ import {
   TableEntity,
   type Unchecked,
 } from '../../platform';
+import { TurnBudget } from '../chat/turn-budget.policy';
 import type { Runner } from '../runner/runner';
 import { JobTeamMemberView } from '../task/job.view';
 import { type TaskKind, TaskKinds } from '../task/task-kinds';
@@ -88,6 +89,9 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
     effort: (value) => AgentRuntime.effort(value),
     external_tools: (value) => AgentScopes.tools(value),
     review_rounds: (value) => AgentLead.rounds(value),
+    turn_minutes: (value) => TurnBudget.check('minutes', value),
+    turn_tokens: (value) => TurnBudget.check('tokens', value),
+    turn_runs: (value) => TurnBudget.check('runs', value),
   };
   /** 설정 판에 남기는 칸: 주인이 정하는 것 전부 (규칙의 칸 + 러너. 상태 · 사용량 · 검토자는 빼고) */
   private static readonly SETTINGS: readonly (keyof AgentRow)[] = [
@@ -270,6 +274,11 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
   /** 전달 전 검토에서 고치는 횟수의 한도 (대표에게만 쓴다, 2026-11-29 ReviewLoop) */
   get reviewRounds(): number {
     return this.row.review_rounds;
+  }
+
+  /** 요청 하나의 예산 (대표의 칸, 2026-12-08) */
+  get turnBudget() {
+    return TurnBudget.of(this.row);
   }
 
   /**

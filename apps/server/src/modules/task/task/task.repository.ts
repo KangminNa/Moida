@@ -29,6 +29,11 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
     return this.findOne({ id }, { lock: true });
   }
 
+  /** 아직 대기열에 있으면 잠근다 (맡을 러너 없이 기다린 일 거두기, TurnBudgetService). 그 사이 빌려 갔으면 null */
+  async lockQueued(id: string): Promise<Task | null> {
+    return this.findOne({ id, status: Task.QUEUED }, { lock: true });
+  }
+
   /** 공간과 request_id로 한 줄. 없으면 NotFound */
   async findByRequest(spaceId: string, requestId: string): Promise<Task> {
     return this.one(

@@ -4,6 +4,7 @@ import { RuleViolation } from '../../platform';
 import type { TaskRow } from '../task.tables';
 import { DelegationPolicy } from './delegation.policy';
 import { DelegationChain } from './delegation-chain.policy';
+import { SubtaskOrder } from './subtask-order.input';
 
 // 위임 사슬 · 위임받은 일의 한도 (2026-11-28 에이전트도 맡김). DB 없이 돈다.
 
@@ -55,29 +56,78 @@ describe('위임받은 일의 한도 (DelegationPolicy)', () => {
   const task = (depth: number, rounds = 0, payload: object = {}, kind = 'general') =>
     ({ kind, depth, rounds, payload }) as Pick<TaskRow, 'kind' | 'depth' | 'rounds' | 'payload'>;
 
-  test('맨 위 일은 5개 · 라운드 3, 위임받은 일은 3개 · 라운드 2, 깊이 3이면 0', () => {
+  test('맨 위 일은 5개 · 라운드 3, 위임받은 코드 일은 3개 · 라운드 2, 깊이 2면 0', () => {
     DelegationPolicy.assertLimits(task(0), 5, 0);
-    assert.throws(() => DelegationPolicy.assertLimits(task(1), 4, 0), RuleViolation);
-    DelegationPolicy.assertLimits(task(1), 3, 2);
+    const code = (rounds = 0) => task(1, rounds, {}, 'code');
+    assert.throws(() => DelegationPolicy.assertLimits(code(), 4, 0), RuleViolation);
+    DelegationPolicy.assertLimits(code(), 3, 2);
     assert.throws(
-      () => DelegationPolicy.assertLimits(task(1), 1, 5),
+      () => DelegationPolicy.assertLimits(code(), 1, 5),
       RuleViolation,
       '작업 하나에 5개',
     );
     assert.equal(DelegationPolicy.roundsLeft(task(0)), 3);
-    assert.equal(DelegationPolicy.roundsLeft(task(1)), 2);
-    assert.equal(DelegationPolicy.roundsLeft(task(2, 2)), 0);
-    assert.equal(DelegationPolicy.roundsLeft(task(DelegationPolicy.DEPTH_MAX)), 0);
+    assert.equal(DelegationPolicy.roundsLeft(code()), 2);
+    assert.equal(DelegationPolicy.roundsLeft(code(2)), 0);
+    assert.equal(DelegationPolicy.roundsLeft(task(DelegationPolicy.DEPTH_MAX, 0, {}, 'code')), 0);
+  });
+
+  test('위임은 Moda → 역할 에이전트 한 층: 맡은 일은 다시 맡기지 않고, 코드 일만 경로를 나눠 한 번 더 (2026-12-08)', () => {
+    assert.equal(DelegationPolicy.mayDelegate(task(1)), false);
+    assert.equal(DelegationPolicy.mayDelegate(task(1, 0, {}, 'code')), true);
+    assert.equal(DelegationPolicy.roundsLeft(task(1)), 0);
+    assert.throws(() => DelegationPolicy.assertLimits(task(1), 1, 0), RuleViolation);
   });
 
   test('검토 · 검증 일과 도구 목록을 정해 둔 일에서는 맡기지 않는다', () => {
     assert.equal(DelegationPolicy.mayDelegate(task(1, 0, { verifyOf: 't' })), false);
     assert.equal(DelegationPolicy.mayDelegate(task(0, 0, { chat: { review: true } })), false);
     assert.equal(DelegationPolicy.mayDelegate(task(1, 0, {}, 'room_retro')), false);
-    assert.equal(DelegationPolicy.mayDelegate(task(1)), true);
+    assert.equal(DelegationPolicy.mayDelegate(task(0)), true);
     assert.throws(
-      () => DelegationPolicy.assertLimits(task(1, 0, { verifyOf: 't' }), 1, 0),
+      () => DelegationPolicy.assertLimits(task(0, 0, { verifyOf: 't' }), 1, 0),
       RuleViolation,
     );
+  });
+});
+
+describe('설계 먼저 (DelegationPolicy.designed, 2026-12-08)', () => {
+  const order = (raw: Record<string, unknown>) =>
+    SubtaskOrder.saved({ request_id: 'r1', title: '일', instruction: '한다', ...raw });
+  const plan = {
+    plan: {
+      why: '요청',
+      steps: ['조사'],
+      design: [{ role: null, what: '조사', why: '근거', goal: ['출처 3개'] }],
+      criteria: ['보고서'],
+      mustNot: [],
+    },
+  };
+
+  test('맨 위 일은 설계 없이 맡기지 못하고, 하위 작업마다 단계 번호를 적는다', () => {
+    assert.throws(
+      () => DelegationPolicy.designed({ depth: 0, payload: {} }, [order({})]),
+      RuleViolation,
+    );
+    assert.throws(
+      () => DelegationPolicy.designed({ depth: 0, payload: plan }, [order({ step: 2 })]),
+      RuleViolation,
+    );
+    assert.throws(
+      () => DelegationPolicy.designed({ depth: 0, payload: plan }, [order({})]),
+      RuleViolation,
+    );
+  });
+
+  test('단계의 목표가 비운 완료 조건이 되고, 코드 아닌 일은 단계 검토를 받는다', () => {
+    const [general] = DelegationPolicy.designed({ depth: 0, payload: plan }, [order({ step: 1 })]);
+    assert.deepEqual(general?.brief?.doneWhen, ['출처 3개']);
+    assert.equal(general?.verify, true);
+    const [own] = DelegationPolicy.designed({ depth: 0, payload: plan }, [
+      order({ step: 1, done_when: ['직접 정함'], verify: false }),
+    ]);
+    assert.deepEqual([own?.brief?.doneWhen, own?.verify], [['직접 정함'], false]);
+    const [below] = DelegationPolicy.designed({ depth: 1, payload: {} }, [order({})]);
+    assert.equal(below?.step, null, '아래 일(코드 나누기)은 그대로');
   });
 });

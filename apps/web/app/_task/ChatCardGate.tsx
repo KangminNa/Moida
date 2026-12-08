@@ -11,7 +11,7 @@ const STAGES: Record<string, string> = {
 };
 
 const STOPPED: Record<string, string> = {
-  rounds: '고치는 횟수를 다 썼어요',
+  rounds: '정한 회차를 다 돌았어요',
   stalled: '고쳐도 나아지지 않아 멈췄어요',
   waiting: '승인을 기다리는 회차라 고치지 못했어요',
   unfinished: '일이나 검토가 끝나지 못했어요',
@@ -31,16 +31,19 @@ function stageText(stage: Stage): string {
 export function ChatCardGate({ card }: { card: ChatCard }) {
   const gate = card.gate;
   if (!gate) return null;
-  const last = gate.rounds.at(-1) ?? [];
+  const last = gate.rounds[gate.best ?? gate.rounds.length - 1] ?? gate.rounds.at(-1) ?? [];
   const failed = last.filter((s) => !s.ok);
   // QA를 지났을 때의 메모: 테스트용 응답으로 대신해 배포 뒤 확인할 것 (떨어진 것이 아니다)
   const afterDeploy = last.find((s) => s.stage === 'qa' && s.ok)?.notes ?? [];
   const trail = gate.rounds
-    .map((round, i) => {
-      const fixed = i < gate.rounds.length - 1 ? ' → 고침' : '';
-      return `검토 ${i + 1}: ${round.map(stageText).join(' · ') || '-'}${fixed}`;
-    })
+    .map((round, i) => `${i + 1}회차: ${round.map(stageText).join(' · ') || '-'}`)
     .join(' · ');
+  // 여러 회차를 돌았으면 서버가 가장 나은 회차를 실었다 (2026-12-08)
+  const best = gate.best ?? null;
+  const picked =
+    gate.rounds.length > 1 && best !== null
+      ? `${gate.rounds.length}회차 중 ${best + 1}회차를 골랐어요`
+      : null;
   return (
     <div className="result-review">
       <p className={gate.passed ? 'note' : 'warn'}>
@@ -48,6 +51,7 @@ export function ChatCardGate({ card }: { card: ChatCard }) {
           ? '검토를 통과했어요'
           : `검토를 통과하지 못했어요${gate.stopped ? ` · ${STOPPED[gate.stopped] ?? gate.stopped}` : ''}`}
       </p>
+      {picked && <p className="note">{picked}</p>}
       <small>{trail}</small>
       {afterDeploy.length > 0 && (
         <ul className="result-checklist" aria-label="배포 뒤 확인할 것">

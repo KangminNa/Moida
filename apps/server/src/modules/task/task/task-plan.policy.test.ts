@@ -6,7 +6,9 @@ import { TaskPlan } from './task-plan.policy';
 // 큰 일은 계획 먼저 (2026-11-20): 한 번만 정하고, 검토 · 검수는 다시 맡긴 회차를 거슬러 처음 계획으로 판정한다
 
 const plan = (criteria: string[], steps = ['조사 → 자료 조사'], mustNot: string[] = []) => ({
+  why: '관리자 요청',
   steps,
+  design: steps.map((what) => ({ role: null, what, why: '까닭', goal: ['목표'] })),
   criteria,
   mustNot,
 });
@@ -43,7 +45,7 @@ describe('TaskPlan', () => {
     assert.deepEqual(TaskPlan.fields(null), { criteria: null, mustNot: null, guesses: null });
     assert.equal(
       TaskPlan.note(p),
-      '계획을 정했어요\n단계\n- 조사\n- 정리\n완료 조건\n- 표에 5개\n- 출처 링크\n하지 말 것\n- 메일 보내기',
+      '설계를 정했어요\n왜: 관리자 요청\n단계\n- 조사\n- 정리\n완료 조건\n- 표에 5개\n- 출처 링크\n하지 말 것\n- 메일 보내기',
     );
   });
 

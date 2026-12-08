@@ -7,6 +7,7 @@ import { after, before, describe, test } from 'node:test';
 import { ServerRunnerPolicy } from '../modules/account';
 import { OutboxWorker } from '../modules/platform';
 import { ApiClient, type TestUser } from './api-client';
+import { DesignPlan } from './design-plan';
 
 // 만들기 작업 (결과물 2차): 주인이 고른 재료(결과물 · 위키)로 맡기고, 칸 러너가 재료 파일을 표로 받는다.
 // 칸 안의 AI는 고른 위키를 재료로 읽고, 모든 에이전트가 비공개도 읽으므로(2026-11-21) 다른 위키도 읽고 찾는다.
@@ -41,7 +42,10 @@ const sha = (bytes: Buffer) => createHash('sha256').update(bytes).digest('hex');
 
 /** MCP 도구. 오류면 그 오류의 { code, message } */
 async function mcp(token: string, name: string, args: Json): Promise<{ ok: boolean; body: Json }> {
-  const res = await api.mcp(token, 'tools/call', { name, arguments: args });
+  const res = await api.mcp(token, 'tools/call', {
+    name,
+    arguments: await DesignPlan.before(api, token, name, args),
+  });
   assert.ok(res.json().result, res.text);
   const result = res.json().result as {
     isError?: boolean;

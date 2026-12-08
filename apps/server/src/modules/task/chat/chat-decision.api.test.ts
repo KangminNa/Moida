@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
+import { DesignPlan } from '../../../testing/design-plan';
 import { Database, OutboxWorker } from '../../platform';
 
 // 중간 판단 알림 (L1, 2026-11-21): 팀원이 post_update의 decision 칸으로 판단의 모양을 남기면 대화에 그대로 보인다.
@@ -26,8 +27,11 @@ async function drain(): Promise<void> {
   for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
 }
 
-const call = (token: string, name: string, args: Json = {}) =>
-  api.mcp(token, 'tools/call', { name, arguments: args });
+const call = async (token: string, name: string, args: Json = {}) =>
+  api.mcp(token, 'tools/call', {
+    name,
+    arguments: await DesignPlan.before(api, token, name, args),
+  });
 
 async function tool(token: string, name: string, args: Json = {}): Promise<Json> {
   const res = await call(token, name, args);

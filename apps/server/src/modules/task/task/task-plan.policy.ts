@@ -1,9 +1,15 @@
 import { RuleViolation } from '../../platform';
 import { ProgressLedger } from './progress-ledger.policy';
+import type { DesignStep } from './task-plan.view';
 
 /** 계획 하나 (작업의 payload.plan에 함께 적는 칸) */
 export interface TaskPlanRow {
+  /** 왜 하는지 (2026-12-08 설계 먼저): 관리자 요청을 한 줄로 */
+  why?: string;
+  /** 단계의 한 줄 (러너 · 소식이 읽는다). 설계가 있으면 설계에서 만든다 */
   steps: readonly string[];
+  /** 설계의 단계 (2026-12-08): delegate_task의 하위 일은 이 번호(step)를 가리킨다 (DelegationPolicy.assertDesigned) */
+  design?: readonly DesignStep[];
   criteria: readonly string[];
   mustNot: readonly string[];
   /** 일 장부 (Moda 2 S4a, docs/운영.md 4장): 확인한 사실(출처와 함께) · 추측(확인할 방법과 함께). 다시 세울 때 바꿀 수 있다 */
@@ -23,6 +29,7 @@ export class TaskPlan {
   static readonly FACTS_MAX = 8;
   static readonly GUESSES_MAX = 6;
   static readonly LINE_MAX = 200;
+  static readonly GOAL_MAX = 3;
   private static readonly NOTE_MAX = 2000;
 
   /**
@@ -37,6 +44,7 @@ export class TaskPlan {
     const before = TaskPlan.of(payload);
     if (before !== null) return TaskPlan.redeclare(payload, before, plan);
     if (plan.criteria.length === 0) throw new RuleViolation('완료 조건을 하나 이상 적어 주세요');
+    TaskPlan.assertDesign(plan);
     return { ...payload, plan: { ...plan } };
   }
 
@@ -54,7 +62,9 @@ export class TaskPlan {
     before: TaskPlanRow,
     plan: TaskPlanRow,
   ): Record<string, unknown> {
-    if (!ProgressLedger.replanDue(payload))
+    // 검토 루프가 방법을 바꾸라고 연 회차(payload.chat.replan)도 단계를 다시 세운다 (완료 조건은 그대로)
+    const replanRound = (payload.chat as { replan?: unknown } | undefined)?.replan === true;
+    if (!replanRound && !ProgressLedger.replanDue(payload))
       throw new RuleViolation(
         `계획은 한 번만 정해요 (완료 조건은 바꿀 수 없어요). 진전 없음이 ${ProgressLedger.STALL_LIMIT}번 이어지면 단계를 다시 정해요`,
       );
@@ -63,8 +73,11 @@ export class TaskPlan {
       throw new RuleViolation(
         '다시 세울 때도 완료 조건은 그대로예요 (criteria를 비우거나 처음 것 그대로)',
       );
+    TaskPlan.assertDesign(plan);
     const next = {
+      why: plan.why ?? before.why,
       steps: plan.steps,
+      design: plan.design,
       criteria: before.criteria,
       mustNot: plan.mustNot,
       facts: plan.facts ?? [],
@@ -73,14 +86,51 @@ export class TaskPlan {
     return ProgressLedger.replanned({ ...payload, plan: next });
   }
 
+  /** 설계 (2026-12-08 설계 먼저): 왜 하는지 한 줄과 단계마다 누가 · 무엇을 · 왜 · 목표가 있어야 한다 */
+  private static assertDesign(plan: TaskPlanRow): void {
+    if (!plan.why?.trim()) throw new RuleViolation('why에 왜 하는지 한 줄을 적어 주세요');
+    const design = plan.design ?? [];
+    if (design.length === 0)
+      throw new RuleViolation('steps에 단계를 하나 이상 적어 주세요 (누가 · 무엇을 · 왜 · 목표)');
+    const bad = design.findIndex((s) => !s.what.trim() || !s.why.trim() || s.goal.length === 0);
+    if (bad >= 0)
+      throw new RuleViolation(`${bad + 1}단계에 무엇을 · 왜 · 목표(goal)를 모두 적어 주세요`);
+  }
+
+  /** 설계의 단계 한 줄 (러너 · 소식): "역할: 무엇을 — 왜" */
+  static stepLine(step: DesignStep): string {
+    return `${step.role ? `${step.role}: ` : ''}${step.what} — ${step.why}`.slice(
+      0,
+      TaskPlan.LINE_MAX,
+    );
+  }
+
+  /** 설계의 n번째 단계 (1부터). 설계가 없거나 번호가 밖이면 null */
+  static stepOf(payload: unknown, n: number): DesignStep | null {
+    return TaskPlan.of(payload)?.design?.[n - 1] ?? null;
+  }
+
   /** 작업에 정해 둔 계획. 없거나 모양이 틀리면 null */
   static of(payload: unknown): TaskPlanRow | null {
     const plan = (payload as { plan?: unknown } | null)?.plan as Partial<TaskPlanRow> | undefined;
     if (!plan || !Array.isArray(plan.criteria) || plan.criteria.length === 0) return null;
     const texts = (v: unknown) =>
       Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : [];
+    const design = Array.isArray(plan.design)
+      ? plan.design.map((raw) => {
+          const d = (raw ?? {}) as Partial<DesignStep>;
+          return {
+            role: typeof d.role === 'string' ? d.role : null,
+            what: typeof d.what === 'string' ? d.what : '',
+            why: typeof d.why === 'string' ? d.why : '',
+            goal: texts(d.goal),
+          };
+        })
+      : undefined;
     return {
+      ...(typeof plan.why === 'string' ? { why: plan.why } : {}),
       steps: texts(plan.steps),
+      ...(design ? { design } : {}),
       criteria: texts(plan.criteria),
       mustNot: texts(plan.mustNot),
       facts: texts(plan.facts),
@@ -120,7 +170,8 @@ export class TaskPlan {
     const block = (head: string, lines: readonly string[]) =>
       lines.length > 0 ? [head, ...lines.map((l) => `- ${l}`)].join('\n') : '';
     return [
-      again ? '계획을 다시 세웠어요 (완료 조건은 그대로)' : '계획을 정했어요',
+      again ? '설계를 다시 세웠어요 (완료 조건은 그대로)' : '설계를 정했어요',
+      plan.why ? `왜: ${plan.why}` : '',
       block('단계', plan.steps),
       block('완료 조건', plan.criteria),
       block('하지 말 것', plan.mustNot),

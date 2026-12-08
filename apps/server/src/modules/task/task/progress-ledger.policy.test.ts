@@ -15,6 +15,13 @@ const entry = (over: Partial<LedgerEntry> = {}): LedgerEntry => ({
   ...over,
 });
 
+/** 설계 먼저 (2026-12-08): 계획에는 왜 · 단계마다 무엇을 · 왜 · 목표가 있다 */
+const designed = (steps: string[]) => ({
+  why: '관리자 요청',
+  steps,
+  design: steps.map((what) => ({ role: null, what, why: '까닭', goal: ['목표'] })),
+});
+
 describe('ProgressLedger', () => {
   test('진전 없음(나아지지 않음 · 맴돎)만 세고, 나아지거나 끝나면 처음부터', () => {
     let p: Record<string, unknown> = { chat: { turn: 1 } };
@@ -40,40 +47,43 @@ describe('ProgressLedger', () => {
   });
 
   test('계획은 진전 없음이 이어진 뒤에만 다시: 단계만 바뀌고 완료 조건은 처음 것', () => {
-    const first = TaskPlan.declare({}, { steps: ['조사'], criteria: ['표에 5개'], mustNot: [] });
+    const first = TaskPlan.declare(
+      {},
+      { ...designed(['조사']), criteria: ['표에 5개'], mustNot: [] },
+    );
     assert.throws(
-      () => TaskPlan.declare(first, { steps: ['다시'], criteria: [], mustNot: [] }),
+      () => TaskPlan.declare(first, { ...designed(['다시']), criteria: [], mustNot: [] }),
       RuleViolation,
     );
     let stuck: Record<string, unknown> = first;
     for (let i = 0; i < ProgressLedger.STALL_LIMIT; i++)
       stuck = ProgressLedger.record(stuck, entry());
     assert.throws(
-      () => TaskPlan.declare(stuck, { steps: ['다시'], criteria: ['표에 3개'], mustNot: [] }),
+      () => TaskPlan.declare(stuck, { ...designed(['다시']), criteria: ['표에 3개'], mustNot: [] }),
       RuleViolation,
       '완료 조건은 바꿀 수 없다',
     );
     const set = TaskPlan.declared(stuck, {
-      steps: ['다른 길'],
+      ...designed(['다른 길']),
       criteria: [],
       mustNot: ['같은 사이트'],
     });
     assert.equal(set.again, true);
     assert.deepEqual(set.plan, {
-      steps: ['다른 길'],
+      ...designed(['다른 길']),
       criteria: ['표에 5개'],
       mustNot: ['같은 사이트'],
       facts: [],
       guesses: [],
     });
     const same = TaskPlan.declare(stuck, {
-      steps: ['다른 길'],
+      ...designed(['다른 길']),
       criteria: ['표에 5개'],
       mustNot: [],
     });
     assert.equal(ProgressLedger.stalled(same), 0, '다시 세우면 처음부터');
     assert.throws(
-      () => TaskPlan.declare(same, { steps: ['또'], criteria: [], mustNot: [] }),
+      () => TaskPlan.declare(same, { ...designed(['또']), criteria: [], mustNot: [] }),
       RuleViolation,
     );
   });

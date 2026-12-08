@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
+import { DesignPlan } from '../../../testing/design-plan';
 import { pauseGateReviewer } from '../../../testing/gate-reviewer';
 import { MemberSite } from '../../../testing/member-site';
 import { Database, OutboxWorker } from '../../platform';
@@ -66,7 +67,10 @@ async function drain(): Promise<void> {
 }
 
 async function call(token: string, name: string, args: Json = {}): Promise<Json> {
-  const res = await api.mcp(token, 'tools/call', { name, arguments: args });
+  const res = await api.mcp(token, 'tools/call', {
+    name,
+    arguments: await DesignPlan.before(api, token, name, args),
+  });
   assert.equal(res.status, 200, res.text);
   const result = res.json().result as {
     isError?: boolean;

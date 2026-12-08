@@ -9,7 +9,7 @@ export type TurnGroup = {
   head: ChatTurn;
   /** 검토 루프가 연 고치는 회차 (차례대로) */
   rounds: ChatTurn[];
-  /** 마지막 회차: 답 · 결과물 · 승인은 이것만 보인다 */
+  /** 보이는 회차: 답 · 결과물 · 승인은 이것만 보인다 (마지막 회차, 루프가 끝나 고른 회차가 있으면 그것) */
   last: ChatTurn;
 };
 
@@ -20,7 +20,11 @@ export function isRound(t: Pick<ChatTurn, 'fix' | 'fixBy'>): boolean {
   return t.fix && t.fixBy !== 'setting';
 }
 
-export function groupRounds(turns: readonly ChatTurn[]): TurnGroup[] {
+/**
+ * best: 마지막 묶음에서 루프가 고른 회차 (결과 카드의 gate.best, 처음 회차가 0). 여러 회차를 돌고 끝나면
+ * 서버가 가장 나은 회차를 카드에 싣는다 (2026-12-08 "3번 비교하여 그 중 나은 결론만") — 대화도 그 회차의 답을 보인다
+ */
+export function groupRounds(turns: readonly ChatTurn[], best: number | null = null): TurnGroup[] {
   const groups: TurnGroup[] = [];
   for (const t of turns) {
     const open = groups.at(-1);
@@ -28,6 +32,11 @@ export function groupRounds(turns: readonly ChatTurn[]): TurnGroup[] {
       open.rounds.push(t);
       open.last = t;
     } else groups.push({ head: t, rounds: [], last: t });
+  }
+  const tail = groups.at(-1);
+  if (tail && best !== null && tail.rounds.length > 0 && !looping(tail)) {
+    const chosen = [tail.head, ...tail.rounds][best];
+    if (chosen) tail.last = chosen;
   }
   return groups;
 }

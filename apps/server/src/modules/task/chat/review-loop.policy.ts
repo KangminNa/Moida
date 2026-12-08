@@ -22,7 +22,7 @@ export type ReviewLoopInput = {
   /** 3단계: 대표 확인 작업의 상태와 판정 (ModaCheck.acceptOf) */
   acceptStatus: string | null;
   accept: ChatReviewVerdict | null;
-  /** 앞서 떨어져 고친 회차들의 기록 (ReviewLoop.roundsIn)과 고치는 횟수의 한도 (대표의 review_rounds) */
+  /** 앞서 떨어져 고친 회차들의 기록 (ReviewLoop.roundsIn)과 모두 도는 회차 수 (대표의 review_rounds, 2026-12-08부터 처음 회차 포함) */
   before: readonly ReviewStage[][];
   roundsMax: number;
   /** 앞서 방법을 바꿔 다시 맡긴 적이 있는가 (ReviewLoop.replannedIn): 정체면 한 번은 방법을 바꾼다 */
@@ -42,9 +42,11 @@ export type ReviewLoopStep = {
 //   1 기계 검사: 받을 것 · 모듈이 짚은 빠진 점 · 러너의 result.checks (떨어짐 · 찍지 못함 · 미검증은 통과가 아님)
 //   2 검토 점수: 검토자(다른 엔진의 검토자 짝, 없으면 검토 에이전트)가 완료 조건마다 1~5점, 실을 글 · 앱 화면도 함께 본다
 //   3 Moda 판단: 대표가 완료 조건마다 확인하고 통과 · 고쳐서 다시 · 방법 바꾸기(replan) · 그만(stop)을 정한다
-// 떨어진 단계가 있으면 그 문제를 실어 대표에게 다시 맡기고(result-fix), 고친 회차는 1단계부터 다시 본다. 고치는 횟수는
-// 대표의 review_rounds(기본 3, 1~5) 하나로 센다. 고쳐도 나아지지 않으면(정체) 한 번은 방법을 바꿔 다시 맡기고, 또 정체면 멈춘다.
-// 다 쓰거나 멈추면 남은 문제와 함께 "통과하지 못함"으로 카드에 싣는다 (실을 것이 없으면 대화에 한 줄, ChatResultService).
+// 떨어진 단계가 있으면 그 문제를 실어 대표에게 다시 맡기고(result-fix), 고친 회차는 1단계부터 다시 본다. 회차는
+// 대표의 review_rounds(기본 3, 1~5)로 센다: 처음 회차를 포함해 모두 그만큼 (2026-12-08 "3번 반복해 나은 것만"). 다 통과하면 일찍 끝.
+// 고쳐도 나아지지 않으면(정체) 한 번은 방법을 바꿔 다시 맡기고, 또 정체면 멈춘다. 다 쓰거나 멈추면 회차들 가운데
+// 가장 나은 회차(ReviewLoop.best: 통과한 단계 수 → 점수 → 나중 회차)를 "통과하지 못함"과 함께 카드에 싣는다
+// (실을 것이 없으면 대화에 한 줄, ChatResultService). 다음 회차는 지금까지 가장 나은 회차에서 이어서 고친다 (result-fix의 best).
 // 짧은 답만 낸 회차는 루프를 돌지 않는다 (바깥으로 나가는 것이 아니다). 승인(원칙 7)은 그대로다: 루프는 카드가 준비됐는지만 정한다
 // (검수 승인은 2026-12-05 S9에 앱과 함께 없앴다)
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. 결과 결재의 서비스 · 읽기가 함께 쓴다
@@ -142,7 +144,7 @@ export class ReviewLoop {
       // 승인만 기다리는 회차: 검토 · Moda 판단의 피드백은 고친다(서버가 승인을 거둔다). 기계 검사는 승인 뒤에 낼 것
       // (설정 바꾸기의 continue 등)이 아직 없을 수 있어 그대로 카드로
       if (s.root !== Task.DONE && stage.stage === ReviewLoop.QA) return card('waiting');
-      if (s.before.length >= s.roundsMax) return card('rounds');
+      if (s.before.length + 1 >= s.roundsMax) return card('rounds');
       const stalled = ReviewLoop.stalled(stage, s.before.at(-1));
       if (stalled && s.replanned) return card('stalled');
       return { step: fix, stages, stopped: null, replan: stalled || asked === ReviewLoop.REPLAN };
@@ -192,11 +194,61 @@ export class ReviewLoop {
     stopped: string | null,
   ): ReviewTrail {
     const passed = stages.length === 3 && stages.every((s) => s.ok);
+    const rounds = [...before, [...stages]];
     return {
       passed,
       stopped: passed ? null : (stopped ?? 'unfinished'),
-      rounds: [...before, [...stages]],
+      rounds,
+      best: passed ? rounds.length - 1 : ReviewLoop.best(rounds),
     };
+  }
+
+  /**
+   * 회차들 가운데 가장 나은 회차 (0부터): 통과한 단계가 많은 쪽, 같으면 마지막 점수(Moda 판단 → 검토)가 높은 쪽,
+   * 같으면 나중 회차. 회차가 없으면 null
+   */
+  static best(rounds: readonly (readonly ReviewStage[])[]): number | null {
+    let best: number | null = null;
+    rounds.forEach((stages, i) => {
+      if (best === null || ReviewLoop.rank(stages) >= ReviewLoop.rank(rounds[best] ?? [])) best = i;
+    });
+    return best;
+  }
+
+  /** 회차 하나의 순위: 통과한 단계 수를 앞에, 그 뒤 점수 (1~5) */
+  private static rank(stages: readonly ReviewStage[]): number {
+    const ok = stages.filter((s) => s.ok).length;
+    const score = [...stages].reverse().find((s) => s.score !== null)?.score ?? 0;
+    return ok * 10 + score;
+  }
+
+  /** 회차들을 한 줄씩 (Moda 판단 · 고치기 지시문의 자료): "1회차: 기계 검사 통과 · 검토 점수 3점 떨어짐" */
+  static history(rounds: readonly (readonly ReviewStage[])[]): string | null {
+    if (rounds.length === 0) return null;
+    const best = ReviewLoop.best(rounds);
+    return rounds
+      .map((stages, i) => {
+        const parts = stages.map(
+          (s) =>
+            `${ReviewLoop.label(s.stage)} ${s.score !== null ? `${s.score}점 ` : ''}${s.ok ? '통과' : '떨어짐'}`,
+        );
+        return `- ${i + 1}회차${i === best ? ' (지금까지 가장 나음)' : ''}: ${parts.join(' · ')}`;
+      })
+      .join('\n');
+  }
+
+  /**
+   * 이번 검토 루프의 회차 작업들 (오래된 것부터, 지금 회차 포함): 끝의 이어진 고친 회차와 그 앞의 처음 회차.
+   * trail.rounds와 같은 순서라 가장 나은 회차의 작업을 찾는다 (앞의 결과물을 카드에 고를 때)
+   */
+  static turnsIn<T extends Pick<ChatTurnRow, 'payload'>>(turns: readonly T[]): T[] {
+    const chain: T[] = [];
+    for (const turn of [...turns].reverse()) {
+      chain.unshift(turn);
+      const chat = (turn.payload as { chat?: { fix?: unknown } } | null)?.chat;
+      if (chat?.fix !== true) break;
+    }
+    return chain;
   }
 
   /** 이어진 고친 회차 가운데 전달 전 검토로 고친 회차의 기록 (오래된 것부터, payload.chat.gate) */
@@ -244,7 +296,7 @@ export class ReviewLoop {
     review: ChatReviewVerdict | null,
     round: number,
     max: number,
-    more: { replan?: boolean } = {},
+    more: { replan?: boolean; history?: string | null } = {},
   ): Record<string, string | null> {
     const base = review
       ? ChatReview.fixFields(review)
@@ -256,6 +308,7 @@ export class ReviewLoop {
       round: String(round),
       max: String(max),
       replan: more.replan ? 'true' : null,
+      history: more.history ?? null,
     };
   }
 

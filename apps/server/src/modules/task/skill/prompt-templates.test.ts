@@ -96,7 +96,7 @@ describe('PromptTemplates', () => {
     // 검토 루프 (Moda 2 S4a): 고치기 틀은 떨어진 단계와 횟수 · 방법 바꾸기를, Moda 판단 틀은 검사 · 검토 점수를 싣는다
     assert.match(
       t.fill('result-fix', { stage: 'Moda 판단', round: '2', max: '3', fixes: '- 삭제 기능 QA' }),
-      /^## 검토 루프에서 떨어졌어요: Moda 판단 \(고치기 2\/3\)[\s\S]*- 삭제 기능 QA/,
+      /^## 검토 루프에서 떨어졌어요: Moda 판단 \(2회차, 모두 3회차\)[\s\S]*- 삭제 기능 QA/,
     );
     assert.match(
       t.fill('result-fix', {

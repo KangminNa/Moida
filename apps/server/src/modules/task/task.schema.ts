@@ -43,6 +43,9 @@ export const agents = taskSchema.table('agents', {
   reviewer_approves: boolean('reviewer_approves').notNull(),
   preset: text('preset'),
   review_rounds: smallint('review_rounds').notNull(),
+  turn_minutes: smallint('turn_minutes').notNull(),
+  turn_tokens: integer('turn_tokens').notNull(),
+  turn_runs: smallint('turn_runs').notNull(),
 });
 
 /** task.ai_logins */
