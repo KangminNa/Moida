@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Icon } from '../../_ui/Icon';
 import { useDesignFiles } from '../../_workshop/live';
 import type { DesignFile } from '../../_workshop/types';
@@ -14,13 +14,31 @@ const HREF = '/admin/design';
 // Penpot 화면 (콘솔 U4c 2026-12-07, docs/작업장.md 19.11): 디자인 작업들의 Penpot 파일(본 파일 + AI 사본)을 왼쪽에 늘어놓고,
 // 고른 파일을 가운데 Penpot 편집기로 연다. 오른쪽은 첫 화면과 같은 Moda 대화이고, 칩 "이 파일"이 켜져 있으면(기본)
 // 새 회차에 참조 { kind: 'design', id }를 붙인다 (서버가 그 파일의 작업을 붙여 넘긴다: AI는 그 작업의 AI 사본에서만 그린다)
-export function DesignPanel({ fileId }: { fileId: string | null }) {
+export function DesignPanel({
+  fileId,
+  roomId,
+  copy,
+}: {
+  fileId: string | null;
+  roomId: string | null;
+  copy: boolean;
+}) {
   const list = useDesignFiles();
   const [picked, setPicked] = useState(fileId);
   const [useFile, setUseFile] = useState(true);
   const [folded, setFolded] = useState(false);
+  // 좁은 창 · 폰에서는 Moda 칸이 편집기를 덮는다: 처음엔 접어 두고 "Moda" 단추로 연다 (2026-12-08)
+  useEffect(() => {
+    if (window.matchMedia('(max-width: 1100px)').matches) setFolded(true);
+  }, []);
   const files = list.data?.files ?? [];
-  const file = files.find((f) => f.itemId === picked) ?? files[0] ?? null;
+  const inRoom = roomId ? files.filter((f) => f.roomId === roomId) : [];
+  const file =
+    files.find((f) => f.itemId === picked) ??
+    inRoom.find((f) => f.hasAiCopy) ??
+    inRoom[0] ??
+    files[0] ??
+    null;
 
   function pick(next: DesignFile) {
     setPicked(next.itemId);
@@ -91,7 +109,12 @@ export function DesignPanel({ fileId }: { fileId: string | null }) {
       </nav>
       <div className="design-main">
         {file ? (
-          <DesignStage key={file.itemId} file={file} connected={list.data?.connected ?? false} />
+          <DesignStage
+            key={file.itemId}
+            file={file}
+            connected={list.data?.connected ?? false}
+            startCopy={copy && file.roomId === roomId}
+          />
         ) : (
           list.data === null && <p className="rows-empty">읽는 중…</p>
         )}

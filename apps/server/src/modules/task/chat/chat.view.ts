@@ -16,7 +16,10 @@ import type {
 /** 대화 상대 (말을 걸 수 있는지 화면이 알린다. 막는 것은 서버의 Chat) */
 export type ChatPartnerRow = Pick<AgentRow, 'name' | 'status' | 'deleted_at'>;
 /** 회차 작업 한 줄 + 마지막 진행 기록과 끝나지 않은 하위 작업 수 */
-export type ChatTurnTaskRow = TaskRow & { last_event: string | null; open_subtasks: number };
+/** checking: 이 회차의 검토 루프(검토 · Moda 확인)가 아직 도는가 (2026-12-08) */
+export type ChatTurnTaskRow = TaskRow & { last_event: string | null; open_subtasks: number } & {
+  checking?: boolean;
+};
 /** 회차(맨 위 작업 root)와 그 아래에서 만든 결과물 */
 export type ChatOutputRow = Pick<OutputRow, 'id' | 'name' | 'kind' | 'shot'> & { root: string };
 /** 결과 카드에 실린 결과물 (2차 2단계). task_id: 만든 작업 (그 작업의 하네스 검사를 옆에 보인다) */
@@ -181,7 +184,6 @@ export class ChatTurnView {
   toJSON() {
     const result = (this.t.result ?? {}) as { text?: unknown; error?: unknown };
     const chat = (this.t.payload as { chat?: Record<string, unknown> } | null)?.chat;
-    const text = (v: unknown) => (typeof v === 'string' ? v : null);
     return {
       turn: Number(chat?.turn ?? 0),
       taskId: this.t.id,
@@ -196,18 +198,20 @@ export class ChatTurnView {
       reply: typeof result.text === 'string' ? result.text : null,
       error: typeof result.error === 'string' ? result.error : null,
       progress: this.t.last_event,
+      /** 검토 루프가 이 회차를 보는 중: 웹은 답을 마지막 결과로 보이지 않는다 (2026-12-08, 사람에게는 마지막 회차만) */
+      checking: this.t.checking === true,
       openSubtasks: this.t.open_subtasks,
       /** 이 회차에 넣은 참조 (2026-11-15 B) */
       refs: refsOf((this.t.payload as { refs?: unknown } | null)?.refs),
       /** 서버가 다시 맡긴 회차 (메시지는 관리자의 글이 아니라 지시문 틀 result-check · result-fix) */
       fix: chat?.fix === true,
       /** 다시 맡긴 까닭: qa · review · accept(검토 루프의 기계 검사 · 검토 점수 · Moda 판단) · setting(승인 뒤 이어서) */
-      fixBy: text(chat?.fixBy),
+      fixBy: textOf(chat?.fixBy),
       /** 서버가 연 회차의 화면용 한 줄 (O-3). 관리자의 말이거나 O-3 전 회차면 null */
-      note: text(chat?.note),
+      note: textOf(chat?.note),
       /** 이번 회차의 받을 것 (대표가 set_deliver로 정함 · 레시피, O-3)과 까닭. 정하지 않았으면 null (대화의 받을 것을 본다) */
-      deliver: text(chat?.deliver),
-      deliverNote: text(chat?.deliverNote),
+      deliver: textOf(chat?.deliver),
+      deliverNote: textOf(chat?.deliverNote),
       /** 대표가 맡기 전에 물은 목표 확인 질문 (2026-11-20, MCP ask_brief). 묻지 않았으면 null. 답은 다음 회차의 메시지다 */
       brief: turnPartOf<{ questions: BriefQuestion[] }>(chat?.brief, 'questions'),
       /** 대표가 낸 디자인 시안 (P4, MCP offer_drafts). 내지 않았으면 null. 고른 시안이 다음 회차의 메시지다 */
@@ -244,20 +248,19 @@ type TurnDraft = Record<'name' | 'title' | 'note', string> &
 type TurnDrafts = { workItemId: string | null; drafts: TurnDraft[] };
 
 /** 바꾸는 설정 (agent · goal · notice …, 2026-11-15 D). 설정 바꾸기가 아니면 null */
-function settingOf(payload: unknown): string | null {
-  const setting = (payload as { setting?: unknown } | null)?.setting;
-  return typeof setting === 'string' ? setting : null;
+const settingOf = (payload: unknown) => textOf((payload as { setting?: unknown } | null)?.setting);
+/** 글자면 그대로, 아니면 null */
+function textOf(v: unknown) {
+  return typeof v === 'string' ? v : null;
 }
 
 /** 작업 결과의 하네스 검사 (러너가 submit_result의 result.checks로 보냈고 서버가 모양을 봤다). 없으면 null */
 function checksOf(result: unknown) {
   const checks = (result as { checks?: unknown } | null)?.checks;
-  return Array.isArray(checks)
-    ? (checks as { name: string; ok: boolean; how: string; retried: boolean }[]).map(
-        ({ name, ok, how, retried }) => ({ name, ok, how, retried }),
-      )
-    : null;
+  const pick = ({ name, ok, how, retried }: Check) => ({ name, ok, how, retried });
+  return Array.isArray(checks) ? (checks as Check[]).map(pick) : null;
 }
+type Check = { name: string; ok: boolean; how: string; retried: boolean };
 
 /**
  * 기다리는 결과 카드 (2차 2단계): 실린 결재(동작)와 결과물, 받을 것의 검사, 검토자 짝의 의견.

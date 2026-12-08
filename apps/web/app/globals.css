@@ -9,13 +9,13 @@
   color-scheme: light;
   accent-color: var(--accent);
   --bg: #ffffff;
-  --subtle: #f8f8f9;
-  --raised: #f1f1f3;
-  --hover: #e9e9ec;
-  --line: #e4e4e7;
-  --line-strong: #cdcdd1;
-  --fg: #18181b;
-  --muted: #4b4b52;
+  --subtle: #f6f6f8;
+  --raised: #f0f1f7;
+  --hover: #e6e8f3;
+  --line: #e3e5ef;
+  --line-strong: #c9ccdb;
+  --fg: #1a1a1f;
+  --muted: #4a4a58;
   --faint: #6e6e76;
   --accent: #4f5bd5;
   --accent-hover: #4350c4;
@@ -35,16 +35,16 @@
   --shadow: rgba(0, 0, 0, 0.12);
   --ui: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, system-ui, sans-serif;
   --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
-  --radius: 12px;
-  --radius-card: 16px;
+  --radius: 14px;
+  --radius-card: 24px;
   --lift: 0 1px 2px rgba(0, 0, 0, 0.04);
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   /* 떠 있는 콘솔: 바탕 · 층 · 모서리 · 바깥 여백 */
-  --canvas: #efeff1;
-  --float-1: 0 1px 3px rgba(0, 0, 0, 0.04), 0 10px 30px rgba(0, 0, 0, 0.06);
-  --float-2: 0 2px 6px rgba(0, 0, 0, 0.05), 0 16px 40px rgba(0, 0, 0, 0.1);
-  --radius-dock: 24px;
-  --radius-sheet: 26px;
+  --canvas: #eef0fc;
+  --float-1: 0 1px 3px rgba(40, 50, 140, 0.05), 0 10px 30px rgba(40, 50, 140, 0.08);
+  --float-2: 0 2px 6px rgba(40, 50, 140, 0.06), 0 12px 32px rgba(40, 50, 140, 0.12);
+  --radius-dock: 28px;
+  --radius-sheet: 28px;
   --edge: 16px;
   /* 바깥 검색 화면 (E안, _search/search.css, 기획서 결정 2026-12-06): 밝기 설정과 상관없이 어두운 바탕.
      강조색 없이 종이색 · 먹색만 쓴다 (주 동작은 어두운 바탕에서 종이색, 종이 위에서 먹색) */
@@ -71,12 +71,12 @@
   :root:not([data-theme="light"]) {
     --mode: dark;
     color-scheme: dark;
-    --bg: #18181b;
-    --subtle: #1e1e22;
-    --raised: #242428;
-    --hover: #2c2c31;
-    --line: #2a2a2f;
-    --line-strong: #3b3b42;
+    --bg: #17182a;
+    --subtle: #1c1d31;
+    --raised: #232540;
+    --hover: #2b2d4c;
+    --line: #2a2c45;
+    --line-strong: #3a3d5c;
     --fg: #f4f4f5;
     --muted: #b4b4bb;
     --faint: #8e8e96;
@@ -87,7 +87,7 @@
     --on-accent: #ffffff;
     --danger: #f2555a;
     --shadow: rgba(0, 0, 0, 0.6);
-    --canvas: #0e0e10;
+    --canvas: #0f1020;
     --float-1: 0 0 0 1px var(--line);
     --float-2: 0 0 0 1px var(--line-strong);
   }
@@ -96,12 +96,12 @@
 :root[data-theme="dark"] {
   --mode: dark;
   color-scheme: dark;
-  --bg: #18181b;
-  --subtle: #1e1e22;
-  --raised: #242428;
-  --hover: #2c2c31;
-  --line: #2a2a2f;
-  --line-strong: #3b3b42;
+  --bg: #17182a;
+  --subtle: #1c1d31;
+  --raised: #232540;
+  --hover: #2b2d4c;
+  --line: #2a2c45;
+  --line-strong: #3a3d5c;
   --fg: #f4f4f5;
   --muted: #b4b4bb;
   --faint: #8e8e96;
@@ -112,7 +112,7 @@
   --on-accent: #ffffff;
   --danger: #f2555a;
   --shadow: rgba(0, 0, 0, 0.6);
-  --canvas: #0e0e10;
+  --canvas: #0f1020;
   --float-1: 0 0 0 1px var(--line);
   --float-2: 0 0 0 1px var(--line-strong);
 }
@@ -3868,8 +3868,9 @@ ul.picked > .chip {
 
 .chat-home h1 {
   margin: 0;
-  font-size: 1.75rem;
-  font-weight: 700;
+  font-size: 2rem;
+  font-weight: 900;
+  letter-spacing: -0.03em;
   text-align: center;
 }
 
@@ -5953,7 +5954,7 @@ label.ghost.disabled {
   font-size: 1.5rem;
 }
 
-/* Moda 얼굴 "O.D" (2026-12-07, _ui/ModaFace.tsx): 일하는 중에는 점이 뛴다 */
+/* Moda 얼굴 "O.D" (2026-12-07, _ui/ModaFace.tsx): 일하는 중에는 점이 뛴다. 콘솔은 C안(2026-12-08): 남색 바탕 · 흰 카드 · 굵은 머리 */
 .moda-face {
   flex: none;
   display: block;
@@ -5982,6 +5983,17 @@ label.ghost.disabled {
 /* 대화 첫 화면의 큰 얼굴 · 답 머리의 작은 얼굴 */
 .chat-home .moda-face {
   margin: 0 auto;
+}
+
+/* C안 첫 화면: 말을 기다리는 동안에도 점이 가볍게 뛴다 (기다림의 표정, 2026-12-08) */
+.chat-home .moda-face .moda-dot {
+  animation: moda-hop 1.6s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-home .moda-face .moda-dot {
+    animation: none;
+  }
 }
 
 .bubble-meta.moda {
@@ -6111,6 +6123,50 @@ label.ghost.disabled {
   max-height: 70%;
   object-fit: contain;
   border-radius: 6px;
+}
+
+/* 틀 아래 한 줄: 틀이 막혔을 때 갈 길 (2026-12-08) */
+.design-hint {
+  margin: 0 0 8px;
+  font-size: 0.75rem;
+  color: var(--muted);
+}
+
+/* Moda 칸을 접으면 오른쪽 위 "Moda" 단추가 위 줄의 단추를 가리지 않게 (2026-12-08) */
+.browser-window.design-window.folded .design-bar {
+  padding-right: 104px;
+}
+
+/* 좁은 창 · 폴드 화면: 파일 목록은 위 가로 줄, 편집기 아래 (2026-12-08) */
+@media (max-width: 1100px) {
+  .design-window {
+    flex-direction: column;
+  }
+
+  .design-files {
+    width: auto;
+    flex-direction: row;
+    overflow-x: auto;
+    padding: 8px 12px;
+  }
+
+  .design-file {
+    flex: none;
+    width: 200px;
+  }
+
+  .design-main {
+    min-height: 0;
+    padding-left: 12px;
+  }
+
+  .browser-window.design-window.folded .design-files {
+    padding-right: 104px;
+  }
+
+  .browser-window.design-window.folded .design-bar {
+    padding-right: 0;
+  }
 }
 
 /* 폰: 파일 목록은 위 가로 줄, 편집기 아래, Moda 칸은 아래 시트 */
@@ -6245,4 +6301,254 @@ label.ghost.disabled {
   .moda-home .moda-project-sub {
     display: none;
   }
+}
+
+/* 소개 화면 (2026-12-08, 디자인 시안 C안 "O.D 캐릭터", (blog)/Intro.tsx): 공통 도메인의 첫 화면. 남색 바탕 · 흰 카드 · 굵은 머리 */
+.intro {
+  min-height: 100vh;
+  background: var(--canvas);
+  color: var(--fg);
+  font-family: var(--ui);
+}
+
+.intro h1 {
+  margin: 0;
+  font-size: clamp(2.25rem, 6vw, 3.5rem);
+  line-height: 1.15;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+.intro h2 {
+  margin: 0;
+  font-size: clamp(1.5rem, 3.5vw, 1.875rem);
+  font-weight: 800;
+}
+
+.intro-hero,
+.intro-band,
+.intro-start {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 96px 24px 72px;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.intro-hero,
+.intro-start {
+  align-items: center;
+  text-align: center;
+}
+
+.intro-band {
+  padding-top: 24px;
+  padding-bottom: 80px;
+}
+
+.intro-mark {
+  width: 100%;
+  max-width: 560px;
+  height: auto;
+}
+
+.intro-dot {
+  animation: intro-hop 1.1s ease-in-out infinite;
+}
+
+@keyframes intro-hop {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-28px);
+  }
+}
+
+.intro .moda-face.work .moda-dot {
+  animation: moda-hop 1.1s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .intro-dot {
+    animation: none;
+  }
+}
+
+.intro-lead {
+  margin: 0;
+  max-width: 620px;
+  font-size: 1.2rem;
+  line-height: 1.65;
+  color: var(--muted);
+}
+
+.intro-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.intro-actions a {
+  padding: 14px 24px;
+  border-radius: 14px;
+  font-weight: 800;
+  text-decoration: none;
+  min-height: 44px;
+}
+
+.intro-primary {
+  background: var(--accent-ink);
+  color: var(--on-accent);
+}
+
+.intro-secondary {
+  background: var(--bg);
+  color: var(--fg);
+}
+
+.intro-moods {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 16px;
+}
+
+.intro-card {
+  background: var(--bg);
+  border-radius: var(--radius-card);
+  padding: 28px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 14px;
+}
+
+.intro-card b {
+  font-size: 1.25rem;
+}
+
+.intro-card span {
+  color: var(--muted);
+  line-height: 1.6;
+}
+
+.intro-white {
+  background: var(--bg);
+  padding: 80px 24px;
+}
+
+.intro-split {
+  max-width: 1120px;
+  margin: 0 auto;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 48px;
+  align-items: center;
+}
+
+.intro-copy {
+  flex: 1 1 380px;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.intro-copy p {
+  margin: 0;
+  font-size: 1.07rem;
+  line-height: 1.7;
+  color: var(--muted);
+}
+
+.intro-sample {
+  flex: 1 1 420px;
+  min-width: 0;
+  background: var(--subtle);
+  border-radius: var(--radius-card);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.intro-sample-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.intro-sample-head span,
+.intro-sample small {
+  color: var(--faint);
+  font-size: 0.875rem;
+}
+
+.intro-lane {
+  background: var(--bg);
+  border-radius: 12px;
+  padding: 12px 16px;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.intro-lane-state {
+  font-size: 0.875rem;
+  color: var(--faint);
+}
+
+.intro-lane-state.run {
+  color: var(--accent-ink);
+}
+
+.intro-lane-state.done {
+  color: var(--fg);
+  font-weight: 700;
+}
+
+.intro-start {
+  padding-bottom: 120px;
+}
+
+.intro-start pre {
+  margin: 0;
+  width: 100%;
+  max-width: 640px;
+  text-align: left;
+  background: var(--field-night);
+  color: var(--field-paper);
+  border-radius: 16px;
+  padding: 20px;
+  font-family: var(--mono);
+  font-size: 0.875rem;
+  line-height: 1.8;
+  overflow-x: auto;
+}
+
+.intro-dock {
+  margin-top: 24px;
+  background: color-mix(in srgb, var(--bg) 90%, transparent);
+  border-radius: 28px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: center;
+  box-shadow: var(--float-2);
+}
+
+.intro-dock a {
+  padding: 12px 14px;
+  color: var(--muted);
+  text-decoration: none;
+}
+
+.intro-dock a.intro-dock-face {
+  display: flex;
+  padding: 4px;
 }

@@ -309,7 +309,10 @@ export class ChatQuery extends BaseQuery {
         (SELECT e.body FROM task.task_events e
           WHERE e.task_id = t.id AND e.body <> '' ORDER BY e.id DESC LIMIT 1) AS last_event,
         (SELECT count(*)::int FROM task.tasks c
-          WHERE c.parent_id = t.id AND c.status = ANY(${ChatQuery.OPEN}::text[])) AS open_subtasks
+          WHERE c.parent_id = t.id AND c.status = ANY(${ChatQuery.OPEN}::text[])) AS open_subtasks,
+        EXISTS (SELECT 1 FROM task.tasks r
+          WHERE r.space_id = t.space_id AND r.status = ANY(${ChatQuery.OPEN}::text[])
+            AND r.request_id IN (t.request_id || ':review', t.request_id || ':accept')) AS checking
       FROM task.tasks t
       WHERE t.space_id = ${spaceId} AND t.request_id = ANY(${ids as string[]}::text[])
       ORDER BY t.created_at, t.id`;

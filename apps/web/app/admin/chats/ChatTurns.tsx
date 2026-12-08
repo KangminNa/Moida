@@ -1,21 +1,17 @@
 'use client';
 
-import Link from 'next/link';
-import { useState } from 'react';
 import { ApprovalDetail } from '../../_task/ApprovalDetail';
-import { DELIVER_LABELS, NEWS_KINDS, tokens, when } from '../../_task/labels';
-import { MarkdownText } from '../../_task/MarkdownText';
+import { DELIVER_LABELS, when } from '../../_task/labels';
 import type { ChatNews, ChatTurn, ChatTurnUsage } from '../../_task/types';
-import { ModaFace, type ModaMood } from '../../_ui/ModaFace';
 import { ChatDecisions, type Decision, decisionOf } from './ChatDecisions';
 import { ChatOutputs } from './ChatOutputs';
 import { RefChips } from './ChatRefs';
+import { fixLine, Process, Reply, Rounds, roomsOf, Status } from './ChatTurnParts';
 import { LinkCards } from './LinkCards';
 import { ModaHead } from './ModaHead';
 import { OutputsToRoom } from './OutputsToRoom';
+import { groupRounds, looping } from './review-rounds';
 
-/** 일하는 중인 회차의 상태 */
-const OPEN = ['queued', 'running', 'waiting'];
 /**
  * 맡기 전의 주고받음 (첫 메시지 바로 아래): O-2 전 배정의 질문 · 맡음, 그리고 회차 작업이 없는 덧붙인 말(질문에 글로 한 답).
  * 회차가 남긴 질문(목표 확인, 2026-11-20)은 회차의 과정에 둔다 (질문 자체는 패널의 카드가 보인다)
@@ -90,8 +86,11 @@ export function ChatTurns({
           <Before items={before} me={me} />
         </li>
       )}
-      {turns.map((t, i) => {
-        const next = turns[i + 1]?.createdAt ?? null;
+      {groupRounds(turns).map((g, i, groups) => {
+        const t = g.head;
+        const last = g.last;
+        const loop = looping(g);
+        const next = groups[i + 1]?.head.createdAt ?? null;
         const within = news.filter(
           (n) =>
             !isBefore(n, turns) &&
@@ -140,47 +139,62 @@ export function ChatTurns({
             )}
             {/* 에이전트의 판단 (L1): 모양이 있는 판단은 접지 않고 보이고 바꿀 수 있다 */}
             <ChatDecisions items={within} busy={changing} onChange={onChangeDecision} />
+            <Rounds group={g} loop={loop} />
             <Process
-              turn={t}
+              turn={last}
               items={within.filter(
                 (n) =>
                   PROCESS.includes(n.kind) && !(n.kind === 'decision' && decisionOf(n.decision)),
               )}
-              usage={usage.find((u) => u.turn === t.turn) ?? null}
+              usage={usage.find((u) => u.turn === last.turn) ?? null}
               chatId={chatId}
             />
-            <div className="bubble theirs" aria-live={t.finishedAt ? undefined : 'polite'}>
+            <div className="bubble theirs" aria-live={last.finishedAt ? undefined : 'polite'}>
               <ModaHead
-                turn={t}
+                turn={last}
+                mood={loop ? 'work' : undefined}
                 name={partner}
-                tail={t.finishedAt ? ` · ${when(t.finishedAt)}` : ''}
+                tail={last.finishedAt && !loop ? ` · ${when(last.finishedAt)}` : ''}
               />
-              <Status turn={t} news={within} />
-              <Reply turn={t} fold={(want !== null && want !== 'answer') || t.outputs.length > 0} />
-              <ChatOutputs outputs={t.outputs} rooms={t.rooms} />
-              {roomId && t.status === 'done' && (
-                <OutputsToRoom roomId={roomId} outputs={t.outputs.filter((o) => !o.shot)} />
+              <Status turn={last} news={within} />
+              {/* 루프가 도는 동안은 중간 결과를 보이지 않는다: 다 고친 마지막 결과만 (2026-12-08) */}
+              {loop ? (
+                <p className="note">검토하고 고치는 중 · 끝나면 마지막 결과만 보여요</p>
+              ) : (
+                <>
+                  <Reply
+                    turn={last}
+                    fold={(want !== null && want !== 'answer') || last.outputs.length > 0}
+                  />
+                  <ChatOutputs
+                    outputs={last.outputs}
+                    rooms={g.rounds.length > 0 ? roomsOf(g) : last.rooms}
+                  />
+                  {roomId && last.status === 'done' && (
+                    <OutputsToRoom roomId={roomId} outputs={last.outputs.filter((o) => !o.shot)} />
+                  )}
+                  {/* 링크 미리보기는 그림 · 파일 아래에 (답의 글 → 결과물 → 참고한 곳) */}
+                  {last.status === 'done' && last.reply?.trim() && <LinkCards text={last.reply} />}
+                </>
               )}
-              {/* 링크 미리보기는 그림 · 파일 아래에 (답의 글 → 결과물 → 참고한 곳) */}
-              {t.status === 'done' && t.reply?.trim() && <LinkCards text={t.reply} />}
-              {(t.status === 'queued' || t.status === 'running') && (
+              {(last.status === 'queued' || last.status === 'running') && (
                 <div className="row">
                   <button
                     type="button"
                     className="ghost small"
                     disabled={busy !== null}
-                    onClick={() => onCancel(t.taskId, t.taskVersion)}
+                    onClick={() => onCancel(last.taskId, last.taskVersion)}
                   >
-                    {busy === t.taskId ? '취소하는 중' : '이 답 취소'}
+                    {busy === last.taskId ? '취소하는 중' : '이 답 취소'}
                   </button>
                 </div>
               )}
             </div>
             {/* 결과 카드에 싣지 않는 승인(사이트 로그인 등)도 대표의 말로 보인다 (F2, 2026-11-21: 대화에는 AI 하나) */}
-            {t.approvalIds.length > 0 && (
+            {last.approvalIds.length > 0 && (
               <div className="bubble theirs">
                 <ModaHead mood="wait" name={partner} tail=" · 승인 필요" />
-                {t.approvalIds.map((id) => (
+                {last.approvalIds.map((id) => (
                   <div key={id} className="chat-approval">
                     <ApprovalDetail id={id} />
                   </div>
@@ -191,30 +205,6 @@ export function ChatTurns({
         );
       })}
     </ol>
-  );
-}
-
-/**
- * 답 칸의 상태 한 줄 (F2, 2026-11-21 "대화에는 AI 하나"): 회차가 도는 동안 대표가 지금 하는 일을 접지 않고 보인다.
- * 가장 새 진행 소식(대표 · 에이전트가 post_update progress로 남긴 "웹 둘러보는 중 · 네이버 지도"), 없으면 회차의 마지막 기록,
- * 그것도 없으면 상태로 정한 말. 에이전트의 이름은 보이지 않는다 (과정을 펼치면 보인다)
- */
-function Status({ turn: t, news }: { turn: ChatTurn; news: readonly ChatNews[] }) {
-  if (!OPEN.includes(t.status)) return null;
-  const latest = news.filter((n) => n.kind === 'progress').at(-1)?.text ?? null;
-  const line =
-    t.status === 'queued'
-      ? '차례 기다리는 중'
-      : t.status === 'waiting' && t.approvalIds.length > 0
-        ? '승인 기다리는 중'
-        : (latest ??
-          t.progress ??
-          (t.openSubtasks > 0 ? `에이전트 ${t.openSubtasks}명이 일하는 중` : '생각하는 중'));
-  return (
-    <p className="chat-status">
-      <span className="dot run" aria-hidden="true" />
-      {line}
-    </p>
   );
 }
 
@@ -246,100 +236,5 @@ function Before({ items, me }: { items: readonly ChatNews[]; me: string }) {
         {n.text && n.text !== n.agent ? ` · ${n.text}` : ''}
       </p>
     ),
-  );
-}
-
-/**
- * 회차의 과정: 접어 둔다. 돌면 "일하는 중", 끝나면 "과정". 펼치면 에이전트가 남긴 소식과 작업.
- * 이 회차가 쓴 토큰(O-1)은 머리에 합계, 펼치면 에이전트별 (일하는 동안 늘어난다)
- */
-function Process({
-  turn: t,
-  items,
-  usage,
-  chatId,
-}: {
-  turn: ChatTurn;
-  items: readonly ChatNews[];
-  usage: ChatTurnUsage | null;
-  chatId: string;
-}) {
-  const open = OPEN.includes(t.status);
-  if (!open && items.length === 0 && usage === null) return null;
-  // 지금 하는 일 한 줄은 답 칸의 상태 줄(Status)이 보인다 (F2, 2026-11-21: 대화에는 AI 하나)
-  return (
-    <details className="chat-process">
-      <summary>
-        {open ? '일하는 중' : '과정'}
-        {items.length > 0 ? ` · 소식 ${items.length}개` : ''}
-        {usage ? ` · ${tokens(usage.tokens)} 토큰` : ''}
-      </summary>
-      {usage && (
-        <p className="chat-event">
-          {usage.agents.map((a) => `${a.name ?? '배정'} ${tokens(a.tokens)}`).join(' · ')}
-        </p>
-      )}
-      <ol>
-        {items.map((n) => (
-          <li key={n.n}>
-            <small>
-              {NEWS_KINDS[n.kind] ?? n.kind}
-              {n.agent ? ` · ${n.agent}` : ''} · {when(n.createdAt)}
-            </small>
-            <span>{n.text}</span>
-          </li>
-        ))}
-      </ol>
-      <p className="note">
-        <Link href={`/admin/tasks/${t.taskId}`}>작업 보기</Link>
-        {/* 회차 하나를 HTML 파일로 (2026-11-23). 대화 안에서 보이게 바꾼 뒤(2026-11-27) 내려받기만 과정에 남긴다 */}
-        {t.reply && (
-          <>
-            {' · '}
-            <a href={`/admin/chats/${chatId}/report/file?turn=${t.turn}`}>HTML 파일로 내려받기</a>
-          </>
-        )}
-      </p>
-    </details>
-  );
-}
-
-/** 서버가 연 회차의 한 줄 (O-3 전 회차는 note가 없어 지시문 틀의 첫 줄에서 머리 표시를 뗀다) */
-function fixLine(message: string): string {
-  return (message.trim().split('\n')[0] ?? '').replace(/^#+\s*/, '');
-}
-
-/** 답: 끝났으면 글, 아니면 지금 상태 한 줄. fold: 결과물을 내는 회차라 긴 답은 세 줄까지 접는다 (O-3) */
-function Reply({ turn: t, fold }: { turn: ChatTurn; fold: boolean }) {
-  if (t.status === 'done')
-    // 승인한 일을 서버가 실행해 끝난 회차에는 글 답이 없다
-    return t.reply?.trim() ? <Answer text={t.reply} fold={fold} /> : <p className="note">완료</p>;
-  if (t.status === 'failed') return <p className="error">{t.error ?? '실패'}</p>;
-  if (t.status === 'cancelled') return <p className="note">멈춤</p>;
-  const doing =
-    t.status === 'queued'
-      ? '곧 시작해요'
-      : t.waitReason === 'approval'
-        ? '승인을 기다려요 · 아래 결과 카드에서 정하면 이어서 해요'
-        : '일하는 중…';
-  return <p className="note">{doing}</p>;
-}
-
-/** 결과물 중심 (O-3): 결과는 카드에 있으니 긴 답은 접고 펼칠 수 있게 (서버는 자르지 않는다) */
-function Answer({ text, fold }: { text: string; fold: boolean }) {
-  const [open, setOpen] = useState(false);
-  const long = text.trim().split('\n').length > 3 || text.length > 240;
-  if (!fold || !long || open) return <MarkdownText text={text} />;
-  return (
-    <>
-      <div className="answer-fold">
-        <MarkdownText text={text} />
-      </div>
-      <div className="row">
-        <button type="button" className="ghost small" onClick={() => setOpen(true)}>
-          펼치기
-        </button>
-      </div>
-    </>
   );
 }
