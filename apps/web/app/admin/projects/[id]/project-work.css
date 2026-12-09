@@ -1,9 +1,14 @@
-/* 프로젝트 화면의 작업 탭 (2026-12-09): 흐름 칩 · 작업 카드 · 자동화 줄 · 오른쪽 Moda 칸. 토큰은 globals.css */
+/* 프로젝트 화면의 작업 탭 (2026-12-09): 흐름 칩 · 작업 카드 · 자동화 줄 · 오른쪽 Moda 칸. 토큰은 globals.css
+   작업은 한 줄에 하나씩 크게 (2026-12-09, 사용자 "크게크게 하나하나 보고싶은데"): 화면 폭을 쓰고 미리 보기를 크게 */
+
+.console-inner.project-page {
+  max-width: 1320px;
+}
 
 .project-work {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 320px;
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr) 340px;
+  gap: 32px;
   align-items: start;
 }
 
@@ -32,9 +37,9 @@
 .flow-chip {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 8px;
   color: var(--faint);
-  font-size: 0.85rem;
+  font-size: 1rem;
   font-weight: 600;
 }
 
@@ -48,8 +53,8 @@
 
 .room-cards {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 12px;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 20px;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -63,9 +68,8 @@
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: 8px;
-  min-height: 200px;
-  padding: 14px 16px;
+  gap: 12px;
+  padding: 20px 24px 18px;
   box-sizing: border-box;
   border: 0;
   border-radius: var(--radius);
@@ -90,12 +94,13 @@ a.room-card:hover {
 
 .room-card > header small {
   color: var(--faint);
-  font-size: 0.75rem;
+  font-size: 0.85rem;
   font-weight: 600;
 }
 
 .room-card > b {
-  font-size: 0.95rem;
+  font-size: 1.3rem;
+  font-weight: 800;
 }
 
 .room-state {
@@ -103,7 +108,7 @@ a.room-card:hover {
   border-radius: 999px;
   background: var(--raised);
   color: var(--muted);
-  font-size: 0.72rem;
+  font-size: 0.8rem;
   font-weight: 600;
   white-space: nowrap;
 }
@@ -117,17 +122,17 @@ a.room-card:hover {
 .room-preview {
   display: flex;
   flex: 1;
-  gap: 6px;
-  min-height: 72px;
+  gap: 10px;
   align-items: stretch;
 }
 
 .room-preview img {
   flex: 1;
   min-width: 0;
-  height: 80px;
+  height: 300px;
   object-fit: cover;
-  border-radius: 8px;
+  object-position: top;
+  border-radius: 12px;
   background: var(--raised);
 }
 
@@ -136,16 +141,18 @@ a.room-card:hover {
   flex: 1;
   place-items: center;
   color: var(--faint);
-  font-size: 0.75rem;
-  border-radius: 8px;
+  min-height: 96px;
+  font-size: 0.9rem;
+  border-radius: 12px;
   background: var(--subtle);
 }
 
 .room-play {
   display: grid;
   flex: 1;
+  min-height: 300px;
   place-items: center;
-  border-radius: 8px;
+  border-radius: 12px;
   background: var(--raised);
   color: var(--muted);
 }
@@ -156,22 +163,25 @@ a.room-card:hover {
   flex-direction: column;
   justify-content: center;
   gap: 2px;
-  padding: 10px 12px;
-  border-radius: 8px;
+  padding: 20px 24px;
+  border-radius: 12px;
   background: var(--subtle);
   font-family: var(--mono);
-  font-size: 0.75rem;
+  font-size: 0.95rem;
 }
 
 .room-foot {
-  color: var(--faint);
-  font-size: 0.78rem;
+  color: var(--muted);
+  font-size: 0.9rem;
 }
 
 .room-card.add {
   align-items: center;
   justify-content: center;
   gap: 6px;
+  flex-direction: row;
+  flex-wrap: wrap;
+  min-height: 72px;
   border: 1.5px dashed var(--line-strong);
   background: transparent;
   box-shadow: none;
@@ -306,6 +316,12 @@ a.room-card:hover {
 @media (max-width: 900px) {
   .project-work {
     grid-template-columns: minmax(0, 1fr);
+  }
+
+  .room-preview img,
+  .room-play {
+    min-height: 180px;
+    height: 180px;
   }
 
   .project-aside {

@@ -16,7 +16,7 @@ export default async function ProjectPage({
   const { id } = await params;
   const { tab, room } = await searchParams;
   return (
-    <section className="console-inner" aria-label="프로젝트">
+    <section className="console-inner project-page" aria-label="프로젝트">
       <ProjectPanel id={id} tab={TABS.find((t) => t === tab) ?? 'work'} roomId={room ?? null} />
     </section>
   );
