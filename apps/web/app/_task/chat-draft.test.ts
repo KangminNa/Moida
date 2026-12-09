@@ -15,7 +15,7 @@ function readBack(href: string): ReturnType<typeof draftOf> {
 
 describe('chatDraftHref → draftOf', () => {
   test('글과 참조가 주소를 지나 그대로 돌아온다 (한글 · 줄바꿈 · & 포함)', () => {
-    const refs: DraftRef[] = [{ kind: 'wiki', id: ID, title: '카페 & 지도', image: false }];
+    const refs: DraftRef[] = [{ kind: 'output', id: ID, title: '카페 & 지도', image: false }];
     const href = chatDraftHref('이 글을\n요약해 줘 & 정리', refs);
     assert.ok(href.startsWith('/admin/chat?'));
     assert.deepEqual(readBack(href), { text: '이 글을\n요약해 줘 & 정리', refs });
@@ -48,8 +48,8 @@ describe('draftOf: 손으로 만든 주소', () => {
   test('모르는 종류 · id 모양이 아닌 것 · 객체가 아닌 것은 버리고, 제목이 없으면 id로', () => {
     const refs = JSON.stringify([
       { kind: 'secret', id: ID, title: 'x' },
-      { kind: 'wiki', id: '../../etc', title: 'x' },
-      'wiki',
+      { kind: 'output', id: '../../etc', title: 'x' },
+      'output',
       null,
       { kind: 'output', id: ID, image: true },
     ]);
@@ -60,7 +60,7 @@ describe('draftOf: 손으로 만든 주소', () => {
 
   test('refs가 JSON이 아니거나 배열이 아니면 참조 없이 글만', () => {
     assert.deepEqual(draftOf({ draft: '글', refs: '{not json' }), { text: '글', refs: [] });
-    assert.deepEqual(draftOf({ draft: '글', refs: '{"kind":"wiki"}' }), { text: '글', refs: [] });
+    assert.deepEqual(draftOf({ draft: '글', refs: '{"kind":"output"}' }), { text: '글', refs: [] });
     assert.deepEqual(draftOf({}), { text: '', refs: [] });
   });
 });

@@ -122,7 +122,7 @@ describe('스트림이 맴돎을 알린다', () => {
           id: `i${n}`,
           type: 'mcp_tool_call',
           server: 'moida',
-          tool: 'search_sessions',
+          tool: 'basket_get',
           arguments: { query: '지도' },
           result: { content: [{ type: 'text', text: '[]' }] },
           status: 'completed',
@@ -131,9 +131,6 @@ describe('스트림이 맴돎을 알린다', () => {
     for (let n = 0; n < 3; n++) stream.read(done(n));
     assert.equal(stream.stuck, null);
     stream.read(done(3));
-    assert.equal(
-      stream.stuck,
-      '맴돌아 멈췄어요: 같은 search_sessions 호출이 같은 결과를 4번 냈어요',
-    );
+    assert.equal(stream.stuck, '맴돌아 멈췄어요: 같은 basket_get 호출이 같은 결과를 4번 냈어요');
   });
 });

@@ -95,7 +95,7 @@ describe('알림 설정 (/api/notice-settings)', () => {
     const of = (kind: string) => kinds.find((k) => k.kind === kind);
     for (const kind of ['task.approval.requested', 'task.task.failed', 'account.device.connected'])
       assert.deepEqual([of(kind)?.severity, of(kind)?.route], ['immediate', 'push'], kind);
-    for (const kind of ['vault.change.review', 'vault.session.saved', 'vault.wiki.stale'])
+    for (const kind of ['workshop.room.agent_opened', 'workshop.room.handed_in'])
       assert.deepEqual([of(kind)?.severity, of(kind)?.route], ['digest', 'push'], kind);
     assert.deepEqual(
       [of('task.schedule.skipped')?.severity, of('task.schedule.skipped')?.route],
@@ -113,7 +113,7 @@ describe('알림 설정 (/api/notice-settings)', () => {
         digestTime: '08:30',
         quietStart: '23:00',
         quietEnd: '07:00',
-        routes: { 'vault.session.saved': 'center' },
+        routes: { 'workshop.room.agent_opened': 'center' },
         mail: { 'task.task.failed': 'off' },
         version: before.version,
       }),
@@ -126,8 +126,8 @@ describe('알림 설정 (/api/notice-settings)', () => {
       [saved.digest, saved.digestTime, saved.quietStart, saved.quietEnd],
       ['daily', '08:30', '23:00', '07:00'],
     );
-    const session = (saved.kinds as Json[]).find((k) => k.kind === 'vault.session.saved');
-    assert.equal(session?.route, 'center');
+    const opened = (saved.kinds as Json[]).find((k) => k.kind === 'workshop.room.agent_opened');
+    assert.equal(opened?.route, 'center');
     assert.equal((await put({ ...BASE, version: before.version })).status, 409, '늦은 쓰기');
     const v = saved.version;
     assert.equal((await put({ ...BASE, digestTime: '9시', version: v })).status, 400);

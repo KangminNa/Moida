@@ -3316,48 +3316,6 @@ ul.picked > .chip {
   overflow-wrap: anywhere;
 }
 
-/* 세션 노트 */
-.note-title {
-  margin: 0;
-  font-size: 1.125rem;
-  font-weight: 600;
-  line-height: 1.4;
-}
-
-.note-section h4 {
-  margin: 0 0 6px;
-  font-size: 0.7812rem;
-  font-weight: 500;
-  color: var(--faint);
-}
-
-.note-section p {
-  margin: 0;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  line-height: 1.7;
-}
-
-.note-section.quote p {
-  padding: 10px 12px;
-  border-left: 2px solid var(--line-strong);
-  background: var(--raised);
-  font-family: var(--mono);
-  font-size: 0.7812rem;
-}
-
-/* 세션의 원문 (수집 훅 · 확장이 올린 대화 글): 길어서 칸 안에서 넘긴다 */
-.note-section .transcript {
-  margin: 8px 0 0;
-  max-height: 480px;
-  overflow: auto;
-  padding: 12px;
-  border: 1px solid var(--line);
-  font-size: 0.8125rem;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-}
-
 /* 한 줄 알림 */
 .toast {
   position: fixed;

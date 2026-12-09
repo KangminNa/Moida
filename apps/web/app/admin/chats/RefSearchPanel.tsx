@@ -10,7 +10,7 @@ import type { ChatRef } from '../../_task/types';
 /** 비공개로 보는 값 밖 (서버 TaskRefs.PUBLIC과 같다) */
 const PUBLIC = ['public', 'published'];
 
-// 참조 고르기의 보관함 찾기 (2026-11-15 B): 제목으로 찾아 위키 · 세션 · 글 · 페이지 · 결과물 · 스크랩을 고른다.
+// 참조 고르기의 보관함 찾기 (2026-11-15 B): 제목으로 찾아 결과물 · 스크랩을 고른다.
 // 찾기는 Enter · 찾기 단추로 (글자마다 묻지 않게). 빈 글이면 최근 것부터
 export function RefSearchPanel({ onPick }: { onPick: (ref: Omit<ChatRef, 'private'>) => void }) {
   const [typed, setTyped] = useState('');

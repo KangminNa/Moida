@@ -6,14 +6,7 @@
       "schemas": ["platform"],
       "registries": {
         "provides": ["settings"],
-        "asks": [
-          "credentials",
-          "leases",
-          "plugin-approvals",
-          "plugin-chats",
-          "project-repos",
-          "room-images"
-        ]
+        "asks": ["credentials", "leases", "plugin-approvals", "project-repos", "room-images"]
       }
     },
     "account": {
@@ -26,10 +19,10 @@
     },
     "vault": {
       "dependsOn": ["platform"],
-      "schemas": ["vault", "work"],
+      "schemas": ["work"],
       "registries": {
-        "provides": ["settings"],
-        "asks": ["leases", "run-records"]
+        "provides": [],
+        "asks": []
       }
     },
     "task": {
@@ -41,9 +34,7 @@
           "credentials",
           "leases",
           "plugin-approvals",
-          "plugin-chats",
           "project-repos",
-          "run-records",
           "service-keys",
           "settings"
         ],

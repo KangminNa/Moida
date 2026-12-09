@@ -70,12 +70,6 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
    * 에이전트도 작업 토큰도 없다 (연결 확인과 같다)
    */
   static readonly AI_SIGNIN: TaskKind = 'ai_signin';
-  /**
-   * 세션 노트 (2차 4단계): vault가 원문을 받으면 요청한다 (task.agentless.requested). 에이전트 없이 서버의 로그인으로,
-   * 러너가 vault에서 원문을 받아(read_transcript) 지시문 틀 session-note로 쓰고 답을 vault에 보낸다(save_note).
-   * 원문은 작업에 싣지 않는다 (비공개 사본이 vault 밖에 남지 않게). 대상은 세션, 대상의 판은 원문 번호
-   */
-  static readonly SESSION_NOTE: TaskKind = 'session_note';
   /** 커넥터 확인 (2026-11-15 MCP 1단계): 러너가 원격 MCP에 붙어 도구 목록을 받는다. AI 없이, 결과는 커넥터에 적는다 */
   static readonly TOOL_CHECK: TaskKind = 'tool_check';
   /** 에이전트 없이 러너가 바로 도는 일 (task-kinds.json의 agentless) */
@@ -271,11 +265,6 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
    */
   assertWorkedBy(runnerId: string): void {
     if (this.row.leased_by !== runnerId) throw new RuleViolation('다른 러너가 맡은 작업이에요');
-  }
-
-  /** 세션 노트 일인가: 에이전트 없이 돌지만 러너가 지시문 틀(session-note)로 AI에게 줄 글을 만든다 */
-  get writesNote(): boolean {
-    return this.row.kind === Task.SESSION_NOTE;
   }
 
   /** 이 러너가 자격을 넘겨 이미 끝난 웹 로그인인가. 응답을 잃은 러너가 다시 보내도 같은 답을 준다 */
@@ -538,12 +527,12 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
 
   /**
    * 이 작업을 하는 에이전트의 요청자. 그 에이전트의 권한만 담아 작업 토큰이 된다.
-   * 만들기 작업이면 주인이 고른 재료 위키에, 종류가 정한 payload의 id(task-kinds.json의 reads)에 읽기 허락을 더한다.
+   * 고른 참조와 종류가 정한 payload의 id(task-kinds.json의 reads)에 읽기 허락을 더한다.
    * 좁힌 범위의 일(narrow, 바깥 요청)이면 도구를 NarrowScope로 좁히고 따로 허락한 읽기를 싣지 않는다
    */
   actorFor(agent: Agent, narrow = false): AgentActor {
     const [only, more] = TaskKinds.tokenOf(this.row.kind, this.payload);
-    const reads = new Set([...(this.makeMaterials?.wikis ?? []), ...this.refs.readIds, ...more]);
+    const reads = new Set([...this.refs.readIds, ...more]);
     const [tools, granted] = narrow ? [NarrowScope.narrow(only), new Set<string>()] : [only, reads];
     return new AgentActor(
       this.row.space_id,

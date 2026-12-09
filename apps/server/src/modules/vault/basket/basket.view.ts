@@ -3,7 +3,7 @@ import type { BasketItemRow } from '../vault.tables';
 // 소재의 읽기 모양. 웹이 `import type`으로 가져온다 (객체설계 6장).
 // 표의 칸 중 무엇을 내보내는지는 여기 한 곳에만 적는다.
 
-/** 소재 하나. refId: 세션·글의 id */
+/** 소재 하나 */
 export class BasketItemView {
   constructor(private readonly row: Readonly<BasketItemRow>) {}
 
@@ -12,7 +12,6 @@ export class BasketItemView {
     return {
       id: r.id,
       kind: r.kind,
-      refId: r.ref_id,
       url: r.url,
       title: r.title,
       note: r.note,
@@ -39,7 +38,6 @@ export class ToolBasketView {
       items: this.rows.map((r) => ({
         id: r.id,
         kind: r.kind,
-        ref_id: r.ref_id,
         url: r.url,
         title: r.title,
         note: r.note,

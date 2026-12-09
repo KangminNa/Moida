@@ -321,8 +321,10 @@ describe('설정 바꾸기: 목록 (D)', () => {
     const { token } = await partner();
     const { kinds } = await call(token, 'get_settings');
     const lists = (kinds as Json[]).map((k) => k.kind);
-    for (const kind of ['team', 'schedules', 'site', 'notices', 'tidy', 'projects', 'plugins'])
+    for (const kind of ['team', 'schedules', 'site', 'notices', 'project_maps', 'plugins'])
       assert.ok(lists.includes(kind), kind);
+    for (const kind of ['tidy', 'projects'])
+      assert.ok(!lists.includes(kind), `${kind}: 세션 정리 · 모으기는 2026-12-09에 없앴다`);
     assert.ok(!lists.includes('goals'), '목표는 없앴다 (2026-11-28)');
   });
 });
@@ -477,48 +479,6 @@ describe('설정 바꾸기: 다른 모듈의 설정 (D)', () => {
     await decide(proposed.approval_id);
     assert.equal(ok(await api.get('/api/space', owner)).description, description);
   });
-
-  test('세션 정리 · 프로젝트별 모으기: 승인 뒤 바뀌고, 그사이 관리자가 바꾼 프로젝트는 실패로 끝난다', async () => {
-    const { token } = await partner();
-    const { tidy } = await call(token, 'get_settings', { kind: 'tidy' });
-    const turned = await propose(token, {
-      setting: 'tidy',
-      op: 'edit',
-      version: tidy.version,
-      fields: { auto_tidy: !tidy.auto_tidy, cadence: 'daily' },
-    });
-    await decide(turned.approval_id);
-    assert.equal(ok(await api.get('/api/tidy/settings', owner)).autoTidy, !tidy.auto_tidy);
-
-    const project = `proj-${randomUUID().slice(0, 6)}`;
-    const { token: next } = await partner();
-    const off = await propose(next, {
-      setting: 'projects',
-      op: 'edit',
-      fields: { collect: { [project]: false } },
-    });
-    assert.deepEqual(
-      (off.changes as Json[]).map((c) => [c.field, c.before, c.after]),
-      [[`collect.${project}`, true, false]],
-    );
-    await decide(off.approval_id);
-    const rules = ok(await api.get('/api/project-rules', owner)).projects as Json[];
-    assert.equal(rules.find((r) => r.project === project)?.collect, false);
-
-    const { job, token: other } = await partner();
-    const later = `proj-${randomUUID().slice(0, 6)}`;
-    const stale = await propose(other, {
-      setting: 'projects',
-      op: 'edit',
-      fields: { collect: { [later]: false } },
-    });
-    ok(await api.request('PUT', '/api/project-rules', owner, { project: later, collect: false }));
-    await decide(stale.approval_id);
-    const task = ok(await api.get(`/api/tasks/${job.task.id}`, owner));
-    assert.notEqual(task.status, 'waiting');
-    const approval = ok(await api.get(`/api/approvals/${stale.approval_id}`, owner));
-    assert.notEqual(approval.status, 'pending');
-  });
 });
 
 describe('설정 바꾸기: 플러그인 설정 (D)', () => {
@@ -534,16 +494,16 @@ describe('설정 바꾸기: 플러그인 설정 (D)', () => {
       const { plugins } = await call(token, 'get_settings', { kind: 'plugins' });
       const listed = (plugins as Json[]).find((p) => p.name === 'browser-tabs') as Json;
       assert.equal(listed.enabled, true);
-      const bot = (plugins as Json[]).find((p) => p.name === 'messenger-telegram') as Json;
-      const secret = (bot.settings as Json[]).find((s) => s.key === 'token') as Json;
+      const mail = (plugins as Json[]).find((p) => p.name === 'email') as Json;
+      const secret = (mail.settings as Json[]).find((s) => s.key === 'password') as Json;
       assert.deepEqual(['value' in secret, typeof secret.set], [false, 'boolean']);
 
       const off = await tool(token, 'propose_setting', {
         request_id: randomUUID(),
         setting: 'plugin',
         op: 'edit',
-        target_name: 'messenger-telegram',
-        fields: { token: 'x' },
+        target_name: 'email',
+        fields: { password: 'x' },
         note: '왜',
       });
       assert.equal(

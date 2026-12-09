@@ -3,12 +3,6 @@
     "skill": "moida-work",
     "delegable": true
   },
-  "tidy_session": {
-    "skill": "moida-tidy",
-    "scopes": ["tidy", "read_all"],
-    "delegable": true,
-    "recorded": false
-  },
   "browse": {
     "skill": "moida-browse",
     "scopes": ["browse"],
@@ -62,9 +56,6 @@
     "agentless": true
   },
   "ai_signin": {
-    "agentless": true
-  },
-  "session_note": {
     "agentless": true
   },
   "tool_check": {

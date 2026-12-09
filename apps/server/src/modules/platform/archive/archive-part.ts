@@ -23,7 +23,7 @@ export class ArchiveReport {
     readonly notes: readonly string[],
   ) {}
 
-  /** "세션 3개 · wiki 2개" */
+  /** "작업 3개 · 결과물 2개" */
   get summary(): string {
     return ArchiveReport.describe(this.counts);
   }

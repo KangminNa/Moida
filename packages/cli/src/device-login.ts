@@ -9,14 +9,6 @@ import { CliError, type Terminal } from './terminal';
 export class DeviceKind {
   /** 팀 소식 읽기 (2차 1-3) */
   static readonly NEWS = new DeviceKind('news', 'news', '소식 기기', '소식', '소식 읽기만');
-  /** Claude Code 세션 저장 (2차 4): 블로그는 세션 올리기(upload)만 가진 기기를 만든다 */
-  static readonly COLLECT = new DeviceKind(
-    'collect',
-    'upload',
-    '세션 저장 기기',
-    '세션 저장',
-    '세션 올리기만',
-  );
 
   private constructor(
     /** 요청할 scope이자 credentials.json의 키 */
@@ -31,7 +23,7 @@ export class DeviceKind {
   ) {}
 }
 
-/** 기기의 열쇠 (~/.moida/credentials.json의 news · collect). 토큰은 화면에 찍지 않는다 */
+/** 기기의 열쇠 (~/.moida/credentials.json의 news). 토큰은 화면에 찍지 않는다 */
 export class DeviceCredential {
   constructor(
     readonly site: string,
@@ -120,7 +112,7 @@ class LoopbackCallback {
   }
 }
 
-// 기기 만들기 (소식 2차 1-3 · 세션 저장 2차 4): 블로그의 OAuth(PKCE)로 그 기기의 scope를 요청한다. 스스로 등록 →
+// 기기 만들기 (소식 2차 1-3): 블로그의 OAuth(PKCE)로 그 기기의 scope를 요청한다. 스스로 등록 →
 // 브라우저로 승인 화면 → 이 컴퓨터(127.0.0.1)로 돌아온 코드 → 토큰. 승인 화면은 그 권한만 보이고, 승인하면 그 권한만 가진 기기가 생긴다.
 // 블로그가 그 scope를 모르는 옛 버전이면 넓은 권한의 토큰을 받게 되므로, 받은 권한이 정확히 그것이 아니면 버리고 멈춘다.
 export class DeviceLogin {

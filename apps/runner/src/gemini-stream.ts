@@ -3,7 +3,6 @@ import { type ConnectorCall, ConnectorCalls } from './connector-calls';
 import { Json } from './json';
 import { LoopWatch } from './loop-watch';
 import { type PlanWindow, RunEvent } from './progress';
-import { RunTranscript } from './run-transcript';
 import { RunUsage, UsageMeter } from './run-usage';
 
 // gemini -p --output-format stream-json의 줄을 실행 기록으로 바꾼다 (2026-11-28, @google/gemini-cli 0.71.1 묶음 코드로 확인한 모양).
@@ -38,9 +37,6 @@ export class GeminiStream implements AiStream {
   private static readonly TARGETS = [
     'query',
     'row_id',
-    'session_id',
-    'wiki_id',
-    'node_id',
     'title',
     'url',
     'file_path',
@@ -60,7 +56,6 @@ export class GeminiStream implements AiStream {
   private breachText: string | null = null;
   private session: string | null = null;
   private modelName: string | null = null;
-  readonly transcript = new RunTranscript();
 
   constructor(
     /** 이 실행에서 허락한 MCP 서버 */
@@ -102,9 +97,7 @@ export class GeminiStream implements AiStream {
   }
 
   read(line: string): readonly RunEvent[] {
-    const events = this.parse(line);
-    this.transcript.did(events);
-    return events;
+    return this.parse(line);
   }
 
   finish(): readonly RunEvent[] {
@@ -148,7 +141,6 @@ export class GeminiStream implements AiStream {
   private close(): void {
     if (this.current === '') return;
     this.lastText = this.current;
-    this.transcript.said(this.current);
     this.current = '';
   }
 

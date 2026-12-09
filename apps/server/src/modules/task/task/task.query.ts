@@ -8,14 +8,10 @@ import {
   LeasedWork,
   NotFound,
   RuleViolation,
-  RunRecordTarget,
-  SettledFlow,
 } from '../../platform';
-import { Approval } from '../approval/approval';
-import { approvals, sources, taskRuns, tasks } from '../task.schema';
+import { sources, taskRuns, tasks } from '../task.schema';
 import type { OutputRow, TaskEventRow, TaskRow, TaskRunRow } from '../task.tables';
 import { MaterialReachQuery } from './material-reach.query';
-import { RunLineage } from './run-lineage.policy';
 import { Task } from './task';
 import type { ListTasksInput, TaskIdInput } from './task.input';
 import {
@@ -27,16 +23,6 @@ import {
   TaskView,
 } from './task.view';
 import { TaskSignin } from './task-signin';
-
-/** 끝난 요청인지 볼 맨 위 작업: 기록한 실행이 있는지, 대화의 일이면 아직 가라앉지 않았거나 결과 카드를 기다리는지 */
-type SettledRootRow = TaskRow & { recorded: boolean; open: boolean };
-
-/** 실행 기록의 자리: 맨 위 작업의 줄에 대화 · 목표 실행의 제목과 일한 에이전트를 더한 모양 */
-type RecordRootRow = TaskRow & {
-  chat_title: string | null;
-  agent_name: string | null;
-  agent_tool: string | null;
-};
 
 // 작업 읽기. 목록과 상세는 주인만. mcp 모듈은 작업 토큰이 아직 살아 있는지 여기에 묻는다.
 @Injectable()
@@ -215,87 +201,6 @@ export class TaskQuery extends BaseQuery {
       FROM up
       WHERE up.parent_id IS NULL ORDER BY up.step DESC LIMIT 1`;
     return root?.text ?? '';
-  }
-
-  /**
-   * 실행의 기록이 들어갈 자리 (platform Leases.registerRecord에 등록, vault가 원문 · 인수인계 메모를 쌓을 때 묻는다, 2026-11-17).
-   * 그 러너가 잡았고 진행 중이거나 기다리는 중이며 점유 시간이 남은 작업의, 그 러너의 마지막 실행. 기록하지 않는 일은 RuleViolation.
-   * 작업 세션은 맨 위 작업의 대화 · 목표 실행 · 그 작업이고, 제목은 대화 · 목표 실행 · 맨 위 작업의 제목
-   */
-  async recordTarget(actor: Actor, taskId: string): Promise<RunRecordTarget> {
-    actor.assertCan(Actor.RUN);
-    if (!actor.id || !actor.spaceId) throw new Forbidden(Actor.RUN);
-    const task = await this.row(tasks, { space_id: actor.spaceId, id: taskId });
-    if (!task) throw new NotFound('작업을 찾을 수 없어요');
-    RunLineage.assertRecordable(task, actor.id, new Date());
-    const run = await this.runOf(actor, taskId);
-    if (run.lineage === null) throw new RuleViolation('작업 세션에 기록하지 않는 일이에요');
-    const [root] = await this.sql<RecordRootRow[]>`
-      WITH RECURSIVE up AS (
-        SELECT id, parent_id, 0 AS step FROM task.tasks WHERE id = ${taskId}
-        UNION ALL
-        SELECT t.id, t.parent_id, up.step + 1 FROM task.tasks t JOIN up ON t.id = up.parent_id
-        WHERE up.step < 10
-      )
-      SELECT root.*, c.title AS chat_title,
-        a.name AS agent_name, a.tool AS agent_tool
-      FROM (SELECT id FROM up ORDER BY step DESC LIMIT 1) top
-      JOIN task.tasks root ON root.id = top.id
-      LEFT JOIN task.chats c
-        ON c.space_id = root.space_id AND c.id::text = root.payload->'chat'->>'chatId'
-      LEFT JOIN task.agents a ON a.id = ${run.agent_id}`;
-    if (!root) throw new NotFound('작업을 찾을 수 없어요');
-    return new RunRecordTarget(
-      task.id,
-      run.seq,
-      run.lineage,
-      RunLineage.flowOf(root),
-      root.chat_title ?? root.title,
-      task.title,
-      run.agent_id,
-      root.agent_name ?? '에이전트',
-      root.agent_tool ?? '',
-    );
-  }
-
-  /**
-   * 끝난 요청 (S2, platform Leases.registerSettled에 등록, vault가 작업 세션을 wiki로 정리할지 묻는다).
-   * card면 id는 결정한 결과 카드, 아니면 상태가 바뀐 작업. 대화의 열린 것: 끝나지 않은 맨 위 일 · 기다리는 결재(카드 포함) ·
-   * 카드에 아직 싣지 않은 결과물 (곧 카드가 생긴다). 판단은 RunLineage
-   */
-  async settledFlow(
-    actor: Actor,
-    spaceId: string,
-    id: string,
-    card: boolean,
-  ): Promise<SettledFlow | null> {
-    actor.assertOwnerOrSystem();
-    if (card) {
-      const approval = await this.row(approvals, { space_id: spaceId, id });
-      if (approval?.action !== Approval.CARD || approval.chat_id === null) return null;
-      const done = RunLineage.settledCard(approval.status);
-      return done === null ? null : new SettledFlow(RunLineage.chatFlow(approval.chat_id), done);
-    }
-    const [root] = await this.sql<SettledRootRow[]>`
-      WITH chat AS (SELECT payload->'chat'->>'chatId' AS id FROM task.tasks
-          WHERE space_id = ${spaceId} AND id = ${id}),
-        tree AS (
-          SELECT t.id, t.payload FROM task.tasks t, chat
-          WHERE chat.id IS NOT NULL AND t.space_id = ${spaceId} AND t.request_id LIKE 'chat:' || chat.id || ':%')
-      SELECT t.*,
-        EXISTS (SELECT 1 FROM task.task_runs r WHERE r.task_id = t.id AND r.lineage IS NOT NULL) AS recorded,
-        EXISTS (SELECT 1 FROM tree JOIN task.tasks o ON o.id = tree.id
-            WHERE o.status IN (${Task.QUEUED}, ${Task.RUNNING}, ${Task.WAITING}))
-          OR EXISTS (SELECT 1 FROM task.approvals a, chat
-            WHERE a.space_id = ${spaceId} AND a.chat_id::text = chat.id AND a.status = ${Approval.PENDING})
-          OR EXISTS (SELECT 1 FROM task.outputs o WHERE o.card_id IS NULL AND o.deleted_at IS NULL
-            AND NOT o.shot AND o.task_id IN (
-              WITH RECURSIVE down AS (SELECT id, payload FROM tree UNION ALL
-                SELECT c.id, c.payload FROM task.tasks c JOIN down ON c.parent_id = down.id)
-              SELECT id FROM down)) AS open
-      FROM task.tasks t WHERE t.space_id = ${spaceId} AND t.id = ${id}`;
-    const done = root ? RunLineage.settledOf(root, root.recorded, root.open) : null;
-    return done === null || !root ? null : new SettledFlow(RunLineage.flowOf(root), done);
   }
 
   /** 이 러너가 임대를 쥔 작업. 진행 중이 아니거나 · 다른 러너의 것이거나 · 임대가 끝났으면 RuleViolation */

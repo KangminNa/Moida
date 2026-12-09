@@ -1,4 +1,4 @@
-// 팝업: 연결 상태 · 연결/연결 해제, 사이트별 대화 모으기, 이 페이지 보관 · 맡기기, 기다리는 결재 수와 콘솔 열기.
+// 팝업: 연결 상태 · 연결/연결 해제, 이 페이지 보관 · 맡기기, 기다리는 결재 수와 콘솔 열기.
 // 블로그는 서비스 워커(background.js)가 부른다. 팝업은 보낼 값을 모으고 답을 보여 주기만 한다.
 import { siteOrigin } from '../oauth.js';
 import { readPage } from '../page.js';
@@ -45,8 +45,6 @@ async function render() {
       ? '연결이 끊겼어요. 다시 연결해 주세요'
       : '연결 안 됨';
   if (!on && site) $('site').value = site;
-  for (const box of $('sites').querySelectorAll('input'))
-    box.checked = status.sites[box.name] !== false;
   // 지난번 연결이 실패한 까닭 (승인 창이 열리며 팝업이 닫혀 그때 보이지 못한 것)
   if (status.problem) say(status.problem, true);
   if (on) await showInbox();
@@ -108,14 +106,6 @@ $('connect').addEventListener('submit', (event) => {
       await render();
     }
     return '연결했어요';
-  });
-});
-
-$('sites').addEventListener('change', (event) => {
-  const box = event.target;
-  call('sites', { sites: { [box.name]: box.checked } }).catch((error) => {
-    box.checked = !box.checked;
-    say(error.message, true);
   });
 });
 

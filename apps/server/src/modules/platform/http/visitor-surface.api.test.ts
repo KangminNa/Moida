@@ -9,10 +9,8 @@ import { ApiClient } from '../../../testing/api-client';
 
 /** 방문자가 부른 결과. 열림(2xx · 없는 것 404)과 막힘(400 · 401 · 403 · 422)을 무리로 나눠 적는다 */
 const VISITOR_GET: Readonly<Record<string, number>> = {
-  // 방문자에게 열림: 그래프 · 카테고리 · 위키, 사이트 정보, 설치 상태, 로그인 방법, 상태 확인
+  // 방문자에게 열림: 사이트 정보, 설치 상태, 로그인 방법, 상태 확인
   'GET /api/auth/methods': 200,
-  'GET /api/categories': 200,
-  'GET /api/graph/public': 200,
   'GET /api/health': 200,
   'GET /api/install': 200,
   // 기능 패키지의 입구: 없는 패키지 · 경로는 404, 동작마다 권한은 패키지의 allow (package.api.test.ts)
@@ -21,9 +19,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/space': 200,
   // 사이트 로고: 누구나 보지만 올린 적이 없으면 404
   'GET /api/space/logo': 404,
-  'GET /api/wikis': 200,
   'GET /api/plugins/:name/settings': 404,
-  'GET /api/wikis/:id': 404,
   // AI 도구 연결: OAuth 안내 문서와 승인 시작
   'GET /.well-known/oauth-authorization-server': 200,
   'GET /.well-known/oauth-protected-resource': 200,
@@ -54,12 +50,10 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/chats/:id': 403,
   // 휴지통 (2026-11-19 휴지통 A): 관리자만
   'GET /api/chats/trash': 403,
-  'GET /api/sessions/trash': 403,
   'GET /api/archive.zip': 403,
   'GET /api/auth/links': 403,
   'GET /api/auth/sessions': 403,
   'GET /api/basket/items': 403,
-  'GET /api/changes': 403,
   'GET /api/devices': 403,
   'GET /api/events/failed': 403,
   'GET /api/external-tools': 403,
@@ -72,7 +66,6 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/api-connectors/oauth/callback': 403,
   'GET /api/external-tools/presets': 403,
   'GET /api/golden': 403,
-  'GET /api/graph': 403,
   'GET /api/notice-settings': 403,
   'GET /api/notifications': 403,
   'GET /api/outputs': 403,
@@ -110,25 +103,15 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/link-preview': 400,
   'GET /api/link-preview/image': 400,
   'GET /api/security/events': 403,
-  'GET /api/project-rules': 403,
   'GET /api/schedules': 403,
   // 캘린더 (2026-11-27): 기간(from · to)이 없으면 입력 검사가 먼저 400. 기간이 있으면 관리자만 (schedule.api.test)
   'GET /api/schedules/calendar': 400,
-  'GET /api/sessions': 403,
-  'GET /api/sessions/:id': 403,
-  'GET /api/sessions/:id/revisions/:seq': 403,
-  'GET /api/sessions/:id/transcripts/:seq': 403,
-  'GET /api/sessions/:id/work': 403,
   'GET /api/skills/:file': 403,
   'GET /api/stream': 403,
   'GET /api/tasks': 403,
   'GET /api/tasks/:id': 403,
-  'GET /api/tidy/settings': 403,
   'GET /api/usage': 403,
   'GET /api/usage/chats/:id': 403,
-  'GET /api/wikis/trash': 403,
-  'GET /api/wiki-scores': 403,
-  'GET /api/wiki-scores/:id': 403,
   // 설정 견주기 (docs/운영.md 13.5 P7): 관리자만
   'GET /api/config-trials': 403,
   // 작업장 (Moida 4, docs/작업장.md 12.4 · 12.5): 관리자 · 에이전트만 쓰는 길이라 방문자는 403 (회원을 없앤 2026-12-09부터)
@@ -169,7 +152,7 @@ const FILL: Readonly<Record<string, string>> = {
   seq: '1',
   name: 'no-such-plugin',
   method: 'no-such-login',
-  file: 'moida-save.zip',
+  file: 'moida-team.zip',
 };
 
 let api: ApiClient;

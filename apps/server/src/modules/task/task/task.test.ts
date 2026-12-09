@@ -347,7 +347,7 @@ describe('위임', () => {
     assert.throws(() => order(parent, writer, writer), Forbidden, '자기 자신에게는 맡기지 못한다');
     assert.throws(() => order(parent, writer, lead), Forbidden, '대표에게는 맡기지 못한다');
     assert.throws(() => order(parent, lead, writer, 'ai_test'), RuleViolation);
-    assert.equal(order(parent, lead, writer, 'tidy_session').unsaved.kind, 'tidy_session');
+    assert.equal(order(parent, lead, writer, 'general').unsaved.kind, 'general');
     assert.equal(order(parent, lead, tidier, 'browse').unsaved.kind, 'browse');
     assert.deepEqual(DelegationPolicy.kindsFor(writer.scopes), [...TaskKinds.DELEGABLE]);
     tidier.delete(NOW);
@@ -531,32 +531,11 @@ describe('만들기 작업 (결과물 2차)', () => {
   });
 
   test('재료는 만들기 일에만, 모양이 틀리면 만들지 않는다', () => {
-    assert.deepEqual(make({ make: { outputs: [OUT], wikis: [WIKI] } }).makeMaterials?.wikis, [
-      WIKI,
-    ]);
+    assert.deepEqual(make({ make: { outputs: [OUT] } }).makeMaterials?.outputs, [OUT]);
     assert.deepEqual(make({}).makeMaterials?.outputs, []);
     assert.throws(() => make({ make: { outputs: ['x'] } }), RuleViolation);
     assert.throws(() => make({ make: { outputs: [OUT] } }, 'general'), /만들기 일에만/);
     assert.equal(make({}, 'general').makeMaterials, null);
-  });
-
-  test('작업 토큰에 재료 위키의 읽기 허락이 봉인된다 (다른 일에는 없다)', () => {
-    const box = SecretBox.fromEnv({ MOIDA_SECRET_KEY: SecretBox.newKey() });
-    const task = make({ make: { outputs: [OUT], wikis: [WIKI] } });
-    task.lease(RUNNER, AGENT, NOW);
-    const opened = AgentActor.open(box, task.actorFor(agentOf(['make'])).seal(box, 60));
-    assert.equal(opened?.mayRead(WIKI), true);
-    assert.equal(opened?.mayRead(OUT), false, '결과물은 러너가 받는다');
-    assert.equal(opened?.hasReadGrants(), true);
-    assert.equal(opened?.canSeePrivate(), false);
-    const plain = AgentActor.open(
-      box,
-      running()
-        .actorFor(agentOf(['write']))
-        .seal(box, 60),
-    );
-    assert.equal(plain?.hasReadGrants(), false);
-    assert.equal(plain?.mayRead(WIKI), false);
   });
 
   test('make도 다른 권한과 함께 쓴다 (2026-11-21, 모두 같은 에이전트)', () => {

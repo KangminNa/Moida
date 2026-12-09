@@ -195,18 +195,8 @@ export class CodexCli implements AiTool {
   }
 
   async open(job: Job, room: SandboxRoom | null = null): Promise<JobWorkspace> {
-    // 인수인계 메모 파일은 두되 세션은 늘 새로 (--ephemeral, 재개하지 않는다)
-    const memo = job.runToken !== null && job.lineage !== null;
-    const workspace = await JobWorkspace.open(
-      null,
-      null,
-      null,
-      this.skillsDir,
-      room,
-      null,
-      null,
-      memo,
-    );
+    // 세션은 늘 새로 (--ephemeral, 재개하지 않는다)
+    const workspace = await JobWorkspace.open(null, null, null, this.skillsDir, room);
     const mcp = job.runToken === null ? null : this.mcpUrl;
     this.browser = mcp === null ? null : BrowserMcp.for(job, this.browserUrl);
     this.devtools = mcp === null ? null : DevtoolsMcp.for(job);
@@ -276,7 +266,7 @@ export class CodexCli implements AiTool {
       this.args(workspace, job.refs.attachedPhotos),
       workspace.workDir,
       this.env(job, workspace, process.env),
-      job.prompt(prompts, false, skill, workspace.outputsDir, workspace.memoPath),
+      job.prompt(prompts, false, skill, workspace.outputsDir),
       onLine,
       workspace.user,
     );

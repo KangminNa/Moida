@@ -53,17 +53,6 @@ form:not([hidden]),
   border-radius: var(--radius);
 }
 
-fieldset.panel {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px var(--gap);
-}
-
-legend {
-  padding: 0 4px;
-  font-weight: 700;
-}
-
 .field {
   display: grid;
   gap: 4px;

@@ -5,7 +5,6 @@ import type { JobWorkspace } from './job-workspace';
 import type { LineagePlace } from './lineage-store';
 import type { PlanWindow, RunEvent } from './progress';
 import type { PromptPack } from './prompt-pack';
-import type { RunTranscript } from './run-transcript';
 import type { RunUsage } from './run-usage';
 import type { SandboxRoom } from './sandbox-room';
 
@@ -30,8 +29,6 @@ export interface AiStream {
   readonly connectorCalls: readonly ConnectorCall[];
   /** CLI가 알린 세션 id (CLI 세션 재개, 2026-11-17). 모르면 null */
   readonly sessionId: string | null;
-  /** 이번 실행의 원문: AI 말 · 부른 도구와 짧은 입력 · 오류 (작업 세션에 쌓는다) */
-  readonly transcript: RunTranscript;
   /** 지금까지 쓴 쪼갠 사용량과 CLI가 알린 비용 (2026-12-01 비용 보기) */
   readonly usage: RunUsage;
 }

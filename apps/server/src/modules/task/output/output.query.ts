@@ -329,10 +329,9 @@ export class OutputQuery extends BaseQuery {
     );
   }
 
-  /** 보관함의 결과물 (2차 5단계, platform LibraryQuery에 등록). 휴지통 밖, 프로젝트를 모르므로 프로젝트로 거르면 없다 */
+  /** 보관함의 결과물 (2차 5단계, platform LibraryQuery에 등록). 휴지통 밖 */
   async library(actor: Actor, filter: LibraryInput): Promise<readonly LibraryRow[]> {
     actor.assertOwner();
-    if (filter.project !== null) return [];
     const rows = await this.sql<Pick<OutputRow, 'id' | 'task_id' | 'name' | 'created_at'>[]>`
       SELECT id, task_id, name, created_at FROM task.outputs
       WHERE space_id = ${actor.requireSpace()} AND deleted_at IS NULL
@@ -342,7 +341,6 @@ export class OutputQuery extends BaseQuery {
       kind: OutputQuery.LIBRARY_KIND,
       id: r.id,
       title: r.name,
-      project: null,
       at: r.created_at,
       href: r.task_id ? `/admin/library/outputs?task=${r.task_id}` : '/admin/library/outputs',
       url: null,

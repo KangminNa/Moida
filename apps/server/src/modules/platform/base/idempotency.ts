@@ -5,7 +5,7 @@ import { Conflict } from './errors';
 // 같은 요청은 한 번만 반영한다 (platform.idempotency). AI 도구가 응답을 못 받아 같은 request_id로 다시 보내도
 // 처음 결과를 그대로 돌려준다. Outbox처럼 호출한 쪽의 트랜잭션 안에서 쓴다: 결과 기록과 데이터 변경이 함께 커밋된다.
 //
-//   const once = new Idempotency(tx, deviceId, requestId, 'save_session');
+//   const once = new Idempotency(tx, deviceId, requestId, 'keep_page');
 //   const before = await once.previous();   // 이미 처리한 요청이면 그때의 결과
 //   …저장…
 //   await once.remember(result);

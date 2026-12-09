@@ -28,7 +28,7 @@ export class AuthorizationCode extends BaseEntity {
     deviceName: string,
     clientName: string,
     now: Date,
-    /** 앱이 요청한 기기 모양 ([news] · [collect] · [extension]). 없으면 null: 기본 권한 */
+    /** 앱이 요청한 기기 모양 ([news] · [extension]). 없으면 null: 기본 권한 */
     scopes: readonly string[] | null = null,
     /** 승인 화면에서 고른 권한 묶음 (DeviceScopes.PRESETS). 앱이 기기 모양을 요청했으면 쓰지 않는다 */
     preset: string | null = null,

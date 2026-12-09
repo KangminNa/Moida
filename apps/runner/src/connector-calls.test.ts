@@ -44,7 +44,7 @@ describe('스트림에서 세기', () => {
           content: [
             { type: 'tool_use', id: 't1', name: 'mcp__x-notion__search', input: {} },
             { type: 'tool_use', id: 't2', name: 'mcp__x-notion__fetch', input: {} },
-            { type: 'tool_use', id: 't3', name: 'mcp__moida__get_session', input: {} },
+            { type: 'tool_use', id: 't3', name: 'mcp__moida__basket_get', input: {} },
           ],
         },
       }),

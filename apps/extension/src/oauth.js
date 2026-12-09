@@ -4,7 +4,7 @@ import { Problem } from './problem.js';
 
 /** 확장이 요청하는 권한. 서버는 이 이름을 받으면 아래 세 권한만 가진 기기를 만든다 */
 export const SCOPE = 'extension';
-/** 받은 토큰에 꼭 있어야 하는 권한: 대화 올리기 · 맡기기 · 기다리는 결재 수 */
+/** 받은 토큰에 꼭 있어야 하는 권한: 페이지 보관 · 맡기기 · 기다리는 결재 수 */
 const NEEDED = ['upload', 'delegate', 'inbox'];
 
 /**

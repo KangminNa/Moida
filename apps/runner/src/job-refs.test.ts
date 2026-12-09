@@ -7,7 +7,7 @@ import { PromptPack } from './prompt-pack';
 
 // 대화의 참조 (2026-11-15 B): payload.refs를 거르고 지시문 단락을 만든다. 저장소의 지시문 틀(moida-runner)로 본다
 const PACK = PromptPack.read(resolve(__dirname, '../../../skills'));
-const WIKI = '0190a000-0000-7000-8000-000000000001';
+const SCRAP = '0190a000-0000-7000-8000-000000000001';
 const OUTPUT = '0190a000-0000-7000-8000-000000000003';
 
 const refs = (list: unknown[]) => JobRefs.from(Json.of({ refs: list }));
@@ -15,8 +15,8 @@ const refs = (list: unknown[]) => JobRefs.from(Json.of({ refs: list }));
 describe('참조 읽기', () => {
   test('모양이 틀린 줄(id가 UUID가 아님 · http가 아닌 주소 · 둘 다 없음)은 버린다', () => {
     const got = refs([
-      { kind: 'wiki', id: WIKI, title: '여행 메모', private: true },
-      { kind: 'wiki', id: 'not-a-uuid', title: '나쁜 id' },
+      { kind: 'scrap', id: SCRAP, title: '여행 메모', private: true },
+      { kind: 'output', id: 'not-a-uuid', title: '나쁜 id' },
       { kind: 'url', url: 'file:///etc/passwd', title: '로컬' },
       { kind: 'url', title: '빈 것' },
       { kind: 'output', id: OUTPUT, title: 'report.pdf', private: true },
@@ -27,7 +27,6 @@ describe('참조 읽기', () => {
 
   test('지시문: 종류마다 읽는 도구, 비공개 표시, 결과물은 만들기 일에서만 inputs/', () => {
     const got = refs([
-      { kind: 'wiki', id: WIKI, title: '여행 메모', private: true },
       { kind: 'url', url: 'https://example.com/a', title: 'https://example.com/a' },
       {
         kind: 'url',
@@ -38,7 +37,6 @@ describe('참조 읽기', () => {
       { kind: 'output', id: OUTPUT, title: 'report.pdf', private: true },
     ]);
     const general = got.brief(PACK, false);
-    assert.match(general, /여행 메모 \(비공개\): 위키 · get_wiki의 wiki_id 0190a000/);
     assert.match(general, /read_url로 읽기 · https:\/\/example\.com\/a/);
     assert.match(
       general,
@@ -119,7 +117,7 @@ describe('사진 (대화에 사진 넣기 ②-b)', () => {
       image: true,
     });
     const got = refs([
-      { kind: 'wiki', id: WIKI, title: '위키', image: true },
+      { kind: 'scrap', id: SCRAP, title: '스크랩', image: true },
       { kind: 'output', id: OUTPUT, title: 'report.pdf' },
       ...[1, 2, 3, 4, 5].map(photo),
     ]);

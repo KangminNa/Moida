@@ -21,7 +21,7 @@ const seenKey = (n: Notification) => `${n.id}@${n.createdAt}`;
 
 // 독의 알림: 안 읽은 수와 최근 알림 (목록은 독 옆에 뜬다). 누르면 그 주소로 가고 읽음이 된다.
 // 콘솔을 보고 있을 때 새 즉시 알림이 오면 아래 한 줄로도 알린다 (2026-11-27): 창을 닫았을 때는 브라우저 푸시가 맡는다.
-// 무엇을 알리는지는 알리는 쪽(승인 요청, 작업 실패, 지울 만한 위키 등)이 정한다. 경로 · 조용한 시간은 설정 › 알림.
+// 무엇을 알리는지는 알리는 쪽(승인 요청, 작업 실패 등)이 정한다. 경로 · 조용한 시간은 설정 › 알림.
 export function NotificationBell() {
   const router = useRouter();
   const list = useLiveValue(

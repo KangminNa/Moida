@@ -31,7 +31,7 @@ export type PluginList = ReturnType<PluginListView['toJSON']>;
 export type PluginSetting = ReturnType<PluginSettingView['toJSON']>;
 /** 관리 동작의 결과 (예: 연결 확인) */
 export type PluginActionResult = ReturnType<PluginActionResultView['toJSON']>;
-/** 보관함 한 쪽 (2차 5단계): 결과물 · 페이지 · 스크랩 · 세션 · 위키, 최근 것부터 */
+/** 보관함 한 쪽 (2차 5단계): 결과물 · 스크랩, 최근 것부터 */
 export type LibraryPage = ReturnType<LibraryPageView['toJSON']>;
 export type LibraryTrashed = ReturnType<LibraryTrashedView['toJSON']>;
 /** 보안 기록 한 쪽 (설정 › 보안, 최근부터) */

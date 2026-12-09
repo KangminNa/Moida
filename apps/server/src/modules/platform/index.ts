@@ -123,15 +123,12 @@ export { CodeMail } from './plugin/code-mail';
 export {
   LeasedWork,
   Leases,
-  RunRecordTarget,
-  SettledFlow,
 } from './plugin/leases';
 export { PackageService } from './plugin/package.service';
 export { PackageTool } from './plugin/package.tool';
 export { PackageCapability } from './plugin/package-capability';
 export { PluginService } from './plugin/plugin.service';
 export { PluginApprovals } from './plugin/plugin-approvals';
-export { ChatSent, PluginChats } from './plugin/plugin-chats';
 export type { PluginContext, PluginCredential, SiteOrigins } from './plugin/plugin-context';
 export { LoginMethod } from './plugin/plugin-context';
 export { PluginManifest } from './plugin/plugin-manifest';

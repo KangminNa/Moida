@@ -218,27 +218,21 @@ function Facts({ task }: { task: TaskDetail }) {
   );
 }
 
-/** 만들기 작업의 재료 (payload.make): 주인이 고른 결과물 파일과 위키. 이름은 각 메뉴에서 */
+/** 만들기 작업의 재료 (payload.make): 주인이 고른 결과물 파일. 이름은 결과물 메뉴에서 */
 function Materials({ payload }: { payload: unknown }) {
-  const make = (payload as { make?: { outputs?: unknown; wikis?: unknown } } | null)?.make;
+  const make = (payload as { make?: { outputs?: unknown } } | null)?.make;
   if (!make) return null;
   const ids = (raw: unknown) =>
     Array.isArray(raw) ? raw.filter((v): v is string => typeof v === 'string') : [];
   const outputs = ids(make.outputs);
-  const wikis = ids(make.wikis);
   return (
     <>
       <dt>재료</dt>
       <dd>
-        {outputs.length === 0 && wikis.length === 0 ? '없음' : null}
+        {outputs.length === 0 ? '없음' : null}
         {outputs.map((id, i) => (
           <span key={id}>
             <a href={`/api/outputs/${id}/file`}>결과물 {i + 1}</a>{' '}
-          </span>
-        ))}
-        {wikis.map((id, i) => (
-          <span key={id}>
-            <Link href={`/admin/wiki?wiki=${id}`}>위키 {i + 1}</Link>{' '}
           </span>
         ))}
       </dd>

@@ -100,20 +100,18 @@ let resource: object | null;
 let home: string;
 let shell: FakeClaude;
 const skill = new SkillPackage(
-  'moida-save',
+  'moida-team',
   new Map([
-    ['SKILL.md', '---\nname: moida-save\n---\n저장한다\n'],
-    ['scripts/context.mjs', 'node {{SKILL_DIR}}/scripts/context.mjs\n'],
+    ['SKILL.md', '---\nname: moida-team\n---\n맡긴다\n'],
+    ['scripts/before-send.mjs', 'node {{SKILL_DIR}}/scripts/before-send.mjs\n'],
     ['references/tools.md', '스크립트: {{SKILL_DIR}}/scripts\n'],
-    ['agents/claude/moida-fact-reviewer.md', '---\nname: moida-fact-reviewer\n---\n검토\n'],
-    ['agents/codex/moida_fact_reviewer.toml', 'name = "moida_fact_reviewer"\n'],
   ]),
 );
 
 const claude = () => new ClaudeCode(shell, {}, home);
-const skillDir = () => join(home, '.claude', 'skills', 'moida-save');
-const connect = (terminal = new FakeTerminal(), reviewWith: string | null = null) =>
-  new ConnectCommand(terminal, claude(), [skill], reviewWith).run(origin);
+const skillDir = () => join(home, '.claude', 'skills', 'moida-team');
+const connect = (terminal = new FakeTerminal()) =>
+  new ConnectCommand(terminal, claude(), [skill]).run(origin);
 
 before(async () => {
   blog = createServer((req, res) => {
@@ -145,7 +143,8 @@ beforeEach(() => {
 describe('함께 든 스킬', () => {
   test('러너 전용 스킬은 사람의 AI 도구에 넣지 않는다', () => {
     const names = SkillPackage.bundled().map((skill) => skill.name);
-    assert.ok(names.includes('moida-save'));
+    assert.ok(names.includes('moida-team'));
+    assert.equal(names.includes('moida-save'), false, '세션 저장 스킬은 없앴다 (2026-12-09)');
     assert.equal(names.includes('moida-code'), false);
   });
 });
@@ -180,27 +179,21 @@ describe('moida connect', () => {
     // Claude Code용: 묻지 않을 도구를 머리말에, {{SKILL_DIR}}은 실제 폴더로 (md만, 스크립트는 그대로)
     assert.equal(
       readFileSync(join(skillDir(), 'SKILL.md'), 'utf8'),
-      `---\nname: moida-save\nallowed-tools: mcp__moida__check_session, mcp__moida__save_session, Bash(node \${CLAUDE_SKILL_DIR}/scripts/*)\n---\n저장한다\n`,
+      `---\nname: moida-team\nallowed-tools: mcp__moida__ask_agent, mcp__moida__agent_updates, Bash(node \${CLAUDE_SKILL_DIR}/scripts/*)\n---\n맡긴다\n`,
     );
     assert.equal(
       readFileSync(join(skillDir(), 'references/tools.md'), 'utf8'),
       `스크립트: ${skillDir()}/scripts\n`,
     );
     assert.equal(
-      readFileSync(join(skillDir(), 'scripts/context.mjs'), 'utf8'),
-      'node {{SKILL_DIR}}/scripts/context.mjs\n',
+      readFileSync(join(skillDir(), 'scripts/before-send.mjs'), 'utf8'),
+      'node {{SKILL_DIR}}/scripts/before-send.mjs\n',
     );
-    // 검토자는 스킬 폴더가 아니라 ~/.claude/agents에
-    const reviewer = join(home, '.claude', 'agents', 'moida-fact-reviewer.md');
-    assert.equal(readFileSync(reviewer, 'utf8'), '---\nname: moida-fact-reviewer\n---\n검토\n');
-    assert.equal(existsSync(join(skillDir(), 'agents')), false);
     assert.deepEqual(JSON.parse(readFileSync(join(skillDir(), SkillMarker.FILE), 'utf8')), {
       version: skill.version,
       site: 'https://blog.example.com',
       mcp: 'https://blog.example.com/mcp',
       tool: 'claude-code',
-      review_with: null,
-      agents: [reviewer],
     });
     assert.ok(
       shell.calls.includes(
@@ -208,10 +201,7 @@ describe('moida connect', () => {
       ),
     );
     assert.ok(shell.calls.includes('claude mcp login moida'));
-    assert.equal(
-      terminal.lines.at(-1),
-      '작업을 마치면 Claude Code에서 "이 세션 저장해" 또는 /moida-save',
-    );
+    assert.equal(terminal.lines.at(-1), '✓ 연결됨');
     assert.ok(terminal.lines.includes(`사이트 주소 기준으로 연결해요: https://blog.example.com`));
   });
 
@@ -225,7 +215,7 @@ describe('moida connect', () => {
       'claude mcp get moida',
       'claude mcp get moida',
     ]);
-    assert.ok(terminal.lines.includes('✓ 스킬 moida-save · 이미 최신'));
+    assert.ok(terminal.lines.includes('✓ 스킬 moida-team · 이미 최신'));
   });
 
   test('등록은 됐는데 로그인 전이면 로그인만 다시 한다', async () => {
@@ -250,27 +240,9 @@ describe('moida connect', () => {
     mkdirSync(skillDir(), { recursive: true });
     writeFileSync(join(skillDir(), 'SKILL.md'), '내가 만든 스킬');
     const no = new FakeTerminal(false);
-    await assert.rejects(connect(no), /스킬 moida-save을 넣지 않았어요/);
+    await assert.rejects(connect(no), /스킬 moida-team을 넣지 않았어요/);
     assert.equal(readFileSync(join(skillDir(), 'SKILL.md'), 'utf8'), '내가 만든 스킬');
     assert.equal(shell.calls.filter((c) => c.includes('mcp add')).length, 0);
-  });
-
-  test('교차 검토 명령줄을 고르면 표시에 남기고, 다음에 고르지 않아도 그대로 둔다', async () => {
-    await connect(new FakeTerminal(), 'codex');
-    const read = () => JSON.parse(readFileSync(join(skillDir(), SkillMarker.FILE), 'utf8'));
-    assert.equal(read().review_with, 'codex');
-    await connect();
-    assert.equal(read().review_with, 'codex');
-  });
-
-  test('이 명령이 넣지 않은 같은 이름의 검토자 파일은 묻고, 아니라고 하면 그것만 건너뛴다', async () => {
-    const reviewer = join(home, '.claude', 'agents', 'moida-fact-reviewer.md');
-    mkdirSync(join(home, '.claude', 'agents'), { recursive: true });
-    writeFileSync(reviewer, '내 에이전트');
-    const no = new FakeTerminal(false);
-    await connect(no);
-    assert.match(no.questions[0] ?? '', /같은 이름의 에이전트가 있어요/);
-    assert.equal(readFileSync(reviewer, 'utf8'), '내 에이전트');
   });
 
   test('claude 명령이 없거나, 로그인을 마치지 못하거나, 연결이 확인되지 않으면 이유와 다음 할 일', async () => {
@@ -299,9 +271,8 @@ describe('moida connect · 이제 없는 스킬과 moida-team', () => {
     mkdirSync(join(home, '.claude', 'agents'), { recursive: true });
     writeFileSync(join(old, 'SKILL.md'), '옛 스킬');
     writeFileSync(reviewer, '옛 검토자');
-    const marker = new SkillMarker('v', 'https://b', 'https://b/mcp', 'claude-code', null, [
-      reviewer,
-    ]);
+    // 옛 판의 표시: 넣은 검토자 파일을 agents에 적어 두었다
+    const marker = { version: 'v', site: 'https://b', tool: 'claude-code', agents: [reviewer] };
     writeFileSync(join(old, SkillMarker.FILE), JSON.stringify(marker));
     const mine = join(skills, 'my-skill');
     mkdirSync(mine, { recursive: true });
@@ -318,7 +289,7 @@ describe('moida connect · 이제 없는 스킬과 moida-team', () => {
     const old = join(home, '.claude', 'skills', 'cairn-save');
     mkdirSync(old, { recursive: true });
     writeFileSync(join(old, 'SKILL.md'), '옛 이름의 스킬');
-    const marker = new SkillMarker('v', 'https://b', 'https://b/mcp', 'claude-code', null, []);
+    const marker = new SkillMarker('v', 'https://b', 'https://b/mcp', 'claude-code');
     writeFileSync(join(old, '.cairn.json'), JSON.stringify(marker));
     const terminal = new FakeTerminal();
     await connect(terminal);
@@ -362,14 +333,14 @@ describe('moida connect · 소식 단계 (Claude Code)', () => {
   test('연결을 확인한 뒤 소식 기기 · 훅 · 상태 줄을 건다. 사람이 없으면 기기 없이', async () => {
     const terminal = new FakeTerminal();
     const news = fakeNews(terminal);
-    await new ConnectCommand(terminal, claude(), [skill], null, [news]).run(origin);
+    await new ConnectCommand(terminal, claude(), [skill], [news]).run(origin);
     assert.deepEqual(news.runs, [['https://blog.example.com', true]]);
 
     shell = new FakeClaude();
     const pipe = new FakeTerminal();
     pipe.tty = false;
     const quiet = fakeNews(pipe);
-    await new ConnectCommand(pipe, claude(), [skill], null, [quiet]).run(origin);
+    await new ConnectCommand(pipe, claude(), [skill], [quiet]).run(origin);
     assert.deepEqual(quiet.runs, [['https://blog.example.com', false]]);
   });
 
@@ -431,18 +402,14 @@ describe('moida connect · 명령 찾기와 터미널이 아닐 때', () => {
 describe('moida connect --tool codex', () => {
   const codex = () => new Codex(shell, {}, home);
 
-  test('스킬은 ~/.agents/skills, 검토자는 ~/.codex/agents에. codex mcp add · login, 연결은 Codex 안에서 확인하라고 안내', async () => {
+  test('스킬은 ~/.agents/skills에. codex mcp add · login, 연결은 Codex 안에서 확인하라고 안내', async () => {
     const terminal = new FakeTerminal();
     await new ConnectCommand(terminal, codex(), [skill]).run(origin);
-    const dir = join(home, '.agents', 'skills', 'moida-save');
+    const dir = join(home, '.agents', 'skills', 'moida-team');
     assert.equal(
       readFileSync(join(dir, 'SKILL.md'), 'utf8'),
-      '---\nname: moida-save\n---\n저장한다\n',
+      '---\nname: moida-team\n---\n맡긴다\n',
       '머리말은 표준 그대로',
-    );
-    assert.equal(
-      readFileSync(join(home, '.codex', 'agents', 'moida_fact_reviewer.toml'), 'utf8'),
-      'name = "moida_fact_reviewer"\n',
     );
     assert.equal(JSON.parse(readFileSync(join(dir, SkillMarker.FILE), 'utf8')).tool, 'codex');
     assert.ok(shell.calls.includes('codex mcp add moida --url https://blog.example.com/mcp'));
@@ -460,15 +427,14 @@ describe('moida connect --tool codex', () => {
 });
 
 describe('moida status · 상태 읽기', () => {
-  test('넣은 스킬의 버전과 올릴 곳, 검토자, 새 버전, 등록된 서버의 상태', async () => {
+  test('넣은 스킬의 버전과 올릴 곳, 새 버전, 등록된 서버의 상태', async () => {
     await connect();
     const terminal = new FakeTerminal();
-    const newer = new SkillPackage('moida-save', new Map([['SKILL.md', '바뀐 스킬']]));
+    const newer = new SkillPackage('moida-team', new Map([['SKILL.md', '바뀐 스킬']]));
     await new StatusCommand(terminal, claude(), [newer]).run();
     assert.deepEqual(terminal.lines, [
       'Claude Code',
-      `  스킬 moida-save: ${skill.version} · 올릴 곳 https://blog.example.com · 새 버전 ${newer.version} (moida connect로 바꾸기)`,
-      '  검토자 1명 · 교차 검토 없음',
+      `  스킬 moida-team: ${skill.version} · 올릴 곳 https://blog.example.com · 새 버전 ${newer.version} (moida connect로 바꾸기)`,
       '  MCP 서버 moida: https://blog.example.com/mcp · ✓ Connected',
     ]);
   });
@@ -479,35 +445,12 @@ describe('moida status · 상태 읽기', () => {
     assert.equal(new McpServerState(null, '✗ Failed to connect').connected, false);
   });
 
-  test('함께 든 스킬: 저장소의 moida-save를 찾고, 내용이 같으면 버전도 같다', () => {
-    const bundled = SkillPackage.bundled();
-    const save = bundled.find((s) => s.name === 'moida-save');
-    for (const file of [
-      'SKILL.md',
-      'references/note-rules.md',
-      'references/reviewers.md',
-      'references/tools.md',
-      'scripts/context.mjs',
-      'scripts/evidence.mjs',
-      'scripts/check.mjs',
-      'scripts/review.mjs',
-    ])
-      assert.ok(save?.files.has(file), file);
+  test('함께 든 스킬: 저장소의 moida-team을 찾고, 내용이 같으면 버전도 같다', () => {
+    const team = SkillPackage.bundled().find((s) => s.name === 'moida-team');
+    for (const file of ['SKILL.md', 'scripts/before-send.mjs', 'scripts/secrets.mjs'])
+      assert.ok(team?.files.has(file), file);
     // 원본은 어느 도구에서나 읽히는 표준 머리말만: 도구 전용 줄은 설치할 때 붙인다
-    assert.doesNotMatch(save?.files.get('SKILL.md') ?? '', /allowed-tools/);
-    assert.match(save?.files.get('SKILL.md') ?? '', /\{\{SKILL_DIR\}\}\/scripts\/context\.mjs/);
-    assert.deepEqual(
-      [...(save?.agents('claude').keys() ?? [])],
-      ['moida-boundary-reviewer.md', 'moida-fact-reviewer.md'],
-    );
-    assert.deepEqual(
-      [...(save?.agents('codex').keys() ?? [])],
-      ['moida_boundary_reviewer.toml', 'moida_fact_reviewer.toml'],
-    );
-    assert.equal(
-      [...(save?.skillFiles.keys() ?? [])].some((f) => f.startsWith('agents/')),
-      false,
-    );
-    assert.equal(save?.version, new SkillPackage('moida-save', save?.files ?? new Map()).version);
+    assert.doesNotMatch(team?.files.get('SKILL.md') ?? '', /allowed-tools/);
+    assert.equal(team?.version, new SkillPackage('moida-team', team?.files ?? new Map()).version);
   });
 });

@@ -24,10 +24,10 @@ describe('만들기 작업', () => {
   test('재료는 uuid만, 겹치지 않게, 10개까지', () => {
     const m = MakeMaterials.from({
       outputs: [id(1), id(1), '../x', 3, id(2)],
-      wikis: Array.from({ length: 12 }, (_, i) => id(i + 10)),
     });
     assert.deepEqual(m.outputs, [id(1), id(2)]);
-    assert.equal(m.wikis.length, 10);
+    const many = MakeMaterials.from({ outputs: Array.from({ length: 12 }, (_, i) => id(i + 10)) });
+    assert.equal(many.outputs.length, 10);
     assert.deepEqual(MakeMaterials.from(null).outputs, []);
     assert.deepEqual(MakeMaterials.from({ outputs: 'x' }).outputs, []);
   });
@@ -42,7 +42,7 @@ describe('만들기 작업', () => {
           run_token: 'moida_run_x',
         }),
       ) as Json;
-    const make = Job.from(raw('make', { make: { outputs: [id(1)], wikis: [] } }));
+    const make = Job.from(raw('make', { make: { outputs: [id(1)] } }));
     assert.equal(make.isMake && make.sandboxed && !make.isCode, true);
     assert.deepEqual(MakeMaterials.from(make.makePayload).outputs, [id(1)]);
     assert.equal(
@@ -65,7 +65,7 @@ describe('만들기 작업', () => {
           run_token: 'moida_run_x',
         }),
       ) as Json;
-    const plain = Job.from(raw({ make: { outputs: [], wikis: [] } }));
+    const plain = Job.from(raw({ make: { outputs: [] } }));
     const toolsOf = async (job: Job) => {
       const cli = new ClaudeCli(
         'claude',
@@ -160,7 +160,7 @@ describe('만들기 작업의 검사 (검증 고리 V)', () => {
   };
 
   test('outputs 폴더 바로 아래에 올릴 파일이 있어야 한다 (폴더 · 숨김 파일 · 링크는 세지 않는다)', async () => {
-    const plain = makeJob(90, { make: { outputs: [], wikis: [] } });
+    const plain = makeJob(90, { make: { outputs: [] } });
     const [empty] = await checksOf(plain, async (dir) => {
       await writeFile(join(dir, '.hidden'), 'x');
       await mkdir(join(dir, 'nested'));
@@ -177,7 +177,7 @@ describe('만들기 작업의 검사 (검증 고리 V)', () => {
   });
 
   test('낸 HTML · CSS는 디자인 기준을 본다 (P4)', async () => {
-    const plain = makeJob(91, { make: { outputs: [], wikis: [] } });
+    const plain = makeJob(91, { make: { outputs: [] } });
     const styled = await checksOf(plain, (dir) => writeFile(join(dir, 'style.css'), 'p{}'));
     assert.deepEqual(
       styled.map((c) => [c.name, c.ok, c.how]),

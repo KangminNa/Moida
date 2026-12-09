@@ -20,7 +20,6 @@ import { LoginRunner } from './login-runner';
 import { MakeStage } from './make-stage';
 import { AccessDenied, McpClient, ToolRefused } from './mcp-client';
 import { MoidaServer } from './moida-server';
-import { NoteStage } from './note-stage';
 import { RunResult } from './progress';
 import { Redactor, RunLog } from './redactor';
 import { RunnerAbility } from './runner-ability';
@@ -328,8 +327,6 @@ export class Runner {
         this.host,
       );
     }
-    // 세션 노트: 원문을 받아 틀을 채우고, 답을 vault에 보낸다 (NoteStage)
-    if (job.writesNote) stage = new NoteStage(job, this.server);
     const login = await this.logins.forJob(job);
     await new JobRun(
       job,

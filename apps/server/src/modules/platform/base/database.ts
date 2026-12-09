@@ -93,7 +93,6 @@ export class Database implements OnApplicationShutdown {
   static readonly MODULE_SCHEMAS: readonly string[] = [
     'platform',
     'account',
-    'vault',
     'work',
     'task',
     'workshop',

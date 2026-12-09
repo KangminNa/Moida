@@ -1,5 +1,5 @@
 // 모듈 사이에 "무슨 일이 있었다"를 알리는 메시지. Entity가 기록하고, Repository가 저장할 때 outbox에 남긴다.
-// 이름은 `<모듈>.<데이터>.<과거형>` (예: vault.session.saved). 내용을 바꾸면 version을 올린다.
+// 이름은 `<모듈>.<데이터>.<과거형>` (예: task.task.changed). 내용을 바꾸면 version을 올린다.
 export class DomainEvent {
   private static readonly NAME = /^[a-z]+\.[a-z_]+\.[a-z_]+$/;
 
@@ -28,7 +28,7 @@ export class DomainEvent {
     return typeof value === 'string' ? value : null;
   }
 
-  /** `vault.*`, `blog.post.*`, `*` 같은 받을 이벤트 무늬와 맞는가 */
+  /** `task.*`, `task.task.changed`, `*` 같은 받을 이벤트 무늬와 맞는가 */
   matches(pattern: string): boolean {
     if (pattern === '*' || pattern === this.name) return true;
     return pattern.endsWith('.*') && this.name.startsWith(pattern.slice(0, -1));

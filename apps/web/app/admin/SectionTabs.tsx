@@ -1,6 +1,6 @@
 import type { SectionTab } from './menu';
 
-// 독 화면 안의 탭 줄 (대화 › 결과물 · 위키 …). 탭 하나 = 이미 있는 화면 하나라 링크로 둔다
+// 독 화면 안의 탭 줄 (대화 › 결과물 · 스크랩 …). 탭 하나 = 이미 있는 화면 하나라 링크로 둔다
 export function SectionTabs({
   label,
   tabs,

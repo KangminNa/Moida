@@ -3,16 +3,13 @@ import { ApprovedClick, BrowseJob } from './browse-job';
 import type { AskedApproval } from './browse-login';
 import type { HeldButton, PressResult } from './browser-page';
 import { Job } from './job';
-import { RunMemo } from './job-lineage';
 import type { Json } from './json';
 import { LoginCalls } from './login-calls';
 import type { DownloadTicket } from './material-downloader';
 import type { McpClient } from './mcp-client';
-import { NoteSource } from './note-source';
 import { OriginCalls } from './origin-calls';
 import { PressCalls } from './press-calls';
 import { type ProgressBatch, ProgressState, type RunResult } from './progress';
-import type { RunRecordBody } from './run-recorder';
 import type { RunnerAbility } from './runner-ability';
 import { SiteToolCalls } from './site-tool-calls';
 import { TabCalls } from './tab-calls';
@@ -151,17 +148,6 @@ export class MoidaServer {
     });
   }
 
-  /** 같은 세션 키의 지난 인수인계 메모 (run_memos, 2026-11-17). 오래된 것부터 */
-  async runMemos(taskId: string): Promise<readonly RunMemo[]> {
-    const body = await this.mcp.call('run_memos', { task_id: taskId });
-    return body.list('memos').map((memo) => RunMemo.from(memo));
-  }
-
-  /** 이번 실행의 원문 · 인수인계 메모를 작업 세션에 쌓는다 (save_run_record). 같은 request_id는 한 번만 쌓인다 */
-  async saveRunRecord(taskId: string, record: RunRecordBody): Promise<void> {
-    await this.mcp.call('save_run_record', { task_id: taskId, ...record.toJSON() });
-  }
-
   async release(taskId: string, reason: string): Promise<void> {
     await this.mcp.call('release_job', { task_id: taskId, reason });
   }
@@ -275,23 +261,6 @@ export class MoidaServer {
       note: approval.note,
     });
     return body.text('approval_id');
-  }
-
-  /** 세션 노트 일의 원문 (vault read_transcript, 쥔 일의 것만). 다른 일이거나 원문이 없으면 ToolRefused */
-  async readTranscript(taskId: string, stop?: AbortSignal): Promise<NoteSource> {
-    const body = await this.mcp.call('read_transcript', { task_id: taskId }, 0, stop);
-    return new NoteSource(
-      body.optionalText('title'),
-      body.text('tool'),
-      body.optionalText('project'),
-      body.text('text'),
-    );
-  }
-
-  /** 세션 노트 일의 AI 답을 vault에 보낸다 (save_note). 답: 저장 결과 한 줄 (saved · 판 2 등). JSON이 아니면 ToolRefused */
-  async saveNote(taskId: string, answer: string): Promise<string> {
-    const body = await this.mcp.call('save_note', { task_id: taskId, answer });
-    return `${body.text('status')} · 판 ${body.number('seq')}`;
   }
 
   /** browser-tabs: 빌린 browse 작업이 어디서 도는지 (사이트). 패키지가 꺼져 있거나 대상 · 사이트가 없으면 ToolRefused */

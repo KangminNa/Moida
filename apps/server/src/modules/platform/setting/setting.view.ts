@@ -41,7 +41,7 @@ interface SettingLine {
   toJSON(): object;
 }
 
-/** get_settings의 공간에 하나인 설정 (알림 · 사이트 · 세션 정리): { <kind>: 그 설정 한 줄 } */
+/** get_settings의 공간에 하나인 설정 (알림 · 사이트): { <kind>: 그 설정 한 줄 } */
 export class SettingOneView {
   constructor(
     private readonly list: string,

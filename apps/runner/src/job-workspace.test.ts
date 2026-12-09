@@ -68,7 +68,7 @@ describe('일의 자리', () => {
   });
 
   test('스킬이 없거나 이름이 수상하면 스킬 없이 만든다', async () => {
-    for (const skill of ['moida-tidy', 'not-a-skill', '../moida-newsletter', '/etc', 'A B']) {
+    for (const skill of ['moida-gone', 'not-a-skill', '../moida-newsletter', '/etc', 'A B']) {
       const workspace = await open(skill);
       assert.equal(workspace.skillReady, false, skill);
       await workspace.remove();
@@ -353,7 +353,7 @@ describe('지시문', () => {
           role: '사실 · 자료가 필요한 조사를 맡긴다.\n하는 일: 웹 검색',
           preset: 'researcher',
           status: 'active',
-          kinds: ['general', 'tidy_session'],
+          kinds: ['general', 'browse'],
         },
       ],
       subtask_results: [
@@ -372,7 +372,7 @@ describe('지시문', () => {
     // 역할 에이전트는 role 열쇠와 역할의 첫 줄만 (2026-11-28)
     assert.ok(
       prompt.includes(
-        '리서처 (agent_id: r1 · role: researcher): 사실 · 자료가 필요한 조사를 맡긴다. · 맡길 수 있는 일: general, tidy_session',
+        '리서처 (agent_id: r1 · role: researcher): 사실 · 자료가 필요한 조사를 맡긴다. · 맡길 수 있는 일: general, browse',
       ),
     );
     assert.ok(prompt.includes('역할로 맡깁니다'));

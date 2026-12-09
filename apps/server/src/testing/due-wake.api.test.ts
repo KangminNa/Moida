@@ -9,11 +9,10 @@ import { ApiClient, type ApiResult, type TestUser } from './api-client';
 // 에이전트는 쉬는 동안 조회하지 않으므로, 여기서 빠진 깨우기는 다음 마감까지(없으면 영영) 일이 늦는다는 뜻이다.
 // 작업 이름은 신호의 약속이라 글자로 적는다 (모듈 안쪽을 가져오지 않는다): 바꾸면 여기도 함께 바꾼다.
 
-/** 마감 작업 이름 (JOBS.schedules · JOBS.toolChecks · JOBS.tidyDaily) */
+/** 마감 작업 이름 (JOBS.schedules · JOBS.toolChecks). 세션 정리의 하루 작업은 2026-12-09에 없앴다 */
 const JOBS = {
   schedules: 'task.schedules',
   toolChecks: 'task.external_tools.check',
-  tidyDaily: 'vault.tidy-daily',
 };
 
 type Json = Record<string, unknown>;
@@ -91,24 +90,6 @@ describe('마감을 바꾸는 쓰기는 그 마감 작업을 깨운다', () => {
           url: 'https://mcp.example.com/mcp',
         }),
         201,
-      ),
-    );
-  });
-
-  test('세션 정리 설정을 저장하면 하루 정리 작업을 깨운다', async () => {
-    // 바뀐 칸이 있어야 깨운다 (TidySettingsRepository.save): 지금 값과 다른 차례로 바꾼다.
-    // 같은 값을 적으면 앞서 같은 DB를 쓴 실행 · 다른 테스트가 남긴 설정에 따라 깨우지 않아 가끔 떨어졌다 (2026-11-29)
-    const current = ok(await api.get('/api/tidy/settings', owner)) as {
-      version: number;
-      cadence: string;
-    };
-    await wakes(JOBS.tidyDaily, async () =>
-      ok(
-        await api.request('PUT', '/api/tidy/settings', owner, {
-          autoTidy: true,
-          cadence: current.cadence === 'daily' ? 'save' : 'daily',
-          version: current.version,
-        }),
       ),
     );
   });

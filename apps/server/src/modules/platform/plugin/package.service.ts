@@ -10,7 +10,6 @@ import { ProjectRepos } from '../directory/project-repos';
 import { RoomImages } from '../directory/room-images';
 import { Leases } from './leases';
 import { PluginApprovals } from './plugin-approvals';
-import { PluginChats } from './plugin-chats';
 import type { PackageOperation } from './plugin-context';
 import { PluginRegistry } from './plugin-registry';
 import { type PluginSource, PluginSources } from './plugin-sources';
@@ -24,7 +23,6 @@ export class PackageService extends BaseService {
     db: Database,
     private readonly registry: PluginRegistry,
     private readonly leases: Leases,
-    private readonly chats: PluginChats,
     private readonly approvals: PluginApprovals = new PluginApprovals(),
     private readonly sources: PluginSources = new PluginSources(),
     private readonly images: RoomImages = new RoomImages(),
@@ -110,7 +108,6 @@ export class PackageService extends BaseService {
           manifest.schema,
           emits,
           leased,
-          null,
           place,
           null,
           sourcesOn(this.db.sql),
@@ -123,11 +120,6 @@ export class PackageService extends BaseService {
         input,
       );
     return this.transaction(async (tx) => {
-      // 대화 입구 (0.10): 허락받은 쓰기 동작만, 같은 트랜잭션에서
-      const chat = manifest.allows('chat')
-        ? (spaceId: string, chatId: string | null, requestId: string, text: string) =>
-            this.chats.send(tx, spaceId, chatId, requestId, text)
-        : null;
       // 닫힌 대상의 결재 거두기 (0.21): 쓰기 동작이면 모두, 같은 트랜잭션에서 (취소뿐이라 허락을 따로 받지 않는다)
       const withdraw = (spaceId: string, kind: string, id: string) =>
         this.approvals.withdraw(tx, spaceId, kind, id);
@@ -145,7 +137,6 @@ export class PackageService extends BaseService {
         manifest.schema,
         emits,
         leased,
-        chat,
         place,
         withdraw,
         sourcesOn(tx),

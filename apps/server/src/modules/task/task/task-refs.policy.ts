@@ -43,7 +43,7 @@ export type RefFound = {
   url: string | null;
 };
 
-// 대화에 넣은 참조 (2026-11-15 B, 기획서 결정): 위키 · 세션 · 글 · 페이지 · 결과물 · 스크랩, 그리고 주소.
+// 대화에 넣은 참조 (2026-11-15 B, 기획서 결정): 글 · 페이지 · 결과물 · 스크랩, 그리고 주소 (위키 · 세션은 2026-12-09에 없앴다).
 // 회차마다 고른 것만 그 작업의 토큰에 읽기 허락(Actor.mayRead)으로 봉인한다 (만들기 재료와 같은 길). 내용을 지시문에 복사하지 않는다.
 // 비공개 참조도 어느 에이전트에게나 넘긴다 (2026-11-21, 사용자 결정 "비공개도 그냥 읽어": 모두 같은 에이전트).
 // 위임은 위 작업의 참조 가운데서만 고른다 (AI가 허락을 만들 수 없다)
@@ -52,7 +52,7 @@ export class TaskRefs {
   /** 한 메시지의 사진 (참조 MAX 안에서). 사진은 AI의 토큰을 많이 쓴다 */
   static readonly PHOTOS_MAX = 4;
   /** 보관함의 종류 (LibraryQuery에 등록된 종류) */
-  static readonly KINDS: readonly string[] = ['wiki', 'session', 'post', 'page', 'output', 'link'];
+  static readonly KINDS: readonly string[] = ['post', 'page', 'output', 'link'];
   static readonly URL = 'url';
   /**
    * 이 화면 (B3, 2026-12-05, docs/브라우저.md 11장): 관리자가 서버 브라우저에서 보던 탭. id는 browser-tabs가 정한 사이트,
@@ -64,7 +64,7 @@ export class TaskRefs {
    * 결과물, room은 그 작업. 보관함의 것이 아니라 읽기 허락이 없고, 에이전트는 작업 도구(room_design …)로 그 작업에서 그린다
    */
   static readonly DESIGN = 'design';
-  /** 공개로 보는 값 (보관함 줄의 visibility: 위키 · 세션 · 페이지는 public, 글은 published) */
+  /** 공개로 보는 값 (보관함 줄의 visibility: 페이지는 public, 글은 published) */
   private static readonly PUBLIC: readonly string[] = ['public', 'published'];
 
   private constructor(readonly lines: readonly TaskRef[]) {}

@@ -41,7 +41,6 @@ export class BasketQuery extends BaseQuery {
   /** 보관함의 읽은 글 (2차 5단계, platform LibraryQuery에 등록): 소재의 링크 (페이지 보관 · 콘솔에서 담은 것) */
   async library(actor: Actor, filter: LibraryInput): Promise<readonly LibraryRow[]> {
     actor.assertOwner();
-    if (filter.project !== null) return [];
     const rows = await this.sql<Pick<BasketItemRow, 'id' | 'title' | 'url' | 'created_at'>[]>`
       SELECT i.id, i.title, i.url, i.created_at
       FROM work.basket_items i JOIN work.baskets b ON b.id = i.basket_id
@@ -52,7 +51,6 @@ export class BasketQuery extends BaseQuery {
       kind: BasketQuery.LIBRARY_KIND,
       id: r.id,
       title: r.title || r.url || '제목 없음',
-      project: null,
       at: r.created_at,
       href: '/admin/library/basket',
       url: r.url,

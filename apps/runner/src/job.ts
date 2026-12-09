@@ -71,12 +71,10 @@ export class SkillPackage {
 }
 
 // next_jobs가 빌려 준 일 하나. run_token은 AI CLI의 MCP 설정에만 쓴다.
-// 연결 확인(ai_test) · 웹 로그인(ai_signin) · 세션 노트(session_note)에는 에이전트도 run_token도 없다.
+// 연결 확인(ai_test) · 웹 로그인(ai_signin)에는 에이전트도 run_token도 없다.
 // 도구는 작업의 payload에 있고, MCP 없이 지시만 돌린다.
 export class Job {
   private static readonly AI_TEST = 'ai_test';
-  /** 세션 노트 (2차 4단계): NoteStage가 원문으로 채운 지시문 틀(session-note) 하나를 돌리고 답(JSON)을 vault에 보낸다 */
-  private static readonly SESSION_NOTE = 'session_note';
   /** 웹 AI 로그인: 러너가 로그인 명령을 대신 돌린다 (SigninRun) */
   static readonly AI_SIGNIN = 'ai_signin';
   /** 커넥터 확인 (2026-11-15 MCP 1단계): AI 없이 원격 MCP의 도구 목록을 받는다 (ToolCheckRun) */
@@ -90,7 +88,6 @@ export class Job {
   /** 러너가 이름으로 알아보는 종류. 서버의 작업 종류 목록(task-kinds.json)에 다 있어야 한다 (job.test) */
   static readonly KINDS: readonly string[] = [
     Job.AI_TEST,
-    Job.SESSION_NOTE,
     Job.AI_SIGNIN,
     Job.TOOL_CHECK,
     Job.BROWSE,
@@ -138,7 +135,7 @@ export class Job {
     readonly runtime: CliRuntime = CliRuntime.NONE,
     /** 관리자가 대화에 넣은 참조 (payload.refs, 2026-11-15 B) */
     readonly refs: JobRefs = JobRefs.NONE,
-    /** 이번 실행의 세션 키 (next_jobs의 run, 2026-11-17). 작업 세션에 기록하지 않는 일은 null */
+    /** 이번 실행의 세션 키 (next_jobs의 run, 2026-11-17). 세션 키가 없는 일은 null */
     readonly lineage: JobLineage | null = null,
     /** 맡긴 쪽이 정한 결과 형식 (위임 계약 D1). 맡긴 일이 아니거나 정하지 않았으면 null */
     readonly deliver: string | null = null,
@@ -208,7 +205,7 @@ export class Job {
     return this.copy(instruction, this.browse, this.brief);
   }
 
-  /** 러너가 정한 이번 실행(재개할 세션 · 지난 메모)을 실은 같은 일 (RunRecorder) */
+  /** 러너가 정한 이번 실행(재개할 세션)을 실은 같은 일 (RunRecorder) */
   withLineage(lineage: JobLineage | null): Job {
     return this.copy(this.instruction, this.browse, this.brief, lineage);
   }
@@ -270,11 +267,6 @@ export class Job {
     return this.kind === Job.AI_TEST;
   }
 
-  /** 세션 노트를 쓰는 일 (NoteStage) */
-  get writesNote(): boolean {
-    return this.kind === Job.SESSION_NOTE;
-  }
-
   /** 주인이 웹에서 누른 AI 로그인. 도구(tool)는 작업의 payload에 있다 */
   get isAiSignin(): boolean {
     return this.kind === Job.AI_SIGNIN;
@@ -310,17 +302,15 @@ export class Job {
    * skillReady: 스킬을 CLI의 스킬 폴더에 넣어 두었는가 (Claude).
    * skillText: 스킬 폴더를 읽지 못하는 CLI(셸이 없는 Codex)에게 지시문으로 넣을 SKILL.md.
    * outputsDir: 사람에게 줄 파일을 둘 폴더 (일이 잘 끝나면 러너가 결과물로 올린다).
-   * memoPath: 인수인계 메모 파일 (작업 세션에 기록하는 일만). 재개한 실행은 머리글을 앞에 두고 이전 대화를 뺀다
+   * 재개한 실행(lineage)은 머리글을 앞에 두고 이전 대화를 뺀다
    */
   prompt(
     prompts: PromptPack,
     skillReady: boolean,
     skillText: string | null = null,
     outputsDir: string | null = null,
-    memoPath: string | null = null,
   ): string {
     if (this.isAiTest) return this.instruction;
-    if (this.writesNote) return this.brief ?? '';
     const parts = [
       this.lineage?.head(prompts) ?? '',
       prompts.fill('intro', { agent: this.agentName, role: this.agentRole }),
@@ -379,7 +369,6 @@ export class Job {
         }),
       );
     if (!this.refs.empty) parts.push(this.refs.brief(prompts, this.kind === Job.MAKE));
-    if (this.lineage && memoPath) parts.push(this.lineage.part(prompts, memoPath));
     return parts.join('\n\n');
   }
 }

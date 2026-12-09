@@ -55,7 +55,7 @@ export class JobRun {
   private checks: readonly StageCheck[] = [];
   /** CLI가 갱신한 자격을 서버에 되돌려 쓴다 */
   private readonly credentials: CredentialWriteBack;
-  /** 작업 세션의 기록과 CLI 세션 재개 (2026-11-17) */
+  /** 세션 키마다 CLI 세션 재개 (2026-11-17) */
   private readonly recorder: RunRecorder;
   /** 일의 엔진으로 만든 실행 어댑터. 토큰이 없거나 모르는 엔진이면 null (perform이 시작 전에 끝낸다) */
   private readonly tool: AiTool | null;
@@ -85,8 +85,7 @@ export class JobRun {
     this.reporter.method = login.method;
     this.credentials = new CredentialWriteBack(server, job.taskId, log, login.version);
     const store = new LineageStore(config.lineagesDir);
-    const resumes = engine?.resumes ?? false;
-    this.recorder = new RunRecorder(server, store, resumes, log, this.redactor);
+    this.recorder = new RunRecorder(store, engine?.resumes ?? false, log);
   }
 
   async perform(): Promise<void> {
@@ -176,9 +175,7 @@ export class JobRun {
       run = await this.runAi(fix, place, tool, prompts);
     }
     const ending = run.ending.succeeded ? await this.afterExit(run, place) : run.ending;
-    const save = <T>(send: () => Promise<T>) => this.persist(send);
-    const missed = await this.recorder.save(job, run.stream, place, run.ok, ending.note, save);
-    if (missed) this.log.info(this.redactor.clean(`${this.job.taskId}: ${missed}`));
+    await this.recorder.remember(run.stream, run.ok);
     await this.conclude(ending);
   }
 

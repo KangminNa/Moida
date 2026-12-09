@@ -7,7 +7,7 @@ import { Database, OutboxWorker } from '../../platform';
 // 소재: 주인이 콘솔에서 담고 지운다. 비공개 자료가 담기므로 REST는 주인만, MCP는 write 권한으로만 읽는다.
 
 type Json = Record<string, unknown>;
-type Item = { id: string; kind: string; refId: string | null; title: string | null };
+type Item = { id: string; kind: string; title: string | null };
 
 let api: ApiClient;
 let owner: TestUser;
@@ -38,19 +38,6 @@ async function tool(token: string, name: string, args: Json = {}) {
   return result.isError
     ? { ok: false, body: JSON.parse(result.content[0]?.text ?? '{}') as Json }
     : { ok: true, body: result.structuredContent ?? {} };
-}
-
-async function newSession(token: string, title: string): Promise<string> {
-  const { ok: saved, body } = await tool(token, 'save_session', {
-    request_id: randomUUID(),
-    source_session_id: `basket-${randomUUID()}`,
-    tool: 'claude-code',
-    project: 'moida',
-    title,
-    did: '소재로 담을 세션',
-  });
-  assert.equal(saved, true, JSON.stringify(body));
-  return String(body.session_id);
 }
 
 before(async () => {
@@ -118,14 +105,16 @@ describe('누가 쓸 수 있나', () => {
   });
 
   test('basket_get: write 권한이면 소재를 snake_case로 읽는다', async () => {
-    const id = await newSession(writer, '도구로 읽을 세션');
-    ok(await add({ kind: 'session', refId: id }), 201);
+    ok(
+      await add({ kind: 'link', url: 'https://example.com/tool', title: '도구로 읽을 링크' }),
+      201,
+    );
     const { ok: done, body } = await tool(writer, 'basket_get');
     assert.equal(done, true, JSON.stringify(body));
     const [item] = body.items as Json[];
-    assert.equal(item?.kind, 'session');
-    assert.equal(item?.ref_id, id);
-    assert.equal(item?.title, '도구로 읽을 세션');
+    assert.equal(item?.kind, 'link');
+    assert.equal(item?.url, 'https://example.com/tool');
+    assert.equal(item?.title, '도구로 읽을 링크');
     assert.equal(typeof item?.created_at, 'string');
   });
 });
@@ -168,12 +157,10 @@ describe('담기 (POST /api/basket/items)', () => {
     assert.equal((await items()).length, 1);
   });
 
-  test('세션: 있어야 담고, 제목을 비우면 세션 제목으로', async () => {
-    const id = await newSession(laptop, '담을 세션');
-    const item = ok(await add({ kind: 'session', refId: id }), 201);
-    assert.equal(item.refId, id);
-    assert.equal(item.title, '담을 세션');
-    assert.equal((await add({ kind: 'session', refId: randomUUID() })).status, 404);
+  test('세션 소재는 받지 않는다 (2026-12-09, 400)', async () => {
+    const res = await add({ kind: 'session', refId: randomUUID() });
+    assert.equal(res.status, 400, res.text);
+    assert.ok((res.json().fields as Json).kind);
   });
 
   test('글 소재는 받지 않는다 (2026-12-02: 글은 앱 표의 줄, 400)', async () => {
@@ -201,9 +188,8 @@ describe('담기 (POST /api/basket/items)', () => {
 });
 
 describe('지우기 (DELETE /api/basket/items/:id)', () => {
-  test('소재만 지운다. 다시 지우면 404', async () => {
-    const id = await newSession(laptop, '남을 세션');
-    const item = ok(await add({ kind: 'session', refId: id }), 201);
+  test('지우고, 다시 지우면 404', async () => {
+    const item = ok(await add({ kind: 'note', note: '지울 메모' }), 201);
     const path = `/api/basket/items/${item.id}`;
     assert.equal((await api.request('DELETE', path, owner)).status, 204);
     assert.deepEqual(await items(), []);

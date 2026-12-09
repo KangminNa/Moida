@@ -15,10 +15,9 @@ export type ApiError = {
 
 /** 기기 권한의 화면 이름 */
 export const SCOPE_LABELS: Record<string, string> = {
-  upload: '세션 저장',
+  upload: '스크랩 담기',
   read_public: '공개 자료 읽기',
   read_all: '비공개까지 읽기',
-  tidy: '위키 정리',
   write: '비공개 글 쓰기 · 앱 코드 올리기',
   browse: '브라우저 쓰기',
   code: '코드 고치기',

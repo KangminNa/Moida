@@ -28,13 +28,13 @@ class RestoreStep {
 // Moida의 내용을 보관 형식 파일 묶음으로 만든다. 맨 위 moida.json은 여기서, 내용은 각 모듈이 만든다.
 // platform은 다른 모듈의 스키마를 모르므로, 내용을 가진 모듈이 onModuleInit에서 자기 파일을 만드는 방법을 등록한다.
 //
-//   archive.register('vault', (actor) => this.files(actor));
+//   archive.register('work', (actor) => this.files(actor));
 //
 // 등록하는 일은 자기 Query의 메서드 하나다. SystemActor로 부르면 공간이 없을 수 있다.
 // 비밀값(기기, 토큰, 로그인, 비밀 설정)은 어느 모듈도 파일에 넣지 않는다.
 // 복원도 같은 방식이다: 내용을 가진 모듈이 자기 파일을 읽는 방법을 등록한다 (ArchiveRestoreService가 돌린다).
 //
-//   archive.registerRestore('vault', (files) => VaultRestore.read(files));
+//   archive.registerRestore('work', (files) => WorkRestore.read(files));
 @Injectable()
 export class ArchiveQuery extends BaseQuery {
   /** 앞부분의 `moida_format` 값 */

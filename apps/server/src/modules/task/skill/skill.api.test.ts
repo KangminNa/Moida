@@ -74,38 +74,38 @@ describe('콘솔 판', () => {
     const names = skills.map((s) => s.name);
     for (const name of [
       'moida-room-review',
-      'moida-tidy',
+      'moida-work',
       'moida-browse',
       'moida-code',
       'moida-make',
       'moida-runner',
     ])
       assert.ok(names.includes(name), name);
-    assert.equal(names.includes('moida-save'), false);
+    assert.equal(names.includes('moida-team'), false);
     const write = skills.find((s) => s.name === 'moida-room-review') as Json;
     assert.equal(write.source, 'repo');
     assert.match(String(write.hash), /^[0-9a-f]{64}$/);
-    assert.equal((await api.get('/api/runner-skills/moida-save', owner)).status, 404);
+    assert.equal((await api.get('/api/runner-skills/moida-team', owner)).status, 404);
   });
 
   test('판을 쌓으면 바로 그 판을 쓰고, 저장소 판이나 앞 판으로 되돌릴 수 있다', async () => {
-    const before = await detail('moida-tidy');
+    const before = await detail('moida-code-review');
     assert.equal(before.source, 'repo');
     assert.equal(before.version, 0, '콘솔 판이 없으면 0');
     const repo = before.repo as Json;
 
-    const first = ok(await save('moida-tidy', edited(repo, '첫 판'), 0), 201);
+    const first = ok(await save('moida-code-review', edited(repo, '첫 판'), 0), 201);
     assert.deepEqual(
       { source: first.source, revision: first.revision, revisions: first.revisions },
       { source: 'console', revision: 1, revisions: 1 },
     );
     const second = ok(
-      await save('moida-tidy', edited(repo, '둘째 판'), Number(first.version)),
+      await save('moida-code-review', edited(repo, '둘째 판'), Number(first.version)),
       201,
     );
     assert.equal(second.revision, 2);
 
-    const now = await detail('moida-tidy');
+    const now = await detail('moida-code-review');
     assert.equal(now.source, 'console');
     assert.match(String((now.files as Json)['SKILL.md']), /둘째 판/);
     assert.deepEqual(
@@ -115,21 +115,21 @@ describe('콘솔 판', () => {
     assert.equal(now.repoChanged, false);
 
     const back = ok(
-      await api.request('PUT', '/api/runner-skills/moida-tidy/active', owner, {
+      await api.request('PUT', '/api/runner-skills/moida-code-review/active', owner, {
         revision: 1,
         version: second.version,
       }),
     );
     assert.equal(back.revision, 1);
     const toRepo = ok(
-      await api.request('PUT', '/api/runner-skills/moida-tidy/active', owner, {
+      await api.request('PUT', '/api/runner-skills/moida-code-review/active', owner, {
         revision: null,
         version: back.version,
       }),
     );
     assert.equal(toRepo.source, 'repo');
-    assert.equal((await detail('moida-tidy')).hash, repo.hash, '저장소 판으로 돌아왔다');
-    const one = ok(await api.get('/api/runner-skills/moida-tidy/revisions/1', owner));
+    assert.equal((await detail('moida-code-review')).hash, repo.hash, '저장소 판으로 돌아왔다');
+    const one = ok(await api.get('/api/runner-skills/moida-code-review/revisions/1', owner));
     assert.match(String((one.files as Json)['SKILL.md']), /첫 판/, '앞 판은 그대로 남는다');
   });
 

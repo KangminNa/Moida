@@ -1,6 +1,6 @@
 // Moida 기기의 열쇠와 서버 부르기 (moida connect가 ~/.moida/bin에 넣는다). Node 내장 모듈만 쓴다.
 //
-//   ~/.moida/credentials.json   기기마다 키 하나: { news: {…}, collect: {…}, deploy: {…} }
+//   ~/.moida/credentials.json   기기마다 키 하나: { news: {…}, deploy: {…} }
 //                               { site, mcp, token_endpoint, client_id, device, access_token, refresh_token, expires_at, dead? }
 //                               0600. moida connect가 쓰고, 갱신하면 여기서 다시 쓴다
 //   ~/.moida/credentials.lock   갱신하는 동안만 있다. 기기가 여럿이어도 하나다: 한 파일을 함께 고쳐 쓰므로 갱신은 한 번에 하나
@@ -8,8 +8,8 @@
 //
 // 갱신 요청을 도중에 끊으면 서버는 갱신 토큰을 이미 바꿨는데 새 토큰을 잃는다 (다음 갱신이 재사용으로 보여 기기가 끊긴다).
 // 그래서 2초 안에 끝나야 하는 곳(소식 훅 · 상태 줄)은 끝나기 10분 전부터 갱신을 따로 띄우고(moida-refresh.mjs),
-// 그동안 아직 살아 있는 토큰을 쓴다. 기다릴 수 있는 곳(세션 저장의 떼어 낸 에이전트)은 patient로 불러 잠금이 풀리기를
-// 기다렸다 직접 갱신한다: 가끔 끝나는 세션은 늘 토큰이 끝나 있어서 다음으로 미루면 영영 올리지 못한다.
+// 그동안 아직 살아 있는 토큰을 쓴다. 기다릴 수 있는 곳(배포 올리기)은 patient로 불러 잠금이 풀리기를
+// 기다렸다 직접 갱신한다: 가끔 부르는 곳은 늘 토큰이 끝나 있어서 다음으로 미루면 영영 부르지 못한다.
 // 토큰은 어디에도 찍지 않는다. 실패는 던지고, 부르는 쪽이 조용히 넘어간다.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -66,7 +66,7 @@ function readCredentials() {
   }
 }
 
-/** 기기 하나(news · collect · deploy)의 열쇠. 없으면 null */
+/** 기기 하나(news · deploy)의 열쇠. 없으면 null */
 export function deviceCredential(key) {
   const device = readCredentials()[key];
   return device && typeof device.access_token === 'string' && typeof device.mcp === 'string'

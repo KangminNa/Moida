@@ -74,7 +74,7 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
           OR (agent_id = ANY(${ready.map((a) => a.id)}::uuid[]) AND payload->'runtime'->>'tool' IS NULL)
           OR (agent_id = ANY(${able.map((a) => a.id)}::uuid[]) AND payload->'runtime'->>'tool' = ANY(${work}::text[]))
           OR (agent_id IS NULL AND ${ready.some((a) => !a.lead)}))
-        ${this.scoped(able)} ${this.byTool([Task.AI_TEST, Task.SESSION_NOTE], tools.testTools)}
+        ${this.scoped(able)} ${this.byTool([Task.AI_TEST], tools.testTools)}
         ${this.byTool([Task.AI_SIGNIN], tools.signinTools)}
         ${tools.browser ? this.sql`` : this.sql`AND kind <> ${Task.BROWSE}`}
         ${tools.connectorCheck ? this.sql`` : this.sql`AND kind <> ${Task.TOOL_CHECK}`}

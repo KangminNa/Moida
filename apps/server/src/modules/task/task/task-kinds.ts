@@ -14,7 +14,7 @@ interface JobAgent
 //   skill      러너에게 함께 보내는 스킬 (skills/<이름>)
 //   delegable  delegate_task로 맡길 수 있다
 //   sandboxed  셸이 있는 코드 러너 칸에서만 돈다 (칸은 이 일만 받는다)
-//   agentless  에이전트 · 작업 토큰 없이 러너가 바로 돈다 (연결 확인 · 로그인 · 세션 노트 · 커넥터 확인)
+//   agentless  에이전트 · 작업 토큰 없이 러너가 바로 돈다 (연결 확인 · 로그인 · 커넥터 확인)
 //   plugin     이 일에 꼭 있어야 하는 플러그인과 그 도구 (러너가 일을 시작하며 부른다). 동작하지 않으면 만들지 않는다 (assertReady)
 //   tools      작업 토큰이 보고 부를 수 있는 MCP 도구 (없으면 권한대로 모두). 바깥에서 온 글을 읽는 일에서 비공개 · 바깥 도구를
 //              닫는다 (2026-11-24 스토어 3-3 커뮤니티 신고 검토, Actor.mayUseTool)
@@ -23,8 +23,6 @@ interface JobAgent
 //   billing    "api_key"면 API 키로 로그인한 엔진에서만 빌려 준다 (구독 자격은 남에게 여는 쓰임에 쓰지 않는다, 원칙 9)
 //   reads      payload의 이 칸들(id 글자)을 작업 토큰의 읽기 허락으로 봉인한다 (그 일의 대상 하나에만 닿게, 검색 글 일의 writeId)
 //   target     "required"면 대상(target_kind)이 있어야 만들고 맡긴다 (assertTarget, 2026-12-06 B4: browse는 사이트 일만, 둘러보기는 없앴다)
-//   recorded   false면 에이전트의 일이어도 작업 세션에 원문 · 인수인계 메모를 남기지 않는다 (세션 정리: 정리 일이 또 정리할 세션이 되지 않게,
-//              기획서 결정 2026-11-17). 에이전트 없는 일도 남기지 않는다
 // Task는 여기서 목록을 만든다. 시험이 권한 이름 · 스킬 폴더를 맞춰 보고, 러너 시험이 러너가 아는 종류가 다 있는지 본다.
 // 종류를 더하면: 이 파일 한 줄 + 그 일을 하는 러너 단계 · 스킬 (task/CLAUDE.md)
 
@@ -42,7 +40,6 @@ export class TaskKinds {
         delegable?: boolean;
         sandboxed?: boolean;
         agentless?: boolean;
-        recorded?: boolean;
         plugin?: { name: string; tool: string };
         tools?: readonly string[];
         settings?: readonly string[];
@@ -59,10 +56,6 @@ export class TaskKinds {
   );
   static readonly SANDBOXED: readonly string[] = TaskKinds.NAMES.filter(
     (k) => TaskKinds.ALL[k].sandboxed,
-  );
-  /** 작업 세션에 실행을 기록하지 않는 종류: 에이전트 없는 일과 recorded가 false인 일 */
-  static readonly UNRECORDED: readonly string[] = TaskKinds.NAMES.filter(
-    (k) => TaskKinds.ALL[k].agentless || TaskKinds.ALL[k].recorded === false,
   );
   /** delegate_task로 맡길 수 있는 종류 */
   static readonly DELEGABLE: readonly string[] = TaskKinds.NAMES.filter(

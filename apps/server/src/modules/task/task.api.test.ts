@@ -240,7 +240,7 @@ describe('누가 쓸 수 있나', () => {
     const names = await toolNames(laptop);
     assert.equal(names.includes('next_jobs'), false);
     assert.equal(names.includes('request_approval'), false);
-    assert.equal(names.includes('save_session'), true);
+    assert.equal(names.includes('keep_page'), true);
     assert.equal((await tool(laptop, 'next_jobs')).body.scope, 'run');
   });
 
@@ -540,17 +540,17 @@ describe('가짜 러너', () => {
 describe('일 요청 이벤트', () => {
   test('task.task.requested가 outbox를 거쳐 대기 중인 작업이 된다. 두 번 와도 하나', async () => {
     const agent = await newAgent();
-    const requestId = `tidy:${randomUUID()}`;
+    const requestId = `requested:${randomUUID()}`;
     const targetId = randomUUID();
     const event = new DomainEvent('task.task.requested', 1, await spaceId(), {
       requestId,
       agentId: agent.id,
-      kind: 'tidy_session',
-      title: '세션 정리',
-      targetKind: 'session',
+      kind: 'general',
+      title: '자료 정리',
+      targetKind: 'output',
       targetId,
       baseVersion: 2,
-      payload: { sessionId: targetId },
+      payload: { outputId: targetId },
     });
     await publish(event);
     await drain();
@@ -560,12 +560,12 @@ describe('일 요청 이벤트', () => {
     const rows = await db.sql`SELECT * FROM task.tasks WHERE request_id = ${requestId}`;
     assert.equal(rows.length, 1);
     assert.equal(rows[0]?.status, 'queued');
-    assert.deepEqual(rows[0]?.payload, { sessionId: targetId });
+    assert.deepEqual(rows[0]?.payload, { outputId: targetId });
 
     const job = await take();
     assert.equal(job.task.id, rows[0]?.id);
-    assert.equal(job.skill, 'moida-tidy');
-    assert.deepEqual(job.target, { kind: 'session', id: targetId, version: 2 });
+    assert.equal(job.skill, 'moida-work');
+    assert.deepEqual(job.target, { kind: 'output', id: targetId, version: 2 });
   });
 
   test('담당을 정하지 않은 일은 가장 먼저 만든 움직이는 에이전트가 맡는다', async () => {
@@ -589,25 +589,29 @@ describe('일의 종류와 권한', () => {
     return body.jobs as Json[];
   };
 
-  test('모든 에이전트가 tidy · 전체 읽기를 가져 담당 없는 tidy_session을 가장 먼저 만든 움직이는 에이전트가 맡는다 (2026-11-21)', async () => {
+  test('모든 에이전트가 전체 읽기를 가져 담당 없는 일을 가장 먼저 만든 움직이는 에이전트가 맡는다 (2026-11-21)', async () => {
     const first = await newAgent();
     await newAgent();
-    for (const scope of ['tidy', 'read_all'])
-      assert.equal((await scopesOf(first)).includes(scope), true, scope);
-    const tidy = await newTask(null, { kind: 'tidy_session', instruction: '정리해 주세요' });
+    assert.equal((await scopesOf(first)).includes('read_all'), true);
+    assert.equal(
+      (await scopesOf(first)).includes('tidy'),
+      false,
+      '정리 권한은 2026-12-09에 없앴다',
+    );
+    const tidy = await newTask(null, { instruction: '정리해 주세요' });
 
     const [job, ...rest] = await next();
     assert.equal(rest.length, 0);
     assert.equal((job?.task as Json | undefined)?.id, tidy.id);
     assert.equal((job?.agent as Json | undefined)?.id, first.id);
-    assert.equal(job?.skill, 'moida-tidy');
+    assert.equal(job?.skill, 'moida-work');
     assert.equal((await getTask(tidy.id)).agentId, first.id);
   });
 
   test('담당으로 정한 에이전트가 맡는다: 먼저 만든 에이전트를 건너뛴다', async () => {
     await newAgent();
     const chosen = await newAgent();
-    const task = await newTask(chosen, { kind: 'tidy_session', instruction: '정리해 주세요' });
+    const task = await newTask(chosen, { instruction: '정리해 주세요' });
     const [job] = await next();
     assert.equal((job?.task as Json | undefined)?.id, task.id);
     assert.equal((job?.agent as Json | undefined)?.id, chosen.id);
@@ -617,7 +621,7 @@ describe('일의 종류와 권한', () => {
     await leadAgent();
     // 대표를 처음 갖추면 역할 에이전트도 함께 생긴다 (2026-11-28). 대표만 움직이는 상태를 만들려고 다시 쉬게 한다
     await db.sql`UPDATE task.agents SET status = 'paused' WHERE NOT lead`;
-    const task = await newTask(null, { kind: 'tidy_session', instruction: '정리해 주세요' });
+    const task = await newTask(null, { instruction: '정리해 주세요' });
     assert.equal((await next()).length, 0);
     assert.equal((await getTask(task.id)).status, 'queued', '빌렸다가 돌려주지 않는다');
     assert.equal((await getTask(task.id)).attempts, 0);
@@ -632,7 +636,7 @@ describe('일의 종류와 권한', () => {
   test('멈춘 에이전트는 맡지 않는다', async () => {
     const able = await newAgent();
     ok(await api.request('POST', `/api/agents/${able.id}/pause`, owner, { version: able.version }));
-    const task = await newTask(null, { kind: 'tidy_session', instruction: '정리해 주세요' });
+    const task = await newTask(null, { instruction: '정리해 주세요' });
     assert.equal((await next()).length, 0);
     assert.equal((await getTask(task.id)).status, 'queued');
   });
@@ -922,14 +926,9 @@ describe('작업 토큰', () => {
     const one = await take();
     const names = await toolNames(one.run_token);
     for (const name of [
-      'search_sessions',
-      'get_session',
-      'search_wikis',
-      'get_wiki',
-      'save_session',
-      'save_transcript',
-      'check_session',
       'keep_page',
+      'basket_get',
+      'list_outputs',
       'request_approval',
       'delegate_task',
       'wait_subtasks',
@@ -1186,7 +1185,7 @@ describe('위임', () => {
     assert.equal(job.task.id, parent.id);
     assert.equal(job.goal_chain, undefined, '목표 사슬은 없앴다 (2026-11-28)');
     // 모든 에이전트가 같은 권한이라 맡길 수 있는 일도 같다
-    const kinds = ['general', 'tidy_session', 'browse', 'code', 'make'];
+    const kinds = ['general', 'browse', 'code', 'make'];
     assert.deepEqual(
       ours(job.team, writer, tidier).map((m) => [m.name, m.kinds]),
       [
@@ -1222,7 +1221,7 @@ describe('위임', () => {
         deliver: '초안 한 편과 제목 후보 3개',
         route: 'web',
       }),
-      order('tidy', tidier, { kind: 'tidy_session' }),
+      order('tidy', tidier, { kind: 'general' }),
     ];
     const delegated = await tool(job.run_token, 'delegate_task', { subtasks });
     assert.equal(delegated.ok, true, JSON.stringify(delegated.body));

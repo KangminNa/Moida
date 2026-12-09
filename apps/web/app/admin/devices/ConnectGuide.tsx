@@ -20,7 +20,7 @@ const TABS = [
 
 type Tab = (typeof TABS)[number]['id'];
 
-const SKILL_ZIP = '/api/skills/moida-save.zip';
+const SKILL_ZIP = '/api/skills/moida-team.zip';
 
 /** 앱의 회사 서버가 들어올 수 있는 주소인가 (https이고, 이 컴퓨터·집 안 네트워크 주소가 아님) */
 function isPublicHttps(url: string | null): boolean {
@@ -83,7 +83,7 @@ export function ConnectGuide({
             </small>
             <Manual>
               <li>
-                저장소의 <code>skills/moida-save</code>를 <code>~/.claude/skills/</code>에 복사
+                저장소의 <code>skills/moida-team</code>를 <code>~/.claude/skills/</code>에 복사
               </li>
               <li>
                 <code>claude mcp add --transport http --scope user moida {mcp}</code>
@@ -103,7 +103,7 @@ export function ConnectGuide({
             </small>
             <Manual>
               <li>
-                저장소의 <code>skills/moida-save</code>를 <code>~/.agents/skills/</code>에 복사
+                저장소의 <code>skills/moida-team</code>를 <code>~/.agents/skills/</code>에 복사
               </li>
               <li>
                 <code>codex mcp add moida --url {mcp}</code>
@@ -223,16 +223,13 @@ function AppSteps({
         <li>
           {app === 'claude-app' ? '설정 → 기능 → 스킬에 ' : '스킬을 쓸 수 있으면 '}
           <a href={SKILL_ZIP} download>
-            moida-save.zip
+            moida-team.zip
           </a>{' '}
           올리기
-          {app === 'chatgpt' && ' (없어도 저장 순서는 연결 안내에 들어 있어요)'}
+          {app === 'chatgpt' && ' (없어도 맡기는 순서는 연결 안내에 들어 있어요)'}
         </li>
-        <li>채팅에서 "이 세션 저장해"</li>
+        <li>채팅에서 "Moda에게 맡겨줘"</li>
       </ol>
-      <small>
-        앱에서는 대화 원문 대조와 다른 맥락의 검토가 없어 미리보기에 "독립 검토 아님"이 붙어요
-      </small>
     </>
   );
 }

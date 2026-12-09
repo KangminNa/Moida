@@ -6,14 +6,11 @@ import { dirname, join, relative } from 'node:path';
 // 스킬에는 실행되는 스크립트와 "묻지 않고 허락" 목록(allowed-tools)이 있어서, 연결한 블로그가 보낸 스킬을 넣으면
 // 그 블로그가 이 컴퓨터에서 코드를 돌릴 수 있게 되기 때문이다. 도구의 입력 모양은 AI가 MCP 서버에서 직접 받는다.
 
-/**
- * 스킬 하나의 파일 묶음 (저장소의 skills/<이름>/). 점으로 시작하는 파일은 넣지 않는다.
- * agents/<도구>/ 아래는 스킬 폴더가 아니라 그 도구의 하위 에이전트(검토자) 폴더에 들어간다.
- */
+/** 스킬 하나의 파일 묶음 (저장소의 skills/<이름>/). 점으로 시작하는 파일은 넣지 않는다 */
 export class SkillPackage {
   constructor(
     readonly name: string,
-    /** 스킬 폴더 기준 경로 → 내용 (agents/ 포함) */
+    /** 스킬 폴더 기준 경로 → 내용 */
     readonly files: ReadonlyMap<string, string>,
   ) {}
 
@@ -58,21 +55,6 @@ export class SkillPackage {
       .filter((skill) => !skill.runnerOnly);
   }
 
-  /** 스킬 폴더에 넣을 파일 (agents/ 빼고) */
-  get skillFiles(): ReadonlyMap<string, string> {
-    return new Map([...this.files].filter(([path]) => !path.startsWith('agents/')));
-  }
-
-  /** 그 도구의 검토자 정의: 파일 이름 → 내용 (skills/<이름>/agents/<도구>/) */
-  agents(kind: string): ReadonlyMap<string, string> {
-    const prefix = `agents/${kind}/`;
-    return new Map(
-      [...this.files]
-        .filter(([path]) => path.startsWith(prefix) && !path.slice(prefix.length).includes('/'))
-        .map(([path, text]) => [path.slice(prefix.length), text]),
-    );
-  }
-
   /** 내용의 해시 앞 12자리. 스킬을 고치면 저절로 바뀐다 */
   get version(): string {
     const hash = createHash('sha256');
@@ -83,7 +65,7 @@ export class SkillPackage {
 
 /**
  * 넣은 스킬에 남기는 표시 (.moida.json). 이 파일이 있으면 moida connect가 넣은 폴더다.
- * 스킬의 스크립트가 site(미리보기의 올릴 곳)·tool·review_with(교차 검토 명령줄)를 읽는다.
+ * 스킬의 스크립트가 site(블로그 주소)를 읽는다.
  */
 export class SkillMarker {
   static readonly FILE = '.moida.json';
@@ -94,10 +76,8 @@ export class SkillMarker {
     readonly site: string,
     readonly mcp: string,
     readonly tool: string,
-    /** 교차 검토에 쓸 다른 AI 명령줄 (claude · codex · gemini), 없으면 null */
-    readonly reviewWith: string | null,
-    /** 넣은 검토자 파일 (다시 넣거나 지울 때 이 명령이 넣은 것만 건드린다) */
-    readonly agents: readonly string[],
+    /** 옛 판이 넣은 검토자 파일 (세션 저장 스킬, 2026-12-09에 없앰). 지울 때 이 명령이 넣은 것만 건드린다. 새 표시에는 없다 */
+    readonly agents: readonly string[] = [],
   ) {}
 
   static read(dir: string): SkillMarker | null {
@@ -113,7 +93,6 @@ export class SkillMarker {
         String(raw.site ?? ''),
         String(raw.mcp ?? ''),
         String(raw.tool ?? ''),
-        typeof raw.review_with === 'string' ? raw.review_with : null,
         Array.isArray(raw.agents) ? raw.agents.map(String) : [],
       );
     } catch {
@@ -127,13 +106,11 @@ export class SkillMarker {
       site: this.site,
       mcp: this.mcp,
       tool: this.tool,
-      review_with: this.reviewWith,
-      agents: this.agents,
     };
   }
 }
 
-/** AI 도구의 스킬 폴더 안의 한 자리 (예: ~/.claude/skills/moida-save) */
+/** AI 도구의 스킬 폴더 안의 한 자리 (예: ~/.claude/skills/moida-team) */
 export class SkillFolder {
   constructor(readonly dir: string) {}
 

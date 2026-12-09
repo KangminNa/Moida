@@ -110,7 +110,7 @@ export function SitePanel({ space: first }: { space: SpaceInfo }) {
         <div className="plugin-head">
           <div>
             <b>백업</b>
-            <p>세션, 위키를 보관 형식 zip으로 내려받기</p>
+            <p>보관 형식 zip으로 내려받기</p>
           </div>
         </div>
         <a className="ghost" href="/api/archive.zip" download>

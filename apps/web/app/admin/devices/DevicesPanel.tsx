@@ -14,7 +14,6 @@ const SCOPES: readonly Device['scopes'][number][] = [
   'upload',
   'read_public',
   'read_all',
-  'tidy',
   'write',
   'run',
   'delegate',

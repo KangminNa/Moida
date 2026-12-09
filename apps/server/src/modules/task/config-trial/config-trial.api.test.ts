@@ -179,7 +179,7 @@ describe('설정 견주기', () => {
 });
 
 describe('도구 설명 견주기', () => {
-  // 다른 시험(도구 설명 메뉴 submit_changes)과 겹치지 않는 도구
+  // 다른 시험(도구 설명 메뉴 report_progress)과 겹치지 않는 도구
   const TOOL = 'agent_updates';
 
   test('쓰지 않고 쌓은 콘솔 버전을 후보로 열고, 모양 · 없는 버전 · 쓰는 버전은 422', async () => {

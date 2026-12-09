@@ -4,18 +4,15 @@ import {
   BaseService,
   Database,
   Idempotency,
-  NotFound,
   RuleViolation,
   SensitivePolicy,
 } from '../../platform';
-import { SessionQuery } from '../session/session.query';
 import { BasketItem } from './basket';
 import type { AddBasketItemInput, KeepPageInput } from './basket.input';
 import { BasketRepository } from './basket.repository';
 import type { KeptPageView } from './basket.view';
 
-// 소재 담기·지우기. 주인만. 세션은 볼 수 있는 것만 담는다 (글은 2026-12-02 Moida 2 S5c에 앱 표의 줄이 되어 담지 않는다). 브라우저 확장(upload 기기)은 페이지 보관만 (keep_page).
-// 세션은 트랜잭션을 열기 전에 읽는다 (2026-12-05 S9: app 모듈을 지우며 vault로 옮겼다).
+// 소재 담기·지우기. 주인만. 브라우저 확장(upload 기기)은 페이지 보관만 (keep_page).
 @Injectable()
 export class BasketService extends BaseService {
   private static readonly ADD = 'add_basket_item';
@@ -25,7 +22,6 @@ export class BasketService extends BaseService {
 
   constructor(
     db: Database,
-    private readonly sessions: SessionQuery,
     private readonly sensitive: SensitivePolicy,
   ) {
     super(db);
@@ -61,21 +57,20 @@ export class BasketService extends BaseService {
   async add(actor: Actor, req: AddBasketItemInput): Promise<BasketItem> {
     actor.assertOwner();
     const spaceId = actor.requireSpace();
-    const title = req.fields.title ?? (await this.titleOf(actor, req));
     return this.transaction(async (tx) => {
       const items = new BasketRepository(tx);
       const once = Idempotency.forActor(tx, actor, req.requestId, BasketService.ADD);
       const before = await once.previous();
       if (before) return items.load(spaceId, String(before.itemId));
       const basketId = await items.defaultBasket(spaceId);
-      const item = BasketItem.open(basketId, { ...req.fields, title }, actor, new Date());
+      const item = BasketItem.open(basketId, req.fields, actor, new Date());
       await items.save(item);
       await once.remember({ itemId: item.id });
       return item;
     });
   }
 
-  /** 소재만 지운다. 가리키던 세션·글은 그대로다 */
+  /** 소재를 지운다 */
   async remove(actor: Actor, id: string): Promise<void> {
     actor.assertOwner();
     const spaceId = actor.requireSpace();
@@ -100,17 +95,5 @@ export class BasketService extends BaseService {
       }
       return removed;
     });
-  }
-
-  /** 가리키는 세션의 제목. 없거나 볼 수 없으면 NotFound. 링크·메모는 가리키는 것이 없다 */
-  private async titleOf(actor: Actor, req: AddBasketItemInput): Promise<string | null> {
-    const { kind, ref_id: refId } = req.fields;
-    if (kind === BasketItem.SESSION) {
-      const id = refId ?? '';
-      const title = (await this.sessions.titles(actor, [id])).get(id);
-      if (title === undefined) throw new NotFound('세션을 찾을 수 없어요');
-      return title;
-    }
-    return null;
   }
 }

@@ -17,7 +17,7 @@ export class RunnerConfig {
   private static readonly DEFAULT_WORK_DIR = '/work';
   /**
    * 세션 키 폴더의 기본: 이 사용자의 임시 폴더 아래 한 층 (2026-11-19). 홈 아래면 Claude의 홈 막기(설정의 deny)에
-   * 작업 폴더가 함께 막혀 사진 · outputs/ · 인수인계 메모를 읽고 쓰지 못한다. 공유 /tmp라도 LineageStore가
+   * 작업 폴더가 함께 막혀 사진 · outputs/를 읽고 쓰지 못한다. 공유 /tmp라도 LineageStore가
    * 이 사용자의 폴더(링크 아님, 700)인지 보고 쓴다. 재부팅하면 지워져도 된다: 재개는 될 때만 한다
    */
   private static readonly DEFAULT_LINEAGES_DIR = join(

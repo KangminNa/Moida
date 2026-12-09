@@ -461,8 +461,8 @@ describe('대화 입력창 (2026-11-15 B): 참조 · 모델', () => {
     assert.equal(shape.status, 400, shape.text);
     const missing = await api.request('POST', '/api/chats', owner, {
       requestId: randomUUID(),
-      message: '없는 위키',
-      refs: [{ kind: 'wiki', id: randomUUID() }],
+      message: '없는 결과물',
+      refs: [{ kind: 'output', id: randomUUID() }],
     });
     assert.equal(missing.status, 422, missing.text);
   });
@@ -998,11 +998,11 @@ describe('대표 (O-2): 나눠 맡기기 · 브라우저 규칙', () => {
     const upload = await delegate(woken, browser.id, '올리기', 'browse', siteId);
     assert.equal(upload.ok, true, JSON.stringify(upload.body));
 
-    const referred = ok(await open('이 위키로 사이트 채워 줘'), 201);
+    const referred = ok(await open('이 결과물로 사이트 채워 줘'), 201);
     const withRef = await turnOf(referred.id);
     await db.sql`
       UPDATE task.tasks
-      SET payload = payload || ${db.sql.json({ refs: [{ kind: 'wiki', id: randomUUID(), title: '메모', private: true, url: null, browser: false }] })}::jsonb
+      SET payload = payload || ${db.sql.json({ refs: [{ kind: 'output', id: randomUUID(), title: '메모', private: true, url: null, browser: false }] })}::jsonb
       WHERE id = ${withRef.task.id}`;
     const byRef = await delegate(withRef, browser.id, '채우기', 'browse', siteId);
     assert.equal(byRef.ok, true, JSON.stringify(byRef.body));

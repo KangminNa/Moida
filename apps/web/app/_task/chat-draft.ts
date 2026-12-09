@@ -2,7 +2,7 @@
 // 채운 새 대화를 연다. 대표가 받아 에이전트에게 나눠 맡긴다. 주소는 /admin/chat?draft=<글>&refs=<JSON> (새 대화, 콘솔 K1)
 
 /** 대화의 참조로 넣을 수 있는 것 (서버 TaskRefs.KINDS 중 주소가 아닌 것) */
-const KINDS = ['wiki', 'session', 'post', 'page', 'output'] as const;
+const KINDS = ['post', 'page', 'output'] as const;
 /** 한 번에 실을 참조 수 (서버 TaskRefs의 한도 안) */
 const REFS_MAX = 10;
 const TITLE_MAX = 200;

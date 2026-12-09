@@ -269,7 +269,7 @@ function DeviceStep({
       <h1>{connected ? '첫 기기를 연결했어요' : '첫 기기를 연결해요'}</h1>
       <p>
         {connected
-          ? `${connected} 연결 완료. 이제 작업한 세션을 저장할 수 있어요.`
+          ? `${connected} 연결 완료. 이제 Moda에게 일을 맡길 수 있어요.`
           : '쓰는 AI 도구를 골라 안내대로 연결해요. 블로그 승인 화면에서 연결을 누르면 끝나요.'}
       </p>
       <DevicesPanel siteUrl={siteUrl} onMessage={onMessage} onChange={watch} />

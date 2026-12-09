@@ -10,7 +10,6 @@ AI에게 가는 지시문의 글이다. 틀은 `references/` 아래 네 파일�
 파일은 사람이 찾기 쉽게 나눈 것일 뿐이다. 러너 · 서버는 `references/*.md`를 모두 읽어 이름으로 틀을 찾는다 (같은 이름이 둘이면 거절).
 러너는 일마다 AI CLI(Claude Code · Codex)에게 줄 지시문을, 일의 내용에 맞는 틀만 골라 채우고 단락 사이를 빈 줄 하나로 잇는다.
 서버도 자기가 만드는 글(read_url 답의 알림 `read-url-note`, 검토 루프의 검토 지시 `result-review`(JSON 판정) · 고치기 `result-fix`(방법 바꾸기 · 이 대화의 초안 포함) · Moda 판단 `result-accept`(JSON 판정, next), 승인 뒤 이어서 `setting-continue`(O-2))을 여기서 채운다. 러너는 하네스 검사가 떨어지면 `check-fix`로 AI를 한 번 더 띄운다 (검증 고리 V). 만들기 일의 검사에는 러너가 찍은 결과 화면(`.moida/shots/`)과 참고 화면과의 비교가 있다 (2026-11-28).
-세션 노트 `session-note`(2차 4단계)는 러너가 채운다: 일을 쥔 뒤 vault에서 원문을 받아(read_transcript) 넣고, 답(JSON)을 vault에 보낸다(save_note).
 어느 단락을 어떤 순서로 넣을지와 값은 코드가, 글은 모두 이 스킬이 정한다.
 
 ## 고칠 때

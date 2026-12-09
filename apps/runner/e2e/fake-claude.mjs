@@ -14,12 +14,11 @@
 //   [fake:runs=<파일>]  뜰 때마다 그 파일에 한 줄을 더한다 (일 하나에 몇 번 떴는지)
 //   [fake:fix-hang]     검사에 떨어져 다시 맡긴 실행에서만 끝나지 않는다
 //   [fake:html-out]     결과물 폴더에 화면(시안.html)을 둔다. 칸이 없는 일이면 러너가 찍지 못해 "결과 화면" 검사에 떨어진다
-//   [fake:make]         만들기 작업: "# 재료"의 파일 폴더와 위키(get_wiki)를 읽어 결과물 폴더에 발표.pptx를 둔다
+//   [fake:make]         만들기 작업: "# 재료"의 파일 폴더를 읽어 결과물 폴더에 발표.pptx를 둔다
 //   [fake:browse]       브라우저 작업의 AI처럼: playwright 설정의 CDP 주소로 지시문의 시작 주소를 새 탭으로 열고, 로그인 화면이면
 //                       browser-stop.json에 login을, 아니면 제목 칸을 채우고 단계 화면 하나를 --output-dir에 두고 final_click을 쓴다
 //   [fake:browse-frame] (browse와 함께, 2026-11-30) 편집기가 iframe 안인 사이트: 위의 '발행'(설정 층)은 누르고 층 안의 '확인 발행'에서 frame과 함께 멈춘다
 //   [fake:login-form]   (browse와 함께) 로그인 화면이면 login에 로그인 칸(아이디 · 비밀번호 · 로그인 단추)을 함께 적는다
-//   [fake:memo=<글>]    인수인계 메모 파일(MOIDA_MEMO_FILE)에 그 글을 쓴다 (작업 세션, 2026-11-17)
 //   [fake:deliver=<값>] 대표의 회차(O-3): 지시문이 받을 것을 정하라고 하면 set_deliver로 그 값을 정한다 (정해진 회차면 부르지 않는다)
 //   [fake:automate=<제목>] 대표의 회차(O-3): 받을 것을 setting으로 정하고 이 대화로 보내는 매일 08:00 자동화를 제안한다
 // --no-session-persistence가 없으면 세션 파일을 설정 폴더의 projects/<작업 폴더>/<세션 id>.jsonl에 남기고,
@@ -196,9 +195,6 @@ if (!process.argv.includes('--no-session-persistence')) {
     `${JSON.stringify({ prompt: prompt.length })}\n`,
   );
 }
-const memo = /\[fake:memo=([^\]]+)\]/.exec(prompt)?.[1];
-if (memo && process.env.MOIDA_MEMO_FILE) writeFileSync(process.env.MOIDA_MEMO_FILE, memo);
-
 const runs = /\[fake:runs=([^\]]+)\]/.exec(prompt)?.[1];
 if (runs) appendFileSync(runs, `${process.pid}\n`);
 
@@ -561,21 +557,17 @@ if (has('html-out')) {
   writeFileSync(join(dir, '시안.html'), '<!doctype html><html><body><h1>시안</h1></body></html>');
 }
 
-// 만들기 작업: 지시문의 "# 재료"에 적힌 파일 폴더를 읽고 위키를 get_wiki로 읽어, 둘을 엮은 파일 하나를 결과물 폴더에 둔다
+// 만들기 작업: 지시문의 "# 재료"에 적힌 파일 폴더를 읽어, 엮은 파일 하나를 결과물 폴더에 둔다
 if (has('make')) {
   const outputs = /만들면 (\S+) 바로 아래에 둡니다/.exec(prompt)?.[1];
   const inputs = /^파일 \((\S+)\):$/m.exec(prompt)?.[1] ?? null;
-  const wikis = [...prompt.matchAll(/^- wiki_id: ([0-9a-f-]+)$/gm)].map((m) => m[1]);
   const read = inputs === null ? [] : readdirSync(inputs).sort();
-  const pages = [];
-  for (const id of wikis) pages.push((await callTool('get_wiki', { wiki_id: id })).body_md);
   writeFileSync(
     join(outputs, '발표.pptx'),
     [
       'PK',
       `재료 파일: ${read.join(', ')}`,
       ...read.map((f) => readFileSync(join(inputs, f)).toString('hex')),
-      ...pages,
     ].join('\n'),
   );
 }

@@ -7,12 +7,12 @@ import { ApiClient, TestUser } from '../../../testing/api-client';
 
 let api: ApiClient;
 let owner: TestUser;
-const TOKEN = 'ghp_never_leaks_123';
+const TOKEN = 'app_password_never_leaks_123';
 
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  await api.request('POST', '/api/plugins/messenger-telegram/disable', owner);
+  await api.request('POST', '/api/plugins/email/disable', owner);
   await api.request('POST', '/api/plugins/browser-tabs/disable', owner);
 });
 after(() => api.close());
@@ -28,33 +28,24 @@ describe('GET /api/plugins', () => {
     const list = (await api.get('/api/plugins', owner)).json().plugins as Record<string, unknown>[];
     assert.deepEqual(
       list.map((p) => p.name),
-      ['browser-tabs', 'code-github', 'email', 'messenger-telegram'],
+      ['browser-tabs', 'code-github', 'email'],
     );
-    const bot = list.find((p) => p.name === 'messenger-telegram') as Record<string, unknown>;
-    assert.equal(bot.enabled, false);
-    assert.deepEqual(bot.uses, [
+    const mail = list.find((p) => p.name === 'email') as Record<string, unknown>;
+    assert.equal(mail.enabled, false);
+    assert.deepEqual(mail.uses, [
       'table',
       'api',
       'menu',
-      'chat',
-      'action:connect',
+      'event:platform.notice.sent',
       'event:task.chat.said',
-      'event:task.approval.requested',
-      'event:plugin.telegram.*',
+      'action:test',
+      'mail',
     ]);
-    const token = (bot.settings as Record<string, unknown>[]).find((s) => s.key === 'token');
-    assert.deepEqual(token, {
-      key: 'token',
-      label: '봇 토큰',
-      type: 'secret',
-      required: true,
-      help: '텔레그램 @BotFather에서 /newbot으로 만든 봇의 토큰',
-      options: [],
-      value: null,
-      isSet: false,
-      group: '',
-      setAt: null,
-    });
+    const password = (mail.settings as Record<string, unknown>[]).find((s) => s.key === 'password');
+    assert.deepEqual(
+      [password?.type, password?.required, password?.value, password?.isSet],
+      ['secret', true, null, false],
+    );
   });
 });
 
@@ -119,26 +110,26 @@ describe('켜기 → 공개 설정', () => {
 });
 
 describe('비밀값', () => {
-  test('토큰은 어떤 응답에도 나오지 않고 "설정됨"으로만 보인다', async () => {
-    await api.request('POST', '/api/plugins/messenger-telegram/enable', owner);
-    const saved = await api.request('PUT', '/api/plugins/messenger-telegram/settings', owner, {
-      values: { token: TOKEN },
+  test('비밀 칸은 어떤 응답에도 나오지 않고 "설정됨"으로만 보인다', async () => {
+    await api.request('POST', '/api/plugins/email/enable', owner);
+    const saved = await api.request('PUT', '/api/plugins/email/settings', owner, {
+      values: { password: TOKEN },
     });
     assert.equal(saved.text.includes(TOKEN), false);
 
     const ownerList = await api.get('/api/plugins', owner);
     assert.equal(ownerList.text.includes(TOKEN), false);
-    const bot = (ownerList.json().plugins as Record<string, unknown>[]).find(
-      (p) => p.name === 'messenger-telegram',
+    const mail = (ownerList.json().plugins as Record<string, unknown>[]).find(
+      (p) => p.name === 'email',
     ) as Record<string, unknown>;
-    const token = (bot.settings as Record<string, unknown>[]).find((s) => s.key === 'token');
-    assert.equal(token?.value, null);
-    assert.equal(token?.isSet, true);
-    assert.deepEqual(bot.missing, ['siteUrl'], '필수인데 빈 것은 바깥 주소뿐');
+    const password = (mail.settings as Record<string, unknown>[]).find((s) => s.key === 'password');
+    assert.equal(password?.value, null);
+    assert.equal(password?.isSet, true);
+    assert.deepEqual(mail.missing, ['user'], '필수인데 빈 것은 보내는 계정뿐');
 
-    const publicSettings = await api.get('/api/plugins/messenger-telegram/settings');
+    const publicSettings = await api.get('/api/plugins/email/settings');
     assert.deepEqual(publicSettings.json(), {
-      name: 'messenger-telegram',
+      name: 'email',
       ready: false,
       settings: {},
     });
@@ -148,16 +139,12 @@ describe('비밀값', () => {
 
 describe('관리 동작', () => {
   test('주인은 관리 동작을 부르고 결과를 받는다, 없는 동작은 404', async () => {
-    const res = await api.request('POST', '/api/plugins/messenger-telegram/actions/connect', owner);
+    const res = await api.request('POST', '/api/plugins/email/actions/test', owner);
     assert.equal(res.status, 200);
     assert.equal(typeof res.json().ok, 'boolean');
     assert.equal(typeof res.json().message, 'string');
     assert.equal(res.text.includes(TOKEN), false);
-    const missing = await api.request(
-      'POST',
-      '/api/plugins/messenger-telegram/actions/nothing',
-      owner,
-    );
+    const missing = await api.request('POST', '/api/plugins/email/actions/nothing', owner);
     assert.equal(missing.status, 404);
   });
 });
@@ -165,7 +152,7 @@ describe('관리 동작', () => {
 describe('끄기와 없는 플러그인', () => {
   test('끄면 공개 설정이 404, 오류 모양은 { code, message }', async () => {
     await api.request('POST', '/api/plugins/browser-tabs/disable', owner);
-    await api.request('POST', '/api/plugins/messenger-telegram/disable', owner);
+    await api.request('POST', '/api/plugins/email/disable', owner);
     const res = await api.get('/api/plugins/browser-tabs/settings');
     assert.equal(res.status, 404);
     assert.deepEqual(res.json(), {

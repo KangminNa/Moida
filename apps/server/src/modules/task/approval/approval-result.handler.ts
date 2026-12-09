@@ -14,7 +14,6 @@ export class ApprovalResultHandler extends BaseHandler {
   static readonly TOPICS: readonly string[] = [
     'platform.setting.changed',
     'account.setting.changed',
-    'vault.setting.changed',
     'task.setting.changed',
     'task.external_tool.plugged',
     'task.external_tool.plug_failed',

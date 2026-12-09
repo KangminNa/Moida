@@ -9,7 +9,6 @@ import { countOf, usePendingApprovals } from '../_task/live';
 import { Icon } from '../_ui/Icon';
 import { NotifyContext } from '../_ui/notify';
 import { useToast } from '../_ui/useToast';
-import { useWaitingChanges } from '../_vault/live';
 import { ConsoleDock } from './ConsoleDock';
 import { placeOf, SIDE_COOKIE } from './menu';
 import { SectionTabs } from './SectionTabs';
@@ -54,11 +53,8 @@ export function AdminShell({
   const [closed, setClosed] = useState(sideClosed);
   const [toast, showToast] = useToast();
   const pending = usePendingApprovals();
-  const proposals = useWaitingChanges();
-  const toDecide = [...(pending.data?.approvals ?? []), ...(proposals.data?.changes ?? [])];
-  const pendingCount = toDecide.length
-    ? countOf(toDecide, pending.data?.next ?? proposals.data?.next)
-    : null;
+  const toDecide = pending.data?.approvals ?? [];
+  const pendingCount = toDecide.length ? countOf(toDecide, pending.data?.next) : null;
   const { section } = place;
 
   useEffect(() => {

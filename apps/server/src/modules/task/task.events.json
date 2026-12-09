@@ -24,10 +24,6 @@
       "fields": ["requestId", "projectId", "roomId", "title", "description?"],
       "from": ["workshop"]
     },
-    "task.agentless.requested": {
-      "fields": ["requestId", "kind", "title", "targetKind", "targetId", "baseVersion"],
-      "from": ["vault"]
-    },
     "task.agent.changed": {
       "fields": ["agentId", "status"]
     },

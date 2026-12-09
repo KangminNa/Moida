@@ -128,8 +128,8 @@ export function ChatNewPanel({
         }))}
       />
       <p className="note">
-        Moda가 받아 에이전트에게 나눠 맡기고 결과를 모아 답해요. + 단추나 @로 위키 · 파일 · 주소를
-        함께 넣어요
+        Moda가 받아 에이전트에게 나눠 맡기고 결과를 모아 답해요. + 단추나 @로 파일 · 주소를 함께
+        넣어요
       </p>
     </section>
   );

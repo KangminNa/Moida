@@ -2,7 +2,6 @@ import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
 import type { ProjectHere, ProjectLinked } from '../directory/project-repos';
 import type { RoomImage, RoomImageKept } from '../directory/room-images';
 import type { LeasedWork } from '../plugin/leases';
-import type { ChatSent } from '../plugin/plugin-chats';
 import type { PluginSource } from '../plugin/plugin-sources';
 import type { Actor } from './actor';
 import { BaseRequest, type RequestFields } from './base-request';
@@ -67,14 +66,6 @@ export abstract class Command<I = unknown> extends Operation<I> {
   readonly writes = true;
 }
 
-/** 대화 입구: 부르는 쪽의 연결(트랜잭션)에 묶인 PluginChats.send */
-type ChatPort = (
-  spaceId: string,
-  chatId: string | null,
-  requestId: string,
-  text: string,
-) => Promise<ChatSent>;
-
 /** 닫힌 대상의 결재 거두기 (플러그인 API 0.21): 부르는 쪽의 연결(트랜잭션)에 묶인 PluginApprovals.withdraw */
 type ApprovalPort = (spaceId: string, targetKind: string, targetId: string) => Promise<number>;
 
@@ -126,8 +117,6 @@ export class Work extends TableWriter {
     /** 요청자가 지금 임대를 쥔 일 (코어의 Leases). 러너가 부른 도구를 그 일에 묶을 때 */
     private readonly lease: (id: string) => Promise<LeasedWork> = () =>
       Promise.reject(new Error('임대를 확인할 수 없어요')),
-    /** 대화 입구 (플러그인 API 0.10). 목록 파일의 uses에 chat이 없으면 null */
-    private readonly chat: ChatPort | null = null,
     /**
      * 부른 곳 (플러그인 API 0.11): REST로 온 요청의 IP를 한 곳으로 묶은 열쇠 (IPv6는 /64, AttemptLimiter.place).
      * 방문자가 부르는 동작이 곳마다 횟수를 셀 때 쓴다. MCP · 이벤트로 돈 일은 null
@@ -216,21 +205,6 @@ export class Work extends TableWriter {
   ): Promise<number> {
     if (!this.sendBacks) throw new Error('결재 돌려보내기는 쓰기 동작에서만 불러요');
     return this.sendBacks(spaceId, targetKind, targetId, action, deciderId, note);
-  }
-
-  /**
-   * 관리자의 대화에 말 하나 (플러그인 API 0.10, uses의 chat): 이 일과 같은 트랜잭션에서.
-   * chatId가 없거나 그 대화가 없거나 휴지통이면 새 대화를 연다. 같은 requestId는 한 번만 (응답을 놓쳐 다시 와도 같다).
-   * 관리자가 이어 둔 계정에서 온 말인지는 패키지가 확인한다. 결재는 이 길로 하지 못한다
-   */
-  sendChat(
-    spaceId: string,
-    chatId: string | null,
-    requestId: string,
-    text: string,
-  ): Promise<ChatSent> {
-    if (!this.chat) throw new Error('대화 입구를 쓰려면 목록 파일의 uses에 chat을 적어요');
-    return this.chat(spaceId, chatId, requestId, text);
   }
 
   /** 요청자(러너)가 지금 임대를 쥔 일. 쥐고 있지 않으면 코어가 거절한다 (RuleViolation · NotFound) */

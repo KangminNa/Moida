@@ -158,7 +158,7 @@ export class ConsentInput extends BaseRequest {
     readonly name: string,
     /** 인가 서버 주소. 돌려보낼 때 iss로 붙인다 (RFC 9207, 다른 서버의 응답과 섞이지 않게) */
     readonly issuer: string,
-    /** 앱이 요청한 기기 모양 (news · collect · extension). 없으면 null: 새 기기는 기본 권한 */
+    /** 앱이 요청한 기기 모양 (news · extension). 없으면 null: 새 기기는 기본 권한 */
     readonly scopes: readonly string[] | null,
     /** 승인 화면에서 고른 권한 묶음 (record · work · all, 2026-11-27). 보내지 않으면 null: 기본 권한 */
     readonly preset: string | null = null,

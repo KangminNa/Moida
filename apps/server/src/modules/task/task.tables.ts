@@ -16,7 +16,7 @@ export type AgentRevisionNew = Partial<AgentRevisionRow> & Pick<AgentRevisionRow
 export const AGENT_TOOL = ['claude', 'codex', 'gemini'] as const;
 export type AgentTool = (typeof AGENT_TOOL)[number];
 /** task.agents.scopes (값 목록 CHECK) */
-export const AGENT_SCOPE = ['upload', 'read_public', 'read_all', 'tidy', 'write', 'browse', 'code', 'make'] as const;
+export const AGENT_SCOPE = ['upload', 'read_public', 'read_all', 'write', 'browse', 'code', 'make'] as const;
 export type AgentScope = (typeof AGENT_SCOPE)[number];
 /** task.agents.status (값 목록 CHECK) */
 export const AGENT_STATUS = ['active', 'paused'] as const;

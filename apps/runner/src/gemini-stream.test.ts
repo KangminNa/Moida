@@ -16,9 +16,9 @@ test('답 조각을 이어 붙이고, 도구 · 결과 · 토큰을 읽는다', 
     line({ type: 'message', role: 'assistant', content: '볼게요', delta: true }),
     line({
       type: 'tool_use',
-      tool_name: 'mcp_moida_get_wiki',
+      tool_name: 'mcp_moida_keep_page',
       tool_id: 't1',
-      parameters: { wiki_id: 'w1' },
+      parameters: { url: 'https://a.kr' },
     }),
     line({ type: 'tool_result', tool_id: 't1', status: 'success', output: '본문' }),
     line({
@@ -43,7 +43,7 @@ test('답 조각을 이어 붙이고, 도구 · 결과 · 토큰을 읽는다', 
   assert.deepEqual(
     events.map((e) => [e.kind, e.body]),
     [
-      [RunEvent.WRITE, 'get_wiki w1'],
+      [RunEvent.WRITE, 'keep_page https://a.kr'],
       [RunEvent.READ, 'read_file a.md'],
       [RunEvent.ERROR, '없는 파일'],
       [RunEvent.RESULT, '끝났어요'],

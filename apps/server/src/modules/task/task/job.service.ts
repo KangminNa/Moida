@@ -229,7 +229,7 @@ export class JobService extends BaseService {
           trial?.kind === 'prompt'
             ? await skills.packageAt(spaceId, PromptTemplates.SKILL, Number(trial.candidate))
             : null;
-        const prompt = tried ?? (agent || task.writesNote ? prompts : null);
+        const prompt = tried ?? (agent ? prompts : null);
         const cli = req.cliVersions.get(engine ?? task.toolFor(null) ?? '') ?? null;
         const record = new RunRecord(agent ?? null, skill, prompt, req.runnerBuild, cli);
         task.recordRun(runnerId, record, now);

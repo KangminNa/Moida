@@ -12,27 +12,19 @@ export class ToolCall {
   ) {}
 }
 
-// 시험용 가짜 Moida 블로그 (127.0.0.1): 기기(소식 · 세션 저장)를 만드는 OAuth(등록 → 승인 → 토큰 · 갱신 · 버리기)와
-// MCP agent_updates · save_transcript. 승인 화면 대신 /oauth/authorize가 바로 코드를 붙여 돌려보낸다. 도구의 답은 시험이 정한다.
-// 실제 서버의 규칙은 apps/server의 API 시험이 보고, 여기서는 moida connect · 훅 · 상태 줄 · 세션 저장의 순서만 본다.
+// 시험용 가짜 Moida 블로그 (127.0.0.1): 기기(소식)를 만드는 OAuth(등록 → 승인 → 토큰 · 갱신 · 버리기)와
+// MCP agent_updates. 승인 화면 대신 /oauth/authorize가 바로 코드를 붙여 돌려보낸다. 도구의 답은 시험이 정한다.
+// 실제 서버의 규칙은 apps/server의 API 시험이 보고, 여기서는 moida connect · 훅 · 상태 줄의 순서만 본다.
 export class FakeMoida {
   readonly calls: ToolCall[] = [];
   readonly revoked: string[] = [];
   readonly refreshed: string[] = [];
   /** 승인 요청에 실려 온 scope */
   readonly asked: (string | null)[] = [];
-  /** 요청한 scope에 토큰이 돌려줄 권한 (세션 저장은 upload만. 옛 서버처럼 모르면 'upload read_public') */
-  grant: (scope: string | null) => string = (scope) =>
-    scope === 'collect' ? 'upload' : (scope ?? '');
+  /** 요청한 scope에 토큰이 돌려줄 권한 (옛 서버처럼 모르면 'upload read_public') */
+  grant: (scope: string | null) => string = (scope) => scope ?? '';
   /** agent_updates의 답. 함수면 부를 때마다 받은 인자로 만든다 */
   updates: (args: Record<string, unknown>) => object = () => ({ news: [], cursor: 0, board: [] });
-  /** save_transcript의 답 */
-  transcripts: (args: Record<string, unknown>) => object = () => ({
-    session_id: 'sess-1',
-    status: 'saved',
-    seq: 1,
-    warnings: [],
-  });
   /** agent_updates를 거절할 때: 받은 인자로 거절(code, message)이나 null(받아 줌)을 정한다 */
   refuse: (args: Record<string, unknown>) => { code: string; message: string } | null = () => null;
   /** 답을 늦출 시간 (훅의 2초 한도를 볼 때) */
@@ -72,11 +64,6 @@ export class FakeMoida {
   /** agent_updates 호출의 인자들 */
   get updateArgs(): Record<string, unknown>[] {
     return this.calls.filter((c) => c.tool === 'agent_updates').map((c) => c.args);
-  }
-
-  /** save_transcript 호출들 */
-  get saves(): ToolCall[] {
-    return this.calls.filter((c) => c.tool === 'save_transcript');
   }
 
   private async route(req: IncomingMessage, res: ServerResponse): Promise<void> {
@@ -186,10 +173,7 @@ export class FakeMoida {
       jsonrpc: '2.0',
       id: 1,
       result: {
-        structuredContent:
-          params.name === 'save_transcript'
-            ? this.transcripts(params.arguments)
-            : this.updates(params.arguments),
+        structuredContent: this.updates(params.arguments),
       },
     });
   }

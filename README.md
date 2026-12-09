@@ -6,8 +6,8 @@
 
 **내 서버 하나에서 도는 Personal AI OS**
 
-흩어진 AI 작업 세션을 모아 지식으로 쌓고, Moda 에이전트가 디자인 · 코드 · 브라우저 작업을<br>
-역할 에이전트들에게 맡기면 사람은 결과만 승인하는 self-hosted 오픈소스입니다.
+Moda 에이전트가 디자인 · 코드 · 브라우저 작업을 역할 에이전트들에게 맡기고<br>
+사람은 결과만 승인하는 self-hosted 오픈소스입니다.
 
 ![License](https://img.shields.io/badge/license-AGPL--3.0-blue)
 ![Node](https://img.shields.io/badge/node-24-339933?logo=node.js&logoColor=white)
@@ -24,16 +24,14 @@
 
 ## Moida가 하는 일
 
-Claude Code나 Codex로 일하면 세션이 컴퓨터마다 흩어지고, 같은 문제를 또 처음부터 풉니다. Moida는 그 세션을 내 서버로 모아 위키와 그래프로 정리하고, 다음 작업이 그것을 찾아 쓰게 합니다. 이름은 '모이다'에서 왔습니다. 흩어진 기록과 일, 사이트와 사람이 한곳에 모입니다.
+AI 도구로 하는 일이 도구마다 · 컴퓨터마다 흩어집니다. Moida는 그 일을 내 서버의 프로젝트 하나로 모으고, Moda 에이전트가 역할 에이전트들에게 나눠 맡깁니다. 이름은 '모이다'에서 왔습니다.
 
 > 이름을 Moida에서 Moida로 바꾸는 중입니다. 명령(`pnpm moida`) · 선언서(`moida.json`) · 환경 변수(`MOIDA_*`) 같은 식별자는 아직 예전 이름 그대로입니다.
 
 | | |
 |---|---|
-| **모으기** | "이 세션 저장해" 한마디로 방금 일한 AI가 노트를 써서 서버로 보냅니다. Claude Code는 세션이 끝날 때 원문도 저장합니다 |
-| **찾기** | 다른 컴퓨터에서 "전에 어떻게 했지?"라고 물으면 AI가 MCP로 세션과 위키를 찾아 답합니다 |
 | **맡기기** | 콘솔 대화가 곧 프로젝트입니다. Moda 에이전트가 열두 역할 에이전트에게 디자인(Penpot) · 코드(GitHub PR) · 브라우저 작업을 나눠 주고, 검토 루프를 거친 결과를 카드 한 장으로 가져옵니다. 사람은 승인만 합니다 |
-| **함께하기** | 작업장에 사람을 초대해 결과물을 판으로 쌓고, 회원의 AI도 그 작업 하나에만 붙입니다 |
+| **함께하기** | 내 컴퓨터의 Claude Code · Codex를 MCP로 붙이면 그 자리에서 Moda에게 맡기고 결과를 받습니다. 디자인 작업에는 Penpot 계정으로 사람을 들입니다 |
 | **되풀이** | 매일 할 일은 대화에서 자동화(스케줄)로 걸어 둡니다 |
 
 > **상태**: 1~7단계, 2차 버전 "서브 나", Moida 2~4(Moda 에이전트 · 작업장 · 프로젝트 콘솔)까지 구현했습니다. 스토어 · 앱 플랫폼 · 커뮤니티 · 검색 뉴스레터는 만들었다가 그만두고 지웠습니다. 실제 환경 확인과 정식 배포 전이라 코드 기여는 아직 받지 않습니다.
@@ -92,7 +90,7 @@ pnpm moida connect https://moida.example.com --tool codex  # Codex
 
 **5. 러너 로그인**: 콘솔 › 설정 › AI 계정에서 "브라우저로 로그인"을 눌러 Claude 또는 ChatGPT 구독으로 로그인하면 서버의 러너가 일을 시작합니다.
 
-업데이트는 `git pull && docker compose up -d --build`입니다. 서버 브라우저, 코드 러너, 텔레그램, 백업, 문제 해결은 [설치 문서](docs/설치.md)에 있습니다.
+업데이트는 `git pull && docker compose up -d --build`입니다. 서버 브라우저, 코드 러너, 백업, 문제 해결은 [설치 문서](docs/설치.md)에 있습니다.
 
 <details>
 <summary><b>개발 환경</b></summary>
@@ -114,7 +112,7 @@ pnpm install-code        # http://localhost:3000/install 에 넣을 코드
 
 1. **서버에는 AI가 없습니다.** 서버는 데이터 · 권한 · 승인만 다룹니다. AI가 할 일은 모두 "빌려 가는 일"로 표(`task.tasks`)에 남고, 러너나 사용자의 AI 도구가 가져가서 처리합니다. 그래서 서버는 결정적으로 테스트할 수 있고, AI 제품이 바뀌어도 서버는 그대로입니다.
 2. **AI는 공식 CLI 안에서 돕니다.** 모델 API를 직접 부르지 않고 Claude Code(`claude -p`) · Codex(`codex exec`) · Gemini CLI를 그대로 띄웁니다. 개인 구독은 공식 CLI 안에서만 쓸 수 있고, CLI에는 이미 파일 편집 · 셸 · 세션 재개 · 스킬이 있어 에이전트 루프를 다시 만들 필요가 없습니다. Moida가 정하는 것은 그 CLI에게 무엇을 보여 주고 무엇을 막을지입니다.
-3. **서버와 AI 사이는 MCP 하나입니다.** 내 노트북의 Claude Code, 서버의 러너, 브라우저 확장, 작업장 회원의 AI가 모두 같은 `/mcp`로 들어옵니다. 누가 무엇을 할 수 있는지는 토큰에 담기고, 서버가 도구를 부를 때마다 다시 확인합니다.
+3. **서버와 AI 사이는 MCP 하나입니다.** 내 노트북의 Claude Code, 서버의 러너, 브라우저 확장이 모두 같은 `/mcp`로 들어옵니다. 누가 무엇을 할 수 있는지는 토큰에 담기고, 서버가 도구를 부를 때마다 다시 확인합니다.
 
 ```mermaid
 flowchart LR
@@ -125,7 +123,7 @@ flowchart LR
   subgraph server [내 서버]
     MCP["/mcp<br/>McpEndpoint"]
     API["/api<br/>콘솔 REST"]
-    CORE[(Postgres<br/>세션 · wiki · 작업 · 승인 · outbox)]
+    CORE[(Postgres<br/>작업 · 승인 · 결과물 · outbox)]
     WK[worker<br/>outbox 처리]
     RUN["runner<br/>claude · codex · gemini"]
   end
@@ -151,7 +149,6 @@ flowchart LR
 |---|---|---|---|
 | 기기 토큰 | 내 컴퓨터의 AI 도구 · 확장 · 러너 | MCP OAuth 2.1 (account 모듈), 관리자가 브라우저에서 권한을 골라 승인 | 고른 권한만 (`upload` · `read_all` · `write` · `run` · `delegate` · `news` …). `run`은 러너만 |
 | 작업 토큰 | 빌려 간 일 하나의 CLI | 러너가 일을 빌릴 때 서버가 봉인(`AgentActor.seal`). 저장하지 않음 | 그 일의 종류가 허락한 권한 · 도구(`task-kinds.json`), 그 일이 살아 있는 동안만 |
-| 작업장 AI 토큰 | 작업장 회원의 AI | 회원이 `/w`에서 발급 (`moida_room_…`, 90일) | 작업 하나의 `room` · `room_put` · `room_comment`만. 부를 때마다 회원의 권한을 다시 봄 |
 
 토큰이 없거나 거절되면 401과 함께 `WWW-Authenticate: Bearer resource_metadata=…`로 인증받을 곳을 알려 줍니다 (MCP 인증 규격). 토큰을 내밀었다 거절된 요청은 보안 기록에 남습니다.
 
@@ -203,10 +200,10 @@ sequenceDiagram
 |---|---|---|
 | MCP 서버 등록 | `claude mcp add --transport http` | `codex mcp add` |
 | 로그인 | 브라우저에서 OAuth 2.1, 기기마다 권한을 골라 승인 | 같음 |
-| 스킬 | `moida-save` · `moida-recall` · `moida-team` → `~/.claude/skills` | 같은 스킬 → `~/.agents/skills` |
-| 훅 | `SessionEnd`: 세션 원문 저장 (못 올리면 `~/.moida/outbox`에 두었다 다음에)<br>`UserPromptSubmit`: 서버 팀의 새 소식을 대화에 덧붙이고 상태 줄에 표시 | 없음 |
+| 스킬 | `moida-team` → `~/.claude/skills` | 같은 스킬 → `~/.agents/skills` |
+| 훅 | `UserPromptSubmit`: 서버 팀의 새 소식을 대화에 덧붙이고 상태 줄에 표시 | 없음 |
 
-그다음부터는 평소처럼 쓰면 됩니다. "이 세션 저장해"는 `moida-save` 스킬이 노트를 써서 `save_session`으로 보내고, "전에 어떻게 했지?"는 `moida-recall`이 `search_sessions` · `search_wikis`로 찾습니다.
+그다음부터는 평소처럼 쓰면 됩니다. "Moda에게 맡겨줘"는 `moida-team` 스킬이 서버의 Moda 에이전트에게 일을 넘기고 결과를 받아 옵니다.
 
 ---
 
@@ -289,7 +286,6 @@ sequenceDiagram
 | 일반 · 대화 | 프로젝트 · 작업장 기억 · 지금 자리(`here`) | 결과 제출 · 결과물 올리기 |
 | 코드 (`code-stage`) | 저장소 정보 → 칸 → 깨끗한 clone → setup | checks(떨어지면 같은 자리에서 AI에게 한 번 더) → patch → 맡긴 경로 밖이면 실패 → 커밋 → push → draft PR → 머지 승인 |
 | 브라우저 (`browse-stage`) | 브라우저 자리(`BrowserSlot`) · 일 전용 CDP 관문(`CdpGate`: 그 일의 탭만 보임) | 단계 화면 올리기. 마지막 버튼 · 로그인은 붙잡아 승인을 올리고, 승인 뒤 AI 없는 러너가 누름 |
-| 세션 노트 (`note-stage`) | 원문을 vault에서 받음 (작업에 실어 오지 않음) | AI의 JSON을 그대로 vault에 |
 
 ### 검토 루프와 승인
 
@@ -324,12 +320,12 @@ sequenceDiagram
 apps/
   server/      NestJS. REST(/api) · MCP(/mcp) · OAuth · OIDC. 도메인 규칙과 승인의 최종 판단
     src/modules/<모듈>/   모듈 하나 = Postgres 스키마 하나 (지도: apps/server/modules.json)
-  web/         Next.js App Router. 콘솔(app/admin) · 공개 화면 · 작업장 회원 화면(/w)
+  web/         Next.js App Router. 콘솔(app/admin) · 공개 화면
   runner/      일을 빌려 AI CLI로 처리. MCP로만 서버와 이야기하고 DB에 닿지 않음
   egress/      코드 칸이 나가는 프록시 (허용 목록의 호스트로만 HTTPS)
-  extension/   브라우저 확장 (Chrome MV3). 웹 AI 대화 모으기, 맡기기, 승인 배지
+  extension/   브라우저 확장 (Chrome MV3). 페이지 보관, 맡기기, 승인 배지
 packages/cli/  moida connect · status
-plugins/       코어를 고치지 않는 기능 (서버 브라우저 · GitHub 코드 작업 · 메일 · 텔레그램)
+plugins/       코어를 고치지 않는 기능 (서버 브라우저 · GitHub 코드 작업 · 메일)
 skills/        AI에게 가는 하는 법과 지시문 틀
 db/            Postgres 17 이미지(pgvector · pg_bigm)와 SQL 마이그레이션
 scripts/       모듈 경계 · 구조 · 규칙 · 스킬 검사, 묶음 생성기
@@ -342,7 +338,7 @@ docs/          설계 문서
 |---|---|
 | `platform` | 기반 클래스, 요청자(Actor), outbox, 변경 신호, 파일, 보관 형식, 플러그인, 알림, 모듈 사이 등록부. 비즈니스 규칙 없음 |
 | `account` | 공간, 관리자 로그인, 기기, OAuth · OIDC, 토큰. Guard가 요청마다 Actor를 만듭니다 |
-| `vault` | AI 작업 세션과 wiki · 그래프 (판을 추가만 하고 되돌릴 수 있음) |
+| `vault` | 스크랩 (링크 · 메모 · 사진 · 파일, 브라우저 확장의 페이지 보관) |
 | `task` | 에이전트가 일하고 관리자가 승인하는 구조 (프로젝트, 대화, 작업, 승인, 러너, 스케줄, 결과물, 커넥터, 스킬). 폴더 목록은 [task 모듈](docs/task모듈.md) |
 | `workshop` | 작업장: 작업 · 참여 · 초대 · 결과물과 버전 · 작업 기억 · Penpot · 템플릿 · 카드뉴스 |
 | `mcp` | AI 도구의 입구. 각 모듈의 `*.tool.ts`를 모아 엽니다 |
@@ -395,7 +391,7 @@ docs/          설계 문서
 | [기획서](docs/기획서.md) | 무엇을 왜 만드는지, 원칙, 단계, 결정 기록 |
 | [객체 설계](docs/객체설계.md) · [테이블 설계](docs/테이블설계.md) · [API 설계](docs/API설계.md) | 서버 코드, 표, REST와 MCP |
 | [운영](docs/운영.md) · [서브 나](docs/서브나.md) | Moda 에이전트와 역할 에이전트, 검토 루프, 승인 (운영.md가 Moida 2 설계 원본) |
-| [작업장](docs/작업장.md) · [바깥 연결](docs/바깥연결.md) | 작업 · 회원 · Penpot · 결과물, 바깥 서비스의 요청 큐 |
+| [작업장](docs/작업장.md) · [바깥 연결](docs/바깥연결.md) | 작업 · Penpot · 결과물, 바깥 서비스의 요청 큐 |
 | [MCP](docs/MCP.md) · [브라우저](docs/브라우저.md) · [코드 작업](docs/코드작업.md) | 커넥터, 서버 브라우저, 코드 러너 |
 | [task 모듈](docs/task모듈.md) · [지나온 단계](docs/지나온단계.md) | task 폴더별 흐름, 단계마다의 기록 |
 | [보관 형식](docs/보관형식.md) | 백업 zip, 복원 |

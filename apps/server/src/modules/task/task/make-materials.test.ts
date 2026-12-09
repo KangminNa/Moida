@@ -8,20 +8,17 @@ import { MakeMaterials } from './make-materials';
 const id = (n: number) => `00000000-0000-7000-8000-${String(n).padStart(12, '0')}`;
 
 describe('MakeMaterials', () => {
-  test('make가 없으면 재료 없음, 있으면 결과물 · 위키 id 목록', () => {
+  test('make가 없으면 재료 없음, 있으면 결과물 id 목록', () => {
     assert.deepEqual(MakeMaterials.of({}).outputs, []);
-    assert.deepEqual(MakeMaterials.of(null).wikis, []);
-    const m = MakeMaterials.of({ make: { outputs: [id(1), id(1), id(2)], wikis: [id(3)] } });
+    assert.deepEqual(MakeMaterials.of(null).outputs, []);
+    const m = MakeMaterials.of({ make: { outputs: [id(1), id(1), id(2)] } });
     assert.deepEqual(m.outputs, [id(1), id(2)], '겹친 id는 하나로');
-    assert.deepEqual(m.wikis, [id(3)]);
-    assert.deepEqual(MakeMaterials.of({ make: { wikis: [id(3)] } }).outputs, []);
   });
 
   test('모양이 틀리거나 한도를 넘으면 RuleViolation', () => {
     assert.throws(() => MakeMaterials.of({ make: 'x' }), RuleViolation);
     assert.throws(() => MakeMaterials.of({ make: [] }), RuleViolation);
     assert.throws(() => MakeMaterials.of({ make: { outputs: 'x' } }), /결과물 재료는 id 목록/);
-    assert.throws(() => MakeMaterials.of({ make: { wikis: ['../etc'] } }), /위키 재료는 id 목록/);
     const eleven = Array.from({ length: 11 }, (_, i) => id(i));
     assert.throws(() => MakeMaterials.of({ make: { outputs: eleven } }), /10개까지/);
   });

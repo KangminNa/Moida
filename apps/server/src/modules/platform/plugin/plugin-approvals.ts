@@ -23,7 +23,7 @@ export interface PluginApprovalDesk {
 // 돌려보내기 (플러그인 API 0.31, 2026-12-06 K3b-2): 기능 패키지의 판단(PR 검토의 fix)으로 기다리는 결재를 수정 요청으로 닫고
 // 그 작업이 고칠 말을 받아 다시 하게 한다.
 // 결재를 가진 모듈(task)이 시작할 때 창구를 등록하고, 패키지는 쓰기 동작에서 work.withdrawApprovals · sendBackApprovals로 부른다.
-// 둘 다 무엇도 승인하거나 실행하지 않는다 (원칙 7). platform은 누가 등록하는지 모른다 (PluginChats와 같은 방식).
+// 둘 다 무엇도 승인하거나 실행하지 않는다 (원칙 7). platform은 누가 등록하는지 모른다.
 @Injectable()
 export class PluginApprovals {
   private desk: ((sql: Sql) => PluginApprovalDesk) | null = null;

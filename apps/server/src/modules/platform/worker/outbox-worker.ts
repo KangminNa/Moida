@@ -14,7 +14,6 @@ import type { OutboxRow } from '../platform.tables';
 import { Leases } from '../plugin/leases';
 import { PackageService } from '../plugin/package.service';
 import { PluginApprovals } from '../plugin/plugin-approvals';
-import { PluginChats } from '../plugin/plugin-chats';
 import type { ScheduledJob } from '../plugin/plugin-context';
 import { PluginRegistry } from '../plugin/plugin-registry';
 import { PluginSources } from '../plugin/plugin-sources';
@@ -67,8 +66,6 @@ export class OutboxWorker implements OnApplicationShutdown {
     private readonly core: CoreWorkers,
     /** 이벤트로 도는 패키지 동작에는 러너가 없어 쓰지 않지만, 동작을 돌리는 길이 같아 함께 넘긴다 */
     leases: Leases = new Leases(),
-    /** 이벤트로 도는 패키지 동작의 대화 입구 (플러그인 API 0.10): task가 등록한 것과 같은 하나 */
-    chats: PluginChats = new PluginChats(),
     /** 패키지 동작의 결재 거두기 (플러그인 API 0.21): task가 등록한 것과 같은 하나 */
     approvals: PluginApprovals = new PluginApprovals(),
     /** 패키지 동작의 그림 남기기 · 프로젝트 저장소 (0.32 · 0.35): 등록한 모듈의 것과 같은 하나 */
@@ -79,7 +76,6 @@ export class OutboxWorker implements OnApplicationShutdown {
       db,
       registry,
       leases,
-      chats,
       approvals,
       new PluginSources(),
       images,

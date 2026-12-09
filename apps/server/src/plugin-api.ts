@@ -52,7 +52,8 @@
 //     에이전트의 일이 가리키는 프로젝트를 보고, 쓰기 동작의 트랜잭션에서 거기 저장소를 잇는다. 다른 저장소가 이어져 있으면
 //     replace(사람이 승인한 바꾸기)일 때만 바꾸고 아니면 taken (ProjectRepos, 프로젝트를 가진 task가 등록. code-github의 repo_link)
 // 0.36 (2026-12-09, 정리): 지운 기능만 쓰던 것을 뺐다 — BaseMailer.sendLetter · Letter(0.27, 뉴스레터), SourceTier(0.25, web-search),
-//     AttemptLimiter(0.11, map), VisitorActor(앱 · 커뮤니티의 방문자). 위의 그 줄은 지난 기록이다
+//     AttemptLimiter(0.11, map), VisitorActor(앱 · 커뮤니티의 방문자), work.sendChat · ChatSent · uses의 chat(0.10, 텔레그램).
+//     위의 그 줄은 지난 기록이다
 export {
   ActionResult,
   Actor,
@@ -65,7 +66,6 @@ export {
   BaseLogin,
   BaseMailer,
   BasePlugin,
-  ChatSent,
   Command,
   Conflict,
   DomainError,

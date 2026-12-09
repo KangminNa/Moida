@@ -22,14 +22,14 @@ describe('codex exec --json', () => {
       item('started', {
         type: 'mcp_tool_call',
         server: 'moida',
-        tool: 'search_sessions',
+        tool: 'basket_get',
         arguments: { query: '러너' },
         status: 'in_progress',
       }),
       item('completed', {
         type: 'mcp_tool_call',
         server: 'moida',
-        tool: 'search_sessions',
+        tool: 'basket_get',
         status: 'completed',
       }),
       item('started', {
@@ -48,7 +48,7 @@ describe('codex exec --json', () => {
     assert.deepEqual(
       events.map((e) => [e.kind, e.body, e.tokens]),
       [
-        ['read', 'search_sessions 러너', 0],
+        ['read', 'basket_get 러너', 0],
         ['write', 'app_row_save 초안', 0],
         ['result', '초안을 저장했어요', 280],
       ],

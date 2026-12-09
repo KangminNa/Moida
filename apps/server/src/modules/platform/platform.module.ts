@@ -7,6 +7,7 @@ import {
   type OnModuleInit,
 } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
+import { ArchiveController } from './archive/archive.api';
 import { ArchiveQuery } from './archive/archive.query';
 import { ArchiveRestoreService } from './archive/archive-restore.service';
 import { SystemActor } from './base/actor';
@@ -60,7 +61,6 @@ import { PluginController } from './plugin/plugin.api';
 import { PluginQuery } from './plugin/plugin.query';
 import { PluginService } from './plugin/plugin.service';
 import { PluginApprovals } from './plugin/plugin-approvals';
-import { PluginChats } from './plugin/plugin-chats';
 import { PluginRegistry } from './plugin/plugin-registry';
 import { PluginSources } from './plugin/plugin-sources';
 import { SecurityEventController } from './security/security-event.api';
@@ -82,7 +82,6 @@ import { OutboxWorker } from './worker/outbox-worker';
     CodeMail,
     PackageService,
     Leases,
-    PluginChats,
     PluginApprovals,
     PluginSources,
     ToolTextTrials,
@@ -148,6 +147,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     LibraryController,
     SecurityEventController,
     FailedEventController,
+    ArchiveController,
   ],
   exports: [
     Database,
@@ -160,7 +160,6 @@ import { OutboxWorker } from './worker/outbox-worker';
     PluginService,
     PackageService,
     Leases,
-    PluginChats,
     PluginApprovals,
     PluginSources,
     ToolTextTrials,
@@ -196,7 +195,6 @@ export class PlatformModule implements OnModuleInit, OnApplicationBootstrap {
     private readonly notices: NoticeCatalog,
     private readonly push: NoticePushJob,
     private readonly securityPurge: SecurityLogPurgeJob,
-    private readonly blobs: BlobStore,
   ) {}
 
   onModuleInit(): void {

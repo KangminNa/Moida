@@ -15,7 +15,7 @@ export interface DeviceTokenRow {
 export type DeviceTokenNew = Partial<DeviceTokenRow> & Pick<DeviceTokenRow, 'id' | 'device_id' | 'token_hash' | 'prefix'>;
 
 /** account.devices.scopes (값 목록 CHECK) */
-export const DEVICE_SCOPE = ['upload', 'read_public', 'read_all', 'tidy', 'write', 'run', 'sandbox', 'delegate', 'news', 'inbox'] as const;
+export const DEVICE_SCOPE = ['upload', 'read_public', 'read_all', 'write', 'run', 'sandbox', 'delegate', 'news', 'inbox'] as const;
 export type DeviceScope = (typeof DEVICE_SCOPE)[number];
 /** account.devices */
 export interface DeviceRow {

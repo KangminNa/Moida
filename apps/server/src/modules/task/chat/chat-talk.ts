@@ -1,4 +1,4 @@
-import { ChatSent, Idempotency, RuleViolation, type Sql } from '../../platform';
+import { Idempotency, RuleViolation, type Sql } from '../../platform';
 import type { Agent } from '../agent/agent';
 import { AgentRepository } from '../agent/agent.repository';
 import { AgentEdit } from '../agent/agent-edit';
@@ -93,33 +93,5 @@ export class ChatTalk {
     await chats.save(chat);
     await tasks.insertOnce(task);
     return { chat, appended: false };
-  }
-
-  /**
-   * 기능 패키지의 대화 입구 (플러그인 API 0.10, 텔레그램): 관리자가 이어 둔 메신저에서 온 말.
-   * chatId가 없거나 그 대화가 없거나 휴지통이면 새 대화를 연다. 같은 requestId는 한 번만 (새 대화도 requestId로)
-   */
-  async fromPlugin(
-    spaceId: string,
-    chatId: string | null,
-    requestId: string,
-    message: string,
-    now: Date,
-  ): Promise<ChatSent> {
-    // 콘솔의 요청 id 모양(UUID)은 관리자가 콘솔에서 보낸 말의 표시다 (OwnerAsk): 패키지는 자기 접두어를 쓴다 (telegram:)
-    if (new RegExp(ChatRepository.CONSOLE_REQUEST).test(requestId))
-      throw new RuleViolation('기능 패키지의 대화 요청 id는 패키지 이름으로 시작해요');
-    const chats = new ChatRepository(this.tx);
-    const before = await chats.findByRequest(spaceId, requestId);
-    if (before) return new ChatSent(before.id, before.turns, false);
-    const found = chatId === null ? null : await chats.lockOrNull(spaceId, chatId);
-    if (!found || found.trashed) {
-      const chat = await this.open(Chat.open(spaceId, requestId, message, now), now);
-      return new ChatSent(chat.id, chat.turns, false);
-    }
-    const lead = await this.partnerOf(found, now);
-    const said = { requestId, message, refs: TaskRefs.of(null) };
-    const { chat, appended } = await this.talk(spaceId, found, lead, said, now, null);
-    return new ChatSent(chat.id, chat.turns, appended);
   }
 }

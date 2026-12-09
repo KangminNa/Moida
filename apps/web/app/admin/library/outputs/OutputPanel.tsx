@@ -34,7 +34,7 @@ const mergePages = (before: OutputPage, more: OutputPage): OutputPage => ({
 
 // 결과물: AI가 작업에서 만든 파일 (러너가 일이 끝난 뒤 올린다). 내려받기 · 미리 보기 · 휴지통.
 // 파일은 늘 내려받기로 주고, 미리 보기는 서버가 앞부분으로 확인한 그림 · PDF · 영상과 글자 파일만 연다.
-// 만들기: 고른 결과물 · 위키를 재료로 칸의 AI에게 PPT · 문서 · 영상을 맡긴다. 고쳐 달라는 그 결과물을 재료로 한 새 작업이다.
+// 만들기: 고른 결과물을 재료로 칸의 AI에게 PPT · 문서 · 영상을 맡긴다. 고쳐 달라는 그 결과물을 재료로 한 새 작업이다.
 export function OutputPanel({ taskId }: { taskId: string | null }) {
   const [tab, setTab] = useState<Tab>('all');
   /** 읽어 둔 쪽 수. 종류를 바꾸면 처음으로 돌아간다 */

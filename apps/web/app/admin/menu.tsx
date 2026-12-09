@@ -33,7 +33,7 @@ const PROJECT_PAGES = [
   { href: PROJECTS_HREF, name: '프로젝트' },
   { href: ROOMS_HREF, name: '작업' },
 ];
-/** 보관함 (2차 5단계): 결과물 · 스크랩 · 세션 · 위키를 한 목록으로. U4부터 설정 나무의 묶음 */
+/** 보관함 (2차 5단계): 결과물 · 스크랩을 한 목록으로. U4부터 설정 나무의 묶음 */
 export const LIBRARY_HREF = '/admin/library';
 /** 설정 › AI 계정 */
 export const AI_HREF = '/admin/ai';
@@ -167,9 +167,7 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
     items: [
       { href: LIBRARY_HREF, name: '보관함', icon: 'box', hint: '모아 둔 것 전체' },
       { href: `${LIBRARY_HREF}/outputs`, name: '결과물', icon: 'post', hint: '만든 파일' },
-      { href: `${LIBRARY_HREF}/basket`, name: '스크랩', icon: 'photo', hint: '모아 둔 페이지' },
-      { href: '/admin/wiki', name: '위키', icon: 'book', hint: '정리한 지식' },
-      { href: '/admin/sessions', name: '세션', icon: 'session', hint: 'AI 대화 원본' },
+      { href: `${LIBRARY_HREF}/basket`, name: '스크랩', icon: 'photo', hint: '모아 둔 링크 메모' },
     ],
   },
   {
@@ -185,7 +183,6 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
     items: [
       { href: '/admin/notices', name: '알림', icon: 'bell', hint: '푸시 메일' },
       { href: '/admin/site', name: '사이트', icon: 'site', hint: '이름 로고 주소' },
-      { href: '/admin/session-tidy', name: '세션 정리', icon: 'session', hint: '위키' },
       { href: '/admin/schedules', name: '스케줄', icon: 'clock', hint: '반복 일' },
       { href: '/admin/runners', name: '러너', icon: 'runner', hint: '서버 내 컴퓨터' },
       { href: '/admin/plugins', name: '플러그인', icon: 'brick', hint: '켜기 끄기 설정' },

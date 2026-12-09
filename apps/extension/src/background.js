@@ -1,9 +1,8 @@
-// 서비스 워커: 팝업과 콘텐츠 스크립트의 요청을 받아 블로그(MCP)를 부른다. 토큰은 여기서만 쓴다.
-//   팝업(확장의 페이지)     status · inbox · connect · disconnect · sites · keep · ask
-//   콘텐츠 스크립트(웹 AI)  watch(기다릴 시간) · transcript(대화 하나)
+// 서비스 워커: 팝업의 요청을 받아 블로그(MCP)를 부른다. 토큰은 여기서만 쓴다.
+//   팝업(확장의 페이지)     status · inbox · connect · disconnect · keep · ask
+// 웹 AI 대화 모으기(콘텐츠 스크립트 · save_transcript)는 2026-12-09에 없앴다.
 // 알람으로 1분마다 기다리는 결재 수를 읽어 배지에 적는다.
 import { Connection } from './connection.js';
-import { Conversations } from './conversations.js';
 import { Inbox } from './inbox.js';
 import { Mcp } from './mcp.js';
 import { siteOrigin } from './oauth.js';
@@ -11,11 +10,9 @@ import { askMessage, keepArgs } from './page.js';
 import { describe, Problem } from './problem.js';
 
 const INBOX_ALARM = 'inbox';
-/** 답이 끝났다고 보는 조용한 시간. 저장소의 quietMs로 바꿀 수 있다 (시험에서 줄인다) */
-const QUIET_MS = 20_000;
 
 const store = chrome.storage.local;
-// 콘텐츠 스크립트(남의 페이지 안에서 도는 코드)는 저장소를 읽지 못하게 한다. 토큰이 있다
+// 남의 페이지 안에서 도는 코드는 저장소를 읽지 못하게 한다. 토큰이 있다
 store.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' }).catch(() => {});
 
 const send = (url, init) => fetch(url, init);
@@ -26,7 +23,6 @@ const connection = new Connection({
   redirectUri: chrome.identity.getRedirectURL(),
 });
 const mcp = new Mcp({ connection, fetch: send });
-const conversations = new Conversations({ store, mcp, connection });
 const inbox = new Inbox({
   mcp,
   connection,
@@ -34,6 +30,8 @@ const inbox = new Inbox({
 });
 
 function start() {
+  // 없앤 대화 모으기(2026-12-09)가 남긴 값: 사이트별 켜기 · 올린 대화의 해시 · 기다릴 시간
+  store.remove(['sites', 'seen', 'quietMs']).catch(() => {});
   chrome.alarms.create(INBOX_ALARM, { periodInMinutes: 1 });
   chrome.action.setBadgeBackgroundColor({ color: '#000000' });
   chrome.action.setBadgeTextColor({ color: '#ffffff' });
@@ -58,7 +56,6 @@ const fromPopup = {
     if (connectProblem) await store.remove('connectProblem');
     return {
       ...(await connection.status()),
-      sites: await conversations.sites(),
       problem: connectProblem ?? null,
     };
   },
@@ -72,8 +69,6 @@ const fromPopup = {
       await store.set({ connectProblem: describe(error) });
       throw error;
     }
-    // 연결하면 모든 사이트의 대화 모으기가 켜진다
-    await store.remove('sites');
     refreshInbox();
     return { site: connected };
   },
@@ -84,7 +79,6 @@ const fromPopup = {
       await chrome.permissions.remove({ origins: [`${new URL(site).origin}/*`] }).catch(() => {});
     return {};
   },
-  sites: async ({ sites }) => ({ sites: await conversations.setSites(sites) }),
   keep: async ({ page }) => {
     const reply = await mcp.call('keep_page', keepArgs(page, crypto.randomUUID()));
     return { status: reply.status === 'duplicate' ? 'duplicate' : 'saved' };
@@ -101,21 +95,11 @@ const fromPopup = {
   },
 };
 
-/** 콘텐츠 스크립트(웹 AI 사이트의 페이지)가 부르는 일 */
-const fromPage = {
-  watch: async () => {
-    const { quietMs } = await store.get('quietMs');
-    return { quietMs: Number(quietMs) > 0 ? Number(quietMs) : QUIET_MS };
-  },
-  transcript: (message, sender) => conversations.receive(message, sender.url),
-};
-
-/** 보낸 곳에 맞는 일. 확장의 페이지면 팝업의 일, 아니면 콘텐츠 스크립트의 일만 */
+/** 보낸 곳에 맞는 일. 확장의 페이지(팝업)만 부를 수 있다 */
 function handlerFor(message, sender) {
   if (sender.id !== chrome.runtime.id || typeof message?.type !== 'string') return null;
-  const ownPage = sender.url?.startsWith(chrome.runtime.getURL(''));
-  const table = ownPage ? fromPopup : fromPage;
-  return Object.hasOwn(table, message.type) ? table[message.type] : null;
+  if (!sender.url?.startsWith(chrome.runtime.getURL(''))) return null;
+  return Object.hasOwn(fromPopup, message.type) ? fromPopup[message.type] : null;
 }
 
 chrome.runtime.onMessage.addListener((message, sender, reply) => {

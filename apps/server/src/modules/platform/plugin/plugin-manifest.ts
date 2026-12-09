@@ -23,7 +23,6 @@ const MOIDA_PLUGIN_API = '0.36';
  *   tool:<이름>   MCP 도구를 연다 (목록 파일 tools)
  *   menu          콘솔 메뉴와 화면을 더한다 (목록 파일 menu)
  *   task:request  동작이 task.task.requested 이벤트로 에이전트에게 일을 맡긴다
- *   chat          쓰기 동작이 관리자의 대화에 말을 넣는다 (work.sendChat, 메신저 패키지. 결재는 못 한다)
  *   source        에이전트가 부른 동작이 그 일의 출처 장부에 검색어 · 읽은 페이지를 남긴다 (work.noteSource, 0.25)
  *   credential:<종류>  MCP 목록에 넣은 바깥 서비스의 토큰을 빌려 쓴다 (moida.credential, 0.30. 예: credential:github)
  *   project:repo  에이전트의 일이 가리키는 프로젝트를 보고 거기 저장소를 잇는다 (work.projectHere · linkProjectRepo, 0.35)
@@ -34,7 +33,6 @@ const USES = [
   /^tool:[a-z][a-z0-9_]*$/,
   /^menu$/,
   /^task:request$/,
-  /^chat$/,
   /^source$/,
   /^delegate:[a-z][a-z0-9_]*$/,
   /^event:[a-z*][a-z_.*]*$/,
@@ -181,7 +179,6 @@ export class PluginManifest {
     if (kind === 'tool') return `MCP 도구 "${arg}"을(를) AI에게 열어요`;
     if (use === 'menu') return '콘솔에 메뉴와 화면을 더해요';
     if (use === 'task:request') return 'AI 에이전트에게 작업을 맡겨요 (승인은 그대로 관리자가)';
-    if (use === 'chat') return '관리자의 대화에 메시지를 보내요 (승인은 그대로 콘솔에서)';
     if (kind === 'credential') return `MCP 목록에 넣은 "${arg}" 토큰을 빌려 써요`;
     return use;
   }

@@ -9,8 +9,8 @@ import { OutboxWorker } from '../modules/platform';
 import { ApiClient, type TestUser } from './api-client';
 import { DesignPlan } from './design-plan';
 
-// 만들기 작업 (결과물 2차): 주인이 고른 재료(결과물 · 위키)로 맡기고, 칸 러너가 재료 파일을 표로 받는다.
-// 칸 안의 AI는 고른 위키를 재료로 읽고, 모든 에이전트가 비공개도 읽으므로(2026-11-21) 다른 위키도 읽고 찾는다.
+// 만들기 작업 (결과물 2차): 주인이 고른 재료(결과물)로 맡기고, 칸 러너가 재료 파일을 표로 받는다.
+// 위키 재료는 2026-12-09에 wiki와 함께 없앴다.
 // 보는 사람별: 방문자 · 칸이 아닌 러너 · 칸 러너 · 작업 토큰 · 주인.
 
 type Json = Record<string, unknown>;
@@ -102,17 +102,6 @@ async function anOutput(name: string, bytes: Buffer): Promise<Json> {
   return (await res.json()) as Json;
 }
 
-async function aWiki(title: string): Promise<Json> {
-  return ok(
-    await api.request('POST', '/api/wikis', owner, {
-      requestId: randomUUID(),
-      title,
-      bodyMd: `## 요약\n${title}의 본문`,
-    }),
-    201,
-  );
-}
-
 const makeTask = async (materials: unknown, kind = 'make', agentId = maker.id) =>
   api.request('POST', '/api/tasks', owner, {
     requestId: randomUUID(),
@@ -187,11 +176,10 @@ describe('만들기 작업을 맡긴다', () => {
 
   test('재료는 payload.make가 되고 작업 상세에 보인다', async () => {
     const out = await anOutput('표지.png', Buffer.concat([PNG, randomBytes(32)]));
-    const wiki = await aWiki(`재료 위키 ${randomUUID()}`);
-    const task = ok(await makeTask({ outputIds: [out.id], wikiIds: [wiki.id] }), 201);
+    const task = ok(await makeTask({ outputIds: [out.id] }), 201);
     const detail = ok(await api.get(`/api/tasks/${task.id}`, owner));
     assert.equal(detail.kind, 'make');
-    assert.deepEqual((detail.payload as Json).make, { outputs: [out.id], wikis: [wiki.id] });
+    assert.deepEqual((detail.payload as Json).make, { outputs: [out.id] });
   });
 
   test('틀린 재료: 모양 400, 없는 · 휴지통의 결과물과 make가 아닌 일의 재료는 422', async () => {
@@ -203,7 +191,7 @@ describe('만들기 작업을 맡긴다', () => {
     const trashed = await makeTask({ outputIds: [out.id] });
     assert.equal(trashed.status, 422);
     assert.match(trashed.text, /휴지통/);
-    assert.equal((await makeTask({ wikiIds: [] }, 'general', writer.id)).status, 422);
+    assert.equal((await makeTask({ outputIds: [] }, 'general', writer.id)).status, 422);
   });
 });
 
@@ -230,7 +218,7 @@ describe('주인이 파일을 올려 재료로 준다', () => {
     const row = list.outputs.find((o) => o.id === up.id);
     assert.deepEqual([row?.taskTitle, row?.runSeq], [null, null]);
 
-    const task = ok(await makeTask({ outputIds: [up.id], wikiIds: [] }), 201);
+    const task = ok(await makeTask({ outputIds: [up.id] }), 201);
     assert.ok(await lease(slot, String(task.id)));
     const ticket = await mcp(slot, 'begin_download', { task_id: task.id, output_id: up.id });
     assert.ok(ticket.ok, JSON.stringify(ticket.body));
@@ -250,7 +238,7 @@ describe('주인이 파일을 올려 재료로 준다', () => {
   });
 });
 
-describe('칸 러너가 재료를 받고 AI가 위키를 읽는다', () => {
+describe('칸 러너가 재료를 받는다', () => {
   test('칸만 빌린다: 칸이 아닌 러너에게는 가지 않는다', async () => {
     const task = ok(await makeTask({ outputIds: [] }), 201);
     assert.equal(await lease(runner, String(task.id)), null);
@@ -293,28 +281,6 @@ describe('칸 러너가 재료를 받고 AI가 위키를 읽는다', () => {
     assert.equal((await download(ticket)).status, 404);
     const gone = await mcp(slot, 'begin_download', { task_id: task.id, output_id: out.id });
     assert.equal(gone.body.code, 'not_found');
-  });
-
-  test('작업 토큰은 고른 위키를 읽고, 비공개도 읽는 에이전트라 고르지 않은 위키 · 찾기도 열린다 (2026-11-21)', async () => {
-    const chosen = await aWiki(`고른 위키 ${randomUUID()}`);
-    const other = await aWiki(`고르지 않은 위키 ${randomUUID()}`);
-    const task = ok(await makeTask({ wikiIds: [chosen.id] }), 201);
-    const job = await lease(slot, String(task.id));
-    const token = String(job?.run_token);
-
-    const tools = (await api.mcp(token, 'tools/list', {})).json().result as { tools: Json[] };
-    const names = tools.tools.map((t) => t.name);
-    assert.ok(names.includes('get_wiki'));
-    assert.ok(names.includes('search_wikis'), '전체 읽기가 있어 찾기도 열린다');
-
-    const read = await mcp(token, 'get_wiki', { wiki_id: chosen.id });
-    assert.ok(read.ok, JSON.stringify(read.body));
-    assert.match(String(read.body.body_md), /고른 위키/);
-    const notChosen = await mcp(token, 'get_wiki', { wiki_id: other.id });
-    assert.ok(notChosen.ok, JSON.stringify(notChosen.body));
-    assert.match(String(notChosen.body.body_md), /고르지 않은 위키/);
-    const search = await mcp(token, 'search_wikis', { query: '위키' });
-    assert.ok(search.ok, JSON.stringify(search.body));
   });
 });
 

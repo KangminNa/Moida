@@ -3,17 +3,13 @@ export class MakeMaterials {
   private static readonly UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   private static readonly MAX = 10;
 
-  private constructor(
-    readonly outputs: readonly string[],
-    readonly wikis: readonly string[],
-  ) {}
+  private constructor(readonly outputs: readonly string[]) {}
 
   static from(payload: unknown): MakeMaterials {
     const make = (typeof payload === 'object' && payload !== null ? payload : {}) as {
       outputs?: unknown;
-      wikis?: unknown;
     };
-    return new MakeMaterials(MakeMaterials.ids(make.outputs), MakeMaterials.ids(make.wikis));
+    return new MakeMaterials(MakeMaterials.ids(make.outputs));
   }
 
   private static ids(raw: unknown): string[] {

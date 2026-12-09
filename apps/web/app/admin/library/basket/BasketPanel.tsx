@@ -11,8 +11,6 @@ import type { Basket, BasketItem as Item } from '../../../_vault/types';
 type NewKind = 'link' | 'note';
 
 const KIND_LABELS: Record<string, string> = {
-  session: '세션',
-  post: '글',
   link: '링크',
   note: '메모',
 };
@@ -24,9 +22,7 @@ const NEW_KINDS: readonly [NewKind, string][] = [
 
 /** 스크랩이 가리키는 곳. 메모는 없다 */
 function hrefOf(item: Item): string | null {
-  if (item.kind === 'link') return item.url;
-  if (item.kind === 'session') return `/admin/sessions?session=${item.refId}`;
-  return null;
+  return item.kind === 'link' ? item.url : null;
 }
 
 function headOf(item: Item): string {
@@ -56,8 +52,7 @@ function detailOf(item: Item): string | null {
   return [item.url, item.note].filter((t) => t && t !== head).join(' · ') || null;
 }
 
-// 스크랩: 글을 쓰려고 모아 둔 세션·글·링크·메모. 여기서는 링크와 메모를 담고, 지우고, 글 쓰기를 맡긴다.
-// 스크랩을 지워도 가리키던 세션·글은 그대로다.
+// 스크랩: 글을 쓰려고 모아 둔 링크·메모. 여기서 담고, 지우고, 글 쓰기를 맡긴다.
 export function BasketPanel() {
   // 스크랩이 바뀌는 신호는 없다: 처음과 다시 연결될 때, 그리고 여기서 바꾼 뒤에 읽는다
   const basket = useLiveValue('basket', () => api<Basket>('GET', '/api/basket/items'), []);
@@ -190,12 +185,7 @@ export function BasketPanel() {
                 <span className="pill">{KIND_LABELS[item.kind] ?? item.kind}</span>
                 <div className="basket-main">
                   {href ? (
-                    <a
-                      href={href}
-                      {...(item.kind === 'link'
-                        ? { target: '_blank', rel: 'noopener noreferrer' }
-                        : {})}
-                    >
+                    <a href={href} target="_blank" rel="noopener noreferrer">
                       {headOf(item)}
                     </a>
                   ) : (

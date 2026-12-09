@@ -10,8 +10,6 @@ export const SETTING_NAMES: Readonly<Record<string, string>> = {
   menu: '블로그 메뉴',
   site: '사이트',
   notice: '알림',
-  tidy: '세션 정리',
-  projects: '세션 폴더별 모으기',
   plugin: '플러그인',
   moderation: '신고 검토',
 };
@@ -63,9 +61,6 @@ export const SETTING_FIELDS: Readonly<Record<string, string>> = {
   quiet_start: '조용한 시간 시작',
   quiet_end: '조용한 시간 끝',
   routes: '알림 경로',
-  auto_tidy: '자동 정리',
-  cadence: '정리 주기',
-  collect: '모으기',
   menus: '시작 메뉴',
   app_id: '앱',
   target: '대상',

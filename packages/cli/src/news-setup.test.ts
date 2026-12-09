@@ -62,7 +62,7 @@ beforeEach(() => {
   dir = mkdtempSync(join(tmpdir(), 'moida-news-setup-'));
   terminal = new FakeTerminal();
   browser = new FakeBrowser();
-  blog.grant = (scope) => (scope === 'collect' ? 'upload' : (scope ?? ''));
+  blog.grant = (scope) => scope ?? '';
   blog.asked.length = 0;
   blog.revoked.length = 0;
 });
@@ -159,6 +159,42 @@ describe('훅 · 상태 줄', () => {
     assert.equal(s.hooks.UserPromptSubmit.length, 1);
     assert.equal(s.hooks.UserPromptSubmit[0].hooks[0].command, `node "${script()}" hook`);
     assert.equal(s.statusLine.command, `node "${script()}" status`);
+  });
+
+  test('없앤 세션 저장(2026-12-09)이 남긴 SessionEnd 훅 · 열쇠 · 스크립트 · 못 올린 세션을 지운다. 사용자 훅은 그대로', async () => {
+    mkdirSync(join(dir, '.claude'), { recursive: true });
+    const own = { type: 'command', command: '~/bin/my-end' };
+    writeFileSync(
+      settingsFile(),
+      JSON.stringify({
+        hooks: {
+          SessionEnd: [
+            {
+              hooks: [
+                { type: 'command', command: `node "${moidaDir()}/bin/moida-collect.mjs" hook` },
+              ],
+            },
+            { hooks: [own] },
+          ],
+        },
+      }),
+    );
+    mkdirSync(join(moidaDir(), 'bin'), { recursive: true });
+    mkdirSync(join(moidaDir(), 'outbox'), { recursive: true });
+    writeFileSync(join(moidaDir(), 'bin', 'moida-collect.mjs'), '');
+    writeFileSync(join(moidaDir(), 'bin', 'secrets.mjs'), '');
+    writeFileSync(join(moidaDir(), 'collect.json'), '{}');
+    writeFileSync(
+      join(moidaDir(), 'credentials.json'),
+      JSON.stringify({ collect: { device: '옛 기기' }, deploy: { device: '배포' } }),
+    );
+    await setup().run(at, false);
+    assert.deepEqual(settings().hooks.SessionEnd, [{ hooks: [own] }]);
+    assert.deepEqual(credentials(), { deploy: { device: '배포' } });
+    for (const gone of ['bin/moida-collect.mjs', 'bin/secrets.mjs', 'outbox', 'collect.json'])
+      assert.equal(existsSync(join(moidaDir(), gone)), false, gone);
+    assert.ok(existsSync(script()));
+    assert.ok(terminal.lines.includes('✓ 이제 쓰지 않는 세션 저장 훅 · 기기 열쇠 지움'));
   });
 
   test('사용자의 상태 줄은 덮지 않고 붙이는 법을 알린다', async () => {

@@ -30,7 +30,6 @@ import { StageCheck } from './stage-check';
 //   (페이지 · 앱 코드를 고치는 일(page_base · app_code_base)은 2026-12-05 S9에 앱 · 페이지와 함께 없앴다)
 //   뒤: agent 프로세스를 모두 끄고(띄워 둔 변환기 · 서버) 요약을 결과로. 올린 결과물이 없으면 JobRun이 실패로 끝낸다
 //       (검사를 지나도 서버가 받지 않으면 없을 수 있다)
-// 재료 위키는 받지 않는다: 작업 토큰에 봉인한 허락으로 AI가 get_wiki로 읽는다 (지시문에 id만).
 // 결재는 없다: Moida 안에 보관하는 것은 발행이 아니다.
 export class MakeStage implements SandboxStage {
   private static readonly SUMMARY_MAX = 4_000;
@@ -76,15 +75,13 @@ export class MakeStage implements SandboxStage {
   /** AI에게 재료를 알리는 단락 (틀 make). 알릴 것이 없으면 null */
   private brief(prompts: PromptPack): string | null {
     const { files, gone, room } = this;
-    const { wikis } = this.materials;
-    const materials = files.length > 0 || wikis.length > 0 || gone.length > 0;
+    const materials = files.length > 0 || gone.length > 0;
     if (!materials) return null;
     const shown = room === null ? [] : files;
     return prompts.fill('make', {
       materials,
       inputs: room?.inputsDir ?? null,
       files: shown.map((f) => `- ${f.name} (${MakeStage.sizeOf(f.size)})`).join('\n'),
-      wikis: wikis.map((id) => `- wiki_id: ${id}`).join('\n'),
       gone: gone.length,
     });
   }

@@ -20,6 +20,8 @@ import { FreshDatabase } from './fresh-database';
 
 // 복원 (docs/보관형식.md). 진짜 데이터로 채운 Moida을 내보내고, 새 DB의 빈 Moida에 들여와 다시 내보내 바이트까지 비교한다.
 // 테스트 전용 DB는 다른 테스트의 데이터로 차 있어서, 파일 하나가 쓰는 Moida마다 새 DB를 만든다.
+// 보관 형식의 내용은 작업장 몫뿐이다 (세션 · wiki · 원문 · 선은 2026-12-09에 vault와 함께 지웠다).
+// 작업장 몫의 자세한 것(카드뉴스 · 파일 · 넘김)은 archive-workshop.api.test.ts가 본다
 
 type Json = Record<string, unknown>;
 
@@ -90,206 +92,40 @@ class Moida {
   /** 복원이 쓰는 표의 행 수. 실패한 뒤 아무것도 남지 않았는지 볼 때 */
   async rows(): Promise<number> {
     const [row] = await this.sql`
-      SELECT (SELECT count(*) FROM vault.nodes) + (SELECT count(*) FROM vault.edges)
-           + (SELECT count(*) FROM vault.session_revisions) + (SELECT count(*) FROM vault.wiki_revisions)
-           + (SELECT count(*) FROM vault.session_transcripts) AS n`;
+      SELECT (SELECT count(*) FROM workshop.rooms) + (SELECT count(*) FROM workshop.brief_lines)
+           + (SELECT count(*) FROM workshop.items) + (SELECT count(*) FROM workshop.item_versions)
+           + (SELECT count(*) FROM workshop.comments) AS n`;
     return Number(row?.n);
   }
 
-  async tool(token: string, name: string, args: Json): Promise<Json> {
-    const res = await this.api.mcp(token, 'tools/call', { name, arguments: args });
-    assert.equal(res.status, 200, res.text);
-    const result = res.json().result as { isError?: boolean; structuredContent?: Json };
-    assert.notEqual(result.isError, true, res.text);
-    return result.structuredContent ?? {};
-  }
-
-  /** 정리 권한까지 가진 기기 */
-  tidyDevice(name: string): Promise<string> {
-    return this.device(name, ['tidy', 'read_all', 'upload']);
-  }
-
-  /** 권한을 정해 연결한 기기 */
-  async device(name: string, scopes: readonly string[]): Promise<string> {
-    const { api, owner } = this;
-    const token = await api.connectDevice(owner, name);
-    const { devices } = ok(await api.get('/api/devices', owner)) as {
-      devices: { id: string; name: string; version: number }[];
-    };
-    const device = devices.find((d) => d.name === name);
-    ok(
-      await api.request('PATCH', `/api/devices/${device?.id}`, owner, {
-        scopes,
-        version: device?.version,
-      }),
-    );
-    return token;
-  }
-
-  async submit(token: string, ops: Json[]): Promise<{ id: string; ops: Json[] }> {
-    const body = await this.tool(token, 'submit_changes', {
-      request_id: randomUUID(),
-      message: '정리',
-      ops,
-    });
-    return { id: String(body.change_set_id), ops: body.ops as Json[] };
-  }
-
-  async revert(setId: string): Promise<void> {
-    const [row] = await this.sql`SELECT version FROM vault.change_sets WHERE id = ${setId}`;
-    ok(
-      await this.api.request('POST', `/api/changes/${setId}/revert`, this.owner, {
-        version: row?.version,
-      }),
-    );
+  post(path: string, body: Json, status = 201): Promise<Json> {
+    return this.api
+      .request('POST', path, this.owner, { requestId: randomUUID(), ...body })
+      .then((r) => ok(r, status));
   }
 }
 
 /** 원본에서 기억해 둘 것 */
 class Seed {
-  session = '';
-  tricky = '';
-  /** 원문만 있고 노트가 아직 없는 세션 */
-  noteless = '';
-  /** 원문 둘에 노트가 있는 세션 */
-  transcripted = '';
-  openWiki = '';
-  privateWiki = '';
-  aiWiki = '';
-  deletedEdge: [string, string] = ['', ''];
+  room = '';
+  post = '';
 }
 
 const seed = new Seed();
 
-/** 공개·비공개 wiki, 세션, 지운 선까지 진짜 길로 채운다 (앱 · 페이지 · 앱 데이터는 2026-12-05 S9에 코드와 함께 보관 형식에서 빠졌다) */
+/** 작업 둘, 기억 줄, 두 버전의 글, 댓글을 진짜 길로 채운다 */
 async function fill(c: Moida): Promise<void> {
-  const { api, owner } = c;
-  const device = await api.connectDevice(owner, 'source-laptop');
-  const tidy = await c.tidyDevice('source-tidy');
-
-  const category = ok(
-    await api.request('POST', '/api/categories', owner, {
-      requestId: randomUUID(),
-      name: '구역: 하나',
-      color: '#000000',
-      description: '여러 줄\n기준',
-    }),
-    201,
-  );
-  await api.request('POST', '/api/categories', owner, {
-    requestId: randomUUID(),
-    name: '비어 있는 구역',
+  const room = await c.post('/api/rooms', { kind: 'design', name: '봄 "특집"' });
+  seed.room = String(room.id);
+  await c.post('/api/rooms', { kind: 'design', name: '빈 작업' });
+  await c.post(`/api/rooms/${room.id}/brief`, { section: 'decision', body: '여러 줄\n기준' });
+  const post = await c.post(`/api/rooms/${room.id}/posts`, {
+    title: '첫 글',
+    body: '# 하나\n\n😀',
   });
-  const open = ok(
-    await api.request('POST', '/api/wikis', owner, {
-      requestId: randomUUID(),
-      title: '공개 "wiki"',
-      bodyMd: '앞글\n\n## 배경\n\n[[다른 wiki]]\n\n```\n## 코드 안\n```\n\n## 배경\n\n둘째',
-      categoryId: category.id,
-    }),
-    201,
-  );
-  seed.openWiki = String(open.id);
-  ok(
-    await api.request('PUT', `/api/wikis/${open.id}`, owner, {
-      title: '공개 "wiki"',
-      bodyMd: '앞글\n\n## 배경\n\n[[다른 wiki]]\n\n```\n## 코드 안\n```\n\n## 배경\n\n고친 둘째',
-      visibility: 'public',
-      version: open.version,
-    }),
-  );
-  const closed = ok(
-    await api.request('POST', '/api/wikis', owner, {
-      requestId: randomUUID(),
-      title: '비공개 wiki',
-      bodyMd: '',
-    }),
-    201,
-  );
-  seed.privateWiki = String(closed.id);
-
-  const created = await c.submit(tidy, [
-    { op: 'wiki.create', payload: { title: 'AI wiki', body_md: '## 칸\n\nAI가 쓴 글' } },
-    { op: 'wiki.create', payload: { title: '휴지통 갈 wiki', body_md: '곧 지움' } },
-  ]);
-  const [made] = await c.sql`
-    SELECT seq, target_id FROM vault.change_ops WHERE change_set_id = ${created.id} ORDER BY seq`;
-  seed.aiWiki = String(made?.target_id);
-  const removable = await c.submit(tidy, [
-    { op: 'wiki.create', payload: { title: '되돌릴 wiki', body_md: '곧 지움' } },
-  ]);
-  const [gone] = await c.sql`
-    SELECT target_id FROM vault.change_ops WHERE change_set_id = ${removable.id}`;
-
-  const save = async (more: Json): Promise<string> => {
-    const saved = await c.tool(device, 'save_session', {
-      request_id: randomUUID(),
-      source_session_id: `conv-${randomUUID()}`,
-      tool: 'claude-code',
-      started_at: '2026-10-31T09:40:00.000Z',
-      ...more,
-    });
-    return String(saved.session_id);
-  };
-  seed.session = await save({
-    project: '../위험한/프로젝트',
-    title: '보관 형식 만들기',
-    tags: ['백업', '보관, 쉼표'],
-    did: '복원을 만들었다',
-    decisions: '빈 곳에만',
-    quotes: '> "그대로"',
-  });
-  seed.tricky = await save({
-    title: '칸 소제목이 글에 든 세션',
-    did: '앞\n\n## 결정\n\n본문 안의 소제목',
-    extra: '기타 칸',
-  });
-  await save({ project: '같은 곳', title: '같은 제목', did: '하나' });
-  await save({ project: '같은 곳', title: '같은 제목', did: '둘' });
-  const dangling = await save({ title: '지운 wiki의 세션', did: '대표가 휴지통에 간다' });
-  const transcript = async (conversation: string, text: string, more: Json = {}) => {
-    const saved = await c.tool(device, 'save_transcript', {
-      request_id: randomUUID(),
-      source_session_id: conversation,
-      tool: 'claude-code',
-      started_at: '2026-11-01T08:00:00.000Z',
-      text,
-      ...more,
-    });
-    return String(saved.session_id);
-  };
-  seed.noteless = await transcript(
-    `conv-${randomUUID()}`,
-    '사람: 원문만 있는 대화\n\nAI: ---\n\n## 한 일\n\n원문 안의 소제목',
-  );
-  const both = `conv-${randomUUID()}`;
-  seed.transcripted = await transcript(both, '사람: 첫 원문', { title: '원문과 노트' });
-  await transcript(both, '사람: 첫 원문\r\nAI: 더 길어진 원문 😀');
-  await save({ source_session_id: both, title: '원문과 노트', did: '원문 둘에 노트 하나' });
-  await c.sql`UPDATE vault.sessions SET noted_seq = 2 WHERE node_id = ${seed.transcripted}`;
-  await c.sql`UPDATE vault.sessions SET visibility = 'public' WHERE node_id = ${seed.tricky}`;
-
-  await c.submit(tidy, [
-    { op: 'session.assign', target_id: seed.session, payload: { wiki_id: seed.openWiki } },
-    { op: 'session.assign', target_id: dangling, payload: { wiki_id: gone?.target_id } },
-    { op: 'edge.add', payload: { src: seed.openWiki, dst: seed.aiWiki, kind: 'link' } },
-    { op: 'edge.add', payload: { src: seed.session, dst: seed.aiWiki, kind: 'material' } },
-    { op: 'edge.add', payload: { src: gone?.target_id, dst: seed.aiWiki, kind: 'link' } },
-  ]);
-  await c.sql`UPDATE vault.sessions SET pinned_sections = '{#wiki}' WHERE node_id = ${seed.session}`;
-  await c.sql`
-    UPDATE vault.edges SET weight = 0.37, pinned = true, origin = 'human'
-    WHERE src = ${seed.openWiki} AND dst = ${seed.aiWiki}`;
-  // 사람이 되돌린 선: 사람이 지운 선으로 남는다
-  seed.deletedEdge = [seed.privateWiki, seed.aiWiki];
-  const toDelete = await c.submit(tidy, [
-    {
-      op: 'edge.add',
-      payload: { src: seed.deletedEdge[0], dst: seed.deletedEdge[1], kind: 'link' },
-    },
-  ]);
-  await c.revert(toDelete.id);
-  await c.revert(removable.id);
+  seed.post = String(post.id);
+  await c.post(`/api/room-items/${post.id}/versions`, { version: post.version, body: '# 둘' });
+  await c.post(`/api/rooms/${room.id}/comments`, { body: '작업 전체에' });
 }
 
 const zipOf = (files: readonly ArchiveFile[]): Buffer => {
@@ -305,16 +141,6 @@ const swap = (
 ): readonly ArchiveFile[] =>
   files.map((f) => (f.path === path ? ArchiveFile.text(f.path, change(f.asText())) : f));
 
-const pathOf = (files: readonly ArchiveFile[], part: string): string => {
-  const found = files.find((f) => f.path.endsWith('.md') && f.asText().includes(part));
-  assert.ok(found, part);
-  return found.path;
-};
-
-/** 앞부분 끝에 모르는 키를 더한다 */
-const withUnknownKeys = (text: string): string =>
-  text.replace('\n---\n\n', '\nmy_note: "손으로: 적음"\naliases:\n  - 별칭 하나\n  - 둘\n---\n\n');
-
 function assertSameFiles(actual: readonly ArchiveFile[], wanted: readonly ArchiveFile[]): void {
   assert.deepEqual(
     actual.map((f) => f.path),
@@ -326,10 +152,17 @@ function assertSameFiles(actual: readonly ArchiveFile[], wanted: readonly Archiv
   for (const file of actual) assert.ok(file.body.equals(expected.get(file.path)?.body as Buffer));
 }
 
+const COUNTS = [
+  ['작업', 2],
+  ['기억 줄', 1],
+  ['결과물', 1],
+  ['결과물 버전', 2],
+  ['댓글', 1],
+];
+
 let source: Moida;
 let target: Moida;
 let exported: readonly ArchiveFile[];
-let tampered: readonly ArchiveFile[];
 const opened: Moida[] = [];
 
 const boot = async (name: string): Promise<Moida> => {
@@ -343,9 +176,6 @@ before(async () => {
   target = await Moida.boot('target');
   await fill(source);
   exported = await source.files();
-  const wiki = pathOf(exported, seed.aiWiki);
-  const session = pathOf(exported, seed.session);
-  tampered = [wiki, session].reduce((all, path) => swap(all, path, withUnknownKeys), exported);
 });
 
 after(async () => {
@@ -361,35 +191,23 @@ describe('복원하기 전: 실패하면 아무것도 쓰지 않는다', () => {
 
   test('미리 보기는 개수만 보여 주고 아무것도 쓰지 않는다', async () => {
     const report = await target.restores.preview(system, exported);
-    assert.deepEqual(
-      [...report.counts],
-      [
-        ['카테고리', 2],
-        ['wiki', 4],
-        ['세션', 7],
-        ['원문', 3],
-        ['선', 3],
-      ],
+    assert.deepEqual([...report.counts], COUNTS);
+    assert.match(
+      report.summary,
+      /작업 2개 · 기억 줄 1개 · 결과물 1개 · 결과물 버전 2개 · 댓글 1개/,
     );
-    assert.match(report.summary, /세션 7개 · 원문 3개 · 선 3개/);
     assert.equal(await target.rows(), 0);
     const [row] = await target.sql`SELECT count(*)::int AS n FROM platform.blobs`;
     assert.equal(row?.n, 0);
   });
 
-  test('옛 이름의 보관 파일(cairn.json · cairn_ 키, 2026-11-28 이름 바꾸기 전의 백업)도 같은 개수로 읽는다', async () => {
-    // 글자 파일(md · yml · json)만 옛 이름으로 되돌린다: 사진 · 그림은 그대로
-    const old = exported.map((f) => {
-      const path = f.path.replace(/(^|\/)moida\.json$/, '$1cairn.json');
-      if (!/\.(md|ya?ml|json)$/.test(f.path))
-        return path === f.path ? f : ArchiveFile.text(path, f.asText());
-      return ArchiveFile.text(path, f.asText().replace(/\bmoida_/g, 'cairn_'));
-    });
-    assert.ok(old.some((f) => f.path === 'cairn.json'));
-    assert.ok(!old.some((f) => f.path.endsWith('moida.json')));
+  test('옛 이름의 맨 위 파일(cairn.json, 2026-11-28 이름 바꾸기 전의 백업)도 같은 개수로 읽는다', async () => {
+    const old = exported.map((f) =>
+      f.path === 'moida.json' ? ArchiveFile.text('cairn.json', f.asText()) : f,
+    );
+    assert.ok(!old.some((f) => f.path === 'moida.json'));
     const report = await target.restores.preview(system, old);
-    const expected = await target.restores.preview(system, exported);
-    assert.deepEqual([...report.counts], [...expected.counts]);
+    assert.deepEqual([...report.counts], COUNTS);
     assert.equal(await target.rows(), 0);
   });
 
@@ -413,88 +231,31 @@ describe('복원하기 전: 실패하면 아무것도 쓰지 않는다', () => {
       swap(exported, 'moida.json', () => '{"format":2,"generator":"moida"}'),
       /더 새로운 형식이에요 \(형식 2, 이 Moida는 1까지\)/,
     );
-    await refuses(
-      swap(exported, pathOf(exported, seed.aiWiki), (t) =>
-        t.replace('moida_format: 1', 'moida_format: 2'),
-      ),
-      /더 새로운 형식이에요 \(2\)/,
-    );
   });
 
   test('깨진 내용은 어느 파일인지 알려 주고 멈춘다', async () => {
-    const wiki = pathOf(exported, seed.aiWiki);
     await refuses(
-      swap(exported, wiki, (t) => t.replace(/^---\n/, '')),
-      /앞부분\(---\)이 없어요/,
+      swap(exported, 'workshop/rooms.json', () => '[{"id":'),
+      /workshop\/rooms\.json: JSON으로 읽을 수 없어요/,
     );
     await refuses(
-      swap(exported, wiki, (t) => t.replace('visibility: private', 'visibility: 이상함')),
-      /visibility은\(는\) private · public 중 하나/,
+      swap(exported, 'workshop/rooms.json', () => '{}'),
+      /workshop\/rooms\.json: 줄의 목록이 아니에요/,
     );
     await refuses(
-      swap(exported, 'vault/graph.json', () => '{"edges":'),
-      /graph\.json: JSON으로 읽을 수 없어요/,
+      [...exported, ArchiveFile.text('workshop/모르는.txt', '?')],
+      /모르는 보관 파일이에요: workshop\/모르는\.txt/,
     );
     await refuses(
-      swap(exported, pathOf(exported, seed.session), (t) => t.replace(/## 한 일[\s\S]*/, '')),
-      /한 일 · 결정/,
-    );
-    await refuses(
-      swap(exported, pathOf(exported, seed.aiWiki), (t) =>
-        t.replace('moida_type: wiki', 'moida_type: post'),
-      ),
-      /종류가 wiki이어야/,
-    );
-    await refuses(
-      [...exported, ArchiveFile.text('vault/모르는.txt', '?')],
-      /모르는 파일이에요: vault\/모르는\.txt/,
-    );
-    await refuses(
-      [...exported, ArchiveFile.bytes(pathOf(exported, seed.aiWiki), Buffer.from('둘'))],
+      [...exported, ArchiveFile.text('workshop/rooms.json', '[]')],
       /같은 경로가 두 번/,
     );
     await refuses(
-      [...swap(exported, 'vault/categories.yml', () => '[]\n')],
-      /없는 카테고리를 가리켜요/,
-    );
-  });
-
-  test('원문이 세션 · 번호 · 내용과 맞지 않으면 어느 파일인지 알려 주고 멈춘다', async () => {
-    const first = `vault/transcripts/${seed.transcripted}/1.md`;
-    const second = `vault/transcripts/${seed.transcripted}/2.md`;
-    const body = (text: string) => (t: string) =>
-      t.replace(/\n---\n\n[\s\S]*$/, `\n---\n\n${text}`);
-    await refuses(
-      swap(exported, first, (t) => t.replace(seed.transcripted, randomUUID())),
-      /1\.md: 없는 세션의 원문이에요/,
-    );
-    await refuses(
-      exported.filter((f) => f.path !== first),
-      /2\.md: 원문 번호가 1부터 이어지지 않아요 \(1번이 없어요\)/,
-    );
-    await refuses(
-      swap(exported, second, body('사람: 첫 원문')),
-      /2\.md: 같은 내용의 원문이 이미 있어요/,
-    );
-    await refuses(swap(exported, first, body('')), /1\.md: 원문은 1~1,000,000자예요/);
-    await refuses(swap(exported, first, body('가'.repeat(1_000_001))), /원문은 1~1,000,000자예요/);
-    await refuses(
-      swap(exported, first, (t) => t.replace('seq: 1', 'seq: 0')),
-      /seq는 1 이상의 정수/,
-    );
-    await refuses(
-      swap(exported, first, withUnknownKeys),
-      /모르는 앞부분 키를 둘 수 없어요: my_note, aliases/,
-    );
-    await refuses(
-      swap(exported, pathOf(exported, seed.noteless), (t) => `${t}## 한 일\n\n손으로 씀\n`),
-      /노트 없는 세션\(moida_note: false\)인데 본문 · 태그가 있어요/,
-    );
-    await refuses(
-      swap(exported, pathOf(exported, seed.transcripted), (t) =>
-        t.replace('moida_noted_seq: 2', 'moida_noted_seq: 3'),
-      ),
-      /노트를 쓴 원문\(3번\)이 없어요/,
+      swap(exported, 'workshop/rooms.json', (t) => {
+        const rooms = JSON.parse(t) as Json[];
+        return JSON.stringify(rooms.filter((r) => r.id !== seed.room));
+      }),
+      /묶음에 없는 room_id/,
     );
   });
 
@@ -506,11 +267,12 @@ describe('복원하기 전: 실패하면 아무것도 쓰지 않는다', () => {
   });
 
   test('쓰다가 실패하면 트랜잭션이 되돌아가 비어 있는 채로 남는다', async () => {
-    const graph = swap(exported, 'vault/graph.json', (t) =>
-      t.replace('"kind": "link"', '"kind": "없는 종류"'),
+    // 댓글은 작업 · 결과물보다 나중에 넣는다: 앞에 넣은 줄까지 함께 되돌아가야 한다
+    const broken = swap(exported, 'workshop/comments.json', (t) =>
+      JSON.stringify((JSON.parse(t) as Json[]).map((c) => ({ ...c, 없는_칸: 1 }))),
     );
-    await target.restores.preview(system, graph);
-    await assert.rejects(target.restore(graph));
+    await target.restores.preview(system, broken);
+    await assert.rejects(target.restore(broken), /넣을 수 없는 칸이에요: 없는_칸/);
     assert.equal(await target.rows(), 0);
   });
 
@@ -525,240 +287,73 @@ describe('복원하기 전: 실패하면 아무것도 쓰지 않는다', () => {
 describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기', () => {
   let report: ArchiveReport;
   let again: readonly ArchiveFile[];
-  let tidy: string;
 
   before(async () => {
-    report = await target.restore(ArchiveFile.unzip(zipOf(tampered)));
+    report = await target.restore(ArchiveFile.unzip(zipOf(exported)));
     again = await target.files();
-    tidy = await target.tidyDevice('target-tidy');
   });
 
-  test('파일 목록과 내용이 바이트까지 같다 (모르는 앞부분 키 포함)', () => {
-    assertSameFiles(again, tampered);
-    assert.ok(zipOf(again).equals(zipOf(tampered)), 'zip도 같다');
+  test('파일 목록과 내용이 바이트까지 같다', () => {
+    assertSameFiles(again, exported);
+    assert.ok(zipOf(again).equals(zipOf(exported)), 'zip도 같다');
   });
 
-  test('휴지통에 간 것과 그 끝점의 선은 처음부터 파일에 없다', () => {
-    const graph = JSON.parse(
-      exported.find((f) => f.path === 'vault/graph.json')?.asText() ?? '{}',
-    ) as { edges: Json[] };
-    assert.equal(graph.edges.length, 3);
+  test('보관 형식에는 맨 위 파일과 작업장 몫만 있다', () => {
     assert.equal(
-      exported.some((f) => !/^(vault|search|workshop)\//.test(f.path) && f.path !== 'moida.json'),
+      exported.some((f) => !/^workshop\//.test(f.path) && f.path !== 'moida.json'),
       false,
-      '앱 · 페이지는 보관 형식에 없다 (2026-12-05 S9). 검색 · 작업장은 W5부터',
+      '세션 · wiki(2026-12-09) · 앱 · 페이지(2026-12-05) · 검색(2026-12-06)은 보관 형식에 없다',
     );
-    const dangling = exported.find((f) => f.asText().includes('지운 wiki의 세션'))?.asText();
-    assert.ok(dangling);
-    assert.equal(dangling.includes('moida_wiki'), false);
   });
 
   test('결과를 알린다', () => {
-    assert.equal(report.counts.get('세션'), 7);
-    assert.equal(report.counts.get('원문'), 3);
-    assert.deepEqual(report.notes, []);
-  });
-
-  test('id·종류가 그대로이고 판은 첫 판 하나다', async () => {
-    for (const [table, id] of [
-      ['session', seed.session],
-      ['wiki', seed.openWiki],
-    ]) {
-      const [row] = await target.sql`SELECT kind FROM vault.nodes WHERE id = ${id ?? ''}`;
-      assert.equal(row?.kind, table);
-    }
-    const heads = await target.sql`
-      SELECT s.revision_count, s.head_revision_id, r.id, r.seq, r.kind, r.parent_ids, r.actor_type,
-             s.version, s.tidy_requested_seq
-      FROM vault.sessions s JOIN vault.session_revisions r ON r.session_id = s.node_id`;
-    assert.equal(heads.length, 6, '노트 없는 세션은 판이 없다');
-    for (const h of heads) {
-      assert.equal(h.head_revision_id, h.id);
-      assert.deepEqual(
-        [h.revision_count, h.seq, h.kind, h.actor_type, h.version],
-        [1, 1, 'origin', 'system', 1],
-      );
-      assert.deepEqual(h.parent_ids, []);
-    }
-    const wikis = await target.sql`
-      SELECT w.revision_count, w.head_revision_id, r.id, r.seq, r.change_set_id
-      FROM vault.wikis w JOIN vault.wiki_revisions r ON r.wiki_id = w.node_id`;
-    assert.equal(wikis.length, 4);
-    for (const w of wikis) assert.deepEqual([w.revision_count, w.seq], [1, 1]);
-    for (const w of wikis) assert.equal(w.head_revision_id, w.id);
-  });
-
-  test('칸·해시·찾기용 글이 원본의 지금 판과 같다', async () => {
-    const wikis = (c: Moida) => c.sql`
-      SELECT w.node_id, w.head_text, r.sections, r.section_hashes, r.content_hash
-      FROM vault.wikis w JOIN vault.wiki_revisions r ON r.id = w.head_revision_id
-      JOIN vault.nodes n ON n.id = w.node_id WHERE n.deleted_at IS NULL ORDER BY w.node_id`;
-    assert.deepEqual([...(await wikis(target))], [...(await wikis(source))]);
-
-    const sessions = (c: Moida) => c.sql`
-      SELECT s.node_id, s.head_title, s.head_text, r.sections, r.section_hashes, r.content_hash, r.body_md
-      FROM vault.sessions s JOIN vault.session_revisions r ON r.id = s.head_revision_id
-      WHERE s.node_id <> ${seed.tricky} ORDER BY s.node_id`;
-    assert.deepEqual([...(await sessions(target))], [...(await sessions(source))]);
-  });
-
-  test('원문과 노트 없는 세션이 돌아온다 (번호 · 내용 · 해시 · 시각, 노트를 쓴 원문 번호)', async () => {
-    const texts = (c: Moida) => c.sql`
-      SELECT id, session_id, seq, text, content_hash, created_at
-      FROM vault.session_transcripts ORDER BY session_id, seq`;
-    const restored = [...(await texts(target))];
-    assert.equal(restored.length, 3);
-    assert.deepEqual(restored, [...(await texts(source))]);
-    const [by] = await target.sql`
-      SELECT array_agg(DISTINCT actor_type) AS kinds, bool_and(redactions IS NULL) AS clean
-      FROM vault.session_transcripts`;
-    assert.deepEqual([by?.kinds, by?.clean], [['system'], true]);
-    const sessions = async (c: Moida) =>
-      (
-        await c.sql`
-          SELECT node_id, head_title, head_revision_id IS NULL AS noteless, revision_count,
-                 transcript_count, noted_seq
-          FROM vault.sessions ORDER BY node_id`
-      ).filter((r) => [seed.noteless, seed.transcripted].includes(String(r.node_id)));
-    const back = await sessions(target);
-    assert.deepEqual(back, await sessions(source));
-    assert.deepEqual(
-      back.map((r) => [
-        r.node_id,
-        r.head_title,
-        r.noteless,
-        r.revision_count,
-        r.transcript_count,
-        r.noted_seq,
-      ]),
-      [
-        [seed.noteless, null, true, 0, 1, 0],
-        [seed.transcripted, '원문과 노트', false, 1, 2, 2],
-      ].sort((a, b) => String(a[0]).localeCompare(String(b[0]))),
+    assert.deepEqual([...report.counts], COUNTS);
+    assert.ok(
+      report.notes.some((n) => /회원을 다시 초대/.test(n)),
+      report.notes.join(),
     );
   });
 
-  test('칸 소제목이 글에 든 세션도 본문은 그대로다', async () => {
-    const [row] = await target.sql`
-      SELECT r.body_md, r.sections FROM vault.session_revisions r WHERE r.session_id = ${seed.tricky}`;
-    assert.ok(String(row?.body_md).includes('## 결정\n\n본문 안의 소제목'));
-    assert.equal((row?.sections as Json | undefined)?.extra, '기타 칸');
-  });
-
-  test('공개 범위와 사람이 고친 표시가 돌아온다', async () => {
-    const pins = (c: Moida) => c.sql`
-      SELECT node_id, visibility, origin, pinned_sections FROM vault.wikis ORDER BY node_id`;
-    const live = (await pins(source)).filter((r) =>
-      [seed.openWiki, seed.privateWiki, seed.aiWiki].includes(String(r.node_id)),
-    );
-    const restored = (await pins(target)).filter((r) =>
-      [seed.openWiki, seed.privateWiki, seed.aiWiki].includes(String(r.node_id)),
-    );
-    assert.deepEqual([...restored], [...live]);
-    const [session] = await target.sql`
-      SELECT pinned_sections, wiki_id FROM vault.sessions WHERE node_id = ${seed.session}`;
-    assert.deepEqual(session?.pinned_sections, ['#wiki']);
-    assert.equal(session?.wiki_id, seed.openWiki);
-    const categories = (c: Moida) => c.sql`
-      SELECT node_id, name, slug, color, description, sort, origin, pinned FROM vault.categories ORDER BY node_id`;
-    assert.deepEqual([...(await categories(target))], [...(await categories(source))]);
-  });
-
-  test('선의 출처·고정·지운 흔적이 돌아온다', async () => {
-    const edges = (c: Moida) => c.sql`
-      SELECT e.id, e.src, e.dst, e.kind, e.weight, e.origin, e.pinned, e.deleted_at, e.deleted_by_type
-      FROM vault.edges e
-      JOIN vault.nodes a ON a.id = e.src AND a.deleted_at IS NULL
-      JOIN vault.nodes b ON b.id = e.dst AND b.deleted_at IS NULL
-      ORDER BY e.id`;
-    const restored = [...(await edges(target))];
-    assert.deepEqual(restored, [...(await edges(source))]);
-    assert.ok(restored.some((e) => e.weight === 0.37 && e.pinned === true && e.origin === 'human'));
-    assert.ok(restored.some((e) => e.deleted_by_type === 'user' && e.deleted_at !== null));
+  test('id와 내용이 그대로다', async () => {
+    const items = (c: Moida) => c.sql`
+      SELECT v.item_id, v.n, v.body FROM workshop.item_versions v ORDER BY v.item_id, v.n`;
+    const restored = [...(await items(target))];
+    assert.deepEqual(restored, [...(await items(source))]);
+    assert.ok(restored.every((v) => v.item_id === seed.post));
   });
 
   test('이벤트는 하나도 남지 않는다', async () => {
     const [events] = await target.sql`
-      SELECT count(*)::int AS n FROM platform.outbox
-      WHERE topic LIKE 'vault.%' OR topic LIKE 'blog.%' OR topic LIKE 'task.%'`;
+      SELECT count(*)::int AS n FROM platform.outbox WHERE topic LIKE 'workshop.%'`;
     assert.equal(events?.n, 0);
   });
 
-  test('방문자는 공개된 wiki만 본다', async () => {
-    const { api } = target;
-    assert.equal((await api.get(`/api/wikis/${seed.privateWiki}`)).status, 404);
-    assert.equal((await api.get(`/api/wikis/${seed.openWiki}`)).status, 200);
+  test('방문자는 복원한 작업을 보지 못하고 주인은 본다', async () => {
+    const { api, owner } = target;
+    assert.notEqual((await api.get(`/api/rooms/${seed.room}`)).status, 200);
+    assert.equal((await api.get(`/api/rooms/${seed.room}`, owner)).status, 200);
   });
 
   test('비어 있지 않으면 거절한다 (미리 보기도)', async () => {
     const before = await target.rows();
     await assert.rejects(
       target.restores.preview(system, exported),
-      /빈 Moida에만 복원할 수 있어요. 지금 카테고리 2개 · wiki 4개 · 세션 7개가 있어요/,
+      /빈 Moida에만 복원할 수 있어요. 지금 작업 2개 · 기억 줄 1개 · 결과물 1개 · 결과물 버전 2개 · 댓글 1개가 있어요/,
     );
     await assert.rejects(target.restore(exported), /빈 Moida에만/);
     assert.equal(await target.rows(), before);
   });
 
-  test('다시 연결한 기기가 새 세션을 저장한다: 복원한 세션과 대화 id가 같아도 섞이지 않는다', async () => {
-    const device = await target.api.connectDevice(target.owner, 'after-restore');
-    const saved = await target.tool(device, 'save_session', {
-      request_id: randomUUID(),
-      source_session_id: seed.session,
-      tool: 'claude-code',
-      title: '복원 뒤 첫 세션',
-      did: '다시 연결했다',
-    });
-    assert.equal(saved.status, 'saved');
-    assert.notEqual(saved.session_id, seed.session);
-    const again2 = await target.tool(device, 'save_session', {
-      request_id: randomUUID(),
-      source_session_id: seed.session,
-      tool: 'claude-code',
-      title: '복원 뒤 첫 세션',
-      did: '다시 연결했고 더 했다',
-    });
-    assert.equal(again2.session_id, saved.session_id, '같은 대화는 판이 쌓인다');
-    const [added] = await target.sql`
-      SELECT revision_count FROM vault.sessions WHERE node_id = ${String(saved.session_id)}`;
-    assert.equal(added?.revision_count, 2);
-    const [row] =
-      await target.sql`SELECT revision_count FROM vault.sessions WHERE node_id = ${seed.session}`;
-    assert.equal(row?.revision_count, 1, '복원한 세션은 그대로다');
-  });
-
-  test('AI는 사람이 지운 선을 다시 만들지 못한다', async () => {
-    const [src, dst] = seed.deletedEdge;
-    const set = await target.submit(tidy, [
-      { op: 'edge.add', payload: { src, dst, kind: 'link' } },
-    ]);
-    assert.equal(set.ops[0]?.status, 'rejected');
-    assert.match(String(set.ops[0]?.reason), /사람이 지운/);
-  });
-
-  test('복원한 뒤에 고칠 수 있다: 새 판이 쌓이고 사람이 고친 칸은 AI가 덮지 못한다', async () => {
+  test('복원한 뒤에 고칠 수 있다: 결과물에 새 버전이 쌓인다', async () => {
     const { api, owner } = target;
-    const wiki = ok(await api.get(`/api/wikis/${seed.openWiki}`, owner));
-    ok(
-      await api.request('PUT', `/api/wikis/${seed.openWiki}`, owner, {
-        title: wiki.title,
-        bodyMd: `${wiki.bodyMd}\n\n더 씀`,
-        version: wiki.version,
-      }),
-    );
+    const item = ok(await api.get(`/api/room-items/${seed.post}`, owner));
+    await target.post(`/api/room-items/${seed.post}/versions`, {
+      version: item.version,
+      body: '# 셋',
+    });
     const [count] = await target.sql`
-      SELECT count(*)::int AS n FROM vault.wiki_revisions WHERE wiki_id = ${seed.openWiki}`;
-    assert.equal(count?.n, 2);
-
-    const revised = await target.submit(tidy, [
-      {
-        op: 'wiki.revise',
-        target_id: seed.openWiki,
-        base_version: 2,
-        payload: { title: wiki.title, body_md: 'AI가 통째로 덮음' },
-      },
-    ]);
-    assert.equal(revised.ops[0]?.status, 'waiting', '검토로 간다');
+      SELECT count(*)::int AS n FROM workshop.item_versions WHERE item_id = ${seed.post}`;
+    assert.equal(count?.n, 3);
   });
 });
 
@@ -770,71 +365,6 @@ describe('두 복원이 겹치면', () => {
     const failed = results.find((r) => r.status === 'rejected') as PromiseRejectedResult;
     assert.match(failed.reason.message, /빈 Moida에만/);
     assertSameFiles(await moida.files(), exported);
-  });
-});
-
-describe('다른 묶음', () => {
-  test('옛 백업: 사람이 고친 표시가 없으면 사람의 것으로 둔다', async () => {
-    const moida = await boot('old');
-    const strip = (text: string): string =>
-      text
-        .replace(/^(moida_origin|moida_pinned|moida_assets): .*\n/gm, '')
-        .replace(/^ {2}(origin|pinned): .*\n/gm, '');
-    const old = exported.map((f) =>
-      f.path.endsWith('.md') || f.path.endsWith('.yml')
-        ? ArchiveFile.text(f.path, strip(f.asText()))
-        : f,
-    );
-    await moida.restore(old);
-    const [wiki] = await moida.sql`
-      SELECT origin, pinned_sections FROM vault.wikis WHERE node_id = ${seed.aiWiki}`;
-    assert.equal(wiki?.origin, 'human');
-    assert.deepEqual(wiki?.pinned_sections, ['#title', '칸']);
-    const [session] = await moida.sql`
-      SELECT pinned_sections FROM vault.sessions WHERE node_id = ${seed.session}`;
-    assert.deepEqual(session?.pinned_sections, ['#wiki']);
-    const [category] = await moida.sql`SELECT origin, pinned FROM vault.categories LIMIT 1`;
-    assert.deepEqual([category?.origin, category?.pinned], ['human', true]);
-  });
-
-  test('없는 것을 가리키는 값은 빼고 알려 주고, 고정한 점 위치는 보기가 있을 때만 돌아온다', async () => {
-    const moida = await boot('dangling');
-    await moida.sql`
-      INSERT INTO vault.graph_views (space_id, name, audience)
-      VALUES (${await moida.spaceId}, '내 보기', 'owner')`;
-    const missing = randomUUID();
-    const graph = swap(exported, 'vault/graph.json', (t) => {
-      const parsed = JSON.parse(t) as { edges: Json[]; pinned_nodes: Json[] };
-      parsed.edges.push({ ...parsed.edges[0], moida_id: randomUUID(), src: missing });
-      parsed.pinned_nodes = [
-        { view: '내 보기', node: seed.aiWiki, x: 1.5, y: -2 },
-        { view: '없는 보기', node: seed.aiWiki, x: 3, y: 4 },
-      ];
-      return JSON.stringify(parsed);
-    });
-    const files = swap(graph, pathOf(graph, seed.session), (t) =>
-      t.replace(seed.openWiki, missing),
-    );
-    const report = await moida.restore(files);
-    assert.ok(
-      report.notes.some((n) => /고정한 점 위치 1개/.test(n)),
-      report.notes.join(),
-    );
-    const placed = JSON.parse(
-      (await moida.files()).find((f) => f.path === 'vault/graph.json')?.asText() ?? '{}',
-    ) as { pinned_nodes: Json[] };
-    assert.deepEqual(placed.pinned_nodes, [{ view: '내 보기', node: seed.aiWiki, x: 1.5, y: -2 }]);
-    assert.ok(
-      report.notes.some((n) => /끝점이 없는 선 1개/.test(n)),
-      report.notes.join(),
-    );
-    assert.ok(
-      report.notes.some((n) => /세션 1개는 도착 구역/.test(n)),
-      report.notes.join(),
-    );
-    const [session] =
-      await moida.sql`SELECT wiki_id FROM vault.sessions WHERE node_id = ${seed.session}`;
-    assert.equal(session?.wiki_id, null);
   });
 });
 
@@ -852,7 +382,7 @@ describe('moida-admin restore (표준 입력의 zip)', () => {
     const zip = zipOf(exported);
     const preview = admin(moida, [], zip);
     assert.equal(preview.status, 0, preview.stderr);
-    assert.match(preview.stdout, /들어올 내용: .*세션 7개 · 원문 3개 · 선 3개$/m);
+    assert.match(preview.stdout, /들어올 내용: 작업 2개 · .*댓글 1개$/m);
     assert.match(preview.stdout, /--apply/);
     assert.equal(await moida.rows(), 0);
 

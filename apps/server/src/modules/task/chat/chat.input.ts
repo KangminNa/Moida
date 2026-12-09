@@ -6,7 +6,7 @@ import { Chat } from './chat';
 // 대화 입력의 모양. 뜻(상대가 대표인지, 덧붙인 말의 한도)은 Chat이 검사한다.
 
 /**
- * 메시지의 참조 (refs, 2026-11-15 B): [{ kind, id }] (보관함: wiki · session · post · page · output · link)
+ * 메시지의 참조 (refs, 2026-11-15 B): [{ kind, id }] (보관함: post · page · output · link)
  * 또는 [{ kind: 'url', url, browser? }] (http · https 주소, browser면 서버 브라우저로 연다),
  * [{ kind: 'screen', siteId, tab, url, area? }] (이 화면, B3 2026-12-05 · 가리키기 U4b 2026-12-07),
  * [{ kind: 'design', id }] (이 파일: 디자인 작업의 Penpot 결과물, U4c 2026-12-07). 모양만 보고 뜻은 TaskRefs.resolve가

@@ -7,7 +7,6 @@ export interface LibraryRow {
   kind: string;
   id: string;
   title: string;
-  project: string | null;
   at: Date;
   href: string;
   url: string | null;
@@ -30,7 +29,6 @@ export class LibraryPageView {
         kind: r.kind,
         id: r.id,
         title: r.title,
-        project: r.project,
         at: r.at.toISOString(),
         href: r.href,
         url: r.url,

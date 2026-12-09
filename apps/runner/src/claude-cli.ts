@@ -1,4 +1,3 @@
-import { dirname } from 'node:path';
 import { AiProcess } from './ai-process';
 import type { AiStream, AiTool } from './ai-tool';
 import { BrowserMcp } from './browser-mcp';
@@ -11,7 +10,6 @@ import type { ExternalMcp } from './external-mcp';
 import type { Job } from './job';
 import { JobWorkspace } from './job-workspace';
 import type { LineagePlace } from './lineage-store';
-import { MemoHook } from './memo-hook';
 import type { PromptPack } from './prompt-pack';
 import type { RunnerConfig } from './runner-config';
 import type { SandboxRoom } from './sandbox-room';
@@ -86,10 +84,6 @@ export class ClaudeCli implements AiTool {
   private keep = false;
   /** 재개할 CLI 세션. 새로 시작하면 null */
   private resumeFrom: string | null = null;
-  /** 인수인계 메모를 쓰게 하는가 (작업 세션에 기록하는 일): Stop 훅을 단다 */
-  private memo = false;
-  /** 그 메모 파일 (스트림이 메모 쓰기를 알아본다) */
-  private memoFile: string | null = null;
   /** --effort가 받는 값 (Claude Code 2.1의 도움말). 모르는 값은 넘기지 않고 CLI의 기본으로 */
   static readonly EFFORTS: readonly string[] = ['low', 'medium', 'high', 'xhigh', 'max'];
 
@@ -124,24 +118,19 @@ export class ClaudeCli implements AiTool {
     this.web = runToken !== null && !this.closed;
     this.runtime = job.runtime;
     this.tools = runToken === null || job.sandboxed || this.closed ? [] : job.runtime.tools;
-    this.memo = runToken !== null && job.lineage !== null;
     this.keep = place !== null;
     this.resumeFrom = place === null ? null : (job.lineage?.resumeFrom ?? null);
-    const workspace = await JobWorkspace.open(
+    return JobWorkspace.open(
       runToken === null
         ? null
         : ClaudeCli.mcpConfig(this.mcpUrl, runToken, this.browser, this.tools, this.devtools),
-      ClaudeCli.settings(process.env.HOME, this.memo),
+      ClaudeCli.settings(process.env.HOME),
       job.skill,
       this.skillsDir,
       room,
       job.skillPackage,
       place,
-      this.memo,
     );
-    if (this.memo) await MemoHook.install(workspace.configDir);
-    this.memoFile = this.memo ? workspace.memoPath : null;
-    return workspace;
   }
 
   stream(): AiStream {
@@ -153,7 +142,6 @@ export class ClaudeCli implements AiTool {
         ...this.tools.map((t) => t.server),
       ],
       this.shell,
-      this.memoFile,
     );
   }
 
@@ -209,14 +197,13 @@ export class ClaudeCli implements AiTool {
    * 작업 폴더 밖 읽기는 물어도 답할 사람이 없어 어차피 거절되지만, deny는 묻지도 않고 권한 모드가 바뀌어도 남는다.
    * HOME은 빈 임시 폴더로 바꾸므로 `~`가 아니라 절대 경로로 적는다. 앞의 //가 절대 경로라는 표시다.
    */
-  static settings(ownerHome: string | undefined, memoHook = false): string {
+  static settings(ownerHome: string | undefined): string {
     const home = ownerHome?.replace(/\/+$/, '');
     const deny = home ? ClaudeCli.FILE_TOOLS.map((tool) => `${tool}(/${home}/**)`) : [];
     return JSON.stringify({
       permissions: { deny },
       // 쓰는 모델 (2026-11-19, Fable은 쓰지 않음): 서버 · 러너가 먼저 거절하고, 그래도 들어오면 CLI가 허락된 가장 새 모델로 바꾼다
       availableModels: ClaudeCli.MODELS,
-      ...(memoHook ? { hooks: MemoHook.settings() } : {}),
     });
   }
 
@@ -258,10 +245,6 @@ export class ClaudeCli implements AiTool {
       // 코드 러너 칸의 결과물 폴더는 저장소(작업 폴더) 밖이라 따로 열어 준다. 값을 여럿 받는 옵션이라 다음 옵션 앞에 둔다
       ...(workspace.outputsStage === null ? [] : ['--add-dir', workspace.outputsDir]),
       ...(workspace.inputsDir === null ? [] : ['--add-dir', workspace.inputsDir]),
-      // 칸의 일은 인수인계 메모를 저장소 사본 밖에 둔다 (그 밖의 일은 작업 폴더 안이라 따로 열지 않는다)
-      ...(workspace.memoPath === null || workspace.outputsStage === null
-        ? []
-        : ['--add-dir', dirname(workspace.memoPath)]),
       '--permission-mode',
       'acceptEdits',
     ];
@@ -287,13 +270,10 @@ export class ClaudeCli implements AiTool {
     ];
   }
 
-  /** memoReason: 메모가 비었을 때 Stop 훅이 막는 까닭 (지시문 틀 memo-stop). 메모를 쓰지 않는 일은 null */
   env(
     workspace: JobWorkspace,
     parent: Readonly<Record<string, string | undefined>>,
-    memoReason: string | null = null,
   ): Readonly<Record<string, string>> {
-    const memo = workspace.memoPath;
     const passed = ClaudeCli.PASSED_ENV.flatMap((name) => {
       const value = parent[name];
       return value === undefined ? [] : [[name, value] as const];
@@ -308,9 +288,6 @@ export class ClaudeCli implements AiTool {
       ...(this.apiKey
         ? { ANTHROPIC_API_KEY: this.oauthToken }
         : { CLAUDE_CODE_OAUTH_TOKEN: this.oauthToken }),
-      ...(memo === null || memoReason === null
-        ? {}
-        : { [MemoHook.FILE_ENV]: memo, [MemoHook.REASON_ENV]: memoReason }),
     };
   }
 
@@ -320,14 +297,12 @@ export class ClaudeCli implements AiTool {
     prompts: PromptPack,
     onLine: (line: string) => void,
   ): AiProcess {
-    const memo = workspace.memoPath;
-    const reason = memo === null ? null : prompts.fill('memo-stop', { path: memo });
     return new AiProcess(
       this.bin,
       this.args(workspace),
       workspace.workDir,
-      this.env(workspace, process.env, reason),
-      job.prompt(prompts, workspace.skillReady, null, workspace.outputsDir, memo),
+      this.env(workspace, process.env),
+      job.prompt(prompts, workspace.skillReady, null, workspace.outputsDir),
       onLine,
       workspace.user,
     );

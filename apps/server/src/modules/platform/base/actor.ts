@@ -7,7 +7,6 @@ export abstract class Actor {
   static readonly UPLOAD = 'upload';
   static readonly READ_PUBLIC = 'read_public';
   static readonly READ_ALL = 'read_all';
-  static readonly TIDY = 'tidy';
   static readonly WRITE = 'write';
   /** 러너: 일을 빌리고, 진행을 알리고, 끝낸다 */
   static readonly RUN = 'run';

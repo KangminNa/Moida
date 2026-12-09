@@ -14,9 +14,6 @@ import { type ChatPlaceRow, ChatUpdates } from './chat-update.policy';
 export class ChatRepository extends TableRepository<ChatRow, Chat> {
   protected readonly table = chats;
   protected readonly noun = '대화';
-  /** 콘솔이 보내는 요청 id (crypto.randomUUID). 기능 패키지는 이 모양을 쓰지 못한다 (ChatTalk.fromPlugin) */
-  static readonly CONSOLE_REQUEST =
-    '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$';
 
   protected toEntity(row: ChatRow): Chat {
     return Chat.restore(row);

@@ -1,6 +1,5 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { RuleViolation } from '../../platform';
 import type { TaskRow, TaskRunNew, TaskRunRow } from '../task.tables';
 import { RunLineage } from './run-lineage.policy';
 
@@ -8,7 +7,7 @@ import { RunLineage } from './run-lineage.policy';
 
 const NOW = new Date('2026-11-17T10:00:00Z');
 const CHAT = '0190a1b2-0000-7000-8000-000000000001';
-const RUN = '0190a1b2-0000-7000-8000-000000000002';
+const _RUN = '0190a1b2-0000-7000-8000-000000000002';
 
 function task(more: Partial<TaskRow> = {}): TaskRow {
   return {
@@ -82,16 +81,9 @@ describe('RunLineage', () => {
     assert.equal(RunLineage.of(sub), `task:${sub.id}`, '하위 작업은 그 작업마다');
   });
 
-  test('기록하지 않는 일: 에이전트 없는 일 · 세션 정리', () => {
-    for (const kind of ['ai_test', 'ai_signin', 'session_note', 'tool_check'])
+  test('기록하지 않는 일: 에이전트 없는 일', () => {
+    for (const kind of ['ai_test', 'ai_signin', 'tool_check'])
       assert.equal(RunLineage.of(task({ kind, agent_id: null })), null, kind);
-    assert.equal(RunLineage.of(task({ kind: 'tidy_session' })), null);
-  });
-
-  test('작업 세션: 맨 위 작업의 대화 · 그 작업', () => {
-    assert.equal(RunLineage.flowOf(task({ payload: { chat: { chatId: CHAT } } })), `chat:${CHAT}`);
-    const root = task();
-    assert.equal(RunLineage.flowOf(root), `task:${root.id}`);
   });
 
   test('세션 파일을 남기는 일: 브라우저 · 샌드박스 일은 아니다', () => {
@@ -110,47 +102,5 @@ describe('RunLineage', () => {
     assert.equal(RunLineage.resumeOf(now, run({ runner_id: 'runner-2' }), true), null, '다른 러너');
     assert.equal(RunLineage.resumeOf(now, run({ agent_revision: 4 }), true), null, '설정이 바뀜');
     assert.equal(RunLineage.resumeOf(now, run({ agent_id: 'agent-2' }), true), null);
-  });
-
-  test('기록을 올릴 수 있는 작업: 그 러너가 잡았고 진행 중이거나 기다리며 점유 시간이 남았다', () => {
-    RunLineage.assertRecordable(task(), 'runner-1', NOW);
-    RunLineage.assertRecordable(
-      task({ status: 'waiting', wait_reason: 'subtasks' }),
-      'runner-1',
-      NOW,
-    );
-    const refused = [
-      task({ leased_by: 'runner-2' }),
-      task({ status: 'done' }),
-      task({ status: 'queued' }),
-      task({ lease_until: new Date(NOW.getTime() - 1) }),
-      task({ lease_until: null }),
-    ];
-    for (const t of refused)
-      assert.throws(() => RunLineage.assertRecordable(t, 'runner-1', NOW), RuleViolation);
-  });
-
-  test('끝난 요청 (S2): 완료면 정리, 실패 · 취소면 원문으로만, 대화는 가라앉고 카드를 기다리지 않을 때만', () => {
-    const chat = { chat: { chatId: 'c1' } };
-    const cases: [Partial<TaskRow>, boolean, boolean, boolean | null][] = [
-      [{ status: 'done' }, true, false, true],
-      [{ status: 'failed' }, true, false, false],
-      [{ status: 'cancelled' }, true, false, false],
-      [{ status: 'running' }, true, false, null],
-      [{ status: 'done' }, false, false, null],
-      [{ status: 'done', parent_id: 'top' }, true, false, null],
-      [{ status: 'done', payload: chat }, true, true, null],
-      [{ status: 'done', payload: chat }, true, false, true],
-      [{ status: 'done' }, true, true, true],
-    ];
-    for (const [more, recorded, open, want] of cases)
-      assert.equal(RunLineage.settledOf(task(more), recorded, open), want, JSON.stringify(more));
-    assert.equal(RunLineage.flowOf(task({ payload: chat })), RunLineage.chatFlow('c1'));
-    assert.deepEqual(
-      ['approved', 'rejected', 'cancelled', 'revision_requested', 'pending'].map((s) =>
-        RunLineage.settledCard(s),
-      ),
-      [true, false, false, null, null],
-    );
   });
 });

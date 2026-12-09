@@ -44,10 +44,9 @@ describe('BasketItem.linkOf', () => {
 
 describe('AddBasketItemInput', () => {
   test('종류마다 필요한 칸', () => {
-    assert.equal(problems({ kind: 'session', refId }).size, 0);
     assert.equal(problems({ kind: 'link', url: 'https://example.com' }).size, 0);
     assert.equal(problems({ kind: 'note', note: '메모' }).size, 0);
-    assert.ok(problems({ kind: 'session' }).has('refId'));
+    assert.ok(problems({ kind: 'session', refId }).has('kind'), '세션 소재는 없앴다 (2026-12-09)');
     assert.ok(problems({ kind: 'post', refId }).has('kind'), '글 소재는 없앴다 (2026-12-02)');
     assert.ok(problems({ kind: 'link' }).has('url'));
     assert.ok(problems({ kind: 'link', url: 'javascript:alert(1)' }).has('url'));
@@ -71,6 +70,5 @@ describe('AddBasketItemInput', () => {
     });
     assert.equal(input.fields.note, '메모');
     assert.equal(input.fields.url, null);
-    assert.equal(input.fields.ref_id, null);
   });
 });

@@ -53,6 +53,24 @@ export class ClaudeSettings {
     return true;
   }
 
+  /** 그 이벤트에서 우리 스크립트의 훅을 뺀다 (훅이 비는 묶음 · 이벤트도). 뺐으면 true */
+  removeHook(settings: Record<string, unknown>, event: string, script: string): boolean {
+    const hooks = settings.hooks as Record<string, unknown> | undefined;
+    const groups = hooks?.[event];
+    if (!hooks || !Array.isArray(groups) || !this.hasHook(settings, event, script)) return false;
+    const kept = groups.flatMap((group) => {
+      const list = (group as { hooks?: unknown }).hooks;
+      if (!Array.isArray(list)) return [group];
+      const left = list.filter(
+        (h) => !ClaudeSettings.ours((h as { command?: unknown }).command, script),
+      );
+      return left.length === 0 ? [] : [{ ...(group as object), hooks: left }];
+    });
+    if (kept.length > 0) hooks[event] = kept;
+    else delete hooks[event];
+    return true;
+  }
+
   /** 우리 스크립트를 부르는 명령인가. 옛 이름의 스크립트(cairn-news.mjs …, 2026-11-28 이름 cairn → moida 전에 건 훅)도
    *  우리 것으로 본다: 다시 연결하면 그 훅의 명령을 새 스크립트로 바꿔 둘이 함께 돌지 않게 */
   static ours(command: unknown, script: string): boolean {

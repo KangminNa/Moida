@@ -7,7 +7,6 @@ import {
   LibraryQuery,
   LibraryTrashService,
   PluginApprovals,
-  PluginChats,
   SecretRotation,
 } from '../platform';
 import { AgentController } from './agent/agent.api';
@@ -28,7 +27,6 @@ import { ChatController } from './chat/chat.api';
 import { ChatCardHandler } from './chat/chat-card.handler';
 import { ChatContinueHandler } from './chat/chat-continue.handler';
 import { ChatResultHandler } from './chat/chat-result.handler';
-import { ChatTalk } from './chat/chat-talk';
 import { ChatUpdateHandler } from './chat/chat-update.handler';
 import { ConfigTrialQuery } from './config-trial/config-trial.query';
 import { ExternalToolController } from './external-tool/external-tool.api';
@@ -59,8 +57,6 @@ import { ScheduleFollowHandler } from './schedule/schedule-follow.handler';
 import { SettingApplyHandler } from './setting-change/setting-apply.handler';
 import { SettingQuery } from './setting-change/setting-change.query';
 import { SettingChangeService } from './setting-change/setting-change.service';
-import { AgentlessService } from './task/agentless.service';
-import { AgentlessRequestHandler } from './task/agentless-request.handler';
 import { LeadTalkService } from './task/lead-talk.service';
 import { LeaseJob } from './task/lease.job';
 import { MaterialReachQuery } from './task/material-reach.query';
@@ -132,8 +128,6 @@ import { LinkPreviewController } from './web/link-preview.api';
     TaskTools,
     ...TaskTools.PROVIDERS,
     TaskRequestedHandler,
-    AgentlessRequestHandler,
-    AgentlessService,
     InboxQuery,
     SubtaskSettledHandler,
     SubtaskService,
@@ -254,14 +248,12 @@ export class TaskModule implements OnModuleInit {
     private readonly blobs: BlobStore,
     private readonly outputs: OutputQuery,
     private readonly leaseChecks: Leases,
-    private readonly pluginChats: PluginChats,
     private readonly pluginApprovals: PluginApprovals,
     private readonly tasks: TaskQuery,
     private readonly chatResults: ChatResultHandler,
     private readonly verdicts: VerdictHandler,
     private readonly chatCards: ChatCardHandler,
     private readonly chatContinues: ChatContinueHandler,
-    private readonly agentless: AgentlessRequestHandler,
     private readonly library: LibraryQuery,
     private readonly libraryTrash: LibraryTrashService,
     private readonly outputService: OutputService,
@@ -277,7 +269,6 @@ export class TaskModule implements OnModuleInit {
   onModuleInit(): void {
     EventCatalog.define('task', events);
     this.workers.on(Task.REQUESTED, this.requested);
-    this.workers.on(AgentlessRequestHandler.TOPIC, this.agentless);
     this.workers.on(Task.CHANGED, this.settled);
     this.workers.on(Task.CHANGED, this.chatUpdates);
     for (const topic of ChatResultHandler.TOPICS) this.workers.on(topic, this.chatResults);
@@ -306,15 +297,6 @@ export class TaskModule implements OnModuleInit {
     this.workers.due(this.outputPurge);
     // 기능 패키지의 도구(code-github의 code_credential 등)가 묻는 임대 확인
     this.leaseChecks.register((actor, id) => this.tasks.leasedWork(actor, id));
-    this.leaseChecks.registerRecord((actor, id) => this.tasks.recordTarget(actor, id));
-    // S2: 작업 세션의 요청이 끝났는지 (vault가 끝난 요청만 wiki로 정리한다)
-    this.leaseChecks.registerSettled((actor, spaceId, id, card) =>
-      this.tasks.settledFlow(actor, spaceId, id, card),
-    );
-    // 기능 패키지의 대화 입구 (플러그인 API 0.10, 텔레그램): 패키지의 트랜잭션에서 관리자의 대화에 말을 넣는다
-    this.pluginChats.register((sql, spaceId, chatId, requestId, text) =>
-      new ChatTalk(sql).fromPlugin(spaceId, chatId, requestId, text, new Date()),
-    );
     // 닫힌 대상의 결재 거두기 (플러그인 API 0.21): 패키지가 스스로 닫은 대상(붙잡은 클릭 등)의 기다리는 결재를 취소만 한다
     this.pluginApprovals.register((sql) => new ApprovalWithdraw(sql));
     // 결과물이 가리키는 파일: 쓰는 동안 platform이 지우지 않게

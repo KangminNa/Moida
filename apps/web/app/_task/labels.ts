@@ -132,7 +132,7 @@ export const TARGET_LABELS: Record<string, string> = {
   goal: '목표',
   menu: '블로그 메뉴',
   app: '앱',
-  /** 새로 만들기, 또는 공간에 하나인 설정(알림 · 사이트 · 세션 정리 …)의 바꾸기 (2026-11-15 D) */
+  /** 새로 만들기, 또는 공간에 하나인 설정(알림 · 사이트 …)의 바꾸기 (2026-11-15 D) */
   space: '공간',
   code_github_ask: '코드 작업 요청',
   code_github_repo_ask: '저장소 요청',
@@ -161,8 +161,6 @@ export const EFFORT_LABELS: Record<string, string> = {
 
 /** 참조의 종류 (보관함의 종류 · 주소) */
 export const REF_KINDS: Record<string, string> = {
-  wiki: '위키',
-  session: '세션',
   post: '글',
   page: '페이지',
   output: '결과물',

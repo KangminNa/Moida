@@ -94,8 +94,6 @@ class JobRef {
       private: this.hidden,
       id: this.id ?? '',
       url: this.url ?? '',
-      wiki: kind === 'wiki',
-      session: kind === 'session',
       file: kind === 'output' && filesHere,
       handoff: kind === 'output' && !filesHere && photo === null,
       // 이 화면 (B3, 2026-12-05): 관리자가 보던 서버 브라우저의 탭. 브라우저 담당에게 넘기면 그 탭에서 이어 한다
@@ -111,8 +109,8 @@ class JobRef {
   }
 }
 
-// 관리자가 대화에 넣은 참조 (2026-11-15 B, payload.refs): 위키 · 세션 · 결과물 · 스크랩 · 페이지 · 주소 (글은 2026-12-02부터 앱 표의 줄이라 참조가 아니다).
-// 서버가 이 일의 작업 토큰에 읽기 허락으로 봉인했으니 AI는 도구(get_wiki · get_session · read_url)로 읽는다.
+// 관리자가 대화에 넣은 참조 (2026-11-15 B, payload.refs): 결과물 · 스크랩 · 페이지 · 주소 · 화면 · 디자인 파일.
+// 위키 · 세션 참조는 vault와 함께 없앴다 (2026-12-09). 주소는 AI가 read_url로 읽는다.
 // 결과물 파일은 칸의 만들기 일에서만 inputs/로 받아 둔다 (MakeStage). 그 밖의 일에서는 이름만 보인다
 // (비공개 참조는 위임으로 셸 있는 담당에게 넘기지 못한다: 서버의 TaskRefs.handOn).
 // 사진(image)은 칸 밖의 일이 work/photos/에 받아 AI CLI가 직접 본다 (JobPhotos, 대화에 사진 넣기 ②-b).

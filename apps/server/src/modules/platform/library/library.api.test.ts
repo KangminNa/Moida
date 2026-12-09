@@ -4,7 +4,7 @@ import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { OutboxWorker } from '../worker/outbox-worker';
 
-// 보관함 (2차 5단계): 결과물 · 페이지 · 읽은 글 · 세션 · 위키를 한 목록으로 (블로그 글은 2026-12-02 Moida 2 S5c부터 앱 표의 줄이라 없다). 모듈마다 자기 읽기를 등록하고
+// 보관함 (2차 5단계): 결과물 · 읽은 글을 한 목록으로 (세션 · 위키는 2026-12-09에 vault와 함께 없앴다). 모듈마다 자기 읽기를 등록하고
 // platform이 시간순으로 모은다. 주인만 (비공개가 섞인다)
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
@@ -13,7 +13,6 @@ type Json = Record<string, any>;
 let api: ApiClient;
 let owner: TestUser;
 let writer: string;
-let collector: string;
 const mark = randomUUID().slice(0, 8);
 const made: Json = {};
 
@@ -35,7 +34,6 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   writer = await api.writeDevice(owner, `library-writer-${mark}`);
-  collector = await api.connectDevice(owner, `library-collector-${mark}`, 'collect');
   made.link = ok(
     await api.request('POST', '/api/basket/items', owner, {
       requestId: randomUUID(),
@@ -45,26 +43,6 @@ before(async () => {
     }),
     201,
   );
-  made.wiki = ok(
-    await api.request('POST', '/api/wikis', owner, {
-      requestId: randomUUID(),
-      title: `위키 ${mark}`,
-      bodyMd: '## 칸\n\n내용',
-    }),
-    201,
-  );
-  const saved = await api.mcp(collector, 'tools/call', {
-    name: 'save_transcript',
-    arguments: {
-      request_id: randomUUID(),
-      tool: 'claude-code',
-      source_session_id: `lib-${mark}`,
-      project: `proj-${mark}`,
-      title: `세션 ${mark}`,
-      text: '## 사람\n보관함 만들기',
-    },
-  });
-  made.session = (saved.json().result as Json).structuredContent;
   const upload = await fetch(
     `${api.baseUrl}/api/outputs/files?name=${encodeURIComponent(`결과물 ${mark}.csv`)}`,
     {
@@ -97,33 +75,19 @@ describe('보관함 (GET /api/library)', () => {
   test('종류와 상관없이 최근 것부터, 종류마다 콘솔 주소 · 바깥 주소', async () => {
     const items = mine((await library()).items);
     const kinds = items.map((i) => i.kind);
-    assert.deepEqual(
-      [...kinds].sort(),
-      ['link', 'output', 'session', 'wiki'],
-      '이 시험이 만든 네 종류',
-    );
-    assert.deepEqual(kinds, ['output', 'session', 'wiki', 'link'], '나중에 만든 것부터');
+    assert.deepEqual(kinds, ['output', 'link'], '나중에 만든 것부터');
     const byKind = Object.fromEntries(items.map((i) => [i.kind, i]));
     assert.deepEqual(
       [byKind.link.href, byKind.link.url],
       ['/admin/library/basket', `https://example.com/${mark}`],
     );
-    assert.equal(byKind.wiki.href, `/admin/wiki?wiki=${made.wiki.id}`);
-    assert.deepEqual(
-      [byKind.session.href, byKind.session.project],
-      [`/admin/sessions?session=${made.session.session_id}`, `proj-${mark}`],
-    );
     assert.equal(byKind.output.href, '/admin/library/outputs', '작업 없이 올린 결과물');
   });
 
-  test('종류 · 프로젝트로 거른다 (프로젝트를 아는 종류는 세션뿐)', async () => {
-    const wikis = (await library('kind=wiki')).items;
-    assert.ok(wikis.length > 0 && wikis.every((i) => i.kind === 'wiki'));
-    const inProject = (await library(`project=proj-${mark}`)).items;
-    assert.deepEqual(
-      inProject.map((i) => [i.kind, i.title]),
-      [['session', `세션 ${mark}`]],
-    );
+  test('종류로 거른다', async () => {
+    const outputs = (await library('kind=output')).items;
+    assert.ok(outputs.length > 0 && outputs.every((i) => i.kind === 'output'));
+    assert.equal('project' in (outputs[0] ?? {}), false, '프로젝트 거르기는 세션과 함께 없앴다');
   });
 
   test('기간으로 거르고, 한 쪽(30개)이 넘으면 next로 이어 읽는다', async () => {
@@ -155,7 +119,7 @@ describe('보관함 (GET /api/library)', () => {
 
 describe('보관함 일괄 지우기 (POST /api/library/trash, 2026-11-23)', () => {
   test('방문자 · write 기기는 지우지 못한다', async () => {
-    const body = { items: [{ kind: 'wiki', id: made.wiki.id }] };
+    const body = { items: [{ kind: 'output', id: made.output.id }] };
     assert.equal(
       (await api.request('POST', '/api/library/trash', TestUser.visitor, body)).status,
       403,
@@ -166,25 +130,21 @@ describe('보관함 일괄 지우기 (POST /api/library/trash, 2026-11-23)', () 
     assert.ok([401, 403].includes(res.status), res.text);
   });
 
-  test('고른 줄을 종류마다 휴지통으로: 위키 · 세션 · 결과물은 휴지통, 스크랩은 바로, 페이지는 그 화면에서', async () => {
+  test('고른 줄을 종류마다 휴지통으로: 결과물은 휴지통, 스크랩은 바로, 모르는 종류는 넘긴다', async () => {
     const items = [
-      { kind: 'wiki', id: made.wiki.id },
-      { kind: 'session', id: made.session.session_id },
       { kind: 'output', id: made.output.id },
       { kind: 'link', id: made.link.id },
       { kind: 'link', id: made.link.id },
       { kind: 'page', id: randomUUID() },
     ];
     const done = ok(await api.request('POST', '/api/library/trash', owner, { items }));
-    assert.deepEqual(done, { trashed: 4, skipped: ['page'] }, '같은 줄은 한 번, 페이지는 넘긴다');
+    assert.deepEqual(done, { trashed: 2, skipped: ['page'] }, '같은 줄은 한 번, 페이지는 넘긴다');
     assert.deepEqual(
       mine((await library()).items).filter((i) => i.title.endsWith(mark)),
       [],
     );
     const again = ok(await api.request('POST', '/api/library/trash', owner, { items }));
     assert.equal(again.trashed, 0, '이미 휴지통에 있으면 세지 않는다');
-    const trash = JSON.stringify(ok(await api.get('/api/wikis/trash', owner)));
-    assert.ok(trash.includes(made.wiki.id), '위키는 휴지통에 있다 (되살릴 수 있다)');
     assert.equal(
       (await api.request('POST', '/api/library/trash', owner, { items: [] })).status,
       400,

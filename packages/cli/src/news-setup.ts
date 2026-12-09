@@ -27,8 +27,11 @@ export class NewsState extends DeviceState {
 // moida connect의 소식 단계 (2차 1-3, Claude Code만): 소식 기기(소식 읽기만) · 훅 · 상태 줄.
 //   ~/.claude/settings.json    UserPromptSubmit 훅을 더하고(있던 훅은 그대로), 상태 줄이 없을 때만 건다
 // 훅 · 상태 줄은 ~/.moida/bin/moida-news.mjs (기기 · 스크립트 · 열쇠 파일은 DeviceSetup).
+// 없앤 세션 저장(2026-12-09)이 남긴 SessionEnd 훅 · 열쇠 · 못 올린 세션도 여기서 지운다 (스크립트는 MoidaHome이 이미 지웠다).
 export class NewsSetup extends DeviceSetup {
   private static readonly SCRIPT = 'moida-news.mjs';
+  private static readonly RETIRED_EVENT = 'SessionEnd';
+  private static readonly RETIRED_SCRIPT = 'moida-collect.mjs';
   private static readonly EVENT = 'UserPromptSubmit';
   /** Claude Code가 훅을 기다리는 시간(초). 스크립트는 2초 안에 스스로 끝낸다 */
   private static readonly HOOK_SECONDS = 5;
@@ -49,6 +52,7 @@ export class NewsSetup extends DeviceSetup {
       NewsSetup.HOOK_SECONDS,
     );
     const statusLine = this.addStatusLine(settings);
+    const retired = this.retireCollect(settings);
     t.done(hookAdded ? '훅 · 말을 걸 때마다 팀 소식을 덧붙여요' : '훅 · 이미 있음');
     if (statusLine === 'other') {
       t.say(
@@ -56,7 +60,19 @@ export class NewsSetup extends DeviceSetup {
       );
       t.say(`  ${this.command('status')}`);
     } else t.done(statusLine === 'added' ? '상태 줄 · Moida · 진행 · 소식' : '상태 줄 · 이미 있음');
-    return hookAdded || statusLine === 'added';
+    return hookAdded || statusLine === 'added' || retired;
+  }
+
+  /** 없앤 세션 저장의 훅 · 열쇠를 지운다. 설정을 바꿨으면 true */
+  private retireCollect(settings: Record<string, unknown>): boolean {
+    const hook = this.settings.removeHook(
+      settings,
+      NewsSetup.RETIRED_EVENT,
+      NewsSetup.RETIRED_SCRIPT,
+    );
+    const key = this.home.retireCollect();
+    if (hook || key) this.terminal.done('이제 쓰지 않는 세션 저장 훅 · 기기 열쇠 지움');
+    return hook;
   }
 
   state(): NewsState {

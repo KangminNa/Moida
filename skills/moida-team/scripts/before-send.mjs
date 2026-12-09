@@ -9,11 +9,12 @@
 //   found    찾은 비밀값의 종류와 수 [{ kind, count }]. 값 자체는 찍지 않는다
 //   project  지금 폴더의 git 주소로 정한 프로젝트 (github.com/<owner>/<repo>, 서버 · 소식 훅과 같은 규칙). 없으면 null
 //   site     이 스킬을 넣은 블로그 주소 (moida connect가 .moida.json에 적은 값). 없으면 null
-// 무늬는 moida-save의 scripts/secrets.mjs를 함께 쓴다 (moida connect가 두 스킬을 같은 폴더에 넣는다). Node 내장 모듈만 쓴다.
+// 무늬는 같은 폴더의 secrets.mjs. Node 내장 모듈만 쓴다.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { fileURLToPath } from 'node:url';
+import { redact } from './secrets.mjs';
 
 const skillDir = dirname(dirname(fileURLToPath(import.meta.url)));
 const PROJECT = /^[a-z0-9.-]+(\/[a-z0-9._-]+){2,}$/;
@@ -62,15 +63,8 @@ function site() {
   }
 }
 
-async function main() {
+function main() {
   // 지우는 순서대로 센다 (앞 무늬가 지운 자리를 뒤 무늬가 다시 세지 않게: sk-ant-…는 Anthropic 키 하나)
-  const { redact } = await import(
-    pathToFileURL(join(skillDir, '..', 'moida-save', 'scripts', 'secrets.mjs')).href
-  ).catch(() => {
-    throw new Error(
-      'moida-save 스킬의 secrets.mjs가 없어요. moida connect로 스킬을 다시 넣어 주세요',
-    );
-  });
   const counts = new Map();
   for (const kind of redact(readFileSync(0, 'utf8')).found)
     counts.set(kind, (counts.get(kind) ?? 0) + 1);
@@ -80,4 +74,4 @@ async function main() {
   if (!result.ok) process.exitCode = 1;
 }
 
-if (process.argv[1] === fileURLToPath(import.meta.url)) await main();
+if (process.argv[1] === fileURLToPath(import.meta.url)) main();

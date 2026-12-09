@@ -1,6 +1,6 @@
 # Moida 작업 규칙
 
-내 서버 하나에서 도는 Personal AI OS. 흩어진 AI 세션을 모아 지식으로 키우고, Moda 에이전트가 디자인(Penpot) · 코드 · 영상(HyperFrames) 팀을 굴려 프로젝트를 만든다.
+내 서버 하나에서 도는 Personal AI OS. Moda 에이전트가 디자인(Penpot) · 코드 · 영상(HyperFrames) 팀을 굴려 프로젝트를 만든다.
 배경·범위·단계·결정은 [docs/기획서.md](docs/기획서.md),
 DB는 [docs/테이블설계.md](docs/테이블설계.md), 서버 코드 구조는 [docs/객체설계.md](docs/객체설계.md), API는 [docs/API설계.md](docs/API설계.md).
 진행 중인 리팩토링과 남은 일은 [docs/리팩토링계획.md](docs/리팩토링계획.md) (13장이 지금 상태).
@@ -8,12 +8,12 @@ DB는 [docs/테이블설계.md](docs/테이블설계.md), 서버 코드 구조�
 
 ## 지금 단계
 
-단계 계획(기획서 10장) 1~7단계와 그 뒤의 2차 · Moida 2~4를 만들었다. 단계마다의 기록은 [docs/지나온단계.md](docs/지나온단계.md)에 있다. 지금 모양 (2026-12-08):
+단계 계획(기획서 10장) 1~7단계와 그 뒤의 2차 · Moida 2~4를 만들었다. 단계마다의 기록은 [docs/지나온단계.md](docs/지나온단계.md)에 있다. 지금 모양 (2026-12-09):
 
 - **프로젝트가 첫 화면이다.** 콘솔에서 Moda 에이전트와 대화하면 그 대화가 프로젝트가 되고, Moda가 열두 역할 에이전트(`task/agent-roles.json`)에게 디자인(Penpot) · 코드(GitHub PR) · 브라우저 작업(workshop의 작업)을 맡긴다. 사람은 결과를 승인만 한다.
 - 대화의 결과는 검토 루프(기계 검사 → 검토 점수 → Moda 판단, 기본 3회차)를 거친다. 사람에게는 마지막 회차의 답 · 결과물만 보인다.
-- 보관함(세션 · wiki), 스케줄 · 알림, 작업 기억, 디자인 작업의 Penpot 사람 칸(함께 하는 사람은 Penpot 자체 계정, 2026-12-09), 바깥 연결(`/api/ext/v1/runs`), 백업 zip이 있다.
-- 그만두고 코드를 지운 것: 스토어 · 앱 플랫폼 · 앱 함수 · 커뮤니티 · `/pages`(2026-12-05), 검색 · 뉴스레터 · 발행(2026-12-06), 팀 · 목표 나무 · 목표 실행(2026-11-21 ~ 28). 남아 있던 표 · 스키마(app · community · search, 회원 · 발행 표)는 2026-12-09에 지웠다(`20261209200000_drop_retired`). 8단계(연동 · SNS)는 하지 않는다.
+- 보관함(스크랩 · 결과물), 스케줄 · 알림, 작업 기억, 디자인 작업의 Penpot 사람 칸(함께 하는 사람은 Penpot 자체 계정, 2026-12-09), 바깥 연결(`/api/ext/v1/runs`), 백업 zip이 있다.
+- 그만두고 코드를 지운 것: 스토어 · 앱 플랫폼 · 앱 함수 · 커뮤니티 · `/pages`(2026-12-05), 검색 · 뉴스레터 · 발행(2026-12-06), 팀 · 목표 나무 · 목표 실행(2026-11-21 ~ 28). 남아 있던 표 · 스키마(app · community · search, 회원 · 발행 표)는 2026-12-09에 지웠다(`20261209200000_drop_retired`). 세션 모으기 · wiki · 그래프 · 세션 정리 · 실행 기록(스키마 vault)도 2026-12-09에 지웠다(`20261209210000_drop_vault`): 에이전트는 대화 기록 · 계획 · 진행 장부 · 작업 기억으로 일을 잇는다. 8단계(연동 · SNS)는 하지 않는다.
 - 남은 확인은 실제 환경(진짜 AI · GitHub · Penpot MCP · 칸 이미지 빌드 · 폰 푸시)과 배포 서버다.
 - 새 단계는 늘 인터페이스를 먼저 승인받고 만든다. 끝나면 [docs/지나온단계.md](docs/지나온단계.md)에 한 문단, 기획서에 결정 한 줄을 더한다.
 
@@ -26,16 +26,16 @@ apps/server/   NestJS. src/modules/<모듈>/ (platform · account · vault · ta
 apps/web/      Next.js (App Router). app/(blog)/ 공개 화면, app/admin/<메뉴>/ 콘솔, app/_task/ 작업·결재·에이전트 공용
 apps/runner/   러너. 서버에서 일을 빌려 AI CLI로 처리한다. MCP로만 서버와 이야기하고 DB에 닿지 않는다 (서버 러너의 첫 연결만 REST)
 apps/egress/   나가는 프록시. 코드 러너 칸은 허용 목록(egress/allow.txt)의 호스트로만 HTTPS 터널을 연다 (docs/코드작업.md)
-apps/extension/ 브라우저 확장 (Chrome MV3, 번들러 없음). 웹 AI 대화 모으기 · 페이지 보관 · 맡기기 · 결재 배지. OAuth scope=extension으로 연결하고 MCP로만 서버와 이야기한다
+apps/extension/ 브라우저 확장 (Chrome MV3, 번들러 없음). 페이지 보관 · 맡기기 · 결재 배지. OAuth scope=extension으로 연결하고 MCP로만 서버와 이야기한다
 db/            DB 이미지(Postgres 17 + pgvector + pg_bigm)와 SQL 마이그레이션(dbmate)
-packages/cli/  연결 명령 moida connect · status (스킬 넣기 + MCP 등록 + 로그인 + 소식 · 세션 저장 훅). 배포 전에는 pnpm moida
-plugins/       플러그인 (browser-tabs · code-github · email · messenger-telegram. web-search · map은 2026-12-05에 지웠다: 웹 검색은 CLI 내장 검색. sync-github(GitHub 동기화)는 2026-12-06에 지웠다: 백업은 zip). 규칙은 plugins/CLAUDE.md, 객체설계 12장
+packages/cli/  연결 명령 moida connect · status (스킬 넣기 + MCP 등록 + 로그인 + 소식 훅). 배포 전에는 pnpm moida
+plugins/       플러그인 (browser-tabs · code-github · email. messenger-telegram은 2026-12-09에 지웠다. web-search · map은 2026-12-05에 지웠다: 웹 검색은 CLI 내장 검색. sync-github(GitHub 동기화)는 2026-12-06에 지웠다: 백업은 zip). 규칙은 plugins/CLAUDE.md, 객체설계 12장
 scripts/       모듈 경계 검사, 구조 검사, 규칙 검사(+ 예외 목록 ratchet.json), 묶음 생성기(templates/), 플러그인 화면 맞추기
-skills/        AI 도구와 러너의 스킬 (moida-save · moida-recall · moida-team, 러너 전용 moida-work(general 일) · moida-tidy · moida-browse · moida-code · moida-make, 지시문 틀 moida-runner). 도구 입력 모양을 바꾸면 스킬도 함께 고친다
+skills/        AI 도구와 러너의 스킬 (moida-team, 러너 전용 moida-work(general 일) · moida-browse · moida-code · moida-code-review · moida-make · moida-room-design · moida-room-review · moida-room-retro, 지시문 틀 moida-runner). 도구 입력 모양을 바꾸면 스킬도 함께 고친다
                AI에게 가는 지시문의 글은 코드가 아니라 moida-runner의 틀(references/prompts*.md, 주제마다 파일 하나)에 둔다 (러너 PromptPack · 서버 PromptTemplates가 채운다)
                러너 스킬은 저장소 판이고, 콘솔(스킬 메뉴)에서 그 위에 판을 쌓으면 서버가 일과 함께 그 판을 보낸다
                앱(ChatGPT·Claude)용 zip은 서버가 여기서 만든다(api/skills). 스크립트 테스트는 packages/cli
-docs/          기획 문서 (운영(Moida 2 설계 원본) · 기획서 · 서브 나 · 스토어 · 테이블 설계 · 객체 설계 · API 설계 · 보관 형식 · 브라우저 · 코드 작업 · 바깥 연결 · MCP · wiki 점수 · 정비 · 지나온 단계 · task 모듈 자세히)
+docs/          기획 문서 (운영(Moida 2 설계 원본) · 기획서 · 서브 나 · 스토어 · 테이블 설계 · 객체 설계 · API 설계 · 보관 형식 · 브라우저 · 코드 작업 · 바깥 연결 · MCP · 정비 · 지나온 단계 · task 모듈 자세히)
 ```
 
 ## 명령어
@@ -66,13 +66,13 @@ docs/          기획 문서 (운영(Moida 2 설계 원본) · 기획서 · 서�
 ## 바꾸지 않는 원칙
 
 1. **원본은 Postgres.** md는 내보내기 형식이다.
-2. **들어온 정보는 버리지 않는다.** 세션·글은 판(revision)을 추가만 한다. 판 테이블은 트리거로 UPDATE·DELETE를 막는다.
+2. **들어온 정보는 버리지 않는다.** 결과물 · 에이전트 설정은 판(revision · 버전)을 추가만 한다. 판 테이블은 트리거로 UPDATE·DELETE를 막는다.
    예외: 탈퇴한 커뮤니티 회원의 개인정보는 지운다 (개인정보보호법, 2026-11-19).
    예외: 글 ↔ wiki 연결과 그 사본(글의 대표 · 참고 wiki, vault의 글 자리 · 앱 공개 여부 사본)은 기록 없이 지웠다 (2026-12-01, 원칙 4를 바꾸며).
    예외: 그만둔 기능의 표(스키마 app · community · search, 회원 · 회원 세션 · 약관, 작업장 회원 · 요청 · 토큰 · Penpot 회원 · 발행, 이메일 플러그인의 앱 메일 표)는 새로 세팅하며 지웠다 (2026-12-09).
+   예외: 세션 모으기 · wiki를 그만두며 스키마 vault(세션 · wiki · 그래프 · 실행 기록)와 스크랩의 세션 소재를 지웠다 (2026-12-09).
 3. **사람이 정한 것이 우선.** AI는 사람이 고친 칸·연결을 덮지 않고 제안(proposal)으로 남긴다.
-4. **wiki와 작업 결과물은 따로 관리한다.** wiki는 원본 자료(세션)를 정리한 참고 자료일 뿐, 작업의 결과물과 잇지 않는다.
-   vault와 workshop은 서로 의존하지 않고 두 스키마 사이에 외래키를 두지 않는다. 그래프는 wiki · 세션만 (기획서 9장 2026-12-01, 뉴스레터를 지우며 2026-12-06)
+4. **스크랩과 작업 결과물은 따로 관리한다.** vault(스크랩)와 workshop은 서로 의존하지 않고 두 스키마 사이에 외래키를 두지 않는다 (기획서 9장 2026-12-01, wiki를 지우며 2026-12-09)
 5. **비공개가 기본.** 공개 여부는 서버에서 거른 뒤에 순위·개수를 계산한다.
 6. **서버 본체에는 AI가 없다.** AI 일은 러너(서버의 별도 컨테이너, 내 컴퓨터)나 사용자의 AI 도구가 MCP로 일거리를 빌려 가서 한다.
 7. **위험한 동작은 결재 뒤에 실행한다.** 발행, 전송, 삭제는 AI가 직접 하지 못한다.
@@ -120,4 +120,4 @@ docs/          기획 문서 (운영(Moida 2 설계 원본) · 기획서 · 서�
    승인 전에는 구현 코드를 쓰지 않는다.
 3. 작게 만들고 `pnpm check`, 필요하면 `pnpm dev`로 실제 동작을 확인한다.
 4. 결정이 바뀌면 `docs/기획서.md`의 결정 기록과 관련 문서를 함께 고친다.
-5. 커밋은 사용자가 요청할 때만. 메시지는 `종류(범위): 한국어 요약` (예: `feat(server): 세션 저장 API`).
+5. 커밋은 사용자가 요청할 때만. 메시지는 `종류(범위): 한국어 요약` (예: `feat(server): 스크랩 저장 API`).

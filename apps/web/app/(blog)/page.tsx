@@ -11,22 +11,20 @@ import { Intro } from './Intro';
 export const dynamic = 'force-dynamic';
 
 const OLD_SHEETS: Record<string, string> = {
-  sessions: '/admin/sessions',
   blog: '/admin/site',
   plugins: '/admin/plugins',
   devices: '/admin/devices',
   account: '/admin/account',
 };
 
-type Search = { sheet?: string; session?: string; error?: string };
+type Search = { sheet?: string; error?: string };
 
 export const metadata: Metadata = { title: 'Moida' };
 
-function oldSheetPath({ sheet, session, error }: Search): string | null {
+function oldSheetPath({ sheet, error }: Search): string | null {
   const path = sheet ? OLD_SHEETS[sheet] : undefined;
   if (!path) return null;
   const query = new URLSearchParams();
-  if (session) query.set('session', session);
   if (error) query.set('error', error);
   return query.size > 0 ? `${path}?${query}` : path;
 }

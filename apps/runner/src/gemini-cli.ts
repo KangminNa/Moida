@@ -119,17 +119,7 @@ export class GeminiCli implements AiTool {
   }
 
   async open(job: Job, room: SandboxRoom | null = null): Promise<JobWorkspace> {
-    const memo = job.runToken !== null && job.lineage !== null;
-    const workspace = await JobWorkspace.open(
-      null,
-      null,
-      null,
-      this.skillsDir,
-      room,
-      null,
-      null,
-      memo,
-    );
+    const workspace = await JobWorkspace.open(null, null, null, this.skillsDir, room);
     const mcp = job.runToken === null ? null : this.mcpUrl;
     this.browser = mcp === null ? null : BrowserMcp.for(job, this.browserUrl);
     this.shell = job.sandboxed && room !== null && mcp !== null;
@@ -200,7 +190,7 @@ export class GeminiCli implements AiTool {
       this.args(job),
       workspace.workDir,
       this.env(job, workspace, process.env),
-      job.prompt(prompts, false, skill, workspace.outputsDir, workspace.memoPath),
+      job.prompt(prompts, false, skill, workspace.outputsDir),
       onLine,
       workspace.user,
     );

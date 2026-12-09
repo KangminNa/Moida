@@ -5,19 +5,15 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import { type ReactNode, useEffect, useRef } from 'react';
 import { useLiveValue } from '../../_lib/use-live';
 import { APPROVAL_STATUS, actionLabel, when } from '../../_task/labels';
-import { APPROVAL_TOPICS, countOf, readPages, useAgents } from '../../_task/live';
+import { APPROVAL_TOPICS, readPages, useAgents } from '../../_task/live';
 import { ApprovalPill, outcomeText } from '../../_task/parts';
 import type { ApprovalPage } from '../../_task/types';
-import { useWaitingChanges } from '../../_vault/live';
 import { ApprovalBoard } from './ApprovalBoard';
-import { WikiProposals } from './WikiProposals';
 
 const ALL = 'all';
 /** 칸반 (2026-11-24): 승인 대기를 할 일로 나눈 열. 승인 화면을 열면 처음 보인다 */
 const BOARD = 'board';
 const DEFAULT = BOARD;
-/** 위키 제안: 작업 승인이 아니라 vault의 검토 대기 변경이다 */
-const WIKI = 'wiki';
 const FILTERS: readonly string[] = [...Object.keys(APPROVAL_STATUS), ALL];
 /** 목록과 내용을 나란히 놓는 폭 (globals.css의 .split과 맞춘다) */
 const SIDE_BY_SIDE = '(min-width: 1041px)';
@@ -26,12 +22,11 @@ function mergePages(before: ApprovalPage, more: ApprovalPage): ApprovalPage {
   return { ...more, approvals: [...before.approvals, ...more.approvals] };
 }
 
-// 승인: 상태 칩 + 왼쪽 목록(기본은 대기) + 오른쪽 내용. 끝의 칩은 AI의 위키 제안이다.
+// 승인: 상태 칩 + 왼쪽 목록(기본은 대기) + 오른쪽 내용.
 export function ApprovalsList({ children }: { children: ReactNode }) {
   const asked = useSearchParams().get('status');
-  const filter = asked === WIKI || (asked && FILTERS.includes(asked)) ? asked : DEFAULT;
+  const filter = asked && FILTERS.includes(asked) ? asked : DEFAULT;
   const { id } = useParams<{ id?: string }>();
-  const waiting = useWaitingChanges();
 
   return (
     <>
@@ -53,17 +48,8 @@ export function ApprovalsList({ children }: { children: ReactNode }) {
             {APPROVAL_STATUS[s] ?? '전체'}
           </Link>
         ))}
-        <Link
-          className="chip"
-          href={`/admin/approvals?status=${WIKI}`}
-          aria-current={filter === WIKI ? 'true' : undefined}
-        >
-          위키 제안 {countOf(waiting.data?.changes, waiting.data?.next)}
-        </Link>
       </nav>
-      {filter === WIKI ? (
-        <WikiProposals />
-      ) : filter === BOARD ? (
+      {filter === BOARD ? (
         id ? (
           <div className="split-detail">
             <Link className="ghost" style={{ alignSelf: 'flex-start' }} href="/admin/approvals">

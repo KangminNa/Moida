@@ -3,7 +3,6 @@ import { type ConnectorCall, ConnectorCalls } from './connector-calls';
 import { Json } from './json';
 import { LoopWatch } from './loop-watch';
 import { type PlanWindow, RunEvent } from './progress';
-import { RunTranscript } from './run-transcript';
 import { RunUsage, UsageMeter } from './run-usage';
 import { ToolErrorText } from './tool-error-text';
 
@@ -27,11 +26,6 @@ export class CodexStream implements AiStream {
   /** 같은 동작을 되풀이하는지 (끝난 항목의 부름 · 결과로 본다) */
   private readonly loops = new LoopWatch();
   private static readonly READ_TOOLS: ReadonlySet<string> = new Set([
-    'search_sessions',
-    'get_session',
-    'search_wikis',
-    'get_wiki',
-    'neighbors',
     'app_rows',
     'basket_get',
     'browser_snapshot',
@@ -40,15 +34,7 @@ export class CodexStream implements AiStream {
     'browser_tabs',
   ]);
   /** 도구 입력에서 대상으로 보여 줄 칸. 내용은 남기지 않는다 */
-  private static readonly TARGETS = [
-    'query',
-    'row_id',
-    'session_id',
-    'wiki_id',
-    'node_id',
-    'title',
-    'url',
-  ];
+  private static readonly TARGETS = ['query', 'row_id', 'title', 'url'];
 
   private lastText = '';
   private resultText: string | null = null;
@@ -56,7 +42,6 @@ export class CodexStream implements AiStream {
   private lastError: string | null = null;
   private breachText: string | null = null;
   private thread: string | null = null;
-  readonly transcript = new RunTranscript();
 
   constructor(
     /** 이 실행에서 허락한 MCP 서버. 그 밖의 서버의 도구를 부르면 격리가 깨진 것 */
@@ -96,14 +81,8 @@ export class CodexStream implements AiStream {
     return this.thread;
   }
 
-  /** 한 줄을 읽는다. 만든 기록은 원문에도 남긴다 */
+  /** 한 줄을 읽는다 */
   read(line: string): readonly RunEvent[] {
-    const events = this.parse(line);
-    this.transcript.did(events);
-    return events;
-  }
-
-  private parse(line: string): readonly RunEvent[] {
     const event = Json.parse(line);
     if (event === null) return [];
     switch (event.text('type')) {
@@ -147,7 +126,6 @@ export class CodexStream implements AiStream {
     switch (item.text('type')) {
       case 'agent_message':
         this.lastText = item.text('text') || this.lastText;
-        this.transcript.said(item.text('text'));
         return [];
       case 'mcp_tool_call':
         this.loops.done(

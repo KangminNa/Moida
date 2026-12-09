@@ -13,7 +13,7 @@ const PRIORITY_MAX = 1000;
 
 /**
  * 작업 하나를 만드는 입력. 콘솔(POST /api/tasks)은 requestId · instruction · agentId?를 보내고,
- * 만들기(kind: make)는 재료 materials { outputIds, wikiIds }를 더한다 (payload.make가 된다).
+ * 만들기(kind: make)는 재료 materials { outputIds }를 더한다 (payload.make가 된다).
  * 일 요청 이벤트(task.task.requested)는 종류, 제목, 대상까지 적는다.
  * 만들 때만 받는 칸이라 하나씩 읽는다 (제목은 지시에서 정하고, 빠지면 기본값이 들어간다).
  */
@@ -80,8 +80,7 @@ export class CreateTaskInput extends BaseRequest {
     if (given === undefined || given === null) return { ...payload };
     const m = f.nested('materials');
     const outputs = m.optionalTextList('outputIds', MakeMaterials.MAX, 36) ?? [];
-    const wikis = m.optionalTextList('wikiIds', MakeMaterials.MAX, 36) ?? [];
-    return { ...payload, make: { outputs, wikis } };
+    return { ...payload, make: { outputs } };
   }
 
   private static optionalUuid(f: RequestFields, raw: unknown, name: string): string | null {

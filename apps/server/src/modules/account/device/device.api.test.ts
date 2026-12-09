@@ -225,7 +225,7 @@ describe('승인 요청', () => {
       presets: [
         { name: 'record', scopes: ['upload', 'read_public'] },
         { name: 'work', scopes: ['upload', 'read_all', 'write', 'delegate', 'inbox'] },
-        { name: 'all', scopes: ['upload', 'read_all', 'tidy', 'write', 'delegate', 'inbox'] },
+        { name: 'all', scopes: ['upload', 'read_all', 'write', 'delegate', 'inbox'] },
       ],
     });
     // 승인할 때 묶음을 고른다 (2026-11-27). 모르는 이름은 400, run은 어느 묶음에도 없다
@@ -409,39 +409,15 @@ describe('MCP', () => {
     const tools = await api.mcp(access, 'tools/list');
     assert.equal(tools.status, 200, tools.text);
     const names = (tools.json().result as { tools: { name: string }[] }).tools.map((t) => t.name);
-    assert.deepEqual(
-      names,
-      [
-        'check_session',
-        'save_session',
-        'search_sessions',
-        'get_session',
-        'search_wikis',
-        'get_wiki',
-        'neighbors',
-        'save_transcript',
-        'keep_page',
-      ],
-      '기본 권한(올리기 + 공개 읽기)으로 보이는 도구',
-    );
+    assert.deepEqual(names, ['keep_page'], '기본 권한(올리기 + 공개 읽기)으로 보이는 도구');
     const annotated = (
       tools.json().result as { tools: { name: string; annotations: Record<string, boolean> }[] }
     ).tools.map((t) => [t.name, t.annotations.readOnlyHint, t.annotations.destructiveHint]);
-    assert.deepEqual(annotated, [
-      ['check_session', true, false],
-      ['save_session', false, false],
-      ['search_sessions', true, false],
-      ['get_session', true, false],
-      ['search_wikis', true, false],
-      ['get_wiki', true, false],
-      ['neighbors', true, false],
-      ['save_transcript', false, false],
-      ['keep_page', false, false],
-    ]);
+    assert.deepEqual(annotated, [['keep_page', false, false]]);
     const instructions = String(
       (init.json().result as { instructions?: string }).instructions ?? '',
     );
-    assert.match(instructions, /check_session/);
+    assert.match(instructions, /keep_page/);
     assert.ok(instructions.length > 0);
   });
 
@@ -520,7 +496,7 @@ describe('소식 기기 (scope=news)', () => {
       200,
       '소식 기기의 토큰으로 들어온다',
     );
-    const saved = await api.mcp(access, 'tools/call', { name: 'search_wikis', arguments: {} });
+    const saved = await api.mcp(access, 'tools/call', { name: 'list_outputs', arguments: {} });
     assert.equal(
       (saved.json().result as { isError?: boolean }).isError,
       true,
@@ -590,13 +566,13 @@ describe('소식 기기 (scope=news)', () => {
     }
   });
 
-  test('collect는 올리기만, extension은 확장의 주소로만 올리기 · 맡기기 · 결재 보기를 받는다 (2차 4단계)', async () => {
+  test('collect(2026-12-09에 없앰)는 모르는 이름이라 기본 권한, extension은 확장의 주소로만 올리기 · 맡기기 · 결재 보기를 받는다 (2차 4단계)', async () => {
     const shownFor = async (clientId: string, scope: string, redirect = REDIRECT) => {
       const request = requestOf(await ask(clientId, pkce().challenge, scope, redirect));
       return (await api.get(`/api/connect?request=${encodeURIComponent(request)}`, owner)).json();
     };
     const local = await register();
-    assert.deepEqual((await shownFor(local, 'collect')).scopes, ['upload']);
+    assert.deepEqual((await shownFor(local, 'collect')).scopes, ['upload', 'read_public']);
     // 배포 기기 (moida app deploy, 스토어 12.5): 쓰기만. 승인 화면에 그 권한이 보인다
     assert.deepEqual((await shownFor(local, 'deploy')).scopes, ['write']);
 
@@ -619,14 +595,13 @@ describe('소식 기기 (scope=news)', () => {
     assert.equal(shown.redirectHost, `${'b'.repeat(32)}.chromiumapp.org`);
     assert.equal(shown.app, null);
 
-    // 확장의 주소는 extension만, extension은 확장의 주소만, collect는 다른 권한과 섞지 않는다
+    // 확장의 주소는 extension만, extension은 확장의 주소만, 기기 모양은 다른 권한과 섞지 않는다
     for (const [clientId, scope, redirect] of [
       [ext, '', extension],
       [ext, 'collect', extension],
       [ext, 'deploy', extension],
       [local, 'deploy read_all', REDIRECT],
       [local, 'extension', REDIRECT],
-      [local, 'collect upload', REDIRECT],
     ] as const) {
       const back = new URL((await ask(clientId, pkce().challenge, scope, redirect)).location ?? '');
       assert.equal(back.searchParams.get('error'), 'invalid_scope', `${scope} → ${redirect}`);
@@ -668,10 +643,6 @@ describe('러너 추가', () => {
     const tools = await api.mcp(runner.token, 'tools/list');
     const names = (tools.json().result as { tools: { name: string }[] }).tools.map((t) => t.name);
     assert.deepEqual(names, [
-      'read_transcript',
-      'save_note',
-      'run_memos',
-      'save_run_record',
       'next_jobs',
       'report_progress',
       'submit_result',
@@ -968,13 +939,9 @@ describe('write 기기와 관리 일', () => {
           { name: '가로챔', siteUrl: 'https://evil.example', version: siteVersion },
         ],
         ['PUT', '/api/space/hosted-apps', { on: true, version: siteVersion }],
-        ['POST', '/api/plugins/messenger-telegram/enable'],
-        [
-          'PUT',
-          '/api/plugins/messenger-telegram/settings',
-          { values: { apiUrl: 'https://evil.example' } },
-        ],
-        ['POST', '/api/plugins/messenger-telegram/actions/connect'],
+        ['POST', '/api/plugins/email/enable'],
+        ['PUT', '/api/plugins/email/settings', { values: { siteUrl: 'https://evil.example' } }],
+        ['POST', '/api/plugins/email/actions/test'],
         ['GET', '/api/auth/links'],
         ['DELETE', '/api/auth/links/github'],
       ];

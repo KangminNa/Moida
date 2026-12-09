@@ -501,14 +501,9 @@ describe('러너가 일을 처리한다', () => {
     assert.equal(env.MOIDA_RUNNER_TOKEN, undefined);
     assert.equal(env.DATABASE_URL, undefined);
     assert.notEqual(env.HOME, process.env.HOME);
-    // 빈 작업 폴더에 결과물 폴더와 인수인계 메모 자리(.moida)만, 설정 폴더에는 권한 설정 · 메모 훅 (2026-11-17)과
-    // 일반 작업의 스킬 moida-work (2026-11-23)만
-    assert.deepEqual([...(seen.cwdEntries as string[])].sort(), ['.moida', 'outputs']);
-    assert.deepEqual([...(seen.configEntries as string[])].sort(), [
-      'hooks',
-      'settings.json',
-      'skills',
-    ]);
+    // 빈 작업 폴더에 결과물 폴더만, 설정 폴더에는 권한 설정과 일반 작업의 스킬 moida-work (2026-11-23)만
+    assert.deepEqual([...(seen.cwdEntries as string[])].sort(), ['outputs']);
+    assert.deepEqual([...(seen.configEntries as string[])].sort(), ['settings.json', 'skills']);
     assert.equal(seen.mcpConfigMode, 0o600);
     assert.equal(seen.mcpUrl, `${proxyUrl}/mcp`);
     assert.notEqual(seen.runToken, deviceToken);
@@ -546,16 +541,6 @@ describe('러너가 일을 처리한다', () => {
     for (const token of [OAUTH_TOKEN, deviceToken, String(seen.runToken)])
       assert.equal(record.includes(token), false);
     assert.ok(JSON.stringify(task).includes('[지움: 토큰]'));
-  });
-
-  test('정리 작업은 moida-tidy를 설정 폴더에 넣고 그 권한의 에이전트가 맡는다', async () => {
-    const agent = await newAgent({ scopes: ['read_all', 'tidy'] });
-    const spy = new Spy();
-    const created = await newTask(agent, spy.mark, { kind: 'tidy_session', title: '정리' });
-    const seen = await spy.seen();
-    await taskIn(created.id, 'done');
-    assert.ok(String(seen.prompt).includes('moida-tidy 스킬을 따릅니다'));
-    assert.ok((seen.configEntries as string[]).includes('skills'));
   });
 
   test('스킬이 있으면 설정 폴더에 넣고 따르라고 알린다', async () => {
@@ -672,31 +657,18 @@ describe('러너가 일을 처리한다', () => {
     assert.equal(task.result, null);
   });
 
-  test('끝나면 원문과 AI가 쓴 인수인계 메모를 작업 세션에 쌓는다 (2026-11-17)', async () => {
+  test('CLI 세션 id를 첫 보고로 남긴다 (2026-11-17)', async () => {
     const agent = await newAgent();
-    const created = await newTask(agent, '[fake:memo=한 일: 초안 저장. 남은 일: 사진 고르기]');
+    const created = await newTask(agent, '초안을 써 주세요');
     await taskIn(created.id, 'done');
     const db = api.service(Database);
-    const [memo] = await db.sql`
-      SELECT memo, written_by, lineage, run_seq FROM vault.run_memos WHERE task_id = ${String(created.id)}`;
-    assert.deepEqual(
-      [memo?.memo, memo?.written_by, memo?.lineage, memo?.run_seq],
-      ['한 일: 초안 저장. 남은 일: 사진 고르기', 'ai', `task:${created.id}`, 1],
-    );
     const [run] = await db.sql`
       SELECT cli_session, resumed FROM task.task_runs WHERE task_id = ${String(created.id)}`;
     assert.ok(run?.cli_session, 'CLI 세션 id를 첫 보고로 남긴다');
     assert.equal(run?.resumed, false);
-    const [session] = await db.sql`
-      SELECT s.transcript_count, t.text FROM vault.sessions s
-      JOIN vault.session_transcripts t ON t.session_id = s.node_id
-      WHERE s.tool = 'moida-agent' AND s.source_session_id = ${`task:${created.id}`}`;
-    assert.equal(session?.transcript_count, 1);
-    assert.match(String(session?.text), /- 도구: Read notes\.md/);
-    assert.equal(String(session?.text).includes(OAUTH_TOKEN), false, '토큰은 원문에 남지 않는다');
   });
 
-  test('메모가 없으면 러너가 대신 남기고, 승인을 기다리다 돌아온 실행은 앞 CLI 세션을 재개한다', async () => {
+  test('승인을 기다리다 돌아온 실행은 앞 CLI 세션을 재개한다', async () => {
     const agent = await newAgent();
     const spy = new Spy();
     const created = await newTask(agent, `${spy.mark} [fake:approval]`);
@@ -704,11 +676,6 @@ describe('러너가 일을 처리한다', () => {
     await taskIn(created.id, 'waiting');
     const db = api.service(Database);
     const id = String(created.id);
-    const written = await until('러너가 대신 쓴 메모', async () => {
-      const [row] = await db.sql`SELECT written_by FROM vault.run_memos WHERE task_id = ${id}`;
-      return row ? String(row.written_by) : null;
-    });
-    assert.equal(written, 'runner');
     assert.equal((first.argv as string[]).includes('--no-session-persistence'), false);
     const firstSession = await until('첫 실행의 CLI 세션', async () => {
       const [row] = await db.sql`SELECT cli_session FROM task.task_runs WHERE task_id = ${id}`;
@@ -1331,34 +1298,24 @@ describe('코드 작업 (작업 공간)', () => {
     await roomsLeft();
   });
 
-  // 결과물 2차: 만들기 작업도 같은 칸에서 셸과 함께 돈다. 재료 결과물은 러너가 표로 받아 inputs/에 두고,
-  // 재료 위키는 AI가 작업 토큰의 허락으로 get_wiki로 읽는다. 만든 파일이 없으면 실패다
+  // 결과물 2차: 만들기 작업도 같은 칸에서 셸과 함께 돈다. 재료 결과물은 러너가 표로 받아 inputs/에 둔다.
+  // 만든 파일이 없으면 실패다
   describe('만들기 작업', () => {
     let maker: Json;
     const makeTask = (marks: string, materials: Json = {}) =>
       newTask(maker, marks, { kind: 'make', materials });
 
     before(async () => {
-      // 읽기 권한 없이 make만: 재료 위키는 작업 토큰의 허락으로만 읽는다
       maker = await newAgent({ name: '만들기 담당', scopes: ['make'], approvalActions: [] });
     });
 
-    test('재료 파일과 고른 위키로 만든 파일이 결과물로 올라오고, 결재 없이 끝난다', async () => {
+    test('재료 파일로 만든 파일이 결과물로 올라오고, 결재 없이 끝난다', async () => {
       const first = await taskIn((await makeTask('[fake:make]')).id, 'done');
       const [material] = first.outputs as Json[];
       assert.equal(material?.name, '발표.pptx');
-      const wiki = ok(
-        await api.request('POST', '/api/wikis', owner, {
-          requestId: randomUUID(),
-          title: `비공개 재료 ${randomUUID()}`,
-          bodyMd: '## 요약\n칸 안에서 읽는 비공개 위키',
-        }),
-        201,
-      );
       const spy = new Spy();
       const created = await makeTask(`[fake:make] ${spy.mark}`, {
         outputIds: [material?.id],
-        wikiIds: [wiki.id],
       });
       const task = await taskIn(created.id, 'done');
       const outputs = task.outputs as Json[];
@@ -1371,7 +1328,6 @@ describe('코드 작업 (작업 공간)', () => {
       });
       const made = await res.text();
       assert.match(made, /재료 파일: 발표\.pptx/, '재료를 inputs/에서 읽었다');
-      assert.match(made, /칸 안에서 읽는 비공개 위키/, '고른 위키를 get_wiki로 읽었다');
 
       const seen = await spy.seen();
       const argv = seen.argv as string[];
@@ -1382,7 +1338,6 @@ describe('코드 작업 (작업 공간)', () => {
       );
       const prompt = String(seen.prompt);
       assert.match(prompt, /# 재료/);
-      assert.match(prompt, new RegExp(`- wiki_id: ${wiki.id}`));
       assert.match(prompt, /moida-make 스킬을 따릅니다/);
       const bodies = events(task).map((e) => String(e.body));
       assert.ok(bodies.includes('재료 파일 1개를 받았어요'), bodies.join(' | '));

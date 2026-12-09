@@ -10,7 +10,7 @@ type Trasher = (actor: Actor, ids: readonly string[]) => Promise<number>;
 // 보관함의 일괄 지우기 (2026-11-23, 사용자 요청 "보관함쪽에 전체삭제"): 보관함처럼 platform은 종류를 모른다.
 // 내용을 가진 모듈이 onModuleInit에서 종류마다 register로 자기 휴지통 길(그 모듈의 엔티티 규칙 · 트랜잭션 그대로)을 등록하고,
 // 여기서는 고른 줄을 종류별로 나눠 넘긴다. 등록하지 않은 종류(페이지)는 넘기지 않고 skipped로 돌려준다.
-// 모두 휴지통이다 (원칙 2: 되살릴 수 있다). 스크랩은 원래 바로 지운다 (가리키던 세션 · 글은 그대로)
+// 모두 휴지통이다 (원칙 2: 되살릴 수 있다). 스크랩은 원래 바로 지운다 (가리키던 링크 · 파일은 그대로)
 @Injectable()
 export class LibraryTrashService extends BaseService {
   private readonly trashers = new Map<string, Trasher>();

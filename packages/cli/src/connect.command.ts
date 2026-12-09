@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, rmSync } from 'node:fs';
 import { join } from 'node:path';
 import { AiTool } from './ai-tool';
 import type { DeviceSetup } from './device-setup';
@@ -6,20 +6,16 @@ import { MoidaSite, type SiteAddress } from './moida-site';
 import { SkillFolder, SkillMarker, type SkillPackage } from './skill';
 import { CliError, type Terminal } from './terminal';
 
-/** 교차 검토에 쓸 수 있는 다른 AI 명령줄 */
-export const REVIEWERS = ['claude', 'codex', 'gemini'] as const;
-
-// moida connect <블로그 주소>: 블로그 확인 → AI 도구 찾기 → 스킬·검토자 넣기(이제 없는 스킬은 지우기) → MCP 등록 → 로그인 → 연결 확인
-// → (Claude Code) 소식 기기 · 훅 · 상태 줄 (NewsSetup), 세션 저장 기기 · 훅 (CollectSetup).
+// moida connect <블로그 주소>: 블로그 확인 → AI 도구 찾기 → 스킬 넣기(이제 없는 스킬은 지우기) → MCP 등록 → 로그인 → 연결 확인
+// → (Claude Code) 소식 기기 · 훅 · 상태 줄 (NewsSetup).
+// 세션 저장 스킬(moida-save · moida-recall)과 그 검토자 · 교차 검토는 2026-12-09에 없앴다: 넣어 둔 것은 removeRetired가 지운다.
 // 이미 된 단계는 건너뛰므로 여러 번 불러도 된다 (스킬을 새 버전으로 바꿀 때도 이것을 다시 부른다).
 export class ConnectCommand {
   constructor(
     private readonly terminal: Terminal,
     private readonly tool: AiTool,
     private readonly skills: readonly SkillPackage[],
-    /** 교차 검토 명령줄 (--review-with). null이면 지난번 값을 그대로 둔다 */
-    private readonly reviewWith: string | null = null,
-    /** 기기 단계들 (훅을 걸 수 있는 도구만: 소식 · 세션 저장). 없으면 건너뛴다 */
+    /** 기기 단계들 (훅을 걸 수 있는 도구만: 소식). 없으면 건너뛴다 */
     private readonly devices: readonly DeviceSetup[] = [],
   ) {}
 
@@ -88,11 +84,9 @@ export class ConnectCommand {
       t.done('연결됨');
     } else t.done(`로그인 끝 · ${this.tool.label}에서 /mcp로 moida이 연결됐는지 한 번 봐 주세요`);
     for (const device of this.devices) await device.run(at, t.interactive);
-    t.say();
-    t.say(`작업을 마치면 ${this.tool.label}에서 "이 세션 저장해" 또는 /moida-save`);
   }
 
-  /** 스킬 하나와 그 검토자들을 넣는다. 이 명령이 넣지 않은 같은 이름의 폴더·파일이 있으면 묻는다 */
+  /** 스킬 하나를 넣는다. 이 명령이 넣지 않은 같은 이름의 폴더가 있으면 묻는다 */
   private async install(skill: SkillPackage, at: SiteAddress): Promise<void> {
     const folder = new SkillFolder(join(this.tool.skillsDir, skill.name));
     const marker = folder.marker();
@@ -102,32 +96,29 @@ export class ConnectCommand {
       );
       if (!overwrite) throw new CliError(`스킬 ${skill.name}을 넣지 않았어요`);
     }
-    const reviewWith = this.reviewWith ?? marker?.reviewWith ?? null;
-    const agents = await this.installAgents(skill, marker?.agents ?? []);
     if (
       marker?.version === skill.version &&
       marker.site === at.site &&
-      marker.tool === this.tool.id &&
-      marker.reviewWith === reviewWith
+      marker.tool === this.tool.id
     ) {
       this.terminal.done(`스킬 ${skill.name} · 이미 최신`);
       return;
     }
+    // 옛 판이 넣은 검토자 파일이 남아 있으면 함께 지운다 (세션 저장 스킬의 것, 2026-12-09)
+    for (const file of marker?.agents ?? []) rmSync(file, { force: true });
     folder.write(
-      skill.skillFiles,
-      new SkillMarker(skill.version, at.site, at.mcp, this.tool.id, reviewWith, agents),
+      skill.files,
+      new SkillMarker(skill.version, at.site, at.mcp, this.tool.id),
       (path, text) =>
         path === 'SKILL.md' || path.endsWith('.md')
           ? this.tool.renderSkill(text, folder.dir)
           : text,
     );
-    this.terminal.done(
-      `스킬 ${skill.name} 넣음 · ${folder.dir}${reviewWith ? ` · 교차 검토 ${reviewWith}` : ''}`,
-    );
+    this.terminal.done(`스킬 ${skill.name} 넣음 · ${folder.dir}`);
   }
 
   /**
-   * 이 명령이 넣었지만 이제 함께 들지 않는 스킬(예: moida-team에 합친 moida-review)을 지운다.
+   * 이 명령이 넣었지만 이제 함께 들지 않는 스킬(예: moida-team에 합친 moida-review, 없앤 moida-save · moida-recall)을 지운다.
    * 표시(.moida.json)가 있는 폴더만, 그 스킬이 넣은 검토자 파일과 함께
    */
   private removeRetired(): void {
@@ -142,25 +133,5 @@ export class ConnectCommand {
       rmSync(folder.dir, { recursive: true, force: true });
       this.terminal.done(`이제 쓰지 않는 스킬 ${name} 지움`);
     }
-  }
-
-  /** 검토자(하위 에이전트) 정의를 도구의 폴더에 넣고, 넣은 파일 경로를 돌려준다 */
-  private async installAgents(skill: SkillPackage, managed: readonly string[]): Promise<string[]> {
-    const written: string[] = [];
-    for (const [file, text] of skill.agents(this.tool.agentKind)) {
-      const to = join(this.tool.agentsDir, file);
-      const ours = managed.includes(to);
-      if (existsSync(to) && !ours && readFileSync(to, 'utf8') !== text) {
-        const overwrite = await this.terminal.confirm(
-          `${to}에 같은 이름의 에이전트가 있어요. 덮어쓸까요?`,
-        );
-        if (!overwrite) continue;
-      }
-      mkdirSync(this.tool.agentsDir, { recursive: true });
-      writeFileSync(to, text);
-      written.push(to);
-    }
-    if (written.length) this.terminal.done(`검토자 ${written.length}명 · ${this.tool.agentsDir}`);
-    return written;
   }
 }

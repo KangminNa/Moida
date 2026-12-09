@@ -126,23 +126,25 @@ describe('요청 로그', () => {
 });
 
 describe('요청 번호를 에이전트까지 (리팩토링 R1)', () => {
-  /** 카테고리를 만들면 vault.category.changed 이벤트가 남는다. 그 이벤트 줄의 trace_id */
-  async function traceOfCategory(): Promise<{ request: string | null; event: string | null }> {
-    const res = await api.request('POST', '/api/categories', owner, {
+  /** 작업을 만들면 workshop.room.* 이벤트가 남는다. 그 이벤트 줄의 trace_id */
+  async function traceOfRoom(): Promise<{ request: string | null; event: string | null }> {
+    const res = await api.request('POST', '/api/rooms', owner, {
       requestId: randomUUID(),
-      name: `추적 ${randomUUID()}`,
-      color: '#000000',
+      kind: 'design',
+      name: `추적 ${randomUUID().slice(0, 8)}`,
     });
     assert.equal(res.status, 201, res.text);
     const id = String(res.json().id);
-    const [row] = await api.service(Database).sql<{ trace_id: string | null }[]>`
+    const rows = await api.service(Database).sql<{ trace_id: string | null }[]>`
       SELECT trace_id FROM platform.outbox
-       WHERE topic = 'vault.category.changed' AND payload->>'categoryId' = ${id}`;
-    return { request: res.header('x-request-id'), event: row?.trace_id ?? null };
+       WHERE topic LIKE 'workshop.room.%' AND payload->>'roomId' = ${id}`;
+    assert.ok(rows.length > 0, '작업을 만들면 이벤트가 남는다');
+    assert.equal(new Set(rows.map((r) => r.trace_id)).size, 1);
+    return { request: res.header('x-request-id'), event: rows[0]?.trace_id ?? null };
   }
 
   test('요청이 남긴 이벤트에 그 요청의 번호가 적히고, 동시에 온 요청끼리 섞이지 않는다', async () => {
-    const pairs = await Promise.all([traceOfCategory(), traceOfCategory(), traceOfCategory()]);
+    const pairs = await Promise.all([traceOfRoom(), traceOfRoom(), traceOfRoom()]);
     for (const { request, event } of pairs) {
       assert.match(String(request), UUID7);
       assert.equal(event, request);

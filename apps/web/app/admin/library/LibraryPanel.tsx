@@ -9,14 +9,11 @@ import { usePicks } from '../../_lib/use-picks';
 import type { LibraryPage, LibraryTrashed } from '../../_platform/types';
 import { readPages } from '../../_task/live';
 import { NewTabLink } from '../../_ui/NewTabLink';
-import type { ProjectRules } from '../../_vault/types';
 
 /** 종류 → 화면 이름 (서버의 LIBRARY_KIND) */
 const KINDS: ReadonlyArray<readonly [string, string]> = [
   ['output', '결과물'],
   ['link', '스크랩'],
-  ['session', '세션'],
-  ['wiki', '위키'],
 ];
 const KIND_LABELS = Object.fromEntries(KINDS);
 const VISIBILITY: Record<string, string> = {
@@ -30,8 +27,7 @@ const PERIODS: ReadonlyArray<readonly [number | null, string]> = [
   [30, '최근 30일'],
 ];
 /** 무엇이든 새로 쌓이면 다시 읽는다 */
-const TOPICS = ['task.task.changed', 'vault.session.*', 'vault.wiki.saved'];
-const NO_TOPICS: readonly string[] = [];
+const TOPICS = ['task.task.changed'];
 
 function mergePages(before: LibraryPage, more: LibraryPage): LibraryPage {
   return { ...more, items: [...before.items, ...more.items] };
@@ -46,14 +42,13 @@ function when(iso: string): string {
   return new Date(iso).toLocaleString('ko-KR', { dateStyle: 'short', timeStyle: 'short' });
 }
 
-// 보관함 (2차 5단계): 결과물 · 페이지 · 스크랩 · 세션 · 위키를 한 목록으로 (최근 것부터). S6부터 대화 화면의 탭.
-// 종류 · 기간 · 프로젝트(세션만 프로젝트를 안다)로 거르고, 줄을 누르면 그것의 화면으로. 공개 등 관리는 각 화면에서.
+// 보관함 (2차 5단계): 결과물 · 스크랩을 한 목록으로 (최근 것부터). S6부터 대화 화면의 탭.
+// 종류 · 기간으로 거르고, 줄을 누르면 그것의 화면으로. 공개 등 관리는 각 화면에서.
 // 여럿 골라 휴지통으로 (2026-11-23 일괄 지우기): 종류마다 그 휴지통으로 가고(되살리기는 각 화면), 스크랩은 바로 지우고, 페이지는 페이지 화면에서.
 // 글 · 페이지 줄에서 블로그 메뉴에 올린다 (2차 6단계, 공개 대기. 공개는 글의 공개 범위 · 페이지의 공개로)
 export function LibraryPanel() {
   const [kind, setKind] = useState<string | null>(null);
   const [days, setDays] = useState<number | null>(null);
-  const [project, setProject] = useState<string | null>(null);
   /** 읽어 둔 쪽 수. "더 보기"로 늘고 거르기를 바꾸면 첫 쪽부터 */
   const pages = useRef(1);
   // 날짜까지만: 그리는 동안 주소가 바뀌어 다시 읽지 않게
@@ -61,21 +56,15 @@ export function LibraryPanel() {
     days === null ? null : new Date(Date.now() - days * 86_400_000).toISOString().slice(0, 10);
   const query = new URLSearchParams({
     ...(kind ? { kind } : {}),
-    ...(project ? { project } : {}),
     ...(from ? { from } : {}),
   }).toString();
   const path = query ? `/api/library?${query}` : '/api/library';
   const list = useLiveValue(path, () => readPages(path, pages.current, mergePages), TOPICS);
-  const projects = useLiveValue(
-    'project-rules',
-    () => api<ProjectRules>('GET', '/api/project-rules'),
-    NO_TOPICS,
-  );
   const trash = useAction();
   const picks = usePicks();
   const items = list.data?.items ?? null;
 
-  /** 고른 줄을 휴지통으로. 되살리기는 그 종류의 화면(위키 · 세션 · 결과물의 휴지통)에서 */
+  /** 고른 줄을 휴지통으로. 되살리기는 그 종류의 화면(결과물의 휴지통)에서 */
   function trashPicked() {
     const picked = [...picks.picked].map((key) => {
       const at = key.indexOf(':');
@@ -130,40 +119,20 @@ export function LibraryPanel() {
           </button>
         ))}
       </fieldset>
-      <div className="row" style={{ gap: 12 }}>
-        <fieldset className="row" style={{ border: 0, margin: 0, padding: 0 }}>
-          <legend className="sr">기간</legend>
-          {PERIODS.map(([value, label]) => (
-            <button
-              key={label}
-              type="button"
-              className="chip"
-              aria-pressed={days === value}
-              onClick={() => pick(setDays, value)}
-            >
-              {label}
-            </button>
-          ))}
-        </fieldset>
-        {(projects.data?.projects.length ?? 0) > 0 && (
-          <label className="row">
-            <span className="note">세션 폴더</span>
-            <select
-              className="input"
-              value={project ?? ''}
-              onChange={(e) => pick(setProject, e.target.value || null)}
-            >
-              <option value="">전체</option>
-              {projects.data?.projects.map((p) => (
-                <option key={p.project} value={p.project}>
-                  {p.project}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-      </div>
-      {project && <p className="note">세션 폴더로 거르면 세션만 보여요</p>}
+      <fieldset className="row" style={{ border: 0, margin: 0, padding: 0 }}>
+        <legend className="sr">기간</legend>
+        {PERIODS.map(([value, label]) => (
+          <button
+            key={label}
+            type="button"
+            className="chip"
+            aria-pressed={days === value}
+            onClick={() => pick(setDays, value)}
+          >
+            {label}
+          </button>
+        ))}
+      </fieldset>
       {list.error && <p className="error">{list.error}</p>}
       {trash.problem && <p className="error">{trash.problem}</p>}
       {items && items.length > 0 && (
@@ -196,7 +165,7 @@ export function LibraryPanel() {
         <div className="result">
           <b>보관한 것 없음</b>
           <p className="label-mono" style={{ margin: '6px 0 0' }}>
-            결과물 · 페이지 · 보관한 페이지 · 세션 · 위키가 여기 모여요
+            결과물 · 스크랩이 여기 모여요
           </p>
         </div>
       ) : (
@@ -217,7 +186,7 @@ export function LibraryPanel() {
                   <b>{i.title}</b>
                 </Link>
                 <small className="note">
-                  {[i.project, when(i.at), VISIBILITY[i.visibility] ?? i.visibility, i.place]
+                  {[when(i.at), VISIBILITY[i.visibility] ?? i.visibility, i.place]
                     .filter(Boolean)
                     .join(' · ')}
                 </small>

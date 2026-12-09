@@ -12,12 +12,12 @@ class LibrarySource {
   ) {}
 }
 
-// 보관함 (2차 5단계): 결과물 · 페이지 · 읽은 글 · 세션 · 위키 · 글을 한 목록으로. platform은 다른 모듈의 표를 모르므로
+// 보관함 (2차 5단계): 결과물 · 스크랩을 한 목록으로. platform은 다른 모듈의 표를 모르므로
 // 내용을 가진 모듈이 onModuleInit에서 자기 읽기를 등록한다 (ArchiveQuery와 같은 방식).
 //
-//   library.register(['session'], (actor, filter) => this.sessions.library(actor, filter));
+//   library.register(['output'], (actor, filter) => this.outputs.library(actor, filter));
 //
-// 읽기는 거르기(종류 · 프로젝트 · 기간 · 커서)를 지켜 최근 것부터 한 쪽보다 하나 더까지 돌려준다.
+// 읽기는 거르기(종류 · 기간 · 커서)를 지켜 최근 것부터 한 쪽보다 하나 더까지 돌려준다.
 // 여기서는 모아서 시간 → id 순으로 한 쪽만 남긴다. 표에 사본을 두지 않는다 (원본이 바뀌면 그대로 보인다)
 @Injectable()
 export class LibraryQuery extends BaseQuery {

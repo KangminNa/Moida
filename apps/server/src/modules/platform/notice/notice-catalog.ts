@@ -6,7 +6,7 @@ import { Notices } from './notices';
 
 // 알림 종류의 목록 (7단계). 알리는 모듈이 onModuleInit에서 define으로 등록한다. platform은 무엇을 알리는지 모른다.
 // 이벤트에서 만드는 알림은 이벤트를 outbox에 쓰는 같은 트랜잭션에서 남긴다 (Outbox.listen): 일이 되돌려지면 알림도 남지 않는다.
-// 이벤트 없이 바로 남기는 알림(지울 만한 위키, 스케줄 한도)도 설정 화면에 보이게 종류는 여기에 등록한다.
+// 이벤트 없이 바로 남기는 알림(스케줄 한도)도 설정 화면에 보이게 종류는 여기에 등록한다.
 @Injectable()
 export class NoticeCatalog {
   private readonly kinds = new Map<string, NoticeKind>();

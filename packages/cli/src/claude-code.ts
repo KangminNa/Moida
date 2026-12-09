@@ -2,14 +2,13 @@ import { readdirSync } from 'node:fs';
 import { basename, join } from 'node:path';
 import { AiTool, McpServerState } from './ai-tool';
 
-// Claude Code: 스킬은 ~/.claude/skills, 검토자는 ~/.claude/agents, MCP는 `claude mcp`, 훅 · 상태 줄은 ~/.claude/settings.json.
+// Claude Code: 스킬은 ~/.claude/skills, MCP는 `claude mcp`, 훅 · 상태 줄은 ~/.claude/settings.json.
 export class ClaudeCode extends AiTool {
   /**
    * 묻지 않을 도구를 적는 스킬과 그 도구 (moida MCP 도구 이름, 스크립트). 다른 스킬은 사용자가 그때그때 허락한다.
    * moida-team은 보내기 전에 사용자에게 묻지 않고 비밀값 검사(before-send.mjs)를 거친다 (2차 1-3)
    */
   private static readonly ALLOWED: Readonly<Record<string, readonly string[]>> = {
-    'moida-save': ['check_session', 'save_session'],
     'moida-team': ['ask_agent', 'agent_updates'],
   };
 
@@ -17,7 +16,6 @@ export class ClaudeCode extends AiTool {
   readonly label = 'Claude Code';
   readonly command = 'claude';
   readonly install = 'npm install -g @anthropic-ai/claude-code';
-  readonly agentKind = 'claude';
   readonly confirmsConnection = true;
 
   /** ~/.claude (CLAUDE_CONFIG_DIR이 있으면 그것) */
@@ -27,10 +25,6 @@ export class ClaudeCode extends AiTool {
 
   get skillsDir(): string {
     return join(this.configDir, 'skills');
-  }
-
-  get agentsDir(): string {
-    return join(this.configDir, 'agents');
   }
 
   /** UserPromptSubmit 훅과 상태 줄을 거는 곳 (소식, 2차 1-3) */

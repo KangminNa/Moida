@@ -16,10 +16,10 @@ export class McpServerState {
   }
 }
 
-// 이 컴퓨터에서 도는 AI 도구 하나 (Claude Code, Codex …): 스킬·검토자를 넣을 자리, MCP 등록·로그인 명령.
+// 이 컴퓨터에서 도는 AI 도구 하나 (Claude Code, Codex …): 스킬을 넣을 자리, MCP 등록·로그인 명령.
 // 로그인과 토큰 보관·갱신은 그 도구가 한다. 새 도구는 이것을 상속한 클래스 하나를 더한다.
 export abstract class AiTool {
-  /** MCP 서버 이름. 스킬이 부르는 도구 이름(예: mcp__moida__save_session)과 맞아야 한다 */
+  /** MCP 서버 이름. 스킬이 부르는 도구 이름(예: mcp__moida__ask_agent)과 맞아야 한다 */
   static readonly SERVER = 'moida';
 
   /** --tool 값이자 노트의 tool 값 (예: claude-code) */
@@ -30,12 +30,8 @@ export abstract class AiTool {
   abstract readonly command: string;
   /** 명령줄이 없을 때 알려 줄 설치 방법 */
   abstract readonly install: string;
-  /** 검토자 정의 폴더 이름 (skills/<스킬>/agents/<이것>) */
-  abstract readonly agentKind: string;
   /** 사용자 스킬 폴더 */
   abstract readonly skillsDir: string;
-  /** 사용자 하위 에이전트(검토자) 폴더 */
-  abstract readonly agentsDir: string;
   /** 연결 상태를 명령으로 확인할 수 있는가. 못 하면 마지막에 도구 안에서 확인하라고 안내한다 */
   abstract readonly confirmsConnection: boolean;
 
