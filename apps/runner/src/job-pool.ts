@@ -25,7 +25,7 @@ export class JobPool {
   }
 
   /** 자리 수의 상한 (MOIDA_RUNNER_CONCURRENCY와 같다) */
-  private static readonly SLOTS_MAX = 8;
+  private static readonly SLOTS_MAX = 12;
 
   /** 지금 더 빌릴 수 있는 일의 수 */
   get free(): number {

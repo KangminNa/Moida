@@ -38,7 +38,7 @@ export class RunnerHalted extends Error {}
 export class TokenRejected extends RunnerHalted {}
 
 // 러너의 고리: 빈 자리만큼 일을 빌리고(next_jobs의 limit), 일마다 따로 끝까지 처리하고, 자리가 비면 다시 빌린다.
-// 동시에 하는 일의 수는 MOIDA_RUNNER_CONCURRENCY (서버 러너 기본 3, 내 컴퓨터 러너 1, 코드 러너 칸은 늘 1. JobPool).
+// 동시에 하는 일의 수는 MOIDA_RUNNER_CONCURRENCY (서버 러너 기본 6, 내 컴퓨터 러너 1, 코드 러너 칸은 늘 1. JobPool).
 // 서버에 닿지 못하면 간격을 늘려 다시 묻는다. 들어오는 포트 없이 나가는 요청만 쓴다 (객체설계 13장 임대 큐).
 // 이 러너가 할 수 있는 것(가진 AI CLI, 웹 로그인, 스스로 가진 로그인)을 next_jobs로 알리면 서버가 할 수 있는 일만 준다:
 // 로그인이 없는 도구의 일은 빌렸다 돌려주지 않고 대기열에 남는다. 웹 로그인은 토큰 없이 돈다 (SigninRun).

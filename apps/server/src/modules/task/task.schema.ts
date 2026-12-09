@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, real, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalOutcome, ApprovalStatus, ChatDeliver, ChatEffort, ChatStopMode, ChatUpdateKind, ConfigTrialKind, ConfigTrialProposedBy, ConfigTrialStatus, ExternalToolAuth, ExternalToolStatus, ExternalToolTransport, GoldenTaskKind, GoldenTaskStatus, HookBlockAction, HookBlockSource, HookSetSource, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, ProjectDeploy, ProjectKind, ProjectMapBy, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, ServiceRunFormat, ServiceRunStatus, SkillDraftAction, SkillDraftStatus, SkillLessonMarkMark, SkillLessonStatus, SkillLessonWrittenBy, SkillPilotPhase, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict, WorkItemKind, WorkItemSpecBy, WorkItemStage, WorkItemStagesBy, WorkItemStatus } from './task.tables';
+import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalOutcome, ApprovalStatus, ChatDeliver, ChatEffort, ChatPauseEndedHow, ChatStopMode, ChatUpdateKind, ConfigTrialKind, ConfigTrialProposedBy, ConfigTrialStatus, DecisionKind, DecisionOutcomeSource, ExternalToolAuth, ExternalToolStatus, ExternalToolTransport, GoldenTaskKind, GoldenTaskStatus, HookBlockAction, HookBlockSource, HookSetSource, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, ProjectDeploy, ProjectKind, ProjectMapBy, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, ServiceRunFormat, ServiceRunStatus, SkillDraftAction, SkillDraftStatus, SkillLessonMarkMark, SkillLessonStatus, SkillLessonWrittenBy, SkillPilotPhase, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict, WorkItemKind, WorkItemSpecBy, WorkItemStage, WorkItemStagesBy, WorkItemStatus } from './task.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const xid8Column = customType<{ data: string }>({ dataType: () => 'xid8' });
@@ -168,6 +168,17 @@ export const approvals = taskSchema.table('approvals', {
   outcome_at: timestamp('outcome_at', { withTimezone: true }),
 });
 
+/** task.chat_pauses */
+export const chatPauses = taskSchema.table('chat_pauses', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  chat_id: uuid('chat_id').notNull(),
+  started_at: timestamp('started_at', { withTimezone: true }).notNull(),
+  ended_at: timestamp('ended_at', { withTimezone: true }),
+  ended_how: text('ended_how').$type<ChatPauseEndedHow>(),
+  version: integer('version').notNull(),
+});
+
 /** task.chat_updates */
 export const chatUpdates = taskSchema.table('chat_updates', {
   id: uuid('id').notNull(),
@@ -233,6 +244,32 @@ export const configTrials = taskSchema.table('config_trials', {
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+});
+
+/** task.decision_outcomes */
+export const decisionOutcomes = taskSchema.table('decision_outcomes', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  decision_id: uuid('decision_id').notNull(),
+  score: smallint('score'),
+  note: text('note').notNull(),
+  source: text('source').$type<DecisionOutcomeSource>().notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** task.decisions */
+export const decisions = taskSchema.table('decisions', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  chat_id: uuid('chat_id'),
+  task_id: uuid('task_id'),
+  agent_id: uuid('agent_id'),
+  kind: text('kind').$type<DecisionKind>().notNull(),
+  code: text('code').notNull(),
+  choice: jsonb('choice').notNull(),
+  rejected: jsonb('rejected').notNull(),
+  reason: text('reason').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
 /** task.external_tools */

@@ -1,0 +1,32 @@
+import { BaseEntity, TableEntity } from '../../platform';
+import type { ChatPauseEndedHow, ChatPauseNew, ChatPauseRow } from '../task.tables';
+
+// 대화 멈춤 한 구간 (task.chat_pauses, 2026-12-09 사용자 "작업을 중간에 멈출 수 있게"). 열린 구간은 대화마다 하나 (DB 유일 인덱스).
+// 멈춘 동안 그 대화의 일은 빌려주지 않는다 (JobService → TaskRepository.lockNext). 요청 시간은 멈춘 동안에도 흘러
+// 시간이 넘으면 서버가 지금처럼 끝내고(ChatWithdraw) 구간은 stopped로 닫힌다
+export class ChatPause extends TableEntity<ChatPauseRow, ChatPauseNew> {
+  static open(spaceId: string, chatId: string, now: Date): ChatPause {
+    return new ChatPause(
+      {
+        id: BaseEntity.newId(),
+        space_id: spaceId,
+        chat_id: chatId,
+        started_at: now,
+        ended_at: null,
+        ended_how: null,
+      },
+      true,
+    );
+  }
+
+  static restore(row: ChatPauseRow): ChatPause {
+    return new ChatPause(row);
+  }
+
+  /** 구간을 닫는다: 이어서 하기(resumed) · 끝남(stopped). 이미 닫혔으면 그대로 */
+  end(how: ChatPauseEndedHow, now: Date): void {
+    if (this.row.ended_at !== null) return;
+    this.put('ended_at', now);
+    this.put('ended_how', how);
+  }
+}

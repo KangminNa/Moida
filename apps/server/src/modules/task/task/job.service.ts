@@ -15,6 +15,7 @@ import { AiLoginRepository } from '../ai/ai-login.repository';
 import { Engines } from '../ai/engines';
 import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
+import { ChatPauseRepository } from '../chat/chat-pause.repository';
 import { ConfigTrials } from '../config-trial/config-trial.policy';
 import { ConfigTrialRepository } from '../config-trial/config-trial.repository';
 import { RunnerRepository } from '../runner/runner.repository';
@@ -175,10 +176,13 @@ export class JobService extends BaseService {
       const look = sandbox ? req.limit + JobService.CODE_LOOKAHEAD : req.limit;
       const pool = { ready, able, work: workTools ?? Engines.names() };
       const testTools = LeasePolicy.testTools(req.tools, usable);
+      // 관리자가 멈춘 대화의 일은 빌려주지 않는다 (2026-12-09)
+      const paused = await new ChatPauseRepository(tx).heldTaskIds(spaceId);
       const picked = await tasks.lockNext(spaceId, pool, look, {
         testTools,
         ...req.leaseFilter,
         sandbox,
+        held: paused,
       });
       const busy = [...running];
       const keyedTasks = await new ServiceRunRepository(tx).keyedTasks(

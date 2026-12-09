@@ -16,6 +16,7 @@ import { AgentRepository } from '../agent/agent.repository';
 import { AgentEdit } from '../agent/agent-edit';
 import { ApprovalRepository } from '../approval/approval.repository';
 import { TurnBudgetQuery } from '../chat/turn-budget.query';
+import { DecisionLog } from '../decision/decision-log';
 import { OutputQuery } from '../output/output.query';
 import { RunnerRepository } from '../runner/runner.repository';
 import { SkillQuery } from '../skill/skill.query';
@@ -198,6 +199,7 @@ export class TaskService extends BaseService {
       if (later.length > 0) parent.declare((p) => SubtaskAfter.hold(p, later, keyOf));
       parent.waitForSubtasks(`하위 작업 ${req.subtasks.length}개를 맡겼어요`, until, now);
       await tasks.save(parent);
+      await new DecisionLog(tx).delegated({ spaceId, taskId, agentId }, orders, req, now);
       return made;
     });
   }

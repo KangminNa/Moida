@@ -11,6 +11,7 @@ import {
 import { AgentRepository } from '../agent/agent.repository';
 import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
+import { DecisionLog } from '../decision/decision-log';
 import { OutputRepository } from '../output/output.repository';
 import { RunnerRepository } from '../runner/runner.repository';
 import { ServiceQueue } from '../service/service-queue';
@@ -229,6 +230,8 @@ export class ChatResultService extends BaseService {
         // 검토 루프의 기록: 통과했는지와 회차마다의 단계 (통과하지 못했으면 카드가 그렇게 보인다)
         if (trail && judged?.step === ChatResult.CARD) card.gated(trail);
         await approvals.save(card);
+        // 이 요청의 판단마다 결과 점수 (판단 기록, 2026-12-09)
+        await new DecisionLog(tx).scoreChat(spaceId, chat.id, trail, now);
         for (const action of actions) {
           action.bundleInto(card);
           await approvals.save(action);

@@ -3,6 +3,7 @@ import type { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
 import type { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
+import { ChatPauseRepository } from './chat-pause.repository';
 
 /**
  * 대화의 끝나지 않은 일 거두기 (2026-12-09, P1): 관리자의 멈춤 · 요청 예산 · 검토 루프의 고치기 · 바깥 요청이 같은 길로 간다.
@@ -25,6 +26,13 @@ export class ChatWithdraw {
     },
     now: Date,
   ): Promise<readonly Task[]> {
+    // 멈춘 구간이 열려 있으면 닫는다 (요청 시간이 지남 · 관리자의 끝내기 · Moda의 끝내기, 2026-12-09)
+    const pauses = new ChatPauseRepository(this.tx);
+    const pause = await pauses.lockOpen(spaceId, chatId);
+    if (pause) {
+      pause.end('stopped', now);
+      await pauses.save(pause);
+    }
     const tasks = new TaskRepository(this.tx);
     const open = await tasks.lockOpenInChat(spaceId, chatId);
     for (const task of open) {

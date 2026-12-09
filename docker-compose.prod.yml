@@ -178,7 +178,7 @@ services:
       MOIDA_RUNNER_URL: http://moida-server:4000
       MOIDA_RUNNER_PAIRING_FILE: /run/moida-runner/pairing
       MOIDA_RUNNER_LINEAGES_DIR: /tmp/moida-runner/lineages   # 세션 키 폴더 (CLI 세션 · 실행 중 작업 폴더). 홈(64MB)이 아니라 /tmp(512MB)에
-      MOIDA_RUNNER_CONCURRENCY: ${MOIDA_RUNNER_CONCURRENCY:-${CAIRN_RUNNER_CONCURRENCY:-3}}   # 동시에 하는 일의 기본 (1~8). 일마다 AI CLI 하나. 콘솔의 러너 메뉴에서 정하면 그 값이 먼저
+      MOIDA_RUNNER_CONCURRENCY: ${MOIDA_RUNNER_CONCURRENCY:-${CAIRN_RUNNER_CONCURRENCY:-6}}   # 동시에 하는 일의 기본 (1~12). 일마다 AI CLI 하나. 콘솔의 러너 메뉴에서 정하면 그 값이 먼저
     volumes:
       - runner-pairing:/run/moida-runner:ro
     depends_on:

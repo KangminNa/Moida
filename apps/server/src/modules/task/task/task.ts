@@ -332,6 +332,11 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
     this.move([Task.RUNNING], Task.WAITING, reason);
   }
 
+  /** 관리자가 대화를 멈춘다 (ChatPauseService): 임대를 쥐고 도는 일만 waiting paused. 러너는 다음 보고에서 끈다 */
+  hold(now: Date): void {
+    if (this.row.status === Task.RUNNING && this.leaseAlive(now)) this.waitFor(now, 'paused');
+  }
+
   /** 결재 승인: waiting → running. 임대 없이 실행 결과 이벤트를 기다린다 */
   resume(): void {
     this.assertWaitingFor(Task.WAIT_APPROVAL);

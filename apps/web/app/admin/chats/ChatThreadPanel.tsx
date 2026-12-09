@@ -23,6 +23,7 @@ import { ChatCost } from './ChatCost';
 import { changeMessage, type Decision } from './ChatDecisions';
 import { ChatForm, type ChatMessageBody } from './ChatForm';
 import { ChatMore } from './ChatMore';
+import { ChatPauseButton } from './ChatPauseButton';
 import type { RefChoice } from './ChatRefs';
 import { ChatRuntimeForm } from './ChatRuntimeForm';
 import { ChatTeamPanel } from './ChatTeamPanel';
@@ -247,6 +248,7 @@ export function ChatThreadPanel({
               {stopping.busy ? '멈추는 중' : '멈추기'}
             </button>
           )}
+          <ChatPauseButton detail={d} onChanged={detail.reload} />
           <ChatBudget percent={d.usage.budget} />
           <ChatMore>
             {d.usage.tokens > 0 && (

@@ -354,6 +354,8 @@ export class ChatDetailView {
     private readonly tokens: readonly ChatTokenRow[] = [],
     /** 일하는 중인 요청이 쓴 예산의 몫 (0~, 가장 많이 쓴 칸, 2026-12-08). 일하지 않으면 null */
     private readonly budget: number | null = null,
+    /** 관리자가 멈춘 때 (2026-12-09). 멈추지 않았으면 null */
+    private readonly pausedAt: Date | null = null,
   ) {}
 
   toJSON() {
@@ -396,6 +398,8 @@ export class ChatDetailView {
       })),
       /** 기다리는 결과 카드 (없으면 null) */
       card: this.card?.toJSON() ?? null,
+      /** 관리자가 멈춘 때 (멈추지 않았으면 null). 멈춘 동안 그 대화의 일은 돌지 않는다 (2026-12-09) */
+      pausedAt: this.pausedAt?.toISOString() ?? null,
       /** 쓴 토큰 (O-1): 대화 전체 · 에이전트별, 회차마다 (배정은 대화 합계에만) */
       usage: {
         budget: this.budget,

@@ -172,7 +172,7 @@ describe('러너 (/api/runners)', () => {
     assert.equal((await runnerOf(device.id))?.browser, true, '쥔 브라우저 작업');
   });
 
-  test('동시에 하는 일 (2026-11-20): 주인이 1~8로 정하면 next_jobs의 답에 실리고, null이면 러너의 기본. 칸은 정하지 못한다', async () => {
+  test('동시에 하는 일 (2026-11-20): 주인이 1~12로 정하면 next_jobs의 답에 실리고, null이면 러너의 기본. 칸은 정하지 못한다', async () => {
     const device = await newRunner();
     assert.equal(
       (await call(device.token, 'next_jobs')).concurrency,
@@ -196,7 +196,7 @@ describe('러너 (/api/runners)', () => {
       409,
       '본 판이 다르면',
     );
-    assert.equal((await set({ concurrency: 9, version: five.version })).status, 400, '1~8');
+    assert.equal((await set({ concurrency: 13, version: five.version })).status, 400, '1~12');
     assert.equal((await set({ concurrency: 0, version: five.version })).status, 400);
     const reset = ok(await set({ concurrency: null, version: five.version }));
     assert.equal(reset.concurrency, null);

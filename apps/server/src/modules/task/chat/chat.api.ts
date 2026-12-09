@@ -11,6 +11,7 @@ import {
 import { ChatQuery } from './chat.query';
 import { ChatService } from './chat.service';
 import type { ChatDetailView, ChatListView, ChatView } from './chat.view';
+import { ChatPauseService } from './chat-pause.service';
 import { ChatTrashQuery } from './chat-trash.query';
 import type { ChatTrashView } from './chat-trash.view';
 
@@ -23,6 +24,7 @@ export class ChatController {
     private readonly query: ChatQuery,
     private readonly service: ChatService,
     private readonly trashes: ChatTrashQuery,
+    private readonly pauses: ChatPauseService,
   ) {}
 
   @Get()
@@ -83,6 +85,28 @@ export class ChatController {
     @Body() body: unknown,
   ): Promise<ChatView> {
     return (await this.service.stop(actor, VersionInput.from(id, body))).view();
+  }
+
+  /** 중간에 멈추기 (2026-12-09): 도는 일을 세우고 빌려주지 않는다. 일과 결재는 그대로 둔다 */
+  @Post(':id/pause')
+  @HttpCode(200)
+  async pause(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<ChatView> {
+    return (await this.pauses.pause(actor, VersionInput.from(id, body))).view();
+  }
+
+  /** 이어서 하기: 멈춘 일을 대기열로 돌린다. 요청 시간이 지나 끝났으면 409 */
+  @Post(':id/resume')
+  @HttpCode(200)
+  async resume(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<ChatView> {
+    return (await this.pauses.resume(actor, VersionInput.from(id, body))).view();
   }
 
   @Post(':id/trash')

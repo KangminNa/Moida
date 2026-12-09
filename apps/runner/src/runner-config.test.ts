@@ -118,14 +118,17 @@ describe('러너 설정', () => {
     const { MOIDA_RUNNER_TOKEN: _token, ...rest } = env;
     const server = { ...rest, MOIDA_RUNNER_PAIRING_FILE: '/run/moida/pairing' };
     assert.equal(RunnerConfig.fromEnv(env).concurrency, 1);
-    assert.equal(RunnerConfig.fromEnv(server).concurrency, 3);
-    assert.equal(RunnerConfig.fromEnv(server).withToken('got').concurrency, 3);
-    assert.equal(RunnerConfig.fromEnv({ ...env, MOIDA_RUNNER_CONCURRENCY: ' 8 ' }).concurrency, 8);
+    assert.equal(RunnerConfig.fromEnv(server).concurrency, 6);
+    assert.equal(RunnerConfig.fromEnv(server).withToken('got').concurrency, 6);
+    assert.equal(
+      RunnerConfig.fromEnv({ ...env, MOIDA_RUNNER_CONCURRENCY: ' 12 ' }).concurrency,
+      12,
+    );
     assert.equal(RunnerConfig.fromEnv({ ...server, MOIDA_RUNNER_CONCURRENCY: '1' }).concurrency, 1);
-    for (const bad of ['0', '9', '2.5', '-1', 'two'])
+    for (const bad of ['0', '13', '2.5', '-1', 'two'])
       assert.throws(
         () => RunnerConfig.fromEnv({ ...env, MOIDA_RUNNER_CONCURRENCY: bad }),
-        (error: Error) => error instanceof ConfigProblem && /1~8/.test(error.message),
+        (error: Error) => error instanceof ConfigProblem && /1~12/.test(error.message),
       );
     const slot = RunnerConfig.fromEnv({
       ...rest,

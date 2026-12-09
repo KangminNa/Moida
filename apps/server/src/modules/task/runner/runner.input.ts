@@ -18,7 +18,7 @@ export class RunnerAcceptingInput extends BaseRequest {
   }
 }
 
-/** POST /api/runners/:id/concurrency: 동시에 하는 일의 수 (1~8, null은 러너의 기본). 본 version을 함께 보낸다 */
+/** POST /api/runners/:id/concurrency: 동시에 하는 일의 수 (1~12, null은 러너의 기본). 본 version을 함께 보낸다 */
 export class RunnerConcurrencyInput extends BaseRequest {
   private constructor(
     readonly id: string,

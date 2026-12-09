@@ -36,7 +36,19 @@ x-code-runner: &code-runner
   depends_on:
     server:
       condition: service_healthy
-    egress:
+    code-runner-3:
+    <<: *code-runner
+    environment:
+      <<: *code-runner-env
+      MOIDA_RUNNER_SLOT: "3"
+
+  code-runner-4:
+    <<: *code-runner
+    environment:
+      <<: *code-runner-env
+      MOIDA_RUNNER_SLOT: "4"
+
+  egress:
       condition: service_started
 
 x-code-runner-env: &code-runner-env

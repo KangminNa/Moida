@@ -17,6 +17,7 @@ import {
   PostUpdateTool,
   SetDeliverTool,
 } from './chat/chat-update.tool';
+import { DecisionNoteTool, DecisionsTool, TurnStopTool } from './decision/decision.tool';
 import { ProposeToolTool } from './external-tool/external-tool.tool';
 import { RepoHooksSaveTool } from './hook/hook.tool';
 import { InboxTool } from './inbox/inbox.tool';
@@ -99,6 +100,9 @@ export class TaskTools {
     WorkItemAdvanceTool,
     WorkItemSpecTool,
     RepoHooksSaveTool,
+    DecisionNoteTool,
+    DecisionsTool,
+    TurnStopTool,
   ] as const;
   readonly tools: readonly BaseTool[];
   /** 도구의 설명 · 칸 설명 (AI가 읽는 글). 코드가 아니라 설명서 파일이 기본이다 */
@@ -150,6 +154,9 @@ export class TaskTools {
     workItemAdvance: WorkItemAdvanceTool,
     workItemSpec: WorkItemSpecTool,
     repoHooksSave: RepoHooksSaveTool,
+    decisionNote: DecisionNoteTool,
+    decisions: DecisionsTool,
+    turnStop: TurnStopTool,
   ) {
     this.tools = [
       nextJobs,
@@ -197,6 +204,9 @@ export class TaskTools {
       workItemAdvance,
       workItemSpec,
       repoHooksSave,
+      decisionNote,
+      decisions,
+      turnStop,
     ];
   }
 }

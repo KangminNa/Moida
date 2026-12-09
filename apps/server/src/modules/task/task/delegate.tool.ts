@@ -3,6 +3,7 @@ import { Actor, BaseTool } from '../../platform';
 import { AgentRoles } from '../agent/agent-roles';
 import { ModelTier } from '../agent/model-tier.policy';
 import { Engines } from '../ai/engines';
+import { Decision } from '../decision/decision';
 import { CodeScope } from './code-scope';
 import type { DelegatedView } from './delegated.view';
 import { DelegationPolicy } from './delegation.policy';
@@ -101,6 +102,8 @@ export class DelegateTaskTool extends BaseTool {
         },
       },
       wait_minutes: { type: 'integer', minimum: 1, maximum: SubtaskWait.MINUTES_MAX },
+      why_code: { type: 'string', maxLength: Decision.CODE_MAX },
+      why: { type: 'string', maxLength: Decision.REASON_MAX },
     },
     required: ['subtasks'],
   };

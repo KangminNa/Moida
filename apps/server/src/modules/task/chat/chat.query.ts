@@ -2,7 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, Database, JobRooms, NotFound } from '../../platform';
 import { Approval } from '../approval/approval';
 import { Task } from '../task/task';
-import type { ApprovalRow, ChatRow, TaskRow } from '../task.tables';
+import type { ApprovalRow, ChatPauseRow, ChatRow, TaskRow } from '../task.tables';
 import type { ChatIdInput, ListChatsInput } from './chat.input';
 import {
   type ChatApprovalRow,
@@ -71,7 +71,7 @@ export class ChatQuery extends BaseQuery {
     if (!chat) throw new NotFound('대화를 찾을 수 없어요');
     const ids = ChatRequest.turns(chat.id, chat.turns - ChatQuery.TURNS + 1, chat.turns);
     // 서로 기다리지 않는 읽기는 함께 보낸다 (2026-11-24 속도: 차례로 열 번 넘게 왕복하던 것)
-    const [[partner], views, [board], news, automations, card, team, tokens, budget] =
+    const [[partner], views, [board], news, automations, card, team, tokens, budget, [pause]] =
       await Promise.all([
         this.sql<ChatPartnerRow[]>`
         SELECT name, status, deleted_at FROM task.agents WHERE id = ${chat.agent_id}`,
@@ -83,6 +83,8 @@ export class ChatQuery extends BaseQuery {
         this.team(spaceId, chat.id),
         this.tokens(spaceId, chat.id),
         this.budgets.percentOf(actor, chat.id, new Date()),
+        this.sql<Pick<ChatPauseRow, 'started_at'>[]>`
+        SELECT started_at FROM task.chat_pauses WHERE chat_id = ${chat.id} AND ended_at IS NULL`,
       ]);
     // 맡을 에이전트를 묻는 질문은 O-2에서 없앴다 (상대는 늘 대표). 칸은 O-3에서 지운다
     return new ChatDetailView(
@@ -96,6 +98,7 @@ export class ChatQuery extends BaseQuery {
       team,
       tokens,
       budget,
+      pause?.started_at ?? null,
     );
   }
 

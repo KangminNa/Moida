@@ -1,7 +1,17 @@
 import { Injectable } from '@nestjs/common';
-import { type Actor, BaseService, Idempotency, type Sql } from '../../platform';
+import {
+  type Actor,
+  AgentActor,
+  BaseService,
+  Idempotency,
+  RuleViolation,
+  type Sql,
+} from '../../platform';
 import type { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
+import type { TurnStopInput } from '../decision/decision.input';
+import type { DecisionView } from '../decision/decision.view';
+import { DecisionLog } from '../decision/decision-log';
 import { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
 import { ChatRepository } from './chat.repository';
@@ -33,6 +43,33 @@ export class TurnBudgetService extends BaseService {
       chat.note(ChatUpdates.REVIEW, TurnBudget.stopLine(over), null, chat.partnerId, now);
       await chats.save(chat);
       await once.remember({ over });
+    });
+  }
+
+  /**
+   * Moda가 요청을 지금 끝낸다 (MCP turn_stop, 2026-12-09 사용자 "Moda가 때되면 막고"): 대화의 맨 위 일(회차를 맡은 Moda)만.
+   * 예산이 넘었을 때처럼 도는 일 · 기다리는 승인을 거두고(카드는 ChatResultService가 가장 나은 회차로) 판단(stop)을 남긴다
+   */
+  async stopByModa(actor: Actor, req: TurnStopInput): Promise<DecisionView> {
+    const agent = AgentActor.require(actor);
+    const { spaceId, taskId, agentId } = agent;
+    const now = new Date();
+    return this.transaction(async (tx) => {
+      const tasks = new TaskRepository(tx);
+      const chatId = await tasks.chatOf(taskId);
+      if (chatId === null || (await tasks.parentOf(taskId)) !== null)
+        throw new RuleViolation(
+          '요청을 끝내는 것은 대화의 회차를 맡은 Moda 에이전트만 해요',
+        ).because('lead_only');
+      const chats = new ChatRepository(tx);
+      const chat = await chats.lock(spaceId, chatId);
+      const how = { approvals: 'pending', card: false } as const;
+      await new ChatWithdraw(tx).openWork(spaceId, chatId, how, now);
+      chat.note(ChatUpdates.REVIEW, `Moda가 요청을 끝냈어요: ${req.reason}`, taskId, agentId, now);
+      await chats.save(chat);
+      const at = { spaceId, chatId, taskId, agentId };
+      const what = { reason: req.reason };
+      return (await new DecisionLog(tx).record(at, 'stop', req.code, what, now)).view();
     });
   }
 

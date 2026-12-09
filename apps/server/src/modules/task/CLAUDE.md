@@ -14,6 +14,7 @@
 | `tool-finder/` | 공식 MCP 레지스트리에서 찾기 (`find_tool`, 붙이지 않음) |
 | `chat/` | 대화(`Chat` · `ChatTalk`): 회차 · 덧붙인 말 · 소식(`ChatUpdates`) · 결과 카드(`ChatResult`) · 검토 루프(`ReviewLoop` · `ModaCheck`) · 시안(`TurnDrafts`) · 목표 확인(`TurnBrief`) · 받을 것(`TurnDeliver`) · 중간 판단(`DecisionNote`) · 거두기(`ChatWithdraw`) · 휴지통 |
 | `verdict/` | 검토 판정 기록과 성적표 (`Verdict`) |
+| `decision/` | 판단 기록과 그 점수 (`Decision` · `DecisionOutcome` · `DecisionLog`, MCP `decision_note` · `decisions` · `turn_stop`) |
 | `setting-change/` | 대화로 설정 바꾸기 (`get_settings` · `propose_setting`, `SettingChanges`) |
 | `schedule/` | 스케줄 · 자동화 레시피 · 건강 검사 (`Schedule` · `SchedulePolicy`) |
 | `task/` | 작업 상태(`Task`) · 빌려 주기(`JobService` · `LeasePolicy`) · 위임(`DelegationPolicy` · `SubtaskWait` · `SubtaskAfter` · `SubtaskVerify` · `SubtaskOrder`) · 계획(`TaskPlan`) · 진행 장부(`ProgressLedger`) · 지시서(`TaskBrief`) · 엔진(`TaskEngine`) · 성적(`TaskScore`) · 좁힌 범위(`NarrowScope`, 바깥 요청) · 대표 ↔ 에이전트(`LeadTalk`) · 피드백 배우기 · 에이전트 없는 일 · 휴지통 |
@@ -43,13 +44,14 @@
 도구 모양은 docs/API설계.md 4장이 원본이다. `report_progress`는 기록을 모아 받고, 러너가 쓰므로 바꾸면 `apps/runner`도 함께 고친다.
 
 ## 소유 데이터
-스키마 `task`: projects, work_items, config_trials, hook_sets, hook_blocks(추가만), agents, agent_revisions(추가만), verdicts(추가만), skill_lessons(글 · 스킬 · 번호는 고치지 않음), skill_lesson_marks(추가만), external_tools, api_connectors, api_calls, chats, chat_updates(추가만), goals, schedules, tasks, task_events(추가만), task_runs(추가만, model · cli_session · resumed만 한 번), approvals, plan_usage, ai_logins, runners, skills, skill_revisions(추가만), skill_uses(추가만), skill_drafts(글은 고치지 않음), outputs, output_shares, service_keys(지우지 않고 끊음), service_runs(바깥 요청의 큐, 상태는 앞으로만), goal_runs · goal_rounds(2026-11-28 없앤 목표 실행의 기록, 쓰지 않음)
+스키마 `task`: projects, work_items, config_trials, hook_sets, hook_blocks(추가만), agents, agent_revisions(추가만), verdicts(추가만), skill_lessons(글 · 스킬 · 번호는 고치지 않음), skill_lesson_marks(추가만), external_tools, api_connectors, api_calls, chats, chat_updates(추가만), goals, schedules, tasks, task_events(추가만), task_runs(추가만, model · cli_session · resumed만 한 번), approvals, plan_usage, ai_logins, runners, skills, skill_revisions(추가만), skill_uses(추가만), skill_drafts(글은 고치지 않음), outputs, output_shares, service_keys(지우지 않고 끊음), service_runs(바깥 요청의 큐, 상태는 앞으로만), decisions · decision_outcomes(추가만), chat_pauses, goal_runs · goal_rounds(2026-11-28 없앤 목표 실행의 기록, 쓰지 않음)
 
 ## 데이터 묶음
 - 에이전트: agents + agent_revisions (설정 판은 `settings_revision`. 보고 라인 `reports_to`는 2026-11-21에 지웠다)
 - 외부 도구: external_tools (허락은 에이전트의 `external_tools`라 에이전트 묶음에 저장한다)
 - API 커넥터: api_connectors / API 부르기: api_calls (커넥터를 지우면 함께, 결과물은 결과물 묶음에)
-- 대화: chats + chat_updates (회차 · 덧붙인 말의 답은 tasks의 줄이라 작업 묶음에 저장한다)
+- 대화: chats + chat_updates + chat_pauses (회차 · 덧붙인 말의 답은 tasks의 줄이라 작업 묶음에 저장한다)
+- 판단: decisions + decision_outcomes (`DecisionLog`가 부르는 쪽 트랜잭션에서 쓴다: 맡기기 `TaskService.delegate`, 결과 카드 `ChatResultService`, `turn_stop`)
 - 목표 (2026-11-28 없앰): goals는 기록으로만 남는다
 - 스케줄: schedules (에이전트 하나에 여럿, 담당 없이 자동 배정도)
 - 작업: tasks + task_events + task_runs (빌려 줄 때마다 규칙 판 한 줄)
@@ -124,6 +126,7 @@ platform. 앱 · 커뮤니티를 묻던 platform `Lookups`(`app` · `task-rows` 
 
 ## 지켜야 할 것
 - 열린 상태(queued · running · waiting) · 끝난 상태(done · failed · cancelled)의 목록은 `TaskStates`(`task/task-states.policy.ts`)의 `OPEN` · `FINISHED` · `isOpen` · `isFinished`만 쓴다. SQL은 `status = ANY(${[...TaskStates.OPEN]}::text[])` (2026-12-09)
+- 잠깐 멈추기(2026-12-09, `ChatPauseService`): 임대를 쥔 일은 `Task.hold` → waiting `paused`(러너가 조용히 멈춘다), 나머지 열린 일은 `ChatPauseRepository.heldTaskIds`로 `lockNext`가 건너뛴다. 이어서 하기는 `paused`만 대기열로. 요청 시간은 멈춘 동안에도 흐르고, 거두기(`ChatWithdraw.openWork`)가 열린 멈춤을 stopped로 닫는다
 - 대화의 끝나지 않은 일 거두기는 `ChatWithdraw.openWork` 한 곳이다 (관리자의 멈춤 · 휴지통은 카드까지, 요청 예산 · 검토 루프의 고치기 · 바깥 요청은 카드를 남긴다, 2026-12-09). 새 거두기를 따로 쓰지 않는다
 - 상태는 set으로 바꾸지 않는다. 메서드마다 어느 상태에서 올 수 있는지 적는다 (`Task.move(from, to)`): 상태 쌍만 보면 `lease()`가 결재 대기를 가로챌 수 있다
 - `.view.ts`는 표 인터페이스(`task.tables.ts`)의 타입만 import한다 (`pnpm check`가 막는다). 웹이 `import type`으로 가져온다

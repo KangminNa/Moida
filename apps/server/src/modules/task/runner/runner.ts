@@ -12,7 +12,7 @@ export class Runner extends TableEntity<RunnerRow, RunnerNew> {
    */
   static readonly ONLINE_MS = 90_000;
   /** 동시에 하는 일의 상한 (러너의 MOIDA_RUNNER_CONCURRENCY와 같다). 일 하나가 AI CLI 하나다 */
-  static readonly SLOTS_MAX = 8;
+  static readonly SLOTS_MAX = 12;
 
   static restore(row: RunnerRow): Runner {
     return new Runner(row);

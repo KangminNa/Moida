@@ -31,7 +31,7 @@ export class RunnerController {
     return runner.view(new Date());
   }
 
-  /** 동시에 하는 일의 수: { concurrency: 1~8 | null, version }. 러너는 다음 next_jobs에서 받는다 */
+  /** 동시에 하는 일의 수: { concurrency: 1~12 | null, version }. 러너는 다음 next_jobs에서 받는다 */
   @HttpCode(200)
   @Post(':id/concurrency')
   async concurrency(

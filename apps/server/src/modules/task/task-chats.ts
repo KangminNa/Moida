@@ -1,13 +1,16 @@
 import { ChatQuery } from './chat/chat.query';
 import { ChatService } from './chat/chat.service';
 import { ChatDraftsService } from './chat/chat-drafts.service';
+import { ChatPauseService } from './chat/chat-pause.service';
 import { ChatResultService } from './chat/chat-result.service';
 import { ChatTrashQuery } from './chat/chat-trash.query';
 import { ChatUpdateQuery } from './chat/chat-update.query';
 import { ChatUpdateService } from './chat/chat-update.service';
+import { DecisionQuery } from './decision/decision.query';
+import { DecisionService } from './decision/decision.service';
 
 // 대화 묶음의 읽기 · 쓰기 (task.module이 길어지지 않게 TaskJobs처럼 목록만, 2026-12-08): 대화 · 휴지통,
-// 소식(agent_updates · post_update), 시안 고르기(offer_drafts, P4), 결과 결재(검토 루프 · 카드). 처리기는 task.module이 잇는다
+// 소식(agent_updates · post_update), 시안 고르기(offer_drafts, P4), 결과 결재(검토 루프 · 카드), 멈추기 · 판단 기록(2026-12-09). 처리기는 task.module이 잇는다
 // biome-ignore lint/complexity/noStaticOnlyClass: 모듈에 펼칠 목록 하나
 export class TaskChats {
   static readonly PROVIDERS = [
@@ -18,5 +21,8 @@ export class TaskChats {
     ChatDraftsService,
     ChatUpdateQuery,
     ChatResultService,
+    ChatPauseService,
+    DecisionService,
+    DecisionQuery,
   ] as const;
 }

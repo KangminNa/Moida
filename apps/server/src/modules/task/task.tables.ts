@@ -208,6 +208,21 @@ export interface ApprovalRow {
 }
 export type ApprovalNew = Partial<ApprovalRow> & Pick<ApprovalRow, 'id' | 'space_id' | 'action' | 'target_kind' | 'target_id' | 'target_version'>;
 
+/** task.chat_pauses.ended_how (값 목록 CHECK) */
+export const CHAT_PAUSE_ENDED_HOW = ['resumed', 'stopped'] as const;
+export type ChatPauseEndedHow = (typeof CHAT_PAUSE_ENDED_HOW)[number];
+/** task.chat_pauses */
+export interface ChatPauseRow {
+  id: string;
+  space_id: string;
+  chat_id: string;
+  started_at: Date;
+  ended_at: Date | null;
+  ended_how: ChatPauseEndedHow | null;
+  version: number;
+}
+export type ChatPauseNew = Partial<ChatPauseRow> & Pick<ChatPauseRow, 'id' | 'space_id' | 'chat_id'>;
+
 /** task.chat_updates.kind (값 목록 CHECK) */
 export const CHAT_UPDATE_KIND = ['member_done', 'member_failed', 'progress', 'decision', 'assumption', 'appended', 'reply', 'final', 'failed', 'review', 'question', 'routed'] as const;
 export type ChatUpdateKind = (typeof CHAT_UPDATE_KIND)[number];
@@ -298,6 +313,40 @@ export interface ConfigTrialRow {
   updated_at: Date;
 }
 export type ConfigTrialNew = Partial<ConfigTrialRow> & Pick<ConfigTrialRow, 'id' | 'space_id' | 'kind' | 'candidate' | 'proposed_by'>;
+
+/** task.decision_outcomes.source (값 목록 CHECK) */
+export const DECISION_OUTCOME_SOURCE = ['review', 'owner'] as const;
+export type DecisionOutcomeSource = (typeof DECISION_OUTCOME_SOURCE)[number];
+/** task.decision_outcomes */
+export interface DecisionOutcomeRow {
+  id: string;
+  space_id: string;
+  decision_id: string;
+  score: number | null;
+  note: string;
+  source: DecisionOutcomeSource;
+  created_at: Date;
+}
+export type DecisionOutcomeNew = Partial<DecisionOutcomeRow> & Pick<DecisionOutcomeRow, 'id' | 'space_id' | 'decision_id' | 'source'>;
+
+/** task.decisions.kind (값 목록 CHECK) */
+export const DECISION_KIND = ['delegate', 'approve', 'stop', 'note'] as const;
+export type DecisionKind = (typeof DECISION_KIND)[number];
+/** task.decisions */
+export interface DecisionRow {
+  id: string;
+  space_id: string;
+  chat_id: string | null;
+  task_id: string | null;
+  agent_id: string | null;
+  kind: DecisionKind;
+  code: string;
+  choice: unknown;
+  rejected: unknown;
+  reason: string;
+  created_at: Date;
+}
+export type DecisionNew = Partial<DecisionRow> & Pick<DecisionRow, 'id' | 'space_id' | 'kind' | 'code'>;
 
 /** task.external_tools.status (값 목록 CHECK) */
 export const EXTERNAL_TOOL_STATUS = ['proposed', 'active', 'off'] as const;
@@ -865,7 +914,7 @@ export type TaskRunNew = Partial<TaskRunRow> & Pick<TaskRunRow, 'id' | 'space_id
 export const TASK_STATUS = ['queued', 'running', 'waiting', 'done', 'failed', 'cancelled'] as const;
 export type TaskStatus = (typeof TASK_STATUS)[number];
 /** task.tasks.wait_reason (값 목록 CHECK) */
-export const TASK_WAIT_REASON = ['approval', 'subtasks', 'lead'] as const;
+export const TASK_WAIT_REASON = ['approval', 'subtasks', 'lead', 'paused'] as const;
 export type TaskWaitReason = (typeof TASK_WAIT_REASON)[number];
 /** task.tasks */
 export interface TaskRow {

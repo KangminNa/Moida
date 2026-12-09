@@ -1,7 +1,7 @@
 import { ChangeSignal, Rule, TableRepository } from '../../platform';
 import type { Agent } from '../agent/agent';
 import { taskEvents, taskRuns, tasks } from '../task.schema';
-import type { TaskRow, TaskRunNew, TaskRunRow, TaskStatus } from '../task.tables';
+import type { TaskRow, TaskRunNew, TaskRunRow, TaskStatus, TaskWaitReason } from '../task.tables';
 import { type AfterOrderRow, type AfterSiblingRow, SubtaskAfter } from './subtask-after.policy';
 import type { VerifyRow } from './subtask-verify.policy';
 import { Task } from './task';
@@ -64,6 +64,8 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
       localMcp: boolean;
       /** 코드 러너 칸(sandbox 기기)인가. 칸은 SANDBOXED만, 다른 러너는 SANDBOXED가 아닌 일만 */
       sandbox: boolean;
+      /** 멈춘 대화의 일 (빌려주지 않는다, ChatPauseRepository.heldTaskIds) */
+      held: readonly string[];
     },
   ): Promise<readonly Task[]> {
     const { ready, able, work } = pool;
@@ -80,6 +82,7 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
         ${tools.connectorCheck ? this.sql`` : this.sql`AND kind <> ${Task.TOOL_CHECK}`}
         ${tools.localMcp ? this.sql`` : this.sql`AND NOT (kind = ${Task.TOOL_CHECK} AND coalesce(payload->>'local', '') = 'true')`}
         AND (kind = ANY(${Task.SANDBOXED as string[]}::text[])) = ${tools.sandbox}
+        AND id <> ALL(${[...tools.held]}::uuid[])
       ORDER BY priority DESC, id
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED`;
@@ -253,7 +256,11 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
   /**
    * 대화의 끝나지 않은 일(회차 · 덧붙인 말의 답 · 검토와 그 아래 전부)을 잠근다: 위 작업이 먼저 (멈추기 · 카드의 수정 요청 · 반려)
    */
-  async lockOpenInChat(spaceId: string, chatId: string): Promise<readonly Task[]> {
+  async lockOpenInChat(
+    spaceId: string,
+    chatId: string,
+    waiting: TaskWaitReason | null = null,
+  ): Promise<readonly Task[]> {
     const rows = await this.sql<TaskRow[]>`
       WITH RECURSIVE tree AS (
         SELECT id, 0 AS depth FROM task.tasks
@@ -263,6 +270,7 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
       )
       SELECT t.* FROM task.tasks t JOIN tree ON tree.id = t.id
       WHERE t.status IN (${Task.QUEUED}, ${Task.RUNNING}, ${Task.WAITING})
+        AND (${waiting}::text IS NULL OR t.wait_reason = ${waiting})
       ORDER BY tree.depth, t.id
       FOR UPDATE OF t`;
     return rows.map((r) => this.toEntity(r));

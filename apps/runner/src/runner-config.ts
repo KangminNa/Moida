@@ -25,9 +25,9 @@ export class RunnerConfig {
     `moida-runner-lineages-${userInfo().uid}`,
   );
   /** 동시에 하는 일의 수 (MOIDA_RUNNER_CONCURRENCY). 서버의 next_jobs는 한 번에 10개까지 빌려 준다 */
-  private static readonly CONCURRENCY_MAX = 8;
+  private static readonly CONCURRENCY_MAX = 12;
   /** 서버 러너(연결 값 파일로 스스로 붙는 러너)의 기본값. 내 컴퓨터 러너는 1 */
-  private static readonly SERVER_CONCURRENCY = 3;
+  private static readonly SERVER_CONCURRENCY = 6;
 
   constructor(
     /** 끝 슬래시 없는 블로그 주소 */
@@ -261,7 +261,7 @@ export class RunnerConfig {
   }
 
   /**
-   * 동시에 하는 일의 수: 1~8. 서버 러너는 기본 3, 내 컴퓨터 러너는 기본 1 (구독 사용량이 그만큼 빨리 찬다).
+   * 동시에 하는 일의 수: 1~12. 서버 러너는 기본 6, 내 컴퓨터 러너는 기본 1 (구독 사용량이 그만큼 빨리 찬다).
    * 코드 러너 칸은 부르지 않는다 (칸 하나에 일 하나)
    */
   private static concurrencyOf(

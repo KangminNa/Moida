@@ -1,4 +1,5 @@
 import { BaseRequest, type RequestFields, type Unchecked } from '../../platform';
+import { Decision } from '../decision/decision';
 import type { PlanUsageRow, TaskNew } from '../task.tables';
 import { PlanUsage } from '../usage/plan-usage';
 import { ReportedRunUsage } from '../usage/run-usage.input';
@@ -325,6 +326,9 @@ export class DelegateTaskInput extends BaseRequest {
     readonly subtasks: readonly SubtaskOrder[],
     /** 기다리는 기한(분, 팀원 기다리기). 없으면 맡긴 일의 종류로 (SubtaskWait.until) */
     readonly waitMinutes: number | null,
+    /** 판단 기록의 까닭 코드 · 설명 (2026-12-09, 없으면 unstated) */
+    readonly whyCode: string | null,
+    readonly why: string | null,
   ) {
     super();
   }
@@ -344,6 +348,8 @@ export class DelegateTaskInput extends BaseRequest {
             .nestedList('subtasks', DelegateTaskInput.SHAPE_MAX)
             .map((s, i) => SubtaskOrder.from(s, DelegateTaskInput.itemOf(raw, i))),
           f.optionalInteger('wait_minutes', 1, SubtaskWait.MINUTES_MAX),
+          f.optionalText('why_code', Decision.CODE_MAX),
+          f.optionalText('why', Decision.REASON_MAX),
         ),
     );
   }
