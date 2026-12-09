@@ -195,7 +195,7 @@ export class TaskQuery extends BaseQuery {
   /**
    * 관리자가 쓴 지시: 위임된 일이면 맨 위 일(관리자가 맡긴 일)의 제목과 지시. 하위 일의 지시는 AI가 썼다.
    * 맨 위 일이 목표 실행의 회차 작업이면 실행의 지시: 회차 작업의 지시에는 앞 회차의 보고(AI가 쓴 글)가 실린다.
-   * 맨 위 일이 기기(MCP ask_agent)가 보낸 대화 · 회원의 대화(작업장 W3c) · 바깥 요청의 대화의 회차면 비어 있다: 관리자가 쓴 글이 아니다.
+   * 맨 위 일이 기기(MCP ask_agent)가 보낸 대화 · 바깥 요청의 대화의 회차면 비어 있다: 관리자가 쓴 글이 아니다.
    * read_url의 기준(WebQuery)과 기능 패키지의 믿는 주소(LeasedWork.ownerText, browser-tabs의 로그인 카드)가 쓴다
    */
   async ownerText(actor: Actor, taskId: string): Promise<string> {
@@ -210,7 +210,7 @@ export class TaskQuery extends BaseQuery {
         JOIN up ON t.id = up.parent_id AND t.space_id = ${spaceId}
         WHERE up.step < 10
       )
-      SELECT CASE WHEN up.payload -> 'chat' ->> 'via' IN ('device', 'member', 'service') THEN ''
+      SELECT CASE WHEN up.payload -> 'chat' ->> 'via' IN ('device', 'service') THEN ''
                   ELSE up.title || E'\n' || up.instruction END AS text
       FROM up
       WHERE up.parent_id IS NULL ORDER BY up.step DESC LIMIT 1`;

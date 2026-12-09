@@ -50,10 +50,9 @@ export class Suggestion extends TableEntity<SuggestionRow, SuggestionNew> {
     this.close(by, SuggestionMerge.changed(last.body ?? '', this.row.body), 0, now);
   }
 
-  /** 닫기: 사람(관리자 · 회원)만. 이미 닫혔으면 409 */
+  /** 닫기: 관리자만. 이미 닫혔으면 409 */
   close(by: [string, string | null], accepted: number, dropped: number, now: Date): void {
-    if (by[0] !== 'owner' && by[0] !== 'member')
-      throw new Forbidden('room_role', '제안은 사람이 닫아요');
+    if (by[0] !== 'owner') throw new Forbidden('room_role', '제안은 사람이 닫아요');
     if (this.row.state === 'closed') throw new Conflict('이미 닫은 제안이에요');
     if (accepted > Suggestion.COUNT_MAX || dropped > Suggestion.COUNT_MAX)
       throw new RuleViolation('문단 수가 너무 커요').because('suggestion_count');
@@ -61,7 +60,7 @@ export class Suggestion extends TableEntity<SuggestionRow, SuggestionNew> {
     this.put('accepted', accepted);
     this.put('dropped', dropped);
     this.put('closed_at', now);
-    this.put('closed_by_kind', by[0] as 'owner' | 'member');
+    this.put('closed_by_kind', 'owner');
     this.put('closed_by_id', by[1]);
     this.record(
       new DomainEvent(Item.SUGGESTION_CHANGED, 1, this.row.space_id, {

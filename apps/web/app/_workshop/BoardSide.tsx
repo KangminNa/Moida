@@ -1,7 +1,7 @@
 import Link from 'next/link';
 import { when } from '../_task/labels';
 import { CommentsBox } from './CommentsBox';
-import { BY_LABELS, engineLabel, ITEM_KIND_LABELS, reviewLabel } from './labels';
+import { BY_LABELS, ITEM_KIND_LABELS, reviewLabel } from './labels';
 import type { Comment, Item, Room } from './types';
 
 // 보드의 옆 칸 (F안): 고른 결과물의 버전 · 마지막 버전의 내력 · 그 버전의 댓글, 여는 단추.
@@ -62,7 +62,7 @@ export function BoardSide({
       {latest && (
         <p className="board-meta">
           v{latest.n} · {BY_LABELS[latest.byKind]}
-          {latest.engine ? ` (${engineLabel(latest.engine)})` : ''} · {when(latest.createdAt)}
+          {latest.engine ? ` (${latest.engine})` : ''} · {when(latest.createdAt)}
           {latest.note ? ` · ${latest.note}` : ''}
           {review ? ` · ${review}` : ''}
         </p>

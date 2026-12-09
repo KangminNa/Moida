@@ -44,10 +44,10 @@ export class DesignFile extends TableEntity<DesignFileRow, DesignFileNew> {
   }
 
   /**
-   * 본 파일로 적용함 (K2c, docs/작업장.md 19.4): 사람(관리자 · 회원)만. 옛 원본(replacedFileId)은 이름만 바꿔 남는다.
+   * 본 파일로 적용함 (K2c, docs/작업장.md 19.4): 관리자만. 옛 원본(replacedFileId)은 이름만 바꿔 남는다.
    * 줄은 지우지 않고 닫는다: 다음에 AI가 그리면 새 사본 줄이 생긴다
    */
-  apply(by: ['owner' | 'member', string | null], replacedFileId: string, now: Date): void {
+  apply(by: ['owner', string | null], replacedFileId: string, now: Date): void {
     if (this.row.applied_at)
       throw new Conflict('이미 적용한 AI 제안이에요').because('penpot_moved');
     this.put('applied_at', now);

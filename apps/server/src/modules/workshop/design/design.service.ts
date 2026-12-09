@@ -86,7 +86,7 @@ export class DesignService extends BaseService {
             aiFileId: fileId,
           },
           {
-            kind: target.seat.by[0] === 'member' ? 'member' : 'agent',
+            kind: 'agent',
             id: target.seat.by[1],
             taskId: actor.runTask(),
           },

@@ -43,32 +43,6 @@ export interface LoginLinkRow {
 }
 export type LoginLinkNew = Partial<LoginLinkRow> & Pick<LoginLinkRow, 'method' | 'subject' | 'user_id'>;
 
-/** account.member_sessions */
-export interface MemberSessionRow {
-  id: string;
-  member_id: string;
-  token_hash: string;
-  expires_at: Date;
-  ended_at: Date | null;
-  created_at: Date;
-}
-export type MemberSessionNew = Partial<MemberSessionRow> & Pick<MemberSessionRow, 'id' | 'member_id' | 'token_hash' | 'expires_at'>;
-
-/** account.members */
-export interface MemberRow {
-  id: string;
-  space_id: string;
-  email: string | null;
-  email_key: string | null;
-  name: string | null;
-  terms_version: number;
-  privacy_version: number;
-  left_at: Date | null;
-  version: number;
-  created_at: Date;
-}
-export type MemberNew = Partial<MemberRow> & Pick<MemberRow, 'id' | 'space_id' | 'terms_version' | 'privacy_version'>;
-
 /** account.oauth_clients */
 export interface OauthClientRow {
   client_id: string;
@@ -109,7 +83,7 @@ export interface OauthTokenRow {
 export type OauthTokenNew = Partial<OauthTokenRow> & Pick<OauthTokenRow, 'id' | 'device_id' | 'kind' | 'token_hash' | 'expires_at'>;
 
 /** account.oidc_codes.subject_kind (값 목록 CHECK) */
-export const OIDC_CODE_SUBJECT_KIND = ['owner', 'member', 'agent'] as const;
+export const OIDC_CODE_SUBJECT_KIND = ['owner', 'agent'] as const;
 export type OidcCodeSubjectKind = (typeof OIDC_CODE_SUBJECT_KIND)[number];
 /** account.oidc_codes */
 export interface OidcCodeRow {
@@ -172,20 +146,6 @@ export interface SpaceRow {
   logo_blob_hash: string | null;
 }
 export type SpaceNew = Partial<SpaceRow> & Pick<SpaceRow, 'id' | 'slug' | 'name'>;
-
-/** account.terms.kind (값 목록 CHECK) */
-export const TERM_KIND = ['terms', 'privacy'] as const;
-export type TermKind = (typeof TERM_KIND)[number];
-/** account.terms */
-export interface TermRow {
-  id: string;
-  space_id: string;
-  kind: TermKind;
-  version: number;
-  body: string;
-  created_at: Date;
-}
-export type TermNew = Partial<TermRow> & Pick<TermRow, 'id' | 'space_id' | 'kind' | 'version' | 'body'>;
 
 /** account.users */
 export interface UserRow {

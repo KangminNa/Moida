@@ -4,7 +4,6 @@ import type { Editor, JSONContent } from '@tiptap/react';
 import { useEffect, useMemo, useState } from 'react';
 import { when } from '../../_task/labels';
 import { type BlockHunk, blockDiff } from '../block-diff';
-import { BY_LABELS, engineLabel } from '../labels';
 import type { Suggestion } from '../types';
 
 /** 맨 위 블록 하나: md 글과 문서 안의 자리 (빈 문단은 빼고 센다) */
@@ -103,10 +102,7 @@ export function SuggestionPane({
 
   const before = (h: BlockHunk) => blocks.slice(h.start, h.end).map((b) => b.text);
   const after = (h: BlockHunk) => proposal.texts.slice(h.afterStart, h.afterEnd);
-  const by =
-    suggestion.engine !== null
-      ? `${BY_LABELS[suggestion.byKind]}의 ${engineLabel(suggestion.engine)}`
-      : BY_LABELS[suggestion.byKind];
+  const by = suggestion.engine !== null ? `에이전트의 ${suggestion.engine}` : '에이전트';
 
   return (
     <section className="stack" aria-label="AI 제안">

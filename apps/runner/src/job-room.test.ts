@@ -27,7 +27,7 @@ const ROOM = {
   since: '2026-12-05T09:30:00.000Z',
   changes: [
     { at: '2026-12-05T10:00:00.000Z', kind: 'version', by: 'owner', text: '초안 v2' },
-    { at: '2026-12-05T10:05:00.000Z', kind: 'comment', by: 'member', text: '글씨가 작아요' },
+    { at: '2026-12-05T10:05:00.000Z', kind: 'comment', by: 'agent', text: '글씨가 작아요' },
   ],
 };
 
@@ -46,7 +46,7 @@ test('기억을 칸마다 · 바뀐 것을 시각 순서로 그린다. room이 �
   assert.match(part, /## 바뀐 것 \(2026-12-05 09:30 이후/);
   assert.match(
     part,
-    /- 2026-12-05 10:00 새 버전 · 관리자: 초안 v2\n- 2026-12-05 10:05 댓글 · 회원: 글씨가 작아요/,
+    /- 2026-12-05 10:00 새 버전 · 관리자: 초안 v2\n- 2026-12-05 10:05 댓글 · 에이전트: 글씨가 작아요/,
   );
   assert.match(part, /정한 결정 · 버린 안이 있으면/, '대표가 아니면 짧은 말');
   assert.equal(part.includes('아직 기억이 없습니다'), false);

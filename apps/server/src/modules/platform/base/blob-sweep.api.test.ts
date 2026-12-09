@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import { mkdtemp, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -47,22 +47,19 @@ describe('쓰지 않는 파일 지우기', () => {
         FROM information_schema.columns
        WHERE column_name LIKE '%blob_hash' AND table_schema NOT IN ('pg_catalog', 'information_schema')
        ORDER BY 1`;
-    // 해시를 jsonb 목록 안에 두는 칸(이름이 blob_hash로 끝나지 않는다)은 이 물음에 나오지 않아 따로 적는다
-    const inJson = ['app.page_revisions.files', 'app.app_code_versions.files'];
     assert.deepEqual(
-      [...rows.map((row) => String(row.name)), ...inJson].sort(),
+      rows.map((row) => String(row.name)).sort(),
       [...store.usedColumns].sort(),
       '새 칸은 그 모듈의 onModuleInit에서 BlobStore.registerUse로 등록한다',
     );
   });
 
-  test('아무도 가리키지 않는 오래된 파일만 지운다. 코드를 지운 표(앱 · 커뮤니티)가 가리키는 파일과 새 파일은 남는다', async () => {
-    // 앱 · 커뮤니티의 코드는 지웠어도 표와 기록은 남는다 (2026-12-05 S9): 그 표의 파일은 platform이 지킨다
+  test('아무도 가리키지 않는 오래된 파일만 지운다. 모듈이 쓰는 파일과 새 파일은 남는다', async () => {
     const photo = (await store.save(Buffer.concat([PNG, randomBytes(32)]), 'image/png')).hash;
-    const [space] = await db.sql<{ id: string }[]>`SELECT id FROM account.spaces LIMIT 1`;
-    await db.sql`
-      INSERT INTO community.app_files (space_id, app_id, blob_hash, mime, size, by_kind)
-      VALUES (${String(space?.id)}, ${randomUUID()}, ${photo}, 'image/png', 40, 'owner')`;
+    // 모듈 하나가 이 그림을 쓴다고 답하는 것처럼 (시험용 칸, 첫 시험 뒤에 등록한다)
+    store.registerUse(['test.kept.blob_hash'], async (_actor, hashes) =>
+      hashes.filter((hash) => hash === photo),
+    );
 
     const orphan = (await store.save(randomBytes(64), 'application/octet-stream')).hash;
     const fresh = (await store.save(randomBytes(64), 'application/octet-stream')).hash;
@@ -72,7 +69,7 @@ describe('쓰지 않는 파일 지우기', () => {
     assert.ok((await sweep()) >= 1);
     assert.equal(await store.find(orphan), null);
     assert.equal(await onDisk(orphan), false);
-    assert.notEqual(await store.find(photo), null, '남은 커뮤니티 표의 그림');
+    assert.notEqual(await store.find(photo), null, '모듈이 쓰는 그림');
     assert.equal(await onDisk(photo), true);
     assert.notEqual(await store.find(fresh), null, '7일이 안 된 파일');
   });

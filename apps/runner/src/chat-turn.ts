@@ -7,7 +7,6 @@ export class ChatTurn {
   /** 말한 쪽마다의 틀 (owner: 관리자, member: 작업장 회원(W3c), agent: 나) */
   private static readonly SPEAKERS: Readonly<Record<string, string>> = {
     owner: 'chat-owner',
-    member: 'chat-member',
     agent: 'chat-agent',
   };
 
@@ -25,7 +24,7 @@ export class ChatTurn {
     private readonly team: readonly (readonly [string, string, string])[] = [],
     /** 이미 정해진 이번 회차의 받을 것 (레시피 · 다시 맡긴 회차, payload.chat.deliver). 없으면 대표가 정한다 (O-3) */
     readonly deliver: string | null = null,
-    /** 관리자가 아닌 상대 (payload.chat.via): member 작업장 회원(W3c) · service 바깥 서비스(2026-12-07). 관리자면 '' */
+    /** 관리자가 아닌 상대 (payload.chat.via): service 바깥 서비스(2026-12-07). 관리자면 '' */
     private readonly via = '',
   ) {}
 
@@ -62,7 +61,6 @@ export class ChatTurn {
       return template ? prompts.fill(template, { text }) : `[${from}] ${text}`;
     });
     const parts = [prompts.fill('chat', { history: history.join('\n'), reply: this.reply })];
-    if (this.via === 'member') parts.unshift(prompts.fill('chat-with-member', {}));
     if (this.via === 'service') parts.unshift(prompts.fill('chat-with-service', {}));
     if (this.appended.length > 0)
       parts.push(

@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { BriefLineByKind, BriefLineEndedBy, BriefLineSection, CommentByKind, DesignFileAppliedByKind, DesignRunActorKind, GrantRole, GrantState, GrantVia, HandoffByKind, ItemByKind, ItemDraftUpdatedByKind, ItemKind, ItemVersionByKind, JoinLinkRole, PenpotMemberRole, PublishByKind, PublishState, ReviewSkipReason, ReviewState, ReviewVerdict, RoomKeyRevokedBy, RoomKind, RoomOpenedBy, RoomRequestState, RoomState, SuggestionByKind, SuggestionClosedByKind, SuggestionState, TemplateKind, TemplateProposalState, TemplateVersionByKind } from './workshop.tables';
+import type { BriefLineByKind, BriefLineEndedBy, BriefLineSection, CommentByKind, HandoffByKind, ItemByKind, ItemKind, ItemVersionByKind, ReviewSkipReason, ReviewState, ReviewVerdict, RoomKind, RoomOpenedBy, RoomState, SuggestionState, TemplateKind, TemplateProposalState, TemplateVersionByKind } from './workshop.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const workshopSchema = pgSchema('workshop');
@@ -63,7 +63,7 @@ export const designFiles = workshopSchema.table('design_files', {
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   applied_at: timestamp('applied_at', { withTimezone: true }),
-  applied_by_kind: text('applied_by_kind').$type<DesignFileAppliedByKind>(),
+  applied_by_kind: text('applied_by_kind'),
   applied_by_id: uuid('applied_by_id'),
   replaced_file_id: uuid('replaced_file_id'),
 });
@@ -75,7 +75,7 @@ export const designRuns = workshopSchema.table('design_runs', {
   room_id: uuid('room_id').notNull(),
   item_id: uuid('item_id').notNull(),
   ai_file_id: uuid('ai_file_id').notNull(),
-  actor_kind: text('actor_kind').$type<DesignRunActorKind>().notNull(),
+  actor_kind: text('actor_kind').notNull(),
   actor_id: uuid('actor_id'),
   task_id: uuid('task_id'),
   review_id: uuid('review_id'),
@@ -84,21 +84,6 @@ export const designRuns = workshopSchema.table('design_runs', {
   ok: boolean('ok').notNull(),
   result: text('result').notNull(),
   ms: integer('ms').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-});
-
-/** workshop.grants */
-export const grants = workshopSchema.table('grants', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  member_id: uuid('member_id'),
-  project_id: uuid('project_id'),
-  room_id: uuid('room_id'),
-  role: text('role').$type<GrantRole>().notNull(),
-  state: text('state').$type<GrantState>().notNull(),
-  via: text('via').$type<GrantVia>().notNull(),
-  decided_at: timestamp('decided_at', { withTimezone: true }),
-  version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
@@ -116,20 +101,6 @@ export const handoffs = workshopSchema.table('handoffs', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
-/** workshop.invites */
-export const invites = workshopSchema.table('invites', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  grant_id: uuid('grant_id').notNull(),
-  email: text('email'),
-  email_key: text('email_key'),
-  token_hash: text('token_hash').notNull(),
-  expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),
-  used_at: timestamp('used_at', { withTimezone: true }),
-  version: integer('version').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-});
-
 /** workshop.item_drafts */
 export const itemDrafts = workshopSchema.table('item_drafts', {
   id: uuid('id').notNull(),
@@ -137,7 +108,7 @@ export const itemDrafts = workshopSchema.table('item_drafts', {
   space_id: uuid('space_id').notNull(),
   state: byteaColumn('state').notNull(),
   base_n: integer('base_n').notNull(),
-  updated_by_kind: text('updated_by_kind').$type<ItemDraftUpdatedByKind>().notNull(),
+  updated_by_kind: text('updated_by_kind').notNull(),
   updated_by_id: uuid('updated_by_id'),
   version: integer('version').notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
@@ -180,35 +151,6 @@ export const items = workshopSchema.table('items', {
   penpot_file_id: uuid('penpot_file_id'),
 });
 
-/** workshop.join_links */
-export const joinLinks = workshopSchema.table('join_links', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  project_id: uuid('project_id'),
-  room_id: uuid('room_id'),
-  role: text('role').$type<JoinLinkRole>().notNull(),
-  token_hash: text('token_hash').notNull(),
-  expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),
-  disabled_at: timestamp('disabled_at', { withTimezone: true }),
-  version: integer('version').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-});
-
-/** workshop.penpot_members */
-export const penpotMembers = workshopSchema.table('penpot_members', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  room_id: uuid('room_id').notNull(),
-  member_id: uuid('member_id').notNull(),
-  role: text('role').$type<PenpotMemberRole>(),
-  joined: boolean('joined').notNull(),
-  invite_ciphertext: byteaColumn('invite_ciphertext'),
-  invite_nonce: byteaColumn('invite_nonce'),
-  error: text('error'),
-  version: integer('version').notNull(),
-  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
-});
-
 /** workshop.penpot_settings */
 export const penpotSettings = workshopSchema.table('penpot_settings', {
   id: uuid('id').notNull(),
@@ -229,31 +171,6 @@ export const penpotSettings = workshopSchema.table('penpot_settings', {
   moda_error: text('moda_error'),
 });
 
-/** workshop.publishes */
-export const publishes = workshopSchema.table('publishes', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  room_id: uuid('room_id').notNull(),
-  item_id: uuid('item_id').notNull(),
-  item_version_id: uuid('item_version_id').notNull(),
-  target: text('target').notNull(),
-  place: text('place'),
-  place_label: text('place_label'),
-  subject: text('subject').notNull(),
-  intro: text('intro').notNull(),
-  state: text('state').$type<PublishState>().notNull(),
-  by_kind: text('by_kind').$type<PublishByKind>().notNull(),
-  by_id: uuid('by_id'),
-  engine: text('engine'),
-  note: text('note'),
-  sent_ref: uuid('sent_ref'),
-  readers: integer('readers'),
-  request_id: text('request_id').notNull(),
-  decided_at: timestamp('decided_at', { withTimezone: true }),
-  version: integer('version').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-});
-
 /** workshop.reviews */
 export const reviews = workshopSchema.table('reviews', {
   id: uuid('id').notNull(),
@@ -267,40 +184,6 @@ export const reviews = workshopSchema.table('reviews', {
   summary: text('summary').notNull(),
   opened_at: timestamp('opened_at', { withTimezone: true }),
   ended_at: timestamp('ended_at', { withTimezone: true }),
-  version: integer('version').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-});
-
-/** workshop.room_keys */
-export const roomKeys = workshopSchema.table('room_keys', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  room_id: uuid('room_id').notNull(),
-  member_id: uuid('member_id').notNull(),
-  label: text('label').notNull(),
-  token_hash: text('token_hash').notNull(),
-  request_id: text('request_id').notNull(),
-  expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),
-  last_used_at: timestamp('last_used_at', { withTimezone: true }),
-  revoked_at: timestamp('revoked_at', { withTimezone: true }),
-  revoked_by: text('revoked_by').$type<RoomKeyRevokedBy>(),
-  version: integer('version').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-});
-
-/** workshop.room_requests */
-export const roomRequests = workshopSchema.table('room_requests', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  room_id: uuid('room_id').notNull(),
-  member_id: uuid('member_id').notNull(),
-  item_version_id: uuid('item_version_id'),
-  body: text('body').notNull(),
-  state: text('state').$type<RoomRequestState>().notNull(),
-  note: text('note'),
-  chat_id: uuid('chat_id'),
-  request_id: text('request_id').notNull(),
-  decided_at: timestamp('decided_at', { withTimezone: true }),
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
@@ -327,7 +210,6 @@ export const rooms = workshopSchema.table('rooms', {
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   penpot_team_id: uuid('penpot_team_id'),
   penpot_project_id: uuid('penpot_project_id'),
-  talk_budget_micros: bigint('talk_budget_micros', { mode: 'number' }),
   review_first: boolean('review_first').notNull(),
   review_daily: integer('review_daily').notNull(),
   retro: boolean('retro').notNull(),
@@ -345,14 +227,14 @@ export const suggestions = workshopSchema.table('suggestions', {
   base_n: integer('base_n').notNull(),
   body: text('body').notNull(),
   note: text('note').notNull(),
-  by_kind: text('by_kind').$type<SuggestionByKind>().notNull(),
+  by_kind: text('by_kind').notNull(),
   by_id: uuid('by_id'),
   engine: text('engine'),
   state: text('state').$type<SuggestionState>().notNull(),
   accepted: integer('accepted').notNull(),
   dropped: integer('dropped').notNull(),
   closed_at: timestamp('closed_at', { withTimezone: true }),
-  closed_by_kind: text('closed_by_kind').$type<SuggestionClosedByKind>(),
+  closed_by_kind: text('closed_by_kind'),
   closed_by_id: uuid('closed_by_id'),
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),

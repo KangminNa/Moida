@@ -15,7 +15,6 @@ import { CollabHub } from './base/collab-hub';
 import { Database } from './base/database';
 import { EventCatalog } from './base/event-catalog';
 import { Outbox } from './base/outbox';
-import { RetiredBlobsQuery } from './base/retired-blobs.query';
 import { SecretBox } from './base/secret-box';
 import { SecretRotation } from './base/secret-rotation';
 import { SensitivePolicy } from './base/sensitive-policy';
@@ -96,7 +95,6 @@ import { OutboxWorker } from './worker/outbox-worker';
     Database,
     BlobStore,
     BlobSweepJob,
-    RetiredBlobsQuery,
     HealthQuery,
     NotificationQuery,
     NotificationService,
@@ -199,7 +197,6 @@ export class PlatformModule implements OnModuleInit, OnApplicationBootstrap {
     private readonly push: NoticePushJob,
     private readonly securityPurge: SecurityLogPurgeJob,
     private readonly blobs: BlobStore,
-    private readonly retired: RetiredBlobsQuery,
   ) {}
 
   onModuleInit(): void {
@@ -210,10 +207,6 @@ export class PlatformModule implements OnModuleInit, OnApplicationBootstrap {
     this.notices.define(new NoticeKind(FailedEvent.NOTICE, '처리 실패', NoticeKind.IMMEDIATE));
     this.rotation.register('플러그인 설정', (actor) => this.plugins.resealSecrets(actor));
     this.workers.every(this.sweep, BlobSweepJob.EVERY_MS);
-    // 코드를 지운 스키마(앱 · 커뮤니티, 2026-12-05 S9)의 표가 가리키는 파일도 남긴다 (원칙 2)
-    this.blobs.registerUse(RetiredBlobsQuery.COLUMNS, (actor, hashes) =>
-      this.retired.usedBlobs(actor, hashes),
-    );
     this.workers.due(this.push);
     this.workers.every(this.securityPurge, SecurityLogPurgeJob.EVERY_MS);
   }

@@ -21,7 +21,7 @@ import { type JobSkillView, JobSubtaskResultView, JobView } from './job.view';
 import { JobStateView, ProgressView } from './job-state.view';
 import { LeadTalk } from './lead-talk.policy';
 import { MakeMaterials } from './make-materials';
-import { RoomScope } from './room-scope.policy';
+import { NarrowScope } from './narrow-scope.policy';
 import type { RunRecord } from './run-record';
 import type { SubtaskOrder } from './subtask-order.input';
 import { SubtaskWait } from './subtask-wait.policy';
@@ -539,12 +539,12 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   /**
    * 이 작업을 하는 에이전트의 요청자. 그 에이전트의 권한만 담아 작업 토큰이 된다.
    * 만들기 작업이면 주인이 고른 재료 위키에, 종류가 정한 payload의 id(task-kinds.json의 reads)에 읽기 허락을 더한다.
-   * 작업장 범위의 일(roomOnly, W3b)이면 도구를 RoomScope로 좁히고 따로 허락한 읽기를 싣지 않는다
+   * 좁힌 범위의 일(narrow, 바깥 요청)이면 도구를 NarrowScope로 좁히고 따로 허락한 읽기를 싣지 않는다
    */
-  actorFor(agent: Agent, roomOnly = false): AgentActor {
+  actorFor(agent: Agent, narrow = false): AgentActor {
     const [only, more] = TaskKinds.tokenOf(this.row.kind, this.payload);
     const reads = new Set([...(this.makeMaterials?.wikis ?? []), ...this.refs.readIds, ...more]);
-    const [tools, granted] = roomOnly ? [RoomScope.narrow(only), new Set<string>()] : [only, reads];
+    const [tools, granted] = narrow ? [NarrowScope.narrow(only), new Set<string>()] : [only, reads];
     return new AgentActor(
       this.row.space_id,
       agent.id,
@@ -570,9 +570,9 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
     roster: TeamRoster,
     children: readonly Task[],
     skill: JobSkillView | null = null,
-    roomOnly = false,
+    narrow = false,
   ): JobView {
-    const runToken = agent && this.actorFor(agent, roomOnly).seal(box, Task.RUN_TOKEN_SECONDS);
+    const runToken = agent && this.actorFor(agent, narrow).seal(box, Task.RUN_TOKEN_SECONDS);
     return new JobView(
       this.row,
       this.skill,

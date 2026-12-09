@@ -45,7 +45,7 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
    * opening: device_id(기기 MCP ask_agent가 연 대화면 그 기기), goal(목표 한 줄), project(맞춘 git 주소, ChatProject),
    * deliver(받을 것, ChatResult.deliverOf), pending_refs(첫 메시지의 참조, 2026-11-15 B),
    * project_id(대화의 프로젝트, docs/운영.md 13.2), room_id(작업장의 작업, docs/작업장.md 12.6),
-   * service_key_id(바깥 요청의 대화, 좁힌 범위). room_only · member_id는 회원을 없애며(2026-12-09) 새로 열지 않는다
+   * service_key_id(바깥 요청의 대화, 좁힌 범위)
    */
   static open(
     spaceId: string,
@@ -414,7 +414,7 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
   }
 
   /** 대화의 일 하나 (회차 · 덧붙인 말의 답 · 검토): 관리자가 기다리는 일이라 대기열에서 먼저 (ChatRequest.PRIORITY) */
-  // 회원 대화(W3c) · 바깥 요청(2026-12-07)의 일은 payload.chat.via: 관리자의 말로 보지 않는다 (TaskQuery.ownerText · 나에 대한 기록)
+  // 바깥 요청(2026-12-07)의 일은 payload.chat.via: 관리자의 말로 보지 않는다 (TaskQuery.ownerText · 나에 대한 기록)
   private task(requestId: string, fields: Omit<TaskNew, 'id' | 'space_id' | 'kind'>, now: Date) {
     const order = { kind: Task.GENERAL, priority: ChatRequest.PRIORITY };
     const payload = ChatRequest.byPartner(fields.payload, this.row);

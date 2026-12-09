@@ -65,7 +65,6 @@ export class Room extends TableEntity<RoomRow, RoomNew> {
         name: '',
         goal: '',
         state: 'active',
-        talk_budget_micros: null,
         opened_by: fields.by,
         opened_task_id: fields.task ?? null,
         created_at: now,

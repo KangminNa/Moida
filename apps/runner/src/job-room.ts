@@ -7,7 +7,7 @@ import type { PromptPack } from './prompt-pack';
 const SECTIONS = ['goal', 'decision', 'rejected', 'feedback', 'question', 'next'] as const;
 
 /** 쓴 쪽 (서버 by_kind) */
-const BY: Readonly<Record<string, string>> = { owner: '관리자', agent: '에이전트', member: '회원' };
+const BY: Readonly<Record<string, string>> = { owner: '관리자', agent: '에이전트' };
 
 /** 작업 종류 (서버 workshop.rooms.kind) */
 const ROOM_KINDS: Readonly<Record<string, string>> = {

@@ -143,7 +143,7 @@ export class ModuleLinks {
     return givers;
   }
 
-  /** platform Database.MODULE_SCHEMAS(서버 이미지에는 modules.json이 없다)와 modules.json의 schemas + 코드를 지운 스키마(retiredSchemas) */
+  /** platform Database.MODULE_SCHEMAS(서버 이미지에는 modules.json이 없다)와 modules.json의 schemas */
   checkSchemaList(modulesDir) {
     const text = readFileSync(join(modulesDir, 'platform/base/database.ts'), 'utf8');
     const list = /MODULE_SCHEMAS[^=]*=\s*\[([^\]]*)\]/.exec(text)?.[1] ?? '';
@@ -151,12 +151,7 @@ export class ModuleLinks {
       .map((m) => m[1])
       .sort()
       .join(', ');
-    const want = [
-      ...this.modules.flatMap((m) => this.map.modules[m].schemas),
-      ...(this.map.retiredSchemas?.schemas ?? []),
-    ]
-      .sort()
-      .join(', ');
+    const want = [...this.modules.flatMap((m) => this.map.modules[m].schemas)].sort().join(', ');
     if (have !== want)
       this.problems.push(
         `platform Database.MODULE_SCHEMAS(${have})가 modules.json의 schemas(${want})와 다름`,

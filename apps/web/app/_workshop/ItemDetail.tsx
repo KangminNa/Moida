@@ -10,13 +10,7 @@ import { CardMaker } from './CardMaker';
 import { EditSide } from './EditSide';
 import { FilePick } from './FilePick';
 import { ItemSuggestions } from './ItemSuggestions';
-import {
-  APPLY_COPY_CONFIRM,
-  BY_LABELS,
-  engineLabel,
-  ITEM_KIND_LABELS,
-  reviewLabel,
-} from './labels';
+import { APPLY_COPY_CONFIRM, BY_LABELS, ITEM_KIND_LABELS, reviewLabel } from './labels';
 import { useItem } from './live';
 import type { Comment, Item, Room, Suggestion } from './types';
 import { VersionChecks } from './VersionChecks';
@@ -284,7 +278,7 @@ export function ItemDetail({
         <>
           <small className="note">
             v{shown.n} · {BY_LABELS[shown.byKind]}
-            {shown.engine ? ` (${engineLabel(shown.engine)})` : ''} · {when(shown.createdAt)}
+            {shown.engine ? ` (${shown.engine})` : ''} · {when(shown.createdAt)}
             {shown.note ? ` · ${shown.note}` : ''}
             {reviewLabel(shown.review) ? ` · ${reviewLabel(shown.review)}` : ''}
           </small>

@@ -1,11 +1,11 @@
 import { AgentLogins } from '../../platform';
-import type { PenpotMemberRole, RoomRow } from '../workshop.tables';
+import type { RoomRow } from '../workshop.tables';
 import type { PenpotPerson } from './penpot.gateway';
 
 /** Penpot 팀에 있어야 할 사람 하나 (지금은 Moda 에이전트뿐) */
 export interface PenpotWant {
   readonly email: string;
-  readonly role: PenpotMemberRole;
+  readonly role: 'editor';
 }
 
 // 맞추기 계획 (docs/작업장.md 13.7 · 20장): 사람은 관리자가 Penpot 사람 칸에서 초대 · 역할 · 빼기를 하고,

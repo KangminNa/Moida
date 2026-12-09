@@ -87,18 +87,15 @@ export class Listener {
 @Injectable()
 export class Database implements OnApplicationShutdown {
   /**
-   * 코어 모듈이 쓰는 스키마 (apps/server/modules.json의 schemas + 코드를 지우고 표만 남은 retiredSchemas: 경계 검사가 맞춰 본다).
+   * 코어 모듈이 쓰는 스키마 (apps/server/modules.json의 schemas: 경계 검사가 맞춰 본다).
    * 서버 이미지에는 modules.json이 없어 여기 한 곳에 둔다 (상태 확인의 표 수, 기능 패키지가 못 쓰는 이름)
    */
   static readonly MODULE_SCHEMAS: readonly string[] = [
     'platform',
     'account',
     'vault',
-    'app',
     'work',
     'task',
-    'community',
-    'search',
     'workshop',
     'mcp',
   ];

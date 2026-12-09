@@ -95,7 +95,7 @@ export class PenpotImportService extends BaseService {
    * Penpot 호출은 Moda 탭 줄 안에서 하고, 마지막 저장이 실패하면 이름을 되돌린다
    */
   async apply(actor: Actor, req: PenpotApplyInput): Promise<ItemView> {
-    if (actor.kind !== 'owner') throw new Forbidden('member', '사람만 본 파일로 적용해요');
+    if (actor.kind !== 'owner') throw new Forbidden('owner', '관리자만 본 파일로 적용해요');
     const seat = await this.rooms.seat(actor, await this.items.roomOf(actor, req.id), true);
     const spaceId = seat.room.space_id;
     const start = await this.transaction(async (tx) => {
@@ -181,10 +181,7 @@ export class PenpotImportService extends BaseService {
     now: Date,
   ): Promise<void> {
     const spaceId = seat.room.space_id;
-    const by: ['owner' | 'member', string | null] = [
-      seat.by[0] === 'owner' ? 'owner' : 'member',
-      seat.by[1],
-    ];
+    const by: ['owner', string | null] = ['owner', seat.by[1]];
     return this.transaction(async (tx) => {
       const once = new Idempotency(tx, spaceId, req.requestId, PenpotImportService.APPLY);
       if (await once.previous()) return;

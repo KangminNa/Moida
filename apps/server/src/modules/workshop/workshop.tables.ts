@@ -44,7 +44,7 @@ export interface CardPageRow {
 export type CardPageNew = Partial<CardPageRow> & Pick<CardPageRow, 'id' | 'item_version_id' | 'page' | 'blob_hash' | 'bytes' | 'width' | 'height'>;
 
 /** workshop.comments.by_kind (값 목록 CHECK) */
-export const COMMENT_BY_KIND = ['owner', 'member', 'agent'] as const;
+export const COMMENT_BY_KIND = ['owner', 'agent'] as const;
 export type CommentByKind = (typeof COMMENT_BY_KIND)[number];
 /** workshop.comments */
 export interface CommentRow {
@@ -63,9 +63,6 @@ export interface CommentRow {
 }
 export type CommentNew = Partial<CommentRow> & Pick<CommentRow, 'id' | 'room_id' | 'body' | 'by_kind' | 'space_id'>;
 
-/** workshop.design_files.applied_by_kind (값 목록 CHECK) */
-export const DESIGN_FILE_APPLIED_BY_KIND = ['owner', 'member'] as const;
-export type DesignFileAppliedByKind = (typeof DESIGN_FILE_APPLIED_BY_KIND)[number];
 /** workshop.design_files */
 export interface DesignFileRow {
   id: string;
@@ -76,15 +73,12 @@ export interface DesignFileRow {
   version: number;
   created_at: Date;
   applied_at: Date | null;
-  applied_by_kind: DesignFileAppliedByKind | null;
+  applied_by_kind: string | null;
   applied_by_id: string | null;
   replaced_file_id: string | null;
 }
 export type DesignFileNew = Partial<DesignFileRow> & Pick<DesignFileRow, 'id' | 'space_id' | 'room_id' | 'item_id' | 'ai_file_id'>;
 
-/** workshop.design_runs.actor_kind (값 목록 CHECK) */
-export const DESIGN_RUN_ACTOR_KIND = ['agent', 'member'] as const;
-export type DesignRunActorKind = (typeof DESIGN_RUN_ACTOR_KIND)[number];
 /** workshop.design_runs */
 export interface DesignRunRow {
   id: string;
@@ -92,7 +86,7 @@ export interface DesignRunRow {
   room_id: string;
   item_id: string;
   ai_file_id: string;
-  actor_kind: DesignRunActorKind;
+  actor_kind: string;
   actor_id: string | null;
   task_id: string | null;
   review_id: string | null;
@@ -104,31 +98,6 @@ export interface DesignRunRow {
   created_at: Date;
 }
 export type DesignRunNew = Partial<DesignRunRow> & Pick<DesignRunRow, 'id' | 'space_id' | 'room_id' | 'item_id' | 'ai_file_id' | 'actor_kind' | 'code' | 'ok' | 'result' | 'ms'>;
-
-/** workshop.grants.role (값 목록 CHECK) */
-export const GRANT_ROLE = ['view', 'comment', 'edit', 'request', 'talk'] as const;
-export type GrantRole = (typeof GRANT_ROLE)[number];
-/** workshop.grants.state (값 목록 CHECK) */
-export const GRANT_STATE = ['invited', 'requested', 'active', 'declined', 'left'] as const;
-export type GrantState = (typeof GRANT_STATE)[number];
-/** workshop.grants.via (값 목록 CHECK) */
-export const GRANT_VIA = ['invite', 'link'] as const;
-export type GrantVia = (typeof GRANT_VIA)[number];
-/** workshop.grants */
-export interface GrantRow {
-  id: string;
-  space_id: string;
-  member_id: string | null;
-  project_id: string | null;
-  room_id: string | null;
-  role: GrantRole;
-  state: GrantState;
-  via: GrantVia;
-  decided_at: Date | null;
-  version: number;
-  created_at: Date;
-}
-export type GrantNew = Partial<GrantRow> & Pick<GrantRow, 'id' | 'space_id' | 'role' | 'state' | 'via'>;
 
 /** workshop.handoffs.by_kind (값 목록 CHECK) */
 export const HANDOFF_BY_KIND = ['owner', 'agent'] as const;
@@ -148,24 +117,6 @@ export interface HandoffRow {
 }
 export type HandoffNew = Partial<HandoffRow> & Pick<HandoffRow, 'id' | 'space_id' | 'from_room_id' | 'to_room_id' | 'item_version_id' | 'by_kind' | 'request_id'>;
 
-/** workshop.invites */
-export interface InviteRow {
-  id: string;
-  space_id: string;
-  grant_id: string;
-  email: string | null;
-  email_key: string | null;
-  token_hash: string;
-  expires_at: Date;
-  used_at: Date | null;
-  version: number;
-  created_at: Date;
-}
-export type InviteNew = Partial<InviteRow> & Pick<InviteRow, 'id' | 'space_id' | 'grant_id' | 'token_hash' | 'expires_at'>;
-
-/** workshop.item_drafts.updated_by_kind (값 목록 CHECK) */
-export const ITEM_DRAFT_UPDATED_BY_KIND = ['owner', 'member'] as const;
-export type ItemDraftUpdatedByKind = (typeof ITEM_DRAFT_UPDATED_BY_KIND)[number];
 /** workshop.item_drafts */
 export interface ItemDraftRow {
   id: string;
@@ -173,7 +124,7 @@ export interface ItemDraftRow {
   space_id: string;
   state: Buffer;
   base_n: number;
-  updated_by_kind: ItemDraftUpdatedByKind;
+  updated_by_kind: string;
   updated_by_id: string | null;
   version: number;
   updated_at: Date;
@@ -181,7 +132,7 @@ export interface ItemDraftRow {
 export type ItemDraftNew = Partial<ItemDraftRow> & Pick<ItemDraftRow, 'id' | 'item_id' | 'space_id' | 'state' | 'updated_by_kind'>;
 
 /** workshop.item_versions.by_kind (값 목록 CHECK) */
-export const ITEM_VERSION_BY_KIND = ['owner', 'member', 'agent'] as const;
+export const ITEM_VERSION_BY_KIND = ['owner', 'agent'] as const;
 export type ItemVersionByKind = (typeof ITEM_VERSION_BY_KIND)[number];
 /** workshop.item_versions */
 export interface ItemVersionRow {
@@ -211,7 +162,7 @@ export type ItemVersionNew = Partial<ItemVersionRow> & Pick<ItemVersionRow, 'id'
 export const ITEM_KIND = ['post', 'file', 'draft', 'penpot', 'card', 'link'] as const;
 export type ItemKind = (typeof ITEM_KIND)[number];
 /** workshop.items.by_kind (값 목록 CHECK) */
-export const ITEM_BY_KIND = ['owner', 'member', 'agent'] as const;
+export const ITEM_BY_KIND = ['owner', 'agent'] as const;
 export type ItemByKind = (typeof ITEM_BY_KIND)[number];
 /** workshop.items */
 export interface ItemRow {
@@ -227,43 +178,6 @@ export interface ItemRow {
   penpot_file_id: string | null;
 }
 export type ItemNew = Partial<ItemRow> & Pick<ItemRow, 'id' | 'space_id' | 'room_id' | 'kind' | 'title' | 'by_kind'>;
-
-/** workshop.join_links.role (값 목록 CHECK) */
-export const JOIN_LINK_ROLE = ['view', 'comment', 'edit', 'request', 'talk'] as const;
-export type JoinLinkRole = (typeof JOIN_LINK_ROLE)[number];
-/** workshop.join_links */
-export interface JoinLinkRow {
-  id: string;
-  space_id: string;
-  project_id: string | null;
-  room_id: string | null;
-  role: JoinLinkRole;
-  token_hash: string;
-  expires_at: Date;
-  disabled_at: Date | null;
-  version: number;
-  created_at: Date;
-}
-export type JoinLinkNew = Partial<JoinLinkRow> & Pick<JoinLinkRow, 'id' | 'space_id' | 'role' | 'token_hash' | 'expires_at'>;
-
-/** workshop.penpot_members.role (값 목록 CHECK) */
-export const PENPOT_MEMBER_ROLE = ['viewer', 'editor'] as const;
-export type PenpotMemberRole = (typeof PENPOT_MEMBER_ROLE)[number];
-/** workshop.penpot_members */
-export interface PenpotMemberRow {
-  id: string;
-  space_id: string;
-  room_id: string;
-  member_id: string;
-  role: PenpotMemberRole | null;
-  joined: boolean;
-  invite_ciphertext: Buffer | null;
-  invite_nonce: Buffer | null;
-  error: string | null;
-  version: number;
-  updated_at: Date;
-}
-export type PenpotMemberNew = Partial<PenpotMemberRow> & Pick<PenpotMemberRow, 'id' | 'space_id' | 'room_id' | 'member_id'>;
 
 /** workshop.penpot_settings */
 export interface PenpotSettingRow {
@@ -285,38 +199,6 @@ export interface PenpotSettingRow {
   moda_error: string | null;
 }
 export type PenpotSettingNew = Partial<PenpotSettingRow> & Pick<PenpotSettingRow, 'id' | 'space_id'>;
-
-/** workshop.publishes.state (값 목록 CHECK) */
-export const PUBLISH_STATE = ['pending', 'approved', 'rejected', 'withdrawn'] as const;
-export type PublishState = (typeof PUBLISH_STATE)[number];
-/** workshop.publishes.by_kind (값 목록 CHECK) */
-export const PUBLISH_BY_KIND = ['owner', 'member', 'agent'] as const;
-export type PublishByKind = (typeof PUBLISH_BY_KIND)[number];
-/** workshop.publishes */
-export interface PublishRow {
-  id: string;
-  space_id: string;
-  room_id: string;
-  item_id: string;
-  item_version_id: string;
-  target: string;
-  place: string | null;
-  place_label: string | null;
-  subject: string;
-  intro: string;
-  state: PublishState;
-  by_kind: PublishByKind;
-  by_id: string | null;
-  engine: string | null;
-  note: string | null;
-  sent_ref: string | null;
-  readers: number | null;
-  request_id: string;
-  decided_at: Date | null;
-  version: number;
-  created_at: Date;
-}
-export type PublishNew = Partial<PublishRow> & Pick<PublishRow, 'id' | 'space_id' | 'room_id' | 'item_id' | 'item_version_id' | 'target' | 'subject' | 'by_kind' | 'request_id'>;
 
 /** workshop.reviews.state (값 목록 CHECK) */
 export const REVIEW_STATE = ['queued', 'open', 'done', 'skipped', 'failed'] as const;
@@ -344,48 +226,6 @@ export interface ReviewRow {
   created_at: Date;
 }
 export type ReviewNew = Partial<ReviewRow> & Pick<ReviewRow, 'id' | 'space_id' | 'room_id' | 'item_id' | 'item_version_id'>;
-
-/** workshop.room_keys.revoked_by (값 목록 CHECK) */
-export const ROOM_KEY_REVOKED_BY = ['member', 'owner'] as const;
-export type RoomKeyRevokedBy = (typeof ROOM_KEY_REVOKED_BY)[number];
-/** workshop.room_keys */
-export interface RoomKeyRow {
-  id: string;
-  space_id: string;
-  room_id: string;
-  member_id: string;
-  label: string;
-  token_hash: string;
-  request_id: string;
-  expires_at: Date;
-  last_used_at: Date | null;
-  revoked_at: Date | null;
-  revoked_by: RoomKeyRevokedBy | null;
-  version: number;
-  created_at: Date;
-}
-export type RoomKeyNew = Partial<RoomKeyRow> & Pick<RoomKeyRow, 'id' | 'space_id' | 'room_id' | 'member_id' | 'label' | 'token_hash' | 'request_id' | 'expires_at'>;
-
-/** workshop.room_requests.state (값 목록 CHECK) */
-export const ROOM_REQUEST_STATE = ['pending', 'approved', 'rejected', 'withdrawn'] as const;
-export type RoomRequestState = (typeof ROOM_REQUEST_STATE)[number];
-/** workshop.room_requests */
-export interface RoomRequestRow {
-  id: string;
-  space_id: string;
-  room_id: string;
-  member_id: string;
-  item_version_id: string | null;
-  body: string;
-  state: RoomRequestState;
-  note: string | null;
-  chat_id: string | null;
-  request_id: string;
-  decided_at: Date | null;
-  version: number;
-  created_at: Date;
-}
-export type RoomRequestNew = Partial<RoomRequestRow> & Pick<RoomRequestRow, 'id' | 'space_id' | 'room_id' | 'member_id' | 'body' | 'request_id'>;
 
 /** workshop.room_templates */
 export interface RoomTemplateRow {
@@ -419,7 +259,6 @@ export interface RoomRow {
   updated_at: Date;
   penpot_team_id: string | null;
   penpot_project_id: string | null;
-  talk_budget_micros: number | null;
   review_first: boolean;
   review_daily: number;
   retro: boolean;
@@ -429,15 +268,9 @@ export interface RoomRow {
 }
 export type RoomNew = Partial<RoomRow> & Pick<RoomRow, 'id' | 'space_id' | 'kind' | 'name'>;
 
-/** workshop.suggestions.by_kind (값 목록 CHECK) */
-export const SUGGESTION_BY_KIND = ['agent', 'member'] as const;
-export type SuggestionByKind = (typeof SUGGESTION_BY_KIND)[number];
 /** workshop.suggestions.state (값 목록 CHECK) */
 export const SUGGESTION_STATE = ['open', 'closed'] as const;
 export type SuggestionState = (typeof SUGGESTION_STATE)[number];
-/** workshop.suggestions.closed_by_kind (값 목록 CHECK) */
-export const SUGGESTION_CLOSED_BY_KIND = ['owner', 'member'] as const;
-export type SuggestionClosedByKind = (typeof SUGGESTION_CLOSED_BY_KIND)[number];
 /** workshop.suggestions */
 export interface SuggestionRow {
   id: string;
@@ -447,14 +280,14 @@ export interface SuggestionRow {
   base_n: number;
   body: string;
   note: string;
-  by_kind: SuggestionByKind;
+  by_kind: string;
   by_id: string | null;
   engine: string | null;
   state: SuggestionState;
   accepted: number;
   dropped: number;
   closed_at: Date | null;
-  closed_by_kind: SuggestionClosedByKind | null;
+  closed_by_kind: string | null;
   closed_by_id: string | null;
   version: number;
   created_at: Date;

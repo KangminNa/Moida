@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { when } from '../_task/labels';
 import { BriefPanel } from './BriefPanel';
 import { CommentsBox } from './CommentsBox';
-import { BY_LABELS, engineLabel } from './labels';
+import { BY_LABELS } from './labels';
 import type { Comment, Item, Room } from './types';
 
 type Tab = 'versions' | 'comments' | 'brief';
@@ -57,7 +57,7 @@ export function EditSide({
               </b>
               <small>
                 {when(v.createdAt)}
-                {v.engine ? ` · ${engineLabel(v.engine)}` : ''}
+                {v.engine ? ` · ${v.engine}` : ''}
                 {v.note ? ` · ${v.note}` : ''}
               </small>
             </li>

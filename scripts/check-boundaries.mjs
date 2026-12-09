@@ -2,8 +2,7 @@
 //
 //   node scripts/check-boundaries.mjs        코드 검사
 //   node scripts/check-boundaries.mjs --db   DB 검사 (모듈 사이 외래키, 주인 없는 스키마). Docker의 db가 떠 있어야 함
-//                                            코드를 지운 스키마(modules.json의 retiredSchemas: app · community · search, 2026-12-05 ~ 06)와
-//                                            앱마다 생겼던 스키마(app_<앱 id>)는 표와 기록만 남아 주인을 묻지 않는다
+//                                            앱마다 생겼던 스키마(app_<앱 id>)는 주인을 묻지 않는다 (옛 DB에 남았을 수 있다)
 //
 // 코드 검사 항목
 //   1. 다른 모듈은 index.ts로만 가져온다
@@ -43,12 +42,9 @@ const packageSchemas = new Map(
       })
     : [],
 );
-/** 코드를 지운 스키마 (modules.json retiredSchemas): 표와 기록만 남고, 그 파일을 지키는 읽기(keeper 모듈)만 SQL로 닿는다 */
-const retired = map.retiredSchemas?.schemas ?? [];
 const allSchemas = [
   ...moduleNames.flatMap((m) => map.modules[m].schemas),
   ...packageSchemas.values(),
-  ...retired,
 ];
 const problems = [];
 /** 모듈 사이 이음 (lookups · 등록부 · 스키마 목록, module-links.mjs) */
@@ -186,7 +182,7 @@ function checkImport(file, owner, spec, line) {
 function checkSql(file, owner, text) {
   const owned = owner.startsWith('plugin:')
     ? [packageSchemas.get(owner.slice('plugin:'.length))].filter(Boolean)
-    : [...map.modules[owner].schemas, ...(owner === map.retiredSchemas?.keeper ? retired : [])];
+    : map.modules[owner].schemas;
   for (const block of text.matchAll(/\b(?:sql|tx)`([\s\S]*?)`/g)) {
     // 따옴표 안의 글자(이벤트 이름 등)는 테이블이 아니므로 같은 길이의 빈칸으로 지운다
     const sqlText = block[1].replace(/'[^']*'/g, (q) => ' '.repeat(q.length));
@@ -206,7 +202,6 @@ function checkDatabase() {
   const mapping = [
     ...Object.entries(map.modules).flatMap(([m, def]) => def.schemas.map((s) => `('${s}','${m}')`)),
     ...[...packageSchemas].map(([name, s]) => `('${s}','plugin:${name}')`),
-    ...(map.retiredSchemas?.schemas ?? []).map((s) => `('${s}','retired')`),
   ].join(',');
   const sql = `
     WITH m(schema, module) AS (VALUES ${mapping})

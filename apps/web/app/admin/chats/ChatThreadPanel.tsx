@@ -259,7 +259,6 @@ export function ChatThreadPanel({
             )}
             <ChatCost chatId={d.chat.id} />
             {d.chat.deviceId && <span className="pill">기기에서</span>}
-            {d.chat.memberId && <span className="pill">작업장 · 회원의 대화</span>}
             {d.automations.map((a) => (
               <Link key={a.id} className="pill" href="/admin/schedules" title={a.title}>
                 자동화 · {scheduleLabel(a)}

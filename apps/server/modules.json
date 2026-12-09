@@ -67,11 +67,6 @@
       }
     }
   },
-  "retiredSchemas": {
-    "$comment": "코드는 지웠고 표와 기록만 남은 스키마 (2026-12-05 S9, docs/검색.md 14장: 앱 · 커뮤니티. 2026-12-06 뉴스레터: search). 주인 모듈이 없어도 DB 검사가 세지 않는다. SQL로는 keeper(platform의 RetiredBlobsQuery: 그 표가 가리키는 파일을 지우지 않게)만 읽는다",
-    "keeper": "platform",
-    "schemas": ["app", "community", "search"]
-  },
   "frameworkPackages": ["@nestjs/common", "@nestjs/core", "node:"],
   "libraryHome": "platform/base"
 }
