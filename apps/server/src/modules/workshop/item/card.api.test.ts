@@ -2,13 +2,12 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { MemberSite } from '../../../testing/member-site';
 import { OutboxWorker } from '../../platform';
 import { type CardFrame, CardRenderGateway, type CardSlots } from './card-render.gateway';
 
 // 카드뉴스 (작업장 W4b, docs/작업장.md 15.2): 카드뉴스 템플릿의 슬롯을 장마다 채우면 서버 브라우저가 PNG로 찍는다.
 // 시험은 진짜 서버 브라우저 없이 CardRenderGateway.render를 바꿔 낀다 (꺼짐만 진짜 길로).
-//   방문자 401 · 보기 권한 403 · 편집 권한 이상이 만들고 · 장마다 ?page=N · 슬롯 · 장 수 · 템플릿 종류는 422 ·
+//   방문자 403 · 관리자가 만들고 · 장마다 ?page=N · 슬롯 · 장 수 · 템플릿 종류는 422 ·
 //   에이전트는 작업이 고른 템플릿만 · 같은 request_id는 한 번
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
@@ -16,7 +15,6 @@ type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
-let site: MemberSite;
 let worker: OutboxWorker;
 let runner: string;
 let render: CardRenderGateway;
@@ -84,28 +82,9 @@ async function image(roomId: string): Promise<string> {
 const cards = (roomId: string, who: TestUser, body: Json) =>
   api.request('POST', `/api/rooms/${roomId}/cards`, who, { requestId: randomUUID(), ...body });
 
-/** 그 작업에 role로 참여한 회원 */
-async function member(roomId: string, role: string): Promise<TestUser> {
-  const name = `${role}${randomUUID().slice(0, 6)}`;
-  const sent = ok(
-    await api.request('POST', '/api/grants', owner, {
-      requestId: randomUUID(),
-      roomId,
-      email: MemberSite.emailOf(name),
-      role,
-    }),
-    201,
-  );
-  const user = await site.reader(name);
-  const token = String(new URL(sent.link, 'http://x').searchParams.get('t'));
-  ok(await api.request('POST', '/api/w/invites/accept', user, { token }));
-  return user;
-}
-
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await MemberSite.open(api, owner);
   worker = api.service(OutboxWorker);
   render = api.service(CardRenderGateway);
   const name = `card-runner-${randomUUID().slice(0, 6)}`;
@@ -137,7 +116,7 @@ describe('카드뉴스 (W4b)', () => {
     assert.equal(off.json().reason, 'browser_off');
   });
 
-  test('관리자 · 편집 회원이 찍고, 장마다 내려받고, 새 버전은 마지막 템플릿으로, 틀리면 422', async () => {
+  test('관리자가 찍고, 장마다 내려받고, 새 버전은 마지막 템플릿으로, 틀리면 422', async () => {
     render.render = async (frame, slots) => {
       shot = { frame, cards: slots };
       return slots.map((_, i) => PNG(i + 1));
@@ -146,14 +125,12 @@ describe('카드뉴스 (W4b)', () => {
     const t = await cardTemplate();
     const photo = await image(r.id);
     const one = { title: 'x', templateId: t.id, cards: [{ slots: {} }] };
-    assert.equal((await cards(r.id, TestUser.visitor, one)).status, 401);
-    const viewer = await member(r.id, 'view');
-    const editor = await member(r.id, 'edit');
-    const denied = await cards(r.id, viewer, one);
-    assert.equal(denied.status, 403, denied.text);
-
-    assert.equal((await api.get(`/api/rooms/${r.id}/card-templates`, viewer)).status, 403);
-    const choices = ok(await api.get(`/api/rooms/${r.id}/card-templates`, editor));
+    assert.equal((await cards(r.id, TestUser.visitor, one)).status, 403);
+    assert.equal(
+      (await api.get(`/api/rooms/${r.id}/card-templates`, TestUser.visitor)).status,
+      403,
+    );
+    const choices = ok(await api.get(`/api/rooms/${r.id}/card-templates`, owner));
     const choice = choices.templates.find((c: Json) => c.id === t.id);
     assert.deepEqual(choice.slots, [
       { name: 'title', type: 'text' },
@@ -162,7 +139,7 @@ describe('카드뉴스 (W4b)', () => {
     assert.equal(choice.picked, false);
 
     const made = ok(
-      await cards(r.id, editor, {
+      await cards(r.id, owner, {
         title: '봄 소식',
         templateId: t.id,
         cards: [{ slots: { title: '첫 장', photo } }, { slots: { title: '둘째 장' } }],
@@ -189,7 +166,7 @@ describe('카드뉴스 (W4b)', () => {
     assert.match(first.photo.image, /^data:image\/png;base64,/);
 
     const page2 = await fetch(`${api.baseUrl}/api/room-versions/${v1.id}/file?page=2`, {
-      headers: { cookie: viewer.header },
+      headers: { cookie: owner.header },
     });
     assert.equal(page2.status, 200);
     assert.equal(page2.headers.get('content-type'), 'image/png');

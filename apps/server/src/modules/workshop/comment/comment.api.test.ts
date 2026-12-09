@@ -44,7 +44,7 @@ before(async () => {
 after(() => api.close());
 
 describe('댓글', () => {
-  test('방문자는 401, 주인은 판에 달고 끝낸다. 늦은 끝냄은 409', async () => {
+  test('방문자는 403, 주인은 판에 달고 끝낸다. 늦은 끝냄은 409', async () => {
     const [room, item] = await roomWithPost();
     const note = { body: ' 둘째 문단 ', itemVersionId: item.versions[0].id, anchor: { p: 2 } };
     const visitor = await api.request(
@@ -53,7 +53,7 @@ describe('댓글', () => {
       TestUser.visitor,
       note,
     );
-    assert.equal(visitor.status, 401);
+    assert.equal(visitor.status, 403);
     const made = ok(await api.request('POST', `/api/rooms/${room.id}/comments`, owner, note), 201);
     assert.equal(made.body, '둘째 문단');
     assert.equal(made.resolved, false);

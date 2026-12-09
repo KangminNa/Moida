@@ -1,13 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import {
-  type Actor,
-  AgentLogins,
-  BaseService,
-  Database,
-  MemberActor,
-  MemberSeats,
-  SecretBox,
-} from '../../platform';
+import { type Actor, AgentLogins, BaseService, Database, SecretBox } from '../../platform';
 import { OAuthError } from '../device/oauth-error';
 import type { OidcAuthorizeInput, OidcTokenInput } from './oidc.input';
 import { OidcQuery } from './oidc.query';
@@ -18,19 +10,16 @@ import { OidcCodeRepository } from './oidc-code.repository';
 import { OidcKey } from './oidc-key';
 import { OidcKeyRepository } from './oidc-key.repository';
 
-// OIDC 쓰기 (docs/작업장.md 13.7, W2c): 로그인한 관리자 · 회원에게 코드를 주고, 코드를 ID 토큰 · 접근 토큰으로 바꾼다.
-// 회원은 디자인 작업의 자리가 있어야 (workshop이 MemberSeats로 등록). 토큰은 서명한 것이라 표에 남지 않는다
+// OIDC 쓰기 (docs/작업장.md 13.7, W2c): 로그인한 관리자 · Moda 에이전트에게 코드를 주고, 코드를 ID 토큰 · 접근 토큰으로 바꾼다.
+// 함께 일하는 사람은 Penpot 자체 계정으로 들어온다 (회원 없앰, 2026-12-09). 토큰은 서명한 것이라 표에 남지 않는다
 @Injectable()
 export class OidcService extends BaseService {
   static readonly TOKEN_SECONDS = 300;
-  /** Penpot을 쓰는 자리의 이름 (MemberSeats) */
-  static readonly TOOL = 'penpot';
 
   constructor(
     db: Database,
     private readonly client: OidcClient,
     private readonly box: SecretBox,
-    private readonly seats: MemberSeats,
     private readonly oidc: OidcQuery,
     private readonly agents: AgentLogins,
   ) {
@@ -38,7 +27,7 @@ export class OidcService extends BaseService {
   }
 
   /**
-   * 승인 요청 → 갈 곳: 로그인이 없으면 가입 · 로그인 화면, 자리가 없으면 access_denied, 아니면 코드와 함께 돌아갈 주소.
+   * 승인 요청 → 갈 곳: 관리자 로그인이 없으면 로그인 화면, 아니면 코드와 함께 돌아갈 주소.
    * Moda의 로그인 표가 붙어 있으면 (W3f-0) 쿠키 대신 그 표로: 맞으면 그 공간의 Moda, 틀리거나 썼으면 access_denied
    */
   async authorize(actor: Actor, req: OidcAuthorizeInput): Promise<string> {
@@ -54,25 +43,12 @@ export class OidcService extends BaseService {
           : null
         : actor.kind === 'owner' && actor.id
           ? ['owner', actor.id]
-          : actor instanceof MemberActor && actor.id
-            ? ['member', actor.id]
-            : null;
+          : null;
     if (!subject && req.agentTicket === null)
-      return `/w/signin?return=${encodeURIComponent(req.path)}`;
-    const spaceId = !subject
-      ? null
-      : subject[0] === 'agent'
-        ? subject[1]
-        : subject[0] === 'owner'
-          ? actor.requireSpace()
-          : (actor as MemberActor).memberSpaceId;
+      return `/login?return=${encodeURIComponent(req.path)}`;
+    const spaceId = !subject ? null : subject[0] === 'agent' ? subject[1] : actor.requireSpace();
     const issued = await this.transaction(async (tx) => {
       if (!subject || !spaceId) return null;
-      if (
-        subject[0] === 'member' &&
-        !(await this.seats.has(tx, spaceId, subject[1], OidcService.TOOL))
-      )
-        return null;
       const repo = new OidcCodeRepository(tx);
       const now = new Date();
       await repo.purge(new Date(now.getTime() - 86_400_000));

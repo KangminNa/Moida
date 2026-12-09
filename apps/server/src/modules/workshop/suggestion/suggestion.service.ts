@@ -22,7 +22,6 @@ export class SuggestionService extends BaseService {
 
   async close(actor: Actor, req: CloseSuggestionInput): Promise<SuggestionView> {
     const seat = await this.rooms.seat(actor, await this.items.suggestionRoom(actor, req.id), true);
-    seat.assertMay('edit');
     return this.transaction(async (tx) => {
       const repo = new SuggestionRepository(tx);
       const suggestion = await repo.lock(seat.room.space_id, req.id);
@@ -37,7 +36,6 @@ export class SuggestionService extends BaseService {
   /** 모두 받기: 제안 글 전체가 결과물의 새 판 (받은 사람이 쓴 판), 제안은 닫힌다 */
   async acceptAll(actor: Actor, req: AcceptSuggestionInput): Promise<ItemView> {
     const seat = await this.rooms.seat(actor, await this.items.suggestionRoom(actor, req.id), true);
-    seat.assertMay('edit');
     const itemId = await this.transaction(async (tx) => {
       const repo = new SuggestionRepository(tx);
       const items = new ItemRepository(tx);

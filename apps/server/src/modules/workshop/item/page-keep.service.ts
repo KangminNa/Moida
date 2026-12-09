@@ -34,7 +34,6 @@ export class PageKeepService extends BaseService {
 
   async keep(actor: Actor, image: RoomImage): Promise<RoomImageKept> {
     const seat = await this.rooms.seat(actor, await this.rooms.workRoom(actor), true);
-    seat.assertMay('edit');
     const room = seat.room;
     const spaceId = room.space_id;
     const once = (tx: Sql) => new Idempotency(tx, spaceId, image.requestId, PageKeepService.KEY);
@@ -52,9 +51,8 @@ export class PageKeepService extends BaseService {
       const before = await idem.previous();
       if (before) return kept(before);
       const repo = new ItemRepository(tx);
-      await repo.lockFiles(room.id, seat.member);
-      const member = seat.member === null ? null : await repo.memberBytes(seat.member);
-      ItemFiles.assertRoom(await repo.roomBytes(room.id), member, blob.size, free);
+      await repo.lockFiles(room.id);
+      ItemFiles.assertRoom(await repo.roomBytes(room.id), blob.size, free);
       const now = new Date();
       const item = Item.open(
         { spaceId, roomId: room.id, kind: 'file' },
@@ -66,7 +64,6 @@ export class PageKeepService extends BaseService {
         .filter((line) => line !== '')
         .join('\n');
       item.attach(1, blob, null, seat.by, note.slice(0, PageKeepService.NOTE_MAX), now);
-      item.via(seat.engine);
       await repo.save(item);
       const result = { itemId: item.id, versionId: item.addedVersion?.id ?? '' };
       await idem.remember(result);

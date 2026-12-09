@@ -30,8 +30,6 @@ const REGISTRIES = {
     withdraw: ['asks', 'plugin-approvals'],
     sendBack: ['asks', 'plugin-approvals'],
   },
-  MemberDirectory: { register: ['provides', 'members'], profiles: ['asks', 'members'] },
-  MemberSeats: { register: ['provides', 'seats'], has: ['asks', 'seats'] },
   Credentials: {
     register: ['provides', 'credentials'],
     token: ['asks', 'credentials'],
@@ -40,7 +38,6 @@ const REGISTRIES = {
   JobRooms: {
     register: ['provides', 'job-rooms'],
     forJob: ['asks', 'job-rooms'],
-    talkBudget: ['asks', 'job-rooms'],
     liveRoom: ['asks', 'job-rooms'],
     draftVersions: ['asks', 'job-rooms'],
     designItems: ['asks', 'job-rooms'],
@@ -52,15 +49,7 @@ const REGISTRIES = {
     link: ['asks', 'project-repos'],
   },
   RoomImages: { register: ['provides', 'room-images'], keep: ['asks', 'room-images'] },
-  RoomKeys: { register: ['provides', 'room-keys'], actorFor: ['asks', 'room-keys'] },
   ServiceKeys: { register: ['provides', 'service-keys'], actorFor: ['asks', 'service-keys'] },
-  RoomTalks: {
-    register: ['provides', 'room-talks'],
-    send: ['asks', 'room-talks'],
-    read: ['asks', 'room-talks'],
-    spent: ['asks', 'room-talks'],
-    keyReady: ['asks', 'room-talks'],
-  },
   ToolTextTrials: {
     register: ['provides', 'tool-texts'],
     current: ['asks', 'tool-texts'],

@@ -142,8 +142,6 @@ export class TaskService extends BaseService {
     await this.guardTargets(agent, subtasks);
     // 작업장 범위의 일(W3b)은 일반 · 만들기 일만 맡긴다
     await this.rooms.assertKinds(actor, kinds);
-    // 회원 대화의 일(W3c)은 작업의 이번 달 예산 안에서만 더 맡긴다
-    await this.rooms.assertTalkBudget(actor);
     // 대화의 요청 하나가 예산(시간 · 토큰 · 실행)을 넘었으면 더 맡기지 않는다 (2026-12-08)
     await this.budget.assertLeft(actor, now);
     // 고른 작업(G3)은 이 공간의 보관하지 않은 작업이어야 한다 (작업장 범위의 대화는 늘 그 대화의 작업이라 고르지 못한다)

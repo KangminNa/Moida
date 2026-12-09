@@ -64,7 +64,6 @@ export class CardService extends BaseService {
   }
 
   private async make(actor: Actor, seat: RoomSeat, req: CardInput, ai: boolean): Promise<string> {
-    seat.assertMay('edit');
     const spaceId = seat.room.space_id;
     const once = (tx: Sql) =>
       req.requestId === null ? null : new Idempotency(tx, spaceId, req.requestId, CardService.KEY);
@@ -91,9 +90,8 @@ export class CardService extends BaseService {
       const before = await idem?.previous();
       if (before) return String(before.itemId);
       const repo = new ItemRepository(tx);
-      await repo.lockFiles(seat.room.id, seat.member);
-      const member = seat.member === null ? null : await repo.memberBytes(seat.member);
-      ItemFiles.assertRoom(await repo.roomBytes(seat.room.id), member, total, free);
+      await repo.lockFiles(seat.room.id);
+      ItemFiles.assertRoom(await repo.roomBytes(seat.room.id), total, free);
       const now = new Date();
       const item =
         req.itemId === null
@@ -106,7 +104,6 @@ export class CardService extends BaseService {
           : await this.lockIn(repo, seat, req.itemId);
       const n = item.isNew ? 1 : await repo.nextN(item.id);
       item.deck(n, size, deck.toJSON(), shots, seat.by, req.note, now);
-      item.via(seat.engine);
       await repo.save(item);
       await idem?.remember({ itemId: item.id });
       return item.id;

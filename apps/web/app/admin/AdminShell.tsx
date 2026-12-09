@@ -10,7 +10,6 @@ import { Icon } from '../_ui/Icon';
 import { NotifyContext } from '../_ui/notify';
 import { useToast } from '../_ui/useToast';
 import { useWaitingChanges } from '../_vault/live';
-import { useRequestedGrants } from '../_workshop/live';
 import { ConsoleDock } from './ConsoleDock';
 import { placeOf, SIDE_COOKIE } from './menu';
 import { SectionTabs } from './SectionTabs';
@@ -56,12 +55,7 @@ export function AdminShell({
   const [toast, showToast] = useToast();
   const pending = usePendingApprovals();
   const proposals = useWaitingChanges();
-  const joins = useRequestedGrants();
-  const toDecide = [
-    ...(pending.data?.approvals ?? []),
-    ...(proposals.data?.changes ?? []),
-    ...(joins.data?.items ?? []),
-  ];
+  const toDecide = [...(pending.data?.approvals ?? []), ...(proposals.data?.changes ?? [])];
   const pendingCount = toDecide.length
     ? countOf(toDecide, pending.data?.next ?? proposals.data?.next)
     : null;

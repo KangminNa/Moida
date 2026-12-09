@@ -36,14 +36,6 @@ export class Room extends TableEntity<RoomRow, RoomNew> {
       if (goal.length > 500) throw new RuleViolation('목표는 500자까지예요');
       return goal;
     },
-    // 회원 대화의 이번 달 예산 (USD micros, W3c). null이면 닫힘
-    talk_budget_micros: (v) => {
-      if (v === null || v === undefined) return null;
-      const micros = Number(v);
-      if (!Number.isInteger(micros) || micros < 1 || micros > Room.BUDGET_MAX)
-        throw new RuleViolation('대화 예산은 0보다 크고 1000 USD까지예요').because('talk_budget');
-      return micros;
-    },
     // 검토 먼저 (W3e-2, docs/작업장.md 14.6): 켜면 회원 · 에이전트의 새 버전마다 검토 에이전트가 먼저 본다
     review_first: (v) => v === true,
     // 끝내면(보관) 고른 템플릿마다 새 버전 제안 일 (W4a, docs/작업장.md 15.1)
@@ -55,8 +47,6 @@ export class Room extends TableEntity<RoomRow, RoomNew> {
       return n;
     },
   };
-  /** 대화 예산의 위 (USD 1000) */
-  private static readonly BUDGET_MAX = 1_000_000_000;
 
   static open(
     fields: { spaceId: string; kind: string; by: RoomRow['opened_by']; task?: string | null },

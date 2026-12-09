@@ -23,12 +23,8 @@ import { CapabilityRegistry } from './capability/capability-registry';
 import { AgentLogins } from './directory/agent-logins';
 import { Credentials } from './directory/credentials';
 import { JobRooms } from './directory/job-rooms';
-import { MemberDirectory } from './directory/member-directory';
-import { MemberSeats } from './directory/member-seats';
 import { ProjectRepos } from './directory/project-repos';
 import { RoomImages } from './directory/room-images';
-import { RoomKeys } from './directory/room-keys';
-import { RoomTalks } from './directory/room-talks';
 import { ServiceKeys } from './directory/service-keys';
 import { ToolTextTrials } from './directory/tool-text-trials';
 import { FailedEvent } from './failed-event/failed-event';
@@ -91,15 +87,11 @@ import { OutboxWorker } from './worker/outbox-worker';
     PluginApprovals,
     PluginSources,
     ToolTextTrials,
-    MemberDirectory,
-    MemberSeats,
     Credentials,
     AgentLogins,
     JobRooms,
     RoomImages,
     ProjectRepos,
-    RoomTalks,
-    RoomKeys,
     ServiceKeys,
     Database,
     BlobStore,
@@ -174,15 +166,11 @@ import { OutboxWorker } from './worker/outbox-worker';
     PluginApprovals,
     PluginSources,
     ToolTextTrials,
-    MemberDirectory,
-    MemberSeats,
     Credentials,
     AgentLogins,
     JobRooms,
     RoomImages,
     ProjectRepos,
-    RoomTalks,
-    RoomKeys,
     ServiceKeys,
     ArchiveQuery,
     ArchiveRestoreService,

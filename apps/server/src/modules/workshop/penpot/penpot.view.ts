@@ -1,34 +1,10 @@
-import type { ItemRow, PenpotMemberRow, PenpotSettingRow, RoomRow } from '../workshop.tables';
-
-/** 회원 한 사람의 맞추기 상태 (설정 화면) */
-export class PenpotMemberLineView {
-  constructor(
-    private readonly row: Readonly<PenpotMemberRow>,
-    private readonly roomName: string,
-    private readonly email: string | null,
-  ) {}
-
-  toJSON() {
-    const r = this.row;
-    return {
-      roomId: r.room_id,
-      roomName: this.roomName,
-      memberId: r.member_id,
-      email: this.email,
-      role: r.role,
-      joined: r.joined,
-      error: r.error,
-      updatedAt: r.updated_at.toISOString(),
-    };
-  }
-}
+import type { ItemRow, PenpotSettingRow, RoomRow } from '../workshop.tables';
 
 /** Penpot 설정 (관리자): 토큰 원문은 싣지 않고 넣었는지만 */
 export class PenpotSettingsView {
   constructor(
     private readonly url: string | null,
     private readonly row: Readonly<PenpotSettingRow> | null,
-    private readonly members: readonly PenpotMemberLineView[],
   ) {}
 
   toJSON() {
@@ -48,7 +24,6 @@ export class PenpotSettingsView {
         checkedAt: r?.moda_checked_at?.toISOString() ?? null,
         error: r?.moda_error ?? null,
       },
-      members: this.members.map((m) => m.toJSON()),
     };
   }
 }
@@ -87,5 +62,47 @@ export class DesignFileListView {
         updatedAt: r.updated_at.toISOString(),
       })),
     };
+  }
+}
+
+/** Penpot 사람 칸 (관리자, 2026-12-09): 팀 멤버와 받지 않은 초대. Moda 에이전트 · 팀 주인은 바꾸지 못한다 */
+export class PenpotPeopleView {
+  constructor(
+    private readonly people: readonly {
+      profileId: string | null;
+      email: string;
+      name: string;
+      role: string;
+      expired: boolean;
+    }[],
+    private readonly modaEmail: string,
+  ) {}
+
+  toJSON() {
+    const fixed = (p: { email: string; role: string }) => ({
+      moda: p.email === this.modaEmail,
+      owner: p.role === 'owner',
+    });
+    return {
+      members: this.people
+        .filter((p) => p.profileId !== null)
+        .map((p) => ({ email: p.email, name: p.name, role: p.role, ...fixed(p) })),
+      invites: this.people
+        .filter((p) => p.profileId === null)
+        .map((p) => ({ email: p.email, role: p.role, expired: p.expired, ...fixed(p) })),
+    };
+  }
+}
+
+/** 초대 하나 (POST api/rooms/:id/penpot/invites): 받기 링크를 그 사람에게 직접 보낸다 (Penpot의 메일이 없어도) */
+export class PenpotInviteView {
+  constructor(
+    private readonly email: string,
+    private readonly role: string,
+    private readonly link: string,
+  ) {}
+
+  toJSON() {
+    return { email: this.email, role: this.role, link: this.link };
   }
 }

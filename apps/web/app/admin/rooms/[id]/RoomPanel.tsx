@@ -10,13 +10,12 @@ import { BriefPanel } from '../../../_workshop/BriefPanel';
 import { ROOM_KIND_LABELS } from '../../../_workshop/labels';
 import { useRoom } from '../../../_workshop/live';
 import { PenpotLink } from '../../../_workshop/PenpotLink';
-import { RequestsPanel } from '../../../_workshop/RequestsPanel';
 import { RoomBoard } from '../../../_workshop/RoomBoard';
 import type { Room } from '../../../_workshop/types';
 import { BROWSER_HREF, CHAT_HREF, ROOMS_HREF } from '../../menu';
 import { HandoffPanel } from './HandoffPanel';
+import { PenpotPeoplePanel } from './PenpotPeoplePanel';
 import { type RoomChanges, RoomEditForm } from './RoomEditForm';
-import { RoomPeople } from './RoomPeople';
 import { RoomTemplates } from './RoomTemplates';
 
 /** 관리자는 모두 한다 (보관한 작업의 쓰기는 화면 · 서버가 막는다) */
@@ -25,15 +24,14 @@ const OWNER_MAY = { write: true, comment: true, resolve: () => true, live: true 
 const CONFLICT = '이미 바뀐 작업이에요. 최신 내용을 다시 읽었어요';
 
 // 작업 하나 (docs/작업장.md 12.8): 머리(이름 · 종류 · 프로젝트 · 목표)와 탭들. 결과물 탭은 결과물 · 버전 · 댓글, 기억 탭은 작업 기억(14.1 W3a), 넘김 탭은 받은 것 · 넘긴 것 · 넘기기(18.4 H),
-// 요청 탭은 회원의 요청 승인 · 반려(14.2 W3b), 템플릿 탭은 작업이 쓸 템플릿 세 개(15.1 W4a), 발행 탭은 구독 메일 발행 계획의 승인(15.3 W4c),
-// 참여 탭은 초대 · 권한 · 빼기 · 참여 청함 승인 · 참여 링크. 보관한 작업은 읽기만 (되살릴 수 있다)
+// 템플릿 탭은 작업이 쓸 템플릿 세 개(15.1 W4a), 디자인 작업의 Penpot 사람 탭(20장). 보관한 작업은 읽기만 (되살릴 수 있다)
 export function RoomPanel({
   id,
   tab,
   itemId,
 }: {
   id: string;
-  tab: 'board' | 'brief' | 'handoffs' | 'requests' | 'templates' | 'people';
+  tab: 'board' | 'brief' | 'handoffs' | 'templates' | 'people';
   /** 연 결과물 (주소의 ?item=) */
   itemId: string | null;
 }) {
@@ -58,9 +56,7 @@ export function RoomPanel({
   async function archive(room: Room, archived: boolean) {
     if (
       archived &&
-      !window.confirm(
-        `${room.name} 작업을 보관할까요? 참여한 사람에게 보이지 않고 읽기만 돼요. 다시 되살릴 수 있어요`,
-      )
+      !window.confirm(`${room.name} 작업을 보관할까요? 읽기만 돼요. 다시 되살릴 수 있어요`)
     )
       return;
     const reply = await save.run(
@@ -80,7 +76,6 @@ export function RoomPanel({
   const room = d.room;
   const project = projects.data?.items.find((p) => p.id === room.projectId) ?? null;
   const here = `${ROOMS_HREF}/${id}`;
-  const waiting = d.grants.filter((g) => g.state === 'requested').length;
 
   return (
     <>
@@ -91,11 +86,6 @@ export function RoomPanel({
             {room.archived && <span className="pill">보관한 작업</span>}
           </h1>
           <p>{[project?.name, room.goal].filter(Boolean).join(' · ') || '목표 없음'}</p>
-          {d.talk.budget !== null && (
-            <small>
-              회원 대화 이번 달 ${d.talk.spent.toFixed(2)} / ${d.talk.budget.toFixed(2)}
-            </small>
-          )}{' '}
           {d.review.on && (
             <small>
               검토 먼저 · 오늘 {d.review.today}/{d.review.daily}
@@ -138,7 +128,6 @@ export function RoomPanel({
         <RoomEditForm
           key={room.version}
           room={room}
-          talk={d.talk}
           review={d.review}
           retro={d.retro}
           projects={(projects.data?.items ?? []).filter(
@@ -174,36 +163,29 @@ export function RoomPanel({
         </a>
         <a
           className="section-tab"
-          href={`${here}?tab=requests`}
-          aria-current={tab === 'requests' ? 'page' : undefined}
-        >
-          요청
-        </a>
-        <a
-          className="section-tab"
           href={`${here}?tab=templates`}
           aria-current={tab === 'templates' ? 'page' : undefined}
         >
           템플릿
         </a>
-        <a
-          className="section-tab"
-          href={`${here}?tab=people`}
-          aria-current={tab === 'people' ? 'page' : undefined}
-        >
-          참여 {waiting > 0 && <span className="pill">청함 {waiting}</span>}
-        </a>
+        {room.kind === 'design' && (
+          <a
+            className="section-tab"
+            href={`${here}?tab=people`}
+            aria-current={tab === 'people' ? 'page' : undefined}
+          >
+            Penpot 사람
+          </a>
+        )}
       </nav>
-      {tab === 'people' ? (
-        <RoomPeople detail={d} reload={detail.reload} />
-      ) : tab === 'brief' ? (
+      {tab === 'brief' ? (
         <BriefPanel roomId={id} live />
       ) : tab === 'handoffs' ? (
         <HandoffPanel room={room} />
+      ) : tab === 'people' && room.kind === 'design' ? (
+        <PenpotPeoplePanel room={room} />
       ) : tab === 'templates' ? (
         <RoomTemplates room={room} />
-      ) : tab === 'requests' ? (
-        <RequestsPanel roomId={id} live canAsk={false} />
       ) : (
         <RoomBoard
           room={room}

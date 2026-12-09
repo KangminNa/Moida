@@ -94,4 +94,25 @@ export class ServiceRunRepository extends TableRepository<ServiceRunRow, Service
       WHERE u.started_at >= ${since}
       GROUP BY u.tool, u.model, u.method, (u.cost_micros IS NOT NULL)`;
   }
+
+  /**
+   * 일들 가운데 API 키 엔진으로만 도는 것 (일을 빌려 줄 때): 맨 위 일의 대화가 바깥 요청의 대화(service_key_id)인 것.
+   * 대화를 휴지통에 넣어도 그대로 (돈을 내는 길이 바뀌지 않게, 원칙 9)
+   */
+  async keyedTasks(spaceId: string, taskIds: readonly string[]): Promise<Set<string>> {
+    if (taskIds.length === 0) return new Set();
+    const rows = await this.sql<{ id: string }[]>`
+      WITH RECURSIVE up AS (
+        SELECT id AS start, parent_id, payload, 0 AS step FROM task.tasks
+        WHERE space_id = ${spaceId} AND id = ANY(${taskIds as string[]}::uuid[])
+        UNION ALL
+        SELECT up.start, t.parent_id, t.payload, up.step + 1
+        FROM task.tasks t JOIN up ON t.id = up.parent_id
+        WHERE up.step < 10
+      )
+      SELECT up.start AS id FROM up
+        JOIN task.chats c ON c.space_id = ${spaceId} AND c.id::text = up.payload->'chat'->>'chatId'
+      WHERE up.parent_id IS NULL AND c.service_key_id IS NOT NULL`;
+    return new Set(rows.map((r) => r.id));
+  }
 }

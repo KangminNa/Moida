@@ -1,13 +1,4 @@
-import type {
-  BriefLine,
-  GrantLine,
-  Item,
-  ItemVersion,
-  Role,
-  Room,
-  RoomRequest,
-  TemplateLine,
-} from './types';
+import type { BriefLine, Item, ItemVersion, Room, TemplateLine } from './types';
 
 // 작업장의 값 → 화면 문구 (docs/작업장.md 5장 권한, 4.1 결과물 종류)
 
@@ -16,24 +7,6 @@ export const ROOM_KIND_LABELS: Record<Room['kind'], string> = {
   design: '디자인',
   code: '코드',
   browser: '브라우저',
-};
-
-/** 권한: 아래 것을 모두 포함한다 (view < comment < edit < request < talk) */
-export const ROLE_LABELS: Record<Role, string> = {
-  view: '보기',
-  comment: '댓글',
-  edit: '편집',
-  request: '요청',
-  talk: '대화',
-};
-export const ROLES = Object.keys(ROLE_LABELS) as Role[];
-
-export const GRANT_STATE_LABELS: Record<GrantLine['state'], string> = {
-  invited: '초대 보냄',
-  requested: '참여 청함',
-  active: '참여 중',
-  declined: '거절',
-  left: '빠짐',
 };
 
 export const ITEM_KIND_LABELS: Record<Item['kind'], string> = {
@@ -77,7 +50,7 @@ export const FILE_ACCEPT: Record<Room['kind'], string> = {
   code: FILE_BASE,
   browser: FILE_BASE,
 };
-/** 파일 하나 20MB · 작업 2GB · 회원 1GB (서버 ItemFiles) */
+/** 파일 하나 20MB · 작업 2GB (서버 ItemFiles) */
 export const FILE_MAX_MB = 20;
 
 /** 기억의 칸 (서버 workshop.brief_lines.section, 이 차례로 그린다) */
@@ -90,21 +63,6 @@ export const BRIEF_SECTION_LABELS: Record<BriefLine['section'], string> = {
   next: '다음 할 일',
 };
 export const BRIEF_SECTIONS = Object.keys(BRIEF_SECTION_LABELS) as BriefLine['section'][];
-
-/** 회원의 요청 (W3b) */
-export const REQUEST_STATE_LABELS: Record<RoomRequest['state'], string> = {
-  pending: '승인 대기',
-  approved: '승인',
-  rejected: '반려',
-  withdrawn: '거둠',
-};
-
-/** 회원 대화(W3c)가 새 말을 받지 않는 까닭 (서버 TalkGate) */
-export const TALK_CLOSED_LABELS: Readonly<Record<string, string>> = {
-  talk_closed: '관리자가 이 작업의 대화를 열지 않았어요',
-  talk_no_engine: '지금은 대화할 수 없어요. 관리자에게 알려 주세요',
-  talk_budget: '이번 달 대화 예산을 다 썼어요',
-};
 
 type VersionReview = NonNullable<ItemVersion['review']>;
 

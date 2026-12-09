@@ -5,6 +5,7 @@ import {
   Get,
   HttpCode,
   Param,
+  Patch,
   Post,
   Put,
   Query,
@@ -13,10 +14,16 @@ import {
 import { type Actor, CurrentActor, type HttpResponse } from '../../platform';
 import { ItemIdInput } from '../item/item.input';
 import { RoomIdInput } from '../room/room.input';
-import { PenpotTokenInput } from './penpot.input';
+import { PenpotPersonInput, PenpotTokenInput } from './penpot.input';
 import { PenpotQuery } from './penpot.query';
-import type { DesignFileListView, PenpotSettingsView } from './penpot.view';
+import type {
+  DesignFileListView,
+  PenpotInviteView,
+  PenpotPeopleView,
+  PenpotSettingsView,
+} from './penpot.view';
 import { PenpotFileQuery } from './penpot-file.query';
+import { PenpotPeopleService } from './penpot-people.service';
 import { PenpotSettingService } from './penpot-setting.service';
 import { PenpotSyncService } from './penpot-sync.service';
 
@@ -65,13 +72,52 @@ export class PenpotSettingsController {
 // Penpot로 열기 (관리자 · 참여한 회원, 아니면 404). GET은 읽기만 (GET 정리 G4, 2026-12-06):
 //   GET  api/rooms/:id/penpot        들어간 사람은 그 프로젝트, 아직이면 Penpot의 초대 받기 화면으로 302 (로그인은 OIDC로).
 //                                    팀 · 초대가 아직 없으면 409 penpot_not_ready
-//   POST api/rooms/:id/penpot/sync   팀이 없으면 만들고 참여를 맞춘다 (화면의 "Penpot로 열기"가 먼저 부른다)
+//   POST api/rooms/:id/penpot/sync   팀이 없으면 만들고 Moda 에이전트 자리를 맞춘다 (화면의 "Penpot로 열기"가 먼저 부른다)
+// Penpot 사람 칸 (관리자 · 디자인 작업만, 2026-12-09, docs/작업장.md 20장). 원본은 Penpot이라 requestId · version이 없다:
+//   GET    api/rooms/:id/penpot/people          → { members: [{ email, name, role, moda, owner }], invites: [{ email, role, expired, moda, owner }] }
+//   POST   api/rooms/:id/penpot/invites         { email, role: viewer|editor } → 201 { email, role, link }. 409 penpot_member
+//   PATCH  api/rooms/:id/penpot/people          { email, role } → people. 404 없는 사람
+//   DELETE api/rooms/:id/penpot/people?email=   → people (멤버면 빼고 초대면 거둔다)
+//   모두 422 not_design · penpot_off, 409 penpot_not_ready(팀이 아직 없음), Moda · 팀 주인은 422 penpot_fixed
 @Controller('api/rooms')
 export class RoomPenpotController {
   constructor(
     private readonly query: PenpotQuery,
     private readonly sync: PenpotSyncService,
+    private readonly people: PenpotPeopleService,
   ) {}
+
+  @Get(':id/penpot/people')
+  team(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<PenpotPeopleView> {
+    return this.query.people(actor, RoomIdInput.from(id).id);
+  }
+
+  @Post(':id/penpot/invites')
+  invite(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<PenpotInviteView> {
+    return this.people.invite(actor, RoomIdInput.from(id).id, PenpotPersonInput.from(body));
+  }
+
+  @Patch(':id/penpot/people')
+  setRole(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<PenpotPeopleView> {
+    return this.people.setRole(actor, RoomIdInput.from(id).id, PenpotPersonInput.from(body));
+  }
+
+  @Delete(':id/penpot/people')
+  remove(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Query('email') email: string | undefined,
+  ): Promise<PenpotPeopleView> {
+    return this.people.remove(actor, RoomIdInput.from(id).id, PenpotPersonInput.emailOf(email));
+  }
 
   @Get(':id/penpot')
   async open(

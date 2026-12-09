@@ -6,18 +6,15 @@ import type {
   Brief,
   CardTemplates,
   DesignFileList,
-  GrantList,
   HandoffList,
   Item,
   ItemBoard,
   PenpotFileList,
+  PenpotPeople,
   RoomBoard,
   RoomDetail,
-  RoomKeyList,
   RoomList,
-  RoomRequestList,
   RoomTemplates,
-  Talk,
   TemplateDetail,
   TemplateList,
 } from './types';
@@ -27,6 +24,15 @@ import type {
 
 /** 작업 · 참여 · 결과물 · 댓글이 바뀜 */
 const ROOM_TOPICS = ['workshop.*'];
+
+/** 디자인 작업의 Penpot 사람 (원본은 Penpot이라 변경 신호가 없다: 처음과 쓴 뒤에만 읽는다) */
+export function usePenpotPeople(roomId: string) {
+  return useLiveValue(
+    `penpot-people:${roomId}`,
+    () => api<PenpotPeople>('GET', `/api/rooms/${roomId}/penpot/people`),
+    null,
+  );
+}
 
 /** Penpot 화면의 파일 목록 (콘솔 U4c, 관리자만) */
 export function useDesignFiles() {
@@ -121,47 +127,6 @@ export function useCardTemplates(roomId: string) {
   return useLiveValue(
     `room-card-templates:${roomId}`,
     () => api<CardTemplates>('GET', `/api/rooms/${roomId}/card-templates`),
-    null,
-  );
-}
-
-/** 공간 전체의 참여 청함 (승인 화면) */
-export function useRequestedGrants() {
-  return useLiveValue(
-    'grants:requested',
-    () => api<GrantList>('GET', '/api/grants?state=requested'),
-    ['workshop.grant.changed'],
-  );
-}
-
-/** 작업의 요청 (W3b): 관리자는 모두, 회원은 자기 것 (회원 화면은 live=false) */
-export function useRoomRequests(id: string, live: boolean) {
-  return useLiveValue(
-    `room-requests:${id}`,
-    () => api<RoomRequestList>('GET', `/api/rooms/${id}/requests`),
-    live ? ['workshop.request.changed'] : null,
-  );
-}
-
-/** 공간의 기다리는 요청 (승인 화면) */
-export function usePendingRequests() {
-  return useLiveValue(
-    'room-requests:pending',
-    () => api<RoomRequestList>('GET', '/api/room-requests?state=pending'),
-    ['workshop.request.changed'],
-  );
-}
-
-/** 회원의 대화 (W3c, 회원 화면만): 신호 없이 읽고, 일하는 중이면 화면이 몇 초마다 다시 읽는다 */
-export function useTalk(id: string) {
-  return useLiveValue(`room-talk:${id}`, () => api<Talk>('GET', `/api/rooms/${id}/talk`), null);
-}
-
-/** 참여자의 AI 토큰 (W3d): 바뀜을 알리는 신호가 없어 처음과 만들기 · 끊기 뒤에만 읽는다 */
-export function useRoomKeys(id: string) {
-  return useLiveValue(
-    `room-keys:${id}`,
-    () => api<RoomKeyList>('GET', `/api/rooms/${id}/keys`),
     null,
   );
 }

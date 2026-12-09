@@ -15,10 +15,10 @@ import { AiLoginRepository } from '../ai/ai-login.repository';
 import { Engines } from '../ai/engines';
 import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
-import { RoomTalkRepository } from '../chat/room-talk.repository';
 import { ConfigTrials } from '../config-trial/config-trial.policy';
 import { ConfigTrialRepository } from '../config-trial/config-trial.repository';
 import { RunnerRepository } from '../runner/runner.repository';
+import { ServiceRunRepository } from '../service/service-run.repository';
 import { PromptTemplates } from '../skill/prompt-templates';
 import { RepoSkillGateway } from '../skill/repo-skill.gateway';
 import { SkillRepository } from '../skill/skill.repository';
@@ -181,7 +181,7 @@ export class JobService extends BaseService {
         sandbox,
       });
       const busy = [...running];
-      const keyedTasks = await new RoomTalkRepository(tx).keyedTasks(
+      const keyedTasks = await new ServiceRunRepository(tx).keyedTasks(
         spaceId,
         picked.map((t) => t.id),
       );
@@ -205,7 +205,7 @@ export class JobService extends BaseService {
         const agent = task.agentless ? null : worker;
         if (agent === undefined) continue;
         const chosen = agent ? task.toolFor(agent.tool) : null;
-        // 회원 대화(작업장 W3c) · 바깥 요청의 일은 API 키 엔진으로만: 고른 엔진이 아니면 러너가 돌릴 수 있는 API 키 엔진으로 (원칙 9)
+        // 바깥 요청의 일은 API 키 엔진으로만: 고른 엔진이 아니면 러너가 돌릴 수 있는 API 키 엔진으로 (원칙 9)
         const keyed = keyedTasks.has(task.id);
         const engine = keyed
           ? LeasePolicy.keyEngine(chosen, req.ownLogins, apiKeyTools, workTools)

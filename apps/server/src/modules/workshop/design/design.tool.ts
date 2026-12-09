@@ -19,7 +19,6 @@ import { DesignService } from './design.service';
 export class RoomDesignTool extends BaseTool {
   readonly name = 'room_design';
   readonly scope = Actor.AGENT;
-  override readonly orScope = Actor.ROOM_AI;
   readonly readOnly = true;
   readonly inputSchema = {
     properties: { item_id: { type: 'string', format: 'uuid' } },
@@ -40,7 +39,6 @@ export class RoomDesignTool extends BaseTool {
 export class RoomDesignCodeTool extends BaseTool {
   readonly name = 'room_design_code';
   readonly scope = Actor.AGENT;
-  override readonly orScope = Actor.ROOM_AI;
   readonly readOnly = false;
   readonly inputSchema = {
     properties: {
@@ -66,7 +64,6 @@ export class RoomDesignCodeTool extends BaseTool {
 export class RoomDesignApiTool extends BaseTool {
   readonly name = 'room_design_api';
   readonly scope = Actor.AGENT;
-  override readonly orScope = Actor.ROOM_AI;
   readonly readOnly = true;
   readonly inputSchema = {
     properties: {
@@ -90,7 +87,6 @@ export class RoomDesignApiTool extends BaseTool {
 export class RoomDesignShotTool extends BaseTool {
   readonly name = 'room_design_shot';
   readonly scope = Actor.AGENT;
-  override readonly orScope = Actor.ROOM_AI;
   readonly readOnly = true;
   readonly inputSchema = {
     properties: {
@@ -114,7 +110,6 @@ export class RoomDesignShotTool extends BaseTool {
 export class RoomDesignKeepTool extends BaseTool {
   readonly name = 'room_design_keep';
   readonly scope = Actor.AGENT;
-  override readonly orScope = Actor.ROOM_AI;
   readonly readOnly = false;
   readonly inputSchema = {
     properties: {
@@ -141,7 +136,6 @@ export class RoomDesignKeepTool extends BaseTool {
 export class RoomDesignNewTool extends BaseTool {
   readonly name = 'room_design_new';
   readonly scope = Actor.AGENT;
-  override readonly orScope = Actor.ROOM_AI;
   readonly readOnly = false;
   readonly inputSchema = {
     properties: {

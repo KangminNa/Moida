@@ -6,10 +6,6 @@ import type {
   DeviceView,
 } from '../../../server/src/modules/account/device/device.view';
 import type {
-  MembersAdminView,
-  MemberView,
-} from '../../../server/src/modules/account/member/member.view';
-import type {
   LoginLinkListView,
   LoginMethodListView,
   LoginMethodView,
@@ -22,7 +18,6 @@ import type {
   InstallStatusView,
   SpaceView,
 } from '../../../server/src/modules/account/space/space.view';
-import type { TermsNowView } from '../../../server/src/modules/account/terms/terms.view';
 
 // 서버가 돌려주는 모양. import 없는 view 파일의 toJSON()이 원본이다 (객체설계 6장).
 // 서버 코드가 웹 번들에 들어가지 않게 반드시 import type으로만 가져온다.
@@ -50,9 +45,3 @@ export type LoginMethod = ReturnType<LoginMethodView['toJSON']>;
 export type LoginMethodList = ReturnType<LoginMethodListView['toJSON']>;
 /** 주인에게 연결된 외부 계정들 */
 export type LoginLinkList = ReturnType<LoginLinkListView['toJSON']>;
-/** 회원 본인 (작업장 회원, 메일 코드로 가입): 주소 · 가입한 때 */
-export type Member = ReturnType<MemberView['toJSON']>;
-/** 관리자의 회원 보기: 수 · 최근 가입 */
-export type MembersAdmin = ReturnType<MembersAdminView['toJSON']>;
-/** 이용약관 · 개인정보처리방침의 지금 버전 (둘 다 있어야 가입을 받는다) */
-export type TermsNow = ReturnType<TermsNowView['toJSON']>;

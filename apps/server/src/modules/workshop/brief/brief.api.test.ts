@@ -3,11 +3,10 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
 import { pauseGateReviewer } from '../../../testing/gate-reviewer';
-import { MemberSite } from '../../../testing/member-site';
 import { Database, OutboxWorker } from '../../platform';
 
-// 작업 기억 (작업장 W3a, docs/작업장.md 14.1): 줄로 쌓고 고치지 않는다. 주인은 쓰고 · 끝내고 · 제안을 정하고,
-// 참여한 회원은 보기만(쓰기 403), 참여하지 않은 회원 404, 방문자 401. 에이전트(room_brief)는 그 일의 작업에 더하고
+// 작업 기억 (작업장 W3a, docs/작업장.md 14.1): 줄로 쌓고 고치지 않는다. 관리자는 쓰고 · 끝내고 · 제안을 정하고,
+// 방문자는 403. 에이전트(room_brief)는 그 일의 작업에 더하고
 // 자기 줄은 끝내고 주인 줄은 까닭과 함께 끝낼 것 제안으로. 작업에 묶인 일의 next_jobs에는 room(기억 · 바뀐 것)이 실린다
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
@@ -15,7 +14,6 @@ type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
-let site: MemberSite;
 let db: Database;
 let worker: OutboxWorker;
 let runner: string;
@@ -26,8 +24,6 @@ function ok(res: ApiResult, status = 200): Json {
   return res.json();
 }
 
-const tokenOf = (link: string): string => String(new URL(link, 'http://x').searchParams.get('t'));
-
 async function room(): Promise<Json> {
   const body = {
     requestId: randomUUID(),
@@ -35,22 +31,6 @@ async function room(): Promise<Json> {
     name: `기억 ${randomUUID().slice(0, 6)}`,
   };
   return ok(await api.request('POST', '/api/rooms', owner, body), 201);
-}
-
-async function member(roomId: string, role: string): Promise<TestUser> {
-  const name = `brief${randomUUID().slice(0, 6)}`;
-  const sent = ok(
-    await api.request('POST', '/api/grants', owner, {
-      requestId: randomUUID(),
-      roomId,
-      email: MemberSite.emailOf(name),
-      role,
-    }),
-    201,
-  );
-  const user = await site.reader(name);
-  ok(await api.request('POST', '/api/w/invites/accept', user, { token: tokenOf(sent.link) }));
-  return user;
 }
 
 const write = (roomId: string, who: TestUser, section: string, body: string) =>
@@ -89,7 +69,6 @@ async function turnOf(chatId: string): Promise<Json> {
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await MemberSite.open(api, owner);
   db = api.service(Database);
   worker = api.service(OutboxWorker);
   restoreReviewer = await pauseGateReviewer(api, owner);
@@ -109,7 +88,7 @@ after(async () => {
 });
 
 describe('작업 기억 (W3a)', () => {
-  test('주인이 쓰고 끝낸다. 회원은 보기만, 참여하지 않은 회원 404, 방문자 401', async () => {
+  test('관리자가 쓰고 끝낸다. 방문자 403', async () => {
     const r = await room();
     const requestId = randomUUID();
     const body = { requestId, section: 'goal', body: '  다음 주까지   글 세 편  ' };
@@ -122,19 +101,13 @@ describe('작업 기억 (W3a)', () => {
     assert.equal((await write(r.id, owner, 'mood', '없는 칸')).status, 422);
     assert.equal((await write(r.id, owner, 'goal', 'x'.repeat(301))).status, 422);
 
-    const viewer = await member(r.id, 'view');
-    const seen = ok(await api.get(`/api/rooms/${r.id}/brief`, viewer));
-    assert.equal(seen.writable, false);
+    assert.equal((await api.get(`/api/rooms/${r.id}/brief`)).status, 403);
+    const seen = ok(await api.get(`/api/rooms/${r.id}/brief`, owner));
+    assert.equal(seen.writable, true);
     assert.deepEqual(
       seen.lines.map((l: Json) => l.body),
       ['다음 주까지 글 세 편'],
     );
-    const editor = await member(r.id, 'talk');
-    assert.equal((await write(r.id, editor, 'goal', '회원은 못 씀')).status, 403);
-    const other = await room();
-    assert.equal((await api.get(`/api/rooms/${other.id}/brief`, viewer)).status, 404);
-    assert.equal((await api.get(`/api/rooms/${r.id}/brief`)).status, 401);
-    assert.equal(ok(await api.get(`/api/rooms/${r.id}/brief`, owner)).writable, true);
 
     const ended = ok(
       await api.request('POST', `/api/brief-lines/${line.id}/end`, owner, {

@@ -75,7 +75,7 @@ export class ProjectRoomsInput extends BaseRequest {
   }
 }
 
-/** 고치기 { version, name?, goal?, projectId?, archived?, talkBudget? (USD · null), reviewFirst?, reviewDaily?, retro? } */
+/** 고치기 { version, name?, goal?, projectId?, archived?, reviewFirst?, reviewDaily?, retro? } */
 export class EditRoomInput extends BaseRequest {
   private constructor(
     readonly id: string,
@@ -90,19 +90,10 @@ export class EditRoomInput extends BaseRequest {
     const body = { ...((raw ?? {}) as object), id } as Record<string, unknown>;
     return BaseRequest.read(body, (f) => {
       const changes = f.columns(COLUMNS);
-      // 회원 대화의 이번 달 예산 (USD, W3c): null이면 닫기. 소수라 정수 칸 읽기 대신 값을 직접 본다 (뜻은 Room의 RULES)
-      const budget = body.talkBudget;
-      if (budget === null) changes.talk_budget_micros = null;
-      else if (typeof budget === 'number' && Number.isFinite(budget))
-        changes.talk_budget_micros = Math.round(budget * EditRoomInput.MICROS);
-      else if (budget !== undefined) f.reject('talkBudget', 'USD 값이나 null이어야 해요');
       const archived = body.archived === undefined ? null : f.boolean('archived');
       return new EditRoomInput(f.uuid('id'), f.version(), changes, archived);
     });
   }
-
-  /** USD 1 = 1,000,000 micros (task의 비용과 같은 단위) */
-  private static readonly MICROS = 1_000_000;
 }
 
 /** 목록 ?project= */

@@ -12,9 +12,7 @@ export {
   AgentActor,
   ApprovedActor,
   DeviceActor,
-  MemberActor,
   OwnerActor,
-  RoomKeyActor,
   ServiceKeyActor,
   SettingActor,
   SystemActor,
@@ -93,16 +91,12 @@ export {
   JobRooms,
   type OpenedRoom,
 } from './directory/job-rooms';
-export { MemberDirectory, type MemberProfile } from './directory/member-directory';
-export { MemberSeats } from './directory/member-seats';
 export {
   type ProjectHere,
   type ProjectLinked,
   ProjectRepos,
 } from './directory/project-repos';
 export { type RoomImage, type RoomImageKept, RoomImages } from './directory/room-images';
-export { type RoomKeySeat, RoomKeys } from './directory/room-keys';
-export { RoomTalks } from './directory/room-talks';
 export { type ServiceKeyProof, type ServiceKeySeat, ServiceKeys } from './directory/service-keys';
 export { ToolTextTrials } from './directory/tool-text-trials';
 export { FailedEventInput } from './failed-event/failed-event.input';

@@ -64,22 +64,19 @@ export class OidcQuery extends BaseQuery {
     return (await new OidcKeyRepository(this.sql).all()).map((k) => k.jwk);
   }
 
-  /** sub 글자 (owner:<id> · member:<id> · agent:<공간 id>) → 사람 */
+  /** sub 글자 (owner:<id> · agent:<공간 id>. 예전 member:<id>는 없앴다) → 사람 */
   static subjectOf(sub: string): Subject | null {
-    const m = /^(owner|member|agent):([0-9a-f-]{36})$/.exec(sub);
+    const m = /^(owner|agent):([0-9a-f-]{36})$/.exec(sub);
     return m ? [m[1] as Subject[0], m[2] as string] : null;
   }
 
-  /** 사람의 메일 · 이름. 탈퇴했거나 메일이 없으면 null (Penpot은 메일로 사람을 맞춘다). agent는 그 공간의 Moda 에이전트 */
+  /** 사람의 메일 · 이름. 메일이 없으면 null (Penpot은 메일로 사람을 맞춘다). agent는 그 공간의 Moda 에이전트 */
   static async person(sql: Sql, [kind, id]: Subject): Promise<OidcUserView | null> {
     if (kind === 'agent')
       return new OidcUserView(`agent:${id}`, AgentLogins.MODA_EMAIL, AgentLogins.MODA_NAME);
-    const [row] =
-      kind === 'owner'
-        ? await sql<{ email: string; name: string | null }[]>`
-            SELECT login AS email, display_name AS name FROM account.users WHERE id = ${id}`
-        : await sql<{ email: string | null; name: string | null }[]>`
-            SELECT email, name FROM account.members WHERE id = ${id} AND left_at IS NULL`;
+    if (kind !== 'owner') return null;
+    const [row] = await sql<{ email: string; name: string | null }[]>`
+      SELECT login AS email, display_name AS name FROM account.users WHERE id = ${id}`;
     if (!row?.email?.includes('@')) return null;
     return new OidcUserView(`${kind}:${id}`, row.email, row.name || row.email.split('@')[0] || '');
   }

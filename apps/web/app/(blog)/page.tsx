@@ -7,7 +7,7 @@ import { Intro } from './Intro';
 
 // 첫 화면: 바깥 화면이 없다 (스토어 첫 화면은 2026-12-05 S9에, 검색(/search)은 2026-12-06에 없앴다).
 // 공통 도메인(MOIDA_APPS_URL, apps.moida.ai.kr)으로 오면 소개 화면 (2026-12-08, 디자인 시안 C안). 그 밖에는
-// 아직 주인이 없으면 설치로, 관리자는 콘솔로, 그 밖에는 회원의 내 작업(/w, 로그인하지 않았으면 가입 · 로그인)으로. 예전 관리 시트 주소(?sheet=이름)는 콘솔 주소로 넘긴다
+// 아직 주인이 없으면 설치로, 관리자는 콘솔로, 그 밖에는 로그인으로 (작업장 회원은 2026-12-09에 없앴다). 예전 관리 시트 주소(?sheet=이름)는 콘솔 주소로 넘긴다
 export const dynamic = 'force-dynamic';
 
 const OLD_SHEETS: Record<string, string> = {
@@ -48,5 +48,5 @@ export default async function Home({ searchParams }: { searchParams: Promise<Sea
   const space = await serverGet<SpaceInfo>('/api/space', true);
   if (space && !space.installed) redirect('/install');
   const owner = await serverFetch<unknown>('/api/auth/me');
-  redirect(owner.status === 200 ? '/admin' : '/w');
+  redirect(owner.status === 200 ? '/admin' : '/login');
 }

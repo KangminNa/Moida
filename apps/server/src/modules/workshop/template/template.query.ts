@@ -105,7 +105,7 @@ export class TemplateQuery extends BaseQuery {
 
   /** room_template 도구: 그 일의 작업이 고른 템플릿의 마지막 버전 전체 (html · css 포함). 아니면 404 */
   async forTool(actor: Actor, templateId: string): Promise<TemplateToolView> {
-    actor.assertCan(actor.can(Actor.ROOM_AI) ? Actor.ROOM_AI : Actor.AGENT);
+    actor.assertCan(Actor.AGENT);
     const seat = await this.rooms.seat(actor, await this.rooms.workRoom(actor), false);
     const [row] = await this.sql<(TemplateRow & { v: TemplateVersionRow })[]>`
       SELECT t.*, to_jsonb(v) AS v FROM workshop.room_templates rt
@@ -119,7 +119,6 @@ export class TemplateQuery extends BaseQuery {
   /** 카드뉴스 만들기에서 고를 템플릿 (W4b): 편집 권한 이상, 보관하지 않은 · 버전 있는 · 그 프로젝트(또는 공간 전체)의 것 */
   async cardsFor(actor: Actor, roomId: string): Promise<CardTemplatesView> {
     const seat = await this.rooms.seat(actor, roomId, false);
-    seat.assertMay('edit');
     const rows = await this.sql<(TemplateRow & { v: TemplateVersionRow; picked: boolean })[]>`
       SELECT t.*, to_jsonb(v) AS v, EXISTS (SELECT 1 FROM workshop.room_templates rt
         WHERE rt.room_id = ${seat.room.id} AND rt.template_id = t.id) AS picked

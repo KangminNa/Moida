@@ -312,9 +312,8 @@ export class TaskModule implements OnModuleInit {
       this.tasks.settledFlow(actor, spaceId, id, card),
     );
     // 기능 패키지의 대화 입구 (플러그인 API 0.10, 텔레그램): 패키지의 트랜잭션에서 관리자의 대화에 말을 넣는다
-    // 작업장 회원의 요청(W3b)은 room을 주어 그 작업에 묶인 작업장 범위의 대화로 연다
-    this.pluginChats.register((sql, spaceId, chatId, requestId, text, room) =>
-      new ChatTalk(sql).fromPlugin(spaceId, chatId, requestId, text, new Date(), room),
+    this.pluginChats.register((sql, spaceId, chatId, requestId, text) =>
+      new ChatTalk(sql).fromPlugin(spaceId, chatId, requestId, text, new Date()),
     );
     // 닫힌 대상의 결재 거두기 (플러그인 API 0.21): 패키지가 스스로 닫은 대상(붙잡은 클릭 등)의 기다리는 결재를 취소만 한다
     this.pluginApprovals.register((sql) => new ApprovalWithdraw(sql));

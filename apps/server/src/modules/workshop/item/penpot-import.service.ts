@@ -10,7 +10,6 @@ import {
   Forbidden,
   Idempotency,
   NotFound,
-  RoomKeyActor,
   RuleViolation,
 } from '../../platform';
 import { DesignFileRepository } from '../design/design.repository';
@@ -67,7 +66,6 @@ export class PenpotImportService extends BaseService {
   /** 파일 하나를 새 판으로 (고칠 권한 이상). 마지막 판과 revn이 같으면 409 penpot_same */
   async import(actor: Actor, roomId: string, req: PenpotImportInput): Promise<ItemView> {
     const seat = await this.rooms.seat(actor, roomId, true);
-    seat.assertMay('edit');
     const spaceId = seat.room.space_id;
     const done = await this.transaction((tx) =>
       new Idempotency(tx, spaceId, req.requestId, PenpotImportService.IMPORT).peek(),
@@ -92,15 +90,13 @@ export class PenpotImportService extends BaseService {
   }
 
   /**
-   * AI 사본을 본 파일로 (K2c): 사람(관리자 · 고칠 권한 이상인 회원)만. 원본을 판으로 남기고(revn이 같으면 건너뜀),
+   * AI 사본을 본 파일로 (K2c): 관리자만. 원본을 판으로 남기고(revn이 같으면 건너뜀),
    * 원본은 "· 이전 (날짜)", 사본은 원본 이름으로 바꾼 뒤 사본을 새 판("AI 제안 적용")으로 쌓는다.
    * Penpot 호출은 Moda 탭 줄 안에서 하고, 마지막 저장이 실패하면 이름을 되돌린다
    */
   async apply(actor: Actor, req: PenpotApplyInput): Promise<ItemView> {
-    if (actor.kind !== 'owner' && (actor.kind !== 'member' || actor instanceof RoomKeyActor))
-      throw new Forbidden('member', '사람만 본 파일로 적용해요');
+    if (actor.kind !== 'owner') throw new Forbidden('member', '사람만 본 파일로 적용해요');
     const seat = await this.rooms.seat(actor, await this.items.roomOf(actor, req.id), true);
-    seat.assertMay('edit');
     const spaceId = seat.room.space_id;
     const start = await this.transaction(async (tx) => {
       if (await new Idempotency(tx, spaceId, req.requestId, PenpotImportService.APPLY).peek())
@@ -193,10 +189,9 @@ export class PenpotImportService extends BaseService {
       const once = new Idempotency(tx, spaceId, req.requestId, PenpotImportService.APPLY);
       if (await once.previous()) return;
       const repo = new ItemRepository(tx);
-      await repo.lockFiles(seat.room.id, seat.member);
-      const member = seat.member === null ? null : await repo.memberBytes(seat.member);
+      await repo.lockFiles(seat.room.id);
       const size = kept.source.size + (kept.preview?.size ?? 0);
-      ItemFiles.assertRoom(await repo.roomBytes(seat.room.id), member, size, free);
+      ItemFiles.assertRoom(await repo.roomBytes(seat.room.id), size, free);
       const item = await repo.lock(spaceId, req.id);
       const designs = new DesignFileRepository(tx);
       const file = await designs.ofItem(item.id, true);
@@ -251,10 +246,9 @@ export class PenpotImportService extends BaseService {
       const before = await once.previous();
       if (before) return String(before.itemId);
       const repo = new ItemRepository(tx);
-      await repo.lockFiles(seat.room.id, seat.member);
-      const member = seat.member === null ? null : await repo.memberBytes(seat.member);
+      await repo.lockFiles(seat.room.id);
       const size = source.size + (preview?.size ?? 0);
-      ItemFiles.assertRoom(await repo.roomBytes(seat.room.id), member, size, free);
+      ItemFiles.assertRoom(await repo.roomBytes(seat.room.id), size, free);
       const now = new Date();
       const found = await repo.lockPenpot(seat.room.id, file.id);
       if (found && (await repo.lastRevn(found.id)) === file.revn) PenpotImportService.same();

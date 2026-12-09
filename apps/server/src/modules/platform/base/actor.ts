@@ -46,11 +46,6 @@ export abstract class Actor {
    * 지금은 AGENT와 같다: 기능 패키지(browser-tabs · map)가 이 이름으로 동작을 열어 둔 약속이라 별칭으로 남긴다
    */
   static readonly AGENT_OUT = 'agent_out';
-  /**
-   * 작업장 회원의 AI (W3d, docs/작업장.md 14.4): 회원이 자기 AI를 작업 하나에 붙인 토큰(`RoomKeyActor`)만 갖는다.
-   * 작업장 도구(room · room_put · room_comment)가 이 권한으로도 열린다
-   */
-  static readonly ROOM_AI = 'room_ai';
 
   abstract readonly kind: string;
 
@@ -356,76 +351,6 @@ export class SystemActor extends Actor {
 
   can(): boolean {
     return true;
-  }
-}
-
-/**
- * 회원 (2026-12-05 작업장 W1a, 예전 검색의 가입한 사람): 기본 도메인의 회원 쿠키로만 생긴다 (account ActorGuard).
- * 권한이 없고(관리 확인은 모두 막힌다) Actor.spaceId도 비워 둔다: 다른 모듈의 읽기에는 방문자와 같다. 닿는 곳은 검색 · 글 · 구독 · 자기 정보 · 참여한 작업뿐이다
- */
-export class MemberActor extends Actor {
-  readonly kind = 'member';
-
-  constructor(
-    /** 가입한 공간 (Actor.spaceId는 비워 관리 읽기를 막는다) */
-    readonly memberSpaceId: string,
-    memberId: string,
-  ) {
-    super(null, memberId);
-  }
-
-  can(_scope: string): boolean {
-    return false;
-  }
-
-  /** 회원이면 그 요청자, 아니면 401 */
-  static require(actor: Actor): MemberActor & { readonly id: string } {
-    if (actor instanceof MemberActor && actor.id !== null)
-      return actor as MemberActor & { readonly id: string };
-    throw new Unauthenticated('가입하고 로그인해야 쓸 수 있어요').because('login_required');
-  }
-}
-
-/**
- * 작업장 회원의 AI (W3d, docs/작업장.md 14.4): 회원이 자기 AI(자기 구독)를 작업 하나에만 열린 토큰으로 /mcp에 붙인 요청자.
- * 회원과 같은 자리(참여 권한, 호출마다 다시 본다)에, 그 작업 하나와 작업장 도구(room · room_put · room_comment, 카드뉴스 room_template · room_card, 디자인 room_design* 일곱)만. REST에서는 요청자가 되지 않는다 (account ActorGuard)
- */
-export class RoomKeyActor extends MemberActor {
-  private static readonly TOOLS: ReadonlySet<string> = new Set([
-    'room',
-    'room_put',
-    'room_comment',
-    // 카드뉴스 (W4b): 고른 템플릿의 슬롯을 보고 찍기
-    'room_template',
-    'room_card',
-    // Penpot 디자인 (W3f-1): 고칠 권한 이상, 사본 파일에만
-    'room_design',
-    'room_design_api',
-    'room_design_shot',
-    'room_design_code',
-    'room_design_comment',
-    // 새 파일 · 보드를 그림 결과물로 (2026-12-07, 작업장.md 19.7)
-    'room_design_new',
-    'room_design_keep',
-  ]);
-
-  constructor(
-    memberSpaceId: string,
-    memberId: string,
-    /** 토큰이 열린 작업 */
-    readonly roomId: string,
-    /** 토큰 (room_keys의 id) */
-    readonly keyId: string,
-  ) {
-    super(memberSpaceId, memberId);
-  }
-
-  override can(scope: string): boolean {
-    return scope === Actor.ROOM_AI;
-  }
-
-  override mayUseTool(name: string): boolean {
-    return RoomKeyActor.TOOLS.has(name);
   }
 }
 

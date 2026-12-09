@@ -18,7 +18,6 @@ export class ItemDraftService extends BaseService {
 
   async keep(actor: Actor, req: ItemDraftInput): Promise<void> {
     const seat = await this.drafts.seat(actor, req.itemId, true);
-    seat.assertMay('edit');
     const [kind, id] = seat.by;
     if (kind === 'agent') throw new Forbidden('room_role', '에이전트는 새 판으로 고쳐요');
     const spaceId = seat.room.space_id;

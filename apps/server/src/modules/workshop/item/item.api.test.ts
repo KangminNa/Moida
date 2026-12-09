@@ -2,10 +2,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { MemberSite } from '../../../testing/member-site';
 
-// 결과물 · 판 · 댓글 (docs/작업장.md 12.2 · 12.4 · 12.5): 주인과 회원이 같은 길을 쓰고 권한은 참여로 정한다.
-//   방문자 401 · 참여하지 않은 회원 404 · view는 읽기만 · comment는 댓글까지 · edit는 결과물 · 판까지
+// 결과물 · 판 · 댓글 (docs/작업장.md 12.2 · 12.4 · 12.5): 관리자가 쓰고, 방문자는 403.
 //   판은 추가만: 같은 판 위의 두 쓰기 중 하나는 409. 파일은 nosniff · sandbox CSP, HTML 시안은 view=1일 때만 격리해서 연다
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
@@ -13,7 +11,6 @@ type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
-let site: MemberSite;
 const mark = randomUUID().slice(0, 6);
 const PNG = Buffer.concat([
   Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -25,28 +22,9 @@ function ok(res: ApiResult, status = 200): Json {
   return res.json();
 }
 
-const tokenOf = (link: string): string => String(new URL(link, 'http://x').searchParams.get('t'));
-
 async function room(kind = 'design'): Promise<Json> {
   const body = { requestId: randomUUID(), kind, name: `결과물 ${mark}` };
   return ok(await api.request('POST', '/api/rooms', owner, body), 201);
-}
-
-/** 그 작업에 role로 참여한 회원 */
-async function member(roomId: string, role: string): Promise<TestUser> {
-  const name = `${role}${randomUUID().slice(0, 6)}`;
-  const sent = ok(
-    await api.request('POST', '/api/grants', owner, {
-      requestId: randomUUID(),
-      roomId,
-      email: MemberSite.emailOf(name),
-      role,
-    }),
-    201,
-  );
-  const user = await site.reader(name);
-  ok(await api.request('POST', '/api/w/invites/accept', user, { token: tokenOf(sent.link) }));
-  return user;
 }
 
 /** 파일 하나 올리기 (본문 그대로) */
@@ -76,15 +54,14 @@ const post = (roomId: string, who: TestUser, title = '첫 글') =>
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await MemberSite.open(api, owner);
 });
 after(() => api.close());
 
 describe('결과물 · 판', () => {
   test('글: 주인이 쓰고 새 판을 쌓는다. 같은 판 위의 두 번째 쓰기는 409, 판에는 본문이 없다', async () => {
     const r = await room();
-    assert.equal((await api.get(`/api/rooms/${r.id}/board`)).status, 401);
-    assert.equal((await post(r.id, TestUser.visitor)).status, 401);
+    assert.equal((await api.get(`/api/rooms/${r.id}/board`)).status, 403);
+    assert.equal((await post(r.id, TestUser.visitor)).status, 403);
     const item = ok(await post(r.id, owner), 201);
     assert.equal(item.kind, 'post');
     assert.equal(item.byKind, 'owner');
@@ -171,8 +148,7 @@ describe('결과물 · 판', () => {
     assert.equal(item.versions[0].outputId, output.id);
     const again = ok(await api.request('POST', `/api/rooms/${r.id}/outputs`, owner, body), 201);
     assert.equal(again.id, item.id);
-    const editor = await member(r.id, 'edit');
-    const denied = await api.request('POST', `/api/rooms/${r.id}/outputs`, editor, {
+    const denied = await api.request('POST', `/api/rooms/${r.id}/outputs`, TestUser.visitor, {
       requestId: randomUUID(),
       outputId: output.id,
     });
@@ -238,64 +214,34 @@ describe('결과물 · 판', () => {
   });
 });
 
-describe('회원의 권한', () => {
-  test('view는 읽기만, comment는 댓글까지, edit는 결과물까지. 참여하지 않으면 404', async () => {
+describe('댓글 · 보관', () => {
+  test('관리자가 판에 댓글을 달고 끝낸다. 방문자 403', async () => {
     const r = await room();
     const item = ok(await post(r.id, owner), 201);
-    const viewer = await member(r.id, 'view');
-    const commenter = await member(r.id, 'comment');
-    const editor = await member(r.id, 'edit');
-    const stranger = await site.reader(`None${randomUUID().slice(0, 6)}`);
-
-    assert.equal((await api.get(`/api/rooms/${r.id}/board`, stranger)).status, 404);
-    assert.equal((await api.get(`/api/room-items/${item.id}`, stranger)).status, 404);
-    assert.equal(ok(await api.get(`/api/room-items/${item.id}`, viewer)).versions[0].body, '본문');
-    assert.equal((await post(r.id, viewer)).status, 403);
+    assert.equal((await api.get(`/api/rooms/${r.id}/board`, TestUser.visitor)).status, 403);
+    assert.equal((await api.get(`/api/room-items/${item.id}`, TestUser.visitor)).status, 403);
     const note = { body: '여기 고쳐 주세요', itemVersionId: item.versions[0].id, anchor: { p: 1 } };
     assert.equal(
-      (await api.request('POST', `/api/rooms/${r.id}/comments`, viewer, note)).status,
+      (await api.request('POST', `/api/rooms/${r.id}/comments`, TestUser.visitor, note)).status,
       403,
     );
-    assert.equal((await post(r.id, commenter)).status, 403);
-    assert.equal((await upload(r.id, commenter, 'a.png', PNG)).status, 403);
-
-    const mine = ok(await api.request('POST', `/api/rooms/${r.id}/comments`, commenter, note), 201);
-    assert.equal(mine.byKind, 'member');
+    const mine = ok(await api.request('POST', `/api/rooms/${r.id}/comments`, owner, note), 201);
+    assert.equal(mine.byKind, 'owner');
     assert.deepEqual(mine.anchor, { p: 1 });
-    const fromOwner = ok(
-      await api.request('POST', `/api/rooms/${r.id}/comments`, owner, { body: '주인의 말' }),
-      201,
-    );
-    const notMine = await api.request('PATCH', `/api/room-comments/${fromOwner.id}`, commenter, {
-      version: fromOwner.version,
-      resolved: true,
-    });
-    assert.equal(notMine.status, 403);
     const resolved = ok(
-      await api.request('PATCH', `/api/room-comments/${mine.id}`, commenter, {
+      await api.request('PATCH', `/api/room-comments/${mine.id}`, owner, {
         version: mine.version,
         resolved: true,
       }),
     );
     assert.equal(resolved.resolved, true);
-    ok(
-      await api.request('PATCH', `/api/room-comments/${fromOwner.id}`, editor, {
-        version: fromOwner.version,
-        resolved: true,
-      }),
-    );
-
-    const written = ok(await post(r.id, editor, '회원의 글'), 201);
-    assert.equal(written.byKind, 'member');
-    assert.equal((await upload(r.id, editor, 'b.png', PNG)).status, 201);
-    const board = ok(await api.get(`/api/rooms/${r.id}/board`, viewer));
-    assert.equal(board.items.length, 3);
-    assert.equal(board.comments.length, 2);
+    const board = ok(await api.get(`/api/rooms/${r.id}/board`, owner));
+    assert.equal(board.items.length, 1);
+    assert.equal(board.comments.length, 1);
   });
 
-  test('보관한 작업에는 쓰지 않는다 (422 room_archived), 회원에게는 없는 작업', async () => {
+  test('보관한 작업에는 쓰지 않는다 (422 room_archived)', async () => {
     const r = await room();
-    const editor = await member(r.id, 'edit');
     ok(
       await api.request('PATCH', `/api/rooms/${r.id}`, owner, {
         version: r.version,
@@ -304,6 +250,5 @@ describe('회원의 권한', () => {
     );
     assert.equal((await post(r.id, owner)).json().reason, 'room_archived');
     assert.equal((await api.get(`/api/rooms/${r.id}/board`, owner)).status, 200);
-    assert.equal((await post(r.id, editor)).status, 404);
   });
 });

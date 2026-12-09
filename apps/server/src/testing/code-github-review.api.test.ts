@@ -200,12 +200,16 @@ before(async () => {
       values: { apiUrl: forge.url },
     }),
   );
-  const preset = ok(
-    await api.request('POST', '/api/external-tools/presets/github', owner, {
-      requestId: randomUUID(),
-    }),
-    201,
-  );
+  // 앞선 파일(code-github-repos)이 같은 DB에 github MCP를 만들었으면 그것을 쓴다
+  const made = await api.request('POST', '/api/external-tools/presets/github', owner, {
+    requestId: randomUUID(),
+  });
+  const preset =
+    made.status === 409
+      ? (ok(await api.get('/api/external-tools', owner)).tools as Json[]).find(
+          (t) => t.name === 'github',
+        )!
+      : ok(made, 201);
   ok(
     await api.request('POST', `/api/external-tools/${preset.id}/secret`, owner, {
       version: preset.version,

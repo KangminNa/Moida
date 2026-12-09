@@ -5,18 +5,16 @@ import { HocuspocusProvider, HocuspocusProviderWebsocket } from '@hocuspocus/pro
 import WebSocket from 'ws';
 import * as Y from 'yjs';
 import { ApiClient, type ApiResult, TestUser } from './api-client';
-import { MemberSite } from './member-site';
 
 // 글 같이 쓰기 (docs/작업장.md 13장, W2a): 웹소켓 /api/collab, 문서 "item:<결과물 id>".
-//   쿠키 없음 401 · 다른 사이트의 화면 403 · 참여하지 않은 회원 · 글이 아닌 결과물은 같은 거절(not_found)
-//   view 회원은 읽기 전용 · 주인과 edit 회원은 함께 고친다 · 모두 나가면 쓰는 중 상태가 남고 다시 열면 그대로 (판은 늘지 않는다)
+//   쿠키 없음 401 · 다른 사이트의 화면 403 · 모르는 결과물 · 글이 아닌 결과물은 같은 거절(not_found)
+//   주인의 여러 창이 함께 고친다 · 모두 나가면 쓰는 중 상태가 남고 다시 열면 그대로 (판은 늘지 않는다)
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
 type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
-let site: MemberSite;
 const open: { destroy(): void }[] = [];
 
 function ok(res: ApiResult, status = 200): Json {
@@ -78,8 +76,6 @@ async function until(check: () => boolean, ms = 5000): Promise<void> {
   }
 }
 
-const tokenOf = (link: string): string => String(new URL(link, 'http://x').searchParams.get('t'));
-
 async function room(kind = 'design'): Promise<string> {
   const body = { requestId: randomUUID(), kind, name: `같이 쓰기 ${kind}` };
   return ok(await api.request('POST', '/api/rooms', owner, body), 201).id;
@@ -90,26 +86,10 @@ async function post(roomId: string): Promise<Json> {
   return ok(await api.request('POST', `/api/rooms/${roomId}/posts`, owner, body), 201);
 }
 
-async function member(roomId: string, role: string): Promise<TestUser> {
-  const name = `c${role}${randomUUID().slice(0, 6)}`;
-  const sent = ok(
-    await api.request('POST', '/api/grants', owner, {
-      requestId: randomUUID(),
-      roomId,
-      email: MemberSite.emailOf(name),
-      role,
-    }),
-    201,
-  );
-  const user = await site.reader(name);
-  ok(await api.request('POST', '/api/w/invites/accept', user, { token: tokenOf(sent.link) }));
-  return user;
-}
-
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await MemberSite.open(api, owner);
+  await api.useSiteUrl(owner); // 웹소켓은 사이트 주소의 출처만 받는다
 });
 after(async () => {
   for (const p of open) p.destroy();
@@ -124,37 +104,25 @@ describe('같이 쓰기 길 (/api/collab)', () => {
     assert.equal(await upgrade({ cookie: owner.header, origin: api.baseUrl }), 101);
   });
 
-  test('참여하지 않은 회원 · 글이 아닌 결과물 · 모르는 문서는 같은 거절', async () => {
-    const roomId = await room();
-    const item = await post(roomId);
-    const stranger = await site.reader(`cx${randomUUID().slice(0, 6)}`);
-    assert.equal((await join(stranger, `item:${item.id}`)).result, 'denied:not_found');
+  test('모르는 결과물 · 모르는 문서는 같은 거절', async () => {
     assert.equal((await join(owner, `item:${randomUUID()}`)).result, 'denied:not_found');
     assert.equal((await join(owner, 'room:x')).result, 'denied:not_found');
     assert.equal((await join(owner, 'item:not-uuid')).result, 'denied:invalid_request');
   });
 
-  test('주인과 edit 회원이 함께 고치고, view 회원은 읽기만', async () => {
+  test('주인의 두 창이 함께 고친다', async () => {
     const roomId = await room();
     const item = await post(roomId);
     const name = `item:${item.id}`;
-    const editor = await member(roomId, 'edit');
-    const viewer = await member(roomId, 'view');
-
     const a = await join(owner, name);
-    const b = await join(editor, name);
-    const c = await join(viewer, name);
+    const b = await join(owner, name);
     assert.equal(a.result, 'read-write');
     assert.equal(b.result, 'read-write');
-    assert.equal(c.result, 'readonly');
 
-    a.doc.getText('t').insert(0, '주인 ');
-    await until(() => b.doc.getText('t').toString().includes('주인'));
-    b.doc.getText('t').insert(b.doc.getText('t').length, '회원');
-    await until(() => c.doc.getText('t').toString() === '주인 회원');
-    c.doc.getText('t').insert(0, '몰래 ');
-    await new Promise((r) => setTimeout(r, 300));
-    assert.equal(a.doc.getText('t').toString(), '주인 회원', '읽기 전용의 고침은 퍼지지 않는다');
+    a.doc.getText('t').insert(0, '앞 ');
+    await until(() => b.doc.getText('t').toString().includes('앞'));
+    b.doc.getText('t').insert(b.doc.getText('t').length, '뒤');
+    await until(() => a.doc.getText('t').toString() === '앞 뒤');
   });
 
   test('모두 나가면 쓰는 중 상태가 남고, 다시 열면 그대로다 (판은 늘지 않는다)', async () => {

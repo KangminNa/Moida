@@ -1,4 +1,3 @@
-import type { RoomTalkView } from '../../../server/src/modules/task/chat/room-talk.view';
 import type { BriefView } from '../../../server/src/modules/workshop/brief/brief.view';
 import type {
   CommentView,
@@ -7,23 +6,13 @@ import type {
   PenpotFileListView,
 } from '../../../server/src/modules/workshop/item/item.view';
 import type {
-  RoomKeyListView,
-  RoomKeyMadeView,
-} from '../../../server/src/modules/workshop/key/room-key.view';
-import type {
   DesignFileListView,
+  PenpotInviteView,
+  PenpotPeopleView,
   PenpotSettingsView,
 } from '../../../server/src/modules/workshop/penpot/penpot.view';
-import type { RoomRequestListView } from '../../../server/src/modules/workshop/request/request.view';
 import type { HandoffListView } from '../../../server/src/modules/workshop/room/handoff.view';
 import type {
-  GrantLineView,
-  GrantListView,
-  InviteSentView,
-  JoinLinkOpenedView,
-  JoinResultView,
-  MemberRoomListView,
-  MemberRoomView,
   RoomDetailView,
   RoomListView,
   RoomView,
@@ -44,19 +33,16 @@ export type RoomDetail = ReturnType<RoomDetailView['toJSON']>;
 /** 프로젝트 작업공간 (콘솔 K1): 종류마다 레인, 레인 사이의 넘김 */
 export type RoomBoard = ReturnType<RoomBoardView['toJSON']>;
 export type BoardRoom = RoomBoard['lanes'][number]['rooms'][number];
-export type GrantLine = ReturnType<GrantLineView['toJSON']>;
-export type GrantList = ReturnType<GrantListView['toJSON']>;
-export type InviteSent = ReturnType<InviteSentView['toJSON']>;
-export type JoinLinkOpened = ReturnType<JoinLinkOpenedView['toJSON']>;
-export type JoinResult = ReturnType<JoinResultView['toJSON']>;
-export type MemberRoom = ReturnType<MemberRoomView['toJSON']>;
-export type MemberRoomList = ReturnType<MemberRoomListView['toJSON']>;
 export type Item = ReturnType<ItemView['toJSON']>;
 /** AI 제안 (W3e-1): 열린 것만, 결과물 하나에서는 글까지 */
 export type Suggestion = Item['suggestions'][number];
 export type ItemBoard = ReturnType<ItemBoardView['toJSON']>;
 export type Comment = ReturnType<CommentView['toJSON']>;
-/** Penpot 연결 설정과 회원마다 맞추기 상태 (W2c) */
+/** 디자인 작업의 Penpot 팀 멤버 · 받지 않은 초대 (Penpot 사람 칸, 2026-12-09) */
+export type PenpotPeople = ReturnType<PenpotPeopleView['toJSON']>;
+/** 초대 하나와 그 받기 링크 */
+export type PenpotInvite = ReturnType<PenpotInviteView['toJSON']>;
+/** Penpot 연결 설정 · Moda 에이전트 (W2c) */
 export type PenpotSettings = ReturnType<PenpotSettingsView['toJSON']>;
 /** Penpot 프로젝트의 파일들과 가져온 버전 (W2d) */
 export type PenpotFileList = ReturnType<PenpotFileListView['toJSON']>;
@@ -66,20 +52,9 @@ export type DesignFileList = ReturnType<DesignFileListView['toJSON']>;
 export type DesignFile = DesignFileList['files'][number];
 /** 판 하나 */
 export type ItemVersion = Item['versions'][number];
-/** 참여 권한 */
-export type Role = GrantLine['role'];
 /** 작업 기억 (W3a): 끝내지 않은 줄 · 최근에 끝낸 줄 · 쓴 양 · 쓸 수 있는가 */
 export type Brief = ReturnType<BriefView['toJSON']>;
 export type BriefLine = Brief['lines'][number];
-/** 회원의 요청 (W3b): 관리자는 요청한 회원의 주소 · 열린 대화도 */
-export type RoomRequestList = ReturnType<RoomRequestListView['toJSON']>;
-export type RoomRequest = RoomRequestList['items'][number];
-/** 회원의 대화 (W3c): 내 말 · Moda 에이전트의 답 · 일하는 중 · 새 말을 받지 않는 까닭 */
-export type Talk = ReturnType<RoomTalkView['toJSON']>;
-/** 참여자의 AI 토큰 (W3d): 회원은 자기 것, 관리자는 그 작업의 모두 */
-export type RoomKeyList = ReturnType<RoomKeyListView['toJSON']>;
-/** 만든 토큰: 원문(token)은 이 응답에 한 번 */
-export type RoomKeyMade = ReturnType<RoomKeyMadeView['toJSON']>;
 /** 템플릿 (W4a): 목록 · 하나(버전 · 회고의 제안) · 작업이 고른 것 */
 export type TemplateList = ReturnType<TemplateListView['toJSON']>;
 export type TemplateLine = TemplateList['templates'][number];

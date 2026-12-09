@@ -15,7 +15,6 @@ export class RoomTool extends BaseTool {
   readonly name = 'room';
   readonly scope = Actor.AGENT;
   /** 회원의 AI(W3d)도: 토큰이 열린 작업 하나에서 */
-  override readonly orScope = Actor.ROOM_AI;
   readonly readOnly = true;
   readonly inputSchema = {
     properties: { item_id: { type: 'string', format: 'uuid' } },
@@ -36,7 +35,6 @@ export class RoomPutTool extends BaseTool {
   readonly name = 'room_put';
   readonly scope = Actor.AGENT;
   /** 회원의 AI(W3d)도: 토큰이 열린 작업 하나에서 */
-  override readonly orScope = Actor.ROOM_AI;
   readonly readOnly = false;
   readonly inputSchema = {
     properties: {

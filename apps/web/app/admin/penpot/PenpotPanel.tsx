@@ -10,7 +10,7 @@ import { PenpotTokenForm } from './PenpotTokenForm';
 
 const CONFLICT = '다른 곳에서 먼저 바뀌었어요. 새로 읽은 값으로 다시 해 주세요';
 
-// Penpot 연결: 토큰 넣기 · 연결 확인과 디자인 작업에 참여한 회원의 팀 맞추기 상태.
+// Penpot 연결: 토큰 넣기 · 연결 확인 · Moda 에이전트 연결.
 // 맞추기는 참여가 바뀔 때 서버가 하고, 여기는 결과만 보인다. Moda 에이전트 연결은 ModaPenpotBox (W3f-0)
 export function PenpotPanel() {
   const settings = useLiveValue(
@@ -90,26 +90,6 @@ export function PenpotPanel() {
         />
       </section>
       <ModaPenpotBox settings={s} reload={settings.reload} />
-      <section className="panel stack" aria-label="회원 맞추기">
-        <h2>회원 맞추기</h2>
-        <p className="note">
-          디자인 작업에 참여한 회원을 Penpot 팀에 초대해요. 편집 이상은 편집자, 보기 · 댓글은 보기만
-        </p>
-        {s.members.length === 0 ? (
-          <p className="rows-empty">맞춘 회원 없음</p>
-        ) : (
-          <ul className="list">
-            {s.members.map((m) => (
-              <li key={`${m.roomId}:${m.memberId}`}>
-                <b>{m.email ?? '탈퇴한 회원'}</b> · {m.roomName} ·{' '}
-                {m.role === 'editor' ? '편집자' : '보기만'} ·{' '}
-                {m.joined ? '팀에 들어옴' : '초대 보냄'} · {ago(m.updatedAt)}
-                {m.error && <span className="error"> · {m.error}</span>}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
     </>
   );
 }

@@ -9,9 +9,6 @@
     "workshop.room.handed": {
       "fields": ["handoffId", "roomId", "fromRoomId", "byKind"]
     },
-    "workshop.grant.changed": {
-      "fields": ["grantId", "state", "roomId", "projectId"]
-    },
     "workshop.item.versioned": {
       "fields": ["roomId", "itemId", "n", "byKind"]
     },
@@ -23,9 +20,6 @@
     },
     "workshop.suggestion.changed": {
       "fields": ["roomId", "itemId", "suggestionId"]
-    },
-    "workshop.request.changed": {
-      "fields": ["requestId", "roomId", "memberId", "state"]
     },
     "workshop.template.changed": {
       "fields": ["templateId", "n"]

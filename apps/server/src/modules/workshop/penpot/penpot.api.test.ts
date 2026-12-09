@@ -3,14 +3,14 @@ import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { MemberSite } from '../../../testing/member-site';
+import { pauseGateReviewer } from '../../../testing/gate-reviewer';
 import { AgentLogins, Database, OutboxWorker } from '../../platform';
 import { ModaBrowserGateway } from './moda-browser.gateway';
 import { PenpotMcpGateway } from './penpot-mcp.gateway';
 
 // Penpot 맞추기 (작업장 W2c, docs/작업장.md 13.7): 진짜 Penpot 없이 시험 안의 가짜 Penpot RPC 서버로.
-//   설정(토큰 · 연결 확인) → 디자인 작업 Penpot로 열기(팀 · 프로젝트 만들기 + 참여한 회원 초대) → 회원은 초대 받기 화면 →
-//   팀에 들어오면 프로젝트로 → 권한 바꾸기 · 빼기가 팀에 간다. 회원의 Penpot 로그인(OIDC)은 디자인 작업에 참여해야
+//   설정(토큰 · 연결 확인) → 디자인 작업 Penpot로 열기(팀 · 프로젝트 만들기, Moda 에이전트는 editor) → 프로젝트로.
+//   맞추기는 아무도 빼지 않는다 (사람은 관리자가 Penpot에서 다룬다, 2026-12-09)
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
 type Json = Record<string, any>;
@@ -122,7 +122,7 @@ class FakePenpot {
     return t;
   }
 
-  /** 회원이 초대를 받아 팀에 들어온 것처럼 */
+  /** 초대 받은 사람(Moda 에이전트)이 팀에 들어온 것처럼 */
   accept(teamId: string, email: string): void {
     const t = this.team(teamId);
     const inv = t.invites.find((i) => i.email === email);
@@ -249,7 +249,8 @@ class FakePenpot {
 
 let api: ApiClient;
 let owner: TestUser;
-let site: MemberSite;
+let runner: string;
+let restoreReviewer: (() => Promise<void>) | undefined;
 let worker: OutboxWorker;
 const penpot = new FakePenpot();
 const mark = randomUUID().slice(0, 6);
@@ -263,8 +264,6 @@ async function drain(): Promise<void> {
   for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
 }
 
-const tokenOf = (link: string): string => String(new URL(link, 'http://x').searchParams.get('t'));
-
 async function room(kind: string): Promise<Json> {
   return ok(
     await api.request('POST', '/api/rooms', owner, {
@@ -276,20 +275,27 @@ async function room(kind: string): Promise<Json> {
   );
 }
 
-/** 초대하고 받은 회원 */
-async function join(roomId: string, name: string, role: string): Promise<[TestUser, Json]> {
-  const sent = ok(
-    await api.request('POST', '/api/grants', owner, {
+/** 그 작업을 고른 대화의 회차 일을 빌려 작업 토큰을 받는다 (에이전트의 AI 디자인 도구) */
+async function workToken(roomId: string): Promise<string> {
+  const chat = ok(
+    await api.request('POST', '/api/chats', owner, {
       requestId: randomUUID(),
+      message: '디자인을 다듬어 줘',
       roomId,
-      email: MemberSite.emailOf(name),
-      role,
     }),
     201,
   );
-  const member = await site.reader(name);
-  ok(await api.request('POST', '/api/w/invites/accept', member, { token: tokenOf(sent.link) }));
-  return [member, sent.grant];
+  for (let i = 0; i < 5; i++) {
+    const res = await api.mcp(runner, 'tools/call', {
+      name: 'next_jobs',
+      arguments: { limit: 5 },
+    });
+    const jobs = ((res.json() as Json).result?.structuredContent?.jobs ?? []) as Json[];
+    const job = jobs.find((j) => j.task.payload.chat?.chatId === chat.id);
+    if (job) return String(job.run_token);
+    await drain();
+  }
+  throw new Error('일을 빌리지 못했다');
 }
 
 before(async () => {
@@ -297,10 +303,22 @@ before(async () => {
   process.env.MOIDA_PENPOT_URL = penpot.origin;
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await MemberSite.open(api, owner);
+  await api.useSiteUrl(owner); // 기기 연결은 사이트 주소가 있어야 한다
+  const name = `penpot-runner-${mark}`;
+  runner = await api.connectDevice(owner, name);
+  const { devices } = ok(await api.get('/api/devices', owner)) as { devices: Json[] };
+  const device = devices.find((d) => d.name === name) as Json;
+  ok(
+    await api.request('PATCH', `/api/devices/${device.id}`, owner, {
+      scopes: [...device.scopes, 'run'],
+      version: device.version,
+    }),
+  );
+  restoreReviewer = await pauseGateReviewer(api, owner);
   worker = api.service(OutboxWorker);
 });
 after(async () => {
+  await restoreReviewer?.();
   await api.close();
   penpot.close();
 });
@@ -347,21 +365,21 @@ async function openPenpot(roomId: string, who: TestUser) {
 }
 
 describe('Penpot로 열기 · 맞추기', () => {
-  test('디자인이 아닌 작업은 422, 참여하지 않은 회원은 404', async () => {
+  test('디자인이 아닌 작업은 422, 방문자 403', async () => {
     const browser = await room('browser');
     const res = await api.get(`/api/rooms/${browser.id}/penpot`, owner);
     assert.equal(res.status, 422, res.text);
     assert.equal(res.json().reason, 'room_kind');
     const design = await room('design');
-    const stranger = await site.reader(`Stranger${mark}`);
-    assert.equal((await api.get(`/api/rooms/${design.id}/penpot`, stranger)).status, 404);
+    assert.equal((await api.get(`/api/rooms/${design.id}/penpot`)).status, 403);
+    assert.equal(
+      (await api.request('POST', `/api/rooms/${design.id}/penpot/sync`, TestUser.visitor)).status,
+      403,
+    );
   });
 
-  test('관리자가 열면 팀 · 프로젝트, 회원은 초대 받기 → 들어오면 프로젝트, 권한 · 빼기가 팀에 간다', async () => {
+  test('관리자가 열면 팀 · 프로젝트, 다시 열어도 팀은 하나, 맞추기는 아무도 빼지 않는다', async () => {
     const r = await room('design');
-    const name = `Pen${mark}`;
-    const email = MemberSite.emailOf(name);
-    const [member, grant] = await join(r.id, name, 'edit');
     const teamsBefore = penpot.teams.size;
     await drain();
     assert.equal(penpot.teams.size, teamsBefore, '팀은 처음 열 때 만든다');
@@ -375,78 +393,37 @@ describe('Penpot로 열기 · 맞추기', () => {
     assert.equal(opened.status, 302, opened.text);
     const project = new URL(opened.location ?? '');
     assert.equal(project.origin, penpot.origin);
+    assert.ok(project.hash.includes('#/dashboard/files?team-id='), project.hash);
     const teamId = new URLSearchParams(project.hash.split('?')[1]).get('team-id') ?? '';
-    assert.deepEqual(
-      penpot.team(teamId).invites.map((i) => [i.email, i.role]),
-      [[email, 'editor']],
-    );
     // 다시 열어도 팀은 하나
     const before = penpot.teams.size;
     assert.equal((await openPenpot(r.id, owner)).status, 302);
     assert.equal(penpot.teams.size, before);
 
-    const invited = await api.get(`/api/rooms/${r.id}/penpot`, member);
-    assert.equal(invited.status, 302, invited.text);
-    assert.ok(String(invited.location).includes('#/auth/verify-token?token='));
-    penpot.accept(teamId, email);
-    const inside = await openPenpot(r.id, member);
-    assert.ok(String(inside.location).includes('#/dashboard/files?team-id='));
-
-    const listed = ok(await api.get('/api/penpot-settings', owner));
-    const line = (listed.members as Json[]).find((m) => m.roomId === r.id) ?? {};
-    assert.equal(line.joined, true);
-    assert.equal(line.role, 'editor');
-    assert.equal(line.email, email);
-
-    // 회원의 Penpot 로그인: 디자인 작업에 참여했으니 코드가 나온다
-    const login = await api.get(
-      `/oidc/authorize?${new URLSearchParams({
-        response_type: 'code',
-        client_id: 'penpot',
-        redirect_uri: `${penpot.origin}/api/auth/oidc/callback`,
-        scope: 'openid email',
-      })}`,
-      member,
-    );
-    assert.ok(new URL(login.location ?? '').searchParams.get('code'), login.location ?? '');
-
-    const lines = ok(await api.get(`/api/grants?room=${r.id}`, owner)).items as Json[];
-    const now = lines.find((g) => g.id === grant.id) ?? {};
-    const changed = ok(
-      await api.request('PATCH', `/api/grants/${grant.id}`, owner, {
-        version: now.version,
-        role: 'view',
-      }),
-    );
-    await drain();
-    const m = penpot.team(teamId).members.find((x) => x.email === email);
-    assert.equal(m?.canEdit, false, 'view → viewer');
+    // 관리자가 Penpot에서 따로 들인 사람은 맞추기가 빼지 않는다
+    penpot.team(teamId).members.push({
+      id: randomUUID(),
+      email: 'guest@penpot.test',
+      isOwner: false,
+      isAdmin: false,
+      canEdit: true,
+    });
     ok(
-      await api.request('PATCH', `/api/grants/${grant.id}`, owner, {
-        version: changed.version,
-        remove: true,
-      }),
+      await api.request('PATCH', `/api/rooms/${r.id}`, owner, { version: r.version, goal: '바뀜' }),
     );
     await drain();
-    assert.equal(
-      penpot.team(teamId).members.some((x) => x.email === email),
-      false,
-      '참여를 빼면 팀에서도',
-    );
+    assert.ok(penpot.team(teamId).members.some((x) => x.email === 'guest@penpot.test'));
     assert.ok(
       penpot.team(teamId).members.some((x) => x.isOwner),
       '관리자(owner)는 그대로',
     );
-    const after = ok(await api.get('/api/penpot-settings', owner));
-    assert.equal(
-      (after.members as Json[]).some((x) => x.roomId === r.id),
-      false,
-    );
+    const settings = ok(await api.get('/api/penpot-settings', owner));
+    assert.equal(settings.members, undefined);
   });
 });
 
 describe('Penpot 파일 가져오기 (W2d)', () => {
-  test('보기는 목록만, 고칠 권한은 가져오기, 같은 revn은 409, 새 revn은 새 판, .penpot 묶음 내려받기', async () => {
+  test('관리자가 목록 · 가져오기 (방문자 403), 같은 revn은 409, 새 revn은 새 판, .penpot 묶음 내려받기', async () => {
     const setting = ok(await api.get('/api/penpot-settings', owner));
     ok(
       await api.request('PUT', '/api/penpot-settings', owner, {
@@ -460,8 +437,6 @@ describe('Penpot 파일 가져오기 (W2d)', () => {
     assert.equal(blogFiles.json().reason, 'room_kind');
 
     const r = await room('design');
-    const [viewer] = await join(r.id, `PenView${mark}`, 'view');
-    const [editor] = await join(r.id, `PenEdit${mark}`, 'edit');
     const notYet = await api.get(`/api/rooms/${r.id}/penpot/files`, owner);
     assert.equal(notYet.status, 404, 'Penpot에서 연 적 없는 작업');
     const opened = await openPenpot(r.id, owner);
@@ -470,19 +445,18 @@ describe('Penpot 파일 가져오기 (W2d)', () => {
     const file = penpot.addFile(projectId, '첫 화면');
 
     assert.notEqual((await api.get(`/api/rooms/${r.id}/penpot/files`)).status, 200, '방문자');
-    const listed = ok(await api.get(`/api/rooms/${r.id}/penpot/files`, viewer));
+    const listed = ok(await api.get(`/api/rooms/${r.id}/penpot/files`, owner));
     assert.deepEqual(
       (listed.files as Json[]).map((f) => [f.fileId, f.name, f.revn, f.itemId, f.newer]),
       [[file.id, '첫 화면', 1, null, true]],
     );
     const importOf = (who: TestUser, fileId: string, requestId = randomUUID()) =>
       api.request('POST', `/api/rooms/${r.id}/penpot/import`, who, { requestId, fileId });
-    const denied = await importOf(viewer, file.id);
-    assert.equal(denied.status, 403, denied.text);
-    assert.equal((await importOf(editor, randomUUID())).status, 404, '이 작업의 파일이 아님');
+    assert.equal((await importOf(TestUser.visitor, file.id)).status, 403);
+    assert.equal((await importOf(owner, randomUUID())).status, 404, '이 작업의 파일이 아님');
 
     const requestId = randomUUID();
-    const item = ok(await importOf(editor, file.id, requestId), 201);
+    const item = ok(await importOf(owner, file.id, requestId), 201);
     assert.equal(item.kind, 'penpot');
     assert.equal(item.penpotFileId, file.id);
     assert.equal(item.title, '첫 화면');
@@ -490,8 +464,8 @@ describe('Penpot 파일 가져오기 (W2d)', () => {
     assert.equal(v1.penpotRevn, 1);
     assert.equal(v1.mime, 'image/png');
     assert.equal(v1.sourceBytes, `PK-penpot-${file.id}-1`.length);
-    assert.equal(v1.byKind, 'member');
-    const again = ok(await importOf(editor, file.id, requestId), 201);
+    assert.equal(v1.byKind, 'owner');
+    const again = ok(await importOf(owner, file.id, requestId), 201);
     assert.equal(again.id, item.id, '같은 requestId는 처음 결과물');
     const same = await importOf(owner, file.id);
     assert.equal(same.status, 409, same.text);
@@ -516,18 +490,14 @@ describe('Penpot 파일 가져오기 (W2d)', () => {
     );
 
     const latest = (next.versions as Json[])[0] ?? {};
-    const source = await api.get(`/api/room-versions/${latest.id}/file?part=source`, viewer);
+    const source = await api.get(`/api/room-versions/${latest.id}/file?part=source`, owner);
     assert.equal(source.status, 200, source.text);
     assert.equal(source.text, `PK-penpot-${file.id}-4`);
     assert.match(String(source.header('content-disposition')), /^attachment;.*\.penpot/);
-    const preview = await api.get(`/api/room-versions/${latest.id}/file`, viewer);
+    const preview = await api.get(`/api/room-versions/${latest.id}/file`, owner);
     assert.equal(preview.status, 200);
     assert.equal(preview.header('content-type'), 'image/png');
-    const stranger = await site.reader(`PenStranger${mark}`);
-    assert.equal(
-      (await api.get(`/api/room-versions/${latest.id}/file?part=source`, stranger)).status,
-      404,
-    );
+    assert.equal((await api.get(`/api/room-versions/${latest.id}/file?part=source`)).status, 403);
   });
 });
 
@@ -594,7 +564,7 @@ describe('Moda 에이전트의 Penpot 계정 (W3f-0)', () => {
 });
 
 describe('AI 디자인 도구 (W3f-1)', () => {
-  test('회원의 AI: 사본을 한 번 만들고 그 파일만 연다, 코드 실행은 남는다, 원본 보드에 Moda로 댓글, 글 결과물 · Moda 없음은 422', async () => {
+  test('에이전트: 사본을 한 번 만들고 그 파일만 연다, 코드 실행은 남는다, 원본 보드에 Moda로 댓글, 글 결과물 · Moda 없음은 422', async () => {
     const browser = api.service(ModaBrowserGateway);
     const mcp = api.service(PenpotMcpGateway);
     const setting = ok(await api.get('/api/penpot-settings', owner));
@@ -605,24 +575,17 @@ describe('AI 디자인 도구 (W3f-1)', () => {
       }),
     );
     const r = await room('design');
-    const [editor] = await join(r.id, `PenAi${mark}`, 'edit');
     const opened = await openPenpot(r.id, owner);
     const params = new URLSearchParams(new URL(opened.location ?? '').hash.split('?')[1]);
     const file = penpot.addFile(params.get('project-id') ?? '', '앱 화면');
     const item = ok(
-      await api.request('POST', `/api/rooms/${r.id}/penpot/import`, editor, {
+      await api.request('POST', `/api/rooms/${r.id}/penpot/import`, owner, {
         requestId: randomUUID(),
         fileId: file.id,
       }),
       201,
     );
-    const { token: key } = ok(
-      await api.request('POST', `/api/rooms/${r.id}/keys`, editor, {
-        requestId: randomUUID(),
-        label: '내 AI',
-      }),
-      201,
-    );
+    const key = await workToken(r.id);
     const call = async (name: string, args: Json): Promise<[boolean, Json, string]> => {
       const res = await api.mcp(key, 'tools/call', { name, arguments: args });
       assert.equal(res.status, 200, res.text);
@@ -667,7 +630,7 @@ describe('AI 디자인 도구 (W3f-1)', () => {
       (f) => f.id === look.aiFileId,
     );
     assert.equal(copy?.name, '앱 화면 · AI 제안');
-    const listed = ok(await api.get(`/api/rooms/${r.id}/penpot/files`, editor));
+    const listed = ok(await api.get(`/api/rooms/${r.id}/penpot/files`, owner));
     assert.deepEqual(
       (listed.files as Json[]).map((f) => [f.fileId, f.aiFor]),
       [
@@ -700,8 +663,8 @@ describe('AI 디자인 도구 (W3f-1)', () => {
     assert.deepEqual(
       runs.map((x) => [x.actor_kind, x.ok, x.note]),
       [
-        ['member', true, '사각형'],
-        ['member', false, null],
+        ['agent', true, '사각형'],
+        ['agent', false, null],
       ],
     );
 
@@ -771,7 +734,7 @@ describe('AI 디자인 도구 (W3f-1)', () => {
 });
 
 describe('AI 제안을 본 파일로 적용 (K2c)', () => {
-  test('사람 · 고칠 권한만, 원본을 판으로 남기고 이름을 맞바꿔 사본이 본 파일, 이름 바꾸기 실패는 되돌림', async () => {
+  test('관리자만 (방문자 403), 원본을 판으로 남기고 이름을 맞바꿔 사본이 본 파일, 이름 바꾸기 실패는 되돌림', async () => {
     const setting = ok(await api.get('/api/penpot-settings', owner));
     ok(
       await api.request('PUT', '/api/penpot-settings', owner, {
@@ -780,15 +743,13 @@ describe('AI 제안을 본 파일로 적용 (K2c)', () => {
       }),
     );
     const r = await room('design');
-    const [editor] = await join(r.id, `PenApply${mark}`, 'edit');
-    const [commenter] = await join(r.id, `PenApplyC${mark}`, 'comment');
     const opened = await openPenpot(r.id, owner);
     const projectId =
       new URLSearchParams(new URL(opened.location ?? '').hash.split('?')[1]).get('project-id') ??
       '';
     const main = penpot.addFile(projectId, '로그인 화면');
     const item = ok(
-      await api.request('POST', `/api/rooms/${r.id}/penpot/import`, editor, {
+      await api.request('POST', `/api/rooms/${r.id}/penpot/import`, owner, {
         requestId: randomUUID(),
         fileId: main.id,
       }),
@@ -797,7 +758,7 @@ describe('AI 제안을 본 파일로 적용 (K2c)', () => {
     const applyOf = (who: TestUser, version: unknown, requestId = randomUUID()) =>
       api.request('POST', `/api/room-items/${item.id}/penpot/apply`, who, { requestId, version });
 
-    const none = await applyOf(editor, item.version);
+    const none = await applyOf(owner, item.version);
     assert.equal(none.status, 422, none.text);
     assert.equal(none.json().reason, 'no_ai_copy');
 
@@ -807,28 +768,27 @@ describe('AI 제안을 본 파일로 적용 (K2c)', () => {
     await api.service(Database).sql`
       INSERT INTO workshop.design_files (id, space_id, room_id, item_id, ai_file_id)
       SELECT ${randomUUID()}, space_id, room_id, id, ${copy.id} FROM workshop.items WHERE id = ${item.id}`;
-    const shown = ok(await api.get(`/api/room-items/${item.id}`, editor));
+    const shown = ok(await api.get(`/api/room-items/${item.id}`, owner));
     assert.equal((shown.aiCopy as Json)?.fileId, copy.id);
     assert.equal((shown.aiCopy as Json)?.runs, 0);
 
-    assert.notEqual((await applyOf(commenter, item.version)).status, 200, '댓글 권한');
-    assert.equal((await applyOf(commenter, item.version)).status, 403);
-    const stale = await applyOf(editor, Number(item.version) + 5);
+    assert.equal((await applyOf(TestUser.visitor, item.version)).status, 403);
+    const stale = await applyOf(owner, Number(item.version) + 5);
     assert.equal(stale.status, 409, stale.text);
 
     // 이름 바꾸기가 실패하면 앞의 것을 되돌리고 502
     penpot.failRename = copy.id;
     main.revn = 2;
-    const broken = await applyOf(editor, item.version);
+    const broken = await applyOf(owner, item.version);
     assert.equal(broken.status, 502, broken.text);
     assert.equal(broken.json().reason, 'penpot_apply');
     assert.equal(main.name, '로그인 화면', '원본 이름 되돌림');
     assert.equal(copy.name, '로그인 화면 · AI 제안');
     penpot.failRename = null;
 
-    const before = ok(await api.get(`/api/room-items/${item.id}`, editor));
+    const before = ok(await api.get(`/api/room-items/${item.id}`, owner));
     const requestId = randomUUID();
-    const applied = ok(await applyOf(editor, before.version, requestId));
+    const applied = ok(await applyOf(owner, before.version, requestId));
     assert.equal(applied.penpotFileId, copy.id, '결과물이 사본을 가리킨다');
     assert.equal(applied.aiCopy, null);
     assert.equal(applied.title, '로그인 화면');
@@ -843,12 +803,12 @@ describe('AI 제안을 본 파일로 적용 (K2c)', () => {
     );
     assert.equal(copy.name, '로그인 화면');
     assert.match(String(main.name), /^로그인 화면 · 이전 \(\d{4}-\d{2}-\d{2}\)$/);
-    const again = ok(await applyOf(editor, before.version, requestId));
+    const again = ok(await applyOf(owner, before.version, requestId));
     assert.equal((again.versions as Json[]).length, 3, '같은 requestId는 처음 결과');
     const [row] = await api.service(Database).sql<
       { applied_by_kind: string; replaced_file_id: string }[]
     >`SELECT applied_by_kind, replaced_file_id FROM workshop.design_files WHERE item_id = ${item.id}`;
-    assert.deepEqual([row?.applied_by_kind, row?.replaced_file_id], ['member', main.id]);
+    assert.deepEqual([row?.applied_by_kind, row?.replaced_file_id], ['owner', main.id]);
     const twice = await applyOf(owner, applied.version);
     assert.equal(twice.status, 422, '적용한 뒤에는 새 사본이 없다');
     assert.equal(twice.json().reason, 'no_ai_copy');
@@ -879,8 +839,6 @@ describe('Penpot 화면 (U4c)', () => {
     );
 
     assert.equal((await api.get('/api/design-files')).status, 403);
-    const [member] = await join(r.id, `PenScreen${mark}`, 'edit');
-    assert.equal((await api.get('/api/design-files', member)).status, 403);
     const list = ok(await api.get('/api/design-files', owner));
     assert.equal(list.connected, true);
     const line = (list.files as Json[]).find((f) => f.itemId === item.id);
@@ -896,7 +854,7 @@ describe('Penpot 화면 (U4c)', () => {
     assert.equal(noCopy.status, 409, noCopy.text);
     assert.equal(noCopy.json().reason, 'no_ai_copy');
     assert.equal((await api.get(`/api/design-files/${randomUUID()}/open`, owner)).status, 404);
-    assert.equal((await api.get(`/api/design-files/${item.id}/open`, member)).status, 403);
+    assert.equal((await api.get(`/api/design-files/${item.id}/open`)).status, 403);
 
     const copy = penpot.addFile(projectId, `화면 목록 ${mark} · AI 제안`);
     await api.service(Database).sql`

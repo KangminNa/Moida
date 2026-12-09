@@ -302,18 +302,24 @@ export class ApiClient {
     return String(paired.json().token);
   }
 
-  /**
-   * write 권한을 준 기기의 토큰. 관리 일이 이 기기에게도 막히는지 볼 때 쓴다 (`Bearer <토큰>`).
-   * 기기 연결이 사이트 주소를 쓰므로 이 서버의 주소로 정한 뒤 연결한다.
-   */
-  async writeDevice(owner: TestUser, name: string): Promise<string> {
+  /** 사이트 주소를 이 서버의 주소로 정한다 (OIDC issuer · 기기 연결 · 링크가 사이트 주소를 쓴다) */
+  async useSiteUrl(owner: TestUser): Promise<void> {
     const space = (await this.get('/api/space')).json() as { name: string; version: number };
+    if ((space as { siteUrl?: string }).siteUrl === this.baseUrl) return;
     const site = await this.request('PUT', '/api/space', owner, {
       name: space.name || '돌무더기',
       siteUrl: this.baseUrl,
       version: space.version,
     });
     if (site.status !== 200) throw new Error(`사이트 주소 정하기 실패: ${site.text}`);
+  }
+
+  /**
+   * write 권한을 준 기기의 토큰. 관리 일이 이 기기에게도 막히는지 볼 때 쓴다 (`Bearer <토큰>`).
+   * 기기 연결이 사이트 주소를 쓰므로 이 서버의 주소로 정한 뒤 연결한다.
+   */
+  async writeDevice(owner: TestUser, name: string): Promise<string> {
+    await this.useSiteUrl(owner);
     const token = await this.connectDevice(owner, name);
     const devices = (await this.get('/api/devices', owner)).json().devices as {
       id: string;

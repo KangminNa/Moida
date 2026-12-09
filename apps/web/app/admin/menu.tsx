@@ -3,7 +3,7 @@
 // 독은 화면 아래 가운데에 떠 있는 반투명 층이고 자리를 차지하지 않는다 (B2 2026-12-05).
 // 콘솔 U4 (2026-12-07, docs/작업장.md 19.11): 독은 Moda · 프로젝트 · 승인 · 브라우저(K1에 뺐다가 다시) · Penpot(U4c). 대화 목록은 없고
 // 대화들은 Moda 화면에 구분선으로 이어진다. 보관함은 대화 화면의 탭에서 설정 나무로 옮겼다.
-// 뉴스레터(검색)는 2026-12-06에 그만둬 독에서 뺐다. 회원 · 약관은 설정 › 회원.
+// 뉴스레터(검색)는 2026-12-06에 그만둬 독에서 뺐다. 작업장 회원은 2026-12-09에 없앴다 (함께 일하는 사람은 Penpot 자체 계정).
 // Moida 2 S6 (2026-12-02, 콘솔 네 화면): 에이전트는 설정 칸의 첫 묶음으로 옮겼다. 주소는 그대로다.
 // 설정에는 바꾸는 것만 둔다 (2026-11-15 화면 정리). 콘솔 U1(2026-12-06)부터 다섯 묶음의 나무(SETTINGS_TREE)다.
 // 아이콘 이름은 _ui/Icon.tsx의 선 아이콘이다 (2026-11-16 테마 B).
@@ -175,7 +175,6 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
   {
     label: '사람 · 보안',
     items: [
-      { href: '/admin/members', name: '회원', icon: 'user', hint: '작업장 회원 약관' },
       { href: '/admin/account', name: '계정', icon: 'user', hint: '비밀번호 이름' },
       { href: '/admin/security', name: '보안', icon: 'lock', hint: '로그인 기록' },
       { href: '/admin/devices', name: '연결된 기기', icon: 'device', hint: '확장 CLI 토큰' },

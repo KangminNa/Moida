@@ -41,7 +41,6 @@ export class DesignNewService extends BaseService {
   /** MCP room_design_new: 그 일 · 토큰의 디자인 작업, 고칠 권한 이상 */
   async create(actor: Actor, req: DesignNewInput): Promise<DesignAnswerView> {
     const seat = await this.rooms.seat(actor, await this.rooms.workRoom(actor), true);
-    seat.assertMay('edit');
     const room = seat.room;
     if (room.kind !== 'design')
       throw new RuleViolation('디자인 작업에서만 Penpot 파일을 만들어요').because('not_design');

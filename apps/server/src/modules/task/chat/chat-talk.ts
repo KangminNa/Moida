@@ -105,7 +105,6 @@ export class ChatTalk {
     requestId: string,
     message: string,
     now: Date,
-    room: string | null = null,
   ): Promise<ChatSent> {
     // 콘솔의 요청 id 모양(UUID)은 관리자가 콘솔에서 보낸 말의 표시다 (OwnerAsk): 패키지는 자기 접두어를 쓴다 (telegram:)
     if (new RegExp(ChatRepository.CONSOLE_REQUEST).test(requestId))
@@ -115,8 +114,7 @@ export class ChatTalk {
     if (before) return new ChatSent(before.id, before.turns, false);
     const found = chatId === null ? null : await chats.lockOrNull(spaceId, chatId);
     if (!found || found.trashed) {
-      const opening = room === null ? {} : { room_id: room, room_only: true };
-      const chat = await this.open(Chat.open(spaceId, requestId, message, now, opening), now);
+      const chat = await this.open(Chat.open(spaceId, requestId, message, now), now);
       return new ChatSent(chat.id, chat.turns, false);
     }
     const lead = await this.partnerOf(found, now);

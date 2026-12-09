@@ -29,7 +29,6 @@ export class DesignQuery extends BaseQuery {
   async target(actor: Actor, itemId: string): Promise<DesignTarget> {
     const roomId = await this.rooms.workRoom(actor);
     const seat = await this.rooms.seat(actor, roomId, true);
-    seat.assertMay('edit');
     const item = await this.row(items, { id: itemId, room_id: roomId });
     if (!item) throw new NotFound('없는 결과물이에요');
     if (item.kind !== 'penpot' || !item.penpot_file_id)

@@ -31,7 +31,6 @@ export class CommentService extends BaseService {
     // 검토 에이전트의 교정 (W3e-2): 그 일의 열린 검토여야 (아니면 404 · 409)
     if (req.reviewId !== null) await this.reviews.openFor(actor, req.reviewId, roomId);
     const seat = await this.rooms.seat(actor, roomId, true);
-    seat.assertMay('comment');
     return this.transaction(async (tx) => {
       const repo = new CommentRepository(tx);
       if (req.itemVersionId !== null && !(await repo.versionIn(seat.room.id, req.itemVersionId)))
@@ -84,7 +83,6 @@ export class CommentService extends BaseService {
       const repo = new CommentRepository(tx);
       const comment = await repo.lock(seat.room.space_id, req.id);
       if (comment.roomId !== seat.room.id) throw new NotFound('없는 댓글이에요');
-      seat.assertMayResolve(comment.author);
       comment.assertVersion(req.version);
       comment.resolve(req.resolved, new Date());
       await repo.save(comment);

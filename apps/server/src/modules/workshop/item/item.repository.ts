@@ -53,10 +53,9 @@ export class ItemRepository extends TableRepository<ItemRow, Item> {
    * 파일 올리기를 줄 세운다 (크기 한도를 센 뒤 넣기까지): 작업마다, 회원이면 그 회원마다도.
    * 늘 작업 → 회원 순서라 서로 기다리며 막히지 않는다
    */
-  async lockFiles(roomId: string, memberId: string | null): Promise<void> {
-    for (const key of [`room:${roomId}`, ...(memberId === null ? [] : [`member:${memberId}`])])
-      await this
-        .sql`SELECT pg_advisory_xact_lock(hashtextextended(${`workshop.item_files:${key}`}, 0))`;
+  async lockFiles(roomId: string): Promise<void> {
+    await this
+      .sql`SELECT pg_advisory_xact_lock(hashtextextended(${`workshop.item_files:room:${roomId}`}, 0))`;
   }
 
   /** 작업의 Penpot 파일 결과물을 잠근다 (W2d). 없으면 null */
@@ -80,14 +79,6 @@ export class ItemRepository extends TableRepository<ItemRow, Item> {
     const [row] = await this.sql<{ bytes: string | null }[]>`
       SELECT sum(v.bytes + v.source_bytes) AS bytes FROM workshop.item_versions v
       JOIN workshop.items i ON i.id = v.item_id WHERE i.room_id = ${roomId}`;
-    return Number(row?.bytes ?? 0);
-  }
-
-  /** 한 회원이 올린 파일 크기 합 (모든 작업) */
-  async memberBytes(memberId: string): Promise<number> {
-    const [row] = await this.sql<{ bytes: string | null }[]>`
-      SELECT sum(bytes + source_bytes) AS bytes FROM workshop.item_versions
-      WHERE by_kind = 'member' AND by_id = ${memberId}`;
     return Number(row?.bytes ?? 0);
   }
 }

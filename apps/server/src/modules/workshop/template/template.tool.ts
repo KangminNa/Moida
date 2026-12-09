@@ -13,7 +13,6 @@ export class RoomTemplateTool extends BaseTool {
   readonly name = 'room_template';
   readonly scope = Actor.AGENT;
   /** 회원의 AI(W3d)도: 카드뉴스의 슬롯을 보려고 (W4b) */
-  override readonly orScope = Actor.ROOM_AI;
   readonly readOnly = true;
   readonly inputSchema = {
     properties: { template_id: { type: 'string', format: 'uuid' } },

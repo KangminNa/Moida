@@ -56,7 +56,6 @@ export class ItemService extends BaseService {
   /** 새 글 (블로그 작업) */
   async post(actor: Actor, roomId: string, req: PostInput): Promise<ItemView> {
     const seat = await this.rooms.seat(actor, roomId, true);
-    seat.assertMay('edit');
     seat.assertPosts();
     const spaceId = seat.room.space_id;
     const id = await this.transaction(async (tx) => {
@@ -76,7 +75,6 @@ export class ItemService extends BaseService {
   /** 글의 새 판 */
   async write(actor: Actor, req: WriteInput): Promise<ItemView> {
     const seat = await this.rooms.seat(actor, await this.items.roomOf(actor, req.id), true);
-    seat.assertMay('edit');
     await this.transaction(async (tx) => {
       const repo = new ItemRepository(tx);
       const item = await this.lockIn(repo, seat, req.id);
@@ -96,7 +94,6 @@ export class ItemService extends BaseService {
     length: number | null,
   ): Promise<ItemView> {
     const seat = await this.rooms.seat(actor, roomId, true);
-    seat.assertMay('edit');
     ItemFiles.assertName(req.name);
     ItemFiles.assertLength(length);
     let kind: ItemRow['kind'] = 'file';
@@ -128,7 +125,6 @@ export class ItemService extends BaseService {
   /** 링크 결과물 (C, 코드 작업): 새 링크나 itemId 링크의 새 판 (상태가 바뀌면) */
   async link(actor: Actor, roomId: string, req: LinkInput): Promise<ItemView> {
     const seat = await this.rooms.seat(actor, roomId, true);
-    seat.assertMay('edit');
     const spaceId = seat.room.space_id;
     const once = (tx: Sql) => new Idempotency(tx, spaceId, req.requestId, ItemService.LINK);
     const id = await this.keepLink(seat, req.title, req.itemId, req.link, req.note, once);
@@ -142,7 +138,6 @@ export class ItemService extends BaseService {
    */
   async put(actor: Actor, req: PutInput): Promise<ItemPutView> {
     const seat = await this.rooms.seat(actor, await this.rooms.workRoom(actor), true);
-    seat.assertMay('edit');
     const spaceId = seat.room.space_id;
     const once = (tx: Sql) =>
       req.requestId === null ? null : new Idempotency(tx, spaceId, req.requestId, ItemService.PUT);
@@ -202,9 +197,8 @@ export class ItemService extends BaseService {
           throw new RuleViolation('검토하는 결과물에만 교정을 남겨요').because('review_item');
         const open = await repo.openSuggestions(item.id);
         const baseN = (await repo.nextN(item.id)) - 1;
-        item.suggest(baseN, body, seat.by, seat.engine, req.note, open, now, req.reviewId);
+        item.suggest(baseN, body, seat.by, null, req.note, open, now, req.reviewId);
       }
-      item.via(seat.engine);
       await repo.save(item);
       const suggestionId = item.addedSuggestion?.id ?? null;
       await idem?.remember({ itemId: item.id, suggestionId });
@@ -231,9 +225,8 @@ export class ItemService extends BaseService {
       const once = idempotency?.(tx) ?? null;
       const before = await once?.previous();
       if (before) return String(before.itemId);
-      await repo.lockFiles(seat.room.id, seat.member);
-      const member = seat.member === null ? null : await repo.memberBytes(seat.member);
-      ItemFiles.assertRoom(await repo.roomBytes(seat.room.id), member, blob.size, free);
+      await repo.lockFiles(seat.room.id);
+      ItemFiles.assertRoom(await repo.roomBytes(seat.room.id), blob.size, free);
       const now = new Date();
       const item =
         itemId === null
@@ -275,7 +268,6 @@ export class ItemService extends BaseService {
             )
           : await this.lockIn(repo, seat, itemId);
       item.link(item.isNew ? 1 : await repo.nextN(item.id), value, seat.by, note, now);
-      item.via(seat.engine);
       await repo.save(item);
       await once?.remember({ itemId: item.id });
       return item.id;

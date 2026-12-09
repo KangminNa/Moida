@@ -7,7 +7,6 @@ import {
   type HttpRequest,
   McpEndpoint,
   RequestTrace,
-  RoomKeyActor,
   Unauthenticated,
 } from '../platform';
 import { HookService, TaskQuery } from '../task';
@@ -60,9 +59,7 @@ export class McpController {
 
   private async handle(actor: Actor, req: McpRequest, res: ServerResponse): Promise<void> {
     const { siteUrl } = await this.devices.addresses(actor);
-    // 참여자의 AI 토큰(작업장 W3d)은 ActorGuard가 이미 살아 있는 키만 RoomKeyActor로 만든다
-    const known = actor.kind === 'device' || actor instanceof RoomKeyActor;
-    if (!known && !(await this.tasks.isLive(actor))) {
+    if (actor.kind !== 'device' && !(await this.tasks.isLive(actor))) {
       // 몸통과 거부 기록(토큰을 내민 요청이면 보안 기록 access.denied)은 다른 거부처럼 오류 처리기(DomainErrorFilter)가
       res.setHeader(
         'www-authenticate',

@@ -12,7 +12,6 @@ export class RoomCardTool extends BaseTool {
   readonly name = 'room_card';
   readonly scope = Actor.AGENT;
   /** 회원의 AI(W3d)도: 토큰이 열린 작업 하나에서 */
-  override readonly orScope = Actor.ROOM_AI;
   readonly readOnly = false;
   readonly inputSchema = {
     properties: {

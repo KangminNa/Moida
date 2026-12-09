@@ -22,11 +22,10 @@ export class ItemDraftQuery extends BaseQuery {
     return this.rooms.seat(actor, item.room_id, open);
   }
 
-  /** 붙을 때: 읽기 전용인가 (보관한 작업 · 고칠 권한(edit) 미만) */
+  /** 붙을 때: 읽기 전용인가 (보관한 작업) */
   async readOnly(actor: Actor, itemId: string): Promise<boolean> {
     const seat = await this.seat(actor, itemId, false);
-    seat.assertMay('view');
-    return seat.room.state === 'archived' || !seat.may('edit');
+    return seat.room.state === 'archived';
   }
 
   /** 저장해 둔 쓰는 중 상태. 없으면 null */

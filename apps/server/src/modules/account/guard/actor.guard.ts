@@ -7,25 +7,20 @@ import {
   CROSS_SITE_ENTRY,
   Forbidden,
   type HttpRequest,
-  RoomKeys,
   SecretBox,
   ServiceKeys,
   SystemActor,
 } from '../../platform';
 import { DeviceQuery } from '../device/device.query';
 import { DeviceService } from '../device/device.service';
-import { MemberQuery } from '../member/member.query';
-import { MemberService } from '../member/member.service';
-import { MemberSession } from '../member/member-session';
 import { WebSession } from '../owner/owner';
 import { OwnerQuery } from '../owner/owner.query';
 import { OwnerService } from '../owner/owner.service';
 import { SpaceQuery } from '../space/space.query';
 
 // 모든 요청에서 요청자를 정한다: 바깥 연결의 키 → 바깥 서비스(/api/ext/에서만, 2026-12-07),
-// 작업 토큰 → 에이전트, 작업장 AI 토큰 → 회원의 AI(W3d), 그 밖의 Bearer 토큰 → 기기 (모두 /mcp에서만),
-// 로그인 쿠키 → 주인, 기본 도메인에서 주인 로그인이 없으면 회원 쿠키 → 회원(권한 없음, 작업장 W1a), 없으면 방문자.
-// 회원 쿠키의 쓰기 출처는 회원이 쓰는 컨트롤러의 platform SameSiteGuard가 본다 (회원은 권한이 없어 그 밖의 쓰기는 Service가 막는다).
+// 작업 토큰 → 에이전트, 그 밖의 Bearer 토큰 → 기기 (모두 /mcp에서만), 로그인 쿠키 → 주인, 없으면 방문자.
+// 작업장 회원은 없앴다 (2026-12-09): 함께 일하는 사람은 Penpot 자체 계정으로 디자인 팀에만 들어온다.
 // AI의 입구는 /mcp 하나다: Bearer 토큰은 REST(/api)에서 요청자가 되지 않아 방문자와 같다.
 // REST의 관리 일에 권한 확인이 하나 빠져도 AI 토큰은 닿지 않게 구조로 막는다 (2026-11-06).
 // 누구인지 정하는 것 말고 막는 일은 둘이다: 로그인 쿠키로 오는 쓰기 요청의 출처 확인, 그리고
@@ -48,9 +43,6 @@ export class ActorGuard implements CanActivate {
     private readonly deviceAccess: DeviceService,
     private readonly spaces: SpaceQuery,
     private readonly box: SecretBox,
-    private readonly members: MemberQuery,
-    private readonly memberSessions: MemberService,
-    private readonly roomKeys: RoomKeys,
     private readonly serviceKeys: ServiceKeys,
     private readonly reflector: Reflector,
   ) {}
@@ -79,11 +71,6 @@ export class ActorGuard implements CanActivate {
       if (request.path !== ActorGuard.MCP) return true;
       if (AgentActor.isToken(bearer)) {
         request.actor = AgentActor.open(this.box, bearer) ?? undefined;
-        return true;
-      }
-      if (RoomKeys.isToken(bearer)) {
-        // 작업장 회원의 AI (W3d): 그 작업 하나, 작업장 도구 셋만 (토큰은 workshop이 안다)
-        request.actor = (await this.roomKeys.actorFor(bearer, new Date())) ?? undefined;
         return true;
       }
       const device = await this.devices.actorFor(bearer);
@@ -125,8 +112,7 @@ export class ActorGuard implements CanActivate {
    * 연결은 쓰기와 같아 출처를 늘 본다 (다른 사이트의 화면이 쿠키로 붙지 못하게). 기본 도메인의 공간은 부르는 쪽이 적는다
    */
   async upgradeActor(request: HttpRequest): Promise<Actor | null> {
-    if (!Cookies.read(request, WebSession.COOKIE) && !Cookies.read(request, MemberSession.COOKIE))
-      return null;
+    if (!Cookies.read(request, WebSession.COOKIE)) return null;
     if (typeof request.headers.origin !== 'string')
       throw new Forbidden('origin', '이 블로그에서 연 화면에서만 붙을 수 있어요');
     await this.assertSameSite(request);
@@ -134,28 +120,13 @@ export class ActorGuard implements CanActivate {
     return (request.actor as Actor | undefined) ?? null;
   }
 
-  /** 로그인 쿠키 → 주인, 없으면 회원 쿠키 → 회원 */
+  /** 로그인 쿠키 → 주인 */
   private async fromCookies(request: HttpRequest): Promise<void> {
     const token = Cookies.read(request, WebSession.COOKIE);
-    if (token) {
-      const owner = await this.owners.actorFor(token);
-      request.actor = owner ?? undefined;
-      if (owner) {
-        await this.note(this.ownerSessions.seen(token, request.ip ?? '', new Date()));
-        return;
-      }
-    }
-    await this.member(request);
-  }
-
-  /** 기본 도메인의 회원 쿠키 → 회원. 다른 공간 · 끝난 로그인이면 방문자 그대로 */
-  private async member(request: HttpRequest): Promise<void> {
-    const token = Cookies.read(request, MemberSession.COOKIE);
-    if (!token || !request.siteSpaceId) return;
-    const member = await this.members.actorFor(token, request.siteSpaceId);
-    if (!member) return;
-    request.actor = member;
-    await this.note(this.memberSessions.seen(token));
+    if (!token) return;
+    const owner = await this.owners.actorFor(token);
+    request.actor = owner ?? undefined;
+    if (owner) await this.note(this.ownerSessions.seen(token, request.ip ?? '', new Date()));
   }
 
   /** 마지막 접근 적기를 기다린다. 실패해도 요청은 그대로 */

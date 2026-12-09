@@ -5,6 +5,8 @@ export interface PenpotPerson {
   /** 팀 멤버의 Penpot 프로필 id. 초대는 null */
   readonly profileId: string | null;
   readonly email: string;
+  /** Penpot의 이름. 초대는 빈 글자 */
+  readonly name: string;
   /** owner · admin · editor · viewer */
   readonly role: string;
   /** 초대가 끝났는가 (멤버는 false) */
@@ -68,12 +70,14 @@ export class PenpotGateway extends BaseGateway {
       ...members.map((m) => ({
         profileId: String(m.id),
         email: String(m.email ?? '').toLowerCase(),
+        name: String(m.name ?? ''),
         role: m.isOwner ? 'owner' : m.isAdmin ? 'admin' : m.canEdit ? 'editor' : 'viewer',
         expired: false,
       })),
       ...invites.map((i) => ({
         profileId: null,
         email: String(i.email ?? '').toLowerCase(),
+        name: '',
         role: String(i.role ?? ''),
         expired: i.expired === true,
       })),

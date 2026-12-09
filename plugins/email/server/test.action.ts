@@ -37,7 +37,7 @@ export class TestAction extends BaseAction {
     // 링크 주소도 보인다 (2026-11-29): 메일 서버 주소를 넣어 구독 확인이 다른 서버로 가던 것
     return ActionResult.done(`${this.mail.to}로 보냈어요`, [
       '받은편지함(없으면 스팸함)을 확인해요',
-      `메일 속 링크: ${this.mail.site}/store`,
+      `메일 속 링크: ${this.mail.site}/admin`,
       ...(this.foreign ? ['링크 주소가 이 Moida의 주소와 달라요. 바깥 주소를 확인해요'] : []),
     ]);
   }

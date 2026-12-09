@@ -20,8 +20,8 @@
       "dependsOn": ["platform"],
       "schemas": ["account"],
       "registries": {
-        "provides": ["members", "settings", "site"],
-        "asks": ["room-keys", "seats", "service-keys", "site"]
+        "provides": ["settings", "site"],
+        "asks": ["service-keys", "site"]
       }
     },
     "vault": {
@@ -43,7 +43,6 @@
           "plugin-approvals",
           "plugin-chats",
           "project-repos",
-          "room-talks",
           "run-records",
           "service-keys",
           "settings"
@@ -55,8 +54,8 @@
       "dependsOn": ["platform", "task"],
       "schemas": ["workshop"],
       "registries": {
-        "provides": ["collab-docs", "job-rooms", "room-images", "room-keys", "seats"],
-        "asks": ["members", "plugin-chats", "room-talks", "site"]
+        "provides": ["collab-docs", "job-rooms", "room-images"],
+        "asks": []
       }
     },
     "mcp": {

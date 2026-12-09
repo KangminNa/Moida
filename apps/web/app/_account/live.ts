@@ -2,7 +2,7 @@
 
 import { api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
-import type { DeviceList, MembersAdmin, Owner, SpaceInfo, TermsNow } from './types';
+import type { DeviceList, Owner, SpaceInfo } from './types';
 
 // 여러 화면이 함께 쓰는 읽기 (account).
 
@@ -22,14 +22,4 @@ export function useMe() {
 /** 블로그 정보. 변경 신호가 없어 처음과 다시 연결될 때만 읽는다 */
 export function useSpace() {
   return useLiveValue('space', () => api<SpaceInfo>('GET', '/api/space'), []);
-}
-
-/** 회원 수 · 최근 가입 (관리자). 가입 신호가 없어 열 때 읽는다 */
-export function useMembers() {
-  return useLiveValue('members', () => api<MembersAdmin>('GET', '/api/members/admin'), []);
-}
-
-/** 약관 둘의 지금 버전 */
-export function useTermsNow() {
-  return useLiveValue('terms', () => api<TermsNow>('GET', '/api/members/terms'), []);
 }

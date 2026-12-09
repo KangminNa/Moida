@@ -104,7 +104,6 @@ export class ItemExportQuery extends BaseQuery {
   async room(actor: Actor, req: RoomIdInput, now: Date): Promise<ItemExport> {
     ItemExportQuery.assertPerson(actor);
     const seat = await this.rooms.seat(actor, req.id, false);
-    seat.assertMay('edit');
     const lines = await this.sql<Pick<BriefLineRow, 'section' | 'body'>[]>`
       SELECT section, body FROM workshop.brief_lines
       WHERE room_id = ${seat.room.id} AND ended_at IS NULL ORDER BY created_at`;

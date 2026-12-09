@@ -12,7 +12,7 @@ import { ModaBrowserGateway } from './moda-browser.gateway';
 import { PenpotGateway } from './penpot.gateway';
 import type { PenpotTokenInput } from './penpot.input';
 import { PenpotQuery } from './penpot.query';
-import { PenpotMemberRepository, PenpotSettingRepository } from './penpot.repository';
+import { PenpotSettingRepository } from './penpot.repository';
 import type { PenpotSettingsView } from './penpot.view';
 import { PenpotSetting } from './penpot-setting';
 
@@ -156,7 +156,7 @@ export class PenpotSettingService extends BaseService {
     return e instanceof Error ? e.message : String(e);
   }
 
-  /** 서버 키 교체: 접근 토큰 · 초대 토큰을 지금 키로 다시 잠근다 (SecretRotation) */
+  /** 서버 키 교체: 접근 토큰 · Moda 토큰을 지금 키로 다시 잠근다 (SecretRotation) */
   async resealSecrets(actor: Actor): Promise<number> {
     actor.assertOwnerOrSystem();
     return this.transaction(async (tx) => {
@@ -165,12 +165,6 @@ export class PenpotSettingService extends BaseService {
       for (const one of await settings.all())
         if (one.reseal(this.box)) {
           await settings.save(one);
-          count++;
-        }
-      const members = new PenpotMemberRepository(tx);
-      for (const one of await members.all())
-        if (one.reseal(this.box)) {
-          await members.save(one);
           count++;
         }
       return count;

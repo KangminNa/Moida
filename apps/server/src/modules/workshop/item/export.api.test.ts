@@ -2,12 +2,11 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { MemberSite } from '../../../testing/member-site';
 import { ZipReader } from '../../platform';
 import { CardRenderGateway } from './card-render.gateway';
 
-// 결과물 내보내기 (작업장 W4d, docs/작업장.md 15.4): 버전 하나(글 md · 카드뉴스 zip)는 보기 권한 이상,
-// 작업 전체 zip은 관리자 · 편집 권한 이상. 방문자 401 · 참여하지 않은 회원 404 · 파일 버전은 422 export_kind.
+// 결과물 내보내기 (작업장 W4d, docs/작업장.md 15.4): 버전 하나(글 md · 카드뉴스 zip)와 작업 전체 zip은 관리자만.
+// 방문자 403 · 파일 버전은 422 export_kind.
 // 카드뉴스는 진짜 서버 브라우저 없이 CardRenderGateway.render를 바꿔 낀다
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
@@ -15,7 +14,6 @@ type Json = Record<string, any>;
 
 let api: ApiClient;
 let owner: TestUser;
-let site: MemberSite;
 const PNG = (n: number) =>
   Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
@@ -33,27 +31,9 @@ async function download(path: string, who: TestUser) {
   return { status: res.status, headers: res.headers, body: Buffer.from(await res.arrayBuffer()) };
 }
 
-async function member(roomId: string, role: string): Promise<TestUser> {
-  const name = `${role}${randomUUID().slice(0, 6)}`;
-  const sent = ok(
-    await api.request('POST', '/api/grants', owner, {
-      requestId: randomUUID(),
-      roomId,
-      email: MemberSite.emailOf(name),
-      role,
-    }),
-    201,
-  );
-  const user = await site.reader(name);
-  const token = String(new URL(sent.link, 'http://x').searchParams.get('t'));
-  ok(await api.request('POST', '/api/w/invites/accept', user, { token }));
-  return user;
-}
-
 before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await MemberSite.open(api, owner);
   const render = api.service(CardRenderGateway);
   render.reachable = async () => true;
   render.render = async (_frame, slots) => slots.map((_, i) => PNG(i + 1));
@@ -63,7 +43,7 @@ after(async () => {
 });
 
 describe('결과물 내보내기 (W4d)', () => {
-  test('글 버전은 md, 카드뉴스는 PNG zip, 파일은 422, 권한마다 다르다', async () => {
+  test('글 버전은 md, 카드뉴스는 PNG zip, 파일은 422, 방문자 403', async () => {
     const r = ok(
       await api.request('POST', '/api/rooms', owner, {
         requestId: randomUUID(),
@@ -117,13 +97,9 @@ describe('결과물 내보내기 (W4d)', () => {
     assert.equal(file.status, 201, JSON.stringify(fileItem));
 
     const postPath = `/api/room-versions/${post.versions[0].id}/export`;
-    assert.equal((await download(postPath, TestUser.visitor)).status, 401);
-    const stranger = await site.reader(`s${randomUUID().slice(0, 6)}`);
-    assert.equal((await download(postPath, stranger)).status, 404);
-    const viewer = await member(r.id, 'view');
-    const editor = await member(r.id, 'edit');
+    assert.equal((await download(postPath, TestUser.visitor)).status, 403);
 
-    const md = await download(postPath, viewer);
+    const md = await download(postPath, owner);
     assert.equal(md.status, 200);
     assert.match(String(md.headers.get('content-type')), /^text\/markdown/);
     assert.equal(md.headers.get('x-content-type-options'), 'nosniff');
@@ -133,7 +109,7 @@ describe('결과물 내보내기 (W4d)', () => {
     assert.match(text, /title: "첫 글: 봄"/);
     assert.match(text, /---\n\n# 안녕\n\n본문\n$/);
 
-    const cardZip = await download(`/api/room-versions/${card.versions[0].id}/export`, viewer);
+    const cardZip = await download(`/api/room-versions/${card.versions[0].id}/export`, owner);
     assert.equal(cardZip.status, 200);
     assert.equal(Number(cardZip.headers.get('content-length')), cardZip.body.length);
     const pages = ZipReader.read(cardZip.body);
@@ -148,10 +124,8 @@ describe('결과물 내보내기 (W4d)', () => {
     assert.equal(kind.json().reason, 'export_kind');
 
     const roomPath = `/api/rooms/${r.id}/export`;
-    assert.equal((await download(roomPath, TestUser.visitor)).status, 401);
-    assert.equal((await download(roomPath, stranger)).status, 404);
-    assert.equal((await download(roomPath, viewer)).status, 403);
-    const whole = await download(roomPath, editor);
+    assert.equal((await download(roomPath, TestUser.visitor)).status, 403);
+    const whole = await download(roomPath, owner);
     assert.equal(whole.status, 200);
     assert.equal(Number(whole.headers.get('content-length')), whole.body.length);
     const files = ZipReader.read(whole.body);
@@ -172,6 +146,5 @@ describe('결과물 내보내기 (W4d)', () => {
       String(whole.headers.get('content-disposition')),
       /filename\*=UTF-8''%EB%B4%84%20%ED%98%B8%20%ED%8A%B9%EC%A7%91\.zip/,
     );
-    assert.equal((await download(roomPath, owner)).status, 200);
   });
 });

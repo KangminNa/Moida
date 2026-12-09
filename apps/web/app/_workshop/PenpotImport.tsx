@@ -8,7 +8,7 @@ import type { Item } from './types';
 
 // Penpot에서 가져오기 (작업장 W2d, docs/작업장.md 13.8): 디자인 작업의 Penpot 프로젝트 파일마다
 // 지금 revn과 가져온 마지막 revn을 보이고, 누르면 그 파일 전체(.penpot 묶음 + 썸네일)를 새 버전으로 쌓는다.
-// 같은 revn은 서버가 409로 막는다. 묶음 하나는 200MB까지, 작업 2GB · 회원 1GB 한도에 함께 센다
+// 같은 revn은 서버가 409로 막는다. 묶음 하나는 200MB까지, 작업 2GB 한도에 함께 센다
 export function PenpotImport({
   roomId,
   onDone,

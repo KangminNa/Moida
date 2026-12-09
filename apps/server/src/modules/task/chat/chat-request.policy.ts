@@ -43,13 +43,10 @@ export class ChatRequest {
 
   /**
    * 관리자가 아닌 상대의 대화면 payload.chat에 via를 달고 앞 대화의 말한 쪽을 그 상대로 (관리자의 말이 아니다):
-   * 회원 대화(작업장 W3c)는 member, 바깥 요청의 대화(2026-12-07)는 service. 러너가 그 상대와의 대화로 그린다
+   * 바깥 요청의 대화(2026-12-07)는 service. 러너가 그 상대와의 대화로 그린다
    */
-  static byMember(
-    payload: unknown,
-    chat: { member_id: string | null; service_key_id: string | null },
-  ): unknown {
-    const via = chat.member_id ? 'member' : chat.service_key_id ? 'service' : null;
+  static byPartner(payload: unknown, chat: { service_key_id: string | null }): unknown {
+    const via = chat.service_key_id ? 'service' : null;
     if (via === null) return payload;
     const fields = (payload ?? {}) as Record<string, unknown>;
     const inner = (fields.chat ?? {}) as Record<string, unknown>;

@@ -8,19 +8,14 @@ export type RoomChanges = {
   name: string;
   goal: string;
   projectId: string | null;
-  talkBudget: number | null;
   reviewFirst: boolean;
   reviewDaily: number;
   retro: boolean;
 };
 
-/** 회원 대화 예산의 위 (USD, 서버 Room.BUDGET_MAX) */
-const BUDGET_MAX = 1000;
-
-// 작업 고치기: 이름 · 목표 · 프로젝트 · 회원 대화의 한 달 예산(W3c, 비우면 닫힘) · 검토 먼저(W3e-2) · 끝내면 회고(W4a). 종류는 바꾸지 않는다 (W-D16). 저장은 패널이 한다
+// 작업 고치기: 이름 · 목표 · 프로젝트 · 검토 먼저(W3e-2) · 끝내면 회고(W4a). 종류는 바꾸지 않는다 (W-D16). 저장은 패널이 한다
 export function RoomEditForm({
   room,
-  talk,
   review,
   retro,
   projects,
@@ -30,8 +25,6 @@ export function RoomEditForm({
   onClose,
 }: {
   room: Room;
-  /** 회원 대화의 이번 달 예산 · 쓴 돈 (USD) */
-  talk: RoomDetail['talk'];
   /** 검토 먼저: 켬 · 하루 수 · 오늘 수 */
   review: RoomDetail['review'];
   /** 끝내면 회고 에이전트가 템플릿 새 버전을 제안 (W4a) */
@@ -46,19 +39,16 @@ export function RoomEditForm({
   const [name, setName] = useState(room.name);
   const [goal, setGoal] = useState(room.goal);
   const [projectId, setProjectId] = useState(room.projectId ?? '');
-  const [budget, setBudget] = useState(talk.budget === null ? '' : String(talk.budget));
   const [reviewFirst, setReviewFirst] = useState(review.on);
   const [reviewDaily, setReviewDaily] = useState(String(review.daily));
   const [retroOn, setRetroOn] = useState(retro);
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    const talkBudget = budget.trim() === '' ? null : Number(budget);
     void onSubmit({
       name: name.trim(),
       goal: goal.trim(),
       projectId: projectId || null,
-      talkBudget,
       reviewFirst,
       reviewDaily: Number(reviewDaily),
       retro: retroOn,
@@ -106,24 +96,6 @@ export function RoomEditForm({
         </select>
       </div>
       <div className="field">
-        <label htmlFor={`${id}-budget`}>회원 대화 예산 (USD, 한 달)</label>
-        <input
-          id={`${id}-budget`}
-          className="input"
-          type="number"
-          min={0.01}
-          max={BUDGET_MAX}
-          step={0.01}
-          value={budget}
-          placeholder="비우면 닫힘"
-          onChange={(e) => setBudget(e.target.value)}
-        />
-        <small>
-          대화 권한의 회원이 Moda 에이전트와 말해요. API 키로 로그인한 엔진으로만 돌아요 · 이번 달(
-          {talk.month}) ${talk.spent.toFixed(2)} 씀
-        </small>
-      </div>
-      <div className="field">
         <label className="check">
           <input
             type="checkbox"
@@ -133,8 +105,8 @@ export function RoomEditForm({
           검토 먼저
         </label>
         <small>
-          회원 · 에이전트가 버전을 저장하면 검토자 에이전트가 먼저 보고 제안 · 댓글과 판정을 남겨요.
-          관리자 버전은 검토하지 않아요
+          에이전트가 버전을 저장하면 검토자 에이전트가 먼저 보고 제안 · 댓글과 판정을 남겨요. 관리자
+          버전은 검토하지 않아요
         </small>
       </div>
       {reviewFirst && (

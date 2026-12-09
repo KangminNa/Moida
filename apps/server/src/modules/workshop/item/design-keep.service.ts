@@ -72,14 +72,12 @@ export class DesignKeepService extends BaseService {
       const before = await idem?.previous();
       if (before) return String(before.itemId);
       const repo = new ItemRepository(tx);
-      await repo.lockFiles(room.id, seat.member);
-      const member = seat.member === null ? null : await repo.memberBytes(seat.member);
-      ItemFiles.assertRoom(await repo.roomBytes(room.id), member, blob.size, free);
+      await repo.lockFiles(room.id);
+      ItemFiles.assertRoom(await repo.roomBytes(room.id), blob.size, free);
       const now = new Date();
       const title = `${DesignKeepService.PREFIX}${req.title}`.slice(0, ItemFiles.NAME_MAX);
       const item = Item.open({ spaceId, roomId: room.id, kind: 'file' }, title, seat.by, now);
       item.attach(1, blob, null, seat.by, req.note, now);
-      item.via(seat.engine);
       await repo.save(item);
       await idem?.remember({ itemId: item.id });
       return item.id;

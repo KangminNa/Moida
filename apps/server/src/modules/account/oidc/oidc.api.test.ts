@@ -2,13 +2,12 @@ import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { MemberSite } from '../../../testing/member-site';
 import { AgentLogins, Database, Jws, type PublicJwk } from '../../platform';
 import { OidcClient } from './oidc-client.policy';
 
 // OIDC 제공자 (작업장 W2c, docs/작업장.md 13.7): Penpot이 하는 순서 그대로 돌린다.
 //   안내 문서 → 승인 요청(로그인한 브라우저) → 코드와 함께 콜백으로 → 코드를 토큰으로(비밀) → 서명 확인 → userinfo
-// 그리고 코드 다시 쓰기 · 돌아올 주소 틀림 · 만료 · 비밀 틀림 · 자리 없는 회원 · 로그인 없음 · Moda의 로그인 표 (W3f-0)
+// 그리고 코드 다시 쓰기 · 돌아올 주소 틀림 · 만료 · 비밀 틀림 · 로그인 없음 · Moda의 로그인 표 (W3f-0)
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
 type Json = Record<string, any>;
@@ -17,7 +16,6 @@ const PENPOT = 'http://127.0.0.1:9001';
 const CALLBACK = `${PENPOT}/api/auth/oidc/callback`;
 let api: ApiClient;
 let owner: TestUser;
-let site: MemberSite;
 let secret: string;
 
 function ok(res: ApiResult, status = 200): Json {
@@ -65,7 +63,7 @@ before(async () => {
   process.env.MOIDA_PENPOT_URL = PENPOT;
   api = await ApiClient.start();
   owner = await api.signIn();
-  site = await MemberSite.open(api, owner);
+  await api.useSiteUrl(owner);
   secret = api.service(OidcClient).secret();
 });
 after(() => api.close());
@@ -163,20 +161,13 @@ describe('관리자 로그인', () => {
   });
 });
 
-describe('로그인 없음 · 회원', () => {
-  test('로그인이 없으면 가입 · 로그인 화면으로, 돌아올 곳은 이 승인 요청', async () => {
+describe('로그인 없음', () => {
+  test('로그인이 없으면 관리자 로그인 화면으로, 돌아올 곳은 이 승인 요청', async () => {
     const res = await api.get(authorizePath());
     assert.equal(res.status, 302);
     const to = new URL(res.location ?? '', api.baseUrl);
-    assert.equal(to.pathname, '/w/signin');
+    assert.equal(to.pathname, '/login');
     assert.ok(to.searchParams.get('return')?.startsWith('/oidc/authorize?'));
-  });
-
-  test('디자인 작업의 자리가 없는 회원은 access_denied (코드 없음)', async () => {
-    const member = await site.reader(`Oidc${randomBytes(3).toString('hex')}`);
-    const back = await authorize(member);
-    assert.equal(back.get('error'), 'access_denied');
-    assert.equal(back.get('code'), null);
   });
 });
 

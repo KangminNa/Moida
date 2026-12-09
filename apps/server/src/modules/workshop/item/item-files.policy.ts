@@ -11,7 +11,6 @@ export class ItemFiles {
   /** Penpot 파일의 .penpot 묶음 하나 (그림까지 담아 크다, W2d) */
   static readonly PENPOT_MAX = 200 * 1024 * 1024;
   static readonly ROOM_MAX = 2 * 1024 * 1024 * 1024;
-  static readonly MEMBER_MAX = 1024 * 1024 * 1024;
   static readonly NAME_MAX = 120;
   private static readonly DISK_RESERVE = 1024 * 1024 * 1024;
   static readonly HTML = 'text/html';
@@ -69,16 +68,9 @@ export class ItemFiles {
       throw new TooLarge(`파일 하나는 ${ItemFiles.FILE_MAX / 1024 / 1024}MB까지예요`);
   }
 
-  /** 받은 뒤 (잠금 안에서 센 합): 작업 · 회원 · 디스크 한도 */
-  static assertRoom(
-    roomBytes: number,
-    memberBytes: number | null,
-    size: number,
-    free: number,
-  ): void {
+  /** 받은 뒤 (잠금 안에서 센 합): 작업 · 디스크 한도 */
+  static assertRoom(roomBytes: number, size: number, free: number): void {
     if (roomBytes + size > ItemFiles.ROOM_MAX) throw new TooLarge('작업 하나는 2GB까지 올려요');
-    if (memberBytes !== null && memberBytes + size > ItemFiles.MEMBER_MAX)
-      throw new TooLarge('한 사람이 1GB까지 올려요');
     if (free - size < ItemFiles.DISK_RESERVE) throw new TooLarge('서버 디스크가 모자라요');
   }
 

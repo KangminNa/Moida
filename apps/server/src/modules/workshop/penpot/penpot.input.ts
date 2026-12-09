@@ -19,3 +19,38 @@ export class PenpotTokenInput extends BaseRequest {
     });
   }
 }
+
+/** Penpot 팀의 사람 하나 (Penpot 사람 칸, 2026-12-09): 메일 주소 · 역할 viewer | editor */
+export class PenpotPersonInput extends BaseRequest {
+  static readonly ROLES = ['viewer', 'editor'] as const;
+  private static readonly EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+  private constructor(
+    readonly email: string,
+    readonly role: (typeof PenpotPersonInput.ROLES)[number],
+  ) {
+    super();
+  }
+
+  static from(body: unknown): PenpotPersonInput {
+    return BaseRequest.read(body, (f) => {
+      const email = PenpotPersonInput.email(f.text('email', 254), (p) => f.reject('email', p));
+      const role = f.text('role', 10);
+      if (!(PenpotPersonInput.ROLES as readonly string[]).includes(role))
+        f.reject('role', 'viewer나 editor여야 해요');
+      return new PenpotPersonInput(email, role === 'editor' ? 'editor' : 'viewer');
+    });
+  }
+
+  /** 빼기의 ?email= */
+  static emailOf(raw: unknown): string {
+    return BaseRequest.read({ email: raw }, (f) =>
+      PenpotPersonInput.email(f.text('email', 254), (p) => f.reject('email', p)),
+    );
+  }
+
+  private static email(value: string, reject: (problem: string) => void): string {
+    if (value && !PenpotPersonInput.EMAIL.test(value)) reject('메일 주소 형식이어야 해요');
+    return value.trim().toLowerCase();
+  }
+}
