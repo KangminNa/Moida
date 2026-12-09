@@ -1,3 +1,6 @@
+import { SettingKinds } from '../../platform';
+import { HookTighten } from '../hook/hook-tighten.policy';
+
 // Moda가 정하는 승인 (2026-12-07, 사용자 "승인절차를 에이전트와 모다의 승인절차로", 기획서 결정 · 원칙 7).
 // 일 안에서 끝나고 바깥에 닿지 않는 승인은 사람에게 오지 않고 서버가 Moda(대표)의 이름으로 바로 정한다 (agent_decided).
 // 머지 · 배포 · 바깥 게시 · 전송 · 로그인 · 같이 하기 · 권한 · 도구 붙이기 · 설정 바꾸기 · 돈 드는 부르기는 그대로 사람.
@@ -7,6 +10,7 @@
 //   browser.site.origins   막힌 출처 더하기: 서버가 이 일에서 실제로 막힌 출처만 올린다 (StopHold.origins)
 //   task.hook.tool         훅의 물어보기: 그 일의 그 호출만 지나가게 한다
 //   task.agent.raise_limit 토큰 한도 올리기: 에이전트마다 한 달(UTC)에 한 번까지, 두 번째부터는 사람 (그래서 알림은 늘 간다)
+//   task.setting.change    훅 설정만, 조이기만 (HookTighten: 규칙을 더하거나 ask → block). 풀기 · 명령 바꾸기 · 다른 설정은 사람
 // 정하는 곳은 ModaApproveHandler(task.approval.requested) → ApprovalService.decideForModa. 결과 카드 · 알림에 싣지 않는다
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 규칙 한 곳. Approval · ApprovalService · TaskNotices가 쓴다
 export class ModaApprove {
@@ -26,6 +30,7 @@ export class ModaApprove {
 
   /** Moda가 정할 수 있는 승인인가. payload는 승인 요청에 실린 것 (판단 승인의 confirm) */
   static covers(action: string, payload: unknown): boolean {
+    if (action === SettingKinds.ACTION) return HookTighten.only(payload);
     if (!ModaApprove.ACTIONS.includes(action)) return false;
     if (action !== 'task.decision') return true;
     const confirm = (payload as { confirm?: unknown } | null)?.confirm;

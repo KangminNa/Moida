@@ -299,6 +299,67 @@ describe('훅 (/api/hooks · /api/projects/:id/hooks)', () => {
     );
   });
 
+  test('훅을 조이기만 하는 제안은 Moda가 바로 승인하고, 푸는 제안은 사람에게 간다', async () => {
+    const project = await newProject(`hook-tighten-${mark}`);
+    // 앞 테스트가 승인 뒤 대기열로 돌려놓은 대표의 일을 끝낸다 (대표가 일을 더 받지 못하면 빌리지 못한다)
+    for (const job of ((await tool(runner, 'next_jobs', { limit: 5 })).body?.jobs ?? []) as Json[])
+      await tool(runner, 'submit_result', {
+        task_id: job.task?.id,
+        request_id: randomUUID(),
+        status: 'done',
+        result: { text: '끝' },
+      });
+    const leadId = String(ok(await api.get('/api/agents/lead', owner)).lead.id);
+    const instruction = `훅 조이기 ${mark}`;
+    ok(
+      await api.request('POST', '/api/tasks', owner, {
+        requestId: randomUUID(),
+        agentId: leadId,
+        instruction,
+      }),
+      201,
+    );
+    const token = String((await leaseBy((j) => j.instruction === instruction)).run_token);
+    const rule = { tool: 'repo_create', action: 'ask', reason: '저장소는 물어본다' };
+    const tight = await tool(token, 'propose_setting', {
+      request_id: randomUUID(),
+      setting: 'hooks',
+      op: 'edit',
+      target_name: project.id,
+      fields: { before_tool: [rule] },
+    });
+    assert.equal(tight.ok, true, tight.text);
+    await drain();
+    const moda = ok(await api.get(`/api/approvals/${tight.body?.approval_id}`, owner));
+    assert.equal(moda.status, 'approved');
+    assert.equal(moda.agentDecided, true, 'Moda의 이름으로');
+    await drain();
+    const after = ok(await api.get(`/api/projects/${project.id}/hooks`, owner));
+    assert.deepEqual(after.project.hooks.before_tool, [rule]);
+
+    // 설정 바꾸기 승인으로 그 일은 끝났다: 새 일로 푸는 제안을 올린다
+    ok(
+      await api.request('POST', '/api/tasks', owner, {
+        requestId: randomUUID(),
+        agentId: leadId,
+        instruction: `${instruction} 풀기`,
+      }),
+      201,
+    );
+    const again = await leaseBy((j) => j.instruction === `${instruction} 풀기`);
+    const loose = await tool(String(again.run_token), 'propose_setting', {
+      request_id: randomUUID(),
+      setting: 'hooks',
+      op: 'edit',
+      target_name: project.id,
+      fields: { before_tool: [] },
+    });
+    assert.equal(loose.ok, true, loose.text);
+    await drain();
+    const human = ok(await api.get(`/api/approvals/${loose.body?.approval_id}`, owner));
+    assert.equal(human.status, 'pending', '규칙을 빼는 것은 사람이 정한다');
+  });
+
   test('Moida 전체 훅을 비운다 (다른 테스트의 일에 남지 않게)', async () => {
     const now = ok(await api.get('/api/hooks', owner));
     ok(await api.request('PUT', '/api/hooks', owner, { version: now.version, hooks: {} }));
