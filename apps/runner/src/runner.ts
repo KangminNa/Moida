@@ -159,7 +159,7 @@ export class Runner {
           .run(stop)
           .catch(aside)
       : null;
-    const uploads = UploadFiles.of(this.config);
+    const uploads = new UploadFiles();
     const clicks =
       this.pages && this.ability.browser
         ? new ClickRunner(this.server, this.pages, this.slot, this.log, bell, this.jobTabs, uploads)

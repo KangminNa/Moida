@@ -271,7 +271,7 @@ export class BrowseStage implements SandboxStage {
       this.pages,
       this.job.taskId,
       serverUrl,
-      UploadFiles.of(this.config),
+      new UploadFiles(),
       helps,
     );
     // 승인 뒤에 쓸 탭: 붙잡은 클릭은 그 탭에서 누르고, 누르기 계획은 이어서 도는 실행이 그 탭을 다시 찾는다

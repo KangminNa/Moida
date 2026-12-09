@@ -113,9 +113,9 @@ RUN npm install --omit=dev --no-package-lock --ignore-scripts --no-audit --no-fu
  && npm cache clean --force
 COPY skills /app/skills
 COPY --from=runner-build /repo/apps/runner/dist /app/apps/runner/src
-# 서버 브라우저와 함께 보는 볼륨의 자리 (docker-compose.browser.yml). 러너가 먼저 붙여도 node가 쓸 수 있게
-RUN mkdir -p /var/moida/browser-uploads /var/moida/browser-downloads \
- && chown node:node /var/moida/browser-uploads /var/moida/browser-downloads
+# 서버 브라우저와 함께 보는 내려받기 볼륨의 자리 (docker-compose.browser.yml). 러너가 먼저 붙여도 node가 쓸 수 있게
+RUN mkdir -p /var/moida/browser-downloads \
+ && chown node:node /var/moida/browser-downloads
 USER node
 CMD ["node", "src/main.js"]
 
