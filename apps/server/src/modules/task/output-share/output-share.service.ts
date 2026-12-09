@@ -29,12 +29,7 @@ export class OutputShareService extends EntityService<OutputShare> {
     const spaceId = actor.requireSpace();
     await this.shares.assertShareable(actor, req.outputId);
     const id = await this.transaction(async (tx) => {
-      const once = new Idempotency(
-        tx,
-        actor.id ?? spaceId,
-        req.requestId,
-        OutputShareService.CREATE,
-      );
+      const once = Idempotency.forActor(tx, actor, req.requestId, OutputShareService.CREATE);
       const before = await once.previous();
       if (before) return String(before.id);
       const share = OutputShare.open(spaceId, req.outputId, req.days, new Date());

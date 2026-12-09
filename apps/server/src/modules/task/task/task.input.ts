@@ -46,7 +46,7 @@ export class CreateTaskInput extends BaseRequest {
   static from(raw: unknown): CreateTaskInput {
     return BaseRequest.read(raw, (f) => {
       const instruction = f.optionalText('instruction', 20_000) ?? '';
-      return new CreateTaskInput(f.text('requestId', 200), {
+      return new CreateTaskInput(f.requestId(), {
         agent_id: CreateTaskInput.optionalUuid(f, raw, 'agentId'),
         kind: f.optionalText('kind', 100) ?? CreateTaskInput.GENERAL,
         title: CreateTaskInput.titleOf(f, instruction),
@@ -267,7 +267,7 @@ export class ReportProgressInput extends BaseRequest {
       (f) =>
         new ReportProgressInput(
           f.uuid('task_id'),
-          f.optionalText('request_id', 200),
+          f.optionalRequestId('request_id'),
           f.nestedList('events', ReportProgressInput.EVENTS_MAX).map((e) => ReportedEvent.from(e)),
           ReportProgressInput.planUsageOf(raw, f),
           f.optionalText('model', ReportProgressInput.MODEL_MAX),

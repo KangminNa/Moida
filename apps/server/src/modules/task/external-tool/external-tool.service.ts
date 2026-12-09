@@ -58,12 +58,7 @@ export class ExternalToolService extends EntityService<ExternalTool> {
     const secret = req.secret === null ? null : this.box.seal(ExternalTool.secretOf(req.secret));
     return this.transaction(async (tx) => {
       const tools = this.store(tx);
-      const once = new Idempotency(
-        tx,
-        actor.id ?? spaceId,
-        req.requestId,
-        ExternalToolService.CREATE,
-      );
+      const once = Idempotency.forActor(tx, actor, req.requestId, ExternalToolService.CREATE);
       const before = await once.previous();
       if (before) return tools.load(spaceId, String(before.id));
       const now = new Date();
@@ -87,8 +82,7 @@ export class ExternalToolService extends EntityService<ExternalTool> {
     const preset = ConnectorPresets.find(req.key);
     return this.transaction(async (tx) => {
       const tools = this.store(tx);
-      const owner = actor.id ?? spaceId;
-      const once = new Idempotency(tx, owner, req.requestId, ExternalToolService.CREATE);
+      const once = Idempotency.forActor(tx, actor, req.requestId, ExternalToolService.CREATE);
       const before = await once.previous();
       if (before) return tools.load(spaceId, String(before.id));
       if ((await tools.missing(spaceId, [preset.name])).length === 0)

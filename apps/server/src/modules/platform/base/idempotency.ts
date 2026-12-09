@@ -1,3 +1,4 @@
+import type { Actor } from './actor';
 import type { Sql } from './database';
 import { Conflict } from './errors';
 
@@ -15,6 +16,11 @@ export class Idempotency {
     private readonly requestId: string,
     private readonly action: string,
   ) {}
+
+  /** 부른 사람마다의 자리: 기기 · 에이전트면 그 id, 주인 화면처럼 id가 없으면 공간 (2026-12-09) */
+  static forActor(tx: Sql, actor: Actor, requestId: string, action: string): Idempotency {
+    return new Idempotency(tx, actor.id ?? actor.requireSpace(), requestId, action);
+  }
 
   /**
    * 처음 온 요청이면 null(이 요청의 자리를 잡는다), 이미 처리한 요청이면 그때 남긴 결과.

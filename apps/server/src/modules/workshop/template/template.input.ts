@@ -37,7 +37,7 @@ export class TemplateCreateInput extends BaseRequest {
       if (projectId !== null && !/^[0-9a-f-]{36}$/i.test(projectId))
         f.reject('projectId', 'uuid여야 해요');
       return new TemplateCreateInput(
-        f.text('requestId', 200),
+        f.requestId(),
         f.text('kind', 10),
         f.text('name', 60),
         projectId,
@@ -141,7 +141,7 @@ export class TemplateProposeInput extends BaseRequest {
       raw,
       (f) =>
         new TemplateProposeInput(
-          f.text('request_id', 200),
+          f.requestId('request_id'),
           f.uuid('template_id'),
           f.integer('base_n', 1, 1_000_000),
           f.optionalText('guide', 8000) ?? '',

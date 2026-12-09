@@ -6,6 +6,7 @@ import { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
 import { ChatRepository } from './chat.repository';
 import { ChatUpdates } from './chat-update.policy';
+import { ChatWithdraw } from './chat-withdraw';
 import { TurnBudget } from './turn-budget.policy';
 import type { OpenRequestRow, StuckRow } from './turn-budget.query';
 
@@ -13,7 +14,7 @@ import type { OpenRequestRow, StuckRow } from './turn-budget.query';
 // 카드는 따로 만들지 않는다: 일이 취소되면(task.task.changed) ChatResultService가 회차를 끝나지 못한 것으로 보고
 // 지금까지 가장 나은 회차(ReviewLoop.best)로 카드를 만든다. 80%를 넘으면 한 번 알린다.
 // 맡을 러너 없이 오래 기다리는 일은 취소하고 까닭을 남긴다 (위 작업이 깨어나 다른 방법을 고른다).
-// 잠그는 순서: 대화 → 작업(위 → 아래) → 결재 (ChatService.cancelOpen과 같다)
+// 거두기는 ChatWithdraw (결과 카드는 남긴다: 2026-12-09 결정 A). 잠그는 순서: 대화 → 작업(위 → 아래) → 결재
 @Injectable()
 export class TurnBudgetService extends BaseService {
   private static readonly STOP = 'turn_budget_stop';
@@ -27,20 +28,8 @@ export class TurnBudgetService extends BaseService {
       const chat = await chats.lock(row.space_id, row.chat_id);
       const once = TurnBudgetService.once(tx, row, TurnBudgetService.STOP);
       if (await once.previous()) return;
-      const tasks = new TaskRepository(tx);
-      const open = await tasks.lockOpenInChat(row.space_id, row.chat_id);
-      for (const task of open) {
-        task.cancel(now);
-        await tasks.save(task);
-      }
-      const approvals = new ApprovalRepository(tx);
-      const pending: (Approval | null)[] = [];
-      for (const task of open) pending.push(await approvals.lockPending(task.id));
-      for (const approval of pending) {
-        if (!approval) continue;
-        approval.cancel();
-        await approvals.save(approval);
-      }
+      const how = { approvals: 'pending', card: false } as const;
+      await new ChatWithdraw(tx).openWork(row.space_id, row.chat_id, how, now);
       chat.note(ChatUpdates.REVIEW, TurnBudget.stopLine(over), null, chat.partnerId, now);
       await chats.save(chat);
       await once.remember({ over });

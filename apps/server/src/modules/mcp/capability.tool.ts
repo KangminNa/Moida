@@ -45,7 +45,7 @@ export class CapabilityTool extends BaseTool {
     return {
       ...schema,
       properties: {
-        request_id: { type: 'string', maxLength: 200 },
+        request_id: BaseTool.REQUEST_ID,
         ...properties,
         note: { type: 'string', maxLength: 8000 },
       },

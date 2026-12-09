@@ -38,6 +38,7 @@ import { ChatResult } from './chat-result.policy';
 import { ChatTalk } from './chat-talk';
 import { ChatUpdateQuery } from './chat-update.query';
 import { AskedView } from './chat-update.view';
+import { ChatWithdraw } from './chat-withdraw';
 
 // 대화 쓰기: 관리자(콘솔), 그리고 "에이전트에게 맡기기" 권한을 받은 기기(MCP ask_agent, 자기가 연 대화만). 대화와 회차 작업은 함께 바뀌어야 해서 같은 트랜잭션에서 쓴다 (목표 실행과 같은 이유).
 // 대화 줄을 잠그고 앞 회차를 읽어서, 동시에 두 메시지를 보내도 회차는 하나만 생긴다 (둘째는 그 회차에 덧붙인 말이 된다, 2차 1-1).
@@ -197,7 +198,12 @@ export class ChatService extends BaseService {
     return this.transaction(async (tx) => {
       const chat = await new ChatRepository(tx).lock(spaceId, req.id);
       chat.assertVersion(req.version);
-      await this.cancelOpen(tx, spaceId, chat.id, now);
+      await new ChatWithdraw(tx).openWork(
+        spaceId,
+        chat.id,
+        { approvals: 'pending', card: true },
+        now,
+      );
       return chat;
     });
   }
@@ -219,7 +225,12 @@ export class ChatService extends BaseService {
         throw new Conflict(
           '이 대화로 보내는 자동화가 있어요. 자동화를 바꾼 뒤에 휴지통으로 보내요',
         );
-      await this.cancelOpen(tx, spaceId, chat.id, now);
+      await new ChatWithdraw(tx).openWork(
+        spaceId,
+        chat.id,
+        { approvals: 'pending', card: true },
+        now,
+      );
       chat.trash(now);
       await chats.save(chat);
       return chat;
@@ -254,7 +265,12 @@ export class ChatService extends BaseService {
       const revise = card.status === Approval.REVISION_REQUESTED;
       if (!revise && card.status !== Approval.REJECTED) return;
       const chat = await new ChatRepository(tx).lock(spaceId, card.targetId);
-      await this.cancelOpen(tx, spaceId, chat.id, now);
+      await new ChatWithdraw(tx).openWork(
+        spaceId,
+        chat.id,
+        { approvals: 'pending', card: true },
+        now,
+      );
       if (!revise || !card.note) return;
       const agent = await new AgentRepository(tx).load(spaceId, chat.partnerId);
       const text = { requestId: `card:${card.id}`, message: card.note, refs: TaskRefs.of(null) };
@@ -297,25 +313,6 @@ export class ChatService extends BaseService {
       }
       await once.remember({ chatId: chat.id, taskId: turn?.id ?? null });
     });
-  }
-
-  /** 대화의 끝나지 않은 일 · 기다리는 결재 · 결과 카드를 취소한다 (잠그는 순서: 대화 → 작업(위 → 아래) → 결재) */
-  private async cancelOpen(tx: Sql, spaceId: string, chatId: string, now: Date): Promise<void> {
-    const tasks = new TaskRepository(tx);
-    const open = await tasks.lockOpenInChat(spaceId, chatId);
-    for (const task of open) {
-      task.cancel(now);
-      await tasks.save(task);
-    }
-    const approvals = new ApprovalRepository(tx);
-    const pending: (Approval | null)[] = [];
-    for (const task of open) pending.push(await approvals.lockPending(task.id));
-    pending.push(await approvals.lockOpenCard(chatId));
-    for (const approval of pending) {
-      if (!approval) continue;
-      approval.cancel();
-      await approvals.save(approval);
-    }
   }
 
   /** 고른 참조를 보관함으로 확인하고 사진인 결과물을 적는다 (트랜잭션 밖에서, 관리자만). 없으면 빈 참조 */

@@ -28,7 +28,7 @@ export class SaveToolTextInput extends BaseRequest {
       if (!TOOL.test(tool)) f.reject('tool', '도구 이름이 틀려요');
       return new SaveToolTextInput(
         tool,
-        f.uuid('requestId'),
+        f.requestId(),
         f.text('description', ToolText.DESCRIPTION_MAX),
         Object.fromEntries(f.textMap('input', ToolText.FIELD_MAX)),
         f.optionalText('note', ToolText.NOTE_MAX) ?? '',

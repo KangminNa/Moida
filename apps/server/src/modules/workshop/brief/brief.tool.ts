@@ -12,7 +12,7 @@ export class RoomBriefTool extends BaseTool {
   readonly readOnly = false;
   readonly inputSchema = {
     properties: {
-      request_id: { type: 'string', minLength: 1, maxLength: 200 },
+      request_id: BaseTool.REQUEST_ID,
       add: {
         type: 'array',
         maxItems: BriefWorkInput.ADD_MAX,

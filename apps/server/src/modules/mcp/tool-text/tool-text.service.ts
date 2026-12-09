@@ -63,7 +63,7 @@ export class ToolTextService extends EntityService<ToolText> implements OnModule
     const now = new Date();
     return this.transaction(async (tx) => {
       const texts = new ToolTextRepository(tx);
-      const once = new Idempotency(tx, actor.id ?? spaceId, req.requestId, ToolTextService.SAVE);
+      const once = Idempotency.forActor(tx, actor, req.requestId, ToolTextService.SAVE);
       const before = await once.previous();
       if (before) return texts.load(spaceId, String(before.toolTextId));
       const found = await texts.lockByTool(spaceId, req.tool);

@@ -41,7 +41,7 @@ export class SaveRunRecordTool extends BaseTool {
   readonly inputSchema = {
     properties: {
       ...TASK_ID,
-      request_id: { type: 'string', format: 'uuid' },
+      request_id: BaseTool.REQUEST_ID,
       transcript: { type: 'string', maxLength: AgentRunRecord.TRANSCRIPT_MAX },
       memo: { type: 'string', minLength: 1, maxLength: AgentRunRecord.MEMO_MAX },
       memo_by: { type: 'string', enum: ['ai', 'runner'] },

@@ -59,7 +59,7 @@ export class ProjectService extends EntityService<Project> {
     const spaceId = actor.requireSpace();
     return this.transaction(async (tx) => {
       const items = this.store(tx);
-      const once = new Idempotency(tx, actor.id ?? spaceId, req.requestId, ProjectService.CREATE);
+      const once = Idempotency.forActor(tx, actor, req.requestId, ProjectService.CREATE);
       const before = await once.previous();
       if (before) return items.load(spaceId, String(before.id));
       const item = Project.open(spaceId, req.fields, new Date(), req.kind);
@@ -96,7 +96,7 @@ export class ProjectService extends EntityService<Project> {
     return this.transaction(async (tx) => {
       const items = this.store(tx);
       const item = await items.lock(spaceId, req.id);
-      const once = new Idempotency(tx, actor.id ?? spaceId, req.requestId, ProjectService.MAP);
+      const once = Idempotency.forActor(tx, actor, req.requestId, ProjectService.MAP);
       if (await once.previous()) return item;
       const agents = await new AgentRepository(tx).presets(spaceId);
       const architect = agents.find((a) => a.preset === ProjectService.ARCHITECT);

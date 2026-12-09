@@ -15,7 +15,7 @@ export class TermsService extends BaseService {
     const spaceId = actor.requireSpace();
     return this.transaction(async (tx) => {
       const repo = new TermRepository(tx);
-      const once = new Idempotency(tx, actor.id ?? spaceId, req.requestId, TermsService.ADD);
+      const once = Idempotency.forActor(tx, actor, req.requestId, TermsService.ADD);
       const before = await once.previous();
       if (before) return (await repo.load(spaceId, String(before.termId))).view();
       const term = Term.next(

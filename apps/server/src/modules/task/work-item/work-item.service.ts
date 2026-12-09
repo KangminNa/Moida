@@ -60,7 +60,7 @@ export class WorkItemService extends EntityService<WorkItem> {
     if (req.chatId !== null) await this.query.assertChat(actor, req.chatId);
     return this.transaction(async (tx) => {
       const items = this.store(tx);
-      const once = new Idempotency(tx, actor.id ?? spaceId, req.requestId, WorkItemService.CREATE);
+      const once = Idempotency.forActor(tx, actor, req.requestId, WorkItemService.CREATE);
       const before = await once.previous();
       if (before) return items.load(spaceId, String(before.id));
       const item = WorkItem.open(spaceId, req.projectId, req.chatId, req.fields, new Date());

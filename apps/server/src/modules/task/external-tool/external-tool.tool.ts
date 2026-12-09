@@ -16,7 +16,7 @@ export class ProposeToolTool extends BaseTool {
   readonly readOnly = false;
   readonly inputSchema = {
     properties: {
-      request_id: { type: 'string', format: 'uuid' },
+      request_id: BaseTool.REQUEST_ID,
       name: { type: 'string', pattern: '^[a-z][a-z0-9-]{1,29}$' },
       title: { type: 'string', maxLength: ExternalTool.TITLE_MAX },
       url: { type: 'string', maxLength: ExternalToolUrl.MAX },

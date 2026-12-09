@@ -113,7 +113,7 @@ export class SubtaskOrder extends BaseRequest {
   static from(f: RequestFields, raw: unknown): SubtaskOrder {
     const targetKind = f.optionalText('target_kind', 40);
     return new SubtaskOrder(
-      f.text('request_id', 200),
+      f.requestId('request_id'),
       f.optionalText('to_agent_id', 36) === null ? null : f.uuid('to_agent_id'),
       SubtaskOrder.roleOf(f.optionalText('role', 40)),
       {

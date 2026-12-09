@@ -12,9 +12,6 @@ export class TalkInput extends BaseRequest {
   }
 
   static from(raw: unknown): TalkInput {
-    return BaseRequest.read(
-      raw,
-      (f) => new TalkInput(f.text('requestId', 100), f.text('text', 2000)),
-    );
+    return BaseRequest.read(raw, (f) => new TalkInput(f.requestId(), f.text('text', 2000)));
   }
 }

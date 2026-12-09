@@ -40,7 +40,7 @@ export class RoomPutTool extends BaseTool {
   readonly readOnly = false;
   readonly inputSchema = {
     properties: {
-      request_id: { type: 'string', format: 'uuid' },
+      request_id: BaseTool.REQUEST_ID,
       item_id: { type: 'string', format: 'uuid' },
       title: { type: 'string', maxLength: ItemFiles.NAME_MAX },
       body: { type: 'string', maxLength: 200_000 },

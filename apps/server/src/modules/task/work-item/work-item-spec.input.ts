@@ -18,7 +18,7 @@ export class WriteWorkItemSpecInput extends BaseRequest {
   static from(raw: unknown): WriteWorkItemSpecInput {
     return BaseRequest.read(raw, (f) => {
       return new WriteWorkItemSpecInput(
-        f.text('request_id', 100),
+        f.requestId('request_id'),
         f.uuid('work_item_id'),
         f.text('body', WorkItemSpec.BODY_MAX),
         f.integer('base_revision', 0, 100_000),
@@ -42,7 +42,7 @@ export class PostWorkItemSpecInput extends BaseRequest {
     return BaseRequest.read({ ...(raw as object), id }, (f) => {
       return new PostWorkItemSpecInput(
         f.uuid('id'),
-        f.uuid('requestId'),
+        f.requestId(),
         f.text('body', WorkItemSpec.BODY_MAX),
         f.integer('baseRevision', 0, 100_000),
       );

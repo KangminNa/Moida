@@ -20,6 +20,9 @@ export interface ToolAnswer {
 }
 
 export abstract class BaseTool {
+  /** 도구 입력의 request_id 모양: 1~200자 글자 (RequestFields.requestId와 같은 한도) */
+  static readonly REQUEST_ID = { type: 'string', minLength: 1, maxLength: 200 } as const;
+
   /** 도구 이름 (예: save_session) */
   abstract readonly name: string;
   /** 필요한 권한 (Actor 상수). 이 권한이 없는 기기에게는 목록에도 보이지 않는다 */

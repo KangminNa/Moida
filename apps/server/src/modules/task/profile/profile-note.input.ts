@@ -13,8 +13,7 @@ export class AddProfileNoteInput extends BaseRequest {
   static from(raw: unknown): AddProfileNoteInput {
     return BaseRequest.read(
       raw,
-      (f) =>
-        new AddProfileNoteInput(f.text('requestId', 200), f.text('block', 20), f.text('body', 600)),
+      (f) => new AddProfileNoteInput(f.requestId(), f.text('block', 20), f.text('body', 600)),
     );
   }
 }

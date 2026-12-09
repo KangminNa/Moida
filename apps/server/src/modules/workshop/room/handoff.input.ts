@@ -21,7 +21,7 @@ export class HandoffInput extends BaseRequest {
       (f) =>
         new HandoffInput(
           f.uuid('fromRoomId'),
-          f.uuid('requestId'),
+          f.requestId(),
           f.uuid('itemVersionId'),
           f.uuid('toRoomId'),
           f.optionalText('note', 2000),

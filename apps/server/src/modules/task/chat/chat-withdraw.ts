@@ -1,0 +1,48 @@
+import type { Sql } from '../../platform';
+import type { Approval } from '../approval/approval';
+import { ApprovalRepository } from '../approval/approval.repository';
+import type { Task } from '../task/task';
+import { TaskRepository } from '../task/task.repository';
+
+/**
+ * 대화의 끝나지 않은 일 거두기 (2026-12-09, P1): 관리자의 멈춤 · 요청 예산 · 검토 루프의 고치기 · 바깥 요청이 같은 길로 간다.
+ * 부르는 쪽의 트랜잭션에서 쓴다. 잠그는 순서는 대화(부르는 쪽) → 작업(위 → 아래) → 결재
+ */
+export class ChatWithdraw {
+  constructor(private readonly tx: Sql) {}
+
+  /**
+   * 끝나지 않은 일을 취소하고 고른 승인을 거둔다. 취소한 일을 돌려준다.
+   * approvals: 'pending' 취소한 일마다 기다리던 것 · 'uncarded' 카드에 싣지 않은 것 · 배열이면 부르는 쪽이 이미 잠근 것.
+   * card면 결과 카드도 거둔다 (관리자의 멈춤만: 요청 예산은 카드를 남긴다, 2026-12-09 결정 A)
+   */
+  async openWork(
+    spaceId: string,
+    chatId: string,
+    how: {
+      readonly approvals: 'pending' | 'uncarded' | readonly Approval[];
+      readonly card: boolean;
+    },
+    now: Date,
+  ): Promise<readonly Task[]> {
+    const tasks = new TaskRepository(this.tx);
+    const open = await tasks.lockOpenInChat(spaceId, chatId);
+    for (const task of open) {
+      task.cancel(now);
+      await tasks.save(task);
+    }
+    const approvals = new ApprovalRepository(this.tx);
+    const picked: (Approval | null)[] = [];
+    if (how.approvals === 'pending')
+      for (const task of open) picked.push(await approvals.lockPending(task.id));
+    else if (how.approvals === 'uncarded') picked.push(...(await approvals.lockUncarded(chatId)));
+    else picked.push(...how.approvals);
+    if (how.card) picked.push(await approvals.lockOpenCard(chatId));
+    for (const approval of picked) {
+      if (!approval) continue;
+      approval.cancel();
+      await approvals.save(approval);
+    }
+    return open;
+  }
+}

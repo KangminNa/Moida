@@ -58,7 +58,7 @@ export class CreateAgentInput extends BaseRequest {
   /** 이름과 도구는 꼭 있어야 한다. 앞의 세 칸을 먼저 읽어 틀린 칸이 칸 순서대로 모인다 */
   static from(raw: unknown): CreateAgentInput {
     return BaseRequest.read(raw, (f) => {
-      const requestId = f.uuid('requestId');
+      const requestId = f.requestId();
       const name = f.text('name', 200);
       const role = f.optionalText('role', 4000) ?? '';
       const tool = f.text('tool', 40);

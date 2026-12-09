@@ -17,11 +17,7 @@ export class AddTermInput extends BaseRequest {
     return BaseRequest.read(
       raw,
       (f) =>
-        new AddTermInput(
-          f.uuid('requestId'),
-          f.text('kind', 20),
-          f.text('body', Term.BODY_MAX + 1000),
-        ),
+        new AddTermInput(f.requestId(), f.text('kind', 20), f.text('body', Term.BODY_MAX + 1000)),
     );
   }
 }

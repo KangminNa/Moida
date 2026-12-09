@@ -40,7 +40,7 @@ export class ServiceRunInput extends BaseRequest implements ServiceRunAsk {
         f.reject('input', `${ServiceRunInput.INPUT_MAX / 1024}KB 이하여야 해요`);
       const output = body.output === undefined ? null : f.nested('output');
       return new ServiceRunInput(
-        f.text('requestId', 100),
+        f.requestId(),
         f.text('instruction', ServiceRunInput.INSTRUCTION_MAX),
         f.optionalText('label', 60),
         input,

@@ -61,7 +61,7 @@ export class ProposeSettingInput extends BaseRequest {
   static from(raw: unknown, kinds: SettingKinds): ProposeSettingInput {
     const body = (raw ?? {}) as Record<string, unknown>;
     return BaseRequest.read(body, (f) => {
-      const requestId = f.uuid('request_id');
+      const requestId = f.requestId('request_id');
       const setting = f.text('setting', 40);
       const op = f.text('op', 20);
       const shape = kinds.of(setting);

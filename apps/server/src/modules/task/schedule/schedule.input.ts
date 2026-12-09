@@ -82,7 +82,7 @@ export class CreateScheduleInput extends BaseRequest {
     const body = { ...(raw as object) } as Record<string, unknown>;
     return BaseRequest.read(
       body,
-      (f) => new CreateScheduleInput(f.text('requestId', 200), settingsOf(f, body)),
+      (f) => new CreateScheduleInput(f.requestId(), settingsOf(f, body)),
     );
   }
 }

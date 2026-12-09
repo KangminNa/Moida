@@ -28,7 +28,7 @@ export class SaveSessionInput extends BaseRequest {
       raw,
       (f) =>
         new SaveSessionInput(
-          f.uuid('request_id'),
+          f.requestId('request_id'),
           f.text('source_session_id', 200),
           f.text('tool', 40),
           f.optionalText('project', 100),
@@ -76,7 +76,7 @@ export class SaveTranscriptInput extends BaseRequest {
       raw,
       (f) =>
         new SaveTranscriptInput(
-          f.uuid('request_id'),
+          f.requestId('request_id'),
           f.text('tool', 40),
           f.text('source_session_id', 200),
           f.optionalText('project', 100),

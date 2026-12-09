@@ -15,7 +15,7 @@ export class RoomKeyInput extends BaseRequest {
   static from(raw: unknown): RoomKeyInput {
     return BaseRequest.read(
       raw,
-      (f) => new RoomKeyInput(f.text('requestId', 100), f.text('label', RoomKey.LABEL_MAX)),
+      (f) => new RoomKeyInput(f.requestId(), f.text('label', RoomKey.LABEL_MAX)),
     );
   }
 }

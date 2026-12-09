@@ -26,7 +26,7 @@ export class SubmitChangesInput extends BaseRequest {
         f.reject('ops', '변경을 하나 이상 보내 주세요');
       const ops = items.map((item, i) => SubmitChangesInput.op(item, i + 1));
       return new SubmitChangesInput(
-        f.text('request_id', 200),
+        f.requestId('request_id'),
         f.text('message', 2000),
         ops.filter((op) => op !== null),
       );

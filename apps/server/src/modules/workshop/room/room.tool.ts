@@ -37,7 +37,7 @@ export class RoomOpenTool extends BaseTool {
   readonly readOnly = false;
   readonly inputSchema = {
     properties: {
-      request_id: { type: 'string', format: 'uuid' },
+      request_id: BaseTool.REQUEST_ID,
       project_id: { type: 'string', format: 'uuid' },
       kind: { type: 'string', enum: ['design', 'code', 'browser'] },
       name: { type: 'string', maxLength: 200 },
@@ -66,7 +66,7 @@ export class RoomHandoffTool extends BaseTool {
   readonly readOnly = false;
   readonly inputSchema = {
     properties: {
-      request_id: { type: 'string', format: 'uuid' },
+      request_id: BaseTool.REQUEST_ID,
       from_room_id: { type: 'string', format: 'uuid' },
       item_version_id: { type: 'string', format: 'uuid' },
       to_room_id: { type: 'string', format: 'uuid' },

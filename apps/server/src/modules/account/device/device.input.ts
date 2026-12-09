@@ -222,10 +222,7 @@ export class AddRunnerInput extends BaseRequest {
   }
 
   static from(raw: unknown): AddRunnerInput {
-    return BaseRequest.read(
-      raw,
-      (f) => new AddRunnerInput(f.text('requestId', 200), f.text('name', 60)),
-    );
+    return BaseRequest.read(raw, (f) => new AddRunnerInput(f.requestId(), f.text('name', 60)));
   }
 }
 

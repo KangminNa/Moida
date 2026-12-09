@@ -24,7 +24,7 @@ export class CapabilityAskInput extends BaseRequest {
     );
     return BaseRequest.read(
       raw,
-      (f) => new CapabilityAskInput(f.text('request_id', 200), f.optionalText('note', 8000), rest),
+      (f) => new CapabilityAskInput(f.requestId('request_id'), f.optionalText('note', 8000), rest),
     );
   }
 }

@@ -31,7 +31,7 @@ export class InviteInput extends BaseRequest {
     return BaseRequest.read(raw, (f) => {
       const email = EmailAddress.clean(f.text('email', EmailAddress.MAX + 10));
       if (email === null) f.reject('email', '메일 주소 모양이 아니에요');
-      return new InviteInput(f.uuid('requestId'), targetOf(f), email ?? '', f.text('role', 20));
+      return new InviteInput(f.requestId(), targetOf(f), email ?? '', f.text('role', 20));
     });
   }
 }

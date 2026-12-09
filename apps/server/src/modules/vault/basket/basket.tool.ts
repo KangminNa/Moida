@@ -31,7 +31,7 @@ export class KeepPageTool extends BaseTool {
   override readonly idempotent = true;
   readonly inputSchema = {
     properties: {
-      request_id: { type: 'string', format: 'uuid' },
+      request_id: BaseTool.REQUEST_ID,
       url: { type: 'string', maxLength: 2000 },
       title: { type: 'string', maxLength: 200 },
       text: { type: 'string', maxLength: 10_000 },

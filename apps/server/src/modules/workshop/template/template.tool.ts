@@ -37,7 +37,7 @@ export class TemplateProposeTool extends BaseTool {
   readonly readOnly = false;
   readonly inputSchema = {
     properties: {
-      request_id: { type: 'string', minLength: 1, maxLength: 200 },
+      request_id: BaseTool.REQUEST_ID,
       template_id: { type: 'string', format: 'uuid' },
       base_n: { type: 'integer', minimum: 1 },
       guide: { type: 'string', maxLength: 8000 },

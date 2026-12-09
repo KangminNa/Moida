@@ -17,7 +17,7 @@ export class RequestInput extends BaseRequest {
     return BaseRequest.read(raw, (f) => {
       const versionId =
         f.optionalText('itemVersionId', 36) === null ? null : f.uuid('itemVersionId');
-      return new RequestInput(f.text('requestId', 100), f.text('body', 2000), versionId);
+      return new RequestInput(f.requestId(), f.text('body', 2000), versionId);
     });
   }
 }

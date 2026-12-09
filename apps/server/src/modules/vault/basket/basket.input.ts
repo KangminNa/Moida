@@ -21,7 +21,7 @@ export class AddBasketItemInput extends BaseRequest {
       if (kind && !ValueList.has(BasketItem.KINDS, kind))
         f.reject('kind', `${BasketItem.KINDS.join(' · ')} 중 하나예요`);
       const refers = kind === BasketItem.SESSION;
-      return new AddBasketItemInput(f.uuid('requestId'), {
+      return new AddBasketItemInput(f.requestId(), {
         kind,
         ref_id: refers ? f.uuid('refId') : null,
         url: kind === BasketItem.LINK ? AddBasketItemInput.link(f) : null,
@@ -75,7 +75,7 @@ export class KeepPageInput extends BaseRequest {
       const url = BasketItem.linkOf(f.text('url', BasketItem.URL_MAX));
       if (!url) f.reject('url', 'http나 https 주소여야 해요');
       return new KeepPageInput(
-        f.uuid('request_id'),
+        f.requestId('request_id'),
         url ?? '',
         f.text('title', BasketItem.TITLE_MAX),
         f.optionalText('text', BasketItem.NOTE_MAX),

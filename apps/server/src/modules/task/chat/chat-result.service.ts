@@ -28,6 +28,7 @@ import { ChatRequest } from './chat-request.policy';
 import { ChatResult } from './chat-result.policy';
 import { ChatReview } from './chat-review.policy';
 import { ChatUpdates } from './chat-update.policy';
+import { ChatWithdraw } from './chat-withdraw';
 import { ModaCheck } from './moda-check.policy';
 import { ReviewLoop, type ReviewLoopStep } from './review-loop.policy';
 import { TurnDeliver } from './turn-deliver.policy';
@@ -174,7 +175,13 @@ export class ChatResultService extends BaseService {
         const note = `검토 루프 ${round}: ${ReviewLoop.label(failed.stage)} 고칠 것 ${failed.notes.length}개${how} (회차 ${round + 1}/${roundsMax})`;
         // 승인만 기다리는 회차: 피드백을 사람에게 묻지 않고 기다리는 승인 · 일을 거둔 뒤 고친다 (결과만 승인, 2026-12-07)
         const waited = turn.status === Task.WAITING;
-        if (waited) await ChatResultService.withdraw(tx, spaceId, chat.id, actions, now);
+        if (waited)
+          await new ChatWithdraw(tx).openWork(
+            spaceId,
+            chat.id,
+            { approvals: actions, card: false },
+            now,
+          );
         const history = waited ? await chats.previousTurns(chat, spaceId) : previous;
         const task = chat.fix(partner, message, history, now, { by, note });
         task.declare(ReviewLoop.stamp(judged.stages, judged.replan));
@@ -256,26 +263,6 @@ export class ChatResultService extends BaseService {
     const turns = ReviewLoop.turnsIn(previous);
     if (turns.length !== trail.rounds.length) return null;
     return turns[best + 1]?.id ?? null;
-  }
-
-  /** 고치기 전에 그 회차의 기다리는 일과 카드에 싣지 않은 승인을 거둔다 (고친 회차가 다시 올린다) */
-  private static async withdraw(
-    tx: Sql,
-    spaceId: string,
-    chatId: string,
-    actions: readonly Approval[],
-    now: Date,
-  ): Promise<void> {
-    const tasks = new TaskRepository(tx);
-    for (const task of await tasks.lockOpenInChat(spaceId, chatId)) {
-      task.cancel(now);
-      await tasks.save(task);
-    }
-    const approvals = new ApprovalRepository(tx);
-    for (const action of actions) {
-      action.cancel();
-      await approvals.save(action);
-    }
   }
 
   /** 실을 것 없이 루프가 멈췄다 (받을 것을 끝내 만들지 못함): 대화에 한 줄, 회차마다 한 번 */

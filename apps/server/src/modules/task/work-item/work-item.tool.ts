@@ -65,7 +65,7 @@ export class WorkItemAdvanceTool extends BaseTool {
   override readonly idempotent = true;
   readonly inputSchema = {
     properties: {
-      request_id: { type: 'string', minLength: 1, maxLength: 100 },
+      request_id: BaseTool.REQUEST_ID,
       work_item_id: { type: 'string', format: 'uuid' },
       stages: { type: 'array', items: { type: 'string', enum: WORK_ITEM_STAGE }, maxItems: 7 },
       to: { type: 'string', enum: WORK_ITEM_STAGE },
@@ -93,7 +93,7 @@ export class WorkItemSpecTool extends BaseTool {
   override readonly idempotent = true;
   readonly inputSchema = {
     properties: {
-      request_id: { type: 'string', minLength: 1, maxLength: 100 },
+      request_id: BaseTool.REQUEST_ID,
       work_item_id: { type: 'string', format: 'uuid' },
       body: { type: 'string', minLength: 1, maxLength: WorkItemSpec.BODY_MAX },
       base_revision: { type: 'integer', minimum: 0 },

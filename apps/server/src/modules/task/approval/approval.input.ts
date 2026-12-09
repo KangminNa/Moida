@@ -29,7 +29,7 @@ export class RequestApprovalInput extends BaseRequest {
     return BaseRequest.read(
       raw,
       (f) =>
-        new RequestApprovalInput(f.text('request_id', 200), {
+        new RequestApprovalInput(f.requestId('request_id'), {
           action: f.text('action', 100),
           target_kind: f.text('target_kind', 40),
           target_id: f.uuid('target_id'),

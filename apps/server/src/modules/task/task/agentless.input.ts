@@ -26,7 +26,7 @@ export class AgentlessRequestInput extends BaseRequest {
       if (!AgentlessRequestInput.KINDS.includes(kind))
         f.reject('kind', `에이전트 없이 맡을 수 있는 일이 아니에요: ${kind}`);
       return new AgentlessRequestInput(
-        f.text('requestId', 200),
+        f.requestId(),
         kind,
         f.text('title', 200),
         f.text('targetKind', 40),

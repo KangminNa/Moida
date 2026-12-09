@@ -43,7 +43,7 @@ export class BasketService extends BaseService {
     const [note] = req.text ? this.sensitive.scrub(BasketService.PAGE_TEXT, req.text) : [null];
     return this.transaction(async (tx) => {
       const items = new BasketRepository(tx);
-      const once = new Idempotency(tx, actor.id ?? spaceId, req.requestId, BasketService.KEEP);
+      const once = Idempotency.forActor(tx, actor, req.requestId, BasketService.KEEP);
       const before = await once.previous();
       if (before) return (await items.load(spaceId, String(before.itemId))).keptView(true);
       const basketId = await items.defaultBasket(spaceId);
@@ -64,7 +64,7 @@ export class BasketService extends BaseService {
     const title = req.fields.title ?? (await this.titleOf(actor, req));
     return this.transaction(async (tx) => {
       const items = new BasketRepository(tx);
-      const once = new Idempotency(tx, actor.id ?? spaceId, req.requestId, BasketService.ADD);
+      const once = Idempotency.forActor(tx, actor, req.requestId, BasketService.ADD);
       const before = await once.previous();
       if (before) return items.load(spaceId, String(before.itemId));
       const basketId = await items.defaultBasket(spaceId);

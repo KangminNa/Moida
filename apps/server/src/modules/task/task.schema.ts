@@ -522,7 +522,7 @@ export const skillDrafts = taskSchema.table('skill_drafts', {
   space_id: uuid('space_id').notNull(),
   task_id: uuid('task_id'),
   agent_id: uuid('agent_id'),
-  request_id: uuid('request_id').notNull(),
+  request_id: text('request_id').notNull(),
   action: text('action').$type<SkillDraftAction>().notNull(),
   name: text('name').notNull(),
   roles: text('roles').array().notNull(),

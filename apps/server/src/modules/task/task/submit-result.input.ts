@@ -56,7 +56,7 @@ export class SubmitResultInput extends BaseRequest {
       }
       return new SubmitResultInput(
         f.uuid('task_id'),
-        f.text('request_id', 200),
+        f.requestId('request_id'),
         f.text('status', 20),
         result,
         f.optionalText('error', 4000),

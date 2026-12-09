@@ -97,7 +97,7 @@ export class AgentService extends EntityService<Agent> implements OnApplicationB
     const spaceId = actor.requireSpace();
     return this.transaction(async (tx) => {
       const agents = new AgentRepository(tx);
-      const once = new Idempotency(tx, actor.id ?? spaceId, req.requestId, AgentService.CREATE);
+      const once = Idempotency.forActor(tx, actor, req.requestId, AgentService.CREATE);
       const before = await once.previous();
       if (before) return agents.load(spaceId, String(before.agentId));
       const agent = await new AgentEdit(tx, spaceId).open(req, new Date());

@@ -25,7 +25,7 @@ export class CreateWikiInput extends BaseRequest {
   static from(raw: unknown): EditInput {
     return BaseRequest.read(raw, (f) => {
       const category = f.optionalText('categoryId', 36);
-      return new EditInput(f.uuid('requestId'), f.optionalText('message', MESSAGE_MAX) ?? '', [
+      return new EditInput(f.requestId(), f.optionalText('message', MESSAGE_MAX) ?? '', [
         new WikiCreateOp(
           1,
           null,

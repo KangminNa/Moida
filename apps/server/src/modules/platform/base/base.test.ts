@@ -131,6 +131,20 @@ describe('BaseRequest', () => {
     assert.throws(() => read({}), InvalidRequest);
   });
 
+  test('requestId: 1~200자 글자면 무엇이든 (uuid가 아니어도), 넘거나 비면 거절', () => {
+    const read = (raw: unknown) => {
+      const fields = new RequestFields(raw);
+      const id = fields.requestId();
+      const optional = fields.optionalRequestId('other');
+      fields.throwIfInvalid();
+      return [id, optional];
+    };
+    assert.deepEqual(read({ requestId: 'svc:abc' }), ['svc:abc', null]);
+    assert.deepEqual(read({ requestId: 'x'.repeat(200), other: 'o' }), ['x'.repeat(200), 'o']);
+    for (const bad of ['', 'x'.repeat(201), 3, undefined])
+      assert.throws(() => read({ requestId: bad }), InvalidRequest);
+  });
+
   test('올바른 입력은 객체가 된다', () => {
     const id = '0192d2a0-0000-7000-8000-000000000000';
     const request = SampleRequest.from({ requestId: id, title: '제목', source: { tool: 'codex' } });
@@ -585,6 +599,31 @@ describe('Idempotency (M1)', () => {
     await assert.rejects(
       db.transaction((tx) => new Idempotency(tx, device, requestId, 'other').previous()),
       Conflict,
+    );
+  });
+
+  test('forActor: 부른 사람의 id가 자리다 (같은 사람은 같은 자리, 다른 사람은 다른 자리)', async () => {
+    const requestId = `req-actor-${Date.now()}`;
+    const user = '0192d2a0-0000-7000-8000-00000000cafe';
+    const space = '0192d2a0-0000-7000-8000-00000000f00d';
+    const owner = new OwnerActor(space, user);
+    await db.transaction(async (tx) => {
+      const once = Idempotency.forActor(tx, owner, requestId, 'sample');
+      assert.equal(await once.previous(), null);
+      await once.remember({ n: 1 });
+    });
+    const same = await db.transaction((tx) =>
+      new Idempotency(tx, user, requestId, 'sample').peek(),
+    );
+    assert.deepEqual(same, { n: 1 });
+    const other = new OwnerActor(space, device);
+    const fresh = await db.transaction((tx) =>
+      Idempotency.forActor(tx, other, requestId, 'sample').peek(),
+    );
+    assert.equal(fresh, null);
+    assert.throws(
+      () => Idempotency.forActor(db.sql, new VisitorActor(), requestId, 'x'),
+      Forbidden,
     );
   });
 

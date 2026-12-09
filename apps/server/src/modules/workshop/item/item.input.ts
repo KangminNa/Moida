@@ -15,7 +15,7 @@ export class PostInput extends BaseRequest {
   static from(raw: unknown): PostInput {
     return BaseRequest.read(
       raw,
-      (f) => new PostInput(f.uuid('requestId'), f.text('title', 120), f.text('body', 200_000)),
+      (f) => new PostInput(f.requestId(), f.text('title', 120), f.text('body', 200_000)),
     );
   }
 }
@@ -56,7 +56,7 @@ export class LinkInput extends BaseRequest {
       const title = f.optionalText('title', 120);
       if (itemId === null && title === null) f.reject('title', '새 링크에는 제목이 있어야 해요');
       return new LinkInput(
-        f.uuid('requestId'),
+        f.requestId(),
         title,
         itemId,
         {
@@ -126,7 +126,7 @@ export class FromOutputInput extends BaseRequest {
   static from(raw: unknown): FromOutputInput {
     return BaseRequest.read(raw, (f) => {
       const itemId = f.optionalText('itemId', 36) === null ? null : f.uuid('itemId');
-      return new FromOutputInput(f.uuid('requestId'), f.uuid('outputId'), itemId);
+      return new FromOutputInput(f.requestId(), f.uuid('outputId'), itemId);
     });
   }
 }
@@ -171,11 +171,7 @@ export class PenpotImportInput extends BaseRequest {
     return BaseRequest.read(
       body,
       (f) =>
-        new PenpotImportInput(
-          f.uuid('requestId'),
-          f.uuid('fileId'),
-          f.optionalText('note', 300) ?? '',
-        ),
+        new PenpotImportInput(f.requestId(), f.uuid('fileId'), f.optionalText('note', 300) ?? ''),
     );
   }
 }
@@ -193,7 +189,7 @@ export class PenpotApplyInput extends BaseRequest {
   static from(id: string, body: unknown): PenpotApplyInput {
     return BaseRequest.read(
       { ...(body as object), id },
-      (f) => new PenpotApplyInput(f.uuid('id'), f.uuid('requestId'), f.version()),
+      (f) => new PenpotApplyInput(f.uuid('id'), f.requestId(), f.version()),
     );
   }
 }

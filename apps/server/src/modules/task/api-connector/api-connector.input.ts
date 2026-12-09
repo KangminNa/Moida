@@ -27,7 +27,7 @@ export class ProposeApiInput extends BaseRequest {
     return BaseRequest.read(raw, (f) => {
       const source = f.nested('source');
       return new ProposeApiInput(
-        f.uuid('request_id'),
+        f.requestId('request_id'),
         f.text('name', 30),
         f.text('title', 60),
         f.optionalText('note', 1000) ?? '',
@@ -54,7 +54,7 @@ export class ApiRunInput extends BaseRequest {
       raw,
       (f) =>
         new ApiRunInput(
-          f.uuid('request_id'),
+          f.requestId('request_id'),
           f.text('connector', 30),
           f.text('operation', 40),
           f.optionalRecord('input'),
@@ -80,7 +80,7 @@ export class TryApiInput extends BaseRequest {
       (f) =>
         new TryApiInput(
           f.uuid('id'),
-          f.uuid('requestId'),
+          f.requestId(),
           f.text('operation', 40),
           f.optionalRecord('input'),
         ),

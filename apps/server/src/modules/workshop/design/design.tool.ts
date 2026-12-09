@@ -122,7 +122,7 @@ export class RoomDesignKeepTool extends BaseTool {
       shape_id: { type: 'string', minLength: 1, maxLength: 100 },
       title: { type: 'string', minLength: 1, maxLength: DesignKeepInput.TITLE_MAX },
       note: { type: 'string', maxLength: 300 },
-      request_id: { type: 'string', maxLength: 100 },
+      request_id: BaseTool.REQUEST_ID,
     },
     required: ['item_id', 'shape_id', 'title'],
   };
@@ -145,7 +145,7 @@ export class RoomDesignNewTool extends BaseTool {
   readonly readOnly = false;
   readonly inputSchema = {
     properties: {
-      request_id: { type: 'string', format: 'uuid' },
+      request_id: BaseTool.REQUEST_ID,
       name: { type: 'string', minLength: 1, maxLength: DesignNewInput.NAME_MAX },
     },
     required: ['request_id', 'name'],

@@ -38,7 +38,7 @@ export class CreateRoomInput extends BaseRequest {
       raw,
       (f) =>
         new CreateRoomInput(
-          f.uuid('requestId'),
+          f.requestId(),
           f.text('kind', 20),
           f.columns(COLUMNS, ['name']),
           f.optionalText('fromVersionId', 36) === null ? null : f.uuid('fromVersionId'),

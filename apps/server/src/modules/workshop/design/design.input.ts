@@ -87,7 +87,7 @@ export class DesignKeepInput extends BaseRequest {
           f.text('shape_id', 100),
           f.text('title', DesignKeepInput.TITLE_MAX).trim(),
           f.optionalText('note', 300)?.trim() ?? '',
-          f.optionalText('request_id', 100),
+          f.optionalRequestId('request_id'),
         ),
     );
   }
@@ -107,7 +107,7 @@ export class DesignNewInput extends BaseRequest {
   static from(raw: unknown): DesignNewInput {
     return BaseRequest.read(
       raw,
-      (f) => new DesignNewInput(f.uuid('request_id'), f.text('name', DesignNewInput.NAME_MAX)),
+      (f) => new DesignNewInput(f.requestId('request_id'), f.text('name', DesignNewInput.NAME_MAX)),
     );
   }
 }

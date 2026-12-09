@@ -164,6 +164,14 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/rooms/:id/templates': 403,
   'GET /api/templates': 403,
   'GET /api/templates/:id': 403,
+  // Penpot 사본 파일 · 바깥 연결 키 · 설계서 (2026-12-06 ~ 08): 주인만, 바깥 요청은 키 서명만
+  'GET /api/design-files': 403,
+  'GET /api/design-files/:id/open': 403,
+  'GET /api/ext/v1/runs/:id': 401,
+  'GET /api/projects/:id/service-keys': 403,
+  'GET /api/service-keys/:id/runs': 403,
+  'GET /api/service-keys/:id/secrets': 403,
+  'GET /api/work-items/:id/specs': 403,
 };
 
 /** 경로의 :자리를 채울 값. 모두 없는 것이다 (skill 파일만 실제 이름: 있어도 방문자에게는 닫혀 있어야 한다) */

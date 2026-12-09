@@ -64,7 +64,7 @@ export class ScheduleService extends EntityService<Schedule> {
     const now = new Date();
     return this.transaction(async (tx) => {
       const schedules = new ScheduleRepository(tx);
-      const once = new Idempotency(tx, actor.id ?? spaceId, req.requestId, ScheduleService.CREATE);
+      const once = Idempotency.forActor(tx, actor, req.requestId, ScheduleService.CREATE);
       const before = await once.previous();
       if (before) return schedules.load(spaceId, String(before.scheduleId));
       const schedule = await new ScheduleEdit(tx, spaceId, this.mail, this.rooms).open(req, now);

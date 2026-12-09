@@ -4,6 +4,7 @@ import { Chat } from '../chat/chat';
 import type { ReviewTrail } from '../chat/chat.view';
 import { ChatResult, type ChatTurnStateRow } from '../chat/chat-result.policy';
 import { ChatTalk } from '../chat/chat-talk';
+import { ChatWithdraw } from '../chat/chat-withdraw';
 import type { PromptTemplates } from '../skill/prompt-templates';
 import { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
@@ -23,6 +24,8 @@ export class ServiceQueue {
   static readonly PREFIX = 'svc:';
   static readonly SPENT = '이번 달 예산을 다 썼어요';
   static readonly REVOKED = '키를 끊었어요';
+  /** 바깥 요청의 대화를 거둘 때: 카드에 싣지 않은 승인만 (카드는 만들지 않는 대화) */
+  private static readonly UNCARDED = { approvals: 'uncarded', card: false } as const;
   static readonly NEEDS_APPROVAL = '관리자 승인이 필요한 일이라 하지 않았어요';
 
   constructor(private readonly tx: Sql) {}
@@ -74,7 +77,7 @@ export class ServiceQueue {
     if (run === null) return false;
     const keys = new ServiceKeyRepository(this.tx);
     const key = await keys.load(chat.spaceId, run.keyId);
-    await this.withdraw(chat.spaceId, chat.id, now);
+    await new ChatWithdraw(this.tx).openWork(chat.spaceId, chat.id, ServiceQueue.UNCARDED, now);
     const cost = await this.spent(chat.spaceId, key.id, new Date(0), chat.id);
     const text = ChatResult.textOf(turn.result);
     if (turn.status === Task.DONE) run.finish(text, ServiceQueue.unmetOf(trail), cost, now);
@@ -119,7 +122,7 @@ export class ServiceQueue {
   /** 도는 요청 하나를 거둔다 (바깥 서비스의 취소 · 키 끊기): 그 대화의 남은 일 · 승인도 함께 */
   async cancel(run: ServiceRun, now: Date): Promise<void> {
     if (run.chatId !== null && run.status === 'running')
-      await this.withdraw(run.spaceId, run.chatId, now);
+      await new ChatWithdraw(this.tx).openWork(run.spaceId, run.chatId, ServiceQueue.UNCARDED, now);
     run.cancel(now);
     await new ServiceRunRepository(this.tx).save(run);
   }
@@ -135,20 +138,6 @@ export class ServiceQueue {
   /** 이번 달(UTC)의 처음 */
   static monthOf(now: Date): Date {
     return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1));
-  }
-
-  /** 대화의 남은 일과 카드에 싣지 않은 승인을 거둔다 */
-  private async withdraw(spaceId: string, chatId: string, now: Date): Promise<void> {
-    const tasks = new TaskRepository(this.tx);
-    for (const task of await tasks.lockOpenInChat(spaceId, chatId)) {
-      task.cancel(now);
-      await tasks.save(task);
-    }
-    const approvals = new ApprovalRepository(this.tx);
-    for (const action of await approvals.lockUncarded(chatId)) {
-      action.cancel();
-      await approvals.save(action);
-    }
   }
 
   /** 첫 메시지: 지시와 함께 보낸 자료 · 완료 조건 · 하지 말 것 · 답의 모양 (틀 service-request) */

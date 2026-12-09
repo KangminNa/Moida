@@ -24,7 +24,7 @@ export class SaveSkillRevisionInput extends BaseRequest {
       if (!NAME.test(name)) f.reject('name', '스킬 이름이 틀려요');
       return new SaveSkillRevisionInput(
         name,
-        f.uuid('requestId'),
+        f.requestId(),
         Object.fromEntries(f.textMap('files', SkillFiles.FILE_MAX)),
         f.optionalText('note', SaveSkillRevisionInput.NOTE_MAX) ?? '',
         f.integer('version', 0, SaveSkillRevisionInput.VERSION_MAX),

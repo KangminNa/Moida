@@ -12,7 +12,7 @@ paths:
 |---|---|---|
 | `*.api.ts` · `*.tool.ts` | Input 만들기 → Service·Query 메서드 **하나** 호출 → View 돌려주기. 도구의 설명 · 칸 설명은 `<모듈>.tools.ko.json`에 | if로 비즈니스 분기, Repository·SQL 직접 사용, 도구 설명을 코드에 쓰기 |
 | `*.view.ts` | 행을 받아 내보낼 칸을 `toJSON()`에 적기. 보는 사람마다 다르면 View를 나눈다 | 조회, 저장, 행 펼치기(`...row`), 표 인터페이스 타입 말고 다른 import |
-| `*.input.ts` | `static from(raw)`로 모양 검사(`InvalidRequest`). 표의 칸은 `COLUMNS` 한 줄씩, `changes`(`Unchecked<표 행>`: 값 목록 칸도 글자)로 넘긴다 | 의미 검사(도메인의 일), DB |
+| `*.input.ts` | `static from(raw)`로 모양 검사(`InvalidRequest`). 요청 id는 `f.requestId()`(1~200자, 도구는 `BaseTool.REQUEST_ID`). 표의 칸은 `COLUMNS` 한 줄씩, `changes`(`Unchecked<표 행>`: 값 목록 칸도 글자)로 넘긴다 | 의미 검사(도메인의 일), DB |
 | `*.api.test.ts` | 보는 사람별 결과: 방문자 · write 기기(`ApiClient.writeDevice`) · 주인 | 손으로 curl 확인 |
 | `*.service.ts` | 첫 줄 권한 확인(관리 일은 `assertOwner()`, `assertCan(WRITE)`는 write 기기도 통과), 트랜잭션 하나, 불러오기 → 엔티티 메서드 → 저장, 같은 모듈의 Query로 읽기. 하나를 고치면 `EntityService`의 `change` | 판단 로직, 칼럼을 낱개로 넘기기, 다른 Service 호출, 트랜잭션 안 외부 호출, 다른 데이터 묶음의 Repository 사용(예외: vault의 `ChangeService`) |
 | `*.query.ts` | Actor로 공개 범위를 거른 읽기, 행을 View에 넘기기. 표 하나의 읽기는 코어의 조건 규칙(`this.rows` · `row` · `exists`), 표를 잇거나 모으는 그 기능만의 읽기는 `this.sql` | 쓰기, 엔티티 반환, Actor 없는 메서드, 행 손 변환, `drizzle-orm` 직접 import |

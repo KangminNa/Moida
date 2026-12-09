@@ -19,7 +19,7 @@ export class CreateOutputShareInput extends BaseRequest {
       raw,
       (f) =>
         new CreateOutputShareInput(
-          f.uuid('requestId'),
+          f.requestId(),
           f.uuid('outputId'),
           f.integer('days', 1, longest),
         ),

@@ -46,7 +46,7 @@ export class ProposeSettingTool extends BaseTool {
   get inputSchema() {
     return {
       properties: {
-        request_id: { type: 'string', format: 'uuid' },
+        request_id: BaseTool.REQUEST_ID,
         setting: { type: 'string', enum: this.kinds.all().map((k) => k.setting) },
         op: { type: 'string', enum: ['create', 'edit', 'pause', 'resume'] },
         target_id: { type: 'string', format: 'uuid' },

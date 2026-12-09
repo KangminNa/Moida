@@ -15,7 +15,7 @@ export class ProposeSkillTool extends BaseTool {
   override readonly idempotent = true;
   readonly inputSchema = {
     properties: {
-      request_id: { type: 'string', format: 'uuid' },
+      request_id: BaseTool.REQUEST_ID,
       action: { type: 'string', enum: ['write', 'retire'] },
       name: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,39}$' },
       roles: {

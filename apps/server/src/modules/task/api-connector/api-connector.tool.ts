@@ -17,7 +17,7 @@ export class ProposeApiTool extends BaseTool {
   readonly readOnly = false;
   readonly inputSchema = {
     properties: {
-      request_id: { type: 'string', format: 'uuid' },
+      request_id: BaseTool.REQUEST_ID,
       name: { type: 'string', pattern: '^[a-z][a-z0-9-]{1,29}$' },
       title: { type: 'string', maxLength: 60 },
       note: { type: 'string', maxLength: 1000 },
@@ -66,7 +66,7 @@ export class ApiRunTool extends BaseTool {
   readonly readOnly = false;
   readonly inputSchema = {
     properties: {
-      request_id: { type: 'string', format: 'uuid' },
+      request_id: BaseTool.REQUEST_ID,
       connector: { type: 'string', maxLength: 30 },
       operation: { type: 'string', maxLength: 40 },
       input: { type: 'object' },

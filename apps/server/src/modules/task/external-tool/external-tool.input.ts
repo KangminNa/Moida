@@ -64,7 +64,7 @@ export class CreateExternalToolInput extends BaseRequest {
       raw,
       (f) =>
         new CreateExternalToolInput(
-          f.uuid('requestId'),
+          f.requestId(),
           f.text('name', ExternalTool.NAME_MAX),
           {
             title: f.text('title', ExternalTool.TITLE_MAX),
@@ -218,7 +218,7 @@ export class ProposeToolInput extends BaseRequest {
     return BaseRequest.read(
       raw,
       (f) =>
-        new ProposeToolInput(f.uuid('request_id'), f.text('name', ExternalTool.NAME_MAX), {
+        new ProposeToolInput(f.requestId('request_id'), f.text('name', ExternalTool.NAME_MAX), {
           title: f.text('title', ExternalTool.TITLE_MAX),
           url: f.text('url', ExternalToolUrl.MAX),
           header_name: f.optionalText('header_name', 40),
@@ -324,6 +324,6 @@ export class AddPresetInput extends BaseRequest {
   }
 
   static from(key: string, raw: unknown): AddPresetInput {
-    return BaseRequest.read(raw, (f) => new AddPresetInput(key.slice(0, 40), f.uuid('requestId')));
+    return BaseRequest.read(raw, (f) => new AddPresetInput(key.slice(0, 40), f.requestId()));
   }
 }

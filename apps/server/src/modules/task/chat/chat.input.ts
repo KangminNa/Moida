@@ -81,7 +81,7 @@ export class CreateChatInput extends BaseRequest {
       raw,
       (f) =>
         new CreateChatInput(
-          f.text('requestId', 200),
+          f.requestId(),
           f.text('message', Chat.MESSAGE_MAX),
           f.optionalText('goal', Chat.GOAL_MAX),
           f.optionalText('project', 400),
@@ -164,7 +164,7 @@ export class SendChatInput extends BaseRequest {
       (f) =>
         new SendChatInput(
           f.uuid('id'),
-          f.text('requestId', 200),
+          f.requestId(),
           f.version(),
           f.text('message', Chat.MESSAGE_MAX),
           refsOf(f, body),
@@ -248,7 +248,7 @@ export class AskAgentInput extends BaseRequest {
       raw,
       (f) =>
         new AskAgentInput(
-          f.text('request_id', 200),
+          f.requestId('request_id'),
           f.text('message', Chat.MESSAGE_MAX),
           body.chat_id === undefined || body.chat_id === null ? null : f.uuid('chat_id'),
           f.optionalText('goal', Chat.GOAL_MAX),

@@ -19,7 +19,7 @@ export class SaveTranscriptTool extends BaseTool {
   override readonly idempotent = true;
   readonly inputSchema = {
     properties: {
-      request_id: { type: 'string', format: 'uuid' },
+      request_id: BaseTool.REQUEST_ID,
       tool: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,39}$' },
       source_session_id: { type: 'string', maxLength: 200 },
       project: { type: 'string', maxLength: 100 },

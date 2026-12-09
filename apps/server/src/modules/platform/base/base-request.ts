@@ -46,6 +46,8 @@ export type ColumnReaders<R> = {
 export class RequestFields {
   private static readonly UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
   private static readonly VERSION_MAX = 2_147_483_647;
+  /** request_id의 길이 한도. MCP 도구 모양은 `BaseTool.REQUEST_ID` */
+  static readonly REQUEST_ID_MAX = 200;
   private readonly source: Readonly<Record<string, unknown>>;
 
   constructor(
@@ -73,6 +75,16 @@ export class RequestFields {
     return value === undefined || value === null || value === ''
       ? null
       : this.text(name, maxLength);
+  }
+
+  /** 같은 요청을 한 번만 반영하는 열쇠 (request_id): 1~200자 글자. 형식은 묻지 않는다 (uuid든 "chat:…"든) */
+  requestId(name = 'requestId'): string {
+    return this.text(name, RequestFields.REQUEST_ID_MAX);
+  }
+
+  /** 없어도 되는 request_id (같은 요청을 가리지 않는 길이 있는 도구) */
+  optionalRequestId(name = 'requestId'): string | null {
+    return this.optionalText(name, RequestFields.REQUEST_ID_MAX);
   }
 
   uuid(name: string): string {

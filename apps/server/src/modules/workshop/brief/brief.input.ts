@@ -15,8 +15,7 @@ export class BriefAddInput extends BaseRequest {
   static from(raw: unknown): BriefAddInput {
     return BaseRequest.read(
       raw,
-      (f) =>
-        new BriefAddInput(f.text('requestId', 200), f.text('section', 20), f.text('body', 600)),
+      (f) => new BriefAddInput(f.requestId(), f.text('section', 20), f.text('body', 600)),
     );
   }
 }
@@ -70,7 +69,7 @@ export class BriefWorkInput extends BaseRequest {
               reason: e.optionalText('reason', 600),
             }));
       if (add.length === 0 && end.length === 0) f.reject('add', 'add나 end 중 하나는 있어야 해요');
-      return new BriefWorkInput(f.text('request_id', 200), add, end);
+      return new BriefWorkInput(f.requestId('request_id'), add, end);
     });
   }
 }

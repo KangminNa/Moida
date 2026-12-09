@@ -94,12 +94,7 @@ export class WorkItemSpecService extends BaseService {
     actor.assertOwner();
     const spaceId = actor.requireSpace();
     return this.transaction(async (tx) => {
-      const once = new Idempotency(
-        tx,
-        actor.id ?? spaceId,
-        req.requestId,
-        WorkItemSpecService.OWNER,
-      );
+      const once = Idempotency.forActor(tx, actor, req.requestId, WorkItemSpecService.OWNER);
       const specs = new WorkItemSpecRepository(tx);
       const before = await once.previous();
       if (before) return (await specs.load(spaceId, String(before.id))).view();

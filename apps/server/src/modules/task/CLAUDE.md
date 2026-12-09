@@ -12,7 +12,7 @@
 | `external-tool/` | 원격 · 로컬 MCP 커넥터(`ExternalTool`, `LocalMcp`): 토큰 잠금, 연결 확인 일 `tool_check`, 도구 바뀜 감지, OAuth 로그인(`OAuthLogin` · `OAuthLoginService`), GitHub 자격(`GithubCredential`), 추천 커넥터 |
 | `api-connector/` | MCP 없는 REST API를 정의서로 붙이기(`ApiConnector` · `ApiSpec`, MCP `propose_api` · `api_run`), 키 잠금, 부르기(`ApiCall`)의 하루 한도 · 승인 |
 | `tool-finder/` | 공식 MCP 레지스트리에서 찾기 (`find_tool`, 붙이지 않음) |
-| `chat/` | 대화(`Chat` · `ChatTalk`): 회차 · 덧붙인 말 · 소식(`ChatUpdates`) · 결과 카드(`ChatResult`) · 검토 루프(`ReviewLoop` · `ModaCheck`) · 시안(`TurnDrafts`) · 목표 확인(`TurnBrief`) · 받을 것(`TurnDeliver`) · 중간 판단(`DecisionNote`) · 회원의 대화(`RoomTalk`) · 휴지통 |
+| `chat/` | 대화(`Chat` · `ChatTalk`): 회차 · 덧붙인 말 · 소식(`ChatUpdates`) · 결과 카드(`ChatResult`) · 검토 루프(`ReviewLoop` · `ModaCheck`) · 시안(`TurnDrafts`) · 목표 확인(`TurnBrief`) · 받을 것(`TurnDeliver`) · 중간 판단(`DecisionNote`) · 회원의 대화(`RoomTalk`) · 거두기(`ChatWithdraw`) · 휴지통 |
 | `verdict/` | 검토 판정 기록과 성적표 (`Verdict`) |
 | `setting-change/` | 대화로 설정 바꾸기 (`get_settings` · `propose_setting`, `SettingChanges`) |
 | `schedule/` | 스케줄 · 자동화 레시피 · 건강 검사 (`Schedule` · `SchedulePolicy`) |
@@ -125,6 +125,7 @@ platform. 앱 · 커뮤니티를 묻던 platform `Lookups`(`app` · `task-rows` 
 
 ## 지켜야 할 것
 - 열린 상태(queued · running · waiting) · 끝난 상태(done · failed · cancelled)의 목록은 `TaskStates`(`task/task-states.policy.ts`)의 `OPEN` · `FINISHED` · `isOpen` · `isFinished`만 쓴다. SQL은 `status = ANY(${[...TaskStates.OPEN]}::text[])` (2026-12-09)
+- 대화의 끝나지 않은 일 거두기는 `ChatWithdraw.openWork` 한 곳이다 (관리자의 멈춤 · 휴지통은 카드까지, 요청 예산 · 검토 루프의 고치기 · 바깥 요청은 카드를 남긴다, 2026-12-09). 새 거두기를 따로 쓰지 않는다
 - 상태는 set으로 바꾸지 않는다. 메서드마다 어느 상태에서 올 수 있는지 적는다 (`Task.move(from, to)`): 상태 쌍만 보면 `lease()`가 결재 대기를 가로챌 수 있다
 - `.view.ts`는 표 인터페이스(`task.tables.ts`)의 타입만 import한다 (`pnpm check`가 막는다). 웹이 `import type`으로 가져온다
 - 주인의 일은 `actor.assertOwner()`로 묻는다. `assertCan(WRITE)`로 물으면 write 권한을 가진 기기가 결재할 수 있다

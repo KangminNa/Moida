@@ -32,10 +32,7 @@ export class CreateServiceKeyInput extends BaseRequest {
     return BaseRequest.read(
       columnsOf(raw),
       (f) =>
-        new CreateServiceKeyInput(
-          f.uuid('requestId'),
-          f.columns(COLUMNS, ['label', 'budget_micros']),
-        ),
+        new CreateServiceKeyInput(f.requestId(), f.columns(COLUMNS, ['label', 'budget_micros'])),
     );
   }
 }

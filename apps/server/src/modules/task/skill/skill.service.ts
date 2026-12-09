@@ -42,7 +42,7 @@ export class SkillService extends EntityService<Skill> {
     const now = new Date();
     return this.transaction(async (tx) => {
       const skills = new SkillRepository(tx);
-      const once = new Idempotency(tx, actor.id ?? spaceId, req.requestId, SkillService.SAVE);
+      const once = Idempotency.forActor(tx, actor, req.requestId, SkillService.SAVE);
       const before = await once.previous();
       if (before) return skills.load(spaceId, String(before.skillId));
       const found = await skills.lockByName(spaceId, req.name);

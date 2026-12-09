@@ -32,7 +32,7 @@ export class CreateWorkItemInput extends BaseRequest {
       const chat = f.optionalText('chatId', 36);
       return new CreateWorkItemInput(
         f.uuid('projectId'),
-        f.uuid('requestId'),
+        f.requestId(),
         chat === null ? null : f.uuid('chatId'),
         {
           ...f.columns(COLUMNS),
@@ -130,7 +130,7 @@ export class AdvanceWorkItemInput extends BaseRequest {
       const stages = f.optionalTextList('stages', 7, 20);
       const to = f.optionalText('to', 20);
       return new AdvanceWorkItemInput(
-        f.text('request_id', 100),
+        f.requestId('request_id'),
         f.uuid('work_item_id'),
         {
           ...(stages === null ? {} : { stages }),
@@ -160,7 +160,7 @@ export class WorkItemRequestedInput extends BaseRequest {
       raw,
       (f) =>
         new WorkItemRequestedInput(
-          f.text('requestId', 200),
+          f.requestId(),
           f.uuid('projectId'),
           f.uuid('roomId'),
           f.text('title', 200),

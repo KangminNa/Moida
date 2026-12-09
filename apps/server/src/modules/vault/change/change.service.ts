@@ -50,7 +50,7 @@ export class ChangeService extends BaseService {
       const sets = new ChangeRepository(tx);
       const once = jobId
         ? null
-        : new Idempotency(tx, actor.id ?? spaceId, req.requestId, ChangeService.SUBMIT);
+        : Idempotency.forActor(tx, actor, req.requestId, ChangeService.SUBMIT);
       const first = await ChangeService.firstResult(sets, spaceId, jobId, once);
       if (first) return first;
       const now = new Date();
@@ -92,7 +92,7 @@ export class ChangeService extends BaseService {
       const sets = new ChangeRepository(tx);
       const targets = new TargetRepository(tx, spaceId);
       const once = req.requestId
-        ? new Idempotency(tx, actor.id ?? spaceId, req.requestId, ChangeService.EDIT)
+        ? Idempotency.forActor(tx, actor, req.requestId, ChangeService.EDIT)
         : null;
       const first = await ChangeService.firstResult(sets, spaceId, null, once);
       if (first) {

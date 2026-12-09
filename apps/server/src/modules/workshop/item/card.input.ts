@@ -24,7 +24,7 @@ export class CardInput extends BaseRequest {
       raw,
       (f) =>
         new CardInput(
-          f.uuid('requestId'),
+          f.requestId(),
           null,
           f.text('title', ItemFiles.NAME_MAX),
           f.uuid('templateId'),
@@ -39,7 +39,7 @@ export class CardInput extends BaseRequest {
     return BaseRequest.read({ ...(raw as object), itemId }, (f) => {
       const templateId = f.optionalText('templateId', 36) === null ? null : f.uuid('templateId');
       return new CardInput(
-        f.uuid('requestId'),
+        f.requestId(),
         f.uuid('itemId'),
         null,
         templateId,

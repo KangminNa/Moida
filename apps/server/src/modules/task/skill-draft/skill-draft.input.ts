@@ -20,7 +20,7 @@ export class ProposeSkillInput extends BaseRequest {
       if (sourceUrl !== null && !/^https?:\/\/\S+$/.test(sourceUrl))
         f.reject('source_url', 'http(s) 주소예요');
       return new ProposeSkillInput({
-        requestId: f.uuid('request_id'),
+        requestId: f.requestId('request_id'),
         action: f.optionalText('action', 10) ?? 'write',
         name: f.text('name', 40),
         roles,

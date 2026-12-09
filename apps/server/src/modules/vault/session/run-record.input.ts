@@ -36,7 +36,7 @@ export class SaveRunRecordInput extends BaseRequest {
         f.reject('memo_by', `${RUN_MEMO_WRITTEN_BY.join(' · ')} 중 하나예요`);
       return new SaveRunRecordInput(
         f.uuid('task_id'),
-        f.uuid('request_id'),
+        f.requestId('request_id'),
         f.optionalText('transcript', AgentRunRecord.TRANSCRIPT_MAX) ?? '',
         f.text('memo', AgentRunRecord.MEMO_MAX),
         ValueList.has(RUN_MEMO_WRITTEN_BY, by) ? by : 'runner',

@@ -33,7 +33,7 @@ export class CreateProjectInput extends BaseRequest {
       raw,
       (f) =>
         new CreateProjectInput(
-          f.uuid('requestId'),
+          f.requestId(),
           {
             ...f.columns(COLUMNS),
             name: f.text('name', Project.NAME_MAX),
@@ -74,7 +74,7 @@ export class RequestProjectMapInput extends BaseRequest {
   static from(id: string, raw: unknown): RequestProjectMapInput {
     return BaseRequest.read(
       { ...(raw as object), id },
-      (f) => new RequestProjectMapInput(f.uuid('id'), f.uuid('requestId')),
+      (f) => new RequestProjectMapInput(f.uuid('id'), f.requestId()),
     );
   }
 }

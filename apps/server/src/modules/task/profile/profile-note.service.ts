@@ -31,7 +31,7 @@ export class ProfileNoteService extends EntityService<ProfileNote> {
     const spaceId = actor.requireSpace();
     return this.transaction(async (tx) => {
       const notes = new ProfileNoteRepository(tx);
-      const once = new Idempotency(tx, actor.id ?? spaceId, req.requestId, ProfileNoteService.ADD);
+      const once = Idempotency.forActor(tx, actor, req.requestId, ProfileNoteService.ADD);
       const before = await once.previous();
       if (before) return notes.load(spaceId, String(before.noteId));
       const note = ProfileNote.open(

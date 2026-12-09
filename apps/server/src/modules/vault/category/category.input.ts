@@ -24,7 +24,7 @@ export class CreateCategoryInput extends BaseRequest {
     return BaseRequest.read(
       raw,
       (f) =>
-        new EditInput(f.uuid('requestId'), MESSAGE, [
+        new EditInput(f.requestId(), MESSAGE, [
           new CategoryCreateOp(1, null, {
             name: f.text('name', Category.NAME_MAX),
             ...f.columns(COLUMNS),
