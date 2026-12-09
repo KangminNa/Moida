@@ -178,6 +178,7 @@ describe('프로젝트 판', () => {
         ['browser', ['조사']],
         ['design', ['시안']],
         ['code', []],
+        ['video', []],
       ],
     );
     const [draft] = b.lanes[1].rooms;
@@ -198,7 +199,7 @@ describe('프로젝트 판', () => {
     const empty = ok(await board(randomUUID()));
     assert.deepEqual(
       empty.lanes.map((l: Json) => l.rooms.length),
-      [0, 0, 0],
+      [0, 0, 0, 0],
     );
     assert.deepEqual(empty.flow, []);
     assert.deepEqual(empty.outputs, []);

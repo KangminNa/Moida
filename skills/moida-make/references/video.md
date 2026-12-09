@@ -3,9 +3,26 @@
 두 가지 일이 있다. **새로 만들기**(장면 그림에 시간과 자막을 넣어 이어 붙인다)와 **받은 영상 편집**(재료로 받은 영상을 자르고 · 붙이고 · 크기를 바꾸고 · 자막 · 소리를 고친다, 아래 "받은 영상 편집").
 음성을 만들거나(내레이션) 음성을 글자로 바꾸는 도구는 없다.
 
+## 콘티 먼저
+
+그리기 전에 `storyboard.md`(작업 폴더, 결과물 아님)에 장면마다 한 줄: 번호 · 길이 · 화면에 보일 것 · 자막 · 넘어가는 방식.
+전체 길이는 요청에 맞추고, 장면 하나에 말 하나만 둔다. 콘티와 다르게 만들었으면 끝 요약에 까닭을 적는다.
+
 ## 장면 그리기
 
-슬라이드로 장면을 만들고 PNG로 그린다 (references/slides.md). 1920×1080에 맞춘다.
+장면은 HTML로 그리는 것이 기본이다: 글꼴 · 색 · 배치를 디자인 결과물(받은 시안 · 토큰)과 맞추기 쉽다.
+장면마다 `scenes/s-01.html`(1920×1080, 바깥 주소 없이 글꼴 · 그림은 폴더 안 파일로)을 만들고 Chromium으로 찍는다:
+
+```bash
+mkdir -p frames
+for f in scenes/s-*.html; do
+  chromium --headless --no-sandbox --hide-scrollbars --window-size=1920,1080 \
+    --screenshot="frames/$(basename "$f" .html).png" "file://$PWD/$f"
+done
+```
+
+찍은 PNG 몇 장을 Read로 보고 글자가 잘리거나 넘치지 않았는지 확인한다.
+슬라이드(.pptx)를 받았거나 문서 같은 장면이면 슬라이드로 그려도 된다 (references/slides.md):
 
 ```bash
 mkdir -p frames
@@ -29,6 +46,23 @@ file 'frames/s-02.png'
 ffmpeg -y -f concat -safe 0 -i scenes.txt \
   -vf "fps=30,format=yuv420p" -c:v libx264 -preset medium -crf 23 -movflags +faststart 영상.mp4
 ```
+
+### 넘어가기 · 움직임
+
+장면 사이를 부드럽게 넘기려면 `xfade`(앞 장면 길이 - 겹칠 길이가 offset), 정지 그림에 천천히 다가가는 움직임은 `zoompan`:
+
+```bash
+# 두 장면(각 5초)을 0.5초 겹쳐 페이드로
+ffmpeg -y -loop 1 -t 5 -i frames/s-01.png -loop 1 -t 5 -i frames/s-02.png \
+  -filter_complex "[0][1]xfade=transition=fade:duration=0.5:offset=4.5,fps=30,format=yuv420p" \
+  -c:v libx264 -crf 23 -movflags +faststart 둘.mp4
+# 한 장면을 5초 동안 조금씩 확대 (d = 초 × fps)
+ffmpeg -y -loop 1 -i frames/s-01.png -vf "zoompan=z='min(zoom+0.0008,1.1)':d=150:s=1920x1080:fps=30,format=yuv420p" \
+  -t 5 -c:v libx264 -crf 23 확대.mp4
+```
+
+장면이 많으면 장면마다 짧은 mp4를 만들고 마지막에 concat으로 잇는다 (xfade 사슬은 길어지면 틀리기 쉽다).
+배경 음악 · 효과음은 재료로 받은 파일만 `amix`로 섞는다 (아래 "소리").
 
 ## 자막
 
@@ -186,3 +220,6 @@ ffmpeg -y -i 원본.mp4 -i 로고.png -filter_complex "[0:v][1:v]overlay=W-w-40:
 - 몇 장면을 그림으로 뽑아 Read로 본다: `ffmpeg -y -ss 3 -i 영상.mp4 -frames:v 1 check.png`
 - 결과물은 100MB까지다. 넘으면 `-crf`를 올리거나(26~28) 해상도를 1280×720으로 낮춘다.
 - 결과물 폴더에는 최종 mp4만 둔다 (자막을 구웠으면 자막판만). 받은 원본 · 중간 파일 · 장면표는 두지 않는다.
+- 브라우저가 바로 트는 모양으로 낸다: `-c:v libx264 -pix_fmt yuv420p -movflags +faststart`, 가로 · 세로는 짝수.
+  러너가 끝난 뒤 outputs의 mp4 · webm을 ffprobe로 다시 본다: 열리지 않거나 화면 · 길이가 없으면 되돌려 받고, 코덱 · 화소 형식 · 홀수 크기는 한 번 고치라고 돌려받는다.
+- 일이 영상 작업에 묶여 있으면(지시문의 작업 종류가 영상) 러너가 올린 mp4를 맡긴 쪽(Moda 에이전트)이 `room_put { output_id }`로 그 작업의 영상 버전으로 쌓는다. 끝 요약에는 콘티의 장면 수 · 전체 길이 · 콘티와 달라진 점만 적는다.

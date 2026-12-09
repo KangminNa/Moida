@@ -23,6 +23,7 @@ import { SandboxRoom } from './sandbox-room';
 import type { SandboxStage } from './sandbox-stage';
 import { ShotBundle } from './shot-bundle';
 import { StageCheck } from './stage-check';
+import { VideoCheck } from './video-check';
 
 // 만들기 작업의 앞뒤 (결과물 2차). 칸 안에서 AI가 셸로 PPT · 문서 · 영상을 만들어 outputs/에 두면 JobRun이 결과물로 올린다.
 //   앞: 자리 → 재료 결과물을 표로 받아 inputs/에(러너) → 빈 작업 폴더 · 재료를 agent에게
@@ -171,6 +172,8 @@ export class MakeStage implements SandboxStage {
     const design = DesignCheck.check(bundle.entries(new Set(bundle.made)), bundle.entries());
     if (design) checks.push(design);
     checks.push(...(await new ResultShots(this.agent, this.room).checks(bundle, signal, note)));
+    // 영상(mp4 · webm)은 ffprobe로 열리는지 · 브라우저가 트는 모양인지 (영상 작업, 2026-12-09)
+    checks.push(...(await new VideoCheck(this.agent, this.room).checks(names, signal)));
     // 앱의 동작 테스트는 앱 저장소 CI의 Playwright Test와 테스트 에이전트가 한다 (Moida 2 S2, docs/운영.md 9장): 러너 앱 QA는 없앴다
     return checks;
   }

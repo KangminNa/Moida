@@ -167,6 +167,9 @@ export class Item extends TableEntity<ItemRow, ItemNew> {
   ): void {
     if (this.row.kind === 'post' || this.row.kind === 'penpot' || this.row.kind === 'card')
       this.assertKind('file');
+    // 영상 결과물의 판은 늘 영상 (2026-12-09, 작업장.md 21장)
+    if (this.row.kind === 'video' && !blob.mime.startsWith('video/'))
+      throw new RuleViolation('영상 결과물에는 영상만 쌓아요').because('item_kind');
     this.revise(
       n,
       { blob_hash: blob.hash, mime: blob.mime, bytes: blob.size, output_id: outputId },

@@ -7,6 +7,7 @@ export const ROOM_KIND_LABELS: Record<Room['kind'], string> = {
   design: '디자인',
   code: '코드',
   browser: '브라우저',
+  video: '영상',
 };
 
 export const ITEM_KIND_LABELS: Record<Item['kind'], string> = {
@@ -16,6 +17,7 @@ export const ITEM_KIND_LABELS: Record<Item['kind'], string> = {
   penpot: 'Penpot',
   card: '카드뉴스',
   link: '링크',
+  video: '영상',
 };
 
 export const BY_LABELS: Record<Item['byKind'], string> = {
@@ -39,15 +41,18 @@ export const LINK_STATE_LABELS: Record<string, string> = {
   failed: '실패',
 };
 
-/** HTML 시안은 디자인 작업에만 (서버 ItemFiles) */
+/** HTML 시안은 디자인 작업에만, 영상(mp4 · webm)은 영상 작업에만 (서버 ItemFiles) */
 export const FILE_ACCEPT: Record<Room['kind'], string> = {
   blog: FILE_BASE,
   design: `${FILE_BASE},.html,.htm`,
   code: FILE_BASE,
   browser: FILE_BASE,
+  video: `${FILE_BASE},.mp4,.webm`,
 };
-/** 파일 하나 20MB · 작업 2GB (서버 ItemFiles) */
-export const FILE_MAX_MB = 20;
+/** 파일 하나 20MB(영상 작업은 100MB) · 작업 2GB (서버 ItemFiles.fileMax) */
+export function fileMaxMb(kind: Room['kind']): number {
+  return kind === 'video' ? 100 : 20;
+}
 
 /** 기억의 칸 (서버 workshop.brief_lines.section, 이 차례로 그린다) */
 export const BRIEF_SECTION_LABELS: Record<BriefLine['section'], string> = {

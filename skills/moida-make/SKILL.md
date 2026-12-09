@@ -48,7 +48,7 @@ description: 코드 러너 칸에서 발표 · 표 · 문서 · 도표 · 영상
 | 슬라이드 (.pptx) | `python3` + python-pptx | [references/slides.md](references/slides.md) |
 | 문서 (.docx · .pdf) · 표 (.xlsx) | python-docx · openpyxl · LibreOffice | [references/documents.md](references/documents.md) |
 | 도표 · 그림 (.png) | matplotlib · Pillow | [references/documents.md](references/documents.md) |
-| 영상 (.mp4) | ffmpeg (+ 슬라이드를 그린 PNG) | [references/video.md](references/video.md) |
+| 영상 (.mp4) | ffmpeg (+ HTML 장면을 Chromium으로 찍은 PNG, 콘티 먼저) | [references/video.md](references/video.md) |
 | 받은 영상 편집 (자르기 · 무음 빼기 · 세로로 · 자막 · 소리) | ffmpeg · ffprobe | [references/video.md](references/video.md)의 "받은 영상 편집" |
 | 웹 페이지 (index.html) | 손으로 쓰는 HTML · CSS · JS | [references/page.md](references/page.md) |
 | 화면의 디자인 (웹 페이지) | 디자인 문서 + 토큰 + 체크리스트 | [references/design.md](references/design.md) |

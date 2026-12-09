@@ -1,4 +1,4 @@
-import { FILE_ACCEPT, FILE_MAX_MB } from './labels';
+import { FILE_ACCEPT, fileMaxMb } from './labels';
 import type { Item, Room } from './types';
 
 // 결과물 보드에 놓거나 붙여 넣은 파일 (F안): 형식 · 크기를 올리기 전에 본다 (서버 ItemFiles가 다시 본다).
@@ -16,7 +16,8 @@ export function carriesFiles(data: DataTransfer | null): boolean {
 
 /** 이 작업에 올리지 못하는 까닭 (올릴 수 있으면 null) */
 export function fileProblem(file: File, kind: Room['kind']): string | null {
-  if (file.size > FILE_MAX_MB * 1024 * 1024) return `파일 하나는 ${FILE_MAX_MB}MB까지예요`;
+  const max = fileMaxMb(kind);
+  if (file.size > max * 1024 * 1024) return `파일 하나는 ${max}MB까지예요`;
   const dot = file.name.lastIndexOf('.');
   const ext = dot < 0 ? '' : file.name.slice(dot).toLowerCase();
   return FILE_ACCEPT[kind].split(',').includes(ext)

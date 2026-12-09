@@ -95,9 +95,10 @@ export class ItemService extends BaseService {
   ): Promise<ItemView> {
     const seat = await this.rooms.seat(actor, roomId, true);
     ItemFiles.assertName(req.name);
-    ItemFiles.assertLength(length);
+    ItemFiles.assertLength(length, seat.room.kind);
     let kind: ItemRow['kind'] = 'file';
-    const blob = await this.blobs.saveStream(body, ItemFiles.FILE_MAX, (head) => {
+    const max = ItemFiles.fileMax(seat.room.kind);
+    const blob = await this.blobs.saveStream(body, max, (head) => {
       const [k, mime] = ItemFiles.kindOf(req.name, FileSniff.mimeOf(head), seat.room.kind);
       kind = k;
       return mime;
@@ -115,7 +116,7 @@ export class ItemService extends BaseService {
     const output = (await this.outputs.blobOf(actor, req.outputId)).toJSON();
     const free = await this.blobs.freeBytes();
     const spaceId = seat.room.space_id;
-    const kind = ItemFiles.outputKind(output.name, seat.room.kind);
+    const kind = ItemFiles.outputKind(output.name, output.mime, seat.room.kind);
     const title = output.name.slice(0, ItemFiles.NAME_MAX);
     const once = (tx: Sql) => new Idempotency(tx, spaceId, req.requestId, ItemService.OUTPUT);
     const id = await this.keep(seat, kind, title, req.itemId, output, output.id, '', free, once);
@@ -147,7 +148,7 @@ export class ItemService extends BaseService {
         throw new RuleViolation('결과물은 에이전트의 일에서만 올려요').because('room_output');
       const output = (await this.work.outputOf(actor, req.outputId)).toJSON();
       const free = await this.blobs.freeBytes();
-      const kind = ItemFiles.outputKind(output.name, seat.room.kind);
+      const kind = ItemFiles.outputKind(output.name, output.mime, seat.room.kind);
       const title = (req.title ?? output.name).slice(0, ItemFiles.NAME_MAX);
       const id = await this.keep(
         seat,

@@ -54,8 +54,8 @@ export function HandoffPanel({ room }: { room: Room }) {
     .filter((r) => r.projectId === room.projectId && r.id !== room.id && !r.archived)
     .map((r) => ({ id: r.id, name: r.name, kind: r.kind }));
   const kinds: Room['kind'][] = project?.repoId
-    ? ['design', 'browser', 'code']
-    : ['design', 'browser'];
+    ? ['design', 'browser', 'code', 'video']
+    : ['design', 'browser', 'video'];
   const d = handoffs.data;
 
   return (

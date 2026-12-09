@@ -19,7 +19,7 @@ const COLUMNS: ColumnReaders<RoomRow> = {
 };
 
 /**
- * 만들기 { requestId, kind: design · code · browser, name, goal?, projectId?, siteId?, fromVersionId?, handoffNote? }.
+ * 만들기 { requestId, kind: design · code · browser · video, name, goal?, projectId?, siteId?, fromVersionId?, handoffNote? }.
  * fromVersionId: 같은 프로젝트의 다른 작업 판 하나를 열면서 넘긴다 (H 넘겨주기, docs/작업장.md 18.3)
  */
 export class CreateRoomInput extends BaseRequest {

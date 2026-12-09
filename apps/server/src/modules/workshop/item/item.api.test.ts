@@ -132,6 +132,29 @@ describe('결과물 · 판', () => {
     assert.doesNotMatch(String(view.headers.get('content-security-policy')), /allow-same-origin/);
   });
 
+  test('영상 작업: mp4는 결과물 종류 video로 바로 재생, 영상 결과물에는 영상만 쌓고 다른 작업은 영상을 받지 않는다', async () => {
+    const mp4 = Buffer.concat([
+      Buffer.from('\x00\x00\x00\x18ftypmp42\x00\x00', 'latin1'),
+      Buffer.alloc(64),
+    ]);
+    const v = await room('video');
+    assert.equal(v.kind, 'video');
+    const clip = await upload(v.id, owner, '소개.mp4', mp4);
+    assert.equal(clip.status, 201, JSON.stringify(clip.json));
+    assert.equal(clip.json.kind, 'video');
+    const url = `${api.baseUrl}/api/room-versions/${clip.json.versions[0].id}/file`;
+    const played = await fetch(url, { headers: { cookie: owner.header } });
+    assert.equal(played.headers.get('content-type'), 'video/mp4');
+    assert.match(String(played.headers.get('content-disposition')), /^inline/);
+    const png = await upload(v.id, owner, '그림.png', PNG, clip.json.id);
+    assert.equal(png.status, 422);
+    assert.equal(png.json.reason, 'item_kind');
+    const other = await room('design');
+    const refused = await upload(other.id, owner, '소개.mp4', mp4);
+    assert.equal(refused.status, 422);
+    assert.equal(refused.json.reason, 'file_type');
+  });
+
   test('내 결과물 가져오기: 주인만, 같은 파일을 가리킨다', async () => {
     const r = await room();
     const res = await fetch(

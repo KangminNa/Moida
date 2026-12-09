@@ -19,6 +19,7 @@ const KIND_PICKS: readonly { kind: Room['kind']; note: string }[] = [
   { kind: 'design', note: '글 · 카드뉴스 · Penpot · 시안을 버전으로' },
   { kind: 'code', note: '저장소 프로젝트의 일감 · PR과 미리 보기를 버전으로' },
   { kind: 'browser', note: '서버 브라우저의 사이트 하나를 다루는 대화' },
+  { kind: 'video', note: 'ffmpeg로 만든 영상(mp4)을 버전으로' },
 ];
 
 // 작업 목록 (docs/작업장.md 12.8, F안): 독 › 내 작업 › 작업. 프로젝트 칩으로 거르고, 카드를 누르면 작업 하나.

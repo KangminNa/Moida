@@ -18,7 +18,7 @@ export class Room extends TableEntity<RoomRow, RoomNew> {
   /** 새로 열린 작업 (C): 코드 작업이면 task가 그 프로젝트의 일감을 만든다 */
   static readonly OPENED = 'workshop.room.opened';
   /** 새로 만들 수 있는 종류 (C-D2). blog는 옛 작업의 값으로만 */
-  static readonly OPEN_KINDS: readonly RoomKind[] = ['design', 'code', 'browser'];
+  static readonly OPEN_KINDS: readonly RoomKind[] = ['design', 'code', 'browser', 'video'];
   /** 회고는 급하지 않다: 검토(-3)보다 뒤 */
   private static readonly RETRO_PRIORITY = -5;
 
@@ -55,7 +55,9 @@ export class Room extends TableEntity<RoomRow, RoomNew> {
   ): Room {
     const kind = Room.OPEN_KINDS.find((k) => k === fields.kind);
     if (!kind)
-      throw new RuleViolation('종류는 design · code · browser 중 하나예요').because('room_kind');
+      throw new RuleViolation('종류는 design · code · browser · video 중 하나예요').because(
+        'room_kind',
+      );
     const room = new Room(
       {
         id: BaseEntity.newId(),

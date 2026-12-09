@@ -1,6 +1,6 @@
 # Moida 작업 규칙
 
-내 서버 하나에서 도는 Personal AI OS. Moda 에이전트가 디자인(Penpot) · 코드 · 영상(HyperFrames) 팀을 굴려 프로젝트를 만든다.
+내 서버 하나에서 도는 Personal AI OS. Moda 에이전트가 디자인(Penpot) · 코드 · 영상(ffmpeg) 팀을 굴려 프로젝트를 만든다.
 배경·범위·단계·결정은 [docs/기획서.md](docs/기획서.md),
 DB는 [docs/테이블설계.md](docs/테이블설계.md), 서버 코드 구조는 [docs/객체설계.md](docs/객체설계.md), API는 [docs/API설계.md](docs/API설계.md).
 진행 중인 리팩토링과 남은 일은 [docs/리팩토링계획.md](docs/리팩토링계획.md) (13장이 지금 상태).

@@ -14,6 +14,7 @@ const ROOM_KINDS: Readonly<Record<string, string>> = {
   design: '디자인',
   code: '코드',
   browser: '브라우저',
+  video: '영상',
   blog: '블로그',
 };
 
@@ -25,6 +26,7 @@ const ITEM_KINDS: Readonly<Record<string, string>> = {
   penpot: 'Penpot',
   card: '카드뉴스',
   link: '링크',
+  video: '영상',
 };
 
 /** 템플릿 종류 (서버 workshop.templates.kind) */

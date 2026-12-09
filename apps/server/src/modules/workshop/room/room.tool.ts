@@ -39,7 +39,7 @@ export class RoomOpenTool extends BaseTool {
     properties: {
       request_id: BaseTool.REQUEST_ID,
       project_id: { type: 'string', format: 'uuid' },
-      kind: { type: 'string', enum: ['design', 'code', 'browser'] },
+      kind: { type: 'string', enum: ['design', 'code', 'browser', 'video'] },
       name: { type: 'string', maxLength: 200 },
       goal: { type: 'string', maxLength: 2000 },
       site_id: { type: 'string', format: 'uuid' },

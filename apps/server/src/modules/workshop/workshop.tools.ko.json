@@ -152,7 +152,7 @@
     "input": {
       "request_id": "요청마다 새로 만드는 값. 같은 값으로 다시 보내면 처음 연 작업을 돌려준다",
       "project_id": "작업을 둘 프로젝트 id",
-      "kind": "design · code · browser",
+      "kind": "design · code · browser · video (영상: ffmpeg로 만든 mp4를 room_put의 output_id로 쌓는다)",
       "name": "작업 이름 (200자까지)",
       "goal": "작업의 목표 한두 줄 (2000자까지)",
       "site_id": "브라우저 작업이면 다룰 사이트 id (선택)",

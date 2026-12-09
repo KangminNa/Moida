@@ -4,7 +4,7 @@ import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { OutboxWorker } from '../../platform';
 
-// 작업 (docs/작업장.md 12.4 · 17장): 관리자만 만들고 고치고 보관한다. 종류(design · code · browser)는 만들 때 정하고 바꾸지 않는다.
+// 작업 (docs/작업장.md 12.4 · 17장): 관리자만 만들고 고치고 보관한다. 종류(design · code · browser · video)는 만들 때 정하고 바꾸지 않는다.
 // 방문자는 관리 길에 닿지 않는다
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
@@ -41,7 +41,7 @@ describe('작업', () => {
   test('틀린 종류 · 빈 이름 · 없는 프로젝트', async () => {
     const bad = await api.request('POST', '/api/rooms', owner, {
       requestId: randomUUID(),
-      kind: 'video',
+      kind: 'audio',
       name: '영상',
     });
     assert.equal(bad.status, 422, bad.text);

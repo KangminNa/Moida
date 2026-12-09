@@ -1,7 +1,7 @@
 'use client';
 
 import { useId, useState } from 'react';
-import { FILE_ACCEPT, FILE_MAX_MB } from './labels';
+import { FILE_ACCEPT, fileMaxMb } from './labels';
 import type { Room } from './types';
 
 // 파일 고르기 단추 (작업의 파일 · 시안 올리기): 형식은 작업 종류에 맞게, 크기는 서버 한도(20MB)를 넘기 전에 막는다.
@@ -34,8 +34,8 @@ export function FilePick({
           const file = e.target.files?.[0];
           e.target.value = '';
           if (!file) return;
-          if (file.size > FILE_MAX_MB * 1024 * 1024) {
-            setProblem(`파일 하나는 ${FILE_MAX_MB}MB까지예요`);
+          if (file.size > fileMaxMb(kind) * 1024 * 1024) {
+            setProblem(`파일 하나는 ${fileMaxMb(kind)}MB까지예요`);
             return;
           }
           setProblem(null);

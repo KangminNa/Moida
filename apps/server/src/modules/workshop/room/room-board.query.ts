@@ -14,7 +14,7 @@ import {
 @Injectable()
 export class RoomBoardQuery extends BaseQuery {
   /** 흐름의 차례 (브라우저 자료 → 디자인 → 코드). 영상은 그 작업 종류가 생길 때 여기에 더한다 */
-  static readonly LANES: readonly RoomKind[] = ['browser', 'design', 'code'];
+  static readonly LANES: readonly RoomKind[] = ['browser', 'design', 'code', 'video'];
   /** 지금은 만들지 않는 종류: 작업이 남아 있을 때만 레인이 된다 */
   static readonly OLD_LANES: readonly RoomKind[] = ['blog'];
   /** 결과물 한 줄에 싣는 수 (G1) */
