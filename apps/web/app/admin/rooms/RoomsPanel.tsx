@@ -32,9 +32,7 @@ export function RoomsPanel() {
   const [picking, setPicking] = useState(false);
   const [projectId, setProjectId] = useState<string | null>(null);
   const list = rooms.data?.items ?? null;
-  const live = (projects.data?.items ?? []).filter(
-    (p) => p.archivedAt === null && p.kind !== 'app',
-  );
+  const live = (projects.data?.items ?? []).filter((p) => p.archivedAt === null);
   // 서버 브라우저가 꺼져 있으면 패키지 경로가 없다 (404): 사이트 고르기 없이 만든다
   const sites = useLiveValue(
     'browser-sites',

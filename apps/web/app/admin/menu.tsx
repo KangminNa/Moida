@@ -55,8 +55,6 @@ export const DOCK: readonly {
   name: string;
   icon: string;
   side: boolean;
-  /** 독에 칸이 없는 화면: 창 모양 · 넘기는 방향만 이 화면을 따른다 (K1의 브라우저, U4부터 없음) */
-  hidden: boolean;
   tabs: readonly SectionTab[];
   pages: readonly { href: string; name: string }[];
 }[] = [
@@ -66,7 +64,6 @@ export const DOCK: readonly {
     name: 'Moda',
     icon: 'chat',
     side: false,
-    hidden: false,
     tabs: [],
     pages: [
       { href: HOME_HREF, name: 'Moda' },
@@ -80,7 +77,6 @@ export const DOCK: readonly {
     name: '프로젝트',
     icon: 'store',
     side: false,
-    hidden: false,
     tabs: [],
     pages: PROJECT_PAGES,
   },
@@ -90,7 +86,6 @@ export const DOCK: readonly {
     name: '승인',
     icon: 'approve',
     side: false,
-    hidden: false,
     tabs: [],
     pages: [{ href: APPROVALS_HREF, name: '승인' }],
   },
@@ -100,7 +95,6 @@ export const DOCK: readonly {
     name: '브라우저',
     icon: 'site',
     side: false,
-    hidden: false,
     tabs: [],
     pages: [{ href: BROWSER_HREF, name: '브라우저' }],
   },
@@ -110,7 +104,6 @@ export const DOCK: readonly {
     name: 'Penpot',
     icon: 'brick',
     side: false,
-    hidden: false,
     tabs: [],
     pages: [{ href: DESIGN_HREF, name: 'Penpot' }],
   },

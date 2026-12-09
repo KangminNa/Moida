@@ -142,7 +142,7 @@ export function RoomPanel({
           review={d.review}
           retro={d.retro}
           projects={(projects.data?.items ?? []).filter(
-            (p) => (p.archivedAt === null && p.kind !== 'app') || p.id === room.projectId,
+            (p) => p.archivedAt === null || p.id === room.projectId,
           )}
           busy={save.busy !== null}
           problem={save.problem}

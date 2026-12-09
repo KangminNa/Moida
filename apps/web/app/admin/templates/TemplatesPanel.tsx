@@ -85,9 +85,7 @@ export function TemplatesPanel() {
         <TemplateForm
           line={null}
           latest={null}
-          projects={(projects.data?.items ?? []).filter(
-            (p) => p.archivedAt === null && p.kind !== 'app',
-          )}
+          projects={(projects.data?.items ?? []).filter((p) => p.archivedAt === null)}
           busy={save.busy !== null}
           problem={save.problem}
           onSubmit={create}

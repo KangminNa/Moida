@@ -51,12 +51,13 @@
 // 0.35 (2026-12-07, 코드작업.md 9h): work.projectHere() · work.linkProjectRepo(공간, 프로젝트, 저장소 id, replace) (uses의 project:repo) —
 //     에이전트의 일이 가리키는 프로젝트를 보고, 쓰기 동작의 트랜잭션에서 거기 저장소를 잇는다. 다른 저장소가 이어져 있으면
 //     replace(사람이 승인한 바꾸기)일 때만 바꾸고 아니면 taken (ProjectRepos, 프로젝트를 가진 task가 등록. code-github의 repo_link)
+// 0.36 (2026-12-09, 정리): 지운 기능만 쓰던 것을 뺐다 — BaseMailer.sendLetter · Letter(0.27, 뉴스레터), SourceTier(0.25, web-search),
+//     AttemptLimiter(0.11, map), VisitorActor(앱 · 커뮤니티의 방문자). 위의 그 줄은 지난 기록이다
 export {
   ActionResult,
   Actor,
   ArchiveFile,
   type ArchiveRestoreService,
-  AttemptLimiter,
   BaseAction,
   BaseGateway,
   BaseHandler,
@@ -74,7 +75,6 @@ export {
   type How,
   InvalidRequest,
   LeasedWork,
-  type Letter,
   LoginIdentity,
   NotFound,
   Operation,
@@ -91,15 +91,12 @@ export {
   Rule,
   RuleViolation,
   type SiteOrigins,
-  SourceTier,
-  type SourceTierName,
   type StreamEvent,
   SystemActor,
   TableColumns,
   type ToolAnswer,
   TooManyRequests,
   ValueList,
-  VisitorActor,
   type Where,
   Work,
 } from './modules/platform';

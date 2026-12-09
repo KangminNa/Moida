@@ -59,7 +59,6 @@ import { PushService } from './notice/push.service';
 import events from './platform.events.json';
 import { CodeMail } from './plugin/code-mail';
 import { Leases } from './plugin/leases';
-import { LetterMail } from './plugin/letter-mail';
 import { PackageController } from './plugin/package.api';
 import { PackageService } from './plugin/package.service';
 import { PluginController } from './plugin/plugin.api';
@@ -86,7 +85,6 @@ import { OutboxWorker } from './worker/outbox-worker';
 @Module({
   providers: [
     CodeMail,
-    LetterMail,
     PackageService,
     Leases,
     PluginChats,
@@ -169,7 +167,6 @@ import { OutboxWorker } from './worker/outbox-worker';
     SensitivePolicy,
     PluginRegistry,
     CodeMail,
-    LetterMail,
     PluginService,
     PackageService,
     Leases,

@@ -90,8 +90,8 @@ export class TakeMail extends Command<TakeInput> {
   readonly name = 'takeMail';
   readonly allow = Operation.SYSTEM;
   static readonly SINGLE: readonly UsageKind[] = ['code', 'notice', 'answer', 'test'];
-  /** 한 통씩 세는 종류: 한 통 메일과 코어의 구독 소식(letter, 0.27, 소식 몫 80% 안) */
-  static readonly KINDS: readonly UsageKind[] = [...TakeMail.SINGLE, 'letter'];
+  /** 한 통씩 세는 종류 */
+  static readonly KINDS: readonly UsageKind[] = TakeMail.SINGLE;
 
   constructor(private readonly limits: MailLimits) {
     super();
@@ -101,7 +101,7 @@ export class TakeMail extends Command<TakeInput> {
     return this.fields(raw, (f) => {
       const kind = f.text('kind', 20) as UsageKind;
       if (!TakeMail.KINDS.includes(kind))
-        f.reject('kind', 'code · notice · answer · test · letter 중 하나예요');
+        f.reject('kind', 'code · notice · answer · test 중 하나예요');
       return { kind };
     });
   }

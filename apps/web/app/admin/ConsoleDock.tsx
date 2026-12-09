@@ -32,7 +32,7 @@ export function ConsoleDock({
           <img className="brand-logo" src={logoUrl} alt={siteName || 'Moida'} />
         </a>
       )}
-      {DOCK.filter((s) => !s.hidden).map((s) => (
+      {DOCK.map((s) => (
         <a
           key={s.key}
           className="dock-item"

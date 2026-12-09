@@ -91,7 +91,7 @@
 | `task.project.map_requested` | `projectId, repoId, requestId, agentId, name`. 관리자가 프로젝트의 지도 만들기를 맡길 때 (받는 쪽은 code-github: 설계 에이전트의 코드 작업을 연다, 2026-12-03 P2) |
 | `task.work_item.changed` | `workItemId, projectId, status, stage`. 일감을 만들거나 고치거나 단계를 넘길 때 (화면이 다시 읽는다. 받는 모듈은 없다, 2026-12-04 P3) |
 | `task.lesson.changed` | `lessonId, skill, status`. 스킬의 교훈을 만들거나 쓰는 줄로 올리거나 내리거나 되살릴 때 (화면이 다시 읽는다. 받는 모듈은 없다, 2026-12-03) |
-| `task.approval.requested` · `granted` · `rejected` · `revision_requested` · `cancelled` · `inspected`(검수 승인: 검토 루프를 통과해 검토자가 승인함, 2026-11-20 · 2026-12-02) | `approvalId, taskId, agentId, action, targetKind, targetId, targetVersion, decidedBy, note, chatId`(대화의 결재면 그 대화, 2차 2단계), `payload`(설정 바꾸기의 바뀔 값, 다른 결재는 null, 2026-11-15 C) |
+| `task.approval.requested` · `granted` · `rejected` · `revision_requested` · `cancelled` | `approvalId, taskId, agentId, action, targetKind, targetId, targetVersion, decidedBy, note, chatId`(대화의 결재면 그 대화, 2차 2단계), `payload`(설정 바꾸기의 바뀔 값, 다른 결재는 null, 2026-11-15 C) |
 | `task.api_connector.plugged` · `plug_failed` | `connectorId, approvalId, outcome`, 실패면 `error`. API 커넥터의 결재(`task.api.plug`)를 반영한 결과 (2026-11-24, 받는 쪽은 `ApprovalResultHandler`) |
 | `task.api_connector.noted` | `connectorId`. API 커넥터의 OAuth 갱신이 실패해 로그인이 바뀜 (2026-11-29, 화면이 다시 읽는다. 받는 모듈은 없다) |
 | `task.api_call.ran` | `callId, approvalId, outcome: continue`. 승인한 API 부르기를 한 번 보냈다: 기다리던 작업이 이어서 한다 (2026-11-24) |
@@ -111,7 +111,7 @@
 ## 받는 이벤트
 - `task.task.changed`(자기 이벤트): 끝난 하위 작업이면 형제가 모두 끝났는지 보고 위 작업을 깨운다 (`SubtaskSettledHandler`)
 - `task.approval.*`(자기 이벤트): 결과 카드가 수정 요청 · 반려되면 대화의 도는 일을 멈추고 수정 요청이면 다음 회차 (`ChatCardHandler`)
-- `task.task.changed` · `task.approval.requested` · `task.approval.inspected`(자기 이벤트): 대화의 일이 가라앉았으면 다시 맡김 · 검수 · 검토 · 결과 카드 (`ChatResultHandler`, 2차 2단계)
+- `task.task.changed` · `task.approval.requested`(자기 이벤트): 대화의 일이 가라앉았으면 다시 맡김 · 검수 · 검토 · 결과 카드 (`ChatResultHandler`, 2차 2단계)
 - `task.task.changed`(자기 이벤트): 끝난 검토 작업의 판정을 `task.verdicts`에 (`VerdictHandler`), 실패한 레시피의 일이면 건강 검사 (`ScheduleFollowHandler`) (2026-11-20 평가가 남는 팀)
 - `task.task.changed`(자기 이벤트): 역할 에이전트가 일을 끝낸 수가 쌓였으면 그 에이전트에게 스킬 점검 일 (`SkillReviewHandler`, 2026-11-28)
 - `task.approval.requested`(자기 이벤트): 일 안의 승인(`ModaApprove`: `code.task.start` · `code.repo.create`(비공개 저장소 만들기, 9h) · `task.decision`(confirm이 repeat_limit · direction) · `browser.site.origins` · `task.hook.tool` · `task.agent.raise_limit`(에이전트마다 한 달(UTC) 한 번))이면 서버가 대표의 이름으로 바로 승인한다 (`ModaApproveHandler` → `ApprovalService.decideForModa`, `agent_decided`, 메모 "Moda가 승인했어요", 2026-12-07). 결과 카드(`chat_id`)에 싣지 않는다. 한도 올리기는 Moda가 못 정할 수도 있어 카드 · 알림에 그대로 간다. 코드 일이 연 PR의 머지 승인(`code.pr.merge`)은 맡은 에이전트의 역할과 상관없이 올린다 (`Agent.assertMayRequest`)

@@ -2,7 +2,7 @@
 //
 //   node scripts/check-boundaries.mjs        코드 검사
 //   node scripts/check-boundaries.mjs --db   DB 검사 (모듈 사이 외래키, 주인 없는 스키마). Docker의 db가 떠 있어야 함
-//                                            코드를 지운 스키마(modules.json의 retiredSchemas: app · community, 2026-12-05 S9)와
+//                                            코드를 지운 스키마(modules.json의 retiredSchemas: app · community · search, 2026-12-05 ~ 06)와
 //                                            앱마다 생겼던 스키마(app_<앱 id>)는 표와 기록만 남아 주인을 묻지 않는다
 //
 // 코드 검사 항목

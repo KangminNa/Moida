@@ -87,7 +87,7 @@ export function CalendarPanel({ onPick }: { onPick: (day: Date) => void }) {
         'GET',
         `/api/schedules/calendar?from=${encodeURIComponent(from.toISOString())}&to=${encodeURIComponent(to.toISOString())}`,
       ),
-    [...TASK_TOPICS, 'task.schedule.changed'],
+    TASK_TOPICS,
   );
   const days = linesOf(calendar.data);
   const today = startOf(new Date()).getTime();
