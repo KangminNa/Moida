@@ -4,7 +4,7 @@ import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import type { Chat } from '../../_task/types';
 
-// 대화 화면 위의 이름 (2026-12-07): 누르면 이름을 바꾼다. 대화 하나 = 프로젝트 하나라 서버가 그 대화의 프로젝트 이름도 함께 바꾼다.
+// 대화 화면 위의 이름 (2026-12-07): 누르면 이름을 바꾼다. 대화를 프로젝트로 열었으면(일반 프로젝트) 서버가 그 프로젝트 이름도 함께 바꾼다.
 // 옆 칸 목록의 ⋯ › 이름 바꾸기와 같은 API (PATCH api/chats/:id/arrange)
 export function ChatTitle({ chat, onChanged }: { chat: Chat; onChanged: () => void }) {
   const action = useAction();

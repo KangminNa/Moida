@@ -22,12 +22,12 @@ import { ChatBudget } from './ChatBudget';
 import { ChatCost } from './ChatCost';
 import { changeMessage, type Decision } from './ChatDecisions';
 import { ChatForm, type ChatMessageBody } from './ChatForm';
+import { ChatHead } from './ChatHead';
 import { ChatMore } from './ChatMore';
 import { ChatPauseButton } from './ChatPauseButton';
 import type { RefChoice } from './ChatRefs';
 import { ChatRuntimeForm } from './ChatRuntimeForm';
 import { ChatTeamPanel } from './ChatTeamPanel';
-import { ChatTitle } from './ChatTitle';
 import { ChatTurns } from './ChatTurns';
 import { PHOTO_TYPES } from './chat-photos';
 
@@ -237,7 +237,7 @@ export function ChatThreadPanel({
     <div className="chat-split">
       <div className="chat-page">
         <header className="chat-top">
-          <ChatTitle chat={d.chat} onChanged={detail.reload} />
+          <ChatHead chat={d.chat} onChanged={detail.reload} />
           {(RUNNING.includes(d.state) || d.card) && (
             <button
               type="button"
@@ -309,7 +309,7 @@ export function ChatThreadPanel({
         {waking.problem && <p className="error">{waking.problem}</p>}
         {cancelling.problem && <p className="error">{cancelling.problem}</p>}
         {/* 목표 확인 질문 · 시안 고르기: 마지막 회차가 묻고 끝났으면 */}
-        <ChatAskPanel turn={last} sending={sending.busy !== null} send={send} />
+        <ChatAskPanel chat={d.chat} turn={last} sending={sending.busy !== null} send={send} />
         {d.card ? (
           <ChatCardForm
             key={`${d.card.id}:${d.card.version}`}

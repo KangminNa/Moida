@@ -12,7 +12,7 @@
 | `external-tool/` | 원격 · 로컬 MCP 커넥터(`ExternalTool`, `LocalMcp`): 토큰 잠금, 연결 확인 일 `tool_check`, 도구 바뀜 감지, OAuth 로그인(`OAuthLogin` · `OAuthLoginService`), GitHub 자격(`GithubCredential`), 추천 커넥터 |
 | `api-connector/` | MCP 없는 REST API를 정의서로 붙이기(`ApiConnector` · `ApiSpec`, MCP `propose_api` · `api_run`), 키 잠금, 부르기(`ApiCall`)의 하루 한도 · 승인 |
 | `tool-finder/` | 공식 MCP 레지스트리에서 찾기 (`find_tool`, 붙이지 않음) |
-| `chat/` | 대화(`Chat` · `ChatTalk`): 회차 · 덧붙인 말 · 소식(`ChatUpdates`) · 결과 카드(`ChatResult`) · 검토 루프(`ReviewLoop` · `ModaCheck`) · 시안(`TurnDrafts`) · 목표 확인(`TurnBrief`) · 받을 것(`TurnDeliver`) · 중간 판단(`DecisionNote`) · 거두기(`ChatWithdraw`) · 휴지통 |
+| `chat/` | 대화(`Chat` · `ChatTalk`): 회차 · 덧붙인 말 · 소식(`ChatUpdates`) · 결과 카드(`ChatResult`) · 검토 루프(`ReviewLoop` · `ModaCheck`) · 시안(`TurnDrafts`) · 목표 확인(`TurnBrief`) · 프로젝트로 열기 물음(`TurnProjectOffer`) · 받을 것(`TurnDeliver`) · 중간 판단(`DecisionNote`) · 거두기(`ChatWithdraw`) · 휴지통 |
 | `verdict/` | 검토 판정 기록과 성적표 (`Verdict`) |
 | `decision/` | 판단 기록과 그 점수 (`Decision` · `DecisionOutcome` · `DecisionLog`, MCP `decision_note` · `decisions` · `turn_stop`) |
 | `setting-change/` | 대화로 설정 바꾸기 (`get_settings` · `propose_setting`, `SettingChanges`) |
@@ -25,7 +25,7 @@
 | `golden/` | 골든 과제 · pass^k 묶음 (`GoldenTask` · `GoldenRuns` · `GoldenKinds`) |
 | `config-trial/` | 설정 견주기 · 시범 · 주간 제안 (`ConfigTrial` · `ConfigTrials` · `ConfigScout`) |
 | `profile/` | 나에 대한 기록 (`ProfileNote`) |
-| `project/` | 프로젝트 · 지도 · 지금 자리 `here` · 저장소 창구(`ProjectRepoLink`) · 화면 읽기(`ProjectBoardQuery` · `ProjectActivityQuery`) · 대화 시작 = 프로젝트 시작(`ProjectStart`) |
+| `project/` | 프로젝트 · 지도 · 지금 자리 `here` · 저장소 창구(`ProjectRepoLink`) · 화면 읽기(`ProjectBoardQuery` · `ProjectActivityQuery`) · 프로젝트로 열기(`ProjectStart`, 대화의 `ProjectOfferService` · MCP `project_offer`) |
 | `work-item/` | 일감 · 단계(`WorkItemStages`) · 고른 시안 · 설계서(`WorkItemSpec`) |
 | `hook/` | 에이전트 훅 · 막힘 기록 (`HookSet` · `HookRules` · `HookBlock`) |
 | `approval/` | 결재(`Approval`) · 같이 하기(`HelpWait`) · 고를 안(`DecisionAsk`) · Moda가 정하는 승인(`ModaApprove`) |

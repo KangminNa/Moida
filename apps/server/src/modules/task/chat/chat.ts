@@ -133,6 +133,23 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
     this.changed();
   }
 
+  /** 대화의 프로젝트 (없으면 null: 대화는 프로젝트 없이 시작한다, 2026-12-09) */
+  get projectId(): string | null {
+    return this.row.project_id ?? null;
+  }
+
+  /**
+   * 프로젝트로 열기 (2026-12-09): 프로젝트 없는 대화에 새 프로젝트를 묶는다. 한 번만이고 이미 묶였으면 Conflict.
+   * 작업에서 연 대화 · 바깥 요청의 대화는 프로젝트를 따로 열지 않는다 (RuleViolation)
+   */
+  linkProject(projectId: string, now: Date): void {
+    if (this.row.project_id) throw new Conflict('이미 프로젝트로 연 대화예요');
+    if (this.row.room_id || this.row.service_key_id)
+      throw new RuleViolation('작업 · 바깥 요청의 대화는 프로젝트로 열지 않아요');
+    this.put('project_id', projectId);
+    this.touch(now);
+  }
+
   /** 받을 것 (비우면 대화 답) */
   get deliver(): string | null {
     return this.row.deliver;
@@ -295,25 +312,10 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
     this.touch(now);
     if (current.status === Task.QUEUED) return null;
     const turn = this.row.turns;
-    return this.task(
-      `${ChatRequest.turn(this.id, turn)}:reply:${appended + 1}`,
-      {
-        agent_id: agent.id,
-        title: `대화 · ${ChatHistory.firstLine(text, Chat.TASK_TITLE)}`,
-        instruction: text,
-        payload: {
-          chat: {
-            chatId: this.id,
-            turn,
-            reply: true,
-            requestId,
-            history: ChatHistory.of(previous),
-            ...(deviceId === null ? {} : { via: 'device', device: deviceId }),
-          },
-        },
-      },
-      now,
-    );
+    const chat = ChatRequest.reply(this.id, turn, requestId, ChatHistory.of(previous), deviceId);
+    const title = `대화 · ${ChatHistory.firstLine(text, Chat.TASK_TITLE)}`;
+    const fields = { agent_id: agent.id, title, instruction: text, payload: { chat } };
+    return this.task(`${ChatRequest.turn(this.id, turn)}:reply:${appended + 1}`, fields, now);
   }
 
   /**

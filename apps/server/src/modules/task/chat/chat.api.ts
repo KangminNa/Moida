@@ -14,6 +14,7 @@ import type { ChatDetailView, ChatListView, ChatView } from './chat.view';
 import { ChatPauseService } from './chat-pause.service';
 import { ChatTrashQuery } from './chat-trash.query';
 import type { ChatTrashView } from './chat-trash.view';
+import { ProjectOfferService } from './project-offer.service';
 
 // 대화 (콘솔 운영 › 대화). 모두 관리자만 (Service · Query 첫 줄에서 확인).
 // 답을 멈추려면 회차 작업을 취소하고(api/tasks/:id/cancel), 결재는 api/approvals/:id/decide로 정한다.
@@ -25,6 +26,7 @@ export class ChatController {
     private readonly service: ChatService,
     private readonly trashes: ChatTrashQuery,
     private readonly pauses: ChatPauseService,
+    private readonly projects: ProjectOfferService,
   ) {}
 
   @Get()
@@ -107,6 +109,17 @@ export class ChatController {
     @Body() body: unknown,
   ): Promise<ChatView> {
     return (await this.pauses.resume(actor, VersionInput.from(id, body))).view();
+  }
+
+  /** 프로젝트로 열기 (2026-12-09): 대화의 이름으로 프로젝트를 열어 묶는다. 이미 열었으면 그대로 */
+  @Post(':id/project')
+  @HttpCode(200)
+  async openProject(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<ChatView> {
+    return (await this.projects.open(actor, VersionInput.from(id, body))).view();
   }
 
   @Post(':id/trash')

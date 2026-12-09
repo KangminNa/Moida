@@ -214,6 +214,8 @@ export class ChatTurnView {
       brief: turnPartOf<{ questions: BriefQuestion[] }>(chat?.brief, 'questions'),
       /** 대표가 낸 디자인 시안 (P4, MCP offer_drafts). 내지 않았으면 null. 고른 시안이 다음 회차의 메시지다 */
       drafts: turnPartOf<TurnDrafts>(chat?.drafts, 'drafts'),
+      /** 대표가 물은 프로젝트로 열기 (2026-12-09, MCP project_offer). 묻지 않았으면 null. 여는 것은 관리자 */
+      projectOffer: turnPartOf<ProjectOffer>(chat?.projectOffer, 'lanes'),
       outputs: this.outputs
         .filter((o) => o.root === this.t.id)
         .map((o) => ({ id: o.id, name: o.name, kind: o.kind, shot: o.shot })),
@@ -244,6 +246,8 @@ type BriefQuestion = { text: string; why: string; choices: string[]; suggested: 
 type TurnDraft = Record<'name' | 'title' | 'note', string> &
   Record<'outputId' | 'desktop' | 'phone' | 'roomVersionId' | 'itemId' | 'roomId', string | null>;
 type TurnDrafts = { workItemId: string | null; drafts: TurnDraft[] };
+/** 프로젝트로 열기 제안의 작업 줄 (turn-project-offer.policy.ts와 같은 모양) */
+type ProjectOffer = { lanes: { kind: string; note: string }[] };
 
 /** 글자면 그대로, 아니면 null */
 const textOf = (v: unknown) => (typeof v === 'string' ? v : null);
@@ -363,11 +367,7 @@ export class ChatDetailView {
     return {
       chat: new ChatView(this.chat).toJSON(),
       /** 맡은 에이전트 (맡기 전이면 null) */
-      partner: p && {
-        name: p.name,
-        paused: p.status === 'paused',
-        deleted: p.deleted_at !== null,
-      },
+      partner: p && { name: p.name, paused: p.status === 'paused', deleted: p.deleted_at !== null },
       turns: this.turns.map((t) => t.toJSON()),
       /** routing · asking · working · waiting_approval · done · failed, 지금 도는 작업 수 */
       state: this.board?.state ?? 'done',

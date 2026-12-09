@@ -165,9 +165,8 @@ describe('대화', () => {
     const chat = ok(await open('주말 계획 세워 줘\n둘이서 서울에서', requestId), 201);
     assert.deepEqual([chat.title, chat.turns, chat.agentId], ['주말 계획 세워 줘', 1, partner.id]);
     assert.equal(ok(await open('또', requestId), 201).id, chat.id, '같은 requestId');
-    // 대화 시작 = 프로젝트 시작 (2026-12-07): 고르지 않은 새 대화는 첫 줄 이름의 일반 프로젝트를 연다, 같은 requestId는 하나
-    const project = ok(await api.get(`/api/projects/${chat.projectId}`, owner));
-    assert.deepEqual([project.kind, project.name], ['plain', '주말 계획 세워 줘']);
+    // 대화는 프로젝트 없이 시작한다 (2026-12-09): 프로젝트는 관리자가 "프로젝트로 열기"를 누를 때 (project-offer.api.test)
+    assert.equal(chat.projectId, null);
 
     const first = (await detail(chat.id)).turns[0];
     assert.deepEqual(

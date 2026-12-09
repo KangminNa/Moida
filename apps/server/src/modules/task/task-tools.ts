@@ -17,6 +17,7 @@ import {
   PostUpdateTool,
   SetDeliverTool,
 } from './chat/chat-update.tool';
+import { ProjectOfferTool } from './chat/project-offer.tool';
 import { DecisionNoteTool, DecisionsTool, TurnStopTool } from './decision/decision.tool';
 import { ProposeToolTool } from './external-tool/external-tool.tool';
 import { RepoHooksSaveTool } from './hook/hook.tool';
@@ -80,6 +81,7 @@ export class TaskTools {
     SetDeliverTool,
     AskBriefTool,
     OfferDraftsTool,
+    ProjectOfferTool,
     NoteProgressTool,
     ProposeToolTool,
     FindToolTool,
@@ -134,6 +136,7 @@ export class TaskTools {
     setDeliver: SetDeliverTool,
     askBrief: AskBriefTool,
     offerDrafts: OfferDraftsTool,
+    projectOffer: ProjectOfferTool,
     noteProgress: NoteProgressTool,
     proposeTool: ProposeToolTool,
     findTool: FindToolTool,
@@ -184,6 +187,7 @@ export class TaskTools {
       setDeliver,
       askBrief,
       offerDrafts,
+      projectOffer,
       noteProgress,
       proposeTool,
       findTool,

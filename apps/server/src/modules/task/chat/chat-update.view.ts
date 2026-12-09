@@ -127,6 +127,15 @@ export class DraftsOfferedView {
   }
 }
 
+/** project_offer의 답 (2026-12-09): 낸 작업 수, 다음은 회차 끝내기 */
+export class ProjectOfferedView {
+  constructor(private readonly lanes: number) {}
+
+  toJSON() {
+    return { lanes: this.lanes, next: 'finish_turn' as const };
+  }
+}
+
 /**
  * note_progress의 답 (2026-11-28 진행 장부): 진전 없음이 이어진 수와 계획을 다시 세울 때인지.
  * replan이면 set_plan으로 단계 · 하지 말 것을 다시 정하고(완료 조건은 그대로) 다른 길로 맡긴다

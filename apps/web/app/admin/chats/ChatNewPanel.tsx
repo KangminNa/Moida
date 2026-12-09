@@ -17,7 +17,7 @@ import type { RefChoice } from './ChatRefs';
 import { PHOTO_TYPES } from './chat-photos';
 
 // 새 대화 (2차 1-5, 2026-12-07부터 콘솔의 첫 화면): Moda 얼굴(O.D) · 인사와 입력 하나. 상대 · 프로젝트 · 받을 것은 고르지 않는다:
-// Moda 에이전트가 받아 에이전트들에게 나눠 맡긴다 (O-2). 보내면 그 대화로 간다. 보내면 새 프로젝트도 함께 열린다 (ProjectStart).
+// Moda 에이전트가 받아 에이전트들에게 나눠 맡긴다 (O-2). 보내면 그 대화로 간다. 대화는 프로젝트 없이 시작하고, 고른 프로젝트가 있으면 그 프로젝트의 대화다 (2026-12-09).
 // draft: 콘솔의 "대화로 맡기기"가 채워 온 글 · 참조 (2026-11-28, 주소 ?draft= · ?refs=)
 export function ChatNewPanel({
   draft = { text: '', refs: [] },
@@ -26,7 +26,12 @@ export function ChatNewPanel({
   onStarted,
   prepare,
   chips,
+  bare = false,
+  placeholder,
 }: {
+  /** 첫 화면처럼 얼굴 · 인사를 바깥이 그리면 입력만 (2026-12-09 첫 화면) */
+  bare?: boolean;
+  placeholder?: string;
   draft?: { text: string; refs: readonly DraftRef[] };
   /** 이 대화가 일할 작업 (작업 화면의 "대화로 맡기기", 주소 ?room=). 없으면 null */
   roomId?: string | null;
@@ -93,6 +98,36 @@ export function ChatNewPanel({
     else router.push(`/admin/chats/${reply.data.id}`);
   }
 
+  const form = (
+    <ChatForm
+      busy={action.busy !== null}
+      problem={action.problem ?? uploading.problem}
+      blocked={null}
+      hint={null}
+      rows={3}
+      refsEnabled
+      onUpload={upload}
+      onSubmit={start}
+      placeholder={placeholder}
+      initialMessage={draft.text}
+      initialRefs={draft.refs.map((r) => ({
+        kind: r.kind,
+        id: r.id,
+        title: r.title,
+        url: null,
+        browser: false,
+        image: r.image === true,
+      }))}
+    />
+  );
+  if (bare)
+    return (
+      <div className="home-composer">
+        {form}
+        {chips}
+      </div>
+    );
+
   return (
     <section className="chat-home" aria-labelledby="chat-home-title">
       <ModaFace size={96} />
@@ -108,25 +143,7 @@ export function ChatNewPanel({
         </p>
       )}
       {chips}
-      <ChatForm
-        busy={action.busy !== null}
-        problem={action.problem ?? uploading.problem}
-        blocked={null}
-        hint={null}
-        rows={3}
-        refsEnabled
-        onUpload={upload}
-        onSubmit={start}
-        initialMessage={draft.text}
-        initialRefs={draft.refs.map((r) => ({
-          kind: r.kind,
-          id: r.id,
-          title: r.title,
-          url: null,
-          browser: false,
-          image: r.image === true,
-        }))}
-      />
+      {form}
       <p className="note">
         Moda가 받아 에이전트에게 나눠 맡기고 결과를 모아 답해요. + 단추나 @로 파일 · 주소를 함께
         넣어요

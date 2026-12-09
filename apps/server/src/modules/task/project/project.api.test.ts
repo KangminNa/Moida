@@ -187,9 +187,8 @@ describe('대화의 프로젝트 · 일에 실리는 지도 · AI의 읽기', ()
     const project = ok(await create({ name: '대화용', slug: `chat-${mark}` }), 201);
     const chat = ok(await open({ projectId: project.id }), 201);
     assert.equal(chat.projectId, project.id);
-    // 대화 시작 = 프로젝트 시작 (2026-12-07): 고르지 않으면 새 일반 프로젝트에 묶인다
-    const fresh = ok(await open({}), 201).projectId;
-    assert.ok(fresh !== null && fresh !== project.id);
+    // 고르지 않으면 프로젝트 없는 대화 (2026-12-09)
+    assert.equal(ok(await open({}), 201).projectId, null);
     // 대화 목록을 프로젝트로 거른다 (콘솔 K1: 프로젝트 판 옆의 Moda 대화 칸)
     const listed = ok(await api.get(`/api/chats?projectId=${project.id}`, owner));
     assert.deepEqual(

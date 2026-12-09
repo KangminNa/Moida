@@ -1,0 +1,323 @@
+/* 프로젝트 화면의 작업 탭 (2026-12-09): 흐름 칩 · 작업 카드 · 자동화 줄 · 오른쪽 Moda 칸. 토큰은 globals.css */
+
+.project-work {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 320px;
+  gap: 24px;
+  align-items: start;
+}
+
+.flow-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.flow-line > small {
+  color: var(--faint);
+  font-size: 0.8rem;
+}
+
+.flow-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.flow-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--faint);
+  font-size: 0.85rem;
+  font-weight: 600;
+}
+
+.flow-chip > span {
+  color: var(--line-strong);
+}
+
+.flow-chip.on {
+  color: var(--fg);
+}
+
+.room-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.room-cards > li {
+  display: flex;
+}
+
+.room-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 8px;
+  min-height: 200px;
+  padding: 14px 16px;
+  box-sizing: border-box;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: var(--lift);
+  color: var(--fg);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+}
+
+a.room-card:hover {
+  background: var(--subtle);
+}
+
+.room-card > header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.room-card > header small {
+  color: var(--faint);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.room-card > b {
+  font-size: 0.95rem;
+}
+
+.room-state {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.room-state.is-waiting,
+.room-state.is-working {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.room-preview {
+  display: flex;
+  flex: 1;
+  gap: 6px;
+  min-height: 72px;
+  align-items: stretch;
+}
+
+.room-preview img {
+  flex: 1;
+  min-width: 0;
+  height: 80px;
+  object-fit: cover;
+  border-radius: 8px;
+  background: var(--raised);
+}
+
+.room-empty {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  color: var(--faint);
+  font-size: 0.75rem;
+  border-radius: 8px;
+  background: var(--subtle);
+}
+
+.room-play {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  border-radius: 8px;
+  background: var(--raised);
+  color: var(--muted);
+}
+
+.room-pr {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: center;
+  gap: 2px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--subtle);
+  font-family: var(--mono);
+  font-size: 0.75rem;
+}
+
+.room-foot {
+  color: var(--faint);
+  font-size: 0.78rem;
+}
+
+.room-card.add {
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1.5px dashed var(--line-strong);
+  background: transparent;
+  box-shadow: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.room-card.add:hover {
+  background: var(--subtle);
+}
+
+.room-card.add.picking {
+  cursor: default;
+}
+
+.api-budget {
+  flex-direction: column;
+  justify-content: center;
+  gap: 6px;
+}
+
+.api-budget small {
+  color: var(--muted);
+  font-size: 0.78rem;
+}
+
+.budget-bar {
+  display: block;
+  height: 6px;
+  border-radius: 999px;
+  background: var(--raised);
+  overflow: hidden;
+}
+
+.budget-bar > span {
+  display: block;
+  height: 100%;
+  background: var(--muted);
+}
+
+.work-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.work-section-head h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.work-section-head small {
+  color: var(--faint);
+  font-size: 0.8rem;
+}
+
+.automation-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.automation-lines a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  box-shadow: var(--lift);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.automation-lines a:hover {
+  background: var(--subtle);
+}
+
+.automation-lines small {
+  color: var(--faint);
+  font-size: 0.78rem;
+}
+
+.auto-state {
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.auto-state.on {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.project-aside {
+  position: sticky;
+  top: 16px;
+}
+
+.moda-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  padding: 10px 14px;
+  border-radius: var(--radius);
+  background: var(--subtle);
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.moda-status > span {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--line-strong);
+}
+
+.moda-status.on > span {
+  background: var(--accent);
+}
+
+@media (max-width: 900px) {
+  .project-work {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .project-aside {
+    position: static;
+  }
+
+  .automation-lines a {
+    grid-template-columns: minmax(0, 1fr) auto;
+  }
+
+  .automation-lines a small {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}

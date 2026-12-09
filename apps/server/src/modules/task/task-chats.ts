@@ -6,6 +6,7 @@ import { ChatResultService } from './chat/chat-result.service';
 import { ChatTrashQuery } from './chat/chat-trash.query';
 import { ChatUpdateQuery } from './chat/chat-update.query';
 import { ChatUpdateService } from './chat/chat-update.service';
+import { ProjectOfferService } from './chat/project-offer.service';
 import { DecisionQuery } from './decision/decision.query';
 import { DecisionService } from './decision/decision.service';
 
@@ -19,6 +20,7 @@ export class TaskChats {
     ChatService,
     ChatUpdateService,
     ChatDraftsService,
+    ProjectOfferService,
     ChatUpdateQuery,
     ChatResultService,
     ChatPauseService,

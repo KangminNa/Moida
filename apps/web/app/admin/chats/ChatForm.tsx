@@ -54,6 +54,7 @@ export function ChatForm({
   onSubmit,
   initialMessage = '',
   initialRefs = [],
+  placeholder,
 }: {
   busy: boolean;
   problem: string | null;
@@ -71,6 +72,8 @@ export function ChatForm({
   /** 처음 채워 둘 글 · 참조 (새 대화의 "대화로 맡기기", 2026-11-28) */
   initialMessage?: string;
   initialRefs?: readonly RefChoice[];
+  /** 입력 칸의 안내 글 (없으면 참조를 넣을 수 있는지에 따라) */
+  placeholder?: string;
 }) {
   const [message, setMessage] = useState(initialMessage);
   const [refs, setRefs] = useState<RefChoice[]>([...initialRefs]);
@@ -189,9 +192,10 @@ export function ChatForm({
           className="chat-box-input"
           aria-label="메시지"
           placeholder={
-            refsEnabled
+            placeholder ??
+            (refsEnabled
               ? '맡길 일을 적어요 (+ 단추나 @로 파일 · 주소 넣기)'
-              : '메시지 (Enter로 보내기, Shift+Enter로 줄 바꿈)'
+              : '메시지 (Enter로 보내기, Shift+Enter로 줄 바꿈)')
           }
           rows={rows}
           maxLength={MESSAGE_MAX}

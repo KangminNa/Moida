@@ -1,6 +1,7 @@
 // 콘솔 메뉴. 메뉴 하나 = app/admin/<주소>/ 폴더 하나 + 여기 한 줄. 기능이 생길 때 더한다.
 // 독(DOCK)이 보는 화면들이고, Moda와의 대화가 처음 화면이다 (2026-12-07 대화 먼저, docs/작업장.md 19.10. K1(2026-12-06)에는 프로젝트).
 // 독은 화면 아래 가운데에 떠 있는 반투명 층이고 자리를 차지하지 않는다 (B2 2026-12-05).
+// 2026-12-09 첫 화면 개편: 독은 대화 · 프로젝트 · 승인 · 브라우저, 끝에 설정. Penpot 화면은 프로젝트 화면에 속한다 (디자인 작업에서 연다).
 // 콘솔 U4 (2026-12-07, docs/작업장.md 19.11): 독은 Moda · 프로젝트 · 승인 · 브라우저(K1에 뺐다가 다시) · Penpot(U4c). 대화 목록은 없고
 // 대화들은 Moda 화면에 구분선으로 이어진다. 보관함은 대화 화면의 탭에서 설정 나무로 옮겼다.
 // 뉴스레터(검색)는 2026-12-06에 그만둬 독에서 뺐다. 작업장 회원은 2026-12-09에 없앴다 (함께 일하는 사람은 Penpot 자체 계정).
@@ -32,6 +33,7 @@ export const TEMPLATES_HREF = '/admin/templates';
 const PROJECT_PAGES = [
   { href: PROJECTS_HREF, name: '프로젝트' },
   { href: ROOMS_HREF, name: '작업' },
+  { href: DESIGN_HREF, name: 'Penpot' },
 ];
 /** 보관함 (2차 5단계): 결과물 · 스크랩을 한 목록으로. U4부터 설정 나무의 묶음 */
 export const LIBRARY_HREF = '/admin/library';
@@ -61,14 +63,14 @@ export const DOCK: readonly {
   {
     key: 'chat',
     href: HOME_HREF,
-    name: 'Moda',
+    name: '대화',
     icon: 'chat',
     side: false,
     tabs: [],
     pages: [
-      { href: HOME_HREF, name: 'Moda' },
+      { href: HOME_HREF, name: '대화' },
       { href: CHAT_HREF, name: '새 대화' },
-      { href: CHATS_HREF, name: '대화' },
+      { href: CHATS_HREF, name: '대화 목록' },
     ],
   },
   {
@@ -97,15 +99,6 @@ export const DOCK: readonly {
     side: false,
     tabs: [],
     pages: [{ href: BROWSER_HREF, name: '브라우저' }],
-  },
-  {
-    key: 'design',
-    href: DESIGN_HREF,
-    name: 'Penpot',
-    icon: 'brick',
-    side: false,
-    tabs: [],
-    pages: [{ href: DESIGN_HREF, name: 'Penpot' }],
   },
 ];
 

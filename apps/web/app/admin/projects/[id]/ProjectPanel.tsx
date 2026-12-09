@@ -14,16 +14,17 @@ import { ProjectBoardPanel } from './ProjectBoardPanel';
 import { ProjectChatPanel } from './ProjectChatPanel';
 import { ProjectEnv } from './ProjectEnv';
 import { type ProjectChanges, ProjectForm } from './ProjectForm';
-import { ProjectHomePanel } from './ProjectHomePanel';
-import { ProjectOverviewPanel } from './ProjectOverviewPanel';
+import { ProjectHead } from './ProjectHead';
+import { ProjectModaAside } from './ProjectModaAside';
 import { ProjectServicePanel } from './ProjectServicePanel';
 import { ProjectTabs } from './ProjectTabs';
+import { ProjectWorkPanel } from './ProjectWorkPanel';
 import { WorkItemsPanel } from './WorkItemsPanel';
 
 const CONFLICT = '이미 바뀐 프로젝트예요. 최신 내용을 다시 읽었어요';
 
-/** 프로젝트 화면의 탭 (C, docs/작업장.md 17.5 · 콘솔 K1 19장 · G1 19.6): Moda(대화 + 결과물) · 작업 · 저장소(설정) · 자동화 · 바깥 연결 */
-export type ProjectTab = 'home' | 'board' | 'setup' | 'automations' | 'service';
+/** 프로젝트 화면의 탭 (2026-12-09, docs/작업장.md 19장): 작업 · 자동화 · API(바깥 연결) · 설정 */
+export type ProjectTab = 'work' | 'automations' | 'service' | 'setup';
 
 /** 종류의 이름 */
 const KIND_NAMES: Record<string, string> = {
@@ -39,14 +40,11 @@ export function ProjectPanel({
   id,
   tab,
   roomId,
-  chatId,
 }: {
   id: string;
   tab: ProjectTab;
   /** 작업공간에서 고른 작업 (?room=) */
   roomId: string | null;
-  /** Moda 탭에서 고른 대화 (?chat=, new면 새 대화) */
-  chatId: string | null;
 }) {
   const router = useRouter();
   const project = useProject(id);
@@ -100,51 +98,39 @@ export function ProjectPanel({
 
   return (
     <>
-      <header className="page-head">
-        <div>
-          <h1>{p.name}</h1>
-          <p>
-            {[
-              p.slug,
-              KIND_NAMES[p.kind] ?? p.kind,
-              p.kind === 'repo' ? PROJECT_DEPLOY_LABELS[p.deploy] : null,
-              p.archivedAt ? `보관 ${when(p.archivedAt)}` : `고침 ${when(p.updatedAt)}`,
-            ]
-              .filter(Boolean)
-              .join(' · ')}
-          </p>
-        </div>
-        <div className="row">
-          {p.kind === 'repo' && p.repoId && !p.archivedAt && (
-            <button
-              type="button"
-              className="ghost"
-              disabled={mapping.busy !== null}
-              onClick={() => void buildMap()}
-            >
-              지도 만들기
-            </button>
-          )}
-          {(p.kind === 'repo' || p.kind === 'plain') && !p.archivedAt && (
-            <button
-              type="button"
-              className="ghost danger"
-              disabled={remove.busy !== null}
-              onClick={() => void archive(p)}
-            >
-              보관
-            </button>
-          )}
-        </div>
-      </header>
+      <ProjectHead
+        project={p}
+        actions={
+          <>
+            {p.kind === 'repo' && p.repoId && !p.archivedAt && (
+              <button
+                type="button"
+                className="ghost"
+                disabled={mapping.busy !== null}
+                onClick={() => void buildMap()}
+              >
+                지도 만들기
+              </button>
+            )}
+            {(p.kind === 'repo' || p.kind === 'plain') && !p.archivedAt && (
+              <button
+                type="button"
+                className="ghost danger"
+                disabled={remove.busy !== null}
+                onClick={() => void archive(p)}
+              >
+                보관
+              </button>
+            )}
+          </>
+        }
+      />
       {(project.error ?? remove.problem ?? mapping.problem) && (
         <p className="error">{project.error ?? remove.problem ?? mapping.problem}</p>
       )}
       <ProjectTabs project={p} tab={tab} />
-      {tab === 'home' && <ProjectHomePanel projectId={p.id} chatId={chatId} open={!p.archivedAt} />}
-      {tab === 'board' && (
-        <>
-          <ProjectOverviewPanel projectId={p.id} />
+      {tab === 'work' &&
+        (roomId ? (
           <ProjectBoardPanel
             projectId={p.id}
             hasRepo={p.repoId !== null}
@@ -152,12 +138,25 @@ export function ProjectPanel({
             roomId={roomId}
             moda={<ProjectChatPanel projectId={p.id} open={!p.archivedAt} />}
           />
-        </>
-      )}
+        ) : (
+          <div className="project-work">
+            <ProjectWorkPanel projectId={p.id} hasRepo={p.repoId !== null} open={!p.archivedAt} />
+            <ProjectModaAside projectId={p.id} open={!p.archivedAt} />
+          </div>
+        ))}
       {tab === 'automations' && <ProjectAutomationsPanel projectId={p.id} />}
       {tab === 'service' && <ProjectServicePanel projectId={p.id} open={!p.archivedAt} />}
       {tab === 'setup' && (
         <>
+          <p className="muted project-meta">
+            {[
+              KIND_NAMES[p.kind] ?? p.kind,
+              p.kind === 'repo' ? PROJECT_DEPLOY_LABELS[p.deploy] : null,
+              p.archivedAt ? `보관 ${when(p.archivedAt)}` : `고침 ${when(p.updatedAt)}`,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+          </p>
           {p.kind === 'repo' && !p.archivedAt && <WorkItemsPanel projectId={p.id} />}
           {p.kind === 'repo' && <ProjectEnv project={p} />}
           {!p.archivedAt && <HooksPanel projectId={p.id} />}

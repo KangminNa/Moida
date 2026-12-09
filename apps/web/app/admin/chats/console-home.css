@@ -1,0 +1,291 @@
+/* 콘솔 첫 화면 · 대화 머리 · 프로젝트로 열기 카드 (2026-12-09 첫 화면 개편). 색 · 모서리 · 그림자는 globals.css의 토큰만 */
+
+.home {
+  width: 100%;
+  max-width: 880px;
+  margin: 0 auto;
+  padding: 16px 16px calc(var(--dock-room) + 16px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 32px;
+}
+
+.home-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.home-logo {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 1rem;
+}
+
+.home-pill {
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--fg);
+  font-size: 0.85rem;
+  font-weight: 700;
+  text-decoration: none;
+}
+
+.home-pill.on {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.home-hero {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding-top: 24px;
+  text-align: center;
+}
+
+.home-hero h1 {
+  margin: 8px 0 0;
+  font-size: 2rem;
+  font-weight: 900;
+  letter-spacing: -0.03em;
+}
+
+.home-hero > p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.home-composer {
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  text-align: left;
+}
+
+.home-composer .chat-compose {
+  position: static;
+  padding: 0;
+  border-top: 0;
+}
+
+.home-pick select {
+  border: 0;
+  border-radius: 999px;
+  padding: 6px 12px;
+  background: var(--raised);
+  color: var(--fg);
+  font-size: 0.85rem;
+}
+
+.home-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.home-section-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+}
+
+.home-section-head h2 {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 800;
+}
+
+.home-section-head a {
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.home-chats {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+  box-shadow: var(--float-1);
+  overflow: hidden;
+}
+
+.home-chats li + li {
+  border-top: 1px solid var(--line);
+}
+
+.home-chats a {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 16px;
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.home-chats a:hover {
+  background: var(--hover);
+}
+
+.home-chat-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.home-chat-main small {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.home-chats time {
+  flex: none;
+  color: var(--faint);
+  font-size: 0.8rem;
+}
+
+.home-badge {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.home-projects {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.home-project {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  height: 100%;
+  min-height: 76px;
+  padding: 14px 16px;
+  box-sizing: border-box;
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+  box-shadow: var(--float-1);
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.home-project small {
+  color: var(--muted);
+}
+
+.home-project.add {
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: transparent;
+  box-shadow: none;
+  border: 1.5px dashed var(--line-strong);
+  color: var(--muted);
+}
+
+.chat-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-top {
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+.chat-top > .chat-head {
+  flex: 1 0 100%;
+}
+
+.project-head {
+  margin-bottom: 16px;
+}
+
+.project-head .chat-head-main h1 {
+  font-size: 1.4rem;
+  font-weight: 800;
+}
+
+.chat-head-main small a {
+  color: inherit;
+}
+
+.chat-back {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  flex: none;
+  border-radius: 10px;
+  background: var(--raised);
+  color: var(--fg);
+}
+
+.chat-head-main {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.chat-head-main h1 {
+  margin: 0;
+  font-size: 1.05rem;
+}
+
+.chat-head-main small {
+  color: var(--muted);
+}
+
+.offer-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--canvas);
+  box-shadow: var(--float-1);
+}
+
+.offer-card p {
+  margin: 0;
+  color: var(--muted);
+}
+
+.offer-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.offer-lanes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}

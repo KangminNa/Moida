@@ -72,16 +72,13 @@ export class ChatService extends BaseService {
     return this.transaction(async (tx) => {
       const before = await new ChatRepository(tx).findByRequest(spaceId, req.requestId);
       if (before) return before;
-      // 대화 시작 = 프로젝트 시작 (2026-12-07, ProjectStart): 고르지 않았고 작업에서 연 대화도 아니면 새로 연다
-      const projectId =
-        req.projectId ??
-        (req.roomId === null ? await new ProjectStart(tx).open(spaceId, req.message, now) : null);
+      // 대화는 프로젝트 없이 시작한다 (2026-12-09): 프로젝트는 관리자가 "프로젝트로 열기"를 누를 때 (ProjectOfferService.open)
       const chat = Chat.open(spaceId, req.requestId, req.message, now, {
         goal: req.goal,
         project: ChatProject.of(req.project),
         deliver: ChatResult.deliverOf(req.deliver),
         pending_refs: refs.empty ? null : refs.lines,
-        project_id: projectId,
+        project_id: req.projectId,
         room_id: req.roomId,
       });
       return new ChatTalk(tx).open(chat, now);

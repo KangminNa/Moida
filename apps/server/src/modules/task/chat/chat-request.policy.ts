@@ -37,6 +37,18 @@ export class ChatRequest {
   }
 
   /** 이 대화의 O-2 전 배정 일들의 앞부분 (토큰 합계) */
+  /** 회차에 덧붙인 말의 답 작업이 싣는 payload.chat. 기기가 보낸 말이면 관리자의 말로 보지 않게 via: device */
+  static reply(
+    chatId: string,
+    turn: number,
+    requestId: string,
+    history: unknown,
+    deviceId: string | null,
+  ) {
+    const via = deviceId === null ? {} : { via: 'device', device: deviceId };
+    return { chatId, turn, reply: true, requestId, history, ...via };
+  }
+
   static route(chatId: string): string {
     return `${ChatRequest.ROUTE_PREFIX}${chatId}:`;
   }

@@ -61,10 +61,7 @@ import type {
   ProjectView,
 } from '../../../server/src/modules/task/project/project.view';
 import type { ProjectActivityView } from '../../../server/src/modules/task/project/project-activity.view';
-import type {
-  ProjectAutomationsView,
-  ProjectOverviewView,
-} from '../../../server/src/modules/task/project/project-board.view';
+import type { ProjectAutomationsView } from '../../../server/src/modules/task/project/project-board.view';
 import type {
   RunnerListView,
   RunnerView,
@@ -133,7 +130,6 @@ export type ProjectList = ReturnType<ProjectListView['toJSON']>;
 export type Project = ReturnType<ProjectView['toJSON']>;
 /** 프로젝트의 자동화 · 개요 (C, docs/작업장.md 17.4) */
 export type ProjectAutomationList = ReturnType<ProjectAutomationsView['toJSON']>;
-export type ProjectOverview = ReturnType<ProjectOverviewView['toJSON']>;
 export type ProjectActivity = ReturnType<ProjectActivityView['toJSON']>;
 export type RoomActivity = ProjectActivity['rooms'][number];
 /** 바깥 연결 (docs/바깥연결.md, 2026-12-07): 프로젝트의 키 · 큐 · 최근 요청 */

@@ -3,11 +3,10 @@ import { Project } from './project';
 import { ProjectRepository } from './project.repository';
 
 /**
- * 대화를 시작하면 그 대화의 프로젝트가 시작된다 (2026-12-07, 사용자 "대화 시작하면 그게 프로젝트 시작으로 하자. 찾지 않도록 해").
- * 콘솔의 새 대화가 프로젝트를 고르지 않았고 작업장의 작업에서 연 대화도 아니면, 같은 트랜잭션에서 일반 프로젝트(plain) 하나를 열어 묶는다.
- * Moda는 있는 프로젝트를 찾지 않는다. 이름은 첫 메시지의 첫 줄, 주소는 서버가 정한다 (영문이 없으면 p-<무작위 8자>:
- * id 앞부분은 시각이라 대화마다 프로젝트가 생기면 몇 시간 안에 겹친다).
- * AgentEdit · ChatTalk처럼 부르는 쪽(ChatService.create)의 트랜잭션에서 돈다
+ * 대화를 프로젝트로 연다 (2026-12-09, 2026-12-07의 "대화 시작 = 프로젝트 시작"을 바꿈): 대화는 프로젝트 없이 시작하고,
+ * 관리자가 "프로젝트로 열기"를 누르면(Moda가 project_offer로 물을 수 있다) 일반 프로젝트(plain) 하나를 열어 그 대화에 묶는다.
+ * 이름은 대화 이름의 첫 줄, 주소는 서버가 정한다 (영문이 없으면 p-<무작위 8자>: id 앞부분은 시각이라 겹칠 수 있다).
+ * 부르는 쪽(ProjectOfferService.open)의 트랜잭션에서 돈다
  */
 export class ProjectStart {
   private static readonly SLUG_TRIES = 50;

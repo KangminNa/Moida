@@ -1,0 +1,68 @@
+'use client';
+
+import Link from 'next/link';
+import { useState } from 'react';
+import { usePendingApprovals, useProjects } from '../../_task/live';
+import { ModaFace } from '../../_ui/ModaFace';
+import { APPROVALS_HREF } from '../menu';
+import { ChatNewPanel } from './ChatNewPanel';
+import { HomeProjects } from './HomeProjects';
+import { RecentChats } from './RecentChats';
+import './console-home.css';
+
+/** 첫 화면에 보이는 최근 대화 수 (나머지는 "모두 보기") */
+const RECENT = 4;
+
+// 콘솔 첫 화면 (2026-12-09 첫 화면 개편): 대화로 시작한다. 가운데 O.D와 입력 하나, 아래 최근 대화 · 프로젝트 카드.
+// 대화는 프로젝트 없이 열리고, 디자인 · 코드 · 영상으로 이어지면 Moda가 "프로젝트로 열까요?"를 묻는다 (project_offer).
+// 입력 아래 "프로젝트 없이 ▾"에서 있는 프로젝트를 고르면 그 프로젝트의 대화가 된다
+export function HomePanel() {
+  const approvals = usePendingApprovals();
+  const projects = useProjects();
+  const [projectId, setProjectId] = useState('');
+  const waiting = approvals.data?.approvals.length ?? 0;
+  const live = (projects.data?.items ?? []).filter((p) => !p.archivedAt);
+
+  return (
+    <div className="home">
+      <header className="home-top">
+        <span className="home-logo">
+          <ModaFace size={22} plate={false} />
+          <b>Moida</b>
+        </span>
+        <Link className={waiting > 0 ? 'home-pill on' : 'home-pill'} href={APPROVALS_HREF}>
+          승인 {approvals.data ? `${waiting}${approvals.data.next ? '+' : ''}` : '–'}
+        </Link>
+      </header>
+      <section className="home-hero" aria-labelledby="home-title">
+        <ModaFace size={88} />
+        <h1 id="home-title">무엇을 할까요?</h1>
+        <p>대화로 시작해요. 디자인 · 코드 · 영상까지 이어지면 프로젝트로 열어요</p>
+        <ChatNewPanel
+          key={projectId}
+          bare
+          projectId={projectId || null}
+          placeholder="Moda에게 말하기 — 예: 경쟁 서비스 세 곳 가격표 정리해줘"
+          chips={
+            <label className="home-pick">
+              <select
+                aria-label="프로젝트"
+                value={projectId}
+                onChange={(e) => setProjectId(e.target.value)}
+              >
+                <option value="">프로젝트 없이</option>
+                {live.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+          }
+        />
+      </section>
+      <RecentChats limit={RECENT} />
+      <HomeProjects />
+    </div>
+  );
+}
