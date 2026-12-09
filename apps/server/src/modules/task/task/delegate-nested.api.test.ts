@@ -5,9 +5,9 @@ import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-c
 import { DesignPlan } from '../../../testing/design-plan';
 import { Database, OutboxWorker } from '../../platform';
 
-// 에이전트도 맡긴다 (2026-11-28 사용자 "일이 또 필요하면 에이전트를 사용할 수 있도록"): 위임받은 에이전트가 다른 에이전트에게 하위 작업을
-// 맡기고, 결과를 받으면 깨어나 마무리한다. 자기 자신 · 대표에게는 맡기지 않고, 위에서 받은 일을 되돌려 맡기거나 받은 지시를
-// 통째로 넘기지 않는다. 위임받은 일의 한도는 대표보다 작고 깊이는 3까지다.
+// 위임은 Moda → 역할 에이전트 한 층 (2026-12-08 설계 먼저, 2026-11-28 "에이전트도 맡긴다"를 바꿈): Moda는 자기 자신에게 맡기지 않고,
+// 맡은 에이전트는 다시 맡기지 못한다 (러너에 에이전트 목록도 싣지 않는다). 결과가 오면 Moda가 깨어나 하위 결과를 받는다.
+// 코드 일만 경로를 나눠 한 번 더 맡긴다 (code-scope 시험).
 
 type Json = Record<string, unknown>;
 
@@ -121,10 +121,10 @@ after(async () => {
 });
 beforeEach(closeOpen);
 
-describe('에이전트도 맡긴다 (2026-11-28)', () => {
-  test('에이전트 → 에이전트 → 에이전트: 자기 · 대표 · 되돌려 맡기기 · 통째로 넘기기 · 깊이를 막고, 결과로 깨어난다', async () => {
+describe('위임은 한 층 (2026-12-08)', () => {
+  test('Moda → 역할 에이전트: 자기 자신에게는 못 맡기고, 맡은 일은 다시 맡기지 못하며, 결과로 Moda가 깨어난다', async () => {
     const lead = await leadAgent();
-    const [a, b, c] = [await newAgent('조사'), await newAgent('정리'), await newAgent('그림')];
+    const [a, b] = [await newAgent('조사'), await newAgent('정리')];
     ok(
       await api.request('POST', '/api/tasks', owner, {
         requestId: randomUUID(),
@@ -136,75 +136,39 @@ describe('에이전트도 맡긴다 (2026-11-28)', () => {
       201,
     );
     const top = await takeOne();
-    const big = '시장 조사를 해 주세요';
-    assert.equal(
-      (
-        await tool(String(top.run_token), 'delegate_task', {
-          subtasks: [order(a, big)],
-        })
-      ).ok,
-      true,
-    );
-
-    // 깊이 1의 에이전트: 에이전트 목록에 자기 자신 · 대표가 없고, 위임받은 일의 라운드는 2
-    const aJob = await takeOne();
-    assert.equal((aJob.agent as Json).id, a.id);
-    const team = (aJob.team as Json[]).map((m) => m.agent_id);
-    assert.ok(team.includes(b.id) && !team.includes(a.id) && !team.includes(lead.id));
-    assert.equal(aJob.rounds_left, 2);
-    const aToken = String(aJob.run_token);
+    const topToken = String(top.run_token);
     assert.match(
-      refusal(await tool(aToken, 'delegate_task', { subtasks: [order(a, '작은 일')] })),
+      refusal(await tool(topToken, 'delegate_task', { subtasks: [order(lead, '작은 일')] })),
       /자기 자신/,
     );
-    assert.match(
-      refusal(await tool(aToken, 'delegate_task', { subtasks: [order(lead, '작은 일')] })),
-      /대표/,
-    );
-    assert.match(
-      refusal(await tool(aToken, 'delegate_task', { subtasks: [order(b, big)] })),
-      /그대로 넘기지/,
-    );
-    const four = [1, 2, 3, 4].map((n) => order(b, `작은 일 ${n}`));
-    assert.match(refusal(await tool(aToken, 'delegate_task', { subtasks: four })), /1~3개/);
-    const small = '경쟁사 세 곳의 가격만 모아 주세요';
-    assert.equal((await tool(aToken, 'delegate_task', { subtasks: [order(b, small)] })).ok, true);
-    assert.equal((await getTask(aJob.task && (aJob.task as Json).id)).status, 'waiting');
+    const big = '시장 조사를 해 주세요';
+    assert.equal((await tool(topToken, 'delegate_task', { subtasks: [order(a, big)] })).ok, true);
+    assert.equal((await getTask((top.task as Json).id)).status, 'waiting');
 
-    // 깊이 2: 위에서 a가 같은 지시로 받은 일을 a에게 되돌려 맡기지 못한다
-    const bJob = await takeOne();
-    const bToken = String(bJob.run_token);
-    assert.match(
-      refusal(await tool(bToken, 'delegate_task', { subtasks: [order(a, big)] })),
-      /되돌려/,
-    );
-    const tiny = '첫 회사의 가격표 주소만 찾아 주세요';
-    assert.equal((await tool(bToken, 'delegate_task', { subtasks: [order(c, tiny)] })).ok, true);
-
-    // 깊이 3: 더 맡길 수 없다 (에이전트 목록도 없다)
-    const cJob = await takeOne();
-    assert.deepEqual(cJob.team, []);
-    assert.equal(cJob.rounds_left, 0);
+    // 깊이 1: 에이전트 목록이 없고, 맡기려 하면 까닭과 함께 거절
+    const aJob = await takeOne();
+    assert.equal((aJob.agent as Json).id, a.id);
+    assert.deepEqual(aJob.team, []);
     assert.match(
       refusal(
-        await tool(String(cJob.run_token), 'delegate_task', { subtasks: [order(a, '더 작은 일')] }),
+        await tool(String(aJob.run_token), 'delegate_task', { subtasks: [order(b, '작은 일')] }),
       ),
-      /3단계까지/,
+      /맡은 일은 다시 맡기지 않아요/,
     );
 
-    // 결과가 오면 맡긴 에이전트가 깨어나 하위 결과를 받는다
+    // 결과가 오면 Moda가 깨어나 하위 결과를 받는다
     const done = await tool(runner, 'submit_result', {
-      task_id: (cJob.task as Json).id,
+      task_id: (aJob.task as Json).id,
       request_id: randomUUID(),
       status: 'done',
       result: { text: '주소: https://example.com/pricing' },
     });
     assert.equal(done.ok, true, JSON.stringify(done.body));
     await drain();
-    assert.equal((await getTask((bJob.task as Json).id)).status, 'queued');
-    const bAgain = await takeOne();
-    assert.equal((bAgain.task as Json).id, (bJob.task as Json).id);
-    const results = bAgain.subtask_results as Json[];
+    assert.equal((await getTask((top.task as Json).id)).status, 'queued');
+    const topAgain = await takeOne();
+    assert.equal((topAgain.task as Json).id, (top.task as Json).id);
+    const results = topAgain.subtask_results as Json[];
     assert.equal(results.length, 1);
     assert.match(String(results[0]?.text ?? JSON.stringify(results[0])), /example\.com/);
   });

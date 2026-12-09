@@ -809,7 +809,10 @@ describe('내 컴퓨터의 AI 도구가 서버 팀에 맡기기 (MCP ask_agent �
       result: { text: '평가 기준 3가지' },
     });
     await drain();
-    const news = (await call(mac, 'agent_updates', { chat_id: chatId, after: start })).body.news;
+    // 설계(set_plan, 2026-12-08)의 소식은 시험 도우미가 남긴 것이라 뺀다
+    const news = (
+      await call(mac, 'agent_updates', { chat_id: chatId, after: start })
+    ).body.news.filter((n: Json) => !String(n.text).startsWith('설계를'));
     assert.deepEqual(
       news.map((n: Json) => [n.kind, n.agent, n.text]),
       [
@@ -822,7 +825,10 @@ describe('내 컴퓨터의 AI 도구가 서버 팀에 맡기기 (MCP ask_agent �
     const room = await detail(chatId);
     assert.deepEqual([room.state, room.active], ['working', 1], '팀원은 끝났고 회차가 다시 돈다');
     assert.deepEqual(
-      room.news.slice(-news.length).map((n: Json) => [n.kind, n.agent]),
+      room.news
+        .filter((n: Json) => !String(n.text).startsWith('설계를'))
+        .slice(-news.length)
+        .map((n: Json) => [n.kind, n.agent]),
       news.map((n: Json) => [n.kind, n.agent]),
       '상세의 소식은 agent_updates와 같다',
     );
@@ -920,7 +926,7 @@ describe('대표 (O-2): 나눠 맡기기 · 브라우저 규칙', () => {
   const turnOf = async (chatId: unknown) =>
     (await jobs()).find((j) => j.task.payload?.chat?.chatId === chatId) as Json;
 
-  test('대표는 지우지 않은 에이전트 누구에게나 맡긴다. 에이전트 목록에는 에이전트마다 한 줄, 팀 요약은 없다. 에이전트도 맡긴다 (2026-11-28)', async () => {
+  test('대표는 지우지 않은 에이전트 누구에게나 맡긴다. 에이전트 목록에는 에이전트마다 한 줄, 팀 요약은 없다. 맡은 일은 다시 맡기지 못한다 (2026-12-08)', async () => {
     const first = await agent('조사원');
     const second = await agent('정리원');
     const gone = await agent('지운 에이전트');
@@ -943,17 +949,11 @@ describe('대표 (O-2): 나눠 맡기기 · 브라우저 규칙', () => {
 
     const sent = await delegate(job, second.id, '정리원에게');
     assert.equal(sent.ok, true, JSON.stringify(sent.body));
+    // 위임은 Moda → 역할 에이전트 한 층 (2026-12-08): 맡은 일에는 에이전트 목록이 없고 다시 맡기지 못한다
     const sub = (await jobs()).find((j) => j.task.title === '정리원에게') as Json;
-    const subTeam = (sub.team as Json[]).map((m) => m.agent_id);
-    assert.ok(subTeam.includes(first.id), '에이전트의 일에도 에이전트 목록이 있다 (2026-11-28)');
-    assert.ok(
-      !subTeam.includes(second.id) && !subTeam.includes(job.agent.id),
-      '자기 자신 · 대표는 없다',
-    );
-    const self = await delegate(sub, second.id, '나에게 맡기기');
-    assert.deepEqual([self.ok, self.body.code], [false, 'forbidden'], '자기 자신에게는 못 맡긴다');
+    assert.deepEqual(sub.team, []);
     const nested = await delegate(sub, first.id, '에이전트가 맡기기');
-    assert.equal(nested.ok, true, JSON.stringify(nested.body));
+    assert.deepEqual([nested.ok, nested.body.code], [false, 'rule_violation']);
   });
 
   test('브라우저 일은 browser-tabs가 동작해야 맡긴다. 비공개를 읽은 대화 · 비공개 참조가 있어도 맡긴다 (2026-11-21)', async (t) => {

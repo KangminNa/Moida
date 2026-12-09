@@ -156,7 +156,11 @@ describe('중간 판단 알림', () => {
 
     const room = await detail(chat.id);
     // 나눠 맡긴 계획(D3, decision.planned)은 서버가 남긴 판단이라 따로 본다 (delegate-assign.api.test)
-    const said = room.news.filter((n: Json) => n.kind === 'decision' && !n.decision?.planned);
+    // 설계(set_plan, 2026-12-08)의 소식도 decision이라 뺀다
+    const said = room.news.filter(
+      (n: Json) =>
+        n.kind === 'decision' && !n.decision?.planned && !String(n.text).startsWith('설계를'),
+    );
     assert.deepEqual(
       said.map((n: Json) => [n.text, n.decision]),
       [

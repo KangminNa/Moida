@@ -93,6 +93,10 @@ export class DelegationPolicy {
       );
     if (parent.depth + 1 > P.DEPTH_MAX)
       throw new RuleViolation(`위임은 ${P.DEPTH_MAX}단계까지예요 (한도)`);
+    if (parent.depth > 0 && parent.kind !== 'code')
+      throw new RuleViolation(
+        '맡은 일은 다시 맡기지 않아요. 직접 하거나 결과로 Moda에게 알려 주세요',
+      );
     if (!P.mayDelegate(parent)) throw new RuleViolation('검토 · 검증 일에서는 맡기지 않아요');
     if (parent.rounds + 1 > rounds)
       throw new RuleViolation(

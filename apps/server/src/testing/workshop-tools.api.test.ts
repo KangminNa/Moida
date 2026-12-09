@@ -299,7 +299,7 @@ describe('에이전트의 작업 도구 (W1b-3)', () => {
       await api.request('POST', `/api/rooms/${opened.id}/links`, owner, {
         requestId: randomUUID(),
         title: 'PR #7',
-        kind: 'pr',
+        kind: 'pull_request',
         url: pr,
       }),
       201,

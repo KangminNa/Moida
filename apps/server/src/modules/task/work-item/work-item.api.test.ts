@@ -363,21 +363,6 @@ describe('work-item (/api/projects/:id/work-items · /api/work-items)', () => {
     assert.equal(early.ok, false);
     assert.match(early.text, /설계서가 먼저/);
 
-    // 코드 · 만들기는 완료 조건과 함께 맡긴다 (brief_required)
-    const bare = await tool(token, 'delegate_task', {
-      subtasks: [
-        {
-          request_id: 'm1',
-          title: '시안',
-          instruction: '만들어 주세요',
-          kind: 'make',
-          role: 'designer',
-        },
-      ],
-    });
-    assert.equal(bare.ok, false);
-    assert.match(bare.text, /done_when/);
-
     // 설계서는 Moda만: 하위 작업의 토큰은 lead_only
     const sub = await tool(token, 'delegate_task', {
       subtasks: [
@@ -391,6 +376,11 @@ describe('work-item (/api/projects/:id/work-items · /api/work-items)', () => {
       ],
     });
     assert.equal(sub.ok, true, sub.text);
+    // 완료 조건(done_when)을 비우면 설계 단계의 goal이 채운다 (2026-12-08, 전의 brief_required 거절 대신)
+    const [made] = await db.sql`
+      SELECT payload->'brief'->'doneWhen' AS done FROM task.tasks
+      WHERE parent_id = ${turn.task.id} AND title = '현황 조사'`;
+    assert.deepEqual(made?.done, ['1단계를 끝낸다']);
 
     const wrote = await tool(token, 'work_item_spec', {
       request_id: 'w1',

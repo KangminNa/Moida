@@ -25,6 +25,9 @@ async function drain(): Promise<void> {
   for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
 }
 
+/** 설계의 단계 하나 (2026-12-08 설계 먼저: 무엇을 · 왜) */
+const step = (what: string) => ({ what, why: '시험', goal: [`${what} 끝`] });
+
 const call = (token: string, name: string, args: Json = {}) =>
   api.mcp(token, 'tools/call', { name, arguments: args });
 
@@ -98,9 +101,13 @@ describe('진행 장부', () => {
     );
     const turn = await turnOf(chat.id);
     const token = turn.run_token;
-    await tool(token, 'set_plan', { steps: ['조사'], criteria: ['표에 5개'] });
+    await tool(token, 'set_plan', {
+      why: '표 정리',
+      steps: [step('조사')],
+      criteria: ['표에 5개'],
+    });
     assert.match(
-      await refused(token, 'set_plan', { steps: ['다시'] }),
+      await refused(token, 'set_plan', { why: '표 정리', steps: [step('다시')] }),
       /진전 없음이 3번 이어지면/,
       '진전 없음 전에는 다시 세우지 못한다',
     );
@@ -130,12 +137,18 @@ describe('진행 장부', () => {
 
     // 완료 조건을 바꾸면 거절, 비우면 처음 것 그대로 두고 단계만 바꾼다
     assert.match(
-      await refused(token, 'set_plan', { steps: ['다른 길'], criteria: ['표에 3개'] }),
+      await refused(token, 'set_plan', {
+        why: '표 정리',
+        steps: [step('다른 길')],
+        criteria: ['표에 3개'],
+      }),
       /완료 조건은 그대로/,
     );
-    assert.deepEqual(await tool(token, 'set_plan', { steps: ['다른 길'] }), {
+    assert.deepEqual(await tool(token, 'set_plan', { why: '표 정리', steps: [step('다른 길')] }), {
       fixed: true,
-      steps: ['다른 길'],
+      why: '표 정리',
+      steps: [{ step: 1, role: null, what: '다른 길', why: '시험', goal: ['다른 길 끝'] }],
+      lines: ['다른 길 — 시험'],
       criteria: ['표에 5개'],
       must_not: [],
       facts: [],
@@ -146,7 +159,7 @@ describe('진행 장부', () => {
     assert.equal(row?.payload.ledger.stalled, 0, '다시 세우면 처음부터');
     assert.equal(row?.payload.ledger.replan, false);
     const after = ok(await api.get(`/api/chats/${chat.id}`, owner));
-    assert.ok(after.news.some((n: Json) => /계획을 다시 세웠어요/.test(n.text)));
+    assert.ok(after.news.some((n: Json) => /설계를 다시 세웠어요/.test(n.text)));
   });
 
   test('에이전트도 자기 일에서 남긴다 (2026-11-28 에이전트도 맡김)', async () => {

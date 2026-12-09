@@ -375,7 +375,7 @@ describe('결과 카드', () => {
     const boss = await lead();
     ok(
       await api.request('PATCH', `/api/agents/${boss.id}`, owner, {
-        reviewRounds: 1,
+        reviewRounds: 2,
         version: boss.version,
       }),
     );
@@ -442,7 +442,7 @@ describe('결과 카드', () => {
     await drain();
 
     room = await detail(chat.id);
-    assert.equal(room.chat.turns, 2, '고치는 횟수(review_rounds 1)까지');
+    assert.equal(room.chat.turns, 2, '회차 수(review_rounds 2, 첫 회차 포함)까지');
     assert.deepEqual(
       [room.card.review.verdict, room.card.review.fixes, room.card.gate.stopped],
       ['fix', ['본문 끝에 출처 링크를 단다'], 'rounds'],

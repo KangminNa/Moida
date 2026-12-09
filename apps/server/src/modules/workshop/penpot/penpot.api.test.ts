@@ -747,8 +747,11 @@ describe('AI 디자인 도구 (W3f-1)', () => {
 
     // 새 디자인을 Penpot에서 (room_design_new, 2026-12-07): 빈 파일 + 결과물 + AI 사본, 같은 request_id는 같은 파일
     const requestId = randomUUID();
-    const [newError, made] = await call('room_design_new', { request_id: requestId, name: '랜딩' });
-    assert.ok(!newError, JSON.stringify(made));
+    const [newError, made, newText] = await call('room_design_new', {
+      request_id: requestId,
+      name: '랜딩',
+    });
+    assert.ok(!newError, newText);
     const files = penpot.projects.get(params.get('project-id') ?? '') ?? [];
     assert.equal(files.find((f) => f.id === made.file_id)?.name, '랜딩');
     assert.equal(files.find((f) => f.id === made.copy_file_id)?.name, '랜딩 · AI 제안');

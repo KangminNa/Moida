@@ -116,6 +116,8 @@ describe('참여자의 AI 토큰 (W3d)', () => {
       'room_design_api',
       'room_design_code',
       'room_design_comment',
+      'room_design_keep',
+      'room_design_new',
       'room_design_shot',
       'room_put',
       'room_template',

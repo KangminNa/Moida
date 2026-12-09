@@ -184,7 +184,7 @@ describe('검토 루프', () => {
     assert.equal(fix.task.payload.chat.fixBy, 'review');
     assert.match(
       fix.instruction,
-      /^## 검토 루프에서 떨어졌어요: 검토 점수 \(고치기 1\/3\)[\s\S]*첫 쪽에 요약을 넣는다/,
+      /^## 검토 루프에서 떨어졌어요: 검토 점수 \(1회차, 모두 3회차\)[\s\S]*첫 쪽에 요약을 넣는다/,
     );
     assert.match(fix.task.title, /검토 루프 1: 검토 점수 고칠 것 1개/);
     await made(fix, 'report.html');
@@ -217,12 +217,12 @@ describe('검토 루프', () => {
   });
 
   test('받을 것이 빠지면 1단계에서 고치고, 한도에 닿아도 실을 것이 없으면 카드 없이 대화에 한 줄', async () => {
-    ok(await rounds(1));
+    ok(await rounds(2));
     const chat = await open('보고서 만들어 줘', { deliver: 'file' });
     await done(await job(chat.id, 'turn'), '못 만들었어요');
     const fix = await job(chat.id, 'turn');
     assert.equal(fix.task.payload.chat.fixBy, 'qa');
-    assert.match(fix.task.title, /검토 루프 1: 기계 검사 고칠 것 1개 \(고치기 1\/1\)/);
+    assert.match(fix.task.title, /검토 루프 1: 기계 검사 고칠 것 1개 \(회차 2\/2\)/);
     assert.match(fix.instruction, /받을 것\([^)]+\)이 결과에 없음/);
     await done(fix, '그래도 못 만들었어요');
     assert.equal((await detail(chat.id)).card, null, '실을 것이 없으면 카드가 없다');
@@ -237,7 +237,7 @@ describe('검토 루프', () => {
   });
 
   test('관리자에게 테스트를 맡긴 답 · 확인하지 못한 조건은 Moda 판단에서 떨어지고, 한도에 닿으면 "통과하지 못함" 카드', async () => {
-    ok(await rounds(1));
+    ok(await rounds(2));
     const chat = await open('삭제 기능 고쳐 줘', { deliver: 'file' });
     await turnDone(
       chat.id,
@@ -248,7 +248,7 @@ describe('검토 루프', () => {
     await done(await job(chat.id, 'accept'), PASS);
     const fix = await job(chat.id, 'turn');
     assert.equal(fix.task.payload.chat.fixBy, 'accept');
-    assert.match(fix.instruction, /Moda 판단 \(고치기 1\/1\)[\s\S]*관리자에게 테스트를 맡김/);
+    assert.match(fix.instruction, /Moda 판단 \(1회차, 모두 2회차\)[\s\S]*관리자에게 테스트를 맡김/);
     await made(fix, 'report.html');
     await done(fix, '삭제 기능을 고쳤어요');
     await done(await job(chat.id, 'review'), PASS);
