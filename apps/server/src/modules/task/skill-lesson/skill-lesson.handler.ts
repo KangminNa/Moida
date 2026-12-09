@@ -13,8 +13,8 @@ export class SkillLessonHarmHandler extends BaseHandler {
   }
 
   async handle(event: DomainEvent): Promise<void> {
-    const { approvalId } = event.data;
-    if (typeof approvalId !== 'string') return;
+    const approvalId = event.text('approvalId');
+    if (approvalId === null) return;
     await this.lessons.harm(new SystemActor(), event.spaceId, approvalId);
   }
 }

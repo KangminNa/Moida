@@ -24,8 +24,8 @@ export class SkillReviewHandler extends BaseHandler {
   }
 
   async handle(event: DomainEvent): Promise<void> {
-    const { taskId, status } = event.data;
-    if (status !== 'done' || typeof taskId !== 'string') return;
+    const taskId = event.text('taskId');
+    if (event.text('status') !== 'done' || taskId === null) return;
     const actor = new SystemActor();
     const spaceId = event.spaceId;
     const worker = await this.reviews.workerOf(actor, spaceId, taskId);

@@ -4,6 +4,8 @@ import { ChatRequest } from '../chat/chat-request.policy';
 import { ConfigScoutService } from '../config-trial/config-scout.service';
 import { ConfigTrialRunService } from '../config-trial/config-trial-run.service';
 import { SkillTrialService } from '../skill-draft/skill-trial.service';
+import { Task } from '../task/task';
+import { TaskStates } from '../task/task-states.policy';
 import { GoldenRuns } from './golden.policy';
 import { GoldenQuery } from './golden.query';
 import { GoldenService } from './golden.service';
@@ -27,9 +29,9 @@ export class GoldenHandler extends BaseHandler {
   }
 
   async handle(event: DomainEvent): Promise<void> {
-    const { taskId, status } = event.data;
-    const over = status === 'done' || status === 'failed' || status === 'cancelled';
-    if (!over || typeof taskId !== 'string') return;
+    const taskId = event.text('taskId');
+    const status = event.text('status');
+    if (!TaskStates.isFinished(status) || taskId === null) return;
     const actor = new SystemActor();
     const task = await this.query.taskOf(actor, event.spaceId, taskId);
     const requestId = task?.request_id ?? '';

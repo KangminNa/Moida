@@ -124,6 +124,7 @@
 platform. 앱 · 커뮤니티를 묻던 platform `Lookups`(`app` · `task-rows` · `task-row-revisions`)는 2026-12-05 S9에 없앴다
 
 ## 지켜야 할 것
+- 열린 상태(queued · running · waiting) · 끝난 상태(done · failed · cancelled)의 목록은 `TaskStates`(`task/task-states.policy.ts`)의 `OPEN` · `FINISHED` · `isOpen` · `isFinished`만 쓴다. SQL은 `status = ANY(${[...TaskStates.OPEN]}::text[])` (2026-12-09)
 - 상태는 set으로 바꾸지 않는다. 메서드마다 어느 상태에서 올 수 있는지 적는다 (`Task.move(from, to)`): 상태 쌍만 보면 `lease()`가 결재 대기를 가로챌 수 있다
 - `.view.ts`는 표 인터페이스(`task.tables.ts`)의 타입만 import한다 (`pnpm check`가 막는다). 웹이 `import type`으로 가져온다
 - 주인의 일은 `actor.assertOwner()`로 묻는다. `assertCan(WRITE)`로 물으면 write 권한을 가진 기기가 결재할 수 있다

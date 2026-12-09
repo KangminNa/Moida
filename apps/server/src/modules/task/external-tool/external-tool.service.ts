@@ -212,8 +212,7 @@ export class ExternalToolService extends EntityService<ExternalTool> {
    * 같은 request_id는 처음 제안을 돌려준다
    */
   async propose(actor: Actor, req: ProposeToolInput): Promise<ExternalTool> {
-    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
-    const { agentId } = actor;
+    const { agentId } = AgentActor.require(actor);
     const spaceId = actor.requireSpace();
     return this.transaction(async (tx) => {
       const tools = this.store(tx);

@@ -50,8 +50,7 @@ export class ApiConnectorService extends EntityService<ApiConnector> {
    * 같은 트랜잭션에서 결재(task.api.plug)를 올리고 작업은 기다린다. 같은 request_id는 처음 제안을 돌려준다
    */
   async propose(actor: Actor, req: ProposeApiInput): Promise<ProposedApiView> {
-    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
-    const { spaceId, agentId, taskId } = actor;
+    const { spaceId, agentId, taskId } = AgentActor.require(actor);
     const spec = ApiSpec.from(req.spec);
     const now = new Date();
     return this.transaction(async (tx) => {

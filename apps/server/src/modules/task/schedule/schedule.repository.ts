@@ -1,4 +1,6 @@
 import { TableRepository } from '../../platform';
+import { Task } from '../task/task';
+import { TaskStates } from '../task/task-states.policy';
 import { schedules } from '../task.schema';
 import type { ScheduleRow } from '../task.tables';
 import { Schedule } from './schedule';
@@ -76,7 +78,7 @@ export class ScheduleRepository extends TableRepository<ScheduleRow, Schedule> {
       SELECT status FROM task.tasks
       WHERE space_id = ${spaceId} AND parent_id IS NULL
         AND COALESCE(payload->'chat'->>'requestId', request_id) LIKE ${`${prefix}%`}
-        AND status IN ('done', 'failed', 'cancelled')
+        AND status = ANY(${[...TaskStates.FINISHED]}::text[])
       ORDER BY created_at DESC, id DESC LIMIT ${limit}`;
     return rows.map((r) => r.status);
   }

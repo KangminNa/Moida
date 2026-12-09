@@ -17,7 +17,7 @@ import { VerdictRepository } from './verdict.repository';
 export class VerdictService extends BaseService {
   /** 작업 하나가 끝났다. 끝난 검토 작업이 아니면 아무것도 하지 않는다 */
   async record(actor: Actor, spaceId: string, taskId: string): Promise<number> {
-    if (!(actor instanceof SystemActor)) throw new Forbidden('system');
+    SystemActor.require(actor);
     const now = new Date();
     return this.transaction(async (tx) => {
       const verdicts = new VerdictRepository(tx);

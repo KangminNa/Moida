@@ -14,8 +14,9 @@ export class ModaApproveHandler extends BaseHandler {
   }
 
   async handle(event: DomainEvent): Promise<void> {
-    const { approvalId, action } = event.data;
-    if (typeof approvalId !== 'string' || typeof action !== 'string') return;
+    const approvalId = event.text('approvalId');
+    const action = event.text('action');
+    if (approvalId === null || action === null) return;
     if (!ModaApprove.covers(action, event.data.payload)) return;
     await this.approvals.decideForModa(new SystemActor(), event.spaceId, approvalId);
   }

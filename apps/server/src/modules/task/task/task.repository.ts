@@ -7,12 +7,12 @@ import type { VerifyRow } from './subtask-verify.policy';
 import { Task } from './task';
 import type { ReportProgressInput } from './task.input';
 import type { TaskKind } from './task-kinds';
+import { TaskStates } from './task-states.policy';
 
 // task.tasks + task_events ↔ Task. 불러오기·잠그기·저장(바뀐 칸만)은 기반이 하고, 여기에는 대기열 SQL과 실행 기록이 있다.
 export class TaskRepository extends TableRepository<TaskRow, Task> {
   /** 한 페이지에 대기 · 실행 · 기다림 중인 일은 하나 (DB의 부분 유일 인덱스) */
   /** 작업 기록의 휴지통에 넣을 수 있는 상태 (DB CHECK tasks_trash_finished와 같다) */
-  private static readonly FINISHED: readonly TaskStatus[] = ['done', 'failed', 'cancelled'];
 
   /** 실행 기록이 쌓였다는 신호 (콘솔의 실행 기록 화면이 다시 읽는다) */
   static readonly LOGGED = 'task.event.added';
@@ -378,7 +378,7 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
    * 상태를 바꾸지 않는 목록 표시라 version을 올리지 않는다 (진행 보고처럼). 도는 작업은 넘어간다. 넣은 수
    */
   trashFinished(spaceId: string, ids: readonly string[] | null, now: Date): Promise<number> {
-    const where = { space_id: spaceId, status: [...TaskRepository.FINISHED], deleted_at: null };
+    const where = { space_id: spaceId, status: [...TaskStates.FINISHED], deleted_at: null };
     return this.updateRows(
       tasks,
       { deleted_at: now },

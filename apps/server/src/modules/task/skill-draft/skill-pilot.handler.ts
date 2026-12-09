@@ -12,8 +12,8 @@ export class SkillPilotHandler extends BaseHandler {
   }
 
   async handle(event: DomainEvent): Promise<void> {
-    const { taskId, status } = event.data;
-    if (status !== 'done' || typeof taskId !== 'string') return;
+    const taskId = event.text('taskId');
+    if (event.text('status') !== 'done' || taskId === null) return;
     const actor = new SystemActor();
     await this.pilots.start(actor, event.spaceId, taskId);
     await this.pilots.judge(actor, event.spaceId);

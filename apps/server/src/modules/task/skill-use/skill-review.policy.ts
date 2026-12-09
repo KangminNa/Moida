@@ -1,5 +1,7 @@
 import type { SkillCandidate, SkillRoleScoreRow } from '../skill/skill.view';
 import type { JobSkillChoice } from '../task/job.view';
+import { Task } from '../task/task';
+import { TaskStates } from '../task/task-states.policy';
 import type { TaskRow } from '../task.tables';
 import { SkillChoices } from './skill-choice.policy';
 
@@ -23,7 +25,6 @@ export class SkillReviews {
   static readonly PRIORITY = -6;
   static readonly NOTES_MAX = 10;
   private static readonly NOTE_TEXT = 400;
-  private static readonly OPEN: readonly string[] = ['queued', 'running', 'waiting'];
 
   /** 주간 점검 (docs/운영.md 5.2의 8): 지난 점검이 이만큼 지났고 그 뒤로 끝낸 일이 WEEK_MIN_DONE개 이상이면 연다 */
   static readonly WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -38,7 +39,7 @@ export class SkillReviews {
     done: number,
     now: Date = new Date(),
   ): boolean {
-    if (last !== null && SkillReviews.OPEN.includes(last.status)) return false;
+    if (last !== null && TaskStates.isOpen(last.status)) return false;
     if (done >= SkillReviews.EVERY_DONE) return true;
     return (
       last !== null &&

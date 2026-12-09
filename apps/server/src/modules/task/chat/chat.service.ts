@@ -246,7 +246,7 @@ export class ChatService extends BaseService {
    * 두 번 불려도 같다 (다음 회차는 카드의 id로 한 번만)
    */
   async closeByCard(actor: Actor, spaceId: string, cardId: string): Promise<void> {
-    if (!(actor instanceof SystemActor)) throw new Forbidden('system');
+    SystemActor.require(actor);
     const now = new Date();
     await this.transaction(async (tx) => {
       const card = await new ApprovalRepository(tx).findIn(spaceId, cardId);
@@ -268,7 +268,7 @@ export class ChatService extends BaseService {
    * 대화를 멈췄으면(작업 취소) 열지 않는다. 결재마다 한 번 (Idempotency), 두 번 불려도 같다
    */
   async continueAfter(actor: Actor, spaceId: string, taskId: string): Promise<void> {
-    if (!(actor instanceof SystemActor)) throw new Forbidden('system');
+    SystemActor.require(actor);
     const prompts = await this.skills.prompts(actor, spaceId);
     const now = new Date();
     await this.transaction(async (tx) => {

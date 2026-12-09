@@ -46,8 +46,7 @@ export class SkillLessonService extends EntityService<SkillLesson> {
     actor: Actor,
     req: ProposeLessonInput,
   ): Promise<{ lesson: SkillLesson; merged: boolean }> {
-    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden('agent');
-    const { spaceId, agentId, taskId } = actor;
+    const { spaceId, agentId, taskId } = AgentActor.require(actor);
     const now = new Date();
     return this.transaction(async (tx) => {
       const task = await new TaskRepository(tx).lock(spaceId, taskId);
@@ -139,7 +138,7 @@ export class SkillLessonService extends EntityService<SkillLesson> {
    * 새로 센 수를 돌려준다
    */
   async harm(actor: Actor, spaceId: string, approvalId: string): Promise<number> {
-    if (!(actor instanceof SystemActor)) throw new Forbidden('system');
+    SystemActor.require(actor);
     const taskId = await this.lessons.revisedTask(actor, spaceId, approvalId);
     if (taskId === null) return 0;
     return this.transaction(async (tx) => {

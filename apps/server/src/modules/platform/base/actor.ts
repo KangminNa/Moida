@@ -198,6 +198,13 @@ export class AgentActor extends Actor {
     super(spaceId, agentId);
   }
 
+  /** 작업 토큰의 에이전트면 공간 · 에이전트 id가 채워진 그 요청자, 아니면 403 agent */
+  static require(actor: Actor): AgentActor & { readonly spaceId: string; readonly id: string } {
+    if (actor instanceof AgentActor && actor.spaceId !== null && actor.id !== null)
+      return actor as AgentActor & { readonly spaceId: string; readonly id: string };
+    throw new Forbidden(Actor.AGENT);
+  }
+
   static isToken(bearer: string): boolean {
     return bearer.startsWith(AgentActor.PREFIX) || bearer.startsWith(AgentActor.OLD_PREFIX);
   }
@@ -339,6 +346,12 @@ export class SystemActor extends Actor {
 
   constructor() {
     super(null, null);
+  }
+
+  /** 서버 자신(에이전트 · 예약 작업 · 명령줄)만 부르는 일의 첫 줄. 아니면 403 system */
+  static require(actor: Actor): SystemActor {
+    if (actor instanceof SystemActor) return actor;
+    throw new Forbidden('system');
   }
 
   can(): boolean {

@@ -68,7 +68,7 @@ export class ChatResultService extends BaseService {
     taskId: string | null,
     chatOfEvent: string | null = null,
   ): Promise<void> {
-    if (!(actor instanceof SystemActor)) throw new Forbidden('system');
+    SystemActor.require(actor);
     const chatId =
       chatOfEvent ??
       (taskId ? await this.transaction((tx) => new TaskRepository(tx).chatOf(taskId)) : null);

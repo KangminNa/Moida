@@ -55,9 +55,8 @@ export class WorkItemSpecService extends BaseService {
 
   /** MCP work_item_spec (Moda의 작업 토큰). 같은 request_id는 처음 답 */
   async write(actor: Actor, req: WriteWorkItemSpecInput): Promise<WorkItemSpecSavedView> {
-    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
+    const { spaceId, agentId, taskId } = AgentActor.require(actor);
     await this.query.assertLead(actor);
-    const { spaceId, agentId, taskId } = actor;
     const projectId = await this.projects.idOfTask(actor, taskId);
     const now = new Date();
     return this.transaction(async (tx) => {

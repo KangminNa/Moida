@@ -72,9 +72,7 @@ export class ApprovalService extends BaseService {
     req: RequestApprovalInput,
     payload: Readonly<Record<string, unknown>> | null = null,
   ): Promise<Approval> {
-    actor.assertCan(Actor.AGENT);
-    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
-    const { spaceId, agentId, taskId } = actor;
+    const { spaceId, agentId, taskId } = AgentActor.require(actor);
     if (ApiApproval.SERVER_ONLY.includes(req.fields.action))
       throw new RuleViolation(`${req.fields.action}는 서버가 올려요 (propose_api · api_run)`);
     const now = new Date();
@@ -131,7 +129,7 @@ export class ApprovalService extends BaseService {
    * (그사이 사람이 정했으면 그대로). 기한이 있는 결재는 지금 판단 승인뿐이다
    */
   async lapse(actor: Actor, due: readonly { space_id: string; id: string }[], now: Date) {
-    if (!(actor instanceof SystemActor)) throw new Forbidden('system');
+    SystemActor.require(actor);
     for (const { space_id: spaceId, id } of due)
       await this.transaction(async (tx) => {
         const { approval, tasks, task } = await this.lockWithTask(tx, spaceId, id);
@@ -154,7 +152,7 @@ export class ApprovalService extends BaseService {
    * 그사이 정해졌거나 대표가 없거나(대화를 연 적 없음) 이번 달 한도 올리기를 이미 정했으면 그대로 둔다 (사람이 정한다)
    */
   async decideForModa(actor: Actor, spaceId: string, approvalId: string): Promise<void> {
-    if (!(actor instanceof SystemActor)) throw new Forbidden('system');
+    SystemActor.require(actor);
     const now = new Date();
     await this.transaction(async (tx) => {
       const { approval, tasks, task } = await this.lockWithTask(tx, spaceId, approvalId);
@@ -188,7 +186,7 @@ export class ApprovalService extends BaseService {
    * 같은 이벤트가 두 번 와도 결과가 같다. 모르는 결재의 결과는 그냥 넘어가고, 작업이 없는 결재는 결과만 적는다
    */
   async applyResult(actor: Actor, spaceId: string, req: ApprovalResultInput): Promise<void> {
-    if (!(actor instanceof SystemActor)) throw new Forbidden('system');
+    SystemActor.require(actor);
     const now = new Date();
     await this.transaction(async (tx) => {
       const approvals = new ApprovalRepository(tx);

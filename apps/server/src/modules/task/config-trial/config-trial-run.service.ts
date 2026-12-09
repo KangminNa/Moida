@@ -31,7 +31,7 @@ export class ConfigTrialRunService extends BaseService {
 
   /** 골든 일 하나가 정해졌다: 설정 견주기의 일이면 판정한다 */
   async settle(actor: Actor, spaceId: string, requestId: string): Promise<void> {
-    if (!(actor instanceof SystemActor)) throw new Forbidden('system');
+    SystemActor.require(actor);
     const trialId = ConfigTrials.trialOf(requestId);
     if (trialId === null) return;
     const rows = await this.golden.trialRuns(actor, spaceId, ConfigTrials.batch(trialId, ''));
@@ -59,7 +59,7 @@ export class ConfigTrialRunService extends BaseService {
 
   /** 시범 중인 견주기를 판정한다 (일이 끝날 때마다) */
   async judge(actor: Actor, spaceId: string): Promise<void> {
-    if (!(actor instanceof SystemActor)) throw new Forbidden('system');
+    SystemActor.require(actor);
     const now = new Date();
     await this.transaction(async (tx) => {
       const repo = new ConfigTrialRepository(tx);

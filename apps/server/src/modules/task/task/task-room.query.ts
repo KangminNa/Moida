@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
   Actor,
+  AgentActor,
   BaseQuery,
   Database,
   Forbidden,
@@ -165,8 +166,6 @@ export class TaskRoomQuery extends BaseQuery {
 
   /** 작업 토큰만 묻는다 */
   private static taskOf(actor: Actor): string {
-    const taskId = actor.runTask();
-    if (actor.kind !== 'agent' || !taskId) throw new Forbidden(Actor.AGENT);
-    return taskId;
+    return AgentActor.require(actor).taskId;
   }
 }

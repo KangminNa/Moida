@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, Database } from '../../platform';
+import { Task } from '../task/task';
+import { TaskStates } from '../task/task-states.policy';
 import type { ProjectIdInput } from './project.input';
 import { ProjectQuery } from './project.query';
 import {
@@ -49,7 +51,7 @@ export class ProjectActivityQuery extends BaseQuery {
         LEFT JOIN task.schedules s ON s.id::text = t.payload->'schedule'->>'id'
         LEFT JOIN task.work_items w ON w.id::text = t.payload->>'work_item_id'
         WHERE t.space_id = ${space} AND t.parent_id IS NULL AND t.deleted_at IS NULL
-          AND t.status IN ('queued', 'running', 'waiting')
+          AND t.status = ANY(${[...TaskStates.OPEN]}::text[])
           AND (c.project_id = ${id} OR s.project_id = ${id} OR w.project_id = ${id})
       ), tree AS (
         SELECT * FROM roots

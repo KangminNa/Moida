@@ -37,7 +37,7 @@ export class VaultNotices implements OnModuleInit {
             ? null
             : {
                 title: '새 세션이 들어왔어요',
-                body: typeof e.data.project === 'string' ? e.data.project : null,
+                body: e.text('project'),
                 link: `/admin/sessions?session=${e.data.sessionId}`,
                 group_key: 'session-saved',
                 data: { sessionId: e.data.sessionId },

@@ -18,9 +18,7 @@ export class TaskPlanService extends BaseService {
    * 소식(정한 것)으로도 남겨 관리자가 바로 본다. 대화 줄은 잠그지 않는다 (소식은 추가만, ChatUpdateService와 같다)
    */
   async setPlan(actor: Actor, req: SetPlanInput): Promise<PlanSetView> {
-    actor.assertCan(Actor.AGENT);
-    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
-    const { spaceId, agentId, taskId } = actor;
+    const { spaceId, agentId, taskId } = AgentActor.require(actor);
     const now = new Date();
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);

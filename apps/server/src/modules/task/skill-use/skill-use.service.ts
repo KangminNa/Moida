@@ -30,8 +30,7 @@ export class SkillUseService extends BaseService {
   }
 
   async use(actor: Actor, req: UseSkillInput): Promise<SkillUsedView> {
-    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
-    const { spaceId, agentId, taskId } = actor;
+    const { spaceId, agentId, taskId } = AgentActor.require(actor);
     if (req.name === PromptTemplates.SKILL) throw new NotFound(`없는 스킬이에요: ${req.name}`);
     return this.transaction(async (tx) => {
       const task = await new TaskRepository(tx).load(spaceId, taskId);

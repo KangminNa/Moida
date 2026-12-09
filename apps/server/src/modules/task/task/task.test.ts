@@ -3,12 +3,13 @@ import { randomUUID } from 'node:crypto';
 import { describe, test } from 'node:test';
 import { AgentActor, Conflict, Forbidden, RuleViolation, SecretBox } from '../../platform';
 import { Agent } from '../agent/agent';
-import type { TaskRow } from '../task.tables';
+import { TASK_STATUS, type TaskRow } from '../task.tables';
 import { CodeScope } from './code-scope';
 import { DelegationPolicy } from './delegation.policy';
 import type { SubtaskOrder } from './subtask-order.input';
 import { Task } from './task';
 import { TaskKinds } from './task-kinds';
+import { TaskStates } from './task-states.policy';
 import { TeamRoster } from './team-roster';
 
 /** 위임 입력 하나 (delegate_task의 subtasks 한 줄). 참조는 넘기지 않는다 */
@@ -66,6 +67,13 @@ function waiting(): Task {
 }
 
 describe('작업 상태', () => {
+  test('열린 상태와 끝난 상태는 겹치지 않고 모든 상태를 나눈다', () => {
+    for (const status of TASK_STATUS)
+      assert.notEqual(TaskStates.isOpen(status), TaskStates.isFinished(status), status);
+    assert.equal(TaskStates.isOpen(null), false);
+    assert.equal(TaskStates.isFinished('queued'), false);
+  });
+
   test('queued → running → waiting → running → done', () => {
     const task = queued();
     assert.equal(task.unsaved.status, Task.QUEUED);

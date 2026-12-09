@@ -44,8 +44,7 @@ export class SkillDraftService extends EntityService<SkillDraft> {
 
   /** 제안한다. 같은 request_id는 처음 제안, 일 하나에 SkillDraft.PER_TASK_MAX개까지 */
   async propose(actor: Actor, req: ProposeSkillInput): Promise<SkillDraft> {
-    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
-    const { spaceId, agentId, taskId } = actor;
+    const { spaceId, agentId, taskId } = AgentActor.require(actor);
     return this.transaction(async (tx) => {
       const drafts = new SkillDraftRepository(tx);
       const earlier = await drafts.sameRequest(taskId, req.fields.requestId);

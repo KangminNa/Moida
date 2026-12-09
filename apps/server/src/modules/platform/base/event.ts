@@ -22,6 +22,12 @@ export class DomainEvent {
     return new DomainEvent(topic, typeof v === 'number' ? v : 1, spaceId, data);
   }
 
+  /** 내용의 글자 칸 하나. 없거나 글자가 아니면 null (받는 쪽이 typeof를 다시 적지 않게) */
+  text(name: string): string | null {
+    const value = this.data[name];
+    return typeof value === 'string' ? value : null;
+  }
+
   /** `vault.*`, `blog.post.*`, `*` 같은 받을 이벤트 무늬와 맞는가 */
   matches(pattern: string): boolean {
     if (pattern === '*' || pattern === this.name) return true;

@@ -24,7 +24,7 @@ export class LeadTalkService extends BaseService {
    * 기다리고(waiting lead) 대표가 하위 작업을 기다리는 중이면 먼저 깨운다 (SubtaskWait.QUESTION)
    */
   async ask(actor: Actor, req: AskLeadInput): Promise<LeadAskedView> {
-    const { spaceId, agentId, taskId } = LeadTalkService.agentOf(actor);
+    const { spaceId, agentId, taskId } = AgentActor.require(actor);
     const now = new Date();
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);
@@ -47,7 +47,7 @@ export class LeadTalkService extends BaseService {
    * 이어서 한다. 대표는 다시 하위 작업을 기다린다 (라운드를 쓰지 않는다: 대화는 위임이 아니다). 관리자가 재촉했으면 거절
    */
   async reply(actor: Actor, req: ReplyWorkersInput): Promise<WorkersRepliedView> {
-    const { spaceId, agentId, taskId } = LeadTalkService.agentOf(actor);
+    const { spaceId, agentId, taskId } = AgentActor.require(actor);
     const now = new Date();
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);
@@ -85,11 +85,5 @@ export class LeadTalkService extends BaseService {
       await tasks.save(lead);
       return new WorkersRepliedView(req.replies.length);
     });
-  }
-
-  private static agentOf(actor: Actor): AgentActor & { spaceId: string } {
-    actor.assertCan(Actor.AGENT);
-    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
-    return actor as AgentActor & { spaceId: string };
   }
 }

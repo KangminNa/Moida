@@ -4,6 +4,8 @@ import {
   type RequestFields,
   type Unchecked,
 } from '../../platform';
+import { Task } from '../task/task';
+import { TaskStates } from '../task/task-states.policy';
 import type { ExternalToolRow } from '../task.tables';
 import { ExternalTool } from './external-tool';
 import { ExternalToolUrl } from './external-tool-url.policy';
@@ -194,7 +196,7 @@ export class ToolTaskInput extends BaseRequest {
 
   /** 끝난 상태의 변경만 (대기 · 실행 · 기다림은 넘어간다) */
   static carriedBy(data: Readonly<Record<string, unknown>>): boolean {
-    return ['done', 'failed', 'cancelled'].includes(String(data.status));
+    return TaskStates.isFinished(String(data.status));
   }
 
   static from(data: Readonly<Record<string, unknown>>): ToolTaskInput {

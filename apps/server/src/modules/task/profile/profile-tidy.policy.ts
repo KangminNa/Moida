@@ -1,3 +1,5 @@
+import { Task } from '../task/task';
+import { TaskStates } from '../task/task-states.policy';
 import type { ProfileNoteRow, TaskRow } from '../task.tables';
 
 /** 정리에 싣는 관리자의 메시지 한 줄 (대화 회차의 지시) */
@@ -20,11 +22,10 @@ export class ProfileTidy {
   static readonly PRIORITY = -7;
   /** 기록을 맡는 역할 (agent-roles.json) */
   static readonly ROLE = 'memory';
-  private static readonly OPEN: readonly string[] = ['queued', 'running', 'waiting'];
 
   /** 시작할 때인가: 열린 정리 일이 없고 그 뒤로 메시지가 MIN_MESSAGES개 이상 */
   static due(last: Pick<TaskRow, 'status'> | null, messages: number): boolean {
-    if (last !== null && ProfileTidy.OPEN.includes(last.status)) return false;
+    if (last !== null && TaskStates.isOpen(last.status)) return false;
     return messages >= ProfileTidy.MIN_MESSAGES;
   }
 

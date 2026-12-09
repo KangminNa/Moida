@@ -48,12 +48,11 @@ export class TurnBudgetQuery extends BaseQuery {
 
   /** 지금 일하는 요청이 쓴 것. 대화의 일이 아니면 null */
   private async ofTask(actor: Actor, now: Date): Promise<OpenRequestRow | null> {
-    actor.assertCan(Actor.AGENT);
-    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
+    const agent = AgentActor.require(actor);
     const [chat] = await this.sql<{ chat_id: string }[]>`
       WITH RECURSIVE up AS (
         SELECT id, parent_id, request_id FROM task.tasks
-        WHERE space_id = ${actor.spaceId} AND id = ${actor.taskId}
+        WHERE space_id = ${agent.spaceId} AND id = ${agent.taskId}
         UNION ALL
         SELECT t.id, t.parent_id, t.request_id FROM task.tasks t JOIN up ON t.id = up.parent_id
       )

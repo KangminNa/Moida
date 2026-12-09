@@ -41,8 +41,7 @@ export class SettingChangeService extends BaseService {
 
   /** 같은 request_id는 처음 결재 (작업마다 센다) */
   async propose(actor: Actor, req: ProposeSettingInput): Promise<Approval> {
-    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
-    const { spaceId, agentId, taskId } = actor;
+    const { spaceId, agentId, taskId } = AgentActor.require(actor);
     const reader = await this.settings.reader(actor, req.setting);
     const earlier = await this.earlier(spaceId, taskId, req.requestId);
     if (earlier) return earlier;

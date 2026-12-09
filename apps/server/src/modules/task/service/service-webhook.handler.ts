@@ -21,7 +21,8 @@ export class ServiceWebhookHandler extends BaseHandler {
 
   async handle(event: DomainEvent): Promise<void> {
     const actor = new SystemActor();
-    const runId = String(event.data.runId);
+    const runId = event.text('runId');
+    if (runId === null) return;
     const order = await this.keys.webhook(actor, event.spaceId, runId);
     if (order === null) return;
     await this.gateway.send(order, new Date());

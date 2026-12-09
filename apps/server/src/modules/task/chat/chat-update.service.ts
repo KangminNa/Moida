@@ -42,7 +42,7 @@ import { TurnDeliver } from './turn-deliver.policy';
 export class ChatUpdateService extends BaseService {
   /** 끝난 작업의 소식. 대화의 일이 아니거나, 소식이 아니거나(취소), 이미 남겼으면 그대로. 두 번 불려도 같다 */
   async noteSettled(actor: Actor, taskId: string): Promise<void> {
-    if (!(actor instanceof SystemActor)) throw new Forbidden('system');
+    SystemActor.require(actor);
     const now = new Date();
     await this.transaction(async (tx) => {
       const chats = new ChatRepository(tx);
@@ -60,7 +60,7 @@ export class ChatUpdateService extends BaseService {
    * 기다리기 시작했고 앞 계획 뒤로 새로 맡긴 것이 있으면 판단 소식 하나 (ChatPlan). 두 번 와도 planned로 하나
    */
   async notePlan(actor: Actor, taskId: string): Promise<void> {
-    if (!(actor instanceof SystemActor)) throw new Forbidden('system');
+    SystemActor.require(actor);
     const now = new Date();
     await this.transaction(async (tx) => {
       const chats = new ChatRepository(tx);
@@ -80,10 +80,7 @@ export class ChatUpdateService extends BaseService {
    * 판단이 대화의 멈춤 기준에 걸리면(L3) 승인으로 멈춘다 (stopFor)
    */
   async post(actor: Actor, req: PostUpdateInput): Promise<PostedUpdateView> {
-    actor.assertCan(Actor.AGENT);
-    if (!(actor instanceof AgentActor) || !actor.spaceId || !actor.id)
-      throw new Forbidden(Actor.AGENT);
-    const { spaceId, id: agentId, taskId } = actor;
+    const { spaceId, id: agentId, taskId } = AgentActor.require(actor);
     const now = new Date();
     return this.transaction(async (tx) => {
       const chats = new ChatRepository(tx);
@@ -109,10 +106,7 @@ export class ChatUpdateService extends BaseService {
    * (ProgressLedger), 대화의 일이면 소식(progress, data.ledger)으로도 남겨 화면의 상태 한 줄에 보인다. 잠그는 순서는 작업 → (대화는 쓰기만)
    */
   async noteProgress(actor: Actor, req: NoteProgressInput): Promise<ProgressNotedView> {
-    actor.assertCan(Actor.AGENT);
-    if (!(actor instanceof AgentActor) || !actor.spaceId || !actor.id)
-      throw new Forbidden(Actor.AGENT);
-    const { spaceId, id: agentId, taskId } = actor;
+    const { spaceId, id: agentId, taskId } = AgentActor.require(actor);
     const now = new Date();
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);
@@ -170,10 +164,7 @@ export class ChatUpdateService extends BaseService {
    * 관리자 · 레시피가 대화에 정한 값(chats.deliver)이 있으면 그 값만 받는다 (TurnDeliver). 잠그는 순서는 작업 → (대화는 읽기만)
    */
   async setDeliver(actor: Actor, req: SetDeliverInput): Promise<DeliverSetView> {
-    actor.assertCan(Actor.AGENT);
-    if (!(actor instanceof AgentActor) || !actor.spaceId || !actor.id)
-      throw new Forbidden(Actor.AGENT);
-    const { spaceId, id: agentId, taskId } = actor;
+    const { spaceId, id: agentId, taskId } = AgentActor.require(actor);
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);
       const task = await tasks.lockById(taskId);
@@ -196,10 +187,7 @@ export class ChatUpdateService extends BaseService {
    * 물을 수 있는 회차인지는 TurnBrief (바로 앞 회차가 물었으면 이 회차는 그 답이라 묻지 않는다). 잠그는 순서는 작업 → (대화는 쓰기만)
    */
   async askBrief(actor: Actor, req: AskBriefInput): Promise<BriefAskedView> {
-    actor.assertCan(Actor.AGENT);
-    if (!(actor instanceof AgentActor) || !actor.spaceId || !actor.id)
-      throw new Forbidden(Actor.AGENT);
-    const { spaceId, id: agentId, taskId } = actor;
+    const { spaceId, id: agentId, taskId } = AgentActor.require(actor);
     const now = new Date();
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);

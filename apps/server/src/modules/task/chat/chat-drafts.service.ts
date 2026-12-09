@@ -25,10 +25,7 @@ export class ChatDraftsService extends BaseService {
   }
 
   async offer(actor: Actor, req: OfferDraftsInput): Promise<DraftsOfferedView> {
-    actor.assertCan(Actor.AGENT);
-    if (!(actor instanceof AgentActor) || !actor.spaceId || !actor.id)
-      throw new Forbidden(Actor.AGENT);
-    const { spaceId, id: agentId, taskId } = actor;
+    const { spaceId, id: agentId, taskId } = AgentActor.require(actor);
     // 결과물(HTML)과 작업의 그림 버전(Penpot 시안, G3)을 따로 읽고 보낸 순서대로 맞춘다
     const outputIds = req.drafts.flatMap((d) => (d.outputId === null ? [] : [d.outputId]));
     const versionIds = req.drafts.flatMap((d) =>

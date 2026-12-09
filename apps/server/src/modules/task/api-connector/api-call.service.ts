@@ -55,8 +55,7 @@ export class ApiCallService extends EntityService<ApiCall> {
 
   /** 에이전트 (MCP api_run). 같은 request_id(작업마다)는 처음 부르기를 돌려준다 */
   async run(actor: Actor, req: ApiRunInput): Promise<ApiCall> {
-    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
-    const { spaceId, agentId, taskId } = actor;
+    const { spaceId, agentId, taskId } = AgentActor.require(actor);
     const opened = await this.open(spaceId, `${taskId}:${req.requestId}`, req, {
       taskId,
       runId: null,

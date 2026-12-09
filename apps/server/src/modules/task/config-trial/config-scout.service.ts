@@ -31,7 +31,7 @@ export class ConfigScoutService extends BaseService {
   }
 
   async scout(actor: Actor, spaceId: string, now: Date): Promise<void> {
-    if (!(actor instanceof SystemActor)) throw new RuleViolation('서버 자신만 불러요');
+    SystemActor.require(actor);
     const requestId = ConfigScout.requestId(spaceId, now);
     const lead = await this.golden.leadOf(actor, spaceId);
     if (lead === null || (await this.golden.requested(actor, spaceId, requestId))) return;

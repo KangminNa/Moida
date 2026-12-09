@@ -1,4 +1,6 @@
 import type { ApprovalRow, SkillLessonRow, TaskRow } from '../task.tables';
+import { Task } from './task';
+import { TaskStates } from './task-states.policy';
 
 /** 배우기에 싣는 관리자의 수정 요청 한 줄과 함께 읽는 칸: 올린 에이전트 · 일의 제목 */
 export interface LessonNoteRow
@@ -35,11 +37,10 @@ export class Lessons {
     'browser.site.origins',
     'browser.site.help',
   ];
-  private static readonly OPEN: readonly string[] = ['queued', 'running', 'waiting'];
 
   /** 시작할 때인가: 열린 배우기 일이 없고 그 뒤로 메모가 MIN_NOTES개 이상 */
   static due(last: Pick<TaskRow, 'status'> | null, notes: number): boolean {
-    if (last !== null && Lessons.OPEN.includes(last.status)) return false;
+    if (last !== null && TaskStates.isOpen(last.status)) return false;
     return notes >= Lessons.MIN_NOTES;
   }
 

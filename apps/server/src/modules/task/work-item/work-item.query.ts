@@ -1,6 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseQuery, NotFound, SettingActor, type Sql } from '../../platform';
 import { DraftOutputQuery } from '../output/draft-output.query';
+import { Task } from '../task/task';
+import { TaskStates } from '../task/task-states.policy';
 import type { WorkItemRow, WorkItemSpecRow } from '../task.tables';
 import type { WorkItemIdInput, WorkItemProjectInput } from './work-item.input';
 import {
@@ -157,7 +159,7 @@ export class WorkItemQuery extends BaseQuery {
           WHERE t.space_id = w.space_id AND t.payload->>'work_item_id' = w.id::text) AS tasks,
         (SELECT count(*)::int FROM task.tasks t
           WHERE t.space_id = w.space_id AND t.payload->>'work_item_id' = w.id::text
-            AND t.status IN ('queued', 'running', 'waiting')) AS open_tasks,
+            AND t.status = ANY(${[...TaskStates.OPEN]}::text[])) AS open_tasks,
         (SELECT coalesce(max(p.revision), 0)::int FROM task.work_item_specs p
           WHERE p.work_item_id = w.id) AS spec_revision
       FROM task.work_items w
@@ -170,7 +172,7 @@ export class WorkItemQuery extends BaseQuery {
   private async countsOf(spaceId: string, id: string): Promise<WorkItemTaskCounts> {
     const [row] = await this.sql<WorkItemTaskCounts[]>`
       SELECT count(*)::int AS tasks,
-        (count(*) FILTER (WHERE status IN ('queued', 'running', 'waiting')))::int AS open_tasks,
+        (count(*) FILTER (WHERE status = ANY(${[...TaskStates.OPEN]}::text[])))::int AS open_tasks,
         (SELECT coalesce(max(p.revision), 0)::int FROM task.work_item_specs p
           WHERE p.space_id = ${spaceId} AND p.work_item_id = ${id}) AS spec_revision
       FROM task.tasks WHERE space_id = ${spaceId} AND payload->>'work_item_id' = ${id}`;

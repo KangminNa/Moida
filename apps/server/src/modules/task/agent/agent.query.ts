@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, NotFound } from '../../platform';
+import { Task } from '../task/task';
+import { TaskStates } from '../task/task-states.policy';
 import { agentRevisions, agents } from '../task.schema';
 import type { AgentRow } from '../task.tables';
 import type { ListAgentsInput } from './agent.input';
@@ -28,7 +30,7 @@ export class AgentQuery extends BaseQuery {
     const [row] = await this.sql<{ tasks: number; schedules: number }[]>`
       SELECT
         (SELECT count(*)::int FROM task.tasks WHERE agent_id = ANY(${ids as string[]}::uuid[])
-           AND status IN ('queued', 'running', 'waiting')) AS tasks,
+           AND status = ANY(${[...TaskStates.OPEN]}::text[])) AS tasks,
         (SELECT count(*)::int FROM task.schedules WHERE agent_id = ANY(${ids as string[]}::uuid[])) AS schedules`;
     return [
       row?.tasks ? `진행 중인 작업 ${row.tasks}개 (끝나거나 취소한 뒤에)` : '',

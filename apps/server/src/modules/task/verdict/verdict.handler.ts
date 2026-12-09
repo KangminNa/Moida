@@ -11,8 +11,8 @@ export class VerdictHandler extends BaseHandler {
   }
 
   async handle(event: DomainEvent): Promise<void> {
-    const { taskId, status } = event.data;
-    if (typeof taskId !== 'string' || status !== Task.DONE) return;
+    const taskId = event.text('taskId');
+    if (taskId === null || event.text('status') !== Task.DONE) return;
     await this.verdicts.record(new SystemActor(), event.spaceId, taskId);
   }
 }

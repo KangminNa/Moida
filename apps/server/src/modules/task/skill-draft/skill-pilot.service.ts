@@ -64,7 +64,7 @@ export class SkillPilotService extends BaseService {
    * 서버 검사를 지난 것을 검토 에이전트의 시험(SkillCheck)에 보낸다. 시험할 검토 에이전트가 없으면 바로 시범 · 반영
    */
   async start(actor: Actor, spaceId: string, taskId: string): Promise<void> {
-    if (!(actor instanceof SystemActor)) throw new Forbidden('system');
+    SystemActor.require(actor);
     const now = new Date();
     const trials: TrialAsk[] = [];
     const asks = await this.transaction(async (tx) => {
@@ -218,7 +218,7 @@ export class SkillPilotService extends BaseService {
 
   /** 시범 중인 스킬을 판정한다: 반영 · 되돌림 · 거둠 (기다릴 것은 그대로) */
   async judge(actor: Actor, spaceId: string): Promise<void> {
-    if (!(actor instanceof SystemActor)) throw new Forbidden('system');
+    SystemActor.require(actor);
     const pilots = await this.transaction((tx) => new SkillRepository(tx).piloting(spaceId));
     const now = new Date();
     for (const p of pilots) {

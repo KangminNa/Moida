@@ -44,7 +44,7 @@ export class SkillTrialService extends BaseService {
     skill: string,
     goldens: readonly GoldenTaskRow[],
   ): Promise<void> {
-    if (!(actor instanceof SystemActor)) throw new Forbidden('system');
+    SystemActor.require(actor);
     for (const arm of [SkillTrial.NEW, SkillTrial.NOW]) {
       const batch = SkillTrial.batch(draftId, arm);
       for (const golden of goldens)
@@ -69,7 +69,7 @@ export class SkillTrialService extends BaseService {
 
   /** 골든 일 하나가 끝났다: 견주기의 일이면 판정해 나눠 쓰기로 넘기거나 되돌린다 */
   async settle(actor: Actor, spaceId: string, requestId: string): Promise<void> {
-    if (!(actor instanceof SystemActor)) throw new Forbidden('system');
+    SystemActor.require(actor);
     const trial = SkillTrial.parse(SkillTrial.batchOf(requestId));
     if (trial === null) return;
     const decision = SkillTrial.decide(

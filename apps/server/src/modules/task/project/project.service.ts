@@ -114,8 +114,7 @@ export class ProjectService extends EntityService<Project> {
    * detected(러너가 선언에서 읽은 값)는 빈 칸만 채워서 덮는 것이 없다
    */
   async saveMap(actor: Actor, req: SaveProjectMapInput): Promise<ProjectMapSavedView> {
-    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
-    const { spaceId, agentId, taskId } = actor;
+    const { spaceId, agentId, taskId } = AgentActor.require(actor);
     if ((await this.query.idOfTask(actor, taskId)) !== req.projectId)
       throw new Forbidden(Actor.AGENT, '이 작업의 프로젝트가 아니에요');
     const now = new Date();

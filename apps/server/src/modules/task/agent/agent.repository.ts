@@ -1,6 +1,8 @@
 import { NotFound, TableRepository } from '../../platform';
 import type { TeamStatRow } from '../task/job.view';
+import { Task } from '../task/task';
 import { TaskScore } from '../task/task-score.policy';
+import { TaskStates } from '../task/task-states.policy';
 import { TeamRoster } from '../task/team-roster';
 import { agentRevisions, agents } from '../task.schema';
 import type { AgentRow } from '../task.tables';
@@ -44,12 +46,12 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
     const stats = await this.sql<Omit<TeamStatRow, 'scorecard'>[]>`
       WITH work AS (
         SELECT agent_id,
-          count(*) FILTER (WHERE status IN ('queued', 'running', 'waiting'))::int AS open,
+          count(*) FILTER (WHERE status = ANY(${[...TaskStates.OPEN]}::text[]))::int AS open,
           count(*) FILTER (WHERE status = 'done' AND finished_at >= ${since})::int AS done,
           count(*) FILTER (WHERE status = 'failed' AND finished_at >= ${since})::int AS failed
         FROM task.tasks
         WHERE space_id = ${spaceId} AND agent_id IS NOT NULL
-          AND (status IN ('queued', 'running', 'waiting') OR finished_at >= ${since})
+          AND (status = ANY(${[...TaskStates.OPEN]}::text[]) OR finished_at >= ${since})
         GROUP BY agent_id
       ), sent_back AS (
         SELECT agent_id, count(*)::int AS revised FROM task.approvals p

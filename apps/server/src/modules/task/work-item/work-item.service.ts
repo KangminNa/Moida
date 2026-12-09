@@ -110,8 +110,7 @@ export class WorkItemService extends EntityService<WorkItem> {
    * 배포(ship)로 가려면 넘기지 않고 설정 바꾸기 승인(설정 work_item op ship)을 올린다: 일감 · 작업마다 하나
    */
   async advance(actor: Actor, req: AdvanceWorkItemInput): Promise<WorkItemAdvancedView> {
-    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
-    const { spaceId, agentId, taskId } = actor;
+    const { spaceId, agentId, taskId } = AgentActor.require(actor);
     const projectId = await this.projects.idOfTask(actor, taskId);
     const now = new Date();
     return this.transaction(async (tx) => {

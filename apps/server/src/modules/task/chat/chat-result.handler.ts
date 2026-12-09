@@ -13,14 +13,9 @@ export class ChatResultHandler extends BaseHandler {
   }
 
   async handle(event: DomainEvent): Promise<void> {
-    const { taskId, chatId } = event.data;
-    const chat = typeof chatId === 'string' ? chatId : null;
-    if (typeof taskId !== 'string' && chat === null) return;
-    await this.results.settle(
-      new SystemActor(),
-      event.spaceId,
-      typeof taskId === 'string' ? taskId : null,
-      chat,
-    );
+    const taskId = event.text('taskId');
+    const chat = event.text('chatId');
+    if (taskId === null && chat === null) return;
+    await this.results.settle(new SystemActor(), event.spaceId, taskId, chat);
   }
 }

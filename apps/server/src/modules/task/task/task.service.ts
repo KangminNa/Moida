@@ -118,9 +118,8 @@ export class TaskService extends BaseService {
    * 러너는 결재 대기처럼 AI를 끄고 제출하지 않는다. 같은 request_id들로 다시 보내면 처음 만든 하위 작업을 돌려준다.
    */
   async delegate(actor: Actor, req: DelegateTaskInput): Promise<readonly Task[]> {
-    actor.assertCan(Actor.AGENT);
-    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
-    const { spaceId, agentId, taskId } = actor;
+    const agent = AgentActor.require(actor);
+    const { spaceId, agentId, taskId } = agent;
     const now = new Date();
     // 대상 없이 맡긴 browse 일은 관리자가 보던 화면의 사이트 일로 (B3, 이 화면 참조), 아니면 브라우저 작업의 사이트로 (C)
     const self = await this.query.delegatorOf(actor);
@@ -140,7 +139,7 @@ export class TaskService extends BaseService {
       })),
     );
     // 대상 종류를 등록한 기능 패키지의 위임 지킴이가 먼저 본다 (플러그인 API 0.9: 읽기만, 트랜잭션 밖. 거절은 RuleViolation)
-    await this.guardTargets(actor, subtasks);
+    await this.guardTargets(agent, subtasks);
     // 작업장 범위의 일(W3b)은 일반 · 만들기 일만 맡긴다
     await this.rooms.assertKinds(actor, kinds);
     // 회원 대화의 일(W3c)은 작업의 이번 달 예산 안에서만 더 맡긴다
@@ -230,9 +229,7 @@ export class TaskService extends BaseService {
    * 남은 것이 없으면 러너가 AI를 끈 뒤 곧 깨운다 (그사이 끝난 결과는 다음 실행이 받는다). 답은 기다리는 하위 작업
    */
   async waitMore(actor: Actor, req: WaitSubtasksInput): Promise<readonly Task[]> {
-    actor.assertCan(Actor.AGENT);
-    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
-    const { spaceId, agentId, taskId } = actor;
+    const { spaceId, agentId, taskId } = AgentActor.require(actor);
     const now = new Date();
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);

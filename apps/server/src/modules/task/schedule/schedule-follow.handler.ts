@@ -12,11 +12,13 @@ export class ScheduleFollowHandler extends BaseHandler {
   }
 
   async handle(event: DomainEvent): Promise<void> {
-    const taskId = String(event.data.taskId);
+    const taskId = event.text('taskId');
+    if (taskId === null) return;
+    const status = event.text('status');
     // 자동화 건강 검사 (2026-11-20): 레시피의 일이 실패하면 잇달아 실패했는지 본다
-    if (event.data.status === Task.FAILED)
+    if (status === Task.FAILED)
       await this.schedules.checkHealth(new SystemActor(), event.spaceId, taskId);
-    if (event.data.status !== Task.DONE) return;
+    if (status !== Task.DONE) return;
     await this.schedules.follow(new SystemActor(), event.spaceId, taskId);
   }
 }

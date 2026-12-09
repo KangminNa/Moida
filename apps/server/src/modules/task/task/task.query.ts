@@ -163,9 +163,8 @@ export class TaskQuery extends BaseQuery {
 
   /** 맡기는 에이전트의 이 일: 참조(이 화면으로 대상 채우기, B3) · 깊이 · 설계(2026-12-08 설계 먼저)를 본다. 작업 토큰만 */
   async delegatorOf(actor: Actor): Promise<Pick<TaskRow, 'depth' | 'kind' | 'payload'>> {
-    actor.assertCan(Actor.AGENT);
-    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
-    const row = await this.row(tasks, { space_id: actor.spaceId, id: actor.taskId });
+    const agent = AgentActor.require(actor);
+    const row = await this.row(tasks, { space_id: agent.spaceId, id: agent.taskId });
     if (!row) throw new NotFound('작업을 찾을 수 없어요');
     return row;
   }

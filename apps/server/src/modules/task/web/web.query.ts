@@ -23,10 +23,9 @@ export class WebQuery extends BaseQuery {
   }
 
   async readUrl(actor: Actor, req: ReadUrlInput): Promise<WebPageView> {
-    actor.assertCan(Actor.AGENT);
-    if (!(actor instanceof AgentActor) || !actor.spaceId) throw new Forbidden(Actor.AGENT);
+    const agent = AgentActor.require(actor);
     const page = await this.pages.read(req.url, (url) => WebReach.assertAllowed(url));
-    const prompts = await this.skills.prompts(actor, actor.spaceId);
+    const prompts = await this.skills.prompts(actor, agent.spaceId);
     // 글이 거의 없는 HTML이면 자바스크립트로 그리는 페이지일 수 있다: 서버 브라우저로 읽는 길을 알린다 (browser_read, 2026-11-24)
     const shell =
       WebQuery.HTML.test(page.contentType) && page.text.trim().length < WebQuery.SHELL_MAX;

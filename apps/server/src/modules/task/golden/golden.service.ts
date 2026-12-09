@@ -132,7 +132,7 @@ export class GoldenService extends EntityService<GoldenTask> {
 
   /** 매주 한 번 (대화의 회차가 끝날 때 서버가 부른다): 그 주의 묶음이 없고 고른 과제가 있으면 연다 */
   async weekly(actor: Actor, spaceId: string, now: Date): Promise<void> {
-    if (!(actor instanceof SystemActor)) throw new RuleViolation('서버 자신만 불러요');
+    SystemActor.require(actor);
     if ((await this.golden.active(actor, spaceId)).length === 0) return;
     const batch = GoldenRuns.weekly(now);
     const first = await this.transaction(async (tx) => {
@@ -146,7 +146,7 @@ export class GoldenService extends EntityService<GoldenTask> {
 
   /** 매주 한 번 후보 고르기: 대표가 있고 후보가 PICK_MIN개 이상이고 자리가 남았으면 대표에게 일 하나 (틀 golden-pick) */
   async pick(actor: Actor, spaceId: string, now: Date): Promise<void> {
-    if (!(actor instanceof SystemActor)) throw new RuleViolation('서버 자신만 불러요');
+    SystemActor.require(actor);
     const lead = await this.golden.leadOf(actor, spaceId);
     if (
       lead === null ||
@@ -181,7 +181,7 @@ export class GoldenService extends EntityService<GoldenTask> {
 
   /** 돌린 일이 끝났다: 검토 에이전트에게 채점 일 하나 (과제의 완료 조건, 틀 result-review). 검토 에이전트가 없으면 채점하지 않는다 */
   async score(actor: Actor, spaceId: string, taskId: string): Promise<void> {
-    if (!(actor instanceof SystemActor)) throw new RuleViolation('서버 자신만 불러요');
+    SystemActor.require(actor);
     const run = await this.golden.taskOf(actor, spaceId, taskId);
     const mark = (run?.payload as { golden?: { id?: unknown; review?: unknown } } | null)?.golden;
     if (!run?.request_id || typeof mark?.id !== 'string' || mark.review === true) return;

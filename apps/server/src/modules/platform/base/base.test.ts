@@ -157,6 +157,15 @@ describe('ValueList', () => {
   });
 });
 
+describe('DomainEvent', () => {
+  test('text: 글자 칸만, 없거나 글자가 아니면 null', () => {
+    const event = new DomainEvent('task.task.changed', 1, 's', { taskId: 't', n: 3 });
+    assert.equal(event.text('taskId'), 't');
+    assert.equal(event.text('n'), null);
+    assert.equal(event.text('missing'), null);
+  });
+});
+
 describe('Actor', () => {
   test('기기는 받은 권한만, 방문자는 아무것도', () => {
     const device = new DeviceActor('s', 'd', new Set([DeviceActor.UPLOAD]));
@@ -189,6 +198,19 @@ describe('Actor', () => {
     assert.equal(keeper.can(Actor.AGENT_OUT), true);
     const device = new DeviceActor('s', 'd', new Set([DeviceActor.RUN, DeviceActor.READ_PUBLIC]));
     assert.equal(device.can(Actor.AGENT_OUT), false);
+  });
+
+  test('require: 작업 토큰 · 서버 자신이 아니면 403, 모든 권한을 가진 주인 · 기기도', () => {
+    const agent = new AgentActor('s', 'a', 't', new Set());
+    assert.equal(AgentActor.require(agent), agent);
+    assert.equal(AgentActor.require(agent).spaceId, 's');
+    const everything = new DeviceActor('s', 'd', new Set([DeviceActor.WRITE, DeviceActor.RUN]));
+    for (const other of [new OwnerActor('s', 'u'), everything, new SystemActor()])
+      assert.throws(() => AgentActor.require(other), Forbidden);
+    const system = new SystemActor();
+    assert.equal(SystemActor.require(system), system);
+    for (const other of [new OwnerActor('s', 'u'), everything, agent, new VisitorActor()])
+      assert.throws(() => SystemActor.require(other), Forbidden);
   });
 });
 

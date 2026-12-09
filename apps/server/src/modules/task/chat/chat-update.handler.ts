@@ -14,9 +14,11 @@ export class ChatUpdateHandler extends BaseHandler {
   }
 
   async handle(event: DomainEvent): Promise<void> {
-    if (event.data.status === Task.WAITING)
-      return this.updates.notePlan(new SystemActor(), String(event.data.taskId));
-    if (!ChatUpdateHandler.SETTLED.includes(String(event.data.status))) return;
-    await this.updates.noteSettled(new SystemActor(), String(event.data.taskId));
+    const taskId = event.text('taskId');
+    if (taskId === null) return;
+    const status = event.text('status');
+    if (status === Task.WAITING) return this.updates.notePlan(new SystemActor(), taskId);
+    if (!ChatUpdateHandler.SETTLED.includes(status ?? '')) return;
+    await this.updates.noteSettled(new SystemActor(), taskId);
   }
 }
