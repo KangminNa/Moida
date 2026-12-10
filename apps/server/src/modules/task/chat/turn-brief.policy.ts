@@ -8,9 +8,11 @@ export interface TurnBriefQuestion {
   suggested: string;
 }
 
-/** 회차 작업의 payload.chat.brief: 대표가 이해한 목표 한 줄과 질문들 */
+/** 회차 작업의 payload.chat.brief: 대표가 이해한 목표 한 줄 · 추측하면 되돌리기 어려운 것 · 질문들 */
 export interface TurnBriefRow {
   summary: string;
+  /** 추측해서 진행하면 되돌리기 어려운 것 (2026-12-10 "묻지 말고 가정하고 가기"): 이것을 못 적으면 묻지 않고 가정한다 */
+  stake: string;
   questions: TurnBriefQuestion[];
 }
 
@@ -28,11 +30,13 @@ type TurnChat = {
 // 새 회차에서 대표가 품질을 가를 핵심(독자 · 범위 · 기준 · 형식 · 참고)이 빠졌으면 MCP ask_brief로 먼저 묻고 그 회차를 끝낸다.
 // 관리자가 대화의 질문 카드에서 답하면(추천대로 · 고르기 · 글) 그 답이 다음 회차의 메시지가 되고, 대표는 그 답으로
 // 방안(set_plan의 단계 · 완료 조건 · 하지 말 것)을 세워 맡긴다. 관리자가 답한 것이 완료 조건의 위다 (원칙 3).
+// 2026-12-10 (묻지 말고 가정하고 가기): 기본은 묻지 않는다. 대표는 가정하고 진행하며 가정을 post_update(assumption)로 남긴다.
+// 묻는 것은 추측이 틀리면 되돌리기 어려운 갈림길(stake)이 있을 때만, 질문은 3개까지.
 // 묻지 않는 회차: 덧붙인 말의 답 · 검토 · 서버가 다시 맡긴 회차 · 자동화 회차(중간에 물을 사람이 없다) · 질문에 답한 회차(연달아 묻지 않음).
 // 물은 회차는 받을 것을 검사하지 않고(TurnDeliver.effective), 답을 받기 전에는 팀에 맡기지 않는다(DelegationPolicy). 상태 없음
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. ChatUpdateService · TurnDeliver · DelegationPolicy가 쓴다
 export class TurnBrief {
-  static readonly QUESTIONS_MAX = 5;
+  static readonly QUESTIONS_MAX = 3;
   static readonly CHOICES_MAX = 4;
   static readonly SUMMARY_MAX = 300;
   static readonly TEXT_MAX = 200;
@@ -59,6 +63,10 @@ export class TurnBrief {
     if (previousAsked)
       throw new RuleViolation('질문에 답한 회차예요. 받은 답으로 계획을 세워 진행해요');
     if (brief.questions.length === 0) throw new RuleViolation('질문을 하나 이상 적어요');
+    if (brief.stake.length === 0)
+      throw new RuleViolation(
+        '되돌리기 어려운 것이 없으면 묻지 않아요. 가정하고 진행하며 post_update(assumption)로 남겨요',
+      );
     return { ...payload, chat: { ...chat, brief } };
   }
 

@@ -62,6 +62,7 @@ const detail = async (chatId: string) => ok(await api.get(`/api/chats/${chatId}`
 
 const BRIEF = {
   summary: '신제품 소개 페이지 한 장',
+  stake: '바로 공개되는 페이지라 틀린 숫자가 나가면 되돌리기 어려워요',
   questions: [
     {
       text: '누가 보나요?',
@@ -123,6 +124,11 @@ describe('목표 확인 질문', () => {
     );
     const turn = await turnOf(chat.id, 1);
     await tool(turn.run_token, 'set_deliver', { deliver: 'file' });
+    // 2026-12-10: 되돌리기 어려운 것(stake)이 없으면 묻지 않고 가정해 간다
+    assert.match(
+      await refused(turn.run_token, 'ask_brief', { ...BRIEF, stake: '' }),
+      /가정하고 진행/,
+    );
     assert.deepEqual(await tool(turn.run_token, 'ask_brief', BRIEF), {
       asked: 2,
       next: 'finish_turn',
@@ -154,6 +160,7 @@ describe('목표 확인 질문', () => {
     assert.equal(room.card, null);
     assert.deepEqual(room.turns[0].brief, {
       summary: BRIEF.summary,
+      stake: BRIEF.stake,
       questions: [{ ...BRIEF.questions[0] }, { ...BRIEF.questions[1], choices: [] }],
     });
     assert.ok(

@@ -112,7 +112,7 @@ export class SetDeliverInput extends BaseRequest {
 }
 
 /**
- * MCP ask_brief { summary, questions: [{ text, why, choices?, suggested }] } (2026-11-20 목표 확인, 작업 토큰):
+ * MCP ask_brief { summary, stake, questions: [{ text, why, choices?, suggested }] } (2026-11-20 목표 확인, 작업 토큰):
  * 대표가 결과물 일을 맡기 전에 핵심을 묻는다. 물을 수 있는 회차인지는 TurnBrief가 본다
  */
 export class AskBriefInput extends BaseRequest {
@@ -132,6 +132,7 @@ export class AskBriefInput extends BaseRequest {
       }));
       return new AskBriefInput({
         summary: f.text('summary', TurnBrief.SUMMARY_MAX).trim(),
+        stake: f.optionalText('stake', TurnBrief.TEXT_MAX)?.trim() ?? '',
         questions,
       });
     });
