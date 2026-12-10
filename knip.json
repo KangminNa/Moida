@@ -10,7 +10,7 @@
       "project": ["src/**/*.ts", "../../plugins/*/server/**/*.ts"]
     },
     "apps/runner": {
-      "entry": ["src/**/*.test.ts", "e2e/**/*.{ts,mjs}"],
+      "entry": ["src/**/*.test.ts", "src/browser-batch-main.ts", "e2e/**/*.{ts,mjs}"],
       "project": ["src/**/*.ts", "e2e/**/*.{ts,mjs}"],
       "ignoreDependencies": ["@playwright/mcp", "axe-core"]
     },

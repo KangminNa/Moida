@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { dirname, join } from 'node:path';
+import { dirname, extname, join } from 'node:path';
 import type { Job } from './job';
 
 /**
@@ -91,7 +91,10 @@ export class BrowserMcp {
     const { plan } = this;
     // 관문이 바깥 가로채기(FetchGuard)로 허용 출처를 지킨다 (리다이렉트 · 새 탭 포함). AI 쪽의 Fetch 명령은 관문이 막는다
     const where = plan.gate !== null ? [] : ['--allowed-origins', plan.origins.join(';')];
+    // 묶어 보내기 중계(browser-batch-main)가 Playwright MCP를 자식으로 띄운다 (2026-12-10)
     return [
+      ...BrowserMcp.loaders(),
+      join(__dirname, `browser-batch-main${extname(__filename)}`),
       BrowserMcp.cli(),
       '--cdp-endpoint',
       this.endpoint,
@@ -99,6 +102,24 @@ export class BrowserMcp {
       '--output-dir',
       plan.outputDir,
     ];
+  }
+
+  /** 개발 러너(.ts)는 같은 로더로 중계를 띄운다. 컴파일한 러너는 비어 있다 (--test 같은 다른 옵션은 옮기지 않는다) */
+  private static loaders(): readonly string[] {
+    // AI CLI는 MCP를 작업 폴더에서 띄우므로 패키지 이름은 러너에서 찾은 절대 경로로 바꿔 넘긴다
+    const resolve = (name: string): string => createRequire(__filename).resolve(name);
+    const argv = process.execArgv;
+    const out: string[] = [];
+    for (let i = 0; i < argv.length; i++) {
+      const arg = argv[i] as string;
+      const next = argv[i + 1];
+      if ((arg === '-r' || arg === '--require') && next !== undefined) {
+        out.push('-r', resolve(next));
+        i++;
+      } else if (arg.startsWith('--require='))
+        out.push('-r', resolve(arg.slice('--require='.length)));
+    }
+    return out;
   }
 
   /** 패키지가 cli.js를 exports로 열지 않아 package.json의 bin에서 찾는다 */

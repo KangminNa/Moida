@@ -143,8 +143,10 @@ describe('브라우저 작업의 설정 (러너)', () => {
     const browser = BrowserMcp.for(siteJob(['https://blog.example']), 'http://127.0.0.1:9222');
     assert.ok(browser);
     assert.equal(browser.command, process.execPath);
-    assert.match(String(browser.args[0]), /@playwright[/\\]mcp[/\\]cli\.js$/);
-    assert.deepEqual(browser.args.slice(1), [
+    const at = browser.args.findIndex((a) => /browser-batch-main\.(ts|js)$/.test(a));
+    assert.ok(at >= 0, '묶어 보내기 중계가 Playwright MCP를 띄운다');
+    assert.match(String(browser.args[at + 1]), /@playwright[/\\]mcp[/\\]cli\.js$/);
+    assert.deepEqual(browser.args.slice(at + 2), [
       '--cdp-endpoint',
       'http://127.0.0.1:9222',
       '--allowed-origins',
@@ -419,6 +421,68 @@ describe('브라우저 작업 (실제 Chromium + Playwright MCP)', { skip: TestC
       await gate.close();
       await host.closeTab(other);
       host.close();
+    }
+  });
+
+  test('묶어 보내기: browser_batch가 동작을 차례로 부르고, 실패한 단계에서 멈추고, 코드 실행 도구는 숨긴다', async () => {
+    const browser = BrowserMcp.for(siteJob([allowedUrl], join(work, 'steps')), chromium.endpoint);
+    assert.ok(browser);
+    const mcp = await start(browser);
+    try {
+      const list = await mcp.call('tools/list', {});
+      const names = ((list.result as { tools: { name: string }[] }).tools ?? []).map((t) => t.name);
+      assert.ok(names.includes('browser_batch'));
+      assert.ok(names.includes('browser_click'), '다른 도구는 그대로');
+      assert.equal(names.includes('browser_run_code_unsafe'), false);
+      const hidden = await mcp.call('tools/call', {
+        name: 'browser_run_code_unsafe',
+        arguments: { code: 'async () => 1' },
+      });
+      assert.equal((hidden.result as { isError: boolean }).isError, true);
+      await mcp.tool('browser_tabs', { action: 'new' });
+      const done = await mcp.call('tools/call', {
+        name: 'browser_batch',
+        arguments: {
+          steps: [
+            { tool: 'browser_navigate', args: { url: `${allowedUrl}/batch` } },
+            { tool: 'browser_type', args: { target: '#t', text: '묶음 값' } },
+            { tool: 'browser_press_key', args: { key: 'Tab' } },
+          ],
+        },
+      });
+      const ok = done.result as { isError: boolean; content: { text?: string }[] };
+      assert.equal(ok.isError, false);
+      assert.match(
+        ok.content[0]?.text ?? '',
+        /1\. browser_navigate 완료\n2\. browser_type 완료\n3\. browser_press_key 완료/,
+      );
+      const value = await mcp.tool('browser_evaluate', {
+        function: "() => document.querySelector('#t').value",
+      });
+      assert.match(value, /묶음 값/);
+      const stopped = await mcp.call('tools/call', {
+        name: 'browser_batch',
+        arguments: {
+          steps: [
+            { tool: 'browser_navigate', args: { url: `${otherUrl}/` } },
+            { tool: 'browser_type', args: { target: '#t', text: '안 감' } },
+          ],
+        },
+      });
+      const bad = stopped.result as { isError: boolean; content: { text?: string }[] };
+      assert.equal(bad.isError, true);
+      assert.match(
+        bad.content[0]?.text ?? '',
+        /1\. browser_navigate 실패 — 남은 1단계는 실행하지 않았어요/,
+      );
+      assert.equal(otherHits, 0, '관문 · 허용 출처는 묶음에서도 그대로');
+      const refused = await mcp.call('tools/call', {
+        name: 'browser_batch',
+        arguments: { steps: [{ tool: 'browser_evaluate', args: { function: '() => 1' } }] },
+      });
+      assert.match(JSON.stringify(refused.result), /묶음에 넣을 수 없는 도구/);
+    } finally {
+      mcp.close();
     }
   });
 
