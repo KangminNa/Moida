@@ -193,10 +193,14 @@ export function ChatTurns({
                 </div>
               )}
             </div>
-            {/* 결과 카드에 싣지 않는 승인(사이트 로그인 등)도 대표의 말로 보인다 (F2, 2026-11-21: 대화에는 AI 하나) */}
+            {/* 결과 카드에 싣지 않는 승인(사이트 로그인 등)도 대표의 말로 한 묶음에 보인다 (F2, 2026-11-21: 대화에는 AI 하나. 2026-12-10 사람 일은 모아서) */}
             {last.approvalIds.length > 0 && (
               <div className="bubble theirs">
-                <ModaHead mood="wait" name={partner} tail=" · 승인 필요" />
+                <ModaHead
+                  mood="wait"
+                  name={partner}
+                  tail={` · 이것만 해 주세요 (${last.approvalIds.length})`}
+                />
                 {last.approvalIds.map((id) => (
                   <div key={id} className="chat-approval">
                     <ApprovalDetail id={id} />

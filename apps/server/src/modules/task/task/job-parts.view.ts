@@ -1,0 +1,46 @@
+import type { ChatUpdateRow } from '../task.tables';
+
+// next_jobs의 일에 함께 싣는 조각 (job.view.ts가 길어 나눔): 실행의 세션 키 · 대화의 소식. 모양은 MCP 도구라 snake_case
+
+/**
+ * 이번 실행의 세션 키와 CLI 세션 (기획서 결정 2026-11-17, RunLineage). 작업 세션에 기록하지 않는 일에는 없다.
+ * keep: 러너가 CLI 세션 파일을 남겨도 되는지 (브라우저 · 샌드박스 일은 false). resume: 재개할 수 있는 CLI 세션 (서버의 후보,
+ * 러너는 세션 파일이 있고 앞 실행이 잘 끝났을 때만 재개한다)
+ */
+export class JobRunView {
+  constructor(
+    private readonly lineage: string,
+    private readonly keep: boolean,
+    private readonly resume: string | null,
+  ) {}
+
+  toJSON() {
+    return {
+      lineage: this.lineage,
+      keep: this.keep,
+      resume: this.resume === null ? null : { cli_session: this.resume },
+    };
+  }
+}
+
+/**
+ * 대화의 일에 실어 보내는 소식 (next_jobs의 chat_updates, 2차 1-1): 이 회차에 덧붙인 말, 그리고 이 일 아래 팀원이 남긴 소식
+ * (중간 보고 · 정한 것 · 가정). 둘 다 자료다: 지시는 관리자의 말(덧붙인 말 포함)뿐이다
+ */
+export class JobChatView {
+  constructor(
+    private readonly appended: readonly Readonly<ChatUpdateRow>[],
+    private readonly team: readonly Readonly<ChatUpdateRow & { agent: string | null }>[],
+  ) {}
+
+  get empty(): boolean {
+    return this.appended.length === 0 && this.team.length === 0;
+  }
+
+  toJSON() {
+    return {
+      appended: this.appended.map((u) => ({ n: Number(u.n), text: u.text })),
+      team: this.team.map((u) => ({ n: Number(u.n), kind: u.kind, agent: u.agent, text: u.text })),
+    };
+  }
+}

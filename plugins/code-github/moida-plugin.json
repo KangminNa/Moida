@@ -1,6 +1,6 @@
 {
   "name": "code-github",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "moida": ">=0.35",
   "description": "코드 작업을 GitHub와 잇는다: 저장소를 등록하고 일을 맡기면 샌드박스의 AI가 고쳐 PR을 열고, CI가 통과한 PR을 관리자가 승인하면 서버가 머지한다. 머지 승인 전에 코드 검토 에이전트가 PR을 먼저 검토해 고칠 것은 코드 일에 돌려보낸다. 승인 카드에 CI 상태와 미리 보기 주소가 실린다. 대화의 에이전트가 코드 작업을 요청하면 승인 뒤에 연다",
   "guide": {
@@ -275,6 +275,40 @@
         "required": ["query"]
       }
     },
+    "code_pr_take": {
+      "operation": "takePull",
+      "description": "머지 승인을 올릴 PR 한 줄을 남긴다 (Moida의 코드 작업이 열지 않은 PR도: 내 컴퓨터의 AI · 사람이 연 것). PR은 먼저 GitHub MCP(읽기 전용)로 읽고 판단한다: head_sha는 그때 본 커밋이다. 답의 pull_id · version으로 request_approval(action code.pr.merge, target_kind pull_request)을 올리면 관리자가 대화의 승인 카드에서 정한다. 승인되면 서버가 CI를 보고, 본 커밋이 아직 head일 때만 squash로 머지한다. 머지를 MCP로 직접 하지 않는다. 등록한 저장소만 (아니면 repo_link로 먼저 잇는다). own이 true면 Moida의 코드 작업이 연 PR이라 그 일이 이미 승인을 올린다.",
+      "input": {
+        "properties": {
+          "repo": {
+            "type": "string",
+            "maxLength": 140,
+            "description": "owner/이름"
+          },
+          "number": {
+            "type": "integer",
+            "minimum": 1,
+            "description": "PR 번호"
+          },
+          "head_sha": {
+            "type": "string",
+            "maxLength": 40,
+            "description": "읽고 판단한 PR head 커밋 (40자)"
+          },
+          "branch": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "PR의 브랜치 (head ref)"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 300,
+            "description": "PR 제목 (승인 카드에 보인다)"
+          }
+        },
+        "required": ["repo", "number", "head_sha", "branch"]
+      }
+    },
     "code_pr_read": {
       "operation": "prRead",
       "description": "코드 검토 일(code_review)에서 검토할 PR을 읽는다. method마다 하나: get(제목 · 본문 · 브랜치 · head) · get_spec(원래 코드 일의 지시) · get_files(바뀐 파일) · get_diff(전체 diff, 앞 200KB) · get_status(CI 상태 · 미리 보기) · get_check_runs(체크와 실패한 것의 출력 끝) · get_review_comments(이미 달린 줄 댓글). 서버가 GitHub를 읽어 답만 준다.",
@@ -471,6 +505,7 @@
     "credential:github",
     "tool:code_pr_read",
     "tool:code_pr_verdict",
+    "tool:code_pr_take",
     "event:task.approval.requested",
     "job:review-post",
     "tool:repo_tree",

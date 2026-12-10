@@ -195,7 +195,7 @@ export class CodeStage implements SandboxStage {
         note,
       },
     });
-    await room.handOver();
+    await room.handOver(this.job);
     // 다시 얹은 작업 트리는 AI의 사본으로 넘어갔다. 깨끗한 clone은 base로 되돌려 patch를 견줄 자리로 둔다
     if (this.previous !== null) await repo.restore();
     // 준비 (P5): setup → 훅 on_start.run. 하나라도 떨어지면 AI를 띄우지 않는다

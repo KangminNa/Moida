@@ -39,6 +39,7 @@ export function PullTarget({ approval }: { approval: Approval }) {
           {pull.repoName} #{pull.number}
         </NewTabLink>
       </b>
+      {pull.title && <p>{pull.title}</p>}
       {pull.version !== version && (
         <p className="warn">
           승인 뒤 PR이 바뀌었어요 (버전 {version} → {pull.version}). 승인해도 머지로 남지 않아요

@@ -127,6 +127,7 @@ export class AskBriefTool extends BaseTool {
   readonly inputSchema = {
     properties: {
       summary: { type: 'string', maxLength: TurnBrief.SUMMARY_MAX },
+      stake: { type: 'string', maxLength: TurnBrief.TEXT_MAX },
       questions: {
         type: 'array',
         minItems: 1,

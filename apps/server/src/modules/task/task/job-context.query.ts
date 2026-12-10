@@ -7,6 +7,7 @@ import { HookQuery } from '../hook/hook.query';
 import { OutputQuery } from '../output/output.query';
 import { ProfileNoteQuery } from '../profile/profile-note.query';
 import { ProjectQuery } from '../project/project.query';
+import { ProjectToolQuery } from '../project-tool/project-tool.query';
 import type { SkillPackage } from '../skill/skill-package';
 import { SkillUseQuery } from '../skill-use/skill-use.query';
 import { WorkItemQuery } from '../work-item/work-item.query';
@@ -33,6 +34,7 @@ export class JobContextQuery extends BaseQuery {
     private readonly workItems: WorkItemQuery,
     private readonly hooks: HookQuery,
     private readonly rooms: TaskRoomQuery,
+    private readonly projectTools: ProjectToolQuery,
   ) {
     super(db);
   }
@@ -71,6 +73,8 @@ export class JobContextQuery extends BaseQuery {
         await this.profile.forJob(actor, task.spaceId),
         await this.projects.forJob(actor, task.id),
         await this.hooks.forJob(actor, task.spaceId, here?.id ?? null),
+        // 프로젝트 도구 (2026-12-10 B): 그 프로젝트에서 에이전트가 남긴 도구. 칸 일에는 파일까지 (러너가 tools/<이름>/에 푼다)
+        await this.projectTools.forJob(actor, task.spaceId, here?.id ?? null, task.id),
       );
       // 지금 자리 (2026-12-07): Moda의 일에만. 맡기기 전에 repo_* · screen_read로 직접 보게
       if (agent.lead) view.withHere(here);

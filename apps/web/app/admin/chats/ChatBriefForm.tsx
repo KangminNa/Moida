@@ -39,6 +39,7 @@ export function ChatBriefForm({
       <header>
         <h2 className="sec-title flat">목표 확인</h2>
         <small>{brief.summary}</small>
+        {brief.stake && <small>틀리면 되돌리기 어려운 것: {brief.stake}</small>}
       </header>
       <ol className="brief-list">
         {brief.questions.map((q, i) => (

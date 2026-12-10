@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseQuery, ChangeStream, Database, Forbidden, RuleViolation } from '../../platform';
 import { Approval } from '../approval/approval';
-import { JobChatView } from '../task/job.view';
+import { JobChatView } from '../task/job-parts.view';
 import { Task } from '../task/task';
 import type { ChatBoardRow, ChatUpdateLine } from './chat.view';
 import { ChatProject } from './chat-project.policy';

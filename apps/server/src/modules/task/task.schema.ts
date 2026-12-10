@@ -416,6 +416,35 @@ export const profileNotes = taskSchema.table('profile_notes', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
+/** task.project_tool_revisions */
+export const projectToolRevisions = taskSchema.table('project_tool_revisions', {
+  id: uuid('id').notNull(),
+  tool_id: uuid('tool_id').notNull(),
+  revision: integer('revision').notNull(),
+  description: text('description').notNull(),
+  run: text('run').notNull(),
+  files: jsonb('files').notNull(),
+  task_id: uuid('task_id').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** task.project_tools */
+export const projectTools = taskSchema.table('project_tools', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  project_id: uuid('project_id').notNull(),
+  name: text('name').notNull(),
+  description: text('description').notNull(),
+  run: text('run').notNull(),
+  files: jsonb('files').notNull(),
+  revision: integer('revision').notNull(),
+  made_by_task: uuid('made_by_task').notNull(),
+  version: integer('version').notNull(),
+  deleted_at: timestamp('deleted_at', { withTimezone: true }),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+});
+
 /** task.projects */
 export const projects = taskSchema.table('projects', {
   id: uuid('id').notNull(),

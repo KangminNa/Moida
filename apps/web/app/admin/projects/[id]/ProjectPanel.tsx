@@ -18,6 +18,7 @@ import { ProjectHead } from './ProjectHead';
 import { ProjectModaAside } from './ProjectModaAside';
 import { ProjectServicePanel } from './ProjectServicePanel';
 import { ProjectTabs } from './ProjectTabs';
+import { ProjectToolsPanel } from './ProjectToolsPanel';
 import { ProjectWorkPanel } from './ProjectWorkPanel';
 import { WorkItemsPanel } from './WorkItemsPanel';
 
@@ -160,6 +161,7 @@ export function ProjectPanel({
           {p.kind === 'repo' && !p.archivedAt && <WorkItemsPanel projectId={p.id} />}
           {p.kind === 'repo' && <ProjectEnv project={p} />}
           {!p.archivedAt && <HooksPanel projectId={p.id} />}
+          {!p.archivedAt && <ProjectToolsPanel projectId={p.id} />}
           {p.archivedAt ? (
             <p className="note">보관한 프로젝트예요. 고칠 수 없어요</p>
           ) : (

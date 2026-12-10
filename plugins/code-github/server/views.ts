@@ -51,6 +51,8 @@ export class PullView {
       number: r.number,
       url: r.url,
       branch: r.branch,
+      /** 바깥 PR의 제목 (code_pr_take, 2026-12-10). Moida가 연 PR은 빈 글 */
+      title: r.title,
       headSha: r.head_sha,
       checks: r.checks as { command: string; ok: boolean }[],
       status: r.status,

@@ -127,7 +127,7 @@ export class MakeStage implements SandboxStage {
       this.gone = gone;
       note(new RunEvent(RunEvent.RESULT, `재료 파일 ${files.length}개를 받았어요`, 0));
     }
-    await room.handOver(false);
+    await room.handOver(this.job, false);
     // 훅 on_start.run (P5, docs/운영.md D28): 떨어지면 AI를 띄우지 않는다
     this.redactor = redactor;
     const bad = (await this.hooks(true, signal, note)).find((c) => !c.ok);

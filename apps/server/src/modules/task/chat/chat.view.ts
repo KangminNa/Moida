@@ -211,7 +211,7 @@ export class ChatTurnView {
       deliver: textOf(chat?.deliver),
       deliverNote: textOf(chat?.deliverNote),
       /** 대표가 맡기 전에 물은 목표 확인 질문 (2026-11-20, MCP ask_brief). 묻지 않았으면 null. 답은 다음 회차의 메시지다 */
-      brief: turnPartOf<{ questions: BriefQuestion[] }>(chat?.brief, 'questions'),
+      brief: turnPartOf<{ stake?: string; questions: BriefQuestion[] }>(chat?.brief, 'questions'),
       /** 대표가 낸 디자인 시안 (P4, MCP offer_drafts). 내지 않았으면 null. 고른 시안이 다음 회차의 메시지다 */
       drafts: turnPartOf<TurnDrafts>(chat?.drafts, 'drafts'),
       /** 대표가 물은 프로젝트로 열기 (2026-12-09, MCP project_offer). 묻지 않았으면 null. 여는 것은 관리자 */

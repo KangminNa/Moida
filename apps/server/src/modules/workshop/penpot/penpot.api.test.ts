@@ -379,16 +379,18 @@ describe('Penpot로 열기 · 맞추기', () => {
   });
 
   test('관리자가 열면 팀 · 프로젝트, 다시 열어도 팀은 하나, 맞추기는 아무도 빼지 않는다', async () => {
-    const r = await room('design');
     const teamsBefore = penpot.teams.size;
-    await drain();
-    assert.equal(penpot.teams.size, teamsBefore, '팀은 처음 열 때 만든다');
+    const r = await room('design');
 
     // GET은 읽기만: 맞추기 전에는 409, 팀을 만들지 않는다 (GET 정리 G4)
     const early = await api.get(`/api/rooms/${r.id}/penpot`, owner);
     assert.equal(early.status, 409, early.text);
     assert.equal(early.json().reason, 'penpot_not_ready');
     assert.equal(penpot.teams.size, teamsBefore);
+    // 작업이 열리면 서버가 팀을 만든다 (2026-12-10: Moda가 연 작업도 관리자가 열기 전에 그린다)
+    await drain();
+    assert.ok(penpot.teams.size > teamsBefore);
+    assert.equal((await api.get(`/api/rooms/${r.id}/penpot`, owner)).status, 302, '팀이 생겼다');
     const opened = await openPenpot(r.id, owner);
     assert.equal(opened.status, 302, opened.text);
     const project = new URL(opened.location ?? '');
@@ -730,6 +732,18 @@ describe('AI 디자인 도구 (W3f-1)', () => {
       '사본을 다시 만들지 않는다',
     );
     assert.ok(String(opens.at(-1)).includes(`file-id=${made.copy_file_id}`));
+
+    // 팀이 아직 없는 디자인 작업 (Moda가 열고 맞추기 전): room_design_new가 팀을 만들고 Moda를 넣은 뒤 파일을 만든다 (2026-12-10)
+    const fresh = await room('design');
+    const teams = penpot.teams.size;
+    const freshRes = await api.mcp(await workToken(fresh.id), 'tools/call', {
+      name: 'room_design_new',
+      arguments: { request_id: randomUUID(), name: '인스타' },
+    });
+    const freshResult = freshRes.json().result as Json;
+    assert.ok(!freshResult.isError, JSON.stringify(freshResult.content));
+    assert.ok((freshResult.structuredContent as Json).file_id);
+    assert.ok(penpot.teams.size >= teams + 1, '팀을 만들었다');
   });
 });
 

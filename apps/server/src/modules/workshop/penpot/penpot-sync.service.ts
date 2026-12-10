@@ -48,6 +48,22 @@ export class PenpotSyncService extends BaseService {
     if (errors.length > 0) throw new ExternalFailure(`Penpot 맞추기에 실패했어요: ${errors[0]}`);
   }
 
+  /**
+   * 디자인 작업의 Penpot 팀을 갖춘다 (2026-12-10): 팀이 없으면 만들어 잇고 Moda 자리를 맞춘다.
+   * Moda가 연 작업은 관리자가 "Penpot 열기"를 누르기 전에도 에이전트가 그리므로, 작업이 열릴 때 · 파일을 만들 때 부른다.
+   * 연결이 꺼져 있으면 null. Moda 자리를 못 맞추면 그 실패 문구와 함께 던진다
+   */
+  async ensureTeam(spaceId: string, roomId: string): Promise<[string, string] | null> {
+    const actor = new SystemActor();
+    const room = await this.query.designRoom(actor, spaceId, roomId);
+    const token = room && this.penpot.origin ? await this.tokenOf(spaceId) : null;
+    if (!room || room.state !== 'active' || !token) return null;
+    const ids = await this.team(room, token);
+    const errors = await this.sync(actor, spaceId, roomId);
+    if (errors.length > 0) throw new ExternalFailure(`Penpot 맞추기에 실패했어요: ${errors[0]}`);
+    return ids;
+  }
+
   /** 작업 하나의 Moda 자리를 맞춘다. 팀이 없거나 연결이 꺼져 있으면 아무것도 하지 않는다. 실패 문구들을 돌려준다 */
   async sync(actor: Actor, spaceId: string, roomId: string): Promise<string[]> {
     const room = await this.query.teamOf(actor, spaceId, roomId);

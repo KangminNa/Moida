@@ -6,6 +6,7 @@ import { TurnBrief, type TurnBriefRow } from './turn-brief.policy';
 
 const BRIEF: TurnBriefRow = {
   summary: '신제품 소개 페이지',
+  stake: '바로 공개되어 틀린 가격이 나가면 되돌리기 어렵다',
   questions: [
     { text: '누가 보나요?', why: '말투가 바뀐다', choices: ['고객', '투자자'], suggested: '고객' },
   ],
@@ -34,6 +35,11 @@ describe('TurnBrief', () => {
     assert.throws(
       () => TurnBrief.declare(turn({}), { ...BRIEF, questions: [] }, false),
       /하나 이상/,
+    );
+    // 2026-12-10: 되돌리기 어려운 것이 없으면 묻지 않고 가정해 간다
+    assert.throws(
+      () => TurnBrief.declare(turn({}), { ...BRIEF, stake: '' }, false),
+      /가정하고 진행/,
     );
   });
 });

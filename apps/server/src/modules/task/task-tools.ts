@@ -29,6 +29,7 @@ import {
   ListOutputsTool,
 } from './output/output.tool';
 import { ProjectMapSaveTool, ProjectsTool, ProjectTool } from './project/project.tool';
+import { ToolKeepTool } from './project-tool/project-tool.tool';
 import { GetSettingsTool, ProposeSettingTool } from './setting-change/setting-change.tool';
 import { ProposeSkillTool } from './skill-draft/skill-draft.tool';
 import { ProposeLessonTool } from './skill-lesson/skill-lesson.tool';
@@ -102,6 +103,7 @@ export class TaskTools {
     WorkItemAdvanceTool,
     WorkItemSpecTool,
     RepoHooksSaveTool,
+    ToolKeepTool,
     DecisionNoteTool,
     DecisionsTool,
     TurnStopTool,
@@ -157,6 +159,7 @@ export class TaskTools {
     workItemAdvance: WorkItemAdvanceTool,
     workItemSpec: WorkItemSpecTool,
     repoHooksSave: RepoHooksSaveTool,
+    toolKeep: ToolKeepTool,
     decisionNote: DecisionNoteTool,
     decisions: DecisionsTool,
     turnStop: TurnStopTool,
@@ -208,6 +211,7 @@ export class TaskTools {
       workItemAdvance,
       workItemSpec,
       repoHooksSave,
+      toolKeep,
       decisionNote,
       decisions,
       turnStop,

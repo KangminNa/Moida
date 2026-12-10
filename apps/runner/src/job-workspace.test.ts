@@ -697,7 +697,7 @@ describe('코드 러너 칸의 코드 작업', () => {
     const base = mkdtempSync(join(tmpdir(), 'moida-room-'));
     const room = await SandboxRoom.open(base, TASK, self);
     mkdirSync(room.cleanDir);
-    await room.handOver();
+    await room.handOver(codeJob());
     const cli = new ClaudeCli('claude', 'oauth-token', 'http://moida-server:4000/mcp', skillsDir);
     const workspace = await cli.open(codeJob(), room);
     await workspace.handOver();

@@ -24,6 +24,8 @@ import type {
   ProjectActivity,
   ProjectAutomationList,
   ProjectList,
+  ProjectToolDetail,
+  ProjectToolList,
   Runner,
   RunnerList,
   ScheduleList,
@@ -246,6 +248,24 @@ export function useProjectHooks(projectId: string) {
     `hooks:${projectId}`,
     () => api<HookPanel>('GET', `/api/projects/${projectId}/hooks`),
     [...PROJECT_TOPICS, 'task.approval.*', 'task.task.changed'],
+  );
+}
+
+/** 프로젝트 도구 (2026-12-10 B): 칸 일이 tool_keep으로 남긴다. 도구만의 변경 신호는 없어 작업 · 프로젝트가 바뀔 때 다시 읽는다 */
+export function useProjectTools(projectId: string) {
+  return useLiveValue(
+    `project-tools:${projectId}`,
+    () => api<ProjectToolList>('GET', `/api/projects/${projectId}/tools`),
+    [...PROJECT_TOPICS, 'task.task.changed'],
+  );
+}
+
+/** 도구 하나의 파일 글: 판이 바뀌면 목록이 다시 읽히고, 열린 글은 다시 열 때 읽는다 */
+export function useProjectTool(projectId: string, toolId: string) {
+  return useLiveValue(
+    `project-tool:${toolId}`,
+    () => api<ProjectToolDetail>('GET', `/api/projects/${projectId}/tools/${toolId}`),
+    null,
   );
 }
 
