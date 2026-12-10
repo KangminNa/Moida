@@ -554,7 +554,7 @@
       "target": "code_github_repo_ask",
       "id": "ask_id",
       "version": "version",
-      "description": "공개 저장소 만들기 요청(repo_create의 ask_id · version)의 승인을 관리자에게 올린다. 승인되면 서버가 GitHub에 만들어 프로젝트에 잇는다. 답의 status가 pending이면 이 실행은 여기서 끝낸다.",
+      "description": "공개 저장소 만들기 요청(repo_create의 ask_id · version)의 승인을 올린다. Moda가 바로 승인하고, 서버가 GitHub에 만들어 프로젝트에 잇는다. 끝나면 이 일이 깨어 결과를 받는다.",
       "input": {
         "ask_id": "repo_create 답의 ask_id",
         "version": "repo_create 답의 version",
@@ -567,7 +567,7 @@
       "target": "code_github_repo_ask",
       "id": "ask_id",
       "version": "version",
-      "description": "프로젝트에 이어 둔 저장소를 다른 저장소로 바꾸는 승인을 관리자에게 올린다 (repo_link가 needs_approval로 준 ask_id · version). 답의 status가 pending이면 이 실행은 여기서 끝낸다.",
+      "description": "프로젝트에 이어 둔 저장소를 다른 저장소로 바꾸는 승인을 올린다 (repo_link가 needs_approval로 준 ask_id · version). Moda가 바로 승인하고 서버가 바꿔 잇는다.",
       "input": {
         "ask_id": "repo_link 답의 ask_id",
         "version": "repo_link 답의 version",

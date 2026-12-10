@@ -16,9 +16,9 @@ import type { RepoAskRow } from './tables';
 import { ConfirmedView } from './views';
 
 // 승인을 거치는 저장소 요청 (2026-12-07 GitHub 연결을 대화로, docs/코드작업.md 9h). 대상 종류 code_github_repo_ask.
-//   repo_create (작업 토큰) → 요청 한 줄 → 능력 code.repo.create(비공개: Moda가 승인) · code.repo.create_public(공개: 사람)
+//   repo_create (작업 토큰) → 요청 한 줄 → 능력 code.repo.create(비공개) · code.repo.create_public(공개), 둘 다 Moda가 승인 (2026-12-10)
 //     승인되면 started, 반복 작업 repo-create가 GitHub에 만들고(트랜잭션 밖) reportCreate가 등록 · 잇기 · 결과를 적는다
-//   repo_link가 남긴 잇기 요청 → 능력 code.repo.link(사람) → 승인되면 그 저장소로 바꿔 잇는다
+//   repo_link가 남긴 잇기 요청 → 능력 code.repo.link(Moda가 승인, 2026-12-10) → 승인되면 그 저장소로 바꿔 잇는다
 // 결과는 plugin.code_github.repo_asked(approvalId · outcome)로: 기다리던 Moda의 일이 이어진다
 
 export const REPO_ASK_TARGET = 'code_github_repo_ask';
@@ -147,7 +147,7 @@ export class RepoAskGranted extends RepoAskDecision {
           : (input.action === LINK) !== (ask.kind === 'link')
             ? '요청의 종류와 승인이 맞지 않아요'
             : ask.kind === 'create' && (input.action === CREATE) !== ask.private
-              ? '공개 저장소는 관리자 승인(code_repo_create_public)으로 만들어요'
+              ? '공개 저장소는 code_repo_create_public으로 만들어요'
               : null;
     if (!ask || problem) {
       if (ask)
