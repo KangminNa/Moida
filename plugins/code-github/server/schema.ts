@@ -36,7 +36,7 @@ export const pulls = codeGithubSchema.table('pulls', {
   id: uuid('id').notNull(),
   space_id: uuid('space_id').notNull(),
   repo_id: uuid('repo_id').notNull(),
-  task_id: uuid('task_id').notNull(),
+  task_id: uuid('task_id'),
   branch: text('branch').notNull(),
   number: integer('number').notNull(),
   url: text('url').notNull(),
@@ -55,6 +55,7 @@ export const pulls = codeGithubSchema.table('pulls', {
   spec: text('spec').notNull(),
   work_item_id: uuid('work_item_id'),
   summary_comment_id: bigint('summary_comment_id', { mode: 'number' }),
+  title: text('title').notNull(),
 });
 
 /** code_github.repo_asks */

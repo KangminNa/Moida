@@ -29,7 +29,9 @@ type Repo = {
 type Pull = {
   id: string;
   repoName: string;
-  taskId: string;
+  /** 바깥 PR(Moda가 code_pr_take로 들인 것)이면 null */
+  taskId: string | null;
+  title: string;
   number: number;
   url: string;
   branch: string;
@@ -220,7 +222,7 @@ function RepoItem({
   );
 }
 
-/** 러너가 연 PR. 승인은 승인 메뉴에서 */
+/** 러너가 연 PR과 Moda가 머지 승인을 올린 바깥 PR. 승인은 승인 메뉴 · 대화에서 */
 function Pulls({ pulls }: { pulls: Pull[] | null }) {
   return (
     <section className="panel" aria-label="PR">
@@ -237,12 +239,15 @@ function Pulls({ pulls }: { pulls: Pull[] | null }) {
                 <a href={p.url} target="_blank" rel="noopener noreferrer">
                   {p.repoName} #{p.number}
                 </a>
+                {p.title && <span>{p.title}</span>}
                 <span className="label-mono">
                   {STATUS[p.status] ?? p.status} · 버전 {p.version}
                 </span>
-                <a className="ghost" href={`/admin/tasks/${p.taskId}`}>
-                  작업 열기
-                </a>
+                {p.taskId && (
+                  <a className="ghost" href={`/admin/tasks/${p.taskId}`}>
+                    작업 열기
+                  </a>
+                )}
               </div>
               {p.checks.length > 0 && (
                 <small>

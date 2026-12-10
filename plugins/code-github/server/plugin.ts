@@ -15,6 +15,7 @@ import {
   RequestCode,
   UpdateRepo,
 } from './operations';
+import { TakePull } from './outside-pulls';
 import { PrRead } from './pr-read';
 import { MapRequested } from './project-map';
 import { PullDiff } from './pull-diff';
@@ -87,6 +88,8 @@ export default class CodeGithubPlugin extends BasePlugin {
     const rounds = Number(moida.settings().get('reviewRounds') || '2');
     moida.onEvent('task.approval.requested', new OpenReview());
     moida.addOperation(new PrRead(forges));
+    // 바깥 PR의 머지 승인 (2026-12-10): Moda가 MCP로 읽은 PR을 들이고 code.pr.merge를 올린다
+    moida.addOperation(new TakePull());
     moida.addOperation(new PullDiff(forges));
     moida.addOperation(new PrVerdict(Number.isInteger(rounds) ? rounds : 2));
     moida.addOperation(new ClaimPosts());

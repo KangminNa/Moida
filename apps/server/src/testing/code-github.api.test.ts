@@ -866,6 +866,92 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
     assert.ok(!JSON.stringify([tree, part, found]).includes(TOKEN), '토큰은 답에 없다');
   });
 
+  test('바깥 PR (2026-12-10, 코드작업.md 9i): Moda가 code_pr_take로 들이고 머지 승인을 올리면, 사람이 승인한 뒤 본 커밋에만 머지된다', async () => {
+    const repo = await newRepo();
+    const full = `me/${repo.name}`;
+    const { token } = await partnerToken();
+    const take = (number: number, sha: string, extra: Json = {}) =>
+      tool(token, 'code_pr_take', {
+        repo: full,
+        number,
+        head_sha: sha,
+        branch: 'claude/outside-fix',
+        title: '바깥에서 연 PR',
+        ...extra,
+      });
+    assert.equal((await take(71, SHA(71), { repo: 'me/unknown' })).ok, false, '등록한 저장소만');
+    assert.equal((await take(71, 'abc')).ok, false, 'head_sha는 40자');
+    assert.equal((await take(71, SHA(71), { branch: 'a/../b' })).ok, false, '브랜치 이름 규칙');
+
+    forge.pulls.set(71, { sha: SHA(71), merged: false });
+    const first = await take(71, SHA(71));
+    assert.equal(first.ok, true, JSON.stringify(first.body));
+    assert.deepEqual([first.body.version, first.body.own], [1, false]);
+    assert.equal((await take(71, SHA(71))).body.pull_id, first.body.pull_id, '같은 PR은 한 줄');
+    const seen = ok(await api.get(`${BASE}/pulls/${first.body.pull_id}`, owner));
+    assert.deepEqual(
+      [seen.taskId, seen.title, seen.branch, seen.url],
+      [null, '바깥에서 연 PR', 'claude/outside-fix', `https://github.com/me/${repo.name}/pull/71`],
+    );
+    assert.equal(
+      (await api.get(`${BASE}/pulls/${first.body.pull_id}`)).status,
+      403,
+      '방문자는 못 본다',
+    );
+
+    // Moda는 승인 동작에 넣지 않아도 머지 승인을 올린다. 검토 일은 열지 않는다
+    const asked = await tool(token, 'request_approval', {
+      request_id: randomUUID(),
+      action: 'code.pr.merge',
+      target_kind: 'pull_request',
+      target_id: first.body.pull_id,
+      target_version: first.body.version,
+      note: '테스트가 통과했고 바뀐 곳이 작아요',
+    });
+    assert.equal(asked.ok, true, JSON.stringify(asked.body));
+    await drain();
+    const pending = ok(await api.get(`/api/approvals/${asked.body.approval_id}`, owner));
+    assert.equal(pending.status, 'pending', '머지는 사람이 정한다');
+    ok(
+      await api.request('POST', `/api/approvals/${pending.id}/decide`, owner, {
+        version: pending.version,
+        decision: 'approve',
+      }),
+    );
+    await drain();
+    forge.statuses.set(SHA(71), ['success']);
+    await runMerges();
+    const merged = ok(await api.get(`${BASE}/pulls/${first.body.pull_id}`, owner));
+    assert.equal(merged.status, 'merged');
+    assert.deepEqual(forge.merged.at(-1), ['squash', 71, SHA(71)]);
+
+    // 본 뒤에 새 커밋이 오면: 다시 들이면 버전이 오르고 기다리던 승인은 거둬진다
+    // (승인이 끝나면 앞의 일은 대기열로 돌아가 그 토큰은 끝난다: 새 일의 토큰으로)
+    const next = await partnerToken();
+    const takeNext = (number: number, sha: string) =>
+      tool(next.token, 'code_pr_take', {
+        repo: full,
+        number,
+        head_sha: sha,
+        branch: 'claude/outside-fix',
+      });
+    assert.equal((await takeNext(71, SHA(71))).ok, false, '머지한 PR은 다시 들이지 않는다');
+    forge.pulls.set(72, { sha: SHA(72), merged: false });
+    const second = await takeNext(72, SHA(72));
+    const old = await tool(next.token, 'request_approval', {
+      request_id: randomUUID(),
+      action: 'code.pr.merge',
+      target_kind: 'pull_request',
+      target_id: second.body.pull_id,
+      target_version: second.body.version,
+      note: '머지할게요',
+    });
+    const moved = await takeNext(72, SHA(73));
+    assert.deepEqual([moved.body.pull_id, moved.body.version], [second.body.pull_id, 2]);
+    const withdrawn = ok(await api.get(`/api/approvals/${old.body.approval_id}`, owner));
+    assert.equal(withdrawn.status, 'cancelled', '옛 커밋을 본 승인은 거둔다');
+  });
+
   test('요청 보기는 주인만 (방문자 · write 기기는 못 본다)', async () => {
     const repo = await newRepo();
     const { token } = await partnerToken();

@@ -49,7 +49,7 @@ export interface PullRow {
   id: string;
   space_id: string;
   repo_id: string;
-  task_id: string;
+  task_id: string | null;
   branch: string;
   number: number;
   url: string;
@@ -68,8 +68,9 @@ export interface PullRow {
   spec: string;
   work_item_id: string | null;
   summary_comment_id: number | null;
+  title: string;
 }
-export type PullNew = Partial<PullRow> & Pick<PullRow, 'id' | 'space_id' | 'repo_id' | 'task_id' | 'branch' | 'number' | 'url' | 'head_sha'>;
+export type PullNew = Partial<PullRow> & Pick<PullRow, 'id' | 'space_id' | 'repo_id' | 'branch' | 'number' | 'url' | 'head_sha'>;
 
 /** code_github.repo_asks.kind (값 목록 CHECK) */
 export const REPO_ASK_KIND = ['create', 'link'] as const;

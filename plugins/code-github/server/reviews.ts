@@ -59,7 +59,8 @@ export class OpenReview extends Command<RequestedInput> {
       return new ReviewOpenedView(null);
     const space = input.spaceId;
     const pull = await work.row(pulls, { id: input.targetId, space_id: space });
-    if (!pull || pull.status !== 'open') return new ReviewOpenedView(null);
+    // 바깥 PR(연 코드 작업 없음, 2026-12-10)은 검토 일을 열지 않는다: 돌려보낼 코드 일이 없고 Moda가 읽고 올린 것이다
+    if (!pull || pull.status !== 'open' || !pull.task_id) return new ReviewOpenedView(null);
     const same = await work.row(pullReviews, { pull_id: pull.id, head_sha: pull.head_sha });
     if (same) return new ReviewOpenedView(same.id);
     await work.updateRows(pullReviews, { state: 'stale' }, { pull_id: pull.id, state: 'open' });
