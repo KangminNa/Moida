@@ -13,6 +13,7 @@ import { DesignAnswerView } from '../design/design.view';
 import { DesignFile } from '../design/design-file';
 import { PenpotGateway } from '../penpot/penpot.gateway';
 import { PenpotQuery } from '../penpot/penpot.query';
+import { PenpotSyncService } from '../penpot/penpot-sync.service';
 import { RoomQuery } from '../room/room.query';
 import { Item } from './item';
 import { ItemRepository } from './item.repository';
@@ -34,6 +35,7 @@ export class DesignNewService extends BaseService {
     private readonly rooms: RoomQuery,
     private readonly penpotQuery: PenpotQuery,
     private readonly penpot: PenpotGateway,
+    private readonly teams: PenpotSyncService,
   ) {
     super(db);
   }
@@ -49,9 +51,14 @@ export class DesignNewService extends BaseService {
     const done = await this.transaction((tx) => once(tx).peek());
     if (done) return this.answer(String(room.penpot_team_id), done as Made);
     const keys = await this.penpotQuery.moda(actor, spaceId);
-    if (!room.penpot_team_id || !room.penpot_project_id)
-      throw new RuleViolation('작업의 Penpot 팀을 아직 맞추는 중이에요').because('penpot_off');
-    const fileId = await this.penpot.createFile(keys.owner, room.penpot_project_id, req.name);
+    // 팀이 아직 없으면(Moda가 연 작업을 관리자가 Penpot에서 열기 전) 여기서 만든다 (2026-12-10)
+    const ids: readonly [string, string] | null =
+      room.penpot_team_id && room.penpot_project_id
+        ? [room.penpot_team_id, room.penpot_project_id]
+        : await this.teams.ensureTeam(spaceId, room.id);
+    if (!ids) throw new RuleViolation('Penpot 연결이 꺼져 있어요').because('penpot_off');
+    const [teamId, projectId] = ids;
+    const fileId = await this.penpot.createFile(keys.owner, projectId, req.name);
     const copy = await this.penpot.duplicate(keys.owner, fileId, DesignFile.nameOf(req.name));
     const made = await this.transaction(async (tx): Promise<Made> => {
       const idem = once(tx);
@@ -72,7 +79,7 @@ export class DesignNewService extends BaseService {
       await idem.remember(out);
       return out;
     });
-    return this.answer(room.penpot_team_id, made);
+    return this.answer(teamId, made);
   }
 
   private answer(teamId: string, made: Made): DesignAnswerView {

@@ -128,6 +128,14 @@ export class PenpotQuery extends BaseQuery {
   }
 
   /** 맞출 작업: Penpot 팀이 있는 디자인 작업이면 그 행, 아니면 null */
+  /** 시스템 · 관리자: 디자인 작업 하나 (팀이 아직 없어도) */
+  async designRoom(actor: Actor, spaceId: string, roomId: string): Promise<RoomRow | null> {
+    actor.assertOwnerOrSystem();
+    const [room] = await this.sql<RoomRow[]>`
+      SELECT * FROM workshop.rooms WHERE id = ${roomId} AND space_id = ${spaceId} AND kind = 'design'`;
+    return room ?? null;
+  }
+
   async teamOf(actor: Actor, spaceId: string, roomId: string): Promise<RoomRow | null> {
     actor.assertOwnerOrSystem();
     const [room] = await this.sql<RoomRow[]>`
