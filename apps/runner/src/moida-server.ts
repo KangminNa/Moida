@@ -4,6 +4,7 @@ import type { AskedApproval } from './browse-login';
 import type { HeldButton, PressResult } from './browser-page';
 import { Job } from './job';
 import type { Json } from './json';
+import type { LiveSnapshot } from './live-draft';
 import { LoginCalls } from './login-calls';
 import type { DownloadTicket } from './material-downloader';
 import type { McpClient } from './mcp-client';
@@ -134,6 +135,12 @@ export class MoidaServer {
       ...(batch.runUsage === null ? {} : { run_usage: batch.runUsage }),
     });
     return ProgressState.from(body);
+  }
+
+  /** 쓰는 중인 답 · 생각 · 하는 일 (run_live, 2026-12-10). 대화의 일이 아니면 false (그만 보낸다) */
+  async live(taskId: string, snapshot: LiveSnapshot): Promise<boolean> {
+    const body = await this.mcp.call('run_live', { task_id: taskId, ...snapshot });
+    return body.flag('chat');
   }
 
   async submit(taskId: string, result: RunResult): Promise<void> {

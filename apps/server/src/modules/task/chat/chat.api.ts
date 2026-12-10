@@ -1,5 +1,16 @@
-import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
-import { type Actor, CurrentActor, VersionInput } from '../../platform';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  Param,
+  Patch,
+  Post,
+  Query,
+  Res,
+  StreamableFile,
+} from '@nestjs/common';
+import { type Actor, CurrentActor, type HttpResponse, VersionInput } from '../../platform';
 import {
   ArrangeChatInput,
   ChatIdInput,
@@ -15,6 +26,7 @@ import { ChatPauseService } from './chat-pause.service';
 import { ChatTrashQuery } from './chat-trash.query';
 import type { ChatTrashView } from './chat-trash.view';
 import { ProjectOfferService } from './project-offer.service';
+import { RunLiveQuery } from './run-live.query';
 
 // 대화 (콘솔 운영 › 대화). 모두 관리자만 (Service · Query 첫 줄에서 확인).
 // 답을 멈추려면 회차 작업을 취소하고(api/tasks/:id/cancel), 결재는 api/approvals/:id/decide로 정한다.
@@ -27,6 +39,7 @@ export class ChatController {
     private readonly trashes: ChatTrashQuery,
     private readonly pauses: ChatPauseService,
     private readonly projects: ProjectOfferService,
+    private readonly lives: RunLiveQuery,
   ) {}
 
   @Get()
@@ -37,6 +50,23 @@ export class ChatController {
   @Get('trash')
   trash(@CurrentActor() actor: Actor): Promise<ChatTrashView> {
     return this.trashes.trash(actor);
+  }
+
+  /**
+   * 실시간 보기 (SSE, 2026-12-10): 대화에서 도는 일마다 쓰는 중인 답 · 생각 · 하는 일 (사건 live).
+   * 압축 · 앞단 버퍼가 모아 두지 않게 no-transform (API설계 6장). 끊기면 흘려보내기를 멈춘다
+   */
+  @Get(':id/live')
+  async live(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Res({ passthrough: true }) res: HttpResponse,
+  ): Promise<StreamableFile> {
+    const events = (await this.lives.stream(actor, ChatIdInput.from(id))).readable();
+    res.setHeader('Cache-Control', 'no-store, no-transform');
+    res.setHeader('X-Accel-Buffering', 'no');
+    res.on('close', () => events.destroy());
+    return new StreamableFile(events, { type: 'text/event-stream; charset=utf-8' });
   }
 
   @Get(':id')

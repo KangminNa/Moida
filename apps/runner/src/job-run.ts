@@ -192,7 +192,7 @@ export class JobRun {
     const stream = tool.stream();
     const wake = new AbortController();
     const child = tool.start(job, place, prompts, (line) => {
-      this.reporter.add(stream.read(line));
+      this.reporter.add(stream.read(line), line);
       this.reporter.noteStream(stream, job.lineage?.resumed ?? false);
       if (stream.breach !== null || stream.stuck !== null) wake.abort();
     });

@@ -48,6 +48,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/approvals/:id': 403,
   'GET /api/chats': 403,
   'GET /api/chats/:id': 403,
+  'GET /api/chats/:id/live': 403,
   // 휴지통 (2026-11-19 휴지통 A): 관리자만
   'GET /api/chats/trash': 403,
   'GET /api/archive.zip': 403,
@@ -140,6 +141,8 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/design-files/:id/open': 403,
   'GET /api/ext/v1/runs/:id': 401,
   'GET /api/projects/:id/service-keys': 403,
+  'GET /api/projects/:id/tools': 403,
+  'GET /api/projects/:id/tools/:toolId': 400,
   'GET /api/service-keys/:id/runs': 403,
   'GET /api/service-keys/:id/secrets': 403,
   'GET /api/work-items/:id/specs': 403,

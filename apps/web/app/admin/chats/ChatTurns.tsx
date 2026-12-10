@@ -2,8 +2,9 @@
 
 import { ApprovalDetail } from '../../_task/ApprovalDetail';
 import { DELIVER_LABELS, when } from '../../_task/labels';
-import type { ChatNews, ChatTurn, ChatTurnUsage } from '../../_task/types';
+import type { ChatNews, ChatTurn, ChatTurnUsage, LiveTask } from '../../_task/types';
 import { ChatDecisions, type Decision, decisionOf } from './ChatDecisions';
+import { ChatLiveDraft } from './ChatLiveDraft';
 import { ChatOutputs } from './ChatOutputs';
 import { RefChips } from './ChatRefs';
 import { fixLine, Process, Reply, Rounds, roomsOf, Status } from './ChatTurnParts';
@@ -52,7 +53,10 @@ export function ChatTurns({
   changing,
   onChangeDecision,
   best = null,
+  live = [],
 }: {
+  /** 실시간 보기 (2026-12-10): 마지막 회차에서 도는 일마다 쓰는 중인 답 · 생각 · 하는 일 */
+  live?: readonly LiveTask[];
   /** 검토 루프가 고른 회차 (결과 카드의 gate.best). 마지막 묶음은 그 회차의 답을 보인다 */
   best?: number | null;
   /** 대화 id (회차의 결과 HTML 주소) */
@@ -101,6 +105,9 @@ export function ChatTurns({
             (next === null || n.createdAt < next),
         );
         const want = t.deliver ?? deliver;
+        // 실시간 보기는 지금 도는 마지막 묶음에만
+        const now = i === groups.length - 1 && !last.finishedAt ? live : [];
+        const doing = now.find((x) => x.taskId === last.taskId)?.doing ?? null;
         return (
           <li key={t.taskId} className="chat-turn">
             <Mine
@@ -159,16 +166,23 @@ export function ChatTurns({
                 name={partner}
                 tail={last.finishedAt && !loop ? ` · ${when(last.finishedAt)}` : ''}
               />
-              <Status turn={last} news={within} />
+              <Status turn={last} news={within} doing={doing} />
               {/* 루프가 도는 동안은 중간 결과를 보이지 않는다: 다 고친 마지막 결과만 (2026-12-08) */}
               {loop ? (
-                <p className="note">검토하고 고치는 중 · 끝나면 마지막 결과만 보여요</p>
+                <>
+                  <p className="note">검토하고 고치는 중 · 끝나면 마지막 결과만 보여요</p>
+                  <ChatLiveDraft tasks={now} taskId={last.taskId} faint />
+                </>
               ) : (
                 <>
-                  <Reply
-                    turn={last}
-                    fold={(want !== null && want !== 'answer') || last.outputs.length > 0}
-                  />
+                  {now.length > 0 ? (
+                    <ChatLiveDraft tasks={now} taskId={last.taskId} />
+                  ) : (
+                    <Reply
+                      turn={last}
+                      fold={(want !== null && want !== 'answer') || last.outputs.length > 0}
+                    />
+                  )}
                   <ChatOutputs
                     outputs={last.outputs}
                     rooms={g.rounds.length > 0 ? roomsOf(g) : last.rooms}

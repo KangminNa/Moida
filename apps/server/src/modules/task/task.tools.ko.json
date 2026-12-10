@@ -238,6 +238,15 @@
       "reason": "돌려주는 이유"
     }
   },
+  "run_live": {
+    "description": "대화의 일에서 지금 쓰는 중인 답 · 생각 · 하는 일을 관리자의 대화 화면에 보인다. 앞의 것에 덧붙이지 않고 늘 지금 모습 전체를 보낸다. 서버는 메모리에만 두고 기록하지 않으며 임대를 늘리지 않는다 (임대는 report_progress). 바뀐 것이 있을 때만, 1초에 한 번 넘지 않게 부른다. 답의 kept가 false면 놓지 않았고, chat이 false면 대화의 일이 아니니 이 일에서는 그만 보낸다.",
+    "input": {
+      "task_id": "작업 id (임대를 쥔 일)",
+      "text": "지금까지 쓴 답. 길면 뒤쪽을 남긴다",
+      "thinking": "지금까지의 생각. 길면 뒤쪽을 남긴다",
+      "doing": "지금 하는 일 한 줄 (예: 파일 읽는 중)"
+    }
+  },
   "report_progress": {
     "description": "실행 기록을 모아 남기고 임대를 늘린다. 임대가 끝나기 전에 부르고, 남길 기록이 없으면 events를 비워 부른다. AI CLI가 알려 준 구독 사용률이 있으면 plan_usage로 함께 보낸다. 어느 도구의 값인지는 서버가 작업의 에이전트로 정한다. 답의 cancelled가 true면 작업을 멈춘다. paused가 true면 에이전트가 멈춘 것이니 release_job으로 돌려줄 수 있다. status가 waiting이면 결재를 기다리는 중이니 이 실행을 끝낸다. submit_result는 부르지 않는다.",
     "input": {
