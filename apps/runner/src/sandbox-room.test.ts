@@ -5,12 +5,25 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, test } from 'node:test';
 import { AgentUser } from './agent-user';
+import { Job } from './job';
+import { Json } from './json';
 import { SandboxRoom } from './sandbox-room';
 
 // 칸의 일(코드 · 만들기) 하나의 자리. agent를 다른 사용자로 바꾸는 것은 Docker 시험에서 보고, 여기서는 self로 자리의 모양을 본다.
 
 const TASK = '0190f5a2-0000-7000-8000-0000000000b1';
 const self = AgentUser.parse('self') as AgentUser;
+/** 칸의 일 하나. tools는 next_jobs의 project_tools (2026-12-10 B) */
+const job = (kind = 'code', tools: unknown[] = []) =>
+  Job.from(
+    Json.of({
+      task: { id: TASK, kind, title: '일', payload: kind === 'code' ? { code: {} } : {} },
+      instruction: '해 주세요',
+      agent: { name: '담당', role: '', tool: 'claude' },
+      run_token: 'run-token',
+      project_tools: tools,
+    }),
+  );
 let base: string;
 
 before(async () => {
@@ -28,7 +41,7 @@ describe('칸의 작업 자리', () => {
     assert.equal((await stat(room.gitHome)).mode & 0o777, 0o700);
     await mkdir(room.cleanDir);
     await writeFile(join(room.cleanDir, 'a.txt'), '사본');
-    await room.handOver();
+    await room.handOver(job());
     assert.equal(await readFile(join(room.workDir, 'a.txt'), 'utf8'), '사본');
     assert.ok(existsSync(room.homeDir) && existsSync(room.tmpDir));
     const env = room.env();
@@ -63,7 +76,7 @@ describe('칸의 작업 자리', () => {
     const inputs = await room.openInputs();
     assert.equal((await stat(inputs)).mode & 0o777, 0o700, '받는 동안은 러너만');
     await writeFile(join(inputs, '표지.png'), '재료');
-    await room.handOver(false);
+    await room.handOver(job('make'), false);
     assert.deepEqual(await readdir(room.workDir), [], '저장소 사본이 없다');
     assert.equal(await readFile(join(room.inputsDir, '표지.png'), 'utf8'), '재료');
     await room.close();
@@ -72,5 +85,14 @@ describe('칸의 작업 자리', () => {
 
   test('작업 id 모양이 아니면 자리를 만들지 않는다', async () => {
     await assert.rejects(SandboxRoom.open(base, '../x', self));
+  });
+
+  test('프로젝트 도구가 실린 일이면 tools/<이름>/에 풀어 함께 넘긴다 (2026-12-10 B)', async () => {
+    const room = await SandboxRoom.open(base, TASK, self);
+    const tool = { name: 'scrape', description: '모으기', run: 'node main.mjs', revision: 1 };
+    await room.handOver(job('make', [{ ...tool, files: { 'main.mjs': 'ok' } }]), false);
+    assert.equal(await readFile(join(room.toolsDir, 'scrape', 'main.mjs'), 'utf8'), 'ok');
+    await room.close();
+    assert.equal(existsSync(room.toolsDir), false, '자리와 함께 지운다');
   });
 });

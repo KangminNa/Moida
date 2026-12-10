@@ -63,6 +63,10 @@ import type {
 import type { ProjectActivityView } from '../../../server/src/modules/task/project/project-activity.view';
 import type { ProjectAutomationsView } from '../../../server/src/modules/task/project/project-board.view';
 import type {
+  ProjectToolDetailView,
+  ProjectToolListView,
+} from '../../../server/src/modules/task/project-tool/project-tool.view';
+import type {
   RunnerListView,
   RunnerView,
 } from '../../../server/src/modules/task/runner/runner.view';
@@ -148,6 +152,8 @@ export type WorkItemSpecList = ReturnType<WorkItemSpecListView['toJSON']>;
 export type WorkItemSpec = WorkItemSpecList['specs'][number];
 /** 에이전트 훅 (docs/운영.md D28 · 13.5 P5): 프로젝트 화면의 훅 칸 · Moida 전체 훅 */
 export type HookPanel = ReturnType<HookPanelView['toJSON']>;
+export type ProjectToolList = ReturnType<ProjectToolListView['toJSON']>;
+export type ProjectToolDetail = ReturnType<ProjectToolDetailView['toJSON']>;
 export type MoidaHooks = ReturnType<MoidaHooksView['toJSON']>;
 export type HookPoints = MoidaHooks['hooks'];
 /** code-github 패키지의 저장소 목록 (저장소 프로젝트를 만들 때 고른다) */

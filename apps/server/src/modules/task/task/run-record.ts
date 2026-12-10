@@ -1,7 +1,7 @@
 import type { Agent } from '../agent/agent';
 import type { SkillPackage } from '../skill/skill-package';
 import type { TaskRow, TaskRunNew, TaskRunRow } from '../task.tables';
-import { JobRunView } from './job.view';
+import { JobRunView } from './job-parts.view';
 import { RunLineage } from './run-lineage.policy';
 
 // 실행 기록 한 줄 (task.task_runs): 이번 실행이 어떤 규칙으로 돌았나.

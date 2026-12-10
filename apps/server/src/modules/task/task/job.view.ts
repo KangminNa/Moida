@@ -163,27 +163,6 @@ export class JobSkillView {
   }
 }
 
-/**
- * 이번 실행의 세션 키와 CLI 세션 (기획서 결정 2026-11-17, RunLineage). 작업 세션에 기록하지 않는 일에는 없다.
- * keep: 러너가 CLI 세션 파일을 남겨도 되는지 (브라우저 · 샌드박스 일은 false). resume: 재개할 수 있는 CLI 세션 (서버의 후보,
- * 러너는 세션 파일이 있고 앞 실행이 잘 끝났을 때만 재개한다)
- */
-export class JobRunView {
-  constructor(
-    private readonly lineage: string,
-    private readonly keep: boolean,
-    private readonly resume: string | null,
-  ) {}
-
-  toJSON() {
-    return {
-      lineage: this.lineage,
-      keep: this.keep,
-      resume: this.resume === null ? null : { cli_session: this.resume },
-    };
-  }
-}
-
 /** 에이전트의 지시문에 실을 "쓸 수 있는 스킬" 한 줄 (SkillChoices.pick, 2026-11-28 역할마다 스킬을 키운다) */
 export interface JobSkillChoice {
   name: string;
@@ -230,9 +209,9 @@ export class JobView {
   }
 
   /** 대화의 일이면 덧붙인 말 · 팀 소식 (러너가 지시문의 단락으로 그린다). 그 밖의 일은 null */
-  private chat: JobChatView | null = null;
+  private chat: { toJSON(): unknown } | null = null;
 
-  withChat(chat: JobChatView | null): this {
+  withChat(chat: { toJSON(): unknown } | null): this {
     this.chat = chat;
     return this;
   }
@@ -271,11 +250,20 @@ export class JobView {
   /** 에이전트 훅 (docs/운영.md D28 · 13.5 P5, 러너가 on_start · after_change · before_finish를 칸에서 돌린다): HookQuery.forJob의 View */
   private hooks: { toJSON(): unknown } | null = null;
 
-  /** project: 그 일의 대화의 프로젝트 (지도가 없으면 null), hooks: Moida 전체 · 그 프로젝트의 훅 */
-  withProfile(lines = this.profile, project = this.project, hooks = this.hooks): this {
+  /** 프로젝트 도구 (2026-12-10 B, 러너가 틀 project-tools로 그리고 칸 일이면 tools/<이름>/에 푼다): ProjectToolQuery.forJob의 View */
+  private projectTools: { toJSON(): unknown } | null = null;
+
+  /** project: 그 일의 대화의 프로젝트 (지도가 없으면 null), hooks: Moda 전체 · 그 프로젝트의 훅, tools: 프로젝트 도구 */
+  withProfile(
+    lines = this.profile,
+    project = this.project,
+    hooks = this.hooks,
+    tools = this.projectTools,
+  ): this {
     this.profile = lines;
     this.project = project;
     this.hooks = hooks;
+    this.projectTools = tools;
     return this;
   }
 
@@ -318,9 +306,9 @@ export class JobView {
   }
 
   /** 이번 실행의 세션 키 · CLI 세션 (2026-11-17). 기록하지 않는 일은 null */
-  private run: JobRunView | null = null;
+  private run: { toJSON(): unknown } | null = null;
 
-  withRun(run: JobRunView | null): this {
+  withRun(run: { toJSON(): unknown } | null): this {
     this.run = run;
     return this;
   }
@@ -377,6 +365,7 @@ export class JobView {
       profile: this.profile.map((p) => ({ block: p.block, body: p.body, certainty: p.certainty })),
       project: this.project ? { ...this.project } : null,
       hooks: this.hooks?.toJSON() ?? null,
+      project_tools: this.projectTools?.toJSON() ?? [],
       work_item: this.workItem ?? null,
       room: this.room?.toJSON() ?? null,
       here: this.here && {
@@ -398,27 +387,5 @@ export class NextJobsView {
 
   toJSON() {
     return { jobs: this.jobs.map((j) => j.toJSON()), concurrency: this.concurrency };
-  }
-}
-
-/**
- * 대화의 일에 실어 보내는 소식 (next_jobs의 chat_updates, 2차 1-1): 이 회차에 덧붙인 말, 그리고 이 일 아래 팀원이 남긴 소식
- * (중간 보고 · 정한 것 · 가정). 둘 다 자료다: 지시는 관리자의 말(덧붙인 말 포함)뿐이다
- */
-export class JobChatView {
-  constructor(
-    private readonly appended: readonly Readonly<ChatUpdateRow>[],
-    private readonly team: readonly Readonly<ChatUpdateRow & { agent: string | null }>[],
-  ) {}
-
-  get empty(): boolean {
-    return this.appended.length === 0 && this.team.length === 0;
-  }
-
-  toJSON() {
-    return {
-      appended: this.appended.map((u) => ({ n: Number(u.n), text: u.text })),
-      team: this.team.map((u) => ({ n: Number(u.n), kind: u.kind, agent: u.agent, text: u.text })),
-    };
   }
 }

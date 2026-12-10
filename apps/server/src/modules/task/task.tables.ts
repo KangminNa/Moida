@@ -548,6 +548,37 @@ export interface ProfileNoteRow {
 }
 export type ProfileNoteNew = Partial<ProfileNoteRow> & Pick<ProfileNoteRow, 'id' | 'space_id' | 'block' | 'body' | 'certainty' | 'written_by'>;
 
+/** task.project_tool_revisions */
+export interface ProjectToolRevisionRow {
+  id: string;
+  tool_id: string;
+  revision: number;
+  description: string;
+  run: string;
+  files: unknown;
+  task_id: string;
+  created_at: Date;
+}
+export type ProjectToolRevisionNew = Partial<ProjectToolRevisionRow> & Pick<ProjectToolRevisionRow, 'id' | 'tool_id' | 'revision' | 'description' | 'run' | 'files' | 'task_id'>;
+
+/** task.project_tools */
+export interface ProjectToolRow {
+  id: string;
+  space_id: string;
+  project_id: string;
+  name: string;
+  description: string;
+  run: string;
+  files: unknown;
+  revision: number;
+  made_by_task: string;
+  version: number;
+  deleted_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+}
+export type ProjectToolNew = Partial<ProjectToolRow> & Pick<ProjectToolRow, 'id' | 'space_id' | 'project_id' | 'name' | 'description' | 'run' | 'files' | 'made_by_task'>;
+
 /** task.projects.kind (값 목록 CHECK) */
 export const PROJECT_KIND = ['repo', 'app', 'plain', 'newsletter'] as const;
 export type ProjectKind = (typeof PROJECT_KIND)[number];

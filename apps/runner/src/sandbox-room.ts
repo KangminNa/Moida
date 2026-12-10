@@ -3,6 +3,8 @@ import { existsSync } from 'node:fs';
 import { chmod, mkdir, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AgentUser } from './agent-user';
+import type { Job } from './job';
+import { JobProjectTools } from './job-project-tools';
 
 // 코드 러너 칸에서 일 하나의 자리 <MOIDA_WORK_DIR>/<작업 id>. 코드 작업(docs/코드작업.md 3단계)과 만들기 작업(결과물 2차)이 함께 쓴다.
 //   runner/clean/ 러너만 (root 700): 코드 작업의 깨끗한 clone. 여기서만 commit · push한다 (GitRepo)
@@ -75,6 +77,11 @@ export class SandboxRoom {
     return join(this.dir, 'inputs');
   }
 
+  /** 프로젝트 도구 (2026-12-10 B): 러너가 풀고 handOver가 agent에게 넘긴다. 작업 폴더에서 ../tools/<이름>/ */
+  get toolsDir(): string {
+    return join(this.dir, 'tools');
+  }
+
   get homeDir(): string {
     return join(this.dir, 'home');
   }
@@ -98,16 +105,25 @@ export class SandboxRoom {
 
   /**
    * agent에게 자리를 넘긴다. 코드 작업은 깨끗한 clone을 사본으로 떠서(링크는 링크로, 따라가지 않는다. 원격 주소에는 자격이 없다),
-   * 만들기 작업(copy: false)은 빈 작업 폴더로. 받아 둔 재료(inputs/)가 있으면 함께 넘긴다
+   * 만들기 작업(copy: false)은 빈 작업 폴더로. 받아 둔 재료(inputs/)와 프로젝트 도구(tools/)가 있으면 함께 넘긴다
    */
-  async handOver(copy = true): Promise<void> {
+  async handOver(job: Job, copy = true): Promise<void> {
+    // 프로젝트 도구 (2026-12-10 B): 앞 일이 남긴 도구를 tools/<이름>/에 풀어 함께 넘긴다
+    const tools = JobProjectTools.of(job);
+    if (tools.unpacks) await tools.unpack(await this.openTools());
     if (copy) await SandboxRoom.copy(this.cleanDir, this.workDir);
     else await mkdir(this.workDir, { mode: 0o700 });
     for (const dir of [this.homeDir, this.tmpDir, this.outputsDir])
       await mkdir(dir, { mode: 0o700 });
-    const inputs = existsSync(this.inputsDir) ? [this.inputsDir] : [];
+    const inputs = [this.inputsDir, this.toolsDir].filter((dir) => existsSync(dir));
     for (const dir of [this.workDir, this.homeDir, this.tmpDir, this.outputsDir, ...inputs])
       await this.agent.handTo(dir);
+  }
+
+  /** 프로젝트 도구를 풀 폴더를 연다 (러너만, 700) */
+  private async openTools(): Promise<string> {
+    await mkdir(this.toolsDir, { mode: 0o700 });
+    return this.toolsDir;
   }
 
   /** 재료를 받을 폴더를 연다 (러너만, 700). handOver가 agent에게 넘긴다 */
@@ -139,6 +155,7 @@ export class SandboxRoom {
     const dirs = [
       this.workDir,
       this.inputsDir,
+      this.toolsDir,
       this.homeDir,
       this.tmpDir,
       this.aiDir,
