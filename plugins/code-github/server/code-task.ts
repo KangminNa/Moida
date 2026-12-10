@@ -55,6 +55,7 @@ export function codeTaskRequested(
    * roomId: 그 일이 일할 작업장의 작업 (payload.room_id, 작업 도구가 그 작업에 열린다).
    * parentId: 이 일을 요청한 작업 (코어가 그 아래에 붙인다, 2026-12-07).
    * parentWaits: 그 작업이 이 일을 기다린다 (플러그인 API 0.34: 에이전트가 도구로 연 일, 끝나면 그 에이전트가 깨어 결과를 받는다)
+   * continues: 이어서 고칠 PR (2026-12-10, docs/코드작업.md 9j): 러너가 새 브랜치 대신 그 PR의 브랜치에 앞 변경을 다시 얹고 같은 PR을 고친다
    */
   opts: {
     map?: boolean;
@@ -62,6 +63,7 @@ export function codeTaskRequested(
     roomId?: string | null;
     parentId?: string | null;
     parentWaits?: boolean;
+    continues?: { taskId: string; branch: string } | null;
   } = {},
 ): DomainEvent {
   const first =
@@ -85,6 +87,9 @@ export function codeTaskRequested(
         checks: repo.checks,
         ...(opts.map ? { map: true } : {}),
         ...(opts.read ? { read: true } : {}),
+        ...(opts.continues
+          ? { continue: { task_id: opts.continues.taskId, branch: opts.continues.branch } }
+          : {}),
       },
       ...(opts.roomId ? { room_id: opts.roomId } : {}),
     },

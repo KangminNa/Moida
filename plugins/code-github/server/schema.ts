@@ -110,4 +110,5 @@ export const taskAsks = codeGithubSchema.table('task_asks', {
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  continue_pull_id: uuid('continue_pull_id'),
 });

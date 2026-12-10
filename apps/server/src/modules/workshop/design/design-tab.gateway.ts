@@ -32,7 +32,7 @@ export class DesignTabGateway extends BaseGateway {
     args: Record<string, unknown>,
   ): Promise<McpRemoteResult> {
     const origin = this.penpot.workspaceUrl(teamId, fileId);
-    return this.browser.exclusive(async () => {
+    const once = async () => {
       const opened = await this.browser.openDesign(new URL(origin).origin, origin, (url) => {
         const ticketed = new URL(url);
         ticketed.searchParams.set('agent_ticket', this.logins.issue(spaceId, new Date()));
@@ -40,7 +40,20 @@ export class DesignTabGateway extends BaseGateway {
       });
       if (opened) await this.ready(mcpKey);
       return this.mcp.tool(mcpKey, tool, args);
+    };
+    return this.browser.exclusive(async () => {
+      const out = await once();
+      if (!DesignTabGateway.detached(out)) return out;
+      // 열어 둔 탭의 플러그인이 떨어졌다 (탭이 오래돼 연결이 끊김, Moda를 다시 연결해 MCP 키가 바뀜):
+      // 탭을 새로 읽어 플러그인을 다시 붙이고 한 번만 더 부른다 (2026-12-10)
+      this.browser.reloadDesign();
+      return once();
     });
+  }
+
+  /** Penpot MCP가 "이 키로 붙은 Penpot 탭이 없다"고 답했는가 */
+  private static detached(out: McpRemoteResult): boolean {
+    return out.isError && /no penpot instance connected/i.test(out.text);
   }
 
   /** 파일을 새로 열면 플러그인이 붙을 때까지 개요를 물어본다 */

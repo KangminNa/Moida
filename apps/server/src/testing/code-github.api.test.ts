@@ -112,6 +112,7 @@ async function tool(
     content: { text: string }[];
     structuredContent?: Json;
   };
+  if (!result) throw new Error(res.text);
   return result.isError
     ? { ok: false, body: JSON.parse(result.content[0]?.text ?? '{}') }
     : { ok: true, body: result.structuredContent ?? {} };
@@ -733,6 +734,93 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
     );
     await drain();
     assert.equal(ok(await api.get(`/api/tasks/${taskId}`, owner)).status, 'queued');
+  });
+
+  test('이어서 고치기 (2026-12-10): pull_number를 주면 새 작업이 그 PR의 브랜치 · 같은 PR을 이어 쓰고, 앞 작업은 승인을 거두고 끝난다', async () => {
+    const repo = await newRepo();
+    const old = await leasedJob(repo);
+    const oldId = String((old.task as Json).id);
+    const first = await tool(slot, 'code_pull_opened', {
+      task_id: oldId,
+      number: 77,
+      url: `https://github.com/me/${repo.name}/pull/77`,
+      branch: `moida/${oldId}`,
+      head_sha: SHA(77),
+      checks: [],
+    });
+    const merge = await tool(String(old.run_token), 'request_approval', {
+      request_id: `merge-${oldId}`,
+      action: 'code.pr.merge',
+      target_kind: 'pull_request',
+      target_id: first.body.pull_id,
+      target_version: first.body.version,
+      note: 'PR',
+    });
+    assert.equal(merge.ok, true, JSON.stringify(merge.body));
+
+    const { token } = await partnerToken();
+    const wrong = await tool(token, 'code_ask_task', {
+      request_id: randomUUID(),
+      repo_id: repo.id,
+      paths: ['src'],
+      instruction: '없는 PR',
+      pull_number: 999,
+    });
+    assert.equal(wrong.ok, false, 'Moida가 연 열린 PR만');
+    const asked = await tool(token, 'code_ask_task', {
+      request_id: randomUUID(),
+      repo_id: repo.id,
+      paths: ['src'],
+      instruction: '검토에서 나온 테스트 보강',
+      pull_number: 77,
+    });
+    assert.equal(asked.ok, true, JSON.stringify(asked.body));
+    const start = await tool(token, 'code_task_start', {
+      request_id: randomUUID(),
+      ask_id: asked.body.ask_id,
+      version: asked.body.version,
+      note: '이어서',
+    });
+    await decide(String(start.body.approval_id), 'approve');
+
+    // 앞 작업이 머지 승인을 기다리며 src를 쥐고 있어도 이어서 고치는 일은 빌린다
+    let next: Json | undefined;
+    for (let round = 0; round < 20 && !next; round++) {
+      const got = await tool(slot, 'next_jobs', { wait_seconds: 0, limit: 10, tools: ['claude'] });
+      next = (got.body.jobs as Json[]).find((j) =>
+        String((j.task as Json).title ?? '').includes('테스트 보강'),
+      );
+    }
+    assert.ok(next, '이어서 고치는 일을 빌린다');
+    const newId = String((next.task as Json).id);
+    const code = ((next.task as Json).payload as Json).code as Json;
+    assert.deepEqual(code.continue, { task_id: oldId, branch: `moida/${oldId}` });
+    const credential = await tool(slot, 'code_credential', { task_id: newId });
+    assert.deepEqual(credential.body.pull, { number: 77, branch: `moida/${oldId}` }, '앞 PR');
+
+    const mine = await tool(slot, 'code_pull_opened', {
+      task_id: newId,
+      number: 77,
+      url: `https://github.com/me/${repo.name}/pull/77`,
+      branch: `moida/${newId}`,
+      head_sha: SHA(78),
+      checks: [],
+    });
+    assert.equal(mine.ok, false, '이어서 고치는 일의 브랜치는 앞 PR의 브랜치');
+    const taken = await tool(slot, 'code_pull_opened', {
+      task_id: newId,
+      number: 77,
+      url: `https://github.com/me/${repo.name}/pull/77`,
+      branch: `moida/${oldId}`,
+      head_sha: SHA(78),
+      checks: [],
+    });
+    assert.equal(taken.ok, true, JSON.stringify(taken.body));
+    assert.deepEqual([taken.body.pull_id, taken.body.version], [first.body.pull_id, 2], '같은 PR');
+    await drain();
+    assert.equal(ok(await api.get(`/api/tasks/${oldId}`, owner)).status, 'done', '앞 작업은 끝');
+    const withdrawn = ok(await api.get(`/api/approvals/${merge.body.approval_id}`, owner));
+    assert.equal(withdrawn.status, 'cancelled', '앞 머지 승인은 거둔다');
   });
 
   test('반려하면 요청이 닫히고 코드 작업은 열리지 않는다', async () => {

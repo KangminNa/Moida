@@ -24,6 +24,8 @@ export class CodeScope {
     readonly paths: readonly string[],
     /** 읽기만 하는 일 (payload.code.read, G4 저장소 분석): 고치지 않아 다른 일과 겹치지 않는다 */
     readonly readOnly: boolean = false,
+    /** 이어서 고치는 PR을 연 작업 (payload.code.continue.task_id, 2026-12-10): 그 작업과는 겹쳐도 빌린다 */
+    readonly continues: string | null = null,
   ) {}
 
   /** 작업 payload의 code에서. 저장소 주소나 경로가 없으면 null (code 작업이 아니거나 모양이 틀림) */
@@ -34,11 +36,13 @@ export class CodeScope {
     if (typeof repo?.url !== 'string' || !Array.isArray(paths)) return null;
     const clean = paths.filter((p): p is string => typeof p === 'string').map(CodeScope.normal);
     if (clean.length === 0) return null;
+    const next = (code as { continue?: { task_id?: unknown } }).continue?.task_id;
     return new CodeScope(
       code as Record<string, unknown>,
       CodeScope.repoKey(repo.url),
       clean,
       (code as { read?: unknown }).read === true,
+      typeof next === 'string' ? next : null,
     );
   }
 

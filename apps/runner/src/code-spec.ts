@@ -33,6 +33,9 @@ export class CodeSpec {
   // biome-ignore lint/suspicious/noControlCharactersInRegex: 제어 문자를 막는 것이 목적이다
   private static readonly CONTROL = /[\u0000-\u001f\u007f]/;
 
+  /** 이어서 고칠 수 있는 브랜치: Moida가 연 것만 */
+  private static readonly CONTINUED =
+    /^moida\/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
   private static readonly UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
   private constructor(
@@ -52,6 +55,8 @@ export class CodeSpec {
     readonly mapsProject: boolean = false,
     /** 읽기만 하는 일인가 (payload.code.read, G4 저장소 분석 2026-12-06): 검사 · 올리기 · PR 없이 AI의 답이 결과다 */
     readonly readOnly: boolean = false,
+    /** 이어서 고치는 PR의 브랜치 (payload.code.continue.branch, 2026-12-10): 앞 작업이 연 PR에 이 일의 변경을 더한다 */
+    readonly continues: string | null = null,
   ) {}
 
   /** 이 일에 쓸 명령으로 바꾼 것 (CodeEnv가 저장소 설정 → 프로젝트 → 선언에서 읽은 값 순서로 정한다) */
@@ -66,6 +71,7 @@ export class CodeSpec {
       this.repoId,
       this.mapsProject,
       this.readOnly,
+      this.continues,
     );
   }
 
@@ -87,7 +93,17 @@ export class CodeSpec {
       CodeSpec.repoIdOf(repo.id),
       code.map === true,
       code.read === true,
+      CodeSpec.continuesOf(code.continue),
     );
+  }
+
+  /** 이어서 고칠 PR의 브랜치. Moida가 연 브랜치(moida/<작업 id>)만 */
+  private static continuesOf(raw: unknown): string | null {
+    if (raw === undefined || raw === null) return null;
+    const branch = (raw as { branch?: unknown }).branch;
+    if (typeof branch !== 'string' || !CodeSpec.CONTINUED.test(branch))
+      throw new CodeSpecProblem('이어서 고칠 PR의 브랜치가 틀려요');
+    return branch;
   }
 
   private static repoIdOf(raw: unknown): string | null {
@@ -97,9 +113,9 @@ export class CodeSpec {
     return raw;
   }
 
-  /** 이 작업이 올리는 브랜치. 러너만 쓰고, 다시 하면 같은 이름에 덮어쓴다 */
+  /** 이 작업이 올리는 브랜치. 러너만 쓰고, 다시 하면 같은 이름에 덮어쓴다. 이어서 고치는 일이면 그 PR의 브랜치 */
   get branch(): string {
-    return `moida/${this.taskId}`;
+    return this.continues ?? `moida/${this.taskId}`;
   }
 
   /** 이 파일을 고쳐도 되는가 (git이 주는 저장소 안의 경로) */

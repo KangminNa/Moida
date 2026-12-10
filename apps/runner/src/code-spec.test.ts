@@ -38,6 +38,15 @@ describe('코드 작업의 저장소 정보', () => {
     refused({ repo: { ...good.repo, id: 7 } }, '숫자 id');
   });
 
+  test('이어서 고치기 (2026-12-10): code.continue면 앞 작업의 브랜치에 올린다 (명령을 바꿔도 그대로). 모양이 틀리면 거절', () => {
+    const before = '0190f5a2-0000-7000-8000-0000000000cd';
+    const on = spec({ continue: { task_id: before, branch: `moida/${before}` } });
+    assert.equal(on.branch, `moida/${before}`);
+    assert.equal(on.withCommands(null, []).branch, `moida/${before}`);
+    refused({ continue: { task_id: before, branch: 'main' } }, '다른 브랜치');
+    refused({ continue: { task_id: before, branch: 'moida/../main' } }, '틀린 브랜치');
+  });
+
   test('읽기만 하는 일 (G4): code.read면 readOnly, 단락은 고칠 곳 · 검사 대신 읽기 (명령을 바꿔도 그대로)', () => {
     assert.equal(spec().readOnly, false);
     const read = spec({ read: true, paths: ['.'] });

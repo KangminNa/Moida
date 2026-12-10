@@ -121,8 +121,8 @@ export class PackageService extends BaseService {
       );
     return this.transaction(async (tx) => {
       // 닫힌 대상의 결재 거두기 (0.21): 쓰기 동작이면 모두, 같은 트랜잭션에서 (취소뿐이라 허락을 따로 받지 않는다)
-      const withdraw = (spaceId: string, kind: string, id: string) =>
-        this.approvals.withdraw(tx, spaceId, kind, id);
+      const withdraw = (spaceId: string, kind: string, id: string, handedOver: string | null) =>
+        this.approvals.withdraw(tx, spaceId, kind, id, handedOver);
       // 결재 돌려보내기 (0.31): 쓰기 동작이면 모두, 같은 트랜잭션에서 (수정 요청뿐이라 허락을 따로 받지 않는다)
       const sendBack = (
         spaceId: string,

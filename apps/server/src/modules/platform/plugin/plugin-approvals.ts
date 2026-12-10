@@ -7,7 +7,12 @@ import type { Sql } from '../base/database';
  * 수정 요청으로 닫고 돌려보낸 수를 준다
  */
 export interface PluginApprovalDesk {
-  withdraw(spaceId: string, targetKind: string, targetId: string): Promise<number>;
+  withdraw(
+    spaceId: string,
+    targetKind: string,
+    targetId: string,
+    handedOver?: string | null,
+  ): Promise<number>;
   sendBack(
     spaceId: string,
     targetKind: string,
@@ -35,8 +40,14 @@ export class PluginApprovals {
   }
 
   /** 공간에서 그 대상을 가리키는 기다리는 결재를 취소한다 (부르는 쪽의 트랜잭션에서). 거둔 수, 없으면 0 */
-  withdraw(sql: Sql, spaceId: string, targetKind: string, targetId: string): Promise<number> {
-    return this.open(sql).withdraw(spaceId, targetKind, targetId);
+  withdraw(
+    sql: Sql,
+    spaceId: string,
+    targetKind: string,
+    targetId: string,
+    handedOver: string | null = null,
+  ): Promise<number> {
+    return this.open(sql).withdraw(spaceId, targetKind, targetId, handedOver);
   }
 
   /** 그 대상 · 동작의 기다리는 결재를 수정 요청으로 돌려보낸다 (부르는 쪽의 트랜잭션에서). 돌려보낸 수 */

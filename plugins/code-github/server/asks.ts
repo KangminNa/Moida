@@ -10,8 +10,8 @@ import {
   type Work,
 } from '../../../apps/server/src/plugin-api';
 import { checkPaths, codeTaskRequested, PATH_MAX, PATHS_MAX, repoOf } from './code-task';
-import { repos, taskAsks } from './schema';
-import type { TaskAskRow } from './tables';
+import { pulls, repos, taskAsks } from './schema';
+import type { PullRow, TaskAskRow } from './tables';
 import {
   AgentRepoListView,
   AnalyzeOpenedView,
@@ -57,7 +57,28 @@ type AskInput = {
   paths: readonly string[];
   instruction: string;
   agentId: string | null;
+  /** 이어서 고칠 PR 번호 (2026-12-10) */
+  pullNumber: number | null;
 };
+
+const PULL_NUMBER_MAX = 1_000_000_000;
+
+/** 이어서 고칠 PR: 이 저장소에 Moida의 코드 작업이 연, 아직 열린 PR (바깥 PR · 닫힌 PR은 새로 맡긴다) */
+async function openPull(
+  work: Work,
+  space: string,
+  repoId: string,
+  number: number,
+): Promise<PullRow> {
+  const row = await work.row(pulls, { space_id: space, repo_id: repoId, number });
+  if (!row || !row.task_id)
+    throw new RuleViolation(
+      `#${number}은 Moida의 코드 작업이 연 PR이 아니에요. pull_number 없이 새로 맡겨 주세요`,
+    ).because('pull_continue');
+  if (row.status !== 'open')
+    throw new RuleViolation(`#${number}은 이미 닫혔거나 머지된 PR이에요`).because('pull_continue');
+  return row;
+}
 
 /** code_ask_task (작업 토큰): 코드 작업 요청 한 줄. 같은 에이전트의 같은 request_id는 처음 줄 */
 export class AskTask extends Command<AskInput> {
@@ -72,6 +93,10 @@ export class AskTask extends Command<AskInput> {
       paths: f.optionalTextList('paths', PATHS_MAX, PATH_MAX) ?? [],
       instruction: f.text('instruction', 20_000),
       agentId: agent === undefined || agent === null ? null : f.uuid('agent_id'),
+      pullNumber:
+        (raw as { pull_number?: unknown } | null)?.pull_number == null
+          ? null
+          : f.integer('pull_number', 1, PULL_NUMBER_MAX),
     }));
   }
 
@@ -84,12 +109,15 @@ export class AskTask extends Command<AskInput> {
     if (before) return new TaskAskedView(before);
     const repo = await repoOf(work, space, input.repoId);
     if (repo.archived_at) throw new RuleViolation('보관한 저장소에는 일을 맡길 수 없어요');
+    const continued =
+      input.pullNumber === null ? null : await openPull(work, space, repo.id, input.pullNumber);
     await work.insertRows(taskAsks, {
       ...once,
       repo_id: repo.id,
       paths: [...checkPaths(input.paths)],
       instruction: input.instruction,
       agent_id: input.agentId,
+      continue_pull_id: continued?.id ?? null,
     });
     return new TaskAskedView((await work.row(taskAsks, once)) as TaskAskRow);
   }
@@ -156,6 +184,9 @@ export class StartAsked extends AskDecision {
       : null;
     const repo = ask ? await work.row(repos, { id: ask.repo_id, space_id: input.spaceId }) : null;
     const again = ask?.approval_id === input.approvalId;
+    const continued = ask?.continue_pull_id
+      ? await work.row(pulls, { id: ask.continue_pull_id, space_id: input.spaceId })
+      : null;
     const problem = !ask
       ? '승인 요청의 코드 작업 요청을 찾을 수 없어요'
       : again
@@ -166,7 +197,9 @@ export class StartAsked extends AskDecision {
             ? '이미 시작했거나 닫은 요청이에요'
             : !repo || repo.archived_at
               ? '보관한 저장소예요'
-              : null;
+              : ask.continue_pull_id && (continued?.status !== 'open' || !continued.task_id)
+                ? '이어서 고칠 PR이 이미 닫혔거나 머지됐어요'
+                : null;
     if (ask && repo && !problem) {
       const requestId = `code-github:ask:${ask.id}`;
       work.record(
@@ -179,6 +212,10 @@ export class StartAsked extends AskDecision {
           ask.agent_id,
           {
             parentId: input.taskId,
+            continues:
+              continued?.task_id && continued.status === 'open'
+                ? { taskId: continued.task_id, branch: continued.branch }
+                : null,
           },
         ),
       );

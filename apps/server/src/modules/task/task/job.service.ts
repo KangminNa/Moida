@@ -171,7 +171,9 @@ export class JobService extends BaseService {
       // 건너뛸 수 있으니 후보를 넉넉히 잠근다
       if (sandbox) await tasks.lockCodeLeasing(spaceId);
       const held = sandbox
-        ? (await tasks.holdingCode(spaceId)).flatMap((t) => t.codeScope ?? [])
+        ? (await tasks.holdingCode(spaceId)).flatMap((t) =>
+            t.codeScope ? [{ id: t.id, scope: t.codeScope }] : [],
+          )
         : [];
       const look = sandbox ? req.limit + JobService.CODE_LOOKAHEAD : req.limit;
       const pool = { ready, able, work: workTools ?? Engines.names() };
@@ -200,7 +202,9 @@ export class JobService extends BaseService {
       for (const task of picked) {
         if (jobs.length >= req.limit) break;
         const scope = task.codeScope;
-        if (scope && held.some((h) => h.overlaps(scope))) continue;
+        // 이어서 고치는 일은 그 PR을 연 작업(머지 승인을 기다리는 중)과는 겹쳐도 빌린다: 같은 브랜치를 이어 쓴다
+        if (scope && held.some((h) => h.id !== scope.continues && h.scope.overlaps(scope)))
+          continue;
         // 담당을 정하지 않은 일은 그 일의 권한이 있는 에이전트 중 가장 먼저 만든, 일을 받을 수 있는 에이전트가 맡는다.
         // 대표(O-2)는 대화만 맡는다: 담당 없는 일을 집어 가지 않는다
         const worker = task.agentId
@@ -221,7 +225,7 @@ export class JobService extends BaseService {
         if (TaskKinds.paidByKey(task) && !LeasePolicy.paidBy(engine, req.ownLogins, apiKeyTools))
           continue;
         if (engine !== null) busy.push(engine);
-        if (scope) held.push(scope);
+        if (scope) held.push({ id: task.id, scope });
         task.lease(runnerId, agent?.id ?? null, now);
         if (engine !== chosen) task.declare((p) => TaskEngine.runOn(p, engine));
         const trial = agent
