@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import type { Call } from './browser-types';
 import { ScreenBar } from './ScreenBar';
 import { ScreenClear } from './ScreenClear';
+import { ScreenFiles } from './ScreenFiles';
 import { type ScreenCursor, ScreenPicture } from './ScreenPicture';
 import type { ScreenArea } from './ScreenPoint';
 import { ScreenStatus } from './ScreenStatus';
@@ -161,14 +162,25 @@ export function Screen({
     setOpen(!open);
   }
 
+  // 사람이 누른 파일 칸이 파일을 기다리면 그 위에 "파일 고르기" 줄 (2026-12-10, ScreenFiles.tsx)
   const status = open && (
-    <ScreenStatus
-      problem={feed.problem}
-      hidden={feed.hidden}
-      speed={feed.speed}
-      way={feed.way}
-      retry={feed.retry}
-    />
+    <>
+      <ScreenStatus
+        problem={feed.problem}
+        hidden={feed.hidden}
+        speed={feed.speed}
+        way={feed.way}
+        retry={feed.retry}
+      />
+      {feed.chooser && (
+        <ScreenFiles
+          key={feed.chooser.id}
+          call={call}
+          chooser={feed.chooser}
+          onClose={feed.closeChooser}
+        />
+      )}
+    </>
   );
   const toggler = (
     <button type="button" className="cta small fit" onClick={toggle}>
@@ -250,7 +262,8 @@ export function Screen({
         화면을 누르면 그 자리를 클릭하고 이어서 키보드로 치면 서버 브라우저에 들어가요 (한글 · 붙여
         넣기 · Enter · Tab · Ctrl+A 포함). 끌어서 밀기 · 고르기, 두 번 눌러 더블클릭, 마우스를 올려
         메뉴 열기, 휠로 스크롤해요. Alt+← · → 로 뒤로 · 앞으로, Ctrl+R · F5로 새로고침. 사이트
-        로그인과, 승인된 클릭이 바뀌어 누르지 못한 것은 여기서 직접 해요
+        로그인과, 승인된 클릭이 바뀌어 누르지 못한 것은 여기서 직접 해요. 파일 칸을 누르면 화면 위에
+        "파일 고르기"가 떠서 내 컴퓨터의 파일을 넣어요
       </p>
       {status}
       {open && shown && (

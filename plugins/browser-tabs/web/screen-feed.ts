@@ -38,6 +38,9 @@ type PollReply = {
 /** 흘려받기의 사건 (서버 screen-stream.ts) */
 type TabsEvent = { tabs: Tab[]; tab: string; followed?: string | null };
 type FrameEvent = Picture & FrameTiming & { tab: string; seq: number };
+/** 사람이 누른 파일 칸이 파일을 기다린다 (2026-12-10, 서버 screen-files.ts). id null이면 끝남 */
+export type Chooser = { tab: string; id: number; multiple: boolean };
+type ChooserEvent = { tab: string; id: number | null; multiple: boolean };
 
 const STREAM = '/api/p/browser-tabs/screen/stream';
 /** 이 창이 가려져 있을 때 다시 볼 간격 · 그림을 받은 뒤 다음 물음까지 · 서버 브라우저에 닿지 않을 때 다시 열 간격 */
@@ -109,6 +112,8 @@ export function useScreenFeed(
   const [speed, setSpeed] = useState<SpeedView | null>(null);
   // 방금 따라간 앞 탭 (잠깐만)
   const [followed, setFollowed] = useState<string | null>(null);
+  // 파일 고르기 (흘려받기에서만 온다)
+  const [chooser, setChooser] = useState<Chooser | null>(null);
   // 고른 탭. 비우면 서버가 맨 앞 탭을 고른다. 대화 옆 칸이면 그 일의 탭
   const tab = useRef<string | null>(pinTab);
   // 긴 물음: 받은 마지막 그림의 번호 (탭을 바꾸면 0: 그 탭의 첫 그림부터)
@@ -238,6 +243,10 @@ export function useScreenFeed(
       framed = true;
       if (data.tab === tab.current) takeFrame(data, data);
     });
+    source.addEventListener('chooser', (e) => {
+      const data = JSON.parse(e.data) as ChooserEvent;
+      setChooser(data.id === null ? null : { tab: data.tab, id: data.id, multiple: data.multiple });
+    });
     source.addEventListener('problem', (e) => {
       setProblem((JSON.parse(e.data) as { message: string }).message);
       source.close();
@@ -339,6 +348,10 @@ export function useScreenFeed(
     way,
     speed,
     followed,
+    /** 지금 탭의 파일 고르기 (없으면 null) */
+    chooser: chooser && chooser.tab === current ? chooser : null,
+    /** 파일 고르기를 끝냈다 (넣음 · 그만둠: 서버의 끝남 사건을 기다리지 않고 닫는다) */
+    closeChooser: useCallback(() => setChooser(null), []),
     tab,
     retarget,
     retry,
