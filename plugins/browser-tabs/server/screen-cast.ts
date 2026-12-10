@@ -21,6 +21,12 @@ export type CastFrame = {
 /** 흘려보낼 그림의 크기(긴 변, 기기 픽셀) · JPEG 화질 */
 export type CastFit = { size: number; quality: number };
 
+/**
+ * 가로챈 파일 고르기 (2026-12-10, screen-files.ts): 번호(연결이 바뀌어도 겹치지 않게 프로세스에서 하나씩) ·
+ * 파일 칸(backendNodeId) · 여러 개를 받는가. 넣거나 그만두거나 페이지가 바뀌면 없어진다
+ */
+export type ScreenChooser = { id: number; node: number; multiple: boolean };
+
 /** 원하는 것이 이때까지 살아 있다 (긴 물음은 잠깐, 흘려보내기는 끊길 때까지) */
 type Want = { fit: CastFit; until: number };
 
@@ -29,7 +35,11 @@ export class Cast {
   private static readonly FALLBACK_MS = 120;
   private static readonly IDLE_MS = 1_000;
   private static readonly CAPTURE_MS = 5_000;
+  /** 가로챈 파일 고르기 번호 (프로세스 전체에서 늘기만) */
+  private static choosers = 0;
   frame: CastFrame | null = null;
+  /** 사람이 누른 파일 칸이 파일을 기다린다 (콘솔이 "파일 고르기"를 띄운다) */
+  chooser: ScreenChooser | null = null;
   usedAt = Date.now();
   closed = false;
   /** Chrome의 흘려보내기에서 그림을 한 번이라도 받았는가. 못 받는 동안은 찍기로 대신한다 */
@@ -81,6 +91,11 @@ export class Cast {
           signal.removeEventListener('abort', giveUp);
           resolve(cast);
           setTimeout(() => cast.fallback(), firstMs);
+          // 파일 고르기 창을 띄우지 않고 칸을 알려 받는다 (보이지 않는 창이 뜨지 않게). 못 켜도 화면은 그대로 쓴다
+          void cast
+            .send('Page.enable')
+            .then(() => cast.send('Page.setInterceptFileChooserDialog', { enabled: true }))
+            .catch(() => undefined);
         }, reject);
       };
     });
@@ -122,6 +137,13 @@ export class Cast {
   /** 보는 쪽 하나가 떠났다. 남은 쪽이 원하는 것이 더 작으면 줄인다 (아무도 없으면 그대로) */
   unwant(viewer: unknown): void {
     if (this.wants.delete(viewer)) this.tune();
+  }
+
+  /** 그 파일 고르기를 끝낸다 (넣음 · 그만둠). 다른 번호면 그대로 */
+  dropChooser(id: number): void {
+    if (this.chooser?.id !== id) return;
+    this.chooser = null;
+    this.wake();
   }
 
   close(): void {
@@ -224,6 +246,24 @@ export class Cast {
       this.keep(String(p.data), meta.deviceWidth ?? 0, meta.deviceHeight ?? 0, shotAt);
       return;
     }
+    if (message.method === 'Page.fileChooserOpened' && message.params) {
+      const node = message.params.backendNodeId;
+      if (typeof node !== 'number') return;
+      Cast.choosers += 1;
+      const multiple = message.params.mode === 'selectMultiple';
+      this.chooser = { id: Cast.choosers, node, multiple };
+      this.wake();
+      return;
+    }
+    // 맨 위 프레임이 다른 페이지로 가면 칸이 사라진다
+    if (message.method === 'Page.frameNavigated' && this.chooser) {
+      const frame = message.params?.frame as { parentId?: string } | undefined;
+      if (frame && frame.parentId === undefined) {
+        this.chooser = null;
+        this.wake();
+      }
+      return;
+    }
     const w = message.id === undefined ? undefined : this.waiting.get(message.id);
     if (!w || message.id === undefined) return;
     this.waiting.delete(message.id);
@@ -241,6 +281,11 @@ export class Cast {
       at: Date.now(),
       shotAt,
     };
+    this.wake();
+  }
+
+  /** 기다리는 쪽(흘려보내기 · 긴 물음)을 깨운다 */
+  private wake(): void {
     for (const wake of [...this.wakers]) wake();
   }
 

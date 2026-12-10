@@ -201,6 +201,14 @@ export class ControlledView {
   }
 }
 
+/** 파일 고르기에 한 걸음을 보냈다. done이면 넣은 파일 수, 아니면 null */
+export class FilesPutView {
+  constructor(private readonly placed: number | null) {}
+  toJSON() {
+    return { ok: true, placed: this.placed };
+  }
+}
+
 /** 이벤트를 이 패키지가 다뤘는가 (이 패키지의 동작이 아니면 false) */
 export class ConfirmedView {
   constructor(private readonly confirmed: boolean) {}

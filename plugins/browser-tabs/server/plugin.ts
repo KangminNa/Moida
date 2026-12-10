@@ -32,6 +32,7 @@ import { ScreenControl, ScreenRead, ScreenStreamRead } from './screen';
 import { BrowserScreenGateway } from './screen.gateway';
 import { ScreenCastGateway } from './screen-cast.gateway';
 import { ScreenClear } from './screen-clear';
+import { ScreenFilesPut } from './screen-files';
 import { ScreenSite } from './screen-site';
 import { ScreenText } from './screen-text';
 import { ListShots, SaveShot, ShotDetail } from './shots';
@@ -122,6 +123,8 @@ export default class BrowserTabsPlugin extends BasePlugin {
       // Moda가 직접 보는 지금 화면 (2026-12-07): 앞 탭의 글자
       new ScreenText(screen),
       new ScreenControl(cast, live),
+      // 사람이 콘솔 화면에서 파일 올리기 (2026-12-10)
+      new ScreenFilesPut(cast),
       new JobLive(live),
       new LiveScreens(live),
       new LiveScreensStream(live),

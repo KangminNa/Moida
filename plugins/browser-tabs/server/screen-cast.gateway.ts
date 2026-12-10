@@ -2,6 +2,7 @@ import { BaseGateway } from '../../../apps/server/src/plugin-api';
 import type { BrowserScreenGateway } from './screen.gateway';
 import { type ScreenAction, ScreenActions } from './screen-actions';
 import { Cast, type CastFit, type CastFrame } from './screen-cast';
+import { type FilesResult, type FilesStep, ScreenFiles } from './screen-files';
 
 // 서버 브라우저 화면 흘려보내기 (2026-11-26 "브라우저가 끊기듯이 동작"): 1초마다 그림을 새로 찍던 것을
 // 탭에 오래 붙어(웹소켓 하나, screen-cast.ts의 Cast) Chrome이 화면이 바뀔 때마다 보내는 그림을 받아 두는 것으로 바꿨다.
@@ -106,6 +107,27 @@ export class ScreenCastGateway extends BaseGateway {
       await this.call(() => ScreenActions.act(cast.send, action));
     }
     return null;
+  }
+
+  /**
+   * 그 탭의 파일 고르기(chooser 번호)에 한 걸음을 보낸다 (2026-12-10, screen-files.ts). 붙은 연결이 없거나 번호가 다르면
+   * (넣음 · 그만둠 · 페이지가 바뀜) null. 다 넣었거나 그만뒀거나 한도를 넘으면 그 파일 고르기를 끝낸다
+   */
+  async putFiles(tab: string, chooser: number, step: FilesStep): Promise<FilesResult | null> {
+    const live = this.casts.get(tab);
+    const cast = live ? await live.catch(() => null) : null;
+    const held = cast && !cast.closed ? cast.chooser : null;
+    if (!cast || held?.id !== chooser) return null;
+    cast.usedAt = Date.now();
+    try {
+      const result = await this.call(() => ScreenFiles.apply(cast.send, held, step));
+      if (!result.ok || step.step !== 'part') cast.dropChooser(chooser);
+      return result;
+    } catch (error) {
+      // 칸이 사라졌으면 다시 누르게 한다 (같은 번호로 다시 보내지 않게)
+      cast.dropChooser(chooser);
+      throw error;
+    }
   }
 
   /** 그 탭에 붙은 연결. 없거나 끊겼으면 새로 붙는다 (같은 탭을 함께 물으면 하나만 붙는다) */

@@ -10,7 +10,8 @@ import type { ScreenTab } from './views';
 // 사건: tabs { tabs, tab, followed } (처음과 탭 목록 · 제목 · 주소가 바뀔 때, 고른 탭이 닫히면 맨 앞 탭으로.
 //       followed: Chrome의 앞 탭이 바뀌어 옮겼으면 그 탭 id, 아니면 null),
 //       frame { tab, seq, image, width, height, heldMs, chromeMs, skipped } (heldMs: 서버가 받고 내보내기까지,
-//       chromeMs: Chrome이 그리고 서버가 받기까지, skipped: 느려서 건너뛴 그림 수 — 콘솔의 반응 속도 표시에만 쓴다)
+//       chromeMs: Chrome이 그리고 서버가 받기까지, skipped: 느려서 건너뛴 그림 수 — 콘솔의 반응 속도 표시에만 쓴다),
+//       chooser { tab, id, multiple } (2026-12-10: 사람이 누른 파일 칸이 파일을 기다림, 끝나면 id null. screen-files.ts)
 // 그림은 메모리의 마지막 하나에서 바로 보내고 어디에도 남기지 않는다.
 //
 // 앞 탭 따라가기 (2026-12-05 "탭이 잘 안따라가네", 브라우저가 중심 B1): 콘솔 화면은 Chrome에서 지금 앞에 있는 탭을 보여 준다.
@@ -33,6 +34,8 @@ export class ScreenStream extends EventStream {
   /** 보낸 마지막 그림의 연결과 번호 (다시 붙으면 번호가 1부터라 연결도 본다) */
   private cast: Cast | null = null;
   private sent = 0;
+  /** 보낸 마지막 파일 고르기 번호 (0이면 없음을 보냈거나 아직 보내지 않음) */
+  private chooserSent = 0;
   /** 마지막으로 본 Chrome의 앞 탭. undefined면 아직 목록을 보지 않았다 */
   private front: string | null | undefined = undefined;
 
@@ -68,6 +71,14 @@ export class ScreenStream extends EventStream {
       if (cast !== this.cast) {
         this.cast = cast;
         this.sent = 0;
+      }
+      const chooser = cast.chooser;
+      if ((chooser?.id ?? 0) !== this.chooserSent) {
+        this.chooserSent = chooser?.id ?? 0;
+        return {
+          event: 'chooser',
+          data: { tab, id: chooser?.id ?? null, multiple: chooser?.multiple ?? false },
+        };
       }
       const frame = cast.frame;
       if (frame && frame.seq > this.sent) {

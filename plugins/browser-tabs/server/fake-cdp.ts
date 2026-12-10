@@ -27,6 +27,11 @@ export class FakeCdp {
   /** Runtime.evaluate(returnByValue)가 돌려줄 값 (screen_read 시험). null이면 빈 답 */
   evaluated: unknown = null;
 
+  /** Runtime.callFunctionOn(returnByValue)이 돌려줄 값 (파일 넣기 시험). null이면 빈 답 */
+  called: unknown = null;
+  /** DOM.resolveNode가 칸을 찾는가 (false면 페이지가 바뀌어 칸이 사라진 것처럼) */
+  resolves = true;
+
   /** 새 탭으로 연 주소 (순서대로) */
   readonly opened: string[] = [];
 
@@ -44,6 +49,11 @@ export class FakeCdp {
   push(tab: string, count: number): void {
     const socket = this.sockets.get(tab);
     for (let i = 0; i < count && socket; i++) this.pushFrame(socket);
+  }
+
+  /** 그 탭에 붙은 연결로 이벤트 하나를 보낸다 (파일 고르기 창 · 페이지 이동) */
+  emit(tab: string, method: string, params: Record<string, unknown>): void {
+    this.sockets.get(tab)?.write(FakeCdp.frame(JSON.stringify({ method, params })));
   }
 
   /** 흘려보낸 그림 하나 (Page.screencastFrame 이벤트). 그림 글자는 몇 번째인지 (frameBytes면 그만큼 채운다) */
@@ -137,7 +147,13 @@ export class FakeCdp {
         const answer =
           message.method === 'Runtime.evaluate' && this.evaluated !== null
             ? { result: { result: { type: 'object', value: this.evaluated } } }
-            : FakeCdp.answer(message.method);
+            : message.method === 'Runtime.callFunctionOn' && this.called !== null
+              ? { result: { result: { type: typeof this.called, value: this.called } } }
+              : message.method === 'DOM.resolveNode'
+                ? this.resolves
+                  ? { result: { object: { type: 'object', objectId: 'node-1' } } }
+                  : { error: { message: 'No node with given id found' } }
+                : FakeCdp.answer(message.method);
         socket.write(FakeCdp.frame(JSON.stringify({ id: message.id, ...answer })));
         // 흘려보내기: 시작하면 그림 하나, 받았다는 답(ack)마다 다음 그림 하나 (screencast 켤 때만)
         if (this.screencast && message.method === 'Page.startScreencast') this.pushFrame(socket);
