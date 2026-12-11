@@ -47,7 +47,8 @@ describe('역할 에이전트 정의', () => {
   });
 
   test('맡길 수 있는 종류마다 역할을 고르지 않았을 때 받을 역할이 하나다', () => {
-    for (const kind of TaskKinds.DELEGABLE) {
+    // outside는 역할이 아니라 관리자가 붙인 바깥 에이전트에게만 간다 (2026-12-11 O1)
+    for (const kind of TaskKinds.DELEGABLE.filter((k) => k !== 'outside')) {
       const roles = AgentRoles.forKind(kind);
       assert.equal(roles.length, 1, `${kind}: ${roles.map((r) => r.key).join(', ')}`);
     }

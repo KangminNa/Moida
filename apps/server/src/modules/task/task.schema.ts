@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, real, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalOutcome, ApprovalStatus, ChatDeliver, ChatEffort, ChatPauseEndedHow, ChatStopMode, ChatUpdateKind, ConfigTrialKind, ConfigTrialProposedBy, ConfigTrialStatus, DecisionKind, DecisionOutcomeSource, ExternalToolAuth, ExternalToolStatus, ExternalToolTransport, GoldenTaskKind, GoldenTaskStatus, HookBlockAction, HookBlockSource, HookSetSource, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, ProjectDeploy, ProjectKind, ProjectMapBy, ProjectRunStatus, ProjectRunStopReason, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, ServiceRunFormat, ServiceRunStatus, SkillDraftAction, SkillDraftStatus, SkillLessonMarkMark, SkillLessonStatus, SkillLessonWrittenBy, SkillPilotPhase, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict, WorkItemKind, WorkItemSpecBy, WorkItemStage, WorkItemStagesBy, WorkItemStatus } from './task.tables';
+import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalOutcome, ApprovalStatus, ChatDeliver, ChatEffort, ChatPauseEndedHow, ChatStopMode, ChatUpdateKind, ConfigTrialKind, ConfigTrialProposedBy, ConfigTrialStatus, DecisionKind, DecisionOutcomeSource, ExternalToolAuth, ExternalToolStatus, ExternalToolTransport, GoldenTaskKind, GoldenTaskStatus, HookBlockAction, HookBlockSource, HookSetSource, OutputKind, OutsideAgentService, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, ProjectDeploy, ProjectKind, ProjectMapBy, ProjectRunStatus, ProjectRunStopReason, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, ServiceRunFormat, ServiceRunStatus, SkillDraftAction, SkillDraftStatus, SkillLessonMarkMark, SkillLessonStatus, SkillLessonWrittenBy, SkillPilotPhase, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict, WorkItemKind, WorkItemSpecBy, WorkItemStage, WorkItemStagesBy, WorkItemStatus } from './task.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const xid8Column = customType<{ data: string }>({ dataType: () => 'xid8' });
@@ -387,6 +387,23 @@ export const outputs = taskSchema.table('outputs', {
   purge_after: timestamp('purge_after', { withTimezone: true }),
   card_id: uuid('card_id'),
   shot: boolean('shot').notNull(),
+});
+
+/** task.outside_agents */
+export const outsideAgents = taskSchema.table('outside_agents', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  agent_id: uuid('agent_id').notNull(),
+  service: text('service').$type<OutsideAgentService>().notNull(),
+  api_connector_id: uuid('api_connector_id'),
+  external_tool_id: uuid('external_tool_id'),
+  site_id: uuid('site_id'),
+  browser_on: boolean('browser_on').notNull(),
+  private_refs: boolean('private_refs').notNull(),
+  daily_max: integer('daily_max').notNull(),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
 });
 
 /** task.plan_usage */

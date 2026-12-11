@@ -25,6 +25,9 @@
     "delegable": true,
     "sandboxed": true
   },
+  "outside": {
+    "delegable": true
+  },
   "room_review": {
     "skill": "moida-room-review",
     "tools": [

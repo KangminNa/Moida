@@ -498,6 +498,27 @@ export interface OutputRow {
 }
 export type OutputNew = Partial<OutputRow> & Pick<OutputRow, 'id' | 'space_id' | 'name' | 'kind' | 'mime' | 'size_bytes' | 'blob_hash'>;
 
+/** task.outside_agents.service (값 목록 CHECK) */
+export const OUTSIDE_AGENT_SERVICE = ['claude_duet', 'chatgpt_dots', 'gemini', 'other'] as const;
+export type OutsideAgentService = (typeof OUTSIDE_AGENT_SERVICE)[number];
+/** task.outside_agents */
+export interface OutsideAgentRow {
+  id: string;
+  space_id: string;
+  agent_id: string;
+  service: OutsideAgentService;
+  api_connector_id: string | null;
+  external_tool_id: string | null;
+  site_id: string | null;
+  browser_on: boolean;
+  private_refs: boolean;
+  daily_max: number;
+  version: number;
+  created_at: Date;
+  updated_at: Date;
+}
+export type OutsideAgentNew = Partial<OutsideAgentRow> & Pick<OutsideAgentRow, 'id' | 'space_id' | 'agent_id' | 'service'>;
+
 /** task.plan_usage.tool (값 목록 CHECK) */
 export const PLAN_USAGE_TOOL = ['claude', 'codex', 'gemini'] as const;
 export type PlanUsageTool = (typeof PLAN_USAGE_TOOL)[number];

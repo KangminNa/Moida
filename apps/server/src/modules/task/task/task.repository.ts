@@ -1,5 +1,6 @@
 import { ChangeSignal, Rule, TableRepository } from '../../platform';
 import type { Agent } from '../agent/agent';
+import { OutsideRoute } from '../outside-agent/outside-route.policy';
 import { taskEvents, taskRuns, tasks } from '../task.schema';
 import type { TaskRow, TaskRunNew, TaskRunRow, TaskStatus, TaskWaitReason } from '../task.tables';
 import { type AfterOrderRow, type AfterSiblingRow, SubtaskAfter } from './subtask-after.policy';
@@ -62,6 +63,8 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
       connectorCheck: boolean;
       /** 로컬(npm) 커넥터를 띄울 수 있다고 알린 러너인가 (아니면 그 커넥터의 확인은 빼고) */
       localMcp: boolean;
+      /** 바깥 에이전트의 일(outside)을 할 수 있다고 알린 러너인가 (O1) */
+      outside: boolean;
       /** 코드 러너 칸(sandbox 기기)인가. 칸은 SANDBOXED만, 다른 러너는 SANDBOXED가 아닌 일만 */
       sandbox: boolean;
       /** 멈춘 대화의 일 (빌려주지 않는다, ChatPauseRepository.heldTaskIds) */
@@ -80,6 +83,7 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
         ${this.byTool([Task.AI_SIGNIN], tools.signinTools)}
         ${tools.browser ? this.sql`` : this.sql`AND kind <> ${Task.BROWSE}`}
         ${tools.connectorCheck ? this.sql`` : this.sql`AND kind <> ${Task.TOOL_CHECK}`}
+        ${tools.outside ? this.sql`` : this.sql`AND kind <> ${OutsideRoute.KIND}`}
         ${tools.localMcp ? this.sql`` : this.sql`AND NOT (kind = ${Task.TOOL_CHECK} AND coalesce(payload->>'local', '') = 'true')`}
         AND (kind = ANY(${Task.SANDBOXED as string[]}::text[])) = ${tools.sandbox}
         AND id <> ALL(${[...tools.held]}::uuid[])

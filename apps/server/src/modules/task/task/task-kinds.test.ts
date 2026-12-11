@@ -28,7 +28,10 @@ describe('작업 종류 목록', () => {
   test('옮기기 전과 같은 목록', () => {
     assert.deepEqual(sorted(Task.AGENTLESS), sorted(['ai_test', 'ai_signin', 'tool_check']));
     assert.deepEqual(sorted(Task.SANDBOXED), ['code', 'make']);
-    assert.deepEqual(sorted(Task.DELEGABLE), sorted(['general', 'code', 'make', 'browse']));
+    assert.deepEqual(
+      sorted(Task.DELEGABLE),
+      sorted(['general', 'code', 'make', 'browse', 'outside']),
+    );
     assert.deepEqual(Task.SCOPES, {
       browse: ['browse'],
       code: ['code'],

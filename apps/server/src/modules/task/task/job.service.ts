@@ -18,6 +18,8 @@ import { ApprovalRepository } from '../approval/approval.repository';
 import { ChatPauseRepository } from '../chat/chat-pause.repository';
 import { ConfigTrials } from '../config-trial/config-trial.policy';
 import { ConfigTrialRepository } from '../config-trial/config-trial.repository';
+import { OutsideAgentRepository } from '../outside-agent/outside-agent.repository';
+import { OutsideRoute } from '../outside-agent/outside-route.policy';
 import { RunnerRepository } from '../runner/runner.repository';
 import { ServiceRunRepository } from '../service/service-run.repository';
 import { PromptTemplates } from '../skill/prompt-templates';
@@ -164,6 +166,11 @@ export class JobService extends BaseService {
         .map((u) => u.agent);
       // 담당 없는 일은 도구가 맞는 에이전트만 집는다. 담당이 있는 일은 그 일의 엔진(고른 엔진 · 에이전트의 도구)으로 거른다 (lockNext)
       const ready = able.filter((a) => workTools === null || workTools.includes(a.tool));
+      // 담당 없는 일은 바깥 에이전트가 집지 않는다 (outside 일만 맡는다, O1)
+      const inner = OutsideRoute.inner(
+        ready,
+        await new OutsideAgentRepository(tx).ofSpace(spaceId),
+      );
       const live = await new RunnerRepository(tx).liveEngines(spaceId, TaskEngine.liveSince(now));
       const roster = await agents.roster(spaceId, usage, now, live);
       const jobs: JobView[] = [];
@@ -209,7 +216,7 @@ export class JobService extends BaseService {
         // 대표(O-2)는 대화만 맡는다: 담당 없는 일을 집어 가지 않는다
         const worker = task.agentId
           ? able.find((a) => a.id === task.agentId)
-          : ready.find((a) => !a.lead && task.doableWith(a.scopes));
+          : inner.find((a) => !a.lead && task.doableWith(a.scopes));
         const agent = task.agentless ? null : worker;
         if (agent === undefined) continue;
         const chosen = agent ? task.toolFor(agent.tool) : null;

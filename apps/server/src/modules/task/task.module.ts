@@ -45,6 +45,9 @@ import { InboxQuery } from './inbox/inbox.query';
 import { OutputQuery } from './output/output.query';
 import { OutputService } from './output/output.service';
 import { OutputPurgeJob } from './output/output-purge.job';
+import { OutsideAgentController } from './outside-agent/outside-agent.api';
+import { OutsideAgentQuery } from './outside-agent/outside-agent.query';
+import { OutsideAgentService } from './outside-agent/outside-agent.service';
 import { ProjectQuery } from './project/project.query';
 import { RunnerController } from './runner/runner.api';
 import { RunnerQuery } from './runner/runner.query';
@@ -106,6 +109,9 @@ import { LinkPreviewController } from './web/link-preview.api';
     TaskSettings,
     AgentQuery,
     AgentService,
+    // 바깥 에이전트 (2026-12-11 O1): 다른 회사의 에이전트에게 닿는 길
+    OutsideAgentQuery,
+    OutsideAgentService,
     TaskQuery,
     MaterialReachQuery,
     TaskRoomQuery,
@@ -194,6 +200,7 @@ import { LinkPreviewController } from './web/link-preview.api';
   ],
   controllers: [
     AgentController,
+    OutsideAgentController,
     TaskController,
     ApprovalController,
     UsageController,
