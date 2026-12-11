@@ -230,10 +230,11 @@ export class ApprovalService extends BaseService {
     for (const one of seen) actions.push(await approvals.lock(spaceId, one.id));
     const outputs = new OutputRepository(tx);
     const made = await outputs.lockInCard(card.id);
-    const picked = ChatResult.picked(req.picked, [
-      ...actions.map((a) => a.id),
-      ...made.map((o) => o.id),
-    ]);
+    // 고른 항목은 승인에만 쓴다 (반려 · 수정 요청은 고른 것을 보지 않는다)
+    const picked =
+      req.decision === Approval.APPROVE
+        ? ChatResult.picked(req.picked, [...actions.map((a) => a.id), ...made.map((o) => o.id)])
+        : new Set<string>();
     card.decide(req.decision, deciderId, req.note, now);
     await approvals.save(card);
     if (card.status === Approval.REVISION_REQUESTED) return card;

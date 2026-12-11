@@ -90,12 +90,12 @@ before(async () => {
   owner = await api.signIn();
   worker = api.service(OutboxWorker);
   await api.useSiteUrl(owner);
-  writer = { authorization: `Bearer ${await api.writeDevice(owner, 'tool-writer')}` };
+  writer = { authorization: `Bearer ${await api.writeDevice(owner, 'project-tool-writer')}` };
   runner = String(
     ok(
       await api.request('POST', '/api/devices/runner', owner, {
         requestId: randomUUID(),
-        name: 'tool-runner',
+        name: 'project-tool-runner',
       }),
       201,
     ).token,

@@ -145,9 +145,14 @@ export class ChatResult {
     return made.filter((output) => last.get(output.name.toLowerCase()) !== output.id);
   }
 
-  /** 카드에서 고른 항목. 비우면(null) 모두, 카드에 없는 id면 RuleViolation */
+  /**
+   * 승인할 때 카드에서 고른 항목. 보내지 않으면(null) 모두, 카드에 없는 id면 RuleViolation.
+   * 빈 목록은 "모두 버리기"가 되어 실수 한 번에 결과물이 사라지므로 막는다 (모두 버리기는 반려로, 2026-12-11)
+   */
   static picked(picked: readonly string[] | null, ids: readonly string[]): ReadonlySet<string> {
     if (picked === null) return new Set(ids);
+    if (picked.length === 0 && ids.length > 0)
+      throw new RuleViolation('고른 항목이 없어요. 모두 버리려면 반려해요');
     const unknown = picked.filter((id) => !ids.includes(id));
     if (unknown.length > 0) throw new RuleViolation('카드에 없는 항목이에요');
     return new Set(picked);

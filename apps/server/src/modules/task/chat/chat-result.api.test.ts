@@ -187,6 +187,12 @@ describe('결과 카드', () => {
     );
     assert.equal(visitor.status, 403);
     assert.equal((await decide(card, 'approve', { picked: [randomUUID()] })).status, 422);
+    const none = await decide(card, 'approve', { picked: [] });
+    assert.equal(none.status, 422, '하나도 고르지 않은 승인은 막는다 (모두 버리기는 반려로)');
+    const kept = await db.sql`
+      SELECT count(*)::int AS n FROM task.outputs
+      WHERE id = ANY(${[keep, drop]}::uuid[]) AND deleted_at IS NULL`;
+    assert.equal(kept[0]?.n, 2, '막힌 승인은 결과물을 버리지 않는다');
     ok(await decide(card, 'approve', { picked: [keep] }));
     const rows = await db.sql`
       SELECT id, deleted_at FROM task.outputs WHERE id = ANY(${[keep, drop]}::uuid[])`;

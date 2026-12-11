@@ -53,7 +53,6 @@ export function HomePanel() {
         <h1 id="home-title">무엇을 할까요?</h1>
         <p>대화로 시작해요. 디자인 · 코드 · 영상까지 이어지면 프로젝트로 열어요</p>
         <ChatNewPanel
-          key={projectId}
           bare
           projectId={projectId || null}
           placeholder="Moda에게 말하기 — 예: 경쟁 서비스 세 곳 가격표 정리해줘"

@@ -8,13 +8,15 @@ import type { RoomActivity } from '../../../_task/types';
 import { APPLY_COPY_CONFIRM, ROOM_KIND_LABELS } from '../../../_workshop/labels';
 import { useBoard } from '../../../_workshop/live';
 import type { BoardRoom, Item, ItemBoard, Suggestion } from '../../../_workshop/types';
-import { CHAT_HREF, ROOMS_HREF } from '../../menu';
+import { APPROVALS_HREF, CHAT_HREF, ROOMS_HREF } from '../../menu';
 import type { WorkspaceHandoffBody } from './WorkspaceHandoffForm';
 import { WorkspaceItems } from './WorkspaceItems';
 import { workspaceState } from './workspace-state';
 
 /** 결과 칸에 보이는 결과물 수 (새것부터) */
 const SHOWN = 3;
+/** 결과 카드는 항목을 골라야 해서 이 자리에서 정하지 않는다 (승인 화면에서, 2026-12-11) */
+const CARD = 'task.chat.result';
 
 // 작업공간의 오른쪽: 고른 작업 하나의 지금 · 계획 · 결과 · 동작 (콘솔 K2a, docs/작업장.md 19.4).
 // 지금은 task의 activity, 결과는 workshop의 판(api/rooms/:id/board). 승인 · 반려는 이 자리에서 한다
@@ -157,27 +159,36 @@ export function WorkspaceRoomPanel({
           {activity.approvals.map((a) => (
             <div key={a.id} className="ws-approval">
               <div>
-                <b>{actionLabel(a.action)}</b>
+                {/* 무엇을 승인하는지는 승인 화면에서 본다 (PR diff · 카드 항목) */}
+                <Link href={`${APPROVALS_HREF}/${a.id}`}>
+                  <b>{actionLabel(a.action)}</b>
+                </Link>
                 {a.note && <p className="note">{a.note}</p>}
               </div>
-              <div className="row">
-                <button
-                  type="button"
-                  className="cta small"
-                  disabled={deciding.busy !== null}
-                  onClick={() => decide(a, 'approve')}
-                >
-                  승인
-                </button>
-                <button
-                  type="button"
-                  className="small"
-                  disabled={deciding.busy !== null}
-                  onClick={() => decide(a, 'reject')}
-                >
-                  반려
-                </button>
-              </div>
+              {a.action === CARD ? (
+                <Link className="cta small" href={`${APPROVALS_HREF}/${a.id}`}>
+                  골라서 승인
+                </Link>
+              ) : (
+                <div className="row">
+                  <button
+                    type="button"
+                    className="cta small"
+                    disabled={deciding.busy !== null}
+                    onClick={() => decide(a, 'approve')}
+                  >
+                    승인
+                  </button>
+                  <button
+                    type="button"
+                    className="small"
+                    disabled={deciding.busy !== null}
+                    onClick={() => decide(a, 'reject')}
+                  >
+                    반려
+                  </button>
+                </div>
+              )}
             </div>
           ))}
         </div>

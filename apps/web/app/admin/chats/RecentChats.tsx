@@ -19,7 +19,10 @@ export function RecentChats({ limit }: { limit?: number }) {
     <section className="home-section" aria-labelledby="recent-title">
       <header className="home-section-head">
         <h2 id="recent-title">{limit ? '최근 대화' : '대화'}</h2>
-        {limit && all && all.length > limit && <Link href={CHATS_HREF}>모두 보기</Link>}
+        <span className="row">
+          {limit && all && all.length > limit && <Link href={CHATS_HREF}>모두 보기</Link>}
+          <Link href={`${CHATS_HREF}/trash`}>휴지통</Link>
+        </span>
       </header>
       {chats.error && <p className="error">{chats.error}</p>}
       {rows === null ? (
