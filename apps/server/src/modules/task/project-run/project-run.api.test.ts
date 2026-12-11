@@ -49,6 +49,7 @@ const newProject = async (slug: string) =>
       name: `끝까지 ${slug}`,
       slug: `${slug}-${mark}`,
       repoId: randomUUID(),
+      commands: { test: 'pnpm test' },
     }),
     201,
   );
@@ -69,6 +70,14 @@ const start = (projectId: string, body: Json) =>
     ...body,
   });
 const detail = async (id: string) => ok(await api.get(`/api/project-runs/${id}`, owner));
+
+/** 회차 아래에 끝난 코드 작업 하나 (칸 러너 대신): 러너가 보내는 result.checks · files 모양 그대로 */
+async function codeDone(turn: Json, checks: Json[], files: string[]): Promise<void> {
+  await db.sql`
+    INSERT INTO task.tasks (space_id, parent_id, kind, title, status, finished_at, result)
+    SELECT space_id, id, 'code', '코드 작업', 'done', now(), ${db.sql.json({ checks, files })}
+    FROM task.tasks WHERE id = ${turn.task.id}`;
+}
 
 /** 이 대화의 일 하나를 빌린다: turn 회차 · review 검토 · accept 대표 확인 */
 async function job(chatId: string, kind: 'turn' | 'review' | 'accept'): Promise<Json> {
@@ -158,11 +167,14 @@ describe('끝까지 모드', () => {
     const onlyReview = await start(project.id, { done: [{ kind: 'review', items: ['된다'] }] });
     assert.equal(onlyReview.status, 422, onlyReview.text);
     assert.match(onlyReview.text, /기계로 따지는 조건/);
-    const later = await start(project.id, {
-      done: [{ kind: 'work_items' }, { kind: 'command', name: 'test' }],
-    });
+    const later = await start(project.id, { done: [{ kind: 'work_items' }, { kind: 'pr_ci' }] });
     assert.equal(later.status, 422, later.text);
-    assert.match(later.text, /command는 아직 따지지 못해요/);
+    assert.match(later.text, /pr_ci는 아직 따지지 못해요/);
+    const unknown = await start(project.id, { done: [{ kind: 'command', name: 'deploy' }] });
+    assert.equal(unknown.status, 422, unknown.text);
+    assert.match(unknown.text, /프로젝트 명령에 deploy이 없어요/);
+    const noName = await start(project.id, { done: [{ kind: 'command' }] });
+    assert.equal(noName.status, 422, noName.text);
     assert.equal((await start(project.id, { done: [] })).status, 422);
     assert.equal((await start(project.id, { budget: { turns: 0 } })).status, 400);
   });
@@ -234,5 +246,135 @@ describe('끝까지 모드', () => {
     assert.deepEqual([stopped.status, stopped.stopReason], ['stopped', 'human']);
     const [task] = await db.sql`SELECT status FROM task.tasks WHERE id = ${turn.task.id}`;
     assert.equal(task?.status, 'cancelled');
+  });
+  test('command 조건: 시작한 뒤 가장 최근에 끝난 코드 작업의 검사로 따지고, 끝에 바뀐 시험 파일을 적는다', async () => {
+    const project = await newProject('command');
+    const run = ok(await start(project.id, { done: [{ kind: 'command', name: 'test' }] }), 201);
+    assert.deepEqual(run.done, [{ kind: 'command', name: 'test' }]);
+
+    const first = await job(run.chatId, 'turn');
+    await done(first, '코드 작업 없이 답만');
+    await done(await job(run.chatId, 'review'), PASS);
+    await done(await job(run.chatId, 'accept'), PASS);
+    let now = await detail(run.id);
+    assert.deepEqual(
+      now.checks[0].results.map((r: Json) => [r.ok, r.note]),
+      [[false, '실행을 시작한 뒤 끝난 코드 작업이 없어요']],
+    );
+
+    const second = await job(run.chatId, 'turn');
+    assert.match(second.instruction, /- \[아직\] 명령 test 통과 \(코드 작업의 검사\)/);
+    await codeDone(second, [{ name: 'pnpm test', ok: false, how: 'exit 1', tail: '1 failed' }], []);
+    // 기계 검사(코드 작업의 검사)가 떨어지면 검토 없이 바로 따진다
+    await done(second, '고치는 중');
+    now = await detail(run.id);
+    assert.equal(now.checks[1].results[0].ok, false);
+    assert.match(now.checks[1].results[0].note, /pnpm test.+실패 \(exit 1\)\n1 failed/s);
+
+    const third = await job(run.chatId, 'turn');
+    assert.match(third.instruction, /1 failed/, '실패한 끝부분이 다음 회차에 실린다');
+    await codeDone(
+      third,
+      [{ name: 'pnpm test', ok: true, how: 'exit 0', tail: '' }],
+      ['src/login.ts', 'src/login.test.ts'],
+    );
+    await done(third, '고쳤어요');
+    await done(await job(run.chatId, 'review'), PASS);
+    await done(await job(run.chatId, 'accept'), PASS);
+    now = await detail(run.id);
+    assert.deepEqual([now.status, now.turns], ['passed', 3]);
+    const chat = ok(await api.get(`/api/chats/${run.chatId}`, owner));
+    const end = JSON.stringify(chat);
+    assert.match(end, /바뀐 시험 파일 1개: src\/login.test.ts/);
+  });
+
+  test('결과 카드를 반려하면 끝까지 모드가 멈춘다', async () => {
+    const project = await newProject('reject');
+    await newItem(project.id);
+    await db.sql`
+      UPDATE task.agents SET approval_actions = ARRAY['qa.post.send']
+      WHERE lead AND deleted_at IS NULL`;
+    const run = ok(await start(project.id, {}), 201);
+    const turn = await job(run.chatId, 'turn');
+    await tool(turn.run_token, 'request_approval', {
+      request_id: randomUUID(),
+      action: 'qa.post.send',
+      target_kind: 'post',
+      target_id: randomUUID(),
+      target_version: 1,
+      note: '보내도 될까요',
+    });
+    await drain();
+    await done(await job(run.chatId, 'review'), PASS);
+    await done(await job(run.chatId, 'accept'), PASS);
+    assert.equal((await detail(run.id)).status, 'waiting_human');
+    const card = ok(await api.get(`/api/chats/${run.chatId}`, owner)).card;
+    ok(
+      await api.request('POST', `/api/approvals/${card.id}/decide`, owner, {
+        version: card.version,
+        decision: 'reject',
+      }),
+    );
+    await drain();
+    const now = await detail(run.id);
+    assert.deepEqual([now.status, now.stopReason], ['stopped', 'human']);
+  });
+
+  test('Moda는 project_run_propose로 대화에 끝까지 모드를 제안만 하고, 시작은 관리자가 한다', async () => {
+    const project = await newProject('propose');
+    const goal = '로그인 오류를 끝까지';
+    const done = [{ kind: 'command', name: 'test' }];
+    const opened = ok(
+      await api.request('POST', '/api/chats', owner, {
+        requestId: randomUUID(),
+        message: '로그인 오류 끝까지 고쳐 줘',
+        projectId: project.id,
+      }),
+      201,
+    );
+    const chatId = opened.chat?.id ?? opened.id;
+    const turn = await job(chatId, 'turn');
+    const bad = await api.mcp(turn.run_token, 'tools/call', {
+      name: 'project_run_propose',
+      arguments: { goal, done: [{ kind: 'command', name: 'deploy' }] },
+    });
+    assert.match(JSON.stringify(bad.json()), /프로젝트 명령에 deploy이 없어요/);
+    const offered = await tool(turn.run_token, 'project_run_propose', {
+      goal,
+      done,
+      budget: { turns: 5 },
+    });
+    assert.equal(offered.next, 'finish_turn');
+    const twice = await api.mcp(turn.run_token, 'tools/call', {
+      name: 'project_run_propose',
+      arguments: { goal, done },
+    });
+    assert.match(JSON.stringify(twice.json()), /이미 끝까지 모드를 제안했어요/);
+    await tool(runner, 'submit_result', {
+      task_id: turn.task.id,
+      request_id: randomUUID(),
+      status: 'done',
+      result: { text: '끝까지 돌릴까요?' },
+    });
+    await drain();
+    const chat = ok(await api.get(`/api/chats/${chatId}`, owner));
+    assert.deepEqual(chat.turns.at(-1).runOffer, {
+      summary: goal,
+      done,
+      budget: { hours: 8, turns: 5 },
+    });
+    assert.equal(ok(await api.get(`/api/projects/${project.id}/runs`, owner)).items.length, 0);
+
+    // 프로젝트 없는 대화에서는 낼 수 없다
+    const loose = ok(
+      await api.request('POST', '/api/chats', owner, { requestId: randomUUID(), message: '그냥' }),
+      201,
+    );
+    const looseTurn = await job(loose.chat?.id ?? loose.id, 'turn');
+    const none = await api.mcp(looseTurn.run_token, 'tools/call', {
+      name: 'project_run_propose',
+      arguments: { goal, done },
+    });
+    assert.match(JSON.stringify(none.json()), /프로젝트가 없는 대화예요/);
   });
 });

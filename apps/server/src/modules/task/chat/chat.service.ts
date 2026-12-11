@@ -17,6 +17,7 @@ import { ApprovalRepository } from '../approval/approval.repository';
 import { OutputQuery } from '../output/output.query';
 import { ProjectQuery } from '../project/project.query';
 import { ProjectStart } from '../project/project-start';
+import { ProjectRunLoop } from '../project-run/project-run-loop';
 import { ScheduleRepository } from '../schedule/schedule.repository';
 import { SkillQuery } from '../skill/skill.query';
 import { Task } from '../task/task';
@@ -268,7 +269,13 @@ export class ChatService extends BaseService {
         { approvals: 'pending', card: true },
         now,
       );
-      if (!revise || !card.note) return;
+      if (!revise) {
+        // 끝까지 모드의 대화면 반려가 곧 멈춤이다 (2026-12-11 R2)
+        await new ProjectRunLoop(tx).rejected(chat, now);
+        await new ChatRepository(tx).save(chat);
+        return;
+      }
+      if (!card.note) return;
       const agent = await new AgentRepository(tx).load(spaceId, chat.partnerId);
       const text = { requestId: `card:${card.id}`, message: card.note, refs: TaskRefs.of(null) };
       await new ChatTalk(tx).talk(actor.id ?? spaceId, chat, agent, text, now, null);

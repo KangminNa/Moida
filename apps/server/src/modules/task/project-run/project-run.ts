@@ -112,6 +112,10 @@ export class ProjectRun extends TableEntity<ProjectRunRow, ProjectRunNew> {
     return this.row.stop_reason;
   }
 
+  get startedAt(): Date {
+    return this.row.started_at;
+  }
+
   get turns(): number {
     return this.row.turns;
   }

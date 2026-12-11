@@ -285,16 +285,12 @@ export class CodeStage implements SandboxStage {
     );
     const env = this.env?.lines() ?? [];
     const report = new CodeReport(spec, repo.baseSha, head, files, checks, brief, env);
-    if (this.credential === null)
-      return RunEnding.submit('올렸어요', RunResult.done(report.text(), redactor));
+    if (this.credential === null) return RunEnding.submit('올렸어요', report.result(redactor));
     // code-github: draft PR을 열고(있으면 본문만 고침) 남긴다. 결재는 결과물 뒤에 JobRun이 올린다
     const opened = await this.openPull(spec, head, report, signal);
     if (typeof opened === 'string') return failed(this.clean(opened));
     note(new RunEvent(RunEvent.WRITE, `PR을 열었어요: ${opened.url}`, 0));
-    return RunEnding.submit(
-      'PR을 열었어요',
-      RunResult.done(`${opened.url}\n\n${report.text()}`, redactor),
-    );
+    return RunEnding.submit('PR을 열었어요', report.result(redactor, opened.url));
   }
 
   /**

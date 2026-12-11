@@ -66,8 +66,7 @@ export type ChatBoardRow = ChatRow & { partner: string | null; state: string; ac
 /** 이 대화에서 시작해 아직 끝나지 않은 작업 하나 (팀이 동시에 일하는 칸, 2026-11-15) */
 export type ChatTeamRow = Pick<ChatTurnTaskRow, 'id' | 'agent_id' | 'title' | 'status' | 'kind'> &
   Pick<ChatTurnTaskRow, 'parent_id' | 'wait_reason' | 'wait_until' | 'created_at' | 'version'> &
-  Pick<ChatTurnTaskRow, 'last_event'> &
-  Pick<ChatUpdateLine, 'agent'> & {
+  Pick<ChatTurnTaskRow & ChatUpdateLine, 'last_event' | 'agent'> & {
     /**
      * 지금 단계 (2026-11-26 에이전트 진행 단계): lease 빌리기를 기다림 · prepare 빌려 준비 중(이번 실행의 기록 없음) · run 실행(기록이 쌓임,
      * 하위 작업 · 대표의 답을 기다리는 것 포함) · check AI가 결과를 냄(러너가 검사) · upload 이번 실행의 결과물을 올림 · approve 승인을 기다림
@@ -216,6 +215,8 @@ export class ChatTurnView {
       drafts: turnPartOf<TurnDrafts>(chat?.drafts, 'drafts'),
       /** 대표가 물은 프로젝트로 열기 (2026-12-09, MCP project_offer). 묻지 않았으면 null. 여는 것은 관리자 */
       projectOffer: turnPartOf<ProjectOffer>(chat?.projectOffer, 'lanes'),
+      /** 대표가 낸 끝까지 모드 제안 (2026-12-11 R3, MCP project_run_propose). 내지 않았으면 null. 시작은 관리자 */
+      runOffer: turnPartOf<RunOffer>(chat?.runOffer, 'done'),
       outputs: this.outputs
         .filter((o) => o.root === this.t.id)
         .map((o) => ({ id: o.id, name: o.name, kind: o.kind, shot: o.shot })),
@@ -248,6 +249,9 @@ type TurnDraft = Record<'name' | 'title' | 'note', string> &
 type TurnDrafts = { workItemId: string | null; drafts: TurnDraft[] };
 /** 프로젝트로 열기 제안의 작업 줄 (turn-project-offer.policy.ts와 같은 모양) */
 type ProjectOffer = { lanes: { kind: string; note: string }[] };
+/** 끝까지 모드 제안 (run-offer.policy.ts와 같은 모양) */
+type RunOffer = { done: RunDone[]; budget: Record<'hours' | 'turns', number> };
+type RunDone = { kind: string; name?: string } & Partial<Record<'ids' | 'items', string[]>>;
 
 /** 글자면 그대로, 아니면 null */
 const textOf = (v: unknown) => (typeof v === 'string' ? v : null);

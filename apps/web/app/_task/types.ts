@@ -64,6 +64,10 @@ import type {
 import type { ProjectActivityView } from '../../../server/src/modules/task/project/project-activity.view';
 import type { ProjectAutomationsView } from '../../../server/src/modules/task/project/project-board.view';
 import type {
+  ProjectRunDetailView,
+  ProjectRunListView,
+} from '../../../server/src/modules/task/project-run/project-run.view';
+import type {
   ProjectToolDetailView,
   ProjectToolListView,
 } from '../../../server/src/modules/task/project-tool/project-tool.view';
@@ -132,6 +136,10 @@ export type ProfileNote = ProfileList['notes'][number];
 /** 프로젝트 (docs/운영.md 13.2): 저장소 프로젝트 · 앱 프로젝트 */
 export type ProjectList = ReturnType<ProjectListView['toJSON']>;
 export type Project = ReturnType<ProjectView['toJSON']>;
+/** 끝까지 모드 (2026-12-11): 목록 · 하나와 회차마다 따진 결과 */
+export type ProjectRunList = ReturnType<ProjectRunListView['toJSON']>;
+export type ProjectRun = ProjectRunList['items'][number];
+export type ProjectRunDetail = ReturnType<ProjectRunDetailView['toJSON']>;
 /** 프로젝트의 자동화 · 개요 (C, docs/작업장.md 17.4) */
 export type ProjectAutomationList = ReturnType<ProjectAutomationsView['toJSON']>;
 export type ProjectActivity = ReturnType<ProjectActivityView['toJSON']>;

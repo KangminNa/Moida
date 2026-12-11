@@ -1,6 +1,8 @@
 import type { CodeSpec } from './code-spec';
 import type { Replayed } from './git-repo';
+import { RunResult } from './progress';
 import type { PromptPack } from './prompt-pack';
+import type { Redactor } from './redactor';
 import type { StageCheck } from './stage-check';
 
 // 코드 작업의 결과 글: 결과(submit_result)의 text, PR 본문, 머지 결재의 메모 (4단계).
@@ -10,6 +12,8 @@ export class CodeReport {
   private static readonly TAIL_MAX = 2_000;
   /** 파일 목록에서 보이는 수 */
   static readonly FILES_SHOWN = 30;
+  /** 결과에 싣는 올린 파일 수 (서버는 앞에서부터 읽는다) */
+  private static readonly FILES_SENT = 200;
 
   constructor(
     private readonly spec: CodeSpec,
@@ -24,6 +28,17 @@ export class CodeReport {
     /** 환경에서 알릴 줄 (허용 목록에 없는 호스트 등, CodeEnv.lines) */
     private readonly env: readonly string[] = [],
   ) {}
+
+  /**
+   * 일의 결과(submit_result): 글(PR을 열었으면 주소가 앞에)과 올린 파일 목록.
+   * 파일 목록은 끝까지 모드의 끝 줄이 바뀐 시험 파일을 보인다 (2026-12-11 R2)
+   */
+  result(redactor: Redactor, url: string | null = null): RunResult {
+    const text = url ? `${url}\n\n${this.text()}` : this.text();
+    return RunResult.done(text, redactor).with({
+      files: this.files.slice(0, CodeReport.FILES_SENT),
+    });
+  }
 
   /** 다시 얹은 앞 PR을 AI에게 알리는 단락 (틀 code-replay, 5단계) */
   static replayBrief(prompts: PromptPack, previous: Replayed, spec: CodeSpec, sha: string): string {

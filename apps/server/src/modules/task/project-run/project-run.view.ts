@@ -13,7 +13,7 @@ export class ProjectRunView {
       chatId: r.chat_id,
       requestId: r.request_id,
       goal: r.goal,
-      done: r.done as { kind: string; ids?: string[]; items?: string[] }[],
+      done: r.done as { kind: string; ids?: string[]; items?: string[]; name?: string }[],
       budget: r.budget as { hours: number; turns: number },
       status: r.status,
       stopReason: r.stop_reason,
@@ -52,5 +52,14 @@ export class ProjectRunDetailView {
         createdAt: c.created_at.toISOString(),
       })),
     };
+  }
+}
+
+/** project_run_propose의 답: 카드를 냈으니 회차를 끝낸다 */
+export class RunOfferedView {
+  constructor(private readonly criteria: number) {}
+
+  toJSON() {
+    return { criteria: this.criteria, next: 'finish_turn' as const };
   }
 }
