@@ -35,7 +35,7 @@ const META = 'meta';
 const BASE_N = 'baseN';
 const NOTE_MAX = 300;
 
-// 블로그 글 같이 쓰기 (docs/작업장.md 13.1): 문서 item:<결과물 id>에 붙어 여럿이 함께 고친다.
+// 글 같이 쓰기 (docs/작업장.md 13.1): 문서 item:<결과물 id>(작업의 글) · drive:<파일 id>(파일 D2의 문서)에 붙어 여럿이 함께 고친다.
 // 쓰는 중 상태는 서버가 덮어써 두고, "버전 저장"을 눌러야 md 판이 생긴다. 처음 여는 사람만 마지막 판으로 채우고,
 // 문서가 출발한 판보다 새 판이 있으면 위에 알린다 (자동으로 덮지 않는다). 되돌리기는 사람마다 (Yjs)
 /** 연결 하나: 문서와 그 문서의 연결 (닫을 때 함께 끝낸다) */
@@ -48,7 +48,7 @@ export function CollabEditor(props: Omit<Parameters<typeof CollabSession>[0], 's
     const doc = new Y.Doc();
     const provider = new HocuspocusProvider({
       url: collabUrl(),
-      name: `item:${props.itemId}`,
+      name: props.doc,
       document: doc,
       token: 'cookie',
     });
@@ -58,14 +58,13 @@ export function CollabEditor(props: Omit<Parameters<typeof CollabSession>[0], 's
       provider.destroy();
       doc.destroy();
     };
-  }, [props.itemId]);
+  }, [props.doc]);
   if (!session) return <p className="label-mono loading">불러오는 중…</p>;
   return <CollabSession {...props} session={session} />;
 }
 
 function CollabSession({
   session,
-  itemId,
   latest,
   readOnly,
   who,
@@ -73,10 +72,11 @@ function CollabSession({
   problem,
   onSave,
   onClose,
-  suggestions,
+  suggestions = [],
   onCloseSuggestion,
 }: {
-  itemId: string;
+  /** 같이 쓰는 문서의 이름: 작업의 글은 item:<결과물 id>, 파일의 문서는 drive:<파일 id> */
+  doc: string;
   /** 지금 마지막 판 (번호 · md) */
   latest: { n: number; body: string };
   /** 권한으로 정한 읽기 전용 (서버도 막는다) */
@@ -87,9 +87,9 @@ function CollabSession({
   problem: string | null;
   onSave: SaveVersion;
   onClose: () => void;
-  /** 열린 AI 제안들 (W3e-1, 먼저 온 것부터) */
-  suggestions: readonly Suggestion[];
-  onCloseSuggestion: CloseSuggestion;
+  /** 열린 AI 제안들 (W3e-1, 먼저 온 것부터). 없으면 제안 칸을 그리지 않는다 */
+  suggestions?: readonly Suggestion[];
+  onCloseSuggestion?: CloseSuggestion;
   session: Session;
 }) {
   const id = useId();
@@ -210,7 +210,7 @@ function CollabSession({
       {tooLong && <p className="error">글이 너무 길어 쓰는 중 상태를 저장하지 못했어요 (2MB)</p>}
       {editor && editable && <EditorToolbar editor={editor} />}
       <EditorContent editor={editor} className="collab-editor" />
-      {editor && suggestion && link !== 'connecting' && (
+      {editor && suggestion && onCloseSuggestion && link !== 'connecting' && (
         <section className="panel stack" aria-label="AI 제안 목록">
           <div className="row">
             <b>AI 제안 {suggestions.length}</b>

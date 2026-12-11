@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { resolve } from 'node:path';
 import { after, before, describe, test } from 'node:test';
-import { Database, OutboxWorker, PluginRegistry } from '../modules/platform';
+import { OutboxWorker, PluginRegistry } from '../modules/platform';
 import { ApiClient, TestUser } from './api-client';
 
 // GitHub 연결을 대화로 (2026-12-07, docs/코드작업.md 9h): Moda가 MCP 목록의 GitHub 토큰으로 저장소를 보고
-// 대화의 프로젝트에 잇거나(승인 없음) 새로 만든다(비공개는 Moda가 승인, 공개 · 바꿔 잇기는 사람).
+// 대화의 프로젝트에 잇거나(승인 없음) 새로 만든다. 만들기(비공개 · 공개) · 바꿔 잇기는 Moda가 승인 (2026-12-10).
 // 테스트용 GitHub REST(plugins/code-github/server/fake-forge.ts)에 한다
 
 type Json = Record<string, unknown>;
@@ -110,24 +110,6 @@ async function modaTurn(project?: string): Promise<{ token: string; projectId: s
   throw new Error('대화의 회차를 빌리지 못했다');
 }
 
-/**
- * 대화의 사람 승인은 결과 카드로 정한다 (카드 경로는 코어 시험이 본다). 여기서는 승인 뒤 실행만 보려고
- * 그 결재를 대화에서 떼어 하나로 정한다
- */
-async function approveAlone(approvalId: string): Promise<Json> {
-  await api.service(Database)
-    .sql`UPDATE task.approvals SET chat_id = NULL WHERE id = ${approvalId}`;
-  const approval = ok(await api.get(`/api/approvals/${approvalId}`, owner));
-  ok(
-    await api.request('POST', `/api/approvals/${approvalId}/decide`, owner, {
-      version: approval.version,
-      decision: 'approve',
-    }),
-  );
-  await drain();
-  return approval;
-}
-
 const repoOf = async (projectId: string) =>
   (ok(await api.get(`/api/projects/${projectId}`, owner)).repoId as string | null) ?? null;
 
@@ -204,7 +186,7 @@ describe('code-github: 대화에서 저장소 잇기 · 만들기 (2026-12-07)',
     assert.equal(known.repo_id, linked.body.repo_id);
   });
 
-  test('이미 다른 저장소가 이어져 있으면 덮지 않고 요청을 남긴다: 관리자가 승인해야 바뀐다', async () => {
+  test('이미 다른 저장소가 이어져 있으면 덮지 않고 요청을 남긴다: 바꿔 잇기는 Moda가 승인한다 (2026-12-10)', async () => {
     const first = `owner1/a-${randomUUID().slice(0, 6)}`;
     const second = `owner1/b-${randomUUID().slice(0, 6)}`;
     forge.repos.push(remote(first), remote(second));
@@ -223,9 +205,8 @@ describe('code-github: 대화에서 저장소 잇기 · 만들기 (2026-12-07)',
     });
     assert.equal(asked.ok, true, JSON.stringify(asked.body));
     await drain();
-    const approvalId = String(asked.body.approval_id);
-    const approval = await approveAlone(approvalId);
-    assert.equal(approval.status, 'pending', '바꿔 잇기는 사람의 승인');
+    const decided = ok(await api.get(`/api/approvals/${asked.body.approval_id}`, owner));
+    assert.equal(decided.status, 'approved', '바꿔 잇기는 Moda가 승인한다');
     assert.equal(await repoOf(projectId), taken.body.repo_id);
     const card = ok(await api.get(`${BASE}/repo-asks/${taken.body.ask_id}`, owner));
     assert.equal(card.status, 'done');
@@ -272,11 +253,12 @@ describe('code-github: 대화에서 저장소 잇기 · 만들기 (2026-12-07)',
     assert.match(JSON.stringify(twice.body), /이은 저장소가 있어요/);
   });
 
-  test('공개 저장소는 사람의 승인, 비공개 능력으로 올리면 실패로 끝난다', async () => {
+  test('공개 저장소도 Moda가 승인한다 (2026-12-10). 비공개 능력으로 올리면 실패로 끝난다', async () => {
     const { token, projectId } = await modaTurn();
+    const name = `pub-${randomUUID().slice(0, 6)}`;
     const asked = await tool(token, 'repo_create', {
       request_id: randomUUID(),
-      name: `pub-${randomUUID().slice(0, 6)}`,
+      name,
       private: false,
     });
     assert.equal(asked.body.next, 'code_repo_create_public');
@@ -289,8 +271,27 @@ describe('code-github: 대화에서 저장소 잇기 · 만들기 (2026-12-07)',
     await drain();
     const card = ok(await api.get(`${BASE}/repo-asks/${asked.body.ask_id}`, owner));
     assert.equal(card.status, 'failed');
-    assert.match(String(card.error), /공개 저장소는 관리자 승인/);
+    assert.match(String(card.error), /code_repo_create_public으로 만들어요/);
     assert.equal(await repoOf(projectId), null);
+
+    const again = await modaTurn(projectId);
+    const pub = await tool(again.token, 'repo_create', {
+      request_id: randomUUID(),
+      name,
+      private: false,
+    });
+    const right = await tool(again.token, 'code_repo_create_public', {
+      request_id: randomUUID(),
+      ask_id: pub.body.ask_id,
+      version: pub.body.version,
+    });
+    assert.equal(right.ok, true, JSON.stringify(right.body));
+    await drain();
+    const decided = ok(await api.get(`/api/approvals/${right.body.approval_id}`, owner));
+    assert.equal(decided.status, 'approved', '공개 저장소 만들기도 Moda가 승인한다');
+    await runCreates();
+    assert.equal((forge.created.find((c) => c.name === name) as Json).private, false);
+    assert.ok(await repoOf(projectId));
   });
 
   test('토큰에 만들기 권한이 없으면 더할 권한을 알려 주고, 토큰 밖 저장소는 거절', async () => {

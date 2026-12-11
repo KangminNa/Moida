@@ -7,13 +7,26 @@ import { useProjects } from '../../_task/live';
 import type { Chat } from '../../_task/types';
 import { Icon } from '../../_ui/Icon';
 import { HOME_HREF, PROJECTS_HREF } from '../menu';
+import { ChatStatus } from './ChatStatus';
 import { ChatTitle } from './ChatTitle';
 import './console-home.css';
 
 // 대화 화면의 머리 (2026-12-09): 뒤로(첫 화면) · 이름(누르면 바꾸기) · "대화 · 프로젝트 없음" 또는 그 프로젝트로 가는 줄.
 // 프로젝트가 없으면 "프로젝트로 열기" (POST api/chats/:id/project: 대화 이름의 프로젝트를 열어 묶는다, 두 번 눌러도 하나).
 // 작업에서 연 대화 · 바깥 요청의 대화는 프로젝트로 열지 않는다
-export function ChatHead({ chat, onChanged }: { chat: Chat; onChanged: () => void }) {
+export function ChatHead({
+  chat,
+  state,
+  since,
+  onChanged,
+}: {
+  chat: Chat;
+  /** 대화의 상태 (working · waiting_approval · done · failed, 2026-12-10 머리의 얼굴 · 말) */
+  state: string;
+  /** 마지막 회차를 시작한 때 (일한 지 몇 분째) */
+  since: string | null;
+  onChanged: () => void;
+}) {
   const action = useAction();
   const projects = useProjects();
   const project = chat.projectId
@@ -52,6 +65,7 @@ export function ChatHead({ chat, onChanged }: { chat: Chat; onChanged: () => voi
         </small>
         {action.problem && <small className="error">{action.problem}</small>}
       </div>
+      <ChatStatus state={state} since={since} />
       {!chat.projectId && !chat.roomId && (
         <button
           type="button"

@@ -2,18 +2,18 @@
 
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { useMe } from '../../_account/live';
-import { api, uploadFile } from '../../_lib/client-api';
-import { SHRINK, shrinkImage } from '../../_lib/image-shrink';
+import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { useLive, useLiveValue } from '../../_lib/use-live';
 import { CardSettled, type Settled, settledOf } from '../../_task/CardSettled';
 import { ChatCardForm } from '../../_task/ChatCardForm';
+import { useChatLive } from '../../_task/chat-live';
 import { tokens } from '../../_task/labels';
 import { CHAT_DETAIL_TOPICS, CHAT_LOG_TOPICS, useLead } from '../../_task/live';
 import { scheduleLabel } from '../../_task/schedule-label';
-import type { Chat, ChatDetail, ChatNews, OutputSaved } from '../../_task/types';
+import type { Chat, ChatDetail, ChatNews } from '../../_task/types';
 import { Tick } from '../../_ui/Tick';
 import { CHAT_HREF } from '../menu';
 import { ChatAskPanel } from './ChatAskPanel';
@@ -25,11 +25,11 @@ import { ChatForm, type ChatMessageBody } from './ChatForm';
 import { ChatHead } from './ChatHead';
 import { ChatMore } from './ChatMore';
 import { ChatPauseButton } from './ChatPauseButton';
-import type { RefChoice } from './ChatRefs';
 import { ChatRuntimeForm } from './ChatRuntimeForm';
 import { ChatTeamPanel } from './ChatTeamPanel';
 import { ChatTurns } from './ChatTurns';
-import { PHOTO_TYPES } from './chat-photos';
+import { useFollowBottom } from './chat-scroll';
+import { useChatUpload } from './chat-upload';
 
 /** 도는 상태 (멈추기가 보인다) */
 const RUNNING = ['working'];
@@ -74,7 +74,7 @@ export function ChatThreadPanel({
   const trashing = useAction();
   const router = useRouter();
   const tuning = useAction();
-  const uploading = useAction();
+  const uploading = useChatUpload();
   const hurrying = useAction();
   const waking = useAction();
   const lead = useLead();
@@ -85,14 +85,20 @@ export function ChatThreadPanel({
   const [sent, setSent] = useState(0);
   /** 이 화면에서 정한 마지막 결과 카드 (다음 말을 보내면 지운다) */
   const [settled, setSettled] = useState<Settled | null>(null);
-  const bottom = useRef<HTMLDivElement>(null);
   const d = detail.data;
-
-  // 새 회차 · 답 · 카드가 오면 맨 아래로
-  // biome-ignore lint/correctness/useExhaustiveDependencies: 주고받음의 길이와 상태가 바뀔 때만
-  useEffect(() => {
-    bottom.current?.scrollIntoView({ block: 'end' });
-  }, [d?.turns.length, d?.turns.at(-1)?.status, d?.news.length, d?.state, d?.card?.id]);
+  // 실시간 보기 (2026-12-10): 일하는 동안만 연다
+  const live = useChatLive(id, RUNNING.includes(d?.state ?? ''));
+  // 새 회차 · 답 · 카드 · 쓰는 중인 답이 오면 맨 아래로. 위로 올려 읽는 중이면 "새 메시지"만 띄운다
+  const follow = useFollowBottom(
+    [
+      d?.turns.length,
+      d?.turns.at(-1)?.status,
+      d?.news.length,
+      d?.state,
+      d?.card?.id,
+      ...live.map((t) => `${t.text.length}:${t.doing}`),
+    ].join('|'),
+  );
 
   if (!d)
     return detail.status === 404 ? (
@@ -198,29 +204,6 @@ export function ChatThreadPanel({
       },
     );
 
-  /** 파일을 올려 결과물로 만들고 참조로 넣는다 (올린 파일은 보관함의 결과물이 된다) */
-  async function upload(picked: File): Promise<RefChoice | null> {
-    // 사진이면 줄여서 올린다 (긴 변 2048px · WebP, 위치 정보 빠짐). 사진이 아닌 파일은 그대로
-    const file = await shrinkImage(picked, SHRINK.photo);
-    const reply = await uploading.run('upload', () =>
-      uploadFile<OutputSaved>(
-        `/api/outputs/files?name=${encodeURIComponent(file.name)}`,
-        file,
-        'application/octet-stream',
-      ),
-    );
-    if (!reply?.ok) return null;
-    return {
-      kind: 'output',
-      id: reply.data.id,
-      title: file.name,
-      url: null,
-      browser: false,
-      // 사진은 서버가 앞부분으로 알아본 그림만 (이름으로 정한 SVG는 아니다)
-      image: PHOTO_TYPES.includes(reply.data.mime),
-    };
-  }
-
   const tool = lead.data?.lead?.id === d.chat.agentId ? lead.data.lead.tool : null;
   const last = d.turns.at(-1);
   // 참조는 새 회차에만: 앞 회차가 끝나지 않았거나 맡기 전이면 덧붙인 말이라 받지 않는다 (서버 ChatHistory.waiting과 같은 규칙)
@@ -237,7 +220,12 @@ export function ChatThreadPanel({
     <div className="chat-split">
       <div className="chat-page">
         <header className="chat-top">
-          <ChatHead chat={d.chat} onChanged={detail.reload} />
+          <ChatHead
+            chat={d.chat}
+            state={d.state}
+            since={last?.createdAt ?? null}
+            onChanged={detail.reload}
+          />
           {(RUNNING.includes(d.state) || d.card) && (
             <button
               type="button"
@@ -305,6 +293,7 @@ export function ChatThreadPanel({
           changing={sending.busy !== null || waking.busy !== null}
           onChangeDecision={changeDecision}
           best={d.card?.gate?.best ?? null}
+          live={live}
         />
         {waking.problem && <p className="error">{waking.problem}</p>}
         {cancelling.problem && <p className="error">{cancelling.problem}</p>}
@@ -329,11 +318,16 @@ export function ChatThreadPanel({
           blocked={blocked}
           hint={hint}
           refsEnabled={refsEnabled}
-          onUpload={upload}
+          onUpload={uploading.upload}
           onSubmit={send}
         />
+        {follow.unseen && (
+          <button type="button" className="chat-jump" onClick={follow.jump}>
+            새 메시지 ↓
+          </button>
+        )}
         {/* 입력 칸 아래: 여기로 내리면 입력 칸이 마지막 말풍선을 가리지 않는다 */}
-        <div ref={bottom} />
+        <div ref={follow.ref} />
       </div>
       <ChatTeamPanel
         team={d.team}

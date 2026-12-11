@@ -11,15 +11,42 @@ import { ApprovalRepository } from './approval.repository';
 export class ApprovalWithdraw {
   constructor(private readonly tx: Sql) {}
 
-  /** 공간에서 그 대상을 가리키는 기다리는 결재를 모두 취소한다. 거둔 수 (없으면 0, 두 번 불러도 같다) */
-  async withdraw(spaceId: string, targetKind: string, targetId: string): Promise<number> {
+  /**
+   * 공간에서 그 대상을 가리키는 기다리는 결재를 모두 취소한다. 거둔 수 (없으면 0, 두 번 불러도 같다).
+   * handedOver(동작 이름)를 주면 그 동작의 결재를 기다리던 작업은 끝(done)으로 닫는다 (2026-12-10, 플러그인 API 0.37):
+   * 대상을 다른 작업이 넘겨받아(code-github의 PR 이어서 고치기) 기다릴 것이 없어진 작업이 대기에 남아 저장소를 쥐지 않게
+   */
+  async withdraw(
+    spaceId: string,
+    targetKind: string,
+    targetId: string,
+    handedOver: string | null = null,
+  ): Promise<number> {
     const approvals = new ApprovalRepository(this.tx);
+    let ended = 0;
+    if (handedOver !== null) {
+      // 잠그는 순서 작업 → 결재 (sendBack과 같다)
+      const tasks = new TaskRepository(this.tx);
+      const now = new Date();
+      for (const seen of await approvals.pendingOn(spaceId, targetKind, targetId, handedOver)) {
+        if (!seen.taskId) continue;
+        const task = await tasks.lockById(seen.taskId);
+        const pending = await approvals.lockPending(seen.taskId);
+        if (!task || pending?.id !== seen.id) continue;
+        pending.cancel();
+        task.resume();
+        task.concludeExecution(true, null, now);
+        await approvals.save(pending);
+        await tasks.save(task);
+        ended += 1;
+      }
+    }
     const pending = await approvals.lockPendingOn(spaceId, targetKind, targetId);
     for (const approval of pending) {
       approval.cancel();
       await approvals.save(approval);
     }
-    return pending.length;
+    return ended + pending.length;
   }
 
   /**

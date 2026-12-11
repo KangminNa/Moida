@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, real, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalOutcome, ApprovalStatus, ChatDeliver, ChatEffort, ChatPauseEndedHow, ChatStopMode, ChatUpdateKind, ConfigTrialKind, ConfigTrialProposedBy, ConfigTrialStatus, DecisionKind, DecisionOutcomeSource, ExternalToolAuth, ExternalToolStatus, ExternalToolTransport, GoldenTaskKind, GoldenTaskStatus, HookBlockAction, HookBlockSource, HookSetSource, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, ProjectDeploy, ProjectKind, ProjectMapBy, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, ServiceRunFormat, ServiceRunStatus, SkillDraftAction, SkillDraftStatus, SkillLessonMarkMark, SkillLessonStatus, SkillLessonWrittenBy, SkillPilotPhase, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict, WorkItemKind, WorkItemSpecBy, WorkItemStage, WorkItemStagesBy, WorkItemStatus } from './task.tables';
+import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalOutcome, ApprovalStatus, ChatDeliver, ChatEffort, ChatPauseEndedHow, ChatStopMode, ChatUpdateKind, ConfigTrialKind, ConfigTrialProposedBy, ConfigTrialStatus, DecisionKind, DecisionOutcomeSource, ExternalToolAuth, ExternalToolStatus, ExternalToolTransport, GoldenTaskKind, GoldenTaskStatus, HookBlockAction, HookBlockSource, HookSetSource, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, ProjectDeploy, ProjectKind, ProjectMapBy, ProjectRunStatus, ProjectRunStopReason, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, ServiceRunFormat, ServiceRunStatus, SkillDraftAction, SkillDraftStatus, SkillLessonMarkMark, SkillLessonStatus, SkillLessonWrittenBy, SkillPilotPhase, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict, WorkItemKind, WorkItemSpecBy, WorkItemStage, WorkItemStagesBy, WorkItemStatus } from './task.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const xid8Column = customType<{ data: string }>({ dataType: () => 'xid8' });
@@ -414,6 +414,38 @@ export const profileNotes = taskSchema.table('profile_notes', {
   ended_by: text('ended_by').$type<ProfileNoteEndedBy>(),
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** task.project_run_checks */
+export const projectRunChecks = taskSchema.table('project_run_checks', {
+  id: uuid('id').notNull(),
+  run_id: uuid('run_id').notNull(),
+  turn: integer('turn').notNull(),
+  results: jsonb('results').notNull(),
+  passed: integer('passed').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** task.project_runs */
+export const projectRuns = taskSchema.table('project_runs', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  project_id: uuid('project_id').notNull(),
+  chat_id: uuid('chat_id').notNull(),
+  request_id: text('request_id').notNull(),
+  goal: text('goal').notNull(),
+  done: jsonb('done').notNull(),
+  budget: jsonb('budget').notNull(),
+  status: text('status').$type<ProjectRunStatus>().notNull(),
+  stop_reason: text('stop_reason').$type<ProjectRunStopReason>(),
+  turns: integer('turns').notNull(),
+  best_passed: integer('best_passed').notNull(),
+  stalled: integer('stalled').notNull(),
+  version: integer('version').notNull(),
+  started_at: timestamp('started_at', { withTimezone: true }).notNull(),
+  ended_at: timestamp('ended_at', { withTimezone: true }),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
 });
 
 /** task.project_tool_revisions */

@@ -48,6 +48,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/approvals/:id': 403,
   'GET /api/chats': 403,
   'GET /api/chats/:id': 403,
+  'GET /api/chats/:id/live': 403,
   // 휴지통 (2026-11-19 휴지통 A): 관리자만
   'GET /api/chats/trash': 403,
   'GET /api/archive.zip': 403,
@@ -65,6 +66,9 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   // API 커넥터의 OAuth 돌아오는 곳 (2026-11-29): 같은 규칙
   'GET /api/api-connectors/oauth/callback': 403,
   'GET /api/external-tools/presets': 403,
+  // 캘린더 (C1, 2026-12-11): 기간 없이 부르면 입력 검사가 먼저
+  'GET /api/calendar': 400,
+  'GET /api/calendar/settings': 403,
   'GET /api/golden': 403,
   'GET /api/notice-settings': 403,
   'GET /api/notifications': 403,
@@ -105,7 +109,6 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/security/events': 403,
   'GET /api/schedules': 403,
   // 캘린더 (2026-11-27): 기간(from · to)이 없으면 입력 검사가 먼저 400. 기간이 있으면 관리자만 (schedule.api.test)
-  'GET /api/schedules/calendar': 400,
   'GET /api/skills/:file': 403,
   'GET /api/stream': 403,
   'GET /api/tasks': 403,
@@ -140,6 +143,10 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/design-files/:id/open': 403,
   'GET /api/ext/v1/runs/:id': 401,
   'GET /api/projects/:id/service-keys': 403,
+  'GET /api/projects/:id/runs': 403,
+  'GET /api/project-runs/:id': 403,
+  'GET /api/projects/:id/tools': 403,
+  'GET /api/projects/:id/tools/:toolId': 400,
   'GET /api/service-keys/:id/runs': 403,
   'GET /api/service-keys/:id/secrets': 403,
   'GET /api/work-items/:id/specs': 403,

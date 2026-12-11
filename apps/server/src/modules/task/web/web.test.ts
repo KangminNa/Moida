@@ -6,6 +6,7 @@ import { ExternalFailure, RuleViolation } from '../../platform';
 import { HtmlText } from './html-text';
 import { WebPageGateway } from './web-page.gateway';
 import { WebReach } from './web-reach.policy';
+import { WebWall } from './web-wall.policy';
 
 // 주소 읽기(read_url)의 목줄과 받기. 받기는 127.0.0.1의 가짜 사이트로 본다 (시험에서만 루프백을 연다).
 
@@ -20,6 +21,22 @@ describe('WebReach: 어디까지 열까', () => {
   test('아이디가 든 주소와 다른 스킴은 열지 않는다', () => {
     assert.throws(() => WebReach.assertAllowed(url('https://user:pw@example.com/')), RuleViolation);
     assert.throws(() => WebReach.assertAllowed(url('file:///etc/passwd')), RuleViolation);
+  });
+});
+
+describe('WebWall: 받은 글이 본문인지 (2026-12-11)', () => {
+  const long = '본문 '.repeat(200);
+  test('로그인 · 사람 확인 화면은 wall', () => {
+    assert.equal(WebWall.of('Just a moment...', '', true), 'wall');
+    assert.equal(WebWall.of('Sign in - Example', long, true), 'wall');
+    assert.equal(WebWall.of('로그인 | 네이버', long, true), 'wall');
+    assert.equal(WebWall.of('글', '로그인이 필요합니다.', true), 'wall');
+  });
+  test('본문 안의 로그인 링크는 wall이 아니고, 짧은 HTML은 shell, 글자 파일은 page', () => {
+    assert.equal(WebWall.of('여행기', `${long} 로그인하고 댓글 쓰기`, true), 'page');
+    assert.equal(WebWall.of('Login Flow 설계 가이드', long, true), 'page');
+    assert.equal(WebWall.of('앱', '불러오는 중', true), 'shell');
+    assert.equal(WebWall.of('', 'a,b\n1,2', false), 'page');
   });
 });
 
@@ -76,6 +93,14 @@ describe('WebPageGateway: 받기와 내부망 막기', () => {
       if (path === '/big') {
         res.writeHead(200, { 'content-type': 'text/plain' });
         return res.end('가'.repeat(WebPageGateway.MAX_BYTES));
+      }
+      if (path === '/busy') {
+        res.writeHead(429, { 'retry-after': '120' });
+        return res.end();
+      }
+      if (path === '/blocked') {
+        res.writeHead(403);
+        return res.end();
       }
       res.writeHead(404);
       res.end();
@@ -141,7 +166,18 @@ describe('WebPageGateway: 받기와 내부망 막기', () => {
     );
     await assert.rejects(
       gateway.read(url(`${base}/nothing`), any),
-      (e: Error) => e instanceof ExternalFailure && /404/.test(e.message),
+      (e: Error) => e instanceof ExternalFailure && /없는 페이지예요 \(HTTP 404\)/.test(e.message),
+    );
+  });
+
+  test('막힘 · 속도 제한은 다음에 할 일과 함께 알린다 (되풀이하지 않게, 2026-12-11)', async () => {
+    await assert.rejects(
+      gateway.read(url(`${base}/busy`), any),
+      /HTTP 429, 120초 뒤\). 이 사이트를 되풀이 열지 말고/,
+    );
+    await assert.rejects(
+      gateway.read(url(`${base}/blocked`), any),
+      /HTTP 403\). 로그인이 필요한지는 이것만으로 알 수 없어요/,
     );
   });
 

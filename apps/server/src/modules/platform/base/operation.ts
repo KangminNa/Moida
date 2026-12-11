@@ -67,7 +67,12 @@ export abstract class Command<I = unknown> extends Operation<I> {
 }
 
 /** 닫힌 대상의 결재 거두기 (플러그인 API 0.21): 부르는 쪽의 연결(트랜잭션)에 묶인 PluginApprovals.withdraw */
-type ApprovalPort = (spaceId: string, targetKind: string, targetId: string) => Promise<number>;
+type ApprovalPort = (
+  spaceId: string,
+  targetKind: string,
+  targetId: string,
+  handedOver: string | null,
+) => Promise<number>;
 
 /** 결재 돌려보내기 (플러그인 API 0.31): 부르는 쪽의 연결(트랜잭션)에 묶인 PluginApprovals.sendBack */
 type SendBackPort = (
@@ -185,9 +190,15 @@ export class Work extends TableWriter {
    * 패키지가 스스로 닫은 대상(붙잡은 클릭 · 파일 칸 …)을 가리키는 기다리는 결재를 취소한다 (플러그인 API 0.21, 2026-11-30):
    * 이 일과 같은 트랜잭션에서. 거둔 수를 돌려준다 (없으면 0, 두 번 불러도 같다). 취소뿐이라 무엇도 승인 · 실행하지 않는다
    */
-  withdrawApprovals(spaceId: string, targetKind: string, targetId: string): Promise<number> {
+  withdrawApprovals(
+    spaceId: string,
+    targetKind: string,
+    targetId: string,
+    /** 그 동작의 결재를 기다리던 작업은 끝으로 닫는다: 대상을 다른 작업이 넘겨받았을 때 (0.37, code-github의 PR 이어서 고치기) */
+    handedOver: string | null = null,
+  ): Promise<number> {
     if (!this.approvals) throw new Error('결재 거두기는 쓰기 동작에서만 불러요');
-    return this.approvals(spaceId, targetKind, targetId);
+    return this.approvals(spaceId, targetKind, targetId, handedOver);
   }
 
   /**

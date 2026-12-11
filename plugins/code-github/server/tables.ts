@@ -135,5 +135,6 @@ export interface TaskAskRow {
   version: number;
   created_at: Date;
   updated_at: Date;
+  continue_pull_id: string | null;
 }
 export type TaskAskNew = Partial<TaskAskRow> & Pick<TaskAskRow, 'id' | 'space_id' | 'repo_id' | 'request_id' | 'paths' | 'instruction' | 'asked_by'>;

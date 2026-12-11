@@ -6,6 +6,7 @@ import { isIP } from 'node:net';
 import { BaseGateway, ExternalFailure, FileSniff, RuleViolation } from '../../platform';
 import { HtmlText } from './html-text';
 import { PublicAddress } from './public-address.policy';
+import { WebFailure } from './web-failure.policy';
 
 /** 받아 온 페이지 한 장 (글자만). 미리보기 칸(사이트 이름 · 설명 · 대표 그림 주소)은 HTML의 메타 태그에서 (없으면 빈 글자 · null) */
 export class WebPage {
@@ -96,7 +97,7 @@ export class WebPageGateway extends BaseGateway {
       }
       if (status < 200 || status >= 300) {
         res.resume();
-        throw new ExternalFailure(`열지 못했어요 (HTTP ${status})`);
+        throw WebFailure.ofStatus(status, res.headers['retry-after']);
       }
       return [url, res];
     }

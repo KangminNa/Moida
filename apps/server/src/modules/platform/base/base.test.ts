@@ -713,6 +713,34 @@ describe('입력 읽기 (M1)', () => {
     );
   });
 
+  test('정수 목록: 없으면 null, 범위 밖 항목은 몇 번째인지 알린다', () => {
+    class MinutesRequest extends BaseRequest {
+      private constructor(readonly items: readonly number[] | null) {
+        super();
+      }
+      static from(raw: unknown): MinutesRequest {
+        return BaseRequest.read(
+          raw,
+          (f) => new MinutesRequest(f.optionalIntegerList('items', 3, 0, 60)),
+        );
+      }
+    }
+    assert.equal(MinutesRequest.from({}).items, null);
+    assert.deepEqual(MinutesRequest.from({ items: [0, 10] }).items, [0, 10]);
+    assert.throws(
+      () => MinutesRequest.from({ items: [10, 61] }),
+      (error: InvalidRequest) => [...error.fields.keys()].join() === 'items.1',
+    );
+    assert.throws(
+      () => MinutesRequest.from({ items: [1.5] }),
+      (error: InvalidRequest) => [...error.fields.keys()].join() === 'items.0',
+    );
+    assert.throws(
+      () => MinutesRequest.from({ items: [1, 2, 3, 4] }),
+      (error: InvalidRequest) => [...error.fields.keys()].join() === 'items',
+    );
+  });
+
   test('안 적어도 되는 정수: 없으면 null, 있으면 범위를 본다', () => {
     class LimitRequest extends BaseRequest {
       private constructor(readonly limit: number | null) {

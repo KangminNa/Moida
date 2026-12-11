@@ -58,6 +58,7 @@ async function failed(res: Response): Promise<{ ok: false; status: number; error
       code: json.code ?? 'error',
       message: json.message ?? `오류 ${res.status}`,
       fields: json.fields,
+      reason: json.reason,
       stale: json.stale === true,
     },
   };

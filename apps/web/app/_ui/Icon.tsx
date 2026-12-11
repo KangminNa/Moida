@@ -10,6 +10,7 @@ const PATHS: Readonly<Record<string, string>> = {
   worker:
     'M7.5 7a4.5 4.5 0 0 1 9 0M6 7h12M8.5 7v1.5a3.5 3.5 0 0 0 7 0V7M5 21v-1.5a5 5 0 0 1 5-5h4a5 5 0 0 1 5 5V21',
   box: 'M21 8v13H3V8M1 3h22v5H1zM10 12h4',
+  folder: 'M3 6a1 1 0 0 1 1-1h5l2 2h9a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1z',
   gear: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
   key: 'M7 14a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM10 15 20 5M16 9l3 3M18 7l2 2',
   database:
@@ -20,6 +21,7 @@ const PATHS: Readonly<Record<string, string>> = {
   bell: 'M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0',
   user: 'M12 3a4 4 0 1 0 0 8a4 4 0 1 0 0-8zM4 21v-1a6 6 0 0 1 6-6h4a6 6 0 0 1 6 6v1',
   goal: 'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20zM12 6a6 6 0 1 0 0 12a6 6 0 1 0 0-12zM12 10a2 2 0 1 0 0 4a2 2 0 1 0 0-4z',
+  calendar: 'M3 5h18v16H3zM3 10h18M8 3v4M16 3v4',
   clock: 'M12 2a10 10 0 1 0 0 20a10 10 0 1 0 0-20zM12 6v6l4 2',
   task: 'M9 3h6v4H9zM9 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3M8 12h8M8 16h5',
   apps: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',

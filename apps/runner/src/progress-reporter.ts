@@ -1,4 +1,5 @@
 import type { AiStream } from './ai-tool';
+import { LiveDraft } from './live-draft';
 import type { MoidaServer } from './moida-server';
 import {
   type PlanWindow,
@@ -34,6 +35,8 @@ export class ProgressReporter {
   private usageSent = RunUsage.NONE;
   /** 이 일의 로그인 방식 (run_usage의 method): subscription · api_key */
   method = 'subscription';
+  /** 쓰는 중인 답 · 생각 · 하는 일 (run_live, 2026-12-10). 기록과 따로 간다 */
+  private readonly live: LiveDraft;
 
   constructor(
     private readonly server: MoidaServer,
@@ -42,6 +45,7 @@ export class ProgressReporter {
     leaseUntil: Date | null,
   ) {
     this.lease = leaseUntil;
+    this.live = new LiveDraft((snapshot) => server.live(taskId, snapshot), redactor);
   }
 
   /** 출력 한 줄을 읽은 뒤: 구독 사용률 · 모델 · 세션 · 쪼갠 사용량을 다음 보고에 싣는다 */
@@ -54,13 +58,16 @@ export class ProgressReporter {
 
   /** AI가 끝났다: 남은 기록을 싣고 이 띄우기의 사용량을 실행의 합에 더한다 (한 실행에서 다시 띄울 수 있다) */
   finishStream(stream: AiStream): void {
+    void this.live.stop();
     this.add(stream.finish());
     this.usageDone = this.usageDone.plus(stream.usage);
     this.usageNow = RunUsage.NONE;
   }
 
-  add(events: readonly RunEvent[]): void {
+  /** line: 그 기록을 읽은 출력 한 줄 (있으면 실시간 보기가 쓰는 중인 답 · 생각을 읽는다) */
+  add(events: readonly RunEvent[], line: string | null = null): void {
     this.queue.push(...events.map((event) => event.prepared(this.redactor)));
+    this.live.read(line, events);
   }
 
   /** 새로 본 구독 사용률. 아직 보내지 않은 값은 새 값으로 바뀐다 */

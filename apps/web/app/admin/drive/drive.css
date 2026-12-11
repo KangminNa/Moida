@@ -1,0 +1,124 @@
+/* 파일 화면 (D1, 2026-12-11). 색 · 모서리는 globals.css의 토큰만 */
+
+.drive {
+  display: grid;
+  grid-template-columns: minmax(180px, 240px) minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+}
+
+@media (max-width: 720px) {
+  .drive {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.drive-side {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+/* 나무: 줄마다 선 아이콘 + 이름, 아래 단계는 들여 쓴다 */
+.drive-tree ul {
+  list-style: none;
+  margin: 0;
+  padding-left: 14px;
+}
+
+.drive-tree a,
+.drive-trash-link {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  border-radius: var(--radius);
+  color: var(--muted);
+  text-decoration: none;
+  font-size: 0.875rem;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.drive-tree a:hover,
+.drive-trash-link:hover {
+  background: var(--hover);
+}
+
+.drive-tree a.on,
+.drive-trash-link.on {
+  background: var(--hover);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.drive-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: var(--radius-card);
+}
+
+/* 끌어다 놓는 중: 바탕만 옅게 (강조색은 주 동작에만) */
+.drive-main.dragging {
+  background: var(--subtle);
+  outline: 2px dashed var(--line-strong);
+  outline-offset: 4px;
+}
+
+.drive-path {
+  font-size: 0.9375rem;
+  overflow-wrap: anywhere;
+}
+
+.drive-path a {
+  color: var(--fg);
+}
+
+.list > .drive-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.drive-row .item-main {
+  flex: 1;
+  min-width: 0;
+}
+
+/* 이름: 폴더는 링크, 파일은 누르면 버전 칸 */
+.drive-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+  text-align: left;
+}
+
+.drive-inline {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+}
+
+.drive-inline .input {
+  flex: 1;
+  min-width: 160px;
+}
+
+.drive-inline .error {
+  width: 100%;
+}

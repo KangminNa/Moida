@@ -214,6 +214,8 @@ export class ClaudeCli implements AiTool {
       '--output-format',
       'stream-json',
       '--verbose',
+      // 쓰는 중인 답 · 생각의 조각 (실시간 보기 run_live, 2026-12-10). ClaudeStream은 이 줄을 넘기고 LiveDraft가 읽는다
+      '--include-partial-messages',
       ...(this.keep ? [] : ['--no-session-persistence']),
       ...(this.resumeFrom === null ? [] : ['--resume', this.resumeFrom]),
       '--strict-mcp-config',

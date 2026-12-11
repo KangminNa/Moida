@@ -51,6 +51,12 @@ export function ChatNewPanel({
   /** 응답을 못 받아 다시 보내도 대화가 하나만 생기게 */
   const requestId = useRef('');
   if (!requestId.current) requestId.current = crypto.randomUUID();
+  // 프로젝트를 바꾸면 쓰던 말은 그대로 두고 요청 id만 새로 (앞 프로젝트에서 실패한 요청과 합쳐지지 않게, 2026-12-11)
+  const requestFor = useRef(projectId);
+  if (requestFor.current !== projectId) {
+    requestFor.current = projectId;
+    requestId.current = crypto.randomUUID();
+  }
   const name = me.data?.name;
   const room = useRoomName(roomId);
   const projects = useProjects();

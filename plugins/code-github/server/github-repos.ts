@@ -17,7 +17,7 @@ import type { RepoAskRow, RepoRow } from './tables';
 // 대화의 프로젝트에 잇는다. 관리자가 움직이지 않는다.
 //   github_repos  토큰으로 보이는 저장소 (등록했는지와 함께)
 //   repo_link     저장소 하나를 (없으면 등록하고) 대화의 프로젝트에 잇는다. 승인 없음, 관리자에게 기록 알림.
-//                 이미 다른 저장소가 이어져 있으면 덮지 않고(원칙 3) 요청 한 줄을 남긴다 → code_repo_link(사람 승인)
+//                 이미 다른 저장소가 이어져 있으면 덮지 않고(원칙 3) 요청 한 줄을 남긴다 → code_repo_link(Moda가 승인)
 // GitHub를 부르는 동안 트랜잭션을 열지 않게 읽기 동작에서 부르고, 적기는 자기 동작 linkRepo(own, 짧은 트랜잭션)로 한다
 
 const NO_TOKEN = 'GitHub 토큰이 없어요. 설정 › 연결 › MCP의 GitHub에 넣어 주세요';

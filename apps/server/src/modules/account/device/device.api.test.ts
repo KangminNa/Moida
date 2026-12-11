@@ -645,6 +645,7 @@ describe('러너 추가', () => {
     assert.deepEqual(names, [
       'next_jobs',
       'report_progress',
+      'run_live',
       'submit_result',
       'release_job',
       'ai_login',

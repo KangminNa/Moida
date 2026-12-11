@@ -140,6 +140,11 @@ export class ModaBrowserGateway extends ServerBrowserGateway {
     return true;
   }
 
+  /** 다음 openDesign이 같은 파일이어도 새로 읽게 한다 (플러그인이 떨어졌을 때, DesignTabGateway) */
+  reloadDesign(): void {
+    if (this.design) this.design.url = '';
+  }
+
   /** 남겨 둔 Moda 컨텍스트를 버린다 (없으면 그대로) */
   private async forget(send: Send): Promise<void> {
     const old = this.design;

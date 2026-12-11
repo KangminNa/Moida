@@ -1,7 +1,7 @@
 // 콘솔 메뉴. 메뉴 하나 = app/admin/<주소>/ 폴더 하나 + 여기 한 줄. 기능이 생길 때 더한다.
 // 독(DOCK)이 보는 화면들이고, Moda와의 대화가 처음 화면이다 (2026-12-07 대화 먼저, docs/작업장.md 19.10. K1(2026-12-06)에는 프로젝트).
 // 독은 화면 아래 가운데에 떠 있는 반투명 층이고 자리를 차지하지 않는다 (B2 2026-12-05).
-// 2026-12-09 첫 화면 개편: 독은 대화 · 프로젝트 · 승인 · 브라우저, 끝에 설정. Penpot 화면은 프로젝트 화면에 속한다 (디자인 작업에서 연다).
+// 2026-12-09 첫 화면 개편: 독은 대화 · 프로젝트 · 승인 · 브라우저, 끝에 설정 (2026-12-11 캘린더 C2: 승인 다음에 캘린더, 파일 D1: 캘린더 다음에 파일). Penpot 화면은 프로젝트 화면에 속한다 (디자인 작업에서 연다).
 // 콘솔 U4 (2026-12-07, docs/작업장.md 19.11): 독은 Moda · 프로젝트 · 승인 · 브라우저(K1에 뺐다가 다시) · Penpot(U4c). 대화 목록은 없고
 // 대화들은 Moda 화면에 구분선으로 이어진다. 보관함은 대화 화면의 탭에서 설정 나무로 옮겼다.
 // 뉴스레터(검색)는 2026-12-06에 그만둬 독에서 뺐다. 작업장 회원은 2026-12-09에 없앴다 (함께 일하는 사람은 Penpot 자체 계정).
@@ -23,6 +23,10 @@ export const PROJECTS_HREF = '/admin/projects';
 export const BROWSER_HREF = '/admin/browser';
 /** Penpot 화면 (콘솔 U4c): 디자인 파일 목록 + Penpot 편집기 + 오른쪽 Moda 칸 */
 export const DESIGN_HREF = '/admin/design';
+/** 캘린더 (C2, 2026-12-11): 일정 · 자동화 · 끝까지 모드의 시각 */
+export const CALENDAR_HREF = '/admin/calendar';
+/** 파일 (D1, 2026-12-11): 폴더 나무 · 파일 · 버전 · 휴지통. 원본은 Moida(Postgres)다 */
+export const DRIVE_HREF = '/admin/drive';
 /** 독의 브라우저 칸을 그리게 하는 패키지 */
 export const BROWSER_PLUGIN = 'browser-tabs';
 /** 작업장의 작업 (docs/작업장.md 12.8): 목록과 작업 하나(/admin/rooms/<id>) */
@@ -90,6 +94,24 @@ export const DOCK: readonly {
     side: false,
     tabs: [],
     pages: [{ href: APPROVALS_HREF, name: '승인' }],
+  },
+  {
+    key: 'calendar',
+    href: CALENDAR_HREF,
+    name: '캘린더',
+    icon: 'calendar',
+    side: false,
+    tabs: [],
+    pages: [{ href: CALENDAR_HREF, name: '캘린더' }],
+  },
+  {
+    key: 'drive',
+    href: DRIVE_HREF,
+    name: '파일',
+    icon: 'folder',
+    side: false,
+    tabs: [],
+    pages: [{ href: DRIVE_HREF, name: '파일' }],
   },
   {
     key: 'browser',

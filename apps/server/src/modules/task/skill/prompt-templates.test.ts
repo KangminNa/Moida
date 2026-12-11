@@ -67,7 +67,11 @@ describe('PromptTemplates', () => {
     for (const name of [
       'config-scout',
       'lessons',
+      'project-next',
+      'project-run',
       'read-url-note',
+      'read-url-shell',
+      'read-url-wall',
       'recipe',
       'result-accept',
       'result-fix',

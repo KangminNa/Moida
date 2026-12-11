@@ -141,7 +141,12 @@ export function ProjectPanel({
           />
         ) : (
           <div className="project-work">
-            <ProjectWorkPanel projectId={p.id} hasRepo={p.repoId !== null} open={!p.archivedAt} />
+            <ProjectWorkPanel
+              projectId={p.id}
+              projectName={p.name}
+              hasRepo={p.repoId !== null}
+              open={!p.archivedAt}
+            />
             <ProjectModaAside projectId={p.id} open={!p.archivedAt} />
           </div>
         ))}

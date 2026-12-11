@@ -298,9 +298,9 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
     assert.ok(zipOf(again).equals(zipOf(exported)), 'zip도 같다');
   });
 
-  test('보관 형식에는 맨 위 파일과 작업장 몫만 있다', () => {
+  test('보관 형식에는 맨 위 파일과 작업장 · 파일 몫만 있다', () => {
     assert.equal(
-      exported.some((f) => !/^workshop\//.test(f.path) && f.path !== 'moida.json'),
+      exported.some((f) => !/^(workshop|drive)\//.test(f.path) && f.path !== 'moida.json'),
       false,
       '세션 · wiki(2026-12-09) · 앱 · 페이지(2026-12-05) · 검색(2026-12-06)은 보관 형식에 없다',
     );

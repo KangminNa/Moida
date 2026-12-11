@@ -1,0 +1,7 @@
+{
+  "topics": {
+    "calendar.event.changed": {
+      "fields": ["eventId"]
+    }
+  }
+}

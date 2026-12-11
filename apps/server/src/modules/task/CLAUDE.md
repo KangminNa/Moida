@@ -12,7 +12,7 @@
 | `external-tool/` | 원격 · 로컬 MCP 커넥터(`ExternalTool`, `LocalMcp`): 토큰 잠금, 연결 확인 일 `tool_check`, 도구 바뀜 감지, OAuth 로그인(`OAuthLogin` · `OAuthLoginService`), GitHub 자격(`GithubCredential`), 추천 커넥터 |
 | `api-connector/` | MCP 없는 REST API를 정의서로 붙이기(`ApiConnector` · `ApiSpec`, MCP `propose_api` · `api_run`), 키 잠금, 부르기(`ApiCall`)의 하루 한도 · 승인 |
 | `tool-finder/` | 공식 MCP 레지스트리에서 찾기 (`find_tool`, 붙이지 않음) |
-| `chat/` | 대화(`Chat` · `ChatTalk`): 회차 · 덧붙인 말 · 소식(`ChatUpdates`) · 결과 카드(`ChatResult`) · 검토 루프(`ReviewLoop` · `ModaCheck`) · 시안(`TurnDrafts`) · 목표 확인(`TurnBrief`) · 프로젝트로 열기 물음(`TurnProjectOffer`) · 받을 것(`TurnDeliver`) · 중간 판단(`DecisionNote`) · 거두기(`ChatWithdraw`) · 휴지통 |
+| `chat/` | 대화(`Chat` · `ChatTalk`): 회차 · 덧붙인 말 · 소식(`ChatUpdates`) · 결과 카드(`ChatResult`) · 검토 루프(`ReviewLoop` · `ModaCheck`) · 시안(`TurnDrafts`) · 목표 확인(`TurnBrief`) · 프로젝트로 열기 물음(`TurnProjectOffer`) · 받을 것(`TurnDeliver`) · 중간 판단(`DecisionNote`) · 거두기(`ChatWithdraw`) · 실시간 보기(`RunLiveBoard`, 메모리, MCP `run_live` · SSE `api/chats/:id/live`) · 휴지통 |
 | `verdict/` | 검토 판정 기록과 성적표 (`Verdict`) |
 | `decision/` | 판단 기록과 그 점수 (`Decision` · `DecisionOutcome` · `DecisionLog`, MCP `decision_note` · `decisions` · `turn_stop`) |
 | `setting-change/` | 대화로 설정 바꾸기 (`get_settings` · `propose_setting`, `SettingChanges`) |
@@ -29,6 +29,7 @@
 | `work-item/` | 일감 · 단계(`WorkItemStages`) · 고른 시안 · 설계서(`WorkItemSpec`) |
 | `hook/` | 에이전트 훅 · 막힘 기록 (`HookSet` · `HookRules` · `HookBlock`) |
 | `project-tool/` | 프로젝트 도구: 칸 일이 `tool_keep`으로 남기고 다음 칸 일에 실린다 (`ProjectTool` · `ToolFiles`, 2026-12-10) |
+| `project-run/` | 끝까지 모드: 목표 · 끝 조건 · 회차 넘기기 (`ProjectRun` · `RunCriteria` · `ProjectRunLoop`, 2026-12-11) |
 | `approval/` | 결재(`Approval`) · 같이 하기(`HelpWait`) · 고를 안(`DecisionAsk`) · Moda가 정하는 승인(`ModaApprove`) |
 | `usage/` | 구독 사용률(`PlanUsage`) · 실행 비용(`RunUsage` · `AiPrice` · `RunCost`) |
 | `ai/` | AI 도구 로그인(`AiLogin`) · 엔진 목록(`engines.json`, `Engines`) · 웹 로그인 `ai_signin` |
@@ -45,7 +46,7 @@
 도구 모양은 docs/API설계.md 4장이 원본이다. `report_progress`는 기록을 모아 받고, 러너가 쓰므로 바꾸면 `apps/runner`도 함께 고친다.
 
 ## 소유 데이터
-스키마 `task`: projects, work_items, config_trials, hook_sets, hook_blocks(추가만), project_tools, project_tool_revisions(추가만), agents, agent_revisions(추가만), verdicts(추가만), skill_lessons(글 · 스킬 · 번호는 고치지 않음), skill_lesson_marks(추가만), external_tools, api_connectors, api_calls, chats, chat_updates(추가만), goals, schedules, tasks, task_events(추가만), task_runs(추가만, model · cli_session · resumed만 한 번), approvals, plan_usage, ai_logins, runners, skills, skill_revisions(추가만), skill_uses(추가만), skill_drafts(글은 고치지 않음), outputs, output_shares, service_keys(지우지 않고 끊음), service_runs(바깥 요청의 큐, 상태는 앞으로만), decisions · decision_outcomes(추가만), chat_pauses, goal_runs · goal_rounds(2026-11-28 없앤 목표 실행의 기록, 쓰지 않음)
+스키마 `task`: projects, work_items, config_trials, hook_sets, hook_blocks(추가만), project_tools, project_tool_revisions(추가만), project_runs, project_run_checks(추가만), agents, agent_revisions(추가만), verdicts(추가만), skill_lessons(글 · 스킬 · 번호는 고치지 않음), skill_lesson_marks(추가만), external_tools, api_connectors, api_calls, chats, chat_updates(추가만), goals, schedules, tasks, task_events(추가만), task_runs(추가만, model · cli_session · resumed만 한 번), approvals, plan_usage, ai_logins, runners, skills, skill_revisions(추가만), skill_uses(추가만), skill_drafts(글은 고치지 않음), outputs, output_shares, service_keys(지우지 않고 끊음), service_runs(바깥 요청의 큐, 상태는 앞으로만), decisions · decision_outcomes(추가만), chat_pauses, goal_runs · goal_rounds(2026-11-28 없앤 목표 실행의 기록, 쓰지 않음)
 
 ## 데이터 묶음
 - 에이전트: agents + agent_revisions (설정 판은 `settings_revision`. 보고 라인 `reports_to`는 2026-11-21에 지웠다)
@@ -71,12 +72,13 @@
 - 프로젝트: projects (대화의 `project_id`는 대화 묶음에 저장한다)
 - 훅: hook_sets / 훅 막힘: hook_blocks (쌓기만)
 - 프로젝트 도구: project_tools + project_tool_revisions (판은 쌓기만, 2026-12-10)
+- 끝까지 모드: project_runs + project_run_checks (회차의 결과는 쌓기만, 2026-12-11. 회차는 tasks의 줄이라 작업 묶음, 대화는 대화 묶음에 저장한다)
 - 일감: work_items (일감의 일은 tasks의 `payload.work_item_id`라 작업 묶음에 저장한다)
 - 설정 견주기: config_trials (골든 일은 tasks의 줄, 반영은 에이전트 · 스킬 묶음에 같은 트랜잭션에서 저장한다)
 - 바깥 연결 키: service_keys / 바깥 요청: service_runs (2026-12-07, [바깥 연결](../../../../../docs/바깥연결.md), `service/`). 큐 `ServiceQueue`는 부르는 쪽의 트랜잭션에서 키마다 잠그고(`lockQueue`) 요청 하나 = 대화 하나(`chats.service_key_id`, 요청 id `svc:<요청>`)를 연다. `ChatResultService`가 카드를 만들 차례(CARD · NONE)에 `ServiceQueue.settle`을 먼저 불러 바깥 요청의 대화면 카드 대신 요청을 끝낸다 (승인을 기다리면 거두고 failed). 그 대화는 `via: service`(관리자의 말 아님) · 좁힌 범위(`TaskRoomQuery.placeFor`) · API 키 엔진으로만(`ServiceRunRepository.keyedTasks`) · 콘솔 대화 목록 · 소식에서 빠진다. 키 확인은 platform `ServiceKeys`에 `ServiceKeyQuery.open`을 등록하고 account `ActorGuard`가 `/api/ext/`에서 묻는다. 요청은 서명이 꼭 있다(`ServiceSecret.assertRequest`, 5분). 요청의 조건(`done_when` · `must_not`)과 답 모양(`output_schema`, `JsonShape`)은 검토 루프로: 바깥 요청의 대화는 늘 검토하고(`ChatResultService`, 모양 문제는 기계 검사), 검토 · Moda 판단 지시문의 조건 앞에 붙는다(`ServiceQueue.planFields`), 떨어진 채 끝나면 `settle`의 trail로 failed. 끝나면 `task.service_run.finished` → `ServiceWebhookHandler`가 결과 전체를 웹훅으로(서명 `ServiceSecret`, 비밀은 서버 키에서)
 
 ## 공개 API (`index.ts`)
-`TaskModule`, `TaskTools`(mcp 모듈이 모아서 연다. 도구 클래스 목록 `TaskTools.PROVIDERS`를 `TaskModule`이 providers에 펼친다), `TaskQuery`(`isLive`: mcp 입구가 호출마다 작업 토큰이 살아 있는지 묻는다). `OutputQuery`(`blobOf`: 작업장이 주인이 고른 결과물의 파일(이름 · 형식 · 크기 · 해시)을 판으로 가져갈 때, 2026-12-05 W1b-2). `TaskRoomQuery`(작업장 W1b-3, 작업 토큰만: `roomOf` 그 일이 가리키는 작업장의 작업(맨 위 대화가 바깥 요청 `chats.service_key_id`면 늘 그 대화의 작업, 아니면 가장 가까운 `payload.room_id`, 없으면 맨 위 일의 대화 `chats.room_id`), `outputOf` 그 일이나 아래 일이 낸 결과물의 파일, `forJob` 일을 빌려 줄 때 그 일의 작업의 기억 · 바뀐 것(W3a): platform `JobRooms`로 workshop에 묻고 `JobService`가 `next_jobs`의 `room`에 싣는다). 기능 패키지에게는 platform의 `Leases`에 `TaskQuery.leasedWork`를 등록해 "이 러너가 지금 쥔 작업"(id · 종류 · 보인 입력 · 대상 · 지시 · 관리자가 쓴 지시 `TaskQuery.ownerText`)을 알려 준다 (`work.leased`, code-github · browser-tabs의 사이트 · 클릭). (vault의 작업 세션에 주던 `Leases.registerRecord` · `registerSettled`는 2026-12-09에 작업 세션과 함께 지웠다) 기능 패키지가 스스로 닫은 대상의 기다리는 결재 거두기는 platform `PluginApprovals`에 `ApprovalWithdraw`(거두기 `withdraw` · 돌려보내기 `sendBack`)를 등록한다 (플러그인 API 0.21, 2026-11-30: 대상 종류 · id가 같은 공간의 기다리는 결재를 잠그고 `Approval.cancel`, 작업은 건드리지 않는다. 0.31, 2026-12-06 K3b-2: `sendBack`은 작업 → 결재 차례로 잠그고 `Approval.sendBackBy`로 `agent_decided` + 작업의 고쳐 달라는 요청). 일 종류 `code_review`(K3b-2): code-github가 맡기는 PR 검토, 역할 `code-reviewer`, `ReviewEngine`이 `payload.reviewOf`의 일과 다른 엔진을 고른다, `heldMaterial`로 일감의 시안 그림을 읽는다
+`TaskModule`, `TaskTools`(mcp 모듈이 모아서 연다. 도구 클래스 목록 `TaskTools.PROVIDERS`를 `TaskModule`이 providers에 펼친다), `TaskQuery`(`isLive`: mcp 입구가 호출마다 작업 토큰이 살아 있는지 묻는다). `OutputQuery`(`blobOf`: 작업장이 주인이 고른 결과물의 파일(이름 · 형식 · 크기 · 해시)을 판으로 가져갈 때, 2026-12-05 W1b-2). `TaskRoomQuery`(작업장 W1b-3, 작업 토큰만: `roomOf` 그 일이 가리키는 작업장의 작업(맨 위 대화가 바깥 요청 `chats.service_key_id`면 늘 그 대화의 작업, 아니면 가장 가까운 `payload.room_id`, 없으면 맨 위 일의 대화 `chats.room_id`), `outputOf` 그 일이나 아래 일이 낸 결과물의 파일, `forJob` 일을 빌려 줄 때 그 일의 작업의 기억 · 바뀐 것(W3a): platform `JobRooms`로 workshop에 묻고 `JobService`가 `next_jobs`의 `room`에 싣는다). 기능 패키지에게는 platform의 `Leases`에 `TaskQuery.leasedWork`를 등록해 "이 러너가 지금 쥔 작업"(id · 종류 · 보인 입력 · 대상 · 지시 · 관리자가 쓴 지시 `TaskQuery.ownerText`)을 알려 준다 (`work.leased`, code-github · browser-tabs의 사이트 · 클릭). (vault의 작업 세션에 주던 `Leases.registerRecord` · `registerSettled`는 2026-12-09에 작업 세션과 함께 지웠다) 기능 패키지가 스스로 닫은 대상의 기다리는 결재 거두기는 platform `PluginApprovals`에 `ApprovalWithdraw`(거두기 `withdraw` · 돌려보내기 `sendBack`)를 등록한다 (플러그인 API 0.21, 2026-11-30: 대상 종류 · id가 같은 공간의 기다리는 결재를 잠그고 `Approval.cancel`, 작업은 건드리지 않는다(0.37부터 `handedOver`로 넘겨준 작업은 끝낸다). 0.31, 2026-12-06 K3b-2: `sendBack`은 작업 → 결재 차례로 잠그고 `Approval.sendBackBy`로 `agent_decided` + 작업의 고쳐 달라는 요청). 일 종류 `code_review`(K3b-2): code-github가 맡기는 PR 검토, 역할 `code-reviewer`, `ReviewEngine`이 `payload.reviewOf`의 일과 다른 엔진을 고른다, `heldMaterial`로 일감의 시안 그림을 읽는다
 
 ## 내보내는 이벤트
 칸의 원본은 `task.events.json` (리팩토링 R3c): 여기는 뜻을 적고, 칸이 바뀌면 그 파일을 고친다. 목록에 없는 주제 · 칸은 내보낼 때 막힌다.
@@ -93,6 +95,7 @@
 | `task.chat.changed` | `chatId, turns`. 대화를 열거나 메시지를 보낼 때마다 (화면이 다시 읽는다. 받는 모듈은 없다) |
 | `task.project.changed` | `projectId`. 프로젝트를 만들거나 고치거나 보관할 때 (화면이 다시 읽는다. 받는 모듈은 없다, 2026-12-03) |
 | `task.project.map_requested` | `projectId, repoId, requestId, agentId, name`. 관리자가 프로젝트의 지도 만들기를 맡길 때 (받는 쪽은 code-github: 설계 에이전트의 코드 작업을 연다, 2026-12-03 P2) |
+| `task.project_run.changed` | `runId, projectId, status`. 끝까지 모드를 열거나 상태가 바뀔 때 (화면이 다시 읽는다. 받는 모듈은 없다, 2026-12-11) |
 | `task.work_item.changed` | `workItemId, projectId, status, stage`. 일감을 만들거나 고치거나 단계를 넘길 때 (화면이 다시 읽는다. 받는 모듈은 없다, 2026-12-04 P3) |
 | `task.lesson.changed` | `lessonId, skill, status`. 스킬의 교훈을 만들거나 쓰는 줄로 올리거나 내리거나 되살릴 때 (화면이 다시 읽는다. 받는 모듈은 없다, 2026-12-03) |
 | `task.approval.requested` · `granted` · `rejected` · `revision_requested` · `cancelled` | `approvalId, taskId, agentId, action, targetKind, targetId, targetVersion, decidedBy, note, chatId`(대화의 결재면 그 대화, 2차 2단계), `payload`(설정 바꾸기의 바뀔 값, 다른 결재는 null, 2026-11-15 C) |
@@ -118,7 +121,7 @@
 - `task.task.changed` · `task.approval.requested`(자기 이벤트): 대화의 일이 가라앉았으면 다시 맡김 · 검수 · 검토 · 결과 카드 (`ChatResultHandler`, 2차 2단계)
 - `task.task.changed`(자기 이벤트): 끝난 검토 작업의 판정을 `task.verdicts`에 (`VerdictHandler`), 실패한 레시피의 일이면 건강 검사 (`ScheduleFollowHandler`) (2026-11-20 평가가 남는 팀)
 - `task.task.changed`(자기 이벤트): 역할 에이전트가 일을 끝낸 수가 쌓였으면 그 에이전트에게 스킬 점검 일 (`SkillReviewHandler`, 2026-11-28)
-- `task.approval.requested`(자기 이벤트): 일 안의 승인(`ModaApprove`: `code.task.start` · `code.repo.create`(비공개 저장소 만들기, 9h) · `task.decision`(confirm이 repeat_limit · direction) · `browser.site.origins` · `task.hook.tool` · `task.agent.raise_limit`(에이전트마다 한 달(UTC) 한 번) · `task.setting.change`(훅 설정을 조이기만 할 때, `HookTighten`, 2026-12-09))이면 서버가 대표의 이름으로 바로 승인한다 (`ModaApproveHandler` → `ApprovalService.decideForModa`, `agent_decided`, 메모 "Moda가 승인했어요", 2026-12-07). 결과 카드(`chat_id`)에 싣지 않는다. 한도 올리기는 Moda가 못 정할 수도 있어 카드 · 알림에 그대로 간다. 코드 일이 연 PR의 머지 승인(`code.pr.merge`)은 맡은 에이전트의 역할과 상관없이 올린다 (`Agent.assertMayRequest`)
+- `task.approval.requested`(자기 이벤트): 일 안의 승인(`ModaApprove`: `code.task.start` · `code.repo.create`(비공개 저장소 만들기, 9h) · `code.repo.create_public`(공개 저장소 만들기) · `code.repo.link`(이어 둔 저장소 바꾸기, 2026-12-10) · `task.decision`(confirm이 repeat_limit · direction) · `browser.site.origins` · `task.hook.tool` · `task.agent.raise_limit`(에이전트마다 한 달(UTC) 한 번) · `task.setting.change`(훅 설정을 조이기만 할 때, `HookTighten`, 2026-12-09))이면 서버가 대표의 이름으로 바로 승인한다 (`ModaApproveHandler` → `ApprovalService.decideForModa`, `agent_decided`, 메모 "Moda가 승인했어요", 2026-12-07). 결과 카드(`chat_id`)에 싣지 않는다. 한도 올리기는 Moda가 못 정할 수도 있어 카드 · 알림에 그대로 간다. 코드 일이 연 PR의 머지 승인(`code.pr.merge`)은 맡은 에이전트의 역할과 상관없이 올린다 (`Agent.assertMayRequest`)
 - `task.approval.revision_requested`(자기 이벤트): 관리자의 수정 요청 메모가 쌓였으면 대표에게 피드백에서 배우기 일 (`LessonHandler`, 2026-11-20), 그 일이 따른 교훈의 해로움 (`SkillLessonHarmHandler`, 2026-12-03)
 - `task.task.requested`: 어느 모듈이든 일을 요청한다. 내용 `requestId, kind, title, instruction?, payload?, targetKind?, targetId?, baseVersion?, agentId?, priority?, parentId?`. 같은 `requestId`는 작업 하나 (`TaskRequestedHandler`). `parentWaits`(2026-12-07, 플러그인 API 0.34)면 붙이면서 돌고 있던 위 작업을 기다리게 한다(`Task.waitForOpened`, 에이전트가 도구로 연 일: code-github의 `code_analyze`). `parentId`(2026-12-07, `TaskParent`)는 요청한 작업: 같은 공간의 끝나지 않은 작업이고 깊이 한도 안이면 그 아래에 연다(코드 작업 열기). 그 결재의 결과가 `continue`이고 아래에 열린 일이 있으면 위 작업은 대기열 대신 하위 작업을 기다린다(`continueAfterApproval`). 승인의 실행 결과는 `approvals.outcome`에 한 번만 적는다(`Approval.settle`, 코어 안에서 끝나는 승인은 승인할 때)
 - 실행 결과: 내용에 `approvalId`와 `outcome`(`done` · `failed` · `continue`)을 실은 이벤트가 결과다. 실패면 `error`에 이유. `continue`는 승인한 것을 같은 작업이 이어서 한다는 뜻이라 결과를 기다리던 작업(running, 임대 없음)을 다시 대기열로 돌린다 (`Task.continueAfterApproval`, 플러그인 API 0.8, browser-tabs의 누르기 계획). 받는 주제는 `ApprovalResultHandler.TOPICS`(이벤트 목록에서 그 두 칸을 가진 주제 + 기능 패키지의 `plugin.*`)이고, 결과를 담는 주제를 새로 만들면 그 목록에도 더한다 (`approval-result.handler.test.ts`가 이벤트 목록과 맞춰 본다). 두 번 와도 같다
@@ -143,7 +146,7 @@ platform. 앱 · 커뮤니티를 묻던 platform `Lookups`(`app` · `task-rows` 
 - 잠그는 순서는 어디서나 작업 → 결재 → 외부 도구 → 에이전트. 작업끼리는 위 작업 → 아래 작업 (취소 전파). 위 작업을 깨우는 쪽은 위 작업만 잠근다
 - 스케줄: 주기는 매일(시각 + 요일)과 N시간마다만. 시각 계산은 `SchedulePolicy` 한 곳 (크론 라이브러리를 넣지 않는다). 돌리기는 스케줄 → 작업 순서로 쓰고, 작업의 request_id(`schedule:<스케줄>:<시각>`)로 한 번만 만든다. 앞 작업(`schedule:<스케줄>:` 접두어, `hasOpenRequest`) · 대화의 마지막 회차가 끝나지 않았거나 담당이 일을 받을 수 없으면 건너뛴다. 대화가 아닌 곳으로 보내게 바뀌면 `chat_id`를 비운다 (받을 것을 바꿔도 대화는 그대로, O-4). 앞 레시피를 거슬러 올라가 자기가 나오면(`chainOf`) 고리라 422. 놓친 시각은 몰아서 돌리지 않는다. 담당이 없으면 자동 배정이라 지시가 있어야 한다 (`Schedule` 규칙)
 - 하루 한도(`daily_max` 1~288): 스케줄의 시간대 기준 하루에 저절로 만든 작업 수. `run_day`는 글자("YYYY-MM-DD")다: date 칸은 드라이버가 Date로 바꿔 날 비교가 어긋난다. 건너뛴 차례는 세지 않고(`claimRun`은 만들 차례에만), 관리자의 "지금 한 번"은 세지 않고 막지도 않으며 앞 작업도 보지 않는다 (사람이 고른 것, 2026-11-20)
-- 주기 (`SchedulePolicy`): 매일(시각 + 요일) · N시간마다(`every_hours` 1~24, 정각 중 시가 N으로 나누어떨어질 때) · N분마다(`every_minutes` 5~720, 시간대 기준 자정부터 N분 간격, 2026-11-20) · 한 번(`once`, `run_at`, 2026-11-27 캘린더: 정한 시각에만, 켤 때 지난 시각이면 거절, `Schedule.fire`가 돈 뒤 끈다). 간격 규칙은 `SchedulePolicy.assertInterval`. 캘린더 `GET api/schedules/calendar`(`ScheduleQuery.calendar`)는 매일 · 한 번의 앞으로 돌 시각(`SchedulePolicy.occurrences`)과 기간 안에 만든 작업 · 회차를 보이고, 화면(자동화 › 스케줄 › 캘린더)에서 날짜를 누르면 그날의 한 번 실행을 등록한다
+- 주기 (`SchedulePolicy`): 매일(시각 + 요일) · N시간마다(`every_hours` 1~24, 정각 중 시가 N으로 나누어떨어질 때) · N분마다(`every_minutes` 5~720, 시간대 기준 자정부터 N분 간격, 2026-11-20) · 한 번(`once`, `run_at`, 2026-11-27: 정한 시각에만, 켤 때 지난 시각이면 거절, `Schedule.fire`가 돈 뒤 끈다). 간격 규칙은 `SchedulePolicy.assertInterval`. 캘린더에 보이는 시각은 calendar 모듈이 `ScheduleFeedQuery`로 읽는다 (옛 `GET api/schedules/calendar`는 2026-12-11 캘린더 C2에 지웠다, 날짜의 한 번 실행 등록은 웹 `/admin/schedules?on=`)
 - 위임: `waiting`에는 늘 기다리는 것(`wait_reason`: approval · subtasks)이 있다 (DB CHECK). 결재 승인 · 고쳐 달라는 말은 결재를 기다리는 작업에만, 깨우기는 하위 작업을 기다리는 작업에만. 받는 쪽 · 종류 · 한도는 `Task`가 막고 LLM에게 맡기지 않는다
 - 한도 올리기 결재는 서버만 올린다. 승인은 같은 트랜잭션에서 한도를 두 배로 하고 에이전트를 다시 움직인다
 - 쉬기(`Agent.holds`)는 저장하지 않고 그때마다 계산한다. 5시간 토큰이나 구독 사용률에 닿으면 새 일만 안 빌려주고, 달리는 작업은 끝까지 간다. 결재도 `paused`도 없다: `report_progress`가 `paused: true`를 돌려주면 러너가 작업을 돌려주므로 쉬기에는 쓰지 않는다
@@ -158,7 +161,7 @@ platform. 앱 · 커뮤니티를 묻던 platform `Lookups`(`app` · `task-rows` 
   결과를 페이지 · 앱 코드로 내보내는 주문(`payload.page` · `payload.appCode`, `PageOrder` · `AppCodeOrder` · `MakeOrder`, 이벤트 `task.page.built` · `task.app_code.built`)은 2026-12-05 S9에 앱과 함께 없앴다
   재료는 주인이 맡길 때 고른 것뿐이다 (`MakeMaterials`, `payload.make`의 결과물 id 10개, 위키 재료는 2026-12-09에 지웠다): 결과물은 맡길 때 살아 있는지 보고(`OutputQuery.liveIds`), 러너는 그 작업의 재료만 `begin_download`로 받는다(`TaskQuery.heldMaterial`). 코드 일은 일감이 고른 시안과 그 `-데스크톱.png` · `-폰.png`도 받는다 (K3b-1, `MaterialReachQuery.workItemDesign`, 일의 `work_item`의 `design_desktop_id` · `design_phone_id`).
   재료 글을 payload에 복사하지 않는다. 결재 없이 결과물로 끝난다
-- 코드 작업의 겹침(`CodeScope.overlaps`: 같은 저장소, 경로 접두어): 칸이 일을 빌릴 때 공간을 advisory 잠금(`lockCodeLeasing`)하고, 저장소를 쥔 code 작업(도는 중 · PR 결재를 기다림, `Task.holdsCode`. 하위 작업을 기다리는 위 작업은 아님)과 겹치는 일은 건너뛴다. 건너뛸 수 있어 후보를 넉넉히 잠근다 (`CODE_LOOKAHEAD`)
+- 코드 작업의 겹침(`CodeScope.overlaps`: 같은 저장소, 경로 접두어): 칸이 일을 빌릴 때 공간을 advisory 잠금(`lockCodeLeasing`)하고, 저장소를 쥔 code 작업(도는 중 · PR 결재를 기다림, `Task.holdsCode`. 하위 작업을 기다리는 위 작업은 아님)과 겹치는 일은 건너뛴다. 이어서 고치는 일(`payload.code.continue`, `CodeScope.continues`)은 앞 작업과만은 겹쳐도 빌린다 (2026-12-10, docs/코드작업.md 9j). 건너뛸 수 있어 후보를 넉넉히 잠근다 (`CODE_LOOKAHEAD`)
 - 쉬는지는 작업을 잠그기 전에 따지고 `lockNext`에서 건너뛴다. 빌렸다가 돌려주지 않는다. 일을 빌릴 때와 `UsageQuery`는 같은 `AgentRepository.usage`를 읽는다
 - 초기화 시각이 지난 `plan_usage`는 없는 것과 같다 (`PlanUsage.validAt`). 쉬는 데 쓰지 않고 화면에는 확인 전으로 보인다
 - `plan_usage`의 도구는 러너의 입력이 아니라 작업의 에이전트로 정한다. 저장은 에이전트 잠금 뒤에, 늘 같은 창 순서로 (서로 막지 않게). 진행 보고처럼 `task.tasks.version`을 올리지 않는다
@@ -185,4 +188,5 @@ platform. 앱 · 커뮤니티를 묻던 platform `Lookups`(`app` · `task-rows` 
 - vault·account·workshop import. 결재 뒤 실행은 이벤트로 잇는다
 - 결재 없이 발행·전송·삭제를 실행하기. 이 모듈은 실행하지 않는다
 - 러너의 일을 여기서 하기 (서버 본체에는 AI가 없다)
+- 캘린더 창구 (2026-12-11 캘린더 C1): `TaskProjects`가 platform `CalendarFeeds`에 `ScheduleFeedQuery`를 등록한다. `feeds`: 켜진 시각 스케줄(매일 · 한 번)의 앞으로 돌 시각(`SchedulePolicy.occurrences`)과 도는 끝까지 모드의 끝 시각(시작 + 예산 시간), `brief`: 승인 기다림 · 도는 끝까지 모드 수, `spaces`: 스케줄 · 끝까지 모드가 있는 공간. calendar가 읽기만 한다. `feeds`는 관리자 · 서버 자신과 같은 공간의 작업 토큰(캘린더 C3의 `calendar` 도구)이 부른다
 - 프로젝트 저장소 창구 (2026-12-07, docs/코드작업.md 9h): `TaskProjects`가 platform `ProjectRepos`에 `ProjectRepoLink`(`here`: 작업 토큰의 일이 가리키는 프로젝트 `ProjectQuery.hereOf`, `link`: 부르는 쪽 트랜잭션에서 `Project.linkRepo` → 비었으면 잇고 · 같으면 그대로 · 다르면 replace일 때만, 이으면 기록 알림 `task.project.repo_linked`)를 등록한다. code-github의 `repo_link` · `repo_create`가 부른다

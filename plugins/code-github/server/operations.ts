@@ -9,23 +9,14 @@ import {
   RuleViolation,
   type Work,
 } from '../../../apps/server/src/plugin-api';
-import {
-  CODE_KIND,
-  CONTROL,
-  checkPaths,
-  codeTaskRequested,
-  PATH_MAX,
-  PATHS_MAX,
-  repoOf,
-} from './code-task';
-import type { ForgeSource } from './forge.gateway';
-import { pulls, repos } from './schema';
-import type { PullRow, RepoRow } from './tables';
-import { AskedView, CredentialView, PullOpenedView, RepoListView, RepoView } from './views';
+import { CONTROL, checkPaths, codeTaskRequested, PATH_MAX, PATHS_MAX, repoOf } from './code-task';
+import { repos } from './schema';
+import type { RepoRow } from './tables';
+import { AskedView, RepoListView, RepoView } from './views';
 
 // code-github의 동작 (코드 작업 4단계, docs/코드작업.md 5장).
 //   주인: 저장소 등록 · 고치기 · 보관, 일 맡기기(task:request, kind code), PR 보기
-//   칸 러너: code_credential(토큰 · 이미 연 PR), code_pull_opened(PR 남기기). 둘 다 그 작업의 임대를 쥔 칸 기기만 (work.leased)
+//   칸 러너의 code_credential · code_pull_opened는 leased-pulls.ts
 //   결재: code.pr.merge 승인 = 머지 (Moida 2 S2, merges.ts · merge.job.ts: CI를 보고 서버가 squash로 머지)
 // 입구(REST · MCP)는 목록 파일이 정하고, 순서(권한 → 입력 → 일 → View)는 코어가 지킨다.
 
@@ -40,8 +31,6 @@ const LOCAL_HTTP = /^http:\/\/(127\.0\.0\.1|localhost|\[::1\])(:\d+)?\//;
 const BASE = /^[A-Za-z0-9._/-]{1,100}$/;
 const CHECKS_MAX = 10;
 const CHECK_MAX = 500;
-const SPEC_MAX = 20_000;
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 
 type RepoInput = {
   name: string;
@@ -70,27 +59,6 @@ function checkRepo(repo: RepoInput): RepoInput {
     if (CONTROL.test(command.replace(/\n/g, ' ')))
       throw new RuleViolation('명령에 제어 문자를 쓸 수 없어요');
   return { ...repo, url, name: repo.name.trim() };
-}
-
-/** 칸 러너가 지금 쥔 code 작업과 그 저장소. 칸이 아니거나 · 임대가 없거나 · code가 아니면 거절 */
-async function leasedCode(
-  work: Work,
-  actor: Actor,
-  taskId: string,
-): Promise<{ repo: RepoRow; taskId: string; spec: string; workItemId: string | null }> {
-  if (!actor.inSandbox()) throw new RuleViolation('코드 러너 칸만 부를 수 있어요');
-  const task = await work.leased(taskId);
-  if (task.kind !== CODE_KIND) throw new RuleViolation('코드 작업이 아니에요');
-  const repoId = (task.payload as { code?: { repo?: { id?: unknown } } } | null)?.code?.repo?.id;
-  if (typeof repoId !== 'string') throw new RuleViolation('이 패키지가 맡긴 코드 작업이 아니에요');
-  const item = (task.payload as { work_item_id?: unknown } | null)?.work_item_id;
-  return {
-    repo: await repoOf(work, actor.requireSpace(), repoId),
-    taskId: task.id,
-    // PR 검토(K3b-2)가 읽을 원래 일의 지시와 일감
-    spec: task.instruction.slice(0, SPEC_MAX),
-    workItemId: typeof item === 'string' && UUID.test(item) ? item : null,
-  };
 }
 
 /** GET /api/p/code-github/repos: 등록한 저장소 (주인). 보관한 것은 빼고 */
@@ -270,109 +238,5 @@ export class RequestCode extends Command<CodeInput> {
       ),
     );
     return new AskedView(requestId);
-  }
-}
-
-/** MCP code_credential { task_id }: 저장소 토큰과 이미 연 PR (칸 러너. 그 작업의 임대를 쥔 칸만) */
-export class Credential extends Read<{ taskId: string }> {
-  readonly name = 'credential';
-  readonly allow = Actor.RUN;
-
-  /** forges: 공간마다 GitHub 토큰 (MCP 목록의 GitHub 항목, M1) · API 주소 */
-  constructor(private readonly forges: ForgeSource) {
-    super();
-  }
-
-  input(raw: unknown): { taskId: string } {
-    return this.fields(raw, (f) => ({ taskId: f.uuid('task_id') }));
-  }
-
-  async run(work: Work, actor: Actor, input: { taskId: string }): Promise<CredentialView> {
-    const { taskId } = await leasedCode(work, actor, input.taskId);
-    const spaceId = actor.requireSpace();
-    const token = await this.forges.token(spaceId);
-    if (!token)
-      throw new RuleViolation('GitHub 토큰이 없어요. 설정 › 연결 › MCP의 GitHub에 넣어 주세요');
-    const pull = await work.row(pulls, { task_id: taskId, space_id: spaceId });
-    return new CredentialView(token, this.forges.apiUrl, pull);
-  }
-}
-
-type OpenedInput = {
-  taskId: string;
-  number: number;
-  url: string;
-  branch: string;
-  headSha: string;
-  checks: { command: string; ok: boolean }[];
-};
-
-/**
- * MCP code_pull_opened: 러너가 연(고친) PR을 남긴다 (칸 러너. 그 작업의 임대를 쥔 칸만).
- * 같은 작업이면 한 줄을 고치고, head가 바뀌면 판(version)을 올린다: 결재는 이 판으로 올라가 승인한 판만 받는다
- */
-export class PullOpened extends Command<OpenedInput> {
-  readonly name = 'pullOpened';
-  readonly allow = Actor.RUN;
-
-  input(raw: unknown): OpenedInput {
-    return this.fields(raw, (f) => ({
-      taskId: f.uuid('task_id'),
-      number: f.integer('number', 1, VERSION_MAX),
-      url: f.text('url', 500),
-      branch: f.text('branch', 60),
-      headSha: f.text('head_sha', 40),
-      checks: f.nestedList('checks', CHECKS_MAX).map((c) => ({
-        command: c.text('command', CHECK_MAX),
-        ok: c.boolean('ok'),
-      })),
-    }));
-  }
-
-  async run(work: Work, actor: Actor, input: OpenedInput): Promise<PullOpenedView> {
-    const { repo, taskId, spec, workItemId } = await leasedCode(work, actor, input.taskId);
-    const space = actor.requireSpace();
-    // 옛 이름의 브랜치(cairn/<작업>)도 받는다: 2026-11-28 이름 cairn → moida 전의 러너 · 그때 연 PR
-    if (input.branch !== `moida/${taskId}` && input.branch !== `cairn/${taskId}`)
-      throw new RuleViolation(`이 작업의 브랜치는 moida/${taskId}예요`);
-    if (!/^[0-9a-f]{40}$/.test(input.headSha)) throw new RuleViolation('head_sha가 틀려요');
-    if (!/^https?:\/\//.test(input.url)) throw new RuleViolation('PR 주소가 틀려요');
-    const before = await work.row(pulls, { task_id: taskId, space_id: space });
-    if (!before) {
-      await work.insertRows(pulls, {
-        space_id: space,
-        repo_id: repo.id,
-        task_id: taskId,
-        branch: input.branch,
-        number: input.number,
-        url: input.url,
-        head_sha: input.headSha,
-        checks: input.checks,
-        spec,
-        work_item_id: workItemId,
-      });
-    } else {
-      const moved = before.head_sha !== input.headSha || before.number !== input.number;
-      await work.updateRows(
-        pulls,
-        {
-          number: input.number,
-          url: input.url,
-          head_sha: input.headSha,
-          checks: input.checks,
-          spec,
-          work_item_id: workItemId,
-          status: 'open',
-          version: moved ? before.version + 1 : before.version,
-          // head가 바뀌면 CI · 미리 보기는 새 커밋 것을 다시 읽는다 (CiJob)
-          ...(moved ? { ci: null, preview_url: null, ci_checked_at: null } : {}),
-          updated_at: Rule.now,
-        },
-        { id: before.id },
-      );
-    }
-    return new PullOpenedView(
-      (await work.row(pulls, { task_id: taskId, space_id: space })) as PullRow,
-    );
   }
 }

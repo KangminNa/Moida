@@ -18,6 +18,7 @@ import {
   SetDeliverTool,
 } from './chat/chat-update.tool';
 import { ProjectOfferTool } from './chat/project-offer.tool';
+import { RunLiveTool } from './chat/run-live.tool';
 import { DecisionNoteTool, DecisionsTool, TurnStopTool } from './decision/decision.tool';
 import { ProposeToolTool } from './external-tool/external-tool.tool';
 import { RepoHooksSaveTool } from './hook/hook.tool';
@@ -59,6 +60,7 @@ export class TaskTools {
   static readonly PROVIDERS = [
     NextJobsTool,
     ReportProgressTool,
+    RunLiveTool,
     SubmitResultTool,
     ReleaseJobTool,
     RequestApprovalTool,
@@ -115,6 +117,7 @@ export class TaskTools {
   constructor(
     nextJobs: NextJobsTool,
     reportProgress: ReportProgressTool,
+    runLive: RunLiveTool,
     submitResult: SubmitResultTool,
     releaseJob: ReleaseJobTool,
     requestApproval: RequestApprovalTool,
@@ -167,6 +170,7 @@ export class TaskTools {
     this.tools = [
       nextJobs,
       reportProgress,
+      runLive,
       submitResult,
       releaseJob,
       requestApproval,

@@ -1,0 +1,10 @@
+{
+  "topics": {
+    "drive.folder.changed": {
+      "fields": ["folderId"]
+    },
+    "drive.file.changed": {
+      "fields": ["fileId"]
+    }
+  }
+}

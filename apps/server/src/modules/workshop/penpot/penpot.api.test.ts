@@ -670,6 +670,22 @@ describe('AI 디자인 도구 (W3f-1)', () => {
       ],
     );
 
+    // 열어 둔 탭의 플러그인이 떨어지면 탭을 다시 열고 한 번 더 부른다 (2026-12-10)
+    const drawn = mcp.tool;
+    let dropped = true;
+    mcp.tool = async (mcpKey, name, args) => {
+      if (dropped && name === 'execute_code') {
+        dropped = false;
+        return { isError: true, text: 'No Penpot instance connected for user token', images: [] };
+      }
+      return drawn(mcpKey, name, args);
+    };
+    const opensBefore = opens.length;
+    const [, redrawn] = await call('room_design_code', { item_id: item.id, code: 'penpot.root' });
+    assert.equal(redrawn.ok, true, JSON.stringify(redrawn));
+    assert.equal(opens.length, opensBefore + 2, '탭을 한 번 더 연다');
+    mcp.tool = drawn;
+
     const [, shot] = await call('room_design_shot', { item_id: item.id });
     assert.equal(shot.ok, true);
     const [, apiInfo] = await call('room_design_api', { type: 'Shape' });

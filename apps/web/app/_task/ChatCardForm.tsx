@@ -32,6 +32,9 @@ export function ChatCardForm({
     card.review?.verdict === 'fix' ? card.review.fixes.map((fix) => `- ${fix}`).join('\n') : '',
   );
 
+  /** 하나도 고르지 않은 승인은 모두 버리기가 된다: 막고 반려로 (서버도 막는다, 2026-12-11) */
+  const nothing = picked.size === 0 && card.items.length > 0;
+
   function toggle(id: string) {
     const next = new Set(picked);
     if (next.has(id)) next.delete(id);
@@ -112,7 +115,7 @@ export function ChatCardForm({
             <button
               type="button"
               className="cta small"
-              disabled={busy}
+              disabled={busy || nothing}
               onClick={() =>
                 onDecide({
                   decision: 'approve',
@@ -123,6 +126,7 @@ export function ChatCardForm({
             >
               승인 ({picked.size}/{card.items.length})
             </button>
+            {nothing && <small className="note">하나 이상 골라요</small>}
             <button
               type="button"
               className="ghost"
@@ -135,7 +139,11 @@ export function ChatCardForm({
               type="button"
               className="ghost"
               disabled={busy}
-              onClick={() => onDecide({ decision: 'reject', ...(note.trim() ? { note } : {}) })}
+              onClick={() => {
+                if (!window.confirm('모두 반려할까요? 동작은 취소되고 결과물은 휴지통으로 가요'))
+                  return;
+                onDecide({ decision: 'reject', ...(note.trim() ? { note } : {}) });
+              }}
             >
               반려
             </button>

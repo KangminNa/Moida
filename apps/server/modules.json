@@ -30,6 +30,7 @@
       "schemas": ["task"],
       "registries": {
         "provides": [
+          "calendar-feeds",
           "capabilities",
           "credentials",
           "leases",
@@ -49,8 +50,24 @@
         "asks": []
       }
     },
+    "calendar": {
+      "dependsOn": ["platform"],
+      "schemas": ["calendar"],
+      "registries": {
+        "provides": [],
+        "asks": ["calendar-feeds", "site"]
+      }
+    },
+    "drive": {
+      "dependsOn": ["platform"],
+      "schemas": ["drive"],
+      "registries": {
+        "provides": ["collab-docs"],
+        "asks": []
+      }
+    },
     "mcp": {
-      "dependsOn": ["platform", "account", "vault", "task", "workshop"],
+      "dependsOn": ["platform", "account", "vault", "task", "workshop", "calendar"],
       "schemas": ["mcp"],
       "registries": {
         "provides": ["tool-texts"],

@@ -4,17 +4,10 @@ import { ClaimChecks, ReportChecks } from './ci';
 import { CiJob } from './ci.job';
 import { ForgeSource } from './forge.gateway';
 import { GithubRepos, LinkRepo, RepoLink } from './github-repos';
+import { Credential, PullOpened } from './leased-pulls';
 import { MergeJob } from './merge.job';
 import { ClaimMerges, ConfirmMerge, ReportMerge } from './merges';
-import {
-  ArchiveRepo,
-  CreateRepo,
-  Credential,
-  ListRepos,
-  PullOpened,
-  RequestCode,
-  UpdateRepo,
-} from './operations';
+import { ArchiveRepo, CreateRepo, ListRepos, RequestCode, UpdateRepo } from './operations';
 import { TakePull } from './outside-pulls';
 import { PrRead } from './pr-read';
 import { MapRequested } from './project-map';

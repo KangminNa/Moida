@@ -163,7 +163,7 @@ export function ItemDetail({
         </header>
         <div className="edit-main">
           <CollabEditor
-            itemId={itemId}
+            doc={`item:${itemId}`}
             latest={{ n: latest.n, body: latest.body ?? '' }}
             readOnly={!writable}
             who={who}

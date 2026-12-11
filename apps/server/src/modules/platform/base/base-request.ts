@@ -152,6 +152,22 @@ export class RequestFields {
     return value as string[];
   }
 
+  /** 정수 목록 (예: 미리 알릴 분들, 요일들). 없으면 null. 항목마다 범위를 본다 */
+  optionalIntegerList(
+    name: string,
+    maxItems: number,
+    min: number,
+    max: number,
+  ): readonly number[] | null {
+    const value = this.source[name];
+    if (value === undefined || value === null) return null;
+    if (!Array.isArray(value)) return this.fail(name, '정수 목록이어야 해요', null);
+    if (value.length > maxItems) return this.fail(name, `${maxItems}개 이하여야 해요`, null);
+    const bad = value.findIndex((v) => !Number.isInteger(v) || v < min || v > max);
+    if (bad >= 0) return this.fail(`${name}.${bad}`, `${min}~${max} 사이 정수여야 해요`, null);
+    return value as number[];
+  }
+
   /** 문자열 값만 담은 객체 (예: 설정 이름 → 값). 빈 문자열은 허용한다 (지우기) */
   textMap(name: string, maxLength: number): ReadonlyMap<string, string> {
     const record = this.optionalRecord(name);

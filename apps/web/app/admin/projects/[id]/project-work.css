@@ -337,3 +337,14 @@ a.room-card:hover {
     grid-row: 2;
   }
 }
+
+/* 프로젝트의 폴더 칸 (파일 D1, 2026-12-11) */
+.drive-box {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.drive-box > header {
+  justify-content: space-between;
+}

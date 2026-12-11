@@ -48,6 +48,44 @@
   text-align: center;
 }
 
+.home-hero .moda-face.work {
+  animation: home-bob 2.4s ease-in-out infinite;
+}
+
+@keyframes home-bob {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .home-hero .moda-face.work {
+    animation: none;
+  }
+}
+
+/* Moda가 지금 하는 일 한 줄 (2026-12-10): 누르면 그 대화 */
+.home-now {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  max-width: min(520px, 100%);
+  padding: 6px 12px;
+  border-radius: 999px;
+  background: var(--subtle);
+  color: var(--fg);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.home-now small {
+  color: var(--muted);
+}
+
 .home-hero h1 {
   margin: 8px 0 0;
   font-size: 2rem;
@@ -288,4 +326,121 @@
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
+}
+
+/* 대화 머리의 상태 (2026-12-10): 일하는 중 · 승인 기다리는 중 · 다 했어요 · 막혔어요 */
+.chat-status-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  padding: 4px 12px 4px 6px;
+  border-radius: 999px;
+  background: var(--subtle);
+  color: var(--fg);
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+
+.chat-status-pill.work {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+
+.chat-status-pill.fail {
+  color: var(--danger);
+}
+
+.chat-status-pill small {
+  color: var(--muted);
+}
+
+/* 쓰는 중인 답 (실시간 보기, 2026-12-10): 서버 메모리의 마지막 모습. 검토 회차의 초안은 흐리게 */
+.chat-live {
+  display: grid;
+  gap: 8px;
+}
+
+.chat-live.faint {
+  opacity: 0.6;
+}
+
+.chat-live-text > small {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--faint);
+  font-size: 0.75rem;
+}
+
+.chat-thinking summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.chat-thinking > p {
+  max-height: 240px;
+  overflow: auto;
+  margin-top: 4px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--subtle);
+  color: var(--muted);
+  font-size: 0.8125rem;
+  white-space: pre-wrap;
+}
+
+.chat-caret {
+  display: inline-block;
+  width: 2px;
+  height: 1em;
+  margin-left: 2px;
+  vertical-align: text-bottom;
+  background: var(--accent);
+  animation: chat-caret 1s steps(1) infinite;
+}
+
+@keyframes chat-caret {
+  50% {
+    opacity: 0;
+  }
+}
+
+.chat-live-team {
+  display: grid;
+  gap: 4px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--muted);
+  font-size: 0.8125rem;
+}
+
+.chat-live-team b {
+  margin-right: 6px;
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* 위로 올려 읽는 중에 새 말이 오면 (useFollowBottom) */
+.chat-jump {
+  position: sticky;
+  bottom: 96px;
+  z-index: 2;
+  display: block;
+  margin: 0 auto;
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--fg);
+  color: var(--bg);
+  font-size: 0.8125rem;
+  box-shadow: var(--float-2);
+  cursor: pointer;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-caret {
+    animation: none;
+  }
 }

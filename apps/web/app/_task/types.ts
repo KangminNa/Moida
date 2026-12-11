@@ -36,6 +36,7 @@ import type {
 } from '../../../server/src/modules/task/approval/approval.view';
 import type { ChatDetailView, ChatListView } from '../../../server/src/modules/task/chat/chat.view';
 import type { ChatTrashView } from '../../../server/src/modules/task/chat/chat-trash.view';
+import type { ChatLiveView } from '../../../server/src/modules/task/chat/run-live.view';
 import type { ConfigTrialListView } from '../../../server/src/modules/task/config-trial/config-trial.view';
 import type {
   ConnectorPresetListView,
@@ -71,7 +72,6 @@ import type {
   RunnerView,
 } from '../../../server/src/modules/task/runner/runner.view';
 import type {
-  ScheduleCalendarView,
   ScheduleListView,
   ScheduleView,
 } from '../../../server/src/modules/task/schedule/schedule.view';
@@ -202,8 +202,6 @@ export type ApiCallLine = ReturnType<ApiCallLineView['toJSON']>;
 export type ExternalToolOAuthStart = ReturnType<OAuthStartView['toJSON']>;
 export type Schedule = ReturnType<ScheduleView['toJSON']>;
 export type ScheduleList = ReturnType<ScheduleListView['toJSON']>;
-/** 스케줄 캘린더 (2026-11-27): 돌 시각 · 짧은 주기 · 지난 실행 */
-export type ScheduleCalendar = ReturnType<ScheduleCalendarView['toJSON']>;
 export type Usage = ReturnType<UsageView['toJSON']>;
 export type UsageAgent = Usage['agents'][number];
 export type UsageWindow = Usage['plan'][number];
@@ -258,6 +256,9 @@ export type ChatTeamMember = ChatDetail['team'][number];
 export type ChatCard = NonNullable<ChatDetail['card']>;
 /** 대화의 소식 한 줄 (과정 · 맡기 전의 질문 · 답 · 맡음) */
 export type ChatNews = ChatDetail['news'][number];
+/** 대화의 실시간 보기 (GET api/chats/:id/live, 2026-12-10): 도는 일마다 쓰는 중인 답 · 생각 · 하는 일 */
+export type ChatLive = ReturnType<ChatLiveView['toJSON']>;
+export type LiveTask = ChatLive['tasks'][number];
 /** 대화가 쓴 토큰 (O-1): 대화 전체 · 에이전트별, 회차마다 */
 export type ChatUsage = ChatDetail['usage'];
 export type ChatTurnUsage = ChatUsage['turns'][number];

@@ -44,9 +44,18 @@ export function Rounds({ group: g, loop }: { group: TurnGroup; loop: boolean }) 
  * 가장 새 진행 소식(대표 · 에이전트가 post_update progress로 남긴 "웹 둘러보는 중 · 네이버 지도"), 없으면 회차의 마지막 기록,
  * 그것도 없으면 상태로 정한 말. 에이전트의 이름은 보이지 않는다 (과정을 펼치면 보인다)
  */
-export function Status({ turn: t, news }: { turn: ChatTurn; news: readonly ChatNews[] }) {
+export function Status({
+  turn: t,
+  news,
+  doing = null,
+}: {
+  turn: ChatTurn;
+  news: readonly ChatNews[];
+  /** 실시간 보기의 지금 하는 일 (2026-12-10): 있으면 소식보다 먼저 */
+  doing?: string | null;
+}) {
   if (!OPEN.includes(t.status)) return null;
-  const latest = news.filter((n) => n.kind === 'progress').at(-1)?.text ?? null;
+  const latest = doing || (news.filter((n) => n.kind === 'progress').at(-1)?.text ?? null);
   const line =
     t.status === 'queued'
       ? '차례 기다리는 중'

@@ -21,6 +21,7 @@ import { SecretRotation } from './base/secret-rotation';
 import { SensitivePolicy } from './base/sensitive-policy';
 import { CapabilityRegistry } from './capability/capability-registry';
 import { AgentLogins } from './directory/agent-logins';
+import { CalendarFeeds } from './directory/calendar-feeds';
 import { Credentials } from './directory/credentials';
 import { JobRooms } from './directory/job-rooms';
 import { ProjectRepos } from './directory/project-repos';
@@ -89,6 +90,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     AgentLogins,
     JobRooms,
     RoomImages,
+    CalendarFeeds,
     ProjectRepos,
     ServiceKeys,
     Database,
@@ -167,6 +169,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     AgentLogins,
     JobRooms,
     RoomImages,
+    CalendarFeeds,
     ProjectRepos,
     ServiceKeys,
     ArchiveQuery,
