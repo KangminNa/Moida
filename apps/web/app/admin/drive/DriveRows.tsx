@@ -67,13 +67,13 @@ export function DriveRows({
                 </Link>
               ) : (
                 <button type="button" className="drive-name" onClick={() => onOpenFile(t.row.id)}>
-                  <Icon name="post" />
+                  <Icon name={t.row.kind === 'doc' ? 'post' : 'box'} />
                   <b>{t.row.name}</b>
                 </button>
               )}
               <small>
                 {t.kind === 'file'
-                  ? `${bytes(t.row.size)} · 버전 ${t.row.revision} · ${ago(t.row.updatedAt)}`
+                  ? `${t.row.kind === 'doc' ? '문서' : bytes(t.row.size)} · 버전 ${t.row.revision} · ${ago(t.row.updatedAt)}`
                   : `폴더 · ${ago(t.row.updatedAt)}`}
                 {t.kind === 'folder' && t.row.projectId ? ' · 프로젝트 폴더' : ''}
               </small>

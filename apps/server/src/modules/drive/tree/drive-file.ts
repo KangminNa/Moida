@@ -6,6 +6,7 @@ import {
   DomainEvent,
   RuleViolation,
   TableEntity,
+  TooLarge,
 } from '../../platform';
 import type { FileNew, FileRevisionMadeBy, FileRevisionNew, FileRow } from '../drive.tables';
 import { DrivePolicy } from './drive.policy';
@@ -18,10 +19,14 @@ export interface DriveEditor {
 }
 
 // 파일 하나 (drive.files, 파일 D1 2026-12-11). 올린 파일(blob)은 새로 올릴 때마다 버전을 하나 쌓는다 (원칙 2, file_revisions 추가만).
-// 줄은 마지막 버전의 이름 · 형식 · 크기 · 파일을 들고, 버전 표가 지난 것을 모두 들고 있다. 휴지통은 표시만 한다
+// 줄은 마지막 버전의 이름 · 형식 · 크기 · 파일을 들고, 버전 표가 지난 것을 모두 들고 있다. 휴지통은 표시만 한다.
+// 문서(doc, D2 2026-12-12)는 파일이 아니라 버전마다 md 본문을 쌓는다: 본문은 줄의 칸이 아니라 이번에 쌓을 버전의 것이다
 export class DriveFile extends TableEntity<FileRow, FileNew> {
   static readonly CHANGED = 'drive.file.changed';
   static readonly OWNER: DriveEditor = { by: 'owner', taskId: null };
+
+  /** 이번에 쌓을 문서 버전의 본문 · 바꾼 것 (문서를 만들거나 저장할 때만) */
+  private next: { body: string; note: string | null } | null = null;
 
   private static readonly RULES: ColumnRules<FileRow> = {
     name: (value) => DrivePolicy.nameOf(value),
@@ -62,6 +67,39 @@ export class DriveFile extends TableEntity<FileRow, FileNew> {
     return file;
   }
 
+  /** 빈 문서 (버전 1, 본문 "") */
+  static write(
+    spaceId: string,
+    requestId: string,
+    folderId: string | null,
+    name: string,
+    now: Date,
+  ): DriveFile {
+    const file = new DriveFile(
+      {
+        id: BaseEntity.newId(),
+        space_id: spaceId,
+        request_id: requestId,
+        folder_id: null,
+        name: '',
+        kind: 'doc',
+        mime: DrivePolicy.DOC_MIME,
+        size_bytes: 0,
+        blob_hash: null,
+        revision: 1,
+        version: 1,
+        deleted_at: null,
+        created_at: now,
+        updated_at: now,
+      },
+      true,
+    );
+    file.accept({ name, folder_id: folderId }, DriveFile.RULES);
+    file.next = { body: '', note: null };
+    file.record(file.changed());
+    return file;
+  }
+
   static restore(row: FileRow): DriveFile {
     return new DriveFile(row);
   }
@@ -86,6 +124,30 @@ export class DriveFile extends TableEntity<FileRow, FileNew> {
       this.row.blob_hash !== hash
     )
       throw new Conflict('같은 requestId로 다른 파일을 올렸어요').because('request_reused');
+  }
+
+  /** 같은 requestId로 다시 보낸 문서 만들기인가: 문서가 아니거나 이름 · 자리가 다르면 409 */
+  assertResentDoc(folderId: string | null, name: string): void {
+    if (
+      this.row.kind !== 'doc' ||
+      this.row.folder_id !== folderId ||
+      this.row.name !== DrivePolicy.nameOf(name)
+    )
+      throw new Conflict('같은 requestId로 다른 것을 만들었어요').because('request_reused');
+  }
+
+  /** 문서의 새 버전 (본문 md · 바꾼 것 한 줄). 문서가 아니면 422 not_doc */
+  saveDoc(body: string, note: string | null, now: Date): void {
+    this.assertAlive();
+    if (this.row.kind !== 'doc')
+      throw new RuleViolation('문서가 아니에요. 새 파일로 올려 주세요').because('not_doc');
+    const size = new TextEncoder().encode(body).byteLength;
+    if (size > DrivePolicy.DOC_MAX)
+      throw new TooLarge(`문서는 ${DrivePolicy.DOC_MAX / 1024}KB까지예요`);
+    this.put('size_bytes', size);
+    this.put('revision', this.row.revision + 1);
+    this.next = { body, note };
+    this.bump(now);
   }
 
   /** 새 버전을 올린다 (이름은 그대로, 형식 · 크기 · 파일은 새것) */
@@ -133,7 +195,8 @@ export class DriveFile extends TableEntity<FileRow, FileNew> {
       mime: r.mime,
       size_bytes: r.size_bytes,
       blob_hash: r.blob_hash,
-      body_md: null,
+      body_md: r.kind === 'doc' ? (this.next?.body ?? '') : null,
+      note: this.next?.note ?? null,
       made_by: editor.by,
       made_by_task: editor.taskId,
       created_at: now,

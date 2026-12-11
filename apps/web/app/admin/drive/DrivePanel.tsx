@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { type DragEvent, useRef, useState } from 'react';
 import { useDriveList, useDriveTree } from '../../_drive/live';
-import type { DriveFolder } from '../../_drive/types';
+import type { DriveFile, DriveFolder } from '../../_drive/types';
 import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { bytes, share } from '../../_task/labels';
@@ -20,12 +20,14 @@ import './drive.css';
 
 const CONFLICT = '이미 바뀌었어요. 최신 내용을 다시 읽었어요';
 const NEW = 'new';
+const NEW_DOC = 'new-doc';
+type Adding = typeof NEW | typeof NEW_DOC;
 
 /** 줄의 주소 (폴더 · 파일) */
 const pathOf = (t: DriveTarget) =>
   t.kind === 'folder' ? `/api/drive/folders/${t.row.id}` : `/api/drive/files/${t.row.id}`;
 
-// 파일 (D1, 2026-12-11): 왼쪽 폴더 나무 · 쓴 양, 오른쪽 폴더 안(경로 · 새 폴더 · 올리기 · 줄).
+// 파일 (D1, 2026-12-11): 왼쪽 폴더 나무 · 쓴 양, 오른쪽 폴더 안(경로 · 새 폴더 · 새 문서(D2) · 올리기 · 줄).
 // 파일을 끌어다 놓으면 지금 폴더에 올라가고, 같은 이름이면 새 버전으로 올릴지 묻는다.
 // 고른 폴더(?folder=) · 연 파일(?file=) · 휴지통(?trash=1)은 주소에 둔다 (뒤로 가기가 그것만 닫게)
 export function DrivePanel({
@@ -43,7 +45,7 @@ export function DrivePanel({
   const act = useAction();
   const reload = () => Promise.all([list.reload(), tree.reload()]);
   const uploads = useDriveUpload(tree.data?.fileMaxBytes ?? null, reload);
-  const [editing, setEditing] = useState<DriveEditing | typeof NEW>(null);
+  const [editing, setEditing] = useState<DriveEditing | Adding>(null);
   const [dragging, setDragging] = useState(false);
   /** 이 화면에서 연 파일이면 닫기는 뒤로, 주소로 바로 들어왔으면 바꿔치기 */
   const [openedHere, setOpenedHere] = useState(false);
@@ -52,7 +54,7 @@ export function DrivePanel({
   const here = list.data;
   const folderHref = folderId ? `${DRIVE_HREF}?folder=${folderId}` : DRIVE_HREF;
 
-  function edit(next: DriveEditing | typeof NEW) {
+  function edit(next: DriveEditing | Adding) {
     act.clear();
     setEditing(next);
   }
@@ -63,6 +65,17 @@ export function DrivePanel({
       () => api<DriveFolder>('POST', '/api/drive/folders', { requestId, parentId: folderId, name }),
       { done: `${name} 폴더 추가`, reload },
     );
+    return reply?.ok === true;
+  }
+
+  /** 새 문서 (D2): 만들면 바로 편집기로 연다 */
+  async function createDoc(name: string, requestId: string) {
+    const reply = await act.run(
+      NEW_DOC,
+      () => api<DriveFile>('POST', '/api/drive/docs', { requestId, folderId, name }),
+      { done: `${name} 문서 추가`, reload },
+    );
+    if (reply?.ok) openFile(reply.data.id);
     return reply?.ok === true;
   }
 
@@ -167,6 +180,9 @@ export function DrivePanel({
               <button type="button" className="ghost small" onClick={() => edit(NEW)}>
                 새 폴더
               </button>
+              <button type="button" className="ghost small" onClick={() => edit(NEW_DOC)}>
+                새 문서
+              </button>
               <button
                 type="button"
                 className="cta small"
@@ -188,11 +204,12 @@ export function DrivePanel({
               />
             </div>
           </header>
-          {editing === NEW && (
-            <NewFolder
-              busy={act.busy === NEW}
+          {(editing === NEW || editing === NEW_DOC) && (
+            <NewName
+              key={editing}
+              busy={act.busy === editing}
               problem={act.problem}
-              onSubmit={createFolder}
+              onSubmit={editing === NEW ? createFolder : createDoc}
               onClose={() => edit(null)}
             />
           )}
@@ -209,7 +226,7 @@ export function DrivePanel({
             <DriveRows
               folders={here.folders}
               files={here.files}
-              editing={editing === NEW ? null : editing}
+              editing={editing === NEW || editing === NEW_DOC ? null : editing}
               placesFor={(t) =>
                 placesOf(folders, t.kind === 'folder' ? underOf(folders, t.row.id) : new Set())
               }
@@ -228,8 +245,8 @@ export function DrivePanel({
   );
 }
 
-/** 새 폴더: 같은 이름을 다시 보내면 같은 requestId (응답을 놓쳐 다시 눌러도 하나), 이름을 바꾸면 새 requestId */
-function NewFolder({
+/** 새 폴더 · 새 문서: 같은 이름을 다시 보내면 같은 requestId (응답을 놓쳐 다시 눌러도 하나), 이름을 바꾸면 새 requestId */
+function NewName({
   busy,
   problem,
   onSubmit,

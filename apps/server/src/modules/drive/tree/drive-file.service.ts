@@ -12,7 +12,13 @@ import {
   TooLarge,
   type VersionInput,
 } from '../../platform';
-import type { EditPlaceInput, ReviseFileInput, UploadFileInput } from './drive.input';
+import type {
+  CreateDocInput,
+  EditPlaceInput,
+  ReviseFileInput,
+  SaveDocInput,
+  UploadFileInput,
+} from './drive.input';
 import { DrivePolicy } from './drive.policy';
 import type { DriveFileView } from './drive.view';
 import { DriveFile } from './drive-file';
@@ -21,7 +27,7 @@ import { DriveFolderRepository } from './drive-folder.repository';
 
 // 파일 쓰기 (파일 D1, 2026-12-11). 관리자만. 올리기는 트랜잭션 밖에서 흘려 저장하고(BlobStore.saveStream),
 // 짧은 트랜잭션의 공간 잠금 안에서 자리 · 이름 겹침 · 한도를 본 뒤 줄과 버전을 남긴다.
-// 줄을 만들지 못한 파일은 아무도 쓰지 않는 파일로 남아 BlobSweepJob이 지운다
+// 줄을 만들지 못한 파일은 아무도 쓰지 않는 파일로 남아 BlobSweepJob이 지운다. 문서(D2)는 본문을 버전 줄에 쌓는다
 @Injectable()
 export class DriveFileService extends EntityService<DriveFile> {
   constructor(
@@ -66,6 +72,36 @@ export class DriveFileService extends EntityService<DriveFile> {
       await repo.keep(file, DriveFile.OWNER, now);
       return file.view();
     });
+  }
+
+  /** 빈 문서 (D2). 같은 requestId는 처음 것, 같은 폴더의 같은 이름은 409 name_taken */
+  createDoc(actor: Actor, req: CreateDocInput): Promise<DriveFileView> {
+    actor.assertOwner();
+    const spaceId = actor.requireSpace();
+    const name = DrivePolicy.nameOf(req.name);
+    return this.transaction(async (tx) => {
+      const repo = this.store(tx);
+      const folders = new DriveFolderRepository(tx);
+      await folders.lockSpace(spaceId);
+      const sent = await repo.sent(spaceId, req.requestId);
+      if (sent) {
+        sent.assertResentDoc(req.folderId, name);
+        return sent.view();
+      }
+      if (req.folderId !== null) DrivePolicy.aliveIds(await folders.chain(spaceId, req.folderId));
+      await this.assertFree(repo, spaceId, req.folderId, name, null);
+      const now = new Date();
+      const file = DriveFile.write(spaceId, req.requestId, req.folderId, name, now);
+      await repo.keep(file, DriveFile.OWNER, now);
+      return file.view();
+    });
+  }
+
+  /** 문서의 새 버전 (본 version, D2 "버전 저장") */
+  saveDoc(actor: Actor, req: SaveDocInput): Promise<DriveFileView> {
+    return this.write(actor, req, async (_repo, _folders, file) =>
+      file.saveDoc(req.body, req.note, new Date()),
+    );
   }
 
   /** 새 버전 (본 version). 이름은 그대로 */

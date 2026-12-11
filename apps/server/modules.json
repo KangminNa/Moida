@@ -62,7 +62,7 @@
       "dependsOn": ["platform"],
       "schemas": ["drive"],
       "registries": {
-        "provides": [],
+        "provides": ["collab-docs"],
         "asks": []
       }
     },

@@ -111,6 +111,57 @@ export class UploadFileInput extends BaseRequest {
   }
 }
 
+/** POST api/drive/docs { requestId, folderId?, name } (빈 문서, D2) */
+export class CreateDocInput extends BaseRequest {
+  private constructor(
+    readonly requestId: string,
+    readonly folderId: string | null,
+    readonly name: string,
+  ) {
+    super();
+  }
+
+  static from(raw: unknown): CreateDocInput {
+    return BaseRequest.read(
+      raw,
+      (f) =>
+        new CreateDocInput(
+          f.requestId(),
+          placeOf(f, 'folderId'),
+          f.text('name', DrivePolicy.NAME_MAX * 2),
+        ),
+    );
+  }
+}
+
+/** POST api/drive/files/:id/doc-revisions { version, body, note? } (본문은 비어도 된다, 크기는 엔티티가 본다) */
+export class SaveDocInput extends BaseRequest {
+  private static readonly NOTE_MAX = 300;
+
+  private constructor(
+    readonly id: string,
+    readonly version: number,
+    readonly body: string,
+    readonly note: string | null,
+  ) {
+    super();
+  }
+
+  static from(id: string, raw: unknown): SaveDocInput {
+    const body = (raw as Record<string, unknown> | null)?.body;
+    return BaseRequest.read(
+      { ...(raw as object), id },
+      (f) =>
+        new SaveDocInput(
+          f.uuid('id'),
+          f.version(),
+          body === '' ? '' : f.text('body', DrivePolicy.DOC_MAX),
+          f.optionalText('note', SaveDocInput.NOTE_MAX)?.trim() || null,
+        ),
+    );
+  }
+}
+
 /** POST api/drive/files/:id/revisions?version= (본문은 파일 그대로) */
 export class ReviseFileInput extends BaseRequest {
   private constructor(

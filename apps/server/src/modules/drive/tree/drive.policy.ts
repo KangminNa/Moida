@@ -7,6 +7,10 @@ import { FileSniff, NotFound, RuleViolation } from '../../platform';
 export class DrivePolicy {
   static readonly NAME_MAX = 120;
   static readonly DEPTH_MAX = 8;
+  /** 문서 본문(md)의 한도: JSON 본문 한도(512KB) 안에 들어가게 (파일 D2) */
+  static readonly DOC_MAX = 480 * 1024;
+  /** 문서의 형식 */
+  static readonly DOC_MIME = 'text/markdown';
   static readonly FILE_MAX = 100 * 1024 * 1024;
   static readonly OCTET = 'application/octet-stream';
   private static readonly GB = 1024 * 1024 * 1024;
@@ -98,6 +102,11 @@ export class DrivePolicy {
   static mimeOf(name: string, sniffed: string | null): string {
     if (sniffed !== null && sniffed !== FileSniff.ZIP) return sniffed;
     return DrivePolicy.BY_EXTENSION[DrivePolicy.extension(name)] ?? sniffed ?? DrivePolicy.OCTET;
+  }
+
+  /** 문서를 내려받을 이름: 끝이 .md가 아니면 붙인다 */
+  static docFileName(name: string): string {
+    return /\.md$/i.test(name) ? name : `${name}.md`;
   }
 
   /** 미리 보기(inline)를 열어도 되는 형식인가 */

@@ -1,7 +1,10 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { BlobStore, EventCatalog } from '../platform';
 import { DriveArchiveQuery } from './archive/drive-archive.query';
+import { DocDraftQuery } from './doc/doc-draft.query';
+import { DocDraftService } from './doc/doc-draft.service';
 import events from './drive.events.json';
+import { DriveCollab } from './drive-collab';
 import { DriveController } from './tree/drive.api';
 import { DrivePolicy } from './tree/drive.policy';
 import { DriveQuery } from './tree/drive.query';
@@ -9,7 +12,7 @@ import { DriveFileController } from './tree/drive-file.api';
 import { DriveFileService } from './tree/drive-file.service';
 import { DriveFolderService } from './tree/drive-folder.service';
 
-// 파일 (2026-12-11 D1, docs/기획서.md 결정): 관리자의 폴더 · 파일. 원본은 Moida이고 버전을 쌓는다.
+// 파일 (2026-12-11 D1 · D2, docs/기획서.md 결정): 관리자의 폴더 · 파일 · 문서. 원본은 Moida이고 버전을 쌓는다.
 // 프로젝트와는 id로만 잇는다 (drive는 task를 가져오지 않는다). 공간 한도는 MOIDA_DRIVE_MAX_GB · MOIDA_DISK_RESERVE_GB (DrivePolicy.fromEnv)
 @Module({
   providers: [
@@ -18,6 +21,9 @@ import { DriveFolderService } from './tree/drive-folder.service';
     DriveFolderService,
     DriveFileService,
     DriveArchiveQuery,
+    DocDraftQuery,
+    DocDraftService,
+    DriveCollab,
   ],
   controllers: [DriveController, DriveFileController],
 })

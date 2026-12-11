@@ -1,16 +1,24 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { type Actor, CurrentActor, VersionInput } from '../../platform';
-import { CreateFolderInput, DriveListInput, EditPlaceInput } from './drive.input';
+import { CreateDocInput, CreateFolderInput, DriveListInput, EditPlaceInput } from './drive.input';
 import { DriveQuery } from './drive.query';
-import type { DriveFolderView, DriveListView, DriveTrashView, DriveTreeView } from './drive.view';
+import type {
+  DriveFileView,
+  DriveFolderView,
+  DriveListView,
+  DriveTrashView,
+  DriveTreeView,
+} from './drive.view';
+import { DriveFileService } from './drive-file.service';
 import { DriveFolderService } from './drive-folder.service';
 
-// 파일 D1 (2026-12-11, 관리자만): 폴더 안 보기 · 나무 · 휴지통과 폴더 쓰기. Input → Service·Query 메서드 하나 → View
+// 파일 D1 (2026-12-11, 관리자만): 폴더 안 보기 · 나무 · 휴지통과 폴더 쓰기, D2 새 문서. Input → Service·Query 메서드 하나 → View
 @Controller('api/drive')
 export class DriveController {
   constructor(
     private readonly query: DriveQuery,
     private readonly folders: DriveFolderService,
+    private readonly files: DriveFileService,
   ) {}
 
   @Get()
@@ -31,6 +39,12 @@ export class DriveController {
   @Post('folders')
   create(@CurrentActor() actor: Actor, @Body() body: unknown): Promise<DriveFolderView> {
     return this.folders.create(actor, CreateFolderInput.from(body));
+  }
+
+  // 파일 D2: 빈 문서 (판 1)
+  @Post('docs')
+  createDoc(@CurrentActor() actor: Actor, @Body() body: unknown): Promise<DriveFileView> {
+    return this.files.createDoc(actor, CreateDocInput.from(body));
   }
 
   @Patch('folders/:id')

@@ -2,7 +2,7 @@
 
 import { api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
-import type { DriveFileDetail, DriveList, DriveTrash, DriveTree } from './types';
+import type { DriveDoc, DriveFileDetail, DriveList, DriveTrash, DriveTree } from './types';
 
 /** 파일 화면이 다시 읽는 신호: 폴더 · 파일이 바뀜 */
 const DRIVE_TOPICS = ['drive.folder.changed', 'drive.file.changed'];
@@ -40,6 +40,15 @@ export function useDriveFile(id: string) {
   return useLiveValue(
     `drive-file:${id}`,
     () => api<DriveFileDetail>('GET', `/api/drive/files/${id}`),
+    DRIVE_TOPICS,
+  );
+}
+
+/** 문서의 마지막 버전 (D2): 본문(md) · 번호 */
+export function useDriveDoc(id: string) {
+  return useLiveValue(
+    `drive-doc:${id}`,
+    () => api<DriveDoc>('GET', `/api/drive/files/${id}/doc`),
     DRIVE_TOPICS,
   );
 }

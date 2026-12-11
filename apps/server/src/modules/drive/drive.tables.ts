@@ -2,6 +2,18 @@
 // 표 하나에 인터페이스 하나. 칼럼 이름은 DB 그대로다.
 // <이름>New는 새 행에 꼭 적어야 하는 칸이고, 나머지는 DB가 채운다.
 
+/** drive.doc_drafts */
+export interface DocDraftRow {
+  id: string;
+  file_id: string;
+  space_id: string;
+  state: Buffer;
+  base_revision: number;
+  version: number;
+  updated_at: Date;
+}
+export type DocDraftNew = Partial<DocDraftRow> & Pick<DocDraftRow, 'id' | 'file_id' | 'space_id' | 'state'>;
+
 /** drive.file_revisions.made_by (값 목록 CHECK) */
 export const FILE_REVISION_MADE_BY = ['owner', 'moda'] as const;
 export type FileRevisionMadeBy = (typeof FILE_REVISION_MADE_BY)[number];
@@ -18,6 +30,7 @@ export interface FileRevisionRow {
   made_by: FileRevisionMadeBy;
   made_by_task: string | null;
   created_at: Date;
+  note: string | null;
 }
 export type FileRevisionNew = Partial<FileRevisionRow> & Pick<FileRevisionRow, 'id' | 'file_id' | 'revision' | 'name' | 'mime' | 'size_bytes' | 'made_by'>;
 

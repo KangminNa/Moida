@@ -18,12 +18,18 @@ import {
   type HttpUpload,
   VersionInput,
 } from '../../platform';
-import { EditPlaceInput, FileContentInput, ReviseFileInput, UploadFileInput } from './drive.input';
+import {
+  EditPlaceInput,
+  FileContentInput,
+  ReviseFileInput,
+  SaveDocInput,
+  UploadFileInput,
+} from './drive.input';
 import { DriveContent, DriveQuery } from './drive.query';
-import type { DriveFileDetailView, DriveFileView } from './drive.view';
+import type { DriveDocView, DriveFileDetailView, DriveFileView } from './drive.view';
 import { DriveFileService } from './drive-file.service';
 
-// 파일 D1 (2026-12-11, 관리자만): 파일 올리기 · 새 버전 · 보기 · 내려받기 · 이름과 자리 · 휴지통.
+// 파일 D1 (2026-12-11, 관리자만): 파일 올리기 · 새 버전 · 보기 · 내려받기 · 이름과 자리 · 휴지통. D2: 문서 읽기 · 버전 저장.
 // 올리기 본문은 파일 그대로 (application/octet-stream), 받는 쪽(BlobStore.saveStream)이 흘려 읽는다
 @Controller('api/drive/files')
 export class DriveFileController {
@@ -66,6 +72,21 @@ export class DriveFileController {
   @Get(':id')
   file(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<DriveFileDetailView> {
     return this.query.file(actor, FileContentInput.from(id, {}));
+  }
+
+  @Get(':id/doc')
+  doc(@CurrentActor() actor: Actor, @Param('id') id: string): Promise<DriveDocView> {
+    return this.query.doc(actor, FileContentInput.from(id, {}));
+  }
+
+  @HttpCode(201)
+  @Post(':id/doc-revisions')
+  saveDoc(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<DriveFileView> {
+    return this.service.saveDoc(actor, SaveDocInput.from(id, body));
   }
 
   @Get(':id/content')

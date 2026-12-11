@@ -1,4 +1,4 @@
-import type { Readable } from 'node:stream';
+import { Readable } from 'node:stream';
 import { Injectable } from '@nestjs/common';
 import {
   type Actor,
@@ -14,6 +14,7 @@ import type { FileRow, FolderRow } from '../drive.tables';
 import type { DriveListInput, FileContentInput } from './drive.input';
 import { DrivePolicy } from './drive.policy';
 import {
+  DriveDocView,
   DriveFileDetailView,
   DriveFileView,
   DriveFolderView,
@@ -147,7 +148,17 @@ export class DriveQuery extends BaseQuery {
     );
   }
 
-  /** 파일의 내용 (rev 없으면 마지막 버전). 미리 보기는 그림 · PDF · 영상만 */
+  /** 문서와 마지막 버전의 본문 (D2, 편집기가 처음 채울 것). 문서가 아니면 422 not_doc */
+  async doc(actor: Actor, req: FileContentInput): Promise<DriveDocView> {
+    actor.assertOwner();
+    const row = await this.fileRow(actor.requireSpace(), req.id);
+    if (row.kind !== 'doc') throw new RuleViolation('문서가 아니에요').because('not_doc');
+    const revision = await this.row(fileRevisions, { file_id: row.id, revision: row.revision });
+    if (!revision) throw new NotFound('버전을 찾을 수 없어요');
+    return new DriveDocView(DriveQuery.fileView(row), revision.body_md ?? '', revision.revision);
+  }
+
+  /** 파일의 내용 (rev 없으면 마지막 버전). 미리 보기는 그림 · PDF · 영상만, 문서는 .md로 내려받는다 */
   async content(actor: Actor, req: FileContentInput): Promise<DriveContent> {
     actor.assertOwner();
     const row = await this.fileRow(actor.requireSpace(), req.id);
@@ -156,10 +167,18 @@ export class DriveQuery extends BaseQuery {
       revision: req.revision ?? row.revision,
     });
     if (!revision) throw new NotFound('버전을 찾을 수 없어요');
-    if (revision.blob_hash === null)
-      throw new RuleViolation('문서는 편집기에서 열어요').because('not_blob');
     if (req.inline && !DrivePolicy.canInline(revision.mime))
       throw new RuleViolation('미리 볼 수 없는 형식이에요. 내려받아 주세요');
+    if (revision.blob_hash === null) {
+      const md = Buffer.from(revision.body_md ?? '', 'utf8');
+      return new DriveContent(
+        DrivePolicy.docFileName(revision.name),
+        `${DrivePolicy.DOC_MIME}; charset=utf-8`,
+        md.byteLength,
+        Readable.from([md]),
+        false,
+      );
+    }
     const stream = await this.blobs.open(revision.blob_hash);
     return new DriveContent(revision.name, revision.mime, revision.size_bytes, stream, req.inline);
   }
@@ -171,6 +190,16 @@ export class DriveQuery extends BaseQuery {
       SELECT DISTINCT blob_hash AS hash FROM drive.file_revisions
        WHERE blob_hash = ANY(${hashes as string[]}::text[])`;
     return rows.map((row) => String(row.hash));
+  }
+
+  /** 같이 쓰기로 열 수 있는 문서인가: 주인만, 휴지통이 아닌 문서이고 위 폴더도 모두 살아 있어야 한다 (아니면 404) */
+  async assertOpenDoc(actor: Actor, fileId: string): Promise<string> {
+    actor.assertOwner();
+    const spaceId = actor.requireSpace();
+    const row = await this.fileRow(spaceId, fileId);
+    if (row.kind !== 'doc' || row.deleted_at !== null) throw new NotFound('문서를 찾을 수 없어요');
+    if (row.folder_id !== null) DrivePolicy.aliveIds(await this.chain(spaceId, row.folder_id));
+    return spaceId;
   }
 
   private async fileRow(spaceId: string, id: string): Promise<FileRow> {

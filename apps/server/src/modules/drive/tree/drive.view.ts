@@ -58,6 +58,7 @@ export class DriveRevisionView {
       mime: r.mime,
       size: r.size_bytes,
       madeBy: r.made_by,
+      note: r.note,
       createdAt: r.created_at.toISOString(),
     };
   }
@@ -72,6 +73,19 @@ export class DriveFileDetailView {
 
   toJSON() {
     return { file: this.file.toJSON(), revisions: this.revisions.map((r) => r.toJSON()) };
+  }
+}
+
+/** GET api/drive/files/:id/doc: 문서와 마지막 버전의 본문(md) · 번호 (D2) */
+export class DriveDocView {
+  constructor(
+    private readonly file: DriveFileView,
+    private readonly body: string,
+    private readonly revision: number,
+  ) {}
+
+  toJSON() {
+    return { file: this.file.toJSON(), body: this.body, revision: this.revision };
   }
 }
 

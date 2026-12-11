@@ -6,6 +6,7 @@ import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client
 // 파일 D1의 파일 (2026-12-11). 보는 사람별: 방문자 · write 기기는 올리기 · 보기 403, 관리자만.
 // 규칙: 같은 폴더의 같은 이름 409 name_taken, 새로 올리면 버전이 쌓이고 지난 버전도 받는다,
 // 미리 보기는 앞부분으로 알아본 그림 · PDF · 영상만, 빈 파일 422, 휴지통 폴더로는 옮기지 못한다(404)
+// 파일 D2 문서: 빈 문서(판 1) · 버전 저장(메모) · 옛 version 409 · 문서 아닌 파일 422 not_doc · 문서에 올리기 422 not_blob · .md 받기 · 480KB 넘음 413
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 읽는 테스트 (모양은 assert가 본다)
 type Json = Record<string, any>;
@@ -178,5 +179,113 @@ describe('파일 D1 파일 (api/drive/files)', () => {
       folderId: target.id,
     });
     assert.equal(blocked.status, 404);
+  });
+});
+
+describe('파일 D2 문서 (api/drive/docs · doc-revisions)', () => {
+  async function newDoc(name: string, requestId = randomUUID()): Promise<ApiResult> {
+    return api.request('POST', '/api/drive/docs', owner, { requestId, name });
+  }
+
+  test('방문자 · write 기기는 403', async () => {
+    const body = { requestId: randomUUID(), name: `문서 ${mark}` };
+    assert.equal(
+      (await api.request('POST', '/api/drive/docs', TestUser.visitor, body)).status,
+      403,
+    );
+    assert.equal(
+      (await api.request('POST', '/api/drive/docs', TestUser.visitor, body, writer)).status,
+      403,
+    );
+    const doc = ok(await newDoc(`남의 눈 ${mark}`), 201);
+    assert.equal((await api.get(`/api/drive/files/${doc.id}/doc`, TestUser.visitor)).status, 403);
+    const save = await api.request(
+      'POST',
+      `/api/drive/files/${doc.id}/doc-revisions`,
+      TestUser.visitor,
+      { version: doc.version, body: 'x' },
+      writer,
+    );
+    assert.equal(save.status, 403);
+  });
+
+  test('새 문서는 판 1의 빈 글 · 같은 requestId는 처음 것 · 같은 이름 409', async () => {
+    const requestId = randomUUID();
+    const doc = ok(await newDoc(`계획 ${mark}`, requestId), 201);
+    assert.equal(doc.kind, 'doc');
+    assert.equal(doc.revision, 1);
+    const again = ok(await newDoc(`계획 ${mark}`, requestId), 201);
+    assert.equal(again.id, doc.id);
+    const reused = await newDoc(`다른 이름 ${mark}`, requestId);
+    assert.equal(reused.status, 409);
+    assert.equal(reused.json().reason, 'request_reused');
+    const taken = await newDoc(`계획 ${mark}`.toUpperCase());
+    assert.equal(taken.status, 409);
+    assert.equal(taken.json().reason, 'name_taken');
+    const read = ok(await api.get(`/api/drive/files/${doc.id}/doc`, owner));
+    assert.equal(read.body, '');
+    assert.equal(read.revision, 1);
+  });
+
+  test('버전 저장은 판을 쌓고, 지난 판도 .md로 받는다 · 옛 version 409', async () => {
+    const doc = ok(await newDoc(`회의록 ${mark}`), 201);
+    const saved = ok(
+      await api.request('POST', `/api/drive/files/${doc.id}/doc-revisions`, owner, {
+        version: doc.version,
+        body: '# 회의\n\n첫 안건',
+        note: '  첫 정리  ',
+      }),
+      201,
+    );
+    assert.equal(saved.revision, 2);
+    const stale = await api.request('POST', `/api/drive/files/${doc.id}/doc-revisions`, owner, {
+      version: doc.version,
+      body: '덮어쓰기',
+    });
+    assert.equal(stale.status, 409);
+    const read = ok(await api.get(`/api/drive/files/${doc.id}/doc`, owner));
+    assert.equal(read.body, '# 회의\n\n첫 안건');
+    assert.equal(read.revision, 2);
+    const detail = ok(await api.get(`/api/drive/files/${doc.id}`, owner));
+    const notes = detail.revisions.map((r: Json) => [r.revision, r.note]);
+    assert.deepEqual(notes.sort(), [
+      [1, null],
+      [2, '첫 정리'],
+    ]);
+    const md = await fetch(`${api.baseUrl}/api/drive/files/${doc.id}/content`, {
+      headers: { cookie: owner.header },
+    });
+    assert.equal(md.status, 200);
+    assert.match(md.headers.get('content-type') ?? '', /^text\/markdown/);
+    assert.match(md.headers.get('content-disposition') ?? '', /\.md/);
+    assert.equal(await md.text(), '# 회의\n\n첫 안건');
+    const first = await fetch(`${api.baseUrl}/api/drive/files/${doc.id}/content?rev=1`, {
+      headers: { cookie: owner.header },
+    });
+    assert.equal(await first.text(), '');
+  });
+
+  test('문서 아닌 파일 422 not_doc · 문서에 올리기 422 not_blob · 너무 길면 413', async () => {
+    const file = await upload(`글자 ${mark}.txt`, '글자');
+    const notDoc = await api.request('POST', `/api/drive/files/${file.id}/doc-revisions`, owner, {
+      version: file.version,
+      body: '글',
+    });
+    assert.equal(notDoc.status, 422);
+    assert.equal(notDoc.json().reason, 'not_doc');
+    assert.equal((await api.get(`/api/drive/files/${file.id}/doc`, owner)).status, 422);
+    const doc = ok(await newDoc(`긴 글 ${mark}`), 201);
+    const blob = await send(
+      `/api/drive/files/${doc.id}/revisions?version=${doc.version}`,
+      Buffer.from('내용'),
+      { cookie: owner.header },
+    );
+    assert.equal(blob.status, 422);
+    assert.equal(((await blob.json()) as Json).reason, 'not_blob');
+    const long = await api.request('POST', `/api/drive/files/${doc.id}/doc-revisions`, owner, {
+      version: doc.version,
+      body: '가'.repeat(165 * 1024),
+    });
+    assert.equal(long.status, 413);
   });
 });
