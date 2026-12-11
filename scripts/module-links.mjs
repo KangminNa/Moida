@@ -16,6 +16,12 @@ const REGISTRIES = {
     all: ['asks', 'capabilities'],
     exposed: ['asks', 'capabilities'],
   },
+  CalendarFeeds: {
+    register: ['provides', 'calendar-feeds'],
+    feeds: ['asks', 'calendar-feeds'],
+    spaces: ['asks', 'calendar-feeds'],
+    brief: ['asks', 'calendar-feeds'],
+  },
   Leases: {
     register: ['provides', 'leases'],
     of: ['asks', 'leases'],

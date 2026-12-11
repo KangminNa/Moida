@@ -1,11 +1,11 @@
-import { RuleViolation } from '../../platform';
+import { RuleViolation, WallClock } from '../../platform';
 
 // 스케줄의 다음 시각과 하루. 크론 라이브러리 없이 세 가지 주기만 계산한다 (2026-11-06 하트비트 결정, 7단계에 스케줄로).
 //   매일: 시간대 기준 정한 시각(분), 고른 요일에만
 //   N시간마다: 시간대 기준 정각 중 시가 N으로 나누어떨어질 때 (4시간마다 → 0·4·8·12·16·20시)
 //   N분마다 (2026-11-20): 시간대 기준 자정부터 N분 간격 (15분마다 → :00 · :15 · :30 · :45). 하루를 나누어떨어뜨리지 않는
 //     간격(예: 7분)은 자정에 다시 맞춘다
-// 시간대는 IANA 이름이고, 오프셋은 JavaScript에 들어 있는 Intl로 그때그때 구한다 (서머타임 포함).
+// 시간대의 벽시계 계산은 platform의 WallClock (2026-12-11, 캘린더와 함께 쓴다).
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 시각 규칙 한 곳. 설정 저장과 에이전트의 깨우기가 함께 쓴다
 export class SchedulePolicy {
   /** 자동화 건강 검사 (2026-11-20): 최근 이만큼이 모두 실패면 레시피를 끈다 */
@@ -23,23 +23,10 @@ export class SchedulePolicy {
   private static readonly MINUTES_PER_DAY = 1440;
   /** N분마다: 서머타임으로 벽시계가 밀려 계산한 분이 맞지 않으면 이만큼 더 본다 */
   private static readonly MINUTES_SLACK = 120;
-  private static readonly WEEKDAYS: Readonly<Record<string, number>> = {
-    Mon: 1,
-    Tue: 2,
-    Wed: 3,
-    Thu: 4,
-    Fri: 5,
-    Sat: 6,
-    Sun: 7,
-  };
 
   /** 알 수 없는 시간대면 RuleViolation */
   static assertTimeZone(timeZone: string): void {
-    try {
-      new Intl.DateTimeFormat('en-US', { timeZone });
-    } catch {
-      throw new RuleViolation(`알 수 없는 시간대예요: ${timeZone}`);
-    }
+    WallClock.assertTimeZone(timeZone);
   }
 
   /** 주기의 간격이 맞는가: N시간마다면 1~24시간, N분마다면 5~720분. 아니면 RuleViolation */
@@ -60,17 +47,17 @@ export class SchedulePolicy {
     timeZone: string,
     after: Date,
   ): Date {
-    const today = SchedulePolicy.local(after, timeZone);
+    const today = WallClock.read(after, timeZone);
     for (let day = 0; day <= SchedulePolicy.DAYS_AHEAD; day++) {
       const date = new Date(Date.UTC(today.year, today.month - 1, today.day + day));
-      const at = SchedulePolicy.instant(
+      const at = WallClock.instant(
         date.getUTCFullYear(),
         date.getUTCMonth() + 1,
         date.getUTCDate(),
         atMinute,
         timeZone,
       );
-      const weekday = SchedulePolicy.local(at, timeZone).weekday;
+      const weekday = WallClock.read(at, timeZone).weekday;
       if (at.getTime() > after.getTime() && weekdays.includes(weekday)) return at;
     }
     throw new RuleViolation('다음 시각을 찾지 못했어요');
@@ -82,7 +69,7 @@ export class SchedulePolicy {
     for (let step = 0; step <= SchedulePolicy.HOURS_AHEAD; step++) {
       // 시간대 오프셋이 30·45분인 곳도 있어 정각은 그 시간대의 정각으로 맞춘다
       const guess = new Date(start + step * SchedulePolicy.HOUR_MS);
-      const local = SchedulePolicy.local(guess, timeZone);
+      const local = WallClock.read(guess, timeZone);
       const at = new Date(guess.getTime() - local.minute * SchedulePolicy.MINUTE_MS);
       if (at.getTime() > after.getTime() && local.hour % everyHours === 0) return at;
     }
@@ -92,7 +79,7 @@ export class SchedulePolicy {
   /** after보다 뒤의 첫 분 중 시간대 기준 하루 중 분(자정부터)이 everyMinutes로 나누어떨어지는 때 */
   static nextMinutely(everyMinutes: number, timeZone: string, after: Date): Date {
     const start = Math.floor(after.getTime() / SchedulePolicy.MINUTE_MS) * SchedulePolicy.MINUTE_MS;
-    const now = SchedulePolicy.local(new Date(start), timeZone);
+    const now = WallClock.read(new Date(start), timeZone);
     const minute = now.hour * 60 + now.minute;
     const next = Math.min(
       SchedulePolicy.MINUTES_PER_DAY,
@@ -100,7 +87,7 @@ export class SchedulePolicy {
     );
     for (let step = next - minute; step <= next - minute + SchedulePolicy.MINUTES_SLACK; step++) {
       const at = new Date(start + step * SchedulePolicy.MINUTE_MS);
-      const local = SchedulePolicy.local(at, timeZone);
+      const local = WallClock.read(at, timeZone);
       if ((local.hour * 60 + local.minute) % everyMinutes === 0) return at;
     }
     throw new RuleViolation('다음 시각을 찾지 못했어요');
@@ -122,52 +109,7 @@ export class SchedulePolicy {
 
   /** 그 순간이 시간대에서 어느 날인가 ("2026-11-06"). 하루 한도를 세는 날 */
   static dayOf(at: Date, timeZone: string): string {
-    const l = SchedulePolicy.local(at, timeZone);
-    return `${l.year}-${String(l.month).padStart(2, '0')}-${String(l.day).padStart(2, '0')}`;
-  }
-
-  /** 그 시간대에서 하루 중 분(atMinute)이 되는 순간. 서머타임으로 없는 시각이면 앞으로 민다 */
-  private static instant(
-    year: number,
-    month: number,
-    day: number,
-    atMinute: number,
-    timeZone: string,
-  ): Date {
-    const wall = Date.UTC(year, month - 1, day, Math.floor(atMinute / 60), atMinute % 60);
-    let guess = wall - SchedulePolicy.offset(new Date(wall), timeZone);
-    guess = wall - SchedulePolicy.offset(new Date(guess), timeZone);
-    return new Date(guess);
-  }
-
-  /** 그 순간의 시간대 오프셋 (밀리초, UTC보다 빠르면 양수) */
-  private static offset(at: Date, timeZone: string): number {
-    const l = SchedulePolicy.local(at, timeZone);
-    const wall = Date.UTC(l.year, l.month - 1, l.day, l.hour, l.minute);
-    return wall - Math.floor(at.getTime() / SchedulePolicy.MINUTE_MS) * SchedulePolicy.MINUTE_MS;
-  }
-
-  /** 그 순간을 시간대의 벽시계로 읽는다 */
-  private static local(at: Date, timeZone: string) {
-    const parts = new Intl.DateTimeFormat('en-US', {
-      timeZone,
-      hourCycle: 'h23',
-      year: 'numeric',
-      month: 'numeric',
-      day: 'numeric',
-      hour: 'numeric',
-      minute: 'numeric',
-      weekday: 'short',
-    }).formatToParts(at);
-    const part = (type: string) => parts.find((p) => p.type === type)?.value ?? '';
-    return {
-      year: Number(part('year')),
-      month: Number(part('month')),
-      day: Number(part('day')),
-      hour: Number(part('hour')),
-      minute: Number(part('minute')),
-      weekday: SchedulePolicy.WEEKDAYS[part('weekday')] ?? 0,
-    };
+    return WallClock.dayOf(at, timeZone);
   }
 
   /** 잇달아 실패했는가: 최근 끝난 FAILING_RUNS번(최근 것부터)이 모두 실패. 관리자가 멈춘 것(취소)은 실패가 아니다 */

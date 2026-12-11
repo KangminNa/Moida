@@ -66,6 +66,9 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   // API 커넥터의 OAuth 돌아오는 곳 (2026-11-29): 같은 규칙
   'GET /api/api-connectors/oauth/callback': 403,
   'GET /api/external-tools/presets': 403,
+  // 캘린더 (C1, 2026-12-11): 기간 없이 부르면 입력 검사가 먼저 (api/schedules/calendar와 같다)
+  'GET /api/calendar': 400,
+  'GET /api/calendar/settings': 403,
   'GET /api/golden': 403,
   'GET /api/notice-settings': 403,
   'GET /api/notifications': 403,

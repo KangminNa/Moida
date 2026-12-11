@@ -1,5 +1,5 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { ProjectRepos, SettingKinds } from '../platform';
+import { CalendarFeeds, ProjectRepos, SettingKinds } from '../platform';
 import { ProjectController } from './project/project.api';
 import { ProjectQuery } from './project/project.query';
 import { ProjectService } from './project/project.service';
@@ -13,12 +13,13 @@ import { ProjectRunService } from './project-run/project-run.service';
 import { ProjectToolController } from './project-tool/project-tool.api';
 import { ProjectToolQuery } from './project-tool/project-tool.query';
 import { ProjectToolService } from './project-tool/project-tool.service';
+import { ScheduleFeedQuery } from './schedule/schedule-feed.query';
 
 // 프로젝트 (docs/운영.md 13.2, P1)를 모듈에 잇는다 (task.module이 길어지지 않게 TaskProfile처럼 따로):
 // 관리자의 콘솔(api/projects), AI의 읽기(MCP projects · project),
 // 프로젝트 대화의 일에 지도 싣기(JobService → next_jobs의 project), 기능 패키지의 저장소 잇기(ProjectRepos),
 // 프로젝트 도구(api/projects/:id/tools · MCP tool_keep · next_jobs의 project_tools, 2026-12-10 B),
-// 끝까지 모드(api/projects/:id/runs · api/project-runs, 2026-12-11)
+// 끝까지 모드(api/projects/:id/runs · api/project-runs, 2026-12-11), 캘린더에 싣는 시각(CalendarFeeds, 2026-12-11)
 @Injectable()
 export class TaskProjects implements OnModuleInit {
   static readonly PROVIDERS = [
@@ -31,6 +32,7 @@ export class TaskProjects implements OnModuleInit {
     ProjectToolService,
     ProjectRunQuery,
     ProjectRunService,
+    ScheduleFeedQuery,
   ] as const;
   static readonly CONTROLLERS = [
     ProjectController,
@@ -43,6 +45,8 @@ export class TaskProjects implements OnModuleInit {
     private readonly query: ProjectQuery,
     private readonly projects: ProjectService,
     private readonly repos: ProjectRepos,
+    private readonly calendar: CalendarFeeds,
+    private readonly feeds: ScheduleFeedQuery,
   ) {}
 
   onModuleInit(): void {
@@ -60,6 +64,12 @@ export class TaskProjects implements OnModuleInit {
       here: (actor) => link.here(actor),
       link: (sql, spaceId, projectId, repoId, replace) =>
         link.link(sql, spaceId, projectId, repoId, replace),
+    });
+    // 캘린더 C1: 자동화의 다음 실행 · 끝까지 모드의 시간 끝을 캘린더 화면 · 아침 알림에
+    this.calendar.register({
+      feeds: (actor, spaceId, from, to) => this.feeds.feeds(actor, spaceId, from, to),
+      spaces: (actor) => this.feeds.spaces(actor),
+      brief: (actor, spaceId) => this.feeds.brief(actor, spaceId),
     });
   }
 }

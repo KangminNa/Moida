@@ -30,6 +30,7 @@
       "schemas": ["task"],
       "registries": {
         "provides": [
+          "calendar-feeds",
           "capabilities",
           "credentials",
           "leases",
@@ -47,6 +48,14 @@
       "registries": {
         "provides": ["collab-docs", "job-rooms", "room-images"],
         "asks": []
+      }
+    },
+    "calendar": {
+      "dependsOn": ["platform"],
+      "schemas": ["calendar"],
+      "registries": {
+        "provides": [],
+        "asks": ["calendar-feeds"]
       }
     },
     "mcp": {

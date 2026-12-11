@@ -72,6 +72,7 @@ export { type EntityStore, TableRepository } from './base/table-repository';
 export { type ToolTextBody, ToolTexts } from './base/tool-texts';
 export { ValueList } from './base/value-list';
 export { VerifyCodes } from './base/verify-codes';
+export { WallClock, type WallTime } from './base/wall-clock';
 export { ZipFile } from './base/zip-file';
 export { ZipLimits, ZipReader } from './base/zip-reader';
 export { type ZipPart, ZipStream } from './base/zip-stream';
@@ -84,6 +85,11 @@ export {
 export { type CapabilityDoor, CapabilityGate } from './capability/capability-gate.policy';
 export { CapabilityRegistry } from './capability/capability-registry';
 export { AgentLogins } from './directory/agent-logins';
+export {
+  type CalendarFeed,
+  type CalendarFeedDesk,
+  CalendarFeeds,
+} from './directory/calendar-feeds';
 export { Credentials } from './directory/credentials';
 export {
   type DesignItem,
