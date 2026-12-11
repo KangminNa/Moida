@@ -90,6 +90,30 @@ export class DriveDocView {
 }
 
 /**
+ * MCP drive_read (D4): 파일 하나의 버전과 그 글. 문서는 md, 글자 파일은 480KB까지 그 글,
+ * 나머지(그림 · PDF · 큰 파일)는 text가 null이고 까닭(reason: not_text · too_large)이 붙는다
+ */
+export class DriveReadView {
+  constructor(
+    private readonly file: DriveFileView,
+    private readonly r: FileRevisionRow,
+    private readonly text: string | null,
+    private readonly reason: 'not_text' | 'too_large' | null,
+  ) {}
+
+  toJSON() {
+    return {
+      file: this.file.toJSON(),
+      revision: this.r.revision,
+      madeBy: this.r.made_by,
+      note: this.r.note,
+      text: this.text,
+      reason: this.reason,
+    };
+  }
+}
+
+/**
  * GET api/drive: 폴더 하나(null = 맨 위)의 안. path는 맨 위부터 그 폴더까지.
  * projectId로 물었는데 그 프로젝트의 폴더가 없으면 missing
  */

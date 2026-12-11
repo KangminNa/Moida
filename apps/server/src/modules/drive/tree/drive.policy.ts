@@ -110,6 +110,11 @@ export class DrivePolicy {
   }
 
   /** 미리 보기(inline)를 열어도 되는 형식인가 */
+  /** AI가 글로 읽을 수 있는 형식인가 (D4 drive_read): text/* · JSON. 나머지는 정보만 */
+  static isText(mime: string): boolean {
+    return mime.startsWith('text/') || mime === 'application/json';
+  }
+
   static canInline(mime: string): boolean {
     return DrivePolicy.INLINE.has(mime);
   }

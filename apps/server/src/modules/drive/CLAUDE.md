@@ -2,7 +2,7 @@
 
 ## 하는 일
 관리자의 파일 (파일 D1, 2026-12-11): 폴더 나무 · 파일 올리기 · 버전 · 휴지통 · 프로젝트 폴더. 원본은 Moida다 (구글 문서 · 시트는 나중에 가져오기 · 내보내기만).
-화면(웹 `admin/drive` · `_drive`, 프로젝트의 `ProjectDriveBox`)은 이 모듈의 길만 부른다. 문서 편집은 D2(2026-12-11), AI 도구(D4)는 아직 없다.
+화면(웹 `admin/drive` · `_drive`, 프로젝트의 `ProjectDriveBox`)은 이 모듈의 길만 부른다. 문서 편집은 D2, AI 도구는 D4(2026-12-11, `DriveTools`를 mcp가 모은다).
 
 ## 소유 데이터
 스키마 `drive`: folders, files, file_revisions(추가만), doc_drafts(덮어씀)
@@ -17,6 +17,8 @@
   형식은 앞부분으로 알아본 것(그림 · PDF · 영상)만 믿고, 나머지는 이름의 확장자 목록(`DrivePolicy.mimeOf`, 미리 보기 되는 형식은 없다). 미리 보기(`inline=1`)는 `canInline`만, 내려줄 때 `nosniff` · `sandbox` CSP
 - 버전: 올릴 때와 새 버전마다 `file_revisions` 한 줄(`DriveFileRepository.keep`). 쓴 양은 이 표의 blob 크기 합
 - 문서 (D2): kind doc 파일. 버전마다 `body_md` · `note`(`DriveFile.write` · `saveDoc`, 본문 480KB 넘으면 413, 문서가 아니면 422 `not_doc`). 받기는 `.md`
+- 도구 (D4, `tree/drive-file.tool.ts`, 작업 토큰만): `drive { folder_id?, project_id?, query? }`(`DriveQuery.find`, query면 살아 있는 것만 이름으로 50개) · `drive_read`(`DriveQuery.read`: 문서 md, text/* · JSON은 480KB까지, 나머지는 정보만 `not_text` · `too_large`) · `drive_put`(`DriveFileService.put`, 편집자 `DriveFile.moda(taskId)`).
+  Moda는 자기가 만든 문서(버전 1의 made_by, `DriveFileRepository.firstMaker`)에만 버전을 더한다: 관리자의 문서는 403 `owner_file`. 프로젝트 폴더가 없으면 404 `no_project_folder`(폴더를 만들지 않는다). 새 문서면 같은 트랜잭션에서 기록 알림 `drive.moda_put`(`DriveNotices`). 지우기 · 옮기기 · 올리기 도구는 없다. 설명은 `drive.tools.ko.json`
 - 쓰는 중 상태 (`doc/`): `DocDraft`(Yjs, 2MB, 덮어씀). 같이 쓰기 문서 `drive:<파일 id>`는 `DriveCollab`이 `CollabHub.registerDocs('drive')`로 연다. 열 때 · 저장할 때마다 `DriveQuery.assertOpenDoc`(관리자 · 살아 있는 문서 · 위 폴더도 살아 있음, 아니면 404). 판은 만들지 않는다
 - 백업 (`archive/`): `DriveArchiveQuery`가 `drive/folders.json`(project_id 비움) · `files.json` · `file_revisions.json` · `drive/files/<sha256>`을 내고, `DriveRestore`가 되살린다(내용의 sha256 · 빠진 파일을 본다). `doc_drafts`는 싣지 않는다
 
@@ -27,9 +29,9 @@
 없음
 
 ## 써도 되는 모듈
-platform (`BlobStore`, `ArchiveQuery`, `CollabHub`)
+platform (`BlobStore`, `ArchiveQuery`, `CollabHub`, `Notices`)
 
 ## 지켜야 할 것
-- 모든 길은 `assertOwner()`. write 기기 · 작업 토큰은 닿지 않는다 (AI 도구는 D4에서 따로 승인)
+- 관리 길(`api/drive*`)은 `assertOwner()`, 도구는 `AgentActor.require`. write 기기는 닿지 않는다
 - 블롭 칸(`files.blob_hash` · `file_revisions.blob_hash`)은 `BlobStore.registerUse`에 등록한다: 쓰는 곳을 모르면 청소가 지운다
 - 버전 표는 트리거가 UPDATE · DELETE를 막는다. 고치는 일은 새 줄로

@@ -1,5 +1,6 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { CalendarTools } from '../calendar';
+import { DriveTools } from '../drive';
 import {
   type BaseTool,
   CapabilityRegistry,
@@ -38,13 +39,20 @@ export class McpToolbox implements OnApplicationBootstrap {
     task: TaskTools,
     workshop: WorkshopTools,
     calendar: CalendarTools,
+    drive: DriveTools,
     private readonly registry: PluginRegistry,
     private readonly packages: PackageService,
     private readonly capabilities: CapabilityRegistry,
     private readonly caller: CapabilityService,
   ) {
-    this.tools = [...vault.tools, ...task.tools, ...workshop.tools, ...calendar.tools];
-    this.texts = ToolTexts.of(vault.texts, task.texts, workshop.texts, calendar.texts);
+    this.tools = [
+      ...vault.tools,
+      ...task.tools,
+      ...workshop.tools,
+      ...calendar.tools,
+      ...drive.tools,
+    ];
+    this.texts = ToolTexts.of(vault.texts, task.texts, workshop.texts, calendar.texts, drive.texts);
   }
 
   onApplicationBootstrap(): void {

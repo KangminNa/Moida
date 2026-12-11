@@ -30,6 +30,31 @@ export class DriveListInput extends BaseRequest {
   }
 }
 
+/** MCP drive { folder_id?, project_id?, query? } (D4). query가 있으면 자리 대신 이름으로 찾는다 */
+export class DriveFindInput extends BaseRequest {
+  static readonly QUERY_MAX = 100;
+
+  private constructor(
+    readonly place: DriveListInput,
+    readonly query: string | null,
+  ) {
+    super();
+  }
+
+  static fromTool(raw: unknown): DriveFindInput {
+    const r = (raw ?? {}) as Record<string, unknown>;
+    const place = DriveListInput.from({ folderId: r.folder_id, projectId: r.project_id });
+    return BaseRequest.read(
+      { query: r.query },
+      (f) =>
+        new DriveFindInput(
+          place,
+          f.optionalText('query', DriveFindInput.QUERY_MAX)?.trim() || null,
+        ),
+    );
+  }
+}
+
 /** POST api/drive/folders { requestId, parentId?, name, projectId? }. 같은 requestId는 처음 만든 것 */
 export class CreateFolderInput extends BaseRequest {
   private constructor(
@@ -136,7 +161,8 @@ export class CreateDocInput extends BaseRequest {
 
 /** POST api/drive/files/:id/doc-revisions { version, body, note? } (본문은 비어도 된다, 크기는 엔티티가 본다) */
 export class SaveDocInput extends BaseRequest {
-  private static readonly NOTE_MAX = 300;
+  /** 바꾼 것 한 줄의 한도 (표의 CHECK와 같다) */
+  static readonly NOTE_MAX = 300;
 
   private constructor(
     readonly id: string,
@@ -202,5 +228,51 @@ export class FileContentInput extends BaseRequest {
           raw.inline === '1',
         ),
     );
+  }
+
+  /** MCP drive_read { file_id, revision? } (D4) */
+  static fromTool(raw: unknown): FileContentInput {
+    const r = (raw ?? {}) as Record<string, unknown>;
+    return BaseRequest.read(
+      { id: r.file_id, rev: r.revision ?? null },
+      (f) => new FileContentInput(f.uuid('id'), f.optionalInteger('rev', 1, 2_147_483_647), false),
+    );
+  }
+}
+
+/**
+ * MCP drive_put (D4): file_id가 없으면 새 문서(name 필수, folder_id · project_id로 자리), 있으면 그 문서에 새 버전(base_version 필수).
+ * 본문은 비어도 된다 (크기는 엔티티가 본다)
+ */
+export class PutDocInput extends BaseRequest {
+  private constructor(
+    readonly requestId: string,
+    readonly target: { id: string; version: number } | null,
+    readonly place: DriveListInput,
+    readonly name: string | null,
+    readonly body: string,
+    readonly note: string | null,
+  ) {
+    super();
+  }
+
+  static fromTool(raw: unknown): PutDocInput {
+    const r = (raw ?? {}) as Record<string, unknown>;
+    const place = DriveListInput.from({ folderId: r.folder_id, projectId: r.project_id });
+    const fields = {
+      requestId: r.request_id,
+      id: r.file_id,
+      version: r.base_version,
+      name: r.name,
+      body: r.body,
+      note: r.note,
+    };
+    return BaseRequest.read(fields, (f) => {
+      const body = r.body === '' ? '' : f.text('body', DrivePolicy.DOC_MAX);
+      const note = f.optionalText('note', SaveDocInput.NOTE_MAX)?.trim() || null;
+      const target = r.file_id === undefined ? null : { id: f.uuid('id'), version: f.version() };
+      const name = target === null ? f.text('name', DrivePolicy.NAME_MAX * 2) : null;
+      return new PutDocInput(f.requestId(), target, place, name, body, note);
+    });
   }
 }

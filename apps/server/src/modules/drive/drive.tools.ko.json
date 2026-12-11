@@ -1,0 +1,30 @@
+{
+  "drive": {
+    "description": "관리자의 파일(폴더 · 파일 · 문서)을 본다. 비우면 맨 위 폴더, folder_id면 그 폴더, project_id면 그 프로젝트의 폴더(없으면 missing: true)의 안. query를 주면 자리 대신 살아 있는 폴더 · 파일을 이름으로 찾는다(새것부터 50개). 휴지통의 것은 보이지 않는다. 파일 내용은 drive_read로 읽는다.",
+    "input": {
+      "folder_id": "볼 폴더 id (drive의 folders[].id). 비우면 맨 위",
+      "project_id": "그 프로젝트의 폴더를 본다 (folder_id 대신)",
+      "query": "이름에 이 말이 든 폴더 · 파일을 찾는다 (대소문자 없이, 100자까지)"
+    }
+  },
+  "drive_read": {
+    "description": "파일 하나의 내용을 읽는다. 문서(kind doc)는 md 본문, txt · md · csv · json 같은 글자 파일은 480KB까지 그 글을 text로 준다. 그림 · PDF · 영상 · 큰 파일은 text가 null이고 reason(not_text · too_large)이 붙는다(정보만). revision을 비우면 마지막 버전. 휴지통의 파일은 not_found.",
+    "input": {
+      "file_id": "읽을 파일 id (drive의 files[].id)",
+      "revision": "읽을 버전 번호. 비우면 마지막 버전"
+    }
+  },
+  "drive_put": {
+    "description": "관리자의 파일에 문서(md)를 만들거나, Moda가 만든 문서에 새 버전을 더한다. file_id가 없으면 새 문서(name · body 필수, 자리는 folder_id나 project_id, 비우면 맨 위)이고 관리자에게 기록 알림이 한 줄 남는다. file_id가 있으면 새 버전(base_version · body 필수, 앞 버전은 그대로 남는다). 관리자가 만든 문서는 고치지 못한다(owner_file): 고칠 안은 새 문서 \"<이름> · Moda 안\"으로 만들고 답에서 관리자에게 알린다. 지우기 · 옮기기 · 이름 바꾸기 · 폴더 만들기 · 파일 올리기 도구는 없다. 본문은 480KB(UTF-8)까지(too_large). 같은 자리에 같은 이름이 있으면 name_taken, 프로젝트 폴더가 없으면 no_project_folder.",
+    "input": {
+      "request_id": "요청마다 새로 만드는 값. 같은 값으로 다시 보내면 처음 만든 문서를 돌려준다 (이름 · 자리가 다르면 request_reused)",
+      "file_id": "새 버전을 더할 문서 id. 비우면 새 문서를 만든다",
+      "base_version": "새 버전을 더할 때 읽은 version (drive의 files[].version). 그 사이 바뀌었으면 stale로 막힌다",
+      "folder_id": "새 문서를 둘 폴더 id. 비우면 맨 위",
+      "project_id": "새 문서를 그 프로젝트의 폴더에 둔다 (folder_id 대신)",
+      "name": "새 문서의 이름 (120자까지, / 없이). 받을 때는 .md가 붙는다",
+      "body": "문서 본문 (마크다운)",
+      "note": "이 버전에서 바꾼 것 한 줄 (300자까지)"
+    }
+  }
+}
