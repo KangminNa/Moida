@@ -1,0 +1,135 @@
+import type { FileRevisionRow, FileRow, FolderRow } from '../drive.tables';
+
+// 파일 D1 (2026-12-11)의 응답 모양. 관리자만 본다
+
+export class DriveFolderView {
+  constructor(private readonly r: FolderRow) {}
+
+  toJSON() {
+    const r = this.r;
+    return {
+      id: r.id,
+      parentId: r.parent_id,
+      name: r.name,
+      projectId: r.project_id,
+      version: r.version,
+      deletedAt: r.deleted_at?.toISOString() ?? null,
+      createdAt: r.created_at.toISOString(),
+      updatedAt: r.updated_at.toISOString(),
+    };
+  }
+}
+
+export class DriveFileView {
+  constructor(
+    private readonly r: FileRow,
+    /** 미리 보기(새 탭)로 열 수 있는가 (DrivePolicy.canInline) */
+    private readonly inline: boolean,
+  ) {}
+
+  toJSON() {
+    const r = this.r;
+    return {
+      id: r.id,
+      folderId: r.folder_id,
+      name: r.name,
+      kind: r.kind,
+      mime: r.mime,
+      size: r.size_bytes,
+      canInline: this.inline,
+      revision: r.revision,
+      version: r.version,
+      deletedAt: r.deleted_at?.toISOString() ?? null,
+      createdAt: r.created_at.toISOString(),
+      updatedAt: r.updated_at.toISOString(),
+    };
+  }
+}
+
+/** 파일의 버전 한 줄 (내용 없이) */
+export class DriveRevisionView {
+  constructor(private readonly r: FileRevisionRow) {}
+
+  toJSON() {
+    const r = this.r;
+    return {
+      revision: r.revision,
+      name: r.name,
+      mime: r.mime,
+      size: r.size_bytes,
+      madeBy: r.made_by,
+      createdAt: r.created_at.toISOString(),
+    };
+  }
+}
+
+/** GET api/drive/files/:id: 파일과 모든 버전(새것부터) */
+export class DriveFileDetailView {
+  constructor(
+    private readonly file: DriveFileView,
+    private readonly revisions: readonly DriveRevisionView[],
+  ) {}
+
+  toJSON() {
+    return { file: this.file.toJSON(), revisions: this.revisions.map((r) => r.toJSON()) };
+  }
+}
+
+/**
+ * GET api/drive: 폴더 하나(null = 맨 위)의 안. path는 맨 위부터 그 폴더까지.
+ * projectId로 물었는데 그 프로젝트의 폴더가 없으면 missing
+ */
+export class DriveListView {
+  constructor(
+    private readonly folder: FolderRow | null,
+    private readonly path: readonly FolderRow[],
+    private readonly folders: readonly DriveFolderView[],
+    private readonly files: readonly DriveFileView[],
+    private readonly missing: boolean,
+  ) {}
+
+  toJSON() {
+    return {
+      folder: this.folder === null ? null : new DriveFolderView(this.folder).toJSON(),
+      path: this.path.map((f) => ({ id: f.id, name: f.name })),
+      folders: this.folders.map((f) => f.toJSON()),
+      files: this.files.map((f) => f.toJSON()),
+      missing: this.missing,
+    };
+  }
+}
+
+/** GET api/drive/folders: 보이는 폴더 모두(나무를 그린다)와 쓴 양 · 한도 · 파일 하나의 한도 */
+export class DriveTreeView {
+  constructor(
+    private readonly folders: readonly DriveFolderView[],
+    private readonly usedBytes: number,
+    private readonly maxBytes: number,
+    /** 파일 하나의 한도: 화면이 올리기 전에 막고 적는다 */
+    private readonly fileMaxBytes: number,
+  ) {}
+
+  toJSON() {
+    return {
+      folders: this.folders.map((f) => f.toJSON()),
+      usedBytes: this.usedBytes,
+      maxBytes: this.maxBytes,
+      fileMaxBytes: this.fileMaxBytes,
+    };
+  }
+}
+
+/** GET api/drive/trash: 휴지통에 보낸 폴더 · 파일 (보낸 순서, 새것부터) */
+export class DriveTrashView {
+  constructor(
+    private readonly folders: readonly DriveFolderView[],
+    private readonly files: readonly DriveFileView[],
+  ) {}
+
+  toJSON() {
+    return {
+      folders: this.folders.map((f) => f.toJSON()),
+      files: this.files.map((f) => f.toJSON()),
+    };
+  }
+}

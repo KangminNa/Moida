@@ -16,6 +16,7 @@ import { PROJECTS_HREF, ROOMS_HREF } from '../../menu';
 import { type CreateRoomBody, RoomForm } from '../../rooms/RoomForm';
 import { ProjectApiCard } from './ProjectApiCard';
 import { ProjectAutomationLines } from './ProjectAutomationLines';
+import { ProjectDriveBox } from './ProjectDriveBox';
 import { ProjectRoomCard } from './ProjectRoomCard';
 import '../../../_workshop/work.css';
 import './project-work.css';
@@ -27,10 +28,12 @@ const FLOW: readonly Room['kind'][] = ['browser', 'design', 'code', 'video'];
 // 바깥 연결(API) 카드 · "+ 작업 더하기", 아래 자동화 줄. 작업은 workshop(api/rooms/board), 지금 하는 일은 task(activity)가 읽는다
 export function ProjectWorkPanel({
   projectId,
+  projectName,
   hasRepo,
   open,
 }: {
   projectId: string;
+  projectName: string;
   hasRepo: boolean;
   open: boolean;
 }) {
@@ -137,6 +140,7 @@ export function ProjectWorkPanel({
         </ul>
       )}
       <ProjectAutomationLines projectId={projectId} />
+      <ProjectDriveBox projectId={projectId} projectName={projectName} open={open} />
       {!hasRepo && (
         <p className="note">
           코드 작업은 저장소를 이은 프로젝트에서 열어요 · <Link href={`?tab=setup`}>설정</Link>

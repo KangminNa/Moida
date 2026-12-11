@@ -21,7 +21,7 @@ DB는 [docs/테이블설계.md](docs/테이블설계.md), 서버 코드 구조�
 쓰지 않는 패키지·폴더·설정을 미리 만들지 않는다. 필요해지는 단계에서 추가한다. 메뉴도 기능이 생길 때 더한다.
 
 ```
-apps/server/   NestJS. src/modules/<모듈>/ (platform · account · vault · task · workshop · calendar · mcp), 지도는 modules.json
+apps/server/   NestJS. src/modules/<모듈>/ (platform · account · vault · task · workshop · calendar · drive · mcp), 지도는 modules.json
                모듈마다 CLAUDE.md에 그 모듈의 규칙이 있다
 apps/web/      Next.js (App Router). app/(blog)/ 공개 화면, app/admin/<메뉴>/ 콘솔, app/_task/ 작업·결재·에이전트 공용
 apps/runner/   러너. 서버에서 일을 빌려 AI CLI로 처리한다. MCP로만 서버와 이야기하고 DB에 닿지 않는다 (서버 러너의 첫 연결만 REST)
@@ -111,7 +111,7 @@ docs/          기획 문서 (운영(Moida 2 설계 원본) · 기획서 · 서�
 - 주석과 사용자에게 보이는 문구는 한국어. 식별자는 영어.
 - 화면에 보이는 문구(웹, 화면에 뜨는 서버 오류)는 주어 없이 짧게 쓴다. 예: "이 계정이 블로그의 주인이에요" ✗ → "test1234로 로그인했어요" ✓, "설치 코드가 맞지 않아요" ✗ → "맞지 않는 설치 코드예요" ✓
 - 화면 용어는 제품에서 흔히 쓰는 말로 쓴다 (대화, 승인, 에이전트, 보관함, 러너, MCP, API, 스크랩, 스케줄, 사이트, 초안). 대표는 "Moda 에이전트", 그 아래는 "<역할> 에이전트"이고 "일꾼"이라고 쓰지 않는다 (2026-12-02, docs/운영.md D15). 비유를 쓰지 않는다. 화면에서는 "결재" 대신 "승인"이라고 쓴다.
-- 디자인은 테마 B (기획서 결정 2026-11-16): 중립 회색 + 강조색 하나(`--accent`, 주 동작에만) + 빨강(`--danger`, 배지 · 실패에만). 토큰은 `globals.css`에만 두고, 단추 · 칩 · 입력은 테두리 없이 칠한 면, 떠 있는 층은 그림자(`--float-*`). 글꼴은 Pretendard, 아이콘은 선 아이콘(`_ui/Icon.tsx`). Moda 에이전트의 얼굴은 "O.D"(O와 D 사이 점, `_ui/ModaFace.tsx`, 2026-12-07). 콘솔 · 공통 도메인의 소개 화면은 C안(2026-12-08: 남색 기운 바탕 · 흰 카드 24px · 굵은 머리, 소개는 `(blog)/Intro.tsx`). 콘솔은 화면 아래 가운데에 떠 있는 반투명 독(대화 · 프로젝트 · 승인 · 캘린더 · 브라우저, 끝에 알림 · 설정. Penpot은 프로젝트의 디자인 작업에서 연다, 2026-12-09. 캘린더는 2026-12-11 C2)과 화면을 채우는 창(설정만 옆 칸 + 카드)이다 (`admin/menu.tsx`의 `DOCK`). 첫 화면 `/admin`은 큰 O.D · 입력 · 최근 대화 · 프로젝트 카드(`admin/chats/HomePanel.tsx`), 대화는 `/admin/chats/<id>`(머리에 "프로젝트로 열기"), 프로젝트는 흐름 · 작업 카드 · 자동화 · 오른쪽 Moda 칸(`admin/projects/[id]/ProjectWorkPanel.tsx`, 2026-12-09, docs/작업장.md 19.13)이고, 브라우저 · Penpot 화면은 가운데 화면 + 오른쪽 Moda 칸이다. 설정 옆 칸은 묶음의 나무(`SETTINGS_TREE`, 콘솔 U1 2026-12-06, 보관함은 U4부터 여기)다.
+- 디자인은 테마 B (기획서 결정 2026-11-16): 중립 회색 + 강조색 하나(`--accent`, 주 동작에만) + 빨강(`--danger`, 배지 · 실패에만). 토큰은 `globals.css`에만 두고, 단추 · 칩 · 입력은 테두리 없이 칠한 면, 떠 있는 층은 그림자(`--float-*`). 글꼴은 Pretendard, 아이콘은 선 아이콘(`_ui/Icon.tsx`). Moda 에이전트의 얼굴은 "O.D"(O와 D 사이 점, `_ui/ModaFace.tsx`, 2026-12-07). 콘솔 · 공통 도메인의 소개 화면은 C안(2026-12-08: 남색 기운 바탕 · 흰 카드 24px · 굵은 머리, 소개는 `(blog)/Intro.tsx`). 콘솔은 화면 아래 가운데에 떠 있는 반투명 독(대화 · 프로젝트 · 승인 · 캘린더 · 파일 · 브라우저, 끝에 알림 · 설정. Penpot은 프로젝트의 디자인 작업에서 연다, 2026-12-09. 캘린더는 2026-12-11 C2, 파일은 D1)과 화면을 채우는 창(설정만 옆 칸 + 카드)이다 (`admin/menu.tsx`의 `DOCK`). 첫 화면 `/admin`은 큰 O.D · 입력 · 최근 대화 · 프로젝트 카드(`admin/chats/HomePanel.tsx`), 대화는 `/admin/chats/<id>`(머리에 "프로젝트로 열기"), 프로젝트는 흐름 · 작업 카드 · 자동화 · 오른쪽 Moda 칸(`admin/projects/[id]/ProjectWorkPanel.tsx`, 2026-12-09, docs/작업장.md 19.13)이고, 브라우저 · Penpot 화면은 가운데 화면 + 오른쪽 Moda 칸이다. 설정 옆 칸은 묶음의 나무(`SETTINGS_TREE`, 콘솔 U1 2026-12-06, 보관함은 U4부터 여기)다.
 - 스키마 변경은 새 마이그레이션으로만. 커밋된 마이그레이션은 고치지 않는다 (훅이 막는다).
 
 ## 작업 순서
