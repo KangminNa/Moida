@@ -7,6 +7,9 @@ import { ProjectActivityQuery } from './project/project-activity.query';
 import { ProjectBoardQuery } from './project/project-board.query';
 import { ProjectMapEdit } from './project/project-map-edit';
 import { ProjectRepoLink } from './project/project-repo-link';
+import { ProjectRunController } from './project-run/project-run.api';
+import { ProjectRunQuery } from './project-run/project-run.query';
+import { ProjectRunService } from './project-run/project-run.service';
 import { ProjectToolController } from './project-tool/project-tool.api';
 import { ProjectToolQuery } from './project-tool/project-tool.query';
 import { ProjectToolService } from './project-tool/project-tool.service';
@@ -14,7 +17,8 @@ import { ProjectToolService } from './project-tool/project-tool.service';
 // 프로젝트 (docs/운영.md 13.2, P1)를 모듈에 잇는다 (task.module이 길어지지 않게 TaskProfile처럼 따로):
 // 관리자의 콘솔(api/projects), AI의 읽기(MCP projects · project),
 // 프로젝트 대화의 일에 지도 싣기(JobService → next_jobs의 project), 기능 패키지의 저장소 잇기(ProjectRepos),
-// 프로젝트 도구(api/projects/:id/tools · MCP tool_keep · next_jobs의 project_tools, 2026-12-10 B)
+// 프로젝트 도구(api/projects/:id/tools · MCP tool_keep · next_jobs의 project_tools, 2026-12-10 B),
+// 끝까지 모드(api/projects/:id/runs · api/project-runs, 2026-12-11)
 @Injectable()
 export class TaskProjects implements OnModuleInit {
   static readonly PROVIDERS = [
@@ -25,8 +29,14 @@ export class TaskProjects implements OnModuleInit {
     ProjectService,
     ProjectToolQuery,
     ProjectToolService,
+    ProjectRunQuery,
+    ProjectRunService,
   ] as const;
-  static readonly CONTROLLERS = [ProjectController, ProjectToolController] as const;
+  static readonly CONTROLLERS = [
+    ProjectController,
+    ProjectToolController,
+    ProjectRunController,
+  ] as const;
 
   constructor(
     private readonly kinds: SettingKinds,

@@ -6,6 +6,8 @@ export class WebPageView {
     private readonly text: string,
     private readonly truncated: boolean,
     private readonly contentType: string,
+    /** page: 본문 · shell: 글이 거의 없는 HTML · wall: 로그인 · 사람 확인 화면 (WebWall) */
+    private readonly content: 'page' | 'shell' | 'wall',
     private readonly note: string,
   ) {}
 
@@ -15,6 +17,7 @@ export class WebPageView {
       title: this.title,
       content_type: this.contentType,
       truncated: this.truncated,
+      content: this.content,
       note: this.note,
       text: this.text,
     };

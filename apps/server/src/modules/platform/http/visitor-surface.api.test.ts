@@ -141,6 +141,8 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/design-files/:id/open': 403,
   'GET /api/ext/v1/runs/:id': 401,
   'GET /api/projects/:id/service-keys': 403,
+  'GET /api/projects/:id/runs': 403,
+  'GET /api/project-runs/:id': 403,
   'GET /api/projects/:id/tools': 403,
   'GET /api/projects/:id/tools/:toolId': 400,
   'GET /api/service-keys/:id/runs': 403,

@@ -548,6 +548,46 @@ export interface ProfileNoteRow {
 }
 export type ProfileNoteNew = Partial<ProfileNoteRow> & Pick<ProfileNoteRow, 'id' | 'space_id' | 'block' | 'body' | 'certainty' | 'written_by'>;
 
+/** task.project_run_checks */
+export interface ProjectRunCheckRow {
+  id: string;
+  run_id: string;
+  turn: number;
+  results: unknown;
+  passed: number;
+  created_at: Date;
+}
+export type ProjectRunCheckNew = Partial<ProjectRunCheckRow> & Pick<ProjectRunCheckRow, 'id' | 'run_id' | 'turn' | 'results' | 'passed'>;
+
+/** task.project_runs.status (값 목록 CHECK) */
+export const PROJECT_RUN_STATUS = ['running', 'waiting_human', 'passed', 'stopped'] as const;
+export type ProjectRunStatus = (typeof PROJECT_RUN_STATUS)[number];
+/** task.project_runs.stop_reason (값 목록 CHECK) */
+export const PROJECT_RUN_STOP_REASON = ['budget_hours', 'budget_turns', 'stall', 'human'] as const;
+export type ProjectRunStopReason = (typeof PROJECT_RUN_STOP_REASON)[number];
+/** task.project_runs */
+export interface ProjectRunRow {
+  id: string;
+  space_id: string;
+  project_id: string;
+  chat_id: string;
+  request_id: string;
+  goal: string;
+  done: unknown;
+  budget: unknown;
+  status: ProjectRunStatus;
+  stop_reason: ProjectRunStopReason | null;
+  turns: number;
+  best_passed: number;
+  stalled: number;
+  version: number;
+  started_at: Date;
+  ended_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+}
+export type ProjectRunNew = Partial<ProjectRunRow> & Pick<ProjectRunRow, 'id' | 'space_id' | 'project_id' | 'chat_id' | 'request_id' | 'goal' | 'done' | 'budget' | 'started_at'>;
+
 /** task.project_tool_revisions */
 export interface ProjectToolRevisionRow {
   id: string;
