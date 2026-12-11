@@ -9,7 +9,7 @@
   ],
   "handWrittenLoad": ["apps/web/app/admin/notices/PushBox.tsx"],
   "longFiles": {
-    "apps/runner/src/code-stage.ts": 331,
+    "apps/runner/src/code-stage.ts": 327,
     "apps/runner/src/job-run.ts": 311,
     "apps/server/src/modules/task/task/task.ts": 460
   }

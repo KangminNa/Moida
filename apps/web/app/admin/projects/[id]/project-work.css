@@ -348,3 +348,68 @@ a.room-card:hover {
 .drive-box > header {
   justify-content: space-between;
 }
+
+/* 끝까지 칸 (2026-12-11 R3): 최근 끝까지 모드 한 장 · 조건마다 통과 · 시작 칸 */
+.run-box {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.run-box > header {
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.run-card {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--subtle);
+}
+
+.run-card .row {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.run-goal {
+  white-space: pre-wrap;
+  margin: 0;
+}
+
+.run-checks {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.run-checks li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: baseline;
+}
+
+.run-checks li small {
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.run-checks li.ok b {
+  color: var(--accent);
+}
+
+.run-start .row {
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.run-start input[type="number"] {
+  width: 72px;
+}

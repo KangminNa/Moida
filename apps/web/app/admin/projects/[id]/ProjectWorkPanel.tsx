@@ -18,6 +18,7 @@ import { ProjectApiCard } from './ProjectApiCard';
 import { ProjectAutomationLines } from './ProjectAutomationLines';
 import { ProjectDriveBox } from './ProjectDriveBox';
 import { ProjectRoomCard } from './ProjectRoomCard';
+import { ProjectRunBox } from './ProjectRunBox';
 import '../../../_workshop/work.css';
 import './project-work.css';
 
@@ -139,6 +140,7 @@ export function ProjectWorkPanel({
           )}
         </ul>
       )}
+      <ProjectRunBox projectId={projectId} open={open} />
       <ProjectAutomationLines projectId={projectId} />
       <ProjectDriveBox projectId={projectId} projectName={projectName} open={open} />
       {!hasRepo && (

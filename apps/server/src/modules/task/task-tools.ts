@@ -30,6 +30,7 @@ import {
   ListOutputsTool,
 } from './output/output.tool';
 import { ProjectMapSaveTool, ProjectsTool, ProjectTool } from './project/project.tool';
+import { ProjectRunProposeTool } from './project-run/project-run.tool';
 import { ToolKeepTool } from './project-tool/project-tool.tool';
 import { GetSettingsTool, ProposeSettingTool } from './setting-change/setting-change.tool';
 import { ProposeSkillTool } from './skill-draft/skill-draft.tool';
@@ -85,6 +86,7 @@ export class TaskTools {
     AskBriefTool,
     OfferDraftsTool,
     ProjectOfferTool,
+    ProjectRunProposeTool,
     NoteProgressTool,
     ProposeToolTool,
     FindToolTool,
@@ -142,6 +144,7 @@ export class TaskTools {
     askBrief: AskBriefTool,
     offerDrafts: OfferDraftsTool,
     projectOffer: ProjectOfferTool,
+    projectRunPropose: ProjectRunProposeTool,
     noteProgress: NoteProgressTool,
     proposeTool: ProposeToolTool,
     findTool: FindToolTool,
@@ -195,6 +198,7 @@ export class TaskTools {
       askBrief,
       offerDrafts,
       projectOffer,
+      projectRunPropose,
       noteProgress,
       proposeTool,
       findTool,

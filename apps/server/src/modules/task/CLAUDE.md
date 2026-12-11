@@ -29,7 +29,7 @@
 | `work-item/` | 일감 · 단계(`WorkItemStages`) · 고른 시안 · 설계서(`WorkItemSpec`) |
 | `hook/` | 에이전트 훅 · 막힘 기록 (`HookSet` · `HookRules` · `HookBlock`) |
 | `project-tool/` | 프로젝트 도구: 칸 일이 `tool_keep`으로 남기고 다음 칸 일에 실린다 (`ProjectTool` · `ToolFiles`, 2026-12-10) |
-| `project-run/` | 끝까지 모드: 목표 · 끝 조건 · 회차 넘기기 (`ProjectRun` · `RunCriteria` · `ProjectRunLoop`, 2026-12-11) |
+| `project-run/` | 끝까지 모드: 목표 · 끝 조건 · 회차 넘기기 · 반려 멈춤 (`ProjectRun` · `RunCriteria` · `ProjectRunLoop`) · Moda의 제안(`RunOffer`, MCP `project_run_propose`, 2026-12-11) |
 | `approval/` | 결재(`Approval`) · 같이 하기(`HelpWait`) · 고를 안(`DecisionAsk`) · Moda가 정하는 승인(`ModaApprove`) |
 | `usage/` | 구독 사용률(`PlanUsage`) · 실행 비용(`RunUsage` · `AiPrice` · `RunCost`) |
 | `ai/` | AI 도구 로그인(`AiLogin`) · 엔진 목록(`engines.json`, `Engines`) · 웹 로그인 `ai_signin` |

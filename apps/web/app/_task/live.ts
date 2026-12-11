@@ -24,6 +24,8 @@ import type {
   ProjectActivity,
   ProjectAutomationList,
   ProjectList,
+  ProjectRunDetail,
+  ProjectRunList,
   ProjectToolDetail,
   ProjectToolList,
   Runner,
@@ -96,6 +98,25 @@ export function useProjectActivity(projectId: string) {
 }
 /** 작업공간이 다시 읽는 신호: 일의 상태 · 소식 · 승인 (실행 기록 task.event.added는 걸지 않는다) */
 const ACTIVITY_TOPICS = ['task.task.changed', 'task.chat.updated', 'task.approval.*'];
+
+/** 프로젝트의 끝까지 모드 (2026-12-11): 최근 것부터 */
+export function useProjectRuns(projectId: string) {
+  return useLiveValue(
+    `project-runs:${projectId}`,
+    () => api<ProjectRunList>('GET', `/api/projects/${projectId}/runs`),
+    RUN_TOPICS,
+  );
+}
+
+/** 끝까지 모드 하나와 회차마다 서버가 따진 결과 */
+export function useProjectRun(runId: string) {
+  return useLiveValue(
+    `project-run:${runId}`,
+    () => api<ProjectRunDetail>('GET', `/api/project-runs/${runId}`),
+    RUN_TOPICS,
+  );
+}
+const RUN_TOPICS = ['task.project_run.changed'];
 
 export function useAgents() {
   return useLiveValue('agents', () => api<AgentList>('GET', '/api/agents'), AGENT_TOPICS);

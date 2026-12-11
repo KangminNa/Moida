@@ -10,7 +10,7 @@ import type { PromptTemplates } from '../skill/prompt-templates';
 import { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
 import { ProjectRun, type RunBudget } from './project-run';
-import { ProjectRunRepository } from './project-run.repository';
+import { ProjectRunRepository, type RunCodeResult } from './project-run.repository';
 import { type RunCheckResult, RunCriteria, type RunCriterion } from './run-criteria.policy';
 
 // 끝까지 모드의 회차 넘기기 (2026-12-11, docs/운영.md 13.7): 부르는 쪽의 트랜잭션에서 (ServiceQueue와 같은 방식).
@@ -24,6 +24,7 @@ export class ProjectRunLoop {
     budget_turns: '회차 예산을 다 써서 멈췄어요',
     stall: '나아지지 않아 멈췄어요',
   };
+  private static readonly TESTS_SHOWN = 8;
 
   constructor(private readonly tx: Sql) {}
 
@@ -53,7 +54,13 @@ export class ProjectRunLoop {
       await runs.save(run);
       return false;
     }
-    const facts = { workItems: await runs.workItemsOf(run.projectId), trail };
+    const code = await runs.codeResultsOf(chat.spaceId, chat.id, run.startedAt);
+    const facts = {
+      workItems: await runs.workItemsOf(run.projectId),
+      trail,
+      commands: await runs.commandsOf(run.projectId),
+      checks: code[0]?.checks ?? null,
+    };
     const results = RunCriteria.judge(run.criteria, facts);
     const passed = results.filter((r) => r.ok).length;
     const next = run.judge(passed, results.length, now);
@@ -64,7 +71,7 @@ export class ProjectRunLoop {
       const line = ProjectRunLoop.END_LINE[run.stopReason ?? 'passed'];
       chat.note(
         ChatUpdates.REVIEW,
-        `끝까지 모드: ${line} (${passed}/${results.length})`,
+        `끝까지 모드: ${line} (${passed}/${results.length})${ProjectRunLoop.testsLine(code)}`,
         null,
         chat.partnerId,
         now,
@@ -89,6 +96,19 @@ export class ProjectRunLoop {
     await chats.save(chat);
     await new TaskRepository(this.tx).insertOnce(task);
     return true;
+  }
+
+  /**
+   * 결과 카드를 반려했다 (ChatService.closeByCard, 대화를 잠근 뒤): 도는 끝까지 모드를 멈춘다 (stopped: human).
+   * 고쳐 달라는 카드는 그 말이 다음 회차가 되어 루프가 이어진다
+   */
+  async rejected(chat: Chat, now: Date): Promise<void> {
+    const runs = new ProjectRunRepository(this.tx);
+    const run = await runs.openByChat(chat.spaceId, chat.id, true);
+    if (run === null) return;
+    run.stop(now);
+    await runs.save(run);
+    chat.note(ChatUpdates.REVIEW, '끝까지 모드: 결과를 반려해 멈췄어요', null, chat.partnerId, now);
   }
 
   /** 첫 회차의 메시지 (틀 project-run): 거른 조건과 예산으로 */
@@ -131,6 +151,15 @@ export class ProjectRunLoop {
       turns: String(turns),
       hoursLeft: Math.max(0, hoursLeft).toFixed(1),
     };
+  }
+
+  /** 실행 동안 바뀐 시험 파일 (끝 카드 앞 줄: AI가 시험을 느슨하게 고쳐 통과했는지 사람이 본다) */
+  private static testsLine(code: readonly RunCodeResult[]): string {
+    const tests = RunCriteria.testFiles(code.flatMap((c) => c.files));
+    if (tests.length === 0) return '';
+    const shown = tests.slice(0, ProjectRunLoop.TESTS_SHOWN);
+    const more = tests.length - shown.length;
+    return ` · 바뀐 시험 파일 ${tests.length}개: ${shown.join(', ')}${more > 0 ? ` 외 ${more}개` : ''}`;
   }
 
   /** 이번 회차의 검토 루프에서 떨어진 단계의 의견 (다음 회차가 고칠 것) */
