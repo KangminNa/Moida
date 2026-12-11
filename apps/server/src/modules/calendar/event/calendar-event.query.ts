@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { type Actor, BaseQuery, CalendarFeeds, Database, RuleViolation } from '../../platform';
+import {
+  type Actor,
+  AgentActor,
+  BaseQuery,
+  CalendarFeeds,
+  Database,
+  RuleViolation,
+} from '../../platform';
 import type { EventRow } from '../calendar.tables';
 import { CalendarEvent } from './calendar-event';
 import type { CalendarRangeInput } from './calendar-event.input';
@@ -30,11 +37,24 @@ export class CalendarEventQuery extends BaseQuery {
   /** GET api/calendar: 기간에 걸친 일정 차례(시작 순서)와 다른 모듈의 시각 */
   async range(actor: Actor, req: CalendarRangeInput): Promise<CalendarRangeView> {
     actor.assertOwner();
+    return this.collect(actor, actor.requireSpace(), req);
+  }
+
+  /** MCP calendar (C3): 에이전트가 그 공간의 일정과 자동화 · 끝까지 모드의 시각을 읽는다 (GET과 같은 모양) */
+  async forAgent(actor: Actor, req: CalendarRangeInput): Promise<CalendarRangeView> {
+    const { spaceId } = AgentActor.require(actor);
+    return this.collect(actor, spaceId, req);
+  }
+
+  private async collect(
+    actor: Actor,
+    spaceId: string,
+    req: CalendarRangeInput,
+  ): Promise<CalendarRangeView> {
     if (req.to <= req.from) throw new RuleViolation('기간의 끝이 시작보다 앞이에요');
     if (req.to.getTime() - req.from.getTime() > 62 * CalendarEventQuery.DAY_MS)
       throw new RuleViolation('기간은 62일까지예요');
-    const spaceId = actor.requireSpace();
-    const found = (await this.overlapping(actor, spaceId, req.from, req.to)).map(
+    const found = (await this.occurrences(spaceId, req.from, req.to)).map(
       (o) => new CalendarEventView(o.row, o.at),
     );
     const feeds = (await this.feeds.feeds(actor, spaceId, req.from, req.to)).map(
@@ -51,6 +71,11 @@ export class CalendarEventQuery extends BaseQuery {
     to: Date,
   ): Promise<EventOccurrence[]> {
     actor.assertOwnerOrSystem();
+    return this.occurrences(spaceId, from, to);
+  }
+
+  /** 권한을 본 뒤에만 부른다 (range · forAgent · overlapping) */
+  private async occurrences(spaceId: string, from: Date, to: Date): Promise<EventOccurrence[]> {
     const rows = await this.sql<EventRow[]>`
       SELECT * FROM calendar.events
       WHERE space_id = ${spaceId} AND deleted_at IS NULL AND starts_at < ${to}

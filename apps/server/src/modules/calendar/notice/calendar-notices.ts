@@ -1,6 +1,7 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { NoticeCatalog, NoticeKind, type NoticeNew, WallClock } from '../../platform';
 import type { EventOccurrence } from '../event/calendar-event.query';
+import type { CalendarEventView } from '../event/calendar-event.view';
 
 // calendar가 알리는 것 (캘린더 C1). 어디로 · 언제 보낼지는 platform이 정한다 (알림 설정의 경로 · 조용한 시간).
 // 이벤트 없이 CalendarNoticeService가 같은 트랜잭션에서 Notices.post로 남기고, 종류는 설정 화면에 보이게 등록한다
@@ -8,6 +9,7 @@ import type { EventOccurrence } from '../event/calendar-event.query';
 export class CalendarNotices implements OnModuleInit {
   static readonly REMINDER = 'calendar.reminder';
   static readonly TODAY = 'calendar.today';
+  static readonly MODA_PUT = 'calendar.moda_put';
   private static readonly LINK = '/admin/calendar';
 
   constructor(private readonly catalog: NoticeCatalog) {}
@@ -17,6 +19,9 @@ export class CalendarNotices implements OnModuleInit {
       new NoticeKind(CalendarNotices.REMINDER, '일정 미리 알림', NoticeKind.IMMEDIATE),
     );
     this.catalog.define(new NoticeKind(CalendarNotices.TODAY, '아침 일정', NoticeKind.IMMEDIATE));
+    this.catalog.define(
+      new NoticeKind(CalendarNotices.MODA_PUT, 'Moda가 넣은 일정', NoticeKind.LOG),
+    );
   }
 
   /** 일정 하나의 미리 알림: "10분 뒤 · 14:00" */
@@ -54,6 +59,24 @@ export class CalendarNotices implements OnModuleInit {
       link: CalendarNotices.LINK,
       group_key: `calendar-today:${day}`,
       data: { day },
+    };
+  }
+
+  /** Moda가 일정을 만들었다는 기록 한 줄 (MCP calendar_put, C3). 기록 등급이라 알림 센터에만 */
+  static madeByModa(spaceId: string, view: CalendarEventView): NoticeNew {
+    const e = view.toJSON();
+    const w = WallClock.read(new Date(e.startsAt), e.timeZone);
+    const day = `${w.year}-${String(w.month).padStart(2, '0')}-${String(w.day).padStart(2, '0')}`;
+    const clock = `${String(w.hour).padStart(2, '0')}:${String(w.minute).padStart(2, '0')}`;
+    return {
+      space_id: spaceId,
+      kind: CalendarNotices.MODA_PUT,
+      severity: NoticeKind.LOG,
+      title: `Moda가 일정을 넣었어요: ${e.title}`,
+      body: e.allDay ? `${day} · 하루 종일` : `${day} ${clock}`,
+      link: `${CalendarNotices.LINK}?event=${e.id}`,
+      group_key: `calendar-moda-put:${e.id}`,
+      data: { eventId: e.id },
     };
   }
 }

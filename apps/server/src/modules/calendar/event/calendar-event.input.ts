@@ -76,6 +76,52 @@ export class RemoveEventInput extends BaseRequest {
   }
 }
 
+/**
+ * MCP calendar_put { request_id, event_id?, base_version?, title?, starts_at?, ends_at?, all_day?, time_zone?, note?, repeat?, remind_minutes?, project_id? } (C3).
+ * event_id가 없으면 만들기 (title · starts_at · ends_at · time_zone 필수, all_day는 없으면 false), 있으면 고치기 (base_version 필수, 보낸 칸만)
+ */
+export class PutEventInput extends BaseRequest {
+  private constructor(
+    readonly requestId: string,
+    /** 고칠 일정과 본 version. null이면 만들기 */
+    readonly target: { id: string; version: number } | null,
+    readonly fields: Partial<Unchecked<EventRow>>,
+  ) {
+    super();
+  }
+
+  static fromTool(raw: unknown): PutEventInput {
+    const r = (raw ?? {}) as Record<string, unknown>;
+    const body: Record<string, unknown> = {
+      requestId: r.request_id,
+      eventId: r.event_id,
+      version: r.base_version,
+      title: r.title,
+      startsAt: r.starts_at,
+      endsAt: r.ends_at,
+      allDay: r.all_day ?? (r.event_id ? undefined : false),
+      timeZone: r.time_zone,
+      note: r.note,
+      repeat: r.repeat,
+      remindMinutes: r.remind_minutes,
+      projectId: r.project_id,
+    };
+    // 보내지 않은 칸은 그대로 (고치기)
+    for (const key of Object.keys(body)) if (body[key] === undefined) delete body[key];
+    return BaseRequest.read(body, (f) => {
+      const requestId = f.requestId();
+      if (body.eventId === undefined)
+        return new PutEventInput(
+          requestId,
+          null,
+          f.columns(COLUMNS, ['title', 'starts_at', 'ends_at', 'all_day', 'time_zone']),
+        );
+      const target = { id: f.uuid('eventId'), version: f.version() };
+      return new PutEventInput(requestId, target, f.columns(COLUMNS));
+    });
+  }
+}
+
 /** GET /api/calendar?from=&to= (ISO 시각, 62일까지) */
 export class CalendarRangeInput extends BaseRequest {
   static readonly DAYS_MAX = 62;

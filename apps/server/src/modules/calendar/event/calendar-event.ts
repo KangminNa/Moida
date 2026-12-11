@@ -29,6 +29,11 @@ export class CalendarEvent extends TableEntity<EventRow, EventNew> {
   static readonly REMIND_MAX = 10080;
   static readonly OWNER: EventEditor = { by: 'owner', taskId: null };
 
+  /** Moda(또는 역할 에이전트)가 그 일에서 바꾼다 (MCP calendar_put, C3) */
+  static moda(taskId: string): EventEditor {
+    return { by: 'moda', taskId };
+  }
+
   private static readonly RULES: ColumnRules<EventRow> = {
     title: (value) => {
       const title = value.replace(/\s+/g, ' ').trim();

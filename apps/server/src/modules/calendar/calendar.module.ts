@@ -1,6 +1,7 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { CoreWorkers, EventCatalog } from '../platform';
 import events from './calendar.events.json';
+import { CalendarTools } from './calendar-tools';
 import { CalendarController, CalendarEventController } from './event/calendar-event.api';
 import { CalendarEventQuery } from './event/calendar-event.query';
 import { CalendarEventService } from './event/calendar-event.service';
@@ -24,8 +25,11 @@ import { CalendarSettingService } from './setting/calendar-setting.service';
     CalendarNotices,
     CalendarReminderJob,
     CalendarTodayJob,
+    CalendarTools,
+    ...CalendarTools.PROVIDERS,
   ],
   controllers: [CalendarController, CalendarEventController, CalendarSettingController],
+  exports: [CalendarTools],
 })
 export class CalendarModule implements OnModuleInit {
   constructor(

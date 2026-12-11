@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type Actor, BaseQuery, type CalendarFeed } from '../../platform';
+import { Actor, AgentActor, BaseQuery, type CalendarFeed, Forbidden } from '../../platform';
 import type { ProjectRunRow, ScheduleRow } from '../task.tables';
 import { Schedule } from './schedule';
 import { SchedulePolicy } from './schedule.policy';
@@ -11,8 +11,11 @@ export class ScheduleFeedQuery extends BaseQuery {
   /** 자동화 하나에서 펼치는 시각 */
   private static readonly PER_SCHEDULE = 70;
 
+  /** 주인 · 서버 자신, 그 공간의 에이전트 (calendar의 MCP calendar 도구, C3) */
   async feeds(actor: Actor, spaceId: string, from: Date, to: Date): Promise<CalendarFeed[]> {
-    actor.assertOwnerOrSystem();
+    if (actor instanceof AgentActor) {
+      if (actor.spaceId !== spaceId) throw new Forbidden(Actor.AGENT);
+    } else actor.assertOwnerOrSystem();
     const rows = await this.sql<ScheduleRow[]>`
       SELECT * FROM task.schedules
       WHERE space_id = ${spaceId} AND enabled AND trigger = ${Schedule.TIME}

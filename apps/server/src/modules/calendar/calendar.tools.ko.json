@@ -1,0 +1,29 @@
+{
+  "calendar": {
+    "description": "관리자의 캘린더를 읽는다: 기간 안의 일정(반복은 차례마다 한 줄)과 자동화 · 끝까지 모드가 돌 시각(feeds, 읽기만). 일정을 잡거나 겹침을 보기 전에 먼저 읽는다. 기간은 62일까지.",
+    "input": {
+      "from": "기간의 시작 (ISO 8601 시각, 예: 2026-12-14T00:00:00+09:00)",
+      "to": "기간의 끝 (ISO 8601 시각, 시작보다 뒤, 62일 안)"
+    }
+  },
+  "calendar_put": {
+    "description": "관리자의 캘린더에 일정을 만들거나, Moda가 만든 일정을 고친다. event_id가 없으면 만들기(title · starts_at · ends_at · time_zone 필수)이고 관리자에게 기록 알림이 한 줄 남는다. event_id가 있으면 고치기(base_version 필수, 보낸 칸만 바뀐다). 관리자가 만든 일정은 고치지 못한다(owner_event): 바꿀 것이 있으면 답에서 관리자에게 묻는다. 지우는 도구는 없다. 날짜 · 시간대가 말에 없으면 가정하고(시간대는 관리자의 시간대, 모르면 Asia/Seoul) 답에 그 가정을 적는다. 반복 일정을 고치면 반복 전체가 바뀐다.",
+    "input": {
+      "request_id": "요청마다 새로 만드는 값. 같은 값으로 다시 보내면 처음 만든 일정을 돌려준다 (제목 · 시작이 다르면 request_reused)",
+      "event_id": "고칠 일정 id (calendar의 events[].id). 비우면 새로 만든다",
+      "base_version": "고칠 때 읽은 version (calendar의 events[].version). 그 사이 바뀌었으면 stale로 막힌다",
+      "title": "제목 (200자까지)",
+      "starts_at": "시작 (ISO 8601 시각). 하루 종일이면 그날 0시 (time_zone 기준)",
+      "ends_at": "끝 (ISO 8601 시각, 시작 뒤). 하루 종일이면 마지막 날의 다음 날 0시",
+      "all_day": "하루 종일인가. 만들 때 비우면 false",
+      "time_zone": "IANA 시간대 (예: Asia/Seoul). 반복 · 미리 알림의 벽시계 시각이 이 시간대를 따른다",
+      "note": "메모 (2000자까지)",
+      "repeat": "반복 { every, weekdays?, until? }. 비우면 반복 없음",
+      "repeat.every": "none · daily(매일) · weekly(매주) · monthly(매달, 시작한 날짜)",
+      "repeat.weekdays": "매주의 요일 [1(월)~7(일)]. 비우면 시작한 요일",
+      "repeat.until": "반복의 마지막 날 YYYY-MM-DD (그날 포함). 비우면 끝없이",
+      "remind_minutes": "미리 알림: 시작 몇 분 전 [0~10080] (3개까지). 만들 때 비우면 관리자 설정의 기본값",
+      "project_id": "이 일정이 속한 프로젝트 id (있으면)"
+    }
+  }
+}
