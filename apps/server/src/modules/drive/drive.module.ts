@@ -5,6 +5,8 @@ import { DocDraftQuery } from './doc/doc-draft.query';
 import { DocDraftService } from './doc/doc-draft.service';
 import events from './drive.events.json';
 import { DriveCollab } from './drive-collab';
+import { DriveNotices } from './drive-notices';
+import { DriveTools } from './drive-tools';
 import { DriveController } from './tree/drive.api';
 import { DrivePolicy } from './tree/drive.policy';
 import { DriveQuery } from './tree/drive.query';
@@ -24,8 +26,12 @@ import { DriveFolderService } from './tree/drive-folder.service';
     DocDraftQuery,
     DocDraftService,
     DriveCollab,
+    DriveNotices,
+    DriveTools,
+    ...DriveTools.PROVIDERS,
   ],
   controllers: [DriveController, DriveFileController],
+  exports: [DriveTools],
 })
 export class DriveModule implements OnModuleInit {
   constructor(

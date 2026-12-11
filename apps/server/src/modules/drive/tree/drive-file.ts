@@ -4,6 +4,7 @@ import {
   type ColumnRules,
   Conflict,
   DomainEvent,
+  Forbidden,
   RuleViolation,
   TableEntity,
   TooLarge,
@@ -24,6 +25,11 @@ export interface DriveEditor {
 export class DriveFile extends TableEntity<FileRow, FileNew> {
   static readonly CHANGED = 'drive.file.changed';
   static readonly OWNER: DriveEditor = { by: 'owner', taskId: null };
+
+  /** Moda와 역할 에이전트 (D4 도구): 버전에 그 일이 남는다 */
+  static moda(taskId: string): DriveEditor {
+    return { by: 'moda', taskId };
+  }
 
   /** 이번에 쌓을 문서 버전의 본문 · 바꾼 것 (문서를 만들거나 저장할 때만) */
   private next: { body: string; note: string | null } | null = null;
@@ -67,13 +73,15 @@ export class DriveFile extends TableEntity<FileRow, FileNew> {
     return file;
   }
 
-  /** 빈 문서 (버전 1, 본문 "") */
+  /** 새 문서 (버전 1). 콘솔은 빈 글, Moda(D4)는 처음 본문과 함께 */
   static write(
     spaceId: string,
     requestId: string,
     folderId: string | null,
     name: string,
     now: Date,
+    body = '',
+    note: string | null = null,
   ): DriveFile {
     const file = new DriveFile(
       {
@@ -95,7 +103,7 @@ export class DriveFile extends TableEntity<FileRow, FileNew> {
       true,
     );
     file.accept({ name, folder_id: folderId }, DriveFile.RULES);
-    file.next = { body: '', note: null };
+    file.keepBody(body, note);
     file.record(file.changed());
     return file;
   }
@@ -136,18 +144,36 @@ export class DriveFile extends TableEntity<FileRow, FileNew> {
       throw new Conflict('같은 requestId로 다른 것을 만들었어요').because('request_reused');
   }
 
-  /** 문서의 새 버전 (본문 md · 바꾼 것 한 줄). 문서가 아니면 422 not_doc */
-  saveDoc(body: string, note: string | null, now: Date): void {
+  /**
+   * 문서의 새 버전 (본문 md · 바꾼 것 한 줄). 문서가 아니면 422 not_doc.
+   * Moda는 자기가 만든 문서(maker: 버전 1을 만든 쪽)에만 버전을 더한다: 관리자의 문서는 403 owner_file (원칙 3)
+   */
+  saveDoc(
+    body: string,
+    note: string | null,
+    now: Date,
+    editor: DriveEditor = DriveFile.OWNER,
+    maker: FileRevisionMadeBy = 'owner',
+  ): void {
     this.assertAlive();
     if (this.row.kind !== 'doc')
       throw new RuleViolation('문서가 아니에요. 새 파일로 올려 주세요').because('not_doc');
+    if (editor.by === 'moda' && maker !== 'moda')
+      throw new Forbidden('owner', '관리자가 만든 문서예요: 새 문서로 안을 내요').because(
+        'owner_file',
+      );
+    this.keepBody(body, note);
+    this.put('revision', this.row.revision + 1);
+    this.bump(now);
+  }
+
+  /** 이번에 쌓을 버전의 본문. 480KB(UTF-8)를 넘으면 413 */
+  private keepBody(body: string, note: string | null): void {
     const size = new TextEncoder().encode(body).byteLength;
     if (size > DrivePolicy.DOC_MAX)
       throw new TooLarge(`문서는 ${DrivePolicy.DOC_MAX / 1024}KB까지예요`);
     this.put('size_bytes', size);
-    this.put('revision', this.row.revision + 1);
     this.next = { body, note };
-    this.bump(now);
   }
 
   /** 새 버전을 올린다 (이름은 그대로, 형식 · 크기 · 파일은 새것) */

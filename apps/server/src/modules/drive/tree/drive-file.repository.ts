@@ -1,6 +1,6 @@
 import { TableRepository } from '../../platform';
 import { fileRevisions, files } from '../drive.schema';
-import type { FileRow } from '../drive.tables';
+import type { FileRevisionMadeBy, FileRow } from '../drive.tables';
 import { type DriveEditor, DriveFile } from './drive-file';
 
 // drive.files ↔ DriveFile (파일 D1). 새 파일 · 새 버전이면 같은 트랜잭션에서 버전 표(drive.file_revisions, 추가만)에 한 줄
@@ -22,6 +22,13 @@ export class DriveFileRepository extends TableRepository<FileRow, DriveFile> {
     const versioned = file.isNew || 'revision' in file.unsaved;
     await this.save(file);
     if (versioned) await this.insertRows(fileRevisions, file.revisionRow(editor, now));
+  }
+
+  /** 버전 1을 만든 쪽 (문서를 만든 쪽, D4: Moda는 자기가 만든 문서만 고친다) */
+  async firstMaker(fileId: string): Promise<FileRevisionMadeBy> {
+    const [row] = await this.sql<{ made_by: FileRevisionMadeBy }[]>`
+      SELECT made_by FROM drive.file_revisions WHERE file_id = ${fileId} AND revision = 1`;
+    return row?.made_by ?? 'owner';
   }
 
   /** 같은 폴더 안에 살아 있는 같은 이름의 파일이 있는가 (대소문자 무시) */

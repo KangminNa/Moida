@@ -13,7 +13,7 @@ import { useDriveUpload } from './drive-upload';
 const MADE_BY: Record<string, string> = { owner: '관리자', moda: 'Moda 에이전트' };
 
 // 파일 하나 (D1): 모든 버전(새것부터)과 버전마다 받기, 새 버전 올리기. 버전은 추가만 하고 앞 버전은 남는다.
-// 문서(D2)는 올리기 대신 편집기와 버전 저장, 버전마다 바꾼 것 · .md 받기
+// 문서(D2)는 올리기 대신 편집기와 버전 저장, 버전마다 바꾼 것 · .md 받기. Moda가 만든 문서(D4)는 그렇게 적는다
 export function DriveFilePanel({
   id,
   fileMax,
@@ -78,6 +78,7 @@ export function DriveFilePanel({
           <p className="note">
             {isDoc ? '문서' : detail.data.file.mime} · 버전 {detail.data.file.revision}개 · 앞
             버전도 받을 수 있어요
+            {detail.data.revisions.at(-1)?.madeBy === 'moda' && ' · Moda 에이전트가 만든 문서'}
           </p>
           <ul className="list" aria-label="버전">
             {detail.data.revisions.map((r) => (

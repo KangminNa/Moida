@@ -2,6 +2,7 @@ import { Readable } from 'node:stream';
 import { Injectable } from '@nestjs/common';
 import {
   type Actor,
+  AgentActor,
   BaseQuery,
   BlobStore,
   Database,
@@ -10,8 +11,8 @@ import {
   RuleViolation,
 } from '../../platform';
 import { fileRevisions, files, folders } from '../drive.schema';
-import type { FileRow, FolderRow } from '../drive.tables';
-import type { DriveListInput, FileContentInput } from './drive.input';
+import type { FileRevisionRow, FileRow, FolderRow } from '../drive.tables';
+import type { DriveFindInput, DriveListInput, FileContentInput } from './drive.input';
 import { DrivePolicy } from './drive.policy';
 import {
   DriveDocView,
@@ -19,6 +20,7 @@ import {
   DriveFileView,
   DriveFolderView,
   DriveListView,
+  DriveReadView,
   DriveRevisionView,
   DriveTrashView,
   DriveTreeView,
@@ -48,6 +50,8 @@ export class DriveContent {
 @Injectable()
 export class DriveQuery extends BaseQuery {
   private static readonly TRASH_MAX = 200;
+  /** 이름으로 찾기(D4)의 줄 수 */
+  private static readonly FOUND_MAX = 50;
 
   constructor(
     db: Database,
@@ -60,7 +64,73 @@ export class DriveQuery extends BaseQuery {
   /** 폴더 하나(없으면 맨 위)의 안. projectId면 그 프로젝트의 폴더 (없으면 missing) */
   async list(actor: Actor, req: DriveListInput): Promise<DriveListView> {
     actor.assertOwner();
-    const spaceId = actor.requireSpace();
+    return this.listIn(actor.requireSpace(), req);
+  }
+
+  /** MCP drive (D4, 작업 토큰만): 폴더 하나의 안, query가 있으면 살아 있는 폴더 · 파일의 이름으로 찾기 (새것부터 50개) */
+  async find(actor: Actor, req: DriveFindInput): Promise<DriveListView> {
+    const spaceId = AgentActor.require(actor).spaceId;
+    if (req.query === null) return this.listIn(spaceId, req.place);
+    const pattern = `%${req.query.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+    const alive = this.sql`
+      WITH RECURSIVE down AS (
+        SELECT f.* FROM drive.folders f
+         WHERE f.space_id = ${spaceId} AND f.parent_id IS NULL AND f.deleted_at IS NULL
+        UNION ALL
+        SELECT c.* FROM drive.folders c JOIN down ON c.parent_id = down.id WHERE c.deleted_at IS NULL
+      )`;
+    const [foundFolders, foundFiles] = await Promise.all([
+      this.sql<FolderRow[]>`${alive}
+        SELECT * FROM down WHERE name ILIKE ${pattern}
+         ORDER BY updated_at DESC LIMIT ${DriveQuery.FOUND_MAX}`,
+      this.sql<FileRow[]>`${alive}
+        SELECT f.* FROM drive.files f
+         WHERE f.space_id = ${spaceId} AND f.deleted_at IS NULL AND f.name ILIKE ${pattern}
+           AND (f.folder_id IS NULL OR f.folder_id IN (SELECT id FROM down))
+         ORDER BY f.updated_at DESC LIMIT ${DriveQuery.FOUND_MAX}`,
+    ]);
+    return new DriveListView(
+      null,
+      [],
+      foundFolders.map((f) => new DriveFolderView(f)),
+      foundFiles.map((f) => DriveQuery.fileView(f)),
+      false,
+    );
+  }
+
+  /**
+   * MCP drive_read (D4, 작업 토큰만): 파일 하나(rev 없으면 마지막 버전)의 글. 휴지통의 파일 · 휴지통 폴더 안은 404.
+   * 문서는 md, 글자 파일은 480KB까지 그 글, 나머지는 정보만
+   */
+  async read(actor: Actor, req: FileContentInput): Promise<DriveReadView> {
+    const spaceId = AgentActor.require(actor).spaceId;
+    const row = await this.fileRow(spaceId, req.id);
+    if (row.deleted_at !== null) throw new NotFound('파일을 찾을 수 없어요');
+    if (row.folder_id !== null) DrivePolicy.aliveIds(await this.chain(spaceId, row.folder_id));
+    const revision = await this.row(fileRevisions, {
+      file_id: row.id,
+      revision: req.revision ?? row.revision,
+    });
+    if (!revision) throw new NotFound('버전을 찾을 수 없어요');
+    const file = DriveQuery.fileView(row);
+    if (revision.blob_hash === null)
+      return new DriveReadView(file, revision, revision.body_md ?? '', null);
+    if (!DrivePolicy.isText(revision.mime))
+      return new DriveReadView(file, revision, null, 'not_text');
+    if (revision.size_bytes > DrivePolicy.DOC_MAX)
+      return new DriveReadView(file, revision, null, 'too_large');
+    return new DriveReadView(file, revision, await this.textOf(revision), null);
+  }
+
+  /** 글자 파일 버전의 내용 (크기는 부른 쪽이 보았다) */
+  private async textOf(revision: FileRevisionRow): Promise<string> {
+    const parts: Buffer[] = [];
+    for await (const chunk of await this.blobs.open(revision.blob_hash as string))
+      parts.push(Buffer.from(chunk as Uint8Array));
+    return Buffer.concat(parts).toString('utf8');
+  }
+
+  private async listIn(spaceId: string, req: DriveListInput): Promise<DriveListView> {
     let folderId = req.folderId;
     if (req.projectId !== null) {
       const found = await this.row(folders, {

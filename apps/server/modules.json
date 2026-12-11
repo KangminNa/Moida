@@ -67,7 +67,7 @@
       }
     },
     "mcp": {
-      "dependsOn": ["platform", "account", "vault", "task", "workshop", "calendar"],
+      "dependsOn": ["platform", "account", "vault", "task", "workshop", "calendar", "drive"],
       "schemas": ["mcp"],
       "registries": {
         "provides": ["tool-texts"],
