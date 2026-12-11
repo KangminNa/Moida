@@ -1,0 +1,97 @@
+/* 캘린더 화면 (C2, 2026-12-11). 색 · 모서리는 globals.css의 토큰만. 날짜 칸(.calendar-day · .calendar-date · .calendar-line)의 바탕은 globals.css */
+
+.calendar-month,
+.calendar-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.calendar-weekday {
+  font-size: 0.75rem;
+  color: var(--muted);
+  text-align: center;
+}
+
+.calendar-day {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.calendar-month .calendar-day {
+  min-height: 92px;
+}
+
+.calendar-week .calendar-day {
+  min-height: 320px;
+}
+
+/* 일정: 칠한 면. 하루 종일은 조금 더 진하게 */
+button.calendar-line {
+  text-align: left;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 0.6875rem;
+}
+
+.calendar-line.event {
+  padding: 1px 4px;
+  border-radius: 4px;
+  background: var(--hover);
+  color: var(--fg);
+}
+
+.calendar-line.event.allday {
+  background: var(--line-strong);
+}
+
+/* 자동화 · 끝까지 모드: 흐린 줄 */
+.calendar-line.feed {
+  padding: 1px 4px;
+  color: var(--faint);
+}
+
+.calendar-week .calendar-line {
+  white-space: normal;
+}
+
+.calendar-more {
+  align-self: flex-start;
+  border: 0;
+  background: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.event-form {
+  display: grid;
+  gap: 10px;
+}
+
+.event-when {
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.event-allday {
+  gap: 6px;
+  align-items: center;
+}
+
+@media (max-width: 640px) {
+  .calendar-week {
+    grid-template-columns: 1fr;
+  }
+  .calendar-week .calendar-day {
+    min-height: 0;
+  }
+  .calendar-week .calendar-line {
+    display: block;
+  }
+  .calendar-week .calendar-day:has(.calendar-line)::after {
+    content: none;
+  }
+}

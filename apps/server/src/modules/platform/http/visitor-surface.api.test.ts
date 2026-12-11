@@ -66,7 +66,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   // API 커넥터의 OAuth 돌아오는 곳 (2026-11-29): 같은 규칙
   'GET /api/api-connectors/oauth/callback': 403,
   'GET /api/external-tools/presets': 403,
-  // 캘린더 (C1, 2026-12-11): 기간 없이 부르면 입력 검사가 먼저 (api/schedules/calendar와 같다)
+  // 캘린더 (C1, 2026-12-11): 기간 없이 부르면 입력 검사가 먼저
   'GET /api/calendar': 400,
   'GET /api/calendar/settings': 403,
   'GET /api/golden': 403,
@@ -109,7 +109,6 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/security/events': 403,
   'GET /api/schedules': 403,
   // 캘린더 (2026-11-27): 기간(from · to)이 없으면 입력 검사가 먼저 400. 기간이 있으면 관리자만 (schedule.api.test)
-  'GET /api/schedules/calendar': 400,
   'GET /api/skills/:file': 403,
   'GET /api/stream': 403,
   'GET /api/tasks': 403,

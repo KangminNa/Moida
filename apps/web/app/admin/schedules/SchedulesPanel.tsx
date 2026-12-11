@@ -2,18 +2,27 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { dayOf } from '../../_calendar/calendar-days';
 import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { DESTINATION_LABELS, when } from '../../_task/labels';
 import { useAgents, useSchedules } from '../../_task/live';
 import { scheduleLabel } from '../../_task/schedule-label';
 import type { Schedule, Task } from '../../_task/types';
-import { CalendarPanel } from './CalendarPanel';
+import { CALENDAR_HREF } from '../menu';
 import { localInput, type Period, periodOf } from './PeriodFields';
 import { type ScheduleBody, ScheduleForm } from './ScheduleForm';
 
 const NEW = 'new';
 const CONFLICT = '이미 바뀐 스케줄이에요. 최신 내용을 다시 읽었어요';
+
+/** 캘린더의 날짜: 그날 오전 9시(지났으면 지금부터 한 시간 뒤)의 한 번 실행. 날짜가 없으면 null */
+function onceOn(day: Date | null): Period | null {
+  if (!day) return null;
+  const nine = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9);
+  const at = nine.getTime() > Date.now() ? nine : new Date(Date.now() + 3_600_000);
+  return { ...periodOf(null), mode: 'once', runAt: localInput(at) };
+}
 
 /** 오늘(스케줄의 시간대 기준) 만든 작업 수 */
 function todayRuns(s: Schedule): number {
@@ -28,16 +37,14 @@ function todayRuns(s: Schedule): number {
 // 스케줄(자동화 레시피): 계기에 맞춰 지시대로 작업 · 대화 회차 · 페이지 새 버전을 만든다 (하트비트를 넓힌 것).
 // 만들기 · 고치기 · 지금 한 번 · 지우기.
 // 에이전트 화면에서 오면 그 에이전트가 담당인 것만 (주소의 agent).
-export function SchedulesPanel({ agentId }: { agentId: string | null }) {
+export function SchedulesPanel({ agentId, on }: { agentId: string | null; on: string | null }) {
   const agents = useAgents();
   const schedules = useSchedules(agentId);
   const action = useAction();
   const save = useAction();
-  const [open, setOpen] = useState<string | null>(null);
-  /** 목록 · 캘린더 (2026-11-27) */
-  const [view, setView] = useState<'list' | 'calendar'>('list');
-  /** 캘린더에서 고른 날의 한 번 실행 (새 스케줄의 처음 주기) */
-  const [preset, setPreset] = useState<Period | null>(null);
+  /** 캘린더에서 고른 날(주소의 on)의 한 번 실행 (새 스케줄의 처음 주기, 캘린더 C2) */
+  const [preset, setPreset] = useState<Period | null>(() => onceOn(dayOf(on)));
+  const [open, setOpen] = useState<string | null>(preset ? NEW : null);
   const list = schedules.data?.schedules ?? null;
   const problem = action.problem ?? schedules.error;
   const agentList = agents.data?.agents ?? [];
@@ -48,14 +55,6 @@ export function SchedulesPanel({ agentId }: { agentId: string | null }) {
     setOpen(null);
     setPreset(null);
     save.clear();
-  }
-
-  /** 캘린더의 날짜: 그날 오전 9시(지났으면 지금부터 한 시간 뒤)의 한 번 실행으로 새 스케줄 */
-  function pick(day: Date) {
-    const nine = new Date(day.getFullYear(), day.getMonth(), day.getDate(), 9);
-    const at = nine.getTime() > Date.now() ? nine : new Date(Date.now() + 3_600_000);
-    setPreset({ ...periodOf(null), mode: 'once', runAt: localInput(at) });
-    setOpen(NEW);
   }
 
   // 저장은 패널이 돌린다 (폼은 칸만). 고치기는 본 version, 만들기는 폼이 쥔 requestId를 붙인다
@@ -109,24 +108,9 @@ export function SchedulesPanel({ agentId }: { agentId: string | null }) {
         </p>
       )}
       {problem && <p className="error">{problem}</p>}
-      <div className="chips">
-        <button
-          type="button"
-          className="chip"
-          aria-pressed={view === 'list'}
-          onClick={() => setView('list')}
-        >
-          목록
-        </button>
-        <button
-          type="button"
-          className="chip"
-          aria-pressed={view === 'calendar'}
-          onClick={() => setView('calendar')}
-        >
-          캘린더
-        </button>
-      </div>
+      <p className="note">
+        돌 시각은 <Link href={CALENDAR_HREF}>캘린더</Link>에서 일정과 함께 보여요
+      </p>
       {open === NEW && (
         <ScheduleForm
           key={preset?.runAt ?? NEW}
@@ -142,9 +126,7 @@ export function SchedulesPanel({ agentId }: { agentId: string | null }) {
           onClose={close}
         />
       )}
-      {view === 'calendar' ? (
-        <CalendarPanel onPick={pick} />
-      ) : list === null ? (
+      {list === null ? (
         !problem && <p className="label-mono loading">불러오는 중…</p>
       ) : list.length === 0 ? (
         <p className="rows-empty">스케줄 없음</p>

@@ -21,6 +21,8 @@ export class CalendarEventView {
       endsAt: new Date(this.occurrenceAt.getTime() + length).toISOString(),
       allDay: r.all_day,
       timeZone: r.time_zone,
+      /** 반복의 첫 차례 시작 (고치면 반복 전체가 바뀐다) */
+      seriesStartsAt: r.starts_at.toISOString(),
       repeat: r.repeat,
       remindMinutes: r.remind_minutes,
       projectId: r.project_id,

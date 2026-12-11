@@ -7,13 +7,14 @@ import { ModaFace, type ModaMood } from '../../_ui/ModaFace';
 import { APPROVALS_HREF, CHATS_HREF } from '../menu';
 import { ChatNewPanel } from './ChatNewPanel';
 import { HomeProjects } from './HomeProjects';
+import { HomeToday } from './HomeToday';
 import { RecentChats } from './RecentChats';
 import './console-home.css';
 
 /** 첫 화면에 보이는 최근 대화 수 (나머지는 "모두 보기") */
 const RECENT = 4;
 
-// 콘솔 첫 화면 (2026-12-09 첫 화면 개편): 대화로 시작한다. 가운데 O.D와 입력 하나, 아래 최근 대화 · 프로젝트 카드.
+// 콘솔 첫 화면 (2026-12-09 첫 화면 개편): 대화로 시작한다. 가운데 O.D와 입력 하나, 아래 오늘(캘린더 C2) · 최근 대화 · 프로젝트 카드.
 // 대화는 프로젝트 없이 열리고, 디자인 · 코드 · 영상으로 이어지면 Moda가 "프로젝트로 열까요?"를 묻는다 (project_offer).
 // 입력 아래 "프로젝트 없이 ▾"에서 있는 프로젝트를 고르면 그 프로젝트의 대화가 된다
 export function HomePanel() {
@@ -74,6 +75,7 @@ export function HomePanel() {
           }
         />
       </section>
+      <HomeToday />
       <RecentChats limit={RECENT} />
       <HomeProjects />
     </div>

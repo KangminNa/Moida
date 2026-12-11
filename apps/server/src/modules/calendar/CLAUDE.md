@@ -3,7 +3,7 @@
 ## 하는 일
 관리자의 일정 · 반복 · 미리 알림 · 아침 알림 (캘린더 C1, 2026-12-11). AI 없이 서버가 시각에 맞춰 알린다.
 자동화(스케줄) · 끝까지 모드의 시각은 가지지 않고 task가 등록한 platform `CalendarFeeds`로 읽기만 한다.
-화면(C2) · MCP 도구(C3) · ics 내보내기(C4)는 다음 단계다.
+화면(C2, 웹 `admin/calendar` · `_calendar`)은 이 모듈의 길만 부른다. MCP 도구(C3) · ics 내보내기(C4)는 다음 단계다.
 
 ## 소유 데이터
 스키마 `calendar`: events, event_revisions(추가만), reminder_marks, settings
@@ -11,7 +11,7 @@
 ## 데이터 묶음
 - 일정(events + event_revisions, `event/`): `CalendarEvent`가 칸 규칙(제목 1~200 · 메모 ≤2000 · 시간대 · 미리 알림 0~3개 0~10080분)과
   끝 ≥ 시작 · 하루 종일은 그날 0시 ~ 다음 날 0시를 본다. 만들기 · 고치기 · 지우기(`deleted_at` 표시)마다 판 한 줄(`CalendarEventRepository.keep`).
-  같은 requestId는 처음 것, 제목 · 시작이 다르면 409 `request_reused`. 미리 알림을 비우면 설정의 기본값.
+  view의 `seriesStartsAt`은 반복의 첫 차례 시작(화면이 반복 전체를 고칠 때 처음 값). 같은 requestId는 처음 것, 제목 · 시작이 다르면 409 `request_reused`. 미리 알림을 비우면 설정의 기본값.
   Moda가 만든 일정만 Moda가 고친다 (`made_by`, 관리자가 만든 일정은 403 `owner_event`: C3에서 쓴다)
 - 반복(`EventRepeat`, policy): `{ every: none·daily·weekly·monthly, weekdays?, until? }`. 매주의 요일이 없으면 시작한 요일, 매달은 시작한 날짜(없는 달은 건너뜀),
   until(YYYY-MM-DD)은 그날 포함. 차례는 벽시계 시각을 지킨다 (서머타임, platform `WallClock`). 줄로 펼쳐 저장하지 않고 읽을 때 펼친다 (기간 62일까지)
