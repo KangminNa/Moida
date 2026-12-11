@@ -9,6 +9,7 @@ import { CalendarNoticeService } from './notice/calendar-notice.service';
 import { CalendarNotices } from './notice/calendar-notices';
 import { CalendarReminderJob } from './notice/calendar-reminder.job';
 import { CalendarTodayJob } from './notice/calendar-today.job';
+import { CalendarFeedController } from './setting/calendar-feed.api';
 import { CalendarSettingController } from './setting/calendar-setting.api';
 import { CalendarSettingQuery } from './setting/calendar-setting.query';
 import { CalendarSettingService } from './setting/calendar-setting.service';
@@ -28,7 +29,12 @@ import { CalendarSettingService } from './setting/calendar-setting.service';
     CalendarTools,
     ...CalendarTools.PROVIDERS,
   ],
-  controllers: [CalendarController, CalendarEventController, CalendarSettingController],
+  controllers: [
+    CalendarController,
+    CalendarEventController,
+    CalendarSettingController,
+    CalendarFeedController,
+  ],
   exports: [CalendarTools],
 })
 export class CalendarModule implements OnModuleInit {

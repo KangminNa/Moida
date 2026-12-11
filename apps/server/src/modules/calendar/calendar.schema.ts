@@ -68,4 +68,7 @@ export const settings = calendarSchema.table('settings', {
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  feed_token_hash: text('feed_token_hash'),
+  feed_prefix: text('feed_prefix'),
+  feed_made_at: timestamp('feed_made_at', { withTimezone: true }),
 });

@@ -55,7 +55,7 @@
       "schemas": ["calendar"],
       "registries": {
         "provides": [],
-        "asks": ["calendar-feeds"]
+        "asks": ["calendar-feeds", "site"]
       }
     },
     "mcp": {

@@ -73,5 +73,8 @@ export interface SettingRow {
   version: number;
   created_at: Date;
   updated_at: Date;
+  feed_token_hash: string | null;
+  feed_prefix: string | null;
+  feed_made_at: Date | null;
 }
 export type SettingNew = Partial<SettingRow> & Pick<SettingRow, 'id' | 'space_id' | 'time_zone'>;

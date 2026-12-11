@@ -37,3 +37,17 @@ export class SaveCalendarSettingInput extends BaseRequest {
     );
   }
 }
+
+/** POST · DELETE /api/calendar/feed { version } (캘린더 C4): 폰 캘린더 구독 주소를 만들기 · 끄기. 처음은 version 0 */
+export class CalendarFeedInput extends BaseRequest {
+  private constructor(readonly version: number) {
+    super();
+  }
+
+  static from(raw: unknown): CalendarFeedInput {
+    return BaseRequest.read(
+      raw,
+      (f) => new CalendarFeedInput(f.integer('version', 0, 2_147_483_647)),
+    );
+  }
+}

@@ -46,6 +46,9 @@ export class CalendarSetting extends TableEntity<SettingRow, SettingNew> {
         default_remind: [...CalendarSetting.DEFAULT_REMIND],
         time_zone: CalendarSetting.TIME_ZONE,
         today_sent_on: null,
+        feed_token_hash: null,
+        feed_prefix: null,
+        feed_made_at: null,
         version: 0,
         created_at: now,
         updated_at: now,
@@ -93,6 +96,22 @@ export class CalendarSetting extends TableEntity<SettingRow, SettingNew> {
   /** 아침 알림을 보냈다 */
   markToday(day: string, now: Date): void {
     this.put('today_sent_on', day);
+    this.touch(now);
+  }
+
+  /** 폰 캘린더 구독 주소를 만든다 (C4). 있던 주소는 해시가 바뀌어 바로 막힌다 */
+  openFeed(tokenHash: string, prefix: string, now: Date): void {
+    this.put('feed_token_hash', tokenHash);
+    this.put('feed_prefix', prefix);
+    this.put('feed_made_at', now);
+    this.touch(now);
+  }
+
+  /** 구독 주소를 끈다 */
+  closeFeed(now: Date): void {
+    this.put('feed_token_hash', null);
+    this.put('feed_prefix', null);
+    this.put('feed_made_at', null);
     this.touch(now);
   }
 

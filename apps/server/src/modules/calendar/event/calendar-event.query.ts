@@ -5,12 +5,16 @@ import {
   BaseQuery,
   CalendarFeeds,
   Database,
+  NotFound,
   RuleViolation,
 } from '../../platform';
+import { settings } from '../calendar.schema';
 import type { EventRow } from '../calendar.tables';
+import { CalendarFeedSecret } from '../setting/calendar-feed-secret.policy';
 import { CalendarEvent } from './calendar-event';
 import type { CalendarRangeInput } from './calendar-event.input';
 import { CalendarEventView, CalendarFeedView, CalendarRangeView } from './calendar-event.view';
+import { CalendarIcs } from './calendar-ics.policy';
 import { EventRepeat } from './event-repeat.policy';
 
 /** 일정의 한 차례 (미리 알림 · 아침 알림이 쓴다) */
@@ -26,6 +30,10 @@ export class CalendarEventQuery extends BaseQuery {
   /** 일정 하나에서 펼치는 차례 */
   private static readonly PER_EVENT = 100;
   private static readonly DAY_MS = 86_400_000;
+  /** 구독 ics의 기간 (C4): 지난 30일 ~ 앞으로 1년, 매일 반복도 다 들어가게 */
+  private static readonly FEED_PAST_DAYS = 30;
+  private static readonly FEED_AHEAD_DAYS = 366;
+  private static readonly FEED_PER_EVENT = 400;
 
   constructor(
     db: Database,
@@ -74,8 +82,31 @@ export class CalendarEventQuery extends BaseQuery {
     return this.occurrences(spaceId, from, to);
   }
 
-  /** 권한을 본 뒤에만 부른다 (range · forAgent · overlapping) */
-  private async occurrences(spaceId: string, from: Date, to: Date): Promise<EventOccurrence[]> {
+  /**
+   * 폰 캘린더 구독 (C4, GET api/calendar/feed/<토큰>.ics): 폰 캘린더는 로그인하지 못해 주소의 토큰이 권한이다 (요청자는 방문자).
+   * 지난 30일부터 앞으로 1년까지의 차례를 ics로. 틀리거나 끈 토큰은 404 (있는지 없는지를 가르지 않는다)
+   */
+  async ics(_actor: Actor, token: string, now: Date): Promise<string> {
+    const hash = CalendarFeedSecret.isToken(token) ? CalendarFeedSecret.hashOf(token) : null;
+    const row = hash && (await this.row(settings, { feed_token_hash: hash }));
+    if (!row) throw new NotFound('없는 캘린더 주소예요');
+    const from = new Date(
+      now.getTime() - CalendarEventQuery.FEED_PAST_DAYS * CalendarEventQuery.DAY_MS,
+    );
+    const to = new Date(
+      now.getTime() + CalendarEventQuery.FEED_AHEAD_DAYS * CalendarEventQuery.DAY_MS,
+    );
+    const found = await this.occurrences(row.space_id, from, to, CalendarEventQuery.FEED_PER_EVENT);
+    return CalendarIcs.render(found, now);
+  }
+
+  /** 권한을 본 뒤에만 부른다 (range · forAgent · overlapping · ics) */
+  private async occurrences(
+    spaceId: string,
+    from: Date,
+    to: Date,
+    perEvent = CalendarEventQuery.PER_EVENT,
+  ): Promise<EventOccurrence[]> {
     const rows = await this.sql<EventRow[]>`
       SELECT * FROM calendar.events
       WHERE space_id = ${spaceId} AND deleted_at IS NULL AND starts_at < ${to}
@@ -85,7 +116,7 @@ export class CalendarEventQuery extends BaseQuery {
       // 길이만큼 앞에서 시작한 차례도 기간에 걸친다
       const length = row.ends_at.getTime() - row.starts_at.getTime();
       const since = new Date(from.getTime() - length);
-      for (const at of EventRepeat.starts(row, since, to, CalendarEventQuery.PER_EVENT))
+      for (const at of EventRepeat.starts(row, since, to, perEvent))
         if (at.getTime() + length > from.getTime() || at >= from) found.push({ row, at });
     }
     return found.sort((a, b) => a.at.getTime() - b.at.getTime());
