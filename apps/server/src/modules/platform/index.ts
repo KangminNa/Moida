@@ -108,6 +108,9 @@ export { ToolTextTrials } from './directory/tool-text-trials';
 export { FailedEventInput } from './failed-event/failed-event.input';
 export { FailedEventQuery } from './failed-event/failed-event.query';
 export { FailedEventService } from './failed-event/failed-event.service';
+export type { FindInput } from './find/find.input';
+export { FindQuery } from './find/find.query';
+export type { FindHit } from './find/find.view';
 export { Cookies } from './http/cookies';
 export { CROSS_SITE_ENTRY, CrossSiteEntry } from './http/cross-site-entry';
 export { CurrentActor } from './http/current-actor';
@@ -124,6 +127,7 @@ export { NoticeCatalog } from './notice/notice-catalog';
 export { NoticeKind } from './notice/notice-kind';
 export { type NoticeNew, Notices } from './notice/notices';
 export { PlatformModule } from './platform.module';
+export { PlatformTools } from './platform-tools';
 export { BasePlugin } from './plugin/base-plugin';
 export { CodeMail } from './plugin/code-mail';
 export {

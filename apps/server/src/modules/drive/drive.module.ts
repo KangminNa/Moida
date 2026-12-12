@@ -1,5 +1,5 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
-import { BlobStore, CoreWorkers, EventCatalog } from '../platform';
+import { BlobStore, CoreWorkers, EventCatalog, FindQuery } from '../platform';
 import { DriveArchiveQuery } from './archive/drive-archive.query';
 import { DocDraftQuery } from './doc/doc-draft.query';
 import { DocDraftService } from './doc/doc-draft.service';
@@ -12,6 +12,7 @@ import { DrivePolicy } from './tree/drive.policy';
 import { DriveQuery } from './tree/drive.query';
 import { DriveFileController } from './tree/drive-file.api';
 import { DriveFileService } from './tree/drive-file.service';
+import { DriveFindQuery } from './tree/drive-find.query';
 import { DriveFolderService } from './tree/drive-folder.service';
 import { DriveMirrorService } from './tree/drive-mirror.service';
 import { OutputMirrorHandler } from './tree/output-mirror.handler';
@@ -24,6 +25,7 @@ import { RoomMirrorHandler } from './tree/room-mirror.handler';
   providers: [
     { provide: DrivePolicy, useFactory: () => DrivePolicy.fromEnv() },
     DriveQuery,
+    DriveFindQuery,
     DriveFolderService,
     ProjectFolderHandler,
     DriveMirrorService,
@@ -49,6 +51,8 @@ export class DriveModule implements OnModuleInit {
     private readonly projectFolders: ProjectFolderHandler,
     private readonly outputMirror: OutputMirrorHandler,
     private readonly roomMirror: RoomMirrorHandler,
+    private readonly finder: FindQuery,
+    private readonly found: DriveFindQuery,
   ) {}
 
   onModuleInit(): void {
@@ -58,6 +62,8 @@ export class DriveModule implements OnModuleInit {
     // 프로젝트 파일로 비추기 (F2): 결과물 · 작업 결과물 버전
     this.workers.on(OutputMirrorHandler.TOPIC, this.outputMirror);
     this.workers.on(RoomMirrorHandler.TOPIC, this.roomMirror);
+    // 찾기 (2026-12-12): 파일 이름 · 문서 글
+    this.finder.register([DriveFindQuery.KIND], (a, i) => this.found.found(a, i));
     this.blobs.registerUse(
       ['drive.files.blob_hash', 'drive.file_revisions.blob_hash'],
       (actor, hashes) => this.query.usedBlobs(actor, hashes),

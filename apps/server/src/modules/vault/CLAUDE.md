@@ -11,7 +11,7 @@
 ## 데이터 묶음
 - 스크랩(`basket/`): work.baskets(바구니 줄) + work.basket_items(소재 `BasketItem`: 링크 · 메모 · 사진 · 파일, 담고 지우기만).
   `api/basket/items`(주인만), MCP `basket_get`(소재 읽기) · `keep_page`(브라우저 확장의 "이 페이지 보관": 링크로 담고 읽은 글은 민감정보를 지운 메모(`SensitivePolicy`), 같은 주소는 한 번만).
-  파일을 가리키는 칸 `work.basket_items.blob_hash`는 `BlobStore.registerUse`로 등록한다. 보관함 종류 · 휴지통(바로 지움)은 platform `LibraryQuery` · `LibraryTrashService`에 등록한다
+  파일을 가리키는 칸 `work.basket_items.blob_hash`는 `BlobStore.registerUse`로 등록한다. 찾기는 `BasketFindQuery`(종류 scrap: 제목 · 주소 · 메모)를 platform `FindQuery`에 등록한다. 보관함 종류 · 휴지통(바로 지움)은 platform `LibraryQuery` · `LibraryTrashService`에 등록한다
 
 ## 공개 API (`index.ts`)
 `VaultModule`, `VaultTools`(스크랩 도구 목록, mcp 모듈이 모아서 연다)

@@ -35,7 +35,7 @@
 | `usage/` | 구독 사용률(`PlanUsage`) · 실행 비용(`RunUsage` · `AiPrice` · `RunCost`) |
 | `ai/` | AI 도구 로그인(`AiLogin`) · 엔진 목록(`engines.json`, `Engines`) · 웹 로그인 `ai_signin` |
 | `runner/` | 러너 상태 · 동시 일 수 · 에이전트 묶기 (`Runner`) |
-| `output/` · `output-share/` | 결과물 올리기 · 내려받기 · 휴지통(`Output` · `OutputPolicy`) · 공유 링크(`OutputShare`) |
+| `output/` · `output-share/` | 결과물 올리기 · 내려받기 · 휴지통(`Output` · `OutputPolicy`) · 공유 링크(`OutputShare`) · 찾기의 결과물 몫(`OutputFindQuery`, 대화 몫은 `chat/`의 `ChatFindQuery`, platform `FindQuery`에 등록, 2026-12-12) |
 | `web/` | 주소 읽기 `read_url`(`WebQuery` · `WebReach`) · 링크 미리보기 |
 | `inbox/` | 나를 기다리는 것 (MCP `inbox`, 브라우저 확장의 배지, 읽기만) |
 | `service/` | 바깥 연결 키 · 요청 큐 (`ServiceQueue`, 아래 데이터 묶음) |

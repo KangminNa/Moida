@@ -21,6 +21,7 @@
 - 도구 (D4, `tree/drive-file.tool.ts`, 작업 토큰만): `drive { folder_id?, project_id?, query? }`(`DriveQuery.find`, query면 살아 있는 것만 이름으로 50개) · `drive_read`(`DriveQuery.read`: 문서 md, text/* · JSON은 480KB까지, 나머지는 정보만 `not_text` · `too_large`) · `drive_put`(`DriveFileService.put`, 편집자 `DriveFile.moda(taskId)`).
   Moda는 자기가 만든 문서(버전 1의 made_by, `DriveFileRepository.firstMaker`)에만 버전을 더한다: 관리자의 문서는 403 `owner_file`. 프로젝트 폴더가 없으면(관리자가 휴지통에 보냄) 404 `no_project_folder`(폴더를 만들지 않는다). 새 문서면 같은 트랜잭션에서 기록 알림 `drive.moda_put`(`DriveNotices`). 지우기 · 옮기기 · 올리기 도구는 없다. 설명은 `drive.tools.ko.json`
 - 쓰는 중 상태 (`doc/`): `DocDraft`(Yjs, 2MB, 덮어씀). 같이 쓰기 문서 `drive:<파일 id>`는 `DriveCollab`이 `CollabHub.registerDocs('drive')`로 연다. 열 때 · 저장할 때마다 `DriveQuery.assertOpenDoc`(관리자 · 살아 있는 문서 · 위 폴더도 살아 있음, 아니면 404). 판은 만들지 않는다
+- 찾기 (2026-12-12): `DriveFindQuery`가 platform `FindQuery`에 종류 file로 등록한다 (살아 있는 파일의 이름 · 문서 마지막 버전의 글)
 - 백업 (`archive/`): `DriveArchiveQuery`가 `drive/folders.json`(project_id 비움) · `files.json` · `file_revisions.json` · `drive/files/<sha256>`을 내고, `DriveRestore`가 되살린다(내용의 sha256 · 빠진 파일을 본다). `doc_drafts`는 싣지 않는다
 
 ## 내보내는 이벤트

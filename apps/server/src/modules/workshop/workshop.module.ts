@@ -3,6 +3,7 @@ import {
   BlobStore,
   CoreWorkers,
   EventCatalog,
+  FindQuery,
   JobRooms,
   RoomImages,
   SecretRotation,
@@ -31,6 +32,7 @@ import { ItemQuery } from './item/item.query';
 import { ItemService } from './item/item.service';
 import { ItemExportQuery } from './item/item-export.query';
 import { ItemFileHandler } from './item/item-file.handler';
+import { ItemFindQuery } from './item/item-find.query';
 import { PageKeepService } from './item/page-keep.service';
 import { PenpotImportService } from './item/penpot-import.service';
 import { PenpotItemQuery } from './item/penpot-item.query';
@@ -83,6 +85,7 @@ import { WorkshopTools } from './workshop-tools';
     HandoffQuery,
     HandoffFileQuery,
     ItemQuery,
+    ItemFindQuery,
     ItemExportQuery,
     WorkshopArchiveQuery,
     ItemService,
@@ -175,10 +178,14 @@ export class WorkshopModule implements OnModuleInit {
     private readonly roomImages: RoomImages,
     private readonly pageKeep: PageKeepService,
     private readonly penpot: PenpotGateway,
+    private readonly finder: FindQuery,
+    private readonly found: ItemFindQuery,
   ) {}
 
   onModuleInit(): void {
     EventCatalog.define('workshop', events);
+    // 찾기 (2026-12-12): 작업 결과물의 제목 · 마지막 버전의 글
+    this.finder.register([ItemFindQuery.KIND], (a, i) => this.found.found(a, i));
     // 판이 가리키는 파일: 쓰는 동안 platform이 지우지 않게
     // Penpot 판의 .penpot 묶음(source_blob_hash, W2d)도 같은 길로 묻는다
     this.blobs.registerUse(

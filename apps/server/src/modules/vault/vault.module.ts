@@ -1,14 +1,15 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
-import { BlobStore, LibraryQuery, LibraryTrashService } from '../platform';
+import { BlobStore, FindQuery, LibraryQuery, LibraryTrashService } from '../platform';
 import { BasketController } from './basket/basket.api';
 import { BasketQuery } from './basket/basket.query';
 import { BasketService } from './basket/basket.service';
 import { BasketGetTool, KeepPageTool } from './basket/basket.tool';
+import { BasketFindQuery } from './basket/basket-find.query';
 import { VaultTools } from './vault-tools';
 
 // 보관함: 스크랩(링크 · 메모)만 둔다. wiki · 그래프 · 세션 모으기 · 에이전트 실행 기록은 2026-12-09에 지웠다.
 @Module({
-  providers: [BasketService, BasketQuery, BasketGetTool, KeepPageTool, VaultTools],
+  providers: [BasketService, BasketQuery, BasketFindQuery, BasketGetTool, KeepPageTool, VaultTools],
   controllers: [BasketController],
   exports: [VaultTools],
 })
@@ -19,6 +20,8 @@ export class VaultModule implements OnModuleInit {
     private readonly basket: BasketQuery,
     private readonly basketService: BasketService,
     private readonly blobs: BlobStore,
+    private readonly finder: FindQuery,
+    private readonly found: BasketFindQuery,
   ) {}
 
   onModuleInit(): void {
@@ -27,6 +30,7 @@ export class VaultModule implements OnModuleInit {
     this.libraryTrash.register([BasketQuery.LIBRARY_KIND], (a, ids) =>
       this.basketService.removeMany(a, ids),
     );
+    this.finder.register([BasketFindQuery.KIND], (a, i) => this.found.found(a, i));
     this.blobs.registerUse(['work.basket_items.blob_hash'], (actor, hashes) =>
       this.basket.usedBlobs(actor, hashes),
     );

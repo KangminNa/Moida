@@ -32,6 +32,8 @@ import { FailedEvent } from './failed-event/failed-event';
 import { FailedEventController } from './failed-event/failed-event.api';
 import { FailedEventQuery } from './failed-event/failed-event.query';
 import { FailedEventService } from './failed-event/failed-event.service';
+import { FindController } from './find/find.api';
+import { FindQuery } from './find/find.query';
 import { HealthController } from './health/health.api';
 import { HealthQuery } from './health/health.query';
 import { DomainErrorFilter } from './http/domain-error.filter';
@@ -54,6 +56,7 @@ import { PushGateway } from './notice/push.gateway';
 import { PushQuery } from './notice/push.query';
 import { PushService } from './notice/push.service';
 import events from './platform.events.json';
+import { PlatformTools } from './platform-tools';
 import { CodeMail } from './plugin/code-mail';
 import { Leases } from './plugin/leases';
 import { PackageController } from './plugin/package.api';
@@ -121,6 +124,9 @@ import { OutboxWorker } from './worker/outbox-worker';
     ArchiveRestoreService,
     LibraryQuery,
     LibraryTrashService,
+    FindQuery,
+    PlatformTools,
+    ...PlatformTools.PROVIDERS,
     HostGate,
     CollabHub,
     CapabilityRegistry,
@@ -147,6 +153,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     PackageController,
     StreamController,
     LibraryController,
+    FindController,
     SecurityEventController,
     FailedEventController,
     ArchiveController,
@@ -176,6 +183,8 @@ import { OutboxWorker } from './worker/outbox-worker';
     ArchiveRestoreService,
     LibraryQuery,
     LibraryTrashService,
+    FindQuery,
+    PlatformTools,
     HostGate,
     CollabHub,
     CapabilityRegistry,

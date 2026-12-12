@@ -3,6 +3,7 @@ import {
   BlobStore,
   CoreWorkers,
   EventCatalog,
+  FindQuery,
   Leases,
   LibraryQuery,
   LibraryTrashService,
@@ -26,6 +27,7 @@ import { DecisionLapseJob } from './approval/decision-lapse.job';
 import { ChatController } from './chat/chat.api';
 import { ChatCardHandler } from './chat/chat-card.handler';
 import { ChatContinueHandler } from './chat/chat-continue.handler';
+import { ChatFindQuery } from './chat/chat-find.query';
 import { ChatResultHandler } from './chat/chat-result.handler';
 import { ChatUpdateHandler } from './chat/chat-update.handler';
 import { ConfigTrialQuery } from './config-trial/config-trial.query';
@@ -44,6 +46,7 @@ import { HookService } from './hook/hook.service';
 import { InboxQuery } from './inbox/inbox.query';
 import { OutputQuery } from './output/output.query';
 import { OutputService } from './output/output.service';
+import { OutputFindQuery } from './output/output-find.query';
 import { OutputPurgeJob } from './output/output-purge.job';
 import { OutsideAgentController } from './outside-agent/outside-agent.api';
 import { OutsideAgentQuery } from './outside-agent/outside-agent.query';
@@ -105,6 +108,8 @@ import { LinkPreviewController } from './web/link-preview.api';
 // 결재 뒤 실행은 대상을 가진 모듈이 이벤트로 한다. task.approval.granted를 받는 모듈이 expect도 적는다 (지금은 blog).
 @Module({
   providers: [
+    OutputFindQuery,
+    ChatFindQuery,
     TaskNotices,
     TaskSettings,
     AgentQuery,
@@ -262,6 +267,9 @@ export class TaskModule implements OnModuleInit {
     private readonly chatCards: ChatCardHandler,
     private readonly chatContinues: ChatContinueHandler,
     private readonly library: LibraryQuery,
+    private readonly finder: FindQuery,
+    private readonly outputsFound: OutputFindQuery,
+    private readonly chatsFound: ChatFindQuery,
     private readonly libraryTrash: LibraryTrashService,
     private readonly outputService: OutputService,
     private readonly follows: ScheduleFollowHandler,
@@ -312,6 +320,9 @@ export class TaskModule implements OnModuleInit {
     );
     // 보관함의 결과물 (2차 5단계)
     this.library.register([OutputQuery.LIBRARY_KIND], (a, f) => this.outputs.library(a, f));
+    // 찾기 (2026-12-12): 대화 · 결과물
+    this.finder.register([ChatFindQuery.KIND], (a, i) => this.chatsFound.found(a, i));
+    this.finder.register([OutputFindQuery.KIND], (a, i) => this.outputsFound.found(a, i));
     this.libraryTrash.register([OutputQuery.LIBRARY_KIND], (a, ids) =>
       this.outputService.trashMany(a, ids),
     );
