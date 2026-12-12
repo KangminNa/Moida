@@ -541,5 +541,36 @@
       "code": "까닭 코드 (예: no_progress · enough · wrong_direction). 비우면 unstated",
       "reason": "왜 지금 끝내는지 (대화에 한 줄로 보인다)"
     }
+  },
+  "web_find_result": {
+    "description": "찾기 일(web_find)의 결과를 낸다. 서버 브라우저(browser_read)로 읽은 검색 결과 · 원본 페이지에서 조건에 맞는 것만 카드로 추린다. 읽는 중에도 done: false로 몇 번이고 보내면 관리자 화면이 그때마다 바뀌고, 다 찾았으면 done: true로 한 번 닫는다 (닫은 뒤에는 바꾸지 못한다). 카드의 사실은 읽은 페이지에 있는 것만 적는다.",
+    "input": {
+      "web_find_id": "지시에 적힌 web_find_id",
+      "conditions": "물음에서 나눈 조건. must는 꼭 지킬 것, assumed는 묻지 않고 정한 것 (화면에 칩으로 보인다). 관리자가 고른 조건은 그대로 must로 싣는다",
+      "summary": "찾은 것의 요약 두세 문장 (조건에 맞는 것이 몇 곳인지, 가장 나은 것과 까닭)",
+      "cards": "조건에 맞는 것, 나은 것부터. title · source(네이버 블로그 · 구글 · 유튜브 같은 읽은 곳) · url(원본 주소) · facts(값 칩: 가격 · 날짜 · 위치처럼 label과 value) · why(조건에 맞는 까닭 한 줄) · read_id(browser_read(shot: true)의 읽기 id면 화면 그림이 붙는다) · verified(source: 원본 페이지에서 확인 · reviews: 후기에서만 봄)",
+      "dropped": "읽었지만 조건에 안 맞아 뺀 것과 까닭",
+      "sources": "읽은 곳마다 이름 · 읽은 페이지 수 · 캡차나 막힘으로 멈췄으면 blocked",
+      "relax": "맞는 것이 없거나 적을 때 풀어 볼 조건 (예: '12만원 이하로'). 관리자가 누르면 그 조건으로 다시 찾는다",
+      "done": "다 찾았으면 true (닫힘), 읽는 중이면 false",
+      "conditions[].text": "조건 한 줄 (예: 바다뷰)",
+      "conditions[].must": "꼭 지킬 조건이면 true",
+      "conditions[].assumed": "묻지 않고 정한 조건이면 true (화면에 정한 것으로 보인다)",
+      "cards[].title": "제목 (숙소 · 상품 · 글 이름)",
+      "cards[].source": "읽은 곳 (네이버 블로그 · 구글 · 유튜브 · 공식 사이트 같은 이름)",
+      "cards[].url": "원본 주소 (http · https)",
+      "cards[].facts": "값 칩: 가격 · 날짜 · 위치처럼 비교할 값",
+      "cards[].facts[].label": "값의 이름 (예: 1박)",
+      "cards[].facts[].value": "읽은 페이지에 있는 값 그대로 (예: 9만원)",
+      "cards[].why": "조건에 맞는 까닭 한 줄",
+      "cards[].read_id": "browser_read(shot: true)의 읽기 id. 주면 화면 그림이 카드에 붙는다",
+      "cards[].verified": "source: 원본 페이지에서 확인 · reviews: 후기 · 블로그에서만 봄",
+      "dropped[].title": "뺀 것의 제목",
+      "dropped[].url": "뺀 것의 주소",
+      "dropped[].reason": "뺀 까닭 한 줄 (어느 조건에 안 맞는지)",
+      "sources[].name": "읽은 곳 이름 (카드의 source와 같은 말)",
+      "sources[].read": "그곳에서 읽은 페이지 수",
+      "sources[].blocked": "캡차 · 막힘으로 멈췄으면 true (우회하지 않는다)"
+    }
   }
 }

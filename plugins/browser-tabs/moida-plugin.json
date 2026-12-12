@@ -1,6 +1,6 @@
 {
   "name": "browser-tabs",
-  "version": "0.27.0",
+  "version": "0.28.0",
   "moida": ">=0.32",
   "description": "서버 브라우저로 하는 일: 주소를 탭으로 읽고, 등록한 사이트(로그인된 프로필)에서 AI 에이전트가 일하고, 마지막 버튼은 결재 뒤 러너가 같은 버튼인지 확인하고 누른다. 콘솔에서 화면을 보고 누르고 사이트 세션을 지운다. 되풀이하는 일은 사이트 도구(Playwright 코드)로 굳혀 에이전트가 AI 없이 부른다 (쓰기 도구는 검토자 짝 · 부를 때마다 결재)",
   "guide": {
@@ -60,6 +60,7 @@
     "POST /clicks/:id/manual": "manualClick",
     "GET /shots": "listShots",
     "GET /shots/:id": "shot",
+    "GET /reads/:id/shot": "readShot",
     "GET /screen": "screen",
     "GET /screen/stream": "screenStream",
     "POST /screen/control": "screenControl",

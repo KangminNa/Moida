@@ -1,0 +1,507 @@
+/* 찾기 결과 (2026-12-12). 색 · 모서리 · 그림자는 globals.css의 토큰만. 강조색은 조건 칩(나에게 온 것)과 주 동작에만 */
+
+.find {
+  width: 100%;
+  max-width: 1080px;
+  margin: 0 auto;
+  padding: 16px 16px calc(var(--dock-room) + 16px);
+  box-sizing: border-box;
+}
+
+.find-top {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.find-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--fg);
+  font-weight: 900;
+  font-size: 1.3rem;
+  letter-spacing: -0.03em;
+  text-decoration: none;
+}
+
+.find-bar {
+  flex: 1;
+  min-width: 0;
+  box-sizing: border-box;
+  max-width: 640px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 8px 0 18px;
+  border-radius: 999px;
+  background: var(--bg);
+  box-shadow: var(--float-2);
+  color: var(--muted);
+}
+
+.find-bar input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--fg);
+  font: inherit;
+  font-size: 1.0625rem;
+}
+
+.find-clear {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--faint);
+  cursor: pointer;
+}
+
+.find-clear:hover {
+  background: var(--hover);
+}
+
+.find-top .cta {
+  white-space: nowrap;
+}
+
+.find-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 18px;
+}
+
+.find-chips > small {
+  margin-right: 4px;
+  color: var(--faint);
+  font-size: 0.82rem;
+}
+
+.find-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 8px 6px 13px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font: inherit;
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.find-chip.assumed {
+  background: var(--raised);
+  color: var(--muted);
+}
+
+.find-chip em {
+  font-style: normal;
+  font-size: 0.72rem;
+  font-weight: 600;
+  opacity: 0.8;
+}
+
+.find-chip-x {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+}
+
+.find-chip-x svg {
+  width: 13px;
+  height: 13px;
+}
+
+.find-chip.add {
+  padding: 6px 13px;
+  background: var(--raised);
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.find-chip-add {
+  display: inline-flex;
+  gap: 6px;
+}
+
+.find-chip-add input {
+  width: 160px;
+  padding: 6px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.85rem;
+}
+
+.find-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 300px;
+  gap: 28px;
+  align-items: start;
+}
+
+.find-prog {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 14px 4px;
+  color: var(--muted);
+  font-size: 0.82rem;
+}
+
+.find-prog a {
+  color: inherit;
+}
+
+.find-prog .dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--accent);
+}
+
+.find-prog.run .dot {
+  box-shadow: 0 0 0 4px var(--accent-soft);
+}
+
+.find-answer {
+  margin-bottom: 22px;
+  padding: 18px 22px;
+  border-radius: var(--radius-card);
+  background: var(--subtle);
+}
+
+.find-answer-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 8px;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 700;
+}
+
+.find-answer > p:not(.find-answer-head) {
+  margin: 0 0 12px;
+  line-height: 1.75;
+}
+
+.find-card {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  gap: 18px;
+  margin-bottom: 14px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--bg);
+  box-shadow: var(--float-1);
+}
+
+.find-shot {
+  width: 150px;
+  height: 118px;
+  border-radius: 12px;
+  object-fit: cover;
+  object-position: top;
+  background: var(--subtle);
+}
+
+.find-shot.none {
+  display: grid;
+  place-items: center;
+  padding: 8px;
+  box-sizing: border-box;
+  color: var(--faint);
+  font-size: 0.75rem;
+  text-align: center;
+  word-break: break-all;
+}
+
+.find-src {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 4px;
+  color: var(--faint);
+  font-size: 0.78rem;
+}
+
+.find-src b {
+  color: var(--muted);
+  font-weight: 700;
+}
+
+.find-src small {
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.find-tag {
+  flex: none;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 0.72rem;
+  font-weight: 800;
+}
+
+.find-card h3 {
+  margin: 2px 0 8px;
+  font-size: 1.08rem;
+  font-weight: 800;
+  letter-spacing: -0.01em;
+}
+
+.find-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 8px;
+}
+
+.find-facts span {
+  padding: 5px 10px;
+  border-radius: 10px;
+  background: var(--subtle);
+  font-size: 0.82rem;
+}
+
+.find-facts b {
+  font-weight: 800;
+}
+
+.find-why {
+  margin: 0 0 10px;
+  color: var(--muted);
+  font-size: 0.86rem;
+  line-height: 1.6;
+}
+
+.find-why b {
+  color: var(--fg);
+}
+
+.find-acts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.find-acts .ghost {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+}
+
+.find-acts svg {
+  width: 15px;
+  height: 15px;
+}
+
+.find-skel {
+  height: 150px;
+  margin-bottom: 14px;
+  border-radius: var(--radius-card);
+  background: var(--subtle);
+  animation: find-pulse 1.4s var(--ease-out) infinite alternate;
+}
+
+@keyframes find-pulse {
+  to {
+    opacity: 0.5;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .find-skel {
+    animation: none;
+  }
+}
+
+.find-dropped {
+  margin-top: 8px;
+  padding: 14px 18px;
+  border-radius: 20px;
+  background: var(--subtle);
+}
+
+.find-dropped summary {
+  cursor: pointer;
+  font-weight: 700;
+  font-size: 0.9rem;
+}
+
+.find-dropped ul {
+  margin: 8px 0 0;
+  padding-left: 18px;
+}
+
+.find-dropped li {
+  color: var(--muted);
+  font-size: 0.85rem;
+  line-height: 1.9;
+}
+
+.find-dropped a {
+  color: var(--fg);
+}
+
+.find-dropped span {
+  color: var(--faint);
+}
+
+.find-relax {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 16px;
+}
+
+.find-relax small {
+  margin-right: 4px;
+  color: var(--faint);
+  font-size: 0.82rem;
+}
+
+.find-relax button {
+  padding: 7px 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--raised);
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.82rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.find-relax button:hover {
+  background: var(--hover);
+}
+
+.find-side {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.find-box {
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--bg);
+  box-shadow: var(--float-1);
+}
+
+.find-box h2 {
+  margin: 0 0 10px;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.find-read,
+.find-recent {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.find-recent a {
+  display: block;
+  padding: 7px 8px;
+  border-radius: 10px;
+  color: var(--fg);
+  font-size: 0.875rem;
+  text-decoration: none;
+}
+
+.find-recent a:hover,
+.find-recent a[aria-current="page"] {
+  background: var(--hover);
+}
+
+.find-recent small {
+  display: block;
+  color: var(--faint);
+  font-size: 0.78rem;
+}
+
+.find-read li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  font-size: 0.85rem;
+}
+
+.find-read svg {
+  width: 16px;
+  height: 16px;
+  color: var(--accent);
+}
+
+.find-read small {
+  margin-left: auto;
+  color: var(--faint);
+}
+
+.find-read li.no svg,
+.find-read li.no small {
+  color: var(--danger);
+}
+
+@media (max-width: 760px) {
+  .find-top {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .find-brand {
+    display: none;
+  }
+  .find-bar {
+    flex-basis: 100%;
+    max-width: none;
+  }
+  .find-top .cta {
+    flex-basis: 100%;
+    justify-content: center;
+    text-align: center;
+  }
+  .find-grid {
+    grid-template-columns: 1fr;
+  }
+  .find-card {
+    grid-template-columns: 1fr;
+  }
+  .find-shot {
+    width: 100%;
+    height: 140px;
+  }
+  .find-bar input {
+    font-size: 16px;
+  }
+}

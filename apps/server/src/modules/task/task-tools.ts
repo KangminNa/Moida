@@ -47,6 +47,7 @@ import {
 import texts from './task.tools.ko.json';
 import { FindToolTool } from './tool-finder/tool-finder.tool';
 import { ReadUrlTool } from './web/web.tool';
+import { WebFindResultTool } from './web-find/web-find.tool';
 import {
   WorkItemAdvanceTool,
   WorkItemSpecTool,
@@ -111,6 +112,7 @@ export class TaskTools {
     DecisionNoteTool,
     DecisionsTool,
     TurnStopTool,
+    WebFindResultTool,
   ] as const;
   readonly tools: readonly BaseTool[];
   /** 도구의 설명 · 칸 설명 (AI가 읽는 글). 코드가 아니라 설명서 파일이 기본이다 */
@@ -169,6 +171,7 @@ export class TaskTools {
     decisionNote: DecisionNoteTool,
     decisions: DecisionsTool,
     turnStop: TurnStopTool,
+    webFindResult: WebFindResultTool,
   ) {
     this.tools = [
       nextJobs,
@@ -223,6 +226,7 @@ export class TaskTools {
       decisionNote,
       decisions,
       turnStop,
+      webFindResult,
     ];
   }
 }

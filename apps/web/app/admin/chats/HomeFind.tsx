@@ -26,7 +26,7 @@ export function addressOf(text: string): string | null {
 
 // 첫 화면의 찾기 칸 (2026-12-12, 사용자 "첫 화면은 브라우저 검색창"): 입력한 글로 내 것(파일 · 대화 · 결과물 · 스크랩 · 작업 결과물)을
 // 바로 찾아 종류마다 보인다 (GET api/find, AI 없음). 주소처럼 보이면 서버 브라우저로 열기, 찾은 것은 Moda에게 정리 맡기기.
-// Enter는 그대로 Moda에게 보내기다: 첫 화면은 대화로 시작한다
+// Enter는 웹에서 찾기(/admin/find)라 맡길 일은 맨 위의 "Moda에게 맡기기"로 대화를 연다 (2026-12-12 찾기 W3)
 export function HomeFind({ q }: { q: string }) {
   const found = useLiveValue<FindResult>(
     `find:${q}`,
@@ -40,6 +40,12 @@ export function HomeFind({ q }: { q: string }) {
 
   return (
     <section className="home-find" aria-label="찾은 것">
+      <Link className="home-find-go" href={chatDraftHref(q)}>
+        <Icon name="chat" />
+        <span>
+          Moda에게 맡기기 <small>{q}</small>
+        </span>
+      </Link>
       {address && (
         <Link className="home-find-go" href={`${BROWSER_HREF}?url=${encodeURIComponent(address)}`}>
           <Icon name="site" />

@@ -1061,6 +1061,20 @@ export interface VerdictRow {
 }
 export type VerdictNew = Partial<VerdictRow> & Pick<VerdictRow, 'id' | 'space_id' | 'task_id' | 'agent_id' | 'kind' | 'target' | 'round' | 'verdict'>;
 
+/** task.web_finds */
+export interface WebFindRow {
+  id: string;
+  space_id: string;
+  q: string;
+  conditions: unknown;
+  result: unknown | null;
+  done_at: Date | null;
+  version: number;
+  created_at: Date;
+  updated_at: Date;
+}
+export type WebFindNew = Partial<WebFindRow> & Pick<WebFindRow, 'id' | 'space_id' | 'q'>;
+
 /** task.work_item_specs.by (값 목록 CHECK) */
 export const WORK_ITEM_SPEC_BY = ['owner', 'agent'] as const;
 export type WorkItemSpecBy = (typeof WORK_ITEM_SPEC_BY)[number];

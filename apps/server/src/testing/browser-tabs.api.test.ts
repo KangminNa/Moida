@@ -1944,6 +1944,12 @@ describe('에이전트의 화면 읽기 browser_read (2026-11-24)', () => {
     assert.match(json, /출처: https:\/\/bench\.example\//);
     const file = await api.get(`/api/room-versions/${String(kept.body.version_id)}/file`, owner);
     assert.equal(file.status, 200);
+    // 찾기 결과 카드의 그림 (2026-12-12): 관리자만, 그림이 없는 읽기는 404
+    const shot = ok(await api.get(`/api/p/browser-tabs/reads/${withShot}/shot`, owner));
+    assert.equal(shot.mime, 'image/png');
+    assert.equal(shot.image, png.toString('base64'));
+    assert.equal((await api.get(`/api/p/browser-tabs/reads/${noShot}/shot`, owner)).status, 404);
+    assert.equal((await api.get(`/api/p/browser-tabs/reads/${withShot}/shot`)).status, 403);
 
     const none = await tool(run, 'browser_read_keep', { id: noShot, title: '없음' });
     assert.equal(none.ok, false);

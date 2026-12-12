@@ -820,6 +820,19 @@ export const verdicts = taskSchema.table('verdicts', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
+/** task.web_finds */
+export const webFinds = taskSchema.table('web_finds', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  q: text('q').notNull(),
+  conditions: jsonb('conditions').notNull(),
+  result: jsonb('result'),
+  done_at: timestamp('done_at', { withTimezone: true }),
+  version: integer('version').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+});
+
 /** task.work_item_specs */
 export const workItemSpecs = taskSchema.table('work_item_specs', {
   id: uuid('id').notNull(),

@@ -36,6 +36,7 @@
 | `ai/` | AI 도구 로그인(`AiLogin`) · 엔진 목록(`engines.json`, `Engines`) · 웹 로그인 `ai_signin` |
 | `runner/` | 러너 상태 · 동시 일 수 · 에이전트 묶기 (`Runner`) |
 | `output/` · `output-share/` | 결과물 올리기 · 내려받기 · 휴지통(`Output` · `OutputPolicy`) · 공유 링크(`OutputShare`) · 찾기의 결과물 몫(`OutputFindQuery`, 대화 몫은 `chat/`의 `ChatFindQuery`, platform `FindQuery`에 등록, 2026-12-12) |
+| `web-find/` | 웹에서 찾기 (`WebFind`, 일 `web_find` · 리서치 에이전트 · 스킬 moida-find, MCP `web_find_result`, 변경 신호 `task.web_find.changed`, 2026-12-12) |
 | `web/` | 주소 읽기 `read_url`(`WebQuery` · `WebReach`) · 링크 미리보기 |
 | `inbox/` | 나를 기다리는 것 (MCP `inbox`, 브라우저 확장의 배지, 읽기만) |
 | `service/` | 바깥 연결 키 · 요청 큐 (`ServiceQueue`, 아래 데이터 묶음) |
@@ -47,7 +48,7 @@
 도구 모양은 docs/API설계.md 4장이 원본이다. `report_progress`는 기록을 모아 받고, 러너가 쓰므로 바꾸면 `apps/runner`도 함께 고친다.
 
 ## 소유 데이터
-스키마 `task`: projects, work_items, config_trials, hook_sets, hook_blocks(추가만), project_tools, project_tool_revisions(추가만), project_runs, project_run_checks(추가만), agents, agent_revisions(추가만), verdicts(추가만), skill_lessons(글 · 스킬 · 번호는 고치지 않음), skill_lesson_marks(추가만), external_tools, api_connectors, api_calls, chats, chat_updates(추가만), goals, schedules, tasks, task_events(추가만), task_runs(추가만, model · cli_session · resumed만 한 번), approvals, plan_usage, ai_logins, runners, skills, skill_revisions(추가만), skill_uses(추가만), skill_drafts(글은 고치지 않음), outputs, output_shares, service_keys(지우지 않고 끊음), service_runs(바깥 요청의 큐, 상태는 앞으로만), outside_agents, decisions · decision_outcomes(추가만), chat_pauses, goal_runs · goal_rounds(2026-11-28 없앤 목표 실행의 기록, 쓰지 않음)
+스키마 `task`: projects, work_items, config_trials, hook_sets, hook_blocks(추가만), project_tools, project_tool_revisions(추가만), project_runs, project_run_checks(추가만), agents, agent_revisions(추가만), verdicts(추가만), skill_lessons(글 · 스킬 · 번호는 고치지 않음), skill_lesson_marks(추가만), external_tools, api_connectors, api_calls, chats, chat_updates(추가만), goals, schedules, tasks, task_events(추가만), task_runs(추가만, model · cli_session · resumed만 한 번), approvals, plan_usage, ai_logins, runners, skills, skill_revisions(추가만), skill_uses(추가만), skill_drafts(글은 고치지 않음), outputs, output_shares, service_keys(지우지 않고 끊음), service_runs(바깥 요청의 큐, 상태는 앞으로만), outside_agents, web_finds, decisions · decision_outcomes(추가만), chat_pauses, goal_runs · goal_rounds(2026-11-28 없앤 목표 실행의 기록, 쓰지 않음)
 
 ## 데이터 묶음
 - 에이전트: agents + agent_revisions (설정 판은 `settings_revision`. 보고 라인 `reports_to`는 2026-11-21에 지웠다)
@@ -75,6 +76,7 @@
 - 프로젝트 도구: project_tools + project_tool_revisions (판은 쌓기만, 2026-12-10)
 - 끝까지 모드: project_runs + project_run_checks (회차의 결과는 쌓기만, 2026-12-11. 회차는 tasks의 줄이라 작업 묶음, 대화는 대화 묶음에 저장한다)
 - 바깥 에이전트: outside_agents (에이전트 줄은 에이전트 묶음에 같은 트랜잭션에서 저장한다, 2026-12-11 O1)
+- 웹에서 찾기: web_finds (그 일은 tasks의 `request_id = 'web-find:<찾기>'`라 작업 묶음에 저장한다. 결과는 닫히기 전까지 덮어 쓰고 done이면 닫는다, 2026-12-12)
 - 일감: work_items (일감의 일은 tasks의 `payload.work_item_id`라 작업 묶음에 저장한다)
 - 설정 견주기: config_trials (골든 일은 tasks의 줄, 반영은 에이전트 · 스킬 묶음에 같은 트랜잭션에서 저장한다)
 - 바깥 연결 키: service_keys / 바깥 요청: service_runs (2026-12-07, [바깥 연결](../../../../../docs/바깥연결.md), `service/`). 큐 `ServiceQueue`는 부르는 쪽의 트랜잭션에서 키마다 잠그고(`lockQueue`) 요청 하나 = 대화 하나(`chats.service_key_id`, 요청 id `svc:<요청>`)를 연다. `ChatResultService`가 카드를 만들 차례(CARD · NONE)에 `ServiceQueue.settle`을 먼저 불러 바깥 요청의 대화면 카드 대신 요청을 끝낸다 (승인을 기다리면 거두고 failed). 그 대화는 `via: service`(관리자의 말 아님) · 좁힌 범위(`TaskRoomQuery.placeFor`) · API 키 엔진으로만(`ServiceRunRepository.keyedTasks`) · 콘솔 대화 목록 · 소식에서 빠진다. 키 확인은 platform `ServiceKeys`에 `ServiceKeyQuery.open`을 등록하고 account `ActorGuard`가 `/api/ext/`에서 묻는다. 요청은 서명이 꼭 있다(`ServiceSecret.assertRequest`, 5분). 요청의 조건(`done_when` · `must_not`)과 답 모양(`output_schema`, `JsonShape`)은 검토 루프로: 바깥 요청의 대화는 늘 검토하고(`ChatResultService`, 모양 문제는 기계 검사), 검토 · Moda 판단 지시문의 조건 앞에 붙는다(`ServiceQueue.planFields`), 떨어진 채 끝나면 `settle`의 trail로 failed. 끝나면 `task.service_run.finished` → `ServiceWebhookHandler`가 결과 전체를 웹훅으로(서명 `ServiceSecret`, 비밀은 서버 키에서)

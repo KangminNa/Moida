@@ -1,13 +1,16 @@
 'use client';
 
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useChats, usePendingApprovals } from '../../_task/live';
 import { Icon } from '../../_ui/Icon';
 import { ModaFace, type ModaMood } from '../../_ui/ModaFace';
-import { APPROVALS_HREF, CHATS_HREF } from '../menu';
+import { useFindStart } from '../find/find-start';
+import { APPROVALS_HREF, BROWSER_HREF, CHATS_HREF } from '../menu';
+import type { ChatMessageBody } from './ChatForm';
 import { ChatNewPanel } from './ChatNewPanel';
-import { HomeFind } from './HomeFind';
+import { addressOf, HomeFind } from './HomeFind';
 import { HomeToday } from './HomeToday';
 import { RecentChats } from './RecentChats';
 import './console-home.css';
@@ -22,7 +25,9 @@ const FIND_WAIT_MS = 250;
 // 대화는 프로젝트 없이 열리고, 디자인 · 코드 · 영상으로 이어지면 Moda가 "프로젝트로 열까요?"를 묻는다 (project_offer).
 // 찾기 칸 (2026-12-12): 같은 입력으로 내 것을 바로 찾는다 (HomeFind). 찾는 글은 주소 ?q=에 두고, /를 누르면 입력으로 간다.
 // 검색창 모양 (2026-12-12, 사용자 "구글처럼"): 둥근 막대 하나 · 찾은 것은 그 아래로 펼쳐 덮는다. 프로젝트 고르기 · 카드는 뺐다:
-// 프로젝트의 일은 프로젝트 화면의 Moda 칸에서 한다
+// 프로젝트의 일은 프로젝트 화면의 Moda 칸에서 한다.
+// Enter는 웹에서 찾기다 (2026-12-12, 찾기 W3): 리서치 에이전트가 서버 브라우저로 읽어 /admin/find에 카드로 낸다.
+// 주소면 서버 브라우저로 열고, 파일 · 주소를 붙였거나 "Moda에게 맡기기"를 누르면 대화다
 export function HomePanel({ initialQ = '' }: { initialQ?: string }) {
   const [typed, setTyped] = useState(initialQ);
   const [q, setQ] = useState(initialQ.trim());
@@ -35,6 +40,17 @@ export function HomePanel({ initialQ = '' }: { initialQ?: string }) {
   const mood: ModaMood = working.length > 0 ? 'work' : asking.length > 0 ? 'wait' : 'idle';
   const now = working[0] ?? asking[0] ?? null;
   const open = q.length >= FIND_FROM;
+  const finder = useFindStart();
+  const router = useRouter();
+
+  /** 붙인 것이 없으면 대화 대신 찾기 (null이면 대화를 열지 않는다) */
+  async function enter(body: ChatMessageBody): Promise<ChatMessageBody | null> {
+    if ((body.refs ?? []).length > 0) return body;
+    const address = addressOf(body.message);
+    if (address) router.push(`${BROWSER_HREF}?url=${encodeURIComponent(address)}`);
+    else await finder.start(body.message.trim());
+    return null;
+  }
 
   // 치기를 멈추면 찾고, 새로 고쳐도 그대로 보이게 주소를 바꿔치기한다 (기록을 쌓지 않는다)
   useEffect(() => {
@@ -81,10 +97,12 @@ export function HomePanel({ initialQ = '' }: { initialQ?: string }) {
             onTyped={setTyped}
             lead={<Icon name="search" />}
             placeholder="찾거나 맡기기"
+            prepare={enter}
           />
           {open && <HomeFind q={q} />}
         </div>
-        <p className="home-hint">Enter면 Moda에게 맡겨요 · 주소면 서버 브라우저로 열어요</p>
+        {finder.problem && <p className="error">{finder.problem}</p>}
+        <p className="home-hint">Enter면 웹에서 찾아요 · 주소면 서버 브라우저로 열어요</p>
         {now && (
           <Link className="home-now" href={`${CHATS_HREF}/${now.id}`}>
             <span className={mood === 'work' ? 'dot run' : 'dot'} aria-hidden="true" />

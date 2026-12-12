@@ -55,6 +55,12 @@
     "tools": ["room", "room_template", "template_propose"],
     "agent": "retro"
   },
+  "web_find": {
+    "skill": "moida-find",
+    "tools": ["browser_read", "browser_read_result", "web_find_result", "read_url"],
+    "reads": ["webFindId"],
+    "agent": "researcher"
+  },
   "ai_test": {
     "agentless": true
   },

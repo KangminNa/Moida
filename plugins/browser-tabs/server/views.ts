@@ -234,3 +234,15 @@ export class PageKeptView {
     };
   }
 }
+
+/** 에이전트 읽기의 화면 그림 (콘솔, 찾기 결과 카드) */
+export class ReadShotView {
+  constructor(private readonly shot: Buffer) {}
+
+  toJSON() {
+    return {
+      mime: this.shot[0] === 0x89 ? 'image/png' : 'image/jpeg',
+      image: this.shot.toString('base64'),
+    };
+  }
+}

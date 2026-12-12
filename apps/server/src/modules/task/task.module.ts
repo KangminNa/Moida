@@ -103,6 +103,9 @@ import { UsageQuery } from './usage/usage.query';
 import { VerdictHandler } from './verdict/verdict.handler';
 import { VerdictService } from './verdict/verdict.service';
 import { LinkPreviewController } from './web/link-preview.api';
+import { WebFindController } from './web-find/web-find.api';
+import { WebFindQuery } from './web-find/web-find.query';
+import { WebFindService } from './web-find/web-find.service';
 
 // 에이전트가 일하고 주인이 결재하는 구조: 에이전트(대표 · 역할 에이전트), 스케줄, 목표, 작업(실행 기록 · 위임), 결재. platform에만 의존한다.
 // 결재 뒤 실행은 대상을 가진 모듈이 이벤트로 한다. task.approval.granted를 받는 모듈이 expect도 적는다 (지금은 blog).
@@ -117,6 +120,8 @@ import { LinkPreviewController } from './web/link-preview.api';
     // 바깥 에이전트 (2026-12-11 O1): 다른 회사의 에이전트에게 닿는 길
     OutsideAgentQuery,
     OutsideAgentService,
+    WebFindQuery,
+    WebFindService,
     TaskQuery,
     MaterialReachQuery,
     TaskRoomQuery,
@@ -206,6 +211,7 @@ import { LinkPreviewController } from './web/link-preview.api';
   controllers: [
     AgentController,
     OutsideAgentController,
+    WebFindController,
     TaskController,
     ApprovalController,
     UsageController,
