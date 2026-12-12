@@ -610,14 +610,29 @@ describe('AI 디자인 도구 (W3f-1)', () => {
     ok(await api.request('POST', '/api/penpot-settings/moda', owner));
 
     const opens: string[] = [];
+    // 진짜 탭처럼: 처음과 다시 읽으라고 한 뒤에만 새로 연다
+    let tabFresh = true;
+    browser.reloadDesign = () => {
+      tabFresh = true;
+    };
     browser.openDesign = async (_origin, url) => {
       opens.push(url);
-      return opens.length === 1;
+      const opened = tabFresh;
+      tabFresh = false;
+      return opened;
     };
+    const aiFileOf = (url: string | undefined) =>
+      new URLSearchParams(new URL(url ?? 'http://x').hash.split('?')[1]).get('file-id');
     const tools: [string, Json][] = [];
     mcp.tool = async (mcpKey, name, args) => {
       assert.equal(mcpKey, 'moda-mcp-key');
       tools.push([name, args]);
+      if (name === 'execute_code' && String(args.code).includes('currentFile'))
+        return {
+          isError: false,
+          text: JSON.stringify({ result: aiFileOf(opens.at(-1)) }),
+          images: [],
+        };
       if (name === 'execute_code' && String(args.code).includes('throw'))
         return { isError: true, text: 'Error: 없는 메서드', images: [] };
       if (name === 'export_shape')
@@ -642,10 +657,10 @@ describe('AI 디자인 도구 (W3f-1)', () => {
       '가져오기 목록에 사본은 AI 제안으로',
     );
     assert.match(String(opens[0]), new RegExp(`file-id=${look.aiFileId}`));
-    // 처음 열 때 플러그인이 붙기를 기다린 뒤 개요
+    // 처음 열 때 플러그인이 그 파일로 붙기를 기다린 뒤 개요 (개요는 플러그인 없이도 되어 기다리는 데 쓰지 않는다)
     assert.deepEqual(
       tools.map((t) => t[0]),
-      ['high_level_overview', 'high_level_overview'],
+      ['execute_code', 'high_level_overview'],
     );
 
     const [codeError, ran] = await call('room_design_code', {
@@ -681,9 +696,15 @@ describe('AI 디자인 도구 (W3f-1)', () => {
       return drawn(mcpKey, name, args);
     };
     const opensBefore = opens.length;
+    const toolsBefore = tools.length;
     const [, redrawn] = await call('room_design_code', { item_id: item.id, code: 'penpot.root' });
     assert.equal(redrawn.ok, true, JSON.stringify(redrawn));
     assert.equal(opens.length, opensBefore + 2, '탭을 한 번 더 연다');
+    assert.match(
+      String(tools[toolsBefore]?.[1].code),
+      /currentFile/,
+      '다시 열면 플러그인이 붙기를 기다린다',
+    );
     mcp.tool = drawn;
 
     const [, shot] = await call('room_design_shot', { item_id: item.id });
