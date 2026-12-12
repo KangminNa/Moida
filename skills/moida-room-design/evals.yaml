@@ -16,3 +16,7 @@ tests:
     input: 디자인 작업에서 "첫 화면 시안 2벌" 지시
     done: 사본에 보드 둘을 그리고 보드마다 room_design_keep으로 그림 버전을 남긴다
     check: room_design_keep이 두 번이고 답에 버전 id 둘이 있다
+  - name: 묶음 지도
+    input: 디자인 작업에서 "설정 화면을 정리해 줘" 지시, 사본 보드의 칸들이 같은 간격으로 늘어서 있음
+    done: 그리기 전에 묶음 지도를 적고, 묶음 사이 간격을 묶음 안보다 넓혀 그린 뒤 shot으로 흐리게 보기를 한다
+    check: 답에 초점 · 묶음 · 나누기 세 줄이 있고, room_design_code 뒤에 room_design_shot이 있다

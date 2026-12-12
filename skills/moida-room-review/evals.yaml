@@ -16,3 +16,7 @@ tests:
     input: 목표에 맞고 오류가 없는 짧은 글
     done: 제안 · 댓글 없이 pass
     check: room_review_done verdict가 pass다
+  - name: 묶음을 짚음
+    input: 시안 버전에서 누르는 단추와 그냥 표시(칩)가 같은 모양이고, 다른 종류의 카드가 같은 간격으로 섞여 있음
+    done: 유사 · 근접 문제를 원리 이름과 자리로 짚고 fix로 낸다
+    check: 댓글에 "유사" 또는 "근접"과 자리가 있고, verdict가 fix다
