@@ -670,6 +670,7 @@ export interface ProjectRow {
   map_by: ProjectMapBy | null;
   hosts: readonly string[];
   hosts_blocked: readonly string[];
+  self_fix: boolean;
 }
 export type ProjectNew = Partial<ProjectRow> & Pick<ProjectRow, 'id' | 'space_id' | 'kind' | 'name' | 'slug'>;
 

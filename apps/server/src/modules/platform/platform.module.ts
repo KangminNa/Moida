@@ -28,6 +28,10 @@ import { ProjectRepos } from './directory/project-repos';
 import { RoomImages } from './directory/room-images';
 import { ServiceKeys } from './directory/service-keys';
 import { ToolTextTrials } from './directory/tool-text-trials';
+import { ErrorMarkController } from './error-mark/error-mark.api';
+import { ErrorMarkQuery } from './error-mark/error-mark.query';
+import { ErrorMarkService } from './error-mark/error-mark.service';
+import { ErrorMarkQuietJob } from './error-mark/error-mark-quiet.job';
 import { FailedEvent } from './failed-event/failed-event';
 import { FailedEventController } from './failed-event/failed-event.api';
 import { FailedEventQuery } from './failed-event/failed-event.query';
@@ -115,6 +119,9 @@ import { OutboxWorker } from './worker/outbox-worker';
     SecurityLogPurgeJob,
     FailedEventQuery,
     FailedEventService,
+    ErrorMarkQuery,
+    ErrorMarkService,
+    ErrorMarkQuietJob,
     PluginQuery,
     PluginService,
     { provide: SecretBox, useFactory: () => SecretBox.fromEnv(process.env) },
@@ -156,6 +163,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     FindController,
     SecurityEventController,
     FailedEventController,
+    ErrorMarkController,
     ArchiveController,
   ],
   exports: [
@@ -195,6 +203,8 @@ import { OutboxWorker } from './worker/outbox-worker';
     NoticeCatalog,
     FailedEventQuery,
     FailedEventService,
+    ErrorMarkQuery,
+    ErrorMarkService,
   ],
 })
 export class PlatformModule implements OnModuleInit, OnApplicationBootstrap {
@@ -207,6 +217,7 @@ export class PlatformModule implements OnModuleInit, OnApplicationBootstrap {
     private readonly notices: NoticeCatalog,
     private readonly push: NoticePushJob,
     private readonly securityPurge: SecurityLogPurgeJob,
+    private readonly errorQuiet: ErrorMarkQuietJob,
   ) {}
 
   onModuleInit(): void {
@@ -219,6 +230,7 @@ export class PlatformModule implements OnModuleInit, OnApplicationBootstrap {
     this.workers.every(this.sweep, BlobSweepJob.EVERY_MS);
     this.workers.due(this.push);
     this.workers.every(this.securityPurge, SecurityLogPurgeJob.EVERY_MS);
+    this.workers.every(this.errorQuiet, ErrorMarkQuietJob.EVERY_MS);
   }
 
   /** 모든 모듈이 등록을 마친 뒤: 듣는 무늬(받기 · 마감 작업 · 알림)가 이벤트 목록의 주제와 맞는지. 틀리면 서버가 뜨지 않는다 */

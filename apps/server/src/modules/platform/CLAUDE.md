@@ -6,7 +6,7 @@
 **비즈니스 규칙을 두지 않는다.** 세션·글 같은 단어가 여기 코드에 나오면 잘못 들어온 것이다.
 
 ## 소유 데이터
-스키마 `platform`: blobs, idempotency, notifications, notice_settings, push_subscriptions, outbox, plugins, plugin_settings, security_events
+스키마 `platform`: blobs, idempotency, notifications, notice_settings, push_subscriptions, outbox, plugins, plugin_settings, security_events, error_marks
 DB 함수: `platform.uuid_v7()`, `platform.forbid_update_delete()` (모든 모듈의 테이블이 씀)
 
 ## 데이터 묶음
@@ -18,6 +18,7 @@ DB 함수: `platform.uuid_v7()`, `platform.forbid_update_delete()` (모든 모�
 - 알림 설정(notice_settings, `NoticeSettings`): 공간마다 한 줄, 없으면 기본값. 묶음 간격 · 조용한 시간 · 시간대 · 종류별 경로(push · center · off) · 종류별 메일(`mail` on · off, 없으면 `NoticeKind.defaultMail`: `noMailByDefault()`로 등록한 종류(대화의 답)는 끔, 2026-11-27). `api/notice-settings`(주인만, 종류 목록은 `NoticeCatalog`에서)
 - 멈춘 이벤트(outbox의 `failed_at`, `failed-event/`, 리팩토링 R1): 에이전트가 8번 실패한 이벤트를 멈출 때 같은 트랜잭션에서 알림 `platform.event.failed`(즉시, 묶음 키 `event-failed` 하나: `FailedEvent.notice`)를 남긴다. 읽기 `api/events/failed`(`FailedEventQuery`, 최근에 멈춘 50개), 다시 시도 `api/events/:id/retry`(`FailedEventService`: `FailedEvent.retry`가 멈춘 것만 시도 0 · `failed_at` NULL · 지금으로 돌리고, 같은 트랜잭션에서 에이전트를 깨우고(`Outbox.poke`), 공간에 멈춘 것이 더 없으면 알림을 읽음으로). 관리자는 자기 공간, 명령줄(`pnpm run events`, `SystemActor`)은 모두. 실패를 저절로 작업 실패로 바꾸지 않는다: 다시 시도해서 성공하면 어긋난다. 받는 쪽은 두 번 불려도 결과가 같아야 한다는 규칙이 있어 처음처럼 다시 넘긴다
 - 보안 기록(security_events, `security/`, 2026-11-15): 무엇의 사건인지 모른다 (종류 · 내용은 기록하는 모듈이). `SecurityLog`는 `Notices`처럼 부르는 쪽의 연결을 받아 한 줄을 남기고, 1분 안의 같은 공간 · 종류 · 곳 · 내용이면 `count` · `last_at`만 올린다 (새 줄이면 true: 알림을 한 번만 보내게). 거부된 접근은 `DomainErrorFilter`가 `/api` · `/mcp` · `/oauth`의 401 · 403 · 429에서 `SecurityLogService.record`로 남긴다 (기다리지 않고, 실패는 서버 로그. 401은 토큰 · 쿠키를 내민 요청만, 모듈이 사건으로 남긴 오류는 `DomainError.recorded`로 건너뜀). 읽기 `api/security/events`(주인만, `SecurityEventQuery`, 공간을 모르는 사건도 함께), 90일 지난 줄은 `SecurityLogPurgeJob`(하루)이 지운다. 비밀번호 · 토큰 · 쿠키 값은 어디에도 넣지 않는다
+- 모인 오류(error_marks, `error-mark/`, 2026-12-12 Moida 고치기): 무엇을 고치는지 모른다. 모으는 곳은 `RequestTrace`(알 수 없는 500, `RequestTrace.watch`로 `ErrorMarkService`가 듣는다) · `DomainErrorFilter`(busy 뺀 5xx) · `McpTrace` · `OutboxWorker`(8번 실패)이고, 다른 모듈은 `ErrorMarkService.note(SystemActor, ErrorSighting.fromText(…))`로 남긴다(task의 실패한 작업). `ErrorSighting`이 글을 지우고(uuid · 메일 · 주소의 경로 · 키) 지문(sha256)을 만든다. 같은 지문은 한 줄: count만 올리고 닫힌 것이면 다시 열어 회차를 올린다. 남기기는 기다리지 않고 실패는 서버 로그. 읽기 `api/error-marks` · MCP `error_marks`, 정하기 `api/error-marks/:id/settle` · MCP `error_mark_settle`(fixing은 메모가 꼭), `ErrorMarkQuietJob`(한 시간마다): 프로세스가 하루 넘게 떠 있고 그 뒤로 조용한 fixing을 fixed로. 관리자 · 서버 자신 · 작업 토큰(도구 목록이 허락한 일)만
 - 브라우저 푸시(push_subscriptions, `PushSubscription`): 구독은 알려진 푸시 서비스의 https 주소만 (`MOIDA_PUSH_EXTRA_ORIGINS`는 시험 · 직접 운영하는 서비스). `api/push`(키 · 구독 · 끄기 · 보내 보기, 주인만).
   보내기는 `NoticePushJob`(마감 작업, 리팩토링 2단계: `Notices.post` · 알림 설정 저장이 `Notices.PUSH_JOB`을 깨우고, 남은 알림은 조용한 시간이 끝날 때 · 다음 묶음 시각(`NoticePolicy.nextAt`)에 다시 본다): 짧은 트랜잭션에서 공간의 안 다룬 알림을 `SKIP LOCKED`로 잠그고 `NoticePolicy`가 정한 뒤 `push_sent_at`을 적고, 트랜잭션 밖에서 `PushGateway`가 보낸다 → 결과를 적는다(404 · 410이나 다섯 번 실패면 구독을 지움). 암호화 · VAPID는 `base/web-push.ts`(`WebPush`), 키는 서버 키에서 (`derive('web-push-vapid')`)
 

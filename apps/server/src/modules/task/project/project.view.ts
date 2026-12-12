@@ -37,6 +37,8 @@ export class ProjectView {
       hosts: [...(r.hosts ?? [])],
       /** 그중 작업 칸의 허용 목록에 없던 것 (배포 파일 egress/allow.txt에 더해야 닿는다) */
       hostsBlocked: [...(r.hosts_blocked ?? [])],
+      /** Moida 고치기: 모인 오류를 Moda가 이 저장소에 PR로 고친다 (공간에 하나) */
+      selfFix: r.self_fix ?? false,
       archivedAt: r.archived_at?.toISOString() ?? null,
       createdAt: r.created_at.toISOString(),
       updatedAt: r.updated_at.toISOString(),

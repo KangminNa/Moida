@@ -11,9 +11,19 @@ import { ApiClient } from '../../../testing/api-client';
 const VISITOR_GET: Readonly<Record<string, number>> = {
   // 방문자에게 열림: 사이트 정보, 설치 상태, 로그인 방법, 상태 확인
   'GET /api/auth/methods': 200,
+  'GET /api/calendar/feed/:file': 404,
+  'GET /api/drive': 403,
+  'GET /api/drive/files/:id': 403,
+  'GET /api/drive/files/:id/content': 403,
+  'GET /api/drive/files/:id/doc': 403,
+  'GET /api/drive/folders': 403,
+  'GET /api/drive/trash': 403,
+  'GET /api/error-marks': 403,
+  'GET /api/find': 400,
   'GET /api/health': 200,
   'GET /api/install': 200,
   // 기능 패키지의 입구: 없는 패키지 · 경로는 404, 동작마다 권한은 패키지의 allow (package.api.test.ts)
+  'GET /api/outside-agents': 403,
   'GET /api/p/:plugin/*rest': 404,
   'GET /api/plugins': 200,
   'GET /api/space': 200,
@@ -24,6 +34,8 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /.well-known/oauth-authorization-server': 200,
   'GET /.well-known/oauth-protected-resource': 200,
   'GET /.well-known/oauth-protected-resource/mcp': 200,
+  'GET /api/web-finds': 403,
+  'GET /api/web-finds/:id': 403,
   'GET /oauth/authorize': 400,
   // Penpot 로그인 (작업장 W2c, OIDC 제공자): 안내 문서 · 공개 키는 누구나, 승인 요청은 입력 검사가 먼저라 400, userinfo는 토큰 없이 401
   'GET /oidc/.well-known/openid-configuration': 200,

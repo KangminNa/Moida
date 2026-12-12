@@ -38,6 +38,7 @@
 | `output/` · `output-share/` | 결과물 올리기 · 내려받기 · 휴지통(`Output` · `OutputPolicy`) · 공유 링크(`OutputShare`) · 찾기의 결과물 몫(`OutputFindQuery`, 대화 몫은 `chat/`의 `ChatFindQuery`, platform `FindQuery`에 등록, 2026-12-12) |
 | `web-find/` | 웹에서 찾기 (`WebFind`, 일 `web_find` · 리서치 에이전트 · 스킬 moida-find, MCP `web_find_result`, 변경 신호 `task.web_find.changed`, 2026-12-12) · 이어 묻기 · 로그인한 곳 읽기 · 프로젝트로 정리(`WebFindDoc`, 이벤트 `task.web_find.filed`) |
 | `web/` | 주소 읽기 `read_url`(`WebQuery` · `WebReach`) · 링크 미리보기 |
+| `self-fix/` | Moida 고치기: 모인 오류를 Moda의 일 `self_fix`로 맡긴다 (`SelfFixPolicy` 하루 3개 · 고를 것, `SelfFixService.offer` · `SelfFixJob` 10분, 실패한 작업을 오류로 `SelfFixHandler`, 프로젝트의 `self_fix` · `Project.askSelfFix`, 2026-12-12) |
 | `inbox/` | 나를 기다리는 것 (MCP `inbox`, 브라우저 확장의 배지, 읽기만) |
 | `service/` | 바깥 연결 키 · 요청 큐 (`ServiceQueue`, 아래 데이터 묶음) |
 
@@ -48,7 +49,7 @@
 도구 모양은 docs/API설계.md 4장이 원본이다. `report_progress`는 기록을 모아 받고, 러너가 쓰므로 바꾸면 `apps/runner`도 함께 고친다.
 
 ## 소유 데이터
-스키마 `task`: projects, work_items, config_trials, hook_sets, hook_blocks(추가만), project_tools, project_tool_revisions(추가만), project_runs, project_run_checks(추가만), agents, agent_revisions(추가만), verdicts(추가만), skill_lessons(글 · 스킬 · 번호는 고치지 않음), skill_lesson_marks(추가만), external_tools, api_connectors, api_calls, chats, chat_updates(추가만), goals, schedules, tasks, task_events(추가만), task_runs(추가만, model · cli_session · resumed만 한 번), approvals, plan_usage, ai_logins, runners, skills, skill_revisions(추가만), skill_uses(추가만), skill_drafts(글은 고치지 않음), outputs, output_shares, service_keys(지우지 않고 끊음), service_runs(바깥 요청의 큐, 상태는 앞으로만), outside_agents, web_finds, decisions · decision_outcomes(추가만), chat_pauses, goal_runs · goal_rounds(2026-11-28 없앤 목표 실행의 기록, 쓰지 않음)
+스키마 `task`: projects(`self_fix`: Moida 고치기, 공간에 하나), work_items, config_trials, hook_sets, hook_blocks(추가만), project_tools, project_tool_revisions(추가만), project_runs, project_run_checks(추가만), agents, agent_revisions(추가만), verdicts(추가만), skill_lessons(글 · 스킬 · 번호는 고치지 않음), skill_lesson_marks(추가만), external_tools, api_connectors, api_calls, chats, chat_updates(추가만), goals, schedules, tasks, task_events(추가만), task_runs(추가만, model · cli_session · resumed만 한 번), approvals, plan_usage, ai_logins, runners, skills, skill_revisions(추가만), skill_uses(추가만), skill_drafts(글은 고치지 않음), outputs, output_shares, service_keys(지우지 않고 끊음), service_runs(바깥 요청의 큐, 상태는 앞으로만), outside_agents, web_finds, decisions · decision_outcomes(추가만), chat_pauses, goal_runs · goal_rounds(2026-11-28 없앤 목표 실행의 기록, 쓰지 않음)
 
 ## 데이터 묶음
 - 에이전트: agents + agent_revisions (설정 판은 `settings_revision`. 보고 라인 `reports_to`는 2026-11-21에 지웠다)
@@ -128,6 +129,7 @@
 - `task.task.changed`(자기 이벤트): 끝난 검토 작업의 판정을 `task.verdicts`에 (`VerdictHandler`), 실패한 레시피의 일이면 건강 검사 (`ScheduleFollowHandler`) (2026-11-20 평가가 남는 팀)
 - `task.task.changed`(자기 이벤트): 역할 에이전트가 일을 끝낸 수가 쌓였으면 그 에이전트에게 스킬 점검 일 (`SkillReviewHandler`, 2026-11-28)
 - `task.approval.requested`(자기 이벤트): 일 안의 승인(`ModaApprove`: `code.task.start` · `code.repo.create`(비공개 저장소 만들기, 9h) · `code.repo.create_public`(공개 저장소 만들기) · `code.repo.link`(이어 둔 저장소 바꾸기, 2026-12-10) · `task.decision`(confirm이 repeat_limit · direction) · `browser.site.origins` · `task.hook.tool` · `task.agent.raise_limit`(에이전트마다 한 달(UTC) 한 번) · `task.setting.change`(훅 설정을 조이기만 할 때, `HookTighten`, 2026-12-09))이면 서버가 대표의 이름으로 바로 승인한다 (`ModaApproveHandler` → `ApprovalService.decideForModa`, `agent_decided`, 메모 "Moda가 승인했어요", 2026-12-07). 결과 카드(`chat_id`)에 싣지 않는다. 한도 올리기는 Moda가 못 정할 수도 있어 카드 · 알림에 그대로 간다. 코드 일이 연 PR의 머지 승인(`code.pr.merge`)은 맡은 에이전트의 역할과 상관없이 올린다 (`Agent.assertMayRequest`)
+- `task.task.changed`(자기 이벤트): 실패한 작업이면 platform의 모인 오류에 남긴다 (`SelfFixHandler`, 연결 확인 · 로그인 · 고치기 자신은 빼고, 2026-12-12)
 - `task.approval.revision_requested`(자기 이벤트): 관리자의 수정 요청 메모가 쌓였으면 대표에게 피드백에서 배우기 일 (`LessonHandler`, 2026-11-20), 그 일이 따른 교훈의 해로움 (`SkillLessonHarmHandler`, 2026-12-03)
 - `task.task.requested`: 어느 모듈이든 일을 요청한다. 내용 `requestId, kind, title, instruction?, payload?, targetKind?, targetId?, baseVersion?, agentId?, priority?, parentId?`. 같은 `requestId`는 작업 하나 (`TaskRequestedHandler`). `parentWaits`(2026-12-07, 플러그인 API 0.34)면 붙이면서 돌고 있던 위 작업을 기다리게 한다(`Task.waitForOpened`, 에이전트가 도구로 연 일: code-github의 `code_analyze`). `parentId`(2026-12-07, `TaskParent`)는 요청한 작업: 같은 공간의 끝나지 않은 작업이고 깊이 한도 안이면 그 아래에 연다(코드 작업 열기). 그 결재의 결과가 `continue`이고 아래에 열린 일이 있으면 위 작업은 대기열 대신 하위 작업을 기다린다(`continueAfterApproval`). 승인의 실행 결과는 `approvals.outcome`에 한 번만 적는다(`Approval.settle`, 코어 안에서 끝나는 승인은 승인할 때)
 - 실행 결과: 내용에 `approvalId`와 `outcome`(`done` · `failed` · `continue`)을 실은 이벤트가 결과다. 실패면 `error`에 이유. `continue`는 승인한 것을 같은 작업이 이어서 한다는 뜻이라 결과를 기다리던 작업(running, 임대 없음)을 다시 대기열로 돌린다 (`Task.continueAfterApproval`, 플러그인 API 0.8, browser-tabs의 누르기 계획). 받는 주제는 `ApprovalResultHandler.TOPICS`(이벤트 목록에서 그 두 칸을 가진 주제 + 기능 패키지의 `plugin.*`)이고, 결과를 담는 주제를 새로 만들면 그 목록에도 더한다 (`approval-result.handler.test.ts`가 이벤트 목록과 맞춰 본다). 두 번 와도 같다

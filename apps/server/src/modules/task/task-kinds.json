@@ -61,6 +61,20 @@
     "reads": ["webFindId", "loginGrants"],
     "agent": "researcher"
   },
+  "self_fix": {
+    "skill": "moida-self-fix",
+    "tools": [
+      "error_marks",
+      "error_mark_settle",
+      "code_repos",
+      "code_ask_task",
+      "code_task_start",
+      "repo_tree",
+      "repo_read",
+      "repo_search"
+    ],
+    "agent": "lead"
+  },
   "ai_test": {
     "agentless": true
   },

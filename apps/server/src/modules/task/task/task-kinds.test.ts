@@ -11,7 +11,7 @@ import { TaskKinds } from './task-kinds';
 
 const ROOT = resolve(__dirname, '../../../../../..');
 const sorted = (list: readonly string[]) => [...list].sort();
-const NARROW = ['room_review', 'room_retro', 'code_review', 'web_find'];
+const NARROW = ['room_review', 'room_retro', 'code_review', 'web_find', 'self_fix'];
 
 describe('작업 종류 목록', () => {
   test('필요한 권한은 에이전트가 가질 수 있는 권한이다 (agents.scopes의 값 목록)', () => {
@@ -46,10 +46,11 @@ describe('작업 종류 목록', () => {
       code_review: 'moida-code-review',
       room_retro: 'moida-room-retro',
       web_find: 'moida-find',
+      self_fix: 'moida-self-fix',
     });
   });
 
-  test('도구를 좁힌 종류는 작업장 검토 · 회고 · PR 검토 · 찾기다 (작업장 W3e-2 · W4a · K3b-2 · 2026-12-12. 신고 검토 · 검색의 일은 없앴다)', () => {
+  test('도구를 좁힌 종류는 작업장 검토 · 회고 · PR 검토 · 찾기 · Moida 고치기다 (작업장 W3e-2 · W4a · K3b-2 · 2026-12-12. 신고 검토 · 검색의 일은 없앴다)', () => {
     assert.deepEqual(
       TaskKinds.toolsOf('room_review'),
       new Set([
@@ -78,14 +79,28 @@ describe('작업 종류 목록', () => {
       TaskKinds.toolsOf('web_find'),
       new Set(['browser_read', 'browser_read_result', 'web_find_result', 'read_url']),
     );
+    // Moida 고치기 (2026-12-12): 오류 읽기 · 적기와 저장소 읽기 · 코드 작업 열기만
+    assert.deepEqual(
+      TaskKinds.toolsOf('self_fix'),
+      new Set([
+        'error_marks',
+        'error_mark_settle',
+        'code_repos',
+        'code_ask_task',
+        'code_task_start',
+        'repo_tree',
+        'repo_read',
+        'repo_search',
+      ]),
+    );
     for (const kind of TaskKinds.NAMES.filter((k) => !NARROW.includes(k)))
       assert.equal(TaskKinds.toolsOf(kind), null, kind);
     for (const kind of TaskKinds.NAMES) assert.equal(TaskKinds.settingsOf(kind), null, kind);
   });
 
-  test('담당을 비워 대표가 맡는 종류 · API 키로만 도는 종류는 지금 없다 (검색의 일은 2026-12-06에 없앴다)', () => {
+  test('담당을 비워 대표가 맡는 종류는 Moida 고치기뿐, API 키로만 도는 종류는 없다 (검색의 일은 2026-12-06에 없앴다)', () => {
     for (const kind of TaskKinds.NAMES) {
-      assert.equal(TaskKinds.forLead(kind), false, kind);
+      assert.equal(TaskKinds.forLead(kind), kind === 'self_fix', kind);
       assert.equal(TaskKinds.apiKeyOnly(kind), false, kind);
     }
   });

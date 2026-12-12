@@ -515,6 +515,7 @@ export const projects = taskSchema.table('projects', {
   map_by: text('map_by').$type<ProjectMapBy>(),
   hosts: text('hosts').array().notNull(),
   hosts_blocked: text('hosts_blocked').array().notNull(),
+  self_fix: boolean('self_fix').notNull(),
 });
 
 /** task.run_usage */
