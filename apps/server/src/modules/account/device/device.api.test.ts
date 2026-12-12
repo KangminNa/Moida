@@ -608,6 +608,47 @@ describe('소식 기기 (scope=news)', () => {
     }
   });
 
+  test('runner(moida connect --runner): 이 컴퓨터의 주소로만, 승인하면 run 하나와 만료 없는 기기 토큰 (갱신 토큰 없음)', async () => {
+    const clientId = await register();
+    const { verifier, challenge } = pkce();
+    const request = requestOf(await ask(clientId, challenge, 'runner'));
+    const shown = await api.get(`/api/connect?request=${encodeURIComponent(request)}`, owner);
+    assert.deepEqual(shown.json().scopes, ['run']);
+    assert.equal(shown.json().presets, null);
+    const name = `맥 러너 ${randomUUID().slice(0, 6)}`;
+    const approved = await api.request('POST', '/api/connect/approve', owner, { request, name });
+    assert.equal(approved.status, 200, approved.text);
+    const code = new URL(String(approved.json().redirect)).searchParams.get('code') ?? '';
+    const token = await api.form('/oauth/token', {
+      grant_type: 'authorization_code',
+      code,
+      redirect_uri: REDIRECT,
+      client_id: clientId,
+      code_verifier: verifier,
+    });
+    assert.equal(token.status, 200, token.text);
+    const body = token.json();
+    assert.equal(body.scope, 'run');
+    assert.match(String(body.access_token), /^moida_dt_/);
+    assert.equal(body.refresh_token, undefined);
+    assert.equal(body.expires_in, undefined);
+    const tools = await api.mcp(String(body.access_token), 'tools/call', {
+      name: 'next_jobs',
+      arguments: { kinds: [] },
+    });
+    assert.equal(tools.status, 200, '러너 토큰으로 일을 빌리러 온다');
+
+    // 앱 · 확장의 주소, 다른 권한과 섞은 요청은 invalid_scope
+    for (const scope of ['runner read_all', 'runner news']) {
+      const back = new URL((await ask(clientId, pkce().challenge, scope)).location ?? '');
+      assert.equal(back.searchParams.get('error'), 'invalid_scope', scope);
+    }
+    const extension = `https://${'c'.repeat(32)}.chromiumapp.org/`;
+    const ext = await register(extension);
+    const back = new URL((await ask(ext, pkce().challenge, 'runner', extension)).location ?? '');
+    assert.equal(back.searchParams.get('error'), 'invalid_scope');
+  });
+
   test('news가 없는 요청은 지금처럼: 다른 권한 이름은 보지 않고 기본 권한으로 승인 화면에 간다', async () => {
     const clientId = await register();
     const request = requestOf(

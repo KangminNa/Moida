@@ -54,7 +54,7 @@ docs/          기획 문서 (운영(Moida 2 설계 원본) · 기획서 · 서�
 | `pnpm run owner reset-password` | 주인 비밀번호 다시 정하기 (표준 입력으로). 모든 로그인이 끝난다 |
 | `pnpm run penpot secret` | Penpot의 .env에 넣을 OIDC 클라이언트 id · 비밀 (서버 키에서 만든다, `docker-compose.penpot.yml`) |
 | `pnpm plugin …` | 플러그인 상태·켜기·끄기·설정·동작 (`plugins/CLAUDE.md`). 관리 화면 전까지 쓰는 길 |
-| `pnpm moida connect <블로그 주소>` | 이 컴퓨터의 Claude Code(`--tool codex`면 Codex)를 블로그에 연결 (스킬·검토자 넣기 · MCP 등록 · 브라우저 로그인 · 연결 확인). `pnpm moida status`로 상태 |
+| `pnpm moida connect <블로그 주소>` | 이 컴퓨터의 Claude Code(`--tool codex`면 Codex)를 블로그에 연결 (스킬·검토자 넣기 · MCP 등록 · 브라우저 로그인 · 연결 확인). `--runner`면 이 컴퓨터를 러너로 (브라우저 승인 → `~/.moida/runner.env` → 컴퓨터를 켤 때 함께 뜸, 끄기 `pnpm moida runner stop`). `pnpm moida status`로 상태 |
 | `pnpm runner start` | 이 컴퓨터에서 러너 실행. 설정은 `apps/runner/.env` (`.env.example` 참고). 서버 러너는 compose에 함께 뜨고 스스로 연결한다 |
 | `pnpm run restore` | 표준 입력의 백업 zip을 빈 Moida에 복원. 기본은 미리 보기, `--apply`로 반영 (`docs/보관형식.md`) |
 | `pnpm run events failed` · `retry <번호\|--all>` | 8번 실패해 멈춘 이벤트 보기 · 다시 시도 (웹은 설정 › 일 › 처리 실패) |

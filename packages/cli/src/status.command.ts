@@ -1,16 +1,18 @@
 import { join } from 'node:path';
 import { AiTool } from './ai-tool';
 import type { DeviceSetup } from './device-setup';
+import type { RunnerCommand } from './runner.command';
 import { SkillFolder, type SkillPackage } from './skill';
 import type { Terminal } from './terminal';
 
-// moida status: 넣은 스킬의 버전과 올릴 곳, AI 도구에 등록된 moida 서버와 상태, 소식 기기 · 훅 · 상태 줄.
+// moida status: 넣은 스킬의 버전과 올릴 곳, AI 도구에 등록된 moida 서버와 상태, 소식 기기 · 훅 · 상태 줄, 러너.
 export class StatusCommand {
   constructor(
     private readonly terminal: Terminal,
     private readonly tool: AiTool,
     private readonly skills: readonly SkillPackage[],
     private readonly devices: readonly DeviceSetup[] = [],
+    private readonly runner: RunnerCommand | null = null,
   ) {}
 
   async run(): Promise<void> {
@@ -31,6 +33,7 @@ export class StatusCommand {
     const version = await this.tool.version();
     if (!version) {
       t.say(`  명령(${this.tool.command})을 찾을 수 없음 · 설치: ${this.tool.install}`);
+      for (const line of (await this.runner?.lines()) ?? []) t.say(line);
       return;
     }
     const bin = await this.tool.executable();
@@ -43,5 +46,6 @@ export class StatusCommand {
     );
     if (server && !server.connected) t.say(`  로그인: ${await this.tool.loginCommand()}`);
     for (const device of this.devices) for (const line of device.state().lines) t.say(line);
+    for (const line of (await this.runner?.lines()) ?? []) t.say(line);
   }
 }

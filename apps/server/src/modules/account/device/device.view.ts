@@ -178,6 +178,8 @@ export class TokenView {
     private readonly row: Readonly<DeviceRow>,
     private readonly accessToken: string | undefined,
     private readonly refreshToken: string | undefined,
+    /** access_token의 수명(초). null이면 만료 없는 기기 토큰 (러너 모양) */
+    private readonly expiresIn: number | null = 3600,
   ) {}
 
   toJSON() {
@@ -185,7 +187,7 @@ export class TokenView {
       access_token: this.accessToken,
       refresh_token: this.refreshToken,
       token_type: 'Bearer',
-      expires_in: 3600,
+      ...(this.expiresIn === null ? {} : { expires_in: this.expiresIn }),
       scope: this.row.scopes.join(' '),
     };
   }

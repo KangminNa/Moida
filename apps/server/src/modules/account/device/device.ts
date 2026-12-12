@@ -287,6 +287,16 @@ export class Device extends TableEntity<DeviceRow, DeviceNew> {
     this.accept(changes, Device.RULES);
   }
 
+  /**
+   * 승인 코드를 토큰으로 바꿀 때: 러너 모양(일 빌리기만, DeviceScopes.PROFILES.runner)은 만료 없는 기기 토큰 하나
+   * (러너는 토큰을 갱신하지 않는다, 콘솔의 러너 추가와 같은 토큰), 나머지는 OAuth 한 쌍
+   */
+  issueOnConnect(now: Date): void {
+    const scopes = this.row.scopes;
+    if (scopes.length === 1 && scopes[0] === Actor.RUN) this.issueDeviceToken(now);
+    else this.issueTokens(now);
+  }
+
   /** OAuth 토큰 한 쌍: access 1시간, refresh 30일 */
   issueTokens(now: Date): void {
     this.assertConnected();
@@ -352,8 +362,10 @@ export class Device extends TableEntity<DeviceRow, DeviceNew> {
     return new DeviceSavedView(this.row, this.issuedToken(DeviceCredential.DEVICE));
   }
 
-  /** 방금 만든 OAuth 토큰 한 쌍 */
+  /** 방금 만든 OAuth 토큰 한 쌍. 러너 모양이면 기기 토큰이 access_token이고 갱신 토큰 · 만료가 없다 */
   tokenView(): TokenView {
+    const device = this.issuedToken(DeviceCredential.DEVICE);
+    if (device) return new TokenView(this.row, device, undefined, null);
     return new TokenView(
       this.row,
       this.issuedToken(DeviceCredential.ACCESS),
