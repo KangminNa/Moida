@@ -25,6 +25,7 @@ export const SCOPE_LABELS: Record<string, string> = {
   run: '작업 실행',
   delegate: '에이전트에게 맡기기',
   sandbox: '샌드박스',
+  server: '서버 브라우저',
   news: '소식 읽기',
   inbox: '승인 · 질문 보기',
 };

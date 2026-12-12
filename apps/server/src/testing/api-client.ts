@@ -302,6 +302,22 @@ export class ApiClient {
     return String(paired.json().token);
   }
 
+  /**
+   * 서버 브라우저 일(browse)을 받는 러너의 기기 토큰. 서버 러너만 권한 server를 갖는데 공간마다 하나라,
+   * 테스트는 콘솔의 러너 추가로 만든 기기에 그 권한을 DB에서 준다 (러너가 여럿 필요한 시험). 연결 자체는 device.api.test.ts가 본다
+   */
+  async browserRunner(owner: TestUser, name: string): Promise<{ id: string; token: string }> {
+    const made = await this.request('POST', '/api/devices/runner', owner, {
+      requestId: randomBytes(8).toString('hex'),
+      name,
+    });
+    if (made.status !== 201) throw new Error(`러너 만들기 실패: ${made.text}`);
+    const { id, token } = made.json() as { id: string; token: string };
+    await this.service(Database).sql`
+      UPDATE account.devices SET scopes = ARRAY['run', 'server'] WHERE id = ${id}`;
+    return { id, token };
+  }
+
   /** 사이트 주소를 이 서버의 주소로 정한다 (OIDC issuer · 기기 연결 · 링크가 사이트 주소를 쓴다) */
   async useSiteUrl(owner: TestUser): Promise<void> {
     const space = (await this.get('/api/space')).json() as { name: string; version: number };

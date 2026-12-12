@@ -9,10 +9,12 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { join } from 'node:path';
+import { parseEnv } from 'node:util';
 
 // 이 컴퓨터의 ~/.moida (훅 · 상태 줄 스크립트와 함께 쓴다):
 //   bin/*.mjs          훅 · 상태 줄 스크립트. 이 명령에 든 hooks/를 그대로 복사한다 (~/.moida/bin만으로 돈다). 늘 새로 쓴다
 //   credentials.json   기기의 열쇠 (news · deploy, 0600 · 폴더 0700). 다른 키는 그대로 둔다
+//   runner.env         내 컴퓨터 러너의 블로그 주소 · 기기 토큰 (moida connect --runner, 0600). 러너가 시작할 때 읽는다 (RunnerHome)
 // 세션 저장(collect 기기 · outbox/ · collect.json · 그 스크립트)은 2026-12-09에 없앴다: 남아 있으면 connect가 지운다.
 export class MoidaHome {
   private static readonly SCRIPTS = join(__dirname, '../hooks');
@@ -56,6 +58,29 @@ export class MoidaHome {
     for (const name of MoidaHome.RETIRED_FILES)
       rmSync(join(this.dir, name), { recursive: true, force: true });
     return had;
+  }
+
+  get runnerFile(): string {
+    return join(this.dir, 'runner.env');
+  }
+
+  /** 러너의 연결 값 (MOIDA_RUNNER_URL · MOIDA_RUNNER_TOKEN). 없으면 빈 것 */
+  runnerEnv(): Record<string, string> {
+    try {
+      return parseEnv(readFileSync(this.runnerFile, 'utf8')) as Record<string, string>;
+    } catch {
+      return {};
+    }
+  }
+
+  /** 러너의 연결 값을 통째로 쓴다. 나만 읽게 (0600, 폴더 0700) */
+  saveRunnerEnv(values: Record<string, string>, note: string): void {
+    mkdirSync(this.dir, { recursive: true, mode: 0o700 });
+    const lines = Object.entries(values).map(([key, value]) => `${key}=${value}`);
+    const temp = `${this.runnerFile}.tmp`;
+    writeFileSync(temp, `# ${note}\n${lines.join('\n')}\n`, { mode: 0o600 });
+    chmodSync(temp, 0o600);
+    renameSync(temp, this.runnerFile);
   }
 
   credentials(): Record<string, unknown> {

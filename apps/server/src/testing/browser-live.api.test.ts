@@ -46,12 +46,9 @@ async function tool(
     : { ok: true, body: result.structuredContent ?? {} };
 }
 
+/** 서버 브라우저 일을 받는 러너 (권한 server, ApiClient.browserRunner) */
 async function newRunner(name: string): Promise<string> {
-  const made = await api.request('POST', '/api/devices/runner', owner, {
-    requestId: randomUUID(),
-    name,
-  });
-  return String(ok(made, 201).token);
+  return (await api.browserRunner(owner, name)).token;
 }
 
 /** 사이트에 일을 맡기고 러너가 빌린다 */

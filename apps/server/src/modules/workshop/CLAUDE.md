@@ -23,6 +23,7 @@
 - `review/`: 검토 먼저 (W3e-2, [작업장](../../../../../docs/작업장.md) 14.6). `Review`(`reviews`: 버전마다 하나, queued → open → done · failed, queued → skipped(newer · daily_limit · off), 앞으로만). 작업의 칸 `review_first` · `review_daily`(`Room` RULES, 1~100, 기본 20). `ReviewQueueHandler`(`workshop.item.versioned` → `ReviewService.queue`: 관리자 버전 · 꺼진 작업은 건너뜀, 하루 수는 `ReviewQuery.today`) · `ReviewJob`(1분마다, `Review.WAIT_MS` 2분 뒤 마지막 버전이면 `task.task.requested` kind `room_review`, `OVERDUE_MS` 30분 지나면 failed). 교정은 `room_put` · `room_comment`의 `review_id`(`ReviewQuery.openFor`: 그 검토 일의 토큰 · 열린 검토만, 줄에 `review_id`), 판정 MCP `room_review_done`(`ReviewService.finish`, fix · reject는 교정이 있어야 `review_empty`). 읽기는 `ItemQuery`가 버전마다 붙인다. `RoomDetailView.review { on, daily, today }`
 - `template/`: 템플릿 (W4a, [작업장](../../../../../docs/작업장.md) 15.1). `Template`(`templates` + `template_versions`(추가만, `addVersion`이 본 버전 `baseN`이 마지막이 아니면 409 `template_moved`, 종류마다 칸 `shape`, 카드뉴스 html에 `data-slot`), 작업이 고른 것 `room_templates`(세 개, `assertUsableIn`: 보관 · 버전 없음 · 다른 프로젝트 막기), 제안 `TemplateProposal`(작업 × 템플릿마다 하나, 받으면 새 버전 by agent). 규칙 `TemplateRules`(banned · minChars · maxChars · headingMax, AI 없이 검사). `TemplateCheckHandler`(`workshop.item.versioned` → `TemplateService.check`: 글 판이면 고른 글 템플릿마다 `version_checks` 한 줄, 막지 않음), 판 옆 `checks`는 `ItemQuery`가 붙인다. 일의 `room.templates`는 `BriefQuery.forJob` → `TemplateQuery.forJob`. 회고: `Room.archive(…, templates)`가 처음 보관할 때 `retro`면 `task.task.requested` kind `room_retro`(회고 에이전트, 요청 id `room-retro:<작업>`). MCP `room_template` · `template_propose`(보관한 작업에서도 읽기 자리로)
 - 카드뉴스 (W4b, [작업장](../../../../../docs/작업장.md) 15.2, 결과물 묶음의 쓰기라 item/에): 결과물 종류 card, 버전은 `Item.deck`(파일 = 첫 장, bytes = 모든 장, `card_slots` · `template_version_id`, 장은 `card_pages`를 `ItemRepository.saveParts`가 넣는다). 템플릿은 `TemplateQuery.cardFrame`(카드뉴스 · 쓸 수 있는 것의 마지막 버전, 비우면 결과물의 마지막 버전이 찍은 템플릿, AI는 작업이 고른 것만 422 `card_template`), 슬롯 값은 `CardDeck`(1~20장 `card_pages`, 모르는 슬롯 · 틀린 값 `card_slot`), 그림은 `CardQuery.images`(같은 작업의 그림 파일 버전 → data: 주소). 찍기 `CardRenderGateway`(서버 브라우저의 CDP, `ServerBrowserGateway`를 `ModaBrowserGateway`와 함께 상속: 새 컨텍스트 · 오프라인 · 스크립트 막는 CSP, 한 프로세스에 하나씩 60초 넘게 기다리면 409 `card_busy`, 꺼짐 502 `browser_off`, 실패 502 `card_render`). `CardService`(`create` · `revise` · `put`): 트랜잭션 밖에서 찍고 PNG 저장 → 짧은 트랜잭션에서 한도 · 버전. `CardController`(`api/rooms/:id/cards`, `api/room-items/:id/cards`), 장은 `api/room-versions/:id/file?page=N`, MCP `room_card`(`card.tool.ts`)
+- 찾기 (2026-12-12): `ItemFindQuery`(`item/`)가 platform `FindQuery`에 종류 room_item으로 등록한다 (결과물의 제목 · 마지막 버전의 글, 보관한 작업도)
 - 내보내기 (W4d, [작업장](../../../../../docs/작업장.md) 15.4, 읽기라 item/에): `ItemExportQuery`(버전 하나 md · 카드뉴스 zip, 작업 전체 zip), 이름 · md 모양은 `ItemExportShape`(`item-export.policy.ts`), 길은 `export.api.ts`. 파일은 트랜잭션 밖에서 `BlobStore` → platform `ZipStream`으로 흘린다. 사람만 (에이전트 403)
 - 발행 계획 (W4c, `publish/`)은 2026-12-06 뉴스레터와 함께 지웠다: 받는 곳이 구독 메일뿐이었다. 표 `publishes`도 2026-12-09에 지웠다
 - `archive/`: 백업의 workshop 몫 (W5, 2026-12-06, [작업장](../../../../../docs/작업장.md) 16장). `WorkshopArchiveQuery`가 `workshop/<표>.json`(`WorkshopRestore.SPECS`의 열 표, 결과물은 모든 버전 · 댓글 포함, 다른 모듈 · 싣지 않는 표를 가리키는 칸은 비움)과 파일 `workshop/files/<sha256>`(`ArchiveFile.stream`, 열 때 `BlobStore`에서. 카드뉴스 버전의 bytes는 장의 합이라 그 파일의 크기는 `card_pages`에서)을 내보낸다. 복원 `WorkshopRestore`(platform `ArchiveTableSet`)는 파일 이름 = 내용 sha256, 버전 · 장이 가리키는 파일이 모두 있는지 본다. 제안 · 검토 · 발행 계획 · Penpot과 기록으로 남은 회원 표(참여 · 초대 · 요청 · AI 토큰)는 싣지 않는다
@@ -45,6 +46,7 @@
 ## 내보내는 이벤트
 - `workshop.room.changed` `{ roomId }` (만들기 · 고치기 · 보관)
 - `workshop.item.versioned` `{ roomId, itemId, n, byKind }` (결과물의 새 판)
+- `workshop.item.filed` `{ projectId, roomId, itemId, n, title, itemKind, mime, sizeBytes, blobHash, body, byKind }` (프로젝트에 묶인 작업의 새 판, 링크 빼고. 글은 body, 나머지는 해시. drive가 프로젝트 폴더에 비춘다, F2 2026-12-12)
 - `workshop.comment.changed` `{ roomId, commentId }` (댓글 쓰기 · 끝냄)
 - `workshop.brief.changed` `{ roomId, lineId }` (기억 줄 더함 · 끝냄 · 제안 · 정함)
 - `workshop.review.changed` `{ roomId, itemId, reviewId, state }` (검토 줄 섬 · 열림 · 끝남)
@@ -54,6 +56,7 @@
 
 ## 받는 이벤트
 - `workshop.item.versioned` → `ReviewQueueHandler`: 검토 먼저를 켠 작업의 에이전트 버전이면 검토 한 줄 (버전마다 하나)
+- `workshop.item.versioned` → `ItemFileHandler`: 프로젝트에 묶인 작업이면 `workshop.item.filed`를 낸다 (`ItemRepository.announceFiled`, F2)
 - `workshop.item.versioned` → `TemplateCheckHandler`: 글 판이면 작업이 고른 글 템플릿의 규칙으로 검사해 한 줄씩 (W4a)
 - `workshop.room.changed` → `PenpotSyncHandler`: 디자인 작업이면 Penpot 팀을 갖추고(없으면 만든다, `PenpotSyncService.ensureTeam`, 2026-12-10) Moda 에이전트 자리를 맞춘다. 연결이 꺼져 있으면 건너뛰고, 실패하면 던져 다시 시도
 

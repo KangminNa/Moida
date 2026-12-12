@@ -1,4 +1,11 @@
-import { BaseEntity, type Blob, Conflict, RuleViolation, TableEntity } from '../../platform';
+import {
+  BaseEntity,
+  type Blob,
+  Conflict,
+  DomainEvent,
+  RuleViolation,
+  TableEntity,
+} from '../../platform';
 import type { OutputNew, OutputRow } from '../task.tables';
 import { OutputPolicy } from './output.policy';
 import { OutputSavedView } from './output.view';
@@ -11,6 +18,7 @@ import type { UploadTicket } from './upload-ticket';
 // 아무도 쓰지 않게 된 파일은 platform의 BlobSweepJob이 지운다. Moida 안에 두는 것은 발행이 아니라 결재가 없다.
 export class Output extends TableEntity<OutputRow, OutputNew> {
   static readonly TRASH_DAYS = 30;
+  static readonly FILED = 'task.output.filed';
   /** 휴지통 기간이 지난 결과물을 지우는 마감 작업 (OutputPurgeJob). 지울 때(purge_after)가 바뀌면 저장이 깨운다 */
   static readonly PURGE_JOB = 'task.outputs';
   private static readonly DAY_MS = 24 * 60 * 60 * 1000;
@@ -69,6 +77,26 @@ export class Output extends TableEntity<OutputRow, OutputNew> {
         purge_after: null,
       },
       true,
+    );
+  }
+
+  /**
+   * 프로젝트의 파일로 알린다 (F2, 2026-12-12): drive가 받아 그 프로젝트 폴더에 비춘다. 화면 찍기 · 휴지통은 알리지 않는다.
+   * 결과물을 받을 때(대화가 프로젝트에 묶여 있으면)와 대화를 프로젝트로 열 때 부른다
+   */
+  fileTo(projectId: string): void {
+    if (this.row.shot || this.row.deleted_at !== null) return;
+    this.record(
+      new DomainEvent(Output.FILED, 1, this.row.space_id, {
+        projectId,
+        outputId: this.id,
+        taskId: this.row.task_id,
+        name: this.row.name,
+        kind: this.row.kind,
+        mime: this.row.mime,
+        sizeBytes: Number(this.row.size_bytes),
+        blobHash: this.row.blob_hash,
+      }),
     );
   }
 

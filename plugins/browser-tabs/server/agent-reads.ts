@@ -1,12 +1,14 @@
 import {
   Actor,
   Command,
+  NotFound,
+  Operation,
   Read,
   RuleViolation,
   type Work,
 } from '../../../apps/server/src/plugin-api';
 import { reads } from './schema';
-import { PageKeptView, PageReadListView } from './views';
+import { PageKeptView, PageReadListView, ReadShotView } from './views';
 
 // 에이전트의 화면 읽기 (2026-11-24 사용자 결정 "자바스크립트로 그리는 화면이어도 결국 가져올 수 있잖아, 탭 읽기도 기본 기능으로").
 // read_url(서버가 HTML만 받음)은 자바스크립트로 그리는 페이지에서 껍데기만 받는다. 그래서 탭 읽기를 에이전트에게도 연다:
@@ -173,5 +175,25 @@ export class KeepPageRead extends Read<KeepInput> {
       mime: png ? 'image/png' : 'image/jpeg',
     });
     return new PageKeptView(kept);
+  }
+}
+
+/**
+ * 에이전트가 맡긴 읽기의 화면 그림 (관리자, 2026-12-12 찾기): 찾기 결과 카드가 read_id로 그림을 붙인다.
+ * 에이전트의 읽기만(로그인 없는 새 창에서 찍은 공개 화면), 7일이 지나 지워졌거나 그림이 없으면 404
+ */
+export class ReadShot extends Read<{ id: string }> {
+  readonly name = 'readShot';
+  readonly allow = Operation.OWNER;
+
+  input(raw: unknown): { id: string } {
+    return this.fields(raw, (f) => ({ id: f.uuid('id') }));
+  }
+
+  async run(work: Work, actor: Actor, input: { id: string }): Promise<ReadShotView> {
+    const row = await work.row(reads, { id: input.id, space_id: actor.requireSpace() });
+    if (!row?.agent_id || row.status !== 'done' || !row.shot)
+      throw new NotFound('화면 그림이 없어요 (7일 지나면 지워져요)');
+    return new ReadShotView(row.shot);
   }
 }

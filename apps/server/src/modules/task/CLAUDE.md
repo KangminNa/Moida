@@ -30,11 +30,13 @@
 | `hook/` | 에이전트 훅 · 막힘 기록 (`HookSet` · `HookRules` · `HookBlock`) |
 | `project-tool/` | 프로젝트 도구: 칸 일이 `tool_keep`으로 남기고 다음 칸 일에 실린다 (`ProjectTool` · `ToolFiles`, 2026-12-10) |
 | `project-run/` | 끝까지 모드: 목표 · 끝 조건 · 회차 넘기기 · 반려 멈춤 (`ProjectRun` · `RunCriteria` · `ProjectRunLoop`) · Moda의 제안(`RunOffer`, MCP `project_run_propose`, 2026-12-11) |
+| `outside-agent/` | 바깥 에이전트: 다른 회사의 에이전트에게 API · MCP · 서버 브라우저로 맡기는 길 · 한도 (`OutsideAgent` · `OutsideRoute`, 2026-12-11 O1) |
 | `approval/` | 결재(`Approval`) · 같이 하기(`HelpWait`) · 고를 안(`DecisionAsk`) · Moda가 정하는 승인(`ModaApprove`) |
 | `usage/` | 구독 사용률(`PlanUsage`) · 실행 비용(`RunUsage` · `AiPrice` · `RunCost`) |
 | `ai/` | AI 도구 로그인(`AiLogin`) · 엔진 목록(`engines.json`, `Engines`) · 웹 로그인 `ai_signin` |
 | `runner/` | 러너 상태 · 동시 일 수 · 에이전트 묶기 (`Runner`) |
-| `output/` · `output-share/` | 결과물 올리기 · 내려받기 · 휴지통(`Output` · `OutputPolicy`) · 공유 링크(`OutputShare`) |
+| `output/` · `output-share/` | 결과물 올리기 · 내려받기 · 휴지통(`Output` · `OutputPolicy`) · 공유 링크(`OutputShare`) · 찾기의 결과물 몫(`OutputFindQuery`, 대화 몫은 `chat/`의 `ChatFindQuery`, platform `FindQuery`에 등록, 2026-12-12) |
+| `web-find/` | 웹에서 찾기 (`WebFind`, 일 `web_find` · 리서치 에이전트 · 스킬 moida-find, MCP `web_find_result`, 변경 신호 `task.web_find.changed`, 2026-12-12) |
 | `web/` | 주소 읽기 `read_url`(`WebQuery` · `WebReach`) · 링크 미리보기 |
 | `inbox/` | 나를 기다리는 것 (MCP `inbox`, 브라우저 확장의 배지, 읽기만) |
 | `service/` | 바깥 연결 키 · 요청 큐 (`ServiceQueue`, 아래 데이터 묶음) |
@@ -46,7 +48,7 @@
 도구 모양은 docs/API설계.md 4장이 원본이다. `report_progress`는 기록을 모아 받고, 러너가 쓰므로 바꾸면 `apps/runner`도 함께 고친다.
 
 ## 소유 데이터
-스키마 `task`: projects, work_items, config_trials, hook_sets, hook_blocks(추가만), project_tools, project_tool_revisions(추가만), project_runs, project_run_checks(추가만), agents, agent_revisions(추가만), verdicts(추가만), skill_lessons(글 · 스킬 · 번호는 고치지 않음), skill_lesson_marks(추가만), external_tools, api_connectors, api_calls, chats, chat_updates(추가만), goals, schedules, tasks, task_events(추가만), task_runs(추가만, model · cli_session · resumed만 한 번), approvals, plan_usage, ai_logins, runners, skills, skill_revisions(추가만), skill_uses(추가만), skill_drafts(글은 고치지 않음), outputs, output_shares, service_keys(지우지 않고 끊음), service_runs(바깥 요청의 큐, 상태는 앞으로만), decisions · decision_outcomes(추가만), chat_pauses, goal_runs · goal_rounds(2026-11-28 없앤 목표 실행의 기록, 쓰지 않음)
+스키마 `task`: projects, work_items, config_trials, hook_sets, hook_blocks(추가만), project_tools, project_tool_revisions(추가만), project_runs, project_run_checks(추가만), agents, agent_revisions(추가만), verdicts(추가만), skill_lessons(글 · 스킬 · 번호는 고치지 않음), skill_lesson_marks(추가만), external_tools, api_connectors, api_calls, chats, chat_updates(추가만), goals, schedules, tasks, task_events(추가만), task_runs(추가만, model · cli_session · resumed만 한 번), approvals, plan_usage, ai_logins, runners, skills, skill_revisions(추가만), skill_uses(추가만), skill_drafts(글은 고치지 않음), outputs, output_shares, service_keys(지우지 않고 끊음), service_runs(바깥 요청의 큐, 상태는 앞으로만), outside_agents, web_finds, decisions · decision_outcomes(추가만), chat_pauses, goal_runs · goal_rounds(2026-11-28 없앤 목표 실행의 기록, 쓰지 않음)
 
 ## 데이터 묶음
 - 에이전트: agents + agent_revisions (설정 판은 `settings_revision`. 보고 라인 `reports_to`는 2026-11-21에 지웠다)
@@ -73,6 +75,8 @@
 - 훅: hook_sets / 훅 막힘: hook_blocks (쌓기만)
 - 프로젝트 도구: project_tools + project_tool_revisions (판은 쌓기만, 2026-12-10)
 - 끝까지 모드: project_runs + project_run_checks (회차의 결과는 쌓기만, 2026-12-11. 회차는 tasks의 줄이라 작업 묶음, 대화는 대화 묶음에 저장한다)
+- 바깥 에이전트: outside_agents (에이전트 줄은 에이전트 묶음에 같은 트랜잭션에서 저장한다, 2026-12-11 O1)
+- 웹에서 찾기: web_finds (그 일은 tasks의 `request_id = 'web-find:<찾기>'`라 작업 묶음에 저장한다. 결과는 닫히기 전까지 덮어 쓰고 done이면 닫는다, 2026-12-12)
 - 일감: work_items (일감의 일은 tasks의 `payload.work_item_id`라 작업 묶음에 저장한다)
 - 설정 견주기: config_trials (골든 일은 tasks의 줄, 반영은 에이전트 · 스킬 묶음에 같은 트랜잭션에서 저장한다)
 - 바깥 연결 키: service_keys / 바깥 요청: service_runs (2026-12-07, [바깥 연결](../../../../../docs/바깥연결.md), `service/`). 큐 `ServiceQueue`는 부르는 쪽의 트랜잭션에서 키마다 잠그고(`lockQueue`) 요청 하나 = 대화 하나(`chats.service_key_id`, 요청 id `svc:<요청>`)를 연다. `ChatResultService`가 카드를 만들 차례(CARD · NONE)에 `ServiceQueue.settle`을 먼저 불러 바깥 요청의 대화면 카드 대신 요청을 끝낸다 (승인을 기다리면 거두고 failed). 그 대화는 `via: service`(관리자의 말 아님) · 좁힌 범위(`TaskRoomQuery.placeFor`) · API 키 엔진으로만(`ServiceRunRepository.keyedTasks`) · 콘솔 대화 목록 · 소식에서 빠진다. 키 확인은 platform `ServiceKeys`에 `ServiceKeyQuery.open`을 등록하고 account `ActorGuard`가 `/api/ext/`에서 묻는다. 요청은 서명이 꼭 있다(`ServiceSecret.assertRequest`, 5분). 요청의 조건(`done_when` · `must_not`)과 답 모양(`output_schema`, `JsonShape`)은 검토 루프로: 바깥 요청의 대화는 늘 검토하고(`ChatResultService`, 모양 문제는 기계 검사), 검토 · Moda 판단 지시문의 조건 앞에 붙는다(`ServiceQueue.planFields`), 떨어진 채 끝나면 `settle`의 trail로 failed. 끝나면 `task.service_run.finished` → `ServiceWebhookHandler`가 결과 전체를 웹훅으로(서명 `ServiceSecret`, 비밀은 서버 키에서)
@@ -93,7 +97,8 @@
 | `task.agent.changed` | `agentId, status` |
 | `task.chat.said` | `chatId, title, kind, taskId, text`(앞 3500자), `mail?`. 관리자에게 돌아가는 말: 회차의 최종 답(`final`) · 덧붙인 말의 답(`reply`) · 회차 실패(`failed`) (2026-11-23). `mail: true`는 메일로 받는 자동화의 회차(2026-11-27, 받는 쪽은 `email`) |
 | `task.chat.changed` | `chatId, turns`. 대화를 열거나 메시지를 보낼 때마다 (화면이 다시 읽는다. 받는 모듈은 없다) |
-| `task.project.changed` | `projectId`. 프로젝트를 만들거나 고치거나 보관할 때 (화면이 다시 읽는다. 받는 모듈은 없다, 2026-12-03) |
+| `task.output.filed` | `projectId, outputId, taskId, name, kind, mime, sizeBytes, blobHash`. 프로젝트에 묶인 대화 · 스케줄 · 일감의 일이 결과물을 냈을 때(`OutputRepository.projectOf`), 대화를 프로젝트로 열 때 그 대화의 결과물 모두 (`Output.fileTo`, 화면 찍기 제외). drive가 받아 프로젝트 폴더에 비춘다 (F2, 2026-12-12) |
+| `task.project.changed` | `projectId, name, kind, archived`. 프로젝트를 만들거나 고치거나 보관할 때 (화면이 다시 읽는다, 2026-12-03. drive가 받아 프로젝트 폴더를 갖춘다, F1 2026-12-12) |
 | `task.project.map_requested` | `projectId, repoId, requestId, agentId, name`. 관리자가 프로젝트의 지도 만들기를 맡길 때 (받는 쪽은 code-github: 설계 에이전트의 코드 작업을 연다, 2026-12-03 P2) |
 | `task.project_run.changed` | `runId, projectId, status`. 끝까지 모드를 열거나 상태가 바뀔 때 (화면이 다시 읽는다. 받는 모듈은 없다, 2026-12-11) |
 | `task.work_item.changed` | `workItemId, projectId, status, stage`. 일감을 만들거나 고치거나 단계를 넘길 때 (화면이 다시 읽는다. 받는 모듈은 없다, 2026-12-04 P3) |
@@ -168,7 +173,7 @@ platform. 앱 · 커뮤니티를 묻던 platform `Lookups`(`app` · `task-rows` 
 
 - AI 토큰은 REST로 돌려주지 않고 로그에 남기지 않는다. 나가는 길은 `ai_login` 하나고, `run` 권한과 함께 기기인지도 본다 (`AiLoginQuery.token`)
 - 웹 로그인(`ai_signin`)도 에이전트·작업 토큰 없이 빌려 주고(`Task.AGENTLESS`), 도구마다 하나다. 러너가 다시 빌리면 단계가 처음(`starting`)으로 돌아간다. 주인이 붙여 넣은 코드는 용도 `ai-signin-code`로 `SecretBox.pack`(10분)해 작업에 두고, 끝날 때까지 물을 때마다 준다 (응답을 잃어도 러너가 다시 받는다). pack은 작업 토큰(`agent-run`)과 열쇠가 같아서 용도가 다르면 풀리지 않게 한다 (`SecretBox`가 용도를 필수로 받는다). 작업 상세에는 암호문도 내보내지 않는다(`Task.shownPayload`). 시작은 공간·도구마다 advisory 잠금(`lockSigninSlot`): 아직 로그인 줄이 없을 수 있어 행을 잠글 수 없다. 러너가 알리는 주소·코드·자격은 믿지 않는 입력이라 `EngineLogin`(엔진 목록의 모양)으로 거르고, 그 작업의 임대를 쥔 러너만 부를 수 있다. 자격을 받으면 같은 트랜잭션에서 로그인을 저장하고 작업을 끝낸다 (작업 → 로그인). `submit_result`의 done은 거절한다. 끝나거나(완료·실패·취소) 대기열로 돌아가면(돌려줌·임대 끝) payload에는 도구만 남긴다. 자격을 넘긴 러너가 다시 보내면 같은 답을 준다(`signinDoneBy`). 로그인하는 동안 러너는 `ai_signin`만 부르므로 여기서도 닿은 때를 남긴다. 주소·코드·자격은 실행 기록에 쓰지 않는다
-- 러너는 `next_jobs`로 할 수 있는 것(`tools` · `signin_tools` · `own_logins` · `browser`)을 알리고, 서버가 쓸 수 있는 로그인과 합쳐 그 일만 빌려 준다 (`LeasePolicy`, 에이전트 일은 `ready`를 도구로 거르고 연결 확인 · 웹 로그인은 `lockNext`가 payload의 도구로, 브라우저 작업은 `browser`로 거른다). 갱신 토큰이 바뀌는 도구(엔진 목록의 `login.rotating`: codex)는 서버의 로그인으로 한 번에 하나만 (`canStart`, 한 번의 호출 안에서도)
+- 러너는 `next_jobs`로 할 수 있는 것(`tools` · `signin_tools` · `own_logins` · `browser`)을 알리고, 서버가 쓸 수 있는 로그인과 합쳐 그 일만 빌려 준다 (`LeasePolicy`, 에이전트 일은 `ready`를 도구로 거르고 연결 확인 · 웹 로그인은 `lockNext`가 payload의 도구로, 브라우저 작업은 `browser`로 거른다). 브라우저 작업(browse)은 러너의 `browser`를 믿지 않고 기기 권한 `server`(서버 러너만)와 함께 본다 (`JobService.serverBrowser` · `Actor.onServer`, 2026-12-12: 내 컴퓨터 러너가 서버 브라우저의 쿠키 · 화면 일을 빌려 가지 못하게). 갱신 토큰이 바뀌는 도구(엔진 목록의 `login.rotating`: codex)는 서버의 로그인으로 한 번에 하나만 (`canStart`, 한 번의 호출 안에서도)
 - `ai_login_refresh`: 바뀌는 자격의 도구만, 그 일을 쥔 러너만, 그 일이 쓴 도구(에이전트의 도구, 에이전트 없는 일은 payload의 도구)만, 받은 판일 때만 (`assertVersion`). 만료와 연결 확인 결과는 두고 자격만 바꾼다(`AiLogin.refresh`). 잠그는 순서는 작업 → 로그인
 - Codex의 자격(`auth.json`)은 갱신 토큰이라 만료가 없다 (`expires_at` null)
 - 연결 확인(`ai_test`)은 에이전트도 작업 토큰도 없다. 일을 받을 에이전트가 없어도 빌려 주고, 기다리는 확인은 도구마다 하나다. 결과는 작업이 끝날 때 같은 트랜잭션에서 로그인에 적는다 (잠그는 순서는 작업 → 로그인). 작업에 적힌 로그인의 판이 다르면 옛 토큰의 결과라 버린다

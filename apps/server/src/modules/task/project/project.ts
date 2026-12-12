@@ -298,6 +298,7 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
   private changed(): DomainEvent {
     return new DomainEvent(Project.CHANGED, 1, this.row.space_id, {
       projectId: this.id,
+      name: this.row.name,
       kind: this.row.kind,
       archived: this.archived,
     });

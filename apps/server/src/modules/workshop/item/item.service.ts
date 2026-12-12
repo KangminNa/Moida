@@ -53,6 +53,12 @@ export class ItemService extends BaseService {
     super(db);
   }
 
+  /** 프로젝트 파일로 알리기 (workshop.item.versioned, 서버 자신, F2 2026-12-12). 프로젝트 없는 작업 · 링크는 그대로 */
+  announceFiled(actor: Actor, spaceId: string, itemId: string, n: number): Promise<void> {
+    actor.assertOwnerOrSystem();
+    return this.transaction((tx) => new ItemRepository(tx).announceFiled(spaceId, itemId, n));
+  }
+
   /** 새 글 (블로그 작업) */
   async post(actor: Actor, roomId: string, req: PostInput): Promise<ItemView> {
     const seat = await this.rooms.seat(actor, roomId, true);

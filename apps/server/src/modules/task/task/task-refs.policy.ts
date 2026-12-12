@@ -176,6 +176,11 @@ export class TaskRefs {
     return this.lines.flatMap((l) => (l.id && !TaskRefs.outside(l.kind) ? [l.id] : []));
   }
 
+  /** 비공개 참조가 있는가 (바깥 에이전트에게 넘길 때, OutsideRoute) */
+  get private(): boolean {
+    return this.lines.some((l) => l.private);
+  }
+
   /** 이 화면 참조 (있으면 하나) */
   get screen(): TaskRef | null {
     return this.lines.find((l) => l.kind === TaskRefs.SCREEN) ?? null;

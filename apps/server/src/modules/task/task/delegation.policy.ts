@@ -3,6 +3,7 @@ import type { Agent } from '../agent/agent';
 import { AgentRoles } from '../agent/agent-roles';
 import { ModelTier } from '../agent/model-tier.policy';
 import { TurnBrief } from '../chat/turn-brief.policy';
+import { OutsideRoute } from '../outside-agent/outside-route.policy';
 import type { TaskNew, TaskRow } from '../task.tables';
 import { CodeScope } from './code-scope';
 import { DelegationChain } from './delegation-chain.policy';
@@ -44,10 +45,12 @@ export class DelegationPolicy {
     );
   }
 
-  /** 이 권한을 가진 에이전트에게 맡길 수 있는 일의 종류 (팀원 정보의 kinds) */
+  /** 이 권한을 가진 에이전트에게 맡길 수 있는 일의 종류 (팀원 정보의 kinds). outside는 바깥 에이전트에게만 (O1) */
   static kindsFor(scopes: readonly string[]): readonly string[] {
-    return TaskKinds.DELEGABLE.filter((kind) =>
-      (TaskKinds.SCOPES[kind] ?? []).every((scope) => scopes.includes(scope)),
+    return TaskKinds.DELEGABLE.filter(
+      (kind) =>
+        kind !== OutsideRoute.KIND &&
+        (TaskKinds.SCOPES[kind] ?? []).every((scope) => scopes.includes(scope)),
     );
   }
 

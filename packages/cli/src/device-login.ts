@@ -9,6 +9,8 @@ import { CliError, type Terminal } from './terminal';
 export class DeviceKind {
   /** 팀 소식 읽기 (2차 1-3) */
   static readonly NEWS = new DeviceKind('news', 'news', '소식 기기', '소식', '소식 읽기만');
+  /** 내 컴퓨터 러너 (moida connect --runner, 2026-12-12). 블로그는 만료 없는 기기 토큰 하나를 준다 (갱신 토큰 없음) */
+  static readonly RUNNER = new DeviceKind('runner', 'run', '러너', '러너', '일 빌리기만');
 
   private constructor(
     /** 요청할 scope이자 credentials.json의 키 */

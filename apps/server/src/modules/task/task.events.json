@@ -114,8 +114,11 @@
     "task.lesson.changed": {
       "fields": ["lessonId", "skill", "status"]
     },
+    "task.output.filed": {
+      "fields": ["projectId", "outputId", "taskId", "name", "kind", "mime", "sizeBytes", "blobHash"]
+    },
     "task.project.changed": {
-      "fields": ["projectId", "kind", "archived"]
+      "fields": ["projectId", "name", "kind", "archived"]
     },
     "task.project_run.changed": {
       "fields": ["runId", "projectId", "status"]

@@ -13,7 +13,7 @@ import type { FileNew, FileRevisionMadeBy, FileRevisionNew, FileRow } from '../d
 import { DrivePolicy } from './drive.policy';
 import { DriveFileView } from './drive.view';
 
-/** 누가 버전을 만드는가: 관리자 · Moda(그 일, D4) */
+/** 누가 버전을 만드는가: 관리자 · Moda(그 일, D4) · 비추기(F2) */
 export interface DriveEditor {
   by: FileRevisionMadeBy;
   taskId: string | null;
@@ -25,6 +25,8 @@ export interface DriveEditor {
 export class DriveFile extends TableEntity<FileRow, FileNew> {
   static readonly CHANGED = 'drive.file.changed';
   static readonly OWNER: DriveEditor = { by: 'owner', taskId: null };
+  /** 프로젝트 파일로 비춘 버전 (F2): 원본 쪽에서 센 바이트라 용량에 세지 않는다 */
+  static readonly MIRROR: DriveEditor = { by: 'mirror', taskId: null };
 
   /** Moda와 역할 에이전트 (D4 도구): 버전에 그 일이 남는다 */
   static moda(taskId: string): DriveEditor {

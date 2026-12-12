@@ -7,6 +7,7 @@ import {
   PackageCapability,
   PackageService,
   PackageTool,
+  PlatformTools,
   PluginRegistry,
   type ToolTextBody,
   ToolTexts,
@@ -40,6 +41,7 @@ export class McpToolbox implements OnApplicationBootstrap {
     workshop: WorkshopTools,
     calendar: CalendarTools,
     drive: DriveTools,
+    platform: PlatformTools,
     private readonly registry: PluginRegistry,
     private readonly packages: PackageService,
     private readonly capabilities: CapabilityRegistry,
@@ -51,8 +53,16 @@ export class McpToolbox implements OnApplicationBootstrap {
       ...workshop.tools,
       ...calendar.tools,
       ...drive.tools,
+      ...platform.tools,
     ];
-    this.texts = ToolTexts.of(vault.texts, task.texts, workshop.texts, calendar.texts, drive.texts);
+    this.texts = ToolTexts.of(
+      vault.texts,
+      task.texts,
+      workshop.texts,
+      calendar.texts,
+      drive.texts,
+      platform.texts,
+    );
   }
 
   onApplicationBootstrap(): void {

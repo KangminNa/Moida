@@ -101,6 +101,12 @@ export class RequestFields {
     return value;
   }
 
+  /** 보내지 않거나 null이면 false인 참·거짓 */
+  optionalBoolean(name: string): boolean {
+    const value = this.source[name];
+    return value === undefined || value === null ? false : this.boolean(name);
+  }
+
   /** 정수. 범위를 벗어나면 틀린 필드로 모인다 */
   integer(name: string, min: number, max: number): number {
     const value = this.source[name];
@@ -199,6 +205,12 @@ export class RequestFields {
     if (!Array.isArray(value)) return this.fail(name, '목록이어야 해요', []);
     if (value.length > maxItems) return this.fail(name, `${maxItems}개 이하여야 해요`, []);
     return value.map((item, i) => new RequestFields(item, this.key(`${name}.${i}`), this.problems));
+  }
+
+  /** 보내지 않거나 null이면 빈 목록인 객체 목록 */
+  optionalNestedList(name: string, maxItems: number): readonly RequestFields[] {
+    const value = this.source[name];
+    return value === undefined || value === null ? [] : this.nestedList(name, maxItems);
   }
 
   /** 모르는 키도 버리지 않는 자유 형식 객체 (도구별 추가 정보 등) */

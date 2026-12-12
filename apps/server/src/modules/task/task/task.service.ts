@@ -18,6 +18,8 @@ import { ApprovalRepository } from '../approval/approval.repository';
 import { TurnBudgetQuery } from '../chat/turn-budget.query';
 import { DecisionLog } from '../decision/decision-log';
 import { OutputQuery } from '../output/output.query';
+import { OutsideAgentRepository } from '../outside-agent/outside-agent.repository';
+import { OutsideRoute } from '../outside-agent/outside-route.policy';
 import { RunnerRepository } from '../runner/runner.repository';
 import { SkillQuery } from '../skill/skill.query';
 import { WorkItemSpecQuery } from '../work-item/work-item-spec.query';
@@ -134,10 +136,7 @@ export class TaskService extends BaseService {
     const kinds = subtasks.map((s) => String(s.fields.kind ?? Task.GENERAL));
     // 대상이 꼭 있어야 하는 종류(browse)는 이 화면으로 채운 뒤에도 대상이 없으면 거절 (B4: 둘러보기는 없앴다)
     TaskKinds.assertTarget(
-      subtasks.map((s) => ({
-        kind: String(s.fields.kind ?? Task.GENERAL),
-        targetKind: s.fields.target_kind,
-      })),
+      kinds.map((kind, i) => ({ kind, targetKind: subtasks[i]?.fields.target_kind })),
     );
     // 대상 종류를 등록한 기능 패키지의 위임 지킴이가 먼저 본다 (플러그인 API 0.9: 읽기만, 트랜잭션 밖. 거절은 RuleViolation)
     await this.guardTargets(agent, subtasks);
@@ -158,8 +157,11 @@ export class TaskService extends BaseService {
       const org = await agents.all(spaceId);
       const manager = org.find((a) => a.id === agentId);
       if (!manager) throw new Forbidden(Actor.AGENT);
-      // 담당을 비운 하위 작업은 덜 바쁜 에이전트에게 (D3)
-      const orders = DelegationPolicy.assign(manager, org, await agents.loads(spaceId), subtasks);
+      // 담당을 비운 하위 작업은 덜 바쁜 에이전트에게 (D3). 바깥 에이전트는 빼고, outside 일 ⇔ 바깥 에이전트 · 길 · 한도 · 비공개 참조 (O1)
+      const [outside, used] = await new OutsideAgentRepository(tx).withUse(spaceId, now);
+      const loads = await agents.loads(spaceId);
+      const orders = OutsideRoute.assign(manager, org, outside, loads, subtasks);
+      OutsideRoute.assert(org, outside, used, orders, TaskRefs.of(self.payload));
       // 고른 엔진(2026-11-28)은 지금 그 엔진으로 일할 러너가 있어야 한다 (runners.engines)
       const chosen = orders.map((s) =>
         TaskEngine.forSubtask(s.engine, org.find((a) => a.id === s.toAgentId)?.tool ?? ''),

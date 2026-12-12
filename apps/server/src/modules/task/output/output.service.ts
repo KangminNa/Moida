@@ -115,6 +115,8 @@ export class OutputService extends EntityService<Output> {
         blob.size,
       );
       const output = Output.receive(ticket, blob, sniffed, now);
+      const projectId = await store.projectOf(ticket.spaceId, ticket.taskId);
+      if (projectId !== null) output.fileTo(projectId);
       await store.save(output);
       return output;
     });

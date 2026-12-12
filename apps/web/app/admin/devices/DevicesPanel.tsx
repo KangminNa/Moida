@@ -7,6 +7,7 @@ import { api } from '../../_lib/client-api';
 import { ago } from '../../_lib/time-ago';
 import { SCOPE_LABELS } from '../../_lib/types';
 import { useAction } from '../../_lib/use-action';
+import { CopyButton } from '../../_ui/CopyButton';
 import { ConnectGuide } from './ConnectGuide';
 
 /** 켤 수 있는 권한. delegate: 이 기기의 AI 도구가 서버의 에이전트에게 일을 맡기고 답을 받는다 (MCP ask_agent, 승인은 콘솔에서만). inbox: 기다리는 승인 · 질문 수 (MCP inbox) */
@@ -20,7 +21,11 @@ const SCOPES: readonly Device['scopes'][number][] = [
   'inbox',
 ];
 /** 정해진 권한: 코드 러너 칸(sandbox) · 소식 기기(news). 관리자가 주거나 뺄 수 없다 (서버가 거절한다) */
-const FIXED: Record<string, string> = { sandbox: '샌드박스 기기', news: '소식 기기' };
+const FIXED: Record<string, string> = {
+  sandbox: '샌드박스 기기',
+  server: '서버 러너',
+  news: '소식 기기',
+};
 /** 권한 바꾸기 · 마지막 로그인에는 변경 신호가 없다. 첫 기기가 붙기를 기다리는 동안에도 이 간격으로 읽는다 */
 const REREAD_MS = 4000;
 
@@ -119,7 +124,7 @@ export function DevicesPanel({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <ConnectGuide siteUrl={siteUrl} onMessage={onMessage} onSpaceChange={onSpaceChange} />
-      {runners && <AddRunner busy={runner.busy !== null} add={addRunner} />}
+      {runners && <AddRunner siteUrl={siteUrl} busy={runner.busy !== null} add={addRunner} />}
       {error && <p className="error">{error}</p>}
       {spare && (
         <div className="result" role="status">
@@ -191,11 +196,17 @@ export function DevicesPanel({
   );
 }
 
-/** 러너: 일을 빌리는 권한만 가진 기기. 이름이 같으면 서버가 거절한다. 추가는 패널이 돌린다 (add) */
+/**
+ * 러너: 일을 빌리는 권한만 가진 기기. 한 줄 명령(moida connect --runner)이 먼저다: 브라우저 승인으로 토큰을 받고
+ * 컴퓨터를 켤 때 함께 뜨게 한다 (2026-12-12). 손으로 할 때만 여기서 만들어 토큰을 .env에 넣는다.
+ * 이름이 같으면 서버가 거절한다. 추가는 패널이 돌린다 (add)
+ */
 function AddRunner({
+  siteUrl,
   busy,
   add,
 }: {
+  siteUrl: string | null;
   busy: boolean;
   add: (name: string, requestId: string) => Promise<boolean>;
 }) {
@@ -210,25 +221,40 @@ function AddRunner({
     if (await add(name.trim(), requestId.current)) requestId.current = null;
   }
 
+  const command = `pnpm moida connect ${siteUrl ?? '<사이트 주소>'} --runner`;
   return (
-    <form className="row" onSubmit={submit}>
-      <label className="sr" htmlFor={`${id}-name`}>
-        러너 이름
-      </label>
-      <input
-        id={`${id}-name`}
-        className="input"
-        value={name}
-        maxLength={60}
-        onChange={(e) => {
-          requestId.current = null;
-          setName(e.target.value);
-        }}
-      />
-      <button type="submit" className="ghost" disabled={busy || !name.trim()}>
-        러너 추가
-      </button>
-    </form>
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+      <b>이 컴퓨터를 러너로</b>
+      <div className="copy">
+        <code>{command}</code>
+        <CopyButton text={command} />
+      </div>
+      <p className="note">
+        Moida 저장소에서 실행하고 브라우저에서 승인하면 끝. 컴퓨터를 켤 때 함께 떠요 (끄기:{' '}
+        <code>pnpm moida runner stop</code>)
+      </p>
+      <details>
+        <summary>손으로 하기</summary>
+        <form className="row" onSubmit={submit}>
+          <label className="sr" htmlFor={`${id}-name`}>
+            러너 이름
+          </label>
+          <input
+            id={`${id}-name`}
+            className="input"
+            value={name}
+            maxLength={60}
+            onChange={(e) => {
+              requestId.current = null;
+              setName(e.target.value);
+            }}
+          />
+          <button type="submit" className="ghost" disabled={busy || !name.trim()}>
+            러너 추가
+          </button>
+        </form>
+      </details>
+    </div>
   );
 }
 

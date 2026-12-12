@@ -154,6 +154,8 @@ export class NextJobsInput extends BaseRequest {
     readonly connectorCheck: boolean,
     /** 로컬(npm) 커넥터를 띄울 수 있는가 (내 컴퓨터 러너만 알린다, 검색 S8 (a)). 아니면 그 커넥터의 확인을 빌리지 않는다 */
     readonly localMcp: boolean,
+    /** 바깥 에이전트의 일(outside)을 할 수 있는가. 알리지 않으면 false: 할 줄 아는 러너에게만 (O1, 2026-12-11) */
+    readonly outside: boolean,
   ) {
     super();
   }
@@ -165,6 +167,7 @@ export class NextJobsInput extends BaseRequest {
       browser: this.browser,
       connectorCheck: this.connectorCheck,
       localMcp: this.localMcp,
+      outside: this.outside,
     };
   }
 
@@ -185,6 +188,7 @@ export class NextJobsInput extends BaseRequest {
           f.textMap('cli_versions', NextJobsInput.BUILD_MAX),
           told('connector_check') ? f.boolean('connector_check') : false,
           told('local_mcp') ? f.boolean('local_mcp') : false,
+          told('outside') ? f.boolean('outside') : false,
         ),
     );
   }

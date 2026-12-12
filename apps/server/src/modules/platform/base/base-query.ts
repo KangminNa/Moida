@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { FindInput } from '../find/find.input';
 import type { LibraryInput } from '../library/library.input';
 import type { Actor } from './actor';
 import { Database, type Sql } from './database';
@@ -38,5 +39,19 @@ export abstract class BaseQuery extends TableReader {
       ${before ? sql`AND (${sql(at)}, ${sql(id)}) < (${before[0]}, ${before[1]})` : sql``}
       ${ids ? sql`AND ${sql(id)} = ANY(${ids as string[]}::uuid[])` : sql``}
       ${q ? sql`AND strpos(lower(${sql(title)}), lower(${q})) > 0` : sql``}`;
+  }
+
+  /** 찾기(2026-12-12)의 조건: 칸에 찾는 글자가 든다 (대소문자 무시, 빈 칸은 아님). `AND`는 부르는 쪽이 붙인다 */
+  protected foundIn(column: string, input: FindInput) {
+    return this.sql`strpos(lower(coalesce(${this.sql(column)}, '')), lower(${input.q})) > 0`;
+  }
+
+  /** 찾기의 보일 조각: 칸 안에서 찾은 자리의 앞 40자부터 160자 (줄바꿈은 빈칸으로). 없으면 null */
+  protected foundAround(column: string, input: FindInput) {
+    const sql = this.sql;
+    const col = sql(column);
+    return sql`CASE WHEN strpos(lower(coalesce(${col}, '')), lower(${input.q})) > 0
+      THEN regexp_replace(substr(${col}, greatest(1, strpos(lower(${col}), lower(${input.q})) - 40), 160), '\s+', ' ', 'g')
+    END`;
   }
 }

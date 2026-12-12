@@ -239,7 +239,7 @@ export class DeviceService extends EntityService<Device> {
       code.redeem(req.clientId, req.redirectUri ?? '', req.codeVerifier ?? '', now);
       await clients.saveCode(code);
       const device = code.connect(now);
-      device.issueTokens(now);
+      device.issueOnConnect(now);
       await new DeviceRepository(tx).save(device);
       return device;
     });

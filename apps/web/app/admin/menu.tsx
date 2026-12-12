@@ -17,6 +17,8 @@ export const APPROVALS_HREF = '/admin/approvals';
 const AGENTS_HREF = '/admin/agents';
 /** 콘솔의 첫 화면 = Moda와의 새 대화 (2026-12-07 대화 먼저) */
 export const HOME_HREF = '/admin';
+/** 찾기 결과 (2026-12-12): 첫 화면 검색창의 Enter. 리서치 에이전트가 서버 브라우저로 읽어 조건에 맞는 것만 카드로 */
+export const FIND_HREF = '/admin/find';
 /** 프로젝트 목록과 하나(/admin/projects/<id>). 2026-12-07부터 목록은 여기 (K1에는 /admin) */
 export const PROJECTS_HREF = '/admin/projects';
 /** 브라우저 창 (B2-2, 콘솔 U4b): 서버 브라우저 화면 + 오른쪽 Moda 칸. K1에 독에서 뺐다가 U4에 다시 넣었다 */
@@ -75,6 +77,7 @@ export const DOCK: readonly {
       { href: HOME_HREF, name: '대화' },
       { href: CHAT_HREF, name: '새 대화' },
       { href: CHATS_HREF, name: '대화 목록' },
+      { href: FIND_HREF, name: '찾기' },
     ],
   },
   {

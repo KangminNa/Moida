@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Screen } from '../../_plugins/installed/browser-tabs/Screen';
 import type { ScreenArea } from '../../_plugins/installed/browser-tabs/ScreenPoint';
 import type { Tab } from '../../_plugins/installed/browser-tabs/screen-feed';
@@ -24,9 +24,30 @@ const browserCall = callFor(BROWSER_PLUGIN);
 // 브라우저 창 (B2-2, 콘솔 U4b 2026-12-07, docs/브라우저.md 12장): 왼쪽 서버 브라우저, 오른쪽 Moda 칸(첫 화면과 같은 대화 하나).
 // 탭 줄에서 에이전트가 쓰는 탭은 O.D로 표시하고, 그 탭을 보면 화면 위 한 줄에 지금 단계와 [내가 하기] · [돌려주기].
 // 이 화면 (B3): Moda 칸의 칩 "이 화면"이 켜져 있으면(기본) 새 회차에 지금 탭을 참조로 붙인다.
-// 가리키기: 칩 옆 [가리키기]를 누르고 화면을 끌면 그 영역(0~1 비율)이 참조의 area로 붙는다. 자른 그림은 칩의 미리 보기로만
-export function BrowserPanel({ chatId }: { chatId: string | null }) {
+// 가리키기: 칩 옆 [가리키기]를 누르고 화면을 끌면 그 영역(0~1 비율)이 참조의 area로 붙는다. 자른 그림은 칩의 미리 보기로만.
+// openUrl (2026-12-12, 첫 화면의 찾기 칸에서 주소를 열 때 ?url=): 들어오면 그 주소로 새 탭을 한 번 열고 주소에서 지운다
+export function BrowserPanel({
+  chatId,
+  openUrl = null,
+}: {
+  chatId: string | null;
+  openUrl?: string | null;
+}) {
   const notify = useNotify();
+  const opened = useRef(false);
+  useEffect(() => {
+    if (!openUrl || opened.current) return;
+    opened.current = true;
+    // 새로 고쳐도 · 뒤로 와도 다시 열지 않게 주소에서 먼저 지운다
+    const here = new URL(window.location.href);
+    here.searchParams.delete('url');
+    window.history.replaceState(window.history.state, '', here);
+    void browserCall('POST', 'screen/control', { tab: '', type: 'newTab', url: openUrl }).then(
+      (reply) => {
+        if (!reply.ok) notify(reply.message);
+      },
+    );
+  }, [openUrl, notify]);
   const live = useBrowserLive();
   const [folded, setFolded] = useState(false);
   const [here, setHere] = useState<Tab | null>(null);

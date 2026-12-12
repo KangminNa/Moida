@@ -172,11 +172,7 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   writer = { authorization: `Bearer ${await api.writeDevice(owner, 'site-tools-writer')}` };
-  const made = await api.request('POST', '/api/devices/runner', owner, {
-    requestId: randomUUID(),
-    name: '사이트 도구 러너',
-  });
-  runner = String(ok(made, 201).token);
+  runner = (await api.browserRunner(owner, '사이트 도구 러너')).token;
   ok(
     await api.request('PUT', '/api/ai/claude/token', owner, {
       token: `sk-ant-oat01-${randomUUID()}`,

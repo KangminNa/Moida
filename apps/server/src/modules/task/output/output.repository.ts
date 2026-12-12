@@ -58,6 +58,42 @@ export class OutputRepository extends TableRepository<OutputRow, Output> {
     return rows.map((r) => this.toEntity(r));
   }
 
+  /**
+   * 일이 묶인 프로젝트 (F2): 맨 위 일의 대화 · 스케줄 · 일감의 프로젝트. 없으면 null
+   */
+  async projectOf(spaceId: string, taskId: string | null): Promise<string | null> {
+    if (taskId === null) return null;
+    const [row] = await this.sql<{ project_id: string | null }[]>`
+      WITH RECURSIVE up AS (
+        SELECT id, parent_id, payload, 0 AS step FROM task.tasks WHERE id = ${taskId} AND space_id = ${spaceId}
+        UNION ALL
+        SELECT t.id, t.parent_id, t.payload, up.step + 1 FROM task.tasks t JOIN up ON t.id = up.parent_id
+        WHERE up.step < 10
+      ), root AS (SELECT payload FROM up ORDER BY step DESC LIMIT 1)
+      SELECT coalesce(c.project_id, s.project_id, w.project_id)::text AS project_id
+      FROM root
+      LEFT JOIN task.chats c ON c.space_id = ${spaceId} AND c.deleted_at IS NULL
+        AND c.id::text = root.payload->'chat'->>'chatId'
+      LEFT JOIN task.schedules s ON s.space_id = ${spaceId} AND s.id::text = root.payload->'schedule'->>'id'
+      LEFT JOIN task.work_items w ON w.space_id = ${spaceId} AND w.id::text = root.payload->>'work_item_id'`;
+    return row?.project_id ?? null;
+  }
+
+  /** 대화의 일과 그 아래 일이 낸 결과물 모두 (휴지통 · 화면 찍기 제외, F2의 프로젝트로 열기) */
+  async allInChat(spaceId: string, chatId: string): Promise<readonly Output[]> {
+    const rows = await this.sql<OutputRow[]>`
+      WITH RECURSIVE tree AS (
+        SELECT id FROM task.tasks
+        WHERE space_id = ${spaceId} AND request_id LIKE ${`chat:${chatId}:%`}
+        UNION ALL
+        SELECT t.id FROM task.tasks t JOIN tree ON t.parent_id = tree.id
+      )
+      SELECT * FROM task.outputs
+      WHERE task_id IN (SELECT id FROM tree) AND deleted_at IS NULL AND NOT shot
+      ORDER BY id LIMIT 500`;
+    return rows.map((r) => this.toEntity(r));
+  }
+
   /** 카드에 실린 결과물 (휴지통 제외), id 순서로 잠근다 */
   lockInCard(cardId: string): Promise<readonly Output[]> {
     return this.find({ card_id: cardId, deleted_at: null }, { order: ['id'], lock: true });

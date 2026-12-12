@@ -6,7 +6,7 @@ import type {
 import type { IntegrationListView } from '../../../../plugins/browser-tabs/server/integration-views';
 import type { LiveListView } from '../../../../plugins/browser-tabs/server/live-views';
 import type { LoginCardView } from '../../../../plugins/browser-tabs/server/login-views';
-import type { SiteListView } from '../../../../plugins/browser-tabs/server/views';
+import type { ReadShotView, SiteListView } from '../../../../plugins/browser-tabs/server/views';
 import type { RepoAskView } from '../../../../plugins/code-github/server/repo-ask-views';
 import type {
   PullDiffView,
@@ -108,6 +108,10 @@ import type {
   UsageView,
 } from '../../../server/src/modules/task/usage/usage.view';
 import type { LinkPreviewView } from '../../../server/src/modules/task/web/link-preview.view';
+import type {
+  WebFindListView,
+  WebFindView,
+} from '../../../server/src/modules/task/web-find/web-find.view';
 import type {
   WorkItemListView,
   WorkItemSpecListView,
@@ -270,3 +274,11 @@ export type LiveTask = ChatLive['tasks'][number];
 /** 대화가 쓴 토큰 (O-1): 대화 전체 · 에이전트별, 회차마다 */
 export type ChatUsage = ChatDetail['usage'];
 export type ChatTurnUsage = ChatUsage['turns'][number];
+
+/** 찾기 (2026-12-12): 서버 브라우저로 읽어 조건에 맞는 것만 카드로. 결과는 에이전트가 나눠 보낸다 */
+export type WebFind = ReturnType<WebFindView['toJSON']>;
+export type WebFindResult = NonNullable<WebFind['result']>;
+export type WebFindCard = WebFindResult['cards'][number];
+export type WebFindList = ReturnType<WebFindListView['toJSON']>;
+/** 에이전트가 읽은 화면의 그림 (browser-tabs, 7일) */
+export type ReadShot = ReturnType<ReadShotView['toJSON']>;

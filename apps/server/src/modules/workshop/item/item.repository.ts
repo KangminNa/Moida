@@ -1,4 +1,4 @@
-import { TableRepository } from '../../platform';
+import { DomainEvent, Outbox, TableRepository } from '../../platform';
 import type { LastPost } from '../suggestion/suggestion';
 import { cardPages, items, itemVersions, suggestions } from '../workshop.schema';
 import type { ItemRow } from '../workshop.tables';
@@ -80,5 +80,48 @@ export class ItemRepository extends TableRepository<ItemRow, Item> {
       SELECT sum(v.bytes + v.source_bytes) AS bytes FROM workshop.item_versions v
       JOIN workshop.items i ON i.id = v.item_id WHERE i.room_id = ${roomId}`;
     return Number(row?.bytes ?? 0);
+  }
+
+  /**
+   * 프로젝트 파일로 알리기 (F2, 2026-12-12): 프로젝트에 묶인 작업의 결과물 버전이면 workshop.item.filed 한 줄.
+   * 링크 결과물(PR · 미리 보기)은 F3, 내용이 없는 버전(미리 보기 없는 Penpot)은 알리지 않는다. 두 번 불려도 drive가 버전 번호로 거른다
+   */
+  async announceFiled(spaceId: string, itemId: string, n: number): Promise<void> {
+    const [row] = await this.sql<
+      {
+        project_id: string;
+        room_id: string;
+        title: string;
+        kind: string;
+        mime: string | null;
+        bytes: number;
+        blob_hash: string | null;
+        body: string | null;
+        by_kind: string;
+      }[]
+    >`
+      SELECT r.project_id::text, i.room_id::text, i.title, i.kind, v.mime, v.bytes, v.blob_hash, v.body, v.by_kind
+      FROM workshop.item_versions v
+      JOIN workshop.items i ON i.id = v.item_id
+      JOIN workshop.rooms r ON r.id = i.room_id
+      WHERE v.item_id = ${itemId} AND v.n = ${n} AND i.space_id = ${spaceId}
+        AND r.project_id IS NOT NULL AND i.kind <> 'link'
+        AND (v.blob_hash IS NOT NULL OR v.body IS NOT NULL)`;
+    if (!row) return;
+    await new Outbox(this.sql).publish([
+      new DomainEvent('workshop.item.filed', 1, spaceId, {
+        projectId: row.project_id,
+        roomId: row.room_id,
+        itemId,
+        n,
+        title: row.title,
+        itemKind: row.kind,
+        mime: row.mime,
+        sizeBytes: Number(row.bytes),
+        blobHash: row.blob_hash,
+        body: row.blob_hash === null ? row.body : null,
+        byKind: row.by_kind,
+      }),
+    ]);
   }
 }
