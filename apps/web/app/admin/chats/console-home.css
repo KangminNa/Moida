@@ -444,3 +444,79 @@
     animation: none;
   }
 }
+
+/* 첫 화면의 찾기 칸 (2026-12-12): 입력 바로 아래, 종류마다 묶어 보인다 */
+.home-find {
+  width: 100%;
+  max-width: 720px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  text-align: left;
+  padding: 12px;
+  border-radius: var(--radius);
+  background: var(--raised);
+}
+
+.home-find-go {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: var(--radius);
+  background: var(--bg);
+  color: var(--fg);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.home-find-go small {
+  color: var(--muted);
+  font-weight: 400;
+  word-break: break-all;
+}
+
+.home-find-group h3 {
+  margin: 0 0 4px;
+  font-size: 0.8rem;
+  color: var(--muted);
+}
+
+.home-find-group ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home-find-group a {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 0 8px;
+  padding: 6px 8px;
+  border-radius: 10px;
+  color: var(--fg);
+  text-decoration: none;
+}
+
+.home-find-group a:hover,
+.home-find-group a:focus-visible {
+  background: var(--bg);
+}
+
+.home-find-group a small {
+  color: var(--muted);
+  font-size: 0.8rem;
+}
+
+.home-find-group a span {
+  grid-column: 1 / -1;
+  color: var(--muted);
+  font-size: 0.85rem;
+}
+
+.home-find-tidy {
+  align-self: flex-start;
+}

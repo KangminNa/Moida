@@ -55,6 +55,7 @@ export function ChatForm({
   initialMessage = '',
   initialRefs = [],
   placeholder,
+  onTyped,
 }: {
   busy: boolean;
   problem: string | null;
@@ -72,6 +73,8 @@ export function ChatForm({
   /** 처음 채워 둘 글 · 참조 (새 대화의 "대화로 맡기기", 2026-11-28) */
   initialMessage?: string;
   initialRefs?: readonly RefChoice[];
+  /** 글이 바뀔 때마다 (첫 화면의 찾기 칸이 같은 글로 찾는다) */
+  onTyped?: (text: string) => void;
   /** 입력 칸의 안내 글 (없으면 참조를 넣을 수 있는지에 따라) */
   placeholder?: string;
 }) {
@@ -201,7 +204,10 @@ export function ChatForm({
           maxLength={MESSAGE_MAX}
           value={message}
           disabled={blocked !== null}
-          onChange={(e) => setMessage(e.target.value)}
+          onChange={(e) => {
+            setMessage(e.target.value);
+            onTyped?.(e.target.value);
+          }}
           onKeyDown={keys}
           onPaste={paste}
         />

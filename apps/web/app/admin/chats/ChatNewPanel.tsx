@@ -28,10 +28,13 @@ export function ChatNewPanel({
   chips,
   bare = false,
   placeholder,
+  onTyped,
 }: {
   /** 첫 화면처럼 얼굴 · 인사를 바깥이 그리면 입력만 (2026-12-09 첫 화면) */
   bare?: boolean;
   placeholder?: string;
+  /** 글이 바뀔 때마다 (첫 화면의 찾기 칸) */
+  onTyped?: (text: string) => void;
   draft?: { text: string; refs: readonly DraftRef[] };
   /** 이 대화가 일할 작업 (작업 화면의 "대화로 맡기기", 주소 ?room=). 없으면 null */
   roomId?: string | null;
@@ -115,6 +118,7 @@ export function ChatNewPanel({
       onUpload={upload}
       onSubmit={start}
       placeholder={placeholder}
+      onTyped={onTyped}
       initialMessage={draft.text}
       initialRefs={draft.refs.map((r) => ({
         kind: r.kind,
