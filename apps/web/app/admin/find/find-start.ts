@@ -21,12 +21,22 @@ export function useFindStart() {
   const requestId = useRef('');
   if (!requestId.current) requestId.current = crypto.randomUUID();
 
-  async function start(q: string, conditions: readonly string[] = []): Promise<void> {
+  /**
+   * 새 찾기. thread가 있으면 그 찾기에 이어 묻는다 (2026-12-12): 조건을 비우면 앞 찾기의 조건을 이어 받고,
+   * logins는 앞 찾기가 로그인이 필요하다고 적은 곳 중 관리자가 서버 브라우저에서 로그인한 호스트다
+   */
+  async function start(
+    q: string,
+    conditions: readonly string[] | null = [],
+    thread: { followsId: string; logins?: readonly string[] } | null = null,
+  ): Promise<void> {
     const reply = await action.run('find', () =>
       api<WebFind>('POST', '/api/web-finds', {
         requestId: requestId.current,
         q,
         conditions,
+        followsId: thread?.followsId ?? null,
+        logins: thread?.logins ?? [],
       }),
     );
     if (!reply?.ok) return;

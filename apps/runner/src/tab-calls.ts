@@ -9,7 +9,14 @@ export class TabCalls {
   /** 읽어 달라는 주소들. blank면 에이전트의 읽기라 로그인 없는 새 빈 컨텍스트에서 내부 주소를 막고 읽는다 */
   /** 읽을 주소들과, 이 러너가 꺼낼 다른 일이 있는지 (waiting, 옛 서버면 null: BrowserDoorbell) */
   async pendingTabs(stop: AbortSignal): Promise<{
-    reads: readonly { id: string; url: string; blank: boolean; shot: boolean }[];
+    reads: readonly {
+      id: string;
+      url: string;
+      blank: boolean;
+      shot: boolean;
+      /** 로그인해 읽는 곳의 호스트 (찾기의 로그인, browser-tabs 0.29). 그 호스트의 쿠키만 새 창에 싣는다 */
+      login: string | null;
+    }[];
     waiting: DeskWaiting;
     /** 사이트 동시 수 (browser-tabs 0.23, 옛 서버면 null) */
     browser: { siteLimit: number | null };
@@ -20,6 +27,7 @@ export class TabCalls {
       url: r.text('url'),
       blank: r.flag('blank'),
       shot: r.flag('shot'),
+      login: r.optionalText('login'),
     }));
     return {
       reads,

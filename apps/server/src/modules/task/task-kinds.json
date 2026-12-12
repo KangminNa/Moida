@@ -58,7 +58,7 @@
   "web_find": {
     "skill": "moida-find",
     "tools": ["browser_read", "browser_read_result", "web_find_result", "read_url"],
-    "reads": ["webFindId"],
+    "reads": ["webFindId", "loginGrants"],
     "agent": "researcher"
   },
   "ai_test": {

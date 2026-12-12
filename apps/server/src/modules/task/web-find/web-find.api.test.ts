@@ -198,4 +198,192 @@ describe('찾기 (/api/web-finds · web_find_result)', () => {
     assert.equal(line.cards, 1);
     assert.equal((await api.get(`/api/web-finds/${randomUUID()}`, owner)).status, 404);
   });
+
+  test('이어 묻기: 끝난 마지막 찾기에만, 조건 · 앞 차례를 물려받고 로그인은 적힌 곳만', async (t) => {
+    ok(await api.request('POST', '/api/plugins/browser-tabs/enable', owner));
+    t.after(() => api.request('POST', '/api/plugins/browser-tabs/disable', owner));
+    const ask = (body: Json) =>
+      api.request('POST', '/api/web-finds', owner, { requestId: randomUUID(), ...body });
+
+    const first = ok(await ask({ q: '부산 맛집', conditions: ['혼밥'] }), 201);
+    const early = await ask({ q: '더 싼 곳', followsId: first.id });
+    assert.equal(early.status, 409, early.text);
+    assert.match(early.text, /끝나면/);
+
+    const job = await jobOf((j) => j.task.payload.webFindId === first.id);
+    const done = await call(job.run_token, 'web_find_result', {
+      web_find_id: first.id,
+      summary: '두 곳',
+      cards: [
+        {
+          title: '국밥집',
+          source: '네이버 블로그',
+          url: 'https://blog.example.com/a',
+          why: '혼밥 자리',
+          verified: 'reviews',
+        },
+      ],
+      sources: [
+        { name: '인스타그램', login_url: 'https://www.instagram.com/accounts/login/' },
+        { name: '구글', blocked: true },
+      ],
+      offer_project: '표로 모아 달라고 했어요',
+      done: true,
+    });
+    assert.equal(done.done, true);
+    const closed = ok(await api.get(`/api/web-finds/${first.id}`, owner));
+    assert.equal(closed.result.sources[0].loginUrl, 'https://www.instagram.com/accounts/login/');
+    assert.equal(closed.result.offerProject, '표로 모아 달라고 했어요');
+
+    const stranger = await ask({ q: '더 싼 곳', followsId: first.id, logins: ['example.com'] });
+    assert.equal(stranger.status, 422, stranger.text);
+    assert.match(stranger.text, /로그인이 필요하다고 적힌 곳/);
+
+    const next = ok(
+      await ask({ q: '더 싼 곳', followsId: first.id, logins: ['WWW.Instagram.com'] }),
+      201,
+    );
+    assert.deepEqual(next.conditions, ['혼밥'], '조건을 비우면 앞 찾기의 조건');
+    assert.deepEqual(next.logins, ['instagram.com']);
+    assert.deepEqual(
+      next.earlier.map((e: Json) => e.q),
+      ['부산 맛집'],
+    );
+    assert.equal(next.nextId, null);
+
+    const twice = await ask({ q: '또', followsId: first.id });
+    assert.equal(twice.status, 409, twice.text);
+    assert.match(twice.text, /마지막 찾기/);
+    assert.equal(ok(await api.get(`/api/web-finds/${first.id}`, owner)).nextId, next.id);
+
+    const job2 = await jobOf((j) => j.task.payload.webFindId === next.id);
+    assert.match(job2.instruction, /앞에서 찾은 것/);
+    assert.match(job2.instruction, /부산 맛집[\s\S]*국밥집/);
+    assert.match(job2.instruction, /instagram\.com/);
+
+    // 로그인 읽기는 고른 곳(과 그 하위 도메인)만: 허락은 일에 봉인돼 AI가 정하지 못한다
+    const login = await call(job2.run_token, 'browser_read', {
+      request_id: randomUUID(),
+      urls: ['https://www.instagram.com/p/abc/'],
+      login: true,
+    });
+    assert.equal(login.error, undefined, JSON.stringify(login));
+    const [row] = await api.service(Database).sql<{ login_host: string | null }[]>`
+      SELECT login_host FROM browser_tabs.reads WHERE id = ${String((login.reads as Json[])[0]?.id)}`;
+    assert.equal(row?.login_host, 'instagram.com');
+    const elsewhere = await call(job2.run_token, 'browser_read', {
+      request_id: randomUUID(),
+      urls: ['https://example.com/'],
+      login: true,
+    });
+    assert.match(elsewhere.error, /로그인해 둔 곳만/);
+    const firstLogin = await call(job.run_token, 'browser_read', {
+      request_id: randomUUID(),
+      urls: ['https://www.instagram.com/'],
+      login: true,
+    });
+    assert.ok(firstLogin.error, '로그인을 고르지 않은 찾기의 일은 못 한다');
+
+    const { items } = ok(await api.get('/api/web-finds', owner));
+    const ids = (items as Json[]).map((i) => i.id);
+    assert.ok(ids.includes(next.id) && !ids.includes(first.id), '최근 목록은 흐름의 마지막만');
+    assert.equal((await ask({ q: '없음', followsId: randomUUID() })).status, 404);
+  });
+
+  test('프로젝트로 정리: 흐름 전체를 묶고 문서를 프로젝트 폴더에, 다른 프로젝트는 409', async (t) => {
+    ok(await api.request('POST', '/api/plugins/browser-tabs/enable', owner));
+    t.after(() => api.request('POST', '/api/plugins/browser-tabs/disable', owner));
+    const mark = randomUUID().slice(0, 8);
+    const first = ok(
+      await api.request('POST', '/api/web-finds', owner, {
+        requestId: randomUUID(),
+        q: `캠핑 의자 ${mark}`,
+      }),
+      201,
+    );
+    const job = await jobOf((j) => j.task.payload.webFindId === first.id);
+    await call(job.run_token, 'web_find_result', {
+      web_find_id: first.id,
+      summary: '가벼운 의자 하나',
+      cards: [
+        {
+          title: '접이 의자',
+          source: '공식 사이트',
+          url: 'https://shop.example.com/chair',
+          why: '1kg 아래',
+          verified: 'source',
+        },
+      ],
+      done: true,
+    });
+
+    const body = { requestId: randomUUID() };
+    assert.equal(
+      (
+        await api.request(
+          'POST',
+          `/api/web-finds/${first.id}/project`,
+          TestUser.visitor,
+          body,
+          writer,
+        )
+      ).status,
+      403,
+    );
+    const filed = ok(
+      await api.request('POST', `/api/web-finds/${first.id}/project`, owner, body),
+      201,
+    );
+    assert.ok(filed.projectId);
+    assert.equal(filed.projectName, `캠핑 의자 ${mark}`, '이름은 첫 물음');
+    const again = ok(
+      await api.request('POST', `/api/web-finds/${first.id}/project`, owner, body),
+      201,
+    );
+    assert.equal(again.projectId, filed.projectId, '같은 requestId는 한 번');
+
+    await drain();
+    await drain();
+    const top = ok(await api.get(`/api/drive?projectId=${filed.projectId}`, owner));
+    const docs = (top.folders as Json[]).find((f) => f.name === '문서') as Json;
+    const inDocs = ok(await api.get(`/api/drive?folderId=${docs.id}`, owner));
+    const file = (inDocs.files as Json[]).find((f) => f.name === `찾기 · 캠핑 의자 ${mark}`);
+    assert.ok(file, JSON.stringify(inDocs.files));
+    const doc = ok(await api.get(`/api/drive/files/${file.id}/doc`, owner));
+    assert.match(JSON.stringify(doc), /접이 의자/);
+
+    // 이어 물은 찾기는 프로젝트를 물려받고, 끝나면 같은 문서의 새 버전
+    const next = ok(
+      await api.request('POST', '/api/web-finds', owner, {
+        requestId: randomUUID(),
+        q: '더 가벼운 것',
+        followsId: first.id,
+      }),
+      201,
+    );
+    assert.equal(next.projectId, filed.projectId);
+    const job2 = await jobOf((j) => j.task.payload.webFindId === next.id);
+    await call(job2.run_token, 'web_find_result', { web_find_id: next.id, done: true });
+    await drain();
+    await drain();
+    const after = (ok(await api.get(`/api/drive?folderId=${docs.id}`, owner)).files as Json[]).find(
+      (f) => f.id === file.id,
+    ) as Json;
+    assert.equal(after.revision, 2);
+
+    // 다른 프로젝트로는 다시 정리하지 못한다
+    const other = ok(
+      await api.request('POST', '/api/projects', owner, {
+        requestId: randomUUID(),
+        kind: 'plain',
+        name: `다른 ${mark}`,
+      }),
+      201,
+    );
+    const moved = await api.request('POST', `/api/web-finds/${next.id}/project`, owner, {
+      requestId: randomUUID(),
+      projectId: other.id,
+    });
+    assert.equal(moved.status, 409, moved.text);
+  });
 });

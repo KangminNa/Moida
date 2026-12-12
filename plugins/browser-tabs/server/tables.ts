@@ -201,6 +201,7 @@ export interface ReadRow {
   request_id: string | null;
   want_shot: boolean;
   shot: Buffer | null;
+  login_host: string | null;
 }
 export type ReadNew = Partial<ReadRow> & Pick<ReadRow, 'id' | 'space_id' | 'url'>;
 

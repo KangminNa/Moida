@@ -73,6 +73,7 @@ describe('허용 목록', () => {
     assert.equal(allow.allows('api.anthropic.com'), true);
     assert.equal(allow.allows('api.openai.com'), true);
     assert.equal(allow.allows('api.githubcopilot.com'), true);
+    assert.equal(allow.allows('mcp.notion.com'), true);
     for (const host of ['github.com', 'registry.npmjs.org', 'example.com', 'pastebin.com'])
       assert.equal(allow.allows(host), false, host);
   });

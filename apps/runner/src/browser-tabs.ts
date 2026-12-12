@@ -1,4 +1,5 @@
 import { pause } from './backoff';
+import { type BrowserCookie, JobCookies } from './job-cookies';
 
 /** 읽은 탭 하나: 제목과 보이는 글자 (서버 도구의 한도에 맞춰 자른다) */
 export class TabText {
@@ -171,6 +172,7 @@ export class BrowserTabs {
     stop: AbortSignal,
     proxy: string | null = null,
     shot = false,
+    login: string | null = null,
   ): Promise<TabText> {
     if (!/^https?:\/\//i.test(url)) throw new TabUnreadable('http · https 주소만 읽어요');
     const reading = new AbortController();
@@ -178,21 +180,25 @@ export class BrowserTabs {
     if (stop.aborted) cut();
     else stop.addEventListener('abort', cut, { once: true });
     try {
-      return await this.readIn(url, reading.signal, proxy, shot);
+      return await this.readIn(url, reading.signal, proxy, shot, login);
     } finally {
       stop.removeEventListener('abort', cut);
       reading.abort();
     }
   }
 
-  /** proxy가 있으면 새 빈 컨텍스트(쿠키 없음)를 그 프록시로 열어 읽고 컨텍스트째 지운다 */
+  /**
+   * proxy가 있으면 새 빈 컨텍스트(쿠키 없음)를 그 프록시로 열어 읽고 컨텍스트째 지운다.
+   * login이면 그 컨텍스트에 로그인된 프로필의 그 호스트(와 하위 도메인) 쿠키만 싣는다 (값은 러너 안에서만)
+   */
   private async readIn(
     url: string,
     stop: AbortSignal,
     proxy: string | null,
     shot: boolean,
+    login: string | null,
   ): Promise<TabText> {
-    const room = proxy ? await BlankRoom.open(this.endpoint, proxy, stop) : null;
+    const room = proxy ? await BlankRoom.open(this.endpoint, proxy, stop, login) : null;
     let target: { id: string; socket: string } | null = null;
     let session: DevToolsSession | null = null;
     try {
@@ -293,7 +299,12 @@ class BlankRoom {
     private readonly contextId: string,
   ) {}
 
-  static async open(endpoint: string, proxy: string, stop: AbortSignal): Promise<BlankRoom> {
+  static async open(
+    endpoint: string,
+    proxy: string,
+    stop: AbortSignal,
+    login: string | null = null,
+  ): Promise<BlankRoom> {
     let res: Response;
     try {
       res = await fetch(`${endpoint}/json/version`, { signal: stop });
@@ -314,12 +325,27 @@ class BlankRoom {
       });
       const contextId = String(made.browserContextId ?? '');
       if (!contextId) throw new BrowserUnavailable('브라우저가 빈 컨텍스트를 열지 않았어요');
+      if (login) await BlankRoom.carry(session, contextId, login);
       const base = new URL(info.webSocketDebuggerUrl);
       return new BlankRoom(session, `${base.protocol}//${base.host}`, contextId);
     } catch (error) {
       session.close();
       throw error;
     }
+  }
+
+  /** 로그인된 프로필(기본 컨텍스트)의 쿠키 가운데 그 호스트에 실릴 것만 새 컨텍스트에 (2026-12-12 찾기의 로그인) */
+  private static async carry(
+    session: DevToolsSession,
+    contextId: string,
+    host: string,
+  ): Promise<void> {
+    const { cookies } = (await session.send('Storage.getCookies')) as {
+      cookies?: BrowserCookie[];
+    };
+    const carried = JobCookies.pick(cookies ?? [], [`https://*.${host}`]);
+    if (carried.length > 0)
+      await session.send('Storage.setCookies', { cookies: carried, browserContextId: contextId });
   }
 
   async newTab(): Promise<{ id: string; socket: string }> {

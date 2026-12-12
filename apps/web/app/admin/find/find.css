@@ -471,7 +471,170 @@
 
 .find-read li.no svg,
 .find-read li.no small {
-  color: var(--danger);
+  color: var(--faint);
+}
+
+/* 이어 묻기의 앞 차례 (2026-12-12): 접힌 줄, 펼치면 요약과 카드 제목 */
+.find-turns {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0 0 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.find-turn {
+  border-radius: 12px;
+  background: var(--subtle);
+}
+
+.find-turn summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  cursor: pointer;
+  font-size: 0.875rem;
+}
+
+.find-turn summary small {
+  margin-left: auto;
+  color: var(--faint);
+}
+
+.find-turn-n {
+  display: inline-grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--hover);
+  font-size: 0.75rem;
+  font-weight: 700;
+}
+
+.find-turn > p,
+.find-turn > ul {
+  margin: 0;
+  padding: 0 12px 10px 42px;
+  font-size: 0.85rem;
+}
+
+.find-turn > ul {
+  list-style: none;
+}
+
+.find-turn a {
+  color: var(--fg);
+}
+
+.find-turn-q {
+  margin: 0 0 8px;
+  font-weight: 800;
+}
+
+/* 로그인이 필요한 곳 · 프로젝트로 정리 · 이어 묻기 */
+.find-login,
+.find-file {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--bg);
+  box-shadow: var(--float-1);
+}
+
+.find-login h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+  font-size: 0.95rem;
+  font-weight: 800;
+}
+
+.find-login h2 svg {
+  width: 16px;
+  height: 16px;
+}
+
+.find-login ul {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.find-login li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.875rem;
+}
+
+.find-login .cta,
+.find-file .cta {
+  align-self: flex-start;
+}
+
+.find-login .note,
+.find-file .note {
+  margin: 0;
+}
+
+.find-file-head {
+  margin: 0;
+  font-weight: 800;
+}
+
+.find-file-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.find-file-row .input {
+  flex: 1 1 180px;
+}
+
+.find-follow {
+  display: flex;
+  gap: 8px;
+  margin-top: 22px;
+  padding: 6px 6px 6px 16px;
+  border-radius: 999px;
+  background: var(--bg);
+  box-shadow: var(--float-1);
+}
+
+.find-follow input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  outline: none;
+}
+
+.find-follow .cta {
+  display: inline-grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+}
+
+.find-follow svg {
+  width: 18px;
+  height: 18px;
 }
 
 @media (max-width: 760px) {
@@ -502,6 +665,9 @@
     height: 140px;
   }
   .find-bar input {
+    font-size: 16px;
+  }
+  .find-follow input {
     font-size: 16px;
   }
 }

@@ -52,6 +52,8 @@ export class PendingView {
         blank: r.agent_id !== null,
         /** 첫 화면을 그림으로도 떠 달라 (browser_read의 shot) */
         shot: r.want_shot,
+        /** 로그인해 읽는 곳이면 그 호스트: 러너가 로그인된 프로필에서 그 호스트의 쿠키만 새 창에 싣는다 */
+        login: r.login_host,
       })),
       /** 이 러너가 꺼낼 다른 일이 있는가 (있을 때만 browser_click_next · browser_login_next · site_run_next를 부른다) */
       waiting: this.waiting,

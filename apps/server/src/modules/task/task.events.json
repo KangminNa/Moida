@@ -117,6 +117,9 @@
     "task.output.filed": {
       "fields": ["projectId", "outputId", "taskId", "name", "kind", "mime", "sizeBytes", "blobHash"]
     },
+    "task.web_find.filed": {
+      "fields": ["webFindId", "n", "projectId", "projectName", "title", "body"]
+    },
     "task.project.changed": {
       "fields": ["projectId", "name", "kind", "archived"]
     },

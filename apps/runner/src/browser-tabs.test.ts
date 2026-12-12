@@ -108,6 +108,11 @@ describe('BrowserTabs: 자바스크립트로 그리는 페이지 · 에이전트
       const blank = await tabs.read(spaUrl(), stop, open.url);
       assert.match(blank.body, /쿠키\[\]/, '빈 컨텍스트에는 쿠키가 없다');
       assert.match(blank.body, /공고 1/);
+      // 찾기의 로그인 읽기 (2026-12-12): 새 창 · 프록시 그대로, 고른 호스트의 쿠키만 싣는다
+      const login = await tabs.read(spaUrl(), stop, open.url, false, '127.0.0.1');
+      assert.match(login.body, /쿠키\[sid=owner\]/, '고른 호스트의 로그인만 실린다');
+      const other = await tabs.read(spaUrl(), stop, open.url, false, 'other.example');
+      assert.match(other.body, /쿠키\[\]/, '다른 호스트의 쿠키는 싣지 않는다');
     } finally {
       await open.close();
     }

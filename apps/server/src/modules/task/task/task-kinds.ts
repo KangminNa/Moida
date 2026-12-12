@@ -96,7 +96,12 @@ export class TaskKinds {
   static readsOf(kind: string, payload: Readonly<Record<string, unknown>>): string[] {
     const keys =
       (TaskKinds.ALL as Record<string, { reads?: readonly string[] }>)[kind]?.reads ?? [];
-    return keys.flatMap((k) => (typeof payload[k] === 'string' ? [payload[k] as string] : []));
+    return keys.flatMap((k) => {
+      const value = payload[k];
+      if (typeof value === 'string') return [value];
+      // 글자 목록이면 낱낱이 (찾기의 로그인 허락 loginGrants, 2026-12-12)
+      return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+    });
   }
 
   /** 작업 토큰에 봉인할 것: 볼 도구(없으면 null = 모두) · 더할 읽기 허락 */

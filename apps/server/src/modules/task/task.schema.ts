@@ -831,6 +831,9 @@ export const webFinds = taskSchema.table('web_finds', {
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  follows_id: uuid('follows_id'),
+  logins: jsonb('logins').notNull(),
+  project_id: uuid('project_id'),
 });
 
 /** task.work_item_specs */

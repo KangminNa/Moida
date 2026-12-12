@@ -16,3 +16,5 @@ oauth2.googleapis.com
 
 # 원격 MCP 연결 (2026-12-06): 설정 › MCP의 GitHub 항목이 러너에서 tools/list를 부른다. 켜 둔 MCP마다 여기에 더한다
 api.githubcopilot.com
+# Notion MCP (2026-12-12): 설정 › MCP의 Notion 항목 (연결 확인 · 도구 부르기)
+mcp.notion.com

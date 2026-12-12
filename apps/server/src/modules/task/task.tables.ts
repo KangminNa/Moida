@@ -1072,6 +1072,9 @@ export interface WebFindRow {
   version: number;
   created_at: Date;
   updated_at: Date;
+  follows_id: string | null;
+  logins: unknown;
+  project_id: string | null;
 }
 export type WebFindNew = Partial<WebFindRow> & Pick<WebFindRow, 'id' | 'space_id' | 'q'>;
 

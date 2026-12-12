@@ -101,14 +101,16 @@ export class TabReader {
    * 브라우저에 닿지 못하면(BrowserUnavailable) 남기지 않고 그대로 던져 run이 기다렸다 다시 한다
    */
   private async readOne(
-    tab: { id: string; url: string; blank: boolean; shot: boolean },
+    tab: { id: string; url: string; blank: boolean; shot: boolean; login: string | null },
     proxy: string | null,
     stop: AbortSignal,
   ): Promise<void> {
     const { id, url } = tab;
     const host = TabReader.hostOf(url);
     try {
-      const text = await this.browser.read(url, stop, proxy, tab.shot);
+      // 로그인 읽기도 새 창 · 프록시 그대로, 그 호스트의 쿠키만 싣는다 (빈 창이 아니면 로그인된 프로필이라 따로 싣지 않는다)
+      const login = tab.blank ? tab.login : null;
+      const text = await this.browser.read(url, stop, proxy, tab.shot, login);
       // 에이전트의 읽기는 글을 줄인다: 에이전트는 30,000자까지만 받고, 그림과 함께 MCP 본문(512KB) 안에 들어야 한다
       const body = tab.blank ? text.body.slice(0, TabReader.AGENT_BODY_MAX) : text.body;
       await this.server.tabs.saveTab(id, {
