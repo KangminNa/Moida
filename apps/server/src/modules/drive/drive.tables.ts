@@ -15,7 +15,7 @@ export interface DocDraftRow {
 export type DocDraftNew = Partial<DocDraftRow> & Pick<DocDraftRow, 'id' | 'file_id' | 'space_id' | 'state'>;
 
 /** drive.file_revisions.made_by (값 목록 CHECK) */
-export const FILE_REVISION_MADE_BY = ['owner', 'moda'] as const;
+export const FILE_REVISION_MADE_BY = ['owner', 'moda', 'mirror'] as const;
 export type FileRevisionMadeBy = (typeof FILE_REVISION_MADE_BY)[number];
 /** drive.file_revisions */
 export interface FileRevisionRow {
@@ -33,6 +33,24 @@ export interface FileRevisionRow {
   note: string | null;
 }
 export type FileRevisionNew = Partial<FileRevisionRow> & Pick<FileRevisionRow, 'id' | 'file_id' | 'revision' | 'name' | 'mime' | 'size_bytes' | 'made_by'>;
+
+/** drive.file_sources.source_kind (값 목록 CHECK) */
+export const FILE_SOURCE_SOURCE_KIND = ['output', 'room_item'] as const;
+export type FileSourceSourceKind = (typeof FILE_SOURCE_SOURCE_KIND)[number];
+/** drive.file_sources */
+export interface FileSourceRow {
+  id: string;
+  file_id: string;
+  space_id: string;
+  source_kind: FileSourceSourceKind;
+  source_id: string;
+  last_n: number;
+  detached_at: Date | null;
+  created_at: Date;
+  updated_at: Date;
+  version: number;
+}
+export type FileSourceNew = Partial<FileSourceRow> & Pick<FileSourceRow, 'id' | 'file_id' | 'space_id' | 'source_kind' | 'source_id' | 'last_n'>;
 
 /** drive.files.kind (값 목록 CHECK) */
 export const FILE_KIND = ['blob', 'doc'] as const;

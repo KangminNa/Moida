@@ -52,7 +52,7 @@ export class DriveFileRepository extends TableRepository<FileRow, DriveFile> {
     const [row] = await this.sql<{ bytes: string | null }[]>`
       SELECT sum(r.size_bytes) AS bytes FROM drive.file_revisions r
         JOIN drive.files f ON f.id = r.file_id
-       WHERE f.space_id = ${spaceId} AND r.blob_hash IS NOT NULL`;
+       WHERE f.space_id = ${spaceId} AND r.blob_hash IS NOT NULL AND r.made_by <> 'mirror'`;
     return Number(row?.bytes ?? 0);
   }
 }

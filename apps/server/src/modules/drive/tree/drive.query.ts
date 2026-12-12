@@ -179,7 +179,7 @@ export class DriveQuery extends BaseQuery {
     const [used] = await this.sql<{ bytes: string | null }[]>`
       SELECT sum(r.size_bytes) AS bytes FROM drive.file_revisions r
         JOIN drive.files f ON f.id = r.file_id
-       WHERE f.space_id = ${spaceId} AND r.blob_hash IS NOT NULL`;
+       WHERE f.space_id = ${spaceId} AND r.blob_hash IS NOT NULL AND r.made_by <> 'mirror'`;
     return new DriveTreeView(
       rows.map((f) => new DriveFolderView(f)),
       Number(used?.bytes ?? 0),

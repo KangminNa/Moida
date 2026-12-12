@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { after, before, beforeEach, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { Database, OutboxWorker } from '../../platform';
@@ -215,6 +215,55 @@ describe('프로젝트로 열기', () => {
         lanes: [{ kind: 'code' }],
       }),
       /대표만/,
+    );
+  });
+
+  test('프로젝트로 열면 그 대화의 결과물이 프로젝트 폴더에 비친다 (F2)', async () => {
+    const chat = ok(
+      await api.request('POST', '/api/chats', owner, {
+        requestId: randomUUID(),
+        message: `로고 시안 ${mark}`,
+      }),
+      201,
+    );
+    const turn = await turnOf(chat.id, 1);
+    const png = Buffer.concat([Buffer.from('89504e470d0a1a0a', 'hex'), Buffer.alloc(64, 1)]);
+    const ticket = await tool(runner, 'begin_upload', {
+      task_id: turn.task.id,
+      name: '로고.png',
+      size: png.length,
+      sha256: createHash('sha256').update(png).digest('hex'),
+    });
+    const put = await fetch(`${api.baseUrl}/api/outputs/upload`, {
+      method: 'PUT',
+      headers: {
+        'content-type': 'application/octet-stream',
+        'x-moida-upload': String(ticket.token),
+      },
+      body: png,
+    });
+    assert.equal(put.status, 200, await put.text());
+    await tool(runner, 'submit_result', {
+      task_id: turn.task.id,
+      request_id: randomUUID(),
+      status: 'done',
+      result: { text: '로고 시안을 만들었어요' },
+    });
+    await drain();
+    const room = await detail(chat.id);
+    const opened = ok(
+      await api.request('POST', `/api/chats/${chat.id}/project`, owner, {
+        version: room.chat.version,
+      }),
+    );
+    await drain();
+    await drain();
+    const top = ok(await api.get(`/api/drive?projectId=${opened.projectId}`, owner));
+    const design = top.folders.find((f: Json) => f.name === '디자인');
+    const inside = ok(await api.get(`/api/drive?folderId=${design.id}`, owner));
+    assert.deepEqual(
+      inside.files.map((f: Json) => f.name),
+      ['로고.png'],
     );
   });
 });

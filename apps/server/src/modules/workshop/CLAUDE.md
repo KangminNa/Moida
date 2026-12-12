@@ -45,6 +45,7 @@
 ## 내보내는 이벤트
 - `workshop.room.changed` `{ roomId }` (만들기 · 고치기 · 보관)
 - `workshop.item.versioned` `{ roomId, itemId, n, byKind }` (결과물의 새 판)
+- `workshop.item.filed` `{ projectId, roomId, itemId, n, title, itemKind, mime, sizeBytes, blobHash, body, byKind }` (프로젝트에 묶인 작업의 새 판, 링크 빼고. 글은 body, 나머지는 해시. drive가 프로젝트 폴더에 비춘다, F2 2026-12-12)
 - `workshop.comment.changed` `{ roomId, commentId }` (댓글 쓰기 · 끝냄)
 - `workshop.brief.changed` `{ roomId, lineId }` (기억 줄 더함 · 끝냄 · 제안 · 정함)
 - `workshop.review.changed` `{ roomId, itemId, reviewId, state }` (검토 줄 섬 · 열림 · 끝남)
@@ -54,6 +55,7 @@
 
 ## 받는 이벤트
 - `workshop.item.versioned` → `ReviewQueueHandler`: 검토 먼저를 켠 작업의 에이전트 버전이면 검토 한 줄 (버전마다 하나)
+- `workshop.item.versioned` → `ItemFileHandler`: 프로젝트에 묶인 작업이면 `workshop.item.filed`를 낸다 (`ItemRepository.announceFiled`, F2)
 - `workshop.item.versioned` → `TemplateCheckHandler`: 글 판이면 작업이 고른 글 템플릿의 규칙으로 검사해 한 줄씩 (W4a)
 - `workshop.room.changed` → `PenpotSyncHandler`: 디자인 작업이면 Penpot 팀을 갖추고(없으면 만든다, `PenpotSyncService.ensureTeam`, 2026-12-10) Moda 에이전트 자리를 맞춘다. 연결이 꺼져 있으면 건너뛰고, 실패하면 던져 다시 시도
 

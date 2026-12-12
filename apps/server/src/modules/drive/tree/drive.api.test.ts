@@ -273,4 +273,78 @@ describe('파일 D1 폴더 (api/drive)', () => {
     await drain();
     assert.equal((await list(`?projectId=${made.id}`)).missing, true);
   });
+
+  test('프로젝트 파일로 비추기 (F2): 작업 결과물 버전이 프로젝트 폴더의 파일이 되고, 관리자가 고치면 멈춘다', async () => {
+    const drain = async () => {
+      const worker = api.service(OutboxWorker);
+      for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
+    };
+    const made = ok(
+      await api.request('POST', '/api/projects', owner, {
+        requestId: randomUUID(),
+        kind: 'plain',
+        name: `비추기 ${mark}`,
+      }),
+      201,
+    );
+    await drain();
+    const top = await list(`?projectId=${made.id}`);
+    const docs = top.folders.find((f: Json) => f.name === '문서');
+    const room = ok(
+      await api.request('POST', '/api/rooms', owner, {
+        requestId: randomUUID(),
+        kind: 'browser',
+        name: `조사 ${mark}`,
+        projectId: made.id,
+      }),
+      201,
+    );
+    const item = ok(
+      await api.request('POST', `/api/rooms/${room.id}/posts`, owner, {
+        requestId: randomUUID(),
+        title: '조사/정리',
+        body: '첫 본문',
+      }),
+      201,
+    );
+    await drain();
+    await drain();
+    const inDocs = await list(`?folderId=${docs.id}`);
+    const file = inDocs.files.find((f: Json) => f.name === '조사-정리');
+    assert.ok(file, JSON.stringify(inDocs.files));
+    assert.equal(file.kind, 'doc');
+
+    // 원본의 새 버전 → 같은 파일의 새 버전 (두 번 와도 하나)
+    const next = ok(
+      await api.request('POST', `/api/room-items/${item.id}/versions`, owner, {
+        version: item.version,
+        body: '둘째 본문',
+      }),
+      201,
+    );
+    await drain();
+    await drain();
+    const after = (await list(`?folderId=${docs.id}`)).files.find((f: Json) => f.id === file.id);
+    assert.equal(after.revision, 2);
+
+    // 관리자가 그 문서에 버전을 저장하면 그 뒤로는 비추지 않는다 (원칙 3)
+    ok(
+      await api.request('POST', `/api/drive/files/${file.id}/doc-revisions`, owner, {
+        version: after.version,
+        body: '내가 고침',
+      }),
+      201,
+    );
+    ok(
+      await api.request('POST', `/api/room-items/${item.id}/versions`, owner, {
+        version: next.version,
+        body: '셋째 본문',
+      }),
+      201,
+    );
+    await drain();
+    await drain();
+    const kept = (await list(`?folderId=${docs.id}`)).files.find((f: Json) => f.id === file.id);
+    assert.equal(kept.revision, 3);
+  });
 });

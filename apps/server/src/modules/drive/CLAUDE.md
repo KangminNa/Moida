@@ -5,7 +5,7 @@
 화면(웹 `admin/drive` · `_drive`, 프로젝트의 `ProjectDriveBox`)은 이 모듈의 길만 부른다. 문서 편집은 D2, AI 도구는 D4(2026-12-11, `DriveTools`를 mcp가 모은다).
 
 ## 소유 데이터
-스키마 `drive`: folders, files, file_revisions(추가만), doc_drafts(덮어씀)
+스키마 `drive`: folders, files, file_revisions(추가만), file_sources(비춘 파일의 원본, F2), doc_drafts(덮어씀)
 
 ## 데이터 묶음
 - 폴더 · 파일 (`tree/`): `DriveFolder` · `DriveFile`(엔티티), 쓰기는 `DriveFolderService` · `DriveFileService`, 읽기는 `DriveQuery` 하나.
@@ -13,6 +13,7 @@
     깊이 8 넘음 422 `too_deep`, 자기 아래로 옮기기 422 `cycle`, 휴지통의 폴더 아래로 404. 프로젝트 폴더는 프로젝트마다 하나(409 `project_folder`). 프로젝트 폴더는 서버가 만든다(F1, 2026-12-12, `ProjectFolders` · `DriveFolderService.ensureProject`): 맨 위에 프로젝트 이름(겹치면 " · 프로젝트", " · 프로젝트 2" …)과 하위 문서 · 디자인 · 코드 · 영상 · 기타. 요청 id `project:<id>` · `project:<id>:<키>`라 관리자가 휴지통에 보낸 것은 다시 만들지 않는다(원칙 3). 있던 프로젝트는 마이그레이션 `20261212110000_drive_project_folders`가 한 번 채웠다
   - 휴지통은 `deleted_at` 표시만. 아주 지우는 길은 없다 (원칙 2). 휴지통의 폴더 아래 것은 보이지 않고, 되살릴 때 같은 이름이 생겼으면 409
   - 같은 requestId는 처음 것(이름 · 자리 · 내용이 다르면 409 `request_reused`)
+- 프로젝트 파일로 비추기 (F2, 2026-12-12, `DriveMirrorService` · `MirrorPlace` · `FileSource`, 폴더 · 파일 묶음): 결과물(`task.output.filed`) · 작업 결과물 버전(`workshop.item.filed`)을 그 프로젝트 폴더의 하위 폴더(`MirrorPlace.keyOf`: 문서 · 디자인 · 영상 · 기타, 하위 폴더가 없으면 맨 위)에 파일로. 내용은 복사하지 않는다(같은 해시, 글은 문서 버전). 원본 하나 = 파일 하나(`file_sources`, 요청 id `mirror:<종류>:<id>`), 원본의 새 버전이면 그 파일에 버전(`last_n`으로 한 번만). 파일이 휴지통에 있거나 마지막 버전을 관리자가 만들었으면 멈춘다(`detached_at`, 원칙 3). 프로젝트 폴더가 없으면(휴지통) 만들지 않는다. 비춘 버전은 made_by `mirror`라 쓴 양에 세지 않는다. 백업에는 `file_sources`를 싣지 않는다(되살린 파일은 보통 파일)
 - 내용: `BlobStore`(platform). 올리기는 트랜잭션 밖에서 흘려 받고(`saveStream`, 파일 하나 100MB, 빈 파일 422), 한도(`DrivePolicy.assertRoom`: 공간 전체 `MOIDA_DRIVE_MAX_GB` · 디스크 여유 `MOIDA_DISK_RESERVE_GB`)는 짧은 트랜잭션 안에서 본다.
   형식은 앞부분으로 알아본 것(그림 · PDF · 영상)만 믿고, 나머지는 이름의 확장자 목록(`DrivePolicy.mimeOf`, 미리 보기 되는 형식은 없다). 미리 보기(`inline=1`)는 `canInline`만, 내려줄 때 `nosniff` · `sandbox` CSP
 - 버전: 올릴 때와 새 버전마다 `file_revisions` 한 줄(`DriveFileRepository.keep`). 쓴 양은 이 표의 blob 크기 합
@@ -27,6 +28,7 @@
 
 ## 받는 이벤트
 - `task.project.changed`(`projectId, name, archived`): 보관하지 않은 프로젝트면 그 프로젝트의 폴더를 갖춘다 (`ProjectFolderHandler`, F1 2026-12-12). task를 가져오지 않고 이벤트 칸만 읽는다. 두 번 와도 같다
+- `task.output.filed` → `OutputMirrorHandler`, `workshop.item.filed` → `RoomMirrorHandler`: 프로젝트 파일로 비추기 (F2). 칸은 `MirrorInput`이 읽는다
 
 ## 써도 되는 모듈
 platform (`BlobStore`, `ArchiveQuery`, `CollabHub`, `Notices`)

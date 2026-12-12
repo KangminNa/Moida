@@ -9,6 +9,21 @@
     "workshop.room.handed": {
       "fields": ["handoffId", "roomId", "fromRoomId", "byKind"]
     },
+    "workshop.item.filed": {
+      "fields": [
+        "projectId",
+        "roomId",
+        "itemId",
+        "n",
+        "title",
+        "itemKind",
+        "mime",
+        "sizeBytes",
+        "blobHash",
+        "body",
+        "byKind"
+      ]
+    },
     "workshop.item.versioned": {
       "fields": ["roomId", "itemId", "n", "byKind"]
     },

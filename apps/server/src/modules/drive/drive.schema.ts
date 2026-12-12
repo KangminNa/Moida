@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, customType, integer, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { FileKind, FileRevisionMadeBy } from './drive.tables';
+import type { FileKind, FileRevisionMadeBy, FileSourceSourceKind } from './drive.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const driveSchema = pgSchema('drive');
@@ -32,6 +32,20 @@ export const fileRevisions = driveSchema.table('file_revisions', {
   made_by_task: uuid('made_by_task'),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   note: text('note'),
+});
+
+/** drive.file_sources */
+export const fileSources = driveSchema.table('file_sources', {
+  id: uuid('id').notNull(),
+  file_id: uuid('file_id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  source_kind: text('source_kind').$type<FileSourceSourceKind>().notNull(),
+  source_id: uuid('source_id').notNull(),
+  last_n: integer('last_n').notNull(),
+  detached_at: timestamp('detached_at', { withTimezone: true }),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  version: integer('version').notNull(),
 });
 
 /** drive.files */

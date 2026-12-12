@@ -30,6 +30,7 @@ import { ItemController } from './item/item.api';
 import { ItemQuery } from './item/item.query';
 import { ItemService } from './item/item.service';
 import { ItemExportQuery } from './item/item-export.query';
+import { ItemFileHandler } from './item/item-file.handler';
 import { PageKeepService } from './item/page-keep.service';
 import { PenpotImportService } from './item/penpot-import.service';
 import { PenpotItemQuery } from './item/penpot-item.query';
@@ -92,6 +93,7 @@ import { WorkshopTools } from './workshop-tools';
     ReviewQuery,
     ReviewService,
     ReviewQueueHandler,
+    ItemFileHandler,
     ReviewJob,
     TemplateQuery,
     TemplateService,
@@ -167,6 +169,7 @@ export class WorkshopModule implements OnModuleInit {
     private readonly penpotSync: PenpotSyncHandler,
     private readonly penpotSettings: PenpotSettingService,
     private readonly reviewQueue: ReviewQueueHandler,
+    private readonly itemFile: ItemFileHandler,
     private readonly reviewJob: ReviewJob,
     private readonly templateCheck: TemplateCheckHandler,
     private readonly roomImages: RoomImages,
@@ -202,6 +205,8 @@ export class WorkshopModule implements OnModuleInit {
     });
     // 검토 먼저 (W3e-2): 버전이 저장되면 줄 세우고, 때가 되면 검토 에이전트의 일을 연다
     this.workers.on(ReviewQueueHandler.TOPIC, this.reviewQueue);
+    // 프로젝트 파일로 알리기 (F2): drive가 workshop.item.filed를 받는다
+    this.workers.on(ItemFileHandler.TOPIC, this.itemFile);
     this.workers.every(this.reviewJob, ReviewJob.EVERY_MS);
     // 템플릿 (W4a): 글의 새 판을 작업이 고른 글 템플릿의 규칙으로 검사해 남긴다
     this.workers.on(TemplateCheckHandler.TOPIC, this.templateCheck);

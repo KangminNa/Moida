@@ -13,7 +13,10 @@ import { DriveQuery } from './tree/drive.query';
 import { DriveFileController } from './tree/drive-file.api';
 import { DriveFileService } from './tree/drive-file.service';
 import { DriveFolderService } from './tree/drive-folder.service';
+import { DriveMirrorService } from './tree/drive-mirror.service';
+import { OutputMirrorHandler } from './tree/output-mirror.handler';
 import { ProjectFolderHandler } from './tree/project-folder.handler';
+import { RoomMirrorHandler } from './tree/room-mirror.handler';
 
 // 파일 (2026-12-11 D1 · D2, docs/기획서.md 결정): 관리자의 폴더 · 파일 · 문서. 원본은 Moida이고 버전을 쌓는다.
 // 프로젝트와는 id로만 잇는다 (drive는 task를 가져오지 않는다). 공간 한도는 MOIDA_DRIVE_MAX_GB · MOIDA_DISK_RESERVE_GB (DrivePolicy.fromEnv)
@@ -23,6 +26,9 @@ import { ProjectFolderHandler } from './tree/project-folder.handler';
     DriveQuery,
     DriveFolderService,
     ProjectFolderHandler,
+    DriveMirrorService,
+    OutputMirrorHandler,
+    RoomMirrorHandler,
     DriveFileService,
     DriveArchiveQuery,
     DocDraftQuery,
@@ -41,12 +47,17 @@ export class DriveModule implements OnModuleInit {
     private readonly query: DriveQuery,
     private readonly workers: CoreWorkers,
     private readonly projectFolders: ProjectFolderHandler,
+    private readonly outputMirror: OutputMirrorHandler,
+    private readonly roomMirror: RoomMirrorHandler,
   ) {}
 
   onModuleInit(): void {
     EventCatalog.define('drive', events);
     // 프로젝트마다 폴더 (F1): task의 프로젝트 이벤트를 받는다
     this.workers.on(ProjectFolderHandler.TOPIC, this.projectFolders);
+    // 프로젝트 파일로 비추기 (F2): 결과물 · 작업 결과물 버전
+    this.workers.on(OutputMirrorHandler.TOPIC, this.outputMirror);
+    this.workers.on(RoomMirrorHandler.TOPIC, this.roomMirror);
     this.blobs.registerUse(
       ['drive.files.blob_hash', 'drive.file_revisions.blob_hash'],
       (actor, hashes) => this.query.usedBlobs(actor, hashes),
