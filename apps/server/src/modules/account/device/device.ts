@@ -139,11 +139,12 @@ export class Device extends TableEntity<DeviceRow, DeviceNew> {
 
   /**
    * 서버 러너: 배포 서버의 러너 컨테이너가 연결 값으로 스스로 연결한다 (ServerRunnerPolicy).
-   * 사람이 승인하지 않아서 주인(user)이 없고, 일을 빌리는 권한만 갖는다
+   * 사람이 승인하지 않아서 주인(user)이 없고, 일을 빌리는 권한과 서버 브라우저 일을 받는 권한(server)만 갖는다.
+   * server는 이 기기만 가진다 (ALL_SCOPES에 없음, DB CHECK devices_server_only): 브라우저 일은 러너의 말이 아니라 이 권한으로 나눈다
    */
   static forServerRunner(spaceId: string, now: Date): Device {
     const name = Device.SERVER_RUNNER;
-    const device = Device.open(spaceId, null, name, [Actor.RUN], null, name, now);
+    const device = Device.open(spaceId, null, name, [Actor.RUN, Actor.SERVER], null, name, now);
     device.issueDeviceToken(now);
     return device;
   }
@@ -281,6 +282,9 @@ export class Device extends TableEntity<DeviceRow, DeviceNew> {
     // 칸은 이름으로 다시 찾고(연결할 때), 권한은 칸에 맞춰 정해져 있다. 바꾸면 칸이 새 기기를 만들어 쌓인다
     if (this.isCodeRunner && (changes.name !== undefined || changes.scopes !== undefined))
       throw new RuleViolation('샌드박스 기기의 이름 · 권한은 바꿀 수 없어요');
+    // 서버 러너는 서버 브라우저 일을 받는다: 이름을 바꾸면 다시 연결할 때 새 기기가 생기고, 권한을 더하면 그만큼 넓어진다
+    if (this.isServerRunner && (changes.name !== undefined || changes.scopes !== undefined))
+      throw new RuleViolation('서버 러너의 이름 · 권한은 바꿀 수 없어요');
     // 소식 기기는 소식만 읽는다: 다른 권한을 더하면 훅 · 상태 줄의 토큰이 그만큼 넓어진다
     if (this.isNews && changes.scopes !== undefined)
       throw new RuleViolation('소식 기기의 권한은 바꿀 수 없어요');

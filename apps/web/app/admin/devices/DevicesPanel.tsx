@@ -21,7 +21,11 @@ const SCOPES: readonly Device['scopes'][number][] = [
   'inbox',
 ];
 /** 정해진 권한: 코드 러너 칸(sandbox) · 소식 기기(news). 관리자가 주거나 뺄 수 없다 (서버가 거절한다) */
-const FIXED: Record<string, string> = { sandbox: '샌드박스 기기', news: '소식 기기' };
+const FIXED: Record<string, string> = {
+  sandbox: '샌드박스 기기',
+  server: '서버 러너',
+  news: '소식 기기',
+};
 /** 권한 바꾸기 · 마지막 로그인에는 변경 신호가 없다. 첫 기기가 붙기를 기다리는 동안에도 이 간격으로 읽는다 */
 const REREAD_MS = 4000;
 

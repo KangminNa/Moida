@@ -76,7 +76,13 @@ export class JobService extends BaseService {
     const deadline = Date.now() + req.waitSeconds * 1000;
     for (;;) {
       const runner = await this.transaction((tx) =>
-        new RunnerRepository(tx).seen(spaceId, runnerId, new Date(), sandbox, req.browser),
+        new RunnerRepository(tx).seen(
+          spaceId,
+          runnerId,
+          new Date(),
+          sandbox,
+          JobService.serverBrowser(actor, req),
+        ),
       );
       const jobs = runner.accepting ? await this.lease(actor, runner, req) : [];
       const left = deadline - Date.now();
@@ -190,6 +196,7 @@ export class JobService extends BaseService {
       const picked = await tasks.lockNext(spaceId, pool, look, {
         testTools,
         ...req.leaseFilter,
+        browser: JobService.serverBrowser(actor, req),
         sandbox,
         held: paused,
       });
@@ -325,6 +332,14 @@ export class JobService extends BaseService {
   }
 
   /** 러너의 공간과 기기 id, 코드 러너 칸인지 (run 권한 기기만 닿는다) */
+  /**
+   * 서버 브라우저 일(browse)을 받는가: 러너가 붙어 있다고 알리고, 그 기기가 서버 러너(권한 server)일 때만.
+   * 러너의 말만 믿으면 내 컴퓨터 러너가 browser: true로 서버 브라우저의 쿠키 · 화면 일을 빌려 간다 (2026-12-12 승인 흐름 검토)
+   */
+  private static serverBrowser(actor: Actor, req: NextJobsInput): boolean {
+    return req.browser && actor.onServer();
+  }
+
   static runnerAt(actor: Actor): readonly [string, string, boolean] {
     if (!actor.spaceId || !actor.id) throw new Forbidden(Actor.RUN);
     return [actor.spaceId, actor.id, actor.inSandbox()];

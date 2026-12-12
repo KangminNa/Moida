@@ -902,7 +902,7 @@ describe('웹 로그인 (러너가 로그인 명령을 대신 돌린다)', () =>
     assert.deepEqual(idsOf(await leaseAs({ ...NOTHING, tools: ['claude'] })), [taskId]);
   });
 
-  test('브라우저 작업(browse)은 browser를 알린 러너에게만 준다. 에이전트는 비공개 읽기 · 초안과 함께 브라우저를 쓴다 (2026-11-21)', async () => {
+  test('브라우저 작업(browse)은 browser를 알린 서버 러너(권한 server)에게만 준다. 에이전트는 비공개 읽기 · 초안과 함께 브라우저를 쓴다 (2026-11-21)', async () => {
     await saveToken(newToken());
     const agent = ok(
       await api.request('POST', '/api/agents', owner, {
@@ -922,7 +922,15 @@ describe('웹 로그인 (러너가 로그인 명령을 대신 돌린다)', () =>
     const ability = { ...NOTHING, tools: ['claude'] };
     assert.equal(idsOf(await leaseAs(ability)).includes(browse.id), false, 'browser를 알리지 않음');
     assert.equal(idsOf(await leaseAs({ ...ability, browser: false })).includes(browse.id), false);
-    assert.equal(idsOf(await leaseAs({ ...ability, browser: true })).includes(browse.id), true);
+    assert.equal(
+      idsOf(await leaseAs({ ...ability, browser: true })).includes(browse.id),
+      false,
+      'browser를 알려도 서버 러너(권한 server)가 아니면 받지 못한다 (2026-12-12)',
+    );
+    const server = await api.browserRunner(owner, `브라우저 러너-${randomUUID().slice(0, 8)}`);
+    const byServer = await tool(server.token, 'next_jobs', { limit: 5, ...ability, browser: true });
+    assert.equal(byServer.ok, true, JSON.stringify(byServer.body));
+    assert.equal(idsOf(byServer.body.jobs as Json[]).includes(browse.id), true, '서버 러너');
   });
 
   test('코드 작업(code)은 코드 러너 칸(sandbox 기기)에게만, 칸은 code만 받는다', async () => {

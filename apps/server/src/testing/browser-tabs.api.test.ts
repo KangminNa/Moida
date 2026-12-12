@@ -57,12 +57,9 @@ async function tool(
     : { ok: true, body: result.structuredContent ?? {} };
 }
 
+/** 서버 브라우저 일을 받는 러너 (권한 server, ApiClient.browserRunner) */
 async function newRunner(name: string): Promise<string> {
-  const made = await api.request('POST', '/api/devices/runner', owner, {
-    requestId: randomUUID(),
-    name,
-  });
-  return String(ok(made, 201).token);
+  return (await api.browserRunner(owner, name)).token;
 }
 
 async function newAgent(name: string, more: Json = {}): Promise<string> {

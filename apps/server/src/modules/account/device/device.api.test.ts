@@ -725,12 +725,12 @@ describe('서버 러너 (연결 값으로 스스로 연결)', () => {
     api.request('POST', '/api/devices/server-runner', TestUser.visitor, { secret }, headers);
   const secret = () => api.service(ServerRunnerPolicy).secret();
 
-  test('맞는 연결 값이면 run 권한만 가진 "서버 러너"와 토큰을 준다. 다시 연결하면 같은 기기에 새 토큰, 앞 토큰은 무효', async () => {
+  test('맞는 연결 값이면 run · server 권한을 가진 "서버 러너"와 토큰을 준다. 다시 연결하면 같은 기기에 새 토큰, 앞 토큰은 무효', async () => {
     const first = await pair(secret());
     assert.equal(first.status, 200, first.text);
     const runner = first.json() as { id: string; name: string; scopes: string[]; token: string };
     assert.equal(runner.name, '서버 러너');
-    assert.deepEqual(runner.scopes, ['run']);
+    assert.deepEqual(runner.scopes, ['run', 'server'], '서버 브라우저 일은 이 권한으로만 받는다');
     assert.match(runner.token, /^moida_dt_/);
     assert.equal((await api.mcp(runner.token, 'tools/list')).status, 200);
 
@@ -744,6 +744,41 @@ describe('서버 러너 (연결 값으로 스스로 연결)', () => {
       devices: { id: string; name: string }[];
     };
     assert.equal(devices.filter((d) => d.name === '서버 러너').length, 1);
+  });
+
+  test('주인은 서버 러너의 이름 · 권한을 바꾸지 못하고, server는 다른 기기에 줄 수 없다 (DB도 섞지 못하게 막는다)', async () => {
+    const runner = (await pair(secret())).json() as { id: string };
+    const { devices } = (await api.get('/api/devices', owner)).json() as {
+      devices: { id: string; version: number }[];
+    };
+    const version = devices.find((d) => d.id === runner.id)?.version;
+    for (const changes of [
+      { scopes: ['run'] },
+      { scopes: ['run', 'read_all'] },
+      { name: '딴 이름' },
+    ]) {
+      const tried = await api.request('PATCH', `/api/devices/${runner.id}`, owner, {
+        ...changes,
+        version,
+      });
+      assert.equal(tried.status, 422, tried.text);
+    }
+    const laptop = (
+      await api.request('POST', '/api/devices/runner', owner, {
+        requestId: randomUUID(),
+        name: 'laptop-server',
+      })
+    ).json() as { id: string; version: number };
+    const granted = await api.request('PATCH', `/api/devices/${laptop.id}`, owner, {
+      scopes: ['run', 'server'],
+      version: laptop.version,
+    });
+    assert.equal(granted.status, 400, granted.text);
+    await assert.rejects(
+      api.service(Database).sql`
+        UPDATE account.devices SET scopes = ARRAY['run', 'server', 'read_all'] WHERE id = ${laptop.id}`,
+      /devices_server_only/,
+    );
   });
 
   test('주인이 끊으면 토큰은 바로 막히고, 러너가 다시 연결하면 새 서버 러너가 생긴다', async () => {

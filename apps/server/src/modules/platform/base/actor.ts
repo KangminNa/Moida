@@ -22,6 +22,11 @@ export abstract class Actor {
    */
   static readonly SANDBOX = 'sandbox';
   /**
+   * 기기: 서버 러너. 서버 브라우저 일(browse)을 빌린다. 서버 러너로 연결할 때만 생기고 주인이 줄 수 없다 (2026-12-12).
+   * 러너가 알리는 "브라우저 있음"이 아니라 이 권한으로 판단한다: 내 컴퓨터 러너가 브라우저가 있다고 말해도 사이트 일을 받지 못하게
+   */
+  static readonly SERVER = 'server';
+  /**
    * 기기: 서버 팀(관리자 바로 아래 에이전트, 비우면 기본 대표)에게 일을 맡기고 소식을 받는다 (MCP ask_agent · agent_updates).
    * 관리자가 기기 메뉴에서 켠다. 그 기기가 연 대화만 이어 쓰고 읽는다. 결재는 하지 못한다
    */
@@ -92,6 +97,11 @@ export abstract class Actor {
    */
   inSandbox(): boolean {
     return this.kind === 'device' && this.can(Actor.SANDBOX);
+  }
+
+  /** 서버 러너의 기기인가 (서버 브라우저 일을 빌린다). inSandbox와 같은 규칙 */
+  onServer(): boolean {
+    return this.kind === 'device' && this.can(Actor.SERVER);
   }
 
   /** 비공개 데이터까지 볼 수 있는가 */

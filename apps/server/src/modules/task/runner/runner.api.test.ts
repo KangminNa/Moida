@@ -155,8 +155,28 @@ describe('러너 (/api/runners)', () => {
     assert.equal((await runnerOf(device.id))?.online, true);
   });
 
-  test('서버 브라우저에 붙은 러너는 browser로 보인다 (O-1): next_jobs가 알린 값, 진행 보고는 그대로, 쥔 브라우저 작업이 있으면 참', async () => {
+  test('내 컴퓨터 러너는 browser: true라고 알려도 서버 브라우저 일을 받지 못하고 browser로 보이지 않는다 (2026-12-12 승인 흐름 검토)', async () => {
     const device = await newRunner();
+    const task = await queuedTask();
+    const [was] = await db.sql<{ kind: string }[]>`
+      UPDATE task.tasks t SET kind = 'browse' FROM task.tasks o
+      WHERE t.id = ${String(task.id)} AND o.id = t.id RETURNING o.kind`;
+    const kind = String(was?.kind);
+    const jobs = (await call(device.token, 'next_jobs', { browser: true })).jobs as {
+      task: Json;
+    }[];
+    assert.equal(
+      jobs.some((j) => j.task.id === task.id),
+      false,
+      '권한 server가 없는 러너',
+    );
+    assert.equal((await runnerOf(device.id))?.browser, false, '알린 값을 믿지 않는다');
+    // 다음 시험의 러너가 이 일을 먼저 빌리지 않게 종류를 되돌린다
+    await db.sql`UPDATE task.tasks SET kind = ${kind} WHERE id = ${String(task.id)}`;
+  });
+
+  test('서버 브라우저에 붙은 러너는 browser로 보인다 (O-1): 서버 러너(권한 server)가 next_jobs로 알린 값, 진행 보고는 그대로, 쥔 브라우저 작업이 있으면 참', async () => {
+    const device = await api.browserRunner(owner, `서버 브라우저 러너-${randomUUID().slice(0, 8)}`);
     const task = await queuedTask();
     const jobs = (await call(device.token, 'next_jobs', { browser: true })).jobs as {
       task: Json;
