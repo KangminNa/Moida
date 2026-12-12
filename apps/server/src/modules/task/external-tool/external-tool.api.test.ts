@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
-import { Database, OutboxWorker } from '../../platform';
+import { Database, OutboxWorker, SystemActor, VisitorActor } from '../../platform';
+import { ExternalToolQuery } from './external-tool.query';
 
 // 외부 도구 꽂기 (2차 7단계): /api/external-tools (관리자만), 에이전트의 허락 칸, next_jobs의 tools,
 // AI의 제안(propose_tool) → 능력 task_tool_plug의 결재(task.tool.plug) → 승인이면 켜지고 제안한 에이전트에 붙는다.
@@ -250,6 +251,27 @@ describe('외부 도구 (/api/external-tools)', () => {
     );
     assert.deepEqual((await current(a.id)).externalTools, []);
     assert.equal(await one('gone'), undefined);
+  });
+
+  test('켜진 원격 MCP의 호스트만 나가는 프록시에 더한다. 끄면 빠지고, 서버 자신만 읽는다 (2026-12-12 MCP 자동 허용)', async () => {
+    const query = api.service(ExternalToolQuery);
+    const tool = ok(
+      await create({ name: 'egress-on', title: '허용', url: 'https://Egress-Mcp.example.com/mcp' }),
+      201,
+    );
+    let hosts = await query.egressHosts(new SystemActor());
+    assert.equal(hosts.includes('egress-mcp.example.com'), true, '소문자 호스트');
+    assert.equal(hosts.includes('gone.example.com'), false, '지운 것은 없다');
+    assert.deepEqual(hosts, [...hosts].sort());
+    ok(
+      await api.request('PATCH', `/api/external-tools/${tool.id}`, owner, {
+        version: tool.version,
+        enabled: false,
+      }),
+    );
+    hosts = await query.egressHosts(new SystemActor());
+    assert.equal(hosts.includes('egress-mcp.example.com'), false, '끄면 빠진다');
+    await assert.rejects(query.egressHosts(new VisitorActor()));
   });
 });
 

@@ -58,6 +58,18 @@ describe('허용 목록', () => {
       );
   });
 
+  test('더하는 목록과 합치면 둘 다 열리고 원래 목록은 그대로다 (서버가 쓴 MCP 호스트, 2026-12-12)', () => {
+    const base = AllowList.parse('api.anthropic.com\n.example.org\n');
+    const merged = base.merge(
+      AllowList.parse('# 서버가 쓴다\nmcp.notion.com\napi.anthropic.com\n'),
+    );
+    assert.equal(merged.allows('mcp.notion.com'), true);
+    assert.equal(merged.allows('api.anthropic.com'), true);
+    assert.equal(merged.allows('a.example.org'), true);
+    assert.equal(merged.size, 3);
+    assert.equal(base.allows('mcp.notion.com'), false);
+  });
+
   test('저장소의 기본 허용 목록(egress/allow.txt)은 읽힌다', () => {
     const text = readFileSync(join(__dirname, '../../../egress/allow.txt'), 'utf8');
     const allow = AllowList.parse(text);

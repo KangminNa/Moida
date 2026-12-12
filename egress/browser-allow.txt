@@ -14,7 +14,8 @@ generativelanguage.googleapis.com
 cloudcode-pa.googleapis.com
 oauth2.googleapis.com
 
-# 원격 MCP 연결 (2026-12-06): 설정 › MCP의 GitHub 항목이 러너에서 tools/list를 부른다. 켜 둔 MCP마다 여기에 더한다
+# 원격 MCP 연결 (2026-12-06): 설정 › MCP의 GitHub 항목이 러너에서 tools/list를 부른다.
+# 2026-12-12부터 켠 원격 MCP의 호스트는 일꾼이 볼륨 egress-hosts에 써서 저절로 더한다 (EGRESS_EXTRA_FILE). 아래 둘은 그 전에 넣은 것
 api.githubcopilot.com
 # Notion MCP (2026-12-12): 설정 › MCP의 Notion 항목 (연결 확인 · 도구 부르기)
 mcp.notion.com

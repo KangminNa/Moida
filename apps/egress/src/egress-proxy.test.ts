@@ -180,3 +180,14 @@ describe('내부 주소 판단', () => {
     await assert.rejects(EgressProxy.dialPublic('localhost', 443), Refused);
   });
 });
+
+describe('허용 목록 바꾸기 (2026-12-12 MCP 자동 허용)', () => {
+  test('use로 바꾼 목록이 다음 판단부터 쓰인다', () => {
+    const proxy = new EgressProxy(AllowList.parse('github.com\n'), () => {});
+    assert.equal(proxy.refusal('mcp.notion.com', 443), '허용 목록에 없어요');
+    proxy.use(AllowList.parse('github.com\nmcp.notion.com\n'));
+    assert.equal(proxy.refusal('mcp.notion.com', 443), null);
+    proxy.use(AllowList.parse('github.com\n'));
+    assert.equal(proxy.refusal('mcp.notion.com', 443), '허용 목록에 없어요');
+  });
+});

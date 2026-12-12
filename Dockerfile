@@ -59,8 +59,8 @@ COPY skills /app/skills
 COPY --from=server-build /repo/apps/server/dist /app
 RUN printf '#!/bin/sh\nexec node /app/apps/server/src/main.cli.js "$@"\n' > /usr/local/bin/moida-admin \
     && chmod +x /usr/local/bin/moida-admin \
-    && mkdir -p /data/blobs /run/moida-runner /run/moida-code \
-    && chown node:node /data/blobs /run/moida-runner /run/moida-code \
+    && mkdir -p /data/blobs /run/moida-runner /run/moida-code /run/moida-egress \
+    && chown node:node /data/blobs /run/moida-runner /run/moida-code /run/moida-egress \
     && chmod 750 /run/moida-code
 USER node
 CMD ["node", "src/main.api.js"]

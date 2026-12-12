@@ -349,7 +349,11 @@ describe('위임', () => {
     assert.throws(() => order(parent, lead, writer, 'ai_test'), RuleViolation);
     assert.equal(order(parent, lead, writer, 'general').unsaved.kind, 'general');
     assert.equal(order(parent, lead, tidier, 'browse').unsaved.kind, 'browse');
-    assert.deepEqual(DelegationPolicy.kindsFor(writer.scopes), [...TaskKinds.DELEGABLE]);
+    // 바깥 에이전트의 일(outside)은 맡길 수 있지만 역할 에이전트가 받는 종류 목록에는 없다 (O1, OutsideRoute)
+    assert.deepEqual(
+      DelegationPolicy.kindsFor(writer.scopes),
+      TaskKinds.DELEGABLE.filter((kind) => kind !== 'outside'),
+    );
     tidier.delete(NOW);
     assert.throws(() => order(parent, lead, tidier), Forbidden, '지운 에이전트');
   });
