@@ -115,7 +115,7 @@
       "fields": ["lessonId", "skill", "status"]
     },
     "task.project.changed": {
-      "fields": ["projectId", "kind", "archived"]
+      "fields": ["projectId", "name", "kind", "archived"]
     },
     "task.project_run.changed": {
       "fields": ["runId", "projectId", "status"]

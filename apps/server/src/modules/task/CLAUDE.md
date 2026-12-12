@@ -95,7 +95,7 @@
 | `task.agent.changed` | `agentId, status` |
 | `task.chat.said` | `chatId, title, kind, taskId, text`(앞 3500자), `mail?`. 관리자에게 돌아가는 말: 회차의 최종 답(`final`) · 덧붙인 말의 답(`reply`) · 회차 실패(`failed`) (2026-11-23). `mail: true`는 메일로 받는 자동화의 회차(2026-11-27, 받는 쪽은 `email`) |
 | `task.chat.changed` | `chatId, turns`. 대화를 열거나 메시지를 보낼 때마다 (화면이 다시 읽는다. 받는 모듈은 없다) |
-| `task.project.changed` | `projectId`. 프로젝트를 만들거나 고치거나 보관할 때 (화면이 다시 읽는다. 받는 모듈은 없다, 2026-12-03) |
+| `task.project.changed` | `projectId, name, kind, archived`. 프로젝트를 만들거나 고치거나 보관할 때 (화면이 다시 읽는다, 2026-12-03. drive가 받아 프로젝트 폴더를 갖춘다, F1 2026-12-12) |
 | `task.project.map_requested` | `projectId, repoId, requestId, agentId, name`. 관리자가 프로젝트의 지도 만들기를 맡길 때 (받는 쪽은 code-github: 설계 에이전트의 코드 작업을 연다, 2026-12-03 P2) |
 | `task.project_run.changed` | `runId, projectId, status`. 끝까지 모드를 열거나 상태가 바뀔 때 (화면이 다시 읽는다. 받는 모듈은 없다, 2026-12-11) |
 | `task.work_item.changed` | `workItemId, projectId, status, stage`. 일감을 만들거나 고치거나 단계를 넘길 때 (화면이 다시 읽는다. 받는 모듈은 없다, 2026-12-04 P3) |

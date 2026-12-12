@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
+import { OutboxWorker } from '../../platform';
 
 // 파일 D1의 폴더 (2026-12-11). 보는 사람별: 방문자 · write 기기는 모두 403, 관리자만 본다 · 쓴다.
 // 규칙: 같은 폴더의 같은 이름 409 name_taken(대소문자 무시), 깊이 8단계, 자기 안으로 옮기기 422 cycle,
@@ -217,5 +218,59 @@ describe('파일 D1 폴더 (api/drive)', () => {
     });
     assert.equal(twice.status, 409);
     assert.equal(twice.json().reason, 'project_folder');
+  });
+
+  test('프로젝트 폴더 자동 (F1): 만들면 폴더 + 하위 다섯, 이름이 겹치면 " · 프로젝트", 휴지통에 보낸 것은 다시 만들지 않는다', async () => {
+    const drain = async () => {
+      const worker = api.service(OutboxWorker);
+      for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
+    };
+    const project = async (name: string) =>
+      ok(
+        await api.request('POST', '/api/projects', owner, {
+          requestId: randomUUID(),
+          kind: 'plain',
+          name,
+        }),
+        201,
+      );
+
+    // 맨 위에 같은 이름의 폴더가 먼저 있으면 " · 프로젝트"
+    const name = `자동 ${mark}`;
+    await folder(name);
+    const made = await project(name);
+    await drain();
+    const found = await list(`?projectId=${made.id}`);
+    assert.equal(found.missing, false);
+    assert.equal(found.folder.name, `${name} · 프로젝트`);
+    assert.deepEqual(
+      found.folders.map((f: Json) => f.name).sort(),
+      ['기타', '디자인', '문서', '영상', '코드'].sort(),
+    );
+
+    // 다시 고쳐도 하나 그대로
+    const renamed = ok(
+      await api.request('PATCH', `/api/projects/${made.id}`, owner, {
+        version: made.version,
+        description: '고침',
+      }),
+    );
+    await drain();
+    assert.equal((await list(`?projectId=${made.id}`)).folder.id, found.folder.id);
+
+    // 관리자가 휴지통에 보내면 프로젝트를 고쳐도 다시 만들지 않는다 (원칙 3)
+    ok(
+      await api.request('POST', `/api/drive/folders/${found.folder.id}/trash`, owner, {
+        version: found.folder.version,
+      }),
+    );
+    ok(
+      await api.request('PATCH', `/api/projects/${made.id}`, owner, {
+        version: renamed.version,
+        description: '또',
+      }),
+    );
+    await drain();
+    assert.equal((await list(`?projectId=${made.id}`)).missing, true);
   });
 });

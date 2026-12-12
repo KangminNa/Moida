@@ -10,7 +10,7 @@
 ## 데이터 묶음
 - 폴더 · 파일 (`tree/`): `DriveFolder` · `DriveFile`(엔티티), 쓰기는 `DriveFolderService` · `DriveFileService`, 읽기는 `DriveQuery` 하나.
   - 쓰기는 모두 공간 잠금(`DriveFolderRepository.lockSpace`, advisory) 안에서 나무를 읽고 정한다: 같은 자리 같은 이름(대소문자 없이, NFC) 409 `name_taken`,
-    깊이 8 넘음 422 `too_deep`, 자기 아래로 옮기기 422 `cycle`, 휴지통의 폴더 아래로 404. 프로젝트 폴더는 프로젝트마다 하나(409 `project_folder`)
+    깊이 8 넘음 422 `too_deep`, 자기 아래로 옮기기 422 `cycle`, 휴지통의 폴더 아래로 404. 프로젝트 폴더는 프로젝트마다 하나(409 `project_folder`). 프로젝트 폴더는 서버가 만든다(F1, 2026-12-12, `ProjectFolders` · `DriveFolderService.ensureProject`): 맨 위에 프로젝트 이름(겹치면 " · 프로젝트", " · 프로젝트 2" …)과 하위 문서 · 디자인 · 코드 · 영상 · 기타. 요청 id `project:<id>` · `project:<id>:<키>`라 관리자가 휴지통에 보낸 것은 다시 만들지 않는다(원칙 3). 있던 프로젝트는 마이그레이션 `20261212110000_drive_project_folders`가 한 번 채웠다
   - 휴지통은 `deleted_at` 표시만. 아주 지우는 길은 없다 (원칙 2). 휴지통의 폴더 아래 것은 보이지 않고, 되살릴 때 같은 이름이 생겼으면 409
   - 같은 requestId는 처음 것(이름 · 자리 · 내용이 다르면 409 `request_reused`)
 - 내용: `BlobStore`(platform). 올리기는 트랜잭션 밖에서 흘려 받고(`saveStream`, 파일 하나 100MB, 빈 파일 422), 한도(`DrivePolicy.assertRoom`: 공간 전체 `MOIDA_DRIVE_MAX_GB` · 디스크 여유 `MOIDA_DISK_RESERVE_GB`)는 짧은 트랜잭션 안에서 본다.
@@ -18,7 +18,7 @@
 - 버전: 올릴 때와 새 버전마다 `file_revisions` 한 줄(`DriveFileRepository.keep`). 쓴 양은 이 표의 blob 크기 합
 - 문서 (D2): kind doc 파일. 버전마다 `body_md` · `note`(`DriveFile.write` · `saveDoc`, 본문 480KB 넘으면 413, 문서가 아니면 422 `not_doc`). 받기는 `.md`
 - 도구 (D4, `tree/drive-file.tool.ts`, 작업 토큰만): `drive { folder_id?, project_id?, query? }`(`DriveQuery.find`, query면 살아 있는 것만 이름으로 50개) · `drive_read`(`DriveQuery.read`: 문서 md, text/* · JSON은 480KB까지, 나머지는 정보만 `not_text` · `too_large`) · `drive_put`(`DriveFileService.put`, 편집자 `DriveFile.moda(taskId)`).
-  Moda는 자기가 만든 문서(버전 1의 made_by, `DriveFileRepository.firstMaker`)에만 버전을 더한다: 관리자의 문서는 403 `owner_file`. 프로젝트 폴더가 없으면 404 `no_project_folder`(폴더를 만들지 않는다). 새 문서면 같은 트랜잭션에서 기록 알림 `drive.moda_put`(`DriveNotices`). 지우기 · 옮기기 · 올리기 도구는 없다. 설명은 `drive.tools.ko.json`
+  Moda는 자기가 만든 문서(버전 1의 made_by, `DriveFileRepository.firstMaker`)에만 버전을 더한다: 관리자의 문서는 403 `owner_file`. 프로젝트 폴더가 없으면(관리자가 휴지통에 보냄) 404 `no_project_folder`(폴더를 만들지 않는다). 새 문서면 같은 트랜잭션에서 기록 알림 `drive.moda_put`(`DriveNotices`). 지우기 · 옮기기 · 올리기 도구는 없다. 설명은 `drive.tools.ko.json`
 - 쓰는 중 상태 (`doc/`): `DocDraft`(Yjs, 2MB, 덮어씀). 같이 쓰기 문서 `drive:<파일 id>`는 `DriveCollab`이 `CollabHub.registerDocs('drive')`로 연다. 열 때 · 저장할 때마다 `DriveQuery.assertOpenDoc`(관리자 · 살아 있는 문서 · 위 폴더도 살아 있음, 아니면 404). 판은 만들지 않는다
 - 백업 (`archive/`): `DriveArchiveQuery`가 `drive/folders.json`(project_id 비움) · `files.json` · `file_revisions.json` · `drive/files/<sha256>`을 내고, `DriveRestore`가 되살린다(내용의 sha256 · 빠진 파일을 본다). `doc_drafts`는 싣지 않는다
 
@@ -26,7 +26,7 @@
 - `drive.folder.changed` `{ folderId }` · `drive.file.changed` `{ fileId }` (화면이 다시 읽는다, 받는 모듈은 없다)
 
 ## 받는 이벤트
-없음
+- `task.project.changed`(`projectId, name, archived`): 보관하지 않은 프로젝트면 그 프로젝트의 폴더를 갖춘다 (`ProjectFolderHandler`, F1 2026-12-12). task를 가져오지 않고 이벤트 칸만 읽는다. 두 번 와도 같다
 
 ## 써도 되는 모듈
 platform (`BlobStore`, `ArchiveQuery`, `CollabHub`, `Notices`)
