@@ -6,6 +6,7 @@ import {
   type DragEvent,
   type FormEvent,
   type KeyboardEvent,
+  type ReactNode,
   useRef,
   useState,
 } from 'react';
@@ -56,6 +57,7 @@ export function ChatForm({
   initialRefs = [],
   placeholder,
   onTyped,
+  lead,
 }: {
   busy: boolean;
   problem: string | null;
@@ -75,6 +77,8 @@ export function ChatForm({
   initialRefs?: readonly RefChoice[];
   /** 글이 바뀔 때마다 (첫 화면의 찾기 칸이 같은 글로 찾는다) */
   onTyped?: (text: string) => void;
+  /** 입력 상자 맨 앞에 두는 것 (첫 화면 검색창의 돋보기) */
+  lead?: ReactNode;
   /** 입력 칸의 안내 글 (없으면 참조를 넣을 수 있는지에 따라) */
   placeholder?: string;
 }) {
@@ -191,6 +195,7 @@ export function ChatForm({
         onDragLeave={() => setDragging(false)}
         onDrop={drop}
       >
+        {lead}
         <textarea
           className="chat-box-input"
           aria-label="메시지"
