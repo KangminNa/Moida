@@ -232,6 +232,15 @@ export class ItemQuery extends BaseQuery {
     return item.room_id;
   }
 
+  /** 결과물이 있는 작업의 프로젝트 (프로젝트 파일로 알리기, 서버 자신, 2026-12-13). 없으면 null */
+  async projectOf(actor: Actor, spaceId: string, itemId: string): Promise<string | null> {
+    actor.assertOwnerOrSystem();
+    const [row] = await this.sql<{ project_id: string | null }[]>`
+      SELECT r.project_id::text FROM workshop.items i JOIN workshop.rooms r ON r.id = i.room_id
+      WHERE i.id = ${itemId} AND i.space_id = ${spaceId}`;
+    return row?.project_id ?? null;
+  }
+
   /** 댓글이 있는 작업 (보는 사람의 공간에서, 없으면 404) */
   async commentRoom(actor: Actor, commentId: string): Promise<string> {
     const comment = await this.row(comments, { id: commentId, space_id: RoomSeat.spaceOf(actor) });

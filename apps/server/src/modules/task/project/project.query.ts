@@ -58,6 +58,17 @@ export class ProjectQuery extends BaseQuery {
     return { kind: row.kind, hasRepo: row.repo_id !== null };
   }
 
+  /**
+   * 프로젝트 파일로 알릴 때 (workshop.item.filed, 서버 자신, 2026-12-13): 보관하지 않은 프로젝트의 이름, 없거나 보관했으면 null.
+   * drive가 프로젝트 폴더를 먼저 갖출 때 쓴다 (이벤트 순서가 바뀔 수 있다)
+   */
+  async liveName(actor: Actor, spaceId: string, id: string): Promise<string | null> {
+    actor.assertOwnerOrSystem();
+    const [row] = await this.sql<Pick<ProjectRow, 'name'>[]>`
+      SELECT name FROM task.projects WHERE id = ${id} AND space_id = ${spaceId} AND archived_at IS NULL`;
+    return row?.name ?? null;
+  }
+
   /** 관리자가 보는 프로젝트 하나의 줄 (보관하지 않은 것, 화면의 자동화 · 개요) */
   async rowOfOwner(actor: Actor, id: string): Promise<ProjectRow> {
     actor.assertOwner();

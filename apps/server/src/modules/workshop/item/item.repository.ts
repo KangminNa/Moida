@@ -86,7 +86,12 @@ export class ItemRepository extends TableRepository<ItemRow, Item> {
    * 프로젝트 파일로 알리기 (F2, 2026-12-12): 프로젝트에 묶인 작업의 결과물 버전이면 workshop.item.filed 한 줄.
    * 링크 결과물(PR · 미리 보기)은 F3, 내용이 없는 버전(미리 보기 없는 Penpot)은 알리지 않는다. 두 번 불려도 drive가 버전 번호로 거른다
    */
-  async announceFiled(spaceId: string, itemId: string, n: number): Promise<void> {
+  async announceFiled(
+    spaceId: string,
+    itemId: string,
+    n: number,
+    projectName: string | null,
+  ): Promise<void> {
     const [row] = await this.sql<
       {
         project_id: string;
@@ -111,6 +116,7 @@ export class ItemRepository extends TableRepository<ItemRow, Item> {
     await new Outbox(this.sql).publish([
       new DomainEvent('workshop.item.filed', 1, spaceId, {
         projectId: row.project_id,
+        projectName,
         roomId: row.room_id,
         itemId,
         n,

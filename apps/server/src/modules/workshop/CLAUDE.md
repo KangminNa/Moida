@@ -46,7 +46,7 @@
 ## 내보내는 이벤트
 - `workshop.room.changed` `{ roomId }` (만들기 · 고치기 · 보관)
 - `workshop.item.versioned` `{ roomId, itemId, n, byKind }` (결과물의 새 판)
-- `workshop.item.filed` `{ projectId, roomId, itemId, n, title, itemKind, mime, sizeBytes, blobHash, body, byKind }` (프로젝트에 묶인 작업의 새 판, 링크 빼고. 글은 body, 나머지는 해시. drive가 프로젝트 폴더에 비춘다, F2 2026-12-12)
+- `workshop.item.filed` `{ projectId, projectName?, roomId, itemId, n, title, itemKind, mime, sizeBytes, blobHash, body, byKind }` (프로젝트에 묶인 작업의 새 판, 링크 빼고. 글은 body, 나머지는 해시. drive가 프로젝트 폴더에 비춘다, F2 2026-12-12. `projectName`은 보관하지 않은 프로젝트의 이름(task `ProjectQuery.liveName`, 보관했으면 null): drive가 프로젝트 폴더를 먼저 갖출 때 쓴다, 2026-12-13)
 - `workshop.comment.changed` `{ roomId, commentId }` (댓글 쓰기 · 끝냄)
 - `workshop.brief.changed` `{ roomId, lineId }` (기억 줄 더함 · 끝냄 · 제안 · 정함)
 - `workshop.review.changed` `{ roomId, itemId, reviewId, state }` (검토 줄 섬 · 열림 · 끝남)
@@ -61,7 +61,7 @@
 - `workshop.room.changed` → `PenpotSyncHandler`: 디자인 작업이면 Penpot 팀을 갖추고(없으면 만든다, `PenpotSyncService.ensureTeam`, 2026-12-10) Moda 에이전트 자리를 맞춘다. 연결이 꺼져 있으면 건너뛰고, 실패하면 던져 다시 시도
 
 ## 써도 되는 모듈
-platform, task (`ProjectQuery`: 프로젝트가 살아 있는지, `OutputQuery.blobOf`: 가져올 결과물의 파일, `TaskRoomQuery`: 작업 토큰의 일이 가리키는 작업 · 그 일이 낸 결과물). 일에 실을 작업 기억은 platform `JobRooms`에 등록, 벤치마킹 판은 platform `RoomImages`에 등록
+platform, task (`ProjectQuery`: 프로젝트가 살아 있는지 · 알릴 때의 이름 `liveName`, `OutputQuery.blobOf`: 가져올 결과물의 파일, `TaskRoomQuery`: 작업 토큰의 일이 가리키는 작업 · 그 일이 낸 결과물). 일에 실을 작업 기억은 platform `JobRooms`에 등록, 벤치마킹 판은 platform `RoomImages`에 등록
 
 ## 지켜야 할 것
 - 다른 작업 · 다른 공간의 작업은 있는지도 알리지 않는다 (404). 에이전트는 그 일이 가리키는 작업만
