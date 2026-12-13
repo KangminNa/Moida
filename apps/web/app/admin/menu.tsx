@@ -206,6 +206,7 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
       { href: '/admin/plugins', name: '플러그인', icon: 'brick', hint: '켜기 끄기 설정' },
       { href: '/admin/tool-texts', name: 'MCP 도구 설명', icon: 'wrench', hint: '도구 글' },
       { href: FAILED_EVENTS_HREF, name: '처리 실패', icon: 'warn', hint: '이벤트 다시 시도' },
+      { href: '/admin/errors', name: '오류', icon: 'wrench', hint: '모인 오류 Moda 고치기 PR' },
     ],
   },
 ];

@@ -8,6 +8,8 @@ import { ApiConnectorService } from './api-connector/api-connector.service';
 import { ApiConnectorOAuthService } from './api-connector/api-connector-oauth.service';
 import { ApiConnectorRefreshJob } from './api-connector/api-connector-refresh.job';
 import { ApiDecisionHandler } from './api-connector/api-decision.handler';
+import { EgressHostsGateway } from './external-tool/egress-hosts.gateway';
+import { EgressHostsJob } from './external-tool/egress-hosts.job';
 import { ExternalToolQuery } from './external-tool/external-tool.query';
 import { ExternalToolService } from './external-tool/external-tool.service';
 import { GithubCredential } from './external-tool/github-credential.policy';
@@ -18,6 +20,7 @@ import { ToolRegistryGateway } from './tool-finder/tool-registry.gateway';
 // API 커넥터를 에이전트 · 서버 키 바꾸기에 잇는다 (2026-11-24, task.module이 길어지지 않게 TaskSettings처럼 따로).
 //   결재가 정해지면 커넥터를 켜거나 한 번 부르고(ApiDecisionHandler), 상태 묻기 · 파일 받기는 마감 작업(ApiCallJob),
 //   OAuth 로그인(2026-11-29)의 토큰 갱신은 마감 작업(ApiConnectorRefreshJob), 서버 키를 바꾸면 키 · 토큰 · 클라이언트 비밀값을 다시 잠근다.
+//   MCP 자동 허용 (2026-12-12): 켜진 원격 MCP의 호스트를 30초마다 서버 러너의 나가는 프록시 파일에 (EgressHostsJob)
 //   GitHub 자격 (M1, 2026-12-06): 토큰은 MCP 목록의 GitHub 항목에만 두고 code-github가 쓸 때마다 빌린다 (platform Credentials)
 @Injectable()
 export class TaskConnectors implements OnModuleInit {
@@ -34,6 +37,12 @@ export class TaskConnectors implements OnModuleInit {
     ApiDecisionHandler,
     ToolRegistryGateway,
     ToolFinderQuery,
+    // MCP 자동 허용 (2026-12-12): 켜진 원격 MCP의 호스트를 서버 러너의 나가는 프록시 파일에. 파일이 없는 배포 · 테스트는 쓰지 않는다
+    {
+      provide: EgressHostsGateway,
+      useFactory: () => new EgressHostsGateway(process.env.MOIDA_EGRESS_HOSTS_FILE?.trim() || null),
+    },
+    EgressHostsJob,
     // 바깥 연결 (2026-12-07): 키 · 요청 큐 · 웹훅. 잇기는 TaskServices
     ...TaskServices.PROVIDERS,
   ] as const;
@@ -48,12 +57,14 @@ export class TaskConnectors implements OnModuleInit {
     private readonly credentials: Credentials,
     private readonly toolQuery: ExternalToolQuery,
     private readonly externalTools: ExternalToolService,
+    private readonly egressHosts: EgressHostsJob,
   ) {}
 
   onModuleInit(): void {
     for (const topic of ApiDecisionHandler.TOPICS) this.workers.on(topic, this.decisions);
     this.workers.due(this.calls);
     this.workers.due(this.refresh);
+    this.workers.every(this.egressHosts, EgressHostsJob.EVERY_MS);
     this.rotation.register('task.api_connectors', (actor) => this.connectors.resealSecrets(actor));
     this.credentials.register(GithubCredential.KIND, {
       token: (spaceId) => this.toolQuery.githubToken(new SystemActor(), spaceId),

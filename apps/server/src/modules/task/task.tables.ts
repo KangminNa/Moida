@@ -670,6 +670,7 @@ export interface ProjectRow {
   map_by: ProjectMapBy | null;
   hosts: readonly string[];
   hosts_blocked: readonly string[];
+  self_fix: boolean;
 }
 export type ProjectNew = Partial<ProjectRow> & Pick<ProjectRow, 'id' | 'space_id' | 'kind' | 'name' | 'slug'>;
 
@@ -1072,6 +1073,9 @@ export interface WebFindRow {
   version: number;
   created_at: Date;
   updated_at: Date;
+  follows_id: string | null;
+  logins: unknown;
+  project_id: string | null;
 }
 export type WebFindNew = Partial<WebFindRow> & Pick<WebFindRow, 'id' | 'space_id' | 'q'>;
 

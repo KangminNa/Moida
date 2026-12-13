@@ -8,6 +8,8 @@ import { Outbox } from '../base/outbox';
 import { Trace } from '../base/trace';
 import { ProjectRepos } from '../directory/project-repos';
 import { RoomImages } from '../directory/room-images';
+import { ErrorMarkLog } from '../error-mark/error-mark-log';
+import { ErrorSighting } from '../error-mark/error-sighting.policy';
 import { FailedEvent } from '../failed-event/failed-event';
 import { Notices } from '../notice/notices';
 import type { OutboxRow } from '../platform.tables';
@@ -28,7 +30,7 @@ import { WorkScheduler } from './work-scheduler';
 //   다시 듣기  처음 들을 때와 끊겼다 다시 들을 때마다 outbox와 모든 마감 작업을 한 번씩 돈다 (놓친 신호를 메운다)
 //   빌리기     한 문장으로 최대 50개를 고르며 다음 시도 시각을 2분 뒤로 미뤄 둔다 (다른 에이전트와 겹치지 않음)
 //   넘기기     트랜잭션 밖에서 Handler를 차례로 부른다 (외부 호출이 있어도 잠금을 잡고 있지 않음)
-//   결과       모두 성공 → processed_at / 실패 → 점점 늦게 다시 / 8번 실패 → failed_at (지우지 않음) + 관리자에게 알림
+//   결과       모두 성공 → processed_at / 실패 → 점점 늦게 다시 / 8번 실패 → failed_at (지우지 않음) + 관리자에게 알림 + 오류 모으기
 //              (같은 트랜잭션, FailedEvent.notice). 관리자가 설정 › 일 › 처리 실패 · 명령줄에서 다시 시도한다 (리팩토링 R1)
 //   추적 번호  이벤트를 남긴 요청의 번호(trace_id) 안에서 받는 쪽을 부른다: 로그 · 거기서 남긴 이벤트가 같은 번호를 잇는다.
 //              반복 · 마감 작업은 돌 때마다 새 번호 (Trace)
@@ -318,6 +320,10 @@ export class OutboxWorker implements OnApplicationShutdown {
       await this.db.transaction(async (tx) => {
         await tx`UPDATE platform.outbox SET failed_at = now(), last_error = ${message} WHERE id = ${id}`;
         await new Notices(tx).post(FailedEvent.notice(row.space_id, id, row.topic, message));
+        // 오류 모으기 (2026-12-12): 멈춘 이벤트는 받는 쪽 코드의 버그일 수 있어 Moda가 볼 줄로도
+        await new ErrorMarkLog(tx).note(
+          ErrorSighting.fromText('event', row.topic, 'event_failed', message, row.space_id),
+        );
       });
       this.logger.error(`${where}를 ${attempts}번 실패해서 멈췄어요: ${message}`);
       return;

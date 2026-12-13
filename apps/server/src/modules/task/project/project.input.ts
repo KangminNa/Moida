@@ -15,6 +15,8 @@ const COLUMNS: ColumnReaders<ProjectRow> = {
   stack: (f, n) => f.optionalTextList(n, Project.STACK_MAX, Project.STACK_ITEM_MAX) ?? [],
   commands: (f, n) => Object.fromEntries(f.textMap(n, Project.COMMAND_MAX)),
   deploy: (f, n) => f.text(n, 20),
+  /** Moida 고치기 프로젝트 (2026-12-12): 모인 오류를 Moda가 이 저장소에 PR로 고친다 */
+  self_fix: (f, n) => f.boolean(n),
 };
 
 /** POST /api/projects { requestId, kind?: repo | plain, name, slug?, description?, repoId?(repo면 꼭), map?, stack?, commands?, deploy? }. 같은 requestId는 처음 만든 것. slug를 빼면 서버가 이름에서 정한다 (K3a) */

@@ -35,7 +35,7 @@ export interface FileRevisionRow {
 export type FileRevisionNew = Partial<FileRevisionRow> & Pick<FileRevisionRow, 'id' | 'file_id' | 'revision' | 'name' | 'mime' | 'size_bytes' | 'made_by'>;
 
 /** drive.file_sources.source_kind (값 목록 CHECK) */
-export const FILE_SOURCE_SOURCE_KIND = ['output', 'room_item'] as const;
+export const FILE_SOURCE_SOURCE_KIND = ['output', 'room_item', 'web_find'] as const;
 export type FileSourceSourceKind = (typeof FILE_SOURCE_SOURCE_KIND)[number];
 /** drive.file_sources */
 export interface FileSourceRow {

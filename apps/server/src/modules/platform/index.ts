@@ -105,6 +105,10 @@ export {
 export { type RoomImage, type RoomImageKept, RoomImages } from './directory/room-images';
 export { type ServiceKeyProof, type ServiceKeySeat, ServiceKeys } from './directory/service-keys';
 export { ToolTextTrials } from './directory/tool-text-trials';
+export { ErrorMarkQuery } from './error-mark/error-mark.query';
+export { ErrorMarkService } from './error-mark/error-mark.service';
+export type { ErrorMarkListView, ErrorMarkView } from './error-mark/error-mark.view';
+export { ErrorSighting } from './error-mark/error-sighting.policy';
 export { FailedEventInput } from './failed-event/failed-event.input';
 export { FailedEventQuery } from './failed-event/failed-event.query';
 export { FailedEventService } from './failed-event/failed-event.service';

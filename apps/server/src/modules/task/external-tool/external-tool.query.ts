@@ -8,6 +8,7 @@ import {
   SecretBox,
   SettingActor,
   type SettingChangeInput,
+  SystemActor,
 } from '../../platform';
 import type { Agent } from '../agent/agent';
 import type { JobToolView } from '../task/job-tool.view';
@@ -125,6 +126,23 @@ export class ExternalToolQuery extends BaseQuery {
         AND (secret IS NOT NULL OR token IS NOT NULL)
       ORDER BY id LIMIT 1`;
     return row ? GithubCredential.tokenOf(row, this.box) : null;
+  }
+
+  /**
+   * 서버 러너의 나가는 프록시에 더할 호스트 (2026-12-12 MCP 자동 허용): 모든 공간의 켜진 원격 MCP 주소의 호스트.
+   * 서버 자신만 (EgressHostsJob). 제안 · 꺼짐은 빼고, 로컬(stdio)은 주소가 없다
+   */
+  async egressHosts(actor: Actor): Promise<string[]> {
+    SystemActor.require(actor);
+    const rows = await this.sql<Pick<ExternalToolRow, 'url'>[]>`
+      SELECT DISTINCT url FROM task.external_tools
+      WHERE status = ${ExternalTool.ACTIVE} AND transport = 'http' AND url <> ''`;
+    const hosts = new Set<string>();
+    for (const { url } of rows) {
+      const host = URL.canParse(url) ? new URL(url).hostname.toLowerCase() : '';
+      if (host !== '') hosts.add(host);
+    }
+    return [...hosts].sort();
   }
 
   /**

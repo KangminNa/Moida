@@ -1,4 +1,4 @@
-import { BaseEntity, Conflict, type Sql } from '../../platform';
+import { BaseEntity, Conflict, RuleViolation, type Sql } from '../../platform';
 import { Project } from './project';
 import { ProjectRepository } from './project.repository';
 
@@ -27,7 +27,15 @@ export class ProjectStart {
     return item.id;
   }
 
-  /** 이름의 영문 주소, 없으면 p-<무작위 8자> */
+  /**
+   * 이미 있는 프로젝트를 고를 때 (찾기를 프로젝트로 정리, 2026-12-12): 같은 공간의 보관하지 않은 프로젝트. 이름을 돌려준다
+   */
+  async existing(spaceId: string, projectId: string): Promise<string> {
+    const project = await new ProjectRepository(this.tx).lock(spaceId, projectId);
+    if (project.archived) throw new RuleViolation('보관한 프로젝트예요');
+    return project.view().toJSON().name;
+  }
+
   /**
    * 대화 이름을 바꾸면 그 대화의 프로젝트 이름도 바꾼다 (2026-12-07, 대화 하나 = 프로젝트 하나).
    * 일반 프로젝트(plain)만: 저장소 프로젝트는 여러 대화가 함께 쓴다. 보관한 프로젝트 · 주소는 그대로
@@ -40,6 +48,7 @@ export class ProjectStart {
     await items.save(item);
   }
 
+  /** 이름의 영문 주소, 없으면 p-<무작위 8자> */
   static slugOf(name: string): string {
     const random = BaseEntity.newId().replace(/-/g, '').slice(-8);
     const slug = Project.slugOf(name, random);

@@ -6,6 +6,9 @@ import type { HttpRequest } from './http-types';
 /** 요청 로그 한 줄을 받는 곳. 기본은 서버 로그, 시험은 모아 본다. failed: 5xx · 알 수 없는 끊김 */
 export type RequestLogSink = (line: string, failed: boolean) => void;
 
+/** 요청에서 난 오류를 받는 곳 (오류 모으기의 ErrorMarkService) */
+export type RequestFailWatch = (req: HttpRequest, error: unknown) => void;
+
 /** 응답 중 요청 로그가 보는 부분 (Node의 ServerResponse) */
 type TracedResponse = {
   statusCode: number;
@@ -26,6 +29,7 @@ export class RequestTrace {
   private static readonly QUIET = /^\/api\/health(\/|$)/;
   private static readonly PATH_MAX = 200;
   private static readonly logger = new Logger('요청');
+  private static readonly watchers = new Set<RequestFailWatch>();
 
   /** 기본 로그: 서버 로그 (5xx는 오류 등급) */
   static readonly serverLog: RequestLogSink = (line, failed) =>
@@ -58,10 +62,35 @@ export class RequestTrace {
     req.quiet = true;
   }
 
-  /** 알 수 없는 오류: 스택을 요청 번호와 함께 서버 로그에 (응답에는 번호만) */
+  /** 알 수 없는 오류: 스택을 요청 번호와 함께 서버 로그에 (응답에는 번호만). 오류 모으기에도 알린다 */
   static fail(req: HttpRequest, error: unknown): void {
     const detail = error instanceof Error ? (error.stack ?? error.message) : String(error);
     RequestTrace.logger.error(`${RequestTrace.of(req)} 알 수 없는 오류: ${detail}`);
+    RequestTrace.tell(req, error);
+  }
+
+  /** 우리가 던진 5xx 오류 (바깥 서비스 실패 등, busy 빼고): 로그 줄은 응답이 끝날 때 남고, 오류 모으기에만 알린다 */
+  static trouble(req: HttpRequest, error: unknown): void {
+    RequestTrace.tell(req, error);
+  }
+
+  /** 요청의 오류를 받는다 (오류 모으기). 내려갈 때 unwatch */
+  static watch(listener: RequestFailWatch): void {
+    RequestTrace.watchers.add(listener);
+  }
+
+  static unwatch(listener: RequestFailWatch): void {
+    RequestTrace.watchers.delete(listener);
+  }
+
+  private static tell(req: HttpRequest, error: unknown): void {
+    for (const listener of RequestTrace.watchers) {
+      try {
+        listener(req, error);
+      } catch (failure) {
+        RequestTrace.logger.error(`오류 모으기에 알리지 못했어요: ${String(failure)}`);
+      }
+    }
   }
 
   private static write(

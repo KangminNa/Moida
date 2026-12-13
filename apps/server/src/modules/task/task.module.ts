@@ -89,6 +89,7 @@ import { TaskNotices } from './task-notices';
 import { TaskOutputs } from './task-outputs';
 import { TaskProfile } from './task-profile';
 import { TaskProjects } from './task-projects';
+import { TaskSelfFix } from './task-self-fix';
 import { TaskServices } from './task-services';
 import { TaskSettings } from './task-settings';
 import { TaskSkills } from './task-skills';
@@ -161,6 +162,8 @@ import { WebFindService } from './web-find/web-find.service';
     ...TaskTrials.PROVIDERS,
     // 프로젝트 (docs/운영.md 13.2, P1). 잇기는 TaskProjects
     ...TaskProjects.PROVIDERS,
+    // Moida 고치기 (2026-12-12). 잇기는 TaskSelfFix
+    ...TaskSelfFix.PROVIDERS,
     // 일감 (docs/운영.md 13.3, P3). 잇기는 TaskWorkItems
     ...TaskWorkItems.PROVIDERS,
     // 에이전트 훅 (docs/운영.md D28 · 13.5 P5). 잇기는 TaskHooks

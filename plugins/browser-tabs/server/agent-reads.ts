@@ -15,7 +15,8 @@ import { PageKeptView, PageReadListView, ReadShotView } from './views';
 //   browser_read { request_id, urls } → 서버 러너(AI 없음)가 탭으로 열어 글자가 더 늘지 않을 때까지 내리며 기다린 뒤 읽는다
 //   browser_read_result { ids, wait_seconds } → 다 읽을 때까지 기다려 제목 · 글자를 받는다
 // 에이전트의 읽기는 로그인 없는 새 빈 컨텍스트에서 내부 주소를 막는 프록시로만 나간다 (러너 TabReader · BlankRoom).
-// 읽기만 하고 누르기 · 입력은 없어서 승인 없이 쓴다. 관리자의 탭 읽기(로그인된 프로필)는 reads.ts 그대로다
+// 읽기만 하고 누르기 · 입력은 없어서 승인 없이 쓴다. 관리자의 탭 읽기(로그인된 프로필)는 reads.ts 그대로다.
+// login: true(2026-12-12)는 일에 봉인된 로그인 허락의 호스트만: 새 창에 그 호스트의 쿠키만 싣고 읽는다 (누르기 · 입력은 여전히 없다)
 
 const URLS_MAX = 10;
 const URL_MAX = 2000;
@@ -26,7 +27,7 @@ const QUEUE_MAX = 40;
 const KEEP_DAYS = 7;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-type AskInput = { requestId: string; urls: readonly string[]; shot: boolean };
+type AskInput = { requestId: string; urls: readonly string[]; shot: boolean; login: boolean };
 type ResultInput = { ids: readonly string[]; waitSeconds: number };
 type KeepInput = { id: string; title: string; note: string };
 
@@ -43,6 +44,22 @@ function urlProblem(url: string): string | null {
   return null;
 }
 
+/**
+ * 로그인해 읽어도 되는 호스트 (2026-12-12 찾기의 로그인): 일이 봉인한 허락 login:<호스트>가 주소의 호스트나 그 위 도메인에 있어야 한다.
+ * 허락은 관리자가 이어 묻기에서 고른 곳뿐이라 AI가 정하지 못한다. 러너는 그 호스트의 쿠키만 새 창에 싣는다
+ */
+function loginHostOf(actor: Actor, url: string): string {
+  const labels = new URL(url).hostname
+    .toLowerCase()
+    .replace(/^www\./, '')
+    .split('.');
+  for (let i = 0; i < labels.length - 1; i++) {
+    const host = labels.slice(i).join('.');
+    if (actor.mayRead(`login:${host}`)) return host;
+  }
+  throw new RuleViolation('관리자가 로그인해 둔 곳만 login으로 읽어요');
+}
+
 /** MCP browser_read: 주소들을 서버 브라우저의 탭으로 읽어 달라고 한다 (에이전트). 같은 request_id면 앞의 것을 준다 */
 export class AskPageReads extends Command<AskInput> {
   readonly name = 'askPageReads';
@@ -54,7 +71,9 @@ export class AskPageReads extends Command<AskInput> {
       if (urls.length === 0) f.reject('urls', '읽을 주소를 하나 이상 주세요');
       const shot =
         (raw as { shot?: unknown } | null)?.shot === undefined ? false : f.boolean('shot');
-      return { requestId: f.text('request_id', 100), urls, shot };
+      const login =
+        (raw as { login?: unknown } | null)?.login === undefined ? false : f.boolean('login');
+      return { requestId: f.text('request_id', 100), urls, shot, login };
     });
   }
 
@@ -65,6 +84,7 @@ export class AskPageReads extends Command<AskInput> {
       const problem = urlProblem(url);
       if (problem) throw new RuleViolation(problem);
     }
+    const logins = input.urls.map((url) => (input.login ? loginHostOf(actor, url) : null));
     const keys = input.urls.map((_, i) => `${agent}:${input.requestId}:${i}`);
     const asked = await work.rows(
       reads,
@@ -87,6 +107,7 @@ export class AskPageReads extends Command<AskInput> {
         agent_id: agent,
         request_id: keys[i],
         want_shot: input.shot,
+        login_host: logins[i] ?? null,
       })),
     );
     return new PageReadListView(

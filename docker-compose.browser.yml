@@ -65,12 +65,23 @@ services:
     mem_limit: 128m
     pids_limit: 64
     networks: [browser]
+    environment:
+      EGRESS_EXTRA_FILE: /run/moida-egress/hosts.txt   # 켠 원격 MCP의 호스트 (일꾼이 쓴다, 30초마다 다시 읽는다. 2026-12-12 MCP 자동 허용)
     volumes:
       - ./egress/browser-allow.txt:/etc/moida/allow.txt:ro
+      - egress-hosts:/run/moida-egress:ro
+
+  # 일꾼: 설정 › MCP에서 켠 원격 MCP의 호스트를 browser-egress가 읽는 파일에 쓴다 (2026-12-12 MCP 자동 허용)
+  worker:
+    environment:
+      MOIDA_EGRESS_HOSTS_FILE: /run/moida-egress/hosts.txt
+    volumes:
+      - egress-hosts:/run/moida-egress
 
 networks:
   browser: {}   # 서버 브라우저 전용 (바깥 인터넷은 나간다: 브라우저 · 서버 러너가 쓴다)
 
 volumes:
+  egress-hosts:   # 켠 원격 MCP의 호스트 (일꾼이 쓰고 browser-egress가 읽는다). 지워도 30초 안에 다시 쓴다
   chrome-profile:
   browser-downloads:

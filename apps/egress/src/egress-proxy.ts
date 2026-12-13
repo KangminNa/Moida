@@ -30,7 +30,7 @@ export class EgressProxy {
   private readonly server: Server;
 
   constructor(
-    private readonly allow: AllowList,
+    private allow: AllowList,
     private readonly log: (line: string) => void,
     private readonly dial: Dial = EgressProxy.dialPublic,
   ) {
@@ -42,6 +42,11 @@ export class EgressProxy {
     this.server.on('connect', (req: IncomingMessage, client: Duplex, head: Buffer) => {
       void this.tunnel(req.url ?? '', client, head);
     });
+  }
+
+  /** 허용 목록 바꾸기 (서버가 쓴 MCP 호스트를 다시 읽을 때). 열려 있는 터널은 그대로, 새 연결부터 */
+  use(allow: AllowList): void {
+    this.allow = allow;
   }
 
   async listen(port: number, host = '0.0.0.0'): Promise<AddressInfo> {

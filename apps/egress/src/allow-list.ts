@@ -41,6 +41,13 @@ export class AllowList {
     return new AllowList(exact, suffixes);
   }
 
+  /** 두 목록을 합친 것 (고정 파일 + 서버가 쓴 MCP 호스트) */
+  merge(other: AllowList): AllowList {
+    return new AllowList(new Set([...this.exact, ...other.exact]), [
+      ...new Set([...this.suffixes, ...other.suffixes]),
+    ]);
+  }
+
   /** 이 호스트로 나가도 되는가. 대소문자와 끝의 점은 무시한다 */
   allows(host: string): boolean {
     const name = host.toLowerCase().replace(/\.$/, '');

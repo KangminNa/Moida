@@ -6,6 +6,7 @@ import { Project } from './project';
 // task.projects ↔ Project. 불러오기 · 잠그기 · 저장(바뀐 칸만, version으로 늦은 쓰기를 막는다)은 기반이 한다.
 export class ProjectRepository extends TableRepository<ProjectRow, Project> {
   private static readonly SLUG_LIVE = 'projects_slug_live';
+  private static readonly SELF_FIX = 'projects_self_fix';
 
   protected readonly table = projects;
   protected readonly noun = '프로젝트';
@@ -21,6 +22,8 @@ export class ProjectRepository extends TableRepository<ProjectRow, Project> {
     } catch (error) {
       if (Database.isUniqueViolation(error, ProjectRepository.SLUG_LIVE))
         throw new Conflict('이미 쓰는 주소예요');
+      if (Database.isUniqueViolation(error, ProjectRepository.SELF_FIX))
+        throw new Conflict('고치기를 켠 프로젝트가 이미 있어요');
       throw error;
     }
   }

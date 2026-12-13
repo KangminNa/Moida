@@ -19,7 +19,7 @@ interface JobAgent
 //   tools      작업 토큰이 보고 부를 수 있는 MCP 도구 (없으면 권한대로 모두). 바깥에서 온 글을 읽는 일에서 비공개 · 바깥 도구를
 //              닫는다 (2026-11-24 스토어 3-3 커뮤니티 신고 검토, Actor.mayUseTool)
 //   settings   이 일에서 propose_setting으로 제안할 수 있는 설정 (있으면 그것만, 대표 · 승인 동작과 상관없이. 신고 검토는 moderation)
-//   agent      "lead"면 담당을 비워 맡겨도 공간의 대표(Moda)가 맡는다 (만들 때 정함, 2026-12-04 검색 S3에 처음 썼고 지금 쓰는 종류는 없다)
+//   agent      "lead"면 담당을 비워 맡겨도 공간의 대표(Moda)가 맡는다 (만들 때 정함, 2026-12-04 검색 S3에 처음 썼다. 지금은 self_fix, 2026-12-12)
 //   billing    "api_key"면 API 키로 로그인한 엔진에서만 빌려 준다 (구독 자격은 남에게 여는 쓰임에 쓰지 않는다, 원칙 9)
 //   reads      payload의 이 칸들(id 글자)을 작업 토큰의 읽기 허락으로 봉인한다 (그 일의 대상 하나에만 닿게, 검색 글 일의 writeId)
 //   target     "required"면 대상(target_kind)이 있어야 만들고 맡긴다 (assertTarget, 2026-12-06 B4: browse는 사이트 일만, 둘러보기는 없앴다)
@@ -96,7 +96,12 @@ export class TaskKinds {
   static readsOf(kind: string, payload: Readonly<Record<string, unknown>>): string[] {
     const keys =
       (TaskKinds.ALL as Record<string, { reads?: readonly string[] }>)[kind]?.reads ?? [];
-    return keys.flatMap((k) => (typeof payload[k] === 'string' ? [payload[k] as string] : []));
+    return keys.flatMap((k) => {
+      const value = payload[k];
+      if (typeof value === 'string') return [value];
+      // 글자 목록이면 낱낱이 (찾기의 로그인 허락 loginGrants, 2026-12-12)
+      return Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : [];
+    });
   }
 
   /** 작업 토큰에 봉인할 것: 볼 도구(없으면 null = 모두) · 더할 읽기 허락 */

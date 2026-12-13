@@ -11,5 +11,6 @@ export default async function FindPage({
   searchParams: Promise<{ id?: string }>;
 }) {
   const { id } = await searchParams;
-  return <FindPanel id={id && UUID.test(id) ? id : null} />;
+  const found = id && UUID.test(id) ? id : null;
+  return <FindPanel key={found ?? 'none'} id={found} />;
 }

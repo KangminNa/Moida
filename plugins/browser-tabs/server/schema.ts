@@ -176,6 +176,7 @@ export const reads = browserTabsSchema.table('reads', {
   request_id: text('request_id'),
   want_shot: boolean('want_shot').notNull(),
   shot: byteaColumn('shot'),
+  login_host: text('login_host'),
 });
 
 /** browser_tabs.runs */

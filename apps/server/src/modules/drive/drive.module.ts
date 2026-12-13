@@ -15,6 +15,7 @@ import { DriveFileService } from './tree/drive-file.service';
 import { DriveFindQuery } from './tree/drive-find.query';
 import { DriveFolderService } from './tree/drive-folder.service';
 import { DriveMirrorService } from './tree/drive-mirror.service';
+import { FindMirrorHandler } from './tree/find-mirror.handler';
 import { OutputMirrorHandler } from './tree/output-mirror.handler';
 import { ProjectFolderHandler } from './tree/project-folder.handler';
 import { RoomMirrorHandler } from './tree/room-mirror.handler';
@@ -31,6 +32,7 @@ import { RoomMirrorHandler } from './tree/room-mirror.handler';
     DriveMirrorService,
     OutputMirrorHandler,
     RoomMirrorHandler,
+    FindMirrorHandler,
     DriveFileService,
     DriveArchiveQuery,
     DocDraftQuery,
@@ -51,6 +53,7 @@ export class DriveModule implements OnModuleInit {
     private readonly projectFolders: ProjectFolderHandler,
     private readonly outputMirror: OutputMirrorHandler,
     private readonly roomMirror: RoomMirrorHandler,
+    private readonly findMirror: FindMirrorHandler,
     private readonly finder: FindQuery,
     private readonly found: DriveFindQuery,
   ) {}
@@ -62,6 +65,8 @@ export class DriveModule implements OnModuleInit {
     // 프로젝트 파일로 비추기 (F2): 결과물 · 작업 결과물 버전
     this.workers.on(OutputMirrorHandler.TOPIC, this.outputMirror);
     this.workers.on(RoomMirrorHandler.TOPIC, this.roomMirror);
+    // 찾기 흐름의 문서 (2026-12-12)
+    this.workers.on(FindMirrorHandler.TOPIC, this.findMirror);
     // 찾기 (2026-12-12): 파일 이름 · 문서 글
     this.finder.register([DriveFindQuery.KIND], (a, i) => this.found.found(a, i));
     this.blobs.registerUse(

@@ -3,16 +3,24 @@ import { BaseRequest, type RequestFields } from '../../platform';
 // 찾기 입력의 모양. 뜻(주소가 http · https인지, 끝난 찾기에 다시 쓰는지)은 WebFind가 본다.
 // 에이전트의 결과는 화면이 그대로 읽는 모양(camelCase)으로 바꿔 result 칸에 담는다.
 
-/** POST api/web-finds { requestId, q, conditions? } (관리자) */
+/**
+ * POST api/web-finds { requestId, q, conditions?, followsId?, logins? } (관리자).
+ * followsId면 그 찾기에 이어 묻는다: 조건을 비우면 앞 찾기의 조건, logins는 앞 결과가 로그인 필요로 적은 곳의 호스트
+ */
 export class CreateWebFindInput extends BaseRequest {
   static readonly Q_MAX = 200;
   static readonly CONDITIONS_MAX = 8;
   static readonly CONDITION_MAX = 40;
+  static readonly LOGINS_MAX = 5;
+  static readonly HOST_MAX = 253;
 
   private constructor(
     readonly requestId: string,
     readonly q: string,
-    readonly conditions: readonly string[],
+    /** null이면 이어 물을 때 앞 찾기의 조건 */
+    readonly conditions: readonly string[] | null,
+    readonly followsId: string | null,
+    readonly logins: readonly string[],
   ) {
     super();
   }
@@ -28,7 +36,40 @@ export class CreateWebFindInput extends BaseRequest {
             'conditions',
             CreateWebFindInput.CONDITIONS_MAX,
             CreateWebFindInput.CONDITION_MAX,
+          ),
+          f.optionalText('followsId', 36) === null ? null : f.uuid('followsId'),
+          f.optionalTextList(
+            'logins',
+            CreateWebFindInput.LOGINS_MAX,
+            CreateWebFindInput.HOST_MAX,
           ) ?? [],
+        ),
+    );
+  }
+}
+
+/** POST api/web-finds/:id/project { requestId, projectId? , name? }: 그 찾기의 흐름 전체를 프로젝트로 (관리자) */
+export class FileWebFindInput extends BaseRequest {
+  private constructor(
+    readonly id: string,
+    readonly requestId: string,
+    /** 이미 있는 프로젝트. 비우면 새 프로젝트 */
+    readonly projectId: string | null,
+    /** 새 프로젝트의 이름. 비우면 첫 물음 */
+    readonly name: string | null,
+  ) {
+    super();
+  }
+
+  static from(id: string, raw: unknown): FileWebFindInput {
+    return BaseRequest.read(
+      { ...(raw as object), id },
+      (f) =>
+        new FileWebFindInput(
+          f.uuid('id'),
+          f.requestId(),
+          f.optionalText('projectId', 36) === null ? null : f.uuid('projectId'),
+          f.optionalText('name', 80),
         ),
     );
   }
@@ -75,9 +116,13 @@ export class WebFindResultInput extends BaseRequest {
           name: s.text('name', 40),
           read: s.optionalInteger('read', 0, 100) ?? 0,
           blocked: s.optionalBoolean('blocked'),
+          /** 로그인해야 보이는 곳이면 그 로그인 주소 (2026-12-12) */
+          loginUrl: s.optionalText('login_url', WebFindResultInput.URL_MAX),
         })),
         relax:
           f.optionalTextList('relax', WebFindResultInput.RELAX_MAX, CreateWebFindInput.Q_MAX) ?? [],
+        /** 결과물(문서 · 표)을 바라면 프로젝트로 정리하자는 까닭. 에이전트는 파일을 만들지 않는다 */
+        offerProject: f.optionalText('offer_project', 200),
       };
       return new WebFindResultInput(f.uuid('web_find_id'), result, f.boolean('done'));
     });

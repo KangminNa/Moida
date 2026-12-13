@@ -12,6 +12,8 @@ export interface McpTrace {
   called(what: string): void;
   quiet(): void;
   failed(error: unknown): void;
+  /** 도구가 우리 쪽 5xx로 끝났다 (busy 빼고): 오류 모으기에 알린다 */
+  troubled(error: DomainError): void;
 }
 
 // MCP 입구. MCP SDK의 서버를 가져오는 유일한 파일이다 (부르는 쪽은 mcp-remote.ts, 외부 라이브러리는 platform/base 안에서만, 객체설계 10장).
@@ -108,6 +110,7 @@ export class McpEndpoint {
           trace?.failed(error);
           throw error;
         }
+        if (known.status >= 500 && known.code !== 'busy') trace?.troubled(known);
         return {
           isError: true,
           content: [{ type: 'text' as const, text: JSON.stringify(known.toJSON()) }],

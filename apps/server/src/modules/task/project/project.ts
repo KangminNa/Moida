@@ -2,11 +2,13 @@ import {
   BaseEntity,
   type ColumnRules,
   DomainEvent,
+  type ErrorMarkView,
   RuleViolation,
   TableEntity,
   type Unchecked,
   ValueList,
 } from '../../platform';
+import { SelfFixPolicy } from '../self-fix/self-fix.policy';
 import { PROJECT_DEPLOY, type ProjectKind, type ProjectNew, type ProjectRow } from '../task.tables';
 import { ProjectView } from './project.view';
 
@@ -89,6 +91,7 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
         throw new RuleViolation(`배포는 ${PROJECT_DEPLOY.join(' · ')} 중 하나예요`);
       return value;
     },
+    self_fix: (value) => value,
   };
 
   /** 지도와 함께 다루는 칸: 관리자가 손으로 고치면 에이전트가 덮지 못한다 (원칙 3, map_by) */
@@ -130,6 +133,7 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
     );
     if (open === 'repo' && (item.row.repo_id ?? null) === null)
       throw new RuleViolation('저장소를 골라 주세요').because('repo_required');
+    item.assertSelfFix();
     item.record(item.changed());
     return item;
   }
@@ -181,6 +185,7 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
     this.assertDeploy(changes.deploy);
     this.accept(changes, Project.RULES);
     if (this.row === before) return;
+    this.assertSelfFix();
     if (Project.MAP_COLUMNS.some((c) => !Project.same(before[c], this.row[c])))
       this.put('map_by', 'owner');
     this.put('updated_at', now);
@@ -281,6 +286,21 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
     this.put('updated_at', now);
     this.record(this.changed());
     return 'linked';
+  }
+
+  /** Moida 고치기 프로젝트 (2026-12-12): Moida의 저장소를 이은 저장소 프로젝트만. 공간에 하나 (projects_self_fix) */
+  private assertSelfFix(): void {
+    if (this.row.self_fix && (this.row.kind !== 'repo' || (this.row.repo_id ?? null) === null))
+      throw new RuleViolation('저장소를 이어야 고치기를 켜요').because('self_fix_repo');
+  }
+
+  /** 모인 오류 하나를 Moda에게 고쳐 달라고 맡긴다 (2026-12-12, self_fix 일). 오류의 회차마다 일 하나 (요청 id) */
+  askSelfFix(mark: ErrorMarkView): void {
+    const repoId = this.row.repo_id ?? null;
+    if (this.archived || !this.row.self_fix || repoId === null)
+      throw new RuleViolation('고치기를 켠 프로젝트가 아니에요').because('self_fix_off');
+    const asked = SelfFixPolicy.requestOf(mark, this.id, repoId);
+    this.record(new DomainEvent('task.task.requested', 1, this.row.space_id, asked));
   }
 
   /** 관리자의 보관 (앱 프로젝트는 2026-12-05 S9에 앱과 함께 코드를 지웠다: 남은 줄도 보관할 수 있다) */

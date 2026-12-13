@@ -12,6 +12,8 @@ export class DesignTabGateway extends BaseGateway {
   protected readonly name = 'Penpot 디자인 탭';
   /** 파일을 새로 열고 플러그인이 붙기를 기다리는 시간 */
   private static readonly READY_MS = 30_000;
+  /** 플러그인이 붙어 있는지: 붙었으면 탭이 연 파일의 id, 아니면 Penpot MCP가 "No Penpot instance connected" */
+  private static readonly PROBE = 'return penpot.currentFile ? penpot.currentFile.id : null;';
 
   constructor(
     private readonly penpot: PenpotGateway,
@@ -38,7 +40,7 @@ export class DesignTabGateway extends BaseGateway {
         ticketed.searchParams.set('agent_ticket', this.logins.issue(spaceId, new Date()));
         return ticketed.toString();
       });
-      if (opened) await this.ready(mcpKey);
+      if (opened) await this.ready(mcpKey, fileId);
       return this.mcp.tool(mcpKey, tool, args);
     };
     return this.browser.exclusive(async () => {
@@ -56,12 +58,17 @@ export class DesignTabGateway extends BaseGateway {
     return out.isError && /no penpot instance connected/i.test(out.text);
   }
 
-  /** 파일을 새로 열면 플러그인이 붙을 때까지 개요를 물어본다 */
-  private async ready(mcpKey: string): Promise<void> {
+  /**
+   * 파일을 새로 열면 플러그인이 붙고 그 파일을 열고 있을 때까지 물어본다. 개요(high_level_overview)는 서버가 글만 돌려주는
+   * 도구라 플러그인 없이도 되므로 쓰지 않는다: 플러그인을 거치는 execute_code로 지금 파일의 id를 받는다 (2026-12-12)
+   */
+  private async ready(mcpKey: string, fileId: string): Promise<void> {
     const until = Date.now() + DesignTabGateway.READY_MS;
     while (Date.now() < until) {
-      const out = await this.mcp.tool(mcpKey, 'high_level_overview', {}).catch(() => null);
-      if (out && !out.isError) return;
+      const out = await this.mcp
+        .tool(mcpKey, 'execute_code', { code: DesignTabGateway.PROBE })
+        .catch(() => null);
+      if (out && !out.isError && out.text.includes(fileId)) return;
       await new Promise((done) => setTimeout(done, 2_000));
     }
     throw new ExternalFailure(

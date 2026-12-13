@@ -33,7 +33,7 @@ db/            DB 이미지(Postgres 17 + pgvector + pg_bigm)와 SQL 마이그�
 packages/cli/  연결 명령 moida connect · status (스킬 넣기 + MCP 등록 + 로그인 + 소식 훅). 배포 전에는 pnpm moida
 plugins/       플러그인 (browser-tabs · code-github · email. messenger-telegram은 2026-12-09에 지웠다. web-search · map은 2026-12-05에 지웠다: 웹 검색은 CLI 내장 검색. sync-github(GitHub 동기화)는 2026-12-06에 지웠다: 백업은 zip). 규칙은 plugins/CLAUDE.md, 객체설계 12장
 scripts/       모듈 경계 검사, 구조 검사, 규칙 검사(+ 예외 목록 ratchet.json), 묶음 생성기(templates/), 플러그인 화면 맞추기
-skills/        AI 도구와 러너의 스킬 (moida-team, 러너 전용 moida-work(general 일) · moida-browse · moida-code · moida-code-review · moida-make · moida-room-design · moida-room-review · moida-room-retro, 지시문 틀 moida-runner). 도구 입력 모양을 바꾸면 스킬도 함께 고친다
+skills/        AI 도구와 러너의 스킬 (moida-team, 러너 전용 moida-work(general 일) · moida-browse · moida-code · moida-code-review · moida-make · moida-room-design · moida-room-review · moida-room-retro · moida-self-fix(Moida 고치기), 지시문 틀 moida-runner). 도구 입력 모양을 바꾸면 스킬도 함께 고친다
                AI에게 가는 지시문의 글은 코드가 아니라 moida-runner의 틀(references/prompts*.md, 주제마다 파일 하나)에 둔다 (러너 PromptPack · 서버 PromptTemplates가 채운다)
                러너 스킬은 저장소 판이고, 콘솔(스킬 메뉴)에서 그 위에 판을 쌓으면 서버가 일과 함께 그 판을 보낸다
                앱(ChatGPT·Claude)용 zip은 서버가 여기서 만든다(api/skills). 스크립트 테스트는 packages/cli

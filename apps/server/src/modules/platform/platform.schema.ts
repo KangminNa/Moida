@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { NoticeSettingDigest, NotificationSeverity } from './platform.tables';
+import type { ErrorMarkSettledBy, ErrorMarkSource, ErrorMarkStatus, NoticeSettingDigest, NotificationSeverity } from './platform.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const platformSchema = pgSchema('platform');
@@ -16,6 +16,27 @@ export const blobs = platformSchema.table('blobs', {
   height: integer('height'),
   storage_key: text('storage_key').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+});
+
+/** platform.error_marks */
+export const errorMarks = platformSchema.table('error_marks', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id'),
+  fingerprint: text('fingerprint').notNull(),
+  source: text('source').$type<ErrorMarkSource>().notNull(),
+  place: text('place').notNull(),
+  code: text('code').notNull(),
+  message: text('message').notNull(),
+  stack: text('stack').notNull(),
+  count: integer('count').notNull(),
+  round: integer('round').notNull(),
+  status: text('status').$type<ErrorMarkStatus>().notNull(),
+  note: text('note').notNull(),
+  settled_by: text('settled_by').$type<ErrorMarkSettledBy>(),
+  settled_at: timestamp('settled_at', { withTimezone: true }),
+  first_at: timestamp('first_at', { withTimezone: true }).notNull(),
+  last_at: timestamp('last_at', { withTimezone: true }).notNull(),
+  version: integer('version').notNull(),
 });
 
 /** platform.idempotency */

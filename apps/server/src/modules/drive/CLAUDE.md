@@ -30,6 +30,7 @@
 ## 받는 이벤트
 - `task.project.changed`(`projectId, name, archived`): 보관하지 않은 프로젝트면 그 프로젝트의 폴더를 갖춘다 (`ProjectFolderHandler`, F1 2026-12-12). task를 가져오지 않고 이벤트 칸만 읽는다. 두 번 와도 같다
 - `task.output.filed` → `OutputMirrorHandler`, `workshop.item.filed` → `RoomMirrorHandler`: 프로젝트 파일로 비추기 (F2). 칸은 `MirrorInput`이 읽는다
+- `task.web_find.filed` → `FindMirrorHandler`: 찾기 문서를 프로젝트 폴더의 문서에 (원본 종류 `web_find`, 흐름의 첫 찾기 하나 = 파일 하나, 다음 차례가 끝나면 새 버전, 2026-12-12). 이벤트가 `task.project.changed`보다 먼저 처리될 수 있어 프로젝트 폴더를 먼저 갖춘다(`DriveFolderService.ensureProject`, 휴지통에 보낸 폴더는 다시 만들지 않는다)
 
 ## 써도 되는 모듈
 platform (`BlobStore`, `ArchiveQuery`, `CollabHub`, `Notices`)

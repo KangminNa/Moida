@@ -23,6 +23,7 @@ export class MirrorPlace {
 
   /** 하위 폴더의 키 (ProjectFolders.KINDS) */
   static keyOf(source: FileSourceSourceKind, kind: string, mime: string): string {
+    if (source === 'web_find') return 'docs';
     if (source === 'output') {
       if (kind === 'document' || kind === 'slides' || kind === 'sheet') return 'docs';
       if (kind === 'image') return 'design';

@@ -14,6 +14,37 @@ export interface BlobRow {
 }
 export type BlobNew = Partial<BlobRow> & Pick<BlobRow, 'hash' | 'mime' | 'size_bytes' | 'storage_key'>;
 
+/** platform.error_marks.source (값 목록 CHECK) */
+export const ERROR_MARK_SOURCE = ['http', 'mcp', 'event', 'task'] as const;
+export type ErrorMarkSource = (typeof ERROR_MARK_SOURCE)[number];
+/** platform.error_marks.status (값 목록 CHECK) */
+export const ERROR_MARK_STATUS = ['open', 'fixing', 'fixed', 'ignored'] as const;
+export type ErrorMarkStatus = (typeof ERROR_MARK_STATUS)[number];
+/** platform.error_marks.settled_by (값 목록 CHECK) */
+export const ERROR_MARK_SETTLED_BY = ['owner', 'agent', 'system'] as const;
+export type ErrorMarkSettledBy = (typeof ERROR_MARK_SETTLED_BY)[number];
+/** platform.error_marks */
+export interface ErrorMarkRow {
+  id: string;
+  space_id: string | null;
+  fingerprint: string;
+  source: ErrorMarkSource;
+  place: string;
+  code: string;
+  message: string;
+  stack: string;
+  count: number;
+  round: number;
+  status: ErrorMarkStatus;
+  note: string;
+  settled_by: ErrorMarkSettledBy | null;
+  settled_at: Date | null;
+  first_at: Date;
+  last_at: Date;
+  version: number;
+}
+export type ErrorMarkNew = Partial<ErrorMarkRow> & Pick<ErrorMarkRow, 'id' | 'fingerprint' | 'source' | 'place' | 'code' | 'message'>;
+
 /** platform.idempotency */
 export interface IdempotencyRow {
   device_id: string;
