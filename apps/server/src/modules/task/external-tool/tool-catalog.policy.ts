@@ -1,5 +1,8 @@
-/** 커넥터의 도구 하나 (external_tools.catalog의 한 줄) */
-export type ToolLine = { name: string; description: string };
+/**
+ * 커넥터의 도구 하나 (external_tools.catalog의 한 줄). destructive: 서버가 지우는 도구로 표시한 것
+ * (annotations.destructiveHint = true, 2026-12-13 원칙 7). 에이전트의 일에서는 끈다 (blocked)
+ */
+export type ToolLine = { name: string; description: string; destructive?: true };
 /** 에이전트의 일 하나에서 커넥터 하나를 부른 수 (러너의 submit_result.result.connector_calls) */
 export type ToolCalls = { name: string; calls: number; failures: number; error: string | null };
 /** 승인한 도구 목록과 새로 받은 목록의 차이 (C3 바뀜 감지) */
@@ -23,15 +26,16 @@ export class ToolCatalog {
   private static readonly ERROR_MAX = 500;
   private static readonly CALLS_MAX = 100_000;
 
-  /** tool_check 결과의 도구 목록 ({ tools: [{ name, description }] }). 없거나 틀리면 빈 목록 */
+  /** tool_check 결과의 도구 목록 ({ tools: [{ name, description, destructive? }] }). 없거나 틀리면 빈 목록 */
   static of(result: unknown): ToolLine[] {
     const tools = (result as { tools?: unknown } | null)?.tools;
     if (!Array.isArray(tools)) return [];
     const lines = tools.flatMap((t): ToolLine[] => {
-      const { name, description } = (t ?? {}) as { name?: unknown; description?: unknown };
+      const { name, description, destructive } = (t ?? {}) as Record<string, unknown>;
       if (typeof name !== 'string' || !ToolCatalog.NAME.test(name)) return [];
       const said = typeof description === 'string' ? ToolCatalog.oneLine(description) : '';
-      return [{ name, description: said.slice(0, ToolCatalog.DESCRIPTION_MAX) }];
+      const line = { name, description: said.slice(0, ToolCatalog.DESCRIPTION_MAX) };
+      return [destructive === true ? { ...line, destructive: true } : line];
     });
     return lines
       .filter((l, i) => lines.findIndex((o) => o.name === l.name) === i)
@@ -75,16 +79,23 @@ export class ToolCatalog {
    * 승인한 목록(before)과 새로 받은 목록(after)의 차이 (C3, 2026-11-25). 둘 다 저장된 값이라 다시 거른다
    */
   static drift(before: unknown, after: unknown): ToolDrift {
-    const was = new Map(ToolCatalog.of({ tools: before }).map((t) => [t.name, t.description]));
+    const was = new Map(ToolCatalog.of({ tools: before }).map((t) => [t.name, t]));
     const now = ToolCatalog.of({ tools: after });
     const names = new Set(now.map((t) => t.name));
+    // 지우는 도구 표시가 바뀐 것도 바뀜이다: 연결 뒤 표시를 빼서 끈 도구를 다시 켜지 못하게 (2026-12-13)
     return {
       added: now.filter((t) => !was.has(t.name)),
       changed: now.flatMap((t) => {
         const old = was.get(t.name);
-        return old === undefined || old === t.description
-          ? []
-          : [{ name: t.name, before: old, after: t.description }];
+        if (old === undefined) return [];
+        if (old.description === t.description && old.destructive === t.destructive) return [];
+        return [
+          {
+            name: t.name,
+            before: ToolCatalog.said(old),
+            after: ToolCatalog.said(t),
+          },
+        ];
       }),
       removed: [...was.keys()].filter((name) => !names.has(name)),
     };
@@ -103,16 +114,29 @@ export class ToolCatalog {
   /** 지시문에 싣는 줄: "search — 문서 찾기" */
   static jobLines(catalog: unknown): string[] {
     return ToolCatalog.of({ tools: catalog })
+      .filter((t) => !t.destructive)
       .slice(0, ToolCatalog.JOB_LINES)
       .map((t) =>
         (t.description ? `${t.name} — ${t.description}` : t.name).slice(0, ToolCatalog.LINE_MAX),
       );
   }
 
+  /** 에이전트의 일에서 끄는 도구 이름: 지우는 도구 (원칙 7: 삭제는 사람). 관리자도 켜지 못한다 */
+  static blocked(catalog: unknown): string[] {
+    return ToolCatalog.of({ tools: catalog })
+      .filter((t) => t.destructive)
+      .map((t) => t.name);
+  }
+
   /** 저장할 실패 까닭: 첫 줄, 500자까지. 비면 기본 문구 */
   static errorOf(text: string | null): string {
     const line = ToolCatalog.oneLine(text ?? '').slice(0, ToolCatalog.ERROR_MAX);
     return line || '연결하지 못했어요';
+  }
+
+  /** 바뀜을 보여 줄 글: 설명, 지우는 도구면 앞에 표시 */
+  private static said(line: ToolLine): string {
+    return line.destructive ? `[지우는 도구] ${line.description}` : line.description;
   }
 
   private static oneLine(text: string): string {

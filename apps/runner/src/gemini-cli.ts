@@ -87,14 +87,17 @@ export class GeminiCli implements AiTool {
         const headers = Object.fromEntries(
           Object.keys(tool.headers).map((name, j) => [name, `$${GeminiCli.toolEnv(i, j)}`]),
         );
+        // 지우는 도구는 끈다 (원칙 7, 서버마다 excludeTools)
+        const off = tool.blocked.length > 0 ? { excludeTools: [...tool.blocked] } : {};
         servers[tool.server] = tool.local
           ? {
               command: tool.local.command,
               args: tool.local.argv,
               env: { ...tool.local.env },
               trust: true,
+              ...off,
             }
-          : { httpUrl: tool.url, headers, trust: true };
+          : { httpUrl: tool.url, headers, trust: true, ...off };
       });
     }
     // 로그인된 사이트 일은 내장 검색도 끈다 (D5). 그 밖에는 내장 검색이 웹 검색의 길 하나 (2026-12-05)

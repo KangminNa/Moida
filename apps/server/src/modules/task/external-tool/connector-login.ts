@@ -18,6 +18,11 @@ export class ConnectorLogin extends OAuthLogin<ExternalToolRow, ExternalToolNew>
     return this.row.url;
   }
 
+  /** 정해 둔 요청 권한 (추천 커넥터의 scope, 2026-12-13). 없으면 null: 서버가 알려 준 권한 전부 */
+  get scope(): string | null {
+    return this.row.oauth_scope ?? null;
+  }
+
   protected get purposePrefix(): string {
     return 'external-tool-oauth';
   }

@@ -166,10 +166,14 @@ export class CodexCli implements AiTool {
           lines.push(`args = ${CodexCli.list(argv)}`);
           if (Object.keys(env).length > 0)
             lines.push(`env_vars = ${CodexCli.list(Object.keys(env))}`);
+          if (tool.blocked.length > 0)
+            lines.push(`disabled_tools = ${CodexCli.list(tool.blocked)}`);
           return;
         }
         lines.push('', `[mcp_servers.${tool.server}]`, `url = ${JSON.stringify(tool.url)}`);
         if (headers.length > 0) lines.push(`env_http_headers = { ${headers.join(', ')} }`);
+        // 지우는 도구는 끈다 (원칙 7, Codex의 서버마다 disabled_tools)
+        if (tool.blocked.length > 0) lines.push(`disabled_tools = ${CodexCli.list(tool.blocked)}`);
       });
     return `${lines.join('\n')}\n`;
   }

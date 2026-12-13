@@ -1,7 +1,8 @@
 import type { ExternalMcp } from './external-mcp';
 
 /** 도구 하나 (tools/list의 이름 · 설명) */
-export type ProbedTool = { name: string; description: string };
+/** destructive: 서버가 annotations.destructiveHint를 true로 붙인 도구 (지우는 도구, 2026-12-13 원칙 7). 서버가 일에서 끈다 */
+export type ProbedTool = { name: string; description: string; destructive?: true };
 
 /** 확인이 실패한 까닭. 화면에 그대로 보이므로 토큰 · 응답 본문을 싣지 않는다 */
 export class ProbeFailed extends Error {}
@@ -145,13 +146,20 @@ export class McpProbe {
     return Buffer.concat(chunks).toString('utf8');
   }
 
-  /** tools/list의 도구들 (이름이 있는 것만) */
+  /** tools/list의 도구들 (이름이 있는 것만). 지우는 도구 표시(destructiveHint: true)도 싣는다 */
   static toolsOf(raw: unknown): ProbedTool[] {
-    return (Array.isArray(raw) ? raw : []).flatMap((t) => {
-      const { name, description } = (t ?? {}) as { name?: unknown; description?: unknown };
-      return typeof name === 'string'
-        ? [{ name, description: typeof description === 'string' ? description : '' }]
-        : [];
+    return (Array.isArray(raw) ? raw : []).flatMap((t): ProbedTool[] => {
+      const { name, description, annotations } = (t ?? {}) as {
+        name?: unknown;
+        description?: unknown;
+        annotations?: { destructiveHint?: unknown } | null;
+      };
+      if (typeof name !== 'string') return [];
+      const said = typeof description === 'string' ? description : '';
+      const destructive = annotations?.destructiveHint === true;
+      return [
+        destructive ? { name, description: said, destructive: true } : { name, description: said },
+      ];
     });
   }
 

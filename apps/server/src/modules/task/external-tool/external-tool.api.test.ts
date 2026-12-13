@@ -212,6 +212,7 @@ describe('외부 도구 (/api/external-tools)', () => {
         url: 'https://mcp.search.example.com/mcp',
         headers: { 'X-Api-Key': 'key-987654' },
         catalog: [],
+        blocked: [],
       },
     ]);
     const other = await agent();

@@ -11,6 +11,7 @@ import { ExternalTool } from './external-tool';
 import { ExternalToolUrl } from './external-tool-url.policy';
 import { LocalMcp } from './local-mcp.policy';
 import { OAuthClient } from './oauth-client.policy';
+import { ToolSecrets } from './tool-secrets.policy';
 
 // 외부 도구 입력의 모양 (2차 7단계). 뜻(주소 · 머리글 · 이름의 규칙)은 ExternalTool이 검사한다.
 
@@ -34,11 +35,11 @@ function envOf(f: RequestFields): Record<string, string> | null {
   return env.size === 0 ? null : Object.fromEntries(env);
 }
 
-/** 토큰 칸 (만들기 · 토큰 넣기가 함께 쓴다). 줄바꿈 · 길이는 ExternalTool.secretOf가 본다 */
+/** 토큰 칸 (만들기 · 토큰 넣기가 함께 쓴다). 줄바꿈 · 길이는 ToolSecrets.secretOf가 본다 */
 function secretOf(f: RequestFields, required: boolean): string | null {
   const value = required
-    ? f.text('secret', ExternalTool.SECRET_MAX)
-    : f.optionalText('secret', ExternalTool.SECRET_MAX);
+    ? f.text('secret', ToolSecrets.SECRET_MAX)
+    : f.optionalText('secret', ToolSecrets.SECRET_MAX);
   return value;
 }
 

@@ -33,16 +33,19 @@ export class ExternalToolView {
       version: r.version,
       createdAt: r.created_at.toISOString(),
       updatedAt: r.updated_at.toISOString(),
-      /** 러너가 확인한 도구 목록 (2026-11-15 MCP 1단계). 확인하지 않았으면 빈 목록 */
+      /**
+       * 러너가 확인한 도구 목록 (2026-11-15 MCP 1단계). 확인하지 않았으면 빈 목록.
+       * destructive: 지우는 도구라 에이전트의 일에서 끈 것 (2026-12-13 원칙 7)
+       */
       catalog: Array.isArray(r.catalog)
-        ? (r.catalog as { name: string; description: string }[])
+        ? (r.catalog as { name: string; description: string; destructive?: true }[])
         : [],
       /**
        * 도구가 바뀌어 승인을 기다리는 새 목록 (C3, 2026-11-25). 있으면 이 커넥터는 일에 붙지 않는다.
        * 승인할 때 catalogChangedAt을 그대로 보낸다
        */
       catalogPending: Array.isArray(r.catalog_pending)
-        ? (r.catalog_pending as { name: string; description: string }[])
+        ? (r.catalog_pending as { name: string; description: string; destructive?: true }[])
         : null,
       catalogChangedAt: r.catalog_changed_at?.toISOString() ?? null,
       /** 마지막 확인 · 실패 까닭 (성공이면 null) */
@@ -84,6 +87,8 @@ export class ExternalToolView {
       error: r.oauth_error,
       /** 찾은 로그인 서버 (issuer). 아직 로그인을 시작하지 않았으면 null */
       issuer: typeof issuer === 'string' ? issuer : null,
+      /** 정해 둔 요청 권한 (추천 커넥터의 scope, 2026-12-13). null이면 서버가 알려 준 권한 전부 */
+      scope: r.oauth_scope,
       ...oauthClientOf(r),
     };
   }

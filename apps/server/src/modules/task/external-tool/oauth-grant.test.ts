@@ -183,3 +183,16 @@ describe('토큰 답 (OAuthGrant.tokens)', () => {
     assert.equal(OAuthStop.reasonOf(new ExternalFailure('바깥')), 'token');
   });
 });
+
+describe('로그인 서버마다 더 보낼 값 (2026-12-13)', () => {
+  test('Google은 갱신 토큰을 받는 access_type · prompt, 그 밖은 없음', () => {
+    const google = { access_type: 'offline', prompt: 'consent' };
+    assert.deepEqual(OAuthGrant.issuerParams('https://accounts.google.com'), google);
+    assert.deepEqual(OAuthGrant.issuerParams('https://accounts.google.com/'), google);
+    assert.deepEqual(OAuthGrant.issuerParams('https://accounts.google.com.evil.example'), {});
+    assert.deepEqual(OAuthGrant.issuerParams('https://auth.example.com'), {});
+    const url = new URL(OAuthGrant.authorizeUrl(server, 's', 'v', 'https://mcp/x', google));
+    assert.equal(url.searchParams.get('access_type'), 'offline');
+    assert.equal(url.searchParams.get('resource'), 'https://mcp/x');
+  });
+});

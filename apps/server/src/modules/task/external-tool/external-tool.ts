@@ -23,6 +23,7 @@ import { ExternalToolView, ProposedToolView } from './external-tool.view';
 import { ExternalToolUrl } from './external-tool-url.policy';
 import { LocalMcp } from './local-mcp.policy';
 import { OAuthGrant } from './oauth-grant.policy';
+import { OAuthMetadata } from './oauth-metadata.policy';
 import { ToolCatalog } from './tool-catalog.policy';
 import { ToolHeader } from './tool-header.policy';
 import { ToolSecrets } from './tool-secrets.policy';
@@ -52,7 +53,6 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
   static readonly NAME_MAX = 30;
   static readonly TITLE_MAX = 60;
   static readonly NOTE_MAX = 1000;
-  static readonly SECRET_MAX = 4000;
   /** 러너 안의 MCP 서버 이름 앞부분: moida · playwright와 겹치지 않게 */
   static readonly SERVER_PREFIX = 'x-';
   private static readonly NAME = /^[a-z][a-z0-9-]{1,29}$/;
@@ -75,6 +75,7 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
       return value;
     },
     header_name: (value) => ToolHeader.check(value),
+    oauth_scope: (value) => (value === null ? null : OAuthMetadata.scopeText(value)),
     note: (value) => {
       if (value.length > ExternalTool.NOTE_MAX)
         throw new RuleViolation(`까닭은 ${ExternalTool.NOTE_MAX}자까지예요`);
@@ -226,6 +227,8 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
     this.accept(changes, ExternalTool.RULES);
     this.settle();
     if (this.row.auth !== auth || this.row.url !== url) this.signOut();
+    // 추천 커넥터가 정한 요청 권한은 그 주소의 것이다: 주소가 바뀌면 비운다 (2026-12-13)
+    if (this.row.url !== url) this.put('oauth_scope', null);
     // 정한 환경 변수가 바뀌면 넣은 값은 다시 받는다 (값을 풀지 않고는 맞춰 볼 수 없다)
     if (this.row.env_names.join() !== names.join()) this.putEnv(null, null);
     // 다른 서버 · 다른 패키지면 승인한 도구 목록도 처음부터: 다음 확인의 목록이 그대로 승인한 목록이 된다.
@@ -265,13 +268,6 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
     const sealed = seal(LocalMcp.envValuesOf(this.row.env_names, values));
     this.putEnv(sealed.ciphertext, sealed.nonce);
     this.put('updated_at', now);
-  }
-
-  /** 토큰의 값 검사 (봉인 전에) */
-  static secretOf(value: string): string {
-    if (value.length < 1 || value.length > ExternalTool.SECRET_MAX || /[\r\n]/.test(value))
-      throw new RuleViolation(`토큰은 한 줄, ${ExternalTool.SECRET_MAX}자까지예요`);
-    return value;
   }
 
   /**
@@ -344,6 +340,7 @@ export class ExternalTool extends TableEntity<ExternalToolRow, ExternalToolNew> 
       ToolSecrets.headers(this.row, box),
       lines,
       ToolSecrets.env(this.row, box),
+      ToolCatalog.blocked(this.row.catalog),
     );
   }
 

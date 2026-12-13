@@ -16,6 +16,18 @@ describe('ConnectorPresets (C2)', () => {
     }
   });
 
+  test('Google 캘린더는 요청 권한을 일정 쓰기 · 읽기로 좁히고, 주소가 바뀌면 비운다 (2026-12-13)', () => {
+    const preset = ConnectorPresets.find('google-calendar');
+    const tool = ExternalTool.open('s', preset.name, ConnectorPresets.fields(preset), new Date());
+    const row = tool.unsaved as { oauth_scope: string | null };
+    assert.equal(
+      row.oauth_scope,
+      'https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly',
+    );
+    tool.edit({ url: 'https://other.example.com/mcp' }, new Date());
+    assert.equal((tool.unsaved as { oauth_scope: string | null }).oauth_scope, null);
+  });
+
   test('목록에 없는 키는 404', () => {
     assert.throws(() => ConnectorPresets.find('nothing'), /추천 목록에 없는/);
   });

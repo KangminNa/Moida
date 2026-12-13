@@ -314,6 +314,7 @@ export const externalTools = taskSchema.table('external_tools', {
   env: byteaColumn('env'),
   env_nonce: byteaColumn('env_nonce'),
   integrity: text('integrity'),
+  oauth_scope: text('oauth_scope'),
 });
 
 /** task.golden_tasks */

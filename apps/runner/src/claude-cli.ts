@@ -252,13 +252,14 @@ export class ClaudeCli implements AiTool {
     ];
   }
 
-  /** 막는 도구: 로그인된 사이트 일의 바깥 길(D5), 사이트 일의 DevTools 조작 */
+  /** 막는 도구: 로그인된 사이트 일의 바깥 길(D5), 사이트 일의 DevTools 조작, 커넥터의 지우는 도구(원칙 7) */
   private disallowed(): readonly string[] {
     const names = [
       ...(this.closed
         ? BrowserMcp.CLOSED_MOIDA_TOOLS.map((t) => `mcp__${ClaudeStream.SERVER}__${t}`)
         : []),
       ...(this.devtools?.blocked ?? []).map((t) => `mcp__${DevtoolsMcp.SERVER}__${t}`),
+      ...this.tools.flatMap((x) => x.blocked.map((t) => `mcp__${x.server}__${t}`)),
     ];
     return names.length === 0 ? [] : ['--disallowedTools', ...names];
   }

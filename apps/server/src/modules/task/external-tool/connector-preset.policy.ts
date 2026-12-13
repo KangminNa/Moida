@@ -12,6 +12,8 @@ export interface ConnectorPresetRow {
   header?: string;
   does: string;
   setup?: string;
+  /** 요청 권한 (OAuth scope, 빈칸으로 나눔). 없으면 서버가 알려 준 권한 전부 (2026-12-13) */
+  scope?: string;
 }
 
 // 추천 커넥터 (C2, 2026-11-28, docs/MCP.md 8장): 저장소에 둔 공식 원격 MCP 목록. 더하기는 관리자가 커넥터를 더하는 길
@@ -35,6 +37,7 @@ export class ConnectorPresets {
       url: preset.url,
       auth: preset.auth,
       header_name: preset.header ?? null,
+      oauth_scope: preset.scope ?? null,
     };
   }
 }

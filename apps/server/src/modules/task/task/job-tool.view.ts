@@ -16,6 +16,8 @@ export class JobToolView {
     private readonly catalog: readonly string[] = [],
     /** 로컬(stdio) 커넥터면 푼 환경 변수 (검색 S8 (a)). 원격은 null */
     private readonly env: Readonly<Record<string, string>> | null = null,
+    /** 일에서 끄는 도구 이름: 지우는 도구 (2026-12-13 원칙 7). 러너가 엔진마다 CLI 설정으로 끈다 */
+    private readonly blocked: readonly string[] = [],
   ) {}
 
   toJSON() {
@@ -30,6 +32,7 @@ export class JobToolView {
       url: r.url,
       headers: this.headers,
       catalog: this.catalog,
+      blocked: this.blocked,
       ...(local ? { local } : {}),
     };
   }

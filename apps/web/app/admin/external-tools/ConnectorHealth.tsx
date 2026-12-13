@@ -41,7 +41,7 @@ export function checkable(tool: ExternalTool): boolean {
 }
 
 /** OAuth 로그인의 한 줄 (MCP · API 커넥터가 같은 모양): 끝나는 때 · 갱신되는지 · 넣은 클라이언트 */
-export function loginLine(oauth: NonNullable<ExternalTool['oauth']>): string | null {
+export function loginLine(oauth: Omit<NonNullable<ExternalTool['oauth']>, 'scope'>): string | null {
   const parts = [
     oauth.connected && oauth.expiresAt
       ? `로그인 ${when(oauth.expiresAt)}까지 · ${oauth.renewable === false ? '갱신 토큰 없음, 끝나면 다시 로그인' : '자동 갱신'}`
@@ -83,6 +83,7 @@ export function ConnectorHealth({ tool }: { tool: ExternalTool }) {
             {tool.catalog.map((c) => (
               <li key={c.name}>
                 <code>{c.name}</code>
+                {c.destructive && <small> · 지우는 도구라 끔</small>}
                 {c.description && <small> {c.description}</small>}
               </li>
             ))}
@@ -95,15 +96,18 @@ export function ConnectorHealth({ tool }: { tool: ExternalTool }) {
 
 /**
  * 도구가 바뀌어 멈춘 커넥터의 바뀐 점 (C3, 2026-11-25): 승인한 목록과 기다리는 새 목록을 비교한다.
- * 새 도구 · 설명이 바뀐 도구는 AI에게 다른 일을 시키는 글일 수 있어 읽고 승인한다 (서버 ToolCatalog.drift와 같은 비교)
+ * 새 도구 · 설명이 바뀐 도구는 AI에게 다른 일을 시키는 글일 수 있어 읽고 승인한다 (서버 ToolCatalog.drift와 같은 비교:
+ * 지우는 도구 표시가 바뀐 것도 설명이 바뀐 것으로 본다)
  */
 export function CatalogDrift({ tool }: { tool: ExternalTool }) {
   if (!tool.catalogPending) return null;
-  const before = new Map(tool.catalog.map((c) => [c.name, c.description]));
+  const said = (c: { description: string; destructive?: true }) =>
+    c.destructive ? `[지우는 도구] ${c.description}` : c.description;
+  const before = new Map(tool.catalog.map((c) => [c.name, said(c)]));
   const names = new Set(tool.catalogPending.map((c) => c.name));
   const added = tool.catalogPending.filter((c) => !before.has(c.name));
   const changed = tool.catalogPending.filter(
-    (c) => before.has(c.name) && before.get(c.name) !== c.description,
+    (c) => before.has(c.name) && before.get(c.name) !== said(c),
   );
   const removed = tool.catalog.filter((c) => !names.has(c.name));
   return (
@@ -116,14 +120,14 @@ export function CatalogDrift({ tool }: { tool: ExternalTool }) {
         {added.map((c) => (
           <li key={`+${c.name}`}>
             새 도구 <code>{c.name}</code>
-            {c.description && <small> {c.description}</small>}
+            {said(c) && <small> {said(c)}</small>}
           </li>
         ))}
         {changed.map((c) => (
           <li key={`~${c.name}`}>
             설명 바뀜 <code>{c.name}</code>
             <small> 전: {before.get(c.name) || '(없음)'}</small>
-            <small> 후: {c.description || '(없음)'}</small>
+            <small> 후: {said(c) || '(없음)'}</small>
           </li>
         ))}
         {removed.map((c) => (

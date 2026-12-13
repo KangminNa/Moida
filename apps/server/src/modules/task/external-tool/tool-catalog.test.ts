@@ -141,3 +141,44 @@ describe('연결 확인 일 (ExternalTool.checkTask)', () => {
     assert.deepEqual(ToolCatalog.drift(before, [before[1]]).removed, ['search']);
   });
 });
+
+describe('지우는 도구 (2026-12-13, 원칙 7)', () => {
+  const tools = [
+    { name: 'list_events', description: '일정 목록' },
+    { name: 'delete_event', description: '일정 지우기', destructive: true },
+    { name: 'create_event', description: '일정 만들기', destructive: 'yes' },
+  ];
+
+  test('destructive가 true인 것만 표시하고, 일에서 끄고, 지시문 줄에서 뺀다', () => {
+    const lines = ToolCatalog.of({ tools });
+    assert.deepEqual(lines[1], {
+      name: 'delete_event',
+      description: '일정 지우기',
+      destructive: true,
+    });
+    assert.equal('destructive' in (lines[2] ?? {}), false);
+    assert.deepEqual(ToolCatalog.blocked(tools), ['delete_event']);
+    assert.deepEqual(ToolCatalog.jobLines(tools), [
+      'list_events — 일정 목록',
+      'create_event — 일정 만들기',
+    ]);
+  });
+
+  test('표시가 바뀌면 바뀐 도구다 (빼서 다시 켜지 못하게)', () => {
+    const off = tools.map(({ name, description }) => ({ name, description }));
+    const drift = ToolCatalog.drift(tools, off);
+    assert.deepEqual(drift.changed, [
+      { name: 'delete_event', before: '[지우는 도구] 일정 지우기', after: '일정 지우기' },
+    ]);
+    assert.equal(ToolCatalog.acceptable(tools, off), false);
+    assert.equal(ToolCatalog.acceptable(tools, tools), true);
+  });
+
+  test('일을 빌려 줄 때 꺼 둘 도구를 싣는다', () => {
+    const row = ExternalTool.open('s1', 'cal', fields, NOW).unsaved as ExternalToolRow;
+    const tool = ExternalTool.restore({ ...row, version: 1, catalog: tools });
+    const view = tool.jobView(SecretBox.fromEnv({ MOIDA_SECRET_KEY: SecretBox.newKey() })).toJSON();
+    assert.deepEqual(view.blocked, ['delete_event']);
+    assert.equal(view.catalog.length, 2);
+  });
+});
