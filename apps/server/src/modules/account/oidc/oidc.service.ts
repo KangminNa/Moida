@@ -1,9 +1,9 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { type Actor, AgentLogins, BaseService, Database, SecretBox } from '../../platform';
 import { OAuthError } from '../device/oauth-error';
 import type { OidcAuthorizeInput, OidcTokenInput } from './oidc.input';
 import { OidcQuery } from './oidc.query';
-import { OidcTokenView } from './oidc.view';
+import { type OidcJwksView, OidcTokenView } from './oidc.view';
 import { OidcClient } from './oidc-client.policy';
 import { OidcCode } from './oidc-code';
 import { OidcCodeRepository } from './oidc-code.repository';
@@ -15,6 +15,7 @@ import { OidcKeyRepository } from './oidc-key.repository';
 @Injectable()
 export class OidcService extends BaseService {
   static readonly TOKEN_SECONDS = 300;
+  private readonly logger = new Logger('OIDC');
 
   constructor(
     db: Database,
@@ -72,9 +73,25 @@ export class OidcService extends BaseService {
     return back.toString();
   }
 
+  /**
+   * 공개 키. 서명 키가 아직 없으면 먼저 만든다: Penpot은 시작 때 받은 키 목록을 캐시하므로
+   * 빈 목록을 내면 뒤에 키가 생겨도 ID 토큰 서명 확인이 실패한다
+   */
+  async jwks(actor: Actor): Promise<OidcJwksView> {
+    await this.transaction((tx) => this.signingKey(new OidcKeyRepository(tx), new Date()));
+    return this.oidc.jwks(actor);
+  }
+
   /** 코드 → 토큰. 클라이언트 · 코드 · 사람(탈퇴 · 메일 없음)이 하나라도 틀리면 OAuth 오류 */
   async token(actor: Actor, req: OidcTokenInput): Promise<OidcTokenView> {
-    this.client.assertClient(req.clientId, req.clientSecret);
+    try {
+      this.client.assertClient(req.clientId, req.clientSecret);
+    } catch (e) {
+      this.logger.warn(
+        `토큰 교환 거절: 클라이언트 id · 비밀이 맞지 않아요 (서버 키가 바뀌었다면 Penpot의 비밀을 다시 만들어요) clientId=${req.clientId}`,
+      );
+      throw e;
+    }
     const issuer = await this.oidc.issuer(actor);
     return this.transaction(async (tx) => {
       const codes = new OidcCodeRepository(tx);
@@ -85,7 +102,12 @@ export class OidcService extends BaseService {
       code.redeem(OidcClient.ID, req.redirectUri, req.codeVerifier, now);
       await codes.save(code);
       const person = await OidcQuery.person(tx, code.subject);
-      if (!person) throw new OAuthError('invalid_grant', '로그인할 수 없는 계정이에요');
+      if (!person) {
+        this.logger.warn(
+          `토큰 교환 거절: 로그인 아이디가 메일이 아니거나 계정이 없어요 (${code.subject[0]})`,
+        );
+        throw new OAuthError('invalid_grant', '로그인할 수 없는 계정이에요');
+      }
       const key = await this.signingKey(new OidcKeyRepository(tx), now);
       const iat = Math.floor(now.getTime() / 1000);
       const exp = iat + OidcService.TOKEN_SECONDS;
