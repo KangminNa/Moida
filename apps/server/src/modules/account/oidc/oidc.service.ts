@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { type Actor, AgentLogins, BaseService, Database, SecretBox } from '../../platform';
 import { OAuthError } from '../device/oauth-error';
 import type { OidcAuthorizeInput, OidcTokenInput } from './oidc.input';
@@ -15,6 +15,7 @@ import { OidcKeyRepository } from './oidc-key.repository';
 @Injectable()
 export class OidcService extends BaseService {
   static readonly TOKEN_SECONDS = 300;
+  private readonly log = new Logger('OIDC');
 
   constructor(
     db: Database,
@@ -74,18 +75,32 @@ export class OidcService extends BaseService {
 
   /** 코드 → 토큰. 클라이언트 · 코드 · 사람(탈퇴 · 메일 없음)이 하나라도 틀리면 OAuth 오류 */
   async token(actor: Actor, req: OidcTokenInput): Promise<OidcTokenView> {
-    this.client.assertClient(req.clientId, req.clientSecret);
+    try {
+      this.client.assertClient(req.clientId, req.clientSecret);
+    } catch (e) {
+      this.log.warn(
+        `토큰 거절 invalid_client: 클라이언트 아이디 또는 비밀이 맞지 않아요 (client_id=${req.clientId})`,
+      );
+      throw e;
+    }
     const issuer = await this.oidc.issuer(actor);
     return this.transaction(async (tx) => {
       const codes = new OidcCodeRepository(tx);
       const code = await codes.lockByCode(req.code);
-      if (!code)
+      if (!code) {
+        this.log.warn('토큰 거절 invalid_grant: 코드가 없거나 이미 썼거나 만료됐어요');
         throw new OAuthError('invalid_grant', '승인 코드가 맞지 않거나, 이미 썼거나, 만료됐어요');
+      }
       const now = new Date();
       code.redeem(OidcClient.ID, req.redirectUri, req.codeVerifier, now);
       await codes.save(code);
       const person = await OidcQuery.person(tx, code.subject);
-      if (!person) throw new OAuthError('invalid_grant', '로그인할 수 없는 계정이에요');
+      if (!person) {
+        this.log.warn(
+          `토큰 거절 invalid_grant: 메일 형식의 로그인 아이디가 없는 계정이에요 (${code.subject[0]})`,
+        );
+        throw new OAuthError('invalid_grant', '로그인할 수 없는 계정이에요');
+      }
       const key = await this.signingKey(new OidcKeyRepository(tx), now);
       const iat = Math.floor(now.getTime() / 1000);
       const exp = iat + OidcService.TOKEN_SECONDS;
@@ -98,6 +113,13 @@ export class OidcService extends BaseService {
       });
       const access = key.sign(this.box, { ...base, aud: issuer, typ: 'access', sid: code.spaceId });
       return new OidcTokenView(access, idToken, OidcService.TOKEN_SECONDS);
+    });
+  }
+
+  /** 서명 키가 없으면 만든다. Penpot은 시작할 때 jwks를 읽으니 서버가 시작할 때와 jwks를 읽을 때 부른다 */
+  async ensureSigningKey(): Promise<void> {
+    await this.transaction(async (tx) => {
+      await this.signingKey(new OidcKeyRepository(tx), new Date());
     });
   }
 
