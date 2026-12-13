@@ -291,10 +291,20 @@ describe('대화', () => {
     assert.equal(turn.status, 'waiting', '하위 작업을 기다리는 회차');
     assert.equal(turn.approvalIds.length, 0, '대화의 결재는 회차가 아니라 결과 카드에서 정한다');
     assert.deepEqual(
+      turn.heldApprovals.map((a: Json) => a.action),
+      ['sns.post.send'],
+      '카드를 기다리는 결재는 회차에 무엇인지만 보인다',
+    );
+    assert.deepEqual(
       turn.outputs.map((o: Json) => o.name),
       ['deck.html'],
     );
     await drain();
+    assert.equal(
+      (await detail(chat.id)).turns[0].heldApprovals.length,
+      0,
+      '카드에 실리면 기다리는 줄에서 빠진다',
+    );
     assert.deepEqual(
       (await detail(chat.id)).card.items.map((i: Json) => i.kind),
       ['action', 'output'],

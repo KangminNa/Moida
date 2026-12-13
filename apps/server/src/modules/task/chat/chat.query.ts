@@ -24,6 +24,7 @@ import {
 import { ChatRequest } from './chat-request.policy';
 import { ChatResult } from './chat-result.policy';
 import { ChatReview } from './chat-review.policy';
+import { ChatTokens } from './chat-tokens.policy';
 import { ChatUpdateQuery } from './chat-update.query';
 import { ReviewLoop } from './review-loop.policy';
 import { TurnBudgetQuery } from './turn-budget.query';
@@ -81,7 +82,7 @@ export class ChatQuery extends BaseQuery {
         this.automations(spaceId, chat.id),
         this.card(chat),
         this.team(spaceId, chat.id),
-        this.tokens(spaceId, chat.id),
+        this.tokens(spaceId, chat.id).then((rows) => ChatTokens.usage(rows)),
         this.budgets.percentOf(actor, chat.id, new Date()),
         this.sql<Pick<ChatPauseRow, 'started_at'>[]>`
         SELECT started_at FROM task.chat_pauses WHERE chat_id = ${chat.id} AND ended_at IS NULL`,
@@ -323,7 +324,11 @@ export class ChatQuery extends BaseQuery {
       ORDER BY o.id`;
   }
 
-  /** 회차마다 그 아래(하위 작업 포함)에서 기다리는, 결과 카드에 싣지 않는 결재(바로 알리는 동작): 대화 안에서 바로 결정한다 */
+  /**
+   * 회차마다 그 아래(하위 작업 포함)에서 기다리는 결재.
+   * held = false: 결과 카드에 싣지 않는 결재(바로 알리는 동작), 대화 안에서 바로 결정한다.
+   * held = true: 결과 카드를 기다리는 결재(chat_id가 있고 아직 카드에 안 실림), 검토 루프가 끝나면 카드로 올라온다 (2026-12-13)
+   */
   private approvals(roots: readonly string[]): Promise<ChatApprovalRow[]> {
     if (roots.length === 0) return Promise.resolve([]);
     return this.sql<ChatApprovalRow[]>`
@@ -331,9 +336,9 @@ export class ChatQuery extends BaseQuery {
         SELECT id, id AS root FROM task.tasks WHERE id = ANY(${roots as string[]}::uuid[])
         UNION ALL
         SELECT c.id, tree.root FROM task.tasks c JOIN tree ON c.parent_id = tree.id)
-      SELECT tree.root, a.id FROM tree
+      SELECT tree.root, a.id, a.action, (a.chat_id IS NOT NULL) AS held FROM tree
       JOIN task.approvals a ON a.task_id = tree.id AND a.status = ${Approval.PENDING}
-        AND a.chat_id IS NULL
+        AND a.card_id IS NULL
       ORDER BY a.id`;
   }
 
