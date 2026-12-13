@@ -28,6 +28,26 @@ describe('ConnectorPresets (C2)', () => {
     assert.equal((tool.unsaved as { oauth_scope: string | null }).oauth_scope, null);
   });
 
+  test('추천 MCP가 있는 서비스의 API 주소는 propose_api로 받지 않는다 (2026-12-13)', () => {
+    for (const base of [
+      'https://www.googleapis.com/calendar/v3',
+      'https://api.github.com',
+      'https://acme.atlassian.net/rest/api/3',
+      'https://app.asana.com/api/1.0',
+    ])
+      assert.throws(() => ConnectorPresets.assertNoPresetFor(base), /추천 MCP/, base);
+    for (const base of [
+      'https://www.googleapis.com/drive/v3',
+      'https://api.example.com/v1',
+      'https://evilatlassian.net/api',
+      'https://app.asana.com/apix',
+    ])
+      assert.doesNotThrow(() => ConnectorPresets.assertNoPresetFor(base), base);
+    for (const preset of ConnectorPresets.ALL)
+      for (const prefix of preset.apis ?? [])
+        assert.match(prefix, /^https:\/\/(\*\.)?[a-z0-9.-]+(\/[^/]+)*$/, preset.key);
+  });
+
   test('목록에 없는 키는 404', () => {
     assert.throws(() => ConnectorPresets.find('nothing'), /추천 목록에 없는/);
   });

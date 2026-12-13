@@ -12,6 +12,7 @@ import {
 } from '../../platform';
 import { AgentRepository } from '../agent/agent.repository';
 import { ApprovalRepository } from '../approval/approval.repository';
+import { ConnectorPresets } from '../external-tool/connector-preset.policy';
 import { TaskRepository } from '../task/task.repository';
 import { ApiApproval } from './api-approval.policy';
 import { ApiCallRepository } from './api-call.repository';
@@ -52,6 +53,7 @@ export class ApiConnectorService extends EntityService<ApiConnector> {
   async propose(actor: Actor, req: ProposeApiInput): Promise<ProposedApiView> {
     const { spaceId, agentId, taskId } = AgentActor.require(actor);
     const spec = ApiSpec.from(req.spec);
+    ConnectorPresets.assertNoPresetFor(spec.base);
     const now = new Date();
     return this.transaction(async (tx) => {
       const connectors = this.store(tx);

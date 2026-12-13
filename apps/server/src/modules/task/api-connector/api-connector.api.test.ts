@@ -380,6 +380,20 @@ describe('API 커넥터', () => {
     assert.deepEqual([after.operations.length, after.history, after.pending], [1, 1, null]);
   });
 
+  test('추천 MCP가 있는 서비스의 API는 제안하지 못한다 (2026-12-13): 그 MCP를 더하라고 알린다', async () => {
+    const first = await job();
+    const blocked = await tool(String(first.run_token), 'propose_api', {
+      request_id: randomUUID(),
+      name: 'gcal',
+      title: 'Google 캘린더',
+      source: { kind: 'docs', url: 'https://developers.google.com/calendar' },
+      spec: { ...spec(), base: 'https://www.googleapis.com/calendar/v3' },
+    });
+    assert.equal(blocked.ok, false);
+    assert.match(String(blocked.body.text), /추천 MCP\(google-calendar\)/);
+    assert.equal(await one('gcal'), undefined, '커넥터도 결재도 남지 않는다');
+  });
+
   test('관리자의 시험은 승인 없이 바로 부른다', async () => {
     const c = (await one('imagegen')) as Json;
     const tried = ok(
