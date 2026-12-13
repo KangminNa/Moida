@@ -34,6 +34,18 @@ export const fileRevisions = driveSchema.table('file_revisions', {
   note: text('note'),
 });
 
+/** drive.file_shares */
+export const fileShares = driveSchema.table('file_shares', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  file_id: uuid('file_id').notNull(),
+  revision: integer('revision').notNull(),
+  expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),
+  ended_at: timestamp('ended_at', { withTimezone: true }),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  version: integer('version').notNull(),
+});
+
 /** drive.file_sources */
 export const fileSources = driveSchema.table('file_sources', {
   id: uuid('id').notNull(),

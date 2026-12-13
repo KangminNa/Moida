@@ -1,4 +1,8 @@
 import type {
+  FileShareListView,
+  FileShareView,
+} from '../../../server/src/modules/drive/share/file-share.view';
+import type {
   DriveDocView,
   DriveFileDetailView,
   DriveFileView,
@@ -17,3 +21,5 @@ export type DriveList = ReturnType<DriveListView['toJSON']>;
 export type DriveTree = ReturnType<DriveTreeView['toJSON']>;
 export type DriveTrash = ReturnType<DriveTrashView['toJSON']>;
 export type DriveDoc = ReturnType<DriveDocView['toJSON']>;
+export type FileShare = ReturnType<FileShareView['toJSON']>;
+export type FileShareList = ReturnType<FileShareListView['toJSON']>;

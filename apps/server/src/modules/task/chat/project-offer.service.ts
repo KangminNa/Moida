@@ -64,7 +64,7 @@ export class ProjectOfferService extends BaseService {
       // 이미 낸 결과물도 프로젝트 폴더로 (F2): 알리기만 하고 줄은 바꾸지 않는다
       const outputs = new OutputRepository(tx);
       for (const output of await outputs.allInChat(spaceId, chat.id)) {
-        output.fileTo(projectId);
+        output.fileTo(projectId, ProjectStart.nameOf(title));
         await outputs.save(output);
       }
       return chat;

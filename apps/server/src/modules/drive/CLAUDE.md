@@ -5,7 +5,7 @@
 화면(웹 `admin/drive` · `_drive`, 프로젝트의 `ProjectDriveBox`)은 이 모듈의 길만 부른다. 문서 편집은 D2, AI 도구는 D4(2026-12-11, `DriveTools`를 mcp가 모은다).
 
 ## 소유 데이터
-스키마 `drive`: folders, files, file_revisions(추가만), file_sources(비춘 파일의 원본, F2), doc_drafts(덮어씀)
+스키마 `drive`: folders, files, file_revisions(추가만), file_sources(비춘 파일의 원본, F2), doc_drafts(덮어씀), file_shares(공유 링크, 2026-12-13)
 
 ## 데이터 묶음
 - 폴더 · 파일 (`tree/`): `DriveFolder` · `DriveFile`(엔티티), 쓰기는 `DriveFolderService` · `DriveFileService`, 읽기는 `DriveQuery` 하나.
@@ -22,6 +22,7 @@
   Moda는 자기가 만든 문서(버전 1의 made_by, `DriveFileRepository.firstMaker`)에만 버전을 더한다: 관리자의 문서는 403 `owner_file`. 프로젝트 폴더가 없으면(관리자가 휴지통에 보냄) 404 `no_project_folder`(폴더를 만들지 않는다). 새 문서면 같은 트랜잭션에서 기록 알림 `drive.moda_put`(`DriveNotices`). 지우기 · 옮기기 · 올리기 도구는 없다. 설명은 `drive.tools.ko.json`
 - 쓰는 중 상태 (`doc/`): `DocDraft`(Yjs, 2MB, 덮어씀). 같이 쓰기 문서 `drive:<파일 id>`는 `DriveCollab`이 `CollabHub.registerDocs('drive')`로 연다. 열 때 · 저장할 때마다 `DriveQuery.assertOpenDoc`(관리자 · 살아 있는 문서 · 위 폴더도 살아 있음, 아니면 404). 판은 만들지 않는다
 - 찾기 (2026-12-12): `DriveFindQuery`가 platform `FindQuery`에 종류 file로 등록한다 (살아 있는 파일의 이름 · 문서 마지막 버전의 글)
+- 공유 링크 (`share/`, 2026-12-13): `FileShare`(버전 하나 · 기간 1 · 7 · 30일 · 끄기) · `FileShareService`(관리자만, requestId로 한 번) · `FileShareQuery`. 공개 주소 `/share/f/<토큰>`은 platform `ShareLink`(용도 `drive-share`)의 서명이라 저장하지 않는다. 열리는 조건(끄지 않음 · 기간 안 · 파일과 위 폴더가 살아 있음)은 `FileShareQuery.open`의 SQL 한 곳, 까닭은 밖에 알리지 않는다(404). 버전은 만든 때로 고정한다(원칙 7). 그림 · PDF · 영상은 미리 보기, HTML은 격리, 문서 · 글자 파일은 글로(`SharedFile`). AI 도구는 없다. 백업에 싣지 않는다
 - 백업 (`archive/`): `DriveArchiveQuery`가 `drive/folders.json`(project_id 비움) · `files.json` · `file_revisions.json` · `drive/files/<sha256>`을 내고, `DriveRestore`가 되살린다(내용의 sha256 · 빠진 파일을 본다). `doc_drafts`는 싣지 않는다
 
 ## 내보내는 이벤트
@@ -29,7 +30,7 @@
 
 ## 받는 이벤트
 - `task.project.changed`(`projectId, name, archived`): 보관하지 않은 프로젝트면 그 프로젝트의 폴더를 갖춘다 (`ProjectFolderHandler`, F1 2026-12-12). task를 가져오지 않고 이벤트 칸만 읽는다. 두 번 와도 같다
-- `task.output.filed` → `OutputMirrorHandler`, `workshop.item.filed` → `RoomMirrorHandler`: 프로젝트 파일로 비추기 (F2). 칸은 `MirrorInput`이 읽는다
+- `task.output.filed` → `OutputMirrorHandler`, `workshop.item.filed` → `RoomMirrorHandler`: 프로젝트 파일로 비추기 (F2). 칸은 `MirrorInput`이 읽는다. 대화를 프로젝트로 열면 결과물 이벤트가 `task.project.changed`보다 먼저 처리될 수 있어, 결과물 이벤트에 `projectName`(보관하지 않은 프로젝트)이 있으면 프로젝트 폴더를 먼저 갖춘다(`ensureProject`, 2026-12-13)
 - `task.web_find.filed` → `FindMirrorHandler`: 찾기 문서를 프로젝트 폴더의 문서에 (원본 종류 `web_find`, 흐름의 첫 찾기 하나 = 파일 하나, 다음 차례가 끝나면 새 버전, 2026-12-12). 이벤트가 `task.project.changed`보다 먼저 처리될 수 있어 프로젝트 폴더를 먼저 갖춘다(`DriveFolderService.ensureProject`, 휴지통에 보낸 폴더는 다시 만들지 않는다)
 
 ## 써도 되는 모듈

@@ -17,6 +17,8 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/drive/files/:id/content': 403,
   'GET /api/drive/files/:id/doc': 403,
   'GET /api/drive/folders': 403,
+  'GET /api/drive/shares': 403,
+  'GET /api/drive/shares/open/:token': 404,
   'GET /api/drive/trash': 403,
   'GET /api/error-marks': 403,
   'GET /api/find': 400,

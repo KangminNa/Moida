@@ -7,6 +7,7 @@ import { bytes } from '../../_task/labels';
 import { NewTabLink } from '../../_ui/NewTabLink';
 import { DriveDocPanel } from './DriveDocPanel';
 import { contentHref } from './DriveRows';
+import { DriveSharePanel } from './DriveSharePanel';
 import { useDriveUpload } from './drive-upload';
 
 /** 버전을 만든 쪽 */
@@ -99,6 +100,7 @@ export function DriveFilePanel({
               </li>
             ))}
           </ul>
+          <DriveSharePanel fileId={id} revisions={detail.data.revisions.map((r) => r.revision)} />
         </>
       )}
     </section>

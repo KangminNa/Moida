@@ -82,13 +82,16 @@ export class Output extends TableEntity<OutputRow, OutputNew> {
 
   /**
    * 프로젝트의 파일로 알린다 (F2, 2026-12-12): drive가 받아 그 프로젝트 폴더에 비춘다. 화면 찍기 · 휴지통은 알리지 않는다.
-   * 결과물을 받을 때(대화가 프로젝트에 묶여 있으면)와 대화를 프로젝트로 열 때 부른다
+   * 결과물을 받을 때(대화가 프로젝트에 묶여 있으면)와 대화를 프로젝트로 열 때 부른다.
+   * projectName은 보관하지 않은 프로젝트의 이름: 이벤트는 순서대로 처리된다는 보장이 없어(프로젝트를 여는 이벤트와 함께 온다)
+   * drive가 프로젝트 폴더를 먼저 갖출 때 쓴다 (2026-12-13). 보관한 프로젝트면 null (폴더를 만들지 않는다)
    */
-  fileTo(projectId: string): void {
+  fileTo(projectId: string, projectName: string | null): void {
     if (this.row.shot || this.row.deleted_at !== null) return;
     this.record(
       new DomainEvent(Output.FILED, 1, this.row.space_id, {
         projectId,
+        projectName,
         outputId: this.id,
         taskId: this.row.task_id,
         name: this.row.name,

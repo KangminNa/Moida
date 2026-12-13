@@ -59,24 +59,31 @@ export class OutputRepository extends TableRepository<OutputRow, Output> {
   }
 
   /**
-   * 일이 묶인 프로젝트 (F2): 맨 위 일의 대화 · 스케줄 · 일감의 프로젝트. 없으면 null
+   * 일이 묶인 프로젝트 (F2): 맨 위 일의 대화 · 스케줄 · 일감의 프로젝트. 없으면 null.
+   * name은 보관하지 않은 프로젝트만 (보관했으면 null, `Output.fileTo`)
    */
-  async projectOf(spaceId: string, taskId: string | null): Promise<string | null> {
+  async projectOf(
+    spaceId: string,
+    taskId: string | null,
+  ): Promise<{ id: string; name: string | null } | null> {
     if (taskId === null) return null;
-    const [row] = await this.sql<{ project_id: string | null }[]>`
+    const [row] = await this.sql<{ id: string; name: string | null }[]>`
       WITH RECURSIVE up AS (
         SELECT id, parent_id, payload, 0 AS step FROM task.tasks WHERE id = ${taskId} AND space_id = ${spaceId}
         UNION ALL
         SELECT t.id, t.parent_id, t.payload, up.step + 1 FROM task.tasks t JOIN up ON t.id = up.parent_id
         WHERE up.step < 10
-      ), root AS (SELECT payload FROM up ORDER BY step DESC LIMIT 1)
-      SELECT coalesce(c.project_id, s.project_id, w.project_id)::text AS project_id
-      FROM root
-      LEFT JOIN task.chats c ON c.space_id = ${spaceId} AND c.deleted_at IS NULL
-        AND c.id::text = root.payload->'chat'->>'chatId'
-      LEFT JOIN task.schedules s ON s.space_id = ${spaceId} AND s.id::text = root.payload->'schedule'->>'id'
-      LEFT JOIN task.work_items w ON w.space_id = ${spaceId} AND w.id::text = root.payload->>'work_item_id'`;
-    return row?.project_id ?? null;
+      ), root AS (SELECT payload FROM up ORDER BY step DESC LIMIT 1),
+      found AS (
+        SELECT coalesce(c.project_id, s.project_id, w.project_id) AS project_id
+        FROM root
+        LEFT JOIN task.chats c ON c.space_id = ${spaceId} AND c.deleted_at IS NULL
+          AND c.id::text = root.payload->'chat'->>'chatId'
+        LEFT JOIN task.schedules s ON s.space_id = ${spaceId} AND s.id::text = root.payload->'schedule'->>'id'
+        LEFT JOIN task.work_items w ON w.space_id = ${spaceId} AND w.id::text = root.payload->>'work_item_id')
+      SELECT p.id::text AS id, CASE WHEN p.archived_at IS NULL THEN p.name END AS name
+      FROM found JOIN task.projects p ON p.id = found.project_id AND p.space_id = ${spaceId}`;
+    return row ?? null;
   }
 
   /** 대화의 일과 그 아래 일이 낸 결과물 모두 (휴지통 · 화면 찍기 제외, F2의 프로젝트로 열기) */
