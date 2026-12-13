@@ -34,6 +34,19 @@ export interface FileRevisionRow {
 }
 export type FileRevisionNew = Partial<FileRevisionRow> & Pick<FileRevisionRow, 'id' | 'file_id' | 'revision' | 'name' | 'mime' | 'size_bytes' | 'made_by'>;
 
+/** drive.file_shares */
+export interface FileShareRow {
+  id: string;
+  space_id: string;
+  file_id: string;
+  revision: number;
+  expires_at: Date;
+  ended_at: Date | null;
+  created_at: Date;
+  version: number;
+}
+export type FileShareNew = Partial<FileShareRow> & Pick<FileShareRow, 'id' | 'space_id' | 'file_id' | 'revision' | 'expires_at'>;
+
 /** drive.file_sources.source_kind (값 목록 CHECK) */
 export const FILE_SOURCE_SOURCE_KIND = ['output', 'room_item', 'web_find'] as const;
 export type FileSourceSourceKind = (typeof FILE_SOURCE_SOURCE_KIND)[number];

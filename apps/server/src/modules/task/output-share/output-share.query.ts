@@ -7,13 +7,13 @@ import {
   NotFound,
   RuleViolation,
   SecretBox,
+  ShareLink,
 } from '../../platform';
 import { OutputPolicy } from '../output/output.policy';
 import { OutputFile } from '../output/output.query';
 import { outputs } from '../task.schema';
 import type { OutputRow } from '../task.tables';
 import { type OutputShareLine, OutputShareListView, OutputShareView } from './output-share.view';
-import { ShareLink } from './share-link';
 
 // 결과물 공유 링크 읽기 (기획서 결정 2026-11-19). 목록 · 하나는 관리자만, 링크로 여는 파일은 누구나.
 // 링크가 열리는 조건은 이 파일의 SQL 한 곳: 서명이 맞고 · 끄지 않았고 · 기간 안이고 · 결과물이 휴지통에 없다.
@@ -22,6 +22,8 @@ import { ShareLink } from './share-link';
 export class OutputShareQuery extends BaseQuery {
   private static readonly LIST_MAX = 100;
   private static readonly MISSING = '없거나 끝난 공유 링크예요';
+  /** 공개 주소 /share/<토큰> */
+  private static readonly LINK = new ShareLink('/share/', 'output-share');
 
   constructor(
     db: Database,
@@ -73,7 +75,7 @@ export class OutputShareQuery extends BaseQuery {
    * 나머지는 내려받기. 열리지 않으면 까닭을 가리지 않고 404
    */
   async open(_actor: Actor, token: string): Promise<OutputFile> {
-    const id = ShareLink.idOf(this.box, token);
+    const id = OutputShareQuery.LINK.idOf(this.box, token);
     if (id === null) throw new NotFound(OutputShareQuery.MISSING);
     const [row] = await this.sql<OutputRow[]>`
       SELECT o.* FROM task.output_shares s
@@ -87,6 +89,6 @@ export class OutputShareQuery extends BaseQuery {
   }
 
   private viewOf(row: OutputShareLine, now: Date): OutputShareView {
-    return new OutputShareView(row, ShareLink.path(this.box, row.id), now);
+    return new OutputShareView(row, OutputShareQuery.LINK.path(this.box, row.id), now);
   }
 }

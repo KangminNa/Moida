@@ -7,6 +7,9 @@ import events from './drive.events.json';
 import { DriveCollab } from './drive-collab';
 import { DriveNotices } from './drive-notices';
 import { DriveTools } from './drive-tools';
+import { FileShareController } from './share/file-share.api';
+import { FileShareQuery } from './share/file-share.query';
+import { FileShareService } from './share/file-share.service';
 import { DriveController } from './tree/drive.api';
 import { DrivePolicy } from './tree/drive.policy';
 import { DriveQuery } from './tree/drive.query';
@@ -39,10 +42,12 @@ import { RoomMirrorHandler } from './tree/room-mirror.handler';
     DocDraftService,
     DriveCollab,
     DriveNotices,
+    FileShareQuery,
+    FileShareService,
     DriveTools,
     ...DriveTools.PROVIDERS,
   ],
-  controllers: [DriveController, DriveFileController],
+  controllers: [DriveController, DriveFileController, FileShareController],
   exports: [DriveTools],
 })
 export class DriveModule implements OnModuleInit {

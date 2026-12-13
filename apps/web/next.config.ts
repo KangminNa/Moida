@@ -25,7 +25,7 @@ function localHostRedirect() {
 // 모든 화면에 붙이는 보안 머리글 (목록은 app/_lib/screen-headers.ts)
 const securityHeaders = [...SCREEN_HEADERS];
 
-// 결과물 공유 링크(/share/<토큰>, 기획서 결정 2026-11-19)도 서버가 격리 머리글(sandbox · frame-ancestors 'none' · no-referrer)을 붙여 보낸다.
+// 결과물 공유 링크(/share/<토큰>, 기획서 결정 2026-11-19)와 파일 공유 링크(/share/f/<토큰>, 2026-12-13)도 서버가 격리 머리글(sandbox · frame-ancestors 'none' · no-referrer)을 붙여 보낸다.
 // 화면의 CSP · Referrer-Policy를 함께 붙이면 서버의 것을 덮어 격리가 풀릴 수 있어 그 둘만 뺀다 (X-Frame-Options DENY는 둔다)
 /**
  * 대화 결과 HTML (/admin/chats/<대화>/report, 2026-11-23): AI가 쓴 답을 담은 독립 문서라 스크립트 없이 격리한다.
@@ -74,6 +74,7 @@ const config: NextConfig = {
       { source: '/_next/:rest*', headers: securityHeaders },
       { source: '/.well-known/:rest*', headers: securityHeaders },
       { source: '/share/:token', headers: shareHeaders },
+      { source: '/share/f/:token', headers: shareHeaders },
       { source: '/admin/chats/:id/report', headers: REPORT_HEADERS },
     ];
   },
@@ -87,6 +88,8 @@ const config: NextConfig = {
       { source: '/oidc/:path*', destination: `${server}/oidc/:path*` },
       // 결과물 공유 링크 (기획서 결정 2026-11-19). 파일과 격리 머리글은 서버가 낸다
       { source: '/share/:token', destination: `${server}/api/output-shares/open/:token` },
+      // 파일 공유 링크 (2026-12-13). 결과물 링크와 서명 열쇠가 다르다
+      { source: '/share/f/:token', destination: `${server}/api/drive/shares/open/:token` },
     ];
   },
 };

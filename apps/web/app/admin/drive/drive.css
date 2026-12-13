@@ -122,3 +122,15 @@
 .drive-inline .error {
   width: 100%;
 }
+
+/* 파일 공유 링크 (2026-12-13): 버전 목록 아래 */
+.drive-share {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.drive-share h2 {
+  font-size: 1rem;
+}
