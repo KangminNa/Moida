@@ -10,7 +10,7 @@ import {
   RuleViolation,
   type Sql,
 } from '../../platform';
-import { OutputQuery, TaskRoomQuery } from '../../task';
+import { OutputQuery, ProjectQuery, TaskRoomQuery } from '../../task';
 import { ReviewQuery } from '../review/review.query';
 import { RoomQuery } from '../room/room.query';
 import type { RoomSeat } from '../room/room-seat.policy';
@@ -49,14 +49,23 @@ export class ItemService extends BaseService {
     private readonly items: ItemQuery,
     private readonly work: TaskRoomQuery,
     private readonly reviews: ReviewQuery,
+    private readonly projects: ProjectQuery,
   ) {
     super(db);
   }
 
-  /** 프로젝트 파일로 알리기 (workshop.item.versioned, 서버 자신, F2 2026-12-12). 프로젝트 없는 작업 · 링크는 그대로 */
-  announceFiled(actor: Actor, spaceId: string, itemId: string, n: number): Promise<void> {
+  /**
+   * 프로젝트 파일로 알리기 (workshop.item.versioned, 서버 자신, F2 2026-12-12). 프로젝트 없는 작업 · 링크는 그대로.
+   * 보관하지 않은 프로젝트의 이름을 함께 싣는다: drive가 프로젝트 폴더를 먼저 갖춘다 (이벤트 순서가 바뀔 수 있다, 2026-12-13)
+   */
+  async announceFiled(actor: Actor, spaceId: string, itemId: string, n: number): Promise<void> {
     actor.assertOwnerOrSystem();
-    return this.transaction((tx) => new ItemRepository(tx).announceFiled(spaceId, itemId, n));
+    const projectId = await this.items.projectOf(actor, spaceId, itemId);
+    if (projectId === null) return;
+    const projectName = await this.projects.liveName(actor, spaceId, projectId);
+    await this.transaction((tx) =>
+      new ItemRepository(tx).announceFiled(spaceId, itemId, n, projectName),
+    );
   }
 
   /** 새 글 (블로그 작업) */

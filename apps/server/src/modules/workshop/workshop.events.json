@@ -12,6 +12,7 @@
     "workshop.item.filed": {
       "fields": [
         "projectId",
+        "projectName?",
         "roomId",
         "itemId",
         "n",
