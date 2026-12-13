@@ -1,7 +1,7 @@
 'use client';
 
 import { ApprovalDetail } from '../../_task/ApprovalDetail';
-import { DELIVER_LABELS, when } from '../../_task/labels';
+import { actionLabel, DELIVER_LABELS, when } from '../../_task/labels';
 import type { ChatNews, ChatTurn, ChatTurnUsage, LiveTask } from '../../_task/types';
 import { ChatDecisions, type Decision, decisionOf } from './ChatDecisions';
 import { ChatLiveDraft } from './ChatLiveDraft';
@@ -221,6 +221,15 @@ export function ChatTurns({
                   </div>
                 ))}
               </div>
+            )}
+            {/* 결과 카드를 기다리는 승인 (2026-12-13): 검토 루프가 끝나면 카드로 올라온다. 그 전에는 무엇인지만 */}
+            {last.heldApprovals.length > 0 && (
+              <p className="chat-status">
+                <span className="dot" aria-hidden="true" />
+                승인 {last.heldApprovals.length}개 대기 ·{' '}
+                {last.heldApprovals.map((a) => actionLabel(a.action)).join(' · ')} · 검토가 끝나면
+                카드로 올라와요
+              </p>
             )}
           </li>
         );

@@ -61,9 +61,11 @@ export function Status({
       ? '차례 기다리는 중'
       : t.status === 'waiting' && t.approvalIds.length > 0
         ? '승인 기다리는 중'
-        : (latest ??
-          t.progress ??
-          (t.openSubtasks > 0 ? `에이전트 ${t.openSubtasks}명이 일하는 중` : '생각하는 중'));
+        : t.heldApprovals.length > 0
+          ? '검토 중 · 끝나면 승인 카드로'
+          : (latest ??
+            t.progress ??
+            (t.openSubtasks > 0 ? `에이전트 ${t.openSubtasks}명이 일하는 중` : '생각하는 중'));
   return (
     <p className="chat-status">
       <span className="dot run" aria-hidden="true" />

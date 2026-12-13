@@ -51,8 +51,8 @@ export type ReviewStage = { stage: string; ok: boolean; notes: string[]; score: 
  */
 type TrailEnd = { passed: boolean; stopped: string | null; best?: number | null };
 export type ReviewTrail = TrailEnd & { rounds: ReviewStage[][] };
-/** 회차(맨 위 작업 root)와 그 아래에서 기다리는 결재 */
-export type ChatApprovalRow = Pick<ApprovalRow, 'id'> & { root: string };
+/** 회차(맨 위 작업 root)와 그 아래에서 기다리는 결재. held면 결과 카드를 기다린다 */
+export type ChatApprovalRow = Pick<ApprovalRow, 'id' | 'action'> & { root: string; held: boolean };
 /** 회차 아래 일이 연 작업 (workshop이 platform JobRooms로 준다, 2026-12-07) */
 type RoomLink = { link: string | null };
 export type ChatRoomRow = Record<'id' | 'name' | 'kind' | 'state', string> & RoomLink;
@@ -94,18 +94,10 @@ function refsOf(raw: unknown) {
  */
 export type ChatTokenRow = Pick<TaskRow, 'agent_id'> &
   Pick<ChatUpdateLine, 'agent'> & { turn: number | null; tokens: number | string };
-
 type TokenShare = { agentId: string | null; name: string | null; tokens: number };
-/** 합계와 에이전트별 몫 (많은 순) */
-function tokensOf(rows: readonly ChatTokenRow[]) {
-  const agents = new Map<string | null, TokenShare>();
-  for (const r of rows) {
-    const one = agents.get(r.agent_id) ?? { agentId: r.agent_id, name: r.agent, tokens: 0 };
-    agents.set(r.agent_id, { ...one, tokens: one.tokens + Number(r.tokens) });
-  }
-  const list = [...agents.values()].sort((a, b) => b.tokens - a.tokens);
-  return { tokens: list.reduce((sum, a) => sum + a.tokens, 0), agents: list };
-}
+type TokenSum = { tokens: number; agents: TokenShare[] };
+/** 대화의 토큰 합계 · 에이전트별 몫 · 회차마다 (chat-tokens.policy.ts가 만든다) */
+type ChatUsage = TokenSum & { turns: (TokenSum & { turn: number })[] };
 
 /** 대화 하나 (만들기 · 보내기의 응답, 목록 · 상세의 머리) */
 export class ChatView {
@@ -220,10 +212,16 @@ export class ChatTurnView {
       outputs: this.outputs
         .filter((o) => o.root === this.t.id)
         .map((o) => ({ id: o.id, name: o.name, kind: o.kind, shot: o.shot })),
-      approvalIds: this.approvals.filter((a) => a.root === this.t.id).map((a) => a.id),
+      approvalIds: this.mine(false).map((a) => a.id),
+      /** 결과 카드를 기다리는 결재 (2026-12-13): 검토 루프가 끝나면 카드에 실린다. 그 전에는 대화에 몇 개 · 무엇인지만 보인다 */
+      heldApprovals: this.mine(true).map((a) => ({ id: a.id, action: a.action })),
       /** 이 회차에서 연 작업 (2026-12-07): 대화에 카드로, 누르면 그 작업으로 */
       rooms: this.rooms,
     };
+  }
+
+  private mine(held: boolean) {
+    return this.approvals.filter((a) => a.root === this.t.id && a.held === held);
   }
 }
 
@@ -358,8 +356,8 @@ export class ChatDetailView {
     private readonly card: ChatCardView | null,
     /** 이 대화에서 시작해 아직 끝나지 않은 작업 (오래된 것부터) */
     private readonly team: readonly ChatTeamRow[] = [],
-    /** 이 대화의 일이 쓴 토큰 (O-1) */
-    private readonly tokens: readonly ChatTokenRow[] = [],
+    /** 이 대화의 일이 쓴 토큰 (O-1, query가 ChatTokens.usage로 묶는다) */
+    private readonly usage: ChatUsage = { tokens: 0, agents: [], turns: [] },
     /** 일하는 중인 요청이 쓴 예산의 몫 (0~, 가장 많이 쓴 칸, 2026-12-08). 일하지 않으면 null */
     private readonly budget: number | null = null,
     /** 관리자가 멈춘 때 (2026-12-09). 멈추지 않았으면 null */
@@ -405,13 +403,7 @@ export class ChatDetailView {
       /** 관리자가 멈춘 때 (멈추지 않았으면 null). 멈춘 동안 그 대화의 일은 돌지 않는다 (2026-12-09) */
       pausedAt: this.pausedAt?.toISOString() ?? null,
       /** 쓴 토큰 (O-1): 대화 전체 · 에이전트별, 회차마다 (배정은 대화 합계에만) */
-      usage: {
-        budget: this.budget,
-        ...tokensOf(this.tokens),
-        turns: [...new Set(this.tokens.flatMap((r) => (r.turn === null ? [] : [r.turn])))]
-          .sort((a, b) => a - b)
-          .map((turn) => ({ turn, ...tokensOf(this.tokens.filter((r) => r.turn === turn)) })),
-      },
+      usage: { budget: this.budget, ...this.usage },
       /** 팀이 동시에 일하는 칸 (2026-11-15): 회차 · 덧붙인 말의 답 · 검토와 그 아래에서 끝나지 않은 작업. parentId로 맡긴 사슬 */
       team: this.team.map((t) => ({
         taskId: t.id,
