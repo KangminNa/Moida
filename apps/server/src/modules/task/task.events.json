@@ -115,7 +115,17 @@
       "fields": ["lessonId", "skill", "status"]
     },
     "task.output.filed": {
-      "fields": ["projectId", "outputId", "taskId", "name", "kind", "mime", "sizeBytes", "blobHash"]
+      "fields": [
+        "projectId",
+        "projectName?",
+        "outputId",
+        "taskId",
+        "name",
+        "kind",
+        "mime",
+        "sizeBytes",
+        "blobHash"
+      ]
     },
     "task.web_find.filed": {
       "fields": ["webFindId", "n", "projectId", "projectName", "title", "body"]
