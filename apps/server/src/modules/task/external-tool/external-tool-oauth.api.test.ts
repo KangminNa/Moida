@@ -287,6 +287,7 @@ describe('OAuth 커넥터 (/api/external-tools/:id/oauth, C1)', () => {
       expiresAt: null,
       error: null,
       issuer: null,
+      scope: null,
       clientId: null,
       clientSecretSet: false,
       renewable: null,
@@ -361,12 +362,24 @@ describe('OAuth 커넥터 (/api/external-tools/:id/oauth, C1)', () => {
       expiresAt: null,
       error: null,
       issuer: null,
+      scope: null,
       clientId: null,
       clientSecretSet: false,
       renewable: null,
     });
     const gone = ((await take(agent.id)).tools as Json[]).find((t) => t.name === 'oauth-notion');
     assert.equal(gone, undefined);
+  });
+
+  test('정해 둔 요청 권한(oauth_scope)이 서버가 알려 준 권한보다 앞선다 (2026-12-13)', async () => {
+    const tool = await oauthTool('oauth-scoped');
+    await db.sql`UPDATE task.external_tools SET oauth_scope = 'read' WHERE id = ${tool.id}`;
+    const fresh = await one(tool.id);
+    assert.equal(fresh.oauth.scope, 'read');
+    const { url } = ok(await start(fresh.id, fresh.version));
+    const { query } = authorize(url);
+    assert.equal(query.scope, 'read');
+    assert.equal(query.access_type, undefined, 'Google이 아닌 로그인 서버에는 더 보내지 않는다');
   });
 
   test('맞지 않는 · 이미 쓴 · 10분 지난 state와 취소는 화면으로 돌려보내고 토큰을 받지 않는다', async () => {

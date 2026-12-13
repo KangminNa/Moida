@@ -30,6 +30,7 @@ import type {
 } from './external-tool.input';
 import { ExternalToolRepository } from './external-tool.repository';
 import { GithubCredential } from './github-credential.policy';
+import { ToolSecrets } from './tool-secrets.policy';
 
 // 외부 도구 쓰기 (2차 7단계). 관리 일은 assertOwner(), 제안은 작업 토큰(AgentActor)으로.
 // 예외 (객체설계 4장): 도구를 붙이고 떼는 일은 에이전트의 허락 목록(agents.external_tools)과 한 트랜잭션이라
@@ -55,7 +56,7 @@ export class ExternalToolService extends EntityService<ExternalTool> {
   async create(actor: Actor, req: CreateExternalToolInput): Promise<ExternalTool> {
     actor.assertOwner();
     const spaceId = actor.requireSpace();
-    const secret = req.secret === null ? null : this.box.seal(ExternalTool.secretOf(req.secret));
+    const secret = req.secret === null ? null : this.box.seal(ToolSecrets.secretOf(req.secret));
     return this.transaction(async (tx) => {
       const tools = this.store(tx);
       const once = Idempotency.forActor(tx, actor, req.requestId, ExternalToolService.CREATE);
@@ -103,7 +104,7 @@ export class ExternalToolService extends EntityService<ExternalTool> {
    */
   async adoptGithub(actor: Actor, token: string): Promise<boolean> {
     actor.assertOwnerOrSystem();
-    const sealed = this.box.seal(ExternalTool.secretOf(GithubCredential.headerValueOf(token)));
+    const sealed = this.box.seal(ToolSecrets.secretOf(GithubCredential.headerValueOf(token)));
     const preset = ConnectorPresets.find(GithubCredential.KIND);
     const spaces = await this.transaction((tx) => this.store(tx).spaces());
     for (const spaceId of spaces) {
@@ -173,7 +174,7 @@ export class ExternalToolService extends EntityService<ExternalTool> {
 
   /** 토큰을 넣거나 바꾼다. 값은 여기서 잠그고 어디에도 다시 내보내지 않는다 */
   setSecret(actor: Actor, req: ExternalToolSecretInput): Promise<ExternalTool> {
-    const sealed = this.box.seal(ExternalTool.secretOf(req.secret));
+    const sealed = this.box.seal(ToolSecrets.secretOf(req.secret));
     return this.changeAsOwner(actor, req, (tool) => tool.setSecret(sealed, new Date()));
   }
 

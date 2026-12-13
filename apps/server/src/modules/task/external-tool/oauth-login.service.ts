@@ -55,8 +55,8 @@ export abstract class OAuthLoginService<L extends AnyLogin> extends BaseService 
   /** 로그인을 시작할 수 있는 커넥터인가 (제안 중인 API 커넥터는 아니다) */
   protected assertStartable(_login: L): void {}
 
-  /** 로그인 주소에 더 보낼 값 (API 커넥터 정의서의 extra_params) */
-  protected extraParams(_login: L): Readonly<Record<string, string>> {
+  /** 로그인 주소에 더 보낼 값 (API 커넥터 정의서의 extra_params, MCP 커넥터는 로그인 서버마다의 값) */
+  protected extraParams(_login: L, _server: OAuthServer): Readonly<Record<string, string>> {
     return {};
   }
 
@@ -83,7 +83,7 @@ export abstract class OAuthLoginService<L extends AnyLogin> extends BaseService 
       login.begin(found.url, server, pending);
       await store.saveLogin(login);
     });
-    const extra = this.extraParams(found);
+    const extra = this.extraParams(found, server);
     return new OAuthStartView(
       OAuthGrant.authorizeUrl(server, state, verifier, found.resource, extra),
     );

@@ -231,6 +231,12 @@ export function ExternalToolPanel({
                     {t.headerName ? ` · 토큰 ${t.hasSecret ? '있음' : '없음'}` : ''}
                     {t.oauth
                       ? ` · OAuth${t.oauth.issuer ? ` ${new URL(t.oauth.issuer).host}` : ''}`
+                      : ''}
+                    {t.oauth?.scope
+                      ? ` · 권한 ${t.oauth.scope
+                          .split(' ')
+                          .map((s) => s.split('/').pop())
+                          .join(', ')}`
                       : ''}{' '}
                     · 허락: {t.agents.map((a) => a.name).join(', ') || '없음'}
                   </small>

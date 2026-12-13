@@ -160,3 +160,15 @@ describe('동적 등록 (RFC 7591)', () => {
     assert.deepEqual(OAuthMetadata.stored(server), server);
   });
 });
+
+describe('정해 둔 요청 권한 (oauth_scope, 2026-12-13)', () => {
+  test('빈칸으로 나눈 이름으로 고르고, 틀린 이름 · 너무 긴 값은 거절', () => {
+    assert.equal(OAuthMetadata.scopeText('  a:read   b.write '), 'a:read b.write');
+    assert.throws(() => OAuthMetadata.scopeText(''), RuleViolation);
+    assert.throws(() => OAuthMetadata.scopeText('a "b"'), RuleViolation);
+    assert.throws(
+      () => OAuthMetadata.scopeText('x'.repeat(150).concat(' ').repeat(8)),
+      RuleViolation,
+    );
+  });
+});

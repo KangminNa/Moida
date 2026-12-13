@@ -399,6 +399,7 @@ export interface ExternalToolRow {
   env: Buffer | null;
   env_nonce: Buffer | null;
   integrity: string | null;
+  oauth_scope: string | null;
 }
 export type ExternalToolNew = Partial<ExternalToolRow> & Pick<ExternalToolRow, 'id' | 'space_id' | 'name' | 'title' | 'url'>;
 

@@ -1,4 +1,4 @@
-import { SealedSecret, type SecretBox } from '../../platform';
+import { RuleViolation, SealedSecret, type SecretBox } from '../../platform';
 import type { ExternalToolRow } from '../task.tables';
 import { LocalMcp } from './local-mcp.policy';
 import { OAuthGrant } from './oauth-grant.policy';
@@ -15,6 +15,15 @@ const PAIRS = [
 // 머리글의 토큰 · OAuth 토큰 묶음 · 클라이언트 비밀값 · 로컬 커넥터의 환경 변수. 푼 값은 러너에게 가는 일에만 싣는다 (jobView)
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. ExternalTool이 쓴다
 export class ToolSecrets {
+  static readonly SECRET_MAX = 4000;
+
+  /** 토큰의 값 검사 (봉인 전에) */
+  static secretOf(value: string): string {
+    if (value.length < 1 || value.length > ToolSecrets.SECRET_MAX || /[\r\n]/.test(value))
+      throw new RuleViolation(`토큰은 한 줄, ${ToolSecrets.SECRET_MAX}자까지예요`);
+    return value;
+  }
+
   /** 지금 키로 다시 잠근 칸 (이미 지금 키면 빈 객체) */
   static resealed(row: Readonly<ExternalToolRow>, box: SecretBox): Partial<ExternalToolRow> {
     const changed: Partial<Record<keyof ExternalToolRow, Buffer>> = {};

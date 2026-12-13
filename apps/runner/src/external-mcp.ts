@@ -10,6 +10,8 @@ export class ExternalMcp {
   static readonly PREFIX = 'x-';
   private static readonly NAME = /^[a-z][a-z0-9-]{1,29}$/;
   private static readonly HEADER = /^[A-Za-z0-9-]{1,40}$/;
+  /** 도구 이름 (서버 ToolCatalog.NAME과 같다) */
+  private static readonly TOOL = /^[A-Za-z0-9_.-]{1,100}$/;
   /** 지시문에 싣는 도구 줄 (서버 ToolCatalog.JOB_LINES · LINE_MAX와 같다) */
   private static readonly CATALOG_LINES = 30;
   private static readonly LINE_MAX = 120;
@@ -22,6 +24,8 @@ export class ExternalMcp {
     readonly catalog: readonly string[] = [],
     /** 로컬(npm) 커넥터면 그 실행 (검색 S8 (a)). 원격이면 null이고 url이 있다 */
     readonly local: LocalMcp | null = null,
+    /** 일에서 끄는 도구 이름: 지우는 도구 (2026-12-13 원칙 7, 서버 ToolCatalog.blocked). 엔진마다 CLI 설정으로 끈다 */
+    readonly blocked: readonly string[] = [],
   ) {}
 
   /** next_jobs의 tools. 모양이 틀린 것은 뺀다 */
@@ -40,7 +44,8 @@ export class ExternalMcp {
         .map((line) => line.replace(/\s+/g, ' ').trim().slice(0, ExternalMcp.LINE_MAX))
         .filter((line) => line !== '')
         .slice(0, ExternalMcp.CATALOG_LINES);
-      return [new ExternalMcp(name, url, headers, catalog, local)];
+      const blocked = tool.texts('blocked').filter((t) => ExternalMcp.TOOL.test(t));
+      return [new ExternalMcp(name, url, headers, catalog, local, blocked)];
     });
   }
 

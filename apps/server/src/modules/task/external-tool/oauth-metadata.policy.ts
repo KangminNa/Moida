@@ -4,6 +4,7 @@ import { RuleViolation } from '../../platform';
  * 커넥터의 로그인 서버 (external_tools.oauth · api_connectors.oauth, C1): 비밀이 아닌 값만.
  * client_id · redirect_uri는 동적 등록 뒤에, 또는 관리자가 넣은 클라이언트로 찬다 (2026-11-29).
  * scope는 보호된 자원 정보의 scopes_supported(API 커넥터는 정의서의 scopes)를 빈칸으로 이은 것 (없으면 null: 요청에 싣지 않는다).
+ * MCP 커넥터에 정해 둔 요청 권한(oauth_scope, 2026-12-13)이 있으면 그것이 앞선다.
  * auth_methods: 로그인 서버가 받는 클라이언트 인증(token_endpoint_auth_methods_supported, 모르면 null).
  * token_auth: 토큰 주소에 쓸 인증 (none · client_secret_basic · client_secret_post, OAuthClient가 고른다)
  */
@@ -220,6 +221,21 @@ export class OAuthMetadata {
     return value
       .filter((m): m is string => typeof m === 'string' && OAuthMetadata.METHOD.test(m))
       .slice(0, 10);
+  }
+
+  /** 정해 둔 요청 권한 (external_tools.oauth_scope, 추천 커넥터의 scope): 빈칸으로 나눈 이름, 하나라도 틀리면 거절 */
+  static scopeText(value: string): string {
+    const names = value.trim().split(/\s+/);
+    const joined = names.join(' ');
+    if (
+      joined === '' ||
+      joined.length > OAuthMetadata.SCOPE_MAX ||
+      !names.every((n) => OAuthMetadata.SCOPE.test(n))
+    )
+      throw new RuleViolation(
+        `요청 권한은 빈칸으로 나눈 이름 ${OAuthMetadata.SCOPE_MAX}자까지예요`,
+      );
+    return joined;
   }
 
   /** scopes_supported → "a b". 틀린 이름은 버리고 1000자까지 */

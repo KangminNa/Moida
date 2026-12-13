@@ -73,7 +73,7 @@ describe('ExternalTool', () => {
     assert.deepEqual(tool.jobView(box).toJSON().headers, {});
     assert.equal(tool.view().toJSON().hasSecret, false);
     assert.throws(() => tool.setSecret(box.seal('x'), NOW), RuleViolation, '머리글 먼저');
-    assert.throws(() => ExternalTool.secretOf('a\nb'), RuleViolation, '한 줄만');
+    assert.throws(() => ToolSecrets.secretOf('a\nb'), RuleViolation, '한 줄만');
   });
 
   test('요청의 모양을 바꾸는 머리글에는 토큰을 싣지 않는다', () => {

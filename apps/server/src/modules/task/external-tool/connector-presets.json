@@ -58,6 +58,16 @@
       "url": "https://mcp.asana.com/v2/mcp",
       "auth": "oauth",
       "does": "작업 · 프로젝트 찾기 · 만들기 · 고치기"
+    },
+    {
+      "key": "google-calendar",
+      "name": "google-calendar",
+      "title": "Google 캘린더",
+      "url": "https://calendarmcp.googleapis.com/mcp/v1",
+      "auth": "oauth",
+      "scope": "https://www.googleapis.com/auth/calendar.events https://www.googleapis.com/auth/calendar.readonly",
+      "does": "일정 찾기 · 보기 · 만들기 · 고치기, 빈 시간 찾기 (지우기는 끔)",
+      "setup": "Google Cloud에서 Calendar MCP API를 켜고 OAuth 클라이언트(웹 애플리케이션)를 만들어 승인된 리디렉션 URI에 돌아올 주소를 넣은 뒤, 그 client_id · client_secret을 클라이언트 칸에 넣어요"
     }
   ]
 }

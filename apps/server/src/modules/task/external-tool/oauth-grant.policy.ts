@@ -42,6 +42,7 @@ export class OAuthGrant {
   private static readonly REFRESH_BEFORE_MS = 10 * 60_000;
   private static readonly EXPIRES_MAX_S = 366 * 24 * 3600;
   private static readonly ERROR_MAX = 300;
+  private static readonly GOOGLE = 'https://accounts.google.com';
   /** 싼 값의 용도 앞부분 (뒤에 커넥터 id): 다른 커넥터 · 다른 자리에서 싼 값으로 풀리지 않게 */
   private static readonly PURPOSE = 'external-tool-oauth';
   private static readonly STATE =
@@ -85,9 +86,20 @@ export class OAuthGrant {
   }
 
   /**
+   * MCP 커넥터의 로그인 주소에 더 보낼 값: 로그인 서버마다 갱신 토큰을 받는 값 (2026-12-13).
+   * Google은 access_type=offline이어야 갱신 토큰을 주고, prompt=consent여야 다시 로그인할 때도 준다.
+   * 없으면 접근 토큰이 끝나는 한 시간 뒤 "로그인 필요"가 된다. 그 밖의 로그인 서버는 MCP 규격대로 더 보내지 않는다
+   */
+  static issuerParams(issuer: string): Readonly<Record<string, string>> {
+    if (issuer.replace(/\/+$/, '') === OAuthGrant.GOOGLE)
+      return { access_type: 'offline', prompt: 'consent' };
+    return {};
+  }
+
+  /**
    * 로그인 서버로 보낼 주소 (브라우저가 연다): 승인 코드 · client_id · 돌아올 주소 · PKCE · state · resource(RFC 8707) · scope.
    * resource는 MCP 커넥터만 (API 커넥터는 null: 모르는 값을 거절하는 서버가 있다). extra는 정의서가 고른 더 보낼 값
-   * (ApiOAuth.PARAMS: access_type · prompt · include_granted_scopes)
+   * (ApiOAuth.PARAMS: access_type · prompt · include_granted_scopes), MCP 커넥터는 issuerParams
    */
   static authorizeUrl(
     server: OAuthServer,
