@@ -216,6 +216,37 @@ describe('설정 바꾸기: 읽기와 제안', () => {
     assert.equal(ok(await api.get(`/api/tasks/${job.task.id}`, owner)).status, 'done');
   });
 
+  test('활성 커넥터를 external_tools에 더하는 제안을 승인하면 에이전트의 새 판에 커넥터가 들어 있다', async () => {
+    const name = `cal${randomUUID().slice(0, 6)}`;
+    ok(
+      await api.request('POST', '/api/external-tools', owner, {
+        requestId: randomUUID(),
+        name,
+        title: '캘린더',
+        url: 'https://mcp.example.com/v1',
+        header_name: 'Authorization',
+      }),
+      201,
+    );
+    const { member, token } = await partner();
+    const seen = await current(member.id);
+    const proposed = await call(token, 'propose_setting', {
+      request_id: randomUUID(),
+      setting: 'agent',
+      op: 'edit',
+      target_id: member.id,
+      version: seen.version,
+      fields: { external_tools: [...(seen.externalTools ?? []), name] },
+      note: '캘린더를 읽게 하려고',
+    });
+    assert.equal(proposed.status, 'pending');
+    assert.deepEqual((await current(member.id)).externalTools ?? [], seen.externalTools ?? []);
+    await decide(proposed.approval_id);
+    const changed = await current(member.id);
+    assert.ok((changed.externalTools as string[]).includes(name), JSON.stringify(changed));
+    assert.equal(changed.version, seen.version + 1);
+  });
+
   test('규칙에 어긋나면 제안하는 자리에서 막힌다 (서버만 올리는 승인 동작)', async () => {
     const { member, token } = await partner();
     const res = await tool(token, 'propose_setting', {
