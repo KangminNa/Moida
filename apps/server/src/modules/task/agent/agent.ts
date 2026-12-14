@@ -92,6 +92,7 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
     turn_minutes: (value) => TurnBudget.check('minutes', value),
     turn_tokens: (value) => TurnBudget.check('tokens', value),
     turn_runs: (value) => TurnBudget.check('runs', value),
+    auto_approve: (value) => value,
   };
   /** 설정 판에 남기는 칸: 주인이 정하는 것 전부 (규칙의 칸 + 러너. 상태 · 사용량 · 검토자는 빼고) */
   private static readonly SETTINGS: readonly (keyof AgentRow)[] = [
@@ -258,6 +259,8 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
   edit(changes: Partial<Unchecked<AgentRow>>, runner?: Runner | null): void {
     const before = this.settingsSnapshot();
     if (this.lead) AgentLead.assertEdit(changes, runner !== undefined);
+    else if (changes.auto_approve === true)
+      throw new RuleViolation('자동 모드는 Moda 에이전트만 켜요');
     AgentRoles.assertEdit(this.preset, changes);
     if (runner?.sandbox) throw new RuleViolation('샌드박스에는 묶을 수 없어요');
     if (runner !== undefined) this.put('runner_id', runner?.id ?? null);
@@ -269,6 +272,11 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
   /** 검토자 짝 (2차 2단계): 이 에이전트가 끝낸 대화의 회차를 결재 전에 검토하는 에이전트 */
   get reviewerId(): string | null {
     return this.row.reviewer_id ?? null;
+  }
+
+  /** 자동 모드 (대표만, 2026-12-14): Moda가 프리셋 MCP · 읽기 API 붙이기도 승인한다 (ModaApprove.covers) */
+  get autoApprove(): boolean {
+    return this.row.auto_approve === true;
   }
 
   /** 전달 전 검토에서 고치는 횟수의 한도 (대표에게만 쓴다, 2026-11-29 ReviewLoop) */

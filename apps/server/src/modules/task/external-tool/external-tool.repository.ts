@@ -24,6 +24,13 @@ export class ExternalToolRepository
     return ExternalTool.restore(row);
   }
 
+  /** 도구의 주소 (자동 모드의 승인, ModaApprove.autoCovers). 없으면 null */
+  async urlOf(spaceId: string, toolId: string): Promise<string | null> {
+    const [row] = await this.sql<{ url: string }[]>`
+      SELECT url FROM task.external_tools WHERE id = ${toolId} AND space_id = ${spaceId}`;
+    return row?.url ?? null;
+  }
+
   /** 같은 이름은 공간에 하나 (러너 안의 MCP 서버 이름이다) */
   override async save(tool: ExternalTool): Promise<void> {
     try {

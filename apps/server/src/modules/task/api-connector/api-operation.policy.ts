@@ -50,6 +50,11 @@ export class ApiOperation {
     const method = String(op.method ?? '').toUpperCase() as (typeof METHODS)[number];
     if (!METHODS.includes(method))
       throw new RuleViolation(`${at}.method: ${METHODS.join(' · ')} 중 하나예요`);
+    // 지우기는 붙이지 않는다 (2026-12-14, 원칙 7의 금지: ApprovalForbidden과 같은 뜻)
+    if (method === 'DELETE')
+      throw new RuleViolation(
+        `${at}.method: 지우기(DELETE)는 붙이지 않아요. 관리자가 그 서비스에서 직접 해요`,
+      );
     const path = SpecReader.pathOf(op.path, `${at}.path`);
     const fields = SpecReader.fieldsOf(op.input ?? {}, `${at}.input`);
     const names = new Set(fields.map((f) => f.name));
@@ -58,7 +63,7 @@ export class ApiOperation {
     const query = SpecReader.list(op.query ?? [], `${at}.query`, 30);
     for (const q of query)
       if (!names.has(q)) throw new RuleViolation(`${at}.query: ${q}가 입력에 없어요`);
-    if (op.body !== undefined && (method === 'GET' || method === 'DELETE'))
+    if (op.body !== undefined && method === 'GET')
       throw new RuleViolation(`${at}.body: ${method}는 본문을 보내지 않아요`);
     if (op.body !== undefined && JSON.stringify(op.body).length > 8000)
       throw new RuleViolation(`${at}.body: 본문 틀은 8,000자까지예요`);

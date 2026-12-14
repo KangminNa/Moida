@@ -28,6 +28,8 @@ const COLUMNS: ColumnReaders<AgentRow> = {
   turn_minutes: (f, n) => f.optionalInteger(n, 1, 100_000) ?? undefined,
   turn_tokens: (f, n) => f.optionalInteger(n, 1, 100_000_000) ?? undefined,
   turn_runs: (f, n) => f.optionalInteger(n, 1, 100_000) ?? undefined,
+  /** 자동 모드 (대표만, 2026-12-14): 켜면 Moda가 프리셋 MCP · 읽기 API 붙이기도 승인한다 */
+  auto_approve: (f, n) => f.boolean(n),
 };
 
 /** 일을 맡을 러너 칸 (만들기 · 고치기가 함께 쓴다): 보내지 않으면 undefined, null이면 아무 러너 */

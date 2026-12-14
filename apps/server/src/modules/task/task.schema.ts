@@ -46,6 +46,7 @@ export const agents = taskSchema.table('agents', {
   turn_minutes: smallint('turn_minutes').notNull(),
   turn_tokens: integer('turn_tokens').notNull(),
   turn_runs: smallint('turn_runs').notNull(),
+  auto_approve: boolean('auto_approve').notNull(),
 });
 
 /** task.ai_logins */

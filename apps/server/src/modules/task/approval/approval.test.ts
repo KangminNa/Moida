@@ -64,7 +64,7 @@ describe('결재 상태', () => {
           task,
           who,
           {
-            action: 'sns.post.send',
+            action: 'sns.post.publish',
             target_kind: 'post',
             target_id: TARGET,
             target_version: 1,

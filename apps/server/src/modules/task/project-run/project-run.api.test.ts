@@ -292,13 +292,13 @@ describe('끝까지 모드', () => {
     const project = await newProject('reject');
     await newItem(project.id);
     await db.sql`
-      UPDATE task.agents SET approval_actions = ARRAY['qa.post.send']
+      UPDATE task.agents SET approval_actions = ARRAY['qa.post.publish']
       WHERE lead AND deleted_at IS NULL`;
     const run = ok(await start(project.id, {}), 201);
     const turn = await job(run.chatId, 'turn');
     await tool(turn.run_token, 'request_approval', {
       request_id: randomUUID(),
-      action: 'qa.post.send',
+      action: 'qa.post.publish',
       target_kind: 'post',
       target_id: randomUUID(),
       target_version: 1,

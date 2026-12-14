@@ -15,6 +15,8 @@ import {
 import { AgentRepository } from '../agent/agent.repository';
 import { ApiApproval } from '../api-connector/api-approval.policy';
 import { ChatResult } from '../chat/chat-result.policy';
+import { ExternalTool } from '../external-tool/external-tool';
+import { ExternalToolRepository } from '../external-tool/external-tool.repository';
 import { OutputRepository } from '../output/output.repository';
 import type { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
@@ -156,10 +158,16 @@ export class ApprovalService extends BaseService {
     const now = new Date();
     await this.transaction(async (tx) => {
       const { approval, tasks, task } = await this.lockWithTask(tx, spaceId, approvalId);
-      if (!approval.modaMayDecide) return;
       const agents = new AgentRepository(tx);
       const lead = await agents.findLead(spaceId);
       if (!lead) return;
+      // 늘 Moda가 정하는 것이 아니면 자동 모드의 붙이기인지 본다 (켜짐은 이 트랜잭션에서 다시 읽는다)
+      const auto = !approval.modaMayDecide();
+      if (
+        auto &&
+        !(lead.autoApprove && approval.modaMayDecide(await this.toolUrlOf(tx, spaceId, approval)))
+      )
+        return;
       const approvals = new ApprovalRepository(tx);
       if (approval.action === Approval.RAISE_LIMIT) {
         const since = ModaApprove.monthStart(now);
@@ -167,7 +175,7 @@ export class ApprovalService extends BaseService {
         if (used >= ModaApprove.RAISES_PER_MONTH) return;
       }
       approval.choose(null);
-      approval.grantBy(lead.id, ModaApprove.NOTE, now);
+      approval.grantBy(lead.id, auto ? ModaApprove.AUTO_NOTE : ModaApprove.NOTE, now);
       if (task) {
         approval.applyTo(task, now);
         await tasks.save(task);
@@ -179,6 +187,12 @@ export class ApprovalService extends BaseService {
         await agents.save(agent);
       }
     });
+  }
+
+  /** MCP 붙이기의 대상 도구 주소 (자동 모드, ModaApprove.autoCovers). 다른 승인은 null */
+  private async toolUrlOf(tx: Sql, spaceId: string, approval: Approval): Promise<string | null> {
+    if (approval.action !== ExternalTool.PLUG) return null;
+    return new ExternalToolRepository(tx).urlOf(spaceId, approval.targetId);
   }
 
   /**

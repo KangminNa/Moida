@@ -14,7 +14,22 @@ const ALL = 'all';
 /** 칸반 (2026-11-24): 승인 대기를 할 일로 나눈 열. 승인 화면을 열면 처음 보인다 */
 const BOARD = 'board';
 const DEFAULT = BOARD;
-const FILTERS: readonly string[] = [...Object.keys(APPROVAL_STATUS), ALL];
+/** Moda가 승인한 것 (2026-12-14, 자동 모드의 기록): 서버의 by=moda */
+const MODA = 'moda';
+const FILTERS: readonly string[] = [...Object.keys(APPROVAL_STATUS), ALL, MODA];
+
+/** 거르기 → 목록 주소 */
+function listPath(filter: string): string {
+  if (filter === ALL) return '/api/approvals';
+  if (filter === MODA) return '/api/approvals?by=moda';
+  return `/api/approvals?status=${filter}`;
+}
+
+/** 거르기의 이름 */
+function filterLabel(filter: string): string {
+  if (filter === MODA) return 'Moda가 승인한 것';
+  return APPROVAL_STATUS[filter] ?? '전체';
+}
 /** 목록과 내용을 나란히 놓는 폭 (globals.css의 .split과 맞춘다) */
 const SIDE_BY_SIDE = '(min-width: 1041px)';
 
@@ -45,7 +60,7 @@ export function ApprovalsList({ children }: { children: ReactNode }) {
             href={`/admin/approvals?status=${s}`}
             aria-current={filter === s ? 'true' : undefined}
           >
-            {APPROVAL_STATUS[s] ?? '전체'}
+            {filterLabel(s)}
           </Link>
         ))}
       </nav>
@@ -80,12 +95,7 @@ function TaskApprovals({ filter, children }: { filter: string; children: ReactNo
   }
   const list = useLiveValue(
     `approvals:${filter}`,
-    () =>
-      readPages(
-        filter === ALL ? '/api/approvals' : `/api/approvals?status=${filter}`,
-        pages.current,
-        mergePages,
-      ),
+    () => readPages(listPath(filter), pages.current, mergePages),
     APPROVAL_TOPICS,
   );
   const agents = useAgents();
@@ -110,7 +120,7 @@ function TaskApprovals({ filter, children }: { filter: string; children: ReactNo
             !list.error && <p className="label-mono loading">불러오는 중…</p>
           ) : empty ? (
             <p className="rows-empty">
-              {filter === ALL ? '승인 없음' : `${APPROVAL_STATUS[filter]} 승인 없음`}
+              {filter === ALL ? '승인 없음' : `${filterLabel(filter)} 없음`}
             </p>
           ) : (
             <ul className="list">

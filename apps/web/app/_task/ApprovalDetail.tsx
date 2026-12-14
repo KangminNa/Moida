@@ -7,6 +7,7 @@ import { useAction } from '../_lib/use-action';
 import { useLiveValue } from '../_lib/use-live';
 import { ApprovalBriefLines } from './ApprovalBrief';
 import { Stamps } from './ApprovalStamps';
+
 import { AskTarget, LimitTarget, OtherTarget, PullTarget, RepoAskTarget } from './ApprovalTargets';
 import { ClickTarget, LoginDecide, LoginTarget, PlanTarget } from './BrowserApproval';
 import { ChatCardApproval } from './ChatCardApproval';
@@ -28,6 +29,9 @@ import {
 import { APPROVAL_TOPICS, useAgents } from './live';
 import { ApprovalPill, outcomeText } from './parts';
 import type { Agent, Approval, TaskDetail } from './types';
+
+/** 자동 모드에서 Moda가 정하는 붙이기 (서버 ModaApprove.AUTO_ACTIONS) */
+const PLUGS: readonly string[] = ['task.tool.plug', 'task.api.plug'];
 
 const DONE_NOTES: Record<string, string> = {
   approve: '승인됨',
@@ -101,6 +105,12 @@ function Loaded({
       <Stamps approval={a} requester={agent?.name ?? '서버'} />
       {/* 무엇을 · 승인하면 · 반려하면 · 어떤 일 중에 · 왜 (2026-12-14). 대상의 실제 내용은 그 아래 */}
       <ApprovalBriefLines brief={a.brief} />
+      {/* 자동 모드로 Moda가 붙인 MCP · API (2026-12-14): 되돌리기는 그 도구를 끄는 길 그대로 */}
+      {a.agentDecided && a.status === 'approved' && PLUGS.includes(a.action) && (
+        <p className="note">
+          Moda가 붙였어요. 빼려면 <Link href="/admin/external-tools">MCP 설정</Link>에서 꺼요
+        </p>
+      )}
       {a.action === RAISE_LIMIT ? (
         <LimitTarget approval={a} agent={limitAgent ?? null} />
       ) : a.action === MERGE_PULL ? (
