@@ -1,3 +1,4 @@
+import type { OidcStatusView } from '../../../server/src/modules/account/oidc/oidc.view';
 import type { BriefView } from '../../../server/src/modules/workshop/brief/brief.view';
 import type {
   CommentView,
@@ -43,6 +44,8 @@ export type PenpotPeople = ReturnType<PenpotPeopleView['toJSON']>;
 /** 초대 하나와 그 받기 링크 */
 export type PenpotInvite = ReturnType<PenpotInviteView['toJSON']>;
 /** Penpot 연결 설정 · Moda 에이전트 (W2c) */
+/** Penpot 로그인 점검: 서명 키 수 · 관리자 메일 */
+export type OidcStatus = ReturnType<OidcStatusView['toJSON']>;
 export type PenpotSettings = ReturnType<PenpotSettingsView['toJSON']>;
 /** Penpot 프로젝트의 파일들과 가져온 버전 (W2d) */
 export type PenpotFileList = ReturnType<PenpotFileListView['toJSON']>;

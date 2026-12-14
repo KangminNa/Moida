@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { createHash, randomBytes } from 'node:crypto';
-import { after, before, describe, test } from 'node:test';
+import { after, before, describe, mock, test } from 'node:test';
+import { Logger } from '@nestjs/common';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { AgentLogins, Database, Jws, type PublicJwk } from '../../platform';
 import { OidcClient } from './oidc-client.policy';
@@ -85,6 +86,15 @@ describe('안내 문서 · 공개 키', () => {
   });
 });
 
+describe('서명 키', () => {
+  test('토큰을 한 번도 바꾸기 전에도 서버가 시작할 때 만든 키가 jwks에 하나 이상 있고, 다시 읽어도 같다', async () => {
+    const first = ok(await api.get('/oidc/jwks')) as { keys: PublicJwk[] };
+    assert.ok(first.keys.length >= 1, '서명 키');
+    const again = ok(await api.get('/oidc/jwks')) as { keys: PublicJwk[] };
+    assert.deepEqual(again.keys, first.keys);
+  });
+});
+
 describe('관리자 로그인', () => {
   test('코드 → 토큰: 서명이 공개 키로 맞고, ID 토큰에 nonce · 메일, userinfo가 같은 사람', async () => {
     const back = await authorize(owner);
@@ -125,6 +135,32 @@ describe('관리자 로그인', () => {
     const again = await exchange(code);
     assert.equal(again.status, 400, again.text);
     assert.equal(again.json().error, 'invalid_grant');
+  });
+
+  test('토큰 단계 실패는 까닭을 로그로 남기고 비밀은 남기지 않는다', async () => {
+    const warn = mock.method(Logger.prototype, 'warn', () => undefined);
+    try {
+      const bad = await exchange((await authorize(owner)).get('code') ?? '', {
+        client_secret: 'nope-secret',
+      });
+      assert.equal(bad.json().error, 'invalid_client');
+      const [row] = await api.service(Database).sql<{ login: string }[]>`
+        SELECT login FROM account.users ORDER BY created_at LIMIT 1`;
+      const login = String(row?.login);
+      await api.service(Database).sql`UPDATE account.users SET login = 'owner-without-mail'`;
+      try {
+        const code = (await authorize(owner)).get('code') ?? '';
+        assert.equal((await exchange(code)).json().error, 'invalid_grant');
+      } finally {
+        await api.service(Database).sql`UPDATE account.users SET login = ${login}`;
+      }
+      const lines = warn.mock.calls.map((c) => String(c.arguments[0]));
+      assert.ok(lines.some((l) => l.includes('invalid_client')));
+      assert.ok(lines.some((l) => l.includes('invalid_grant') && l.includes('메일')));
+      assert.ok(!lines.some((l) => l.includes('nope-secret')));
+    } finally {
+      warn.mock.restore();
+    }
   });
 
   test('만료된 코드는 거절', async () => {

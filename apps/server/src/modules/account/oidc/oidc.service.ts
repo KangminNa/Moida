@@ -96,8 +96,10 @@ export class OidcService extends BaseService {
     return this.transaction(async (tx) => {
       const codes = new OidcCodeRepository(tx);
       const code = await codes.lockByCode(req.code);
-      if (!code)
+      if (!code) {
+        this.log.warn('토큰 거절 invalid_grant: 코드가 없거나 이미 썼거나 만료됐어요');
         throw new OAuthError('invalid_grant', '승인 코드가 맞지 않거나, 이미 썼거나, 만료됐어요');
+      }
       const now = new Date();
       code.redeem(OidcClient.ID, req.redirectUri, req.codeVerifier, now);
       await codes.save(code);
@@ -120,6 +122,13 @@ export class OidcService extends BaseService {
       });
       const access = key.sign(this.box, { ...base, aud: issuer, typ: 'access', sid: code.spaceId });
       return new OidcTokenView(access, idToken, OidcService.TOKEN_SECONDS);
+    });
+  }
+
+  /** 서명 키가 없으면 만든다. Penpot은 시작할 때 jwks를 읽으니 서버가 시작할 때와 jwks를 읽을 때 부른다 */
+  async ensureSigningKey(): Promise<void> {
+    await this.transaction(async (tx) => {
+      await this.signingKey(new OidcKeyRepository(tx), new Date());
     });
   }
 

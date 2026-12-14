@@ -63,3 +63,15 @@ export class OidcUserView {
     return { sub: this.sub, email: this.email, email_verified: true, name: this.name };
   }
 }
+
+/** Penpot 로그인 점검 (/api/oidc-status): 서명 키 수와 관리자 메일(로그인 아이디가 메일 형식인지) */
+export class OidcStatusView {
+  constructor(
+    private readonly signingKeys: number,
+    private readonly ownerEmail: boolean,
+  ) {}
+
+  toJSON() {
+    return { signingKeys: this.signingKeys, ownerEmail: this.ownerEmail };
+  }
+}

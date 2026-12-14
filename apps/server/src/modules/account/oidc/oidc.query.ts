@@ -12,7 +12,7 @@ import {
 import type { OidcCodeRow } from '../account.tables';
 import { OAuthError } from '../device/oauth-error';
 import type { OidcBearerInput } from './oidc.input';
-import { OidcDiscoveryView, OidcJwksView, OidcUserView } from './oidc.view';
+import { OidcDiscoveryView, OidcJwksView, OidcStatusView, OidcUserView } from './oidc.view';
 import { OidcKeyRepository } from './oidc-key.repository';
 
 /** 로그인한 사람 */
@@ -41,6 +41,14 @@ export class OidcQuery extends BaseQuery {
 
   async jwks(actor: Actor): Promise<OidcJwksView> {
     return new OidcJwksView(await this.publicKeys(actor));
+  }
+
+  /** 설정 › Penpot의 연결 확인용: 서명 키가 있는지, 로그인할 관리자 메일이 있는지 */
+  async status(actor: Actor): Promise<OidcStatusView> {
+    actor.assertOwner();
+    const keys = await this.publicKeys(actor);
+    const person = await OidcQuery.person(this.sql, ['owner', actor.id ?? '']);
+    return new OidcStatusView(keys.length, person !== null);
   }
 
   /** 접근 토큰(이 서버가 서명 · 5분 · access)의 사람. 틀리면 401 invalid_token */

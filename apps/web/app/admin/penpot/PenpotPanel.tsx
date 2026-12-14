@@ -4,7 +4,7 @@ import { api } from '../../_lib/client-api';
 import { ago } from '../../_lib/time-ago';
 import { useAction } from '../../_lib/use-action';
 import { useLiveValue } from '../../_lib/use-live';
-import type { PenpotSettings } from '../../_workshop/types';
+import type { OidcStatus, PenpotSettings } from '../../_workshop/types';
 import { ModaPenpotBox } from './ModaPenpotBox';
 import { PenpotTokenForm } from './PenpotTokenForm';
 
@@ -18,6 +18,9 @@ export function PenpotPanel() {
     () => api<PenpotSettings>('GET', '/api/penpot-settings'),
     ['workshop.*'],
   );
+  const oidc = useLiveValue('oidc-status', () => api<OidcStatus>('GET', '/api/oidc-status'), [
+    'workshop.*',
+  ]);
   const save = useAction();
   const check = useAction();
   const s = settings.data;
@@ -68,6 +71,12 @@ export function PenpotPanel() {
           {s.profileEmail && ` · ${s.profileEmail}로 연결됨`}
           {s.checkedAt && ` · ${ago(s.checkedAt)} 확인`}
         </p>
+        {oidc.data && (
+          <p>
+            {oidc.data.signingKeys > 0 ? '로그인 서명 키 있음' : '로그인 서명 키 없음'}
+            {oidc.data.ownerEmail ? ' · 관리자 메일 있음' : ' · 관리자 로그인 아이디가 메일이 아님'}
+          </p>
+        )}
         {s.error && <p className="error">연결 실패: {s.error}</p>}
         {check.problem && <p className="error">{check.problem}</p>}
         <div className="row">

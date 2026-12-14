@@ -1,4 +1,4 @@
-import { Module, type OnModuleInit } from '@nestjs/common';
+import { Logger, Module, type OnApplicationBootstrap, type OnModuleInit } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
 import {
   BlobStore,
@@ -23,6 +23,7 @@ import { OidcController } from './oidc/oidc.api';
 import { OidcQuery } from './oidc/oidc.query';
 import { OidcService } from './oidc/oidc.service';
 import { OidcClient } from './oidc/oidc-client.policy';
+import { OidcStatusController } from './oidc/oidc-status.api';
 import { ExternalLoginController } from './owner/external-login.api';
 import { ExternalLoginQuery } from './owner/external-login.query';
 import { LoginController } from './owner/login.api';
@@ -94,6 +95,7 @@ import { SpaceService } from './space/space.service';
     OAuthController,
     DeviceController,
     OidcController,
+    OidcStatusController,
   ],
   exports: [
     InstallPolicy,
@@ -105,7 +107,7 @@ import { SpaceService } from './space/space.service';
     ActorGuard,
   ],
 })
-export class AccountModule implements OnModuleInit {
+export class AccountModule implements OnModuleInit, OnApplicationBootstrap {
   constructor(
     private readonly blobs: BlobStore,
     private readonly spaces: SpaceQuery,
@@ -113,6 +115,15 @@ export class AccountModule implements OnModuleInit {
     private readonly rotation: SecretRotation,
     private readonly oidc: OidcService,
   ) {}
+
+  /** Penpot이 시작할 때 읽는 jwks가 비지 않게 서명 키를 미리 만든다 (DB가 새로 세팅된 뒤의 로그인 실패) */
+  async onApplicationBootstrap(): Promise<void> {
+    try {
+      await this.oidc.ensureSigningKey();
+    } catch (e) {
+      new Logger('OIDC').error(`서명 키를 만들지 못했어요: ${e instanceof Error ? e.message : e}`);
+    }
+  }
 
   onModuleInit(): void {
     EventCatalog.define('account', events);
