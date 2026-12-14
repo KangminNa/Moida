@@ -447,10 +447,21 @@ describe('연결 확인', () => {
 
   test('일을 받을 에이전트가 없어도 빌려 주고, 작업 토큰은 없다', async () => {
     await saveToken(newToken());
-    await newTask(null);
+    // 담당 없는 일은 Moda가 맡는다 (2026-12-14): Moda가 쉬는 동안만 본다
+    await db.sql`UPDATE task.agents SET status = 'paused' WHERE lead`;
+    const waiting = await newTask(null);
     const { taskId } = await startTest();
 
     const jobs = await lease(5);
+    await db.sql`UPDATE task.agents SET status = 'active' WHERE lead`;
+    ok(
+      await api.request(
+        'POST',
+        `/api/tasks/${waiting.id}/cancel`,
+        owner,
+        await getTask(waiting.id),
+      ),
+    );
 
     assert.equal(jobs.length, 1, '담당 없는 보통 일은 그대로 기다린다');
     const job = jobs[0] as Json;
