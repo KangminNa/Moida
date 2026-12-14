@@ -5,7 +5,7 @@ import type { TaskRow } from '../task.tables';
 //   기한(tasks.wait_until)이 지나거나 · 하위 작업 하나가 실패하거나 · 관리자가 "지금까지로 답하기"를 누르면 먼저 깬다.
 // 깬 위 작업은 끝난 결과와 끝나지 않은 일(상태 · 맡긴 때)을 함께 받아 정한다:
 //   지금까지로 마무리(끝나지 않은 하위 작업은 취소, 승인을 기다리는 일은 관리자가 정하게 둔다) ·
-//   wait_subtasks로 더 기다리기(골라서 취소) · delegate_task로 더 맡기기.
+//   wait_subtasks로 더 기다리기(골라서 취소) · split로 더 맡기기.
 // 깬 까닭은 payload.wake에 둔다 (next_jobs의 wake, 러너의 지시문). 관리자가 재촉하면(owner) 더 맡기거나 기다리지 못한다.
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. Task · TaskService · DelegationPolicy가 쓴다
 export class SubtaskWait {

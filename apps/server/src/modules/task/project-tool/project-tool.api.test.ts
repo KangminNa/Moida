@@ -58,7 +58,7 @@ const byTask = (id: string) => (job: Json) => job.task.id === id;
 
 /** Moda가 만들기를 맡기고 칸이 빌린 하위 일 */
 async function delegateMake(lead: Json, requestId: string): Promise<Json> {
-  const sent = await tool(String(lead.run_token), 'delegate_task', {
+  const sent = await tool(String(lead.run_token), 'split', {
     subtasks: [
       {
         request_id: requestId,

@@ -7,7 +7,7 @@ import type { DriveFileView, DriveListView, DriveReadView } from './drive.view';
 import { DriveFileService } from './drive-file.service';
 
 // 파일 MCP 도구 (파일 D4, 2026-12-11). 설명 · 칸 설명은 drive.tools.ko.json에.
-// Moda와 역할 에이전트가 쓴다(작업 토큰만). AI는 문서(md)만 쓴다: 지우기 · 휴지통 · 옮기기 · 이름 바꾸기 · 폴더 만들기 · 올리기 도구는 없다 (원칙 7)
+// Moda가 쓴다(작업 토큰만). AI는 문서(md)만 쓴다: 지우기 · 휴지통 · 옮기기 · 이름 바꾸기 · 폴더 만들기 · 올리기 도구는 없다 (원칙 7)
 
 /** drive { folder_id?, project_id?, query? }: 폴더 안 (GET api/drive와 같은 모양), query면 이름으로 찾기 */
 @Injectable()

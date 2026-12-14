@@ -337,9 +337,7 @@ describe('만들기 위임', () => {
         },
       ],
     });
-    const refused = await mcp(String(job.run_token), 'delegate_task', order(lead.id, 'r1'));
-    assert.equal(refused.ok, false, '대표 자신에게는 맡기지 못한다');
-    const sent = await mcp(String(job.run_token), 'delegate_task', order(slides.id, 'r2'));
+    const sent = await mcp(String(job.run_token), 'split', order(slides.id, 'r2'));
     assert.ok(sent.ok, JSON.stringify(sent.body));
     const subId = String(((sent.body.subtasks as Json[])[0] as Json).task_id);
     const sub = ok(await api.get(`/api/tasks/${subId}`, owner));

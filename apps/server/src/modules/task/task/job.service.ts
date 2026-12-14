@@ -18,8 +18,6 @@ import { ApprovalRepository } from '../approval/approval.repository';
 import { ChatPauseRepository } from '../chat/chat-pause.repository';
 import { ConfigTrials } from '../config-trial/config-trial.policy';
 import { ConfigTrialRepository } from '../config-trial/config-trial.repository';
-import { OutsideAgentRepository } from '../outside-agent/outside-agent.repository';
-import { OutsideRoute } from '../outside-agent/outside-route.policy';
 import { RunnerRepository } from '../runner/runner.repository';
 import { ServiceRunRepository } from '../service/service-run.repository';
 import { PromptTemplates } from '../skill/prompt-templates';
@@ -172,11 +170,6 @@ export class JobService extends BaseService {
         .map((u) => u.agent);
       // 담당 없는 일은 도구가 맞는 에이전트만 집는다. 담당이 있는 일은 그 일의 엔진(고른 엔진 · 에이전트의 도구)으로 거른다 (lockNext)
       const ready = able.filter((a) => workTools === null || workTools.includes(a.tool));
-      // 담당 없는 일은 바깥 에이전트가 집지 않는다 (outside 일만 맡는다, O1)
-      const inner = OutsideRoute.inner(
-        ready,
-        await new OutsideAgentRepository(tx).ofSpace(spaceId),
-      );
       const live = await new RunnerRepository(tx).liveEngines(spaceId, TaskEngine.liveSince(now));
       const roster = await agents.roster(spaceId, usage, now, live);
       const jobs: JobView[] = [];
@@ -219,11 +212,10 @@ export class JobService extends BaseService {
         // 이어서 고치는 일은 그 PR을 연 작업(머지 승인을 기다리는 중)과는 겹쳐도 빌린다: 같은 브랜치를 이어 쓴다
         if (scope && held.some((h) => h.id !== scope.continues && h.scope.overlaps(scope)))
           continue;
-        // 담당을 정하지 않은 일은 그 일의 권한이 있는 에이전트 중 가장 먼저 만든, 일을 받을 수 있는 에이전트가 맡는다.
-        // 대표(O-2)는 대화만 맡는다: 담당 없는 일을 집어 가지 않는다
+        // 담당을 정하지 않은 일은 Moda가 맡는다 (2026-12-14 Moda 하나. 바깥 에이전트는 outside 일만, O1)
         const worker = task.agentId
           ? able.find((a) => a.id === task.agentId)
-          : inner.find((a) => !a.lead && task.doableWith(a.scopes));
+          : ready.find((a) => a.lead && task.doableWith(a.scopes));
         const agent = task.agentless ? null : worker;
         if (agent === undefined) continue;
         const chosen = agent ? task.toolFor(agent.tool) : null;

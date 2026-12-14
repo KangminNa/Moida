@@ -66,12 +66,12 @@ export class ProfileNoteQuery extends BaseQuery {
     }));
   }
 
-  /** 기록 정리 (ProfileTidy): 기록 에이전트 (지우지 않은 것). 없으면 null */
+  /** 기록 정리 (ProfileTidy): Moda (2026-12-14 에이전트는 Moda 하나). 없으면 null */
   async memoryAgentOf(actor: Actor, spaceId: string): Promise<string | null> {
     ProfileNoteQuery.assertSpace(actor, spaceId);
     const [row] = await this.sql<{ id: string }[]>`
       SELECT id FROM task.agents
-      WHERE space_id = ${spaceId} AND preset = ${ProfileTidy.ROLE} AND deleted_at IS NULL`;
+      WHERE space_id = ${spaceId} AND lead AND deleted_at IS NULL`;
     return row?.id ?? null;
   }
 

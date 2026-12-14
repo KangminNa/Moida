@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseService, RuleViolation, type Sql } from '../../platform';
 import { AgentRepository } from '../agent/agent.repository';
+import { OutsideAgentRepository } from '../outside-agent/outside-agent.repository';
 import { RunnerRepository } from '../runner/runner.repository';
 import { type AfterOrderRow, SubtaskAfter } from './subtask-after.policy';
 import { SubtaskOrder } from './subtask-order.input';
@@ -77,10 +78,11 @@ export class SubtaskService extends BaseService {
     const done = await tasks.verifyRow(taskId);
     if (!done) return;
     const org = await new AgentRepository(tx).all(parent.spaceId);
-    // 검증할 에이전트는 위 작업의 담당이 아니어야 한다 (에이전트가 맡긴 일이면 그 에이전트 자신에게는 맡기지 못한다)
+    // 검증할 에이전트: 바깥 에이전트는 빼고 고른다. 없으면 Moda 자신 (2026-12-14, 나누기와 같은 길)
+    const outside = await new OutsideAgentRepository(tx).ofSpace(parent.spaceId);
     const step = SubtaskVerify.next(
       done,
-      org.filter((a) => a.id !== parent.agentId),
+      org.filter((a) => !outside.some((o) => o.agentId === a.id)),
     );
     const manager = org.find((a) => a.id === parent.agentId);
     if (step.kind === 'none' || !manager) return;

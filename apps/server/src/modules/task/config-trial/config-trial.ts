@@ -48,9 +48,7 @@ export class ConfigTrial extends TableEntity<ConfigTrialRow, ConfigTrialNew> {
     if (f.kind === 'prompt' && !/^[1-9][0-9]{0,8}$/.test(candidate))
       throw new RuleViolation('지시문 틀의 candidate는 콘솔 버전 번호예요');
     if (f.kind === 'tool_text' && ConfigTrials.toolText(candidate) === null)
-      throw new RuleViolation(
-        '도구 설명의 candidate는 "<도구>@<콘솔 버전>"이에요 (예: delegate_task@3)',
-      );
+      throw new RuleViolation('도구 설명의 candidate는 "<도구>@<콘솔 버전>"이에요 (예: split@3)');
     return new ConfigTrial(
       {
         id: BaseEntity.newId(),

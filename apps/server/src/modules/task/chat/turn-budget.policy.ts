@@ -17,7 +17,7 @@ export type TurnLimits = TurnUsage;
 // 요청 하나의 예산 (2026-12-08, 사용자 "일 언제까지해..?": 12시간 넘게 돈 대화). 요청 = 관리자가 보낸 회차 하나와
 // 검토 루프가 이어서 연 고치는 회차들, 그 아래 일 전부. 시간 · 토큰 · 실행 수 가운데 하나라도 넘으면 서버가 일을 멈추고
 // 지금까지 가장 나은 회차로 카드를 만든다 (TurnBudgetJob → ChatResultService). 80%를 넘으면 대화에 한 줄 알린다.
-// 위임(delegate_task)도 넘은 요청에서는 받지 않는다. 대표가 승인 없이 바꾸고 관리자에게 알린다 (검토 회차와 같은 품질 · 비용 칸, D1)
+// 위임(split)도 넘은 요청에서는 받지 않는다. 대표가 승인 없이 바꾸고 관리자에게 알린다 (검토 회차와 같은 품질 · 비용 칸, D1)
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳
 export class TurnBudget {
   static readonly DEFAULT: TurnLimits = { minutes: 120, tokens: 1_000_000, runs: 40 };
@@ -98,7 +98,7 @@ export class TurnBudget {
     return `맡을 러너가 없어요: ${why}`;
   }
 
-  /** 넘은 요청에서 더 맡기지 않는다 (delegate_task) */
+  /** 넘은 요청에서 더 맡기지 않는다 (split) */
   static assertLeft(usage: TurnUsage, limits: TurnLimits): void {
     const over = TurnBudget.over(usage, limits);
     if (over)

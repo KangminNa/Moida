@@ -252,7 +252,7 @@ sequenceDiagram
     R->>S: report_progress (기록 · 임대 2분 연장)
     S-->>R: cancelled · waiting · paused면 끄기
   end
-  L->>S: delegate_task (역할 · 종류 · 완료 조건)
+  L->>S: split (역할 · 종류 · 완료 조건)
   S-->>R: 하위 작업이 대기열에
   R->>W: 하위 작업마다 새 CLI
   W->>S: submit_result

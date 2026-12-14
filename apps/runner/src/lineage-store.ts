@@ -66,7 +66,7 @@ export class LineagePlace {
   private static readonly PROJECTS = 'projects';
   /**
    * 세션 파일이 부른 도구의 이름공간 (MCP 서버 이름). 다르면 재개하지 않는다 (2026-11-28): 이름을 cairn → moida로 바꾼 뒤
-   * 재개한 대화가 앞 기록대로 mcp__cairn__delegate_task를 불러 "없는 도구"로 거듭 거절돼 대표가 일을 맡기지 못했다
+   * 재개한 대화가 앞 기록대로 mcp__cairn__split를 불러 "없는 도구"로 거듭 거절돼 대표가 일을 맡기지 못했다
    */
   static readonly TOOLS = ClaudeStream.SERVER;
   /** CLI가 알린 세션 id의 모양 (파일 이름으로 쓴다) */

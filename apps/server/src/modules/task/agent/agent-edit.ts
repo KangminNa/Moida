@@ -13,7 +13,7 @@ import { TaskKinds } from '../task/task-kinds';
 import { Agent } from './agent';
 import { type CreateAgentInput, UpdateAgentInput } from './agent.input';
 import { AgentRepository } from './agent.repository';
-import { AgentRoster } from './agent-roster';
+import { LeadOnly } from './lead-only';
 
 /**
  * 에이전트 만들기 · 고치기 한 번을 부르는 쪽의 트랜잭션에서 (2026-11-15 C).
@@ -74,32 +74,17 @@ export class AgentEdit {
     const tool = LeasePolicy.serverTool(usable) ?? Engines.preferred();
     const lead = Agent.openLead(this.spaceId, tool, now);
     await agents.save(lead);
-    // 새 공간: 역할 에이전트도 함께 (2026-11-28). 있던 공간은 서버를 켤 때 갖춘다 (AgentService)
-    await new AgentRoster(this.tx, this.spaceId).ensure(lead, now);
+    // 옛 역할 에이전트는 휴지통으로 (2026-12-14 Moda 하나). 있던 공간은 서버를 켤 때도 (AgentService)
+    await new LeadOnly(this.tx, this.spaceId).ensure(lead, now);
     return lead;
   }
 
   /**
-   * 공간의 역할 에이전트 하나 (preset, 작업장 W3e-2 검토). 대표를 먼저 갖춰 새 공간이면 역할 에이전트도 함께 생긴다.
-   * 없으면 (휴지통에 있으면) RuleViolation
-   */
-  /**
-   * 담당을 비워 온 일의 담당 (TaskService.open): 역할이 정해진 종류(agent가 역할 이름, 작업장 W3e-2 room_review)는
-   * 그 역할 에이전트, 대표가 맡는 종류(task-kinds.json의 agent lead)는 대표. 자동 배정은 대표를 고르지 않는다. 아니면 null
+   * 담당을 비워 온 일의 담당 (TaskService.open): 대표가 맡는 종류(task-kinds.json의 agent lead: 검토 · 회고 · 찾기 · 고치기)는
+   * 대표. 에이전트는 Moda 하나다 (2026-12-14). 아니면 null
    */
   async assignee(kind: string, now: Date): Promise<Agent | null> {
-    const role = TaskKinds.roleOf(kind);
-    if (role !== null) return this.role(role, now);
     return TaskKinds.forLead(kind) ? this.lead(now) : null;
-  }
-
-  async role(key: string, now: Date): Promise<Agent> {
-    await this.lead(now);
-    const found = (await new AgentRepository(this.tx).presets(this.spaceId)).find(
-      (a) => a.preset === key,
-    );
-    if (!found) throw new RuleViolation(`역할 에이전트(${key})가 없어요 (서버를 다시 켜면 생겨요)`);
-    return found;
   }
 
   /** 그 에이전트만 잠근다. 러너 · 검토자는 같은 공간의 것만 (없으면 404) */

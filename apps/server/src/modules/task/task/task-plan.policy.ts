@@ -8,7 +8,7 @@ export interface TaskPlanRow {
   why?: string;
   /** 단계의 한 줄 (러너 · 소식이 읽는다). 설계가 있으면 설계에서 만든다 */
   steps: readonly string[];
-  /** 설계의 단계 (2026-12-08): delegate_task의 하위 일은 이 번호(step)를 가리킨다 (DelegationPolicy.assertDesigned) */
+  /** 설계의 단계 (2026-12-08): split의 하위 일은 이 번호(step)를 가리킨다 (DelegationPolicy.assertDesigned) */
   design?: readonly DesignStep[];
   criteria: readonly string[];
   mustNot: readonly string[];

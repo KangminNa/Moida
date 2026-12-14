@@ -185,11 +185,11 @@ export class GoldenQuery extends BaseQuery {
     return row?.id ?? null;
   }
 
-  /** 채점할 검토 에이전트 (멈추지 않은). 없으면 null */
+  /** 채점하는 Moda (멈추지 않은, 2026-12-14 에이전트는 Moda 하나). 없으면 null */
   async reviewerOf(actor: Actor, spaceId: string): Promise<string | null> {
     GoldenQuery.assertSystemOrOwner(actor, spaceId);
     const [row] = await this.sql<{ id: string }[]>`
-      SELECT id FROM task.agents WHERE space_id = ${spaceId} AND preset = 'reviewer'
+      SELECT id FROM task.agents WHERE space_id = ${spaceId} AND lead
         AND deleted_at IS NULL AND status = 'active'`;
     return row?.id ?? null;
   }

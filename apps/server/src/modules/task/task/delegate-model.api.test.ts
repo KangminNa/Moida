@@ -6,7 +6,7 @@ import { DesignPlan } from '../../../testing/design-plan';
 import { Database } from '../../platform';
 
 // 모델 상한 (2026-11-19 사용자 결정): 관리자가 정한 모델이 상한이고, 그 아래 팀의 모델은 맡기는 쪽이 일마다 상한 이하에서
-// 고른다 (delegate_task의 model, 승인 없음). 고른 모델 · 낮춘 모델은 하위 작업의 payload.runtime.model에 실린다.
+// 고른다 (split의 model, 승인 없음). 고른 모델 · 낮춘 모델은 하위 작업의 payload.runtime.model에 실린다.
 // Fable 계열(fable · claude-fable-* · best)은 어디서도 받지 않는다.
 // 위임은 Moda → 역할 에이전트 한 층 (2026-12-08): 낮춘 모델을 받은 에이전트는 다시 맡기지 않는다.
 
@@ -150,17 +150,17 @@ describe('맡길 때 모델 고르기 (상한 = 맡기는 일의 모델)', () =>
     const token = String(job.run_token);
 
     // 상한(sonnet)보다 높게 고르면 거절 · 목록 밖의 이름도 거절
-    const tooHigh = await tool(token, 'delegate_task', {
+    const tooHigh = await tool(token, 'split', {
       subtasks: [order(quick, { model: 'opus' })],
     });
     assert.equal(tooHigh.ok, false);
     assert.match(JSON.stringify(tooHigh.body), /sonnet보다 높은 모델로 맡길 수 없어요/);
-    const unknown = await tool(token, 'delegate_task', {
+    const unknown = await tool(token, 'split', {
       subtasks: [order(quick, { model: 'fable' })],
     });
     assert.equal(unknown.ok, false);
 
-    const delegated = await tool(token, 'delegate_task', {
+    const delegated = await tool(token, 'split', {
       subtasks: [order(quick, { model: 'haiku' }), order(small), order(big)],
     });
     assert.equal(delegated.ok, true, JSON.stringify(delegated.body));
@@ -172,10 +172,10 @@ describe('맡길 때 모델 고르기 (상한 = 맡기는 일의 모델)', () =>
 
     // 위임은 한 층 (2026-12-08): 낮춘 모델을 받은 에이전트는 다시 맡기지 않는다
     const bigToken = String((children.get(String(big.id)) as Json).run_token);
-    const again = await tool(bigToken, 'delegate_task', {
+    const again = await tool(bigToken, 'split', {
       subtasks: [order(quick, { instruction: '떼어 낸 작은 부분을 해 주세요', model: 'haiku' })],
     });
     assert.equal(again.ok, false);
-    assert.match(JSON.stringify(again.body), /맡은 일은 다시 맡기지 않아요/);
+    assert.match(JSON.stringify(again.body), /나눠 받은 일은 다시 나누지 않아요/);
   });
 });

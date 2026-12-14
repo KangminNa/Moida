@@ -166,7 +166,7 @@ describe('회차의 받을 것 (O-3 set_deliver)', () => {
     const head = await agent('조사 팀장');
     const chat = await open('조사해 줘');
     const job = await turnJob(chat.id);
-    await tool(job.run_token, 'delegate_task', {
+    await tool(job.run_token, 'split', {
       subtasks: [
         { request_id: randomUUID(), to_agent_id: head.id, title: '조사', instruction: '조사' },
       ],

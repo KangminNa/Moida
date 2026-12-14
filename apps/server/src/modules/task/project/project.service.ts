@@ -7,14 +7,13 @@ import {
   EntityService,
   Forbidden,
   Idempotency,
-  RuleViolation,
   SettingActor,
   type SettingChangeInput,
   SettingOutcome,
   type Sql,
   type VersionInput,
 } from '../../platform';
-import { AgentRepository } from '../agent/agent.repository';
+import { AgentEdit } from '../agent/agent-edit';
 import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
 import { SettingChanges } from '../setting-change/setting-change.policy';
@@ -40,7 +39,6 @@ export class ProjectService extends EntityService<Project> {
   private static readonly MAP = 'project_map';
   private static readonly HELD = 'project_map_held';
   /** 지도를 만드는 역할 (task/agent-roles.json) */
-  private static readonly ARCHITECT = 'architect';
 
   constructor(
     db: Database,
@@ -87,7 +85,7 @@ export class ProjectService extends EntityService<Project> {
   }
 
   /**
-   * 지도 만들기를 맡긴다 (관리자). 설계 에이전트의 코드 작업을 코드 플러그인이 연다 (task.project.map_requested):
+   * 지도 만들기를 맡긴다 (관리자). Moda의 코드 작업을 코드 플러그인이 연다 (task.project.map_requested):
    * 저장소를 읽고 AGENTS.md를 PR로 올리고 project_map_save로 지도를 남긴다. 같은 requestId는 한 번
    */
   async requestMap(actor: Actor, req: RequestProjectMapInput): Promise<Project> {
@@ -98,10 +96,9 @@ export class ProjectService extends EntityService<Project> {
       const item = await items.lock(spaceId, req.id);
       const once = Idempotency.forActor(tx, actor, req.requestId, ProjectService.MAP);
       if (await once.previous()) return item;
-      const agents = await new AgentRepository(tx).presets(spaceId);
-      const architect = agents.find((a) => a.preset === ProjectService.ARCHITECT);
-      if (!architect) throw new RuleViolation('설계 에이전트가 없어요');
-      item.requestMap(req.requestId, architect.id);
+      // 지도는 Moda가 코드 일로 만든다 (2026-12-14 Moda 하나: 설계 에이전트 대신)
+      const lead = await new AgentEdit(tx, spaceId).lead(new Date());
+      item.requestMap(req.requestId, lead.id);
       await items.save(item);
       await once.remember({ id: item.id });
       return item;

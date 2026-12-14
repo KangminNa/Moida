@@ -2,7 +2,7 @@
 name: moida-find
 description: 관리자가 첫 화면의 검색창에서 찾은 것을 서버 브라우저로 구글 · 네이버 · 유튜브 같은 검색 결과와 원본 페이지를 읽어, 조건에 맞는 것만 카드로 추린다. 러너가 web_find 일을 맡기면 쓴다. browser_read로 읽고 web_find_result로 중간 결과와 마지막 결과를 낸다.
 moida-where: runner
-moida-roles: researcher
+moida-kinds: web_find
 ---
 
 # 찾기: 사람처럼 검색하고, 맞는 것만 추린다

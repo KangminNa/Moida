@@ -5,7 +5,7 @@ import { JobRoute } from './job-route';
 import { Json } from './json';
 import { PromptPack } from './prompt-pack';
 
-// 이 일의 방법 (C4 도구 우선순위, 2026-11-27): 대표가 delegate_task의 route로 정한 것을 서버가 payload.route로 싣는다
+// 이 일의 방법 (C4 도구 우선순위, 2026-11-27): 대표가 split의 route로 정한 것을 서버가 payload.route로 싣는다
 const PACK = PromptPack.read(resolve(__dirname, '../../../skills'));
 
 test('mcp는 공식 MCP만 쓰고 넘어가지 않는다, web은 커넥터를 붙이지 않는다, 없거나 모르는 값이면 단락이 없다', () => {

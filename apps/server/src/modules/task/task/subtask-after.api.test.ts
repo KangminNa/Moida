@@ -155,7 +155,7 @@ describe('앞 단계 뒤에 시작', () => {
   test('앞 일만 먼저 돌고, 끝나면 서버가 뒤 일을 만들어 앞 결과를 넘긴다. 대표는 마지막에 한 번 깬다', async () => {
     const { lead, members, parent, token } = await team(['조사', '정리']);
     const [research, write] = members as [Json, Json];
-    const res = await tool(token, 'delegate_task', {
+    const res = await tool(token, 'split', {
       subtasks: [order(research, 'r1'), order(write, 'w1', { after: ['r1'] })],
     });
     assert.equal(res.ok, true, JSON.stringify(res.body));
@@ -196,7 +196,7 @@ describe('앞 단계 뒤에 시작', () => {
   test('앞 일이 실패하면 뒤 일은 시작하지 않고 대표가 바로 깬다', async () => {
     const { lead, members, parent, token } = await team(['조사', '정리']);
     const [research, write] = members as [Json, Json];
-    const res = await tool(token, 'delegate_task', {
+    const res = await tool(token, 'split', {
       subtasks: [order(research, 'r1'), order(write, 'w1', { after: ['r1'] })],
     });
     assert.equal(res.ok, true, JSON.stringify(res.body));
@@ -216,7 +216,7 @@ describe('거절', () => {
   test('after에 같은 호출의 앞 일이 아닌 것을 적으면 아무것도 만들지 않는다', async () => {
     const { members, parent, token } = await team(['조사', '정리']);
     const [research, write] = members as [Json, Json];
-    const res = await tool(token, 'delegate_task', {
+    const res = await tool(token, 'split', {
       subtasks: [order(research, 'r1', { after: ['w1'] }), order(write, 'w1')],
     });
     assert.equal(res.ok, false);
@@ -239,7 +239,7 @@ describe('거절', () => {
         origins: ['https://after-test.example'],
       }),
     ) as Json;
-    const res = await tool(token, 'delegate_task', {
+    const res = await tool(token, 'split', {
       subtasks: [
         order(write, 'w1'),
         order(browser, 'b1', {

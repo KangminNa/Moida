@@ -57,9 +57,9 @@ export class SettingQuery extends BaseQuery {
     }
     const me = await this.row(agents, { space_id: agent.spaceId, id: agent.agentId });
     if (!me) throw new Forbidden(Actor.AGENT);
-    // 배우기 일 (Moda 2 S4c): 맡은 에이전트(회고 에이전트)는 설정을 제안하지 않는다 (교훈은 propose_lesson.
+    // 배우기 일 (Moda 2 S4c): 맡은 에이전트는 Moda여도 설정을 제안하지 않는다 (교훈은 propose_lesson, 2026-12-14부터 Moda가 맡는다.
     // 앱의 편집 방침 제안은 2026-12-05 S9에 앱과 함께 없앴다)
-    if (!me.lead && Lessons.isLesson(task?.request_id ?? null))
+    if (Lessons.isLesson(task?.request_id ?? null))
       throw new Forbidden(
         Approval.SETTING_CHANGE,
         '이 일에서는 설정을 제안하지 않아요 (교훈은 propose_lesson)',

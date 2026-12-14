@@ -17,7 +17,6 @@ const task = (more: Partial<ClaimTaskRow> = {}): ClaimTaskRow => ({
   kind: 'general',
   fresh_days: null,
   judging: false,
-  preset: null,
   ...more,
 });
 const now = new Date('2026-12-02T00:00:00Z');
@@ -66,10 +65,10 @@ describe('ClaimCheck', () => {
     assert.ok(String(check?.how).length <= 80);
   });
 
-  test('리서치 에이전트의 일반 일은 출처 단락이 꼭 있어야 한다 (검토 · 검증 일은 빼고)', () => {
-    const researcher = task({ preset: 'researcher' });
+  test('자료의 기간을 적어 나눈 조사 일은 출처 단락이 꼭 있어야 한다 (검토 · 검증 일은 빼고)', () => {
+    const researcher = task({ fresh_days: 30 });
     assert.equal(ClaimCheck.judge([], [], researcher, now)?.ok, false);
-    assert.equal(ClaimCheck.judge([], [], task(), now), null, '다른 역할은 검사하지 않는다');
+    assert.equal(ClaimCheck.judge([], [], task(), now), null, '기간이 없는 일은 검사하지 않는다');
     assert.equal(ClaimCheck.required({ ...researcher, judging: true }), false);
     assert.equal(ClaimCheck.required({ ...researcher, kind: 'make' }), false);
   });

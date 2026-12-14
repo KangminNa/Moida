@@ -190,10 +190,25 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
     return this.findLead(spaceId);
   }
 
-  /** 공간의 살아 있는 역할 에이전트 (2026-11-28, AgentRoster가 갖춘다) */
+  /** 공간에 살아 있는 옛 역할 에이전트 (2026-12-14 Moda 하나로 바꾸며 휴지통으로 보낸다, LeadOnly) */
   async presets(spaceId: string): Promise<readonly Agent[]> {
     const live = await this.find({ space_id: spaceId, deleted_at: null }, { order: ['id'] });
-    return live.filter((a) => a.preset !== null);
+    return live.filter((a) => a.preset !== null && !a.lead);
+  }
+
+  /**
+   * 옛 역할 에이전트의 아직 빌려 가지 않은 일(대기 · 기다림)과 스케줄을 Moda에게 넘긴다 (2026-12-14 Moda 하나).
+   * 도는 일(임대를 쥔 일)은 그 에이전트로 끝까지 간다. version을 올려 늦은 쓰기를 막는다
+   */
+  async handOver(spaceId: string, from: readonly string[], to: string): Promise<void> {
+    if (from.length === 0) return;
+    await this.sql`
+      UPDATE task.tasks SET agent_id = ${to}, version = version + 1
+      WHERE space_id = ${spaceId} AND agent_id = ANY(${from as string[]}::uuid[])
+        AND status IN ('queued', 'waiting') AND lease_until IS NULL`;
+    await this.sql`
+      UPDATE task.schedules SET agent_id = ${to}, version = version + 1
+      WHERE space_id = ${spaceId} AND agent_id = ANY(${from as string[]}::uuid[])`;
   }
 
   /** 대표가 있는 공간들 (서버를 켤 때 공간마다 역할 에이전트를 갖춘다) */
@@ -274,14 +289,5 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
       WHERE t.agent_id = ${agentId} AND e.tokens > 0
         AND e.at >= date_trunc('month', ${now}::timestamptz)`;
     return row?.used ?? 0;
-  }
-
-  /** 에이전트마다 지금 쥔 일(대기 · 실행)의 수 (D3, 담당을 비운 위임에서 덜 바쁜 에이전트를 고른다) */
-  async loads(spaceId: string): Promise<ReadonlyMap<string, number>> {
-    const rows = await this.sql<{ agent_id: string; n: number }[]>`
-      SELECT agent_id, count(*)::int AS n FROM task.tasks
-      WHERE space_id = ${spaceId} AND agent_id IS NOT NULL AND status IN ('queued', 'running')
-      GROUP BY agent_id`;
-    return new Map(rows.map((r) => [r.agent_id, r.n]));
   }
 }

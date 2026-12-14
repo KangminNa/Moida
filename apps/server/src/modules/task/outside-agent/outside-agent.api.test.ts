@@ -142,25 +142,25 @@ describe('바깥 에이전트에게 맡기기 (O1)', () => {
     const turn = await turnOf('바깥 에이전트에게 물어봐');
     const token = turn.run_token as string;
 
-    const general = await tool(token, 'delegate_task', {
+    const general = await tool(token, 'split', {
       subtasks: [sub('일반 일', { to_agent_id: duet.agentId })],
     });
     assert.equal(general.ok, false);
     assert.match(general.text, /outside 일만/);
 
-    const loose = await tool(token, 'delegate_task', {
+    const loose = await tool(token, 'split', {
       subtasks: [sub('담당 없는 바깥 일', { kind: 'outside' })],
     });
     assert.equal(loose.ok, false);
     assert.match(loose.text, /바깥 에이전트에게만/);
 
-    const blocked = await tool(token, 'delegate_task', {
+    const blocked = await tool(token, 'split', {
       subtasks: [sub('길 없는 바깥 일', { kind: 'outside', to_agent_id: noPath.agentId })],
     });
     assert.equal(blocked.ok, false);
     assert.match(blocked.text, /브라우저 길이 꺼져/);
 
-    const twice = await tool(token, 'delegate_task', {
+    const twice = await tool(token, 'split', {
       subtasks: [
         sub('바깥 일 하나', { kind: 'outside', to_agent_id: duet.agentId }),
         sub('바깥 일 둘', { kind: 'outside', to_agent_id: duet.agentId }),
@@ -169,7 +169,7 @@ describe('바깥 에이전트에게 맡기기 (O1)', () => {
     assert.equal(twice.ok, false);
     assert.match(twice.text, /하루 한도\(1번\)/);
 
-    const done = await tool(token, 'delegate_task', {
+    const done = await tool(token, 'split', {
       subtasks: [sub('바깥 일', { kind: 'outside', to_agent_id: duet.agentId })],
     });
     assert.equal(done.ok, true, done.text);
@@ -211,7 +211,11 @@ describe('바깥 에이전트에게 맡기기 (O1)', () => {
       );
       const jobs: Json[] =
         (await tool(runner, 'next_jobs', { limit: 10, outside: true })).jobs ?? [];
-      assert.ok(!jobs.some((j) => j.task.id === made.id), '바깥 에이전트가 집지 않는다');
+      // 담당 없는 일은 Moda가 집을 수 있다 (2026-12-14). 바깥 에이전트로는 가지 않는다
+      assert.ok(
+        !jobs.some((j) => j.task.id === made.id && j.agent?.id === duet.agentId),
+        '바깥 에이전트가 집지 않는다',
+      );
     } finally {
       if (paused.length > 0)
         await db.sql`UPDATE task.agents SET status = 'active' WHERE id IN ${db.sql(paused)}`;

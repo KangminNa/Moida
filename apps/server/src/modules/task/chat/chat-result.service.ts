@@ -95,7 +95,7 @@ export class ChatResultService extends BaseService {
       const made = await outputs.uncardedInChat(spaceId, chat.id);
       const turn = await chats.turnState(chat);
       const previous = await chats.previousTurns(chat, spaceId);
-      const reviewer = agents.find((a) => a.id === partner?.reviewerId && !a.deleted) ?? null;
+      const paired = agents.find((a) => a.id === partner?.reviewerId && !a.deleted) ?? null;
       // 받을 것: 대표가 회차에 정한 값, 없으면 대화의 값 (O-3, TurnDeliver)
       const deliver = TurnDeliver.effective(turn.payload, chat.deliver);
       const missing = ChatResult.missing(
@@ -110,12 +110,14 @@ export class ChatResultService extends BaseService {
       const loop = new ProjectRunLoop(tx);
       const run = await loop.runOf(chat);
       const gated = ReviewLoop.gated(items, missing !== null) || service !== null || run !== null;
-      // 검토자: 대표의 검토자 짝, 없으면 멈추지 않은 검토 에이전트. 아무도 없으면 2단계를 하지 못해 통과하지 못한 채 카드로
-      const checker =
-        reviewer ??
-        (gated
-          ? (agents.find((a) => a.preset === 'reviewer' && !a.deleted && !a.paused) ?? null)
-          : null);
+      // 검토자: 대표의 검토자 짝(멈췄으면 2단계 없음), 짝이 없으면 Moda 자신 (2026-12-14 Moda 하나: 다른 엔진으로 일할 러너가 있으면 그 엔진으로, 아래)
+      const checker = partner?.reviewerId
+        ? paired && !paired.paused
+          ? paired
+          : null
+        : gated && partner && !partner.paused && !partner.deleted
+          ? partner
+          : null;
       const before = ReviewLoop.roundsIn(previous);
       const answer = ChatResult.textOf(turn.result);
       const checks = gated ? await chats.turnChecks(chat) : [];

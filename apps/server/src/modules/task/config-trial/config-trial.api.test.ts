@@ -57,7 +57,7 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   db = api.service(Database);
-  // 대화를 열면 대표와 역할 에이전트가 생긴다
+  // 대화를 열면 대표 Moda가 생긴다 (에이전트는 Moda 하나, 2026-12-14)
   ok(
     await api.request('POST', '/api/chats', owner, {
       requestId: randomUUID(),
@@ -66,8 +66,8 @@ before(async () => {
     201,
   );
   const [agent] = await db.sql`
-    SELECT id FROM task.agents WHERE preset = 'writer' AND deleted_at IS NULL LIMIT 1`;
-  assert.ok(agent, '역할 에이전트가 없다');
+    SELECT id FROM task.agents WHERE lead AND deleted_at IS NULL LIMIT 1`;
+  assert.ok(agent, '대표가 없다');
   agentId = String(agent.id);
 });
 
@@ -246,7 +246,7 @@ describe('바깥 스킬 가져오기', () => {
     const draft = ok(
       await api.request('POST', '/api/skill-drafts/import', owner, {
         url: `${base}/skills/tidy/SKILL.md`,
-        roles: ['writer'],
+        roles: ['general'],
       }),
       201,
     );

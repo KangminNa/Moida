@@ -41,7 +41,7 @@ export class TaskRoomQuery extends BaseQuery {
     return room?.siteId ?? null;
   }
 
-  /** delegate_task가 고른 작업들 (G3): 이 공간의 보관하지 않은 작업. 좁힌 범위의 일(바깥 요청)은 다른 작업을 고르지 못한다 */
+  /** split가 고른 작업들 (G3): 이 공간의 보관하지 않은 작업. 좁힌 범위의 일(바깥 요청)은 다른 작업을 고르지 못한다 */
   async assertRooms(actor: Actor, roomIds: readonly string[]): Promise<void> {
     if (roomIds.length === 0) return;
     const spaceId = actor.requireSpace();

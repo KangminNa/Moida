@@ -86,6 +86,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/golden': 403,
   'GET /api/notice-settings': 403,
   'GET /api/notifications': 403,
+  'GET /api/oidc-status': 403,
   'GET /api/outputs': 403,
   'GET /api/outputs/download': 403,
   'GET /api/outputs/:id/file': 403,

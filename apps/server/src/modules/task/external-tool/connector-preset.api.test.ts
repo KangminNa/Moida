@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
 import { Database } from '../../platform';
+import { AgentService } from '../agent/agent.service';
 
 // 추천 커넥터 (C2, 2026-11-28): GET api/external-tools/presets는 저장소의 공식 원격 MCP 목록과 이미 더했는지,
 // POST api/external-tools/presets/:key는 그 칸으로 커넥터를 만들고 지우지 않은 모든 에이전트에게 허락한다 (관리자만)
@@ -102,5 +103,39 @@ describe('추천 커넥터 (C2)', () => {
       version: made.version,
     });
     assert.equal(removed.status, 204, removed.text);
+  });
+  test('옛 역할 에이전트는 서버를 켤 때 휴지통으로, 기다리던 일은 Moda에게 (2026-12-14 Moda 하나)', async () => {
+    if (ok(await api.get('/api/agents/lead', owner)).lead === null)
+      ok(
+        await api.request('POST', '/api/chats', owner, {
+          requestId: randomUUID(),
+          message: '대표를 만드는 첫 대화',
+        }),
+        201,
+      );
+    const lead = ok(await api.get('/api/agents/lead', owner)).lead as Json;
+    const old = ok(
+      await api.request('POST', '/api/agents', owner, {
+        requestId: randomUUID(),
+        name: `옛 작가 ${randomUUID().slice(0, 6)}`,
+        tool: 'claude',
+      }),
+      201,
+    );
+    await db.sql`UPDATE task.agents SET preset = 'writer' WHERE id = ${old.id}`;
+    const waiting = ok(
+      await api.request('POST', '/api/tasks', owner, {
+        requestId: randomUUID(),
+        agentId: old.id,
+        instruction: '기다리던 일',
+      }),
+      201,
+    );
+    await api.service(AgentService).onApplicationBootstrap();
+    const [row] = await db.sql`SELECT deleted_at FROM task.agents WHERE id = ${old.id}`;
+    assert.ok((row as Json).deleted_at, '휴지통으로');
+    const [task] = await db.sql`SELECT agent_id FROM task.tasks WHERE id = ${waiting.id}`;
+    assert.equal((task as Json).agent_id, lead.id, 'Moda에게 넘김');
+    await db.sql`UPDATE task.tasks SET status = 'cancelled' WHERE id = ${waiting.id}`;
   });
 });

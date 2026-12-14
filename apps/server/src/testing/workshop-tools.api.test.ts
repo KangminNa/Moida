@@ -218,7 +218,7 @@ describe('에이전트의 작업 도구 (W1b-3)', () => {
       }),
       201,
     );
-    const delegated = await tool(turn.run_token, 'delegate_task', {
+    const delegated = await tool(turn.run_token, 'split', {
       subtasks: [
         { request_id: 'a', title: '시안', instruction: '시안 하나', to_agent_id: maker.id },
       ],
@@ -347,7 +347,7 @@ describe('에이전트의 작업 도구 (W1b-3)', () => {
       }),
       201,
     );
-    const delegated = await tool(turn.run_token, 'delegate_task', {
+    const delegated = await tool(turn.run_token, 'split', {
       subtasks: [
         { request_id: 'a', title: '살피기', instruction: '살피기', to_agent_id: maker.id },
       ],

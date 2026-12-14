@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
-import { AgentRoles } from '../agent/agent-roles';
 import { ModelTier } from '../agent/model-tier.policy';
 import { Engines } from '../ai/engines';
 import { Decision } from '../decision/decision';
@@ -20,12 +19,12 @@ import { TaskPlanService } from './task-plan.service';
 import type { PlanSetView } from './task-plan.view';
 import { TaskRefs } from './task-refs.policy';
 
-// MCP 도구 delegate_task: 에이전트가 바로 아래 팀에게 하위 작업을 맡긴다 (에이전트 조직, 객체설계 13장).
+// MCP 도구 split: 에이전트가 바로 아래 팀에게 하위 작업을 맡긴다 (에이전트 조직, 객체설계 13장).
 // 작업 토큰으로만 부른다. 누가 어느 작업에서 맡기는지는 입력이 아니라 토큰에서 나온다.
 // 받는 쪽 · 종류 · 한도는 코드가 막고, 무엇을 나눠 누구에게 맡길지는 AI가 정한다.
 @Injectable()
 export class DelegateTaskTool extends BaseTool {
-  readonly name = 'delegate_task';
+  readonly name = 'split';
   readonly scope = Actor.AGENT;
   readonly readOnly = false;
   override readonly idempotent = true;
@@ -44,7 +43,6 @@ export class DelegateTaskTool extends BaseTool {
             },
             to_agent_id: { type: 'string', format: 'uuid' },
             step: { type: 'integer', minimum: 1, maximum: TaskPlan.STEPS_MAX },
-            role: { type: 'string', enum: [...AgentRoles.KEYS] },
             kind: {
               type: 'string',
               enum: [...Task.DELEGABLE],
@@ -142,7 +140,7 @@ export class WaitSubtasksTool extends BaseTool {
 }
 
 // MCP 도구 set_plan (2026-11-20 큰 일은 계획 먼저, 2026-12-08 설계 먼저): 왜 · 단계마다 누가 · 무엇을 · 왜 · 목표와
-// 완료 조건 · 하지 말 것을 한 번 정한다. 맡기기(delegate_task)는 이 설계의 단계 번호로만 한다. 완료 조건은 바꿀 수 없다
+// 완료 조건 · 하지 말 것을 한 번 정한다. 맡기기(split)는 이 설계의 단계 번호로만 한다. 완료 조건은 바꿀 수 없다
 // (진전 없음이 이어지면 단계 · 하지 말 것만 다시, 2026-11-28 진행 장부). 처음 정할 때 완료 조건이 없으면 TaskPlan이 거절한다
 @Injectable()
 export class SetPlanTool extends BaseTool {
@@ -158,7 +156,6 @@ export class SetPlanTool extends BaseTool {
         items: {
           type: 'object',
           properties: {
-            role: { type: 'string', maxLength: 40 },
             what: { type: 'string', maxLength: TaskPlan.LINE_MAX },
             why: { type: 'string', maxLength: TaskPlan.LINE_MAX },
             goal: SetPlanTool.list(TaskPlan.GOAL_MAX),

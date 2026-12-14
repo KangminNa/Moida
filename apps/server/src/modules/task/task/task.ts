@@ -151,7 +151,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
     return new Task(row);
   }
 
-  /** delegate_task의 답: 맡긴 하위 작업들. 위 작업은 하위 작업을 기다린다 */
+  /** split의 답: 맡긴 하위 작업들. 위 작업은 하위 작업을 기다린다 */
   static delegatedView(subtasks: readonly Task[]): DelegatedView {
     const rows = subtasks.map((t) => t.row);
     return new DelegatedView(rows, Task.WAIT_SUBTASKS);
@@ -181,6 +181,11 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   /** 이 종류의 일인가 (연결 확인 · 웹 로그인처럼 종류마다 다른 처리) */
   is(kind: TaskKind): boolean {
     return this.row.kind === kind;
+  }
+
+  /** 일 종류 (스킬을 종류마다 고를 때, 2026-12-14) */
+  get kind(): string {
+    return this.row.kind;
   }
 
   /** 에이전트 없이 러너가 바로 도는 일인가 (연결 확인, 웹 로그인, 세션 노트, 커넥터 확인) */
@@ -252,9 +257,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
    * 웹 로그인의 다음 모습: 러너가 찾은 로그인 주소(TaskSignin.withUrl) · 사람이 붙여 넣은 코드(withCode, 암호화한 값,
    * 러너가 가져갈 때까지만 둔다). 도는 웹 로그인에만
    */
-  signin(
-    next: (payload: Readonly<Record<string, unknown>>) => Record<string, unknown> | null,
-  ): void {
+  signin(next: (p: Readonly<Record<string, unknown>>) => Record<string, unknown> | null): void {
     this.assertSigninRunning();
     this.putSignin(next(this.payload));
   }
@@ -361,7 +364,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   }
 
   /**
-   * 하위 작업을 기다린다: running → waiting(subtasks). 맡겼을 때(delegate_task)와 더 기다릴 때(wait_subtasks).
+   * 하위 작업을 기다린다: running → waiting(subtasks). 맡겼을 때(split)와 더 기다릴 때(wait_subtasks).
    * until: 기한 (SubtaskWait, 지나면 다 끝나지 않아도 깨운다). 임대는 결재 대기처럼 남은 시간까지 둔다:
    * 러너는 진행 보고의 답으로 AI를 끄고 제출하지 않는다.
    */
@@ -571,7 +574,7 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
       this.row,
       this.skill,
       this.revisionNote,
-      TaskKinds.jobAgent(this.row.kind, agent),
+      TaskKinds.jobAgent(this.row.kind, this.row.depth, agent),
       runToken,
       roster.members(DelegationPolicy.mayDelegate(this.row) ? agent : null),
       children.map((c) => c.resultView(roster.nameOf(c.row.agent_id))),
@@ -604,9 +607,8 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   private resultView(agentName: string | null): JobSubtaskResultView {
     const text = this.result?.text;
     // 대표의 답을 기다리는 일은 결과 글 대신 그 질문을 싣는다 (waiting: lead, LeadTalk)
-    const answer =
-      typeof text === 'string' && text !== '' ? text : LeadTalk.questionOf(this.payload);
-    return new JobSubtaskResultView(this.row, agentName, answer, this.failure);
+    const said = typeof text === 'string' && text !== '' ? text : LeadTalk.questionOf(this.payload);
+    return new JobSubtaskResultView(this.row, agentName, said, this.failure);
   }
 
   /** 커넥터 확인(tool_check)이면 확인할 도구, 아니면 null */

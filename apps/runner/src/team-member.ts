@@ -2,7 +2,7 @@ import type { Json } from './json';
 import type { PromptPack } from './prompt-pack';
 
 /**
- * 대표가 일을 맡길 수 있는 에이전트 한 명 (위임, 팀은 2026-11-21에 없앴다). 서버가 계산한 에이전트 정보(D1, 2026-11-17)를 함께 받는다:
+ * 나누기에서 보이는 에이전트 한 명 (Moda 자신이나 바깥 에이전트, 2026-12-14 Moda 하나). 서버가 계산한 에이전트 정보(D1, 2026-11-17)를 함께 받는다:
  * 쥔 일 수 · 최근 7일의 끝냄 · 실패 · 고쳐 달라 · 반려 수 · AI 도구 · 커넥터 · 성적표
  */
 export class TeamMember {
@@ -12,7 +12,7 @@ export class TeamMember {
     readonly role: string,
     readonly status: string,
     readonly kinds: readonly string[],
-    /** 정해진 러너(관리자의 컴퓨터일 수 있음)에서만 일한다: 그 컴퓨터의 폴더를 읽는 일은 이 팀원에게 */
+    /** 정해진 러너(관리자의 컴퓨터일 수 있음)에서만 일한다 */
     readonly bound = false,
     readonly tool = '',
     /** 대기 · 실행 · 기다림인 작업 수 */
@@ -25,8 +25,6 @@ export class TeamMember {
     readonly connectors: readonly string[] = [],
     /** 최근 30일 성적표 한 줄 (2026-11-20, 예: "첫 판정 통과 3/4 · 평균 고친 횟수 0.25"). 판정 · 결정이 없으면 null */
     readonly score: string | null = null,
-    /** 역할 에이전트의 열쇠 (delegate_task의 role, 2026-11-28). 예전 에이전트는 null */
-    readonly preset: string | null = null,
     /** 엔진별 최근 30일 한 줄 (2026-11-28 대표가 엔진을 고른다, 예: "gemini(지금 가능) 끝냄 3 · 실패 0 · 고쳐 달라 1 · 일 하나에 토큰 1200 · 12분"). 없으면 null */
     readonly engines: string | null = null,
   ) {}
@@ -47,7 +45,6 @@ export class TeamMember {
       recent.number('revised'),
       raw.texts('connectors'),
       TeamMember.scoreLine(raw.child('scorecard')),
-      raw.optionalText('preset'),
       TeamMember.engineLine(raw.list('engines')),
     );
   }
@@ -106,7 +103,6 @@ export class TeamMember {
     return prompts.fill('member', {
       name: this.name,
       id: this.agentId,
-      preset: this.preset,
       role: this.role.split('\n')[0]?.trim() ?? '',
       kinds: this.kinds.join(', '),
       tool: this.tool,

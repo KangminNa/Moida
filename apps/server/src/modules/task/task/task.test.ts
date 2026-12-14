@@ -12,7 +12,7 @@ import { TaskKinds } from './task-kinds';
 import { TaskStates } from './task-states.policy';
 import { TeamRoster } from './team-roster';
 
-/** 위임 입력 하나 (delegate_task의 subtasks 한 줄). 참조는 넘기지 않는다 */
+/** 위임 입력 하나 (split의 subtasks 한 줄). 참조는 넘기지 않는다 */
 function subtaskOrder(
   fields: SubtaskOrder['fields'],
   paths: string[] | null,

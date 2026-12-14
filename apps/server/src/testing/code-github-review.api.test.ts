@@ -227,10 +227,6 @@ before(async () => {
       201,
     ).id,
   );
-  // 같은 공간의 앞 시험이 역할 에이전트를 멈춰 두었을 수 있다: 코드 검토 에이전트는 켜 둔다
-  const { agents } = ok(await api.get('/api/agents', owner)) as { agents: Json[] };
-  for (const a of agents.filter((x) => x.preset === 'code-reviewer' && x.status === 'paused'))
-    ok(await api.request('POST', `/api/agents/${a.id}/resume`, owner, { version: a.version }));
 });
 after(async () => {
   await forge.stop();

@@ -111,8 +111,7 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   db = api.service(Database);
-  // 검토자 에이전트가 이 일을 맡으니 멈추지 않는다 (pauseGateReviewer를 쓰지 않는다). 앞 파일이 멈췄으면 깨운다
-  await db.sql`UPDATE task.agents SET status = 'active' WHERE preset = 'reviewer' AND deleted_at IS NULL`;
+  // Moda가 이 일을 맡는다 (pauseGateReviewer를 쓰지 않는다, 에이전트는 Moda 하나 2026-12-14)
   worker = api.service(OutboxWorker);
   job = api.service(ReviewJob);
   const { version } = (await api.get('/api/space')).json() as { version: number };
@@ -161,10 +160,10 @@ describe('검토 먼저 (W3e-2)', () => {
     assert.equal(opened.state, 'open');
     const review = await jobOf((j) => j.task.payload.reviewId === opened.id);
     assert.equal(review.task.kind, 'room_review');
-    const [agent] = await db.sql<{ preset: string | null }[]>`
-      SELECT a.preset FROM task.tasks t JOIN task.agents a ON a.id = t.agent_id
+    const [agent] = await db.sql<{ lead: boolean }[]>`
+      SELECT a.lead FROM task.tasks t JOIN task.agents a ON a.id = t.agent_id
       WHERE t.id = ${review.task.id}`;
-    assert.equal(agent?.preset, 'reviewer', '검토자 에이전트가 맡는다');
+    assert.equal(agent?.lead, true, 'Moda가 맡는다');
     assert.equal(ok(await api.get(`/api/rooms/${r.id}`, owner)).review.today, 1);
 
     // 교정 없이 고칠 것은 안 된다

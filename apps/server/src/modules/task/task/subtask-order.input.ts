@@ -1,5 +1,4 @@
 import { BaseRequest, InvalidRequest, type RequestFields } from '../../platform';
-import { AgentRoles } from '../agent/agent-roles';
 import type { TaskNew } from '../task.tables';
 import { TaskBrief, type TaskBriefPayload } from './task-brief.policy';
 import type { TaskRefs } from './task-refs.policy';
@@ -7,7 +6,7 @@ import type { TaskRefs } from './task-refs.policy';
 /** 대상의 판(target_version) 위쪽 끝 (Postgres integer) */
 const VERSION_MAX = 2_147_483_647;
 
-/** delegate_task의 하위 작업 하나. 받는 에이전트와 일의 뜻(종류, 권한)은 Task.subtask가 검사한다 */
+/** split의 하위 작업 하나. 받는 에이전트와 일의 뜻(종류, 권한)은 Task.subtask가 검사한다 */
 export class SubtaskOrder extends BaseRequest {
   /** 모양만 넉넉히 막는다. 개수 · 길이 · 위 작업 안인지는 도메인(CodeScope)이 본다 */
   private static readonly PATHS_SHAPE = 40;
@@ -21,10 +20,8 @@ export class SubtaskOrder extends BaseRequest {
 
   private constructor(
     readonly requestId: string,
-    /** 받는 에이전트. 비우면 서버가 덜 바쁜 에이전트를 고른다 (D3, DelegationPolicy.assign → assigned) */
+    /** 받는 에이전트: 바깥 에이전트(O1)에게만 적는다. 비우면 Moda 자신 (2026-12-14, DelegationPolicy.assign → assigned) */
     readonly toAgentId: string | null,
-    /** 맡을 역할 에이전트 (agent-roles.json의 열쇠, 2026-11-28). 있으면 to_agent_id보다 먼저 그 역할 에이전트에게 (DelegationPolicy.assign) */
-    readonly role: string | null,
     /** MCP 입력은 칸 이름 그대로다. 대상의 판(base_version)만 target_version으로 받는다 */
     readonly fields: Omit<TaskNew, 'id' | 'space_id'>,
     /** code 일의 고칠 수 있는 곳 (위 code 작업의 경로 안). 다른 일에는 없다 */
@@ -112,10 +109,10 @@ export class SubtaskOrder extends BaseRequest {
 
   static from(f: RequestFields, raw: unknown): SubtaskOrder {
     const targetKind = f.optionalText('target_kind', 40);
+    SubtaskOrder.noRole(f.optionalText('role', 40));
     return new SubtaskOrder(
       f.requestId('request_id'),
       f.optionalText('to_agent_id', 36) === null ? null : f.uuid('to_agent_id'),
-      SubtaskOrder.roleOf(f.optionalText('role', 40)),
       {
         kind: f.optionalText('kind', 100) ?? 'general',
         title: f.text('title', 200),
@@ -141,10 +138,12 @@ export class SubtaskOrder extends BaseRequest {
     );
   }
 
-  private static roleOf(role: string | null): string | null {
-    if (role !== null && !AgentRoles.KEYS.includes(role))
-      throw new InvalidRequest(new Map([['role', `${AgentRoles.KEYS.join(' · ')} 중 하나예요`]]));
-    return role;
+  /** 역할은 없다 (2026-12-14 Moda 하나): 옛 모양의 role을 보내면 까닭과 함께 거절한다 */
+  private static noRole(role: string | null): void {
+    if (role !== null)
+      throw new InvalidRequest(
+        new Map([['role', '역할 에이전트는 없어요. 나눠 띄운 Moda가 직접 해요 (role 없이)']]),
+      );
   }
 
   private static routeOf(route: string | null): string | null {

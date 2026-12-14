@@ -9,7 +9,7 @@ export type TaskBriefPayload = {
   freshDays?: number;
 };
 
-// 지시서 (Moda 2 S4a, docs/운영.md 4장 "목표 · 완료 조건 · 받을 것 형식 · 쓸 도구 · 하지 말 것"): delegate_task의 하위 작업마다
+// 지시서 (Moda 2 S4a, docs/운영.md 4장 "목표 · 완료 조건 · 받을 것 형식 · 쓸 도구 · 하지 말 것"): split의 하위 작업마다
 // 선택 칸 goal · done_when · must_not · tools · fresh_days를 받아 payload.brief로 둔다 (받을 것은 지금처럼 deliver). 상태 없음.
 // 러너가 틀 brief로 그리고, 검증 일(SubtaskVerify)은 done_when을 그대로 기준으로, 출처 검사(ClaimCheck)는 fresh_days를 기간으로 쓴다.
 // 칸은 모두 선택이다: 작은 일까지 칸을 채우느라 느려지지 않게 (대표 지시문이 큰 일에서 채우라고 한다)
@@ -23,7 +23,7 @@ export class TaskBrief {
   static readonly TOOL_MAX = 60;
   static readonly FRESH_MAX = 3650;
 
-  /** delegate_task 하위 작업의 칸에서. 아무 칸도 없으면 null */
+  /** split 하위 작업의 칸에서. 아무 칸도 없으면 null */
   static read(f: RequestFields): TaskBriefPayload | null {
     const goal = f.optionalText('goal', TaskBrief.GOAL_MAX)?.trim();
     const doneWhen = TaskBrief.lines(

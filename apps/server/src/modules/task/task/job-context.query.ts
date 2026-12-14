@@ -82,10 +82,10 @@ export class JobContextQuery extends BaseQuery {
     // 일감 (P3): 이 일이 가리키는 열린 일감 (단계 · 완료 조건)
     if (agent) view.withWorkItem(await this.workItems.forJob(actor, task.id));
     view.withRoom(place?.room ?? null);
-    // 역할마다 스킬을 키운다 (2026-11-28): 에이전트가 더 고를 스킬 (자기 역할 것을 점수순으로 먼저, 대표는 맡기기만 해서 뺀다)
-    if (agent && !agent.lead)
+    // 일 종류마다 스킬을 키운다 (2026-11-28, 2026-12-14 역할 대신 종류): 더 고를 스킬 (그 종류의 것을 점수순으로 먼저)
+    if (agent)
       view.withSkillChoices(
-        await this.skillUses.forJob(actor, task.spaceId, agent.preset, task.skill),
+        await this.skillUses.forJob(actor, task.spaceId, task.kind, task.skill),
       );
     // 외부 도구 (2차 7단계): 이 에이전트에게 허락한 것만, 토큰은 여기서 풀려 이 일과 함께만 나간다.
     // 커넥터를 견주는 일(P7)이면 그 커넥터 하나를 더한다

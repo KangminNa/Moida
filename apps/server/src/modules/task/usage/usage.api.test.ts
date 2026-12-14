@@ -473,23 +473,30 @@ describe('쉬기', () => {
   test('담당 없는 일은 쉬지 않는 첫 에이전트가 맡는다', async () => {
     const held = await newAgent({ fiveHourLimit: 10 });
     await spent(held, 10, '1 hour');
-    const free = await newAgent();
+    await newAgent();
     const task = await newTask(null);
 
     assert.deepEqual(await lease(), [task.id]);
-    assert.equal((await getTask(task.id)).agentId, free.id);
+    assert.notEqual((await getTask(task.id)).agentId, held.id, '쉬는 에이전트는 맡지 않는다');
   });
 
   test('모두 쉬면 담당 없는 일도 대기열에 남는다', async () => {
     const held = await newAgent({ fiveHourLimit: 10 });
     await spent(held, 10, '1 hour');
-    const task = await newTask(null);
+    // 담당 없는 일은 Moda가 맡는다 (2026-12-14): Moda도 쉬게 한다
+    await db.sql`UPDATE task.agents SET status = 'paused' WHERE lead`;
+    try {
+      const task = await newTask(null);
 
-    assert.deepEqual(await lease(), []);
+      assert.deepEqual(await lease(), []);
 
-    const after = await getTask(task.id);
-    assert.equal(after.status, 'queued');
-    assert.equal(after.agentId, null);
+      const after = await getTask(task.id);
+      assert.equal(after.status, 'queued');
+      assert.equal(after.agentId, null);
+      ok(await api.request('POST', `/api/tasks/${task.id}/cancel`, owner, await getTask(task.id)));
+    } finally {
+      await db.sql`UPDATE task.agents SET status = 'active' WHERE lead`;
+    }
   });
 
   test('한 달 한도는 그대로 멈추고 결재를 올린다', async () => {

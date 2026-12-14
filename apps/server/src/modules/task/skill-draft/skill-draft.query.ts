@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, Database } from '../../platform';
-import { AgentRoles } from '../agent/agent-roles';
 import { RepoSkillGateway } from '../skill/repo-skill.gateway';
 import { SkillPilot } from '../skill/skill-pilot.policy';
 import { TaskScore } from '../task/task-score.policy';
@@ -34,7 +33,7 @@ export class SkillDraftQuery extends BaseQuery {
          ORDER BY decided_at DESC LIMIT ${SkillDraftQuery.DECIDED_MAX})
       )
       SELECT d.*, t.title AS task_title, t.status AS task_status,
-        g.name AS agent_name, g.preset AS agent_role, r.hash AS active_hash, r.note AS active_note,
+        g.name AS agent_name, t.kind AS agent_role, r.hash AS active_hash, r.note AS active_note,
         ${TaskScore.sentBack(this.sql, 'd.task_id')} AS sent_back
       FROM picked d
       LEFT JOIN task.tasks t ON t.id = d.task_id
@@ -53,7 +52,7 @@ export class SkillDraftQuery extends BaseQuery {
           r,
           warnings,
           r.status === 'open' && now !== r.base_hash,
-          AgentRoles.find(r.agent_role)?.name ?? null,
+          r.agent_role ?? null,
           SkillPilot.ownerNeeded({
             writes: r.action === SkillDraft.WRITE,
             warnings,

@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { Actor, BaseQuery, NotFound, RuleViolation, SettingActor } from '../../platform';
+import {
+  Actor,
+  AgentActor,
+  BaseQuery,
+  NotFound,
+  RuleViolation,
+  SettingActor,
+} from '../../platform';
 import { TaskBrief, type TaskBriefPayload } from '../task/task-brief.policy';
 import type { WorkItemRow, WorkItemSpecRow } from '../task.tables';
 import type { WorkItemIdInput } from './work-item.input';
@@ -29,20 +36,25 @@ export class WorkItemSpecQuery extends BaseQuery {
     return new WorkItemSpecListView(rows);
   }
 
-  /** work_item_spec은 Moda 에이전트(대표)만 쓴다: 핵심 설계를 하위 에이전트에게 넘기지 않는다 (D29) */
+  /**
+   * work_item_spec은 Moda 에이전트(대표)의 맨 위 일만 쓴다: 핵심 설계를 나눈 일에 넘기지 않는다 (D29).
+   * 나눠 띄운 Moda(위 작업이 있는 일, 2026-12-14)도 쓰지 못한다
+   */
   async assertLead(actor: Actor): Promise<void> {
     actor.assertCan(Actor.AGENT);
-    const [agent] = await this.sql<{ lead: boolean }[]>`
-      SELECT lead FROM task.agents
-      WHERE space_id = ${actor.requireSpace()} AND id = ${actor.id} AND deleted_at IS NULL`;
-    if (!agent?.lead)
+    const { taskId } = AgentActor.require(actor);
+    const [agent] = await this.sql<{ lead: boolean; split: boolean }[]>`
+      SELECT a.lead, t.parent_id IS NOT NULL AS split FROM task.agents a
+      JOIN task.tasks t ON t.id = ${taskId} AND t.space_id = a.space_id
+      WHERE a.space_id = ${actor.requireSpace()} AND a.id = ${actor.id} AND a.deleted_at IS NULL`;
+    if (!agent?.lead || agent.split)
       throw new RuleViolation(
         '설계서는 Moda 에이전트가 직접 써요: 막히면 ask_lead로 물어요',
       ).because('lead_only');
   }
 
   /**
-   * 위임 전 (delegate_task): 고른 일감(P3)은 이 공간의 열린 일감이어야 하고 (물려받는 일감은 위 작업이 이미 본 것),
+   * 위임 전 (split): 고른 일감(P3)은 이 공간의 열린 일감이어야 하고 (물려받는 일감은 위 작업이 이미 본 것),
    * 코드 · 만들기 일에 완료 조건이 없으면 brief_required (TaskBrief.assertRequired),
    * 코드 일이 가리키는 일감(고른 것, 없으면 위 작업의 것)이 설계 단계를 거치는데
    * 개발 이후 단계이고 설계서가 없으면 spec_required (WorkItemSpecs.assertReady)

@@ -82,7 +82,7 @@ async function mapJob(made: Json, requestId = randomUUID()): Promise<Json> {
     if (jobs.length === 0) break;
   }
   const rows = await api.service(Database).sql`
-    SELECT t.status, t.kind, t.title, a.preset, a.status AS agent_status, a.tool, t.wait_reason
+    SELECT t.status, t.kind, t.title, a.lead, a.status AS agent_status, a.tool, t.wait_reason
     FROM task.tasks t LEFT JOIN task.agents a ON a.id = t.agent_id
     ORDER BY t.created_at DESC LIMIT 4`;
   throw new Error(`지도 만들기 일을 빌리지 못했어요: ${JSON.stringify(rows)}`);
@@ -111,7 +111,7 @@ before(async () => {
       values: { apiUrl: forge.url },
     }),
   );
-  // 역할 에이전트(설계 에이전트)는 대표를 만들 때 함께 생긴다
+  // 지도 만들기는 Moda가 맡는다: 대표를 만든다 (2026-12-14 Moda 하나)
   ok(
     await api.request('POST', '/api/chats', owner, {
       requestId: randomUUID(),
@@ -119,9 +119,6 @@ before(async () => {
     }),
     201,
   );
-  // 다른 테스트 파일이 설계 에이전트를 멈춰 두었어도 일을 빌릴 수 있게
-  await api.service(Database).sql`
-    UPDATE task.agents SET status = 'active' WHERE preset = 'architect' AND deleted_at IS NULL`;
   // 다른 테스트 파일이 남긴 열린 일이 칸의 자리 · 저장소를 쥐고 있지 않게
   await api.service(Database).sql`
     UPDATE task.tasks SET status = 'cancelled', lease_until = NULL, wait_reason = NULL, wait_until = NULL
@@ -179,9 +176,8 @@ describe('프로젝트 지도 만들기 (P2)', () => {
       [made.id, '', []],
       '지도가 비어도 코드 작업은 그 저장소의 프로젝트를 받는다',
     );
-    const agents = ok(await api.get('/api/agents', owner)).agents as Json[];
-    const architect = agents.find((a) => a.preset === 'architect') as Json;
-    assert.equal(job.agent.id, architect.id);
+    const lead = ok(await api.get('/api/agents/lead', owner)).lead as Json;
+    assert.equal(job.agent.id, lead.id, 'Moda가 맡는다');
 
     // 같은 requestId로 다시 맡겨도 일은 하나
     const again = await api.request('POST', `/api/projects/${made.id}/map`, owner, { requestId });

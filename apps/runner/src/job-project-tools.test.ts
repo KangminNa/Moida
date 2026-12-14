@@ -34,7 +34,7 @@ test('Moda: 파일 없이 목록만, 맡기라고 그린다. 빈 목록이면 �
   const tools = JobProjectTools.from(Json.of({ project_tools: [{ ...TOOL, files: null }] }));
   assert.ok(tools);
   assert.equal(tools.unpacks, false);
-  assert.match(tools.part(PACK), /delegate_task/);
+  assert.match(tools.part(PACK), /split/);
   assert.equal(JobProjectTools.from(Json.of({ project_tools: [] })), null);
   assert.equal(JobProjectTools.from(Json.of({})), null);
 });

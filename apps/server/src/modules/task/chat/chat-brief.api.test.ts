@@ -135,7 +135,7 @@ describe('목표 확인 질문', () => {
     });
     assert.match(await refused(turn.run_token, 'ask_brief', BRIEF), /이미 물었어요/);
     assert.match(
-      await refused(turn.run_token, 'delegate_task', {
+      await refused(turn.run_token, 'split', {
         subtasks: [
           {
             request_id: randomUUID(),
@@ -179,7 +179,7 @@ describe('목표 확인 질문', () => {
     );
     const answered = await turnOf(chat.id, 2);
     assert.match(await refused(answered.run_token, 'ask_brief', BRIEF), /질문에 답한 회차/);
-    await tool(answered.run_token, 'delegate_task', {
+    await tool(answered.run_token, 'split', {
       subtasks: [
         {
           request_id: randomUUID(),

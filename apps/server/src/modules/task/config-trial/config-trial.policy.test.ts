@@ -15,17 +15,17 @@ const trial = (over: Partial<ConfigTrialRow>): ConfigTrialRow =>
     id: '11111111-1111-7111-8111-111111111111',
     kind: 'tool_text',
     agent_id: null,
-    candidate: 'delegate_task@3',
+    candidate: 'split@3',
     ...over,
   }) as ConfigTrialRow;
 
 describe('ConfigTrials 도구 설명', () => {
   test('후보는 "<도구>@<버전>"만 읽는다', () => {
-    assert.deepEqual(ConfigTrials.toolText('delegate_task@3'), {
-      tool: 'delegate_task',
+    assert.deepEqual(ConfigTrials.toolText('split@3'), {
+      tool: 'split',
       revision: 3,
     });
-    for (const bad of ['delegate_task', 'delegate_task@0', 'Delegate@1', '@1', 'a@1@2', 'a@x'])
+    for (const bad of ['split', 'split@0', 'Delegate@1', '@1', 'a@1@2', 'a@x'])
       assert.equal(ConfigTrials.toolText(bad), null, bad);
   });
 
@@ -43,7 +43,7 @@ describe('ConfigTrials 도구 설명', () => {
       id: trial({}).id,
       arm: ConfigTrials.PILOT,
       kind: 'tool_text',
-      candidate: 'delegate_task@3',
+      candidate: 'split@3',
     });
     assert.equal(marked.runtime, undefined, '도구 설명은 runtime을 바꾸지 않는다');
     assert.equal(
@@ -63,7 +63,7 @@ describe('ConfigTrial.propose 도구 설명', () => {
   const fields = (over: Record<string, unknown>) => ({
     kind: 'tool_text',
     agentId: null,
-    candidate: 'delegate_task@2',
+    candidate: 'split@2',
     reason: '',
     costMargin: null,
     ...over,
@@ -78,7 +78,7 @@ describe('ConfigTrial.propose 도구 설명', () => {
   test('에이전트를 붙이거나 모양이 틀리면 막는다', () => {
     assert.throws(() => ConfigTrial.propose('s', fields({ agentId: 'a' }), 'owner', null, now));
     assert.throws(() =>
-      ConfigTrial.propose('s', fields({ candidate: 'delegate_task' }), 'owner', null, now),
+      ConfigTrial.propose('s', fields({ candidate: 'split' }), 'owner', null, now),
     );
   });
 });

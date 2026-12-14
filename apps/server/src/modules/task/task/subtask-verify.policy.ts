@@ -19,7 +19,7 @@ export type VerifyStep =
   | { kind: 'none' };
 
 /**
- * 검증 루프 (L2, 2026-11-27, 기획서 결정 2026-11-17 "검증 루프"): 대표가 delegate_task의 verify로 고른 하위 작업은
+ * 검증 루프 (L2, 2026-11-27, 기획서 결정 2026-11-17 "검증 루프"): 대표가 split의 verify로 고른 하위 작업은
  * 끝나면 다른 에이전트(검토자 짝 → 다른 AI 도구 → 다른 에이전트)이 검증하고, 판정(ChatReview와 같은 JSON)이 fix면
  * 같은 에이전트에게 고칠 것을 들려 다시 맡긴다. ROUND_MAX번까지, 점수가 오르지 않으면 멈춘다. 끝나면 대표가 모두를 받는다.
  * 같은 모델의 자기 검증은 같은 실수를 놓쳐서 검증은 맡은 에이전트가 아닌 쪽이 한다. 검증할 에이전트가 없으면 검증 없이 넘긴다
@@ -104,13 +104,22 @@ export class SubtaskVerify {
     };
   }
 
-  /** 검증할 에이전트: 맡은 에이전트의 검토자 짝 → 다른 AI 도구의 에이전트 → 다른 에이전트. 대표 · 지운 · 멈춘 에이전트는 빼고 */
+  /**
+   * 검증할 에이전트: 맡은 에이전트의 검토자 짝 → 다른 AI 도구의 에이전트 → 다른 에이전트 → Moda 자신 (2026-12-14 Moda 하나:
+   * 같은 엔진이면 SubtaskService가 다른 엔진으로 돌린다). 지운 · 멈춘 에이전트는 빼고
+   */
   static pickVerifier(workerId: string | null, org: readonly Member[]): Member | null {
-    const usable = org.filter((a) => !a.lead && !a.deleted && !a.paused && a.id !== workerId);
+    const live = org.filter((a) => !a.deleted && !a.paused);
+    const usable = live.filter((a) => !a.lead && a.id !== workerId);
     const worker = org.find((a) => a.id === workerId) ?? null;
     const pair = worker?.reviewerId ? usable.find((a) => a.id === worker.reviewerId) : undefined;
     if (pair) return pair;
-    return usable.find((a) => worker !== null && a.tool !== worker.tool) ?? usable[0] ?? null;
+    return (
+      usable.find((a) => worker !== null && a.tool !== worker.tool) ??
+      usable[0] ??
+      live.find((a) => a.lead) ??
+      null
+    );
   }
 
   private static payloadOf(row: VerifyRow): Record<string, unknown> {

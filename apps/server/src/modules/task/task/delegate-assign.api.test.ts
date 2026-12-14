@@ -6,10 +6,9 @@ import { DesignPlan } from '../../../testing/design-plan';
 import { Database, OutboxWorker, SystemActor } from '../../platform';
 import { ChatUpdateService } from '../chat/chat-update.service';
 
-// D3 (2026-11-28): delegate_task의 to_agent_id를 비우면 서버가 맡을 수 있는 에이전트 가운데 지금 쥔 일(대기 · 실행)이
-// 가장 적은 에이전트를 고른다. 대화의 일이 하위 작업을 기다리기 시작하면 나눠 맡긴 계획이 판단 소식(decision.planned)으로 남는다.
-// 역할 에이전트 (2026-11-28): role이 있으면 그 역할 에이전트에게, 둘 다 비우면 그 종류를 맡는 역할 에이전트 가운데 덜 바쁜 쪽,
-// 그 역할 에이전트가 모두 멈췄으면 다른 에이전트 가운데서. 모르는 역할은 400, 역할이 받지 않는 종류는 거절
+// 나누기 (2026-12-14 Moda 하나): split의 to_agent_id를 비우면 서버가 Moda 자신을 하나 더 띄워 맡긴다 (나눈 것들은 나란히 돈다).
+// to_agent_id를 적으면 그 에이전트(바깥 에이전트 등)에게. role은 없다 (400). 대화의 일이 하위 작업을 기다리기 시작하면
+// 나눠 맡긴 계획이 판단 소식(decision.planned)으로 남는다
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 테스트 (모양은 assert가 본다)
 type Json = Record<string, any>;
@@ -23,8 +22,8 @@ let busy: Json;
 let idle: Json;
 /** 이 파일 동안 멈춰 둔 다른 에이전트 (끝나면 되돌린다) */
 let paused: string[] = [];
-/** 역할 에이전트의 id (열쇠 → id) */
-let presets: Map<string, string>;
+/** 대표 Moda의 id */
+let leadId: string;
 
 function ok(res: ApiResult, status = 200): Json {
   assert.equal(res.status, status, res.text);
@@ -92,15 +91,13 @@ before(async () => {
   );
   busy = await newWorker('바쁜 에이전트');
   idle = await newWorker('한가한 에이전트');
-  // 대화를 열면 대표와 역할 에이전트가 생긴다 (AgentEdit.lead → AgentRoster)
+  // 대화를 열면 대표가 생긴다 (AgentEdit.lead). 옛 역할 에이전트는 없다 (LeadOnly)
   await turnOf('대표 만들기');
-  presets = new Map(
-    (
-      await db.sql`SELECT preset, id FROM task.agents WHERE preset IS NOT NULL AND deleted_at IS NULL`
-    ).map((r) => [String(r.preset), String(r.id)]),
-  );
-  assert.equal(presets.size, 12, '역할 에이전트 열둘');
-  // 앞 파일이 만든 에이전트 · 역할 에이전트는 이 파일 동안 멈춘다: 두 에이전트 사이에서만 고르게 (역할 에이전트는 테스트마다 켠다)
+  leadId = String((ok(await api.get('/api/agents/lead', owner)).lead as Json).id);
+  const [left] = await db.sql`
+    SELECT count(*)::int AS n FROM task.agents WHERE preset IS NOT NULL AND NOT lead AND deleted_at IS NULL`;
+  assert.equal(left?.n, 0, '역할 에이전트 없음');
+  // 앞 파일이 만든 에이전트는 이 파일 동안 멈춘다
   paused = (
     await db.sql`
       UPDATE task.agents SET status = 'paused'
@@ -123,8 +120,15 @@ beforeEach(async () => {
     WHERE status IN ('queued', 'running', 'waiting')`;
 });
 
-describe('담당 없이 맡기기 · 계획 판단 (D3)', () => {
-  test('덜 바쁜 에이전트부터 고르고, 대화에 나눠 맡긴 계획이 판단으로 남는다', async () => {
+describe('나누기 (2026-12-14 Moda 하나)', () => {
+  const sub = (title: string, more: Json = {}) => ({
+    request_id: title,
+    title,
+    instruction: `${title}를 해 주세요`,
+    ...more,
+  });
+
+  test('to_agent_id를 비우면 모두 Moda 자신에게, 대화에 나눠 맡긴 계획이 판단으로 남는다', async () => {
     const chat = ok(
       await api.request('POST', '/api/chats', owner, {
         requestId: randomUUID(),
@@ -135,38 +139,16 @@ describe('담당 없이 맡기기 · 계획 판단 (D3)', () => {
     const jobs: Json[] = (await tool(runner, 'next_jobs', { limit: 5 })).jobs ?? [];
     const turn = jobs.find((j) => j.task.payload.chat?.chatId === chat.id) as Json;
     assert.ok(turn, '회차를 빌리지 못했다');
-    // 바쁜 에이전트는 대기 중인 일 하나를 쥐고 있다
-    ok(
-      await api.request('POST', '/api/tasks', owner, {
-        requestId: randomUUID(),
-        agentId: busy.id,
-        kind: 'general',
-        title: '먼저 맡은 일',
-        instruction: '기다리는 일',
-      }),
-      201,
-    );
-    const sub = (title: string, more: Json = {}) => ({
-      request_id: title,
-      title,
-      instruction: `${title}를 해 주세요`,
-      ...more,
-    });
-    const delegated = await tool(turn.run_token, 'delegate_task', {
+    const delegated = await tool(turn.run_token, 'split', {
       subtasks: [sub('숙소'), sub('교통'), sub('일정', { after: ['숙소'] })],
     });
     assert.equal(delegated.ok, true, delegated.text);
-    const made = await db.sql`
-      SELECT title, agent_id FROM task.tasks WHERE parent_id = ${turn.task.id} ORDER BY title`;
-    const agentOf = (title: string) => String(made.find((t) => t.title === title)?.agent_id);
-    assert.equal(agentOf('숙소'), idle.id, '쥔 일이 적은 에이전트가 먼저');
-    assert.notEqual(agentOf('교통'), agentOf('숙소'), '같은 호출에서 맡긴 것도 센다');
+    const made = await agentsOf(turn.task.id);
+    assert.equal(made.get('숙소'), leadId);
+    assert.equal(made.get('교통'), leadId, '나눈 것도 Moda');
     const [held] = await db.sql`SELECT payload FROM task.tasks WHERE id = ${turn.task.id}`;
     const later = (held as Json).payload.afterOrders[0].order;
-    assert.ok(
-      [busy.id, idle.id].includes(later.to_agent_id),
-      '앞 단계 뒤의 일도 지금 고른 에이전트',
-    );
+    assert.equal(later.to_agent_id, leadId, '앞 단계 뒤의 일도 Moda');
 
     await drain();
     const room = ok(await api.get(`/api/chats/${chat.id}`, owner));
@@ -174,7 +156,6 @@ describe('담당 없이 맡기기 · 계획 판단 (D3)', () => {
     assert.equal(plans.length, 1, JSON.stringify(room.news));
     const [plan] = plans;
     assert.equal(plan.text, '일 3개를 나눠 맡김');
-    assert.equal(plan.decision.step, '나눠 맡기기');
     assert.deepEqual(
       // 같은 때 만든 하위 작업끼리의 순서는 정해져 있지 않다
       plan.decision.plan.map((p: Json) => [p.title, p.after]).sort(),
@@ -184,7 +165,6 @@ describe('담당 없이 맡기기 · 계획 판단 (D3)', () => {
         ['일정', true],
       ],
     );
-    assert.match(plan.decision.chosen, new RegExp(`숙소 → ${idle.name}`));
 
     // 같은 이벤트를 다시 받아도 계획 판단은 하나
     await api.service(ChatUpdateService).notePlan(new SystemActor(), turn.task.id);
@@ -196,93 +176,26 @@ describe('담당 없이 맡기기 · 계획 판단 (D3)', () => {
     );
   });
 
-  test('고를 에이전트가 없으면 거절한다', async () => {
-    const chat = ok(
-      await api.request('POST', '/api/chats', owner, {
-        requestId: randomUUID(),
-        message: '혼자 해 줘',
-      }),
-      201,
-    );
-    const jobs: Json[] = (await tool(runner, 'next_jobs', { limit: 5 })).jobs ?? [];
-    const turn = jobs.find((j) => j.task.payload.chat?.chatId === chat.id) as Json;
-    await db.sql`UPDATE task.agents SET status = 'paused' WHERE id IN (${busy.id}, ${idle.id})`;
-    try {
-      const refused = await tool(turn.run_token, 'delegate_task', {
-        subtasks: [{ request_id: 'a', title: '일', instruction: '해 주세요' }],
-      });
-      assert.equal(refused.ok, false);
-      assert.match(refused.text, /맡을 수 있는 에이전트가 없어요/);
-    } finally {
-      await db.sql`UPDATE task.agents SET status = 'active' WHERE id IN (${busy.id}, ${idle.id})`;
-    }
-  });
-});
-
-describe('역할로 맡기기 (2026-11-28)', () => {
-  const sub = (title: string, more: Json = {}) => ({
-    request_id: title,
-    title,
-    instruction: `${title}를 해 주세요`,
-    ...more,
-  });
-  /** 그 역할 에이전트만 잠깐 켠다 */
-  async function withActive(keys: string[], work: () => Promise<void>): Promise<void> {
-    const ids = keys.map((k) => presets.get(k) as string);
-    await db.sql`UPDATE task.agents SET status = 'active' WHERE id IN ${db.sql(ids)}`;
-    try {
-      await work();
-    } finally {
-      await db.sql`UPDATE task.agents SET status = 'paused' WHERE id IN ${db.sql(ids)}`;
-    }
-  }
-
-  test('role을 고르면 그 역할 에이전트에게, 둘 다 비우면 그 종류를 맡는 역할 에이전트에게', async () => {
-    await withActive(['writer', 'researcher', 'planner'], async () => {
-      const turn = await turnOf('역할로 나눠 줘');
-      const delegated = await tool(turn.run_token, 'delegate_task', {
-        subtasks: [
-          sub('계획', { role: 'planner' }),
-          sub('초안', { role: 'writer' }),
-          sub('조사'),
-          // role이 to_agent_id보다 먼저
-          sub('비교', { role: 'researcher', to_agent_id: idle.id }),
-        ],
-      });
-      assert.equal(delegated.ok, true, delegated.text);
-      const made = await agentsOf(turn.task.id);
-      assert.equal(made.get('계획'), presets.get('planner'));
-      assert.equal(made.get('초안'), presets.get('writer'));
-      assert.equal(made.get('조사'), presets.get('researcher'), 'general의 기본은 리서처');
-      assert.equal(made.get('비교'), presets.get('researcher'));
-    });
-  });
-
-  test('to_agent_id만 적으면 그 에이전트, 역할 에이전트가 모두 멈췄으면 다른 에이전트 가운데서', async () => {
+  test('to_agent_id를 적으면 그 에이전트에게', async () => {
     const turn = await turnOf('정해서 맡겨 줘');
-    const delegated = await tool(turn.run_token, 'delegate_task', {
-      subtasks: [sub('지정', { to_agent_id: busy.id }), sub('아무나')],
+    const delegated = await tool(turn.run_token, 'split', {
+      subtasks: [sub('지정', { to_agent_id: busy.id }), sub('나눔')],
     });
     assert.equal(delegated.ok, true, delegated.text);
     const made = await agentsOf(turn.task.id);
     assert.equal(made.get('지정'), busy.id);
-    assert.equal(made.get('아무나'), idle.id, '리서치 에이전트가 멈춰 덜 바쁜 에이전트');
+    assert.equal(made.get('나눔'), leadId);
   });
 
-  test('모르는 역할은 400, 역할이 받지 않는 종류는 거절한다', async () => {
+  test('role은 400, 없앤 종류는 거절한다', async () => {
     const turn = await turnOf('틀리게 맡겨 줘');
-    const unknown = await tool(turn.run_token, 'delegate_task', {
-      subtasks: [sub('일', { role: 'boss' })],
+    const unknown = await tool(turn.run_token, 'split', {
+      subtasks: [sub('일', { role: 'writer' })],
     });
     assert.equal(unknown.ok, false);
     assert.match(unknown.text, /role/);
-    const wrong = await tool(turn.run_token, 'delegate_task', {
-      subtasks: [sub('코드', { role: 'writer', kind: 'make', done_when: ['시안이 나온다'] })],
-    });
-    assert.equal(wrong.ok, false);
-    assert.match(wrong.text, /글쓰기 에이전트에게는 general 일만 맡겨요/);
     // 없앤 종류(draft_post, 작업장 W4a에 지움)는 맡기지 못한다
-    const closed = await tool(turn.run_token, 'delegate_task', {
+    const closed = await tool(turn.run_token, 'split', {
       subtasks: [sub('초안', { kind: 'draft_post' })],
     });
     assert.equal(closed.ok, false);

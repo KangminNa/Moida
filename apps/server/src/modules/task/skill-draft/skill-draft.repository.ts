@@ -46,11 +46,11 @@ export class SkillDraftRepository extends TableRepository<SkillDraftRow, SkillDr
     return row ?? null;
   }
 
-  /** 스킬 시험을 맡을 검토 에이전트 (멈추지 않은 역할 에이전트 reviewer). 없으면 null */
+  /** 스킬 시험을 맡을 Moda (멈추지 않은, 2026-12-14 에이전트는 Moda 하나). 없으면 null */
   async checkerOf(spaceId: string): Promise<string | null> {
     const [row] = await this.sql<{ id: string }[]>`
       SELECT id FROM task.agents
-      WHERE space_id = ${spaceId} AND preset = 'reviewer' AND status = 'active' AND deleted_at IS NULL
+      WHERE space_id = ${spaceId} AND lead AND status = 'active' AND deleted_at IS NULL
       LIMIT 1`;
     return row?.id ?? null;
   }

@@ -9,7 +9,7 @@ export class NarrowScope {
     'room_comment',
     'room_brief',
     // 맡기기 · 계획 · 진행
-    'delegate_task',
+    'split',
     'wait_subtasks',
     'ask_lead',
     'reply_worker',

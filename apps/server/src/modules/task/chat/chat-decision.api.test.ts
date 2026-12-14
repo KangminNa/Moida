@@ -117,7 +117,7 @@ describe('중간 판단 알림', () => {
       201,
     );
     const turn = await turnOf(chat.id, 1);
-    await tool(turn.run_token, 'delegate_task', {
+    await tool(turn.run_token, 'split', {
       subtasks: [
         {
           request_id: randomUUID(),

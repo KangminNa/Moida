@@ -584,7 +584,8 @@ describe('일 요청 이벤트', () => {
     assert.deepEqual(job.target, { kind: 'output', id: targetId, version: 2 });
   });
 
-  test('담당을 정하지 않은 일은 가장 먼저 만든 움직이는 에이전트가 맡는다', async () => {
+  test('담당을 정하지 않은 일은 Moda가 맡는다', async () => {
+    await leadAgent();
     const task = await newTask(null);
     assert.equal(task.agentId, null);
     const job = await take();
@@ -594,7 +595,7 @@ describe('일 요청 이벤트', () => {
 });
 
 describe('일의 종류와 권한', () => {
-  /** 대표 말고 모두 쉬게 한다. 이 테스트의 에이전트만 일을 맡게 (대표는 담당 없는 일을 맡지 않는다) */
+  /** Moda 말고 모두 쉬게 한다. 담당 없는 일은 Moda가, 담당을 정한 일은 그 에이전트가 맡는다 */
   beforeEach(async () => {
     await db.sql`UPDATE task.agents SET status = 'paused' WHERE NOT lead`;
   });
@@ -605,9 +606,9 @@ describe('일의 종류와 권한', () => {
     return body.jobs as Json[];
   };
 
-  test('모든 에이전트가 전체 읽기를 가져 담당 없는 일을 가장 먼저 만든 움직이는 에이전트가 맡는다 (2026-11-21)', async () => {
+  test('모든 에이전트가 전체 읽기를 가지고, 담당 없는 일은 Moda가 맡는다 (2026-12-14)', async () => {
+    const lead = await leadAgent();
     const first = await newAgent();
-    await newAgent();
     assert.equal((await scopesOf(first)).includes('read_all'), true);
     assert.equal(
       (await scopesOf(first)).includes('tidy'),
@@ -619,9 +620,9 @@ describe('일의 종류와 권한', () => {
     const [job, ...rest] = await next();
     assert.equal(rest.length, 0);
     assert.equal((job?.task as Json | undefined)?.id, tidy.id);
-    assert.equal((job?.agent as Json | undefined)?.id, first.id);
+    assert.equal((job?.agent as Json | undefined)?.id, lead.id);
     assert.equal(job?.skill, 'moida-work');
-    assert.equal((await getTask(tidy.id)).agentId, first.id);
+    assert.equal((await getTask(tidy.id)).agentId, lead.id);
   });
 
   test('담당으로 정한 에이전트가 맡는다: 먼저 만든 에이전트를 건너뛴다', async () => {
@@ -633,26 +634,31 @@ describe('일의 종류와 권한', () => {
     assert.equal((job?.agent as Json | undefined)?.id, chosen.id);
   });
 
-  test('맡을 에이전트가 없으면 대기열에 남고(대표는 고르지 않는다), 에이전트가 생기면 그 에이전트가 맡는다', async () => {
-    await leadAgent();
-    // 대표를 처음 갖추면 역할 에이전트도 함께 생긴다 (2026-11-28). 대표만 움직이는 상태를 만들려고 다시 쉬게 한다
-    await db.sql`UPDATE task.agents SET status = 'paused' WHERE NOT lead`;
+  test('Moda가 멈춰 있으면 담당 없는 일은 대기열에 남고, 다시 움직이면 Moda가 맡는다', async () => {
+    const lead = await leadAgent();
+    const paused = ok(
+      await api.request('POST', `/api/agents/${lead.id}/pause`, owner, { version: lead.version }),
+    );
     const task = await newTask(null, { instruction: '정리해 주세요' });
-    assert.equal((await next()).length, 0);
+    assert.equal((await next()).length, 0, '다른 에이전트는 담당 없는 일을 맡지 않는다');
     assert.equal((await getTask(task.id)).status, 'queued', '빌렸다가 돌려주지 않는다');
     assert.equal((await getTask(task.id)).attempts, 0);
 
-    const able = await newAgent();
+    ok(
+      await api.request('POST', `/api/agents/${lead.id}/resume`, owner, {
+        version: paused.version,
+      }),
+    );
     const [job] = await next();
     assert.equal((job?.task as Json | undefined)?.id, task.id);
-    assert.equal((job?.agent as Json | undefined)?.id, able.id);
-    assert.equal((await getTask(task.id)).agentId, able.id);
+    assert.equal((job?.agent as Json | undefined)?.id, lead.id);
+    assert.equal((await getTask(task.id)).agentId, lead.id);
   });
 
   test('멈춘 에이전트는 맡지 않는다', async () => {
     const able = await newAgent();
     ok(await api.request('POST', `/api/agents/${able.id}/pause`, owner, { version: able.version }));
-    const task = await newTask(null, { instruction: '정리해 주세요' });
+    const task = await newTask(able, { instruction: '정리해 주세요' });
     assert.equal((await next()).length, 0);
     assert.equal((await getTask(task.id)).status, 'queued');
   });
@@ -946,7 +952,7 @@ describe('작업 토큰', () => {
       'basket_get',
       'list_outputs',
       'request_approval',
-      'delegate_task',
+      'split',
       'wait_subtasks',
       'ask_lead',
       'reply_worker',
@@ -1225,8 +1231,8 @@ describe('위임', () => {
     );
     assert.equal(
       (job.team as Json[]).some((m) => m.agent_id === lead.id),
-      false,
-      '대표 자신은 에이전트 목록에 없다',
+      true,
+      'Moda 자신도 목록에 있다: 자기를 나눠 띄운다 (2026-12-14)',
     );
     assert.deepEqual(job.subtask_results, []);
     assert.equal(job.rounds_left, 3);
@@ -1239,7 +1245,7 @@ describe('위임', () => {
       }),
       order('tidy', tidier, { kind: 'general' }),
     ];
-    const delegated = await tool(job.run_token, 'delegate_task', { subtasks });
+    const delegated = await tool(job.run_token, 'split', { subtasks });
     assert.equal(delegated.ok, true, JSON.stringify(delegated.body));
     assert.equal(delegated.body.waiting, 'subtasks');
     const made = delegated.body.subtasks as Json[];
@@ -1251,7 +1257,7 @@ describe('위임', () => {
       ],
     );
     // 응답을 놓쳐 다시 보내도 하위 작업은 그대로 둘이다
-    const again = await tool(job.run_token, 'delegate_task', { subtasks });
+    const again = await tool(job.run_token, 'split', { subtasks });
     assert.deepEqual(
       (again.body.subtasks as Json[]).map((m) => m.task_id),
       made.map((m) => m.task_id),
@@ -1355,7 +1361,7 @@ describe('위임', () => {
     assert.equal(done.body.status, 'done');
   });
 
-  test('지운 에이전트 · 대표 자신 · 없는 에이전트에게는 forbidden, 맡길 수 없는 종류는 rule_violation, 기다리는 중이면 conflict', async () => {
+  test('지운 에이전트 · 없는 에이전트에게는 forbidden, 맡길 수 없는 종류는 rule_violation, 기다리는 중이면 conflict', async () => {
     const { lead, writer } = await team();
     const gone = await newAgent({ name: '지운 에이전트' });
     ok(
@@ -1366,26 +1372,25 @@ describe('위임', () => {
 
     for (const [label, to] of [
       ['지운 에이전트', gone],
-      ['대표 자신', lead],
       ['없는 에이전트', { id: randomUUID(), name: '없는 에이전트' }],
     ] as const) {
-      const refused = await tool(job.run_token, 'delegate_task', { subtasks: [order('x', to)] });
+      const refused = await tool(job.run_token, 'split', { subtasks: [order('x', to)] });
       assert.equal(refused.ok, false, label);
       assert.equal(refused.body.code, 'forbidden', label);
     }
-    const cannot = await tool(job.run_token, 'delegate_task', {
+    const cannot = await tool(job.run_token, 'split', {
       subtasks: [order('y', writer, { kind: 'ai_test' })],
     });
     assert.equal(cannot.body.code, 'rule_violation', '에이전트 없는 일은 맡기지 못한다');
-    const tooMany = await tool(job.run_token, 'delegate_task', {
+    const tooMany = await tool(job.run_token, 'split', {
       subtasks: ['1', '2', '3', '4', '5', '6'].map((id) => order(id, writer)),
     });
     assert.equal(tooMany.body.code, 'rule_violation', '한 번에 5개까지');
-    const longShape = await tool(job.run_token, 'delegate_task', {
+    const longShape = await tool(job.run_token, 'split', {
       subtasks: [order('v', writer, { deliver: '가'.repeat(301) })],
     });
     assert.equal(longShape.body.code, 'invalid_request', '받을 것은 300자까지');
-    const badRoute = await tool(job.run_token, 'delegate_task', {
+    const badRoute = await tool(job.run_token, 'split', {
       subtasks: [order('r', writer, { route: 'browser' })],
     });
     assert.equal(
@@ -1394,9 +1399,9 @@ describe('위임', () => {
       '방법은 mcp · web만 (브라우저는 kind browse)',
     );
 
-    const once = await tool(job.run_token, 'delegate_task', { subtasks: [order('z', writer)] });
+    const once = await tool(job.run_token, 'split', { subtasks: [order('z', writer)] });
     assert.equal(once.ok, true, JSON.stringify(once.body));
-    const twice = await tool(job.run_token, 'delegate_task', { subtasks: [order('w', writer)] });
+    const twice = await tool(job.run_token, 'split', { subtasks: [order('w', writer)] });
     assert.equal(twice.body.code, 'conflict', '하위 작업을 기다리는 중');
     const approval = await askApproval(job.run_token);
     assert.equal(approval.ok, false, '하위 작업을 기다리는 중에는 결재도 올리지 못한다');
@@ -1406,18 +1411,18 @@ describe('위임', () => {
     const { writer, tidier } = await team();
     await newTask(writer, { kind: 'general' });
     const job = await take();
-    assert.ok((await toolNames(job.run_token)).includes('delegate_task'));
-    const refused = await tool(job.run_token, 'delegate_task', {
+    assert.ok((await toolNames(job.run_token)).includes('split'));
+    const refused = await tool(job.run_token, 'split', {
       subtasks: [order('a', writer)],
     });
     assert.equal(refused.body.code, 'forbidden');
-    assert.match(JSON.stringify(refused.body), /자기 자신/);
-    const sent = await tool(job.run_token, 'delegate_task', {
+    assert.match(JSON.stringify(refused.body), /나누기는 Moda 자신에게/);
+    const sent = await tool(job.run_token, 'split', {
       subtasks: [order('b', tidier)],
     });
     assert.equal(sent.ok, true, JSON.stringify(sent.body));
-    assert.equal((await toolNames(runner)).includes('delegate_task'), false);
-    assert.equal((await toolNames(laptop)).includes('delegate_task'), false);
+    assert.equal((await toolNames(runner)).includes('split'), false);
+    assert.equal((await toolNames(laptop)).includes('split'), false);
   });
 
   test('위 작업을 취소하면 끝나지 않은 아래 작업도 함께 취소되고 기다리던 결재도 닫힌다', async () => {
@@ -1425,7 +1430,7 @@ describe('위임', () => {
     const parent = await newTask(lead, { kind: 'general' });
     const job = await take();
     const made = (
-      await tool(job.run_token, 'delegate_task', {
+      await tool(job.run_token, 'split', {
         subtasks: [order('a', writer), order('b', tidier)],
       })
     ).body.subtasks as Json[];

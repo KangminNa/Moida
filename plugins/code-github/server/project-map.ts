@@ -16,7 +16,7 @@ const MAP_PATHS = ['AGENTS.md'] as const;
 
 /**
  * 프로젝트 지도 만들기 (docs/운영.md 13.2 P2): 관리자가 프로젝트 화면에서 맡기면 코어가 task.project.map_requested를 남기고,
- * 여기서 그 프로젝트의 저장소로 설계 에이전트의 코드 작업을 연다 (고칠 곳은 AGENTS.md 하나, payload.code.map).
+ * 여기서 그 프로젝트의 저장소로 Moda의 코드 작업을 연다 (고칠 곳은 AGENTS.md 하나, payload.code.map).
  * 올리기 · PR · 머지 승인은 다른 코드 작업과 같다. 저장소가 없거나 보관했으면 아무것도 열지 않는다. 같은 요청은 작업 하나
  */
 export class MapRequested extends Command<MapInput> {
