@@ -127,3 +127,18 @@ describe('되돌림 한도 (StageCheck.retriesFor)', () => {
     assert.equal(hard.asRetried().advisory, false);
   });
 });
+
+describe('칸에서 돌릴 수 없는 검사 (코드 78, 2026-12-14)', () => {
+  test('떨어진 것으로 세지 않고 돌릴 수 없음으로 적는다. 되돌리지 않는다', () => {
+    const check = StageCheck.ofStep('pnpm run test', step(78, 'docker가 없어요'), redactor);
+    assert.equal(check.ok, true);
+    assert.equal(check.skipped, true);
+    assert.equal(check.how, '돌릴 수 없음 (칸 환경)');
+    assert.equal(StageCheck.retriesFor([check]), 0);
+  });
+  test('다른 코드는 그대로 떨어진다', () => {
+    const check = StageCheck.ofStep('pnpm run test', step(1, ''), redactor);
+    assert.equal(check.ok, false);
+    assert.equal(check.skipped, false);
+  });
+});

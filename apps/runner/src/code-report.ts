@@ -74,6 +74,17 @@ export class CodeReport {
     return lines.join('\n');
   }
 
+  /** 떨어진 검사가 남았으면 PR을 열지 않는 까닭과 출력 끝부분 (보기 검사 · 칸에서 돌릴 수 없던 것은 빼고). 없으면 null */
+  red(): string | null {
+    const red = this.checks.filter((c) => !c.ok && !c.advisory);
+    if (red.length === 0) return null;
+    const names = red.map((c) => c.name).join(', ');
+    return [
+      `검사가 떨어져 PR을 열지 않았어요 (${this.spec.branch}에는 올렸어요): ${names}`,
+      ...red.map((c) => `--- ${c.name}의 끝부분 ---\n${CodeReport.tail(c.tail)}`),
+    ].join('\n');
+  }
+
   /** 머지 결재의 메모 */
   approvalNote(url: string): string {
     const failed = this.checks.filter((c) => !c.ok).map((c) => c.name);
@@ -81,9 +92,16 @@ export class CodeReport {
       this.checks.length === 0
         ? '검사 명령 없음'
         : failed.length === 0
-          ? `검사 ${this.checks.length}개 통과`
+          ? CodeReport.passed(this.checks)
           : `실패한 검사: ${failed.join(', ')}`;
     return [`PR: ${url}`, checked, 'GitHub에서 리뷰 · 머지한 뒤 승인해 주세요.'].join('\n');
+  }
+
+  /** 통과한 검사 수 (칸에서 돌릴 수 없던 것은 따로) */
+  static passed(checks: readonly StageCheck[]): string {
+    const skipped = checks.filter((c) => c.skipped).length;
+    const ran = `검사 ${checks.length - skipped}개 통과`;
+    return skipped === 0 ? ran : `${ran} · 칸에서 돌릴 수 없음 ${skipped}개`;
   }
 
   /** 보이는 만큼의 파일과 나머지 수 */

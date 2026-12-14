@@ -147,7 +147,8 @@ export class RepoStack {
       typecheck: script('typecheck', 'type-check'),
       build: script('build'),
       test: script('test'),
-      lint: script('lint', 'check'),
+      // check가 있으면 저장소의 검사 묶음으로 보고 먼저 고른다 (2026-12-14: Moida의 lint는 Biome뿐이고 check가 경계 · 구조 검사까지)
+      lint: script('check', 'lint'),
       run: script('dev', 'start'),
     };
     for (const [name, line] of Object.entries(found))

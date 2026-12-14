@@ -87,10 +87,11 @@ export class HookSteps {
         signal: options.signal,
       });
       if (out.aborted) return { checks, aborted: true };
-      const kind = out.ok ? RunEvent.RESULT : RunEvent.ERROR;
-      options.note(new RunEvent(kind, `검사 ${step.name}: ${out.how}`, 0));
-      checks.push(StageCheck.ofStep(step.name, out, options.redactor));
-      if (!out.ok && options.stopOnFail) break;
+      const check = StageCheck.ofStep(step.name, out, options.redactor);
+      const kind = check.ok ? RunEvent.RESULT : RunEvent.ERROR;
+      options.note(new RunEvent(kind, `검사 ${step.name}: ${check.how}`, 0));
+      checks.push(check);
+      if (!check.ok && options.stopOnFail) break;
     }
     return { checks, aborted: false };
   }

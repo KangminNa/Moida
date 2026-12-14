@@ -20,6 +20,12 @@ export class StageCheck {
   private static readonly SUMMARY_MAX = 2_000;
   /** 검사 · 훅에 떨어졌을 때 같은 자리에서 AI에게 되돌리는 횟수 (P5, 최대 2번: 고치지 못하는 일에 구독을 계속 쓰지 않게) */
   private static readonly CHECK_RETRIES = 2;
+  /**
+   * 칸에서 돌릴 수 없는 검사가 알리는 끝 코드 (sysexits의 EX_CONFIG, 2026-12-14): 떨어진 것으로 세지 않고
+   * "돌릴 수 없음"으로 적는다. 예: Moida의 pnpm test는 docker가 없는 칸에서 이 코드로 끝난다
+   */
+  static readonly CANNOT_RUN = 78;
+  static readonly CANNOT_RUN_HOW = '돌릴 수 없음 (칸 환경)';
   /** 보기 검사(advisory)만 떨어졌을 때는 한 번만 (2026-12-04: 일을 실패로 끝내지 않는 검사에 사용량을 더 쓰지 않게) */
   private static readonly ADVICE_RETRIES = 1;
 
@@ -51,7 +57,14 @@ export class StageCheck {
   static ofStep(command: string, out: StepOutput, redactor: Redactor): StageCheck {
     const lines = redactor.clean(out.tail).trim().split('\n');
     const tail = lines.slice(-StageCheck.TAIL_LINES).join('\n').slice(-StageCheck.TAIL_MAX);
+    if (out.code === StageCheck.CANNOT_RUN && !out.timedOut && !out.aborted)
+      return new StageCheck(command, true, StageCheck.CANNOT_RUN_HOW, tail);
     return new StageCheck(command, out.ok, out.how, tail);
+  }
+
+  /** 칸에서 돌릴 수 없어 건너뛴 검사 (떨어진 것이 아니다) */
+  get skipped(): boolean {
+    return this.how === StageCheck.CANNOT_RUN_HOW;
   }
 
   /** AI에게 한 번 더 맡긴 뒤의 검사로 */

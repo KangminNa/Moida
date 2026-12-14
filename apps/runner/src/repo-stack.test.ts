@@ -36,6 +36,15 @@ test('node: 패키지 매니저는 packageManager → 잠금 파일, 명령은 s
     run: 'pnpm run dev',
   });
   assert.deepEqual(found.hosts, ['registry.npmjs.org']);
+  // lint와 check가 둘 다 있으면 check (저장소의 검사 묶음, 2026-12-14)
+  const both = RepoStack.of(
+    files({
+      'package.json': JSON.stringify({
+        scripts: { lint: 'biome check .', check: 'pnpm lint && tsc' },
+      }),
+    }),
+  );
+  assert.equal(both.commands.lint, 'npm run check');
 
   const npm = RepoStack.of(
     files({ 'package.json': '{"scripts":{"test":""}}', 'package-lock.json': '' }),
