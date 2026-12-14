@@ -39,7 +39,7 @@ async function drain(): Promise<void> {
 }
 
 /** 글쓰기 에이전트의 일 하나가 공개를 올리고, 관리자가 메모와 함께 수정 요청한다 */
-async function revise(note: string, action = 'sns.post.send'): Promise<string> {
+async function revise(note: string, action = 'sns.post.publish'): Promise<string> {
   const made = ok(
     await api.request('POST', '/api/tasks', owner, {
       requestId: randomUUID(),
@@ -115,7 +115,7 @@ before(async () => {
       requestId: randomUUID(),
       name: `글쓰기 ${randomUUID().slice(0, 6)}`,
       tool: 'claude',
-      approvalActions: ['sns.post.send', 'browser.site.login'],
+      approvalActions: ['sns.post.publish', 'browser.site.login'],
     }),
     201,
   );

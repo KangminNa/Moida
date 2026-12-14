@@ -35,6 +35,8 @@ export class AgentSavedView {
       turnMinutes: r.turn_minutes,
       turnTokens: r.turn_tokens,
       turnRuns: r.turn_runs,
+      /** 자동 모드 (대표만, 2026-12-14): Moda가 프리셋 MCP · 읽기 API 붙이기도 승인한다 */
+      autoApprove: r.auto_approve,
       status: r.status,
       /** 휴지통에 넣은 때. null이면 쓰는 에이전트 */
       deletedAt: r.deleted_at?.toISOString() ?? null,

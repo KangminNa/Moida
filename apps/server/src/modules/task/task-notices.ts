@@ -1,5 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
 import { NoticeCatalog, NoticeKind } from '../platform';
+import { ApprovalBrief } from './approval/approval-brief.policy';
 import { ModaApprove } from './approval/moda-approve.policy';
 
 // task가 알리는 것 (7단계). 무엇을 알릴지는 알리는 모듈이 정하고 platform의 NoticeCatalog에 등록한다.
@@ -25,6 +26,8 @@ export class TaskNotices implements OnModuleInit {
   static readonly CONFIG_TRIAL = 'task.config_trial.decided';
   /** Moda가 대화에서 프로젝트에 저장소를 이음 (2026-12-07, ProjectRepoLink가 같은 트랜잭션에서 Notices.post로, 기록만) */
   static readonly REPO_LINKED = 'task.project.repo_linked';
+  /** 자동 모드의 Moda가 붙이기를 승인함 (2026-12-14, ModaApprove.AUTO_NOTE, 즉시). 끄기는 승인 › Moda가 승인한 것에서 */
+  static readonly AUTO_APPROVED = 'task.approval.moda_auto';
   private static readonly APPROVAL_ENDED = [
     'task.approval.granted',
     'task.approval.rejected',
@@ -72,6 +75,26 @@ export class TaskNotices implements OnModuleInit {
               },
         )
         .settledOn(TaskNotices.APPROVAL_ENDED, (e) => `approval:${e.data.approvalId}`),
+    );
+    this.catalog.define(
+      new NoticeKind(TaskNotices.AUTO_APPROVED, 'Moda의 자동 승인', NoticeKind.IMMEDIATE).from(
+        ['task.approval.granted'],
+        (e) =>
+          e.data.note !== ModaApprove.AUTO_NOTE
+            ? null
+            : {
+                title: ModaApprove.AUTO_NOTE,
+                body: ApprovalBrief.of({
+                  action: String(e.data.action),
+                  target_kind: String(e.data.targetKind ?? ''),
+                  note: null,
+                  status: 'approved',
+                }).what.slice(0, TaskNotices.BODY_MAX),
+                link: '/admin/approvals?status=moda',
+                group_key: `approval-auto:${e.data.approvalId}`,
+                data: { approvalId: e.data.approvalId },
+              },
+      ),
     );
     this.catalog.define(
       new NoticeKind(TaskNotices.FAILED, '작업 실패', NoticeKind.IMMEDIATE).from(

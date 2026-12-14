@@ -1,4 +1,4 @@
-import { BaseRequest } from '../../platform';
+import { BaseRequest, type RequestFields } from '../../platform';
 import type { ApprovalRow } from '../task.tables';
 
 // 결재 입력의 모양. REST(콘솔)는 camelCase, MCP(에이전트)는 다른 도구처럼 snake_case로 받는다.
@@ -47,8 +47,17 @@ export class ListApprovalsInput extends BaseRequest {
     readonly status: string | null,
     /** 앞 응답의 next */
     readonly cursor: string | null,
+    /** by=moda: Moda가 승인한 것만 (2026-12-14, 자동 모드의 기록). 대화의 결재도 싣는다 */
+    readonly byModa: boolean,
   ) {
     super();
+  }
+
+  /** by 칸: 비면 모두, moda면 Moda가 승인한 것. 다른 값은 틀린 칸 */
+  private static byOf(f: RequestFields): boolean {
+    const by = f.optionalText('by', 20);
+    if (by !== null && by !== '' && by !== 'moda') f.reject('by', 'moda만 받아요');
+    return by === 'moda';
   }
 
   static from(raw: unknown): ListApprovalsInput {
@@ -58,6 +67,7 @@ export class ListApprovalsInput extends BaseRequest {
         new ListApprovalsInput(
           f.optionalText('status', 20),
           (raw as Record<string, unknown>).cursor ? f.uuid('cursor') : null,
+          ListApprovalsInput.byOf(f),
         ),
     );
   }

@@ -5,6 +5,7 @@ import { Task } from '../task/task';
 import type { ApprovalNew, ApprovalRow, ApprovalStatus } from '../task.tables';
 import { ApprovalProposedView, ApprovalRequestedView, ApprovalView } from './approval.view';
 import { ApprovalBrief } from './approval-brief.policy';
+import { ApprovalForbidden } from './approval-forbidden.policy';
 import { ApprovalOutcome } from './approval-outcome.policy';
 import { DecisionAsk } from './decision-ask.policy';
 import { HelpWait } from './help-wait.policy';
@@ -44,7 +45,6 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
     'browser.site.origins',
     HelpWait.ACTION,
   ];
-  private static readonly NOTE_MAX = 4000;
   /**
    * 에이전트가 올린다. 작업은 결재를 기다린다. 요청자·작업은 작업 토큰에서 나온다.
    * chatId: 작업이 대화의 일이면 그 대화 (결과 카드에 실린다. IMMEDIATE 동작은 빼고)
@@ -62,6 +62,7 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
       throw new RuleViolation(
         '설정 바꾸기는 propose_setting으로 올려요 (바뀔 값을 서버가 미리 해 봐요)',
       );
+    ApprovalForbidden.assert(action);
     agent.assertMayRequest(action, task);
     const approval = Approval.open(
       {
@@ -69,7 +70,7 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
         space_id: task.spaceId,
         task_id: task.id,
         agent_id: agent.id,
-        note: Approval.cleanNote(note),
+        note: ApprovalForbidden.note(note),
         // Moda가 정하는 승인(ModaApprove)도 카드에 싣지 않는다: 서버가 바로 정한다
         chat_id:
           Approval.IMMEDIATE.includes(action) || ModaApprove.silent(action, payload)
@@ -238,10 +239,15 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
     return this.row.note ? `${head}: ${this.row.note}` : head;
   }
 
-  /** 아직 기다리고, Moda가 정할 수 있는 승인 (ModaApprove, 2026-12-07) */
-  get modaMayDecide(): boolean {
-    const r = this.row;
-    return r.status === Approval.PENDING && ModaApprove.covers(r.action, r.payload);
+  /**
+   * 아직 기다리고 Moda가 정할 수 있는 승인 (ModaApprove, 2026-12-07). toolUrl을 주면 자동 모드의 붙이기도 본다
+   * (ModaApprove.autoCovers, 2026-12-14: MCP 붙이기의 대상 주소, 다른 승인은 null)
+   */
+  modaMayDecide(toolUrl?: string | null): boolean {
+    const { status, action, payload } = this.row;
+    if (status !== Approval.PENDING) return false;
+    if (ModaApprove.covers(action, payload)) return true;
+    return toolUrl !== undefined && ModaApprove.autoCovers(action, payload, toolUrl);
   }
 
   /**
@@ -367,7 +373,7 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
     this.put('status', status);
     this.put('decided_by', deciderId);
     this.put('decided_at', now);
-    if (note !== null) this.put('note', Approval.cleanNote(note));
+    if (note !== null) this.put('note', ApprovalForbidden.note(note));
   }
 
   private assertPending(): void {
@@ -393,11 +399,5 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
         payload: r.payload ?? null,
       }),
     );
-  }
-
-  private static cleanNote(note: string | null): string | null {
-    if (note !== null && note.length > Approval.NOTE_MAX)
-      throw new RuleViolation(`메모는 ${Approval.NOTE_MAX}자까지예요`);
-    return note;
   }
 }

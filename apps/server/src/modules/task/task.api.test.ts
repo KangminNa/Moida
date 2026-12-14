@@ -77,7 +77,7 @@ async function newAgent(more: Json = {}): Promise<Json> {
       requestId: randomUUID(),
       name: '글쓰기',
       tool: 'claude',
-      approvalActions: ['sns.post.send'],
+      approvalActions: ['sns.post.publish'],
       ...more,
     }),
     201,
@@ -126,7 +126,7 @@ async function take(): Promise<{
 function askApproval(token: string, more: Json = {}) {
   return tool(token, 'request_approval', {
     request_id: randomUUID(),
-    action: 'sns.post.send',
+    action: 'sns.post.publish',
     target_kind: 'post',
     target_id: randomUUID(),
     target_version: 3,
@@ -279,7 +279,7 @@ describe('가짜 러너', () => {
     api.service(CoreWorkers).on('task.approval.granted', new GrantProbe());
 
     // task는 무엇을 실행하는지 모른다: 실행하는 모듈이 없는 동작으로 가짜 결과까지 이어 본다 (글 공개는 blog의 publish.api.test)
-    const agent = await newAgent({ approvalActions: ['blog.post.publish', 'sns.post.send'] });
+    const agent = await newAgent({ approvalActions: ['blog.post.publish', 'sns.post.publish'] });
     const postId = randomUUID();
     const task = await newTask(agent, { targetKind: 'post', targetId: postId, baseVersion: 3 });
     assert.equal(task.status, 'queued');
@@ -302,7 +302,10 @@ describe('가짜 러너', () => {
       { status: 'running', cancelled: false, paused: false, lease_until: undefined },
     );
 
-    const asked = await askApproval(job.run_token, { action: 'sns.post.send', target_id: postId });
+    const asked = await askApproval(job.run_token, {
+      action: 'sns.post.publish',
+      target_id: postId,
+    });
     assert.equal(asked.ok, true, JSON.stringify(asked.body));
     assert.equal(asked.body.status, 'pending');
     assert.equal((await getTask(task.id)).status, 'waiting');
@@ -312,7 +315,7 @@ describe('가짜 러너', () => {
     };
     const approval = inbox.approvals.find((a) => a.id === asked.body.approval_id);
     assert.deepEqual(approval?.target, { kind: 'post', id: postId, version: 3 });
-    assert.equal(approval?.action, 'sns.post.send');
+    assert.equal(approval?.action, 'sns.post.publish');
     assert.equal(approval?.taskId, task.id);
     // 승인 카드의 네 줄 (2026-12-14): 무엇을 · 승인하면 · 반려하면은 서버의 틀, 어떤 일 중에는 작업, 왜는 요청의 메모
     const brief = approval?.brief as Json;
@@ -335,7 +338,7 @@ describe('가짜 러너', () => {
     // 승인은 outbox를 거쳐 대상 모듈에게 간다
     await drain();
     const event = granted.find((e) => e.data.approvalId === approval?.id);
-    assert.equal(event?.data.action, 'sns.post.send');
+    assert.equal(event?.data.action, 'sns.post.publish');
     assert.equal(event?.data.targetKind, 'post');
     assert.equal(event?.data.targetId, postId);
     assert.equal(event?.data.targetVersion, 3);
@@ -370,10 +373,10 @@ describe('가짜 러너', () => {
   });
 
   test('실패 결과 이벤트는 작업을 실패로 끝낸다', async () => {
-    const agent = await newAgent({ approvalActions: ['blog.post.publish', 'sns.post.send'] });
+    const agent = await newAgent({ approvalActions: ['blog.post.publish', 'sns.post.publish'] });
     const task = await newTask(agent);
     const job = await take();
-    const asked = await askApproval(job.run_token, { action: 'sns.post.send' });
+    const asked = await askApproval(job.run_token, { action: 'sns.post.publish' });
     const approval = await getApproval(asked.body.approval_id);
     ok(await decide(approval.id, approval.version, 'approve'));
     await publish(
@@ -423,7 +426,7 @@ describe('가짜 러너', () => {
   test('맡기지 않은 동작은 결재를 올릴 수 없다', async () => {
     await newTask(await newAgent());
     const job = await take();
-    const asked = await askApproval(job.run_token, { action: 'mail.other.send' });
+    const asked = await askApproval(job.run_token, { action: 'mail.other.publish' });
     assert.equal(asked.ok, false);
     assert.equal(asked.body.code, 'forbidden');
   });
@@ -977,7 +980,7 @@ describe('작업 토큰', () => {
 
 describe('Moda가 정하는 승인 (2026-12-07)', () => {
   test('일 안의 승인은 Moda가 바로 승인해 일이 이어지고, 바깥에 닿는 승인은 사람을 기다린다', async () => {
-    const agent = await newAgent({ approvalActions: ['sns.post.send', 'browser.site.origins'] });
+    const agent = await newAgent({ approvalActions: ['sns.post.publish', 'browser.site.origins'] });
     const task = await newTask(agent);
     const job = await take();
     const asked = await askApproval(job.run_token, {
@@ -1145,13 +1148,13 @@ describe('에이전트', () => {
     ok(
       await api.request('PATCH', `/api/agents/${agent.id}`, owner, {
         scopes: ['write', 'upload'],
-        approvalActions: ['blog.post.publish', 'sns.post.send'],
+        approvalActions: ['blog.post.publish', 'sns.post.publish'],
         version: agent.version,
       }),
     );
     const { agents } = ok(await api.get('/api/agents', owner)) as { agents: Json[] };
     const saved = agents.find((a) => a.id === agent.id);
-    assert.deepEqual(saved?.approvalActions, ['blog.post.publish', 'sns.post.send']);
+    assert.deepEqual(saved?.approvalActions, ['blog.post.publish', 'sns.post.publish']);
     assert.deepEqual((await scopesOf(agent)).sort(), [...AGENT_SCOPE].sort(), '권한은 그대로 전부');
     // 바꾼 칸만 저장하고 버전은 한 번 오른다
     assert.equal(saved?.name, agent.name);

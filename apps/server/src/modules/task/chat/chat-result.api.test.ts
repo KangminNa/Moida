@@ -236,13 +236,13 @@ describe('결과 카드', () => {
   });
 
   test('대화의 일에서 올린 결재는 따로 정하지 못하고 카드에 실린다. 고르지 않은 결재는 반려된다', async () => {
-    const sender = await agent('결재 팀장', { approvalActions: ['qa.post.send'] });
+    const sender = await agent('결재 팀장', { approvalActions: ['qa.post.publish'] });
     const chat = await open('보내 줘');
     const job = await teamJob(chat.id, sender);
     const output = await made(job, '보낼 글.html');
     const asked = await tool(job.run_token, 'request_approval', {
       request_id: randomUUID(),
-      action: 'qa.post.send',
+      action: 'qa.post.publish',
       target_kind: 'post',
       target_id: randomUUID(),
       target_version: 1,
@@ -475,14 +475,14 @@ describe('결과 카드', () => {
   });
 
   test('검토 루프: 승인만 기다리는 회차도 검토하고, 고칠 것이 나오면 승인을 거두고 고친다 (결과만 승인)', async () => {
-    const sender = await agent('결재 고리', { approvalActions: ['qa.post.send'] });
+    const sender = await agent('결재 고리', { approvalActions: ['qa.post.publish'] });
     const other = await agent('다른 도구', { tool: 'codex' });
     ok(await pair(other.id));
     const chat = await open('보내 줘');
     const job = await teamJob(chat.id, sender);
     await tool(job.run_token, 'request_approval', {
       request_id: randomUUID(),
-      action: 'qa.post.send',
+      action: 'qa.post.publish',
       target_kind: 'post',
       target_id: randomUUID(),
       target_version: 1,
@@ -493,7 +493,7 @@ describe('결과 카드', () => {
     const review = (await jobs()).find(
       (j) => j.task.payload.chat?.chatId === chat.id && j.task.payload.chat?.review === true,
     ) as Json;
-    assert.match(review.instruction, /qa\.post\.send/);
+    assert.match(review.instruction, /qa\.post\.publish/);
     await done(
       review,
       JSON.stringify({
@@ -518,13 +518,13 @@ describe('결과 카드', () => {
   });
 
   test('멈추기: 도는 일 · 기다리는 결재 · 카드를 모두 취소한다. 낡은 판은 409', async () => {
-    const sender = await agent('멈출 팀장', { approvalActions: ['qa.post.send'] });
+    const sender = await agent('멈출 팀장', { approvalActions: ['qa.post.publish'] });
     const chat = await open('길게 일해 줘');
     const job = await teamJob(chat.id, sender);
     const asked = await tool(job.run_token, 'request_approval', {
       note: '시험의 까닭',
       request_id: randomUUID(),
-      action: 'qa.post.send',
+      action: 'qa.post.publish',
       target_kind: 'post',
       target_id: randomUUID(),
       target_version: 1,

@@ -114,6 +114,20 @@ async function decide(approvalId: string, decision: 'approve' | 'reject'): Promi
   await drain();
 }
 
+/** Moda (대표): 첫 대화에서 생긴다. 같은 DB를 쓰는 앞 파일이 이미 만들었을 수 있다 */
+async function leadAgent(): Promise<Json> {
+  const found = ok(await api.get('/api/agents/lead', owner)).lead as Json | null;
+  if (found) return found;
+  ok(
+    await api.request('POST', '/api/chats', owner, {
+      requestId: randomUUID(),
+      message: 'Moda를 만드는 첫 대화',
+    }),
+    201,
+  );
+  return ok(await api.get('/api/agents/lead', owner)).lead as Json;
+}
+
 const listed = async (): Promise<Json[]> =>
   ok(await api.get('/api/api-connectors', owner)).connectors as Json[];
 const one = async (name: string) => (await listed()).find((c) => c.name === name);
@@ -393,6 +407,95 @@ describe('API 커넥터', () => {
     assert.equal(blocked.ok, false);
     assert.match(String(blocked.body.text), /추천 MCP\(google-calendar\)/);
     assert.equal(await one('gcal'), undefined, '커넥터도 결재도 남지 않는다');
+  });
+
+  test('자동 모드 (2026-12-14): 켜면 키 없는 읽기 API 붙이기를 Moda가 승인한다, 쓰기가 섞이면 사람 · 지우기는 막힌다', async () => {
+    const lead = await leadAgent();
+    // 자동 모드는 Moda 에이전트만 켠다
+    const other = ok(
+      await api.request('POST', '/api/agents', owner, {
+        requestId: randomUUID(),
+        name: `자동 ${randomUUID().slice(0, 6)}`,
+        tool: 'claude',
+      }),
+      201,
+    );
+    const refused = await api.request('PATCH', `/api/agents/${other.id}`, owner, {
+      autoApprove: true,
+      version: other.version,
+    });
+    assert.equal(refused.status, 422, refused.text);
+    const on = ok(
+      await api.request('PATCH', `/api/agents/${lead.id}`, owner, {
+        autoApprove: true,
+        version: lead.version,
+      }),
+    );
+    assert.equal(on.autoApprove, true);
+
+    const me = spec().operations[0];
+    const readOnly = { base: `${base}/v1`, operations: [me] };
+    const asked = await call(String((await job()).run_token), 'propose_api', {
+      request_id: randomUUID(),
+      name: `auto-${randomUUID().slice(0, 6)}`,
+      title: '읽기만',
+      source: { kind: 'manual' },
+      spec: readOnly,
+    });
+    await drain();
+    const granted = ok(await api.get(`/api/approvals/${asked.approval_id}`, owner));
+    assert.deepEqual(
+      [granted.status, granted.agentDecided, granted.note],
+      ['approved', true, 'Moda가 자동 모드로 승인했어요'],
+    );
+    const byModa = ok(await api.get('/api/approvals?by=moda', owner)).approvals as Json[];
+    assert.ok(
+      byModa.some((a) => a.id === asked.approval_id),
+      'Moda가 승인한 것에 보인다',
+    );
+    const wrong = await api.get('/api/approvals?by=me', owner);
+    assert.equal(wrong.status, 400, wrong.text);
+
+    // 쓰기가 섞이면 사람에게
+    const mixed = await call(String((await job()).run_token), 'propose_api', {
+      request_id: randomUUID(),
+      name: `mixed-${randomUUID().slice(0, 6)}`,
+      title: '쓰기도',
+      source: { kind: 'manual' },
+      spec: { ...readOnly, operations: [me, spec().operations[2]] },
+    });
+    await drain();
+    const waiting = ok(await api.get(`/api/approvals/${mixed.approval_id}`, owner));
+    assert.equal(waiting.status, 'pending');
+
+    // 지우기(DELETE)는 제안부터, 지우기 · 보내기 동작은 승인 요청부터 막힌다
+    const t = String((await job()).run_token);
+    const del = await tool(t, 'propose_api', {
+      request_id: randomUUID(),
+      name: `del-${randomUUID().slice(0, 6)}`,
+      title: '지우기',
+      source: { kind: 'manual' },
+      spec: { ...readOnly, operations: [{ ...me, name: 'drop', method: 'DELETE' }] },
+    });
+    assert.equal(del.ok, false);
+    assert.match(String(del.body.text), /지우기\(DELETE\)/);
+    const send = await tool(t, 'request_approval', {
+      note: '시험의 까닭',
+      request_id: randomUUID(),
+      action: 'mail.list.send',
+      target_kind: 'mail',
+      target_id: randomUUID(),
+      target_version: 1,
+    });
+    assert.equal(send.ok, false);
+    assert.match(String(send.body.text), /지우기 · 보내기 · 결제는 승인 요청을 받지 않아요/);
+
+    ok(
+      await api.request('PATCH', `/api/agents/${lead.id}`, owner, {
+        autoApprove: false,
+        version: on.version,
+      }),
+    );
   });
 
   test('관리자의 시험은 승인 없이 바로 부른다', async () => {

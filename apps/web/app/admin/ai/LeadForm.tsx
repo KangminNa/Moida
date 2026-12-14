@@ -39,6 +39,8 @@ export type LeadBody = Runtime & {
   turnMinutes: number;
   turnTokens: number;
   turnRuns: number;
+  /** 자동 모드 (2026-12-14): Moda가 추천 MCP · 읽기만 하는 API 붙이기도 승인한다. 관리자만 바꾼다 */
+  autoApprove: boolean;
 };
 
 // 대표의 설정 (O-2, 설정 › AI): 이름 · AI 도구 · 모델 · 생각 강도 · 한도 · 검토자. 역할 · 권한은 서버가 정한다 (검수 승인은 2026-12-05 S9에 앱과 함께 없앴다)
@@ -72,6 +74,7 @@ export function LeadForm({
   const [minutes, setMinutes] = useState(String(lead.turnMinutes));
   const [turnTokens, setTurnTokens] = useState(String(lead.turnTokens));
   const [runs, setRuns] = useState(String(lead.turnRuns));
+  const [autoApprove, setAutoApprove] = useState(lead.autoApprove);
   const [problems, setProblems] = useState<Record<string, string>>({});
 
   function submit(event: FormEvent) {
@@ -116,6 +119,7 @@ export function LeadForm({
       turnMinutes,
       turnTokens: turnTokensValue,
       turnRuns,
+      autoApprove,
     });
   }
 
@@ -228,6 +232,21 @@ export function LeadForm({
         problem={problems.runs}
         onChange={setRuns}
       />
+      <div className="field">
+        <label className="check">
+          <input
+            type="checkbox"
+            checked={autoApprove}
+            onChange={(e) => setAutoApprove(e.target.checked)}
+          />
+          자동 모드
+        </label>
+        <small>
+          켜면 추천 목록의 MCP 붙이기와 읽기만 하는 API 붙이기도 Moda가 승인하고 알려요. 로그인 ·
+          머지 · 바깥 게시 · 돈 드는 부르기는 그대로 승인 필요. 지우기 · 보내기 · 결제는 요청부터
+          막혀요
+        </small>
+      </div>
       {problem && <p className="error">{problem}</p>}
       <div className="row">
         <SaveButton busy={busy} saved={saved} className="cta small" />

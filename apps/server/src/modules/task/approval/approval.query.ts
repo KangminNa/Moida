@@ -22,9 +22,11 @@ export class ApprovalQuery extends BaseQuery {
       approvals,
       {
         space_id: spaceId,
-        // 대화의 일에서 올라온 결재는 결과 카드에서 정한다 (목록에는 카드가 보인다)
-        chat_id: null,
-        status: Rule.maybe(req.status),
+        // 대화의 일에서 올라온 결재는 결과 카드에서 정한다 (목록에는 카드가 보인다).
+        // Moda가 승인한 것(by=moda, 2026-12-14)은 대화의 결재까지 모두: 돌려보내기(agent_decided + 수정 요청)는 빼고 승인만
+        ...(req.byModa
+          ? { agent_decided: true, status: Approval.APPROVED }
+          : { chat_id: null, status: Rule.maybe(req.status) }),
         id: Rule.maybe(req.cursor, Rule.before),
       },
       { order: ['id desc'], limit: ApprovalQuery.PAGE + 1 },

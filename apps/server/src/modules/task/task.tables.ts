@@ -53,6 +53,7 @@ export interface AgentRow {
   turn_minutes: number;
   turn_tokens: number;
   turn_runs: number;
+  auto_approve: boolean;
 }
 export type AgentNew = Partial<AgentRow> & Pick<AgentRow, 'id' | 'space_id' | 'name' | 'tool'>;
 
