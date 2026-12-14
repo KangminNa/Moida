@@ -59,6 +59,12 @@ services:
       PENPOT_TELEMETRY_ENABLED: "false"
       # 로그인: Moida가 OIDC 제공자다 (issuer <사이트>/oidc)
       PENPOT_OIDC_BASE_URI: ${MOIDA_WEB_URL:?MOIDA_WEB_URL을 .env에 넣어 주세요}/oidc/
+      # 주소를 다 적어 둔다 (2026-12-14): 적지 않으면 Penpot이 켜질 때 한 번만 설정 주소를 읽는데, 그때 Moida가 아직 안 떴으면
+      # "unable to discover OIDC configuration"으로 OIDC 로그인을 끈 채 남는다 (다시 켜기 전까지). 적어 두면 로그인할 때 부른다
+      PENPOT_OIDC_AUTH_URI: ${MOIDA_WEB_URL}/oidc/authorize
+      PENPOT_OIDC_TOKEN_URI: ${MOIDA_WEB_URL}/oidc/token
+      PENPOT_OIDC_USER_URI: ${MOIDA_WEB_URL}/oidc/userinfo
+      PENPOT_OIDC_JWKS_URI: ${MOIDA_WEB_URL}/oidc/jwks
       PENPOT_OIDC_CLIENT_ID: ${PENPOT_OIDC_CLIENT_ID:-penpot}
       PENPOT_OIDC_CLIENT_SECRET: ${PENPOT_OIDC_CLIENT_SECRET:?pnpm run penpot secret 의 값을 .env에 넣어 주세요}
       PENPOT_OIDC_SCOPES: openid email profile
