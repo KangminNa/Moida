@@ -4,6 +4,7 @@ import { HookAsk } from '../hook/hook-ask.policy';
 import { Task } from '../task/task';
 import type { ApprovalNew, ApprovalRow, ApprovalStatus } from '../task.tables';
 import { ApprovalProposedView, ApprovalRequestedView, ApprovalView } from './approval.view';
+import { ApprovalBrief } from './approval-brief.policy';
 import { ApprovalOutcome } from './approval-outcome.policy';
 import { DecisionAsk } from './decision-ask.policy';
 import { HelpWait } from './help-wait.policy';
@@ -349,7 +350,7 @@ export class Approval extends TableEntity<ApprovalRow, ApprovalNew> {
   }
 
   view(): ApprovalView {
-    return new ApprovalView(this.row);
+    return new ApprovalView(this.row, ApprovalBrief.of(this.row));
   }
 
   requestedView(): ApprovalRequestedView {

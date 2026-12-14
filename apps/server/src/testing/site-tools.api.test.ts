@@ -558,6 +558,7 @@ describe('사이트 도구: 쓰기 도구 · 검토자 짝 (MCP 3단계)', () =>
     const enable = pass.body.approval as Json;
     assert.equal(enable.tool, 'browser_integration_enable');
     const refused = await tool(review2, 'request_approval', {
+      note: '시험의 까닭',
       request_id: 'enable-old-way',
       action: 'browser.integration.enable',
       target_kind: 'browser_integration',

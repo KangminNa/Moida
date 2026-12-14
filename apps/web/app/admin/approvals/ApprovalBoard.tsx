@@ -54,11 +54,15 @@ function columnOf(action: string): string {
   return COLUMNS.find((c) => c.actions.includes(action))?.key ?? 'mine';
 }
 
-/** 카드의 한 줄 설명: 설정 바꾸기는 무슨 설정인지, 나머지는 메모의 첫 줄 */
+/** 카드의 한 줄 설명 (2026-12-14): 무엇을(서버의 틀) · 설정 바꾸기는 무슨 설정 · 어느 프로젝트 */
 function summaryOf(a: Approval): string {
-  const note = (a.note ?? '').split('\n')[0]?.trim() ?? '';
   const setting = a.setting ? (SETTING_NAMES[a.setting] ?? a.setting) : null;
-  return [setting, note].filter(Boolean).join(' · ');
+  return [a.brief.what, setting, a.brief.where?.project].filter(Boolean).join(' · ');
+}
+
+/** 카드의 둘째 줄: 왜 (요청한 쪽의 까닭 첫 줄) */
+function whyOf(a: Approval): string {
+  return (a.brief.why ?? '').split('\n')[0]?.trim() ?? '';
 }
 
 function mergePages(before: ApprovalPage, more: ApprovalPage): ApprovalPage {
@@ -106,6 +110,7 @@ export function ApprovalBoard() {
                   <Link key={a.id} className="t-card" href={`/admin/approvals/${a.id}`}>
                     <b>{actionLabel(a.action)}</b>
                     {summaryOf(a) && <small>{summaryOf(a)}</small>}
+                    {whyOf(a) && <small>왜: {whyOf(a)}</small>}
                     <span className="t-who">
                       {nameOf(a.agentId)} · {ago(a.createdAt)}
                     </span>

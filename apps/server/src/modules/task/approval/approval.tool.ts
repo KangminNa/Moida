@@ -25,9 +25,9 @@ export class RequestApprovalTool extends BaseTool {
       target_kind: { type: 'string', maxLength: 40 },
       target_id: { type: 'string', format: 'uuid' },
       target_version: { type: 'integer', minimum: 0 },
-      note: { type: 'string', maxLength: 8000 },
+      note: { type: 'string', minLength: 1, maxLength: 8000 },
     },
-    required: ['request_id', 'action', 'target_kind', 'target_id', 'target_version'],
+    required: ['request_id', 'action', 'target_kind', 'target_id', 'target_version', 'note'],
   };
 
   constructor(private readonly approvals: ApprovalService) {

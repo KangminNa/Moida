@@ -591,6 +591,7 @@ describe('설정 바꾸기: 막는 것', () => {
   test('request_approval로 설정 바꾸기를 바로 올리지 못한다 (바뀔 값을 서버가 미리 해 봐야)', async () => {
     const { member, token } = await partner();
     const res = await tool(token, 'request_approval', {
+      note: '시험의 까닭',
       request_id: randomUUID(),
       action: 'task.setting.change',
       target_kind: 'agent',

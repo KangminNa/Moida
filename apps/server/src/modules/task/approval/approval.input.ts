@@ -34,7 +34,8 @@ export class RequestApprovalInput extends BaseRequest {
           target_kind: f.text('target_kind', 40),
           target_id: f.uuid('target_id'),
           target_version: f.integer('target_version', 0, VERSION_MAX),
-          note: f.optionalText('note', 8000),
+          // 승인 카드의 "왜" (2026-12-14): 사람이 무엇 때문인지 알고 정하게 꼭 받는다
+          note: f.text('note', 8000),
         }),
     );
   }

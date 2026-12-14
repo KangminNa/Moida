@@ -5,6 +5,7 @@ import { useRef, useState } from 'react';
 import { api } from '../_lib/client-api';
 import { useAction } from '../_lib/use-action';
 import { useLiveValue } from '../_lib/use-live';
+import { ApprovalBriefLines } from './ApprovalBrief';
 import { Stamps } from './ApprovalStamps';
 import { AskTarget, LimitTarget, OtherTarget, PullTarget, RepoAskTarget } from './ApprovalTargets';
 import { ClickTarget, LoginDecide, LoginTarget, PlanTarget } from './BrowserApproval';
@@ -98,6 +99,8 @@ function Loaded({
         <ApprovalPill status={a.status} />
       </div>
       <Stamps approval={a} requester={agent?.name ?? '서버'} />
+      {/* 무엇을 · 승인하면 · 반려하면 · 어떤 일 중에 · 왜 (2026-12-14). 대상의 실제 내용은 그 아래 */}
+      <ApprovalBriefLines brief={a.brief} />
       {a.action === RAISE_LIMIT ? (
         <LimitTarget approval={a} agent={limitAgent ?? null} />
       ) : a.action === MERGE_PULL ? (
@@ -139,10 +142,10 @@ function Loaded({
             <dd className={a.outcome === 'failed' ? 'strong' : undefined}>{outcomeText(a)}</dd>
           </>
         )}
-        {a.note && (
+        {a.note && a.status !== 'pending' && (
           <>
-            {/* 결정하며 남긴 말이 있으면 서버가 요청 메모를 덮는다 (요청 메모는 실행 로그에 남는다) */}
-            <dt>{a.status === 'pending' ? '요청 메모' : '메모'}</dt>
+            {/* 결정하며 남긴 말이 있으면 서버가 요청 메모를 덮는다 (기다리는 동안의 요청 메모는 위의 "왜") */}
+            <dt>메모</dt>
             <dd className="text">{a.note}</dd>
           </>
         )}

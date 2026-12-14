@@ -247,6 +247,7 @@ describe('API 커넥터', () => {
     );
     // request_approval로는 올리지 못한다 (서버가 올린다)
     const raised = await tool(token, 'request_approval', {
+      note: '시험의 까닭',
       request_id: randomUUID(),
       action: 'task.api.plug',
       target_kind: 'api_connector',
