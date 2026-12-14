@@ -196,6 +196,29 @@ export class AgentRepository extends TableRepository<AgentRow, Agent> {
     return live.filter((a) => a.preset !== null);
   }
 
+  /** 공간에 켠 MCP의 이름 (이름 순). 허락을 받은 적 없는 역할 에이전트에게 준다 (AgentRoster) */
+  async activeTools(spaceId: string): Promise<readonly string[]> {
+    const rows = await this.sql<{ name: string }[]>`
+      SELECT name FROM task.external_tools
+      WHERE space_id = ${spaceId} AND status = 'active' ORDER BY name`;
+    return rows.map((r) => r.name);
+  }
+
+  /**
+   * MCP 허락을 한 번도 받은 적 없는 역할 에이전트 (어느 설정 판에도 MCP가 없다). MCP를 붙인 뒤에 생긴 에이전트다:
+   * 붙일 때 있던 에이전트는 모두 받고, 관리자가 뺐으면 판에 남는다 (2026-12-14)
+   */
+  async neverPlugged(spaceId: string): Promise<ReadonlySet<string>> {
+    const rows = await this.sql<{ id: string }[]>`
+      SELECT a.id FROM task.agents a
+      WHERE a.space_id = ${spaceId} AND a.deleted_at IS NULL AND NOT a.lead AND a.preset IS NOT NULL
+        AND cardinality(a.external_tools) = 0
+        AND NOT EXISTS (SELECT 1 FROM task.agent_revisions r WHERE r.agent_id = a.id
+          AND jsonb_typeof(r.settings->'external_tools') = 'array'
+          AND r.settings->'external_tools' <> '[]'::jsonb)`;
+    return new Set(rows.map((r) => r.id));
+  }
+
   /** 대표가 있는 공간들 (서버를 켤 때 공간마다 역할 에이전트를 갖춘다) */
   async leadSpaces(): Promise<readonly string[]> {
     const rows = await this.sql<{ space_id: string }[]>`
