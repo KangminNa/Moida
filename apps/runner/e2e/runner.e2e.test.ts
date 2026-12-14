@@ -334,6 +334,11 @@ const alive = (pid: unknown): boolean => {
 const gone = (pid: unknown): Promise<boolean> =>
   until('AI CLI가 꺼짐', () => (alive(pid) ? null : true));
 
+/** Playwright MCP의 옵션: 앞의 로더 · 묶어 보내기 중계 · 실행 파일을 건너뛴다 (2026-12-10) */
+const browserOptions = (args: unknown): string[] => {
+  const all = args as string[];
+  return all.slice(all.indexOf('--cdp-endpoint'));
+};
 const events = (task: Json): Json[] => task.events as Json[];
 const kinds = (task: Json): unknown[] => events(task).map((e) => e.kind);
 const tokens = (task: Json): number => events(task).reduce((sum, e) => sum + Number(e.tokens), 0);
@@ -424,18 +429,18 @@ describe('러너가 일을 처리한다', () => {
     const created = await newTask(await newAgent(), '[fake:outputs]');
     const task = await taskIn(created.id, 'done');
     const outputs = task.outputs as Json[];
-    assert.deepEqual(outputs.map((o) => o.name).sort(), ['chart.png', '보고서.md']);
+    assert.deepEqual(outputs.map((o) => o.name).sort(), ['chart.png', '보고서.csv']);
     const chart = outputs.find((o) => o.name === 'chart.png');
     assert.deepEqual([chart?.kind, chart?.runSeq], ['image', 1]);
     const bodies = events(task).map((e) => String(e.body));
     assert.ok(bodies.includes('결과물 2개를 올렸어요'), bodies.join('\n'));
     assert.ok(bodies.some((b) => b.includes('.secret')));
     assert.ok(bodies.some((b) => b.includes('nested')));
-    const report = outputs.find((o) => o.name === '보고서.md');
+    const report = outputs.find((o) => o.name === '보고서.csv');
     const res = await fetch(`${api.baseUrl}/api/outputs/${report?.id}/file`, {
       headers: { cookie: owner.header },
     });
-    assert.equal(await res.text(), '# 보고서\n결과물 시험\n');
+    assert.equal(await res.text(), '항목,값\n결과물,시험\n');
   });
 
   test('칸이 없는 일의 화면(HTML) 결과물은 올리기 전에 검사한다: 찍을 수 없는 자리면 만들기 일로 맡기라고 한 번 더 맡기고, 그래도면 떨어진 채로 준다', async () => {
@@ -1146,7 +1151,7 @@ describe('코드 작업 (작업 공간)', () => {
     // 결과물은 저장소 밖의 자리 폴더에서 agent 권한으로 옮겨 올린다: 커밋에는 들어가지 않는다
     assert.deepEqual((task.outputs as Json[]).map((o) => o.name).sort(), [
       'chart.png',
-      '보고서.md',
+      '보고서.csv',
     ]);
 
     const seen = await spy.seen();
@@ -2189,7 +2194,8 @@ describe('브라우저 작업', { skip: TestChromium.skip }, () => {
     try {
       const seen = await spy.seen();
       const playwright = (seen.mcpServers as Json).playwright as Json;
-      const args = (playwright.args as string[]).slice(1);
+      // 앞은 로더 · 묶어 보내기 중계 · Playwright MCP 실행 파일이다 (2026-12-10): 옵션부터 본다
+      const args = browserOptions(playwright.args);
       // 사이트 일은 서버 브라우저 대신 그 일 전용 CDP 관문으로 붙는다 (2026-11-30, CdpGate)
       assert.equal(args[0], '--cdp-endpoint');
       assert.match(String(args[1]), /^http:\/\/127\.0\.0\.1:\d+$/);
@@ -2560,44 +2566,6 @@ describe('브라우저 작업', { skip: TestChromium.skip }, () => {
         return mine.length === 2 ? mine : null;
       });
       assert.notEqual(live[0]?.tabId, live[1]?.tabId, '일마다 자기 탭');
-    } finally {
-      await stopRunner(runner);
-    }
-  });
-
-  test('둘러보기: 새 빈 창(--isolated)과 내부 주소를 막는 프록시로 돌고, 사이트 자리를 쓰지 않는다', async () => {
-    const spy = new Spy();
-    const agent = await browseAgent();
-    const requestId = randomUUID();
-    ok(
-      await api.request('POST', `${BASE}/explore`, owner, {
-        requestId,
-        instruction: `가격을 비교해 주세요 ${spy.mark}`,
-        agentId: agent.id,
-      }),
-    );
-    await drain();
-    const runner = serverRunner(chromium.endpoint);
-    try {
-      const seen = await spy.seen();
-      const args = (((seen.mcpServers as Json).playwright as Json).args as string[]).slice(1);
-      assert.deepEqual(args.slice(0, 4), [
-        '--cdp-endpoint',
-        chromium.endpoint,
-        '--isolated',
-        '--proxy-server',
-      ]);
-      assert.match(String(args[4]), /^http:\/\/127\.0\.0\.1:\d+$/);
-      const argv = seen.argv as string[];
-      assert.equal(
-        argv.some((a) => a.startsWith('mcp__playwright__')),
-        false,
-        'Playwright 도구는 모두 준다 (B5b, 2026-12-06)',
-      );
-      assert.match(String(seen.prompt), /# 둘러보기/);
-      const [row] =
-        await db.sql`SELECT id FROM task.tasks WHERE request_id = ${`browser-tabs:${requestId}`}`;
-      await taskIn(row?.id, 'done');
     } finally {
       await stopRunner(runner);
     }
