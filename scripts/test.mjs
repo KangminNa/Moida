@@ -27,6 +27,16 @@ const extra = process.argv.slice(2).filter((a) => a !== '--');
 const docker = (args) =>
   execFileSync('docker', ['compose', ...args], { cwd: root, stdio: 'inherit' });
 
+// docker가 없는 자리(코드 러너 칸 등)에서는 돌릴 수 없다: 떨어진 것과 가르려고 코드 78로 끝낸다 (러너는 "돌릴 수 없음"으로 적는다)
+try {
+  execFileSync('docker', ['info'], { stdio: 'ignore' });
+} catch {
+  console.error(
+    'docker가 없거나 꺼져 있어 테스트 DB를 띄울 수 없어요 (pnpm check는 docker 없이 돌아요)',
+  );
+  process.exit(78);
+}
+
 docker(['up', '-d', '--wait', 'db']);
 docker([
   'exec',

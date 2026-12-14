@@ -1390,6 +1390,51 @@ describe('코드 작업 (작업 공간)', () => {
       return String(task.id);
     }
 
+    test('검사가 떨어지면 브랜치에는 올리되 PR은 열지 않고 실패로 끝낸다 (2026-12-14)', async () => {
+      const url = git.create('me/red', { 'src/a.ts': 'export const a = 1;\n' });
+      const red = ok(
+        await api.request('POST', '/api/p/code-github/repos', owner, {
+          name: 'red',
+          url,
+          base: 'main',
+          checks: ['test -f src/a.ts', 'echo 타입 오류 >&2; exit 1', 'exit 78'],
+        }),
+      );
+      const uniq = randomUUID().slice(0, 8);
+      ok(
+        await api.request('POST', `/api/p/code-github/repos/${red.id}/tasks`, owner, {
+          requestId: randomUUID(),
+          instruction: `고쳐 주세요 ${uniq} [fake:edit=src/a.ts]`,
+          paths: ['src'],
+          agentId: merger.id,
+        }),
+      );
+      const created = await until('작업이 생김', async () => {
+        await worker().tick();
+        const { tasks } = ok(await api.get('/api/tasks', owner)) as { tasks: Json[] };
+        return tasks.find((t) => String(t.title).includes(uniq)) ?? null;
+      });
+      const task = await taskIn(String(created.id), 'failed');
+      const error = String(resultOf(task).error);
+      assert.match(
+        error,
+        /^검사가 떨어져 PR을 열지 않았어요 \(moida\/[^ ]+에는 올렸어요\): echo 타입 오류/,
+      );
+      assert.match(error, /타입 오류/);
+      assert.doesNotMatch(
+        error,
+        /exit 78/,
+        '칸에서 돌릴 수 없는 검사(코드 78)는 떨어진 것이 아니다',
+      );
+      const branch = `moida/${created.id}`;
+      assert.ok(git.head('me/red', branch), '브랜치에는 올렸다');
+      assert.equal(
+        forge.open.some((p) => p.head === branch),
+        false,
+        'PR은 열지 않았다',
+      );
+    });
+
     /** 결재를 기다리는 작업의 결재 */
     async function approvalOf(taskId: string): Promise<Json> {
       return until('결재가 올라옴', async () => {
@@ -1407,7 +1452,20 @@ describe('코드 작업 (작업 공간)', () => {
       ok(await api.request('POST', '/api/plugins/code-github/enable', owner));
       ok(
         await api.request('PUT', '/api/plugins/code-github/settings', owner, {
-          values: { token: TOKEN, apiUrl: forge.url },
+          values: { apiUrl: forge.url },
+        }),
+      );
+      // 토큰은 MCP 목록의 GitHub 항목에 (M1, 플러그인 API 0.30): code-github는 쓸 때마다 빌린다
+      const github = ok(
+        await api.request('POST', '/api/external-tools/presets/github', owner, {
+          requestId: randomUUID(),
+        }),
+        201,
+      );
+      ok(
+        await api.request('POST', `/api/external-tools/${github.id}/secret`, owner, {
+          version: github.version,
+          secret: `Bearer ${TOKEN}`,
         }),
       );
       repo = ok(
