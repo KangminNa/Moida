@@ -729,7 +729,10 @@ describe('러너가 일을 처리한다', () => {
         const task = await getTask(created.id);
         return task.status === 'done' ? task : null;
       });
-      const children = done.children as Json[];
+      // 설계의 단계를 맡긴 일은 다른 에이전트가 단계 검토를 한다 (2026-12-08): 맡긴 일만 센다
+      const children = (done.children as Json[]).filter(
+        (c) => !String(c.title).startsWith('검증: '),
+      );
       assert.deepEqual(
         children.map((c) => [c.agentId, c.status]).sort(),
         members.map((m) => [m.id, 'done']).sort(),
