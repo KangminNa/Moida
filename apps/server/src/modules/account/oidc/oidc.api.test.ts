@@ -4,6 +4,7 @@ import { after, before, describe, mock, test } from 'node:test';
 import { Logger } from '@nestjs/common';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { AgentLogins, Database, Jws, type PublicJwk } from '../../platform';
+import { OidcService } from './oidc.service';
 import { OidcClient } from './oidc-client.policy';
 
 // OIDC 제공자 (작업장 W2c, docs/작업장.md 13.7): Penpot이 하는 순서 그대로 돌린다.
@@ -70,8 +71,9 @@ before(async () => {
 after(() => api.close());
 
 describe('안내 문서 · 공개 키', () => {
-  test('서명 키가 없는 DB에서도 jwks는 키를 낸다', async () => {
+  test('서명 키가 없는 DB에서도 서버가 시작할 때 키를 만들어 jwks가 비지 않는다', async () => {
     await api.service(Database).sql`DELETE FROM account.oidc_keys`;
+    await api.service(OidcService).ensureSigningKey();
     const { keys } = ok(await api.get('/oidc/jwks')) as { keys: PublicJwk[] };
     assert.ok(keys.length >= 1);
     const again = ok(await api.get('/oidc/jwks')) as { keys: PublicJwk[] };
