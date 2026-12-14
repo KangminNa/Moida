@@ -99,6 +99,22 @@ export class BrowserHost {
     return { targetId, contextId: browserContextId };
   }
 
+  /**
+   * 일의 컨텍스트 탭에서 로그인했으면 그 출처의 쿠키를 로그인된 프로필(기본 컨텍스트)로 옮긴다 (로그인 카드, 2026-12-14).
+   * 일의 컨텍스트는 일이 끝나면 치워지고 다음 일은 프로필에서 쿠키를 받으므로, 옮기지 않으면 같은 작업이 다시 로그인 화면을 만난다.
+   * 옮긴 쿠키 수 (기본 컨텍스트의 탭이면 0)
+   */
+  async keepLogin(targetId: string, origins: readonly string[]): Promise<number> {
+    const context = await this.contextOf(targetId);
+    if (!context) return 0;
+    const { cookies } = (await this.send('Storage.getCookies', {
+      browserContextId: context,
+    })) as { cookies?: BrowserCookie[] };
+    const carried = JobCookies.pick(cookies ?? [], origins);
+    if (carried.length > 0) await this.send('Storage.setCookies', { cookies: carried });
+    return carried.length;
+  }
+
   /** 러너가 만든 일의 컨텍스트에 있는 탭이면 그 컨텍스트 (이어 가는 탭, 아니면 null) */
   async contextOf(targetId: string): Promise<string | null> {
     try {

@@ -1,5 +1,6 @@
 import { Backoff, pause } from './backoff';
 import type { BrowserDoorbell } from './browser-doorbell';
+import type { BrowserHost } from './browser-host';
 import type { BrowserPages, BrowserTab } from './browser-page';
 import { BrowserSlot } from './browser-slot';
 import { BrowserUnavailable } from './browser-tabs';
@@ -34,6 +35,8 @@ export class LoginRunner {
     private readonly log: RunLog,
     /** 탭 읽기가 꺼낼 것이 있다고 알려 줄 때 깨운다 (없으면 IDLE_MS마다 묻는다, 2026-11-28 정리 B14) */
     private readonly doorbell: BrowserDoorbell | null = null,
+    /** 일의 컨텍스트 탭에서 로그인했을 때 쿠키를 로그인된 프로필로 옮긴다 (없으면 옮기지 않는다) */
+    private readonly host: BrowserHost | null = null,
   ) {}
 
   /** stop까지 돈다. 토큰이 거절되면 AccessDenied를 그대로 던진다 (러너가 다시 연결한다) */
@@ -121,6 +124,7 @@ export class LoginRunner {
         if (!tab) return failed('간편 로그인 화면이 닫혔어요. 다시 간편 로그인을 눌러 주세요');
         await LoginForm.check(tab, login.form, stop);
         const afterUrl = await LoginForm.submit(tab, origin, login.form, login.values, stop);
+        await this.keep(tab, login);
         // 로그인하면 새 창이 닫히기도 한다: 그러면 사이트의 탭을 찍는다
         const image =
           (await this.pages.shot(tab, stop).catch(() => null)) ??
@@ -130,6 +134,7 @@ export class LoginRunner {
       const tab = await this.tabOf(login.pageUrl, origin, stop);
       await LoginForm.check(tab, login.form, stop);
       const afterUrl = await LoginForm.submit(tab, origin, login.form, login.values, stop);
+      await this.keep(tab, login);
       const image = await this.pages.shot(tab, stop).catch(() => null);
       return { outcome: 'submitted', reason: null, afterUrl, image };
     } catch (error) {
@@ -152,6 +157,7 @@ export class LoginRunner {
     const opened = await ProviderLogin.tab(this.pages, button.provider, stop);
     if (!opened) {
       // 이미 그 회사에 로그인돼 있으면 바로 사이트로 돌아온다: 그 화면을 보이고 관리자가 "로그인했어요"
+      await this.keep(tab, login);
       const image = await this.pages.shot(tab, stop).catch(() => null);
       return { outcome: 'opened', reason: null, afterUrl: pressedUrl, image, providerForm: null };
     }
@@ -164,6 +170,12 @@ export class LoginRunner {
         )
       : null;
     return { outcome: 'opened', reason: null, afterUrl: opened.url, image, providerForm: checked };
+  }
+
+  /** 로그인한 탭이 일의 컨텍스트면 사이트 출처의 쿠키를 로그인된 프로필로 (값은 러너 안에서만) */
+  private async keep(tab: BrowserTab, login: QueuedLogin): Promise<void> {
+    const moved = await this.host?.keepLogin(tab.id, login.siteOrigins).catch(() => 0);
+    if (moved) this.log.info(`로그인 카드: 로그인을 프로필에 남겼어요: ${login.siteId}`);
   }
 
   /** 사이트 출처의 탭 그림 (간편 로그인 창이 닫힌 뒤) */
