@@ -69,6 +69,14 @@ before(async () => {
 after(() => api.close());
 
 describe('안내 문서 · 공개 키', () => {
+  test('서명 키가 없는 DB에서도 jwks는 키를 낸다', async () => {
+    await api.service(Database).sql`DELETE FROM account.oidc_keys`;
+    const { keys } = ok(await api.get('/oidc/jwks')) as { keys: PublicJwk[] };
+    assert.ok(keys.length >= 1);
+    const again = ok(await api.get('/oidc/jwks')) as { keys: PublicJwk[] };
+    assert.equal(again.keys.length, keys.length);
+  });
+
   test('issuer는 <사이트>/oidc, 끝점은 그 아래', async () => {
     const meta = ok(await api.get('/oidc/.well-known/openid-configuration'));
     assert.equal(meta.issuer, `${api.baseUrl}/oidc`);
