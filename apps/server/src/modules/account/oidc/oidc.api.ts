@@ -27,7 +27,7 @@ export class OidcController {
 
   @Get('jwks')
   jwks(@CurrentActor() actor: Actor): Promise<OidcJwksView> {
-    return this.service.jwks(actor);
+    return this.oidc.jwks(actor);
   }
 
   @CrossSiteEntry()
