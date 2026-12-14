@@ -522,6 +522,7 @@ describe('결과 카드', () => {
     const chat = await open('길게 일해 줘');
     const job = await teamJob(chat.id, sender);
     const asked = await tool(job.run_token, 'request_approval', {
+      note: '시험의 까닭',
       request_id: randomUUID(),
       action: 'qa.post.send',
       target_kind: 'post',

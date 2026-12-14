@@ -314,8 +314,21 @@ describe('가짜 러너', () => {
     assert.deepEqual(approval?.target, { kind: 'post', id: postId, version: 3 });
     assert.equal(approval?.action, 'sns.post.send');
     assert.equal(approval?.taskId, task.id);
+    // 승인 카드의 네 줄 (2026-12-14): 무엇을 · 승인하면 · 반려하면은 서버의 틀, 어떤 일 중에는 작업, 왜는 요청의 메모
+    const brief = approval?.brief as Json;
+    assert.equal(brief.what, '에이전트가 승인을 기다려요', '틀이 없는 동작은 기본 문구');
+    assert.equal(typeof brief.onApprove, 'string');
+    assert.equal(typeof brief.onReject, 'string');
+    assert.equal(brief.why, '공개해 주세요');
+    assert.equal((brief.where as Json).task, task.title);
+    assert.deepEqual((await getApproval(approval?.id)).brief, brief, '하나 읽기도 같은 줄');
+    // 까닭 없이 올리지 못한다
+    const silent = await askApproval(job.run_token, { request_id: randomUUID(), note: undefined });
+    assert.equal(silent.ok, false, JSON.stringify(silent.body));
+    assert.match(JSON.stringify(silent.body), /note/);
 
     const decided = ok(await decide(approval?.id, approval?.version, 'approve'));
+    assert.equal((decided.brief as Json).why, null, '정한 뒤의 메모는 왜가 아니다');
     assert.equal(decided.status, 'approved');
     assert.equal((await getTask(task.id)).status, 'running');
 

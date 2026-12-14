@@ -40,9 +40,31 @@ function decisionOf(action: string, payload: unknown) {
   };
 }
 
+/** 승인 카드의 네 줄 중 셋과 왜 (ApprovalBrief가 동작마다 틀로 만든다, 2026-12-14) */
+export type ApprovalBriefLines = {
+  what: string;
+  onApprove: string;
+  onReject: string;
+  /** 요청한 쪽의 까닭. 기다리는 승인만 (정한 뒤의 메모는 결정한 사람의 말) */
+  why: string | null;
+};
+
+/** 어떤 일 중인가: 승인을 올린 작업 · 그 맨 위 대화 · 대화의 프로젝트 (ApprovalQuery.whereOf가 읽는다) */
+export type ApprovalWhere = {
+  project: string | null;
+  chatId: string | null;
+  chat: string | null;
+  task: string | null;
+};
+
 /** 결재 하나. 읽기와 쓰기가 같은 모양이다 */
 export class ApprovalView {
-  constructor(private readonly row: Readonly<ApprovalRow>) {}
+  constructor(
+    private readonly row: Readonly<ApprovalRow>,
+    private readonly lines: ApprovalBriefLines,
+    /** 결정의 답처럼 읽지 않고 만든 뷰는 null (화면은 다시 읽는다) */
+    private readonly where: ApprovalWhere | null = null,
+  ) {}
 
   toJSON() {
     const r = this.row;
@@ -68,6 +90,8 @@ export class ApprovalView {
       outcome: r.outcome,
       outcomeError: r.outcome_error,
       outcomeAt: r.outcome_at?.toISOString() ?? null,
+      /** 승인 카드의 네 줄 (2026-12-14): 무엇을 · 승인하면/반려하면 · 어떤 일 중에(where) · 왜 */
+      brief: { ...this.lines, where: this.where },
     };
   }
 }

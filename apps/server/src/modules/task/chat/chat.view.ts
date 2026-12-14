@@ -264,6 +264,12 @@ function checksOf(result: unknown) {
 }
 type Check = { name: string; ok: boolean; how: string; retried: boolean };
 
+/** 카드에 실린 승인의 무엇을 · 승인하면 · 반려하면 · 왜 (ApprovalBrief, 2026-12-14). 승인 id → 줄 */
+export type ChatCardLines = ReadonlyMap<
+  string,
+  { what: string; onApprove: string; onReject: string; why: string | null }
+>;
+
 /**
  * 기다리는 결과 카드 (2차 2단계): 실린 결재(동작)와 결과물, 받을 것의 검사, 검토자 짝의 의견.
  * 항목은 한 모양이다 (kind: action · output). 결정은 POST /api/approvals/:id/decide { version, decision, note?, picked? }
@@ -279,6 +285,7 @@ export class ChatCardView {
     /** 받을 것의 검사와 검토 루프 (gate: 루프를 돌지 않은 회차면 null, ReviewLoop) */
     private readonly check: { passed: boolean; continues: boolean; gate: ReviewTrail | null },
     private readonly review: ChatReviewVerdict | null,
+    private readonly lines: ChatCardLines,
   ) {}
 
   private checksFor(taskId: string | null) {
@@ -307,6 +314,8 @@ export class ChatCardView {
           setting: settingOf(a.payload),
           /** 이 항목을 낸 작업의 하네스 검사 (없으면 null) */
           checks: this.checksFor(a.task_id),
+          /** 승인 카드의 줄 (2026-12-14): 무엇을 · 승인하면 · 반려하면 · 왜 */
+          brief: this.lines.get(a.id) ?? null,
         })),
         ...this.outputs.map((o) => ({
           kind: 'output',
@@ -321,6 +330,7 @@ export class ChatCardView {
           changes: null as ReturnType<typeof changesOf>,
           setting: null as string | null,
           checks: this.checksFor(o.task_id),
+          brief: null as ReturnType<ChatCardLines['get']> | null,
         })),
       ],
       /**

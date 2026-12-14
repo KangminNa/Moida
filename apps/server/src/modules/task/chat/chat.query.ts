@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, Database, JobRooms, NotFound } from '../../platform';
 import { Approval } from '../approval/approval';
+import { ApprovalBrief } from '../approval/approval-brief.policy';
 import { Task } from '../task/task';
 import type { ApprovalRow, ChatPauseRow, ChatRow, TaskRow } from '../task.tables';
 import type { ChatIdInput, ListChatsInput } from './chat.input';
@@ -237,6 +238,7 @@ export class ChatQuery extends BaseQuery {
         gate: ReviewLoop.trailOf(card.payload),
       },
       said ? ChatReview.parse(said) : null,
+      new Map(actions.map((a) => [a.id, ApprovalBrief.of(a)])),
     );
   }
 

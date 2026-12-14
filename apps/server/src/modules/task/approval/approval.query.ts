@@ -4,7 +4,8 @@ import { approvals } from '../task.schema';
 import { APPROVAL_STATUS, type ApprovalRow } from '../task.tables';
 import { Approval } from './approval';
 import type { ApprovalIdInput, ListApprovalsInput } from './approval.input';
-import { ApprovalPageView, ApprovalView } from './approval.view';
+import { ApprovalPageView, ApprovalView, type ApprovalWhere } from './approval.view';
+import { ApprovalBrief } from './approval-brief.policy';
 
 // 결재 읽기. 주인만 (앱 운영 팀을 부른 결재인지는 그 결재의 요청자, 스토어 2-6). 결재 화면은 target으로 대상 모듈의 API에서 실제 내용을 읽는다 (AI의 요약을 보여 주지 않는다).
 @Injectable()
@@ -29,8 +30,9 @@ export class ApprovalQuery extends BaseQuery {
       { order: ['id desc'], limit: ApprovalQuery.PAGE + 1 },
     );
     const { items, next } = this.pageOf(rows, ApprovalQuery.PAGE, (last) => last.id);
+    const where = await this.whereOf(items.map((r) => r.id));
     return new ApprovalPageView(
-      items.map((r) => new ApprovalView(r)),
+      items.map((r) => new ApprovalView(r, ApprovalBrief.of(r), where.get(r.id) ?? null)),
       next,
     );
   }
@@ -57,6 +59,41 @@ export class ApprovalQuery extends BaseQuery {
     actor.assertOwner();
     const row = await this.row(approvals, { space_id: actor.requireSpace(), id: req.id });
     if (!row) throw new NotFound('승인 요청을 찾을 수 없어요');
-    return new ApprovalView(row);
+    const where = await this.whereOf([row.id]);
+    return new ApprovalView(row, ApprovalBrief.of(row), where.get(row.id) ?? null);
+  }
+
+  /**
+   * 승인마다 어떤 일 중인가 (승인 카드의 네 줄, 2026-12-14): 올린 작업 · 그 맨 위 작업의 대화(대화의 결재는 그 대화,
+   * 결과 카드는 대상 대화) · 대화의 프로젝트. 작업 · 대화가 없는 승인(한도 올리기 · 지도)은 빈 칸
+   */
+  private async whereOf(ids: readonly string[]): Promise<Map<string, ApprovalWhere>> {
+    if (ids.length === 0) return new Map();
+    const rows = await this.sql<(ApprovalWhere & { id: string })[]>`
+      WITH RECURSIVE up AS (
+        SELECT a.id AS approval_id, t.id, t.parent_id, t.payload, 0 AS step
+        FROM task.approvals a JOIN task.tasks t ON t.id = a.task_id
+        WHERE a.id = ANY(${ids}::uuid[])
+        UNION ALL
+        SELECT up.approval_id, t.id, t.parent_id, t.payload, up.step + 1
+        FROM task.tasks t JOIN up ON t.id = up.parent_id
+        WHERE up.step < 10
+      ), root AS (
+        SELECT DISTINCT ON (approval_id) approval_id, payload->'chat'->>'chatId' AS chat_id
+        FROM up ORDER BY approval_id, step DESC
+      )
+      SELECT a.id, t.title AS task, c.id AS "chatId", c.title AS chat, p.name AS project
+      FROM task.approvals a
+      LEFT JOIN task.tasks t ON t.id = a.task_id
+      LEFT JOIN root r ON r.approval_id = a.id
+      LEFT JOIN task.chats c ON c.space_id = a.space_id AND c.id::text = COALESCE(
+        a.chat_id::text,
+        CASE WHEN a.target_kind = ${Approval.CHAT} THEN a.target_id::text END,
+        r.chat_id)
+      LEFT JOIN task.projects p ON p.id = c.project_id
+      WHERE a.id = ANY(${ids}::uuid[])`;
+    return new Map(
+      rows.map((r) => [r.id, { project: r.project, chatId: r.chatId, chat: r.chat, task: r.task }]),
+    );
   }
 }

@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
+import { ApprovalBriefSmall } from './ApprovalBrief';
 import { ChangeLines } from './ChangeLines';
 import { ChatCardGate } from './ChatCardGate';
 import { ChatCardReview, checksLine } from './ChatCardReview';
@@ -75,12 +76,12 @@ export function ChatCardForm({
                   />
                   <span>
                     <b>{item.kind === 'action' ? actionLabel(item.label) : item.label}</b>
-                    <small>
-                      {item.kind === 'action'
-                        ? '동작 · 승인하면 실행'
-                        : '결과물 · 고르지 않으면 휴지통'}
-                      {item.note ? ` · ${item.note}` : ''}
-                    </small>
+                    {item.kind === 'action' ? (
+                      // 승인 카드의 줄 (2026-12-14): 무엇을 · 승인하면 · 반려하면 · 왜
+                      <ApprovalBriefSmall brief={item.brief} />
+                    ) : (
+                      <small>결과물 · 고르지 않으면 휴지통</small>
+                    )}
                     {checksLine(item.checks) && <small>{checksLine(item.checks)}</small>}
                     {item.changes && <ChangeLines lines={item.changes} setting={item.setting} />}
                   </span>

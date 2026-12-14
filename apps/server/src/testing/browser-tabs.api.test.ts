@@ -680,6 +680,7 @@ describe('승인 뒤 파일 올리기 (2026-11-30)', () => {
     const { taskId, run } = await siteJob(site);
     const held = await hold(taskId, { name: '사진', files: [FILE] });
     const asked = await tool(run, 'request_approval', {
+      note: '시험의 까닭',
       request_id: `upload-${held.body.click_id}`,
       action: 'browser.site.publish',
       target_kind: 'browser_click',
@@ -1049,6 +1050,7 @@ describe('브라우저 에이전트: 로그인 필요', () => {
     ] as const) {
       const { taskId, run } = await siteJob(site);
       const asked = await tool(run, 'request_approval', {
+        note: '시험의 까닭',
         request_id: `login-${taskId}`,
         action: 'browser.site.login',
         target_kind: 'browser_site',
@@ -1475,6 +1477,7 @@ describe('로그인 카드 (2026-11-19)', () => {
 
     // 화면에서 로그인하고 "로그인했어요" → 그 사이트를 믿는다
     const asked = await tool(String(quiet.job.run_token), 'request_approval', {
+      note: '시험의 까닭',
       request_id: `login-${(quiet.job.task as Json).id}`,
       action: 'browser.site.login',
       target_kind: 'browser_site',
