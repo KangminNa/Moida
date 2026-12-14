@@ -13,7 +13,7 @@ export class AgentSavedView {
       id: r.id,
       name: r.name,
       role: r.role,
-      /** 역할 에이전트의 열쇠 (agent-roles.json, 2026-11-28). null이면 예전 에이전트. 이름 · 역할을 바꾸거나 지우지 못한다 */
+      /** 옛 역할 에이전트의 열쇠 (2026-12-14 Moda 하나로 바꾸며 휴지통으로, 기록에만). null이면 아님 */
       preset: r.preset ?? null,
       tool: r.tool,
       approvalActions: r.approval_actions,

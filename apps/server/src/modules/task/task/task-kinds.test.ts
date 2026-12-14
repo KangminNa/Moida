@@ -98,26 +98,30 @@ describe('작업 종류 목록', () => {
     for (const kind of TaskKinds.NAMES) assert.equal(TaskKinds.settingsOf(kind), null, kind);
   });
 
-  test('담당을 비워 대표가 맡는 종류는 Moida 고치기뿐, API 키로만 도는 종류는 없다 (검색의 일은 2026-12-06에 없앴다)', () => {
+  test('담당을 비운 검토 · 회고 · 찾기 · 고치기는 Moda가 맡고, API 키로만 도는 종류는 없다 (2026-12-14 Moda 하나)', () => {
+    const lead = ['room_review', 'code_review', 'room_retro', 'web_find', 'self_fix'];
     for (const kind of TaskKinds.NAMES) {
-      assert.equal(TaskKinds.forLead(kind), kind === 'self_fix', kind);
+      assert.equal(TaskKinds.forLead(kind), lead.includes(kind), kind);
       assert.equal(TaskKinds.apiKeyOnly(kind), false, kind);
     }
+    assert.deepEqual(TaskKinds.readsOf('room_review', { reviewId: 'v1' }), ['v1']);
+    assert.deepEqual(TaskKinds.readsOf('code_review', { reviewId: 'r1' }), ['r1']);
+    assert.deepEqual(TaskKinds.readsOf('web_find', { webFindId: 'f1' }), ['f1']);
   });
 
-  test('작업장 검토는 검토자 역할 에이전트가 맡고 그 검토만 읽는다 (작업장 W3e-2)', () => {
-    assert.equal(TaskKinds.roleOf('room_review'), 'reviewer');
-    assert.deepEqual(TaskKinds.readsOf('room_review', { reviewId: 'v1' }), ['v1']);
-    // 회고 (작업장 W4a): 보관한 작업을 돌아보고 템플릿 제안을 내는 일은 회고 에이전트가
-    assert.equal(TaskKinds.roleOf('room_retro'), 'retro');
-    // PR 검토 (K3b-2): 코드 검토 에이전트가, 봉인한 그 검토만
-    assert.equal(TaskKinds.roleOf('code_review'), 'code-reviewer');
-    assert.deepEqual(TaskKinds.readsOf('code_review', { reviewId: 'r1' }), ['r1']);
-    // 찾기 (2026-12-12): 리서처 에이전트가, 봉인한 그 찾기만
-    assert.equal(TaskKinds.roleOf('web_find'), 'researcher');
-    assert.deepEqual(TaskKinds.readsOf('web_find', { webFindId: 'f1' }), ['f1']);
-    const roled = ['code_review', 'web_find'];
-    for (const kind of TaskKinds.NAMES.filter((k) => !k.startsWith('room_') && !roled.includes(k)))
-      assert.equal(TaskKinds.roleOf(kind), null, kind);
+  test('나눠 띄운 Moda(깊이 1 이상)와 도구를 좁힌 일은 lead 단락을 받지 않는다', () => {
+    const lead = {
+      id: 'a',
+      name: 'Moda',
+      role: '',
+      tool: 'claude' as const,
+      model: '',
+      effort: '' as const,
+      bound: false,
+      lead: true,
+    };
+    assert.equal(TaskKinds.jobAgent('general', 0, lead)?.lead, true);
+    assert.equal(TaskKinds.jobAgent('general', 1, lead)?.lead, false);
+    assert.equal(TaskKinds.jobAgent('room_review', 0, lead)?.lead, false);
   });
 });

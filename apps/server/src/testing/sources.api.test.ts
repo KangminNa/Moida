@@ -36,8 +36,8 @@ async function tool(token: string, name: string, args: Json = {}) {
     : { ok: true, body: (result.structuredContent ?? {}) as Json };
 }
 
-/** 에이전트에게 일 하나를 맡기고 러너가 빌린다 */
-async function take(agentId: string): Promise<Json> {
+/** 에이전트에게 일 하나를 맡기고 러너가 빌린다. freshDays면 지시서에 자료의 기간을 적은 조사 일 */
+async function take(agentId: string, freshDays: number | null = null): Promise<Json> {
   const task = ok(
     await api.request('POST', '/api/tasks', owner, {
       requestId: randomUUID(),
@@ -46,6 +46,10 @@ async function take(agentId: string): Promise<Json> {
     }),
     201,
   );
+  if (freshDays !== null)
+    await db.sql`
+      UPDATE task.tasks SET payload = jsonb_set(payload, '{brief}', ${db.sql.json({ freshDays })})
+      WHERE id = ${task.id}`;
   for (let i = 0; i < 30; i++) {
     const { body } = await tool(runner, 'next_jobs', { limit: 10, tools: ['claude'] });
     const mine = (body.jobs as Json[]).find((j) => j.task.id === task.id);
@@ -55,13 +59,8 @@ async function take(agentId: string): Promise<Json> {
   throw new Error('빌린 일이 없다');
 }
 
-const agentOf = async (preset: string | null): Promise<string> => {
-  if (preset) {
-    const [row] =
-      await db.sql`SELECT id FROM task.agents WHERE preset = ${preset} AND deleted_at IS NULL`;
-    return String(row?.id);
-  }
-  return String(
+const agentOf = async (): Promise<string> =>
+  String(
     ok(
       await api.request('POST', '/api/agents', owner, {
         requestId: randomUUID(),
@@ -71,7 +70,6 @@ const agentOf = async (preset: string | null): Promise<string> => {
       201,
     ).id,
   );
-};
 
 const submit = async (job: Json, text: string) => {
   const done = await tool(runner, 'submit_result', {
@@ -118,7 +116,7 @@ before(async () => {
       token: `sk-ant-oat01-${randomUUID()}`,
     }),
   );
-  // 역할 에이전트(리서치)가 생기게 대표를 만든다
+  // 대표를 만든다
   ok(
     await api.request('POST', '/api/chats', owner, { requestId: randomUUID(), message: '시작' }),
     201,
@@ -139,7 +137,7 @@ beforeEach(async () => {
 
 describe('찾기: 출처 장부와 출처 검사', () => {
   test('read_url은 읽은 페이지를 장부에. 웹 검색 도구는 없다 (CLI의 웹 검색)', async () => {
-    const job = await take(await agentOf(null));
+    const job = await take(await agentOf());
     assert.equal(job.search, undefined, 'next_jobs에 search 칸이 없다');
     const gone = await tool(job.run_token, 'web_search', { query: '랄프톤 우승' });
     assert.equal(gone.ok, false, 'web_search 도구가 없다');
@@ -160,7 +158,7 @@ describe('찾기: 출처 장부와 출처 검사', () => {
   });
 
   test('답의 출처가 읽은 주소면 통과, 읽지 않은 주소면 떨어진다 (하네스 검사 "출처")', async () => {
-    const agentId = await agentOf(null);
+    const agentId = await agentOf();
     const good = await take(agentId);
     await tool(good.run_token, 'read_url', { url: `${base}/news` });
     const passed = await submit(good, `A팀이 우승했어요.\n\n출처:\n- 우승팀 — ${base}/news`);
@@ -180,10 +178,8 @@ describe('찾기: 출처 장부와 출처 검사', () => {
     );
   });
 
-  test('리서치 에이전트의 일은 출처 단락이 꼭 있어야 한다', async () => {
-    // 앞 파일이 남긴 역할 에이전트가 다른 도구 · 멈춤일 수 있다: 이 러너가 빌리게 맞춘다
-    await db.sql`UPDATE task.agents SET tool = 'claude', status = 'active', runner_id = NULL WHERE preset = 'researcher'`;
-    const job = await take(await agentOf('researcher'));
+  test('자료의 기간(fresh_days)을 적은 조사 일은 출처 단락이 꼭 있어야 한다 (2026-12-14)', async () => {
+    const job = await take(await agentOf(), 7);
     const checks = await submit(job, '찾아봤는데 A팀 같아요');
     assert.deepEqual([checks[0]?.name, checks[0]?.ok], ['출처', false]);
   });

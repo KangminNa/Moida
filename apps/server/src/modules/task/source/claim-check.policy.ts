@@ -54,9 +54,12 @@ export class ClaimCheck {
     return claims;
   }
 
-  /** 출처를 꼭 써야 하는 일인가: 리서치 에이전트의 일반 일 (검토 · 검증 일은 빼고) */
+  /**
+   * 출처를 꼭 써야 하는 일인가: 지시서에 자료의 기간(fresh_days)을 적어 나눈 조사 일 (검토 · 검증 일은 빼고).
+   * 리서치 에이전트의 일이던 것을 2026-12-14 Moda 하나로 바꾸며 지시서로 정한다
+   */
   static required(task: ClaimTaskRow): boolean {
-    return task.preset === 'researcher' && task.kind === 'general' && !task.judging;
+    return task.fresh_days !== null && task.kind === 'general' && !task.judging;
   }
 
   /**

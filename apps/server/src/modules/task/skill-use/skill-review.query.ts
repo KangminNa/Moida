@@ -17,10 +17,10 @@ export class SkillReviewQuery extends BaseQuery {
   async workerOf(actor: Actor, spaceId: string, taskId: string): Promise<DoneWorker | null> {
     SkillReviewQuery.assertSpace(actor, spaceId);
     const [row] = await this.sql<DoneWorker[]>`
-      SELECT g.id AS agent_id, g.preset AS role FROM task.tasks t
+      SELECT g.id AS agent_id, t.kind AS role FROM task.tasks t
       JOIN task.agents g ON g.id = t.agent_id
       WHERE t.space_id = ${spaceId} AND t.id = ${taskId} AND t.status = 'done'
-        AND g.preset IS NOT NULL AND g.deleted_at IS NULL
+        AND g.lead AND g.deleted_at IS NULL
         AND (t.request_id IS NULL OR t.request_id NOT LIKE ${`${SkillReviews.PREFIX}%`})`;
     return row ?? null;
   }

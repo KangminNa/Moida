@@ -125,7 +125,7 @@ describe('찾기 (/api/web-finds · web_find_result)', () => {
     };
     const names = tools.map((x) => x.name).sort();
     assert.ok(names.includes('web_find_result') && names.includes('browser_read'), names.join());
-    assert.ok(!names.includes('delegate_task'), '찾기 일은 정한 도구만');
+    assert.ok(!names.includes('split'), '찾기 일은 정한 도구만');
 
     const card = {
       title: '바다 앞 숙소',

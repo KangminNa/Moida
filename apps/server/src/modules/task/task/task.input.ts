@@ -320,7 +320,7 @@ export class ReleaseJobInput extends BaseRequest {
 }
 
 /**
- * delegate_task. 어느 작업 · 어느 에이전트인지는 작업 토큰에서 나온다.
+ * split. 어느 작업 · 어느 에이전트인지는 작업 토큰에서 나온다.
  * 몇 개까지 맡길 수 있는지는 한도라 도메인(Task.assertCanDelegate)이 정하고, 여기서는 모양만 넉넉히 막는다.
  */
 export class DelegateTaskInput extends BaseRequest {

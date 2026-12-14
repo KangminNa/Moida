@@ -17,7 +17,7 @@ import { ReviewOpenedView, VerdictView } from './views';
 
 // AI PR 검토 (K3b-2, 2026-12-06, docs/코드작업.md 9장).
 //   열기: 머지 승인(code.pr.merge)이 올라오면(task.approval.requested) 그 PR의 head에 검토 하나를 열고 code_review 일을 맡긴다.
-//         일은 코드 검토 에이전트가, 만든 쪽과 다른 엔진이 있으면 그 엔진으로 맡는다 (코어 ReviewEngine, payload.reviewOf)
+//         일은 Moda가, 만든 쪽과 다른 엔진이 있으면 그 엔진으로 맡는다 (코어 ReviewEngine, payload.reviewOf)
 //   판정: code_pr_verdict(작업 토큰, 봉인한 reviewId만). fix면 회차가 남는 동안 기다리는 머지 승인을 수정 요청으로 돌려보내
 //         원래 코드 일이 같은 브랜치에서 다시 고친다 (플러그인 API 0.31). pass나 회차가 끝나면 사람의 승인 카드에 요약이 붙는다.
 //   머지는 늘 관리자의 승인이다. GitHub로 옮기는 것은 저장소에 켰을 때 서버가(ReviewPostJob), COMMENT로만
@@ -84,7 +84,7 @@ export class OpenReview extends Command<RequestedInput> {
     return new ReviewOpenedView(review.id);
   }
 
-  /** 검토 일 (code_review): 코드 검토 에이전트에게. reviewId는 작업 토큰의 읽기 허락으로 봉인된다 (task-kinds의 reads) */
+  /** 검토 일 (code_review): Moda에게. reviewId는 작업 토큰의 읽기 허락으로 봉인된다 (task-kinds의 reads) */
   private static requested(pull: PullRow, review: PullReviewRow, repoName: string): DomainEvent {
     return new DomainEvent('task.task.requested', 1, pull.space_id, {
       requestId: `code-review:${review.id}`,

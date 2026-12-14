@@ -182,7 +182,7 @@ export class ReviewPostJob extends BaseJob {
       '',
       `must ${count('must')} · should ${count('should')} · nit ${count('nit')}`,
       '',
-      '_Moida의 코드 검토 에이전트가 남긴 의견이에요. 머지는 관리자의 승인으로만 해요._',
+      '_Moda 에이전트가 남긴 검토 의견이에요. 머지는 관리자의 승인으로만 해요._',
     ]
       .join('\n')
       .slice(0, 60_000);

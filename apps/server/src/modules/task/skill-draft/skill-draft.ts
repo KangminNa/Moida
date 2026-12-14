@@ -1,8 +1,8 @@
 import { BaseEntity, Conflict, RuleViolation, TableEntity, ValueList } from '../../platform';
-import { AgentRoles } from '../agent/agent-roles';
 import { PromptTemplates } from '../skill/prompt-templates';
 import { Skill } from '../skill/skill';
 import { SkillFiles } from '../skill/skill-files';
+import { TaskKinds } from '../task/task-kinds';
 import { SKILL_DRAFT_ACTION, type SkillDraftNew, type SkillDraftRow } from '../task.tables';
 import { SkillDraftDecidedView, SkillDraftView } from './skill-draft.view';
 import { SkillRisks } from './skill-risk.policy';
@@ -20,7 +20,7 @@ export interface SkillDraftFields {
 }
 
 // 에이전트가 제안한 스킬 바꾸기 하나 (task.skill_drafts, 2026-11-28 역할마다 스킬을 키운다).
-//   write: 새 스킬이나 있는 스킬의 새 SKILL.md (앞부분은 서버가 만든다: name · description · moida-where · moida-roles)
+//   write: 새 스킬이나 있는 스킬의 새 SKILL.md (앞부분은 서버가 만든다: name · description · moida-where · moida-kinds)
 //   retire: 안 쓰는 스킬 내리기 (일 종류의 기본 스킬 · 지시문 틀은 내리지 않는다)
 // 글은 처음 그대로다 (DB 트리거). 관리자가 스킬 메뉴에서 받아들이거나(adopt) 버린다(dismiss). 받아들이기 전에는 에이전트에게 실리지 않는다.
 // 앞부분 · 길이 규칙은 저장소 스킬 검사(scripts/check-skills.mjs)와 같다
@@ -134,7 +134,7 @@ export class SkillDraft extends TableEntity<SkillDraftRow, SkillDraftNew> {
       `name: ${r.name}`,
       `description: ${r.description}`,
       'moida-where: runner',
-      ...(r.roles.length > 0 ? [`moida-roles: ${r.roles.join(', ')}`] : []),
+      ...(r.roles.length > 0 ? [`moida-kinds: ${r.roles.join(', ')}`] : []),
       '---',
       '',
     ].join('\n');
@@ -251,9 +251,9 @@ export class SkillDraft extends TableEntity<SkillDraftRow, SkillDraftNew> {
   }
 
   private static rolesOf(roles: readonly string[]): string[] {
-    const unknown = roles.filter((r) => !AgentRoles.KEYS.includes(r));
+    const unknown = roles.filter((r) => !TaskKinds.has(r));
     if (unknown.length > 0)
-      throw new RuleViolation(`roles는 ${AgentRoles.KEYS.join(' · ')} 중에서 골라요`);
+      throw new RuleViolation(`roles는 일 종류(${TaskKinds.NAMES.join(' · ')}) 중에서 골라요`);
     return [...new Set(roles)];
   }
 }

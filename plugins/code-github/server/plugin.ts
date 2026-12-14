@@ -75,7 +75,7 @@ export default class CodeGithubPlugin extends BasePlugin {
     moida.onEvent('task.approval.granted', new RepoAskGranted());
     moida.every('30s', new RepoCreateJob(forges));
     moida.onEvent('task.approval.granted', new StartAsked());
-    // 프로젝트 지도 만들기 (P2): 코어의 요청을 받아 설계 에이전트의 코드 작업을 연다
+    // 프로젝트 지도 만들기 (P2): 코어의 요청을 받아 Moda의 코드 작업을 연다
     moida.onEvent('task.project.map_requested', new MapRequested());
     // AI PR 검토 (K3b-2): 머지 승인이 올라오면 검토 일을 열고, 판정이 fix면 회차 안에서 돌려보낸다. GitHub로는 켠 저장소만
     const rounds = Number(moida.settings().get('reviewRounds') || '2');

@@ -6,7 +6,7 @@ import { Database, OutboxWorker, SystemActor } from '../../platform';
 import { LessonQuery } from './lesson.query';
 
 // 피드백에서 배우기 (2026-11-20, ECC의 continuous-learning에서 가져옴): 관리자가 수정 요청에 남긴 메모가 3개 쌓이면
-// 회고 에이전트(없거나 멈췄으면 대표)에게 "피드백에서 배우기" 일 하나. 열린 배우기 일이 있거나 같은 날이면 더 만들지 않고, 사람이 고친 것만 센다.
+// Moda에게 (2026-12-14 Moda 하나, 앞은 회고 에이전트) "피드백에서 배우기" 일 하나. 열린 배우기 일이 있거나 같은 날이면 더 만들지 않고, 사람이 고친 것만 센다.
 
 type Json = Record<string, unknown>;
 
@@ -16,7 +16,7 @@ let runner: string;
 let db: Database;
 let worker: OutboxWorker;
 let leadId: string;
-/** 배우기 일을 맡는 회고 에이전트 (Moda 2 S4c 나머지) */
+/** 배우기 일을 맡는 에이전트: Moda (2026-12-14) */
 let retroId: string;
 let spaceId: string;
 let writer: Json;
@@ -106,9 +106,8 @@ before(async () => {
   const [row] = await db.sql<{ space_id: string }[]>`
     SELECT space_id FROM task.agents WHERE id = ${leadId}`;
   spaceId = String(row?.space_id);
-  await db.sql`UPDATE task.agents SET status = 'active' WHERE preset = 'retro' AND space_id = ${spaceId}`;
   const [retro] = await db.sql<{ id: string }[]>`
-    SELECT id FROM task.agents WHERE preset = 'retro' AND space_id = ${spaceId} AND deleted_at IS NULL`;
+    SELECT id FROM task.agents WHERE lead AND space_id = ${spaceId} AND deleted_at IS NULL`;
   retroId = String(retro?.id);
   writer = ok(
     await api.request('POST', '/api/agents', owner, {
@@ -131,7 +130,7 @@ after(async () => {
 });
 
 describe('피드백에서 배우기', () => {
-  test('수정 요청 메모가 3개 쌓이면 회고 에이전트에게 배우기 일 하나, 열려 있거나 같은 날이면 더 만들지 않는다', async () => {
+  test('수정 요청 메모가 3개 쌓이면 Moda에게 배우기 일 하나, 열려 있거나 같은 날이면 더 만들지 않는다', async () => {
     // 같은 공간을 쓰는 다른 테스트 파일의 메모 · 배우기 일과 섞이지 않게, 지금까지의 배우기 일을 지금 끝난 것으로 돌린다.
     // 앞 파일들이 배우기 일 없이 메모만 남겼으면 기준이 없어 그 메모까지 세므로 기준이 될 일 하나를 먼저 둔다
     ok(
@@ -154,7 +153,7 @@ describe('피드백에서 배우기', () => {
     await revise('제목이 또 길어요. 짧게');
     const [made, ...more] = await lessons();
     assert.equal(more.length, 0);
-    assert.equal(made?.agent_id, retroId, '회고 에이전트에게');
+    assert.equal(made?.agent_id, retroId, 'Moda에게');
     assert.equal(made?.priority, -5, '대화의 일보다 뒤');
     const text = String(made?.instruction);
     assert.match(text, /^# 피드백에서 배우기/);

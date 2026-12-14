@@ -61,7 +61,7 @@ export class SkillPilotService extends BaseService {
   /**
    * 일이 끝났다 (두 번 불려도 같다: 시범 중 · 정한 제안은 넘어간다).
    * 스킬 시험 일이면 그 판정으로 제안을 시범 · 반영하거나 버린다. 그 밖의 일이면 그 일의 기다리는 쓰기 제안마다
-   * 서버 검사를 지난 것을 검토 에이전트의 시험(SkillCheck)에 보낸다. 시험할 검토 에이전트가 없으면 바로 시범 · 반영
+   * 서버 검사를 지난 것을 Moda의 시험 일(SkillCheck)에 보낸다. Moda가 멈췄으면 바로 시범 · 반영
    */
   async start(actor: Actor, spaceId: string, taskId: string): Promise<void> {
     SystemActor.require(actor);
@@ -82,7 +82,8 @@ export class SkillPilotService extends BaseService {
       for (const open of await drafts.openWrites(taskId)) {
         const ready = await this.ready(tx, spaceId, open.id);
         if (ready === null) continue;
-        if (checker === null || checker === ready.draft.agentId) {
+        // 에이전트는 Moda 하나라(2026-12-14) 제안한 Moda가 따로 띄운 시험 일로 자기 제안을 본다
+        if (checker === null) {
           const trial = await this.pilotOrAdd(actor, tx, spaceId, ready, now);
           if (trial) trials.push(trial);
           continue;

@@ -946,7 +946,7 @@ describe('작업 토큰', () => {
       'basket_get',
       'list_outputs',
       'request_approval',
-      'delegate_task',
+      'split',
       'wait_subtasks',
       'ask_lead',
       'reply_worker',
@@ -1239,7 +1239,7 @@ describe('위임', () => {
       }),
       order('tidy', tidier, { kind: 'general' }),
     ];
-    const delegated = await tool(job.run_token, 'delegate_task', { subtasks });
+    const delegated = await tool(job.run_token, 'split', { subtasks });
     assert.equal(delegated.ok, true, JSON.stringify(delegated.body));
     assert.equal(delegated.body.waiting, 'subtasks');
     const made = delegated.body.subtasks as Json[];
@@ -1251,7 +1251,7 @@ describe('위임', () => {
       ],
     );
     // 응답을 놓쳐 다시 보내도 하위 작업은 그대로 둘이다
-    const again = await tool(job.run_token, 'delegate_task', { subtasks });
+    const again = await tool(job.run_token, 'split', { subtasks });
     assert.deepEqual(
       (again.body.subtasks as Json[]).map((m) => m.task_id),
       made.map((m) => m.task_id),
@@ -1369,23 +1369,23 @@ describe('위임', () => {
       ['대표 자신', lead],
       ['없는 에이전트', { id: randomUUID(), name: '없는 에이전트' }],
     ] as const) {
-      const refused = await tool(job.run_token, 'delegate_task', { subtasks: [order('x', to)] });
+      const refused = await tool(job.run_token, 'split', { subtasks: [order('x', to)] });
       assert.equal(refused.ok, false, label);
       assert.equal(refused.body.code, 'forbidden', label);
     }
-    const cannot = await tool(job.run_token, 'delegate_task', {
+    const cannot = await tool(job.run_token, 'split', {
       subtasks: [order('y', writer, { kind: 'ai_test' })],
     });
     assert.equal(cannot.body.code, 'rule_violation', '에이전트 없는 일은 맡기지 못한다');
-    const tooMany = await tool(job.run_token, 'delegate_task', {
+    const tooMany = await tool(job.run_token, 'split', {
       subtasks: ['1', '2', '3', '4', '5', '6'].map((id) => order(id, writer)),
     });
     assert.equal(tooMany.body.code, 'rule_violation', '한 번에 5개까지');
-    const longShape = await tool(job.run_token, 'delegate_task', {
+    const longShape = await tool(job.run_token, 'split', {
       subtasks: [order('v', writer, { deliver: '가'.repeat(301) })],
     });
     assert.equal(longShape.body.code, 'invalid_request', '받을 것은 300자까지');
-    const badRoute = await tool(job.run_token, 'delegate_task', {
+    const badRoute = await tool(job.run_token, 'split', {
       subtasks: [order('r', writer, { route: 'browser' })],
     });
     assert.equal(
@@ -1394,9 +1394,9 @@ describe('위임', () => {
       '방법은 mcp · web만 (브라우저는 kind browse)',
     );
 
-    const once = await tool(job.run_token, 'delegate_task', { subtasks: [order('z', writer)] });
+    const once = await tool(job.run_token, 'split', { subtasks: [order('z', writer)] });
     assert.equal(once.ok, true, JSON.stringify(once.body));
-    const twice = await tool(job.run_token, 'delegate_task', { subtasks: [order('w', writer)] });
+    const twice = await tool(job.run_token, 'split', { subtasks: [order('w', writer)] });
     assert.equal(twice.body.code, 'conflict', '하위 작업을 기다리는 중');
     const approval = await askApproval(job.run_token);
     assert.equal(approval.ok, false, '하위 작업을 기다리는 중에는 결재도 올리지 못한다');
@@ -1406,18 +1406,18 @@ describe('위임', () => {
     const { writer, tidier } = await team();
     await newTask(writer, { kind: 'general' });
     const job = await take();
-    assert.ok((await toolNames(job.run_token)).includes('delegate_task'));
-    const refused = await tool(job.run_token, 'delegate_task', {
+    assert.ok((await toolNames(job.run_token)).includes('split'));
+    const refused = await tool(job.run_token, 'split', {
       subtasks: [order('a', writer)],
     });
     assert.equal(refused.body.code, 'forbidden');
     assert.match(JSON.stringify(refused.body), /자기 자신/);
-    const sent = await tool(job.run_token, 'delegate_task', {
+    const sent = await tool(job.run_token, 'split', {
       subtasks: [order('b', tidier)],
     });
     assert.equal(sent.ok, true, JSON.stringify(sent.body));
-    assert.equal((await toolNames(runner)).includes('delegate_task'), false);
-    assert.equal((await toolNames(laptop)).includes('delegate_task'), false);
+    assert.equal((await toolNames(runner)).includes('split'), false);
+    assert.equal((await toolNames(laptop)).includes('split'), false);
   });
 
   test('위 작업을 취소하면 끝나지 않은 아래 작업도 함께 취소되고 기다리던 결재도 닫힌다', async () => {
@@ -1425,7 +1425,7 @@ describe('위임', () => {
     const parent = await newTask(lead, { kind: 'general' });
     const job = await take();
     const made = (
-      await tool(job.run_token, 'delegate_task', {
+      await tool(job.run_token, 'split', {
         subtasks: [order('a', writer), order('b', tidier)],
       })
     ).body.subtasks as Json[];

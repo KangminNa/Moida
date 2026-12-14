@@ -311,12 +311,12 @@ describe('지시문', () => {
     }).prompt(REPO_PROMPTS, false);
     assert.ok(
       prompt.includes(
-        '글쓰기 팀원 (agent_id: w1): 초안을 쓴다 · 맡길 수 있는 일: general, room_review',
+        '글쓰기 팀원 (agent_id: w1): 초안을 쓴다 · 할 수 있는 일: general, room_review',
       ),
     );
     assert.equal(prompt.includes('둘째 줄'), false);
-    assert.ok(prompt.includes('delegate_task'));
-    assert.ok(prompt.includes('남은 위임 · 기다리기 횟수: 2'));
+    assert.ok(prompt.includes('split'));
+    assert.ok(prompt.includes('남은 나누기 · 기다리기 횟수: 2'));
     assert.ok(
       prompt.includes('## [완료] 초안 (글쓰기 팀원)\n썼어요\n결과물: 발표.pptx (output_id: o1)'),
     );
@@ -351,7 +351,6 @@ describe('지시문', () => {
           agent_id: 'r1',
           name: '리서처',
           role: '사실 · 자료가 필요한 조사를 맡긴다.\n하는 일: 웹 검색',
-          preset: 'researcher',
           status: 'active',
           kinds: ['general', 'browse'],
         },
@@ -363,22 +362,22 @@ describe('지시문', () => {
     }).prompt(REPO_PROMPTS, false);
     assert.ok(
       prompt.includes(
-        '조사 팀장 (agent_id: m1) · 맡길 수 있는 일: general · AI 도구: codex · 쥔 일 2개 · 최근 7일 끝냄 5 · 실패 1 · 고쳐 달라 · 반려 0 · 최근 30일 성적: 첫 판정 통과 3/4 · 평균 고친 횟수 0.25 · 일 하나에 토큰 1200 · 커넥터: notion, linear',
+        '조사 팀장 (agent_id: m1) · 할 수 있는 일: general · AI 도구: codex · 쥔 일 2개 · 최근 7일 끝냄 5 · 실패 1 · 고쳐 달라 · 반려 0 · 최근 30일 성적: 첫 판정 통과 3/4 · 평균 고친 횟수 0.25 · 일 하나에 토큰 1200 · 커넥터: notion, linear',
       ),
     );
     // 옛 서버(에이전트 정보 없음)면 0으로, 커넥터 · 성적 칸은 없다
-    assert.ok(prompt.includes('글쓰기 (agent_id: w1) · 맡길 수 있는 일: general · 쥔 일 0개'));
+    assert.ok(prompt.includes('글쓰기 (agent_id: w1) · 할 수 있는 일: general · 쥔 일 0개'));
     assert.equal(/글쓰기 \(agent_id: w1\)[^\n]*(커넥터|성적)/.test(prompt), false);
-    // 역할 에이전트는 role 열쇠와 역할의 첫 줄만 (2026-11-28)
+    // 에이전트의 설명은 첫 줄만, 역할 열쇠는 없다 (2026-12-14 Moda 하나)
     assert.ok(
       prompt.includes(
-        '리서처 (agent_id: r1 · role: researcher): 사실 · 자료가 필요한 조사를 맡긴다. · 맡길 수 있는 일: general, browse',
+        '리서처 (agent_id: r1): 사실 · 자료가 필요한 조사를 맡긴다. · 할 수 있는 일: general, browse',
       ),
     );
-    assert.ok(prompt.includes('역할로 맡깁니다'));
+    assert.ok(prompt.includes('에이전트는 나(Moda) 하나입니다'));
     assert.ok(prompt.includes('## 나누는 법'));
     // 모델은 맡기는 쪽이 일마다 고르고, 상한은 내 모델 (2026-11-19). 정하지 않았으면 CLI 기본(opus)
-    assert.ok(prompt.includes('delegate_task의 model로 고릅니다'));
+    assert.ok(prompt.includes('split의 model로 고릅니다'));
     assert.ok(prompt.includes('내 모델(opus)보다 높게 고를 수 없습니다'));
     assert.ok(prompt.includes('propose_setting'), '커넥터가 없으면 붙이기를 제안한다');
     assert.ok(prompt.includes('## [완료] 조사 (조사 팀장)\n요청한 형식: 표 하나\n표'));
@@ -403,19 +402,18 @@ describe('지시문', () => {
       team: [{ agent_id: 'm', name: '팀원', role: '', status: 'active', kinds: [] }],
       rounds_left: 1,
     });
-    assert.ok(lead.prompt(REPO_PROMPTS, false).includes('늘 set_plan으로 설계를 먼저 정합니다'));
+    assert.ok(lead.prompt(REPO_PROMPTS, false).includes('계획이 먼저입니다: set_plan'));
   });
 
-  test('위임받은 에이전트에게는 "맡길 때"를 싣는다 (2026-11-28 에이전트도 맡김)', () => {
+  test('나눠 받은 일에는 "나눠 받은 일일 때"를 싣는다 (2026-12-14 Moda 하나)', () => {
     const team = [{ agent_id: 'm', name: '팀원', role: '', status: 'active', kinds: [] }];
     const worker = job({ team, rounds_left: 2 }).prompt(REPO_PROMPTS, false);
-    assert.ok(worker.includes('## 맡길 때 (위임받은 일)'));
-    assert.ok(worker.includes('나와 대표는 목록에 없습니다'));
-    assert.ok(worker.includes('받은 지시를 통째로 넘기지 않습니다'));
-    assert.ok(worker.includes('남은 위임 · 기다리기 횟수: 2'));
+    assert.ok(worker.includes('## 나눠 받은 일일 때'));
+    assert.ok(worker.includes('다시 나누지 않고 직접 합니다'));
+    assert.ok(worker.includes('남은 나누기 · 기다리기 횟수: 2'));
     assert.equal(worker.includes('## 나누는 법'), false, '대표의 나누는 법은 싣지 않는다');
     const lead = job({ agent: LEAD, team, rounds_left: 2 }).prompt(REPO_PROMPTS, false);
-    assert.equal(lead.includes('맡길 때 (위임받은 일)'), false);
+    assert.equal(lead.includes('나눠 받은 일일 때'), false);
   });
 
   test('먼저 깬 일 (팀원 기다리기): 깬 까닭, 끝나지 않은 일의 상태 · 몇 분째 · task_id, 고르는 법. 관리자가 재촉했으면 마무리만', () => {
@@ -444,7 +442,7 @@ describe('지시문', () => {
     assert.ok(woke.includes('## [일하는 중 · 7분째] 정리 (정리 팀원) · task_id: c2'));
     assert.ok(woke.includes('## [승인 기다림 · 7분째] 공개 (글쓰기) · task_id: c3'));
     assert.ok(woke.includes('wait_subtasks로 더 기다립니다'));
-    assert.ok(woke.includes('남은 위임 · 기다리기 횟수: 2'));
+    assert.ok(woke.includes('남은 나누기 · 기다리기 횟수: 2'));
     assert.equal(
       woke.includes('결과 글 없음'),
       false,
@@ -520,10 +518,7 @@ describe('지시문', () => {
     assert.ok(lead.includes('# 대표로 일하는 법'));
     assert.ok(lead.includes('continue: true'));
     assert.ok(lead.includes('바로 할 수 있는 일은 직접 하고'), '작은 일은 대표가 직접');
-    assert.ok(
-      lead.indexOf('# 에이전트') < lead.indexOf('# 대표로 일하는 법'),
-      '에이전트 목록 뒤에',
-    );
+    assert.ok(lead.indexOf('# 나누기') < lead.indexOf('# 대표로 일하는 법'), '에이전트 목록 뒤에');
     const worker = job({}).prompt(REPO_PROMPTS, false);
     assert.equal(worker.includes('대표로 일하는 법'), false, '에이전트의 일에는 없다');
   });
@@ -666,13 +661,13 @@ describe('지시문', () => {
   });
 
   test('팀이 없으면 위임을 말하지 않고, 횟수를 다 쓰면 직접 마무리한다', () => {
-    assert.equal(job().prompt(REPO_PROMPTS, false).includes('delegate_task'), false);
+    assert.equal(job().prompt(REPO_PROMPTS, false).includes('split'), false);
     const spent = job({
       team: [{ agent_id: 'w1', name: '팀원', role: '', status: 'active', kinds: ['general'] }],
       rounds_left: 0,
     }).prompt(REPO_PROMPTS, false);
-    assert.equal(spent.includes('delegate_task'), false);
-    assert.ok(spent.includes('더 맡길 수 없습니다'));
+    assert.equal(spent.includes('split'), false);
+    assert.ok(spent.includes('더 나눌 수 없습니다'));
   });
 
   test('임대 끝을 시각으로 읽는다', () => {

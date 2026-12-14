@@ -2,7 +2,7 @@
 name: moida-code-review
 description: 에이전트가 연 PR을 사람이 합치기 전에 검토한다. 러너가 code_review 일을 맡기면 쓴다. code_pr_read로 PR · diff · 체크를 읽고, 짚을 것을 줄 단위로 모아 code_pr_verdict로 통과(pass) · 고칠 것(fix)을 한 번 낸다.
 moida-where: runner
-moida-roles: code-reviewer
+moida-kinds: code_review
 ---
 
 # 코드 PR 검토

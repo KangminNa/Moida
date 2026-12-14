@@ -1,6 +1,6 @@
 import type { TaskRow } from '../task.tables';
 
-/** delegate_task의 답. 작업은 하위 작업을 기다리므로 에이전트는 여기서 멈춘다 */
+/** split의 답. 작업은 하위 작업을 기다리므로 에이전트는 여기서 멈춘다 */
 export class DelegatedView {
   constructor(
     private readonly subtasks: readonly Readonly<TaskRow>[],

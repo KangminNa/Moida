@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseQuery, Database, Forbidden } from '../../platform';
-import { AgentRoles } from '../agent/agent-roles';
 import { PromptTemplates } from '../skill/prompt-templates';
 import { RepoSkillGateway } from '../skill/repo-skill.gateway';
 import {
@@ -12,6 +11,7 @@ import {
 } from '../skill/skill.view';
 import { SkillFiles } from '../skill/skill-files';
 import type { JobSkillChoice } from '../task/job.view';
+import { TaskKinds } from '../task/task-kinds';
 import { TaskScore } from '../task/task-score.policy';
 import { SkillChoices } from './skill-choice.policy';
 
@@ -60,7 +60,7 @@ export class SkillUseQuery extends BaseQuery {
   /** 에이전트 화면의 역할 하나: 그 역할을 키우는 스킬과 버전마다의 점수 (성장 기록, 관리자만) */
   async role(actor: Actor, role: string): Promise<SkillRoleView> {
     actor.assertOwner();
-    const def = AgentRoles.find(role);
+    const def = TaskKinds.has(role) ? `${role} 일` : null;
     const spaceId = actor.requireSpace();
     const [candidates, rows] = await Promise.all([
       this.candidates(spaceId),
@@ -80,7 +80,7 @@ export class SkillUseQuery extends BaseQuery {
               ),
           )
       : [];
-    return new SkillRoleView(role, def?.name ?? null, skills, {
+    return new SkillRoleView(role, def, skills, {
       days: TaskScore.DAYS,
       minFinished: TaskScore.MIN_FINISHED,
     });
@@ -157,10 +157,9 @@ export class SkillUseQuery extends BaseQuery {
         SELECT u.task_id, u.skill, u.source, u.revision, u.hash
         FROM task.skill_uses u WHERE u.space_id = ${spaceId} AND u.created_at >= ${since}
       ), per_task AS (
-        SELECT used.*, t.status, g.preset AS role,
+        SELECT used.*, t.status, t.kind AS role,
           ${TaskScore.sentBack(this.sql, 'used.task_id')} AS sent_back
         FROM used JOIN task.tasks t ON t.id = used.task_id AND ${TaskScore.real(this.sql, 't')}
-        LEFT JOIN task.agents g ON g.id = t.agent_id
       )
       SELECT skill, role, source, revision, hash,
         count(*)::int AS tasks,
@@ -175,10 +174,7 @@ export class SkillUseQuery extends BaseQuery {
   }
 
   private static versions(rows: readonly SkillRoleScoreRow[]): SkillVersionScoreView[] {
-    return rows.map(
-      (r) =>
-        new SkillVersionScoreView(r, SkillChoices.line(r), AgentRoles.find(r.role)?.name ?? null),
-    );
+    return rows.map((r) => new SkillVersionScoreView(r, SkillChoices.line(r), r.role ?? null));
   }
 
   private static assertSpace(actor: Actor, spaceId: string): void {

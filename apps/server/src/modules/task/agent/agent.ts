@@ -16,7 +16,6 @@ import { AGENT_TOOL, type AgentNew, type AgentRevisionNew, type AgentRow } from 
 import { AgentUsageView } from '../usage/usage.view';
 import { AgentSavedView } from './agent.view';
 import { AgentLead } from './agent-lead.policy';
-import { type AgentRoleDef, AgentRoles } from './agent-roles';
 import { AgentRuntime } from './agent-runtime.policy';
 import { AgentScopes } from './agent-scopes.policy';
 
@@ -141,13 +140,6 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
     return lead;
   }
 
-  /** 역할 에이전트 (2026-11-28, AgentRoles): 서버가 공간마다 갖춘다. tool: 대표의 AI 도구 */
-  static openPreset(spaceId: string, def: AgentRoleDef, tool: string, now: Date): Agent {
-    const agent = Agent.open(spaceId, { ...AgentRoles.fieldsOf(def), tool }, now);
-    agent.put('preset', def.key);
-    return agent;
-  }
-
   static restore(row: AgentRow): Agent {
     return new Agent(row);
   }
@@ -218,7 +210,7 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
     return this.row.monthly_limit;
   }
 
-  /** 역할 에이전트의 역할 key (agent-roles.json). 대표 · 관리자가 만든 에이전트는 null */
+  /** 옛 역할 에이전트의 역할 key (2026-12-14에 Moda 하나로 바꾸며 휴지통으로, 기록에만 남는다). 없으면 null */
   get preset(): string | null {
     return this.row.preset ?? null;
   }
@@ -238,7 +230,6 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
    */
   delete(now: Date): void {
     if (this.lead) throw new RuleViolation('대표는 지울 수 없어요');
-    if (this.preset) throw new RuleViolation('기본 역할 에이전트는 지울 수 없어요');
     if (this.deleted) throw new RuleViolation('이미 삭제한 에이전트예요');
     this.put('deleted_at', now);
     this.announce();
@@ -261,7 +252,6 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
     if (this.lead) AgentLead.assertEdit(changes, runner !== undefined);
     else if (changes.auto_approve === true)
       throw new RuleViolation('자동 모드는 Moda 에이전트만 켜요');
-    AgentRoles.assertEdit(this.preset, changes);
     if (runner?.sandbox) throw new RuleViolation('샌드박스에는 묶을 수 없어요');
     if (runner !== undefined) this.put('runner_id', runner?.id ?? null);
     this.accept(changes, Agent.RULES);
@@ -346,11 +336,23 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
   }
 
   /**
-   * 이 에이전트가 other에게 맡길 수 있는가: 지우지 않은 에이전트 누구에게나, 대표와 자기 자신은 빼고.
-   * 에이전트도 맡긴다 (2026-11-28 사용자 "일이 또 필요하면 에이전트를 사용할 수 있도록"). 어느 일에서 몇 개까지는 DelegationPolicy
+   * 이 에이전트가 other에게 맡길 수 있는가: Moda는 자기 자신(나누기)과 바깥 에이전트에게. 어느 일에서 몇 개까지는 DelegationPolicy
    */
   manages(other: Agent): boolean {
-    return !this.deleted && AgentLead.leads(other) && other.id !== this.id;
+    if (this.deleted) return false;
+    // 나누기 (2026-12-14 Moda 하나): Moda는 자기 자신을 하나 더 띄운다
+    if (other.id === this.id) return this.lead;
+    return AgentLead.leads(other);
+  }
+
+  /**
+   * 옛 역할 에이전트를 휴지통으로 (2026-12-14 Moda 하나). 관리자의 지우기와 달리 역할 에이전트도 받는다.
+   * 열린 일 · 스케줄은 부르는 쪽(LeadOnly)이 먼저 Moda에게 넘긴다
+   */
+  retire(now: Date): void {
+    if (this.lead || this.deleted) return;
+    this.put('deleted_at', now);
+    this.announce();
   }
 
   /** 멈춘다. 새 일을 빌려주지 않는다. 이미 멈췄으면 그대로 */
@@ -395,8 +397,6 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
     if (Agent.ANY_ACTIONS.includes(action)) return;
     // 코드 일이 연 PR의 머지 승인은 맡은 에이전트가 누구든 올린다 (2026-12-07: 담당 없이 열린 코드 일을 다른 역할이 맡아 PR만 남던 것)
     if (action === 'code.pr.merge' && task?.is('code')) return;
-    // 역할이 늘 올리는 승인 (agent-roles.json의 approvals): 개발 에이전트가 연 PR의 머지 승인
-    if (AgentRoles.find(this.preset)?.approvals.includes(action)) return;
     if (!this.row.approval_actions.includes(action))
       throw new Forbidden(action, `이 에이전트에게 맡기지 않은 동작이에요: ${action}`);
   }

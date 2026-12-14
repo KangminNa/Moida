@@ -61,6 +61,8 @@ const open = async (message: string, more: Json = {}) =>
 /** 공간의 대표 (O-2). before에서 첫 대화를 열어 만들어 둔다 */
 const lead = async (): Promise<Json> => ok(await api.get('/api/agents/lead', owner)).lead;
 /** 대표의 검토자 짝 (null이면 뗀다) */
+/** pauseGateReviewer가 대표에 묶은 멈춘 짝 (짝을 바꾼 시험이 끝에 되돌린다) */
+let gateId: string | null = null;
 const pair = async (reviewerId: string | null) => {
   const boss = await lead();
   return api.request('PATCH', `/api/agents/${boss.id}`, owner, {
@@ -91,7 +93,7 @@ async function turnJob(chatId: string): Promise<Json> {
 /** 대표의 회차가 팀장(member)에게 맡긴 일을 빌린다: 결재는 팀이 올린다 (대표는 승인 동작이 없다) */
 async function teamJob(chatId: string, member: Json, title = '팀의 일'): Promise<Json> {
   const turn = await turnJob(chatId);
-  await tool(turn.run_token, 'delegate_task', {
+  await tool(turn.run_token, 'split', {
     subtasks: [{ request_id: randomUUID(), to_agent_id: member.id, title, instruction: title }],
   });
   const job = (await jobs()).find((j) => j.task.title === title);
@@ -137,6 +139,7 @@ before(async () => {
   await open('대표를 만드는 첫 대화');
   // 카드의 모양만 본다: 전달 전 검토의 검토자 역할 에이전트를 멈춘다 (전달 전 검토는 review-loop.api.test.ts)
   restoreReviewer = await pauseGateReviewer(api, owner);
+  gateId = (await lead()).reviewerId;
 });
 // 이 파일이 만든 결과물(시험의 해시)과 다른 도구 에이전트는 치운다: 같은 공간을 쓰는 뒤 파일(결과물 목록 · 사용량)이 보지 않게
 after(async () => {
@@ -372,7 +375,7 @@ describe('결과 카드', () => {
       'JSON 판정이 아닌 옛 답은 글 그대로',
     );
     assert.ok(room.news.some((n: Json) => n.kind === 'review'));
-    ok(await pair(null));
+    ok(await pair(gateId));
   });
 
   test('검토 루프: 검토가 고칠 것을 남기면 다시 맡기고, 한도에서 카드. 고친 결과물만 싣는다', async () => {
@@ -464,7 +467,7 @@ describe('결과 카드', () => {
     );
     const [gone] = await db.sql`SELECT deleted_at FROM task.outputs WHERE id = ${old}`;
     assert.ok(gone?.deleted_at, '앞 결과물은 휴지통으로');
-    ok(await pair(null));
+    ok(await pair(gateId));
     const now = await lead();
     ok(
       await api.request('PATCH', `/api/agents/${now.id}`, owner, {
@@ -514,7 +517,7 @@ describe('결과 카드', () => {
       (j) => j.task.payload.chat?.chatId === chat.id && j.task.payload.chat?.fix === true,
     ) as Json;
     assert.match(fix.instruction, /받는 사람을 적는다/);
-    ok(await pair(null));
+    ok(await pair(gateId));
   });
 
   test('멈추기: 도는 일 · 기다리는 결재 · 카드를 모두 취소한다. 낡은 판은 409', async () => {

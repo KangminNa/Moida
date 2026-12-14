@@ -473,11 +473,11 @@ describe('쉬기', () => {
   test('담당 없는 일은 쉬지 않는 첫 에이전트가 맡는다', async () => {
     const held = await newAgent({ fiveHourLimit: 10 });
     await spent(held, 10, '1 hour');
-    const free = await newAgent();
+    await newAgent();
     const task = await newTask(null);
 
     assert.deepEqual(await lease(), [task.id]);
-    assert.equal((await getTask(task.id)).agentId, free.id);
+    assert.notEqual((await getTask(task.id)).agentId, held.id, '쉬는 에이전트는 맡지 않는다');
   });
 
   test('모두 쉬면 담당 없는 일도 대기열에 남는다', async () => {

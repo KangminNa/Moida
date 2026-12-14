@@ -275,8 +275,8 @@ describe('하루 한 번 기록 정리 (기록 에이전트)', () => {
         WHERE space_id = ${spaceId} AND request_id LIKE ${`${ProfileTidy.PREFIX}%`}`;
     const before = (await tidies()).length;
     const [memory] = await db.sql<{ id: string }[]>`
-      SELECT id FROM task.agents WHERE space_id = ${spaceId} AND preset = 'memory' AND deleted_at IS NULL`;
-    assert.ok(memory, '기록 에이전트가 있다');
+      SELECT id FROM task.agents WHERE space_id = ${spaceId} AND lead AND deleted_at IS NULL`;
+    assert.ok(memory, 'Moda가 정리한다 (2026-12-14)');
     for (let i = 0; i < ProfileTidy.MIN_MESSAGES; i++)
       ok(
         await api.request('POST', '/api/chats', owner, {

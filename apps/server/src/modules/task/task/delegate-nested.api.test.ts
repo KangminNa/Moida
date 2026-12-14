@@ -122,9 +122,9 @@ after(async () => {
 beforeEach(closeOpen);
 
 describe('위임은 한 층 (2026-12-08)', () => {
-  test('Moda → 역할 에이전트: 자기 자신에게는 못 맡기고, 맡은 일은 다시 맡기지 못하며, 결과로 Moda가 깨어난다', async () => {
+  test('Moda는 자기 자신을 나눠 띄우고, 나눠 받은 일은 다시 나누지 못하며, 결과로 Moda가 깨어난다 (2026-12-14)', async () => {
     const lead = await leadAgent();
-    const [a, b] = [await newAgent('조사'), await newAgent('정리')];
+    const other = await newAgent('정리');
     ok(
       await api.request('POST', '/api/tasks', owner, {
         requestId: randomUUID(),
@@ -137,23 +137,17 @@ describe('위임은 한 층 (2026-12-08)', () => {
     );
     const top = await takeOne();
     const topToken = String(top.run_token);
-    assert.match(
-      refusal(await tool(topToken, 'delegate_task', { subtasks: [order(lead, '작은 일')] })),
-      /자기 자신/,
-    );
     const big = '시장 조사를 해 주세요';
-    assert.equal((await tool(topToken, 'delegate_task', { subtasks: [order(a, big)] })).ok, true);
+    assert.equal((await tool(topToken, 'split', { subtasks: [order(lead, big)] })).ok, true);
     assert.equal((await getTask((top.task as Json).id)).status, 'waiting');
 
-    // 깊이 1: 에이전트 목록이 없고, 맡기려 하면 까닭과 함께 거절
+    // 깊이 1: 나눠 띄운 Moda. 에이전트 목록이 없고, 나누려 하면 까닭과 함께 거절
     const aJob = await takeOne();
-    assert.equal((aJob.agent as Json).id, a.id);
+    assert.equal((aJob.agent as Json).id, lead.id);
     assert.deepEqual(aJob.team, []);
     assert.match(
-      refusal(
-        await tool(String(aJob.run_token), 'delegate_task', { subtasks: [order(b, '작은 일')] }),
-      ),
-      /맡은 일은 다시 맡기지 않아요/,
+      refusal(await tool(String(aJob.run_token), 'split', { subtasks: [order(other, '작은 일')] })),
+      /나눠 받은 일은 다시 나누지 않아요/,
     );
 
     // 결과가 오면 Moda가 깨어나 하위 결과를 받는다

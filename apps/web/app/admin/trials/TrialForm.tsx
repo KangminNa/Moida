@@ -123,9 +123,7 @@ export function TrialForm({
           <input
             className="input"
             aria-label={kind === 'tool_text' ? '바꿔 볼 도구 설명' : '바꿔 볼 모델'}
-            placeholder={
-              kind === 'tool_text' ? '도구@버전 (예: delegate_task@2)' : '모델 (예: sonnet)'
-            }
+            placeholder={kind === 'tool_text' ? '도구@버전 (예: split@2)' : '모델 (예: sonnet)'}
             maxLength={120}
             value={candidate}
             onChange={(e) => setCandidate(e.target.value)}

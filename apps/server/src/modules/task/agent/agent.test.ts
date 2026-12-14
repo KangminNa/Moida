@@ -4,7 +4,6 @@ import { RuleViolation } from '../../platform';
 import { Task } from '../task/task';
 import type { AgentRow } from '../task.tables';
 import { Agent } from './agent';
-import { AgentRoles } from './agent-roles';
 import { AgentUsage } from './agent-usage';
 
 // 에이전트가 쉬는 규칙. DB 없이 돈다.
@@ -101,34 +100,25 @@ describe('권한 (2026-11-21: 모두 같은 에이전트)', () => {
     worker.edit({ approval_actions: ['code.task.start'] });
     worker.assertMayRequest('code.task.start');
   });
-
-  test('역할 에이전트도 승인 동작에 넣어 준 결재만 올린다 (작가의 글 발행은 2026-12-05 S9에 앱과 함께 없앴다)', () => {
-    const writer = AgentRoles.find('writer');
-    assert.ok(writer);
-    assert.throws(
-      () => Agent.openPreset('space', writer, 'claude', NOW).assertMayRequest('code.task.start'),
-      /맡기지 않은 동작/,
-    );
-  });
 });
 
-test('개발 · 테스트 에이전트는 승인 동작 칸과 상관없이 연 PR의 머지 승인을 올린다 (2026-12-06)', () => {
-  for (const key of ['developer', 'tester']) {
-    const def = AgentRoles.find(key);
-    assert.ok(def);
-    const agent = Agent.openPreset('space', def, 'claude', NOW);
-    agent.edit({ approval_actions: [] });
-    agent.assertMayRequest('code.pr.merge');
-  }
-  const writer = AgentRoles.find('writer');
-  assert.ok(writer);
-  assert.throws(
-    () => Agent.openPreset('space', writer, 'claude', NOW).assertMayRequest('code.pr.merge'),
-    /맡기지 않은 동작/,
-  );
+test('Moda는 PR 머지 승인을 늘 올리고, 다른 에이전트는 코드 일에서만 (2026-12-14 Moda 하나)', () => {
+  Agent.openLead('space', 'claude', NOW).assertMayRequest('code.pr.merge');
+  const other = Agent.open('space', { name: '바깥', tool: 'claude' }, NOW);
+  other.edit({ approval_actions: [] });
+  assert.throws(() => other.assertMayRequest('code.pr.merge'), /맡기지 않은 동작/);
   // 코드 일이 연 PR은 맡은 에이전트가 누구든 머지 승인을 올린다 (2026-12-07)
   const code = Task.open('space', 'r', { kind: 'code', title: '로그인 고치기' }, NOW);
-  Agent.openPreset('space', writer, 'claude', NOW).assertMayRequest('code.pr.merge', code);
+  other.assertMayRequest('code.pr.merge', code);
+});
+
+test('Moda는 자기 자신을 나눠 띄우고, 바깥 에이전트에게도 맡긴다. 다른 에이전트는 자기 자신에게 맡기지 못한다', () => {
+  const lead = Agent.openLead('space', 'claude', NOW);
+  const other = Agent.open('space', { name: '바깥', tool: 'claude' }, NOW);
+  assert.equal(lead.manages(lead), true);
+  assert.equal(lead.manages(other), true);
+  assert.equal(other.manages(other), false);
+  assert.equal(other.manages(lead), false);
 });
 
 describe('한도 칸', () => {
@@ -216,7 +206,7 @@ describe('설정 판', () => {
 });
 
 describe('맡기기 (Agent.manages)', () => {
-  test('대표 · 에이전트 모두 맡긴다: 자기 자신 · 대표 · 지운 에이전트에게는 맡기지 않는다', () => {
+  test('Moda는 자기 자신을 하나 더 띄워 나눈다. 다른 에이전트는 자기에게 나누지 않고, 대표 · 지운 에이전트에게는 맡기지 않는다 (2026-12-14)', () => {
     const lead = Agent.openLead('space', 'claude', NOW);
     const worker = Agent.open('space', { name: '에이전트', tool: 'codex' }, NOW);
     const other = Agent.open('space', { name: '다른 에이전트', tool: 'claude' }, NOW);
@@ -224,7 +214,7 @@ describe('맡기기 (Agent.manages)', () => {
     assert.equal(worker.manages(other), true);
     assert.equal(worker.manages(worker), false);
     assert.equal(worker.manages(lead), false);
-    assert.equal(lead.manages(lead), false);
+    assert.equal(lead.manages(lead), true);
     other.delete(NOW);
     assert.equal(lead.manages(other), false);
   });

@@ -2,7 +2,7 @@
 name: moida-room-review
 description: 작업장의 새 버전을 사람보다 먼저 검토한다. 러너가 room_review 일을 맡기면 쓴다. room으로 그 버전을 읽고, 글의 교정은 room_put 제안으로, 짚을 것은 room_comment로 남긴 뒤 room_review_done으로 통과 · 고칠 것 · 다시를 낸다.
 moida-where: runner
-moida-roles: reviewer
+moida-kinds: room_review
 ---
 
 # 작업장 검토 먼저

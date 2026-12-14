@@ -8,7 +8,7 @@ export interface DesignStep {
   goal: readonly string[];
 }
 
-/** 정한 설계: 완료 조건은 다시 정할 수 없다 (fixed). 맡길 때는 steps의 번호(1부터)를 delegate_task의 step에 */
+/** 정한 설계: 완료 조건은 다시 정할 수 없다 (fixed). 맡길 때는 steps의 번호(1부터)를 split의 step에 */
 export class PlanSetView {
   constructor(
     private readonly why: string,

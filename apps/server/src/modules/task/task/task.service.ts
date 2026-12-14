@@ -77,7 +77,7 @@ export class TaskService extends BaseService {
 
   /**
    * 피드백에서 배우기 (2026-11-20, Lessons): 지난 배우기 뒤로 관리자의 수정 요청 메모가 쌓였고 열린 배우기 일이
-   * 없으면 회고 에이전트(없거나 멈췄으면 대표, Moda 2 S4c 나머지)에게 일 하나(지시문 틀 lessons)를 맡긴다. 공간 · 날마다 하나
+   * 없으면 Moda에게 일 하나(지시문 틀 lessons)를 맡긴다. 공간 · 날마다 하나
    */
   async learn(actor: Actor, spaceId: string): Promise<Task | null> {
     actor.assertCan(Actor.RUN);
@@ -117,7 +117,7 @@ export class TaskService extends BaseService {
   }
 
   /**
-   * 에이전트가 바로 아래 팀에게 하위 작업을 맡긴다 (delegate_task). 작업은 하위 작업을 기다리고,
+   * 에이전트가 바로 아래 팀에게 하위 작업을 맡긴다 (split). 작업은 하위 작업을 기다리고,
    * 러너는 결재 대기처럼 AI를 끄고 제출하지 않는다. 같은 request_id들로 다시 보내면 처음 만든 하위 작업을 돌려준다.
    */
   async delegate(actor: Actor, req: DelegateTaskInput): Promise<readonly Task[]> {
@@ -157,10 +157,9 @@ export class TaskService extends BaseService {
       const org = await agents.all(spaceId);
       const manager = org.find((a) => a.id === agentId);
       if (!manager) throw new Forbidden(Actor.AGENT);
-      // 담당을 비운 하위 작업은 덜 바쁜 에이전트에게 (D3). 바깥 에이전트는 빼고, outside 일 ⇔ 바깥 에이전트 · 길 · 한도 · 비공개 참조 (O1)
+      // 담당을 비운 하위 작업은 Moda 자신에게 (2026-12-14 Moda 하나). outside 일 ⇔ 바깥 에이전트 · 길 · 한도 · 비공개 참조 (O1)
       const [outside, used] = await new OutsideAgentRepository(tx).withUse(spaceId, now);
-      const loads = await agents.loads(spaceId);
-      const orders = OutsideRoute.assign(manager, org, outside, loads, subtasks);
+      const orders = OutsideRoute.assign(manager, subtasks);
       OutsideRoute.assert(org, outside, used, orders, TaskRefs.of(self.payload));
       // 고른 엔진(2026-11-28)은 지금 그 엔진으로 일할 러너가 있어야 한다 (runners.engines)
       const chosen = orders.map((s) =>
@@ -315,15 +314,15 @@ export class TaskService extends BaseService {
       const under = TaskParent.fields(spaceId, above);
       const { agent_id: agentId = null } = req.fields;
       if (agentId !== null) await new AgentRepository(tx).load(spaceId, agentId);
-      // 담당을 비워 온 일: 역할이 정해진 종류는 그 역할 에이전트, 대표가 맡는 종류는 대표 (AgentEdit.assignee)
+      // 담당을 비워 온 일: 대표가 맡는 종류는 대표 (AgentEdit.assignee)
       const now = new Date();
       const kind = String(req.fields.kind);
       const assigned =
         agentId !== null ? null : await new AgentEdit(tx, spaceId).assignee(kind, now);
       const fields = { ...req.fields, ...under, agent_id: assigned?.id ?? agentId };
       const owned = Task.open(spaceId, req.requestId, fields, now);
-      // 검토 일(PR 검토 code_review)은 만든 쪽과 다른 엔진으로 (K3b-2)
-      if (assigned !== null && TaskKinds.roleOf(kind) !== null)
+      // 검토 일(PR 검토 code_review)은 만든 쪽과 다른 엔진으로 (K3b-2, payload.reviewOf가 있을 때만)
+      if (assigned !== null)
         await new ReviewEngine(tx, spaceId).pick(owned, req.fields.payload, assigned, now);
       if (!(await tasks.insertOnce(owned))) return tasks.findByRequest(spaceId, req.requestId);
       // 도구로 연 일을 요청한 작업이 기다린다 (parentWaits, 2026-12-07): 돌고 있으면 기다리게 해 러너가 AI를 끄고,

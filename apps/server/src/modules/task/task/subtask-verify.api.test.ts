@@ -158,7 +158,7 @@ describe('검증 루프', () => {
   test('끝나면 다른 에이전트가 검증하고, fix면 같은 에이전트가 고친다. pass가 나면 대표가 한 번 깬다', async () => {
     const { members, parent, token } = await team(['조사', '검증']);
     const [research] = members as [Json, Json];
-    const res = await tool(token, 'delegate_task', {
+    const res = await tool(token, 'split', {
       subtasks: [
         order(research, 'v1', {
           verify: true,
@@ -234,7 +234,7 @@ describe('검증 루프', () => {
     assert.equal(titles.length, 4, '맡긴 일 · 검증 · 고치기 · 다시 검증이 모두 실려 온다');
   });
 
-  test('검증할 다른 에이전트가 없으면 검증 없이 대표가 바로 깬다', async () => {
+  test('검증할 다른 에이전트가 없으면 Moda가 검증한다 (2026-12-14)', async () => {
     const { lead, parent, token } = await team(['혼자']);
     const solo = (ok(await api.get('/api/agents', owner)).agents as Json[]).filter(
       (a) => a.id !== lead.id && String(a.name).startsWith('혼자'),
@@ -244,7 +244,7 @@ describe('검증 루프', () => {
       .filter((a) => a.id !== lead.id && !solo.some((s) => s.id === a.id))
       .map((a) => String(a.id));
     await db.sql`UPDATE task.agents SET deleted_at = now() WHERE id = ANY(${hidden})`;
-    const res = await tool(token, 'delegate_task', {
+    const res = await tool(token, 'split', {
       subtasks: [order(solo[0] as Json, 's1', { verify: true })],
     });
     assert.equal(res.ok, true, JSON.stringify(res.body));
@@ -252,7 +252,9 @@ describe('검증 루프', () => {
     await submit((job.task as Json).id, 'done', '끝');
     await drain();
     try {
-      assert.equal((await getTask(parent.id)).status, 'queued');
+      assert.equal((await getTask(parent.id)).status, 'waiting', '검증이 끝나야 깬다');
+      const check = (await take()).get(String(lead.id)) as Json | undefined;
+      assert.match(String((check?.task as Json | undefined)?.title), /^검증: /);
     } finally {
       await db.sql`UPDATE task.agents SET deleted_at = NULL WHERE id = ANY(${hidden})`;
     }

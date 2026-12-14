@@ -560,12 +560,12 @@ describe('코드 작업 5단계: 나눠 맡기기와 겹침', () => {
       [[sub(['test'])], /고칠 수 있는 곳 밖/],
       [[sub(undefined)], /paths/],
     ] as const) {
-      const refused = await tool(run, 'delegate_task', { subtasks });
+      const refused = await tool(run, 'split', { subtasks });
       assert.equal(refused.ok, false, JSON.stringify(refused.body));
       assert.match(JSON.stringify(refused.body), problem);
     }
 
-    const done = await tool(run, 'delegate_task', {
+    const done = await tool(run, 'split', {
       subtasks: [sub(['src/a']), sub(['src/b']), sub(['docs'])],
     });
     assert.equal(done.ok, true, JSON.stringify(done.body));

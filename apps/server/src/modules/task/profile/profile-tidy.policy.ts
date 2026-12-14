@@ -20,8 +20,6 @@ export class ProfileTidy {
   static readonly TITLE = '나에 대한 기록 정리';
   /** 배우기(-5) · 스킬 점검(-6)보다 뒤 */
   static readonly PRIORITY = -7;
-  /** 기록을 맡는 역할 (agent-roles.json) */
-  static readonly ROLE = 'memory';
 
   /** 시작할 때인가: 열린 정리 일이 없고 그 뒤로 메시지가 MIN_MESSAGES개 이상 */
   static due(last: Pick<TaskRow, 'status'> | null, messages: number): boolean {

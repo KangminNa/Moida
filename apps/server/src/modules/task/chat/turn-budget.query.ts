@@ -18,7 +18,7 @@ export type OpenRequestRow = Pick<ChatRow, 'space_id'> & {
 /** 맡을 러너 없이 오래 기다리는 일 (대기열 정체) */
 export type StuckRow = Pick<TaskRow, 'id' | 'space_id' | 'kind' | 'title'>;
 
-// 요청 예산 읽기 (2026-12-08, TurnBudgetJob · delegate_task가 쓴다). 요청 = 관리자가 보낸 회차와 그 뒤 검토 루프가 연
+// 요청 예산 읽기 (2026-12-08, TurnBudgetJob · split가 쓴다). 요청 = 관리자가 보낸 회차와 그 뒤 검토 루프가 연
 // 고치는 회차들, 그 아래 일 전부. 끝까지 모드가 연 회차(fixBy run, 2026-12-11)는 새 요청이다 (끝까지 모드는 자기 예산이 따로).
 // 쓴 것은 기록에서 센다: 토큰은 task_events.tokens, 실행 수는 task_runs,
 // 시간은 첫 회차부터 지금까지에서 그 대화의 사람 승인을 기다린 시간을 뺀다 (approvals.created_at ~ decided_at)

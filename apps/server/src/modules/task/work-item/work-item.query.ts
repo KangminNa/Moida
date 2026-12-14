@@ -118,7 +118,7 @@ export class WorkItemQuery extends BaseQuery {
     if (!row) throw new NotFound('대화를 찾을 수 없어요');
   }
 
-  /** 위임할 때 (delegate_task의 work_item_id): 모두 이 공간의 열린 일감인가 (아니면 NotFound) */
+  /** 위임할 때 (split의 work_item_id): 모두 이 공간의 열린 일감인가 (아니면 NotFound) */
   async assertOpen(actor: Actor, ids: readonly string[]): Promise<void> {
     actor.assertCan(Actor.AGENT);
     const wanted = [...new Set(ids)];

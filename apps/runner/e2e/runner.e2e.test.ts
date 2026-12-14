@@ -741,7 +741,7 @@ describe('러너가 일을 처리한다', () => {
       const { prompt } = await spy.seen();
       assert.ok(String(prompt).includes('# 맡긴 하위 작업의 결과'));
       assert.ok(String(prompt).includes('## [완료] 조사 1에게 맡긴 조사 (조사 1)'));
-      assert.ok(String(prompt).includes('남은 위임 · 기다리기 횟수: 2'));
+      assert.ok(String(prompt).includes('남은 나누기 · 기다리기 횟수: 2'));
     } finally {
       await restore();
     }

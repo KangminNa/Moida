@@ -7,7 +7,7 @@ import { CalendarEventService } from './calendar-event.service';
 import type { CalendarEventView, CalendarRangeView } from './calendar-event.view';
 
 // 캘린더 MCP 도구 (캘린더 C3, 2026-12-11). 설명 · 칸 설명은 calendar.tools.ko.json에.
-// Moda와 역할 에이전트가 쓴다. 지우기 도구는 없다 (사람만, 원칙 7)
+// Moda가 쓴다. 지우기 도구는 없다 (사람만, 원칙 7)
 
 /** calendar { from, to }: 기간의 일정 차례와 자동화 · 끝까지 모드의 시각 (GET api/calendar와 같은 모양) */
 @Injectable()

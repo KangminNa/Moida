@@ -1,7 +1,7 @@
 import { RuleViolation, ValueList } from '../../platform';
 
 // 모델 상한 (2026-11-19 사용자 결정): 관리자가 정한 모델(대화의 모델, 없으면 대표 · 팀장 에이전트의 모델)이 상한이고,
-// 그 아래 팀의 모델은 맡기는 쪽이 일마다 상한 이하에서 고른다 (delegate_task의 model, 승인 없음).
+// 그 아래 팀의 모델은 맡기는 쪽이 일마다 상한 이하에서 고른다 (split의 model, 승인 없음).
 // 등급은 Claude Code의 모델만: haiku < sonnet < opus. 빈 글은 CLI의 기본(구독 계정은 Opus)이라 opus로 센다.
 // 모르는 이름은 가장 높게 센다 (상한을 넘지 못하게). Fable은 AgentRuntime.model이 아예 받지 않는다.
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. DelegationPolicy가 쓴다

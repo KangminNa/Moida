@@ -307,7 +307,7 @@ async function design() {
 if (has('delegate') && !prompt.includes('# 맡긴 하위 작업의 결과')) {
   await design();
   const team = [...prompt.matchAll(/^- (.+?) \(agent_id: ([0-9a-f-]+)\)/gm)];
-  await callTool('delegate_task', {
+  await callTool('split', {
     subtasks: team.map(([, name, id]) => ({
       request_id: randomUUID(),
       to_agent_id: id,
@@ -322,7 +322,7 @@ const split = /\[fake:split=([^\]]+)\]/.exec(prompt)?.[1];
 if (split && !prompt.includes('# 맡긴 하위 작업의 결과')) {
   const [, , memberId] = /^- (.+?) \(agent_id: ([0-9a-f-]+)\)/m.exec(prompt) ?? [];
   await design();
-  await callTool('delegate_task', {
+  await callTool('split', {
     subtasks: split.split(',').map((path) => ({
       request_id: randomUUID(),
       to_agent_id: memberId,

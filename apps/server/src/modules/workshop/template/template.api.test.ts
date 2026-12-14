@@ -1,13 +1,12 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
-import { activateAgent } from '../../../testing/activate-agent';
 import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
 import { Database, OutboxWorker } from '../../platform';
 
 // 템플릿 (docs/작업장.md 15.1, W4a): 관리자가 글 · 카드뉴스 · 화면 템플릿을 버전으로 쌓고 작업에 세 개까지 고른다.
 // 고른 템플릿은 일의 room.templates로 가고, 글의 새 판은 서버가 규칙으로 검사해 판 옆에 남긴다 (막지 않는다).
-// 작업을 보관하면 회고 에이전트의 일(room_retro)이 열리고, 회고는 template_propose로 제안만 낸다 (관리자가 받으면 새 버전).
+// 작업을 보관하면 Moda의 회고 일(room_retro)이 열리고, 회고는 template_propose로 제안만 낸다 (관리자가 받으면 새 버전).
 // 진짜 AI 없이 작업 토큰으로 도구를 부른다
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
@@ -219,9 +218,7 @@ describe('템플릿 (W4a)', () => {
     assert.equal(check.n, 1);
     assert.deepEqual(check.issues.map((i: Json) => i.code).sort(), ['banned', 'too_short']);
 
-    // 보관하면 회고 에이전트의 일이 한 번 열린다.
-    // 앞 시험 파일들이 대표 말고 모든 에이전트를 멈춰 두고 끝나므로 회고 에이전트를 켠다 (lesson 시험과 같음)
-    await activateAgent(db, 'retro');
+    // 보관하면 Moda의 회고 일이 한 번 열린다 (에이전트는 Moda 하나, 2026-12-14)
     const fresh = ok(await api.get(`/api/rooms/${r.id}`, owner));
     ok(
       await api.request('PATCH', `/api/rooms/${r.id}`, owner, {
@@ -230,10 +227,10 @@ describe('템플릿 (W4a)', () => {
       }),
     );
     const retro = await jobOf((j) => j.task.kind === 'room_retro' && j.room?.id === r.id);
-    const [agent] = await db.sql<{ preset: string | null }[]>`
-      SELECT a.preset FROM task.tasks t JOIN task.agents a ON a.id = t.agent_id
+    const [agent] = await db.sql<{ lead: boolean }[]>`
+      SELECT a.lead FROM task.tasks t JOIN task.agents a ON a.id = t.agent_id
       WHERE t.id = ${retro.task.id}`;
-    assert.equal(agent?.preset, 'retro');
+    assert.equal(agent?.lead, true, 'Moda가 회고한다');
     assert.equal(retro.room.templates.length, 1);
 
     const proposal = await tool(retro.run_token, 'template_propose', {

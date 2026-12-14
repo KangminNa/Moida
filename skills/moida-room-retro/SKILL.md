@@ -2,7 +2,7 @@
 name: moida-room-retro
 description: 보관한 작업장의 작업을 돌아보고, 그 작업이 고른 템플릿의 안내 · 규칙을 고칠 제안을 낸다. 러너가 room_retro 일을 맡기면 쓴다. room으로 결과물 · 버전 · 댓글을 읽고, room_template으로 템플릿을 읽은 뒤 template_propose로 템플릿마다 제안 하나를 남긴다.
 moida-where: runner
-moida-roles: retro
+moida-kinds: room_retro
 ---
 
 # 작업장 회고 → 템플릿 제안

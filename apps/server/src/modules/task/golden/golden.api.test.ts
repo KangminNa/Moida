@@ -79,8 +79,7 @@ before(async () => {
   worker = api.service(OutboxWorker);
   const { version } = (await api.get('/api/space')).json() as { version: number };
   await api.request('PUT', '/api/space', owner, { name: '골든', siteUrl: api.baseUrl, version });
-  const [was] =
-    await db.sql`SELECT status FROM task.agents WHERE preset = 'reviewer' AND deleted_at IS NULL`;
+  const [was] = await db.sql`SELECT status FROM task.agents WHERE lead AND deleted_at IS NULL`;
   reviewerWas = was ? String(was.status) : null;
   // 앞 시험이 이번 주의 후보 고르기를 이미 만들었을 수 있다: 이 파일의 고르기가 새로 생기게 옛 줄을 뺀다
   await db.sql`UPDATE task.tasks SET request_id = 'old-' || request_id WHERE request_id LIKE 'golden-pick:%'`;
@@ -97,7 +96,7 @@ before(async () => {
 
 after(async () => {
   if (reviewerWas !== null)
-    await db.sql`UPDATE task.agents SET status = ${reviewerWas} WHERE preset = 'reviewer' AND deleted_at IS NULL`;
+    await db.sql`UPDATE task.agents SET status = ${reviewerWas} WHERE lead AND deleted_at IS NULL`;
   await api.close();
 });
 
@@ -105,7 +104,7 @@ beforeEach(async () => {
   await db.sql`
     UPDATE task.tasks SET status = 'cancelled', lease_until = NULL, wait_reason = NULL, wait_until = NULL
     WHERE status IN ('queued', 'running', 'waiting')`;
-  await db.sql`UPDATE task.agents SET status = 'active' WHERE preset = 'reviewer'`;
+  await db.sql`UPDATE task.agents SET status = 'active' WHERE lead AND deleted_at IS NULL`;
 });
 
 describe('골든 과제', () => {
@@ -210,8 +209,8 @@ describe('골든 과제', () => {
       assert.equal(run.instruction.includes('보고서를 세 줄로 요약해 줘 0'), true, '같은 지시');
       await finish(run, '세 줄 요약: 가 · 나 · 다');
       const review = await take((j) => String(j.task.title).startsWith('골든 채점: '), '채점');
-      const [reviewer] = await db.sql`SELECT preset FROM task.agents WHERE id = ${review.agent.id}`;
-      assert.equal(reviewer?.preset, 'reviewer', '검토 에이전트가 채점한다');
+      const [reviewer] = await db.sql`SELECT lead FROM task.agents WHERE id = ${review.agent.id}`;
+      assert.equal(reviewer?.lead, true, 'Moda가 채점한다 (2026-12-14)');
       assert.match(String(review.instruction), /세 줄 요약이다/);
       await finish(review, PASS);
     }

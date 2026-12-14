@@ -54,10 +54,7 @@ describe('칸이 없는 일의 화면 결과물 (OutputShots)', () => {
       checks.map((c) => [c.name, c.ok, c.how]),
       [[OutputShots.NAME, false, '찍지 못함']],
     );
-    assert.match(
-      checks[0]?.tail ?? '',
-      /delegate_task로 디자이너 · 개발자 역할에 만들기\(make\)로 맡겨요/,
-    );
+    assert.match(checks[0]?.tail ?? '', /split로 디자이너 · 개발자 역할에 만들기\(make\)로 맡겨요/);
     assert.ok(notes.includes('이 자리에서는 결과 화면을 찍을 수 없어요'), notes.join(' | '));
     await rm(root, { recursive: true, force: true });
   });

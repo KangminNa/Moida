@@ -43,9 +43,10 @@ describe('에이전트 정보 (TeamRoster)', () => {
     const members = roster.members(boss).map((m) => m.toJSON());
     assert.deepEqual(
       members.map((m) => m.name),
-      ['글쓰기', '조사'],
+      ['Moda', '글쓰기', '조사'],
+      'Moda 자신이 맨 앞: 나누면 Moda를 하나 더 띄운다 (2026-12-14)',
     );
-    const [head, second] = members;
+    const [, head, second] = members;
     assert.equal(head?.open, 2);
     assert.equal(head?.tool, 'codex');
     assert.deepEqual(head?.recent, { done: 5, failed: 1, revised: 1 });

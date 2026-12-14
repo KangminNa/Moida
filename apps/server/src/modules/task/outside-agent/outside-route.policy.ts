@@ -15,7 +15,7 @@ export interface OutsidePath {
 
 // 바깥 에이전트에게 맡기는 길과 규칙 (2026-12-11 O1, docs/운영.md 13.8).
 // 길은 API → MCP → 브라우저(관리자가 켰을 때만) 차례로 쓸 수 있는 첫 것이다 (원칙 9: 공식 길이 먼저).
-// outside 일은 바깥 에이전트에게만, 바깥 에이전트에게는 outside 일만 간다. 서버가 고르는 담당(덜 바쁜 에이전트)에서는 빠진다
+// outside 일은 바깥 에이전트에게만, 바깥 에이전트에게는 outside 일만 간다. 담당을 비우면 Moda 자신이다
 // biome-ignore lint/complexity/noStaticOnlyClass: 바깥 에이전트에게 맡길 때의 판단 한 곳
 export class OutsideRoute {
   static readonly DAY_MS = 24 * 60 * 60 * 1000;
@@ -32,20 +32,9 @@ export class OutsideRoute {
     return null;
   }
 
-  /** 서버가 담당을 고를 때 볼 에이전트: 바깥 에이전트를 뺀 것 */
-  static inner(org: readonly Agent[], outside: readonly OutsideAgent[]): Agent[] {
-    return org.filter((a) => !outside.some((o) => o.agentId === a.id));
-  }
-
-  /** 담당을 비운 하위 작업 고르기 (D3): 바깥 에이전트는 고르지 않는다 */
-  static assign(
-    manager: Agent,
-    org: readonly Agent[],
-    outside: readonly OutsideAgent[],
-    loads: ReadonlyMap<string, number>,
-    orders: readonly SubtaskOrder[],
-  ): SubtaskOrder[] {
-    return DelegationPolicy.assign(manager, OutsideRoute.inner(org, outside), loads, orders);
+  /** 담당을 비운 하위 작업은 Moda 자신에게 (2026-12-14 Moda 하나). 바깥 에이전트는 to_agent_id로 고른 것만 */
+  static assign(manager: Agent, orders: readonly SubtaskOrder[]): SubtaskOrder[] {
+    return DelegationPolicy.assign(manager, orders);
   }
 
   /** 하한 시각: 하루 한도는 최근 24시간에 맡긴 outside 일로 센다 */

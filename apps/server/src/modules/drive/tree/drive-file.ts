@@ -28,7 +28,7 @@ export class DriveFile extends TableEntity<FileRow, FileNew> {
   /** 프로젝트 파일로 비춘 버전 (F2): 원본 쪽에서 센 바이트라 용량에 세지 않는다 */
   static readonly MIRROR: DriveEditor = { by: 'mirror', taskId: null };
 
-  /** Moda와 역할 에이전트 (D4 도구): 버전에 그 일이 남는다 */
+  /** Moda (D4 도구, 2026-12-14부터 에이전트는 Moda 하나): 버전에 그 일이 남는다 */
   static moda(taskId: string): DriveEditor {
     return { by: 'moda', taskId };
   }

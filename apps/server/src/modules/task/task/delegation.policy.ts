@@ -1,6 +1,5 @@
 import { Actor, Forbidden, RuleViolation } from '../../platform';
 import type { Agent } from '../agent/agent';
-import { AgentRoles } from '../agent/agent-roles';
 import { ModelTier } from '../agent/model-tier.policy';
 import { TurnBrief } from '../chat/turn-brief.policy';
 import { OutsideRoute } from '../outside-agent/outside-route.policy';
@@ -14,10 +13,10 @@ import { TaskKinds } from './task-kinds';
 import { TaskPlan } from './task-plan.policy';
 import { TaskRefs } from './task-refs.policy';
 
-// 위임 하나의 판단 (Task.assertCanDelegate · subtask가 부른다): 한도와 하위 작업의 모양. 받는 쪽 · 종류는 코드가 막고 LLM에게 맡기지 않는다.
-// 팀 없는 같은 에이전트 (2026-11-21, 사용자 결정 "비공개도 그냥 읽어"): 에이전트는 모두 같은 권한이다.
-// 에이전트도 맡긴다 (2026-11-28, 사용자 "일이 또 필요하면 에이전트를 사용할 수 있도록"): 위임받은 일(깊이 1 이상)은 더 작은 한도(NESTED)로,
-// 자기 자신 · 대표에게는 맡기지 않고(Agent.manages), 같은 일을 되돌려 맡기거나 받은 지시를 통째로 넘기지 않는다(DelegationChain).
+// 나누기 하나의 판단 (Task.assertCanDelegate · subtask가 부른다): 한도와 하위 작업의 모양. 받는 쪽 · 종류는 코드가 막고 LLM에게 맡기지 않는다.
+// 에이전트는 Moda 하나다 (2026-12-14): Moda가 계획(set_plan)하고 직접 하며, 나누기(split)는 Moda 자신을 하나 더 띄운다.
+// 나눠 띄운 Moda(깊이 1 이상)는 다시 나누지 않는다 (코드만 경로를 좁혀 한 번 더, NESTED 한도). 바깥 에이전트에게는 to_agent_id로 (O1).
+// 같은 일을 되돌려 맡기거나 받은 지시를 통째로 넘기지 않는다(DelegationChain).
 // 검토 · 검증 일과 도구 목록을 정해 둔 일(신고 검토)은 맡기지 않는다 (mayDelegate).
 // 비공개를 읽은 대화에서 브라우저 일을 막던 규칙은 없앴다. 바깥을 바꾸는 동작은 원칙 7대로 승인 뒤, 비밀값은 원칙 8대로 AI 밖
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳
@@ -32,7 +31,7 @@ export class DelegationPolicy {
 
   /**
    * 이 일에서 맡길 수 있는가 (깊이 한도 안, 검토 · 검증 일이 아님, 도구 목록을 정해 둔 종류가 아님). 아니면 러너에 에이전트 목록을 싣지 않는다.
-   * 위임은 Moda → 역할 에이전트 한 층 (2026-12-08 설계 먼저): 맡은 일은 다시 맡기지 않는다. 코드 일만 경로를 나눠 한 번 더 (CodeScope)
+   * 나누기는 한 층 (2026-12-08 설계 먼저, 2026-12-14 Moda 하나): 나눠 받은 일은 다시 나누지 않는다. 코드 일만 경로를 나눠 한 번 더 (CodeScope)
    */
   static mayDelegate(task: Pick<TaskRow, 'kind' | 'depth' | 'payload'>): boolean {
     const p = (task.payload ?? {}) as { verifyOf?: unknown; chat?: { review?: unknown } };
@@ -55,7 +54,7 @@ export class DelegationPolicy {
   }
 
   /**
-   * 맡기는 쪽은 대표, 받는 쪽은 지우지 않은 에이전트(Agent.manages), 종류는 위임할 수 있는 것(delegable),
+   * 맡기는 쪽은 Moda, 받는 쪽은 Moda 자신이나 바깥 에이전트(Agent.manages), 종류는 나눌 수 있는 것(delegable),
    * 받는 쪽은 그 일에 필요한 권한(needs)을 가졌는가 (권한은 모두 같아 옛 판 · 잘못된 값만 걸린다)
    */
   static assert(
@@ -67,7 +66,7 @@ export class DelegationPolicy {
   ): asserts worker is Agent {
     if (worker === null) throw new Forbidden(Actor.AGENT, '맡을 에이전트가 없어요');
     if (!manager.manages(worker))
-      throw new Forbidden(Actor.AGENT, '자기 자신 · 대표 · 지운 에이전트에게는 맡기지 않아요');
+      throw new Forbidden(Actor.AGENT, '나누기는 Moda 자신에게, 아니면 바깥 에이전트에게만 맡겨요');
     if (!delegable.includes(kind))
       throw new RuleViolation(`맡길 수 있는 일은 ${delegable.join(' · ')}예요: ${kind}`);
     if (!needs.every((scope) => worker.scopes.includes(scope)))
@@ -97,9 +96,7 @@ export class DelegationPolicy {
     if (parent.depth + 1 > P.DEPTH_MAX)
       throw new RuleViolation(`위임은 ${P.DEPTH_MAX}단계까지예요 (한도)`);
     if (parent.depth > 0 && parent.kind !== 'code')
-      throw new RuleViolation(
-        '맡은 일은 다시 맡기지 않아요. 직접 하거나 결과로 Moda에게 알려 주세요',
-      );
+      throw new RuleViolation('나눠 받은 일은 다시 나누지 않아요. 직접 하고 결과로 알려 주세요');
     if (!P.mayDelegate(parent)) throw new RuleViolation('검토 · 검증 일에서는 맡기지 않아요');
     if (parent.rounds + 1 > rounds)
       throw new RuleViolation(
@@ -119,7 +116,7 @@ export class DelegationPolicy {
     const design = TaskPlan.of(parent.payload)?.design ?? [];
     if (design.length === 0)
       throw new RuleViolation(
-        '먼저 set_plan으로 설계를 정해요: 왜 · 단계마다 누가 · 무엇을 · 왜 · 목표',
+        '먼저 set_plan으로 설계를 정해요: 왜 · 단계마다 무엇을 · 왜 · 목표',
       ).because('design_required');
     return orders.map((order) => {
       const step = order.step === null ? null : design[order.step - 1];
@@ -139,64 +136,11 @@ export class DelegationPolicy {
   }
 
   /**
-   * 하위 작업에 에이전트를 고른다 (D3 2026-11-28, 역할 에이전트 2026-11-28). 순서:
-   * 역할(role)을 골랐으면 그 역할 에이전트(그 역할이 받는 종류여야 한다) → 담당(to_agent_id)을 정했으면 그대로 →
-   * 그 종류를 받는 역할 에이전트(AgentRoles.forKind) 가운데 → 그래도 없으면 맡을 수 있는 에이전트 모두 가운데.
-   * 고르는 기준은 대표가 맡길 수 있고(Agent.manages) 멈추지 않았으며 그 일의 권한을 가진 에이전트 가운데 지금 쥔 일
-   * (대기 · 실행, loads)이 가장 적은 쪽, 같으면 목록 순서. 한 번의 호출에서 먼저 맡긴 것도 센다. 고를 에이전트가 없으면 RuleViolation
+   * 하위 작업의 담당 (2026-12-14 Moda 하나): 나누기는 Moda 자신을 하나 더 띄우는 일이라 늘 맡기는 쪽 자신이다.
+   * 담당(to_agent_id)은 바깥 에이전트(O1)에게 맡길 때만 적는다 (그 밖의 에이전트는 assert가 막는다)
    */
-  static assign(
-    manager: Agent,
-    org: readonly Agent[],
-    loads: ReadonlyMap<string, number>,
-    orders: readonly SubtaskOrder[],
-  ): SubtaskOrder[] {
-    const load = new Map(loads);
-    const busy = (id: string) => load.get(id) ?? 0;
-    const least = (agents: readonly Agent[]) =>
-      agents.reduce<Agent | null>(
-        (best, a) => (best && busy(best.id) <= busy(a.id) ? best : a),
-        null,
-      )?.id;
-    return orders.map((order) => {
-      const kind = order.fields.kind ?? 'general';
-      const needs = TaskKinds.SCOPES[kind] ?? [];
-      const able = org
-        .filter((a) => manager.manages(a) && !a.paused)
-        .filter((a) => needs.every((scope) => a.scopes.includes(scope)));
-      const fits = AgentRoles.forKind(kind).map((r) => r.key);
-      const pick =
-        DelegationPolicy.roleAgent(manager, org, order.role, kind) ??
-        order.toAgentId ??
-        least(able.filter((a) => a.preset !== null && fits.includes(a.preset))) ??
-        least(able);
-      if (!pick)
-        throw new RuleViolation(
-          '맡을 수 있는 에이전트가 없어요 (에이전트 메뉴에서 멈춘 에이전트를 켜요)',
-        );
-      load.set(pick, busy(pick) + 1);
-      return pick === order.toAgentId ? order : order.assigned(pick);
-    });
-  }
-
-  /** 대표가 고른 역할의 에이전트. 역할이 없으면 null, 그 역할이 받지 않는 종류이거나 에이전트가 없으면 RuleViolation */
-  private static roleAgent(
-    manager: Agent,
-    org: readonly Agent[],
-    role: string | null,
-    kind: string,
-  ): string | null {
-    const def = AgentRoles.find(role);
-    if (!def) return null;
-    if (def.key === manager.preset)
-      throw new RuleViolation(
-        `자기 역할(${def.name})에는 맡기지 않아요. 다른 역할에 맡기거나 직접 해요`,
-      );
-    AgentRoles.assertTakes(def, kind);
-    const agent = org.find((a) => a.preset === def.key && manager.manages(a));
-    if (!agent)
-      throw new RuleViolation(`${def.name} 에이전트가 아직 없어요 (서버를 다시 켜면 생겨요)`);
-    return agent.id;
+  static assign(manager: Agent, orders: readonly SubtaskOrder[]): SubtaskOrder[] {
+    return orders.map((order) => (order.toAgentId === null ? order.assigned(manager.id) : order));
   }
 
   /** 위임에 쓰는 하위 작업의 request_id. AI가 만든 값을 위 작업마다 따로 센다 */

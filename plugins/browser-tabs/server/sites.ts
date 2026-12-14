@@ -19,7 +19,7 @@ import type { BrowserScreenGateway } from './screen.gateway';
 import type { IntegrationRow, SiteRow } from './tables';
 import { AskedView, ClearedView, SiteListView, SiteView } from './views';
 
-// 브라우저 에이전트가 일하는 사이트 (2026-11-08)와 일 맡기기. 사이트(이름 · 시작 주소 · 허용 출처)를 등록하고,
+// Moda가 브라우저로 일하는 사이트 (2026-11-08)와 일 맡기기. 사이트(이름 · 시작 주소 · 허용 출처)를 등록하고,
 // 사이트에 일을 맡긴다(대상 browser_site, 2026-12-06 B4: 둘러보기는 없앴다). 작업은 코어가 만든다 (task:request).
 // 브라우저를 움직이는 건 서버 러너다(Playwright MCP + 결재된 클릭). 서버는 콘솔 화면 · 세션 지우기로만 브라우저에 붙는다.
 
@@ -131,7 +131,7 @@ export class ListSites extends Read<null> {
 const OPEN_HOST = /^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/;
 
 /**
- * MCP browser_sites { open? }: 등록한 사이트 (에이전트. 대표가 브라우저 에이전트에게 맡길 사이트를 고른다).
+ * MCP browser_sites { open? }: 등록한 사이트 (에이전트. Moda가 browse 일로 나눠 맡길 사이트를 고른다).
  * open에 주소를 주면 그 출처의 사이트를 돌려주고, 없으면 등록 없이 만든다 (2026-12-07 예약 · 웹 작업: 처음 가는 사이트도 대화만으로.
  * "이 화면에서 해 줘"(B3)의 siteForPage와 같다: 허용 출처는 그 출처 하나, 믿는 출처가 아니라 로그인 카드의 칸은 관리자가 화면에서
  * 로그인하거나 지시에 그 도메인을 적어야 뜬다. 마지막 버튼 · 로그인 · 결제는 지금처럼 사람)

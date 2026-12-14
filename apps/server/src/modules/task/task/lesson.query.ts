@@ -11,13 +11,7 @@ export class LessonQuery extends BaseQuery {
   /** 공간의 대표. 대화를 연 적이 없으면 null (배우기도 없다) */
   async learnerOf(actor: Actor, spaceId: string): Promise<string | null> {
     LessonQuery.assertSpace(actor, spaceId);
-    // 회고 에이전트 (Moda 2 S4c 나머지, docs/운영.md 3장): 멈췄거나 없으면 대표가 맡는다
-    const retro = await this.row(
-      agents,
-      { space_id: spaceId, preset: Lessons.ROLE, status: 'active', deleted_at: null },
-      { columns: ['id'] },
-    );
-    if (retro) return retro.id;
+    // 에이전트는 Moda 하나 (2026-12-14): 배우기도 Moda가 한다
     const lead = await this.row(
       agents,
       { space_id: spaceId, lead: true, deleted_at: null },

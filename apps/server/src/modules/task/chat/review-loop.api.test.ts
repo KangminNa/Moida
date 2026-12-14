@@ -124,13 +124,12 @@ before(async () => {
     }),
   );
   await open('대표를 만드는 첫 대화');
-  // 대표의 검토자 짝은 떼고(같은 AI 도구라 짝이 되지 못한다) 검토자 역할 에이전트를 쓴다. 앞 파일이 멈췄을 수 있어 다시 켠다
+  // 대표의 검토자 짝은 뗀다: 짝이 없으면 Moda 자신이 검토한다 (2026-12-14 Moda 하나)
   const boss = await lead();
   await api.request('PATCH', `/api/agents/${boss.id}`, owner, {
     reviewerId: null,
     version: boss.version,
   });
-  await db.sql`UPDATE task.agents SET status = 'active' WHERE preset = 'reviewer'`;
 });
 
 after(async () => {
@@ -151,10 +150,7 @@ describe('검토 루프', () => {
     await turnDone(chat.id);
     assert.equal((await detail(chat.id)).card, null, '검토 전에는 카드가 없다');
     const review = await job(chat.id, 'review');
-    const reviewer = (ok(await api.get('/api/agents', owner)).agents as Json[]).find(
-      (a) => a.id === review.agent.id,
-    );
-    assert.equal(reviewer?.preset, 'reviewer', '짝이 없으면 검토자 역할 에이전트');
+    assert.equal(review.agent.id, (await lead()).id, '짝이 없으면 Moda 자신이 검토한다');
     await done(review, PASS);
     assert.equal((await detail(chat.id)).card, null, '대표 확인 전에도 카드가 없다');
     const accept = await job(chat.id, 'accept');
@@ -321,16 +317,39 @@ describe('검토 루프', () => {
     };
     const tunedNote = notifications.find((n) => n.kind === 'task.lead.tuned');
     assert.match(String(tunedNote?.title), /2번에서 4번으로/);
-    // 대표가 아닌 에이전트의 일은 바꾸지 못한다
+    // 대표가 아닌 에이전트의 일은 바꾸지 못한다: 관리자가 짝지은 검토 에이전트의 검토 일로 본다
+    const pairMade = ok(
+      await api.request('POST', '/api/agents', owner, {
+        requestId: randomUUID(),
+        name: `횟수 검토 ${randomUUID().slice(0, 8)}`,
+        tool: 'codex',
+      }),
+      201,
+    ) as Json;
+    const boss = await lead();
+    ok(
+      await api.request('PATCH', `/api/agents/${boss.id}`, owner, {
+        reviewerId: pairMade.id,
+        version: boss.version,
+      }),
+    );
     await made(turn, 'report.html');
     await done(turn, '바꿨어요');
     const review = await job(chat.id, 'review');
+    assert.equal(review.agent.id, pairMade.id, '짝이 검토한다');
     const other = await api.mcp(String(review.run_token), 'tools/call', {
       name: 'task_lead_review_rounds',
       arguments: { rounds: 1 },
     });
     assert.equal((other.json() as Json).result.isError, true, '검토 에이전트는 못 바꾼다');
     assert.equal((await lead()).reviewRounds, 4);
+    const last = await lead();
+    ok(
+      await api.request('PATCH', `/api/agents/${last.id}`, owner, {
+        reviewerId: null,
+        version: last.version,
+      }),
+    );
     ok(await rounds(3));
   });
 });

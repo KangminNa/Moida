@@ -10,11 +10,11 @@ import { type LiveJob, minutesLeft, stepLabel } from '../chats/chat-browser';
 const OWNER = '/api/p/browser-tabs/screen/owner';
 /** 단계 · 남은 시간을 다시 그리는 간격 */
 const CLOCK_MS = 5_000;
-/** 브라우저 일을 하는 역할 (task/agent-roles.json의 browser) */
-export const AGENT_LABEL = '브라우저 에이전트';
+/** 브라우저 일을 하는 에이전트 (Moda 하나, 2026-12-14) */
+export const AGENT_LABEL = 'Moda 에이전트';
 
 // 브라우저 창의 화면 위 한 줄 (콘솔 U4b 2026-12-07, docs/브라우저.md 12장): 지금 보는 탭을 에이전트가 쓰고 있으면
-// "브라우저 에이전트 · 누르는 중"과 [내가 하기], 내가 쥔 동안은 남은 시간과 [돌려주기] (POST screen/owner, 대화 옆 칸과 같은 길).
+// "Moda 에이전트 · 누르는 중"과 [내가 하기], 내가 쥔 동안은 남은 시간과 [돌려주기] (POST screen/owner, 대화 옆 칸과 같은 길).
 // 같이 하기로 멈춘 탭은 대화의 카드에서 돌려준다. 에이전트의 탭이 아니면 아무것도 그리지 않는다
 export function BrowserAgentLine({
   job,

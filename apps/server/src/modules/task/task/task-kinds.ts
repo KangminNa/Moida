@@ -12,7 +12,7 @@ interface JobAgent
 // 작업 종류 한 파일 (리팩토링 R3a, task/task-kinds.json): 종류마다
 //   scopes     맡을 에이전트에게 있어야 하는 권한 (없으면 누구나)
 //   skill      러너에게 함께 보내는 스킬 (skills/<이름>)
-//   delegable  delegate_task로 맡길 수 있다
+//   delegable  split로 맡길 수 있다
 //   sandboxed  셸이 있는 코드 러너 칸에서만 돈다 (칸은 이 일만 받는다)
 //   agentless  에이전트 · 작업 토큰 없이 러너가 바로 돈다 (연결 확인 · 로그인 · 커넥터 확인)
 //   plugin     이 일에 꼭 있어야 하는 플러그인과 그 도구 (러너가 일을 시작하며 부른다). 동작하지 않으면 만들지 않는다 (assertReady)
@@ -57,7 +57,7 @@ export class TaskKinds {
   static readonly SANDBOXED: readonly string[] = TaskKinds.NAMES.filter(
     (k) => TaskKinds.ALL[k].sandboxed,
   );
-  /** delegate_task로 맡길 수 있는 종류 */
+  /** split로 맡길 수 있는 종류 */
   static readonly DELEGABLE: readonly string[] = TaskKinds.NAMES.filter(
     (k) => TaskKinds.ALL[k].delegable,
   );
@@ -78,18 +78,14 @@ export class TaskKinds {
     return TaskKinds.SKILLS[kind] ?? null;
   }
 
+  /** 일 종류의 이름인가 (스킬의 moida-kinds · 제안의 roles를 거를 때) */
+  static has(name: string): boolean {
+    return (TaskKinds.NAMES as readonly string[]).includes(name);
+  }
+
   /** 담당을 비워도 대표가 맡는 종류인가 */
   static forLead(kind: string): boolean {
     return (TaskKinds.ALL as Record<string, { agent?: string }>)[kind]?.agent === 'lead';
-  }
-
-  /**
-   * 담당을 비워도 그 역할 에이전트가 맡는 종류의 역할 열쇠 (task-kinds.json의 agent가 lead가 아닌 역할 이름,
-   * 작업장 W3e-2 room_review는 reviewer). 아니면 null
-   */
-  static roleOf(kind: string): string | null {
-    const agent = (TaskKinds.ALL as Record<string, { agent?: string }>)[kind]?.agent;
-    return agent && agent !== 'lead' ? agent : null;
   }
 
   /** 작업 토큰의 읽기 허락으로 봉인할 payload의 id들 (task-kinds.json의 reads) */
@@ -123,11 +119,15 @@ export class TaskKinds {
   }
 
   /**
-   * 러너에게 보이는 일의 에이전트. 도구를 좁힌 일(신고 검토 · 검색 글)은 대표가 맡아도 lead 단락(나눠 맡기기 · 설정 제안)을
-   * 받지 않는다: 그 도구가 없다
+   * 러너에게 보이는 일의 에이전트. 도구를 좁힌 일(검토 · 회고 · 찾기)과 나눠 띄운 Moda(깊이 1 이상, 2026-12-14 Moda 하나)는
+   * 대표가 맡아도 lead 단락(대화 · 받을 것 · 설정 제안)을 받지 않는다: 회차의 일이 아니다
    */
-  static jobAgent<A extends JobAgent>(kind: string, agent: A | null): JobAgent | null {
-    if (!agent?.lead || TaskKinds.toolsOf(kind) === null) return agent;
+  static jobAgent<A extends JobAgent>(
+    kind: string,
+    depth: number,
+    agent: A | null,
+  ): JobAgent | null {
+    if (!agent?.lead || (TaskKinds.toolsOf(kind) === null && depth === 0)) return agent;
     const { id, name, role, tool, model, effort, bound } = agent;
     return { id, name, role, tool, model, effort, bound, lead: false };
   }

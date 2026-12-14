@@ -104,7 +104,7 @@ describe('추천 커넥터 (C2)', () => {
     });
     assert.equal(removed.status, 204, removed.text);
   });
-  test('MCP를 붙인 뒤에 생긴 역할 에이전트도 켠 MCP를 받고, 관리자가 뺀 에이전트는 그대로 (2026-12-14)', async () => {
+  test('옛 역할 에이전트는 서버를 켤 때 휴지통으로, 기다리던 일은 Moda에게 (2026-12-14 Moda 하나)', async () => {
     if (ok(await api.get('/api/agents/lead', owner)).lead === null)
       ok(
         await api.request('POST', '/api/chats', owner, {
@@ -113,39 +113,29 @@ describe('추천 커넥터 (C2)', () => {
         }),
         201,
       );
-    const made = ok(
-      await api.request('POST', '/api/external-tools/presets/asana', owner, {
+    const lead = ok(await api.get('/api/agents/lead', owner)).lead as Json;
+    const old = ok(
+      await api.request('POST', '/api/agents', owner, {
         requestId: randomUUID(),
+        name: `옛 작가 ${randomUUID().slice(0, 6)}`,
+        tool: 'claude',
       }),
       201,
     );
-    const roleOf = async (preset: string) =>
-      (
-        await db.sql`SELECT id, version, external_tools FROM task.agents
-          WHERE preset = ${preset} AND deleted_at IS NULL`
-      )[0] as Json;
-    // 관리자가 작가 에이전트에게서 MCP를 모두 뺐다
-    const writer = await roleOf('writer');
-    ok(
-      await api.request('PATCH', `/api/agents/${writer.id}`, owner, {
-        version: writer.version,
-        externalTools: [],
+    await db.sql`UPDATE task.agents SET preset = 'writer' WHERE id = ${old.id}`;
+    const waiting = ok(
+      await api.request('POST', '/api/tasks', owner, {
+        requestId: randomUUID(),
+        agentId: old.id,
+        instruction: '기다리던 일',
       }),
+      201,
     );
-    // 리서치 에이전트가 MCP를 붙인 뒤에 생겼다 (옛 줄은 휴지통, 서버를 켤 때 다시 갖춘다)
-    const old = await roleOf('researcher');
-    await db.sql`UPDATE task.agents SET deleted_at = now() WHERE id = ${old.id}`;
     await api.service(AgentService).onApplicationBootstrap();
-    const fresh = await roleOf('researcher');
-    assert.notEqual(fresh.id, old.id);
-    assert.ok(fresh.external_tools.includes('asana'), '늦게 생긴 에이전트도 받는다');
-    await api.service(AgentService).onApplicationBootstrap();
-    assert.deepEqual((await roleOf('writer')).external_tools, [], '관리자가 뺀 것은 그대로');
-
-    const [asana] = await db.sql`SELECT version FROM task.external_tools WHERE id = ${made.id}`;
-    const removed = await api.request('POST', `/api/external-tools/${made.id}/delete`, owner, {
-      version: (asana as Json).version,
-    });
-    assert.equal(removed.status, 204, removed.text);
+    const [row] = await db.sql`SELECT deleted_at FROM task.agents WHERE id = ${old.id}`;
+    assert.ok((row as Json).deleted_at, '휴지통으로');
+    const [task] = await db.sql`SELECT agent_id FROM task.tasks WHERE id = ${waiting.id}`;
+    assert.equal((task as Json).agent_id, lead.id, 'Moda에게 넘김');
+    await db.sql`UPDATE task.tasks SET status = 'cancelled' WHERE id = ${waiting.id}`;
   });
 });

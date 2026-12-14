@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
-import { AgentRoles } from '../agent/agent-roles';
+import { TaskKinds } from '../task/task-kinds';
 import { ProposeSkillInput } from './skill-draft.input';
 import { SkillDraftService } from './skill-draft.service';
 import type { SkillDraftView } from './skill-draft.view';
@@ -20,7 +20,7 @@ export class ProposeSkillTool extends BaseTool {
       name: { type: 'string', pattern: '^[a-z0-9][a-z0-9-]{0,39}$' },
       roles: {
         type: 'array',
-        items: { type: 'string', enum: [...AgentRoles.KEYS] },
+        items: { type: 'string', enum: [...TaskKinds.NAMES] },
         maxItems: 7,
       },
       use_when: { type: 'string', maxLength: 1024 },

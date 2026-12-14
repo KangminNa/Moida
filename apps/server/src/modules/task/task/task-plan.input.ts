@@ -1,5 +1,4 @@
 import { BaseRequest, type RequestFields } from '../../platform';
-import { AgentRoles } from '../agent/agent-roles';
 import { TaskPlan, type TaskPlanRow } from './task-plan.policy';
 import type { DesignStep } from './task-plan.view';
 
@@ -31,12 +30,10 @@ export class SetPlanInput extends BaseRequest {
     });
   }
 
-  /** 단계 하나: role은 역할 에이전트의 열쇠 (agent-roles.json), 없으면 Moda가 직접 */
+  /** 단계 하나. 단계는 늘 Moda가 한다 (2026-12-14 Moda 하나: 옛 판의 role 칸은 비운다) */
   private static step(f: RequestFields): DesignStep {
-    const role = f.optionalText('role', 40);
-    if (role !== null && !AgentRoles.find(role)) f.reject('role', `모르는 역할이에요: ${role}`);
     return {
-      role,
+      role: null,
       what: f.text('what', TaskPlan.LINE_MAX).trim(),
       why: f.text('why', TaskPlan.LINE_MAX).trim(),
       goal: (f.optionalTextList('goal', TaskPlan.GOAL_MAX, TaskPlan.LINE_MAX) ?? [])

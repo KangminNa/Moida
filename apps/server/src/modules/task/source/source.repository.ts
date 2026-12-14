@@ -3,12 +3,11 @@ import { sources } from '../task.schema';
 import type { SourceRow } from '../task.tables';
 import { Source } from './source';
 
-/** 출처 검사가 보는 일의 사실: 종류 · 지시서의 기간 · 검토 · 검증 일인가 · 맡은 에이전트의 역할 */
+/** 출처 검사가 보는 일의 사실: 종류 · 지시서의 기간 · 검토 · 검증 일인가 */
 export type ClaimTaskRow = {
   kind: string;
   fresh_days: number | null;
   judging: boolean;
-  preset: string | null;
 };
 
 // task.sources ↔ Source (추가만, Moida 2 찾기)
@@ -43,9 +42,8 @@ export class SourceRepository extends TableRepository<SourceRow, Source> {
       SELECT t.kind,
         CASE WHEN t.payload->'brief'->>'freshDays' ~ '^[0-9]{1,4}$'
           THEN (t.payload->'brief'->>'freshDays')::int END AS fresh_days,
-        (t.payload ? 'verifyOf' OR coalesce(t.payload->'chat'->>'review', '') = 'true') AS judging,
-        a.preset
-      FROM task.tasks t LEFT JOIN task.agents a ON a.id = t.agent_id
+        (t.payload ? 'verifyOf' OR coalesce(t.payload->'chat'->>'review', '') = 'true') AS judging
+      FROM task.tasks t
       WHERE t.id = ${taskId}`;
     return row ?? null;
   }

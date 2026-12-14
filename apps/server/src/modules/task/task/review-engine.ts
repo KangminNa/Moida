@@ -8,7 +8,7 @@ import { TaskEngine } from './task-engine.policy';
 
 /**
  * 검토 일은 만든 쪽과 다른 엔진으로 (K3b-2, 2026-12-06: PR 검토 code_review). 기능 패키지가 맡긴 검토 일의 payload.reviewOf가
- * 검토할 일(코드 작업)을 가리키면, 그 일이 돈 엔진과 맡을 역할 에이전트의 도구가 같을 때 다른 엔진으로 일할 러너가 있으면
+ * 검토할 일(코드 작업)을 가리키면, 그 일이 돈 엔진과 맡을 에이전트(Moda)의 도구가 같을 때 다른 엔진으로 일할 러너가 있으면
  * payload.runtime.tool로 바꾼다 (검증 루프 · 대화 검토와 같은 규칙, TaskEngine.other). 없으면 그대로 (같은 엔진으로라도 검토한다).
  * 부르는 쪽(TaskService.open)의 트랜잭션에서
  */

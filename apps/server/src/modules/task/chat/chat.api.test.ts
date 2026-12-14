@@ -267,7 +267,7 @@ describe('대화', () => {
     const writer = await agent('발행', { approvalActions: ['sns.post.publish'] });
     const chat = ok(await open('글 올려 줘'), 201);
     const turnJob = await take();
-    await tool(turnJob.run_token, 'delegate_task', {
+    await tool(turnJob.run_token, 'split', {
       subtasks: [
         { request_id: randomUUID(), to_agent_id: writer.id, title: '발행', instruction: '올려' },
       ],
@@ -337,7 +337,7 @@ describe('대화', () => {
     const [first, elsewhere] = [turnIn(chat.id), turnIn(other.id)];
     await spend(first.task.id, 1200);
     await spend(elsewhere.task.id, 500);
-    await tool(first.run_token, 'delegate_task', {
+    await tool(first.run_token, 'split', {
       subtasks: [
         {
           request_id: randomUUID(),
@@ -421,7 +421,7 @@ describe('덧붙인 말의 새 일 (병렬, 2026-11-20)', () => {
       (j) => j.task.payload?.chat?.chatId === made.id && j.task.payload.chat.reply,
     ) as Json;
     assert.ok(reply, '도는 회차에 덧붙인 말은 답하는 작업이 된다');
-    await tool(reply.run_token, 'delegate_task', {
+    await tool(reply.run_token, 'split', {
       subtasks: [
         {
           request_id: randomUUID(),
@@ -772,7 +772,7 @@ describe('내 컴퓨터의 AI 도구가 서버 팀에 맡기기 (MCP ask_agent �
     const wrong = await call(turn.run_token, 'post_update', { kind: 'final', text: '끝' });
     assert.deepEqual([wrong.ok, wrong.body.code], [false, 'rule_violation']);
 
-    await tool(turn.run_token, 'delegate_task', {
+    await tool(turn.run_token, 'split', {
       subtasks: [
         {
           request_id: randomUUID(),
@@ -920,7 +920,7 @@ describe('내 컴퓨터의 AI 도구가 서버 팀에 맡기기 (MCP ask_agent �
 
 describe('대표 (O-2): 나눠 맡기기 · 브라우저 규칙', () => {
   const delegate = (job: Json, agentId: unknown, title: string, kind = 'general', site?: string) =>
-    call(job.run_token, 'delegate_task', {
+    call(job.run_token, 'split', {
       subtasks: [
         {
           request_id: randomUUID(),
@@ -952,7 +952,10 @@ describe('대표 (O-2): 나눠 맡기기 · 브라우저 규칙', () => {
       assert.equal(listed.team, undefined, '팀 요약 칸은 없다');
     }
     assert.ok(!team.some((m) => m.agent_id === gone.id), '지운 에이전트는 없다');
-    assert.ok(!team.some((m) => m.agent_id === job.agent.id), '대표 자신은 없다');
+    assert.ok(
+      team.some((m) => m.agent_id === job.agent.id),
+      '대표 자신도 있다: 나누면 Moda를 하나 더 띄운다 (2026-12-14)',
+    );
     const toGone = await delegate(job, gone.id, '지운 에이전트에게');
     assert.deepEqual([toGone.ok, toGone.body.code], [false, 'forbidden']);
 

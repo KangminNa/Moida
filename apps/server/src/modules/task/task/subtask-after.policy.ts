@@ -12,7 +12,7 @@ export interface AfterOrderRow {
 /** 앞 단계가 된 형제 하나 (TaskRepository.afterRows) */
 export type AfterSiblingRow = Pick<TaskRow, 'id' | 'request_id' | 'status' | 'title' | 'result'>;
 
-// 순서가 있는 위임 (D2 `after`, 기획서 결정 2026-11-17 "위임 계약" · 2026-11-21): delegate_task의 하위 작업이 after로 같은 호출의
+// 순서가 있는 위임 (D2 `after`, 기획서 결정 2026-11-17 "위임 계약" · 2026-11-21): split의 하위 작업이 after로 같은 호출의
 // 앞 하위 작업을 가리키면, 서버는 바로 만들지 않고 위 작업의 payload.afterOrders에 적어 둔다. 앞 단계가 모두 끝나면(done)
 // SubtaskService가 그 하위 작업을 만들고 앞 단계의 결과 글을 payload.afterResults로 넘긴다. 앞 단계 하나가 실패 · 취소되면
 // 시작하지 않고 지운다 (위 작업은 실패로 이미 깨어 다시 정한다). 대표가 단계마다 다시 뜨지 않아도 되게 하는 것이 목적이다. 상태 없음

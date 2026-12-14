@@ -109,7 +109,7 @@ export class Job {
     readonly tool: string,
     readonly runToken: string | null,
     readonly leaseUntil: Date | null,
-    /** 바로 아래 팀. 있으면 delegate_task로 일을 나눠 맡길 수 있다 */
+    /** 바로 아래 팀. 있으면 split로 일을 나눠 맡길 수 있다 */
     readonly team: readonly TeamMember[] = [],
     /** 맡긴 하위 작업의 결과 (깨어난 일) */
     readonly subtaskResults: readonly SubtaskResult[] = [],

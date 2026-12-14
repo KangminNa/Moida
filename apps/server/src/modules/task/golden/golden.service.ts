@@ -179,7 +179,7 @@ export class GoldenService extends EntityService<GoldenTask> {
     );
   }
 
-  /** 돌린 일이 끝났다: 검토 에이전트에게 채점 일 하나 (과제의 완료 조건, 틀 result-review). 검토 에이전트가 없으면 채점하지 않는다 */
+  /** 돌린 일이 끝났다: Moda에게 채점 일 하나 (과제의 완료 조건, 틀 result-review). 검토 에이전트가 없으면 채점하지 않는다 */
   async score(actor: Actor, spaceId: string, taskId: string): Promise<void> {
     SystemActor.require(actor);
     const run = await this.golden.taskOf(actor, spaceId, taskId);

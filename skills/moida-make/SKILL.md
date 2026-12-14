@@ -1,7 +1,7 @@
 ---
 name: moida-make
 moida-where: runner
-moida-roles: designer
+moida-kinds: make
 description: 코드 러너 칸에서 발표 · 표 · 문서 · 도표 · 영상 · 웹 페이지를 만든다. 러너가 make 작업을 맡기면 쓴다. 발표 · 표 · 문서는 HTML 파일 하나가 기본, pptx · xlsx · docx는 지시에 그 형식이 있을 때만. 재료(inputs 폴더의 파일)를 읽고 결과물 폴더에 둔다. 올리기는 러너가 한다.
 ---
 

@@ -114,7 +114,7 @@ async function delegated(minutes?: number) {
     201,
   );
   const job = (await take(1)).get(String(lead.id)) as Json;
-  const res = await tool(String(job.run_token), 'delegate_task', {
+  const res = await tool(String(job.run_token), 'split', {
     subtasks: [order(members[0] as Json), order(members[1] as Json)],
     ...(minutes ? { wait_minutes: minutes } : {}),
   });
@@ -263,7 +263,7 @@ describe('지금까지로 답하기 (관리자)', () => {
     const token = String(woken.run_token);
     for (const [name, args] of [
       ['wait_subtasks', {}],
-      ['delegate_task', { subtasks: [order(members[2] as Json)] }],
+      ['split', { subtasks: [order(members[2] as Json)] }],
     ] as const) {
       const refused = await tool(token, name, args);
       assert.equal(refused.ok, false, name);

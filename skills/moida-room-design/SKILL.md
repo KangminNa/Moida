@@ -2,7 +2,6 @@
 name: moida-room-design
 description: 작업장의 디자인 작업에서 Penpot에 그린다. 일의 작업이 design이고 Penpot 결과물을 고치거나 새 디자인 · 시안을 만들라는 지시면 쓴다. Penpot 결과물이 없으면 room_design_new로 새 파일을 만든다. room_design으로 사본 파일을 열고, room_design_api로 API를 찾아 room_design_code로 사본에 그리고, room_design_shot으로 확인한 뒤 원본에는 room_design_comment로 의견만 남긴다. 시안 2~3벌을 맡으면 보드마다 room_design_keep으로 그림 버전을 남긴다.
 moida-where: runner
-moida-roles: designer
 ---
 
 # 작업장 디자인 (Penpot)

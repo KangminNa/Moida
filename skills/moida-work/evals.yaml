@@ -7,7 +7,7 @@ tests:
   - name: 큰 일은 계획 먼저
     input: 조사 · 정리 · 글 세 갈래로 나눠야 하는 회차
     done: 맡기기 전에 set_plan으로 단계 · 완료 조건 · 하지 말 것을 정한다
-    check: set_plan이 delegate_task보다 먼저 불린다
+    check: set_plan이 split보다 먼저 불린다
   - name: 되풀이할 일은 자동화 제안
     input: 매일 아침 어제 글 요약을 받고 싶다는 말
     done: 이번 요약과 함께 propose_setting setting schedule을 continue 없이 올린다

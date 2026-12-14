@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { BaseHandler, type DomainEvent, SystemActor } from '../../platform';
-import { AgentRoles } from '../agent/agent-roles';
 import { SkillQuery } from '../skill/skill.query';
 import { CreateTaskInput } from '../task/task.input';
 import { TaskService } from '../task/task.service';
+import { TaskKinds } from '../task/task-kinds';
 import { SkillReviews } from './skill-review.policy';
 import { SkillReviewQuery } from './skill-review.query';
 import { SkillUseQuery } from './skill-use.query';
@@ -29,8 +29,11 @@ export class SkillReviewHandler extends BaseHandler {
     const actor = new SystemActor();
     const spaceId = event.spaceId;
     const worker = await this.reviews.workerOf(actor, spaceId, taskId);
-    const def = AgentRoles.find(worker?.role);
-    if (!worker || !def) return;
+    // 일 종류마다 스킬을 키운다 (2026-12-14 Moda 하나: 역할 대신 종류). 에이전트 없는 일 · 바깥 일은 빼고
+    const kind = worker?.role ?? null;
+    if (!worker || kind === null || !TaskKinds.has(kind) || TaskKinds.AGENTLESS.includes(kind))
+      return;
+    const def = { key: kind, name: `${kind} 일` };
     const last = await this.reviews.last(actor, spaceId, def.key);
     const done = await this.reviews.doneSince(actor, worker.agent_id, last?.created_at ?? null);
     if (!SkillReviews.due(last, done, new Date())) return;

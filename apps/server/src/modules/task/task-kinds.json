@@ -42,24 +42,24 @@
       "room_design_comment"
     ],
     "reads": ["reviewId"],
-    "agent": "reviewer"
+    "agent": "lead"
   },
   "code_review": {
     "skill": "moida-code-review",
     "tools": ["code_pr_read", "code_pr_verdict"],
     "reads": ["reviewId"],
-    "agent": "code-reviewer"
+    "agent": "lead"
   },
   "room_retro": {
     "skill": "moida-room-retro",
     "tools": ["room", "room_template", "template_propose"],
-    "agent": "retro"
+    "agent": "lead"
   },
   "web_find": {
     "skill": "moida-find",
     "tools": ["browser_read", "browser_read_result", "web_find_result", "read_url"],
     "reads": ["webFindId", "loginGrants"],
-    "agent": "researcher"
+    "agent": "lead"
   },
   "self_fix": {
     "skill": "moida-self-fix",

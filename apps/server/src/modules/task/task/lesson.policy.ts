@@ -10,7 +10,7 @@ export interface LessonNoteRow
 }
 
 // 피드백에서 배우기 (기획서 결정 2026-11-20, ECC의 continuous-learning에서 가져옴): 관리자가 수정 요청에 남긴 메모가
-// 지난 배우기 뒤로 MIN_NOTES개 쌓이면 회고 에이전트에게 일 하나를 맡긴다. 되풀이해 지킬 것은 스킬의 교훈(propose_lesson,
+// 지난 배우기 뒤로 MIN_NOTES개 쌓이면 Moda에게 일 하나를 맡긴다. 되풀이해 지킬 것은 스킬의 교훈(propose_lesson,
 // Moida 2 S4c)으로 내고 관리자가 승인해야 바뀐다 (원칙 3). 사람이 고친 것에서만 배운다:
 // 검수자가 돌려보낸 수정 요청(agent_decided)은 빼고, 메모가 아닌 신호(로그인했어요)도 뺀다. 상태 없음
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. TaskService와 LessonQuery가 쓴다
@@ -21,8 +21,6 @@ export class Lessons {
   static readonly NOTES_MAX = 20;
   private static readonly NOTE_TEXT = 500;
   static readonly PREFIX = 'lessons:';
-  /** 배우기 일을 맡는 역할 (Moda 2 S4c 나머지: 회고 에이전트, 없거나 멈췄으면 대표) */
-  static readonly ROLE = 'retro';
 
   /** 배우기 일의 request_id인가 */
   static isLesson(requestId: string | null): boolean {

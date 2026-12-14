@@ -226,13 +226,12 @@ describe('work-item (/api/projects/:id/work-items · /api/work-items)', () => {
     assert.match(skip.text, /건너뛸 수 없어요/);
 
     // 위임: work_item_id가 하위 작업에 남고 빌린 일의 work_item으로 간다
-    const delegated = await tool(token, 'delegate_task', {
+    const delegated = await tool(token, 'split', {
       subtasks: [
         {
           request_id: 'fix',
           title: '로그인 고치기',
           instruction: '틀린 비밀번호에 401로 답하게 고쳐 주세요',
-          role: 'researcher',
           work_item_id: item.id,
         },
       ],
@@ -364,13 +363,12 @@ describe('work-item (/api/projects/:id/work-items · /api/work-items)', () => {
     assert.match(early.text, /설계서가 먼저/);
 
     // 설계서는 Moda만: 하위 작업의 토큰은 lead_only
-    const sub = await tool(token, 'delegate_task', {
+    const sub = await tool(token, 'split', {
       subtasks: [
         {
           request_id: 'r1',
           title: '현황 조사',
           instruction: '지금 로그인 흐름을 조사해 주세요',
-          role: 'researcher',
           work_item_id: item.id,
         },
       ],
@@ -485,14 +483,13 @@ describe('work-item (/api/projects/:id/work-items · /api/work-items)', () => {
       }),
     );
     const turn = await turnIn(project.id);
-    const blocked = await tool(String(turn.run_token), 'delegate_task', {
+    const blocked = await tool(String(turn.run_token), 'split', {
       subtasks: [
         {
           request_id: 'c1',
           title: '로그인 고치기',
           instruction: '고쳐 주세요',
           kind: 'code',
-          role: 'developer',
           work_item_id: item.id,
           done_when: ['401로 답한다'],
         },
@@ -521,15 +518,14 @@ describe('work-item (/api/projects/:id/work-items · /api/work-items)', () => {
           request_id: `draw-${roomId.slice(0, 8)}`,
           title: '시안 자료',
           instruction: '첫 화면 시안의 참고 자료',
-          role: 'researcher',
           room_id: roomId,
         },
       ],
     });
-    const missing = await tool(token, 'delegate_task', order(randomUUID()));
+    const missing = await tool(token, 'split', order(randomUUID()));
     assert.equal(missing.ok, false);
     assert.match(missing.text, /없거나 보관한 작업/);
-    const delegated = await tool(token, 'delegate_task', order(room.id));
+    const delegated = await tool(token, 'split', order(room.id));
     assert.equal(delegated.ok, true, delegated.text);
     const [sub] =
       await db.sql`SELECT id, payload FROM task.tasks WHERE parent_id = ${turn.task.id}`;

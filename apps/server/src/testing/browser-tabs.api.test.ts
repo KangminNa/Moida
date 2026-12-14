@@ -1632,12 +1632,12 @@ describe('브라우저 일의 위임', () => {
     assert.ok(
       (sites.body.sites as Json[]).some((s) => s.id === site.id && s.start_url === SITE.startUrl),
     );
-    const roaming = await tool(run, 'delegate_task', {
+    const roaming = await tool(run, 'split', {
       subtasks: [subtask(member, site), subtask(member, null)],
     });
     assert.deepEqual([roaming.ok, roaming.body.code], [false, 'rule_violation']);
     assert.match(String(roaming.body.message), /browse 일은 사이트가 있어야 해요/);
-    const done = await tool(run, 'delegate_task', { subtasks: [subtask(member, site)] });
+    const done = await tool(run, 'split', { subtasks: [subtask(member, site)] });
     assert.equal(done.ok, true, JSON.stringify(done.body));
     const [siteJob] = (await Promise.all(
       (done.body.subtasks as Json[]).map((s) => taskOf(String(s.task_id))),
@@ -1675,7 +1675,7 @@ describe('브라우저 일의 위임', () => {
     }
     const listed = await tool(run, 'browser_sites');
     assert.equal(listed.body.opened_site_id, null, '목록만 볼 때는 연 것 없음');
-    const done = await tool(run, 'delegate_task', {
+    const done = await tool(run, 'split', {
       subtasks: [subtask(member, made)],
     });
     assert.equal(done.ok, true, JSON.stringify(done.body));
@@ -1701,12 +1701,12 @@ describe('브라우저 일의 위임', () => {
       [{ name: made.name, title: '가격 읽기', mode: 'read' }],
       '사이트 목록에 켜진 도구가 실린다',
     );
-    const refused = await tool(first.run, 'delegate_task', {
+    const refused = await tool(first.run, 'split', {
       subtasks: [subtask(first.member, first.site)],
     });
     assert.equal(refused.ok, false, JSON.stringify(refused.body));
     assert.match(String(refused.body.message), new RegExp(`${made.name}.*site_run`));
-    const named = await tool(first.run, 'delegate_task', {
+    const named = await tool(first.run, 'split', {
       subtasks: [
         {
           ...subtask(first.member, first.site),
@@ -1723,7 +1723,7 @@ describe('브라우저 일의 위임', () => {
         (space_id, integration_id, seq, agent_id, request_id, input, status, output, started_at, finished_at)
       SELECT space_id, id, 1, ${lead}, ${`guard-${randomUUID()}`}, '{}'::jsonb, 'done', '{}'::jsonb, now(), now()
       FROM browser_tabs.integrations WHERE id = ${tried.id}`;
-    const after = await tool(second.run, 'delegate_task', {
+    const after = await tool(second.run, 'split', {
       subtasks: [subtask(second.member, second.site)],
     });
     assert.equal(after.ok, true, JSON.stringify(after.body));
@@ -1732,10 +1732,10 @@ describe('브라우저 일의 위임', () => {
   test('에이전트도 다른 에이전트에게 브라우저 일을 맡긴다 (2026-11-28), 자기 자신에게는 못 맡긴다', async () => {
     const worker = await newAgent('맡기려는 에이전트');
     const { run, member, site } = await jobOf(worker);
-    const handed = await tool(run, 'delegate_task', { subtasks: [subtask(member, site)] });
+    const handed = await tool(run, 'split', { subtasks: [subtask(member, site)] });
     assert.equal(handed.ok, true, JSON.stringify(handed.body));
     const { run: again, site: other } = await jobOf(worker);
-    const self = await tool(again, 'delegate_task', { subtasks: [subtask(worker, other)] });
+    const self = await tool(again, 'split', { subtasks: [subtask(worker, other)] });
     assert.equal(self.ok, false, JSON.stringify(self.body));
   });
 });
@@ -2232,7 +2232,7 @@ describe('이 화면에서 해 줘: 탭 → 사이트 (B3, 2026-12-05)', () => {
     assert.deepEqual(refs[0]?.area, { x: 0.1, y: 0.25, w: 0.5, h: 0.123 });
     const member = await newAgent('이 화면 담당');
     const sub = randomUUID().slice(0, 8);
-    const done = await tool(String(turn.run_token), 'delegate_task', {
+    const done = await tool(String(turn.run_token), 'split', {
       subtasks: [
         {
           request_id: randomUUID(),

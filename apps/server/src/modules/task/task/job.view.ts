@@ -9,7 +9,7 @@ import type {
   WorkItemSpecRow,
 } from '../task.tables';
 
-// 러너 · 에이전트가 MCP로 받는 작업의 모양 (next_jobs · report_progress · submit_result · delegate_task). 도구의 모양이라 snake_case.
+// 러너 · 에이전트가 MCP로 받는 작업의 모양 (next_jobs · report_progress · submit_result · split). 도구의 모양이라 snake_case.
 // 화면이 받는 모양은 task.view.ts. view끼리는 서로 가져오지 않는다 (경계 검사: view는 표 인터페이스만)
 
 /** 하위 작업이 만든 결과물 한 줄 (깨어난 위 작업에게 보인다) */
@@ -28,7 +28,7 @@ function runtimeOf(r: Readonly<TaskRow>): Runtime | null {
   return (r.payload as { runtime?: Runtime } | null)?.runtime ?? null;
 }
 
-/** 위 작업이 정한 결과 형식 (payload.deliver, delegate_task의 deliver, D1). 맡긴 일이 아니거나 없으면 null */
+/** 위 작업이 정한 결과 형식 (payload.deliver, split의 deliver, D1). 맡긴 일이 아니거나 없으면 null */
 function deliverOf(r: Readonly<TaskRow>): string | null {
   const deliver = (r.payload as { deliver?: unknown } | null)?.deliver;
   return typeof deliver === 'string' && deliver !== '' ? deliver : null;
@@ -89,8 +89,6 @@ export class JobTeamMemberView {
       agent_id: r.id,
       name: r.name,
       role: r.role,
-      /** 역할 에이전트의 열쇠 (delegate_task의 role, 2026-11-28). null이면 예전 에이전트 */
-      preset: r.preset ?? null,
       status: r.status,
       kinds: this.kinds,
       bound,
