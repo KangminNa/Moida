@@ -168,7 +168,7 @@ export class Runner {
     // 로그인 카드 (2026-11-19): 관리자가 카드의 칸에 넣은 값을 AI 없이 로그인 화면에 넣는다. 결재된 클릭과 같은 러너만
     const logins =
       this.pages && this.ability.browser
-        ? new LoginRunner(this.server.logins, this.pages, this.slot, this.log, bell)
+        ? new LoginRunner(this.server.logins, this.pages, this.slot, this.log, bell, this.host)
             .run(stop)
             .catch(aside)
         : null;

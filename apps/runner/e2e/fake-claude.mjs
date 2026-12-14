@@ -295,7 +295,17 @@ async function callTool(name, args) {
   return body.result.structuredContent;
 }
 
+// 맨 위 일은 맡기기 전에 설계를 정하고 하위 작업마다 단계 번호를 적는다 (2026-12-08 설계 먼저)
+async function design() {
+  await callTool('set_plan', {
+    why: '시험용 설계',
+    steps: [{ what: '나눠 맡기기', why: '시험', goal: ['맡긴 일이 끝남'] }],
+    criteria: ['맡긴 일이 모두 끝남'],
+  });
+}
+
 if (has('delegate') && !prompt.includes('# 맡긴 하위 작업의 결과')) {
+  await design();
   const team = [...prompt.matchAll(/^- (.+?) \(agent_id: ([0-9a-f-]+)\)/gm)];
   await callTool('delegate_task', {
     subtasks: team.map(([, name, id]) => ({
@@ -303,6 +313,7 @@ if (has('delegate') && !prompt.includes('# 맡긴 하위 작업의 결과')) {
       to_agent_id: id,
       title: `${name}에게 맡긴 조사`,
       instruction: '자료를 모아 주세요',
+      step: 1,
     })),
   });
 }
@@ -310,6 +321,7 @@ if (has('delegate') && !prompt.includes('# 맡긴 하위 작업의 결과')) {
 const split = /\[fake:split=([^\]]+)\]/.exec(prompt)?.[1];
 if (split && !prompt.includes('# 맡긴 하위 작업의 결과')) {
   const [, , memberId] = /^- (.+?) \(agent_id: ([0-9a-f-]+)\)/m.exec(prompt) ?? [];
+  await design();
   await callTool('delegate_task', {
     subtasks: split.split(',').map((path) => ({
       request_id: randomUUID(),
@@ -318,6 +330,7 @@ if (split && !prompt.includes('# 맡긴 하위 작업의 결과')) {
       title: `나눠 고치기 ${path}`,
       instruction: `${path} 아래를 고쳐 주세요 [fake:edit=${path}/x.ts]`,
       paths: [path],
+      step: 1,
     })),
   });
 }
@@ -533,12 +546,12 @@ if (has('error-result')) {
 
 // 결과물: 지시문이 알려 준 폴더에 파일을 둔다. 숨김 파일과 폴더는 러너가 빼야 한다
 if (has('outputs')) {
-  const dir = /만들면 (\S+) 바로 아래에 둡니다/.exec(prompt)?.[1];
+  const dir = /파일은 (\S+) 바로 아래에 둡니다/.exec(prompt)?.[1];
   if (!dir) {
     process.stderr.write('지시문에 결과물 폴더가 없어요\n');
     process.exit(5);
   }
-  writeFileSync(join(dir, '보고서.md'), '# 보고서\n결과물 시험\n');
+  writeFileSync(join(dir, '보고서.csv'), '항목,값\n결과물,시험\n');
   writeFileSync(
     join(dir, 'chart.png'),
     Buffer.concat([
@@ -553,13 +566,13 @@ if (has('outputs')) {
 
 // 칸이 없는 일의 화면 결과물 (2026-11-29): 러너가 올리기 전에 찍어 본다
 if (has('html-out')) {
-  const dir = /만들면 (\S+) 바로 아래에 둡니다/.exec(prompt)?.[1];
+  const dir = /파일은 (\S+) 바로 아래에 둡니다/.exec(prompt)?.[1];
   writeFileSync(join(dir, '시안.html'), '<!doctype html><html><body><h1>시안</h1></body></html>');
 }
 
 // 만들기 작업: 지시문의 "# 재료"에 적힌 파일 폴더를 읽어, 엮은 파일 하나를 결과물 폴더에 둔다
 if (has('make')) {
-  const outputs = /만들면 (\S+) 바로 아래에 둡니다/.exec(prompt)?.[1];
+  const outputs = /파일은 (\S+) 바로 아래에 둡니다/.exec(prompt)?.[1];
   const inputs = /^파일 \((\S+)\):$/m.exec(prompt)?.[1] ?? null;
   const read = inputs === null ? [] : readdirSync(inputs).sort();
   writeFileSync(

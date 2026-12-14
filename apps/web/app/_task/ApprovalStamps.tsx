@@ -10,10 +10,11 @@ const SEALS: Record<string, string> = {
   cancelled: '취소',
 };
 
-/** 승인선: 요청 → 승인. 승인 칸에는 승인하는 사람(관리자)의 이름 */
+/** 승인선: 요청 → 승인. 승인 칸에는 승인한 쪽: Moda가 정한 것은 Moda, 그 밖은 관리자의 이름 */
 export function Stamps({ approval, requester }: { approval: Approval; requester: string }) {
   const seal = SEALS[approval.status];
-  const decider = useMe().data?.name ?? '관리자';
+  const me = useMe().data?.name ?? '관리자';
+  const decider = approval.agentDecided ? 'Moda' : me;
   return (
     <div
       className="stamps"
