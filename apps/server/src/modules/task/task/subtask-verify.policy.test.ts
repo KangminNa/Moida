@@ -27,7 +27,7 @@ const row = (payload: Record<string, unknown>, text = '결과', agent = 'w1'): V
   request_id: 'r',
 });
 
-test('검증할 에이전트: 검토자 짝 → 다른 AI 도구 → 다른 에이전트, 대표 · 맡은 에이전트 · 멈춘 에이전트는 빼고', () => {
+test('검증할 에이전트: 검토자 짝 → 다른 AI 도구 → 다른 에이전트, 없으면 Moda. 맡은 에이전트 · 멈춘 에이전트는 빼고', () => {
   const lead = member('lead', 'codex', { lead: true });
   const worker = member('w1', 'claude', { reviewerId: 'w3' });
   const org = [lead, worker, member('w2', 'codex'), member('w3', 'claude')];
@@ -35,9 +35,9 @@ test('검증할 에이전트: 검토자 짝 → 다른 AI 도구 → 다른 에�
   const noPair = [lead, member('w1'), member('w2', 'claude'), member('w4', 'codex')];
   assert.equal(SubtaskVerify.pickVerifier('w1', noPair)?.id, 'w4', '다른 AI 도구');
   assert.equal(
-    SubtaskVerify.pickVerifier('w1', [lead, member('w1')]),
-    null,
-    '검증할 에이전트가 없다',
+    SubtaskVerify.pickVerifier('w1', [lead, member('w1')])?.id,
+    'lead',
+    '다른 에이전트가 없으면 Moda가 검증한다 (2026-12-14)',
   );
   assert.equal(
     SubtaskVerify.pickVerifier('w1', [member('w1'), member('w2', 'codex', { paused: true })]),
