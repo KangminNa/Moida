@@ -20,6 +20,10 @@
       "project": ["src/**/*.js", "test/**/*.js", "e2e/**/*.js"]
     },
     "packages/cli": { "entry": ["src/**/*.test.ts"], "project": ["src/**/*.ts"] },
+    "packages/transcript": {
+      "entry": ["src/**/*.test.ts"],
+      "project": ["src/**/*.ts"]
+    },
     "apps/web": {
       "entry": [
         "app/**/{page,layout,route,manifest}.{ts,tsx}",
