@@ -16,6 +16,15 @@ import { SiteToolCalls } from './site-tool-calls';
 import { TabCalls } from './tab-calls';
 import type { UploadFile } from './upload-files';
 
+/** session_push로 보내는 조각 하나 */
+export type SessionChunk = {
+  requestId: string;
+  fileKey: string;
+  fromByte: number;
+  data: Buffer;
+  taskId: string;
+};
+
 /** code-github의 저장소 자격: 토큰 · GitHub API 주소 · 이미 연 PR */
 export type CodeCredential = {
   token: string;
@@ -153,6 +162,22 @@ export class MoidaServer {
         : { result: { ...(result.text === null ? {} : { text: result.text }), ...result.extra } }),
       ...(result.error === null ? {} : { error: result.error }),
     });
+  }
+
+  /**
+   * 이 러너가 돌린 일의 CLI 세션 파일 조각 하나를 서버에 넣는다 (session_push, S1c). 받은 끝(toByte)을 돌려준다.
+   * 자리가 어긋나면 ToolRefused(conflict, detail.expected: 서버가 받은 끝)
+   */
+  async pushSession(chunk: SessionChunk): Promise<number> {
+    const body = await this.mcp.call('session_push', {
+      request_id: chunk.requestId,
+      tool: 'claude_code',
+      file_key: chunk.fileKey,
+      from_byte: chunk.fromByte,
+      data: chunk.data.toString('base64'),
+      task_id: chunk.taskId,
+    });
+    return body.number('toByte');
   }
 
   async release(taskId: string, reason: string): Promise<void> {

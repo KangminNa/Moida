@@ -1,0 +1,60 @@
+import { Injectable } from '@nestjs/common';
+import { Actor, AgentActor, BaseQuery, NotFound, RuleViolation } from '../../platform';
+import { chats } from '../task.schema';
+import { ChatHistory, type ChatTurnRow } from './chat-history.policy';
+import type { ChatReadInput } from './chat-read.input';
+import { ChatReadView } from './chat-read.view';
+import { ChatRequest } from './chat-request.policy';
+
+// 대화의 앞 회차 당겨 읽기 (S1c 2026-12-16, docs/세션.md 7장). 회차 작업에 싣는 앞 대화(ChatHistory)는 마지막 4회차만
+// 다 싣고 그 앞은 제목 줄이라, Moda(작업 토큰)가 필요한 회차를 여기서 읽는다. 같은 공간의 대화는 어느 것이든 (Moda는 비공개도 읽는다)
+@Injectable()
+export class ChatReadQuery extends BaseQuery {
+  /** 말 · 답 하나의 길이 */
+  static readonly TEXT_MAX = 8000;
+
+  async read(actor: Actor, req: ChatReadInput): Promise<ChatReadView> {
+    const agent = AgentActor.require(actor);
+    const chatId = req.chatId ?? (await this.chatOfTask(agent.spaceId, agent.taskId));
+    if (chatId === null) throw new RuleViolation('대화의 일이 아니에요. chat_id를 적어 주세요');
+    const chat = await this.row(chats, { space_id: agent.spaceId, id: chatId });
+    if (!chat) throw new NotFound('대화를 찾을 수 없어요');
+    const to = Math.min(req.toTurn, chat.turns);
+    const ids = ChatRequest.turns(chat.id, req.fromTurn, to);
+    const rows =
+      ids.length === 0
+        ? []
+        : await this.sql<(ChatTurnRow & { created_at: Date })[]>`
+            SELECT id, instruction, result, status, wait_reason, payload, created_at FROM task.tasks
+             WHERE space_id = ${agent.spaceId} AND request_id = ANY(${ids}::text[])
+             ORDER BY created_at, id`;
+    const turns = rows.map((row) => ({
+      turn: ChatHistory.turnOf(row),
+      instruction: ChatReadQuery.cut(row.instruction),
+      answer: ChatReadQuery.cut(ChatHistory.answerOf(row)),
+      status: row.status,
+      created_at: row.created_at,
+    }));
+    return new ChatReadView(chat, turns, to < chat.turns ? to + 1 : null);
+  }
+
+  /** 일의 맨 위 작업이 가리키는 대화 (대화의 일이 아니면 null) */
+  private async chatOfTask(spaceId: string, taskId: string): Promise<string | null> {
+    const [row] = await this.sql<{ chat_id: string | null }[]>`
+      WITH RECURSIVE up AS (
+        SELECT id, parent_id, 0 AS step FROM task.tasks WHERE space_id = ${spaceId} AND id = ${taskId}
+        UNION ALL
+        SELECT t.id, t.parent_id, up.step + 1 FROM task.tasks t JOIN up ON t.id = up.parent_id
+        WHERE up.step < 10
+      )
+      SELECT root.payload->'chat'->>'chatId' AS chat_id FROM task.tasks root
+      WHERE root.id = (SELECT id FROM up ORDER BY step DESC LIMIT 1)`;
+    return row?.chat_id ?? null;
+  }
+
+  private static cut(text: string): string {
+    return text.length > ChatReadQuery.TEXT_MAX
+      ? `${text.slice(0, ChatReadQuery.TEXT_MAX)} …(줄임)`
+      : text;
+  }
+}

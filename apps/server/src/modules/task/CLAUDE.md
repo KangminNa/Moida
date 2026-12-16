@@ -12,7 +12,7 @@
 | `external-tool/` | 원격 · 로컬 MCP 커넥터(`ExternalTool`, `LocalMcp`): 토큰 잠금, 연결 확인 일 `tool_check`, 도구 바뀜 감지, OAuth 로그인(`OAuthLogin` · `OAuthLoginService`), GitHub 자격(`GithubCredential`), 추천 커넥터(요청 권한 `oauth_scope`), 지우는 도구 끄기(`ToolCatalog.blocked`, 2026-12-13), 켠 원격 MCP의 호스트를 서버 러너의 나가는 프록시 파일에(`EgressHostsJob`, 2026-12-12) |
 | `api-connector/` | MCP 없는 REST API를 정의서로 붙이기(`ApiConnector` · `ApiSpec`, MCP `propose_api` · `api_run`, 추천 MCP가 있는 서비스의 주소는 거절 `ConnectorPresets.assertNoPresetFor`), 키 잠금, 부르기(`ApiCall`)의 하루 한도 · 승인 |
 | `tool-finder/` | 공식 MCP 레지스트리에서 찾기 (`find_tool`, 붙이지 않음) |
-| `chat/` | 대화(`Chat` · `ChatTalk`): 회차 · 덧붙인 말 · 소식(`ChatUpdates`) · 결과 카드(`ChatResult`) · 검토 루프(`ReviewLoop` · `ModaCheck`) · 시안(`TurnDrafts`) · 목표 확인(`TurnBrief`) · 프로젝트로 열기 물음(`TurnProjectOffer`) · 받을 것(`TurnDeliver`) · 중간 판단(`DecisionNote`) · 거두기(`ChatWithdraw`) · 실시간 보기(`RunLiveBoard`, 메모리, MCP `run_live` · SSE `api/chats/:id/live`) · 휴지통 |
+| `chat/` | 대화(`Chat` · `ChatTalk`): 회차 · 이전 대화 줄이기(`ChatHistory`) · 앞 회차 당겨 읽기(`ChatReadQuery`, MCP `chat_read`, S1c) · 덧붙인 말 · 소식(`ChatUpdates`) · 결과 카드(`ChatResult`) · 검토 루프(`ReviewLoop` · `ModaCheck`) · 시안(`TurnDrafts`) · 목표 확인(`TurnBrief`) · 프로젝트로 열기 물음(`TurnProjectOffer`) · 받을 것(`TurnDeliver`) · 중간 판단(`DecisionNote`) · 거두기(`ChatWithdraw`) · 실시간 보기(`RunLiveBoard`, 메모리, MCP `run_live` · SSE `api/chats/:id/live`) · 휴지통 |
 | `verdict/` | 검토 판정 기록과 성적표 (`Verdict`) |
 | `decision/` | 판단 기록과 그 점수 (`Decision` · `DecisionOutcome` · `DecisionLog`, MCP `decision_note` · `decisions` · `turn_stop`) |
 | `setting-change/` | 대화로 설정 바꾸기 (`get_settings` · `propose_setting`, `SettingChanges`) |
@@ -69,7 +69,7 @@
 - 훅: hook_sets / 훅 막힘: hook_blocks (쌓기만)
 
 ## 공개 API (`index.ts`)
-`TaskModule`, `TaskTools`(mcp 모듈이 모아서 연다. 도구 클래스 목록 `TaskTools.PROVIDERS`를 `TaskModule`이 providers에 펼친다), `TaskQuery`(`isLive`: mcp 입구가 호출마다 작업 토큰이 살아 있는지 묻는다). `OutputQuery`(`blobOf`: 결과물의 파일(이름 · 형식 · 크기 · 해시)). 기능 패키지에게는 platform의 `Leases`에 `TaskQuery.leasedWork`를 등록해 "이 러너가 지금 쥔 작업"(id · 종류 · 보인 입력 · 대상 · 지시 · 관리자가 쓴 지시 `TaskQuery.ownerText`)을 알려 준다 (`work.leased`, code-github · browser-tabs의 사이트 · 클릭). (vault의 작업 세션에 주던 `Leases.registerRecord` · `registerSettled`는 2026-12-09에 작업 세션과 함께 지웠다) 기능 패키지가 스스로 닫은 대상의 기다리는 결재 거두기는 platform `PluginApprovals`에 `ApprovalWithdraw`(거두기 `withdraw`)를 등록한다 (플러그인 API 0.21, 2026-11-30: 대상 종류 · id가 같은 공간의 기다리는 결재를 잠그고 `Approval.cancel`, 작업은 건드리지 않는다(0.37부터 `handedOver`로 넘겨준 작업은 끝낸다). 돌려보내기 `sendBack`(0.31, AI PR 검토)은 0.38(2026-12-16)에 PR 검토와 함께 지웠다
+`TaskModule`, `TaskTools`(mcp 모듈이 모아서 연다. 도구 클래스 목록 `TaskTools.PROVIDERS`를 `TaskModule`이 providers에 펼친다), `TaskQuery`(`isLive`: mcp 입구가 호출마다 작업 토큰이 살아 있는지 묻는다. `ranBy`: session이 러너의 Moda 세션을 받을 때 이 러너가 돌린 일 · 세션을 남기는 일인지와 맨 위 대화, S1c). `OutputQuery`(`blobOf`: 결과물의 파일(이름 · 형식 · 크기 · 해시)). 기능 패키지에게는 platform의 `Leases`에 `TaskQuery.leasedWork`를 등록해 "이 러너가 지금 쥔 작업"(id · 종류 · 보인 입력 · 대상 · 지시 · 관리자가 쓴 지시 `TaskQuery.ownerText`)을 알려 준다 (`work.leased`, code-github · browser-tabs의 사이트 · 클릭). (vault의 작업 세션에 주던 `Leases.registerRecord` · `registerSettled`는 2026-12-09에 작업 세션과 함께 지웠다) 기능 패키지가 스스로 닫은 대상의 기다리는 결재 거두기는 platform `PluginApprovals`에 `ApprovalWithdraw`(거두기 `withdraw`)를 등록한다 (플러그인 API 0.21, 2026-11-30: 대상 종류 · id가 같은 공간의 기다리는 결재를 잠그고 `Approval.cancel`, 작업은 건드리지 않는다(0.37부터 `handedOver`로 넘겨준 작업은 끝낸다). 돌려보내기 `sendBack`(0.31, AI PR 검토)은 0.38(2026-12-16)에 PR 검토와 함께 지웠다
 
 ## 내보내는 이벤트
 칸의 원본은 `task.events.json` (리팩토링 R3c): 여기는 뜻을 적고, 칸이 바뀌면 그 파일을 고친다. 목록에 없는 주제 · 칸은 내보낼 때 막힌다.

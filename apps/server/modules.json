@@ -49,7 +49,7 @@
       }
     },
     "session": {
-      "dependsOn": ["platform"],
+      "dependsOn": ["platform", "task"],
       "packages": ["@moida/transcript"],
       "schemas": ["session"],
       "registries": {

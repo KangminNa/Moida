@@ -4,13 +4,16 @@ import type { SessionPushView } from './session.view';
 import { SessionPushInput } from './session-push.input';
 import { SessionPushService } from './session-push.service';
 
-// 세션 원본 올리기 (S1b). 설명 · 칸 설명은 session.tools.ko.json에. sessions 권한의 기기만 (moida session 명령)
+// 세션 원본 올리기 (S1b). 설명 · 칸 설명은 session.tools.ko.json에. sessions 권한의 기기(moida session 명령)와
+// run 권한의 서버 러너(task_id로 Moda 세션, S1c)
 
 /** session_push { request_id, tool, file_key, from_byte, data }: 세션 파일의 원본을 바이트 자리로 이어 올린다 */
 @Injectable()
 export class SessionPushTool extends BaseTool {
   readonly name = 'session_push';
   readonly scope = Actor.SESSIONS;
+  /** 서버 러너는 run 권한으로 Moda 세션을 넣는다 (task_id와 함께, S1c) */
+  override readonly orScope = Actor.RUN;
   readonly readOnly = false;
   override readonly idempotent = true;
   readonly inputSchema = {
@@ -20,6 +23,7 @@ export class SessionPushTool extends BaseTool {
       file_key: { type: 'string', minLength: 1, maxLength: SessionPushInput.FILE_KEY_MAX },
       from_byte: { type: 'integer', minimum: 0 },
       data: { type: 'string', minLength: 1 },
+      task_id: { type: 'string', format: 'uuid' },
     },
     required: ['request_id', 'tool', 'file_key', 'from_byte', 'data'],
   };

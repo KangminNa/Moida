@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { LineKind, LineRole, SessionParentKind, SessionTool } from './session.tables';
+import type { LineKind, LineRole, SessionOrigin, SessionParentKind, SessionTool } from './session.tables';
 
 const sessionSchema = pgSchema('session');
 
@@ -53,6 +53,9 @@ export const sessions = sessionSchema.table('sessions', {
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  origin: text('origin').$type<SessionOrigin>().notNull(),
+  chat_id: uuid('chat_id'),
+  task_id: uuid('task_id'),
 });
 
 /** session.unknowns */

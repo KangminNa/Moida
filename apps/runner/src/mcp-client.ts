@@ -11,6 +11,8 @@ export class ToolRefused extends Error {
   constructor(
     readonly code: string,
     message: string,
+    /** 거절의 나머지 칸 (예: session_gap의 expected) */
+    readonly detail: Json = Json.of({}),
   ) {
     super(message);
   }
@@ -116,6 +118,6 @@ export class McpClient {
     const code = detail.text('code') || 'unknown';
     const message = detail.text('message') || '서버가 거절했어요';
     if (code === McpClient.BUSY) return new ServerUnreachable(`서버가 바빠요: ${message}`);
-    return new ToolRefused(code, message);
+    return new ToolRefused(code, message, detail);
   }
 }

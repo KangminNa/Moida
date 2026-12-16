@@ -9,6 +9,7 @@ import { ClaudeStream } from './claude-stream';
 // 그래서 세션 키마다 폴더 하나를 두고 실행마다 그 자리를 다시 쓴다:
 //   config/projects/  CLI의 세션 파일 (남긴다)
 //   meta.json         앞 실행이 남긴 CLI 세션과 잘 끝났는지 { cliSession, endedOk, at, tools }
+//   pushed.json       서버에 넣은 세션 파일마다 끝 바이트 { <파일 키>: n } (S1c, SessionUpload)
 //   lock              지금 쓰는 실행의 pid. 같은 세션 키의 일이 동시에 돌면 뒤의 것은 임시 자리에서 새로 시작한다
 //   그 밖(work · home · mcp.json · 설정 파일)은 실행마다 지운다
 // 24시간이 지났거나 50개를 넘으면 오래된 것부터 지운다: 세션 파일에는 도구의 결과까지 들어 있어 오래 두지 않는다.
@@ -62,6 +63,7 @@ export class LineageStore {
 export class LineagePlace {
   private static readonly META = 'meta.json';
   private static readonly LOCK = 'lock';
+  private static readonly PUSHED = 'pushed.json';
   private static readonly CONFIG = 'config';
   private static readonly PROJECTS = 'projects';
   /**
@@ -133,7 +135,7 @@ export class LineagePlace {
 
   /** 실행 앞뒤로: 세션 파일(config/projects) · meta.json · lock만 두고 지운다 (작업 토큰 · 작업 폴더가 남지 않게) */
   async clear(): Promise<void> {
-    const kept = [LineagePlace.CONFIG, LineagePlace.META, LineagePlace.LOCK];
+    const kept = [LineagePlace.CONFIG, LineagePlace.META, LineagePlace.LOCK, LineagePlace.PUSHED];
     for (const name of await readdir(this.root).catch(() => [] as string[]))
       if (!kept.includes(name)) await rm(join(this.root, name), { recursive: true, force: true });
     const config = join(this.root, LineagePlace.CONFIG);
@@ -142,15 +144,48 @@ export class LineagePlace {
         await rm(join(config, name), { recursive: true, force: true });
   }
 
+  /**
+   * CLI 세션 하나의 파일들 (S1c): projects/<작업 폴더>/<세션>.jsonl과 그 아래 하위 에이전트의 jsonl
+   * (<세션>/subagents/*.jsonl). 경로는 이 자리(root)에서 본 것. 세션 id 모양이 아니면 없음
+   */
+  async sessionFiles(cliSession: string): Promise<string[]> {
+    if (!LineagePlace.SESSION_ID.test(cliSession)) return [];
+    const projects = join(LineagePlace.CONFIG, LineagePlace.PROJECTS);
+    const found: string[] = [];
+    for (const dir of await readdir(join(this.root, projects)).catch(() => [] as string[])) {
+      const main = join(projects, dir, `${cliSession}.jsonl`);
+      if (existsSync(join(this.root, main))) found.push(main);
+      const subs = join(projects, dir, cliSession, 'subagents');
+      for (const name of await readdir(join(this.root, subs)).catch(() => [] as string[]))
+        if (name.endsWith('.jsonl')) found.push(join(subs, name));
+    }
+    return found;
+  }
+
+  /** 서버에 넣은 끝 바이트 (파일 키마다). 모르면 0 */
+  async pushedTo(fileKey: string): Promise<number> {
+    const value = (await this.json(LineagePlace.PUSHED))?.[fileKey];
+    return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0;
+  }
+
+  async markPushed(fileKey: string, toByte: number): Promise<void> {
+    const pushed = { ...((await this.json(LineagePlace.PUSHED)) ?? {}), [fileKey]: toByte };
+    await writeFile(join(this.root, LineagePlace.PUSHED), JSON.stringify(pushed), { mode: 0o600 });
+  }
+
   /** 마지막으로 쓴 때 (meta.json, 없으면 폴더) */
   async touchedAt(): Promise<number> {
     const meta = await stat(join(this.root, LineagePlace.META)).catch(() => null);
     return meta?.mtimeMs ?? (await stat(this.root).catch(() => null))?.mtimeMs ?? 0;
   }
 
-  private async meta(): Promise<Record<string, unknown> | null> {
+  private meta(): Promise<Record<string, unknown> | null> {
+    return this.json(LineagePlace.META);
+  }
+
+  private async json(name: string): Promise<Record<string, unknown> | null> {
     try {
-      const value = JSON.parse(await readFile(join(this.root, LineagePlace.META), 'utf8'));
+      const value = JSON.parse(await readFile(join(this.root, name), 'utf8'));
       return typeof value === 'object' && value !== null ? value : null;
     } catch {
       return null;

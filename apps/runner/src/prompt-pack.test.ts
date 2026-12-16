@@ -130,6 +130,8 @@ describe('PromptPack', () => {
       'chat',
       'chat-owner',
       'chat-agent',
+      'chat-title',
+      'chat-more',
       'chat-appended',
       'chat-team',
       'target',

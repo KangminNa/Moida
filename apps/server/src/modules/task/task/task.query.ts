@@ -12,6 +12,7 @@ import {
 import { sources, taskRuns, tasks } from '../task.schema';
 import type { OutputRow, TaskEventRow, TaskRow, TaskRunRow } from '../task.tables';
 import { MaterialReachQuery } from './material-reach.query';
+import { RunLineage } from './run-lineage.policy';
 import { Task } from './task';
 import type { ListTasksInput, TaskIdInput } from './task.input';
 import {
@@ -23,6 +24,9 @@ import {
   TaskView,
 } from './task.view';
 import { TaskSignin } from './task-signin';
+
+/** 러너가 돌린 일과 그 대화 (session 모듈이 Moda 세션을 넣을 때, S1c) */
+export type RanTask = Pick<TaskRow, 'id'> & { chat_id: string | null };
 
 // 작업 읽기. 목록과 상세는 주인만. mcp 모듈은 작업 토큰이 아직 살아 있는지 여기에 묻는다.
 @Injectable()
@@ -195,6 +199,30 @@ export class TaskQuery extends BaseQuery {
       FROM up
       WHERE up.parent_id IS NULL ORDER BY up.step DESC LIMIT 1`;
     return root?.text ?? '';
+  }
+
+  /**
+   * 이 러너가 돌린 일과 그 대화 (Moda 세션 넣기, S1c 2026-12-16): session 모듈이 묻는다. 임대가 끝났어도 된다
+   * (러너는 실행이 끝난 뒤 세션 파일을 넣는다). 이 러너의 실행 기록이 없으면 RuleViolation,
+   * 세션 파일을 남기지 않는 일(브라우저 · 샌드박스, RunLineage.keeps)이면 RuleViolation
+   */
+  async ranBy(actor: Actor, taskId: string): Promise<RanTask> {
+    actor.assertCan(Actor.RUN);
+    if (actor.kind !== 'device' || !actor.id || !actor.spaceId) throw new Forbidden(Actor.RUN);
+    const row = await this.row(tasks, { space_id: actor.spaceId, id: taskId });
+    if (!row) throw new NotFound('작업을 찾을 수 없어요');
+    if (!RunLineage.keeps(row.kind)) throw new RuleViolation('세션을 남기지 않는 일이에요');
+    await this.runOf(actor, taskId);
+    const [root] = await this.sql<{ chat_id: string | null }[]>`
+      WITH RECURSIVE up AS (
+        SELECT id, parent_id, 0 AS step FROM task.tasks WHERE space_id = ${actor.spaceId} AND id = ${taskId}
+        UNION ALL
+        SELECT t.id, t.parent_id, up.step + 1 FROM task.tasks t JOIN up ON t.id = up.parent_id
+        WHERE up.step < 10
+      )
+      SELECT root.payload->'chat'->>'chatId' AS chat_id FROM task.tasks root
+      WHERE root.id = (SELECT id FROM up ORDER BY step DESC LIMIT 1)`;
+    return { id: row.id, chat_id: root?.chat_id ?? null };
   }
 
   /** 이 러너가 임대를 쥔 작업. 진행 중이 아니거나 · 다른 러너의 것이거나 · 임대가 끝났으면 RuleViolation */
