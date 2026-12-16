@@ -10,10 +10,9 @@ export interface TurnDraftRow {
   phone: string | null;
 }
 
-/** 회차 작업의 payload.chat.drafts: 무엇을 고르는지 한 줄 · 고르면 다음 단계로 갈 일감 · 시안들 */
+/** 회차 작업의 payload.chat.drafts: 무엇을 고르는지 한 줄 · 시안들 */
 export interface TurnDraftsRow {
   summary: string;
-  workItemId: string | null;
   drafts: TurnDraftRow[];
 }
 
@@ -26,7 +25,7 @@ type TurnChat = {
 };
 
 // 시안 고르기 (docs/운영.md 13.4, P4): 디자이너 에이전트가 낸 동작하는 HTML 시안 2~3벌을 대표가 MCP offer_drafts로
-// 대화에 카드로 내고 그 회차를 끝낸다. 관리자가 카드에서 하나를 고르면(일감이 있으면 그 일감의 고른 시안 · 다음 단계)
+// 대화에 카드로 내고 그 회차를 끝낸다. 관리자가 카드에서 하나를 고르면
 // 고른 것이 다음 회차의 메시지가 된다. 고른 시안이 개발 단계의 출발점이다. 내는 것은 대표의 대화 회차만,
 // 덧붙인 말의 답 · 검토는 아니다. 한 회차에 한 번. 상태 없음
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. ChatDraftsService · TurnDeliver가 쓴다

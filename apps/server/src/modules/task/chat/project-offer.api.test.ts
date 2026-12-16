@@ -173,7 +173,7 @@ describe('프로젝트로 열기', () => {
     const opened = ok(await open(owner, room.chat.version));
     assert.ok(opened.projectId);
     const project = ok(await api.get(`/api/projects/${opened.projectId}`, owner));
-    assert.deepEqual([project.kind, project.name], ['plain', '경쟁 서비스 세 곳 가격표 정리해줘']);
+    assert.deepEqual([project.repoId, project.name], [null, '경쟁 서비스 세 곳 가격표 정리해줘']);
     assert.equal(
       ok(await open(owner, room.chat.version)).projectId,
       opened.projectId,

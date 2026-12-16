@@ -16,7 +16,6 @@ export class OfferDraftsTool extends BaseTool {
   readonly inputSchema = {
     properties: {
       summary: { type: 'string', maxLength: TurnDrafts.SUMMARY_MAX },
-      work_item_id: { type: 'string' },
       drafts: {
         type: 'array',
         minItems: TurnDrafts.MIN,

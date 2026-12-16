@@ -2,7 +2,7 @@
   "instructions": [
     "Moida의 MCP 서버. 보이는 도구는 이 기기에 준 권한만큼이다.",
     "페이지를 스크랩으로 담을 때는 keep_page, 담아 둔 스크랩을 읽을 때는 basket_get을 쓴다.",
-    "프로젝트 · 일감 · 결과물은 projects · work_items · list_outputs로 읽는다.",
+    "프로젝트 · 결과물은 projects · list_outputs로 읽는다.",
     "일을 맡길 때는 ask_agent로 Moda 에이전트에게 말하고, 진행은 agent_updates로, 기다리는 승인 · 질문은 inbox로 본다.",
     "위험한 동작(전송 · 삭제 · 머지 · 설정 바꾸기)은 직접 하지 않는다: 관리자가 콘솔에서 승인한다."
   ]

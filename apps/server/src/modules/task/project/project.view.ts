@@ -18,8 +18,6 @@ export class ProjectView {
     const r = this.row;
     return {
       id: r.id,
-      /** repo 저장소 프로젝트 · app 앱 프로젝트(2026-12-05 S9에 앱과 함께 코드를 지웠다, 남은 줄) */
-      kind: r.kind,
       name: r.name,
       slug: r.slug,
       description: r.description ?? '',
@@ -29,15 +27,12 @@ export class ProjectView {
       map: r.map ?? '',
       stack: [...(r.stack ?? [])],
       commands: commandsOf(r.commands),
-      /** none 없음 · ci 저장소의 CI · moida_app Moida 앱 */
-      deploy: r.deploy ?? 'none',
       /** 지도 · 스택 · 명령을 마지막으로 정한 쪽: owner 관리자가 손으로 · agent 에이전트 (아직 없으면 null) */
       mapBy: r.map_by ?? null,
       /** 저장소의 선언에서 읽은, 준비 · 빌드에 필요한 패키지 저장소 호스트 */
       hosts: [...(r.hosts ?? [])],
       /** 그중 작업 칸의 허용 목록에 없던 것 (배포 파일 egress/allow.txt에 더해야 닿는다) */
       hostsBlocked: [...(r.hosts_blocked ?? [])],
-      /** Moida 고치기: 모인 오류를 Moda가 이 저장소에 PR로 고친다 (공간에 하나) */
       archivedAt: r.archived_at?.toISOString() ?? null,
       createdAt: r.created_at.toISOString(),
       updatedAt: r.updated_at.toISOString(),
@@ -63,11 +58,10 @@ export class ToolProjectsView {
     return {
       items: this.rows.map((r) => ({
         id: r.id,
-        kind: r.kind,
         name: r.name,
         slug: r.slug,
         description: r.description,
-        deploy: r.deploy,
+        has_repo: r.repo_id !== null,
         has_map: r.map !== '',
       })),
     };
@@ -82,7 +76,6 @@ export class ToolProjectView {
     const r = this.row;
     return {
       id: r.id,
-      kind: r.kind,
       name: r.name,
       slug: r.slug,
       description: r.description,
@@ -90,7 +83,6 @@ export class ToolProjectView {
       map: r.map,
       stack: [...r.stack],
       commands: commandsOf(r.commands),
-      deploy: r.deploy,
     };
   }
 }

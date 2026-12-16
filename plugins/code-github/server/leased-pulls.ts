@@ -31,7 +31,6 @@ async function leasedCode(
   repo: RepoRow;
   taskId: string;
   spec: string;
-  workItemId: string | null;
   /** 이어서 고치는 PR을 연 작업과 그 브랜치 (payload.code.continue, 2026-12-10) */
   continues: { taskId: string; branch: string } | null;
 }> {
@@ -40,7 +39,6 @@ async function leasedCode(
   if (task.kind !== CODE_KIND) throw new RuleViolation('코드 작업이 아니에요');
   const repoId = (task.payload as { code?: { repo?: { id?: unknown } } } | null)?.code?.repo?.id;
   if (typeof repoId !== 'string') throw new RuleViolation('이 패키지가 맡긴 코드 작업이 아니에요');
-  const item = (task.payload as { work_item_id?: unknown } | null)?.work_item_id;
   const next = (task.payload as { code?: { continue?: { task_id?: unknown; branch?: unknown } } })
     ?.code?.continue;
   const continues =
@@ -51,9 +49,8 @@ async function leasedCode(
     continues,
     repo: await repoOf(work, actor.requireSpace(), repoId),
     taskId: task.id,
-    // PR 검토(K3b-2)가 읽을 원래 일의 지시와 일감
+    // 원래 일의 지시
     spec: task.instruction.slice(0, SPEC_MAX),
-    workItemId: typeof item === 'string' && UUID.test(item) ? item : null,
   };
 }
 
@@ -119,11 +116,7 @@ export class PullOpened extends Command<OpenedInput> {
   }
 
   async run(work: Work, actor: Actor, input: OpenedInput): Promise<PullOpenedView> {
-    const { repo, taskId, spec, workItemId, continues } = await leasedCode(
-      work,
-      actor,
-      input.taskId,
-    );
+    const { repo, taskId, spec, continues } = await leasedCode(work, actor, input.taskId);
     const space = actor.requireSpace();
     // 옛 이름의 브랜치(cairn/<작업>)도 받는다: 2026-11-28 이름 cairn → moida 전의 러너 · 그때 연 PR
     const mine = continues?.branch ?? `moida/${taskId}`;
@@ -152,7 +145,6 @@ export class PullOpened extends Command<OpenedInput> {
         head_sha: input.headSha,
         checks: input.checks,
         spec,
-        work_item_id: workItemId,
       });
     } else {
       const moved = before.head_sha !== input.headSha || before.number !== input.number;
@@ -169,7 +161,6 @@ export class PullOpened extends Command<OpenedInput> {
           head_sha: input.headSha,
           checks: input.checks,
           spec,
-          work_item_id: workItemId,
           status: 'open',
           version: moved ? before.version + 1 : before.version,
           // head가 바뀌면 CI · 미리 보기는 새 커밋 것을 다시 읽는다 (CiJob)

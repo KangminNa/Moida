@@ -60,7 +60,7 @@ export class ProjectService extends EntityService<Project> {
       const once = Idempotency.forActor(tx, actor, req.requestId, ProjectService.CREATE);
       const before = await once.previous();
       if (before) return items.load(spaceId, String(before.id));
-      const item = Project.open(spaceId, req.fields, new Date(), req.kind);
+      const item = Project.open(spaceId, req.fields, new Date());
       const base = item.view().toJSON().slug;
       // 정해 준 주소가 겹치면 409, 서버가 정한 주소면 -2, -3 …을 붙인다 (K3a)
       for (let n = 2; await items.slugTaken(spaceId, item.view().toJSON().slug, null); n++) {

@@ -27,8 +27,6 @@ import type {
   ScheduleList,
   TaskPage,
   Usage,
-  WorkItemList,
-  WorkItemSpecList,
 } from './types';
 
 // 여러 화면이 함께 쓰는 읽기.
@@ -167,24 +165,6 @@ export function useProjectAutomations(id: string) {
     `project-automations:${id}`,
     () => api<ProjectAutomationList>('GET', `/api/projects/${id}/automations`),
     [...TASK_TOPICS, ...PROJECT_TOPICS],
-  );
-}
-
-/** 프로젝트의 일감 (P3): 일감이 바뀌거나 걸린 일의 상태가 바뀌면 다시 읽는다 */
-export function useWorkItems(projectId: string) {
-  return useLiveValue(
-    `work-items:${projectId}`,
-    () => api<WorkItemList>('GET', `/api/projects/${projectId}/work-items`),
-    ['task.work_item.changed', 'task.task.changed'],
-  );
-}
-
-/** 일감 하나의 설계서 판들 (P8): 판이 쌓이면 일감이 바뀐 신호가 온다 */
-export function useWorkItemSpecs(workItemId: string) {
-  return useLiveValue(
-    `work-item-specs:${workItemId}`,
-    () => api<WorkItemSpecList>('GET', `/api/work-items/${workItemId}/specs`),
-    ['task.work_item.changed'],
   );
 }
 

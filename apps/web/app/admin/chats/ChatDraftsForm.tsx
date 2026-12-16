@@ -26,8 +26,8 @@ const shotOf = (d: Draft): string | null => (d.desktop ? file(d.desktop, 'inline
 const openOf = (d: Draft): string => file(d.outputId ?? '', 'view=1');
 
 // 시안 고르기 카드 (P4, docs/운영.md 13.4): 대표가 낸 동작하는 HTML 시안 2~3벌. 시안마다 러너가 찍은 데스크톱 · 폰 그림,
-// "열기"는 시안을 격리한 화면으로 연다(결과물 메뉴의 열기와 같은 view=1). 고르면 패널이 일감에 고른 시안을 적고
-// (디자인 단계였으면 다음 단계로) 고른 것을 다음 회차의 메시지로 보낸다. 보낸 뒤 회차가 늘면 이 카드는 사라진다
+// "열기"는 시안을 격리한 화면으로 연다(결과물 메뉴의 열기와 같은 view=1). 고르면 패널이
+// 고른 것을 다음 회차의 메시지로 보낸다. 보낸 뒤 회차가 늘면 이 카드는 사라진다
 export function ChatDraftsForm({
   drafts,
   busy,

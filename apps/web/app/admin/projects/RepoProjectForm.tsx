@@ -10,8 +10,6 @@ const DESCRIPTION_MAX = 200;
 /** 만들 때 패널에 넘기는 것. 주소(slug)는 서버가 이름에서 정한다 (K3a) */
 export type NewProject = {
   requestId: string;
-  /** repo 저장소 프로젝트 · plain 저장소 없이 디자인 · 브라우저 작업 (C) */
-  kind: 'repo' | 'plain';
   name: string;
   description: string;
   /** 고른 GitHub 저장소 (repo만). 아직 등록하지 않았으면 패널이 먼저 등록한다 */
@@ -72,7 +70,6 @@ export function RepoProjectForm({
     requestId.current ??= crypto.randomUUID();
     const made = await onSubmit({
       requestId: requestId.current,
-      kind,
       name: name.trim(),
       description: description.trim(),
       repo: kind === 'repo' ? repo : null,

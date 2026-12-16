@@ -14,7 +14,6 @@ const draft = (outputId: string): TurnDraftRow => ({
 });
 const DRAFTS: TurnDraftsRow = {
   summary: '첫 화면',
-  workItemId: null,
   drafts: [draft('a'), draft('b')],
 };
 const turn = (chat: Record<string, unknown>) => ({ chat: { chatId: 'c1', turn: 1, ...chat } });

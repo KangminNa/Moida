@@ -24,7 +24,6 @@
 | `source/` | 출처 장부 · 결과의 출처 검사 (`Source`, `ClaimCheck`) |
 | `profile/` | 나에 대한 기록 (`ProfileNote`) |
 | `project/` | 프로젝트 · 지도 · 지금 자리 `here` · 저장소 창구(`ProjectRepoLink`) · 화면 읽기(`ProjectBoardQuery`) · 프로젝트로 열기(`ProjectStart`, 대화의 `ProjectOfferService` · MCP `project_offer`) |
-| `work-item/` | 일감 · 단계(`WorkItemStages`) · 고른 시안 · 설계서(`WorkItemSpec`) |
 | `hook/` | 에이전트 훅 · 막힘 기록 (`HookSet` · `HookRules` · `HookBlock`) |
 | `approval/` | 결재(`Approval`) · 같이 하기(`HelpWait`) · 고를 안(`DecisionAsk`) · Moda가 정하는 승인(`ModaApprove`) |
 | `usage/` | 구독 사용률(`PlanUsage`) · 실행 비용(`RunUsage` · `AiPrice` · `RunCost`) |
@@ -36,13 +35,14 @@
 
 없앤 것 (표만 기록으로): 목표 나무 `goal/` · 목표 실행 `goal-run/`(2026-11-28), 검수 승인 `reviewer_approves`(2026-12-05).
 코드와 표를 함께 지운 것 (2026-12-16, 새 방향 R1~R3, 마이그레이션 `20261216110000_drop_retired_tools`): 골든 `golden/` · 설정 견주기 `config-trial/` · 프로젝트 도구 `project-tool/` · 끝까지 모드 `project-run/` · 바깥 에이전트 `outside-agent/` · 웹에서 찾기 `web-find/` · Moda 고치기 `self-fix/` · 바깥 연결 키 `service/`, 일 종류 make · outside · room_review · room_retro · code_review · web_find · self_fix, 캘린더 창구. 남아 있던 그 종류의 열린 일 · 승인은 마이그레이션이 취소했다.
+일감 `work-item/` · 일감 설계서와 프로젝트의 종류 · 앱 · 배포 칸도 지웠다 (2026-12-16 R5, 마이그레이션 `20261216130000_slim_projects`): 프로젝트는 대화 묶음 · 이어 둔 저장소 · 폴더다.
 
 파일 구조 (객체설계 6장): `<이름>.ts` · `.view.ts` · `.input.ts` · `.service.ts` · `.query.ts` · `.api.ts` · `.tool.ts` · `.repository.ts`.
 엔티티는 `TableEntity`(platform)로 표 한 줄을 들고 바뀐 칸을 기억하고, Repository(`TableRepository`)는 그 칸만 저장한다. 칼럼을 아는 곳은 `task.tables.ts`, Entity의 `RULES`, Input의 `COLUMNS`, View의 `toJSON`이다.
 도구 모양은 docs/API설계.md 4장이 원본이다. `report_progress`는 기록을 모아 받고, 러너가 쓰므로 바꾸면 `apps/runner`도 함께 고친다.
 
 ## 소유 데이터
-스키마 `task`: projects, work_items, hook_sets, hook_blocks(추가만), agents, agent_revisions(추가만), verdicts(추가만), skill_lessons(글 · 스킬 · 번호는 고치지 않음), skill_lesson_marks(추가만), external_tools, api_connectors, api_calls, chats, chat_updates(추가만), goals, schedules, tasks, task_events(추가만), task_runs(추가만, model · cli_session · resumed만 한 번), approvals, plan_usage, ai_logins, runners, skills, skill_revisions(추가만), skill_uses(추가만), skill_drafts(글은 고치지 않음), outputs, output_shares, decisions · decision_outcomes(추가만), chat_pauses, goal_runs · goal_rounds(2026-11-28 없앤 목표 실행의 기록, 쓰지 않음)
+스키마 `task`: projects, hook_sets, hook_blocks(추가만), agents, agent_revisions(추가만), verdicts(추가만), skill_lessons(글 · 스킬 · 번호는 고치지 않음), skill_lesson_marks(추가만), external_tools, api_connectors, api_calls, chats, chat_updates(추가만), goals, schedules, tasks, task_events(추가만), task_runs(추가만, model · cli_session · resumed만 한 번), approvals, plan_usage, ai_logins, runners, skills, skill_revisions(추가만), skill_uses(추가만), skill_drafts(글은 고치지 않음), outputs, output_shares, decisions · decision_outcomes(추가만), chat_pauses, goal_runs · goal_rounds(2026-11-28 없앤 목표 실행의 기록, 쓰지 않음)
 
 ## 데이터 묶음
 - 에이전트: agents + agent_revisions (설정 판은 `settings_revision`. 보고 라인 `reports_to`는 2026-11-21에 지웠다)
@@ -67,7 +67,6 @@
 - 러너: runners (러너 기기마다 한 줄, 처음 닿을 때 생긴다)
 - 프로젝트: projects (대화의 `project_id`는 대화 묶음에 저장한다)
 - 훅: hook_sets / 훅 막힘: hook_blocks (쌓기만)
-- 일감: work_items (일감의 일은 tasks의 `payload.work_item_id`라 작업 묶음에 저장한다)
 
 ## 공개 API (`index.ts`)
 `TaskModule`, `TaskTools`(mcp 모듈이 모아서 연다. 도구 클래스 목록 `TaskTools.PROVIDERS`를 `TaskModule`이 providers에 펼친다), `TaskQuery`(`isLive`: mcp 입구가 호출마다 작업 토큰이 살아 있는지 묻는다). `OutputQuery`(`blobOf`: 결과물의 파일(이름 · 형식 · 크기 · 해시)). 기능 패키지에게는 platform의 `Leases`에 `TaskQuery.leasedWork`를 등록해 "이 러너가 지금 쥔 작업"(id · 종류 · 보인 입력 · 대상 · 지시 · 관리자가 쓴 지시 `TaskQuery.ownerText`)을 알려 준다 (`work.leased`, code-github · browser-tabs의 사이트 · 클릭). (vault의 작업 세션에 주던 `Leases.registerRecord` · `registerSettled`는 2026-12-09에 작업 세션과 함께 지웠다) 기능 패키지가 스스로 닫은 대상의 기다리는 결재 거두기는 platform `PluginApprovals`에 `ApprovalWithdraw`(거두기 `withdraw`)를 등록한다 (플러그인 API 0.21, 2026-11-30: 대상 종류 · id가 같은 공간의 기다리는 결재를 잠그고 `Approval.cancel`, 작업은 건드리지 않는다(0.37부터 `handedOver`로 넘겨준 작업은 끝낸다). 돌려보내기 `sendBack`(0.31, AI PR 검토)은 0.38(2026-12-16)에 PR 검토와 함께 지웠다
@@ -83,10 +82,9 @@
 | `task.agent.changed` | `agentId, status` |
 | `task.chat.said` | `chatId, title, kind, taskId, text`(앞 3500자). 관리자에게 돌아가는 말: 회차의 최종 답(`final`) · 덧붙인 말의 답(`reply`) · 회차 실패(`failed`) (2026-11-23). |
 | `task.chat.changed` | `chatId, turns`. 대화를 열거나 메시지를 보낼 때마다 (화면이 다시 읽는다. 받는 모듈은 없다) |
-| `task.output.filed` | `projectId, projectName?, outputId, taskId, name, kind, mime, sizeBytes, blobHash`. `projectName`은 보관하지 않은 프로젝트의 이름(보관했으면 null): drive가 프로젝트 폴더를 먼저 갖출 때 쓴다(이벤트 순서가 바뀔 수 있다, 2026-12-13). 프로젝트에 묶인 대화 · 스케줄 · 일감의 일이 결과물을 냈을 때(`OutputRepository.projectOf`), 대화를 프로젝트로 열 때 그 대화의 결과물 모두 (`Output.fileTo`, 화면 찍기 제외). drive가 받아 프로젝트 폴더에 비춘다 (F2, 2026-12-12) |
-| `task.project.changed` | `projectId, name, kind, archived`. 프로젝트를 만들거나 고치거나 보관할 때 (화면이 다시 읽는다, 2026-12-03. drive가 받아 프로젝트 폴더를 갖춘다, F1 2026-12-12) |
+| `task.output.filed` | `projectId, projectName?, outputId, taskId, name, kind, mime, sizeBytes, blobHash`. `projectName`은 보관하지 않은 프로젝트의 이름(보관했으면 null): drive가 프로젝트 폴더를 먼저 갖출 때 쓴다(이벤트 순서가 바뀔 수 있다, 2026-12-13). 프로젝트에 묶인 대화 · 스케줄의 일이 결과물을 냈을 때(`OutputRepository.projectOf`), 대화를 프로젝트로 열 때 그 대화의 결과물 모두 (`Output.fileTo`, 화면 찍기 제외). drive가 받아 프로젝트 폴더에 비춘다 (F2, 2026-12-12) |
+| `task.project.changed` | `projectId, name, archived`. 프로젝트를 만들거나 고치거나 보관할 때 (화면이 다시 읽는다, 2026-12-03. drive가 받아 프로젝트 폴더를 갖춘다, F1 2026-12-12) |
 | `task.project.map_requested` | `projectId, repoId, requestId, agentId, name`. 관리자가 프로젝트의 지도 만들기를 맡길 때 (받는 쪽은 code-github: 설계 에이전트의 코드 작업을 연다, 2026-12-03 P2) |
-| `task.work_item.changed` | `workItemId, projectId, status, stage`. 일감을 만들거나 고치거나 단계를 넘길 때 (화면이 다시 읽는다. 받는 모듈은 없다, 2026-12-04 P3) |
 | `task.lesson.changed` | `lessonId, skill, status`. 스킬의 교훈을 만들거나 쓰는 줄로 올리거나 내리거나 되살릴 때 (화면이 다시 읽는다. 받는 모듈은 없다, 2026-12-03) |
 | `task.approval.requested` · `granted` · `rejected` · `revision_requested` · `cancelled` | `approvalId, taskId, agentId, action, targetKind, targetId, targetVersion, decidedBy, note, chatId`(대화의 결재면 그 대화, 2차 2단계), `payload`(설정 바꾸기의 바뀔 값, 다른 결재는 null, 2026-11-15 C) |
 | `task.api_connector.plugged` · `plug_failed` | `connectorId, approvalId, outcome`, 실패면 `error`. API 커넥터의 결재(`task.api.plug`)를 반영한 결과 (2026-11-24, 받는 쪽은 `ApprovalResultHandler`) |
@@ -148,7 +146,7 @@ platform. 앱 · 커뮤니티를 묻던 platform `Lookups`(`app` · `task-rows` 
 - 종류에 꼭 있어야 하는 플러그인은 `task-kinds.json`의 `plugin`(이름 · 러너가 일을 시작하며 부르는 도구)이다 (2026-11-21, `browse` → `browser-tabs`의 `browser_job`). 그 도구가 동작 중인 기능 패키지의 도구(`PluginRegistry.packageTools`)에 없으면 `TaskService`가 만들기(`open`)와 위임(`delegate`)에서 `RuleViolation`("browse 일은 browser-tabs 플러그인이 동작해야 해요")으로 거절한다 (`TaskKinds.assertReady`). 러너가 빌려 가 "browser_job 도구가 없어요"로 실패하던 것을 맡기는 쪽이 까닭과 함께 바로 받는다. 그 전에 쌓인 일은 러너가 실패하며 "설정 › 플러그인에서 browser-tabs를 켜 주세요"를 덧붙인다
 - 일의 종류마다 필요한 권한은 `task-kinds.json`의 `scopes`다 (`browse` → `browse`, `code` → `code`, 스킬은 `Task.SKILLS`: `browse` → `moida-browse`). 모든 에이전트가 모든 권한을 가져(2026-11-21) 권한끼리 함께 두지 못하던 규칙(브라우저 · 코드와 비공개 읽기 · 초안)과 비공개를 읽은 대화의 브라우저 위임 금지는 없앴다. `browse`도 위임된다 (2차 3단계, `DELEGABLE`): 대상 `browser_site`면 사이트 일. browse는 대상이 꼭 있어야 한다 (`task-kinds.json`의 `target: "required"`, 만들기 · 맡기기에서 `TaskKinds.assertTarget`, 맡기기는 이 화면 참조로 대상을 채운 뒤에 본다, 2026-12-06 B4). 받는 쪽 · 종류 · 권한의 판단은 `DelegationPolicy` 한 곳이다. `lockNext`가 SQL에서 거르므로 빌렸다가 돌려주지 않고, 맡을 에이전트가 없는 일은 대기열에 남아 뒤의 일을 막지 않는다
 - 코드 작업(`code` → 권한 `code`, docs/코드작업.md)은 셸이 있는 코드 러너 칸에서만 돈다 (`Task.SANDBOXED`). 칸인지는 러너가 알리는 값이 아니라 기기의 권한 `sandbox`로 정한다 (`Actor.inSandbox`: 내 컴퓨터 러너가 칸이라고 말해도 받지 못하게). 칸은 `SANDBOXED`만, 다른 러너는 `SANDBOXED`가 아닌 일만 받는다 (`lockNext`). 스킬은 `moida-code`. 위임(`DELEGABLE`에 `code`)은 code 작업에서만: 하위 작업은 위 작업의 저장소 · 명령을 물려받고 `paths`만 위 작업의 경로 안으로 좁힌다. 형제(아직 안 끝난 것 포함)끼리 경로가 겹치면 거절 (`CodeScope`)
-- 만들기 작업(`make`)은 2026-12-16에 없앴다 (만들기는 Moda의 general · code 일로). 하위 작업이 끝나 깨어난 위 작업에는 그 작업의 결과물(`OutputQuery.madeBy`)이 `subtask_results[].outputs`로 실린다. 재료를 넘기려면 Moda가 대화의 참조를 `refs`로 고른다(`TaskRefs.handOn`). 러너는 그 작업이 쥔 재료만 `begin_download`로 받는다(`TaskQuery.heldMaterial`). 코드 일은 일감이 고른 시안과 그 `-데스크톱.png` · `-폰.png`도 받는다 (K3b-1, `MaterialReachQuery.workItemDesign`, 일의 `work_item`의 `design_desktop_id` · `design_phone_id`)
+- 만들기 작업(`make`)은 2026-12-16에 없앴다 (만들기는 Moda의 general · code 일로). 하위 작업이 끝나 깨어난 위 작업에는 그 작업의 결과물(`OutputQuery.madeBy`)이 `subtask_results[].outputs`로 실린다. 재료를 넘기려면 Moda가 대화의 참조를 `refs`로 고른다(`TaskRefs.handOn`). 러너는 그 작업이 쥔 재료만 `begin_download`로 받는다(`TaskQuery.heldMaterial`).
 - 코드 작업의 겹침(`CodeScope.overlaps`: 같은 저장소, 경로 접두어): 칸이 일을 빌릴 때 공간을 advisory 잠금(`lockCodeLeasing`)하고, 저장소를 쥔 code 작업(도는 중 · PR 결재를 기다림, `Task.holdsCode`. 하위 작업을 기다리는 위 작업은 아님)과 겹치는 일은 건너뛴다. 이어서 고치는 일(`payload.code.continue`, `CodeScope.continues`)은 앞 작업과만은 겹쳐도 빌린다 (2026-12-10, docs/코드작업.md 9j). 건너뛸 수 있어 후보를 넉넉히 잠근다 (`CODE_LOOKAHEAD`)
 - 쉬는지는 작업을 잠그기 전에 따지고 `lockNext`에서 건너뛴다. 빌렸다가 돌려주지 않는다. 일을 빌릴 때와 `UsageQuery`는 같은 `AgentRepository.usage`를 읽는다
 - 초기화 시각이 지난 `plan_usage`는 없는 것과 같다 (`PlanUsage.validAt`). 쉬는 데 쓰지 않고 화면에는 확인 전으로 보인다

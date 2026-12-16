@@ -7,12 +7,10 @@ import { CodeReport } from './code-report';
 import { CodeSpec, CodeSpecProblem } from './code-spec';
 import { ForgePulls, PullRefused } from './forge-pulls';
 import { GitRepo, PatchRejected, type Replayed, RepoRefused, RepoUnreachable } from './git-repo';
-import { HandoffInputs } from './handoff-inputs';
 import { HookSteps } from './hook-steps';
 import type { Job } from './job';
 import { JobHooks } from './job-hooks';
 import { JobProject } from './job-project';
-import { JobWorkItem } from './job-work-item';
 import { ServerUnreachable, ToolRefused } from './mcp-client';
 import { type CodeCredential, MoidaServer } from './moida-server';
 import { RunEvent, RunResult } from './progress';
@@ -65,8 +63,6 @@ export class CodeStage implements SandboxStage {
   /** 검증 묶음 · 훅의 명령 (P5): Moida 전체 · 프로젝트 · 저장소 파일 */
   private steps = new HookSteps(JobHooks.EMPTY);
   private readonly project: JobProject | null;
-  /** 넘겨받은 디자인 · 결과물 (K3b-1, inputs/handoff/) */
-  private handoff: HandoffInputs | null = null;
 
   constructor(
     private readonly job: Job,
@@ -103,7 +99,6 @@ export class CodeStage implements SandboxStage {
         spec.brief(prompts),
         spec.mapsProject && env ? env.mapBrief(prompts, this.project) : null,
         this.steps.repoPart(prompts),
-        this.handoff?.brief(prompts),
         previous && repo ? CodeReport.replayBrief(prompts, previous, spec, repo.baseSha) : null,
       ]
         .filter(Boolean)
@@ -180,15 +175,6 @@ export class CodeStage implements SandboxStage {
           0,
         ),
       );
-    this.handoff = await HandoffInputs.fetch({
-      inputs: () => room.openInputs(),
-      taskId: this.job.taskId,
-      design: JobWorkItem.of(this.job)?.picked ?? null,
-      server: this.server,
-      serverUrl: this.config.serverUrl,
-      signal,
-      note,
-    });
     await room.handOver();
     // 다시 얹은 작업 트리는 AI의 사본으로 넘어갔다. 깨끗한 clone은 base로 되돌려 patch를 견줄 자리로 둔다
     if (this.previous !== null) await repo.restore();

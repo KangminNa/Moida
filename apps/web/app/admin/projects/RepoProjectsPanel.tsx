@@ -2,7 +2,6 @@
 
 import Link from 'next/link';
 import { useState } from 'react';
-import { PROJECT_DEPLOY_LABELS } from '../../_task/labels';
 import { useProjects } from '../../_task/live';
 import { PROJECTS_HREF } from '../menu';
 import { NewProjectPanel } from './NewProjectPanel';
@@ -40,19 +39,10 @@ export function RepoProjectsPanel() {
             <li key={p.id} className="list-cell app-row">
               <div className="item-main">
                 <b>
-                  {p.name} {p.kind === 'app' && <span className="pill">앱 (없앰)</span>}
-                  {p.kind === 'plain' && <span className="pill">일반</span>}{' '}
-                  {p.kind === 'repo' && p.map === '' && <span className="pill">지도 없음</span>}
+                  {p.name}{' '}
+                  {p.repoId !== null && p.map === '' && <span className="pill">지도 없음</span>}
                 </b>
-                <small>
-                  {[
-                    p.slug,
-                    p.description,
-                    p.kind === 'repo' ? PROJECT_DEPLOY_LABELS[p.deploy] : null,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </small>
+                <small>{[p.slug, p.description].filter(Boolean).join(' · ')}</small>
               </div>
               <div className="row">
                 <Link className="ghost" href={`${PROJECTS_HREF}/${p.id}`}>

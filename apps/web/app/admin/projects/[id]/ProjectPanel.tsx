@@ -4,7 +4,7 @@ import { useRouter } from 'next/navigation';
 import { useRef } from 'react';
 import { api } from '../../../_lib/client-api';
 import { useAction } from '../../../_lib/use-action';
-import { PROJECT_DEPLOY_LABELS, when } from '../../../_task/labels';
+import { when } from '../../../_task/labels';
 import { useProject } from '../../../_task/live';
 import type { Project } from '../../../_task/types';
 import { PROJECTS_HREF } from '../../menu';
@@ -15,23 +15,14 @@ import { type ProjectChanges, ProjectForm } from './ProjectForm';
 import { ProjectHead } from './ProjectHead';
 import { ProjectTabs } from './ProjectTabs';
 import { ProjectWorkPanel } from './ProjectWorkPanel';
-import { WorkItemsPanel } from './WorkItemsPanel';
 
 const CONFLICT = '이미 바뀐 프로젝트예요. 최신 내용을 다시 읽었어요';
 
 /** 프로젝트 화면의 탭 (2026-12-16 R5): 대화 · 자동화 · 설정 */
 export type ProjectTab = 'work' | 'automations' | 'setup';
 
-/** 종류의 이름 */
-const KIND_NAMES: Record<string, string> = {
-  repo: '저장소 프로젝트',
-  plain: '일반 프로젝트',
-  newsletter: '뉴스레터 (없앤 기능)',
-  app: '앱 프로젝트 (없앤 기능)',
-};
-
-// 프로젝트 하나 (docs/운영.md 13.2): 머리(이름 · 주소 · 종류 · 배포)와 고치기 폼(설명 · 스택 · 명령 · 지도).
-// 저장소 프로젝트는 여기서 보관하고, 저장소가 이어져 있으면 지도 만들기를 맡긴다 (P2: 설계 에이전트의 코드 작업 → AGENTS.md PR). 앱 프로젝트는 앱 관리로 가는 링크를 두고, 앱을 지울 때 함께 보관된다
+// 프로젝트 하나 (docs/운영.md 13.2, 2026-12-16 R5: 대화 묶음 + 저장소 + 폴더): 머리와 고치기 폼(설명 · 스택 · 명령 · 지도).
+// 여기서 보관하고, 저장소가 이어져 있으면 지도 만들기를 맡긴다 (P2: 코드 작업 → AGENTS.md PR)
 export function ProjectPanel({ id, tab }: { id: string; tab: ProjectTab }) {
   const router = useRouter();
   const project = useProject(id);
@@ -89,7 +80,7 @@ export function ProjectPanel({ id, tab }: { id: string; tab: ProjectTab }) {
         project={p}
         actions={
           <>
-            {p.kind === 'repo' && p.repoId && !p.archivedAt && (
+            {p.repoId && !p.archivedAt && (
               <button
                 type="button"
                 className="ghost"
@@ -99,7 +90,7 @@ export function ProjectPanel({ id, tab }: { id: string; tab: ProjectTab }) {
                 지도 만들기
               </button>
             )}
-            {(p.kind === 'repo' || p.kind === 'plain') && !p.archivedAt && (
+            {!p.archivedAt && (
               <button
                 type="button"
                 className="ghost danger"
@@ -129,15 +120,13 @@ export function ProjectPanel({ id, tab }: { id: string; tab: ProjectTab }) {
         <>
           <p className="muted project-meta">
             {[
-              KIND_NAMES[p.kind] ?? p.kind,
-              p.kind === 'repo' ? PROJECT_DEPLOY_LABELS[p.deploy] : null,
+              p.repoId !== null ? '저장소 이음' : '저장소 없음',
               p.archivedAt ? `보관 ${when(p.archivedAt)}` : `고침 ${when(p.updatedAt)}`,
             ]
               .filter(Boolean)
               .join(' · ')}
           </p>
-          {p.kind === 'repo' && !p.archivedAt && <WorkItemsPanel projectId={p.id} />}
-          {p.kind === 'repo' && <ProjectEnv project={p} />}
+          {p.repoId !== null && <ProjectEnv project={p} />}
           {!p.archivedAt && <HooksPanel projectId={p.id} />}
           {p.archivedAt ? (
             <p className="note">보관한 프로젝트예요. 고칠 수 없어요</p>

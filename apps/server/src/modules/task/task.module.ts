@@ -87,7 +87,6 @@ import { TaskSettings } from './task-settings';
 import { TaskSkills } from './task-skills';
 import { TaskSources } from './task-sources';
 import { TaskTools } from './task-tools';
-import { TaskWorkItems } from './task-work-items';
 import { AiPriceController } from './usage/ai-price.api';
 import { AiPriceService } from './usage/ai-price.service';
 import { UsageController } from './usage/usage.api';
@@ -140,8 +139,6 @@ import { LinkPreviewController } from './web/link-preview.api';
     ...TaskProfile.PROVIDERS,
     // 프로젝트 (docs/운영.md 13.2, P1). 잇기는 TaskProjects
     ...TaskProjects.PROVIDERS,
-    // 일감 (docs/운영.md 13.3, P3). 잇기는 TaskWorkItems
-    ...TaskWorkItems.PROVIDERS,
     // 에이전트 훅 (docs/운영.md D28 · 13.5 P5). 잇기는 TaskHooks
     ...TaskHooks.PROVIDERS,
     // 러너 스킬과 역할마다 스킬을 키우기 (2026-11-28). 잇기는 TaskSkills
@@ -199,7 +196,6 @@ import { LinkPreviewController } from './web/link-preview.api';
     ...TaskSkills.CONTROLLERS,
     ...TaskProfile.CONTROLLERS,
     ...TaskProjects.CONTROLLERS,
-    ...TaskWorkItems.CONTROLLERS,
     ...TaskHooks.CONTROLLERS,
     ...TaskOutputs.CONTROLLERS,
     ChatController,

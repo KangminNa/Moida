@@ -1,7 +1,6 @@
 'use client';
 
 import { type FormEvent, useId, useState } from 'react';
-import { PROJECT_DEPLOY_LABELS } from '../../../_task/labels';
 import type { Project } from '../../../_task/types';
 import { SaveButton } from '../../../_ui/SaveButton';
 
@@ -19,7 +18,6 @@ export type ProjectChanges = {
   map: string;
   stack: string[];
   commands: Record<string, string>;
-  deploy?: string;
 };
 
 /** "이름: 명령" 줄들 → { 이름: 명령 }. 이름 없는 줄 · 빈 줄은 뺀다 */
@@ -51,7 +49,7 @@ export function ProjectForm({
   onSubmit: (changes: ProjectChanges) => void;
 }) {
   const id = useId();
-  const repo = project.kind === 'repo';
+  const repo = project.repoId !== null;
   const [name, setName] = useState(project.name);
   const [description, setDescription] = useState(project.description);
   const [stack, setStack] = useState(project.stack.join(', '));
@@ -60,13 +58,12 @@ export function ProjectForm({
       .map(([k, v]) => `${k}: ${v}`)
       .join('\n'),
   );
-  const [deploy, setDeploy] = useState<string>(project.deploy);
   const [map, setMap] = useState(project.map);
 
   function submit(event: FormEvent) {
     event.preventDefault();
     onSubmit({
-      ...(repo ? { name: name.trim(), deploy } : {}),
+      ...(repo ? { name: name.trim() } : {}),
       description: description.trim(),
       map,
       stack: stack
@@ -125,24 +122,6 @@ export function ProjectForm({
         />
         <small className="note">한 줄에 "이름: 명령", {COMMANDS_MAX}개까지</small>
       </div>
-      {repo && (
-        <div className="field">
-          <label htmlFor={`${id}-deploy`}>배포</label>
-          <select
-            id={`${id}-deploy`}
-            className="input"
-            value={deploy}
-            onChange={(e) => setDeploy(e.target.value)}
-          >
-            {/* Moida 앱 배포는 그만둬 새로 고르지 못한다: 이미 그 값인 프로젝트에만 보인다 (K3a) */}
-            {['none', 'ci', ...(deploy === 'moida_app' ? ['moida_app'] : [])].map((d) => (
-              <option key={d} value={d}>
-                {PROJECT_DEPLOY_LABELS[d]}
-              </option>
-            ))}
-          </select>
-        </div>
-      )}
       <div className="field">
         <label htmlFor={`${id}-map`}>지도</label>
         <textarea

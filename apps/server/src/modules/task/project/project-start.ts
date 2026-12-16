@@ -17,7 +17,7 @@ export class ProjectStart {
   async open(spaceId: string, message: string, now: Date): Promise<string> {
     const items = new ProjectRepository(this.tx);
     const name = ProjectStart.nameOf(message);
-    const item = Project.open(spaceId, { name, slug: ProjectStart.slugOf(name) }, now, 'plain');
+    const item = Project.open(spaceId, { name, slug: ProjectStart.slugOf(name) }, now);
     const base = item.view().toJSON().slug;
     for (let n = 2; await items.slugTaken(spaceId, item.view().toJSON().slug, null); n++) {
       if (n > ProjectStart.SLUG_TRIES) throw new Conflict('프로젝트 주소를 정하지 못했어요');

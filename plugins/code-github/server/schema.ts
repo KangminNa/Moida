@@ -30,7 +30,6 @@ export const pulls = codeGithubSchema.table('pulls', {
   preview_url: text('preview_url'),
   ci_checked_at: timestamp('ci_checked_at', { withTimezone: true }),
   spec: text('spec').notNull(),
-  work_item_id: uuid('work_item_id'),
   title: text('title').notNull(),
 });
 

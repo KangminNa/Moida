@@ -20,7 +20,6 @@ import { DecisionLog } from '../decision/decision-log';
 import { OutputQuery } from '../output/output.query';
 import { RunnerRepository } from '../runner/runner.repository';
 import { SkillQuery } from '../skill/skill.query';
-import { WorkItemSpecQuery } from '../work-item/work-item-spec.query';
 import { CodeScope } from './code-scope';
 import { DelegationPolicy } from './delegation.policy';
 import { Lessons } from './lesson.policy';
@@ -33,6 +32,7 @@ import { Task } from './task';
 import { CreateTaskInput, type DelegateTaskInput, type TaskIdInput } from './task.input';
 import { TaskQuery } from './task.query';
 import { TaskRepository } from './task.repository';
+import { TaskBrief } from './task-brief.policy';
 import { TaskEngine } from './task-engine.policy';
 import { TaskKinds } from './task-kinds';
 import { TaskParent } from './task-parent.policy';
@@ -52,7 +52,6 @@ export class TaskService extends BaseService {
     private readonly skills: SkillQuery,
     private readonly plugins: PluginRegistry,
     private readonly packages: PackageService,
-    private readonly specs: WorkItemSpecQuery,
     private readonly budget: TurnBudgetQuery,
   ) {
     super(db);
@@ -134,9 +133,8 @@ export class TaskService extends BaseService {
     await this.guardTargets(agent, subtasks);
     // 대화의 요청 하나가 예산(시간 · 토큰 · 실행)을 넘었으면 더 맡기지 않는다 (2026-12-08)
     await this.budget.assertLeft(actor, now);
-    // 고른 일감(P3)은 열린 일감, 코드 · 만들기는 완료 조건과 함께, 설계 단계가 있는 일감의 개발은 설계서가 먼저 (P8, D29)
-    const specs = subtasks.map((s) => s.specOrder());
-    await this.specs.assertDelegable(actor, specs);
+    // 코드 일은 완료 조건과 함께
+    TaskBrief.assertRequired(subtasks.map((s) => s.briefOrder()));
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);
       const parent = await tasks.lock(spaceId, taskId);
