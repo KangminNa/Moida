@@ -287,7 +287,7 @@ describe('지시문', () => {
           name: '글쓰기 팀원',
           role: '초안을 쓴다\n둘째 줄',
           status: 'active',
-          kinds: ['general', 'room_review'],
+          kinds: ['general', 'browse'],
         },
       ],
       subtask_results: [
@@ -310,9 +310,7 @@ describe('지시문', () => {
       rounds_left: 2,
     }).prompt(REPO_PROMPTS, false);
     assert.ok(
-      prompt.includes(
-        '글쓰기 팀원 (agent_id: w1): 초안을 쓴다 · 할 수 있는 일: general, room_review',
-      ),
+      prompt.includes('글쓰기 팀원 (agent_id: w1): 초안을 쓴다 · 할 수 있는 일: general, browse'),
     );
     assert.equal(prompt.includes('둘째 줄'), false);
     assert.ok(prompt.includes('split'));
@@ -692,7 +690,7 @@ describe('코드 러너 칸의 코드 작업', () => {
     const base = mkdtempSync(join(tmpdir(), 'moida-room-'));
     const room = await SandboxRoom.open(base, TASK, self);
     mkdirSync(room.cleanDir);
-    await room.handOver(codeJob());
+    await room.handOver();
     const cli = new ClaudeCli('claude', 'oauth-token', 'http://moida-server:4000/mcp', skillsDir);
     const workspace = await cli.open(codeJob(), room);
     await workspace.handOver();
@@ -729,7 +727,7 @@ describe('서버가 실어 보낸 스킬', () => {
   const withPackage = (pkg: unknown) =>
     Job.from(
       Json.of({
-        task: { id: 'task-1', kind: 'room_review', title: '초안', payload: {} },
+        task: { id: 'task-1', kind: 'general', title: '초안', payload: {} },
         instruction: '글을 써 주세요',
         agent: { name: '글쓰기', role: '', tool: 'claude' },
         run_token: 'run-token',

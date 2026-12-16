@@ -54,6 +54,7 @@
 // 0.36 (2026-12-09, 정리): 지운 기능만 쓰던 것을 뺐다 — BaseMailer.sendLetter · Letter(0.27, 뉴스레터), SourceTier(0.25, web-search),
 //     AttemptLimiter(0.11, map), VisitorActor(앱 · 커뮤니티의 방문자), work.sendChat · ChatSent · uses의 chat(0.10, 텔레그램).
 //     위의 그 줄은 지난 기록이다
+// 0.38 (2026-12-16, 새 방향 정리): work.sendBackApprovals(0.31, AI PR 검토) · work.keepImage(0.32, 작업장의 그림)를 뺐다
 export {
   ActionResult,
   Actor,

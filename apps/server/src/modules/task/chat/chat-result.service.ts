@@ -3,7 +3,6 @@ import {
   type Actor,
   BaseService,
   Database,
-  Forbidden,
   Idempotency,
   type Sql,
   SystemActor,
@@ -13,11 +12,7 @@ import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
 import { DecisionLog } from '../decision/decision-log';
 import { OutputRepository } from '../output/output.repository';
-import type { ProjectRun } from '../project-run/project-run';
-import { ProjectRunLoop } from '../project-run/project-run-loop';
 import { RunnerRepository } from '../runner/runner.repository';
-import { ServiceQueue } from '../service/service-queue';
-import type { ServiceRun } from '../service/service-run';
 import { SkillQuery } from '../skill/skill.query';
 import { SkillLessonRepository } from '../skill-lesson/skill-lesson.repository';
 import { Task } from '../task/task';
@@ -104,12 +99,7 @@ export class ChatResultService extends BaseService {
         made.map((o) => o.name),
       );
       const items = actions.length + made.length;
-      // 바깥 요청의 대화는 글 답도 검토 루프를 지난다: 답 모양은 1단계, 요청의 조건은 2 · 3단계의 기준 (docs/바깥연결.md 3장)
-      const service = await new ServiceQueue(tx).runOf(chat);
-      // 끝까지 모드의 대화(2026-12-11)도 늘 검토하고, 회차 안에서는 고치지 않는다: 다음 회차가 고친다 (ProjectRunLoop)
-      const loop = new ProjectRunLoop(tx);
-      const run = await loop.runOf(chat);
-      const gated = ReviewLoop.gated(items, missing !== null) || service !== null || run !== null;
+      const gated = ReviewLoop.gated(items, missing !== null);
       // 검토자: 대표의 검토자 짝(멈췄으면 2단계 없음), 짝이 없으면 Moda 자신 (2026-12-14 Moda 하나: 다른 엔진으로 일할 러너가 있으면 그 엔진으로, 아래)
       const checker = partner?.reviewerId
         ? paired && !paired.paused
@@ -121,7 +111,7 @@ export class ChatResultService extends BaseService {
       const before = ReviewLoop.roundsIn(previous);
       const answer = ChatResult.textOf(turn.result);
       const checks = gated ? await chats.turnChecks(chat) : [];
-      const qa = [...ReviewLoop.qaOf(checks), ...(service?.answerProblems(answer) ?? [])];
+      const qa = ReviewLoop.qaOf(checks);
       const afterDeploy = ReviewLoop.afterDeployOf(checks);
       const review =
         turn.review_status === Task.DONE
@@ -131,7 +121,7 @@ export class ChatResultService extends BaseService {
         turn.accept_status === Task.DONE
           ? ModaCheck.acceptOf(ChatResult.textOf(turn.accept_result), answer)
           : null;
-      const roundsMax = run ? 1 : (partner?.reviewRounds ?? ReviewLoop.ROUNDS_DEFAULT);
+      const roundsMax = partner?.reviewRounds ?? ReviewLoop.ROUNDS_DEFAULT;
       const judged = gated
         ? ReviewLoop.judge({
             root: turn.status,
@@ -153,12 +143,6 @@ export class ChatResultService extends BaseService {
         (open !== null && open.targetVersion === chat.turns) ||
         (await approvals.cardDecided(chat.id, chat.turns));
       const step = ChatResult.next({ items, carded, gate: judged?.step ?? null });
-      // 바깥 요청의 대화(2026-12-07): 카드 대신 그 답으로 요청을 끝낸다 (바깥 요청은 관리자의 승인을 받지 않는다)
-      if (step === ChatResult.CARD || step === ChatResult.NONE) {
-        const trail = judged ? ReviewLoop.trail(before, judged.stages, judged.stopped) : null;
-        if (await new ServiceQueue(tx).settle(chat, turn, trail, prompts, now)) return;
-        if (await loop.settle(chat, partner, turn, trail, previous, prompts, now)) return;
-      }
       const look = { goal: chat.goal, message: turn.instruction ?? '', answer: answer || '-' };
       const names = [...actions.map((a) => a.action), ...made.map((o) => o.name)];
       const list = names.map((name) => `- ${name}`).join('\n') || null;
@@ -207,7 +191,7 @@ export class ChatResultService extends BaseService {
           lessons: followed.map((l) => `- ${l.name}: ${l.body}`).join('\n') || null,
           ...look,
           items: list,
-          ...ChatResultService.plan(service, run, previous),
+          ...TaskPlan.fields(TaskPlan.inTurns(previous)),
         });
         const check = chat.review(checker, instruction, now);
         // 검토는 만든 쪽(대표)과 다른 엔진으로 (2026-11-28): 검토자가 대표와 같은 도구이고 다른 엔진으로 일할 러너가 있으면
@@ -220,7 +204,7 @@ export class ChatResultService extends BaseService {
         const instruction = prompts.fill('result-accept', {
           ...look,
           items: list,
-          ...ChatResultService.plan(service, run, previous),
+          ...TaskPlan.fields(TaskPlan.inTurns(previous)),
           ...ModaCheck.acceptFields(qa, review, afterDeploy),
           round: String(before.length + 1),
           max: String(roundsMax),
@@ -260,16 +244,6 @@ export class ChatResultService extends BaseService {
         }
       }
     });
-  }
-
-  /** 검토 · Moda 판단 틀의 계획 자리: 바깥 요청의 조건 · 끝까지 모드의 review 줄을 앞에 더한다 */
-  private static plan(
-    service: ServiceRun | null,
-    run: ProjectRun | null,
-    previous: readonly ChatTurnRow[],
-  ) {
-    const plan = TaskPlan.fields(TaskPlan.inTurns(previous));
-    return ServiceQueue.planFields(service, ProjectRunLoop.planFields(run, plan));
   }
 
   /**

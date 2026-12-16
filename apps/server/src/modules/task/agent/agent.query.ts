@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, NotFound } from '../../platform';
-import { Task } from '../task/task';
 import { TaskStates } from '../task/task-states.policy';
 import { agentRevisions, agents } from '../task.schema';
 import type { AgentRow } from '../task.tables';

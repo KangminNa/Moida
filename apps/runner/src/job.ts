@@ -7,7 +7,6 @@ import { type JobNote, JobNotes } from './job-notes';
 import { JobProfile } from './job-profile';
 import { JobProject } from './job-project';
 import { JobRefs, type RefPhotos } from './job-refs';
-import { JobRoom } from './job-room';
 import { JobRoute } from './job-route';
 import { JobTarget } from './job-target';
 import { JobWorkItem } from './job-work-item';
@@ -16,9 +15,9 @@ import type { PromptPack } from './prompt-pack';
 import { SubtaskResult } from './subtask-result';
 import { TeamMember } from './team-member';
 
-/** 역할 소개 바로 다음에 그리는 단락: 나에 대한 기록 · 프로젝트 지도 · 일감 · 작업장의 작업 · 지금 자리 */
+/** 역할 소개 바로 다음에 그리는 단락: 나에 대한 기록 · 프로젝트 지도 · 일감 · 지금 자리 */
 const first = (n: JobNote) =>
-  [JobProfile, JobProject, JobWorkItem, JobRoom, JobHere].some((c) => n instanceof c);
+  [JobProfile, JobProject, JobWorkItem, JobHere].some((c) => n instanceof c);
 
 /**
  * 서버가 실어 보낸 스킬 한 판 (next_jobs의 skill_package). 러너는 디스크의 skills/ 대신 이것으로 깐다:
@@ -83,8 +82,6 @@ export class Job {
   static readonly BROWSE = 'browse';
   /** 코드 작업: 코드 러너 칸에서 셸로 저장소를 고친다 (docs/코드작업.md) */
   static readonly CODE = 'code';
-  /** 만들기 작업: 코드 러너 칸에서 셸로 PPT · 문서 · 영상을 만든다 (결과물 2차) */
-  static readonly MAKE = 'make';
   /** 러너가 이름으로 알아보는 종류. 서버의 작업 종류 목록(task-kinds.json)에 다 있어야 한다 (job.test) */
   static readonly KINDS: readonly string[] = [
     Job.AI_TEST,
@@ -92,7 +89,6 @@ export class Job {
     Job.TOOL_CHECK,
     Job.BROWSE,
     Job.CODE,
-    Job.MAKE,
   ];
 
   constructor(
@@ -123,8 +119,6 @@ export class Job {
     readonly brief: string | null = null,
     /** 서버가 실어 보낸 스킬 한 판. 옛 서버면 null (그때는 디스크의 skills/에서 이름으로 찾는다) */
     readonly skillPackage: SkillPackage | null = null,
-    /** 만들기 작업의 payload.make 그대로 (재료). 모양은 MakeMaterials가 본다 (그 밖의 일은 null) */
-    readonly makePayload: unknown = null,
     /** 대화의 회차 (payload.chat): 앞 대화와 답하는 법. 그 밖의 일은 null */
     readonly chat: ChatTurn | null = null,
     /** 이 러너에 묶인 에이전트의 일 (서버가 알린다). 이때만 이 러너가 나눈 폴더를 연다 (SharedFolders) */
@@ -175,7 +169,6 @@ export class Job {
       task.text('kind') === Job.CODE ? payload.field('code') : null,
       null,
       raw.field('skill_package') ? SkillPackage.from(raw.child('skill_package')) : null,
-      task.text('kind') === Job.MAKE ? (payload.field('make') ?? null) : null,
       ChatTurn.from(payload, raw.field('chat_updates') ? raw.child('chat_updates') : null),
       agent.flag('bound'),
       raw.field('prompt_package') ? SkillPackage.from(raw.child('prompt_package')) : null,
@@ -190,7 +183,7 @@ export class Job {
     );
   }
 
-  /** 지시에 단락 하나를 더한 같은 일 (코드 작업의 저장소 단락, 만들기 작업의 재료 단락) */
+  /** 지시에 단락 하나를 더한 같은 일 (코드 작업의 저장소 단락) */
   withBrief(brief: string): Job {
     return this.withBrowse(this.browse, brief);
   }
@@ -242,7 +235,6 @@ export class Job {
       this.codePayload,
       brief,
       this.skillPackage,
-      this.makePayload,
       this.chat,
       this.bound,
       this.promptPackage,
@@ -287,14 +279,9 @@ export class Job {
     return this.kind === Job.CODE;
   }
 
-  /** 파일을 만드는 일 (코드 러너 칸) */
-  get isMake(): boolean {
-    return this.kind === Job.MAKE;
-  }
-
   /** 셸이 있는 코드 러너 칸에서만 하는 일 (서버의 Task.SANDBOXED와 같다) */
   get sandboxed(): boolean {
-    return this.isCode || this.isMake;
+    return this.isCode;
   }
 
   /**
@@ -368,7 +355,7 @@ export class Job {
           list: tools.map((t) => t.promptLines).join('\n'),
         }),
       );
-    if (!this.refs.empty) parts.push(this.refs.brief(prompts, this.kind === Job.MAKE));
+    if (!this.refs.empty) parts.push(this.refs.brief(prompts));
     return parts.join('\n\n');
   }
 }

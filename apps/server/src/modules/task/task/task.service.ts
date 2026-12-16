@@ -18,8 +18,6 @@ import { ApprovalRepository } from '../approval/approval.repository';
 import { TurnBudgetQuery } from '../chat/turn-budget.query';
 import { DecisionLog } from '../decision/decision-log';
 import { OutputQuery } from '../output/output.query';
-import { OutsideAgentRepository } from '../outside-agent/outside-agent.repository';
-import { OutsideRoute } from '../outside-agent/outside-route.policy';
 import { RunnerRepository } from '../runner/runner.repository';
 import { SkillQuery } from '../skill/skill.query';
 import { WorkItemSpecQuery } from '../work-item/work-item-spec.query';
@@ -27,7 +25,6 @@ import { CodeScope } from './code-scope';
 import { DelegationPolicy } from './delegation.policy';
 import { Lessons } from './lesson.policy';
 import { LessonQuery } from './lesson.query';
-import { ReviewEngine } from './review-engine';
 import { SubtaskAfter } from './subtask-after.policy';
 import type { SubtaskOrder } from './subtask-order.input';
 import type { WaitSubtasksInput } from './subtask-wait.input';
@@ -40,7 +37,6 @@ import { TaskEngine } from './task-engine.policy';
 import { TaskKinds } from './task-kinds';
 import { TaskParent } from './task-parent.policy';
 import { TaskRefs } from './task-refs.policy';
-import { TaskRoomQuery } from './task-room.query';
 
 // 작업 쓰기: 만들기와 취소(주인), 일 요청(이벤트), 위임(에이전트가 작업 토큰으로)과 하위 작업이 끝났을 때 위 작업 깨우기(에이전트).
 // 팀원 기다리기 (2026-11-19, SubtaskWait): 기한 · 실패 · 관리자 재촉으로 먼저 깨우기, 더 기다리기(wait_subtasks).
@@ -50,14 +46,13 @@ import { TaskRoomQuery } from './task-room.query';
 export class TaskService extends BaseService {
   constructor(
     db: Database,
-    private readonly outputs: OutputQuery,
+    readonly _outputs: OutputQuery,
     private readonly query: TaskQuery,
     private readonly lessons: LessonQuery,
     private readonly skills: SkillQuery,
     private readonly plugins: PluginRegistry,
     private readonly packages: PackageService,
     private readonly specs: WorkItemSpecQuery,
-    private readonly rooms: TaskRoomQuery,
     private readonly budget: TurnBudgetQuery,
   ) {
     super(db);
@@ -124,15 +119,12 @@ export class TaskService extends BaseService {
     const agent = AgentActor.require(actor);
     const { spaceId, agentId, taskId } = agent;
     const now = new Date();
-    // 대상 없이 맡긴 browse 일은 관리자가 보던 화면의 사이트 일로 (B3, 이 화면 참조), 아니면 브라우저 작업의 사이트로 (C)
+    // 대상 없이 맡긴 browse 일은 관리자가 보던 화면의 사이트 일로 (B3, 이 화면 참조)
     const self = await this.query.delegatorOf(actor);
     const screened = req.subtasks.map((s) => s.onScreen(TaskRefs.of(self.payload)));
-    const bare = screened.some((s) => s.fields.kind === 'browse' && !s.fields.target_kind);
-    const site = bare ? await this.rooms.siteOf(actor) : null;
     // 맨 위 일은 설계(set_plan)의 단계를 가리켜 맡기고, 단계의 목표가 완료 조건 · 단계 검토가 된다 (2026-12-08 설계 먼저).
     // 뒤의 검사(완료 조건이 꼭 있어야 하는 종류 등)가 채운 값을 보도록 먼저
-    const placed = screened.map((s) => s.onRoomSite(site));
-    const subtasks = DelegationPolicy.designed(self, placed);
+    const subtasks = DelegationPolicy.designed(self, screened);
     const kinds = subtasks.map((s) => String(s.fields.kind ?? Task.GENERAL));
     // 대상이 꼭 있어야 하는 종류(browse)는 이 화면으로 채운 뒤에도 대상이 없으면 거절 (B4: 둘러보기는 없앴다)
     TaskKinds.assertTarget(
@@ -140,13 +132,8 @@ export class TaskService extends BaseService {
     );
     // 대상 종류를 등록한 기능 패키지의 위임 지킴이가 먼저 본다 (플러그인 API 0.9: 읽기만, 트랜잭션 밖. 거절은 RuleViolation)
     await this.guardTargets(agent, subtasks);
-    // 좁힌 범위의 일(바깥 요청)은 일반 · 만들기 일만 맡긴다
-    await this.rooms.assertKinds(actor, kinds);
     // 대화의 요청 하나가 예산(시간 · 토큰 · 실행)을 넘었으면 더 맡기지 않는다 (2026-12-08)
     await this.budget.assertLeft(actor, now);
-    // 고른 작업(G3)은 이 공간의 보관하지 않은 작업이어야 한다 (바깥 요청의 대화는 늘 그 대화의 작업이라 고르지 못한다)
-    const rooms = subtasks.flatMap((s) => (s.roomId === null ? [] : [s.roomId]));
-    await this.rooms.assertRooms(actor, rooms);
     // 고른 일감(P3)은 열린 일감, 코드 · 만들기는 완료 조건과 함께, 설계 단계가 있는 일감의 개발은 설계서가 먼저 (P8, D29)
     const specs = subtasks.map((s) => s.specOrder());
     await this.specs.assertDelegable(actor, specs);
@@ -157,10 +144,8 @@ export class TaskService extends BaseService {
       const org = await agents.all(spaceId);
       const manager = org.find((a) => a.id === agentId);
       if (!manager) throw new Forbidden(Actor.AGENT);
-      // 담당을 비운 하위 작업은 Moda 자신에게 (2026-12-14 Moda 하나). outside 일 ⇔ 바깥 에이전트 · 길 · 한도 · 비공개 참조 (O1)
-      const [outside, used] = await new OutsideAgentRepository(tx).withUse(spaceId, now);
-      const orders = OutsideRoute.assign(manager, subtasks);
-      OutsideRoute.assert(org, outside, used, orders, TaskRefs.of(self.payload));
+      // 담당을 비운 하위 작업은 Moda 자신에게 (2026-12-14 Moda 하나)
+      const orders = DelegationPolicy.assign(manager, subtasks);
       // 고른 엔진(2026-11-28)은 지금 그 엔진으로 일할 러너가 있어야 한다 (runners.engines)
       const chosen = orders.map((s) =>
         TaskEngine.forSubtask(s.engine, org.find((a) => a.id === s.toAgentId)?.tool ?? ''),
@@ -299,14 +284,10 @@ export class TaskService extends BaseService {
       });
   }
 
-  private async open(actor: Actor, spaceId: string, req: CreateTaskInput): Promise<Task> {
-    const task = Task.open(spaceId, req.requestId, req.fields, new Date());
+  private async open(_actor: Actor, spaceId: string, req: CreateTaskInput): Promise<Task> {
+    const _task = Task.open(spaceId, req.requestId, req.fields, new Date());
     TaskKinds.assertReady([String(req.fields.kind)], this.plugins.packageTools());
     TaskKinds.assertTarget([{ kind: String(req.fields.kind), targetKind: req.fields.target_kind }]);
-    // 만들기의 재료 결과물은 트랜잭션 밖에서 미리 본다. 그사이 휴지통에 가면 러너가 받을 때 빼고 기록한다
-    const materials = task.makeMaterials;
-    if (materials !== null && materials.outputs.length > 0)
-      materials.assertLive(await this.outputs.liveIds(actor, spaceId, materials.outputs));
     return this.transaction(async (tx) => {
       const tasks = new TaskRepository(tx);
       // 요청한 작업 아래에 붙인다 (TaskParent, 2026-12-07). 잠그는 순서: 위 작업 → 새 작업
@@ -321,9 +302,6 @@ export class TaskService extends BaseService {
         agentId !== null ? null : await new AgentEdit(tx, spaceId).assignee(kind, now);
       const fields = { ...req.fields, ...under, agent_id: assigned?.id ?? agentId };
       const owned = Task.open(spaceId, req.requestId, fields, now);
-      // 검토 일(PR 검토 code_review)은 만든 쪽과 다른 엔진으로 (K3b-2, payload.reviewOf가 있을 때만)
-      if (assigned !== null)
-        await new ReviewEngine(tx, spaceId).pick(owned, req.fields.payload, assigned, now);
       if (!(await tasks.insertOnce(owned))) return tasks.findByRequest(spaceId, req.requestId);
       // 도구로 연 일을 요청한 작업이 기다린다 (parentWaits, 2026-12-07): 돌고 있으면 기다리게 해 러너가 AI를 끄고,
       // 이 일이 끝나면 SubtaskSettledHandler가 깨운다. 이미 끝났으면 위에서 붙이지 않았다 (따로 돈다)

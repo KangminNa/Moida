@@ -49,7 +49,7 @@ describe('engines.json', () => {
   test('gemini: 웹 로그인 없이 API 키 모양만', () => {
     const login = Engines.of('gemini').login;
     assert.equal(login.signsIn, false);
-    login.assertCredential('AIza' + 'x'.repeat(35));
+    login.assertCredential(`AIza${'x'.repeat(35)}`);
     assert.throws(() => login.assertCredential('sk-ant-oat01-abc'), /Gemini API 키 모양/);
   });
 

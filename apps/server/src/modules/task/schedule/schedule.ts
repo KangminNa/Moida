@@ -73,7 +73,6 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
         after_id: null,
         chat_id: null,
         project_id: null,
-        room_id: null,
         daily_max: 3,
         run_day: null,
         day_runs: 0,
@@ -130,9 +129,9 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
     return this.row.mail;
   }
 
-  /** 자동화가 걸린 프로젝트 · 작업 (C). 대화로 보내면 새 대화도 그곳에 묶는다 */
-  get place(): { project_id: string | null; room_id: string | null } {
-    return { project_id: this.row.project_id, room_id: this.row.room_id };
+  /** 자동화가 걸린 프로젝트 (C). 대화로 보내면 새 대화도 그곳에 묶는다 */
+  get place(): { project_id: string | null } {
+    return { project_id: this.row.project_id };
   }
 
   /**
@@ -159,7 +158,6 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
       after_id: afterId = null,
       daily_max: dailyMax = 0,
       project_id: projectId = null,
-      room_id: roomId = null,
       enabled = false,
     } = settings;
     const recipe = ScheduleRecipe.check({
@@ -220,7 +218,6 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
     this.put('after_id', afterId);
     this.put('daily_max', dailyMax);
     this.put('project_id', projectId);
-    this.put('room_id', roomId);
     this.put('enabled', enabled);
     this.put('next_run_at', enabled && recipe.trigger === Schedule.TIME ? this.after(now) : null);
   }
@@ -297,8 +294,6 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
    */
   wake(slot: Date, instruction: string, now: Date): Task {
     const schedule = { id: this.id, at: slot.toISOString() };
-    // 작업에 건 자동화(C)의 일은 그 작업에 묶인다 (작업 기억 · 작업 도구, TaskRoomQuery.roomOf)
-    const room = this.row.room_id === null ? {} : { room_id: this.row.room_id };
     return Task.open(
       this.row.space_id,
       this.requestIdFor(slot),
@@ -307,7 +302,7 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
         kind: Task.GENERAL,
         title: this.titleFor(slot),
         instruction,
-        payload: { schedule, ...room },
+        payload: { schedule },
       },
       now,
     );

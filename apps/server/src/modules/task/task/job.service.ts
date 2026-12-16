@@ -9,21 +9,16 @@ import {
   type Sql,
   ValueList,
 } from '../../platform';
-import type { Agent } from '../agent/agent';
 import { AgentRepository } from '../agent/agent.repository';
 import { AiLoginRepository } from '../ai/ai-login.repository';
 import { Engines } from '../ai/engines';
 import { Approval } from '../approval/approval';
 import { ApprovalRepository } from '../approval/approval.repository';
 import { ChatPauseRepository } from '../chat/chat-pause.repository';
-import { ConfigTrials } from '../config-trial/config-trial.policy';
-import { ConfigTrialRepository } from '../config-trial/config-trial.repository';
 import { RunnerRepository } from '../runner/runner.repository';
-import { ServiceRunRepository } from '../service/service-run.repository';
 import { PromptTemplates } from '../skill/prompt-templates';
 import { RepoSkillGateway } from '../skill/repo-skill.gateway';
 import { SkillRepository } from '../skill/skill.repository';
-import type { SkillPackage } from '../skill/skill-package';
 import { PLAN_USAGE_TOOL, type RunnerRow } from '../task.tables';
 import { PlanUsage } from '../usage/plan-usage';
 import { PlanUsageRepository } from '../usage/plan-usage.repository';
@@ -40,7 +35,6 @@ import type { NextJobsInput, ReleaseJobInput, ReportProgressInput } from './task
 import { TaskRepository } from './task.repository';
 import { TaskEngine } from './task-engine.policy';
 import { TaskKinds } from './task-kinds';
-import type { TeamRoster } from './team-roster';
 
 // 러너 쪽 작업 쓰기: 빌리기 · 진행 · 끝내기 · 돌려주기(러너), 끝난 임대 되돌리기(에이전트).
 // 만들기 · 취소 · 위임은 JobService. 한도 초과처럼 작업과 함께 바뀌는 에이전트 · 결재는 같은 트랜잭션에서 쓴다 (객체설계 9장).
@@ -194,37 +188,26 @@ export class JobService extends BaseService {
         held: paused,
       });
       const busy = [...running];
-      const keyedTasks = await new ServiceRunRepository(tx).keyedTasks(
-        spaceId,
-        picked.map((t) => t.id),
-      );
       const skills = new SkillRepository(tx);
       // 일의 스킬은 시범 중이면 그 일의 몫에 따라 시범 판 (Moda 2 S4c, SkillPilot)
       const packageOf = (name: string, taskId: string | null = null) =>
         skills.current(spaceId, name, this.repoSkills.get(name), taskId);
       // 지시문 틀(moida-runner)의 지금 판: 에이전트의 일마다 함께 보내고 실행 기록에 남긴다
       const prompts = picked.length > 0 ? await packageOf(PromptTemplates.SKILL) : null;
-      // 설정 견주기 (docs/운영.md 13.5 P7): 시범 중인 견주기의 몫이면 그 설정으로 (ConfigTrials.withPilot)
-      const pilots = picked.length > 0 ? await new ConfigTrialRepository(tx).piloting(spaceId) : [];
       for (const task of picked) {
         if (jobs.length >= req.limit) break;
         const scope = task.codeScope;
         // 이어서 고치는 일은 그 PR을 연 작업(머지 승인을 기다리는 중)과는 겹쳐도 빌린다: 같은 브랜치를 이어 쓴다
         if (scope && held.some((h) => h.id !== scope.continues && h.scope.overlaps(scope)))
           continue;
-        // 담당을 정하지 않은 일은 Moda가 맡는다 (2026-12-14 Moda 하나. 바깥 에이전트는 outside 일만, O1)
+        // 담당을 정하지 않은 일은 Moda가 맡는다 (2026-12-14 Moda 하나)
         const worker = task.agentId
           ? able.find((a) => a.id === task.agentId)
           : ready.find((a) => a.lead && task.doableWith(a.scopes));
         const agent = task.agentless ? null : worker;
         if (agent === undefined) continue;
         const chosen = agent ? task.toolFor(agent.tool) : null;
-        // 바깥 요청의 일은 API 키 엔진으로만: 고른 엔진이 아니면 러너가 돌릴 수 있는 API 키 엔진으로 (원칙 9)
-        const keyed = keyedTasks.has(task.id);
-        const engine = keyed
-          ? LeasePolicy.keyEngine(chosen, req.ownLogins, apiKeyTools, workTools)
-          : chosen;
-        if (keyed && engine === null) continue;
+        const engine = chosen;
         if (engine !== null && workTools !== null && !workTools.includes(engine)) continue;
         if (engine !== null && !LeasePolicy.canStart(engine, req.ownLogins, busy)) continue;
         // 남에게 여는 일(검색 글 쓰기)은 서버의 API 키 로그인으로만: 러너의 자기 로그인 · 구독은 쓰지 않는다 (원칙 9)
@@ -233,23 +216,13 @@ export class JobService extends BaseService {
         if (engine !== null) busy.push(engine);
         if (scope) held.push({ id: task.id, scope });
         task.lease(runnerId, agent?.id ?? null, now);
-        if (engine !== chosen) task.declare((p) => TaskEngine.runOn(p, engine));
-        const trial = agent
-          ? ConfigTrials.mark((f) => task.declare(f), task.id, agent, pilots)
-          : null;
         const skill = task.skill === null ? null : await packageOf(task.skill, task.id);
-        // 지시문 틀을 견주는 일(P7)이면 그 판
-        const tried =
-          trial?.kind === 'prompt'
-            ? await skills.packageAt(spaceId, PromptTemplates.SKILL, Number(trial.candidate))
-            : null;
-        const prompt = tried ?? (agent ? prompts : null);
+        const prompt = agent ? prompts : null;
         const cli = req.cliVersions.get(engine ?? task.toolFor(null) ?? '') ?? null;
         const record = new RunRecord(agent ?? null, skill, prompt, req.runnerBuild, cli);
         task.recordRun(runnerId, record, now);
         await tasks.save(task);
-        const extra = trial?.kind === 'connector' ? trial.candidate : null;
-        const tooling = { extra, localMcp: req.localMcp };
+        const tooling = { extra: null, localMcp: req.localMcp };
         const children = await tasks.children(task.id);
         const view = await this.context.jobOf(
           actor,

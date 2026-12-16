@@ -20,8 +20,6 @@ import { DelegationPolicy } from './delegation.policy';
 import { type JobSkillView, JobSubtaskResultView, JobView } from './job.view';
 import { JobStateView, ProgressView } from './job-state.view';
 import { LeadTalk } from './lead-talk.policy';
-import { MakeMaterials } from './make-materials';
-import { NarrowScope } from './narrow-scope.policy';
 import type { RunRecord } from './run-record';
 import type { SubtaskOrder } from './subtask-order.input';
 import { SubtaskWait } from './subtask-wait.policy';
@@ -78,10 +76,6 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   static readonly BROWSE: TaskKind = 'browse';
   /** 코드 작업: 코드 러너 칸에서 셸로 저장소를 고친다 (docs/코드작업.md) */
   static readonly CODE: TaskKind = 'code';
-  /** 코드 검토 (K3b-2): code-github가 PR을 열 때 맡기는 검토 일. 일감의 시안 그림도 받는다 */
-  static readonly CODE_REVIEW: TaskKind = 'code_review';
-  /** 만들기 작업: 코드 러너 칸에서 셸로 PPT · 문서 · 영상을 만들어 결과물로 남긴다 (결과물 2차) */
-  static readonly MAKE: TaskKind = 'make';
   /**
    * 셸이 있는 칸(sandbox 기기)에서만 도는 일. 칸은 이 일만 받고, 다른 러너는 이 일을 받지 않는다 (lockNext).
    * 칸 수가 곧 이 일의 병렬 수라서 칸에 다른 일을 넣지 않는다
@@ -121,9 +115,6 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
     fields: Omit<TaskNew, 'id' | 'space_id'>,
     now: Date,
   ): Task {
-    if (fields.kind === Task.MAKE) MakeMaterials.of(fields.payload);
-    else if (MakeMaterials.given(fields.payload))
-      throw new RuleViolation('재료(make)는 만들기 일에만 적어요');
     const task = new Task(
       {
         agent_id: null,
@@ -212,10 +203,6 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   /** 대화 · 위임으로 넣은 참조 (payload.refs, 2026-11-15 B) */
   get refs(): TaskRefs {
     return TaskRefs.of(this.row.payload);
-  }
-
-  get makeMaterials(): MakeMaterials | null {
-    return this.row.kind === Task.MAKE ? MakeMaterials.of(this.row.payload) : null;
   }
 
   /** 아직 끝나지 않았는가 (대기 · 실행 · 기다림) */
@@ -535,19 +522,17 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
 
   /**
    * 이 작업을 하는 에이전트의 요청자. 그 에이전트의 권한만 담아 작업 토큰이 된다.
-   * 고른 참조와 종류가 정한 payload의 id(task-kinds.json의 reads)에 읽기 허락을 더한다.
-   * 좁힌 범위의 일(narrow, 바깥 요청)이면 도구를 NarrowScope로 좁히고 따로 허락한 읽기를 싣지 않는다
+   * 고른 참조와 종류가 정한 payload의 id(task-kinds.json의 reads)에 읽기 허락을 더한다
    */
-  actorFor(agent: Agent, narrow = false): AgentActor {
-    const [only, more] = TaskKinds.tokenOf(this.row.kind, this.payload);
+  actorFor(agent: Agent): AgentActor {
+    const [tools, more] = TaskKinds.tokenOf(this.row.kind, this.payload);
     const reads = new Set([...this.refs.readIds, ...more]);
-    const [tools, granted] = narrow ? [NarrowScope.narrow(only), new Set<string>()] : [only, reads];
     return new AgentActor(
       this.row.space_id,
       agent.id,
       this.id,
       new Set(agent.scopes),
-      granted,
+      reads,
       tools,
     );
   }
@@ -567,9 +552,8 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
     roster: TeamRoster,
     children: readonly Task[],
     skill: JobSkillView | null = null,
-    narrow = false,
   ): JobView {
-    const runToken = agent && this.actorFor(agent, narrow).seal(box, Task.RUN_TOKEN_SECONDS);
+    const runToken = agent && this.actorFor(agent).seal(box, Task.RUN_TOKEN_SECONDS);
     return new JobView(
       this.row,
       this.skill,

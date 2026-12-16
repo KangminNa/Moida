@@ -62,9 +62,6 @@ export class NextJobsTool extends BaseTool {
       local_mcp: {
         type: 'boolean',
       },
-      outside: {
-        type: 'boolean',
-      },
     },
   };
 

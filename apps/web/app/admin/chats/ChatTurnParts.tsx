@@ -11,13 +11,6 @@ import type { TurnGroup } from './review-rounds';
 const OPEN = ['queued', 'running', 'waiting'];
 
 // 대화 회차의 조각들 (ChatTurns에서 나눴다, 2026-12-08): 검토 루프 한 줄 · 상태 · 과정 · 답
-/** 고치는 회차들이 연 작업까지 한 줄로 (같은 작업은 한 번) */
-export function roomsOf(g: TurnGroup): ChatTurn['rooms'] {
-  const seen = new Map<string, ChatTurn['rooms'][number]>();
-  for (const t of [g.head, ...g.rounds]) for (const r of t.rooms) seen.set(r.id, r);
-  return [...seen.values()];
-}
-
 /** 검토 루프 한 줄: Moda가 스스로 몇 번 고쳤는지. 펼치면 회차마다의 까닭 (사람에게 묻지 않았다) */
 export function Rounds({ group: g, loop }: { group: TurnGroup; loop: boolean }) {
   if (g.rounds.length === 0) return null;

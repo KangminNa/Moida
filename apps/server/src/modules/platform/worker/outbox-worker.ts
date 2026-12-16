@@ -7,9 +7,6 @@ import { DomainEvent } from '../base/event';
 import { Outbox } from '../base/outbox';
 import { Trace } from '../base/trace';
 import { ProjectRepos } from '../directory/project-repos';
-import { RoomImages } from '../directory/room-images';
-import { ErrorMarkLog } from '../error-mark/error-mark-log';
-import { ErrorSighting } from '../error-mark/error-sighting.policy';
 import { FailedEvent } from '../failed-event/failed-event';
 import { Notices } from '../notice/notices';
 import type { OutboxRow } from '../platform.tables';
@@ -70,8 +67,7 @@ export class OutboxWorker implements OnApplicationShutdown {
     leases: Leases = new Leases(),
     /** 패키지 동작의 결재 거두기 (플러그인 API 0.21): task가 등록한 것과 같은 하나 */
     approvals: PluginApprovals = new PluginApprovals(),
-    /** 패키지 동작의 그림 남기기 · 프로젝트 저장소 (0.32 · 0.35): 등록한 모듈의 것과 같은 하나 */
-    images: RoomImages = new RoomImages(),
+    /** 패키지 동작의 프로젝트 저장소 (0.35): 등록한 모듈의 것과 같은 하나 */
     projectRepos: ProjectRepos = new ProjectRepos(),
   ) {
     this.packages = new PackageService(
@@ -80,7 +76,6 @@ export class OutboxWorker implements OnApplicationShutdown {
       leases,
       approvals,
       new PluginSources(),
-      images,
       projectRepos,
     );
   }
@@ -320,10 +315,6 @@ export class OutboxWorker implements OnApplicationShutdown {
       await this.db.transaction(async (tx) => {
         await tx`UPDATE platform.outbox SET failed_at = now(), last_error = ${message} WHERE id = ${id}`;
         await new Notices(tx).post(FailedEvent.notice(row.space_id, id, row.topic, message));
-        // 오류 모으기 (2026-12-12): 멈춘 이벤트는 받는 쪽 코드의 버그일 수 있어 Moda가 볼 줄로도
-        await new ErrorMarkLog(tx).note(
-          ErrorSighting.fromText('event', row.topic, 'event_failed', message, row.space_id),
-        );
       });
       this.logger.error(`${where}를 ${attempts}번 실패해서 멈췄어요: ${message}`);
       return;

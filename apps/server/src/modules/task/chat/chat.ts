@@ -44,8 +44,7 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
    * 새 대화: 상대 없이 열고 첫 메시지를 pending에 둔다. 같은 트랜잭션에서 대표가 맡는다 (assign, O-2).
    * opening: device_id(기기 MCP ask_agent가 연 대화면 그 기기), goal(목표 한 줄), project(맞춘 git 주소, ChatProject),
    * deliver(받을 것, ChatResult.deliverOf), pending_refs(첫 메시지의 참조, 2026-11-15 B),
-   * project_id(대화의 프로젝트, docs/운영.md 13.2), room_id(작업장의 작업, docs/작업장.md 12.6),
-   * service_key_id(바깥 요청의 대화, 좁힌 범위)
+   * project_id(대화의 프로젝트, docs/운영.md 13.2)
    */
   static open(
     spaceId: string,
@@ -54,14 +53,7 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
     now: Date,
     opening: Pick<
       ChatNew,
-      | 'device_id'
-      | 'goal'
-      | 'project'
-      | 'deliver'
-      | 'pending_refs'
-      | 'project_id'
-      | 'room_id'
-      | 'service_key_id'
+      'device_id' | 'goal' | 'project' | 'deliver' | 'pending_refs' | 'project_id'
     > = {},
   ): Chat {
     const text = message.trim();
@@ -140,12 +132,9 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
 
   /**
    * 프로젝트로 열기 (2026-12-09): 프로젝트 없는 대화에 새 프로젝트를 묶는다. 한 번만이고 이미 묶였으면 Conflict.
-   * 작업에서 연 대화 · 바깥 요청의 대화는 프로젝트를 따로 열지 않는다 (RuleViolation)
    */
   linkProject(projectId: string, now: Date): void {
     if (this.row.project_id) throw new Conflict('이미 프로젝트로 연 대화예요');
-    if (this.row.room_id || this.row.service_key_id)
-      throw new RuleViolation('작업 · 바깥 요청의 대화는 프로젝트로 열지 않아요');
     this.put('project_id', projectId);
     this.touch(now);
   }
@@ -416,10 +405,8 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
   }
 
   /** 대화의 일 하나 (회차 · 덧붙인 말의 답 · 검토): 관리자가 기다리는 일이라 대기열에서 먼저 (ChatRequest.PRIORITY) */
-  // 바깥 요청(2026-12-07)의 일은 payload.chat.via: 관리자의 말로 보지 않는다 (TaskQuery.ownerText · 나에 대한 기록)
   private task(requestId: string, fields: Omit<TaskNew, 'id' | 'space_id' | 'kind'>, now: Date) {
     const order = { kind: Task.GENERAL, priority: ChatRequest.PRIORITY };
-    const payload = ChatRequest.byPartner(fields.payload, this.row);
-    return Task.open(this.row.space_id, requestId, { ...fields, payload, ...order }, now);
+    return Task.open(this.row.space_id, requestId, { ...fields, ...order }, now);
   }
 }

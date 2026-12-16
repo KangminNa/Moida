@@ -1,5 +1,4 @@
 import { Actor, Forbidden, RuleViolation } from '../../platform';
-import { RunOffer } from '../project-run/run-offer.policy';
 import type { ChatDeliver } from '../task.tables';
 import { ChatResult } from './chat-result.policy';
 import { TurnBrief } from './turn-brief.policy';
@@ -98,8 +97,7 @@ export class TurnDeliver {
     if (
       TurnBrief.asked(turnPayload) ||
       TurnDrafts.offered(turnPayload) ||
-      TurnProjectOffer.offered(turnPayload) ||
-      RunOffer.offered(turnPayload)
+      TurnProjectOffer.offered(turnPayload)
     )
       return null;
     return TurnDeliver.of(turnPayload) ?? chatDeliver;

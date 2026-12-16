@@ -4,7 +4,6 @@ import {
   type RequestFields,
   type Unchecked,
 } from '../../platform';
-import { Task } from '../task/task';
 import { TaskStates } from '../task/task-states.policy';
 import type { ExternalToolRow } from '../task.tables';
 import { ExternalTool } from './external-tool';

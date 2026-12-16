@@ -1,6 +1,5 @@
 import type { SkillCandidate, SkillRoleScoreRow } from '../skill/skill.view';
 import type { JobSkillChoice } from '../task/job.view';
-import { Task } from '../task/task';
 import { TaskStates } from '../task/task-states.policy';
 import type { TaskRow } from '../task.tables';
 import { SkillChoices } from './skill-choice.policy';

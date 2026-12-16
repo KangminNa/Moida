@@ -70,7 +70,7 @@ describe('ClaimCheck', () => {
     assert.equal(ClaimCheck.judge([], [], researcher, now)?.ok, false);
     assert.equal(ClaimCheck.judge([], [], task(), now), null, '기간이 없는 일은 검사하지 않는다');
     assert.equal(ClaimCheck.required({ ...researcher, judging: true }), false);
-    assert.equal(ClaimCheck.required({ ...researcher, kind: 'make' }), false);
+    assert.equal(ClaimCheck.required({ ...researcher, kind: 'code' }), false);
   });
 
   test('하네스 검사에 더하기: 같은 이름은 바꾼다', () => {

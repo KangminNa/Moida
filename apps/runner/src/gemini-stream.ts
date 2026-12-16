@@ -19,7 +19,7 @@ export class GeminiStream implements AiStream {
   static readonly SERVER = 'moida';
   /** MCP 도구 이름의 앞 (Gemini CLI가 붙인다) */
   private static readonly MCP_PREFIX = 'mcp_';
-  /** 셸: 칸의 일(코드 · 만들기)에서만 연다 */
+  /** 셸: 칸의 일(코드)에서만 연다 */
   static readonly SHELL = 'run_shell_command';
   /** 꺼 두는 내장 도구: 주소 읽기는 서버의 read_url로 (내부망 막기 · 유출 막기를 지나게) */
   static readonly OFF = ['web_fetch'] as const;
@@ -60,7 +60,7 @@ export class GeminiStream implements AiStream {
   constructor(
     /** 이 실행에서 허락한 MCP 서버 */
     private readonly allowed: readonly string[] = [GeminiStream.SERVER],
-    /** 셸을 연 일인가 (코드 러너 칸의 코드 · 만들기 작업) */
+    /** 셸을 연 일인가 (코드 러너 칸의 코드 작업) */
     private readonly shellAllowed = false,
   ) {}
 

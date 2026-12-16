@@ -16,25 +16,16 @@ import type {
   Engine,
   EngineList,
   ExternalToolList,
-  GoldenList,
   HookPanel,
   LessonList,
   ProfileList,
   Project,
-  ProjectActivity,
   ProjectAutomationList,
   ProjectList,
-  ProjectRunDetail,
-  ProjectRunList,
-  ProjectToolDetail,
-  ProjectToolList,
   Runner,
   RunnerList,
   ScheduleList,
-  ServiceKeyList,
-  ServiceRunList,
   TaskPage,
-  TrialList,
   Usage,
   WorkItemList,
   WorkItemSpecList,
@@ -87,36 +78,6 @@ export function useProjectChats(projectId: string) {
     CHAT_LIST_TOPICS,
   );
 }
-
-/** 작업공간의 지금 (콘솔 K2a): 작업마다 도는 일 · 소식 · 기다리는 승인 */
-export function useProjectActivity(projectId: string) {
-  return useLiveValue(
-    `project-activity:${projectId}`,
-    () => api<ProjectActivity>('GET', `/api/projects/${projectId}/activity`),
-    ACTIVITY_TOPICS,
-  );
-}
-/** 작업공간이 다시 읽는 신호: 일의 상태 · 소식 · 승인 (실행 기록 task.event.added는 걸지 않는다) */
-const ACTIVITY_TOPICS = ['task.task.changed', 'task.chat.updated', 'task.approval.*'];
-
-/** 프로젝트의 끝까지 모드 (2026-12-11): 최근 것부터 */
-export function useProjectRuns(projectId: string) {
-  return useLiveValue(
-    `project-runs:${projectId}`,
-    () => api<ProjectRunList>('GET', `/api/projects/${projectId}/runs`),
-    RUN_TOPICS,
-  );
-}
-
-/** 끝까지 모드 하나와 회차마다 서버가 따진 결과 */
-export function useProjectRun(runId: string) {
-  return useLiveValue(
-    `project-run:${runId}`,
-    () => api<ProjectRunDetail>('GET', `/api/project-runs/${runId}`),
-    RUN_TOPICS,
-  );
-}
-const RUN_TOPICS = ['task.project_run.changed'];
 
 export function useAgents() {
   return useLiveValue('agents', () => api<AgentList>('GET', '/api/agents'), AGENT_TOPICS);
@@ -178,18 +139,6 @@ export function useEngines(): readonly Engine[] {
 
 /** 목표 나무. 목표마다 이어진 작업 수가 있어 작업이 바뀔 때도 다시 읽는다 */
 
-/** 나에 대한 기록 (Moida 2 S4b): AI의 제안은 승인되면 바뀐다 */
-export function useGolden() {
-  return useLiveValue('golden', () => api<GoldenList>('GET', '/api/golden'), ['task.task.changed']);
-}
-
-/** 설정 견주기 (P7): 골든 일 · 시범 일이 끝날 때마다 판정이 바뀐다 */
-export function useTrials() {
-  return useLiveValue('trials', () => api<TrialList>('GET', '/api/config-trials'), [
-    'task.task.changed',
-  ]);
-}
-
 export function useProfile() {
   return useLiveValue('profile', () => api<ProfileList>('GET', '/api/profile'), [
     'task.approval.*',
@@ -221,27 +170,6 @@ export function useProjectAutomations(id: string) {
   );
 }
 
-/** 바깥 연결이 바뀌면 다시 읽는다: 키 · 끝난 요청 · 일의 상태(큐가 움직임) */
-const SERVICE_TOPICS = ['task.service_key.changed', 'task.service_run.finished', ...TASK_TOPICS];
-
-/** 프로젝트의 바깥 연결 키와 큐 (docs/바깥연결.md) */
-export function useServiceKeys(projectId: string) {
-  return useLiveValue(
-    `service-keys:${projectId}`,
-    () => api<ServiceKeyList>('GET', `/api/projects/${projectId}/service-keys`),
-    SERVICE_TOPICS,
-  );
-}
-
-/** 키 하나의 최근 요청 50개 */
-export function useServiceRuns(keyId: string) {
-  return useLiveValue(
-    `service-runs:${keyId}`,
-    () => api<ServiceRunList>('GET', `/api/service-keys/${keyId}/runs`),
-    SERVICE_TOPICS,
-  );
-}
-
 /** 프로젝트의 일감 (P3): 일감이 바뀌거나 걸린 일의 상태가 바뀌면 다시 읽는다 */
 export function useWorkItems(projectId: string) {
   return useLiveValue(
@@ -269,24 +197,6 @@ export function useProjectHooks(projectId: string) {
     `hooks:${projectId}`,
     () => api<HookPanel>('GET', `/api/projects/${projectId}/hooks`),
     [...PROJECT_TOPICS, 'task.approval.*', 'task.task.changed'],
-  );
-}
-
-/** 프로젝트 도구 (2026-12-10 B): 칸 일이 tool_keep으로 남긴다. 도구만의 변경 신호는 없어 작업 · 프로젝트가 바뀔 때 다시 읽는다 */
-export function useProjectTools(projectId: string) {
-  return useLiveValue(
-    `project-tools:${projectId}`,
-    () => api<ProjectToolList>('GET', `/api/projects/${projectId}/tools`),
-    [...PROJECT_TOPICS, 'task.task.changed'],
-  );
-}
-
-/** 도구 하나의 파일 글: 판이 바뀌면 목록이 다시 읽히고, 열린 글은 다시 열 때 읽는다 */
-export function useProjectTool(projectId: string, toolId: string) {
-  return useLiveValue(
-    `project-tool:${toolId}`,
-    () => api<ProjectToolDetail>('GET', `/api/projects/${projectId}/tools/${toolId}`),
-    null,
   );
 }
 

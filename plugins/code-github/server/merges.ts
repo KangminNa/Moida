@@ -134,8 +134,7 @@ export class ReportMerge extends Command<ReportInput> {
 
   async run(work: Work, _actor: Actor, input: ReportInput): Promise<MergeReportedView> {
     const pull = await work.row(pulls, { id: input.pullId });
-    if (!pull || pull.status !== 'merging' || input.outcome === 'wait')
-      return new MergeReportedView(false);
+    if (pull?.status !== 'merging' || input.outcome === 'wait') return new MergeReportedView(false);
     const merged = input.outcome === 'merged';
     await work.updateRows(
       pulls,

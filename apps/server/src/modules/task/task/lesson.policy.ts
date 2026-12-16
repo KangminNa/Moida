@@ -1,5 +1,4 @@
 import type { ApprovalRow, SkillLessonRow, TaskRow } from '../task.tables';
-import { Task } from './task';
 import { TaskStates } from './task-states.policy';
 
 /** 배우기에 싣는 관리자의 수정 요청 한 줄과 함께 읽는 칸: 올린 에이전트 · 일의 제목 */

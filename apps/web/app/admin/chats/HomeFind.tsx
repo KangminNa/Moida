@@ -14,7 +14,6 @@ const KIND_LABELS: Readonly<Record<string, string>> = {
   chat: '대화',
   output: '결과물',
   scrap: '스크랩',
-  room_item: '작업 결과물',
 };
 
 /** 주소처럼 보이면 열 주소 (빈칸이 없고 점이 있는 이름, 앞의 https는 없어도 된다). 아니면 null */
@@ -24,9 +23,8 @@ export function addressOf(text: string): string | null {
   return /^https?:\/\//i.test(t) ? t : `https://${t}`;
 }
 
-// 첫 화면의 찾기 칸 (2026-12-12, 사용자 "첫 화면은 브라우저 검색창"): 입력한 글로 내 것(파일 · 대화 · 결과물 · 스크랩 · 작업 결과물)을
+// 첫 화면의 찾기 칸 (2026-12-12, 사용자 "첫 화면은 브라우저 검색창"): 입력한 글로 내 것(파일 · 대화 · 결과물 · 스크랩)을
 // 바로 찾아 종류마다 보인다 (GET api/find, AI 없음). 주소처럼 보이면 서버 브라우저로 열기, 찾은 것은 Moda에게 정리 맡기기.
-// Enter는 웹에서 찾기(/admin/find)라 맡길 일은 맨 위의 "Moda에게 맡기기"로 대화를 연다 (2026-12-12 찾기 W3)
 export function HomeFind({ q }: { q: string }) {
   const found = useLiveValue<FindResult>(
     `find:${q}`,

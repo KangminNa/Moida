@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { type Actor, BaseService, Forbidden, type Sql, SystemActor } from '../../platform';
+import { type Actor, BaseService, type Sql, SystemActor } from '../../platform';
 import { ChatRepository } from '../chat/chat.repository';
 import type { ChatReviewVerdict } from '../chat/chat.view';
 import { ChatResult } from '../chat/chat-result.policy';

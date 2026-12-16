@@ -51,11 +51,6 @@ const REGISTRIES = {
   },
   RoomImages: { register: ['provides', 'room-images'], keep: ['asks', 'room-images'] },
   ServiceKeys: { register: ['provides', 'service-keys'], actorFor: ['asks', 'service-keys'] },
-  ToolTextTrials: {
-    register: ['provides', 'tool-texts'],
-    current: ['asks', 'tool-texts'],
-    activate: ['asks', 'tool-texts'],
-  },
   SettingKinds: {
     register: ['provides', 'settings'],
     of: ['asks', 'settings'],

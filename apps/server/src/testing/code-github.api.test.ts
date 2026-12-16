@@ -855,15 +855,13 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
     assert.equal(archived.body.code, 'rule_violation');
   });
 
-  test('code_analyze (G4): 승인 없이 읽기만 하는 코드 작업(저장소 전체 · code.read · room_id)을 바로 열고, 같은 요청은 하나', async () => {
+  test('code_analyze (G4): 승인 없이 읽기만 하는 코드 작업(저장소 전체 · code.read)을 바로 열고, 같은 요청은 하나', async () => {
     const repo = await newRepo();
     const { token, taskId } = await partnerToken();
-    const roomId = randomUUID();
     const args = {
       request_id: `analyze-${randomUUID().slice(0, 8)}`,
       repo_id: repo.id,
       question: '예약 화면을 더하려면 어디를 고치나',
-      room_id: roomId,
     };
     const opened = await tool(token, 'code_analyze', args);
     assert.equal(opened.ok, true, JSON.stringify(opened.body));
@@ -877,7 +875,6 @@ describe('코드 작업 열기 (2026-11-15 C): 에이전트의 요청 → 승인
     assert.equal(task?.kind, 'code');
     const code = task?.payload.code as Json;
     assert.deepEqual([code.read, code.paths], [true, ['.']]);
-    assert.equal(task?.payload.room_id, roomId);
     // 부른 일 아래에 붙고 그 일은 분석을 기다린다 (parentWaits 2026-12-07): 분석이 끝나면 깨어 결과를 받는다
     const [child] = await api.service(Database).sql<{ id: string; parent_id: string | null }[]>`
       SELECT id, parent_id FROM task.tasks WHERE request_id = ${String(opened.body.request_id)}`;
@@ -1065,7 +1062,7 @@ describe('GitHub 토큰은 MCP 목록 한 곳에 (M1, 플러그인 API 0.30)', (
     const code = plugins.find((p) => p.name === 'code-github') as Json;
     assert.deepEqual(
       (code.settings as Json[]).map((s) => s.key),
-      ['apiUrl', 'reviewRounds'],
+      ['apiUrl'],
       'code-github에는 토큰 칸이 없다',
     );
 

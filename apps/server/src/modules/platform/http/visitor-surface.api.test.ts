@@ -11,7 +11,6 @@ import { ApiClient } from '../../../testing/api-client';
 const VISITOR_GET: Readonly<Record<string, number>> = {
   // 방문자에게 열림: 사이트 정보, 설치 상태, 로그인 방법, 상태 확인
   'GET /api/auth/methods': 200,
-  'GET /api/calendar/feed/:file': 404,
   'GET /api/drive': 403,
   'GET /api/drive/files/:id': 403,
   'GET /api/drive/files/:id/content': 403,
@@ -20,12 +19,10 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/drive/shares': 403,
   'GET /api/drive/shares/open/:token': 404,
   'GET /api/drive/trash': 403,
-  'GET /api/error-marks': 403,
   'GET /api/find': 400,
   'GET /api/health': 200,
   'GET /api/install': 200,
   // 기능 패키지의 입구: 없는 패키지 · 경로는 404, 동작마다 권한은 패키지의 allow (package.api.test.ts)
-  'GET /api/outside-agents': 403,
   'GET /api/p/:plugin/*rest': 404,
   'GET /api/plugins': 200,
   'GET /api/space': 200,
@@ -36,14 +33,7 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /.well-known/oauth-authorization-server': 200,
   'GET /.well-known/oauth-protected-resource': 200,
   'GET /.well-known/oauth-protected-resource/mcp': 200,
-  'GET /api/web-finds': 403,
-  'GET /api/web-finds/:id': 403,
   'GET /oauth/authorize': 400,
-  // Penpot 로그인 (작업장 W2c, OIDC 제공자): 안내 문서 · 공개 키는 누구나, 승인 요청은 입력 검사가 먼저라 400, userinfo는 토큰 없이 401
-  'GET /oidc/.well-known/openid-configuration': 200,
-  'GET /oidc/jwks': 200,
-  'GET /oidc/authorize': 400,
-  'GET /oidc/userinfo': 401,
   'GET /mcp': 401,
   // 로그인 흐름: 없는 방법은 404, 돌아오는 주소는 확인값이 없으면 400
   'GET /api/auth/links/:method/start': 404,
@@ -80,13 +70,8 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   // API 커넥터의 OAuth 돌아오는 곳 (2026-11-29): 같은 규칙
   'GET /api/api-connectors/oauth/callback': 403,
   'GET /api/external-tools/presets': 403,
-  // 캘린더 (C1, 2026-12-11): 기간 없이 부르면 입력 검사가 먼저
-  'GET /api/calendar': 400,
-  'GET /api/calendar/settings': 403,
-  'GET /api/golden': 403,
   'GET /api/notice-settings': 403,
   'GET /api/notifications': 403,
-  'GET /api/oidc-status': 403,
   'GET /api/outputs': 403,
   'GET /api/outputs/download': 403,
   'GET /api/outputs/:id/file': 403,
@@ -99,7 +84,6 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/projects': 403,
   'GET /api/projects/:id': 403,
   // 프로젝트의 자동화 · 개요 (작업장.md 17.4 C): 관리자만
-  'GET /api/projects/:id/activity': 403,
   'GET /api/projects/:id/automations': 403,
   'GET /api/projects/:id/overview': 403,
   // 일감 (docs/운영.md 13.3 P3): 관리자만
@@ -123,47 +107,13 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/link-preview/image': 400,
   'GET /api/security/events': 403,
   'GET /api/schedules': 403,
-  // 캘린더 (2026-11-27): 기간(from · to)이 없으면 입력 검사가 먼저 400. 기간이 있으면 관리자만 (schedule.api.test)
   'GET /api/skills/:file': 403,
   'GET /api/stream': 403,
   'GET /api/tasks': 403,
   'GET /api/tasks/:id': 403,
   'GET /api/usage': 403,
   'GET /api/usage/chats/:id': 403,
-  // 설정 견주기 (docs/운영.md 13.5 P7): 관리자만
-  'GET /api/config-trials': 403,
-  // 작업장 (Moida 4, docs/작업장.md 12.4 · 12.5): 관리자 · 에이전트만 쓰는 길이라 방문자는 403 (회원을 없앤 2026-12-09부터)
-  'GET /api/rooms': 403,
-  'GET /api/rooms/:id': 403,
-  // 콘솔 K1의 프로젝트 작업공간: projectId 없이 부르면 입력 검사(400)가 먼저다
-  'GET /api/rooms/board': 400,
-  'GET /api/rooms/:id/board': 403,
-  'GET /api/rooms/:id/penpot': 403,
-  'GET /api/rooms/:id/penpot/files': 403,
-  'GET /api/rooms/:id/penpot/people': 403,
-  'GET /api/rooms/:id/brief': 403,
-  'GET /api/penpot-settings': 403,
-  'GET /api/room-items/:id': 403,
-  'GET /api/room-versions/download': 403,
-  'GET /api/room-versions/:id/file': 403,
-  'GET /api/room-versions/:id/export': 403,
-  'GET /api/rooms/:id/export': 403,
-  'GET /api/rooms/:id/card-templates': 403,
-  'GET /api/rooms/:id/handoffs': 403,
-  'GET /api/rooms/:id/templates': 403,
-  'GET /api/templates': 403,
-  'GET /api/templates/:id': 403,
-  // Penpot 사본 파일 · 바깥 연결 키 · 설계서 (2026-12-06 ~ 08): 주인만, 바깥 요청은 키 서명만
-  'GET /api/design-files': 403,
-  'GET /api/design-files/:id/open': 403,
-  'GET /api/ext/v1/runs/:id': 401,
-  'GET /api/projects/:id/service-keys': 403,
-  'GET /api/projects/:id/runs': 403,
-  'GET /api/project-runs/:id': 403,
-  'GET /api/projects/:id/tools': 403,
-  'GET /api/projects/:id/tools/:toolId': 400,
-  'GET /api/service-keys/:id/runs': 403,
-  'GET /api/service-keys/:id/secrets': 403,
+  // 설계서 (2026-12-08): 주인만
   'GET /api/work-items/:id/specs': 403,
 };
 

@@ -76,7 +76,7 @@ export class CodexCli implements AiTool {
   private browser: BrowserMcp | null = null;
   /** 칸의 테스트 브라우저 (Moida 2 S3, 켠 칸에서만) */
   private devtools: DevtoolsMcp | null = null;
-  /** 셸을 여는가: 코드 러너 칸의 자리에서 하는 일(코드 · 만들기)만 */
+  /** 셸을 여는가: 코드 러너 칸의 자리에서 하는 일(코드)만 */
   private shell = false;
   /** 이 일에 붙인 외부 도구 (2차 7단계). MCP가 붙는 일이고 셸이 없을 때만 */
   private tools: readonly ExternalMcp[] = [];

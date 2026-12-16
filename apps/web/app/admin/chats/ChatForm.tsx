@@ -33,8 +33,6 @@ export type ChatMessageBody = {
         url: string;
         area?: { x: number; y: number; w: number; h: number };
       }
-    // 이 파일 (U4c): Penpot 화면이 보낼 때 붙인다. id는 디자인 작업의 Penpot 결과물
-    | { kind: 'design'; id: string }
   )[];
 };
 

@@ -20,7 +20,6 @@ export type ProjectChanges = {
   stack: string[];
   commands: Record<string, string>;
   deploy?: string;
-  selfFix?: boolean;
 };
 
 /** "이름: 명령" 줄들 → { 이름: 명령 }. 이름 없는 줄 · 빈 줄은 뺀다 */
@@ -63,12 +62,11 @@ export function ProjectForm({
   );
   const [deploy, setDeploy] = useState<string>(project.deploy);
   const [map, setMap] = useState(project.map);
-  const [selfFix, setSelfFix] = useState(project.selfFix);
 
   function submit(event: FormEvent) {
     event.preventDefault();
     onSubmit({
-      ...(repo ? { name: name.trim(), deploy, selfFix } : {}),
+      ...(repo ? { name: name.trim(), deploy } : {}),
       description: description.trim(),
       map,
       stack: stack
@@ -143,18 +141,6 @@ export function ProjectForm({
               </option>
             ))}
           </select>
-        </div>
-      )}
-      {repo && (
-        <div className="field">
-          <label className="row">
-            <input type="checkbox" checked={selfFix} onChange={() => setSelfFix(!selfFix)} />
-            Moida 고치기
-          </label>
-          <small className="note">
-            모인 오류를 Moda가 이 저장소에 PR로 고쳐요. 하루 3개까지, 머지 · 배포는 직접. Moida
-            저장소 프로젝트 하나에만
-          </small>
         </div>
       )}
       <div className="field">

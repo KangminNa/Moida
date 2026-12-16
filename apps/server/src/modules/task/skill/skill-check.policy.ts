@@ -3,7 +3,7 @@ import { SkillFiles } from './skill-files';
 // 시범 전 시험 (Moda 2 S4c 나머지, docs/운영.md 5.2의 5): 서버 검사를 지난 스킬 제안은 시범 · 반영 전에 검토 에이전트가
 // 바뀐 줄을 판정한다 (지시문 틀 skill-check, 검토 루프의 판정 JSON과 같은 모양). 통과면 시범(있는 스킬) · 반영(새 스킬),
 // 아니면 제안을 버린다. 스킬의 테스트(evals.yaml, 5.1)가 있으면 그 기준으로 본다 (옛 references/evals.md도 읽는다).
-// 통과한 있는 스킬은 그 역할의 골든 과제로 한 번 더 잰다 (SkillTrial, 5.2의 5). 상태 없음
+// 상태 없음
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 규칙 한 곳. SkillPilotService가 쓴다
 export class SkillCheck {
   static readonly PREFIX = 'skill-check:';

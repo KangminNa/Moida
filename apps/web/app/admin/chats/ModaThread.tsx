@@ -27,12 +27,11 @@ type Focus =
 // 대화들이다. 서버는 그대로다 (대화는 chats.project_id로 프로젝트를 가리키고 여러 대화가 함께 돈다, GET api/chats).
 // 그 프로젝트의 최근 대화가 아래에 펼쳐지고 나머지는 구분선("── 이름 ──"). 입력은 늘 그 프로젝트로 가고,
 // "이 프로젝트에서 새 대화"를 누르면 같은 프로젝트에 대화가 하나 더 생긴다 (앞의 대화는 계속 돈다).
-// "새 프로젝트"로 보내면 서버가 프로젝트를 열어 묶는다 (ProjectStart). 브라우저 · Penpot 화면의 오른쪽 칸도 이 화면이고(address=false),
+// "새 프로젝트"로 보내면 서버가 프로젝트를 열어 묶는다 (ProjectStart). 브라우저 화면의 오른쪽 칸도 이 화면이고(address=false),
 // 그 좁은 칸에서는 프로젝트 줄 대신 고르기 한 칸이다 (prepare로 참조를 붙인다).
 export function ModaThread({
   initial,
   draft,
-  roomId = null,
   projectId = null,
   address = true,
   prepare,
@@ -42,7 +41,6 @@ export function ModaThread({
   /** 펼칠 대화. 없으면(undefined) 가장 최근 프로젝트의 최근 대화, null이면 새 프로젝트부터 */
   initial?: string | null;
   draft?: { text: string; refs: readonly DraftRef[] };
-  roomId?: string | null;
   /** 이 프로젝트를 골라 연다 (/admin?project=) */
   projectId?: string | null;
   /** 고른 대화를 주소(/admin/chats/<id>)에도 남긴다. 다른 화면의 오른쪽 칸이면 false */
@@ -63,9 +61,9 @@ export function ModaThread({
         ? {
             kind: 'project',
             key: projectId,
-            chat: initial === null || draft || roomId ? null : undefined,
+            chat: initial === null || draft ? null : undefined,
           }
-        : initial === null || roomId || draft
+        : initial === null || draft
           ? { kind: 'new' }
           : undefined,
   );
@@ -191,9 +189,8 @@ export function ModaThread({
             />
           ) : (
             <ChatNewPanel
-              key={`${draft?.text ?? ''}|${roomId}|${newIn}`}
+              key={`${draft?.text ?? ''}|${newIn}`}
               draft={draft}
-              roomId={roomId}
               projectId={shown.kind === 'new' ? null : newIn}
               prepare={prepare}
               chips={chips}

@@ -179,30 +179,7 @@ describe('에이전트를 러너에 묶기', () => {
     assert.equal(
       bound.runnerId,
       runnerIds.mine,
-      'make · code 권한이 있어도 묶인다 (모든 에이전트가 같은 권한)',
-    );
-  });
-
-  test('묶인 에이전트의 만들기(make) 일은 칸 러너가 빌리고, 다른 일은 묶인 러너만 빌린다 (2026-11-21)', async () => {
-    const slot = await api.codeRunner('7');
-    const a = await agent('묶인 에이전트', { runnerId: runnerIds.mine });
-    const general = await task(a.id);
-    const made = await task(a.id, { kind: 'make', instruction: '발표 슬라이드 세 장' });
-
-    assert.deepEqual(
-      await jobs(tokens.server as string),
-      [],
-      '다른 러너는 어느 일도 빌리지 않는다',
-    );
-    assert.deepEqual(
-      (await jobs(slot)).map((j) => j.task.id),
-      [made.id],
-      '칸은 묶임과 상관없이 칸의 일만',
-    );
-    assert.deepEqual(
-      (await jobs(tokens.mine as string)).map((j) => j.task.id),
-      [general.id],
-      '묶인 러너는 칸의 일을 빌리지 않는다',
+      'code 권한이 있어도 묶인다 (모든 에이전트가 같은 권한)',
     );
   });
 });

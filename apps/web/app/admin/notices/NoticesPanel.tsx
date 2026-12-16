@@ -4,7 +4,6 @@ import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { useLiveValue } from '../../_lib/use-live';
 import type { NoticeSettings } from '../../_platform/types';
-import { CalendarNoticePanel } from './CalendarNoticePanel';
 import { NoticeForm, type NoticeSettingsBody } from './NoticeForm';
 import { PushBox } from './PushBox';
 
@@ -49,7 +48,6 @@ export function NoticesPanel() {
           onSubmit={submit}
         />
       )}
-      <CalendarNoticePanel />
     </>
   );
 }

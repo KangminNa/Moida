@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { BaseHandler, type DomainEvent, SystemActor } from '../../platform';
 import { SubtaskService } from './subtask.service';
-import { Task } from './task';
 import { TaskStates } from './task-states.policy';
 
 // 작업이 끝날 때마다(task.task.changed) 그것이 하위 작업이면 위 작업을 깨울지 본다.

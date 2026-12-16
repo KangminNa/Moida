@@ -30,7 +30,6 @@ import { ChatContinueHandler } from './chat/chat-continue.handler';
 import { ChatFindQuery } from './chat/chat-find.query';
 import { ChatResultHandler } from './chat/chat-result.handler';
 import { ChatUpdateHandler } from './chat/chat-update.handler';
-import { ConfigTrialQuery } from './config-trial/config-trial.query';
 import { ExternalToolController } from './external-tool/external-tool.api';
 import { ExternalToolQuery } from './external-tool/external-tool.query';
 import { ExternalToolService } from './external-tool/external-tool.service';
@@ -48,9 +47,6 @@ import { OutputQuery } from './output/output.query';
 import { OutputService } from './output/output.service';
 import { OutputFindQuery } from './output/output-find.query';
 import { OutputPurgeJob } from './output/output-purge.job';
-import { OutsideAgentController } from './outside-agent/outside-agent.api';
-import { OutsideAgentQuery } from './outside-agent/outside-agent.query';
-import { OutsideAgentService } from './outside-agent/outside-agent.service';
 import { ProjectQuery } from './project/project.query';
 import { RunnerController } from './runner/runner.api';
 import { RunnerQuery } from './runner/runner.query';
@@ -75,13 +71,11 @@ import { TaskQuery } from './task/task.query';
 import { TaskService } from './task/task.service';
 import { TaskPlanService } from './task/task-plan.service';
 import { TaskRequestedHandler } from './task/task-requested.handler';
-import { TaskRoomQuery } from './task/task-room.query';
 import { TaskTrashService } from './task/task-trash.service';
 import events from './task.events.json';
 import { TaskCapabilities } from './task-capabilities';
 import { TaskChats } from './task-chats';
 import { TaskConnectors } from './task-connectors';
-import { TaskGolden } from './task-golden';
 import { TaskHooks } from './task-hooks';
 import { TaskJobs } from './task-jobs';
 import { TaskLessons } from './task-lessons';
@@ -89,13 +83,10 @@ import { TaskNotices } from './task-notices';
 import { TaskOutputs } from './task-outputs';
 import { TaskProfile } from './task-profile';
 import { TaskProjects } from './task-projects';
-import { TaskSelfFix } from './task-self-fix';
-import { TaskServices } from './task-services';
 import { TaskSettings } from './task-settings';
 import { TaskSkills } from './task-skills';
 import { TaskSources } from './task-sources';
 import { TaskTools } from './task-tools';
-import { TaskTrials } from './task-trials';
 import { TaskWorkItems } from './task-work-items';
 import { AiPriceController } from './usage/ai-price.api';
 import { AiPriceService } from './usage/ai-price.service';
@@ -104,9 +95,6 @@ import { UsageQuery } from './usage/usage.query';
 import { VerdictHandler } from './verdict/verdict.handler';
 import { VerdictService } from './verdict/verdict.service';
 import { LinkPreviewController } from './web/link-preview.api';
-import { WebFindController } from './web-find/web-find.api';
-import { WebFindQuery } from './web-find/web-find.query';
-import { WebFindService } from './web-find/web-find.service';
 
 // 에이전트가 일하고 주인이 결재하는 구조: 에이전트(대표 · 역할 에이전트), 스케줄, 목표, 작업(실행 기록 · 위임), 결재. platform에만 의존한다.
 // 결재 뒤 실행은 대상을 가진 모듈이 이벤트로 한다. task.approval.granted를 받는 모듈이 expect도 적는다 (지금은 blog).
@@ -118,14 +106,8 @@ import { WebFindService } from './web-find/web-find.service';
     TaskSettings,
     AgentQuery,
     AgentService,
-    // 바깥 에이전트 (2026-12-11 O1): 다른 회사의 에이전트에게 닿는 길
-    OutsideAgentQuery,
-    OutsideAgentService,
-    WebFindQuery,
-    WebFindService,
     TaskQuery,
     MaterialReachQuery,
-    TaskRoomQuery,
     TaskService,
     TaskPlanService,
     TaskTrashService,
@@ -156,14 +138,8 @@ import { WebFindService } from './web-find/web-find.service';
     ...TaskCapabilities.PROVIDERS,
     // 나에 대한 기록 (Moida 2 S4b). 잇기는 TaskProfile
     ...TaskProfile.PROVIDERS,
-    // 골든 과제 (Moda 2 S4a). 잇기는 TaskGolden
-    ...TaskGolden.PROVIDERS,
-    // 설정 견주기 (P7). 잇기는 TaskTrials
-    ...TaskTrials.PROVIDERS,
     // 프로젝트 (docs/운영.md 13.2, P1). 잇기는 TaskProjects
     ...TaskProjects.PROVIDERS,
-    // Moida 고치기 (2026-12-12). 잇기는 TaskSelfFix
-    ...TaskSelfFix.PROVIDERS,
     // 일감 (docs/운영.md 13.3, P3). 잇기는 TaskWorkItems
     ...TaskWorkItems.PROVIDERS,
     // 에이전트 훅 (docs/운영.md D28 · 13.5 P5). 잇기는 TaskHooks
@@ -213,8 +189,6 @@ import { WebFindService } from './web-find/web-find.service';
   ],
   controllers: [
     AgentController,
-    OutsideAgentController,
-    WebFindController,
     TaskController,
     ApprovalController,
     UsageController,
@@ -224,13 +198,10 @@ import { WebFindService } from './web-find/web-find.service';
     RunnerController,
     ...TaskSkills.CONTROLLERS,
     ...TaskProfile.CONTROLLERS,
-    ...TaskGolden.CONTROLLERS,
-    ...TaskTrials.CONTROLLERS,
     ...TaskProjects.CONTROLLERS,
     ...TaskWorkItems.CONTROLLERS,
     ...TaskHooks.CONTROLLERS,
     ...TaskOutputs.CONTROLLERS,
-    ...TaskServices.CONTROLLERS,
     ChatController,
     ExternalToolController,
     ExternalToolOAuthController,
@@ -242,9 +213,7 @@ import { WebFindService } from './web-find/web-find.service';
   exports: [
     TaskTools,
     TaskQuery,
-    TaskRoomQuery,
     HookService,
-    ConfigTrialQuery,
     ProjectQuery,
     OutputQuery,
     ...TaskCapabilities.EXPORTS,

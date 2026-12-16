@@ -8,7 +8,7 @@ import type { StageCheck } from './stage-check';
 
 /**
  * AI 앞뒤에 하네스가 하는 일 (JobRun이 AI 앞뒤에서 부르고, 그동안에도 보고 고리를 돌려 임대를 늘리고 취소를 듣는다).
- * 코드 러너 칸에서 저장소를 고치는 일은 CodeStage, 파일을 만드는 일은 MakeStage, 서버 브라우저로 하는 일은 BrowseStage
+ * 코드 러너 칸에서 저장소를 고치는 일은 CodeStage, 서버 브라우저로 하는 일은 BrowseStage
  */
 export interface SandboxStage {
   /** AI CLI의 자리를 만들 곳 (prepare 뒤) */
@@ -17,7 +17,7 @@ export interface SandboxStage {
   readonly unreachable: boolean;
   /** 결과물을 올린 뒤 결재를 올릴 차례인가 (JobRun이 requestApproval을 부른다) */
   readonly awaitsApproval: boolean;
-  /** 올린 결과물이 하나도 없으면 실패인가 (만들기 작업) */
+  /** 올린 결과물이 하나도 없으면 실패인가 (지금은 그런 단계가 없다) */
   readonly needsOutputs: boolean;
   /** AI에게 줄 일: 이 단계가 아는 단락(저장소 · 재료)을 지시문 틀로 채워 더한다 */
   aiJob(prompts: PromptPack): Job;

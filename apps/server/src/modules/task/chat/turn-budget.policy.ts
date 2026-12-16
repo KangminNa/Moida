@@ -90,7 +90,7 @@ export class TurnBudget {
   /** 맡을 러너 없이 오래 기다린 일의 까닭 (일의 종류마다 필요한 러너) */
   static stuckLine(kind: string): string {
     const why =
-      kind === 'code' || kind === 'make'
+      kind === 'code'
         ? '코드 칸이 꺼져 있어요'
         : kind === 'browse'
           ? '서버 브라우저가 꺼져 있어요'

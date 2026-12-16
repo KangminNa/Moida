@@ -1,6 +1,5 @@
 import { getTableConfig, type PgTable } from 'drizzle-orm/pg-core';
 import type { ProjectHere, ProjectLinked } from '../directory/project-repos';
-import type { RoomImage, RoomImageKept } from '../directory/room-images';
 import type { LeasedWork } from '../plugin/leases';
 import type { PluginSource } from '../plugin/plugin-sources';
 import type { Actor } from './actor';
@@ -74,21 +73,8 @@ type ApprovalPort = (
   handedOver: string | null,
 ) => Promise<number>;
 
-/** 결재 돌려보내기 (플러그인 API 0.31): 부르는 쪽의 연결(트랜잭션)에 묶인 PluginApprovals.sendBack */
-type SendBackPort = (
-  spaceId: string,
-  targetKind: string,
-  targetId: string,
-  action: string,
-  deciderId: string,
-  note: string,
-) => Promise<number>;
-
 /** 출처 장부에 남기기 (플러그인 API 0.25): 부른 사람(작업 토큰)과 연결에 묶인 PluginSources.note */
 type SourcePort = (source: PluginSource) => Promise<void>;
-
-/** 일의 작업에 그림 남기기 (플러그인 API 0.32): 부른 사람에 묶인 RoomImages.keep */
-type ImagePort = (image: RoomImage) => Promise<RoomImageKept | null>;
 
 /** 프로젝트의 저장소 (플러그인 API 0.35): 부른 사람에 묶인 ProjectRepos.here, 쓰기면 트랜잭션에 묶인 link */
 export interface ProjectRepoPort {
@@ -131,10 +117,6 @@ export class Work extends TableWriter {
     private readonly approvals: ApprovalPort | null = null,
     /** 출처 장부 (플러그인 API 0.25, uses의 source). 허락받지 않았으면 null */
     private readonly sources: SourcePort | null = null,
-    /** 결재 돌려보내기 (플러그인 API 0.31). 쓰기 동작에서만 */
-    private readonly sendBacks: SendBackPort | null = null,
-    /** 일의 작업에 그림 남기기 (플러그인 API 0.32). 읽기 동작에서만 (파일 저장이 트랜잭션 밖이어야 해서) */
-    private readonly images: ImagePort | null = null,
     /** 프로젝트의 저장소 (플러그인 API 0.35, uses의 project:repo). 허락받지 않았으면 null */
     private readonly projects: ProjectRepoPort | null = null,
   ) {
@@ -149,16 +131,6 @@ export class Work extends TableWriter {
   noteSource(source: PluginSource): Promise<void> {
     if (!this.sources) throw new Error('출처 장부를 쓰려면 목록 파일의 uses에 source를 적어요');
     return this.sources(source);
-  }
-
-  /**
-   * 에이전트가 지금 하는 일이 가리키는 작업에 그림 하나를 파일 결과물로 남긴다 (플러그인 API 0.32, 2026-12-06 G2):
-   * 읽기 동작에서만 (파일 저장 · 짧은 트랜잭션은 작업을 가진 모듈이 연다). 같은 requestId는 한 번만.
-   * 일에 작업이 없거나 작업 토큰이 아니면 그 모듈의 오류(422 no_room · 403), 작업을 가진 모듈이 없으면 null
-   */
-  keepImage(image: RoomImage): Promise<RoomImageKept | null> {
-    if (!this.images) throw new Error('그림 남기기는 읽기 동작에서만 불러요');
-    return this.images(image);
   }
 
   /**
@@ -199,23 +171,6 @@ export class Work extends TableWriter {
   ): Promise<number> {
     if (!this.approvals) throw new Error('결재 거두기는 쓰기 동작에서만 불러요');
     return this.approvals(spaceId, targetKind, targetId, handedOver);
-  }
-
-  /**
-   * 그 대상 · 동작의 기다리는 결재를 수정 요청으로 돌려보낸다 (플러그인 API 0.31, 2026-12-06 K3b-2): 이 일과 같은 트랜잭션에서.
-   * 결재를 올린 작업이 고칠 말(note)을 받아 다시 대기열로 간다. 사람의 결정이 아니라 agent_decided로 남는다.
-   * 돌려보낸 수 (기다리는 결재가 없으면 0). 승인 · 실행은 이 길로 하지 못한다 (code-github의 PR 검토)
-   */
-  sendBackApprovals(
-    spaceId: string,
-    targetKind: string,
-    targetId: string,
-    action: string,
-    deciderId: string,
-    note: string,
-  ): Promise<number> {
-    if (!this.sendBacks) throw new Error('결재 돌려보내기는 쓰기 동작에서만 불러요');
-    return this.sendBacks(spaceId, targetKind, targetId, action, deciderId, note);
   }
 
   /** 요청자(러너)가 지금 임대를 쥔 일. 쥐고 있지 않으면 코어가 거절한다 (RuleViolation · NotFound) */

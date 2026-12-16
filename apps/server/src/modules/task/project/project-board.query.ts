@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, Database } from '../../platform';
-import { Task } from '../task/task';
 import { TaskStates } from '../task/task-states.policy';
 import type { ProjectRow, ScheduleRow } from '../task.tables';
 import type { ProjectIdInput } from './project.input';

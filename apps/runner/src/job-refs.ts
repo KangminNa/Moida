@@ -43,8 +43,6 @@ class JobRef {
     readonly image: boolean,
     /** kind screen만: 관리자가 끌어 가리킨 영역의 글 (화면 비율, 콘솔 U4b). 없으면 null */
     readonly area: string | null = null,
-    /** kind design만: 그 결과물의 디자인 작업 id (콘솔 U4c) */
-    readonly room: string | null = null,
   ) {}
 
   /** 가리킨 영역 → "왼쪽 10% · 위 25% · 폭 50% · 높이 12%". 모양이 틀리면 null (좌표만 온다, 그림은 없다) */
@@ -72,36 +70,25 @@ class JobRef {
       url,
       kind === 'output' && id !== null && raw.flag('image'),
       kind === 'screen' ? JobRef.areaOf(raw) : null,
-      kind === 'design' ? JobRef.roomOf(raw) : null,
     );
   }
 
-  /** 이 파일의 작업 id (uuid가 아니면 null) */
-  private static roomOf(raw: Json): string | null {
-    const room = raw.optionalText('room');
-    return room !== null && JobRef.UUID.test(room) ? room : null;
-  }
-
   /**
-   * 지시문의 한 줄 (틀 ref). 어떤 도구로 읽는지는 종류로 고른다. filesHere: 결과물을 inputs/에 받아 둔 일(만들기).
+   * 지시문의 한 줄 (틀 ref). 어떤 도구로 읽는지는 종류로 고른다.
    * photos: 사진을 받은 일이면 그 사진 자리 (칸의 일 · 사진이 없는 일은 null: 결과물 줄 그대로)
    */
-  line(prompts: PromptPack, filesHere: boolean, photos: RefPhotos | null): string {
+  line(prompts: PromptPack, photos: RefPhotos | null): string {
     const kind = this.kind;
-    const photo = this.image && !filesHere && photos !== null ? photos.fields(this.id ?? '') : null;
+    const photo = this.image && photos !== null ? photos.fields(this.id ?? '') : null;
     return prompts.fill('ref', {
       title: this.title || (this.url ?? this.id ?? ''),
       private: this.hidden,
       id: this.id ?? '',
       url: this.url ?? '',
-      file: kind === 'output' && filesHere,
-      handoff: kind === 'output' && !filesHere && photo === null,
+      handoff: kind === 'output' && photo === null,
       // 이 화면 (B3, 2026-12-05): 관리자가 보던 서버 브라우저의 탭. 브라우저 담당에게 넘기면 그 탭에서 이어 한다
       screen: kind === 'screen' && this.url !== null,
       area: this.area ?? '',
-      // 이 파일 (콘솔 U4c): 디자인 작업의 Penpot 결과물. 작업 도구로 그 작업에서 그린다
-      design: kind === 'design' && this.room !== null,
-      room: this.room ?? '',
       // 주소는 read_url로만 읽는다. 옛 대화의 "서버 브라우저로 열 주소"(browser: true)는 둘러보기와 함께 없앴다 (2026-12-06 B4)
       read: kind !== 'screen' && this.url !== null,
       ...photo,
@@ -109,9 +96,10 @@ class JobRef {
   }
 }
 
-// 관리자가 대화에 넣은 참조 (2026-11-15 B, payload.refs): 결과물 · 스크랩 · 페이지 · 주소 · 화면 · 디자인 파일.
+// 관리자가 대화에 넣은 참조 (2026-11-15 B, payload.refs): 결과물 · 스크랩 · 페이지 · 주소 · 화면.
+// 디자인 파일(Penpot) 참조는 2026-12-16에 작업장과 함께 지웠다.
 // 위키 · 세션 참조는 vault와 함께 없앴다 (2026-12-09). 주소는 AI가 read_url로 읽는다.
-// 결과물 파일은 칸의 만들기 일에서만 inputs/로 받아 둔다 (MakeStage). 그 밖의 일에서는 이름만 보인다
+// 결과물 파일은 이름만 보인다 (사진은 아래)
 // (비공개 참조는 위임으로 셸 있는 담당에게 넘기지 못한다: 서버의 TaskRefs.handOn).
 // 사진(image)은 칸 밖의 일이 work/photos/에 받아 AI CLI가 직접 본다 (JobPhotos, 대화에 사진 넣기 ②-b).
 // 모양이 틀린 줄은 버린다 (서버의 값이지만 지시문에 그대로 싣기 전에 한 번 더 거른다)
@@ -159,9 +147,9 @@ export class JobRefs {
     return this.received?.attached ?? [];
   }
 
-  /** 지시문 단락 (틀 refs). filesHere: 결과물을 inputs/에 받아 둔 일 (만들기: MakeStage가 재료와 함께 받는다) */
-  brief(prompts: PromptPack, filesHere: boolean): string {
-    const lines = this.refs.map((r) => r.line(prompts, filesHere, this.received));
+  /** 지시문 단락 (틀 refs) */
+  brief(prompts: PromptPack): string {
+    const lines = this.refs.map((r) => r.line(prompts, this.received));
     return prompts.fill('refs', { lines: lines.join('\n') });
   }
 }

@@ -25,7 +25,7 @@ let skills: string;
 const job = (more: object = {}): Job =>
   Job.from(
     Json.of({
-      task: { id: 'task-1', kind: 'room_review', title: '초안', payload: {} },
+      task: { id: 'task-1', kind: 'general', title: '초안', payload: {} },
       instruction: '글을 써 주세요',
       agent: { name: '글쓰기', role: '', tool: 'codex' },
       run_token: 'run-token-secret',

@@ -3,7 +3,6 @@ import { Decision } from '../decision/decision';
 import type { PlanUsageRow, TaskNew } from '../task.tables';
 import { PlanUsage } from '../usage/plan-usage';
 import { ReportedRunUsage } from '../usage/run-usage.input';
-import { MakeMaterials } from './make-materials';
 import { SubtaskOrder } from './subtask-order.input';
 import { SubtaskWait } from './subtask-wait.policy';
 
@@ -52,7 +51,7 @@ export class CreateTaskInput extends BaseRequest {
         kind: f.optionalText('kind', 100) ?? CreateTaskInput.GENERAL,
         title: CreateTaskInput.titleOf(f, instruction),
         instruction,
-        payload: CreateTaskInput.payloadOf(f, raw),
+        payload: { ...f.optionalRecord('payload') },
         target_kind: f.optionalText('targetKind', 40),
         target_id: CreateTaskInput.optionalUuid(f, raw, 'targetId'),
         base_version: f.optionalInteger('baseVersion', 0, VERSION_MAX),
@@ -72,16 +71,6 @@ export class CreateTaskInput extends BaseRequest {
       firstLine?.slice(0, CreateTaskInput.TITLE_MAX) ??
       f.text('title', CreateTaskInput.TITLE_MAX)
     );
-  }
-
-  /** payload에 재료(materials)를 make로 더한다. 재료를 적지 않았으면 payload 그대로 */
-  private static payloadOf(f: RequestFields, raw: unknown): Record<string, unknown> {
-    const payload = f.optionalRecord('payload');
-    const given = (raw as Record<string, unknown> | null | undefined)?.materials;
-    if (given === undefined || given === null) return { ...payload };
-    const m = f.nested('materials');
-    const outputs = m.optionalTextList('outputIds', MakeMaterials.MAX, 36) ?? [];
-    return { ...payload, make: { outputs } };
   }
 
   private static optionalUuid(f: RequestFields, raw: unknown, name: string): string | null {
@@ -154,8 +143,6 @@ export class NextJobsInput extends BaseRequest {
     readonly connectorCheck: boolean,
     /** 로컬(npm) 커넥터를 띄울 수 있는가 (내 컴퓨터 러너만 알린다, 검색 S8 (a)). 아니면 그 커넥터의 확인을 빌리지 않는다 */
     readonly localMcp: boolean,
-    /** 바깥 에이전트의 일(outside)을 할 수 있는가. 알리지 않으면 false: 할 줄 아는 러너에게만 (O1, 2026-12-11) */
-    readonly outside: boolean,
   ) {
     super();
   }
@@ -167,7 +154,6 @@ export class NextJobsInput extends BaseRequest {
       browser: this.browser,
       connectorCheck: this.connectorCheck,
       localMcp: this.localMcp,
-      outside: this.outside,
     };
   }
 
@@ -188,7 +174,6 @@ export class NextJobsInput extends BaseRequest {
           f.textMap('cli_versions', NextJobsInput.BUILD_MAX),
           told('connector_check') ? f.boolean('connector_check') : false,
           told('local_mcp') ? f.boolean('local_mcp') : false,
-          told('outside') ? f.boolean('outside') : false,
         ),
     );
   }

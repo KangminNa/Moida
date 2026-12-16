@@ -4,7 +4,6 @@ import {
   AgentActor,
   Database,
   EntityService,
-  Forbidden,
   Idempotency,
   SecretBox,
   type Sql,

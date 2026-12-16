@@ -44,8 +44,6 @@ export class SubtaskOrder extends BaseRequest {
     readonly brief: TaskBriefPayload | null,
     /** 이 일이 속한 일감 (P3, docs/운영.md 13.3): payload.work_item_id. 없으면 위 작업의 일감을 물려받는다 */
     readonly workItemId: string | null,
-    /** 이 일이 일할 작업장의 작업 (G3 2026-12-06): payload.room_id. 없으면 위 작업 · 대화의 작업을 물려받는다 (TaskRoomQuery.roomOf) */
-    readonly roomId: string | null,
     /** 설계의 단계 번호 (2026-12-08 설계 먼저, 1부터): 맨 위 일은 꼭 (DelegationPolicy.assertDesigned) */
     readonly step: number | null,
     /** 받은 모양 그대로 (after가 있으면 위 작업에 적어 두었다가 그대로 다시 읽는다, SubtaskOrder.saved) */
@@ -72,15 +70,6 @@ export class SubtaskOrder extends BaseRequest {
       ...target,
       refs: picked.includes(target.target_id) ? picked : [...picked, target.target_id],
     });
-  }
-
-  /**
-   * 이 화면 참조로도 채우지 못한 browse 일은 그 일의 작업(브라우저 작업, C)의 사이트로.
-   * 사이트가 없거나 대상을 고른 일은 그대로 (그 뒤 TaskKinds.assertTarget이 본다)
-   */
-  onRoomSite(siteId: string | null): SubtaskOrder {
-    if (siteId === null || this.fields.kind !== 'browse' || this.fields.target_kind) return this;
-    return SubtaskOrder.saved({ ...this.raw, target_kind: 'browser_site', target_id: siteId });
   }
 
   /**
@@ -132,7 +121,6 @@ export class SubtaskOrder extends BaseRequest {
       (raw as { verify?: unknown } | null)?.verify === undefined ? false : f.boolean('verify'),
       TaskBrief.read(f),
       f.optionalText('work_item_id', 36) === null ? null : f.uuid('work_item_id'),
-      f.optionalText('room_id', 36) === null ? null : f.uuid('room_id'),
       f.optionalInteger('step', 1, 99),
       (raw ?? {}) as Record<string, unknown>,
     );

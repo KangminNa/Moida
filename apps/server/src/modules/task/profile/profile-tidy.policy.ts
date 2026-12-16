@@ -1,4 +1,3 @@
-import { Task } from '../task/task';
 import { TaskStates } from '../task/task-states.policy';
 import type { ProfileNoteRow, TaskRow } from '../task.tables';
 

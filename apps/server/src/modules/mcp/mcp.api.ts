@@ -70,13 +70,11 @@ export class McpController {
       );
     }
     // 요청 로그에 부른 도구를 덧붙이고, 알 수 없는 오류는 요청 번호와 함께 서버 로그에 (리팩토링 6단계).
-    // 그 오류와 도구의 5xx는 오류 모으기에도 (2026-12-12)
     const traced = req as unknown as HttpRequest;
     await this.endpoint.handle(actor, siteUrl, req, res, req.body, {
       called: (what) => RequestTrace.note(traced, what),
       quiet: () => RequestTrace.quiet(traced),
       failed: (error) => RequestTrace.fail(traced, error),
-      troubled: (error) => RequestTrace.trouble(traced, error),
     });
   }
 }

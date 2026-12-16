@@ -22,7 +22,7 @@ import { TokenOnlySignin } from './token-only-signin';
 //     settings.json의 $이름은 환경 변수로 바뀐다 (작업 토큰 · 커넥터 머리글은 파일에 이름만 쓰고 값은 환경으로)
 //   - MCP: settings.json의 mcpServers(httpUrl · headers), --allowed-mcp-server-names로 그 이름만
 //   - 도구: --approval-mode yolo(묻지 않고 실행. 대화 없는 실행이라 물을 사람이 없다), tools.exclude로 셸 · web_fetch를 끈다.
-//     칸의 일(코드 · 만들기)만 셸을 연다 (칸이 벽, Codex와 같은 조건)
+//     칸의 일(코드)만 셸을 연다 (칸이 벽, Codex와 같은 조건)
 // 스킬은 지시문에 넣는다 (Codex와 같다). 사진은 아직 넘기지 않는다 (photos null: 지시문에 받지 못한 사진으로 적힌다).
 export class GeminiCli implements AiTool {
   static readonly TOOL = 'gemini';

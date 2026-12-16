@@ -2,7 +2,6 @@ import { Actor, Forbidden, RuleViolation } from '../../platform';
 import type { Agent } from '../agent/agent';
 import { ModelTier } from '../agent/model-tier.policy';
 import { TurnBrief } from '../chat/turn-brief.policy';
-import { OutsideRoute } from '../outside-agent/outside-route.policy';
 import type { TaskNew, TaskRow } from '../task.tables';
 import { CodeScope } from './code-scope';
 import { DelegationChain } from './delegation-chain.policy';
@@ -44,12 +43,10 @@ export class DelegationPolicy {
     );
   }
 
-  /** 이 권한을 가진 에이전트에게 맡길 수 있는 일의 종류 (팀원 정보의 kinds). outside는 바깥 에이전트에게만 (O1) */
+  /** 이 권한을 가진 에이전트에게 맡길 수 있는 일의 종류 (팀원 정보의 kinds) */
   static kindsFor(scopes: readonly string[]): readonly string[] {
-    return TaskKinds.DELEGABLE.filter(
-      (kind) =>
-        kind !== OutsideRoute.KIND &&
-        (TaskKinds.SCOPES[kind] ?? []).every((scope) => scopes.includes(scope)),
+    return TaskKinds.DELEGABLE.filter((kind) =>
+      (TaskKinds.SCOPES[kind] ?? []).every((scope) => scopes.includes(scope)),
     );
   }
 
@@ -200,8 +197,6 @@ export class DelegationPolicy {
         ...(order.verify ? { verify: true } : {}),
         // 일감 (P3): 고른 일감, 없으면 위 작업의 일감 (단계마다 맡긴 일이 일감을 가리킨다)
         ...DelegationPolicy.workItemOf(parent, order),
-        // 작업장의 작업 (G3): 고르면 그 작업의 도구(room · room_design_* …)가 이 일에 열린다. 없으면 위로 올라가 찾는다
-        ...(order.roomId ? { room_id: order.roomId } : {}),
         // 고른 모델 · 낮춘 모델: JobView가 팀원의 설정 대신 보내고, 이 일이 다시 맡기면 그 상한이 된다
         ...(model || engine
           ? { runtime: { ...(model ? { model } : {}), ...(engine ? { tool: engine } : {}) } }

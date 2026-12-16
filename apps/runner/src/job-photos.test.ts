@@ -175,8 +175,8 @@ describe('사진 받기', () => {
     });
   });
 
-  test('칸의 일은 받지 않는다: 만들기는 inputs/의 재료로, 코드 작업은 이름만', async () => {
-    for (const kind of ['make', 'code']) {
+  test('칸의 일은 받지 않는다: 코드 작업은 이름만', async () => {
+    for (const kind of ['code']) {
       const asked: string[] = [];
       const job = chatJob([photo(1, '사진')], kind);
       const workspace = await JobWorkspace.open(null, null, null, '');
@@ -189,7 +189,6 @@ describe('사진 받기', () => {
         await workspace.remove();
       }
     }
-    assert.match(chatJob([photo(1, '사진')], 'make').prompt(REPO_PROMPTS, false), /inputs\//);
   });
 
   test('사진을 보지 못하는 엔진이면 받지 않고 모두 받지 못한 사진으로 적는다', async () => {
@@ -228,33 +227,5 @@ describe('사진 받기', () => {
     assert.equal(JobPhotos.formatOf(Buffer.from('RIFF\0\0\0\0WEBPVP8 ')), 'webp');
     assert.equal(JobPhotos.formatOf(SVG), null);
     assert.equal(JobPhotos.formatOf(Buffer.alloc(0)), null);
-  });
-});
-
-describe('PR 검토의 시안 그림 (K3b-2)', () => {
-  const jobOfKind = (kind: string) =>
-    Job.from(
-      Json.of({
-        task: { id: 't', kind, title: '검토', payload: {} },
-        instruction: '검토해',
-        agent: { name: '코드 검토', role: '', tool: 'claude' },
-        work_item: {
-          id: 'w',
-          design_output_id: 'o1',
-          design_desktop_id: 'o2',
-          design_phone_id: 'o3',
-        },
-      }),
-    );
-
-  test('code_review는 일감이 고른 시안의 데스크톱 · 폰 그림을 사진으로 받고, 다른 일은 참조의 사진만', () => {
-    assert.deepEqual(
-      [...JobPhotos.wanted(jobOfKind('code_review'))],
-      [
-        ['o2', '시안 데스크톱'],
-        ['o3', '시안 폰'],
-      ],
-    );
-    assert.equal(JobPhotos.wanted(jobOfKind('general')).size, 0);
   });
 });

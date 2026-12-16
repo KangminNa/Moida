@@ -1,7 +1,5 @@
 import {
   type CodeMail,
-  type JobRooms,
-  NotFound,
   RuleViolation,
   type SettingChangeInput,
   type SettingShape,
@@ -56,8 +54,6 @@ export class ScheduleEdit {
     private readonly spaceId: string,
     /** 메일로 받기를 켤 때 메일을 보낼 수 있는지 본다 (2026-11-27) */
     private readonly mail: CodeMail,
-    /** 작업에 건 자동화(C)의 작업이 살아 있는지 · 그 프로젝트 (workshop이 등록) */
-    private readonly rooms: JobRooms,
   ) {}
 
   /** 새 스케줄 (아직 저장 전) */
@@ -106,18 +102,8 @@ export class ScheduleEdit {
     }
   }
 
-  /**
-   * 자동화를 건 곳 (C, docs/작업장.md 17장): 프로젝트는 보관하지 않은 것, 작업은 살아 있는 것.
-   * 작업만 보내면 그 작업의 프로젝트로 채우고, 둘 다 보내면 같아야 한다
-   */
+  /** 자동화를 건 곳 (C): 프로젝트는 보관하지 않은 것 */
   private async assertPlace(settings: Partial<Unchecked<ScheduleRow>>): Promise<void> {
-    if (settings.room_id) {
-      const room = await this.rooms.liveRoom(this.tx, this.spaceId, settings.room_id);
-      if (!room) throw new NotFound('작업을 찾을 수 없어요');
-      if (settings.project_id && room.projectId !== settings.project_id)
-        throw new RuleViolation('작업이 그 프로젝트에 있지 않아요').because('schedule_place');
-      settings.project_id = room.projectId;
-    }
     if (settings.project_id) {
       const project = await new ProjectRepository(this.tx).load(this.spaceId, settings.project_id);
       if (project.archived)

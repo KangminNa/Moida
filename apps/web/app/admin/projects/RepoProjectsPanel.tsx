@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState } from 'react';
 import { PROJECT_DEPLOY_LABELS } from '../../_task/labels';
 import { useProjects } from '../../_task/live';
-import { PROJECTS_HREF, ROOMS_HREF } from '../menu';
+import { PROJECTS_HREF } from '../menu';
 import { NewProjectPanel } from './NewProjectPanel';
 
 // 프로젝트 (docs/운영.md 13.2): 소프트웨어(저장소의 코드)를 프로젝트로 둔다. 콘솔의 첫 화면(/admin, K1)이다.
@@ -63,9 +63,6 @@ export function RepoProjectsPanel() {
           ))}
         </ul>
       )}
-      <p className="note">
-        프로젝트 없는 작업까지 모두 보려면 <Link href={ROOMS_HREF}>작업 목록</Link>
-      </p>
     </>
   );
 }

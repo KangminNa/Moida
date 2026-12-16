@@ -7,10 +7,9 @@ import { ChatDecisions, type Decision, decisionOf } from './ChatDecisions';
 import { ChatLiveDraft } from './ChatLiveDraft';
 import { ChatOutputs } from './ChatOutputs';
 import { RefChips } from './ChatRefs';
-import { fixLine, Process, Reply, Rounds, roomsOf, Status } from './ChatTurnParts';
+import { fixLine, Process, Reply, Rounds, Status } from './ChatTurnParts';
 import { LinkCards } from './LinkCards';
 import { ModaHead } from './ModaHead';
-import { OutputsToRoom } from './OutputsToRoom';
 import { groupRounds, looping } from './review-rounds';
 
 /**
@@ -39,7 +38,6 @@ const isBefore = (n: ChatNews, turns: readonly ChatTurn[]) =>
 // 결과물 중심 (O-3): 서버가 연 회차는 지시문 원문 대신 한 줄(note), 결과물을 내는 회차의 긴 답은 세 줄까지 접는다
 export function ChatTurns({
   chatId,
-  roomId,
   turns,
   usage,
   news,
@@ -61,8 +59,6 @@ export function ChatTurns({
   best?: number | null;
   /** 대화 id (회차의 결과 HTML 주소) */
   chatId: string;
-  /** 대화를 열 때 고른 작업 (작업장 W1c). 있으면 끝난 회차의 결과물을 그 작업에 올리는 단추 */
-  roomId: string | null;
   turns: readonly ChatTurn[];
   /** 회차마다 쓴 토큰 (O-1). 없는 회차는 아직 실행 기록이 없다 */
   usage: readonly ChatTurnUsage[];
@@ -183,13 +179,7 @@ export function ChatTurns({
                       fold={(want !== null && want !== 'answer') || last.outputs.length > 0}
                     />
                   )}
-                  <ChatOutputs
-                    outputs={last.outputs}
-                    rooms={g.rounds.length > 0 ? roomsOf(g) : last.rooms}
-                  />
-                  {roomId && last.status === 'done' && (
-                    <OutputsToRoom roomId={roomId} outputs={last.outputs.filter((o) => !o.shot)} />
-                  )}
+                  <ChatOutputs outputs={last.outputs} />
                   {/* 링크 미리보기는 그림 · 파일 아래에 (답의 글 → 결과물 → 참고한 곳) */}
                   {last.status === 'done' && last.reply?.trim() && <LinkCards text={last.reply} />}
                 </>

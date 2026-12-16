@@ -6,7 +6,7 @@
       "schemas": ["platform"],
       "registries": {
         "provides": ["settings"],
-        "asks": ["credentials", "leases", "plugin-approvals", "project-repos", "room-images"]
+        "asks": ["credentials", "leases", "plugin-approvals", "project-repos"]
       }
     },
     "account": {
@@ -14,7 +14,7 @@
       "schemas": ["account"],
       "registries": {
         "provides": ["settings", "site"],
-        "asks": ["service-keys", "site"]
+        "asks": []
       }
     },
     "vault": {
@@ -30,32 +30,14 @@
       "schemas": ["task"],
       "registries": {
         "provides": [
-          "calendar-feeds",
           "capabilities",
           "credentials",
           "leases",
           "plugin-approvals",
           "project-repos",
-          "service-keys",
           "settings"
         ],
-        "asks": ["capabilities", "job-rooms", "settings", "site", "tool-texts"]
-      }
-    },
-    "workshop": {
-      "dependsOn": ["platform", "task"],
-      "schemas": ["workshop"],
-      "registries": {
-        "provides": ["collab-docs", "job-rooms", "room-images"],
-        "asks": []
-      }
-    },
-    "calendar": {
-      "dependsOn": ["platform"],
-      "schemas": ["calendar"],
-      "registries": {
-        "provides": [],
-        "asks": ["calendar-feeds", "site"]
+        "asks": ["capabilities", "settings", "site"]
       }
     },
     "drive": {
@@ -67,10 +49,10 @@
       }
     },
     "mcp": {
-      "dependsOn": ["platform", "account", "vault", "task", "workshop", "calendar", "drive"],
+      "dependsOn": ["platform", "account", "vault", "task", "drive"],
       "schemas": ["mcp"],
       "registries": {
-        "provides": ["tool-texts"],
+        "provides": [],
         "asks": ["capabilities"]
       }
     }

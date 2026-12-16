@@ -53,9 +53,6 @@ type TrailEnd = { passed: boolean; stopped: string | null; best?: number | null 
 export type ReviewTrail = TrailEnd & { rounds: ReviewStage[][] };
 /** 회차(맨 위 작업 root)와 그 아래에서 기다리는 결재. held면 결과 카드를 기다린다 */
 export type ChatApprovalRow = Pick<ApprovalRow, 'id' | 'action'> & { root: string; held: boolean };
-/** 회차 아래 일이 연 작업 (workshop이 platform JobRooms로 준다, 2026-12-07) */
-type RoomLink = { link: string | null };
-export type ChatRoomRow = Record<'id' | 'name' | 'kind' | 'state', string> & RoomLink;
 /** 소식 한 줄과 남긴 에이전트의 이름 */
 export type ChatUpdateLine = ChatUpdateRow & { agent: string | null };
 /**
@@ -122,8 +119,6 @@ export class ChatView {
       deliver: r.deliver ?? null,
       /** 대화의 프로젝트 (task.projects, docs/운영.md 13.2). 없으면 null */
       projectId: r.project_id ?? null,
-      /** 작업장의 작업 (workshop.rooms, docs/작업장.md 12.6). 결과 카드의 "작업에 올리기". 없으면 null */
-      roomId: r.room_id ?? null,
       /** 대화의 모델 · 생각 강도 (2026-11-15 B). null이면 상대 에이전트의 설정 */
       model: r.model ?? null,
       effort: r.effort ?? null,
@@ -167,7 +162,6 @@ export class ChatTurnView {
     private readonly t: Readonly<ChatTurnTaskRow>,
     private readonly outputs: readonly ChatOutputRow[],
     private readonly approvals: readonly ChatApprovalRow[],
-    private readonly rooms: readonly ChatRoomRow[],
   ) {}
 
   toJSON() {
@@ -207,16 +201,12 @@ export class ChatTurnView {
       drafts: turnPartOf<TurnDrafts>(chat?.drafts, 'drafts'),
       /** 대표가 물은 프로젝트로 열기 (2026-12-09, MCP project_offer). 묻지 않았으면 null. 여는 것은 관리자 */
       projectOffer: turnPartOf<ProjectOffer>(chat?.projectOffer, 'lanes'),
-      /** 대표가 낸 끝까지 모드 제안 (2026-12-11 R3, MCP project_run_propose). 내지 않았으면 null. 시작은 관리자 */
-      runOffer: turnPartOf<RunOffer>(chat?.runOffer, 'done'),
       outputs: this.outputs
         .filter((o) => o.root === this.t.id)
         .map((o) => ({ id: o.id, name: o.name, kind: o.kind, shot: o.shot })),
       approvalIds: this.mine(false).map((a) => a.id),
       /** 결과 카드를 기다리는 결재 (2026-12-13): 검토 루프가 끝나면 카드에 실린다. 그 전에는 대화에 몇 개 · 무엇인지만 보인다 */
       heldApprovals: this.mine(true).map((a) => ({ id: a.id, action: a.action })),
-      /** 이 회차에서 연 작업 (2026-12-07): 대화에 카드로, 누르면 그 작업으로 */
-      rooms: this.rooms,
     };
   }
 
@@ -241,15 +231,12 @@ function turnPartOf<T>(raw: unknown, list: string): (T & { summary: string }) | 
   return typeof v?.summary === 'string' && Array.isArray(v[list]) ? v : null;
 }
 type BriefQuestion = { text: string; why: string; choices: string[]; suggested: string };
-/** 시안 하나: HTML 시안은 결과물 · 찍은 그림, Penpot 시안(G3)은 작업의 그림 버전 · 결과물 · 작업 (아닌 쪽은 null) */
+/** 시안 하나: 결과물 · 찍은 그림 (옛 Penpot 시안은 결과물이 null) */
 type TurnDraft = Record<'name' | 'title' | 'note', string> &
-  Record<'outputId' | 'desktop' | 'phone' | 'roomVersionId' | 'itemId' | 'roomId', string | null>;
+  Record<'outputId' | 'desktop' | 'phone', string | null>;
 type TurnDrafts = { workItemId: string | null; drafts: TurnDraft[] };
 /** 프로젝트로 열기 제안의 작업 줄 (turn-project-offer.policy.ts와 같은 모양) */
 type ProjectOffer = { lanes: { kind: string; note: string }[] };
-/** 끝까지 모드 제안 (run-offer.policy.ts와 같은 모양) */
-type RunOffer = { done: RunDone[]; budget: Record<'hours' | 'turns', number> };
-type RunDone = { kind: string; name?: string } & Partial<Record<'ids' | 'items', string[]>>;
 
 /** 글자면 그대로, 아니면 null */
 const textOf = (v: unknown) => (typeof v === 'string' ? v : null);
