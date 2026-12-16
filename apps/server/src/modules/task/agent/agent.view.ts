@@ -25,8 +25,6 @@ export class AgentSavedView {
       effort: r.effort ?? '',
       /** 허락한 외부 도구의 이름 (2차 7단계) */
       externalTools: r.external_tools ?? [],
-      /** 일을 맡을 러너 (task.runners의 id). null이면 아무 러너 */
-      runnerId: r.runner_id ?? null,
       /** 검토자 짝 (다른 AI 도구의 에이전트, 2차 2단계) */
       reviewerId: r.reviewer_id ?? null,
       /** 검토 루프에서 고치는 횟수 (대표만 쓴다, 2026-11-29, 1~5) */

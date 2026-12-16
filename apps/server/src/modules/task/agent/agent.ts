@@ -9,7 +9,6 @@ import {
   type Unchecked,
 } from '../../platform';
 import { TurnBudget } from '../chat/turn-budget.policy';
-import type { Runner } from '../runner/runner';
 import { JobTeamMemberView } from '../task/job.view';
 import { type TaskKind, TaskKinds } from '../task/task-kinds';
 import { AGENT_TOOL, type AgentNew, type AgentRevisionNew, type AgentRow } from '../task.tables';
@@ -93,11 +92,10 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
     turn_runs: (value) => TurnBudget.check('runs', value),
     auto_approve: (value) => value,
   };
-  /** 설정 판에 남기는 칸: 주인이 정하는 것 전부 (규칙의 칸 + 러너. 상태 · 사용량 · 검토자는 빼고) */
-  private static readonly SETTINGS: readonly (keyof AgentRow)[] = [
-    ...(Object.keys(Agent.RULES) as (keyof AgentRow)[]),
-    'runner_id',
-  ];
+  /** 설정 판에 남기는 칸: 주인이 정하는 것 전부 (규칙의 칸. 상태 · 사용량 · 검토자는 빼고) */
+  private static readonly SETTINGS: readonly (keyof AgentRow)[] = Object.keys(
+    Agent.RULES,
+  ) as (keyof AgentRow)[];
 
   /** 새 에이전트의 빈 칸. 이 순서로 규칙을 지난다 (빈 도구는 규칙이 막는다) */
   private static readonly BLANK: Partial<Unchecked<AgentRow>> = {
@@ -243,17 +241,14 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
   }
 
   /**
-   * 주인이 고친 칸을 적는다. runner를 주면 일을 맡을 러너도 정한다 (null이면 아무 러너). 설정이 바뀌면 설정 판을 하나 올린다.
-   * 묶이면 그 러너만 이 에이전트의 일을 빌리고(칸에서 도는 code · make 일은 칸 러너가 빌린다), 꺼져 있으면 일이 기다린다.
-   * 코드 러너 칸에는 묶지 않는다
+   * 주인이 고친 칸을 적는다. 설정이 바뀌면 설정 판을 하나 올린다.
+   * 일을 맡을 러너는 고르지 않는다: 러너는 서버 안(서버 러너 · 코드 칸)에만 있다 (R7, 2026-12-16)
    */
-  edit(changes: Partial<Unchecked<AgentRow>>, runner?: Runner | null): void {
+  edit(changes: Partial<Unchecked<AgentRow>>): void {
     const before = this.settingsSnapshot();
-    if (this.lead) AgentLead.assertEdit(changes, runner !== undefined);
+    if (this.lead) AgentLead.assertEdit(changes);
     else if (changes.auto_approve === true)
       throw new RuleViolation('자동 모드는 Moda 에이전트만 켜요');
-    if (runner?.sandbox) throw new RuleViolation('샌드박스에는 묶을 수 없어요');
-    if (runner !== undefined) this.put('runner_id', runner?.id ?? null);
     this.accept(changes, Agent.RULES);
     AgentRuntime.assertFits(this.row.tool, this.row.effort ?? '');
     this.noteSettings(before);
@@ -293,19 +288,6 @@ export class Agent extends TableEntity<AgentRow, AgentNew> {
     this.put('reviewer_id', reviewer?.id ?? null);
     // 검수 승인(reviewer_approves)은 2026-12-05 S9에 앱과 함께 없앴다: 칸은 기록으로 남고, 검토자를 빼면 함께 끈다
     if (reviewer === null && this.row.reviewer_approves) this.put('reviewer_approves', false);
-  }
-
-  /** 정해진 러너에 묶였는가 (그 러너만 일을 빌린다) */
-  get bound(): boolean {
-    return Boolean(this.row.runner_id);
-  }
-
-  /**
-   * 이 러너(task.runners의 id)가 이 에이전트의 일을 빌릴 수 있는가: 묶이지 않았거나 이 러너에 묶였다.
-   * 칸(sandbox)은 묶임과 상관없이 빌린다: 칸은 칸의 일(만들기 · 코드)만 빌리고 묶인 러너는 그 일을 빌리지 않아서다 (2026-11-21, 같은 에이전트)
-   */
-  runsOn(runnerId: string, sandbox = false): boolean {
-    return sandbox || !this.row.runner_id || this.row.runner_id === runnerId;
   }
 
   /** 지금 설정 판 (실행 기록에 남긴다) */

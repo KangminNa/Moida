@@ -20,7 +20,6 @@ export class AgentSettingView {
       effort: r.effort,
       approval_actions: r.approval_actions,
       reviewer_id: r.reviewer_id,
-      runner_id: r.runner_id,
       external_tools: r.external_tools,
       monthly_limit: r.monthly_limit,
       five_hour_limit: r.five_hour_limit,

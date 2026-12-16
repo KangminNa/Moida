@@ -158,7 +158,7 @@ before(async () => {
     SELECT id FROM task.agents WHERE lead AND deleted_at IS NULL LIMIT 1`;
   maker = String(row?.id);
   // 앞선 테스트 파일이 같은 DB에서 Moda를 멈춰 두었을 수 있다 (Moda가 스킬 시험도 맡는다)
-  await db.sql`UPDATE task.agents SET status = 'active', runner_id = NULL WHERE id = ${maker}`;
+  await db.sql`UPDATE task.agents SET status = 'active' WHERE id = ${maker}`;
 });
 
 after(async () => {

@@ -104,7 +104,7 @@ export class JobRun {
       const job = await this.recorder.begin(stage?.aiJob(prompts) ?? this.job);
       const place = await this.tool.open(job, stage?.workspaceRoom ?? null, this.recorder.kept);
       workspace = place;
-      await place.handOver(this.job.sharedFolders(this.config.folders));
+      await place.handOver();
       JobWorkspace.logSkill(this.job, this.config.skillsDir, this.log);
       // 사진을 받는 동안에도 보고 고리를 돌린다 (임대 · 취소). 사진은 덤이라 받지 못해도 이어 간다
       const got = await this.during((signal) => this.inputs.receive(place, signal, this.note));
@@ -162,7 +162,7 @@ export class JobRun {
   private async supervise(place: JobWorkspace, tool: AiTool, prompts: PromptPack): Promise<void> {
     // 받은 사진은 단계의 일에도 싣는다 (B5b: 브라우저 일의 AI가 photos/의 사진을 사이트에 바로 올린다. 칸의 일은 받지 않아 그대로)
     const own = this.stage ? this.inputs.onto(this.stage.aiJob(prompts)) : null;
-    const job = this.recorder.onto(own ?? place.withShared(this.inputs.onto(this.job), prompts));
+    const job = this.recorder.onto(own ?? this.inputs.onto(this.job));
     let run = await this.runAi(job, place, tool, prompts);
     // 칸이 없는 일도 outputs의 화면(HTML)은 올리기 전에 찍어 본다 (OutputShots, 2026-11-29)
     const checker = this.stage ?? new OutputShots(place, this.config.agentUser);

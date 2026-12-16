@@ -5,7 +5,6 @@ import KINDS from '../task-kinds.json';
 /** 러너에게 보이는 에이전트의 칸 (JobView가 받는 모양) */
 interface JobAgent
   extends Readonly<Pick<AgentRow, 'id' | 'name' | 'role' | 'tool' | 'model' | 'effort'>> {
-  readonly bound: boolean;
   readonly lead: boolean;
 }
 
@@ -123,8 +122,8 @@ export class TaskKinds {
     agent: A | null,
   ): JobAgent | null {
     if (!agent?.lead || (TaskKinds.toolsOf(kind) === null && depth === 0)) return agent;
-    const { id, name, role, tool, model, effort, bound } = agent;
-    return { id, name, role, tool, model, effort, bound, lead: false };
+    const { id, name, role, tool, model, effort } = agent;
+    return { id, name, role, tool, model, effort, lead: false };
   }
 
   /** 그 종류의 일에서 제안할 수 있는 설정. 정하지 않은 종류는 null (대표 · 승인 동작으로 정한다) */

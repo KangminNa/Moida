@@ -167,7 +167,7 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
       { href: '/admin/notices', name: '알림', icon: 'bell', hint: '푸시 메일' },
       { href: '/admin/site', name: '사이트', icon: 'site', hint: '이름 로고 주소' },
       { href: '/admin/schedules', name: '스케줄', icon: 'clock', hint: '반복 일' },
-      { href: '/admin/runners', name: '러너', icon: 'runner', hint: '서버 내 컴퓨터' },
+      { href: '/admin/runners', name: '러너', icon: 'runner', hint: '서버 러너 · 코드 칸' },
       { href: '/admin/plugins', name: '플러그인', icon: 'brick', hint: '켜기 끄기 설정' },
       { href: '/admin/tool-texts', name: 'MCP 도구 설명', icon: 'wrench', hint: '도구 글' },
       { href: FAILED_EVENTS_HREF, name: '처리 실패', icon: 'warn', hint: '이벤트 다시 시도' },

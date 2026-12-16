@@ -119,8 +119,6 @@ export class Job {
     readonly skillPackage: SkillPackage | null = null,
     /** 대화의 회차 (payload.chat): 앞 대화와 답하는 법. 그 밖의 일은 null */
     readonly chat: ChatTurn | null = null,
-    /** 이 러너에 묶인 에이전트의 일 (서버가 알린다). 이때만 이 러너가 나눈 폴더를 연다 (SharedFolders) */
-    readonly bound = false,
     /** 서버가 실어 보낸 지시문 틀(moida-runner)의 지금 판. 옛 서버면 null (그때는 러너의 skills/) */
     readonly promptPackage: SkillPackage | null = null,
     /** 에이전트가 정한 모델 · 생각 강도 (2차 7단계). 비면 CLI의 기본 */
@@ -168,7 +166,6 @@ export class Job {
       null,
       raw.field('skill_package') ? SkillPackage.from(raw.child('skill_package')) : null,
       ChatTurn.from(payload, raw.field('chat_updates') ? raw.child('chat_updates') : null),
-      agent.flag('bound'),
       raw.field('prompt_package') ? SkillPackage.from(raw.child('prompt_package')) : null,
       CliRuntime.from(agent, JobRoute.from(payload)?.skipsConnectors ? [] : raw.list('tools')),
       JobRefs.from(payload),
@@ -234,7 +231,6 @@ export class Job {
       brief,
       this.skillPackage,
       this.chat,
-      this.bound,
       this.promptPackage,
       this.runtime,
       photos ? this.refs.withPhotos(photos) : this.refs,
@@ -245,11 +241,6 @@ export class Job {
       this.delegated,
       this.notes,
     );
-  }
-
-  /** 이 일에 나눠 줄 폴더: 이 러너에 묶인 에이전트의 일에만 (아무 에이전트나 내 파일을 보지 않게). 칸의 일은 늘 없음 */
-  sharedFolders<T>(folders: T | null): T | null {
-    return this.bound && !this.sandboxed ? folders : null;
   }
 
   /** 콘솔에 넣은 AI 토큰이 도는지 보는 일 */

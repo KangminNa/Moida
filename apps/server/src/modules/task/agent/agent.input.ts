@@ -32,11 +32,10 @@ const COLUMNS: ColumnReaders<AgentRow> = {
   auto_approve: (f, n) => f.boolean(n),
 };
 
-/** 일을 맡을 러너 칸 (만들기 · 고치기가 함께 쓴다): 보내지 않으면 undefined, null이면 아무 러너 */
-function runnerOf(f: RequestFields, raw: unknown): string | null | undefined {
-  const body = (raw ?? {}) as Record<string, unknown>;
-  if (!('runnerId' in body)) return undefined;
-  return body.runnerId === null ? null : f.uuid('runnerId');
+/** 러너 고르기는 없앴다 (R7, 2026-12-16): 옛 화면이 보내면 조용히 버리지 않고 400 */
+function noRunner(f: RequestFields, raw: unknown): void {
+  if ('runnerId' in ((raw ?? {}) as Record<string, unknown>))
+    f.reject('runnerId', '러너는 고르지 않아요');
 }
 
 /** 검토자 짝: 칸이 없으면 그대로(undefined), null이면 뺀다 (2차 2단계) */
@@ -51,8 +50,6 @@ export class CreateAgentInput extends BaseRequest {
   private constructor(
     readonly requestId: string,
     readonly fields: Partial<Unchecked<AgentRow>>,
-    /** 일을 맡을 러너 (task.runners의 id). 없으면 아무 러너 */
-    readonly runnerId: string | null,
   ) {
     super();
   }
@@ -65,7 +62,8 @@ export class CreateAgentInput extends BaseRequest {
       const role = f.optionalText('role', 4000) ?? '';
       const tool = f.text('tool', 40);
       const fields = { ...f.columns(COLUMNS), name, role, tool };
-      return new CreateAgentInput(requestId, fields, runnerOf(f, raw) ?? null);
+      noRunner(f, raw);
+      return new CreateAgentInput(requestId, fields);
     });
   }
 }
@@ -96,13 +94,12 @@ export class DeleteAgentInput extends BaseRequest {
   }
 }
 
-/** PATCH /api/agents/:id. runnerId에 null이면 아무 러너, reviewerId에 null이면 검토자 없음 */
+/** PATCH /api/agents/:id. reviewerId에 null이면 검토자 없음 */
 export class UpdateAgentInput extends BaseRequest {
   private constructor(
     readonly id: string,
     readonly version: number,
     readonly changes: Partial<Unchecked<AgentRow>>,
-    readonly runnerId: string | null | undefined,
     readonly reviewerId: string | null | undefined,
   ) {
     super();
@@ -110,16 +107,14 @@ export class UpdateAgentInput extends BaseRequest {
 
   static from(id: string, raw: unknown): UpdateAgentInput {
     const body = { ...(raw as object), id };
-    return BaseRequest.read(
-      body,
-      (f) =>
-        new UpdateAgentInput(
-          f.uuid('id'),
-          f.version(),
-          f.columns(COLUMNS),
-          runnerOf(f, body),
-          reviewerOf(f, body),
-        ),
-    );
+    return BaseRequest.read(body, (f) => {
+      noRunner(f, body);
+      return new UpdateAgentInput(
+        f.uuid('id'),
+        f.version(),
+        f.columns(COLUMNS),
+        reviewerOf(f, body),
+      );
+    });
   }
 }

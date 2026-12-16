@@ -8,7 +8,7 @@ import { api } from '../../_lib/client-api';
 import { ago } from '../../_lib/time-ago';
 import { useAction } from '../../_lib/use-action';
 import { useLiveValue } from '../../_lib/use-live';
-import { useAgents, useAiTools } from '../../_task/live';
+import { useAiTools } from '../../_task/live';
 import type { Runner, RunnerList } from '../../_task/types';
 
 /** 서버 러너의 기기 이름 (서버의 Device.SERVER_RUNNER) */
@@ -18,16 +18,27 @@ const REREAD_MS = 15_000;
 /** 동시에 하는 일의 상한 (서버 Runner.SLOTS_MAX · 러너 MOIDA_RUNNER_CONCURRENCY) */
 const SLOTS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12];
 
+/** 묶음: 서버 러너(대화 · 일반 · 서버 브라우저)와 코드 칸(코드 일, 칸마다 하나씩) */
+const GROUPS = [
+  { label: '서버 러너', code: false, note: '대화 · 일반 일 · 서버 브라우저 일을 해요' },
+  {
+    label: '코드 칸',
+    code: true,
+    note: '저장소를 고치는 코드 일을 칸마다 하나씩 해요. 허용 목록의 호스트로만 나가요',
+  },
+] as const;
+
 /** 러너 하나와 그 기기 (이름·종류는 기기 목록에 있다) */
 type Row = { runner: Runner; device: Device };
 
-// 러너: 연결 상태, 지금 하는 일, 일 받기 켜기·끄기, 동시에 하는 일의 수.
+// 러너: 서버 안에서 Moda(AI CLI)를 돌리는 프로세스 (R7, 2026-12-16). 서버 러너 하나(대화 · 일반 · 서버 브라우저)와
+// 코드 칸 여럿(코드 일)이고 서버가 스스로 띄워 연결한다. 사람 컴퓨터에 까는 것은 허브(H1)다.
+// 묶음마다 연결 상태, 지금 하는 일, 일 받기 켜기·끄기, 동시에 하는 일의 수.
 // 웹은 러너 프로세스를 켜지 않고, 서버가 일을 줄지 말지와 몇 개까지 줄지만 정한다 (러너는 다음 빌리기에서 받는다).
 export function RunnerPanel() {
   const runners = useLiveValue('runners', () => api<RunnerList>('GET', '/api/runners'), []);
   const devices = useDevices();
   const ai = useAiTools();
-  const agents = useAgents();
   const action = useAction();
   const error = action.problem ?? runners.error ?? devices.error;
   /** AI 로그인이 하나라도 있는가. 없으면 러너는 연결돼 있어도 웹 로그인 말고는 일을 빌리지 않는다 (서버가 주지 않는다) */
@@ -107,21 +118,31 @@ export function RunnerPanel() {
           </p>
         </div>
       ) : (
-        <ul className="list" aria-label="러너 목록">
-          {rows.map((row) => (
-            <li key={row.runner.id}>
-              <RunnerRow
-                row={row}
-                pinned={(agents.data?.agents ?? [])
-                  .filter((a) => a.runnerId === row.runner.id)
-                  .map((a) => a.name)}
-                busy={action.busy === row.runner.id}
-                onFlip={() => flip(row)}
-                onSlots={(n) => setSlots(row, n)}
-              />
-            </li>
-          ))}
-        </ul>
+        GROUPS.map(({ label, code, note }) => {
+          const group = rows.filter((row) => row.runner.sandbox === code);
+          return (
+            <section key={label} aria-label={label}>
+              <h3>{label}</h3>
+              <p className="note">{note}</p>
+              {group.length === 0 ? (
+                <p className="note rows-empty">연결된 {label} 없음</p>
+              ) : (
+                <ul className="list" aria-label={`${label} 목록`}>
+                  {group.map((row) => (
+                    <li key={row.runner.id}>
+                      <RunnerRow
+                        row={row}
+                        busy={action.busy === row.runner.id}
+                        onFlip={() => flip(row)}
+                        onSlots={(n) => setSlots(row, n)}
+                      />
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          );
+        })
       )}
       <p className="note">
         에이전트의 AI 도구에 로그인이 있어야 그 일을 해요 · <Link href="/admin/ai">AI 메뉴</Link>.
@@ -129,8 +150,7 @@ export function RunnerPanel() {
       </p>
       <p className="note">
         동시에 하는 일: 일 하나에 AI 하나가 떠요. 늘리면 Moda · 에이전트가 함께 일하지만 서버
-        메모리와 구독 사용량을 더 써요. 기본값은 배포 서버 안 3 · 내 컴퓨터 1이에요. 줄여도 하던
-        일은 끝까지 해요
+        메모리와 구독 사용량을 더 써요. 기본값은 서버 러너 3이에요. 줄여도 하던 일은 끝까지 해요
       </p>
     </>
   );
@@ -138,14 +158,11 @@ export function RunnerPanel() {
 
 function RunnerRow({
   row: { runner, device },
-  pinned,
   busy,
   onFlip,
   onSlots,
 }: {
   row: Row;
-  /** 이 러너에 묶인 에이전트 (그 일은 이 러너만 한다) */
-  pinned: readonly string[];
   busy: boolean;
   onFlip: () => void;
   /** 동시에 하는 일의 수 (null은 기본값) */
@@ -158,9 +175,8 @@ function RunnerRow({
         <div className="item-main">
           <b>{device.name}</b>
           <small>
-            {runner.sandbox ? '샌드박스' : server ? '배포 서버 안' : '내 컴퓨터 등'} · 마지막 연결{' '}
+            {runner.sandbox ? '코드 칸' : server ? '서버 러너' : '개발용 러너'} · 마지막 연결{' '}
             {ago(runner.lastSeenAt)}
-            {pinned.length > 0 ? ` · 묶인 에이전트: ${pinned.join(', ')}` : ''}
           </small>
         </div>
         {runner.browser && (
@@ -187,7 +203,7 @@ function RunnerRow({
           {runner.accepting ? '일 받기 끄기' : '일 받기 켜기'}
         </button>
         {runner.sandbox ? (
-          <small className="note">동시에 하는 일 1 (샌드박스는 늘 하나씩)</small>
+          <small className="note">동시에 하는 일 1 (코드 칸은 늘 하나씩)</small>
         ) : (
           <div className="field">
             <label htmlFor={`${runner.id}-slots`}>동시에 하는 일</label>

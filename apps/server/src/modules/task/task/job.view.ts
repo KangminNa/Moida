@@ -74,15 +74,12 @@ export class JobTeamMemberView {
   toJSON() {
     const r = this.row;
     const s = this.stat;
-    // bound: 정해진 러너에서만 일한다 (관리자의 컴퓨터일 수 있어 그 컴퓨터의 폴더를 읽는 일은 이 팀원에게)
-    const bound = Boolean(r.runner_id);
     return {
       agent_id: r.id,
       name: r.name,
       role: r.role,
       status: r.status,
       kinds: this.kinds,
-      bound,
       tool: r.tool,
       open: s?.open ?? 0,
       recent: { done: s?.done ?? 0, failed: s?.failed ?? 0, revised: s?.revised ?? 0 },
@@ -171,10 +168,9 @@ export class JobView {
     private readonly row: Readonly<TaskRow>,
     private readonly skill: string | null,
     private readonly revisionNote: string | null,
-    /** bound: 정해진 러너에 묶였다 (Agent.bound), lead: 공간의 대표 (Agent.lead, O-2) */
+    /** lead: 공간의 대표 (Agent.lead, O-2) */
     private readonly agent: Readonly<
       Pick<AgentRow, 'id' | 'name' | 'role' | 'tool' | 'model' | 'effort'> & {
-        bound: boolean;
         lead: boolean;
       }
     > | null,
@@ -291,7 +287,6 @@ export class JobView {
       revision_note: this.revisionNote,
       // 하위 작업을 기다리다 깬 까닭 (팀원 기다리기). 처음 빌려 가는 일이면 null
       wake: wakeOf(r),
-      // bound: 이 러너에 묶인 에이전트 (묶인 일은 그 러너만 빌린다). 러너는 이때만 나눈 폴더를 연다
       // model · effort: AI CLI에 넘길 모델 · 생각 강도. 빈 글이면 CLI의 기본 (2차 7단계).
       // 대화가 정해 둔 것(payload.runtime, 2026-11-15 B)이 있으면 그 회차에는 그것을 쓴다. 하위 작업에는 맡긴 쪽이 고르거나
       // 상한으로 낮춘 모델이 실린다 (ModelTier, 2026-11-19).
@@ -307,7 +302,6 @@ export class JobView {
               tool: runtimeOf(r)?.tool || a.tool,
               model: runtimeOf(r)?.model || (swapped(r, a.tool) ? '' : a.model),
               effort: runtimeOf(r)?.effort || (swapped(r, a.tool) ? '' : a.effort),
-              bound: a.bound,
               lead: a.lead,
             },
       run_token: this.runToken,

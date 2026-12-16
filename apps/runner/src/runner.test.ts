@@ -134,7 +134,6 @@ describe('할 수 있는 것을 알리고 빌린다', () => {
         null,
         null,
         '/work',
-        null,
         3,
       ),
     );

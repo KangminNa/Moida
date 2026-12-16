@@ -7,7 +7,6 @@ import {
 import { AiLoginRepository } from '../ai/ai-login.repository';
 import { Engines } from '../ai/engines';
 import { ExternalToolRepository } from '../external-tool/external-tool.repository';
-import { RunnerRepository } from '../runner/runner.repository';
 import { LeasePolicy } from '../task/lease.policy';
 import { TaskKinds } from '../task/task-kinds';
 import { Agent } from './agent';
@@ -37,7 +36,6 @@ export class AgentEdit {
       'effort',
       'approval_actions',
       'reviewer_id',
-      'runner_id',
       'external_tools',
       'monthly_limit',
       'five_hour_limit',
@@ -45,7 +43,7 @@ export class AgentEdit {
     ],
     target: 'id',
     versioned: true,
-    grants: ['approval_actions', 'external_tools', 'runner_id'],
+    grants: ['approval_actions', 'external_tools'],
   };
 
   constructor(
@@ -56,9 +54,7 @@ export class AgentEdit {
   /** 새 에이전트 (아직 저장 전) */
   async open(req: CreateAgentInput, now: Date): Promise<Agent> {
     await this.assertKnownTools(req.fields.external_tools);
-    const agent = Agent.open(this.spaceId, req.fields, now);
-    if (req.runnerId !== null) agent.edit({}, await this.runner(req.runnerId));
-    return agent;
+    return Agent.open(this.spaceId, req.fields, now);
   }
 
   /**
@@ -87,14 +83,14 @@ export class AgentEdit {
     return TaskKinds.forLead(kind) ? this.lead(now) : null;
   }
 
-  /** 그 에이전트만 잠근다. 러너 · 검토자는 같은 공간의 것만 (없으면 404) */
+  /** 그 에이전트만 잠근다. 검토자는 같은 공간의 것만 (없으면 404) */
   async update(req: UpdateAgentInput): Promise<Agent> {
     await this.assertKnownTools(req.changes.external_tools);
-    const { runnerId, reviewerId } = req;
+    const { reviewerId } = req;
     const agents = new AgentRepository(this.tx);
     const agent = await agents.lock(this.spaceId, req.id);
     agent.assertVersion(req.version);
-    agent.edit(req.changes, typeof runnerId === 'string' ? await this.runner(runnerId) : runnerId);
+    agent.edit(req.changes);
     if (reviewerId !== undefined)
       agent.pairReviewer(reviewerId === null ? null : await agents.load(this.spaceId, reviewerId));
     return agent;
@@ -121,10 +117,6 @@ export class AgentEdit {
     if (pause) agent.pause();
     else agent.resume();
     return agent;
-  }
-
-  private runner(id: string) {
-    return new RunnerRepository(this.tx).load(this.spaceId, id);
   }
 
   /** 허락할 외부 도구가 공간에 있는가 (2차 7단계). 없는 이름이 있으면 422 */
