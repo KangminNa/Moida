@@ -1,0 +1,6 @@
+{
+  "$comment": "운영 빌드 (서버 이미지). 서버가 dist를 가져가게 Dockerfile이 main을 dist/index.js로 바꾼다. 개발 · 시험은 src를 그대로 읽는다",
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "declaration": true, "sourceMap": false, "noEmitOnError": true },
+  "exclude": ["src/**/*.test.ts"]
+}

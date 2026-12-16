@@ -7,6 +7,7 @@
   "main": "src/index.ts",
   "types": "src/index.ts",
   "scripts": {
+    "build": "tsc -p tsconfig.build.json",
     "typecheck": "tsc --noEmit",
     "test": "node --test -r @swc-node/register \"src/**/*.test.ts\""
   },
@@ -15,5 +16,9 @@
     "@swc/core": "1.16.13",
     "@types/node": "24.19.1",
     "typescript": "5.9.3"
-  }
+  },
+  "files": [
+    "src",
+    "dist"
+  ]
 }

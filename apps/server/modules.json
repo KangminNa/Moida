@@ -48,8 +48,17 @@
         "asks": []
       }
     },
+    "session": {
+      "dependsOn": ["platform"],
+      "packages": ["@moida/transcript"],
+      "schemas": ["session"],
+      "registries": {
+        "provides": [],
+        "asks": []
+      }
+    },
     "mcp": {
-      "dependsOn": ["platform", "account", "vault", "task", "drive"],
+      "dependsOn": ["platform", "account", "vault", "task", "drive", "session"],
       "schemas": ["mcp"],
       "registries": {
         "provides": [],

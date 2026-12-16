@@ -11,6 +11,7 @@ import {
   type ToolTextBody,
   ToolTexts,
 } from '../platform';
+import { SessionTools } from '../session';
 import { CapabilityService, TaskTools } from '../task';
 import { VaultTools } from '../vault';
 import { CapabilityTool } from './capability.tool';
@@ -37,14 +38,21 @@ export class McpToolbox implements OnApplicationBootstrap {
     vault: VaultTools,
     task: TaskTools,
     drive: DriveTools,
+    session: SessionTools,
     platform: PlatformTools,
     private readonly registry: PluginRegistry,
     private readonly packages: PackageService,
     private readonly capabilities: CapabilityRegistry,
     private readonly caller: CapabilityService,
   ) {
-    this.tools = [...vault.tools, ...task.tools, ...drive.tools, ...platform.tools];
-    this.texts = ToolTexts.of(vault.texts, task.texts, drive.texts, platform.texts);
+    this.tools = [
+      ...vault.tools,
+      ...task.tools,
+      ...drive.tools,
+      ...session.tools,
+      ...platform.tools,
+    ];
+    this.texts = ToolTexts.of(vault.texts, task.texts, drive.texts, session.texts, platform.texts);
   }
 
   onApplicationBootstrap(): void {

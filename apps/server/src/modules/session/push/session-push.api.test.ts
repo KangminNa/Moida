@@ -1,0 +1,153 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, describe, test } from 'node:test';
+import { ApiClient, type TestUser } from '../../../testing/api-client';
+import { Database, SystemActor } from '../../platform';
+import { SessionReparseService } from './session-reparse.service';
+
+// 세션 받기 (S1b): MCP session_push. 보는 사람별: sessions 권한의 기기 · 권한 없는 기기.
+// 자리로 이어 붙이고(겹침 · 409 session_gap), 같은 request_id는 처음 답, 줄 중간에서 끊겨도 정리본은 같다, 비밀값은 지운다
+
+// biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 읽는 테스트 (모양은 assert가 본다)
+type Json = Record<string, any>;
+
+let api: ApiClient;
+let owner: TestUser;
+let pusher: string;
+let other: string;
+
+const base = { sessionId: 'src-1', cwd: '/w/app', gitBranch: 'main', version: '2.1.300' };
+const say = (uuid: string, text: string, sessionId = base.sessionId) =>
+  JSON.stringify({
+    ...base,
+    sessionId,
+    type: 'user',
+    uuid,
+    timestamp: '2026-12-16T00:00:01Z',
+    message: { role: 'user', content: text },
+  });
+
+async function device(name: string, scopes: string[]): Promise<string> {
+  const token = await api.connectDevice(owner, name);
+  const devices = (await api.get('/api/devices', owner)).json().devices as Json[];
+  const found = devices.find((d) => d.name === name);
+  assert.ok(found);
+  const res = await api.request('PATCH', `/api/devices/${found.id}`, owner, {
+    scopes,
+    version: found.version,
+  });
+  assert.equal(res.status, 200, res.text);
+  return token;
+}
+
+async function push(token: string, args: Json): Promise<{ ok: boolean; body: Json }> {
+  const res = await api.mcp(token, 'tools/call', { name: 'session_push', arguments: args });
+  const result = res.json().result as {
+    isError?: boolean;
+    structuredContent?: Json;
+    content: { text: string }[];
+  };
+  assert.ok(result, res.text);
+  if (result.isError) return { ok: false, body: JSON.parse(result.content[0]?.text ?? '{}') };
+  return { ok: true, body: result.structuredContent ?? {} };
+}
+
+const chunk = (fileKey: string, from: number, data: Buffer | string, requestId = randomUUID()) => ({
+  request_id: requestId,
+  tool: 'claude_code',
+  file_key: fileKey,
+  from_byte: from,
+  data: Buffer.from(data).toString('base64'),
+});
+
+async function lines(sessionId: string): Promise<Json[]> {
+  return api.service(Database)
+    .sql`SELECT seq, role, kind, text FROM session.lines WHERE session_id = ${sessionId} ORDER BY seq`;
+}
+
+describe('session_push', () => {
+  before(async () => {
+    api = await ApiClient.start();
+    owner = await api.signIn();
+    await api.useSiteUrl(owner);
+    pusher = await device('세션 기기', ['sessions']);
+    other = await device('읽기 기기', ['read_public']);
+  });
+  after(() => api.close());
+
+  test('권한 없는 기기는 못 올린다', async () => {
+    const res = await api.mcp(other, 'tools/call', {
+      name: 'session_push',
+      arguments: chunk('a.jsonl', 0, `${say('u1', 'hi')}\n`),
+    });
+    assert.ok(res.text.includes('sessions') || res.json().error, res.text);
+  });
+
+  test('이어 올리기 · 같은 요청 · 겹친 조각 · 틈', async () => {
+    const file = Buffer.from(`${say('u1', '첫 말')}\n${say('u2', '둘째 말')}\n`);
+    const cut = 30;
+    const first = chunk('b.jsonl', 0, file.subarray(0, cut));
+    const one = await push(pusher, first);
+    assert.equal(one.ok, true, JSON.stringify(one.body));
+    assert.deepEqual([one.body.toByte, one.body.added, one.body.duplicate], [cut, 0, false]);
+    const again = await push(pusher, first);
+    assert.deepEqual(again.body, one.body);
+    const dup = await push(pusher, chunk('b.jsonl', 0, file.subarray(0, cut)));
+    assert.deepEqual([dup.body.toByte, dup.body.duplicate], [cut, true]);
+    const gap = await push(pusher, chunk('b.jsonl', cut + 5, file.subarray(cut + 5)));
+    assert.equal(gap.ok, false);
+    assert.equal(gap.body.reason, 'session_gap');
+    assert.equal(gap.body.expected, cut);
+    const two = await push(pusher, chunk('b.jsonl', cut, file.subarray(cut)));
+    assert.deepEqual([two.body.toByte, two.body.added], [file.length, 2]);
+    const rows = await lines(String(one.body.sessionId));
+    assert.deepEqual(
+      rows.map((r) => [r.seq, r.role, r.kind, r.text]),
+      [
+        [1, 'user', 'say', '첫 말'],
+        [2, 'user', 'say', '둘째 말'],
+      ],
+    );
+    const [session] = await api.service(Database)
+      .sql`SELECT source_id, cwd, branch, raw_bytes, line_count FROM session.sessions WHERE id = ${one.body.sessionId}`;
+    assert.deepEqual(
+      { ...session },
+      { source_id: 'src-1', cwd: '/w/app', branch: 'main', raw_bytes: file.length, line_count: 2 },
+    );
+    const chunks = await api.service(Database)
+      .sql`SELECT count(*)::int AS n FROM session.raw_chunks WHERE session_id = ${one.body.sessionId}`;
+    assert.equal(chunks[0]?.n, 2);
+  });
+
+  test('비밀값은 정리본에서 지운다 (원본은 그대로 보관)', async () => {
+    const secret = 'ghp_abcdefghijklmnopqrstuvwxyz0123456789';
+    const res = await push(
+      pusher,
+      chunk('c.jsonl', 0, `${say('u1', `토큰은 ${secret}`, 'src-2')}\n`),
+    );
+    const rows = await lines(String(res.body.sessionId));
+    assert.equal(rows.length, 1);
+    assert.ok(!String(rows[0]?.text).includes(secret), rows[0]?.text);
+  });
+
+  test('옛 판의 세션은 원본에서 정리본을 다시 만든다', async () => {
+    const file = Buffer.from(`${say('u1', '하나', 'src-3')}\n${say('u2', '둘', 'src-3')}\n`);
+    const first = await push(pusher, chunk('e.jsonl', 0, file.subarray(0, 20)));
+    await push(pusher, chunk('e.jsonl', 20, file.subarray(20)));
+    const id = String(first.body.sessionId);
+    const db = api.service(Database);
+    const before = await lines(id);
+    await db.sql`UPDATE session.sessions SET parse_rev = 0, line_count = 0 WHERE id = ${id}`;
+    await db.sql`DELETE FROM session.lines WHERE session_id = ${id}`;
+    const n = await api.service(SessionReparseService).reparseStale(new SystemActor());
+    assert.ok(n >= 1);
+    assert.deepEqual(await lines(id), before);
+    const [row] = await db.sql`SELECT parse_rev, line_count FROM session.sessions WHERE id = ${id}`;
+    assert.deepEqual([row?.parse_rev > 0, row?.line_count], [true, 2]);
+  });
+
+  test('모르는 도구는 422', async () => {
+    const res = await push(pusher, { ...chunk('d.jsonl', 0, 'x\n'), tool: 'cursor' });
+    assert.equal(res.ok, false);
+  });
+});

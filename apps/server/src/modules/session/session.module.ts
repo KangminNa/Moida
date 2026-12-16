@@ -1,0 +1,42 @@
+import { Logger, Module, type OnApplicationBootstrap, type OnModuleInit } from '@nestjs/common';
+import { BlobStore, SystemActor } from '../platform';
+import { SessionQuery } from './push/session.query';
+import { SessionPushService } from './push/session-push.service';
+import { SessionReparseService } from './push/session-reparse.service';
+import { SessionTools } from './session-tools';
+
+// 세션 (S1b 2026-12-16, docs/세션.md): 기기가 올린 Claude Code · Codex 세션 파일의 원본과 정리본.
+// 원본은 바이트 자리로 이어 붙이기만 하고(잠가서 파일 저장소에), 정리본은 서버가 원본에서 만든다 (파서 @moida/transcript)
+@Module({
+  providers: [
+    SessionQuery,
+    SessionPushService,
+    SessionReparseService,
+    SessionTools,
+    ...SessionTools.PROVIDERS,
+  ],
+  exports: [SessionTools],
+})
+export class SessionModule implements OnModuleInit, OnApplicationBootstrap {
+  private readonly log = new Logger('SessionModule');
+
+  constructor(
+    private readonly blobs: BlobStore,
+    private readonly query: SessionQuery,
+    private readonly reparse: SessionReparseService,
+  ) {}
+
+  onModuleInit(): void {
+    this.blobs.registerUse(['session.raw_chunks.blob_hash'], (actor, hashes) =>
+      this.query.usedBlobs(actor, hashes),
+    );
+  }
+
+  /** 파서의 판이 올랐으면 옛 판의 정리본을 다시 만든다 (시작을 막지 않는다) */
+  onApplicationBootstrap(): void {
+    this.reparse
+      .reparseStale(new SystemActor())
+      .then((n) => n > 0 && this.log.log(`세션 ${n}개의 정리본을 다시 만들었어요`))
+      .catch((error: Error) => this.log.error(`세션 다시 파싱이 멈췄어요: ${error.message}`));
+  }
+}
