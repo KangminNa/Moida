@@ -129,7 +129,6 @@ describe('PromptPack', () => {
       'deliver',
       'chat',
       'chat-owner',
-      'chat-with-service',
       'chat-agent',
       'chat-appended',
       'chat-team',
@@ -147,7 +146,6 @@ describe('PromptPack', () => {
       'folder',
       'code',
       'code-replay',
-      'make',
       'recipe',
       'setting-continue',
     ])

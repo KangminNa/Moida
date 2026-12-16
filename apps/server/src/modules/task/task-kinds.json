@@ -19,62 +19,6 @@
     "delegable": true,
     "sandboxed": true
   },
-  "make": {
-    "skill": "moida-make",
-    "scopes": ["make"],
-    "delegable": true,
-    "sandboxed": true
-  },
-  "outside": {
-    "delegable": true
-  },
-  "room_review": {
-    "skill": "moida-room-review",
-    "tools": [
-      "room",
-      "room_put",
-      "room_comment",
-      "room_review_done",
-      "room_design",
-      "room_design_api",
-      "room_design_shot",
-      "room_design_code",
-      "room_design_comment"
-    ],
-    "reads": ["reviewId"],
-    "agent": "lead"
-  },
-  "code_review": {
-    "skill": "moida-code-review",
-    "tools": ["code_pr_read", "code_pr_verdict"],
-    "reads": ["reviewId"],
-    "agent": "lead"
-  },
-  "room_retro": {
-    "skill": "moida-room-retro",
-    "tools": ["room", "room_template", "template_propose"],
-    "agent": "lead"
-  },
-  "web_find": {
-    "skill": "moida-find",
-    "tools": ["browser_read", "browser_read_result", "web_find_result", "read_url"],
-    "reads": ["webFindId", "loginGrants"],
-    "agent": "lead"
-  },
-  "self_fix": {
-    "skill": "moida-self-fix",
-    "tools": [
-      "error_marks",
-      "error_mark_settle",
-      "code_repos",
-      "code_ask_task",
-      "code_task_start",
-      "repo_tree",
-      "repo_read",
-      "repo_search"
-    ],
-    "agent": "lead"
-  },
   "ai_test": {
     "agentless": true
   },

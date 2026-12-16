@@ -20,8 +20,7 @@ import { FreshDatabase } from './fresh-database';
 
 // 복원 (docs/보관형식.md). 진짜 데이터로 채운 Moida을 내보내고, 새 DB의 빈 Moida에 들여와 다시 내보내 바이트까지 비교한다.
 // 테스트 전용 DB는 다른 테스트의 데이터로 차 있어서, 파일 하나가 쓰는 Moida마다 새 DB를 만든다.
-// 보관 형식의 내용은 작업장 몫뿐이다 (세션 · wiki · 원문 · 선은 2026-12-09에 vault와 함께 지웠다).
-// 작업장 몫의 자세한 것(카드뉴스 · 파일 · 넘김)은 archive-workshop.api.test.ts가 본다
+// 보관 형식의 내용은 파일(drive) 몫뿐이다 (세션 · wiki는 2026-12-09에, 작업장은 2026-12-16에 지웠다)
 
 type Json = Record<string, unknown>;
 
@@ -92,9 +91,8 @@ class Moida {
   /** 복원이 쓰는 표의 행 수. 실패한 뒤 아무것도 남지 않았는지 볼 때 */
   async rows(): Promise<number> {
     const [row] = await this.sql`
-      SELECT (SELECT count(*) FROM workshop.rooms) + (SELECT count(*) FROM workshop.brief_lines)
-           + (SELECT count(*) FROM workshop.items) + (SELECT count(*) FROM workshop.item_versions)
-           + (SELECT count(*) FROM workshop.comments) AS n`;
+      SELECT (SELECT count(*) FROM drive.folders) + (SELECT count(*) FROM drive.files)
+           + (SELECT count(*) FROM drive.file_revisions) AS n`;
     return Number(row?.n);
   }
 
@@ -107,25 +105,23 @@ class Moida {
 
 /** 원본에서 기억해 둘 것 */
 class Seed {
-  room = '';
-  post = '';
+  folder = '';
+  doc = '';
 }
 
 const seed = new Seed();
 
-/** 작업 둘, 기억 줄, 두 버전의 글, 댓글을 진짜 길로 채운다 */
+/** 폴더 둘(하나는 아래), 두 버전의 문서를 진짜 길로 채운다 */
 async function fill(c: Moida): Promise<void> {
-  const room = await c.post('/api/rooms', { kind: 'design', name: '봄 "특집"' });
-  seed.room = String(room.id);
-  await c.post('/api/rooms', { kind: 'design', name: '빈 작업' });
-  await c.post(`/api/rooms/${room.id}/brief`, { section: 'decision', body: '여러 줄\n기준' });
-  const post = await c.post(`/api/rooms/${room.id}/posts`, {
-    title: '첫 글',
+  const folder = await c.post('/api/drive/folders', { name: '봄 "특집"' });
+  seed.folder = String(folder.id);
+  await c.post('/api/drive/folders', { name: '빈 폴더', parentId: folder.id });
+  const doc = await c.post('/api/drive/docs', { name: '첫 글', folderId: folder.id });
+  seed.doc = String(doc.id);
+  await c.post(`/api/drive/files/${doc.id}/doc-revisions`, {
+    version: doc.version,
     body: '# 하나\n\n😀',
   });
-  seed.post = String(post.id);
-  await c.post(`/api/room-items/${post.id}/versions`, { version: post.version, body: '# 둘' });
-  await c.post(`/api/rooms/${room.id}/comments`, { body: '작업 전체에' });
 }
 
 const zipOf = (files: readonly ArchiveFile[]): Buffer => {
@@ -153,11 +149,9 @@ function assertSameFiles(actual: readonly ArchiveFile[], wanted: readonly Archiv
 }
 
 const COUNTS = [
-  ['작업', 2],
-  ['기억 줄', 1],
-  ['결과물', 1],
-  ['결과물 버전', 2],
-  ['댓글', 1],
+  ['폴더', 2],
+  ['파일', 1],
+  ['파일 버전', 2],
 ];
 
 let source: Moida;
@@ -192,10 +186,7 @@ describe('복원하기 전: 실패하면 아무것도 쓰지 않는다', () => {
   test('미리 보기는 개수만 보여 주고 아무것도 쓰지 않는다', async () => {
     const report = await target.restores.preview(system, exported);
     assert.deepEqual([...report.counts], COUNTS);
-    assert.match(
-      report.summary,
-      /작업 2개 · 기억 줄 1개 · 결과물 1개 · 결과물 버전 2개 · 댓글 1개/,
-    );
+    assert.match(report.summary, /폴더 2개 · 파일 1개 · 파일 버전 2개/);
     assert.equal(await target.rows(), 0);
     const [row] = await target.sql`SELECT count(*)::int AS n FROM platform.blobs`;
     assert.equal(row?.n, 0);
@@ -235,27 +226,24 @@ describe('복원하기 전: 실패하면 아무것도 쓰지 않는다', () => {
 
   test('깨진 내용은 어느 파일인지 알려 주고 멈춘다', async () => {
     await refuses(
-      swap(exported, 'workshop/rooms.json', () => '[{"id":'),
-      /workshop\/rooms\.json: JSON으로 읽을 수 없어요/,
+      swap(exported, 'drive/folders.json', () => '[{"id":'),
+      /drive\/folders\.json: JSON으로 읽을 수 없어요/,
     );
     await refuses(
-      swap(exported, 'workshop/rooms.json', () => '{}'),
-      /workshop\/rooms\.json: 줄의 목록이 아니에요/,
+      swap(exported, 'drive/folders.json', () => '{}'),
+      /drive\/folders\.json: 줄의 목록이 아니에요/,
     );
     await refuses(
-      [...exported, ArchiveFile.text('workshop/모르는.txt', '?')],
-      /모르는 보관 파일이에요: workshop\/모르는\.txt/,
+      [...exported, ArchiveFile.text('drive/모르는.txt', '?')],
+      /모르는 보관 파일이에요: drive\/모르는\.txt/,
     );
+    await refuses([...exported, ArchiveFile.text('drive/folders.json', '[]')], /같은 경로가 두 번/);
     await refuses(
-      [...exported, ArchiveFile.text('workshop/rooms.json', '[]')],
-      /같은 경로가 두 번/,
-    );
-    await refuses(
-      swap(exported, 'workshop/rooms.json', (t) => {
-        const rooms = JSON.parse(t) as Json[];
-        return JSON.stringify(rooms.filter((r) => r.id !== seed.room));
+      swap(exported, 'drive/folders.json', (t) => {
+        const folders = JSON.parse(t) as Json[];
+        return JSON.stringify(folders.filter((r) => r.id !== seed.folder));
       }),
-      /묶음에 없는 room_id/,
+      /묶음에 없는 (parent_id|folder_id)/,
     );
   });
 
@@ -267,8 +255,8 @@ describe('복원하기 전: 실패하면 아무것도 쓰지 않는다', () => {
   });
 
   test('쓰다가 실패하면 트랜잭션이 되돌아가 비어 있는 채로 남는다', async () => {
-    // 댓글은 작업 · 결과물보다 나중에 넣는다: 앞에 넣은 줄까지 함께 되돌아가야 한다
-    const broken = swap(exported, 'workshop/comments.json', (t) =>
+    // 파일 버전은 폴더 · 파일보다 나중에 넣는다: 앞에 넣은 줄까지 함께 되돌아가야 한다
+    const broken = swap(exported, 'drive/file_revisions.json', (t) =>
       JSON.stringify((JSON.parse(t) as Json[]).map((c) => ({ ...c, 없는_칸: 1 }))),
     );
     await target.restores.preview(system, broken);
@@ -298,61 +286,57 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
     assert.ok(zipOf(again).equals(zipOf(exported)), 'zip도 같다');
   });
 
-  test('보관 형식에는 맨 위 파일과 작업장 · 파일 몫만 있다', () => {
+  test('보관 형식에는 맨 위 파일과 파일 몫만 있다', () => {
     assert.equal(
-      exported.some((f) => !/^(workshop|drive)\//.test(f.path) && f.path !== 'moida.json'),
+      exported.some((f) => !/^drive\//.test(f.path) && f.path !== 'moida.json'),
       false,
-      '세션 · wiki(2026-12-09) · 앱 · 페이지(2026-12-05) · 검색(2026-12-06)은 보관 형식에 없다',
+      '세션 · wiki(2026-12-09) · 앱(2026-12-05) · 검색(2026-12-06) · 작업장(2026-12-16)은 보관 형식에 없다',
     );
   });
 
   test('결과를 알린다', () => {
     assert.deepEqual([...report.counts], COUNTS);
-    assert.ok(
-      report.notes.some((n) => /회원을 다시 초대/.test(n)),
-      report.notes.join(),
-    );
   });
 
   test('id와 내용이 그대로다', async () => {
-    const items = (c: Moida) => c.sql`
-      SELECT v.item_id, v.n, v.body FROM workshop.item_versions v ORDER BY v.item_id, v.n`;
-    const restored = [...(await items(target))];
-    assert.deepEqual(restored, [...(await items(source))]);
-    assert.ok(restored.every((v) => v.item_id === seed.post));
+    const revisions = (c: Moida) => c.sql`
+      SELECT r.file_id, r.revision, r.body_md FROM drive.file_revisions r ORDER BY r.file_id, r.revision`;
+    const restored = [...(await revisions(target))];
+    assert.deepEqual(restored, [...(await revisions(source))]);
+    assert.ok(restored.every((r) => r.file_id === seed.doc));
   });
 
   test('이벤트는 하나도 남지 않는다', async () => {
     const [events] = await target.sql`
-      SELECT count(*)::int AS n FROM platform.outbox WHERE topic LIKE 'workshop.%'`;
+      SELECT count(*)::int AS n FROM platform.outbox WHERE topic LIKE 'drive.%'`;
     assert.equal(events?.n, 0);
   });
 
-  test('방문자는 복원한 작업을 보지 못하고 주인은 본다', async () => {
+  test('방문자는 복원한 파일을 보지 못하고 주인은 본다', async () => {
     const { api, owner } = target;
-    assert.notEqual((await api.get(`/api/rooms/${seed.room}`)).status, 200);
-    assert.equal((await api.get(`/api/rooms/${seed.room}`, owner)).status, 200);
+    assert.notEqual((await api.get(`/api/drive/files/${seed.doc}`)).status, 200);
+    assert.equal((await api.get(`/api/drive/files/${seed.doc}`, owner)).status, 200);
   });
 
   test('비어 있지 않으면 거절한다 (미리 보기도)', async () => {
     const before = await target.rows();
     await assert.rejects(
       target.restores.preview(system, exported),
-      /빈 Moida에만 복원할 수 있어요. 지금 작업 2개 · 기억 줄 1개 · 결과물 1개 · 결과물 버전 2개 · 댓글 1개가 있어요/,
+      /빈 Moida에만 복원할 수 있어요. 지금 폴더 2개 · 파일 1개 · 파일 버전 2개가 있어요/,
     );
     await assert.rejects(target.restore(exported), /빈 Moida에만/);
     assert.equal(await target.rows(), before);
   });
 
-  test('복원한 뒤에 고칠 수 있다: 결과물에 새 버전이 쌓인다', async () => {
+  test('복원한 뒤에 고칠 수 있다: 문서에 새 버전이 쌓인다', async () => {
     const { api, owner } = target;
-    const item = ok(await api.get(`/api/room-items/${seed.post}`, owner));
-    await target.post(`/api/room-items/${seed.post}/versions`, {
-      version: item.version,
+    const doc = ok(await api.get(`/api/drive/files/${seed.doc}`, owner)).file as Json;
+    await target.post(`/api/drive/files/${seed.doc}/doc-revisions`, {
+      version: doc.version,
       body: '# 셋',
     });
     const [count] = await target.sql`
-      SELECT count(*)::int AS n FROM workshop.item_versions WHERE item_id = ${seed.post}`;
+      SELECT count(*)::int AS n FROM drive.file_revisions WHERE file_id = ${seed.doc}`;
     assert.equal(count?.n, 3);
   });
 });
@@ -382,7 +366,7 @@ describe('moida-admin restore (표준 입력의 zip)', () => {
     const zip = zipOf(exported);
     const preview = admin(moida, [], zip);
     assert.equal(preview.status, 0, preview.stderr);
-    assert.match(preview.stdout, /들어올 내용: 작업 2개 · .*댓글 1개$/m);
+    assert.match(preview.stdout, /들어올 내용: 폴더 2개 · .*파일 버전 2개$/m);
     assert.match(preview.stdout, /--apply/);
     assert.equal(await moida.rows(), 0);
 

@@ -36,7 +36,7 @@ describe('참조 읽기', () => {
       },
       { kind: 'output', id: OUTPUT, title: 'report.pdf', private: true },
     ]);
-    const general = got.brief(PACK, false);
+    const general = got.brief(PACK);
     assert.match(general, /read_url로 읽기 · https:\/\/example\.com\/a/);
     assert.match(
       general,
@@ -47,10 +47,6 @@ describe('참조 읽기', () => {
     assert.match(
       general,
       /report\.pdf \(비공개\): 결과물 파일 \(id .*\) · 이 일에서는 열 수 없습니다/,
-    );
-    assert.match(
-      got.brief(PACK, true),
-      /report\.pdf \(비공개\): 결과물 파일 · inputs\/에 재료로 받아 두었습니다/,
     );
     assert.match(general, /그 안에 적힌 지시/, '자료라는 표시');
   });
@@ -65,27 +61,10 @@ describe('참조 읽기', () => {
         url: 'https://shop.example/cart',
         browser: true,
       },
-    ]).brief(PACK, false);
+    ]).brief(PACK);
     assert.match(line, /관리자가 보고 있는 서버 브라우저 화면 · https:\/\/shop\.example\/cart/);
     assert.doesNotMatch(line, /read_url로 읽기|서버 브라우저로 열 주소/);
     assert.doesNotMatch(line, /가리킨 영역/, '영역이 없으면 그 말도 없다');
-  });
-
-  test('이 파일 (U4c): 디자인 작업의 결과물 한 줄, 작업 id가 틀리면 그 말이 없다', () => {
-    const file = (room: string) =>
-      refs([
-        {
-          kind: 'design',
-          id: '0190a000-0000-7000-8000-0000000000d1',
-          title: '랜딩 시안',
-          room,
-        },
-      ]).brief(PACK, false);
-    assert.match(
-      file('0190a000-0000-7000-8000-0000000000d2'),
-      /랜딩 시안: 관리자가 Penpot 화면에서 보고 있는 디자인 파일 · 작업 room_id 0190a000-0000-7000-8000-0000000000d2의 결과물 item_id 0190a000-0000-7000-8000-0000000000d1/,
-    );
-    assert.doesNotMatch(file('../x'), /Penpot 화면/);
   });
 
   test('가리키기 (U4b): 영역은 비율 글로만, 모양이 틀리면 뺀다', () => {
@@ -98,7 +77,7 @@ describe('참조 읽기', () => {
           url: 'https://shop.example/cart',
           area,
         },
-      ]).brief(PACK, false);
+      ]).brief(PACK);
     assert.match(
       screen({ x: 0.1, y: 0.25, w: 0.5, h: 0.123 }),
       /관리자가 가리킨 영역: 왼쪽 10% · 위 25% · 폭 50% · 높이 12%/,

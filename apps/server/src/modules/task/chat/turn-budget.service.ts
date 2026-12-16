@@ -7,8 +7,6 @@ import {
   RuleViolation,
   type Sql,
 } from '../../platform';
-import type { Approval } from '../approval/approval';
-import { ApprovalRepository } from '../approval/approval.repository';
 import type { TurnStopInput } from '../decision/decision.input';
 import type { DecisionView } from '../decision/decision.view';
 import { DecisionLog } from '../decision/decision-log';

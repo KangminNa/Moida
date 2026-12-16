@@ -4,7 +4,6 @@ import {
   AgentActor,
   BaseService,
   Database,
-  Forbidden,
   Idempotency,
   RuleViolation,
   type SettingChangeInput,

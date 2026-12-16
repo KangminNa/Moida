@@ -3,15 +3,13 @@ import { existsSync } from 'node:fs';
 import { chmod, mkdir, readdir, rm } from 'node:fs/promises';
 import { join } from 'node:path';
 import type { AgentUser } from './agent-user';
-import type { Job } from './job';
-import { JobProjectTools } from './job-project-tools';
 
-// 코드 러너 칸에서 일 하나의 자리 <MOIDA_WORK_DIR>/<작업 id>. 코드 작업(docs/코드작업.md 3단계)과 만들기 작업(결과물 2차)이 함께 쓴다.
+// 코드 러너 칸에서 일 하나의 자리 <MOIDA_WORK_DIR>/<작업 id>. 코드 작업(docs/코드작업.md 3단계)의 자리다.
 //   runner/clean/ 러너만 (root 700): 코드 작업의 깨끗한 clone. 여기서만 commit · push한다 (GitRepo)
 //   git-home/     러너만: 러너의 git이 쓰는 빈 홈
 //   change.patch  러너만: agent가 만든 변경을 받아 둔 파일
-//   work/         agent: AI · setup · checks가 도는 작업 폴더. 코드 작업은 clean의 사본, 만들기 작업은 빈 폴더
-//   inputs/       agent: 만들기 작업의 재료 파일, 코드 작업의 넘겨받은 디자인 inputs/handoff/ (러너가 받아 넘긴다, K3b-1)
+//   work/         agent: AI · setup · checks가 도는 작업 폴더. clean의 사본
+//   inputs/       agent: 코드 작업의 넘겨받은 디자인 inputs/handoff/ (러너가 받아 넘긴다, K3b-1)
 //   home/ · tmp/  agent: AI와 명령들의 홈과 임시 폴더 (공용 /tmp를 쓰지 않는다)
 //   ai/           agent: AI CLI의 설정 폴더와 mcp.json (JobWorkspace가 채운다)
 //   outputs/      agent: AI가 사람에게 줄 파일을 두는 곳. 저장소 밖이라 patch에 들어가지 않는다
@@ -72,14 +70,9 @@ export class SandboxRoom {
     return join(this.dir, 'work');
   }
 
-  /** 만들기 작업의 재료 파일. 러너가 받는 동안은 러너의 것이고, 넘긴 뒤에는 agent의 것 */
+  /** 넘겨받은 재료 파일. 러너가 받는 동안은 러너의 것이고, 넘긴 뒤에는 agent의 것 */
   get inputsDir(): string {
     return join(this.dir, 'inputs');
-  }
-
-  /** 프로젝트 도구 (2026-12-10 B): 러너가 풀고 handOver가 agent에게 넘긴다. 작업 폴더에서 ../tools/<이름>/ */
-  get toolsDir(): string {
-    return join(this.dir, 'tools');
   }
 
   get homeDir(): string {
@@ -104,26 +97,16 @@ export class SandboxRoom {
   }
 
   /**
-   * agent에게 자리를 넘긴다. 코드 작업은 깨끗한 clone을 사본으로 떠서(링크는 링크로, 따라가지 않는다. 원격 주소에는 자격이 없다),
-   * 만들기 작업(copy: false)은 빈 작업 폴더로. 받아 둔 재료(inputs/)와 프로젝트 도구(tools/)가 있으면 함께 넘긴다
+   * agent에게 자리를 넘긴다. 깨끗한 clone을 사본으로 떠서 넘긴다(링크는 링크로, 따라가지 않는다. 원격 주소에는 자격이 없다).
+   * 받아 둔 재료(inputs/)가 있으면 함께 넘긴다
    */
-  async handOver(job: Job, copy = true): Promise<void> {
-    // 프로젝트 도구 (2026-12-10 B): 앞 일이 남긴 도구를 tools/<이름>/에 풀어 함께 넘긴다
-    const tools = JobProjectTools.of(job);
-    if (tools.unpacks) await tools.unpack(await this.openTools());
-    if (copy) await SandboxRoom.copy(this.cleanDir, this.workDir);
-    else await mkdir(this.workDir, { mode: 0o700 });
+  async handOver(): Promise<void> {
+    await SandboxRoom.copy(this.cleanDir, this.workDir);
     for (const dir of [this.homeDir, this.tmpDir, this.outputsDir])
       await mkdir(dir, { mode: 0o700 });
-    const inputs = [this.inputsDir, this.toolsDir].filter((dir) => existsSync(dir));
+    const inputs = [this.inputsDir].filter((dir) => existsSync(dir));
     for (const dir of [this.workDir, this.homeDir, this.tmpDir, this.outputsDir, ...inputs])
       await this.agent.handTo(dir);
-  }
-
-  /** 프로젝트 도구를 풀 폴더를 연다 (러너만, 700) */
-  private async openTools(): Promise<string> {
-    await mkdir(this.toolsDir, { mode: 0o700 });
-    return this.toolsDir;
   }
 
   /** 재료를 받을 폴더를 연다 (러너만, 700). handOver가 agent에게 넘긴다 */
@@ -155,7 +138,6 @@ export class SandboxRoom {
     const dirs = [
       this.workDir,
       this.inputsDir,
-      this.toolsDir,
       this.homeDir,
       this.tmpDir,
       this.aiDir,

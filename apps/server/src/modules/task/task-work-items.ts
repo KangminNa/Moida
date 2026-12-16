@@ -1,9 +1,8 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { CoreWorkers, SettingKinds } from '../platform';
+import { SettingKinds } from '../platform';
 import { ProjectWorkItemController, WorkItemController } from './work-item/work-item.api';
 import { WorkItemQuery } from './work-item/work-item.query';
 import { WorkItemService } from './work-item/work-item.service';
-import { WorkItemRequestedHandler } from './work-item/work-item-requested.handler';
 import { WorkItemShip } from './work-item/work-item-ship';
 import { WorkItemSpecQuery } from './work-item/work-item-spec.query';
 import { WorkItemSpecService } from './work-item/work-item-spec.service';
@@ -18,7 +17,6 @@ export class TaskWorkItems implements OnModuleInit {
     TaskWorkItems,
     WorkItemQuery,
     WorkItemService,
-    WorkItemRequestedHandler,
     WorkItemSpecQuery,
     WorkItemSpecService,
   ] as const;
@@ -28,15 +26,11 @@ export class TaskWorkItems implements OnModuleInit {
     private readonly kinds: SettingKinds,
     private readonly query: WorkItemQuery,
     private readonly items: WorkItemService,
-    private readonly workers: CoreWorkers,
-    private readonly requested: WorkItemRequestedHandler,
     private readonly specQuery: WorkItemSpecQuery,
     private readonly specs: WorkItemSpecService,
   ) {}
 
   onModuleInit(): void {
-    // 코드 작업이 열리면 (C): workshop의 요청으로 그 작업의 일감 하나
-    this.workers.on(WorkItemRequestedHandler.TOPIC, this.requested);
     // 배포(ship)는 관리자 승인 뒤 (원칙 7): work_item_advance가 올린 제안을 승인하면 단계를 넘긴다
     this.kinds.register({
       ...WorkItemShip.SETTING,

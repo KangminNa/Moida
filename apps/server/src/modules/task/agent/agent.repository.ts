@@ -1,6 +1,5 @@
 import { NotFound, TableRepository } from '../../platform';
 import type { TeamStatRow } from '../task/job.view';
-import { Task } from '../task/task';
 import { TaskScore } from '../task/task-score.policy';
 import { TaskStates } from '../task/task-states.policy';
 import { TeamRoster } from '../task/team-roster';

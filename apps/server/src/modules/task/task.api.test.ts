@@ -1207,7 +1207,7 @@ describe('위임', () => {
     assert.equal(job.task.id, parent.id);
     assert.equal(job.goal_chain, undefined, '목표 사슬은 없앴다 (2026-11-28)');
     // 모든 에이전트가 같은 권한이라 맡길 수 있는 일도 같다
-    const kinds = ['general', 'browse', 'code', 'make'];
+    const kinds = ['general', 'browse', 'code'];
     assert.deepEqual(
       ours(job.team, writer, tidier).map((m) => [m.name, m.kinds]),
       [

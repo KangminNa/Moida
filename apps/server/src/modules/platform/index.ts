@@ -13,7 +13,6 @@ export {
   ApprovedActor,
   DeviceActor,
   OwnerActor,
-  ServiceKeyActor,
   SettingActor,
   SystemActor,
   VisitorActor,
@@ -55,10 +54,8 @@ export { EventCatalog } from './base/event-catalog';
 export { EventStream, type StreamEvent } from './base/event-stream';
 export { FileSniff } from './base/file-sniff';
 export { Idempotency } from './base/idempotency';
-export { Jws, type PublicJwk } from './base/jws';
 export { LegacyEnv } from './base/legacy-env';
 export { McpEndpoint } from './base/mcp-endpoint';
-export { McpRemote, type McpRemoteResult } from './base/mcp-remote';
 export { Command, Operation, Read, Work } from './base/operation';
 export { ChangeSignal, Outbox } from './base/outbox';
 export { PasswordHasher } from './base/password-hasher';
@@ -85,31 +82,12 @@ export {
 } from './capability/capability';
 export { type CapabilityDoor, CapabilityGate } from './capability/capability-gate.policy';
 export { CapabilityRegistry } from './capability/capability-registry';
-export { AgentLogins } from './directory/agent-logins';
-export {
-  type CalendarFeed,
-  type CalendarFeedDesk,
-  CalendarFeeds,
-} from './directory/calendar-feeds';
 export { Credentials } from './directory/credentials';
-export {
-  type DesignItem,
-  type DraftVersion,
-  JobRooms,
-  type OpenedRoom,
-} from './directory/job-rooms';
 export {
   type ProjectHere,
   type ProjectLinked,
   ProjectRepos,
 } from './directory/project-repos';
-export { type RoomImage, type RoomImageKept, RoomImages } from './directory/room-images';
-export { type ServiceKeyProof, type ServiceKeySeat, ServiceKeys } from './directory/service-keys';
-export { ToolTextTrials } from './directory/tool-text-trials';
-export { ErrorMarkQuery } from './error-mark/error-mark.query';
-export { ErrorMarkService } from './error-mark/error-mark.service';
-export type { ErrorMarkListView, ErrorMarkView } from './error-mark/error-mark.view';
-export { ErrorSighting } from './error-mark/error-sighting.policy';
 export { FailedEventInput } from './failed-event/failed-event.input';
 export { FailedEventQuery } from './failed-event/failed-event.query';
 export { FailedEventService } from './failed-event/failed-event.service';

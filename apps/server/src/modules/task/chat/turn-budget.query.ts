@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Actor, AgentActor, BaseQuery, Forbidden } from '../../platform';
-import { ProjectRun } from '../project-run/project-run';
+import { Actor, AgentActor, BaseQuery } from '../../platform';
 import { Task } from '../task/task';
 import type { AgentRow, ChatRow, TaskRow } from '../task.tables';
 import { ChatRequest } from './chat-request.policy';
@@ -79,8 +78,7 @@ export class TurnBudgetQuery extends BaseQuery {
           WHERE h.space_id = c.space_id
             AND h.request_id ~ ('^chat:' || c.id || ':[0-9]+$')
             AND h.created_at <= t.created_at
-            AND (coalesce(h.payload->'chat'->>'fix', 'false') <> 'true'
-              OR h.payload->'chat'->>'fixBy' = ${ProjectRun.BY})) AS since
+            AND coalesce(h.payload->'chat'->>'fix', 'false') <> 'true') AS since
       FROM task.chats c
       JOIN task.agents a ON a.id = c.agent_id
       JOIN task.tasks t ON t.space_id = c.space_id

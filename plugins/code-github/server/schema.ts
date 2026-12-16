@@ -3,33 +3,10 @@
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { TableColumns } from '../../../apps/server/src/plugin-api';
 
-const { bigint, boolean, integer, jsonb, pgSchema, text, timestamp, uuid } = TableColumns;
-import type { PullCi, PullReviewNext, PullReviewPostState, PullReviewState, PullReviewVerdict, PullStatus, RepoAskKind, RepoAskStatus, TaskAskStatus } from './tables';
+const { boolean, integer, jsonb, pgSchema, text, timestamp, uuid } = TableColumns;
+import type { PullCi, PullStatus, RepoAskKind, RepoAskStatus, TaskAskStatus } from './tables';
 
 const codeGithubSchema = pgSchema('code_github');
-
-/** code_github.pull_reviews */
-export const pullReviews = codeGithubSchema.table('pull_reviews', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  pull_id: uuid('pull_id').notNull(),
-  task_id: uuid('task_id').notNull(),
-  approval_id: uuid('approval_id').notNull(),
-  head_sha: text('head_sha').notNull(),
-  round: integer('round').notNull(),
-  state: text('state').$type<PullReviewState>().notNull(),
-  verdict: text('verdict').$type<PullReviewVerdict>(),
-  summary: text('summary'),
-  findings: jsonb('findings').notNull(),
-  resolved: text('resolved').array().notNull(),
-  next: text('next').$type<PullReviewNext>(),
-  post_state: text('post_state').$type<PullReviewPostState>(),
-  post_error: text('post_error'),
-  github_review_id: bigint('github_review_id', { mode: 'number' }),
-  posted_at: timestamp('posted_at', { withTimezone: true }),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-  decided_at: timestamp('decided_at', { withTimezone: true }),
-});
 
 /** code_github.pulls */
 export const pulls = codeGithubSchema.table('pulls', {
@@ -54,7 +31,6 @@ export const pulls = codeGithubSchema.table('pulls', {
   ci_checked_at: timestamp('ci_checked_at', { withTimezone: true }),
   spec: text('spec').notNull(),
   work_item_id: uuid('work_item_id'),
-  summary_comment_id: bigint('summary_comment_id', { mode: 'number' }),
   title: text('title').notNull(),
 });
 
@@ -92,7 +68,6 @@ export const repos = codeGithubSchema.table('repos', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   archived_at: timestamp('archived_at', { withTimezone: true }),
-  review_post: boolean('review_post').notNull(),
 });
 
 /** code_github.task_asks */

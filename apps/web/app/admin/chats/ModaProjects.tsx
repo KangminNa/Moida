@@ -55,7 +55,7 @@ export function ModaProjects({
   );
 }
 
-/** 옆 칸(브라우저 · Penpot)의 좁은 자리: 프로젝트 고르기 한 칸 */
+/** 옆 칸(브라우저)의 좁은 자리: 프로젝트 고르기 한 칸 */
 export function ModaProjectPick({
   lines,
   current,

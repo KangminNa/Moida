@@ -7,7 +7,6 @@ import { NotFound, RuleViolation } from '../base/errors';
 import { Work } from '../base/operation';
 import { Outbox } from '../base/outbox';
 import { ProjectRepos } from '../directory/project-repos';
-import { RoomImages } from '../directory/room-images';
 import { Leases } from './leases';
 import { PluginApprovals } from './plugin-approvals';
 import type { PackageOperation } from './plugin-context';
@@ -25,7 +24,6 @@ export class PackageService extends BaseService {
     private readonly leases: Leases,
     private readonly approvals: PluginApprovals = new PluginApprovals(),
     private readonly sources: PluginSources = new PluginSources(),
-    private readonly images: RoomImages = new RoomImages(),
     private readonly projectRepos: ProjectRepos = new ProjectRepos(),
   ) {
     super(db);
@@ -111,9 +109,6 @@ export class PackageService extends BaseService {
           place,
           null,
           sourcesOn(this.db.sql),
-          null,
-          // 일의 작업에 그림 남기기 (0.32): 읽기 동작에서만, 부른 사람으로 (남기기는 작업을 가진 모듈의 권한 확인을 거친다)
-          (image) => this.images.keep(actor, image),
           projectsOn(null),
         ),
         actor,
@@ -123,15 +118,6 @@ export class PackageService extends BaseService {
       // 닫힌 대상의 결재 거두기 (0.21): 쓰기 동작이면 모두, 같은 트랜잭션에서 (취소뿐이라 허락을 따로 받지 않는다)
       const withdraw = (spaceId: string, kind: string, id: string, handedOver: string | null) =>
         this.approvals.withdraw(tx, spaceId, kind, id, handedOver);
-      // 결재 돌려보내기 (0.31): 쓰기 동작이면 모두, 같은 트랜잭션에서 (수정 요청뿐이라 허락을 따로 받지 않는다)
-      const sendBack = (
-        spaceId: string,
-        kind: string,
-        id: string,
-        action: string,
-        by: string,
-        note: string,
-      ) => this.approvals.sendBack(tx, spaceId, kind, id, action, by, note);
       const work = new Work(
         tx,
         manifest.schema,
@@ -140,8 +126,6 @@ export class PackageService extends BaseService {
         place,
         withdraw,
         sourcesOn(tx),
-        sendBack,
-        null,
         projectsOn(tx),
       );
       const answer = await operation.run(work, actor, input);

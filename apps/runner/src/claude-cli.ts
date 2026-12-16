@@ -20,7 +20,7 @@ import type { SandboxRoom } from './sandbox-room';
 // 브라우저 작업(browse)에서만 playwright를 더한다 (BrowserMcp: 서버 브라우저에 CDP로, 사이트의 허용 출처만).
 // --bare는 쓰지 않는다: CLAUDE_CODE_OAUTH_TOKEN을 읽지 않는다.
 // 권한: 셸을 주지 않는다. 내장 도구는 파일 도구만, 쓰기는 acceptEdits라 work 폴더 안에서만, MCP는 moida만 묻지 않고 허락한다.
-// 예외: 코드 러너 칸의 일(코드 · 만들기)은 셸 · 찾기(Bash · Glob · Grep)를 묻지 않고 허락한다. 칸 안의 agent로 돌고 바깥은 허용 목록뿐이다.
+// 예외: 코드 러너 칸의 일(코드)은 셸 · 찾기(Bash · Glob · Grep)를 묻지 않고 허락한다. 칸 안의 agent로 돌고 바깥은 허용 목록뿐이다.
 // -p는 물을 사람이 없어서 그 밖의 것은 거절된다. 작업 폴더 밖 읽기도 그렇다: Claude가 허락을 묻고, 답할 사람이 없어 거절된다.
 // 그래도 주인의 홈은 settings.json의 deny로 막는다 (ClaudeCli.settings): 거절이 더 확실하고 권한 모드가 바뀌어도 남는다.
 // 주인의 컴퓨터나 서버의 러너 컨테이너에서 돌아가므로 AI가 지시문에 속아도 이 안에 머문다.
@@ -28,7 +28,7 @@ import type { SandboxRoom } from './sandbox-room';
 export class ClaudeCli implements AiTool {
   static readonly TOOL = 'claude';
   private static readonly FILE_TOOLS = ['Read', 'Write', 'Edit'];
-  /** 코드 러너 칸의 일(코드 · 만들기)에만 더한다: 셸과 찾기 */
+  /** 코드 러너 칸의 일(코드)에만 더한다: 셸과 찾기 */
   private static readonly CODE_TOOLS = ['Bash', 'Glob', 'Grep'];
   private static readonly SKILL_TOOL = 'Skill';
   /**

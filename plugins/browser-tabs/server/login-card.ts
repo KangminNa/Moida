@@ -78,7 +78,7 @@ function providerFormOf(f: RequestFields): ProviderForm | null {
   const pageUrl = form.text('page_url', 2000);
   const hosts = LOGIN_PROVIDERS[provider] ?? [];
   const page = URL.canParse(pageUrl) ? new URL(pageUrl) : null;
-  if (!page || page.protocol !== 'https:' || !hosts.includes(page.hostname))
+  if (page?.protocol !== 'https:' || !hosts.includes(page.hostname))
     form.reject('page_url', '간편 로그인 회사의 https 로그인 화면이 아니에요');
   const fields = form.nestedList('fields', 2).map((field) => {
     const kind = field.text('kind', 10);

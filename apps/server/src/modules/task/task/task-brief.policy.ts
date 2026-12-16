@@ -47,7 +47,7 @@ export class TaskBrief {
   }
 
   /** 완료 조건이 꼭 있어야 하는 종류 (P8, docs/운영.md D29): 코드 · 만들기는 Moda가 무엇이 끝인지 정해 맡긴다 */
-  static readonly DONE_REQUIRED: readonly string[] = ['code', 'make'];
+  static readonly DONE_REQUIRED: readonly string[] = ['code'];
 
   /** 코드 · 만들기 하위 작업에 done_when이 없으면 brief_required */
   static assertRequired(orders: readonly { kind: string; brief: TaskBriefPayload | null }[]): void {

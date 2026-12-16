@@ -88,9 +88,7 @@ describe('RunLineage', () => {
 
   test('세션 파일을 남기는 일: 브라우저 · 샌드박스 일은 아니다', () => {
     assert.equal(RunLineage.keeps('general'), true);
-    assert.equal(RunLineage.keeps('room_review'), true);
-    for (const kind of ['browse', 'code', 'make'])
-      assert.equal(RunLineage.keeps(kind), false, kind);
+    for (const kind of ['browse', 'code']) assert.equal(RunLineage.keeps(kind), false, kind);
   });
 
   test('재개 후보: 같은 러너 · 같은 에이전트 · 같은 설정 판이고 CLI 세션 id가 있을 때만', () => {

@@ -47,14 +47,14 @@ describe('칸이 없는 일의 화면 결과물 (OutputShots)', () => {
     await rm(root, { recursive: true, force: true });
   });
 
-  test('찍을 수 없는 자리(AI 사용자가 없는 운영 러너)면 "결과 화면"을 떨어뜨리고 만들기 일로 맡기라고 한다', async () => {
+  test('찍을 수 없는 자리(AI 사용자가 없는 운영 러너)면 "결과 화면"을 떨어뜨리고 화면을 열어 보지 못했다고 적으라고 한다', async () => {
     const { root, workspace } = await place({ '시안.html': PAGE });
     const { checks, notes } = await run(new OutputShots(workspace, null));
     assert.deepEqual(
       checks.map((c) => [c.name, c.ok, c.how]),
       [[OutputShots.NAME, false, '찍지 못함']],
     );
-    assert.match(checks[0]?.tail ?? '', /split로 디자이너 · 개발자 역할에 만들기\(make\)로 맡겨요/);
+    assert.match(checks[0]?.tail ?? '', /화면을 열어 보지 못했다/);
     assert.ok(notes.includes('이 자리에서는 결과 화면을 찍을 수 없어요'), notes.join(' | '));
     await rm(root, { recursive: true, force: true });
   });

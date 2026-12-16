@@ -59,7 +59,7 @@ describe('누가 쓸 수 있나', () => {
     assert.equal(asWriter.status, 403);
     const put = await api.request(
       'POST',
-      '/api/runner-skills/moida-room-review/revisions',
+      '/api/runner-skills/moida-browse/revisions',
       TestUser.visitor,
       { requestId: randomUUID(), files: {}, version: 0 },
       writer,
@@ -72,64 +72,56 @@ describe('콘솔 판', () => {
   test('목록은 저장소의 러너 스킬뿐이다 (사람의 AI 도구용 스킬은 없다)', async () => {
     const { skills } = ok(await api.get('/api/runner-skills', owner)) as { skills: Json[] };
     const names = skills.map((s) => s.name);
-    for (const name of [
-      'moida-room-review',
-      'moida-work',
-      'moida-browse',
-      'moida-code',
-      'moida-make',
-      'moida-runner',
-    ])
+    for (const name of ['moida-work', 'moida-browse', 'moida-code', 'moida-runner'])
       assert.ok(names.includes(name), name);
     assert.equal(names.includes('moida-team'), false);
-    const write = skills.find((s) => s.name === 'moida-room-review') as Json;
+    const write = skills.find((s) => s.name === 'moida-browse') as Json;
     assert.equal(write.source, 'repo');
     assert.match(String(write.hash), /^[0-9a-f]{64}$/);
     assert.equal((await api.get('/api/runner-skills/moida-team', owner)).status, 404);
   });
 
+  // 다른 시험 파일(skill-draft)도 moida-browse에 판을 쌓았다 되돌린다: 판 번호는 앞에 쌓인 수에서 센다
   test('판을 쌓으면 바로 그 판을 쓰고, 저장소 판이나 앞 판으로 되돌릴 수 있다', async () => {
-    const before = await detail('moida-code-review');
+    const name = 'moida-browse';
+    const before = await detail(name);
     assert.equal(before.source, 'repo');
-    assert.equal(before.version, 0, '콘솔 판이 없으면 0');
+    const n = (before.revisionList as Json[]).length;
     const repo = before.repo as Json;
 
-    const first = ok(await save('moida-code-review', edited(repo, '첫 판'), 0), 201);
+    const first = ok(await save(name, edited(repo, '첫 판'), Number(before.version)), 201);
     assert.deepEqual(
       { source: first.source, revision: first.revision, revisions: first.revisions },
-      { source: 'console', revision: 1, revisions: 1 },
+      { source: 'console', revision: n + 1, revisions: n + 1 },
     );
-    const second = ok(
-      await save('moida-code-review', edited(repo, '둘째 판'), Number(first.version)),
-      201,
-    );
-    assert.equal(second.revision, 2);
+    const second = ok(await save(name, edited(repo, '둘째 판'), Number(first.version)), 201);
+    assert.equal(second.revision, n + 2);
 
-    const now = await detail('moida-code-review');
+    const now = await detail(name);
     assert.equal(now.source, 'console');
     assert.match(String((now.files as Json)['SKILL.md']), /둘째 판/);
     assert.deepEqual(
-      (now.revisionList as Json[]).map((r) => r.revision),
-      [2, 1],
+      (now.revisionList as Json[]).slice(0, 2).map((r) => r.revision),
+      [n + 2, n + 1],
     );
     assert.equal(now.repoChanged, false);
 
     const back = ok(
-      await api.request('PUT', '/api/runner-skills/moida-code-review/active', owner, {
-        revision: 1,
+      await api.request('PUT', `/api/runner-skills/${name}/active`, owner, {
+        revision: n + 1,
         version: second.version,
       }),
     );
-    assert.equal(back.revision, 1);
+    assert.equal(back.revision, n + 1);
     const toRepo = ok(
-      await api.request('PUT', '/api/runner-skills/moida-code-review/active', owner, {
+      await api.request('PUT', `/api/runner-skills/${name}/active`, owner, {
         revision: null,
         version: back.version,
       }),
     );
     assert.equal(toRepo.source, 'repo');
-    assert.equal((await detail('moida-code-review')).hash, repo.hash, '저장소 판으로 돌아왔다');
-    const one = ok(await api.get('/api/runner-skills/moida-code-review/revisions/1', owner));
+    assert.equal((await detail(name)).hash, repo.hash, '저장소 판으로 돌아왔다');
+    const one = ok(await api.get(`/api/runner-skills/${name}/revisions/${n + 1}`, owner));
     assert.match(String((one.files as Json)['SKILL.md']), /첫 판/, '앞 판은 그대로 남는다');
   });
 
@@ -137,10 +129,11 @@ describe('콘솔 판', () => {
     const start = await detail('moida-browse');
     const repo = start.repo as Json;
     const requestId = randomUUID();
-    const once = ok(await save('moida-browse', edited(repo, '한 번'), 0, { requestId }), 201);
-    const again = ok(await save('moida-browse', edited(repo, '한 번'), 0, { requestId }), 201);
+    const seen = Number(start.version);
+    const once = ok(await save('moida-browse', edited(repo, '한 번'), seen, { requestId }), 201);
+    const again = ok(await save('moida-browse', edited(repo, '한 번'), seen, { requestId }), 201);
     assert.equal(again.revisions, once.revisions);
-    const stale = await save('moida-browse', edited(repo, '옛 화면'), 0);
+    const stale = await save('moida-browse', edited(repo, '옛 화면'), seen);
     assert.equal(stale.status, 409, stale.text);
   });
 
@@ -149,7 +142,7 @@ describe('콘솔 판', () => {
     const files = (repo as { files: Record<string, string> }).files;
     const skillMd = files['SKILL.md'] as string;
     for (const [label, bad] of [
-      ['다른 이름', { 'SKILL.md': skillMd.replace('name: moida-code', 'name: moida-room-review') }],
+      ['다른 이름', { 'SKILL.md': skillMd.replace('name: moida-code', 'name: moida-browse') }],
       ['러너 표시를 지움', { 'SKILL.md': skillMd.replace('moida-where: runner\n', '') }],
       ['스크립트', { 'SKILL.md': skillMd, 'scripts/run.sh': 'rm -rf /' }],
       ['폴더 밖', { 'SKILL.md': skillMd, '../x.md': 'x' }],
@@ -171,17 +164,13 @@ describe('콘솔 판', () => {
     assert.equal((await api.get('/api/runner-skills/moida-code/revisions/9', owner)).status, 404);
   });
 
-  // 2026-11-29: 파일 수 한도(10개)가 저장소의 moida-make(14개)보다 작아 콘솔 판 · 제안 받아들이기가 422로 막혔다
-  test('저장소의 가장 큰 스킬(moida-make)도 콘솔 판을 쌓고, 한도를 넘는 파일 수는 422', async () => {
-    const current = await detail('moida-make');
+  // 2026-11-29: 파일 수 한도(10개)가 그때 저장소의 가장 큰 스킬(14개)보다 작아 콘솔 판 · 제안 받아들이기가 422로 막혔다
+  test('콘솔 판은 쌓이고, 한도를 넘는 파일 수는 422', async () => {
+    const current = await detail('moida-browse');
     const repo = current.repo as Json;
     const files = (repo as { files: Record<string, string> }).files;
-    assert.ok(
-      Object.keys(files).length >= 10,
-      '저장소 판이 10개 이상이다 (2026-12-05 S9에 앱 참고 글을 지워 줄었다)',
-    );
     const made = ok(
-      await save('moida-make', edited(repo, '콘솔에서 한 줄'), Number(current.version)),
+      await save('moida-browse', edited(repo, '콘솔에서 한 줄'), Number(current.version)),
       201,
     );
     assert.equal(made.source, 'console');
@@ -189,13 +178,13 @@ describe('콘솔 판', () => {
       Array.from({ length: 40 }, (_, i) => [`references/extra-${i}.md`, `# ${i}`]),
     );
     const res = await save(
-      'moida-make',
+      'moida-browse',
       { 'SKILL.md': files['SKILL.md'], ...tooMany },
       Number(made.version),
     );
     assert.equal(res.status, 422, res.text);
     ok(
-      await api.request('PUT', '/api/runner-skills/moida-make/active', owner, {
+      await api.request('PUT', '/api/runner-skills/moida-browse/active', owner, {
         revision: null,
         version: made.version,
       }),

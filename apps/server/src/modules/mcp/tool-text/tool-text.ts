@@ -92,15 +92,6 @@ export class ToolText extends TableEntity<ToolTextRow, ToolTextNew> {
     this.put('updated_at', now);
   }
 
-  /** 견주기 후보로 쓸 판이 있는지 (기본 글 위에 쌓인 콘솔 판). 지금 쓰는 판을 돌려준다, 기본 글이면 'base' */
-  trialBase(revision: number): string {
-    if (!Number.isInteger(revision) || revision < 1 || revision > this.row.revisions)
-      throw new RuleViolation(`${this.row.tool} 도구에 없는 버전이에요: ${revision}`);
-    if (revision === this.row.active_revision)
-      throw new RuleViolation(`${this.row.tool}@${revision}은 이미 쓰는 버전이에요`);
-    return this.row.active_revision === null ? 'base' : String(this.row.active_revision);
-  }
-
   /** 저장할 새 판 (Repository가 부른다) */
   get addedRevision(): ToolTextRevisionNew | null {
     return this.added;

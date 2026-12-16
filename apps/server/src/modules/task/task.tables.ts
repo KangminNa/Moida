@@ -277,43 +277,8 @@ export interface ChatRow {
   stop_mode: ChatStopMode;
   pinned_at: Date | null;
   project_id: string | null;
-  room_id: string | null;
-  service_key_id: string | null;
 }
 export type ChatNew = Partial<ChatRow> & Pick<ChatRow, 'id' | 'space_id' | 'title' | 'request_id'>;
-
-/** task.config_trials.kind (값 목록 CHECK) */
-export const CONFIG_TRIAL_KIND = ['engine', 'model', 'connector', 'prompt', 'tool_text'] as const;
-export type ConfigTrialKind = (typeof CONFIG_TRIAL_KIND)[number];
-/** task.config_trials.proposed_by (값 목록 CHECK) */
-export const CONFIG_TRIAL_PROPOSED_BY = ['ai', 'owner'] as const;
-export type ConfigTrialProposedBy = (typeof CONFIG_TRIAL_PROPOSED_BY)[number];
-/** task.config_trials.status (값 목록 CHECK) */
-export const CONFIG_TRIAL_STATUS = ['proposed', 'running', 'piloting', 'won', 'adopted', 'dropped'] as const;
-export type ConfigTrialStatus = (typeof CONFIG_TRIAL_STATUS)[number];
-/** task.config_trials */
-export interface ConfigTrialRow {
-  id: string;
-  space_id: string;
-  kind: ConfigTrialKind;
-  agent_id: string | null;
-  candidate: string;
-  current: string;
-  reason: string;
-  proposed_by: ConfigTrialProposedBy;
-  source_task_id: string | null;
-  status: ConfigTrialStatus;
-  cost_margin: number;
-  result: unknown;
-  note: string;
-  started_at: Date | null;
-  pilot_started_at: Date | null;
-  decided_at: Date | null;
-  version: number;
-  created_at: Date;
-  updated_at: Date;
-}
-export type ConfigTrialNew = Partial<ConfigTrialRow> & Pick<ConfigTrialRow, 'id' | 'space_id' | 'kind' | 'candidate' | 'proposed_by'>;
 
 /** task.decision_outcomes.source (값 목록 CHECK) */
 export const DECISION_OUTCOME_SOURCE = ['review', 'owner'] as const;
@@ -404,30 +369,6 @@ export interface ExternalToolRow {
 }
 export type ExternalToolNew = Partial<ExternalToolRow> & Pick<ExternalToolRow, 'id' | 'space_id' | 'name' | 'title' | 'url'>;
 
-/** task.golden_tasks.status (값 목록 CHECK) */
-export const GOLDEN_TASK_STATUS = ['proposed', 'active', 'retired'] as const;
-export type GoldenTaskStatus = (typeof GOLDEN_TASK_STATUS)[number];
-/** task.golden_tasks.kind (값 목록 CHECK) */
-export const GOLDEN_TASK_KIND = ['plan', 'design', 'build', 'write', 'research', 'other'] as const;
-export type GoldenTaskKind = (typeof GOLDEN_TASK_KIND)[number];
-/** task.golden_tasks */
-export interface GoldenTaskRow {
-  id: string;
-  space_id: string;
-  source_task_id: string;
-  agent_id: string;
-  title: string;
-  instruction: string;
-  criteria: readonly string[];
-  status: GoldenTaskStatus;
-  note: string | null;
-  decided_at: Date | null;
-  version: number;
-  created_at: Date;
-  kind: GoldenTaskKind;
-}
-export type GoldenTaskNew = Partial<GoldenTaskRow> & Pick<GoldenTaskRow, 'id' | 'space_id' | 'source_task_id' | 'agent_id' | 'title' | 'instruction' | 'criteria'>;
-
 /** task.hook_blocks.action (값 목록 CHECK) */
 export const HOOK_BLOCK_ACTION = ['block', 'ask'] as const;
 export type HookBlockAction = (typeof HOOK_BLOCK_ACTION)[number];
@@ -500,27 +441,6 @@ export interface OutputRow {
 }
 export type OutputNew = Partial<OutputRow> & Pick<OutputRow, 'id' | 'space_id' | 'name' | 'kind' | 'mime' | 'size_bytes' | 'blob_hash'>;
 
-/** task.outside_agents.service (값 목록 CHECK) */
-export const OUTSIDE_AGENT_SERVICE = ['claude_duet', 'chatgpt_dots', 'gemini', 'other'] as const;
-export type OutsideAgentService = (typeof OUTSIDE_AGENT_SERVICE)[number];
-/** task.outside_agents */
-export interface OutsideAgentRow {
-  id: string;
-  space_id: string;
-  agent_id: string;
-  service: OutsideAgentService;
-  api_connector_id: string | null;
-  external_tool_id: string | null;
-  site_id: string | null;
-  browser_on: boolean;
-  private_refs: boolean;
-  daily_max: number;
-  version: number;
-  created_at: Date;
-  updated_at: Date;
-}
-export type OutsideAgentNew = Partial<OutsideAgentRow> & Pick<OutsideAgentRow, 'id' | 'space_id' | 'agent_id' | 'service'>;
-
 /** task.plan_usage.tool (값 목록 CHECK) */
 export const PLAN_USAGE_TOOL = ['claude', 'codex', 'gemini'] as const;
 export type PlanUsageTool = (typeof PLAN_USAGE_TOOL)[number];
@@ -571,77 +491,6 @@ export interface ProfileNoteRow {
 }
 export type ProfileNoteNew = Partial<ProfileNoteRow> & Pick<ProfileNoteRow, 'id' | 'space_id' | 'block' | 'body' | 'certainty' | 'written_by'>;
 
-/** task.project_run_checks */
-export interface ProjectRunCheckRow {
-  id: string;
-  run_id: string;
-  turn: number;
-  results: unknown;
-  passed: number;
-  created_at: Date;
-}
-export type ProjectRunCheckNew = Partial<ProjectRunCheckRow> & Pick<ProjectRunCheckRow, 'id' | 'run_id' | 'turn' | 'results' | 'passed'>;
-
-/** task.project_runs.status (값 목록 CHECK) */
-export const PROJECT_RUN_STATUS = ['running', 'waiting_human', 'passed', 'stopped'] as const;
-export type ProjectRunStatus = (typeof PROJECT_RUN_STATUS)[number];
-/** task.project_runs.stop_reason (값 목록 CHECK) */
-export const PROJECT_RUN_STOP_REASON = ['budget_hours', 'budget_turns', 'stall', 'human'] as const;
-export type ProjectRunStopReason = (typeof PROJECT_RUN_STOP_REASON)[number];
-/** task.project_runs */
-export interface ProjectRunRow {
-  id: string;
-  space_id: string;
-  project_id: string;
-  chat_id: string;
-  request_id: string;
-  goal: string;
-  done: unknown;
-  budget: unknown;
-  status: ProjectRunStatus;
-  stop_reason: ProjectRunStopReason | null;
-  turns: number;
-  best_passed: number;
-  stalled: number;
-  version: number;
-  started_at: Date;
-  ended_at: Date | null;
-  created_at: Date;
-  updated_at: Date;
-}
-export type ProjectRunNew = Partial<ProjectRunRow> & Pick<ProjectRunRow, 'id' | 'space_id' | 'project_id' | 'chat_id' | 'request_id' | 'goal' | 'done' | 'budget' | 'started_at'>;
-
-/** task.project_tool_revisions */
-export interface ProjectToolRevisionRow {
-  id: string;
-  tool_id: string;
-  revision: number;
-  description: string;
-  run: string;
-  files: unknown;
-  task_id: string;
-  created_at: Date;
-}
-export type ProjectToolRevisionNew = Partial<ProjectToolRevisionRow> & Pick<ProjectToolRevisionRow, 'id' | 'tool_id' | 'revision' | 'description' | 'run' | 'files' | 'task_id'>;
-
-/** task.project_tools */
-export interface ProjectToolRow {
-  id: string;
-  space_id: string;
-  project_id: string;
-  name: string;
-  description: string;
-  run: string;
-  files: unknown;
-  revision: number;
-  made_by_task: string;
-  version: number;
-  deleted_at: Date | null;
-  created_at: Date;
-  updated_at: Date;
-}
-export type ProjectToolNew = Partial<ProjectToolRow> & Pick<ProjectToolRow, 'id' | 'space_id' | 'project_id' | 'name' | 'description' | 'run' | 'files' | 'made_by_task'>;
-
 /** task.projects.kind (값 목록 CHECK) */
 export const PROJECT_KIND = ['repo', 'app', 'plain', 'newsletter'] as const;
 export type ProjectKind = (typeof PROJECT_KIND)[number];
@@ -672,7 +521,6 @@ export interface ProjectRow {
   map_by: ProjectMapBy | null;
   hosts: readonly string[];
   hosts_blocked: readonly string[];
-  self_fix: boolean;
 }
 export type ProjectNew = Partial<ProjectRow> & Pick<ProjectRow, 'id' | 'space_id' | 'kind' | 'name' | 'slug'>;
 
@@ -757,62 +605,8 @@ export interface ScheduleRow {
   mail: boolean;
   run_at: Date | null;
   project_id: string | null;
-  room_id: string | null;
 }
 export type ScheduleNew = Partial<ScheduleRow> & Pick<ScheduleRow, 'id' | 'space_id' | 'title' | 'mode' | 'time_zone'>;
-
-/** task.service_keys */
-export interface ServiceKeyRow {
-  id: string;
-  space_id: string;
-  project_id: string;
-  label: string;
-  token_hash: string;
-  request_id: string;
-  webhook_url: string | null;
-  budget_micros: number;
-  concurrency: number;
-  queue_max: number;
-  last_used_at: Date | null;
-  revoked_at: Date | null;
-  version: number;
-  created_at: Date;
-}
-export type ServiceKeyNew = Partial<ServiceKeyRow> & Pick<ServiceKeyRow, 'id' | 'space_id' | 'project_id' | 'label' | 'token_hash' | 'request_id' | 'budget_micros'>;
-
-/** task.service_runs.format (값 목록 CHECK) */
-export const SERVICE_RUN_FORMAT = ['text', 'json'] as const;
-export type ServiceRunFormat = (typeof SERVICE_RUN_FORMAT)[number];
-/** task.service_runs.status (값 목록 CHECK) */
-export const SERVICE_RUN_STATUS = ['queued', 'running', 'done', 'failed', 'cancelled', 'expired'] as const;
-export type ServiceRunStatus = (typeof SERVICE_RUN_STATUS)[number];
-/** task.service_runs */
-export interface ServiceRunRow {
-  id: string;
-  space_id: string;
-  key_id: string;
-  request_id: string;
-  body_hash: string;
-  label: string | null;
-  instruction: string;
-  input: unknown | null;
-  format: ServiceRunFormat;
-  status: ServiceRunStatus;
-  chat_id: string | null;
-  result_text: string | null;
-  result_json: unknown | null;
-  error: string | null;
-  cost_micros: number | null;
-  started_at: Date | null;
-  finished_at: Date | null;
-  notified_at: Date | null;
-  version: number;
-  created_at: Date;
-  done_when: readonly string[];
-  must_not: readonly string[];
-  output_schema: unknown | null;
-}
-export type ServiceRunNew = Partial<ServiceRunRow> & Pick<ServiceRunRow, 'id' | 'space_id' | 'key_id' | 'request_id' | 'body_hash' | 'instruction'>;
 
 /** task.skill_drafts.action (값 목록 CHECK) */
 export const SKILL_DRAFT_ACTION = ['write', 'retire'] as const;
@@ -1064,23 +858,6 @@ export interface VerdictRow {
 }
 export type VerdictNew = Partial<VerdictRow> & Pick<VerdictRow, 'id' | 'space_id' | 'task_id' | 'agent_id' | 'kind' | 'target' | 'round' | 'verdict'>;
 
-/** task.web_finds */
-export interface WebFindRow {
-  id: string;
-  space_id: string;
-  q: string;
-  conditions: unknown;
-  result: unknown | null;
-  done_at: Date | null;
-  version: number;
-  created_at: Date;
-  updated_at: Date;
-  follows_id: string | null;
-  logins: unknown;
-  project_id: string | null;
-}
-export type WebFindNew = Partial<WebFindRow> & Pick<WebFindRow, 'id' | 'space_id' | 'q'>;
-
 /** task.work_item_specs.by (값 목록 CHECK) */
 export const WORK_ITEM_SPEC_BY = ['owner', 'agent'] as const;
 export type WorkItemSpecBy = (typeof WORK_ITEM_SPEC_BY)[number];
@@ -1129,6 +906,5 @@ export interface WorkItemRow {
   updated_at: Date;
   closed_at: Date | null;
   design_output_id: string | null;
-  room_id: string | null;
 }
 export type WorkItemNew = Partial<WorkItemRow> & Pick<WorkItemRow, 'id' | 'space_id' | 'project_id' | 'title' | 'kind'>;

@@ -1,5 +1,4 @@
 import { TableRepository } from '../../platform';
-import { Task } from '../task/task';
 import { TaskStates } from '../task/task-states.policy';
 import { schedules } from '../task.schema';
 import type { ScheduleRow } from '../task.tables';

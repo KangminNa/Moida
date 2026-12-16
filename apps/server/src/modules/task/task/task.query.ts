@@ -127,22 +127,19 @@ export class TaskQuery extends BaseQuery {
   }
 
   /**
-   * 재료 결과물을 받을 실행 (begin_download): 임대를 쥔 이번 실행이고, 그 결과물이 이 만들기 작업의 재료여야 한다.
-   * 재료가 아니면 Forbidden. heldRun처럼 잠그지 않고 읽는다
+   * 결과물을 받을 실행 (begin_download): 임대를 쥔 이번 실행이고, 그 결과물이 이 일의 참조 · 일감의 시안 · 같은 대화의 것이어야 한다. heldRun처럼 잠그지 않고 읽는다
    */
   async heldMaterial(actor: Actor, taskId: string, outputId: string): Promise<TaskRunRow> {
     const task = await this.heldTask(actor, taskId);
-    // 대화 · 위임으로 넣은 참조 결과물은 어느 일이든 받는다 (2026-11-15 B). 아니면 만들기 작업의 재료만.
+    // 대화 · 위임으로 넣은 참조 결과물은 어느 일이든 받는다 (2026-11-15 B).
     // 사이트 일(browse)은 같은 대화(맨 위 작업이 같은 작업 나무)의 결과물도 받는다: 승인 뒤 파일 올리기 (2026-11-30)
     if (!task.refs.outputs.includes(outputId)) {
-      const materials = task.makeMaterials;
-      if (materials !== null) materials.assertOutput(outputId);
-      else if (task.is(Task.CODE) || task.is(Task.CODE_REVIEW)) {
-        // 코드 일 · 코드 검토 일은 일감의 시안과 그 폰 · 데스크톱 그림을 받는다 (K3b-1 · K3b-2, docs/작업장.md 18.6)
+      if (task.is(Task.CODE)) {
+        // 코드 일은 일감의 시안과 그 폰 · 데스크톱 그림을 받는다 (K3b-1 · K3b-2, docs/작업장.md 18.6)
         if (!(await this.reach.workItemDesign(actor, taskId, outputId)))
           throw new RuleViolation('참조도, 일감의 시안도 아니에요');
       } else if (!task.is(Task.BROWSE) || !(await this.reach.sameTree(actor, taskId, outputId)))
-        throw new RuleViolation('만들기 작업의 재료도, 참조도, 같은 대화의 결과물도 아니에요');
+        throw new RuleViolation('참조도, 같은 대화의 결과물도 아니에요');
     }
     return this.runOf(actor, taskId);
   }

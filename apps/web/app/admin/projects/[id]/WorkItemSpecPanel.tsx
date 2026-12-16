@@ -4,10 +4,10 @@ import { useMemo, useRef, useState } from 'react';
 import { api } from '../../../_lib/client-api';
 import { useAction } from '../../../_lib/use-action';
 import { when } from '../../../_task/labels';
+import { diffCount, lineDiff } from '../../../_task/line-diff';
 import { useWorkItemSpecs } from '../../../_task/live';
 import { MarkdownText } from '../../../_task/MarkdownText';
 import type { WorkItem, WorkItemSpec } from '../../../_task/types';
-import { diffCount, lineDiff } from '../../../_workshop/line-diff';
 import { WorkItemSpecForm } from './WorkItemSpecForm';
 
 const CONFLICT = '설계서가 그사이 바뀌었어요. 마지막 판을 다시 읽었어요';

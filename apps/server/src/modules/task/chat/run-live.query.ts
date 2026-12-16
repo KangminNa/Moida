@@ -57,13 +57,13 @@ export class RunLiveQuery extends BaseQuery {
     };
   }
 
-  /** 관리자가 여는 대화: 자기 공간 · 휴지통 밖 · 바깥 요청의 대화가 아닌 것. 아니면 404 */
+  /** 관리자가 여는 대화: 자기 공간 · 휴지통 밖. 아니면 404 */
   private async assertChat(actor: Actor, chatId: string): Promise<void> {
     actor.assertOwner();
     const [row] = await this.sql`
       SELECT 1 FROM task.chats
       WHERE id = ${chatId} AND space_id = ${actor.spaceId}
-        AND deleted_at IS NULL AND service_key_id IS NULL`;
+        AND deleted_at IS NULL`;
     if (!row) throw new NotFound('대화를 찾을 수 없어요');
   }
 }

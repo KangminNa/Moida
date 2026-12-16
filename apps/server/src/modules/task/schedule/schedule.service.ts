@@ -5,7 +5,6 @@ import {
   Database,
   EntityService,
   Idempotency,
-  JobRooms,
   NoticeKind,
   Notices,
   RuleViolation,
@@ -49,7 +48,6 @@ export class ScheduleService extends EntityService<Schedule> {
     db: Database,
     private readonly skills: SkillQuery,
     private readonly mail: CodeMail,
-    private readonly rooms: JobRooms,
   ) {
     super(db);
   }
@@ -67,7 +65,7 @@ export class ScheduleService extends EntityService<Schedule> {
       const once = Idempotency.forActor(tx, actor, req.requestId, ScheduleService.CREATE);
       const before = await once.previous();
       if (before) return schedules.load(spaceId, String(before.scheduleId));
-      const schedule = await new ScheduleEdit(tx, spaceId, this.mail, this.rooms).open(req, now);
+      const schedule = await new ScheduleEdit(tx, spaceId, this.mail).open(req, now);
       await schedules.save(schedule);
       await once.remember({ scheduleId: schedule.id });
       return schedule;
@@ -78,10 +76,7 @@ export class ScheduleService extends EntityService<Schedule> {
     actor.assertOwner();
     const spaceId = actor.requireSpace();
     return this.transaction(async (tx) => {
-      const schedule = await new ScheduleEdit(tx, spaceId, this.mail, this.rooms).update(
-        req,
-        new Date(),
-      );
+      const schedule = await new ScheduleEdit(tx, spaceId, this.mail).update(req, new Date());
       await new ScheduleRepository(tx).save(schedule);
       return schedule;
     });
@@ -91,7 +86,7 @@ export class ScheduleService extends EntityService<Schedule> {
   async rehearseSetting(actor: Actor, change: SettingChangeInput): Promise<void> {
     const spaceId = SettingActor.spaceOf(actor);
     await this.transaction(async (tx) => {
-      await new ScheduleEdit(tx, spaceId, this.mail, this.rooms).apply(change, new Date());
+      await new ScheduleEdit(tx, spaceId, this.mail).apply(change, new Date());
     });
   }
 
@@ -107,10 +102,7 @@ export class ScheduleService extends EntityService<Schedule> {
       spaceId,
       change.key,
       async (tx) => {
-        const schedule = await new ScheduleEdit(tx, spaceId, this.mail, this.rooms).apply(
-          change,
-          new Date(),
-        );
+        const schedule = await new ScheduleEdit(tx, spaceId, this.mail).apply(change, new Date());
         // 대화에서 올라온 결재로 만든 대화 레시피는 그 대화에 묶는다 (O-3, change.key는 결재 id)
         if (change.op === 'create')
           schedule.bindChat((await new ApprovalRepository(tx).load(spaceId, change.key)).chatId);

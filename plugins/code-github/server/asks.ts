@@ -71,7 +71,7 @@ async function openPull(
   number: number,
 ): Promise<PullRow> {
   const row = await work.row(pulls, { space_id: space, repo_id: repoId, number });
-  if (!row || !row.task_id)
+  if (!row?.task_id)
     throw new RuleViolation(
       `#${number}은 Moida의 코드 작업이 연 PR이 아니에요. pull_number 없이 새로 맡겨 주세요`,
     ).because('pull_continue');
@@ -253,7 +253,7 @@ export class DropAsked extends AskDecision {
   }
 }
 
-type AnalyzeInput = { requestId: string; repoId: string; question: string; roomId: string | null };
+type AnalyzeInput = { requestId: string; repoId: string; question: string };
 
 /**
  * code_analyze (작업 토큰, G4 저장소 분석 2026-12-06, docs/코드작업.md 9e): 저장소를 읽기만 하는 코드 작업을 바로 연다.
@@ -267,12 +267,10 @@ export class AnalyzeRepo extends Command<AnalyzeInput> {
   readonly allow = Actor.AGENT;
 
   input(raw: unknown): AnalyzeInput {
-    const room = (raw as { room_id?: unknown } | null)?.room_id;
     return this.fields(raw, (f) => ({
       requestId: f.text('request_id', 100),
       repoId: f.uuid('repo_id'),
       question: f.text('question', 20_000),
-      roomId: room === undefined || room === null ? null : f.uuid('room_id'),
     }));
   }
 
@@ -286,7 +284,6 @@ export class AnalyzeRepo extends Command<AnalyzeInput> {
     work.record(
       codeTaskRequested(space, repo, requestId, `저장소 분석: ${input.question}`, ['.'], null, {
         read: true,
-        roomId: input.roomId,
         parentId: actor.runTask(),
         parentWaits: true,
       }),

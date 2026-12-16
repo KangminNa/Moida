@@ -23,7 +23,6 @@ type Repo = {
   base: string;
   setup: string;
   checks: string[];
-  reviewPost: boolean;
   version: number;
 };
 type Pull = {
@@ -179,17 +178,6 @@ function RepoItem({
     onChanged();
   }
 
-  /** AI PR 검토의 판정을 GitHub PR에 COMMENT로 남길지 (K3b-2) */
-  async function togglePost(on: boolean) {
-    const reply = await call('PATCH', `repos/${repo.id}`, {
-      version: repo.version,
-      reviewPost: on,
-    });
-    if (!reply.ok) return notify(reply.message);
-    notify(on ? '검토를 GitHub에 남겨요' : '검토를 GitHub에 남기지 않아요');
-    onChanged();
-  }
-
   return (
     <li className="panel">
       <b>{repo.name}</b>
@@ -199,16 +187,6 @@ function RepoItem({
         {repo.checks.length > 0 ? ` · checks: ${repo.checks.join(' / ')}` : ''}
       </span>
       <div className="stack">
-        <label className="row">
-          <input
-            type="checkbox"
-            checked={repo.reviewPost}
-            onChange={(e) => togglePost(e.target.checked)}
-          />
-          <span>
-            검토를 GitHub에 남기기 (COMMENT 리뷰와 요약 댓글, 승인 · 변경 요청은 하지 않음)
-          </span>
-        </label>
         <div className="row">
           <a className="cta small" href={chatAbout(repo)}>
             대화로 맡기기

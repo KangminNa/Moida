@@ -24,7 +24,7 @@ const MOODS: { mood: ModaMood; title: string; body: string }[] = [
 
 /** 화면 예시의 일 세 줄 */
 const LANES = [
-  { name: '디자인 · Penpot', state: '끝남', tone: 'done' },
+  { name: '파일 · 내 컴퓨터', state: '끝남', tone: 'done' },
   { name: '코드 · GitHub PR', state: '일하는 중', tone: 'run' },
   { name: '브라우저 · 화면 확인', state: '기다림', tone: 'wait' },
 ] as const;

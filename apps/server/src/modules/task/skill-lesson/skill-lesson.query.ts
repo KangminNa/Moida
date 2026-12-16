@@ -41,8 +41,7 @@ export class SkillLessonQuery extends BaseQuery {
   async revisedTask(actor: Actor, spaceId: string, approvalId: string): Promise<string | null> {
     actor.assertCan(Actor.RUN);
     const a = await this.row(approvals, { space_id: spaceId, id: approvalId });
-    if (!a || a.status !== 'revision_requested' || a.agent_decided || a.decided_by === null)
-      return null;
+    if (a?.status !== 'revision_requested' || a.agent_decided || a.decided_by === null) return null;
     if (Lessons.SKIP.includes(a.action)) return null;
     if (a.task_id !== null) return a.task_id;
     if (a.action !== Approval.CARD) return null;

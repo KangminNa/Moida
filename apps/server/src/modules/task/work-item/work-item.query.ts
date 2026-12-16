@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseQuery, NotFound, SettingActor, type Sql } from '../../platform';
 import { DraftOutputQuery } from '../output/draft-output.query';
-import { Task } from '../task/task';
 import { TaskStates } from '../task/task-states.policy';
 import type { WorkItemRow, WorkItemSpecRow } from '../task.tables';
 import type { WorkItemIdInput, WorkItemProjectInput } from './work-item.input';

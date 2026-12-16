@@ -17,7 +17,6 @@ import { JobPool } from './job-pool';
 import { CliUnavailable, JobRun } from './job-run';
 import { JobTabs } from './job-tabs';
 import { LoginRunner } from './login-runner';
-import { MakeStage } from './make-stage';
 import { AccessDenied, McpClient, ToolRefused } from './mcp-client';
 import { MoidaServer } from './moida-server';
 import { RunResult } from './progress';
@@ -293,7 +292,7 @@ export class Runner {
       ).perform();
     let stage: SandboxStage | null = null;
     if (job.sandboxed) {
-      // 코드 · 만들기 작업은 칸 안에서 셸과 함께 한다 (CodeStage · MakeStage). 칸이 아닌 러너는 서버가 주지 않지만 여기서도 막는다:
+      // 코드 작업은 칸 안에서 셸과 함께 한다 (CodeStage). 칸이 아닌 러너는 서버가 주지 않지만 여기서도 막는다:
       // AI를 띄우지 않고 실패로 끝낸다 (돌려주면 같은 러너가 곧바로 다시 빌려 끝없이 돈다)
       const agent = this.config.agentUser;
       if (!this.ability.sandbox || agent === null) {
@@ -301,9 +300,7 @@ export class Runner {
         this.log.info(`${job.taskId}: ${why}`);
         return this.server.submit(job.taskId, RunResult.failed(why, this.redactor));
       }
-      stage = job.isMake
-        ? new MakeStage(job, this.config, agent, this.log, this.server)
-        : new CodeStage(job, this.config, agent, this.log, this.server);
+      stage = new CodeStage(job, this.config, agent, this.log, this.server);
     }
     if (job.isBrowse) {
       // 브라우저가 꺼졌거나 다시 뜨는 중이면 AI를 띄우지 않고 돌려준다 (실패로 끝내지 않는다)

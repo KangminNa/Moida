@@ -6,7 +6,6 @@ import { Skill } from './skill';
 import type { SkillFiles } from './skill-files';
 import { SkillPackage } from './skill-package';
 import { SkillPilot } from './skill-pilot.policy';
-import { SkillTrial } from './skill-trial.policy';
 
 // task.skills ↔ Skill. 판(task.skill_revisions)은 saveParts로 함께 넣는다 (추가만).
 export class SkillRepository extends TableRepository<SkillRow, Skill> {
@@ -87,8 +86,7 @@ export class SkillRepository extends TableRepository<SkillRow, Skill> {
   }
 
   /**
-   * 이 일이 받을 시범 판. 나눠 쓰기(share)면 시범 몫(SkillPilot.inPilot)의 일, 골든 비교(trial, 5.2의 5)면
-   * 그 제안의 새 판 쪽으로 돌리는 골든 일(payload.skillTrial). 아니면 null
+   * 이 일이 받을 시범 판. 나눠 쓰기(share)면 시범 몫(SkillPilot.inPilot)의 일. 아니면 null
    */
   private async pilotFor(
     spaceId: string,
@@ -99,12 +97,7 @@ export class SkillRepository extends TableRepository<SkillRow, Skill> {
       SELECT r.* FROM task.skills s
       JOIN task.skill_revisions r ON r.skill_id = s.id AND r.revision = s.pilot_revision
       WHERE s.space_id = ${spaceId} AND s.name = ${name}
-        AND ((s.pilot_phase = 'share' AND ${SkillPilot.inPilot(taskId)}::boolean)
-          OR EXISTS (
-            SELECT 1 FROM task.tasks t
-            WHERE t.space_id = s.space_id AND t.id = ${taskId}
-              AND t.payload->'skillTrial'->>'draftId' = s.pilot_draft_id::text
-              AND t.payload->'skillTrial'->>'arm' = ${SkillTrial.NEW}))`;
+        AND s.pilot_phase = 'share' AND ${SkillPilot.inPilot(taskId)}::boolean`;
     return pilot ?? null;
   }
 

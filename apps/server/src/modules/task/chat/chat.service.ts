@@ -7,7 +7,6 @@ import {
   Forbidden,
   Idempotency,
   LibraryQuery,
-  type Sql,
   SystemActor,
   type VersionInput,
 } from '../../platform';
@@ -17,13 +16,11 @@ import { ApprovalRepository } from '../approval/approval.repository';
 import { OutputQuery } from '../output/output.query';
 import { ProjectQuery } from '../project/project.query';
 import { ProjectStart } from '../project/project-start';
-import { ProjectRunLoop } from '../project-run/project-run-loop';
 import { ScheduleRepository } from '../schedule/schedule.repository';
 import { SkillQuery } from '../skill/skill.query';
 import { Task } from '../task/task';
 import { TaskRepository } from '../task/task.repository';
 import { type RefPick, TaskRefs } from '../task/task-refs.policy';
-import { TaskRoomQuery } from '../task/task-room.query';
 import { Chat } from './chat';
 import type {
   ArrangeChatInput,
@@ -57,7 +54,6 @@ export class ChatService extends BaseService {
     private readonly outputs: OutputQuery,
     private readonly updates: ChatUpdateQuery,
     private readonly projects: ProjectQuery,
-    private readonly rooms: TaskRoomQuery,
   ) {
     super(db);
   }
@@ -80,7 +76,6 @@ export class ChatService extends BaseService {
         deliver: ChatResult.deliverOf(req.deliver),
         pending_refs: refs.empty ? null : refs.lines,
         project_id: req.projectId,
-        room_id: req.roomId,
       });
       return new ChatTalk(tx).open(chat, now);
     });
@@ -269,12 +264,7 @@ export class ChatService extends BaseService {
         { approvals: 'pending', card: true },
         now,
       );
-      if (!revise) {
-        // 끝까지 모드의 대화면 반려가 곧 멈춤이다 (2026-12-11 R2)
-        await new ProjectRunLoop(tx).rejected(chat, now);
-        await new ChatRepository(tx).save(chat);
-        return;
-      }
+      if (!revise) return;
       if (!card.note) return;
       const agent = await new AgentRepository(tx).load(spaceId, chat.partnerId);
       const text = { requestId: `card:${card.id}`, message: card.note, refs: TaskRefs.of(null) };
@@ -322,11 +312,10 @@ export class ChatService extends BaseService {
   /** 고른 참조를 보관함으로 확인하고 사진인 결과물을 적는다 (트랜잭션 밖에서, 관리자만). 없으면 빈 참조 */
   private async refsOf(actor: Actor, picks: readonly RefPick[]): Promise<TaskRefs> {
     if (picks.length === 0) return TaskRefs.of(null);
-    const [found, images, designs] = await Promise.all([
+    const [found, images] = await Promise.all([
       this.library.describe(actor, TaskRefs.idsOf(picks)),
       this.outputs.imageIds(actor, TaskRefs.outputIdsOf(picks)),
-      this.rooms.designItems(actor, TaskRefs.designIdsOf(picks)),
     ]);
-    return TaskRefs.resolve(picks, found, images, designs);
+    return TaskRefs.resolve(picks, found, images);
   }
 }

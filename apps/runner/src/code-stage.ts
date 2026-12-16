@@ -12,7 +12,6 @@ import { HookSteps } from './hook-steps';
 import type { Job } from './job';
 import { JobHooks } from './job-hooks';
 import { JobProject } from './job-project';
-import { JobRoom } from './job-room';
 import { JobWorkItem } from './job-work-item';
 import { ServerUnreachable, ToolRefused } from './mcp-client';
 import { type CodeCredential, MoidaServer } from './moida-server';
@@ -182,20 +181,15 @@ export class CodeStage implements SandboxStage {
         ),
       );
     this.handoff = await HandoffInputs.fetch({
-      ...{ inputs: () => room.openInputs(), taskId: this.job.taskId, runToken: this.job.runToken },
-      ...{
-        received: JobRoom.of(this.job)?.versions ?? [],
-        design: JobWorkItem.of(this.job)?.picked ?? null,
-      },
-      ...{
-        server: this.server,
-        serverUrl: this.config.serverUrl,
-        mcpUrl: this.config.mcpUrl,
-        signal,
-        note,
-      },
+      inputs: () => room.openInputs(),
+      taskId: this.job.taskId,
+      design: JobWorkItem.of(this.job)?.picked ?? null,
+      server: this.server,
+      serverUrl: this.config.serverUrl,
+      signal,
+      note,
     });
-    await room.handOver(this.job);
+    await room.handOver();
     // 다시 얹은 작업 트리는 AI의 사본으로 넘어갔다. 깨끗한 clone은 base로 되돌려 patch를 견줄 자리로 둔다
     if (this.previous !== null) await repo.restore();
     // 준비 (P5): setup → 훅 on_start.run. 하나라도 떨어지면 AI를 띄우지 않는다

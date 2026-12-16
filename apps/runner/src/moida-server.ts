@@ -183,7 +183,7 @@ export class MoidaServer {
   }
 
   /**
-   * 만들기 작업의 재료 결과물 하나를 받을 표 (임대를 쥔 실행, 그 작업의 재료만). 휴지통에 갔으면 ToolRefused(not_found).
+   * 작업의 재료 결과물 하나를 받을 표 (임대를 쥔 실행, 그 작업의 재료만). 휴지통에 갔으면 ToolRefused(not_found).
    * 본문은 표의 주소에서 GET으로 받는다 (MCP의 JSON으로 받지 않는다)
    */
   async beginDownload(

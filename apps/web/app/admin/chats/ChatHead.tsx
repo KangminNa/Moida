@@ -57,8 +57,6 @@ export function ChatHead({
               대화 · 프로젝트{' '}
               <Link href={`${PROJECTS_HREF}/${chat.projectId}`}>{project?.name ?? '…'}</Link>
             </>
-          ) : chat.roomId ? (
-            '대화 · 작업에서 연 대화'
           ) : (
             '대화 · 프로젝트 없음'
           )}
@@ -66,7 +64,7 @@ export function ChatHead({
         {action.problem && <small className="error">{action.problem}</small>}
       </div>
       <ChatStatus state={state} since={since} />
-      {!chat.projectId && !chat.roomId && (
+      {!chat.projectId && (
         <button
           type="button"
           className="ghost small"

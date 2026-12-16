@@ -53,8 +53,8 @@ describe('LiveDraft', () => {
     draft.read(message, []);
     draft.read(start('text'), []);
     draft.read(text('먼저 볼게요'), []);
-    draft.read(start('tool_use', { name: 'mcp__moida__room_put' }), []);
-    assert.equal(draft.snapshot().doing, 'room_put');
+    draft.read(start('tool_use', { name: 'mcp__moida__drive_put' }), []);
+    assert.equal(draft.snapshot().doing, 'drive_put');
     draft.read(null, [new RunEvent(RunEvent.READ, 'Read src/a.ts', 0)]);
     assert.equal(draft.snapshot().doing, '보는 중 · Read src/a.ts');
     assert.equal(draft.snapshot().text, '먼저 볼게요');

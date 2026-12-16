@@ -1,13 +1,6 @@
-import { Logger, Module, type OnApplicationBootstrap, type OnModuleInit } from '@nestjs/common';
+import { Module, type OnModuleInit } from '@nestjs/common';
 import { APP_GUARD } from '@nestjs/core';
-import {
-  BlobStore,
-  EventCatalog,
-  HostGate,
-  PasswordHasher,
-  SecretBox,
-  SecretRotation,
-} from '../platform';
+import { BlobStore, EventCatalog, HostGate, PasswordHasher, SecretBox } from '../platform';
 import events from './account.events.json';
 import { AccountNotices } from './account-notices';
 import { AccountSecurity } from './account-security';
@@ -19,11 +12,6 @@ import { OAuthController } from './device/oauth.api';
 import { ServerRunnerGateway } from './device/server-runner.gateway';
 import { ServerRunnerPolicy } from './device/server-runner.policy';
 import { ActorGuard } from './guard/actor.guard';
-import { OidcController } from './oidc/oidc.api';
-import { OidcQuery } from './oidc/oidc.query';
-import { OidcService } from './oidc/oidc.service';
-import { OidcClient } from './oidc/oidc-client.policy';
-import { OidcStatusController } from './oidc/oidc-status.api';
 import { ExternalLoginController } from './owner/external-login.api';
 import { ExternalLoginQuery } from './owner/external-login.query';
 import { LoginController } from './owner/login.api';
@@ -65,12 +53,6 @@ import { SpaceService } from './space/space.service';
         ),
       inject: [ServerRunnerPolicy],
     },
-    {
-      // Penpot 로그인 (작업장 W2c): 주소는 MOIDA_PENPOT_URL, 비밀은 서버 키에서. 없으면 OIDC는 닫혀 있다
-      provide: OidcClient,
-      useFactory: (box: SecretBox) => OidcClient.fromEnv(box, process.env),
-      inject: [SecretBox],
-    },
     { provide: PasswordHasher, useValue: new PasswordHasher() },
     { provide: PasswordPolicy, useValue: new PasswordPolicy() },
     SpaceQuery,
@@ -81,8 +63,6 @@ import { SpaceService } from './space/space.service';
     OwnerMailService,
     DeviceQuery,
     DeviceService,
-    OidcQuery,
-    OidcService,
     ActorGuard,
     { provide: APP_GUARD, useExisting: ActorGuard },
   ],
@@ -94,36 +74,15 @@ import { SpaceService } from './space/space.service';
     ExternalLoginController,
     OAuthController,
     DeviceController,
-    OidcController,
-    OidcStatusController,
   ],
-  exports: [
-    InstallPolicy,
-    OidcClient,
-    SpaceQuery,
-    OwnerService,
-    DeviceQuery,
-    ServerRunnerGateway,
-    ActorGuard,
-  ],
+  exports: [InstallPolicy, SpaceQuery, OwnerService, DeviceQuery, ServerRunnerGateway, ActorGuard],
 })
-export class AccountModule implements OnModuleInit, OnApplicationBootstrap {
+export class AccountModule implements OnModuleInit {
   constructor(
     private readonly blobs: BlobStore,
     private readonly spaces: SpaceQuery,
     private readonly gate: HostGate,
-    private readonly rotation: SecretRotation,
-    private readonly oidc: OidcService,
   ) {}
-
-  /** Penpot이 시작할 때 읽는 jwks가 비지 않게 서명 키를 미리 만든다 (DB가 새로 세팅된 뒤의 로그인 실패) */
-  async onApplicationBootstrap(): Promise<void> {
-    try {
-      await this.oidc.ensureSigningKey();
-    } catch (e) {
-      new Logger('OIDC').error(`서명 키를 만들지 못했어요: ${e instanceof Error ? e.message : e}`);
-    }
-  }
 
   onModuleInit(): void {
     EventCatalog.define('account', events);
@@ -136,7 +95,5 @@ export class AccountModule implements OnModuleInit, OnApplicationBootstrap {
       const space = await this.spaces.info(actor);
       return [space.siteUrl, space.spaceId];
     });
-    // OIDC 서명 키 (작업장 W2c): 서버 키를 바꾸면 개인 키를 새 키로 다시 잠근다
-    this.rotation.register('OIDC 서명 키', (actor) => this.oidc.resealKeys(actor));
   }
 }

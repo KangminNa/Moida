@@ -520,30 +520,3 @@ describe('코드 일 나눠 맡기기 (코드 작업 5단계)', () => {
     assert.equal(reviewing.holdsCode, true);
   });
 });
-
-describe('만들기 작업 (결과물 2차)', () => {
-  const OUT = '00000000-0000-7000-8000-0000000000b1';
-  const WIKI = '00000000-0000-7000-8000-0000000000c1';
-  const make = (payload: unknown, kind = 'make') =>
-    Task.open('space', randomUUID(), { agent_id: AGENT, kind, title: '발표 자료', payload }, NOW);
-
-  test('칸에서만 돌고 make 권한과 moida-make 스킬', () => {
-    assert.ok(Task.SANDBOXED.includes(Task.MAKE));
-    assert.deepEqual(Task.SCOPES.make, ['make']);
-    assert.equal(job(make({})).skill, 'moida-make');
-    assert.ok(Task.DELEGABLE.includes(Task.MAKE), '팀장도 맡긴다 (재료 없이 지시만)');
-  });
-
-  test('재료는 만들기 일에만, 모양이 틀리면 만들지 않는다', () => {
-    assert.deepEqual(make({ make: { outputs: [OUT] } }).makeMaterials?.outputs, [OUT]);
-    assert.deepEqual(make({}).makeMaterials?.outputs, []);
-    assert.throws(() => make({ make: { outputs: ['x'] } }), RuleViolation);
-    assert.throws(() => make({ make: { outputs: [OUT] } }, 'general'), /만들기 일에만/);
-    assert.equal(make({}, 'general').makeMaterials, null);
-  });
-
-  test('make도 다른 권한과 함께 쓴다 (2026-11-21, 모두 같은 에이전트)', () => {
-    const agent = Agent.open('space', { name: 'm', tool: 'claude', scopes: ['make'] }, NOW);
-    assert.ok(['make', 'read_all', 'write'].every((s) => agent.scopes.includes(s)));
-  });
-});

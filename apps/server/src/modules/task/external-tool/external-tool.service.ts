@@ -5,7 +5,6 @@ import {
   Conflict,
   Database,
   EntityService,
-  Forbidden,
   Idempotency,
   SecretBox,
   SettingActor,

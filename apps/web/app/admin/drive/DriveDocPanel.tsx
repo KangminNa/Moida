@@ -11,7 +11,7 @@ const CONFLICT = '그사이 새 버전이 생겼어요. 최신 버전을 다시 
 
 /** 같이 쓰기 편집기: 문서를 열 때만 싣는다 (Tiptap · Yjs 묶음이 크다) */
 const CollabEditor = dynamic(
-  () => import('../../_workshop/editor/CollabEditor').then((m) => m.CollabEditor),
+  () => import('../../_drive/editor/CollabEditor').then((m) => m.CollabEditor),
   { ssr: false, loading: () => <p className="label-mono loading">불러오는 중…</p> },
 );
 

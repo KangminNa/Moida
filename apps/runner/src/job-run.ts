@@ -33,7 +33,7 @@ export class CliUnavailable extends Error {}
 //   paused        → 끄고 돌려준다 (release_job). 에이전트가 다시 움직이면 다른 실행이 맡는다
 //   거절           → 끄고 끝. 임대를 잃었으니 이 일은 이제 이 러너의 것이 아니다
 // AI CLI가 스스로 끝나면 남은 기록을 먼저 보내고 답을 본 뒤 제출한다: 결재를 올리자마자 끝난 실행을 done으로 보내면 안 된다.
-// 칸의 일(stage)은 AI 앞뒤가 더 있다: 코드 작업은 clone · setup과 checks · push, 만들기 작업은 재료 받기와 프로세스 끄기.
+// 칸의 일(stage)은 AI 앞뒤가 더 있다: 코드 작업은 clone · setup과 checks · push.
 // 그동안에도 같은 고리로 보고해 임대를 늘리고 취소를 듣는다.
 // 검증 고리 V: AI가 잘 끝난 뒤 칸의 검사(stage.check)에 떨어지면 같은 작업 폴더에서 AI CLI를 한 번 더 띄워
 // 떨어진 출력을 보이고(틀 check-fix) 다시 검사한 뒤 끝낸다. 마지막 검사는 결과(result.checks)에 싣는다.
@@ -70,7 +70,7 @@ export class JobRun {
     private readonly log: RunLog,
     redactor: Redactor,
     private readonly stop: AbortSignal,
-    /** 코드 러너 칸에서 하는 일의 앞뒤 (코드 · 만들기). 그 밖의 일은 null */
+    /** 코드 러너 칸에서 하는 일의 앞뒤 (코드). 그 밖의 일은 null */
     private readonly stage: SandboxStage | null = null,
   ) {
     const engine = EngineAdapters.of(job.tool);
@@ -229,7 +229,7 @@ export class JobRun {
 
   /**
    * AI가 잘 끝난 뒤. 칸의 일이 잘 끝났으면 단계의 뒤(올리기)까지 한 결과가 끝이다.
-   * 만들기 작업이 결과물을 하나도 올리지 못했으면 실패다.
+   * 결과물이 꼭 있어야 하는 단계(needsOutputs)가 결과물을 하나도 올리지 못했으면 실패다.
    * 잘 끝났으면 결과물(outputs 폴더의 파일)을 올리고 제출한다: 제출하면 작업이 끝나 표를 받을 수 없다
    */
   private async afterExit(
@@ -269,12 +269,12 @@ export class JobRun {
     if (typeof sent === 'string')
       return RunEnding.submit(sent, RunResult.failed(sent, this.redactor));
     this.sent = sent;
-    // 찍은 결과 화면은 결과물과 따로 (만들기 일의 페이지 · 앱 묶음에 섞이지 않게, 2026-11-29)
+    // 찍은 결과 화면은 결과물과 따로 (2026-11-29)
     await uploader.shipShots(this.job.taskId, workspace, signal, this.note);
     return null;
   }
 
-  /** 파일을 만드는 일(만들기)이 결과물을 하나도 올리지 못했으면 실패. 그 밖에는 null */
+  /** 결과물이 꼭 있어야 하는 단계가 결과물을 하나도 올리지 못했으면 실패. 그 밖에는 null */
   private nothingMade(): RunEnding | null {
     if (this.stage === null || !this.stage.needsOutputs || this.sent > 0) return null;
     const error = '만든 파일이 없어요. outputs 폴더에 둔 파일만 결과물이 돼요';

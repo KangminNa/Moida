@@ -5,7 +5,6 @@ import {
   Database,
   DomainEvent,
   EntityService,
-  Forbidden,
   NotFound,
   SecretBox,
   type Sql,

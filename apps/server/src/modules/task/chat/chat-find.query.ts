@@ -31,7 +31,7 @@ export class ChatFindQuery extends BaseQuery {
                AND ${this.foundIn('t.instruction', input)}
           ) said ORDER BY said.created_at DESC LIMIT 1
         ) m ON true
-       WHERE c.space_id = ${spaceId} AND c.deleted_at IS NULL AND c.service_key_id IS NULL
+       WHERE c.space_id = ${spaceId} AND c.deleted_at IS NULL
          AND (${this.foundIn('c.title', input)} OR m.text IS NOT NULL)
        ORDER BY c.updated_at DESC, c.id DESC LIMIT ${input.perKind}`;
     return rows.map((r) => ({

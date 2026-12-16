@@ -33,7 +33,7 @@ describe('누가 쓸 수 있나', () => {
       'POST',
       '/api/lessons',
       TestUser.visitor,
-      { skill: 'moida-room-review', body: '제목은 짧게' },
+      { skill: 'moida-browse', body: '제목은 짧게' },
       writer,
     );
     assert.equal(put.status, 403);
@@ -44,16 +44,16 @@ describe('주인', () => {
   test('쓴 교훈은 바로 쓰는 줄이 되고, 내리고 되살린다', async () => {
     const made = ok(
       await api.request('POST', '/api/lessons', owner, {
-        skill: 'moida-room-review',
+        skill: 'moida-browse',
         body: '첫 문단에 결론을 둔다',
       }),
       201,
     );
     assert.equal(made.status, 'active');
     assert.equal(made.byOwner, true);
-    assert.match(String(made.name), /^moida-room-review\/L\d+$/);
+    assert.match(String(made.name), /^moida-browse\/L\d+$/);
 
-    const listed = ok(await api.get('/api/lessons?skill=moida-room-review', owner));
+    const listed = ok(await api.get('/api/lessons?skill=moida-browse', owner));
     const lessons = listed.lessons as Json[];
     assert.ok(lessons.some((l) => l.id === made.id));
 

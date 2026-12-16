@@ -8,7 +8,7 @@ import { ShotReport } from './shot-report';
 import { ShotSite } from './shot-site';
 import { StageCheck } from './stage-check';
 
-// 결과 화면 찍기 (2026-11-28, 검증 고리 V의 만들기 작업 검사). AI 없이 러너가 한다:
+// 결과 화면 찍기 (2026-11-28, 검증 고리 V). AI 없이 러너가 한다:
 //   묶음(ShotBundle)을 127.0.0.1에 띄우고(ShotSite) → 데스크톱 · 폰으로 찍고(ShotBrowser, agent 권한)
 //   → 기계로 볼 수 있는 것을 본다: 잡히지 않은 오류 · 콘솔 오류, 빈 화면, 폰 폭의 가로 넘침, 없는 파일.
 //   → 이번에 화면을 냈으면 참고 화면과의 비교(CompareCheck)도.
@@ -40,7 +40,7 @@ export class ResultShots {
     bundle: ShotBundle,
     signal: AbortSignal,
     note: (event: RunEvent) => void,
-    /** 참고 화면과의 비교도 받는가 (만들기 일만. 칸이 없는 일의 화면은 기계 검사만, OutputShots) */
+    /** 참고 화면과의 비교도 받는가 (칸이 없는 일의 화면은 기계 검사만, OutputShots) */
     compare = true,
   ): Promise<StageCheck[]> {
     if (bundle.entry === null && bundle.drafts.length === 0) return [];

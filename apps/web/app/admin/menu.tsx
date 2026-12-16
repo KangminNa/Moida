@@ -1,10 +1,8 @@
 // 콘솔 메뉴. 메뉴 하나 = app/admin/<주소>/ 폴더 하나 + 여기 한 줄. 기능이 생길 때 더한다.
 // 독(DOCK)이 보는 화면들이고, Moda와의 대화가 처음 화면이다 (2026-12-07 대화 먼저, docs/작업장.md 19.10. K1(2026-12-06)에는 프로젝트).
 // 독은 화면 아래 가운데에 떠 있는 반투명 층이고 자리를 차지하지 않는다 (B2 2026-12-05).
-// 2026-12-09 첫 화면 개편: 독은 대화 · 프로젝트 · 승인 · 브라우저, 끝에 설정 (2026-12-11 캘린더 C2: 승인 다음에 캘린더, 파일 D1: 캘린더 다음에 파일). Penpot 화면은 프로젝트 화면에 속한다 (디자인 작업에서 연다).
-// 콘솔 U4 (2026-12-07, docs/작업장.md 19.11): 독은 Moda · 프로젝트 · 승인 · 브라우저(K1에 뺐다가 다시) · Penpot(U4c). 대화 목록은 없고
-// 대화들은 Moda 화면에 구분선으로 이어진다. 보관함은 대화 화면의 탭에서 설정 나무로 옮겼다.
-// 뉴스레터(검색)는 2026-12-06에 그만둬 독에서 뺐다. 작업장 회원은 2026-12-09에 없앴다 (함께 일하는 사람은 Penpot 자체 계정).
+// 독은 대화 · 프로젝트 · 승인 · 파일 · 브라우저, 끝에 알림 · 설정. 보관함은 설정 나무에 있다.
+// 작업장 · Penpot · 캘린더 · 웹에서 찾기는 2026-12-16에 지웠다 (R1~R4).
 // Moida 2 S6 (2026-12-02, 콘솔 네 화면): 에이전트는 설정 칸의 첫 묶음으로 옮겼다. 주소는 그대로다.
 // 설정에는 바꾸는 것만 둔다 (2026-11-15 화면 정리). 콘솔 U1(2026-12-06)부터 다섯 묶음의 나무(SETTINGS_TREE)다.
 // 아이콘 이름은 _ui/Icon.tsx의 선 아이콘이다 (2026-11-16 테마 B).
@@ -17,30 +15,16 @@ export const APPROVALS_HREF = '/admin/approvals';
 const AGENTS_HREF = '/admin/agents';
 /** 콘솔의 첫 화면 = Moda와의 새 대화 (2026-12-07 대화 먼저) */
 export const HOME_HREF = '/admin';
-/** 찾기 결과 (2026-12-12): 첫 화면 검색창의 Enter. 리서치 에이전트가 서버 브라우저로 읽어 조건에 맞는 것만 카드로 */
-export const FIND_HREF = '/admin/find';
 /** 프로젝트 목록과 하나(/admin/projects/<id>). 2026-12-07부터 목록은 여기 (K1에는 /admin) */
 export const PROJECTS_HREF = '/admin/projects';
 /** 브라우저 창 (B2-2, 콘솔 U4b): 서버 브라우저 화면 + 오른쪽 Moda 칸. K1에 독에서 뺐다가 U4에 다시 넣었다 */
 export const BROWSER_HREF = '/admin/browser';
-/** Penpot 화면 (콘솔 U4c): 디자인 파일 목록 + Penpot 편집기 + 오른쪽 Moda 칸 */
-export const DESIGN_HREF = '/admin/design';
-/** 캘린더 (C2, 2026-12-11): 일정 · 자동화 · 끝까지 모드의 시각 */
-export const CALENDAR_HREF = '/admin/calendar';
 /** 파일 (D1, 2026-12-11): 폴더 나무 · 파일 · 버전 · 휴지통. 원본은 Moida(Postgres)다 */
 export const DRIVE_HREF = '/admin/drive';
 /** 독의 브라우저 칸을 그리게 하는 패키지 */
 export const BROWSER_PLUGIN = 'browser-tabs';
-/** 작업장의 작업 (docs/작업장.md 12.8): 목록과 작업 하나(/admin/rooms/<id>) */
-export const ROOMS_HREF = '/admin/rooms';
-/** 템플릿 (작업장 W4a, docs/작업장.md 15.1): 작업이 골라 쓰는 글 · 카드뉴스 · 화면의 틀 */
-export const TEMPLATES_HREF = '/admin/templates';
-/** 프로젝트 화면에 속한 주소 (K1): 목록 · 프로젝트 하나 · 작업. 작업은 프로젝트 판에서 열고, 프로젝트 없는 작업은 목록의 링크로 */
-const PROJECT_PAGES = [
-  { href: PROJECTS_HREF, name: '프로젝트' },
-  { href: ROOMS_HREF, name: '작업' },
-  { href: DESIGN_HREF, name: 'Penpot' },
-];
+/** 프로젝트 화면에 속한 주소: 목록 · 프로젝트 하나 */
+const PROJECT_PAGES = [{ href: PROJECTS_HREF, name: '프로젝트' }];
 /** 보관함 (2차 5단계): 결과물 · 스크랩을 한 목록으로. U4부터 설정 나무의 묶음 */
 export const LIBRARY_HREF = '/admin/library';
 /** 설정 › AI 계정 */
@@ -77,7 +61,6 @@ export const DOCK: readonly {
       { href: HOME_HREF, name: '대화' },
       { href: CHAT_HREF, name: '새 대화' },
       { href: CHATS_HREF, name: '대화 목록' },
-      { href: FIND_HREF, name: '찾기' },
     ],
   },
   {
@@ -97,15 +80,6 @@ export const DOCK: readonly {
     side: false,
     tabs: [],
     pages: [{ href: APPROVALS_HREF, name: '승인' }],
-  },
-  {
-    key: 'calendar',
-    href: CALENDAR_HREF,
-    name: '캘린더',
-    icon: 'calendar',
-    side: false,
-    tabs: [],
-    pages: [{ href: CALENDAR_HREF, name: '캘린더' }],
   },
   {
     key: 'drive',
@@ -159,16 +133,8 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
     items: [
       { href: AGENTS_HREF, name: '에이전트', icon: 'worker', hint: 'Moda 역할 엔진' },
       { href: '/admin/skills', name: '스킬', icon: 'puzzle', hint: '지시문 판' },
-      { href: TEMPLATES_HREF, name: '템플릿', icon: 'task', hint: '글 카드뉴스 화면 틀' },
       { href: '/admin/profile', name: '나에 대한 기록', icon: 'user', hint: '선호 메모' },
-      {
-        label: '품질',
-        items: [
-          { href: '/admin/golden', name: '골든 과제', icon: 'check', hint: '채점' },
-          { href: '/admin/trials', name: '설정 견주기', icon: 'check', hint: '시범 비교' },
-          { href: '/admin/tasks', name: '작업 기록', icon: 'task', hint: '실행 기록' },
-        ],
-      },
+      { href: '/admin/tasks', name: '작업 기록', icon: 'task', hint: '실행 기록' },
     ],
   },
   {
@@ -176,7 +142,6 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
     items: [
       { href: AI_HREF, name: 'AI 계정', icon: 'key', hint: 'Claude Codex Gemini 구독 API 키' },
       { href: '/admin/external-tools', name: 'MCP', icon: 'plug', hint: 'MCP API 만든 도구' },
-      { href: '/admin/penpot', name: 'Penpot', icon: 'puzzle', hint: '디자인' },
     ],
   },
   { label: PACKAGE_GROUP, items: [] },
@@ -206,7 +171,6 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
       { href: '/admin/plugins', name: '플러그인', icon: 'brick', hint: '켜기 끄기 설정' },
       { href: '/admin/tool-texts', name: 'MCP 도구 설명', icon: 'wrench', hint: '도구 글' },
       { href: FAILED_EVENTS_HREF, name: '처리 실패', icon: 'warn', hint: '이벤트 다시 시도' },
-      { href: '/admin/errors', name: '오류', icon: 'wrench', hint: '모인 오류 Moda 고치기 PR' },
     ],
   },
 ];

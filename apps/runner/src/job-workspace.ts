@@ -17,8 +17,8 @@ import type { SharedCopy, SharedFolders } from './shared-folders';
 //   work/outputs/ AI가 사람에게 줄 파일을 두는 곳. 일이 잘 끝나면 러너가 결과물로 올린다 (OutputBatch)
 //   mcp.json   작업 토큰이 든 MCP 설정 (600). work 밖에 두어 AI가 파일로 읽지 못하게 한다. 연결 확인에는 없다
 // CLI 세션을 남기는 일(LineagePlace)은 임시 자리 대신 세션 키의 고정 자리를 비우고 다시 쓴다: 같은 작업 폴더 경로라야 재개된다.
-// 코드 러너 칸의 일(코드 · 만들기)은 칸의 자리(SandboxRoom) 안에 둔다: work는 그 자리의 work/(코드 작업은 저장소 사본),
-// 홈은 home/, 설정은 ai/, 만들기 작업의 재료는 inputs/.
+// 코드 러너 칸의 일(코드)은 칸의 자리(SandboxRoom) 안에 둔다: work는 그 자리의 work/(코드 작업은 저장소 사본),
+// 홈은 home/, 설정은 ai/, 넘겨받은 시안은 inputs/.
 // 러너(root)가 써 둔 뒤 agent에게 넘긴다 (handOver). 셸이 있으니 mcp.json의 작업 토큰은 AI가 읽을 수 있다: 그 에이전트의 것이다.
 export class JobWorkspace {
   private static readonly SKILL_NAME = /^[a-z0-9][a-z0-9-]*$/;
@@ -103,7 +103,7 @@ export class JobWorkspace {
     return this.room ? this.room.outputsDir : join(this.root, 'work', 'outputs');
   }
 
-  /** 만들기 작업의 재료 파일 폴더. 받은 재료가 없으면 null */
+  /** 넘겨받은 재료 파일 폴더. 받은 재료가 없으면 null */
   get inputsDir(): string | null {
     return this.room && existsSync(this.room.inputsDir) ? this.room.inputsDir : null;
   }

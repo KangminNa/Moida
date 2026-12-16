@@ -1,6 +1,5 @@
 import type {
   AgentRow,
-  ChatUpdateRow,
   OutputRow,
   ProfileNoteRow,
   ProjectRow,
@@ -248,20 +247,11 @@ export class JobView {
   /** 에이전트 훅 (docs/운영.md D28 · 13.5 P5, 러너가 on_start · after_change · before_finish를 칸에서 돌린다): HookQuery.forJob의 View */
   private hooks: { toJSON(): unknown } | null = null;
 
-  /** 프로젝트 도구 (2026-12-10 B, 러너가 틀 project-tools로 그리고 칸 일이면 tools/<이름>/에 푼다): ProjectToolQuery.forJob의 View */
-  private projectTools: { toJSON(): unknown } | null = null;
-
-  /** project: 그 일의 대화의 프로젝트 (지도가 없으면 null), hooks: Moda 전체 · 그 프로젝트의 훅, tools: 프로젝트 도구 */
-  withProfile(
-    lines = this.profile,
-    project = this.project,
-    hooks = this.hooks,
-    tools = this.projectTools,
-  ): this {
+  /** project: 그 일의 대화의 프로젝트 (지도가 없으면 null), hooks: Moda 전체 · 그 프로젝트의 훅 */
+  withProfile(lines = this.profile, project = this.project, hooks = this.hooks): this {
     this.profile = lines;
     this.project = project;
     this.hooks = hooks;
-    this.projectTools = tools;
     return this;
   }
 
@@ -284,14 +274,6 @@ export class JobView {
   /** 칸은 WorkItemQuery.forJob이 고른다: id · title · kind · status · stage · stages · description · done_when · spec */
   withWorkItem(item: typeof this.workItem): this {
     this.workItem = item;
-    return this;
-  }
-
-  /** 작업장의 작업 (작업장 W3a, 러너가 틀 room으로 그린다): 이름 · 목표 · 기억 · 지난번 이후 바뀐 것. workshop이 platform JobRooms로 준다 */
-  private room: { toJSON(): unknown } | null = null;
-
-  withRoom(room: typeof this.room): this {
-    this.room = room;
     return this;
   }
 
@@ -363,9 +345,7 @@ export class JobView {
       profile: this.profile.map((p) => ({ block: p.block, body: p.body, certainty: p.certainty })),
       project: this.project ? { ...this.project } : null,
       hooks: this.hooks?.toJSON() ?? null,
-      project_tools: this.projectTools?.toJSON() ?? [],
       work_item: this.workItem ?? null,
-      room: this.room?.toJSON() ?? null,
       here: this.here && {
         project: { id: this.here.id, name: this.here.name, kind: this.here.kind },
         repo_id: this.here.repo_id,

@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, real, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalOutcome, ApprovalStatus, ChatDeliver, ChatEffort, ChatPauseEndedHow, ChatStopMode, ChatUpdateKind, ConfigTrialKind, ConfigTrialProposedBy, ConfigTrialStatus, DecisionKind, DecisionOutcomeSource, ExternalToolAuth, ExternalToolStatus, ExternalToolTransport, GoldenTaskKind, GoldenTaskStatus, HookBlockAction, HookBlockSource, HookSetSource, OutputKind, OutsideAgentService, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, ProjectDeploy, ProjectKind, ProjectMapBy, ProjectRunStatus, ProjectRunStopReason, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, ServiceRunFormat, ServiceRunStatus, SkillDraftAction, SkillDraftStatus, SkillLessonMarkMark, SkillLessonStatus, SkillLessonWrittenBy, SkillPilotPhase, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict, WorkItemKind, WorkItemSpecBy, WorkItemStage, WorkItemStagesBy, WorkItemStatus } from './task.tables';
+import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalOutcome, ApprovalStatus, ChatDeliver, ChatEffort, ChatPauseEndedHow, ChatStopMode, ChatUpdateKind, DecisionKind, DecisionOutcomeSource, ExternalToolAuth, ExternalToolStatus, ExternalToolTransport, HookBlockAction, HookBlockSource, HookSetSource, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, ProjectDeploy, ProjectKind, ProjectMapBy, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, SkillDraftAction, SkillDraftStatus, SkillLessonMarkMark, SkillLessonStatus, SkillLessonWrittenBy, SkillPilotPhase, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict, WorkItemKind, WorkItemSpecBy, WorkItemStage, WorkItemStagesBy, WorkItemStatus } from './task.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const xid8Column = customType<{ data: string }>({ dataType: () => 'xid8' });
@@ -220,31 +220,6 @@ export const chats = taskSchema.table('chats', {
   stop_mode: text('stop_mode').$type<ChatStopMode>().notNull(),
   pinned_at: timestamp('pinned_at', { withTimezone: true }),
   project_id: uuid('project_id'),
-  room_id: uuid('room_id'),
-  service_key_id: uuid('service_key_id'),
-});
-
-/** task.config_trials */
-export const configTrials = taskSchema.table('config_trials', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  kind: text('kind').$type<ConfigTrialKind>().notNull(),
-  agent_id: uuid('agent_id'),
-  candidate: text('candidate').notNull(),
-  current: text('current').notNull(),
-  reason: text('reason').notNull(),
-  proposed_by: text('proposed_by').$type<ConfigTrialProposedBy>().notNull(),
-  source_task_id: uuid('source_task_id'),
-  status: text('status').$type<ConfigTrialStatus>().notNull(),
-  cost_margin: integer('cost_margin').notNull(),
-  result: jsonb('result').notNull(),
-  note: text('note').notNull(),
-  started_at: timestamp('started_at', { withTimezone: true }),
-  pilot_started_at: timestamp('pilot_started_at', { withTimezone: true }),
-  decided_at: timestamp('decided_at', { withTimezone: true }),
-  version: integer('version').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
 });
 
 /** task.decision_outcomes */
@@ -318,23 +293,6 @@ export const externalTools = taskSchema.table('external_tools', {
   oauth_scope: text('oauth_scope'),
 });
 
-/** task.golden_tasks */
-export const goldenTasks = taskSchema.table('golden_tasks', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  source_task_id: uuid('source_task_id').notNull(),
-  agent_id: uuid('agent_id').notNull(),
-  title: text('title').notNull(),
-  instruction: text('instruction').notNull(),
-  criteria: text('criteria').array().notNull(),
-  status: text('status').$type<GoldenTaskStatus>().notNull(),
-  note: text('note'),
-  decided_at: timestamp('decided_at', { withTimezone: true }),
-  version: integer('version').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-  kind: text('kind').$type<GoldenTaskKind>().notNull(),
-});
-
 /** task.hook_blocks */
 export const hookBlocks = taskSchema.table('hook_blocks', {
   id: uuid('id').notNull(),
@@ -391,23 +349,6 @@ export const outputs = taskSchema.table('outputs', {
   shot: boolean('shot').notNull(),
 });
 
-/** task.outside_agents */
-export const outsideAgents = taskSchema.table('outside_agents', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  agent_id: uuid('agent_id').notNull(),
-  service: text('service').$type<OutsideAgentService>().notNull(),
-  api_connector_id: uuid('api_connector_id'),
-  external_tool_id: uuid('external_tool_id'),
-  site_id: uuid('site_id'),
-  browser_on: boolean('browser_on').notNull(),
-  private_refs: boolean('private_refs').notNull(),
-  daily_max: integer('daily_max').notNull(),
-  version: integer('version').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
-});
-
 /** task.plan_usage */
 export const planUsage = taskSchema.table('plan_usage', {
   space_id: uuid('space_id').notNull(),
@@ -435,67 +376,6 @@ export const profileNotes = taskSchema.table('profile_notes', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
-/** task.project_run_checks */
-export const projectRunChecks = taskSchema.table('project_run_checks', {
-  id: uuid('id').notNull(),
-  run_id: uuid('run_id').notNull(),
-  turn: integer('turn').notNull(),
-  results: jsonb('results').notNull(),
-  passed: integer('passed').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-});
-
-/** task.project_runs */
-export const projectRuns = taskSchema.table('project_runs', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  project_id: uuid('project_id').notNull(),
-  chat_id: uuid('chat_id').notNull(),
-  request_id: text('request_id').notNull(),
-  goal: text('goal').notNull(),
-  done: jsonb('done').notNull(),
-  budget: jsonb('budget').notNull(),
-  status: text('status').$type<ProjectRunStatus>().notNull(),
-  stop_reason: text('stop_reason').$type<ProjectRunStopReason>(),
-  turns: integer('turns').notNull(),
-  best_passed: integer('best_passed').notNull(),
-  stalled: integer('stalled').notNull(),
-  version: integer('version').notNull(),
-  started_at: timestamp('started_at', { withTimezone: true }).notNull(),
-  ended_at: timestamp('ended_at', { withTimezone: true }),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
-});
-
-/** task.project_tool_revisions */
-export const projectToolRevisions = taskSchema.table('project_tool_revisions', {
-  id: uuid('id').notNull(),
-  tool_id: uuid('tool_id').notNull(),
-  revision: integer('revision').notNull(),
-  description: text('description').notNull(),
-  run: text('run').notNull(),
-  files: jsonb('files').notNull(),
-  task_id: uuid('task_id').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-});
-
-/** task.project_tools */
-export const projectTools = taskSchema.table('project_tools', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  project_id: uuid('project_id').notNull(),
-  name: text('name').notNull(),
-  description: text('description').notNull(),
-  run: text('run').notNull(),
-  files: jsonb('files').notNull(),
-  revision: integer('revision').notNull(),
-  made_by_task: uuid('made_by_task').notNull(),
-  version: integer('version').notNull(),
-  deleted_at: timestamp('deleted_at', { withTimezone: true }),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
-});
-
 /** task.projects */
 export const projects = taskSchema.table('projects', {
   id: uuid('id').notNull(),
@@ -517,7 +397,6 @@ export const projects = taskSchema.table('projects', {
   map_by: text('map_by').$type<ProjectMapBy>(),
   hosts: text('hosts').array().notNull(),
   hosts_blocked: text('hosts_blocked').array().notNull(),
-  self_fix: boolean('self_fix').notNull(),
 });
 
 /** task.run_usage */
@@ -584,52 +463,6 @@ export const schedules = taskSchema.table('schedules', {
   mail: boolean('mail').notNull(),
   run_at: timestamp('run_at', { withTimezone: true }),
   project_id: uuid('project_id'),
-  room_id: uuid('room_id'),
-});
-
-/** task.service_keys */
-export const serviceKeys = taskSchema.table('service_keys', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  project_id: uuid('project_id').notNull(),
-  label: text('label').notNull(),
-  token_hash: text('token_hash').notNull(),
-  request_id: text('request_id').notNull(),
-  webhook_url: text('webhook_url'),
-  budget_micros: bigint('budget_micros', { mode: 'number' }).notNull(),
-  concurrency: integer('concurrency').notNull(),
-  queue_max: integer('queue_max').notNull(),
-  last_used_at: timestamp('last_used_at', { withTimezone: true }),
-  revoked_at: timestamp('revoked_at', { withTimezone: true }),
-  version: integer('version').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-});
-
-/** task.service_runs */
-export const serviceRuns = taskSchema.table('service_runs', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  key_id: uuid('key_id').notNull(),
-  request_id: text('request_id').notNull(),
-  body_hash: text('body_hash').notNull(),
-  label: text('label'),
-  instruction: text('instruction').notNull(),
-  input: jsonb('input'),
-  format: text('format').$type<ServiceRunFormat>().notNull(),
-  status: text('status').$type<ServiceRunStatus>().notNull(),
-  chat_id: uuid('chat_id'),
-  result_text: text('result_text'),
-  result_json: jsonb('result_json'),
-  error: text('error'),
-  cost_micros: bigint('cost_micros', { mode: 'number' }),
-  started_at: timestamp('started_at', { withTimezone: true }),
-  finished_at: timestamp('finished_at', { withTimezone: true }),
-  notified_at: timestamp('notified_at', { withTimezone: true }),
-  version: integer('version').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-  done_when: text('done_when').array().notNull(),
-  must_not: text('must_not').array().notNull(),
-  output_schema: jsonb('output_schema'),
 });
 
 /** task.skill_drafts */
@@ -823,22 +656,6 @@ export const verdicts = taskSchema.table('verdicts', {
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
 });
 
-/** task.web_finds */
-export const webFinds = taskSchema.table('web_finds', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  q: text('q').notNull(),
-  conditions: jsonb('conditions').notNull(),
-  result: jsonb('result'),
-  done_at: timestamp('done_at', { withTimezone: true }),
-  version: integer('version').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
-  follows_id: uuid('follows_id'),
-  logins: jsonb('logins').notNull(),
-  project_id: uuid('project_id'),
-});
-
 /** task.work_item_specs */
 export const workItemSpecs = taskSchema.table('work_item_specs', {
   id: uuid('id').notNull(),
@@ -871,5 +688,4 @@ export const workItems = taskSchema.table('work_items', {
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
   closed_at: timestamp('closed_at', { withTimezone: true }),
   design_output_id: uuid('design_output_id'),
-  room_id: uuid('room_id'),
 });

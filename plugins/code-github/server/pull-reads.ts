@@ -6,9 +6,9 @@ import {
   type Work,
 } from '../../../apps/server/src/plugin-api';
 import { repoOf } from './code-task';
-import { pullReviews, pulls } from './schema';
+import { pulls } from './schema';
 import type { PullRow } from './tables';
-import { PullListView, PullView, ReviewView } from './views';
+import { PullListView, PullView } from './views';
 
 // PR 보기 (주인): 콘솔의 목록과 결재 화면의 PR 하나 (마지막 PR 검토와 함께, K3b-2)
 
@@ -46,16 +46,6 @@ export class GetPull extends Read<{ id: string }> {
     const space = actor.requireSpace();
     const row = await work.row(pulls, { id: input.id, space_id: space });
     if (!row) throw new NotFound('없는 PR이에요');
-    // 마지막 검토 (K3b-2): 승인 카드에 판정 · 요약 · 남은 지적
-    const [review] = await work.rows(
-      pullReviews,
-      { pull_id: row.id },
-      { order: ['id desc'], limit: 1 },
-    );
-    return new PullView(
-      row,
-      (await repoOf(work, space, row.repo_id)).name,
-      review ? new ReviewView(review) : null,
-    );
+    return new PullView(row, (await repoOf(work, space, row.repo_id)).name);
   }
 }

@@ -3,7 +3,6 @@ import { Actor, AgentActor, BaseService, Conflict, Database, Forbidden } from '.
 import { AgentRepository } from '../agent/agent.repository';
 import { DraftOutputQuery } from '../output/draft-output.query';
 import { TaskRepository } from '../task/task.repository';
-import { TaskRoomQuery } from '../task/task-room.query';
 import { WorkItemQuery } from '../work-item/work-item.query';
 import { ChatRepository } from './chat.repository';
 import type { OfferDraftsInput } from './chat-drafts.input';
@@ -19,37 +18,25 @@ export class ChatDraftsService extends BaseService {
     db: Database,
     private readonly outputs: DraftOutputQuery,
     private readonly workItems: WorkItemQuery,
-    private readonly rooms: TaskRoomQuery,
   ) {
     super(db);
   }
 
   async offer(actor: Actor, req: OfferDraftsInput): Promise<DraftsOfferedView> {
     const { spaceId, id: agentId, taskId } = AgentActor.require(actor);
-    // 결과물(HTML)과 작업의 그림 버전(Penpot 시안, G3)을 따로 읽고 보낸 순서대로 맞춘다
-    const outputIds = req.drafts.flatMap((d) => (d.outputId === null ? [] : [d.outputId]));
-    const versionIds = req.drafts.flatMap((d) =>
-      d.roomVersionId === null ? [] : [d.roomVersionId],
-    );
+    const outputIds = req.drafts.map((d) => d.outputId);
     const outputs = new Map(
       (await this.outputs.drafts(actor, spaceId, outputIds)).map((o) => [o.id, o]),
-    );
-    const byVersion = new Map(
-      (await this.rooms.draftVersions(actor, versionIds)).map((v) => [v.versionId, v]),
     );
     if (req.workItemId !== null) await this.workItems.assertOpen(actor, [req.workItemId]);
     const row: TurnDraftsRow = {
       summary: req.summary,
       workItemId: req.workItemId,
       drafts: req.drafts.map((d) => {
-        const o = d.outputId === null ? null : outputs.get(d.outputId);
-        const v = d.roomVersionId === null ? null : byVersion.get(d.roomVersionId);
+        const o = outputs.get(d.outputId);
         return {
           outputId: o?.id ?? null,
-          roomVersionId: v?.versionId ?? null,
-          itemId: v?.itemId ?? null,
-          roomId: v?.roomId ?? null,
-          name: o?.name ?? v?.title ?? '',
+          name: o?.name ?? '',
           title: d.title,
           note: d.note,
           desktop: o?.desktop ?? null,
@@ -73,7 +60,6 @@ export class ChatDraftsService extends BaseService {
       const chat = await chats.load(spaceId, place.chat_id);
       chat.note('question', TurnDrafts.news(row), taskId, agentId, now);
       await chats.save(chat);
-      // Penpot 시안은 그 버전이 그림이라 찍을 것이 없다
       const unshot = row.drafts.filter(
         (d) => d.outputId !== null && (d.desktop === null || d.phone === null),
       ).length;

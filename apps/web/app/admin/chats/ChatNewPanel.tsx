@@ -10,7 +10,6 @@ import type { DraftRef } from '../../_task/chat-draft';
 import { useProjects } from '../../_task/live';
 import type { Chat, OutputSaved } from '../../_task/types';
 import { ModaFace } from '../../_ui/ModaFace';
-import { useRoomName } from '../../_workshop/live';
 import { CHAT_HREF } from '../menu';
 import { ChatForm, type ChatMessageBody } from './ChatForm';
 import type { RefChoice } from './ChatRefs';
@@ -21,7 +20,6 @@ import { PHOTO_TYPES } from './chat-photos';
 // draft: 콘솔의 "대화로 맡기기"가 채워 온 글 · 참조 (2026-11-28, 주소 ?draft= · ?refs=)
 export function ChatNewPanel({
   draft = { text: '', refs: [] },
-  roomId = null,
   projectId = null,
   onStarted,
   prepare,
@@ -39,8 +37,6 @@ export function ChatNewPanel({
   /** 입력 상자 맨 앞 (첫 화면 검색창의 돋보기) */
   lead?: ReactNode;
   draft?: { text: string; refs: readonly DraftRef[] };
-  /** 이 대화가 일할 작업 (작업 화면의 "대화로 맡기기", 주소 ?room=). 없으면 null */
-  roomId?: string | null;
   /** 이 대화의 프로젝트 (프로젝트 판의 Moda 칸 "새 대화", 주소 ?project=, 콘솔 K1). 없으면 null */
   projectId?: string | null;
   /** 만든 뒤: 브라우저 창의 대화 칸은 그 자리에서 연다 (B2-2). 없으면 그 대화 화면으로 */
@@ -64,7 +60,6 @@ export function ChatNewPanel({
     requestId.current = crypto.randomUUID();
   }
   const name = me.data?.name;
-  const room = useRoomName(roomId);
   const projects = useProjects();
   const project = projectId
     ? (projects.data?.items.find((p) => p.id === projectId)?.name ?? null)
@@ -100,7 +95,6 @@ export function ChatNewPanel({
       api<Chat>('POST', '/api/chats', {
         requestId: requestId.current,
         ...body,
-        roomId,
         projectId,
       }),
     );
@@ -146,12 +140,7 @@ export function ChatNewPanel({
     <section className="chat-home" aria-labelledby="chat-home-title">
       <ModaFace size={96} />
       <h1 id="chat-home-title">{name ? `${name}, 무엇을 만들까요?` : '무엇을 만들까요?'}</h1>
-      {roomId && (
-        <p className="note">
-          작업 <b>{room ?? '…'}</b>에서 일해요 · <a href={CHAT_HREF}>작업 없이</a>
-        </p>
-      )}
-      {projectId && !roomId && (
+      {projectId && (
         <p className="note">
           프로젝트 <b>{project ?? '…'}</b>의 대화 · <a href={CHAT_HREF}>프로젝트 없이</a>
         </p>

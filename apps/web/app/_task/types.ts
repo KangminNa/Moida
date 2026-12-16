@@ -6,7 +6,6 @@ import type {
 import type { IntegrationListView } from '../../../../plugins/browser-tabs/server/integration-views';
 import type { LiveListView } from '../../../../plugins/browser-tabs/server/live-views';
 import type { LoginCardView } from '../../../../plugins/browser-tabs/server/login-views';
-import type { ReadShotView, SiteListView } from '../../../../plugins/browser-tabs/server/views';
 import type { RepoAskView } from '../../../../plugins/code-github/server/repo-ask-views';
 import type {
   PullDiffView,
@@ -37,13 +36,11 @@ import type {
 import type { ChatDetailView, ChatListView } from '../../../server/src/modules/task/chat/chat.view';
 import type { ChatTrashView } from '../../../server/src/modules/task/chat/chat-trash.view';
 import type { ChatLiveView } from '../../../server/src/modules/task/chat/run-live.view';
-import type { ConfigTrialListView } from '../../../server/src/modules/task/config-trial/config-trial.view';
 import type {
   ConnectorPresetListView,
   ExternalToolListView,
   OAuthStartView,
 } from '../../../server/src/modules/task/external-tool/external-tool.view';
-import type { GoldenListView } from '../../../server/src/modules/task/golden/golden.view';
 import type {
   HookPanelView,
   MoidaHooksView,
@@ -61,16 +58,7 @@ import type {
   ProjectListView,
   ProjectView,
 } from '../../../server/src/modules/task/project/project.view';
-import type { ProjectActivityView } from '../../../server/src/modules/task/project/project-activity.view';
 import type { ProjectAutomationsView } from '../../../server/src/modules/task/project/project-board.view';
-import type {
-  ProjectRunDetailView,
-  ProjectRunListView,
-} from '../../../server/src/modules/task/project-run/project-run.view';
-import type {
-  ProjectToolDetailView,
-  ProjectToolListView,
-} from '../../../server/src/modules/task/project-tool/project-tool.view';
 import type {
   RunnerListView,
   RunnerView,
@@ -79,13 +67,6 @@ import type {
   ScheduleListView,
   ScheduleView,
 } from '../../../server/src/modules/task/schedule/schedule.view';
-import type {
-  ServiceKeyListView,
-  ServiceKeyMadeView,
-  ServiceKeySecretsView,
-  ServiceKeyView,
-} from '../../../server/src/modules/task/service/service-key.view';
-import type { ServiceRunListView } from '../../../server/src/modules/task/service/service-run.view';
 import type {
   SkillDetailView,
   SkillListView,
@@ -108,10 +89,6 @@ import type {
   UsageView,
 } from '../../../server/src/modules/task/usage/usage.view';
 import type { LinkPreviewView } from '../../../server/src/modules/task/web/link-preview.view';
-import type {
-  WebFindListView,
-  WebFindView,
-} from '../../../server/src/modules/task/web-find/web-find.view';
 import type {
   WorkItemListView,
   WorkItemSpecListView,
@@ -140,22 +117,8 @@ export type ProfileNote = ProfileList['notes'][number];
 /** 프로젝트 (docs/운영.md 13.2): 저장소 프로젝트 · 앱 프로젝트 */
 export type ProjectList = ReturnType<ProjectListView['toJSON']>;
 export type Project = ReturnType<ProjectView['toJSON']>;
-/** 끝까지 모드 (2026-12-11): 목록 · 하나와 회차마다 따진 결과 */
-export type ProjectRunList = ReturnType<ProjectRunListView['toJSON']>;
-export type ProjectRun = ProjectRunList['items'][number];
-export type ProjectRunDetail = ReturnType<ProjectRunDetailView['toJSON']>;
 /** 프로젝트의 자동화 · 개요 (C, docs/작업장.md 17.4) */
 export type ProjectAutomationList = ReturnType<ProjectAutomationsView['toJSON']>;
-export type ProjectActivity = ReturnType<ProjectActivityView['toJSON']>;
-export type RoomActivity = ProjectActivity['rooms'][number];
-/** 바깥 연결 (docs/바깥연결.md, 2026-12-07): 프로젝트의 키 · 큐 · 최근 요청 */
-export type ServiceKeyList = ReturnType<ServiceKeyListView['toJSON']>;
-export type ServiceKeyLine = ServiceKeyList['items'][number];
-export type ServiceKey = ReturnType<ServiceKeyView['toJSON']>;
-export type ServiceKeyMade = ReturnType<ServiceKeyMadeView['toJSON']>;
-export type ServiceKeySecrets = ReturnType<ServiceKeySecretsView['toJSON']>;
-export type ServiceRunList = ReturnType<ServiceRunListView['toJSON']>;
-export type ServiceRun = ServiceRunList['items'][number];
 /** 일감 (docs/운영.md 13.3 P3): 프로젝트 안의 기능 · 버그 · 디자인 일과 그 단계 */
 export type WorkItemList = ReturnType<WorkItemListView['toJSON']>;
 export type WorkItem = WorkItemList['items'][number];
@@ -164,8 +127,6 @@ export type WorkItemSpecList = ReturnType<WorkItemSpecListView['toJSON']>;
 export type WorkItemSpec = WorkItemSpecList['specs'][number];
 /** 에이전트 훅 (docs/운영.md D28 · 13.5 P5): 프로젝트 화면의 훅 칸 · Moida 전체 훅 */
 export type HookPanel = ReturnType<HookPanelView['toJSON']>;
-export type ProjectToolList = ReturnType<ProjectToolListView['toJSON']>;
-export type ProjectToolDetail = ReturnType<ProjectToolDetailView['toJSON']>;
 export type MoidaHooks = ReturnType<MoidaHooksView['toJSON']>;
 export type HookPoints = MoidaHooks['hooks'];
 /** code-github 패키지의 저장소 목록 (저장소 프로젝트를 만들 때 고른다) */
@@ -174,13 +135,6 @@ export type CodeRepo = CodeRepoList['repos'][number];
 /** 토큰으로 보이는 GitHub 저장소 (새 프로젝트에서 고른다, K3a) */
 export type RemoteRepoList = ReturnType<RemoteRepoListView['toJSON']>;
 export type RemoteRepo = RemoteRepoList['repos'][number];
-/** 서버 브라우저의 사이트 (browser-tabs, 브라우저 작업의 사이트 고르기 C) */
-export type BrowserSiteList = ReturnType<SiteListView['toJSON']>;
-export type GoldenList = ReturnType<GoldenListView['toJSON']>;
-export type Golden = GoldenList['goldens'][number];
-/** 설정 견주기 (P7): 엔진 · 모델 · 커넥터 · 지시문 틀 하나를 골든 과제로 견준다 */
-export type TrialList = ReturnType<ConfigTrialListView['toJSON']>;
-export type Trial = TrialList['trials'][number];
 export type LessonList = ReturnType<SkillLessonListView['toJSON']>;
 export type Lesson = LessonList['lessons'][number];
 export type SkillList = ReturnType<SkillListView['toJSON']>;
@@ -274,11 +228,3 @@ export type LiveTask = ChatLive['tasks'][number];
 /** 대화가 쓴 토큰 (O-1): 대화 전체 · 에이전트별, 회차마다 */
 export type ChatUsage = ChatDetail['usage'];
 export type ChatTurnUsage = ChatUsage['turns'][number];
-
-/** 찾기 (2026-12-12): 서버 브라우저로 읽어 조건에 맞는 것만 카드로. 결과는 에이전트가 나눠 보낸다 */
-export type WebFind = ReturnType<WebFindView['toJSON']>;
-export type WebFindResult = NonNullable<WebFind['result']>;
-export type WebFindCard = WebFindResult['cards'][number];
-export type WebFindList = ReturnType<WebFindListView['toJSON']>;
-/** 에이전트가 읽은 화면의 그림 (browser-tabs, 7일) */
-export type ReadShot = ReturnType<ReadShotView['toJSON']>;

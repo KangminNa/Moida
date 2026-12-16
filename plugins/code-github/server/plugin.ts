@@ -9,7 +9,6 @@ import { MergeJob } from './merge.job';
 import { ClaimMerges, ConfirmMerge, ReportMerge } from './merges';
 import { ArchiveRepo, CreateRepo, ListRepos, RequestCode, UpdateRepo } from './operations';
 import { TakePull } from './outside-pulls';
-import { PrRead } from './pr-read';
 import { MapRequested } from './project-map';
 import { PullDiff } from './pull-diff';
 import { GetPull, ListPulls } from './pull-reads';
@@ -24,8 +23,6 @@ import {
 } from './repo-asks';
 import { RepoCreateJob } from './repo-create.job';
 import { RepoFile, RepoSearch, RepoTree } from './repo-reads';
-import { ClaimPosts, ReportPost, ReviewPostJob } from './review-post';
-import { OpenReview, PrVerdict } from './reviews';
 
 // 코드 작업을 GitHub와 잇는 기능 패키지 (코드 작업 4단계, docs/코드작업.md). Moida 2 S2의 Forgejo는 그만두고
 // 검색 S8 (f)(2026-12-05)에 GitHub REST로 되돌렸다: 칸이 GitHub에 가지를 올리고 PR을 열며, 승인 = 머지는 그대로다.
@@ -77,17 +74,9 @@ export default class CodeGithubPlugin extends BasePlugin {
     moida.onEvent('task.approval.granted', new StartAsked());
     // 프로젝트 지도 만들기 (P2): 코어의 요청을 받아 Moda의 코드 작업을 연다
     moida.onEvent('task.project.map_requested', new MapRequested());
-    // AI PR 검토 (K3b-2): 머지 승인이 올라오면 검토 일을 열고, 판정이 fix면 회차 안에서 돌려보낸다. GitHub로는 켠 저장소만
-    const rounds = Number(moida.settings().get('reviewRounds') || '2');
-    moida.onEvent('task.approval.requested', new OpenReview());
-    moida.addOperation(new PrRead(forges));
     // 바깥 PR의 머지 승인 (2026-12-10): Moda가 MCP로 읽은 PR을 들이고 code.pr.merge를 올린다
     moida.addOperation(new TakePull());
     moida.addOperation(new PullDiff(forges));
-    moida.addOperation(new PrVerdict(Number.isInteger(rounds) ? rounds : 2));
-    moida.addOperation(new ClaimPosts());
-    moida.addOperation(new ReportPost());
-    moida.every('30s', new ReviewPostJob(forges));
     for (const closed of ['rejected', 'revision_requested', 'cancelled']) {
       moida.onEvent(`task.approval.${closed}`, new DropAsked());
       moida.onEvent(`task.approval.${closed}`, new DropRepoAsk());

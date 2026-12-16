@@ -20,7 +20,7 @@ export interface HookStepsRun {
 }
 
 /**
- * 검증 묶음 · 에이전트 훅의 명령을 칸에서 돌린다 (docs/운영.md D28 · 13.5 P5). 코드 · 만들기 칸의 단계가 쓴다.
+ * 검증 묶음 · 에이전트 훅의 명령을 칸에서 돌린다 (docs/운영.md D28 · 13.5 P5). 코드 칸의 단계가 쓴다.
  * 차례: 시작할 때 setup → on_start.run (하나라도 떨어지면 AI를 띄우지 않는다),
  * 끝낼 때 after_change(포맷 · 린트) → 검사(저장소 설정 · 프로젝트 · 스택의 검증 묶음) → before_finish.
  * 끝낼 때의 명령이 떨어지면 JobRun이 같은 자리에서 AI에게 되돌린다 (최대 2번, check-fix).

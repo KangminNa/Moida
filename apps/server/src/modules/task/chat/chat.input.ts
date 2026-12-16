@@ -8,8 +8,7 @@ import { Chat } from './chat';
 /**
  * 메시지의 참조 (refs, 2026-11-15 B): [{ kind, id }] (보관함: post · page · output · link)
  * 또는 [{ kind: 'url', url, browser? }] (http · https 주소, browser면 서버 브라우저로 연다),
- * [{ kind: 'screen', siteId, tab, url, area? }] (이 화면, B3 2026-12-05 · 가리키기 U4b 2026-12-07),
- * [{ kind: 'design', id }] (이 파일: 디자인 작업의 Penpot 결과물, U4c 2026-12-07). 모양만 보고 뜻은 TaskRefs.resolve가
+ * [{ kind: 'screen', siteId, tab, url, area? }] (이 화면, B3 2026-12-05 · 가리키기 U4b 2026-12-07). 모양만 보고 뜻은 TaskRefs.resolve가
  */
 function refsOf(f: RequestFields, body: Record<string, unknown>): readonly RefPick[] {
   if (body.refs === undefined || body.refs === null) return [];
@@ -26,15 +25,13 @@ function refsOf(f: RequestFields, body: Record<string, unknown>): readonly RefPi
       if (area === false) r.reject('area', 'x · y · w · h가 0~1 안의 영역이어야 해요');
       return { kind, id: r.uuid('siteId'), url, browser: true, tab, area: area || null };
     }
-    // 이 파일 (U4c): 디자인 작업의 Penpot 결과물
-    if (kind === TaskRefs.DESIGN) return { kind, id: r.uuid('id'), url: null, browser: false };
     if (kind === TaskRefs.URL) {
       const url = r.text('url', 2000);
       if (url && !/^https?:\/\//i.test(url)) r.reject('url', 'http · https 주소예요');
       return { kind, id: null, url, browser: raw[i]?.browser === true };
     }
     if (kind && !TaskRefs.KINDS.includes(kind))
-      r.reject('kind', `${TaskRefs.KINDS.join(' · ')} · url · screen · design 중 하나예요`);
+      r.reject('kind', `${TaskRefs.KINDS.join(' · ')} · url · screen 중 하나예요`);
     return { kind, id: r.uuid('id'), url: null, browser: false };
   });
 }
@@ -55,9 +52,9 @@ function areaOf(raw: Readonly<Record<string, unknown>>): ScreenArea | null | fal
 }
 
 /**
- * POST /api/chats { requestId, message, goal?, project?, deliver?, refs?, projectId?, roomId? }. 대화와 첫 메시지를 함께. 같은 requestId는 처음 만든 대화.
+ * POST /api/chats { requestId, message, goal?, project?, deliver?, refs?, projectId? }. 대화와 첫 메시지를 함께. 같은 requestId는 처음 만든 대화.
  * 상대는 늘 대표 (O-2): 예전 화면이 보내는 agentId는 읽지 않는다.
- * projectId: 대화의 프로젝트 (docs/운영.md 13.2, 열 때만). roomId: 작업장의 작업 (docs/작업장.md 12.6, 열 때만)
+ * projectId: 대화의 프로젝트 (docs/운영.md 13.2, 열 때만).
  */
 export class CreateChatInput extends BaseRequest {
   private constructor(
@@ -70,7 +67,6 @@ export class CreateChatInput extends BaseRequest {
     readonly deliver: string | null,
     readonly refs: readonly RefPick[],
     readonly projectId: string | null,
-    readonly roomId: string | null,
   ) {
     super();
   }
@@ -88,7 +84,6 @@ export class CreateChatInput extends BaseRequest {
           f.optionalText('deliver', 20),
           refsOf(f, body),
           body.projectId === undefined || body.projectId === null ? null : f.uuid('projectId'),
-          body.roomId === undefined || body.roomId === null ? null : f.uuid('roomId'),
         ),
     );
   }

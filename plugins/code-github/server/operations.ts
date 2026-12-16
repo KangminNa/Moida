@@ -39,9 +39,7 @@ type RepoInput = {
   setup: string;
   checks: readonly string[];
 };
-type RepoChange = { id: string; version: number; reviewPost?: boolean } & Partial<
-  Omit<RepoInput, 'url'>
->;
+type RepoChange = { id: string; version: number } & Partial<Omit<RepoInput, 'url'>>;
 
 function checksOf(f: RequestFields): readonly string[] | undefined {
   const list = f.optionalTextList('checks', CHECKS_MAX, CHECK_MAX);
@@ -114,8 +112,7 @@ export class CreateRepo extends Command<RepoInput> {
 }
 
 /**
- * PATCH /api/p/code-github/repos/:id { version, name?, base?, setup?, checks?, reviewPost? }: 고치기 (주인). 주소는 바꾸지 않는다.
- * reviewPost: AI PR 검토의 판정을 GitHub PR에 COMMENT로 옮길지 (K3b-2, 기본 꺼짐)
+ * PATCH /api/p/code-github/repos/:id { version, name?, base?, setup?, checks? }: 고치기 (주인). 주소는 바꾸지 않는다.
  */
 export class UpdateRepo extends Command<RepoChange> {
   readonly name = 'updateRepo';
@@ -132,10 +129,6 @@ export class UpdateRepo extends Command<RepoChange> {
           ? ''
           : (f.optionalText('setup', 2000) ?? undefined),
       checks: checksOf(f),
-      reviewPost:
-        typeof (raw as { reviewPost?: unknown } | null)?.reviewPost === 'boolean'
-          ? f.boolean('reviewPost')
-          : undefined,
     }));
   }
 
@@ -157,7 +150,6 @@ export class UpdateRepo extends Command<RepoChange> {
         base: repo.base,
         setup: repo.setup,
         checks: [...repo.checks],
-        review_post: input.reviewPost ?? row.review_post,
         version: input.version + 1,
         updated_at: Rule.now,
       },

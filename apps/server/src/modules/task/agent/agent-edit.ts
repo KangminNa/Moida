@@ -104,7 +104,7 @@ export class AgentEdit {
    * 설정 바꾸기 하나 (2026-11-15 C): 제안의 미리 해 보기와 승인 뒤 적용이 같은 줄.
    * body는 관리자 REST(PATCH api/agents)와 같은 본문
    */
-  async apply(change: SettingChangeInput, now: Date): Promise<Agent> {
+  async apply(change: SettingChangeInput, _now: Date): Promise<Agent> {
     const { op, body, version } = change;
     const id = String(change.targetId);
     const agent =
