@@ -31,14 +31,15 @@ apps/runner/   러너. 서버에서 일을 빌려 AI CLI로 처리한다. MCP로
 apps/egress/   나가는 프록시. 코드 러너 칸은 허용 목록(egress/allow.txt)의 호스트로만 HTTPS 터널을 연다 (docs/코드작업.md)
 apps/extension/ 브라우저 확장 (Chrome MV3, 번들러 없음). 페이지 보관 · 맡기기 · 결재 배지. OAuth scope=extension으로 연결하고 MCP로만 서버와 이야기한다
 db/            DB 이미지(Postgres 17 + pgvector + pg_bigm)와 SQL 마이그레이션(dbmate)
-packages/cli/  연결 명령 moida connect · status (스킬 넣기 + MCP 등록 + 로그인 + 소식 훅). 배포 전에는 pnpm moida
+packages/cli/  연결 명령 moida connect · status (스킬 넣기 + MCP 등록 + 로그인 + 소식 훅) · 세션 조사 moida session survey. 배포 전에는 pnpm moida
+packages/transcript/ 세션 파서 (Claude Code · Codex jsonl → 정리본 · 신호 줄). 서버 · CLI가 함께 쓴다 (docs/세션.md)
 plugins/       플러그인 (browser-tabs · code-github. email은 2026-12-16에 지웠다: 비밀번호 찾기는 `pnpm run owner reset-password`. messenger-telegram은 2026-12-09에 지웠다. web-search · map은 2026-12-05에 지웠다: 웹 검색은 CLI 내장 검색. sync-github(GitHub 동기화)는 2026-12-06에 지웠다: 백업은 zip). 규칙은 plugins/CLAUDE.md, 객체설계 12장
 scripts/       모듈 경계 검사, 구조 검사, 규칙 검사(+ 예외 목록 ratchet.json), 묶음 생성기(templates/), 플러그인 화면 맞추기
 skills/        AI 도구와 러너의 스킬 (moida-team, 러너 전용 moida-work(general 일) · moida-browse · moida-code, 지시문 틀 moida-runner. make · code-review · room-* · self-fix · find 스킬은 2026-12-16에 지웠다). 도구 입력 모양을 바꾸면 스킬도 함께 고친다
                AI에게 가는 지시문의 글은 코드가 아니라 moida-runner의 틀(references/prompts*.md, 주제마다 파일 하나)에 둔다 (러너 PromptPack · 서버 PromptTemplates가 채운다)
                러너 스킬은 저장소 판이고, 콘솔(스킬 메뉴)에서 그 위에 판을 쌓으면 서버가 일과 함께 그 판을 보낸다
                앱(ChatGPT·Claude)용 zip은 서버가 여기서 만든다(api/skills). 스크립트 테스트는 packages/cli
-docs/          기획 문서 (운영(Moida 2 설계 원본) · 기획서 · 서브 나 · 스토어 · 테이블 설계 · 객체 설계 · API 설계 · 보관 형식 · 브라우저 · 코드 작업 · 바깥 연결 · MCP · 정비 · 지나온 단계 · task 모듈 자세히)
+docs/          기획 문서 (운영(Moida 2 설계 원본) · 기획서 · 세션 · 서브 나 · 스토어 · 테이블 설계 · 객체 설계 · API 설계 · 보관 형식 · 브라우저 · 코드 작업 · 바깥 연결 · MCP · 정비 · 지나온 단계 · task 모듈 자세히)
 ```
 
 ## 명령어

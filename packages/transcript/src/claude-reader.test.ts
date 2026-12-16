@@ -1,0 +1,214 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { ClaudeReader } from './claude-reader';
+
+// 표본은 실제 파일(Claude Code 2.1.x)의 모양을 따라 손으로 만든 줄이다. 내용은 지어낸 것
+const base = { sessionId: 's1', cwd: '/w/app', gitBranch: 'main', version: '2.1.300' };
+const user = (uuid: string, content: unknown, extra: object = {}) => ({
+  ...base,
+  type: 'user',
+  uuid,
+  timestamp: `2026-12-16T00:00:${uuid.padStart(2, '0')}Z`,
+  message: { role: 'user', content },
+  ...extra,
+});
+const assistant = (uuid: string, content: unknown, extra: object = {}) => ({
+  ...base,
+  type: 'assistant',
+  uuid,
+  timestamp: `2026-12-16T00:00:${uuid.padStart(2, '0')}Z`,
+  message: { role: 'assistant', model: 'claude-x', id: `m${uuid}`, content },
+  ...extra,
+});
+
+const read = (records: unknown[]) => {
+  const reader = new ClaudeReader();
+  for (const r of records) reader.feed(r);
+  return { reader, lines: reader.finish() };
+};
+
+test('사람 말 · 어시스턴트 말 · 도구 한 줄', () => {
+  const { reader, lines } = read([
+    user('1', '로그인 고쳐줘<system-reminder>끼워 넣은 글</system-reminder>'),
+    assistant('2', [
+      { type: 'thinking', thinking: '', signature: 'x' },
+      { type: 'text', text: '보고 고칠게요' },
+      { type: 'tool_use', id: 't1', name: 'Bash', input: { command: 'git status' } },
+    ]),
+    user('3', [{ type: 'tool_result', tool_use_id: 't1', content: 'On branch main' }]),
+  ]);
+  assert.deepEqual(
+    lines.map((l) => [l.role, l.text]),
+    [
+      ['user', '로그인 고쳐줘'],
+      ['assistant', '보고 고칠게요'],
+      ['tool', 'Bash git status → On branch main'],
+    ],
+  );
+  assert.equal(lines[2]?.ref, 'tool:t1');
+  const meta = reader.session;
+  assert.equal(meta.sourceId, 's1');
+  assert.equal(meta.branch, 'main');
+  assert.equal(meta.title, '로그인 고쳐줘');
+  assert.equal(meta.model, 'claude-x');
+});
+
+test('이어 하기로 다시 붙은 줄은 처음 것만, 하위 에이전트 줄은 건너뛴다', () => {
+  const first = user('1', '처음 말');
+  const { reader, lines } = read([first, first, user('2', '옆 일', { isSidechain: true })]);
+  assert.equal(lines.length, 1);
+  assert.equal(reader.counts.duplicates, 1);
+  assert.equal(reader.counts.skipped, 1);
+});
+
+test('하위 에이전트 파일은 모든 줄이 isSidechain이어도 읽고, 부모 세션을 가리킨다', () => {
+  const sub = { isSidechain: true, agentId: 'a033' };
+  const { reader, lines } = read([
+    user('1', '이 저장소를 분석해', sub),
+    assistant('2', [{ type: 'text', text: '분석했어요' }], sub),
+  ]);
+  assert.deepEqual(
+    lines.map((l) => l.text),
+    ['이 저장소를 분석해', '분석했어요'],
+  );
+  assert.equal(reader.session.sourceId, 'agent-a033');
+  assert.deepEqual(reader.session.parent, { sourceId: 's1', kind: 'subagent' });
+});
+
+test('실패 · 거부 · 바꾼 파일은 신호 줄', () => {
+  const { lines } = read([
+    assistant('1', [
+      { type: 'tool_use', id: 'a', name: 'Bash', input: { command: 'npm test' } },
+      { type: 'tool_use', id: 'b', name: 'Bash', input: { command: 'rm -rf x' } },
+      { type: 'tool_use', id: 'c', name: 'Edit', input: { file_path: 'src/a.ts' } },
+    ]),
+    user('2', [
+      { type: 'tool_result', tool_use_id: 'a', is_error: true, content: 'Exit code 1\n자세히' },
+    ]),
+    user('3', [{ type: 'tool_result', tool_use_id: 'b', is_error: true, content: '막힘' }], {
+      permissionDecision: { decision: 'reject', source: 'config' },
+      toolDenialKind: 'automode-blocked',
+    }),
+    user('4', [{ type: 'tool_result', tool_use_id: 'c', content: '고쳤어요' }], {
+      toolUseResult: { filePath: 'src/a.ts', structuredPatch: [] },
+    }),
+  ]);
+  const signals = lines.filter((l) => l.role === 'signal').map((l) => [l.kind, l.text, l.tool]);
+  assert.deepEqual(signals, [
+    ['tool_error', 'Bash 실패: Exit code 1', 'Bash'],
+    ['denied', 'Bash 막힘: automode-blocked', 'Bash'],
+    ['files_changed', 'Edit src/a.ts', 'Edit'],
+  ]);
+});
+
+test('compact 요약은 summary 줄, 경계는 신호, 앞 안내문과 뒤 지시문은 뗀다', () => {
+  const { lines } = read([
+    {
+      ...base,
+      type: 'system',
+      subtype: 'compact_boundary',
+      uuid: '1',
+      compactMetadata: { trigger: 'auto', preTokens: 367731, postTokens: 18548 },
+    },
+    user(
+      '2',
+      'This session is being continued from a previous conversation.\n\nSummary:\n1. 할 일\n\nPlease continue the conversation from where we left it off.',
+      { isCompactSummary: true, isVisibleInTranscriptOnly: true },
+    ),
+  ]);
+  assert.deepEqual(
+    lines.map((l) => [l.role, l.kind, l.text]),
+    [
+      ['signal', 'compact', 'compact (auto) 367731→18548 토큰'],
+      ['summary', null, '1. 할 일'],
+    ],
+  );
+});
+
+test('훅 · 멈춤 · API 오류 · 숨은 줄', () => {
+  const { lines, reader } = read([
+    user('1', [{ type: 'text', text: '훅이 한 말' }], { isMeta: true, hookText: true }),
+    user('2', [{ type: 'text', text: '스킬 본문' }], { isMeta: true }),
+    user('3', [{ type: 'text', text: '[Request interrupted by user for tool use]' }]),
+    user('4', [{ type: 'text', text: '[Request interrupted by user] 이렇게 쓰면 사람 말' }]),
+    assistant('5', [{ type: 'text', text: 'API Error: 529 overloaded' }], {
+      message: {
+        model: '<synthetic>',
+        content: [{ type: 'text', text: 'API Error: 529 overloaded' }],
+      },
+    }),
+    {
+      ...base,
+      type: 'system',
+      subtype: 'stop_hook_summary',
+      uuid: '6',
+      hookErrors: [],
+      preventedContinuation: true,
+      stopReason: '테스트가 깨졌어요',
+    },
+    { ...base, type: 'system', subtype: 'stop_hook_summary', uuid: '7', hookErrors: [] },
+  ]);
+  assert.deepEqual(
+    lines.map((l) => [l.role, l.kind, l.text]),
+    [
+      ['signal', 'hook_note', '훅이 한 말'],
+      ['signal', 'interrupted', '도구 쓰는 중 사람이 멈춤'],
+      ['user', null, '[Request interrupted by user] 이렇게 쓰면 사람 말'],
+      ['signal', 'api_error', 'API Error: 529 overloaded'],
+      ['signal', 'hook_block', 'Stop 훅이 막음: 테스트가 깨졌어요'],
+    ],
+  );
+  assert.equal(reader.counts.skipped, 2);
+});
+
+test('모르는 종류는 세고, 아는 상태 줄은 버린다. 제목은 사람이 정한 것이 먼저', () => {
+  const { reader } = read([
+    user('1', '첫 말'),
+    { type: 'ai-title', aiTitle: 'AI가 붙인 제목' },
+    { type: 'custom-title', customTitle: '내가 붙인 제목' },
+    { type: 'ai-title', aiTitle: '나중 AI 제목' },
+    { type: 'file-history-snapshot' },
+    { type: 'brand-new-thing' },
+    { type: 'brand-new-thing' },
+  ]);
+  assert.deepEqual(reader.counts.unknown, { 'brand-new-thing': 2 });
+  assert.equal(reader.session.title, '내가 붙인 제목');
+});
+
+test('깨진 줄은 그 줄만 건너뛴다', () => {
+  const reader = new ClaudeReader();
+  reader.feedText('{"type":"user"');
+  reader.feedText('');
+  reader.feedText(JSON.stringify(user('1', '살아 있는 줄')));
+  assert.equal(reader.counts.broken, 1);
+  assert.equal(reader.finish().length, 1);
+});
+
+test('조각으로 나눠 읽어도 결과를 기다리는 도구 호출을 이어 받는다', () => {
+  const one = new ClaudeReader();
+  one.feed(
+    assistant('1', [{ type: 'tool_use', id: 't', name: 'Read', input: { file_path: 'a.ts' } }]),
+  );
+  assert.deepEqual(one.take(), []);
+  const state = JSON.parse(JSON.stringify(one.state()));
+  const two = new ClaudeReader().resume(state);
+  two.feed(user('2', [{ type: 'tool_result', tool_use_id: 't', content: '내용' }]));
+  assert.deepEqual(
+    two.finish().map((l) => l.text),
+    ['Read a.ts → 내용'],
+  );
+});
+
+test('결과 없이 끝난 도구 호출도 파일 끝에서 줄이 된다. 긴 결과는 자른다', () => {
+  const { lines } = read([
+    assistant('1', [
+      { type: 'tool_use', id: 'x', name: 'Bash', input: { command: 'sleep 100' } },
+      { type: 'tool_use', id: 'y', name: 'Bash', input: { command: 'cat big' } },
+    ]),
+    user('2', [{ type: 'tool_result', tool_use_id: 'y', content: 'a'.repeat(1000) }]),
+  ]);
+  assert.equal(lines.length, 2);
+  assert.equal(lines[0]?.cut, true);
+  assert.match(lines[0]?.text ?? '', /자 줄임/);
+  assert.equal(lines[1]?.text, 'Bash sleep 100');
+});
