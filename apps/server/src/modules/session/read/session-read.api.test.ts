@@ -177,11 +177,17 @@ describe('Moda 세션 · 당겨 읽기', () => {
     const [hit] = found.body.sessions as Json[];
     assert.ok(hit);
     assert.equal(hit.chatId, chatId);
-    assert.equal(hit.card, null);
+    assert.deepEqual(hit.card, {
+      firstAsk: '배포 스크립트의 포트를 고쳐 줘',
+      lastAsk: '다음은 로그 위치',
+      lastSummary: null,
+      filesChanged: [],
+      resumeSeq: 1,
+    });
     assert.ok((hit.hits as Json[]).some((h) => String(h.text).includes('포트')));
 
-    const both = await tool(token, 'session_find', { query: '로그 위치' });
-    const origins = (both.body.sessions as Json[]).map((s) => s.origin).sort();
+    const twoOrigins = await tool(token, 'session_find', { query: '로그 위치' });
+    const origins = (twoOrigins.body.sessions as Json[]).map((s) => s.origin).sort();
     assert.deepEqual(origins, ['device', 'moda']);
     const byChat = await tool(token, 'session_find', { chat_id: chatId });
     assert.deepEqual(
@@ -216,9 +222,75 @@ describe('Moda 세션 · 당겨 읽기', () => {
     );
     assert.equal(users.body.nextSeq, null);
 
+    const resume = await tool(token, 'session_read', { session_id: hit.id, from: 'resume' });
+    assert.deepEqual(
+      (resume.body.lines as Json[]).map((l) => l.seq),
+      [1, 2, 3],
+      'compact가 없으면 처음부터',
+    );
+    const both = await tool(token, 'session_read', {
+      session_id: hit.id,
+      from: 'resume',
+      from_seq: 1,
+    });
+    assert.equal(both.ok, false, 'from_seq와 from은 하나만');
+    const neither = await tool(token, 'session_read', { session_id: hit.id });
+    assert.equal(neither.ok, false);
+
     const missing = await tool(token, 'session_read', { session_id: randomUUID(), from_seq: 1 });
     assert.equal(missing.ok, false);
     assert.match(missing.body.text, /세션/);
+  });
+
+  test('규칙 카드 · 이어 읽기: 마지막 compact 요약과 그 뒤 (S1d)', async () => {
+    const id = randomUUID();
+    const compact = JSON.stringify({
+      sessionId: id,
+      type: 'user',
+      uuid: 'c3',
+      isCompactSummary: true,
+      timestamp: '2026-12-16T00:00:03Z',
+      message: {
+        role: 'user',
+        content:
+          'This session is being continued from a previous conversation.\n\nSummary:\n캐시 키를 사용자별로 나눴다. 남은 일: 만료 시험',
+      },
+    });
+    const lines = [
+      say(id, 'c1', 'user', '캐시 키 나누기'),
+      say(id, 'c2', 'assistant', '나눴어요'),
+      compact,
+      say(id, 'c4', 'user', '만료 시험도 써 줘'),
+    ];
+    const pushed = await tool(
+      pusher,
+      'session_push',
+      chunk(`${id}.jsonl`, lines.map((l) => `${l}\n`).join('')),
+    );
+    assert.equal(pushed.ok, true, JSON.stringify(pushed.body));
+
+    const token = String(turn.run_token);
+    const found = await tool(token, 'session_find', { query: '캐시 키' });
+    const hit = (found.body.sessions as Json[]).find((s) => s.id === pushed.body.sessionId);
+    assert.ok(hit, JSON.stringify(found.body));
+    assert.equal(hit.card.firstAsk, '캐시 키 나누기');
+    assert.equal(hit.card.lastAsk, '만료 시험도 써 줘');
+    assert.equal(hit.card.lastSummary, '캐시 키를 사용자별로 나눴다. 남은 일: 만료 시험');
+    assert.equal(hit.card.resumeSeq, 3);
+
+    const outline = await tool(token, 'session_outline', { session_id: hit.id });
+    assert.equal(outline.body.session.card.resumeSeq, 3);
+
+    const resume = await tool(token, 'session_read', { session_id: hit.id, from: 'resume' });
+    assert.equal(resume.ok, true, resume.body.text);
+    assert.deepEqual(
+      (resume.body.lines as Json[]).map((l) => [l.seq, l.role]),
+      [
+        [3, 'summary'],
+        [4, 'user'],
+      ],
+    );
+    assert.equal(resume.body.nextSeq, null);
   });
 
   test('chat_read: 기본은 이 일의 대화, 회차 범위', async () => {

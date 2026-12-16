@@ -21,6 +21,10 @@ export class SessionReadQuery extends BaseQuery {
   private static readonly MARK_TEXT = 120;
   /** 한 번에 돌려주는 글의 합 (줄 수 한도와 함께) */
   private static readonly READ_CHARS = 60_000;
+  /** 규칙 카드 (S1d): 사람 말 · compact 요약의 길이, 바꾼 파일 수 */
+  private static readonly ASK_TEXT = 200;
+  private static readonly SUMMARY_TEXT = 300;
+  private static readonly FILES = 5;
 
   async find(actor: Actor, req: SessionFindInput): Promise<SessionFindView> {
     const spaceId = AgentActor.require(actor).spaceId;
@@ -30,7 +34,7 @@ export class SessionReadQuery extends BaseQuery {
       SELECT s.id, s.origin, s.tool, s.title, s.cwd, s.branch, s.started_at, s.last_at, s.line_count,
              s.chat_id, s.parent_id, s.parent_kind,
              ${SessionReadQuery.signalsOf(sql)} AS signals,
-             '[]'::jsonb AS hits
+             '[]'::jsonb AS hits, ${SessionReadQuery.cardOf(sql)} AS card
         FROM session.sessions s
        WHERE s.space_id = ${spaceId}
          ${req.tool === null ? sql`` : sql`AND s.tool = ${req.tool}`}
@@ -92,12 +96,14 @@ export class SessionReadQuery extends BaseQuery {
   async read(actor: Actor, req: SessionReadInput): Promise<SessionLinesView> {
     const spaceId = AgentActor.require(actor).spaceId;
     await this.headOf(spaceId, req.sessionId);
+    const from = req.fromSeq ?? (await this.resumeSeq(req.sessionId));
+    const to = req.endOf(from);
     const roles = req.roles === null ? null : [...req.roles];
     const rows = await this.sql<
       Pick<LineRow, 'seq' | 'at' | 'role' | 'kind' | 'tool_name' | 'text' | 'cut'>[]
     >`
       SELECT seq, at, role, kind, tool_name, text, cut FROM session.lines
-       WHERE session_id = ${req.sessionId} AND seq BETWEEN ${req.fromSeq} AND ${req.toSeq}
+       WHERE session_id = ${req.sessionId} AND seq BETWEEN ${from} AND ${to}
          ${roles === null ? this.sql`` : this.sql`AND role = ANY(${roles}::text[])`}
        ORDER BY seq`;
     const [last] = await this.sql<{ seq: number | null }[]>`
@@ -109,15 +115,22 @@ export class SessionReadQuery extends BaseQuery {
     });
     const cutAt = kept.length < rows.length ? rows[kept.length]?.seq : undefined;
     const end = last?.seq ?? 0;
-    const next = cutAt ?? (req.toSeq < end ? req.toSeq + 1 : null);
+    const next = cutAt ?? (to < end ? to + 1 : null);
     return new SessionLinesView(req.sessionId, kept, next);
+  }
+
+  private async resumeSeq(sessionId: string): Promise<number> {
+    const [row] = await this.sql<{ seq: number }[]>`
+      SELECT ${SessionReadQuery.resumeOf(this.sql, this.sql`${sessionId}::uuid`)} AS seq`;
+    return row?.seq ?? 1;
   }
 
   /** 공간의 세션 하나 (없으면 404) */
   private async headOf(spaceId: string, sessionId: string): Promise<SessionHitRow> {
     const [row] = await this.sql<SessionHitRow[]>`
       SELECT id, origin, tool, title, cwd, branch, started_at, last_at, line_count, chat_id,
-             parent_id, parent_kind, ${SessionReadQuery.signalsOf(this.sql)} AS signals, '[]'::jsonb AS hits
+             parent_id, parent_kind, ${SessionReadQuery.signalsOf(this.sql)} AS signals, '[]'::jsonb AS hits,
+             ${SessionReadQuery.cardOf(this.sql)} AS card
         FROM session.sessions s WHERE space_id = ${spaceId} AND id = ${sessionId}`;
     if (!row) throw new NotFound('세션을 찾을 수 없어요');
     return row;
@@ -128,6 +141,32 @@ export class SessionReadQuery extends BaseQuery {
     return sql`coalesce((SELECT jsonb_object_agg(k.kind, k.n) FROM (
       SELECT kind, count(*)::int AS n FROM session.lines
        WHERE session_id = s.id AND role = 'signal' GROUP BY kind) k), '{}'::jsonb)`;
+  }
+
+  /**
+   * 세션 s의 규칙 카드 (S1d, AI 없음): 첫 · 마지막 사람 말, 마지막 compact 요약의 앞, 바꾼 파일,
+   * 이어 읽을 자리(마지막 compact 요약 줄, 없으면 1). 제목은 세션의 title(custom-title → ai-title → 첫 사람 말)
+   */
+  private static cardOf(sql: BaseQuery['sql']) {
+    const ask = SessionReadQuery.ASK_TEXT;
+    const line = (role: string, order: 'ASC' | 'DESC', size: number) =>
+      sql`(SELECT left(regexp_replace(text, '\\s+', ' ', 'g'), ${size}) FROM session.lines
+            WHERE session_id = s.id AND role = ${role} ORDER BY ${order === 'ASC' ? sql`seq` : sql`seq DESC`} LIMIT 1)`;
+    return sql`jsonb_build_object(
+      'firstAsk', ${line('user', 'ASC', ask)},
+      'lastAsk', ${line('user', 'DESC', ask)},
+      'lastSummary', ${line('summary', 'DESC', SessionReadQuery.SUMMARY_TEXT)},
+      'filesChanged', coalesce((SELECT jsonb_agg(f.file ORDER BY f.last DESC) FROM (
+        SELECT regexp_replace(text, '^\\S+\\s+', '') AS file, max(seq) AS last FROM session.lines
+         WHERE session_id = s.id AND role = 'signal' AND kind = 'files_changed'
+         GROUP BY 1 ORDER BY 2 DESC LIMIT ${SessionReadQuery.FILES}) f), '[]'::jsonb),
+      'resumeSeq', ${SessionReadQuery.resumeOf(sql, sql`s.id`)})`;
+  }
+
+  /** 이어 읽을 자리: 마지막 compact 요약 줄 (없으면 1) */
+  private static resumeOf(sql: BaseQuery['sql'], sessionId: ReturnType<BaseQuery['sql']>) {
+    return sql`coalesce((SELECT max(seq) FROM session.lines
+      WHERE session_id = ${sessionId} AND role = 'summary'), 1)`;
   }
 
   private static escape(text: string): string {

@@ -2,7 +2,16 @@ import type { LineRow, SessionRow } from '../session.tables';
 
 // 당겨 읽기의 답 (S1c). 원본(raw_chunks)은 어디에도 싣지 않는다: 비밀값을 지운 정리본 줄만
 
-/** 찾은 세션 한 줄: 세션 정보 + 신호 수 + 찾은 줄 (요약 카드는 S1d) */
+/** 규칙 카드 (S1d, AI 없음, docs/세션.md 6장): 고르기용. 이어 읽기는 resumeSeq부터 */
+export type SessionCard = {
+  firstAsk: string | null;
+  lastAsk: string | null;
+  lastSummary: string | null;
+  filesChanged: string[];
+  resumeSeq: number;
+};
+
+/** 찾은 세션 한 줄: 세션 정보 + 신호 수 + 찾은 줄 + 규칙 카드 */
 export type SessionHitRow = Pick<
   SessionRow,
   | 'id'
@@ -17,7 +26,11 @@ export type SessionHitRow = Pick<
   | 'chat_id'
   | 'parent_id'
   | 'parent_kind'
-> & { signals: Record<string, number>; hits: Pick<LineRow, 'seq' | 'text'>[] };
+> & {
+  signals: Record<string, number>;
+  hits: Pick<LineRow, 'seq' | 'text'>[];
+  card: SessionCard;
+};
 
 export class SessionFindView {
   constructor(private readonly rows: readonly SessionHitRow[]) {}
@@ -39,7 +52,7 @@ export class SessionFindView {
         parentKind: r.parent_kind,
         signals: r.signals,
         hits: r.hits,
-        card: null,
+        card: r.card,
       })),
     };
   }
