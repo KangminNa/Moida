@@ -234,7 +234,7 @@ type BriefQuestion = { text: string; why: string; choices: string[]; suggested: 
 /** 시안 하나: 결과물 · 찍은 그림 (옛 Penpot 시안은 결과물이 null) */
 type TurnDraft = Record<'name' | 'title' | 'note', string> &
   Record<'outputId' | 'desktop' | 'phone', string | null>;
-type TurnDrafts = { workItemId: string | null; drafts: TurnDraft[] };
+type TurnDrafts = { drafts: TurnDraft[] };
 /** 프로젝트로 열기 제안의 작업 줄 (turn-project-offer.policy.ts와 같은 모양) */
 type ProjectOffer = { lanes: { kind: string; note: string }[] };
 

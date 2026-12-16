@@ -86,9 +86,6 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   // 프로젝트의 자동화 · 개요 (작업장.md 17.4 C): 관리자만
   'GET /api/projects/:id/automations': 403,
   'GET /api/projects/:id/overview': 403,
-  // 일감 (docs/운영.md 13.3 P3): 관리자만
-  'GET /api/projects/:projectId/work-items': 403,
-  'GET /api/work-items/:id': 403,
   // 에이전트 훅 (docs/운영.md D28 · 13.5 P5): 관리자만
   'GET /api/hooks': 403,
   'GET /api/projects/:id/hooks': 403,
@@ -114,7 +111,6 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/usage': 403,
   'GET /api/usage/chats/:id': 403,
   // 설계서 (2026-12-08): 주인만
-  'GET /api/work-items/:id/specs': 403,
 };
 
 /** 경로의 :자리를 채울 값. 모두 없는 것이다 (skill 파일만 실제 이름: 있어도 방문자에게는 닫혀 있어야 한다) */

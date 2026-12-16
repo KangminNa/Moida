@@ -11,7 +11,7 @@ import {
 } from './project.view';
 
 /** 일에 싣는 프로젝트 (next_jobs의 project): 대화의 프로젝트는 지도가 있는 것만, 코드 작업은 그 저장소의 프로젝트 */
-export type JobProject = Pick<ProjectRow, 'id' | 'name' | 'kind' | 'map' | 'stack' | 'commands'>;
+export type JobProject = Pick<ProjectRow, 'id' | 'name' | 'map' | 'stack' | 'commands'>;
 
 // 프로젝트 읽기 (docs/운영.md 13.2): 콘솔(관리자) · MCP projects · project(read_all: 에이전트와 연결한 AI 도구) · 일을 빌려 줄 때(러너)
 @Injectable()
@@ -48,17 +48,6 @@ export class ProjectQuery extends BaseQuery {
   }
 
   /**
-   * 작업을 만들 때 (workshop, C): 보관하지 않은 프로젝트의 종류 · 저장소가 있는지 (아니면 NotFound).
-   * 관리자와 Moda 에이전트의 작업 토큰(room_open)이 묻는다
-   */
-  async forRoom(actor: Actor, id: string): Promise<{ kind: string; hasRepo: boolean }> {
-    if (actor.kind === 'owner') actor.assertOwner();
-    else await this.assertLead(actor);
-    const row = await this.find(actor.requireSpace(), id, false);
-    return { kind: row.kind, hasRepo: row.repo_id !== null };
-  }
-
-  /**
    * 프로젝트 파일로 알릴 때 (workshop.item.filed, 서버 자신, 2026-12-13): 보관하지 않은 프로젝트의 이름, 없거나 보관했으면 null.
    * drive가 프로젝트 폴더를 먼저 갖출 때 쓴다 (이벤트 순서가 바뀔 수 있다)
    */
@@ -77,7 +66,7 @@ export class ProjectQuery extends BaseQuery {
 
   /**
    * 일을 빌려 줄 때 (next_jobs의 project): 그 일이 속한 대화(위 작업을 거슬러 맨 위 회차의 대화)의 프로젝트.
-   * 대화가 프로젝트를 정하지 않았으면 그 대화의 앱의 프로젝트. 지도가 비었거나 보관했으면 null.
+   * 지도가 비었거나 보관했으면 null.
    * 코드 작업(payload.code.repo.id)은 그 저장소를 이은 프로젝트가 먼저고, 지도가 비어도 싣는다 (P2: 명령 · 환경 알리기)
    */
   async forJob(actor: Actor, taskId: string): Promise<JobProject | null> {
@@ -90,7 +79,7 @@ export class ProjectQuery extends BaseQuery {
         FROM task.tasks t JOIN up ON t.id = up.parent_id
         WHERE up.step < 10
       )
-      SELECT p.id, p.name, p.kind, p.map, p.stack, p.commands
+      SELECT p.id, p.name, p.map, p.stack, p.commands
       FROM task.tasks own
       JOIN (SELECT payload FROM up ORDER BY step DESC LIMIT 1) root ON true
       LEFT JOIN task.chats c ON c.id::text = root.payload->'chat'->>'chatId'
@@ -111,16 +100,16 @@ export class ProjectQuery extends BaseQuery {
   }
 
   /**
-   * 그 작업의 프로젝트 (idOfTask와 같은 줄): 이름 · 종류 · 이은 저장소. Moda 회차의 next_jobs `here`(2026-12-07)가 싣는다.
+   * 그 작업의 프로젝트 (idOfTask와 같은 줄): 이름 · 이은 저장소. Moda 회차의 next_jobs `here`(2026-12-07)가 싣는다.
    * 코드 작업은 그 저장소를 이은 프로젝트가 먼저, 아니면 맨 위 대화의 프로젝트
    */
   async hereOf(
     actor: Actor,
     taskId: string,
-  ): Promise<Pick<ProjectRow, 'id' | 'name' | 'kind' | 'repo_id'> | null> {
+  ): Promise<Pick<ProjectRow, 'id' | 'name' | 'repo_id'> | null> {
     // 러너도 묻는다: 일을 빌려 줄 때 그 프로젝트의 훅을 싣는다 (docs/운영.md D28 · 13.5 P5)
     actor.assertCan(actor.can(Actor.RUN) ? Actor.RUN : Actor.AGENT);
-    const [row] = await this.sql<Pick<ProjectRow, 'id' | 'name' | 'kind' | 'repo_id'>[]>`
+    const [row] = await this.sql<Pick<ProjectRow, 'id' | 'name' | 'repo_id'>[]>`
       WITH RECURSIVE up AS (
         SELECT id, parent_id, payload, 0 AS step FROM task.tasks WHERE id = ${taskId}
         UNION ALL
@@ -128,7 +117,7 @@ export class ProjectQuery extends BaseQuery {
         FROM task.tasks t JOIN up ON t.id = up.parent_id
         WHERE up.step < 10
       )
-      SELECT p.id, p.name, p.kind, p.repo_id
+      SELECT p.id, p.name, p.repo_id
       FROM task.tasks own
       JOIN (SELECT payload FROM up ORDER BY step DESC LIMIT 1) root ON true
       LEFT JOIN task.chats c ON c.id::text = root.payload->'chat'->>'chatId'

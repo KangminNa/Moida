@@ -5,9 +5,8 @@ import {
   RuleViolation,
   TableEntity,
   type Unchecked,
-  ValueList,
 } from '../../platform';
-import { PROJECT_DEPLOY, type ProjectKind, type ProjectNew, type ProjectRow } from '../task.tables';
+import type { ProjectNew, ProjectRow } from '../task.tables';
 import { ProjectView } from './project.view';
 
 /** 지도와 함께 다루는 칸의 바꿀 값 (에이전트의 저장 · 제안) */
@@ -23,10 +22,10 @@ export type ProjectDetected = Omit<ProjectMapChanges, 'map'> & {
   hosts_blocked?: readonly string[];
 };
 
-// 프로젝트 하나 (task.projects, docs/운영.md 13.2): 소프트웨어 하나의 작업 단위.
-// 저장소 프로젝트(repo) · 일반 프로젝트(plain, 저장소 없이 디자인 · 브라우저 작업)는 관리자가 만든다.
-// 옛 앱 프로젝트(app) · 뉴스레터 프로젝트(newsletter, 2026-12-06 그만둠)는 남은 줄뿐이고 보관했다.
-// 지도(map) · 스택 · 명령은 그 프로젝트의 대화에서 도는 일의 지시문에 실린다. 지우지 않고 보관한다 (archived_at)
+// 프로젝트 하나 (task.projects, docs/운영.md 13.2): 대화 묶음 + 이어 둔 저장소 + 폴더 (2026-12-16 R5).
+// 저장소(repo_id)는 비어 있어도 되고 나중에 잇는다. 종류(kind) · 배포 · 앱 칸은 R5에 지웠다.
+// 지도(map) · 스택 · 명령 · 호스트는 저장소의 코드 칸 설정이고 그 프로젝트의 대화에서 도는 일의 지시문에 실린다.
+// 지우지 않고 보관한다 (archived_at)
 export class Project extends TableEntity<ProjectRow, ProjectNew> {
   static readonly CHANGED = 'task.project.changed';
   static readonly MAP_REQUESTED = 'task.project.map_requested';
@@ -84,11 +83,6 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
       return items;
     },
     commands: (value) => Project.commandsOf(value),
-    deploy: (value) => {
-      if (!ValueList.has(PROJECT_DEPLOY, value))
-        throw new RuleViolation(`배포는 ${PROJECT_DEPLOY.join(' · ')} 중 하나예요`);
-      return value;
-    },
   };
 
   /** 지도와 함께 다루는 칸: 관리자가 손으로 고치면 에이전트가 덮지 못한다 (원칙 3, map_by) */
@@ -97,25 +91,12 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
   private static readonly HOST =
     /^(?=.{1,253}$)[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)+$/;
 
-  /** 관리자가 만드는 종류 */
-  static readonly OPEN_KINDS: readonly ProjectKind[] = ['repo', 'plain'];
-  /** 그만둔 배포 (K3a, 2026-12-06): 남은 줄의 값으로만, 새로 고르지 못한다 */
-  private static readonly RETIRED_DEPLOY = 'moida_app';
-
-  /** 저장소 · 일반 프로젝트 (관리자가 만든다) */
-  static open(
-    spaceId: string,
-    fields: Partial<Unchecked<ProjectRow>>,
-    now: Date,
-    kind = 'repo',
-  ): Project {
-    const open = Project.OPEN_KINDS.find((k) => k === kind);
-    if (!open) throw new RuleViolation('종류는 repo · plain 중 하나예요').because('project_kind');
+  /** 새 프로젝트 (관리자 · 대화를 프로젝트로 열기). 저장소는 비어 있어도 된다 */
+  static open(spaceId: string, fields: Partial<Unchecked<ProjectRow>>, now: Date): Project {
     const item = new Project(
       {
         id: BaseEntity.newId(),
         space_id: spaceId,
-        kind: open,
         name: '',
         slug: '',
         created_at: now,
@@ -123,13 +104,10 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
       },
       true,
     );
-    item.assertDeploy(fields.deploy);
     item.accept(
       { ...fields, slug: fields.slug ?? Project.slugOf(fields.name, item.id) },
       Project.RULES,
     );
-    if (open === 'repo' && (item.row.repo_id ?? null) === null)
-      throw new RuleViolation('저장소를 골라 주세요').because('repo_required');
     item.record(item.changed());
     return item;
   }
@@ -155,19 +133,13 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
     this.accept({ slug: `${head}${tail}` }, Project.RULES);
   }
 
-  /** 그만둔 배포는 새로 고르지 못한다. 이미 그 값인 줄은 그대로 둔다 */
-  private assertDeploy(value: unknown): void {
-    if (value === Project.RETIRED_DEPLOY && this.row.deploy !== Project.RETIRED_DEPLOY)
-      throw new RuleViolation('Moida 앱 배포는 그만뒀어요').because('deploy_retired');
-  }
-
   static restore(row: ProjectRow): Project {
     return new Project(row);
   }
 
-  /** 대화 하나의 프로젝트(plain): 대화 이름을 바꾸면 함께 바뀐다 (ProjectStart.rename) */
+  /** 저장소가 없는 프로젝트: 대화를 프로젝트로 연 것이면 대화 이름을 바꿀 때 함께 바뀐다 (ProjectStart.rename) */
   get plain(): boolean {
-    return this.row.kind === 'plain';
+    return (this.row.repo_id ?? null) === null;
   }
 
   get archived(): boolean {
@@ -178,7 +150,6 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
   edit(changes: Partial<Unchecked<ProjectRow>>, now: Date): void {
     if (this.archived) throw new RuleViolation('보관한 프로젝트는 고칠 수 없어요');
     const before = this.row;
-    this.assertDeploy(changes.deploy);
     this.accept(changes, Project.RULES);
     if (this.row === before) return;
     if (Project.MAP_COLUMNS.some((c) => !Project.same(before[c], this.row[c])))
@@ -251,12 +222,11 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
     this.record(this.changed());
   }
 
-  /** 지도 만들기를 맡긴다 (관리자): 저장소를 이은 저장소 프로젝트만. 코드 플러그인이 받아 설계 에이전트의 코드 작업을 연다 */
+  /** 지도 만들기를 맡긴다 (관리자): 저장소를 이은 프로젝트만. 코드 플러그인이 받아 설계 에이전트의 코드 작업을 연다 */
   requestMap(requestId: string, agentId: string): void {
     if (this.archived) throw new RuleViolation('보관한 프로젝트예요');
     const repoId = this.row.repo_id ?? null;
-    if (this.row.kind !== 'repo' || repoId === null)
-      throw new RuleViolation('저장소를 이은 프로젝트만 지도를 만들 수 있어요');
+    if (repoId === null) throw new RuleViolation('저장소를 이은 프로젝트만 지도를 만들 수 있어요');
     this.record(
       new DomainEvent(Project.MAP_REQUESTED, 1, this.row.space_id, {
         projectId: this.id,
@@ -299,7 +269,6 @@ export class Project extends TableEntity<ProjectRow, ProjectNew> {
     return new DomainEvent(Project.CHANGED, 1, this.row.space_id, {
       projectId: this.id,
       name: this.row.name,
-      kind: this.row.kind,
       archived: this.archived,
     });
   }

@@ -339,35 +339,3 @@ export const DELIVER_LABELS: Record<string, string> = {
 };
 /** 새로 고를 수 있는 받을 것 (서버 ChatResult.DELIVERS: 앱 코드 · 글은 2026-12-05 S9에 앱과 함께 없앴다) */
 export const DELIVER_CHOICES = ['answer', 'file', 'html', 'browser', 'code', 'setting'] as const;
-
-/** 프로젝트의 배포 방식 (task.projects.deploy, docs/운영.md 13.2) */
-/** 일감의 종류 · 상태 · 단계 (서버 work_items의 값 목록과 같은 차례) */
-export const WORK_ITEM_KIND_LABELS: Record<string, string> = {
-  feature: '기능',
-  bug: '버그',
-  design: '디자인',
-  refactor: '리팩토링',
-  chore: '잡일',
-};
-export const WORK_ITEM_STATUS_LABELS: Record<string, string> = {
-  waiting: '대기',
-  active: '진행 중',
-  review: '검토',
-  done: '끝남',
-  dropped: '그만둠',
-};
-export const WORK_ITEM_STAGE_LABELS: Record<string, string> = {
-  plan: '기획',
-  design: '디자인',
-  architect: '설계',
-  build: '구현',
-  test: '테스트',
-  review: '검토',
-  ship: '배포',
-};
-
-export const PROJECT_DEPLOY_LABELS: Record<string, string> = {
-  none: '배포: 직접',
-  ci: '배포: 저장소 CI',
-  moida_app: '배포: Moida 앱 (그만둠)',
-};

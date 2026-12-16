@@ -1,12 +1,4 @@
-import type {
-  AgentRow,
-  OutputRow,
-  ProfileNoteRow,
-  ProjectRow,
-  TaskRow,
-  WorkItemRow,
-  WorkItemSpecRow,
-} from '../task.tables';
+import type { AgentRow, OutputRow, ProfileNoteRow, ProjectRow, TaskRow } from '../task.tables';
 
 // 러너 · 에이전트가 MCP로 받는 작업의 모양 (next_jobs · report_progress · submit_result · split). 도구의 모양이라 snake_case.
 // 화면이 받는 모양은 task.view.ts. view끼리는 서로 가져오지 않는다 (경계 검사: view는 표 인터페이스만)
@@ -241,8 +233,7 @@ export class JobView {
   private profile: readonly Pick<ProfileNoteRow, 'block' | 'body' | 'certainty'>[] = [];
 
   /** 프로젝트 지도 (docs/운영.md 13.2, 러너가 틀 project로 그린다): 프로젝트 대화의 일에만, 지도가 있을 때만 */
-  private project: Pick<ProjectRow, 'id' | 'name' | 'kind' | 'map' | 'stack' | 'commands'> | null =
-    null;
+  private project: Pick<ProjectRow, 'id' | 'name' | 'map' | 'stack' | 'commands'> | null = null;
 
   /** 에이전트 훅 (docs/운영.md D28 · 13.5 P5, 러너가 on_start · after_change · before_finish를 칸에서 돌린다): HookQuery.forJob의 View */
   private hooks: { toJSON(): unknown } | null = null;
@@ -256,24 +247,10 @@ export class JobView {
   }
 
   /** 지금 자리 (2026-12-07, 러너가 틀 here로 그린다): Moda 회차의 프로젝트와 이은 저장소. Moda가 repo_* · screen_read로 먼저 직접 본다 */
-  private here: Pick<ProjectRow, 'id' | 'name' | 'kind' | 'repo_id'> | null = null;
+  private here: Pick<ProjectRow, 'id' | 'name' | 'repo_id'> | null = null;
 
   withHere(here: typeof this.here): this {
     this.here = here;
-    return this;
-  }
-
-  /** 일감 (docs/운영.md 13.3 P3, 러너가 틀 work-item으로 그린다): payload.work_item_id가 가리키는 열린 일감 */
-  private workItem:
-    | (Readonly<Partial<WorkItemRow>> & {
-        /** 마지막 설계서 판 (P8, docs/운영.md D29): Moda가 직접 쓴 핵심 설계. 없으면 null */
-        spec?: Readonly<Pick<WorkItemSpecRow, 'revision' | 'body' | 'by'>> | null;
-      })
-    | null = null;
-
-  /** 칸은 WorkItemQuery.forJob이 고른다: id · title · kind · status · stage · stages · description · done_when · spec */
-  withWorkItem(item: typeof this.workItem): this {
-    this.workItem = item;
     return this;
   }
 
@@ -345,9 +322,8 @@ export class JobView {
       profile: this.profile.map((p) => ({ block: p.block, body: p.body, certainty: p.certainty })),
       project: this.project ? { ...this.project } : null,
       hooks: this.hooks?.toJSON() ?? null,
-      work_item: this.workItem ?? null,
       here: this.here && {
-        project: { id: this.here.id, name: this.here.name, kind: this.here.kind },
+        project: { id: this.here.id, name: this.here.name },
         repo_id: this.here.repo_id,
       },
       skill_choices: this.skillChoices.map((c) => ({ ...c })),

@@ -30,13 +30,13 @@ async function tool(token: string, name: string, args: Json = {}) {
     : { ok: true, body: (result.structuredContent ?? {}) as Json };
 }
 
-/** 종류를 빼면 저장소 프로젝트라 저장소 id를 함께 보낸다 (K3a: 저장소 프로젝트는 저장소가 꼭 있다) */
+/** 저장소 id를 함께 보낸다 (repoId: null이면 저장소 없는 프로젝트, R5) */
 const create = (body: Json, as = owner, headers: Record<string, string> = {}) =>
   api.request(
     'POST',
     '/api/projects',
     as,
-    { requestId: randomUUID(), ...(body.kind ? {} : { repoId: randomUUID() }), ...body },
+    { requestId: randomUUID(), repoId: randomUUID(), ...body },
     headers,
   );
 
@@ -91,19 +91,16 @@ describe('project (/api/projects)', () => {
     const again = ok(await api.request('POST', '/api/projects', owner, body), 201);
     assert.equal(again.id, made.id, '같은 requestId는 처음 것');
     assert.deepEqual(
-      [made.kind, made.name, made.slug, made.description, made.repoId],
-      ['repo', '쇼핑몰', `shop-${mark}`, '주문 받는 웹', body.repoId],
+      [made.name, made.slug, made.description, made.repoId],
+      ['쇼핑몰', `shop-${mark}`, '주문 받는 웹', body.repoId],
     );
-    assert.deepEqual(
-      [made.map, made.stack, made.commands, made.deploy, made.archivedAt],
-      ['', [], {}, 'none', null],
-    );
+    assert.deepEqual([made.map, made.stack, made.commands, made.archivedAt], ['', [], {}, null]);
     assert.ok((await projects()).some((p) => p.id === made.id));
     assert.equal(ok(await api.get(`/api/projects/${made.id}`, owner)).slug, made.slug);
     assert.equal((await api.get(`/api/projects/${randomUUID()}`, owner)).status, 404);
   });
 
-  test('version을 맞춰 지도 · 스택 · 명령 · 배포를 고친다. 늦은 쓰기는 409', async () => {
+  test('version을 맞춰 지도 · 스택 · 명령을 고친다. 늦은 쓰기는 409', async () => {
     const made = ok(await create({ name: '고칠 것', slug: `edit-${mark}` }), 201);
     const changed = ok(
       await api.request('PATCH', `/api/projects/${made.id}`, owner, {
@@ -112,12 +109,11 @@ describe('project (/api/projects)', () => {
         map: '# 구조\napps/web 화면, apps/server API',
         stack: ['Next.js', 'Postgres'],
         commands: { test: 'pnpm test', build: 'pnpm build' },
-        deploy: 'ci',
       }),
     );
     assert.deepEqual(
-      [changed.name, changed.stack, changed.commands, changed.deploy],
-      ['고친 것', ['Next.js', 'Postgres'], { test: 'pnpm test', build: 'pnpm build' }, 'ci'],
+      [changed.name, changed.stack, changed.commands],
+      ['고친 것', ['Next.js', 'Postgres'], { test: 'pnpm test', build: 'pnpm build' }],
     );
     assert.match(changed.map, /apps\/web/);
     assert.equal(changed.version, made.version + 1);
@@ -134,7 +130,6 @@ describe('project (/api/projects)', () => {
     const made = ok(await create({ name: '하나', slug: `same-${mark}` }), 201);
     assert.equal((await create({ name: '둘', slug: `same-${mark}` })).status, 409);
     for (const changes of [
-      { deploy: 'ftp' },
       { map: 'x'.repeat(20001) },
       { stack: Array.from({ length: 13 }, (_, i) => `s${i}`) },
       { commands: { 'Bad Name': 'ls' } },
@@ -231,7 +226,6 @@ describe('대화의 프로젝트 · 일에 실리는 지도 · AI의 읽기', ()
     assert.deepEqual(withMap.project, {
       id: project.id,
       name: '지도 있는 것',
-      kind: 'repo',
       map: '서버는 apps/server, 테스트는 pnpm test',
       stack: ['NestJS'],
       commands: { test: 'pnpm test' },
@@ -251,8 +245,8 @@ describe('대화의 프로젝트 · 일에 실리는 지도 · AI의 읽기', ()
     assert.equal(list.ok, true, JSON.stringify(list.body));
     const head = (list.body.items as Json[]).find((p) => p.id === made.id) as Json;
     assert.deepEqual(
-      [head.kind, head.name, head.slug, head.has_map],
-      ['repo', '도구로 볼 것', `tool-${mark}`, true],
+      [head.name, head.slug, head.has_map, head.has_repo],
+      ['도구로 볼 것', `tool-${mark}`, true, true],
     );
     const one = await tool(runner, 'project', { id: made.id });
     assert.equal(one.ok, true, JSON.stringify(one.body));
@@ -264,58 +258,37 @@ describe('대화의 프로젝트 · 일에 실리는 지도 · AI의 읽기', ()
   });
 });
 
-describe('주소 · 저장소 · 배포 (K3a, docs/운영.md 13.2)', () => {
+describe('주소 (K3a, docs/운영.md 13.2)', () => {
   test('주소를 빼면 이름에서 정하고 겹치면 -2, 영문이 없으면 p-<id 6자>', async () => {
     const name = `Store ${mark}`;
     const first = ok(await create({ name }), 201);
     assert.equal(first.slug, `store-${mark}`);
     const second = ok(await create({ name }), 201);
     assert.equal(second.slug, `store-${mark}-2`);
-    const korean = ok(await create({ kind: 'plain', name: '여름 행사' }), 201);
+    const korean = ok(await create({ repoId: null, name: '여름 행사' }), 201);
     assert.equal(korean.slug, `p-${String(korean.id).replace(/-/g, '').slice(0, 6)}`);
     const given = await create({ name: '정한 주소', slug: `store-${mark}` });
     assert.equal(given.status, 409, '정해 준 주소가 겹치면 그대로 409');
   });
-
-  test('저장소 프로젝트는 저장소가 있어야 한다 (422 repo_required)', async () => {
-    const res = await create({ kind: 'repo', name: '저장소 없음' });
-    assert.equal(res.status, 422, res.text);
-    assert.equal(res.json().reason, 'repo_required');
-  });
-
-  test('Moida 앱 배포는 새로 고르지 못한다 (422 deploy_retired)', async () => {
-    const made = ok(await create({ name: '배포' }), 201);
-    const res = await api.request('PATCH', `/api/projects/${made.id}`, owner, {
-      version: made.version,
-      deploy: 'moida_app',
-    });
-    assert.equal(res.status, 422, res.text);
-    assert.equal(res.json().reason, 'deploy_retired');
-    const born = await create({ name: '처음부터', deploy: 'moida_app' });
-    assert.equal(born.status, 422, born.text);
-    ok(
-      await api.request('PATCH', `/api/projects/${made.id}`, owner, {
-        version: made.version,
-        deploy: 'ci',
-      }),
-    );
-  });
 });
 
-describe('프로젝트 종류 · 자동화 · 개요 (C, docs/작업장.md 17장)', () => {
-  test('일반 프로젝트(plain)는 저장소 없이, 옛 종류(newsletter)는 만들지 못한다', async () => {
+describe('저장소 없는 프로젝트 · 자동화 · 개요 (C, docs/작업장.md 17장)', () => {
+  test('저장소 없는 프로젝트를 만들고, 옛 종류 · 배포 칸은 읽지 않는다 (R5)', async () => {
     const plain = ok(
-      await create({ kind: 'plain', name: '여름 행사', slug: `plain-${mark}` }),
+      await create({
+        repoId: null,
+        kind: 'newsletter',
+        deploy: 'ftp',
+        name: '여름 행사',
+        slug: `plain-${mark}`,
+      }),
       201,
     );
-    assert.equal(plain.kind, 'plain');
-    const news = await create({ kind: 'newsletter', name: '소식', slug: `news-${mark}` });
-    assert.equal(news.status, 422, news.text);
-    assert.equal(news.json().reason, 'project_kind');
+    assert.deepEqual([plain.repoId, plain.kind, plain.deploy], [null, undefined, undefined]);
   });
 
   test('자동화: 프로젝트의 스케줄. 개요는 세 칸. 주인만', async () => {
-    const made = ok(await create({ kind: 'plain', name: '자동화', slug: `auto-${mark}` }), 201);
+    const made = ok(await create({ repoId: null, name: '자동화', slug: `auto-${mark}` }), 201);
     ok(
       await api.request('POST', '/api/schedules', owner, {
         requestId: randomUUID(),

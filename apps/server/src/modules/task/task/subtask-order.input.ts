@@ -42,8 +42,6 @@ export class SubtaskOrder extends BaseRequest {
     readonly verify: boolean,
     /** 지시서 (Moda 2 S4a): goal · done_when · must_not · tools · fresh_days, 모두 선택 (TaskBrief) */
     readonly brief: TaskBriefPayload | null,
-    /** 이 일이 속한 일감 (P3, docs/운영.md 13.3): payload.work_item_id. 없으면 위 작업의 일감을 물려받는다 */
-    readonly workItemId: string | null,
     /** 설계의 단계 번호 (2026-12-08 설계 먼저, 1부터): 맨 위 일은 꼭 (DelegationPolicy.assertDesigned) */
     readonly step: number | null,
     /** 받은 모양 그대로 (after가 있으면 위 작업에 적어 두었다가 그대로 다시 읽는다, SubtaskOrder.saved) */
@@ -86,9 +84,9 @@ export class SubtaskOrder extends BaseRequest {
     });
   }
 
-  /** 설계서 · 완료 조건 검사(P8, WorkItemSpecQuery.assertDelegable)가 보는 것: 종류 · 지시서 · 고른 일감 */
-  specOrder(): { kind: string; brief: TaskBriefPayload | null; workItemId: string | null } {
-    return { kind: String(this.fields.kind), brief: this.brief, workItemId: this.workItemId };
+  /** 완료 조건 검사(TaskBrief.assertRequired)가 보는 것: 종류 · 지시서 */
+  briefOrder(): { kind: string; brief: TaskBriefPayload | null } {
+    return { kind: String(this.fields.kind), brief: this.brief };
   }
 
   /** 위 작업에 적어 둔 하위 작업을 다시 읽는다 (앞 단계가 끝났을 때) */
@@ -120,7 +118,6 @@ export class SubtaskOrder extends BaseRequest {
       SubtaskOrder.routeOf(f.optionalText('route', 10)),
       (raw as { verify?: unknown } | null)?.verify === undefined ? false : f.boolean('verify'),
       TaskBrief.read(f),
-      f.optionalText('work_item_id', 36) === null ? null : f.uuid('work_item_id'),
       f.optionalInteger('step', 1, 99),
       (raw ?? {}) as Record<string, unknown>,
     );

@@ -30,7 +30,6 @@ export interface PullRow {
   preview_url: string | null;
   ci_checked_at: Date | null;
   spec: string;
-  work_item_id: string | null;
   title: string;
 }
 export type PullNew = Partial<PullRow> & Pick<PullRow, 'id' | 'space_id' | 'repo_id' | 'branch' | 'number' | 'url' | 'head_sha'>;

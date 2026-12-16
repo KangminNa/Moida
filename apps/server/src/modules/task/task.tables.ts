@@ -491,12 +491,6 @@ export interface ProfileNoteRow {
 }
 export type ProfileNoteNew = Partial<ProfileNoteRow> & Pick<ProfileNoteRow, 'id' | 'space_id' | 'block' | 'body' | 'certainty' | 'written_by'>;
 
-/** task.projects.kind (값 목록 CHECK) */
-export const PROJECT_KIND = ['repo', 'app', 'plain', 'newsletter'] as const;
-export type ProjectKind = (typeof PROJECT_KIND)[number];
-/** task.projects.deploy (값 목록 CHECK) */
-export const PROJECT_DEPLOY = ['none', 'ci', 'moida_app'] as const;
-export type ProjectDeploy = (typeof PROJECT_DEPLOY)[number];
 /** task.projects.map_by (값 목록 CHECK) */
 export const PROJECT_MAP_BY = ['owner', 'agent'] as const;
 export type ProjectMapBy = (typeof PROJECT_MAP_BY)[number];
@@ -504,16 +498,13 @@ export type ProjectMapBy = (typeof PROJECT_MAP_BY)[number];
 export interface ProjectRow {
   id: string;
   space_id: string;
-  kind: ProjectKind;
   name: string;
   slug: string;
   description: string;
   repo_id: string | null;
-  app_id: string | null;
   map: string;
   stack: readonly string[];
   commands: unknown;
-  deploy: ProjectDeploy;
   version: number;
   created_at: Date;
   updated_at: Date;
@@ -522,7 +513,7 @@ export interface ProjectRow {
   hosts: readonly string[];
   hosts_blocked: readonly string[];
 }
-export type ProjectNew = Partial<ProjectRow> & Pick<ProjectRow, 'id' | 'space_id' | 'kind' | 'name' | 'slug'>;
+export type ProjectNew = Partial<ProjectRow> & Pick<ProjectRow, 'id' | 'space_id' | 'name' | 'slug'>;
 
 /** task.run_usage.method (값 목록 CHECK) */
 export const RUN_USAGE_METHOD = ['subscription', 'api_key'] as const;
@@ -856,54 +847,3 @@ export interface VerdictRow {
   created_at: Date;
 }
 export type VerdictNew = Partial<VerdictRow> & Pick<VerdictRow, 'id' | 'space_id' | 'task_id' | 'agent_id' | 'kind' | 'target' | 'round' | 'verdict'>;
-
-/** task.work_item_specs.by (값 목록 CHECK) */
-export const WORK_ITEM_SPEC_BY = ['owner', 'agent'] as const;
-export type WorkItemSpecBy = (typeof WORK_ITEM_SPEC_BY)[number];
-/** task.work_item_specs */
-export interface WorkItemSpecRow {
-  id: string;
-  space_id: string;
-  work_item_id: string;
-  revision: number;
-  body: string;
-  by: WorkItemSpecBy;
-  task_id: string | null;
-  created_at: Date;
-}
-export type WorkItemSpecNew = Partial<WorkItemSpecRow> & Pick<WorkItemSpecRow, 'id' | 'space_id' | 'work_item_id' | 'revision' | 'body' | 'by'>;
-
-/** task.work_items.kind (값 목록 CHECK) */
-export const WORK_ITEM_KIND = ['feature', 'bug', 'design', 'refactor', 'chore'] as const;
-export type WorkItemKind = (typeof WORK_ITEM_KIND)[number];
-/** task.work_items.status (값 목록 CHECK) */
-export const WORK_ITEM_STATUS = ['waiting', 'active', 'review', 'done', 'dropped'] as const;
-export type WorkItemStatus = (typeof WORK_ITEM_STATUS)[number];
-/** task.work_items.stage (값 목록 CHECK) */
-export const WORK_ITEM_STAGE = ['plan', 'design', 'architect', 'build', 'test', 'review', 'ship'] as const;
-export type WorkItemStage = (typeof WORK_ITEM_STAGE)[number];
-/** task.work_items.stages_by (값 목록 CHECK) */
-export const WORK_ITEM_STAGES_BY = ['owner', 'agent'] as const;
-export type WorkItemStagesBy = (typeof WORK_ITEM_STAGES_BY)[number];
-/** task.work_items */
-export interface WorkItemRow {
-  id: string;
-  space_id: string;
-  project_id: string;
-  title: string;
-  kind: WorkItemKind;
-  status: WorkItemStatus;
-  stage: WorkItemStage | null;
-  stages: readonly string[];
-  stages_by: WorkItemStagesBy | null;
-  description: string;
-  done_when: readonly string[];
-  chat_id: string | null;
-  issue_url: string | null;
-  version: number;
-  created_at: Date;
-  updated_at: Date;
-  closed_at: Date | null;
-  design_output_id: string | null;
-}
-export type WorkItemNew = Partial<WorkItemRow> & Pick<WorkItemRow, 'id' | 'space_id' | 'project_id' | 'title' | 'kind'>;

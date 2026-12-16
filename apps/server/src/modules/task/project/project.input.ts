@@ -14,17 +14,13 @@ const COLUMNS: ColumnReaders<ProjectRow> = {
   map: (f, n) => f.optionalText(n, Project.MAP_MAX) ?? '',
   stack: (f, n) => f.optionalTextList(n, Project.STACK_MAX, Project.STACK_ITEM_MAX) ?? [],
   commands: (f, n) => Object.fromEntries(f.textMap(n, Project.COMMAND_MAX)),
-  deploy: (f, n) => f.text(n, 20),
-  /** Moida 고치기 프로젝트 (2026-12-12): 모인 오류를 Moda가 이 저장소에 PR로 고친다 */
 };
 
-/** POST /api/projects { requestId, kind?: repo | plain, name, slug?, description?, repoId?(repo면 꼭), map?, stack?, commands?, deploy? }. 같은 requestId는 처음 만든 것. slug를 빼면 서버가 이름에서 정한다 (K3a) */
+/** POST /api/projects { requestId, name, slug?, description?, repoId?, map?, stack?, commands? }. 같은 requestId는 처음 만든 것. slug를 빼면 서버가 이름에서 정한다 (K3a). 옛 칸 kind · deploy는 읽지 않는다 (2026-12-16 R5) */
 export class CreateProjectInput extends BaseRequest {
   private constructor(
     readonly requestId: string,
     readonly fields: Partial<Unchecked<ProjectRow>>,
-    /** repo · plain (뉴스레터는 서버가 만든다) */
-    readonly kind: string,
   ) {
     super();
   }
@@ -33,14 +29,10 @@ export class CreateProjectInput extends BaseRequest {
     return BaseRequest.read(
       raw,
       (f) =>
-        new CreateProjectInput(
-          f.requestId(),
-          {
-            ...f.columns(COLUMNS),
-            name: f.text('name', Project.NAME_MAX),
-          },
-          f.optionalText('kind', 20) ?? 'repo',
-        ),
+        new CreateProjectInput(f.requestId(), {
+          ...f.columns(COLUMNS),
+          name: f.text('name', Project.NAME_MAX),
+        }),
     );
   }
 }

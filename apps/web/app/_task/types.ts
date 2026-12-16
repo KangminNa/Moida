@@ -89,10 +89,6 @@ import type {
   UsageView,
 } from '../../../server/src/modules/task/usage/usage.view';
 import type { LinkPreviewView } from '../../../server/src/modules/task/web/link-preview.view';
-import type {
-  WorkItemListView,
-  WorkItemSpecListView,
-} from '../../../server/src/modules/task/work-item/work-item.view';
 
 // 서버가 돌려주는 모양. import 없는 view 파일의 toJSON()이 원본이다 (API설계 2장).
 // 서버 코드가 웹 번들에 들어가지 않게 반드시 import type으로만 가져온다.
@@ -114,17 +110,11 @@ export type OutputShare = ReturnType<OutputShareView['toJSON']>;
 export type OutputShareList = ReturnType<OutputShareListView['toJSON']>;
 export type ProfileList = ReturnType<ProfileListView['toJSON']>;
 export type ProfileNote = ProfileList['notes'][number];
-/** 프로젝트 (docs/운영.md 13.2): 저장소 프로젝트 · 앱 프로젝트 */
+/** 프로젝트 (docs/운영.md 13.2): 대화 묶음 · 이어 둔 저장소 · 폴더 (R5) */
 export type ProjectList = ReturnType<ProjectListView['toJSON']>;
 export type Project = ReturnType<ProjectView['toJSON']>;
 /** 프로젝트의 자동화 · 개요 (C, docs/작업장.md 17.4) */
 export type ProjectAutomationList = ReturnType<ProjectAutomationsView['toJSON']>;
-/** 일감 (docs/운영.md 13.3 P3): 프로젝트 안의 기능 · 버그 · 디자인 일과 그 단계 */
-export type WorkItemList = ReturnType<WorkItemListView['toJSON']>;
-export type WorkItem = WorkItemList['items'][number];
-/** 일감의 설계서 판들 (docs/운영.md D29 · P8): Moda 에이전트가 쓰는 핵심 설계, 최근 판부터 */
-export type WorkItemSpecList = ReturnType<WorkItemSpecListView['toJSON']>;
-export type WorkItemSpec = WorkItemSpecList['specs'][number];
 /** 에이전트 훅 (docs/운영.md D28 · 13.5 P5): 프로젝트 화면의 훅 칸 · Moida 전체 훅 */
 export type HookPanel = ReturnType<HookPanelView['toJSON']>;
 export type MoidaHooks = ReturnType<MoidaHooksView['toJSON']>;

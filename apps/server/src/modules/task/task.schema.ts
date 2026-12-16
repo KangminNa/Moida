@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, customType, integer, jsonb, pgSchema, real, smallint, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalOutcome, ApprovalStatus, ChatDeliver, ChatEffort, ChatPauseEndedHow, ChatStopMode, ChatUpdateKind, DecisionKind, DecisionOutcomeSource, ExternalToolAuth, ExternalToolStatus, ExternalToolTransport, HookBlockAction, HookBlockSource, HookSetSource, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, ProjectDeploy, ProjectKind, ProjectMapBy, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, SkillDraftAction, SkillDraftStatus, SkillLessonMarkMark, SkillLessonStatus, SkillLessonWrittenBy, SkillPilotPhase, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict, WorkItemKind, WorkItemSpecBy, WorkItemStage, WorkItemStagesBy, WorkItemStatus } from './task.tables';
+import type { AgentEffort, AgentScope, AgentStatus, AgentTool, AiLoginMethod, AiLoginTool, ApiCallEffect, ApiCallHeldReason, ApiCallStatus, ApiConnectorAuth, ApiConnectorStatus, ApprovalOutcome, ApprovalStatus, ChatDeliver, ChatEffort, ChatPauseEndedHow, ChatStopMode, ChatUpdateKind, DecisionKind, DecisionOutcomeSource, ExternalToolAuth, ExternalToolStatus, ExternalToolTransport, HookBlockAction, HookBlockSource, HookSetSource, OutputKind, PlanUsagePeriod, PlanUsageStatus, PlanUsageTool, ProfileNoteBlock, ProfileNoteCertainty, ProfileNoteEndedBy, ProfileNoteWrittenBy, ProjectMapBy, RunUsageMethod, ScheduleDeliver, ScheduleDestination, ScheduleMode, ScheduleTrigger, SkillDraftAction, SkillDraftStatus, SkillLessonMarkMark, SkillLessonStatus, SkillLessonWrittenBy, SkillPilotPhase, SkillUseSource, SourceKind, SourceTier, TaskEventKind, TaskRunPromptSource, TaskRunSkillSource, TaskStatus, TaskWaitReason, VerdictKind, VerdictVerdict } from './task.tables';
 
 const byteaColumn = customType<{ data: Buffer }>({ dataType: () => 'bytea' });
 const xid8Column = customType<{ data: string }>({ dataType: () => 'xid8' });
@@ -380,16 +380,13 @@ export const profileNotes = taskSchema.table('profile_notes', {
 export const projects = taskSchema.table('projects', {
   id: uuid('id').notNull(),
   space_id: uuid('space_id').notNull(),
-  kind: text('kind').$type<ProjectKind>().notNull(),
   name: text('name').notNull(),
   slug: text('slug').notNull(),
   description: text('description').notNull(),
   repo_id: uuid('repo_id'),
-  app_id: uuid('app_id'),
   map: text('map').notNull(),
   stack: text('stack').array().notNull(),
   commands: jsonb('commands').notNull(),
-  deploy: text('deploy').$type<ProjectDeploy>().notNull(),
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
@@ -653,38 +650,4 @@ export const verdicts = taskSchema.table('verdicts', {
   score: real('score'),
   low: integer('low'),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-});
-
-/** task.work_item_specs */
-export const workItemSpecs = taskSchema.table('work_item_specs', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  work_item_id: uuid('work_item_id').notNull(),
-  revision: integer('revision').notNull(),
-  body: text('body').notNull(),
-  by: text('by').$type<WorkItemSpecBy>().notNull(),
-  task_id: uuid('task_id'),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-});
-
-/** task.work_items */
-export const workItems = taskSchema.table('work_items', {
-  id: uuid('id').notNull(),
-  space_id: uuid('space_id').notNull(),
-  project_id: uuid('project_id').notNull(),
-  title: text('title').notNull(),
-  kind: text('kind').$type<WorkItemKind>().notNull(),
-  status: text('status').$type<WorkItemStatus>().notNull(),
-  stage: text('stage').$type<WorkItemStage>(),
-  stages: text('stages').array().notNull(),
-  stages_by: text('stages_by').$type<WorkItemStagesBy>(),
-  description: text('description').notNull(),
-  done_when: text('done_when').array().notNull(),
-  chat_id: uuid('chat_id'),
-  issue_url: text('issue_url'),
-  version: integer('version').notNull(),
-  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
-  updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
-  closed_at: timestamp('closed_at', { withTimezone: true }),
-  design_output_id: uuid('design_output_id'),
 });

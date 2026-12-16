@@ -9,14 +9,13 @@ import { ProfileNoteQuery } from '../profile/profile-note.query';
 import { ProjectQuery } from '../project/project.query';
 import type { SkillPackage } from '../skill/skill-package';
 import { SkillUseQuery } from '../skill-use/skill-use.query';
-import { WorkItemQuery } from '../work-item/work-item.query';
 import type { JobView } from './job.view';
 import type { Task } from './task';
 import { TaskQuery } from './task.query';
 import type { TeamRoster } from './team-roster';
 
 // 빌려 주는 일에 함께 싣는 것 (JobService.lease에서 나눔): 하위 작업의 결과물 · 진행, 대화의 소식, 나에 대한 기록 · 프로젝트 · 훅,
-// 일감, 작업장의 작업, 고를 스킬, 커넥터. 좁힌 범위의 일(바깥 요청)이면 나에 대한 기록 · 프로젝트 · 훅 · 커넥터를 싣지 않는다
+// 고를 스킬, 커넥터. 좁힌 범위의 일(바깥 요청)이면 나에 대한 기록 · 프로젝트 · 훅 · 커넥터를 싣지 않는다
 @Injectable()
 export class JobContextQuery extends BaseQuery {
   constructor(
@@ -29,7 +28,6 @@ export class JobContextQuery extends BaseQuery {
     private readonly skillUses: SkillUseQuery,
     private readonly profile: ProfileNoteQuery,
     private readonly projects: ProjectQuery,
-    private readonly workItems: WorkItemQuery,
     private readonly hooks: HookQuery,
   ) {
     super(db);
@@ -69,8 +67,6 @@ export class JobContextQuery extends BaseQuery {
       // 지금 자리 (2026-12-07): Moda의 일에만. 맡기기 전에 repo_* · screen_read로 직접 보게
       if (agent.lead) view.withHere(here);
     }
-    // 일감 (P3): 이 일이 가리키는 열린 일감 (단계 · 완료 조건)
-    if (agent) view.withWorkItem(await this.workItems.forJob(actor, task.id));
     // 일 종류마다 스킬을 키운다 (2026-11-28, 2026-12-14 역할 대신 종류): 더 고를 스킬 (그 종류의 것을 점수순으로 먼저)
     if (agent)
       view.withSkillChoices(
