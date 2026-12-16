@@ -1,5 +1,5 @@
 import type { SessionMeta } from '@moida/transcript';
-import { BaseEntity, Conflict, TableEntity, ValueList } from '../../platform';
+import { BaseEntity, Conflict, RuleViolation, TableEntity, ValueList } from '../../platform';
 import {
   SESSION_PARENT_KIND,
   type SessionNew,
@@ -21,6 +21,7 @@ export class SessionGap extends Conflict {
 }
 
 // 세션 하나 = 기기 하나의 세션 파일 하나 (session.sessions, S1b 2026-12-16, docs/세션.md 4장).
+// 서버 러너가 넣는 Moda의 CLI 세션은 origin moda로 그 일 · 대화를 든다 (S1c, 러너도 기기라 device_id는 그 러너).
 // 원본은 바이트 자리로 이어 붙이기만 한다: 조각은 지금 끝(raw_bytes)에서 시작해야 하고, 이미 받은 같은 조각은 겹침으로 본다.
 // 세션 정보(cwd · 브랜치 · 모델 · 제목 · 부모)는 파서가 원본에서 읽은 것을 그대로 적는다 (사람이 고치는 칸이 없다)
 export class Session extends TableEntity<SessionRow, SessionNew> {
@@ -30,6 +31,8 @@ export class Session extends TableEntity<SessionRow, SessionNew> {
     tool: SessionTool,
     fileKey: string,
     now: Date,
+    /** 서버 러너가 넣는 Moda 세션이면 그 일 (S1c) */
+    taskId: string | null = null,
   ): Session {
     return new Session(
       {
@@ -38,6 +41,8 @@ export class Session extends TableEntity<SessionRow, SessionNew> {
         device_id: deviceId,
         tool,
         file_key: fileKey,
+        origin: taskId === null ? 'device' : 'moda',
+        task_id: taskId,
         raw_bytes: 0,
         line_count: 0,
         parse_rev: SessionParsePolicy.REV,
@@ -76,6 +81,20 @@ export class Session extends TableEntity<SessionRow, SessionNew> {
 
   get stale(): boolean {
     return this.row.parse_rev < SessionParsePolicy.REV;
+  }
+
+  /**
+   * 이 조각을 넣는 쪽이 세션의 출처와 맞는가: 기기의 세션에는 일 없이, Moda 세션에는 그 세션을 이어 가는 일과 함께 (S1c).
+   * Moda 세션은 재개하면 여러 일에 걸쳐 자라서 마지막 일 · 대화를 적는다 (대화는 처음 것을 지운 적 없이 채우기만)
+   */
+  madeBy(taskId: string | null, chatId: string | null): void {
+    if ((taskId === null) !== (this.row.origin === 'device'))
+      throw new RuleViolation(
+        taskId === null ? '서버 러너의 세션이에요' : '기기가 올린 세션이에요',
+      );
+    if (taskId === null) return;
+    this.put('task_id', taskId);
+    if (chatId !== null && this.row.chat_id === null) this.put('chat_id', chatId);
   }
 
   /**

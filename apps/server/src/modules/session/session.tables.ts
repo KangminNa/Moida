@@ -38,6 +38,9 @@ export type SessionTool = (typeof SESSION_TOOL)[number];
 /** session.sessions.parent_kind (값 목록 CHECK) */
 export const SESSION_PARENT_KIND = ['subagent', 'fork', 'clear'] as const;
 export type SessionParentKind = (typeof SESSION_PARENT_KIND)[number];
+/** session.sessions.origin (값 목록 CHECK) */
+export const SESSION_ORIGIN = ['device', 'moda'] as const;
+export type SessionOrigin = (typeof SESSION_ORIGIN)[number];
 /** session.sessions */
 export interface SessionRow {
   id: string;
@@ -63,6 +66,9 @@ export interface SessionRow {
   version: number;
   created_at: Date;
   updated_at: Date;
+  origin: SessionOrigin;
+  chat_id: string | null;
+  task_id: string | null;
 }
 export type SessionNew = Partial<SessionRow> & Pick<SessionRow, 'id' | 'space_id' | 'device_id' | 'tool' | 'file_key' | 'parse_rev'>;
 

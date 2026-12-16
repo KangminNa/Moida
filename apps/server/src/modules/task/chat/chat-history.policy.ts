@@ -24,7 +24,7 @@ export type ChatTurnExtra = {
 };
 
 // 회차 작업에 싣는 이전 대화 (payload.chat.history). 러너가 "이전 대화 (자료)"로 그린다.
-// 관리자의 메시지(작업의 지시)와 에이전트의 답(작업의 결과)을 번갈아, 최근 회차만 잘라서 싣는다:
+// 관리자의 메시지(작업의 지시)와 에이전트의 답(작업의 결과)을 번갈아 마지막 4회차만 다 싣고 그 앞 40회차는 제목 줄만 싣는다 (S1c):
 // 메시지마다 AI를 새로 띄우므로 길어질수록 느리고 토큰이 든다.
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. Chat과 ChatRepository가 함께 쓴다
 export class ChatHistory {
@@ -34,17 +34,37 @@ export class ChatHistory {
     return (line || '대화').slice(0, max);
   }
 
-  /** 실을 앞 회차 수 */
-  static readonly TURNS = 20;
+  /** 말 · 답을 다 싣는 마지막 회차 수 (S1c 2026-12-16, docs/세션.md 7장) */
+  static readonly FULL = 4;
+  /** 그 앞에서 제목 한 줄만 싣는 회차 수. 더 앞은 Moda가 chat_read로 당긴다 */
+  static readonly TITLES = 40;
+  /** 읽어 오는 앞 회차 수 (ChatRepository.previousTurns) */
+  static readonly TURNS = ChatHistory.FULL + ChatHistory.TITLES;
   /** 메시지 · 답 하나의 길이 */
   static readonly TEXT_MAX = 4000;
+  /** 제목 줄의 길이 */
+  static readonly TITLE_MAX = 120;
 
-  /** 앞 회차들(오래된 것부터) → [{ from: 'owner' | 'agent', text }] */
+  /**
+   * 앞 회차들(오래된 것부터) → [{ from, text }]. 마지막 FULL회차는 owner · agent로 다 싣고,
+   * 그 앞은 from: title로 "N회차 · 메시지 첫 줄 · 상태" 한 줄, 더 앞이 있으면 from: more로 당겨 읽으라는 한 줄
+   */
   static of(previous: readonly ChatTurnRow[]): Record<string, string>[] {
-    return previous.slice(-ChatHistory.TURNS).flatMap((turn) => [
-      { from: 'owner', text: ChatHistory.cut(turn.instruction) },
-      { from: 'agent', text: ChatHistory.cut(ChatHistory.answerOf(turn)) },
-    ]);
+    const kept = previous.slice(-ChatHistory.TURNS);
+    const full = kept.slice(-ChatHistory.FULL);
+    const titles = kept.slice(0, kept.length - full.length);
+    const first = ChatHistory.turnOf(kept[0] ?? { payload: null });
+    return [
+      ...(first > 1 ? [{ from: 'more', text: `1~${first - 1}회차` }] : []),
+      ...titles.map((turn) => ({
+        from: 'title',
+        text: `${ChatHistory.turnOf(turn)}회차 · ${ChatHistory.firstLine(turn.instruction, ChatHistory.TITLE_MAX)} · ${turn.status}`,
+      })),
+      ...full.flatMap((turn) => [
+        { from: 'owner', text: ChatHistory.cut(turn.instruction) },
+        { from: 'agent', text: ChatHistory.cut(ChatHistory.answerOf(turn)) },
+      ]),
+    ];
   }
 
   /** 같은 요청(requestId)으로 이미 보낸 회차인가: 응답을 놓쳐 다시 보낸 것 */
@@ -64,7 +84,7 @@ export class ChatHistory {
     return turn !== undefined && [Task.QUEUED, Task.RUNNING, Task.WAITING].includes(turn.status);
   }
 
-  private static answerOf(turn: ChatTurnRow): string {
+  static answerOf(turn: ChatTurnRow): string {
     const result = (turn.result ?? {}) as { text?: unknown; error?: unknown };
     if (typeof result.text === 'string' && result.text.trim()) return result.text;
     if (typeof result.error === 'string') return `(실패: ${result.error})`;

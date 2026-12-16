@@ -4,6 +4,7 @@ export { CapabilityService } from './capability/capability.service';
 export { HookService } from './hook/hook.service';
 export { OutputQuery } from './output/output.query';
 export { ProjectQuery } from './project/project.query';
+export type { RanTask } from './task/task.query';
 export { TaskQuery } from './task/task.query';
 export { TaskModule } from './task.module';
 export { TaskTools } from './task-tools';

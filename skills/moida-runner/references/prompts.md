@@ -111,6 +111,12 @@ AI에게 가는 지시문의 글이다. 러너가 일마다 채우고, 서버도
 <!-- chat-agent -->
 [나] {{text}}
 
+<!-- chat-title -->
+[앞 회차] {{text}}
+
+<!-- chat-more -->
+[더 앞] {{text}}는 싣지 않았습니다. 앞 회차의 말 · 답이 필요하면 chat_read로 읽고, 지난 작업의 자세한 과정은 session_find로 찾습니다.
+
 <!-- target -->
 # 대상
 {{kind}} {{id}}{{#version}}, 판 {{version}}{{/version}}

@@ -8,6 +8,10 @@ export class ChatTurn {
   private static readonly SPEAKERS: Readonly<Record<string, string>> = {
     owner: 'chat-owner',
     agent: 'chat-agent',
+    /** 앞 회차의 제목 한 줄 (S1c: 마지막 4회차만 다 싣는다) */
+    title: 'chat-title',
+    /** 실리지 않은 더 앞 회차 (chat_read로 당긴다) */
+    more: 'chat-more',
   };
 
   private constructor(

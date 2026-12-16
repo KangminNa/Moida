@@ -10,6 +10,7 @@ import {
 import { RequestApprovalTool } from './approval/approval.tool';
 import { AskAgentTool } from './chat/chat.tool';
 import { OfferDraftsTool } from './chat/chat-drafts.tool';
+import { ChatReadTool } from './chat/chat-read.tool';
 import {
   AgentUpdatesTool,
   AskBriefTool,
@@ -54,6 +55,7 @@ export class TaskTools {
     NextJobsTool,
     ReportProgressTool,
     RunLiveTool,
+    ChatReadTool,
     SubmitResultTool,
     ReleaseJobTool,
     RequestApprovalTool,
@@ -106,6 +108,7 @@ export class TaskTools {
     nextJobs: NextJobsTool,
     reportProgress: ReportProgressTool,
     runLive: RunLiveTool,
+    chatRead: ChatReadTool,
     submitResult: SubmitResultTool,
     releaseJob: ReleaseJobTool,
     requestApproval: RequestApprovalTool,
@@ -154,6 +157,7 @@ export class TaskTools {
       nextJobs,
       reportProgress,
       runLive,
+      chatRead,
       submitResult,
       releaseJob,
       requestApproval,

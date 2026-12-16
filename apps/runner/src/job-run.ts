@@ -85,7 +85,7 @@ export class JobRun {
     this.reporter.method = login.method;
     this.credentials = new CredentialWriteBack(server, job.taskId, log, login.version);
     const store = new LineageStore(config.lineagesDir);
-    this.recorder = new RunRecorder(store, engine?.resumes ?? false, log);
+    this.recorder = new RunRecorder(store, engine?.resumes ?? false, log, server);
   }
 
   async perform(): Promise<void> {

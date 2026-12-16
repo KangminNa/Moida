@@ -11,6 +11,7 @@ import {
   SensitivePolicy,
   ValueList,
 } from '../../platform';
+import { TaskQuery } from '../../task';
 import { SESSION_TOOL } from '../session.tables';
 import { Session } from './session';
 import { SessionRepository } from './session.repository';
@@ -32,13 +33,16 @@ export class SessionPushService extends BaseService {
     private readonly blobs: BlobStore,
     private readonly box: SecretBox,
     private readonly sensitive: SensitivePolicy,
+    private readonly tasks: TaskQuery,
   ) {
     super(db);
   }
 
   async push(actor: Actor, input: SessionPushInput): Promise<SessionPushView> {
     if (actor.kind !== 'device') throw new Forbidden(Actor.SESSIONS, '기기만 세션을 올려요');
-    actor.assertCan(Actor.SESSIONS);
+    // 기기는 sessions 권한으로 자기 세션을, 서버 러너는 run 권한으로 자기가 돌린 일의 Moda 세션을 (S1c)
+    const ran = input.taskId === null ? null : await this.tasks.ranBy(actor, input.taskId);
+    if (ran === null) actor.assertCan(Actor.SESSIONS);
     const spaceId = actor.requireSpace();
     const deviceId = actor.id as string;
     if (!ValueList.has(SESSION_TOOL, input.tool))
@@ -51,8 +55,9 @@ export class SessionPushService extends BaseService {
       if (before) return SessionPushView.restore(before);
       const repo = new SessionRepository(tx);
       const now = new Date();
-      const fresh = Session.open(spaceId, deviceId, tool, input.fileKey, now);
+      const fresh = Session.open(spaceId, deviceId, tool, input.fileKey, now, ran?.id ?? null);
       const session = await repo.lockFile(fresh, deviceId, tool, input.fileKey);
+      session.madeBy(ran?.id ?? null, ran?.chat_id ?? null);
       const sameTo = await repo.chunkEnd(session.id, input.fromByte);
       let view: SessionPushView;
       if (!session.accepts(input.fromByte, input.toByte, sameTo))

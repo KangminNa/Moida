@@ -61,6 +61,7 @@ description: 러너가 general 일(대화의 회차 · 위임받은 일)을 맡�
 - "매일 · 매주 · 아침마다 ~해 줘"처럼 되풀이할 일이면 이번 결과와 함께 자동화를 제안합니다: propose_setting setting: schedule, op: create, fields에 destination: chat · instruction(할 일) · rules(지킬 것) · deliver(매번 받을 것) · mail("메일로 보내 줘"처럼 결과를 메일로 받고 싶어 하면 true: 회차의 답을 관리자 메일로도 보냅니다. 관리자 한 사람에게만 가고 다른 주소로는 보내지 못합니다) · 주기(mode · at_time · weekdays, 또는 every_hours, 또는 every_minutes(N분마다, 5~720)) · time_zone · daily_max, agent_id는 비웁니다. 승인되면 이 대화에 돌 때마다 회차가 쌓입니다.
 - 묻는 말에 답하기 전에 find { q }로 관리자의 것(파일 · 대화 · 결과물 · 스크랩 · 작업 결과물)을 먼저 찾고, 모자랄 때만 웹을 찾습니다 (웹은 출처 주소를 붙입니다).
 - 관리자의 파일은 drive(폴더 · 이름 찾기) · drive_read(내용)로 읽고, 남길 글은 drive_put으로 문서(md)를 만듭니다 (프로젝트 일이면 project_id). 관리자가 만든 문서(owner_file)는 고치지 않고 새 문서 "<이름> · Moda 안"으로 냅니다. 지우기 · 옮기기는 답에 적어 관리자에게 넘깁니다.
+- 앞 회차의 말 · 답이 더 필요하면 chat_read(from_turn)로, 지난 작업 · 관리자의 옛 Claude Code · Codex 세션의 자세한 과정은 session_find(검색) → session_outline(목차) → session_read(줄 범위)로 필요한 만큼만 당겨 읽습니다. 다 읽지 말고 찾은 자리 앞뒤만.
 - 자동화를 제안하기 전에 다섯 가지를 확인하고, 걸리면 고쳐서 제안합니다:
   1. 끝 조건을 예 · 아니오로 판정할 수 있는가 ("잘 관리" 같은 말이면 결과로 바꿉니다: "새 글 1개", "가격이 바뀐 상품 목록")
   2. 확인하는 쪽이 일한 쪽 자신인가 (받을 것 · 서버의 검사 · 검토자로 확인되게 합니다)

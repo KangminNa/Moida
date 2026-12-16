@@ -1,17 +1,21 @@
 import { Logger, Module, type OnApplicationBootstrap, type OnModuleInit } from '@nestjs/common';
 import { BlobStore, SystemActor } from '../platform';
+import { TaskModule } from '../task';
 import { SessionQuery } from './push/session.query';
 import { SessionPushService } from './push/session-push.service';
 import { SessionReparseService } from './push/session-reparse.service';
+import { SessionReadQuery } from './read/session-read.query';
 import { SessionTools } from './session-tools';
 
 // 세션 (S1b 2026-12-16, docs/세션.md): 기기가 올린 Claude Code · Codex 세션 파일의 원본과 정리본.
 // 원본은 바이트 자리로 이어 붙이기만 하고(잠가서 파일 저장소에), 정리본은 서버가 원본에서 만든다 (파서 @moida/transcript)
 @Module({
+  imports: [TaskModule],
   providers: [
     SessionQuery,
     SessionPushService,
     SessionReparseService,
+    SessionReadQuery,
     SessionTools,
     ...SessionTools.PROVIDERS,
   ],
