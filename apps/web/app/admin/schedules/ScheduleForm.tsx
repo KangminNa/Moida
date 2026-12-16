@@ -34,8 +34,6 @@ export type ScheduleBody = {
   /** 레시피 (2차 5단계): 어디로 · 페이지 · 받을 것 · 지킬 것 · 계기 · 앞 레시피 */
   destination: string;
   deliver: string | null;
-  /** 회차의 답 · 실패를 관리자 메일로도 (2026-11-27) */
-  mail: boolean;
   rules: string;
   trigger: string;
   afterId: string | null;
@@ -105,7 +103,6 @@ export function ScheduleForm({
       instruction: instruction.trim(),
       destination: recipe.destination,
       deliver: recipe.deliver || null,
-      mail: recipe.destination === 'chat' && recipe.mail,
       rules: recipe.rules.trim(),
       trigger: recipe.trigger,
       afterId: recipe.afterId || null,

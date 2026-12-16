@@ -211,9 +211,7 @@ function OwnerStep({ onDone }: { onDone: (login: string) => Promise<void> }) {
           maxLength={254}
           required
         />
-        <small>
-          로그인에 써요. 비밀번호를 잊으면 이 메일로 인증코드를 받아요 (메일 플러그인을 켠 뒤)
-        </small>
+        <small>로그인에 써요</small>
       </label>
       <label className="field">
         <span>비밀번호</span>

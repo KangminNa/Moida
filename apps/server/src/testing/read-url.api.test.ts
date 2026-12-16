@@ -89,15 +89,7 @@ before(async () => {
       version: space.version,
     }),
   );
-  runner = String(
-    ok(
-      await api.request('POST', '/api/devices/runner', owner, {
-        requestId: randomUUID(),
-        name: 'read-runner',
-      }),
-      201,
-    ).token,
-  );
+  runner = String((await api.runnerDevice(owner, 'read-runner')).token);
   ok(
     await api.request('PUT', '/api/ai/claude/token', owner, {
       token: `sk-ant-oat01-${randomUUID()}`,

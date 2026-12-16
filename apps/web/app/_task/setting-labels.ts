@@ -44,7 +44,6 @@ export const SETTING_FIELDS: Readonly<Record<string, string>> = {
   page_id: '페이지',
   destination: '어디로',
   deliver: '받을 것',
-  mail: '메일로 받기',
   rules: '지킬 것',
   trigger: '계기',
   after_id: '앞 레시피',
@@ -75,7 +74,6 @@ const SETTING_VALUES: Readonly<Record<string, Readonly<Record<string, string>>>>
   'moderation.state': { shown: '보임', hidden: '가림', removed: '내림', deleted: '쓴 회원이 지움' },
   'moderation.target': { topic: '글', comment: '댓글', member: '회원' },
   'moderation.blocked_until': { forever: '기한 없음' },
-  'notice.mail': { on: '켬', off: '끔' },
   'notice.routes': { push: '푸시까지', center: '알림 센터만', off: '끄기' },
 };
 
@@ -92,7 +90,7 @@ export function settingField(field: string, label?: string): string {
 
 /** 바뀔 값 한 칸을 글로 (빈 값 · 목록 · 켜고 끔, 칸마다 따로 읽는 값). 긴 글은 앞부분만 */
 export function settingValue(value: unknown, field?: string, setting?: string | null): string {
-  // 목록형 칸의 줄("mail.<알림 종류>")은 칸 이름으로 값을 읽는다
+  // 목록형 칸의 줄("routes.<알림 종류>")은 칸 이름으로 값을 읽는다
   const head = field?.split('.')[0];
   const own = field
     ? (SETTING_VALUES[`${setting}.${field}`] ??

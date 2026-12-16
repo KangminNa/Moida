@@ -10,8 +10,7 @@ export type ChatTurnRow = Pick<
 
 /**
  * 회차 하나에 더 실을 것 (Chat.send): deviceId 기기가 보냈으면, fix 서버가 다시 맡기는 회차, fixBy 다시 맡긴 까닭,
- * note · deliver 서버가 연 회차의 화면용 한 줄과 물려받은 받을 것 (O-3), mail 이 회차의 답 · 실패를 관리자 메일로도
- * (2026-11-27, 메일로 받는 자동화 레시피의 회차와 그 뒤 서버가 다시 맡긴 회차), refs 이 회차의 참조 (TaskRefs)
+ * note · deliver 서버가 연 회차의 화면용 한 줄과 물려받은 받을 것 (O-3), refs 이 회차의 참조 (TaskRefs)
  */
 export type ChatTurnExtra = {
   deviceId?: string | null;
@@ -19,7 +18,6 @@ export type ChatTurnExtra = {
   fixBy?: string;
   note?: string;
   deliver?: string | null;
-  mail?: boolean;
   refs?: TaskRefs;
   /** 고치는 회차가 물려받는 앞 회차의 설계 (payload.plan, 2026-12-08 설계 먼저) */
   plan?: unknown;

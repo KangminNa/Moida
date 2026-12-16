@@ -77,8 +77,6 @@ export class Device extends TableEntity<DeviceRow, DeviceNew> {
     Actor.INBOX,
   ];
 
-  /** 러너의 도구 이름 (기기 목록에 보인다) */
-  private static readonly RUNNER_CLIENT = '러너';
   /** 배포 서버 안의 러너: 이름과 도구 이름. 공간마다 살아 있는 것은 하나 (살아 있는 기기 이름의 유일 인덱스) */
   static readonly SERVER_RUNNER = '서버 러너';
   /**
@@ -128,13 +126,6 @@ export class Device extends TableEntity<DeviceRow, DeviceNew> {
   ): Device {
     const scopes = DeviceScopes.of(requested, preset);
     return Device.open(spaceId, userId, name, scopes, clientId, clientName, now);
-  }
-
-  /** 러너: OAuth 없이 콘솔에서 만든다. 일을 빌리는 권한만 갖고, 토큰은 만들 때 한 번만 보인다 */
-  static forRunner(spaceId: string, userId: string, name: string, now: Date): Device {
-    const device = Device.open(spaceId, userId, name, [Actor.RUN], null, Device.RUNNER_CLIENT, now);
-    device.issueDeviceToken(now);
-    return device;
   }
 
   /**
@@ -289,16 +280,6 @@ export class Device extends TableEntity<DeviceRow, DeviceNew> {
     if (this.isNews && changes.scopes !== undefined)
       throw new RuleViolation('소식 기기의 권한은 바꿀 수 없어요');
     this.accept(changes, Device.RULES);
-  }
-
-  /**
-   * 승인 코드를 토큰으로 바꿀 때: 러너 모양(일 빌리기만, DeviceScopes.PROFILES.runner)은 만료 없는 기기 토큰 하나
-   * (러너는 토큰을 갱신하지 않는다, 콘솔의 러너 추가와 같은 토큰), 나머지는 OAuth 한 쌍
-   */
-  issueOnConnect(now: Date): void {
-    const scopes = this.row.scopes;
-    if (scopes.length === 1 && scopes[0] === Actor.RUN) this.issueDeviceToken(now);
-    else this.issueTokens(now);
   }
 
   /** OAuth 토큰 한 쌍: access 1시간, refresh 30일 */

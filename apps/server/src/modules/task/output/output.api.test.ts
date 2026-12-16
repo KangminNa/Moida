@@ -120,13 +120,7 @@ before(async () => {
       version: space.version,
     }),
   );
-  const device = async (name: string) =>
-    String(
-      ok(
-        await api.request('POST', '/api/devices/runner', owner, { requestId: randomUUID(), name }),
-        201,
-      ).token,
-    );
+  const device = async (name: string) => String((await api.runnerDevice(owner, name)).token);
   runner = await device('output-runner');
   other = await device('other-runner');
   ok(

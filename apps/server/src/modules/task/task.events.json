@@ -105,7 +105,7 @@
       "fields": ["chatId", "title", "text"]
     },
     "task.chat.said": {
-      "fields": ["chatId", "title", "kind", "taskId", "text", "mail?"]
+      "fields": ["chatId", "title", "kind", "taskId", "text"]
     },
     "task.lesson.changed": {
       "fields": ["lessonId", "skill", "status"]

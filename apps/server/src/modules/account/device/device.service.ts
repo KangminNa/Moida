@@ -7,7 +7,6 @@ import {
   Database,
   EntityService,
   Forbidden,
-  Idempotency,
   NotFound,
   RuleViolation,
   SecurityLog,
@@ -18,7 +17,6 @@ import { SpaceQuery } from '../space/space.query';
 import { AuthorizationCode } from './authorization-code';
 import { Device, DeviceCredential } from './device';
 import {
-  type AddRunnerInput,
   type ConsentInput,
   type PairCodeRunnerInput,
   type PairServerRunnerInput,
@@ -45,7 +43,6 @@ export class DeviceService extends EntityService<Device> {
   private static readonly SEEN_MS = 5 * 60_000;
   private static readonly TOUCHED_MAX = 1000;
   private readonly touched = new Map<string, number>();
-  private static readonly ADD_RUNNER = 'add_runner';
   /** 하루가 지나도록 토큰을 한 번도 받지 않은 등록은 새 등록이 들어올 때 지운다 */
   private static readonly UNUSED_MS = 86_400_000;
 
@@ -208,27 +205,6 @@ export class DeviceService extends EntityService<Device> {
     return this.changeAnyVersion(actor, id, (device) => device.issueDeviceToken(new Date()));
   }
 
-  /**
-   * 러너 추가: run 권한만 가진 기기와 토큰을 콘솔에서 바로 만든다. 원문은 이번 응답에만.
-   * 같은 requestId가 다시 오면 처음 만든 기기를 돌려준다 (토큰은 다시 볼 수 없어 예비 토큰을 새로 만든다).
-   */
-  async addRunner(actor: Actor, req: AddRunnerInput): Promise<Device> {
-    actor.assertOwner();
-    const { spaceId, id: userId } = actor;
-    if (!spaceId || !userId) throw new RuleViolation('로그인해 주세요');
-    return this.transaction(async (tx) => {
-      const devices = new DeviceRepository(tx);
-      const once = new Idempotency(tx, userId, req.requestId, DeviceService.ADD_RUNNER);
-      const before = await once.previous();
-      const first = before ? await devices.lockOrNull(spaceId, String(before.deviceId)) : null;
-      if (first) return first;
-      const device = Device.forRunner(spaceId, userId, req.name, new Date());
-      await devices.save(device);
-      await once.remember({ deviceId: device.id });
-      return device;
-    });
-  }
-
   private async redeem(req: TokenInput): Promise<Device> {
     const now = new Date();
     return this.transaction(async (tx) => {
@@ -239,7 +215,7 @@ export class DeviceService extends EntityService<Device> {
       code.redeem(req.clientId, req.redirectUri ?? '', req.codeVerifier ?? '', now);
       await clients.saveCode(code);
       const device = code.connect(now);
-      device.issueOnConnect(now);
+      device.issueTokens(now);
       await new DeviceRepository(tx).save(device);
       return device;
     });

@@ -785,13 +785,9 @@ describe('웹 로그인 (러너가 로그인 명령을 대신 돌린다)', () =>
   test('임대를 쥔 러너만 알린다. 이상한 주소와 자격은 받지 않는다', async () => {
     await start('claude');
     const task = await takeSignin('claude');
-    const other = ok(
-      await api.request('POST', '/api/devices/runner', owner, {
-        requestId: randomUUID(),
-        name: `다른-러너-${randomUUID().slice(0, 8)}`,
-      }),
-      201,
-    ) as { token: string };
+    const other = (await api.runnerDevice(owner, `다른-러너-${randomUUID().slice(0, 8)}`)) as {
+      token: string;
+    };
     const stolen = await relay(task.id, { url: CLAUDE_URL }, other.token);
     assert.equal(stolen.ok, false, '다른 러너는 남의 로그인에 끼어들지 못한다');
     assert.equal((await signinOf('claude'))?.step, 'starting');
@@ -1053,13 +1049,9 @@ describe('웹 로그인 (러너가 로그인 명령을 대신 돌린다)', () =>
     ok(await api.request('POST', `/api/tasks/${task.id}/cancel`, owner, { version: taskVersion }));
     const afterCancel = await refresh({ version: version + 1, credential: AUTH_JSON });
     assert.equal(afterCancel.ok, true, JSON.stringify(afterCancel.body));
-    const other = ok(
-      await api.request('POST', '/api/devices/runner', owner, {
-        requestId: randomUUID(),
-        name: `남의-러너-${randomUUID().slice(0, 8)}`,
-      }),
-      201,
-    ) as { token: string };
+    const other = (await api.runnerDevice(owner, `남의-러너-${randomUUID().slice(0, 8)}`)) as {
+      token: string;
+    };
     const foreign = await tool(other.token, 'ai_login_refresh', {
       task_id: task.id,
       tool: 'codex',

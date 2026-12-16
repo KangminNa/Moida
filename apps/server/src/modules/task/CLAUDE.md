@@ -81,7 +81,7 @@
 | `task.external_tool.noted` | `toolId` 또는 `names`. 커넥터의 연결 확인 결과 · 사용 기록을 적음 (2026-11-15 MCP 1단계, 화면이 다시 읽는다) |
 | `task.external_tool.plugged` · `plug_failed` | `toolId, name?, agentId?, approvalId, outcome`, 실패면 `error`. 제안한 외부 도구의 결재(`task.tool.plug`)를 실행한 결과 (2차 7단계, 받는 쪽은 `ApprovalResultHandler`) |
 | `task.agent.changed` | `agentId, status` |
-| `task.chat.said` | `chatId, title, kind, taskId, text`(앞 3500자), `mail?`. 관리자에게 돌아가는 말: 회차의 최종 답(`final`) · 덧붙인 말의 답(`reply`) · 회차 실패(`failed`) (2026-11-23). `mail: true`는 메일로 받는 자동화의 회차(2026-11-27, 받는 쪽은 `email`) |
+| `task.chat.said` | `chatId, title, kind, taskId, text`(앞 3500자). 관리자에게 돌아가는 말: 회차의 최종 답(`final`) · 덧붙인 말의 답(`reply`) · 회차 실패(`failed`) (2026-11-23). |
 | `task.chat.changed` | `chatId, turns`. 대화를 열거나 메시지를 보낼 때마다 (화면이 다시 읽는다. 받는 모듈은 없다) |
 | `task.output.filed` | `projectId, projectName?, outputId, taskId, name, kind, mime, sizeBytes, blobHash`. `projectName`은 보관하지 않은 프로젝트의 이름(보관했으면 null): drive가 프로젝트 폴더를 먼저 갖출 때 쓴다(이벤트 순서가 바뀔 수 있다, 2026-12-13). 프로젝트에 묶인 대화 · 스케줄 · 일감의 일이 결과물을 냈을 때(`OutputRepository.projectOf`), 대화를 프로젝트로 열 때 그 대화의 결과물 모두 (`Output.fileTo`, 화면 찍기 제외). drive가 받아 프로젝트 폴더에 비춘다 (F2, 2026-12-12) |
 | `task.project.changed` | `projectId, name, kind, archived`. 프로젝트를 만들거나 고치거나 보관할 때 (화면이 다시 읽는다, 2026-12-03. drive가 받아 프로젝트 폴더를 갖춘다, F1 2026-12-12) |
@@ -102,7 +102,7 @@
 - `task.approval.requested` 결재 요청 (즉시): 결재가 올라오면. Moda가 정하는 승인(`ModaApprove.silent`, 2026-12-07)은 알리지 않는다. 결재가 끝나면(승인 · 거절 · 고쳐 달라 · 취소) 그 알림은 읽음 (`approval:<결재>`). 대화의 결재(`chatId`)는 알리지 않고 결과 카드가 생길 때 한 번 ("결과를 골라 주세요", 대화로 가는 주소)
 - `task.approval.moda_auto` Moda의 자동 승인 (즉시, 2026-12-14): `task.approval.granted`의 메모가 `ModaApprove.AUTO_NOTE`일 때. 주소는 승인 › Moda가 승인한 것
 - `task.task.failed` 작업 실패 (즉시): `task.task.changed`의 `failed`에서. 본문은 이벤트의 `error`
-- `task.chat.answered` 대화의 답 (즉시): 회차의 답. 메일은 기본 끔(`noMailByDefault`, 2026-11-27): 관리자가 알림 설정에서 켜거나, 자동화는 레시피의 "메일로 받기"로
+- `task.chat.answered` 대화의 답 (즉시): 회차의 답. (메일로 받기는 2026-12-16에 email 플러그인과 함께 지웠다)
 - `task.schedule.stopped` 자동화 멈춤 (즉시): 레시피의 일이 3번 잇달아 실패해 끈 때 `ScheduleService.checkHealth`가 같은 트랜잭션에서 `Notices.post`로
 - `task.schedule.skipped` 스케줄 한도 (기록만): 이벤트 없이 `ScheduleService`가 같은 트랜잭션에서 `Notices.post`로 (스케줄마다 한 줄)
 

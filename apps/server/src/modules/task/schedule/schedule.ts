@@ -67,7 +67,6 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
         page_id: null,
         destination: Schedule.TASK,
         deliver: null,
-        mail: false,
         rules: '',
         trigger: Schedule.TIME,
         after_id: null,
@@ -124,11 +123,6 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
     return this.row.deliver;
   }
 
-  /** 회차의 답을 관리자 메일로도 받는가 (2026-11-27, 대화로 보낼 때만) */
-  get mail(): boolean {
-    return this.row.mail;
-  }
-
   /** 자동화가 걸린 프로젝트 (C). 대화로 보내면 새 대화도 그곳에 묶는다 */
   get place(): { project_id: string | null } {
     return { project_id: this.row.project_id };
@@ -152,7 +146,6 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
       instruction = '',
       destination = Schedule.TASK,
       deliver = null,
-      mail = false,
       rules = '',
       trigger = Schedule.TIME,
       after_id: afterId = null,
@@ -166,7 +159,6 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
       agent_id: agentId,
       instruction,
       deliver,
-      mail,
       rules,
       trigger,
       after_id: afterId,
@@ -212,7 +204,6 @@ export class Schedule extends TableEntity<ScheduleRow, ScheduleNew> {
     this.put('page_id', null);
     this.put('destination', recipe.destination);
     this.put('deliver', recipe.deliver);
-    this.put('mail', mail);
     this.put('rules', rules);
     this.put('trigger', recipe.trigger);
     this.put('after_id', afterId);

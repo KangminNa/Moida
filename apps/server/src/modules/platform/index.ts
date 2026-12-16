@@ -25,7 +25,6 @@ export { BaseGateway } from './base/base-gateway';
 export { BaseHandler } from './base/base-handler';
 export { BaseJob, type OwnCall } from './base/base-job';
 export { BaseLogin, LoginIdentity } from './base/base-login';
-export { BaseMailer } from './base/base-mailer';
 export { BaseQuery } from './base/base-query';
 export { BaseRepository } from './base/base-repository';
 export { BaseRequest, type ColumnReaders, RequestFields, VersionInput } from './base/base-request';
@@ -69,7 +68,6 @@ export { type How, type RowOf, Rule, type Where } from './base/table-query';
 export { type EntityStore, TableRepository } from './base/table-repository';
 export { type ToolTextBody, ToolTexts } from './base/tool-texts';
 export { ValueList } from './base/value-list';
-export { VerifyCodes } from './base/verify-codes';
 export { WallClock, type WallTime } from './base/wall-clock';
 export { ZipFile } from './base/zip-file';
 export { ZipLimits, ZipReader } from './base/zip-reader';
@@ -112,7 +110,6 @@ export { type NoticeNew, Notices } from './notice/notices';
 export { PlatformModule } from './platform.module';
 export { PlatformTools } from './platform-tools';
 export { BasePlugin } from './plugin/base-plugin';
-export { CodeMail } from './plugin/code-mail';
 export {
   LeasedWork,
   Leases,

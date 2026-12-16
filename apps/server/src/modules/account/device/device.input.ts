@@ -212,20 +212,6 @@ function presetOf(f: RequestFields): string | null {
   return preset;
 }
 
-/** 러너 추가: { requestId, name } */
-export class AddRunnerInput extends BaseRequest {
-  private constructor(
-    readonly requestId: string,
-    readonly name: string,
-  ) {
-    super();
-  }
-
-  static from(raw: unknown): AddRunnerInput {
-    return BaseRequest.read(raw, (f) => new AddRunnerInput(f.requestId(), f.text('name', 60)));
-  }
-}
-
 /** POST /api/devices/server-runner: 서버 러너가 내미는 연결 값 (볼륨의 파일) */
 export class PairServerRunnerInput extends BaseRequest {
   private constructor(readonly secret: string) {

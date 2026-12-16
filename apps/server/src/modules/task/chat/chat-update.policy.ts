@@ -2,7 +2,6 @@ import { BaseEntity, RuleViolation, ValueList } from '../../platform';
 import { Task } from '../task/task';
 import type { ChatUpdateKind, ChatUpdateNew, TaskRow } from '../task.tables';
 import { ChatReview } from './chat-review.policy';
-import { TurnDeliver } from './turn-deliver.policy';
 
 /** 끝난 작업과 그 작업이 속한 대화 (ChatRepository.placeOf가 위로 올라가 찾는다) */
 export type ChatPlaceRow = Pick<
@@ -20,8 +19,7 @@ export interface ChatSaid {
 export interface SettledLine {
   kind: ChatUpdateKind;
   text: string;
-  /** mail: 관리자 메일로도 (메일로 받는 자동화의 회차, 2026-11-27) */
-  said?: { text: string; mail: boolean };
+  said?: { text: string };
 }
 
 // 대화의 소식 (task.chat_updates, 2차 1-1 · docs/API설계.md 4장 agent_updates). 무엇이 소식이 되는지 한 곳에서 정한다.
@@ -105,12 +103,10 @@ export class ChatUpdates {
     const chat = (
       place.payload as { chat?: { reply?: unknown; review?: unknown; accept?: unknown } } | null
     )?.chat;
-    // 메일로 받는 자동화의 회차는 그 답 · 실패를 메일로도 (2026-11-27). 덧붙인 말의 답 · 검토는 아니다
-    const mail = root && TurnDeliver.mailOf(place.payload);
     if (place.status === Task.DONE) {
       if (!root) return { kind: 'member_done', text: `${place.title} — ${said || '-'}` };
       if (chat?.reply)
-        return { kind: ChatUpdates.REPLY, text: said || '-', said: ChatUpdates.said(said, false) };
+        return { kind: ChatUpdates.REPLY, text: said || '-', said: ChatUpdates.said(said) };
       // 검토의 답은 JSON 판정이라 소식에는 판정과 까닭 한 줄로 (검증 고리 V)
       if (chat?.review) {
         const line = ChatReview.line(ChatReview.parse(said));
@@ -121,7 +117,7 @@ export class ChatUpdates {
       return {
         kind: ChatUpdates.FINAL,
         text: `${ChatUpdates.cut(said || '-', 1700)}\n\n${path}`,
-        said: ChatUpdates.said(said, mail),
+        said: ChatUpdates.said(said),
       };
     }
     if (place.status === Task.FAILED) {
@@ -129,15 +125,15 @@ export class ChatUpdates {
       return {
         kind: 'failed',
         text: error || '-',
-        said: ChatUpdates.said(error, mail),
+        said: ChatUpdates.said(error),
       };
     }
     return null;
   }
 
   /** task.chat.said의 글: 메신저 한 통(4096자)에 제목 · 링크와 함께 들어가게 앞 3500자 */
-  private static said(text: string, mail: boolean): { text: string; mail: boolean } {
-    return { text: ChatUpdates.cut(text || '-', 3500), mail };
+  private static said(text: string): { text: string } {
+    return { text: ChatUpdates.cut(text || '-', 3500) };
   }
 
   private static cut(text: string, max: number): string {

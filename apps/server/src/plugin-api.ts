@@ -55,6 +55,7 @@
 //     AttemptLimiter(0.11, map), VisitorActor(앱 · 커뮤니티의 방문자), work.sendChat · ChatSent · uses의 chat(0.10, 텔레그램).
 //     위의 그 줄은 지난 기록이다
 // 0.38 (2026-12-16, 새 방향 정리): work.sendBackApprovals(0.31, AI PR 검토) · work.keepImage(0.32, 작업장의 그림)를 뺐다
+// 0.39 (2026-12-16, R4): 메일 플러그인을 지우며 provideMail · BaseMailer(0.14) · uses의 mail · platform.notice.sent 이벤트(0.12)를 뺐다
 export {
   ActionResult,
   Actor,
@@ -65,7 +66,6 @@ export {
   BaseHandler,
   BaseJob,
   BaseLogin,
-  BaseMailer,
   BasePlugin,
   Command,
   Conflict,

@@ -103,13 +103,7 @@ before(async () => {
     }),
   );
   runner = String(
-    ok(
-      await api.request('POST', '/api/devices/runner', owner, {
-        requestId: randomUUID(),
-        name: `source-runner-${randomUUID().slice(0, 6)}`,
-      }),
-      201,
-    ).token,
+    (await api.runnerDevice(owner, `source-runner-${randomUUID().slice(0, 6)}`)).token,
   );
   ok(
     await api.request('PUT', '/api/ai/claude/token', owner, {

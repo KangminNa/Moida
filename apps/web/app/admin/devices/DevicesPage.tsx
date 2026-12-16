@@ -10,7 +10,7 @@ export function DevicesPage({ siteUrl }: { siteUrl: string | null }) {
       <header className="page-head">
         <h1>연결된 기기</h1>
       </header>
-      <DevicesPanel runners siteUrl={siteUrl} onMessage={notify} />
+      <DevicesPanel siteUrl={siteUrl} onMessage={notify} />
     </section>
   );
 }

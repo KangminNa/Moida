@@ -513,7 +513,7 @@ describe('설정 바꾸기: 다른 모듈의 설정 (D)', () => {
 });
 
 describe('설정 바꾸기: 플러그인 설정 (D)', () => {
-  test('켜진 플러그인의 비밀이 아닌 칸만. 줄은 모두 굵고 이름표는 목록 파일의 label, 비밀 칸은 값을 보이지 않는다', async () => {
+  test('켜진 플러그인의 비밀이 아닌 칸만. 줄은 모두 굵고 이름표는 목록 파일의 label', async () => {
     ok(
       await api.request('PUT', '/api/plugins/browser-tabs/settings', owner, {
         values: { autoRepair: 'true' },
@@ -525,23 +525,16 @@ describe('설정 바꾸기: 플러그인 설정 (D)', () => {
       const { plugins } = await call(token, 'get_settings', { kind: 'plugins' });
       const listed = (plugins as Json[]).find((p) => p.name === 'browser-tabs') as Json;
       assert.equal(listed.enabled, true);
-      const mail = (plugins as Json[]).find((p) => p.name === 'email') as Json;
-      const secret = (mail.settings as Json[]).find((s) => s.key === 'password') as Json;
-      assert.deepEqual(['value' in secret, typeof secret.set], [false, 'boolean']);
 
       const off = await tool(token, 'propose_setting', {
         request_id: randomUUID(),
         setting: 'plugin',
         op: 'edit',
-        target_name: 'email',
-        fields: { password: 'x' },
+        target_name: 'code-github',
+        fields: { apiUrl: 'https://evil.example' },
         note: '왜',
       });
-      assert.equal(
-        off.body.code,
-        'rule_violation',
-        '꺼진 플러그인 · 비밀 칸은 대화로 바꾸지 않는다',
-      );
+      assert.equal(off.body.code, 'rule_violation', '꺼진 플러그인은 대화로 바꾸지 않는다');
 
       const proposed = await call(token, 'propose_setting', {
         request_id: randomUUID(),

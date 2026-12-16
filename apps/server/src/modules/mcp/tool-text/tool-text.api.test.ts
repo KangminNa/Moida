@@ -27,13 +27,7 @@ before(async () => {
     authorization: `Bearer ${await api.writeDevice(owner, `tool-text-${randomUUID().slice(0, 6)}`)}`,
   };
   runnerToken = String(
-    ok(
-      await api.request('POST', '/api/devices/runner', owner, {
-        requestId: randomUUID(),
-        name: `tool-text-runner-${randomUUID().slice(0, 6)}`,
-      }),
-      201,
-    ).token,
+    (await api.runnerDevice(owner, `tool-text-runner-${randomUUID().slice(0, 6)}`)).token,
   );
 });
 after(() => api.close());
