@@ -169,11 +169,7 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   writer = { authorization: `Bearer ${await api.writeDevice(owner, 'code-writer')}` };
-  const made = await api.request('POST', '/api/devices/runner', owner, {
-    requestId: randomUUID(),
-    name: '내 러너',
-  });
-  runner = String(ok(made, 201).token);
+  runner = (await api.runnerDevice(owner, '내 러너')).token;
   const secret = api.service(ServerRunnerPolicy).codeSecret();
   slot = String(
     ok(await api.request('POST', '/api/devices/code-runner', owner, { secret, slot: '7' })).token,

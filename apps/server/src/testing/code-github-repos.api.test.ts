@@ -118,15 +118,7 @@ before(async () => {
   owner = await api.signIn();
   // 기기 · 러너 연결이 사이트 주소를 쓴다 (writeDevice가 이 서버의 주소로 정한다)
   await api.writeDevice(owner, 'repos-writer');
-  runner = String(
-    ok(
-      await api.request('POST', '/api/devices/runner', owner, {
-        requestId: randomUUID(),
-        name: '저장소 러너',
-      }),
-      201,
-    ).token,
-  );
+  runner = String((await api.runnerDevice(owner, '저장소 러너')).token);
   ok(
     await api.request('PUT', '/api/ai/claude/token', owner, {
       token: `sk-ant-oat01-${randomUUID()}`,

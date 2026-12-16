@@ -460,7 +460,6 @@ export const schedules = taskSchema.table('schedules', {
   after_id: uuid('after_id'),
   chat_id: uuid('chat_id'),
   every_minutes: integer('every_minutes'),
-  mail: boolean('mail').notNull(),
   run_at: timestamp('run_at', { withTimezone: true }),
   project_id: uuid('project_id'),
 });

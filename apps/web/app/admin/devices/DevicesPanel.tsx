@@ -1,13 +1,12 @@
 'use client';
 
-import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useDevices } from '../../_account/live';
 import type { Device, DeviceSaved, SpaceInfo } from '../../_account/types';
 import { api } from '../../_lib/client-api';
 import { ago } from '../../_lib/time-ago';
 import { SCOPE_LABELS } from '../../_lib/types';
 import { useAction } from '../../_lib/use-action';
-import { CopyButton } from '../../_ui/CopyButton';
 import { ConnectGuide } from './ConnectGuide';
 
 /** 켤 수 있는 권한. delegate: 이 기기의 AI 도구가 서버의 에이전트에게 일을 맡기고 답을 받는다 (MCP ask_agent, 승인은 콘솔에서만). inbox: 기다리는 승인 · 질문 수 (MCP inbox) */
@@ -33,28 +32,21 @@ const REREAD_MS = 4000;
 // 설치 마법사의 마지막 단계도 이 목록을 보며 첫 기기가 붙기를 기다린다.
 export function DevicesPanel({
   siteUrl,
-  runners = false,
   onMessage,
   onChange,
   onSpaceChange,
 }: {
   siteUrl: string | null;
-  /** 러너 추가를 보여 준다 (콘솔). 설치 마법사는 첫 기기를 기다리므로 보이지 않는다 */
-  runners?: boolean;
   onMessage: (text: string) => void;
   onChange?: (devices: Device[]) => void;
   onSpaceChange?: (space: SpaceInfo) => void;
 }) {
   const read = useDevices();
-  // 줄의 동작과 러너 추가는 함께 돌 수 있다. 오류는 한 자리에 뒤의 것을 보인다
   const action = useAction();
-  const runner = useAction();
-  const [spare, setSpare] = useState<{ name: string; token: string; runner?: boolean } | null>(
-    null,
-  );
+  const [spare, setSpare] = useState<{ name: string; token: string } | null>(null);
   const { reload } = read;
   const devices = read.data?.devices ?? null;
-  const error = runner.problem ?? action.problem ?? read.error;
+  const error = action.problem ?? read.error;
 
   useEffect(() => {
     const timer = setInterval(() => void reload(), REREAD_MS);
@@ -68,7 +60,6 @@ export function DevicesPanel({
 
   /** 기기 하나를 바꾼다. 됐으면 바뀐 기기 */
   async function change(device: Device, method: string, path: string, body?: object) {
-    runner.clear();
     const reply = await action.run(device.id, () => api<DeviceSaved>(method, path, body), {
       reload,
     });
@@ -104,27 +95,11 @@ export function DevicesPanel({
     if (saved?.token) setSpare({ name: device.name, token: saved.token });
   }
 
-  // 이름이 겹치면 409: conflict를 주지 않아 서버의 문구(그 이름)가 그대로 보인다
-  async function addRunner(name: string, requestId: string): Promise<boolean> {
-    action.clear();
-    const reply = await runner.run(
-      'add',
-      () => api<DeviceSaved>('POST', '/api/devices/runner', { requestId, name }),
-      { reload },
-    );
-    if (!reply?.ok) return false;
-    if (reply.data.token)
-      setSpare({ name: reply.data.name, token: reply.data.token, runner: true });
-    onMessage(`${reply.data.name} 추가함`);
-    return true;
-  }
-
   const live = devices?.filter((d) => !d.revokedAt) ?? [];
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <ConnectGuide siteUrl={siteUrl} onMessage={onMessage} onSpaceChange={onSpaceChange} />
-      {runners && <AddRunner siteUrl={siteUrl} busy={runner.busy !== null} add={addRunner} />}
       {error && <p className="error">{error}</p>}
       {spare && (
         <div className="result" role="status">
@@ -132,7 +107,6 @@ export function DevicesPanel({
           <div className="copy" style={{ marginTop: 8 }}>
             <code>{spare.token}</code>
           </div>
-          {spare.runner && <p className="note">러너의 MOIDA_RUNNER_TOKEN에 넣어요</p>}
         </div>
       )}
       {devices === null ? (
@@ -192,68 +166,6 @@ export function DevicesPanel({
           </section>
         ))
       )}
-    </div>
-  );
-}
-
-/**
- * 러너: 일을 빌리는 권한만 가진 기기. 한 줄 명령(moida connect --runner)이 먼저다: 브라우저 승인으로 토큰을 받고
- * 컴퓨터를 켤 때 함께 뜨게 한다 (2026-12-12). 손으로 할 때만 여기서 만들어 토큰을 .env에 넣는다.
- * 이름이 같으면 서버가 거절한다. 추가는 패널이 돌린다 (add)
- */
-function AddRunner({
-  siteUrl,
-  busy,
-  add,
-}: {
-  siteUrl: string | null;
-  busy: boolean;
-  add: (name: string, requestId: string) => Promise<boolean>;
-}) {
-  const id = useId();
-  const [name, setName] = useState('러너');
-  // 응답을 놓쳐 다시 눌러도 러너는 하나다. 이름을 바꾸면 다른 요청이다
-  const requestId = useRef<string | null>(null);
-
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    requestId.current ??= crypto.randomUUID();
-    if (await add(name.trim(), requestId.current)) requestId.current = null;
-  }
-
-  const command = `pnpm moida connect ${siteUrl ?? '<사이트 주소>'} --runner`;
-  return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      <b>이 컴퓨터를 러너로</b>
-      <div className="copy">
-        <code>{command}</code>
-        <CopyButton text={command} />
-      </div>
-      <p className="note">
-        Moida 저장소에서 실행하고 브라우저에서 승인하면 끝. 컴퓨터를 켤 때 함께 떠요 (끄기:{' '}
-        <code>pnpm moida runner stop</code>)
-      </p>
-      <details>
-        <summary>손으로 하기</summary>
-        <form className="row" onSubmit={submit}>
-          <label className="sr" htmlFor={`${id}-name`}>
-            러너 이름
-          </label>
-          <input
-            id={`${id}-name`}
-            className="input"
-            value={name}
-            maxLength={60}
-            onChange={(e) => {
-              requestId.current = null;
-              setName(e.target.value);
-            }}
-          />
-          <button type="submit" className="ghost" disabled={busy || !name.trim()}>
-            러너 추가
-          </button>
-        </form>
-      </details>
     </div>
   );
 }

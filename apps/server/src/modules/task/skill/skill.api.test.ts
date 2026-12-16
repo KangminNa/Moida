@@ -235,15 +235,7 @@ describe('러너에게 실어 보내기 · 실행 기록', () => {
     (ok(await api.get(`/api/tasks/${taskId}`, owner)).runs as Json[]) ?? [];
 
   before(async () => {
-    runner = String(
-      ok(
-        await api.request('POST', '/api/devices/runner', owner, {
-          requestId: randomUUID(),
-          name: 'skill-runner',
-        }),
-        201,
-      ).token,
-    );
+    runner = String((await api.runnerDevice(owner, 'skill-runner')).token);
     ok(
       await api.request('PUT', '/api/ai/claude/token', owner, {
         token: `sk-ant-oat01-${randomUUID()}`,

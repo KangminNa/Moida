@@ -335,17 +335,17 @@ describe('ProposeSettingInput (D)', () => {
     const plugin = propose({
       setting: 'plugin',
       op: 'edit',
-      target_name: 'email',
+      target_name: 'code-github',
       fields: { repo: 'x' },
     });
-    assert.deepEqual([plugin.targetName, plugin.version], ['email', 0]);
+    assert.deepEqual([plugin.targetName, plugin.version], ['code-github', 0]);
     const change = plugin.change(plugin.fields, []);
     assert.deepEqual(change.payload(), {
       setting: 'plugin',
       op: 'edit',
       body: { repo: 'x' },
       changes: [],
-      target_name: 'email',
+      target_name: 'code-github',
     });
   });
 

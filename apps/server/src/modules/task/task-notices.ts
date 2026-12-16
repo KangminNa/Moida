@@ -110,16 +110,16 @@ export class TaskNotices implements OnModuleInit {
       ),
     );
     this.catalog.define(
-      // 메일은 기본 끔 (2026-11-27): 회차마다 와서 메일함을 채운다. 자동화의 답은 레시피의 "메일로 받기"로
-      new NoticeKind(TaskNotices.CHAT_ANSWERED, '대화의 답', NoticeKind.IMMEDIATE)
-        .noMailByDefault()
-        .from([TaskNotices.CHAT_ANSWERED], (e) => ({
+      new NoticeKind(TaskNotices.CHAT_ANSWERED, '대화의 답', NoticeKind.IMMEDIATE).from(
+        [TaskNotices.CHAT_ANSWERED],
+        (e) => ({
           title: `답이 왔어요 · ${String(e.data.title ?? '')}`.slice(0, 200),
           body: String(e.data.text ?? '').slice(0, TaskNotices.BODY_MAX),
           link: `/admin/chats/${e.data.chatId}`,
           group_key: `chat-answer:${e.data.chatId}`,
           data: { chatId: e.data.chatId },
-        })),
+        }),
+      ),
     );
     this.catalog.define(
       new NoticeKind(TaskNotices.SCHEDULE_SKIPPED, '스케줄 한도', NoticeKind.LOG),

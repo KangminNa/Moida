@@ -17,7 +17,6 @@ export class ScheduleRecipe {
       | 'agent_id'
       | 'instruction'
       | 'deliver'
-      | 'mail'
       | 'rules'
       | 'trigger'
       | 'after_id'
@@ -35,7 +34,6 @@ export class ScheduleRecipe {
     if (chat && r.instruction.trim() === '')
       throw new RuleViolation('대화로 보내면 지시가 있어야 해요');
     if (deliver !== null && !chat) throw new RuleViolation('받을 것은 대화로 보낼 때만 정해요');
-    if (r.mail && !chat) throw new RuleViolation('메일로 받기는 대화로 보낼 때만 정해요');
     const checked = ChatResult.deliverOf(deliver);
     if (r.rules.length > ScheduleRecipe.RULES_MAX)
       throw new RuleViolation(`지킬 것은 ${ScheduleRecipe.RULES_MAX}자까지예요`);

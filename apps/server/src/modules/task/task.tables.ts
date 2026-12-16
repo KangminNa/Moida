@@ -602,7 +602,6 @@ export interface ScheduleRow {
   after_id: string | null;
   chat_id: string | null;
   every_minutes: number | null;
-  mail: boolean;
   run_at: Date | null;
   project_id: string | null;
 }

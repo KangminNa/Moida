@@ -49,7 +49,6 @@ const BASE = {
   digestTime: '09:00',
   timeZone: 'Asia/Seoul',
   routes: {},
-  mail: {},
 };
 
 async function notices(kind: string): Promise<Notice[]> {
@@ -59,11 +58,11 @@ async function notices(kind: string): Promise<Notice[]> {
   return notifications.filter((n) => n.kind === kind);
 }
 
-const newDevice = async (name: string) =>
-  ok(
-    await api.request('POST', '/api/devices/runner', owner, { requestId: randomUUID(), name }),
-    201,
-  );
+/** 새 기기 연결: 알림(account.device.connected)이 생긴다 */
+const newDevice = async (name: string) => {
+  await api.useSiteUrl(owner);
+  await api.connectDevice(owner, name);
+};
 
 async function tool(token: string, name: string, args: Json): Promise<Json> {
   const res = await api.mcp(token, 'tools/call', { name, arguments: args });
@@ -112,14 +111,9 @@ describe('알림 설정 (/api/notice-settings)', () => {
         quietStart: '23:00',
         quietEnd: '07:00',
         routes: { 'account.device.connected': 'center' },
-        mail: { 'task.task.failed': 'off' },
         version: before.version,
       }),
     );
-    const mailOf = (kind: string) => (saved.kinds as Json[]).find((k) => k.kind === kind)?.mail;
-    assert.equal(mailOf('task.task.failed'), false, '끈 메일');
-    assert.equal(mailOf('task.chat.answered'), false, '대화의 답은 기본 끔');
-    assert.equal(mailOf('task.approval.requested'), true, '나머지는 기본 켬');
     assert.deepEqual(
       [saved.digest, saved.digestTime, saved.quietStart, saved.quietEnd],
       ['daily', '08:30', '23:00', '07:00'],
@@ -138,10 +132,6 @@ describe('알림 설정 (/api/notice-settings)', () => {
     );
     assert.equal(
       (await put({ ...BASE, routes: { 'task.task.failed': 'email' }, version: v })).status,
-      422,
-    );
-    assert.equal(
-      (await put({ ...BASE, mail: { 'task.task.failed': 'yes' }, version: v })).status,
       422,
     );
     ok(await put({ ...BASE, version: v }));
@@ -170,7 +160,7 @@ describe('모듈이 등록한 알림', () => {
   });
 
   test('결재를 올리면 즉시 알림, 결재가 끝나면 그 알림은 읽음. 작업이 실패하면 즉시 알림', async () => {
-    const runner = String((await newDevice('알림 러너')).token);
+    const runner = (await api.runnerDevice(owner, '알림 러너')).token;
     ok(
       await api.request('PUT', '/api/ai/claude/token', owner, {
         token: `sk-ant-oat01-${randomUUID()}`,

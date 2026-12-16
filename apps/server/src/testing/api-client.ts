@@ -303,18 +303,33 @@ export class ApiClient {
   }
 
   /**
-   * 서버 브라우저 일(browse)을 받는 러너의 기기 토큰. 서버 러너만 권한 server를 갖는데 공간마다 하나라,
-   * 테스트는 콘솔의 러너 추가로 만든 기기에 그 권한을 DB에서 준다 (러너가 여럿 필요한 시험). 연결 자체는 device.api.test.ts가 본다
+   * 일을 빌리는 러너 기기(run만)와 그 기기 토큰. 콘솔의 러너 추가는 2026-12-16에 지웠다.
+   * 테스트는 기기 줄을 DB에 바로 넣고 예비 기기 토큰을 받는다 (server · sandbox처럼 주인이 줄 수 없는 권한도, 러너가 여럿 필요한 시험)
    */
+  async runnerDevice(
+    owner: TestUser,
+    name: string,
+    scopes: readonly string[] = ['run'],
+  ): Promise<{ id: string; token: string; version: number }> {
+    // OAuth 등록을 거치지 않는다: 스스로 등록은 한 곳에서 1시간 20번이라 시험 파일 하나가 다 쓸 수 있다
+    const [member] = await this.service(Database).sql<{ space_id: string; user_id: string }[]>`
+      SELECT space_id, user_id FROM account.space_members LIMIT 1`;
+    if (!member) throw new Error('주인이 없어요: signIn 먼저');
+    const [made] = await this.service(Database).sql<{ id: string }[]>`
+      INSERT INTO account.devices (space_id, user_id, name, scopes, meta)
+      VALUES (${member.space_id}, ${member.user_id}, ${name}, ${[...scopes]}::text[],
+        ${this.service(Database).sql.json({ clientId: null, clientName: '시험 러너' })})
+      RETURNING id`;
+    const id = String(made?.id);
+    const issued = await this.request('POST', `/api/devices/${id}/token`, owner, {});
+    if (issued.status !== 200) throw new Error(`기기 토큰 받기 실패: ${issued.text}`);
+    const { token, version } = issued.json() as { token: string; version: number };
+    return { id, token, version };
+  }
+
+  /** 서버 브라우저 일(browse)을 받는 러너의 기기 토큰 (run · server). 서버 러너는 공간마다 하나라 시험은 DB에서 권한을 준다 */
   async browserRunner(owner: TestUser, name: string): Promise<{ id: string; token: string }> {
-    const made = await this.request('POST', '/api/devices/runner', owner, {
-      requestId: randomBytes(8).toString('hex'),
-      name,
-    });
-    if (made.status !== 201) throw new Error(`러너 만들기 실패: ${made.text}`);
-    const { id, token } = made.json() as { id: string; token: string };
-    await this.service(Database).sql`
-      UPDATE account.devices SET scopes = ARRAY['run', 'server'] WHERE id = ${id}`;
+    const { id, token } = await this.runnerDevice(owner, name, ['run', 'server']);
     return { id, token };
   }
 

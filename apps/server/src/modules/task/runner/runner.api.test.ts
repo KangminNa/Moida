@@ -37,13 +37,10 @@ function ok(res: ApiResult, status = 200): Json {
 
 /** 콘솔의 러너 추가로 만든 러너 기기 */
 async function newRunner(): Promise<{ id: string; token: string }> {
-  return ok(
-    await api.request('POST', '/api/devices/runner', owner, {
-      requestId: randomUUID(),
-      name: `러너-${randomUUID().slice(0, 8)}`,
-    }),
-    201,
-  ) as { id: string; token: string };
+  return (await api.runnerDevice(owner, `러너-${randomUUID().slice(0, 8)}`)) as {
+    id: string;
+    token: string;
+  };
 }
 
 /** 러너가 MCP 도구 하나를 부른다 */

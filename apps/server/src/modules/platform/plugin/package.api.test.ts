@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, TestUser } from '../../../testing/api-client';
 
@@ -19,12 +18,8 @@ before(async () => {
   api = await ApiClient.start();
   owner = await api.signIn();
   writer = { authorization: `Bearer ${await api.writeDevice(owner, 'tabs-writer')}` };
-  const made = await api.request('POST', '/api/devices/runner', owner, {
-    requestId: randomUUID(),
-    name: '탭 러너',
-  });
-  assert.equal(made.status, 201, made.text);
-  runner = String(made.json().token);
+  const made = await api.runnerDevice(owner, '탭 러너');
+  runner = made.token;
   const on = await api.request('POST', '/api/plugins/browser-tabs/enable', owner);
   assert.equal(on.status, 200, on.text);
 });

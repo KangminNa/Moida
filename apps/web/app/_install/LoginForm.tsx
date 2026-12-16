@@ -83,9 +83,9 @@ export function LoginForm({
               {m.label}
             </a>
           ))}
-          <a className="ghost wide" href={`/login/reset?return=${encodeURIComponent(returnTo)}`}>
-            비밀번호를 잊었어요
-          </a>
+          <p className="note">
+            비밀번호를 잊었으면 서버에서 <code>pnpm run owner reset-password</code>
+          </p>
         </form>
       </main>
     </>

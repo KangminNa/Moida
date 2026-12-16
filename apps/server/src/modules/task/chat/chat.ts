@@ -182,7 +182,7 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
      */
     extra: ChatTurnExtra = {},
   ): Task {
-    const { deviceId = null, fix = false, fixBy, note, deliver, mail = false } = extra;
+    const { deviceId = null, fix = false, fixBy, note, deliver } = extra;
     const refs = extra.refs ?? TaskRefs.of(null);
     this.assertPartner(agent);
     if (ChatHistory.waiting(previous.at(-1)))
@@ -208,7 +208,6 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
             ...(fix ? { fix: true, ...(fixBy ? { fixBy } : {}) } : {}),
             ...(note ? { note } : {}),
             ...(deliver ? { deliver } : {}),
-            ...(mail ? { mail: true } : {}),
           },
           ...refs.payload,
           ...(extra.plan ? { plan: extra.plan } : {}),
@@ -311,7 +310,7 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
    * 대표가 맡는다 (O-2): 맡기 전의 첫 메시지로 첫 회차를 연다. 새 대화는 열 때 바로,
    * O-2 전에 배정을 기다리던 대화는 다음 말에서 (그 말은 첫 회차에 덧붙인 말이 된다)
    */
-  assign(lead: Agent, now: Date, deliver: string | null = null, mail = false): Task {
+  assign(lead: Agent, now: Date, deliver: string | null = null): Task {
     const message = this.row.pending;
     if (this.row.agent_id !== null || message === null) throw new Conflict('이미 맡은 대화예요');
     // 맡기 전 첫 메시지의 참조는 첫 회차로 옮긴다
@@ -323,7 +322,6 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
       deviceId: this.row.device_id,
       refs,
       deliver,
-      mail,
     });
   }
 

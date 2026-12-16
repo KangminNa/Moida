@@ -32,7 +32,7 @@ apps/egress/   나가는 프록시. 코드 러너 칸은 허용 목록(egress/al
 apps/extension/ 브라우저 확장 (Chrome MV3, 번들러 없음). 페이지 보관 · 맡기기 · 결재 배지. OAuth scope=extension으로 연결하고 MCP로만 서버와 이야기한다
 db/            DB 이미지(Postgres 17 + pgvector + pg_bigm)와 SQL 마이그레이션(dbmate)
 packages/cli/  연결 명령 moida connect · status (스킬 넣기 + MCP 등록 + 로그인 + 소식 훅). 배포 전에는 pnpm moida
-plugins/       플러그인 (browser-tabs · code-github · email. messenger-telegram은 2026-12-09에 지웠다. web-search · map은 2026-12-05에 지웠다: 웹 검색은 CLI 내장 검색. sync-github(GitHub 동기화)는 2026-12-06에 지웠다: 백업은 zip). 규칙은 plugins/CLAUDE.md, 객체설계 12장
+plugins/       플러그인 (browser-tabs · code-github. email은 2026-12-16에 지웠다: 비밀번호 찾기는 `pnpm run owner reset-password`. messenger-telegram은 2026-12-09에 지웠다. web-search · map은 2026-12-05에 지웠다: 웹 검색은 CLI 내장 검색. sync-github(GitHub 동기화)는 2026-12-06에 지웠다: 백업은 zip). 규칙은 plugins/CLAUDE.md, 객체설계 12장
 scripts/       모듈 경계 검사, 구조 검사, 규칙 검사(+ 예외 목록 ratchet.json), 묶음 생성기(templates/), 플러그인 화면 맞추기
 skills/        AI 도구와 러너의 스킬 (moida-team, 러너 전용 moida-work(general 일) · moida-browse · moida-code, 지시문 틀 moida-runner. make · code-review · room-* · self-fix · find 스킬은 2026-12-16에 지웠다). 도구 입력 모양을 바꾸면 스킬도 함께 고친다
                AI에게 가는 지시문의 글은 코드가 아니라 moida-runner의 틀(references/prompts*.md, 주제마다 파일 하나)에 둔다 (러너 PromptPack · 서버 PromptTemplates가 채운다)
@@ -52,10 +52,10 @@ docs/          기획 문서 (운영(Moida 2 설계 원본) · 기획서 · 서�
 | `pnpm db:check` | DB의 모듈 경계 (모듈 사이 외래키, 주인 없는 스키마), 표 인터페이스가 DB와 같은지 |
 | `pnpm db:rows` | 마이그레이션 뒤 표 인터페이스(`<모듈>.tables.ts`)를 다시 만든다 |
 | `pnpm install-code` | 설치 코드 (아직 주인이 없을 때). 서버 시작 로그에도 나온다 |
-| `pnpm run owner reset-password` | 주인 비밀번호 다시 정하기 (표준 입력으로). 모든 로그인이 끝난다 |
+| `pnpm run owner reset-password` | 주인 비밀번호 다시 정하기 (표준 입력으로). 모든 로그인이 끝난다. 비밀번호를 잊었을 때의 유일한 길 (메일 코드는 2026-12-16에 없앴다) |
 | `pnpm plugin …` | 플러그인 상태·켜기·끄기·설정·동작 (`plugins/CLAUDE.md`). 관리 화면 전까지 쓰는 길 |
-| `pnpm moida connect <블로그 주소>` | 이 컴퓨터의 Claude Code(`--tool codex`면 Codex)를 블로그에 연결 (스킬·검토자 넣기 · MCP 등록 · 브라우저 로그인 · 연결 확인). `--runner`면 이 컴퓨터를 러너로 (브라우저 승인 → `~/.moida/runner.env` → 컴퓨터를 켤 때 함께 뜸, 끄기 `pnpm moida runner stop`). `pnpm moida status`로 상태 |
-| `pnpm runner start` | 이 컴퓨터에서 러너 실행. 설정은 `apps/runner/.env` (`.env.example` 참고). 서버 러너는 compose에 함께 뜨고 스스로 연결한다 |
+| `pnpm moida connect <블로그 주소>` | 이 컴퓨터의 Claude Code(`--tool codex`면 Codex)를 블로그에 연결 (스킬·검토자 넣기 · MCP 등록 · 브라우저 로그인 · 연결 확인). `pnpm moida status`로 상태 |
+| `pnpm runner start` | 개발용으로 이 컴퓨터에서 러너 실행 (서버 러너의 연결 값 파일, `apps/runner/.env.example`). 서버 러너 · 코드 러너 칸은 compose에 함께 뜨고 스스로 연결한다. 내 컴퓨터 러너는 2026-12-16에 없앴다 |
 | `pnpm run restore` | 표준 입력의 백업 zip을 빈 Moida에 복원. 기본은 미리 보기, `--apply`로 반영 (`docs/보관형식.md`) |
 | `pnpm run events failed` · `retry <번호\|--all>` | 8번 실패해 멈춘 이벤트 보기 · 다시 시도 (웹은 설정 › 일 › 처리 실패) |
 | `pnpm secret:new` | 서버 키(`MOIDA_SECRET_KEY`) 만들기. 비밀값 암호화에 씀 |

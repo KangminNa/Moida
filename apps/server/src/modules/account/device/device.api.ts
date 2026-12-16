@@ -2,7 +2,6 @@ import { Body, Controller, Get, HttpCode, Param, Patch, Post, Query, Req } from 
 import { type Actor, CurrentActor, type HttpRequest, SecretBox } from '../../platform';
 import { AuthorizationPolicy } from './authorization.policy';
 import {
-  AddRunnerInput,
   ConsentInput,
   PairCodeRunnerInput,
   PairServerRunnerInput,
@@ -52,12 +51,6 @@ export class DeviceController {
   @Get('devices')
   list(@CurrentActor() actor: Actor): Promise<DeviceListView> {
     return this.devices.list(actor);
-  }
-
-  /** 러너 추가: { requestId, name }. run 권한만 가진 기기. 토큰 원문은 이번 응답에만 */
-  @Post('devices/runner')
-  async addRunner(@CurrentActor() actor: Actor, @Body() body: unknown): Promise<DeviceSavedView> {
-    return (await this.service.addRunner(actor, AddRunnerInput.from(body))).view();
   }
 
   /**

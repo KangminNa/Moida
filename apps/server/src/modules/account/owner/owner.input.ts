@@ -28,40 +28,10 @@ export class CreateOwnerInput extends BaseRequest {
   }
 }
 
-/** 비밀번호를 잊었을 때 인증코드 받기: { email } */
-export class OwnerCodeInput extends BaseRequest {
-  private constructor(readonly email: string) {
-    super();
-  }
-
-  static from(raw: unknown): OwnerCodeInput {
-    return BaseRequest.read(raw, (f) => new OwnerCodeInput(f.text('email', 320)));
-  }
-}
-
-/** 인증코드로 비밀번호 다시 정하기: { email, code, password } */
-export class OwnerResetInput extends BaseRequest {
-  private constructor(
-    readonly email: string,
-    readonly code: string,
-    readonly password: string,
-  ) {
-    super();
-  }
-
-  static from(raw: unknown): OwnerResetInput {
-    return BaseRequest.read(
-      raw,
-      (f) => new OwnerResetInput(f.text('email', 320), f.text('code', 20), f.text('password', 200)),
-    );
-  }
-}
-
-/** 로그인 메일 바꾸기: { email, code, password }. code는 새 메일로 받은 인증코드, password는 지금 비밀번호 */
+/** 로그인 메일 바꾸기: { email, password }. password는 지금 비밀번호 */
 export class OwnerEmailInput extends BaseRequest {
   private constructor(
     readonly email: string,
-    readonly code: string,
     readonly password: string,
   ) {
     super();
@@ -70,7 +40,7 @@ export class OwnerEmailInput extends BaseRequest {
   static from(raw: unknown): OwnerEmailInput {
     return BaseRequest.read(
       raw,
-      (f) => new OwnerEmailInput(f.text('email', 320), f.text('code', 20), f.text('password', 200)),
+      (f) => new OwnerEmailInput(f.text('email', 320), f.text('password', 200)),
     );
   }
 }

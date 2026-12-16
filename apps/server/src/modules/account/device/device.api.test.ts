@@ -524,14 +524,9 @@ describe('소식 기기 (scope=news)', () => {
     });
     assert.equal(renamed.status, 200, renamed.text);
     assert.deepEqual(renamed.json().scopes, ['news']);
-    const other = (
-      await api.request('POST', '/api/devices/runner', owner, {
-        requestId: randomUUID(),
-        name: 'laptop-news',
-      })
-    ).json() as Record<string, unknown>;
+    const other = await api.runnerDevice(owner, 'laptop-news', ['upload']);
     const granted = await api.request('PATCH', `/api/devices/${other.id}`, owner, {
-      scopes: ['run', 'news'],
+      scopes: ['upload', 'news'],
       version: other.version,
     });
     assert.equal(granted.status, 400, granted.text);
@@ -608,45 +603,11 @@ describe('소식 기기 (scope=news)', () => {
     }
   });
 
-  test('runner(moida connect --runner): 이 컴퓨터의 주소로만, 승인하면 run 하나와 만료 없는 기기 토큰 (갱신 토큰 없음)', async () => {
+  test('runner(내 컴퓨터 러너, 2026-12-16에 지움)는 모르는 이름이라 기본 권한: run은 주지 않는다', async () => {
     const clientId = await register();
-    const { verifier, challenge } = pkce();
-    const request = requestOf(await ask(clientId, challenge, 'runner'));
+    const request = requestOf(await ask(clientId, pkce().challenge, 'runner'));
     const shown = await api.get(`/api/connect?request=${encodeURIComponent(request)}`, owner);
-    assert.deepEqual(shown.json().scopes, ['run']);
-    assert.equal(shown.json().presets, null);
-    const name = `맥 러너 ${randomUUID().slice(0, 6)}`;
-    const approved = await api.request('POST', '/api/connect/approve', owner, { request, name });
-    assert.equal(approved.status, 200, approved.text);
-    const code = new URL(String(approved.json().redirect)).searchParams.get('code') ?? '';
-    const token = await api.form('/oauth/token', {
-      grant_type: 'authorization_code',
-      code,
-      redirect_uri: REDIRECT,
-      client_id: clientId,
-      code_verifier: verifier,
-    });
-    assert.equal(token.status, 200, token.text);
-    const body = token.json();
-    assert.equal(body.scope, 'run');
-    assert.match(String(body.access_token), /^moida_dt_/);
-    assert.equal(body.refresh_token, undefined);
-    assert.equal(body.expires_in, undefined);
-    const tools = await api.mcp(String(body.access_token), 'tools/call', {
-      name: 'next_jobs',
-      arguments: { kinds: [] },
-    });
-    assert.equal(tools.status, 200, '러너 토큰으로 일을 빌리러 온다');
-
-    // 앱 · 확장의 주소, 다른 권한과 섞은 요청은 invalid_scope
-    for (const scope of ['runner read_all', 'runner news']) {
-      const back = new URL((await ask(clientId, pkce().challenge, scope)).location ?? '');
-      assert.equal(back.searchParams.get('error'), 'invalid_scope', scope);
-    }
-    const extension = `https://${'c'.repeat(32)}.chromiumapp.org/`;
-    const ext = await register(extension);
-    const back = new URL((await ask(ext, pkce().challenge, 'runner', extension)).location ?? '');
-    assert.equal(back.searchParams.get('error'), 'invalid_scope');
+    assert.deepEqual(shown.json().scopes, ['upload', 'read_public']);
   });
 
   test('news가 없는 요청은 지금처럼: 다른 권한 이름은 보지 않고 기본 권한으로 승인 화면에 간다', async () => {
@@ -669,54 +630,13 @@ describe('소식 기기 (scope=news)', () => {
   });
 });
 
-describe('러너 추가', () => {
-  const add = (user: typeof owner, body: object) =>
-    api.request('POST', '/api/devices/runner', user, body);
-
-  test('주인이 만들면 run 권한만 가진 기기와 토큰을 한 번 준다', async () => {
-    const requestId = randomUUID();
-    const res = await add(owner, { requestId, name: '맥 러너' });
-    assert.equal(res.status, 201, res.text);
-    const runner = res.json() as { id: string; scopes: string[]; token: string };
-    assert.deepEqual(runner.scopes, ['run']);
-    assert.match(runner.token, /^moida_dt_/);
-
-    const tools = await api.mcp(runner.token, 'tools/list');
-    const names = (tools.json().result as { tools: { name: string }[] }).tools.map((t) => t.name);
-    assert.deepEqual(names, [
-      'next_jobs',
-      'report_progress',
-      'run_live',
-      'submit_result',
-      'release_job',
-      'ai_login',
-      'ai_login_refresh',
-      'ai_signin',
-      'begin_upload',
-      'begin_download',
-    ]);
-
-    const again = await add(owner, { requestId, name: '맥 러너' });
-    assert.equal(again.json().id, runner.id);
-    assert.equal(again.json().token, undefined);
-  });
-
-  test('같은 이름은 409, 이름이 없으면 400, 주인이 아니면 403', async () => {
-    const name = `러너-${randomUUID().slice(0, 8)}`;
-    assert.equal((await add(owner, { requestId: randomUUID(), name })).status, 201);
-    assert.equal((await add(owner, { requestId: randomUUID(), name })).status, 409);
-    assert.equal((await add(owner, { requestId: randomUUID() })).status, 400);
-    assert.equal((await add(TestUser.visitor, { requestId: randomUUID(), name })).status, 403);
-  });
-
-  test('끊으면 토큰도 바로 막힌다', async () => {
-    const name = `러너-${randomUUID().slice(0, 8)}`;
-    const runner = (await add(owner, { requestId: randomUUID(), name })).json() as {
-      id: string;
-      token: string;
-    };
-    await api.request('POST', `/api/devices/${runner.id}/revoke`, owner);
-    assert.equal((await api.mcp(runner.token, 'tools/list')).status, 401);
+describe('러너 추가 (2026-12-16에 지움)', () => {
+  test('콘솔의 러너 추가 길은 없다 (404)', async () => {
+    const add = await api.request('POST', '/api/devices/runner', owner, {
+      requestId: randomUUID(),
+      name: '맥 러너',
+    });
+    assert.equal(add.status, 404, add.text);
   });
 });
 
@@ -763,12 +683,7 @@ describe('서버 러너 (연결 값으로 스스로 연결)', () => {
       });
       assert.equal(tried.status, 422, tried.text);
     }
-    const laptop = (
-      await api.request('POST', '/api/devices/runner', owner, {
-        requestId: randomUUID(),
-        name: 'laptop-server',
-      })
-    ).json() as { id: string; version: number };
+    const laptop = await api.runnerDevice(owner, 'laptop-server', ['upload']);
     const granted = await api.request('PATCH', `/api/devices/${laptop.id}`, owner, {
       scopes: ['run', 'server'],
       version: laptop.version,
@@ -801,14 +716,10 @@ describe('서버 러너 (연결 값으로 스스로 연결)', () => {
   test('다른 기기가 "서버 러너" 이름을 쓰고 있으면 409로 알린다', async () => {
     const current = (await pair(secret())).json() as { id: string };
     await api.request('POST', `/api/devices/${current.id}/revoke`, owner);
-    const imposter = await api.request('POST', '/api/devices/runner', owner, {
-      requestId: randomUUID(),
-      name: '서버 러너',
-    });
-    assert.equal(imposter.status, 201, imposter.text);
+    const imposter = await api.runnerDevice(owner, '서버 러너', ['upload']);
     const blocked = await pair(secret());
     assert.equal(blocked.status, 409, blocked.text);
-    await api.request('POST', `/api/devices/${imposter.json().id}/revoke`, owner);
+    await api.request('POST', `/api/devices/${imposter.id}/revoke`, owner);
     assert.equal((await pair(secret())).status, 200);
   });
 
@@ -881,13 +792,7 @@ describe('코드 러너 칸 (칸마다 기기 하나, 서버 러너와 다른 �
       });
       assert.equal(tried.status, 422, tried.text);
     }
-    // 콘솔에서 만든 러너 (OAuth 등록 없이: 등록 횟수 한도를 쓰지 않게)
-    const laptop = (
-      await api.request('POST', '/api/devices/runner', owner, {
-        requestId: randomUUID(),
-        name: 'laptop-sandbox',
-      })
-    ).json() as Paired;
+    const laptop = await api.runnerDevice(owner, 'laptop-sandbox', ['upload']);
     const granted = await api.request('PATCH', `/api/devices/${laptop.id}`, owner, {
       scopes: ['run', 'sandbox'],
       version: laptop.version,
@@ -896,14 +801,10 @@ describe('코드 러너 칸 (칸마다 기기 하나, 서버 러너와 다른 �
   });
 
   test('다른 기기가 칸의 이름을 쓰고 있으면 409', async () => {
-    const imposter = await api.request('POST', '/api/devices/runner', owner, {
-      requestId: randomUUID(),
-      name: '코드 러너 9',
-    });
-    assert.equal(imposter.status, 201, imposter.text);
+    const imposter = await api.runnerDevice(owner, '코드 러너 9', ['upload']);
     const blocked = await pair(secret(), '9');
     assert.equal(blocked.status, 409, blocked.text);
-    await api.request('POST', `/api/devices/${imposter.json().id}/revoke`, owner);
+    await api.request('POST', `/api/devices/${imposter.id}/revoke`, owner);
     assert.equal((await pair(secret(), '9')).status, 200);
   });
 });
@@ -1005,20 +906,18 @@ describe('write 기기와 관리 일', () => {
         [
           'PATCH',
           `/api/devices/${device.id}`,
-          { scopes: ['upload', 'read_all', 'write', 'run'], version: granted.json().version },
+          { scopes: ['upload', 'read_all', 'write', 'delegate'], version: granted.json().version },
         ],
         ['POST', `/api/devices/${device.id}/token`],
         ['POST', `/api/devices/${device.id}/revoke`],
-        ['POST', '/api/devices/runner', { requestId: randomUUID(), name: 'stolen-runner' }],
         [
           'PUT',
           '/api/space',
           { name: '가로챔', siteUrl: 'https://evil.example', version: siteVersion },
         ],
         ['PUT', '/api/space/hosted-apps', { on: true, version: siteVersion }],
-        ['POST', '/api/plugins/email/enable'],
-        ['PUT', '/api/plugins/email/settings', { values: { siteUrl: 'https://evil.example' } }],
-        ['POST', '/api/plugins/email/actions/test'],
+        ['POST', '/api/plugins/browser-tabs/enable'],
+        ['POST', '/api/plugins/browser-tabs/disable'],
         ['GET', '/api/auth/links'],
         ['DELETE', '/api/auth/links/github'],
       ];

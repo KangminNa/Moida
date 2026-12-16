@@ -169,38 +169,20 @@ describe('브라우저 푸시 (/api/push)', () => {
   test('에이전트: 즉시 알림을 한 번만 푸시로 보내고, 사라진 구독(410)은 지운다', async () => {
     const b = browser();
     ok(await subscribe(b), 204);
-    ok(
-      await api.request('POST', '/api/devices/runner', owner, {
-        requestId: randomUUID(),
-        name: '푸시 시험 기기',
-      }),
-      201,
-    );
+    await api.useSiteUrl(owner);
+    await api.connectDevice(owner, '푸시 시험 기기');
     await Promise.all([job.run(), job.run()]);
     const pushed = to(b).map((r) => open(r.body, b));
     assert.equal(pushed.length, 1, '두 번 돌아도 한 번');
     assert.equal(pushed[0]?.title, '새 기기를 연결했어요');
     assert.equal(pushed[0]?.link, '/admin/devices');
-    const sent = await db.sql<{ title: string; link: string }[]>`
-      SELECT payload->>'title' AS title, payload->>'link' AS link FROM platform.outbox
-      WHERE topic = 'platform.notice.sent' AND payload->>'tag' = ${String(pushed[0]?.tag)}`;
-    assert.deepEqual(
-      sent.map((r) => [r.title, r.link]),
-      [['새 기기를 연결했어요', '/admin/devices']],
-      '같은 알림을 플러그인(이메일)도 받게 한 번 남긴다',
-    );
     await job.run();
     assert.equal(to(b).length, 1, '다룬 알림은 다시 보내지 않는다');
 
     answers.set(b.path, 410);
     const before = await subscriptions();
-    ok(
-      await api.request('POST', '/api/devices/runner', owner, {
-        requestId: randomUUID(),
-        name: '푸시 시험 기기 2',
-      }),
-      201,
-    );
+    await api.useSiteUrl(owner);
+    await api.connectDevice(owner, '푸시 시험 기기 2');
     await job.run();
     assert.equal(await subscriptions(), before - 1, '410이면 구독을 지운다');
   });
@@ -218,20 +200,10 @@ describe('브라우저 푸시 (/api/push)', () => {
         version: settings.version,
       }),
     );
-    ok(
-      await api.request('POST', '/api/devices/runner', owner, {
-        requestId: randomUUID(),
-        name: '알림 센터만',
-      }),
-      201,
-    );
-    const [sentBefore] = await db.sql`
-      SELECT count(*)::int AS n FROM platform.outbox WHERE topic = 'platform.notice.sent'`;
+    await api.useSiteUrl(owner);
+    await api.connectDevice(owner, '알림 센터만');
     await job.run();
     assert.equal(to(b).length, 0);
-    const [sentAfter] = await db.sql`
-      SELECT count(*)::int AS n FROM platform.outbox WHERE topic = 'platform.notice.sent'`;
-    assert.equal(sentAfter?.n, sentBefore?.n, '보내지 않은 알림은 플러그인에도 넘기지 않는다');
     const [left] = await db.sql`
       SELECT count(*)::int AS n FROM platform.notifications
       WHERE kind = 'account.device.connected' AND push_sent_at IS NULL`;
