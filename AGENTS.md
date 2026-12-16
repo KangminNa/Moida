@@ -32,7 +32,7 @@ apps/runner/   러너. 서버에서 일을 빌려 AI CLI로 처리한다. MCP로
 apps/egress/   나가는 프록시. 코드 러너 칸은 허용 목록(egress/allow.txt)의 호스트로만 HTTPS 터널을 연다 (docs/코드작업.md)
 apps/extension/ 브라우저 확장 (Chrome MV3, 번들러 없음). 페이지 보관 · 맡기기 · 결재 배지. OAuth scope=extension으로 연결하고 MCP로만 서버와 이야기한다
 db/            DB 이미지(Postgres 17 + pgvector + pg_bigm)와 SQL 마이그레이션(dbmate)
-packages/cli/  연결 명령 moida connect · status (스킬 넣기 + MCP 등록 + 로그인 + 소식 훅) · 세션 조사 moida session survey. 배포 전에는 pnpm moida
+packages/cli/  연결 명령 moida connect · status (스킬 넣기 + MCP 등록 + 로그인 + 소식 훅) · 세션 조사 moida session survey · 세션 옮기기 moida session push. 배포 전에는 pnpm moida
 packages/transcript/ 세션 파서 (Claude Code · Codex jsonl → 정리본 · 신호 줄). 서버(session 모듈) · CLI가 함께 쓴다 (docs/세션.md). 서버 이미지는 dist로 빌드해 쓴다
 plugins/       플러그인 (browser-tabs · code-github. email은 2026-12-16에 지웠다: 비밀번호 찾기는 `pnpm run owner reset-password`. messenger-telegram은 2026-12-09에 지웠다. web-search · map은 2026-12-05에 지웠다: 웹 검색은 CLI 내장 검색. sync-github(GitHub 동기화)는 2026-12-06에 지웠다: 백업은 zip). 규칙은 plugins/CLAUDE.md, 객체설계 12장
 scripts/       모듈 경계 검사, 구조 검사, 규칙 검사(+ 예외 목록 ratchet.json), 묶음 생성기(templates/), 플러그인 화면 맞추기
@@ -57,6 +57,7 @@ docs/          기획 문서 (운영(Moida 2 설계 원본) · 기획서 · 세�
 | `pnpm run owner reset-password` | 주인 비밀번호 다시 정하기 (표준 입력으로). 모든 로그인이 끝난다. 비밀번호를 잊었을 때의 유일한 길 (메일 코드는 2026-12-16에 없앴다) |
 | `pnpm plugin …` | 플러그인 상태·켜기·끄기·설정·동작 (`plugins/CLAUDE.md`). 관리 화면 전까지 쓰는 길 |
 | `pnpm moida connect <블로그 주소>` | 이 컴퓨터의 Claude Code(`--tool codex`면 Codex)를 블로그에 연결 (스킬·검토자 넣기 · MCP 등록 · 브라우저 로그인 · 연결 확인). `pnpm moida status`로 상태 |
+| `pnpm moida session push [--tool claude\|codex] [--since 날짜] [--yes]` | 이 컴퓨터의 Claude Code · Codex 세션 파일을 연결한 블로그에 원본으로 옮긴다. 세션 기기를 처음 한 번 만들고 보낸 데부터 잇는다 (docs/세션.md 3b장) |
 | `pnpm runner start` | 개발용으로 이 컴퓨터에서 러너 실행 (서버 러너의 연결 값 파일, `apps/runner/.env.example`). 서버 러너 · 코드 러너 칸은 compose에 함께 뜨고 스스로 연결한다. 내 컴퓨터 러너는 2026-12-16에 없앴다 |
 | `pnpm run restore` | 표준 입력의 백업 zip을 빈 Moida에 복원. 기본은 미리 보기, `--apply`로 반영 (`docs/보관형식.md`) |
 | `pnpm run events failed` · `retry <번호\|--all>` | 8번 실패해 멈춘 이벤트 보기 · 다시 시도 (웹은 설정 › 일 › 처리 실패) |

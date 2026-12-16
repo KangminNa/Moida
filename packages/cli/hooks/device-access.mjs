@@ -1,6 +1,6 @@
 // Moida 기기의 열쇠와 서버 부르기 (moida connect가 ~/.moida/bin에 넣는다). Node 내장 모듈만 쓴다.
 //
-//   ~/.moida/credentials.json   기기마다 키 하나: { news: {…}, deploy: {…} }
+//   ~/.moida/credentials.json   기기마다 키 하나: { news: {…}, sessions: {…} } (sessions는 moida session push가 src/moida-mcp.ts로 부른다)
 //                               { site, mcp, token_endpoint, client_id, device, access_token, refresh_token, expires_at, dead? }
 //                               0600. moida connect가 쓰고, 갱신하면 여기서 다시 쓴다
 //   ~/.moida/credentials.lock   갱신하는 동안만 있다. 기기가 여럿이어도 하나다: 한 파일을 함께 고쳐 쓰므로 갱신은 한 번에 하나

@@ -13,7 +13,7 @@ export class ToolCall {
 }
 
 // 시험용 가짜 Moida 블로그 (127.0.0.1): 기기(소식)를 만드는 OAuth(등록 → 승인 → 토큰 · 갱신 · 버리기)와
-// MCP agent_updates. 승인 화면 대신 /oauth/authorize가 바로 코드를 붙여 돌려보낸다. 도구의 답은 시험이 정한다.
+// MCP 도구(agent_updates · session_push). 승인 화면 대신 /oauth/authorize가 바로 코드를 붙여 돌려보낸다. 도구의 답은 시험이 정한다.
 // 실제 서버의 규칙은 apps/server의 API 시험이 보고, 여기서는 moida connect · 훅 · 상태 줄의 순서만 본다.
 export class FakeMoida {
   readonly calls: ToolCall[] = [];
@@ -26,7 +26,9 @@ export class FakeMoida {
   /** agent_updates의 답. 함수면 부를 때마다 받은 인자로 만든다 */
   updates: (args: Record<string, unknown>) => object = () => ({ news: [], cursor: 0, board: [] });
   /** agent_updates를 거절할 때: 받은 인자로 거절(code, message)이나 null(받아 줌)을 정한다 */
-  refuse: (args: Record<string, unknown>) => { code: string; message: string } | null = () => null;
+  refuse: (
+    args: Record<string, unknown>,
+  ) => { code: string; message: string; [key: string]: unknown } | null = () => null;
   /** 답을 늦출 시간 (훅의 2초 한도를 볼 때) */
   delayMs = 0;
   /** 갱신을 거절한다 (갱신 토큰이 죽음) */

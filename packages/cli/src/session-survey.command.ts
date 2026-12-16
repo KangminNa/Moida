@@ -1,9 +1,6 @@
 import { readerFor, Survey, type Tool } from '@moida/transcript';
 import { SessionFiles } from './session-files';
-import { CliError, type Terminal } from './terminal';
-
-const TOOLS: Record<string, Tool> = { claude: 'claude_code', codex: 'codex' };
-const LABEL: Record<Tool, string> = { claude_code: 'Claude Code', codex: 'Codex' };
+import type { Terminal } from './terminal';
 
 // moida session survey: 이 컴퓨터의 세션 파일에 어떤 줄 종류 · 칸이 얼마나 있는지 센다 (docs/세션.md 3장).
 // 글 내용은 화면에도 결과에도 담지 않고, 어디로도 보내지 않는다. 파서가 모르는 종류와 정리본 줄 수도 함께 보여 준다.
@@ -14,11 +11,7 @@ export class SessionSurveyCommand {
   ) {}
 
   async run(opts: { tool: string | null; since: string | null; json: boolean }): Promise<void> {
-    const tool = opts.tool === null ? undefined : TOOLS[opts.tool];
-    if (opts.tool !== null && !tool) throw new CliError('--tool은 claude · codex 중 하나예요');
-    const since = opts.since === null ? undefined : new Date(opts.since);
-    if (since && Number.isNaN(since.getTime()))
-      throw new CliError('--since는 날짜로 (예: 2026-11-01)');
+    const { tool, since } = SessionFiles.pick(opts.tool, opts.since);
     const found = this.files.find(tool, since);
     if (found.length === 0) {
       this.terminal.say('세션 파일이 없어요 (~/.claude/projects · ~/.codex/sessions)');
@@ -51,7 +44,9 @@ export class SessionSurveyCommand {
     for (const [name, t] of Object.entries(report)) {
       if (!t) continue;
       const say = (line: string) => this.terminal.say(line);
-      say(`${LABEL[name as Tool]}: 파일 ${n(t.files)}개 · ${mb(t.bytes)} · 줄 ${n(t.records)}`);
+      say(
+        `${SessionFiles.LABEL[name as Tool]}: 파일 ${n(t.files)}개 · ${mb(t.bytes)} · 줄 ${n(t.records)}`,
+      );
       say(`  깨진 줄 ${n(t.broken)} · 겹친 줄 ${n(t.duplicates)} · 알고 버린 줄 ${n(t.skipped)}`);
       say(`  판: ${top(t.versions, 8)}`);
       say(`  줄 종류: ${top(t.types, 30)}`);

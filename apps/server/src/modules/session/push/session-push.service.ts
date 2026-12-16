@@ -48,7 +48,10 @@ export class SessionPushService extends BaseService {
     if (!ValueList.has(SESSION_TOOL, input.tool))
       throw new RuleViolation(`모르는 도구예요: ${input.tool}`);
     const tool = input.tool;
-    const blob = await this.blobs.save(SessionRaw.pack(this.box, input.data), SessionRaw.MIME);
+    const blob =
+      input.data.length === 0
+        ? null
+        : await this.blobs.save(SessionRaw.pack(this.box, input.data), SessionRaw.MIME);
     return this.transaction(async (tx) => {
       const once = Idempotency.forActor(tx, actor, input.requestId, SessionPushService.PUSH);
       const before = await once.previous();
@@ -58,11 +61,20 @@ export class SessionPushService extends BaseService {
       const fresh = Session.open(spaceId, deviceId, tool, input.fileKey, now, ran?.id ?? null);
       const session = await repo.lockFile(fresh, deviceId, tool, input.fileKey);
       session.madeBy(ran?.id ?? null, ran?.chat_id ?? null);
+      session.name(input.title);
+      if (blob === null) {
+        // 제목만 바꾼다 (S1e): 원본 자리는 그대로
+        await repo.save(session);
+        const view = new SessionPushView(session.id, session.rawBytes, 0, true);
+        await once.remember(view.toJSON());
+        return view;
+      }
       const sameTo = await repo.chunkEnd(session.id, input.fromByte);
       let view: SessionPushView;
-      if (!session.accepts(input.fromByte, input.toByte, sameTo))
+      if (!session.accepts(input.fromByte, input.toByte, sameTo)) {
+        await repo.save(session);
         view = new SessionPushView(session.id, session.rawBytes, 0, true);
-      else {
+      } else {
         await repo.addChunk(session.id, input.fromByte, input.toByte, blob.hash);
         const state = SessionParsePolicy.stateOf(session.parseState);
         const parsed = SessionParsePolicy.read(tool, state, input.data);

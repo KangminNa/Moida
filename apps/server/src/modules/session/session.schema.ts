@@ -56,6 +56,7 @@ export const sessions = sessionSchema.table('sessions', {
   origin: text('origin').$type<SessionOrigin>().notNull(),
   chat_id: uuid('chat_id'),
   task_id: uuid('task_id'),
+  given_title: text('given_title'),
 });
 
 /** session.unknowns */

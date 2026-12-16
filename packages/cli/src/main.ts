@@ -4,6 +4,7 @@ import { Codex } from './codex';
 import { ConnectCommand } from './connect.command';
 import { DeviceLogin } from './device-login';
 import { NewsSetup } from './news-setup';
+import { SessionPushCommand } from './session-push.command';
 import { SessionSurveyCommand } from './session-survey.command';
 import { Shell } from './shell';
 import { SkillPackage } from './skill';
@@ -20,6 +21,9 @@ const HELP = `moida: 작업하는 컴퓨터의 AI 도구를 Moida 블로그에 �
   moida status [--tool claude-code|codex]   넣은 스킬과 연결 상태, 소식 기기와 훅
   moida session survey [--tool claude|codex] [--since 2026-11-01] [--json]
       이 컴퓨터의 세션 파일에 어떤 줄 종류 · 칸이 얼마나 있는지 센다 (글 내용은 세지도 보내지도 않음)
+  moida session push [--tool claude|codex] [--since 2026-11-01] [--yes]
+      세션 파일을 연결한 블로그에 원본으로 옮긴다. 세션 기기(세션 올리기만)를 처음 한 번 만들고,
+      보낸 데부터 이어 보낸다 (보낸 자리 ~/.moida/sessions-pushed.json)
 
 ChatGPT · Claude 앱은 블로그 관리 화면 → 기기에서 연결해요.`;
 
@@ -41,6 +45,10 @@ async function main(argv: readonly string[]): Promise<void> {
       json: rest.includes('--json'),
     });
   const shell = new Shell();
+  const login = new DeviceLogin(terminal, shell);
+  const sessions = new SessionPushCommand(terminal, login);
+  if (command === 'session' && args[0] === 'push')
+    return sessions.run({ tool: option('--tool'), since: option('--since') });
   const tools: Record<string, AiTool> = {
     'claude-code': new ClaudeCode(shell),
     codex: new Codex(shell),
@@ -49,11 +57,11 @@ async function main(argv: readonly string[]): Promise<void> {
   if (!tool) throw new CliError(`--tool은 ${Object.keys(tools).join(' · ')} 중 하나예요`);
   const skills = SkillPackage.bundled();
   const settings = tool.settingsFile;
-  const login = new DeviceLogin(terminal, shell);
   const devices = settings ? [new NewsSetup(terminal, settings, login)] : [];
   if (command === 'connect' && args[0])
     return new ConnectCommand(terminal, tool, skills, devices).run(args[0]);
-  if (command === 'status') return new StatusCommand(terminal, tool, skills, devices).run();
+  if (command === 'status')
+    return new StatusCommand(terminal, tool, skills, devices, [sessions.state()]).run();
   terminal.say(HELP);
   if (command) process.exitCode = 1;
 }

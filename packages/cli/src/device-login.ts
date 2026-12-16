@@ -9,6 +9,14 @@ import { CliError, type Terminal } from './terminal';
 export class DeviceKind {
   /** 팀 소식 읽기 (2차 1-3) */
   static readonly NEWS = new DeviceKind('news', 'news', '소식 기기', '소식', '소식 읽기만');
+  /** 세션 파일 올리기 (moida session push, S1e) */
+  static readonly SESSIONS = new DeviceKind(
+    'sessions',
+    'sessions',
+    '세션 기기',
+    '세션',
+    '세션 올리기만',
+  );
 
   private constructor(
     /** 요청할 scope이자 credentials.json의 키 */
@@ -23,7 +31,7 @@ export class DeviceKind {
   ) {}
 }
 
-/** 기기의 열쇠 (~/.moida/credentials.json의 news). 토큰은 화면에 찍지 않는다 */
+/** 기기의 열쇠 (~/.moida/credentials.json의 news · sessions). 토큰은 화면에 찍지 않는다 */
 export class DeviceCredential {
   constructor(
     readonly site: string,
