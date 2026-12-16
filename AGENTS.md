@@ -24,7 +24,7 @@ DB는 [docs/테이블설계.md](docs/테이블설계.md), 서버 코드 구조�
 쓰지 않는 패키지·폴더·설정을 미리 만들지 않는다. 필요해지는 단계에서 추가한다. 메뉴도 기능이 생길 때 더한다.
 
 ```
-apps/server/   NestJS. src/modules/<모듈>/ (platform · account · vault · task · drive · mcp), 지도는 modules.json
+apps/server/   NestJS. src/modules/<모듈>/ (platform · account · vault · task · drive · session · mcp), 지도는 modules.json
                모듈마다 CLAUDE.md에 그 모듈의 규칙이 있다
 apps/web/      Next.js (App Router). app/(blog)/ 공개 화면, app/admin/<메뉴>/ 콘솔, app/_task/ 작업·결재·에이전트 공용
 apps/runner/   러너. 서버에서 일을 빌려 AI CLI로 처리한다. MCP로만 서버와 이야기하고 DB에 닿지 않는다 (서버 러너의 첫 연결만 REST)
@@ -32,7 +32,7 @@ apps/egress/   나가는 프록시. 코드 러너 칸은 허용 목록(egress/al
 apps/extension/ 브라우저 확장 (Chrome MV3, 번들러 없음). 페이지 보관 · 맡기기 · 결재 배지. OAuth scope=extension으로 연결하고 MCP로만 서버와 이야기한다
 db/            DB 이미지(Postgres 17 + pgvector + pg_bigm)와 SQL 마이그레이션(dbmate)
 packages/cli/  연결 명령 moida connect · status (스킬 넣기 + MCP 등록 + 로그인 + 소식 훅) · 세션 조사 moida session survey. 배포 전에는 pnpm moida
-packages/transcript/ 세션 파서 (Claude Code · Codex jsonl → 정리본 · 신호 줄). 서버 · CLI가 함께 쓴다 (docs/세션.md)
+packages/transcript/ 세션 파서 (Claude Code · Codex jsonl → 정리본 · 신호 줄). 서버(session 모듈) · CLI가 함께 쓴다 (docs/세션.md). 서버 이미지는 dist로 빌드해 쓴다
 plugins/       플러그인 (browser-tabs · code-github. email은 2026-12-16에 지웠다: 비밀번호 찾기는 `pnpm run owner reset-password`. messenger-telegram은 2026-12-09에 지웠다. web-search · map은 2026-12-05에 지웠다: 웹 검색은 CLI 내장 검색. sync-github(GitHub 동기화)는 2026-12-06에 지웠다: 백업은 zip). 규칙은 plugins/CLAUDE.md, 객체설계 12장
 scripts/       모듈 경계 검사, 구조 검사, 규칙 검사(+ 예외 목록 ratchet.json), 묶음 생성기(templates/), 플러그인 화면 맞추기
 skills/        AI 도구와 러너의 스킬 (moida-team, 러너 전용 moida-work(general 일) · moida-browse · moida-code, 지시문 틀 moida-runner. make · code-review · room-* · self-fix · find 스킬은 2026-12-16에 지웠다). 도구 입력 모양을 바꾸면 스킬도 함께 고친다

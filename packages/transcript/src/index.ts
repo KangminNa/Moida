@@ -8,6 +8,11 @@ export type { Line, LineRole, ReadCounts, SessionMeta, SignalKind, Tool } from '
 export type { Reader, ReaderState } from './reader';
 export { Survey } from './survey';
 
+/**
+ * 파서의 판. 정리본 줄을 만드는 규칙이 바뀌면 올린다: 서버가 옛 판으로 만든 세션의 정리본을 원본에서 다시 만든다
+ */
+export const PARSE_REV = 1;
+
 export function readerFor(tool: Tool): Reader {
   return tool === 'codex' ? new CodexReader() : new ClaudeReader();
 }

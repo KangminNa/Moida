@@ -145,6 +145,29 @@ export class SecretBox {
     }
   }
 
+  /**
+   * 바이트를 서버 키로 잠근다 (파일 저장소에 두는 원본처럼 큰 값). 모양: nonce 12바이트 · 암호문 · 확인값 16바이트.
+   * 값마다 새 nonce라 같은 내용도 늘 다른 바이트가 된다
+   */
+  sealBytes(plain: Buffer): Buffer {
+    const nonce = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', this.requireKey(), nonce);
+    return Buffer.concat([nonce, cipher.update(plain), cipher.final(), cipher.getAuthTag()]);
+  }
+
+  /** sealBytes로 잠근 바이트를 지금 키, 안 되면 옛 키로 푼다. 어느 키로도 안 풀리면 오류 */
+  openBytes(sealed: Buffer): Buffer {
+    for (const key of [this.requireKey(), this.oldKey]) {
+      if (!key || sealed.length < 12 + 16) continue;
+      const decipher = createDecipheriv('aes-256-gcm', key, sealed.subarray(0, 12));
+      decipher.setAuthTag(sealed.subarray(-16));
+      try {
+        return Buffer.concat([decipher.update(sealed.subarray(12, -16)), decipher.final()]);
+      } catch {}
+    }
+    throw new Error(SecretBox.CANNOT_OPEN);
+  }
+
   private openWithOldKey(sealed: SealedSecret): string | null {
     return this.oldKey ? SecretBox.tryOpen(sealed, this.oldKey) : null;
   }

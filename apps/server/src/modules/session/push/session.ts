@@ -1,0 +1,125 @@
+import type { SessionMeta } from '@moida/transcript';
+import { BaseEntity, Conflict, TableEntity, ValueList } from '../../platform';
+import {
+  SESSION_PARENT_KIND,
+  type SessionNew,
+  type SessionRow,
+  type SessionTool,
+} from '../session.tables';
+import { SessionParsePolicy } from './session-parse.policy';
+
+/** 409 session_gap: 조각이 지금까지 받은 끝(expected)에서 시작하지 않았다. 올리는 쪽은 expected부터 다시 보낸다 */
+export class SessionGap extends Conflict {
+  constructor(readonly expected: number) {
+    super(`받은 원본은 ${expected}바이트까지예요. 그 자리부터 다시 보내 주세요`);
+    this.because('session_gap');
+  }
+
+  override toJSON(): object {
+    return { ...super.toJSON(), expected: this.expected };
+  }
+}
+
+// 세션 하나 = 기기 하나의 세션 파일 하나 (session.sessions, S1b 2026-12-16, docs/세션.md 4장).
+// 원본은 바이트 자리로 이어 붙이기만 한다: 조각은 지금 끝(raw_bytes)에서 시작해야 하고, 이미 받은 같은 조각은 겹침으로 본다.
+// 세션 정보(cwd · 브랜치 · 모델 · 제목 · 부모)는 파서가 원본에서 읽은 것을 그대로 적는다 (사람이 고치는 칸이 없다)
+export class Session extends TableEntity<SessionRow, SessionNew> {
+  static open(
+    spaceId: string,
+    deviceId: string,
+    tool: SessionTool,
+    fileKey: string,
+    now: Date,
+  ): Session {
+    return new Session(
+      {
+        id: BaseEntity.newId(),
+        space_id: spaceId,
+        device_id: deviceId,
+        tool,
+        file_key: fileKey,
+        raw_bytes: 0,
+        line_count: 0,
+        parse_rev: SessionParsePolicy.REV,
+        parse_state: null,
+        version: 1,
+        created_at: now,
+        updated_at: now,
+      },
+      true,
+    );
+  }
+
+  static restore(row: SessionRow): Session {
+    return new Session(row);
+  }
+
+  get tool(): SessionTool {
+    return this.row.tool;
+  }
+
+  get rawBytes(): number {
+    return this.row.raw_bytes;
+  }
+
+  get lineCount(): number {
+    return this.row.line_count;
+  }
+
+  get sourceId(): string | null {
+    return this.row.source_id;
+  }
+
+  get parseState(): unknown {
+    return this.row.parse_state;
+  }
+
+  get stale(): boolean {
+    return this.row.parse_rev < SessionParsePolicy.REV;
+  }
+
+  /**
+   * 조각 [from, to)를 받을 수 있는가: 지금 끝에서 시작하면 true(이어 붙임), 이미 받은 같은 조각이면 false(겹침).
+   * sameTo: 같은 자리에서 시작한 조각이 이미 있으면 그 끝. 그 밖은 409 session_gap
+   */
+  accepts(from: number, to: number, sameTo: number | null): boolean {
+    if (from === this.row.raw_bytes) return true;
+    if (from < this.row.raw_bytes && sameTo === to) return false;
+    throw new SessionGap(this.row.raw_bytes);
+  }
+
+  /** 받은 조각을 읽은 결과를 적는다: 끝 · 줄 수 · 파서 상태 · 세션 정보 */
+  advance(to: number, added: number, state: unknown, meta: SessionMeta, now: Date): void {
+    this.put('raw_bytes', to);
+    this.put('line_count', this.row.line_count + added);
+    this.reparsed(state, meta, this.row.line_count, now);
+  }
+
+  /** 원본에서 다시 만든 결과를 적는다 (지금 파서의 판으로) */
+  reparsed(state: unknown, meta: SessionMeta, lineCount: number, now: Date): void {
+    this.put('parse_state', state);
+    this.put('parse_rev', SessionParsePolicy.REV);
+    this.put('line_count', lineCount);
+    this.put('source_id', meta.sourceId);
+    this.put('cwd', meta.cwd);
+    this.put('branch', meta.branch);
+    this.put('cli_version', meta.cliVersion);
+    this.put('model', meta.model);
+    this.put('title', meta.title);
+    this.put('started_at', SessionParsePolicy.dateOf(meta.startedAt));
+    this.put('last_at', SessionParsePolicy.dateOf(meta.lastAt));
+    const parent = meta.parent;
+    this.put('parent_source_id', parent?.sourceId ?? null);
+    this.put(
+      'parent_kind',
+      parent && ValueList.has(SESSION_PARENT_KIND, parent.kind) ? parent.kind : null,
+    );
+    if (!parent) this.put('parent_id', null);
+    this.put('updated_at', now);
+  }
+
+  /** 같은 기기에서 찾은 부모 세션 (없으면 그대로: 부모가 뒤에 올라오면 그때 잇는다) */
+  linkParent(parentId: string | null): void {
+    if (parentId && parentId !== this.id) this.put('parent_id', parentId);
+  }
+}

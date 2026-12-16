@@ -28,4 +28,5 @@ export const SCOPE_LABELS: Record<string, string> = {
   server: '서버 브라우저',
   news: '소식 읽기',
   inbox: '승인 · 질문 보기',
+  sessions: '세션 올리기',
 };

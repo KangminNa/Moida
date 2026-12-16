@@ -25,12 +25,14 @@ export class DeviceScopes {
    *   extension: 브라우저 확장 (2차 4단계). 페이지 보관, 서버 팀에 맡기기, 기다리는 결재 · 질문 보기
    *   deploy: 배포 기기 (앱 플랫폼, 스토어 12.5, moida app deploy). 쓰기만: 앱 코드의 새 버전을 올린다
    *     (공개 앱의 새 버전은 관리자가 확인해야 보인다)
+   *   sessions: 세션 올리기 기기 (moida session …, S1e, docs/세션.md). 세션 파일을 올리기만 한다
    *   runner(내 컴퓨터 러너)는 2026-12-16에 지웠다: 내 컴퓨터는 허브 앱이 맡는다
    */
   static readonly PROFILES: Readonly<Record<string, DeviceRow['scopes']>> = {
     news: [Actor.NEWS],
     extension: [Actor.UPLOAD, Actor.DELEGATE, Actor.INBOX],
     deploy: [Actor.WRITE],
+    sessions: [Actor.SESSIONS],
   };
 
   /** 앱이 요청한 기기 모양이 있으면 그 권한, 없으면 관리자가 고른 묶음(PRESETS), 그것도 없으면 기본 권한 */

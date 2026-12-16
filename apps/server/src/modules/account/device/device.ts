@@ -75,6 +75,7 @@ export class Device extends TableEntity<DeviceRow, DeviceNew> {
     Actor.RUN,
     Actor.DELEGATE,
     Actor.INBOX,
+    Actor.SESSIONS,
   ];
 
   /** 배포 서버 안의 러너: 이름과 도구 이름. 공간마다 살아 있는 것은 하나 (살아 있는 기기 이름의 유일 인덱스) */

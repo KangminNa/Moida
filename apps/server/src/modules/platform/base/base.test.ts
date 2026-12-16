@@ -867,6 +867,19 @@ describe('서버 키 교체', () => {
     assert.throws(() => before.open(sealed), /풀 수 없어요/);
   });
 
+  test('바이트 잠그기 (세션 원본, S1b): 옛 키로 잠근 것도 열고, 바뀐 바이트 · 남의 키는 오류', () => {
+    const plain = Buffer.from([0, 1, 2, 255, 10, 13]);
+    const sealed = before.sealBytes(plain);
+    assert.deepEqual(rotating.openBytes(sealed), plain);
+    assert.deepEqual(finished.openBytes(finished.sealBytes(plain)), plain);
+    assert.notDeepEqual(before.sealBytes(plain), sealed, '잠글 때마다 다르다');
+    assert.throws(() => finished.openBytes(sealed), /풀 수 없어요/);
+    const broken = Buffer.from(sealed);
+    broken[14] = (broken[14] ?? 0) ^ 1;
+    assert.throws(() => rotating.openBytes(broken), /풀 수 없어요/);
+    assert.throws(() => rotating.openBytes(Buffer.alloc(10)), /풀 수 없어요/);
+  });
+
   test('다시 잠그기: 옛 키 값은 지금 키로, 지금 키 값은 그대로, 어느 키로도 안 풀리면 오류', () => {
     const resealed = rotating.reseal(before.seal('ghp_old'));
     assert.ok(resealed);

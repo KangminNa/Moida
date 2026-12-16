@@ -41,6 +41,11 @@ export abstract class Actor {
    * 확장 기기(OAuth scope=extension)가 갖고, 관리자도 기기 메뉴에서 줄 수 있다
    */
   static readonly INBOX = 'inbox';
+  /**
+   * 기기: 이 컴퓨터의 Claude Code · Codex 세션 파일을 원본 그대로 올린다 (MCP session_push, docs/세션.md).
+   * 올리기만 한다: 모은 세션을 읽는 권한이 아니다
+   */
+  static readonly SESSIONS = 'sessions';
   /** 작업 토큰을 가진 에이전트만의 자격 (request_approval). 기기에 줄 수 있는 권한이 아니다 */
   static readonly AGENT = 'agent';
   /**

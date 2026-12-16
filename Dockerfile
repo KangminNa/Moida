@@ -22,6 +22,7 @@ COPY apps/web/package.json apps/web/
 COPY apps/runner/package.json apps/runner/
 COPY apps/egress/package.json apps/egress/
 COPY packages/cli/package.json packages/cli/
+COPY packages/transcript/package.json packages/transcript/
 RUN pnpm install --frozen-lockfile
 
 # 개발: 소스 전체 + 감시 모드 실행 (compose에서 src를 마운트해 바로 반영)
@@ -42,8 +43,12 @@ RUN printf '#!/bin/sh\nexec pnpm --silent --filter @moida/server cli "$@"\n' > /
 # 운영 서버 빌드: 서버와 플러그인 서버 코드를 tsc로 컴파일하고, 실행에 필요한 패키지만 모은다
 FROM deps AS server-build
 COPY apps/server apps/server
+COPY packages/transcript packages/transcript
 COPY plugins plugins
-RUN pnpm --filter @moida/server build \
+# 세션 파서(@moida/transcript)는 TS 소스 패키지라 서버보다 먼저 dist로 빌드하고 main을 dist로 돌린다 (S1b)
+RUN pnpm --filter @moida/transcript build \
+    && (cd packages/transcript && npm pkg set main=dist/index.js types=dist/index.d.ts) \
+    && pnpm --filter @moida/server build \
     && pnpm --filter @moida/server --prod deploy --legacy /deploy
 
 # 운영 서버·일꾼: 저장소와 같은 모양으로 둔다 (/app/apps/server · /app/plugins · /app/skills).

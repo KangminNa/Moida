@@ -1,0 +1,75 @@
+// 자동으로 만든 파일이라 고치지 않는다. 마이그레이션 뒤 pnpm db:rows로 다시 만든다 (scripts/db-rows.mjs).
+// 표 하나에 인터페이스 하나. 칼럼 이름은 DB 그대로다.
+// <이름>New는 새 행에 꼭 적어야 하는 칸이고, 나머지는 DB가 채운다.
+
+/** session.lines.role (값 목록 CHECK) */
+export const LINE_ROLE = ['user', 'assistant', 'tool', 'summary', 'signal'] as const;
+export type LineRole = (typeof LINE_ROLE)[number];
+/** session.lines.kind (값 목록 CHECK) */
+export const LINE_KIND = ['say', 'tool', 'summary', 'tool_error', 'denied', 'hook_block', 'hook_note', 'interrupted', 'compact', 'files_changed', 'api_error'] as const;
+export type LineKind = (typeof LINE_KIND)[number];
+/** session.lines */
+export interface LineRow {
+  session_id: string;
+  seq: number;
+  role: LineRole;
+  kind: LineKind;
+  tool_name: string | null;
+  text: string;
+  cut: boolean;
+  at: Date | null;
+  source_ref: string;
+}
+export type LineNew = Partial<LineRow> & Pick<LineRow, 'session_id' | 'seq' | 'role' | 'kind' | 'text' | 'source_ref'>;
+
+/** session.raw_chunks */
+export interface RawChunkRow {
+  session_id: string;
+  from_byte: number;
+  to_byte: number;
+  blob_hash: string;
+  created_at: Date;
+}
+export type RawChunkNew = Partial<RawChunkRow> & Pick<RawChunkRow, 'session_id' | 'from_byte' | 'to_byte' | 'blob_hash'>;
+
+/** session.sessions.tool (값 목록 CHECK) */
+export const SESSION_TOOL = ['claude_code', 'codex'] as const;
+export type SessionTool = (typeof SESSION_TOOL)[number];
+/** session.sessions.parent_kind (값 목록 CHECK) */
+export const SESSION_PARENT_KIND = ['subagent', 'fork', 'clear'] as const;
+export type SessionParentKind = (typeof SESSION_PARENT_KIND)[number];
+/** session.sessions */
+export interface SessionRow {
+  id: string;
+  space_id: string;
+  device_id: string;
+  tool: SessionTool;
+  file_key: string;
+  source_id: string | null;
+  parent_id: string | null;
+  parent_kind: SessionParentKind | null;
+  parent_source_id: string | null;
+  cwd: string | null;
+  branch: string | null;
+  cli_version: string | null;
+  model: string | null;
+  title: string | null;
+  started_at: Date | null;
+  last_at: Date | null;
+  raw_bytes: number;
+  line_count: number;
+  parse_rev: number;
+  parse_state: unknown | null;
+  version: number;
+  created_at: Date;
+  updated_at: Date;
+}
+export type SessionNew = Partial<SessionRow> & Pick<SessionRow, 'id' | 'space_id' | 'device_id' | 'tool' | 'file_key' | 'parse_rev'>;
+
+/** session.unknowns */
+export interface UnknownRow {
+  session_id: string;
+  type: string;
+  count: number;
+}
+export type UnknownNew = Partial<UnknownRow> & Pick<UnknownRow, 'session_id' | 'type' | 'count'>;
