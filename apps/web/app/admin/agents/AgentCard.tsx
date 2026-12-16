@@ -1,6 +1,6 @@
 import Link from 'next/link';
 import { actionLabel, EFFORT_LABELS, engineLabel, tokens } from '../../_task/labels';
-import { type RunnerChoice, useEngines } from '../../_task/live';
+import { useEngines } from '../../_task/live';
 import { AgentUsage } from '../../_task/parts';
 import type { Agent, UsageAgent } from '../../_task/types';
 import { Icon } from '../../_ui/Icon';
@@ -25,13 +25,11 @@ function scoreLine(card: UsageAgent['scorecard']): string | null {
 function CardTop({
   agent,
   name,
-  extra,
   work,
   hold,
 }: {
   agent: Agent;
   name: string;
-  extra: string | null;
   work: string | null;
   hold: string | null;
 }) {
@@ -45,7 +43,6 @@ function CardTop({
     engineLabel(engines, agent.tool),
     agent.model || null,
     agent.effort ? `생각 ${EFFORT_LABELS[agent.effort] ?? agent.effort}` : null,
-    extra,
   ];
   return (
     <div className="agent-top">
@@ -79,7 +76,7 @@ export function LeadCard({
 }) {
   return (
     <article className="agent" aria-label={`Moda 에이전트 ${lead.name}`}>
-      <CardTop agent={lead} name={lead.name} extra={null} work={work} hold={hold} />
+      <CardTop agent={lead} name={lead.name} work={work} hold={hold} />
       <p className="agent-role clamp">대화를 받아 에이전트에게 맡기고 결과를 모아 답해요</p>
       <AgentUsage agent={lead} total={total} />
       <div className="agent-acts">
@@ -99,7 +96,6 @@ export function AgentCard({
   hold,
   total,
   score = null,
-  runner,
   busy,
   onFlip,
   onEdit,
@@ -112,8 +108,6 @@ export function AgentCard({
   total: number;
   /** 최근 성적표 (사용량 API, 2026-11-20) */
   score?: UsageAgent['scorecard'];
-  /** 묶인 러너 (undefined: 아무 러너, null: 묶였지만 그 러너의 기기가 끊김) */
-  runner?: RunnerChoice | null;
   busy: boolean;
   onFlip: () => void;
   onEdit: () => void;
@@ -123,13 +117,7 @@ export function AgentCard({
   const chips = agent.externalTools.length + agent.approvalActions.length;
   return (
     <article className="agent" aria-label={agent.name}>
-      <CardTop
-        agent={agent}
-        name={agent.name}
-        extra={runner === undefined ? null : `실행: ${runnerLabel(runner)}`}
-        work={work}
-        hold={hold}
-      />
+      <CardTop agent={agent} name={agent.name} work={work} hold={hold} />
       {agent.role && <p className="agent-role clamp">{agent.role}</p>}
       {chips > 0 && (
         <ul className="perm" aria-label="MCP · 승인 동작">
@@ -174,10 +162,4 @@ export function AgentCard({
       </div>
     </article>
   );
-}
-
-/** 묶인 러너의 이름과 연결 상태. 기기를 끊었으면 그 러너는 일을 빌리지 못해 일이 기다린다 */
-function runnerLabel(runner: RunnerChoice | null): string {
-  if (!runner) return '연결 끊긴 러너 (일이 기다려요)';
-  return runner.runner.online ? runner.device.name : `${runner.device.name} (연결 안 됨)`;
 }

@@ -12,8 +12,6 @@ export class TeamMember {
     readonly role: string,
     readonly status: string,
     readonly kinds: readonly string[],
-    /** 정해진 러너(관리자의 컴퓨터일 수 있음)에서만 일한다 */
-    readonly bound = false,
     readonly tool = '',
     /** 대기 · 실행 · 기다림인 작업 수 */
     readonly open = 0,
@@ -37,7 +35,6 @@ export class TeamMember {
       raw.text('role'),
       raw.text('status'),
       raw.texts('kinds'),
-      raw.flag('bound'),
       raw.text('tool'),
       raw.number('open'),
       recent.number('done'),
@@ -114,7 +111,6 @@ export class TeamMember {
       score: this.score,
       engines: this.engines,
       paused: this.status === 'paused',
-      bound: this.bound,
     });
   }
 }

@@ -34,7 +34,6 @@ export const agents = taskSchema.table('agents', {
   plan_stop_percent: integer('plan_stop_percent'),
   settings_revision: integer('settings_revision').notNull(),
   deleted_at: timestamp('deleted_at', { withTimezone: true }),
-  runner_id: uuid('runner_id'),
   reviewer_id: uuid('reviewer_id'),
   model: text('model').notNull(),
   effort: text('effort').$type<AgentEffort>().notNull(),

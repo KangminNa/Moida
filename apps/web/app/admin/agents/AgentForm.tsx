@@ -1,12 +1,11 @@
 'use client';
 
 import { type FormEvent, useId, useState } from 'react';
-import { type RunnerChoice, useEngines } from '../../_task/live';
+import { useEngines } from '../../_task/live';
 import type { Agent, ExternalTool } from '../../_task/types';
 import { type Access, AccessFields } from './AccessFields';
 import { LimitField } from './LimitField';
 import { ReviewerField } from './ReviewerField';
-import { RunnerField } from './RunnerField';
 import { type Runtime, RuntimeFields, runtimeFor } from './RuntimeFields';
 
 /** 빈 칸은 한도 없음. 맞지 않는 값이면 undefined */
@@ -34,7 +33,6 @@ export type AgentBody = {
   monthlyLimit: number | null;
   fiveHourLimit: number | null;
   planStopPercent: number | null;
-  runnerId: string | null;
   /** 허락한 외부 도구의 이름 (2차 7단계) */
   externalTools: readonly string[];
   /** 모델 · 생각 강도 (빈 글이면 CLI의 기본, 2차 7단계) */
@@ -49,7 +47,6 @@ export type AgentBody = {
 export function AgentForm({
   agent,
   agents,
-  runners,
   externalTools,
   busy,
   problem,
@@ -61,7 +58,6 @@ export function AgentForm({
   /** 공간의 모든 에이전트 (검토자 고르기) */
   agents: readonly Agent[];
   /** 묶을 수 있는 러너 (실행 러너 고르기) */
-  runners: readonly RunnerChoice[];
   /** 공간의 외부 도구 (허락 칸, 2차 7단계) */
   externalTools: readonly ExternalTool[];
   busy: boolean;
@@ -84,7 +80,6 @@ export function AgentForm({
     model: agent.model ?? '',
     effort: agent.effort ?? '',
   });
-  const [runnerId, setRunnerId] = useState(agent.runnerId ?? '');
   const [reviewerId, setReviewerId] = useState(agent.reviewerId ?? '');
   const [access, setAccess] = useState<Access>({
     actions: agent.approvalActions,
@@ -121,7 +116,6 @@ export function AgentForm({
       monthlyLimit,
       fiveHourLimit,
       planStopPercent,
-      runnerId: runnerId || null,
       model: runtime.model.trim(),
       effort: runtime.effort,
       reviewerId: reviewerId || null,
@@ -183,12 +177,6 @@ export function AgentForm({
         tool={tool}
         value={runtime}
         onChange={(value) => setRuntime(value)}
-      />
-      <RunnerField
-        id={`${id}-runner`}
-        value={runnerId}
-        runners={runners}
-        onChange={(value) => setRunnerId(value)}
       />
       {agent && (
         <ReviewerField

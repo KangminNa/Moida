@@ -4,14 +4,7 @@ import { useState } from 'react';
 import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { holdLabel, taskStatusLabel } from '../../_task/labels';
-import {
-  useAgents,
-  useExternalTools,
-  useLead,
-  useRunnerChoices,
-  useTasksIn,
-  useUsage,
-} from '../../_task/live';
+import { useAgents, useExternalTools, useLead, useTasksIn, useUsage } from '../../_task/live';
 import type { Agent } from '../../_task/types';
 import { AgentCard, LeadCard } from './AgentCard';
 import { type AgentBody, AgentForm } from './AgentForm';
@@ -28,7 +21,6 @@ export function AgentsPanel() {
   const running = useTasksIn('running');
   const waiting = useTasksIn('waiting');
   const usage = useUsage();
-  const runners = useRunnerChoices();
   const externalTools = useExternalTools().data?.tools ?? [];
   // 열린 입력 칸: 편집 중인 에이전트의 id
   const [open, setOpen] = useState<string | null>(null);
@@ -149,7 +141,6 @@ export function AgentsPanel() {
                 key={a.id}
                 agent={a}
                 agents={list}
-                runners={runners}
                 externalTools={externalTools}
                 busy={save.busy !== null}
                 problem={save.problem}
@@ -165,9 +156,6 @@ export function AgentsPanel() {
                 hold={hold(a)}
                 total={total}
                 score={usage.data?.agents.find((u) => u.id === a.id)?.scorecard ?? null}
-                runner={
-                  a.runnerId ? (runners.find((r) => r.runner.id === a.runnerId) ?? null) : undefined
-                }
                 busy={action.busy === a.id}
                 onFlip={() => flip(a)}
                 onEdit={() => show(a.id)}

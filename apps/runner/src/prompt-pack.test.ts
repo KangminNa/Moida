@@ -144,8 +144,6 @@ describe('PromptPack', () => {
       'member',
       'skill',
       'work',
-      'folders',
-      'folder',
       'code',
       'code-replay',
       'recipe',

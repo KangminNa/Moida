@@ -93,11 +93,7 @@ describe('대표 (O-2)', () => {
     const named = ok(await patch({ name: '하루' }));
     assert.equal(named.name, '하루', '대표에게 이름을 붙인다 (2026-11-24)');
     ok(await patch({ name: 'Moda' }));
-    for (const body of [
-      { role: '다른 일' },
-      { approvalActions: ['blog.post.publish'] },
-      { runnerId: null },
-    ]) {
+    for (const body of [{ role: '다른 일' }, { approvalActions: ['blog.post.publish'] }]) {
       const res = await patch(body);
       assert.equal(res.status, 422, `${JSON.stringify(body)} ${res.text}`);
     }

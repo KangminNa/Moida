@@ -41,7 +41,6 @@ export interface AgentRow {
   plan_stop_percent: number | null;
   settings_revision: number;
   deleted_at: Date | null;
-  runner_id: string | null;
   reviewer_id: string | null;
   model: string;
   effort: AgentEffort;

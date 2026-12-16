@@ -138,7 +138,7 @@ export class JobService extends BaseService {
     return this.transaction((tx) => this.expire(tx, new Date()));
   }
 
-  /** runner: 빌리는 러너의 줄 (기기 id · 칸인지 · 묶인 에이전트를 가를 id) */
+  /** runner: 빌리는 러너의 줄 (기기 id · 칸인지) */
   private lease(actor: Actor, runner: RunnerRow, req: NextJobsInput): Promise<readonly JobView[]> {
     const { space_id: spaceId, device_id: runnerId, sandbox } = runner;
     const now = new Date();
@@ -158,10 +158,7 @@ export class JobService extends BaseService {
       if (engines !== null) await new RunnerRepository(tx).noteEngines(runnerId, engines);
       // 쉬는지는 작업을 잠그기 전에 따진다: 쉬는 에이전트의 일은 빌렸다가 돌려주지 않고 처음부터 건너뛴다
       const usage = await agents.usage(spaceId, now);
-      // 다른 러너에 묶인 에이전트의 일은 이 러너가 빌리지 않는다 (자동 배정도 그 에이전트를 고르지 않는다). 칸은 칸의 일만이라 묶임을 보지 않는다
-      const able = usage
-        .filter((u) => u.ready && u.agent.runsOn(runner.id, sandbox))
-        .map((u) => u.agent);
+      const able = usage.filter((u) => u.ready).map((u) => u.agent);
       // 담당 없는 일은 도구가 맞는 에이전트만 집는다. 담당이 있는 일은 그 일의 엔진(고른 엔진 · 에이전트의 도구)으로 거른다 (lockNext)
       const ready = able.filter((a) => workTools === null || workTools.includes(a.tool));
       const live = await new RunnerRepository(tx).liveEngines(spaceId, TaskEngine.liveSince(now));

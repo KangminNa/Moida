@@ -28,7 +28,7 @@
 | `approval/` | 결재(`Approval`) · 같이 하기(`HelpWait`) · 고를 안(`DecisionAsk`) · Moda가 정하는 승인(`ModaApprove`) |
 | `usage/` | 구독 사용률(`PlanUsage`) · 실행 비용(`RunUsage` · `AiPrice` · `RunCost`) |
 | `ai/` | AI 도구 로그인(`AiLogin`) · 엔진 목록(`engines.json`, `Engines`) · 웹 로그인 `ai_signin` |
-| `runner/` | 러너 상태 · 동시 일 수 · 에이전트 묶기 (`Runner`) |
+| `runner/` | 러너 상태 · 동시 일 수 (`Runner`). 러너는 서버 러너 · 코드 칸뿐이고 에이전트를 묶지 않는다 (R7, 2026-12-16) |
 | `output/` · `output-share/` | 결과물 올리기 · 내려받기 · 휴지통(`Output` · `OutputPolicy`) · 공유 링크(`OutputShare`) · 찾기의 결과물 몫(`OutputFindQuery`, 대화 몫은 `chat/`의 `ChatFindQuery`, platform `FindQuery`에 등록, 2026-12-12) |
 | `web/` | 주소 읽기 `read_url`(`WebQuery` · `WebReach`) · 링크 미리보기 |
 | `inbox/` | 나를 기다리는 것 (MCP `inbox`, 브라우저 확장의 배지, 읽기만) |
@@ -128,7 +128,7 @@ platform. 앱 · 커뮤니티를 묻던 platform `Lookups`(`app` · `task-rows` 
 - 작업 토큰은 저장하지 않는다 (`AgentActor.seal`). `RUN_TOKEN_SECONDS`는 상한이고 실제 끝은 임대다: AI CLI는 받은 토큰을 바꿔 끼울 수 없어 임대가 늘어도 끊기면 안 되고, 끝은 호출마다 `TaskQuery.isLive`가 본다
 - 작업 토큰은 `/mcp`에서만 Actor가 된다 (`ActorGuard`, 기기 토큰도 같다). REST에서 쓰면 호출마다 하는 작업 확인을 건너뛴다
 - 에이전트에게 `run`을 줄 수 없다. 러너만 일을 빌린다
-- 묶인 에이전트(`runner_id`)의 일은 그 러너만 빌린다. 다른 러너가 대신하지 않는다 (꺼져 있으면 기다린다). 칸에는 묶지 않는다. 묶인 에이전트의 칸 일(만들기 · 코드)은 칸이 빌린다 (`Agent.runsOn`, 2026-11-21)
+- 에이전트를 러너에 묶지 않는다 (R7, 2026-12-16: `agents.runner_id` · `Agent.runsOn` · 일의 `agent.bound`를 지웠다). 에이전트 만들기 · 고치기에 `runnerId`를 보내면 400. 어느 일을 어느 러너가 빌리는지는 칸인지(`sandbox`) · 서버 브라우저(`server`) · 로그인(`LeasePolicy`)만 가른다
 - 결재는 늘 주인에게 (검수 승인 · 대화로 앱 배포의 예외는 2026-12-05 S9에 앱과 함께 없앴다). 품질 · 비용 칸(검토 루프의 고치는 횟수)은 Moda가 승인 없이 바꾸고 알린다 (D1, 능력 효과 tune)
 - 진행 보고는 version을 올리지 않는다 (`saveLease`). 보고가 잦아도 주인의 취소가 막히면 안 된다. 같은 request_id로 다시 보낸 보고도 그 일을 맡았던 러너만 (`assertWorkedBy`)
 - 러너가 닿은 때(`RunnerRepository.seen`)도 version을 올리지 않는다: 러너가 자주 닿아도 주인의 켜기·끄기가 막히면 안 된다. `next_jobs` · `report_progress` · `ai_login` · `ai_signin`이 남긴다 (로그인하는 동안 러너는 `ai_signin`만 부른다). 일 받기를 끈 러너의 `next_jobs`는 빈 목록이다

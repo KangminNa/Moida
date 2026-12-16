@@ -4,9 +4,8 @@ import { after, before, beforeEach, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
 import { Database } from '../../platform';
 
-// 에이전트를 러너에 묶기 (2026-11-14): 묶인 에이전트의 일은 그 러너만 빌린다 (꺼져 있으면 기다린다).
-// 코드 러너 칸에는 묶지 않는다. 칸의 일(make · code)은 묶임과 상관없이 칸 러너가 빌린다 (2026-11-21, 같은 에이전트).
-// 대표는 묶인 에이전트를 안다 (bound).
+// 에이전트와 러너 (R7, 2026-12-16): 에이전트를 러너에 묶던 칸(2026-11-14)은 지웠다. 러너는 서버 안에만 있고
+// 에이전트의 일은 아무 러너나 빌린다. 모델 · 생각 강도는 일과 함께 러너에게 간다.
 
 // biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 여러 겹 읽는 시험 (모양은 assert가 본다)
 type Json = Record<string, any>;
@@ -14,7 +13,7 @@ type Json = Record<string, any>;
 let api: ApiClient;
 let owner: TestUser;
 let db: Database;
-/** 러너 둘 (run 권한 기기): 내 컴퓨터(mine)와 서버(server) */
+/** 러너 둘 (run 권한 기기) */
 const tokens: Record<string, string> = {};
 /** task.runners의 id */
 const runnerIds: Record<string, string> = {};
@@ -109,78 +108,30 @@ beforeEach(async () => {
     WHERE status IN ('queued', 'running', 'waiting')`;
 });
 
-describe('에이전트를 러너에 묶기', () => {
-  test('방문자 · write 기기는 묶지 못한다 (403)', async () => {
-    const a = await agent('남의');
-    const writer = {
-      authorization: `Bearer ${await api.writeDevice(owner, `pin-writer-${randomUUID().slice(0, 6)}`)}`,
-    };
-    for (const headers of [{}, writer]) {
-      const res = await api.request(
-        'PATCH',
-        `/api/agents/${a.id}`,
-        TestUser.visitor,
-        { version: a.version, runnerId: runnerIds.mine },
-        headers,
-      );
-      assert.equal(res.status, 403, res.text);
-    }
+describe('러너는 고르지 않는다 (R7, 2026-12-16)', () => {
+  test('runnerId를 보내면 만들기 · 고치기 모두 400', async () => {
+    const made = await api.request('POST', '/api/agents', owner, {
+      requestId: randomUUID(),
+      name: `옛 화면 ${randomUUID().slice(0, 6)}`,
+      tool: 'claude',
+      runnerId: runnerIds.mine,
+    });
+    assert.equal(made.status, 400, made.text);
+    const a = await agent('옛 화면');
+    assert.equal((await patch(a.id, { runnerId: runnerIds.mine })).status, 400);
+    assert.equal((await patch(a.id, { runnerId: null })).status, 400);
+    assert.equal('runnerId' in (await current(a.id)), false, '목록에도 없다');
   });
 
-  test('묶인 에이전트의 일은 그 러너만 빌린다. 풀면 아무 러너나', async () => {
-    const a = await agent('내 컴퓨터');
-    const pinned = ok(await patch(a.id, { runnerId: runnerIds.mine }));
-    assert.equal(pinned.runnerId, runnerIds.mine);
-    assert.equal(pinned.settingsRevision, a.settingsRevision + 1, '설정 판이 오른다');
-
+  test('에이전트의 일은 아무 러너나 빌린다. 러너에게 bound는 가지 않는다', async () => {
+    const a = await agent('아무 러너');
     const t = await task(a.id);
-    assert.deepEqual(await jobs(tokens.server as string), [], '다른 러너는 빌리지 않는다');
-    const mine = await jobs(tokens.mine as string);
-    assert.deepEqual(
-      mine.map((j) => j.task.id),
-      [t.id],
-    );
-
-    assert.equal(mine[0]?.agent.bound, true, '러너가 나눈 폴더를 여는 표시');
-
-    ok(await patch(a.id, { runnerId: null }));
-    const t2 = await task(a.id);
     const server = await jobs(tokens.server as string);
     assert.deepEqual(
       server.map((j) => j.task.id),
-      [t2.id],
+      [t.id],
     );
-    assert.equal(server[0]?.agent.bound, false);
-  });
-
-  test('만들 때 묶을 수 있고, 대표는 묶인 에이전트를 안다 (bound)', async () => {
-    const lead = ok(await api.get('/api/agents/lead', owner)).lead as Json;
-    const member = await agent('내 폴더', { runnerId: runnerIds.mine });
-    assert.equal(member.runnerId, runnerIds.mine);
-    await task(lead.id);
-    const [job] = await jobs(tokens.server as string);
-    assert.equal(job?.agent.id, lead.id, '대표의 일');
-    const seen = ((job?.team ?? []) as Json[]).find((m) => m.agent_id === member.id);
-    assert.equal(seen?.bound, true);
-  });
-
-  test('칸에는 묶지 않는다 (422). 없는 러너는 404', async () => {
-    const slot = await api.codeRunner('7');
-    await jobs(slot);
-    const { runners } = ok(await api.get('/api/runners', owner));
-    const sandbox = (runners as Json[]).find((r) => r.sandbox === true);
-    assert.ok(sandbox, '칸은 sandbox로 남는다');
-    assert.equal((runners as Json[]).find((r) => r.id === runnerIds.mine)?.sandbox, false);
-
-    const a = await agent('일반');
-    assert.equal((await patch(a.id, { runnerId: sandbox.id })).status, 422);
-    assert.equal((await patch(a.id, { runnerId: randomUUID() })).status, 404);
-    const bound = ok(await patch(a.id, { runnerId: runnerIds.mine }));
-    assert.equal(
-      bound.runnerId,
-      runnerIds.mine,
-      'code 권한이 있어도 묶인다 (모든 에이전트가 같은 권한)',
-    );
+    assert.equal('bound' in (server[0]?.agent ?? {}), false);
   });
 });
 

@@ -267,4 +267,4 @@
 - 자동화를 멈추거나 바꿔 달라면 get_settings kind: schedules에서 chat_id가 이 대화({{chat}})인 것을 찾아 propose_setting schedule edit로 제안합니다 (멈추기는 enabled: false).
 
 <!-- member -->
-- {{name}} (agent_id: {{id}}){{#role}}: {{role}}{{/role}} · 할 수 있는 일: {{kinds}}{{#tool}} · AI 도구: {{tool}}{{/tool}} · 쥔 일 {{open}}개 · 최근 7일 끝냄 {{done}} · 실패 {{failed}} · 고쳐 달라 · 반려 {{revised}}{{#score}} · 최근 30일 성적: {{score}}{{/score}}{{#engines}} · 엔진별 30일: {{engines}}{{/engines}}{{#connectors}} · 커넥터: {{connectors}}{{/connectors}}{{#paused}} (중지됨: 맡겨도 재개될 때까지 기다림){{/paused}}{{#bound}} · 정해진 컴퓨터에서 일함{{/bound}}
+- {{name}} (agent_id: {{id}}){{#role}}: {{role}}{{/role}} · 할 수 있는 일: {{kinds}}{{#tool}} · AI 도구: {{tool}}{{/tool}} · 쥔 일 {{open}}개 · 최근 7일 끝냄 {{done}} · 실패 {{failed}} · 고쳐 달라 · 반려 {{revised}}{{#score}} · 최근 30일 성적: {{score}}{{/score}}{{#engines}} · 엔진별 30일: {{engines}}{{/engines}}{{#connectors}} · 커넥터: {{connectors}}{{/connectors}}{{#paused}} (중지됨: 맡겨도 재개될 때까지 기다림){{/paused}}

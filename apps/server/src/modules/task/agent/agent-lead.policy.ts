@@ -47,11 +47,11 @@ export class AgentLead {
   ];
 
   /** 대표의 고치기: 고칠 수 있는 칸만, 러너에 묶지 않는다 (대화마다 도는 일이라 한 컴퓨터에 매이지 않게) */
-  static assertEdit(changes: Partial<Unchecked<AgentRow>>, runnerGiven: boolean): void {
+  static assertEdit(changes: Partial<Unchecked<AgentRow>>): void {
     const fixed = Object.keys(changes).filter((key) => !AgentLead.EDITABLE.includes(key));
-    if (fixed.length > 0 || runnerGiven)
+    if (fixed.length > 0)
       throw new RuleViolation(
-        `대표는 이름 · AI 도구 · 모델 · 생각 강도 · 한도 · 검토자 · 검토 회차 · 요청 예산 · 자동 모드만 바꿔요: ${[...fixed, ...(runnerGiven ? ['runner_id'] : [])].join(', ')}`,
+        `대표는 이름 · AI 도구 · 모델 · 생각 강도 · 한도 · 검토자 · 검토 회차 · 요청 예산 · 자동 모드만 바꿔요: ${fixed.join(', ')}`,
       );
   }
 
