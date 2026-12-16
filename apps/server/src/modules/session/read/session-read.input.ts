@@ -57,35 +57,42 @@ export class SessionOutlineInput extends BaseRequest {
   }
 }
 
-/** session_read { session_id, from_seq, to_seq?, roles? } */
+/** session_read { session_id, from_seq | from: "resume", to_seq?, roles? } */
 export class SessionReadInput extends BaseRequest {
   /** 한 번에 읽는 줄 수 */
   static readonly LINES_MAX = 200;
+  static readonly RESUME = 'resume';
 
   private constructor(
     readonly sessionId: string,
-    readonly fromSeq: number,
-    readonly toSeq: number,
+    /** null이면 이어 읽을 자리부터 (마지막 compact 요약 줄, 없으면 1, S1d) */
+    readonly fromSeq: number | null,
+    /** null이면 시작에서 200줄 */
+    readonly toSeq: number | null,
     readonly roles: readonly string[] | null,
   ) {
     super();
   }
 
+  /** 시작 줄이 정해진 뒤의 끝 줄 (200줄까지) */
+  endOf(from: number): number {
+    return Math.min(this.toSeq ?? Number.MAX_SAFE_INTEGER, from + SessionReadInput.LINES_MAX - 1);
+  }
+
   static fromTool(raw: unknown): SessionReadInput {
     return BaseRequest.read(raw, (f) => {
-      const from = f.integer('from_seq', 1, 10_000_000);
-      const to =
-        f.optionalInteger('to_seq', 1, 10_000_000) ?? from + SessionReadInput.LINES_MAX - 1;
-      if (to < from) f.reject('to_seq', 'from_seq보다 작아요');
+      const resume = f.optionalText('from', 20);
+      if (resume !== null && resume !== SessionReadInput.RESUME) f.reject('from', 'resume만 써요');
+      const from = f.optionalInteger('from_seq', 1, 10_000_000);
+      if ((from === null) === (resume === null))
+        f.reject('from_seq', 'from_seq와 from: "resume" 가운데 하나만 줘요');
+      const to = f.optionalInteger('to_seq', 1, 10_000_000);
+      if (to !== null && resume !== null) f.reject('to_seq', 'from: "resume"과 함께 쓰지 않아요');
+      if (to !== null && from !== null && to < from) f.reject('to_seq', 'from_seq보다 작아요');
       const roles = f.optionalTextList('roles', 5, 20);
       if (roles?.some((r) => !(LINE_ROLE as readonly string[]).includes(r)))
         f.reject('roles', LINE_ROLE.join(' · '));
-      return new SessionReadInput(
-        f.uuid('session_id'),
-        from,
-        Math.min(to, from + SessionReadInput.LINES_MAX - 1),
-        roles,
-      );
+      return new SessionReadInput(f.uuid('session_id'), from, to, roles);
     });
   }
 }

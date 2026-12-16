@@ -67,7 +67,7 @@ export class SessionOutlineTool extends BaseTool {
   }
 }
 
-/** session_read: 세션의 줄 범위 (200줄 · 6만 자까지, 나머지는 nextSeq부터) */
+/** session_read: 세션의 줄 범위 (200줄 · 6만 자까지, 나머지는 nextSeq부터). from: "resume"이면 마지막 compact 요약부터 */
 @Injectable()
 export class SessionReadTool extends BaseTool {
   readonly name = 'session_read';
@@ -77,10 +77,11 @@ export class SessionReadTool extends BaseTool {
     properties: {
       session_id: { type: 'string', format: 'uuid' },
       from_seq: { type: 'integer', minimum: 1 },
+      from: { type: 'string', enum: [SessionReadInput.RESUME] },
       to_seq: { type: 'integer', minimum: 1 },
       roles: { type: 'array', items: { type: 'string', enum: [...LINE_ROLE] }, maxItems: 5 },
     },
-    required: ['session_id', 'from_seq'],
+    required: ['session_id'],
   };
 
   constructor(private readonly query: SessionReadQuery) {

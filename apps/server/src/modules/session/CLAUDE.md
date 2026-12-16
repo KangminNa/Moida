@@ -3,7 +3,7 @@
 ## 하는 일
 기기가 올린 Claude Code · Codex 세션 파일의 원본과 정리본 (S1b, 2026-12-16, [docs/세션.md](../../../../../docs/세션.md)).
 원본은 바이트 자리로 이어 붙이기만 하고, 정리본은 서버가 원본에서 만든다 (파서 `@moida/transcript`, CLI와 같은 것).
-러너가 넣는 Moda 세션과 당겨 읽기 도구는 S1c(2026-12-16). 요약 카드(S1d) · 화면(S1f)은 아직 없다.
+러너가 넣는 Moda 세션과 당겨 읽기 도구는 S1c(2026-12-16), 규칙 카드 · 이어 읽기는 S1d(같은 날, AI 요약은 만들지 않는다). 화면(S1f)은 아직 없다.
 
 ## 소유 데이터
 스키마 `session`: sessions, raw_chunks(추가만), lines(원본에서 다시 만드는 사본), unknowns
@@ -17,6 +17,7 @@
   - 정리본 줄의 글은 `SensitivePolicy`로 비밀값을 지운 뒤 넣는다. 같은 `source_ref`는 한 번만
   - 부모(하위 에이전트 · 포크)는 같은 기기 · 도구에서 `source_id`로 찾고, 부모가 늦게 오면 `adoptChildren`이 잇는다
 - 당겨 읽기 (`read/`, S1c): `SessionReadQuery`(`find` · `outline` · `read`) · MCP `session_find` · `session_outline` · `session_read`(작업 토큰 `Actor.AGENT`만, `AgentActor.require`의 공간). `lines`만 읽는다. 찾기의 LIKE는 `\ % _`를 이스케이프한다
+  - 규칙 카드(S1d): `cardOf`가 첫 · 마지막 사람 말, 마지막 compact 요약의 앞, 바꾼 파일, `resumeSeq`(마지막 compact 요약 줄)를 줄에서 바로 뽑는다(색인 `lines_marks`). `session_read`의 `from: "resume"`은 그 자리부터
 - 다시 파싱 (`SessionReparseService`): 시작할 때 `parse_rev < SessionParsePolicy.REV`인 세션을 원본에서 다시 만든다. 원본 열기는 트랜잭션 밖, 갈아 끼우기는 잠근 뒤 `raw_bytes`가 그대로일 때만
 - 파일 청소: `session.raw_chunks.blob_hash`를 `BlobStore.registerUse`에 등록 (`SessionQuery.usedBlobs`)
 
