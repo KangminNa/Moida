@@ -69,6 +69,7 @@ export interface SessionRow {
   origin: SessionOrigin;
   chat_id: string | null;
   task_id: string | null;
+  given_title: string | null;
 }
 export type SessionNew = Partial<SessionRow> & Pick<SessionRow, 'id' | 'space_id' | 'device_id' | 'tool' | 'file_key' | 'parse_rev'>;
 

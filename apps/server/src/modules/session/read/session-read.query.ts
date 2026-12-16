@@ -31,7 +31,7 @@ export class SessionReadQuery extends BaseQuery {
     const sql = this.sql;
     const like = req.query === null ? null : `%${SessionReadQuery.escape(req.query)}%`;
     const rows = await sql<SessionHitRow[]>`
-      SELECT s.id, s.origin, s.tool, s.title, s.cwd, s.branch, s.started_at, s.last_at, s.line_count,
+      SELECT s.id, s.origin, s.tool, coalesce(s.given_title, s.title) AS title, s.cwd, s.branch, s.started_at, s.last_at, s.line_count,
              s.chat_id, s.parent_id, s.parent_kind,
              ${SessionReadQuery.signalsOf(sql)} AS signals,
              '[]'::jsonb AS hits, ${SessionReadQuery.cardOf(sql)} AS card
@@ -51,7 +51,7 @@ export class SessionReadQuery extends BaseQuery {
          ${
            like === null
              ? sql``
-             : sql`AND (s.title LIKE ${like} OR s.cwd LIKE ${like} OR s.branch LIKE ${like}
+             : sql`AND (s.given_title LIKE ${like} OR s.title LIKE ${like} OR s.cwd LIKE ${like} OR s.branch LIKE ${like}
                     OR EXISTS (SELECT 1 FROM session.lines l WHERE l.session_id = s.id AND l.text LIKE ${like}))`
          }
        ORDER BY s.last_at DESC NULLS LAST, s.id DESC
@@ -78,7 +78,7 @@ export class SessionReadQuery extends BaseQuery {
     const spaceId = AgentActor.require(actor).spaceId;
     const head = await this.headOf(spaceId, req.sessionId);
     const children = await this.sql<Pick<SessionRow, 'id' | 'parent_kind' | 'title'>[]>`
-      SELECT id, parent_kind, title FROM session.sessions
+      SELECT id, parent_kind, coalesce(given_title, title) AS title FROM session.sessions
        WHERE space_id = ${spaceId} AND parent_id = ${req.sessionId} ORDER BY started_at, id LIMIT 50`;
     const marks = await this.sql<Pick<LineRow, 'seq' | 'at' | 'role' | 'kind' | 'text'>[]>`
       SELECT seq, at, role, kind, left(regexp_replace(text, '\\s+', ' ', 'g'), ${SessionReadQuery.MARK_TEXT}) AS text
@@ -128,7 +128,7 @@ export class SessionReadQuery extends BaseQuery {
   /** 공간의 세션 하나 (없으면 404) */
   private async headOf(spaceId: string, sessionId: string): Promise<SessionHitRow> {
     const [row] = await this.sql<SessionHitRow[]>`
-      SELECT id, origin, tool, title, cwd, branch, started_at, last_at, line_count, chat_id,
+      SELECT id, origin, tool, coalesce(given_title, title) AS title, cwd, branch, started_at, last_at, line_count, chat_id,
              parent_id, parent_kind, ${SessionReadQuery.signalsOf(this.sql)} AS signals, '[]'::jsonb AS hits,
              ${SessionReadQuery.cardOf(this.sql)} AS card
         FROM session.sessions s WHERE space_id = ${spaceId} AND id = ${sessionId}`;

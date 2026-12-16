@@ -146,6 +146,38 @@ describe('session_push', () => {
     assert.deepEqual([row?.parse_rev > 0, row?.line_count], [true, 2]);
   });
 
+  test('바깥 제목: 조각과 함께 · 제목만 · 다시 파싱해도 남는다 (S1e)', async () => {
+    const db = api.service(Database);
+    const file = Buffer.from(`${say('u1', '첫 말', 'src-4')}\n`);
+    const first = await push(pusher, { ...chunk('t.jsonl', 0, file), title: '배포 정리' });
+    assert.equal(first.ok, true, JSON.stringify(first.body));
+    const id = String(first.body.sessionId);
+    const titleOf = async () =>
+      (await db.sql`SELECT given_title FROM session.sessions WHERE id = ${id}`)[0]?.given_title;
+    assert.equal(await titleOf(), '배포 정리');
+
+    const renamed = await push(pusher, {
+      request_id: randomUUID(),
+      tool: 'claude_code',
+      file_key: 't.jsonl',
+      from_byte: file.length,
+      title: '배포 스크립트 정리',
+    });
+    assert.equal(renamed.ok, true, JSON.stringify(renamed.body));
+    assert.deepEqual(
+      [renamed.body.sessionId, renamed.body.toByte, renamed.body.added, renamed.body.duplicate],
+      [id, file.length, 0, true],
+    );
+    assert.equal(await titleOf(), '배포 스크립트 정리');
+
+    const empty = await push(pusher, { ...chunk('t.jsonl', file.length, ''), data: '' });
+    assert.equal(empty.ok, false, '제목 없이 빈 조각은 400');
+
+    await db.sql`UPDATE session.sessions SET parse_rev = 0 WHERE id = ${id}`;
+    await api.service(SessionReparseService).reparseStale(new SystemActor());
+    assert.equal(await titleOf(), '배포 스크립트 정리');
+  });
+
   test('모르는 도구는 422', async () => {
     const res = await push(pusher, { ...chunk('d.jsonl', 0, 'x\n'), tool: 'cursor' });
     assert.equal(res.ok, false);

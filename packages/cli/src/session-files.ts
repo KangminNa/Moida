@@ -1,9 +1,10 @@
-import { createReadStream, existsSync, readdirSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, relative } from 'node:path';
 import { createInterface } from 'node:readline';
 import { createZstdDecompress } from 'node:zlib';
 import type { Tool } from '@moida/transcript';
+import { CliError } from './terminal';
 
 /** 세션 파일 하나 */
 export interface SessionFile {
@@ -20,10 +21,24 @@ export interface SessionFile {
 //   Codex:       $CODEX_HOME(쉼표로 여럿) 또는 ~/.codex 의 sessions/** · archived_sessions/** (.jsonl · .jsonl.zst)
 // 같은 Codex 파일이 sessions와 archived_sessions에 둘 다 있으면 sessions 쪽, 압축본과 둘 다 있으면 압축 안 한 쪽 (ccusage와 같은 판단)
 export class SessionFiles {
+  /** --tool의 값 → 도구 */
+  private static readonly TOOLS: Record<string, Tool> = { claude: 'claude_code', codex: 'codex' };
+  static readonly LABEL: Record<Tool, string> = { claude_code: 'Claude Code', codex: 'Codex' };
+
   constructor(
     private readonly env: NodeJS.ProcessEnv = process.env,
     private readonly home = homedir(),
   ) {}
+
+  /** 명령의 --tool · --since를 읽는다 */
+  static pick(tool: string | null, since: string | null): { tool?: Tool; since?: Date } {
+    const picked = tool === null ? undefined : SessionFiles.TOOLS[tool];
+    if (tool !== null && !picked) throw new CliError('--tool은 claude · codex 중 하나예요');
+    const date = since === null ? undefined : new Date(since);
+    if (date && Number.isNaN(date.getTime()))
+      throw new CliError('--since는 날짜로 (예: 2026-11-01)');
+    return { tool: picked, since: date };
+  }
 
   find(tool?: Tool, since?: Date): SessionFile[] {
     const files = [
@@ -33,6 +48,39 @@ export class SessionFiles {
     // mtime만 믿지 않는다: 하루 여유를 둔다 (복원한 파일은 mtime이 옛날일 수 있다)
     const floor = since ? since.getTime() - 86_400_000 : null;
     return files.filter((f) => floor === null || f.mtime.getTime() >= floor);
+  }
+
+  /**
+   * Codex가 세션 파일 밖에 두는 제목 (<CODEX_HOME>/session_index.jsonl의 { id, thread_name }, S1e).
+   * 줄이 쌓이기만 하는 파일이라 같은 id는 나중 줄이 이긴다. 깨진 줄 · 빈 제목은 넘긴다
+   */
+  codexTitles(): Map<string, string> {
+    const titles = new Map<string, string>();
+    for (const root of this.roots('CODEX_HOME', [join(this.home, '.codex')])) {
+      let text: string;
+      try {
+        text = readFileSync(join(root, 'session_index.jsonl'), 'utf8');
+      } catch {
+        continue;
+      }
+      for (const line of text.split('\n')) {
+        try {
+          const row = JSON.parse(line) as { id?: unknown; thread_name?: unknown };
+          const name = typeof row.thread_name === 'string' ? row.thread_name.trim() : '';
+          if (typeof row.id === 'string' && name) titles.set(row.id, name);
+        } catch {}
+      }
+    }
+    return titles;
+  }
+
+  /** Codex 세션 파일의 id (rollout-<시각>-<uuid>.jsonl의 uuid). 모르면 null */
+  static codexId(file: SessionFile): string | null {
+    return (
+      /([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\.jsonl$/.exec(
+        file.key,
+      )?.[1] ?? null
+    );
   }
 
   /** 한 줄씩 읽는다 (큰 파일도 메모리에 다 올리지 않는다) */

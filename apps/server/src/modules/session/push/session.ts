@@ -83,6 +83,11 @@ export class Session extends TableEntity<SessionRow, SessionNew> {
     return this.row.parse_rev < SessionParsePolicy.REV;
   }
 
+  /** 세션 파일 바깥에서 받은 제목 (S1e, Codex). 다시 파싱해도 남는다 */
+  name(title: string | null): void {
+    if (title !== null && title !== this.row.given_title) this.put('given_title', title);
+  }
+
   /**
    * 이 조각을 넣는 쪽이 세션의 출처와 맞는가: 기기의 세션에는 일 없이, Moda 세션에는 그 세션을 이어 가는 일과 함께 (S1c).
    * Moda 세션은 재개하면 여러 일에 걸쳐 자라서 마지막 일 · 대화를 적는다 (대화는 처음 것을 지운 적 없이 채우기만)
