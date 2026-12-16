@@ -17,6 +17,7 @@ export type SessionHitRow = Pick<
   | 'id'
   | 'origin'
   | 'tool'
+  | 'device_id'
   | 'title'
   | 'cwd'
   | 'branch'
@@ -27,13 +28,19 @@ export type SessionHitRow = Pick<
   | 'parent_id'
   | 'parent_kind'
 > & {
+  /** 목록의 순서 · 다음 쪽 자리 (마지막 때, 없으면 받은 때) */
+  sort_at: Date;
   signals: Record<string, number>;
   hits: Pick<LineRow, 'seq' | 'text'>[];
   card: SessionCard;
 };
 
 export class SessionFindView {
-  constructor(private readonly rows: readonly SessionHitRow[]) {}
+  constructor(
+    private readonly rows: readonly SessionHitRow[],
+    /** 다음 쪽 (화면, S1f). 도구는 쓰지 않는다 */
+    private readonly next: string | null = null,
+  ) {}
 
   toJSON() {
     return {
@@ -41,6 +48,7 @@ export class SessionFindView {
         id: r.id,
         origin: r.origin,
         tool: r.tool,
+        deviceId: r.device_id,
         title: r.title,
         cwd: r.cwd,
         branch: r.branch,
@@ -54,6 +62,7 @@ export class SessionFindView {
         hits: r.hits,
         card: r.card,
       })),
+      next: this.next,
     };
   }
 }

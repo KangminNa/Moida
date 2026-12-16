@@ -60,6 +60,31 @@ export class SessionRepository extends TableRepository<SessionRow, Session> {
        WHERE session_id = ${sessionId} ORDER BY from_byte`;
   }
 
+  /** 다시 잠글 조각을 앞에서부터 (키 바꾸기, S1f). after: 앞 묶음의 마지막 [세션 id, 자리] */
+  chunkPage(
+    after: readonly [string, number] | null,
+    limit: number,
+  ): Promise<readonly Pick<RawChunkRow, 'session_id' | 'from_byte' | 'blob_hash'>[]> {
+    return this.sql`
+      SELECT session_id, from_byte, blob_hash FROM session.raw_chunks
+       ${after === null ? this.sql`` : this.sql`WHERE (session_id, from_byte) > (${after[0]}::uuid, ${after[1]})`}
+       ORDER BY session_id, from_byte LIMIT ${limit}`;
+  }
+
+  /** 다시 잠근 조각의 파일을 바꾼다 (트리거가 blob_hash만 허락한다). 그사이 바뀌었으면 false */
+  async rekeyChunk(
+    sessionId: string,
+    fromByte: number,
+    oldHash: string,
+    newHash: string,
+  ): Promise<boolean> {
+    const rows = await this.sql`
+      UPDATE session.raw_chunks SET blob_hash = ${newHash}
+       WHERE session_id = ${sessionId} AND from_byte = ${fromByte} AND blob_hash = ${oldHash}
+      RETURNING 1`;
+    return rows.length > 0;
+  }
+
   /** 이 줄들 가운데 이미 넣은 자리 */
   async seenRefs(sessionId: string, refs: readonly string[]): Promise<ReadonlySet<string>> {
     if (refs.length === 0) return new Set();

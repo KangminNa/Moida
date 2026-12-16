@@ -1,0 +1,45 @@
+'use client';
+
+import { type ApiReply, api } from '../_lib/client-api';
+import { useLiveValue } from '../_lib/use-live';
+import type { SessionLines, SessionList, SessionOutline } from './types';
+
+// 세션 화면의 읽기 (S1f). 세션에는 변경 신호가 없어 처음과 다시 읽기에만 읽는다 (topics null)
+
+/** 목록: 거르기(q · tool · origin · device의 쿼리)로 pages쪽까지 이어 읽는다 */
+export function useSessionList(query: string, pages: () => number) {
+  return useLiveValue(`sessions:${query}`, () => readPages(query, pages()), null);
+}
+
+async function readPages(query: string, pages: number): Promise<ApiReply<SessionList>> {
+  const path = query ? `/api/sessions?${query}` : '/api/sessions';
+  const join = query ? '&' : '?';
+  let reply = await api<SessionList>('GET', path);
+  for (let i = 1; i < pages && reply.ok && reply.data.next; i++) {
+    const before: SessionList = reply.data;
+    const more = await api<SessionList>('GET', `${path}${join}cursor=${before.next}`);
+    reply = more.ok
+      ? { ok: true, data: { ...more.data, sessions: [...before.sessions, ...more.data.sessions] } }
+      : more;
+  }
+  return reply;
+}
+
+/** 세션 하나의 카드 · 하위 세션 · 목차 */
+export function useSessionOutline(id: string) {
+  return useLiveValue(
+    `session:${id}`,
+    () => api<SessionOutline>('GET', `/api/sessions/${id}`),
+    null,
+  );
+}
+
+/** 줄 200개: from은 줄 번호나 'resume'(이어 읽을 자리) */
+export function useSessionLines(id: string, from: number | 'resume') {
+  const q = from === 'resume' ? 'from=resume' : `from_seq=${from}`;
+  return useLiveValue(
+    `session-lines:${id}:${q}`,
+    () => api<SessionLines>('GET', `/api/sessions/${id}/lines?${q}`),
+    null,
+  );
+}

@@ -6485,3 +6485,62 @@ label.ghost.disabled {
   display: flex;
   padding: 4px;
 }
+
+/* 세션 (S1f): 카드 · 목차 · 정리본 줄. 신호 줄은 빨강 띠, 요약은 옅은 바탕, 사람 말은 굵게 */
+.session-card {
+  display: grid;
+  gap: 8px;
+  padding: 16px;
+  border-radius: var(--radius-card);
+  background: var(--raised);
+}
+
+.session-card p {
+  margin: 0;
+}
+
+.session-marks summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.session-lines {
+  display: grid;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.session-line {
+  display: grid;
+  gap: 2px;
+  padding: 8px 12px;
+  border-left: 3px solid transparent;
+}
+
+.session-line p {
+  margin: 0;
+  font-size: 0.875rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.session-line.user p {
+  font-weight: 600;
+}
+
+.session-line.tool p {
+  color: var(--muted);
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+}
+
+.session-line.summary {
+  background: var(--subtle);
+}
+
+.session-line.signal {
+  border-left-color: var(--danger);
+}

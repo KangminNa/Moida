@@ -1,9 +1,12 @@
 import { Logger, Module, type OnApplicationBootstrap, type OnModuleInit } from '@nestjs/common';
-import { BlobStore, SystemActor } from '../platform';
+import { BlobStore, SecretRotation, SystemActor } from '../platform';
 import { TaskModule } from '../task';
+import { SessionArchiveQuery } from './archive/session-archive.query';
 import { SessionQuery } from './push/session.query';
 import { SessionPushService } from './push/session-push.service';
 import { SessionReparseService } from './push/session-reparse.service';
+import { SessionResealService } from './push/session-reseal.service';
+import { SessionReadController } from './read/session-read.api';
 import { SessionReadQuery } from './read/session-read.query';
 import { SessionTools } from './session-tools';
 
@@ -11,10 +14,13 @@ import { SessionTools } from './session-tools';
 // 원본은 바이트 자리로 이어 붙이기만 하고(잠가서 파일 저장소에), 정리본은 서버가 원본에서 만든다 (파서 @moida/transcript)
 @Module({
   imports: [TaskModule],
+  controllers: [SessionReadController],
   providers: [
     SessionQuery,
     SessionPushService,
     SessionReparseService,
+    SessionResealService,
+    SessionArchiveQuery,
     SessionReadQuery,
     SessionTools,
     ...SessionTools.PROVIDERS,
@@ -28,12 +34,16 @@ export class SessionModule implements OnModuleInit, OnApplicationBootstrap {
     private readonly blobs: BlobStore,
     private readonly query: SessionQuery,
     private readonly reparse: SessionReparseService,
+    private readonly reseal: SessionResealService,
+    private readonly rotation: SecretRotation,
   ) {}
 
   onModuleInit(): void {
     this.blobs.registerUse(['session.raw_chunks.blob_hash'], (actor, hashes) =>
       this.query.usedBlobs(actor, hashes),
     );
+    // 서버 키를 바꾸면 원본 조각을 새 키로 다시 잠근다 (S1f, pnpm secret:rotate)
+    this.rotation.register('session.raw_chunks', (actor) => this.reseal.resealRaw(actor));
   }
 
   /** 파서의 판이 올랐으면 옛 판의 정리본을 다시 만든다 (시작을 막지 않는다) */

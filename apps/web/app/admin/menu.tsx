@@ -135,6 +135,7 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
       { href: '/admin/skills', name: '스킬', icon: 'puzzle', hint: '지시문 판' },
       { href: '/admin/profile', name: '나에 대한 기록', icon: 'user', hint: '선호 메모' },
       { href: '/admin/tasks', name: '작업 기록', icon: 'task', hint: '실행 기록' },
+      { href: '/admin/sessions', name: '세션', icon: 'chat', hint: 'Claude Code Codex Moda 세션' },
     ],
   },
   {

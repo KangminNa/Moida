@@ -891,6 +891,16 @@ describe('서버 키 교체', () => {
     assert.throws(() => finished.reseal(before.seal('x')), /풀 수 없어요/, '옛 키를 넣지 않음');
   });
 
+  test('바이트 다시 잠그기 (세션 원본, S1f): 옛 키면 지금 키로, 지금 키면 null, 안 풀리면 오류', () => {
+    const plain = Buffer.from('원본 조각');
+    const resealed = rotating.resealBytes(before.sealBytes(plain));
+    assert.ok(resealed);
+    assert.deepEqual(finished.openBytes(resealed), plain);
+    assert.equal(rotating.resealBytes(resealed), null, '두 번째는 건너뛴다');
+    const stranger = SecretBox.fromEnv({ MOIDA_SECRET_KEY: SecretBox.newKey() }).sealBytes(plain);
+    assert.throws(() => rotating.resealBytes(stranger), /풀 수 없어요/);
+  });
+
   test('값 만들기와 짧은 값 싸기는 지금 키만 쓴다 (설치 코드가 바뀌고, 이미 싼 값은 풀리지 않는다)', () => {
     assert.notDeepEqual(rotating.derive('install-code'), before.derive('install-code'));
     assert.deepEqual(rotating.derive('install-code'), finished.derive('install-code'));
