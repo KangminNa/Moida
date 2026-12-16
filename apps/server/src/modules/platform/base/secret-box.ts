@@ -158,14 +158,32 @@ export class SecretBox {
   /** sealBytes로 잠근 바이트를 지금 키, 안 되면 옛 키로 푼다. 어느 키로도 안 풀리면 오류 */
   openBytes(sealed: Buffer): Buffer {
     for (const key of [this.requireKey(), this.oldKey]) {
-      if (!key || sealed.length < 12 + 16) continue;
-      const decipher = createDecipheriv('aes-256-gcm', key, sealed.subarray(0, 12));
-      decipher.setAuthTag(sealed.subarray(-16));
-      try {
-        return Buffer.concat([decipher.update(sealed.subarray(12, -16)), decipher.final()]);
-      } catch {}
+      const plain = key ? SecretBox.tryOpenBytes(sealed, key) : null;
+      if (plain !== null) return plain;
     }
     throw new Error(SecretBox.CANNOT_OPEN);
+  }
+
+  /**
+   * sealBytes로 옛 키로 잠근 바이트를 지금 키로 다시 잠근다 (세션 원본 조각, S1f). 이미 지금 키면 null (다시 돌려도 안전하다).
+   * 어느 키로도 풀리지 않으면 오류
+   */
+  resealBytes(sealed: Buffer): Buffer | null {
+    if (SecretBox.tryOpenBytes(sealed, this.requireKey()) !== null) return null;
+    const plain = this.oldKey ? SecretBox.tryOpenBytes(sealed, this.oldKey) : null;
+    if (plain === null) throw new Error(SecretBox.CANNOT_OPEN);
+    return this.sealBytes(plain);
+  }
+
+  private static tryOpenBytes(sealed: Buffer, key: Buffer): Buffer | null {
+    if (sealed.length < 12 + 16) return null;
+    const decipher = createDecipheriv('aes-256-gcm', key, sealed.subarray(0, 12));
+    decipher.setAuthTag(sealed.subarray(-16));
+    try {
+      return Buffer.concat([decipher.update(sealed.subarray(12, -16)), decipher.final()]);
+    } catch {
+      return null;
+    }
   }
 
   private openWithOldKey(sealed: SealedSecret): string | null {

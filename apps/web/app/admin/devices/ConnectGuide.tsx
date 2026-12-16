@@ -81,6 +81,11 @@ export function ConnectGuide({
               Moida 저장소에서 실행. 스킬·검토자 넣기 → MCP 등록 → 브라우저 승인까지 한 번에. 다른
               회사 모델로 교차 검토하려면 끝에 <code>--review-with codex</code>
             </small>
+            <CopyLine text="pnpm moida session push" />
+            <small>
+              연결한 뒤 이 컴퓨터의 Claude Code 세션을 Moida로 옮긴다. 다시 실행하면 보낸 데부터
+              잇는다. 옮긴 세션은 설정 › 세션에서
+            </small>
             <Manual>
               <li>
                 저장소의 <code>skills/moida-team</code>를 <code>~/.claude/skills/</code>에 복사
@@ -100,6 +105,10 @@ export function ConnectGuide({
             <small>
               Moida 저장소에서 실행. 스킬·검토자 넣기 → MCP 등록 → 브라우저 승인까지 한 번에. 교차
               검토는 끝에 <code>--review-with claude</code>
+            </small>
+            <CopyLine text="pnpm moida session push --tool codex" />
+            <small>
+              연결한 뒤 이 컴퓨터의 Codex 세션을 Moida로 옮긴다. 옮긴 세션은 설정 › 세션에서
             </small>
             <Manual>
               <li>

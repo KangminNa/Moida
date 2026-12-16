@@ -286,11 +286,11 @@ describe('왕복: 내보내기 → 빈 Moida에 복원 → 다시 내보내기',
     assert.ok(zipOf(again).equals(zipOf(exported)), 'zip도 같다');
   });
 
-  test('보관 형식에는 맨 위 파일과 파일 몫만 있다', () => {
+  test('보관 형식에는 맨 위 파일과 파일 · 세션 몫만 있다', () => {
     assert.equal(
-      exported.some((f) => !/^drive\//.test(f.path) && f.path !== 'moida.json'),
+      exported.some((f) => !/^(drive|session)\//.test(f.path) && f.path !== 'moida.json'),
       false,
-      '세션 · wiki(2026-12-09) · 앱(2026-12-05) · 검색(2026-12-06) · 작업장(2026-12-16)은 보관 형식에 없다',
+      '옛 세션 · wiki(2026-12-09) · 앱(2026-12-05) · 검색(2026-12-06) · 작업장(2026-12-16)은 보관 형식에 없다',
     );
   });
 
