@@ -1,0 +1,479 @@
+// 허브 앱 화면 (docs/허브.md 8d장). core(AppBridge)가 보낸 상태를 그리고, 사람이 누른 것을 돌려보낸다.
+// 통로: Tauri가 있으면 이벤트 'hub'와 명령 'hub_send'(H1b), 없으면 개발용 preview 서버(SSE + POST).
+// 글은 모두 textContent로 넣는다 (페이지 · 스크립트에서 온 글이 섞인다)
+
+const OD = 'M38 23h4a9 9 0 0 1 0 18h-4z';
+const ICONS = {
+  browser:
+    '<circle cx="12" cy="12" r="8.5"/><path d="M3.5 12h17M12 3.5c2.5 2.6 3.5 5.4 3.5 8.5s-1 5.9-3.5 8.5c-2.5-2.6-3.5-5.4-3.5-8.5s1-5.9 3.5-8.5z"/>',
+  files:
+    '<path d="M3.5 7.5a2 2 0 0 1 2-2h4l2 2h7a2 2 0 0 1 2 2v7.5a2 2 0 0 1-2 2h-13a2 2 0 0 1-2-2z"/>',
+  shell:
+    '<rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="M7.5 10l2.5 2-2.5 2M12.5 14.5h4"/>',
+  desktop: '<rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M9 19.5h6M12 16v3.5"/>',
+  out: '<path d="M13.5 4.5h6v6M19.5 4.5l-8 8M17.5 13.5v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h4"/>',
+  check: '<path d="M5.5 12.5l4 4 9-9"/>',
+  x: '<path d="M7 7l10 10M17 7L7 17"/>',
+  pause: '<path d="M9 6.5v11M15 6.5v11"/>',
+  stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
+  lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
+};
+const HANDS = { browser: '브라우저', files: '파일', shell: '셸', desktop: '화면' };
+const OUTCOME = {
+  done: ['done', 'check'],
+  failed: ['fail', 'x'],
+  stopped: ['mute', 'stop'],
+  declined: ['fail', 'x'],
+};
+
+const state = {
+  status: null,
+  grants: [],
+  run: null,
+  today: [],
+  confirms: new Map(),
+  tab: '지금',
+  tick: null,
+};
+
+/** 요소 만들기: 속성(on* 함수는 이벤트)과 자식(글 · 요소) */
+function h(tag, attrs, ...kids) {
+  const el = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs ?? {})) {
+    if (v === null || v === undefined || v === false) continue;
+    if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
+    else if (k === 'class') el.className = v;
+    else el.setAttribute(k, v === true ? '' : String(v));
+  }
+  for (const kid of kids.flat())
+    if (kid !== null && kid !== undefined && kid !== false) el.append(kid);
+  return el;
+}
+
+/** 우리 아이콘만 (고정 문자열). 페이지 글은 여기 오지 않는다 */
+function icon(name, size = 18, width = 1.7) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  for (const [k, v] of Object.entries({
+    width: size,
+    height: size,
+    viewBox: '0 0 24 24',
+    fill: 'none',
+    stroke: 'currentColor',
+    'stroke-width': width,
+    'stroke-linecap': 'round',
+    'stroke-linejoin': 'round',
+    'aria-hidden': 'true',
+  }))
+    svg.setAttribute(k, String(v));
+  svg.innerHTML = ICONS[name] ?? '';
+  return svg;
+}
+
+function od(size, dot) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  for (const [k, v] of Object.entries({
+    width: size,
+    height: size,
+    viewBox: '0 0 64 64',
+    'aria-hidden': 'true',
+  }))
+    svg.setAttribute(k, String(v));
+  svg.innerHTML = `<circle cx="18" cy="32" r="9" fill="none" stroke="currentColor" stroke-width="3.5"/><circle cx="29" cy="32" r="3" fill="${dot}"/><path d="${OD}" fill="none" stroke="currentColor" stroke-width="3.5"/>`;
+  return svg;
+}
+
+const send = connect();
+
+function connect() {
+  const tauri = window.__TAURI__;
+  if (tauri?.event && tauri?.core) {
+    tauri.event.listen('hub', (e) => take(String(e.payload)));
+    return (msg) => tauri.core.invoke('hub_send', { line: JSON.stringify(msg) });
+  }
+  const token = new URLSearchParams(location.hash.slice(1)).get('t') ?? '';
+  const events = new EventSource(`/events?t=${encodeURIComponent(token)}`);
+  events.onmessage = (e) => take(e.data);
+  return (msg) =>
+    fetch('/send', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-hub-token': token },
+      body: JSON.stringify(msg),
+    });
+}
+
+function take(line) {
+  let msg;
+  try {
+    msg = JSON.parse(line);
+  } catch {
+    return;
+  }
+  if (msg.type === 'status') state.status = msg;
+  if (msg.type === 'grants') state.grants = Array.isArray(msg.grants) ? msg.grants : [];
+  if (msg.type === 'run') state.run = msg.run;
+  if (msg.type === 'today') state.today = Array.isArray(msg.items) ? msg.items : [];
+  if (msg.type === 'confirm') state.confirms.set(msg.id, msg);
+  if (msg.type === 'confirmDone') state.confirms.delete(msg.id);
+  render();
+}
+
+function openWeb() {
+  const web = state.status?.web;
+  if (typeof web === 'string' && /^https?:\/\//.test(web)) window.open(web, '_blank', 'noopener');
+}
+
+const two = (n) => String(n).padStart(2, '0');
+const clock = (iso) => {
+  const d = new Date(iso);
+  return `${two(d.getHours())}:${two(d.getMinutes())}`;
+};
+const minutes = (iso) => Math.max(0, Math.floor((Date.now() - Date.parse(iso)) / 60000));
+const secondsLeft = (iso) => Math.max(0, Math.ceil((Date.parse(iso) - Date.now()) / 1000));
+const image = (src, alt) =>
+  typeof src === 'string' && src.startsWith('data:image/jpeg;base64,')
+    ? h('img', { class: 'shot', src, alt })
+    : null;
+
+function header(confirm) {
+  const s = state.status;
+  const busy = Boolean(state.run || confirm);
+  let dot = 'ok';
+  let line = '연결됨 · 쉬는 중';
+  if (!s?.connected)
+    [dot, line] = s?.refused === 'login' ? ['bad', '다시 로그인 필요'] : ['', '연결 중…'];
+  else if (confirm) [dot, line] = ['on', '확인 기다리는 중'];
+  else if (s.paused) [dot, line] = ['', '멈춤'];
+  else if (state.run)
+    [dot, line] = ['on', `일하는 중 · ${Math.max(1, minutes(state.run.startedAt))}분째`];
+  return h(
+    'header',
+    { class: 'hd' },
+    h(
+      'div',
+      { class: busy ? 'face on' : 'face' },
+      od(22, busy ? 'rgba(255,255,255,.7)' : 'currentColor'),
+    ),
+    h(
+      'div',
+      { class: 'who' },
+      h('div', { class: 'name' }, s?.name ?? 'Moida 허브'),
+      h('div', { class: 'sub' }, h('span', { class: `dot ${dot}` }), line),
+    ),
+    s?.web
+      ? h(
+          'button',
+          {
+            class: 'icon-btn',
+            type: 'button',
+            'aria-label': '웹에서 열기',
+            title: '웹에서 열기',
+            onclick: openWeb,
+          },
+          icon('out', 17),
+        )
+      : null,
+  );
+}
+
+function confirmView(c) {
+  const total = 60;
+  const r = 15;
+  const len = 2 * Math.PI * r;
+  const ring = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  ring.setAttribute('width', '34');
+  ring.setAttribute('height', '34');
+  ring.setAttribute('viewBox', '0 0 34 34');
+  ring.innerHTML = `<circle cx="17" cy="17" r="${r}" fill="none" stroke="var(--line)" stroke-width="3"/><circle cx="17" cy="17" r="${r}" fill="none" stroke="var(--accent)" stroke-width="3" stroke-linecap="round" stroke-dasharray="${len.toFixed(1)}"/>`;
+  const arc = ring.lastChild;
+  const num = h('em', null);
+  const note = h('div', { class: 'note' });
+  // 1초마다 글과 링만 고친다 (다시 그리면 단추의 초점이 사라진다)
+  state.tick = () => {
+    const n = secondsLeft(c.deadline);
+    num.textContent = String(n);
+    note.textContent = `${n}초 뒤 막아요`;
+    arc.setAttribute('stroke-dashoffset', (len * (1 - Math.min(n, total) / total)).toFixed(1));
+  };
+  state.tick();
+  const answer = (ok) => () => {
+    state.confirms.delete(c.id);
+    send({ type: 'confirm', id: c.id, ok });
+    render();
+  };
+  const fields = Array.isArray(c.fields) ? c.fields.slice(0, 4) : [];
+  return [
+    h(
+      'div',
+      { class: 'body', role: 'alertdialog', 'aria-label': '확인' },
+      h(
+        'div',
+        { class: 'card' },
+        h(
+          'div',
+          { class: 'ask' },
+          h('div', { class: 'ring' }, ring, num),
+          h('div', null, h('div', { class: 'h2' }, String(c.title ?? '')), note),
+        ),
+        h(
+          'dl',
+          { class: 'kv' },
+          fields.flatMap((f) => [h('dt', null, String(f.label)), h('dd', null, String(f.value))]),
+        ),
+        image(c.shot, '지금 화면'),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'ft' },
+      h(
+        'button',
+        { class: 'btn soft', type: 'button', autofocus: true, onclick: answer(false) },
+        '막기',
+      ),
+      h('button', { class: 'btn accent', type: 'button', onclick: answer(true) }, '진행'),
+    ),
+  ];
+}
+
+function nowView() {
+  const run = state.run;
+  const s = state.status;
+  const top = run
+    ? (() => {
+        const steps = run.steps ?? [];
+        const doneCount = steps.filter((x) => x.state === 'done').length;
+        const at = Math.max(
+          0,
+          steps.findIndex((x) => x.state === 'now'),
+        );
+        const from = Math.max(0, Math.min(at - 2, steps.length - 6));
+        return h(
+          'div',
+          { class: 'card' },
+          h(
+            'div',
+            { class: 'top' },
+            h('div', { class: 'h2' }, run.goal),
+            h(
+              'div',
+              { class: 'count' },
+              `${Math.min(doneCount + 1, steps.length)} / ${steps.length}`,
+            ),
+          ),
+          h(
+            'div',
+            { class: 'bar' },
+            h('i', {
+              style: `width:${steps.length ? Math.round((doneCount / steps.length) * 100) : 0}%`,
+            }),
+          ),
+          image(run.shot, '하는 중인 화면'),
+          h(
+            'div',
+            { class: 'steps' },
+            steps
+              .slice(from, from + 6)
+              .map((x) =>
+                h(
+                  'div',
+                  { class: `step ${x.state}` },
+                  h(
+                    'b',
+                    null,
+                    x.state === 'done'
+                      ? icon('check', 12, 2.4)
+                      : x.state === 'fail'
+                        ? icon('x', 12, 2.4)
+                        : '',
+                  ),
+                  h('span', null, x.label),
+                ),
+              ),
+          ),
+        );
+      })()
+    : h(
+        'div',
+        { class: 'card idle' },
+        h('div', { class: 'big' }, od(32, 'var(--off)')),
+        h(
+          'div',
+          null,
+          h('div', { class: 'h2' }, s?.paused ? '멈춤' : '쉬는 중'),
+          h(
+            'div',
+            { class: 'note' },
+            s?.paused ? '다시 켜야 Moda가 맡겨요' : 'Moda가 부르면 여기서 보여요',
+          ),
+        ),
+      );
+  const today = state.today.slice(0, run ? 3 : 5);
+  const hands = new Map((s?.hands ?? []).map((x) => [x.hand, x.on]));
+  return [
+    h(
+      'div',
+      { class: 'body' },
+      top,
+      h('div', { class: 'lab' }, '오늘'),
+      today.length
+        ? today.map((t) => {
+            const [cls, ic] = OUTCOME[t.outcome] ?? OUTCOME.failed;
+            return h(
+              'div',
+              { class: 'row' },
+              h('span', { class: 't' }, clock(t.at)),
+              h('span', { class: 'g' }, t.goal),
+              h('span', { class: cls, title: t.outcome }, icon(ic, 16, 2)),
+            );
+          })
+        : h('div', { class: 'empty' }, '아직 없어요'),
+      // 일하는 중에는 창을 짧게: 손은 쉴 때만
+      !run && h('div', { class: 'lab' }, '손'),
+      !run &&
+        h(
+          'div',
+          { class: 'hands' },
+          Object.entries(HANDS).map(([k, label]) =>
+            h(
+              'div',
+              {
+                class: hands.get(k) ? 'hand on' : hands.has(k) ? 'hand has' : 'hand',
+                title: hands.has(k)
+                  ? hands.get(k)
+                    ? '권한 있음'
+                    : '권한 없음'
+                  : '이 컴퓨터에 없음',
+              },
+              icon(k),
+              label,
+            ),
+          ),
+        ),
+    ),
+    h(
+      'div',
+      { class: 'ft' },
+      run
+        ? h(
+            'button',
+            {
+              class: 'btn dark',
+              type: 'button',
+              onclick: () => send({ type: 'stop', scriptId: run.scriptId }),
+            },
+            icon('stop', 16, 2),
+            '멈추기',
+          )
+        : h(
+            'button',
+            {
+              class: 'btn soft',
+              type: 'button',
+              onclick: () => send({ type: 'pause', paused: !s?.paused }),
+            },
+            icon('pause', 16, 2),
+            s?.paused ? '다시 켜기' : '잠시 멈추기',
+          ),
+    ),
+  ];
+}
+
+function grantsView() {
+  const list = state.grants.map((g) =>
+    h(
+      'div',
+      { class: 'gl' },
+      h('div', { class: 'ico' }, icon(g.hand, 16)),
+      h(
+        'div',
+        { class: 'w' },
+        h('div', null, g.target || '(전체)'),
+        h('div', null, `${HANDS[g.hand] ?? g.hand}${g.localOff ? ' · 이 컴퓨터에서 끔' : ''}`),
+      ),
+      h(
+        'span',
+        { class: g.mode === 'write' ? 'chip' : 'chip r' },
+        g.mode === 'write' ? '쓰기' : '읽기',
+      ),
+      h('button', {
+        class: 'tg',
+        type: 'button',
+        role: 'switch',
+        'aria-checked': g.localOff ? 'false' : 'true',
+        'aria-label': `${g.target || HANDS[g.hand]} ${g.localOff ? '켜기는 웹에서' : '끄기'}`,
+        onclick: () => (g.localOff ? openWeb() : send({ type: 'grantOff', grantId: g.id })),
+      }),
+    ),
+  );
+  return [
+    h(
+      'div',
+      { class: 'body' },
+      h(
+        'div',
+        { class: 'card grants' },
+        list.length ? list : h('div', { class: 'empty' }, '받은 권한 없음'),
+      ),
+      h('div', { class: 'hint' }, icon('lock', 14), '비밀번호 칸은 늘 사람이 넣어요'),
+    ),
+    h(
+      'div',
+      { class: 'ft' },
+      h(
+        'button',
+        { class: 'btn soft', type: 'button', onclick: openWeb, disabled: !state.status?.web },
+        icon('out', 15),
+        '웹에서 권한 주기',
+      ),
+    ),
+  ];
+}
+
+function render() {
+  const app = document.getElementById('app');
+  const confirm = [...state.confirms.values()][0] ?? null;
+  const tabs = ['지금', '권한'];
+  state.tick = null;
+  const kids = [header(confirm)];
+  if (confirm) kids.push(...confirmView(confirm));
+  else {
+    kids.push(
+      h(
+        'div',
+        { class: 'tabs', role: 'tablist' },
+        tabs.map((t) =>
+          h(
+            'button',
+            {
+              class: 'tab',
+              type: 'button',
+              role: 'tab',
+              'aria-selected': state.tab === t ? 'true' : 'false',
+              onclick: () => {
+                state.tab = t;
+                render();
+              },
+            },
+            t,
+          ),
+        ),
+      ),
+    );
+    kids.push(...(state.tab === '권한' ? grantsView() : nowView()));
+  }
+  app.replaceChildren(...kids);
+}
+
+/** 창이 보이는 동안만 core가 화면을 찍는다 */
+function watch() {
+  send({ type: 'watch', open: document.visibilityState === 'visible' });
+}
+document.addEventListener('visibilitychange', watch);
+let beats = 0;
+setInterval(() => {
+  beats += 1;
+  if (state.tick) state.tick();
+  else if (state.run && beats % 15 === 0) render();
+}, 1000);
+render();
+watch();

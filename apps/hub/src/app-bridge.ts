@@ -1,0 +1,161 @@
+import { randomUUID } from 'node:crypto';
+import { createInterface } from 'node:readline';
+import type { Confirm, ConfirmQuestion } from './hands';
+import type { HubStatus } from './hub-link';
+import type { RunView, TodayItem } from './run-board';
+
+// 앱 화면(apps/hub/app)과 core 사이 (docs/허브.md 8d장). 메시지는 JSON 한 줄씩이고 통로는 둘이다:
+// 배포판은 Tauri가 core를 옆 프로세스로 띄워 표준 입출력으로, 개발은 `preview`가 127.0.0.1의 작은 서버로 (AppPreview).
+//   core → 앱: status · grants · run · today · confirm · confirmDone
+//   앱 → core: confirm{id, ok} · pause{paused} · grantOff{grantId} · stop{scriptId} · watch{open} · quit
+// 확인은 그 컴퓨터 화면에서 사람이 누른 것만 받는다. 답이 없으면 시간이 지나 막는다 (원칙 7)
+
+export interface AppCommands {
+  pause(paused: boolean): void;
+  grantOff(grantId: string): void;
+  stop(scriptId: string): void;
+  watch(open: boolean): void;
+  quit(): void;
+}
+
+export interface AppBridgeOptions {
+  /** 확인 창에 실을 지금 화면 (Hands.thumb) */
+  readonly thumb?: () => Promise<string | null>;
+  /** 웹의 이 컴퓨터 화면 주소 (hubId가 있을 때) */
+  readonly web?: (hubId: string) => string;
+  readonly confirmMs?: number;
+}
+
+type Message = Readonly<Record<string, unknown>> & { readonly type: string };
+type Sink = (line: string) => void;
+
+export class AppBridge implements Confirm {
+  static readonly CONFIRM_MS = 60_000;
+  /** 새로 붙은 화면에 다시 보낼 마지막 상태 (status · grants · run · today) */
+  private readonly latest = new Map<string, Message>();
+  private readonly open = new Map<string, { msg: Message; done: (ok: boolean) => void }>();
+  private readonly sinks = new Set<Sink>();
+
+  constructor(private readonly options: AppBridgeOptions = {}) {}
+
+  /** 화면 하나를 붙인다: 지금 상태를 먼저 보내고 그 뒤로 바뀌는 것을. 돌려준 함수로 뗀다 */
+  attach(sink: Sink): () => void {
+    for (const msg of this.latest.values()) sink(AppBridge.line(msg));
+    for (const { msg } of this.open.values()) sink(AppBridge.line(msg));
+    this.sinks.add(sink);
+    return () => this.sinks.delete(sink);
+  }
+
+  /** 표준 입출력 통로 (Tauri) */
+  stdio(input: NodeJS.ReadableStream, output: NodeJS.WritableStream, commands: AppCommands): void {
+    this.attach((line) => output.write(line));
+    createInterface({ input }).on('line', (line) => this.receive(line, commands));
+  }
+
+  status(s: HubStatus): void {
+    const web = s.hubId && this.options.web ? this.options.web(s.hubId) : null;
+    const on = (hand: string) => s.grants.some((g) => g.hand === hand && !g.localOff);
+    this.post({
+      type: 'status',
+      name: s.name,
+      connected: s.connected,
+      paused: s.paused,
+      refused: s.refused,
+      hubId: s.hubId,
+      web,
+      hands: s.hands.map((hand) => ({ hand, on: on(hand) })),
+    });
+    this.post({ type: 'grants', grants: s.grants.map((g) => ({ ...g })) });
+  }
+
+  run(run: RunView | null): void {
+    this.post({ type: 'run', run });
+  }
+
+  today(items: readonly TodayItem[]): void {
+    this.post({ type: 'today', items });
+  }
+
+  async ask(q: ConfirmQuestion): Promise<boolean> {
+    const id = randomUUID();
+    const ms = this.options.confirmMs ?? AppBridge.CONFIRM_MS;
+    const shot = await this.shot();
+    const fields = [
+      ...(q.target ? [{ label: '대상', value: q.target }] : []),
+      { label: '일', value: q.goal.slice(0, 120) },
+    ];
+    const msg: Message = {
+      type: 'confirm',
+      id,
+      title: q.what,
+      fields,
+      shot,
+      deadline: new Date(Date.now() + ms).toISOString(),
+    };
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => this.settle(id, false), ms);
+      this.open.set(id, {
+        msg,
+        done: (ok) => {
+          clearTimeout(timer);
+          resolve(ok);
+        },
+      });
+      this.send(msg);
+    });
+  }
+
+  /** 앱 화면이 보낸 한 줄. 모양이 틀리면 버린다 */
+  receive(line: string, commands: AppCommands): void {
+    let msg: Record<string, unknown>;
+    try {
+      msg = JSON.parse(line);
+    } catch {
+      return;
+    }
+    if (typeof msg !== 'object' || msg === null) return;
+    const str = (k: string) => (typeof msg[k] === 'string' ? (msg[k] as string) : null);
+    const bool = (k: string) => (typeof msg[k] === 'boolean' ? (msg[k] as boolean) : null);
+    const id = str('id');
+    const grantId = str('grantId');
+    const scriptId = str('scriptId');
+    const paused = bool('paused');
+    const open = bool('open');
+    if (msg.type === 'confirm' && id) this.settle(id, msg.ok === true);
+    if (msg.type === 'pause' && paused !== null) commands.pause(paused);
+    if (msg.type === 'grantOff' && grantId) commands.grantOff(grantId);
+    if (msg.type === 'stop' && scriptId) commands.stop(scriptId);
+    if (msg.type === 'watch' && open !== null) commands.watch(open);
+    if (msg.type === 'quit') commands.quit();
+  }
+
+  private settle(id: string, ok: boolean): void {
+    const pending = this.open.get(id);
+    if (!pending) return;
+    this.open.delete(id);
+    pending.done(ok);
+    this.send({ type: 'confirmDone', id, ok });
+  }
+
+  private async shot(): Promise<string | null> {
+    const thumb = this.options.thumb;
+    if (!thumb) return null;
+    const late = new Promise<null>((r) => setTimeout(() => r(null), 2000).unref?.());
+    return Promise.race([thumb().catch(() => null), late]);
+  }
+
+  /** 마지막 상태로 기억하고 보낸다 */
+  private post(msg: Message): void {
+    this.latest.set(msg.type, msg);
+    this.send(msg);
+  }
+
+  private send(msg: Message): void {
+    const line = AppBridge.line(msg);
+    for (const sink of this.sinks) sink(line);
+  }
+
+  private static line(msg: Message): string {
+    return `${JSON.stringify(msg)}\n`;
+  }
+}

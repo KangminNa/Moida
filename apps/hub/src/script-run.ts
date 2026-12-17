@@ -2,6 +2,7 @@ import { type Confirm, DANGEROUS, HandError, type HandFailCode, type Hands } fro
 import type { ExactStep, L2 } from './l2';
 import type { Denial, Permits } from './permits';
 import { brief, type Emit, type EndStatus, type ScriptSpec, type StepSpec } from './script';
+import { StepLabel } from './step-label';
 
 // 스크립트 하나를 돈다 (docs/허브.md 1 · 2 · 5 · 6장). exact 단계는 모델 없이(L1) 바로 하고 expect를 OS 상태로 본다.
 // 맞지 않으면 retries만큼 다시, 그래도 아니면 L2, 그래도 아니면 Moda에게 묻는다(escalate → reply).
@@ -201,13 +202,14 @@ export class ScriptRun {
     const target = verb.target(args);
     const denial = this.deps.permits().deny(this.script.scope, step.hand, target, verb.mode);
     if (denial) throw new StepFail(denial, `${step.hand} ${target ?? '(전체)'} ${verb.mode}`);
-    if (verb.confirm(args) || DANGEROUS.test(step.verb)) {
-      const ok = await this.deps.confirm.ask({
-        hand: step.hand,
-        verb: step.verb,
-        summary: `${this.script.goal} · ${step.hand}.${step.verb} ${target ?? ''}`.trim(),
-      });
+    const ask = async (what: string): Promise<boolean> => {
+      const q = { hand: step.hand, verb: step.verb, what, target, goal: this.script.goal };
+      const ok = await this.deps.confirm.ask(q);
       this.live();
+      return ok;
+    };
+    if (verb.confirm(args) || DANGEROUS.test(step.verb)) {
+      const ok = await ask(StepLabel.exact(step));
       if (!ok) throw new StepFail('declined', `${step.hand}.${step.verb}를 거절했어요`);
     }
     const scope = this.script.scope;
@@ -215,15 +217,7 @@ export class ScriptRun {
       const out = await verb.run(args, {
         signal: this.abort.signal,
         allows: (to) => this.deps.permits().deny(scope, step.hand, to, 'read') === null,
-        ask: async (what) => {
-          const ok = await this.deps.confirm.ask({
-            hand: step.hand,
-            verb: step.verb,
-            summary: `${this.script.goal} · ${what}`.slice(0, 300),
-          });
-          this.live();
-          return ok;
-        },
+        ask: (what) => ask(what.slice(0, 200)),
       });
       this.live();
       if (out !== undefined) this.outputs.push(out);

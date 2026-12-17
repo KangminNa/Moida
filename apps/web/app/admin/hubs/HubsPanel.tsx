@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import type { HubList } from '../../_hub/types';
 import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
@@ -22,6 +22,15 @@ export function HubsPanel() {
     return () => clearInterval(timer);
   }, [reread]);
   const error = action.problem ?? hubs.error;
+  // 허브 앱의 "웹에서 열기"는 ?hub=<id>로 온다: 그 컴퓨터를 보이는 자리로
+  const [focus, setFocus] = useState<string | null>(null);
+  const loaded = hubs.data !== null;
+  useEffect(() => {
+    const id = new URLSearchParams(window.location.search).get('hub');
+    if (!id || !loaded) return;
+    setFocus(id);
+    document.getElementById(`hub-${id}`)?.scrollIntoView({ block: 'start' });
+  }, [loaded]);
 
   return (
     <>
@@ -39,7 +48,7 @@ export function HubsPanel() {
       ) : (
         <ul className="list" aria-label="컴퓨터 목록">
           {hubs.data.hubs.map((hub) => (
-            <li key={hub.id}>
+            <li key={hub.id} id={`hub-${hub.id}`} aria-current={focus === hub.id || undefined}>
               <HubCard hub={hub} action={action} reload={reread} />
             </li>
           ))}

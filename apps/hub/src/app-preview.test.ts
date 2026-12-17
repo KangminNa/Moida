@@ -1,0 +1,158 @@
+import assert from 'node:assert/strict';
+import { request } from 'node:http';
+import { after, before, test } from 'node:test';
+import { chromium } from 'playwright-core';
+import { AppBridge, type AppCommands } from './app-bridge';
+import { AppPreview } from './app-preview';
+import { BrowserSession } from './browser/browser-session';
+import type { HubStatus } from './hub-link';
+
+// 개발용 앱 화면 서버: 막는 것(Host · 토큰 · Origin)은 http로, 그리는 것 · 누르는 것은 진짜 Chromium으로.
+// 브라우저가 없는 곳에서는 화면 시험만 건너뛴다
+
+const exe = BrowserSession.find(process.env.MOIDA_HUB_BROWSER ?? '/opt/pw-browsers/chromium');
+const log: string[] = [];
+const commands: AppCommands = {
+  pause: (p) => log.push(`pause:${p}`),
+  grantOff: (id) => log.push(`grantOff:${id}`),
+  stop: (id) => log.push(`stop:${id}`),
+  watch: (open) => log.push(`watch:${open}`),
+  quit: () => log.push('quit'),
+};
+const GRANT = '0193e000-0000-7000-8000-0000000000a1';
+const STATUS: HubStatus = {
+  name: '회사 노트북',
+  connected: true,
+  hubId: '0193e000-0000-7000-8000-0000000000cc',
+  paused: false,
+  running: 1,
+  refused: null,
+  hands: ['browser'],
+  grants: [{ id: GRANT, hand: 'browser', target: 'mail.corp.com', mode: 'write', localOff: false }],
+};
+let bridge: AppBridge;
+let app: AppPreview;
+let url = '';
+
+before(async () => {
+  bridge = new AppBridge({ web: (id) => `https://moida.test/admin/hubs?hub=${id}` });
+  app = new AppPreview(bridge, commands);
+  url = await app.listen();
+});
+after(() => app.close());
+
+function call(
+  path: string,
+  init: { method?: string; headers?: Record<string, string>; body?: string } = {},
+): Promise<number> {
+  const u = new URL(path, app.origin);
+  return new Promise((resolve, reject) => {
+    const req = request(
+      {
+        host: u.hostname,
+        port: u.port,
+        path: u.pathname + u.search,
+        method: init.method ?? 'GET',
+        headers: init.headers,
+      },
+      (res) => {
+        res.resume();
+        resolve(res.statusCode ?? 0);
+        res.destroy();
+      },
+    );
+    req.on('error', reject);
+    req.end(init.body);
+  });
+}
+
+const json = { 'content-type': 'application/json' };
+
+test('막는 것: 다른 Host · 토큰 없는 사건 · 토큰이나 Origin이 틀린 보내기', async () => {
+  assert.equal(await call('/'), 200);
+  assert.equal(await call('/', { headers: { host: 'evil.test' } }), 403);
+  assert.equal(await call('/events?t=wrong'), 403);
+  assert.equal(await call('/secret.txt'), 404);
+  const body = '{"type":"quit"}';
+  assert.equal(
+    await call('/send', { method: 'POST', headers: { ...json, origin: app.origin }, body }),
+    403,
+  );
+  assert.equal(
+    await call('/send', {
+      method: 'POST',
+      headers: { ...json, origin: 'http://evil.test', 'x-hub-token': app.token },
+      body,
+    }),
+    403,
+  );
+  assert.equal(
+    await call('/send', {
+      method: 'POST',
+      headers: { origin: app.origin, 'x-hub-token': app.token },
+      body,
+    }),
+    415,
+  );
+  assert.ok(!log.includes('quit'));
+  assert.equal(
+    await call('/send', {
+      method: 'POST',
+      headers: { ...json, origin: app.origin, 'x-hub-token': app.token },
+      body: '{"type":"pause","paused":true}',
+    }),
+    204,
+  );
+  assert.ok(log.includes('pause:true'));
+});
+
+test('화면: 일하는 중 → 확인 막기 → 권한 끄기', { skip: !exe }, async () => {
+  const browser = await chromium.launch({ executablePath: exe?.executablePath });
+  try {
+    const page = await browser.newPage({ viewport: { width: 400, height: 760 } });
+    bridge.status(STATUS);
+    bridge.run({
+      scriptId: 's1',
+      goal: '경비 보고 보내기',
+      startedAt: new Date().toISOString(),
+      steps: [
+        { label: 'mail.corp.com 열기', state: 'done' },
+        { label: "'보내기' 누르기", state: 'now' },
+      ],
+      shot: null,
+    });
+    bridge.today([{ at: new Date().toISOString(), goal: '영수증 정리', outcome: 'done' }]);
+    await page.goto(url);
+    await page.getByText('경비 보고 보내기').waitFor();
+    await page.getByText('일하는 중', { exact: false }).first().waitFor();
+    assert.ok(await page.getByText('영수증 정리').isVisible());
+
+    const answer = bridge.ask({
+      hand: 'browser',
+      verb: 'press',
+      what: '"보내기" 누르기',
+      target: 'mail.corp.com',
+      goal: '경비 보고 보내기',
+    });
+    await page.getByRole('alertdialog').waitFor();
+    assert.ok(await page.getByText('"보내기" 누르기').isVisible());
+    await page.getByRole('button', { name: '막기' }).click();
+    assert.equal(await answer, false);
+    await page.getByRole('alertdialog').waitFor({ state: 'detached' });
+
+    await page.getByRole('tab', { name: '권한' }).click();
+    await page.getByRole('switch').click();
+    await page.waitForFunction(() => true);
+    for (let i = 0; i < 20 && !log.includes(`grantOff:${GRANT}`); i++)
+      await page.waitForTimeout(50);
+    assert.ok(log.includes(`grantOff:${GRANT}`));
+
+    await page.getByRole('tab', { name: '지금' }).click();
+    await page.getByRole('button', { name: '멈추기' }).click();
+    for (let i = 0; i < 20 && !log.includes('stop:s1'); i++) await page.waitForTimeout(50);
+    assert.ok(log.includes('stop:s1'));
+    assert.ok(log.includes('watch:true'));
+  } finally {
+    await browser.close();
+  }
+});

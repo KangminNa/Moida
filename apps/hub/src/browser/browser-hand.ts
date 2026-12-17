@@ -21,6 +21,8 @@ type Args = Readonly<Record<string, unknown>>;
 const TREE_MAX = 8000;
 const TEXT_MAX = 8000;
 const SHOT_MAX = 96_000;
+/** 앱 화면의 작은 그림 (일하는 중 · 확인) */
+const THUMB_MAX = 48_000;
 
 export class BrowserHand implements HandDriver {
   readonly name = 'browser' as const;
@@ -93,7 +95,7 @@ export class BrowserHand implements HandDriver {
       press: write(async (page, args, ctx) => {
         const target = await this.tree.target(page, args);
         const name = await BrowserTree.nameOf(target);
-        if (DANGEROUS_NAME.test(name) && !(await ctx.ask(`누르기 "${name}"`)))
+        if (DANGEROUS_NAME.test(name) && !(await ctx.ask(`"${name}" 누르기`)))
           throw new HandError('declined', `"${name}"를 거절했어요`);
         const before = page.url();
         await target.click();
@@ -150,6 +152,20 @@ export class BrowserHand implements HandDriver {
     return `${head}\n${tree}`;
   }
 
+  /** 지금 탭의 보이는 부분, 질을 낮춰 가며 48KB 안으로. 띄운 창이 없으면 null */
+  async thumb(): Promise<string | null> {
+    const page = this.session.peek();
+    if (!page) return null;
+    for (const quality of [40, 25, 12]) {
+      const image = await page
+        .screenshot({ type: 'jpeg', quality, scale: 'css', timeout: 2000 })
+        .catch(() => null);
+      if (!image) return null;
+      if (image.length <= THUMB_MAX) return `data:image/jpeg;base64,${image.toString('base64')}`;
+    }
+    return null;
+  }
+
   settle(): void {
     this.session.release();
     this.lastGlance = '';
@@ -184,7 +200,7 @@ export class BrowserHand implements HandDriver {
   private async enter(page: Page, target: Locator, ctx: VerbContext): Promise<unknown> {
     const submits = await BrowserTree.formSubmits(target);
     const risky = submits.find((s) => DANGEROUS_NAME.test(s));
-    if (risky && !(await ctx.ask(`폼 제출 "${risky}"`)))
+    if (risky && !(await ctx.ask(`"${risky}" 제출`)))
       throw new HandError('declined', `"${risky}" 제출을 거절했어요`);
     const before = page.url();
     await page.keyboard.press('Enter');

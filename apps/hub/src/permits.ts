@@ -47,6 +47,11 @@ export class Permits {
     return ok ? null : 'no_grant';
   }
 
+  /** 받은 권한 (앱 화면의 권한 탭) */
+  get list(): readonly Grant[] {
+    return this.grants;
+  }
+
   /** 이 컴퓨터에서 끈 권한 (사람이 허브 화면에서 끔 → grant.off) */
   has(grantId: string): boolean {
     return this.grants.some((g) => g.id === grantId);

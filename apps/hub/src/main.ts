@@ -1,16 +1,19 @@
 import { homedir, hostname } from 'node:os';
 import { join } from 'node:path';
+import { AppBridge, type AppCommands } from './app-bridge';
+import { AppPreview } from './app-preview';
 import { BrowserHand } from './browser/browser-hand';
 import { BrowserSession } from './browser/browser-session';
 import { Hands } from './hands';
 import { HubLink } from './hub-link';
 import { HubLogin } from './hub-login';
 import { ClaudeL2, type L2, NO_L2 } from './l2';
-import { ShellBridge } from './shell-bridge';
+import { RunBoard } from './run-board';
 
-// 허브 core의 시작점. 셸(Tauri)이 옆 프로세스로 띄운다.
+// 허브 core의 시작점. 허브 앱(Tauri)이 옆 프로세스로 띄운다.
 //   login <블로그 주소>: 브라우저로 허브 기기를 승인받아 열쇠 파일에 둔다 (scope hub)
-//   (인자 없음): 열쇠 파일로 서버에 붙는다. 열쇠는 연결할 때마다 끝나 가면 새로 받는다
+//   (인자 없음): 열쇠 파일로 서버에 붙는다. 앱 화면과는 표준 입출력으로 (AppBridge)
+//   preview: 위와 같이 붙고, 앱 화면을 127.0.0.1의 개발용 서버로 연다 (Tauri 없이, AppPreview)
 // 환경 변수: MOIDA_HUB_HOME (열쇠 파일의 폴더, 기본 ~/.moida) · MOIDA_HUB_NAME (없으면 컴퓨터 이름)
 //   MOIDA_HUB_L2 (claude 모델 이름, 기본 haiku, off면 L2 없이 exact 단계만)
 //   개발용: MOIDA_HUB_SERVER · MOIDA_HUB_TOKEN을 주면 열쇠 파일 대신 그 토큰으로
@@ -41,10 +44,10 @@ if (process.argv[2] === 'login') {
       },
     );
 } else {
-  run();
+  run(process.argv[2] === 'preview');
 }
 
-function run(): void {
+function run(preview: boolean): void {
   const saved = login.read();
   const server = process.env.MOIDA_HUB_SERVER ?? saved?.site;
   const token = process.env.MOIDA_HUB_TOKEN ?? (saved ? () => login.token() : undefined);
@@ -54,9 +57,17 @@ function run(): void {
   }
   const pick = BrowserSession.find();
   const browser = pick ? new BrowserSession(pick) : null;
-  const bridge = new ShellBridge(process.stdin, process.stdout);
   const model = process.env.MOIDA_HUB_L2 ?? 'haiku';
   let link: HubLink | null = null;
+  const hands = new Hands(browser ? [new BrowserHand(browser)] : []);
+  const bridge = new AppBridge({
+    thumb: () => hands.thumb(),
+    web: (hubId) => `${server.replace(/\/+$/, '')}/admin/hubs?hub=${hubId}`,
+  });
+  const board = new RunBoard({
+    thumb: () => hands.thumb(),
+    changed: (what) => (what === 'run' ? bridge.run(board.run) : bridge.today(board.today)),
+  });
   const l2: L2 = model === 'off' ? NO_L2 : new ClaudeL2(model, 'claude', () => link?.l2Changed());
   if (l2 instanceof ClaudeL2) l2.start();
 
@@ -71,20 +82,31 @@ function run(): void {
       arch: process.arch,
       appVersion: '0.1.0',
     },
-    hands: new Hands(browser ? [new BrowserHand(browser)] : []),
+    hands,
     l2,
     confirm: bridge,
     onStatus: (status) => bridge.status(status),
+    observer: board,
   });
-  bridge.listen({
+  const commands: AppCommands = {
     pause: (paused) => link?.pause(paused),
     grantOff: (grantId) => link?.grantOff(grantId),
+    stop: (scriptId) => link?.stopRun(scriptId),
+    watch: (open) => board.watch(open),
     quit: () => {
       link?.close();
       void browser?.close();
       if (l2 instanceof ClaudeL2) l2.stop();
       setTimeout(() => process.exit(0), 200);
     },
-  });
+  };
+  if (preview) {
+    const app = new AppPreview(bridge, commands);
+    void app.listen(Number(process.env.MOIDA_HUB_PREVIEW_PORT ?? 0)).then((url) => {
+      console.error(`앱 화면: ${url}`);
+    });
+  } else {
+    bridge.stdio(process.stdin, process.stdout, commands);
+  }
   link.connect();
 }

@@ -1,6 +1,6 @@
 import type { Hand, Mode } from './permits';
 
-// 손: 브라우저 · 파일 · 셸 · 데스크톱 (H2~H4에서 하나씩 붙인다. H1은 약속만).
+// 손: 브라우저 · 파일 · 셸(터미널) · 데스크톱 (H2~H4에서 하나씩 붙인다. H1은 약속만).
 // 손은 모델 없이 움직이고(L1), 동작마다 권한 모드 · 대상 · 확인이 필요한지를 스스로 밝힌다.
 // expect는 손이 OS 상태로 본다 (주소 · 글 · 파일 · 사건, DeskDive: 모델 없이 µs~ms)
 
@@ -69,15 +69,25 @@ export interface HandDriver {
   glance(signal: AbortSignal): Promise<string>;
   /** 스크립트가 끝났다: 동작 중에 건 범위 지킴을 푼다 (그 뒤는 사람이 쓰는 창) */
   settle?(): void;
+  /** 앱 화면에 보일 지금 화면 (JPEG data URL, 48KB까지). 없으면 null */
+  thumb?(): Promise<string | null>;
 }
 
-/** 사람에게 묻는 창 (허브 셸이 띄운다). 시간이 지나면 false: 거절 (원칙 7) */
+/**
+ * 확인 하나. what은 손이 화면에서 본 것(단추 이름 · 폼 제출) 또는 동작의 한 줄,
+ * target은 사이트 · 경로, goal은 Moda가 쓴 스크립트의 목표. L2의 말은 싣지 않는다
+ */
+export interface ConfirmQuestion {
+  readonly hand: Hand;
+  readonly verb: string;
+  readonly what: string;
+  readonly target: string | null;
+  readonly goal: string;
+}
+
+/** 사람에게 묻는 창 (허브 앱 화면이 띄운다). 시간이 지나면 false: 거절 (원칙 7) */
 export interface Confirm {
-  ask(question: {
-    readonly hand: Hand;
-    readonly verb: string;
-    readonly summary: string;
-  }): Promise<boolean>;
+  ask(question: ConfirmQuestion): Promise<boolean>;
 }
 
 /** 확인 창이 없으면 늘 거절 (core만 돌 때) */
@@ -129,6 +139,15 @@ export class Hands {
       if (d && (await d.matches(cond, signal))) return true;
     }
     return false;
+  }
+
+  /** 앱 화면에 보일 지금 화면: 그림을 낼 수 있는 첫 손 */
+  async thumb(): Promise<string | null> {
+    for (const d of this.drivers.values()) {
+      const image = await d.thumb?.().catch(() => null);
+      if (image) return image;
+    }
+    return null;
   }
 
   /** 스크립트가 끝났다 */
