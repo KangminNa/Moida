@@ -25,6 +25,31 @@ jobs:
       # 알려진 취약점(높음 이상)이 있는 패키지를 쓰면 실패. 고치는 법: 그 패키지를 올리거나 pnpm-workspace.yaml의 overrides
       - run: pnpm audit --audit-level high
 
+  hub-tauri:
+    name: 허브 앱 껍데기 (cargo check)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: apps/hub/tauri -> target
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev
+      - run: pnpm install --frozen-lockfile
+      # tauri-build는 실을 core(dist) · Node가 있어야 확인을 끝낸다
+      - run: pnpm --filter @moida/hub build:core
+      - run: node apps/hub/scripts/fetch-node.mjs x86_64-unknown-linux-gnu
+      - run: cargo check --locked
+        working-directory: apps/hub/tauri
+
   migrations:
     name: DB · 테스트 (마이그레이션 왕복, 모듈 경계, 서버 테스트)
     runs-on: ubuntu-latest

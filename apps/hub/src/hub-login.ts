@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { createHash, randomBytes } from 'node:crypto';
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { dirname } from 'node:path';
@@ -165,6 +165,11 @@ export class HubLogin {
         typeof token.refresh_token === 'string' ? token.refresh_token : base.refreshToken,
       expiresAt: new Date(now + Number(token.expires_in ?? 3600) * 1000).toISOString(),
     };
+  }
+
+  /** 로그아웃: 열쇠 파일을 지운다 (서버의 기기는 웹에서 지운다). 없으면 그대로 */
+  forget(): void {
+    rmSync(this.file, { force: true });
   }
 
   /** 다른 사람이 읽지 못하게 (0600), 반쯤 쓴 파일이 남지 않게 옮겨 쓴다 */

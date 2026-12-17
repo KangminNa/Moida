@@ -522,3 +522,23 @@ button:focus-visible,
   color: var(--faint);
   padding: 10px 2px;
 }
+.login .field {
+  width: 100%;
+  height: 40px;
+  margin-top: 12px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--ink);
+  font: inherit;
+}
+.login .field:focus {
+  outline: 2px solid var(--accent);
+}
+.note.bad {
+  color: var(--danger);
+}
+.btn:disabled {
+  opacity: 0.55;
+}

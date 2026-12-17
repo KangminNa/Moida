@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { PassThrough } from 'node:stream';
 import { test } from 'node:test';
 import { AppBridge, type AppCommands } from './app-bridge';
 import type { HubStatus } from './hub-link';
@@ -29,6 +30,8 @@ function commands(log: string[]): AppCommands {
     stop: (id) => log.push(`stop:${id}`),
     watch: (open) => log.push(`watch:${open}`),
     quit: () => log.push('quit'),
+    login: (site) => log.push(`login:${site}`),
+    logout: () => log.push('logout'),
   };
 }
 
@@ -64,6 +67,39 @@ test('화면이 보낸 명령을 고른 모양만 받는다', () => {
   bridge.receive('null', c);
   bridge.receive('{"type":"quit"}', c);
   assert.deepEqual(log, ['pause:true', 'grantOff:g1', 'stop:s1', 'watch:false', 'quit']);
+});
+
+test('로그인: 블로그 주소는 http(s) · 300자까지만, 상태는 새 화면에도', () => {
+  const bridge = new AppBridge();
+  const log: string[] = [];
+  const c = commands(log);
+  bridge.receive('{"type":"login","site":"https://moida.test"}', c);
+  bridge.receive('{"type":"login","site":"file:///etc/passwd"}', c);
+  bridge.receive('{"type":"login","site":"javascript:alert(1)"}', c);
+  bridge.receive(JSON.stringify({ type: 'login', site: `https://${'a'.repeat(300)}.test` }), c);
+  bridge.receive('{"type":"login"}', c);
+  bridge.receive('{"type":"logout"}', c);
+  assert.deepEqual(log, ['login:https://moida.test', 'logout']);
+
+  bridge.login('needed', null, `실패 ${'x'.repeat(400)}`);
+  const got: string[] = [];
+  bridge.attach((l) => got.push(l));
+  const login = read(got).find((m) => m.type === 'login');
+  assert.equal(login?.state, 'needed');
+  assert.equal(String(login?.error).length, 200);
+});
+
+test('stdio: 화면이 hello를 보내면 지금 상태를 다시 보낸다', async () => {
+  const bridge = new AppBridge();
+  const input = new PassThrough();
+  const output = new PassThrough();
+  const got: string[] = [];
+  output.on('data', (b: Buffer) => got.push(...b.toString().split('\n').filter(Boolean)));
+  bridge.login('needed');
+  bridge.stdio(input, output, commands([]));
+  input.write('{"type":"hello"}\n');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(read(got).filter((m) => m.type === 'login').length, 2);
 });
 
 test('확인: 화면에 대상 · 일 · 그림을 싣고, 누른 답을 돌려준다', async () => {

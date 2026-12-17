@@ -1,0 +1,48 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Moida Hub",
+  "mainBinaryName": "moida-hub",
+  "version": "../package.json",
+  "identifier": "kr.ai.moida.hub",
+  "build": {
+    "frontendDist": "../app",
+    "beforeBuildCommand": "node scripts/build-core.mjs"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [
+      {
+        "label": "main",
+        "title": "Moida 허브",
+        "width": 380,
+        "height": 640,
+        "resizable": false,
+        "maximizable": false,
+        "visible": false,
+        "center": true
+      }
+    ],
+    "security": {
+      "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis", "msi", "app", "dmg", "deb", "appimage"],
+    "icon": [
+      "icons/32x32.png",
+      "icons/128x128.png",
+      "icons/128x128@2x.png",
+      "icons/icon.icns",
+      "icons/icon.ico",
+      "icons/icon.png"
+    ],
+    "externalBin": ["binaries/moida-hub-node"],
+    "resources": { "../dist/": "core/" },
+    "category": "Productivity",
+    "shortDescription": "Moida 허브",
+    "longDescription": "이 컴퓨터를 Moida 서버의 허브로 붙인다. Moda 에이전트가 맡긴 브라우저 · 파일 · 셸 일을 사람이 준 권한 안에서 한다.",
+    "license": "AGPL-3.0-only",
+    "macOS": { "minimumSystemVersion": "11.0" }
+  }
+}
