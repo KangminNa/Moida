@@ -62,6 +62,12 @@ export { SealedSecret, SecretBox } from './base/secret-box';
 export { SecretRotation } from './base/secret-rotation';
 export { Redaction, SensitivePolicy } from './base/sensitive-policy';
 export { ShareLink } from './base/share-link';
+export {
+  type SocketChannel,
+  SocketGate,
+  type SocketLink,
+  type UpgradeActors,
+} from './base/socket-gate';
 export * as TableColumns from './base/table-columns';
 export { type ColumnRules, TableEntity, type TableRow, type Unchecked } from './base/table-entity';
 export { type How, type RowOf, Rule, type Where } from './base/table-query';

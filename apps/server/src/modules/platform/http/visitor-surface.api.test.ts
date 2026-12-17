@@ -100,6 +100,11 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/tool-texts/:tool': 403,
   'GET /api/tool-texts/:tool/revisions/:revision': 403,
   'GET /api/library': 403,
+  // 허브 (H1): 관리자 · Moda만
+  'GET /api/hubs': 403,
+  'GET /api/hubs/:id': 403,
+  'GET /api/hubs/:id/scripts': 403,
+  'GET /api/hub-scripts/:id': 403,
   'GET /api/link-preview': 400,
   'GET /api/link-preview/image': 400,
   'GET /api/security/events': 403,

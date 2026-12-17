@@ -1,6 +1,6 @@
 // 테스트: 개발 DB와 섞이지 않게 테스트 전용 DB(moida_test)를 매번 새로 만들고, 마이그레이션한 뒤
 // 서버·플러그인 테스트(단위 + API)를 돌린다. Docker의 db만 있으면 된다.
-// 연결 명령(packages/cli) · 세션 파서(packages/transcript) 테스트는 DB가 필요 없어 이 컴퓨터에서 바로 돌린다. 러너는 단위 테스트와, 전용 DB로 실제 서버와 붙는 통합 테스트까지.
+// 연결 명령(packages/cli) · 세션 파서(packages/transcript) · 허브 core(apps/hub) 테스트는 DB가 필요 없어 이 컴퓨터에서 바로 돌린다. 러너는 단위 테스트와, 전용 DB로 실제 서버와 붙는 통합 테스트까지.
 // 브라우저 확장(apps/extension)은 단위 테스트와, Playwright · Chromium이 있으면 확장을 올린 브라우저 시험까지 (없으면 건너뛴다).
 //
 //   pnpm test                   전부
@@ -72,6 +72,8 @@ execFileSync('pnpm', ['--filter', '@moida/transcript', 'test', ...extra], {
   cwd: root,
   stdio: 'inherit',
 });
+// 허브 core (프로토콜 · 권한 · 스크립트 실행 · 연결, 가짜 손 · 가짜 소켓 · 가짜 claude로)
+execFileSync('pnpm', ['--filter', '@moida/hub', 'test', ...extra], { cwd: root, stdio: 'inherit' });
 // 웹은 화면 밖의 순수한 규칙만 단위 테스트한다 (돌아갈 주소 등, Node의 타입 지우기로 그대로)
 execFileSync('pnpm', ['--filter', '@moida/web', 'test', ...extra], { cwd: root, stdio: 'inherit' });
 execFileSync('pnpm', ['--filter', '@moida/extension', 'test', ...extra], {

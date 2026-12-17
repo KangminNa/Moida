@@ -1,0 +1,263 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { type Confirm, type HandDriver, Hands, NO_CONFIRM } from './hands';
+import { type L2, type L2Answer, NO_L2 } from './l2';
+import { type Grant, Permits } from './permits';
+import type { ScriptSpec, StepSpec } from './script';
+import { ScriptRun } from './script-run';
+
+// 가짜 브라우저 손: open(read) · click(write) · send(write, 확인). 주소를 바꾸고 기대는 주소로 본다
+
+class FakeBrowser implements HandDriver {
+  readonly name = 'browser' as const;
+  url = 'about:blank';
+  ran: string[] = [];
+  /** open이 처음 몇 번은 주소를 바꾸지 못한다 */
+  failOpens = 0;
+  readonly verbs = {
+    open: {
+      mode: 'read' as const,
+      target: (a: Readonly<Record<string, unknown>>) => String(a.url),
+      confirm: () => false,
+      run: async (a: Readonly<Record<string, unknown>>) => {
+        this.ran.push(`open ${a.url}`);
+        if (this.failOpens > 0) this.failOpens -= 1;
+        else this.url = String(a.url);
+        return { title: 'ok' };
+      },
+    },
+    click: {
+      mode: 'write' as const,
+      target: (a: Readonly<Record<string, unknown>>) => String(a.go ?? 'https://mail.example.com'),
+      confirm: () => false,
+      run: async (a: Readonly<Record<string, unknown>>) => {
+        this.ran.push(`click ${a.ref}`);
+        if (a.go) this.url = String(a.go);
+        return undefined;
+      },
+    },
+    send: {
+      mode: 'write' as const,
+      target: () => 'https://mail.example.com',
+      confirm: () => true,
+      run: async () => {
+        this.ran.push('send');
+        return undefined;
+      },
+    },
+  };
+  async matches(cond: { url?: string }): Promise<boolean> {
+    return cond.url === undefined || this.url.includes(cond.url);
+  }
+  async glance(): Promise<string> {
+    return `url=${this.url}`;
+  }
+}
+
+class FakeL2 implements L2 {
+  readonly ready = true;
+  readonly model = 'fake';
+  asked: string[] = [];
+  constructor(private readonly answers: L2Answer[]) {}
+  async next(ask: { task: string }): Promise<L2Answer> {
+    this.asked.push(ask.task);
+    return this.answers.shift() ?? { steps: [], done: false, stuck: '모르겠어요' };
+  }
+}
+
+const write = (target = ''): Grant => ({
+  id: '0193e000-0000-7000-8000-000000000001',
+  hand: 'browser',
+  target,
+  mode: 'write',
+  localOff: false,
+});
+
+function setup(
+  steps: StepSpec[],
+  opts: { l2?: L2; confirm?: Confirm; grants?: Grant[]; dryRun?: boolean; seconds?: number } = {},
+) {
+  const browser = new FakeBrowser();
+  const events: { kind: string; data: Record<string, unknown>; result?: unknown }[] = [];
+  const script: ScriptSpec = {
+    goal: '메일 읽기',
+    scope: { hands: ['browser'], sites: ['mail.example.com'] },
+    steps,
+    limits: { seconds: opts.seconds ?? 10, retries: 1, l2_turns: 3 },
+  };
+  const permits = new Permits(false, opts.grants ?? [write('example.com')]);
+  const run = new ScriptRun('s1', script, opts.dryRun ?? false, {
+    hands: new Hands([browser]),
+    l2: opts.l2 ?? NO_L2,
+    confirm: opts.confirm ?? NO_CONFIRM,
+    permits: () => permits,
+    emit: (kind, data, result) => events.push({ kind, data: { ...data }, result }),
+  });
+  const end = () => events.find((e) => e.kind === 'script.end');
+  return { browser, events, run, end };
+}
+
+const open = (url: string): StepSpec => ({
+  kind: 'exact',
+  hand: 'browser',
+  verb: 'open',
+  args: { url },
+  expect: { url: 'mail.example.com' },
+});
+
+test('exact 단계는 모델 없이 바로, 결과는 script.end에', async () => {
+  const { run, browser, end, events } = setup([open('https://mail.example.com')]);
+  assert.equal(await run.run(), 'done');
+  assert.deepEqual(browser.ran, ['open https://mail.example.com']);
+  assert.deepEqual(
+    events.map((e) => e.kind),
+    ['step.start', 'step.done', 'script.end'],
+  );
+  assert.deepEqual(end()?.result, { outputs: [{ title: 'ok' }] });
+});
+
+test('기대가 맞지 않으면 retries만큼 다시', async () => {
+  const { run, browser } = setup([open('https://mail.example.com')]);
+  browser.failOpens = 1;
+  assert.equal(await run.run(), 'done');
+  assert.equal(browser.ran.length, 2);
+});
+
+test('다시 해도 아니면 L2가 풀고, L2도 없으면 Moda에게 묻는다', async () => {
+  const l2 = new FakeL2([
+    {
+      steps: [
+        { hand: 'browser', verb: 'click', args: { ref: '#1', go: 'https://mail.example.com' } },
+      ],
+      done: true,
+      stuck: null,
+    },
+  ]);
+  const a = setup([open('https://mail.example.com')], { l2 });
+  a.browser.failOpens = 5;
+  assert.equal(await a.run.run(), 'done');
+  assert.equal(l2.asked.length, 1);
+  assert.equal(a.events.filter((e) => e.kind === 'l2.turn').length, 1);
+
+  const b = setup([open('https://mail.example.com')]);
+  b.browser.failOpens = 5;
+  const done = b.run.run();
+  await waitFor(() => b.run.asking);
+  assert.equal(b.events.at(-1)?.kind, 'escalate');
+  b.run.reply([
+    {
+      kind: 'exact',
+      hand: 'browser',
+      verb: 'click',
+      args: { ref: '#2', go: 'https://mail.example.com/x' },
+    },
+  ]);
+  assert.equal(await done, 'done');
+  assert.equal(b.browser.url, 'https://mail.example.com/x');
+});
+
+test('intent 단계는 L2가 명령을 내고 core가 권한을 본다', async () => {
+  const l2 = new FakeL2([
+    {
+      steps: [{ hand: 'browser', verb: 'open', args: { url: 'https://bank.example.org' } }],
+      done: true,
+      stuck: null,
+    },
+  ]);
+  const { run, browser, end } = setup([{ kind: 'intent', text: '편지함을 연다' }], { l2 });
+  assert.equal(await run.run(), 'failed');
+  assert.deepEqual(browser.ran, []);
+  assert.match(String(end()?.data.summary), /권한이 없어요/);
+});
+
+test('보내기는 그 컴퓨터의 사람이 누를 때만, 아니면 거절로 멈춘다', async () => {
+  const send: StepSpec = { kind: 'exact', hand: 'browser', verb: 'send' };
+  const steps = [open('https://mail.example.com'), send];
+  const no = setup(steps);
+  assert.equal(await no.run.run(), 'stopped');
+  assert.ok(!no.browser.ran.includes('send'));
+
+  const asked: string[] = [];
+  const yes = setup(steps, {
+    confirm: {
+      ask: async (q) => {
+        asked.push(q.verb);
+        return true;
+      },
+    },
+  });
+  assert.equal(await yes.run.run(), 'done');
+  assert.deepEqual(asked, ['send']);
+  assert.ok(yes.browser.ran.includes('send'));
+});
+
+test('미리 보기는 손을 대지 않고 할 일 · 권한만, read 권한이면 된다', async () => {
+  const read: Grant = { ...write('example.com'), mode: 'read' };
+  const { run, browser, end } = setup(
+    [
+      open('https://mail.example.com'),
+      { kind: 'exact', hand: 'browser', verb: 'send' },
+      { kind: 'intent', text: '답장' },
+    ],
+    { dryRun: true, grants: [read] },
+  );
+  assert.equal(await run.run(), 'done');
+  assert.deepEqual(browser.ran, []);
+  const plan = (end()?.result as { plan: Record<string, unknown>[] } | undefined)?.plan ?? [];
+  assert.equal(plan.length, 3);
+  assert.equal(plan[0]?.allowed, true);
+  assert.equal(plan[1]?.allowed, false);
+  assert.equal(plan[1]?.confirm, true);
+  assert.deepEqual(plan[2], { intent: '답장' });
+});
+
+test('멈추면 물음을 기다리던 스크립트도 stopped로 끝난다', async () => {
+  const { run, browser, end } = setup([open('https://mail.example.com')]);
+  browser.failOpens = 5;
+  const done = run.run();
+  await waitFor(() => run.asking);
+  run.stop('관리자가 멈췄어요');
+  assert.equal(await done, 'stopped');
+  assert.equal(end()?.data.summary, '관리자가 멈췄어요');
+});
+
+test('시간을 넘기면 failed', async () => {
+  const slow: HandDriver = {
+    name: 'browser',
+    verbs: {
+      wait: {
+        mode: 'read',
+        target: () => 'mail.example.com',
+        confirm: () => false,
+        run: (_a, signal) => new Promise((resolve) => signal.addEventListener('abort', resolve)),
+      },
+    },
+    matches: async () => true,
+    glance: async () => '',
+  };
+  const events: string[] = [];
+  const run = new ScriptRun(
+    's2',
+    {
+      goal: '기다리기',
+      scope: { hands: ['browser'] },
+      steps: [{ kind: 'exact', hand: 'browser', verb: 'wait' }],
+      limits: { seconds: 0.05, retries: 0, l2_turns: 0 },
+    },
+    false,
+    {
+      hands: new Hands([slow]),
+      l2: NO_L2,
+      confirm: NO_CONFIRM,
+      permits: () => new Permits(false, [write()]),
+      emit: (kind, data) => events.push(`${kind}:${data.summary ?? ''}`),
+    },
+  );
+  assert.equal(await run.run(), 'failed');
+  assert.ok(events.includes('script.end:시간을 넘겼어요'));
+});
+
+async function waitFor(ok: () => boolean): Promise<void> {
+  for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 5));
+  assert.ok(ok(), '기다린 상태가 오지 않았어요');
+}

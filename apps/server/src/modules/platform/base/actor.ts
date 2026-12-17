@@ -46,6 +46,11 @@ export abstract class Actor {
    * 올리기만 한다: 모은 세션을 읽는 권한이 아니다
    */
   static readonly SESSIONS = 'sessions';
+  /**
+   * 기기: 허브 앱 (H1, docs/허브.md). 웹소켓 /api/hub로 붙어 Moda의 스크립트를 받고 사건을 올린다.
+   * 허브 앱이 OAuth scope=hub로만 받고 주인이 주거나 넓히지 못한다 (함께 두는 것은 sessions뿐, DB CHECK devices_hub_only)
+   */
+  static readonly HUB = 'hub';
   /** 작업 토큰을 가진 에이전트만의 자격 (request_approval). 기기에 줄 수 있는 권한이 아니다 */
   static readonly AGENT = 'agent';
   /**

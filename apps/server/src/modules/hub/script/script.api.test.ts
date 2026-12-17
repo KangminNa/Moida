@@ -1,0 +1,234 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, describe, test } from 'node:test';
+import { ApiClient, type ApiResult, TestUser } from '../../../testing/api-client';
+import { TestHub } from '../../../testing/hub-app';
+
+// 허브에 맡기기 (H1 2026-12-17, docs/허브.md 5장): Moda(작업 토큰)가 hub_run으로 스크립트를 보내고,
+// 서버는 먼저 permission → offline → paused → l2_unavailable를 거른다. dry_run(미리 보기)은 read 권한으로 된다.
+// 허브가 알린 사건으로 상태가 바뀌고, 끝 결과는 서버 메모리에 10분. 물으면(escalate) hub_reply로 이어 간다.
+// 관리자는 최근 것 · 하나의 사건을 보고 멈출 수 있다
+
+// biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 읽는 테스트 (모양은 assert가 본다)
+type Json = Record<string, any>;
+
+let api: ApiClient;
+let owner: TestUser;
+let runToken: string;
+let hub: TestHub;
+let hubId: string;
+let hubToken: string;
+
+function ok(res: ApiResult, status = 200): Json {
+  assert.equal(res.status, status, res.text);
+  return res.json();
+}
+
+async function tool(token: string, name: string, args: Json): Promise<{ ok: boolean; body: Json }> {
+  const res = await api.mcp(token, 'tools/call', { name, arguments: args });
+  const json = res.json();
+  if (json.error) return { ok: false, body: { text: JSON.stringify(json.error) } };
+  const result = json.result as {
+    isError?: boolean;
+    structuredContent?: Json;
+    content: { text: string }[];
+  };
+  assert.ok(result, res.text);
+  if (result.isError) return { ok: false, body: { text: result.content[0]?.text ?? '' } };
+  return { ok: true, body: result.structuredContent ?? {} };
+}
+
+async function lease(token: string, chat: string): Promise<Json> {
+  for (let round = 0; round < 20; round++) {
+    const { body } = await tool(token, 'next_jobs', {
+      wait_seconds: 0,
+      limit: 10,
+      tools: ['claude'],
+    });
+    const jobs = (body.jobs ?? []) as Json[];
+    const mine = jobs.find((j) => j.task.payload?.chat?.chatId === chat);
+    if (mine) return mine;
+    if (jobs.length === 0) break;
+  }
+  throw new Error('빌린 일이 없다');
+}
+
+const plan = (more: Json = {}) => ({
+  goal: '메일함 열기',
+  scope: { hands: ['browser'], sites: ['mail.google.com'] },
+  steps: [
+    { kind: 'exact', hand: 'browser', verb: 'open', args: { url: 'https://mail.google.com' } },
+  ],
+  ...more,
+});
+
+const run = (args: Json) =>
+  tool(runToken, 'hub_run', { hub_id: hubId, request_id: randomUUID(), wait_seconds: 0, ...args });
+
+before(async () => {
+  api = await ApiClient.start();
+  owner = await api.signIn();
+  await api.useSiteUrl(owner);
+  ok(
+    await api.request('PUT', '/api/ai/claude/token', owner, {
+      token: `sk-ant-oat01-${randomUUID()}`,
+    }),
+  );
+  const runner = (await api.runnerDevice(owner, 'hub-runner')).token;
+  const chat = ok(
+    await api.request('POST', '/api/chats', owner, {
+      requestId: randomUUID(),
+      message: '메일 정리',
+    }),
+    201,
+  );
+  runToken = String((await lease(runner, String(chat.id))).run_token);
+  hubToken = await TestHub.device(api, owner, 'script 노트북');
+  hub = await TestHub.ready(api, hubToken, { name: '맡기는 노트북' });
+  const { hubs } = ok(await api.get('/api/hubs', owner));
+  hubId = (hubs as Json[]).find((h) => h.name === '맡기는 노트북')?.id;
+});
+
+after(() => {
+  hub.close();
+  return api.close();
+});
+
+describe('허브에 맡기기 (hub_list · hub_run · hub_status · hub_reply · hub_stop)', () => {
+  test('hub_list는 작업 토큰만', async () => {
+    const listed = await tool(runToken, 'hub_list', {});
+    assert.ok(listed.ok, listed.body.text);
+    assert.ok((listed.body.hubs as Json[]).some((h) => h.id === hubId && h.online));
+    const hubDevice = await TestHub.device(api, owner, 'script 다른 허브');
+    assert.equal((await tool(hubDevice, 'hub_list', {})).ok, false);
+  });
+
+  test('권한이 없으면 permission. read 권한이면 미리 보기만 된다', async () => {
+    const denied = await run({ script: plan() });
+    assert.equal(denied.ok, false);
+    assert.match(denied.body.text, /permission/);
+    ok(
+      await api.request('POST', `/api/hubs/${hubId}/grants`, owner, {
+        hand: 'browser',
+        target: 'mail.google.com',
+        mode: 'read',
+      }),
+      201,
+    );
+    await hub.next('grants');
+    assert.match((await run({ script: plan() })).body.text, /permission/);
+    const dry = await run({ script: plan(), dry_run: true });
+    assert.ok(dry.ok, dry.body.text);
+    assert.deepEqual([dry.body.status, dry.body.dryRun], ['sent', true]);
+    const sent = await hub.next('script');
+    assert.deepEqual([sent.data.id, sent.data.dryRun], [dry.body.id, true]);
+    hub.send('event', {
+      scriptId: dry.body.id,
+      kind: 'script.end',
+      data: { status: 'done' },
+      result: { found: 3 },
+    });
+    const done = await tool(runToken, 'hub_status', { script_id: dry.body.id, wait_seconds: 5 });
+    assert.deepEqual([done.body.status, done.body.result], ['done', { found: 3 }]);
+  });
+
+  test('쓰기 권한이면 맡기고, 사건으로 돌다 끝난다. 같은 request_id는 같은 스크립트', async () => {
+    ok(
+      await api.request('POST', `/api/hubs/${hubId}/grants`, owner, {
+        hand: 'browser',
+        target: 'mail.google.com',
+        mode: 'write',
+      }),
+      201,
+    );
+    await hub.next('grants');
+    const requestId = randomUUID();
+    const first = await run({ script: plan(), request_id: requestId });
+    assert.ok(first.ok, first.body.text);
+    const again = await run({ script: plan(), request_id: requestId });
+    assert.equal(again.body.id, first.body.id);
+    await hub.next('script');
+    hub.send('event', { scriptId: first.body.id, kind: 'step.start', data: { step: 0 } });
+    hub.send('event', { scriptId: first.body.id, kind: 'l2.turn', data: { ms: 420 } });
+    hub.send('event', {
+      scriptId: first.body.id,
+      kind: 'script.end',
+      data: { status: 'done', summary: '열었어요' },
+    });
+    const done = await tool(runToken, 'hub_status', { script_id: first.body.id, wait_seconds: 5 });
+    assert.equal(done.body.status, 'done');
+    const detail = ok(await api.get(`/api/hub-scripts/${first.body.id}`, owner));
+    assert.deepEqual(
+      detail.events.map((e: Json) => e.kind),
+      ['step.start', 'l2.turn', 'script.end'],
+    );
+    const { scripts } = ok(await api.get(`/api/hubs/${hubId}/scripts`, owner));
+    assert.ok((scripts as Json[]).some((s) => s.id === first.body.id));
+    assert.equal(
+      (await api.get(`/api/hub-scripts/${first.body.id}`, TestUser.visitor)).status,
+      403,
+    );
+  });
+
+  test('물으면 escalated, hub_reply로 이어 가고 hub_stop으로 멈춘다', async () => {
+    const started = await run({ script: plan() });
+    await hub.next('script');
+    hub.send('event', {
+      scriptId: started.body.id,
+      kind: 'escalate',
+      data: { question: '로그인 화면이에요' },
+    });
+    const asked = await tool(runToken, 'hub_status', {
+      script_id: started.body.id,
+      wait_seconds: 5,
+    });
+    assert.equal(asked.body.status, 'escalated');
+    const replied = await tool(runToken, 'hub_reply', {
+      script_id: started.body.id,
+      steps: [{ kind: 'intent', text: '받은편지함으로 가기' }],
+      wait_seconds: 0,
+    });
+    assert.ok(replied.ok, replied.body.text);
+    assert.equal(replied.body.status, 'running');
+    assert.equal((await hub.next('reply')).data.id, started.body.id);
+    const notAsked = await tool(runToken, 'hub_reply', {
+      script_id: started.body.id,
+      steps: [{ kind: 'intent', text: '다시' }],
+    });
+    assert.match(notAsked.body.text, /not_escalated/);
+    const stopped = await tool(runToken, 'hub_stop', { script_id: started.body.id });
+    assert.equal(stopped.body.status, 'stopped');
+    assert.equal((await hub.next('stop')).data.id, started.body.id);
+    hub.send('event', { scriptId: started.body.id, kind: 'script.end', data: { status: 'done' } });
+    const still = ok(await api.get(`/api/hub-scripts/${started.body.id}`, owner));
+    assert.equal(still.status, 'stopped');
+  });
+
+  test('멈춘 허브는 paused, L2 없는 허브의 intent는 l2_unavailable, 끊기면 offline', async () => {
+    hub.send('pause', { paused: true });
+    await hub.next('grants');
+    assert.match((await run({ script: plan() })).body.text, /paused/);
+    hub.send('pause', { paused: false });
+    await hub.next('grants');
+    hub.send('state', { l2: { ready: false, model: null } });
+    await new Promise((wake) => setTimeout(wake, 100));
+    const intent = plan({ steps: [{ kind: 'intent', text: '안 읽은 메일 열기' }] });
+    assert.match((await run({ script: intent })).body.text, /l2_unavailable/);
+    assert.ok((await run({ script: plan() })).ok);
+    await hub.next('script');
+    hub.close();
+    await hub.closed();
+    await new Promise((wake) => setTimeout(wake, 100));
+    assert.match((await run({ script: plan() })).body.text, /offline/);
+  });
+
+  test('다시 붙으면 끝나지 않은 스크립트를 다시 받는다. 관리자가 멈출 수 있다', async () => {
+    hub = await TestHub.ready(api, hubToken);
+    const { scripts } = ok(await api.get(`/api/hubs/${hubId}/scripts`, owner));
+    const open = (scripts as Json[]).find((s) => s.status === 'sent');
+    assert.ok(open);
+    assert.equal((await hub.next('script')).data.id, open.id);
+    const stopped = ok(await api.request('POST', `/api/hub-scripts/${open.id}/stop`, owner));
+    assert.equal(stopped.status, 'stopped');
+  });
+});

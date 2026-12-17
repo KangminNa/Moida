@@ -1,0 +1,18 @@
+{
+  "name": "@moida/hub",
+  "version": "0.1.0",
+  "private": true,
+  "description": "허브 앱의 core. 서버와 웹소켓 하나(protocol.v1)로 이야기하고 Moda가 쓴 스크립트를 L1(규칙) · L2(빠른 모델)로 돈다. AI의 판단은 서버의 Moda만 (docs/허브.md)",
+  "license": "AGPL-3.0-only",
+  "main": "src/main.ts",
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test -r @swc-node/register \"src/**/*.test.ts\""
+  },
+  "devDependencies": {
+    "@swc-node/register": "1.12.1",
+    "@swc/core": "1.16.13",
+    "@types/node": "24.19.1",
+    "typescript": "5.9.3"
+  }
+}

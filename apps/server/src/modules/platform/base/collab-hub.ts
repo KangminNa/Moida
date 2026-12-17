@@ -1,16 +1,16 @@
-import type { Server as HttpServer, IncomingMessage } from 'node:http';
-import type { Duplex } from 'node:stream';
+import type { IncomingMessage } from 'node:http';
 import {
   Hocuspocus,
   type onAuthenticatePayload,
   type onLoadDocumentPayload,
   type onStoreDocumentPayload,
 } from '@hocuspocus/server';
-import { Injectable, Logger, type OnApplicationShutdown } from '@nestjs/common';
+import { Injectable, Logger, type OnApplicationShutdown, type OnModuleInit } from '@nestjs/common';
 import { type WebSocket, WebSocketServer } from 'ws';
 import * as Y from 'yjs';
 import type { Actor } from './actor';
 import { DomainError } from './errors';
+import { SocketGate } from './socket-gate';
 
 /** 문서 하나를 연 사람에게 허락된 것 (문서를 가진 모듈이 정한다) */
 export interface CollabDoor {
@@ -23,8 +23,6 @@ export interface CollabDoor {
 
 /** 문서를 가진 모듈이 등록하는 열기: 요청자 · 문서 id → 허락. 막으려면 DomainError */
 type CollabOpen = (actor: Actor, id: string) => Promise<CollabDoor>;
-/** 업그레이드 요청의 요청자 (account가 쿠키로 정한다, 없으면 null). 다른 사이트에서 온 연결은 Forbidden */
-type UpgradeActor = (request: IncomingMessage) => Promise<Actor | null>;
 /** 연결 하나의 맥락 */
 interface CollabContext {
   actor: Actor;
@@ -33,11 +31,12 @@ interface CollabContext {
 
 // 같이 쓰기 (docs/작업장.md 13장, W2a): 서버 프로세스 안의 웹소켓 길 /api/collab.
 // Hocuspocus · ws · yjs를 가져오는 유일한 파일이다 (외부 라이브러리는 platform/base 안에서만, 객체설계 10장).
-// 문서 이름은 "<종류>:<id>"이고 종류마다 그 모듈이 열기(registerDocs)를 등록한다. 요청자는 업그레이드 때 쿠키로 한 번 정하고,
+// 문서 이름은 "<종류>:<id>"이고 종류마다 그 모듈이 열기(registerDocs)를 등록한다. 요청자는 업그레이드 때 쿠키로 한 번 정하고
+// (웹소켓 입구 SocketGate의 cookie 길, H1부터),
 // 문서를 열 때마다 등록한 열기가 권한을 본다. 쓰는 중 상태는 2초 묶음(늦어도 10초)으로 저장한다 (판이 아니다).
 // 한 서버 프로세스 안에서만 이어진다: 서버를 여럿 띄우면 그때 이 파일만 떼어 낸다 (13.6)
 @Injectable()
-export class CollabHub implements OnApplicationShutdown {
+export class CollabHub implements OnModuleInit, OnApplicationShutdown {
   static readonly PATH = '/api/collab';
   /** 쓰는 중 상태의 한도 (표의 CHECK와 같다) */
   static readonly STATE_MAX = 2 * 1024 * 1024;
@@ -52,7 +51,9 @@ export class CollabHub implements OnApplicationShutdown {
     onLoadDocument: (data) => this.load(data),
     onStoreDocument: (data) => this.store(data),
   });
-  private wss: WebSocketServer | null = null;
+  private readonly wss = new WebSocketServer({ noServer: true, maxPayload: CollabHub.STATE_MAX });
+
+  constructor(private readonly gate: SocketGate) {}
 
   /** 문서 종류 하나를 가진 모듈이 한 번 등록한다 */
   registerDocs(kind: string, open: CollabOpen): void {
@@ -60,47 +61,18 @@ export class CollabHub implements OnApplicationShutdown {
     this.docs.set(kind, open);
   }
 
-  /** HTTP 서버에 길을 붙인다 (MoidaApp.api, 듣기 전에) */
-  attach(server: HttpServer, actorOf: UpgradeActor): void {
-    if (this.wss) throw new Error('같이 쓰기 길은 한 번만 붙여요');
-    const wss = new WebSocketServer({ noServer: true, maxPayload: CollabHub.STATE_MAX });
-    this.wss = wss;
-    server.on('upgrade', (request: IncomingMessage, socket: Duplex, head: Buffer) => {
-      void this.upgrade(wss, request, socket, head, actorOf);
-    });
+  /** 웹소켓 입구에 길을 붙인다 (요청자는 쿠키로, 출처 확인은 account가) */
+  onModuleInit(): void {
+    this.gate.route(CollabHub.PATH, 'cookie', (request, socket, head, actor) =>
+      this.wss.handleUpgrade(request, socket, head, (ws) => this.connect(ws, request, actor)),
+    );
   }
 
   /** 내려갈 때: 기다리는 저장을 끝내고 연결을 닫는다 */
   async onApplicationShutdown(): Promise<void> {
     this.hocuspocus.flushPendingStores();
     this.hocuspocus.closeConnections();
-    await new Promise<void>((done) => (this.wss ? this.wss.close(() => done()) : done()));
-  }
-
-  private async upgrade(
-    wss: WebSocketServer,
-    request: IncomingMessage,
-    socket: Duplex,
-    head: Buffer,
-    actorOf: UpgradeActor,
-  ): Promise<void> {
-    if (new URL(request.url ?? '/', 'http://local').pathname !== CollabHub.PATH) {
-      socket.destroy();
-      return;
-    }
-    let actor: Actor | null;
-    try {
-      actor = await actorOf(request);
-    } catch (error) {
-      CollabHub.refuse(socket, error instanceof DomainError ? error.status : 500);
-      return;
-    }
-    if (!actor) {
-      CollabHub.refuse(socket, 401);
-      return;
-    }
-    const known = actor;
-    wss.handleUpgrade(request, socket, head, (ws) => this.connect(ws, request, known));
+    await new Promise<void>((done) => this.wss.close(() => done()));
   }
 
   private connect(ws: WebSocket, request: IncomingMessage, actor: Actor): void {
@@ -153,11 +125,5 @@ export class CollabHub implements OnApplicationShutdown {
     } catch (error) {
       this.logger.warn(`${data.documentName} 저장 실패: ${String(error)}`);
     }
-  }
-
-  private static refuse(socket: Duplex, status: number): void {
-    socket.end(
-      `HTTP/1.1 ${status} ${status === 401 ? 'Unauthorized' : 'Forbidden'}\r\nConnection: close\r\nContent-Length: 0\r\n\r\n`,
-    );
   }
 }

@@ -1,0 +1,30 @@
+# hub 모듈
+
+## 하는 일
+사람 컴퓨터마다 깐 허브 앱의 서버 쪽 (H1, 2026-12-17, [docs/허브.md](../../../../../docs/허브.md)).
+허브 · 사람이 준 권한 · Moda가 맡긴 스크립트와 그 사건을 들고, 허브와 웹소켓 `/api/hub` 하나로 이야기한다. AI는 없다 (원칙 6).
+
+## 소유 데이터
+스키마 `hub`: hubs, grants, scripts, script_events(추가만)
+
+## 데이터 묶음
+- 허브 (`computer/`): `Hub`(기기 하나 = 허브 하나, `static deviceOf`: 허브 프로필 기기만) · `HubService`(hello · state · left · pause · rename, `pushState`로 허브에 `grants`를 다시 보냄) · `HubQuery`(관리자 · Moda는 공간의 허브, 허브 앱은 자기 허브만) · `hub_list` · `api/hubs`
+  - 이름은 웹에서 바꾼 것이 남는다 (`greet`는 이름을 덮지 않는다). 멈춤은 웹(관리자)과 허브 둘 다
+- 권한 (`grant/`): `HubGrant`(`targetOf`가 대상을 다듬는다: 호스트 · 절대 경로 · 앱 이름) · `HubGrantService`(주기 · 거두기 · 다시 켜기는 관리자만, `localOff`는 그 허브 앱만). 같은 손 · 대상을 다시 주면 앞의 것을 거둔다
+- 스크립트 (`script/`): `ScriptPlanInput`(모양) · `ScriptGate`(맡기기 전 permission → offline → paused → l2_unavailable, 미리 보기는 read 권한) · `Script`(상태: sent → running ↔ escalated → done · failed · stopped, 끝난 뒤 사건은 버림) · `ScriptService`(run · reply · stop · event · resend) · `ScriptQuery` · MCP `hub_run` · `hub_status` · `hub_reply` · `hub_stop`(작업 토큰) · `api/hubs/:id/scripts` · `api/hub-scripts/:id` · `:id/stop`(관리자)
+  - 같은 허브 · 같은 `request_id`는 처음 스크립트 (표의 유일 색인)
+  - 사건의 data는 2KB로 줄여 남기고, 끝 결과 본문은 `HubLinks.keep`(메모리 10분 · 200개)에만
+- 연결 (`link/`): `HubLinks`(허브마다 연결 하나 · 보내기 · 기다리기 · 결과 기억, 이 프로세스 메모리) · `HubSocket`(연결 하나: 첫 메시지는 hello, 그 뒤 event · pause · grant.off · state를 서비스 하나씩에) · `HubMessageInput`(봉투 `{type,id,ts,data}`, 모르는 칸 거절)
+  - `HubModule.onModuleInit`이 platform `SocketGate.channel('/api/hub', 'bearer', …)`로 등록하고, 허브 프로필이 아닌 기기는 연결을 열 때 막는다 (`refused` + 4003)
+
+## 내보내는 이벤트 / 받는 이벤트
+없음. 허브에 보내는 것은 트랜잭션이 끝난 뒤 `HubLinks.send`로
+
+## 써도 되는 모듈
+platform
+
+## 지켜야 할 것
+- 허브에 보내기 · 기다리기는 트랜잭션 밖에서 (원칙: 트랜잭션은 짧게)
+- 확인(보내기 · 지우기 · 결제)은 허브의 그 컴퓨터 화면에서 사람만 푼다. 서버 · MCP에 푸는 길을 만들지 않는다
+- 권한은 사람(관리자)만 준다. Moda가 권한을 주거나 넓히는 도구를 만들지 않는다 (원칙 7)
+- 메시지 모양을 바꾸면 `apps/hub/protocol.v1.json`과 허브 core 시험도 함께

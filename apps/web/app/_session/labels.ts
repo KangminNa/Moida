@@ -15,7 +15,15 @@ export const SESSION_FILTERS: readonly {
   { key: 'claude_code', name: 'Claude Code', filter: { tool: 'claude_code' } },
   { key: 'codex', name: 'Codex', filter: { tool: 'codex' } },
   { key: 'moda', name: 'Moda', filter: { origin: 'moda' } },
+  { key: 'hub', name: '허브', filter: { origin: 'hub' } },
 ];
+
+/** 세션을 남긴 것의 이름: Moda · 허브는 출처로, 기기의 세션은 도구로 */
+export function sessionSource(s: { origin: string; tool: string }): string {
+  if (s.origin === 'moda') return 'Moda';
+  if (s.origin === 'hub') return '허브';
+  return SESSION_TOOL[s.tool] ?? s.tool;
+}
 
 /** 정리본 줄의 역할 */
 export const LINE_ROLE: Record<string, string> = {

@@ -1,0 +1,64 @@
+import { Injectable } from '@nestjs/common';
+import { Actor, BaseQuery, Database, NotFound } from '../../platform';
+import type { ScriptEventRow, ScriptRow } from '../hub.tables';
+import { HubLinks } from '../link/hub-links';
+import type { ScriptIdInput, ScriptListInput } from './script.input';
+import { ScriptDetailView, ScriptListView, ScriptView } from './script.view';
+
+// 스크립트 읽기 (H1 2026-12-17). 관리자와 Moda(작업 토큰)만. 끝 결과 본문은 서버 메모리에서 (10분)
+@Injectable()
+export class ScriptQuery extends BaseQuery {
+  private static readonly LIST_MAX = 50;
+
+  constructor(
+    db: Database,
+    private readonly links: HubLinks,
+  ) {
+    super(db);
+  }
+
+  /** 스크립트 하나. waitMs가 있고 아직 돌면 물음 · 끝까지 기다린다 (hub_status) */
+  async one(actor: Actor, scriptId: string, waitMs = 0): Promise<ScriptView> {
+    actor.assertCan(Actor.AGENT);
+    let row = await this.rowOf(actor, scriptId);
+    if (waitMs > 0 && (row.status === 'sent' || row.status === 'running')) {
+      await this.links.wait(scriptId, waitMs);
+      row = await this.rowOf(actor, scriptId);
+    }
+    return this.viewOf(row);
+  }
+
+  /** hub_status: 스크립트 하나, wait_seconds까지 기다린다 */
+  status(actor: Actor, req: ScriptIdInput): Promise<ScriptView> {
+    return this.one(actor, req.scriptId, req.waitSeconds * 1000);
+  }
+
+  /** 스크립트 하나와 계획 · 사건 (관리자 화면) */
+  async detail(actor: Actor, req: ScriptIdInput): Promise<ScriptDetailView> {
+    actor.assertOwner();
+    const row = await this.rowOf(actor, req.scriptId);
+    const events = await this.sql<ScriptEventRow[]>`
+      SELECT * FROM hub.script_events WHERE script_id = ${row.id} ORDER BY seq`;
+    return new ScriptDetailView(this.viewOf(row), row, events);
+  }
+
+  /** 허브의 최근 스크립트 */
+  async recent(actor: Actor, req: ScriptListInput): Promise<ScriptListView> {
+    actor.assertOwner();
+    const rows = await this.sql<ScriptRow[]>`
+      SELECT * FROM hub.scripts WHERE space_id = ${actor.requireSpace()} AND hub_id = ${req.hubId}
+      ORDER BY id DESC LIMIT ${ScriptQuery.LIST_MAX}`;
+    return new ScriptListView(rows.map((r) => this.viewOf(r)));
+  }
+
+  private async rowOf(actor: Actor, scriptId: string): Promise<ScriptRow> {
+    const [row] = await this.sql<ScriptRow[]>`
+      SELECT * FROM hub.scripts WHERE id = ${scriptId} AND space_id = ${actor.requireSpace()}`;
+    if (!row) throw new NotFound('스크립트를 찾을 수 없어요');
+    return row;
+  }
+
+  private viewOf(row: ScriptRow): ScriptView {
+    return new ScriptView(row, this.links.resultOf(row.id, Date.now()));
+  }
+}

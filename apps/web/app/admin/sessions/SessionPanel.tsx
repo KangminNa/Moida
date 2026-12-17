@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState } from 'react';
 import { ago } from '../../_lib/time-ago';
-import { LINE_ROLE, PARENT_KIND, SESSION_TOOL, SIGNAL_KIND } from '../../_session/labels';
+import { LINE_ROLE, PARENT_KIND, SIGNAL_KIND, sessionSource } from '../../_session/labels';
 import { useSessionLines, useSessionOutline } from '../../_session/live';
 import type { SessionItem, SessionOutline } from '../../_session/types';
 
@@ -120,7 +120,7 @@ function SessionCard({
   return (
     <div className="session-card">
       <p className="note">
-        {s.origin === 'moda' ? 'Moda' : (SESSION_TOOL[s.tool] ?? s.tool)}
+        {sessionSource(s)}
         {s.lastAt && ` · ${ago(String(s.lastAt))}`} · 줄 {s.lineCount}
         {where && ` · ${where}`}
       </p>

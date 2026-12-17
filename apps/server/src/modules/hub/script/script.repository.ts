@@ -1,0 +1,36 @@
+import { TableRepository } from '../../platform';
+import { scripts } from '../hub.schema';
+import type { ScriptRow } from '../hub.tables';
+import { Script } from './script';
+
+// hub.scripts ↔ Script. 사건(hub.script_events)은 스크립트와 함께 저장한다: 스크립트를 잠근 채 seq를 이어 붙인다
+export class ScriptRepository extends TableRepository<ScriptRow, Script> {
+  protected readonly table = scripts;
+  protected readonly noun = '스크립트';
+
+  protected toEntity(row: ScriptRow): Script {
+    return Script.restore(row);
+  }
+
+  /** 같은 허브 · 같은 request_id의 스크립트 (같은 hub_run을 다시 보냈을 때) */
+  async findRequest(hubId: string, requestId: string): Promise<Script | null> {
+    return this.findOne({ hub_id: hubId, request_id: requestId });
+  }
+
+  /** 허브의 끝나지 않은 스크립트 (연결될 때 다시 보낸다) */
+  async openOf(hubId: string): Promise<Script[]> {
+    const rows = await this.sql<ScriptRow[]>`
+      SELECT * FROM hub.scripts WHERE hub_id = ${hubId}
+        AND status = ANY(${[...Script.OPEN]}::text[]) ORDER BY id`;
+    return rows.map((r) => Script.restore(r));
+  }
+
+  protected override async saveParts(script: Script): Promise<void> {
+    for (const e of script.pullDrafts()) {
+      await this.sql`
+        INSERT INTO hub.script_events (script_id, seq, kind, data, at)
+        SELECT ${script.id}, coalesce(max(seq), 0) + 1, ${e.kind}, ${this.sql.json(e.data as never)}, ${e.at}
+        FROM hub.script_events WHERE script_id = ${script.id}`;
+    }
+  }
+}

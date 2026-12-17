@@ -102,6 +102,19 @@ export class ActorGuard implements CanActivate {
     return (request.actor as Actor | undefined) ?? null;
   }
 
+  /**
+   * 웹소켓 업그레이드의 기기 토큰 (허브 /api/hub, H1): Bearer 기기 토큰 → 기기. 작업 토큰 · 쿠키는 보지 않는다.
+   * 마지막 접근을 남긴다. 토큰이 없거나 맞지 않으면 null
+   */
+  async upgradeDevice(request: HttpRequest): Promise<Actor | null> {
+    const bearer = /^Bearer\s+(\S+)$/i.exec(String(request.headers.authorization ?? ''))?.[1];
+    if (!bearer || AgentActor.isToken(bearer)) return null;
+    const device = await this.devices.actorFor(bearer);
+    if (device?.id)
+      await this.note(this.deviceAccess.seen(device.id, request.ip ?? '', new Date()));
+    return device;
+  }
+
   /** 로그인 쿠키 → 주인 */
   private async fromCookies(request: HttpRequest): Promise<void> {
     const token = Cookies.read(request, WebSession.COOKIE);

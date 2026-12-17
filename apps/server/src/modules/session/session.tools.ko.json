@@ -16,7 +16,7 @@
     "input": {
       "query": "찾을 글 (200자까지, 그대로 들어 있는 것)",
       "tool": "세션을 만든 도구 (claude_code · codex)",
-      "origin": "device: 내 컴퓨터에서 올린 세션, moda: 서버의 Moda가 일한 세션",
+      "origin": "device: 내 컴퓨터에서 올린 세션, moda: 서버의 Moda가 일한 세션, hub: 허브 앱의 L2(빠른 모델)가 화면을 다룬 세션",
       "signal": "이 신호 줄이 있는 세션만 (tool_error · denied · hook_block · hook_note · interrupted · compact · files_changed · api_error)",
       "chat_id": "이 대화의 Moda 세션만",
       "cwd": "이 폴더(앞부분)에서 일한 세션만",

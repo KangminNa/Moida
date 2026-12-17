@@ -57,8 +57,16 @@
         "asks": []
       }
     },
+    "hub": {
+      "dependsOn": ["platform"],
+      "schemas": ["hub"],
+      "registries": {
+        "provides": ["sockets"],
+        "asks": []
+      }
+    },
     "mcp": {
-      "dependsOn": ["platform", "account", "vault", "task", "drive", "session"],
+      "dependsOn": ["platform", "account", "vault", "task", "drive", "session", "hub"],
       "schemas": ["mcp"],
       "registries": {
         "provides": [],
