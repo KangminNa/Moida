@@ -2,24 +2,29 @@
 // 화면 밖 요소는 그 아래까지 빼고, 이름 없는 묶음(AXGroup 등)은 줄을 내지 않고 아이만 같은 깊이로 올린다.
 // 비밀 칸(AXSecureTextField)은 값을 읽지 않고 그 아래로 내려가지 않는다 (원칙 8).
 // 걷는 데는 마감(6초)이 있다: 멈춘 앱 하나에 손가락이 묶이지 않게. 마감에 걸리거나 요소 하나를 읽지 못하면
-// 다 읽지 못했다고(cut) 알린다. 자기 조상을 다시 가리키는 요소는 건너뛴다 (H4c)
+// 다 읽지 못했다고(cut) 알린다. 자기 조상을 다시 가리키는 요소는 건너뛴다 (H4c).
+// 이름은 제목 → 제목 요소 → 설명 → 자리 표시 글 → 도움말 차례로 고르고, 상태(체크 · 고름 · 펼침) ·
+// 앱이 붙인 id · 같은 요소의 key(요소의 해시)를 함께 싣는다. 앞에 있는 앱은 메뉴 막대의 맨 위 항목과
+// 열린 메뉴를 popup으로 뒤에 붙인다 (닫힌 메뉴의 안쪽은 걷지 않는다, H4d)
 
 use core_foundation::array::CFArray;
 use core_foundation::base::{CFType, TCFType};
 use core_foundation::string::CFString;
+use core_foundation_sys::base::CFHash;
 use serde_json::{json, Value};
 
 use std::time::{Duration, Instant};
 
 use super::ax::attr;
-use super::ffi::{self, CGRect, CGSize};
+use super::ffi::{self, CGPoint, CGRect, CGSize};
 use crate::proto;
 
 const DEPTH_MAX: usize = 30;
 const NAME_MAX: usize = 200;
+const ID_MAX: usize = 80;
 /** 나무 하나를 걷는 마감 (core는 부름 하나를 15초 기다린다) */
 const WALK_MAX: Duration = Duration::from_secs(6);
-const FIELDS: [&str; 10] = [
+const FIELDS: [&str; 17] = [
     "AXRole",
     "AXSubrole",
     "AXTitle",
@@ -30,6 +35,13 @@ const FIELDS: [&str; 10] = [
     "AXPosition",
     "AXSize",
     "AXChildren",
+    "AXPlaceholderValue",
+    "AXHelp",
+    "AXIdentifier",
+    "AXSelected",
+    "AXExpanded",
+    "AXDisclosing",
+    "AXTitleUIElement",
 ];
 /** 이름이 없으면 줄을 내지 않는 묶음 */
 const FLAT: [&str; 5] = [
@@ -47,6 +59,8 @@ pub struct Walk {
     pub cut: bool,
     /** 아이가 없는 웹 영역을 봤다 (Chromium · Electron이 접근성을 아직 켜지 않았다) */
     pub web_empty: bool,
+    /** 지금 걷는 것이 창 밖의 메뉴인가 */
+    popup: bool,
     /** 지금 걷는 요소의 조상들 (자기 조상을 아이로 주는 앱이 있다) */
     path: Vec<CFType>,
     deadline: Instant,
@@ -64,6 +78,7 @@ impl Walk {
             refs: Vec::new(),
             cut: false,
             web_empty: false,
+            popup: false,
             path: Vec::new(),
             deadline: Instant::now() + WALK_MAX,
             max,
@@ -125,15 +140,48 @@ impl Walk {
             }
         }
         let secure = subrole == "AXSecureTextField" || ax_role == "AXSecureTextField";
-        let mut name = [text(2), text(3)]
-            .into_iter()
-            .find(|n| !n.trim().is_empty())
-            .unwrap_or_default();
-        if name.is_empty() && ax_role == "AXStaticText" && !secure {
+        // 이름: 제목 → 제목 요소(옆의 라벨) → 설명 → 자리 표시 글 → 도움말
+        let label = || {
+            get(16)
+                .filter(|l| ffi::is_element(l))
+                .and_then(|l| {
+                    ["AXValue", "AXTitle"]
+                        .iter()
+                        .find_map(|n| attr(l, n).ok().flatten().and_then(|v| ffi::text(&v)))
+                })
+                .unwrap_or_default()
+        };
+        let mut name = text(2);
+        for next in [
+            &label as &dyn Fn() -> String,
+            &|| text(3),
+            &|| text(10),
+            &|| text(11),
+        ] {
+            if !name.trim().is_empty() {
+                break;
+            }
+            name = next();
+        }
+        if name.trim().is_empty() && ax_role == "AXStaticText" && !secure {
             name = text(4);
         }
+        // 창의 닫기 · 내리기 · 키우기 단추는 이름이 없다
+        if name.trim().is_empty() {
+            name = match subrole.as_str() {
+                "AXCloseButton" => "close",
+                "AXMinimizeButton" => "minimize",
+                "AXZoomButton" | "AXFullScreenButton" => "zoom",
+                _ => "",
+            }
+            .to_owned();
+        }
         let role = role_of(&ax_role, &subrole);
-        let flat = FLAT.contains(&ax_role.as_str()) && name.trim().is_empty() && depth > 0;
+        let selected = get(13).and_then(ffi::flag) == Some(true);
+        // 이름 없는 묶음 · 모르는 역할(눈금자의 표시 같은 것)은 줄을 내지 않는다
+        let flat = (FLAT.contains(&ax_role.as_str()) || role == "custom")
+            && name.trim().is_empty()
+            && depth > 0;
         if !flat {
             let r#ref = format!("d{}", self.nodes.len() + 1);
             let mut node = json!({
@@ -150,6 +198,33 @@ impl Walk {
                     node["value"] = json!(proto::cut(&value, NAME_MAX));
                 }
             }
+            // 체크 상자 · 라디오 · 스위치의 값은 0 · 1 · 2(섞임). 탭은 고른 것으로 적는다
+            let on = get(4).and_then(ffi::number).map(|n| n as i64);
+            if matches!(role, "checkbox" | "radio") || subrole == "AXSwitch" {
+                node["checked"] = json!(match on {
+                    Some(1) => "on",
+                    Some(2) => "mixed",
+                    _ => "off",
+                });
+            }
+            if selected || (role == "tab" && on == Some(1)) {
+                node["selected"] = json!(true);
+            }
+            let open = get(14).and_then(ffi::flag).or_else(|| {
+                (subrole == "AXOutlineRow")
+                    .then(|| get(15).and_then(ffi::flag))
+                    .flatten()
+            });
+            if let Some(open) = open {
+                node["expanded"] = json!(open);
+            }
+            if let Some(id) = get(12).and_then(ffi::text).filter(|i| !i.trim().is_empty()) {
+                node["id"] = json!(proto::cut(id.trim(), ID_MAX));
+            }
+            node["key"] = json!(format!("{:x}", unsafe { CFHash(el.as_CFTypeRef()) }));
+            if self.popup {
+                node["popup"] = json!(true);
+            }
             self.nodes.push(node);
             self.refs.push((r#ref, el.clone(), secure));
         }
@@ -157,10 +232,45 @@ impl Walk {
         if secure || next > DEPTH_MAX {
             return;
         }
+        // 메뉴 막대에서는 열린(고른) 항목의 아래만 걷는다: 닫힌 메뉴의 안쪽은 화면에 없다
+        if self.popup && role == "menuitem" && !selected {
+            return;
+        }
         if ax_role == "AXWebArea" && get(9).map(ffi::items).is_none_or(|c| c.is_empty()) {
             self.web_empty = true;
         }
         self.descend(el, get(9), next);
+    }
+
+    /** 앱의 메뉴 막대를 popup으로 붙인다: 맨 위 항목들(Apple 메뉴 빼고)과 열린 메뉴의 항목.
+     * 창 밖이라 창의 틀로 거르지 않는다 */
+    pub fn menu_bar(&mut self, app: &CFType) {
+        let Some(bar) = attr(app, "AXMenuBar").ok().flatten() else {
+            return;
+        };
+        let items = attr(&bar, "AXChildren")
+            .ok()
+            .flatten()
+            .map(|v| ffi::items(&v))
+            .unwrap_or_default();
+        self.popup = true;
+        self.frame = CGRect {
+            origin: CGPoint {
+                x: -1.0e7,
+                y: -1.0e7,
+            },
+            size: CGSize {
+                width: 2.0e7,
+                height: 2.0e7,
+            },
+        };
+        for item in items.iter().skip(1).filter(|c| ffi::is_element(c)) {
+            if self.nodes.len() >= self.max {
+                self.cut = true;
+                break;
+            }
+            self.visit(item, 0);
+        }
     }
 
     /** el의 아이들을 걷는다 */

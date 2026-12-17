@@ -9,6 +9,8 @@ export interface DeskWindow {
   readonly app: string;
   readonly title: string;
   readonly front?: boolean;
+  /** macOS: 앱 묶음 id (com.apple.Notes). 막는 앱을 이름과 함께 이것으로도 본다 (H4d) */
+  readonly bundle?: string;
 }
 
 /** 사람이 마우스를 움직였다고 보는 거리 (px) */

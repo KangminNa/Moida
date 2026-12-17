@@ -105,6 +105,8 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/hubs/:id': 403,
   'GET /api/hubs/:id/scripts': 403,
   'GET /api/hub-scripts/:id': 403,
+  // 허브 앱의 파일 받기 (H3b): 허브 프로필의 기기 토큰만. 방문자 · 다른 기기는 403
+  'GET /api/hub/transfers/:id': 403,
   'GET /api/link-preview': 400,
   'GET /api/link-preview/image': 400,
   'GET /api/security/events': 403,

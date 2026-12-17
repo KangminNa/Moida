@@ -10,10 +10,14 @@ mod input;
 mod press;
 mod tree;
 
+use std::collections::HashMap;
+
 use core_foundation::base::TCFType;
 use core_foundation::boolean::CFBoolean;
+use core_foundation::bundle::CFBundle;
 use core_foundation::dictionary::CFDictionary;
 use core_foundation::string::CFString;
+use core_foundation::url::CFURL;
 use serde_json::{json, Value};
 
 use crate::proto::{self, Desk, DeskError, DeskResult};
@@ -27,10 +31,14 @@ pub struct Win {
     pub app: String,
     pub title: String,
     pub bounds: CGRect,
+    /** 앱 묶음 id (com.apple.Notes). core가 막는 앱을 이름과 함께 이것으로도 본다 */
+    pub bundle: Option<String>,
 }
 
 pub struct MacDesk {
     ax: ax::Ax,
+    /** 실행 파일 경로 → 앱 묶음 id (Info.plist를 창마다 다시 읽지 않게) */
+    bundles: HashMap<String, Option<String>>,
 }
 
 impl MacDesk {
@@ -42,11 +50,12 @@ impl MacDesk {
         }
         Self {
             ax: ax::Ax::default(),
+            bundles: HashMap::new(),
         }
     }
 
     /** 보이는 일반 창들 (앞에서 뒤로). all이면 내려 둔 창도 */
-    fn list(&self, all: bool) -> Vec<Win> {
+    fn list(&mut self, all: bool) -> Vec<Win> {
         let option = if all {
             ffi::WINDOWS_ALL
         } else {
@@ -84,7 +93,13 @@ impl MacDesk {
             }
             let pid = pid as i32;
             // 앱 이름은 매번 읽는다: pid는 다시 쓰이고, 이 이름으로 core가 막는 앱 · 범위를 본다
-            let app = app_of(pid);
+            let path = path_of(pid);
+            let app = path.rsplit('/').next().unwrap_or("").to_lowercase();
+            let bundle = self
+                .bundles
+                .entry(path)
+                .or_insert_with_key(|p| bundle_of(p))
+                .clone();
             let title = ffi::entry(&dict, "kCGWindowName")
                 .and_then(|v| ffi::text(&v))
                 .unwrap_or_default();
@@ -94,6 +109,7 @@ impl MacDesk {
                 app,
                 title,
                 bounds,
+                bundle,
             });
         }
         out
@@ -118,6 +134,7 @@ impl MacDesk {
                     "app": w.app,
                     "title": proto::cut(&title, 200),
                     "front": Some(w.number) == front,
+                    "bundle": w.bundle,
                 })
             })
             .collect()
@@ -131,7 +148,12 @@ impl MacDesk {
                 } else {
                     w.title.clone()
                 };
-                json!({ "window": w.number.to_string(), "app": w.app, "title": proto::cut(&title, 200) })
+                json!({
+                    "window": w.number.to_string(),
+                    "app": w.app,
+                    "title": proto::cut(&title, 200),
+                    "bundle": w.bundle,
+                })
             }
             None => Value::Null,
         }
@@ -175,7 +197,9 @@ impl Desk for MacDesk {
             "tree" => {
                 let w = self.window(args)?;
                 let max = proto::number(args, "max", 400).clamp(1, 2000) as usize;
-                self.ax.tree(&w, max)
+                // 메뉴 막대는 앞에 있는 앱의 것만 화면에 있다
+                let front = self.list(false).first().map(|f| f.pid) == Some(w.pid);
+                self.ax.tree(&w, max, front)
             }
             "act" => {
                 let r#ref = proto::text(args, "ref")?;
@@ -190,7 +214,8 @@ impl Desk for MacDesk {
             }
             "shot" => {
                 let max = proto::number(args, "max", 96_000).clamp(4_000, 2_000_000) as usize;
-                capture::shot(self.window(args)?.number, max)
+                let w = self.window(args)?;
+                capture::shot(w.number, w.bounds, max)
             }
             "thumb" => capture::thumb(self.window(args)?.number),
             "cursor" => {
@@ -233,15 +258,26 @@ fn perm_ask() -> Value {
     perm()
 }
 
-/** 앱 이름 = 실행 파일 이름 (소문자). /Applications/Notes.app/Contents/MacOS/Notes → notes */
-fn app_of(pid: i32) -> String {
+/** 실행 파일 경로. 앱 이름은 그 파일 이름(소문자): /Applications/Notes.app/Contents/MacOS/Notes → notes */
+fn path_of(pid: i32) -> String {
     let mut buf = vec![0u8; 4096];
     let n = unsafe { libc::proc_pidpath(pid, buf.as_mut_ptr() as *mut _, buf.len() as u32) };
     if n <= 0 {
         return String::new();
     }
-    let path = String::from_utf8_lossy(&buf[..n as usize]).to_string();
-    path.rsplit('/').next().unwrap_or("").to_lowercase()
+    String::from_utf8_lossy(&buf[..n as usize]).to_string()
+}
+
+/** 실행 파일이 든 앱 묶음(…/X.app/Contents/MacOS/x)의 id. 묶음이 아니면 없음 */
+fn bundle_of(path: &str) -> Option<String> {
+    let root = path.rsplit_once("/Contents/MacOS/")?.0;
+    if !root.ends_with(".app") {
+        return None;
+    }
+    let bundle = CFBundle::new(CFURL::from_path(root, true)?)?;
+    let info = bundle.info_dictionary();
+    let id = info.find(CFString::new("CFBundleIdentifier"))?;
+    ffi::text(&id).filter(|i| !i.is_empty())
 }
 
 /** 앱 띄우기: open -a <이름> (셸 없이). 이름은 core가 글자 · 숫자 · 공백 · _ - 만 보낸다 */

@@ -14,7 +14,6 @@
 //   [fake:runs=<파일>]  뜰 때마다 그 파일에 한 줄을 더한다 (일 하나에 몇 번 떴는지)
 //   [fake:fix-hang]     검사에 떨어져 다시 맡긴 실행에서만 끝나지 않는다
 //   [fake:html-out]     결과물 폴더에 화면(시안.html)을 둔다. 칸이 없는 일이면 러너가 찍지 못해 "결과 화면" 검사에 떨어진다
-//   [fake:make]         만들기 작업: "# 재료"의 파일 폴더를 읽어 결과물 폴더에 발표.pptx를 둔다
 //   [fake:browse]       브라우저 작업의 AI처럼: playwright 설정의 CDP 주소로 지시문의 시작 주소를 새 탭으로 열고, 로그인 화면이면
 //                       browser-stop.json에 login을, 아니면 제목 칸을 채우고 단계 화면 하나를 --output-dir에 두고 final_click을 쓴다
 //   [fake:browse-frame] (browse와 함께, 2026-11-30) 편집기가 iframe 안인 사이트: 위의 '발행'(설정 층)은 누르고 층 안의 '확인 발행'에서 frame과 함께 멈춘다
@@ -568,21 +567,6 @@ if (has('outputs')) {
 if (has('html-out')) {
   const dir = /파일은 (\S+) 바로 아래에 둡니다/.exec(prompt)?.[1];
   writeFileSync(join(dir, '시안.html'), '<!doctype html><html><body><h1>시안</h1></body></html>');
-}
-
-// 만들기 작업: 지시문의 "# 재료"에 적힌 파일 폴더를 읽어, 엮은 파일 하나를 결과물 폴더에 둔다
-if (has('make')) {
-  const outputs = /파일은 (\S+) 바로 아래에 둡니다/.exec(prompt)?.[1];
-  const inputs = /^파일 \((\S+)\):$/m.exec(prompt)?.[1] ?? null;
-  const read = inputs === null ? [] : readdirSync(inputs).sort();
-  writeFileSync(
-    join(outputs, '발표.pptx'),
-    [
-      'PK',
-      `재료 파일: ${read.join(', ')}`,
-      ...read.map((f) => readFileSync(join(inputs, f)).toString('hex')),
-    ].join('\n'),
-  );
 }
 
 const text = '초안을 저장했어요';

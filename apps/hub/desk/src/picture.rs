@@ -43,7 +43,7 @@ pub fn jpeg_fit(bgra: &[u8], w: u32, h: u32, max: usize) -> Option<(Vec<u8>, u32
 pub fn blank(bgra: &[u8]) -> bool {
     let (mut dark, mut all) = (0usize, 0usize);
     // 네 점에 하나씩만 본다 (큰 창도 빨리)
-    for px in bgra.chunks_exact(4).step_by(4) {
+    for px in bgra.as_chunks::<4>().0.iter().step_by(4) {
         all += 1;
         if px[0] < 8 && px[1] < 8 && px[2] < 8 {
             dark += 1;

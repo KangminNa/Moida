@@ -36,6 +36,11 @@ describe('작업 종류 목록', () => {
     });
   });
 
+  test('목록에 없는 종류는 받지 않는다 (지운 make처럼: 받아 두면 아무 러너도 맡지 않는다)', () => {
+    assert.doesNotThrow(() => TaskKinds.assertKnown([...TaskKinds.NAMES]));
+    assert.throws(() => TaskKinds.assertKnown(['general', 'make']), /없는 일 종류예요: make/);
+  });
+
   test('도구를 좁힌 종류 · 설정 · Moda 전용 · API 키 전용 종류는 없다', () => {
     for (const kind of TaskKinds.NAMES) {
       assert.equal(TaskKinds.toolsOf(kind), null, kind);

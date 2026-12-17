@@ -116,6 +116,58 @@ const BLOCKED = new Set([
   'moida hub',
 ]);
 
+/** macOS 앱 묶음 id의 앞머리 (소문자). 실행 파일 이름이 달라도(Canary · Beta · 이름을 바꾼 앱) 같은 앱이다 (H4d) */
+const BLOCKED_BUNDLE = [
+  // 터미널
+  'com.apple.terminal',
+  'com.googlecode.iterm2',
+  'dev.warp.',
+  'com.github.wez.wezterm',
+  'net.kovidgoyal.kitty',
+  'com.mitchellh.ghostty',
+  'io.alacritty',
+  'co.zeit.hyper',
+  // 브라우저
+  'com.google.chrome',
+  'com.apple.safari',
+  'org.mozilla.',
+  'com.microsoft.edgemac',
+  'com.brave.browser',
+  'com.operasoftware.',
+  'com.vivaldi.',
+  'company.thebrowser.',
+  'com.naver.whale',
+  'org.chromium.',
+  'com.kagi.kagimacos',
+  // 비밀번호 관리자
+  'com.1password.',
+  'com.agilebits.',
+  'com.bitwarden.',
+  'org.keepassxc.',
+  'com.lastpass.',
+  'com.dashlane.',
+  'com.apple.keychainaccess',
+  'com.apple.passwords',
+  // 시스템 설정 · 보안
+  'com.apple.systempreferences',
+  'com.apple.activitymonitor',
+  'com.apple.securityagent',
+  'com.apple.loginwindow',
+  // 원격 데스크톱 · 가상 컴퓨터
+  'com.apple.screensharing',
+  'com.microsoft.rdc.',
+  'com.teamviewer.',
+  'com.philandro.anydesk',
+  'com.carriez.rustdesk',
+  'com.realvnc.',
+  'tv.parsec.',
+  'com.citrix.',
+  'com.vmware.',
+  'com.parallels.',
+  'org.virtualbox.',
+  'com.utmapp.',
+];
+
 /** 앱 이름: 글자 · 숫자 · 공백 · _ - 만 (경로 · 확장자 · 주소는 띄우지 않는다) */
 const APP = /^[\p{L}\p{N}][\p{L}\p{N} _-]{0,99}$/u;
 
@@ -142,8 +194,11 @@ export class DeskPolicy {
     return APP.test(name) ? name : null;
   }
 
-  static blocked(app: string): boolean {
-    return BLOCKED.has(app.trim().toLowerCase());
+  /** 막는 앱인가: 실행 파일 이름, macOS는 앱 묶음 id의 앞머리로도 (이름을 바꾼 판 · Canary · Beta) */
+  static blocked(app: string, bundle?: string): boolean {
+    if (BLOCKED.has(app.trim().toLowerCase())) return true;
+    const id = bundle?.trim().toLowerCase();
+    return !!id && BLOCKED_BUNDLE.some((head) => id === head || id.startsWith(head));
   }
 
   static key(raw: unknown): string | null {

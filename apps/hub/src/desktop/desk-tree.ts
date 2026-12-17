@@ -3,6 +3,8 @@ import { HandError } from '../hands';
 // 데스크톱 창의 접근성 나무 (H4). 손가락이 준 요소 목록을 브라우저 손과 같은 글 모양으로 바꾸고
 // (`- button "저장" [ref=d12]`), 대상({ref} · {role, name} · {text}, nth)을 ref 하나로 찾는다.
 // 비밀 칸은 손가락이 값을 읽지 않고 secure로만 준다. 여기서도 값을 싣지 않는다 (원칙 8)
+// 상태(체크 · 고름 · 펼침)는 브라우저 손과 같은 말로 적는다. 이름 없는 단추 · 항목은 그 안의 글을 이름으로 쓴다.
+// 같은 요소인가(same)는 역할 · 이름으로 보고, 같은 역할 · 이름이 여럿이면 손가락이 준 key까지 본다 (H4d)
 
 export interface DeskNode {
   readonly ref: string;
@@ -13,17 +15,49 @@ export interface DeskNode {
   readonly enabled: boolean;
   readonly focus: boolean;
   readonly secure: boolean;
+  /** 체크 상자 · 라디오 · 켜고 끄는 단추 */
+  readonly checked?: 'on' | 'off' | 'mixed';
+  /** 고른 탭 · 줄 · 항목 */
+  readonly selected?: boolean;
+  /** 펼쳤는가 (펼칠 수 있는 것만) */
+  readonly expanded?: boolean;
+  /** 앱이 붙인 고정 이름 (AutomationId · AXIdentifier). 이름이 없을 때만 나무에 적는다. 대상 찾기에는 쓰지 않는다 */
+  readonly id?: string;
+  /** 같은 요소면 같은 값 (RuntimeId · 요소의 해시). 같은 역할 · 이름이 여럿일 때 가린다 */
+  readonly key?: string;
+  /** 창 밖에 떠 있는 메뉴 · 목록의 요소 */
+  readonly popup?: boolean;
 }
+
+/** 이름이 없으면 안의 글을 이름으로 쓰는 역할 */
+const NAMED_BY_TEXT = new Set([
+  'button',
+  'link',
+  'listitem',
+  'menuitem',
+  'tab',
+  'treeitem',
+  'checkbox',
+  'radio',
+  'row',
+  'cell',
+]);
+/** 안의 글을 찾는 깊이 */
+const TEXT_DEPTH = 3;
 
 type Args = Readonly<Record<string, unknown>>;
 
 export class DeskTree {
   private nodes: DeskNode[] = [];
+  /** 손가락이 다 읽지 못했다 (요소 수 한도 · 마감 · 읽지 못한 요소) */
+  private cut = false;
 
   /** 새 나무를 받는다 */
   take(raw: unknown): void {
     const list = (raw as { nodes?: unknown })?.nodes;
-    this.nodes = Array.isArray(list) ? list.filter(DeskTree.isNode) : [];
+    const nodes: DeskNode[] = Array.isArray(list) ? list.filter(DeskTree.isNode) : [];
+    this.nodes = nodes.map((n, i) => (n.name ? n : DeskTree.named(n, nodes, i)));
+    this.cut = (raw as { cut?: unknown })?.cut === true;
   }
 
   get all(): readonly DeskNode[] {
@@ -36,17 +70,24 @@ export class DeskTree {
 
   /** 글 모양. max를 넘으면 자르고 그렇다고 적는다 */
   text(max: number): string {
-    const lines = this.nodes.map((n) => {
-      const pad = '  '.repeat(Math.min(n.depth, 20));
-      const name = n.name ? ` "${n.name.replace(/"/g, '\\"')}"` : '';
-      const value = n.secure ? ' [secure]' : n.value ? `: ${n.value}` : '';
-      const flags = `${n.enabled ? '' : ' [disabled]'}${n.focus ? ' [focused]' : ''}`;
-      return `${pad}- ${n.role}${name}${value}${flags} [ref=${n.ref}]`;
-    });
+    const lines: string[] = [];
+    let floating = false;
+    for (const n of this.nodes) {
+      if (n.popup && !floating) lines.push('(떠 있는 메뉴)');
+      floating = n.popup === true;
+      lines.push(`${DeskTree.line(n)} [ref=${n.ref}]`);
+    }
     const out = lines.join('\n');
-    return out.length > max
-      ? `${out.slice(0, max)}\n… (나무가 길어 잘랐어요. role · name으로 좁혀 고르세요)`
+    if (out.length > max)
+      return `${out.slice(0, max)}\n… (나무가 길어 잘랐어요. role · name으로 좁혀 고르세요)`;
+    return this.cut
+      ? `${out}\n… (다 읽지 못했어요: 요소가 많거나 앱이 느려요. 보이지 않는 것은 role · name으로 고르거나 scroll 뒤 다시 보세요)`
       : out;
+  }
+
+  /** 견줄 모양: ref · key 없이 (손댄 뒤 화면이 바뀌었는지 볼 때) */
+  sign(): string {
+    return this.nodes.map(DeskTree.line).join('\n');
   }
 
   /** 보이는 글 (이름 · 값, 비밀 칸 빼고) */
@@ -97,9 +138,45 @@ export class DeskTree {
     return only;
   }
 
-  /** 같은 요소로 보는 모양 (역할 · 이름). 누르기 전에 다시 읽어 견준다 */
+  /** 사람에게 보일 모양 (역할 · 이름) */
   static identity(node: DeskNode): string {
     return `${node.role} "${node.name}"`;
+  }
+
+  /**
+   * 같은 요소인가: 역할 · 이름이 같아야 한다. 그 역할 · 이름이 나무(all)에 하나뿐이면 그것으로 충분하고,
+   * 여럿이면 key까지 같아야 한다 (key가 없으면 가릴 수 없어 다르다고 본다)
+   */
+  static same(was: DeskNode, now: DeskNode, all: readonly DeskNode[]): boolean {
+    if (was.role !== now.role || was.name !== now.name) return false;
+    const twins = all.filter((n) => n.role === now.role && n.name === now.name).length;
+    return twins <= 1 || (was.key !== undefined && was.key === now.key);
+  }
+
+  private static line(n: DeskNode): string {
+    const pad = '  '.repeat(Math.min(n.depth, 20));
+    const name = n.name ? ` "${n.name.replace(/"/g, '\\"')}"` : n.id ? ` [id=${n.id}]` : '';
+    const value = n.secure ? ' [secure]' : n.value ? `: ${n.value}` : '';
+    const flags = [
+      n.enabled ? '' : ' [disabled]',
+      n.focus ? ' [focused]' : '',
+      n.checked === 'on' ? ' [checked]' : n.checked === 'mixed' ? ' [mixed]' : '',
+      n.selected ? ' [selected]' : '',
+      n.expanded === true ? ' [expanded]' : n.expanded === false ? ' [collapsed]' : '',
+    ].join('');
+    return `${pad}- ${n.role}${name}${value}${flags}`;
+  }
+
+  /** 이름 없는 단추 · 항목은 그 안의 첫 글을 이름으로 */
+  private static named(n: DeskNode, all: readonly DeskNode[], at: number): DeskNode {
+    if (n.secure || !NAMED_BY_TEXT.has(n.role)) return n;
+    for (let i = at + 1; i < all.length; i++) {
+      const child = all[i];
+      if (!child || child.depth <= n.depth) break;
+      if (child.depth > n.depth + TEXT_DEPTH || child.secure) continue;
+      if (child.role === 'text' && child.name) return { ...n, name: child.name };
+    }
+    return n;
   }
 
   private static isNode(raw: unknown): raw is DeskNode {

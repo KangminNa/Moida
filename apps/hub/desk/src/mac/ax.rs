@@ -57,7 +57,8 @@ impl Ax {
         }
     }
 
-    pub fn tree(&mut self, w: &Win, max: usize) -> DeskResult {
+    /** 창의 나무. menus면(앞에 있는 앱) 메뉴 막대도 뒤에 붙인다 */
+    pub fn tree(&mut self, w: &Win, max: usize, menus: bool) -> DeskResult {
         trusted()?;
         let window = window_of(w)
             .ok_or_else(|| DeskError::new("not_found", "창의 접근성 나무를 열지 못했어요"))?;
@@ -79,6 +80,9 @@ impl Ax {
                     break;
                 }
             }
+        }
+        if menus {
+            walk.menu_bar(&app(w.pid));
         }
         self.refs = walk
             .refs

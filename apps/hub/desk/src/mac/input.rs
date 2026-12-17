@@ -24,6 +24,8 @@ const MOUSE_MOVED: u32 = 5;
 const RETURN: u16 = keys::MAC_RETURN;
 /** kVK_Tab */
 const TAB: u16 = 48;
+/** kCGMouseEventClickState: 몇 번째 누름인가 (없으면 누른 것으로 치지 않는 앱이 있다) */
+const CLICK_STATE: u32 = 1;
 /** 키 사건 하나에 싣는 글자 수 (사건 하나는 UTF-16 20단위까지 받는다. 글자 단위로 끊어 이모지를 가르지 않는다) */
 const TEXT_CHUNK: usize = 10;
 
@@ -91,21 +93,44 @@ pub fn keys(text: &str) -> DeskResult {
     let combo = Combo::parse(text)
         .ok_or_else(|| DeskError::new("not_found", format!("모르는 키예요: {text}")))?;
     let (code, shifted) = code_of(combo.key)?;
-    let mut flags = combo.modifiers.iter().fold(0, |f, m| {
-        f | match m {
-            Modifier::Ctrl => FLAG_CTRL,
-            Modifier::Shift => FLAG_SHIFT,
-            Modifier::Alt => FLAG_ALT,
-            Modifier::Win => FLAG_CMD,
-        }
-    });
-    if shifted {
-        flags |= FLAG_SHIFT;
+    // 수정 키는 진짜로 눌렀다 뗀다 (kVK_Control 59 · Shift 56 · Option 58 · Command 55):
+    // 깃발만 단 키는 듣지 않는 앱이 있다 (Electron · Java · 게임)
+    let mut held: Vec<(u16, u64)> = combo
+        .modifiers
+        .iter()
+        .map(|m| match m {
+            Modifier::Ctrl => (59, FLAG_CTRL),
+            Modifier::Shift => (56, FLAG_SHIFT),
+            Modifier::Alt => (58, FLAG_ALT),
+            Modifier::Win => (55, FLAG_CMD),
+        })
+        .collect();
+    if shifted && !held.iter().any(|h| h.1 == FLAG_SHIFT) {
+        held.push((56, FLAG_SHIFT));
     }
     let source = Source::open()?;
-    source.key(code, true, flags)?;
-    source.key(code, false, flags)?;
-    Ok(json!({}))
+    let mut flags = 0;
+    let mut down = 0;
+    let mut sent = Ok(());
+    for (modifier, flag) in &held {
+        flags |= flag;
+        sent = source.key(*modifier, true, flags);
+        if sent.is_err() {
+            break;
+        }
+        down += 1;
+    }
+    if sent.is_ok() {
+        sent = source
+            .key(code, true, flags)
+            .and_then(|_| source.key(code, false, flags));
+    }
+    // 실패해도 누른 수정 키는 뗀다 (눌린 채 남지 않게)
+    for (modifier, flag) in held[..down].iter().rev() {
+        flags &= !flag;
+        let _ = source.key(*modifier, false, flags);
+    }
+    sent.map(|_| json!({}))
 }
 
 /** 글을 글자 그대로 (유니코드 문자열을 실은 키 사건). 줄바꿈은 Return: 보내기일 수 있어 core가 먼저 묻는다 */
@@ -149,7 +174,11 @@ pub fn cursor() -> CGPoint {
 pub fn click(at: CGPoint) -> Result<(), DeskError> {
     let source = Source::open()?;
     for kind in [MOUSE_MOVED, MOUSE_DOWN, MOUSE_UP] {
-        source.post(unsafe { ffi::CGEventCreateMouseEvent(source.raw(), kind, at, 0) })?;
+        let event = unsafe { ffi::CGEventCreateMouseEvent(source.raw(), kind, at, 0) };
+        if kind != MOUSE_MOVED && !event.is_null() {
+            unsafe { ffi::CGEventSetIntegerValueField(event, CLICK_STATE, 1) };
+        }
+        source.post(event)?;
     }
     Ok(())
 }

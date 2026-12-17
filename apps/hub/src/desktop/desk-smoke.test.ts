@@ -1,0 +1,123 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { test } from 'node:test';
+import type { VerbContext } from '../hands';
+import { DeskProcess } from './desk-client';
+import { DesktopHand } from './desktop-hand';
+
+// 진짜 창 시험 (H4d): 빌드한 손가락으로 메모장(Windows) · 텍스트 편집기(macOS)를 열고 읽고 치고 찍는다.
+// 화면이 있는 컴퓨터에서만 돈다: MOIDA_DESK_SMOKE=1 일 때만 (CI의 Windows · macOS 칸, .github/workflows/ci.yml).
+// 끝나면 연 앱을 끈다. 내 컴퓨터에서 돌리면 열려 있던 메모장도 꺼지니 CI에서만 쓴다
+
+const ON = process.env.MOIDA_DESK_SMOKE === '1';
+const APP = process.platform === 'win32' ? 'notepad' : 'TextEdit';
+const LINE = 'Moida 손가락 시험 123';
+
+function ctx(asked: string[]): VerbContext {
+  return {
+    signal: new AbortController().signal,
+    scriptId: 'smoke',
+    allows: () => true,
+    ask: async (summary) => {
+      asked.push(summary);
+      return true;
+    },
+  };
+}
+
+function quit(): void {
+  try {
+    if (process.platform === 'win32')
+      execFileSync('taskkill', ['/IM', 'notepad.exe', '/F'], { stdio: 'ignore' });
+    else execFileSync('/usr/bin/pkill', ['-x', 'TextEdit'], { stdio: 'ignore' });
+  } catch {
+    // 이미 꺼졌다
+  }
+}
+
+test('진짜 창: 열기 · 나무 · 글 · 키 · 찍기', { skip: !ON, timeout: 120_000 }, async (t) => {
+  const path = DeskProcess.find();
+  assert.ok(path, '손가락 실행 파일이 없어요 (MOIDA_HUB_DESK)');
+  const desk = new DeskProcess(path);
+  const hand = new DesktopHand(desk);
+  const asked: string[] = [];
+  const c = ctx(asked);
+  const run = (verb: string, args: Record<string, unknown> = {}) => {
+    const v = hand.verbs[verb];
+    assert.ok(v, verb);
+    return v.run(args, c) as Promise<Record<string, unknown>>;
+  };
+  t.after(() => {
+    desk.close();
+    quit();
+  });
+
+  const perm = (await desk.call('perm')) as Record<string, unknown>;
+  console.log('perm', JSON.stringify(perm));
+  assert.equal(perm.supported, true);
+  if (process.platform === 'darwin' && perm.accessibility !== true) {
+    t.skip('손쉬운 사용 권한이 없는 컴퓨터예요');
+    return;
+  }
+
+  const opened = await run('open', { app: APP });
+  console.log('open', JSON.stringify(opened));
+  assert.equal(String(opened.app).toLowerCase(), APP.toLowerCase());
+
+  const first = await run('tree');
+  console.log(String(first.tree));
+  const where = /- (textbox|document)\b[^\n]*\[ref=(d\d+)\]/.exec(String(first.tree));
+  assert.ok(where, '글 칸이 나무에 없어요');
+
+  const typed = await run('type', { ref: where[2], text: LINE });
+  console.log('type', JSON.stringify(typed));
+  assert.equal(typed.changed, true, '글을 넣었는데 화면이 그대로래요');
+  const after = await run('read');
+  console.log('read', JSON.stringify(after.text));
+  assert.ok(String(after.text).includes(LINE), '친 글이 읽히지 않아요');
+
+  // 대상 없이: 모두 고르고 지금 자리에 친다
+  await run('key', { key: process.platform === 'win32' ? 'ctrl+a' : 'cmd+a' });
+  await run('type', { text: 'second line' });
+  const again = await run('read');
+  console.log('read', JSON.stringify(again.text));
+  // macOS 앱은 문장의 첫 글자를 스스로 대문자로 고치기도 한다 (자동 고침은 앱의 일)
+  assert.ok(String(again.text).toLowerCase().includes('second line'));
+  assert.ok(!String(again.text).includes(LINE), '모두 고르기가 듣지 않았어요');
+
+  const shot = await run('shot').catch(
+    (e: Error): Record<string, unknown> => ({ error: e.message }),
+  );
+  if (typeof shot.image === 'string') {
+    assert.ok(shot.image.startsWith('/9j/'), 'JPEG이 아니에요');
+    console.log('shot', shot.image.length);
+  } else {
+    // macOS는 화면 기록 권한이 따로다
+    console.log('shot 건너뜀', JSON.stringify(shot));
+    assert.equal(process.platform, 'darwin');
+  }
+  console.log(String((await run('tree')).tree));
+
+  // 메뉴: 맨 위 항목을 누르면 떠 있는 메뉴가 나무 뒤에 붙고, Esc로 닫힌다 (H4d)
+  const menu = process.platform === 'win32' ? 'File' : 'Format';
+  const pressed = await run('press', { role: 'menuitem', name: menu });
+  console.log('press', JSON.stringify(pressed));
+  assert.equal(pressed.changed, true, '메뉴를 눌렀는데 화면이 그대로래요');
+  const open = String((await run('tree')).tree);
+  console.log(open);
+  const floating = open.split('(떠 있는 메뉴)')[1] ?? '';
+  assert.match(floating, /- menuitem "/, '열린 메뉴의 항목이 보이지 않아요');
+  if (process.platform === 'win32') {
+    // UIA는 열린 메뉴를 창의 나무 안에도 넣는다: 떠 있는 메뉴 아래에 한 번만 나와야 한다
+    assert.equal(open.match(/- menuitem "Exit"/g)?.length, 1, '메뉴가 두 번 나왔어요');
+  }
+  const closed = await run('key', { key: 'escape' });
+  console.log('escape', JSON.stringify(closed));
+  assert.equal(closed.changed, true, '메뉴를 닫았는데 화면이 그대로래요');
+  // 닫힌 뒤의 Esc는 아무 일도 하지 않는다 (Windows의 메뉴 막대는 Esc 두 번에 풀린다)
+  await run('key', { key: 'escape' });
+  const idle = await run('key', { key: 'escape' });
+  console.log('escape', JSON.stringify(idle));
+  assert.equal(idle.changed, false, '아무 일도 없었는데 바뀌었대요');
+  assert.deepEqual(asked, []);
+});

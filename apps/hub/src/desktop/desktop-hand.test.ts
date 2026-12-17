@@ -18,8 +18,16 @@ class FakeDesk implements DeskClient {
   launched = false;
   /** set 뒤에 손가락이 다시 읽어 주는 값 (null이면 주지 않는다) */
   setReads: string | null = null;
-  windows = [{ window: '11', app: 'notepad', title: '제목 없음 - 메모장' }];
-  nodes = [
+  /** act를 받은 뒤에 일어나는 일 (화면이 바뀜 · 창이 닫힘) */
+  onAct: (() => void) | null = null;
+  onKeys: (() => void) | null = null;
+  /** 나무를 읽지 못하게 (창이 닫혔다) */
+  closed = false;
+  cut = false;
+  windows: { window: string; app: string; title: string; bundle?: string }[] = [
+    { window: '11', app: 'notepad', title: '제목 없음 - 메모장' },
+  ];
+  nodes: Record<string, unknown>[] = [
     {
       ref: 'd1',
       depth: 0,
@@ -98,8 +106,13 @@ class FakeDesk implements DeskClient {
       case 'cursor':
         return { ...this.cursor };
       case 'tree':
-        return { nodes: this.nodes, cut: false };
+        if (this.closed) throw new HandError('stale_target', '창이 닫혔어요');
+        return { nodes: this.nodes, cut: this.cut };
+      case 'keys':
+        this.onKeys?.();
+        return {};
       case 'act':
+        this.onAct?.();
         return args.do === 'set' && this.setReads !== null ? { value: this.setReads } : {};
       case 'thumb':
         return { gray: Buffer.alloc(96 * 60, 10).toString('base64') };
@@ -247,11 +260,14 @@ test('type: 대상을 준 글 칸은 여러 줄도 값으로 바꾸고, 다르�
 
   desk.setReads = '12,000';
   assert.deepEqual(await run('type', { role: 'textbox', name: '본문', text: '12000' }), {
+    changed: false,
     applied: false,
     now: '12,000',
   });
   desk.setReads = ' 12000 ';
-  assert.equal(await run('type', { role: 'textbox', name: '본문', text: '12000' }), undefined);
+  assert.deepEqual(await run('type', { role: 'textbox', name: '본문', text: '12000' }), {
+    changed: false,
+  });
 });
 
 test('select: 버리는 값 · 위험한 이름은 묻는다 (H4c)', async () => {
@@ -410,4 +426,137 @@ test('DeskProcess.error: 아는 code만 HandError로', () => {
   assert.equal(code(DeskProcess.error('secure', '막힘')), 'secure');
   assert.ok(!(DeskProcess.error('declined', 'x') instanceof HandError));
   assert.equal(DeskPolicy.thumbDiff(new Uint8Array([0, 10]), new Uint8Array([2, 10])), 1);
+});
+
+const node = (ref: string, role: string, name: string, more: Record<string, unknown> = {}) => ({
+  ref,
+  depth: 1,
+  role,
+  name,
+  enabled: true,
+  focus: false,
+  secure: false,
+  ...more,
+});
+
+test('나무: 상태 · 안의 글로 이름 · id · 떠 있는 메뉴 · 다 읽지 못함 (H4d)', async () => {
+  const { desk, run } = setup();
+  desk.nodes = [
+    node('d1', 'window', '설정', { depth: 0 }),
+    node('d2', 'checkbox', '자동 저장', { checked: 'on' }),
+    node('d3', 'checkbox', '맞춤법', { checked: 'off' }),
+    node('d4', 'checkbox', '모두', { checked: 'mixed' }),
+    node('d5', 'tab', '일반', { selected: true }),
+    node('d6', 'treeitem', '폴더', { expanded: false }),
+    node('d7', 'treeitem', '문서', { expanded: true }),
+    node('d8', 'button', '', { id: 'CloseButton' }),
+    node('d9', 'button', '저장', { id: 'SaveButton' }),
+    node('d10', 'listitem', ''),
+    node('d11', 'text', '첫 줄', { depth: 2 }),
+    node('d12', 'menu', '', { depth: 0, popup: true }),
+    node('d13', 'menuitem', '새로 만들기', { popup: true }),
+  ];
+  desk.cut = true;
+  await run('open', { app: 'notepad' });
+  const out = (await run('tree')) as { tree: string };
+  const lines = out.tree.split('\n');
+  assert.equal(lines[1], '  - checkbox "자동 저장" [checked] [ref=d2]');
+  assert.equal(lines[2], '  - checkbox "맞춤법" [ref=d3]');
+  assert.equal(lines[3], '  - checkbox "모두" [mixed] [ref=d4]');
+  assert.equal(lines[4], '  - tab "일반" [selected] [ref=d5]');
+  assert.equal(lines[5], '  - treeitem "폴더" [collapsed] [ref=d6]');
+  assert.equal(lines[6], '  - treeitem "문서" [expanded] [ref=d7]');
+  // id는 이름이 없을 때만
+  assert.equal(lines[7], '  - button [id=CloseButton] [ref=d8]');
+  assert.equal(lines[8], '  - button "저장" [ref=d9]');
+  // 이름 없는 항목은 안의 글이 이름: 그 이름으로 고를 수 있다
+  assert.equal(lines[9], '  - listitem "첫 줄" [ref=d10]');
+  assert.equal(lines[11], '(떠 있는 메뉴)');
+  assert.equal(lines[13], '  - menuitem "새로 만들기" [ref=d13]');
+  assert.match(lines.at(-1) ?? '', /다 읽지 못했어요/);
+  await run('press', { role: 'listitem', name: '첫 줄' });
+  assert.deepEqual(desk.did('act').at(-1), { ref: 'd10', do: 'invoke' });
+});
+
+test('같은 요소: 하나뿐이면 역할 · 이름, 여럿이면 key까지 (H4d)', async () => {
+  const a = node('d2', 'button', '열기', { key: 'k1' });
+  const b = node('d3', 'button', '열기', { key: 'k2' });
+  const only = node('d4', 'button', '저장');
+  assert.equal(DeskTree.same(only, { ...only, ref: 'd9' }, [a, b, only]), true);
+  assert.equal(DeskTree.same(only, node('d4', 'button', '삭제'), [a, b]), false);
+  assert.equal(DeskTree.same(a, a, [a, b]), true);
+  assert.equal(DeskTree.same(a, b, [a, b]), false);
+  // key가 없으면 여럿을 가릴 수 없다
+  const bare = node('d2', 'button', '열기');
+  assert.equal(DeskTree.same(bare, bare, [bare, node('d3', 'button', '열기')]), false);
+
+  const { desk, run } = setup();
+  desk.nodes = [node('d1', 'window', '창', { depth: 0 }), a, b];
+  await run('open', { app: 'notepad' });
+  await run('tree');
+  // 줄이 하나 사라져 d2 자리에 다른 "열기"가 왔다
+  desk.nodes = [node('d1', 'window', '창', { depth: 0 }), { ...b, ref: 'd2' }, { ...a, ref: 'd3' }];
+  assert.equal(await run('press', { ref: 'd2' }).catch(code), 'stale_target');
+  assert.equal(desk.did('act').length, 0);
+});
+
+test('ref는 보여 준 나무의 것: 손댄 뒤 바뀐 나무의 옛 ref는 듣지 않는다 (H4d)', async () => {
+  const { desk, run } = setup();
+  await run('open', { app: 'notepad' });
+  assert.equal(await run('press', { ref: 'd3' }).catch(code), 'stale_target');
+  await run('tree');
+  // 저장을 누르자 그 자리(d4)에 다른 단추가 왔다
+  desk.onAct = () => {
+    desk.nodes = desk.nodes.map((n) => (n.ref === 'd4' ? { ...n, name: '모두 지우기' } : n));
+    desk.onAct = null;
+  };
+  assert.deepEqual(await run('press', { ref: 'd3' }), {
+    app: 'notepad',
+    pressed: '저장',
+    changed: true,
+  });
+  // Moda가 본 d4는 "삭제"였다: 다시 보기 전에는 누르지 않는다
+  assert.equal(await run('press', { ref: 'd4' }).catch(code), 'stale_target');
+  await run('tree');
+  const asked: string[] = [];
+  await run('press', { ref: 'd4' }, ctx(true, asked));
+  assert.deepEqual(asked, ['"모두 지우기" 누르기']);
+});
+
+test('changed: 손댄 뒤 화면이 그대로면 false, 창이 닫히면 true, 모르면 싣지 않는다 (H4d)', async () => {
+  const { desk, run } = setup();
+  await run('open', { app: 'notepad' });
+  assert.deepEqual(await run('press', { role: 'button', name: '저장' }), {
+    app: 'notepad',
+    pressed: '저장',
+    changed: false,
+  });
+  // 키: 나무는 그대로여도 창 제목이 바뀌면 바뀐 것
+  assert.deepEqual(await run('key', { key: 'ctrl+b' }), { app: 'notepad', changed: false });
+  desk.onKeys = () => {
+    desk.windows = [{ window: '11', app: 'notepad', title: '메모.txt - 메모장' }];
+  };
+  assert.deepEqual(await run('key', { key: 'ctrl+s' }), { app: 'notepad', changed: true });
+  desk.onAct = () => {
+    desk.closed = true;
+  };
+  assert.deepEqual(await run('press', { role: 'button', name: '저장' }), {
+    app: 'notepad',
+    pressed: '저장',
+    changed: true,
+  });
+});
+
+test('막는 앱: macOS는 앱 묶음 id로도 본다 (H4d)', async () => {
+  const { desk, run } = setup();
+  desk.windows = [
+    { window: '31', app: 'chrome canary', title: '새 탭', bundle: 'com.google.Chrome.canary' },
+  ];
+  const c = ctx(true, [], ['chrome canary']);
+  assert.equal(await run('open', { app: 'chrome canary' }, c).catch(code), 'secure');
+  assert.equal(DeskPolicy.blocked('notes', 'com.apple.Notes'), false);
+  assert.equal(
+    DeskPolicy.blocked('firefox developer edition', 'org.mozilla.firefoxdeveloperedition'),
+    true,
+  );
 });
