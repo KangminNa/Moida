@@ -107,6 +107,12 @@ test('진짜 창: 열기 · 나무 · 글 · 키 · 찍기', { skip: !ON, timeou
   console.log(open);
   const floating = open.split('(떠 있는 메뉴)')[1] ?? '';
   assert.match(floating, /- menuitem "/, '열린 메뉴의 항목이 보이지 않아요');
+  // 열린 메뉴를 접혔다고 적지 않는다 (macOS의 메뉴 항목은 AXExpanded가 늘 false였다)
+  assert.doesNotMatch(
+    open,
+    new RegExp(`menuitem "${menu}"[^\\n]*\\[collapsed\\]`),
+    '열린 메뉴가 접혔대요',
+  );
   if (process.platform === 'win32') {
     // UIA는 열린 메뉴를 창의 나무 안에도 넣는다: 떠 있는 메뉴 아래에 한 번만 나와야 한다
     assert.equal(open.match(/- menuitem "Exit"/g)?.length, 1, '메뉴가 두 번 나왔어요');

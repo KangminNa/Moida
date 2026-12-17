@@ -215,7 +215,9 @@ impl Walk {
                     .then(|| get(15).and_then(ffi::flag))
                     .flatten()
             });
-            if let Some(open) = open {
+            // 메뉴 줄 · 메뉴 항목은 열려 있어도 AXExpanded가 늘 false다 (CI의 진짜 TextEdit, 2026-12-17).
+            // 틀린 "접힘"을 적지 않는다: 열렸는지는 아래에 항목이 보이는지로 안다
+            if let Some(open) = open.filter(|_| !matches!(role, "menu" | "menubar" | "menuitem")) {
                 node["expanded"] = json!(open);
             }
             if let Some(id) = get(12).and_then(ffi::text).filter(|i| !i.trim().is_empty()) {
