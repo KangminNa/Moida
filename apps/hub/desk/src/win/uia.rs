@@ -1,7 +1,9 @@
 // UI Automation: 창의 접근성 나무를 [ref=dN]으로 내고, ref로 동작한다.
 // 나무는 컨트롤 보기(ControlViewWalker)를 캐시와 함께 한 번에 걷는다 (요소마다 프로세스를 오가지 않게).
 // 비밀 칸(IsPassword)은 값을 읽지 않고 secure로만 표시하며, 값을 넣는 동작은 거절한다 (원칙 8).
-// 누르기 · 굴리기는 press.rs
+// 나무를 걷는 일은 walk.rs, 누르기 · 굴리기는 press.rs.
+// 창 밖에 떠 있는 그 앱의 메뉴 · 목록(둘까지)은 나무 뒤에 popup으로 붙인다.
+// 멈춘 앱에 묶이지 않게 UIA의 기다림을 줄인다 (연결 2초 · 부름 하나 5초, H4d)
 
 use std::collections::HashMap;
 
@@ -12,10 +14,12 @@ use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::UI::Accessibility::*;
 
 use super::press::{click, invoke, scroll};
+use super::walk::Walk;
+use super::window;
 use crate::proto::{self, DeskError, DeskResult};
 
-const DEPTH_MAX: usize = 30;
-const NAME_MAX: usize = 200;
+/** 나무 뒤에 붙이는 떠 있는 창의 수 */
+const POPUPS: usize = 2;
 /** set 뒤에 다시 읽어 돌려주는 값의 한도 (글자) */
 const VALUE_MAX: usize = 8000;
 
@@ -25,21 +29,18 @@ pub struct Uia {
     cache: IUIAutomationCacheRequest,
     /** 마지막 나무의 ref → 요소 */
     refs: HashMap<String, IUIAutomationElement>,
-}
-
-struct Walk<'a> {
-    nodes: Vec<Value>,
-    refs: HashMap<String, IUIAutomationElement>,
-    max: usize,
-    cut: bool,
-    walker: &'a IUIAutomationTreeWalker,
-    cache: &'a IUIAutomationCacheRequest,
+    /** 마지막으로 나무를 읽은 창 (고르기가 그 앱의 떠 있는 목록을 찾을 때) */
+    window: Option<HWND>,
 }
 
 impl Uia {
     pub fn new() -> windows::core::Result<Self> {
         unsafe {
             let auto: IUIAutomation = CoCreateInstance(&CUIAutomation, None, CLSCTX_INPROC_SERVER)?;
+            if let Ok(wait) = auto.cast::<IUIAutomation2>() {
+                let _ = wait.SetConnectionTimeout(2000);
+                let _ = wait.SetTransactionTimeout(5000);
+            }
             let walker = auto.ControlViewWalker()?;
             let cache = auto.CreateCacheRequest()?;
             for p in [
@@ -49,33 +50,50 @@ impl Uia {
                 UIA_IsEnabledPropertyId,
                 UIA_HasKeyboardFocusPropertyId,
                 UIA_IsOffscreenPropertyId,
+                UIA_AutomationIdPropertyId,
+                UIA_HelpTextPropertyId,
+                UIA_ValueValuePropertyId,
+                UIA_ToggleToggleStatePropertyId,
+                UIA_SelectionItemIsSelectedPropertyId,
+                UIA_ExpandCollapseExpandCollapseStatePropertyId,
             ] {
                 cache.AddProperty(p)?;
+            }
+            for p in [
+                UIA_ValuePatternId,
+                UIA_TogglePatternId,
+                UIA_SelectionItemPatternId,
+                UIA_ExpandCollapsePatternId,
+            ] {
+                cache.AddPattern(p)?;
             }
             Ok(Self {
                 auto,
                 walker,
                 cache,
                 refs: HashMap::new(),
+                window: None,
             })
         }
     }
 
-    /** 창의 나무 (깊이 우선, max개까지). 화면 밖의 요소는 그 아래까지 뺀다 */
+    /** 창의 나무 (깊이 우선, max개까지). 화면 밖의 요소는 그 아래까지 뺀다.
+     * 그 앱이 창 밖에 띄운 메뉴 · 목록이 있으면 남은 한도 안에서 뒤에 붙인다 */
     pub fn tree(&mut self, hwnd: HWND, max: usize) -> DeskResult {
         let root =
             unsafe { self.auto.ElementFromHandleBuildCache(hwnd, &self.cache) }.map_err(fail)?;
-        let mut walk = Walk {
-            nodes: Vec::new(),
-            refs: HashMap::new(),
-            max,
-            cut: false,
-            walker: &self.walker,
-            cache: &self.cache,
-        };
+        let mut walk = Walk::new(max, &self.walker, &self.cache);
         walk.visit(&root, 0);
+        walk.popup = true;
+        for popup in window::popups(hwnd).into_iter().take(POPUPS) {
+            if let Ok(root) = unsafe { self.auto.ElementFromHandleBuildCache(popup, &self.cache) } {
+                walk.visit(&root, 0);
+            }
+        }
+        walk.keys();
         let (nodes, cut) = (walk.nodes, walk.cut);
         self.refs = walk.refs;
+        self.window = Some(hwnd);
         Ok(json!({ "nodes": nodes, "cut": cut }))
     }
 
@@ -157,22 +175,54 @@ impl Uia {
         }
     }
 
-    /** 펼쳐서 그 아래의 이름이 value인 항목을 고른다 (콤보 상자 · 목록) */
+    /** 펼쳐서 이름이 value인 항목을 고른다 (콤보 상자 · 목록).
+     * 그 아래에 없으면 그 앱이 창 밖에 띄운 목록에서 찾는다 (새 앱의 콤보 상자는 목록을 따로 띄운다) */
     unsafe fn choose(&self, el: &IUIAutomationElement, value: &str) -> DeskResult {
-        if let Ok(p) =
-            pattern::<IUIAutomationExpandCollapsePattern>(el, UIA_ExpandCollapsePatternId)
-        {
+        let fold =
+            pattern::<IUIAutomationExpandCollapsePattern>(el, UIA_ExpandCollapsePatternId).ok();
+        if let Some(p) = &fold {
             let _ = p.Expand();
             std::thread::sleep(std::time::Duration::from_millis(150));
         }
-        let mut stack = vec![(el.clone(), 0usize)];
+        let mut found = self.pick(el, value, false)?;
+        if !found {
+            let popups = self.window.map(window::popups).unwrap_or_default();
+            for popup in popups.into_iter().take(POPUPS) {
+                if let Ok(root) = self.auto.ElementFromHandle(popup) {
+                    found = self.pick(&root, value, true)?;
+                    if found {
+                        break;
+                    }
+                }
+            }
+        }
+        if let Some(p) = &fold {
+            let _ = p.Collapse();
+        }
+        if found {
+            return Ok(json!({}));
+        }
+        Err(DeskError::new(
+            "not_found",
+            format!("'{}' 항목을 찾지 못했어요", proto::cut(value, 40)),
+        ))
+    }
+
+    /** root 아래(with_root면 root도)에서 이름이 value인 것을 고른다. 골랐으면 true */
+    unsafe fn pick(
+        &self,
+        root: &IUIAutomationElement,
+        value: &str,
+        with_root: bool,
+    ) -> Result<bool, DeskError> {
+        let mut stack = vec![(root.clone(), 0usize)];
         let mut seen = 0;
         while let Some((node, depth)) = stack.pop() {
             seen += 1;
             if seen > 2000 {
                 break;
             }
-            if depth > 0 && node.CurrentName().map(|n| n == value).unwrap_or(false) {
+            if (depth > 0 || with_root) && node.CurrentName().map(|n| n == value).unwrap_or(false) {
                 if let Ok(item) =
                     pattern::<IUIAutomationSelectionItemPattern>(&node, UIA_SelectionItemPatternId)
                 {
@@ -180,12 +230,7 @@ impl Uia {
                 } else {
                     invoke(&node)?;
                 }
-                if let Ok(p) =
-                    pattern::<IUIAutomationExpandCollapsePattern>(el, UIA_ExpandCollapsePatternId)
-                {
-                    let _ = p.Collapse();
-                }
-                return Ok(json!({}));
+                return Ok(true);
             }
             if depth < 6 {
                 let mut child = self.walker.GetFirstChildElement(&node).ok();
@@ -195,63 +240,7 @@ impl Uia {
                 }
             }
         }
-        Err(DeskError::new(
-            "not_found",
-            format!("'{}' 항목을 찾지 못했어요", proto::cut(value, 40)),
-        ))
-    }
-}
-
-impl Walk<'_> {
-    fn visit(&mut self, el: &IUIAutomationElement, depth: usize) {
-        if self.nodes.len() >= self.max {
-            self.cut = true;
-            return;
-        }
-        unsafe {
-            if depth > 0 && el.CachedIsOffscreen().map(|b| b.as_bool()).unwrap_or(false) {
-                return;
-            }
-            let role = role_of(el.CachedControlType().map(|t| t.0).unwrap_or(0));
-            let secure = el.CachedIsPassword().map(|b| b.as_bool()).unwrap_or(false);
-            let r#ref = format!("d{}", self.nodes.len() + 1);
-            let mut node = json!({
-                "ref": r#ref,
-                "depth": depth,
-                "role": role,
-                "name": proto::cut(&el.CachedName().map(|n| n.to_string()).unwrap_or_default(), NAME_MAX),
-                "enabled": el.CachedIsEnabled().map(|b| b.as_bool()).unwrap_or(true),
-                "focus": el.CachedHasKeyboardFocus().map(|b| b.as_bool()).unwrap_or(false),
-                "secure": secure,
-            });
-            if !secure && matches!(role, "textbox" | "combobox" | "spinbutton") {
-                if let Ok(value) = pattern::<IUIAutomationValuePattern>(el, UIA_ValuePatternId)
-                    .and_then(|p| p.CurrentValue().map_err(fail))
-                {
-                    node["value"] = json!(proto::cut(&value.to_string(), NAME_MAX));
-                }
-            }
-            self.nodes.push(node);
-            self.refs.insert(r#ref, el.clone());
-            if depth >= DEPTH_MAX {
-                return;
-            }
-            let mut child = self
-                .walker
-                .GetFirstChildElementBuildCache(el, self.cache)
-                .ok();
-            while let Some(c) = child {
-                if self.nodes.len() >= self.max {
-                    self.cut = true;
-                    return;
-                }
-                self.visit(&c, depth + 1);
-                child = self
-                    .walker
-                    .GetNextSiblingElementBuildCache(&c, self.cache)
-                    .ok();
-            }
-        }
+        Ok(false)
     }
 }
 
@@ -274,52 +263,5 @@ pub(super) fn fail(e: windows::core::Error) -> DeskError {
         0x8004_0200 => DeskError::new("not_found", "꺼진(눌 수 없는) 요소예요"),
         0x8007_0005 => DeskError::new("secure", "닿을 수 없는 창이에요 (관리자 권한으로 도는 앱)"),
         _ => DeskError::new("error", e.message()),
-    }
-}
-
-/** 컨트롤 종류 → 역할 이름 (브라우저의 aria 역할과 맞춰 Moda가 같은 말로 고른다) */
-fn role_of(control: i32) -> &'static str {
-    match control {
-        50000 => "button",
-        50001 => "calendar",
-        50002 => "checkbox",
-        50003 => "combobox",
-        50004 => "textbox",
-        50005 => "link",
-        50006 => "image",
-        50007 => "listitem",
-        50008 => "list",
-        50009 => "menu",
-        50010 => "menubar",
-        50011 => "menuitem",
-        50012 => "progressbar",
-        50013 => "radio",
-        50014 => "scrollbar",
-        50015 => "slider",
-        50016 => "spinbutton",
-        50017 => "statusbar",
-        50018 => "tablist",
-        50019 => "tab",
-        50020 => "text",
-        50021 => "toolbar",
-        50022 => "tooltip",
-        50023 => "tree",
-        50024 => "treeitem",
-        50026 => "group",
-        50027 => "thumb",
-        50028 => "grid",
-        50029 => "row",
-        50030 => "document",
-        50031 => "splitbutton",
-        50032 => "window",
-        50033 => "pane",
-        50034 => "header",
-        50035 => "columnheader",
-        50036 => "table",
-        50037 => "titlebar",
-        50038 => "separator",
-        50039 => "zoom",
-        50040 => "appbar",
-        _ => "custom",
     }
 }

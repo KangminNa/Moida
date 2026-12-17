@@ -1,6 +1,7 @@
 // 창 하나만 찍는다 (screencapture -l <창 id>, 화면 전체는 찍지 않는다). 가려져 있어도 그 창의 그림이 나온다.
 // 받은 PNG는 ImageIO로 풀어 BGRA로 그려 Windows와 같은 picture 함수에 넘긴다.
-// 화면 기록 권한은 허브 앱의 것이다 (screencapture는 허브의 자식이라 그 권한을 쓴다)
+// 화면 기록 권한은 허브 앱의 것이다 (screencapture는 허브의 자식이라 그 권한을 쓴다).
+// 레티나 화면은 두 배로 찍힌다: 창의 점 크기로 줄여 그린다 (같은 바이트에 글자가 더 또렷하다, H4d)
 
 use std::os::unix::fs::{DirBuilderExt, PermissionsExt};
 use std::path::PathBuf;
@@ -20,8 +21,8 @@ const SIDE_MAX: usize = 8000;
 /** screencapture를 기다리는 시간. 넘으면 끝낸다 (손가락이 묶이지 않게) */
 const CAPTURE_MS: u64 = 5000;
 
-pub fn shot(window: u32, max: usize) -> DeskResult {
-    let (pixels, w, h) = grab(window)?;
+pub fn shot(window: u32, bounds: CGRect, max: usize) -> DeskResult {
+    let (pixels, w, h) = grab(window, Some(bounds.size))?;
     let (jpeg, width, height) = picture::jpeg_fit(&pixels, w, h, max)
         .ok_or_else(|| DeskError::new("too_large", "창이 너무 커서 싣지 못했어요"))?;
     Ok(json!({
@@ -33,13 +34,13 @@ pub fn shot(window: u32, max: usize) -> DeskResult {
 }
 
 pub fn thumb(window: u32) -> DeskResult {
-    let (pixels, w, h) = grab(window)?;
+    let (pixels, w, h) = grab(window, None)?;
     let gray = picture::gray_thumb(&pixels, w, h);
     Ok(json!({ "gray": base64::engine::general_purpose::STANDARD.encode(gray) }))
 }
 
 /** 창의 BGRA 픽셀 (위에서 아래로) */
-fn grab(window: u32) -> Result<(Vec<u8>, u32, u32), DeskError> {
+fn grab(window: u32, fit: Option<CGSize>) -> Result<(Vec<u8>, u32, u32), DeskError> {
     if !unsafe { ffi::CGPreflightScreenCaptureAccess() } {
         return Err(DeskError::new(
             "os_permission",
@@ -47,7 +48,7 @@ fn grab(window: u32) -> Result<(Vec<u8>, u32, u32), DeskError> {
         ));
     }
     let png = screencapture(window)?;
-    let (pixels, w, h) = decode(&png)?;
+    let (pixels, w, h) = decode(&png, fit)?;
     if picture::blank(&pixels) {
         return Err(DeskError::new(
             "secure",
@@ -96,8 +97,8 @@ fn screencapture(window: u32) -> Result<Vec<u8>, DeskError> {
     }
 }
 
-/** PNG → BGRA (ImageIO · 비트맵 문맥) */
-fn decode(png: &[u8]) -> Result<(Vec<u8>, u32, u32), DeskError> {
+/** PNG → BGRA (ImageIO · 비트맵 문맥). fit(창의 점 크기)보다 훨씬 크게 찍혔으면 그 크기로 줄여 그린다 */
+fn decode(png: &[u8], fit: Option<CGSize>) -> Result<(Vec<u8>, u32, u32), DeskError> {
     let fail = || DeskError::new("error", "창 그림을 읽지 못했어요");
     let data = CFData::from_buffer(png);
     unsafe {
@@ -116,6 +117,16 @@ fn decode(png: &[u8]) -> Result<(Vec<u8>, u32, u32), DeskError> {
             ffi::CGImageRelease(image);
             return Err(DeskError::new("too_large", "창 그림의 크기가 맞지 않아요"));
         }
+        let (w, h) = match fit {
+            Some(s) if s.width >= 1.0 && w as f64 >= s.width * 1.5 => {
+                let scale = s.width / w as f64;
+                (
+                    s.width.round() as usize,
+                    ((h as f64 * scale).round() as usize).max(1),
+                )
+            }
+            _ => (w, h),
+        };
         let mut pixels = vec![0u8; w * h * 4];
         let space = ffi::CGColorSpaceCreateDeviceRGB();
         let context =

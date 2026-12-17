@@ -71,6 +71,7 @@ test('진짜 창: 열기 · 나무 · 글 · 키 · 찍기', { skip: !ON, timeou
 
   const typed = await run('type', { ref: where[2], text: LINE });
   console.log('type', JSON.stringify(typed));
+  assert.equal(typed.changed, true, '글을 넣었는데 화면이 그대로래요');
   const after = await run('read');
   console.log('read', JSON.stringify(after.text));
   assert.ok(String(after.text).includes(LINE), '친 글이 읽히지 않아요');
@@ -95,4 +96,23 @@ test('진짜 창: 열기 · 나무 · 글 · 키 · 찍기', { skip: !ON, timeou
     assert.equal(process.platform, 'darwin');
   }
   console.log(String((await run('tree')).tree));
+
+  // 메뉴: 맨 위 항목을 누르면 떠 있는 메뉴가 나무 뒤에 붙고, Esc로 닫힌다 (H4d)
+  const menu = process.platform === 'win32' ? 'File' : 'Format';
+  const pressed = await run('press', { role: 'menuitem', name: menu });
+  console.log('press', JSON.stringify(pressed));
+  assert.equal(pressed.changed, true, '메뉴를 눌렀는데 화면이 그대로래요');
+  const open = String((await run('tree')).tree);
+  console.log(open);
+  const floating = open.split('(떠 있는 메뉴)')[1] ?? '';
+  assert.match(floating, /- menuitem "/, '열린 메뉴의 항목이 보이지 않아요');
+  const closed = await run('key', { key: 'escape' });
+  console.log('escape', JSON.stringify(closed));
+  assert.equal(closed.changed, true, '메뉴를 닫았는데 화면이 그대로래요');
+  // 닫힌 뒤의 Esc는 아무 일도 하지 않는다 (Windows의 메뉴 막대는 Esc 두 번에 풀린다)
+  await run('key', { key: 'escape' });
+  const idle = await run('key', { key: 'escape' });
+  console.log('escape', JSON.stringify(idle));
+  assert.equal(idle.changed, false, '아무 일도 없었는데 바뀌었대요');
+  assert.deepEqual(asked, []);
 });
