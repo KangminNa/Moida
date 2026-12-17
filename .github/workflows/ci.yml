@@ -2,7 +2,8 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    # 작업 가지(claude/**)도 돈다: main에 넣기 전에 본다
+    branches: [main, 'claude/**']
   pull_request:
 
 concurrency:
@@ -58,7 +59,7 @@ jobs:
       matrix:
         include:
           - { name: Windows, os: windows-latest }
-          - { name: macOS, os: macos-14 }
+          - { name: macOS, os: macos-latest }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
@@ -73,6 +74,22 @@ jobs:
         working-directory: apps/hub/desk
       - run: cargo test --locked
         working-directory: apps/hub/desk
+      # 진짜 창 시험: 빌드한 손가락으로 메모장 · 텍스트 편집기를 열고 읽고 치고 찍는다 (desk-smoke.test.ts)
+      - run: cargo build --locked
+        working-directory: apps/hub/desk
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --filter @moida/hub
+      - name: 진짜 창 시험
+        run: node --test -r @swc-node/register src/desktop/desk-smoke.test.ts
+        working-directory: apps/hub
+        shell: bash
+        env:
+          MOIDA_DESK_SMOKE: '1'
+          MOIDA_HUB_DESK: ${{ github.workspace }}/apps/hub/desk/target/debug/moida-desk${{ runner.os == 'Windows' && '.exe' || '' }}
 
   migrations:
     name: DB · 테스트 (마이그레이션 왕복, 모듈 경계, 서버 테스트)
@@ -92,7 +109,8 @@ jobs:
       - run: docker compose up -d --build --wait db
       - run: $MIGRATE up
       - name: 전부 되돌리기
-        run: for f in db/migrations/*.sql plugins/*/migrations/*.sql; do $MIGRATE rollback; done
+        # 기준(baseline) 마이그레이션은 되돌리지 않는다 (down이 비어 있다): 그 위의 것만 왕복한다
+        run: for f in $(ls db/migrations/*.sql plugins/*/migrations/*.sql | grep -v _baseline.sql); do $MIGRATE rollback; done
       - run: $MIGRATE up
       - name: 모듈 경계 (DB), 표 인터페이스
         run: pnpm db:check
