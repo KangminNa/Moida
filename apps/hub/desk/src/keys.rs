@@ -100,6 +100,50 @@ impl Combo {
     }
 }
 
+/** macOS의 Return 키 코드 */
+#[cfg(any(target_os = "macos", test))]
+pub const MAC_RETURN: u16 = 36;
+
+/** macOS 키 코드 (ANSI 자판의 자리. 한글 두벌식도 같은 자리를 쓴다). Shift가 필요하면 true.
+ * 글자는 표의 자리가 키 코드다. AZERTY 같은 다른 배열은 UCKeyTranslate가 필요하다 (미룸) */
+#[cfg(any(target_os = "macos", test))]
+pub fn mac_code(key: Key) -> Option<(u16, bool)> {
+    const PLAIN: &str = "asdfhgzxcv\0bqweryt123465=97-80]ou[ip\0lj'k;\\,/nm.\0\0`";
+    const SHIFTED: &str =
+        "\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0\0!@#$^%+(&_*)}\0\0{\0\0\0\0\0\"\0:|<?\0\0>\0\0~";
+    let named = match key {
+        Key::Char(c) => {
+            let lower = c.to_ascii_lowercase();
+            if let Some(i) = PLAIN.chars().position(|p| p == lower && p != '\0') {
+                return Some((i as u16, false));
+            }
+            return SHIFTED
+                .chars()
+                .position(|p| p == c && p != '\0')
+                .map(|i| (i as u16, true));
+        }
+        Key::Named(n) => n,
+    };
+    let code = match named {
+        Named::Enter => MAC_RETURN,
+        Named::Tab => 48,
+        Named::Space => 49,
+        Named::Backspace => 51,
+        Named::Escape => 53,
+        Named::Delete => 117,
+        Named::Home => 115,
+        Named::End => 119,
+        Named::PageUp => 116,
+        Named::PageDown => 121,
+        Named::Left => 123,
+        Named::Right => 124,
+        Named::Down => 125,
+        Named::Up => 126,
+        Named::F(n) => [122, 120, 99, 118, 96, 97, 98, 100, 101, 109, 103, 111][usize::from(n) - 1],
+    };
+    Some((code, false))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -135,5 +179,25 @@ mod tests {
         ] {
             assert_eq!(Combo::parse(bad), None, "{bad}");
         }
+    }
+
+    #[test]
+    fn maps_mac_keys() {
+        let c = |c| mac_code(Key::Char(c));
+        assert_eq!(c('a'), Some((0, false)));
+        assert_eq!(c('S'), Some((1, false)));
+        assert_eq!(c('1'), Some((18, false)));
+        assert_eq!(c('5'), Some((23, false)));
+        assert_eq!(c('o'), Some((31, false)));
+        assert_eq!(c('l'), Some((37, false)));
+        assert_eq!(c(','), Some((43, false)));
+        assert_eq!(c('`'), Some((50, false)));
+        assert_eq!(c('!'), Some((18, true)));
+        assert_eq!(c('{'), Some((33, true)));
+        assert_eq!(c('"'), Some((39, true)));
+        assert_eq!(c('?'), Some((44, true)));
+        assert_eq!(c('>'), Some((47, true)));
+        assert_eq!(c('~'), Some((50, true)));
+        assert_eq!(mac_code(Key::Named(Named::F(12))), Some((111, false)));
     }
 }

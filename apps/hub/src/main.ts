@@ -6,6 +6,7 @@ import { AppPreview } from './app-preview';
 import { BrowserHand } from './browser/browser-hand';
 import { BrowserSession } from './browser/browser-session';
 import { DeskProcess } from './desktop/desk-client';
+import { DeskPermit } from './desktop/desk-permit';
 import { DesktopHand } from './desktop/desktop-hand';
 import { FileUndo } from './files/file-undo';
 import { FilesHand } from './files/files-hand';
@@ -72,7 +73,9 @@ function run(preview: boolean): void {
     () => (token ? token() : Promise.reject(new Error('로그인 전이에요'))),
   );
   const shell = new ShellHand();
-  const deskPath = process.platform === 'win32' ? DeskProcess.find() : null;
+  // 데스크톱 손가락: Windows(H4a) · macOS(H4b)
+  const deskPath =
+    process.platform === 'win32' || process.platform === 'darwin' ? DeskProcess.find() : null;
   const desk = deskPath ? new DeskProcess(deskPath) : null;
   const hands = new Hands([
     ...(browser ? [new BrowserHand(browser)] : []),
@@ -93,6 +96,10 @@ function run(preview: boolean): void {
     bridge.procs(shell.procs.list());
     link?.procsChanged();
   });
+  // macOS 권한 (H4b): 지금 모습만 알리고, 묻는 창은 앱에서 사람이 누를 때만
+  const permit =
+    desk && process.platform === 'darwin' ? new DeskPermit(desk, (p) => bridge.osPerm(p)) : null;
+  void permit?.check();
   const undos = () => void undo.list().then((items) => bridge.undos(items));
   undo.onChange(undos);
   undos();
@@ -130,6 +137,7 @@ function run(preview: boolean): void {
     stop: (scriptId) => link?.stopRun(scriptId),
     watch: (open) => board.watch(open),
     quit: () => {
+      permit?.stop();
       shell.procs.stopAll();
       desk?.close();
       link?.close();
@@ -165,6 +173,7 @@ function run(preview: boolean): void {
       } catch {}
     },
     undo: (id) => void undo.restore(id).catch(() => undos()),
+    osPermAsk: () => void permit?.ask(),
   };
   if (preview) {
     const app = new AppPreview(bridge, commands);

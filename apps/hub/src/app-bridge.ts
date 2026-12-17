@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
+import type { OsPerm } from './desktop/desk-permit';
 import type { UndoItem } from './files/file-undo';
 import type { Confirm, ConfirmAnswer, ConfirmQuestion } from './hands';
 import type { HubStatus } from './hub-link';
@@ -8,9 +9,10 @@ import type { ProcInfo } from './shell/shell-procs';
 
 // 앱 화면(apps/hub/app)과 core 사이 (docs/허브.md 8d장). 메시지는 JSON 한 줄씩이고 통로는 둘이다:
 // 배포판은 Tauri가 core를 옆 프로세스로 띄워 표준 입출력으로, 개발은 `preview`가 127.0.0.1의 작은 서버로 (AppPreview).
-//   core → 앱: status · grants · run · today · confirm · confirmDone · login{state, site, error} · procs{items} · undos{items}
+//   core → 앱: status · grants · run · today · confirm · confirmDone · login{state, site, error} · procs{items} · undos{items} ·
+//             osPerm{accessibility, events, screen}(macOS, H4b)
 //   앱 → core: confirm{id, ok} · pause{paused} · grantOff{grantId} · stop{scriptId} · watch{open} · quit · login{site} · logout ·
-//             procStop{procId} · undo{id}
+//             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b)
 // 되돌리기(H3b)는 이 화면에서만: 서버 · 웹에는 길이 없다
 // 로그인(H1b): 열쇠가 없으면 core는 꺼지지 않고 login{state: 'needed'}로 기다린다. 앱이 login{site}를 보내면 브라우저로 승인받는다
 // 확인은 그 컴퓨터 화면에서 사람이 누른 것만 받는다. 답이 없으면 시간이 지나 막는다 (원칙 7)
@@ -29,6 +31,8 @@ export interface AppCommands {
   procStop(procId: string): void;
   /** 덮어쓰기 전 사본 하나를 되돌리기 (H3b) */
   undo(id: string): void;
+  /** macOS 권한의 묻는 창 띄우기 (사람이 누를 때만, H4b) */
+  osPermAsk(): void;
 }
 
 /** 로그인 상태: 열쇠 없음 · 브라우저에서 승인 기다림 · 붙음 */
@@ -113,6 +117,10 @@ export class AppBridge implements Confirm {
     this.post({ type: 'undos', items });
   }
 
+  osPerm(perm: OsPerm): void {
+    this.post({ type: 'osPerm', ...perm });
+  }
+
   get waitMs(): number {
     return this.options.confirmMs ?? AppBridge.CONFIRM_MS;
   }
@@ -175,6 +183,7 @@ export class AppBridge implements Confirm {
     if (msg.type === 'logout') commands.logout();
     if (msg.type === 'procStop' && procId) commands.procStop(procId);
     if (msg.type === 'undo' && id) commands.undo(id);
+    if (msg.type === 'osPermAsk') commands.osPermAsk();
   }
 
   private settle(id: string, ok: ConfirmAnswer): void {

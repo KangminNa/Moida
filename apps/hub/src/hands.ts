@@ -51,7 +51,8 @@ export interface VerbContext {
  * 파일 · 셸(H3): not_text(글이 아닌 파일) · exists(만들려는 곳에 이미 있음) · too_large · exit_nonzero(명령의 종료 코드)
  * 올리기 · 내려받기 · 오래 도는 명령(H3b): expired(서버의 파일이 지났거나 일이 끝남) · hash_mismatch(받은 파일이 깨짐) ·
  * proc_limit(오래 도는 명령이 이미 셋) · no_proc(그런 명령이 없음)
- * 데스크톱(H4): human_input(사람이 마우스를 움직이거나 다른 창을 앞으로 가져왔다. 멈추고 Moda에게 묻는다)
+ * 데스크톱(H4): human_input(사람이 마우스를 움직이거나 다른 창을 앞으로 가져왔다. 멈추고 Moda에게 묻는다) ·
+ * os_permission(macOS의 손쉬운 사용 · 화면 기록 권한이 꺼져 있다. 그 컴퓨터의 사람이 허브 앱에서 켠다, H4b)
  */
 export type HandFailCode =
   | 'not_found'
@@ -71,7 +72,8 @@ export type HandFailCode =
   | 'hash_mismatch'
   | 'proc_limit'
   | 'no_proc'
-  | 'human_input';
+  | 'human_input'
+  | 'os_permission';
 
 export class HandError extends Error {
   /** output: 못 했어도 결과에 남길 것 (셸의 종료 코드 · 출력) */
