@@ -11,21 +11,21 @@ import { SkillPackage } from './skill';
 import { StatusCommand } from './status.command';
 import { CliError, Terminal } from './terminal';
 
-// 작업하는 컴퓨터의 AI 도구를 Moida 블로그에 연결하는 명령. 저장소에서는 `pnpm moida …`, npm 배포 뒤에는 npx로 부른다.
-// ChatGPT·Claude 앱(웹·데스크톱 채팅)은 이 명령이 아니라 블로그 관리 화면의 기기 시트 안내를 따른다.
-const HELP = `moida: 작업하는 컴퓨터의 AI 도구를 Moida 블로그에 연결한다
+// 작업하는 컴퓨터의 AI 도구를 Moida 서버에 연결하는 명령. 저장소에서는 `pnpm moida …`, npm 배포 뒤에는 npx로 부른다.
+// ChatGPT·Claude 앱(웹·데스크톱 채팅)은 이 명령이 아니라 콘솔의 기기 시트 안내를 따른다.
+const HELP = `moida: 작업하는 컴퓨터의 AI 도구를 Moida 서버에 연결한다
 
-  moida connect <블로그 주소> [--tool claude-code|codex] [--yes]
+  moida connect <서버 주소> [--tool claude-code|codex] [--yes]
       스킬 넣기 + MCP 등록 + 로그인 + 연결 확인
       Claude Code는 팀 소식도: 소식 기기(소식 읽기만) + 말을 걸 때마다 소식을 덧붙이는 훅 + 상태 줄
   moida status [--tool claude-code|codex]   넣은 스킬과 연결 상태, 소식 기기와 훅
   moida session survey [--tool claude|codex] [--since 2026-11-01] [--json]
       이 컴퓨터의 세션 파일에 어떤 줄 종류 · 칸이 얼마나 있는지 센다 (글 내용은 세지도 보내지도 않음)
   moida session push [--tool claude|codex] [--since 2026-11-01] [--yes]
-      세션 파일을 연결한 블로그에 원본으로 옮긴다. 세션 기기(세션 올리기만)를 처음 한 번 만들고,
+      세션 파일을 연결한 서버에 원본으로 옮긴다. 세션 기기(세션 올리기만)를 처음 한 번 만들고,
       보낸 데부터 이어 보낸다 (보낸 자리 ~/.moida/sessions-pushed.json)
 
-ChatGPT · Claude 앱은 블로그 관리 화면 → 기기에서 연결해요.`;
+ChatGPT · Claude 앱은 콘솔 › 기기에서 연결해요.`;
 
 async function main(argv: readonly string[]): Promise<void> {
   const [command, ...rest] = argv;

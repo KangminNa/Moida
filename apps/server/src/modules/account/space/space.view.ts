@@ -26,7 +26,7 @@ export class SpaceSettingView {
   }
 }
 
-/** 블로그 정보 (누구나). version은 고칠 때 돌려보낸다 */
+/** 사이트 정보 (누구나). version은 고칠 때 돌려보낸다 */
 export class SpaceView {
   static readonly DESCRIPTION = 'blog.description';
   static readonly SITE_URL = 'site.url';

@@ -93,7 +93,7 @@ export class WebSession extends TableEntity<WebSessionRow, WebSessionNew> {
   }
 }
 
-// 블로그 주인: 계정(users: 아이디·비밀번호) + 주인 자리(space_members) + 로그인들(web_sessions) + 연결한 외부 계정(login_links).
+// 주인: 계정(users: 아이디·비밀번호) + 주인 자리(space_members) + 로그인들(web_sessions) + 연결한 외부 계정(login_links).
 // 주인은 공간마다 한 명이고, 설치 통행증을 가진 브라우저에서 만든 계정이 된다 (확인은 InstallPolicy).
 // 비밀번호는 바꾼 값(PasswordHasher)만 들고 있다.
 export class Owner extends TableEntity<UserRow, UserNew> {

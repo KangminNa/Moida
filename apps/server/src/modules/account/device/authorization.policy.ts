@@ -9,7 +9,7 @@ import { OAuthError } from './oauth-error';
 //   클라이언트나 돌려보낼 주소가 틀리면: 그 주소를 믿을 수 없으므로 돌려보내지 않고 400
 //   그 밖의 문제(response_type, PKCE): 돌려보낼 주소에 error를 붙여 돌려보낸다
 //   문제가 없으면: 승인 화면(/connect)으로. PKCE는 S256만 받는다
-//   ChatGPT·Claude 앱의 주소인데 블로그가 앱 연결을 껐으면: 돌려보내지 않고 400
+//   ChatGPT·Claude 앱의 주소인데 서버가 앱 연결을 껐으면: 돌려보내지 않고 400
 //   돌려보낼 때는 iss(이 인가 서버 주소)를 붙인다 (RFC 9207)
 // 요청한 권한(scope)은 기기 모양의 이름(DeviceScopes.PROFILES: news · extension · deploy · runner)만 본다. 나머지 이름은 보지 않는다:
 // 새 기기는 기본 권한이고 넓히기는 관리자가 기기 메뉴에서 한다 (AI 도구가 무엇을 실어 보내든 지금의 연결이 그대로 돈다).

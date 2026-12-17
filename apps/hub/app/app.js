@@ -134,17 +134,17 @@ function openWeb() {
   openUrl(state.status?.web);
 }
 
-/** 로그인 칸 (H1b): 블로그 주소를 넣으면 core가 시스템 브라우저로 승인을 받는다 */
+/** 로그인 칸 (H1b): 서버 주소를 넣으면 core가 시스템 브라우저로 승인을 받는다 */
 function loginView() {
   const l = state.login;
   const waiting = l?.state === 'waiting';
   const input = h('input', {
     class: 'field',
     type: 'url',
-    placeholder: 'https://내 블로그 주소',
+    placeholder: 'https://내 서버 주소',
     value: state.site || l?.site || '',
     disabled: waiting,
-    'aria-label': '블로그 주소',
+    'aria-label': '서버 주소',
     oninput: (e) => {
       state.site = e.target.value;
     },
@@ -164,13 +164,13 @@ function loginView() {
       h(
         'div',
         { class: 'card' },
-        h('div', { class: 'h2' }, waiting ? '브라우저에서 승인 기다리는 중' : '블로그에 연결'),
+        h('div', { class: 'h2' }, waiting ? '브라우저에서 승인 기다리는 중' : '서버에 연결'),
         h(
           'div',
           { class: 'note' },
           waiting
             ? '열린 브라우저에서 이 컴퓨터를 허브로 승인해 주세요'
-            : '블로그 주소를 넣으면 브라우저가 열려요',
+            : '서버 주소를 넣으면 브라우저가 열려요',
         ),
         input,
         l?.error ? h('div', { class: 'note bad' }, l.error) : null,

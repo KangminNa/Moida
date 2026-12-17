@@ -16,7 +16,7 @@ import { SpaceQuery } from './space.query';
 import { SpaceService } from './space.service';
 import { InstallPassView, type InstallStatusView } from './space.view';
 
-// 설치 마법사: 설치 코드 → 주인 계정 → (블로그 정보는 api/space, 플러그인은 api/plugins) → 첫 기기
+// 설치 마법사: 설치 코드 → 주인 계정 → (사이트 정보는 api/space, 플러그인은 api/plugins) → 첫 기기
 @Controller('api/install')
 export class InstallController {
   constructor(

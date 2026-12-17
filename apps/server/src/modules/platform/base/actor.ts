@@ -153,7 +153,7 @@ export abstract class Actor {
   }
 }
 
-/** 블로그 주인 (관리 모드) */
+/** 주인 (관리 모드) */
 export class OwnerActor extends Actor {
   readonly kind = 'owner';
 

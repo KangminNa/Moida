@@ -8,7 +8,7 @@ export interface InboxApprovalRow
 
 /**
  * inbox의 답 (브라우저 확장의 배지, 2차 4단계): 기다리는 결재의 수와 최근 것 몇 개.
- * 주소(link)는 콘솔 안의 경로다 (확장이 블로그 주소에 붙여 연다). 결재는 콘솔에서만 한다
+ * 주소(link)는 콘솔 안의 경로다 (확장이 서버 주소에 붙여 연다). 결재는 콘솔에서만 한다
  */
 export class InboxView {
   constructor(

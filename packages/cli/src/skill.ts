@@ -2,9 +2,9 @@ import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
-// 스킬은 이 명령에 함께 들어 있는 것만 넣는다 (블로그에서 받지 않는다).
-// 스킬에는 실행되는 스크립트와 "묻지 않고 허락" 목록(allowed-tools)이 있어서, 연결한 블로그가 보낸 스킬을 넣으면
-// 그 블로그가 이 컴퓨터에서 코드를 돌릴 수 있게 되기 때문이다. 도구의 입력 모양은 AI가 MCP 서버에서 직접 받는다.
+// 스킬은 이 명령에 함께 들어 있는 것만 넣는다 (서버에서 받지 않는다).
+// 스킬에는 실행되는 스크립트와 "묻지 않고 허락" 목록(allowed-tools)이 있어서, 연결한 서버가 보낸 스킬을 넣으면
+// 그 서버가 이 컴퓨터에서 코드를 돌릴 수 있게 되기 때문이다. 도구의 입력 모양은 AI가 MCP 서버에서 직접 받는다.
 
 /** 스킬 하나의 파일 묶음 (저장소의 skills/<이름>/). 점으로 시작하는 파일은 넣지 않는다 */
 export class SkillPackage {
@@ -65,7 +65,7 @@ export class SkillPackage {
 
 /**
  * 넣은 스킬에 남기는 표시 (.moida.json). 이 파일이 있으면 moida connect가 넣은 폴더다.
- * 스킬의 스크립트가 site(블로그 주소)를 읽는다.
+ * 스킬의 스크립트가 site(서버 주소)를 읽는다.
  */
 export class SkillMarker {
   static readonly FILE = '.moida.json';

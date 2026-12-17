@@ -19,7 +19,7 @@ export function useMe() {
   return useLiveValue('me', () => api<Owner>('GET', '/api/auth/me'), []);
 }
 
-/** 블로그 정보. 변경 신호가 없어 처음과 다시 연결될 때만 읽는다 */
+/** 사이트 정보. 변경 신호가 없어 처음과 다시 연결될 때만 읽는다 */
 export function useSpace() {
   return useLiveValue('space', () => api<SpaceInfo>('GET', '/api/space'), []);
 }

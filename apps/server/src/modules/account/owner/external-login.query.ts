@@ -70,7 +70,7 @@ export class ExternalLoginQuery extends BaseQuery {
 
   async callbackUrl(actor: Actor, method: string): Promise<string> {
     const { siteUrl } = await this.spaces.info(actor);
-    if (!siteUrl) throw new RuleViolation('사이트 주소부터 정해 주세요 (관리 화면의 블로그 정보)');
+    if (!siteUrl) throw new RuleViolation('사이트 주소부터 정해 주세요 (관리 화면의 사이트 정보)');
     return `${siteUrl}/api/auth/login/${method}/callback`;
   }
 }

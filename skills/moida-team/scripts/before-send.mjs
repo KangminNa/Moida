@@ -8,7 +8,7 @@
 //   ok       비밀값(토큰 · 키 · 비밀번호 · 개인 키) 무늬가 없으면 true. false면 0이 아닌 코드로 끝난다
 //   found    찾은 비밀값의 종류와 수 [{ kind, count }]. 값 자체는 찍지 않는다
 //   project  지금 폴더의 git 주소로 정한 프로젝트 (github.com/<owner>/<repo>, 서버 · 소식 훅과 같은 규칙). 없으면 null
-//   site     이 스킬을 넣은 블로그 주소 (moida connect가 .moida.json에 적은 값). 없으면 null
+//   site     이 스킬을 넣은 서버 주소 (moida connect가 .moida.json에 적은 값). 없으면 null
 // 무늬는 같은 폴더의 secrets.mjs. Node 내장 모듈만 쓴다.
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';

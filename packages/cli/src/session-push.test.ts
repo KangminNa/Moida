@@ -17,7 +17,7 @@ import { Shell } from './shell';
 import { CliError, Terminal } from './terminal';
 import { FakeMoida } from './testing/fake-moida';
 
-// moida session push: 가짜 홈의 세션 파일을 가짜 블로그(session_push를 흉내)로 보낸다.
+// moida session push: 가짜 홈의 세션 파일을 가짜 서버(session_push를 흉내)로 보낸다.
 // 자리 규칙 · 정리본은 서버의 API 시험(session-push.api.test.ts)이 보고, 여기서는 이어 보내기 · 기억 · 제목 · 틈 맞추기를 본다.
 
 class FakeTerminal extends Terminal {
@@ -30,7 +30,7 @@ class FakeTerminal extends Terminal {
   }
 }
 
-/** 가짜 블로그가 받은 원본: 파일 키마다 바이트 · 제목 */
+/** 가짜 서버가 받은 원본: 파일 키마다 바이트 · 제목 */
 class Received {
   readonly files = new Map<string, { bytes: Buffer; title: string | null }>();
   /** 옛 서버처럼 title을 모른다 */
@@ -186,7 +186,7 @@ test('Codex 제목만 바뀌면 빈 조각에 제목만, 옛 서버면 제목 �
   received.files.clear();
   rmSync(join(home, '.moida/sessions-pushed.json'));
   const old = await run({ tool: 'codex' });
-  assert.equal(old.filter((l) => l.startsWith('블로그가 바깥 제목을 몰라')).length, 1);
+  assert.equal(old.filter((l) => l.startsWith('서버가 바깥 제목을 몰라')).length, 1);
   assert.equal(received.files.get(CODEX_KEY)?.bytes.toString(), body);
   assert.equal(received.files.get(CODEX_KEY)?.title, null);
 });
@@ -204,7 +204,7 @@ test('서버가 다른 자리를 말하면 그 자리부터 다시 보낸다 (40
   assert.equal(received.files.get(CLAUDE_KEY)?.bytes.toString(), readFileSync(claude, 'utf8'));
 });
 
-test('파일 하나의 거절은 세고 이어 가고, 연결한 블로그가 없으면 멈춘다', async () => {
+test('파일 하나의 거절은 세고 이어 가고, 연결한 서버가 없으면 멈춘다', async () => {
   credentials();
   put(`.claude/${CLAUDE_KEY}`, '{"type":"user"}\n');
   put('.claude/projects/-w-app/s2.jsonl', '{"type":"user"}\n');

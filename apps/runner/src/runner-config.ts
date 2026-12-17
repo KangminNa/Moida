@@ -29,7 +29,7 @@ export class RunnerConfig {
   private static readonly SERVER_CONCURRENCY = 6;
 
   constructor(
-    /** 끝 슬래시 없는 블로그 주소 */
+    /** 끝 슬래시 없는 서버 주소 */
     readonly serverUrl: string,
     /** run 권한을 준 기기의 토큰. AI CLI에게 주지 않는다. 서버 러너는 비워 두고 연결 값으로 받는다 */
     readonly deviceToken: string | null,

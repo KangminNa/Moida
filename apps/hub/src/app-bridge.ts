@@ -17,7 +17,7 @@ export interface AppCommands {
   stop(scriptId: string): void;
   watch(open: boolean): void;
   quit(): void;
-  /** 블로그 주소로 로그인 (브라우저로 승인, H1b) */
+  /** 서버 주소로 로그인 (브라우저로 승인, H1b) */
   login(site: string): void;
   /** 열쇠를 지우고 로그인 전으로 */
   logout(): void;
@@ -84,7 +84,7 @@ export class AppBridge implements Confirm {
     this.post({ type: 'grants', grants: s.grants.map((g) => ({ ...g })) });
   }
 
-  /** 로그인 상태 (H1b). site는 붙은 블로그, error는 막 실패한 까닭 한 줄 */
+  /** 로그인 상태 (H1b). site는 붙은 서버, error는 막 실패한 까닭 한 줄 */
   login(state: LoginState, site: string | null = null, error: string | null = null): void {
     this.post({ type: 'login', state, site, error: error?.slice(0, 200) ?? null });
   }

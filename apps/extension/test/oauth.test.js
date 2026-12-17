@@ -4,7 +4,7 @@ import { describe, it } from 'node:test';
 import { authorizeUrl, codeFrom, grantsAll, pkcePair, siteOrigin } from '../src/oauth.js';
 import { Problem } from '../src/problem.js';
 
-describe('블로그 주소', () => {
+describe('서버 주소', () => {
   it('https를 붙이고 origin만 남긴다', () => {
     assert.equal(siteOrigin('blog.example.com'), 'https://blog.example.com');
     assert.equal(siteOrigin(' https://blog.example.com/admin?x=1 '), 'https://blog.example.com');
@@ -71,12 +71,12 @@ describe('승인 주소와 돌아온 주소', () => {
     assert.equal(codeFrom(back, { state: 's1', issuer: meta.issuer }), 'abc');
   });
 
-  it('다른 요청 · 다른 블로그 · 거절 · code 없음은 Problem', () => {
+  it('다른 요청 · 다른 서버 · 거절 · code 없음은 Problem', () => {
     const at = { state: 's1', issuer: meta.issuer };
     assert.throws(() => codeFrom(`${redirectUri}?code=a&state=s2`, at), /이 요청의 것이 아니에요/);
     assert.throws(
       () => codeFrom(`${redirectUri}?code=a&state=s1&iss=https://evil.example`, at),
-      /다른 블로그/,
+      /다른 서버/,
     );
     assert.throws(
       () =>

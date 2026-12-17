@@ -66,7 +66,7 @@ async function main() {
 async function installCode(spaces: SpaceQuery, install: InstallPolicy): Promise<void> {
   const status = await spaces.installStatus(new SystemActor(), null);
   if (status.installed) {
-    console.log('이미 설치된 블로그예요. 로그인하세요');
+    console.log('이미 설치된 서버예요. 로그인하세요');
     return;
   }
   console.log(`설치 코드: ${install.code()}`);
@@ -144,7 +144,7 @@ async function restore(
   const report = await restores.apply(system, spaceId, files);
   console.log(`✔ 복원했어요: ${report.summary}`);
   for (const note of report.notes) console.log(`  ${note}`);
-  console.log('기기는 다시 연결해 주세요: pnpm moida connect <블로그 주소>');
+  console.log('기기는 다시 연결해 주세요: pnpm moida connect <서버 주소>');
 }
 
 async function plugin(

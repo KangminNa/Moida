@@ -40,7 +40,7 @@ export abstract class AiTool {
     return null;
   }
 
-  /** 로그인 명령의 인자 (브라우저로 블로그 승인 화면을 연다) */
+  /** 로그인 명령의 인자 (브라우저로 서버의 승인 화면을 연다) */
   protected readonly loginArgs: readonly string[] = ['mcp', 'login', AiTool.SERVER];
   /** 찾은 실행 파일과 그 버전 (처음 쓸 때 찾는다. 못 찾으면 null) */
   private bin: string | null | undefined;
@@ -87,7 +87,7 @@ export abstract class AiTool {
     return (await this.executable()) ? this.versionText : null;
   }
 
-  /** 브라우저로 로그인 (블로그의 승인 화면). 사람이 입력할 수 있는 터미널에서만 된다. 끝나면 true */
+  /** 브라우저로 로그인 (서버의 승인 화면). 사람이 입력할 수 있는 터미널에서만 된다. 끝나면 true */
   async login(): Promise<boolean> {
     const bin = await this.executable();
     return bin !== null && (await this.shell.interact(bin, this.loginArgs)) === 0;

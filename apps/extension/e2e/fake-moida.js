@@ -1,4 +1,4 @@
-// 시험용 가짜 Moida 블로그 (127.0.0.1에만 뜬다). MCP 도구 부름을 적어 두고 정해 둔 답을 준다.
+// 시험용 가짜 Moida 서버 (127.0.0.1에만 뜬다). MCP 도구 부름을 적어 두고 정해 둔 답을 준다.
 //   POST /mcp         Bearer 토큰이 맞아야 한다 (아니면 401). tools/call → structuredContent
 //   GET  /admin · /admin/...   콘솔과 맡긴 뒤 열리는 대화 화면 대신
 import { createServer } from 'node:http';

@@ -148,7 +148,7 @@ function withPackages(
   }));
 }
 
-/** 설정 옆 칸의 아래: 나 · 화면 밝기 · 글자 크기 · 블로그 열기 · 로그아웃 · 소스 */
+/** 설정 옆 칸의 아래: 나 · 화면 밝기 · 글자 크기 · 사이트 열기 · 로그아웃 · 소스 */
 export function ConsoleFoot({ ownerName }: { ownerName: string }) {
   async function logout() {
     await api('POST', '/api/auth/logout');
@@ -169,7 +169,7 @@ export function ConsoleFoot({ ownerName }: { ownerName: string }) {
         <TextSize />
       </div>
       <div className="console-foot-links">
-        <a href="/">블로그 열기</a>
+        <a href="/">사이트 열기</a>
         <button type="button" onClick={logout}>
           로그아웃
         </button>

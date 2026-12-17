@@ -1,7 +1,7 @@
 # account 모듈
 
 ## 하는 일
-블로그 공간과 설정, 블로그 주인(메일 · 비밀번호 로그인, 2026-11-26 전에 만든 계정은 아이디), 연결된 기기와 권한, 로그인 토큰.
+공간과 설정, 주인(메일 · 비밀번호 로그인, 2026-11-26 전에 만든 계정은 아이디), 연결된 기기와 권한, 로그인 토큰.
 요청이 들어오면 Guard가 토큰·쿠키를 확인해 Actor(`OwnerActor` · `DeviceActor` · `AgentActor` · `VisitorActor`)를 만든다.
 M1 A(설치·주인 로그인)와 B(기기 연결, MCP OAuth 2.1)까지 있다.
 
@@ -32,7 +32,7 @@ M1 A(설치·주인 로그인)와 B(기기 연결, MCP OAuth 2.1)까지 있다.
 스키마 `account`: spaces, users, login_links, space_members, settings, devices, oauth_clients, oauth_codes, oauth_tokens, device_tokens, web_sessions (OIDC 표 oidc_keys · oidc_codes는 2026-12-16에 Penpot과 함께 지웠다, 회원 표 members · member_sessions · terms는 2026-12-09에 지웠다, `20261209200000_drop_retired`)
 
 ## 데이터 묶음
-- 공간: spaces + settings (블로그 이름·소개, 스토어 한 줄 소개 · 소개 글, GitHub 앱, 사이트 주소, 앱 연결 허용 `connect.hosted_apps`)
+- 공간: spaces + settings (사이트 이름·소개, 스토어 한 줄 소개 · 소개 글, GitHub 앱, 사이트 주소, 앱 연결 허용 `connect.hosted_apps`)
 - 주인: users + space_members + web_sessions + login_links (주인은 공간마다 한 명, DB가 막는다)
 - 기기: devices + device_tokens + oauth_tokens + oauth_clients + oauth_codes (M1 B)
 

@@ -44,7 +44,7 @@ export class McpEndpoint {
     ) => Promise<void>,
   ) {}
 
-  /** 인증된 요청자(기기) 하나의 HTTP 요청 하나 (POST·GET·DELETE /mcp). site: 블로그의 사이트 주소 */
+  /** 인증된 요청자(기기) 하나의 HTTP 요청 하나 (POST·GET·DELETE /mcp). site: 서버의 사이트 주소 */
   async handle(
     actor: Actor,
     site: string,

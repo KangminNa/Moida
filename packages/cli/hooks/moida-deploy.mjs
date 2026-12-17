@@ -32,9 +32,9 @@ async function deploy(app, file, note) {
   if (reply.refused) return { refused: reply.refused };
   const { upload_path: path, header, token } = reply.value;
   const site = deviceCredential(DEVICE)?.site ?? '';
-  // 표를 낼 곳은 연결한 블로그의 경로뿐이다 (답에 다른 주소가 실려 와도 묶음을 그리로 보내지 않는다)
+  // 표를 낼 곳은 연결한 서버의 경로뿐이다 (답에 다른 주소가 실려 와도 묶음을 그리로 보내지 않는다)
   if (typeof path !== 'string' || !/^\/api\/[^\s]*$/.test(path) || typeof header !== 'string')
-    throw new Error('블로그가 올릴 곳을 알려 주지 않았어요');
+    throw new Error('서버가 올릴 곳을 알려 주지 않았어요');
   const res = await fetch(`${site}${path}`, {
     method: 'PUT',
     headers: { 'content-type': 'application/zip', [header]: String(token) },

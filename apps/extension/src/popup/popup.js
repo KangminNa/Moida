@@ -1,10 +1,10 @@
 // 팝업: 연결 상태 · 연결/연결 해제, 이 페이지 보관 · 맡기기, 기다리는 결재 수와 콘솔 열기.
-// 블로그는 서비스 워커(background.js)가 부른다. 팝업은 보낼 값을 모으고 답을 보여 주기만 한다.
+// 서버는 서비스 워커(background.js)가 부른다. 팝업은 보낼 값을 모으고 답을 보여 주기만 한다.
 import { siteOrigin } from '../oauth.js';
 import { readPage } from '../page.js';
 
 const $ = (id) => document.getElementById(id);
-/** 연결한 블로그의 사이트 주소 */
+/** 연결한 서버의 사이트 주소 */
 let site = null;
 
 /** 서비스 워커에 일 하나. 실패면 서버 · 확장이 준 문구로 Error */

@@ -33,7 +33,7 @@ export abstract class DeviceState {
 }
 
 // moida connect의 기기 단계 하나 (Claude Code만): 그 권한만 가진 기기 · ~/.moida/bin의 스크립트 · settings.json의 훅.
-// 기기가 이미 있으면(같은 블로그, 끊기지 않음) 다시 만들지 않고, 사람이 없는 곳에서는 기기 없이 훅만 건다
+// 기기가 이미 있으면(같은 서버, 끊기지 않음) 다시 만들지 않고, 사람이 없는 곳에서는 기기 없이 훅만 건다
 // (훅은 열쇠가 생기면 그때부터 돈다). 사용자의 훅 · 상태 줄은 지우거나 덮지 않는다.
 export abstract class DeviceSetup {
   protected abstract readonly kind: DeviceKind;

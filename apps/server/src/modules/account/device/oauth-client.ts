@@ -8,7 +8,7 @@ import { OAuthError } from './oauth-error';
 // 돌려보낼 주소는 셋만 받는다.
 //   이 컴퓨터(localhost · 127.0.0.1 · [::1]): Claude Code · Codex 등. 남이 보낸 승인 링크를 눌러도 열쇠(승인 코드)는
 //     내 컴퓨터로만 가서 그 사람이 가져갈 수 없다.
-//   ChatGPT · Claude 앱의 정해진 주소: 블로그에서 "앱 연결 허용"을 켰을 때만 (SpaceView.hostedApps).
+//   ChatGPT · Claude 앱의 정해진 주소: 서버에서 "앱 연결 허용"을 켰을 때만 (SpaceView.hostedApps).
 //   브라우저 확장의 주소(https://<확장 id 32자>.chromiumapp.org/, 2차 4단계): 브라우저가 그 확장에게만 넘기는 주소라
 //     이 컴퓨터와 같다 (chrome.identity.launchWebAuthFlow). 확장은 extension 권한만 요청한다 (AuthorizationPolicy).
 // 열쇠가 id가 아니라 client_id이고 고치지 않는 행이라 TableEntity가 아니라 BaseEntity다.
@@ -37,7 +37,7 @@ export class OAuthClient extends BaseEntity {
     return OAuthClient.HOSTED.find(([, pattern]) => pattern.test(redirectUri))?.[0] ?? null;
   }
 
-  /** hostedApps: 블로그가 ChatGPT·Claude 앱 연결을 허용했는가 */
+  /** hostedApps: 서버가 ChatGPT·Claude 앱 연결을 허용했는가 */
   static register(
     spaceId: string,
     clientName: string,
@@ -85,12 +85,12 @@ export class OAuthClient extends BaseEntity {
     return new OAuthClientView(this.row);
   }
 
-  /** 앱의 주소인데 블로그가 앱 연결을 허용하지 않았으면 */
+  /** 앱의 주소인데 서버가 앱 연결을 허용하지 않았으면 */
   static assertAppAllowed(redirectUri: string, hostedApps: boolean, error: string): void {
     if (OAuthClient.appOf(redirectUri) && !hostedApps)
       throw new OAuthError(
         error,
-        'ChatGPT·Claude 앱 연결이 꺼진 블로그예요. 관리 화면 기기 화면에서 켜 주세요',
+        'ChatGPT·Claude 앱 연결이 꺼진 서버예요. 관리 화면 기기 화면에서 켜 주세요',
       );
   }
 

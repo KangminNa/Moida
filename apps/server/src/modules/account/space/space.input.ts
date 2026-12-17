@@ -73,7 +73,7 @@ export class RemoveLogoInput extends BaseRequest {
 }
 
 /**
- * 블로그 이름·소개·사이트 주소. version은 화면이 불러올 때 받은 값. 사이트 주소를 비우면 그대로 둔다.
+ * 사이트 이름·소개·사이트 주소. version은 화면이 불러올 때 받은 값. 사이트 주소를 비우면 그대로 둔다.
  * 이름만 공간 표의 칸이고(changes) 소개와 사이트 주소는 설정이다
  */
 export class RenameSpaceInput extends BaseRequest {

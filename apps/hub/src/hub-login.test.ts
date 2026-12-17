@@ -7,11 +7,11 @@ import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { HubLogin, LoginError } from './hub-login';
 
-// 허브 로그인: 가짜 블로그(OAuth)로 등록 → 승인 → 토큰 → 새로 받기를 본다
+// 허브 로그인: 가짜 서버(OAuth)로 등록 → 승인 → 토큰 → 새로 받기를 본다
 
 let server: Server;
 let site = '';
-/** 가짜 블로그가 줄 권한 (옛 서버를 흉내 내려면 바꾼다) */
+/** 가짜 서버가 줄 권한 (옛 서버를 흉내 내려면 바꾼다) */
 let scope = 'hub sessions';
 let refreshCount = 0;
 let refreshRefused = false;

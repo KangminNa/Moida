@@ -12,7 +12,7 @@ export class ToolCall {
   ) {}
 }
 
-// 시험용 가짜 Moida 블로그 (127.0.0.1): 기기(소식)를 만드는 OAuth(등록 → 승인 → 토큰 · 갱신 · 버리기)와
+// 시험용 가짜 Moida 서버 (127.0.0.1): 기기(소식)를 만드는 OAuth(등록 → 승인 → 토큰 · 갱신 · 버리기)와
 // MCP 도구(agent_updates · session_push). 승인 화면 대신 /oauth/authorize가 바로 코드를 붙여 돌려보낸다. 도구의 답은 시험이 정한다.
 // 실제 서버의 규칙은 apps/server의 API 시험이 보고, 여기서는 moida connect · 훅 · 상태 줄의 순서만 본다.
 export class FakeMoida {

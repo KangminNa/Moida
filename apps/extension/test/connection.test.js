@@ -132,11 +132,11 @@ describe('연결하기', () => {
     );
     await assert.rejects(
       connection(new MemoryStore(), fakeBlog({ resource: `${SITE}/other` })).connect(SITE),
-      /Moida 블로그가 아니에요/,
+      /Moida 서버가 아니에요/,
     );
   });
 
-  it('승인 창을 닫으면 · 블로그에 닿지 않으면 Problem', async () => {
+  it('승인 창을 닫으면 · 서버에 닿지 않으면 Problem', async () => {
     const closed = async () => {
       throw new Error('The user did not approve access.');
     };
@@ -145,7 +145,7 @@ describe('연결하기', () => {
     });
     await assert.rejects(
       connection(new MemoryStore(), new FakeFetch()).connect(SITE),
-      /블로그에 닿지 않아요: https:\/\/blog\.example\.com/,
+      /서버에 닿지 않아요: https:\/\/blog\.example\.com/,
     );
   });
 });
@@ -205,7 +205,7 @@ describe('토큰 쓰기 · 갱신', () => {
     );
     await assert.rejects(
       connection(connectedStore(-MINUTE), new FakeFetch()).key(),
-      /블로그에 닿지 않아요/,
+      /서버에 닿지 않아요/,
     );
   });
 
