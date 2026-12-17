@@ -14,6 +14,10 @@
       "project": ["src/**/*.ts", "e2e/**/*.{ts,mjs}"],
       "ignoreDependencies": ["@playwright/mcp", "axe-core"]
     },
+    "apps/hub": {
+      "entry": ["src/**/*.test.ts", "app/app.js"],
+      "project": ["src/**/*.ts", "app/**/*.js"]
+    },
     "apps/egress": { "entry": ["src/**/*.test.ts"], "project": ["src/**/*.ts"] },
     "apps/extension": {
       "entry": ["src/background.js", "src/popup/popup.js", "test/*.test.js", "e2e/*.e2e.js"],

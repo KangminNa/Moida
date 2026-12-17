@@ -87,6 +87,9 @@ test('wss 주소에 토큰으로 붙고 hello부터 보낸다', () => {
   socket.deliver('welcome', { hubId: HUB });
   socket.deliver('grants', { paused: false, grants: [] });
   assert.deepEqual(link.status, {
+    name: '노트북',
+    hands: [],
+    grants: [],
     connected: true,
     hubId: HUB,
     paused: false,

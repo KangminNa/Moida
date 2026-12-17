@@ -1,8 +1,9 @@
 import type { Confirm, Hands } from './hands';
 import { LoginError } from './hub-login';
 import type { L2 } from './l2';
-import { type Grant, Permits } from './permits';
+import { type Grant, type Hand, Permits } from './permits';
 import { type Envelope, Protocol, ProtocolError, type UpType } from './protocol';
+import type { RunObserver } from './run-board';
 import type { ScriptSpec, StepSpec } from './script';
 import { ScriptRun } from './script-run';
 
@@ -37,17 +38,23 @@ export interface HubLinkOptions {
   readonly l2: L2;
   readonly confirm: Confirm;
   readonly socket?: SocketFactory;
-  /** 상태가 바뀔 때 (셸의 트레이 · 설정 화면) */
+  /** 상태가 바뀔 때 (앱 화면의 머리 · 권한 탭) */
   readonly onStatus?: (status: HubStatus) => void;
+  /** 스크립트의 시작 · 사건 · Moda의 답 (앱 화면의 지금 탭, RunBoard) */
+  readonly observer?: RunObserver;
 }
 
 export interface HubStatus {
+  readonly name: string;
   readonly connected: boolean;
   readonly hubId: string | null;
   readonly paused: boolean;
   readonly running: number;
   /** 연결을 받지 않은 까닭 (refused) */
   readonly refused: string | null;
+  /** 이 컴퓨터에 있는 손 */
+  readonly hands: readonly Hand[];
+  readonly grants: readonly Grant[];
 }
 
 /** Node 22+의 WebSocket은 headers를 받는다 (undici) */
@@ -123,6 +130,11 @@ export class HubLink {
     this.send('pause', { paused });
   }
 
+  /** 그 컴퓨터의 사람이 스크립트 하나를 멈춘다 (앱 화면의 멈추기) */
+  stopRun(scriptId: string): void {
+    this.runs.get(scriptId)?.stop('그 컴퓨터에서 멈췄어요');
+  }
+
   /** 그 컴퓨터에서 권한 하나 끄기 */
   grantOff(grantId: string): void {
     if (this.permits.has(grantId)) this.send('grant.off', { grantId });
@@ -135,11 +147,14 @@ export class HubLink {
 
   get status(): HubStatus {
     return {
+      name: this.options.identity.name,
       connected: this.hubId !== null,
       hubId: this.hubId,
       paused: this.permits.paused,
       running: this.runs.size,
       refused: this.refused,
+      hands: this.options.hands.names,
+      grants: this.permits.list,
     };
   }
 
@@ -148,7 +163,7 @@ export class HubLink {
     try {
       msg = Protocol.readDown(JSON.parse(String(raw)));
     } catch (error) {
-      // 서버와 판이 다르다: 버리고 셸에 알린다 (연결은 둔다)
+      // 서버와 판이 다르다: 버리고 알린다 (연결은 둔다)
       const why = error instanceof ProtocolError ? error.problems.join(', ') : 'JSON이 아니에요';
       console.warn(`허브: 서버 메시지를 버렸어요 (${why})`);
       return;
@@ -177,6 +192,8 @@ export class HubLink {
         this.start(d.id as string, d.script as ScriptSpec, d.dryRun as boolean);
         break;
       case 'reply':
+        if (!this.runs.has(d.id as string)) break;
+        this.options.observer?.replied(d.id as string, d.steps as StepSpec[]);
         this.runs.get(d.id as string)?.reply(d.steps as StepSpec[]);
         break;
       case 'stop':
@@ -209,10 +226,12 @@ export class HubLink {
           ...(result === undefined ? {} : { result: HubLink.capped(result) }),
         };
         if (kind === 'script.end') this.remember(id, event);
+        this.options.observer?.event(id, kind, data);
         this.send('event', event);
       },
     });
     this.runs.set(id, run);
+    this.options.observer?.started(id, script, dryRun);
     this.notify();
     run
       .run()

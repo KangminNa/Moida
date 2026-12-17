@@ -1,0 +1,107 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { AppBridge, type AppCommands } from './app-bridge';
+import type { HubStatus } from './hub-link';
+
+const STATUS: HubStatus = {
+  name: '회사 노트북',
+  connected: true,
+  hubId: '0193e000-0000-7000-8000-0000000000cc',
+  paused: false,
+  running: 0,
+  refused: null,
+  hands: ['browser'],
+  grants: [
+    {
+      id: '0193e000-0000-7000-8000-0000000000a1',
+      hand: 'browser',
+      target: 'groupware.corp.com',
+      mode: 'write',
+      localOff: false,
+    },
+  ],
+};
+
+function commands(log: string[]): AppCommands {
+  return {
+    pause: (p) => log.push(`pause:${p}`),
+    grantOff: (id) => log.push(`grantOff:${id}`),
+    stop: (id) => log.push(`stop:${id}`),
+    watch: (open) => log.push(`watch:${open}`),
+    quit: () => log.push('quit'),
+  };
+}
+
+const read = (lines: string[]) => lines.map((l) => JSON.parse(l) as Record<string, unknown>);
+
+test('새로 붙은 화면은 마지막 상태부터 받는다', () => {
+  const bridge = new AppBridge({ web: (id) => `https://moida.test/admin/hubs?hub=${id}` });
+  bridge.status(STATUS);
+  bridge.today([]);
+  const got: string[] = [];
+  bridge.attach((l) => got.push(l));
+  const msgs = read(got);
+  const status = msgs.find((m) => m.type === 'status');
+  assert.equal(status?.name, '회사 노트북');
+  assert.equal(status?.web, `https://moida.test/admin/hubs?hub=${STATUS.hubId}`);
+  assert.deepEqual(status?.hands, [{ hand: 'browser', on: true }]);
+  const grants = msgs.find((m) => m.type === 'grants')?.grants;
+  assert.ok(Array.isArray(grants) && grants.length === 1);
+  assert.ok(msgs.some((m) => m.type === 'today'));
+});
+
+test('화면이 보낸 명령을 고른 모양만 받는다', () => {
+  const bridge = new AppBridge();
+  const log: string[] = [];
+  const c = commands(log);
+  bridge.receive('{"type":"pause","paused":true}', c);
+  bridge.receive('{"type":"grantOff","grantId":"g1"}', c);
+  bridge.receive('{"type":"stop","scriptId":"s1"}', c);
+  bridge.receive('{"type":"watch","open":false}', c);
+  bridge.receive('{"type":"pause","paused":"yes"}', c);
+  bridge.receive('{"type":"stop"}', c);
+  bridge.receive('not json', c);
+  bridge.receive('null', c);
+  bridge.receive('{"type":"quit"}', c);
+  assert.deepEqual(log, ['pause:true', 'grantOff:g1', 'stop:s1', 'watch:false', 'quit']);
+});
+
+test('확인: 화면에 대상 · 일 · 그림을 싣고, 누른 답을 돌려준다', async () => {
+  const bridge = new AppBridge({ thumb: async () => 'data:image/jpeg;base64,AAAA' });
+  const got: string[] = [];
+  bridge.attach((l) => got.push(l));
+  const answer = bridge.ask({
+    hand: 'browser',
+    verb: 'press',
+    what: '"보내기" 누르기',
+    target: 'mail.corp.com',
+    goal: '경비 보고 보내기',
+  });
+  await new Promise((r) => setImmediate(r));
+  const ask = read(got).find((m) => m.type === 'confirm');
+  assert.equal(ask?.title, '"보내기" 누르기');
+  assert.deepEqual(ask?.fields, [
+    { label: '대상', value: 'mail.corp.com' },
+    { label: '일', value: '경비 보고 보내기' },
+  ]);
+  assert.equal(ask?.shot, 'data:image/jpeg;base64,AAAA');
+  // 나중에 붙은 화면도 열린 확인을 받는다
+  const late: string[] = [];
+  bridge.attach((l) => late.push(l));
+  assert.ok(read(late).some((m) => m.type === 'confirm' && m.id === ask?.id));
+  bridge.receive(JSON.stringify({ type: 'confirm', id: ask?.id, ok: true }), commands([]));
+  assert.equal(await answer, true);
+  assert.ok(read(got).some((m) => m.type === 'confirmDone' && m.id === ask?.id));
+});
+
+test('확인에 답이 없으면 시간이 지나 막는다', async () => {
+  const bridge = new AppBridge({ confirmMs: 20 });
+  const ok = await bridge.ask({
+    hand: 'browser',
+    verb: 'press',
+    what: '"결제" 누르기',
+    target: null,
+    goal: '주문',
+  });
+  assert.equal(ok, false);
+});
