@@ -1,0 +1,56 @@
+import { Injectable, type OnModuleInit } from '@nestjs/common';
+import { NoticeCatalog, NoticeKind, type NoticeNew, Notices, type Sql } from '../platform';
+import type { HubRow } from './hub.tables';
+import type { Script } from './script/script';
+
+// hub가 알리는 것 (H3c 2026-12-17, docs/허브.md 8g). 그 컴퓨터 화면에서 사람의 확인을 기다릴 때 바로 알린다.
+// 알림에는 푸는 단추가 없다: 확인은 그 컴퓨터 앞의 사람만 한다. 확인이 끝나거나 스크립트가 끝나면 읽음으로
+@Injectable()
+export class HubNotices implements OnModuleInit {
+  static readonly CONFIRM = 'hub.confirm';
+
+  constructor(private readonly catalog: NoticeCatalog) {}
+
+  onModuleInit(): void {
+    this.catalog.define(
+      new NoticeKind(HubNotices.CONFIRM, '컴퓨터에서 확인 기다림', NoticeKind.IMMEDIATE),
+    );
+  }
+
+  /** 허브가 확인 창을 띄웠다 (사건 confirm.wait) */
+  static confirming(
+    tx: Sql,
+    hub: HubRow,
+    scriptId: string,
+    data: Readonly<Record<string, unknown>>,
+  ): Promise<void> {
+    return new Notices(tx).post(HubNotices.waitOf(hub, scriptId, data));
+  }
+
+  private static waitOf(
+    hub: HubRow,
+    scriptId: string,
+    data: Readonly<Record<string, unknown>>,
+  ): NoticeNew {
+    const what = typeof data.what === 'string' ? data.what.slice(0, 200) : '';
+    return {
+      space_id: hub.space_id,
+      kind: HubNotices.CONFIRM,
+      severity: NoticeKind.IMMEDIATE,
+      title: `${hub.name}에서 확인 기다려요`,
+      body: what || '그 컴퓨터 화면에서 확인해야 이어 가요',
+      link: `/admin/hubs?hub=${hub.id}`,
+      group_key: HubNotices.groupOf(scriptId),
+      data: { hubId: hub.id, scriptId },
+    };
+  }
+
+  /** 확인이 끝났거나 스크립트가 끝났다: 그 알림을 읽음으로 */
+  static settle(tx: Sql, script: Script): Promise<void> {
+    return new Notices(tx).settle(script.spaceId, HubNotices.groupOf(script.id), new Date());
+  }
+
+  private static groupOf(scriptId: string): string {
+    return `hub-confirm:${scriptId}`;
+  }
+}

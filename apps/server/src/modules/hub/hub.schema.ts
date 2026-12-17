@@ -67,4 +67,5 @@ export const scripts = hubSchema.table('scripts', {
   started_at: timestamp('started_at', { withTimezone: true }),
   ended_at: timestamp('ended_at', { withTimezone: true }),
   version: integer('version').notNull(),
+  waiting: jsonb('waiting'),
 });

@@ -110,7 +110,7 @@ export class RunBoard implements RunObserver {
       this.end(id, t, data.status);
       return;
     }
-    if (kind === 'l2.turn') return;
+    if (kind === 'l2.turn' || kind === 'queued' || kind.startsWith('confirm.')) return;
     this.options.changed('run');
     if (kind !== 'step.start') this.snap(false);
   }

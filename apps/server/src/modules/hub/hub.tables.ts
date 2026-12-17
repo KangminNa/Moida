@@ -50,7 +50,7 @@ export interface HubRow {
 export type HubNew = Partial<HubRow> & Pick<HubRow, 'id' | 'space_id' | 'device_id' | 'name' | 'os' | 'arch' | 'app_version'>;
 
 /** hub.script_events.kind (값 목록 CHECK) */
-export const SCRIPT_EVENT_KIND = ['step.start', 'step.done', 'step.fail', 'l2.turn', 'escalate', 'reply', 'stop', 'script.end'] as const;
+export const SCRIPT_EVENT_KIND = ['step.start', 'step.done', 'step.fail', 'l2.turn', 'escalate', 'reply', 'stop', 'script.end', 'queued', 'confirm.wait', 'confirm.done'] as const;
 export type ScriptEventKind = (typeof SCRIPT_EVENT_KIND)[number];
 /** hub.script_events */
 export interface ScriptEventRow {
@@ -84,5 +84,6 @@ export interface ScriptRow {
   started_at: Date | null;
   ended_at: Date | null;
   version: number;
+  waiting: unknown | null;
 }
 export type ScriptNew = Partial<ScriptRow> & Pick<ScriptRow, 'id' | 'space_id' | 'hub_id' | 'request_id' | 'goal' | 'script'>;

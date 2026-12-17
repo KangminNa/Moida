@@ -6,6 +6,7 @@ import { HubQuery } from './computer/hub.query';
 import { HubService } from './computer/hub.service';
 import { HubGrantController } from './grant/hub-grant.api';
 import { HubGrantService } from './grant/hub-grant.service';
+import { HubNotices } from './hub-notices';
 import { HubTools } from './hub-tools';
 import { HubLinks } from './link/hub-links';
 import { HubSocket } from './link/hub-socket';
@@ -19,6 +20,7 @@ import { ScriptService } from './script/script.service';
   controllers: [HubController, HubGrantController, ScriptController],
   providers: [
     HubLinks,
+    HubNotices,
     HubQuery,
     HubService,
     HubGrantService,

@@ -42,7 +42,10 @@ export type RunEventKind =
   | 'step.fail'
   | 'l2.turn'
   | 'escalate'
-  | 'script.end';
+  | 'script.end'
+  | 'queued'
+  | 'confirm.wait'
+  | 'confirm.done';
 
 /** 사건을 서버에 보내는 곳 (HubLink가 봉투로 싼다) */
 export type Emit = (

@@ -46,3 +46,18 @@ export function hubLine(hub: Hub): string {
 export function grantLabel(g: HubGrant): string {
   return `${HAND_LABEL[g.hand]} · ${g.target || '전체'}`;
 }
+
+/**
+ * 지금 기다리는 것 (H3c): 앞 스크립트가 끝나기를 · 그 컴퓨터 앞의 사람이 확인하기를. 없으면 null.
+ * 확인은 그 컴퓨터에서만 하므로 웹에는 푸는 단추가 없다
+ */
+export function waitingLabel(waiting: HubScript['waiting']): string | null {
+  if (!waiting || typeof waiting !== 'object') return null;
+  const w = waiting as { for?: unknown; ahead?: unknown };
+  if (w.for === 'queue')
+    return typeof w.ahead === 'number' && w.ahead > 0
+      ? `줄 서 있어요 (앞에 ${w.ahead}개)`
+      : '줄 서 있어요';
+  if (w.for === 'confirm') return '그 컴퓨터에서 확인 기다려요';
+  return null;
+}

@@ -10,7 +10,8 @@ export interface HubGateRows {
 }
 
 // 스크립트를 허브에 맡겨도 되는가 (H1 2026-12-17, docs/허브.md 5장). 보내기 전에 서버가 먼저 거른다.
-// 차례: permission(손 · 대상의 권한) → offline(연결 없음) → paused(사람이 멈춤) → l2_unavailable(intent 단계인데 L2가 없음).
+// 차례: permission(손 · 대상의 권한) → offline(연결 없음) → paused(사람이 멈춤) → l2_unavailable(intent 단계인데 L2가 없음)
+// → busy(끝나지 않은 스크립트가 BUSY_MAX개, 미리 보기 빼고. 허브는 하나씩 돌고 나머지는 줄 선다, H3c).
 // 권한은 사람이 준 것(revoked · local_off가 아닌 것)만 센다. 서버는 손 · 대상까지만 보고 읽기 · 쓰기는 허브가 동작마다 본다
 // (H3 2026-12-17: 서버는 intent 단계가 무엇을 할지 모르고, 셸은 명령에 따라 읽기 · 쓰기가 갈린다). 허브는 모든 검사를 다시 한다
 // biome-ignore lint/complexity/noStaticOnlyClass: 판단 한 곳
@@ -23,7 +24,16 @@ export class ScriptGate {
     desktop: 'apps',
   } as const;
 
-  static check(rows: HubGateRows, online: boolean, plan: ScriptPlanInput): void {
+  /** 한 허브에 쌓아 둘 수 있는 끝나지 않은 스크립트 수 (하나가 돌고 나머지는 줄 선다) */
+  static readonly BUSY_MAX = 5;
+
+  static check(
+    rows: HubGateRows,
+    online: boolean,
+    plan: ScriptPlanInput,
+    dryRun: boolean,
+    open: number,
+  ): void {
     for (const hand of plan.scope.hands) ScriptGate.allowHand(rows.grants, hand, plan);
     if (!online)
       throw new RuleViolation(`${rows.hub.name}가 연결되어 있지 않아요`).because('offline');
@@ -33,6 +43,10 @@ export class ScriptGate {
       throw new RuleViolation(
         `${rows.hub.name}의 빠른 모델이 준비되지 않았어요. exact 단계만 쓸 수 있어요`,
       ).because('l2_unavailable');
+    if (!dryRun && open >= ScriptGate.BUSY_MAX)
+      throw new RuleViolation(
+        `${rows.hub.name}에 끝나지 않은 스크립트가 ${open}개예요. 끝나거나 멈춘 뒤에 맡겨요`,
+      ).because('busy');
   }
 
   private static allowHand(grants: readonly GrantRow[], hand: string, plan: ScriptPlanInput): void {

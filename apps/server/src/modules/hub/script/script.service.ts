@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { Actor, Database, EntityService, Forbidden, type Sql } from '../../platform';
 import { Hub } from '../computer/hub';
 import { HubQuery } from '../computer/hub.query';
+import { HubNotices } from '../hub-notices';
 import { HubLinks } from '../link/hub-links';
 import { Script } from './script';
 import type {
@@ -45,7 +46,8 @@ export class ScriptService extends EntityService<Script> {
       const scripts = this.store(tx);
       const before = await scripts.findRequest(req.hubId, req.requestId);
       if (before) return before;
-      ScriptGate.check(gate, this.links.online(req.hubId), req.plan);
+      const open = req.dryRun ? 0 : await scripts.busyOf(req.hubId);
+      ScriptGate.check(gate, this.links.online(req.hubId), req.plan, req.dryRun, open);
       const opened = Script.open(
         spaceId,
         req.hubId,
@@ -77,7 +79,13 @@ export class ScriptService extends EntityService<Script> {
   async stop(actor: Actor, req: ScriptIdInput): Promise<ScriptView> {
     if (!actor.can(Actor.AGENT)) actor.assertOwner();
     const by = actor.kind === 'owner' ? '관리자' : 'Moda';
-    const script = await this.edit(actor, req.scriptId, (s) => s.stop(by, new Date()));
+    const script = await this.transaction(async (tx) => {
+      const scripts = this.store(tx);
+      const stopped = await scripts.lock(actor.requireSpace(), req.scriptId);
+      if (stopped.stop(by, new Date())) await HubNotices.settle(tx, stopped);
+      await scripts.save(stopped);
+      return stopped;
+    });
     this.links.send(script.hubId, 'stop', { id: script.id });
     this.links.settle(script.id);
     return this.scripts.one(actor, script.id);
@@ -86,12 +94,17 @@ export class ScriptService extends EntityService<Script> {
   /** 허브가 알린 사건 하나. 물음 · 끝이면 기다리는 쪽을 깨우고, 끝 결과는 서버 메모리에 10분 */
   async event(actor: Actor, hubId: string, req: ScriptEventInput): Promise<void> {
     Hub.deviceOf(actor);
+    const hub = req.kind.startsWith('confirm.') ? (await this.hubs.gateOf(actor, hubId)).hub : null;
     const noted = await this.transaction(async (tx) => {
       const scripts = this.store(tx);
       const script = await scripts.lock(actor.requireSpace(), req.scriptId);
       if (!script.belongsTo(hubId)) throw new Forbidden(Actor.HUB, '이 허브의 스크립트가 아니에요');
       const changed = script.note(req.kind, req.data, new Date());
       await scripts.save(script);
+      if (changed && hub && req.kind === 'confirm.wait')
+        await HubNotices.confirming(tx, hub, script.id, req.data);
+      if (changed && (req.kind === 'confirm.done' || !script.isOpen))
+        await HubNotices.settle(tx, script);
       return changed;
     });
     if (!noted) return;

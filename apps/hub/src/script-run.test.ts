@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { ActingLock } from './acting-lock';
 import { type Confirm, type HandDriver, Hands, NO_CONFIRM } from './hands';
 import { type L2, type L2Answer, NO_L2 } from './l2';
 import { type Grant, Permits } from './permits';
@@ -75,7 +76,15 @@ const write = (target = ''): Grant => ({
 
 function setup(
   steps: StepSpec[],
-  opts: { l2?: L2; confirm?: Confirm; grants?: Grant[]; dryRun?: boolean; seconds?: number } = {},
+  opts: {
+    l2?: L2;
+    confirm?: Confirm;
+    grants?: Grant[];
+    dryRun?: boolean;
+    seconds?: number;
+    lock?: ActingLock;
+    id?: string;
+  } = {},
 ) {
   const browser = new FakeBrowser();
   const events: { kind: string; data: Record<string, unknown>; result?: unknown }[] = [];
@@ -86,10 +95,12 @@ function setup(
     limits: { seconds: opts.seconds ?? 10, retries: 1, l2_turns: 3 },
   };
   const permits = new Permits(false, opts.grants ?? [write('example.com')]);
-  const run = new ScriptRun('s1', script, opts.dryRun ?? false, {
+  const run = new ScriptRun(opts.id ?? 's1', script, opts.dryRun ?? false, {
     hands: new Hands([browser]),
     l2: opts.l2 ?? NO_L2,
     confirm: opts.confirm ?? NO_CONFIRM,
+    confirmMs: 1000,
+    ...(opts.lock ? { lock: opts.lock } : {}),
     permits: () => permits,
     emit: (kind, data, result) => events.push({ kind, data: { ...data }, result }),
     expectMs: 0,
@@ -262,3 +273,84 @@ async function waitFor(ok: () => boolean): Promise<void> {
   for (let i = 0; i < 200 && !ok(); i++) await new Promise((r) => setTimeout(r, 5));
   assert.ok(ok(), '기다린 상태가 오지 않았어요');
 }
+
+test('확인을 기다리면 confirm.wait · confirm.done을 알리고, 시간이 지나면 unconfirmed로 끝난다 (H3c)', async () => {
+  const send: StepSpec = { kind: 'exact', hand: 'browser', verb: 'send' };
+  const late = setup([open('https://mail.example.com'), send], {
+    confirm: { ask: async () => 'timeout' },
+  });
+  assert.equal(await late.run.run(), 'failed');
+  const wait = late.events.find((e) => e.kind === 'confirm.wait');
+  assert.equal(wait?.data.step, 1);
+  assert.ok(typeof wait?.data.until === 'string');
+  assert.equal(late.events.find((e) => e.kind === 'confirm.done')?.data.result, 'timeout');
+  assert.equal(late.events.find((e) => e.kind === 'step.fail')?.data.code, 'unconfirmed');
+  assert.match(String(late.end()?.data.summary), /자리에 없었어요/);
+  assert.ok(!late.browser.ran.includes('send'));
+
+  const no = setup([send], { confirm: { ask: async () => false } });
+  assert.equal(await no.run.run(), 'stopped');
+  assert.equal(no.events.find((e) => e.kind === 'confirm.done')?.data.result, 'no');
+  assert.equal(no.events.find((e) => e.kind === 'step.fail')?.data.code, 'declined');
+});
+
+test('같은 동작을 4번 연달아 하려 하면 repeat로 Moda에게 묻는다. retries는 세지 않는다 (H3c)', async () => {
+  const click: StepSpec = { kind: 'exact', hand: 'browser', verb: 'click', args: { ref: 'e1' } };
+  const { run, events, browser } = setup([click, click, click, click]);
+  const ended = run.run();
+  await new Promise((r) => setTimeout(r, 20));
+  const ask = events.find((e) => e.kind === 'escalate');
+  assert.equal(ask?.data.step, 3);
+  assert.match(String(ask?.data.question), /4번 연달아/);
+  assert.equal(browser.ran.length, 3);
+  run.stop();
+  assert.equal(await ended, 'stopped');
+
+  // 기대가 맞지 않아 retries로 다시 하는 것은 같은 동작이어도 막지 않는다
+  const flaky = setup([open('https://mail.example.com')]);
+  flaky.browser.failOpens = 1;
+  assert.equal(await flaky.run.run(), 'done');
+  assert.equal(flaky.browser.ran.length, 2);
+});
+
+test('손을 대는 스크립트는 줄을 서고(queued), 미리 보기와 멈춘 것은 줄에서 빠진다 (H3c)', async () => {
+  const lock = new ActingLock();
+  const gate: { open?: () => void } = {};
+  const slow = setup([open('https://mail.example.com')], {
+    lock,
+    id: 'a',
+    confirm: NO_CONFIRM,
+  });
+  // 첫 스크립트의 open을 붙잡아 둔다
+  const run = slow.browser.verbs.open.run;
+  slow.browser.verbs.open.run = async (a) => {
+    await new Promise<void>((r) => {
+      gate.open = r;
+    });
+    return run(a);
+  };
+  const first = slow.run.run();
+  const second = setup([open('https://mail.example.com')], { lock, id: 'b' });
+  const third = setup([open('https://mail.example.com')], { lock, id: 'c' });
+  const preview = setup([open('https://mail.example.com')], { lock, id: 'd', dryRun: true });
+  const secondEnd = second.run.run();
+  const thirdEnd = third.run.run();
+  assert.equal(await preview.run.run(), 'done', '미리 보기는 기다리지 않는다');
+  await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(
+    second.events.map((e) => [e.kind, e.data.ahead]),
+    [['queued', 1]],
+  );
+  assert.deepEqual(
+    third.events.map((e) => [e.kind, e.data.ahead]),
+    [['queued', 2]],
+  );
+  third.run.stop();
+  assert.equal(await thirdEnd, 'stopped');
+  assert.equal(third.end()?.data.status, 'stopped');
+  assert.deepEqual(third.browser.ran, []);
+  gate.open?.();
+  assert.equal(await first, 'done');
+  assert.equal(await secondEnd, 'done');
+  assert.equal(lock.waiting, 0);
+});

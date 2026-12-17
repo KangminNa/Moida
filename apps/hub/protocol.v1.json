@@ -33,7 +33,17 @@
       "properties": {
         "scriptId": { "type": "string", "format": "uuid" },
         "kind": {
-          "enum": ["step.start", "step.done", "step.fail", "l2.turn", "escalate", "script.end"]
+          "enum": [
+            "step.start",
+            "step.done",
+            "step.fail",
+            "l2.turn",
+            "escalate",
+            "script.end",
+            "queued",
+            "confirm.wait",
+            "confirm.done"
+          ]
         },
         "data": { "type": "object" },
         "result": {}

@@ -26,6 +26,14 @@ export class ScriptRepository extends TableRepository<ScriptRow, Script> {
     return rows.map((r) => Script.restore(r));
   }
 
+  /** 허브에 쌓인 끝나지 않은 스크립트 수 (미리 보기 빼고). 많으면 맡기지 않는다 (busy) */
+  async busyOf(hubId: string): Promise<number> {
+    const [row] = await this.sql<{ n: number }[]>`
+      SELECT count(*)::int AS n FROM hub.scripts WHERE hub_id = ${hubId} AND NOT dry_run
+        AND status = ANY(${[...Script.OPEN]}::text[])`;
+    return row?.n ?? 0;
+  }
+
   protected override async saveParts(script: Script): Promise<void> {
     for (const e of script.pullDrafts()) {
       await this.sql`

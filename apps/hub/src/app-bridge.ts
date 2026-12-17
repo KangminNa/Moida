@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
-import type { Confirm, ConfirmQuestion } from './hands';
+import type { Confirm, ConfirmAnswer, ConfirmQuestion } from './hands';
 import type { HubStatus } from './hub-link';
 import type { RunView, TodayItem } from './run-board';
 
@@ -33,7 +33,7 @@ export class AppBridge implements Confirm {
   static readonly CONFIRM_MS = 60_000;
   /** 새로 붙은 화면에 다시 보낼 마지막 상태 (status · grants · run · today) */
   private readonly latest = new Map<string, Message>();
-  private readonly open = new Map<string, { msg: Message; done: (ok: boolean) => void }>();
+  private readonly open = new Map<string, { msg: Message; done: (ok: ConfirmAnswer) => void }>();
   private readonly sinks = new Set<Sink>();
 
   constructor(private readonly options: AppBridgeOptions = {}) {}
@@ -76,7 +76,11 @@ export class AppBridge implements Confirm {
     this.post({ type: 'today', items });
   }
 
-  async ask(q: ConfirmQuestion): Promise<boolean> {
+  get waitMs(): number {
+    return this.options.confirmMs ?? AppBridge.CONFIRM_MS;
+  }
+
+  async ask(q: ConfirmQuestion): Promise<ConfirmAnswer> {
     const id = randomUUID();
     const ms = this.options.confirmMs ?? AppBridge.CONFIRM_MS;
     const shot = await this.shot();
@@ -93,7 +97,7 @@ export class AppBridge implements Confirm {
       deadline: new Date(Date.now() + ms).toISOString(),
     };
     return new Promise((resolve) => {
-      const timer = setTimeout(() => this.settle(id, false), ms);
+      const timer = setTimeout(() => this.settle(id, 'timeout'), ms);
       this.open.set(id, {
         msg,
         done: (ok) => {
@@ -129,12 +133,12 @@ export class AppBridge implements Confirm {
     if (msg.type === 'quit') commands.quit();
   }
 
-  private settle(id: string, ok: boolean): void {
+  private settle(id: string, ok: ConfirmAnswer): void {
     const pending = this.open.get(id);
     if (!pending) return;
     this.open.delete(id);
     pending.done(ok);
-    this.send({ type: 'confirmDone', id, ok });
+    this.send({ type: 'confirmDone', id, ok: ok === true });
   }
 
   private async shot(): Promise<string | null> {

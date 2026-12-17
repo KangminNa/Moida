@@ -35,10 +35,16 @@ const HOME = `<!doctype html><meta charset="utf-8"><title>홈</title>
 <button onclick="document.querySelector('h1').textContent='바뀜'">바꾸기</button>
 <label>첨부 <input type="file" onchange="document.title=this.files[0].name"></label>`;
 
+/** 확인 뒤 다시 보기: "삭제" 단추가 1.5초 뒤에 "모두 삭제"로 바뀐다 */
+const DEL = `<!doctype html><meta charset="utf-8"><title>지우기</title>
+<button onclick="document.body.append('지움')">삭제</button>
+<script>setTimeout(() => { document.querySelector('button').textContent = '모두 삭제'; }, 1500);</script>`;
+
 before(async () => {
   server = createServer((req, res) => {
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     if (req.url === '/') res.end(HOME.replace('OTHER', other));
+    else if (req.url === '/del') res.end(DEL);
     else
       res.end(
         `<!doctype html><meta charset="utf-8"><title>${req.url}</title><p>다음 쪽 ${req.url}</p>`,
@@ -226,4 +232,24 @@ test('ScriptRun: exact 단계 · 범위 밖은 failed', { skip: !pick }, async (
   ).run();
   assert.equal(out, 'failed');
   assert.match(String(ends.at(-1)?.summary), /권한이 없어요/);
+});
+
+test('확인하는 사이 단추가 바뀌면 누르지 않는다 (H3c)', { skip: !pick }, async () => {
+  const slow: VerbContext = {
+    ...ctx(),
+    ask: async () => {
+      await new Promise((r) => setTimeout(r, 2000));
+      return true;
+    },
+  };
+  await run('open', { url: `${base}/del` });
+  await assert.rejects(run('press', { role: 'button', name: '삭제' }, slow), (e) => {
+    assert.equal(code(e), 'stale_target');
+    return true;
+  });
+  const asked: string[] = [];
+  await run('open', { url: `${base}/del` });
+  await run('press', { role: 'button', name: '삭제' }, ctx(true, asked));
+  assert.deepEqual(asked, ['"삭제" 누르기']);
+  assert.equal(await hand.matches({ text: '지움' }), true);
 });
