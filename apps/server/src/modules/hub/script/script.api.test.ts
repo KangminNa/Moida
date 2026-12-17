@@ -220,6 +220,66 @@ describe('허브에 맡기기 (hub_list · hub_run · hub_status · hub_reply ·
     assert.equal(still.status, 'stopped');
   });
 
+  test('줄 서면 sent 그대로 waiting, 확인을 기다리면 알림, 확인이 끝나면 읽음 (H3c)', async () => {
+    const started = await run({ script: plan() });
+    await hub.next('script');
+    const id = started.body.id;
+    hub.send('event', { scriptId: id, kind: 'queued', data: { ahead: 1 } });
+    await new Promise((wake) => setTimeout(wake, 100));
+    const inLine = await tool(runToken, 'hub_status', { script_id: id });
+    assert.ok(inLine.ok, inLine.body.text);
+    assert.deepEqual(
+      [inLine.body.status, inLine.body.waiting],
+      ['sent', { for: 'queue', ahead: 1 }],
+    );
+    hub.send('event', {
+      scriptId: id,
+      kind: 'step.start',
+      data: { step: 0, label: '삭제 누르기' },
+    });
+    hub.send('event', {
+      scriptId: id,
+      kind: 'confirm.wait',
+      data: { step: 0, what: '"삭제" 누르기', until: '2026-12-17T10:00:00.000Z' },
+    });
+    await new Promise((wake) => setTimeout(wake, 100));
+    const waiting = ok(await api.get(`/api/hubs/${hubId}`, owner));
+    assert.deepEqual(waiting.now?.waiting, {
+      for: 'confirm',
+      step: 0,
+      what: '"삭제" 누르기',
+      until: '2026-12-17T10:00:00.000Z',
+    });
+    const notice = async () =>
+      (ok(await api.get('/api/notifications', owner)).notifications as Json[]).find(
+        (n) => n.kind === 'hub.confirm' && n.link === `/admin/hubs?hub=${hubId}`,
+      );
+    const posted = await notice();
+    assert.deepEqual([posted?.title, posted?.read], ['맡기는 노트북에서 확인 기다려요', false]);
+    hub.send('event', { scriptId: id, kind: 'confirm.done', data: { step: 0, result: 'yes' } });
+    await new Promise((wake) => setTimeout(wake, 100));
+    assert.equal(ok(await api.get(`/api/hub-scripts/${id}`, owner)).waiting, null);
+    assert.equal((await notice())?.read, true, '확인이 끝나면 알림은 읽음');
+    hub.send('event', { scriptId: id, kind: 'script.end', data: { status: 'done' } });
+  });
+
+  test('끝나지 않은 스크립트가 5개면 busy, 미리 보기는 막지 않는다', async () => {
+    const opened: string[] = [];
+    for (let i = 0; i < 5; i++) {
+      const r = await run({ script: plan() });
+      assert.ok(r.ok, r.body.text);
+      opened.push(r.body.id);
+      await hub.next('script');
+    }
+    assert.match((await run({ script: plan() })).body.text, /busy/);
+    const dry = await run({ script: plan(), dry_run: true });
+    assert.ok(dry.ok, dry.body.text);
+    await hub.next('script');
+    hub.send('event', { scriptId: dry.body.id, kind: 'script.end', data: { status: 'done' } });
+    for (const id of opened) await tool(runToken, 'hub_stop', { script_id: id });
+    for (const _ of opened) await hub.next('stop');
+  });
+
   test('멈춘 허브는 paused, L2 없는 허브의 intent는 l2_unavailable, 끊기면 offline', async () => {
     hub.send('pause', { paused: true });
     await hub.next('grants');

@@ -1,3 +1,4 @@
+import { ActingLock } from './acting-lock';
 import type { Confirm, Hands } from './hands';
 import { LoginError } from './hub-login';
 import type { L2 } from './l2';
@@ -72,6 +73,8 @@ export class HubLink {
   private closing = false;
   private backoff = 1000;
   private readonly runs = new Map<string, ScriptRun>();
+  /** 손을 대는 스크립트는 한 번에 하나 (H3c) */
+  private readonly lock = new ActingLock();
   /**
    * 끝난 스크립트의 마지막 script.end (200개). 끊긴 사이에 끝나 서버가 모르면, 다시 붙어 서버가 다시 보낼 때
    * 돌리지 않고 이 끝을 다시 알린다 (스크립트는 id마다 한 번만 돈다)
@@ -217,6 +220,8 @@ export class HubLink {
       hands: this.options.hands,
       l2: this.options.l2,
       confirm: this.options.confirm,
+      confirmMs: this.options.confirm.waitMs,
+      lock: this.lock,
       permits: () => this.permits,
       emit: (kind, data, result) => {
         const event = {

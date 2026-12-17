@@ -97,10 +97,17 @@ export class BrowserHand implements HandDriver {
         return undefined;
       }),
       press: write(async (page, args, ctx) => {
-        const target = await this.tree.target(page, args);
+        let target = await this.tree.target(page, args);
         const name = await BrowserTree.nameOf(target);
-        if (DANGEROUS_NAME.test(name) && !(await ctx.ask(`"${name}" 누르기`)))
-          throw new HandError('declined', `"${name}"를 거절했어요`);
+        if (DANGEROUS_NAME.test(name)) {
+          const url = page.url();
+          if (!(await ctx.ask(`"${name}" 누르기`)))
+            throw new HandError('declined', `"${name}"를 거절했어요`);
+          // 확인 뒤 다시 보기 (H3c): 사람이 본 그 단추가 아니면 누르지 않는다
+          target = await this.tree.target(page, args);
+          if (page.url() !== url || (await BrowserTree.nameOf(target)) !== name)
+            throw new HandError('stale_target', `확인하는 사이 화면이 바뀌었어요 ("${name}")`);
+        }
         const before = page.url();
         await target.click();
         await BrowserHand.settle(page, before);
@@ -211,8 +218,14 @@ export class BrowserHand implements HandDriver {
   private async enter(page: Page, target: Locator, ctx: VerbContext): Promise<unknown> {
     const submits = await BrowserTree.formSubmits(target);
     const risky = submits.find((s) => DANGEROUS_NAME.test(s));
-    if (risky && !(await ctx.ask(`"${risky}" 제출`)))
-      throw new HandError('declined', `"${risky}" 제출을 거절했어요`);
+    if (risky) {
+      const url = page.url();
+      if (!(await ctx.ask(`"${risky}" 제출`)))
+        throw new HandError('declined', `"${risky}" 제출을 거절했어요`);
+      // 확인 뒤 다시 보기 (H3c): 같은 페이지 · 같은 제출 단추일 때만 Enter
+      if (page.url() !== url || !(await BrowserTree.formSubmits(target)).includes(risky))
+        throw new HandError('stale_target', `확인하는 사이 화면이 바뀌었어요 ("${risky}")`);
+    }
     const before = page.url();
     await page.keyboard.press('Enter');
     await BrowserHand.settle(page, before);

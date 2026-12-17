@@ -10,6 +10,7 @@ export interface ScriptEventDraft {
 
 // 허브에 맡긴 스크립트 하나 (hub.scripts + hub.script_events, H1 2026-12-17, docs/허브.md 3장).
 // 상태: sent(보냄) → running(허브가 시작) → escalated(Moda에게 물음) → running … → done · failed · stopped.
+// waiting은 지금 기다리는 것 (H3c): 줄 서기 { for: 'queue', ahead } · 확인 { for: 'confirm', step, what, until }.
 // 사건은 추가만 하고(script_events), 화면 · 파일 내용은 싣지 않는다: 허브가 보낸 요약 칸만 2KB까지
 export class Script extends TableEntity<ScriptRow, ScriptNew> {
   static readonly OPEN: readonly ScriptStatus[] = ['sent', 'running', 'escalated'];
@@ -78,10 +79,18 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
     if (!this.isOpen) return false;
     if (kind === 'reply' || kind === 'stop')
       throw new RuleViolation(`${kind}는 허브가 알리는 사건이 아니에요`);
+    if (kind === 'queued') {
+      // 앞의 스크립트가 끝나기를 기다린다 (허브마다 하나씩 돈다, H3c): 아직 sent 그대로
+      this.put('waiting', { for: 'queue', ahead: Script.count(data.ahead) });
+      this.drafts.push({ kind, data: Script.small(data), at: now });
+      return true;
+    }
     if (this.row.status === 'sent') {
       this.put('status', 'running');
       this.put('started_at', now);
     }
+    if (kind === 'confirm.wait') this.put('waiting', Script.confirming(data));
+    if (kind === 'confirm.done' || kind === 'step.start') this.put('waiting', null);
     if (kind === 'l2.turn') {
       const ms = typeof data.ms === 'number' && data.ms >= 0 ? Math.round(data.ms) : 0;
       this.put('l2_turns', this.row.l2_turns + 1);
@@ -125,7 +134,22 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
     this.put('status', status);
     this.put('result_summary', summary === null ? null : summary.slice(0, Script.SUMMARY_MAX));
     this.put('escalation', null);
+    this.put('waiting', null);
     this.put('ended_at', now);
+  }
+
+  /** 그 컴퓨터 화면의 확인을 기다린다: 몇째 단계 · 무엇을 · 언제까지 (허브가 보낸 대로, 글자는 줄여서) */
+  private static confirming(data: Readonly<Record<string, unknown>>): Record<string, unknown> {
+    return {
+      for: 'confirm',
+      step: Script.count(data.step),
+      what: typeof data.what === 'string' ? data.what.slice(0, 200) : '',
+      until: typeof data.until === 'string' ? data.until.slice(0, 40) : null,
+    };
+  }
+
+  private static count(v: unknown): number {
+    return typeof v === 'number' && Number.isInteger(v) && v >= 0 ? v : 0;
   }
 
   /** 사건 data는 요약만: 크면 글자 칸만 앞부분으로 줄이고, 그래도 크면 버린다 */

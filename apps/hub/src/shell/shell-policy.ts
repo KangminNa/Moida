@@ -2,7 +2,10 @@
 //   blocked: 비밀번호가 AI를 거치게 되는 것(sudo · su …)은 아예 막는다 (원칙 8)
 //   readOnly: 읽기 권한으로 되는 것. git의 읽기 명령 · rg · which/where · <프로그램> --version 하나.
 //     읽기라도 다른 명령을 부르게 하는 옵션(git -c · --output · --ext-diff, rg --pre)은 빼서 쓰기로 본다
-//   risky: 그 컴퓨터의 사람에게 먼저 묻는 것. 지우기 · 밀어 넣기 · 되돌리기 · 원격 · 프로세스 끄기 · 문자열을 받는 해석기
+//   risky: 그 컴퓨터의 사람에게 먼저 묻는 것. 지우기 · 밀어 넣기 · 되돌리기 · 원격 · 프로세스 끄기 · 문자열을 받는 해석기,
+//     바깥으로 보내기(sends, H3c: curl -d · wget --post · nc …)
+//   blocked에는 원격 스크립트(H3c)도 든다: 해석기 한 줄 안에서 받아(curl · wget · iwr) 바로 돌리는 것(| sh · eval · iex · $()),
+//     읽을 수 없는 PowerShell -EncodedCommand. 확인 창도 띄우지 않는다 (Freefall _REMOTE_SCRIPT)
 // biome-ignore lint/complexity/noStaticOnlyClass: 명령 규칙 한 곳. ShellHand · StepLabel이 함께 쓴다
 export class ShellPolicy {
   private static readonly BLOCKED = new Set(['sudo', 'su', 'doas', 'runas', 'pkexec']);
@@ -67,8 +70,74 @@ export class ShellPolicy {
     return first.replace(/\.(exe|cmd|bat|com|ps1)$/i, '').toLowerCase();
   }
 
-  static blocked(argv: readonly string[]): boolean {
-    return ShellPolicy.BLOCKED.has(ShellPolicy.program(argv));
+  /** 돌리지 않는 명령이면 그 까닭 (secure), 아니면 null */
+  static blocked(argv: readonly string[]): string | null {
+    const program = ShellPolicy.program(argv);
+    if (ShellPolicy.BLOCKED.has(program)) return `${program}는 비밀번호가 필요해 돌리지 않아요`;
+    const flags = ShellPolicy.INTERPRETERS[program];
+    if (!flags) return null;
+    const rest = argv.slice(1).map((a) => a.toLowerCase());
+    if ((program === 'powershell' || program === 'pwsh') && rest.some(ShellPolicy.encoded))
+      return '인코딩한 PowerShell 명령은 읽을 수 없어 돌리지 않아요';
+    if (!rest.some((a) => flags.includes(a))) return null;
+    const text = rest.join(' ');
+    if (ShellPolicy.FETCH.test(text) && ShellPolicy.RUN.test(text))
+      return '바깥에서 받은 스크립트를 바로 돌리지 않아요';
+    return null;
+  }
+
+  /** 받기: 네트워크에서 글을 가져오는 것 */
+  private static readonly FETCH =
+    /\b(curl|wget|iwr|irm|invoke-webrequest|invoke-restmethod|downloadstring|downloadfile)\b/;
+  /** 받은 글을 코드로 돌리는 것: 셸 · 해석기로 넘기기, eval · iex, 명령 치환 */
+  private static readonly RUN =
+    /\|\s*(sudo\s+)?((ba|z|da|k|fi)?sh|python\d*|node|perl|ruby|iex|invoke-expression)\b|\beval\b|\biex\b|invoke-expression|\$\(|`|<\(/;
+
+  /** PowerShell -EncodedCommand와 그 줄임 (-e · -ec · -en… , / 로도) */
+  private static encoded(arg: string): boolean {
+    const m = /^[-/]([a-z]+)$/.exec(arg);
+    if (!m?.[1]) return false;
+    return (
+      m[1] === 'e' || m[1] === 'ec' || (m[1].startsWith('en') && 'encodedcommand'.startsWith(m[1]))
+    );
+  }
+
+  /**
+   * 바깥으로 보내는 명령 (H3c): 글 · 파일을 실어 보내거나 GET · HEAD가 아닌 요청.
+   * 받기만(curl URL · wget URL)은 묻지 않는다. 연결을 여는 nc · telnet · ftp는 늘
+   */
+  static sends(argv: readonly string[]): boolean {
+    const program = ShellPolicy.program(argv);
+    const rest = argv.slice(1);
+    if (['nc', 'ncat', 'netcat', 'telnet', 'ftp'].includes(program)) return true;
+    if (program === 'curl') {
+      if (rest.some((a) => /^(-[dFT]|--data|--form|--upload-file|--json)/.test(a))) return true;
+      return ShellPolicy.method(rest, /^-X(.+)$/, ['-X', '--request']);
+    }
+    if (program === 'wget') return rest.some((a) => /^--(post|method|body)-?/.test(a));
+    if (['invoke-webrequest', 'invoke-restmethod', 'iwr', 'irm'].includes(program)) {
+      const lower = rest.map((a) => a.toLowerCase());
+      if (lower.some((a) => a === '-body' || a === '-infile')) return true;
+      return ShellPolicy.method(rest, null, ['-method']);
+    }
+    return false;
+  }
+
+  /** 요청 방법이 GET · HEAD가 아닌가 (-X POST · -XPOST · --request=PUT) */
+  private static method(rest: readonly string[], joined: RegExp | null, names: string[]): boolean {
+    const odd = (m: string | undefined) => !!m && !['GET', 'HEAD'].includes(m.toUpperCase());
+    for (let i = 0; i < rest.length; i++) {
+      const a = rest[i] ?? '';
+      const eq = a.indexOf('=');
+      if (eq > 0 && names.includes(a.slice(0, eq).toLowerCase())) {
+        if (odd(a.slice(eq + 1))) return true;
+        continue;
+      }
+      if (names.includes(a.toLowerCase()) && odd(rest[i + 1])) return true;
+      const m = joined?.exec(a);
+      if (m && odd(m[1])) return true;
+    }
+    return false;
   }
 
   static readOnly(argv: readonly string[]): boolean {
@@ -89,7 +158,7 @@ export class ShellPolicy {
   static risky(argv: readonly string[]): boolean {
     const program = ShellPolicy.program(argv);
     const rest = argv.slice(1).map((a) => a.toLowerCase());
-    if (ShellPolicy.RISKY.has(program)) return true;
+    if (ShellPolicy.RISKY.has(program) || ShellPolicy.sends(argv)) return true;
     const flags = ShellPolicy.INTERPRETERS[program];
     if (flags && rest.some((a) => flags.includes(a))) return true;
     if (program === 'git') {

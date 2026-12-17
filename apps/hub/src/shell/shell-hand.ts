@@ -36,7 +36,11 @@ export class ShellHand implements HandDriver {
         mode: 'write',
         modeOf: (args) => (ShellPolicy.readOnly(ShellHand.argv(args, false)) ? 'read' : 'write'),
         target: (args) => this.paths.target(args.cwd),
-        confirm: (args) => ShellPolicy.risky(ShellHand.argv(args, false)),
+        confirm: (args) => {
+          // 돌리지 않을 명령은 묻지 않고 run에서 secure로 끝낸다
+          const argv = ShellHand.argv(args, false);
+          return ShellPolicy.blocked(argv) === null && ShellPolicy.risky(argv);
+        },
         describe: (args) =>
           this.mask
             .hide(`명령 실행: ${ShellPolicy.line(ShellHand.argv(args, false))}`)
@@ -65,11 +69,8 @@ export class ShellHand implements HandDriver {
 
   private async run(args: Args, ctx: VerbContext): Promise<unknown> {
     const argv = ShellHand.argv(args, true);
-    if (ShellPolicy.blocked(argv))
-      throw new HandError(
-        'secure',
-        `${ShellPolicy.program(argv)}는 비밀번호가 필요해 돌리지 않아요`,
-      );
+    const refused = ShellPolicy.blocked(argv);
+    if (refused) throw new HandError('secure', refused);
     const mode = ShellPolicy.readOnly(argv) ? 'read' : 'write';
     const cwd = await this.paths.check(args.cwd, ctx, mode, 'shell');
     if (!(await stat(cwd).catch(() => null))?.isDirectory())

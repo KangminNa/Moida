@@ -99,9 +99,17 @@ export interface ConfirmQuestion {
   readonly goal: string;
 }
 
-/** 사람에게 묻는 창 (허브 앱 화면이 띄운다). 시간이 지나면 false: 거절 (원칙 7) */
+/**
+ * 확인의 답: true(사람이 누름) · false(사람이 막음) · 'timeout'(시간이 지남, 그 컴퓨터에 사람이 없었다, H3c).
+ * 'timeout'도 거절이다 (원칙 7). 다만 Moda에게 "나중에 다시 해 볼 수 있다"로 다르게 알린다 (unconfirmed)
+ */
+export type ConfirmAnswer = boolean | 'timeout';
+
+/** 사람에게 묻는 창 (허브 앱 화면이 띄운다). 시간이 지나면 'timeout': 거절 (원칙 7) */
 export interface Confirm {
-  ask(question: ConfirmQuestion): Promise<boolean>;
+  ask(question: ConfirmQuestion): Promise<ConfirmAnswer>;
+  /** 답을 기다리는 시간 (confirm.wait의 until). 모르면 없음 */
+  readonly waitMs?: number;
 }
 
 /** 확인 창이 없으면 늘 거절 (core만 돌 때) */

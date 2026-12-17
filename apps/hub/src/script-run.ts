@@ -1,6 +1,9 @@
+import type { ActingLock } from './acting-lock';
+import { ConfirmWait } from './confirm-wait';
 import { type Confirm, DANGEROUS, HandError, type HandFailCode, type Hands, modeOf } from './hands';
 import type { ExactStep, L2 } from './l2';
 import type { Denial, Permits } from './permits';
+import { RepeatGuard } from './repeat-guard';
 import { brief, type Emit, type EndStatus, type ScriptSpec, type StepSpec } from './script';
 import { StepLabel } from './step-label';
 
@@ -8,6 +11,8 @@ import { StepLabel } from './step-label';
 // 맞지 않으면 retries만큼 다시, 그래도 아니면 L2, 그래도 아니면 Moda에게 묻는다(escalate → reply).
 // intent 단계는 L2가 한 턴에 명령 6개까지 내고 core가 권한 · 확인을 보며 실행한다.
 // 미리 보기(dryRun)는 손을 대지 않고 할 일 · 대상 · 권한만 모은다 (read 권한이면 된다)
+// H3c: 손을 대는 스크립트는 허브마다 하나씩(ActingLock, 기다리면 queued), 같은 동작 4번이면 repeat로 묻고,
+// 확인을 기다리는 동안 confirm.wait · 답이 오면 confirm.done을 알린다. 시간이 지난 확인은 unconfirmed(자리에 없음)
 
 export interface RunDeps {
   readonly hands: Hands;
@@ -18,12 +23,24 @@ export interface RunDeps {
   readonly emit: Emit;
   /** expect를 기다리는 시간 (기본 2초) */
   readonly expectMs?: number;
+  /** 손을 대는 스크립트의 줄 (없으면 줄 세우지 않는다: 시험) */
+  readonly lock?: ActingLock;
+  /** 확인 창이 기다리는 시간 (confirm.wait의 until) */
+  readonly confirmMs?: number;
 }
 
 /** 단계 하나의 실패. code는 step.fail의 code */
 class StepFail extends Error {
   constructor(
-    readonly code: Denial | HandFailCode | 'unknown_verb' | 'expect' | 'error' | 'stuck',
+    readonly code:
+      | Denial
+      | HandFailCode
+      | 'unknown_verb'
+      | 'expect'
+      | 'error'
+      | 'stuck'
+      | 'repeat'
+      | 'unconfirmed',
     message: string,
   ) {
     super(message);
@@ -54,6 +71,11 @@ export class ScriptRun {
   private readonly outputs: unknown[] = [];
   private readonly plan: unknown[] = [];
   private l2Turns = 0;
+  private readonly repeats = new RepeatGuard();
+  /** 지금 도는 단계 (confirm.wait의 step) */
+  private current = 0;
+  /** 확인 창과 그 기다림 알림 (시간이 지난 확인은 손이 declined로 던져도 unconfirmed로 바꾼다) */
+  private readonly confirms: ConfirmWait;
   private answer: ((steps: StepSpec[] | null) => void) | null = null;
 
   constructor(
@@ -63,6 +85,7 @@ export class ScriptRun {
     private readonly deps: RunDeps,
   ) {
     this.steps = [...script.steps];
+    this.confirms = new ConfirmWait(deps.confirm, deps.emit, deps.confirmMs);
   }
 
   get asking(): boolean {
@@ -71,6 +94,25 @@ export class ScriptRun {
 
   /** 끝까지 돈다. 끝은 늘 script.end 하나 */
   async run(): Promise<EndStatus> {
+    const lock = this.dryRun ? undefined : this.deps.lock;
+    if (lock) {
+      try {
+        await lock.take(this.id, this.abort.signal, (ahead) => this.deps.emit('queued', { ahead }));
+      } catch {
+        const end = this.abortReason() ?? new RunEnd('stopped', '멈췄어요');
+        this.deps.emit('script.end', { status: end.status, summary: end.summary }, { outputs: [] });
+        return end.status;
+      }
+    }
+    try {
+      return await this.drive();
+    } finally {
+      lock?.release(this.id);
+    }
+  }
+
+  /** 차례가 온 뒤: 시간 한도는 여기서부터 잰다 */
+  private async drive(): Promise<EndStatus> {
     const timer = setTimeout(
       () => this.abort.abort(new RunEnd('failed', '시간을 넘겼어요')),
       this.script.limits.seconds * 1000,
@@ -113,6 +155,7 @@ export class ScriptRun {
     const step = this.steps[i];
     if (!step) return;
     this.live();
+    this.current = i;
     this.deps.emit('step.start', { step: i, kind: step.kind, label: StepLabel.of(step) });
     const started = Date.now();
     try {
@@ -124,6 +167,8 @@ export class ScriptRun {
       this.deps.emit('step.fail', { step: i, code: error.code, message: brief(error.message) });
       if (error.code === 'paused') throw new RunEnd('stopped', '멈춰 있어요');
       if (error.code === 'declined') throw new RunEnd('stopped', '사람이 거절했어요');
+      if (error.code === 'unconfirmed')
+        throw new RunEnd('failed', '그 컴퓨터에서 확인하지 않았어요 (자리에 없었어요)');
       if (error.code === 'out_of_scope' || error.code === 'no_grant' || error.code === 'no_hand')
         throw new RunEnd('failed', `권한이 없어요: ${error.message}`);
       await this.escalate(i, error.message);
@@ -137,7 +182,7 @@ export class ScriptRun {
     let failed = `${step.hand}.${step.verb} 뒤 기대(${JSON.stringify(step.expect)})가 맞지 않아요`;
     for (let t = 0; t < tries; t++) {
       try {
-        await this.act(step);
+        await this.act(step, t > 0);
       } catch (error) {
         if (!(error instanceof StepFail) || !ScriptRun.RETRY.has(error.code)) throw error;
         failed = `${step.hand}.${step.verb}: ${error.code} ${error.message}`;
@@ -194,7 +239,7 @@ export class ScriptRun {
   }
 
   /** 명령 하나: 범위 · 권한 · 확인을 보고 실행 */
-  private async act(step: ExactStep): Promise<void> {
+  private async act(step: ExactStep, retry = false): Promise<void> {
     this.live();
     const verb = this.deps.hands.verb(step.hand, step.verb);
     if (!verb) throw new StepFail('unknown_verb', `${step.hand}.${step.verb}는 없는 동작이에요`);
@@ -203,15 +248,24 @@ export class ScriptRun {
     const mode = modeOf(verb, args);
     const denial = this.deps.permits().deny(this.script.scope, step.hand, target, mode);
     if (denial) throw new StepFail(denial, `${step.hand} ${target ?? '(전체)'} ${mode}`);
+    if (this.repeats.blocks(step, retry))
+      throw new StepFail(
+        'repeat',
+        `같은 동작(${step.hand}.${step.verb})을 ${RepeatGuard.LIMIT}번 연달아 하려 해요`,
+      );
+    this.confirms.reset();
     const ask = async (what: string): Promise<boolean> => {
       const q = { hand: step.hand, verb: step.verb, what, target, goal: this.script.goal };
-      const ok = await this.deps.confirm.ask(q);
+      const ok = await this.confirms.ask(this.current, q);
       this.live();
       return ok;
     };
-    if (verb.confirm(args) || DANGEROUS.test(step.verb)) {
-      const ok = await ask(verb.describe?.(args) ?? StepLabel.exact(step));
-      if (!ok) throw new StepFail('declined', `${step.hand}.${step.verb}를 거절했어요`);
+    const must = verb.confirm(args) || DANGEROUS.test(step.verb);
+    if (must && !(await ask(verb.describe?.(args) ?? StepLabel.exact(step)))) {
+      const what = `${step.hand}.${step.verb}`;
+      if (this.confirms.timedOut)
+        throw new StepFail('unconfirmed', `${what}: 그 컴퓨터에서 시간 안에 확인하지 않았어요`);
+      throw new StepFail('declined', `${what}를 거절했어요`);
     }
     const scope = this.script.scope;
     try {
@@ -228,7 +282,10 @@ export class ScriptRun {
       if (error instanceof StepFail) throw error;
       if (error instanceof HandError) {
         if (error.output !== undefined) this.outputs.push(error.output);
-        throw new StepFail(error.code, error.message);
+        // 손이 실행 중에 물은 확인(단추 이름 · 폼 제출)이 시간이 지나 끝났으면 unconfirmed
+        const code =
+          error.code === 'declined' && this.confirms.timedOut ? 'unconfirmed' : error.code;
+        throw new StepFail(code, error.message);
       }
       throw new StepFail('error', (error as Error).message);
     }

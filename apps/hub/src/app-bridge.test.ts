@@ -103,5 +103,5 @@ test('확인에 답이 없으면 시간이 지나 막는다', async () => {
     target: null,
     goal: '주문',
   });
-  assert.equal(ok, false);
+  assert.equal(ok, 'timeout');
 });

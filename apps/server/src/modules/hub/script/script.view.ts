@@ -22,6 +22,8 @@ export class ScriptView {
       dryRun: r.dry_run,
       summary: r.result_summary,
       escalation: r.escalation,
+      /** 지금 기다리는 것 (H3c): { for: 'queue', ahead }(앞 스크립트가 끝나기를) · { for: 'confirm', step, what, until }(그 컴퓨터 앞의 사람이 확인하기를). 없으면 null */
+      waiting: r.waiting,
       l2Turns: r.l2_turns,
       l2Ms: r.l2_ms,
       createdAt: r.created_at.toISOString(),

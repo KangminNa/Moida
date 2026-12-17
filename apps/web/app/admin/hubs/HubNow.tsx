@@ -1,6 +1,6 @@
 'use client';
 
-import { STEP_MARK } from '../../_hub/labels';
+import { STEP_MARK, waitingLabel } from '../../_hub/labels';
 import { useHubScript } from '../../_hub/live';
 import type { Hub } from '../../_hub/types';
 import { ago } from '../../_lib/time-ago';
@@ -24,12 +24,14 @@ function HubNowSteps({ hubId, now }: { hubId: string; now: NonNullable<Hub['now'
   const steps = script.data?.steps ?? [];
   const hidden = Math.max(0, steps.length - STEPS_SHOWN);
   const left = Math.max(0, (script.data?.planned ?? 0) - steps.length);
+  const waiting = waitingLabel(now.waiting);
   return (
     <div className="hub-now">
       <div className="row">
         <b>{now.goal}</b>
         {now.dryRun && <span className="pill">미리 보기</span>}
         {now.status === 'escalated' && <span className="pill on">Moda에게 묻는 중</span>}
+        {waiting && <span className="pill on">{waiting}</span>}
       </div>
       {now.startedAt && <small className="note">{ago(now.startedAt)} 시작</small>}
       {script.error && <p className="error">{script.error}</p>}

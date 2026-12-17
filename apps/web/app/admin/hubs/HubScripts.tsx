@@ -1,6 +1,6 @@
 'use client';
 
-import { SCRIPT_STATUS_LABEL } from '../../_hub/labels';
+import { SCRIPT_STATUS_LABEL, waitingLabel } from '../../_hub/labels';
 import { useHubScripts } from '../../_hub/live';
 import type { HubScript } from '../../_hub/types';
 import { api } from '../../_lib/client-api';
@@ -36,7 +36,7 @@ export function HubScripts({ hubId, action }: { hubId: string; action: Action })
             <b>{s.goal}</b>
             {s.dryRun && <span className="pill">미리 보기</span>}
             <span className={s.status === 'failed' ? 'pill strong' : 'pill'}>
-              {SCRIPT_STATUS_LABEL[s.status]}
+              {waitingLabel(s.waiting) ?? SCRIPT_STATUS_LABEL[s.status]}
             </span>
             {LIVE.includes(s.status) && (
               <button

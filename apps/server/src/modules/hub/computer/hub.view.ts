@@ -36,6 +36,7 @@ export class HubView {
         /** sent · running · escalated(Moda에게 묻는 중) */
         status: this.now.status,
         dryRun: this.now.dry_run,
+        waiting: this.now.waiting,
         startedAt: this.now.started_at?.toISOString() ?? null,
       },
       grants: this.grants.map((g) => ({
