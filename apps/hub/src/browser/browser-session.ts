@@ -152,7 +152,8 @@ export class BrowserSession {
         ...pick,
         headless: this.headless,
         viewport: null,
-        acceptDownloads: false,
+        // 내려받기는 download 동작만 to 폴더에 둔다 (H3b). 다른 동작으로 받아진 것은 브라우저의 임시 폴더에 있다가 꺼질 때 지워진다
+        acceptDownloads: true,
       });
     } catch (error) {
       throw new HandError(

@@ -25,8 +25,8 @@
       "script.limits.l2_turns": "빠른 모델의 턴 한도 (기본 20, 60까지)",
       "script.steps[].kind": "exact: 규칙으로 바로 하는 단계 (hand · verb 필수), intent: 빠른 모델(L2)이 화면을 보며 푸는 단계 (text 필수)",
       "script.steps[].hand": "exact 단계의 손 (browser · files · shell · desktop). script.scope.hands 안에서만",
-      "script.steps[].verb": "exact 단계의 동작 이름 (소문자 40자). browser: open{url} · tree · read · shot · tabs · tab{index} · back · scroll{dy?} · press{대상} · type{대상, text, submit?} · select{대상, value} · key{key} · upload{대상, path}(그 컴퓨터의 파일을 파일 칸에, files 손의 read 권한 · scope.hands에 files도). files: list{path, depth?(1~3)} · stat{path} · read{path, offset?, bytes?(64KB까지), 결과의 next로 이어 읽기} · find{path, name?(* ? 무늬), text?, max?(200까지)} (여기까지 read) · write{path, text, mode: create(기본, 있으면 exists)|replace|append} · mkdir{path} · move{from, to} (write, 덮인 파일은 그 컴퓨터의 ~/.moida/undo에 7일 남는다). shell: run{argv: 글자 배열(셸 문자열 아님, 파이프 · && 없음 · 단계를 나눈다), cwd: 절대 경로, timeout?(초, 60, 600까지), stdin?} → {exit, out, err}(앞 8KB + 뒤 24KB). read 권한으로 되는 명령: git status · log · diff · show · branch · rev-parse · ls-files, rg, which/where, <프로그램> --version. 나머지는 write. rm · git push · git reset --hard · bash -c 같은 명령과 바깥으로 보내는 명령(curl -d · -F · -X POST, wget --post, nc 등)은 그 컴퓨터의 사람이 확인해야 돌고, sudo · su · 인코딩한 PowerShell · 바깥에서 받은 스크립트를 바로 돌리는 한 줄(curl … | sh 등)은 돌리지 않는다(secure)",
-      "script.steps[].args": "exact 단계의 인자 (동작마다 다르다). browser의 대상은 {ref}(tree의 [ref=eN]) · {role, name} · {text} 가운데 하나와 nth?. 실패 code: not_found · ambiguous · stale_target · timeout(다시 하고 L2로) · secure(비밀번호 칸 · 비밀 파일 · sudo) · out_of_scope(scope 밖, 링크로 밖, 상대 경로) · no_grant(그 모드의 권한 없음) · declined(사람이 거절, 다른 길을 찾는다) · unconfirmed(그 컴퓨터에서 확인하지 않음: 자리에 없었다, 사람이 있을 때 다시) · repeat(같은 동작을 4번 연달아, Moda에게 물음) · no_hand(그 컴퓨터에 브라우저 · 프로그램이 없음) · not_text(글이 아닌 파일, 지금은 읽지 못함) · exists · too_large · exit_nonzero(명령의 종료 코드가 0이 아님, 출력은 결과에)",
+      "script.steps[].verb": "exact 단계의 동작 이름 (소문자 40자). browser: open{url} · download{대상, to}(그 대상을 눌러 받는 파일을 to 폴더에만 저장, browser write + files write · scope.hands에 files도) · tree · read · shot · tabs · tab{index} · back · scroll{dy?} · press{대상} · type{대상, text, submit?} · select{대상, value} · key{key} · upload{대상, path}(그 컴퓨터의 파일을 파일 칸에, files 손의 read 권한 · scope.hands에 files도). files: list{path, depth?(1~3)} · stat{path} · read{path, offset?, bytes?(64KB까지), 결과의 next로 이어 읽기} · find{path, name?(* ? 무늬), text?, max?(200까지)} (여기까지 read) · write{path, text, mode: create(기본, 있으면 exists)|replace|append} · mkdir{path} · move{from, to} (write, 덮인 파일은 그 컴퓨터의 ~/.moida/undo에 7일 남는다) · send{path}(read, 파일 하나를 서버로 올려 {transfer_id, name, size, mime}을 돌려준다, 100MB까지, 비밀 파일은 secure. 내용은 hub_file로 보고 hub_file_keep으로 파일 메뉴에 남긴다) · receive{transfer_id, to, mode: create(기본)|replace}(write, hub_file_offer로 고른 파일을 to(파일 경로)에 받는다, replace면 덮이기 전 파일을 undo에 남긴다). shell: run{argv: 글자 배열(셸 문자열 아님, 파이프 · && 없음 · 단계를 나눈다), cwd: 절대 경로, timeout?(초, 60, 600까지), stdin?} → {exit, out, err}(앞 8KB + 뒤 24KB). read 권한으로 되는 명령: git status · log · diff · show · branch · rev-parse · ls-files, rg, which/where, <프로그램> --version. 나머지는 write. start{argv, cwd, name?} → {proc_id}: 오래 도는 명령(개발 서버 · 감시 등)을 띄워 두고 스크립트가 끝나도 돈다 (run과 같은 규칙, 허브마다 3개 · 4시간까지, 앱을 끄면 함께 끝, 웹 컴퓨터 화면에 멈추기 단추). peek{proc_id, since?} → {out(마지막 64KB), next, running, exit?} (read). stop{proc_id} (write, 끝내기 신호 뒤 5초면 강제). rm · git push · git reset --hard · bash -c 같은 명령과 바깥으로 보내는 명령(curl -d · -F · -X POST, wget --post, nc 등)은 그 컴퓨터의 사람이 확인해야 돌고, sudo · su · 인코딩한 PowerShell · 바깥에서 받은 스크립트를 바로 돌리는 한 줄(curl … | sh 등)은 돌리지 않는다(secure)",
+      "script.steps[].args": "exact 단계의 인자 (동작마다 다르다). browser의 대상은 {ref}(tree의 [ref=eN]) · {role, name} · {text} 가운데 하나와 nth?. 실패 code: not_found · ambiguous · stale_target · timeout(다시 하고 L2로) · secure(비밀번호 칸 · 비밀 파일 · sudo) · out_of_scope(scope 밖, 링크로 밖, 상대 경로) · no_grant(그 모드의 권한 없음) · declined(사람이 거절, 다른 길을 찾는다) · unconfirmed(그 컴퓨터에서 확인하지 않음: 자리에 없었다, 사람이 있을 때 다시) · repeat(같은 동작을 4번 연달아, Moda에게 물음) · no_hand(그 컴퓨터에 브라우저 · 프로그램이 없음) · not_text(글이 아닌 파일, 지금은 읽지 못함) · exists · too_large · exit_nonzero(명령의 종료 코드가 0이 아님, 출력은 결과에) · expired(올리기 · 받기의 파일이 지났거나 일이 끝남) · hash_mismatch(받은 파일이 깨짐) · proc_limit(오래 도는 명령이 이미 셋) · no_proc(그런 명령 없음)",
       "script.steps[].text": "intent 단계의 할 일 (500자)",
       "script.steps[].expect": "이 단계 뒤에 맞아야 할 것 {text?, url?, path?, event?}. 허브가 모델 없이 확인한다"
     }
@@ -56,6 +56,31 @@
     "description": "맡긴 스크립트를 멈춘다. 허브에도 알린다. 이미 끝났으면 그대로 돌려준다.",
     "input": {
       "script_id": "멈출 스크립트 id"
+    }
+  },
+  "hub_file": {
+    "description": "허브가 스크립트의 files.send로 올린 파일(transfer_id)의 내용을 본다. 글자 파일은 480KB까지 글(text)로, 그림(png · jpeg · webp · gif)은 5MB까지 그림으로 함께 실리고, 나머지는 정보만(reason: not_text · too_large). 7일이 지난 것은 404 expired. 파일은 원하는 것 하나만 올려 본다: 폴더를 통째로 올리거나 맞춰 두지 않는다.",
+    "input": {
+      "transfer_id": "files.send가 준 transfer_id"
+    }
+  },
+  "hub_file_keep": {
+    "description": "허브가 올린 파일(transfer_id)을 파일 메뉴에 Moda의 파일로 남긴다. 승인은 필요 없고(drive_put과 같다) 관리자에게 기록 한 줄이 남는다. 자리는 folder_id나 project_id(그 프로젝트의 폴더, 없으면 404 no_project_folder) 중 하나, 없으면 맨 위. 같은 폴더의 같은 이름은 409 name_taken, 같은 request_id는 처음 파일을 돌려준다.",
+    "input": {
+      "request_id": "요청마다 새로 만드는 값",
+      "transfer_id": "hub_file과 같은 transfer_id",
+      "name": "파일 메뉴의 이름 (없으면 올린 이름)",
+      "folder_id": "남길 폴더 (drive가 준 id)",
+      "project_id": "남길 프로젝트 (그 프로젝트의 폴더에)"
+    }
+  },
+  "hub_file_offer": {
+    "description": "파일 메뉴의 파일 하나(문서는 .md로)를 허브로 내려보낼 준비를 하고 transfer_id를 돌려준다. 실제로 받는 것은 다음 hub_run의 files.receive{transfer_id, to} 단계이고, 허브가 files write 권한 · scope.folders · 비밀 파일 규칙을 본다. 그 허브만 받을 수 있고 7일 동안 쓴다. 100MB까지. 같은 request_id는 처음 것을 돌려준다.",
+    "input": {
+      "request_id": "요청마다 새로 만드는 값",
+      "hub_id": "받을 허브 (hub_list)",
+      "drive_file_id": "파일 메뉴의 파일 id (drive · drive_read가 준 것)",
+      "revision": "버전 (없으면 마지막)"
     }
   }
 }

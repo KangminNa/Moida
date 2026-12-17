@@ -1,3 +1,4 @@
+import { stat } from 'node:fs/promises';
 import type { Locator, Page } from 'playwright-core';
 import { FilePaths } from '../files/file-paths';
 import {
@@ -134,6 +135,36 @@ export class BrowserHand implements HandDriver {
         const target = await this.tree.target(page, args);
         await target.setInputFiles(file);
         return { url: page.url(), file: FilePaths.baseName(file) };
+      }),
+      download: write(async (page, args, ctx) => {
+        // 누르면 내려받아지는 링크 · 단추를 눌러 to 폴더에 둔다 (H3b). to는 files 손의 쓰기 권한 · 범위 안
+        const folder = await this.paths.check(args.to, ctx, 'write', 'files');
+        if (!(await stat(folder).catch(() => null))?.isDirectory())
+          throw new HandError('not_found', `to는 있는 폴더여야 해요: ${folder}`);
+        const target = await this.tree.target(page, args);
+        const name = await BrowserTree.nameOf(target);
+        if (DANGEROUS_NAME.test(name) && !(await ctx.ask(`"${name}" 누르기`)))
+          throw new HandError('declined', `"${name}"를 거절했어요`);
+        const [file] = await Promise.all([
+          page.waitForEvent('download', { timeout: 30_000 }),
+          target.click(),
+        ]);
+        const base = file
+          .suggestedFilename()
+          .replace(/[/\\:*?"<>|\p{Cc}]/gu, '_')
+          .slice(0, 200);
+        const dest = await this.paths.check(
+          `${folder}/${base || 'download'}`,
+          ctx,
+          'write',
+          'files',
+        );
+        if (await stat(dest).catch(() => null)) {
+          await file.cancel();
+          throw new HandError('exists', `이미 있어요: ${dest}`);
+        }
+        await file.saveAs(dest);
+        return { url: page.url(), path: dest, bytes: (await stat(dest)).size };
       }),
       key: write(async (page, args, ctx) => {
         const key = typeof args.key === 'string' ? args.key : '';

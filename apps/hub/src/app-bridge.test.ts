@@ -32,6 +32,8 @@ function commands(log: string[]): AppCommands {
     quit: () => log.push('quit'),
     login: (site) => log.push(`login:${site}`),
     logout: () => log.push('logout'),
+    procStop: (id) => log.push(`procStop:${id}`),
+    undo: (id) => log.push(`undo:${id}`),
   };
 }
 

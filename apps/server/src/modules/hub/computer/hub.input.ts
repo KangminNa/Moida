@@ -34,20 +34,71 @@ export class HelloInput extends BaseRequest {
   }
 }
 
-/** 허브의 state { l2: { ready, model } } (L2가 뜨거나 내려갈 때) */
+/** 허브에서 도는 오래 도는 명령 하나 (shell.start, H3b) */
+export interface HubProc {
+  readonly id: string;
+  readonly name: string;
+  readonly command: string;
+  readonly startedAt: string;
+}
+
+/**
+ * 허브의 state { l2: { ready, model }, procs? } (L2가 뜨거나 내려갈 때, 오래 도는 명령이 생기거나 끝날 때).
+ * procs가 없으면 그대로 둔다 (옛 허브 앱)
+ */
 export class HubStateInput extends BaseRequest {
+  static readonly PROCS_MAX = 10;
+
   private constructor(
     readonly ready: boolean,
     readonly model: string | null,
+    readonly procs: readonly HubProc[] | null,
   ) {
     super();
   }
 
   static from(raw: unknown): HubStateInput {
     return BaseRequest.read(raw, (f) => {
-      HubMessageInput.only(f, raw, ['l2']);
+      HubMessageInput.only(f, raw, ['l2', 'procs']);
       const l2 = f.nested('l2');
-      return new HubStateInput(l2.boolean('ready'), l2.optionalText('model', 80));
+      const sent = typeof raw === 'object' && raw !== null && 'procs' in raw;
+      const procs = f.optionalNestedList('procs', HubStateInput.PROCS_MAX).map((p, i) => {
+        HubMessageInput.only(p, (raw as { procs: unknown[] }).procs[i], [
+          'id',
+          'name',
+          'command',
+          'startedAt',
+        ]);
+        return {
+          id: p.text('id', 40),
+          name: p.text('name', 80),
+          command: p.optionalText('command', 300) ?? '',
+          startedAt: p.optionalText('startedAt', 40) ?? '',
+        };
+      });
+      return new HubStateInput(
+        l2.boolean('ready'),
+        l2.optionalText('model', 80),
+        sent ? procs : null,
+      );
+    });
+  }
+}
+
+/** 웹의 POST api/hubs/:id/procs/:procId/stop (H3b) */
+export class HubProcStopInput extends BaseRequest {
+  private constructor(
+    readonly hubId: string,
+    readonly procId: string,
+  ) {
+    super();
+  }
+
+  static from(hubId: string, procId: string): HubProcStopInput {
+    return BaseRequest.read({ hubId, procId }, (f) => {
+      const id = f.text('procId', 40);
+      if (!/^[A-Za-z0-9_-]+$/.test(id)) f.reject('procId', '영문 · 숫자 · - · _ 만');
+      return new HubProcStopInput(f.uuid('hubId'), id);
     });
   }
 }

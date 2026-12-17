@@ -171,3 +171,28 @@ export class DriveTrashView {
     };
   }
 }
+
+/**
+ * 허브로 내려보낼 파일 버전 하나 (H3b hub_file_offer, hub 모듈이 읽는다). 파일은 해시로, 문서는 md 글로.
+ * 응답으로 내보내지 않고 hub가 전송 줄을 만들 때만 쓴다
+ */
+export class DriveBlobView {
+  /** 내려받을 이름 (문서는 끝에 .md) */
+  readonly name: string;
+  readonly mime: string;
+  readonly hash: string | null;
+  /** 문서의 글 (hash가 null일 때) */
+  readonly body: string | null;
+
+  constructor(r: FileRevisionRow, docName: string, docMime: string) {
+    const doc = r.blob_hash === null;
+    this.name = doc ? docName : r.name;
+    this.mime = doc ? docMime : r.mime;
+    this.hash = r.blob_hash;
+    this.body = doc ? (r.body_md ?? '') : null;
+  }
+
+  toJSON() {
+    return { name: this.name, mime: this.mime, hash: this.hash };
+  }
+}

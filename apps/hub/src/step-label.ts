@@ -19,7 +19,13 @@ export class StepLabel {
     if (step.hand === 'shell')
       return step.verb === 'run'
         ? StepLabel.cut(`${StepLabel.program(args.argv)} 실행`)
-        : `shell.${step.verb}`;
+        : step.verb === 'start'
+          ? StepLabel.cut(`${StepLabel.program(args.argv)} 띄우기`)
+          : step.verb === 'peek'
+            ? '도는 명령 보기'
+            : step.verb === 'stop'
+              ? '도는 명령 끄기'
+              : `shell.${step.verb}`;
     if (step.hand !== 'browser') return `${step.hand}.${step.verb}`;
     const name = StepLabel.target(args);
     switch (step.verb) {
@@ -46,6 +52,8 @@ export class StepLabel {
         return StepLabel.cut(name ? `${name} 고르기` : '목록에서 고르기');
       case 'upload':
         return StepLabel.cut(name ? `${name}에 파일 넣기` : '파일 넣기');
+      case 'download':
+        return StepLabel.cut(name ? `${name} 눌러 내려받기` : '내려받기');
       case 'key':
         return typeof args.key === 'string' ? StepLabel.cut(`${args.key} 키`) : '키 누르기';
       default:
@@ -55,7 +63,9 @@ export class StepLabel {
 
   /** 파일 손: 파일 이름만 (내용 · 찾는 글은 넣지 않는다) */
   private static files(verb: string, args: Args): string {
-    const name = StepLabel.base(verb === 'move' ? args.from : args.path);
+    const name = StepLabel.base(
+      verb === 'move' ? args.from : verb === 'receive' ? args.to : args.path,
+    );
     const label: Record<string, string> = {
       list: `${name} 보기`,
       stat: `${name} 확인`,
@@ -64,6 +74,8 @@ export class StepLabel {
       write: `${name} 쓰기`,
       mkdir: `${name} 폴더 만들기`,
       move: `${name} 옮기기`,
+      send: `${name} 서버로 올리기`,
+      receive: `${name}로 받기`,
     };
     return StepLabel.cut(label[verb] ?? `files.${verb}`);
   }

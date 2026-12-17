@@ -13,6 +13,7 @@ import { HubLogin } from './hub-login';
 import { ClaudeL2, type L2, NO_L2 } from './l2';
 import { RunBoard } from './run-board';
 import { ShellHand } from './shell/shell-hand';
+import { HubTransfers } from './transfers';
 
 // 허브 core의 시작점. 허브 앱(Tauri, apps/hub/tauri)이 옆 프로세스로 띄운다 (H1b).
 //   login <서버 주소>: 브라우저로 허브 기기를 승인받아 열쇠 파일에 둔다 (scope hub, 터미널용)
@@ -24,6 +25,7 @@ import { ShellHand } from './shell/shell-hand';
 //   개발용: MOIDA_HUB_SERVER · MOIDA_HUB_TOKEN을 주면 열쇠 파일 대신 그 토큰으로
 //   MOIDA_HUB_BROWSER (브라우저 실행 파일, 없으면 Chrome → Edge를 찾는다)
 // 손: 브라우저(H2, 브라우저가 있을 때) · 파일 · 셸(H3). 데스크톱(H4)은 그 단계에서 붙인다
+// 파일 올리기 · 받기는 HTTP로 (H3b, HubTransfers). 오래 도는 명령은 앱을 끄면 모두 끈다
 
 const name = (process.env.MOIDA_HUB_NAME ?? hostname()).slice(0, 80);
 const login = new HubLogin(
@@ -59,12 +61,18 @@ function run(preview: boolean): void {
   let link: HubLink | null = null;
   let server: string | null = null;
   let loggingIn = false;
+  let token: (() => Promise<string>) | null = null;
   const undo = new FileUndo();
   void undo.prune();
+  const transfers = new HubTransfers(
+    () => server,
+    () => (token ? token() : Promise.reject(new Error('로그인 전이에요'))),
+  );
+  const shell = new ShellHand();
   const hands = new Hands([
     ...(browser ? [new BrowserHand(browser)] : []),
-    new FilesHand(undefined, undo),
-    new ShellHand(),
+    new FilesHand(undefined, undo, undefined, transfers),
+    shell,
   ]);
   const bridge = new AppBridge({
     thumb: () => hands.thumb(),
@@ -74,24 +82,35 @@ function run(preview: boolean): void {
     thumb: () => hands.thumb(),
     changed: (what) => (what === 'run' ? bridge.run(board.run) : bridge.today(board.today)),
   });
+  // 오래 도는 명령 · 되돌리기 목록 (H3b): 바뀌면 앱 화면과 서버에
+  shell.procs.onChange(() => {
+    bridge.procs(shell.procs.list());
+    link?.procsChanged();
+  });
+  const undos = () => void undo.list().then((items) => bridge.undos(items));
+  undo.onChange(undos);
+  undos();
+  process.on('exit', () => shell.procs.stopAll());
   const l2: L2 = model === 'off' ? NO_L2 : new ClaudeL2(model, 'claude', () => link?.l2Changed());
   if (l2 instanceof ClaudeL2) l2.start();
 
   const os =
     process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux';
   /** 서버에 붙는다 (열쇠 파일이나 개발용 토큰으로) */
-  const start = (site: string, token: string | (() => Promise<string>)): void => {
+  const start = (site: string, key: string | (() => Promise<string>)): void => {
     link?.close();
     server = site;
+    token = typeof key === 'string' ? () => Promise.resolve(key) : key;
     link = new HubLink({
       server: site,
-      token,
+      token: key,
       identity: { name, os, arch: process.arch, appVersion: pkg.version },
       hands,
       l2,
       confirm: bridge,
       onStatus: (status) => bridge.status(status),
       observer: board,
+      procs: shell.procs,
     });
     bridge.login('done', site);
     link.connect();
@@ -102,6 +121,7 @@ function run(preview: boolean): void {
     stop: (scriptId) => link?.stopRun(scriptId),
     watch: (open) => board.watch(open),
     quit: () => {
+      shell.procs.stopAll();
       link?.close();
       void browser?.close();
       if (l2 instanceof ClaudeL2) l2.stop();
@@ -125,9 +145,16 @@ function run(preview: boolean): void {
       link?.close();
       link = null;
       server = null;
+      token = null;
       login.forget();
       bridge.login('needed');
     },
+    procStop: (procId) => {
+      try {
+        shell.procs.stop(procId);
+      } catch {}
+    },
+    undo: (id) => void undo.restore(id).catch(() => undos()),
   };
   if (preview) {
     const app = new AppPreview(bridge, commands);

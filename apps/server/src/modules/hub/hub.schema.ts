@@ -1,8 +1,8 @@
 // 자동으로 만든 파일이라 고치지 않는다. 마이그레이션 뒤 pnpm db:rows로 다시 만든다 (scripts/db-rows.mjs).
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
-import { boolean, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { GrantHand, GrantMode, HubHand, HubOs, ScriptEventKind, ScriptStatus } from './hub.tables';
+import { bigint, boolean, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
+import type { GrantHand, GrantMode, HubHand, HubOs, ScriptEventKind, ScriptStatus, TransferDirection } from './hub.tables';
 
 const hubSchema = pgSchema('hub');
 
@@ -37,6 +37,7 @@ export const hubs = hubSchema.table('hubs', {
   version: integer('version').notNull(),
   created_at: timestamp('created_at', { withTimezone: true }).notNull(),
   updated_at: timestamp('updated_at', { withTimezone: true }).notNull(),
+  procs: jsonb('procs').notNull(),
 });
 
 /** hub.script_events */
@@ -68,4 +69,21 @@ export const scripts = hubSchema.table('scripts', {
   ended_at: timestamp('ended_at', { withTimezone: true }),
   version: integer('version').notNull(),
   waiting: jsonb('waiting'),
+});
+
+/** hub.transfers */
+export const transfers = hubSchema.table('transfers', {
+  id: uuid('id').notNull(),
+  space_id: uuid('space_id').notNull(),
+  hub_id: uuid('hub_id').notNull(),
+  script_id: uuid('script_id'),
+  direction: text('direction').$type<TransferDirection>().notNull(),
+  name: text('name').notNull(),
+  mime: text('mime').notNull(),
+  size_bytes: bigint('size_bytes', { mode: 'number' }).notNull(),
+  blob_hash: text('blob_hash').notNull(),
+  request_id: text('request_id'),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),
+  version: integer('version').notNull(),
 });

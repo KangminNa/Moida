@@ -80,6 +80,11 @@ export class Hub extends TableEntity<HubRow, HubNew> {
     this.accept({ l2_ready: ready, l2_model: model }, Hub.RULES);
   }
 
+  /** 허브에서 도는 오래 도는 명령 목록 (허브의 state, H3b). 통째로 바꾼다 */
+  noteProcs(procs: readonly Readonly<Record<string, string>>[]): void {
+    this.put('procs', procs);
+  }
+
   seen(now: Date): void {
     this.put('last_seen_at', now);
     this.put('updated_at', now);

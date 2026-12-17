@@ -31,6 +31,9 @@ const state = {
   grants: [],
   run: null,
   today: [],
+  /** 오래 도는 명령 · 되돌릴 사본 (H3b) */
+  procs: [],
+  undos: [],
   confirms: new Map(),
   tab: '지금',
   tick: null,
@@ -120,6 +123,8 @@ function take(line) {
   if (msg.type === 'confirm') state.confirms.set(msg.id, msg);
   if (msg.type === 'confirmDone') state.confirms.delete(msg.id);
   if (msg.type === 'login') state.login = msg;
+  if (msg.type === 'procs') state.procs = Array.isArray(msg.items) ? msg.items : [];
+  if (msg.type === 'undos') state.undos = Array.isArray(msg.items) ? msg.items : [];
   render();
 }
 
@@ -394,6 +399,29 @@ function nowView() {
             );
           })
         : h('div', { class: 'empty' }, '아직 없어요'),
+      state.procs.length > 0 && h('div', { class: 'lab' }, '도는 명령'),
+      state.procs.length > 0 &&
+        h(
+          'div',
+          { class: 'card grants' },
+          state.procs.map((p) =>
+            h(
+              'div',
+              { class: 'gl' },
+              h('div', { class: 'ico' }, icon('shell', 16)),
+              h('div', { class: 'w' }, h('div', null, p.name), h('div', null, p.command)),
+              h(
+                'button',
+                {
+                  class: 'btn soft',
+                  type: 'button',
+                  onclick: () => send({ type: 'procStop', procId: p.id }),
+                },
+                '끄기',
+              ),
+            ),
+          ),
+        ),
       // 일하는 중에는 창을 짧게: 손은 쉴 때만
       !run && h('div', { class: 'lab' }, '손'),
       !run &&
@@ -501,10 +529,50 @@ function grantsView() {
   ];
 }
 
+/** 덮어쓰기 전 사본 (H3b). 되돌리기는 이 화면에서만 */
+function undosView() {
+  const time = (at) => {
+    const d = new Date(at);
+    return Number.isNaN(d.getTime())
+      ? ''
+      : `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
+  };
+  const list = state.undos.map((u) =>
+    h(
+      'div',
+      { class: 'gl' },
+      h('div', { class: 'ico' }, icon('files', 16)),
+      h(
+        'div',
+        { class: 'w' },
+        h('div', null, u.path.split('/').at(-1)),
+        h('div', null, `${time(u.at)} · ${u.path}`),
+      ),
+      h(
+        'button',
+        { class: 'btn soft', type: 'button', onclick: () => send({ type: 'undo', id: u.id }) },
+        '되돌리기',
+      ),
+    ),
+  );
+  return [
+    h(
+      'div',
+      { class: 'body' },
+      h(
+        'div',
+        { class: 'card grants' },
+        list.length ? list : h('div', { class: 'empty' }, '덮어쓴 파일 없음'),
+      ),
+      h('div', { class: 'hint' }, icon('lock', 14), '덮어쓰기 전 사본은 7일 남아요'),
+    ),
+  ];
+}
+
 function render() {
   const app = document.getElementById('app');
   const confirm = [...state.confirms.values()][0] ?? null;
-  const tabs = ['지금', '권한'];
+  const tabs = ['지금', '권한', '되돌리기'];
   state.tick = null;
   const kids = [header(confirm)];
   const out = (state.login && state.login.state !== 'done') || state.status?.refused === 'login';
@@ -533,7 +601,9 @@ function render() {
         ),
       ),
     );
-    kids.push(...(state.tab === '권한' ? grantsView() : nowView()));
+    kids.push(
+      ...(state.tab === '권한' ? grantsView() : state.tab === '되돌리기' ? undosView() : nowView()),
+    );
   }
   app.replaceChildren(...kids);
 }

@@ -25,6 +25,8 @@
 - 공유 링크 (`share/`, 2026-12-13): `FileShare`(버전 하나 · 기간 1 · 7 · 30일 · 끄기) · `FileShareService`(관리자만, requestId로 한 번) · `FileShareQuery`. 공개 주소 `/share/f/<토큰>`은 platform `ShareLink`(용도 `drive-share`)의 서명이라 저장하지 않는다. 열리는 조건(끄지 않음 · 기간 안 · 파일과 위 폴더가 살아 있음)은 `FileShareQuery.open`의 SQL 한 곳, 까닭은 밖에 알리지 않는다(404). 버전은 만든 때로 고정한다(원칙 7). 그림 · PDF · 영상은 미리 보기, HTML은 격리, 문서 · 글자 파일은 글로(`SharedFile`). AI 도구는 없다. 백업에 싣지 않는다
 - 백업 (`archive/`): `DriveArchiveQuery`가 `drive/folders.json`(project_id 비움) · `files.json` · `file_revisions.json` · `drive/files/<sha256>`을 내고, `DriveRestore`가 되살린다(내용의 sha256 · 빠진 파일을 본다). `doc_drafts`는 싣지 않는다
 
+- 허브와 주고받기 (H3b, hub 모듈이 부른다): `DriveFileService.adopt`(허브가 올린 파일을 Moda의 이름으로 새 파일로, 작업 토큰만, 같은 requestId는 처음 것, 기록 알림 "Moda가 파일을 남겼어요") · `DriveQuery.blobOf`(내려보낼 파일의 버전 본문, 작업 토큰만, 문서는 md)
+
 ## 내보내는 이벤트
 - `drive.folder.changed` `{ folderId }` · `drive.file.changed` `{ fileId }` (화면이 다시 읽는다, 받는 모듈은 없다)
 

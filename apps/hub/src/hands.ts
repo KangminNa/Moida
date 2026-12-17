@@ -33,6 +33,8 @@ export interface Verb {
 export interface VerbContext {
   /** 서면 바로 멈춘다 */
   readonly signal: AbortSignal;
+  /** 이 동작을 돌리는 스크립트 (올리기가 서버에 어느 일의 파일인지 밝힐 때, H3b) */
+  readonly scriptId: string;
   /**
    * 이 대상(사이트 · 경로 · 앱)으로 가도 되는가: 스크립트 범위와 권한 둘 다 (동작 중에 생긴 이동 · 새 창 ·
    * 링크를 따라간 실제 경로 · 옮길 곳). 손을 안 주면 이 동작의 손, 모드를 안 주면 read
@@ -47,6 +49,8 @@ export interface VerbContext {
  * not_found · ambiguous · stale_target · timeout은 다시 해 보거나 L2에게, secure · login_needed는 사람에게(물음),
  * out_of_scope는 끝, declined는 멈춤, no_hand는 그 컴퓨터에 그 손이 없음(브라우저 · git 같은 프로그램).
  * 파일 · 셸(H3): not_text(글이 아닌 파일) · exists(만들려는 곳에 이미 있음) · too_large · exit_nonzero(명령의 종료 코드)
+ * 올리기 · 내려받기 · 오래 도는 명령(H3b): expired(서버의 파일이 지났거나 일이 끝남) · hash_mismatch(받은 파일이 깨짐) ·
+ * proc_limit(오래 도는 명령이 이미 셋) · no_proc(그런 명령이 없음)
  */
 export type HandFailCode =
   | 'not_found'
@@ -61,7 +65,11 @@ export type HandFailCode =
   | 'not_text'
   | 'exists'
   | 'too_large'
-  | 'exit_nonzero';
+  | 'exit_nonzero'
+  | 'expired'
+  | 'hash_mismatch'
+  | 'proc_limit'
+  | 'no_proc';
 
 export class HandError extends Error {
   /** output: 못 했어도 결과에 남길 것 (셸의 종료 코드 · 출력) */

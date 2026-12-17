@@ -1,4 +1,4 @@
-import { BaseRequest, type RequestFields } from '../../platform';
+import { BaseRequest, type Blob, type RequestFields } from '../../platform';
 import { DrivePolicy } from './drive.policy';
 
 // 파일 D1 입력의 모양. 뜻(이름 규칙 · 깊이 · 고리 · 겹침)은 엔티티 · DrivePolicy · 서비스가 본다.
@@ -274,5 +274,32 @@ export class PutDocInput extends BaseRequest {
       const name = target === null ? f.text('name', DrivePolicy.NAME_MAX * 2) : null;
       return new PutDocInput(f.requestId(), target, place, name, body, note);
     });
+  }
+}
+
+/**
+ * 허브에서 받은 파일을 Moda의 파일로 남기기 (H3b hub_file_keep, hub 모듈이 만든다).
+ * 파일은 이미 BlobStore에 있다. 이름 규칙 · 자리는 DrivePolicy · 서비스가 본다
+ */
+export class AdoptFileInput extends BaseRequest {
+  private constructor(
+    readonly requestId: string,
+    readonly place: DriveListInput,
+    readonly name: string,
+    readonly blob: Blob,
+  ) {
+    super();
+  }
+
+  static of(
+    raw: { requestId: string; folderId: string | null; projectId: string | null; name: string },
+    blob: Blob,
+  ): AdoptFileInput {
+    const place = DriveListInput.from({ folderId: raw.folderId, projectId: raw.projectId });
+    return BaseRequest.read(
+      raw,
+      (f) =>
+        new AdoptFileInput(f.requestId(), place, f.text('name', DrivePolicy.NAME_MAX * 2), blob),
+    );
   }
 }

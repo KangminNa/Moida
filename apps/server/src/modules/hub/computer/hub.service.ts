@@ -1,8 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { Actor, Database, EntityService, Forbidden, type Sql } from '../../platform';
+import { Actor, Conflict, Database, EntityService, Forbidden, type Sql } from '../../platform';
 import { HubLinks } from '../link/hub-links';
 import { Hub } from './hub';
-import type { HelloInput, HubPauseInput, HubRenameInput, HubStateInput } from './hub.input';
+import type {
+  HelloInput,
+  HubPauseInput,
+  HubProcStopInput,
+  HubRenameInput,
+  HubStateInput,
+} from './hub.input';
 import { HubQuery } from './hub.query';
 import { HubRepository } from './hub.repository';
 import type { HubListView, HubView } from './hub.view';
@@ -40,7 +46,10 @@ export class HubService extends EntityService<Hub> {
 
   /** L2 준비가 바뀌었다 (허브의 state) */
   async state(actor: Actor, hubId: string, req: HubStateInput): Promise<void> {
-    await this.ownHub(actor, hubId, (hub) => hub.noteL2(req.ready, req.model));
+    await this.ownHub(actor, hubId, (hub) => {
+      hub.noteL2(req.ready, req.model);
+      if (req.procs !== null) hub.noteProcs(req.procs.map((p) => ({ ...p })));
+    });
   }
 
   /** 연결이 끊겼다: 마지막으로 본 때만 */
@@ -76,6 +85,18 @@ export class HubService extends EntityService<Hub> {
   async rename(actor: Actor, req: HubRenameInput): Promise<HubView> {
     await this.edit(actor, req.hubId, (h) => h.rename(req.name, new Date()));
     return this.hubs.one(actor, req.hubId);
+  }
+
+  /**
+   * 오래 도는 명령 멈추기 (웹, 관리자만, H3b). 허브에 proc.stop을 보내고, 허브가 끝낸 뒤 state로 목록을 고친다.
+   * 그 컴퓨터가 연결돼 있지 않으면 409 offline (앱을 끄면 명령도 함께 끝난다)
+   */
+  async stopProc(actor: Actor, req: HubProcStopInput): Promise<HubView> {
+    actor.assertOwner();
+    const view = await this.hubs.one(actor, req.hubId);
+    if (!this.links.send(req.hubId, 'proc.stop', { procId: req.procId }))
+      throw new Conflict('연결되지 않은 컴퓨터예요').because('offline');
+    return view;
   }
 
   /** 허브의 지금 상태(멈춤 · 권한)를 연결된 허브에 보낸다. 웹의 답도 같은 View */
