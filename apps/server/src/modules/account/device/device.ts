@@ -222,6 +222,11 @@ export class Device extends TableEntity<DeviceRow, DeviceNew> {
     return this.row.scopes.includes(Actor.NEWS);
   }
 
+  /** 허브 앱인가 (권한 hub) */
+  get isHub(): boolean {
+    return this.row.scopes.includes(Actor.HUB);
+  }
+
   /** 칸이 그대로여도 저장하면 version이 오른다: 토큰만 바뀌어도 화면이 든 기기는 옛것이 된다 */
   override get unsaved(): Partial<DeviceRow> {
     const changed = super.unsaved;
@@ -280,6 +285,9 @@ export class Device extends TableEntity<DeviceRow, DeviceNew> {
     // 소식 기기는 소식만 읽는다: 다른 권한을 더하면 훅 · 상태 줄의 토큰이 그만큼 넓어진다
     if (this.isNews && changes.scopes !== undefined)
       throw new RuleViolation('소식 기기의 권한은 바꿀 수 없어요');
+    // 허브 앱은 손을 움직인다: 다른 권한을 더하면 그 토큰이 MCP에서 그만큼 넓어진다 (손의 권한은 hub.grants로)
+    if (this.isHub && changes.scopes !== undefined)
+      throw new RuleViolation('허브 앱의 권한은 바꿀 수 없어요');
     this.accept(changes, Device.RULES);
   }
 

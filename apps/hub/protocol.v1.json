@@ -1,0 +1,433 @@
+{
+  "$comment": "허브 프로토콜 v1 (docs/허브.md 4장). 서버(apps/server hub 모듈)와 허브 core가 같은 파일로 시험한다. JSON Schema의 작은 부분만 쓴다: type · properties · required · additionalProperties(false) · enum · minLength · maxLength · minimum · maximum · items · maxItems · format(uuid) · oneOf · $ref",
+  "version": 1,
+  "envelope": {
+    "type": "object",
+    "required": ["type", "id", "data"],
+    "additionalProperties": false,
+    "properties": {
+      "type": { "type": "string", "maxLength": 20 },
+      "id": { "type": "string", "format": "uuid" },
+      "ts": { "type": "string", "maxLength": 40 },
+      "data": { "type": "object" }
+    }
+  },
+  "up": {
+    "hello": {
+      "type": "object",
+      "required": ["name", "os", "arch", "appVersion", "l2"],
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "os": { "enum": ["macos", "windows", "linux"] },
+        "arch": { "type": "string", "minLength": 1, "maxLength": 20 },
+        "appVersion": { "type": "string", "minLength": 1, "maxLength": 40 },
+        "hands": { "type": "array", "maxItems": 4, "items": { "$ref": "#/$defs/hand" } },
+        "l2": { "$ref": "#/$defs/l2" }
+      }
+    },
+    "event": {
+      "type": "object",
+      "required": ["scriptId", "kind"],
+      "additionalProperties": false,
+      "properties": {
+        "scriptId": { "type": "string", "format": "uuid" },
+        "kind": {
+          "enum": ["step.start", "step.done", "step.fail", "l2.turn", "escalate", "script.end"]
+        },
+        "data": { "type": "object" },
+        "result": {}
+      }
+    },
+    "pause": {
+      "type": "object",
+      "required": ["paused"],
+      "additionalProperties": false,
+      "properties": { "paused": { "type": "boolean" } }
+    },
+    "grant.off": {
+      "type": "object",
+      "required": ["grantId"],
+      "additionalProperties": false,
+      "properties": { "grantId": { "type": "string", "format": "uuid" } }
+    },
+    "state": {
+      "type": "object",
+      "required": ["l2"],
+      "additionalProperties": false,
+      "properties": { "l2": { "$ref": "#/$defs/l2" } }
+    }
+  },
+  "down": {
+    "welcome": {
+      "type": "object",
+      "required": ["hubId"],
+      "additionalProperties": false,
+      "properties": { "hubId": { "type": "string", "format": "uuid" } }
+    },
+    "grants": {
+      "type": "object",
+      "required": ["paused", "grants"],
+      "additionalProperties": false,
+      "properties": {
+        "paused": { "type": "boolean" },
+        "grants": { "type": "array", "items": { "$ref": "#/$defs/grant" } }
+      }
+    },
+    "script": {
+      "type": "object",
+      "required": ["id", "script", "dryRun"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "script": { "$ref": "#/$defs/script" },
+        "dryRun": { "type": "boolean" }
+      }
+    },
+    "reply": {
+      "type": "object",
+      "required": ["id", "steps"],
+      "additionalProperties": false,
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "steps": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/step" } }
+      }
+    },
+    "stop": {
+      "type": "object",
+      "required": ["id"],
+      "additionalProperties": false,
+      "properties": { "id": { "type": "string", "format": "uuid" } }
+    },
+    "error": {
+      "type": "object",
+      "required": ["code"],
+      "properties": {
+        "re": { "type": ["string", "null"] },
+        "code": { "type": "string" },
+        "message": { "type": "string" }
+      }
+    }
+  },
+  "refused": {
+    "$comment": "봉투가 아니다. 허브 프로필이 아닌 기기에 보내고 4003으로 닫는다",
+    "type": "object",
+    "required": ["type", "code"],
+    "properties": { "type": { "enum": ["refused"] }, "code": { "type": "string" } }
+  },
+  "$defs": {
+    "hand": { "enum": ["browser", "files", "shell", "desktop"] },
+    "l2": {
+      "type": "object",
+      "required": ["ready"],
+      "additionalProperties": false,
+      "properties": {
+        "ready": { "type": "boolean" },
+        "model": { "type": ["string", "null"], "maxLength": 80 }
+      }
+    },
+    "grant": {
+      "type": "object",
+      "required": ["id", "hand", "target", "mode", "localOff"],
+      "properties": {
+        "id": { "type": "string", "format": "uuid" },
+        "hand": { "$ref": "#/$defs/hand" },
+        "target": { "type": "string", "maxLength": 500 },
+        "mode": { "enum": ["read", "write"] },
+        "localOff": { "type": "boolean" },
+        "createdAt": { "type": "string" }
+      }
+    },
+    "condition": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "text": { "type": "string", "maxLength": 500 },
+        "url": { "type": "string", "maxLength": 500 },
+        "path": { "type": "string", "maxLength": 500 },
+        "event": { "type": "string", "maxLength": 500 }
+      }
+    },
+    "step": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["kind", "hand", "verb"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "enum": ["exact"] },
+            "hand": { "$ref": "#/$defs/hand" },
+            "verb": { "type": "string", "maxLength": 40 },
+            "args": { "type": "object" },
+            "expect": { "$ref": "#/$defs/condition" }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["kind", "text"],
+          "additionalProperties": false,
+          "properties": {
+            "kind": { "enum": ["intent"] },
+            "text": { "type": "string", "minLength": 1, "maxLength": 500 },
+            "expect": { "$ref": "#/$defs/condition" }
+          }
+        }
+      ]
+    },
+    "script": {
+      "type": "object",
+      "required": ["goal", "scope", "steps", "limits"],
+      "additionalProperties": false,
+      "properties": {
+        "goal": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "scope": {
+          "type": "object",
+          "required": ["hands"],
+          "additionalProperties": false,
+          "properties": {
+            "hands": { "type": "array", "maxItems": 4, "items": { "$ref": "#/$defs/hand" } },
+            "sites": {
+              "type": "array",
+              "maxItems": 20,
+              "items": { "type": "string", "maxLength": 253 }
+            },
+            "apps": {
+              "type": "array",
+              "maxItems": 20,
+              "items": { "type": "string", "maxLength": 100 }
+            },
+            "folders": {
+              "type": "array",
+              "maxItems": 20,
+              "items": { "type": "string", "maxLength": 500 }
+            }
+          }
+        },
+        "steps": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/step" } },
+        "success": { "$ref": "#/$defs/condition" },
+        "limits": {
+          "type": "object",
+          "required": ["seconds", "retries", "l2_turns"],
+          "additionalProperties": false,
+          "properties": {
+            "seconds": { "type": "integer", "minimum": 1, "maximum": 900 },
+            "retries": { "type": "integer", "minimum": 0, "maximum": 5 },
+            "l2_turns": { "type": "integer", "minimum": 0, "maximum": 60 }
+          }
+        }
+      }
+    }
+  },
+  "examples": [
+    {
+      "dir": "up",
+      "message": {
+        "type": "hello",
+        "id": "0193e000-0000-7000-8000-000000000001",
+        "ts": "2026-12-17T09:00:00.000Z",
+        "data": {
+          "name": "작업 노트북",
+          "os": "macos",
+          "arch": "arm64",
+          "appVersion": "0.1.0",
+          "hands": [],
+          "l2": { "ready": true, "model": "haiku" }
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "event",
+        "id": "0193e000-0000-7000-8000-000000000002",
+        "data": {
+          "scriptId": "0193e000-0000-7000-8000-0000000000aa",
+          "kind": "step.done",
+          "data": { "step": 0, "ms": 12 }
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "event",
+        "id": "0193e000-0000-7000-8000-000000000003",
+        "data": {
+          "scriptId": "0193e000-0000-7000-8000-0000000000aa",
+          "kind": "script.end",
+          "data": { "status": "done", "summary": "받은 편지 3통을 읽었어요" },
+          "result": { "items": 3 }
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "pause",
+        "id": "0193e000-0000-7000-8000-000000000004",
+        "data": { "paused": true }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "grant.off",
+        "id": "0193e000-0000-7000-8000-000000000005",
+        "data": { "grantId": "0193e000-0000-7000-8000-0000000000bb" }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "state",
+        "id": "0193e000-0000-7000-8000-000000000006",
+        "data": { "l2": { "ready": false, "model": null } }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "welcome",
+        "id": "0193e000-0000-7000-8000-000000000007",
+        "ts": "2026-12-17T09:00:00.000Z",
+        "data": { "hubId": "0193e000-0000-7000-8000-0000000000cc" }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "grants",
+        "id": "0193e000-0000-7000-8000-000000000008",
+        "ts": "2026-12-17T09:00:00.000Z",
+        "data": {
+          "paused": false,
+          "grants": [
+            {
+              "id": "0193e000-0000-7000-8000-0000000000bb",
+              "hand": "browser",
+              "target": "mail.google.com",
+              "mode": "read",
+              "localOff": false,
+              "createdAt": "2026-12-17T09:00:00.000Z"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "script",
+        "id": "0193e000-0000-7000-8000-000000000009",
+        "ts": "2026-12-17T09:00:00.000Z",
+        "data": {
+          "id": "0193e000-0000-7000-8000-0000000000aa",
+          "dryRun": false,
+          "script": {
+            "goal": "받은 편지 읽기",
+            "scope": {
+              "hands": ["browser"],
+              "sites": ["mail.google.com"],
+              "apps": [],
+              "folders": []
+            },
+            "steps": [
+              {
+                "kind": "exact",
+                "hand": "browser",
+                "verb": "open",
+                "args": { "url": "https://mail.google.com" },
+                "expect": { "url": "mail.google.com" }
+              },
+              { "kind": "intent", "text": "안 읽은 편지 세 통의 제목을 읽는다" }
+            ],
+            "limits": { "seconds": 120, "retries": 1, "l2_turns": 20 }
+          }
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "reply",
+        "id": "0193e000-0000-7000-8000-00000000000a",
+        "ts": "2026-12-17T09:00:00.000Z",
+        "data": {
+          "id": "0193e000-0000-7000-8000-0000000000aa",
+          "steps": [{ "kind": "intent", "text": "검색창에 from:me를 넣는다" }]
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "stop",
+        "id": "0193e000-0000-7000-8000-00000000000b",
+        "ts": "2026-12-17T09:00:00.000Z",
+        "data": { "id": "0193e000-0000-7000-8000-0000000000aa" }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "error",
+        "id": "0193e000-0000-7000-8000-00000000000c",
+        "ts": "2026-12-17T09:00:00.000Z",
+        "data": {
+          "re": "0193e000-0000-7000-8000-000000000002",
+          "code": "invalid_request",
+          "message": "모르는 칸이에요"
+        }
+      }
+    }
+  ],
+  "invalid": [
+    {
+      "dir": "up",
+      "why": "모르는 봉투 칸",
+      "message": {
+        "type": "pause",
+        "id": "0193e000-0000-7000-8000-000000000004",
+        "data": { "paused": true },
+        "extra": 1
+      }
+    },
+    {
+      "dir": "up",
+      "why": "모르는 type",
+      "message": { "type": "shout", "id": "0193e000-0000-7000-8000-000000000004", "data": {} }
+    },
+    {
+      "dir": "up",
+      "why": "id가 uuid가 아님",
+      "message": { "type": "pause", "id": "1", "data": { "paused": true } }
+    },
+    {
+      "dir": "up",
+      "why": "모르는 data 칸",
+      "message": {
+        "type": "pause",
+        "id": "0193e000-0000-7000-8000-000000000004",
+        "data": { "paused": true, "why": "x" }
+      }
+    },
+    {
+      "dir": "up",
+      "why": "모르는 사건",
+      "message": {
+        "type": "event",
+        "id": "0193e000-0000-7000-8000-000000000002",
+        "data": { "scriptId": "0193e000-0000-7000-8000-0000000000aa", "kind": "reply" }
+      }
+    },
+    {
+      "dir": "up",
+      "why": "l2가 없음",
+      "message": {
+        "type": "hello",
+        "id": "0193e000-0000-7000-8000-000000000001",
+        "data": { "name": "a", "os": "linux", "arch": "x", "appVersion": "1" }
+      }
+    }
+  ]
+}

@@ -1,0 +1,63 @@
+import { Injectable } from '@nestjs/common';
+import { Actor, BaseQuery, Database, Forbidden, NotFound } from '../../platform';
+import type { GrantRow, HubRow } from '../hub.tables';
+import { HubLinks } from '../link/hub-links';
+import type { HubGateRows } from '../script/script-gate.policy';
+import { HubListView, HubView } from './hub.view';
+
+// 허브 읽기 (H1 2026-12-17). 관리자와 Moda(작업 토큰)는 공간의 허브를, 허브 앱은 자기 허브만 읽는다
+@Injectable()
+export class HubQuery extends BaseQuery {
+  constructor(
+    db: Database,
+    private readonly links: HubLinks,
+  ) {
+    super(db);
+  }
+
+  /** 공간의 허브들 (최근에 본 것부터) */
+  async list(actor: Actor): Promise<HubListView> {
+    actor.assertCan(Actor.AGENT);
+    const rows = await this.sql<HubRow[]>`
+      SELECT * FROM hub.hubs WHERE space_id = ${actor.requireSpace()}
+      ORDER BY last_seen_at DESC NULLS LAST, id DESC`;
+    const grants = await this.liveGrants(rows.map((r) => r.id));
+    return new HubListView(rows.map((r) => this.viewOf(r, grants)));
+  }
+
+  /** 허브 하나. 허브 앱은 자기 허브만 */
+  async one(actor: Actor, hubId: string): Promise<HubView> {
+    const row = await this.rowOf(actor, hubId);
+    return this.viewOf(row, await this.liveGrants([row.id]));
+  }
+
+  /** 맡기기 전에 볼 허브와 살아 있는 권한 (ScriptService) */
+  async gateOf(actor: Actor, hubId: string): Promise<HubGateRows> {
+    const hub = await this.rowOf(actor, hubId);
+    return { hub, grants: await this.liveGrants([hub.id]) };
+  }
+
+  private async rowOf(actor: Actor, hubId: string): Promise<HubRow> {
+    const [row] = await this.sql<HubRow[]>`
+      SELECT * FROM hub.hubs WHERE id = ${hubId} AND space_id = ${actor.requireSpace()}`;
+    if (!row) throw new NotFound('허브를 찾을 수 없어요');
+    const ownHub = actor.kind === 'device' && actor.can(Actor.HUB) && row.device_id === actor.id;
+    if (!ownHub && !actor.can(Actor.AGENT)) throw new Forbidden(Actor.AGENT);
+    return row;
+  }
+
+  private liveGrants(hubIds: readonly string[]): Promise<GrantRow[]> {
+    if (hubIds.length === 0) return Promise.resolve([]);
+    return this.sql<GrantRow[]>`
+      SELECT * FROM hub.grants WHERE hub_id = ANY(${[...hubIds]}::uuid[]) AND revoked_at IS NULL
+      ORDER BY hand, target, id`;
+  }
+
+  private viewOf(row: HubRow, grants: readonly GrantRow[]): HubView {
+    return new HubView(
+      row,
+      grants.filter((g) => g.hub_id === row.id),
+      this.links.online(row.id),
+    );
+  }
+}

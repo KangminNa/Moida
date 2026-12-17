@@ -1,0 +1,88 @@
+// 자동으로 만든 파일이라 고치지 않는다. 마이그레이션 뒤 pnpm db:rows로 다시 만든다 (scripts/db-rows.mjs).
+// 표 하나에 인터페이스 하나. 칼럼 이름은 DB 그대로다.
+// <이름>New는 새 행에 꼭 적어야 하는 칸이고, 나머지는 DB가 채운다.
+
+/** hub.grants.hand (값 목록 CHECK) */
+export const GRANT_HAND = ['browser', 'files', 'shell', 'desktop'] as const;
+export type GrantHand = (typeof GRANT_HAND)[number];
+/** hub.grants.mode (값 목록 CHECK) */
+export const GRANT_MODE = ['read', 'write'] as const;
+export type GrantMode = (typeof GRANT_MODE)[number];
+/** hub.grants */
+export interface GrantRow {
+  id: string;
+  space_id: string;
+  hub_id: string;
+  hand: GrantHand;
+  target: string;
+  mode: GrantMode;
+  created_at: Date;
+  revoked_at: Date | null;
+  local_off_at: Date | null;
+  version: number;
+}
+export type GrantNew = Partial<GrantRow> & Pick<GrantRow, 'id' | 'space_id' | 'hub_id' | 'hand' | 'mode'>;
+
+/** hub.hubs.os (값 목록 CHECK) */
+export const HUB_OS = ['windows', 'macos', 'linux'] as const;
+export type HubOs = (typeof HUB_OS)[number];
+/** hub.hubs.hands (값 목록 CHECK) */
+export const HUB_HAND = ['browser', 'files', 'shell', 'desktop'] as const;
+export type HubHand = (typeof HUB_HAND)[number];
+/** hub.hubs */
+export interface HubRow {
+  id: string;
+  space_id: string;
+  device_id: string;
+  name: string;
+  os: HubOs;
+  arch: string;
+  app_version: string;
+  hands: readonly HubHand[];
+  l2_ready: boolean;
+  l2_model: string | null;
+  last_seen_at: Date | null;
+  paused: boolean;
+  version: number;
+  created_at: Date;
+  updated_at: Date;
+}
+export type HubNew = Partial<HubRow> & Pick<HubRow, 'id' | 'space_id' | 'device_id' | 'name' | 'os' | 'arch' | 'app_version'>;
+
+/** hub.script_events.kind (값 목록 CHECK) */
+export const SCRIPT_EVENT_KIND = ['step.start', 'step.done', 'step.fail', 'l2.turn', 'escalate', 'reply', 'stop', 'script.end'] as const;
+export type ScriptEventKind = (typeof SCRIPT_EVENT_KIND)[number];
+/** hub.script_events */
+export interface ScriptEventRow {
+  script_id: string;
+  seq: number;
+  kind: ScriptEventKind;
+  data: unknown;
+  at: Date;
+}
+export type ScriptEventNew = Partial<ScriptEventRow> & Pick<ScriptEventRow, 'script_id' | 'seq' | 'kind'>;
+
+/** hub.scripts.status (값 목록 CHECK) */
+export const SCRIPT_STATUS = ['sent', 'running', 'escalated', 'done', 'failed', 'stopped'] as const;
+export type ScriptStatus = (typeof SCRIPT_STATUS)[number];
+/** hub.scripts */
+export interface ScriptRow {
+  id: string;
+  space_id: string;
+  hub_id: string;
+  task_id: string | null;
+  request_id: string;
+  goal: string;
+  script: unknown;
+  dry_run: boolean;
+  status: ScriptStatus;
+  result_summary: string | null;
+  escalation: unknown | null;
+  l2_turns: number;
+  l2_ms: number;
+  created_at: Date;
+  started_at: Date | null;
+  ended_at: Date | null;
+  version: number;
+}
+export type ScriptNew = Partial<ScriptRow> & Pick<ScriptRow, 'id' | 'space_id' | 'hub_id' | 'request_id' | 'goal' | 'script'>;

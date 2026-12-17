@@ -58,7 +58,16 @@ export class SessionPushService extends BaseService {
       if (before) return SessionPushView.restore(before);
       const repo = new SessionRepository(tx);
       const now = new Date();
-      const fresh = Session.open(spaceId, deviceId, tool, input.fileKey, now, ran?.id ?? null);
+      const fromHub = ran === null && actor.can(Actor.HUB);
+      const fresh = Session.open(
+        spaceId,
+        deviceId,
+        tool,
+        input.fileKey,
+        now,
+        ran?.id ?? null,
+        fromHub,
+      );
       const session = await repo.lockFile(fresh, deviceId, tool, input.fileKey);
       session.madeBy(ran?.id ?? null, ran?.chat_id ?? null);
       session.name(input.title);

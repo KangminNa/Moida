@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { AccountModule } from '../account';
 import { DriveModule } from '../drive';
+import { HubModule } from '../hub';
 import { SessionModule } from '../session';
 import { TaskModule } from '../task';
 import { VaultModule } from '../vault';
@@ -14,7 +15,7 @@ import { ToolTextService } from './tool-text/tool-text.service';
 
 // AI 도구의 입구. 각 모듈의 도구를 모아 연다. 앱에 올릴 스킬 묶음, 도구의 글을 콘솔에서 고친 판(도구 설명)도 여기서.
 @Module({
-  imports: [AccountModule, VaultModule, TaskModule, DriveModule, SessionModule],
+  imports: [AccountModule, VaultModule, TaskModule, DriveModule, SessionModule, HubModule],
   providers: [McpToolbox, SkillQuery, ToolTextQuery, ToolTextService],
   controllers: [McpController, SkillController, ToolTextController],
 })

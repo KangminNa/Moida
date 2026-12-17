@@ -1,0 +1,92 @@
+// 이 컴퓨터에서 지금 할 수 있는 것 (docs/허브.md 3장). 서버가 보낸 grants와 스크립트의 scope를 둘 다 본다:
+// 서버가 맡기기 전에 걸렀어도 허브가 다시 본다 (서버를 믿고 범위 밖을 하지 않는다).
+// 사이트는 하위 도메인까지, 폴더는 그 아래까지, 앱은 대소문자 없이 같은 이름. 빈 대상은 그 손 전체
+
+export type Hand = 'browser' | 'files' | 'shell' | 'desktop';
+export type Mode = 'read' | 'write';
+
+export interface Grant {
+  readonly id: string;
+  readonly hand: Hand;
+  readonly target: string;
+  readonly mode: Mode;
+  readonly localOff: boolean;
+}
+
+export interface ScriptScope {
+  readonly hands: readonly Hand[];
+  readonly sites?: readonly string[];
+  readonly apps?: readonly string[];
+  readonly folders?: readonly string[];
+}
+
+/** 막힌 까닭 (사건 step.fail의 code) */
+export type Denial = 'paused' | 'out_of_scope' | 'no_grant';
+
+export class Permits {
+  constructor(
+    readonly paused: boolean,
+    private readonly grants: readonly Grant[],
+  ) {}
+
+  static none(): Permits {
+    return new Permits(true, []);
+  }
+
+  /** 손 · 대상 · 모드를 할 수 있으면 null, 아니면 까닭. target null = 대상 없는 동작(손 전체 권한이 있어야) */
+  deny(scope: ScriptScope, hand: Hand, target: string | null, mode: Mode): Denial | null {
+    if (this.paused) return 'paused';
+    if (!Permits.inScope(scope, hand, target)) return 'out_of_scope';
+    const ok = this.grants.some(
+      (g) =>
+        !g.localOff &&
+        g.hand === hand &&
+        (mode === 'read' || g.mode === 'write') &&
+        Permits.covers(hand, g.target, target),
+    );
+    return ok ? null : 'no_grant';
+  }
+
+  /** 이 컴퓨터에서 끈 권한 (사람이 허브 화면에서 끔 → grant.off) */
+  has(grantId: string): boolean {
+    return this.grants.some((g) => g.id === grantId);
+  }
+
+  private static inScope(scope: ScriptScope, hand: Hand, target: string | null): boolean {
+    if (!scope.hands.includes(hand)) return false;
+    const list = hand === 'browser' ? scope.sites : hand === 'desktop' ? scope.apps : scope.folders;
+    if (!list || list.length === 0) return true;
+    if (target === null) return false;
+    return list.some((t) => Permits.covers(hand, Permits.targetOf(hand, t), target));
+  }
+
+  /** 권한의 대상(다듬은 값)이 동작의 대상을 덮는가 */
+  static covers(hand: Hand, granted: string, target: string | null): boolean {
+    if (granted === '') return true;
+    if (target === null) return false;
+    const t = Permits.targetOf(hand, target);
+    if (hand === 'browser') return t === granted || t.endsWith(`.${granted}`);
+    if (hand === 'desktop') return t.toLowerCase() === granted.toLowerCase();
+    if (granted === '/') return t.startsWith('/');
+    return t === granted || t.startsWith(`${granted}/`);
+  }
+
+  /** 서버의 HubGrant.targetOf와 같은 다듬기: 호스트 · 절대 경로 · 앱 이름. 다듬지 못하면 빈 글자가 아닌 그대로 */
+  static targetOf(hand: Hand, raw: string): string {
+    const text = raw.trim();
+    if (hand === 'browser') {
+      if (!text.includes('://')) return text.toLowerCase();
+      try {
+        return new URL(text).hostname.toLowerCase();
+      } catch {
+        return text.toLowerCase();
+      }
+    }
+    if (hand === 'files' || hand === 'shell') {
+      const path = text.replace(/\\/g, '/').replace(/\/+$/, '');
+      if (path.split('/').includes('..')) return '\0'; // 어떤 권한도 덮지 않는다
+      return path === '' ? '/' : path;
+    }
+    return text;
+  }
+}

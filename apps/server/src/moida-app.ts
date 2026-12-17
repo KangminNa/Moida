@@ -1,15 +1,16 @@
+import type { IncomingMessage } from 'node:http';
 import type { INestApplication, INestApplicationContext } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
 import { ActorGuard, InstallPolicy, ServerRunnerGateway, SpaceQuery } from './modules/account';
 import {
-  CollabHub,
   HostGate,
   type HttpRequest,
   HttpSetup,
   LegacyEnv,
   OutboxWorker,
   type RequestLogSink,
+  SocketGate,
   SystemActor,
 } from './modules/platform';
 
@@ -36,30 +37,30 @@ export class MoidaApp {
     const app = await NestFactory.create(AppModule, options.quiet ? { logger: false } : {});
     if (options.signals !== false) app.enableShutdownHooks();
     HttpSetup.apply(app, options.log);
-    MoidaApp.collab(app);
+    MoidaApp.sockets(app);
     await app.listen(options.port ?? Number(process.env.PORT ?? 4000), options.host ?? '0.0.0.0');
     return app;
   }
 
   /**
-   * 같이 쓰기 길 (/api/collab, 작업장 W2a): Nest를 지나지 않는 웹소켓 업그레이드라 요청자는 account ActorGuard가 쿠키로,
-   * 기본 도메인의 공간은 HostGate가 적는다. 내려갈 때 기다리는 저장을 끝낸다
+   * 웹소켓 입구 (같이 쓰기 /api/collab 작업장 W2a, 허브 /api/hub H1): Nest를 지나지 않는 업그레이드라 요청자는
+   * account ActorGuard가 정한다. 같이 쓰기는 쿠키(주인), 허브는 Bearer 기기 토큰. 기본 도메인의 공간은 HostGate가 적는다
    */
-  private static collab(app: INestApplication): void {
-    const hub = app.get(CollabHub);
+  private static sockets(app: INestApplication): void {
     const guard = app.get(ActorGuard);
     const gate = app.get(HostGate);
-    hub.attach(app.getHttpServer(), async (incoming) => {
-      const request: HttpRequest = {
-        method: 'GET',
-        originalUrl: incoming.url,
-        headers: incoming.headers,
-        query: {},
-        ip: incoming.socket.remoteAddress,
-        protocol: 'encrypted' in incoming.socket && incoming.socket.encrypted ? 'https' : 'http',
-        siteSpaceId: (await gate.siteSpaceId()) ?? undefined,
-      };
-      return guard.upgradeActor(request);
+    const requestOf = async (incoming: IncomingMessage): Promise<HttpRequest> => ({
+      method: 'GET',
+      originalUrl: incoming.url,
+      headers: incoming.headers,
+      query: {},
+      ip: incoming.socket.remoteAddress,
+      protocol: 'encrypted' in incoming.socket && incoming.socket.encrypted ? 'https' : 'http',
+      siteSpaceId: (await gate.siteSpaceId()) ?? undefined,
+    });
+    app.get(SocketGate).attach(app.getHttpServer(), {
+      cookie: async (incoming) => guard.upgradeActor(await requestOf(incoming)),
+      bearer: async (incoming) => guard.upgradeDevice(await requestOf(incoming)),
     });
   }
 

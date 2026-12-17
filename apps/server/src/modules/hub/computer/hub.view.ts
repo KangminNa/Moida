@@ -1,0 +1,51 @@
+import type { GrantRow, HubRow } from '../hub.tables';
+
+// 허브의 읽기 모양 (관리자 화면 · Moda의 hub_list). 웹이 `import type`으로 가져온다.
+// online은 표가 아니라 서버 메모리(HubLinks)의 연결이다
+
+/** 허브 하나와 그 허브의 살아 있는 권한 */
+export class HubView {
+  constructor(
+    private readonly row: Readonly<HubRow>,
+    private readonly grants: readonly Readonly<GrantRow>[],
+    private readonly online: boolean,
+  ) {}
+
+  toJSON() {
+    const r = this.row;
+    return {
+      id: r.id,
+      name: r.name,
+      os: r.os,
+      arch: r.arch,
+      appVersion: r.app_version,
+      hands: r.hands,
+      /** 빠른 모델(L2)이 떠 있는가: 아니면 exact 단계만 */
+      l2Ready: r.l2_ready,
+      l2Model: r.l2_model,
+      paused: r.paused,
+      online: this.online,
+      lastSeenAt: r.last_seen_at?.toISOString() ?? null,
+      version: r.version,
+      grants: this.grants.map((g) => ({
+        id: g.id,
+        hand: g.hand,
+        /** 빈칸이면 그 손 전체 */
+        target: g.target,
+        mode: g.mode,
+        /** 그 컴퓨터에서 껐다 (웹에서 다시 켤 수 있다) */
+        localOff: g.local_off_at !== null,
+        createdAt: g.created_at.toISOString(),
+      })),
+    };
+  }
+}
+
+/** 허브 목록 */
+export class HubListView {
+  constructor(private readonly hubs: readonly HubView[]) {}
+
+  toJSON() {
+    return { hubs: this.hubs.map((h) => h.toJSON()) };
+  }
+}

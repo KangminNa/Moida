@@ -1,0 +1,93 @@
+import { Logger } from '@nestjs/common';
+import { DomainError, type SocketChannel, type SocketLink } from '../../platform';
+import { HelloInput, HubPauseInput, HubStateInput } from '../computer/hub.input';
+import type { HubService } from '../computer/hub.service';
+import { GrantIdInput } from '../grant/hub-grant.input';
+import type { HubGrantService } from '../grant/hub-grant.service';
+import { ScriptEventInput } from '../script/script.input';
+import type { ScriptService } from '../script/script.service';
+import { HubLinks } from './hub-links';
+import { HubMessageInput } from './hub-message.input';
+
+/** 허브 연결 하나를 맡는 서비스들 (HubModule이 한 번 모아 둔다) */
+export interface HubSocketServices {
+  readonly hubs: HubService;
+  readonly grants: HubGrantService;
+  readonly scripts: ScriptService;
+  readonly links: HubLinks;
+}
+
+// 허브 앱의 웹소켓 연결 하나 (H1 2026-12-17, docs/허브.md 4장). 진입 계층: 메시지 하나 → Input → 서비스 메서드 하나.
+// 첫 메시지는 hello여야 한다. 그 뒤 event · pause · grant.off · state. 잘못된 메시지는 error로 답하고 연결은 둔다
+export class HubSocket implements SocketChannel {
+  private readonly log = new Logger('허브');
+  private hubId: string | null = null;
+
+  constructor(
+    private readonly link: SocketLink,
+    private readonly services: HubSocketServices,
+  ) {}
+
+  async message(raw: Readonly<Record<string, unknown>>): Promise<void> {
+    let id: string | null = null;
+    try {
+      const msg = HubMessageInput.from(raw);
+      id = msg.id;
+      if (this.hubId === null) {
+        if (msg.type !== 'hello') {
+          this.link.close('hello부터 보내 주세요');
+          return;
+        }
+        await this.hello(msg.data);
+        return;
+      }
+      await this.dispatch(this.hubId, msg);
+    } catch (error) {
+      if (!(error instanceof DomainError)) {
+        this.log.error(`허브 메시지 처리가 멈췄어요: ${(error as Error).message}`);
+        this.link.send(HubLinks.envelope('error', { re: id, code: 'internal' }));
+        return;
+      }
+      this.link.send(HubLinks.envelope('error', { re: id, ...(error.toJSON() as object) }));
+    }
+  }
+
+  closed(): void {
+    const hubId = this.hubId;
+    if (hubId === null) return;
+    this.services.links.detach(hubId, this.link);
+    this.services.hubs.left(this.link.actor, hubId).catch((error: Error) => {
+      this.log.warn(`허브 끊김을 적지 못했어요: ${error.message}`);
+    });
+  }
+
+  private async hello(data: Readonly<Record<string, unknown>>): Promise<void> {
+    const { hubs, scripts, links } = this.services;
+    const hubId = await hubs.hello(this.link.actor, HelloInput.from(data));
+    this.hubId = hubId;
+    links.attach(hubId, this.link);
+    links.send(hubId, 'welcome', { hubId });
+    await hubs.pushState(this.link.actor, hubId);
+    await scripts.resend(this.link.actor, hubId);
+  }
+
+  private async dispatch(hubId: string, msg: HubMessageInput): Promise<void> {
+    const actor = this.link.actor;
+    const { hubs, grants, scripts } = this.services;
+    switch (msg.type) {
+      case 'event':
+        return scripts.event(actor, hubId, ScriptEventInput.from(msg.data));
+      case 'pause':
+        await hubs.pause(actor, HubPauseInput.from(hubId, msg.data));
+        return;
+      case 'grant.off':
+        await grants.localOff(actor, hubId, GrantIdInput.fromHub(msg.data));
+        return;
+      case 'state':
+        return hubs.state(actor, hubId, HubStateInput.from(msg.data));
+      case 'hello':
+        this.link.send(HubLinks.envelope('error', { re: msg.id, code: 'already_hello' }));
+        return;
+    }
+  }
+}

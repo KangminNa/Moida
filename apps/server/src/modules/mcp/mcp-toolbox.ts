@@ -1,5 +1,6 @@
 import { Injectable, type OnApplicationBootstrap } from '@nestjs/common';
 import { DriveTools } from '../drive';
+import { HubTools } from '../hub';
 import {
   type BaseTool,
   CapabilityRegistry,
@@ -39,6 +40,7 @@ export class McpToolbox implements OnApplicationBootstrap {
     task: TaskTools,
     drive: DriveTools,
     session: SessionTools,
+    hub: HubTools,
     platform: PlatformTools,
     private readonly registry: PluginRegistry,
     private readonly packages: PackageService,
@@ -50,9 +52,17 @@ export class McpToolbox implements OnApplicationBootstrap {
       ...task.tools,
       ...drive.tools,
       ...session.tools,
+      ...hub.tools,
       ...platform.tools,
     ];
-    this.texts = ToolTexts.of(vault.texts, task.texts, drive.texts, session.texts, platform.texts);
+    this.texts = ToolTexts.of(
+      vault.texts,
+      task.texts,
+      drive.texts,
+      session.texts,
+      hub.texts,
+      platform.texts,
+    );
   }
 
   onApplicationBootstrap(): void {

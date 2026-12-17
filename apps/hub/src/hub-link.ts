@@ -1,0 +1,237 @@
+import type { Confirm, Hands } from './hands';
+import type { L2 } from './l2';
+import { type Grant, Permits } from './permits';
+import { type Envelope, Protocol, ProtocolError, type UpType } from './protocol';
+import type { ScriptSpec, StepSpec } from './script';
+import { ScriptRun } from './script-run';
+
+// 서버와의 연결 하나 (docs/허브.md 4장). wss://<서버>/api/hub에 기기 토큰으로 붙어 hello를 보내고,
+// grants · script · reply · stop을 받아 ScriptRun에 넘긴다. 끊기면 1 · 2 · 4 … 30초 간격으로 다시 붙는다.
+// 스크립트는 id마다 한 번만 돈다 (다시 붙으면 서버가 끝나지 않은 것을 다시 보낸다)
+
+/** 웹소켓의 필요한 부분 (Node 22의 전역 WebSocket, 시험은 가짜) */
+export interface Socket {
+  readonly readyState: number;
+  send(text: string): void;
+  close(code?: number, reason?: string): void;
+  addEventListener(type: 'open' | 'close', fn: () => void): void;
+  addEventListener(type: 'message', fn: (event: { data: unknown }) => void): void;
+}
+
+export type SocketFactory = (url: string, token: string) => Socket;
+
+export interface HubIdentity {
+  readonly name: string;
+  readonly os: 'macos' | 'windows' | 'linux';
+  readonly arch: string;
+  readonly appVersion: string;
+}
+
+export interface HubLinkOptions {
+  readonly server: string;
+  readonly token: string;
+  readonly identity: HubIdentity;
+  readonly hands: Hands;
+  readonly l2: L2;
+  readonly confirm: Confirm;
+  readonly socket?: SocketFactory;
+  /** 상태가 바뀔 때 (셸의 트레이 · 설정 화면) */
+  readonly onStatus?: (status: HubStatus) => void;
+}
+
+export interface HubStatus {
+  readonly connected: boolean;
+  readonly hubId: string | null;
+  readonly paused: boolean;
+  readonly running: number;
+  /** 연결을 받지 않은 까닭 (refused) */
+  readonly refused: string | null;
+}
+
+/** Node 22+의 WebSocket은 headers를 받는다 (undici) */
+const nodeSocket: SocketFactory = (url, token) =>
+  new (WebSocket as unknown as new (u: string, o: object) => Socket)(url, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+
+export class HubLink {
+  private static readonly OPEN = 1;
+  private socket: Socket | null = null;
+  private hubId: string | null = null;
+  private permits = Permits.none();
+  private refused: string | null = null;
+  private closing = false;
+  private backoff = 1000;
+  private readonly runs = new Map<string, ScriptRun>();
+  /**
+   * 끝난 스크립트의 마지막 script.end (200개). 끊긴 사이에 끝나 서버가 모르면, 다시 붙어 서버가 다시 보낼 때
+   * 돌리지 않고 이 끝을 다시 알린다 (스크립트는 id마다 한 번만 돈다)
+   */
+  private readonly ended = new Map<string, Readonly<Record<string, unknown>>>();
+
+  constructor(private readonly options: HubLinkOptions) {}
+
+  connect(): void {
+    this.closing = false;
+    const url = `${this.options.server.replace(/^http/, 'ws').replace(/\/+$/, '')}/api/hub`;
+    const socket = (this.options.socket ?? nodeSocket)(url, this.options.token);
+    this.socket = socket;
+    socket.addEventListener('open', () => {
+      this.backoff = 1000;
+      this.send('hello', {
+        ...this.options.identity,
+        hands: this.options.hands.names,
+        l2: { ready: this.options.l2.ready, model: this.options.l2.model },
+      });
+    });
+    socket.addEventListener('message', (event) => this.receive(event.data));
+    socket.addEventListener('close', () => this.closed(socket));
+  }
+
+  close(): void {
+    this.closing = true;
+    for (const run of this.runs.values()) run.stop('허브를 껐어요');
+    this.socket?.close(1000);
+  }
+
+  /** 그 컴퓨터의 사람이 멈춤 · 풀기 (트레이). 멈추면 도는 스크립트도 멈춘다 */
+  pause(paused: boolean): void {
+    if (paused) for (const run of this.runs.values()) run.stop('그 컴퓨터에서 멈췄어요');
+    this.send('pause', { paused });
+  }
+
+  /** 그 컴퓨터에서 권한 하나 끄기 */
+  grantOff(grantId: string): void {
+    if (this.permits.has(grantId)) this.send('grant.off', { grantId });
+  }
+
+  /** L2가 뜨거나 내려갔다 */
+  l2Changed(): void {
+    this.send('state', { l2: { ready: this.options.l2.ready, model: this.options.l2.model } });
+  }
+
+  get status(): HubStatus {
+    return {
+      connected: this.hubId !== null,
+      hubId: this.hubId,
+      paused: this.permits.paused,
+      running: this.runs.size,
+      refused: this.refused,
+    };
+  }
+
+  private receive(raw: unknown): void {
+    let msg: ReturnType<typeof Protocol.readDown>;
+    try {
+      msg = Protocol.readDown(JSON.parse(String(raw)));
+    } catch (error) {
+      // 서버와 판이 다르다: 버리고 셸에 알린다 (연결은 둔다)
+      const why = error instanceof ProtocolError ? error.problems.join(', ') : 'JSON이 아니에요';
+      console.warn(`허브: 서버 메시지를 버렸어요 (${why})`);
+      return;
+    }
+    if (msg.type === 'refused') {
+      this.refused = msg.code;
+      this.closing = true;
+      this.notify();
+      return;
+    }
+    this.handle(msg);
+  }
+
+  private handle(msg: Envelope): void {
+    const d = msg.data as Record<string, unknown>;
+    switch (msg.type) {
+      case 'welcome':
+        this.hubId = d.hubId as string;
+        this.refused = null;
+        break;
+      case 'grants':
+        this.permits = new Permits(d.paused as boolean, d.grants as Grant[]);
+        if (this.permits.paused) for (const run of this.runs.values()) run.stop('멈춰 있어요');
+        break;
+      case 'script':
+        this.start(d.id as string, d.script as ScriptSpec, d.dryRun as boolean);
+        break;
+      case 'reply':
+        this.runs.get(d.id as string)?.reply(d.steps as StepSpec[]);
+        break;
+      case 'stop':
+        this.runs.get(d.id as string)?.stop('Moda나 관리자가 멈췄어요');
+        break;
+      case 'error':
+        console.warn(`허브: 서버가 메시지를 받지 않았어요 (${d.code as string})`);
+        break;
+    }
+    this.notify();
+  }
+
+  private start(id: string, script: ScriptSpec, dryRun: boolean): void {
+    if (this.runs.has(id)) return;
+    const end = this.ended.get(id);
+    if (end) {
+      this.send('event', end);
+      return;
+    }
+    const run = new ScriptRun(id, script, dryRun, {
+      hands: this.options.hands,
+      l2: this.options.l2,
+      confirm: this.options.confirm,
+      permits: () => this.permits,
+      emit: (kind, data, result) => {
+        const event = {
+          scriptId: id,
+          kind,
+          ...(Object.keys(data).length ? { data } : {}),
+          ...(result === undefined ? {} : { result: HubLink.capped(result) }),
+        };
+        if (kind === 'script.end') this.remember(id, event);
+        this.send('event', event);
+      },
+    });
+    this.runs.set(id, run);
+    this.notify();
+    run
+      .run()
+      .catch((error: Error) => console.warn(`허브: 스크립트가 멈췄어요 (${error.message})`))
+      .finally(() => {
+        this.runs.delete(id);
+        this.notify();
+      });
+  }
+
+  private remember(id: string, end: Readonly<Record<string, unknown>>): void {
+    this.ended.set(id, end);
+    if (this.ended.size > 200) this.ended.delete(this.ended.keys().next().value as string);
+  }
+
+  private send(type: UpType, data: Readonly<Record<string, unknown>>): void {
+    const socket = this.socket;
+    if (!socket || socket.readyState !== HubLink.OPEN) return;
+    socket.send(JSON.stringify(Protocol.up(type, data)));
+  }
+
+  private closed(socket: Socket): void {
+    if (this.socket !== socket) return;
+    this.socket = null;
+    this.hubId = null;
+    this.permits = Permits.none();
+    this.notify();
+    if (this.closing) return;
+    const wait = this.backoff;
+    this.backoff = Math.min(this.backoff * 2, 30_000);
+    setTimeout(() => {
+      if (!this.closing) this.connect();
+    }, wait).unref?.();
+  }
+
+  private notify(): void {
+    this.options.onStatus?.(this.status);
+  }
+
+  /** 결과 본문은 128KB까지 (서버 한도). 넘으면 잘렸다고만 */
+  static capped(result: unknown): unknown {
+    const text = JSON.stringify(result) ?? 'null';
+    return text.length <= 128 * 1024 ? result : { truncated: true, bytes: text.length };
+  }
+}

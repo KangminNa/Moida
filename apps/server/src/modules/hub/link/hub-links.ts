@@ -1,0 +1,102 @@
+import { Injectable } from '@nestjs/common';
+import { BaseEntity, type SocketLink } from '../../platform';
+
+/** 기억해 둔 결과 하나 */
+type KeptResult = { readonly value: unknown; readonly until: number };
+
+// 연결된 허브들 (H1 2026-12-17, docs/허브.md 4장). 이 서버 프로세스의 메모리에만 둔다 (task의 RunLiveBoard와 같은 자리):
+// 연결은 지나가는 상태이고 남는 것은 표(hub.scripts · script_events)다. 서버가 다시 뜨면 비고, 허브가 다시 붙으며 채운다.
+// - 허브마다 연결 하나 (새 연결이 오면 옛 연결을 닫는다)
+// - 스크립트를 기다리는 쪽 (hub_run · hub_status의 wait): Moda에게 물었거나(escalate) 끝나면(script.end) 깨운다
+// - 결과 본문(script.end의 result)은 10분만 기억한다. 화면 · 파일 내용일 수 있어 DB에 쓰지 않는다
+// 보내는 메시지는 봉투 하나: { type, id, ts, data } (허브 프로토콜 v1, apps/hub/protocol.v1.json)
+@Injectable()
+export class HubLinks {
+  static readonly RESULT_MS = 10 * 60_000;
+  /** 기억할 결과의 한도 (메모리 상한). 넘으면 오래된 것부터 버린다 */
+  static readonly RESULTS_MAX = 200;
+  private readonly links = new Map<string, SocketLink>();
+  private readonly waiters = new Map<string, Set<() => void>>();
+  private readonly results = new Map<string, KeptResult>();
+
+  /** 허브 연결을 놓는다. 같은 허브의 옛 연결은 닫는다 */
+  /** 서버가 보내는 메시지 하나의 모양 {type, id, ts, data} (protocol.v1) */
+  static envelope(type: string, data: object): object {
+    return { type, id: BaseEntity.newId(), ts: new Date().toISOString(), data };
+  }
+
+  attach(hubId: string, link: SocketLink): void {
+    const before = this.links.get(hubId);
+    if (before && before !== link) before.close('다른 연결이 이어졌어요');
+    this.links.set(hubId, link);
+  }
+
+  /** 끊긴 연결을 뺀다 (그 사이 새 연결이 왔으면 그대로) */
+  detach(hubId: string, link: SocketLink): void {
+    if (this.links.get(hubId) === link) this.links.delete(hubId);
+  }
+
+  online(hubId: string): boolean {
+    return this.links.has(hubId);
+  }
+
+  /** 허브에 메시지 하나. 연결이 없으면 false (끝나지 않은 스크립트는 다시 붙을 때 다시 보낸다) */
+  send(hubId: string, type: string, data: Readonly<Record<string, unknown>>): boolean {
+    const link = this.links.get(hubId);
+    if (!link) return false;
+    return link.send(HubLinks.envelope(type, data));
+  }
+
+  /** 허브의 지금 상태(멈춤 · 권한)를 연결된 허브에 보낸다 (welcome 뒤로 바뀔 때마다) */
+  sendState(
+    hubId: string,
+    view: { toJSON(): { paused: boolean; grants: readonly object[] } },
+  ): void {
+    const { paused, grants } = view.toJSON();
+    this.send(hubId, 'grants', { paused, grants });
+  }
+
+  /** 스크립트가 멈추거나(물음 · 끝) ms가 지날 때까지 기다린다 */
+  wait(scriptId: string, ms: number): Promise<void> {
+    if (ms <= 0) return Promise.resolve();
+    return new Promise((resolve) => {
+      const set = this.waiters.get(scriptId) ?? new Set();
+      this.waiters.set(scriptId, set);
+      const done = () => {
+        clearTimeout(timer);
+        set.delete(done);
+        if (set.size === 0 && this.waiters.get(scriptId) === set) this.waiters.delete(scriptId);
+        resolve();
+      };
+      const timer = setTimeout(done, ms);
+      set.add(done);
+    });
+  }
+
+  /** 기다리는 쪽을 깨운다 (물음 · 끝 · 멈춤) */
+  settle(scriptId: string): void {
+    for (const done of [...(this.waiters.get(scriptId) ?? [])]) done();
+  }
+
+  /** 결과 본문을 10분 기억한다 */
+  keep(scriptId: string, value: unknown, now: number): void {
+    this.results.delete(scriptId);
+    this.results.set(scriptId, { value, until: now + HubLinks.RESULT_MS });
+    while (this.results.size > HubLinks.RESULTS_MAX) {
+      const oldest = this.results.keys().next().value;
+      if (oldest === undefined) break;
+      this.results.delete(oldest);
+    }
+  }
+
+  /** 기억한 결과 (지났으면 버리고 null) */
+  resultOf(scriptId: string, now: number): unknown {
+    const kept = this.results.get(scriptId);
+    if (!kept) return null;
+    if (kept.until < now) {
+      this.results.delete(scriptId);
+      return null;
+    }
+    return kept.value;
+  }
+}

@@ -19,6 +19,7 @@ import { Outbox } from './base/outbox';
 import { SecretBox } from './base/secret-box';
 import { SecretRotation } from './base/secret-rotation';
 import { SensitivePolicy } from './base/sensitive-policy';
+import { SocketGate } from './base/socket-gate';
 import { CapabilityRegistry } from './capability/capability-registry';
 import { Credentials } from './directory/credentials';
 import { ProjectRepos } from './directory/project-repos';
@@ -115,6 +116,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     ...PlatformTools.PROVIDERS,
     HostGate,
     CollabHub,
+    SocketGate,
     CapabilityRegistry,
     SettingKinds,
     PlatformSettings,
@@ -166,6 +168,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     PlatformTools,
     HostGate,
     CollabHub,
+    SocketGate,
     CapabilityRegistry,
     SettingKinds,
     ChangeStream,

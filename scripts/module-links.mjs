@@ -64,6 +64,7 @@ const REGISTRIES = {
     stale: null,
   },
   CollabHub: { registerDocs: ['provides', 'collab-docs'], attach: null },
+  SocketGate: { channel: ['provides', 'sockets'], route: null, attach: null },
 };
 
 const empty = () => ({ provides: new Set(), asks: new Set() });

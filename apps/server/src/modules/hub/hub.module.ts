@@ -1,0 +1,55 @@
+import { Module, type OnModuleInit } from '@nestjs/common';
+import { SocketGate } from '../platform';
+import { Hub } from './computer/hub';
+import { HubController } from './computer/hub.api';
+import { HubQuery } from './computer/hub.query';
+import { HubService } from './computer/hub.service';
+import { HubGrantController } from './grant/hub-grant.api';
+import { HubGrantService } from './grant/hub-grant.service';
+import { HubTools } from './hub-tools';
+import { HubLinks } from './link/hub-links';
+import { HubSocket } from './link/hub-socket';
+import { ScriptController } from './script/script.api';
+import { ScriptQuery } from './script/script.query';
+import { ScriptService } from './script/script.service';
+
+// 허브 (H1 2026-12-17, docs/허브.md): 사람 컴퓨터마다 깐 Moida 앱. 서버는 허브 · 권한 · 맡긴 스크립트를 들고,
+// 허브는 웹소켓 /api/hub(Bearer 기기 토큰, 허브 프로필)로 붙는다. 연결은 이 프로세스 메모리(HubLinks)에만 있다
+@Module({
+  controllers: [HubController, HubGrantController, ScriptController],
+  providers: [
+    HubLinks,
+    HubQuery,
+    HubService,
+    HubGrantService,
+    ScriptQuery,
+    ScriptService,
+    HubTools,
+    ...HubTools.PROVIDERS,
+  ],
+  exports: [HubTools],
+})
+export class HubModule implements OnModuleInit {
+  static readonly PATH = '/api/hub';
+
+  constructor(
+    private readonly sockets: SocketGate,
+    private readonly hubs: HubService,
+    private readonly grants: HubGrantService,
+    private readonly scripts: ScriptService,
+    private readonly links: HubLinks,
+  ) {}
+
+  onModuleInit(): void {
+    const services = {
+      hubs: this.hubs,
+      grants: this.grants,
+      scripts: this.scripts,
+      links: this.links,
+    };
+    this.sockets.channel(HubModule.PATH, 'bearer', async (link) => {
+      Hub.deviceOf(link.actor);
+      return new HubSocket(link, services);
+    });
+  }
+}

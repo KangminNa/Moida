@@ -39,7 +39,7 @@ export type SessionTool = (typeof SESSION_TOOL)[number];
 export const SESSION_PARENT_KIND = ['subagent', 'fork', 'clear'] as const;
 export type SessionParentKind = (typeof SESSION_PARENT_KIND)[number];
 /** session.sessions.origin (값 목록 CHECK) */
-export const SESSION_ORIGIN = ['device', 'moda'] as const;
+export const SESSION_ORIGIN = ['device', 'moda', 'hub'] as const;
 export type SessionOrigin = (typeof SESSION_ORIGIN)[number];
 /** session.sessions */
 export interface SessionRow {

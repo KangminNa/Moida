@@ -33,6 +33,8 @@ export class Session extends TableEntity<SessionRow, SessionNew> {
     now: Date,
     /** 서버 러너가 넣는 Moda 세션이면 그 일 (S1c) */
     taskId: string | null = null,
+    /** 허브 앱이 올리는 그 컴퓨터의 L2 세션인가 (H1, origin hub) */
+    fromHub = false,
   ): Session {
     return new Session(
       {
@@ -41,7 +43,7 @@ export class Session extends TableEntity<SessionRow, SessionNew> {
         device_id: deviceId,
         tool,
         file_key: fileKey,
-        origin: taskId === null ? 'device' : 'moda',
+        origin: taskId !== null ? 'moda' : fromHub ? 'hub' : 'device',
         task_id: taskId,
         raw_bytes: 0,
         line_count: 0,
@@ -93,7 +95,7 @@ export class Session extends TableEntity<SessionRow, SessionNew> {
    * Moda 세션은 재개하면 여러 일에 걸쳐 자라서 마지막 일 · 대화를 적는다 (대화는 처음 것을 지운 적 없이 채우기만)
    */
   madeBy(taskId: string | null, chatId: string | null): void {
-    if ((taskId === null) !== (this.row.origin === 'device'))
+    if ((taskId !== null) !== (this.row.origin === 'moda'))
       throw new RuleViolation(
         taskId === null ? '서버 러너의 세션이에요' : '기기가 올린 세션이에요',
       );

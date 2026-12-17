@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRef } from 'react';
 import { useDevices } from '../../_account/live';
 import { ago } from '../../_lib/time-ago';
-import { SESSION_FILTERS, SESSION_TOOL, SIGNAL_KIND } from '../../_session/labels';
+import { SESSION_FILTERS, SIGNAL_KIND, sessionSource } from '../../_session/labels';
 import { useSessionList } from '../../_session/live';
 import type { SessionItem } from '../../_session/types';
 
@@ -43,7 +43,7 @@ export function SessionsPanel({
   const deviceName = (id: string | null) =>
     devices.data?.devices.find((d) => d.id === id)?.name ?? null;
   const used = [...new Set((list.data?.sessions ?? []).map((s) => s.deviceId))];
-  const filterKey = origin === 'moda' ? 'moda' : tool;
+  const filterKey = origin === 'moda' || origin === 'hub' ? origin : tool;
   const sessions = list.data?.sessions ?? [];
 
   return (
@@ -136,7 +136,7 @@ function SessionRow({ session: s, device }: { session: SessionItem; device: stri
       <div className="item-main">
         <b>{s.title ?? s.card.firstAsk ?? '제목 없음'}</b>
         <small>
-          {s.origin === 'moda' ? 'Moda' : (SESSION_TOOL[s.tool] ?? s.tool)}
+          {sessionSource(s)}
           {device && ` · ${device}`}
           {s.lastAt && ` · ${ago(String(s.lastAt))}`} · 줄 {s.lineCount}
           {where && ` · ${where}`}

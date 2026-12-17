@@ -1,0 +1,137 @@
+import { BaseRequest, type RequestFields } from '../../platform';
+import { HUB_HAND } from '../hub.tables';
+
+// Moda가 쓰는 스크립트의 모양 (H1 2026-12-17, docs/허브.md 3장). 모양만 본다: 권한 · 연결은 ScriptGate가, 동작은 허브가 본다.
+// 서버는 스크립트를 그대로 jsonb로 두고 허브에 넘긴다. 화면 · 파일 내용은 들어 있지 않다 (Moda가 쓴 계획일 뿐)
+//
+//   { goal, scope: { hands, sites?, apps?, folders? }, steps: Step[], success?: Condition,
+//     limits?: { seconds, retries, l2_turns } }
+//   Step = { kind: 'exact', hand, verb, args?, expect? } | { kind: 'intent', text, expect? }
+//   Condition = { text?, url?, path?, event? }
+
+/** 손 · 대상 범위 */
+class ScriptScope {
+  constructor(
+    readonly hands: readonly string[],
+    readonly sites: readonly string[],
+    readonly apps: readonly string[],
+    readonly folders: readonly string[],
+  ) {}
+
+  static read(f: RequestFields): ScriptScope {
+    const hands = f.optionalTextList('hands', HUB_HAND.length, 20) ?? [];
+    if (hands.length === 0) f.reject('hands', '손을 하나 이상 골라야 해요');
+    for (const hand of hands)
+      if (!(HUB_HAND as readonly string[]).includes(hand))
+        f.reject('hands', `${HUB_HAND.join(' · ')} 중에서 골라요`);
+    return new ScriptScope(
+      hands,
+      f.optionalTextList('sites', ScriptPlanInput.TARGETS_MAX, 253) ?? [],
+      f.optionalTextList('apps', ScriptPlanInput.TARGETS_MAX, 100) ?? [],
+      f.optionalTextList('folders', ScriptPlanInput.TARGETS_MAX, 500) ?? [],
+    );
+  }
+}
+
+/** 단계 목록 (스크립트의 steps, hub_reply의 steps) */
+export class ScriptSteps {
+  private static readonly VERB = /^[a-z][a-z_.]{0,39}$/;
+
+  private constructor(
+    readonly written: readonly Readonly<Record<string, unknown>>[],
+    /** intent 단계가 있는가 (L2가 있어야 한다) */
+    readonly needsL2: boolean,
+  ) {}
+
+  static read(f: RequestFields, name: string, hands: readonly string[]): ScriptSteps {
+    const steps = f.nestedList(name, ScriptPlanInput.STEPS_MAX);
+    if (steps.length === 0) f.reject(name, '단계가 하나 이상 있어야 해요');
+    let needsL2 = false;
+    const written = steps.map((s) => {
+      const kind = s.text('kind', 10);
+      const expect = ScriptPlanInput.condition(s, 'expect');
+      if (kind === 'intent') {
+        needsL2 = true;
+        return { kind, text: s.text('text', 500), ...(expect ? { expect } : {}) };
+      }
+      if (kind !== 'exact') {
+        s.reject('kind', 'exact나 intent여야 해요');
+        return {};
+      }
+      const hand = s.text('hand', 20);
+      if (hand && !hands.includes(hand)) s.reject('hand', 'scope.hands 안의 손이어야 해요');
+      const verb = s.text('verb', 40);
+      if (verb && !ScriptSteps.VERB.test(verb)) s.reject('verb', '소문자 · _ · . 만 써요');
+      return { kind, hand, verb, args: s.optionalRecord('args'), ...(expect ? { expect } : {}) };
+    });
+    return new ScriptSteps(written, needsL2);
+  }
+}
+
+/** 스크립트 하나 (hub_run의 script) */
+export class ScriptPlanInput extends BaseRequest {
+  static readonly STEPS_MAX = 50;
+  static readonly TARGETS_MAX = 20;
+  static readonly SECONDS_MAX = 900;
+  private static readonly CONDITION = ['text', 'url', 'path', 'event'] as const;
+  /** jsonb로 둘 스크립트 전체의 한도 (스크립트는 계획이지 내용이 아니다) */
+  private static readonly BYTES_MAX = 32 * 1024;
+
+  private constructor(
+    readonly goal: string,
+    readonly scope: ScriptScope,
+    /** intent 단계가 있는가 (L2가 있어야 한다) */
+    readonly needsL2: boolean,
+    private readonly body: Readonly<Record<string, unknown>>,
+  ) {
+    super();
+  }
+
+  static parse(f: RequestFields): ScriptPlanInput {
+    const goal = f.text('goal', 500);
+    const scope = ScriptScope.read(f.nested('scope'));
+    const { written, needsL2 } = ScriptSteps.read(f, 'steps', scope.hands);
+    const success = ScriptPlanInput.condition(f, 'success');
+    const limits = Object.keys(f.optionalRecord('limits')).length > 0 ? f.nested('limits') : null;
+    const body = {
+      goal,
+      scope: {
+        hands: scope.hands,
+        sites: scope.sites,
+        apps: scope.apps,
+        folders: scope.folders,
+      },
+      steps: written,
+      ...(success ? { success } : {}),
+      limits: {
+        seconds: limits?.optionalInteger('seconds', 1, ScriptPlanInput.SECONDS_MAX) ?? 120,
+        retries: limits?.optionalInteger('retries', 0, 5) ?? 1,
+        l2_turns: limits?.optionalInteger('l2_turns', 0, 60) ?? 20,
+      },
+    };
+    if (JSON.stringify(body).length > ScriptPlanInput.BYTES_MAX)
+      f.reject('steps', `스크립트는 ${ScriptPlanInput.BYTES_MAX / 1024}KB까지예요`);
+    return new ScriptPlanInput(goal, scope, needsL2, body);
+  }
+
+  /** jsonb로 둘 모양 (허브에 그대로 간다) */
+  toJSON(): Readonly<Record<string, unknown>> {
+    return this.body;
+  }
+
+  /** 끝 조건 · 단계의 기대: 칸이 하나 이상 있어야 한다. 없으면 null */
+  static condition(f: RequestFields, name: string): Record<string, string> | null {
+    const raw = f.optionalRecord(name);
+    if (Object.keys(raw).length === 0) return null;
+    const inner = f.nested(name);
+    const found: Record<string, string> = {};
+    for (const key of ScriptPlanInput.CONDITION) {
+      const value = inner.optionalText(key, 500);
+      if (value !== null) found[key] = value;
+    }
+    for (const key of Object.keys(raw))
+      if (!(ScriptPlanInput.CONDITION as readonly string[]).includes(key))
+        inner.reject(key, `${ScriptPlanInput.CONDITION.join(' · ')}만 써요`);
+    return found;
+  }
+}
