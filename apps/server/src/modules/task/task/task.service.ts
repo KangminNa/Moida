@@ -284,6 +284,7 @@ export class TaskService extends BaseService {
 
   private async open(_actor: Actor, spaceId: string, req: CreateTaskInput): Promise<Task> {
     const _task = Task.open(spaceId, req.requestId, req.fields, new Date());
+    TaskKinds.assertKnown([String(req.fields.kind)]);
     TaskKinds.assertReady([String(req.fields.kind)], this.plugins.packageTools());
     TaskKinds.assertTarget([{ kind: String(req.fields.kind), targetKind: req.fields.target_kind }]);
     return this.transaction(async (tx) => {

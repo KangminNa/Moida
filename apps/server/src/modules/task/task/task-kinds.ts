@@ -152,6 +152,15 @@ export class TaskKinds {
   );
 
   /**
+   * 목록(task-kinds.json)에 없는 종류면 RuleViolation. 받아 두면 어느 러너도 맡지 않아 queued로 남는다
+   * (2026-12-17: 지운 make 종류를 그대로 받던 것을 러너 통합 시험이 찾았다)
+   */
+  static assertKnown(kinds: readonly string[]): void {
+    for (const kind of kinds)
+      if (!TaskKinds.has(kind)) throw new RuleViolation(`없는 일 종류예요: ${kind}`);
+  }
+
+  /**
    * 그 종류에 꼭 있어야 하는 플러그인이 동작하는가 (running: 동작 중인 기능 패키지의 도구, PluginRegistry.packageTools).
    * 아니면 RuleViolation: 러너가 빌려 가 "도구가 없어요"로 실패하기 전에, 맡기는 쪽(관리자 · 팀장)이 까닭을 바로 받는다 (2026-11-21)
    */

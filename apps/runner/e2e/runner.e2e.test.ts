@@ -733,9 +733,10 @@ describe('러너가 일을 처리한다', () => {
       const children = (done.children as Json[]).filter(
         (c) => !String(c.title).startsWith('검증: '),
       );
+      // 나누기의 팀에는 Moda 자신도 있다 (2026-12-14 Moda 하나: Agent.manages)
       assert.deepEqual(
         children.map((c) => [c.agentId, c.status]).sort(),
-        members.map((m) => [m.id, 'done']).sort(),
+        [lead, ...members].map((m) => [m.id, 'done']).sort(),
       );
       // 마지막 실행(깨어난 대표)의 지시문에 에이전트의 결과가 있다
       const { prompt } = await spy.seen();
@@ -1304,64 +1305,6 @@ describe('코드 작업 (작업 공간)', () => {
     const failed = await taskIn(missing.id, 'failed');
     assert.match(String(resultOf(failed).error), /저장소를 받지 못했어요/);
     await roomsLeft();
-  });
-
-  // 결과물 2차: 만들기 작업도 같은 칸에서 셸과 함께 돈다. 재료 결과물은 러너가 표로 받아 inputs/에 둔다.
-  // 만든 파일이 없으면 실패다
-  describe('만들기 작업', () => {
-    let maker: Json;
-    const makeTask = (marks: string, materials: Json = {}) =>
-      newTask(maker, marks, { kind: 'make', materials });
-
-    before(async () => {
-      maker = await newAgent({ name: '만들기 담당', scopes: ['make'], approvalActions: [] });
-    });
-
-    test('재료 파일로 만든 파일이 결과물로 올라오고, 결재 없이 끝난다', async () => {
-      const first = await taskIn((await makeTask('[fake:make]')).id, 'done');
-      const [material] = first.outputs as Json[];
-      assert.equal(material?.name, '발표.pptx');
-      const spy = new Spy();
-      const created = await makeTask(`[fake:make] ${spy.mark}`, {
-        outputIds: [material?.id],
-      });
-      const task = await taskIn(created.id, 'done');
-      const outputs = task.outputs as Json[];
-      assert.deepEqual(
-        outputs.map((o) => o.name),
-        ['발표.pptx'],
-      );
-      const res = await fetch(`${api.baseUrl}/api/outputs/${outputs[0]?.id}/file`, {
-        headers: { cookie: owner.header },
-      });
-      const made = await res.text();
-      assert.match(made, /재료 파일: 발표\.pptx/, '재료를 inputs/에서 읽었다');
-
-      const seen = await spy.seen();
-      const argv = seen.argv as string[];
-      assert.match(argv[argv.indexOf('--tools') + 1] ?? '', /Bash/, '만들기에도 셸을 연다');
-      assert.ok(
-        argv.some((a) => /\/inputs$/.test(a)),
-        '재료 폴더를 열어 준다',
-      );
-      const prompt = String(seen.prompt);
-      assert.match(prompt, /# 재료/);
-      assert.match(prompt, /moida-make 스킬을 따릅니다/);
-      const bodies = events(task).map((e) => String(e.body));
-      assert.ok(bodies.includes('재료 파일 1개를 받았어요'), bodies.join(' | '));
-      await roomsLeft();
-    });
-
-    test('만든 파일이 없으면 두 번까지 다시 맡기고, 그래도 없으면 실패로 끝낸다', async () => {
-      const runs = new Runs();
-      const task = await taskIn((await makeTask(runs.mark)).id, 'failed');
-      assert.match(String(resultOf(task).error), /만든 파일이 없어요/);
-      assert.deepEqual(resultOf(task).checks, [
-        { name: '결과물 파일', ok: false, how: '없음', retried: true },
-      ]);
-      assert.equal(runs.count(), 3);
-      await roomsLeft();
-    });
   });
 
   // 4단계: 콘솔 › 코드(code-github)로 맡긴 일. 토큰으로 push하고 PR을 열고(테스트용 GitHub API) 결재를 올린다.

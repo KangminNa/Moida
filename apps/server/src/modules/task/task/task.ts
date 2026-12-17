@@ -87,7 +87,6 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   /**
    * 위임할 수 있는 일의 종류. 받는 에이전트의 권한으로 할 수 있어야 한다 (SCOPES).
    * code는 code 작업에서만: 하위 작업은 위 작업의 저장소를 물려받고 경로만 좁힌다 (CodeScope)
-   * make는 재료 없이 지시만 (2026-11-14): 주인이 고른 재료(파일 · 위키)는 물려주지 않는다 (payload.make 없음)
    * browse는 대상(browser_site)이 꼭 있어야 한다 (TaskKinds.assertTarget, 2026-12-06 B4: 둘러보기는 없앴다)
    */
   static readonly DELEGABLE = TaskKinds.DELEGABLE;
@@ -107,7 +106,6 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
 
   /**
    * 새 작업. 담당·입력·시도·임대·위임 칸은 표에 기본값이 있어도 규칙이 저장 전에 읽어서 적어 둔다.
-   * 재료(payload.make)는 만들기 일에만 적고, 모양이 틀리면 RuleViolation
    */
   static open(
     spaceId: string,

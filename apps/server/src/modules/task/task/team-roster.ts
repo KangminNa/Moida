@@ -37,7 +37,7 @@ export class TeamRoster {
     return TaskScore.since(now, TeamRoster.RECENT_DAYS);
   }
 
-  /** 이 에이전트가 맡길 수 있는 에이전트 (자기 자신 · 대표는 빼고, Agent.manages). 에이전트 없는 일 · 맡길 수 없는 일이면 비어 있다 */
+  /** 이 에이전트가 맡길 수 있는 에이전트 (Agent.manages: 대표면 자기 자신도, 2026-12-14 Moda 하나). 에이전트 없는 일 · 맡길 수 없는 일이면 비어 있다 */
   members(manager: Agent | null): readonly JobTeamMemberView[] {
     if (manager === null) return [];
     return this.org
