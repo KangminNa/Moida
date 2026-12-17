@@ -34,6 +34,7 @@ function commands(log: string[]): AppCommands {
     logout: () => log.push('logout'),
     procStop: (id) => log.push(`procStop:${id}`),
     undo: (id) => log.push(`undo:${id}`),
+    osPermAsk: () => log.push('osPermAsk'),
   };
 }
 
@@ -81,7 +82,8 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
   bridge.receive(JSON.stringify({ type: 'login', site: `https://${'a'.repeat(300)}.test` }), c);
   bridge.receive('{"type":"login"}', c);
   bridge.receive('{"type":"logout"}', c);
-  assert.deepEqual(log, ['login:https://moida.test', 'logout']);
+  bridge.receive('{"type":"osPermAsk"}', c);
+  assert.deepEqual(log, ['login:https://moida.test', 'logout', 'osPermAsk']);
 
   bridge.login('needed', null, `실패 ${'x'.repeat(400)}`);
   const got: string[] = [];

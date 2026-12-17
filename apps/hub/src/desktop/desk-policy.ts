@@ -2,7 +2,7 @@
 // 막는 앱: 손대면 다른 손의 규칙을 돌아가거나(터미널 → 셸 규칙, 브라우저 → 사이트 권한) 비밀 · 권한을 바꾸는 앱.
 // 확인 키: 보내기 · 지우기일 수 있는 키는 그 컴퓨터의 사람이 눌러야 한다 (원칙 7)
 
-/** 앱 이름(Windows는 실행 파일 이름, 소문자로 견준다) */
+/** 앱 이름(Windows · macOS 모두 실행 파일 이름, 소문자로 견준다) */
 const BLOCKED = new Set([
   // 터미널: 셸 손(ShellPolicy)을 쓴다
   'cmd',
@@ -38,6 +38,12 @@ const BLOCKED = new Set([
   'iexplore',
   'safari',
   'arc',
+  'google chrome',
+  'microsoft edge',
+  'brave browser',
+  'chromium',
+  'firefox nightly',
+  'orion',
   // 비밀번호 관리자
   '1password',
   'bitwarden',
@@ -49,6 +55,7 @@ const BLOCKED = new Set([
   'nordpass',
   'keeper',
   'keychain access',
+  'passwords',
   // 시스템 설정 · 권한 · 보안
   'systemsettings',
   'system settings',
@@ -64,10 +71,15 @@ const BLOCKED = new Set([
   'lockapp',
   'logonui',
   'securityhealthsystray',
+  'activity monitor',
+  'securityagent',
+  'loginwindow',
+  'coreservicesuiagent',
   // Moida 자신
   'moida-hub',
   'moida-hub-node',
   'moida-desk',
+  'moida hub',
 ]);
 
 /** 앱 이름: 글자 · 숫자 · 공백 · _ - 만 (경로 · 확장자 · 주소는 띄우지 않는다) */
@@ -85,7 +97,7 @@ export class DeskPolicy {
   /** 다듬은 앱 이름. 모양이 아니면 null */
   static app(raw: unknown): string | null {
     if (typeof raw !== 'string') return null;
-    const name = raw.trim().replace(/\.exe$/i, '');
+    const name = raw.trim().replace(/\.(exe|app)$/i, '');
     return APP.test(name) ? name : null;
   }
 

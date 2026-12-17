@@ -1,0 +1,267 @@
+// macOS 손가락 (H4b): 창 목록(CGWindowList) · 접근성 나무와 동작(AX, ax.rs) · 키 · 마우스(CGEvent, input.rs) · 창 캡처(screencapture, capture.rs).
+// 좌표는 화면의 점(왼쪽 위가 0). 창 id는 CGWindowID의 수를 글자로. 앱 이름은 실행 파일 이름(소문자).
+// 권한 셋은 사람이 시스템 설정에서 켠다: 손쉬운 사용(나무 · 동작 · 키), 화면 기록(찍기). 켜라고 묻는 창은 perm_ask(사람이 앱에서 누를 때)만 띄운다
+
+mod ax;
+mod capture;
+mod ffi;
+mod input;
+mod press;
+mod tree;
+
+use std::collections::HashMap;
+
+use core_foundation::base::TCFType;
+use core_foundation::boolean::CFBoolean;
+use core_foundation::dictionary::CFDictionary;
+use core_foundation::string::CFString;
+use serde_json::{json, Value};
+
+use crate::proto::{self, Desk, DeskError, DeskResult};
+use ffi::CGRect;
+
+/** CGWindowList의 창 하나 */
+#[derive(Clone, Debug)]
+pub struct Win {
+    pub number: u32,
+    pub pid: i32,
+    pub app: String,
+    pub title: String,
+    pub bounds: CGRect,
+}
+
+pub struct MacDesk {
+    ax: ax::Ax,
+    names: HashMap<i32, String>,
+}
+
+impl MacDesk {
+    pub fn open() -> Self {
+        unsafe {
+            if let Some(system) = ffi::take(ffi::AXUIElementCreateSystemWide()) {
+                ffi::AXUIElementSetMessagingTimeout(system.as_CFTypeRef(), 1.5);
+            }
+        }
+        Self {
+            ax: ax::Ax::default(),
+            names: HashMap::new(),
+        }
+    }
+
+    /** 보이는 일반 창들 (앞에서 뒤로). all이면 내려 둔 창도 */
+    fn list(&mut self, all: bool) -> Vec<Win> {
+        let option = if all {
+            ffi::WINDOWS_ALL
+        } else {
+            ffi::WINDOWS_ON_SCREEN
+        };
+        let Some(raw) = (unsafe { ffi::take(ffi::CGWindowListCopyWindowInfo(option, 0) as _) })
+        else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for dict in ffi::items(&raw) {
+            let layer = ffi::entry(&dict, "kCGWindowLayer").and_then(|v| ffi::number(&v));
+            let alpha = ffi::entry(&dict, "kCGWindowAlpha").and_then(|v| ffi::number(&v));
+            if layer != Some(0.0) || alpha == Some(0.0) {
+                continue;
+            }
+            let Some(number) = ffi::entry(&dict, "kCGWindowNumber").and_then(|v| ffi::number(&v))
+            else {
+                continue;
+            };
+            let Some(pid) = ffi::entry(&dict, "kCGWindowOwnerPID").and_then(|v| ffi::number(&v))
+            else {
+                continue;
+            };
+            let mut bounds = CGRect::default();
+            let Some(b) = ffi::entry(&dict, "kCGWindowBounds") else {
+                continue;
+            };
+            if !unsafe {
+                ffi::CGRectMakeWithDictionaryRepresentation(b.as_CFTypeRef() as _, &mut bounds)
+            } || bounds.size.width < 40.0
+                || bounds.size.height < 40.0
+            {
+                continue;
+            }
+            let pid = pid as i32;
+            let app = self.names.entry(pid).or_insert_with(|| app_of(pid)).clone();
+            let title = ffi::entry(&dict, "kCGWindowName")
+                .and_then(|v| ffi::text(&v))
+                .unwrap_or_default();
+            out.push(Win {
+                number: number as u32,
+                pid,
+                app,
+                title,
+                bounds,
+            });
+        }
+        out
+    }
+
+    fn windows(&mut self, app: Option<&str>) -> Vec<Value> {
+        let all = self.list(false);
+        let front = all.first().map(|w| w.number);
+        let want = app.map(str::to_lowercase);
+        all.into_iter()
+            .filter(|w| want.as_deref().is_none_or(|a| a == w.app))
+            .take(50)
+            .map(|w| {
+                // 화면 기록 권한이 없으면 창 제목이 비어 온다: 손쉬운 사용으로 읽는다
+                let title = if w.title.is_empty() {
+                    self.ax.title(&w).unwrap_or_default()
+                } else {
+                    w.title.clone()
+                };
+                json!({
+                    "window": w.number.to_string(),
+                    "app": w.app,
+                    "title": proto::cut(&title, 200),
+                    "front": Some(w.number) == front,
+                })
+            })
+            .collect()
+    }
+
+    fn front(&mut self) -> Value {
+        match self.list(false).into_iter().next() {
+            Some(w) => {
+                let title = if w.title.is_empty() {
+                    self.ax.title(&w).unwrap_or_default()
+                } else {
+                    w.title.clone()
+                };
+                json!({ "window": w.number.to_string(), "app": w.app, "title": proto::cut(&title, 200) })
+            }
+            None => Value::Null,
+        }
+    }
+
+    /** args.window → 살아 있는 창 (내려 둔 창 포함) */
+    fn window(&mut self, args: &Value) -> Result<Win, DeskError> {
+        let number: u32 = proto::text(args, "window")?
+            .parse()
+            .map_err(|_| DeskError::new("not_found", "창 id가 아니에요"))?;
+        self.list(true)
+            .into_iter()
+            .find(|w| w.number == number)
+            .ok_or_else(|| DeskError::new("stale_target", "창이 닫혔어요"))
+    }
+
+    /** 앱을 앞으로 하고 그 창을 올린다. 읽어 보아 앞에 왔는지 돌려준다 */
+    fn focus(&mut self, w: &Win) -> DeskResult {
+        ax::trusted()?;
+        self.ax.raise(w);
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        let front = self.list(false).first().map(|f| f.number) == Some(w.number);
+        Ok(json!({ "front": front }))
+    }
+}
+
+impl Desk for MacDesk {
+    fn handle(&mut self, op: &str, args: &Value) -> DeskResult {
+        match op {
+            "perm" => Ok(perm()),
+            "perm_ask" => Ok(perm_ask()),
+            "windows" => {
+                Ok(json!({ "windows": self.windows(args.get("app").and_then(Value::as_str)) }))
+            }
+            "front" => Ok(self.front()),
+            "focus" => {
+                let w = self.window(args)?;
+                self.focus(&w)
+            }
+            "launch" => launch(proto::text(args, "app")?),
+            "tree" => {
+                let w = self.window(args)?;
+                let max = proto::number(args, "max", 400).clamp(1, 2000) as usize;
+                self.ax.tree(&w, max)
+            }
+            "act" => {
+                let r#ref = proto::text(args, "ref")?;
+                let what = proto::text(args, "do")?;
+                self.ax.act(r#ref, what, args)
+            }
+            "keys" => input::keys(proto::text(args, "keys")?),
+            "text" => input::text(proto::text(args, "text")?),
+            "shot" => {
+                let max = proto::number(args, "max", 96_000).clamp(4_000, 2_000_000) as usize;
+                capture::shot(self.window(args)?.number, max)
+            }
+            "thumb" => capture::thumb(self.window(args)?.number),
+            "cursor" => {
+                let p = input::cursor();
+                Ok(json!({ "x": p.x.round() as i64, "y": p.y.round() as i64 }))
+            }
+            _ => Err(DeskError::new("error", format!("모르는 동작이에요: {op}"))),
+        }
+    }
+}
+
+/** 권한 셋의 지금 모습 (묻는 창은 띄우지 않는다) */
+fn perm() -> Value {
+    unsafe {
+        json!({
+            "supported": true,
+            "accessibility": ffi::AXIsProcessTrusted() != 0,
+            "events": ffi::CGPreflightPostEventAccess(),
+            "screen": ffi::CGPreflightScreenCaptureAccess(),
+        })
+    }
+}
+
+/** 사람이 앱에서 "권한 켜기"를 눌렀을 때만: 시스템의 묻는 창을 띄우고 지금 모습을 돌려준다 */
+fn perm_ask() -> Value {
+    unsafe {
+        let key = CFString::wrap_under_get_rule(ffi::kAXTrustedCheckOptionPrompt);
+        let options = CFDictionary::from_CFType_pairs(&[(
+            key.as_CFType(),
+            CFBoolean::true_value().as_CFType(),
+        )]);
+        ffi::AXIsProcessTrustedWithOptions(options.as_concrete_TypeRef());
+        if !ffi::CGPreflightPostEventAccess() {
+            ffi::CGRequestPostEventAccess();
+        }
+        if !ffi::CGPreflightScreenCaptureAccess() {
+            ffi::CGRequestScreenCaptureAccess();
+        }
+    }
+    perm()
+}
+
+/** 앱 이름 = 실행 파일 이름 (소문자). /Applications/Notes.app/Contents/MacOS/Notes → notes */
+fn app_of(pid: i32) -> String {
+    let mut buf = vec![0u8; 4096];
+    let n = unsafe { libc::proc_pidpath(pid, buf.as_mut_ptr() as *mut _, buf.len() as u32) };
+    if n <= 0 {
+        return String::new();
+    }
+    let path = String::from_utf8_lossy(&buf[..n as usize]).to_string();
+    path.rsplit('/').next().unwrap_or("").to_lowercase()
+}
+
+/** 앱 띄우기: open -a <이름> (셸 없이). 이름은 core가 글자 · 숫자 · 공백 · _ - 만 보낸다 */
+fn launch(app: &str) -> DeskResult {
+    if app.is_empty()
+        || !app
+            .chars()
+            .all(|c| c.is_alphanumeric() || " _-".contains(c))
+    {
+        return Err(DeskError::new("out_of_scope", "앱 이름만 띄워요"));
+    }
+    let ok = std::process::Command::new("/usr/bin/open")
+        .arg("-a")
+        .arg(app)
+        .output()
+        .map(|o| o.status.success())
+        .unwrap_or(false);
+    if !ok {
+        return Err(DeskError::new(
+            "not_found",
+            format!("{app}를 띄우지 못했어요"),
+        ));
+    }
+    Ok(json!({}))
+}

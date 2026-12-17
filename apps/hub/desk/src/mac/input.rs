@@ -1,0 +1,151 @@
+// 키 · 글 · 마우스 (CGEvent). 앞에 있는 창으로 간다: 앞 창이 맞는지는 core가 먼저 본다.
+// 우리 사건에는 표(userData = "MOID" | pid)를 단다: 뒤에 사람 손 감지가 우리 것을 거를 수 있게 (Freefall · DeskDive와 같은 길)
+
+use core_foundation::base::{CFType, TCFType};
+use serde_json::json;
+
+use super::ffi::{self, CGPoint};
+use crate::keys::{self, Combo, Key, Modifier};
+use crate::proto::{DeskError, DeskResult};
+
+const TEXT_MAX: usize = 4000;
+/** kCGEventSourceUserData */
+const USER_DATA: u32 = 42;
+const MARK: i64 = 0x4D4F_4944 << 32;
+/** kCGHIDEventTap */
+const HID: u32 = 0;
+const FLAG_CMD: u64 = 0x10_0000;
+const FLAG_SHIFT: u64 = 0x2_0000;
+const FLAG_CTRL: u64 = 0x4_0000;
+const FLAG_ALT: u64 = 0x8_0000;
+const MOUSE_DOWN: u32 = 1;
+const MOUSE_UP: u32 = 2;
+const MOUSE_MOVED: u32 = 5;
+const RETURN: u16 = keys::MAC_RETURN;
+
+/** 사건 하나를 만들고 표를 달아 보낸다 */
+struct Source(Option<CFType>);
+
+impl Source {
+    fn open() -> Result<Self, DeskError> {
+        if !unsafe { ffi::CGPreflightPostEventAccess() } {
+            return Err(DeskError::new(
+                "os_permission",
+                "손쉬운 사용 권한이 없어요. 허브 앱에서 권한을 켜 주세요",
+            ));
+        }
+        // kCGEventSourceStatePrivate: 사람이 누르고 있는 키와 섞이지 않게
+        Ok(Self(unsafe {
+            ffi::take(ffi::CGEventSourceCreate(-1) as _)
+        }))
+    }
+
+    fn raw(&self) -> ffi::CGEventSourceRef {
+        self.0
+            .as_ref()
+            .map_or(std::ptr::null_mut(), |s| s.as_CFTypeRef() as _)
+    }
+
+    fn post(&self, event: ffi::CGEventRef) -> Result<(), DeskError> {
+        let Some(event) = (unsafe { ffi::take(event as _) }) else {
+            return Err(DeskError::new("error", "입력을 만들지 못했어요"));
+        };
+        unsafe {
+            let raw = event.as_CFTypeRef() as ffi::CGEventRef;
+            ffi::CGEventSetIntegerValueField(raw, USER_DATA, MARK | i64::from(std::process::id()));
+            ffi::CGEventPost(HID, raw);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(4));
+        Ok(())
+    }
+
+    fn key(&self, code: u16, down: bool, flags: u64) -> Result<(), DeskError> {
+        let event = unsafe { ffi::CGEventCreateKeyboardEvent(self.raw(), code, down) };
+        if !event.is_null() {
+            unsafe { ffi::CGEventSetFlags(event, flags) };
+        }
+        self.post(event)
+    }
+}
+
+pub fn keys(text: &str) -> DeskResult {
+    let combo = Combo::parse(text)
+        .ok_or_else(|| DeskError::new("not_found", format!("모르는 키예요: {text}")))?;
+    let (code, shifted) = code_of(combo.key)?;
+    let mut flags = combo.modifiers.iter().fold(0, |f, m| {
+        f | match m {
+            Modifier::Ctrl => FLAG_CTRL,
+            Modifier::Shift => FLAG_SHIFT,
+            Modifier::Alt => FLAG_ALT,
+            Modifier::Win => FLAG_CMD,
+        }
+    });
+    if shifted {
+        flags |= FLAG_SHIFT;
+    }
+    let source = Source::open()?;
+    source.key(code, true, flags)?;
+    source.key(code, false, flags)?;
+    Ok(json!({}))
+}
+
+/** 글을 글자 그대로 (유니코드 문자열을 실은 키 사건). 줄바꿈은 Return: 보내기일 수 있어 core가 먼저 묻는다 */
+pub fn text(text: &str) -> DeskResult {
+    if text.chars().count() > TEXT_MAX {
+        return Err(DeskError::new("too_large", "글이 너무 길어요 (4000자까지)"));
+    }
+    let source = Source::open()?;
+    for (i, line) in text.replace("\r\n", "\n").split('\n').enumerate() {
+        if i > 0 {
+            source.key(RETURN, true, 0)?;
+            source.key(RETURN, false, 0)?;
+        }
+        let units: Vec<u16> = line.encode_utf16().collect();
+        for chunk in units.chunks(16) {
+            for down in [true, false] {
+                let event = unsafe { ffi::CGEventCreateKeyboardEvent(source.raw(), 0, down) };
+                if !event.is_null() {
+                    unsafe {
+                        ffi::CGEventSetFlags(event, 0);
+                        ffi::CGEventKeyboardSetUnicodeString(event, chunk.len(), chunk.as_ptr());
+                    }
+                }
+                source.post(event)?;
+            }
+        }
+    }
+    Ok(json!({}))
+}
+
+/** 지금 커서 자리 (화면의 점) */
+pub fn cursor() -> CGPoint {
+    unsafe {
+        match ffi::take(ffi::CGEventCreate(std::ptr::null_mut()) as _) {
+            Some(e) => ffi::CGEventGetLocation(e.as_CFTypeRef() as _),
+            None => CGPoint::default(),
+        }
+    }
+}
+
+/** 그 자리로 옮겨 왼쪽 누르기 */
+pub fn click(at: CGPoint) -> Result<(), DeskError> {
+    let source = Source::open()?;
+    for kind in [MOUSE_MOVED, MOUSE_DOWN, MOUSE_UP] {
+        source.post(unsafe { ffi::CGEventCreateMouseEvent(source.raw(), kind, at, 0) })?;
+    }
+    Ok(())
+}
+
+/** 그 자리로 옮겨 굴리기 (아래로 dy > 0, 점 단위) */
+pub fn wheel(at: CGPoint, dy: i64) -> Result<(), DeskError> {
+    let source = Source::open()?;
+    source.post(unsafe { ffi::CGEventCreateMouseEvent(source.raw(), MOUSE_MOVED, at, 0) })?;
+    let amount = (-dy).clamp(-3000, 3000) as i32;
+    // kCGScrollEventUnitPixel = 0
+    source.post(unsafe { ffi::CGEventCreateScrollWheelEvent2(source.raw(), 0, 1, amount, 0, 0) })
+}
+
+/** 키 → 키 코드 (ANSI 자판의 자리, keys.rs). Shift가 필요하면 true */
+fn code_of(key: Key) -> Result<(u16, bool), DeskError> {
+    keys::mac_code(key).ok_or_else(|| DeskError::new("not_found", "이 자판에 없는 키예요"))
+}

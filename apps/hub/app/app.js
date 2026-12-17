@@ -34,6 +34,8 @@ const state = {
   /** 오래 도는 명령 · 되돌릴 사본 (H3b) */
   procs: [],
   undos: [],
+  /** macOS의 OS 권한 (H4b): {accessibility, events, screen} */
+  osPerm: null,
   confirms: new Map(),
   tab: '지금',
   tick: null,
@@ -125,6 +127,7 @@ function take(line) {
   if (msg.type === 'login') state.login = msg;
   if (msg.type === 'procs') state.procs = Array.isArray(msg.items) ? msg.items : [];
   if (msg.type === 'undos') state.undos = Array.isArray(msg.items) ? msg.items : [];
+  if (msg.type === 'osPerm') state.osPerm = msg;
   render();
 }
 
@@ -473,6 +476,41 @@ function nowView() {
   ];
 }
 
+/** macOS 권한 카드 (H4b). 꺼진 것이 있을 때만. 켜기는 시스템 설정에서 이 컴퓨터의 사람만 */
+function osPermView() {
+  const p = state.osPerm;
+  if (!p || (p.accessibility && p.events && p.screen)) return null;
+  const row = (name, on, what) =>
+    h(
+      'div',
+      { class: 'gl' },
+      h('div', { class: 'ico' }, icon('lock', 16)),
+      h('div', { class: 'w' }, h('div', null, name), h('div', null, what)),
+      h('span', { class: on ? 'chip' : 'chip r' }, on ? '켜짐' : '꺼짐'),
+    );
+  return h(
+    'div',
+    { class: 'card grants' },
+    row('손쉬운 사용', p.accessibility && p.events, '앱 읽기 · 누르기 · 키'),
+    row('화면 기록', p.screen, '창 찍기'),
+    h(
+      'div',
+      { class: 'gl' },
+      h(
+        'div',
+        { class: 'w' },
+        h('div', null, 'macOS 권한'),
+        h('div', null, '켠 뒤 앱을 다시 열어야 할 수 있어요'),
+      ),
+      h(
+        'button',
+        { class: 'btn accent', type: 'button', onclick: () => send({ type: 'osPermAsk' }) },
+        '권한 켜기',
+      ),
+    ),
+  );
+}
+
 function grantsView() {
   const list = state.grants.map((g) =>
     h(
@@ -504,6 +542,7 @@ function grantsView() {
     h(
       'div',
       { class: 'body' },
+      osPermView(),
       h(
         'div',
         { class: 'card grants' },

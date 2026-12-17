@@ -52,8 +52,14 @@ jobs:
         working-directory: apps/hub/tauri
 
   hub-desk:
-    name: 허브 데스크톱 손가락 (Windows, cargo test · clippy)
-    runs-on: windows-latest
+    name: 허브 데스크톱 손가락 (${{ matrix.name }}, cargo test · clippy)
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: Windows, os: windows-latest }
+          - { name: macOS, os: macos-14 }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v5
