@@ -148,8 +148,19 @@ describe('허브에 맡기기 (hub_list · hub_run · hub_status · hub_reply ·
     const again = await run({ script: plan(), request_id: requestId });
     assert.equal(again.body.id, first.body.id);
     await hub.next('script');
-    hub.send('event', { scriptId: first.body.id, kind: 'step.start', data: { step: 0 } });
+    hub.send('event', {
+      scriptId: first.body.id,
+      kind: 'step.start',
+      data: { step: 0, label: 'mail.google.com 열기' },
+    });
     hub.send('event', { scriptId: first.body.id, kind: 'l2.turn', data: { ms: 420 } });
+    await new Promise((wake) => setTimeout(wake, 100));
+    const working = ok(await api.get(`/api/hubs/${hubId}`, owner));
+    assert.deepEqual(
+      [working.now?.scriptId, working.now?.status],
+      [first.body.id, 'running'],
+      '지금 하는 일이 허브에 보인다 (H1d)',
+    );
     hub.send('event', {
       scriptId: first.body.id,
       kind: 'script.end',
@@ -162,6 +173,8 @@ describe('허브에 맡기기 (hub_list · hub_run · hub_status · hub_reply ·
       detail.events.map((e: Json) => e.kind),
       ['step.start', 'l2.turn', 'script.end'],
     );
+    assert.deepEqual(detail.steps, [{ label: 'mail.google.com 열기', state: 'done' }]);
+    assert.equal(ok(await api.get(`/api/hubs/${hubId}`, owner)).now, null);
     const { scripts } = ok(await api.get(`/api/hubs/${hubId}/scripts`, owner));
     assert.ok((scripts as Json[]).some((s) => s.id === first.body.id));
     assert.equal(

@@ -4,6 +4,7 @@ import type { ScriptEventRow, ScriptRow } from '../hub.tables';
 import { HubLinks } from '../link/hub-links';
 import type { ScriptIdInput, ScriptListInput } from './script.input';
 import { ScriptDetailView, ScriptListView, ScriptView } from './script.view';
+import { ScriptSteps } from './script-steps.policy';
 
 // 스크립트 읽기 (H1 2026-12-17). 관리자와 Moda(작업 토큰)만. 끝 결과 본문은 서버 메모리에서 (10분)
 @Injectable()
@@ -39,7 +40,7 @@ export class ScriptQuery extends BaseQuery {
     const row = await this.rowOf(actor, req.scriptId);
     const events = await this.sql<ScriptEventRow[]>`
       SELECT * FROM hub.script_events WHERE script_id = ${row.id} ORDER BY seq`;
-    return new ScriptDetailView(this.viewOf(row), row, events);
+    return new ScriptDetailView(this.viewOf(row), row, events, new ScriptSteps(row, events));
   }
 
   /** 허브의 최근 스크립트 */

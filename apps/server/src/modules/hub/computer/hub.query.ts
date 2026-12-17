@@ -1,7 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseQuery, Database, Forbidden, NotFound } from '../../platform';
-import type { GrantRow, HubRow } from '../hub.tables';
+import type { GrantRow, HubRow, ScriptRow } from '../hub.tables';
 import { HubLinks } from '../link/hub-links';
+import { Script } from '../script/script';
 import type { HubGateRows } from '../script/script-gate.policy';
 import { HubListView, HubView } from './hub.view';
 
@@ -21,14 +22,16 @@ export class HubQuery extends BaseQuery {
     const rows = await this.sql<HubRow[]>`
       SELECT * FROM hub.hubs WHERE space_id = ${actor.requireSpace()}
       ORDER BY last_seen_at DESC NULLS LAST, id DESC`;
-    const grants = await this.liveGrants(rows.map((r) => r.id));
-    return new HubListView(rows.map((r) => this.viewOf(r, grants)));
+    const ids = rows.map((r) => r.id);
+    const [grants, now] = await Promise.all([this.liveGrants(ids), this.nowOf(ids)]);
+    return new HubListView(rows.map((r) => this.viewOf(r, grants, now)));
   }
 
   /** 허브 하나. 허브 앱은 자기 허브만 */
   async one(actor: Actor, hubId: string): Promise<HubView> {
     const row = await this.rowOf(actor, hubId);
-    return this.viewOf(row, await this.liveGrants([row.id]));
+    const [grants, now] = await Promise.all([this.liveGrants([row.id]), this.nowOf([row.id])]);
+    return this.viewOf(row, grants, now);
   }
 
   /** 맡기기 전에 볼 허브와 살아 있는 권한 (ScriptService) */
@@ -53,11 +56,21 @@ export class HubQuery extends BaseQuery {
       ORDER BY hand, target, id`;
   }
 
-  private viewOf(row: HubRow, grants: readonly GrantRow[]): HubView {
+  /** 허브마다 끝나지 않은 가장 최근 스크립트 */
+  private nowOf(hubIds: readonly string[]): Promise<ScriptRow[]> {
+    if (hubIds.length === 0) return Promise.resolve([]);
+    return this.sql<ScriptRow[]>`
+      SELECT DISTINCT ON (hub_id) * FROM hub.scripts
+      WHERE hub_id = ANY(${[...hubIds]}::uuid[]) AND status = ANY(${[...Script.OPEN]}::text[])
+      ORDER BY hub_id, id DESC`;
+  }
+
+  private viewOf(row: HubRow, grants: readonly GrantRow[], now: readonly ScriptRow[]): HubView {
     return new HubView(
       row,
       grants.filter((g) => g.hub_id === row.id),
       this.links.online(row.id),
+      now.find((s) => s.hub_id === row.id) ?? null,
     );
   }
 }

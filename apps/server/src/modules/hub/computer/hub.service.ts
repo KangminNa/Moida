@@ -5,7 +5,7 @@ import { Hub } from './hub';
 import type { HelloInput, HubPauseInput, HubRenameInput, HubStateInput } from './hub.input';
 import { HubQuery } from './hub.query';
 import { HubRepository } from './hub.repository';
-import type { HubView } from './hub.view';
+import type { HubListView, HubView } from './hub.view';
 
 // 허브 쓰기 (H1 2026-12-17). hello · state는 허브 앱(프로필 hub의 기기)만, 이름은 관리자만,
 // 멈추기는 관리자(웹)나 그 허브 앱(그 컴퓨터의 사람). 멈춤 · 권한이 바뀌면 연결된 허브에 바로 알린다 (pushState)
@@ -54,6 +54,23 @@ export class HubService extends EntityService<Hub> {
       await this.ownHub(actor, req.hubId, (h) => h.pause(req.paused, new Date()));
     else await this.edit(actor, req.hubId, (h) => h.pause(req.paused, new Date()));
     return this.pushState(actor, req.hubId);
+  }
+
+  /** 모두 멈추기 (웹, 관리자만). 멈추지 않은 허브를 한 번에 멈추고 연결된 허브에 알린다. 다시 켜기는 하나씩 */
+  async pauseAll(actor: Actor): Promise<HubListView> {
+    actor.assertOwner();
+    const ids = await this.transaction(async (tx) => {
+      const hubs = this.store(tx);
+      const running = await hubs.lockRunning(actor.requireSpace());
+      const now = new Date();
+      for (const hub of running) {
+        hub.pause(true, now);
+        await hubs.save(hub);
+      }
+      return running.map((h) => h.id);
+    });
+    for (const id of ids) await this.pushState(actor, id);
+    return this.hubs.list(actor);
   }
 
   async rename(actor: Actor, req: HubRenameInput): Promise<HubView> {

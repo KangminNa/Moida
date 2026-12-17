@@ -1,7 +1,7 @@
 // 콘솔 메뉴. 메뉴 하나 = app/admin/<주소>/ 폴더 하나 + 여기 한 줄. 기능이 생길 때 더한다.
 // 독(DOCK)이 보는 화면들이고, Moda와의 대화가 처음 화면이다 (2026-12-07 대화 먼저, docs/작업장.md 19.10. K1(2026-12-06)에는 프로젝트).
 // 독은 화면 아래 가운데에 떠 있는 반투명 층이고 자리를 차지하지 않는다 (B2 2026-12-05).
-// 독은 대화 · 프로젝트 · 승인 · 파일 · 브라우저, 끝에 알림 · 설정. 보관함은 설정 나무에 있다.
+// 독은 대화 · 프로젝트 · 승인 · 파일 · 브라우저 · 컴퓨터(H1d 2026-12-17), 끝에 알림 · 설정. 보관함은 설정 나무에 있다.
 // 작업장 · Penpot · 캘린더 · 웹에서 찾기는 2026-12-16에 지웠다 (R1~R4).
 // Moida 2 S6 (2026-12-02, 콘솔 네 화면): 에이전트는 설정 칸의 첫 묶음으로 옮겼다. 주소는 그대로다.
 // 설정에는 바꾸는 것만 둔다 (2026-11-15 화면 정리). 콘솔 U1(2026-12-06)부터 다섯 묶음의 나무(SETTINGS_TREE)다.
@@ -17,6 +17,8 @@ const AGENTS_HREF = '/admin/agents';
 export const HOME_HREF = '/admin';
 /** 프로젝트 목록과 하나(/admin/projects/<id>). 2026-12-07부터 목록은 여기 (K1에는 /admin) */
 export const PROJECTS_HREF = '/admin/projects';
+/** 컴퓨터 (H1, 독 H1d 2026-12-17): 허브 앱을 깐 컴퓨터마다 지금 하는 일 · 권한 · 멈춤. ?hub=<id>로 하나를 고른다 */
+export const HUBS_HREF = '/admin/hubs';
 /** 브라우저 창 (B2-2, 콘솔 U4b): 서버 브라우저 화면 + 오른쪽 Moda 칸. K1에 독에서 뺐다가 U4에 다시 넣었다 */
 export const BROWSER_HREF = '/admin/browser';
 /** 파일 (D1, 2026-12-11): 폴더 나무 · 파일 · 버전 · 휴지통. 원본은 Moida(Postgres)다 */
@@ -99,6 +101,15 @@ export const DOCK: readonly {
     tabs: [],
     pages: [{ href: BROWSER_HREF, name: '브라우저' }],
   },
+  {
+    key: 'hubs',
+    href: HUBS_HREF,
+    name: '컴퓨터',
+    icon: 'device',
+    side: false,
+    tabs: [],
+    pages: [{ href: HUBS_HREF, name: '컴퓨터' }],
+  },
 ];
 
 /** 독 아래 묶음의 설정: 옆 칸이 설정 메뉴(MENU)다 */
@@ -143,7 +154,6 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
     items: [
       { href: AI_HREF, name: 'AI 계정', icon: 'key', hint: 'Claude Codex Gemini 구독 API 키' },
       { href: '/admin/external-tools', name: 'MCP', icon: 'plug', hint: 'MCP API 만든 도구' },
-      { href: '/admin/hubs', name: '컴퓨터', icon: 'device', hint: '허브 권한 멈춤 스크립트' },
     ],
   },
   { label: PACKAGE_GROUP, items: [] },

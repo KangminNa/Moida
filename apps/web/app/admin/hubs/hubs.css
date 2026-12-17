@@ -1,0 +1,149 @@
+/* 컴퓨터 화면 (H1d, 2026-12-17). 색 · 모서리는 globals.css의 토큰만. 두 칸 틀은 .split */
+
+.hubs .page-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.hub-list > li {
+  padding: 0;
+}
+
+.hub-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-radius: var(--radius);
+}
+
+.hub-row.on {
+  background: var(--raised);
+}
+
+.hub-row-main {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex: 1;
+  min-width: 0;
+  color: inherit;
+  text-decoration: none;
+}
+
+.hub-row-main small {
+  display: block;
+  overflow: hidden;
+  color: var(--faint);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* 점: 끊김은 테두리만, 연결은 칠한 회색, 일하는 중은 강조색이 숨쉰다 */
+.hub-dot {
+  flex: none;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--line-strong);
+}
+
+.hub-dot.on {
+  background: var(--muted);
+  box-shadow: none;
+}
+
+.hub-dot.work {
+  background: var(--accent);
+  box-shadow: none;
+  animation: hub-breathe 1.6s ease-in-out infinite;
+}
+
+@keyframes hub-breathe {
+  50% {
+    opacity: 0.45;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hub-dot.work {
+    animation: none;
+  }
+}
+
+.hub-detail h2 {
+  margin: 0;
+  font-size: 1.15rem;
+}
+
+.hub-detail h3 {
+  margin: 18px 0 6px;
+  font-size: 0.85rem;
+  color: var(--muted);
+}
+
+.hub-head {
+  justify-content: space-between;
+  margin-top: 18px;
+}
+
+.hub-head h3 {
+  margin: 0;
+}
+
+.hub-now {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding: 12px 14px;
+  border-radius: var(--radius);
+  background: var(--subtle);
+}
+
+.hub-steps {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 0.9rem;
+}
+
+.hub-steps li {
+  padding: 3px 0;
+}
+
+.hub-step.done {
+  color: var(--muted);
+}
+
+.hub-step.run {
+  font-weight: 600;
+}
+
+.hub-step.run span {
+  color: var(--accent);
+}
+
+.hub-step.fail span {
+  color: var(--danger);
+}
+
+.hub-grants > li {
+  padding: 8px 8px 8px 14px;
+}
+
+.hub-grants .item-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.hub-more {
+  margin-top: 16px;
+}
+
+.hub-more summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.85rem;
+  font-weight: 600;
+}

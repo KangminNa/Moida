@@ -79,6 +79,10 @@ export class HubGrant extends TableEntity<GrantRow, GrantNew> {
     return this.row.hub_id;
   }
 
+  get spaceId(): string {
+    return this.row.space_id;
+  }
+
   /** 같은 허브 · 손 · 대상인가 (주기에서 옛 권한을 거둘 때) */
   sameAs(other: HubGrant): boolean {
     return (

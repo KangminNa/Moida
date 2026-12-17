@@ -1,5 +1,8 @@
 import type { HubListView, HubView } from '../../../server/src/modules/hub/computer/hub.view';
-import type { ScriptListView } from '../../../server/src/modules/hub/script/script.view';
+import type {
+  ScriptDetailView,
+  ScriptListView,
+} from '../../../server/src/modules/hub/script/script.view';
 
 // 허브(hub)의 응답 모양 (H1, 2026-12-17): 서버 view에서 그대로 가져온다
 
@@ -8,3 +11,5 @@ export type HubList = ReturnType<HubListView['toJSON']>;
 export type HubGrant = Hub['grants'][number];
 export type HubScriptList = ReturnType<ScriptListView['toJSON']>;
 export type HubScript = HubScriptList['scripts'][number];
+export type HubScriptDetail = ReturnType<ScriptDetailView['toJSON']>;
+export type HubStep = HubScriptDetail['steps'][number];

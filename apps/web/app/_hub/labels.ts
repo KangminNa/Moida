@@ -1,4 +1,5 @@
-import type { HubGrant, HubScript } from './types';
+import { ago } from '../_lib/time-ago';
+import type { Hub, HubGrant, HubScript, HubStep } from './types';
 
 // 허브 값 → 화면 문구 (H1)
 
@@ -28,3 +29,20 @@ export const SCRIPT_STATUS_LABEL: Record<HubScript['status'], string> = {
   failed: '실패',
   stopped: '멈춤',
 };
+
+/** 단계 줄의 표시 */
+export const STEP_MARK: Record<HubStep['state'], string> = { run: '●', done: '✓', fail: '✕' };
+
+/** 목록 한 줄의 상태 (H1d): 끊김 · 멈춤 · 묻는 중 · 일하는 중 · 쉬는 중 */
+export function hubLine(hub: Hub): string {
+  if (!hub.online) return hub.lastSeenAt ? `끊김 · ${ago(hub.lastSeenAt)}` : '끊김';
+  if (hub.paused) return '멈춤';
+  if (hub.now?.status === 'escalated') return `Moda에게 묻는 중 · ${hub.now.goal}`;
+  if (hub.now) return `일하는 중 · ${hub.now.goal}`;
+  return hub.lastSeenAt ? `쉬는 중 · ${ago(hub.lastSeenAt)}` : '쉬는 중';
+}
+
+/** 권한 한 줄: "브라우저 · github.com" */
+export function grantLabel(g: HubGrant): string {
+  return `${HAND_LABEL[g.hand]} · ${g.target || '전체'}`;
+}

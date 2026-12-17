@@ -113,7 +113,7 @@ export class ScriptRun {
     const step = this.steps[i];
     if (!step) return;
     this.live();
-    this.deps.emit('step.start', { step: i, kind: step.kind });
+    this.deps.emit('step.start', { step: i, kind: step.kind, label: StepLabel.of(step) });
     const started = Date.now();
     try {
       if (step.kind === 'exact') await this.exact(i, step);

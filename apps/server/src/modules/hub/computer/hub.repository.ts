@@ -1,4 +1,4 @@
-import { TableRepository } from '../../platform';
+import { ChangeSignal, TableRepository } from '../../platform';
 import { hubs } from '../hub.schema';
 import type { HubRow } from '../hub.tables';
 import { Hub } from './hub';
@@ -17,5 +17,15 @@ export class HubRepository extends TableRepository<HubRow, Hub> {
     const [row] = await this.sql<HubRow[]>`
       SELECT * FROM hub.hubs WHERE space_id = ${spaceId} AND device_id = ${deviceId} FOR UPDATE`;
     return row ? Hub.restore(row) : null;
+  }
+
+  /** 멈추지 않은 허브 모두 (잠근다, 모두 멈추기) */
+  async lockRunning(spaceId: string): Promise<Hub[]> {
+    return this.find({ space_id: spaceId, paused: false }, { order: ['id'], lock: true });
+  }
+
+  /** 연결 · 멈춤 · 이름 · 빠른 모델이 바뀌었다: 웹에 알린다 */
+  protected override async saveParts(hub: Hub): Promise<void> {
+    await ChangeSignal.send(this.sql, [new ChangeSignal(hub.spaceId, Hub.SIGNAL, hub.id)]);
   }
 }

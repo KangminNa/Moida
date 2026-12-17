@@ -1,4 +1,5 @@
-import { TableRepository } from '../../platform';
+import { ChangeSignal, TableRepository } from '../../platform';
+import { Hub } from '../computer/hub';
 import { grants } from '../hub.schema';
 import type { GrantRow } from '../hub.tables';
 import { HubGrant } from './hub-grant';
@@ -17,5 +18,10 @@ export class HubGrantRepository extends TableRepository<GrantRow, HubGrant> {
     const rows = await this.sql<GrantRow[]>`
       SELECT * FROM hub.grants WHERE hub_id = ${grant.hubId} AND revoked_at IS NULL FOR UPDATE`;
     return rows.map((r) => HubGrant.restore(r)).filter((g) => g.sameAs(grant));
+  }
+
+  /** 주기 · 거두기 · 끄기 · 다시 켜기: 웹에 알린다 */
+  protected override async saveParts(grant: HubGrant): Promise<void> {
+    await ChangeSignal.send(this.sql, [new ChangeSignal(grant.spaceId, Hub.SIGNAL, grant.hubId)]);
   }
 }

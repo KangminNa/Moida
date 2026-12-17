@@ -1,30 +1,19 @@
 'use client';
 
-import { useEffect } from 'react';
 import { SCRIPT_STATUS_LABEL } from '../../_hub/labels';
-import type { HubScript, HubScriptList } from '../../_hub/types';
+import { useHubScripts } from '../../_hub/live';
+import type { HubScript } from '../../_hub/types';
 import { api } from '../../_lib/client-api';
 import { ago } from '../../_lib/time-ago';
 import type { Action } from '../../_lib/use-action';
-import { useLiveValue } from '../../_lib/use-live';
 
-/** 스크립트에는 변경 신호가 없다. 이 간격으로 다시 읽는다 */
-const REREAD_MS = 10_000;
 /** 아직 도는 상태 (멈출 수 있다) */
 const LIVE: readonly HubScript['status'][] = ['sent', 'running', 'escalated'];
 
 /** 허브 하나의 최근 스크립트: 목표 · 상태 · 요약 · 빠른 모델을 쓴 횟수, 도는 것은 멈추기 */
 export function HubScripts({ hubId, action }: { hubId: string; action: Action }) {
-  const scripts = useLiveValue(
-    `hub-scripts:${hubId}`,
-    () => api<HubScriptList>('GET', `/api/hubs/${hubId}/scripts`),
-    null,
-  );
+  const scripts = useHubScripts(hubId);
   const { reload } = scripts;
-  useEffect(() => {
-    const timer = setInterval(() => void reload(), REREAD_MS);
-    return () => clearInterval(timer);
-  }, [reload]);
 
   const stop = (s: HubScript) => {
     if (!window.confirm(`"${s.goal}"를 멈출까요? 하던 단계에서 멈추고 다시 이어지지 않아요`))

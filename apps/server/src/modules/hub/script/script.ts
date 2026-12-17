@@ -62,6 +62,10 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
     return this.row.hub_id;
   }
 
+  get spaceId(): string {
+    return this.row.space_id;
+  }
+
   belongsTo(hubId: string): boolean {
     return this.row.hub_id === hubId;
   }
