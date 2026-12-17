@@ -1,0 +1,21 @@
+[package]
+name = "moida-hub"
+version = "0.1.0"
+description = "Moida 허브 앱 껍데기: 트레이 O.D · 창 하나 · core(Node) 띄우기 (docs/허브.md 8h장)"
+edition = "2021"
+license = "AGPL-3.0-only"
+publish = false
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon", "image-png"] }
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+serde_json = "1"
+
+[profile.release]
+codegen-units = 1
+lto = true
+strip = true

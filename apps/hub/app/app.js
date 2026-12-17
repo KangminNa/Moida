@@ -34,6 +34,9 @@ const state = {
   confirms: new Map(),
   tab: '지금',
   tick: null,
+  /** core의 로그인 상태 (H1b): needed · waiting · done */
+  login: null,
+  site: '',
 };
 
 /** 요소 만들기: 속성(on* 함수는 이벤트)과 자식(글 · 요소) */
@@ -43,6 +46,7 @@ function h(tag, attrs, ...kids) {
     if (v === null || v === undefined || v === false) continue;
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (k === 'class') el.className = v;
+    else if (k === 'style') el.style.cssText = v;
     else el.setAttribute(k, v === true ? '' : String(v));
   }
   for (const kid of kids.flat())
@@ -87,8 +91,9 @@ const send = connect();
 function connect() {
   const tauri = window.__TAURI__;
   if (tauri?.event && tauri?.core) {
-    tauri.event.listen('hub', (e) => take(String(e.payload)));
-    return (msg) => tauri.core.invoke('hub_send', { line: JSON.stringify(msg) });
+    const send = (msg) => tauri.core.invoke('hub_send', { line: JSON.stringify(msg) });
+    tauri.event.listen('hub', (e) => take(String(e.payload))).then(() => send({ type: 'hello' }));
+    return send;
   }
   const token = new URLSearchParams(location.hash.slice(1)).get('t') ?? '';
   const events = new EventSource(`/events?t=${encodeURIComponent(token)}`);
@@ -114,12 +119,73 @@ function take(line) {
   if (msg.type === 'today') state.today = Array.isArray(msg.items) ? msg.items : [];
   if (msg.type === 'confirm') state.confirms.set(msg.id, msg);
   if (msg.type === 'confirmDone') state.confirms.delete(msg.id);
+  if (msg.type === 'login') state.login = msg;
   render();
 }
 
+/** 바깥 주소는 시스템 브라우저로 (앱 껍데기에서는 Rust가 http(s)만 연다) */
+function openUrl(url) {
+  if (typeof url !== 'string' || !/^https?:\/\//.test(url)) return;
+  const tauri = window.__TAURI__;
+  if (tauri?.core) tauri.core.invoke('hub_open', { url });
+  else window.open(url, '_blank', 'noopener');
+}
 function openWeb() {
-  const web = state.status?.web;
-  if (typeof web === 'string' && /^https?:\/\//.test(web)) window.open(web, '_blank', 'noopener');
+  openUrl(state.status?.web);
+}
+
+/** 로그인 칸 (H1b): 블로그 주소를 넣으면 core가 시스템 브라우저로 승인을 받는다 */
+function loginView() {
+  const l = state.login;
+  const waiting = l?.state === 'waiting';
+  const input = h('input', {
+    class: 'field',
+    type: 'url',
+    placeholder: 'https://내 블로그 주소',
+    value: state.site || l?.site || '',
+    disabled: waiting,
+    'aria-label': '블로그 주소',
+    oninput: (e) => {
+      state.site = e.target.value;
+    },
+  });
+  const go = (e) => {
+    e.preventDefault();
+    let site = (state.site || input.value).trim();
+    if (site && !/^https?:\/\//.test(site)) site = `https://${site}`;
+    if (!/^https?:\/\/[^\s]+$/.test(site) || site.length > 300) return;
+    state.site = site;
+    send({ type: 'login', site });
+  };
+  return [
+    h(
+      'form',
+      { class: 'body login', onsubmit: go },
+      h(
+        'div',
+        { class: 'card' },
+        h('div', { class: 'h2' }, waiting ? '브라우저에서 승인 기다리는 중' : '블로그에 연결'),
+        h(
+          'div',
+          { class: 'note' },
+          waiting
+            ? '열린 브라우저에서 이 컴퓨터를 허브로 승인해 주세요'
+            : '블로그 주소를 넣으면 브라우저가 열려요',
+        ),
+        input,
+        l?.error ? h('div', { class: 'note bad' }, l.error) : null,
+      ),
+    ),
+    h(
+      'div',
+      { class: 'ft' },
+      h(
+        'button',
+        { class: 'btn accent', type: 'button', disabled: waiting, onclick: go },
+        waiting ? '기다리는 중…' : '로그인',
+      ),
+    ),
+  ];
 }
 
 const two = (n) => String(n).padStart(2, '0');
@@ -139,7 +205,8 @@ function header(confirm) {
   const busy = Boolean(state.run || confirm);
   let dot = 'ok';
   let line = '연결됨 · 쉬는 중';
-  if (!s?.connected)
+  if (state.login && state.login.state !== 'done') [dot, line] = ['', '로그인 전'];
+  else if (!s?.connected)
     [dot, line] = s?.refused === 'login' ? ['bad', '다시 로그인 필요'] : ['', '연결 중…'];
   else if (confirm) [dot, line] = ['on', '확인 기다리는 중'];
   else if (s.paused) [dot, line] = ['', '멈춤'];
@@ -425,6 +492,11 @@ function grantsView() {
         icon('out', 15),
         '웹에서 권한 주기',
       ),
+      h(
+        'button',
+        { class: 'btn soft', type: 'button', onclick: () => send({ type: 'logout' }) },
+        '로그아웃',
+      ),
     ),
   ];
 }
@@ -435,7 +507,9 @@ function render() {
   const tabs = ['지금', '권한'];
   state.tick = null;
   const kids = [header(confirm)];
-  if (confirm) kids.push(...confirmView(confirm));
+  const out = (state.login && state.login.state !== 'done') || state.status?.refused === 'login';
+  if (out) kids.push(...loginView());
+  else if (confirm) kids.push(...confirmView(confirm));
   else {
     kids.push(
       h(

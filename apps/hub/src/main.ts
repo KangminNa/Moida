@@ -1,5 +1,6 @@
 import { homedir, hostname } from 'node:os';
 import { join } from 'node:path';
+import pkg from '../package.json';
 import { AppBridge, type AppCommands } from './app-bridge';
 import { AppPreview } from './app-preview';
 import { BrowserHand } from './browser/browser-hand';
@@ -13,9 +14,10 @@ import { ClaudeL2, type L2, NO_L2 } from './l2';
 import { RunBoard } from './run-board';
 import { ShellHand } from './shell/shell-hand';
 
-// 허브 core의 시작점. 허브 앱(Tauri)이 옆 프로세스로 띄운다.
-//   login <블로그 주소>: 브라우저로 허브 기기를 승인받아 열쇠 파일에 둔다 (scope hub)
-//   (인자 없음): 열쇠 파일로 서버에 붙는다. 앱 화면과는 표준 입출력으로 (AppBridge)
+// 허브 core의 시작점. 허브 앱(Tauri, apps/hub/tauri)이 옆 프로세스로 띄운다 (H1b).
+//   login <블로그 주소>: 브라우저로 허브 기기를 승인받아 열쇠 파일에 둔다 (scope hub, 터미널용)
+//   (인자 없음): 열쇠 파일로 서버에 붙는다. 앱 화면과는 표준 입출력으로 (AppBridge).
+//     열쇠가 없으면 꺼지지 않고 앱 화면의 로그인(login{site})을 기다린다
 //   preview: 위와 같이 붙고, 앱 화면을 127.0.0.1의 개발용 서버로 연다 (Tauri 없이, AppPreview)
 // 환경 변수: MOIDA_HUB_HOME (열쇠 파일의 폴더, 기본 ~/.moida) · MOIDA_HUB_NAME (없으면 컴퓨터 이름)
 //   MOIDA_HUB_L2 (claude 모델 이름, 기본 haiku, off면 L2 없이 exact 단계만)
@@ -51,17 +53,12 @@ if (process.argv[2] === 'login') {
 }
 
 function run(preview: boolean): void {
-  const saved = login.read();
-  const server = process.env.MOIDA_HUB_SERVER ?? saved?.site;
-  const token = process.env.MOIDA_HUB_TOKEN ?? (saved ? () => login.token() : undefined);
-  if (!server || !token) {
-    console.error('허브 로그인이 없어요. 먼저 login <블로그 주소>');
-    process.exit(2);
-  }
   const pick = BrowserSession.find();
   const browser = pick ? new BrowserSession(pick) : null;
   const model = process.env.MOIDA_HUB_L2 ?? 'haiku';
   let link: HubLink | null = null;
+  let server: string | null = null;
+  let loggingIn = false;
   const undo = new FileUndo();
   void undo.prune();
   const hands = new Hands([
@@ -71,7 +68,7 @@ function run(preview: boolean): void {
   ]);
   const bridge = new AppBridge({
     thumb: () => hands.thumb(),
-    web: (hubId) => `${server.replace(/\/+$/, '')}/admin/hubs?hub=${hubId}`,
+    web: (hubId) => `${(server ?? '').replace(/\/+$/, '')}/admin/hubs?hub=${hubId}`,
   });
   const board = new RunBoard({
     thumb: () => hands.thumb(),
@@ -82,21 +79,23 @@ function run(preview: boolean): void {
 
   const os =
     process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux';
-  link = new HubLink({
-    server,
-    token,
-    identity: {
-      name,
-      os,
-      arch: process.arch,
-      appVersion: '0.1.0',
-    },
-    hands,
-    l2,
-    confirm: bridge,
-    onStatus: (status) => bridge.status(status),
-    observer: board,
-  });
+  /** 블로그에 붙는다 (열쇠 파일이나 개발용 토큰으로) */
+  const start = (site: string, token: string | (() => Promise<string>)): void => {
+    link?.close();
+    server = site;
+    link = new HubLink({
+      server: site,
+      token,
+      identity: { name, os, arch: process.arch, appVersion: pkg.version },
+      hands,
+      l2,
+      confirm: bridge,
+      onStatus: (status) => bridge.status(status),
+      observer: board,
+    });
+    bridge.login('done', site);
+    link.connect();
+  };
   const commands: AppCommands = {
     pause: (paused) => link?.pause(paused),
     grantOff: (grantId) => link?.grantOff(grantId),
@@ -108,6 +107,27 @@ function run(preview: boolean): void {
       if (l2 instanceof ClaudeL2) l2.stop();
       setTimeout(() => process.exit(0), 200);
     },
+    login: (site) => {
+      if (loggingIn) return;
+      loggingIn = true;
+      bridge.login('waiting', site);
+      login
+        .login(site, name, (line) => console.error(line))
+        .then(
+          (c) => start(c.site, () => login.token()),
+          (error: Error) => bridge.login('needed', null, error.message),
+        )
+        .finally(() => {
+          loggingIn = false;
+        });
+    },
+    logout: () => {
+      link?.close();
+      link = null;
+      server = null;
+      login.forget();
+      bridge.login('needed');
+    },
   };
   if (preview) {
     const app = new AppPreview(bridge, commands);
@@ -117,5 +137,10 @@ function run(preview: boolean): void {
   } else {
     bridge.stdio(process.stdin, process.stdout, commands);
   }
-  link.connect();
+  const saved = login.read();
+  const devServer = process.env.MOIDA_HUB_SERVER;
+  const devToken = process.env.MOIDA_HUB_TOKEN;
+  if (devServer && devToken) start(devServer, devToken);
+  else if (saved) start(saved.site, () => login.token());
+  else bridge.login('needed');
 }

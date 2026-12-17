@@ -6,8 +6,9 @@ import type { RunView, TodayItem } from './run-board';
 
 // 앱 화면(apps/hub/app)과 core 사이 (docs/허브.md 8d장). 메시지는 JSON 한 줄씩이고 통로는 둘이다:
 // 배포판은 Tauri가 core를 옆 프로세스로 띄워 표준 입출력으로, 개발은 `preview`가 127.0.0.1의 작은 서버로 (AppPreview).
-//   core → 앱: status · grants · run · today · confirm · confirmDone
-//   앱 → core: confirm{id, ok} · pause{paused} · grantOff{grantId} · stop{scriptId} · watch{open} · quit
+//   core → 앱: status · grants · run · today · confirm · confirmDone · login{state, site, error}
+//   앱 → core: confirm{id, ok} · pause{paused} · grantOff{grantId} · stop{scriptId} · watch{open} · quit · login{site} · logout
+// 로그인(H1b): 열쇠가 없으면 core는 꺼지지 않고 login{state: 'needed'}로 기다린다. 앱이 login{site}를 보내면 브라우저로 승인받는다
 // 확인은 그 컴퓨터 화면에서 사람이 누른 것만 받는다. 답이 없으면 시간이 지나 막는다 (원칙 7)
 
 export interface AppCommands {
@@ -16,7 +17,14 @@ export interface AppCommands {
   stop(scriptId: string): void;
   watch(open: boolean): void;
   quit(): void;
+  /** 블로그 주소로 로그인 (브라우저로 승인, H1b) */
+  login(site: string): void;
+  /** 열쇠를 지우고 로그인 전으로 */
+  logout(): void;
 }
+
+/** 로그인 상태: 열쇠 없음 · 브라우저에서 승인 기다림 · 붙음 */
+export type LoginState = 'needed' | 'waiting' | 'done';
 
 export interface AppBridgeOptions {
   /** 확인 창에 실을 지금 화면 (Hands.thumb) */
@@ -40,16 +48,24 @@ export class AppBridge implements Confirm {
 
   /** 화면 하나를 붙인다: 지금 상태를 먼저 보내고 그 뒤로 바뀌는 것을. 돌려준 함수로 뗀다 */
   attach(sink: Sink): () => void {
-    for (const msg of this.latest.values()) sink(AppBridge.line(msg));
-    for (const { msg } of this.open.values()) sink(AppBridge.line(msg));
+    this.replay(sink);
     this.sinks.add(sink);
     return () => this.sinks.delete(sink);
   }
 
-  /** 표준 입출력 통로 (Tauri) */
+  /** 표준 입출력 통로 (Tauri). 앱 화면은 새로 그려질 때마다 hello를 보내 지금 상태를 다시 받는다 (H1b) */
   stdio(input: NodeJS.ReadableStream, output: NodeJS.WritableStream, commands: AppCommands): void {
-    this.attach((line) => output.write(line));
-    createInterface({ input }).on('line', (line) => this.receive(line, commands));
+    const sink: Sink = (line) => output.write(line);
+    this.attach(sink);
+    createInterface({ input }).on('line', (line) => {
+      if (line.trim() === '{"type":"hello"}') this.replay(sink);
+      else this.receive(line, commands);
+    });
+  }
+
+  private replay(sink: Sink): void {
+    for (const msg of this.latest.values()) sink(AppBridge.line(msg));
+    for (const { msg } of this.open.values()) sink(AppBridge.line(msg));
   }
 
   status(s: HubStatus): void {
@@ -66,6 +82,11 @@ export class AppBridge implements Confirm {
       hands: s.hands.map((hand) => ({ hand, on: on(hand) })),
     });
     this.post({ type: 'grants', grants: s.grants.map((g) => ({ ...g })) });
+  }
+
+  /** 로그인 상태 (H1b). site는 붙은 블로그, error는 막 실패한 까닭 한 줄 */
+  login(state: LoginState, site: string | null = null, error: string | null = null): void {
+    this.post({ type: 'login', state, site, error: error?.slice(0, 200) ?? null });
   }
 
   run(run: RunView | null): void {
@@ -125,12 +146,16 @@ export class AppBridge implements Confirm {
     const scriptId = str('scriptId');
     const paused = bool('paused');
     const open = bool('open');
+    const site = str('site');
     if (msg.type === 'confirm' && id) this.settle(id, msg.ok === true);
     if (msg.type === 'pause' && paused !== null) commands.pause(paused);
     if (msg.type === 'grantOff' && grantId) commands.grantOff(grantId);
     if (msg.type === 'stop' && scriptId) commands.stop(scriptId);
     if (msg.type === 'watch' && open !== null) commands.watch(open);
     if (msg.type === 'quit') commands.quit();
+    if (msg.type === 'login' && site && /^https?:\/\//.test(site) && site.length <= 300)
+      commands.login(site);
+    if (msg.type === 'logout') commands.logout();
   }
 
   private settle(id: string, ok: ConfirmAnswer): void {

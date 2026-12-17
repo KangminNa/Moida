@@ -10,7 +10,7 @@ DB는 [docs/테이블설계.md](docs/테이블설계.md), 서버 코드 구조�
 
 **Moida는 서버가 컨트롤 센터, 각 컴퓨터에 설치한 Moida 앱이 허브다 (2026-12-16).** 생각(AI)은 서버의 Claude CLI(Moda)에서만 한다. 내 세션(옛 Claude Code · Codex 세션과 Moda의 세션)은 서버에 원본으로 모이고 Moda가 필요한 만큼 당겨 쓴다. 허브는 AI 없이 손(파일 · 셸 · 브라우저 · 데스크톱)만 갖고, 사람이 웹에서 컴퓨터마다 권한을 준다. Moda는 서버와 `moida` CLI로 이야기하고 MCP는 셸 없는 앱 · 확장에 남긴다. 가져오기는 Moida 안 → 공식 연결(API · MCP · CLI) → 서버 브라우저 → 허브의 파일 · 셸 → 허브의 브라우저 → 허브의 데스크톱 차례다. 붙이고 켜는 일 · 돈 · 머지는 사람이다 (원칙 7).
 
-단계 계획(기획서 10장) 1~7단계와 그 뒤의 2차 · Moida 2~4를 만들었다. 단계마다의 기록은 [docs/지나온단계.md](docs/지나온단계.md)에 있다. 새 방향에 맞춰 쓰지 않을 것을 지웠다 (R0~R6, 기획서 결정 2026-12-16). S1 세션 모으기(S1a~S1f, 설정 › 에이전트 › 세션)를 만들었다. 다음은 H1 허브 앱 → H2 브라우저 손 → H3 파일 · 셸 손 → H4 데스크톱 손(Windows · macOS 앱 조작) → H5 Android 허브 → C1 context로 일하기. 세 허브는 H1에서 정하는 공통 명령 약속을 쓴다 (기획서 결정 2026-12-16).
+단계 계획(기획서 10장) 1~7단계와 그 뒤의 2차 · Moida 2~4를 만들었다. 단계마다의 기록은 [docs/지나온단계.md](docs/지나온단계.md)에 있다. 새 방향에 맞춰 쓰지 않을 것을 지웠다 (R0~R6, 기획서 결정 2026-12-16). S1 세션 모으기(S1a~S1f, 설정 › 에이전트 › 세션)를 만들었다. 허브 H1(연결) · H1b(설치 앱 · 릴리스) · H1c(앱 화면) · H1d(웹 컴퓨터 화면) · H2(브라우저 손) · H3(파일 · 셸 손) · H3c(자동 규칙)를 만들었다 (docs/허브.md). 다음은 H3b 올리기 · 내려받기 → H4 데스크톱 손(Windows · macOS 앱 조작) → H5 Android 허브 → C1 context로 일하기. 세 허브는 H1에서 정하는 공통 명령 약속을 쓴다 (기획서 결정 2026-12-16).
 
 - **대화가 첫 화면이다.** 콘솔에서 Moda 에이전트와 대화한다. 에이전트는 Moda 하나다(2026-12-14): Moda가 `set_plan`으로 계획을 세우고 `split`으로 자기 자신을 여럿 띄워 코드(GitHub PR) · 브라우저 작업을 나란히 한다. 사람은 결과를 승인만 한다.
 - 대화의 결과는 검토 루프(기계 검사 → 검토 점수 → Moda 판단, 기본 3회차)를 거친다. 사람에게는 마지막 회차의 답 · 결과물만 보인다.
@@ -30,6 +30,7 @@ apps/server/   NestJS. src/modules/<모듈>/ (platform · account · vault · ta
 apps/web/      Next.js (App Router). app/(blog)/ 공개 화면, app/admin/<메뉴>/ 콘솔, app/_task/ 작업·결재·에이전트 공용
 apps/runner/   러너. 서버에서 일을 빌려 AI CLI로 처리한다. MCP로만 서버와 이야기하고 DB에 닿지 않는다 (서버 러너의 첫 연결만 REST)
 apps/egress/   나가는 프록시. 코드 러너 칸은 허용 목록(egress/allow.txt)의 호스트로만 HTTPS 터널을 연다 (docs/코드작업.md)
+apps/hub/      허브 앱. src/ core(TypeScript, 서버와 웹소켓 하나 protocol.v1) · app/ 화면 · tauri/ 앱 껍데기(Rust Tauri 2). 릴리스는 태그 hub-v<판> (docs/허브.md 8h장)
 apps/extension/ 브라우저 확장 (Chrome MV3, 번들러 없음). 페이지 보관 · 맡기기 · 결재 배지. OAuth scope=extension으로 연결하고 MCP로만 서버와 이야기한다
 db/            DB 이미지(Postgres 17 + pgvector + pg_bigm)와 SQL 마이그레이션(dbmate)
 packages/cli/  연결 명령 moida connect · status (스킬 넣기 + MCP 등록 + 로그인 + 소식 훅) · 세션 조사 moida session survey · 세션 옮기기 moida session push. 배포 전에는 pnpm moida

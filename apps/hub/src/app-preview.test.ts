@@ -18,6 +18,8 @@ const commands: AppCommands = {
   stop: (id) => log.push(`stop:${id}`),
   watch: (open) => log.push(`watch:${open}`),
   quit: () => log.push('quit'),
+  login: (site) => log.push(`login:${site}`),
+  logout: () => log.push('logout'),
 };
 const GRANT = '0193e000-0000-7000-8000-0000000000a1';
 const STATUS: HubStatus = {
