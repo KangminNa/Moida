@@ -50,6 +50,7 @@ impl Uia {
                 UIA_IsEnabledPropertyId,
                 UIA_HasKeyboardFocusPropertyId,
                 UIA_IsOffscreenPropertyId,
+                UIA_NativeWindowHandlePropertyId,
                 UIA_AutomationIdPropertyId,
                 UIA_HelpTextPropertyId,
                 UIA_ValueValuePropertyId,
@@ -83,9 +84,10 @@ impl Uia {
         let root =
             unsafe { self.auto.ElementFromHandleBuildCache(hwnd, &self.cache) }.map_err(fail)?;
         let mut walk = Walk::new(max, &self.walker, &self.cache);
+        walk.apart = window::popups(hwnd).into_iter().take(POPUPS).collect();
         walk.visit(&root, 0);
         walk.popup = true;
-        for popup in window::popups(hwnd).into_iter().take(POPUPS) {
+        for popup in walk.apart.clone() {
             if let Ok(root) = unsafe { self.auto.ElementFromHandleBuildCache(popup, &self.cache) } {
                 walk.visit(&root, 0);
             }

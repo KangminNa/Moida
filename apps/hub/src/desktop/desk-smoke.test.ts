@@ -81,7 +81,8 @@ test('진짜 창: 열기 · 나무 · 글 · 키 · 찍기', { skip: !ON, timeou
   await run('type', { text: 'second line' });
   const again = await run('read');
   console.log('read', JSON.stringify(again.text));
-  assert.ok(String(again.text).includes('second line'));
+  // macOS 앱은 문장의 첫 글자를 스스로 대문자로 고치기도 한다 (자동 고침은 앱의 일)
+  assert.ok(String(again.text).toLowerCase().includes('second line'));
   assert.ok(!String(again.text).includes(LINE), '모두 고르기가 듣지 않았어요');
 
   const shot = await run('shot').catch(
@@ -106,6 +107,10 @@ test('진짜 창: 열기 · 나무 · 글 · 키 · 찍기', { skip: !ON, timeou
   console.log(open);
   const floating = open.split('(떠 있는 메뉴)')[1] ?? '';
   assert.match(floating, /- menuitem "/, '열린 메뉴의 항목이 보이지 않아요');
+  if (process.platform === 'win32') {
+    // UIA는 열린 메뉴를 창의 나무 안에도 넣는다: 떠 있는 메뉴 아래에 한 번만 나와야 한다
+    assert.equal(open.match(/- menuitem "Exit"/g)?.length, 1, '메뉴가 두 번 나왔어요');
+  }
   const closed = await run('key', { key: 'escape' });
   console.log('escape', JSON.stringify(closed));
   assert.equal(closed.changed, true, '메뉴를 닫았는데 화면이 그대로래요');

@@ -7,6 +7,7 @@ use std::collections::HashMap;
 use std::time::{Duration, Instant};
 
 use serde_json::{json, Value};
+use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::SAFEARRAY;
 use windows::Win32::System::Ole::{
     SafeArrayDestroy, SafeArrayGetElement, SafeArrayGetLBound, SafeArrayGetUBound,
@@ -27,6 +28,8 @@ pub(super) struct Walk<'a> {
     pub cut: bool,
     /** 지금 걷는 것이 창 밖에 떠 있는 메뉴 · 목록인가 */
     pub popup: bool,
+    /** 따로 걷는 떠 있는 창들: 창의 나무 안에서 다시 만나면 건너뛴다 (메뉴가 두 번 나오지 않게) */
+    pub apart: Vec<HWND>,
     max: usize,
     deadline: Instant,
     walker: &'a IUIAutomationTreeWalker,
@@ -44,6 +47,7 @@ impl<'a> Walk<'a> {
             refs: HashMap::new(),
             cut: false,
             popup: false,
+            apart: Vec::new(),
             max,
             deadline: Instant::now() + WALK_MAX,
             walker,
@@ -59,6 +63,12 @@ impl<'a> Walk<'a> {
         unsafe {
             if depth > 0 && el.CachedIsOffscreen().map(|b| b.as_bool()).unwrap_or(false) {
                 return;
+            }
+            if depth > 0 && !self.popup && !self.apart.is_empty() {
+                let own = el.CachedNativeWindowHandle().unwrap_or_default();
+                if self.apart.contains(&own) {
+                    return;
+                }
             }
             let role = role_of(el.CachedControlType().map(|t| t.0).unwrap_or(0));
             let secure = el.CachedIsPassword().map(|b| b.as_bool()).unwrap_or(false);
