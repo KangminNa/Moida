@@ -143,6 +143,7 @@ export const SETTINGS_TREE: readonly SettingsGroup[] = [
     items: [
       { href: AI_HREF, name: 'AI 계정', icon: 'key', hint: 'Claude Codex Gemini 구독 API 키' },
       { href: '/admin/external-tools', name: 'MCP', icon: 'plug', hint: 'MCP API 만든 도구' },
+      { href: '/admin/hubs', name: '컴퓨터', icon: 'device', hint: '허브 권한 멈춤 스크립트' },
     ],
   },
   { label: PACKAGE_GROUP, items: [] },

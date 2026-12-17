@@ -1,0 +1,100 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, statSync } from 'node:fs';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { HubLogin, LoginError } from './hub-login';
+
+// 허브 로그인: 가짜 블로그(OAuth)로 등록 → 승인 → 토큰 → 새로 받기를 본다
+
+let server: Server;
+let site = '';
+/** 가짜 블로그가 줄 권한 (옛 서버를 흉내 내려면 바꾼다) */
+let scope = 'hub sessions';
+let refreshCount = 0;
+let refreshRefused = false;
+
+before(async () => {
+  server = createServer(async (req, res) => {
+    const url = new URL(req.url ?? '/', site);
+    let body = '';
+    for await (const chunk of req) body += chunk;
+    const reply = (status: number, value: object) => {
+      res.writeHead(status, { 'content-type': 'application/json' });
+      res.end(JSON.stringify(value));
+    };
+    if (url.pathname === '/.well-known/oauth-authorization-server')
+      return reply(200, {
+        issuer: site,
+        registration_endpoint: `${site}/oauth/register`,
+        authorization_endpoint: `${site}/oauth/authorize`,
+        token_endpoint: `${site}/oauth/token`,
+      });
+    if (url.pathname === '/oauth/register') return reply(201, { client_id: 'client-1' });
+    if (url.pathname === '/oauth/authorize') {
+      assert.equal(url.searchParams.get('scope'), 'hub');
+      const back = new URL(url.searchParams.get('redirect_uri') ?? '');
+      back.searchParams.set('code', 'code-1');
+      back.searchParams.set('state', url.searchParams.get('state') ?? '');
+      res.writeHead(302, { location: back.toString() }).end();
+      return;
+    }
+    if (url.pathname === '/oauth/token') {
+      const form = new URLSearchParams(body);
+      if (form.get('grant_type') === 'authorization_code')
+        return reply(200, { access_token: 'a1', refresh_token: 'r1', expires_in: 3600, scope });
+      if (refreshRefused) return reply(400, { error: 'invalid_grant' });
+      refreshCount++;
+      assert.equal(form.get('refresh_token'), 'r1');
+      return reply(200, { access_token: `a${refreshCount + 1}`, expires_in: 3600, scope });
+    }
+    res.writeHead(404).end();
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  site = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+});
+
+after(() => server.close());
+
+/** 브라우저 대신: 승인 주소를 열면 돌아갈 주소까지 따라간다 */
+const browser = (url: string) => void fetch(url);
+
+test('로그인하면 열쇠를 0600 파일에 두고, 끝나 가면 새로 받는다', async () => {
+  const file = join(mkdtempSync(join(tmpdir(), 'hub-login-')), 'hub.json');
+  const login = new HubLogin(file, browser, 5000);
+  const said: string[] = [];
+  const credential = await login.login(site, '내 맥', (line) => said.push(line));
+  assert.equal(credential.accessToken, 'a1');
+  assert.match(said[0] ?? '', /승인해 주세요/);
+  if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600);
+  assert.equal(JSON.parse(readFileSync(file, 'utf8')).refreshToken, 'r1');
+
+  assert.equal(await login.token(), 'a1');
+  // 끝나기 5분 전부터 새로 받는다. 새 refresh_token이 없으면 앞의 것을 그대로 둔다
+  assert.equal(await login.token(Date.now() + 56 * 60_000), 'a2');
+  assert.equal(refreshCount, 1);
+  assert.equal(login.read()?.refreshToken, 'r1');
+
+  refreshRefused = true;
+  await assert.rejects(login.token(Date.now() + 120 * 60_000), LoginError);
+  refreshRefused = false;
+});
+
+test('받은 권한이 허브 모양이 아니면 버린다', async () => {
+  scope = 'read write';
+  const file = join(mkdtempSync(join(tmpdir(), 'hub-login-')), 'hub.json');
+  const login = new HubLogin(file, browser, 5000);
+  await assert.rejects(
+    login.login(site, '내 맥', () => {}),
+    /모르는 버전/,
+  );
+  assert.equal(login.read(), null);
+  scope = 'hub sessions';
+});
+
+test('열쇠가 없으면 LoginError', async () => {
+  const login = new HubLogin(join(tmpdir(), 'no-such-dir-hub', 'hub.json'), browser);
+  await assert.rejects(login.token(), LoginError);
+});

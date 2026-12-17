@@ -1,4 +1,5 @@
 import type { Confirm, Hands } from './hands';
+import { LoginError } from './hub-login';
 import type { L2 } from './l2';
 import { type Grant, Permits } from './permits';
 import { type Envelope, Protocol, ProtocolError, type UpType } from './protocol';
@@ -29,7 +30,8 @@ export interface HubIdentity {
 
 export interface HubLinkOptions {
   readonly server: string;
-  readonly token: string;
+  /** 허브 기기 토큰. 함수면 연결할 때마다 묻는다 (끝나 가면 새로 받는 HubLogin.token). 거절(LoginError)이면 다시 붙지 않는다 */
+  readonly token: string | (() => Promise<string>);
   readonly identity: HubIdentity;
   readonly hands: Hands;
   readonly l2: L2;
@@ -73,8 +75,29 @@ export class HubLink {
 
   connect(): void {
     this.closing = false;
+    const token = this.options.token;
+    if (typeof token === 'string') {
+      this.open(token);
+      return;
+    }
+    token().then(
+      (value) => {
+        if (!this.closing) this.open(value);
+      },
+      (error: Error) => {
+        if (error instanceof LoginError) {
+          this.refused = 'login';
+          this.notify();
+          return;
+        }
+        this.retry();
+      },
+    );
+  }
+
+  private open(token: string): void {
     const url = `${this.options.server.replace(/^http/, 'ws').replace(/\/+$/, '')}/api/hub`;
-    const socket = (this.options.socket ?? nodeSocket)(url, this.options.token);
+    const socket = (this.options.socket ?? nodeSocket)(url, token);
     this.socket = socket;
     socket.addEventListener('open', () => {
       this.backoff = 1000;
@@ -217,6 +240,11 @@ export class HubLink {
     this.hubId = null;
     this.permits = Permits.none();
     this.notify();
+    this.retry();
+  }
+
+  /** 1초부터 두 배씩 30초까지 기다렸다 다시 붙는다 */
+  private retry(): void {
     if (this.closing) return;
     const wait = this.backoff;
     this.backoff = Math.min(this.backoff * 2, 30_000);

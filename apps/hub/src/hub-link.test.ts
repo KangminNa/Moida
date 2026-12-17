@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { Hands, NO_CONFIRM } from './hands';
 import { HubLink, type Socket } from './hub-link';
+import { LoginError } from './hub-login';
 import { NO_L2 } from './l2';
 import { Protocol } from './protocol';
 
@@ -164,4 +165,39 @@ test('그 컴퓨터의 멈춤 · 권한 끄기를 서버에 알린다', () => {
     socket.sent.slice(1).map((m) => m.type),
     ['pause', 'grant.off'],
   );
+});
+
+test('토큰 함수는 연결할 때마다 묻고, 로그인이 거절되면 다시 붙지 않는다', async () => {
+  const sockets: FakeSocket[] = [];
+  const asked: string[] = [];
+  let refuse = false;
+  const statuses: (string | null)[] = [];
+  const link = new HubLink({
+    server: 'https://moida.example.com',
+    token: async () => {
+      if (refuse) throw new LoginError('거절');
+      asked.push('t');
+      return `tok${asked.length}`;
+    },
+    identity: { name: '노트북', os: 'linux', arch: 'x64', appVersion: '0.1.0' },
+    hands: new Hands(),
+    l2: NO_L2,
+    confirm: NO_CONFIRM,
+    socket: (url, token) => {
+      const s = new FakeSocket(url, token);
+      sockets.push(s);
+      return s;
+    },
+    onStatus: (s) => statuses.push(s.refused),
+  });
+  link.connect();
+  await new Promise((done) => setImmediate(done));
+  assert.equal(sockets[0]?.token, 'tok1');
+  refuse = true;
+  link.close();
+  link.connect();
+  await new Promise((done) => setImmediate(done));
+  assert.equal(sockets.length, 1);
+  assert.equal(link.status.refused, 'login');
+  assert.equal(statuses.at(-1), 'login');
 });
