@@ -48,7 +48,9 @@ jobs:
           targets: ${{ matrix.target }}
       - uses: swatinem/rust-cache@v2
         with:
-          workspaces: apps/hub/tauri -> target
+          workspaces: |
+            apps/hub/tauri -> target
+            apps/hub/desk -> target
       - name: Linux 빌드 도구
         if: runner.os == 'Linux'
         run: |
@@ -57,6 +59,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - name: 함께 실을 Node 받기 (SHASUMS256 확인)
         run: node apps/hub/scripts/fetch-node.mjs ${{ matrix.target }}
+      - name: 데스크톱 손가락 빌드 (moida-desk)
+        run: node apps/hub/scripts/build-desk.mjs ${{ matrix.target }}
       # macOS 서명 · 공증: 비밀값이 있을 때만 켠다 (Apple Developer 계정이 필요하다, 돈은 사람이 낸다)
       - name: macOS 서명 값
         if: runner.os == 'macOS'

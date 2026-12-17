@@ -5,6 +5,8 @@ import { AppBridge, type AppCommands } from './app-bridge';
 import { AppPreview } from './app-preview';
 import { BrowserHand } from './browser/browser-hand';
 import { BrowserSession } from './browser/browser-session';
+import { DeskProcess } from './desktop/desk-client';
+import { DesktopHand } from './desktop/desktop-hand';
 import { FileUndo } from './files/file-undo';
 import { FilesHand } from './files/files-hand';
 import { Hands } from './hands';
@@ -24,7 +26,8 @@ import { HubTransfers } from './transfers';
 //   MOIDA_HUB_L2 (claude 모델 이름, 기본 haiku, off면 L2 없이 exact 단계만)
 //   개발용: MOIDA_HUB_SERVER · MOIDA_HUB_TOKEN을 주면 열쇠 파일 대신 그 토큰으로
 //   MOIDA_HUB_BROWSER (브라우저 실행 파일, 없으면 Chrome → Edge를 찾는다)
-// 손: 브라우저(H2, 브라우저가 있을 때) · 파일 · 셸(H3). 데스크톱(H4)은 그 단계에서 붙인다
+//   MOIDA_HUB_DESK (데스크톱 손가락 실행 파일, 없으면 함께 실은 것 → 개발 빌드)
+// 손: 브라우저(H2, 브라우저가 있을 때) · 파일 · 셸(H3) · 데스크톱(H4a, Windows에서 손가락이 있을 때)
 // 파일 올리기 · 받기는 HTTP로 (H3b, HubTransfers). 오래 도는 명령은 앱을 끄면 모두 끈다
 
 const name = (process.env.MOIDA_HUB_NAME ?? hostname()).slice(0, 80);
@@ -69,10 +72,13 @@ function run(preview: boolean): void {
     () => (token ? token() : Promise.reject(new Error('로그인 전이에요'))),
   );
   const shell = new ShellHand();
+  const deskPath = process.platform === 'win32' ? DeskProcess.find() : null;
+  const desk = deskPath ? new DeskProcess(deskPath) : null;
   const hands = new Hands([
     ...(browser ? [new BrowserHand(browser)] : []),
     new FilesHand(undefined, undo, undefined, transfers),
     shell,
+    ...(desk ? [new DesktopHand(desk)] : []),
   ]);
   const bridge = new AppBridge({
     thumb: () => hands.thumb(),
@@ -90,7 +96,10 @@ function run(preview: boolean): void {
   const undos = () => void undo.list().then((items) => bridge.undos(items));
   undo.onChange(undos);
   undos();
-  process.on('exit', () => shell.procs.stopAll());
+  process.on('exit', () => {
+    shell.procs.stopAll();
+    desk?.close();
+  });
   const l2: L2 = model === 'off' ? NO_L2 : new ClaudeL2(model, 'claude', () => link?.l2Changed());
   if (l2 instanceof ClaudeL2) l2.start();
 
@@ -122,6 +131,7 @@ function run(preview: boolean): void {
     watch: (open) => board.watch(open),
     quit: () => {
       shell.procs.stopAll();
+      desk?.close();
       link?.close();
       void browser?.close();
       if (l2 instanceof ClaudeL2) l2.stop();

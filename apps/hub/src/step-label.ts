@@ -26,6 +26,7 @@ export class StepLabel {
             : step.verb === 'stop'
               ? '도는 명령 끄기'
               : `shell.${step.verb}`;
+    if (step.hand === 'desktop') return StepLabel.desktop(step.verb, args);
     if (step.hand !== 'browser') return `${step.hand}.${step.verb}`;
     const name = StepLabel.target(args);
     switch (step.verb) {
@@ -59,6 +60,27 @@ export class StepLabel {
       default:
         return `browser.${step.verb}`;
     }
+  }
+
+  /** 데스크톱 손 (H4): 앱 이름 · 대상 이름만 (쓴 글 · 고른 값은 넣지 않는다) */
+  private static desktop(verb: string, args: Args): string {
+    const name = StepLabel.target(args);
+    const typed = StepLabel.target({ name: args.name });
+    const label: Record<string, string> = {
+      open: `${typeof args.app === 'string' ? args.app.trim().slice(0, 40) : '앱'} 열기`,
+      windows: '창 보기',
+      window: typeof args.index === 'number' ? `${args.index + 1}번 창으로` : '창 바꾸기',
+      tree: '화면 읽기',
+      read: '화면 읽기',
+      shot: '화면 찍기',
+      scroll: '내리기',
+      press: name ? `${name} 누르기` : '고른 것 누르기',
+      // 쓰는 글(text)은 싣지 않는다: 이름만
+      type: typed ? `${typed} 칸에 쓰기` : '글 쓰기',
+      select: name ? `${name} 고르기` : '목록에서 고르기',
+      key: typeof args.key === 'string' ? `${args.key} 키` : '키 누르기',
+    };
+    return StepLabel.cut(label[verb] ?? `desktop.${verb}`);
   }
 
   /** 파일 손: 파일 이름만 (내용 · 찾는 글은 넣지 않는다) */
