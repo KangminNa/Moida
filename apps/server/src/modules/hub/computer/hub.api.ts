@@ -5,7 +5,7 @@ import { HubQuery } from './hub.query';
 import { HubService } from './hub.service';
 import type { HubListView, HubView } from './hub.view';
 
-// 설정 › 컴퓨터 (H1 2026-12-17): 허브 목록 · 하나 · 이름 · 멈춤. 관리자만 (읽기는 Moda도)
+// 컴퓨터 (H1 2026-12-17, 독 H1d): 허브 목록 · 하나 · 이름 · 멈춤 · 모두 멈추기. 관리자만 (읽기는 Moda도)
 @Controller('api/hubs')
 export class HubController {
   constructor(
@@ -16,6 +16,13 @@ export class HubController {
   @Get()
   list(@CurrentActor() actor: Actor): Promise<HubListView> {
     return this.query.list(actor);
+  }
+
+  /** 모두 멈추기 (H1d) */
+  @Post('pause-all')
+  @HttpCode(200)
+  pauseAll(@CurrentActor() actor: Actor): Promise<HubListView> {
+    return this.service.pauseAll(actor);
   }
 
   @Get(':id')

@@ -1,4 +1,5 @@
-import { TableRepository } from '../../platform';
+import { ChangeSignal, TableRepository } from '../../platform';
+import { Hub } from '../computer/hub';
 import { scripts } from '../hub.schema';
 import type { ScriptRow } from '../hub.tables';
 import { Script } from './script';
@@ -32,5 +33,6 @@ export class ScriptRepository extends TableRepository<ScriptRow, Script> {
         SELECT ${script.id}, coalesce(max(seq), 0) + 1, ${e.kind}, ${this.sql.json(e.data as never)}, ${e.at}
         FROM hub.script_events WHERE script_id = ${script.id}`;
     }
+    await ChangeSignal.send(this.sql, [new ChangeSignal(script.spaceId, Hub.SIGNAL, script.hubId)]);
   }
 }

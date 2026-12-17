@@ -1,4 +1,4 @@
-import type { GrantRow, HubRow } from '../hub.tables';
+import type { GrantRow, HubRow, ScriptRow } from '../hub.tables';
 
 // 허브의 읽기 모양 (관리자 화면 · Moda의 hub_list). 웹이 `import type`으로 가져온다.
 // online은 표가 아니라 서버 메모리(HubLinks)의 연결이다
@@ -9,6 +9,8 @@ export class HubView {
     private readonly row: Readonly<HubRow>,
     private readonly grants: readonly Readonly<GrantRow>[],
     private readonly online: boolean,
+    /** 지금 하는 일: 끝나지 않은 가장 최근 스크립트 */
+    private readonly now: Readonly<ScriptRow> | null,
   ) {}
 
   toJSON() {
@@ -27,6 +29,15 @@ export class HubView {
       online: this.online,
       lastSeenAt: r.last_seen_at?.toISOString() ?? null,
       version: r.version,
+      /** 지금 하는 일. 없으면 쉬는 중 (H1d) */
+      now: this.now && {
+        scriptId: this.now.id,
+        goal: this.now.goal,
+        /** sent · running · escalated(Moda에게 묻는 중) */
+        status: this.now.status,
+        dryRun: this.now.dry_run,
+        startedAt: this.now.started_at?.toISOString() ?? null,
+      },
       grants: this.grants.map((g) => ({
         id: g.id,
         hand: g.hand,

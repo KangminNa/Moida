@@ -20,6 +20,8 @@ type HelloColumns = Pick<
 // 허브가 연결될 때마다 hello로 OS · 손 · L2(빠른 모델) 준비를 알린다. 멈춤(paused)은 사람이 웹이나 그 컴퓨터에서 건다.
 // 연결 여부는 저장하지 않는다 (서버 메모리 HubLinks): 표에는 마지막으로 본 때만
 export class Hub extends TableEntity<HubRow, HubNew> {
+  /** 허브 · 권한 · 스크립트가 바뀌면 보내는 변경 신호의 주제 (id = 허브 id, 웹 설정 › 컴퓨터, H1d) */
+  static readonly SIGNAL = 'hub';
   private static readonly RULES: ColumnRules<HubRow> = {
     name: (v) => Hub.trimmed(v, 'name', 80),
     os: (v) => {
@@ -37,6 +39,10 @@ export class Hub extends TableEntity<HubRow, HubNew> {
     l2_ready: (v) => v,
     l2_model: (v) => (v === null ? null : Hub.trimmed(v, 'l2_model', 80)),
   };
+
+  get spaceId(): string {
+    return this.row.space_id;
+  }
 
   static open(spaceId: string, deviceId: string, hello: HelloColumns, now: Date): Hub {
     const hub = new Hub(

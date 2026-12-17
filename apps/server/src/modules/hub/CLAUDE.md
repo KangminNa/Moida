@@ -14,11 +14,12 @@
 - 스크립트 (`script/`): `ScriptPlanInput`(모양) · `ScriptGate`(맡기기 전 permission → offline → paused → l2_unavailable, 미리 보기는 read 권한) · `Script`(상태: sent → running ↔ escalated → done · failed · stopped, 끝난 뒤 사건은 버림) · `ScriptService`(run · reply · stop · event · resend) · `ScriptQuery` · MCP `hub_run` · `hub_status` · `hub_reply` · `hub_stop`(작업 토큰) · `api/hubs/:id/scripts` · `api/hub-scripts/:id` · `:id/stop`(관리자)
   - 같은 허브 · 같은 `request_id`는 처음 스크립트 (표의 유일 색인)
   - 사건의 data는 2KB로 줄여 남기고, 끝 결과 본문은 `HubLinks.keep`(메모리 10분 · 200개)에만
+- 웹 화면용 (H1d): `HubView.now`(열린 스크립트 마지막 하나) · `ScriptSteps` 정책(사건 → 단계 줄 · 계획 단계 수) · `HubService.pauseAll`(멈추지 않은 허브를 잠가 모두 멈춤)
 - 연결 (`link/`): `HubLinks`(허브마다 연결 하나 · 보내기 · 기다리기 · 결과 기억, 이 프로세스 메모리) · `HubSocket`(연결 하나: 첫 메시지는 hello, 그 뒤 event · pause · grant.off · state를 서비스 하나씩에) · `HubMessageInput`(봉투 `{type,id,ts,data}`, 모르는 칸 거절)
   - `HubModule.onModuleInit`이 platform `SocketGate.channel('/api/hub', 'bearer', …)`로 등록하고, 허브 프로필이 아닌 기기는 연결을 열 때 막는다 (`refused` + 4003)
 
 ## 내보내는 이벤트 / 받는 이벤트
-없음. 허브에 보내는 것은 트랜잭션이 끝난 뒤 `HubLinks.send`로
+없음. 웹에는 변경 신호 `hub`(id = 허브 id, `Hub.SIGNAL`)를 허브 · 권한 · 스크립트 저장소의 `saveParts`가 보낸다 (H1d). 허브에 보내는 것은 트랜잭션이 끝난 뒤 `HubLinks.send`로
 
 ## 써도 되는 모듈
 platform

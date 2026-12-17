@@ -38,12 +38,21 @@ export class ScriptDetailView {
     private readonly script: ScriptView,
     private readonly row: Readonly<ScriptRow>,
     private readonly events: readonly Readonly<ScriptEventRow>[],
+    /** 사람이 읽는 단계 줄과 처음 쓴 단계 수 (ScriptSteps가 사건에서 만든다) */
+    private readonly steps: {
+      readonly lines: readonly { label: string; state: 'run' | 'done' | 'fail' }[];
+      readonly planned: number;
+    },
   ) {}
 
   toJSON() {
     return {
       ...this.script.toJSON(),
       script: this.row.script,
+      /** 사람이 읽는 단계 (허브의 StepLabel, H1d). 쓴 글자 · 고른 값은 처음부터 싣지 않는다 */
+      steps: this.steps.lines,
+      /** Moda가 처음 쓴 단계 수 (남은 단계 셈) */
+      planned: this.steps.planned,
       events: this.events.map((e) => ({
         seq: e.seq,
         kind: e.kind,
@@ -52,6 +61,11 @@ export class ScriptDetailView {
       })),
     };
   }
+
+  /**
+   * 사건에서 단계 줄을 만든다. step.start가 한 줄을 열고 같은 번호의 done · fail이 닫는다.
+   * Moda의 답(reply) 뒤로는 번호가 다시 0부터라 새 줄로 이어 쓴다. 스크립트가 끝났는데 열린 줄은 끝 상태를 따른다
+   */
 }
 
 /** 허브의 최근 스크립트 */
