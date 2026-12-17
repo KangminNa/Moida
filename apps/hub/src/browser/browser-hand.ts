@@ -1,4 +1,5 @@
 import type { Locator, Page } from 'playwright-core';
+import { FilePaths } from '../files/file-paths';
 import {
   type Condition,
   DANGEROUS_NAME,
@@ -30,7 +31,10 @@ export class BrowserHand implements HandDriver {
   private readonly tree = new BrowserTree();
   private lastGlance = '';
 
-  constructor(private readonly session: BrowserSession) {
+  constructor(
+    private readonly session: BrowserSession,
+    private readonly paths = new FilePaths(),
+  ) {
     const here = () => this.session.host();
     const read = (run: (page: Page, args: Args) => Promise<unknown>): Verb => ({
       mode: 'read',
@@ -116,6 +120,13 @@ export class BrowserHand implements HandDriver {
         const value = String(args.value ?? '');
         await target.selectOption([{ label: value }]).catch(() => target.selectOption(value));
         return undefined;
+      }),
+      upload: write(async (page, args, ctx) => {
+        // 그 컴퓨터의 파일을 페이지의 파일 칸에 (H3). 파일은 files 손의 read 권한 · 범위 안이어야 한다
+        const file = await this.paths.check(args.path, ctx, 'read', 'files');
+        const target = await this.tree.target(page, args);
+        await target.setInputFiles(file);
+        return { url: page.url(), file: FilePaths.baseName(file) };
       }),
       key: write(async (page, args, ctx) => {
         const key = typeof args.key === 'string' ? args.key : '';

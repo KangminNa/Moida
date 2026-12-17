@@ -103,7 +103,7 @@ describe('허브에 맡기기 (hub_list · hub_run · hub_status · hub_reply ·
     assert.equal((await tool(hubDevice, 'hub_list', {})).ok, false);
   });
 
-  test('권한이 없으면 permission. read 권한이면 미리 보기만 된다', async () => {
+  test('권한이 없으면 permission. read 권한이어도 맡긴다 (읽기 · 쓰기는 허브가 동작마다)', async () => {
     const denied = await run({ script: plan() });
     assert.equal(denied.ok, false);
     assert.match(denied.body.text, /permission/);
@@ -116,7 +116,10 @@ describe('허브에 맡기기 (hub_list · hub_run · hub_status · hub_reply ·
       201,
     );
     await hub.next('grants');
-    assert.match((await run({ script: plan() })).body.text, /permission/);
+    const real = await run({ script: plan(), wait_seconds: 0 });
+    assert.ok(real.ok, real.body.text);
+    assert.equal((await hub.next('script')).data.id, real.body.id);
+    hub.send('event', { scriptId: real.body.id, kind: 'script.end', data: { status: 'failed' } });
     const dry = await run({ script: plan(), dry_run: true });
     assert.ok(dry.ok, dry.body.text);
     assert.deepEqual([dry.body.status, dry.body.dryRun], ['sent', true]);

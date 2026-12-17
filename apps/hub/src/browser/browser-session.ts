@@ -138,7 +138,7 @@ export class BrowserSession {
 
   private open(): Promise<BrowserContext> {
     if (this.context) return Promise.resolve(this.context);
-    if (!this.pick) return Promise.reject(new HandError('no_browser', 'Chrome · Edge가 없어요'));
+    if (!this.pick) return Promise.reject(new HandError('no_hand', 'Chrome · Edge가 없어요'));
     this.starting ??= this.launch(this.pick).finally(() => {
       this.starting = null;
     });
@@ -156,7 +156,7 @@ export class BrowserSession {
       });
     } catch (error) {
       throw new HandError(
-        'no_browser',
+        'no_hand',
         `브라우저를 띄우지 못했어요: ${(error as Error).message.split('\n')[0]}`,
       );
     }

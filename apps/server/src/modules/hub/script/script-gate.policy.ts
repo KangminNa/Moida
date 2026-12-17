@@ -11,8 +11,8 @@ export interface HubGateRows {
 
 // 스크립트를 허브에 맡겨도 되는가 (H1 2026-12-17, docs/허브.md 5장). 보내기 전에 서버가 먼저 거른다.
 // 차례: permission(손 · 대상의 권한) → offline(연결 없음) → paused(사람이 멈춤) → l2_unavailable(intent 단계인데 L2가 없음).
-// 권한은 사람이 준 것(revoked · local_off가 아닌 것)만 센다. 미리 보기(dry_run)는 읽기 권한으로 되고, 실제로 하려면 쓰기 권한.
-// 허브도 같은 검사를 다시 한다 (서버를 믿지 않는다)
+// 권한은 사람이 준 것(revoked · local_off가 아닌 것)만 센다. 서버는 손 · 대상까지만 보고 읽기 · 쓰기는 허브가 동작마다 본다
+// (H3 2026-12-17: 서버는 intent 단계가 무엇을 할지 모르고, 셸은 명령에 따라 읽기 · 쓰기가 갈린다). 허브는 모든 검사를 다시 한다
 // biome-ignore lint/complexity/noStaticOnlyClass: 판단 한 곳
 export class ScriptGate {
   /** 손마다 범위의 어느 칸이 대상인가 */
@@ -23,8 +23,8 @@ export class ScriptGate {
     desktop: 'apps',
   } as const;
 
-  static check(rows: HubGateRows, online: boolean, plan: ScriptPlanInput, dryRun: boolean): void {
-    for (const hand of plan.scope.hands) ScriptGate.allowHand(rows.grants, hand, plan, dryRun);
+  static check(rows: HubGateRows, online: boolean, plan: ScriptPlanInput): void {
+    for (const hand of plan.scope.hands) ScriptGate.allowHand(rows.grants, hand, plan);
     if (!online)
       throw new RuleViolation(`${rows.hub.name}가 연결되어 있지 않아요`).because('offline');
     if (rows.hub.paused)
@@ -35,18 +35,9 @@ export class ScriptGate {
       ).because('l2_unavailable');
   }
 
-  private static allowHand(
-    grants: readonly GrantRow[],
-    hand: string,
-    plan: ScriptPlanInput,
-    dryRun: boolean,
-  ): void {
+  private static allowHand(grants: readonly GrantRow[], hand: string, plan: ScriptPlanInput): void {
     const usable = grants.filter(
-      (g) =>
-        g.hand === hand &&
-        g.revoked_at === null &&
-        g.local_off_at === null &&
-        (dryRun || g.mode === 'write'),
+      (g) => g.hand === hand && g.revoked_at === null && g.local_off_at === null,
     );
     if (usable.some((g) => g.target === '')) return;
     const key = ScriptGate.TARGETS[hand as keyof typeof ScriptGate.TARGETS];
@@ -57,7 +48,7 @@ export class ScriptGate {
         : targets.find((t) => !usable.some((g) => ScriptGate.covers(hand, g.target, t)));
     if (denied !== undefined)
       throw new RuleViolation(
-        `${hand} 권한이 없어요${denied === hand ? '' : `: ${denied}`}. 웹의 설정 › 컴퓨터에서 사람이 줘야 해요`,
+        `${hand} 권한이 없어요${denied === hand ? '' : `: ${denied}`}. 웹의 컴퓨터 화면에서 사람이 줘야 해요`,
       ).because('permission');
   }
 

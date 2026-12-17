@@ -15,6 +15,11 @@ export class StepLabel {
 
   static exact(step: Pick<ExactStepSpec, 'hand' | 'verb' | 'args'>): string {
     const args: Args = step.args ?? {};
+    if (step.hand === 'files') return StepLabel.files(step.verb, args);
+    if (step.hand === 'shell')
+      return step.verb === 'run'
+        ? StepLabel.cut(`${StepLabel.program(args.argv)} 실행`)
+        : `shell.${step.verb}`;
     if (step.hand !== 'browser') return `${step.hand}.${step.verb}`;
     const name = StepLabel.target(args);
     switch (step.verb) {
@@ -39,11 +44,48 @@ export class StepLabel {
         return StepLabel.cut(name ? `${name} 칸에 쓰기` : '칸에 쓰기');
       case 'select':
         return StepLabel.cut(name ? `${name} 고르기` : '목록에서 고르기');
+      case 'upload':
+        return StepLabel.cut(name ? `${name}에 파일 넣기` : '파일 넣기');
       case 'key':
         return typeof args.key === 'string' ? StepLabel.cut(`${args.key} 키`) : '키 누르기';
       default:
         return `browser.${step.verb}`;
     }
+  }
+
+  /** 파일 손: 파일 이름만 (내용 · 찾는 글은 넣지 않는다) */
+  private static files(verb: string, args: Args): string {
+    const name = StepLabel.base(verb === 'move' ? args.from : args.path);
+    const label: Record<string, string> = {
+      list: `${name} 보기`,
+      stat: `${name} 확인`,
+      read: `${name} 읽기`,
+      find: `${name}에서 찾기`,
+      write: `${name} 쓰기`,
+      mkdir: `${name} 폴더 만들기`,
+      move: `${name} 옮기기`,
+    };
+    return StepLabel.cut(label[verb] ?? `files.${verb}`);
+  }
+
+  private static base(path: unknown): string {
+    if (typeof path !== 'string' || !path.trim()) return '파일';
+    const last = path.replace(/\\/g, '/').replace(/\/+$/, '').split('/').at(-1);
+    return last ? `'${last.slice(0, 40)}'` : '파일';
+  }
+
+  /** 셸: 프로그램 이름과 git이면 그 하위 명령까지 (인자는 넣지 않는다) */
+  private static program(argv: unknown): string {
+    if (!Array.isArray(argv) || typeof argv[0] !== 'string') return '명령';
+    const name = (argv[0].replace(/\\/g, '/').split('/').at(-1) ?? '').replace(
+      /\.(exe|cmd|bat)$/i,
+      '',
+    );
+    const sub =
+      name === 'git' && typeof argv[1] === 'string' && /^[a-z-]+$/.test(argv[1])
+        ? ` ${argv[1]}`
+        : '';
+    return `${name.slice(0, 30)}${sub}` || '명령';
   }
 
   /** 대상의 이름 (role+name · text). ref만 있으면 이름이 없다 */

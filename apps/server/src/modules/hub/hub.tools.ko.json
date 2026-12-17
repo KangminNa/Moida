@@ -4,7 +4,7 @@
     "input": {}
   },
   "hub_run": {
-    "description": "스크립트 하나를 허브에 맡긴다. 허브는 exact 단계를 규칙(L1)으로 바로 하고, intent 단계와 막힌 곳은 빠른 모델(L2)이 화면을 보며 푼다. 서버가 먼저 권한(permission) · 연결(offline) · 멈춤(paused) · 빠른 모델(l2_unavailable)을 보고 막히면 422의 reason으로 답한다. dry_run이면 손을 대지 않고 할 일과 찾은 대상만 돌려준다(read 권한으로 된다). 끝 · 물음(escalated) · wait_seconds 중 먼저 오는 때에 지금 모습을 돌려주고, 아직 돌면 hub_status로 이어 본다. 같은 request_id로 다시 보내면 처음 스크립트를 돌려준다. 확인이 필요한 동작은 사람이 그 컴퓨터에서 직접 누른다(서버 · Moda는 확인하지 못한다). browser 손은 허브의 전용 Chrome 창(그 컴퓨터의 사람이 로그인해 둔 프로필)이고, 비밀번호 칸은 읽지도 넣지도 않으며 로그인은 그 창에서 사람이 한다.",
+    "description": "스크립트 하나를 허브에 맡긴다. 허브는 exact 단계를 규칙(L1)으로 바로 하고, intent 단계와 막힌 곳은 빠른 모델(L2)이 화면을 보며 푼다. 서버가 먼저 권한(permission) · 연결(offline) · 멈춤(paused) · 빠른 모델(l2_unavailable)을 보고 막히면 422의 reason으로 답한다. 권한은 손 · 대상까지만 서버가 보고, 읽기(read) · 쓰기(write)는 허브가 동작마다 본다(read 권한만 있으면 쓰는 동작은 no_grant로 끝). dry_run이면 손을 대지 않고 할 일 · 찾은 대상 · 동작마다 허락 여부(allowed)와 확인 여부(confirm)만 돌려준다. 끝 · 물음(escalated) · wait_seconds 중 먼저 오는 때에 지금 모습을 돌려주고, 아직 돌면 hub_status로 이어 본다. 같은 request_id로 다시 보내면 처음 스크립트를 돌려준다. 확인이 필요한 동작은 사람이 그 컴퓨터에서 직접 누른다(서버 · Moda는 확인하지 못한다). browser 손은 허브의 전용 Chrome 창(그 컴퓨터의 사람이 로그인해 둔 프로필)이고, 비밀번호 칸은 읽지도 넣지도 않으며 로그인은 그 창에서 사람이 한다. files · shell 손은 scope.folders(절대 경로) 안에서만, 경로는 절대 경로(~/ 가능)이고 링크를 따라간 실제 경로로 다시 본다. 비밀 파일(.env · .ssh · 키 · 인증 정보 · 브라우저 프로필)은 손대지 않고(secure), 돌려주는 글 · 출력의 토큰 · 키는 ***로 가려진다. 지우는 동작은 없다.",
     "input": {
       "hub_id": "hub_list가 준 허브 id",
       "request_id": "요청마다 새로 만드는 값. 같은 값이면 처음 스크립트",
@@ -18,15 +18,15 @@
       "script.scope.apps": "desktop의 앱 이름 (20개까지)",
       "script.scope.folders": "files · shell의 폴더 (절대 경로, 20개까지)",
       "script.steps": "차례로 할 단계 (50개까지)",
-      "script.success": "끝났다고 볼 조건 {text?, url?, path?, event?}",
+      "script.success": "끝났다고 볼 조건 {text?, url?, path?, event?}. path는 그 파일이 있음, event 'exit0'은 마지막 명령의 종료 코드 0",
       "script.limits": "한도 {seconds, retries, l2_turns}",
       "script.limits.seconds": "전체 시간 (초, 기본 120, 900까지)",
       "script.limits.retries": "단계마다 다시 해 볼 횟수 (기본 1, 5까지)",
       "script.limits.l2_turns": "빠른 모델의 턴 한도 (기본 20, 60까지)",
       "script.steps[].kind": "exact: 규칙으로 바로 하는 단계 (hand · verb 필수), intent: 빠른 모델(L2)이 화면을 보며 푸는 단계 (text 필수)",
       "script.steps[].hand": "exact 단계의 손 (browser · files · shell · desktop). script.scope.hands 안에서만",
-      "script.steps[].verb": "exact 단계의 동작 이름 (소문자 40자). browser: open{url} · tree · read · shot · tabs · tab{index} · back · scroll{dy?} · press{대상} · type{대상, text, submit?} · select{대상, value} · key{key}",
-      "script.steps[].args": "exact 단계의 인자 (동작마다 다르다). browser의 대상은 {ref}(tree의 [ref=eN]) · {role, name} · {text} 가운데 하나와 nth?. 실패 code: not_found · ambiguous · stale_target · timeout(다시 하고 L2로) · secure(비밀번호 칸) · out_of_scope(scope.sites 밖으로 가려 함) · declined · no_browser",
+      "script.steps[].verb": "exact 단계의 동작 이름 (소문자 40자). browser: open{url} · tree · read · shot · tabs · tab{index} · back · scroll{dy?} · press{대상} · type{대상, text, submit?} · select{대상, value} · key{key} · upload{대상, path}(그 컴퓨터의 파일을 파일 칸에, files 손의 read 권한 · scope.hands에 files도). files: list{path, depth?(1~3)} · stat{path} · read{path, offset?, bytes?(64KB까지), 결과의 next로 이어 읽기} · find{path, name?(* ? 무늬), text?, max?(200까지)} (여기까지 read) · write{path, text, mode: create(기본, 있으면 exists)|replace|append} · mkdir{path} · move{from, to} (write, 덮인 파일은 그 컴퓨터의 ~/.moida/undo에 7일 남는다). shell: run{argv: 글자 배열(셸 문자열 아님, 파이프 · && 없음 · 단계를 나눈다), cwd: 절대 경로, timeout?(초, 60, 600까지), stdin?} → {exit, out, err}(앞 8KB + 뒤 24KB). read 권한으로 되는 명령: git status · log · diff · show · branch · rev-parse · ls-files, rg, which/where, <프로그램> --version. 나머지는 write. rm · git push · git reset --hard · bash -c 같은 명령은 그 컴퓨터의 사람이 확인해야 돌고, sudo · su는 돌리지 않는다",
+      "script.steps[].args": "exact 단계의 인자 (동작마다 다르다). browser의 대상은 {ref}(tree의 [ref=eN]) · {role, name} · {text} 가운데 하나와 nth?. 실패 code: not_found · ambiguous · stale_target · timeout(다시 하고 L2로) · secure(비밀번호 칸 · 비밀 파일 · sudo) · out_of_scope(scope 밖, 링크로 밖, 상대 경로) · no_grant(그 모드의 권한 없음) · declined(사람이 거절) · no_hand(그 컴퓨터에 브라우저 · 프로그램이 없음) · not_text(글이 아닌 파일, 지금은 읽지 못함) · exists · too_large · exit_nonzero(명령의 종료 코드가 0이 아님, 출력은 결과에)",
       "script.steps[].text": "intent 단계의 할 일 (500자)",
       "script.steps[].expect": "이 단계 뒤에 맞아야 할 것 {text?, url?, path?, event?}. 허브가 모델 없이 확인한다"
     }
@@ -46,7 +46,7 @@
       "wait_seconds": "기다릴 초 (0~120, 기본 30)",
       "steps[].kind": "exact: 규칙으로 바로 하는 단계 (hand · verb 필수), intent: 빠른 모델(L2)이 화면을 보며 푸는 단계 (text 필수)",
       "steps[].hand": "exact 단계의 손 (browser · files · shell · desktop). script.scope.hands 안에서만",
-      "steps[].verb": "exact 단계의 동작 이름 (예: open · click · type · read · run, 소문자 40자)",
+      "steps[].verb": "exact 단계의 동작 이름 (hub_run의 script.steps[].verb와 같다, 소문자 40자)",
       "steps[].args": "exact 단계의 인자 (동작마다 다르다)",
       "steps[].text": "intent 단계의 할 일 (500자)",
       "steps[].expect": "이 단계 뒤에 맞아야 할 것 {text?, url?, path?, event?}. 허브가 모델 없이 확인한다"

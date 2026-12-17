@@ -1,6 +1,6 @@
 import type { Hand, Mode } from './permits';
 
-// 손: 브라우저 · 파일 · 셸(터미널) · 데스크톱 (H2~H4에서 하나씩 붙인다. H1은 약속만).
+// 손: 브라우저(H2) · 파일 · 셸(터미널, H3) · 데스크톱(H4).
 // 손은 모델 없이 움직이고(L1), 동작마다 권한 모드 · 대상 · 확인이 필요한지를 스스로 밝힌다.
 // expect는 손이 OS 상태로 본다 (주소 · 글 · 파일 · 사건, DeskDive: 모델 없이 µs~ms)
 
@@ -14,6 +14,8 @@ export interface Condition {
 export interface Verb {
   /** read면 읽기 권한으로, write면 쓰기 권한으로 */
   readonly mode: Mode;
+  /** 인자에 따라 모드가 달라지는 동작 (셸: 읽기 목록의 명령이면 read). 없으면 mode */
+  modeOf?(args: Readonly<Record<string, unknown>>): Mode;
   /** 동작의 대상 (사이트 주소 · 경로 · 앱 이름). 없으면 null: 손 전체 권한이 있어야 한다 */
   target(args: Readonly<Record<string, unknown>>): string | null;
   /**
@@ -21,6 +23,8 @@ export interface Verb {
    * true면 실행 전에 Confirm에 묻는다. 서버 · Moda가 풀 길은 없다
    */
   confirm(args: Readonly<Record<string, unknown>>): boolean;
+  /** 확인 창에 보일 한 줄 (셸은 명령 전체). 없으면 단계 이름. 그 컴퓨터 화면에만 보이고 서버로 가지 않는다 */
+  describe?(args: Readonly<Record<string, unknown>>): string;
   /** 실행. 결과는 사건에 2KB로 줄여 실린다. 못 하면 HandError(까닭) */
   run(args: Readonly<Record<string, unknown>>, ctx: VerbContext): Promise<unknown>;
 }
@@ -29,8 +33,11 @@ export interface Verb {
 export interface VerbContext {
   /** 서면 바로 멈춘다 */
   readonly signal: AbortSignal;
-  /** 이 대상(사이트 · 경로 · 앱)으로 가도 되는가: 스크립트 범위와 권한 둘 다 (동작 중에 생긴 이동 · 새 창) */
-  allows(target: string): boolean;
+  /**
+   * 이 대상(사이트 · 경로 · 앱)으로 가도 되는가: 스크립트 범위와 권한 둘 다 (동작 중에 생긴 이동 · 새 창 ·
+   * 링크를 따라간 실제 경로 · 옮길 곳). 손을 안 주면 이 동작의 손, 모드를 안 주면 read
+   */
+  allows(target: string, mode?: Mode, hand?: Hand): boolean;
   /** 실행 중에야 알게 된 위험(단추 이름 · 폼 제출)을 그 컴퓨터의 사람에게 묻는다. 거절이면 false */
   ask(summary: string): Promise<boolean>;
 }
@@ -38,7 +45,8 @@ export interface VerbContext {
 /**
  * 손이 못 한 까닭 (step.fail의 code). 공통 약속이라 Moda는 OS · 손을 몰라도 된다 (docs/허브.md 10장).
  * not_found · ambiguous · stale_target · timeout은 다시 해 보거나 L2에게, secure · login_needed는 사람에게(물음),
- * out_of_scope는 끝, declined는 멈춤, no_browser는 그 손이 없음
+ * out_of_scope는 끝, declined는 멈춤, no_hand는 그 컴퓨터에 그 손이 없음(브라우저 · git 같은 프로그램).
+ * 파일 · 셸(H3): not_text(글이 아닌 파일) · exists(만들려는 곳에 이미 있음) · too_large · exit_nonzero(명령의 종료 코드)
  */
 export type HandFailCode =
   | 'not_found'
@@ -49,12 +57,18 @@ export type HandFailCode =
   | 'login_needed'
   | 'out_of_scope'
   | 'declined'
-  | 'no_browser';
+  | 'no_hand'
+  | 'not_text'
+  | 'exists'
+  | 'too_large'
+  | 'exit_nonzero';
 
 export class HandError extends Error {
+  /** output: 못 했어도 결과에 남길 것 (셸의 종료 코드 · 출력) */
   constructor(
     readonly code: HandFailCode,
     message: string,
+    readonly output?: unknown,
   ) {
     super(message);
   }
@@ -93,6 +107,11 @@ export interface Confirm {
 /** 확인 창이 없으면 늘 거절 (core만 돌 때) */
 export const NO_CONFIRM: Confirm = { ask: async () => false };
 
+/** 동작의 모드: 인자에 따라 다르면 그것으로 */
+export function modeOf(verb: Verb, args: Readonly<Record<string, unknown>>): Mode {
+  return verb.modeOf?.(args) ?? verb.mode;
+}
+
 /** 이름 바닥: 동작 · 단추 이름이 이러면 손이 무엇이라 하든 확인한다 (Freefall) */
 export const DANGEROUS =
   /(^|[._])(send|delete|remove|pay|purchase|buy|submit|transfer|erase|format)($|[._])/;
@@ -127,7 +146,8 @@ export class Hands {
     for (const hand of allowed) {
       const d = this.drivers.get(hand);
       if (!d) continue;
-      for (const [name, v] of Object.entries(d.verbs)) out.push(`${hand}.${name} (${v.mode})`);
+      for (const [name, v] of Object.entries(d.verbs))
+        out.push(`${hand}.${name} (${v.modeOf ? 'read · write' : v.mode})`);
     }
     return out;
   }

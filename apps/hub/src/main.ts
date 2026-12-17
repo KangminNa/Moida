@@ -4,11 +4,14 @@ import { AppBridge, type AppCommands } from './app-bridge';
 import { AppPreview } from './app-preview';
 import { BrowserHand } from './browser/browser-hand';
 import { BrowserSession } from './browser/browser-session';
+import { FileUndo } from './files/file-undo';
+import { FilesHand } from './files/files-hand';
 import { Hands } from './hands';
 import { HubLink } from './hub-link';
 import { HubLogin } from './hub-login';
 import { ClaudeL2, type L2, NO_L2 } from './l2';
 import { RunBoard } from './run-board';
+import { ShellHand } from './shell/shell-hand';
 
 // 허브 core의 시작점. 허브 앱(Tauri)이 옆 프로세스로 띄운다.
 //   login <블로그 주소>: 브라우저로 허브 기기를 승인받아 열쇠 파일에 둔다 (scope hub)
@@ -18,7 +21,7 @@ import { RunBoard } from './run-board';
 //   MOIDA_HUB_L2 (claude 모델 이름, 기본 haiku, off면 L2 없이 exact 단계만)
 //   개발용: MOIDA_HUB_SERVER · MOIDA_HUB_TOKEN을 주면 열쇠 파일 대신 그 토큰으로
 //   MOIDA_HUB_BROWSER (브라우저 실행 파일, 없으면 Chrome → Edge를 찾는다)
-// 손: 브라우저(H2). 파일 · 셸(H3) · 데스크톱(H4)은 그 단계에서 붙인다
+// 손: 브라우저(H2, 브라우저가 있을 때) · 파일 · 셸(H3). 데스크톱(H4)은 그 단계에서 붙인다
 
 const name = (process.env.MOIDA_HUB_NAME ?? hostname()).slice(0, 80);
 const login = new HubLogin(
@@ -59,7 +62,13 @@ function run(preview: boolean): void {
   const browser = pick ? new BrowserSession(pick) : null;
   const model = process.env.MOIDA_HUB_L2 ?? 'haiku';
   let link: HubLink | null = null;
-  const hands = new Hands(browser ? [new BrowserHand(browser)] : []);
+  const undo = new FileUndo();
+  void undo.prune();
+  const hands = new Hands([
+    ...(browser ? [new BrowserHand(browser)] : []),
+    new FilesHand(undefined, undo),
+    new ShellHand(),
+  ]);
   const bridge = new AppBridge({
     thumb: () => hands.thumb(),
     web: (hubId) => `${server.replace(/\/+$/, '')}/admin/hubs?hub=${hubId}`,
