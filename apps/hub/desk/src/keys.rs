@@ -144,6 +144,14 @@ pub fn mac_code(key: Key) -> Option<(u16, bool)> {
     Some((code, false))
 }
 
+/** 굴릴 양(px, 아래로 +) → 휠 칸 수(위로 +, ±30까지). 100px에 한 칸이고, 작게 굴려도 한 칸은 굴린다 */
+#[cfg(any(windows, test))]
+pub fn notches(dy: i64) -> i32 {
+    let n = (-(dy as f64) / 100.0).round() as i64;
+    let n = if n == 0 { -dy.signum() } else { n };
+    n.clamp(-30, 30) as i32
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -199,5 +207,15 @@ mod tests {
         assert_eq!(c('>'), Some((47, true)));
         assert_eq!(c('~'), Some((50, true)));
         assert_eq!(mac_code(Key::Named(Named::F(12))), Some((111, false)));
+    }
+
+    #[test]
+    fn small_scroll_still_moves_one_notch() {
+        assert_eq!(notches(600), -6);
+        assert_eq!(notches(-250), 3);
+        assert_eq!(notches(40), -1);
+        assert_eq!(notches(-1), 1);
+        assert_eq!(notches(0), 0);
+        assert_eq!(notches(99_999), -30);
     }
 }

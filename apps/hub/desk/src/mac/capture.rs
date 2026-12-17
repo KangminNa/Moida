@@ -17,16 +17,18 @@ use crate::proto::{DeskError, DeskResult};
 /** kCGImageAlphaPremultipliedFirst | kCGBitmapByteOrder32Little = BGRA */
 const BGRA: u32 = 2 | (2 << 12);
 const SIDE_MAX: usize = 8000;
+/** screencapture를 기다리는 시간. 넘으면 끝낸다 (손가락이 묶이지 않게) */
+const CAPTURE_MS: u64 = 5000;
 
 pub fn shot(window: u32, max: usize) -> DeskResult {
     let (pixels, w, h) = grab(window)?;
-    let jpeg = picture::jpeg_fit(&pixels, w, h, max)
+    let (jpeg, width, height) = picture::jpeg_fit(&pixels, w, h, max)
         .ok_or_else(|| DeskError::new("too_large", "창이 너무 커서 싣지 못했어요"))?;
     Ok(json!({
         "type": "image/jpeg",
         "image": base64::engine::general_purpose::STANDARD.encode(jpeg),
-        "width": w,
-        "height": h,
+        "width": width,
+        "height": height,
     }))
 }
 
@@ -45,7 +47,14 @@ fn grab(window: u32) -> Result<(Vec<u8>, u32, u32), DeskError> {
         ));
     }
     let png = screencapture(window)?;
-    decode(&png)
+    let (pixels, w, h) = decode(&png)?;
+    if picture::blank(&pixels) {
+        return Err(DeskError::new(
+            "secure",
+            "창이 검게만 찍혀요 (캡처를 막은 창일 수 있어요). tree로 읽어 보세요",
+        ));
+    }
+    Ok((pixels, w, h))
 }
 
 /** 나만 읽는 임시 폴더에 찍고 읽은 뒤 지운다 */
@@ -55,16 +64,31 @@ fn screencapture(window: u32) -> Result<Vec<u8>, DeskError> {
     let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
     let file: PathBuf = dir.join(format!("{window}.png"));
     let _ = std::fs::remove_file(&file);
-    let status = std::process::Command::new("/usr/sbin/screencapture")
+    let mut child = std::process::Command::new("/usr/sbin/screencapture")
         .args(["-x", "-o", "-t", "png", "-l"])
         .arg(window.to_string())
         .arg(&file)
-        .status()
+        .spawn()
         .map_err(|e| DeskError::new("error", format!("screencapture를 띄우지 못했어요: {e}")))?;
+    let started = std::time::Instant::now();
+    let ok = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status.success(),
+            Ok(None) if started.elapsed().as_millis() < u128::from(CAPTURE_MS) => {
+                std::thread::sleep(std::time::Duration::from_millis(20));
+            }
+            _ => {
+                let _ = child.kill();
+                let _ = child.wait();
+                let _ = std::fs::remove_file(&file);
+                return Err(DeskError::new("timeout", "창을 찍는 데 너무 오래 걸려요"));
+            }
+        }
+    };
     let bytes = std::fs::read(&file);
     let _ = std::fs::remove_file(&file);
     match bytes {
-        Ok(b) if status.success() && !b.is_empty() => Ok(b),
+        Ok(b) if ok && !b.is_empty() => Ok(b),
         _ => Err(DeskError::new(
             "not_found",
             "창이 보이지 않아요 (최소화했나요?)",

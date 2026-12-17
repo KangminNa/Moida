@@ -1,21 +1,23 @@
 // UI Automation: 창의 접근성 나무를 [ref=dN]으로 내고, ref로 동작한다.
 // 나무는 컨트롤 보기(ControlViewWalker)를 캐시와 함께 한 번에 걷는다 (요소마다 프로세스를 오가지 않게).
-// 비밀 칸(IsPassword)은 값을 읽지 않고 secure로만 표시하며, 값을 넣는 동작은 거절한다 (원칙 8)
+// 비밀 칸(IsPassword)은 값을 읽지 않고 secure로만 표시하며, 값을 넣는 동작은 거절한다 (원칙 8).
+// 누르기 · 굴리기는 press.rs
 
 use std::collections::HashMap;
 
 use serde_json::{json, Value};
 use windows::core::{Interface, BSTR};
-use windows::Win32::Foundation::{HWND, POINT};
+use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::UI::Accessibility::*;
-use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, SetCursorPos};
 
-use super::input;
+use super::press::{click, invoke, scroll};
 use crate::proto::{self, DeskError, DeskResult};
 
 const DEPTH_MAX: usize = 30;
 const NAME_MAX: usize = 200;
+/** set 뒤에 다시 읽어 돌려주는 값의 한도 (글자) */
+const VALUE_MAX: usize = 8000;
 
 pub struct Uia {
     auto: IUIAutomation,
@@ -77,6 +79,17 @@ impl Uia {
         Ok(json!({ "nodes": nodes, "cut": cut }))
     }
 
+    /** 지금 키보드가 가 있는 칸이 비밀 칸인가 (글을 치기 직전에 본다, 원칙 8) */
+    pub fn focused_secure(&self) -> bool {
+        unsafe {
+            self.auto
+                .GetFocusedElement()
+                .and_then(|el| el.CurrentIsPassword())
+                .map(|b| b.as_bool())
+                .unwrap_or(false)
+        }
+    }
+
     /** ref 하나에 동작 하나 */
     pub fn act(&mut self, r#ref: &str, what: &str, args: &Value) -> DeskResult {
         let el =
@@ -125,7 +138,13 @@ impl Uia {
                     if p.CurrentIsReadOnly().map_err(fail)?.as_bool() {
                         return Err(DeskError::new("not_found", "읽기만 되는 칸이에요"));
                     }
-                    p.SetValue(&BSTR::from(value)).map_err(fail).map(done)
+                    p.SetValue(&BSTR::from(value)).map_err(fail)?;
+                    // 다시 읽어 돌려준다: 앱이 받지 않았거나 고쳐 썼으면 core가 알린다
+                    let now = p.CurrentValue().map(|v| v.to_string()).ok();
+                    Ok(match now {
+                        Some(v) if v.chars().count() <= VALUE_MAX => json!({ "value": v }),
+                        _ => json!({}),
+                    })
                 }
                 "choose" => self.choose(&el, proto::text(args, "value")?),
                 "click" => click(&el),
@@ -236,7 +255,7 @@ impl Walk<'_> {
     }
 }
 
-unsafe fn pattern<T: Interface>(
+pub(super) unsafe fn pattern<T: Interface>(
     el: &IUIAutomationElement,
     id: UIA_PATTERN_ID,
 ) -> Result<T, DeskError> {
@@ -244,76 +263,12 @@ unsafe fn pattern<T: Interface>(
         .map_err(|_| DeskError::new("not_found", "이 요소는 그 동작을 받지 않아요"))
 }
 
-/** 누르기: Invoke → Toggle → 고르기 → 펼치기 → 기본 동작 → 마우스 */
-unsafe fn invoke(el: &IUIAutomationElement) -> DeskResult {
-    if let Ok(p) = pattern::<IUIAutomationInvokePattern>(el, UIA_InvokePatternId) {
-        return p.Invoke().map_err(fail).map(done);
-    }
-    if let Ok(p) = pattern::<IUIAutomationTogglePattern>(el, UIA_TogglePatternId) {
-        return p.Toggle().map_err(fail).map(done);
-    }
-    if let Ok(p) = pattern::<IUIAutomationSelectionItemPattern>(el, UIA_SelectionItemPatternId) {
-        return p.Select().map_err(fail).map(done);
-    }
-    if let Ok(p) = pattern::<IUIAutomationExpandCollapsePattern>(el, UIA_ExpandCollapsePatternId) {
-        return p.Expand().map_err(fail).map(done);
-    }
-    if let Ok(p) =
-        pattern::<IUIAutomationLegacyIAccessiblePattern>(el, UIA_LegacyIAccessiblePatternId)
-    {
-        if p.DoDefaultAction().is_ok() {
-            return Ok(json!({}));
-        }
-    }
-    click(el)
-}
-
-/** 요소 가운데에 마우스를 두고 누른다. 커서가 움직이므로 그 자리를 돌려준다 (core의 사람 손 감지) */
-unsafe fn click(el: &IUIAutomationElement) -> DeskResult {
-    let p = center(el)?;
-    SetCursorPos(p.x, p.y).map_err(|e| DeskError::new("error", e.message()))?;
-    input::click()?;
-    Ok(json!({ "cursor": { "x": p.x, "y": p.y } }))
-}
-
-/** 굴리기: 스크롤 패턴이 있으면 그것으로, 없으면 그 요소 위에서 휠 */
-unsafe fn scroll(el: &IUIAutomationElement, dy: i64) -> DeskResult {
-    if let Ok(p) = pattern::<IUIAutomationScrollPattern>(el, UIA_ScrollPatternId) {
-        let amount = if dy >= 0 {
-            ScrollAmount_LargeIncrement
-        } else {
-            ScrollAmount_LargeDecrement
-        };
-        return p
-            .Scroll(ScrollAmount_NoAmount, amount)
-            .map_err(fail)
-            .map(done);
-    }
-    let p = center(el)?;
-    SetCursorPos(p.x, p.y).map_err(|e| DeskError::new("error", e.message()))?;
-    input::wheel(dy)?;
-    let mut now = POINT::default();
-    let _ = GetCursorPos(&mut now);
-    Ok(json!({ "cursor": { "x": now.x, "y": now.y } }))
-}
-
-unsafe fn center(el: &IUIAutomationElement) -> Result<POINT, DeskError> {
-    let r = el.CurrentBoundingRectangle().map_err(fail)?;
-    if r.right <= r.left || r.bottom <= r.top {
-        return Err(DeskError::new("not_found", "화면에 보이지 않는 요소예요"));
-    }
-    Ok(POINT {
-        x: (r.left + r.right) / 2,
-        y: (r.top + r.bottom) / 2,
-    })
-}
-
-fn done(_: ()) -> Value {
+pub(super) fn done(_: ()) -> Value {
     json!({})
 }
 
 /** UIA 오류 → 공통 실패 code */
-fn fail(e: windows::core::Error) -> DeskError {
+pub(super) fn fail(e: windows::core::Error) -> DeskError {
     match e.code().0 as u32 {
         0x8004_0201 => DeskError::new("stale_target", "요소가 사라졌어요. tree로 다시 보세요"),
         0x8004_0200 => DeskError::new("not_found", "꺼진(눌 수 없는) 요소예요"),

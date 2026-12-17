@@ -1,6 +1,6 @@
 // 손쉬운 사용(AX): 창 찾기 · 올리기 · 나무 · ref로 동작.
 // 누르기는 AX 동작(AXPress 등)이 먼저고, 안 되면 그 요소 가운데를 마우스로 누른다 (Freefall과 같은 차례).
-// 비밀 칸은 값을 넣지 않는다 (원칙 8)
+// 비밀 칸은 값을 넣지 않는다 (원칙 8). 값 넣기(fill) · 누르기 · 굴리기는 press.rs, 손대기 전의 확인은 guard.rs
 
 use std::collections::{HashMap, HashSet};
 
@@ -10,7 +10,8 @@ use core_foundation::string::CFString;
 use serde_json::{json, Value};
 
 use super::ffi::{self, AXError, CGRect, CGSize};
-use super::press::{choose, click, open_or_close, scroll};
+use super::guard;
+use super::press::{choose, click, fill, open_or_close, scroll};
 use super::tree::Walk;
 use super::Win;
 use crate::proto::{self, DeskError, DeskResult};
@@ -19,8 +20,8 @@ use crate::proto::{self, DeskError, DeskResult};
 pub struct Ax {
     /** 마지막 나무의 ref → (요소, 비밀 칸인가) */
     refs: HashMap<String, (CFType, bool)>,
-    /** AXManualAccessibility를 켠 앱 (Electron · Chromium은 켜야 나무를 낸다) */
-    woke: HashSet<i32>,
+    /** AXManualAccessibility를 켠 앱 (Electron · Chromium은 켜야 나무를 낸다). pid는 다시 쓰이므로 앱 이름과 함께 */
+    woke: HashSet<(i32, String)>,
 }
 
 /** 손쉬운 사용 권한 */
@@ -62,11 +63,22 @@ impl Ax {
             .ok_or_else(|| DeskError::new("not_found", "창의 접근성 나무를 열지 못했어요"))?;
         let mut walk = Walk::new(max, w.bounds);
         walk.visit(&window, 0);
-        if walk.nodes.len() < 5 && self.woke.insert(w.pid) {
-            let _ = set(&app(w.pid), "AXManualAccessibility", yes());
-            std::thread::sleep(std::time::Duration::from_millis(150));
-            walk = Walk::new(max, w.bounds);
-            walk.visit(&window, 0);
+        // 나무가 비었거나 웹 영역이 비어 있으면 접근성을 켜 달라고 하고 다시 걷는다 (켜지는 데 시간이 걸려 두 번까지)
+        let sparse = |walk: &Walk| walk.nodes.len() < 5 || walk.web_empty;
+        let key = (w.pid, w.app.clone());
+        if sparse(&walk)
+            && !self.woke.contains(&key)
+            && set(&app(w.pid), "AXManualAccessibility", yes()).is_ok()
+        {
+            self.woke.insert(key);
+            for wait in [200, 450] {
+                std::thread::sleep(std::time::Duration::from_millis(wait));
+                walk = Walk::new(max, w.bounds);
+                walk.visit(&window, 0);
+                if !sparse(&walk) {
+                    break;
+                }
+            }
         }
         self.refs = walk
             .refs
@@ -104,23 +116,7 @@ impl Ax {
                         "비밀 칸이에요. 그 컴퓨터에서 사람이 넣어야 해요",
                     ));
                 }
-                let value = proto::text(args, "value")?;
-                let mut settable = 0u8;
-                let key = CFString::new("AXValue");
-                unsafe {
-                    ffi::AXUIElementIsAttributeSettable(
-                        el.as_CFTypeRef(),
-                        key.as_concrete_TypeRef(),
-                        &mut settable,
-                    )
-                };
-                if settable == 0 {
-                    return Err(DeskError::new("not_found", "읽기만 되는 칸이에요"));
-                }
-                let _ = set(&el, "AXFocused", yes());
-                set(&el, "AXValue", CFString::new(value).as_CFType())
-                    .map_err(fail)
-                    .map(done)
+                fill(&el, proto::text(args, "value")?)
             }
             "choose" => choose(&el, proto::text(args, "value")?),
             "click" => click(&el),
@@ -198,31 +194,27 @@ pub(super) fn fail(error: AXError) -> DeskError {
     }
 }
 
-/** 창 요소 찾기: 앱의 창들에서 틀이 같은 것, 없으면 주 창 · 초점 창 (다른 Space면 AXWindows가 비어 온다) */
+/** 창 요소 찾기: 앱의 창들(다른 Space면 비어 오므로 주 창 · 초점 창도)에서 창 번호가 같은 것.
+ * 번호를 읽지 못하는 창만 틀로 견준다. 번호도 틀도 다르면 그 창이 아니다 (엉뚱한 창에 손대지 않는다) */
 fn window_of(w: &Win) -> Option<CFType> {
     let app = app(w.pid);
-    let windows = attr(&app, "AXWindows")
+    let mut windows = attr(&app, "AXWindows")
         .ok()
         .flatten()
         .map(|v| ffi::items(&v))
         .unwrap_or_default();
+    for name in ["AXMainWindow", "AXFocusedWindow"] {
+        windows.extend(attr(&app, name).ok().flatten());
+    }
     if let Some(found) = windows
         .iter()
-        .find(|win| frame(win).is_some_and(|f| f.near(&w.bounds)))
+        .find(|win| guard::window_number(win) == Some(w.number))
     {
         return Some(found.clone());
     }
-    if windows.len() == 1 {
-        return windows.into_iter().next();
-    }
-    ["AXMainWindow", "AXFocusedWindow"]
-        .into_iter()
-        .find_map(|name| {
-            attr(&app, name)
-                .ok()
-                .flatten()
-                .filter(|v| frame(v).is_some_and(|f| f.near(&w.bounds)))
-        })
+    windows.into_iter().find(|win| {
+        guard::window_number(win).is_none() && frame(win).is_some_and(|f| f.near(&w.bounds))
+    })
 }
 
 pub(super) fn frame(el: &CFType) -> Option<CGRect> {

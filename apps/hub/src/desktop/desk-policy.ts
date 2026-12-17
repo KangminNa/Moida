@@ -1,3 +1,5 @@
+import { DANGEROUS_NAME } from '../hands';
+
 // 데스크톱 손의 규칙 (H4, docs/허브.md 8j장). 서버 · Moda가 풀 수 없다.
 // 막는 앱: 손대면 다른 손의 규칙을 돌아가거나(터미널 → 셸 규칙, 브라우저 → 사이트 권한) 비밀 · 권한을 바꾸는 앱.
 // 확인 키: 보내기 · 지우기일 수 있는 키는 그 컴퓨터의 사람이 눌러야 한다 (원칙 7)
@@ -75,6 +77,38 @@ const BLOCKED = new Set([
   'securityagent',
   'loginwindow',
   'coreservicesuiagent',
+  // 원격 데스크톱 · 가상 컴퓨터: 창 하나로 다른 컴퓨터 전체가 열린다 (그 안은 이 허브의 규칙이 닿지 않는다, H4c)
+  'mstsc',
+  'msrdc',
+  'vmconnect',
+  'vncviewer',
+  'tvnviewer',
+  'realvnc',
+  'teamviewer',
+  'anydesk',
+  'rustdesk',
+  'parsec',
+  'parsecd',
+  'wfica32',
+  'cdviewer',
+  'citrix viewer',
+  'remote desktop',
+  'microsoft remote desktop',
+  'windows app',
+  'screen sharing',
+  'chrome remote desktop',
+  'remoting_desktop',
+  'virtualbox',
+  'virtualboxvm',
+  'vmware',
+  'vmplayer',
+  'vmware fusion',
+  'vmware-vmx',
+  'parallels desktop',
+  'prl_client_app',
+  'prl_vm_app',
+  'utm',
+  'qemu',
   // Moida 자신
   'moida-hub',
   'moida-hub-node',
@@ -88,9 +122,16 @@ const APP = /^[\p{L}\p{N}][\p{L}\p{N} _-]{0,99}$/u;
 /** 손가락에 넘기는 키 조합의 모양 */
 const KEY = /^[A-Za-z0-9+,./;'[\]\-=`]{1,40}$/;
 
-/** 보내기일 수 있는 Enter, 지우기 조합 */
+/** 보내기일 수 있는 Enter, 지우기 조합, 창 · 앱 닫기 (저장하지 않은 것이 사라질 수 있다, H4c) */
 const RISKY_KEY =
-  /(^|\+)(enter|return)$|^(?=.*\b(ctrl|control|shift|cmd|win|meta)\+).*\+(delete|del|backspace)$/i;
+  /(^|\+)(enter|return)$|^(?=.*\b(ctrl|control|shift|cmd|win|meta)\+).*\+(delete|del|backspace)$|^alt\+f4$|^(cmd|meta|command)\+(shift\+|alt\+|option\+)*[qw]$|^(ctrl|control)\+(shift\+)?(w|f4)$/i;
+
+/** 버리기 · 제거 단추 (공통 DANGEROUS_NAME에 더해 데스크톱 앱의 닫는 창에 나오는 말, H4c) */
+const DISCARD_NAME =
+  /\bdon[’']?t save\b|\bdiscard\b|\buninstall\b|\bclose without saving\b|\bempty (trash|recycle bin)\b|\breset\b|\bquit\b|저장\s*안\s*함|저장하지\s*않|버리기|제거|초기화|휴지통 비우기|끝내기/i;
+
+/** 굴리면 값이 바뀌는 역할: 읽기 동작인 scroll로 다루지 않는다 */
+const SCROLL_CHANGES = new Set(['slider', 'spinbutton', 'combobox', 'tab', 'tablist']);
 
 // biome-ignore lint/complexity/noStaticOnlyClass: 데스크톱 손의 규칙 한 곳 (DesktopHand · 시험이 함께 쓴다)
 export class DeskPolicy {
@@ -111,6 +152,16 @@ export class DeskPolicy {
 
   static riskyKey(key: string): boolean {
     return RISKY_KEY.test(key);
+  }
+
+  /** 사람에게 물을 이름 (보내기 · 지우기 · 버리기 · 제거) */
+  static riskyName(name: string): boolean {
+    return DANGEROUS_NAME.test(name) || DISCARD_NAME.test(name);
+  }
+
+  /** 굴리면 값이 바뀌는 요소 */
+  static scrollChanges(role: string): boolean {
+    return SCROLL_CHANGES.has(role);
   }
 
   /** 96x60 회색 두 장의 평균 차이 (0~255). 크기가 다르면 크게 바뀐 것으로 */

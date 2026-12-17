@@ -113,9 +113,22 @@ extern "C" {
         settable: *mut u8,
     ) -> AXError;
     pub fn AXUIElementPerformAction(el: AXUIElementRef, action: CFStringRef) -> AXError;
+    pub fn AXUIElementGetPid(el: AXUIElementRef, pid: *mut i32) -> AXError;
+    pub fn AXUIElementCopyElementAtPosition(
+        application: AXUIElementRef,
+        x: f32,
+        y: f32,
+        element: *mut AXUIElementRef,
+    ) -> AXError;
     pub fn AXUIElementSetMessagingTimeout(el: AXUIElementRef, seconds: f32) -> AXError;
     pub fn AXValueGetTypeID() -> CFTypeID;
     pub fn AXValueGetValue(value: CFTypeRef, kind: u32, out: *mut c_void) -> u8;
+}
+
+#[link(name = "Carbon", kind = "framework")]
+extern "C" {
+    /** 어느 앱이든 비밀 입력(비밀번호 칸)을 켜 두었는가 */
+    pub fn IsSecureEventInputEnabled() -> u8;
 }
 
 #[link(name = "CoreGraphics", kind = "framework")]

@@ -6,8 +6,8 @@ use jpeg_encoder::{ColorType, Encoder};
 pub const THUMB_W: u32 = 96;
 pub const THUMB_H: u32 = 60;
 
-/** BGRA(위에서 아래로, 한 줄 w*4) → JPEG. max 바이트를 넘으면 질 · 크기를 낮춰 다시. 끝내 넘으면 None */
-pub fn jpeg_fit(bgra: &[u8], w: u32, h: u32, max: usize) -> Option<Vec<u8>> {
+/** BGRA(위에서 아래로, 한 줄 w*4) → (JPEG, 그 그림의 가로, 세로). max 바이트를 넘으면 질 · 크기를 낮춰 다시. 끝내 넘으면 None */
+pub fn jpeg_fit(bgra: &[u8], w: u32, h: u32, max: usize) -> Option<(Vec<u8>, u32, u32)> {
     if w == 0 || h == 0 || bgra.len() < (w * h * 4) as usize {
         return None;
     }
@@ -33,10 +33,23 @@ pub fn jpeg_fit(bgra: &[u8], w: u32, h: u32, max: usize) -> Option<Vec<u8>> {
             return None;
         }
         if out.len() <= max {
-            return Some(out);
+            return Some((out, sw, sh));
         }
     }
     None
+}
+
+/** 거의 다 검은 그림인가 (200분의 199 넘게). 찍기를 막은 창 · 최소화한 창 · 화면 밖에 그리는 창은 검게 나온다 */
+pub fn blank(bgra: &[u8]) -> bool {
+    let (mut dark, mut all) = (0usize, 0usize);
+    // 네 점에 하나씩만 본다 (큰 창도 빨리)
+    for px in bgra.chunks_exact(4).step_by(4) {
+        all += 1;
+        if px[0] < 8 && px[1] < 8 && px[2] < 8 {
+            dark += 1;
+        }
+    }
+    all > 0 && dark * 200 >= all * 199
 }
 
 /** 96x60 회색 (칸마다 평균) */
@@ -101,11 +114,23 @@ mod tests {
     #[test]
     fn jpeg_fits_the_limit_by_shrinking() {
         let pixels = noise(800, 600);
-        let small = jpeg_fit(&pixels, 800, 600, 40_000).expect("줄여서 들어가야 한다");
+        let (small, w, h) = jpeg_fit(&pixels, 800, 600, 40_000).expect("줄여서 들어가야 한다");
         assert!(small.len() <= 40_000);
         assert_eq!(&small[..2], &[0xFF, 0xD8]);
+        // 돌려준 크기는 줄인 그림의 것이다 (찍은 창의 크기가 아니다)
+        assert!(w < 800 && h < 600 && w * 3 == h * 4);
         assert!(jpeg_fit(&pixels, 800, 600, 100).is_none());
         assert!(jpeg_fit(&pixels, 0, 600, 40_000).is_none());
+    }
+
+    #[test]
+    fn blank_means_almost_all_black() {
+        assert!(blank(&vec![0u8; 64 * 64 * 4]));
+        assert!(!blank(&noise(64, 64)));
+        let mut one = vec![0u8; 64 * 64 * 4];
+        one[..64 * 4 * 8].fill(200);
+        assert!(!blank(&one));
+        assert!(!blank(&[]));
     }
 
     #[test]

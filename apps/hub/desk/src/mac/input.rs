@@ -22,6 +22,10 @@ const MOUSE_DOWN: u32 = 1;
 const MOUSE_UP: u32 = 2;
 const MOUSE_MOVED: u32 = 5;
 const RETURN: u16 = keys::MAC_RETURN;
+/** kVK_Tab */
+const TAB: u16 = 48;
+/** 키 사건 하나에 싣는 글자 수 (사건 하나는 UTF-16 20단위까지 받는다. 글자 단위로 끊어 이모지를 가르지 않는다) */
+const TEXT_CHUNK: usize = 10;
 
 /** 사건 하나를 만들고 표를 달아 보낸다 */
 struct Source(Option<CFType>);
@@ -56,6 +60,21 @@ impl Source {
             ffi::CGEventPost(HID, raw);
         }
         std::thread::sleep(std::time::Duration::from_millis(4));
+        Ok(())
+    }
+
+    /** 글자들을 실은 키 사건 (누름 · 뗌) */
+    fn unicode(&self, units: &[u16]) -> Result<(), DeskError> {
+        for down in [true, false] {
+            let event = unsafe { ffi::CGEventCreateKeyboardEvent(self.raw(), 0, down) };
+            if !event.is_null() {
+                unsafe {
+                    ffi::CGEventSetFlags(event, 0);
+                    ffi::CGEventKeyboardSetUnicodeString(event, units.len(), units.as_ptr());
+                }
+            }
+            self.post(event)?;
+        }
         Ok(())
     }
 
@@ -100,17 +119,16 @@ pub fn text(text: &str) -> DeskResult {
             source.key(RETURN, true, 0)?;
             source.key(RETURN, false, 0)?;
         }
-        let units: Vec<u16> = line.encode_utf16().collect();
-        for chunk in units.chunks(16) {
-            for down in [true, false] {
-                let event = unsafe { ffi::CGEventCreateKeyboardEvent(source.raw(), 0, down) };
-                if !event.is_null() {
-                    unsafe {
-                        ffi::CGEventSetFlags(event, 0);
-                        ffi::CGEventKeyboardSetUnicodeString(event, chunk.len(), chunk.as_ptr());
-                    }
-                }
-                source.post(event)?;
+        // 탭은 글자로 실으면 들어가지 않는다: Tab 키로
+        for (j, part) in line.split('\t').enumerate() {
+            if j > 0 {
+                source.key(TAB, true, 0)?;
+                source.key(TAB, false, 0)?;
+            }
+            let chars: Vec<char> = part.chars().collect();
+            for chunk in chars.chunks(TEXT_CHUNK) {
+                let units: Vec<u16> = chunk.iter().collect::<String>().encode_utf16().collect();
+                source.unicode(&units)?;
             }
         }
     }

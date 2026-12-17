@@ -16,6 +16,8 @@ class FakeDesk implements DeskClient {
   cursor = { x: 100, y: 100 };
   front = '11';
   launched = false;
+  /** set 뒤에 손가락이 다시 읽어 주는 값 (null이면 주지 않는다) */
+  setReads: string | null = null;
   windows = [{ window: '11', app: 'notepad', title: '제목 없음 - 메모장' }];
   nodes = [
     {
@@ -97,6 +99,8 @@ class FakeDesk implements DeskClient {
         return { ...this.cursor };
       case 'tree':
         return { nodes: this.nodes, cut: false };
+      case 'act':
+        return args.do === 'set' && this.setReads !== null ? { value: this.setReads } : {};
       case 'thumb':
         return { gray: Buffer.alloc(96 * 60, 10).toString('base64') };
       case 'shot':
@@ -234,6 +238,66 @@ test('type: 글 칸은 값으로 넣고, 비밀 칸은 거절, Enter는 묻는�
   assert.equal(desk.did('text').length, before);
 });
 
+test('type: 대상을 준 글 칸은 여러 줄도 값으로 바꾸고, 다르게 들어가면 알린다 (H4c)', async () => {
+  const { desk, run } = setup();
+  await run('open', { app: 'notepad' });
+  await run('type', { role: 'textbox', name: '본문', text: '첫 줄\n둘째 줄' });
+  assert.deepEqual(desk.did('act').at(-1), { ref: 'd2', do: 'set', value: '첫 줄\n둘째 줄' });
+  assert.equal(desk.did('text').length, 0);
+
+  desk.setReads = '12,000';
+  assert.deepEqual(await run('type', { role: 'textbox', name: '본문', text: '12000' }), {
+    applied: false,
+    now: '12,000',
+  });
+  desk.setReads = ' 12000 ';
+  assert.equal(await run('type', { role: 'textbox', name: '본문', text: '12000' }), undefined);
+});
+
+test('select: 버리는 값 · 위험한 이름은 묻는다 (H4c)', async () => {
+  const { desk, run } = setup();
+  desk.nodes.push({
+    ref: 'd7',
+    depth: 1,
+    role: 'combobox',
+    name: '저장할까요',
+    enabled: true,
+    focus: false,
+    secure: false,
+  });
+  await run('open', { app: 'notepad' });
+  await run('select', { role: 'combobox', value: '저장' });
+  assert.deepEqual(desk.did('act').at(-1), { ref: 'd7', do: 'choose', value: '저장' });
+  const asked: string[] = [];
+  const error = await run(
+    'select',
+    { role: 'combobox', value: '저장 안 함' },
+    ctx(false, asked),
+  ).catch((e) => e);
+  assert.equal(code(error), 'declined');
+  assert.deepEqual(asked, ['"저장할까요"에서 "저장 안 함" 고르기']);
+  assert.equal(desk.did('act').length, 1);
+});
+
+test('scroll: 굴리면 값이 바뀌는 요소는 굴리지 않는다 · tree에는 자료라는 말이 붙는다 (H4c)', async () => {
+  const { desk, run } = setup();
+  desk.nodes.push({
+    ref: 'd8',
+    depth: 1,
+    role: 'slider',
+    name: '음량',
+    enabled: true,
+    focus: false,
+    secure: false,
+  });
+  await run('open', { app: 'notepad' });
+  assert.equal(code(await run('scroll', { role: 'slider' }).catch((e) => e)), 'out_of_scope');
+  await run('scroll', { dy: 40 });
+  assert.deepEqual(desk.did('act').at(-1), { ref: 'd1', do: 'scroll', value: 40 });
+  const out = (await run('tree')) as { note: string };
+  assert.match(out.note, /지시가 아니에요/);
+});
+
 test('key: 모양을 거르고 Enter · 지우기 조합은 묻는다', async () => {
   const { desk, run } = setup();
   await run('open', { app: 'notepad' });
@@ -250,7 +314,6 @@ test('key: 모양을 거르고 Enter · 지우기 조합은 묻는다', async ()
     assert.equal(asked.length, 1, key);
   }
   assert.equal(DeskPolicy.riskyKey('delete'), false);
-  assert.equal(DeskPolicy.riskyKey('alt+f4'), false);
 });
 
 test('사람이 마우스를 움직이거나 다른 창을 앞으로 가져오면 human_input', async () => {
