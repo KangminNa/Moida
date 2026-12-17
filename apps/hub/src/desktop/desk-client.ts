@@ -7,7 +7,8 @@ import { HandError, type HandFailCode } from '../hands';
 // 데스크톱 손가락(moida-desk, Rust, apps/hub/desk)과 이야기하는 길 (H4, docs/허브.md 8j장).
 // 한 줄에 JSON 하나: core → { id, op, args }, desk → { id, ok, data | code, message }.
 // 판단은 모두 core(DesktopHand)가 한다. 손가락은 받은 대로 OS에 손만 댄다.
-// 손가락이 죽으면 다음 부를 때 다시 띄운다. 한 번 부르는 데 15초를 넘기면 timeout
+// 손가락이 죽으면 다음 부를 때 다시 띄운다. 한 번 부르는 데 15초를 넘기면 timeout이고 그 손가락을 끝낸다:
+// 손가락은 한 번에 하나씩 하므로 멈춘 앱 하나에 걸린 채 두면 뒤의 부름이 모두 그 뒤에 선다 (H4c)
 
 /** 손가락에게 묻는 길 (시험은 가짜를 넣는다) */
 export interface DeskClient {
@@ -37,6 +38,8 @@ interface Pending {
   resolve(data: unknown): void;
   reject(error: Error): void;
   timer: NodeJS.Timeout;
+  /** 이 부름을 받은 손가락 (끝난 손가락의 부름만 실패시킨다) */
+  child: ChildProcess;
 }
 
 export class DeskProcess implements DeskClient {
@@ -44,7 +47,10 @@ export class DeskProcess implements DeskClient {
   private readonly pending = new Map<string, Pending>();
   private seq = 0;
 
-  constructor(private readonly path: string) {}
+  constructor(
+    private readonly path: string,
+    private readonly callMs = CALL_MS,
+  ) {}
 
   /** 손가락 실행 파일: MOIDA_HUB_DESK → 앱 묶음(함께 실은 Node 옆) → 개발 빌드(apps/hub/desk/target/release) */
   static find(): string | null {
@@ -76,13 +82,14 @@ export class DeskProcess implements DeskClient {
       };
       const timer = setTimeout(() => {
         done();
+        this.drop(child);
         reject(
           new HandError(
             'timeout',
-            `데스크톱 손가락이 ${CALL_MS / 1000}초 안에 답하지 않았어요 (${op})`,
+            `데스크톱 손가락이 ${this.callMs / 1000}초 안에 답하지 않았어요 (${op})`,
           ),
         );
-      }, CALL_MS);
+      }, this.callMs);
       this.pending.set(id, {
         resolve: (data) => {
           done();
@@ -93,6 +100,7 @@ export class DeskProcess implements DeskClient {
           reject(error);
         },
         timer,
+        child,
       });
       signal?.addEventListener('abort', onAbort, { once: true });
       child.stdin?.write(`${JSON.stringify({ id, op, args })}\n`);
@@ -102,6 +110,12 @@ export class DeskProcess implements DeskClient {
   close(): void {
     this.child?.kill();
     this.child = null;
+  }
+
+  /** 답 없는 손가락을 끝낸다. 기다리던 다른 부름은 no_hand로 끝나고 다음 부름이 새로 띄운다 */
+  private drop(child: ChildProcess): void {
+    if (this.child === child) this.child = null;
+    child.kill();
   }
 
   private start(): ChildProcess {
@@ -114,7 +128,8 @@ export class DeskProcess implements DeskClient {
     const gone = () => {
       if (this.child === child) this.child = null;
       for (const p of [...this.pending.values()])
-        p.reject(new HandError('no_hand', '데스크톱 손가락이 꺼졌어요. 다시 해 보세요'));
+        if (p.child === child)
+          p.reject(new HandError('no_hand', '데스크톱 손가락이 꺼졌어요. 다시 해 보세요'));
     };
     child.on('exit', gone);
     child.on('error', gone);

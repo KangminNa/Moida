@@ -4,6 +4,7 @@
 
 mod capture;
 mod input;
+mod press;
 mod uia;
 
 use std::ffi::c_void;
@@ -13,17 +14,18 @@ use windows::core::{BOOL, HSTRING, PCWSTR, PWSTR};
 use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, POINT};
 use windows::Win32::System::Com::{CoInitializeEx, COINIT_APARTMENTTHREADED};
 use windows::Win32::System::Threading::{
-    OpenProcess, QueryFullProcessImageNameW, PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
+    AttachThreadInput, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW,
+    PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use windows::Win32::UI::HiDpi::{
     SetProcessDpiAwarenessContext, DPI_AWARENESS_CONTEXT_PER_MONITOR_AWARE_V2,
 };
 use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::{
-    EnumChildWindows, EnumWindows, GetAncestor, GetCursorPos, GetForegroundWindow, GetWindowLongW,
-    GetWindowTextW, GetWindowThreadProcessId, IsIconic, IsWindow, IsWindowVisible,
-    SetForegroundWindow, ShowWindow, GA_ROOT, GWL_EXSTYLE, SW_RESTORE, SW_SHOWNORMAL,
-    WS_EX_TOOLWINDOW,
+    BringWindowToTop, EnumChildWindows, EnumWindows, GetAncestor, GetCursorPos,
+    GetForegroundWindow, GetWindowLongW, GetWindowTextW, GetWindowThreadProcessId, IsIconic,
+    IsWindow, IsWindowVisible, SetForegroundWindow, ShowWindow, GA_ROOT, GWL_EXSTYLE, SW_RESTORE,
+    SW_SHOWNORMAL, WS_EX_TOOLWINDOW,
 };
 
 use crate::proto::{self, Desk, DeskError, DeskResult};
@@ -69,7 +71,16 @@ impl Desk for WinDesk {
                 self.uia()?.act(r#ref, what, args)
             }
             "keys" => input::keys(proto::text(args, "keys")?),
-            "text" => input::text(proto::text(args, "text")?),
+            "text" => {
+                // 글을 치는 사이 키보드가 비밀 칸으로 갔을 수 있다 (Tab · 자동 포커스)
+                if self.uia.as_ref().is_some_and(uia::Uia::focused_secure) {
+                    return Err(DeskError::new(
+                        "secure",
+                        "지금 비밀 칸에 있어요. 그 컴퓨터에서 사람이 넣어야 해요",
+                    ));
+                }
+                input::text(proto::text(args, "text")?)
+            }
             "shot" => {
                 let max = proto::number(args, "max", 96_000).clamp(4_000, 2_000_000) as usize;
                 capture::shot(window(args)?, max)
@@ -211,18 +222,37 @@ fn front() -> Value {
     json!({ "window": id(hwnd), "app": app_of(hwnd), "title": proto::cut(&title(hwnd), 200) })
 }
 
-/** 창을 앞으로. 다른 프로세스가 앞에 있으면 Windows가 막으므로 Alt를 한 번 눌러 풀어 둔다 */
+/** 창을 앞으로. 이미 앞이면 아무것도 하지 않는다.
+ * 다른 프로세스가 앞에 있으면 Windows가 막으므로 앞 창의 스레드에 입력을 붙여서 가져온다.
+ * 그래도 안 되면 Alt를 한 번 누른다 (옛 앱은 메뉴가 열리므로 마지막 길) */
 fn focus(hwnd: HWND) -> DeskResult {
+    let front_is = || unsafe { GetAncestor(GetForegroundWindow(), GA_ROOT) } == hwnd;
     unsafe {
         if IsIconic(hwnd).as_bool() {
             let _ = ShowWindow(hwnd, SW_RESTORE);
+        } else if front_is() {
+            return Ok(json!({ "front": true }));
         }
-        input::tap_alt();
+        let (me, other) = (
+            GetCurrentThreadId(),
+            GetWindowThreadProcessId(GetForegroundWindow(), None),
+        );
+        let attached = other != 0 && other != me && AttachThreadInput(me, other, true).as_bool();
+        let _ = BringWindowToTop(hwnd);
         let _ = SetForegroundWindow(hwnd);
+        if attached {
+            let _ = AttachThreadInput(me, other, false);
+        }
     }
     std::thread::sleep(std::time::Duration::from_millis(80));
-    let now = unsafe { GetAncestor(GetForegroundWindow(), GA_ROOT) };
-    Ok(json!({ "front": now == hwnd }))
+    if !front_is() {
+        input::tap_alt();
+        unsafe {
+            let _ = SetForegroundWindow(hwnd);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(80));
+    }
+    Ok(json!({ "front": front_is() }))
 }
 
 /** 앱 띄우기: 이름으로 (App Paths · PATH). 이름은 core가 글자 · 숫자 · 공백 · _ - 만 보낸다 */

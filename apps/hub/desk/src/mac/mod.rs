@@ -5,11 +5,10 @@
 mod ax;
 mod capture;
 mod ffi;
+mod guard;
 mod input;
 mod press;
 mod tree;
-
-use std::collections::HashMap;
 
 use core_foundation::base::TCFType;
 use core_foundation::boolean::CFBoolean;
@@ -32,7 +31,6 @@ pub struct Win {
 
 pub struct MacDesk {
     ax: ax::Ax,
-    names: HashMap<i32, String>,
 }
 
 impl MacDesk {
@@ -44,12 +42,11 @@ impl MacDesk {
         }
         Self {
             ax: ax::Ax::default(),
-            names: HashMap::new(),
         }
     }
 
     /** 보이는 일반 창들 (앞에서 뒤로). all이면 내려 둔 창도 */
-    fn list(&mut self, all: bool) -> Vec<Win> {
+    fn list(&self, all: bool) -> Vec<Win> {
         let option = if all {
             ffi::WINDOWS_ALL
         } else {
@@ -86,7 +83,8 @@ impl MacDesk {
                 continue;
             }
             let pid = pid as i32;
-            let app = self.names.entry(pid).or_insert_with(|| app_of(pid)).clone();
+            // 앱 이름은 매번 읽는다: pid는 다시 쓰이고, 이 이름으로 core가 막는 앱 · 범위를 본다
+            let app = app_of(pid);
             let title = ffi::entry(&dict, "kCGWindowName")
                 .and_then(|v| ffi::text(&v))
                 .unwrap_or_default();
@@ -185,7 +183,11 @@ impl Desk for MacDesk {
                 self.ax.act(r#ref, what, args)
             }
             "keys" => input::keys(proto::text(args, "keys")?),
-            "text" => input::text(proto::text(args, "text")?),
+            "text" => {
+                // 글을 치는 사이 키보드가 비밀 칸으로 갔을 수 있다 (Tab · 자동 포커스)
+                guard::open_focus()?;
+                input::text(proto::text(args, "text")?)
+            }
             "shot" => {
                 let max = proto::number(args, "max", 96_000).clamp(4_000, 2_000_000) as usize;
                 capture::shot(self.window(args)?.number, max)

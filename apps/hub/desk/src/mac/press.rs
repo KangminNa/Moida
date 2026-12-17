@@ -1,11 +1,13 @@
-// 펼치기 · 접기 · 고르기 · 마우스로 누르기 · 굴리기 (ax.rs의 동작 가운데 여러 단계인 것)
+// 펼치기 · 접기 · 고르기 · 값 넣기 · 마우스로 누르기 · 굴리기 (ax.rs의 동작 가운데 여러 단계인 것).
+// 마우스를 보내기 전에는 그 자리를 다른 앱이 가리는지 본다 (guard.rs, H4c)
 
 use core_foundation::base::{CFType, TCFType};
 use core_foundation::boolean::CFBoolean;
+use core_foundation::string::CFString;
 use serde_json::json;
 
 use super::ax::{attr, done, fail, frame, invoke, perform, set, yes};
-use super::{ffi, input};
+use super::{ffi, guard, input};
 use crate::proto::{self, DeskError, DeskResult};
 
 /** 펼치기 · 접기: 펼침 칸(AXDisclosing · AXExpanded), 안 되면 메뉴 보이기 · 누르기 */
@@ -72,11 +74,83 @@ pub(super) fn choose(el: &CFType, value: &str) -> DeskResult {
     ))
 }
 
+/** 값의 한도 (다시 읽어 돌려주는 글자 수) */
+const VALUE_MAX: usize = 8000;
+
+/** 글 칸의 내용을 value로 바꾸고, 다시 읽은 값을 돌려준다 (앱이 받지 않았거나 고쳐 썼으면 core가 알린다).
+ * 웹 화면(AXWebArea) 안의 칸은 AXValue를 넣어도 페이지의 스크립트가 모르므로 모두 골라 키보드로 친다 */
+pub(super) fn fill(el: &CFType, value: &str) -> DeskResult {
+    let focused = set(el, "AXFocused", yes()).is_ok();
+    if in_web(el) {
+        std::thread::sleep(std::time::Duration::from_millis(60));
+        let here = attr(el, "AXFocused")
+            .ok()
+            .flatten()
+            .and_then(|v| ffi::flag(&v));
+        if !focused || here != Some(true) {
+            return Err(DeskError::new(
+                "not_found",
+                "칸에 커서를 두지 못했어요. press로 칸을 누른 뒤 대상 없이 type 하세요",
+            ));
+        }
+        guard::open_focus()?;
+        input::keys("cmd+a")?;
+        if value.is_empty() {
+            input::keys("backspace")?;
+        } else {
+            input::text(value)?;
+        }
+        std::thread::sleep(std::time::Duration::from_millis(120));
+    } else {
+        let mut settable = 0u8;
+        let key = CFString::new("AXValue");
+        unsafe {
+            ffi::AXUIElementIsAttributeSettable(
+                el.as_CFTypeRef(),
+                key.as_concrete_TypeRef(),
+                &mut settable,
+            )
+        };
+        if settable == 0 {
+            return Err(DeskError::new("not_found", "읽기만 되는 칸이에요"));
+        }
+        set(el, "AXValue", CFString::new(value).as_CFType()).map_err(fail)?;
+    }
+    let now = attr(el, "AXValue")
+        .ok()
+        .flatten()
+        .and_then(|v| ffi::text(&v));
+    Ok(match now {
+        Some(v) if v.chars().count() <= VALUE_MAX => json!({ "value": v }),
+        _ => json!({}),
+    })
+}
+
+/** 웹 화면 안의 요소인가 (조상에 AXWebArea) */
+fn in_web(el: &CFType) -> bool {
+    let mut node = el.clone();
+    for _ in 0..40 {
+        let Some(parent) = attr(&node, "AXParent").ok().flatten() else {
+            return false;
+        };
+        let role = attr(&parent, "AXRole")
+            .ok()
+            .flatten()
+            .and_then(|v| ffi::text(&v));
+        if role.as_deref() == Some("AXWebArea") {
+            return true;
+        }
+        node = parent;
+    }
+    false
+}
+
 /** 요소 가운데를 누른다. 커서가 움직이므로 그 자리를 돌려준다 (core의 사람 손 감지) */
 pub(super) fn click(el: &CFType) -> DeskResult {
     let at = frame(el)
         .ok_or_else(|| DeskError::new("not_found", "요소의 자리를 모르겠어요"))?
         .center();
+    guard::uncovered(el, at)?;
     input::click(at)?;
     Ok(json!({ "cursor": { "x": at.x.round() as i64, "y": at.y.round() as i64 } }))
 }
@@ -86,6 +160,7 @@ pub(super) fn scroll(el: &CFType, dy: i64) -> DeskResult {
     let at = frame(el)
         .ok_or_else(|| DeskError::new("not_found", "요소의 자리를 모르겠어요"))?
         .center();
+    guard::uncovered(el, at)?;
     input::wheel(at, dy)?;
     let now = input::cursor();
     Ok(json!({ "cursor": { "x": now.x.round() as i64, "y": now.y.round() as i64 } }))

@@ -1,17 +1,24 @@
 // 창의 접근성 나무를 [ref=dN]으로 낸다. 요소마다 칸 여럿을 한 번에 읽는다 (AXUIElementCopyMultipleAttributeValues).
 // 화면 밖 요소는 그 아래까지 빼고, 이름 없는 묶음(AXGroup 등)은 줄을 내지 않고 아이만 같은 깊이로 올린다.
-// 비밀 칸(AXSecureTextField)은 값을 읽지 않고 그 아래로 내려가지 않는다 (원칙 8)
+// 비밀 칸(AXSecureTextField)은 값을 읽지 않고 그 아래로 내려가지 않는다 (원칙 8).
+// 걷는 데는 마감(6초)이 있다: 멈춘 앱 하나에 손가락이 묶이지 않게. 마감에 걸리거나 요소 하나를 읽지 못하면
+// 다 읽지 못했다고(cut) 알린다. 자기 조상을 다시 가리키는 요소는 건너뛴다 (H4c)
 
 use core_foundation::array::CFArray;
 use core_foundation::base::{CFType, TCFType};
 use core_foundation::string::CFString;
 use serde_json::{json, Value};
 
+use std::time::{Duration, Instant};
+
+use super::ax::attr;
 use super::ffi::{self, CGRect, CGSize};
 use crate::proto;
 
 const DEPTH_MAX: usize = 30;
 const NAME_MAX: usize = 200;
+/** 나무 하나를 걷는 마감 (core는 부름 하나를 15초 기다린다) */
+const WALK_MAX: Duration = Duration::from_secs(6);
 const FIELDS: [&str; 10] = [
     "AXRole",
     "AXSubrole",
@@ -38,6 +45,11 @@ pub struct Walk {
     /** ref → (요소, 비밀 칸인가) */
     pub refs: Vec<(String, CFType, bool)>,
     pub cut: bool,
+    /** 아이가 없는 웹 영역을 봤다 (Chromium · Electron이 접근성을 아직 켜지 않았다) */
+    pub web_empty: bool,
+    /** 지금 걷는 요소의 조상들 (자기 조상을 아이로 주는 앱이 있다) */
+    path: Vec<CFType>,
+    deadline: Instant,
     max: usize,
     visits: usize,
     frame: CGRect,
@@ -51,6 +63,9 @@ impl Walk {
             nodes: Vec::new(),
             refs: Vec::new(),
             cut: false,
+            web_empty: false,
+            path: Vec::new(),
+            deadline: Instant::now() + WALK_MAX,
             max,
             visits: 0,
             frame,
@@ -59,8 +74,14 @@ impl Walk {
     }
 
     pub fn visit(&mut self, el: &CFType, depth: usize) {
-        if self.nodes.len() >= self.max || self.visits >= self.max * 5 {
+        if self.nodes.len() >= self.max
+            || self.visits >= self.max * 5
+            || Instant::now() >= self.deadline
+        {
             self.cut = true;
+            return;
+        }
+        if self.path.contains(el) {
             return;
         }
         self.visits += 1;
@@ -77,6 +98,12 @@ impl Walk {
             .then(|| unsafe { ffi::take(raw as _) })
             .flatten()
         else {
+            // 한 번에 읽지 못했다: 다 읽은 나무가 아니다. 앱이 바쁜 것(답 없음)이 아니면 아이들은 따로 읽어 걷는다
+            self.cut = true;
+            if error != ffi::AX_ERR_CANNOT_COMPLETE && error != ffi::AX_ERR_INVALID {
+                let children = attr(el, "AXChildren").ok().flatten();
+                self.descend(el, children.as_ref(), depth);
+            }
             return;
         };
         let v = ffi::items(&values);
@@ -97,7 +124,7 @@ impl Walk {
                 }
             }
         }
-        let secure = subrole == "AXSecureTextField";
+        let secure = subrole == "AXSecureTextField" || ax_role == "AXSecureTextField";
         let mut name = [text(2), text(3)]
             .into_iter()
             .find(|n| !n.trim().is_empty())
@@ -130,14 +157,24 @@ impl Walk {
         if secure || next > DEPTH_MAX {
             return;
         }
-        let children: Vec<CFType> = get(9).map(ffi::items).unwrap_or_default();
+        if ax_role == "AXWebArea" && get(9).map(ffi::items).is_none_or(|c| c.is_empty()) {
+            self.web_empty = true;
+        }
+        self.descend(el, get(9), next);
+    }
+
+    /** el의 아이들을 걷는다 */
+    fn descend(&mut self, el: &CFType, children: Option<&CFType>, depth: usize) {
+        let children: Vec<CFType> = children.map(ffi::items).unwrap_or_default();
+        self.path.push(el.clone());
         for child in children.iter().filter(|c| ffi::is_element(c)) {
             if self.nodes.len() >= self.max {
                 self.cut = true;
-                return;
+                break;
             }
-            self.visit(child, next);
+            self.visit(child, depth);
         }
+        self.path.pop();
     }
 }
 
