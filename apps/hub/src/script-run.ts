@@ -1,4 +1,4 @@
-import { type Confirm, DANGEROUS, type Hands } from './hands';
+import { type Confirm, DANGEROUS, HandError, type HandFailCode, type Hands } from './hands';
 import type { ExactStep, L2 } from './l2';
 import type { Denial, Permits } from './permits';
 import { brief, type Emit, type EndStatus, type ScriptSpec, type StepSpec } from './script';
@@ -15,12 +15,14 @@ export interface RunDeps {
   /** 지금 권한 (grants가 오면 바뀐다) */
   readonly permits: () => Permits;
   readonly emit: Emit;
+  /** expect를 기다리는 시간 (기본 2초) */
+  readonly expectMs?: number;
 }
 
 /** 단계 하나의 실패. code는 step.fail의 code */
 class StepFail extends Error {
   constructor(
-    readonly code: Denial | 'unknown_verb' | 'declined' | 'expect' | 'error' | 'stuck',
+    readonly code: Denial | HandFailCode | 'unknown_verb' | 'expect' | 'error' | 'stuck',
     message: string,
   ) {
     super(message);
@@ -38,6 +40,14 @@ class RunEnd extends Error {
 }
 
 export class ScriptRun {
+  /** 다시 해 보거나 L2에게 넘길 손의 실패 (나머지는 묻거나 끝낸다) */
+  private static readonly RETRY: ReadonlySet<string> = new Set([
+    'not_found',
+    'ambiguous',
+    'stale_target',
+    'timeout',
+    'error',
+  ]);
   private readonly abort = new AbortController();
   private steps: StepSpec[];
   private readonly outputs: unknown[] = [];
@@ -78,6 +88,7 @@ export class ScriptRun {
       summary = end?.summary ?? `멈췄어요: ${(error as Error).message}`;
     } finally {
       clearTimeout(timer);
+      this.deps.hands.settle();
     }
     const result = this.dryRun ? { plan: this.plan } : { outputs: this.outputs };
     this.deps.emit('script.end', { status, summary }, result);
@@ -112,7 +123,7 @@ export class ScriptRun {
       this.deps.emit('step.fail', { step: i, code: error.code, message: brief(error.message) });
       if (error.code === 'paused') throw new RunEnd('stopped', '멈춰 있어요');
       if (error.code === 'declined') throw new RunEnd('stopped', '사람이 거절했어요');
-      if (error.code === 'out_of_scope' || error.code === 'no_grant')
+      if (error.code === 'out_of_scope' || error.code === 'no_grant' || error.code === 'no_browser')
         throw new RunEnd('failed', `권한이 없어요: ${error.message}`);
       await this.escalate(i, error.message);
     }
@@ -122,11 +133,17 @@ export class ScriptRun {
   private async exact(i: number, step: Extract<StepSpec, { kind: 'exact' }>): Promise<void> {
     if (this.dryRun) return this.rehearse(step);
     const tries = this.script.limits.retries + 1;
+    let failed = `${step.hand}.${step.verb} 뒤 기대(${JSON.stringify(step.expect)})가 맞지 않아요`;
     for (let t = 0; t < tries; t++) {
-      await this.act(step);
+      try {
+        await this.act(step);
+      } catch (error) {
+        if (!(error instanceof StepFail) || !ScriptRun.RETRY.has(error.code)) throw error;
+        failed = `${step.hand}.${step.verb}: ${error.code} ${error.message}`;
+        continue;
+      }
       if (!step.expect || (await this.matches(step.expect))) return;
     }
-    const failed = `${step.hand}.${step.verb} 뒤 기대(${JSON.stringify(step.expect)})가 맞지 않아요`;
     if (!this.deps.l2.ready) throw new StepFail('expect', failed);
     await this.intent(i, failed, step.expect);
   }
@@ -159,7 +176,14 @@ export class ScriptRun {
         const line = JSON.stringify(s);
         if (tried.includes(line)) throw new StepFail('stuck', '같은 명령을 다시 내요');
         tried.push(line);
-        await this.act(s);
+        try {
+          await this.act(s);
+        } catch (error) {
+          // 다시 해 볼 만한 손의 실패는 L2에게 알려 다음 턴에 고치게 한다
+          if (!(error instanceof StepFail) || !ScriptRun.RETRY.has(error.code)) throw error;
+          tried.push(`→ 실패 ${error.code}: ${error.message.slice(0, 200)}`);
+          break;
+        }
       }
       if (answer.done && (!expect || (await this.matches(expect)))) return;
       if (answer.steps.length === 0 && !answer.done)
@@ -186,12 +210,27 @@ export class ScriptRun {
       this.live();
       if (!ok) throw new StepFail('declined', `${step.hand}.${step.verb}를 거절했어요`);
     }
+    const scope = this.script.scope;
     try {
-      const out = await verb.run(args, this.abort.signal);
+      const out = await verb.run(args, {
+        signal: this.abort.signal,
+        allows: (to) => this.deps.permits().deny(scope, step.hand, to, 'read') === null,
+        ask: async (what) => {
+          const ok = await this.deps.confirm.ask({
+            hand: step.hand,
+            verb: step.verb,
+            summary: `${this.script.goal} · ${what}`.slice(0, 300),
+          });
+          this.live();
+          return ok;
+        },
+      });
       this.live();
       if (out !== undefined) this.outputs.push(out);
     } catch (error) {
       this.live();
+      if (error instanceof StepFail) throw error;
+      if (error instanceof HandError) throw new StepFail(error.code, error.message);
       throw new StepFail('error', (error as Error).message);
     }
   }
@@ -227,8 +266,15 @@ export class ScriptRun {
     await this.step(i);
   }
 
-  private matches(cond: NonNullable<StepSpec['expect']>): Promise<boolean> {
-    return this.deps.hands.matches(this.script.scope.hands, cond, this.abort.signal);
+  /** 조건을 잠깐(2초) 기다리며 본다: 화면은 누른 뒤에 늦게 바뀐다 (100ms마다, 모델 없이) */
+  private async matches(cond: NonNullable<StepSpec['expect']>): Promise<boolean> {
+    const until = Date.now() + (this.deps.expectMs ?? 2000);
+    for (;;) {
+      if (await this.deps.hands.matches(this.script.scope.hands, cond, this.abort.signal))
+        return true;
+      if (Date.now() >= until || this.abort.signal.aborted) return false;
+      await new Promise((r) => setTimeout(r, 100));
+    }
   }
 
   /** 멈췄거나 시간이 지났으면 그 끝을 던진다 */
