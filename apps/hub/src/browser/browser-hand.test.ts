@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync } from 'node:fs';
+import { mkdtempSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -32,7 +32,8 @@ const HOME = `<!doctype html><meta charset="utf-8"><title>홈</title>
 <form action="/next"><label>검색 <input name="q"></label><button>찾기</button></form>
 <form action="/login"><label>비밀번호 <input type="password" value="secret1"></label></form>
 <form action="/sent"><label>메시지 <input name="m"></label><button>보내기</button></form>
-<button onclick="document.querySelector('h1').textContent='바뀜'">바꾸기</button>`;
+<button onclick="document.querySelector('h1').textContent='바뀜'">바꾸기</button>
+<label>첨부 <input type="file" onchange="document.title=this.files[0].name"></label>`;
 
 before(async () => {
   server = createServer((req, res) => {
@@ -76,6 +77,35 @@ const run = (verb: string, args: Record<string, unknown>, c = ctx()) => {
 };
 
 const code = (error: unknown) => (error instanceof HandError ? error.code : String(error));
+
+test('upload: files 권한 안의 파일만 파일 칸에 (H3)', { skip: !pick }, async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'hub-upload-'));
+  writeFileSync(join(folder, 'a.txt'), '첨부');
+  writeFileSync(join(folder, '.env'), 'KEY=1');
+  const c: VerbContext = {
+    signal: new AbortController().signal,
+    allows: (t, _mode, h) => (h === 'files' ? t.startsWith(`${folder}/`) : t === '127.0.0.1'),
+    ask: async () => true,
+  };
+  await run('open', { url: `${base}/` });
+  const done = (await run(
+    'upload',
+    { role: 'button', name: '첨부', path: join(folder, 'a.txt') },
+    c,
+  )) as {
+    file: string;
+  };
+  assert.equal(done.file, 'a.txt');
+  assert.equal(await hand.matches({ url: `${base}/` }), true);
+  await assert.rejects(
+    run('upload', { role: 'button', name: '첨부', path: join(folder, '.env') }, c),
+    (e) => code(e) === 'secure',
+  );
+  await assert.rejects(
+    run('upload', { role: 'button', name: '첨부', path: '/etc/hostname' }, c),
+    (e) => code(e) === 'out_of_scope',
+  );
+});
 
 test('open · tree: 비밀 칸의 값은 표에 없고 [secure]만', { skip: !pick }, async () => {
   const opened = (await run('open', { url: `${base}/` })) as { title: string; login: boolean };

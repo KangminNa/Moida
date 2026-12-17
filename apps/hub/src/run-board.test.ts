@@ -40,7 +40,8 @@ test('단계 이름: 쓰는 글 · 고르는 값은 싣지 않는다', () => {
     /9999/,
   );
   assert.equal(StepLabel.exact({ hand: 'browser', verb: 'tab', args: { index: 1 } }), '2번 탭으로');
-  assert.equal(StepLabel.exact({ hand: 'files', verb: 'read' }), 'files.read');
+  assert.equal(StepLabel.exact({ hand: 'files', verb: 'read' }), '파일 읽기');
+  assert.equal(StepLabel.exact({ hand: 'desktop', verb: 'open' }), 'desktop.open');
   assert.ok(StepLabel.of({ kind: 'intent', text: 'ㄱ'.repeat(200) }).length <= 80);
 });
 

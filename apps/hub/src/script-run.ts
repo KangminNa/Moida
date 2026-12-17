@@ -1,4 +1,4 @@
-import { type Confirm, DANGEROUS, HandError, type HandFailCode, type Hands } from './hands';
+import { type Confirm, DANGEROUS, HandError, type HandFailCode, type Hands, modeOf } from './hands';
 import type { ExactStep, L2 } from './l2';
 import type { Denial, Permits } from './permits';
 import { brief, type Emit, type EndStatus, type ScriptSpec, type StepSpec } from './script';
@@ -124,7 +124,7 @@ export class ScriptRun {
       this.deps.emit('step.fail', { step: i, code: error.code, message: brief(error.message) });
       if (error.code === 'paused') throw new RunEnd('stopped', '멈춰 있어요');
       if (error.code === 'declined') throw new RunEnd('stopped', '사람이 거절했어요');
-      if (error.code === 'out_of_scope' || error.code === 'no_grant' || error.code === 'no_browser')
+      if (error.code === 'out_of_scope' || error.code === 'no_grant' || error.code === 'no_hand')
         throw new RunEnd('failed', `권한이 없어요: ${error.message}`);
       await this.escalate(i, error.message);
     }
@@ -200,8 +200,9 @@ export class ScriptRun {
     if (!verb) throw new StepFail('unknown_verb', `${step.hand}.${step.verb}는 없는 동작이에요`);
     const args = step.args ?? {};
     const target = verb.target(args);
-    const denial = this.deps.permits().deny(this.script.scope, step.hand, target, verb.mode);
-    if (denial) throw new StepFail(denial, `${step.hand} ${target ?? '(전체)'} ${verb.mode}`);
+    const mode = modeOf(verb, args);
+    const denial = this.deps.permits().deny(this.script.scope, step.hand, target, mode);
+    if (denial) throw new StepFail(denial, `${step.hand} ${target ?? '(전체)'} ${mode}`);
     const ask = async (what: string): Promise<boolean> => {
       const q = { hand: step.hand, verb: step.verb, what, target, goal: this.script.goal };
       const ok = await this.deps.confirm.ask(q);
@@ -209,14 +210,15 @@ export class ScriptRun {
       return ok;
     };
     if (verb.confirm(args) || DANGEROUS.test(step.verb)) {
-      const ok = await ask(StepLabel.exact(step));
+      const ok = await ask(verb.describe?.(args) ?? StepLabel.exact(step));
       if (!ok) throw new StepFail('declined', `${step.hand}.${step.verb}를 거절했어요`);
     }
     const scope = this.script.scope;
     try {
       const out = await verb.run(args, {
         signal: this.abort.signal,
-        allows: (to) => this.deps.permits().deny(scope, step.hand, to, 'read') === null,
+        allows: (to, mode = 'read', hand = step.hand) =>
+          this.deps.permits().deny(scope, hand, to, mode) === null,
         ask: (what) => ask(what.slice(0, 200)),
       });
       this.live();
@@ -224,7 +226,10 @@ export class ScriptRun {
     } catch (error) {
       this.live();
       if (error instanceof StepFail) throw error;
-      if (error instanceof HandError) throw new StepFail(error.code, error.message);
+      if (error instanceof HandError) {
+        if (error.output !== undefined) this.outputs.push(error.output);
+        throw new StepFail(error.code, error.message);
+      }
       throw new StepFail('error', (error as Error).message);
     }
   }
@@ -237,12 +242,13 @@ export class ScriptRun {
     const target = verb.target(args);
     const denial = this.deps.permits().deny(this.script.scope, step.hand, target, 'read');
     if (denial) throw new StepFail(denial, `${step.hand} ${target ?? '(전체)'} read`);
-    const writeDenial = this.deps.permits().deny(this.script.scope, step.hand, target, verb.mode);
+    const mode = modeOf(verb, args);
+    const writeDenial = this.deps.permits().deny(this.script.scope, step.hand, target, mode);
     this.plan.push({
       hand: step.hand,
       verb: step.verb,
       target,
-      mode: verb.mode,
+      mode,
       allowed: writeDenial === null,
       confirm: verb.confirm(args) || DANGEROUS.test(step.verb),
     });

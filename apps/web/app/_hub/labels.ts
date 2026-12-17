@@ -15,7 +15,7 @@ export const HAND_LABEL: Record<HubGrant['hand'], string> = {
 export const TARGET_HINT: Record<HubGrant['hand'], string> = {
   browser: '호스트 (예: github.com, 하위 도메인 포함)',
   files: '절대 경로 (예: /Users/me/work)',
-  shell: '작업 폴더의 절대 경로',
+  shell: '명령을 돌릴 폴더의 절대 경로',
   desktop: '앱 이름 (예: Finder)',
 };
 

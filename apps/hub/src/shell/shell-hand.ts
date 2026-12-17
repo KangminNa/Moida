@@ -1,0 +1,175 @@
+import { spawn } from 'node:child_process';
+import { stat } from 'node:fs/promises';
+import { FilePaths } from '../files/file-paths';
+import { type Condition, type HandDriver, HandError, type Verb, type VerbContext } from '../hands';
+import { SecretMask } from '../secret-mask';
+import { ShellOutput } from './shell-output';
+import { ShellPolicy } from './shell-policy';
+
+// 셸 손 (H3, docs/허브.md 8f장). 동작은 run 하나: argv 배열을 셸 없이 execFile처럼 돌린다 (끼워 넣기 없음).
+// 대상은 cwd(권한 준 폴더 안). 모드는 명령에 따라: ShellPolicy.readOnly면 read, 아니면 write.
+// 위험한 명령은 그 컴퓨터의 사람에게 먼저 묻고(확인 창에 명령 전체), sudo 같은 것은 막는다.
+// 출력은 앞 8KB + 뒤 24KB에 비밀을 가려 돌려준다. 종료 코드가 0이 아니면 그 출력과 함께 exit_nonzero
+
+type Args = Readonly<Record<string, unknown>>;
+
+const TIMEOUT_DEFAULT = 60;
+const TIMEOUT_MAX = 600;
+const ARGV_MAX = 100;
+const ARG_MAX = 4000;
+const STDIN_MAX = 32_768;
+const DESCRIBE_MAX = 200;
+
+export class ShellHand implements HandDriver {
+  readonly name = 'shell' as const;
+  readonly verbs: Readonly<Record<string, Verb>>;
+  private lastOut = '';
+  private lastExit: number | null = null;
+  private lastLine = '';
+
+  constructor(
+    private readonly paths = new FilePaths(),
+    private readonly mask = new SecretMask(),
+  ) {
+    this.verbs = {
+      run: {
+        mode: 'write',
+        modeOf: (args) => (ShellPolicy.readOnly(ShellHand.argv(args, false)) ? 'read' : 'write'),
+        target: (args) => this.paths.target(args.cwd),
+        confirm: (args) => ShellPolicy.risky(ShellHand.argv(args, false)),
+        describe: (args) =>
+          this.mask
+            .hide(`명령 실행: ${ShellPolicy.line(ShellHand.argv(args, false))}`)
+            .slice(0, DESCRIBE_MAX),
+        run: (args, ctx) => this.run(args, ctx),
+      },
+    };
+  }
+
+  async matches(cond: Condition): Promise<boolean> {
+    if (cond.text === undefined && cond.event === undefined) return false;
+    if (cond.event !== undefined && !(cond.event === 'exit0' && this.lastExit === 0)) return false;
+    return cond.text === undefined || this.lastOut.includes(cond.text);
+  }
+
+  async glance(): Promise<string> {
+    if (!this.lastLine) return '아직 돌린 명령이 없어요';
+    return `마지막 명령: ${this.lastLine} → 종료 코드 ${this.lastExit}\n${this.lastOut.slice(-1500)}`;
+  }
+
+  settle(): void {
+    this.lastOut = '';
+    this.lastExit = null;
+    this.lastLine = '';
+  }
+
+  private async run(args: Args, ctx: VerbContext): Promise<unknown> {
+    const argv = ShellHand.argv(args, true);
+    if (ShellPolicy.blocked(argv))
+      throw new HandError(
+        'secure',
+        `${ShellPolicy.program(argv)}는 비밀번호가 필요해 돌리지 않아요`,
+      );
+    const mode = ShellPolicy.readOnly(argv) ? 'read' : 'write';
+    const cwd = await this.paths.check(args.cwd, ctx, mode, 'shell');
+    if (!(await stat(cwd).catch(() => null))?.isDirectory())
+      throw new HandError('not_found', `cwd 폴더가 없어요: ${cwd}`);
+    const seconds = Math.min(
+      Math.max(Number(args.timeout ?? TIMEOUT_DEFAULT) || TIMEOUT_DEFAULT, 1),
+      TIMEOUT_MAX,
+    );
+    const stdin = typeof args.stdin === 'string' ? args.stdin : null;
+    if (stdin !== null && Buffer.byteLength(stdin) > STDIN_MAX)
+      throw new HandError('too_large', `stdin은 ${STDIN_MAX}바이트까지예요`);
+    const line = this.mask.hide(ShellPolicy.line(argv));
+    const started = Date.now();
+    const done = await ShellHand.spawn(argv, cwd, seconds, stdin, ctx.signal);
+    const result = {
+      command: line,
+      cwd,
+      exit: done.exit,
+      ms: Date.now() - started,
+      out: this.mask.hide(done.out),
+      err: this.mask.hide(done.err),
+    };
+    this.lastLine = line;
+    this.lastExit = done.exit;
+    this.lastOut = `${result.out}\n${result.err}`;
+    if (done.missing)
+      throw new HandError('no_hand', `${ShellPolicy.program(argv)} 프로그램이 없어요`, result);
+    if (done.timedOut)
+      throw new HandError('timeout', `${seconds}초가 지나 멈췄어요: ${line}`, result);
+    if (done.exit !== 0)
+      throw new HandError(
+        'exit_nonzero',
+        `종료 코드 ${done.exit}: ${result.err.slice(-300)}`,
+        result,
+      );
+    return result;
+  }
+
+  /** 프로세스 하나. 셸 없이, 입력은 stdin이 있을 때만, 시간이 지나거나 멈추면 끈다 */
+  private static spawn(
+    argv: readonly string[],
+    cwd: string,
+    seconds: number,
+    stdin: string | null,
+    signal: AbortSignal,
+  ): Promise<{
+    exit: number | null;
+    out: string;
+    err: string;
+    timedOut: boolean;
+    missing: boolean;
+  }> {
+    return new Promise((resolve, reject) => {
+      const out = new ShellOutput();
+      const err = new ShellOutput();
+      let timedOut = false;
+      let missing = false;
+      const child = spawn(argv[0] as string, argv.slice(1), {
+        cwd,
+        shell: false,
+        windowsHide: true,
+        stdio: [stdin === null ? 'ignore' : 'pipe', 'pipe', 'pipe'],
+        env: { ...process.env, GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1' },
+      });
+      const stop = () => child.kill('SIGTERM');
+      const timer = setTimeout(() => {
+        timedOut = true;
+        stop();
+      }, seconds * 1000);
+      signal.addEventListener('abort', stop, { once: true });
+      child.stdout?.on('data', (c: Buffer) => out.push(c));
+      child.stderr?.on('data', (c: Buffer) => err.push(c));
+      if (stdin !== null) child.stdin?.end(stdin);
+      child.on('error', (e: NodeJS.ErrnoException) => {
+        if (e.code === 'ENOENT') missing = true;
+        else reject(e);
+      });
+      child.on('close', (code) => {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', stop);
+        resolve({ exit: code, out: out.text(), err: err.text(), timedOut, missing });
+      });
+    });
+  }
+
+  /** argv: 글자 배열 1~100개, 인자마다 4000자. strict가 아니면 모양이 틀려도 빈 배열로 (모드 · 확인을 볼 때) */
+  private static argv(args: Args, strict: boolean): string[] {
+    const raw = args.argv;
+    const ok =
+      Array.isArray(raw) &&
+      raw.length > 0 &&
+      raw.length <= ARGV_MAX &&
+      raw.every((a) => typeof a === 'string' && a.length <= ARG_MAX) &&
+      (raw[0] as string).trim() !== '';
+    if (ok) return raw as string[];
+    if (strict)
+      throw new HandError(
+        'not_found',
+        `argv는 글자 배열이어야 해요 (["git", "status"], ${ARGV_MAX}개까지)`,
+      );
+    return [];
+  }
+}

@@ -11,7 +11,7 @@
 - 허브 (`computer/`): `Hub`(기기 하나 = 허브 하나, `static deviceOf`: 허브 프로필 기기만) · `HubService`(hello · state · left · pause · rename, `pushState`로 허브에 `grants`를 다시 보냄) · `HubQuery`(관리자 · Moda는 공간의 허브, 허브 앱은 자기 허브만) · `hub_list` · `api/hubs`
   - 이름은 웹에서 바꾼 것이 남는다 (`greet`는 이름을 덮지 않는다). 멈춤은 웹(관리자)과 허브 둘 다
 - 권한 (`grant/`): `HubGrant`(`targetOf`가 대상을 다듬는다: 호스트 · 절대 경로 · 앱 이름) · `HubGrantService`(주기 · 거두기 · 다시 켜기는 관리자만, `localOff`는 그 허브 앱만). 같은 손 · 대상을 다시 주면 앞의 것을 거둔다
-- 스크립트 (`script/`): `ScriptPlanInput`(모양) · `ScriptGate`(맡기기 전 permission → offline → paused → l2_unavailable, 미리 보기는 read 권한) · `Script`(상태: sent → running ↔ escalated → done · failed · stopped, 끝난 뒤 사건은 버림) · `ScriptService`(run · reply · stop · event · resend) · `ScriptQuery` · MCP `hub_run` · `hub_status` · `hub_reply` · `hub_stop`(작업 토큰) · `api/hubs/:id/scripts` · `api/hub-scripts/:id` · `:id/stop`(관리자)
+- 스크립트 (`script/`): `ScriptPlanInput`(모양) · `ScriptGate`(맡기기 전 permission → offline → paused → l2_unavailable. permission은 손 · 대상까지만, read · write는 허브가 동작마다, H3) · `Script`(상태: sent → running ↔ escalated → done · failed · stopped, 끝난 뒤 사건은 버림) · `ScriptService`(run · reply · stop · event · resend) · `ScriptQuery` · MCP `hub_run` · `hub_status` · `hub_reply` · `hub_stop`(작업 토큰) · `api/hubs/:id/scripts` · `api/hub-scripts/:id` · `:id/stop`(관리자)
   - 같은 허브 · 같은 `request_id`는 처음 스크립트 (표의 유일 색인)
   - 사건의 data는 2KB로 줄여 남기고, 끝 결과 본문은 `HubLinks.keep`(메모리 10분 · 200개)에만
 - 웹 화면용 (H1d): `HubView.now`(열린 스크립트 마지막 하나) · `ScriptSteps` 정책(사건 → 단계 줄 · 계획 단계 수) · `HubService.pauseAll`(멈추지 않은 허브를 잠가 모두 멈춤)

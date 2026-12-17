@@ -45,7 +45,7 @@ export class ScriptService extends EntityService<Script> {
       const scripts = this.store(tx);
       const before = await scripts.findRequest(req.hubId, req.requestId);
       if (before) return before;
-      ScriptGate.check(gate, this.links.online(req.hubId), req.plan, req.dryRun);
+      ScriptGate.check(gate, this.links.online(req.hubId), req.plan);
       const opened = Script.open(
         spaceId,
         req.hubId,
