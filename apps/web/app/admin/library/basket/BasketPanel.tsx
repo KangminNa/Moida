@@ -40,7 +40,7 @@ function draftInstruction(items: readonly Item[]): string {
   });
   const rest = items.length - names.length;
   return [
-    '아래 스크랩으로 블로그 글을 써 주세요.',
+    '아래 스크랩으로 글을 써 주세요.',
     ...names,
     ...(rest > 0 ? [`- 외 ${rest}개`] : []),
   ].join('\n');

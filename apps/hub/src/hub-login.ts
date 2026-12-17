@@ -5,7 +5,7 @@ import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { dirname } from 'node:path';
 
-// 허브 기기 로그인 (H1): 블로그의 OAuth(PKCE)로 scope "hub"를 요청한다 (packages/cli의 DeviceLogin과 같은 흐름).
+// 허브 기기 로그인 (H1): 서버의 OAuth(PKCE)로 scope "hub"를 요청한다 (packages/cli의 DeviceLogin과 같은 흐름).
 // 스스로 등록 → 브라우저의 승인 화면 → 이 컴퓨터(127.0.0.1)로 돌아온 코드 → 토큰.
 // 받은 권한이 정확히 허브 모양(hub sessions)이 아니면 버린다: 옛 서버가 넓은 토큰을 주는 일을 막는다.
 // 열쇠는 이 컴퓨터의 파일(0600) 하나에 두고, 연결할 때마다 끝나 가면 새로 받는다.
@@ -56,13 +56,13 @@ export class HubLogin {
     private readonly waitMs = WAIT_MS,
   ) {}
 
-  /** 블로그에 허브 기기를 만든다. 승인 주소는 say로도 알린다 (브라우저가 안 열릴 때) */
+  /** 서버에 허브 기기를 만든다. 승인 주소는 say로도 알린다 (브라우저가 안 열릴 때) */
   async login(site: string, device: string, say: (line: string) => void): Promise<HubCredential> {
     const origin = new URL(site).origin;
     const meta = await send(`${origin}/.well-known/oauth-authorization-server`, { method: 'GET' });
     const endpoint = (key: string) => {
       const value = meta[key];
-      if (typeof value !== 'string') throw new LoginError(`블로그의 OAuth 안내에 ${key}가 없어요`);
+      if (typeof value !== 'string') throw new LoginError(`서버의 OAuth 안내에 ${key}가 없어요`);
       return value;
     };
     const back = await Loopback.open();
@@ -92,7 +92,7 @@ export class HubLogin {
         throw new LoginError('승인 응답이 이 요청의 것이 아니에요');
       const issuer = answer.get('iss');
       if (issuer && issuer !== meta.issuer)
-        throw new LoginError('다른 블로그가 보낸 승인 응답이에요');
+        throw new LoginError('다른 서버가 보낸 승인 응답이에요');
       if (answer.get('error'))
         throw new LoginError(
           `허브를 만들지 못했어요: ${answer.get('error_description') ?? answer.get('error')}`,
@@ -108,7 +108,7 @@ export class HubLogin {
         }),
       );
       if (token.scope !== GRANTED)
-        throw new LoginError('블로그가 허브를 모르는 버전이에요. 서버를 새 버전으로 올려 주세요');
+        throw new LoginError('서버가 허브를 모르는 버전이에요. 서버를 새 버전으로 올려 주세요');
       const credential = this.credentialOf(token, {
         site: origin,
         tokenEndpoint: endpoint('token_endpoint'),
@@ -254,10 +254,10 @@ async function send(url: string, init: RequestInit): Promise<Record<string, unkn
   try {
     res = await fetch(url, { ...init, signal: AbortSignal.timeout(TIMEOUT_MS) });
   } catch (error) {
-    throw new Error(`블로그에 닿지 않아요: ${new URL(url).origin} (${(error as Error).message})`);
+    throw new Error(`서버에 닿지 않아요: ${new URL(url).origin} (${(error as Error).message})`);
   }
   const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-  if (res.status >= 500) throw new Error(`블로그가 답하지 못했어요 (${res.status})`);
+  if (res.status >= 500) throw new Error(`서버가 답하지 못했어요 (${res.status})`);
   if (!res.ok) {
     const why = body.error_description ?? body.message ?? body.error ?? res.status;
     throw new LoginError(`허브 로그인이 거절됐어요: ${String(why)}`);

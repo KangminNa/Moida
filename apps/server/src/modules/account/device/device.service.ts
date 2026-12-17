@@ -116,7 +116,7 @@ export class DeviceService extends EntityService<Device> {
     });
   }
 
-  /** AI 도구가 스스로 등록한다 (누구나). 설치가 끝난 블로그만, 한 곳에서 1시간에 20번까지 */
+  /** AI 도구가 스스로 등록한다 (누구나). 설치가 끝난 서버만, 한 곳에서 1시간에 20번까지 */
   async registerClient(actor: Actor, req: RegisterClientInput, ip: string): Promise<OAuthClient> {
     try {
       this.registrations.hit(AttemptLimiter.place(ip));
@@ -127,7 +127,7 @@ export class DeviceService extends EntityService<Device> {
     }
     const status = await this.spaces.installStatus(actor, null);
     if (!status.installed || !status.spaceId)
-      throw new OAuthError('invalid_client_metadata', '아직 설치가 끝나지 않은 블로그예요');
+      throw new OAuthError('invalid_client_metadata', '아직 설치가 끝나지 않은 서버예요');
     const { hostedApps } = await this.spaces.info(actor);
     const client = OAuthClient.register(
       status.spaceId,

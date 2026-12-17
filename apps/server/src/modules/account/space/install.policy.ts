@@ -40,7 +40,7 @@ export class InstallPolicy {
 
   /** 주인 계정을 만들어도 되는가: 아직 주인이 없고, 설치 통행증을 가진 브라우저일 때만. 공간 id를 돌려준다 */
   assertCanClaim(status: InstallStatusView): string {
-    if (status.installed) throw new Conflict('이미 설치된 블로그예요. 로그인해 주세요');
+    if (status.installed) throw new Conflict('이미 설치된 서버예요. 로그인해 주세요');
     if (!status.passValid || !status.spaceId)
       throw new Unauthenticated(
         '설치 코드부터 다시 넣어 주세요 (확인한 지 10분이 지났거나 확인 전)',

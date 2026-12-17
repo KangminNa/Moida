@@ -26,7 +26,7 @@ import { SpaceController } from './space/space.api';
 import { SpaceQuery } from './space/space.query';
 import { SpaceService } from './space/space.service';
 
-// 블로그 공간, 주인(아이디·비밀번호 로그인 + 로그인 플러그인으로 연결한 외부 계정), 기기(MCP OAuth). 모든 요청의 요청자는 여기의 Guard가 정한다.
+// 공간, 주인(아이디·비밀번호 로그인 + 로그인 플러그인으로 연결한 외부 계정), 기기(MCP OAuth). 모든 요청의 요청자는 여기의 Guard가 정한다.
 @Module({
   providers: [
     AccountNotices,

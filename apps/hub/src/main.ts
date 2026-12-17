@@ -15,7 +15,7 @@ import { RunBoard } from './run-board';
 import { ShellHand } from './shell/shell-hand';
 
 // 허브 core의 시작점. 허브 앱(Tauri, apps/hub/tauri)이 옆 프로세스로 띄운다 (H1b).
-//   login <블로그 주소>: 브라우저로 허브 기기를 승인받아 열쇠 파일에 둔다 (scope hub, 터미널용)
+//   login <서버 주소>: 브라우저로 허브 기기를 승인받아 열쇠 파일에 둔다 (scope hub, 터미널용)
 //   (인자 없음): 열쇠 파일로 서버에 붙는다. 앱 화면과는 표준 입출력으로 (AppBridge).
 //     열쇠가 없으면 꺼지지 않고 앱 화면의 로그인(login{site})을 기다린다
 //   preview: 위와 같이 붙고, 앱 화면을 127.0.0.1의 개발용 서버로 연다 (Tauri 없이, AppPreview)
@@ -33,7 +33,7 @@ const login = new HubLogin(
 if (process.argv[2] === 'login') {
   const site = process.argv[3];
   if (!site) {
-    console.error('블로그 주소를 적어 주세요: login https://…');
+    console.error('서버 주소를 적어 주세요: login https://…');
     process.exit(2);
   }
   login
@@ -79,7 +79,7 @@ function run(preview: boolean): void {
 
   const os =
     process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux';
-  /** 블로그에 붙는다 (열쇠 파일이나 개발용 토큰으로) */
+  /** 서버에 붙는다 (열쇠 파일이나 개발용 토큰으로) */
   const start = (site: string, token: string | (() => Promise<string>)): void => {
     link?.close();
     server = site;

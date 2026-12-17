@@ -66,7 +66,7 @@ describe('before-send.mjs: 보내기 전 비밀값 검사 (moida-team)', () => {
     }
   }
 
-  test('비밀값이 없으면 통과하고, 지금 저장소의 프로젝트와 블로그 주소를 알린다', () => {
+  test('비밀값이 없으면 통과하고, 지금 저장소의 프로젝트와 서버 주소를 알린다', () => {
     const result = send('## 목표\n가격 비교표\n\n## 배경\nhttps://example.com/rules');
     assert.equal(result.code, 0);
     assert.deepEqual(result.json(), {

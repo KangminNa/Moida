@@ -86,7 +86,7 @@ jobs:
           tagName: ${{ github.ref_name }}
           releaseName: Moida 허브 ${{ github.ref_name }}
           releaseBody: |
-            Moida 허브 앱. 설치한 뒤 트레이의 O.D를 눌러 블로그 주소로 로그인한다.
+            Moida 허브 앱. 설치한 뒤 트레이의 O.D를 눌러 서버 주소로 로그인한다.
             서명하지 않은 판이면: macOS는 앱을 우클릭 → 열기, Windows는 "추가 정보" → "실행".
           releaseDraft: true
           prerelease: false

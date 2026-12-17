@@ -1,4 +1,4 @@
-// 블로그의 OAuth 2.1 (PKCE S256)에 쓰는 값 만들기와 읽기. 연결 명령(packages/cli의 news-login)과 같은 서버 주소를 쓴다.
+// 서버의 OAuth 2.1 (PKCE S256)에 쓰는 값 만들기와 읽기. 연결 명령(packages/cli의 news-login)과 같은 서버 주소를 쓴다.
 // 여기는 화면 · 저장 · 네트워크 없이 값만 다룬다 (연결 흐름은 connection.js).
 import { Problem } from './problem.js';
 
@@ -8,12 +8,12 @@ export const SCOPE = 'extension';
 const NEEDED = ['upload', 'delegate', 'inbox'];
 
 /**
- * 입력한 블로그 주소 → origin. 주소 규칙은 서버 · 연결 명령과 같다: https만, 이 컴퓨터 안의 주소(localhost 등)만 http도.
+ * 입력한 서버 주소 → origin. 주소 규칙은 서버 · 연결 명령과 같다: https만, 이 컴퓨터 안의 주소(localhost 등)만 http도.
  * 틀리면 Problem
  */
 export function siteOrigin(input) {
   const raw = String(input ?? '').trim();
-  if (!raw) throw new Problem('블로그 주소를 넣어 주세요');
+  if (!raw) throw new Problem('서버 주소를 넣어 주세요');
   let url;
   try {
     url = new URL(raw.includes('://') ? raw : `https://${raw}`);
@@ -58,8 +58,7 @@ export async function pkcePair() {
 /** 안내 문서(/.well-known/oauth-authorization-server)의 주소 하나. 없으면 Problem */
 export function endpointOf(meta, key) {
   const value = meta?.[key];
-  if (typeof value !== 'string' || !value)
-    throw new Problem(`블로그의 OAuth 안내에 ${key}가 없어요`);
+  if (typeof value !== 'string' || !value) throw new Problem(`서버의 OAuth 안내에 ${key}가 없어요`);
   return value;
 }
 
@@ -80,7 +79,7 @@ export function authorizeUrl(meta, { clientId, redirectUri, challenge, state }) 
 }
 
 /**
- * 승인 뒤 돌아온 주소 → code. 이 요청의 것이 아니거나(state) 다른 블로그가 보냈거나(iss) 거절이면 Problem
+ * 승인 뒤 돌아온 주소 → code. 이 요청의 것이 아니거나(state) 다른 서버가 보냈거나(iss) 거절이면 Problem
  * @param {string} returned 돌아온 주소 (https://<확장 id>.chromiumapp.org/?code=…)
  */
 export function codeFrom(returned, { state, issuer }) {
@@ -92,7 +91,7 @@ export function codeFrom(returned, { state, issuer }) {
   }
   if (back.get('state') !== state) throw new Problem('승인 응답이 이 요청의 것이 아니에요');
   const iss = back.get('iss');
-  if (iss && issuer && iss !== issuer) throw new Problem('다른 블로그가 보낸 승인 응답이에요');
+  if (iss && issuer && iss !== issuer) throw new Problem('다른 서버가 보낸 승인 응답이에요');
   const error = back.get('error');
   if (error)
     throw new Problem(`연결하지 못했어요: ${back.get('error_description') ?? error}`, error);

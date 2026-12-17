@@ -480,7 +480,7 @@ a {
   background: var(--danger);
 }
 
-/* 왼쪽 아래: 나 · 화면 밝기 · 블로그 열기 · 로그아웃 · 소스 */
+/* 왼쪽 아래: 나 · 화면 밝기 · 사이트 열기 · 로그아웃 · 소스 */
 .console-foot {
   margin-top: auto;
   padding: 10px 4px 2px;

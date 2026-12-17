@@ -1,4 +1,4 @@
-// 블로그의 MCP 도구 부르기 (JSON-RPC over HTTP, 연결 명령의 news-access.mjs와 같은 모양).
+// 서버의 MCP 도구 부르기 (JSON-RPC over HTTP, 연결 명령의 news-access.mjs와 같은 모양).
 //   POST <site>/mcp  Authorization: Bearer <access 토큰>  { method: 'tools/call', params: { name, arguments } }
 //   성공: result.structuredContent   거절: result.isError + content[0].text의 JSON { code, message }
 // 토큰이 거절되면(401) 한 번 갱신하고 다시 부른다.
@@ -86,7 +86,7 @@ export class Mcp {
         signal: AbortSignal.timeout(TIMEOUT_MS),
       });
     } catch {
-      throw new Problem(`블로그에 닿지 않아요: ${new URL(key.mcp).origin}`);
+      throw new Problem(`서버에 닿지 않아요: ${new URL(key.mcp).origin}`);
     }
     return readReply(res.status, await res.text());
   }

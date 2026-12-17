@@ -132,11 +132,11 @@ describe('설치가 끝난 뒤', () => {
       origin: 'https://evil.example',
     });
     assert.equal(evil.status, 403);
-    assert.equal(evil.json().message, '이 블로그에서 연 화면에서만 바꿀 수 있어요');
+    assert.equal(evil.json().message, '이 서버에서 연 화면에서만 바꿀 수 있어요');
   });
 });
 
-describe('블로그 정보', () => {
+describe('사이트 정보', () => {
   test('방문자는 바꿀 수 없고(403), 주인은 version을 맞춰 이름·소개·사이트 주소를 바꾼다', async () => {
     const { version } = (await api.get('/api/space')).json() as { version: number };
     const visitor = await api.request('PUT', '/api/space', TestUser.visitor, {
@@ -193,17 +193,17 @@ describe('블로그 정보', () => {
     };
     const saved = await put({
       tagline: '  여러 사이트를 함께 운영해요 ',
-      about: '## 하는 일\n- 블로그',
+      about: '## 하는 일\n- 서버',
     });
     assert.equal(saved.tagline, '여러 사이트를 함께 운영해요');
     const seen = (await api.get('/api/space')).json() as { tagline: string; about: string };
     assert.deepEqual(
       [seen.tagline, seen.about],
-      ['여러 사이트를 함께 운영해요', '## 하는 일\n- 블로그'],
+      ['여러 사이트를 함께 운영해요', '## 하는 일\n- 서버'],
     );
     assert.equal(
       (await put({ description: '작업 기록' })).about,
-      '## 하는 일\n- 블로그',
+      '## 하는 일\n- 서버',
       '보내지 않으면 그대로',
     );
     const lines = await put({ highlights: '오픈소스: 누구나 받아 쓴다\n여러 사이트: 한 서버에서' });

@@ -2,7 +2,7 @@
   "name": "@moida/cli",
   "version": "0.0.0",
   "private": true,
-  "description": "작업하는 컴퓨터를 Moida 블로그에 연결하고(moida connect) 세션 파일을 세고 옮긴다(moida session survey · push). npm 배포 시기는 미정 (기획서 13장)",
+  "description": "작업하는 컴퓨터를 Moida 서버에 연결하고(moida connect) 세션 파일을 세고 옮긴다(moida session survey · push). npm 배포 시기는 미정 (기획서 13장)",
   "license": "AGPL-3.0-only",
   "scripts": {
     "moida": "node -r @swc-node/register src/main.ts",

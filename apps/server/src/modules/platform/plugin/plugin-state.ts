@@ -6,7 +6,7 @@ import type { PluginNew, PluginRow, PluginSettingNew, PluginSettingRow } from '.
 import { PluginStateView } from './plugin.view';
 import type { PluginManifest, PluginSettingSpec } from './plugin-manifest';
 
-/** 플랫폼 전체에 걸친 이벤트의 공간 id (특정 블로그 공간이 아닌 일) */
+/** 플랫폼 전체에 걸친 이벤트의 공간 id (특정 공간이 아닌 일) */
 const PLATFORM_SPACE = '00000000-0000-0000-0000-000000000000';
 
 // 플러그인 하나의 켜짐·허락·설정 (platform.plugins 한 줄과 그 plugin_settings). 켜기·끄기·설정 바꾸기의 규칙을 지킨다.

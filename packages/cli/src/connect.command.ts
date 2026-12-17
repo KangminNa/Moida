@@ -6,7 +6,7 @@ import { MoidaSite, type SiteAddress } from './moida-site';
 import { SkillFolder, SkillMarker, type SkillPackage } from './skill';
 import { CliError, type Terminal } from './terminal';
 
-// moida connect <블로그 주소>: 블로그 확인 → AI 도구 찾기 → 스킬 넣기(이제 없는 스킬은 지우기) → MCP 등록 → 로그인 → 연결 확인
+// moida connect <서버 주소>: 서버 확인 → AI 도구 찾기 → 스킬 넣기(이제 없는 스킬은 지우기) → MCP 등록 → 로그인 → 연결 확인
 // → (Claude Code) 소식 기기 · 훅 · 상태 줄 (NewsSetup).
 // 세션 저장 스킬(moida-save · moida-recall)과 그 검토자 · 교차 검토는 2026-12-09에 없앴다: 넣어 둔 것은 removeRetired가 지운다.
 // 이미 된 단계는 건너뛰므로 여러 번 불러도 된다 (스킬을 새 버전으로 바꿀 때도 이것을 다시 부른다).
@@ -24,7 +24,7 @@ export class ConnectCommand {
     const site = MoidaSite.parse(input);
     const at = await site.address();
     if (at.site !== site.origin) t.say(`사이트 주소 기준으로 연결해요: ${at.site}`);
-    t.done(`Moida 블로그 · ${at.mcp}`);
+    t.done(`Moida 서버 · ${at.mcp}`);
 
     const version = await this.tool.version();
     if (!version)
@@ -45,7 +45,7 @@ export class ConnectCommand {
     else {
       if (before) {
         const swap = await t.confirm(
-          `다른 블로그(${before.url ?? '알 수 없는 주소'})에 연결돼 있어요. ${at.site}로 바꿀까요?`,
+          `다른 서버(${before.url ?? '알 수 없는 주소'})에 연결돼 있어요. ${at.site}로 바꿀까요?`,
         );
         if (!swap) throw new CliError('연결을 바꾸지 않았어요');
         await this.tool.removeServer();
@@ -67,7 +67,7 @@ export class ConnectCommand {
         return;
       }
       t.say(
-        '브라우저가 열리면 블로그에 로그인하고, 기기 이름·권한을 확인한 뒤 "연결"을 눌러 주세요.',
+        '브라우저가 열리면 서버에 로그인하고, 기기 이름·권한을 확인한 뒤 "연결"을 눌러 주세요.',
       );
       if (!(await this.tool.login()))
         throw new CliError(

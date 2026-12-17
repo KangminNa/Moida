@@ -16,7 +16,7 @@ import { after, afterEach, before, beforeEach, describe, test } from 'node:test'
 import { pathToFileURL } from 'node:url';
 import { FakeMoida } from './testing/fake-moida';
 
-// 소식 훅 · 상태 줄 스크립트 (packages/cli/hooks, moida connect가 ~/.moida/bin에 넣는다). 가짜 블로그에 붙여 프로세스로 돌린다.
+// 소식 훅 · 상태 줄 스크립트 (packages/cli/hooks, moida connect가 ~/.moida/bin에 넣는다). 가짜 서버에 붙여 프로세스로 돌린다.
 // HOME을 임시 폴더로 바꿔 ~/.moida이 그 안에 생긴다. 지금 폴더는 git 원격이 있는 임시 저장소.
 
 const HOOKS = join(__dirname, '../hooks');

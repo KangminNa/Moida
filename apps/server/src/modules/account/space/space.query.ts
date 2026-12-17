@@ -47,7 +47,7 @@ export class SpaceQuery extends BaseQuery {
   async setting(actor: Actor): Promise<SpaceSettingView> {
     const spaceId = SettingActor.spaceOf(actor);
     const space = await new SpaceRepository(this.sql).current();
-    if (!space || space.id !== spaceId) throw new NotFound('블로그 공간을 찾을 수 없어요');
+    if (!space || space.id !== spaceId) throw new NotFound('공간을 찾을 수 없어요');
     return space.settingView();
   }
 

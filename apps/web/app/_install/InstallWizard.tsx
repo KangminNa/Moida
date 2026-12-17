@@ -60,7 +60,7 @@ export function InstallWizard({
               {step === 1 && (
                 <OwnerStep
                   onDone={async (name) => {
-                    // 계정을 만든 순간 공간이 생겼으므로, 블로그 정보를 새로 받아 버전을 맞춘다
+                    // 계정을 만든 순간 공간이 생겼으므로, 사이트 정보를 새로 받아 버전을 맞춘다
                     const fresh = await api<SpaceInfo>('GET', '/api/space');
                     if (fresh.ok) setInfo(fresh.data);
                     setLogin(name);
@@ -197,7 +197,7 @@ function OwnerStep({ onDone }: { onDone: (login: string) => Promise<void> }) {
   return (
     <form onSubmit={create} style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <h1>관리자 계정을 만들어요</h1>
-      <p>블로그를 관리할 계정이에요. 하나만 만들 수 있고 만들면 바로 로그인돼요.</p>
+      <p>Moida를 관리할 계정이에요. 하나만 만들 수 있고 만들면 바로 로그인돼요.</p>
       <label className="field">
         <span>메일</span>
         <input
@@ -268,7 +268,7 @@ function DeviceStep({
       <p>
         {connected
           ? `${connected} 연결 완료. 이제 Moda에게 일을 맡길 수 있어요.`
-          : '쓰는 AI 도구를 골라 안내대로 연결해요. 블로그 승인 화면에서 연결을 누르면 끝나요.'}
+          : '쓰는 AI 도구를 골라 안내대로 연결해요. 서버의 승인 화면에서 연결을 누르면 끝나요.'}
       </p>
       <DevicesPanel siteUrl={siteUrl} onMessage={onMessage} onChange={watch} />
       <a className={connected ? 'cta' : 'ghost wide'} href="/admin">
@@ -289,7 +289,7 @@ function NotOwner() {
   return (
     <>
       <MoidaMark size={64} gather />
-      <h1>이미 설치된 블로그예요</h1>
+      <h1>이미 설치된 서버예요</h1>
       <p>로그인하면 남은 설정(사이트 정보, 플러그인)을 이어서 할 수 있어요.</p>
       <a className="cta" href="/login?return=/install">
         <span>로그인</span>

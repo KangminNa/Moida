@@ -234,10 +234,10 @@ export abstract class OAuthLoginService<L extends AnyLogin> extends BaseService 
     return OAuthMetadata.registered(server, answer, redirectUri);
   }
 
-  /** 돌아올 주소: 사이트 주소(설정의 블로그 정보) 아래 callbackPath. 화면에도 보여 관리자가 그 서비스에 등록한다 */
+  /** 돌아올 주소: 사이트 주소(설정의 사이트 정보) 아래 callbackPath. 화면에도 보여 관리자가 그 서비스에 등록한다 */
   async redirectUri(): Promise<string> {
     const origin = await this.gate.siteOrigin();
-    if (!origin) throw new RuleViolation('사이트 주소부터 정해 주세요 (설정의 블로그 정보)');
+    if (!origin) throw new RuleViolation('사이트 주소부터 정해 주세요 (설정의 사이트 정보)');
     return `${origin}${this.callbackPath}`;
   }
 }

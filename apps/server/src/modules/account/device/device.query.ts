@@ -56,10 +56,10 @@ export class DeviceQuery extends BaseQuery {
     return new DeviceListView(rows.map((r) => new DeviceView(r, r.last_used)));
   }
 
-  /** 주소들. 사이트 주소(블로그 정보)가 정해져 있어야 AI 도구가 찾아올 수 있다 */
+  /** 주소들. 사이트 주소(사이트 정보)가 정해져 있어야 AI 도구가 찾아올 수 있다 */
   async addresses(actor: Actor): Promise<OAuthAddressView> {
     const { siteUrl } = await this.spaces.info(actor);
-    if (!siteUrl) throw new RuleViolation('사이트 주소부터 정해 주세요 (관리 화면의 블로그 정보)');
+    if (!siteUrl) throw new RuleViolation('사이트 주소부터 정해 주세요 (관리 화면의 사이트 정보)');
     return new OAuthAddressView(siteUrl);
   }
 

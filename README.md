@@ -73,7 +73,7 @@ moida.example.com {
 
 **4. AI 로그인**: 콘솔 › 설정 › AI에서 Claude 또는 ChatGPT 구독으로 로그인하면 서버의 Moda가 일을 시작합니다.
 
-**5. 컴퓨터 붙이기**: 아래 [허브 앱](#허브-앱-설치)을 깔고 블로그 주소로 로그인한 뒤, 콘솔 › 컴퓨터에서 권한을 줍니다.
+**5. 컴퓨터 붙이기**: 아래 [허브 앱](#허브-앱-설치)을 깔고 서버 주소로 로그인한 뒤, 콘솔 › 컴퓨터에서 권한을 줍니다.
 
 업데이트는 `git pull && docker compose up -d --build`입니다. 서버 브라우저, 코드 칸, 백업, 문제 해결은 [설치 문서](docs/설치.md)에 있습니다.
 
@@ -88,7 +88,7 @@ moida.example.com {
 | macOS (Intel) | `Moida Hub_<판>_x64.dmg` |
 | Linux | `.deb` 또는 `.AppImage` |
 
-설치하면 트레이(메뉴 막대)에 O.D가 생깁니다. 눌러서 블로그 주소를 넣으면 브라우저가 열리고, 그 컴퓨터를 허브로 승인하면 붙습니다. 창을 닫아도 트레이에 남고, 끄려면 트레이 메뉴의 **종료**.
+설치하면 트레이(메뉴 막대)에 O.D가 생깁니다. 눌러서 서버 주소를 넣으면 브라우저가 열리고, 그 컴퓨터를 허브로 승인하면 붙습니다. 창을 닫아도 트레이에 남고, 끄려면 트레이 메뉴의 **종료**.
 
 > 아직 서명하지 않은 판이면 처음 한 번 OS가 막습니다. macOS는 앱을 **우클릭 → 열기**, Windows는 SmartScreen에서 **추가 정보 → 실행**을 누릅니다.
 
@@ -99,7 +99,7 @@ moida.example.com {
 이 저장소를 받아 `pnpm install` 한 뒤:
 
 ```bash
-pnpm moida connect https://moida.example.com               # Claude Code를 블로그에 연결
+pnpm moida connect https://moida.example.com               # Claude Code를 서버에 연결
 pnpm moida session push                                    # 이 컴퓨터의 세션을 서버로 옮기기
 ```
 

@@ -78,7 +78,7 @@ function newsText(news, board, max = HOOK_MAX) {
   return { text: lines.length > 1 ? lines.join('\n') : '', last };
 }
 
-/** 이 폴더의 소식 자리: 블로그 · 프로젝트 · 열쇠 */
+/** 이 폴더의 소식 자리: 서버 · 프로젝트 · 열쇠 */
 function placeOf(cwd) {
   const credential = deviceCredential('news');
   if (!credential || credential.dead) return null;

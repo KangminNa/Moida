@@ -18,9 +18,9 @@ import { Shell } from './shell';
 import { Terminal } from './terminal';
 import { FakeMoida } from './testing/fake-moida';
 
-// moida connect의 소식 단계: 소식 기기(OAuth scope=news) · 훅 · 상태 줄. 블로그는 가짜(FakeMoida), 브라우저는 fetch로 흉내 낸다.
+// moida connect의 소식 단계: 소식 기기(OAuth scope=news) · 훅 · 상태 줄. 서버는 가짜(FakeMoida), 브라우저는 fetch로 흉내 낸다.
 
-/** 브라우저 대신: 승인 주소를 열면 가짜 블로그가 곧바로 이 컴퓨터의 주소로 돌려보낸다 */
+/** 브라우저 대신: 승인 주소를 열면 가짜 서버가 곧바로 이 컴퓨터의 주소로 돌려보낸다 */
 class FakeBrowser extends Shell {
   readonly opened: string[] = [];
 
@@ -97,7 +97,7 @@ describe('소식 기기', () => {
     assert.ok(terminal.lines.some((l) => l.includes('이미 연결됨')));
   });
 
-  test('블로그가 news를 모르는 버전이면 받은 토큰을 버리고 까닭을 알린다 (넓은 토큰을 두지 않는다)', async () => {
+  test('서버가 news를 모르는 버전이면 받은 토큰을 버리고 까닭을 알린다 (넓은 토큰을 두지 않는다)', async () => {
     blog.grant = () => 'upload read_public';
     await setup().run(at, true);
     assert.equal(blog.revoked.length, 2, 'access · refresh 둘 다 버린다');

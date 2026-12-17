@@ -27,7 +27,7 @@ import { SpaceQuery } from './space.query';
 import { SpaceRepository } from './space.repository';
 import { SpaceEdit } from './space-edit';
 
-// 공간 쓰기: 설치 코드 확인(공간 만들기), 블로그 이름·소개·사이트 주소 바꾸기, 로고, 앱 연결 허용.
+// 공간 쓰기: 설치 코드 확인(공간 만들기), 사이트 이름·소개·사이트 주소 바꾸기, 로고, 앱 연결 허용.
 // 이름 · 소개는 대화에서 AI가 제안한 것을 승인해서도 바꾼다 (2026-11-15 D, SpaceEdit).
 @Injectable()
 export class SpaceService extends BaseService {
@@ -60,7 +60,7 @@ export class SpaceService extends BaseService {
       throw new Forbidden('install', '맞지 않는 설치 코드예요').markRecorded();
     }
     if ((await this.spaces.installStatus(actor, null)).installed)
-      throw new Conflict('이미 설치된 블로그예요. 로그인해 주세요');
+      throw new Conflict('이미 설치된 서버예요. 로그인해 주세요');
     const space = await this.transaction(async (tx) => {
       const repo = new SpaceRepository(tx);
       const found = (await repo.lockCurrent()) ?? Space.open();
@@ -71,7 +71,7 @@ export class SpaceService extends BaseService {
       if (!Database.isUniqueViolation(error)) throw error;
       return new SpaceRepository(this.db.sql).current();
     });
-    if (!space) throw new NotFound('블로그 공간을 만들지 못했어요');
+    if (!space) throw new NotFound('공간을 만들지 못했어요');
     return this.install.issuePass(space.id);
   }
 
@@ -114,7 +114,7 @@ export class SpaceService extends BaseService {
     });
   }
 
-  /** 승인한 설정 바꾸기 (블로그 이름 · 소개): 결재마다 한 번 적용하고 결과(account.setting.changed)를 남긴다 */
+  /** 승인한 설정 바꾸기 (사이트 이름 · 소개): 결재마다 한 번 적용하고 결과(account.setting.changed)를 남긴다 */
   async applySetting(actor: Actor, change: SettingChangeInput): Promise<void> {
     const spaceId = SettingOutcome.spaceOf(actor, change.key);
     await SettingOutcome.settle(
@@ -133,7 +133,7 @@ export class SpaceService extends BaseService {
     return this.transaction(async (tx) => {
       const spaces = new SpaceRepository(tx);
       const space = await spaces.lockCurrent();
-      if (!space) throw new NotFound('블로그 공간부터 만들어 주세요 (설치 코드)');
+      if (!space) throw new NotFound('공간부터 만들어 주세요 (설치 코드)');
       space.assertVersion(version);
       apply(space);
       await spaces.save(space);

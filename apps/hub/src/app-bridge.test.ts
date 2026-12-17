@@ -69,7 +69,7 @@ test('화면이 보낸 명령을 고른 모양만 받는다', () => {
   assert.deepEqual(log, ['pause:true', 'grantOff:g1', 'stop:s1', 'watch:false', 'quit']);
 });
 
-test('로그인: 블로그 주소는 http(s) · 300자까지만, 상태는 새 화면에도', () => {
+test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화면에도', () => {
   const bridge = new AppBridge();
   const log: string[] = [];
   const c = commands(log);

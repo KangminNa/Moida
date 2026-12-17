@@ -244,7 +244,7 @@ export class ApiClient {
   /**
    * 기기를 연결하고 access 토큰을 돌려준다. AI 도구가 하는 순서 그대로:
    * 스스로 등록 → 승인 요청 → 주인이 승인 화면에서 연결 → 코드를 토큰으로 (PKCE).
-   * 사이트 주소(블로그 정보)가 정해져 있어야 한다.
+   * 사이트 주소(사이트 정보)가 정해져 있어야 한다.
    */
   async connectDevice(
     owner: TestUser,

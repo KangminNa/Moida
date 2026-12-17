@@ -96,7 +96,7 @@ export class ActorGuard implements CanActivate {
   async upgradeActor(request: HttpRequest): Promise<Actor | null> {
     if (!Cookies.read(request, WebSession.COOKIE)) return null;
     if (typeof request.headers.origin !== 'string')
-      throw new Forbidden('origin', '이 블로그에서 연 화면에서만 붙을 수 있어요');
+      throw new Forbidden('origin', '이 서버에서 연 화면에서만 붙을 수 있어요');
     await this.assertSameSite(request);
     await this.fromCookies(request);
     return (request.actor as Actor | undefined) ?? null;
@@ -155,7 +155,7 @@ export class ActorGuard implements CanActivate {
       'origin',
       siteUrl
         ? `사이트 주소(${siteUrl})로 연 화면에서만 바꿀 수 있어요`
-        : '이 블로그에서 연 화면에서만 바꿀 수 있어요',
+        : '이 서버에서 연 화면에서만 바꿀 수 있어요',
     );
   }
 

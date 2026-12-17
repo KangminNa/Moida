@@ -5,7 +5,7 @@ import type { SiteAddress } from './moida-site';
 import type { Shell } from './shell';
 import { CliError, type Terminal } from './terminal';
 
-/** moida connect가 만드는 기기의 종류: 요청할 권한, 블로그가 줘야 하는 권한, 화면 이름 */
+/** moida connect가 만드는 기기의 종류: 요청할 권한, 서버가 줘야 하는 권한, 화면 이름 */
 export class DeviceKind {
   /** 팀 소식 읽기 (2차 1-3) */
   static readonly NEWS = new DeviceKind('news', 'news', '소식 기기', '소식', '소식 읽기만');
@@ -120,9 +120,9 @@ class LoopbackCallback {
   }
 }
 
-// 기기 만들기 (소식 2차 1-3): 블로그의 OAuth(PKCE)로 그 기기의 scope를 요청한다. 스스로 등록 →
+// 기기 만들기 (소식 2차 1-3): 서버의 OAuth(PKCE)로 그 기기의 scope를 요청한다. 스스로 등록 →
 // 브라우저로 승인 화면 → 이 컴퓨터(127.0.0.1)로 돌아온 코드 → 토큰. 승인 화면은 그 권한만 보이고, 승인하면 그 권한만 가진 기기가 생긴다.
-// 블로그가 그 scope를 모르는 옛 버전이면 넓은 권한의 토큰을 받게 되므로, 받은 권한이 정확히 그것이 아니면 버리고 멈춘다.
+// 서버가 그 scope를 모르는 옛 버전이면 넓은 권한의 토큰을 받게 되므로, 받은 권한이 정확히 그것이 아니면 버리고 멈춘다.
 export class DeviceLogin {
   private static readonly WAIT_MS = 5 * 60_000;
   private static readonly TIMEOUT_MS = 10_000;
@@ -137,7 +137,7 @@ export class DeviceLogin {
     const meta = await this.json(kind, `${at.site}/.well-known/oauth-authorization-server`);
     const endpoint = (key: string) => {
       const value = meta[key];
-      if (typeof value !== 'string') throw new CliError(`블로그의 OAuth 안내에 ${key}가 없어요`);
+      if (typeof value !== 'string') throw new CliError(`서버의 OAuth 안내에 ${key}가 없어요`);
       return value;
     };
     const callback = await LoopbackCallback.open(kind);
@@ -168,8 +168,7 @@ export class DeviceLogin {
       const back = await callback.wait(this.waitMs);
       if (back.get('state') !== state) throw new CliError('승인 응답이 이 요청의 것이 아니에요');
       const issuer = back.get('iss');
-      if (issuer && issuer !== meta.issuer)
-        throw new CliError('다른 블로그가 보낸 승인 응답이에요');
+      if (issuer && issuer !== meta.issuer) throw new CliError('다른 서버가 보낸 승인 응답이에요');
       if (back.get('error'))
         throw new CliError(
           `${kind.label}를 만들지 못했어요: ${back.get('error_description') ?? back.get('error')}`,
@@ -188,7 +187,7 @@ export class DeviceLogin {
           for (const key of ['refresh_token', 'access_token'])
             await this.form(kind, revoke, { token: String(token[key] ?? '') }).catch(() => ({}));
         throw new CliError(
-          `블로그가 ${kind.label}를 모르는 버전이에요. 서버를 새 버전으로 올린 뒤 명령을 다시 실행해 주세요`,
+          `서버가 ${kind.label}를 모르는 버전이에요. 서버를 새 버전으로 올린 뒤 명령을 다시 실행해 주세요`,
         );
       }
       return new DeviceCredential(
@@ -242,7 +241,7 @@ export class DeviceLogin {
       res = await fetch(url, { ...init, signal: AbortSignal.timeout(DeviceLogin.TIMEOUT_MS) });
     } catch (error) {
       throw new CliError(
-        `블로그에 닿지 않아요: ${new URL(url).origin} (${(error as Error).message})`,
+        `서버에 닿지 않아요: ${new URL(url).origin} (${(error as Error).message})`,
       );
     }
     const body = (await res.json().catch(() => ({}))) as Record<string, unknown>;

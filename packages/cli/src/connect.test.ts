@@ -17,7 +17,7 @@ import { SkillMarker, SkillPackage } from './skill';
 import { StatusCommand } from './status.command';
 import { CliError, Terminal } from './terminal';
 
-// moida connect · status. 블로그는 작은 HTTP 서버로, claude · codex 명령은 가짜 Shell로 바꿔서 순서 전체를 돌린다.
+// moida connect · status. 서버는 작은 HTTP 서버로, claude · codex 명령은 가짜 Shell로 바꿔서 순서 전체를 돌린다.
 
 /** 가짜 claude: 등록된 서버 하나를 기억하고, 받은 명령을 남긴다 */
 class FakeClaude extends Shell {
@@ -95,7 +95,7 @@ class FakeTerminal extends Terminal {
 
 let blog: Server;
 let origin: string;
-/** 블로그가 돌려줄 안내 문서 (null이면 사이트 주소를 정하기 전처럼 422) */
+/** 서버가 돌려줄 안내 문서 (null이면 사이트 주소를 정하기 전처럼 422) */
 let resource: object | null;
 let home: string;
 let shell: FakeClaude;
@@ -124,7 +124,7 @@ before(async () => {
       JSON.stringify(
         resource ?? {
           code: 'rule_violation',
-          message: '사이트 주소부터 정해 주세요 (관리 화면의 블로그 정보)',
+          message: '사이트 주소부터 정해 주세요 (관리 화면의 사이트 정보)',
         },
       ),
     );
@@ -149,7 +149,7 @@ describe('함께 든 스킬', () => {
   });
 });
 
-describe('블로그 주소', () => {
+describe('서버 주소', () => {
   test('https와 이 컴퓨터 안의 주소만. 앞에 https://가 없으면 붙인다', () => {
     assert.equal(MoidaSite.parse('blog.example.com').origin, 'https://blog.example.com');
     assert.equal(MoidaSite.parse('http://localhost:3000/').origin, 'http://localhost:3000');
@@ -158,7 +158,7 @@ describe('블로그 주소', () => {
     assert.throws(() => MoidaSite.parse('http://'), /주소 모양이 아니에요/);
   });
 
-  test('MCP 주소는 블로그가 알려 준 사이트 주소 기준. Moida가 아니거나 사이트 주소 전이면 그 이유', async () => {
+  test('MCP 주소는 서버가 알려 준 사이트 주소 기준. Moida가 아니거나 사이트 주소 전이면 그 이유', async () => {
     const at = await MoidaSite.parse(origin).address();
     assert.deepEqual(
       [at.site, at.mcp],
@@ -167,8 +167,8 @@ describe('블로그 주소', () => {
     resource = null;
     await assert.rejects(MoidaSite.parse(origin).address(), /사이트 주소부터 정해 주세요/);
     resource = { resource: 'https://other.example/api', resource_name: 'Other' };
-    await assert.rejects(MoidaSite.parse(origin).address(), /Moida 블로그가 아니에요/);
-    await assert.rejects(MoidaSite.parse('http://127.0.0.1:9').address(), /블로그에 닿지 않아요/);
+    await assert.rejects(MoidaSite.parse(origin).address(), /Moida 서버가 아니에요/);
+    await assert.rejects(MoidaSite.parse('http://127.0.0.1:9').address(), /서버에 닿지 않아요/);
   });
 });
 
@@ -225,11 +225,11 @@ describe('moida connect', () => {
     assert.ok(shell.calls.includes('claude mcp login moida'));
   });
 
-  test('다른 블로그에 연결돼 있으면 묻고, 아니라고 하면 그대로 둔다. 예라고 하면 바꾼다', async () => {
+  test('다른 서버에 연결돼 있으면 묻고, 아니라고 하면 그대로 둔다. 예라고 하면 바꾼다', async () => {
     shell.registered = { url: 'https://friend.example/mcp', status: '✓ Connected' };
     const no = new FakeTerminal(false);
     await assert.rejects(connect(no), /연결을 바꾸지 않았어요/);
-    assert.match(no.questions[0] ?? '', /다른 블로그\(https:\/\/friend\.example\/mcp\)/);
+    assert.match(no.questions[0] ?? '', /다른 서버\(https:\/\/friend\.example\/mcp\)/);
     assert.equal(shell.registered?.url, 'https://friend.example/mcp');
     await connect(new FakeTerminal(true));
     assert.equal(shell.registered?.url, 'https://blog.example.com/mcp');
@@ -417,7 +417,7 @@ describe('moida connect --tool codex', () => {
     assert.match(terminal.lines.join('\n'), /Codex에서 \/mcp로 moida이 연결됐는지/);
   });
 
-  test('codex mcp list에서 moida 줄의 주소를 읽어, 같은 블로그면 다시 등록하지 않는다', async () => {
+  test('codex mcp list에서 moida 줄의 주소를 읽어, 같은 서버면 다시 등록하지 않는다', async () => {
     shell.registered = { url: 'https://blog.example.com/mcp', status: 'OAuth' };
     const state = await codex().server();
     assert.equal(state?.url, 'https://blog.example.com/mcp');

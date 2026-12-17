@@ -17,7 +17,7 @@ export class SessionDeviceState extends DeviceState {
   }
 }
 
-// moida session push: 이 컴퓨터의 Claude Code · Codex 세션 파일을 블로그에 원본으로 옮긴다 (S1e, docs/세션.md 5장).
+// moida session push: 이 컴퓨터의 Claude Code · Codex 세션 파일을 서버에 원본으로 옮긴다 (S1e, docs/세션.md 5장).
 // 세션 기기(세션 올리기만)로 session_push를 부르고, 보낸 자리는 ~/.moida/sessions-pushed.json에 둔다.
 // 크기 · 바뀐 때 · 제목이 그대로인 파일은 열지 않는다. 파일 둘을 나란히, 한 파일의 조각은 차례로 보낸다.
 // 파일 하나의 실패는 세고 이어 가고, 기기 · 서버 · 망의 실패는 멈춘다 (보낸 데까지는 남아 다시 실행하면 잇는다).
@@ -70,8 +70,7 @@ export class SessionPushCommand {
     await this.ensureDevice(site);
     let notified = false;
     const uploader = new SessionUploader(new MoidaMcp(DeviceKind.SESSIONS.scope), pushed, () => {
-      if (!notified)
-        t.say('블로그가 바깥 제목을 몰라 제목 없이 보내요 (서버를 올리면 다음에 함께)');
+      if (!notified) t.say('서버가 바깥 제목을 몰라 제목 없이 보내요 (서버를 올리면 다음에 함께)');
       notified = true;
     });
     const tally = { new: 0, resumed: 0, same, failed: 0 };
@@ -116,14 +115,14 @@ export class SessionPushCommand {
       | undefined;
   }
 
-  /** 보낼 블로그: 세션 기기의 것, 없으면 moida connect가 만든 기기(소식)의 것 */
+  /** 보낼 서버: 세션 기기의 것, 없으면 moida connect가 만든 기기(소식)의 것 */
   private site(): string {
     const all = this.home.credentials();
     for (const key of [DeviceKind.SESSIONS.scope, DeviceKind.NEWS.scope]) {
       const site = (all[key] as Record<string, unknown> | undefined)?.site;
       if (typeof site === 'string' && site) return site;
     }
-    throw new CliError('연결한 블로그가 없어요. moida connect <블로그 주소>를 먼저 실행해 주세요');
+    throw new CliError('연결한 서버가 없어요. moida connect <서버 주소>를 먼저 실행해 주세요');
   }
 
   /** 세션 기기가 없거나 끊겼으면 브라우저로 새로 만든다 */

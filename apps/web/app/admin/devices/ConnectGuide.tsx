@@ -9,8 +9,8 @@ import { CopyButton } from '../../_ui/CopyButton';
 
 // 기기 화면 맨 위의 "연결하는 법". 도구마다 길이 다르다.
 //   이 컴퓨터의 도구(Claude Code · Codex): moida connect가 스킬·검토자를 넣고 MCP 등록·로그인까지 한다
-//   앱(Claude 앱 · ChatGPT): 회사 서버가 블로그로 들어오므로 "앱 연결 허용"을 켜고, 공개 https 주소가 있어야 한다.
-//     스킬은 블로그가 내주는 zip(스크립트 없이 SKILL.md와 규칙만)을 사용자가 직접 올린다
+//   앱(Claude 앱 · ChatGPT): 회사 서버가 Moida로 들어오므로 "앱 연결 허용"을 켜고, 공개 https 주소가 있어야 한다.
+//     스킬은 서버가 내주는 zip(스크립트 없이 SKILL.md와 규칙만)을 사용자가 직접 올린다
 const TABS = [
   { id: 'claude-code', label: 'Claude Code' },
   { id: 'codex', label: 'Codex' },
@@ -49,7 +49,7 @@ export function ConnectGuide({
 }: {
   siteUrl: string | null;
   onMessage: (text: string) => void;
-  /** 앱 연결 허용을 바꿨을 때 (블로그 정보의 version이 오른다) */
+  /** 앱 연결 허용을 바꿨을 때 (사이트 정보의 version이 오른다) */
   onSpaceChange?: (space: SpaceInfo) => void;
 }) {
   const [tab, setTab] = useState<Tab>('claude-code');
@@ -216,7 +216,7 @@ function AppSteps({
       {error && <p className="error">{error}</p>}
       {!isPublicHttps(siteUrl) && (
         <p className="warn">
-          앱은 {name} 회사 서버에서 이 블로그로 들어와요. 공개 https 주소가 필요해요 · 지금{' '}
+          앱은 {name} 회사 서버에서 이 서버로 들어와요. 공개 https 주소가 필요해요 · 지금{' '}
           <code>{siteUrl ?? '주소 없음'}</code> (사이트 메뉴에서 바꾸기, 터널은 README)
         </p>
       )}
@@ -228,7 +228,7 @@ function AppSteps({
             : 'ChatGPT 설정 → 앱 → 고급 설정에서 개발자 모드 켜고 앱 만들기, MCP 서버 주소:'}
           <CopyLine text={mcp} />
         </li>
-        <li>{app === 'chatgpt' && '인증은 OAuth. '}연결을 누르면 이 블로그의 승인 화면이 열려요</li>
+        <li>{app === 'chatgpt' && '인증은 OAuth. '}연결을 누르면 이 서버의 승인 화면이 열려요</li>
         <li>
           {app === 'claude-app' ? '설정 → 기능 → 스킬에 ' : '스킬을 쓸 수 있으면 '}
           <a href={SKILL_ZIP} download>

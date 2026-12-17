@@ -80,7 +80,7 @@ describe('AI 도구가 찾아오기', () => {
     );
   });
 
-  test('안내 문서: /mcp는 이 블로그가 인가 서버이고, 등록·승인·토큰 주소와 PKCE(S256)', async () => {
+  test('안내 문서: /mcp는 이 서버가 인가 서버이고, 등록·승인·토큰 주소와 PKCE(S256)', async () => {
     assert.deepEqual((await api.get('/.well-known/oauth-protected-resource/mcp')).json(), {
       resource: `${site}/mcp`,
       authorization_servers: [site],
@@ -297,7 +297,7 @@ describe('ChatGPT·Claude 앱 연결 (앱 연결 허용 스위치)', () => {
     assert.equal((await api.get('/api/space')).json().hostedApps, false, '기본은 꺼짐');
     const off = await register(CLAUDE);
     assert.equal(off.status, 400);
-    assert.match(String(off.json().error_description), /ChatGPT·Claude 앱 연결이 꺼진 블로그예요/);
+    assert.match(String(off.json().error_description), /ChatGPT·Claude 앱 연결이 꺼진 서버예요/);
     await toggle(true);
     for (const uri of [CLAUDE, CHATGPT, CHATGPT_OLD])
       assert.equal((await register(uri)).status, 201, uri);
@@ -330,7 +330,7 @@ describe('ChatGPT·Claude 앱 연결 (앱 연결 허용 스위치)', () => {
     assert.equal(blocked.status, 400, '꺼진 뒤에는 앱 주소로 돌려보내지 않는다');
     assert.match(
       String(blocked.json().error_description),
-      /ChatGPT·Claude 앱 연결이 꺼진 블로그예요/,
+      /ChatGPT·Claude 앱 연결이 꺼진 서버예요/,
     );
   });
 

@@ -54,7 +54,7 @@ export function OAuthClientForm({
           <CopyButton text={redirectUri} label="주소 복사" />
         </div>
       ) : (
-        <p className="error">사이트 주소부터 정해 주세요 (설정의 블로그 정보)</p>
+        <p className="error">사이트 주소부터 정해 주세요 (설정의 사이트 정보)</p>
       )}
       <label className="field">
         <span>client_id</span>
