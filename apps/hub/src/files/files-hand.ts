@@ -2,11 +2,14 @@ import { appendFile, cp, mkdir, open, rename, rm, stat, writeFile } from 'node:f
 import { type Condition, type HandDriver, HandError, type Verb, type VerbContext } from '../hands';
 import type { Mode } from '../permits';
 import { SecretMask } from '../secret-mask';
+import type { TransferClient } from '../transfers';
 import { FilePaths } from './file-paths';
+import { FileTransfer } from './file-transfer';
 import { FileUndo } from './file-undo';
 import { FileWalk } from './file-walk';
 
-// 파일 손 (H3, docs/허브.md 8f장). 권한 준 폴더 안에서 읽기(list · stat · read · find) · 쓰기(write · mkdir · move).
+// 파일 손 (H3, docs/허브.md 8f장). 권한 준 폴더 안에서 읽기(list · stat · read · find · send) · 쓰기(write · receive · mkdir · move).
+// send · receive는 서버와 파일 하나를 주고받는다 (H3b, FileTransfer)
 // 지우기는 없다 (원칙 7). 덮어쓸 때는 원래 파일을 FileUndo에 남긴다. 비밀 파일은 손대지 않고(secure),
 // 읽은 글은 SecretMask로 가려서 돌려준다. 대상은 경로이고, 실행 전에 실제 경로(링크를 따라간)로 권한을 다시 본다
 
@@ -28,7 +31,9 @@ export class FilesHand implements HandDriver {
     private readonly paths = new FilePaths(),
     private readonly undo = new FileUndo(),
     private readonly mask = new SecretMask(),
+    transfers: TransferClient | null = null,
   ) {
+    const moves = new FileTransfer(transfers, undo);
     const verb = (
       mode: Mode,
       key: string,
@@ -78,6 +83,8 @@ export class FilesHand implements HandDriver {
         return { path: real, matches, truncated: found.truncated };
       }),
       write: verb('write', 'path', (real, args) => this.write(real, args)),
+      send: verb('read', 'path', (real, _args, ctx) => moves.send(real, ctx)),
+      receive: verb('write', 'to', (real, args, ctx) => moves.receive(real, args, ctx)),
       mkdir: verb('write', 'path', async (real) => {
         await mkdir(real, { recursive: true });
         return { path: real };

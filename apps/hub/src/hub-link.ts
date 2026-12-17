@@ -7,6 +7,7 @@ import { type Envelope, Protocol, ProtocolError, type UpType } from './protocol'
 import type { RunObserver } from './run-board';
 import type { ScriptSpec, StepSpec } from './script';
 import { ScriptRun } from './script-run';
+import type { ShellProcs } from './shell/shell-procs';
 
 // 서버와의 연결 하나 (docs/허브.md 4장). wss://<서버>/api/hub에 기기 토큰으로 붙어 hello를 보내고,
 // grants · script · reply · stop을 받아 ScriptRun에 넘긴다. 끊기면 1 · 2 · 4 … 30초 간격으로 다시 붙는다.
@@ -43,6 +44,8 @@ export interface HubLinkOptions {
   readonly onStatus?: (status: HubStatus) => void;
   /** 스크립트의 시작 · 사건 · Moda의 답 (앱 화면의 지금 탭, RunBoard) */
   readonly observer?: RunObserver;
+  /** 오래 도는 명령 (H3b): 목록은 state.procs로, 서버의 proc.stop으로 끈다 */
+  readonly procs?: ShellProcs;
 }
 
 export interface HubStatus {
@@ -143,9 +146,17 @@ export class HubLink {
     if (this.permits.has(grantId)) this.send('grant.off', { grantId });
   }
 
-  /** L2가 뜨거나 내려갔다 */
+  /** L2가 뜨거나 내려갔다 · 오래 도는 명령이 늘거나 줄었다 */
   l2Changed(): void {
-    this.send('state', { l2: { ready: this.options.l2.ready, model: this.options.l2.model } });
+    const procs = this.options.procs;
+    this.send('state', {
+      l2: { ready: this.options.l2.ready, model: this.options.l2.model },
+      ...(procs ? { procs: procs.list().slice(0, 10) } : {}),
+    });
+  }
+
+  procsChanged(): void {
+    this.l2Changed();
   }
 
   get status(): HubStatus {
@@ -186,6 +197,8 @@ export class HubLink {
       case 'welcome':
         this.hubId = d.hubId as string;
         this.refused = null;
+        // 다시 붙으면 서버의 목록을 지금 것으로 맞춘다 (끊긴 사이 끝난 명령)
+        if (this.options.procs) this.procsChanged();
         break;
       case 'grants':
         this.permits = new Permits(d.paused as boolean, d.grants as Grant[]);
@@ -201,6 +214,14 @@ export class HubLink {
         break;
       case 'stop':
         this.runs.get(d.id as string)?.stop('Moda나 관리자가 멈췄어요');
+        break;
+      case 'proc.stop':
+        try {
+          this.options.procs?.stop(d.procId);
+        } catch {
+          // 이미 끝나 없는 명령: 목록을 다시 보내 서버가 맞춘다
+          this.procsChanged();
+        }
         break;
       case 'error':
         console.warn(`허브: 서버가 메시지를 받지 않았어요 (${d.code as string})`);

@@ -5,11 +5,13 @@ import { type Condition, type HandDriver, HandError, type Verb, type VerbContext
 import { SecretMask } from '../secret-mask';
 import { ShellOutput } from './shell-output';
 import { ShellPolicy } from './shell-policy';
+import { ShellProcs } from './shell-procs';
 
 // 셸 손 (H3, docs/허브.md 8f장). 동작은 run 하나: argv 배열을 셸 없이 execFile처럼 돌린다 (끼워 넣기 없음).
 // 대상은 cwd(권한 준 폴더 안). 모드는 명령에 따라: ShellPolicy.readOnly면 read, 아니면 write.
 // 위험한 명령은 그 컴퓨터의 사람에게 먼저 묻고(확인 창에 명령 전체), sudo 같은 것은 막는다.
 // 출력은 앞 8KB + 뒤 24KB에 비밀을 가려 돌려준다. 종료 코드가 0이 아니면 그 출력과 함께 exit_nonzero
+// 오래 도는 명령(H3b): start로 띄워 두고 peek로 출력을 보고 stop으로 끈다 (ShellProcs). start는 run과 같은 검사를 거친다
 
 type Args = Readonly<Record<string, unknown>>;
 
@@ -30,7 +32,20 @@ export class ShellHand implements HandDriver {
   constructor(
     private readonly paths = new FilePaths(),
     private readonly mask = new SecretMask(),
+    readonly procs: ShellProcs = new ShellProcs(mask),
   ) {
+    const known = (mode: 'read' | 'write', run: (id: unknown, args: Args) => unknown): Verb => ({
+      mode,
+      target: (args) => this.procs.cwdOf(args.proc_id),
+      confirm: () => false,
+      run: async (args, ctx) => {
+        const cwd = this.procs.cwdOf(args.proc_id);
+        if (!cwd) throw new HandError('no_proc', `그런 명령이 없어요: ${String(args.proc_id)}`);
+        if (!ctx.allows(cwd, mode, 'shell'))
+          throw new HandError('out_of_scope', `권한 밖이에요: ${cwd}`);
+        return run(args.proc_id, args);
+      },
+    });
     this.verbs = {
       run: {
         mode: 'write',
@@ -47,6 +62,21 @@ export class ShellHand implements HandDriver {
             .slice(0, DESCRIBE_MAX),
         run: (args, ctx) => this.run(args, ctx),
       },
+      start: {
+        mode: 'write',
+        target: (args) => this.paths.target(args.cwd),
+        confirm: (args) => {
+          const argv = ShellHand.argv(args, false);
+          return ShellPolicy.blocked(argv) === null && ShellPolicy.risky(argv);
+        },
+        describe: (args) =>
+          this.mask
+            .hide(`오래 도는 명령: ${ShellPolicy.line(ShellHand.argv(args, false))}`)
+            .slice(0, DESCRIBE_MAX),
+        run: (args, ctx) => this.start(args, ctx),
+      },
+      peek: known('read', (id, args) => this.procs.peek(id, args.since)),
+      stop: known('write', (id) => this.procs.stop(id)),
     };
   }
 
@@ -107,6 +137,23 @@ export class ShellHand implements HandDriver {
         result,
       );
     return result;
+  }
+
+  private async start(args: Args, ctx: VerbContext): Promise<unknown> {
+    const argv = ShellHand.argv(args, true);
+    const refused = ShellPolicy.blocked(argv);
+    if (refused) throw new HandError('secure', refused);
+    const cwd = await this.paths.check(args.cwd, ctx, 'write', 'shell');
+    if (!(await stat(cwd).catch(() => null))?.isDirectory())
+      throw new HandError('not_found', `cwd 폴더가 없어요: ${cwd}`);
+    const line = this.mask.hide(ShellPolicy.line(argv));
+    const name =
+      typeof args.name === 'string' && args.name.trim()
+        ? args.name.trim()
+        : ShellPolicy.program(argv);
+    const proc = this.procs.start(argv, cwd, this.mask.hide(name), line);
+    this.lastLine = line;
+    return { procId: proc.id, name: proc.name, command: proc.command, cwd };
   }
 
   /** 프로세스 하나. 셸 없이, 입력은 stdin이 있을 때만, 시간이 지나거나 멈추면 끈다 */

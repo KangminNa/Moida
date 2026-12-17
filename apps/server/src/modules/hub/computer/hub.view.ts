@@ -29,6 +29,13 @@ export class HubView {
       online: this.online,
       lastSeenAt: r.last_seen_at?.toISOString() ?? null,
       version: r.version,
+      /** 허브에서 도는 오래 도는 명령 (shell.start, H3b). 멈추기는 POST api/hubs/:id/procs/:procId/stop */
+      procs: (Array.isArray(r.procs) ? r.procs : []) as {
+        id: string;
+        name: string;
+        command: string;
+        startedAt: string;
+      }[],
       /** 지금 하는 일. 없으면 쉬는 중 (H1d) */
       now: this.now && {
         scriptId: this.now.id,

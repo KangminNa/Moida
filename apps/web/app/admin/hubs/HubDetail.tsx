@@ -8,9 +8,10 @@ import { ago } from '../../_lib/time-ago';
 import type { Action } from '../../_lib/use-action';
 import { GrantForm } from './GrantForm';
 import { HubNow } from './HubNow';
+import { HubProcs } from './HubProcs';
 import { HubScripts } from './HubScripts';
 
-/** 고른 컴퓨터: 머리(이름 · 연결 · 멈추기) → 지금 → 권한 → 접어 둔 최근 일 · 정보 */
+/** 고른 컴퓨터: 머리(이름 · 연결 · 멈추기) → 지금 → 도는 명령 → 권한 → 접어 둔 최근 일 · 정보 */
 export function HubDetail({
   hub,
   action,
@@ -87,6 +88,7 @@ export function HubDetail({
 
       <h3>지금</h3>
       <HubNow hub={hub} />
+      <HubProcs hub={hub} action={action} reload={reload} />
 
       <div className="row hub-head">
         <h3>권한</h3>

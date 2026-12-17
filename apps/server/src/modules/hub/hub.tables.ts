@@ -46,6 +46,7 @@ export interface HubRow {
   version: number;
   created_at: Date;
   updated_at: Date;
+  procs: unknown;
 }
 export type HubNew = Partial<HubRow> & Pick<HubRow, 'id' | 'space_id' | 'device_id' | 'name' | 'os' | 'arch' | 'app_version'>;
 
@@ -87,3 +88,24 @@ export interface ScriptRow {
   waiting: unknown | null;
 }
 export type ScriptNew = Partial<ScriptRow> & Pick<ScriptRow, 'id' | 'space_id' | 'hub_id' | 'request_id' | 'goal' | 'script'>;
+
+/** hub.transfers.direction (값 목록 CHECK) */
+export const TRANSFER_DIRECTION = ['up', 'down'] as const;
+export type TransferDirection = (typeof TRANSFER_DIRECTION)[number];
+/** hub.transfers */
+export interface TransferRow {
+  id: string;
+  space_id: string;
+  hub_id: string;
+  script_id: string | null;
+  direction: TransferDirection;
+  name: string;
+  mime: string;
+  size_bytes: number;
+  blob_hash: string;
+  request_id: string | null;
+  created_at: Date;
+  expires_at: Date;
+  version: number;
+}
+export type TransferNew = Partial<TransferRow> & Pick<TransferRow, 'id' | 'space_id' | 'hub_id' | 'direction' | 'name' | 'mime' | 'size_bytes' | 'blob_hash' | 'expires_at'>;

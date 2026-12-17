@@ -6,10 +6,21 @@
     "required": ["type", "id", "data"],
     "additionalProperties": false,
     "properties": {
-      "type": { "type": "string", "maxLength": 20 },
-      "id": { "type": "string", "format": "uuid" },
-      "ts": { "type": "string", "maxLength": 40 },
-      "data": { "type": "object" }
+      "type": {
+        "type": "string",
+        "maxLength": 20
+      },
+      "id": {
+        "type": "string",
+        "format": "uuid"
+      },
+      "ts": {
+        "type": "string",
+        "maxLength": 40
+      },
+      "data": {
+        "type": "object"
+      }
     }
   },
   "up": {
@@ -18,12 +29,34 @@
       "required": ["name", "os", "arch", "appVersion", "l2"],
       "additionalProperties": false,
       "properties": {
-        "name": { "type": "string", "minLength": 1, "maxLength": 80 },
-        "os": { "enum": ["macos", "windows", "linux"] },
-        "arch": { "type": "string", "minLength": 1, "maxLength": 20 },
-        "appVersion": { "type": "string", "minLength": 1, "maxLength": 40 },
-        "hands": { "type": "array", "maxItems": 4, "items": { "$ref": "#/$defs/hand" } },
-        "l2": { "$ref": "#/$defs/l2" }
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "os": {
+          "enum": ["macos", "windows", "linux"]
+        },
+        "arch": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 20
+        },
+        "appVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "hands": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/hand"
+          }
+        },
+        "l2": {
+          "$ref": "#/$defs/l2"
+        }
       }
     },
     "event": {
@@ -31,7 +64,10 @@
       "required": ["scriptId", "kind"],
       "additionalProperties": false,
       "properties": {
-        "scriptId": { "type": "string", "format": "uuid" },
+        "scriptId": {
+          "type": "string",
+          "format": "uuid"
+        },
         "kind": {
           "enum": [
             "step.start",
@@ -45,7 +81,9 @@
             "confirm.done"
           ]
         },
-        "data": { "type": "object" },
+        "data": {
+          "type": "object"
+        },
         "result": {}
       }
     },
@@ -53,19 +91,39 @@
       "type": "object",
       "required": ["paused"],
       "additionalProperties": false,
-      "properties": { "paused": { "type": "boolean" } }
+      "properties": {
+        "paused": {
+          "type": "boolean"
+        }
+      }
     },
     "grant.off": {
       "type": "object",
       "required": ["grantId"],
       "additionalProperties": false,
-      "properties": { "grantId": { "type": "string", "format": "uuid" } }
+      "properties": {
+        "grantId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
     },
     "state": {
       "type": "object",
       "required": ["l2"],
       "additionalProperties": false,
-      "properties": { "l2": { "$ref": "#/$defs/l2" } }
+      "properties": {
+        "l2": {
+          "$ref": "#/$defs/l2"
+        },
+        "procs": {
+          "type": "array",
+          "maxItems": 10,
+          "items": {
+            "$ref": "#/$defs/proc"
+          }
+        }
+      }
     }
   },
   "down": {
@@ -73,15 +131,27 @@
       "type": "object",
       "required": ["hubId"],
       "additionalProperties": false,
-      "properties": { "hubId": { "type": "string", "format": "uuid" } }
+      "properties": {
+        "hubId": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
     },
     "grants": {
       "type": "object",
       "required": ["paused", "grants"],
       "additionalProperties": false,
       "properties": {
-        "paused": { "type": "boolean" },
-        "grants": { "type": "array", "items": { "$ref": "#/$defs/grant" } }
+        "paused": {
+          "type": "boolean"
+        },
+        "grants": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/grant"
+          }
+        }
       }
     },
     "script": {
@@ -89,9 +159,16 @@
       "required": ["id", "script", "dryRun"],
       "additionalProperties": false,
       "properties": {
-        "id": { "type": "string", "format": "uuid" },
-        "script": { "$ref": "#/$defs/script" },
-        "dryRun": { "type": "boolean" }
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "script": {
+          "$ref": "#/$defs/script"
+        },
+        "dryRun": {
+          "type": "boolean"
+        }
       }
     },
     "reply": {
@@ -99,23 +176,55 @@
       "required": ["id", "steps"],
       "additionalProperties": false,
       "properties": {
-        "id": { "type": "string", "format": "uuid" },
-        "steps": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/step" } }
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "steps": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        }
       }
     },
     "stop": {
       "type": "object",
       "required": ["id"],
       "additionalProperties": false,
-      "properties": { "id": { "type": "string", "format": "uuid" } }
+      "properties": {
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        }
+      }
     },
     "error": {
       "type": "object",
       "required": ["code"],
       "properties": {
-        "re": { "type": ["string", "null"] },
-        "code": { "type": "string" },
-        "message": { "type": "string" }
+        "re": {
+          "type": ["string", "null"]
+        },
+        "code": {
+          "type": "string"
+        },
+        "message": {
+          "type": "string"
+        }
+      }
+    },
+    "proc.stop": {
+      "type": "object",
+      "required": ["procId"],
+      "additionalProperties": false,
+      "properties": {
+        "procId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        }
       }
     }
   },
@@ -123,39 +232,79 @@
     "$comment": "봉투가 아니다. 허브 프로필이 아닌 기기에 보내고 4003으로 닫는다",
     "type": "object",
     "required": ["type", "code"],
-    "properties": { "type": { "enum": ["refused"] }, "code": { "type": "string" } }
+    "properties": {
+      "type": {
+        "enum": ["refused"]
+      },
+      "code": {
+        "type": "string"
+      }
+    }
   },
   "$defs": {
-    "hand": { "enum": ["browser", "files", "shell", "desktop"] },
+    "hand": {
+      "enum": ["browser", "files", "shell", "desktop"]
+    },
     "l2": {
       "type": "object",
       "required": ["ready"],
       "additionalProperties": false,
       "properties": {
-        "ready": { "type": "boolean" },
-        "model": { "type": ["string", "null"], "maxLength": 80 }
+        "ready": {
+          "type": "boolean"
+        },
+        "model": {
+          "type": ["string", "null"],
+          "maxLength": 80
+        }
       }
     },
     "grant": {
       "type": "object",
       "required": ["id", "hand", "target", "mode", "localOff"],
       "properties": {
-        "id": { "type": "string", "format": "uuid" },
-        "hand": { "$ref": "#/$defs/hand" },
-        "target": { "type": "string", "maxLength": 500 },
-        "mode": { "enum": ["read", "write"] },
-        "localOff": { "type": "boolean" },
-        "createdAt": { "type": "string" }
+        "id": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "hand": {
+          "$ref": "#/$defs/hand"
+        },
+        "target": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "mode": {
+          "enum": ["read", "write"]
+        },
+        "localOff": {
+          "type": "boolean"
+        },
+        "createdAt": {
+          "type": "string"
+        }
       }
     },
     "condition": {
       "type": "object",
       "additionalProperties": false,
       "properties": {
-        "text": { "type": "string", "maxLength": 500 },
-        "url": { "type": "string", "maxLength": 500 },
-        "path": { "type": "string", "maxLength": 500 },
-        "event": { "type": "string", "maxLength": 500 }
+        "text": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "url": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "path": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "event": {
+          "type": "string",
+          "maxLength": 500
+        }
       }
     },
     "step": {
@@ -165,11 +314,22 @@
           "required": ["kind", "hand", "verb"],
           "additionalProperties": false,
           "properties": {
-            "kind": { "enum": ["exact"] },
-            "hand": { "$ref": "#/$defs/hand" },
-            "verb": { "type": "string", "maxLength": 40 },
-            "args": { "type": "object" },
-            "expect": { "$ref": "#/$defs/condition" }
+            "kind": {
+              "enum": ["exact"]
+            },
+            "hand": {
+              "$ref": "#/$defs/hand"
+            },
+            "verb": {
+              "type": "string",
+              "maxLength": 40
+            },
+            "args": {
+              "type": "object"
+            },
+            "expect": {
+              "$ref": "#/$defs/condition"
+            }
           }
         },
         {
@@ -177,9 +337,17 @@
           "required": ["kind", "text"],
           "additionalProperties": false,
           "properties": {
-            "kind": { "enum": ["intent"] },
-            "text": { "type": "string", "minLength": 1, "maxLength": 500 },
-            "expect": { "$ref": "#/$defs/condition" }
+            "kind": {
+              "enum": ["intent"]
+            },
+            "text": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 500
+            },
+            "expect": {
+              "$ref": "#/$defs/condition"
+            }
           }
         }
       ]
@@ -189,41 +357,105 @@
       "required": ["goal", "scope", "steps", "limits"],
       "additionalProperties": false,
       "properties": {
-        "goal": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "goal": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 500
+        },
         "scope": {
           "type": "object",
           "required": ["hands"],
           "additionalProperties": false,
           "properties": {
-            "hands": { "type": "array", "maxItems": 4, "items": { "$ref": "#/$defs/hand" } },
+            "hands": {
+              "type": "array",
+              "maxItems": 4,
+              "items": {
+                "$ref": "#/$defs/hand"
+              }
+            },
             "sites": {
               "type": "array",
               "maxItems": 20,
-              "items": { "type": "string", "maxLength": 253 }
+              "items": {
+                "type": "string",
+                "maxLength": 253
+              }
             },
             "apps": {
               "type": "array",
               "maxItems": 20,
-              "items": { "type": "string", "maxLength": 100 }
+              "items": {
+                "type": "string",
+                "maxLength": 100
+              }
             },
             "folders": {
               "type": "array",
               "maxItems": 20,
-              "items": { "type": "string", "maxLength": 500 }
+              "items": {
+                "type": "string",
+                "maxLength": 500
+              }
             }
           }
         },
-        "steps": { "type": "array", "maxItems": 50, "items": { "$ref": "#/$defs/step" } },
-        "success": { "$ref": "#/$defs/condition" },
+        "steps": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        },
+        "success": {
+          "$ref": "#/$defs/condition"
+        },
         "limits": {
           "type": "object",
           "required": ["seconds", "retries", "l2_turns"],
           "additionalProperties": false,
           "properties": {
-            "seconds": { "type": "integer", "minimum": 1, "maximum": 900 },
-            "retries": { "type": "integer", "minimum": 0, "maximum": 5 },
-            "l2_turns": { "type": "integer", "minimum": 0, "maximum": 60 }
+            "seconds": {
+              "type": "integer",
+              "minimum": 1,
+              "maximum": 900
+            },
+            "retries": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 5
+            },
+            "l2_turns": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 60
+            }
           }
+        }
+      }
+    },
+    "proc": {
+      "type": "object",
+      "required": ["id", "name", "command", "startedAt"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "command": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "startedAt": {
+          "type": "string",
+          "maxLength": 40
         }
       }
     }
@@ -241,7 +473,10 @@
           "arch": "arm64",
           "appVersion": "0.1.0",
           "hands": [],
-          "l2": { "ready": true, "model": "haiku" }
+          "l2": {
+            "ready": true,
+            "model": "haiku"
+          }
         }
       }
     },
@@ -253,7 +488,10 @@
         "data": {
           "scriptId": "0193e000-0000-7000-8000-0000000000aa",
           "kind": "step.done",
-          "data": { "step": 0, "ms": 12 }
+          "data": {
+            "step": 0,
+            "ms": 12
+          }
         }
       }
     },
@@ -265,8 +503,13 @@
         "data": {
           "scriptId": "0193e000-0000-7000-8000-0000000000aa",
           "kind": "script.end",
-          "data": { "status": "done", "summary": "받은 편지 3통을 읽었어요" },
-          "result": { "items": 3 }
+          "data": {
+            "status": "done",
+            "summary": "받은 편지 3통을 읽었어요"
+          },
+          "result": {
+            "items": 3
+          }
         }
       }
     },
@@ -275,7 +518,9 @@
       "message": {
         "type": "pause",
         "id": "0193e000-0000-7000-8000-000000000004",
-        "data": { "paused": true }
+        "data": {
+          "paused": true
+        }
       }
     },
     {
@@ -283,7 +528,9 @@
       "message": {
         "type": "grant.off",
         "id": "0193e000-0000-7000-8000-000000000005",
-        "data": { "grantId": "0193e000-0000-7000-8000-0000000000bb" }
+        "data": {
+          "grantId": "0193e000-0000-7000-8000-0000000000bb"
+        }
       }
     },
     {
@@ -291,7 +538,33 @@
       "message": {
         "type": "state",
         "id": "0193e000-0000-7000-8000-000000000006",
-        "data": { "l2": { "ready": false, "model": null } }
+        "data": {
+          "l2": {
+            "ready": false,
+            "model": null
+          }
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "state",
+        "id": "0193e000-0000-7000-8000-000000000016",
+        "data": {
+          "l2": {
+            "ready": true,
+            "model": "haiku"
+          },
+          "procs": [
+            {
+              "id": "p1",
+              "name": "개발 서버",
+              "command": "pnpm dev",
+              "startedAt": "2026-12-17T09:00:00.000Z"
+            }
+          ]
+        }
       }
     },
     {
@@ -300,7 +573,9 @@
         "type": "welcome",
         "id": "0193e000-0000-7000-8000-000000000007",
         "ts": "2026-12-17T09:00:00.000Z",
-        "data": { "hubId": "0193e000-0000-7000-8000-0000000000cc" }
+        "data": {
+          "hubId": "0193e000-0000-7000-8000-0000000000cc"
+        }
       }
     },
     {
@@ -346,12 +621,23 @@
                 "kind": "exact",
                 "hand": "browser",
                 "verb": "open",
-                "args": { "url": "https://mail.google.com" },
-                "expect": { "url": "mail.google.com" }
+                "args": {
+                  "url": "https://mail.google.com"
+                },
+                "expect": {
+                  "url": "mail.google.com"
+                }
               },
-              { "kind": "intent", "text": "안 읽은 편지 세 통의 제목을 읽는다" }
+              {
+                "kind": "intent",
+                "text": "안 읽은 편지 세 통의 제목을 읽는다"
+              }
             ],
-            "limits": { "seconds": 120, "retries": 1, "l2_turns": 20 }
+            "limits": {
+              "seconds": 120,
+              "retries": 1,
+              "l2_turns": 20
+            }
           }
         }
       }
@@ -364,7 +650,12 @@
         "ts": "2026-12-17T09:00:00.000Z",
         "data": {
           "id": "0193e000-0000-7000-8000-0000000000aa",
-          "steps": [{ "kind": "intent", "text": "검색창에 from:me를 넣는다" }]
+          "steps": [
+            {
+              "kind": "intent",
+              "text": "검색창에 from:me를 넣는다"
+            }
+          ]
         }
       }
     },
@@ -374,7 +665,9 @@
         "type": "stop",
         "id": "0193e000-0000-7000-8000-00000000000b",
         "ts": "2026-12-17T09:00:00.000Z",
-        "data": { "id": "0193e000-0000-7000-8000-0000000000aa" }
+        "data": {
+          "id": "0193e000-0000-7000-8000-0000000000aa"
+        }
       }
     },
     {
@@ -389,6 +682,17 @@
           "message": "모르는 칸이에요"
         }
       }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "proc.stop",
+        "id": "0193e000-0000-7000-8000-000000000017",
+        "ts": "2026-12-17T09:00:00.000Z",
+        "data": {
+          "procId": "p1"
+        }
+      }
     }
   ],
   "invalid": [
@@ -398,19 +702,31 @@
       "message": {
         "type": "pause",
         "id": "0193e000-0000-7000-8000-000000000004",
-        "data": { "paused": true },
+        "data": {
+          "paused": true
+        },
         "extra": 1
       }
     },
     {
       "dir": "up",
       "why": "모르는 type",
-      "message": { "type": "shout", "id": "0193e000-0000-7000-8000-000000000004", "data": {} }
+      "message": {
+        "type": "shout",
+        "id": "0193e000-0000-7000-8000-000000000004",
+        "data": {}
+      }
     },
     {
       "dir": "up",
       "why": "id가 uuid가 아님",
-      "message": { "type": "pause", "id": "1", "data": { "paused": true } }
+      "message": {
+        "type": "pause",
+        "id": "1",
+        "data": {
+          "paused": true
+        }
+      }
     },
     {
       "dir": "up",
@@ -418,7 +734,10 @@
       "message": {
         "type": "pause",
         "id": "0193e000-0000-7000-8000-000000000004",
-        "data": { "paused": true, "why": "x" }
+        "data": {
+          "paused": true,
+          "why": "x"
+        }
       }
     },
     {
@@ -427,7 +746,10 @@
       "message": {
         "type": "event",
         "id": "0193e000-0000-7000-8000-000000000002",
-        "data": { "scriptId": "0193e000-0000-7000-8000-0000000000aa", "kind": "reply" }
+        "data": {
+          "scriptId": "0193e000-0000-7000-8000-0000000000aa",
+          "kind": "reply"
+        }
       }
     },
     {
@@ -436,7 +758,35 @@
       "message": {
         "type": "hello",
         "id": "0193e000-0000-7000-8000-000000000001",
-        "data": { "name": "a", "os": "linux", "arch": "x", "appVersion": "1" }
+        "data": {
+          "name": "a",
+          "os": "linux",
+          "arch": "x",
+          "appVersion": "1"
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "why": "오래 도는 명령의 모르는 칸",
+      "message": {
+        "type": "state",
+        "id": "0193e000-0000-7000-8000-000000000018",
+        "data": {
+          "l2": {
+            "ready": true,
+            "model": null
+          },
+          "procs": [
+            {
+              "id": "p1",
+              "name": "a",
+              "command": "x",
+              "startedAt": "t",
+              "pid": 1
+            }
+          ]
+        }
       }
     }
   ]

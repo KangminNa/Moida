@@ -17,6 +17,7 @@ import {
 } from '../../platform';
 import { DriveNotices } from '../drive-notices';
 import type {
+  AdoptFileInput,
   CreateDocInput,
   EditPlaceInput,
   PutDocInput,
@@ -109,6 +110,47 @@ export class DriveFileService extends EntityService<DriveFile> {
     return this.write(agent.spaceId, req.target, editor, async (repo, _folders, file) =>
       file.saveDoc(req.body, req.note, new Date(), editor, await repo.firstMaker(file.id)),
     );
+  }
+
+  /**
+   * 허브에서 받은 파일을 Moda의 파일로 남긴다 (H3b MCP hub_file_keep, hub 모듈이 부른다). 파일은 이미 BlobStore에 있다.
+   * drive_put처럼 승인 없이: 작업 토큰만, 자리는 폴더나 프로젝트의 폴더, 같은 트랜잭션에서 기록 알림 한 줄.
+   * 같은 requestId는 처음 것 (자리 · 이름 · 내용이 다르면 409)
+   */
+  async adopt(actor: Actor, req: AdoptFileInput): Promise<DriveFileView> {
+    const agent = AgentActor.require(actor);
+    const spaceId = agent.spaceId;
+    const editor = DriveFile.moda(agent.taskId);
+    const name = DrivePolicy.nameOf(req.name);
+    const freeBytes = await this.blobs.freeBytes();
+    return this.transaction(async (tx) => {
+      const repo = this.store(tx);
+      const folders = new DriveFolderRepository(tx);
+      await folders.lockSpace(spaceId);
+      const { folderId, projectId } = req.place;
+      const place =
+        projectId === null ? folderId : await this.projectFolder(folders, spaceId, projectId);
+      const sent = await repo.sent(spaceId, req.requestId);
+      if (sent) {
+        sent.assertResent(place, name, req.blob.hash);
+        return sent.view();
+      }
+      if (place !== null) DrivePolicy.aliveIds(await folders.chain(spaceId, place));
+      await this.assertFree(repo, spaceId, place, name, null);
+      this.policy.assertRoom(
+        await repo.usedBytes(spaceId),
+        freeBytes + req.blob.size,
+        req.blob.size,
+      );
+      const now = new Date();
+      const sniffed = req.blob.mime === DrivePolicy.OCTET ? null : req.blob.mime;
+      const mime = DrivePolicy.mimeOf(name, sniffed);
+      const file = DriveFile.upload(spaceId, req.requestId, place, name, req.blob, mime, now);
+      await repo.keep(file, editor, now);
+      const view = file.view();
+      await new Notices(tx).post(DriveNotices.madeByModa(spaceId, view));
+      return view;
+    });
   }
 
   /** 새 문서 하나 (자리는 폴더 또는 프로젝트의 폴더). Moda가 만들면 같은 트랜잭션에서 기록 알림 */

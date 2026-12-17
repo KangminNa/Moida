@@ -1,5 +1,6 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
-import { SocketGate } from '../platform';
+import { DriveModule } from '../drive';
+import { BlobStore, SocketGate } from '../platform';
 import { Hub } from './computer/hub';
 import { HubController } from './computer/hub.api';
 import { HubQuery } from './computer/hub.query';
@@ -13,11 +14,15 @@ import { HubSocket } from './link/hub-socket';
 import { ScriptController } from './script/script.api';
 import { ScriptQuery } from './script/script.query';
 import { ScriptService } from './script/script.service';
+import { HubTransferController } from './transfer/hub-transfer.api';
+import { HubTransferQuery } from './transfer/hub-transfer.query';
+import { HubTransferService } from './transfer/hub-transfer.service';
 
 // 허브 (H1 2026-12-17, docs/허브.md): 사람 컴퓨터마다 깐 Moida 앱. 서버는 허브 · 권한 · 맡긴 스크립트를 들고,
 // 허브는 웹소켓 /api/hub(Bearer 기기 토큰, 허브 프로필)로 붙는다. 연결은 이 프로세스 메모리(HubLinks)에만 있다
 @Module({
-  controllers: [HubController, HubGrantController, ScriptController],
+  imports: [DriveModule],
+  controllers: [HubController, HubGrantController, ScriptController, HubTransferController],
   providers: [
     HubLinks,
     HubNotices,
@@ -26,6 +31,8 @@ import { ScriptService } from './script/script.service';
     HubGrantService,
     ScriptQuery,
     ScriptService,
+    HubTransferQuery,
+    HubTransferService,
     HubTools,
     ...HubTools.PROVIDERS,
   ],
@@ -40,9 +47,15 @@ export class HubModule implements OnModuleInit {
     private readonly grants: HubGrantService,
     private readonly scripts: ScriptService,
     private readonly links: HubLinks,
+    private readonly blobs: BlobStore,
+    private readonly transfers: HubTransferQuery,
   ) {}
 
   onModuleInit(): void {
+    // 옮긴 파일 (H3b): 7일 안의 것만 쓰는 것으로 센다
+    this.blobs.registerUse(['hub.transfers.blob_hash'], (actor, hashes) =>
+      this.transfers.usedBlobs(actor, hashes),
+    );
     const services = {
       hubs: this.hubs,
       grants: this.grants,

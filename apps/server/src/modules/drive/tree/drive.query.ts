@@ -15,6 +15,7 @@ import type { FileRevisionRow, FileRow, FolderRow } from '../drive.tables';
 import type { DriveFindInput, DriveListInput, FileContentInput } from './drive.input';
 import { DrivePolicy } from './drive.policy';
 import {
+  DriveBlobView,
   DriveDocView,
   DriveFileDetailView,
   DriveFileView,
@@ -120,6 +121,26 @@ export class DriveQuery extends BaseQuery {
     if (revision.size_bytes > DrivePolicy.DOC_MAX)
       return new DriveReadView(file, revision, null, 'too_large');
     return new DriveReadView(file, revision, await this.textOf(revision), null);
+  }
+
+  /**
+   * 허브로 내려보낼 파일 버전 (H3b hub_file_offer, 작업 토큰만). drive_read와 같이 휴지통 · 휴지통 폴더 안은 404
+   */
+  async blobOf(actor: Actor, req: FileContentInput): Promise<DriveBlobView> {
+    const spaceId = AgentActor.require(actor).spaceId;
+    const row = await this.fileRow(spaceId, req.id);
+    if (row.deleted_at !== null) throw new NotFound('파일을 찾을 수 없어요');
+    if (row.folder_id !== null) DrivePolicy.aliveIds(await this.chain(spaceId, row.folder_id));
+    const revision = await this.row(fileRevisions, {
+      file_id: row.id,
+      revision: req.revision ?? row.revision,
+    });
+    if (!revision) throw new NotFound('버전을 찾을 수 없어요');
+    return new DriveBlobView(
+      revision,
+      DrivePolicy.docFileName(revision.name),
+      `${DrivePolicy.DOC_MIME}; charset=utf-8`,
+    );
   }
 
   /** 글자 파일 버전의 내용 (크기는 부른 쪽이 보았다) */

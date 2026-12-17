@@ -34,6 +34,7 @@ function setup(mode: Mode = 'write') {
   ]);
   const scope: ScriptScope = { hands: ['shell'], folders: [root] };
   const ctx: VerbContext = {
+    scriptId: 'script-test',
     signal: new AbortController().signal,
     allows: (t, m = 'read', hand = 'shell') => permits.deny(scope, hand, t, m) === null,
     ask: async () => false,

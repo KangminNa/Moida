@@ -44,7 +44,7 @@ import { ProjectFolderHandler } from './tree/project-folder.handler';
     ...DriveTools.PROVIDERS,
   ],
   controllers: [DriveController, DriveFileController, FileShareController],
-  exports: [DriveTools],
+  exports: [DriveTools, DriveQuery, DriveFileService],
 })
 export class DriveModule implements OnModuleInit {
   constructor(

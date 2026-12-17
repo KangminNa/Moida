@@ -41,6 +41,7 @@ function setup(mode: Mode = 'write') {
   ]);
   const scope: ScriptScope = { hands: ['files'], folders: [root] };
   const ctx: VerbContext = {
+    scriptId: 'script-test',
     signal: new AbortController().signal,
     allows: (t, m = 'read', hand = 'files') => permits.deny(scope, hand, t, m) === null,
     ask: async () => false,
@@ -102,7 +103,7 @@ test('쓰기: create는 있으면 exists, replace는 원래 파일을 undo에 �
   const moved = await call('move', { from: file, to: join(root, 'a/b/old.md') });
   assert.equal(readFileSync(join(root, 'a/b/old.md'), 'utf8'), '둘+');
   assert.ok(moved.undo, '덮인 파일도 남긴다');
-  assert.equal(readdirSync(undoDir).length, 1, '날짜 폴더 하나');
+  assert.equal(readdirSync(undoDir).filter((d) => d !== 'index.jsonl').length, 1, '날짜 폴더 하나');
   assert.equal(await code(call('write', { path: join(root, 'no/x.md'), text: 'x' })), 'not_found');
   assert.equal(new FilesHand().verbs.delete, undefined);
 });

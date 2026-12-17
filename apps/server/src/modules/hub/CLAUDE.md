@@ -5,7 +5,7 @@
 허브 · 사람이 준 권한 · Moda가 맡긴 스크립트와 그 사건을 들고, 허브와 웹소켓 `/api/hub` 하나로 이야기한다. AI는 없다 (원칙 6).
 
 ## 소유 데이터
-스키마 `hub`: hubs, grants, scripts, script_events(추가만)
+스키마 `hub`: hubs(+ procs, H3b), grants, scripts, script_events(추가만), transfers(H3b)
 
 ## 데이터 묶음
 - 허브 (`computer/`): `Hub`(기기 하나 = 허브 하나, `static deviceOf`: 허브 프로필 기기만) · `HubService`(hello · state · left · pause · rename, `pushState`로 허브에 `grants`를 다시 보냄) · `HubQuery`(관리자 · Moda는 공간의 허브, 허브 앱은 자기 허브만) · `hub_list` · `api/hubs`
@@ -17,16 +17,20 @@
   - 사건의 data는 2KB로 줄여 남기고, 끝 결과 본문은 `HubLinks.keep`(메모리 10분 · 200개)에만
 - 웹 화면용 (H1d): `HubView.now`(열린 스크립트 마지막 하나) · `ScriptSteps` 정책(사건 → 단계 줄 · 계획 단계 수) · `HubService.pauseAll`(멈추지 않은 허브를 잠가 모두 멈춤)
 - 연결 (`link/`): `HubLinks`(허브마다 연결 하나 · 보내기 · 기다리기 · 결과 기억, 이 프로세스 메모리) · `HubSocket`(연결 하나: 첫 메시지는 hello, 그 뒤 event · pause · grant.off · state를 서비스 하나씩에) · `HubMessageInput`(봉투 `{type,id,ts,data}`, 모르는 칸 거절)
+  - `state.procs`(H3b)는 `Hub.noteProcs`로 `hubs.procs`에 둔다 (보내지 않으면 그대로). 끄기 `api/hubs/:id/procs/:procId/stop`은 관리자만, 허브에 `proc.stop`을 보내기만 한다 (연결 없으면 409 `offline`)
+- 파일 주고받기 (`transfer/`, H3b): `HubTransfer`(up · down, 100MB `TooLarge`, 7일 `assertLive`, 이름 다듬기) · `HubTransferService`(receive: 그 허브의 끝나지 않은 스크립트를 흘려 받기 전 · 뒤 두 번 보고 platform `BlobStore.saveStream`, offer: drive의 파일을 내려보낼 것으로, keep: drive `DriveFileService.adopt`) · `HubTransferQuery`(허브는 자기 down만 받고, Moda는 up만 읽는다) · `api/hub/transfers`(허브 기기 토큰, `ActorGuard`의 `/mcp` 밖 예외) · MCP `hub_file` · `hub_file_keep` · `hub_file_offer`
+  - 파일 저장소의 해시는 `registerUse('hub.transfers.blob_hash')`로 7일 안의 것만 지킨다
   - `HubModule.onModuleInit`이 platform `SocketGate.channel('/api/hub', 'bearer', …)`로 등록하고, 허브 프로필이 아닌 기기는 연결을 열 때 막는다 (`refused` + 4003)
 
 ## 내보내는 이벤트 / 받는 이벤트
 없음. 웹에는 변경 신호 `hub`(id = 허브 id, `Hub.SIGNAL`)를 허브 · 권한 · 스크립트 저장소의 `saveParts`가 보낸다 (H1d). 허브에 보내는 것은 트랜잭션이 끝난 뒤 `HubLinks.send`로
 
 ## 써도 되는 모듈
-platform
+platform, drive (H3b: 파일 메뉴의 파일 읽기 `DriveQuery.blobOf` · 남기기 `DriveFileService.adopt`)
 
 ## 지켜야 할 것
 - 허브에 보내기 · 기다리기는 트랜잭션 밖에서 (원칙: 트랜잭션은 짧게)
 - 확인(보내기 · 지우기 · 결제)은 허브의 그 컴퓨터 화면에서 사람만 푼다. 서버 · MCP에 푸는 길을 만들지 않는다
 - 권한은 사람(관리자)만 준다. Moda가 권한을 주거나 넓히는 도구를 만들지 않는다 (원칙 7)
+- 파일은 사람이 맡긴 일에서 하나씩만 옮긴다. 폴더 맞추기 · 아무 주소 내려받기를 만들지 않는다 (H3b)
 - 메시지 모양을 바꾸면 `apps/hub/protocol.v1.json`과 허브 core 시험도 함께

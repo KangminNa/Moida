@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import { type Actor, CurrentActor } from '../../platform';
-import { HubIdInput, HubPauseInput, HubRenameInput } from './hub.input';
+import { HubIdInput, HubPauseInput, HubProcStopInput, HubRenameInput } from './hub.input';
 import { HubQuery } from './hub.query';
 import { HubService } from './hub.service';
 import type { HubListView, HubView } from './hub.view';
@@ -47,5 +47,16 @@ export class HubController {
     @Body() body: unknown,
   ): Promise<HubView> {
     return this.service.pause(actor, HubPauseInput.from(id, body));
+  }
+
+  /** 오래 도는 명령 멈추기 (H3b) */
+  @Post(':id/procs/:procId/stop')
+  @HttpCode(200)
+  stopProc(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Param('procId') procId: string,
+  ): Promise<HubView> {
+    return this.service.stopProc(actor, HubProcStopInput.from(id, procId));
   }
 }

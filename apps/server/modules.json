@@ -58,7 +58,7 @@
       }
     },
     "hub": {
-      "dependsOn": ["platform"],
+      "dependsOn": ["platform", "drive"],
       "schemas": ["hub"],
       "registries": {
         "provides": ["sockets"],

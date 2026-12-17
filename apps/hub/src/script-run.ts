@@ -267,12 +267,12 @@ export class ScriptRun {
         throw new StepFail('unconfirmed', `${what}: 그 컴퓨터에서 시간 안에 확인하지 않았어요`);
       throw new StepFail('declined', `${what}를 거절했어요`);
     }
-    const scope = this.script.scope;
     try {
       const out = await verb.run(args, {
         signal: this.abort.signal,
+        scriptId: this.id,
         allows: (to, mode = 'read', hand = step.hand) =>
-          this.deps.permits().deny(scope, hand, to, mode) === null,
+          this.deps.permits().deny(this.script.scope, hand, to, mode) === null,
         ask: (what) => ask(what.slice(0, 200)),
       });
       this.live();

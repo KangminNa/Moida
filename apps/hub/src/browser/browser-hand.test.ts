@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, writeFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -42,9 +42,21 @@ const DEL = `<!doctype html><meta charset="utf-8"><title>지우기</title>
 
 before(async () => {
   server = createServer((req, res) => {
+    if (req.url === '/file') {
+      res.writeHead(200, {
+        'content-type': 'application/octet-stream',
+        'content-disposition': 'attachment; filename="report.csv"',
+      });
+      res.end('a,b\n1,2\n');
+      return;
+    }
     res.writeHead(200, { 'content-type': 'text/html; charset=utf-8' });
     if (req.url === '/') res.end(HOME.replace('OTHER', other));
     else if (req.url === '/del') res.end(DEL);
+    else if (req.url === '/dl')
+      res.end(
+        '<!doctype html><meta charset="utf-8"><title>받기</title><a href="/file" download>보고서 받기</a>',
+      );
     else
       res.end(
         `<!doctype html><meta charset="utf-8"><title>${req.url}</title><p>다음 쪽 ${req.url}</p>`,
@@ -67,6 +79,7 @@ after(async () => {
 /** 127.0.0.1만 되는 동작 컨텍스트. asked에 물은 것을 모은다 */
 function ctx(answer = true, asked: string[] = []): VerbContext {
   return {
+    scriptId: 'script-test',
     signal: new AbortController().signal,
     allows: (host) => host === '127.0.0.1',
     ask: async (what) => {
@@ -89,6 +102,7 @@ test('upload: files 권한 안의 파일만 파일 칸에 (H3)', { skip: !pick }
   writeFileSync(join(folder, 'a.txt'), '첨부');
   writeFileSync(join(folder, '.env'), 'KEY=1');
   const c: VerbContext = {
+    scriptId: 'script-test',
     signal: new AbortController().signal,
     allows: (t, _mode, h) => (h === 'files' ? t.startsWith(`${folder}/`) : t === '127.0.0.1'),
     ask: async () => true,
@@ -109,6 +123,32 @@ test('upload: files 권한 안의 파일만 파일 칸에 (H3)', { skip: !pick }
   );
   await assert.rejects(
     run('upload', { role: 'button', name: '첨부', path: '/etc/hostname' }, c),
+    (e) => code(e) === 'out_of_scope',
+  );
+});
+
+test('download: 눌러 받은 파일을 files 권한 안의 폴더에만 (H3b)', { skip: !pick }, async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'hub-download-'));
+  const c: VerbContext = {
+    scriptId: 'script-test',
+    signal: new AbortController().signal,
+    allows: (t, _mode, h) =>
+      h === 'files' ? t === folder || t.startsWith(`${folder}/`) : t === '127.0.0.1',
+    ask: async () => true,
+  };
+  await run('open', { url: `${base}/dl` });
+  const got = (await run('download', { role: 'link', name: '보고서 받기', to: folder }, c)) as {
+    path: string;
+    bytes: number;
+  };
+  assert.equal(got.path, `${folder}/report.csv`);
+  assert.equal(readFileSync(got.path, 'utf8'), 'a,b\n1,2\n');
+  await assert.rejects(
+    run('download', { role: 'link', name: '보고서 받기', to: folder }, c),
+    (e) => code(e) === 'exists',
+  );
+  await assert.rejects(
+    run('download', { role: 'link', name: '보고서 받기', to: tmpdir() }, c),
     (e) => code(e) === 'out_of_scope',
   );
 });
