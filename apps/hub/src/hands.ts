@@ -21,8 +21,43 @@ export interface Verb {
    * true면 실행 전에 Confirm에 묻는다. 서버 · Moda가 풀 길은 없다
    */
   confirm(args: Readonly<Record<string, unknown>>): boolean;
-  /** 실행. 결과는 사건에 2KB로 줄여 실린다. signal이 서면 바로 멈춘다 */
-  run(args: Readonly<Record<string, unknown>>, signal: AbortSignal): Promise<unknown>;
+  /** 실행. 결과는 사건에 2KB로 줄여 실린다. 못 하면 HandError(까닭) */
+  run(args: Readonly<Record<string, unknown>>, ctx: VerbContext): Promise<unknown>;
+}
+
+/** 동작 하나를 돌리는 동안 손이 core에 묻는 것 */
+export interface VerbContext {
+  /** 서면 바로 멈춘다 */
+  readonly signal: AbortSignal;
+  /** 이 대상(사이트 · 경로 · 앱)으로 가도 되는가: 스크립트 범위와 권한 둘 다 (동작 중에 생긴 이동 · 새 창) */
+  allows(target: string): boolean;
+  /** 실행 중에야 알게 된 위험(단추 이름 · 폼 제출)을 그 컴퓨터의 사람에게 묻는다. 거절이면 false */
+  ask(summary: string): Promise<boolean>;
+}
+
+/**
+ * 손이 못 한 까닭 (step.fail의 code). 공통 약속이라 Moda는 OS · 손을 몰라도 된다 (docs/허브.md 10장).
+ * not_found · ambiguous · stale_target · timeout은 다시 해 보거나 L2에게, secure · login_needed는 사람에게(물음),
+ * out_of_scope는 끝, declined는 멈춤, no_browser는 그 손이 없음
+ */
+export type HandFailCode =
+  | 'not_found'
+  | 'ambiguous'
+  | 'stale_target'
+  | 'timeout'
+  | 'secure'
+  | 'login_needed'
+  | 'out_of_scope'
+  | 'declined'
+  | 'no_browser';
+
+export class HandError extends Error {
+  constructor(
+    readonly code: HandFailCode,
+    message: string,
+  ) {
+    super(message);
+  }
 }
 
 export interface HandDriver {
@@ -32,6 +67,8 @@ export interface HandDriver {
   matches(cond: Condition, signal: AbortSignal): Promise<boolean>;
   /** L2에게 줄 지금 화면의 짧은 요약 (접근성 표 · 주소 · 고른 것). 비밀번호 칸은 넣지 않는다 (원칙 8) */
   glance(signal: AbortSignal): Promise<string>;
+  /** 스크립트가 끝났다: 동작 중에 건 범위 지킴을 푼다 (그 뒤는 사람이 쓰는 창) */
+  settle?(): void;
 }
 
 /** 사람에게 묻는 창 (허브 셸이 띄운다). 시간이 지나면 false: 거절 (원칙 7) */
@@ -49,6 +86,10 @@ export const NO_CONFIRM: Confirm = { ask: async () => false };
 /** 이름 바닥: 동작 · 단추 이름이 이러면 손이 무엇이라 하든 확인한다 (Freefall) */
 export const DANGEROUS =
   /(^|[._])(send|delete|remove|pay|purchase|buy|submit|transfer|erase|format)($|[._])/;
+
+/** 화면의 단추 · 링크 이름의 바닥 (영어는 단어, 한국어는 들어 있으면). 손이 실행 중에 보고 ctx.ask로 묻는다 */
+export const DANGEROUS_NAME =
+  /\b(send|delete|remove|pay|purchase|buy|submit|transfer|erase|order|checkout|unsubscribe)\b|보내기|전송|삭제|지우기|결제|구매|주문|제출|송금|이체|탈퇴/i;
 
 export class Hands {
   private readonly drivers = new Map<Hand, HandDriver>();
@@ -88,6 +129,11 @@ export class Hands {
       if (d && (await d.matches(cond, signal))) return true;
     }
     return false;
+  }
+
+  /** 스크립트가 끝났다 */
+  settle(): void {
+    for (const d of this.drivers.values()) d.settle?.();
   }
 
   async glance(allowed: readonly Hand[], signal: AbortSignal): Promise<string> {

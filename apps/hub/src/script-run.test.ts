@@ -92,6 +92,7 @@ function setup(
     confirm: opts.confirm ?? NO_CONFIRM,
     permits: () => permits,
     emit: (kind, data, result) => events.push({ kind, data: { ...data }, result }),
+    expectMs: 0,
   });
   const end = () => events.find((e) => e.kind === 'script.end');
   return { browser, events, run, end };
@@ -229,7 +230,7 @@ test('시간을 넘기면 failed', async () => {
         mode: 'read',
         target: () => 'mail.example.com',
         confirm: () => false,
-        run: (_a, signal) => new Promise((resolve) => signal.addEventListener('abort', resolve)),
+        run: (_a, ctx) => new Promise((resolve) => ctx.signal.addEventListener('abort', resolve)),
       },
     },
     matches: async () => true,

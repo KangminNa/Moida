@@ -1,0 +1,226 @@
+import type { Locator, Page } from 'playwright-core';
+import {
+  type Condition,
+  DANGEROUS_NAME,
+  type HandDriver,
+  HandError,
+  type Verb,
+  type VerbContext,
+} from '../hands';
+import { Permits } from '../permits';
+import { BrowserSession } from './browser-session';
+import { BrowserTree } from './browser-tree';
+
+// 브라우저 손 (H2, docs/허브.md 10장). 공통 약속(tree · press · type · open · shot · key)과 브라우저 동작.
+// 모델 없이 움직인다(L1). 대상은 지금 탭의 호스트(open은 가려는 주소의 호스트)이고 권한은 그 호스트로 본다.
+// 비밀 칸에는 쓰지 않는다(secure). 위험한 이름의 단추 · 그런 폼의 Enter는 실행 중에 사람에게 묻는다
+
+type Args = Readonly<Record<string, unknown>>;
+
+/** tree 8KB · 보이는 글 8KB · 화면 96KB (결과는 서버에 128KB까지) */
+const TREE_MAX = 8000;
+const TEXT_MAX = 8000;
+const SHOT_MAX = 96_000;
+
+export class BrowserHand implements HandDriver {
+  readonly name = 'browser' as const;
+  readonly verbs: Readonly<Record<string, Verb>>;
+  private readonly tree = new BrowserTree();
+  private lastGlance = '';
+
+  constructor(private readonly session: BrowserSession) {
+    const here = () => this.session.host();
+    const read = (run: (page: Page, args: Args) => Promise<unknown>): Verb => ({
+      mode: 'read',
+      target: here,
+      confirm: () => false,
+      run: (args, ctx) => this.act(ctx, (page) => run(page, args)),
+    });
+    const write = (run: (page: Page, args: Args, ctx: VerbContext) => Promise<unknown>): Verb => ({
+      mode: 'write',
+      target: here,
+      confirm: () => false,
+      run: (args, ctx) => this.act(ctx, (page) => run(page, args, ctx)),
+    });
+    this.verbs = {
+      open: {
+        mode: 'read',
+        target: (args) =>
+          typeof args.url === 'string' ? Permits.targetOf('browser', args.url) : null,
+        confirm: () => false,
+        run: (args, ctx) => this.act(ctx, (page) => this.open(page, args)),
+      },
+      tree: read(async (page, args) => {
+        const within = typeof args.within === 'string' ? args.within : null;
+        if (within)
+          return { tree: (await page.locator(within).first().ariaSnapshot()).slice(0, TREE_MAX) };
+        return { url: page.url(), tree: await this.tree.read(page, TREE_MAX) };
+      }),
+      read: read(async (page, args) => {
+        const target =
+          'ref' in args || 'role' in args || 'text' in args
+            ? await this.tree.target(page, args)
+            : page.locator('body');
+        const text = await target.innerText();
+        return { url: page.url(), text: text.slice(0, TEXT_MAX) };
+      }),
+      shot: read((page, args) => BrowserHand.shot(page, args.full === true)),
+      tabs: read(async (page) => ({
+        tabs: await Promise.all(
+          this.session.pages().map(async (p, index) => ({
+            index,
+            url: p.url(),
+            title: await p.title().catch(() => ''),
+            current: p === page,
+          })),
+        ),
+      })),
+      tab: read(async (_page, args) => {
+        const page = this.session.pages()[Number(args.index)];
+        if (!page) throw new HandError('not_found', `${String(args.index)}번 탭이 없어요`);
+        this.session.use(page);
+        await page.bringToFront();
+        return { url: page.url() };
+      }),
+      back: read(async (page) => {
+        await page.goBack({ waitUntil: 'domcontentloaded' });
+        return { url: page.url() };
+      }),
+      scroll: read(async (page, args) => {
+        await page.mouse.wheel(0, typeof args.dy === 'number' ? args.dy : 600);
+        return undefined;
+      }),
+      press: write(async (page, args, ctx) => {
+        const target = await this.tree.target(page, args);
+        const name = await BrowserTree.nameOf(target);
+        if (DANGEROUS_NAME.test(name) && !(await ctx.ask(`누르기 "${name}"`)))
+          throw new HandError('declined', `"${name}"를 거절했어요`);
+        const before = page.url();
+        await target.click();
+        await BrowserHand.settle(page, before);
+        return { url: page.url() };
+      }),
+      type: write(async (page, args, ctx) => {
+        if (typeof args.text !== 'string') throw new HandError('not_found', 'text가 없어요');
+        const target = await this.tree.target(page, args);
+        if (await BrowserTree.isSecret(target))
+          throw new HandError('secure', '비밀 칸이에요. 그 컴퓨터에서 사람이 넣어야 해요');
+        await target.fill(args.text);
+        if (args.submit === true) await this.enter(page, target, ctx);
+        return undefined;
+      }),
+      select: write(async (page, args) => {
+        const target = await this.tree.target(page, args);
+        const value = String(args.value ?? '');
+        await target.selectOption([{ label: value }]).catch(() => target.selectOption(value));
+        return undefined;
+      }),
+      key: write(async (page, args, ctx) => {
+        const key = typeof args.key === 'string' ? args.key : '';
+        if (!/^[A-Za-z0-9+]{1,40}$/.test(key))
+          throw new HandError('not_found', `모르는 키예요: ${key}`);
+        if (key === 'Enter') return this.enter(page, page.locator(':focus'), ctx);
+        await page.keyboard.press(key);
+        return undefined;
+      }),
+    };
+  }
+
+  async matches(cond: Condition): Promise<boolean> {
+    const page = this.session.peek();
+    if (!page || (cond.url === undefined && cond.text === undefined)) return false;
+    if (cond.url !== undefined && !BrowserHand.urlLike(page.url(), cond.url)) return false;
+    if (cond.text !== undefined) {
+      const text = await page
+        .locator('body')
+        .innerText({ timeout: 2000 })
+        .catch(() => '');
+      if (!text.includes(cond.text)) return false;
+    }
+    return true;
+  }
+
+  async glance(signal: AbortSignal): Promise<string> {
+    const page = this.session.peek();
+    if (!page) return '브라우저를 아직 띄우지 않았어요';
+    const tree = await BrowserSession.until(signal, this.tree.read(page, 3600)).catch(() => '');
+    const head = `${page.url()} · ${await page.title().catch(() => '')}`;
+    if (tree === this.lastGlance) return `${head}\n(지난번과 같은 화면)`;
+    this.lastGlance = tree;
+    return `${head}\n${tree}`;
+  }
+
+  settle(): void {
+    this.session.release();
+    this.lastGlance = '';
+  }
+
+  /** 범위를 지키며 지금 탭에서. Playwright의 시간 초과는 timeout으로 */
+  private act<T>(ctx: VerbContext, work: (page: Page) => Promise<T>): Promise<T> {
+    return this.session
+      .guarded(
+        (host) => ctx.allows(host),
+        ctx.signal,
+        async () => work(await this.session.page()),
+      )
+      .catch((error: Error) => {
+        if (error instanceof HandError || ctx.signal.aborted) throw error;
+        if (error.name === 'TimeoutError')
+          throw new HandError('timeout', error.message.split('\n')[0] ?? '');
+        throw error;
+      });
+  }
+
+  private async open(page: Page, args: Args): Promise<unknown> {
+    const url = typeof args.url === 'string' ? args.url : '';
+    if (!/^https?:\/\//.test(url))
+      throw new HandError('out_of_scope', 'http · https 주소만 열어요');
+    await page.goto(url, { waitUntil: 'domcontentloaded' });
+    const login = (await page.locator('input[type=password]:visible').count()) > 0;
+    return { url: page.url(), title: await page.title(), login };
+  }
+
+  /** Enter: 폼의 제출 단추가 위험한 이름이면 먼저 묻는다 */
+  private async enter(page: Page, target: Locator, ctx: VerbContext): Promise<unknown> {
+    const submits = await BrowserTree.formSubmits(target);
+    const risky = submits.find((s) => DANGEROUS_NAME.test(s));
+    if (risky && !(await ctx.ask(`폼 제출 "${risky}"`)))
+      throw new HandError('declined', `"${risky}" 제출을 거절했어요`);
+    const before = page.url();
+    await page.keyboard.press('Enter');
+    await BrowserHand.settle(page, before);
+    return { url: page.url() };
+  }
+
+  /** 누른 뒤: 주소가 1초 안에 바뀌면 그 문서가 올 때까지 (아니면 그대로) */
+  private static async settle(page: Page, before: string): Promise<void> {
+    await page
+      .waitForURL((u) => u.toString() !== before, { timeout: 1000, waitUntil: 'commit' })
+      .catch(() => {});
+    await page.waitForLoadState('domcontentloaded', { timeout: 3000 }).catch(() => {});
+  }
+
+  /** 주소 조건: *가 있으면 무늬, 없으면 앞부분 */
+  private static urlLike(url: string, want: string): boolean {
+    if (!want.includes('*')) return url.startsWith(want);
+    const pattern = want
+      .split('*')
+      .map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
+      .join('.*');
+    return new RegExp(`^${pattern}$`).test(url);
+  }
+
+  /** JPEG, 96KB 안으로 (질을 낮춰 가며, 그래도 크면 보이는 부분만) */
+  private static async shot(page: Page, full: boolean): Promise<unknown> {
+    for (const [quality, whole] of [
+      [60, full],
+      [35, full],
+      [25, false],
+    ] as const) {
+      const image = await page.screenshot({ type: 'jpeg', quality, fullPage: whole, scale: 'css' });
+      if (image.length <= SHOT_MAX)
+        return { url: page.url(), type: 'image/jpeg', image: image.toString('base64') };
+    }
+    return { url: page.url(), note: '화면이 너무 커서 싣지 못했어요' };
+  }
+}
