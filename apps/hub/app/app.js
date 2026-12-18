@@ -19,7 +19,8 @@ const ICONS = {
   stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
   lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
 };
-const HANDS = { browser: '브라우저', files: '파일', shell: '셸', desktop: '화면' };
+/** 손 (브라우저는 H4f부터 화면 손이 다룬다) */
+const HANDS = { files: '파일', shell: '셸', desktop: '화면' };
 const OUTCOME = {
   done: ['done', 'check'],
   failed: ['fail', 'x'],
@@ -259,13 +260,12 @@ function header(confirm) {
       ? h(
           'button',
           {
-            class: 'icon-btn',
+            class: 'btn soft small',
             type: 'button',
-            'aria-label': '웹에서 열기',
-            title: '웹에서 열기',
+            title: '세션 · 대화 · 이 컴퓨터를 한 화면에서',
             onclick: openWeb,
           },
-          icon('out', 17),
+          '콘솔 열기',
         )
       : null,
   );

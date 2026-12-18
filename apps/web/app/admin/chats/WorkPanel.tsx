@@ -6,6 +6,7 @@ import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { useChats, usePendingApprovals } from '../../_task/live';
 import type { Chat } from '../../_task/types';
+import { ModaFace } from '../../_ui/ModaFace';
 import type { ChatMessageBody } from './ChatForm';
 import { ChatNewPanel } from './ChatNewPanel';
 import { ChatThreadPanel } from './ChatThreadPanel';
@@ -229,6 +230,11 @@ export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: stri
               ))
           ) : (
             <div className="work-fresh">
+              <div className="work-hello">
+                <ModaFace size={56} />
+                <h1>무엇을 할까요?</h1>
+                <p>왼쪽에서 세션을 고르거나 아래에 적어 새로 시작해요</p>
+              </div>
               <p className="note">
                 새 세션 · <b>{computerName(newTarget === 'server' ? null : newTarget, hubList)}</b>
                 에서

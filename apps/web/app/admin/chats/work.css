@@ -19,22 +19,38 @@
   display: none;
 }
 
-.work-find {
-  display: flex;
-  gap: 6px;
-}
-
-.work-find .input {
-  flex: 1;
-  min-width: 0;
-}
-
 .work-new {
-  flex: none;
-  display: grid;
-  place-items: center;
-  width: 34px;
-  padding: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 34px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--fg);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.work-new:hover,
+.work-new:focus-visible {
+  background: var(--hover);
+}
+
+.work-new span {
+  flex: 1;
+  text-align: left;
+}
+
+.work-new kbd {
+  color: var(--faint);
+  font: inherit;
+  font-size: 0.75rem;
+  font-weight: 400;
 }
 
 .work-by {
@@ -160,6 +176,13 @@
   color: var(--fg);
 }
 
+/* 줄의 긴 글이 칸을 넓히지 않게 (앱 창의 WebKit은 버튼 · 플렉스의 최소 너비를 글 길이로 잡는다) */
+.work-rail > *,
+.work-group,
+.work-group li {
+  min-width: 0;
+}
+
 .work-group ul {
   list-style: none;
   margin: 0;
@@ -171,6 +194,8 @@
 
 .work-row {
   width: 100%;
+  min-width: 0;
+  overflow: hidden;
   display: flex;
   flex-direction: column;
   gap: 4px;
@@ -204,6 +229,10 @@
   flex: 1;
   min-width: 0;
   font-size: 0.875rem;
+}
+
+.work-row-top time {
+  flex: none;
 }
 
 .work-row-top time,
@@ -304,11 +333,35 @@
 
 .work-fresh {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   justify-content: flex-end;
   gap: 8px;
   padding: 16px;
+}
+
+/* 세션을 열지 않았을 때 가운데: 빈 흰 칸 대신 Moda 얼굴과 한 줄 */
+.work-hello {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  text-align: center;
+  color: var(--muted);
+}
+
+.work-hello h1 {
+  margin: 8px 0 0;
+  color: var(--fg);
+  font-size: 1.375rem;
+}
+
+.work-hello p {
+  margin: 0;
+  font-size: 0.875rem;
 }
 
 .work-switch {

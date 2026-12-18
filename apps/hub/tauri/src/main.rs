@@ -40,6 +40,8 @@ struct Core {
     following: AtomicBool,
     /** 누를 곳 표시(H4g)의 차례. 새 표시가 오면 늘어, 옛 표시의 끄기 타이머가 새 것을 끄지 않게 한다 */
     marks: AtomicU64,
+    /** 이번 실행에서 콘솔을 한 번 열었나 (서버에 붙으면 앱의 첫 화면이 콘솔이다, 5f) */
+    opened: AtomicBool,
 }
 
 impl Core {
@@ -92,13 +94,19 @@ fn show(app: &AppHandle) {
     }
 }
 
-fn toggle(app: &AppHandle) {
-    if let Some(w) = app.get_webview_window("main") {
-        if w.is_visible().unwrap_or(false) {
-            let _ = w.hide();
-        } else {
-            show(app);
-        }
+/**
+ * 앱의 첫 화면 (5f): 서버에 붙어 있으면 콘솔 작업 화면, 아니면(로그인 전 · core 없음) 작은 상태 창.
+ * 트레이 누르기 · 독 아이콘 · 두 번째 실행이 모두 여기로 온다
+ */
+fn front(app: &AppHandle, core: &Core) {
+    if let Some(w) = app.get_webview_window("console") {
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        return;
+    }
+    if core.web.lock().unwrap().is_none() || console(app, core).is_err() {
+        show(app);
     }
 }
 
@@ -324,6 +332,13 @@ fn on_line(app: &AppHandle, core: &Core, line: &str) {
         Some("status") => {
             let web = v.get("web").and_then(|w| w.as_str()).filter(|w| is_web(w));
             *core.web.lock().unwrap() = web.map(str::to_string);
+            // 처음 서버에 붙으면 콘솔을 연다: 앱을 켜면 웹 콘솔과 같은 작업 화면이 첫 화면
+            if web.is_some() && !core.opened.swap(true, Ordering::SeqCst) {
+                if let Some(w) = app.get_webview_window("main") {
+                    let _ = w.hide();
+                }
+                let _ = console(app, core);
+            }
         }
         _ => {}
     }
@@ -428,12 +443,12 @@ fn hub_console(app: AppHandle, core: State<'_, Arc<Core>>) -> Result<(), String>
 }
 
 fn tray(app: &AppHandle) -> tauri::Result<()> {
-    let open = MenuItem::with_id(app, "open", "열기", true, None::<&str>)?;
     let web = MenuItem::with_id(app, "web", "Moida 콘솔", true, None::<&str>)?;
+    let open = MenuItem::with_id(app, "open", "이 컴퓨터 상태", true, None::<&str>)?;
     let logout = MenuItem::with_id(app, "logout", "로그아웃", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "종료", true, None::<&str>)?;
     let line = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&open, &web, &line, &logout, &quit_item])?;
+    let menu = Menu::with_items(app, &[&web, &open, &line, &logout, &quit_item])?;
     let builder = TrayIconBuilder::with_id("main");
     // macOS는 메뉴 막대 색을 따르는 검은 O.D, 나머지는 어두운 바탕 앱 아이콘 (어두운 작업 표시줄에서도 보이게)
     #[cfg(target_os = "macos")]
@@ -448,11 +463,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
             let core = app.state::<Arc<Core>>().inner().clone();
             match event.id.as_ref() {
                 "open" => show(app),
-                "web" => {
-                    if console(app, &core).is_err() {
-                        show(app);
-                    }
-                }
+                "web" => front(app, &core),
                 "logout" => {
                     let _ = core.write(r#"{"type":"logout"}"#);
                     show(app);
@@ -468,7 +479,9 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
                 ..
             } = event
             {
-                toggle(tray.app_handle());
+                let app = tray.app_handle();
+                let core = app.state::<Arc<Core>>().inner().clone();
+                front(app, &core);
             }
         })
         .build(app)?;
@@ -479,7 +492,8 @@ fn main() {
     let core = Arc::new(Core::default());
     let app = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
-            show(app)
+            let core = app.state::<Arc<Core>>().inner().clone();
+            front(app, &core);
         }))
         .plugin(tauri_plugin_opener::init())
         .manage(core.clone())
@@ -499,6 +513,13 @@ fn main() {
         .build(tauri::generate_context!())
         .expect("Moida 허브를 시작하지 못함");
     app.run(|app, event| {
+        // macOS 독 아이콘을 누르면 (창이 모두 숨어 있어도) 첫 화면을 앞으로
+        #[cfg(target_os = "macos")]
+        if let RunEvent::Reopen { .. } = event {
+            let core = app.state::<Arc<Core>>().inner().clone();
+            front(app, &core);
+            return;
+        }
         if let RunEvent::ExitRequested { api, code, .. } = event {
             // 창이 모두 숨어도 끝내지 않는다. 종료(app.exit)만 끝낸다
             if code.is_none() && !app.state::<Arc<Core>>().quitting.load(Ordering::SeqCst) {

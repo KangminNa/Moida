@@ -249,6 +249,7 @@ export function ChatForm({
               type="button"
               className="round-button"
               aria-label="참조 넣기"
+              title="파일 · 스크랩 · 세션 넣기"
               aria-expanded={picking}
               disabled={locked}
               onClick={() => setPicking(!picking)}
@@ -261,6 +262,7 @@ export function ChatForm({
               type="button"
               className="round-button"
               aria-label="사진 넣기"
+              title="사진 넣기"
               disabled={!photosOn}
               onClick={() => photoInput.current?.click()}
             >

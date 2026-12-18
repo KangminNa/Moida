@@ -247,7 +247,7 @@ button:focus-visible,
 }
 .hands {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(3, 1fr);
   gap: 6px;
 }
 .hand {
@@ -285,6 +285,14 @@ button:focus-visible,
 }
 .btn.soft {
   background: var(--fill);
+}
+/* 머리 줄의 작은 단추 (콘솔 열기) */
+.btn.small {
+  flex: none;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 10px;
+  font-size: 13px;
 }
 .btn.soft:hover {
   background: var(--fill-hover);

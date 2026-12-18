@@ -48,25 +48,19 @@ export function WorkRail({
   const groups = railGroups(railFind(chats ?? [], find), by, hubs, first);
   return (
     <nav className="work-rail" aria-label="세션">
-      <div className="work-find">
-        <input
-          className="input small"
-          type="search"
-          aria-label="세션 찾기"
-          placeholder="세션 찾기 · ⌘K"
-          value={find}
-          onChange={(e) => setFind(e.target.value)}
-        />
-        <button
-          type="button"
-          className="cta work-new"
-          aria-label="새 세션"
-          title="새 세션 · Alt N · /new"
-          onClick={onNew}
-        >
-          <Icon name="plus" />
-        </button>
-      </div>
+      <button type="button" className="work-new" title="새 세션 · /new" onClick={onNew}>
+        <Icon name="plus" />
+        <span>새 세션</span>
+        <kbd>Alt N</kbd>
+      </button>
+      <input
+        className="input small"
+        type="search"
+        aria-label="세션 찾기"
+        placeholder="세션 찾기 · ⌘K"
+        value={find}
+        onChange={(e) => setFind(e.target.value)}
+      />
       <label className="work-by">
         묶기
         <select className="pick" value={by} onChange={(e) => onBy(e.target.value as RailBy)}>
@@ -83,6 +77,7 @@ export function WorkRail({
         <section key={g.key} className="work-group">
           <h2>
             {g.name} <small>{g.rows.length}</small>
+            {first && g.key === first && <span className="work-chip">이 컴퓨터</span>}
           </h2>
           <ul>
             {g.rows.map((c) => (
