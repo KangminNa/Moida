@@ -107,3 +107,16 @@ describe('EngineLogin (옛 AiSigninPolicy의 규칙)', () => {
     assert.equal(claude.tokenPrefix, 'sk-ant-oat');
   });
 });
+
+describe('모델 등급 (2026-12-18)', () => {
+  test('모든 엔진이 fast · normal · best를 갖고, 등급은 그 엔진의 이름으로 · 이름은 그대로', () => {
+    for (const engine of Engines.list()) {
+      const tiers = engine.view().toJSON().tiers;
+      assert.ok(tiers.fast.length > 0, `${engine.name}: fast`);
+      for (const tier of Engines.TIERS) assert.equal(engine.modelFor(tier), tiers[tier]);
+      assert.equal(engine.modelFor('my-model'), 'my-model');
+      assert.equal(engine.modelFor(''), '');
+    }
+    assert.equal(Engines.of('claude').modelFor('fast'), 'haiku');
+  });
+});

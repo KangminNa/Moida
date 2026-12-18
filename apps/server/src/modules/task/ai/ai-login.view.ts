@@ -62,6 +62,8 @@ export class EngineView {
     private readonly efforts: readonly string[],
     /** 고를 수 있는 모델 [값, 이름] (빈 값은 에이전트의 설정). null이면 직접 적는다 */
     private readonly models: readonly (readonly [string, string])[] | null,
+    /** 빠름 · 보통 · 최고 등급의 모델 이름 (빈 글은 CLI 기본) */
+    private readonly tiers: Readonly<Record<string, string>>,
     /** 구독 사용률 창 */
     private readonly windows: readonly string[],
     /** 웹 로그인 흐름: paste_code(브라우저의 코드를 붙여 넣음) · device_code(주소에서 코드를 입력) */
@@ -78,6 +80,11 @@ export class EngineView {
       label: this.label,
       efforts: [...this.efforts],
       models: this.models?.map(([value, label]) => ({ value, label })) ?? null,
+      tiers: {
+        fast: this.tiers.fast ?? '',
+        normal: this.tiers.normal ?? '',
+        best: this.tiers.best ?? '',
+      },
       windows: [...this.windows],
       login: { flow: this.flow, token: this.token },
       apiKey: this.apiKey,

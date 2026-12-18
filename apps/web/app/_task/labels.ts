@@ -159,6 +159,10 @@ export const EFFORT_LABELS: Record<string, string> = {
   max: '최대',
 };
 
+/** 모델 등급 (2026-12-18): 모든 엔진이 같은 이름으로 고르고 서버가 그 엔진의 모델로 바꾼다 */
+export const TIER_ORDER: readonly string[] = ['fast', 'normal', 'best'];
+export const TIER_LABELS: Record<string, string> = { fast: '빠름', normal: '보통', best: '최고' };
+
 /** 참조의 종류 (보관함의 종류 · 주소) */
 export const REF_KINDS: Record<string, string> = {
   post: '글',
