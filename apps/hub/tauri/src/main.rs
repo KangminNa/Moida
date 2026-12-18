@@ -1,7 +1,9 @@
 // Moida 허브 앱 껍데기 (H1b, docs/허브.md 8h장).
-// 하는 일은 넷뿐이다: 트레이 O.D · 창 하나(app/) · core(함께 실은 Node + core/src/main.js) 띄우기 · 둘 사이 줄 나르기.
-// 판단은 core와 서버에 있다. 여기서 읽는 JSON 칸은 type(confirm · login이면 창을 띄움)과 status의 web(트레이 "웹에서 보기")뿐이다.
-// 웹뷰는 hub_send(core에 한 줄) · hub_open(http(s) 주소 열기)만 부른다. 프로그램 실행 · 파일 · 셸 권한은 웹뷰에 없다.
+// 하는 일: 트레이 O.D · 창 하나(app/) · core(함께 실은 Node + core/src/main.js) 띄우기 · 둘 사이 줄 나르기,
+// 그리고 작업 중 표시(테두리 + 알약, T4)와 콘솔 창(서버의 웹 콘솔, T4).
+// 판단은 core와 서버에 있다. 여기서 읽는 JSON 칸은 type(confirm · login이면 창을 띄움, run이면 작업 중 표시)과 status의 web뿐이다.
+// 웹뷰는 hub_send(core에 한 줄) · hub_open(http(s) 주소 열기) · hub_console(콘솔 창)만 부른다. 프로그램 실행 · 파일 · 셸 권한은 웹뷰에 없다.
+// 콘솔 창은 서버의 페이지라 어느 capability에도 넣지 않는다: 그 페이지는 위 명령도 부르지 못한다.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::fs::{self, OpenOptions};
@@ -15,7 +17,10 @@ use std::time::{Duration, Instant};
 
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
-use tauri::{AppHandle, Emitter, Manager, RunEvent, State, WindowEvent};
+use tauri::{
+    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, RunEvent, State, WebviewUrl,
+    WebviewWindowBuilder, WindowEvent,
+};
 use tauri_plugin_opener::OpenerExt;
 
 /** 화면이 core에 보내는 한 줄의 한도 */
@@ -29,6 +34,8 @@ struct Core {
     child: Mutex<Option<Child>>,
     web: Mutex<Option<String>>,
     quitting: AtomicBool,
+    /** 작업 중 표시가 떠 있나 (run이 올 때마다 다시 놓지 않게) */
+    acting: AtomicBool,
 }
 
 impl Core {
@@ -62,7 +69,10 @@ fn hub_home(app: &AppHandle) -> PathBuf {
 }
 
 fn log_line(file: &PathBuf, line: &str) {
-    if fs::metadata(file).map(|m| m.len() > MAX_LOG).unwrap_or(false) {
+    if fs::metadata(file)
+        .map(|m| m.len() > MAX_LOG)
+        .unwrap_or(false)
+    {
         let _ = fs::rename(file, file.with_extension("log.1"));
     }
     if let Ok(mut f) = OpenOptions::new().create(true).append(true).open(file) {
@@ -91,10 +101,11 @@ fn toggle(app: &AppHandle) {
 /** 앱 옆에 실은 moida-hub-node(Node)와 core/src/main.js로 core를 띄운다 */
 fn spawn(app: &AppHandle) -> Result<Child, String> {
     let exe = std::env::current_exe().map_err(|e| e.to_string())?;
-    let node = exe
-        .parent()
-        .ok_or("앱 폴더 없음")?
-        .join(if cfg!(windows) { "moida-hub-node.exe" } else { "moida-hub-node" });
+    let node = exe.parent().ok_or("앱 폴더 없음")?.join(if cfg!(windows) {
+        "moida-hub-node.exe"
+    } else {
+        "moida-hub-node"
+    });
     let main = app
         .path()
         .resource_dir()
@@ -115,6 +126,73 @@ fn spawn(app: &AppHandle) -> Result<Child, String> {
     cmd.spawn().map_err(|e| e.to_string())
 }
 
+/** 작업 중 알약의 크기 (논리 픽셀, tauri.conf.json과 같게) */
+const PILL_W: f64 = 340.0;
+const PILL_TOP: f64 = 14.0;
+
+/** 작업 중 표시 (T4): Moda의 스크립트가 도는 동안 화면 가장자리 테두리 + 위 가운데 알약. 화면 찍기에는 안 찍힌다(contentProtected) */
+fn acting(app: &AppHandle, core: &Core, on: bool) {
+    if core.acting.swap(on, Ordering::SeqCst) == on {
+        return;
+    }
+    let border = app.get_webview_window("acting");
+    let pill = app.get_webview_window("pill");
+    if let Some(tray) = app.tray_by_id("main") {
+        let _ = tray.set_tooltip(Some(if on {
+            "Moida 허브 · Moda 작업 중"
+        } else {
+            "Moida 허브"
+        }));
+    }
+    if !on {
+        for w in [border, pill].into_iter().flatten() {
+            let _ = w.hide();
+        }
+        return;
+    }
+    let Some(border) = border else { return };
+    if let Ok(Some(m)) = border.primary_monitor() {
+        let (at, size, scale) = (m.position(), m.size(), m.scale_factor());
+        let _ = border.set_position(PhysicalPosition::new(at.x, at.y));
+        let _ = border.set_size(PhysicalSize::new(size.width, size.height));
+        if let Some(pill) = &pill {
+            let w = (PILL_W * scale) as i32;
+            let x = at.x + (size.width as i32 - w) / 2;
+            let _ = pill.set_position(PhysicalPosition::new(x, at.y + (PILL_TOP * scale) as i32));
+        }
+    }
+    let _ = border.set_ignore_cursor_events(true);
+    let _ = border.show();
+    if let Some(pill) = pill {
+        let _ = pill.show();
+    }
+}
+
+/** 콘솔 창 (T4): 서버의 웹 콘솔(이 컴퓨터 화면)을 앱 안의 창으로. 로그인은 그 창의 쿠키로 따로 */
+fn console(app: &AppHandle, core: &Core) -> Result<(), String> {
+    let url = core
+        .web
+        .lock()
+        .unwrap()
+        .clone()
+        .ok_or("서버에 붙기 전이에요")?;
+    let url: tauri::Url = url.parse().map_err(|_| "받지 않는 주소")?;
+    if let Some(w) = app.get_webview_window("console") {
+        let _ = w.navigate(url);
+        let _ = w.unminimize();
+        let _ = w.show();
+        let _ = w.set_focus();
+        return Ok(());
+    }
+    WebviewWindowBuilder::new(app, "console", WebviewUrl::External(url))
+        .title("Moida")
+        .inner_size(1200.0, 820.0)
+        .min_inner_size(480.0, 560.0)
+        .build()
+        .map(|_| ())
+        .map_err(|e| e.to_string())
+}
+
 /** core의 한 줄: 화면에 그대로 넘기고, 사람이 봐야 하는 때만 창을 띄운다 */
 fn on_line(app: &AppHandle, core: &Core, line: &str) {
     let _ = app.emit("hub", line);
@@ -124,6 +202,7 @@ fn on_line(app: &AppHandle, core: &Core, line: &str) {
     match v.get("type").and_then(|t| t.as_str()) {
         Some("confirm") => show(app),
         Some("login") if v.get("state").and_then(|s| s.as_str()) == Some("needed") => show(app),
+        Some("run") => acting(app, core, v.get("run").is_some_and(|r| r.is_object())),
         Some("status") => {
             let web = v.get("web").and_then(|w| w.as_str()).filter(|w| is_web(w));
             *core.web.lock().unwrap() = web.map(str::to_string);
@@ -171,6 +250,7 @@ fn supervise(app: AppHandle, core: Arc<Core>) {
                     }
                     *core.child.lock().unwrap() = None;
                     *core.stdin.lock().unwrap() = None;
+                    acting(&app, &core, false);
                     log_line(&log, "[앱] core가 멈춤");
                 }
                 Err(e) => log_line(&log, &format!("[앱] core를 띄우지 못함: {e}")),
@@ -224,9 +304,14 @@ fn hub_open(url: String, app: AppHandle) -> Result<(), String> {
         .map_err(|e| e.to_string())
 }
 
+#[tauri::command]
+fn hub_console(app: AppHandle, core: State<'_, Arc<Core>>) -> Result<(), String> {
+    console(&app, &core)
+}
+
 fn tray(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "열기", true, None::<&str>)?;
-    let web = MenuItem::with_id(app, "web", "웹에서 보기", true, None::<&str>)?;
+    let web = MenuItem::with_id(app, "web", "Moida 콘솔", true, None::<&str>)?;
     let logout = MenuItem::with_id(app, "logout", "로그아웃", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "종료", true, None::<&str>)?;
     let line = PredefinedMenuItem::separator(app)?;
@@ -246,9 +331,7 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
             match event.id.as_ref() {
                 "open" => show(app),
                 "web" => {
-                    if let Some(url) = core.web.lock().unwrap().clone() {
-                        let _ = app.opener().open_url(url, None::<&str>);
-                    } else {
+                    if console(app, &core).is_err() {
                         show(app);
                     }
                 }
@@ -277,10 +360,12 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
 fn main() {
     let core = Arc::new(Core::default());
     let app = tauri::Builder::default()
-        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show(app)))
+        .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+            show(app)
+        }))
         .plugin(tauri_plugin_opener::init())
         .manage(core.clone())
-        .invoke_handler(tauri::generate_handler![hub_send, hub_open])
+        .invoke_handler(tauri::generate_handler![hub_send, hub_open, hub_console])
         .setup(move |app| {
             tray(app.handle())?;
             supervise(app.handle().clone(), core.clone());

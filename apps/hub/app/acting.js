@@ -1,0 +1,50 @@
+// 작업 중 표시 (T4). #border는 테두리만 그리고, #pill은 core의 run을 듣고 지금 단계와 "멈춤"을 보여 준다.
+// 글은 textContent로만 넣는다 (스크립트 · 페이지에서 온 글이 섞인다). 멈춤은 앱 화면과 같은 stop{scriptId}
+const root = document.getElementById('acting');
+const mode = location.hash.slice(1);
+let run = null;
+
+function draw() {
+  if (mode !== 'pill') {
+    root.className = 'border';
+    return;
+  }
+  root.className = 'pill';
+  const od = document.createElement('span');
+  od.className = 'od';
+  od.append('O');
+  const dot = document.createElement('b');
+  dot.textContent = '.';
+  od.append(dot, 'D');
+  const step = document.createElement('span');
+  step.className = 'step';
+  const now = run?.steps?.find((s) => s.state === 'now') ?? null;
+  step.textContent = `Moda 작업 중${now ? ` · ${now.label}` : run?.goal ? ` · ${run.goal}` : ''}`;
+  const stop = document.createElement('button');
+  stop.type = 'button';
+  stop.textContent = '멈춤';
+  stop.disabled = !run;
+  stop.onclick = () => {
+    if (run) send({ type: 'stop', scriptId: run.scriptId });
+  };
+  root.replaceChildren(od, step, stop);
+}
+
+function send(msg) {
+  window.__TAURI__?.core?.invoke('hub_send', { line: JSON.stringify(msg) });
+}
+
+if (mode === 'pill') {
+  window.__TAURI__?.event?.listen('hub', (e) => {
+    let msg;
+    try {
+      msg = JSON.parse(String(e.payload));
+    } catch {
+      return;
+    }
+    if (msg.type !== 'run') return;
+    run = msg.run;
+    draw();
+  });
+}
+draw();

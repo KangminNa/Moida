@@ -46,6 +46,7 @@ test('새로 붙은 화면은 마지막 상태부터 받는다', () => {
   const bridge = new AppBridge({ web: (id) => `https://moida.test/admin/hubs?hub=${id}` });
   bridge.status(STATUS);
   bridge.today([]);
+  bridge.ready({ browser: true, desktop: false, l2: 'server' });
   const got: string[] = [];
   bridge.attach((l) => got.push(l));
   const msgs = read(got);
@@ -56,6 +57,8 @@ test('새로 붙은 화면은 마지막 상태부터 받는다', () => {
   const grants = msgs.find((m) => m.type === 'grants')?.grants;
   assert.ok(Array.isArray(grants) && grants.length === 1);
   assert.ok(msgs.some((m) => m.type === 'today'));
+  const ready = msgs.find((m) => m.type === 'ready');
+  assert.deepEqual([ready?.browser, ready?.desktop, ready?.l2], [true, false, 'server']);
 });
 
 test('화면이 보낸 명령을 고른 모양만 받는다', () => {

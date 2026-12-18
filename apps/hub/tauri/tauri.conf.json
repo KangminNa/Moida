@@ -20,11 +20,44 @@
         "maximizable": false,
         "visible": false,
         "center": true
+      },
+      {
+        "label": "acting",
+        "title": "Moda 작업 중",
+        "url": "acting.html#border",
+        "width": 800,
+        "height": 600,
+        "visible": false,
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "focus": false,
+        "shadow": false,
+        "contentProtected": true
+      },
+      {
+        "label": "pill",
+        "title": "Moda 작업 중",
+        "url": "acting.html#pill",
+        "width": 340,
+        "height": 48,
+        "visible": false,
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "focus": false,
+        "shadow": false,
+        "contentProtected": true
       }
     ],
     "security": {
       "csp": "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src ipc: http://ipc.localhost"
-    }
+    },
+    "macOSPrivateApi": true
   },
   "bundle": {
     "active": true,
@@ -38,11 +71,15 @@
       "icons/icon.png"
     ],
     "externalBin": ["binaries/moida-hub-node", "binaries/moida-desk"],
-    "resources": { "../dist/": "core/" },
+    "resources": {
+      "../dist/": "core/"
+    },
     "category": "Productivity",
     "shortDescription": "Moida 허브",
     "longDescription": "이 컴퓨터를 Moida 서버의 허브로 붙인다. Moda 에이전트가 맡긴 브라우저 · 파일 · 셸 · 데스크톱 일을 사람이 준 권한 안에서 한다.",
     "license": "AGPL-3.0-only",
-    "macOS": { "minimumSystemVersion": "11.0" }
+    "macOS": {
+      "minimumSystemVersion": "11.0"
+    }
   }
 }
