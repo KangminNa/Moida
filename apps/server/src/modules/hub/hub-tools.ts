@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import type { BaseTool, ToolTextBody } from '../platform';
 import { HubListTool } from './computer/hub-list.tool';
 import texts from './hub.tools.ko.json';
+import { HubL2AnswerTool, HubL2TakeTool } from './l2/hub-l2.tool';
 import { HubReplyTool, HubRunTool, HubStatusTool, HubStopTool } from './script/script.tool';
 import { HubFileKeepTool, HubFileOfferTool, HubFileTool } from './transfer/hub-transfer.tool';
 
@@ -18,6 +19,8 @@ export class HubTools {
     HubFileTool,
     HubFileKeepTool,
     HubFileOfferTool,
+    HubL2TakeTool,
+    HubL2AnswerTool,
   ];
 
   readonly tools: readonly BaseTool[];
@@ -33,7 +36,9 @@ export class HubTools {
     file: HubFileTool,
     keep: HubFileKeepTool,
     offer: HubFileOfferTool,
+    l2Take: HubL2TakeTool,
+    l2Answer: HubL2AnswerTool,
   ) {
-    this.tools = [list, run, status, reply, stop, file, keep, offer];
+    this.tools = [list, run, status, reply, stop, file, keep, offer, l2Take, l2Answer];
   }
 }

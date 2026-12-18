@@ -4,6 +4,8 @@ import { HelloInput, HubPauseInput, HubStateInput } from '../computer/hub.input'
 import type { HubService } from '../computer/hub.service';
 import { GrantIdInput } from '../grant/hub-grant.input';
 import type { HubGrantService } from '../grant/hub-grant.service';
+import { HubL2AskInput } from '../l2/hub-l2.input';
+import type { HubL2Service } from '../l2/hub-l2.service';
 import { ScriptEventInput } from '../script/script.input';
 import type { ScriptService } from '../script/script.service';
 import { HubLinks } from './hub-links';
@@ -15,10 +17,11 @@ export interface HubSocketServices {
   readonly grants: HubGrantService;
   readonly scripts: ScriptService;
   readonly links: HubLinks;
+  readonly l2: HubL2Service;
 }
 
 // 허브 앱의 웹소켓 연결 하나 (H1 2026-12-17, docs/허브.md 4장). 진입 계층: 메시지 하나 → Input → 서비스 메서드 하나.
-// 첫 메시지는 hello여야 한다. 그 뒤 event · pause · grant.off · state. 잘못된 메시지는 error로 답하고 연결은 둔다
+// 첫 메시지는 hello여야 한다. 그 뒤 event · pause · grant.off · state · l2.ask(서버의 빠른 모델, T2). 잘못된 메시지는 error로 답하고 연결은 둔다
 export class HubSocket implements SocketChannel {
   private readonly log = new Logger('허브');
   private hubId: string | null = null;
@@ -85,6 +88,8 @@ export class HubSocket implements SocketChannel {
         return;
       case 'state':
         return hubs.state(actor, hubId, HubStateInput.from(msg.data));
+      case 'l2.ask':
+        return this.services.l2.ask(hubId, msg.id, HubL2AskInput.from(msg.data));
       case 'hello':
         this.link.send(HubLinks.envelope('error', { re: msg.id, code: 'already_hello' }));
         return;

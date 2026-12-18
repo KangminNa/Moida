@@ -44,6 +44,8 @@ export interface HubLinkOptions {
   readonly onStatus?: (status: HubStatus) => void;
   /** 스크립트의 시작 · 사건 · Moda의 답 (앱 화면의 지금 탭, RunBoard) */
   readonly observer?: RunObserver;
+  /** 서버의 빠른 모델이 답했다 (l2.answer, T2) */
+  readonly onL2Answer?: (re: string, body: Readonly<Record<string, unknown>>) => void;
   /** 오래 도는 명령 (H3b): 목록은 state.procs로, 서버의 proc.stop으로 끈다 */
   readonly procs?: ShellProcs;
 }
@@ -155,6 +157,15 @@ export class HubLink {
     });
   }
 
+  /** 서버의 빠른 모델에게 묻는다 (T2). 보낸 봉투의 id, 연결이 없으면 null */
+  askL2(ask: object): string | null {
+    return this.hubId === null ? null : this.send('l2.ask', { ask });
+  }
+
+  get connected(): boolean {
+    return this.hubId !== null;
+  }
+
   procsChanged(): void {
     this.l2Changed();
   }
@@ -223,6 +234,9 @@ export class HubLink {
           this.procsChanged();
         }
         break;
+      case 'l2.answer':
+        this.options.onL2Answer?.(d.re as string, d);
+        return;
       case 'error':
         console.warn(`허브: 서버가 메시지를 받지 않았어요 (${d.code as string})`);
         break;
@@ -273,10 +287,12 @@ export class HubLink {
     if (this.ended.size > 200) this.ended.delete(this.ended.keys().next().value as string);
   }
 
-  private send(type: UpType, data: Readonly<Record<string, unknown>>): void {
+  private send(type: UpType, data: Readonly<Record<string, unknown>>): string | null {
     const socket = this.socket;
-    if (!socket || socket.readyState !== HubLink.OPEN) return;
-    socket.send(JSON.stringify(Protocol.up(type, data)));
+    if (!socket || socket.readyState !== HubLink.OPEN) return null;
+    const msg = Protocol.up(type, data);
+    socket.send(JSON.stringify(msg));
+    return msg.id;
   }
 
   private closed(socket: Socket): void {

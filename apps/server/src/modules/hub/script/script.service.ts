@@ -3,6 +3,7 @@ import { Actor, Database, EntityService, Forbidden, type Sql } from '../../platf
 import { Hub } from '../computer/hub';
 import { HubQuery } from '../computer/hub.query';
 import { HubNotices } from '../hub-notices';
+import { HubL2Board } from '../l2/hub-l2-board';
 import { HubLinks } from '../link/hub-links';
 import { Script } from './script';
 import type {
@@ -26,6 +27,7 @@ export class ScriptService extends EntityService<Script> {
     private readonly hubs: HubQuery,
     private readonly scripts: ScriptQuery,
     private readonly links: HubLinks,
+    private readonly l2: HubL2Board,
   ) {
     super(db);
   }
@@ -47,7 +49,14 @@ export class ScriptService extends EntityService<Script> {
       const before = await scripts.findRequest(req.hubId, req.requestId);
       if (before) return before;
       const open = req.dryRun ? 0 : await scripts.busyOf(req.hubId);
-      ScriptGate.check(gate, this.links.online(req.hubId), req.plan, req.dryRun, open);
+      ScriptGate.check(
+        gate,
+        this.links.online(req.hubId),
+        req.plan,
+        req.dryRun,
+        open,
+        this.l2.serving(Date.now()),
+      );
       const opened = Script.open(
         spaceId,
         req.hubId,

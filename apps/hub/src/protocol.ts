@@ -8,9 +8,17 @@ import { type Schema, SchemaCheck } from './schema';
 export type Direction = 'up' | 'down';
 
 /** 서버 → 허브 메시지 종류 */
-export type DownType = 'welcome' | 'grants' | 'script' | 'reply' | 'stop' | 'proc.stop' | 'error';
+export type DownType =
+  | 'welcome'
+  | 'grants'
+  | 'script'
+  | 'reply'
+  | 'stop'
+  | 'proc.stop'
+  | 'error'
+  | 'l2.answer';
 /** 허브 → 서버 메시지 종류 */
-export type UpType = 'hello' | 'event' | 'pause' | 'grant.off' | 'state';
+export type UpType = 'hello' | 'event' | 'pause' | 'grant.off' | 'state' | 'l2.ask';
 
 export interface Envelope<T extends string = string> {
   readonly type: T;

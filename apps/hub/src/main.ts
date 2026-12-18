@@ -15,6 +15,7 @@ import { HubLink } from './hub-link';
 import { HubLogin } from './hub-login';
 import { ClaudeL2, type L2, NO_L2 } from './l2';
 import { RunBoard } from './run-board';
+import { PreferLocalL2, ServerL2 } from './server-l2';
 import { ShellHand } from './shell/shell-hand';
 import { HubTransfers } from './transfers';
 
@@ -107,8 +108,11 @@ function run(preview: boolean): void {
     shell.procs.stopAll();
     desk?.close();
   });
-  const l2: L2 = model === 'off' ? NO_L2 : new ClaudeL2(model, 'claude', () => link?.l2Changed());
-  if (l2 instanceof ClaudeL2) l2.start();
+  // 빠른 모델 (T2 2026-12-18): 이 컴퓨터의 claude가 있으면 그것, 없으면 서버 러너가 대신 푼다
+  const local = model === 'off' ? null : new ClaudeL2(model, 'claude', () => link?.l2Changed());
+  local?.start();
+  const serverL2 = new ServerL2();
+  const l2: L2 = local ? new PreferLocalL2(local, serverL2) : NO_L2;
 
   const os =
     process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux';
@@ -127,7 +131,9 @@ function run(preview: boolean): void {
       onStatus: (status) => bridge.status(status),
       observer: board,
       procs: shell.procs,
+      onL2Answer: (re, body) => serverL2.answered(re, body),
     });
+    serverL2.attach(link);
     bridge.login('done', site);
     link.connect();
   };
@@ -142,7 +148,7 @@ function run(preview: boolean): void {
       desk?.close();
       link?.close();
       void browser?.close();
-      if (l2 instanceof ClaudeL2) l2.stop();
+      local?.stop();
       setTimeout(() => process.exit(0), 200);
     },
     login: (site) => {

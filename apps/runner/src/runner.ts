@@ -10,6 +10,7 @@ import { BrowserTabs } from './browser-tabs';
 import { ClickRunner } from './click-runner';
 import { CodeStage } from './code-stage';
 import { EngineAdapters } from './engine-adapter';
+import { HubL2Relay } from './hub-l2-relay';
 import { IntegrationExec } from './integration-exec';
 import { IntegrationRunner } from './integration-runner';
 import type { Job } from './job';
@@ -20,6 +21,7 @@ import { LoginRunner } from './login-runner';
 import { AccessDenied, McpClient, ToolRefused } from './mcp-client';
 import { MoidaServer } from './moida-server';
 import { RunResult } from './progress';
+import { PromptPack } from './prompt-pack';
 import { Redactor, RunLog } from './redactor';
 import { RunnerAbility } from './runner-ability';
 import type { RunnerConfig } from './runner-config';
@@ -185,11 +187,18 @@ export class Runner {
             .run(stop)
             .catch(aside)
         : null;
+    // 허브의 빠른 모델 (T2 2026-12-18): 서버 러너(브라우저가 있는 러너)이고 claude가 있으면 대신 맡는다
+    const l2 =
+      browserUrl && this.ability.tools.includes('claude')
+        ? new HubL2Relay(this.server, PromptPack.read(this.config.skillsDir), this.log)
+            .run(stop)
+            .catch(aside)
+        : null;
     try {
       await this.loop(stop);
     } finally {
       this.stopper.abort();
-      await Promise.all([tabs, clicks, logins, sites]);
+      await Promise.all([tabs, clicks, logins, sites, l2]);
       this.host?.close();
     }
     if (tabFailure instanceof AccessDenied) throw new TokenRejected(tabFailure.message);

@@ -38,7 +38,7 @@ export class ClaudeCli implements AiTool {
    */
   private static readonly WEB_TOOL = 'WebSearch';
   /** 사용자 환경에서 넘기는 것. 나머지(기기 토큰 포함)는 AI CLI에게 가지 않는다 */
-  private static readonly PASSED_ENV = [
+  static readonly PASSED_ENV = [
     'PATH',
     'LANG',
     'LC_ALL',
@@ -58,7 +58,7 @@ export class ClaudeCli implements AiTool {
   /** 일에 쓰는 모델 계열 (Claude Code의 availableModels). 서버의 위임 모델 고르기(ModelTier.CHOICES)와 같다 */
   private static readonly MODELS: readonly string[] = ['opus', 'sonnet', 'haiku'];
 
-  private static readonly HEADLESS_ENV: Readonly<Record<string, string>> = {
+  static readonly HEADLESS_ENV: Readonly<Record<string, string>> = {
     ENABLE_CLAUDEAI_MCP_SERVERS: 'false',
     CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC: '1',
     CLAUDE_CODE_DISABLE_OFFICIAL_MARKETPLACE_AUTOINSTALL: '1',

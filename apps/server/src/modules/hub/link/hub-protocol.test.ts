@@ -5,6 +5,7 @@ import { test } from 'node:test';
 import { DomainError } from '../../platform';
 import { HelloInput, HubPauseInput, HubStateInput } from '../computer/hub.input';
 import { GrantIdInput } from '../grant/hub-grant.input';
+import { HubL2AskInput } from '../l2/hub-l2.input';
 import { ScriptEventInput } from '../script/script.input';
 import { HubMessageInput } from './hub-message.input';
 
@@ -30,6 +31,7 @@ function read(raw: Record<string, unknown>): void {
   if (msg.type === 'pause') HubPauseInput.from(HUB, msg.data);
   if (msg.type === 'grant.off') GrantIdInput.fromHub(msg.data);
   if (msg.type === 'state') HubStateInput.from(msg.data);
+  if (msg.type === 'l2.ask') HubL2AskInput.from(msg.data);
 }
 
 test('허브가 보내는 예시는 서버가 받는다', () => {
