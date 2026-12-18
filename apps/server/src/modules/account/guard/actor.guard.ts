@@ -21,7 +21,8 @@ import { SpaceQuery } from '../space/space.query';
 // 로그인 쿠키 → 주인, 없으면 방문자. 바깥 연결의 키는 2026-12-16에 지웠다.
 // AI의 입구는 /mcp 하나다: Bearer 토큰은 REST(/api)에서 요청자가 되지 않아 방문자와 같다.
 // REST의 관리 일에 권한 확인이 하나 빠져도 AI 토큰은 닿지 않게 구조로 막는다 (2026-11-06).
-// 예외 하나: 허브 앱의 파일 옮기기(/api/hub/transfers, H3b 2026-12-17)는 기기 토큰만 기기로 본다 (작업 토큰은 여전히 방문자).
+// 예외 둘: 허브 앱의 파일 옮기기(/api/hub/transfers, H3b 2026-12-17)와 콘솔 입장권(/api/auth/enter-tickets, 2026-12-18 허브.md 5f)은
+// 기기 토큰만 기기로 본다 (작업 토큰은 여전히 방문자).
 // 파일 내용은 웹소켓 한 메시지(256KB)에 싣지 못해 HTTP로 흘린다. 허브 프로필 · 자기 허브는 hub 서비스가 본다.
 // 누구인지 정하는 것 말고 막는 일은 둘이다: 로그인 쿠키로 오는 쓰기 요청의 출처 확인, 그리고
 // 다른 사이트의 링크로 연 GET(Sec-Fetch-Site: cross-site)은 쿠키를 보지 않고 방문자로 둔다 (GET 정리 G1, 2026-12-06:
@@ -36,6 +37,8 @@ export class ActorGuard implements CanActivate {
   private static readonly MCP = '/mcp';
   /** 기기 토큰이 REST에서도 요청자가 되는 곳: 허브 앱의 파일 옮기기 (H3b). 허브 프로필이 아니면 서비스가 403 */
   private static readonly DEVICE_REST = '/api/hub/transfers';
+  /** 허브 앱의 콘솔 입장권 (허브 기기가 아니면 서비스가 403) */
+  private static readonly ENTER_TICKETS = '/api/auth/enter-tickets';
   private readonly logger = new Logger('마지막 접근');
 
   constructor(
@@ -56,7 +59,8 @@ export class ActorGuard implements CanActivate {
       // 기기 토큰이 REST에서 write 권한으로 통하면 기기 권한 바꾸기처럼 주인의 일까지 닿는다
       const deviceRest =
         request.path === ActorGuard.DEVICE_REST ||
-        request.path.startsWith(`${ActorGuard.DEVICE_REST}/`);
+        request.path.startsWith(`${ActorGuard.DEVICE_REST}/`) ||
+        request.path === ActorGuard.ENTER_TICKETS;
       if (request.path !== ActorGuard.MCP && !deviceRest) return true;
       if (AgentActor.isToken(bearer)) {
         if (deviceRest) return true;

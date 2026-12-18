@@ -25,6 +25,7 @@ export function WorkRail({
   onBy,
   onPick,
   onNew,
+  first = null,
 }: {
   chats: readonly ChatSummary[] | null;
   hubs: readonly Hub[];
@@ -35,6 +36,8 @@ export function WorkRail({
   onBy: (by: RailBy) => void;
   onPick: (id: string) => void;
   onNew: () => void;
+  /** 컴퓨터로 묶을 때 맨 위의 허브 (?pc=) */
+  first?: string | null;
 }) {
   const [find, setFind] = useState('');
   const confirming = new Set(
@@ -42,7 +45,7 @@ export function WorkRail({
       .filter((h) => (h.now?.waiting as { for?: unknown } | null)?.for === 'confirm')
       .map((h) => h.id),
   );
-  const groups = railGroups(railFind(chats ?? [], find), by, hubs);
+  const groups = railGroups(railFind(chats ?? [], find), by, hubs, first);
   return (
     <nav className="work-rail" aria-label="세션">
       <div className="work-find">

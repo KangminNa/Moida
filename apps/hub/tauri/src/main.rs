@@ -262,14 +262,28 @@ fn mark_off(app: &AppHandle, core: &Core) {
     }
 }
 
-/** 콘솔 창 (T4): 서버의 웹 콘솔(이 컴퓨터 화면)을 앱 안의 창으로. 로그인은 그 창의 쿠키로 따로 */
+/**
+ * 콘솔 창 (T4 · 5f): core가 돌고 있으면 1회용 입장권 주소를 만들어 달라고 하고(답은 on_line의 console),
+ * core가 없으면 마지막으로 받은 콘솔 주소를 그대로 연다 (로그인은 그 창이 묻는다)
+ */
 fn console(app: &AppHandle, core: &Core) -> Result<(), String> {
+    if core.running() && core.write(r#"{"type":"console"}"#).is_ok() {
+        return Ok(());
+    }
     let url = core
         .web
         .lock()
         .unwrap()
         .clone()
         .ok_or("서버에 붙기 전이에요")?;
+    open_console(app, &url)
+}
+
+/** 콘솔 창을 그 주소로 (이미 있으면 그 창을 옮기고 앞으로) */
+fn open_console(app: &AppHandle, url: &str) -> Result<(), String> {
+    if !is_web(url) {
+        return Err("받지 않는 주소".into());
+    }
     let url: tauri::Url = url.parse().map_err(|_| "받지 않는 주소")?;
     if let Some(w) = app.get_webview_window("console") {
         let _ = w.navigate(url);
@@ -299,6 +313,14 @@ fn on_line(app: &AppHandle, core: &Core, line: &str) {
         Some("run") => acting(app, core, v.get("run").is_some_and(|r| r.is_object())),
         Some("mark") => mark(app, core, &v),
         Some("markOff") => mark_off(app, core),
+        Some("console") => {
+            // 1회용 입장권이 든 주소: 콘솔 창만 연다 (화면 웹뷰는 무시한다)
+            if let Some(url) = v.get("url").and_then(|u| u.as_str()) {
+                if open_console(app, url).is_err() {
+                    show(app);
+                }
+            }
+        }
         Some("status") => {
             let web = v.get("web").and_then(|w| w.as_str()).filter(|w| is_web(w));
             *core.web.lock().unwrap() = web.map(str::to_string);

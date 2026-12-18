@@ -27,6 +27,8 @@ export function railGroups<T extends RailChat>(
   chats: readonly T[],
   by: RailBy,
   hubs: readonly Pick<Hub, 'id' | 'name'>[],
+  /** 컴퓨터로 묶을 때 맨 위에 둘 허브 (앱에서 연 "이 컴퓨터", ?pc=) */
+  first: string | null = null,
 ): { key: string; name: string; rows: T[] }[] {
   const groups =
     by === 'state'
@@ -48,7 +50,9 @@ export function railGroups<T extends RailChat>(
             rows: chats.filter((c) => c.targetHubId && !hubs.some((h) => h.id === c.targetHubId)),
           },
         ];
-  return groups.filter((g) => g.rows.length > 0);
+  const shown = groups.filter((g) => g.rows.length > 0);
+  const top = first ? shown.find((g) => g.key === first) : undefined;
+  return top ? [top, ...shown.filter((g) => g !== top)] : shown;
 }
 
 /** 레일의 차례로 세션을 늘어놓는다 (묶음 차례 → 서버 목록 차례) */
@@ -56,8 +60,9 @@ export function railOrder<T extends RailChat>(
   chats: readonly T[],
   by: RailBy,
   hubs: readonly Pick<Hub, 'id' | 'name'>[],
+  first: string | null = null,
 ): T[] {
-  return railGroups(chats, by, hubs).flatMap((g) => g.rows);
+  return railGroups(chats, by, hubs, first).flatMap((g) => g.rows);
 }
 
 /** 찾기 칸의 글로 거른다 (이름 · 마지막 한 줄, 대소문자 무시). 비면 그대로 */

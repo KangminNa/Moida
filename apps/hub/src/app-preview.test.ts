@@ -30,6 +30,7 @@ const commands: AppCommands = {
   sessionsImport: () => log.push('sessionsImport'),
   ask: (text) => log.push(`ask:${text}`),
   askNew: () => log.push('askNew'),
+  console: () => log.push('console'),
 };
 const GRANT = '0193e000-0000-7000-8000-0000000000a1';
 const STATUS: HubStatus = {

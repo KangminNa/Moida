@@ -36,7 +36,7 @@ type View = 'rail' | 'main' | 'pc';
 // 작업 화면 (C2 2026-12-18, 콘솔 첫 화면 /admin): 왼쪽 세션 줄 · 가운데 열린 세션(탭, 둘을 나란히) · 오른쪽 그 세션의 컴퓨터.
 // 입력은 늘 아래: Enter는 지금 세션에, ⌘Enter는 같은 컴퓨터의 새 세션. ⌘K 고르기 · Alt N 새 세션 · Alt ↑↓ 세션 옮기기 · ⌘\ 나란히,
 // 빗금 명령(/new · /pc · /model · /stop · /pause). 탭 · 나눔은 주소에 둔다 (work-tabs). 폰은 한 칸씩 (아래 칸 바꾸기)
-export function WorkPanel({ initial }: { initial: WorkTabs }) {
+export function WorkPanel({ initial, pc = null }: { initial: WorkTabs; pc?: string | null }) {
   const chats = useChats();
   const hubs = useHubs();
   const approvals = usePendingApprovals();
@@ -44,14 +44,15 @@ export function WorkPanel({ initial }: { initial: WorkTabs }) {
   const [palette, setPalette] = useState(false);
   const [view, setView] = useState<View>(initial.at ? 'main' : 'rail');
   /** 세션 줄을 묶는 기준 · 오른쪽 컴퓨터 칸을 펼쳤는가 (⌘J) */
-  const [by, setBy] = useState<RailBy>('state');
+  // 허브 앱에서 연 콘솔(?pc=, 허브.md 5f)은 그 컴퓨터부터: 컴퓨터로 묶고 맨 위에, 새 세션도 그 컴퓨터로
+  const [by, setBy] = useState<RailBy>(pc ? 'pc' : 'state');
   const [side, setSide] = useState(true);
   /** 새 세션의 컴퓨터 ("server"나 허브 id) */
-  const [newTarget, setNewTarget] = useState('server');
+  const [newTarget, setNewTarget] = useState(pc ?? 'server');
   const starting = useAction();
   const hubList = hubs.data?.hubs ?? [];
   const list = chats.data?.chats ?? null;
-  const order = railOrder(list ?? [], by, hubList).map((c) => c.id);
+  const order = railOrder(list ?? [], by, hubList, pc).map((c) => c.id);
   const current = list?.find((c) => c.id === tabs.at) ?? null;
   const beside = besideOf(tabs);
 
@@ -160,6 +161,7 @@ export function WorkPanel({ initial }: { initial: WorkTabs }) {
         onBy={setBy}
         onPick={pick}
         onNew={() => fresh('', current?.targetHubId ?? newTarget)}
+        first={pc}
       />
       <main className="work-main" data-slash>
         <div className="work-tabs" role="tablist" aria-label="열린 세션">
@@ -251,7 +253,7 @@ export function WorkPanel({ initial }: { initial: WorkTabs }) {
           ))}
         </p>
       </main>
-      <WorkComputer chat={current} hubs={hubList} reload={hubs.reload} />
+      <WorkComputer chat={current} hubs={hubList} reload={hubs.reload} fallback={pc} />
       <nav className="work-switch" aria-label="칸 바꾸기">
         {(['rail', 'main', 'pc'] as const).map((v) => (
           <button

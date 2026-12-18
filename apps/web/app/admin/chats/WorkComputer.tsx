@@ -24,22 +24,26 @@ export function WorkComputer({
   chat,
   hubs,
   reload,
+  fallback = null,
 }: {
   chat: ChatSummary | null;
   hubs: readonly Hub[];
   reload: () => unknown;
+  /** 세션을 고르기 전에 보일 허브 (허브 앱에서 연 콘솔의 ?pc=, 허브.md 5f) */
+  fallback?: string | null;
 }) {
   const action = useAction();
   const [tab, setTab] = useState<keyof typeof TABS>('now');
-  if (!chat)
+  const hubId = chat ? chat.targetHubId : fallback;
+  if (!chat && !hubs.some((h) => h.id === fallback))
     return (
       <aside className="work-pc" aria-label="컴퓨터">
         <p className="rows-empty">세션을 고르면 그 컴퓨터가 보여요</p>
       </aside>
     );
-  const hub = chat.targetHubId ? (hubs.find((h) => h.id === chat.targetHubId) ?? null) : null;
+  const hub = hubId ? (hubs.find((h) => h.id === hubId) ?? null) : null;
 
-  if (!chat.targetHubId)
+  if (chat && !chat.targetHubId)
     return (
       <aside className="work-pc" aria-label="컴퓨터">
         <h2>

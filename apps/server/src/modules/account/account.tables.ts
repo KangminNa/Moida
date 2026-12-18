@@ -33,6 +33,17 @@ export interface DeviceRow {
 }
 export type DeviceNew = Partial<DeviceRow> & Pick<DeviceRow, 'id' | 'space_id' | 'name'>;
 
+/** account.enter_tickets */
+export interface EnterTicketRow {
+  ticket_hash: string;
+  device_id: string;
+  user_id: string;
+  created_at: Date;
+  expires_at: Date;
+  used_at: Date | null;
+}
+export type EnterTicketNew = Partial<EnterTicketRow> & Pick<EnterTicketRow, 'ticket_hash' | 'device_id' | 'user_id' | 'expires_at'>;
+
 /** account.login_links */
 export interface LoginLinkRow {
   method: string;

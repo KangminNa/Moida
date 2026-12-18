@@ -32,6 +32,16 @@ export const devices = accountSchema.table('devices', {
   last_ip: inet('last_ip'),
 });
 
+/** account.enter_tickets */
+export const enterTickets = accountSchema.table('enter_tickets', {
+  ticket_hash: text('ticket_hash').notNull(),
+  device_id: uuid('device_id').notNull(),
+  user_id: uuid('user_id').notNull(),
+  created_at: timestamp('created_at', { withTimezone: true }).notNull(),
+  expires_at: timestamp('expires_at', { withTimezone: true }).notNull(),
+  used_at: timestamp('used_at', { withTimezone: true }),
+});
+
 /** account.login_links */
 export const loginLinks = accountSchema.table('login_links', {
   method: text('method').notNull(),
