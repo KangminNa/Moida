@@ -210,7 +210,7 @@ docs/            설계 문서
 pnpm --filter @moida/hub build:app
 ```
 
-**릴리스**: `apps/hub/package.json`과 `apps/hub/tauri/Cargo.toml`의 버전을 같이 올리고 태그 `hub-v<버전>`을 올리면, GitHub Actions(`hub-release.yml`)가 설치 파일을 만들어 **초안** 릴리스에 붙입니다. 초안을 확인하고 공개하는 것은 사람입니다.
+**릴리스**: 태그 `hub-v<버전>`을 올리면 GitHub Actions(`hub-release.yml`)가 그 버전으로 설치 파일을 만들어 **초안** 릴리스에 붙입니다. 코드의 버전은 따로 올리지 않아도 됩니다. 초안을 확인하고 공개하는 것은 사람입니다.
 
 ### 문서
 
