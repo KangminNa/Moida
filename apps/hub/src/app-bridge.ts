@@ -11,7 +11,8 @@ import type { ProcInfo } from './shell/shell-procs';
 // 앱 화면(apps/hub/app)과 core 사이 (docs/허브.md 8d장). 메시지는 JSON 한 줄씩이고 통로는 둘이다:
 // 배포판은 Tauri가 core를 옆 프로세스로 띄워 표준 입출력으로, 개발은 `preview`가 127.0.0.1의 작은 서버로 (AppPreview).
 //   core → 앱: status · grants · run · today · confirm · confirmDone · login{state, site, error} · procs{items} · undos{items} ·
-//             osPerm{accessibility, events, screen}(macOS, H4b) · sessions{tools, recent, busy, last}(T6)
+//             osPerm{accessibility, events, screen}(macOS, H4b) · sessions{tools, recent, busy, last}(T6) ·
+//             ready{browser, desktop, l2}(준비 카드, T4)
 //   앱 → core: confirm{id, ok} · pause{paused} · grantOff{grantId} · stop{scriptId} · watch{open} · quit · login{site} · logout ·
 //             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · sessionsScan · sessionsImport(T6)
 // 되돌리기(H3b)는 이 화면에서만: 서버 · 웹에는 길이 없다
@@ -38,6 +39,13 @@ export interface AppCommands {
   sessionsScan(): void;
   /** 아직 보내지 않은 세션을 서버로 가져오기 (사람이 누를 때만, T6) */
   sessionsImport(): void;
+}
+
+/** 이 컴퓨터의 준비 (T4): 브라우저를 찾았나 · 데스크톱 손가락이 있나 · 빠른 모델은 어디서 (이 컴퓨터 · 서버 · 없음) */
+export interface HubReady {
+  readonly browser: boolean;
+  readonly desktop: boolean;
+  readonly l2: 'local' | 'server' | 'none';
 }
 
 /** 로그인 상태: 열쇠 없음 · 브라우저에서 승인 기다림 · 붙음 */
@@ -120,6 +128,10 @@ export class AppBridge implements Confirm {
 
   undos(items: readonly UndoItem[]): void {
     this.post({ type: 'undos', items });
+  }
+
+  ready(r: HubReady): void {
+    this.post({ type: 'ready', ...r });
   }
 
   sessions(view: SessionsView): void {

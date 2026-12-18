@@ -3,7 +3,7 @@ import { homedir, hostname } from 'node:os';
 import { join } from 'node:path';
 import { PushedFiles, SessionFiles } from '@moida/transcript';
 import pkg from '../package.json';
-import { AppBridge, type AppCommands } from './app-bridge';
+import { AppBridge, type AppCommands, type HubReady } from './app-bridge';
 import { AppPreview } from './app-preview';
 import { BrowserHand } from './browser/browser-hand';
 import { BrowserSession } from './browser/browser-session';
@@ -124,10 +124,22 @@ function run(preview: boolean): void {
     desk?.close();
   });
   // 빠른 모델 (T2 2026-12-18): 이 컴퓨터의 claude가 있으면 그것, 없으면 서버 러너가 대신 푼다
-  const local = model === 'off' ? null : new ClaudeL2(model, 'claude', () => link?.l2Changed());
+  // 준비 카드 (T4): 연결 · 빠른 모델이 바뀔 때마다 앱 화면에
+  const ready = (): void => {
+    const where: HubReady['l2'] = local?.ready ? 'local' : serverL2.ready ? 'server' : 'none';
+    bridge.ready({ browser: browser !== null, desktop: desk !== null, l2: where });
+  };
+  const local =
+    model === 'off'
+      ? null
+      : new ClaudeL2(model, 'claude', () => {
+          link?.l2Changed();
+          ready();
+        });
   local?.start();
   const serverL2 = new ServerL2();
   const l2: L2 = local ? new PreferLocalL2(local, serverL2) : NO_L2;
+  ready();
 
   const os =
     process.platform === 'darwin' ? 'macos' : process.platform === 'win32' ? 'windows' : 'linux';
@@ -147,7 +159,10 @@ function run(preview: boolean): void {
       hands,
       l2,
       confirm: bridge,
-      onStatus: (status) => bridge.status(status),
+      onStatus: (status) => {
+        bridge.status(status);
+        ready();
+      },
       observer: board,
       procs: shell.procs,
       onL2Answer: (re, body) => serverL2.answered(re, body),

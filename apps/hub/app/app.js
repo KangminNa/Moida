@@ -35,6 +35,8 @@ const state = {
   /** 오래 도는 명령 · 되돌릴 사본 (H3b) */
   procs: [],
   undos: [],
+  /** 이 컴퓨터의 준비 (T4): {browser, desktop, l2} */
+  ready: null,
   /** 이 컴퓨터의 세션 (T6): {tools, recent, busy, last} */
   sessions: null,
   /** macOS의 OS 권한 (H4b): {accessibility, events, screen} */
@@ -132,6 +134,7 @@ function take(line) {
   if (msg.type === 'undos') state.undos = Array.isArray(msg.items) ? msg.items : [];
   if (msg.type === 'osPerm') state.osPerm = msg;
   if (msg.type === 'sessions') state.sessions = msg;
+  if (msg.type === 'ready') state.ready = msg;
   render();
 }
 
@@ -142,8 +145,11 @@ function openUrl(url) {
   if (tauri?.core) tauri.core.invoke('hub_open', { url });
   else window.open(url, '_blank', 'noopener');
 }
+/** 이 컴퓨터의 웹 콘솔 화면: 앱 껍데기에서는 앱 안의 콘솔 창(T4), 개발 화면에서는 새 탭 */
 function openWeb() {
-  openUrl(state.status?.web);
+  const tauri = window.__TAURI__;
+  if (tauri?.core && state.status?.web) tauri.core.invoke('hub_console');
+  else openUrl(state.status?.web);
 }
 
 /** 로그인 칸 (H1b): 서버 주소를 넣으면 core가 시스템 브라우저로 승인을 받는다 */
@@ -429,7 +435,8 @@ function nowView() {
             ),
           ),
         ),
-      // 일하는 중에는 창을 짧게: 손은 쉴 때만
+      // 일하는 중에는 창을 짧게: 손 · 준비는 쉴 때만
+      !run && readyView(),
       !run && h('div', { class: 'lab' }, '손'),
       !run &&
         h(
@@ -476,6 +483,38 @@ function nowView() {
             icon('pause', 16, 2),
             s?.paused ? '다시 켜기' : '잠시 멈추기',
           ),
+    ),
+  ];
+}
+
+/** 준비 카드 (T4): 이 컴퓨터에서 Moda가 쓸 수 있는 것. 모두 갖춰졌으면 한 줄만 */
+function readyView() {
+  const r = state.ready;
+  if (!r) return null;
+  const l2 = { local: '이 컴퓨터의 claude', server: '서버가 대신', none: '없음 · 정한 단계만' }[
+    r.l2
+  ];
+  const rows = [
+    ['browser', '브라우저', r.browser ? 'Chrome · Edge 찾음' : 'Chrome · Edge 없음', r.browser],
+    ['desktop', '화면 손', r.desktop ? '앱 읽기 · 누르기' : 'Windows · macOS만', r.desktop],
+    ['shell', '빠른 모델', l2 ?? '확인 중', r.l2 !== 'none'],
+  ];
+  if (rows.every((x) => x[3]))
+    return h('div', { class: 'hint' }, icon('check', 14), '준비됨: 브라우저 · 화면 손 · 빠른 모델');
+  return [
+    h('div', { class: 'lab' }, '준비'),
+    h(
+      'div',
+      { class: 'card grants' },
+      rows.map(([ic, name, what, on]) =>
+        h(
+          'div',
+          { class: 'gl' },
+          h('div', { class: 'ico' }, icon(ic, 16)),
+          h('div', { class: 'w' }, h('div', null, name), h('div', null, what)),
+          h('span', { class: on ? 'chip' : 'chip r' }, on ? '있음' : '없음'),
+        ),
+      ),
     ),
   ];
 }
@@ -631,7 +670,11 @@ function sessionsView() {
         h('div', null, t.label),
         h('div', null, t.files ? `${t.files}개 · ${mb(t.bytes)}` : '세션 없음'),
       ),
-      h('span', { class: t.due ? 'chip' : 'chip r' }, t.due ? `새로 ${t.due}` : '모두 보냄'),
+      h(
+        'span',
+        { class: t.due ? 'chip' : 'chip r' },
+        t.due ? `새로 ${t.due}` : t.files ? '모두 보냄' : '없음',
+      ),
     ),
   );
   const recent = (s?.recent ?? []).map((r) =>
