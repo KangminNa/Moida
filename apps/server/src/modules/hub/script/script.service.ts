@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Actor, Database, EntityService, Forbidden, type Sql } from '../../platform';
+import { Actor, ChatTargets, Database, EntityService, Forbidden, type Sql } from '../../platform';
 import { Hub } from '../computer/hub';
 import { HubQuery } from '../computer/hub.query';
 import { HubNotices } from '../hub-notices';
@@ -28,6 +28,7 @@ export class ScriptService extends EntityService<Script> {
     private readonly scripts: ScriptQuery,
     private readonly links: HubLinks,
     private readonly l2: HubL2Board,
+    private readonly targets: ChatTargets,
   ) {
     super(db);
   }
@@ -43,15 +44,16 @@ export class ScriptService extends EntityService<Script> {
   async run(actor: Actor, req: HubRunInput): Promise<ScriptView> {
     actor.assertCan(Actor.AGENT);
     const spaceId = actor.requireSpace();
-    const gate = await this.hubs.gateOf(actor, req.hubId);
+    const hubId = ScriptGate.pick(req.hubId, await this.targets.of(actor));
+    const gate = await this.hubs.gateOf(actor, hubId);
     const script = await this.transaction(async (tx) => {
       const scripts = this.store(tx);
-      const before = await scripts.findRequest(req.hubId, req.requestId);
+      const before = await scripts.findRequest(hubId, req.requestId);
       if (before) return before;
-      const open = req.dryRun ? 0 : await scripts.busyOf(req.hubId);
+      const open = req.dryRun ? 0 : await scripts.busyOf(hubId);
       ScriptGate.check(
         gate,
-        this.links.online(req.hubId),
+        this.links.online(hubId),
         req.plan,
         req.dryRun,
         open,
@@ -59,7 +61,7 @@ export class ScriptService extends EntityService<Script> {
       );
       const opened = Script.open(
         spaceId,
-        req.hubId,
+        hubId,
         actor.runTask(),
         req.requestId,
         req.plan.goal,
@@ -70,7 +72,7 @@ export class ScriptService extends EntityService<Script> {
       await scripts.save(opened);
       return opened;
     });
-    if (script.isOpen) this.links.send(req.hubId, 'script', script.message());
+    if (script.isOpen) this.links.send(hubId, 'script', script.message());
     return this.scripts.one(actor, script.id, req.waitSeconds * 1000);
   }
 

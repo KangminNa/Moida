@@ -159,6 +159,7 @@ export class ChatService extends BaseService {
       const agent = await new AgentRepository(tx).load(spaceId, chat.partnerId);
       chat.tune(req.model, req.effort, agent.tool, new Date());
       if (req.stopMode !== null) chat.stopAt(req.stopMode);
+      if (req.targetHub !== undefined) chat.aimAt(req.targetHub, new Date());
       await chats.save(chat);
       return chat;
     });

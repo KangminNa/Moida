@@ -1,5 +1,6 @@
 import { Injectable, type OnModuleInit } from '@nestjs/common';
-import { ProjectRepos, SettingKinds } from '../platform';
+import { ChatTargets, ProjectRepos, SettingKinds } from '../platform';
+import { ChatReadQuery } from './chat/chat-read.query';
 import { ProjectController } from './project/project.api';
 import { ProjectQuery } from './project/project.query';
 import { ProjectService } from './project/project.service';
@@ -25,6 +26,8 @@ export class TaskProjects implements OnModuleInit {
     private readonly query: ProjectQuery,
     private readonly projects: ProjectService,
     private readonly repos: ProjectRepos,
+    private readonly targets: ChatTargets,
+    private readonly chatRead: ChatReadQuery,
   ) {}
 
   onModuleInit(): void {
@@ -43,5 +46,7 @@ export class TaskProjects implements OnModuleInit {
       link: (sql, spaceId, projectId, repoId, replace) =>
         link.link(sql, spaceId, projectId, repoId, replace),
     });
+    // 대화의 대상 컴퓨터 (T3 2026-12-18): hub_run이 작업 토큰의 대화가 고른 컴퓨터를 묻는다. 프로젝트의 here처럼 "지금 자리"
+    this.targets.register({ of: (actor) => this.chatRead.targetOf(actor) });
   }
 }

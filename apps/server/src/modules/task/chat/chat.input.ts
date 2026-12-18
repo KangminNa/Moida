@@ -169,8 +169,9 @@ export class SendChatInput extends BaseRequest {
 }
 
 /**
- * PATCH /api/chats/:id { version, model, effort, stop_mode? }: 대화의 모델 · 생각 강도 (2026-11-15 B). 비우면(null · 빈 글)
- * 대표의 설정. stop_mode는 멈춤 기준 (L3: all · confirm · end). 주지 않으면 그대로
+ * PATCH /api/chats/:id { version, model, effort, stop_mode?, target? }: 대화의 모델 · 생각 강도 (2026-11-15 B). 비우면(null · 빈 글)
+ * 대표의 설정. stop_mode는 멈춤 기준 (L3: all · confirm · end). target은 일할 컴퓨터 (T3): "server"면 이 서버, 아니면 허브 id.
+ * stop_mode · target은 주지 않으면 그대로
  */
 export class TuneChatInput extends BaseRequest {
   private constructor(
@@ -179,6 +180,8 @@ export class TuneChatInput extends BaseRequest {
     readonly model: string | null,
     readonly effort: string | null,
     readonly stopMode: ChatStopMode | null,
+    /** undefined면 그대로, null이면 이 서버, 글자면 그 허브 */
+    readonly targetHub: string | null | undefined,
   ) {
     super();
   }
@@ -193,8 +196,19 @@ export class TuneChatInput extends BaseRequest {
           f.optionalText('model', 80),
           f.optionalText('effort', 20),
           TuneChatInput.stopOf(f, f.optionalText('stop_mode', 20)),
+          TuneChatInput.targetOf(f, f.optionalText('target', 36)),
         ),
     );
+  }
+
+  /** 일할 컴퓨터: "server" 또는 허브 id (UUID) */
+  private static targetOf(f: RequestFields, given: string | null): string | null | undefined {
+    if (given === null) return undefined;
+    if (given === 'server') return null;
+    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(given))
+      return given.toLowerCase();
+    f.reject('target', '"server"나 컴퓨터 id여야 해요');
+    return undefined;
   }
 
   /** 멈춤 기준은 값 목록 중 하나 (표의 CHECK와 같다) */

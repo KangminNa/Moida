@@ -219,6 +219,7 @@ export const chats = taskSchema.table('chats', {
   stop_mode: text('stop_mode').$type<ChatStopMode>().notNull(),
   pinned_at: timestamp('pinned_at', { withTimezone: true }),
   project_id: uuid('project_id'),
+  target_hub_id: uuid('target_hub_id'),
 });
 
 /** task.decision_outcomes */
