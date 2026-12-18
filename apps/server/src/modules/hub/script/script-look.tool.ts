@@ -1,0 +1,67 @@
+import { Injectable } from '@nestjs/common';
+import { Actor, BaseTool } from '../../platform';
+import { ScriptService } from './script.service';
+import type { ScriptView } from './script.view';
+import { HubActInput, HubLookInput } from './script-look.input';
+
+// 보고 → 생각하고 → 하기 (H4e 2026-12-18, docs/허브.md 8k장). Moda(작업 토큰)만. 설명 · 칸 설명은 hub.tools.ko.json.
+// 끝 결과의 그림(화면 · 창)은 MCP 그림으로 붙는다 (ScriptView.images)
+
+const MONITOR = { type: 'integer', minimum: 1, maximum: 8 };
+
+/** hub_look: 그 컴퓨터의 화면 전체 · 모든 창 · 데스크톱을 본다 */
+@Injectable()
+export class HubLookTool extends BaseTool {
+  readonly name = 'hub_look';
+  readonly scope = Actor.AGENT;
+  readonly readOnly = true;
+  readonly inputSchema = {
+    properties: { hub_id: { type: 'string', format: 'uuid' }, monitor: MONITOR },
+  };
+
+  constructor(private readonly service: ScriptService) {
+    super();
+  }
+
+  handle(actor: Actor, raw: unknown): Promise<ScriptView> {
+    return this.service.run(actor, HubLookInput.fromTool(raw).run);
+  }
+}
+
+/** hub_act: 데스크톱 손으로 몇 단계(3개까지)만 하고 바뀐 화면을 받는다 */
+@Injectable()
+export class HubActTool extends BaseTool {
+  readonly name = 'hub_act';
+  readonly scope = Actor.AGENT;
+  readonly readOnly = false;
+  readonly inputSchema = {
+    properties: {
+      hub_id: { type: 'string', format: 'uuid' },
+      request_id: BaseTool.REQUEST_ID,
+      why: { type: 'string', minLength: 1, maxLength: 200 },
+      steps: {
+        type: 'array',
+        minItems: 1,
+        maxItems: HubActInput.STEPS_MAX,
+        items: {
+          type: 'object',
+          properties: { verb: { type: 'string', maxLength: 40 }, args: { type: 'object' } },
+          required: ['verb'],
+        },
+      },
+      apps: { type: 'array', items: { type: 'string', maxLength: 100 }, maxItems: 20 },
+      look: { type: 'string', enum: ['screen', 'window', 'none'] },
+      monitor: MONITOR,
+      wait_seconds: { type: 'integer', minimum: 0, maximum: 120 },
+    },
+    required: ['request_id', 'why', 'steps'],
+  };
+
+  constructor(private readonly service: ScriptService) {
+    super();
+  }
+
+  handle(actor: Actor, raw: unknown): Promise<ScriptView> {
+    return this.service.run(actor, HubActInput.fromTool(raw).run);
+  }
+}

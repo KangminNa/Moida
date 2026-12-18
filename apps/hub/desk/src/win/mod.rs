@@ -2,9 +2,12 @@
 // 좌표는 물리 픽셀로 맞춘다 (DPI 인식). 창 id는 HWND의 수를 글자로.
 // 관리자 권한으로 도는 창은 UIPI 때문에 닿지 않는다: 거절은 secure로 답한다
 
+mod apps;
 mod capture;
+mod desktops;
 mod input;
 mod press;
+mod screen;
 mod uia;
 mod walk;
 mod window;
@@ -53,7 +56,25 @@ impl Desk for WinDesk {
                 Ok(json!({ "windows": window::windows(args.get("app").and_then(Value::as_str)) }))
             }
             "front" => Ok(window::front()),
-            "focus" => window::focus(window(args)?),
+            "focus" => focus(window(args)?),
+            "desktops" => {
+                let desks = desktops::Desktops::read();
+                let current = window::current_desktop(&desks);
+                Ok(json!({ "desktops": desks.list(current), "current": current }))
+            }
+            "desktop_go" => {
+                if let Some(dir) = args.get("dir").and_then(Value::as_str) {
+                    return desktops::step(dir);
+                }
+                let desks = desktops::Desktops::read();
+                let n = proto::number(args, "n", 0).max(0) as usize;
+                desks.go(window::current_desktop(&desks), n)
+            }
+            "monitors" => Ok(json!({ "monitors": screen::monitors_json() })),
+            "screen" => screen::screen(args),
+            "apps" => Ok(
+                json!({ "apps": apps::list(args.get("q").and_then(Value::as_str).unwrap_or("")) }),
+            ),
             "launch" => launch(proto::text(args, "app")?),
             "tree" => {
                 let hwnd = window(args)?;
@@ -85,6 +106,15 @@ impl Desk for WinDesk {
             _ => Err(DeskError::new("error", format!("모르는 동작이에요: {op}"))),
         }
     }
+}
+
+/** 창을 앞으로. 다른 가상 데스크톱의 창이면 그 데스크톱으로 먼저 옮겨 간다 (H4e) */
+fn focus(hwnd: HWND) -> DeskResult {
+    let desks = desktops::Desktops::read();
+    if let (Some(n), false) = desks.of(hwnd) {
+        desks.go(window::current_desktop(&desks), n)?;
+    }
+    window::focus(hwnd)
 }
 
 /** args.window → 살아 있는 창 */
@@ -121,6 +151,28 @@ fn launch(app: &str) -> DeskResult {
         )
     };
     if (result.0 as isize) <= 32 {
+        return shortcut(app);
+    }
+    Ok(json!({}))
+}
+
+/** 이름으로 못 띄운 앱: 시작 메뉴 바로 가기 가운데 실행 파일 이름이나 보이는 이름이 같은 것으로 (H4e) */
+fn shortcut(app: &str) -> DeskResult {
+    let want = app.to_lowercase();
+    let found = apps::shortcuts()
+        .into_iter()
+        .find(|s| s.app == want || s.name.to_lowercase() == want);
+    let result = found.map(|s| unsafe {
+        ShellExecuteW(
+            None,
+            &HSTRING::from("open"),
+            &HSTRING::from(s.path.as_os_str()),
+            PCWSTR::null(),
+            PCWSTR::null(),
+            SW_SHOWNORMAL,
+        )
+    });
+    if result.is_none_or(|r| (r.0 as isize) <= 32) {
         return Err(DeskError::new(
             "not_found",
             format!("{app}를 띄우지 못했어요"),

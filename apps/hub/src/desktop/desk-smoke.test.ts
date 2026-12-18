@@ -6,6 +6,7 @@ import { DeskProcess } from './desk-client';
 import { DesktopHand } from './desktop-hand';
 
 // 진짜 창 시험 (H4d): 빌드한 손가락으로 메모장(Windows) · 텍스트 편집기(macOS)를 열고 읽고 치고 찍는다.
+// 화면 전체 · 데스크톱 · 앱 목록(H4e)도 본다.
 // 화면이 있는 컴퓨터에서만 돈다: MOIDA_DESK_SMOKE=1 일 때만 (CI의 Windows · macOS 칸, .github/workflows/ci.yml).
 // 끝나면 연 앱을 끈다. 내 컴퓨터에서 돌리면 열려 있던 메모장도 꺼지니 CI에서만 쓴다
 
@@ -63,6 +64,23 @@ test('진짜 창: 열기 · 나무 · 글 · 키 · 찍기', { skip: !ON, timeou
   const opened = await run('open', { app: APP });
   console.log('open', JSON.stringify(opened));
   assert.equal(String(opened.app).toLowerCase(), APP.toLowerCase());
+
+  // 화면 전체 보기 (H4e): 모든 창 · 데스크톱 · 설치된 앱. 그림은 화면 기록 권한이 있을 때만
+  const desks = (await desk.call('desktops')) as { desktops: unknown[] };
+  console.log('desktops', JSON.stringify(desks));
+  assert.ok(desks.desktops.length >= 1);
+  const apps = await run('apps');
+  console.log('apps', JSON.stringify(apps).slice(0, 400));
+  assert.ok(Array.isArray(apps.apps));
+  if (process.platform === 'win32' || perm.screen === true) {
+    const screen = await run('screen');
+    const windows = screen.windows as { app: string; rect: unknown; here: boolean }[];
+    console.log('screen', screen.width, screen.height, JSON.stringify(windows.slice(0, 5)));
+    assert.equal(screen.type, 'image/jpeg');
+    const mine = windows.find((w) => w.app.toLowerCase() === APP.toLowerCase());
+    assert.ok(mine?.rect, '연 앱의 창이 화면 목록에 없어요');
+    assert.equal(mine.here, true);
+  }
 
   const first = await run('tree');
   console.log(String(first.tree));

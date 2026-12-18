@@ -52,6 +52,22 @@
         "focus": false,
         "shadow": false,
         "contentProtected": true
+      },
+      {
+        "label": "ring",
+        "title": "Moda 커서",
+        "url": "acting.html#ring",
+        "width": 280,
+        "height": 56,
+        "visible": false,
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "focus": false,
+        "shadow": false,
+        "contentProtected": true
       }
     ],
     "security": {

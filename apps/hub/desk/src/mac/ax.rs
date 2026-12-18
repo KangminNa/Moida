@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 
 use super::ffi::{self, AXError, CGRect, CGSize};
 use super::guard;
-use super::press::{choose, click, fill, open_or_close, scroll};
+use super::press::{choose, click, fill, open_or_close, scroll, show, tap};
 use super::tree::Walk;
 use super::Win;
 use crate::proto::{self, DeskError, DeskResult};
@@ -124,6 +124,8 @@ impl Ax {
             }
             "choose" => choose(&el, proto::text(args, "value")?),
             "click" => click(&el),
+            "show" => show(&el, proto::number(args, "ms", 450)),
+            "tap" => tap(&el, proto::number(args, "ms", 450)),
             "scroll" => scroll(&el, proto::number(args, "value", 600)),
             _ => Err(DeskError::new(
                 "error",

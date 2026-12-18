@@ -3,56 +3,106 @@
 
 use serde_json::{json, Value};
 use windows::core::{BOOL, PWSTR};
-use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM};
+use windows::Win32::Foundation::{CloseHandle, HWND, LPARAM, RECT};
+use windows::Win32::Graphics::Dwm::{DwmGetWindowAttribute, DWMWA_CLOAKED};
 use windows::Win32::System::Threading::{
     AttachThreadInput, GetCurrentThreadId, OpenProcess, QueryFullProcessImageNameW,
     PROCESS_NAME_WIN32, PROCESS_QUERY_LIMITED_INFORMATION,
 };
 use windows::Win32::UI::WindowsAndMessaging::{
     BringWindowToTop, EnumChildWindows, EnumWindows, GetAncestor, GetClassNameW,
-    GetForegroundWindow, GetWindowLongW, GetWindowTextW, GetWindowThreadProcessId, IsIconic,
-    IsWindowVisible, SetForegroundWindow, ShowWindow, GA_ROOT, GA_ROOTOWNER, GWL_EXSTYLE,
+    GetForegroundWindow, GetWindowLongW, GetWindowRect, GetWindowTextW, GetWindowThreadProcessId,
+    IsIconic, IsWindowVisible, SetForegroundWindow, ShowWindow, GA_ROOT, GA_ROOTOWNER, GWL_EXSTYLE,
     SW_RESTORE, WS_EX_TOOLWINDOW,
 };
 
+use super::desktops::Desktops;
 use super::input;
 use crate::proto::{self, DeskResult};
+
+/** DWM_CLOAKED_SHELL: 셸이 숨긴 창 (다른 가상 데스크톱) */
+const DWM_CLOAKED_SHELL: u32 = 2;
 
 pub(super) fn id(hwnd: HWND) -> String {
     (hwnd.0 as usize).to_string()
 }
 
-/** 보이는 맨 위 창들 (도구 창 빼고). app을 주면 그 앱의 것만 */
+/** 보이는 맨 위 창들 (도구 창 빼고, 위에서 아래로). app을 주면 그 앱의 것만.
+ * 다른 가상 데스크톱의 창 · 최소화한 창도 나오고 desktop(번호) · here(지금 데스크톱) · minimized · rect가 붙는다 (H4e) */
 pub(super) fn windows(app: Option<&str>) -> Vec<Value> {
-    let mut all: Vec<HWND> = Vec::new();
-    unsafe {
-        let _ = EnumWindows(Some(collect), LPARAM(&mut all as *mut Vec<HWND> as isize));
-    }
+    let desks = Desktops::read();
     let foreground = unsafe { GetAncestor(GetForegroundWindow(), GA_ROOT) };
     let want = app.map(str::to_lowercase);
-    all.into_iter()
+    let max = if app.is_some() { 50 } else { 80 };
+    top()
+        .into_iter()
         .filter_map(|hwnd| {
             let name = app_of(hwnd);
             if want.as_deref().is_some_and(|w| w != name) {
                 return None;
             }
+            let (desktop, here) = desks.of(hwnd);
+            let r = rect(hwnd);
             Some(json!({
                 "window": id(hwnd),
                 "app": name,
                 "title": proto::cut(&title(hwnd), 200),
                 "front": hwnd == foreground,
+                "minimized": unsafe { IsIconic(hwnd) }.as_bool(),
+                "desktop": desktop,
+                "here": here,
+                "rect": { "x": r.left, "y": r.top, "w": r.right - r.left, "h": r.bottom - r.top },
             }))
         })
-        .take(50)
+        .take(max)
         .collect()
+}
+
+/** 창 목록에 나오는 맨 위 창 (위에서 아래로) */
+pub(super) fn top() -> Vec<HWND> {
+    let mut all: Vec<HWND> = Vec::new();
+    unsafe {
+        let _ = EnumWindows(Some(collect), LPARAM(&mut all as *mut Vec<HWND> as isize));
+    }
+    all
+}
+
+/** 지금 데스크톱의 번호: 지금 데스크톱에 있고 번호가 있는 창 하나에서 안다 */
+pub(super) fn current_desktop(desks: &Desktops) -> Option<usize> {
+    top().into_iter().find_map(|hwnd| match desks.of(hwnd) {
+        (Some(n), true) => Some(n),
+        _ => None,
+    })
+}
+
+pub(super) fn rect(hwnd: HWND) -> RECT {
+    let mut r = RECT::default();
+    unsafe {
+        let _ = GetWindowRect(hwnd, &mut r);
+    }
+    r
 }
 
 unsafe extern "system" fn collect(hwnd: HWND, lparam: LPARAM) -> BOOL {
     let list = &mut *(lparam.0 as *mut Vec<HWND>);
-    if IsWindowVisible(hwnd).as_bool() && listed(hwnd) {
+    if IsWindowVisible(hwnd).as_bool() && listed(hwnd) && !hidden_by_app(hwnd) {
         list.push(hwnd);
     }
     BOOL(1)
+}
+
+/** 앱이 숨긴 창 (멈춘 UWP 앱 등, DWM cloaked). 다른 가상 데스크톱의 창(셸이 숨김)은 남긴다 */
+fn hidden_by_app(hwnd: HWND) -> bool {
+    let mut cloaked = 0u32;
+    let read = unsafe {
+        DwmGetWindowAttribute(
+            hwnd,
+            DWMWA_CLOAKED,
+            (&mut cloaked as *mut u32).cast(),
+            std::mem::size_of::<u32>() as u32,
+        )
+    };
+    read.is_ok() && cloaked != 0 && cloaked != DWM_CLOAKED_SHELL
 }
 
 pub(super) fn title(hwnd: HWND) -> String {

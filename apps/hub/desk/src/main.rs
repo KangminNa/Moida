@@ -4,9 +4,10 @@
 // 창 목록 · 접근성 나무 · 누르기 · 키 · 글 · 창 캡처 · 커서 위치.
 // Windows(UI Automation, H4a) · macOS(손쉬운 사용 · CGEvent, H4b). 다른 OS는 모든 동작에 no_hand로 답한다
 
-// keys · picture는 Windows · macOS 손가락이 쓴다 (다른 OS에서는 시험만)
+// keys · picture · glide는 Windows · macOS 손가락이 쓴다 (다른 OS에서는 시험만)
 #![cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 
+mod glide;
 mod keys;
 mod picture;
 mod proto;

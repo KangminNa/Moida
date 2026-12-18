@@ -94,7 +94,30 @@ class FakeDesk implements DeskClient {
             .filter((w) => !args.app || w.app === args.app)
             .map((w) => ({ ...w, front: w.window === this.front })),
         };
+      case 'screen':
+        return { type: 'image/jpeg', image: 'SCREEN', width: 10, height: 10, monitor: { n: 1 } };
+      case 'desktops':
+        return {
+          desktops: [
+            { n: 1, name: '데스크톱 1', current: true },
+            { n: 2, name: '일', current: false },
+          ],
+          current: 1,
+        };
+      case 'apps':
+        return {
+          apps: [
+            { name: 'Microsoft Excel', app: 'excel' },
+            { name: 'Windows Terminal', app: 'windowsterminal' },
+          ].filter(
+            (a) =>
+              !args.q ||
+              a.name.toLowerCase().includes(String(args.q)) ||
+              a.app.includes(String(args.q)),
+          ),
+        };
       case 'launch':
+        if (args.app === 'nothing') throw new HandError('not_found', '띄우지 못했어요');
         this.launched = true;
         this.windows.push({ window: '22', app: String(args.app), title: '새 창' });
         return {};
@@ -212,7 +235,7 @@ test('press: 이름으로 찾아 invoke, 위험한 이름은 묻고 거절이면
   const { desk, run } = setup();
   await run('open', { app: 'notepad' });
   await run('press', { role: 'button', name: '저장' });
-  assert.deepEqual(desk.did('act').at(-1), { ref: 'd3', do: 'invoke' });
+  assert.deepEqual(desk.did('act').at(-1), { ref: 'd3', do: 'tap', ms: 450 });
 
   const asked: string[] = [];
   const error = await run('press', { text: '삭제' }, ctx(false, asked)).catch((e) => e);
@@ -292,7 +315,11 @@ test('select: 버리는 값 · 위험한 이름은 묻는다 (H4c)', async () =>
   ).catch((e) => e);
   assert.equal(code(error), 'declined');
   assert.deepEqual(asked, ['"저장할까요"에서 "저장 안 함" 고르기']);
-  assert.equal(desk.did('act').length, 1);
+  // 커서 미끄러지기(show) + 고르기(choose) 한 번씩만: 거절한 고르기는 손대지 않는다
+  assert.deepEqual(
+    desk.did('act').map((a) => a.do),
+    ['show', 'choose'],
+  );
 });
 
 test('scroll: 굴리면 값이 바뀌는 요소는 굴리지 않는다 · tree에는 자료라는 말이 붙는다 (H4c)', async () => {
@@ -475,7 +502,7 @@ test('나무: 상태 · 안의 글로 이름 · id · 떠 있는 메뉴 · 다 �
   assert.equal(lines[13], '  - menuitem "새로 만들기" [ref=d13]');
   assert.match(lines.at(-1) ?? '', /다 읽지 못했어요/);
   await run('press', { role: 'listitem', name: '첫 줄' });
-  assert.deepEqual(desk.did('act').at(-1), { ref: 'd10', do: 'invoke' });
+  assert.deepEqual(desk.did('act').at(-1), { ref: 'd10', do: 'tap', ms: 450 });
 });
 
 test('같은 요소: 하나뿐이면 역할 · 이름, 여럿이면 key까지 (H4d)', async () => {
@@ -559,4 +586,76 @@ test('막는 앱: macOS는 앱 묶음 id로도 본다 (H4d)', async () => {
     DeskPolicy.blocked('firefox developer edition', 'org.mozilla.firefoxdeveloperedition'),
     true,
   );
+});
+
+test('screen: 화면 전체 · 모든 창 · 데스크톱, 막는 앱 · 범위 밖 창은 가린다 (H4e)', async () => {
+  const { desk, hand, run } = setup();
+  desk.windows.push(
+    { window: '31', app: '1password', title: '금고' },
+    { window: '32', app: 'kakaotalk', title: '엄마와의 대화' },
+  );
+  assert.equal(hand.verbs.screen?.target({}), null);
+  assert.equal(hand.verbs.apps?.target({}), null);
+  const out = (await run('screen', {})) as {
+    image: string;
+    desktops: unknown[];
+    windows: { id: string; title: string; hidden: boolean }[];
+  };
+  assert.equal(out.image, 'SCREEN');
+  assert.equal(out.desktops.length, 2);
+  assert.deepEqual(desk.did('screen').at(-1), { monitor: 1, max: 240_000, hide: ['31', '32'] });
+  const byId = Object.fromEntries(out.windows.map((w) => [w.id, w]));
+  assert.equal(byId['11']?.hidden, false);
+  assert.equal(byId['11']?.title, '제목 없음 - 메모장');
+  assert.equal(byId['31']?.title, '[가림]');
+  assert.equal(byId['32']?.hidden, true);
+});
+
+test('window{id, app}: 화면의 어느 창이든 고르되 대상은 그 앱, 다른 앱 이름이면 stale (H4e)', async () => {
+  const { desk, hand, run } = setup();
+  desk.windows.push({ window: '41', app: 'calculatorapp', title: '계산기' });
+  assert.equal(hand.verbs.window?.target({ id: '41', app: 'calculatorapp' }), 'calculatorapp');
+  assert.equal(hand.verbs.window?.target({ id: '41' }), null);
+  assert.deepEqual(await run('window', { id: '41', app: 'calculatorapp' }), {
+    app: 'calculatorapp',
+    title: '계산기',
+  });
+  assert.equal(desk.front, '41');
+  assert.equal(
+    code(await run('window', { id: '41', app: 'notepad' }).catch((e) => e)),
+    'stale_target',
+  );
+  assert.equal(code(await run('window', { id: '99' }).catch((e) => e)), 'stale_target');
+});
+
+test('apps · open의 비슷한 앱 · desktop 옮기기 (H4e)', async () => {
+  const { desk, run } = setup();
+  const apps = (await run('apps', { q: 'excel' })) as { apps: { app: string; running: boolean }[] };
+  assert.deepEqual(apps.apps, [
+    { name: 'Microsoft Excel', app: 'excel', running: false, blocked: false },
+  ]);
+  const all = (await run('apps', {})) as { apps: { app: string; blocked: boolean }[] };
+  assert.equal(all.apps.find((a) => a.app === 'windowsterminal')?.blocked, true);
+  const missing = await run('open', { app: 'nothing' }, ctx(true, [], ['nothing'])).catch((e) => e);
+  assert.equal(code(missing), 'not_found');
+  assert.match(String((missing as Error).message), /설치된 앱/);
+  await run('desktop', { n: 2 });
+  assert.deepEqual(desk.did('desktop_go').at(-1), { n: 2 });
+  await run('desktop', { dir: 'left' });
+  assert.deepEqual(desk.did('desktop_go').at(-1), { dir: 'left' });
+  assert.equal(code(await run('desktop', {}).catch((e) => e)), 'not_found');
+});
+
+test('보이는 손: 글 칸에 넣기 전에 커서가 그 칸으로 간다 (H4e)', async () => {
+  const { desk, run } = setup();
+  await run('open', { app: 'notepad' });
+  await run('type', { role: 'textbox', name: '본문', text: '안녕하세요' });
+  assert.deepEqual(
+    desk
+      .did('act')
+      .slice(-2)
+      .map((a) => a.do),
+    ['show', 'set'],
+  );
+  assert.deepEqual(desk.did('act').at(-2), { ref: 'd2', do: 'show', ms: 450 });
 });

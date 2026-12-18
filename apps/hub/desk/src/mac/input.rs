@@ -170,6 +170,18 @@ pub fn cursor() -> CGPoint {
     }
 }
 
+/** 커서를 그 자리로 ms 동안 미끄러뜨린다 (보이는 손, H4e) */
+pub fn glide(to: CGPoint, ms: i64) -> Result<(), DeskError> {
+    let source = Source::open()?;
+    let from = cursor();
+    for (x, y) in crate::glide::path((from.x, from.y), (to.x, to.y), ms) {
+        let at = CGPoint { x, y };
+        source.post(unsafe { ffi::CGEventCreateMouseEvent(source.raw(), MOUSE_MOVED, at, 0) })?;
+        std::thread::sleep(std::time::Duration::from_millis(crate::glide::TICK_MS));
+    }
+    Ok(())
+}
+
 /** 그 자리로 옮겨 왼쪽 누르기 */
 pub fn click(at: CGPoint) -> Result<(), DeskError> {
     let source = Source::open()?;

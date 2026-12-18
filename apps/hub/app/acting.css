@@ -65,8 +65,45 @@ body {
   font-weight: 600;
   cursor: pointer;
 }
+/* 커서 고리 (H4e): 고리 가운데가 창의 (28, 28)이고 그 자리가 커서다 */
+.ring {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.ring .dot {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  margin-left: 10px;
+  border-radius: 50%;
+  border: 3px solid var(--accent);
+  box-sizing: border-box;
+  background: color-mix(in srgb, var(--accent) 14%, transparent);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+.ring .label {
+  max-width: 210px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: var(--float);
+  font-size: 0.75rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+@keyframes pulse {
+  50% {
+    transform: scale(0.82);
+  }
+}
 @media (prefers-reduced-motion: reduce) {
-  .border {
+  .border,
+  .ring .dot {
     animation: none;
   }
 }

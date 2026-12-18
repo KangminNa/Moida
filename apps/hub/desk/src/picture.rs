@@ -83,6 +83,48 @@ pub fn gray_thumb(bgra: &[u8], w: u32, h: u32) -> Vec<u8> {
     out
 }
 
+/** 그림 안의 네모 (픽셀, 왼쪽 위 0) */
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Area {
+    pub x: i64,
+    pub y: i64,
+    pub w: i64,
+    pub h: i64,
+}
+
+/**
+ * 화면 전체 그림에서 가릴 창을 검게 칠한다 (H4e). layers는 아래에서 위로 (창, 가릴까).
+ * 가릴 창은 그 자리를 칠하고, 가리지 않을 창은 찍은 그림으로 되돌린다: 가릴 창 위에 올라온 창은 보이고,
+ * 그 위에 또 가릴 창이 있으면 다시 칠해진다 (맨 위 것이 이긴다)
+ */
+pub fn mask(bgra: &mut [u8], w: u32, h: u32, layers: &[(Area, bool)]) {
+    if w == 0 || h == 0 || bgra.len() < (w * h * 4) as usize || !layers.iter().any(|l| l.1) {
+        return;
+    }
+    let shot = bgra.to_vec();
+    for (area, hide) in layers {
+        let (x0, y0) = (
+            area.x.clamp(0, w as i64) as usize,
+            area.y.clamp(0, h as i64) as usize,
+        );
+        let x1 = (area.x + area.w).clamp(0, w as i64) as usize;
+        let y1 = (area.y + area.h).clamp(0, h as i64) as usize;
+        if x1 <= x0 || y1 <= y0 {
+            continue;
+        }
+        for y in y0..y1 {
+            let (a, b) = ((y * w as usize + x0) * 4, (y * w as usize + x1) * 4);
+            if *hide {
+                for px in bgra[a..b].chunks_mut(4) {
+                    px.copy_from_slice(&[40, 40, 40, 255]);
+                }
+            } else {
+                bgra[a..b].copy_from_slice(&shot[a..b]);
+            }
+        }
+    }
+}
+
 /** 가장 가까운 점으로 줄이며 BGRA → RGB */
 fn resize_rgb(bgra: &[u8], w: u32, h: u32, sw: u32, sh: u32) -> Vec<u8> {
     let mut rgb = Vec::with_capacity((sw * sh * 3) as usize);
@@ -131,6 +173,31 @@ mod tests {
         one[..64 * 4 * 8].fill(200);
         assert!(!blank(&one));
         assert!(!blank(&[]));
+    }
+
+    #[test]
+    fn mask_paints_hidden_and_keeps_windows_above() {
+        let (w, h) = (10u32, 4u32);
+        let mut px = vec![200u8; (w * h * 4) as usize];
+        let area = |x, w| Area { x, y: 0, w, h: 4 };
+        // 아래: 가릴 창 0~6, 그 위: 보일 창 4~8, 맨 위: 가릴 창 7~9
+        mask(
+            &mut px,
+            w,
+            h,
+            &[(area(0, 6), true), (area(4, 4), false), (area(7, 3), true)],
+        );
+        let at = |x: usize| px[x * 4];
+        assert_eq!((at(0), at(3)), (40, 40));
+        assert_eq!((at(4), at(6)), (200, 200));
+        assert_eq!((at(7), at(9)), (40, 40));
+        // 가릴 창이 없으면 그대로, 그림 밖 네모는 잘라 낸다
+        let mut same = vec![9u8; (w * h * 4) as usize];
+        mask(&mut same, w, h, &[(area(-5, 30), false)]);
+        assert!(same.iter().all(|&v| v == 9));
+        mask(&mut same, w, h, &[(area(-5, 7), true)]);
+        assert_eq!(same[0], 40);
+        assert_eq!(same[2 * 4], 9);
     }
 
     #[test]

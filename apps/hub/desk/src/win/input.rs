@@ -3,6 +3,7 @@
 // 허브가 보낸 입력에는 dwExtraInfo에 표시를 남긴다 (H4c)
 
 use serde_json::json;
+use windows::Win32::Foundation::POINT;
 use windows::Win32::UI::Input::KeyboardAndMouse::{
     MapVirtualKeyW, SendInput, VkKeyScanW, INPUT, INPUT_0, INPUT_KEYBOARD, INPUT_MOUSE, KEYBDINPUT,
     KEYBD_EVENT_FLAGS, KEYEVENTF_EXTENDEDKEY, KEYEVENTF_KEYUP, KEYEVENTF_UNICODE, MAPVK_VK_TO_VSC,
@@ -10,7 +11,9 @@ use windows::Win32::UI::Input::KeyboardAndMouse::{
     VK_CONTROL, VK_DELETE, VK_DOWN, VK_END, VK_ESCAPE, VK_F1, VK_HOME, VK_LEFT, VK_LWIN, VK_MENU,
     VK_NEXT, VK_PRIOR, VK_RETURN, VK_RIGHT, VK_SHIFT, VK_SPACE, VK_TAB, VK_UP,
 };
+use windows::Win32::UI::WindowsAndMessaging::{GetCursorPos, SetCursorPos};
 
+use crate::glide;
 use crate::keys::{Combo, Key, Modifier, Named};
 use crate::proto::{DeskError, DeskResult};
 
@@ -130,6 +133,20 @@ fn unicode(unit: u16, up: bool) -> INPUT {
 /** SetForegroundWindow가 막힐 때의 마지막 길: Alt를 한 번 (옛 앱은 메뉴가 열리므로 다른 길이 안 될 때만) */
 pub fn tap_alt() {
     let _ = send(&[key(VK_MENU, false), key(VK_MENU, true)]);
+}
+
+/** 커서를 (x, y)로 ms 동안 미끄러뜨린다 (보이는 손, H4e) */
+pub fn glide(x: i32, y: i32, ms: i64) {
+    let mut from = POINT::default();
+    unsafe {
+        let _ = GetCursorPos(&mut from);
+    }
+    for (px, py) in glide::path((from.x as f64, from.y as f64), (x as f64, y as f64), ms) {
+        unsafe {
+            let _ = SetCursorPos(px.round() as i32, py.round() as i32);
+        }
+        std::thread::sleep(std::time::Duration::from_millis(glide::TICK_MS));
+    }
 }
 
 /** 지금 커서 자리에서 왼쪽 누르기 */

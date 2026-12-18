@@ -1,0 +1,156 @@
+// 화면 전체 찍기 (H4e, docs/허브.md 8k장). 모니터 하나의 지금 모습을 화면에서 그대로 옮겨 찍고(BitBlt),
+// core가 가리라고 준 창(막는 앱 · 범위 밖 앱)의 자리는 검게 칠한다: 그 위에 올라온 창은 보이게 되돌린다 (picture::mask).
+// 허브 앱의 작업 중 표시 · 커서 고리는 캡처에서 빠지게 만든 창이라 찍히지 않는다
+
+use std::collections::HashSet;
+
+use base64::Engine;
+use serde_json::{json, Value};
+use windows::core::BOOL;
+use windows::Win32::Foundation::{LPARAM, RECT};
+use windows::Win32::Graphics::Gdi::{
+    BitBlt, CreateCompatibleBitmap, CreateCompatibleDC, DeleteDC, DeleteObject,
+    EnumDisplayMonitors, GetDC, GetDIBits, GetMonitorInfoW, ReleaseDC, SelectObject, BITMAPINFO,
+    BITMAPINFOHEADER, BI_RGB, DIB_RGB_COLORS, HDC, HGDIOBJ, HMONITOR, MONITORINFO, SRCCOPY,
+};
+use windows::Win32::UI::WindowsAndMessaging::IsIconic;
+
+use super::desktops::Desktops;
+use super::window;
+use crate::picture::{self, Area};
+use crate::proto::{self, DeskError, DeskResult};
+
+/** MONITORINFOF_PRIMARY */
+const PRIMARY: u32 = 1;
+
+/** 모니터들 (주 모니터가 1번) */
+pub(super) fn monitors() -> Vec<(RECT, bool)> {
+    let mut list: Vec<(RECT, bool)> = Vec::new();
+    unsafe {
+        let _ = EnumDisplayMonitors(
+            None,
+            None,
+            Some(each),
+            LPARAM(&mut list as *mut Vec<(RECT, bool)> as isize),
+        );
+    }
+    list.sort_by_key(|m| !m.1);
+    list
+}
+
+unsafe extern "system" fn each(m: HMONITOR, _: HDC, _: *mut RECT, lparam: LPARAM) -> BOOL {
+    let list = &mut *(lparam.0 as *mut Vec<(RECT, bool)>);
+    let mut info = MONITORINFO {
+        cbSize: std::mem::size_of::<MONITORINFO>() as u32,
+        ..Default::default()
+    };
+    if GetMonitorInfoW(m, &mut info).as_bool() {
+        list.push((info.rcMonitor, info.dwFlags & PRIMARY != 0));
+    }
+    BOOL(1)
+}
+
+pub(super) fn monitors_json() -> Value {
+    let list: Vec<Value> = monitors()
+        .iter()
+        .enumerate()
+        .map(|(i, (r, primary))| {
+            json!({ "n": i + 1, "x": r.left, "y": r.top, "w": r.right - r.left, "h": r.bottom - r.top, "primary": primary })
+        })
+        .collect();
+    Value::Array(list)
+}
+
+/** args: monitor(1부터, 기본 1) · max(바이트) · hide(가릴 창 id 목록) */
+pub(super) fn screen(args: &Value) -> DeskResult {
+    let list = monitors();
+    let n = proto::number(args, "monitor", 1).max(1) as usize;
+    let (mon, _) = *list.get(n - 1).ok_or_else(|| {
+        DeskError::new(
+            "not_found",
+            format!("{n}번 모니터가 없어요 (1~{})", list.len()),
+        )
+    })?;
+    let max = proto::number(args, "max", 240_000).clamp(20_000, 2_000_000) as usize;
+    let hide: HashSet<&str> = args
+        .get("hide")
+        .and_then(Value::as_array)
+        .map(|a| a.iter().filter_map(Value::as_str).collect())
+        .unwrap_or_default();
+    let (w, h) = (
+        (mon.right - mon.left).clamp(1, 16_000),
+        (mon.bottom - mon.top).clamp(1, 16_000),
+    );
+    let mut pixels = grab(mon, w, h)?;
+    // 아래에서 위로: 지금 데스크톱에 떠 있는 창마다 (자리, 가릴까)
+    let desks = Desktops::read();
+    let layers: Vec<(Area, bool)> = window::top()
+        .into_iter()
+        .rev()
+        .filter(|&hwnd| !unsafe { IsIconic(hwnd) }.as_bool() && desks.of(hwnd).1)
+        .map(|hwnd| {
+            let r = window::rect(hwnd);
+            let area = Area {
+                x: (r.left - mon.left) as i64,
+                y: (r.top - mon.top) as i64,
+                w: (r.right - r.left) as i64,
+                h: (r.bottom - r.top) as i64,
+            };
+            (area, hide.contains(window::id(hwnd).as_str()))
+        })
+        .collect();
+    picture::mask(&mut pixels, w as u32, h as u32, &layers);
+    let (jpeg, width, height) = picture::jpeg_fit(&pixels, w as u32, h as u32, max)
+        .ok_or_else(|| DeskError::new("too_large", "화면이 너무 커서 싣지 못했어요"))?;
+    Ok(json!({
+        "type": "image/jpeg",
+        "image": base64::engine::general_purpose::STANDARD.encode(jpeg),
+        "width": width,
+        "height": height,
+        "monitor": { "n": n, "x": mon.left, "y": mon.top, "w": w, "h": h },
+    }))
+}
+
+/** 화면의 그 네모를 BGRA로 (위에서 아래로) */
+fn grab(r: RECT, w: i32, h: i32) -> Result<Vec<u8>, DeskError> {
+    unsafe {
+        let screen = GetDC(None);
+        let dc = CreateCompatibleDC(Some(screen));
+        let bitmap = CreateCompatibleBitmap(screen, w, h);
+        let old = SelectObject(dc, HGDIOBJ(bitmap.0));
+        let copied = BitBlt(dc, 0, 0, w, h, Some(screen), r.left, r.top, SRCCOPY).is_ok();
+        let mut pixels = vec![0u8; (w * h * 4) as usize];
+        let mut info = BITMAPINFO {
+            bmiHeader: BITMAPINFOHEADER {
+                biSize: std::mem::size_of::<BITMAPINFOHEADER>() as u32,
+                biWidth: w,
+                biHeight: -h,
+                biPlanes: 1,
+                biBitCount: 32,
+                biCompression: BI_RGB.0,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        let lines = GetDIBits(
+            dc,
+            bitmap,
+            0,
+            h as u32,
+            Some(pixels.as_mut_ptr().cast()),
+            &mut info,
+            DIB_RGB_COLORS,
+        );
+        SelectObject(dc, old);
+        let _ = DeleteObject(HGDIOBJ(bitmap.0));
+        let _ = DeleteDC(dc);
+        ReleaseDC(None, screen);
+        if !copied || lines == 0 {
+            return Err(DeskError::new(
+                "secure",
+                "화면을 찍지 못했어요 (잠긴 화면 · 보안 화면일 수 있어요)",
+            ));
+        }
+        Ok(pixels)
+    }
+}
