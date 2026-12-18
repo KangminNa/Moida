@@ -1,6 +1,0 @@
-# 빈 vector 확장 (2026-12-18, pgvector를 이미지에서 뺌).
-# 커밋된 기준 마이그레이션(20261202100000_moida2_baseline)이 CREATE EXTENSION vector를 부르고, 커밋된 마이그레이션은 고치지 않는다.
-# 그 줄만 지나가게 하는 자리이고, 바로 뒤 마이그레이션 20261218100000_drop_vector가 지운다. 함수 · 타입은 없다
-comment = 'Moida: 빈 자리 (pgvector는 쓰지 않는다)'
-default_version = 'stub'
-relocatable = true
