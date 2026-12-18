@@ -5,6 +5,7 @@ import { PushedFiles, SessionFiles } from '@moida/transcript';
 import pkg from '../package.json';
 import { AppBridge, type AppCommands, type HubReady } from './app-bridge';
 import { AppPreview } from './app-preview';
+import { HubTalk } from './ask/hub-talk';
 import { BrowserHand } from './browser/browser-hand';
 import { BrowserSession } from './browser/browser-session';
 import { DeskProcess } from './desktop/desk-client';
@@ -79,14 +80,21 @@ function run(preview: boolean): void {
   );
   // 세션 가져오기 (T6): 보낸 자리는 서버 · 허브 기기마다 따로 기억한다 (다른 서버 · 다시 로그인하면 처음부터)
   let pushed: PushedFiles | null = null;
+  const mcp = new HubMcp(
+    () => server,
+    () => (token ? token() : Promise.reject(new Error('로그인 전이에요'))),
+  );
   const sessions = new SessionImport(
     new SessionFiles(),
     () => pushed,
-    new HubMcp(
-      () => server,
-      () => (token ? token() : Promise.reject(new Error('로그인 전이에요'))),
-    ),
+    mcp,
     (view) => bridge.sessions(view),
+  );
+  // 앱에서 Moda에게 바로 맡기기 (T7): 이 컴퓨터를 대상으로 한 대화를 열고 소식을 길게 기다려 받는다
+  const talk = new HubTalk(
+    mcp,
+    () => token !== null,
+    (view) => bridge.talk(view),
   );
   const shell = new ShellHand();
   // 데스크톱 손가락: Windows(H4a) · macOS(H4b)
@@ -205,6 +213,7 @@ function run(preview: boolean): void {
       server = null;
       token = null;
       pushed = null;
+      talk.stop();
       login.forget();
       bridge.login('needed');
     },
@@ -217,6 +226,8 @@ function run(preview: boolean): void {
     osPermAsk: () => void permit?.ask(),
     sessionsScan: () => void sessions.scan(),
     sessionsImport: () => void sessions.run().catch(() => sessions.scan()),
+    ask: (text) => void talk.send(text),
+    askNew: () => talk.reset(),
   };
   if (preview) {
     const app = new AppPreview(bridge, commands);

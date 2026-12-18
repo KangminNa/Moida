@@ -1,6 +1,6 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { DriveModule } from '../drive';
-import { BlobStore, SocketGate } from '../platform';
+import { BlobStore, HubDevices, SocketGate } from '../platform';
 import { Hub } from './computer/hub';
 import { HubController } from './computer/hub.api';
 import { HubQuery } from './computer/hub.query';
@@ -54,6 +54,8 @@ export class HubModule implements OnModuleInit {
     private readonly blobs: BlobStore,
     private readonly transfers: HubTransferQuery,
     private readonly l2: HubL2Service,
+    private readonly devices: HubDevices,
+    private readonly query: HubQuery,
   ) {}
 
   onModuleInit(): void {
@@ -61,6 +63,8 @@ export class HubModule implements OnModuleInit {
     this.blobs.registerUse(['hub.transfers.blob_hash'], (actor, hashes) =>
       this.transfers.usedBlobs(actor, hashes),
     );
+    // 허브 앱에서 바로 시키기 (T7): 허브 기기가 연 대화의 대상 컴퓨터
+    this.devices.register({ hubOf: (actor) => this.query.ownId(actor) });
     const services = {
       hubs: this.hubs,
       grants: this.grants,

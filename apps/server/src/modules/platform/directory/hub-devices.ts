@@ -1,0 +1,27 @@
+import { Injectable } from '@nestjs/common';
+import { Actor } from '../base/actor';
+
+/** 허브를 가진 모듈(hub)이 주는 창구 */
+export interface HubDeviceDesk {
+  /** 부른 기기가 허브 앱이면 그 허브 id, 아니면 null */
+  hubOf(actor: Actor): Promise<string | null>;
+}
+
+// 허브 앱에서 바로 시키기 (T7 2026-12-18, docs/허브.md 8d장): 허브 기기가 ask_agent로 연 대화는 그 컴퓨터를 대상으로 한다.
+// 대화는 task, 허브는 hub의 표라 hub가 창구를 한 번 등록한다 (ChatTargets의 반대 방향. platform은 허브가 무엇인지 모른다)
+@Injectable()
+export class HubDevices {
+  private desk: HubDeviceDesk | null = null;
+
+  register(desk: HubDeviceDesk): void {
+    if (this.desk) throw new Error('허브 기기 창구는 한 곳만 등록해요');
+    this.desk = desk;
+  }
+
+  /** 허브 앱 기기가 아니면 묻지 않고 null */
+  async hubOf(actor: Actor): Promise<string | null> {
+    if (actor.kind !== 'device' || !actor.can(Actor.HUB) || actor.id === null) return null;
+    if (!this.desk) throw new Error('허브 기기 창구를 등록한 모듈이 없어요');
+    return this.desk.hubOf(actor);
+  }
+}

@@ -5,6 +5,7 @@ import {
   Conflict,
   Database,
   Forbidden,
+  HubDevices,
   Idempotency,
   LibraryQuery,
   SystemActor,
@@ -54,6 +55,7 @@ export class ChatService extends BaseService {
     private readonly outputs: OutputQuery,
     private readonly updates: ChatUpdateQuery,
     private readonly projects: ProjectQuery,
+    private readonly hubDevices: HubDevices,
   ) {
     super(db);
   }
@@ -124,6 +126,8 @@ export class ChatService extends BaseService {
     const deviceId = actor.id;
     const spaceId = actor.requireSpace();
     const now = new Date();
+    // 허브 앱이 연 대화는 그 컴퓨터에서 한다 (T7, docs/허브.md 8d장)
+    const hubId = req.chatId === null ? await this.hubDevices.hubOf(actor) : null;
     return this.transaction(async (tx) => {
       const chats = new ChatRepository(tx);
       if (req.chatId === null) {
@@ -132,6 +136,7 @@ export class ChatService extends BaseService {
         if (before) return before;
         const chat = Chat.open(spaceId, req.requestId, req.message, now, {
           device_id: deviceId,
+          target_hub_id: hubId,
           goal: req.goal,
           project: ChatProject.of(req.project),
           deliver: ChatResult.deliverOf(req.deliver),

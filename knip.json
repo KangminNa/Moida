@@ -15,7 +15,7 @@
       "ignoreDependencies": ["@playwright/mcp", "axe-core"]
     },
     "apps/hub": {
-      "entry": ["src/**/*.test.ts", "app/app.js", "app/acting.js"],
+      "entry": ["src/**/*.test.ts", "app/app.js", "app/acting.js", "app/talk.js"],
       "project": ["src/**/*.ts", "app/**/*.js"]
     },
     "apps/egress": { "entry": ["src/**/*.test.ts"], "project": ["src/**/*.ts"] },

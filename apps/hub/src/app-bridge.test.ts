@@ -37,6 +37,8 @@ function commands(log: string[]): AppCommands {
     osPermAsk: () => log.push('osPermAsk'),
     sessionsScan: () => log.push('sessionsScan'),
     sessionsImport: () => log.push('sessionsImport'),
+    ask: (text) => log.push(`ask:${text}`),
+    askNew: () => log.push('askNew'),
   };
 }
 
@@ -90,12 +92,18 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
   bridge.receive('{"type":"osPermAsk"}', c);
   bridge.receive('{"type":"sessionsScan"}', c);
   bridge.receive('{"type":"sessionsImport"}', c);
+  bridge.receive('{"type":"ask","text":"이 폴더 정리해줘"}', c);
+  bridge.receive('{"type":"ask","text":""}', c);
+  bridge.receive('{"type":"ask"}', c);
+  bridge.receive('{"type":"askNew"}', c);
   assert.deepEqual(log, [
     'login:https://moida.test',
     'logout',
     'osPermAsk',
     'sessionsScan',
     'sessionsImport',
+    'ask:이 폴더 정리해줘',
+    'askNew',
   ]);
 
   bridge.login('needed', null, `실패 ${'x'.repeat(400)}`);

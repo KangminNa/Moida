@@ -25,6 +25,8 @@ const commands: AppCommands = {
   osPermAsk: () => log.push('osPermAsk'),
   sessionsScan: () => log.push('sessionsScan'),
   sessionsImport: () => log.push('sessionsImport'),
+  ask: (text) => log.push(`ask:${text}`),
+  askNew: () => log.push('askNew'),
 };
 const GRANT = '0193e000-0000-7000-8000-0000000000a1';
 const STATUS: HubStatus = {

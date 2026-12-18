@@ -41,6 +41,8 @@ const state = {
   sessions: null,
   /** macOS의 OS 권한 (H4b): {accessibility, events, screen} */
   osPerm: null,
+  /** 앱에서 맡긴 대화 (T7): {chatId, state, lines, error, message} */
+  talk: null,
   confirms: new Map(),
   tab: '지금',
   tick: null,
@@ -135,6 +137,7 @@ function take(line) {
   if (msg.type === 'osPerm') state.osPerm = msg;
   if (msg.type === 'sessions') state.sessions = msg;
   if (msg.type === 'ready') state.ready = msg;
+  if (msg.type === 'talk') state.talk = msg;
   render();
 }
 
@@ -435,6 +438,8 @@ function nowView() {
             ),
           ),
         ),
+      // 앱에서 맡기기 (T7): 로그인하면 늘 보인다
+      state.login?.state === 'done' && talkView(),
       // 일하는 중에는 창을 짧게: 손 · 준비는 쉴 때만
       !run && readyView(),
       !run && h('div', { class: 'lab' }, '손'),
@@ -740,6 +745,11 @@ function sessionsView() {
 
 function render() {
   const app = document.getElementById('app');
+  // 계속 쓰는 입력 칸(맡기기 T7)은 다시 그린 뒤에도 포커스 · 커서를 지킨다.
+  // 새 화면을 만들며 칸이 옮겨지면 포커스가 빠지므로 만들기 전에 적어 둔다
+  const focused = document.activeElement;
+  const range =
+    focused?.tagName === 'TEXTAREA' ? [focused.selectionStart, focused.selectionEnd] : null;
   const confirm = [...state.confirms.values()][0] ?? null;
   const tabs = ['지금', '세션', '권한', '되돌리기'];
   state.tick = null;
@@ -781,6 +791,11 @@ function render() {
     );
   }
   app.replaceChildren(...kids);
+  if (range && app.contains(focused)) {
+    focused.focus();
+    focused.setSelectionRange(...range);
+  }
+  for (const box of app.querySelectorAll('.talk-lines')) box.scrollTop = box.scrollHeight;
 }
 
 /** 창이 보이는 동안만 core가 화면을 찍는다 */

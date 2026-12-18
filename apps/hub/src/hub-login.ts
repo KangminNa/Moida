@@ -7,11 +7,17 @@ import { dirname } from 'node:path';
 
 // 허브 기기 로그인 (H1): 서버의 OAuth(PKCE)로 scope "hub"를 요청한다 (packages/cli의 DeviceLogin과 같은 흐름).
 // 스스로 등록 → 브라우저의 승인 화면 → 이 컴퓨터(127.0.0.1)로 돌아온 코드 → 토큰.
-// 받은 권한이 정확히 허브 모양(hub sessions)이 아니면 버린다: 옛 서버가 넓은 토큰을 주는 일을 막는다.
+// 받은 권한이 허브 모양(hub sessions, T7부터 delegate까지)이 아니면 버린다: 옛 서버가 넓은 토큰을 주는 일을 막는다.
 // 열쇠는 이 컴퓨터의 파일(0600) 하나에 두고, 연결할 때마다 끝나 가면 새로 받는다.
 
-/** 서버가 허브 기기에 주는 권한 (account DeviceScopes.PROFILES.hub) */
-const GRANTED = 'hub sessions';
+/** 서버가 허브 기기에 주는 권한 (account DeviceScopes.PROFILES.hub). delegate는 T7부터, 옛 서버는 없다 */
+const GRANTED = new Set(['hub', 'sessions', 'delegate']);
+/** 받은 권한이 허브 모양인가: hub · sessions가 있고 그 밖에는 delegate뿐 */
+const hubShaped = (scope: unknown): boolean => {
+  if (typeof scope !== 'string') return false;
+  const got = scope.split(' ');
+  return got.includes('hub') && got.includes('sessions') && got.every((s) => GRANTED.has(s));
+};
 const WAIT_MS = 5 * 60_000;
 const TIMEOUT_MS = 10_000;
 /** 끝나기 이만큼 전이면 새로 받는다 */
@@ -108,7 +114,7 @@ export class HubLogin {
           code_verifier: verifier,
         }),
       );
-      if (token.scope !== GRANTED)
+      if (!hubShaped(token.scope))
         throw new LoginError('서버가 허브를 모르는 버전이에요. 서버를 새 버전으로 올려 주세요');
       const credential = this.credentialOf(token, {
         site: origin,

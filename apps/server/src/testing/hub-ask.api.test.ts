@@ -1,0 +1,137 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, describe, test } from 'node:test';
+import { ApiClient, type ApiResult, TestUser } from './api-client';
+import { TestHub } from './hub-app';
+
+// 허브 앱에서 바로 시키기 (T7 2026-12-18, docs/허브.md 8d장): 허브 기기도 ask_agent · agent_updates로 Moda에게 맡기고,
+// 허브가 연 대화는 그 컴퓨터를 대상으로 한다 (T3의 target_hub_id)
+
+// biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 읽는 테스트 (모양은 assert가 본다)
+type Json = Record<string, any>;
+
+let api: ApiClient;
+let owner: TestUser;
+let runner: string;
+let hub: TestHub;
+let hubId: string;
+let hubToken: string;
+
+function ok(res: ApiResult, status = 200): Json {
+  assert.equal(res.status, status, res.text);
+  return res.json();
+}
+
+async function tool(token: string, name: string, args: Json): Promise<{ ok: boolean; body: Json }> {
+  const json = (await api.mcp(token, 'tools/call', { name, arguments: args })).json();
+  if (json.error) return { ok: false, body: { text: JSON.stringify(json.error) } };
+  const result = json.result as {
+    isError?: boolean;
+    structuredContent?: Json;
+    content: { text: string }[];
+  };
+  if (result.isError) return { ok: false, body: { text: result.content[0]?.text ?? '' } };
+  return { ok: true, body: result.structuredContent ?? {} };
+}
+
+async function leaseOf(chatId: string): Promise<Json> {
+  for (let round = 0; round < 20; round++) {
+    const { body } = await tool(runner, 'next_jobs', {
+      wait_seconds: 0,
+      limit: 10,
+      tools: ['claude'],
+    });
+    const jobs = (body.jobs ?? []) as Json[];
+    const mine = jobs.find((j) => j.task.payload?.chat?.chatId === chatId);
+    if (mine) return mine;
+    if (jobs.length === 0) break;
+  }
+  throw new Error('빌린 일이 없다');
+}
+
+before(async () => {
+  api = await ApiClient.start();
+  owner = await api.signIn();
+  await api.useSiteUrl(owner);
+  ok(
+    await api.request('PUT', '/api/ai/claude/token', owner, {
+      token: `sk-ant-oat01-${randomUUID()}`,
+    }),
+  );
+  runner = (await api.runnerDevice(owner, 'ask-runner')).token;
+  hubToken = await TestHub.device(api, owner, 'ask 노트북');
+  hub = await TestHub.ready(api, hubToken, { name: '시키는 노트북' });
+  const { hubs } = ok(await api.get('/api/hubs', owner));
+  hubId = (hubs as Json[]).find((h) => h.name === '시키는 노트북')?.id;
+});
+
+after(() => {
+  hub.close();
+  return api.close();
+});
+
+describe('허브 앱에서 Moda에게 맡기기 (T7)', () => {
+  test('허브 기기는 ask_agent · agent_updates를 보고, 연 대화는 그 컴퓨터가 대상이다. 회차 일에도 실린다', async () => {
+    const tools = ((await api.mcp(hubToken, 'tools/list')).json() as Json).result.tools as Json[];
+    const names = tools.map((t) => t.name);
+    assert.ok(names.includes('ask_agent') && names.includes('agent_updates'), names.join(','));
+
+    const requestId = randomUUID();
+    const sent = await tool(hubToken, 'ask_agent', {
+      request_id: requestId,
+      message: '다운로드 폴더의 PDF를 날짜별로 정리해줘',
+    });
+    assert.ok(sent.ok, sent.body.text);
+    const chatId = String(sent.body.id);
+    const chat = ok(await api.get(`/api/chats/${chatId}`, owner));
+    assert.equal(
+      chat.targetHubId ?? chat.chat?.targetHubId,
+      hubId,
+      '허브가 연 대화는 그 컴퓨터에서',
+    );
+
+    const again = await tool(hubToken, 'ask_agent', { request_id: requestId, message: '같은 말' });
+    assert.equal(again.body.id, chatId, '같은 request_id는 같은 대화');
+
+    const job = await leaseOf(chatId);
+    assert.equal(job.task.payload.chat.targetHubId, hubId, '러너의 지시문에 일할 컴퓨터가 간다');
+
+    const news = await tool(hubToken, 'agent_updates', { chat_id: chatId, wait_seconds: 0 });
+    assert.ok(news.ok, news.body.text);
+    assert.ok(news.body.cursor !== undefined, JSON.stringify(news.body));
+  });
+
+  test('허브가 아닌 맡기기 기기(확장)의 대화는 이 서버에서 한다. 허브는 남의 대화를 잇지 못한다', async () => {
+    const ext = await api.connectDevice(owner, 'ask 확장');
+    const { devices } = ok(await api.get('/api/devices', owner));
+    const d = (devices as Json[]).find((x) => x.name === 'ask 확장') as Json;
+    ok(
+      await api.request('PATCH', `/api/devices/${d.id}`, owner, {
+        scopes: [...d.scopes, 'delegate'],
+        version: d.version,
+      }),
+    );
+    const sent = await tool(ext, 'ask_agent', {
+      request_id: randomUUID(),
+      message: '이 페이지 요약',
+    });
+    assert.ok(sent.ok, sent.body.text);
+    const chat = ok(await api.get(`/api/chats/${sent.body.id}`, owner));
+    assert.equal(chat.targetHubId ?? chat.chat?.targetHubId ?? null, null);
+
+    const other = await tool(hubToken, 'ask_agent', {
+      request_id: randomUUID(),
+      chat_id: sent.body.id,
+      message: '내가 이어서',
+    });
+    assert.equal(other.ok, false, '다른 기기가 연 대화');
+  });
+
+  test('허브 프로필은 hub · sessions · delegate, 방문자는 기기 목록을 못 본다', async () => {
+    const { devices } = ok(await api.get('/api/devices', owner));
+    const mine = (devices as Json[]).find((d) => d.name === 'ask 노트북');
+    assert.ok(mine);
+    assert.deepEqual([...(mine.scopes as string[])].sort(), ['delegate', 'hub', 'sessions']);
+    assert.equal((await api.get('/api/devices', TestUser.visitor)).status, 403);
+  });
+});
