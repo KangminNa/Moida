@@ -6,13 +6,23 @@ import { HubMessageInput } from '../link/hub-message.input';
 
 /** 허브의 hello { name, os, arch, appVersion, hands, l2: { ready, model } } (연결마다 처음 한 번) */
 export class HelloInput extends BaseRequest {
-  private static readonly KEYS = ['name', 'os', 'arch', 'appVersion', 'hands', 'l2'];
+  private static readonly KEYS = [
+    'name',
+    'os',
+    'arch',
+    'appVersion',
+    'hands',
+    'l2',
+    'commandsVersion',
+  ];
 
   private constructor(
     readonly columns: Pick<
       Unchecked<HubRow>,
       'name' | 'os' | 'arch' | 'app_version' | 'hands' | 'l2_ready' | 'l2_model'
     >,
+    /** 허브가 들고 있는 명령 책의 판 (T8c). 서버의 판과 다르면 commands를 보낸다. 옛 허브 앱은 없음 */
+    readonly commandsVersion: string | null = null,
   ) {
     super();
   }
@@ -21,15 +31,18 @@ export class HelloInput extends BaseRequest {
     return BaseRequest.read(raw, (f) => {
       HubMessageInput.only(f, raw, HelloInput.KEYS);
       const l2 = f.nested('l2');
-      return new HelloInput({
-        name: f.text('name', 80),
-        os: f.text('os', 20),
-        arch: f.text('arch', 20),
-        app_version: f.text('appVersion', 40),
-        hands: f.optionalTextList('hands', 4, 20) ?? [],
-        l2_ready: l2.boolean('ready'),
-        l2_model: l2.optionalText('model', 80),
-      });
+      return new HelloInput(
+        {
+          name: f.text('name', 80),
+          os: f.text('os', 20),
+          arch: f.text('arch', 20),
+          app_version: f.text('appVersion', 40),
+          hands: f.optionalTextList('hands', 4, 20) ?? [],
+          l2_ready: l2.boolean('ready'),
+          l2_model: l2.optionalText('model', 80),
+        },
+        f.optionalText('commandsVersion', 64),
+      );
     });
   }
 }

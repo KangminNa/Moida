@@ -9,6 +9,7 @@ import {
   type Sql,
 } from '../../platform';
 import type { CommandRevisionBy } from '../hub.tables';
+import { HubLinks } from '../link/hub-links';
 import { ScriptQuery } from '../script/script.query';
 import { Command, type CommandBody } from './command';
 import type { CommandSaveInput } from './command.input';
@@ -27,6 +28,7 @@ export class CommandService extends EntityService<Command> {
     db: Database,
     private readonly commands: CommandQuery,
     private readonly scripts: ScriptQuery,
+    private readonly links: HubLinks,
   ) {
     super(db);
   }
@@ -51,6 +53,7 @@ export class CommandService extends EntityService<Command> {
         new Date(),
       ),
     );
+    await this.pushBooks(actor);
     return new CommandSavedView(
       await this.commands.viewOf(actor, input.name),
       saved.revision,
@@ -156,7 +159,7 @@ export class CommandService extends EntityService<Command> {
   async tidyAnswer(actor: Actor, input: CommandTidyAnswerInput): Promise<CommandTidyAnswerView> {
     CommandService.assertServer(actor);
     const spaceId = actor.requireSpace();
-    return this.transaction(async (tx) => {
+    const answered = await this.transaction(async (tx) => {
       const feedback = new CommandFeedbackRepository(tx);
       const item = await feedback.lock(spaceId, input.id);
       const now = new Date();
@@ -191,6 +194,14 @@ export class CommandService extends EntityService<Command> {
         return CommandService.skip(feedback, item, `규칙에 막힘: ${error.message}`, now);
       }
     });
+    if (answered.state === 'done') await this.pushBooks(actor);
+    return answered;
+  }
+
+  /** 책이 바뀌었다: 연결된 허브마다 그 허브의 책을 다시 보낸다 (트랜잭션 밖, 이 서버 프로세스의 연결만, T8c) */
+  private async pushBooks(actor: Actor): Promise<void> {
+    for (const [hubId, book] of await this.commands.hubBooks(actor))
+      if (this.links.online(hubId)) this.links.send(hubId, 'commands', book.toJSON());
   }
 
   private static async skip(

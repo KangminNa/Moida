@@ -1,5 +1,6 @@
 import { Logger } from '@nestjs/common';
 import { DomainError, type SocketChannel, type SocketLink } from '../../platform';
+import type { CommandQuery } from '../command/command.query';
 import { HelloInput, HubPauseInput, HubStateInput } from '../computer/hub.input';
 import type { HubService } from '../computer/hub.service';
 import { GrantIdInput } from '../grant/hub-grant.input';
@@ -18,6 +19,7 @@ export interface HubSocketServices {
   readonly scripts: ScriptService;
   readonly links: HubLinks;
   readonly l2: HubL2Service;
+  readonly commands: CommandQuery;
 }
 
 // 허브 앱의 웹소켓 연결 하나 (H1 2026-12-17, docs/허브.md 4장). 진입 계층: 메시지 하나 → Input → 서비스 메서드 하나.
@@ -66,11 +68,15 @@ export class HubSocket implements SocketChannel {
 
   private async hello(data: Readonly<Record<string, unknown>>): Promise<void> {
     const { hubs, scripts, links } = this.services;
-    const hubId = await hubs.hello(this.link.actor, HelloInput.from(data));
+    const hello = HelloInput.from(data);
+    const hubId = await hubs.hello(this.link.actor, hello);
     this.hubId = hubId;
     links.attach(hubId, this.link);
     links.send(hubId, 'welcome', { hubId });
     await hubs.pushState(this.link.actor, hubId);
+    // 명령 책 (T8c): 허브가 든 판과 다를 때만
+    const book = await this.services.commands.hubBook(this.link.actor, hubId);
+    if (book.version !== hello.commandsVersion) links.send(hubId, 'commands', book.toJSON());
     await scripts.resend(this.link.actor, hubId);
   }
 

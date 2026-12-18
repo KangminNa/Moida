@@ -16,7 +16,8 @@ export type DownType =
   | 'stop'
   | 'proc.stop'
   | 'error'
-  | 'l2.answer';
+  | 'l2.answer'
+  | 'commands';
 /** 허브 → 서버 메시지 종류 */
 export type UpType = 'hello' | 'event' | 'pause' | 'grant.off' | 'state' | 'l2.ask';
 

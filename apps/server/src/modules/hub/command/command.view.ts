@@ -59,6 +59,28 @@ export class CommandBookView {
   }
 }
 
+/** 허브에 내려보내는 책 (down 메시지 commands, T8c). 셈 · 상태 없이 부르는 데 필요한 것만 */
+export class CommandHubBookView {
+  constructor(
+    readonly version: string,
+    private readonly lines: readonly CommandLine[],
+  ) {}
+
+  toJSON() {
+    return {
+      version: this.version,
+      commands: this.lines.map((l) => ({
+        name: l.name,
+        summary: l.summary,
+        params: l.params,
+        hands: l.hands,
+        revision: l.revision,
+        template: l.template,
+      })),
+    };
+  }
+}
+
 /** 명령 하나의 판들 (관리자 화면) */
 export class CommandRevisionsView {
   constructor(
@@ -128,7 +150,7 @@ export class CommandTidyView {
 /** 큐의 답을 받은 뒤: done(남김) · skipped(남기지 않음 · 규칙에 막힘) */
 export class CommandTidyAnswerView {
   constructor(
-    private readonly state: 'done' | 'skipped',
+    readonly state: 'done' | 'skipped',
     private readonly note: string,
     private readonly saved: { name: string; revision: number } | null,
   ) {}

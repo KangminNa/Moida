@@ -1,9 +1,11 @@
+import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { Actor, BaseQuery, NotFound, RuleViolation } from '../../platform';
+import { Actor, BaseQuery, Forbidden, NotFound, RuleViolation } from '../../platform';
 import type {
   CommandFeedbackRow,
   CommandRevisionRow,
   CommandRow,
+  HubRow,
   ScriptEventRow,
   ScriptRow,
 } from '../hub.tables';
@@ -11,6 +13,7 @@ import { Command } from './command';
 import type { CommandFindInput } from './command.input';
 import {
   CommandBookView,
+  CommandHubBookView,
   type CommandLine,
   CommandRevisionsView,
   CommandTidyView,
@@ -100,6 +103,44 @@ export class CommandQuery extends BaseQuery {
       failed ? new CommandView(failed, true) : null,
       lines.filter((l) => !l.disabled).map((l) => ({ name: l.name, summary: l.summary })),
     );
+  }
+
+  /**
+   * 허브에 내려보낼 책 (T8c): 끄지 않은 명령 가운데 그 허브의 손 · OS에 맞는 것. 판(version)은 내용의 해시라
+   * 허브가 hello에 실은 판과 같으면 보내지 않는다. 허브 앱은 자기 허브만
+   */
+  async hubBook(actor: Actor, hubId: string): Promise<CommandHubBookView> {
+    const spaceId = actor.requireSpace();
+    const [hub] = await this.sql<HubRow[]>`
+      SELECT * FROM hub.hubs WHERE id = ${hubId} AND space_id = ${spaceId}`;
+    if (!hub) throw new NotFound('허브를 찾을 수 없어요');
+    const own = actor.kind === 'device' && actor.can(Actor.HUB) && hub.device_id === actor.id;
+    if (!own && !actor.can(Actor.AGENT) && !actor.onServer()) throw new Forbidden(Actor.AGENT);
+    return CommandQuery.bookFor(hub, await this.linesOf(spaceId));
+  }
+
+  /** 공간의 허브마다의 책 (명령이 바뀐 뒤 연결된 허브에 다시 보낼 때) */
+  async hubBooks(actor: Actor): Promise<Map<string, CommandHubBookView>> {
+    if (!actor.onServer()) actor.assertCan(Actor.AGENT);
+    const spaceId = actor.requireSpace();
+    const hubs = await this.sql<HubRow[]>`SELECT * FROM hub.hubs WHERE space_id = ${spaceId}`;
+    if (hubs.length === 0) return new Map();
+    const lines = await this.linesOf(spaceId);
+    return new Map(hubs.map((h) => [h.id, CommandQuery.bookFor(h, lines)]));
+  }
+
+  private static bookFor(hub: HubRow, lines: readonly CommandLine[]): CommandHubBookView {
+    const fit = lines.filter(
+      (l) =>
+        !l.disabled &&
+        l.hands.every((h) => (hub.hands as readonly string[]).includes(h)) &&
+        (l.systems.length === 0 || (l.systems as readonly string[]).includes(hub.os)),
+    );
+    const version = createHash('sha256')
+      .update(JSON.stringify(fit.map((l) => [l.name, l.revision, l.summary, l.params, l.template])))
+      .digest('hex')
+      .slice(0, 16);
+    return new CommandHubBookView(version, fit);
   }
 
   /** 줄이 있는 명령(지금 판의 틀과 함께)과 아직 줄이 없는 첫 책. 이름 차례 */

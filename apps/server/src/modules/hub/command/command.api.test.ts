@@ -266,4 +266,31 @@ describe('명령 책 (hub_commands · hub_command_run · hub_command_save)', () 
     assert.match(broken.body.note, /모양/);
     assert.equal((await tool(server, 'hub_command_take', {})).body.item, null);
   });
+
+  test('허브에는 그 손 · OS에 맞는 책을 내려보내고, 같은 판이면 다시 보내지 않으며, 책이 바뀌면 다시 보낸다', async () => {
+    const first = (await hub.next('commands')).data as Json;
+    assert.match(first.version, /^[0-9a-f]{16}$/);
+    const names = (first.commands as Json[]).map((c) => c.name);
+    assert.ok(names.includes('folder_list'));
+    assert.ok((first.commands as Json[]).every((c) => c.template && c.revision >= 1));
+    // 앞의 시험에서 새 판을 남겼다: 붙어 있는 허브에 바뀐 책이 다시 갔다
+    const pushed = (await hub.next('commands')).data as Json;
+    assert.notEqual(pushed.version, first.version);
+
+    const token = await TestHub.device(api, owner, 'command 파일만');
+    const files = await TestHub.ready(api, token, { hands: ['files'], os: 'windows' });
+    const book = (await files.next('commands')).data as Json;
+    assert.ok((book.commands as Json[]).length > 0);
+    assert.ok((book.commands as Json[]).every((c) => c.hands.every((h: string) => h === 'files')));
+    files.close();
+    await files.closed();
+
+    const again = await TestHub.ready(api, token, {
+      hands: ['files'],
+      os: 'windows',
+      commandsVersion: book.version,
+    });
+    await assert.rejects(again.next('commands', 500));
+    again.close();
+  });
 });

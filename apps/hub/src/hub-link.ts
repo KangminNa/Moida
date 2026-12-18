@@ -1,4 +1,5 @@
 import { ActingLock } from './acting-lock';
+import type { BookCommand, CommandBook } from './command-book';
 import type { Confirm, Hands } from './hands';
 import { LoginError } from './hub-login';
 import type { L2 } from './l2';
@@ -10,7 +11,7 @@ import { ScriptRun } from './script-run';
 import type { ShellProcs } from './shell/shell-procs';
 
 // 서버와의 연결 하나 (docs/허브.md 4장). wss://<서버>/api/hub에 기기 토큰으로 붙어 hello를 보내고,
-// grants · script · reply · stop을 받아 ScriptRun에 넘긴다. 끊기면 1 · 2 · 4 … 30초 간격으로 다시 붙는다.
+// grants · script · reply · stop · commands(명령 책, T8c)를 받아 ScriptRun에 넘긴다. 끊기면 1 · 2 · 4 … 30초 간격으로 다시 붙는다.
 // 스크립트는 id마다 한 번만 돈다 (다시 붙으면 서버가 끝나지 않은 것을 다시 보낸다)
 
 /** 웹소켓의 필요한 부분 (Node 22의 전역 WebSocket, 시험은 가짜) */
@@ -48,6 +49,8 @@ export interface HubLinkOptions {
   readonly onL2Answer?: (re: string, body: Readonly<Record<string, unknown>>) => void;
   /** 오래 도는 명령 (H3b): 목록은 state.procs로, 서버의 proc.stop으로 끈다 */
   readonly procs?: ShellProcs;
+  /** 명령 책 (T8c): hello에 판을 싣고, 서버의 commands로 바꾼다 */
+  readonly book?: CommandBook;
 }
 
 export interface HubStatus {
@@ -120,6 +123,7 @@ export class HubLink {
         ...this.options.identity,
         hands: this.options.hands.names,
         l2: { ready: this.options.l2.ready, model: this.options.l2.model },
+        ...(this.options.book?.version ? { commandsVersion: this.options.book.version } : {}),
       });
     });
     socket.addEventListener('message', (event) => this.receive(event.data));
@@ -234,6 +238,9 @@ export class HubLink {
           this.procsChanged();
         }
         break;
+      case 'commands':
+        this.options.book?.put(d.version as string, d.commands as BookCommand[]);
+        return;
       case 'l2.answer':
         this.options.onL2Answer?.(d.re as string, d);
         return;

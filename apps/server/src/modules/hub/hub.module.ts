@@ -65,6 +65,7 @@ export class HubModule implements OnModuleInit {
     private readonly query: HubQuery,
     private readonly workers: CoreWorkers,
     private readonly commandEnd: CommandEndHandler,
+    private readonly commands: CommandQuery,
   ) {}
 
   onModuleInit(): void {
@@ -83,6 +84,7 @@ export class HubModule implements OnModuleInit {
       scripts: this.scripts,
       links: this.links,
       l2: this.l2,
+      commands: this.commands,
     };
     this.sockets.channel(HubModule.PATH, 'bearer', async (link) => {
       Hub.deviceOf(link.actor);
