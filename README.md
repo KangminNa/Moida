@@ -50,9 +50,9 @@
 
 | 컴퓨터 | 받을 파일 |
 |---|---|
-| Windows | `Moida Hub_<버전>_x64-setup.exe` |
-| Mac (M1 이후, Apple 실리콘) | `Moida Hub_<버전>_aarch64.dmg` |
-| Mac (Intel) | `Moida Hub_<버전>_x64.dmg` |
+| Windows | `Moida.Hub_<버전>_x64-setup.exe` |
+| Mac (M1 이후, Apple 실리콘) | `Moida.Hub_<버전>_aarch64.dmg` |
+| Mac (Intel) | `Moida.Hub_<버전>_x64.dmg` |
 | Linux | `.deb` 또는 `.AppImage` |
 
 1. 설치하면 작업 표시줄(Mac은 메뉴 막대)에 **O.D** 아이콘이 생깁니다.
