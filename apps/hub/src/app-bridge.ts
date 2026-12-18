@@ -52,6 +52,8 @@ export interface AppCommands {
   ask(text: string): void;
   /** 새 대화로 시작 (T7) */
   askNew(): void;
+  /** 웹 콘솔을 로그인한 채로 열 주소를 만들어 달라 (5f). 답은 consoleAt */
+  console(): void;
 }
 
 /** 이 컴퓨터의 준비 (T4): 브라우저를 찾았나 · 데스크톱 손가락이 있나 · 빠른 모델은 어디서 (이 컴퓨터 · 서버 · 없음) */
@@ -119,6 +121,11 @@ export class AppBridge implements Confirm {
       hands: s.hands.map((hand) => ({ hand, on: on(hand) })),
     });
     this.post({ type: 'grants', grants: s.grants.map((g) => ({ ...g })) });
+  }
+
+  /** 웹 콘솔을 열 주소 (5f): 1회용 입장권이 든 주소라 기억하지 않고 한 번만 보낸다 */
+  consoleAt(url: string): void {
+    this.send({ type: 'console', url });
   }
 
   /** 로그인 상태 (H1b). site는 붙은 서버, error는 막 실패한 까닭 한 줄 */
@@ -245,6 +252,7 @@ export class AppBridge implements Confirm {
     const text = str('text');
     if (msg.type === 'ask' && text) commands.ask(text);
     if (msg.type === 'askNew') commands.askNew();
+    if (msg.type === 'console') commands.console();
   }
 
   private settle(id: string, ok: ConfirmAnswer): void {

@@ -42,6 +42,15 @@ test('컴퓨터로 묶기: 서버 → 허브 → 없는 컴퓨터', () => {
   );
 });
 
+test('앱에서 연 이 컴퓨터(?pc=)는 맨 위로', () => {
+  const pc = hubs[0]?.id ?? '';
+  assert.deepEqual(
+    railGroups(list, 'pc', hubs, pc).map((g) => g.name),
+    ['회사 PC', '서버', '없는 컴퓨터'],
+  );
+  assert.deepEqual(railGroups(list, 'pc', hubs, 'nope').map((g) => g.name)[0], '서버');
+});
+
 test('찾기: 이름으로 거르고 빈 글은 그대로', () => {
   assert.deepEqual(
     railFind(list, ' 맛집 ').map((c) => c.id),

@@ -39,6 +39,7 @@ export function securityAlert(kind: string): boolean {
 const METHODS: Readonly<Record<string, string>> = {
   password: '비밀번호',
   install: '설치',
+  hub: '허브 앱',
   ended: '하나',
   others: '다른 곳 모두',
   web: '화면에서',

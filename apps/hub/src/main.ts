@@ -7,6 +7,7 @@ import { AppBridge, type AppCommands, type HubReady } from './app-bridge';
 import { AppPreview } from './app-preview';
 import { HubTalk } from './ask/hub-talk';
 import { CommandBook } from './command-book';
+import { ConsoleEntry } from './console-entry';
 import { DeskProcess } from './desktop/desk-client';
 import { DeskPermit } from './desktop/desk-permit';
 import { DesktopHand } from './desktop/desktop-hand';
@@ -95,6 +96,13 @@ function run(preview: boolean): void {
     () => token !== null,
     (view) => bridge.talk(view),
   );
+  // 앱에서 웹 콘솔을 로그인한 채로 (5f): 입장권 주소를 만들어 앱 창에
+  let hubId: string | null = null;
+  const entry = new ConsoleEntry(
+    () => server,
+    () => (token ? token() : Promise.reject(new Error('로그인 전이에요'))),
+    () => hubId,
+  );
   const shell = new ShellHand();
   // 데스크톱 손가락: Windows(H4a) · macOS(H4b)
   const deskPath =
@@ -108,7 +116,7 @@ function run(preview: boolean): void {
   ]);
   const bridge = new AppBridge({
     thumb: () => hands.thumb(),
-    web: (hubId) => `${(server ?? '').replace(/\/+$/, '')}/admin/hubs?hub=${hubId}`,
+    web: (id) => `${(server ?? '').replace(/\/+$/, '')}/admin?pc=${id}`,
   });
   const board = new RunBoard({
     thumb: () => hands.thumb(),
@@ -171,6 +179,7 @@ function run(preview: boolean): void {
       l2,
       confirm: bridge,
       onStatus: (status) => {
+        hubId = status.hubId;
         bridge.status(status);
         ready();
       },
@@ -233,6 +242,11 @@ function run(preview: boolean): void {
     sessionsImport: () => void sessions.run().catch(() => sessions.scan()),
     ask: (text) => void talk.send(text),
     askNew: () => talk.reset(),
+    console: () => {
+      void entry.url().then((url) => {
+        if (url) bridge.consoleAt(url);
+      });
+    },
   };
   if (preview) {
     const app = new AppPreview(bridge, commands);

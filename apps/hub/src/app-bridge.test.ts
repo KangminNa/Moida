@@ -41,6 +41,7 @@ function commands(log: string[]): AppCommands {
     sessionsImport: () => log.push('sessionsImport'),
     ask: (text) => log.push(`ask:${text}`),
     askNew: () => log.push('askNew'),
+    console: () => log.push('console'),
   };
 }
 
@@ -101,6 +102,7 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
   bridge.receive('{"type":"ask","text":""}', c);
   bridge.receive('{"type":"ask"}', c);
   bridge.receive('{"type":"askNew"}', c);
+  bridge.receive('{"type":"console"}', c);
   assert.deepEqual(log, [
     'login:https://moida.test',
     'logout',
@@ -111,6 +113,7 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
     'sessionsImport',
     'ask:이 폴더 정리해줘',
     'askNew',
+    'console',
   ]);
 
   bridge.login('needed', null, `실패 ${'x'.repeat(400)}`);

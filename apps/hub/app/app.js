@@ -141,6 +141,8 @@ function take(line) {
   if (msg.type === 'ready') state.ready = msg;
   if (msg.type === 'talk') state.talk = msg;
   if (msg.type === 'commands') state.commands = Array.isArray(msg.items) ? msg.items : [];
+  // 콘솔 입장권 주소 (5f): 앱 껍데기에서는 Rust가 콘솔 창으로 열고, 개발 화면에서만 여기서 새 탭으로
+  if (msg.type === 'console' && !window.__TAURI__?.core) openUrl(msg.url);
   render();
 }
 
@@ -151,11 +153,14 @@ function openUrl(url) {
   if (tauri?.core) tauri.core.invoke('hub_open', { url });
   else window.open(url, '_blank', 'noopener');
 }
-/** 이 컴퓨터의 웹 콘솔 화면: 앱 껍데기에서는 앱 안의 콘솔 창(T4), 개발 화면에서는 새 탭 */
+/**
+ * 이 컴퓨터의 웹 콘솔 화면: 앱 껍데기에서는 앱 안의 콘솔 창(T4), 개발 화면에서는 새 탭.
+ * 둘 다 core가 1회용 입장권 주소를 만들어 로그인한 채로 연다 (5f)
+ */
 function openWeb() {
   const tauri = window.__TAURI__;
   if (tauri?.core && state.status?.web) tauri.core.invoke('hub_console');
-  else openUrl(state.status?.web);
+  else if (state.status?.web) send({ type: 'console' });
 }
 
 /** 로그인 칸 (H1b): 서버 주소를 넣으면 core가 시스템 브라우저로 승인을 받는다 */
