@@ -159,7 +159,7 @@
     }
   },
   "hub_act": {
-    "description": "데스크톱 손으로 몇 단계(3개까지)만 하고 바뀐 화면을 돌려받는다. 한 번에 다 하지 말고 hub_look → 생각 → hub_act → 돌아온 화면을 보고 다음 hub_act를 되풀이한다. why는 이 단계를 왜 하는지 한 줄이고 그 컴퓨터의 작업 중 표시와 웹의 단계 줄에 그대로 보인다. 커서는 누를 자리로 천천히 움직이고 그 옆에 why가 따라다닌다. 단계는 hub_run의 desktop 동작(open · window{id, app} · desktop · tree · read · press · type · select · key · scroll)이다. 대상 ref는 같은 hub_act 안에서 tree를 먼저 읽어야 듣는다(아니면 role · name으로). 끝에 화면을 다시 본다: look=screen(화면 전체, apps를 비워야 한다) · window(지금 창, apps를 적으면 기본) · none. 확인 · 거절 · human_input · 실패 code는 hub_run과 같고, 막히면 화면을 다시 보고 다른 길을 고른다. 같은 request_id로 다시 보내면 처음 결과를 돌려준다.",
+    "description": "데스크톱 손으로 몇 단계(3개까지)만 하고 바뀐 화면을 돌려받는다. 한 번에 다 하지 말고 hub_look → 생각 → hub_act → 돌아온 화면을 보고 다음 hub_act를 되풀이한다. why는 이 단계를 왜 하는지 한 줄이고 그 컴퓨터의 작업 중 표시와 웹의 단계 줄에 그대로 보인다. 커서는 누를 자리로 천천히 움직이고 그 옆에 why가 따라다닌다. 단계는 hub_run의 desktop 동작(open · window{id, app} · desktop · tree · read · press · type · select · key · scroll)이다. 대상 ref는 같은 hub_act 안에서 tree를 먼저 읽어야 듣는다(아니면 role · name으로). 끝에 화면을 다시 본다: look=screen(화면 전체, apps를 비워야 한다) · window(지금 창, apps를 적으면 기본) · none. 확인 · 거절 · human_input · 실패 code는 hub_run과 같다. 단계가 막히면 묻지 않고 바로 failed로 끝나며 summary에 code와 까닭(not_found면 비슷한 요소)이 있다. 한두 번 막혔다고 그만두지 않는다: hub_look으로 다시 보고, 비슷한 이름 · 굴리기(scroll) · 메뉴 펼치기 · 다른 창 · 다른 데스크톱 · apps{q} · 앱 안의 검색 칸 · 단축키처럼 서로 다른 길을 적어도 세 가지 해 본 뒤에야 관리자에게 무엇을 해 봤는지와 함께 알린다. 같은 request_id로 다시 보내면 처음 결과를 돌려준다.",
     "input": {
       "hub_id": "hub_list가 준 허브 id. 비우면 대화가 고른 컴퓨터",
       "request_id": "요청마다 새로 만드는 값",

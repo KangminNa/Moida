@@ -244,6 +244,30 @@ test('press: 이름으로 찾아 invoke, 위험한 이름은 묻고 거절이면
   assert.equal(code(await run('press', { text: '닫기' }).catch((e) => e)), 'not_found');
 });
 
+test('press: 이름으로 찾는 대상이 늦게 그려지면 잠깐 다시 읽고, 끝내 없으면 비슷한 것을 적는다', async () => {
+  const { desk, run } = setup();
+  await run('open', { app: 'notepad' });
+  const late = {
+    ...desk.nodes[0],
+    ref: 'd9',
+    role: 'button',
+    name: '보내기',
+  } as (typeof desk.nodes)[0];
+  const call = desk.call.bind(desk);
+  desk.call = async (op, args) => {
+    if (op === 'tree' && desk.did('tree').length === 2) desk.nodes.push(late);
+    return call(op, args);
+  };
+  await run('press', { role: 'button', name: '보내기' }, ctx(true));
+  assert.equal(desk.did('act').at(-1)?.ref, 'd9');
+
+  const error = await run('press', { role: 'button', name: '닫기 단추' }).catch((e: Error) => e);
+  assert.equal(code(error), 'not_found');
+  assert.match(String((error as Error).message), /비슷한 것: .*button "닫기"/);
+  const none = await run('press', { text: '없는것' }).catch((e: Error) => e);
+  assert.match(String((none as Error).message), /비슷한 것도 없어요/);
+});
+
 test('press: ref가 그 사이 바뀌면 stale_target', async () => {
   const { desk, run } = setup();
   await run('open', { app: 'notepad' });

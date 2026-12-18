@@ -50,7 +50,7 @@ export class DesktopHand implements HandDriver {
     this.watch = new DeskWatch(desk);
     this.overview = new DeskOverview(desk);
     this.browser = new DeskBrowser(desk);
-    this.target = new DeskTarget(desk);
+    this.target = new DeskTarget(desk, wait);
     this.effect = new DeskEffect(desk, this.target, wait);
     const tree = this.target.tree;
     const here = () => this.current?.app ?? null;

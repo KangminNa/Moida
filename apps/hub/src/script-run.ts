@@ -166,6 +166,10 @@ export class ScriptRun {
         throw new RunEnd('failed', '그 컴퓨터에서 확인하지 않았어요 (자리에 없었어요)');
       if (error.code === 'out_of_scope' || error.code === 'no_grant' || error.code === 'no_hand')
         throw new RunEnd('failed', `권한이 없어요: ${error.message}`);
+      // l2_turns 0 (hub_look · hub_act): Moda가 화면을 보며 직접 끌고 가는 짧은 스크립트라 묻지 않고 바로 끝낸다.
+      // 물은 채로 두면 허브가 그 스크립트에 묶여 Moda의 다음 hub_look이 줄에 선다
+      if (this.script.limits.l2_turns === 0)
+        throw new RunEnd('failed', `${error.code}: ${error.message}`);
       await this.escalate(i, error.message);
     }
   }
@@ -175,17 +179,19 @@ export class ScriptRun {
     if (this.dryRun) return this.rehearse(step);
     const tries = this.script.limits.retries + 1;
     let failed = `${step.hand}.${step.verb} 뒤 기대(${JSON.stringify(step.expect)})가 맞지 않아요`;
+    let code: StepFail['code'] = 'expect';
     for (let t = 0; t < tries; t++) {
       try {
         await this.act(step, t > 0);
       } catch (error) {
         if (!(error instanceof StepFail) || !RETRY.has(error.code)) throw error;
         failed = `${step.hand}.${step.verb}: ${error.code} ${error.message}`;
+        code = error.code;
         continue;
       }
       if (!step.expect || (await this.matches(step.expect))) return;
     }
-    if (!this.deps.l2.ready) throw new StepFail('expect', failed);
+    if (!this.deps.l2.ready || this.script.limits.l2_turns === 0) throw new StepFail(code, failed);
     await this.intent(i, failed, step.expect);
   }
 

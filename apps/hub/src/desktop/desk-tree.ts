@@ -99,6 +99,25 @@ export class DeskTree {
       .slice(0, max);
   }
 
+  /** 찾지 못했을 때 Moda · L2가 고를 수 있게 비슷한 요소를 몇 개 적는다 (이름의 낱말이 겹치거나 같은 역할) */
+  private near(args: Args): string {
+    const asked = String(args.name ?? args.text ?? '').toLowerCase();
+    const words = asked.split(/\s+/).filter((w) => w.length >= 2);
+    const like = (n: DeskNode) => {
+      const name = n.name.toLowerCase();
+      if (name === '') return false;
+      if (words.some((w) => name.includes(w))) return true;
+      return name.length >= 2 && asked.includes(name);
+    };
+    const picks = this.nodes.filter(like);
+    const role = typeof args.role === 'string' ? args.role : null;
+    const same = role === null ? [] : this.nodes.filter((n) => n.role === role && n.name !== '');
+    const shown = [...new Set([...picks, ...same])].slice(0, 8);
+    if (shown.length === 0)
+      return '. 비슷한 것도 없어요: 다른 창 · 데스크톱이거나 굴려야 보일 수 있어요';
+    return `. 비슷한 것: ${shown.map((n) => `${n.role} "${n.name.slice(0, 40)}"`).join(', ')}`;
+  }
+
   /** 대상 → 요소 하나. 없으면 not_found, 여럿이면 ambiguous */
   find(args: Args): DeskNode {
     if (typeof args.ref === 'string') {
@@ -125,7 +144,8 @@ export class DeskTree {
       );
     }
     const what = JSON.stringify({ role: args.role, name: args.name, text: args.text });
-    if (found.length === 0) throw new HandError('not_found', `찾지 못했어요: ${what}`);
+    if (found.length === 0)
+      throw new HandError('not_found', `찾지 못했어요: ${what}${this.near(args)}`);
     if (typeof args.nth === 'number') {
       const one = found[args.nth];
       if (!one)

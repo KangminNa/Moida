@@ -74,7 +74,7 @@ const script = (id = SCRIPT) => ({
     goal: '없는 손',
     scope: { hands: ['browser'] },
     steps: [{ kind: 'exact', hand: 'browser', verb: 'open' }],
-    limits: { seconds: 5, retries: 0, l2_turns: 0 },
+    limits: { seconds: 5, retries: 0, l2_turns: 1 },
   },
 });
 
