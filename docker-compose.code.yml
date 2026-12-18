@@ -5,13 +5,11 @@
 # 브라우저 작업을 받거나, 서버 러너가 칸으로 붙어 셸 있는 일을 받지 못하게. 칸마다 기기 하나("코드 러너 <칸>")다.
 # 칸을 늘리려면 code-runner-N을 하나 더 적는다 (칸 번호는 1~99, 서비스마다 달라야 한다).
 
+# 이미지는 code-runner-1만 빌드하고 나머지 칸은 그 이미지를 쓴다 (pull_policy: never). 칸마다 빌드하면 같은 이름으로
+# 동시에 내보내다 "already exists"로 깨진다 (2026-12-18)
 x-code-runner: &code-runner
-  build:
-    context: .
-    target: code-runner
-    args:
-      MOIDA_RUNNER_BUILD: ${MOIDA_RUNNER_BUILD:-${CAIRN_RUNNER_BUILD:-unknown}}   # 실행 기록에 남는 러너 빌드
   image: moida-code-runner:${MOIDA_IMAGE_TAG:-${CAIRN_IMAGE_TAG:-dev}}
+  pull_policy: never
   restart: unless-stopped
   logging: { driver: json-file, options: { max-size: 10m, max-file: "3" } }
   init: true                # AI CLI가 남긴 손자 프로세스를 거둔다
@@ -52,6 +50,11 @@ x-code-runner-env: &code-runner-env
 services:
   code-runner-1:
     <<: *code-runner
+    build:
+      context: .
+      target: code-runner
+      args:
+        MOIDA_RUNNER_BUILD: ${MOIDA_RUNNER_BUILD:-${CAIRN_RUNNER_BUILD:-unknown}}   # 실행 기록에 남는 러너 빌드
     environment:
       <<: *code-runner-env
       MOIDA_RUNNER_SLOT: "1"
