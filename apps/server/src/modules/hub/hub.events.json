@@ -1,0 +1,7 @@
+{
+  "topics": {
+    "hub.script.ended": {
+      "fields": ["scriptId", "hubId", "status", "taskId", "command", "revision"]
+    }
+  }
+}

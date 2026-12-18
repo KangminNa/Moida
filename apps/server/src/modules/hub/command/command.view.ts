@@ -1,4 +1,10 @@
-import type { CommandRevisionRow, CommandRow } from '../hub.tables';
+import type {
+  CommandFeedbackRow,
+  CommandRevisionRow,
+  CommandRow,
+  ScriptEventRow,
+  ScriptRow,
+} from '../hub.tables';
 
 // 명령 책의 읽기 모양 (T8 2026-12-18). Moda(hub_commands) · 관리자 화면 · 허브에 보내는 책이 같은 줄을 쓴다.
 // 첫 책의 명령은 쓰이기 전까지 줄이 없어 id가 빈 글자다 (밖에는 null)
@@ -85,5 +91,49 @@ export class CommandSavedView {
 
   toJSON() {
     return { command: this.command, revision: this.revision, adopted: this.adopted };
+  }
+}
+
+/** 큐에서 꺼낸 것 하나 (서버 러너의 hub_command_take). ask는 모델에 그대로 넘기는 JSON 글 */
+export class CommandTidyView {
+  constructor(
+    private readonly item: Readonly<CommandFeedbackRow> | null,
+    private readonly script: Readonly<ScriptRow> | null,
+    private readonly events: readonly Readonly<ScriptEventRow>[],
+    /** recovered: 실패한 그 명령 (틀까지) */
+    private readonly command: CommandView | null,
+    /** 이미 있는 명령의 이름 · 한 줄 (같은 것을 또 만들지 않게) */
+    private readonly book: readonly { name: string; summary: string }[],
+  ) {}
+
+  toJSON() {
+    const item = this.item;
+    const script = this.script;
+    if (!item || !script) return { item: null };
+    const ask = {
+      kind: item.kind,
+      script: {
+        goal: script.goal,
+        plan: script.script,
+        summary: script.result_summary,
+        events: this.events.map((e) => ({ kind: e.kind, data: e.data })),
+      },
+      command: this.command,
+      book: this.book,
+    };
+    return { item: { id: item.id, kind: item.kind, ask: JSON.stringify(ask) } };
+  }
+}
+
+/** 큐의 답을 받은 뒤: done(남김) · skipped(남기지 않음 · 규칙에 막힘) */
+export class CommandTidyAnswerView {
+  constructor(
+    private readonly state: 'done' | 'skipped',
+    private readonly note: string,
+    private readonly saved: { name: string; revision: number } | null,
+  ) {}
+
+  toJSON() {
+    return { state: this.state, note: this.note, command: this.saved };
   }
 }

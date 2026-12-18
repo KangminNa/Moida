@@ -1,4 +1,4 @@
-import { BaseEntity, RuleViolation, TableEntity } from '../../platform';
+import { BaseEntity, DomainEvent, RuleViolation, TableEntity } from '../../platform';
 import type { ScriptEventKind, ScriptNew, ScriptRow, ScriptStatus } from '../hub.tables';
 
 /** 아직 쓰지 않은 사건 한 줄 (저장소가 seq를 붙여 넣는다) */
@@ -135,6 +135,18 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
   }
 
   private end(status: ScriptStatus, summary: string | null, now: Date): void {
+    // 명령 책의 피드백 (T8b): 미리 보기 빼고 끝날 때마다. 받는 쪽은 hub의 CommandEndHandler
+    if (!this.row.dry_run)
+      this.record(
+        new DomainEvent('hub.script.ended', 1, this.row.space_id, {
+          scriptId: this.id,
+          hubId: this.row.hub_id,
+          status,
+          taskId: this.row.task_id,
+          command: this.row.command_name,
+          revision: this.row.command_revision,
+        }),
+      );
     this.put('status', status);
     this.put('result_summary', summary === null ? null : summary.slice(0, Script.SUMMARY_MAX));
     this.put('escalation', null);

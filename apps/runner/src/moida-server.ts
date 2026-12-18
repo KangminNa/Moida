@@ -2,6 +2,7 @@ import { AiLogin } from './ai-login';
 import { ApprovedClick, BrowseJob } from './browse-job';
 import type { AskedApproval } from './browse-login';
 import type { HeldButton, PressResult } from './browser-page';
+import { HubCommandCalls } from './hub-command-calls';
 import { HubL2Calls } from './hub-l2-calls';
 import { Job } from './job';
 import type { Json } from './json';
@@ -60,6 +61,8 @@ export class MoidaServer {
   readonly tabs: TabCalls;
   /** 서버의 빠른 모델 (T2, 서버 러너만) */
   readonly hubL2: HubL2Calls;
+  /** 명령 책의 큐 (T8b, 서버 러너만) */
+  readonly hubCommands: HubCommandCalls;
 
   constructor(private readonly mcp: McpClient) {
     this.siteTools = new SiteToolCalls(mcp);
@@ -68,6 +71,7 @@ export class MoidaServer {
     this.origins = new OriginCalls(mcp);
     this.tabs = new TabCalls(mcp);
     this.hubL2 = new HubL2Calls(mcp);
+    this.hubCommands = new HubCommandCalls(mcp);
   }
 
   /** 일을 limit개까지 빌린다. 없으면 waitSeconds까지 기다린다. 서버는 이 러너가 할 수 있는 일만 준다 */

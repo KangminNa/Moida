@@ -1,12 +1,19 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseQuery, NotFound, RuleViolation } from '../../platform';
-import type { CommandRevisionRow, CommandRow } from '../hub.tables';
+import type {
+  CommandFeedbackRow,
+  CommandRevisionRow,
+  CommandRow,
+  ScriptEventRow,
+  ScriptRow,
+} from '../hub.tables';
 import { Command } from './command';
 import type { CommandFindInput } from './command.input';
 import {
   CommandBookView,
   type CommandLine,
   CommandRevisionsView,
+  CommandTidyView,
   CommandView,
 } from './command.view';
 import type { CommandParam } from './command-template.policy';
@@ -68,6 +75,31 @@ export class CommandQuery extends BaseQuery {
     const revisions = await this.sql<CommandRevisionRow[]>`
       SELECT * FROM hub.command_revisions WHERE command_id = ${commandId} ORDER BY revision DESC`;
     return new CommandRevisionsView(new CommandView(line, true), revisions);
+  }
+
+  /** 꺼낸 피드백 하나를 모델에 줄 모양으로 (스크립트 계획 · 마지막 사건 30개 · 실패한 명령 · 책의 이름들) */
+  async tidyOf(actor: Actor, feedbackId: string | null): Promise<CommandTidyView> {
+    const spaceId = actor.requireSpace();
+    const [item] =
+      feedbackId === null
+        ? []
+        : await this.sql<CommandFeedbackRow[]>`
+          SELECT * FROM hub.command_feedback WHERE id = ${feedbackId} AND space_id = ${spaceId}`;
+    if (!item) return new CommandTidyView(null, null, [], null, []);
+    const [script] = await this.sql<ScriptRow[]>`
+      SELECT * FROM hub.scripts WHERE id = ${item.script_id} AND space_id = ${spaceId}`;
+    const events = await this.sql<ScriptEventRow[]>`
+      SELECT * FROM (SELECT * FROM hub.script_events WHERE script_id = ${item.script_id}
+        ORDER BY seq DESC LIMIT 30) e ORDER BY seq`;
+    const lines = await this.linesOf(spaceId);
+    const failed = lines.find((l) => l.id !== '' && l.id === item.command_id);
+    return new CommandTidyView(
+      item,
+      script ?? null,
+      events,
+      failed ? new CommandView(failed, true) : null,
+      lines.filter((l) => !l.disabled).map((l) => ({ name: l.name, summary: l.summary })),
+    );
   }
 
   /** 줄이 있는 명령(지금 판의 틀과 함께)과 아직 줄이 없는 첫 책. 이름 차례 */

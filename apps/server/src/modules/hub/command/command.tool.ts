@@ -7,7 +7,13 @@ import { ScriptPlanInput } from '../script/script-plan.input';
 import { CommandFindInput, CommandRunInput, CommandSaveInput } from './command.input';
 import { CommandQuery } from './command.query';
 import { CommandService } from './command.service';
-import type { CommandBookView, CommandSavedView } from './command.view';
+import type {
+  CommandBookView,
+  CommandSavedView,
+  CommandTidyAnswerView,
+  CommandTidyView,
+} from './command.view';
+import { CommandTakeInput, CommandTidyAnswerInput } from './command-tidy.input';
 
 // 명령 책 도구 (T8 2026-12-18, docs/허브.md 5e장). Moda(작업 토큰)만. 설명 · 칸 설명은 hub.tools.ko.json
 
@@ -110,5 +116,47 @@ export class HubCommandSaveTool extends BaseTool {
 
   handle(actor: Actor, raw: unknown): Promise<CommandSavedView> {
     return this.service.save(actor, CommandSaveInput.fromTool(raw));
+  }
+}
+
+/** hub_command_take: 서버 러너가 명령 큐에서 하나를 꺼낸다 (T8b) */
+@Injectable()
+export class HubCommandTakeTool extends BaseTool {
+  readonly name = 'hub_command_take';
+  readonly scope = Actor.RUN;
+  readonly readOnly = false;
+  readonly inputSchema = { properties: {} };
+
+  constructor(private readonly service: CommandService) {
+    super();
+  }
+
+  handle(actor: Actor, raw: unknown): Promise<CommandTidyView> {
+    return this.service.take(actor, CommandTakeInput.fromTool(raw));
+  }
+}
+
+/** hub_command_tidy_answer: 꺼낸 것의 답 (모델의 글 그대로) */
+@Injectable()
+export class HubCommandTidyAnswerTool extends BaseTool {
+  readonly name = 'hub_command_tidy_answer';
+  readonly scope = Actor.RUN;
+  readonly readOnly = false;
+  override readonly idempotent = true;
+  readonly inputSchema = {
+    properties: {
+      id: { type: 'string', format: 'uuid' },
+      text: { type: 'string', maxLength: CommandTidyAnswerInput.TEXT_MAX },
+      error: { type: 'string', maxLength: 300 },
+    },
+    required: ['id'],
+  };
+
+  constructor(private readonly service: CommandService) {
+    super();
+  }
+
+  handle(actor: Actor, raw: unknown): Promise<CommandTidyAnswerView> {
+    return this.service.tidyAnswer(actor, CommandTidyAnswerInput.fromTool(raw));
   }
 }

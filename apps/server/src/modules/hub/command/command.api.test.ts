@@ -3,6 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
 import { TestHub } from '../../../testing/hub-app';
+import { Database } from '../../platform';
+import { OutboxWorker } from '../../platform/worker/outbox-worker';
 
 // 명령 책 (T8 2026-12-18, docs/허브.md 5e장): Moda(작업 토큰)가 hub_commands로 찾고 hub_command_run으로 부르면
 // 서버가 지금 판의 틀을 펼쳐 hub_run과 같은 길로 맡긴다. hub_command_save는 끝까지 해낸 스크립트를 근거로 새 명령 · 새 판을 남긴다
@@ -179,5 +181,89 @@ describe('명령 책 (hub_commands · hub_command_run · hub_command_save)', () 
     const again = await runAndEnd('folder_two', { folder: '/home/me' }, 'done');
     assert.deepEqual(again.command, { name: 'folder_two', revision: 1 });
     assert.deepEqual(again.sent.script.steps[0].args, { path: '/home/me', depth: 2 });
+  });
+
+  test('끝난 스크립트는 세고, 명령이 실패한 뒤 해낸 것은 큐로 가서 서버 러너가 새 판으로 남긴다', async () => {
+    const drain = async () => {
+      const worker = api.service(OutboxWorker);
+      for (let i = 0; i < 200 && (await worker.tick()) > 0; i++);
+    };
+    await runAndEnd('folder_list', { path: '/home/me/x' }, 'failed');
+    const byHand = async () => {
+      const ran = await tool(runToken, 'hub_run', {
+        hub_id: hubId,
+        request_id: randomUUID(),
+        wait_seconds: 0,
+        script: {
+          goal: '폴더 보기',
+          scope: { hands: ['files'], folders: ['/home/me'] },
+          steps: [
+            { kind: 'exact', hand: 'files', verb: 'list', args: { path: '/home/me/x', depth: 1 } },
+          ],
+        },
+      });
+      assert.ok(ran.ok, ran.body.text);
+      await hub.next('script');
+      hub.send('event', { scriptId: ran.body.id, kind: 'script.end', data: { status: 'done' } });
+      await tool(runToken, 'hub_status', { script_id: ran.body.id, wait_seconds: 5 });
+      return String(ran.body.id);
+    };
+    await byHand();
+    await byHand();
+    await drain();
+    await drain();
+    assert.equal(await api.unprocessed('hub.script.ended'), 0);
+    const counted = await tool(runToken, 'hub_commands', { name: 'folder_list' });
+    assert.ok(counted.body.commands[0].uses >= 3);
+    assert.ok(counted.body.commands[0].fails >= 2);
+
+    const server = (await api.browserRunner(owner, 'command-server')).token;
+    assert.equal((await tool(runToken, 'hub_command_take', {})).ok, false);
+    assert.equal((await tool(server, 'hub_command_take', {})).body.item, null, '쌓이고 1분 전');
+    await api.service(Database).sql`
+      UPDATE hub.command_feedback SET created_at = now() - interval '2 minutes'`;
+    console.log(
+      'DBG',
+      JSON.stringify(
+        await api.service(Database)
+          .sql`SELECT f.kind, f.state, s.task_id, s.command_name, s.status FROM hub.command_feedback f JOIN hub.scripts s ON s.id=f.script_id ORDER BY f.id`,
+      ),
+    );
+    const taken = await tool(server, 'hub_command_take', {});
+    assert.ok(taken.ok, taken.body.text);
+    assert.equal(taken.body.item.kind, 'recovered');
+    const ask = JSON.parse(taken.body.item.ask);
+    assert.equal(ask.command.name, 'folder_list');
+    assert.equal(ask.script.goal, '폴더 보기');
+    assert.ok((ask.book as Json[]).some((b) => b.name === 'folder_two'));
+    assert.equal((await tool(server, 'hub_command_take', {})).body.item, null, '하나씩');
+    const answer = (id: string, text: string) =>
+      tool(server, 'hub_command_tidy_answer', { id, text });
+    const saved = await answer(
+      taken.body.item.id,
+      `답: ${JSON.stringify({
+        action: 'save',
+        note: '깊이 1로 고침',
+        name: 'folder_list',
+        summary: '폴더 안 보기',
+        params: [{ name: 'path', summary: '폴더' }],
+        template: {
+          scope: { hands: ['files'], folders: ['{path}'] },
+          steps: [
+            { kind: 'exact', hand: 'files', verb: 'list', args: { path: '{path}', depth: 1 } },
+          ],
+        },
+      })}`,
+    );
+    assert.ok(saved.ok, saved.body.text);
+    assert.deepEqual([saved.body.state, saved.body.command.name], ['done', 'folder_list']);
+    const again = await answer(taken.body.item.id, '{"action":"skip"}');
+    assert.match(again.body.text, /not_working/);
+    const next = await tool(server, 'hub_command_take', {});
+    assert.equal(JSON.parse(next.body.item.ask).kind, 'recovered');
+    const broken = await answer(next.body.item.id, '모르겠어요');
+    assert.equal(broken.body.state, 'skipped');
+    assert.match(broken.body.note, /모양/);
+    assert.equal((await tool(server, 'hub_command_take', {})).body.item, null);
   });
 });

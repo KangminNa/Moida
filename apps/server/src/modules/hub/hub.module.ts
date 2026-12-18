@@ -1,14 +1,16 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { DriveModule } from '../drive';
-import { BlobStore, HubDevices, SocketGate } from '../platform';
+import { BlobStore, CoreWorkers, EventCatalog, HubDevices, SocketGate } from '../platform';
 import { CommandQuery } from './command/command.query';
 import { CommandService } from './command/command.service';
+import { CommandEndHandler } from './command/command-end.handler';
 import { Hub } from './computer/hub';
 import { HubController } from './computer/hub.api';
 import { HubQuery } from './computer/hub.query';
 import { HubService } from './computer/hub.service';
 import { HubGrantController } from './grant/hub-grant.api';
 import { HubGrantService } from './grant/hub-grant.service';
+import events from './hub.events.json';
 import { HubNotices } from './hub-notices';
 import { HubTools } from './hub-tools';
 import { HubL2Service } from './l2/hub-l2.service';
@@ -41,6 +43,7 @@ import { HubTransferService } from './transfer/hub-transfer.service';
     HubTransferService,
     CommandQuery,
     CommandService,
+    CommandEndHandler,
     HubTools,
     ...HubTools.PROVIDERS,
   ],
@@ -60,9 +63,14 @@ export class HubModule implements OnModuleInit {
     private readonly l2: HubL2Service,
     private readonly devices: HubDevices,
     private readonly query: HubQuery,
+    private readonly workers: CoreWorkers,
+    private readonly commandEnd: CommandEndHandler,
   ) {}
 
   onModuleInit(): void {
+    EventCatalog.define('hub', events);
+    // 명령 책의 피드백 (T8b): 끝난 스크립트를 세고 큐에 넣는다
+    this.workers.on(CommandEndHandler.TOPIC, this.commandEnd);
     // 옮긴 파일 (H3b): 7일 안의 것만 쓰는 것으로 센다
     this.blobs.registerUse(['hub.transfers.blob_hash'], (actor, hashes) =>
       this.transfers.usedBlobs(actor, hashes),
