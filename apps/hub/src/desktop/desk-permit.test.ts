@@ -15,7 +15,10 @@ class PermDesk implements DeskClient {
     if (op === 'perm_ask') this.perm = { ...this.perm, accessibility: true, events: true };
     return { ...this.perm };
   }
-  close(): void {}
+  closed = 0;
+  close(): void {
+    this.closed++;
+  }
 }
 
 test('DeskPermit: 지금 모습만 읽어 알리고, 묻는 창은 ask에서만', async () => {
@@ -29,6 +32,13 @@ test('DeskPermit: 지금 모습만 읽어 알리고, 묻는 창은 ask에서만'
   assert.deepEqual(desk.calls, ['perm', 'perm_ask', 'perm']);
   assert.equal(shown.at(-1)?.accessibility, true);
   assert.equal(shown.at(-1)?.screen, false);
+  // 꺼진 것이 있는 동안 읽을 때마다 손가락을 새로 띄운다 (뜬 뒤에 켠 권한은 새 프로세스만 본다)
+  assert.equal(desk.closed, 1);
+  desk.perm = { supported: true, accessibility: true, events: true, screen: true };
+  await permit.check();
+  assert.equal(desk.closed, 2);
+  await permit.check();
+  assert.equal(desk.closed, 2);
   permit.stop();
 });
 

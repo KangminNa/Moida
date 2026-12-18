@@ -35,6 +35,8 @@ function commands(log: string[]): AppCommands {
     procStop: (id) => log.push(`procStop:${id}`),
     undo: (id) => log.push(`undo:${id}`),
     osPermAsk: () => log.push('osPermAsk'),
+    osPermReset: () => log.push('osPermReset'),
+    osPermOpen: (pane) => log.push(`osPermOpen:${pane}`),
     sessionsScan: () => log.push('sessionsScan'),
     sessionsImport: () => log.push('sessionsImport'),
     ask: (text) => log.push(`ask:${text}`),
@@ -90,6 +92,9 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
   bridge.receive('{"type":"login"}', c);
   bridge.receive('{"type":"logout"}', c);
   bridge.receive('{"type":"osPermAsk"}', c);
+  bridge.receive('{"type":"osPermReset"}', c);
+  bridge.receive('{"type":"osPermOpen","pane":"screen"}', c);
+  bridge.receive('{"type":"osPermOpen","pane":"/etc"}', c);
   bridge.receive('{"type":"sessionsScan"}', c);
   bridge.receive('{"type":"sessionsImport"}', c);
   bridge.receive('{"type":"ask","text":"이 폴더 정리해줘"}', c);
@@ -100,6 +105,8 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
     'login:https://moida.test',
     'logout',
     'osPermAsk',
+    'osPermReset',
+    'osPermOpen:screen',
     'sessionsScan',
     'sessionsImport',
     'ask:이 폴더 정리해줘',

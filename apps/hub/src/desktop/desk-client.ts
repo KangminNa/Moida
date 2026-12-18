@@ -146,7 +146,12 @@ export class DeskProcess implements DeskClient {
     const pending = typeof reply.id === 'string' ? this.pending.get(reply.id) : undefined;
     if (!pending) return;
     if (reply.ok === true) pending.resolve(reply.data ?? {});
-    else pending.reject(DeskProcess.error(reply.code, reply.message));
+    else {
+      pending.reject(DeskProcess.error(reply.code, reply.message));
+      // macOS는 화면 기록 · 키 보내기 권한을 프로세스가 뜰 때 한 번 읽는다: 켠 뒤에도 이 손가락은 계속 꺼짐으로 본다.
+      // 권한 오류를 낸 손가락은 끝내고 다음 부름이 새로 띄운다
+      if (reply.code === 'os_permission') this.drop(pending.child);
+    }
   }
 
   static error(code: unknown, message: unknown): Error {
