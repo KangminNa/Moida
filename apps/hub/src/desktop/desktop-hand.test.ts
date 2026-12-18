@@ -24,6 +24,8 @@ class FakeDesk implements DeskClient {
   /** 나무를 읽지 못하게 (창이 닫혔다) */
   closed = false;
   cut = false;
+  /** 브라우저 창의 지금 주소 (H4f) */
+  url: string | null = 'https://login.ecount.com/ECERP';
   windows: { window: string; app: string; title: string; bundle?: string }[] = [
     { window: '11', app: 'notepad', title: '제목 없음 - 메모장' },
   ];
@@ -121,6 +123,8 @@ class FakeDesk implements DeskClient {
         this.launched = true;
         this.windows.push({ window: '22', app: String(args.app), title: '새 창' });
         return {};
+      case 'url':
+        return { url: this.url };
       case 'focus':
         this.front = String(args.window);
         return { front: true };
@@ -156,9 +160,12 @@ class FakeDesk implements DeskClient {
 function ctx(
   answer = true,
   asked: string[] = [],
-  apps = ['notepad', 'calculatorapp'],
+  apps = ['notepad', 'calculatorapp', 'chrome'],
+  sites: string[] = [],
 ): VerbContext {
   return {
+    site: (url) =>
+      sites.length === 0 || (!!url && sites.some((s) => new URL(url).hostname.endsWith(s))),
     scriptId: 'script-test',
     signal: new AbortController().signal,
     allows: (app) => apps.includes(app.toLowerCase()),
@@ -201,15 +208,7 @@ test('open: 있는 창을 앞으로, 없으면 띄워서 기다린다 · 대상�
 
 test('막는 앱 · 이름이 아닌 것은 열지 않는다', async () => {
   const { desk, run } = setup();
-  for (const app of [
-    'cmd',
-    'PowerShell',
-    'chrome',
-    'msedge',
-    '1Password',
-    'SystemSettings',
-    'moida-hub',
-  ])
+  for (const app of ['cmd', 'PowerShell', '1Password', 'SystemSettings', 'moida-hub'])
     assert.equal(code(await run('open', { app }).catch((e) => e)), 'secure', app);
   for (const app of ['C:\\Windows\\evil.exe', 'https://x.com', 'a.bat', ''])
     assert.equal(code(await run('open', { app }).catch((e) => e)), 'out_of_scope', app);
@@ -577,15 +576,16 @@ test('changed: 손댄 뒤 화면이 그대로면 false, 창이 닫히면 true, �
 test('막는 앱: macOS는 앱 묶음 id로도 본다 (H4d)', async () => {
   const { desk, run } = setup();
   desk.windows = [
-    { window: '31', app: 'chrome canary', title: '새 탭', bundle: 'com.google.Chrome.canary' },
+    { window: '31', app: 'iterm beta', title: '셸', bundle: 'com.googlecode.iterm2.beta' },
   ];
-  const c = ctx(true, [], ['chrome canary']);
-  assert.equal(await run('open', { app: 'chrome canary' }, c).catch(code), 'secure');
+  const c = ctx(true, [], ['iterm beta']);
+  assert.equal(await run('open', { app: 'iterm beta' }, c).catch(code), 'secure');
   assert.equal(DeskPolicy.blocked('notes', 'com.apple.Notes'), false);
-  assert.equal(
-    DeskPolicy.blocked('firefox developer edition', 'org.mozilla.firefoxdeveloperedition'),
-    true,
-  );
+  // 브라우저는 막지 않고 브라우저로 안다 (H4f). Chrome 원격 데스크톱은 그대로 막는다
+  const fx = ['firefox developer edition', 'org.mozilla.firefoxdeveloperedition'] as const;
+  assert.equal(DeskPolicy.blocked(...fx), false);
+  assert.equal(DeskPolicy.browser(...fx), true);
+  assert.equal(DeskPolicy.blocked('crd', 'com.google.chromeremotedesktop.host'), true);
 });
 
 test('screen: 화면 전체 · 모든 창 · 데스크톱, 막는 앱 · 범위 밖 창은 가린다 (H4e)', async () => {
@@ -658,4 +658,44 @@ test('보이는 손: 글 칸에 넣기 전에 커서가 그 칸으로 간다 (H4
     ['show', 'set'],
   );
   assert.deepEqual(desk.did('act').at(-2), { ref: 'd2', do: 'show', ms: 450 });
+});
+
+test('브라우저도 데스크톱 손으로: open{url} · 쓰기 전 지금 사이트가 sites 안 (H4f)', async () => {
+  const { desk, run } = setup();
+  desk.windows = [{ window: '41', app: 'chrome', title: '이카운트' }];
+  desk.front = '41';
+  const sites = ctx(true, [], ['chrome'], ['ecount.com']);
+  // 주소로 열기: 손가락에 url을 넘기고(주소 막대에 치지 않는다), 지금 창의 주소를 함께 돌려준다
+  assert.deepEqual(
+    await run('open', { app: 'chrome', url: 'https://login.ecount.com/ECERP' }, sites),
+    { app: 'chrome', title: '이카운트', url: 'https://login.ecount.com/ECERP' },
+  );
+  assert.deepEqual(desk.did('launch').at(-1), {
+    app: 'chrome',
+    url: 'https://login.ecount.com/ECERP',
+  });
+  // 범위 밖 사이트 · 웹 주소가 아닌 것 · 브라우저가 아닌 앱은 열지 않는다
+  for (const [args, want] of [
+    [{ app: 'chrome', url: 'https://evil.example/' }, 'out_of_scope'],
+    [{ app: 'chrome', url: 'file:///etc/passwd' }, 'out_of_scope'],
+    [{ app: 'notepad', url: 'https://login.ecount.com/' }, 'out_of_scope'],
+  ] as const)
+    assert.equal(await run('open', args, sites).catch(code), want, JSON.stringify(args));
+  // 쓰기: 지금 사이트가 sites 안이면 누른다
+  await run('press', { role: 'button', name: '저장' }, sites);
+  assert.equal(desk.did('act').at(-1)?.do, 'tap');
+  // 사람이 다른 사이트로 옮겼으면 쓰지 않는다. 주소를 못 읽어도
+  desk.url = 'https://mail.example.com/';
+  assert.equal(
+    await run('press', { role: 'button', name: '저장' }, sites).catch(code),
+    'out_of_scope',
+  );
+  desk.url = null;
+  assert.equal(
+    await run('press', { role: 'button', name: '저장' }, sites).catch(code),
+    'out_of_scope',
+  );
+  // sites가 비면 브라우저 전체
+  const pressed = await run('press', { role: 'button', name: '저장' }, ctx(true, [], ['chrome']));
+  assert.equal((pressed as { pressed?: string }).pressed, '저장');
 });

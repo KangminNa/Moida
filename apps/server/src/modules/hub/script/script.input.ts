@@ -1,5 +1,5 @@
 import { BaseRequest } from '../../platform';
-import { HUB_HAND, SCRIPT_EVENT_KIND, type ScriptEventKind } from '../hub.tables';
+import { SCRIPT_EVENT_KIND, type ScriptEventKind } from '../hub.tables';
 import { HubMessageInput } from '../link/hub-message.input';
 import { ScriptPlanInput, ScriptSteps } from './script-plan.input';
 
@@ -52,7 +52,7 @@ export class ScriptReplyInput extends BaseRequest {
         new ScriptReplyInput(
           f.uuid('script_id'),
           // 손이 스크립트의 범위 안인지는 허브가 다시 본다 (여기서는 손 이름만)
-          ScriptSteps.read(f, 'steps', HUB_HAND),
+          ScriptSteps.read(f, 'steps', ScriptPlanInput.HANDS),
           f.optionalInteger('wait_seconds', 0, WAIT_MAX) ?? 30,
         ),
     );

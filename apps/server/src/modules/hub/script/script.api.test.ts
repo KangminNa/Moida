@@ -55,9 +55,14 @@ async function lease(token: string, chat: string): Promise<Json> {
 
 const plan = (more: Json = {}) => ({
   goal: '메일함 열기',
-  scope: { hands: ['browser'], sites: ['mail.google.com'] },
+  scope: { hands: ['desktop'], apps: ['chrome'], sites: ['mail.google.com'] },
   steps: [
-    { kind: 'exact', hand: 'browser', verb: 'open', args: { url: 'https://mail.google.com' } },
+    {
+      kind: 'exact',
+      hand: 'desktop',
+      verb: 'open',
+      args: { app: 'chrome', url: 'https://mail.google.com' },
+    },
   ],
   ...more,
 });
@@ -107,10 +112,16 @@ describe('허브에 맡기기 (hub_list · hub_run · hub_status · hub_reply ·
     const denied = await run({ script: plan() });
     assert.equal(denied.ok, false);
     assert.match(denied.body.text, /permission/);
+    // 없앤 browser 손은 모양에서 거절하고 desktop 손을 알려 준다 (H4f)
+    const old = await run({
+      script: plan({ scope: { hands: ['browser'], sites: ['mail.google.com'] }, steps: [] }),
+    });
+    assert.equal(old.ok, false);
+    assert.match(old.body.text, /desktop 손/);
     ok(
       await api.request('POST', `/api/hubs/${hubId}/grants`, owner, {
-        hand: 'browser',
-        target: 'mail.google.com',
+        hand: 'desktop',
+        target: 'chrome',
         mode: 'read',
       }),
       201,
@@ -138,8 +149,8 @@ describe('허브에 맡기기 (hub_list · hub_run · hub_status · hub_reply ·
   test('쓰기 권한이면 맡기고, 사건으로 돌다 끝난다. 같은 request_id는 같은 스크립트', async () => {
     ok(
       await api.request('POST', `/api/hubs/${hubId}/grants`, owner, {
-        hand: 'browser',
-        target: 'mail.google.com',
+        hand: 'desktop',
+        target: 'chrome',
         mode: 'write',
       }),
       201,

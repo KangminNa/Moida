@@ -14,7 +14,7 @@ import type { ProcInfo } from './shell/shell-procs';
 // 배포판은 Tauri가 core를 옆 프로세스로 띄워 표준 입출력으로, 개발은 `preview`가 127.0.0.1의 작은 서버로 (AppPreview).
 //   core → 앱: status · grants · run · today · confirm · confirmDone · login{state, site, error} · procs{items} · undos{items} ·
 //             osPerm{accessibility, events, screen}(macOS, H4b) · sessions{tools, recent, busy, last}(T6) ·
-//             ready{browser, desktop, l2}(준비 카드, T4) · talk{chatId, state, lines, error, message}(Moda에게 맡기기, T7) ·
+//             ready{desktop, l2}(준비 카드, T4) · talk{chatId, state, lines, error, message}(Moda에게 맡기기, T7) ·
 //             commands{items[{name, summary, hands}]}(할 수 있는 일, T8c)
 //   앱 → core: confirm{id, ok} · pause{paused} · grantOff{grantId} · stop{scriptId} · watch{open} · quit · login{site} · logout ·
 //             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · sessionsScan · sessionsImport(T6) ·
@@ -51,7 +51,6 @@ export interface AppCommands {
 
 /** 이 컴퓨터의 준비 (T4): 브라우저를 찾았나 · 데스크톱 손가락이 있나 · 빠른 모델은 어디서 (이 컴퓨터 · 서버 · 없음) */
 export interface HubReady {
-  readonly browser: boolean;
   readonly desktop: boolean;
   readonly l2: 'local' | 'server' | 'none';
 }

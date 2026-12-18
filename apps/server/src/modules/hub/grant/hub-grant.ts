@@ -2,7 +2,8 @@ import { BaseEntity, RuleViolation, TableEntity, ValueList } from '../../platfor
 import { GRANT_HAND, GRANT_MODE, type GrantNew, type GrantRow } from '../hub.tables';
 
 // 허브 권한 하나 (hub.grants, H1 2026-12-17): 사람이 웹에서 컴퓨터마다 준다 (원칙 7: 권한은 사람).
-// 손(browser · files · shell · desktop) × 대상(빈칸이면 그 손 전체, 아니면 사이트 · 폴더 · 앱 하나) × 읽기 · 쓰기.
+// 손(files · shell · desktop) × 대상(빈칸이면 그 손 전체, 아니면 폴더 · 앱 하나) × 읽기 · 쓰기.
+// browser 손의 권한은 새로 주지 않는다 (H4f 2026-12-18: 브라우저는 desktop 손의 앱 chrome · msedge · Google Chrome으로). 옛 줄은 그대로 읽힌다
 // 거두기(revoked)는 웹에서만, 그 컴퓨터의 사람은 "여기서 끄기"(local_off)만 하고 다시 켜기는 웹에서만 (docs/허브.md 6장)
 export class HubGrant extends TableEntity<GrantRow, GrantNew> {
   static open(
@@ -14,6 +15,8 @@ export class HubGrant extends TableEntity<GrantRow, GrantNew> {
     now: Date,
   ): HubGrant {
     if (!ValueList.has(GRANT_HAND, hand)) throw new RuleViolation(`모르는 손이에요: ${hand}`);
+    if (hand === 'browser')
+      throw new RuleViolation('브라우저는 화면 손(desktop)의 앱으로 줘요 (예: chrome)');
     if (!ValueList.has(GRANT_MODE, mode)) throw new RuleViolation(`모르는 권한이에요: ${mode}`);
     return new HubGrant(
       {

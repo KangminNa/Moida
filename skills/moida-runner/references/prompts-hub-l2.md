@@ -13,7 +13,7 @@
 - tried: 이 단계에서 이미 해 본 것
 
 답은 JSON 하나만, 다른 글 없이:
-{"steps":[{"hand":"browser","verb":"click","args":{"ref":"#12"}}],"done":false,"stuck":null}
+{"steps":[{"hand":"desktop","verb":"press","args":{"ref":"d12"}}],"done":false,"stuck":null}
 
 - steps는 6개까지. verbs에 있는 것만. 같은 것을 두 번 내지 않는다
 - 단계가 끝났으면 {"steps":[],"done":true,"stuck":null}

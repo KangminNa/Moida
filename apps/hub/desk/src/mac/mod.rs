@@ -215,7 +215,11 @@ impl Desk for MacDesk {
                 let w = self.window(args)?;
                 self.focus(&w)
             }
-            "launch" => launch(proto::text(args, "app")?),
+            "launch" => launch(proto::text(args, "app")?, proto::url_arg(args)?),
+            "url" => {
+                let w = self.window(args)?;
+                self.ax.url(&w)
+            }
             "desktops" => Ok(json!({
                 "desktops": [{ "n": 1, "name": "지금 Space", "current": true }],
                 "current": 1,
@@ -317,7 +321,8 @@ fn bundle_of(path: &str) -> Option<String> {
 }
 
 /** 앱 띄우기: open -a <이름> (셸 없이). 이름은 core가 글자 · 숫자 · 공백 · _ - 만 보낸다 */
-fn launch(app: &str) -> DeskResult {
+/** 앱 띄우기 (open -a). url이 있으면 그 앱으로 그 주소를 연다 (H4f) */
+fn launch(app: &str, url: Option<&str>) -> DeskResult {
     if app.is_empty()
         || !app
             .chars()
@@ -328,6 +333,7 @@ fn launch(app: &str) -> DeskResult {
     let ok = std::process::Command::new("/usr/bin/open")
         .arg("-a")
         .arg(app)
+        .args(url)
         .output()
         .map(|o| o.status.success())
         .unwrap_or(false);
@@ -341,7 +347,9 @@ fn launch(app: &str) -> DeskResult {
         .find(|a| a.app == want || a.name.to_lowercase() == want);
     let opened = found.is_some_and(|a| {
         std::process::Command::new("/usr/bin/open")
+            .arg("-a")
             .arg(&a.path)
+            .args(url)
             .output()
             .map(|o| o.status.success())
             .unwrap_or(false)

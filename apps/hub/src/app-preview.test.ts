@@ -1,16 +1,17 @@
 import assert from 'node:assert/strict';
+import { existsSync } from 'node:fs';
 import { request } from 'node:http';
 import { after, before, test } from 'node:test';
 import { chromium } from 'playwright-core';
 import { AppBridge, type AppCommands } from './app-bridge';
 import { AppPreview } from './app-preview';
-import { BrowserSession } from './browser/browser-session';
 import type { HubStatus } from './hub-link';
 
 // 개발용 앱 화면 서버: 막는 것(Host · 토큰 · Origin)은 http로, 그리는 것 · 누르는 것은 진짜 Chromium으로.
 // 브라우저가 없는 곳에서는 화면 시험만 건너뛴다
 
-const exe = BrowserSession.find(process.env.MOIDA_HUB_BROWSER ?? '/opt/pw-browsers/chromium');
+const path = process.env.MOIDA_HUB_BROWSER ?? '/opt/pw-browsers/chromium';
+const exe = existsSync(path) ? { executablePath: path } : null;
 const log: string[] = [];
 const commands: AppCommands = {
   pause: (p) => log.push(`pause:${p}`),

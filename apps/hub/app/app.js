@@ -35,7 +35,7 @@ const state = {
   /** 오래 도는 명령 · 되돌릴 사본 (H3b) */
   procs: [],
   undos: [],
-  /** 이 컴퓨터의 준비 (T4): {browser, desktop, l2} */
+  /** 이 컴퓨터의 준비 (T4): {desktop, l2}. 브라우저는 화면 손이 다룬다 (H4f) */
   ready: null,
   /** 이 컴퓨터의 세션 (T6): {tools, recent, busy, last} */
   sessions: null,
@@ -503,12 +503,21 @@ function readyView() {
     r.l2
   ];
   const rows = [
-    ['browser', '브라우저', r.browser ? 'Chrome · Edge 찾음' : 'Chrome · Edge 없음', r.browser],
-    ['desktop', '화면 손', r.desktop ? '앱 읽기 · 누르기' : 'Windows · macOS만', r.desktop],
+    [
+      'desktop',
+      '화면 손',
+      r.desktop ? '앱 · 브라우저 읽기 · 누르기' : 'Windows · macOS만',
+      r.desktop,
+    ],
     ['shell', '빠른 모델', l2 ?? '확인 중', r.l2 !== 'none'],
   ];
   if (rows.every((x) => x[3]))
-    return h('div', { class: 'hint' }, icon('check', 14), '준비됨: 브라우저 · 화면 손 · 빠른 모델');
+    return h(
+      'div',
+      { class: 'hint' },
+      icon('check', 14),
+      '준비됨: 화면 손(브라우저 포함) · 빠른 모델',
+    );
   return [
     h('div', { class: 'lab' }, '준비'),
     h(

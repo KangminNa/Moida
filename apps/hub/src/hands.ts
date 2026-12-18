@@ -40,6 +40,11 @@ export interface VerbContext {
    * 링크를 따라간 실제 경로 · 옮길 곳). 손을 안 주면 이 동작의 손, 모드를 안 주면 read
    */
   allows(target: string, mode?: Mode, hand?: Hand): boolean;
+  /**
+   * 브라우저 창의 지금 주소가 스크립트의 sites 안인가 (H4f). sites가 비면 브라우저 전체라 늘 true,
+   * sites가 있는데 주소를 모르면(null) false
+   */
+  site(url: string | null): boolean;
   /** 실행 중에야 알게 된 위험(단추 이름 · 폼 제출)을 그 컴퓨터의 사람에게 묻는다. 거절이면 false */
   ask(summary: string): Promise<boolean>;
 }

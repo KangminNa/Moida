@@ -75,7 +75,11 @@ impl Desk for WinDesk {
             "apps" => Ok(
                 json!({ "apps": apps::list(args.get("q").and_then(Value::as_str).unwrap_or("")) }),
             ),
-            "launch" => launch(proto::text(args, "app")?),
+            "launch" => launch(proto::text(args, "app")?, proto::url_arg(args)?),
+            "url" => {
+                let hwnd = window(args)?;
+                self.uia()?.url(hwnd)
+            }
             "tree" => {
                 let hwnd = window(args)?;
                 let max = proto::number(args, "max", 400).clamp(1, 2000) as usize;
@@ -130,8 +134,9 @@ fn window(args: &Value) -> Result<HWND, DeskError> {
     Ok(hwnd)
 }
 
-/** 앱 띄우기: 이름으로 (App Paths · PATH). 이름은 core가 글자 · 숫자 · 공백 · _ - 만 보낸다 */
-fn launch(app: &str) -> DeskResult {
+/** 앱 띄우기: 이름으로 (App Paths · PATH). 이름은 core가 글자 · 숫자 · 공백 · _ - 만 보낸다.
+ * url이 있으면 그 주소를 인자로 준다: 브라우저가 그 사이트를 새 탭으로 연다 (H4f) */
+fn launch(app: &str, url: Option<&str>) -> DeskResult {
     if app.is_empty()
         || !app
             .chars()
@@ -140,24 +145,28 @@ fn launch(app: &str) -> DeskResult {
         return Err(DeskError::new("out_of_scope", "앱 이름만 띄워요"));
     }
     let file = HSTRING::from(app);
+    let params = url.map(HSTRING::from);
+    let params = params
+        .as_ref()
+        .map_or(PCWSTR::null(), |p| PCWSTR(p.as_ptr()));
     let result = unsafe {
         ShellExecuteW(
             None,
             &HSTRING::from("open"),
             &file,
-            PCWSTR::null(),
+            params,
             PCWSTR::null(),
             SW_SHOWNORMAL,
         )
     };
     if (result.0 as isize) <= 32 {
-        return shortcut(app);
+        return shortcut(app, params);
     }
     Ok(json!({}))
 }
 
 /** 이름으로 못 띄운 앱: 시작 메뉴 바로 가기 가운데 실행 파일 이름이나 보이는 이름이 같은 것으로 (H4e) */
-fn shortcut(app: &str) -> DeskResult {
+fn shortcut(app: &str, params: PCWSTR) -> DeskResult {
     let want = app.to_lowercase();
     let found = apps::shortcuts()
         .into_iter()
@@ -167,7 +176,7 @@ fn shortcut(app: &str) -> DeskResult {
             None,
             &HSTRING::from("open"),
             &HSTRING::from(s.path.as_os_str()),
-            PCWSTR::null(),
+            params,
             PCWSTR::null(),
             SW_SHOWNORMAL,
         )

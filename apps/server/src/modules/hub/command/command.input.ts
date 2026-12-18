@@ -24,6 +24,7 @@ function bodyOf(f: RequestFields): CommandBody {
     if (p.name && !/^[a-z][a-z0-9_]{0,39}$/.test(p.name))
       f.reject('params', '칸 이름은 영어 소문자 · 숫자 · _예요');
   const hands = f.optionalTextList('hands', COMMAND_HAND.length, 20) ?? [];
+  if (hands.includes(ScriptPlanInput.OLD_BROWSER)) f.reject('hands', ScriptPlanInput.BROWSER_MOVED);
   // 틀은 hub_run의 script와 같은 규칙으로 본다 (goal은 명령의 설명으로 채워 본다)
   const plan = ScriptPlanInput.parse(f.nested('template'), summary || '명령');
   return {

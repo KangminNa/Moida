@@ -44,9 +44,6 @@ importers:
       '@moida/transcript':
         specifier: workspace:*
         version: link:../../packages/transcript
-      playwright-core:
-        specifier: 1.64.0-alpha-1790635538000
-        version: 1.64.0-alpha-1790635538000
     devDependencies:
       '@swc-node/register':
         specifier: 1.12.1
@@ -60,6 +57,9 @@ importers:
       '@types/node':
         specifier: 24.19.1
         version: 24.19.1
+      playwright-core:
+        specifier: 1.64.0-alpha-1790635538000
+        version: 1.64.0-alpha-1790635538000
       typescript:
         specifier: 5.9.3
         version: 5.9.3

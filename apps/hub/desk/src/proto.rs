@@ -81,6 +81,25 @@ pub fn number(args: &Value, key: &str, default: i64) -> i64 {
     args.get(key).and_then(Value::as_i64).unwrap_or(default)
 }
 
+/** 웹 주소인가: http · https로 시작하고 빈칸 · 따옴표 · 제어 문자가 없는 2000자 이하 (H4f) */
+pub fn web_url(url: &str) -> bool {
+    let lower = url.to_ascii_lowercase();
+    (lower.starts_with("https://") || lower.starts_with("http://"))
+        && url.len() <= 2000
+        && !url
+            .chars()
+            .any(|c| c.is_whitespace() || c.is_control() || c == '"' || c == '\'')
+}
+
+/** 칸 url (없으면 None, 웹 주소가 아니면 out_of_scope). 앱을 띄우며 넘기는 인자다 */
+pub fn url_arg(args: &Value) -> Result<Option<&str>, DeskError> {
+    match args.get("url").and_then(Value::as_str) {
+        None => Ok(None),
+        Some(u) if web_url(u) => Ok(Some(u)),
+        Some(_) => Err(DeskError::new("out_of_scope", "http · https 주소만 열어요")),
+    }
+}
+
 /** 글자를 n자(char)까지 */
 pub fn cut(text: &str, n: usize) -> String {
     if text.chars().count() <= n {
@@ -110,6 +129,16 @@ mod tests {
         assert!(Request::parse("not json").is_err());
         assert!(Request::parse(r#"{"op":"tree"}"#).is_err());
         assert!(Request::parse(&"x".repeat(MAX_LINE + 1)).is_err());
+    }
+
+    #[test]
+    fn takes_only_web_urls() {
+        assert!(web_url("https://login.ecount.com/a?b=1"));
+        assert!(!web_url("file:///etc/passwd"));
+        assert!(!web_url("https://a.com --x"));
+        assert!(!web_url("javascript:alert(1)"));
+        assert!(url_arg(&json!({})).unwrap().is_none());
+        assert!(url_arg(&json!({"url": "chrome://settings"})).is_err());
     }
 
     #[test]

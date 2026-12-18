@@ -2,7 +2,7 @@ import type { ActingLock } from './acting-lock';
 import { ConfirmWait } from './confirm-wait';
 import { type Confirm, DANGEROUS, HandError, type HandFailCode, type Hands, modeOf } from './hands';
 import type { ExactStep, L2 } from './l2';
-import type { Denial, Permits } from './permits';
+import { type Denial, Permits } from './permits';
 import { RepeatGuard } from './repeat-guard';
 import { brief, type Emit, type EndStatus, type ScriptSpec, type StepSpec } from './script';
 import { StepLabel } from './step-label';
@@ -57,15 +57,10 @@ class RunEnd extends Error {
   }
 }
 
+/** 다시 해 보거나 L2에게 넘길 손의 실패 (나머지는 묻거나 끝낸다) */
+const RETRY = new Set(['not_found', 'ambiguous', 'stale_target', 'timeout', 'error']);
+
 export class ScriptRun {
-  /** 다시 해 보거나 L2에게 넘길 손의 실패 (나머지는 묻거나 끝낸다) */
-  private static readonly RETRY: ReadonlySet<string> = new Set([
-    'not_found',
-    'ambiguous',
-    'stale_target',
-    'timeout',
-    'error',
-  ]);
   private readonly abort = new AbortController();
   private steps: StepSpec[];
   private readonly outputs: unknown[] = [];
@@ -184,7 +179,7 @@ export class ScriptRun {
       try {
         await this.act(step, t > 0);
       } catch (error) {
-        if (!(error instanceof StepFail) || !ScriptRun.RETRY.has(error.code)) throw error;
+        if (!(error instanceof StepFail) || !RETRY.has(error.code)) throw error;
         failed = `${step.hand}.${step.verb}: ${error.code} ${error.message}`;
         continue;
       }
@@ -226,7 +221,7 @@ export class ScriptRun {
           await this.act(s);
         } catch (error) {
           // 다시 해 볼 만한 손의 실패는 L2에게 알려 다음 턴에 고치게 한다
-          if (!(error instanceof StepFail) || !ScriptRun.RETRY.has(error.code)) throw error;
+          if (!(error instanceof StepFail) || !RETRY.has(error.code)) throw error;
           tried.push(`→ 실패 ${error.code}: ${error.message.slice(0, 200)}`);
           break;
         }
@@ -273,6 +268,7 @@ export class ScriptRun {
         scriptId: this.id,
         allows: (to, mode = 'read', hand = step.hand) =>
           this.deps.permits().deny(this.script.scope, hand, to, mode) === null,
+        site: (url) => Permits.siteIn(this.script.scope, url),
         ask: (what) => ask(what.slice(0, 200)),
       });
       this.live();

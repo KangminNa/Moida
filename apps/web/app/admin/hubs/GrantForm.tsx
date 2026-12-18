@@ -4,7 +4,8 @@ import { useState } from 'react';
 import { HAND_LABEL, MODE_LABEL, TARGET_HINT } from '../../_hub/labels';
 import type { HubGrant } from '../../_hub/types';
 
-const HANDS = Object.keys(HAND_LABEL) as HubGrant['hand'][];
+/** 브라우저는 화면 손(desktop)의 앱으로 준다 (H4f). 옛 browser 권한은 목록에서 이름만 보인다 */
+const HANDS = (Object.keys(HAND_LABEL) as HubGrant['hand'][]).filter((h) => h !== 'browser');
 const MODES = Object.keys(MODE_LABEL) as HubGrant['mode'][];
 
 /** 권한 하나 주기: 손 · 대상(빈칸이면 손 전체) · 보기/조작 */
@@ -17,7 +18,7 @@ export function GrantForm({
   busy: boolean;
   onSubmit: (body: { hand: HubGrant['hand']; target: string; mode: HubGrant['mode'] }) => void;
 }) {
-  const [hand, setHand] = useState<HubGrant['hand']>('browser');
+  const [hand, setHand] = useState<HubGrant['hand']>('desktop');
   const [target, setTarget] = useState('');
   const [mode, setMode] = useState<HubGrant['mode']>('read');
   return (

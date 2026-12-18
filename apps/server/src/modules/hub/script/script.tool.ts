@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
-import { HUB_HAND } from '../hub.tables';
 import { HubRunInput, ScriptIdInput, ScriptReplyInput } from './script.input';
 import { ScriptQuery } from './script.query';
 import { ScriptService } from './script.service';
@@ -13,7 +12,7 @@ const STEP = {
   type: 'object',
   properties: {
     kind: { type: 'string', enum: ['exact', 'intent'] },
-    hand: { type: 'string', enum: [...HUB_HAND] },
+    hand: { type: 'string', enum: [...ScriptPlanInput.HANDS] },
     verb: { type: 'string', maxLength: 40 },
     args: { type: 'object' },
     text: { type: 'string', maxLength: 500 },
@@ -41,7 +40,7 @@ export class HubRunTool extends BaseTool {
           scope: {
             type: 'object',
             properties: {
-              hands: { type: 'array', items: { type: 'string', enum: [...HUB_HAND] } },
+              hands: { type: 'array', items: { type: 'string', enum: [...ScriptPlanInput.HANDS] } },
               sites: { type: 'array', items: { type: 'string' } },
               apps: { type: 'array', items: { type: 'string' } },
               folders: { type: 'array', items: { type: 'string' } },

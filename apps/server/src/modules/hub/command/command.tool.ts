@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
-import { HUB_HAND } from '../hub.tables';
 import { ScriptService } from '../script/script.service';
 import type { ScriptView } from '../script/script.view';
 import { ScriptPlanInput } from '../script/script-plan.input';
@@ -26,7 +25,7 @@ export class HubCommandsTool extends BaseTool {
   readonly inputSchema = {
     properties: {
       query: { type: 'string', maxLength: 100 },
-      hand: { type: 'string', enum: [...HUB_HAND] },
+      hand: { type: 'string', enum: [...ScriptPlanInput.HANDS] },
       name: { type: 'string', maxLength: 40 },
     },
   };
@@ -92,7 +91,7 @@ export class HubCommandSaveTool extends BaseTool {
           required: ['name', 'summary'],
         },
       },
-      hands: { type: 'array', items: { type: 'string', enum: [...HUB_HAND] } },
+      hands: { type: 'array', items: { type: 'string', enum: [...ScriptPlanInput.HANDS] } },
       systems: { type: 'array', items: { type: 'string', enum: ['windows', 'macos', 'linux'] } },
       template: {
         type: 'object',

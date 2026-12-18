@@ -1,7 +1,8 @@
 import { DANGEROUS_NAME } from '../hands';
 
 // 데스크톱 손의 규칙 (H4, docs/허브.md 8j장). 서버 · Moda가 풀 수 없다.
-// 막는 앱: 손대면 다른 손의 규칙을 돌아가거나(터미널 → 셸 규칙, 브라우저 → 사이트 권한) 비밀 · 권한을 바꾸는 앱.
+// 막는 앱: 손대면 다른 손의 규칙을 돌아가거나(터미널 → 셸 규칙) 비밀 · 권한을 바꾸는 앱.
+// 브라우저는 막지 않는다 (H4f): 사람이 쓰던 브라우저를 그대로 다루고, 쓰기 전에 지금 사이트를 스크립트의 sites로 본다
 // 확인 키: 보내기 · 지우기일 수 있는 키는 그 컴퓨터의 사람이 눌러야 한다 (원칙 7)
 
 /** 앱 이름(Windows · macOS 모두 실행 파일 이름, 소문자로 견준다) */
@@ -29,23 +30,6 @@ const BLOCKED = new Set([
   'ghostty',
   'terminal',
   'iterm2',
-  // 브라우저: 브라우저 손(사이트 권한)을 쓴다
-  'chrome',
-  'msedge',
-  'firefox',
-  'whale',
-  'brave',
-  'opera',
-  'vivaldi',
-  'iexplore',
-  'safari',
-  'arc',
-  'google chrome',
-  'microsoft edge',
-  'brave browser',
-  'chromium',
-  'firefox nightly',
-  'orion',
   // 비밀번호 관리자
   '1password',
   'bitwarden',
@@ -127,18 +111,6 @@ const BLOCKED_BUNDLE = [
   'com.mitchellh.ghostty',
   'io.alacritty',
   'co.zeit.hyper',
-  // 브라우저
-  'com.google.chrome',
-  'com.apple.safari',
-  'org.mozilla.',
-  'com.microsoft.edgemac',
-  'com.brave.browser',
-  'com.operasoftware.',
-  'com.vivaldi.',
-  'company.thebrowser.',
-  'com.naver.whale',
-  'org.chromium.',
-  'com.kagi.kagimacos',
   // 비밀번호 관리자
   'com.1password.',
   'com.agilebits.',
@@ -155,6 +127,7 @@ const BLOCKED_BUNDLE = [
   'com.apple.loginwindow',
   // 원격 데스크톱 · 가상 컴퓨터
   'com.apple.screensharing',
+  'com.google.chromeremotedesktop',
   'com.microsoft.rdc.',
   'com.teamviewer.',
   'com.philandro.anydesk',
@@ -166,6 +139,41 @@ const BLOCKED_BUNDLE = [
   'com.parallels.',
   'org.virtualbox.',
   'com.utmapp.',
+];
+
+/** 브라우저 (H4f): 창의 지금 주소를 읽고, 쓰기 전에 그 사이트를 scope.sites로 본다. open{url}로 사이트를 연다 */
+const BROWSERS = new Set([
+  'chrome',
+  'msedge',
+  'firefox',
+  'whale',
+  'brave',
+  'opera',
+  'vivaldi',
+  'iexplore',
+  'safari',
+  'arc',
+  'google chrome',
+  'microsoft edge',
+  'brave browser',
+  'chromium',
+  'firefox nightly',
+  'orion',
+]);
+
+/** 브라우저의 macOS 앱 묶음 id 앞머리 */
+const BROWSER_BUNDLE = [
+  'com.google.chrome',
+  'com.apple.safari',
+  'org.mozilla.',
+  'com.microsoft.edgemac',
+  'com.brave.browser',
+  'com.operasoftware.',
+  'com.vivaldi.',
+  'company.thebrowser.',
+  'com.naver.whale',
+  'org.chromium.',
+  'com.kagi.kagimacos',
 ];
 
 /** 앱 이름: 글자 · 숫자 · 공백 · _ - 만 (경로 · 확장자 · 주소는 띄우지 않는다) */
@@ -199,6 +207,24 @@ export class DeskPolicy {
     if (BLOCKED.has(app.trim().toLowerCase())) return true;
     const id = bundle?.trim().toLowerCase();
     return !!id && BLOCKED_BUNDLE.some((head) => id === head || id.startsWith(head));
+  }
+
+  /** 브라우저인가 (H4f) */
+  static browser(app: string, bundle?: string): boolean {
+    if (BROWSERS.has(app.trim().toLowerCase())) return true;
+    const id = bundle?.trim().toLowerCase();
+    return !!id && BROWSER_BUNDLE.some((head) => id === head || id.startsWith(head));
+  }
+
+  /** 열 수 있는 웹 주소 (http · https, 2000자까지). 아니면 null */
+  static webUrl(raw: unknown): string | null {
+    if (typeof raw !== 'string' || raw.length > 2000 || /[\s"'\\]/.test(raw)) return null;
+    try {
+      const url = new URL(raw);
+      return url.protocol === 'https:' || url.protocol === 'http:' ? url.href : null;
+    } catch {
+      return null;
+    }
   }
 
   static key(raw: unknown): string | null {

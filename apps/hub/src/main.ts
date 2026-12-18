@@ -6,8 +6,6 @@ import pkg from '../package.json';
 import { AppBridge, type AppCommands, type HubReady } from './app-bridge';
 import { AppPreview } from './app-preview';
 import { HubTalk } from './ask/hub-talk';
-import { BrowserHand } from './browser/browser-hand';
-import { BrowserSession } from './browser/browser-session';
 import { CommandBook } from './command-book';
 import { DeskProcess } from './desktop/desk-client';
 import { DeskPermit } from './desktop/desk-permit';
@@ -67,8 +65,6 @@ if (process.argv[2] === 'login') {
 }
 
 function run(preview: boolean): void {
-  const pick = BrowserSession.find();
-  const browser = pick ? new BrowserSession(pick) : null;
   const model = process.env.MOIDA_HUB_L2 ?? 'haiku';
   let link: HubLink | null = null;
   let server: string | null = null;
@@ -105,7 +101,6 @@ function run(preview: boolean): void {
     process.platform === 'win32' || process.platform === 'darwin' ? DeskProcess.find() : null;
   const desk = deskPath ? new DeskProcess(deskPath) : null;
   const hands = new Hands([
-    ...(browser ? [new BrowserHand(browser)] : []),
     new FilesHand(undefined, undo, undefined, transfers),
     shell,
     ...(desk ? [new DesktopHand(desk)] : []),
@@ -138,7 +133,7 @@ function run(preview: boolean): void {
   // 준비 카드 (T4): 연결 · 빠른 모델이 바뀔 때마다 앱 화면에
   const ready = (): void => {
     const where: HubReady['l2'] = local?.ready ? 'local' : serverL2.ready ? 'server' : 'none';
-    bridge.ready({ browser: browser !== null, desktop: desk !== null, l2: where });
+    bridge.ready({ desktop: desk !== null, l2: where });
   };
   const local =
     model === 'off'
@@ -197,7 +192,6 @@ function run(preview: boolean): void {
       shell.procs.stopAll();
       desk?.close();
       link?.close();
-      void browser?.close();
       local?.stop();
       setTimeout(() => process.exit(0), 200);
     },

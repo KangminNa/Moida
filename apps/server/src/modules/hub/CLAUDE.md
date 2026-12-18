@@ -13,6 +13,7 @@
 - 권한 (`grant/`): `HubGrant`(`targetOf`가 대상을 다듬는다: 호스트 · 절대 경로 · 앱 이름) · `HubGrantService`(주기 · 거두기 · 다시 켜기는 관리자만, `localOff`는 그 허브 앱만). 같은 손 · 대상을 다시 주면 앞의 것을 거둔다
 - 스크립트 (`script/`): `ScriptPlanInput`(모양) · `ScriptGate`(맡기기 전 permission → offline → paused → l2_unavailable → busy(끝나지 않은 것 5개, 미리 보기 빼고, H3c). permission은 손 · 대상까지만, read · write는 허브가 동작마다, H3) · `Script`(상태: sent → running ↔ escalated → done · failed · stopped, 끝난 뒤 사건은 버림) · `ScriptService`(run · reply · stop · event · resend) · `ScriptQuery` · MCP `hub_run` · `hub_status` · `hub_reply` · `hub_stop`(작업 토큰) · `api/hubs/:id/scripts` · `api/hub-scripts/:id` · `:id/stop`(관리자)
   - 같은 허브 · 같은 `request_id`는 처음 스크립트 (표의 유일 색인)
+  - `browser` 손(H2)은 H4f(2026-12-18)에 없앴다: `ScriptPlanInput.HANDS`(값 목록에서 browser를 뺀 것) · `HubGrant.open` · `CommandInput`이 막고, 브라우저는 desktop 손의 앱이다. 표 · protocol의 값 목록에는 옛 값으로 남는다. `scope.sites`는 권한이 아니라 범위라 허브가 쓰기 전 창의 주소로 본다
   - `hub_look` · `hub_act`(H4e, `script-look.input.ts`): 데스크톱의 보기 · 몇 단계를 짧은 스크립트로 만들어 `ScriptService.run`에 넘긴다. 끝 결과의 그림(`outputs[].image`)은 `ScriptView.images`가 MCP image로 떼어 낸다
   - `waiting`(H3c): `queued`면 sent 그대로 `{for:'queue', ahead}`, `confirm.wait`면 `{for:'confirm', step, what, until}` + 알림 `hub.confirm`(`HubNotices`, 같은 트랜잭션), `confirm.done` · `step.start` · 끝이면 비우고 알림은 읽음
   - 사건의 data는 2KB로 줄여 남기고, 끝 결과 본문은 `HubLinks.keep`(메모리 10분 · 200개)에만

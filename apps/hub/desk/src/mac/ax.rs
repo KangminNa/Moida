@@ -7,6 +7,7 @@ use std::collections::{HashMap, HashSet};
 use core_foundation::base::{CFType, TCFType};
 use core_foundation::boolean::CFBoolean;
 use core_foundation::string::CFString;
+use core_foundation::url::CFURL;
 use serde_json::{json, Value};
 
 use super::ffi::{self, AXError, CGRect, CGSize};
@@ -55,6 +56,24 @@ impl Ax {
             let _ = perform(&window, "AXRaise");
             let _ = set(&window, "AXMain", yes());
         }
+    }
+
+    /** 브라우저 창의 지금 주소: 웹 영역(AXWebArea)의 AXURL. 웹 영역이 잠들어 있으면 접근성을 켜고 한 번 더 (H4f) */
+    pub fn url(&mut self, w: &Win) -> DeskResult {
+        trusted()?;
+        let window = window_of(w)
+            .ok_or_else(|| DeskError::new("not_found", "창의 접근성 나무를 열지 못했어요"))?;
+        let mut found = web_url(&window);
+        let key = (w.pid, w.app.clone());
+        if found.is_none()
+            && !self.woke.contains(&key)
+            && set(&app(w.pid), "AXManualAccessibility", yes()).is_ok()
+        {
+            self.woke.insert(key);
+            std::thread::sleep(std::time::Duration::from_millis(350));
+            found = web_url(&window);
+        }
+        Ok(json!({ "url": found.filter(|u| proto::web_url(u)) }))
     }
 
     /** 창의 나무. menus면(앞에 있는 앱) 메뉴 막대도 뒤에 붙인다 */
@@ -198,6 +217,40 @@ pub(super) fn fail(error: AXError) -> DeskError {
         }
         e => DeskError::new("error", format!("손쉬운 사용 오류예요 ({e})")),
     }
+}
+
+/** 창 아래 첫 웹 영역의 주소 (너비 우선, 깊이 12 · 요소 400개까지) */
+fn web_url(window: &CFType) -> Option<String> {
+    let mut queue = std::collections::VecDeque::from([(window.clone(), 0)]);
+    let mut seen = 0;
+    while let Some((el, depth)) = queue.pop_front() {
+        seen += 1;
+        if seen > 400 {
+            return None;
+        }
+        let role = attr(&el, "AXRole")
+            .ok()
+            .flatten()
+            .and_then(|v| ffi::text(&v));
+        if role.as_deref() == Some("AXWebArea") {
+            return attr(&el, "AXURL")
+                .ok()
+                .flatten()
+                .and_then(|v| v.downcast::<CFURL>())
+                .map(|u| u.get_string().to_string());
+        }
+        if depth < 12 {
+            let children = attr(&el, "AXChildren").ok().flatten();
+            queue.extend(
+                children
+                    .map(|v| ffi::items(&v))
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(|c| (c, depth + 1)),
+            );
+        }
+    }
+    None
 }
 
 /** 창 요소 찾기: 앱의 창들(다른 Space면 비어 오므로 주 창 · 초점 창도)에서 창 번호가 같은 것.

@@ -57,6 +57,14 @@ export class Permits {
     return this.grants.some((g) => g.id === grantId);
   }
 
+  /** 브라우저 창의 주소가 스크립트의 sites 안인가 (H4f: 데스크톱 손이 브라우저를 다룰 때). 빈 sites는 전체 */
+  static siteIn(scope: ScriptScope, url: string | null): boolean {
+    if (!scope.sites || scope.sites.length === 0) return true;
+    if (url === null) return false;
+    const host = Permits.targetOf('browser', url);
+    return scope.sites.some((t) => Permits.covers('browser', Permits.targetOf('browser', t), host));
+  }
+
   private static inScope(scope: ScriptScope, hand: Hand, target: string | null): boolean {
     if (!scope.hands.includes(hand)) return false;
     const list = hand === 'browser' ? scope.sites : hand === 'desktop' ? scope.apps : scope.folders;

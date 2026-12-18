@@ -18,10 +18,10 @@
     "@swc/core": "1.16.13",
     "@tauri-apps/cli": "2.12.6",
     "@types/node": "24.19.1",
+    "playwright-core": "1.64.0-alpha-1790635538000",
     "typescript": "5.9.3"
   },
   "dependencies": {
-    "@moida/transcript": "workspace:*",
-    "playwright-core": "1.64.0-alpha-1790635538000"
+    "@moida/transcript": "workspace:*"
   }
 }
