@@ -116,3 +116,28 @@ export class CommandFindInput extends BaseRequest {
     );
   }
 }
+
+/** POST api/hub-commands/:name/state { on?, pick? } (관리자): 끄고 켜기 · 판 고르기(수) · 고른 판 풀기(null) */
+export class CommandStateInput extends BaseRequest {
+  private constructor(
+    readonly name: string,
+    readonly on: boolean | null,
+    /** undefined: 그대로, null: 고른 판 풀기, 수: 그 판으로 */
+    readonly pick: number | null | undefined,
+  ) {
+    super();
+  }
+
+  static from(name: string, raw: unknown): CommandStateInput {
+    return BaseRequest.read({ ...(raw as object), name }, (f) => {
+      const body = (raw ?? {}) as Record<string, unknown>;
+      const pick = !('pick' in body)
+        ? undefined
+        : body.pick === null
+          ? null
+          : f.integer('pick', 1, 100_000);
+      const on = 'on' in body && body.on !== null ? f.boolean('on') : null;
+      return new CommandStateInput(f.text('name', 40), on, pick);
+    });
+  }
+}

@@ -5,6 +5,7 @@ import {
   EntityService,
   Forbidden,
   InvalidRequest,
+  NotFound,
   RuleViolation,
   type Sql,
 } from '../../platform';
@@ -12,10 +13,15 @@ import type { CommandRevisionBy } from '../hub.tables';
 import { HubLinks } from '../link/hub-links';
 import { ScriptQuery } from '../script/script.query';
 import { Command, type CommandBody } from './command';
-import type { CommandSaveInput } from './command.input';
+import type { CommandSaveInput, CommandStateInput } from './command.input';
 import { CommandQuery } from './command.query';
 import { CommandRepository } from './command.repository';
-import { CommandSavedView, CommandTidyAnswerView, type CommandTidyView } from './command.view';
+import {
+  CommandSavedView,
+  CommandTidyAnswerView,
+  type CommandTidyView,
+  type CommandView,
+} from './command.view';
 import { CommandFeedback } from './command-feedback';
 import { CommandFeedbackRepository } from './command-feedback.repository';
 import type { CommandTakeInput, CommandTidyAnswerInput } from './command-tidy.input';
@@ -196,6 +202,28 @@ export class CommandService extends EntityService<Command> {
     });
     if (answered.state === 'done') await this.pushBooks(actor);
     return answered;
+  }
+
+  /** 사람(관리자)의 끄기 · 켜기 · 판 고르기 · 고른 판 풀기. 지우기는 없다 (원칙 2). 바뀌면 허브의 책을 다시 보낸다 */
+  async setState(actor: Actor, input: CommandStateInput): Promise<CommandView> {
+    actor.assertOwner();
+    const spaceId = actor.requireSpace();
+    await this.transaction(async (tx) => {
+      const store = this.store(tx);
+      const now = new Date();
+      const command = await this.materialize(store, spaceId, input.name, now);
+      if (!command) throw new NotFound(`없는 명령이에요: ${input.name}`);
+      if (input.on !== null) command.turn(input.on, now);
+      if (input.pick === null) command.unpin(now);
+      else if (input.pick !== undefined) {
+        if (!(await store.hasRevision(command.id, input.pick)))
+          throw new NotFound(`없는 판이에요: ${input.pick}`);
+        command.pick(input.pick, now);
+      }
+      await store.save(command);
+    });
+    await this.pushBooks(actor);
+    return this.commands.viewOf(actor, input.name);
   }
 
   /** 책이 바뀌었다: 연결된 허브마다 그 허브의 책을 다시 보낸다 (트랜잭션 밖, 이 서버 프로세스의 연결만, T8c) */

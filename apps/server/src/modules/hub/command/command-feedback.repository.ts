@@ -1,6 +1,7 @@
-import { TableRepository } from '../../platform';
+import { ChangeSignal, TableRepository } from '../../platform';
 import { commandFeedback } from '../hub.schema';
 import type { CommandFeedbackRow } from '../hub.tables';
+import { CommandRepository } from './command.repository';
 import { CommandFeedback } from './command-feedback';
 
 // hub.command_feedback ↔ CommandFeedback. 큐는 공간마다 하나씩 돈다 (working이 있으면 다음 것을 꺼내지 않는다)
@@ -55,5 +56,12 @@ export class CommandFeedbackRepository extends TableRepository<
           WHERE w.space_id = ${spaceId} AND w.state = 'working')
       ORDER BY f.id LIMIT 1 FOR UPDATE SKIP LOCKED`;
     return row ? this.toEntity(row) : null;
+  }
+
+  /** 웹의 명령 화면(정리 큐)이 다시 읽게 명령과 같은 신호를 보낸다 */
+  protected override async saveParts(item: CommandFeedback): Promise<void> {
+    await ChangeSignal.send(this.sql, [
+      new ChangeSignal(item.spaceId, CommandRepository.SIGNAL, item.id),
+    ]);
   }
 }

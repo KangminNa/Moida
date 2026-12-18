@@ -19,6 +19,7 @@ export const HOME_HREF = '/admin';
 export const PROJECTS_HREF = '/admin/projects';
 /** 컴퓨터 (H1, 독 H1d 2026-12-17): 허브 앱을 깐 컴퓨터마다 지금 하는 일 · 권한 · 멈춤. ?hub=<id>로 하나를 고른다 */
 export const HUBS_HREF = '/admin/hubs';
+export const HUB_COMMANDS_HREF = '/admin/hubs/commands';
 /** 브라우저 창 (B2-2, 콘솔 U4b): 서버 브라우저 화면 + 오른쪽 Moda 칸. K1에 독에서 뺐다가 U4에 다시 넣었다 */
 export const BROWSER_HREF = '/admin/browser';
 /** 파일 (D1, 2026-12-11): 폴더 나무 · 파일 · 버전 · 휴지통. 원본은 Moida(Postgres)다 */
@@ -107,8 +108,14 @@ export const DOCK: readonly {
     name: '컴퓨터',
     icon: 'device',
     side: false,
-    tabs: [],
-    pages: [{ href: HUBS_HREF, name: '컴퓨터' }],
+    tabs: [
+      { href: HUBS_HREF, name: '컴퓨터' },
+      { href: HUB_COMMANDS_HREF, name: '명령' },
+    ],
+    pages: [
+      { href: HUBS_HREF, name: '컴퓨터' },
+      { href: HUB_COMMANDS_HREF, name: '명령' },
+    ],
   },
 ];
 

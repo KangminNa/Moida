@@ -1,6 +1,7 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { DriveModule } from '../drive';
 import { BlobStore, CoreWorkers, EventCatalog, HubDevices, SocketGate } from '../platform';
+import { CommandController } from './command/command.api';
 import { CommandQuery } from './command/command.query';
 import { CommandService } from './command/command.service';
 import { CommandEndHandler } from './command/command-end.handler';
@@ -28,7 +29,13 @@ import { HubTransferService } from './transfer/hub-transfer.service';
 // 허브는 웹소켓 /api/hub(Bearer 기기 토큰, 허브 프로필)로 붙는다. 연결은 이 프로세스 메모리(HubLinks)에만 있다
 @Module({
   imports: [DriveModule],
-  controllers: [HubController, HubGrantController, ScriptController, HubTransferController],
+  controllers: [
+    HubController,
+    HubGrantController,
+    ScriptController,
+    HubTransferController,
+    CommandController,
+  ],
   providers: [
     HubLinks,
     HubL2Board,

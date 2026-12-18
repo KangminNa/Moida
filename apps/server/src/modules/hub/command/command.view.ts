@@ -55,7 +55,7 @@ export class CommandBookView {
   ) {}
 
   toJSON() {
-    return { commands: this.lines.map((l) => new CommandView(l, this.full)) };
+    return { commands: this.lines.map((l) => new CommandView(l, this.full).toJSON()) };
   }
 }
 
@@ -76,6 +76,34 @@ export class CommandHubBookView {
         hands: l.hands,
         revision: l.revision,
         template: l.template,
+      })),
+    };
+  }
+}
+
+/** 정리 큐의 한 줄과 그 명령 이름 */
+export type CommandQueueLine = Readonly<CommandFeedbackRow> & {
+  readonly command_name: string | null;
+};
+
+/** 정리 큐 (관리자 화면) */
+export class CommandQueueView {
+  constructor(private readonly rows: readonly CommandQueueLine[]) {}
+
+  toJSON() {
+    return {
+      items: this.rows.map((r) => ({
+        id: r.id,
+        /** recovered(명령이 실패한 뒤 해냄) · new_success(명령 없이 해냄) */
+        kind: r.kind,
+        /** queued · working · done · skipped */
+        state: r.state,
+        command: r.command_name,
+        revision: r.result_revision,
+        note: r.result_note,
+        scriptId: r.script_id,
+        createdAt: r.created_at.toISOString(),
+        settledAt: r.settled_at?.toISOString() ?? null,
       })),
     };
   }

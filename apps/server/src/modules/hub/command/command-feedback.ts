@@ -44,6 +44,10 @@ export class CommandFeedback extends TableEntity<CommandFeedbackRow, CommandFeed
     return new CommandFeedback(row, false);
   }
 
+  get spaceId(): string {
+    return this.row.space_id;
+  }
+
   get scriptId(): string {
     return this.row.script_id;
   }

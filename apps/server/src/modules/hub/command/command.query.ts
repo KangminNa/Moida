@@ -15,6 +15,8 @@ import {
   CommandBookView,
   CommandHubBookView,
   type CommandLine,
+  type CommandQueueLine,
+  CommandQueueView,
   CommandRevisionsView,
   CommandTidyView,
   CommandView,
@@ -70,14 +72,28 @@ export class CommandQuery extends BaseQuery {
     };
   }
 
-  /** 명령 하나의 판들 (관리자 화면) */
-  async revisions(actor: Actor, commandId: string): Promise<CommandRevisionsView> {
+  /** 명령 하나의 판들 (관리자 화면). 아직 쓰이지 않은 첫 책의 명령은 판 줄이 없다 (지금 틀만) */
+  async revisions(actor: Actor, name: string): Promise<CommandRevisionsView> {
     actor.assertOwner();
-    const line = (await this.linesOf(actor.requireSpace())).find((l) => l.id === commandId);
-    if (!line) throw new NotFound('명령을 찾을 수 없어요');
-    const revisions = await this.sql<CommandRevisionRow[]>`
-      SELECT * FROM hub.command_revisions WHERE command_id = ${commandId} ORDER BY revision DESC`;
+    const [line] = await this.linesOf(actor.requireSpace(), name);
+    if (!line) throw new NotFound(`없는 명령이에요: ${name}`);
+    const revisions =
+      line.id === ''
+        ? []
+        : await this.sql<CommandRevisionRow[]>`
+          SELECT * FROM hub.command_revisions WHERE command_id = ${line.id} ORDER BY revision DESC`;
     return new CommandRevisionsView(new CommandView(line, true), revisions);
+  }
+
+  /** 정리 큐의 최근 50개 (관리자 화면: 기다리는 것 · 처리한 것 · 넘긴 까닭) */
+  async queue(actor: Actor): Promise<CommandQueueView> {
+    actor.assertOwner();
+    const rows = await this.sql<CommandQueueLine[]>`
+      SELECT f.*, c.name AS command_name FROM hub.command_feedback f
+      LEFT JOIN hub.commands c ON c.id = f.command_id
+      WHERE f.space_id = ${actor.requireSpace()} AND f.kind IN ('recovered', 'new_success')
+      ORDER BY f.created_at DESC LIMIT 50`;
+    return new CommandQueueView(rows);
   }
 
   /** 꺼낸 피드백 하나를 모델에 줄 모양으로 (스크립트 계획 · 마지막 사건 30개 · 실패한 명령 · 책의 이름들) */

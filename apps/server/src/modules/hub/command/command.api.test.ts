@@ -3,8 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
 import { TestHub } from '../../../testing/hub-app';
-import { Database } from '../../platform';
-import { OutboxWorker } from '../../platform/worker/outbox-worker';
+import { Database, OutboxWorker } from '../../platform';
 
 // 명령 책 (T8 2026-12-18, docs/허브.md 5e장): Moda(작업 토큰)가 hub_commands로 찾고 hub_command_run으로 부르면
 // 서버가 지금 판의 틀을 펼쳐 hub_run과 같은 길로 맡긴다. hub_command_save는 끝까지 해낸 스크립트를 근거로 새 명령 · 새 판을 남긴다
@@ -222,13 +221,6 @@ describe('명령 책 (hub_commands · hub_command_run · hub_command_save)', () 
     assert.equal((await tool(server, 'hub_command_take', {})).body.item, null, '쌓이고 1분 전');
     await api.service(Database).sql`
       UPDATE hub.command_feedback SET created_at = now() - interval '2 minutes'`;
-    console.log(
-      'DBG',
-      JSON.stringify(
-        await api.service(Database)
-          .sql`SELECT f.kind, f.state, s.task_id, s.command_name, s.status FROM hub.command_feedback f JOIN hub.scripts s ON s.id=f.script_id ORDER BY f.id`,
-      ),
-    );
     const taken = await tool(server, 'hub_command_take', {});
     assert.ok(taken.ok, taken.body.text);
     assert.equal(taken.body.item.kind, 'recovered');
@@ -292,5 +284,61 @@ describe('명령 책 (hub_commands · hub_command_run · hub_command_save)', () 
     });
     await assert.rejects(again.next('commands', 500));
     again.close();
+  });
+  test('관리자는 웹에서 책 · 판 · 큐를 보고 끄거나 판을 고르며, 바뀌면 허브의 책이 다시 간다', async () => {
+    assert.equal((await api.get('/api/hub-commands')).status, 403, '방문자');
+    const listed = ok(await api.get('/api/hub-commands', owner));
+    assert.ok((listed.commands as Json[]).some((c) => c.name === 'folder_list'));
+    const revs = ok(await api.get('/api/hub-commands/folder_list/revisions', owner));
+    assert.ok((revs.revisions as Json[]).length >= 2);
+    const seedOnly = ok(await api.get('/api/hub-commands/git_log/revisions', owner));
+    assert.deepEqual(seedOnly.revisions, []);
+    assert.equal((await api.get('/api/hub-commands/none_such/revisions', owner)).status, 404);
+
+    const off = ok(
+      await api.request('POST', '/api/hub-commands/folder_list/state', owner, { on: false }),
+    );
+    assert.equal(off.disabled, true);
+    // 앞의 시험들이 보낸 책이 줄에 남아 있을 수 있어 끈 명령이 빠진 책이 올 때까지 읽는다
+    for (let i = 0; ; i++) {
+      const pushed = (await hub.next('commands')).data as Json;
+      if (!(pushed.commands as Json[]).some((c) => c.name === 'folder_list')) break;
+      assert.ok(i < 10, '끈 명령이 빠진 책이 오지 않았다');
+    }
+    const blocked = await tool(runToken, 'hub_command_run', {
+      name: 'folder_list',
+      args: { path: '/home/me' },
+      hub_id: hubId,
+      request_id: randomUUID(),
+    });
+    assert.match(blocked.body.text, /disabled|끈 명령/);
+    // 관리자의 목록에는 끈 것도 보인다
+    const all = ok(await api.get('/api/hub-commands', owner));
+    assert.ok((all.commands as Json[]).some((c) => c.name === 'folder_list' && c.disabled));
+
+    const picked = ok(
+      await api.request('POST', '/api/hub-commands/folder_list/state', owner, {
+        on: true,
+        pick: 1,
+      }),
+    );
+    assert.deepEqual([picked.disabled, picked.pinned, picked.revision], [false, true, 1]);
+    const unpinned = ok(
+      await api.request('POST', '/api/hub-commands/folder_list/state', owner, { pick: null }),
+    );
+    assert.equal(unpinned.pinned, false);
+    assert.equal(
+      (await api.request('POST', '/api/hub-commands/folder_list/state', owner, { pick: 99 }))
+        .status,
+      404,
+    );
+    assert.equal(
+      (await api.request('POST', '/api/hub-commands/folder_list/state', owner, { pick: 'x' }))
+        .status,
+      400,
+    );
+
+    const queue = ok(await api.get('/api/hub-commands/queue', owner));
+    assert.ok((queue.items as Json[]).some((i) => i.kind === 'recovered' && i.state === 'done'));
   });
 });
