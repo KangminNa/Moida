@@ -12,6 +12,7 @@ import {
 } from '../../platform';
 import type { Agent } from '../agent/agent';
 import { AiSigninRelayView, AiTestView } from '../ai/ai-login.view';
+import { Engines } from '../ai/engines';
 import type { TaskEventRow, TaskNew, TaskRow, TaskRunNew } from '../task.tables';
 import { TASK_EVENT_KIND, type TaskWaitReason } from '../task.tables';
 import { CodeScope } from './code-scope';
@@ -551,18 +552,17 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
     children: readonly Task[],
     skill: JobSkillView | null = null,
   ): JobView {
-    const runToken = agent && this.actorFor(agent).seal(box, Task.RUN_TOKEN_SECONDS);
     return new JobView(
       this.row,
       this.skill,
       this.revisionNote,
       TaskKinds.jobAgent(this.row.kind, this.row.depth, agent),
-      runToken,
+      agent && this.actorFor(agent).seal(box, Task.RUN_TOKEN_SECONDS),
       roster.members(DelegationPolicy.mayDelegate(this.row) ? agent : null),
       children.map((c) => c.resultView(roster.nameOf(c.row.agent_id))),
       DelegationPolicy.roundsLeft(this.row),
       skill,
-    );
+    ).withModels((tool, model) => Engines.find(tool)?.modelFor(model) ?? model);
   }
 
   /** 진행 보고의 답. agentPaused는 이 작업의 에이전트가 멈췄는가 */

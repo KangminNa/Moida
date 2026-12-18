@@ -1,8 +1,9 @@
 {
-  "$comment": "엔진 목록 (리팩토링 E1): 일하는 구독 CLI마다 한 줄. 순서가 고르는 순서이고 첫 줄이 기본이다. 이름은 DB 값 목록(agents.tool · ai_logins.tool · plan_usage.tool)과 같아야 한다 (engines.test). 로그인 주소 · 코드 · 자격의 모양은 실제 CLI 화면으로 확인한 값이다 (Paperclip의 setup-token-parse · device-login-parse, MIT). 엔진을 더하면: 이 파일 한 줄 + 값 목록을 넓히는 마이그레이션 + 러너 어댑터. gemini(2026-11-28)는 웹 로그인 없이 API 키(flow token: 콘솔에 넣거나 러너의 GEMINI_API_KEY)만, 키 모양은 Gemini CLI가 지우는 키의 모양(AIza…). apiKey(2026-12-01): 구독 로그인 대신 넣는 API 키의 모양 (Claude Code는 ANTHROPIC_API_KEY, Codex는 auth.json의 OPENAI_API_KEY로 넘긴다). gemini는 로그인 자체가 API 키다",
+  "$comment": "엔진 목록 (리팩토링 E1): 일하는 구독 CLI마다 한 줄. 순서가 고르는 순서이고 첫 줄이 기본이다. 이름은 DB 값 목록(agents.tool · ai_logins.tool · plan_usage.tool)과 같아야 한다 (engines.test). 로그인 주소 · 코드 · 자격의 모양은 실제 CLI 화면으로 확인한 값이다 (Paperclip의 setup-token-parse · device-login-parse, MIT). tiers(2026-12-18): 빠름 · 보통 · 최고 등급의 모델 이름. 빈 글은 CLI의 기본 (codex 모델 이름은 codex 소스, gemini는 Gemini CLI의 별칭 flash · pro로 확인). 엔진을 더하면: 이 파일 한 줄 + 값 목록을 넓히는 마이그레이션 + 러너 어댑터. gemini(2026-11-28)는 웹 로그인 없이 API 키(flow token: 콘솔에 넣거나 러너의 GEMINI_API_KEY)만, 키 모양은 Gemini CLI가 지우는 키의 모양(AIza…). apiKey(2026-12-01): 구독 로그인 대신 넣는 API 키의 모양 (Claude Code는 ANTHROPIC_API_KEY, Codex는 auth.json의 OPENAI_API_KEY로 넘긴다). gemini는 로그인 자체가 API 키다",
   "engines": {
     "claude": {
       "label": "Claude Code",
+      "tiers": { "fast": "haiku", "normal": "sonnet", "best": "opus" },
       "efforts": ["low", "medium", "high", "xhigh", "max"],
       "models": [["", "에이전트 설정"], ["opus", "Opus"], ["sonnet", "Sonnet"], ["haiku", "Haiku"]],
       "windows": ["five_hour", "seven_day"],
@@ -29,6 +30,7 @@
     },
     "codex": {
       "label": "Codex",
+      "tiers": { "fast": "gpt-5.4-mini", "normal": "", "best": "" },
       "efforts": ["low", "medium", "high"],
       "models": null,
       "windows": ["five_hour", "seven_day"],
@@ -54,6 +56,7 @@
     },
     "gemini": {
       "label": "Gemini CLI",
+      "tiers": { "fast": "flash", "normal": "pro", "best": "pro" },
       "efforts": [],
       "models": null,
       "windows": [],

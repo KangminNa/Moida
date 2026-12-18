@@ -6,13 +6,17 @@ import { RuleViolation, ValueList } from '../../platform';
 // 모르는 이름은 가장 높게 센다 (상한을 넘지 못하게). Fable은 AgentRuntime.model이 아예 받지 않는다.
 // biome-ignore lint/complexity/noStaticOnlyClass: 상태 없는 판단 한 곳. DelegationPolicy가 쓴다
 export class ModelTier {
-  /** 맡길 때 고를 수 있는 모델 (낮은 것부터, Claude Code의 별칭) */
-  static readonly CHOICES = ['haiku', 'sonnet', 'opus'] as const;
+  /** 맡길 때 고를 수 있는 모델: Claude Code의 별칭과 모든 엔진의 등급(fast · normal · best, 2026-12-18) */
+  static readonly CHOICES = ['haiku', 'sonnet', 'opus', 'fast', 'normal', 'best'] as const;
+  /** 엔진과 상관없는 등급 (Engines.TIERS와 같다) */
+  private static readonly TIERS: readonly string[] = ['fast', 'normal', 'best'];
   /** 등급을 쓰는 AI 도구 */
   private static readonly TOOL = 'claude';
 
-  /** 등급: haiku 0 · sonnet 1 · opus(와 빈 글 · 모르는 이름) 2 */
+  /** 등급: haiku · fast 0 · sonnet · normal 1 · opus · best(와 빈 글 · 모르는 이름) 2 */
   static rank(model: string): number {
+    const tier = ModelTier.TIERS.indexOf(model);
+    if (tier >= 0) return tier;
     const name = model.toLowerCase();
     if (name.includes('haiku')) return 0;
     if (name.includes('sonnet')) return 1;
@@ -31,7 +35,8 @@ export class ModelTier {
   ): string {
     if (chosen !== null && !ValueList.has(ModelTier.CHOICES, chosen))
       throw new RuleViolation(`model은 ${ModelTier.CHOICES.join(' · ')} 가운데 하나예요`);
-    if (worker.tool !== ModelTier.TOOL) return '';
+    const tier = chosen !== null && ModelTier.TIERS.includes(chosen);
+    if (worker.tool !== ModelTier.TOOL && !tier) return '';
     if (chosen !== null) {
       if (ModelTier.rank(chosen) > ModelTier.rank(ceiling))
         throw new RuleViolation(

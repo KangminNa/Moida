@@ -38,6 +38,8 @@ interface EngineSpec {
   readonly label: string;
   readonly efforts: readonly string[];
   readonly models: readonly (readonly [string, string])[] | null;
+  /** 빠름 · 보통 · 최고 등급의 모델 이름 (2026-12-18). 빈 글은 CLI의 기본 */
+  readonly tiers: Readonly<Record<string, string>>;
   readonly windows: readonly string[];
   readonly login: LoginSpec;
   readonly apiKey?: ApiKeySpec;
@@ -194,6 +196,14 @@ export class Engine {
     return (this.spec.models ?? []).map(([value]) => value).filter((v) => v !== '');
   }
 
+  /**
+   * CLI에 넘길 모델 이름: 등급(fast · normal · best)이면 이 엔진의 그 등급 모델, 아니면 받은 그대로 (2026-12-18).
+   * 대화 · 맡기기는 엔진과 상관없이 등급으로 고르고, 이름은 일을 내줄 때 여기서 바꾼다
+   */
+  modelFor(model: string): string {
+    return Engines.isTier(model) ? (this.spec.tiers[model] ?? '') : model;
+  }
+
   /** 이 엔진이 이 생각 강도를 받는가 (빈 글은 CLI의 기본이라 늘 받는다). 아니면 RuleViolation */
   assertEffort(effort: string): void {
     if (effort !== '' && !this.spec.efforts.includes(effort))
@@ -207,6 +217,7 @@ export class Engine {
       s.label,
       s.efforts,
       s.models,
+      s.tiers,
       s.windows,
       s.login.flow,
       this.login.takesToken,
@@ -220,6 +231,13 @@ export class Engines {
   private static readonly ALL: readonly Engine[] = Object.entries(
     ENGINES.engines as unknown as Readonly<Record<string, EngineSpec>>,
   ).map(([name, spec]) => new Engine(name as AgentTool, spec));
+
+  /** 모델 등급 (낮은 것부터): 모든 엔진이 같은 이름으로 고른다 */
+  static readonly TIERS = ['fast', 'normal', 'best'] as const;
+
+  static isTier(model: string): model is (typeof Engines.TIERS)[number] {
+    return (Engines.TIERS as readonly string[]).includes(model);
+  }
 
   /** 파일 순서 = 고르는 순서 */
   static list(): readonly Engine[] {

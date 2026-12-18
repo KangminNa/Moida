@@ -188,6 +188,14 @@ export class JobView {
   /** 지시문 틀(러너 스킬 moida-runner)의 지금 판. 에이전트 없는 일(연결 확인 · 웹 로그인)은 null */
   private promptPackage: JobSkillView | null = null;
 
+  /** 모델 등급(fast · normal · best)을 그 엔진의 모델 이름으로 (Engine.modelFor, 2026-12-18). 없으면 그대로 */
+  private modelFor: (tool: string, model: string) => string = (_tool, model) => model;
+
+  withModels(modelFor: (tool: string, model: string) => string): this {
+    this.modelFor = modelFor;
+    return this;
+  }
+
   withPrompt(prompt: JobSkillView | null): this {
     this.promptPackage = prompt;
     return this;
@@ -300,7 +308,11 @@ export class JobView {
               role: a.role,
               // 엔진을 고른 일(2026-11-28)은 그 엔진으로, 에이전트의 모델 · 강도는 다른 엔진의 값이라 넘기지 않는다
               tool: runtimeOf(r)?.tool || a.tool,
-              model: runtimeOf(r)?.model || (swapped(r, a.tool) ? '' : a.model),
+              // 등급(fast · normal · best)은 그 엔진의 모델 이름으로 (Engines.modelFor, 2026-12-18)
+              model: this.modelFor(
+                runtimeOf(r)?.tool || a.tool,
+                runtimeOf(r)?.model || (swapped(r, a.tool) ? '' : a.model),
+              ),
               effort: runtimeOf(r)?.effort || (swapped(r, a.tool) ? '' : a.effort),
               lead: a.lead,
             },
