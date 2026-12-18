@@ -2,6 +2,78 @@
 // 표 하나에 인터페이스 하나. 칼럼 이름은 DB 그대로다.
 // <이름>New는 새 행에 꼭 적어야 하는 칸이고, 나머지는 DB가 채운다.
 
+/** hub.command_feedback.kind (값 목록 CHECK) */
+export const COMMAND_FEEDBACK_KIND = ['used', 'failed', 'recovered', 'new_success'] as const;
+export type CommandFeedbackKind = (typeof COMMAND_FEEDBACK_KIND)[number];
+/** hub.command_feedback.state (값 목록 CHECK) */
+export const COMMAND_FEEDBACK_STATE = ['queued', 'working', 'done', 'skipped'] as const;
+export type CommandFeedbackState = (typeof COMMAND_FEEDBACK_STATE)[number];
+/** hub.command_feedback */
+export interface CommandFeedbackRow {
+  id: string;
+  space_id: string;
+  hub_id: string;
+  script_id: string;
+  kind: CommandFeedbackKind;
+  command_id: string | null;
+  command_revision: number | null;
+  state: CommandFeedbackState;
+  taken_at: Date | null;
+  result_command_id: string | null;
+  result_revision: number | null;
+  result_note: string;
+  created_at: Date;
+  settled_at: Date | null;
+  version: number;
+}
+export type CommandFeedbackNew = Partial<CommandFeedbackRow> & Pick<CommandFeedbackRow, 'id' | 'space_id' | 'hub_id' | 'script_id' | 'kind' | 'state'>;
+
+/** hub.command_revisions.by (값 목록 CHECK) */
+export const COMMAND_REVISION_BY = ['seed', 'moda', 'human'] as const;
+export type CommandRevisionBy = (typeof COMMAND_REVISION_BY)[number];
+/** hub.command_revisions */
+export interface CommandRevisionRow {
+  command_id: string;
+  revision: number;
+  template: unknown;
+  from_script_id: string | null;
+  by: CommandRevisionBy;
+  note: string;
+  created_at: Date;
+}
+export type CommandRevisionNew = Partial<CommandRevisionRow> & Pick<CommandRevisionRow, 'command_id' | 'revision' | 'template' | 'by'>;
+
+/** hub.commands.hands (값 목록 CHECK) */
+export const COMMAND_HAND = ['browser', 'files', 'shell', 'desktop'] as const;
+export type CommandHand = (typeof COMMAND_HAND)[number];
+/** hub.commands.systems (값 목록 CHECK) */
+export const COMMAND_SYSTEM = ['windows', 'macos', 'linux'] as const;
+export type CommandSystem = (typeof COMMAND_SYSTEM)[number];
+/** hub.commands.created_by (값 목록 CHECK) */
+export const COMMAND_CREATED_BY = ['seed', 'moda', 'human'] as const;
+export type CommandCreatedBy = (typeof COMMAND_CREATED_BY)[number];
+/** hub.commands */
+export interface CommandRow {
+  id: string;
+  space_id: string;
+  name: string;
+  summary: string;
+  params: unknown;
+  hands: readonly CommandHand[];
+  systems: readonly CommandSystem[];
+  revision: number;
+  disabled: boolean;
+  pinned: boolean;
+  created_by: CommandCreatedBy;
+  uses: number;
+  fails: number;
+  recent: string;
+  created_at: Date;
+  updated_at: Date;
+  version: number;
+}
+export type CommandNew = Partial<CommandRow> & Pick<CommandRow, 'id' | 'space_id' | 'name' | 'summary' | 'hands' | 'created_by'>;
+
 /** hub.grants.hand (값 목록 CHECK) */
 export const GRANT_HAND = ['browser', 'files', 'shell', 'desktop'] as const;
 export type GrantHand = (typeof GRANT_HAND)[number];
@@ -86,6 +158,8 @@ export interface ScriptRow {
   ended_at: Date | null;
   version: number;
   waiting: unknown | null;
+  command_name: string | null;
+  command_revision: number | null;
 }
 export type ScriptNew = Partial<ScriptRow> & Pick<ScriptRow, 'id' | 'space_id' | 'hub_id' | 'request_id' | 'goal' | 'script'>;
 

@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { after, before, describe, test } from 'node:test';
+import { ApiClient, type ApiResult, type TestUser } from '../../../testing/api-client';
+import { TestHub } from '../../../testing/hub-app';
+
+// 명령 책 (T8 2026-12-18, docs/허브.md 5e장): Moda(작업 토큰)가 hub_commands로 찾고 hub_command_run으로 부르면
+// 서버가 지금 판의 틀을 펼쳐 hub_run과 같은 길로 맡긴다. hub_command_save는 끝까지 해낸 스크립트를 근거로 새 명령 · 새 판을 남긴다
+
+// biome-ignore lint/suspicious/noExplicitAny: 응답 JSON을 읽는 테스트 (모양은 assert가 본다)
+type Json = Record<string, any>;
+
+let api: ApiClient;
+let owner: TestUser;
+let runToken: string;
+let hub: TestHub;
+let hubId: string;
+
+function ok(res: ApiResult, status = 200): Json {
+  assert.equal(res.status, status, res.text);
+  return res.json();
+}
+
+async function tool(token: string, name: string, args: Json): Promise<{ ok: boolean; body: Json }> {
+  const json = (await api.mcp(token, 'tools/call', { name, arguments: args })).json();
+  if (json.error) return { ok: false, body: { text: JSON.stringify(json.error) } };
+  const result = json.result as {
+    isError?: boolean;
+    structuredContent?: Json;
+    content: { text: string }[];
+  };
+  if (result.isError) return { ok: false, body: { text: result.content[0]?.text ?? '' } };
+  return { ok: true, body: result.structuredContent ?? {} };
+}
+
+async function lease(token: string, chat: string): Promise<Json> {
+  for (let round = 0; round < 20; round++) {
+    const { body } = await tool(token, 'next_jobs', {
+      wait_seconds: 0,
+      limit: 10,
+      tools: ['claude'],
+    });
+    const jobs = (body.jobs ?? []) as Json[];
+    const mine = jobs.find((j) => j.task.payload?.chat?.chatId === chat);
+    if (mine) return mine;
+    if (jobs.length === 0) break;
+  }
+  throw new Error('빌린 일이 없다');
+}
+
+/** 명령을 부르고 허브가 받은 스크립트를 끝낸다 */
+async function runAndEnd(name: string, args: Json, status: 'done' | 'failed'): Promise<Json> {
+  const ran = await tool(runToken, 'hub_command_run', {
+    name,
+    args,
+    hub_id: hubId,
+    request_id: randomUUID(),
+    wait_seconds: 0,
+  });
+  assert.ok(ran.ok, ran.body.text);
+  const sent = await hub.next('script');
+  hub.send('event', { scriptId: ran.body.id, kind: 'script.end', data: { status } });
+  const ended = await tool(runToken, 'hub_status', { script_id: ran.body.id, wait_seconds: 5 });
+  assert.equal(ended.body.status, status);
+  return { ...ran.body, sent: sent.data };
+}
+
+before(async () => {
+  api = await ApiClient.start();
+  owner = await api.signIn();
+  await api.useSiteUrl(owner);
+  ok(
+    await api.request('PUT', '/api/ai/claude/token', owner, {
+      token: `sk-ant-oat01-${randomUUID()}`,
+    }),
+  );
+  const runner = (await api.runnerDevice(owner, 'command-runner')).token;
+  const chat = ok(
+    await api.request('POST', '/api/chats', owner, {
+      requestId: randomUUID(),
+      message: '파일 보기',
+    }),
+    201,
+  );
+  runToken = String((await lease(runner, String(chat.id))).run_token);
+  const hubToken = await TestHub.device(api, owner, 'command 노트북');
+  hub = await TestHub.ready(api, hubToken, { name: '명령 노트북' });
+  const { hubs } = ok(await api.get('/api/hubs', owner));
+  hubId = (hubs as Json[]).find((h) => h.name === '명령 노트북')?.id;
+  ok(
+    await api.request('POST', `/api/hubs/${hubId}/grants`, owner, {
+      hand: 'files',
+      target: '/home/me',
+      mode: 'write',
+    }),
+    201,
+  );
+  await hub.next('grants');
+});
+
+after(() => {
+  hub.close();
+  return api.close();
+});
+
+describe('명령 책 (hub_commands · hub_command_run · hub_command_save)', () => {
+  test('첫 책이 보이고 손 · 말로 거르며, name이면 틀까지', async () => {
+    const all = await tool(runToken, 'hub_commands', {});
+    assert.ok(all.ok, all.body.text);
+    assert.ok((all.body.commands as Json[]).length >= 50);
+    const files = await tool(runToken, 'hub_commands', { hand: 'files', query: '읽기' });
+    assert.deepEqual(
+      (files.body.commands as Json[]).map((c) => c.name),
+      ['file_read'],
+    );
+    assert.equal(files.body.commands[0].template, undefined);
+    const one = await tool(runToken, 'hub_commands', { name: 'file_read' });
+    assert.deepEqual(one.body.commands[0].template.scope.folders, ['{path.dir}']);
+    assert.deepEqual([one.body.commands[0].createdBy, one.body.commands[0].id], ['seed', null]);
+    const hubDevice = await TestHub.device(api, owner, 'command 다른 허브');
+    assert.equal((await tool(hubDevice, 'hub_commands', {})).ok, false);
+  });
+
+  test('부르면 틀을 펼쳐 hub_run과 같은 길로 맡기고, 스크립트에 명령 · 판이 남는다', async () => {
+    const ran = await runAndEnd('file_read', { path: '/home/me/notes/a.md' }, 'done');
+    assert.deepEqual(ran.command, { name: 'file_read', revision: 1 });
+    assert.deepEqual(ran.sent.script.scope.folders, ['/home/me/notes']);
+    assert.deepEqual(ran.sent.script.steps[0].args, { path: '/home/me/notes/a.md' });
+    assert.match(ran.sent.script.goal, /^file_read path=/);
+  });
+
+  test('빠진 칸 · 모르는 칸 · 없는 명령 · 권한 밖은 맡기지 않는다', async () => {
+    const call = (name: string, args: Json) =>
+      tool(runToken, 'hub_command_run', { name, args, hub_id: hubId, request_id: randomUUID() });
+    assert.match((await call('file_read', {})).body.text, /missing_arg/);
+    assert.match((await call('file_read', { path: '/home/me/a', x: 1 })).body.text, /unknown_arg/);
+    assert.match((await call('no_such', {})).body.text, /없는 명령/);
+    assert.match((await call('web_open', { url: 'https://example.com' })).body.text, /permission/);
+  });
+
+  test('끝까지 해낸 스크립트만 근거로 새 명령 · 새 판을 남긴다', async () => {
+    const failed = await runAndEnd('folder_list', { path: '/home/me' }, 'failed');
+    const done = await runAndEnd('folder_list', { path: '/home/me/notes' }, 'done');
+    const template = {
+      scope: { hands: ['files'], folders: ['{folder}'] },
+      steps: [{ kind: 'exact', hand: 'files', verb: 'list', args: { path: '{folder}', depth: 2 } }],
+    };
+    const save = (more: Json) =>
+      tool(runToken, 'hub_command_save', {
+        name: 'folder_two',
+        summary: '폴더 두 단계',
+        template,
+        params: [{ name: 'folder', summary: '폴더' }],
+        from_script_id: done.id,
+        ...more,
+      });
+    assert.match((await save({ from_script_id: failed.id })).body.text, /not_done/);
+    assert.match((await save({ params: [] })).body.text, /\{folder\}/);
+    const made = await save({});
+    assert.ok(made.ok, made.body.text);
+    assert.deepEqual(
+      [made.body.revision, made.body.adopted, made.body.command.createdBy],
+      [1, true, 'moda'],
+    );
+    // 첫 책의 명령을 고치면 판 1(첫 책) 위에 판 2
+    const revised = await tool(runToken, 'hub_command_save', {
+      name: 'folder_list',
+      summary: '폴더 안 보기 (숨긴 것 빼고)',
+      params: [{ name: 'path', summary: '폴더' }],
+      template: {
+        scope: { hands: ['files'], folders: ['{path}'] },
+        steps: [{ kind: 'exact', hand: 'files', verb: 'list', args: { path: '{path}', depth: 1 } }],
+      },
+      from_script_id: done.id,
+      note: '설명 고침',
+    });
+    assert.ok(revised.ok, revised.body.text);
+    assert.deepEqual([revised.body.revision, revised.body.command.createdBy], [2, 'seed']);
+    const again = await runAndEnd('folder_two', { folder: '/home/me' }, 'done');
+    assert.deepEqual(again.command, { name: 'folder_two', revision: 1 });
+    assert.deepEqual(again.sent.script.steps[0].args, { path: '/home/me', depth: 2 });
+  });
+});

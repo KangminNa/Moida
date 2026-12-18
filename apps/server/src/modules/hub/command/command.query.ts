@@ -1,0 +1,106 @@
+import { Injectable } from '@nestjs/common';
+import { Actor, BaseQuery, NotFound, RuleViolation } from '../../platform';
+import type { CommandRevisionRow, CommandRow } from '../hub.tables';
+import { Command } from './command';
+import type { CommandFindInput } from './command.input';
+import {
+  CommandBookView,
+  type CommandLine,
+  CommandRevisionsView,
+  CommandView,
+} from './command.view';
+import type { CommandParam } from './command-template.policy';
+
+// 명령 책 읽기 (T8 2026-12-18). 줄이 있는 명령에 아직 쓰이지 않은 첫 책(command-seed.json)을 더한다.
+// Moda(작업 토큰)와 관리자는 공간의 책을, 허브에는 그 허브의 손 · OS에 맞는 것만 (HubBook)
+@Injectable()
+export class CommandQuery extends BaseQuery {
+  /** 공간의 책. Moda에게는 끈 명령을 빼고, name을 주면 그 하나를 틀까지 */
+  async book(actor: Actor, input: CommandFindInput): Promise<CommandBookView> {
+    if (!actor.can(Actor.AGENT)) actor.assertOwner();
+    const lines = await this.linesOf(actor.requireSpace(), input.name ?? undefined);
+    if (input.name !== null && lines.length === 0)
+      throw new NotFound(`없는 명령이에요: ${input.name}`);
+    const words = (input.query ?? '').toLowerCase().split(/\s+/).filter(Boolean);
+    const found = lines.filter(
+      (l) =>
+        (actor.kind === 'owner' || !l.disabled) &&
+        (input.hand === null || l.hands.includes(input.hand as never)) &&
+        words.every((w) => `${l.name} ${l.summary}`.toLowerCase().includes(w)),
+    );
+    return new CommandBookView(found, input.name !== null);
+  }
+
+  /** 명령 하나 (틀까지, 저장 뒤 돌려줄 때) */
+  async viewOf(actor: Actor, name: string): Promise<CommandView> {
+    const [line] = await this.linesOf(actor.requireSpace(), name);
+    if (!line) throw new NotFound(`없는 명령이에요: ${name}`);
+    return new CommandView(line, true);
+  }
+
+  /** 부를 명령의 지금 판 (ScriptService.runCommand). 끈 명령은 disabled */
+  async runnable(
+    actor: Actor,
+    name: string,
+  ): Promise<{
+    name: string;
+    revision: number;
+    template: unknown;
+    params: readonly CommandParam[];
+  }> {
+    actor.assertCan(Actor.AGENT);
+    const line = (await this.linesOf(actor.requireSpace(), name))[0];
+    if (!line) throw new NotFound(`없는 명령이에요: ${name}. hub_commands로 찾아요`);
+    if (line.disabled) throw new RuleViolation('사람이 끈 명령이에요').because('disabled');
+    return {
+      name: line.name,
+      revision: line.revision,
+      template: line.template,
+      params: line.params as CommandParam[],
+    };
+  }
+
+  /** 명령 하나의 판들 (관리자 화면) */
+  async revisions(actor: Actor, commandId: string): Promise<CommandRevisionsView> {
+    actor.assertOwner();
+    const line = (await this.linesOf(actor.requireSpace())).find((l) => l.id === commandId);
+    if (!line) throw new NotFound('명령을 찾을 수 없어요');
+    const revisions = await this.sql<CommandRevisionRow[]>`
+      SELECT * FROM hub.command_revisions WHERE command_id = ${commandId} ORDER BY revision DESC`;
+    return new CommandRevisionsView(new CommandView(line, true), revisions);
+  }
+
+  /** 줄이 있는 명령(지금 판의 틀과 함께)과 아직 줄이 없는 첫 책. 이름 차례 */
+  protected async linesOf(spaceId: string, name?: string): Promise<CommandLine[]> {
+    const rows = await this.sql<CommandLine[]>`
+      SELECT c.*, r.template FROM hub.commands c
+      JOIN hub.command_revisions r ON r.command_id = c.id AND r.revision = c.revision
+      WHERE c.space_id = ${spaceId} ${name === undefined ? this.sql`` : this.sql`AND c.name = ${name}`}`;
+    const have = new Set(rows.map((r) => r.name));
+    const seeds = Command.SEED.filter(
+      (s) => !have.has(s.name) && (name === undefined || s.name === name),
+    );
+    const now = new Date(0);
+    const seedLines: CommandLine[] = seeds.map((s) => ({
+      id: '',
+      space_id: spaceId,
+      name: s.name,
+      summary: s.summary,
+      params: s.params,
+      hands: s.hands as CommandRow['hands'],
+      systems: s.systems as CommandRow['systems'],
+      revision: 1,
+      disabled: false,
+      pinned: false,
+      created_by: 'seed',
+      uses: 0,
+      fails: 0,
+      recent: '',
+      created_at: now,
+      updated_at: now,
+      version: 0,
+      template: s.template,
+    }));
+    return [...rows, ...seedLines].sort((a, b) => a.name.localeCompare(b.name));
+  }
+}

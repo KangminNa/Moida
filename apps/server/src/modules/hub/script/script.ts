@@ -29,6 +29,8 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
     plan: Readonly<Record<string, unknown>>,
     dryRun: boolean,
     now: Date,
+    /** 명령 책의 명령을 펼친 것이면 그 이름 · 판 (T8) */
+    command: { readonly name: string; readonly revision: number } | null = null,
   ): Script {
     return new Script(
       {
@@ -40,6 +42,8 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
         goal,
         script: plan,
         dry_run: dryRun,
+        command_name: command?.name ?? null,
+        command_revision: command?.revision ?? null,
         created_at: now,
       },
       true,

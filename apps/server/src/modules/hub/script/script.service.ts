@@ -1,5 +1,8 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, ChatTargets, Database, EntityService, Forbidden, type Sql } from '../../platform';
+import type { CommandRunInput } from '../command/command.input';
+import { CommandQuery } from '../command/command.query';
+import { CommandTemplate } from '../command/command-template.policy';
 import { Hub } from '../computer/hub';
 import { HubQuery } from '../computer/hub.query';
 import { HubNotices } from '../hub-notices';
@@ -16,6 +19,7 @@ import { ScriptQuery } from './script.query';
 import { ScriptRepository } from './script.repository';
 import type { ScriptView } from './script.view';
 import { ScriptGate } from './script-gate.policy';
+import { ScriptPlanInput } from './script-plan.input';
 
 // 스크립트 쓰기 (H1 2026-12-17, docs/허브.md 3 · 5장).
 // 맡기기 · 답 · 멈춤은 Moda(작업 토큰), 멈춤은 관리자도. 사건은 그 스크립트를 받은 허브 앱만.
@@ -29,6 +33,7 @@ export class ScriptService extends EntityService<Script> {
     private readonly links: HubLinks,
     private readonly l2: HubL2Board,
     private readonly targets: ChatTargets,
+    private readonly commands: CommandQuery,
   ) {
     super(db);
   }
@@ -43,19 +48,46 @@ export class ScriptService extends EntityService<Script> {
    */
   async run(actor: Actor, req: HubRunInput): Promise<ScriptView> {
     actor.assertCan(Actor.AGENT);
+    return this.start(actor, req.hubId, req.requestId, req.plan, req.dryRun, req.waitSeconds, null);
+  }
+
+  /**
+   * 명령 책의 명령을 부른다 (T8): 지금 판의 틀에 값을 넣어 펼친 스크립트를 hub_run과 같은 길로 맡긴다.
+   * 권한 · 범위 · 확인은 그대로 본다 (명령은 지름길이 아니다). 끈 명령은 422 disabled
+   */
+  async runCommand(actor: Actor, req: CommandRunInput): Promise<ScriptView> {
+    actor.assertCan(Actor.AGENT);
+    const command = await this.commands.runnable(actor, req.name);
+    const filled = CommandTemplate.fill(command.template, command.params, req.args);
+    const plan = ScriptPlanInput.of({
+      ...filled,
+      goal: req.goal ?? CommandTemplate.goalOf(command.name, req.args),
+    });
+    return this.start(actor, req.hubId, req.requestId, plan, req.dryRun, req.waitSeconds, command);
+  }
+
+  private async start(
+    actor: Actor,
+    hubIdReq: string | null,
+    requestId: string,
+    plan: ScriptPlanInput,
+    dryRun: boolean,
+    waitSeconds: number,
+    command: { readonly name: string; readonly revision: number } | null,
+  ): Promise<ScriptView> {
     const spaceId = actor.requireSpace();
-    const hubId = ScriptGate.pick(req.hubId, await this.targets.of(actor));
+    const hubId = ScriptGate.pick(hubIdReq, await this.targets.of(actor));
     const gate = await this.hubs.gateOf(actor, hubId);
     const script = await this.transaction(async (tx) => {
       const scripts = this.store(tx);
-      const before = await scripts.findRequest(hubId, req.requestId);
+      const before = await scripts.findRequest(hubId, requestId);
       if (before) return before;
-      const open = req.dryRun ? 0 : await scripts.busyOf(hubId);
+      const open = dryRun ? 0 : await scripts.busyOf(hubId);
       ScriptGate.check(
         gate,
         this.links.online(hubId),
-        req.plan,
-        req.dryRun,
+        plan,
+        dryRun,
         open,
         this.l2.serving(Date.now()),
       );
@@ -63,17 +95,18 @@ export class ScriptService extends EntityService<Script> {
         spaceId,
         hubId,
         actor.runTask(),
-        req.requestId,
-        req.plan.goal,
-        req.plan.toJSON(),
-        req.dryRun,
+        requestId,
+        plan.goal,
+        plan.toJSON(),
+        dryRun,
         new Date(),
+        command,
       );
       await scripts.save(opened);
       return opened;
     });
     if (script.isOpen) this.links.send(hubId, 'script', script.message());
-    return this.scripts.one(actor, script.id, req.waitSeconds * 1000);
+    return this.scripts.one(actor, script.id, waitSeconds * 1000);
   }
 
   /** Moda가 물음에 답한다: 물은 자리부터 이어 할 단계를 보낸다 */

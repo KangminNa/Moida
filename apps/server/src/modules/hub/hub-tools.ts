@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { BaseTool, ToolTextBody } from '../platform';
+import { HubCommandRunTool, HubCommandSaveTool, HubCommandsTool } from './command/command.tool';
 import { HubListTool } from './computer/hub-list.tool';
 import texts from './hub.tools.ko.json';
 import { HubL2AnswerTool, HubL2TakeTool } from './l2/hub-l2.tool';
@@ -21,6 +22,9 @@ export class HubTools {
     HubFileOfferTool,
     HubL2TakeTool,
     HubL2AnswerTool,
+    HubCommandsTool,
+    HubCommandRunTool,
+    HubCommandSaveTool,
   ];
 
   readonly tools: readonly BaseTool[];
@@ -38,7 +42,24 @@ export class HubTools {
     offer: HubFileOfferTool,
     l2Take: HubL2TakeTool,
     l2Answer: HubL2AnswerTool,
+    commands: HubCommandsTool,
+    commandRun: HubCommandRunTool,
+    commandSave: HubCommandSaveTool,
   ) {
-    this.tools = [list, run, status, reply, stop, file, keep, offer, l2Take, l2Answer];
+    this.tools = [
+      list,
+      run,
+      status,
+      reply,
+      stop,
+      file,
+      keep,
+      offer,
+      l2Take,
+      l2Answer,
+      commands,
+      commandRun,
+      commandSave,
+    ];
   }
 }

@@ -1,6 +1,8 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { DriveModule } from '../drive';
 import { BlobStore, HubDevices, SocketGate } from '../platform';
+import { CommandQuery } from './command/command.query';
+import { CommandService } from './command/command.service';
 import { Hub } from './computer/hub';
 import { HubController } from './computer/hub.api';
 import { HubQuery } from './computer/hub.query';
@@ -37,6 +39,8 @@ import { HubTransferService } from './transfer/hub-transfer.service';
     ScriptService,
     HubTransferQuery,
     HubTransferService,
+    CommandQuery,
+    CommandService,
     HubTools,
     ...HubTools.PROVIDERS,
   ],
