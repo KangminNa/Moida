@@ -1,12 +1,137 @@
-/* 작업 화면 (C2 2026-12-18, 콘솔 첫 화면): 세션 줄 · 열린 세션 · 컴퓨터 세 칸. 색 · 모서리 · 그림자는 globals.css의 토큰만 */
+/* 작업 화면 (C2 2026-12-18, 다시 그리기 같은 날, 콘솔 첫 화면): 세션 줄 · 열린 세션 · 컴퓨터 세 칸.
+   독은 창 왼쪽 막대라 아래를 비우지 않는다 (폰만 --dock-room). 색 · 모서리 · 그림자는 globals.css의 토큰만 */
 
 .work {
   display: grid;
-  grid-template-columns: 260px minmax(0, 1fr) 280px;
+  grid-template-columns: 264px minmax(0, 1fr) 300px;
   height: 100%;
   min-height: 0;
   padding-bottom: var(--dock-room);
   box-sizing: border-box;
+}
+
+/* ⌘J: 오른쪽 컴퓨터 칸 접기 */
+.work[data-side="closed"] {
+  grid-template-columns: 264px minmax(0, 1fr);
+}
+
+.work[data-side="closed"] .work-pc {
+  display: none;
+}
+
+.work-find {
+  display: flex;
+  gap: 6px;
+}
+
+.work-find .input {
+  flex: 1;
+  min-width: 0;
+}
+
+.work-new {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 34px;
+  padding: 0;
+}
+
+.work-by {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+  margin-top: -4px;
+  color: var(--faint);
+  font-size: 0.75rem;
+}
+
+.work-by .pick {
+  height: 26px;
+  font-size: 0.75rem;
+}
+
+.work-row-top .dot.wait {
+  background: var(--accent);
+  opacity: 0.55;
+}
+
+/* 입력 칸 아래의 키 줄: 키보드만으로 오가게 늘 보인다 */
+.work-keys {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px 14px;
+  margin: 0;
+  padding: 4px 12px 10px;
+  color: var(--faint);
+  font-size: 0.75rem;
+}
+
+.work-keys kbd {
+  padding: 0 5px;
+  border-radius: 4px;
+  background: var(--raised);
+  color: var(--muted);
+  font: inherit;
+  font-family: var(--mono);
+}
+
+/* 컴퓨터 칸의 탭 (지금 · 기록 · 셸) */
+.work-pc-tabs {
+  display: flex;
+  gap: 4px;
+}
+
+.work-pc-tabs button {
+  padding: 5px 10px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.work-pc-tabs button.on {
+  background: var(--raised);
+  color: var(--fg);
+  font-weight: 600;
+}
+
+/* 단계 줄: 터미널처럼 ● 도구 · 결과 한 줄씩 (pi · Claude Code처럼, 다시 그리기 2026-12-18) */
+.work .chat-process {
+  padding: 0 0 0 12px;
+  border: 0;
+  border-left: 2px solid var(--line);
+  border-radius: 0;
+  font-family: var(--mono);
+  font-size: 0.75rem;
+}
+
+.work .chat-process summary {
+  min-height: 28px;
+}
+
+.work .chat-process ol {
+  gap: 3px;
+}
+
+.work .chat-process li::before {
+  content: "●";
+  margin-right: 6px;
+  color: var(--accent);
+}
+
+.work .chat-process li {
+  display: block;
+}
+
+.work .chat-event {
+  font-family: var(--mono);
+  font-size: 0.75rem;
 }
 
 .work-rail,
@@ -18,10 +143,6 @@
   flex-direction: column;
   gap: 12px;
   background: var(--subtle);
-}
-
-.work-new {
-  width: 100%;
 }
 
 .work-group h2,
@@ -252,7 +373,8 @@
 
 /* 넓지 않으면 컴퓨터 칸을 접고, 폰은 한 칸씩 (아래 바꾸기) */
 @media (max-width: 1100px) {
-  .work {
+  .work,
+  .work[data-side="closed"] {
     grid-template-columns: 240px minmax(0, 1fr);
   }
 
@@ -262,9 +384,14 @@
 }
 
 @media (max-width: 720px) {
-  .work {
+  .work,
+  .work[data-side="closed"] {
     grid-template-columns: minmax(0, 1fr);
     padding-bottom: calc(var(--dock-room) + 44px);
+  }
+
+  .work-keys {
+    display: none;
   }
 
   .work-rail,

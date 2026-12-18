@@ -19,6 +19,9 @@ const MESSAGE_MAX = 8000;
 /** 참조는 회차마다 이만큼 (서버 TaskRefs.MAX) */
 const REFS_MAX = 10;
 
+/** 입력 칸에 / 를 치면 뜨는 명령 하나 (작업 화면의 빗금 명령) */
+export type SlashItem = { cmd: string; label: string };
+
 /** 보낼 본문: 메시지와 참조 (보관함은 종류 · id, 주소는 url · 서버 브라우저로) */
 export type ChatMessageBody = {
   message: string;
@@ -56,6 +59,8 @@ export function ChatForm({
   placeholder,
   onTyped,
   lead,
+  tools,
+  slash = [],
 }: {
   busy: boolean;
   problem: string | null;
@@ -79,6 +84,10 @@ export function ChatForm({
   lead?: ReactNode;
   /** 입력 칸의 안내 글 (없으면 참조를 넣을 수 있는지에 따라) */
   placeholder?: string;
+  /** 도구 줄의 보내기 앞에 두는 고르기 (컴퓨터 · 모델 · 생각, 2026-12-18) */
+  tools?: ReactNode;
+  /** / 를 치면 뜨는 명령 목록. 비면 뜨지 않는다 */
+  slash?: readonly SlashItem[];
 }) {
   const [message, setMessage] = useState(initialMessage);
   const [refs, setRefs] = useState<RefChoice[]>([...initialRefs]);
@@ -91,6 +100,8 @@ export function ChatForm({
   const photoInput = useRef<HTMLInputElement>(null);
   const locked = busy || blocked !== null;
   const photosOn = refsEnabled && onUpload !== null && !locked;
+  const typing = /^\/(\S*)$/.exec(message)?.[1];
+  const slashes = typing === undefined ? [] : slash.filter((c) => c.cmd.startsWith(typing));
 
   /** fresh: 작업 화면([data-slash] 안)의 ⌘Enter는 새 세션으로 보낸다 (C2, 빗금 명령 /new로 바꿔 보낸다) */
   function send(e?: FormEvent, fresh = false) {
@@ -107,6 +118,11 @@ export function ChatForm({
   }
 
   function keys(e: KeyboardEvent<HTMLTextAreaElement>) {
+    if (e.key === 'Tab' && slashes[0]) {
+      e.preventDefault();
+      setMessage(`/${slashes[0].cmd} `);
+      return;
+    }
     if (e.key === '@' && refsEnabled && /(^|\s)$/.test(message)) setPicking(true);
     if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
     e.preventDefault();
@@ -187,6 +203,17 @@ export function ChatForm({
       {refsEnabled && picking && (
         <RefPicker onPick={pick} onUpload={onUpload} onClose={() => setPicking(false)} />
       )}
+      {slashes.length > 0 && (
+        <ul className="chat-slash" aria-label="명령">
+          {slashes.map((c) => (
+            <li key={c.cmd}>
+              <button type="button" onClick={() => setMessage(`/${c.cmd} `)}>
+                <b>/{c.cmd}</b> <span>{c.label}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       {/* 입력 상자: 위는 글, 아래는 도구 줄 (참조 넣기 · 사진 · 보내기). 사진을 끌어다 놓을 수 있다 */}
       <fieldset
         aria-label="메시지 입력"
@@ -240,6 +267,7 @@ export function ChatForm({
               <Icon name="photo" />
             </button>
           )}
+          {tools && <span className="chat-box-picks">{tools}</span>}
           <input
             ref={photoInput}
             type="file"

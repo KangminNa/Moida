@@ -1,7 +1,5 @@
 'use client';
 
-import Link from 'next/link';
-import { useRouter } from 'next/navigation';
 import { type ReactNode, useRef, useState } from 'react';
 import { useMe } from '../../_account/live';
 import { api } from '../../_lib/client-api';
@@ -10,24 +8,16 @@ import { useLive, useLiveValue } from '../../_lib/use-live';
 import { CardSettled, type Settled, settledOf } from '../../_task/CardSettled';
 import { ChatCardForm } from '../../_task/ChatCardForm';
 import { useChatLive } from '../../_task/chat-live';
-import { tokens } from '../../_task/labels';
 import { CHAT_DETAIL_TOPICS, CHAT_LOG_TOPICS, useLead } from '../../_task/live';
-import { scheduleLabel } from '../../_task/schedule-label';
 import type { Chat, ChatDetail, ChatNews } from '../../_task/types';
-import { Tick } from '../../_ui/Tick';
-import { CHAT_HREF } from '../menu';
 import { ChatAskPanel } from './ChatAskPanel';
 import { useChatTasks } from './ChatBrowser';
-import { ChatBudget } from './ChatBudget';
-import { ChatCost } from './ChatCost';
 import { changeMessage, type Decision } from './ChatDecisions';
-import { ChatForm, type ChatMessageBody } from './ChatForm';
-import { ChatHead } from './ChatHead';
-import { ChatMore } from './ChatMore';
-import { ChatPauseButton } from './ChatPauseButton';
-import { ChatRuntimeForm } from './ChatRuntimeForm';
+import { ChatForm, type ChatMessageBody, type SlashItem } from './ChatForm';
+import { ChatPicks } from './ChatPicks';
 import { ChatTargetPick } from './ChatTargetPick';
 import { ChatTeamPanel } from './ChatTeamPanel';
+import { ChatTop } from './ChatTop';
 import { ChatTurns } from './ChatTurns';
 import { useFollowBottom } from './chat-scroll';
 import { useChatUpload } from './chat-upload';
@@ -47,6 +37,7 @@ export function ChatThreadPanel({
   onGone,
   prepare,
   chips,
+  slash,
 }: {
   id: string;
   /** 휴지통으로 보낸 뒤: 옆 칸이면 칸만 닫는다 (없으면 대화 첫 화면으로) */
@@ -58,6 +49,8 @@ export function ChatThreadPanel({
   prepare?: (body: ChatMessageBody, fresh: boolean) => Promise<ChatMessageBody | null>;
   /** 입력 칸 위의 칩 줄 (Moda 화면의 프로젝트 칩, U4a) */
   chips?: ReactNode;
+  /** 입력 칸에 / 를 치면 뜨는 명령 목록 (작업 화면) */
+  slash?: readonly SlashItem[];
 }) {
   // 대상(id)으로 거르지 않는다: 신호의 대상은 회차 작업 · 승인이라 대화 id가 아니다
   const detail = useLiveValue(
@@ -74,9 +67,6 @@ export function ChatThreadPanel({
   const sending = useAction();
   const cancelling = useAction();
   const deciding = useAction();
-  const stopping = useAction();
-  const trashing = useAction();
-  const router = useRouter();
   const tuning = useAction();
   const uploading = useChatUpload();
   const hurrying = useAction();
@@ -166,30 +156,6 @@ export function ChatThreadPanel({
     if (reply?.ok) setSettled(settledOf(card, body));
   }
 
-  // 결과 카드가 기다리는 중이면 멈추기가 그 카드까지 취소한다: 고르기 전의 결과를 한 번에 잃지 않게 묻는다
-  const stop = () =>
-    (!d.card || window.confirm('멈출까요? 기다리는 결과 카드도 함께 취소돼요')) &&
-    stopping.run('stop', () => api('POST', `/api/chats/${id}/stop`, { version: d.chat.version }), {
-      done: '멈췄어요',
-      reload: detail.reload,
-      conflict: '그사이 바뀐 대화예요. 최신 내용을 다시 읽었어요',
-    });
-
-  /** 휴지통으로 (2026-11-19 휴지통 A): 도는 일은 멈추고 목록에서 빠진다. 대화 휴지통에서 복원한다 */
-  const trash = async () => {
-    if (!window.confirm('휴지통으로 보낼까요? 도는 일은 멈춰요. 휴지통에서 복원할 수 있어요'))
-      return;
-    const send = () => api('POST', `/api/chats/${id}/trash`, { version: d.chat.version });
-    const reply = await trashing.run('trash', send, {
-      done: '휴지통으로 보냈어요',
-      conflict: '그사이 바뀐 대화예요. 최신 내용을 다시 읽었어요',
-      reload: detail.reload,
-    });
-    if (!reply?.ok) return;
-    if (onGone) onGone();
-    else router.replace(CHAT_HREF);
-  };
-
   /** 에이전트를 기다리는 작업을 지금까지의 결과로 마무리하게 깨운다 (에이전트 기다리기) */
   const hurry = (taskId: string) =>
     hurrying.run(`hurry:${taskId}`, () => api('POST', `/api/tasks/${taskId}/hurry`), {
@@ -223,64 +189,15 @@ export function ChatThreadPanel({
   return (
     <div className="chat-split">
       <div className="chat-page">
-        <header className="chat-top">
-          <ChatHead
-            chat={d.chat}
-            state={d.state}
-            since={last?.createdAt ?? null}
-            onChanged={detail.reload}
-          />
-          {(RUNNING.includes(d.state) || d.card) && (
-            <button
-              type="button"
-              className="ghost small"
-              disabled={stopping.busy !== null}
-              onClick={stop}
-            >
-              {stopping.busy ? '멈추는 중' : '멈추기'}
-            </button>
-          )}
-          <ChatPauseButton detail={d} onChanged={detail.reload} />
-          <ChatTargetPick chat={d.chat} onChanged={detail.reload} />
-          <ChatBudget percent={d.usage.budget} />
-          <ChatMore>
-            {d.usage.tokens > 0 && (
-              <small
-                className="chat-tokens"
-                title="이 대화의 일이 쓴 토큰 (설정 › AI 한도와 같은 수)"
-              >
-                토큰 <Tick value={tokens(d.usage.tokens)} />
-              </small>
-            )}
-            <ChatCost chatId={d.chat.id} />
-            {d.chat.deviceId && <span className="pill">기기에서</span>}
-            {d.automations.map((a) => (
-              <Link key={a.id} className="pill" href="/admin/schedules" title={a.title}>
-                자동화 · {scheduleLabel(a)}
-              </Link>
-            ))}
-            {tool && (
-              <ChatRuntimeForm
-                key={d.chat.version}
-                tool={tool}
-                chat={d.chat}
-                busy={tuning.busy !== null}
-                onSubmit={tune}
-              />
-            )}
-            <button
-              type="button"
-              className="ghost small"
-              disabled={trashing.busy !== null}
-              onClick={trash}
-            >
-              휴지통으로
-            </button>
-          </ChatMore>
-        </header>
+        <ChatTop
+          d={d}
+          reload={detail.reload}
+          onGone={onGone}
+          tool={tool}
+          tuneBusy={tuning.busy !== null}
+          onTune={tune}
+        />
         {detail.error && <p className="error">{detail.error}</p>}
-        {stopping.problem && <p className="error">{stopping.problem}</p>}
-        {trashing.problem && <p className="error">{trashing.problem}</p>}
         {tuning.problem && <p className="error">{tuning.problem}</p>}
         <ChatTurns
           chatId={d.chat.id}
@@ -324,6 +241,15 @@ export function ChatThreadPanel({
           refsEnabled={refsEnabled}
           onUpload={uploading.upload}
           onSubmit={send}
+          slash={slash}
+          tools={
+            <>
+              <ChatTargetPick chat={d.chat} onChanged={detail.reload} />
+              {tool && (
+                <ChatPicks tool={tool} chat={d.chat} busy={tuning.busy !== null} onSubmit={tune} />
+              )}
+            </>
+          }
         />
         {follow.unseen && (
           <button type="button" className="chat-jump" onClick={follow.jump}>

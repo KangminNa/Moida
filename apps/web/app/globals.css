@@ -167,11 +167,13 @@ a {
   white-space: nowrap;
 }
 
-/* 콘솔 (2026-11-16 떠 있는 화면, 2026-12-05 B2): 바탕 위에 창 하나(옆 칸 + 카드)가 화면을 채우고, 독은 그 위에 떠 있다.
-   바깥 여백은 --edge 하나. 독은 자리를 차지하지 않는다: 창의 내용이 독 밑까지 가고, 끝은 --dock-room만큼 비워 독 위로 올라온다 */
+/* 콘솔 (2026-11-16 떠 있는 화면, 2026-12-05 B2, 2026-12-18 왼쪽 막대): 바탕 위에 왼쪽 막대(독)와 창 하나(옆 칸 + 카드).
+   바깥 여백은 --edge 하나. 데스크톱의 독은 자리를 차지하는 세로 막대라 창 끝을 비우지 않는다 (--dock-room 0).
+   폰은 아래에 붙은 막대라 그만큼(--dock-room) 비운다 */
 .console {
-  --dock-room: 104px;
+  --dock-room: 0px;
   display: flex;
+  gap: var(--edge);
   height: 100dvh;
   padding: var(--edge);
   background: var(--canvas);
@@ -193,46 +195,32 @@ a {
   display: none;
 }
 
-/* 독 (B2): 화면 아래 가운데에 가로로 떠 있는 반투명 알약. 뒤의 창이 흐리게 비친다. 고른 칸은 회색 면 + 굵게 */
+/* 독 (B2 2026-12-05, 왼쪽 막대 2026-12-18): 데스크톱은 창 왼쪽의 세로 막대 (아이콘 + 작은 이름, 끝에 알림 · 설정).
+   입력 칸과 대화가 세로 공간을 다 쓰게 아래에서 옮겼다. 고른 칸은 회색 면 + 굵게. 폰은 아래에 붙은 가로 막대 */
 /* z-index: 알림 목록이 독 안에서 떠도 창 위에 보이게 (독은 화면 전환 이름이 있어 따로 쌓인다) */
 .dock {
-  position: fixed;
+  position: relative;
   z-index: 20;
-  left: 50%;
-  bottom: calc(var(--edge) + 8px);
-  transform: translateX(-50%);
+  flex: none;
   display: flex;
-  flex-direction: row;
+  flex-direction: column;
   align-items: center;
-  gap: 4px;
-  max-width: calc(100vw - 2 * var(--edge));
-  padding: 6px;
-  border-radius: var(--radius-dock);
-  background: color-mix(in srgb, var(--bg) 62%, transparent);
-  -webkit-backdrop-filter: blur(18px) saturate(1.6);
-  backdrop-filter: blur(18px) saturate(1.6);
+  gap: 2px;
+  width: 64px;
+  padding: 8px 0;
+  overflow-y: auto;
+  border-radius: var(--radius-sheet);
+  background: var(--bg);
   color: var(--faint);
-  box-shadow:
-    var(--float-2),
-    inset 0 0 0 1px color-mix(in srgb, var(--bg) 55%, transparent);
+  box-shadow: var(--float-1);
   view-transition-name: console-dock;
-  transition:
-    transform 0.2s var(--ease-out),
-    opacity 0.2s;
-}
-
-/* 서버 브라우저 화면 위에서는 독이 작게 줄고 옅어진다 (B2 (a)): 화면 아래쪽을 덜 가린다. 독에 올리면 다시 커진다 */
-.console:has(.console-page .screen-live) .dock:not(:hover):not(:focus-within) {
-  transform: translateX(-50%) scale(0.72);
-  transform-origin: 50% 100%;
-  opacity: 0.55;
 }
 
 .dock-brand {
   display: grid;
   place-items: center;
-  width: 60px;
-  height: 48px;
+  width: 52px;
+  height: 44px;
   color: var(--fg);
 }
 
@@ -250,14 +238,15 @@ a {
   align-items: center;
   justify-content: center;
   gap: 4px;
-  width: 60px;
-  height: 58px;
+  flex: none;
+  width: 52px;
+  height: 52px;
   padding: 0;
   border: 0;
-  border-radius: 16px;
+  border-radius: 14px;
   background: transparent;
   color: var(--faint);
-  font-size: 0.6875rem;
+  font-size: 0.625rem;
   font-weight: 500;
   line-height: 1;
   letter-spacing: -0.02em;
@@ -269,8 +258,8 @@ a {
 }
 
 .dock-item .menu-ico {
-  width: 22px;
-  height: 22px;
+  width: 20px;
+  height: 20px;
 }
 
 .dock-item:hover {
@@ -290,8 +279,8 @@ a {
 /* 기다리는 승인 · 안 읽은 알림 수 */
 .dock-count {
   position: absolute;
-  top: 5px;
-  right: 8px;
+  top: 3px;
+  right: 3px;
   min-width: 18px;
   height: 18px;
   padding: 0 5px;
@@ -308,11 +297,12 @@ a {
 
 .dock-extra {
   display: flex;
-  flex-direction: row;
-  gap: 4px;
-  margin-left: 4px;
-  padding-left: 8px;
-  border-left: 1px solid var(--line);
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  margin-top: auto;
+  padding-top: 6px;
+  border-top: 1px solid var(--line);
 }
 
 /* 옆 칸: 대화 목록 · 설정 메뉴. 창 안의 왼쪽 칸이고, 데스크톱에서는 접을 수 있다 (쿠키 moida_side) */
@@ -2102,6 +2092,68 @@ textarea.input {
   margin-left: auto;
 }
 
+/* 입력 칸 안의 고르기 (컴퓨터 · 모델 · 생각, 2026-12-18): 작은 칠한 칩 모양의 select */
+.chat-box-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+
+.pick {
+  max-width: 160px;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: var(--raised);
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.pick:hover,
+.pick:focus-visible {
+  color: var(--fg);
+}
+
+/* / 를 치면 입력 칸 위에 뜨는 명령 목록 (Tab으로 첫 줄 채우기) */
+.chat-slash {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 6px;
+  border-radius: var(--radius-card);
+  background: var(--bg);
+  box-shadow: var(--float-2);
+}
+
+.chat-slash button {
+  display: flex;
+  gap: 10px;
+  width: 100%;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: none;
+  color: var(--muted);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.chat-slash li:first-child button,
+.chat-slash button:hover {
+  background: var(--hover);
+}
+
+.chat-slash b {
+  min-width: 64px;
+  color: var(--accent-ink);
+  font-family: var(--mono);
+}
+
 /* 둥근 아이콘 단추 (참조 넣기 · 보내기) */
 .round-button {
   flex: none;
@@ -3564,8 +3616,9 @@ ul.picked > .chip {
     grid-template-columns: minmax(0, 1fr);
   }
 
-  /* 폰: 카드가 화면 전체, 독은 아래에 가로로 떠 있고 알림 · 설정은 위쪽 줄 오른쪽 */
+  /* 폰: 카드가 화면 전체, 독은 아래에 붙은 가로 막대이고 알림 · 설정은 위쪽 줄 오른쪽 */
   .console {
+    --dock-room: calc(64px + env(safe-area-inset-bottom));
     flex-direction: column;
     gap: 0;
     padding: 0;
@@ -3604,6 +3657,7 @@ ul.picked > .chip {
     justify-content: space-around;
     max-height: none;
     overflow: visible;
+    width: auto;
     max-width: none;
     transform: none;
     padding: 4px 8px calc(4px + env(safe-area-inset-bottom));
@@ -3613,11 +3667,6 @@ ul.picked > .chip {
     -webkit-backdrop-filter: none;
     backdrop-filter: none;
     box-shadow: inset 0 1px 0 var(--line);
-  }
-
-  .console:has(.console-page .screen-live) .dock:not(:hover):not(:focus-within) {
-    transform: none;
-    opacity: 1;
   }
 
   .dock > .dock-item[aria-current="page"] {
@@ -3641,6 +3690,10 @@ ul.picked > .chip {
     margin: 0;
     padding: 0;
     border: 0;
+  }
+
+  .dock-item {
+    height: 56px;
   }
 
   .dock-extra .dock-item {
@@ -5090,13 +5143,43 @@ button.moda-chip {
   }
 }
 
-/* 대화 머리의 덧붙은 칸 (2026-12-07 폰): 넓은 화면은 머리 줄에 그대로, 폰은 ⋯로 펼친다 */
-.chat-more {
-  display: contents;
+/* 대화 머리의 ⋯ 메뉴 (2026-12-07 폰, 2026-12-18 모든 폭): 토큰 · 비용 · 자동화 · 멈춤 기준 · 휴지통으로가 떠 있는 층으로 펼쳐진다 */
+.chat-more-wrap {
+  position: relative;
+  flex: none;
 }
 
 .chat-more-toggle {
+  font-size: 1.125rem;
+  line-height: 1;
+}
+
+.chat-more {
   display: none;
+}
+
+.chat-more.open {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 6px);
+  right: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  width: 260px;
+  padding: 12px;
+  border-radius: var(--radius-card);
+  background: var(--bg);
+  box-shadow: var(--float-2);
+}
+
+.chat-more .chat-runtime {
+  flex-direction: column;
+}
+
+.chat-more .chat-runtime .input.small {
+  max-width: none;
 }
 
 @media (max-width: 760px) {
@@ -5108,34 +5191,6 @@ button.moda-chip {
   .chat-top h1 {
     flex: 1 1 0;
     min-width: 0;
-  }
-
-  .chat-more-toggle {
-    display: inline-flex;
-    font-size: 1.125rem;
-    line-height: 1;
-  }
-
-  .chat-more {
-    display: none;
-  }
-
-  .chat-more.open {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 8px;
-    width: 100%;
-  }
-
-  .chat-more .chat-runtime {
-    width: 100%;
-  }
-
-  .chat-more .chat-runtime .input.small {
-    flex: 1 1 0;
-    min-width: 0;
-    max-width: none;
   }
 
   /* 입력 칸은 한 줄로 시작해 쓰는 만큼 늘어난다 */

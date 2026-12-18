@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { type ReactNode, useState } from 'react';
 import { hubLine } from '../../_hub/labels';
 import type { Hub } from '../../_hub/types';
 import { api } from '../../_lib/client-api';
@@ -8,10 +9,16 @@ import { useAction } from '../../_lib/use-action';
 import { CHAT_STATE } from '../../_task/labels';
 import type { ChatSummary } from '../../_task/types';
 import { HubNow } from '../hubs/HubNow';
+import { HubProcs } from '../hubs/HubProcs';
+import { HubScripts } from '../hubs/HubScripts';
 import { BROWSER_HREF, HUBS_HREF } from '../menu';
 
-// 작업 화면의 오른쪽 컴퓨터 칸 (C2 2026-12-18): 보고 있는 세션이 일하는 컴퓨터.
-// 허브면 켜짐 · 지금 하는 단계(HubNow) · 확인 기다림 · 멈추기, 서버면 세션 상태와 서버 브라우저로 가는 길.
+/** 허브 칸의 탭 (다시 그리기 2026-12-18): 지금 하는 일 · 맡긴 스크립트 기록 · 오래 도는 명령 */
+const TABS = { now: '지금', log: '기록', shell: '셸' } as const;
+
+// 작업 화면의 오른쪽 컴퓨터 칸 (C2 2026-12-18): 보고 있는 세션이 일하는 컴퓨터. ⌘J로 접고 편다.
+// 허브면 탭 셋: 지금(켜짐 · 지금 하는 단계 HubNow · 확인 기다림 · 멈추기) · 기록(맡긴 스크립트) · 셸(오래 도는 명령).
+// 서버면 세션 상태와 서버 브라우저로 가는 길.
 // 화면 사진은 그 컴퓨터의 앱에서만 본다 (Moda의 hub_look 그림은 서버 메모리에 10분만 남고 웹에 내보내지 않는다)
 export function WorkComputer({
   chat,
@@ -23,6 +30,7 @@ export function WorkComputer({
   reload: () => unknown;
 }) {
   const action = useAction();
+  const [tab, setTab] = useState<keyof typeof TABS>('now');
   if (!chat)
     return (
       <aside className="work-pc" aria-label="컴퓨터">
@@ -63,6 +71,32 @@ export function WorkComputer({
     });
   };
 
+  const panes: Record<keyof typeof TABS, ReactNode> = {
+    now: (
+      <>
+        <p className="note">{hubLine(hub)}</p>
+        {hub.online ? <HubNow hub={hub} /> : <p className="note rows-empty">꺼져 있어요</p>}
+        {hub.now && (
+          <button
+            type="button"
+            className="ghost small"
+            disabled={action.busy !== null}
+            onClick={stop}
+          >
+            {action.busy ? '멈추는 중' : '하던 일 멈추기'}
+          </button>
+        )}
+      </>
+    ),
+    log: <HubScripts hubId={hub.id} action={action} />,
+    shell:
+      hub.procs.length > 0 ? (
+        <HubProcs hub={hub} action={action} reload={reload} />
+      ) : (
+        <p className="note rows-empty">도는 명령 없음</p>
+      ),
+  };
+
   return (
     <aside className="work-pc" aria-label="컴퓨터">
       <h2>
@@ -72,18 +106,22 @@ export function WorkComputer({
         />
         <Link href={`${HUBS_HREF}?hub=${hub.id}`}>{hub.name}</Link>
       </h2>
-      <p className="note">{hubLine(hub)}</p>
-      {hub.online ? <HubNow hub={hub} /> : <p className="note rows-empty">꺼져 있어요</p>}
-      {hub.now && (
-        <button
-          type="button"
-          className="ghost small"
-          disabled={action.busy !== null}
-          onClick={stop}
-        >
-          {action.busy ? '멈추는 중' : '하던 일 멈추기'}
-        </button>
-      )}
+      <div className="work-pc-tabs" role="tablist" aria-label="컴퓨터 칸">
+        {(Object.keys(TABS) as (keyof typeof TABS)[]).map((k) => (
+          <button
+            key={k}
+            type="button"
+            role="tab"
+            aria-selected={tab === k}
+            className={tab === k ? 'on' : undefined}
+            onClick={() => setTab(k)}
+          >
+            {TABS[k]}
+            {k === 'shell' && hub.procs.length > 0 && <small> {hub.procs.length}</small>}
+          </button>
+        ))}
+      </div>
+      {panes[tab]}
       {action.problem && <p className="error">{action.problem}</p>}
     </aside>
   );

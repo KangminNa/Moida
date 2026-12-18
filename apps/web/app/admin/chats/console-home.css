@@ -95,12 +95,12 @@
 }
 
 .chat-top {
-  flex-wrap: wrap;
-  justify-content: flex-end;
+  flex-wrap: nowrap;
 }
 
 .chat-top > .chat-head {
-  flex: 1 0 100%;
+  flex: 1 1 auto;
+  min-width: 0;
 }
 
 .project-head {

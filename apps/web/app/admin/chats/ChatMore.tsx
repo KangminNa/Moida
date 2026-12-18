@@ -1,13 +1,30 @@
 'use client';
 
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
 
-// 대화 머리의 덧붙은 칸 (2026-12-07 폰): 넓은 화면은 머리 줄에 그대로(display: contents),
-// 폰은 제목 한 줄 + ⋯만 보이고 누르면 토큰 · 비용 · 모델 · 생각 · 멈춤 · 휴지통이 펼쳐진다 (globals.css .chat-more)
+// 대화 머리의 ⋯ 메뉴 (2026-12-07 폰, 2026-12-18 모든 폭): 머리는 한 줄(이름 · 상태 · 멈추기)만 두고
+// 토큰 · 비용 · 자동화 · 멈춤 기준 · 휴지통으로는 누르면 떠 있는 층으로 펼친다 (globals.css .chat-more).
+// 바깥을 누르거나 Esc면 닫힌다
 export function ChatMore({ children }: { children: ReactNode }) {
   const [open, setOpen] = useState(false);
+  const box = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!box.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpen(false);
+    };
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
   return (
-    <>
+    <span className="chat-more-wrap" ref={box}>
       <button
         type="button"
         className="ghost small chat-more-toggle"
@@ -18,6 +35,6 @@ export function ChatMore({ children }: { children: ReactNode }) {
         ⋯
       </button>
       <div className={open ? 'chat-more open' : 'chat-more'}>{children}</div>
-    </>
+    </span>
   );
 }

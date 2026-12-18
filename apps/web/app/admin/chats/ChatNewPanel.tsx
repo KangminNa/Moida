@@ -11,7 +11,7 @@ import { useProjects } from '../../_task/live';
 import type { Chat, OutputSaved } from '../../_task/types';
 import { ModaFace } from '../../_ui/ModaFace';
 import { CHAT_HREF } from '../menu';
-import { ChatForm, type ChatMessageBody } from './ChatForm';
+import { ChatForm, type ChatMessageBody, type SlashItem } from './ChatForm';
 import type { RefChoice } from './ChatRefs';
 import { PHOTO_TYPES } from './chat-photos';
 
@@ -29,7 +29,10 @@ export function ChatNewPanel({
   onTyped,
   lead,
   target,
+  slash,
 }: {
+  /** 입력 칸에 / 를 치면 뜨는 명령 목록 (작업 화면) */
+  slash?: readonly SlashItem[];
   /** 일할 컴퓨터 (작업 화면 C2): "server"나 허브 id. 없으면 서버가 정한 기본 */
   target?: string;
   /** 첫 화면처럼 얼굴 · 인사를 바깥이 그리면 입력만 (2026-12-09 첫 화면) */
@@ -121,6 +124,7 @@ export function ChatNewPanel({
       placeholder={placeholder}
       onTyped={onTyped}
       lead={lead}
+      slash={slash}
       initialMessage={draft.text}
       initialRefs={draft.refs.map((r) => ({
         kind: r.kind,
