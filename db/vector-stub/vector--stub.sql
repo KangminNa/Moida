@@ -1,0 +1,1 @@
+-- 빈 vector 확장: 아무것도 만들지 않는다 (db/vector-stub/vector.control)

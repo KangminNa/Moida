@@ -1,5 +1,5 @@
-# Moida DB 이미지: Postgres 17 + pgvector(의미 검색) + pg_bigm(한국어 키워드 검색)
-FROM pgvector/pgvector:pg17
+# Moida DB 이미지: Postgres 17 + pg_bigm(한국어 키워드 검색). pgvector는 쓰는 표가 없어 뺐다 (2026-12-18)
+FROM postgres:17
 
 ARG PG_MAJOR=17
 ARG PG_BIGM_VERSION=1.2-20250903
@@ -17,3 +17,6 @@ RUN set -eux; \
     rm -rf /tmp/pg_bigm /tmp/pg_bigm.tar.gz; \
     apt-get purge -y --auto-remove build-essential curl libicu-dev "postgresql-server-dev-${PG_MAJOR}"; \
     rm -rf /var/lib/apt/lists/*
+
+# 기준 마이그레이션의 CREATE EXTENSION vector만 지나가게 하는 빈 확장 (db/vector-stub/vector.control)
+COPY vector-stub/ /usr/share/postgresql/${PG_MAJOR}/extension/

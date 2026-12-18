@@ -33,11 +33,7 @@ describe('GET /health', () => {
     assert.equal(res.status, 200);
     const body = res.json();
     assert.equal(body.status, 'ok');
-    assert.deepEqual(Object.keys(body.extensions as object).sort(), [
-      'pg_bigm',
-      'pgcrypto',
-      'vector',
-    ]);
+    assert.deepEqual(Object.keys(body.extensions as object).sort(), ['pg_bigm', 'pgcrypto']);
 
     // 코어(db/migrations)와 기능 패키지(plugins/<이름>/migrations)의 마이그레이션
     const root = resolve(process.cwd(), '../..');

@@ -32,7 +32,7 @@ apps/runner/   러너. 서버에서 일을 빌려 AI CLI로 처리한다. MCP로
 apps/egress/   나가는 프록시. 코드 러너 칸은 허용 목록(egress/allow.txt)의 호스트로만 HTTPS 터널을 연다 (docs/코드작업.md)
 apps/hub/      허브 앱. src/ core(TypeScript, 서버와 웹소켓 하나 protocol.v1) · app/ 화면 · tauri/ 앱 껍데기(Rust Tauri 2). 릴리스는 태그 hub-v<판> (docs/허브.md 8h장)
 apps/extension/ 브라우저 확장 (Chrome MV3, 번들러 없음). 페이지 보관 · 맡기기 · 결재 배지. OAuth scope=extension으로 연결하고 MCP로만 서버와 이야기한다
-db/            DB 이미지(Postgres 17 + pgvector + pg_bigm)와 SQL 마이그레이션(dbmate)
+db/            DB 이미지(Postgres 17 + pg_bigm)와 SQL 마이그레이션(dbmate)
 packages/cli/  연결 명령 moida connect · status (스킬 넣기 + MCP 등록 + 로그인 + 소식 훅) · 세션 조사 moida session survey · 세션 옮기기 moida session push. 배포 전에는 pnpm moida
 packages/transcript/ 세션 파서 (Claude Code · Codex jsonl → 정리본 · 신호 줄). 서버(session 모듈) · CLI가 함께 쓴다 (docs/세션.md). 서버 이미지는 dist로 빌드해 쓴다
 plugins/       플러그인 (browser-tabs · code-github. email은 2026-12-16에 지웠다: 비밀번호 찾기는 `pnpm run owner reset-password`. messenger-telegram은 2026-12-09에 지웠다. web-search · map은 2026-12-05에 지웠다: 웹 검색은 CLI 내장 검색. sync-github(GitHub 동기화)는 2026-12-06에 지웠다: 백업은 zip). 규칙은 plugins/CLAUDE.md, 객체설계 12장
