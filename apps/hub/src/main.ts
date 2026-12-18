@@ -1,5 +1,7 @@
+import { createHash } from 'node:crypto';
 import { homedir, hostname } from 'node:os';
 import { join } from 'node:path';
+import { PushedFiles, SessionFiles } from '@moida/transcript';
 import pkg from '../package.json';
 import { AppBridge, type AppCommands } from './app-bridge';
 import { AppPreview } from './app-preview';
@@ -16,6 +18,8 @@ import { HubLogin } from './hub-login';
 import { ClaudeL2, type L2, NO_L2 } from './l2';
 import { RunBoard } from './run-board';
 import { PreferLocalL2, ServerL2 } from './server-l2';
+import { HubMcp } from './sessions/hub-mcp';
+import { SessionImport } from './sessions/session-import';
 import { ShellHand } from './shell/shell-hand';
 import { HubTransfers } from './transfers';
 
@@ -31,11 +35,11 @@ import { HubTransfers } from './transfers';
 //   MOIDA_HUB_DESK (데스크톱 손가락 실행 파일, 없으면 함께 실은 것 → 개발 빌드)
 // 손: 브라우저(H2, 브라우저가 있을 때) · 파일 · 셸(H3) · 데스크톱(H4a, Windows에서 손가락이 있을 때)
 // 파일 올리기 · 받기는 HTTP로 (H3b, HubTransfers). 오래 도는 명령은 앱을 끄면 모두 끈다
+// 세션 가져오기 (T6): 이 컴퓨터의 Claude Code · Codex 세션을 앱의 세션 탭에서 사람이 누르면 서버로 (SessionImport)
 
 const name = (process.env.MOIDA_HUB_NAME ?? hostname()).slice(0, 80);
-const login = new HubLogin(
-  join(process.env.MOIDA_HUB_HOME ?? join(homedir(), '.moida'), 'hub.json'),
-);
+const hubHome = process.env.MOIDA_HUB_HOME ?? join(homedir(), '.moida');
+const login = new HubLogin(join(hubHome, 'hub.json'));
 
 if (process.argv[2] === 'login') {
   const site = process.argv[3];
@@ -72,6 +76,17 @@ function run(preview: boolean): void {
   const transfers = new HubTransfers(
     () => server,
     () => (token ? token() : Promise.reject(new Error('로그인 전이에요'))),
+  );
+  // 세션 가져오기 (T6): 보낸 자리는 서버 · 허브 기기마다 따로 기억한다 (다른 서버 · 다시 로그인하면 처음부터)
+  let pushed: PushedFiles | null = null;
+  const sessions = new SessionImport(
+    new SessionFiles(),
+    () => pushed,
+    new HubMcp(
+      () => server,
+      () => (token ? token() : Promise.reject(new Error('로그인 전이에요'))),
+    ),
+    (view) => bridge.sessions(view),
   );
   const shell = new ShellHand();
   // 데스크톱 손가락: Windows(H4a) · macOS(H4b)
@@ -121,6 +136,10 @@ function run(preview: boolean): void {
     link?.close();
     server = site;
     token = typeof key === 'string' ? () => Promise.resolve(key) : key;
+    const device = typeof key === 'string' ? 'dev' : (login.read()?.device ?? 'hub');
+    const mark = createHash('sha256').update(`${site}\0${device}`).digest('hex').slice(0, 12);
+    pushed = new PushedFiles(hubHome, `hub-sessions-${mark}.json`);
+    sessions.scan();
     link = new HubLink({
       server: site,
       token: key,
@@ -170,6 +189,7 @@ function run(preview: boolean): void {
       link = null;
       server = null;
       token = null;
+      pushed = null;
       login.forget();
       bridge.login('needed');
     },
@@ -180,6 +200,8 @@ function run(preview: boolean): void {
     },
     undo: (id) => void undo.restore(id).catch(() => undos()),
     osPermAsk: () => void permit?.ask(),
+    sessionsScan: () => void sessions.scan(),
+    sessionsImport: () => void sessions.run().catch(() => sessions.scan()),
   };
   if (preview) {
     const app = new AppPreview(bridge, commands);

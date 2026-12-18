@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { after, before, describe, test } from 'node:test';
 import { ApiClient, type TestUser } from '../../../testing/api-client';
+import { TestHub } from '../../../testing/hub-app';
 import { Database, SystemActor } from '../../platform';
 import { SessionReparseService } from './session-reparse.service';
 
@@ -81,6 +82,13 @@ describe('session_push', () => {
       arguments: chunk('a.jsonl', 0, `${say('u1', 'hi')}\n`),
     });
     assert.ok(res.text.includes('sessions') || res.json().error, res.text);
+  });
+
+  test('허브 기기도 올린다 (T6: 허브 앱의 세션 가져오기, 따로 세션 기기 없이)', async () => {
+    const hub = await TestHub.device(api, owner, '세션 허브');
+    const got = await push(hub, chunk('hub/a.jsonl', 0, `${say('h1', '허브에서')}\n`));
+    assert.equal(got.ok, true, JSON.stringify(got.body));
+    assert.equal(got.body.added, 1);
   });
 
   test('이어 올리기 · 같은 요청 · 겹친 조각 · 틈', async () => {

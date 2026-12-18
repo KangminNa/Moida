@@ -1,7 +1,7 @@
 // 허브 core를 앱에 실을 꼴로 만든다 (H1b, docs/허브.md 8h장).
-// dist/ = 컴파일한 JS + l2-prompt.md + node_modules/playwright-core(링크를 풀어 복사). 앱 껍데기가 dist/를 core/로 싣는다
+// dist/ = 컴파일한 JS + l2-prompt.md + node_modules/playwright-core(링크를 풀어 복사) · @moida/transcript(세션 찾기 · 보내기, T6). 앱 껍데기가 dist/를 core/로 싣는다
 import { execFileSync } from 'node:child_process';
-import { cpSync, realpathSync, rmSync } from 'node:fs';
+import { cpSync, mkdirSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -23,4 +23,22 @@ cpSync(
 );
 const pw = realpathSync(join(root, 'node_modules/playwright-core'));
 cpSync(pw, join(dist, 'node_modules/playwright-core'), { recursive: true, dereference: true });
+// 세션 찾기 · 이어 보내기 (T6): CLI와 같은 패키지. TS 소스 패키지라 JS로 빌드해 main을 dist로 (서버 이미지와 같은 방법)
+const transcript = join(root, '../../packages/transcript');
+execFileSync(
+  process.execPath,
+  [
+    join(root, 'node_modules/typescript/bin/tsc'),
+    '-p',
+    'tsconfig.build.json',
+    '--outDir',
+    join(dist, 'node_modules/@moida/transcript/dist'),
+  ],
+  { cwd: transcript, stdio: 'inherit' },
+);
+mkdirSync(join(dist, 'node_modules/@moida/transcript'), { recursive: true });
+writeFileSync(
+  join(dist, 'node_modules/@moida/transcript/package.json'),
+  `${JSON.stringify({ name: '@moida/transcript', private: true, main: 'dist/index.js' }, null, 2)}\n`,
+);
 console.log('core → dist/src/main.js');

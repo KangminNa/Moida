@@ -23,6 +23,8 @@ const commands: AppCommands = {
   procStop: (id) => log.push(`procStop:${id}`),
   undo: (id) => log.push(`undo:${id}`),
   osPermAsk: () => log.push('osPermAsk'),
+  sessionsScan: () => log.push('sessionsScan'),
+  sessionsImport: () => log.push('sessionsImport'),
 };
 const GRANT = '0193e000-0000-7000-8000-0000000000a1';
 const STATUS: HubStatus = {

@@ -1,9 +1,18 @@
 import { createHash } from 'node:crypto';
 import { open, readFile } from 'node:fs/promises';
 import { zstdDecompressSync } from 'node:zlib';
-import type { MoidaMcp } from './moida-mcp';
 import type { PushedFiles } from './pushed-files';
 import type { SessionFile } from './session-files';
+
+/** 도구 하나의 답: 값 · 거절({ code, message, reason?, expected?, fields? }) */
+export type PushReply =
+  | { value: Record<string, unknown> }
+  | { refused: { code: string; message: string; [key: string]: unknown } };
+
+/** session_push를 부르는 곳 (CLI는 세션 기기, 허브 앱은 허브 기기의 토큰으로 /mcp) */
+export interface PushCaller {
+  call(tool: string, args: object): Promise<PushReply>;
+}
 
 /** 파일 하나를 보내지 못함. 문구는 화면에 그대로 */
 export class UploadFailed extends Error {}
@@ -51,7 +60,7 @@ export class SessionUploader {
   private titlesOff = false;
 
   constructor(
-    private readonly mcp: MoidaMcp,
+    private readonly mcp: PushCaller,
     private readonly pushed: PushedFiles,
     /** 옛 서버라 제목을 빼고 보낼 때 한 번 */
     private readonly onTitlesOff: () => void,

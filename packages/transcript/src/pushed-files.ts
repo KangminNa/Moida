@@ -19,12 +19,16 @@ export interface Pushed {
 export class PushedFiles {
   private readonly all: Record<string, Pushed>;
 
-  constructor(private readonly dir: string) {
+  /** name: 기기마다 다른 기억 (서버의 자리는 기기마다라서. CLI sessions-pushed.json · 허브 hub-sessions-pushed.json) */
+  constructor(
+    private readonly dir: string,
+    private readonly name = 'sessions-pushed.json',
+  ) {
     this.all = PushedFiles.read(this.file);
   }
 
   private get file(): string {
-    return join(this.dir, 'sessions-pushed.json');
+    return join(this.dir, this.name);
   }
 
   static key(file: SessionFile): string {

@@ -41,6 +41,9 @@ importers:
 
   apps/hub:
     dependencies:
+      '@moida/transcript':
+        specifier: workspace:*
+        version: link:../../packages/transcript
       playwright-core:
         specifier: 1.64.0-alpha-1790635538000
         version: 1.64.0-alpha-1790635538000
