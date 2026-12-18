@@ -614,6 +614,37 @@ describe('대화 입력창 (2026-11-15 B): 참조 · 모델', () => {
     });
     assert.equal(visitor.status, 403);
   });
+
+  test('작업 화면 (C2): 만들 때 컴퓨터를 정하고, 목록에 마지막 한 줄이 실린다', async () => {
+    const hubId = randomUUID();
+    const body = { requestId: randomUUID(), message: '회사 PC에서\n  근무 시간 넣기' };
+    const made = ok(
+      await api.request('POST', '/api/chats', owner, { ...body, target: hubId }),
+      201,
+    );
+    assert.equal(made.targetHubId, hubId);
+    const plain = ok(
+      await api.request('POST', '/api/chats', owner, {
+        ...body,
+        requestId: randomUUID(),
+        target: 'server',
+      }),
+      201,
+    );
+    assert.equal(plain.targetHubId, null);
+    const bad = await api.request('POST', '/api/chats', owner, {
+      ...body,
+      requestId: randomUUID(),
+      target: 'pc',
+    });
+    assert.equal(bad.status, 400, bad.text);
+    const list = ok(await api.request('GET', '/api/chats', owner));
+    const row = (list.chats as Json[]).find((c) => c.id === made.id);
+    assert.equal(row?.targetHubId, hubId);
+    assert.match(row?.last?.text ?? '', /^회사 PC에서 근무 시간 넣기/);
+    assert.ok(Date.parse(row?.last?.at) > 0);
+    assert.equal((await api.request('GET', '/api/chats', TestUser.visitor)).status, 403);
+  });
 });
 
 describe('내 컴퓨터의 AI 도구가 서버 팀에 맡기기 (MCP ask_agent · agent_updates, 기기 권한 delegate)', () => {

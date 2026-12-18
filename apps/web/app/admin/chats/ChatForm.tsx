@@ -92,9 +92,11 @@ export function ChatForm({
   const locked = busy || blocked !== null;
   const photosOn = refsEnabled && onUpload !== null && !locked;
 
-  function send(e?: FormEvent) {
+  /** fresh: 작업 화면([data-slash] 안)의 ⌘Enter는 새 세션으로 보낸다 (C2, 빗금 명령 /new로 바꿔 보낸다) */
+  function send(e?: FormEvent, fresh = false) {
     e?.preventDefault();
-    const text = message.trim();
+    const typed = message.trim();
+    const text = fresh && typed ? `/new ${typed}` : typed;
     if (!text || locked || waiting > 0) return;
     const body: ChatMessageBody['refs'] = refs.map((r) =>
       r.kind === 'url'
@@ -108,7 +110,7 @@ export function ChatForm({
     if (e.key === '@' && refsEnabled && /(^|\s)$/.test(message)) setPicking(true);
     if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
     e.preventDefault();
-    send();
+    send(undefined, (e.metaKey || e.ctrlKey) && e.currentTarget.closest('[data-slash]') !== null);
   }
 
   function pick(ref: RefChoice) {

@@ -17,7 +17,7 @@ const KIND_LABELS: Readonly<Record<string, string>> = {
 };
 
 /** 주소처럼 보이면 열 주소 (빈칸이 없고 점이 있는 이름, 앞의 https는 없어도 된다). 아니면 null */
-export function addressOf(text: string): string | null {
+function addressOf(text: string): string | null {
   const t = text.trim();
   if (!/^(https?:\/\/)?[a-z0-9-]+(\.[a-z0-9-]+)+(:\d+)?(\/\S*)?$/i.test(t)) return null;
   return /^https?:\/\//i.test(t) ? t : `https://${t}`;
