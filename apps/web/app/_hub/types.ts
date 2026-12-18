@@ -1,3 +1,8 @@
+import type {
+  CommandBookView,
+  CommandQueueView,
+  CommandRevisionsView,
+} from '../../../server/src/modules/hub/command/command.view';
 import type { HubListView, HubView } from '../../../server/src/modules/hub/computer/hub.view';
 import type {
   ScriptDetailView,
@@ -13,3 +18,7 @@ export type HubScriptList = ReturnType<ScriptListView['toJSON']>;
 export type HubScript = HubScriptList['scripts'][number];
 export type HubScriptDetail = ReturnType<ScriptDetailView['toJSON']>;
 export type HubStep = HubScriptDetail['steps'][number];
+export type HubCommandBook = ReturnType<CommandBookView['toJSON']>;
+export type HubCommand = HubCommandBook['commands'][number];
+export type HubCommandRevisions = ReturnType<CommandRevisionsView['toJSON']>;
+export type HubCommandQueue = ReturnType<CommandQueueView['toJSON']>;

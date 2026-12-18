@@ -20,6 +20,9 @@ export class ScriptView {
       status: r.status,
       /** 미리 보기: 누르지 않고 어디를 누를지만 보였다 */
       dryRun: r.dry_run,
+      /** 명령 책의 명령을 펼친 스크립트면 그 이름 · 판 (T8) */
+      command:
+        r.command_name === null ? null : { name: r.command_name, revision: r.command_revision },
       summary: r.result_summary,
       escalation: r.escalation,
       /** 지금 기다리는 것 (H3c): { for: 'queue', ahead }(앞 스크립트가 끝나기를) · { for: 'confirm', step, what, until }(그 컴퓨터 앞의 사람이 확인하기를). 없으면 null */

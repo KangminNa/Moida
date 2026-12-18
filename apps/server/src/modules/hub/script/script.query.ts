@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Actor, BaseQuery, Database, NotFound } from '../../platform';
+import { Actor, BaseQuery, Database, NotFound, RuleViolation } from '../../platform';
 import type { ScriptEventRow, ScriptRow } from '../hub.tables';
 import { HubLinks } from '../link/hub-links';
 import type { ScriptIdInput, ScriptListInput } from './script.input';
@@ -50,6 +50,14 @@ export class ScriptQuery extends BaseQuery {
       SELECT * FROM hub.scripts WHERE space_id = ${actor.requireSpace()} AND hub_id = ${req.hubId}
       ORDER BY id DESC LIMIT ${ScriptQuery.LIST_MAX}`;
     return new ScriptListView(rows.map((r) => this.viewOf(r)));
+  }
+
+  /** 명령의 새 판이 근거로 삼을 스크립트 (T8): 끝까지 해냈고(done) 미리 보기가 아닌 것만 */
+  async doneOf(actor: Actor, scriptId: string): Promise<ScriptRow> {
+    const row = await this.rowOf(actor, scriptId);
+    if (row.status !== 'done' || row.dry_run)
+      throw new RuleViolation('끝까지 해낸 스크립트만 명령의 근거가 돼요').because('not_done');
+    return row;
   }
 
   private async rowOf(actor: Actor, scriptId: string): Promise<ScriptRow> {

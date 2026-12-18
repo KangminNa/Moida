@@ -8,6 +8,7 @@ import { AppPreview } from './app-preview';
 import { HubTalk } from './ask/hub-talk';
 import { BrowserHand } from './browser/browser-hand';
 import { BrowserSession } from './browser/browser-session';
+import { CommandBook } from './command-book';
 import { DeskProcess } from './desktop/desk-client';
 import { DeskPermit } from './desktop/desk-permit';
 import { DesktopHand } from './desktop/desktop-hand';
@@ -36,6 +37,7 @@ import { HubTransfers } from './transfers';
 //   MOIDA_HUB_DESK (데스크톱 손가락 실행 파일, 없으면 함께 실은 것 → 개발 빌드)
 // 손: 브라우저(H2, 브라우저가 있을 때) · 파일 · 셸(H3) · 데스크톱(H4a, Windows에서 손가락이 있을 때)
 // 파일 올리기 · 받기는 HTTP로 (H3b, HubTransfers). 오래 도는 명령은 앱을 끄면 모두 끈다
+// 명령 책 (T8c): 서버가 이 허브에 맞는 것만 내려보내고 commands-<서버 · 기기>.json에 둔다. 앱은 할 수 있는 일로 보인다
 // 세션 가져오기 (T6): 이 컴퓨터의 Claude Code · Codex 세션을 앱의 세션 탭에서 사람이 누르면 서버로 (SessionImport)
 
 const name = (process.env.MOIDA_HUB_NAME ?? hostname()).slice(0, 80);
@@ -78,6 +80,7 @@ function run(preview: boolean): void {
     () => server,
     () => (token ? token() : Promise.reject(new Error('로그인 전이에요'))),
   );
+  // 명령 책 (T8c): 서버가 이 허브에 맞는 것만 내려보내고 commands-<서버 · 기기>.json에 둔다. 앱은 할 수 있는 일로 보인다
   // 세션 가져오기 (T6): 보낸 자리는 서버 · 허브 기기마다 따로 기억한다 (다른 서버 · 다시 로그인하면 처음부터)
   let pushed: PushedFiles | null = null;
   const mcp = new HubMcp(
@@ -160,6 +163,10 @@ function run(preview: boolean): void {
     const mark = createHash('sha256').update(`${site}\0${device}`).digest('hex').slice(0, 12);
     pushed = new PushedFiles(hubHome, `hub-sessions-${mark}.json`);
     sessions.scan();
+    const book = new CommandBook(join(hubHome, `commands-${mark}.json`), (b) =>
+      bridge.commands(b.commands),
+    );
+    bridge.commands(book.commands);
     link = new HubLink({
       server: site,
       token: key,
@@ -174,6 +181,7 @@ function run(preview: boolean): void {
       observer: board,
       procs: shell.procs,
       onL2Answer: (re, body) => serverL2.answered(re, body),
+      book,
     });
     serverL2.attach(link);
     bridge.login('done', site);

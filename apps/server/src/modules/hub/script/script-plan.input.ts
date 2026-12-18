@@ -87,8 +87,9 @@ export class ScriptPlanInput extends BaseRequest {
     super();
   }
 
-  static parse(f: RequestFields): ScriptPlanInput {
-    const goal = f.text('goal', 500);
+  /** goal을 주면 그것으로 (명령의 틀은 goal 없이 저장한다, T8) */
+  static parse(f: RequestFields, given?: string): ScriptPlanInput {
+    const goal = given ?? f.text('goal', 500);
     const scope = ScriptScope.read(f.nested('scope'));
     const { written, needsL2 } = ScriptSteps.read(f, 'steps', scope.hands);
     const success = ScriptPlanInput.condition(f, 'success');
@@ -112,6 +113,17 @@ export class ScriptPlanInput extends BaseRequest {
     if (JSON.stringify(body).length > ScriptPlanInput.BYTES_MAX)
       f.reject('steps', `스크립트는 ${ScriptPlanInput.BYTES_MAX / 1024}KB까지예요`);
     return new ScriptPlanInput(goal, scope, needsL2, body);
+  }
+
+  /** 명령의 틀을 펼친 것 (T8): 모양은 Moda가 쓴 스크립트와 같은 규칙으로 본다 */
+  static of(raw: unknown): ScriptPlanInput {
+    return BaseRequest.read(raw, (f) => ScriptPlanInput.parse(f));
+  }
+
+  /** 명령의 틀로 둘 모양 (goal 빼고) */
+  template(): Readonly<Record<string, unknown>> {
+    const { goal: _goal, ...rest } = this.body;
+    return rest;
   }
 
   /** jsonb로 둘 모양 (허브에 그대로 간다) */

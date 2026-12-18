@@ -56,6 +56,11 @@
         },
         "l2": {
           "$ref": "#/$defs/l2"
+        },
+        "commandsVersion": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
         }
       }
     },
@@ -253,6 +258,25 @@
         "error": {
           "type": "string",
           "maxLength": 300
+        }
+      }
+    },
+    "commands": {
+      "type": "object",
+      "required": ["version", "commands"],
+      "additionalProperties": false,
+      "properties": {
+        "version": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 64
+        },
+        "commands": {
+          "type": "array",
+          "maxItems": 400,
+          "items": {
+            "$ref": "#/$defs/command"
+          }
         }
       }
     }
@@ -485,6 +509,43 @@
         "startedAt": {
           "type": "string",
           "maxLength": 40
+        }
+      }
+    },
+    "command": {
+      "type": "object",
+      "required": ["name", "summary", "params", "hands", "revision", "template"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "summary": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "params": {
+          "type": "array",
+          "maxItems": 20,
+          "items": {
+            "type": "object"
+          }
+        },
+        "hands": {
+          "type": "array",
+          "maxItems": 4,
+          "items": {
+            "$ref": "#/$defs/hand"
+          }
+        },
+        "revision": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "template": {
+          "type": "object"
         }
       }
     }
@@ -747,6 +808,49 @@
         "data": {
           "re": "0193e000-0000-7000-8000-000000000031",
           "text": "{\"steps\":[{\"hand\":\"desktop\",\"verb\":\"press\",\"args\":{\"ref\":\"d3\"}}],\"done\":true,\"stuck\":null}"
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "commands",
+        "id": "0193e000-0000-7000-8000-000000000050",
+        "ts": "2026-12-18T09:00:00.000Z",
+        "data": {
+          "version": "3f2a9c0d11b2e4a7",
+          "commands": [
+            {
+              "name": "folder_list",
+              "summary": "폴더 안의 파일 · 폴더 보기",
+              "params": [
+                {
+                  "name": "path",
+                  "summary": "절대 경로 (~/ 가능)",
+                  "required": true
+                }
+              ],
+              "hands": ["files"],
+              "revision": 1,
+              "template": {
+                "scope": {
+                  "hands": ["files"],
+                  "folders": ["{path}"]
+                },
+                "steps": [
+                  {
+                    "kind": "exact",
+                    "hand": "files",
+                    "verb": "list",
+                    "args": {
+                      "path": "{path}",
+                      "depth": 1
+                    }
+                  }
+                ]
+              }
+            }
+          ]
         }
       }
     }

@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import type { TalkView } from './ask/hub-talk';
+import type { BookCommand } from './command-book';
 import type { OsPerm } from './desktop/desk-permit';
 import type { UndoItem } from './files/file-undo';
 import type { Confirm, ConfirmAnswer, ConfirmQuestion } from './hands';
@@ -13,7 +14,8 @@ import type { ProcInfo } from './shell/shell-procs';
 // 배포판은 Tauri가 core를 옆 프로세스로 띄워 표준 입출력으로, 개발은 `preview`가 127.0.0.1의 작은 서버로 (AppPreview).
 //   core → 앱: status · grants · run · today · confirm · confirmDone · login{state, site, error} · procs{items} · undos{items} ·
 //             osPerm{accessibility, events, screen}(macOS, H4b) · sessions{tools, recent, busy, last}(T6) ·
-//             ready{browser, desktop, l2}(준비 카드, T4) · talk{chatId, state, lines, error, message}(Moda에게 맡기기, T7)
+//             ready{browser, desktop, l2}(준비 카드, T4) · talk{chatId, state, lines, error, message}(Moda에게 맡기기, T7) ·
+//             commands{items[{name, summary, hands}]}(할 수 있는 일, T8c)
 //   앱 → core: confirm{id, ok} · pause{paused} · grantOff{grantId} · stop{scriptId} · watch{open} · quit · login{site} · logout ·
 //             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · sessionsScan · sessionsImport(T6) ·
 //             ask{text}(1000자까지) · askNew(T7)
@@ -146,6 +148,14 @@ export class AppBridge implements Confirm {
 
   sessions(view: SessionsView): void {
     this.post({ type: 'sessions', ...view });
+  }
+
+  /** 할 수 있는 일 (명령 책의 이름 · 요약 · 손, T8c) */
+  commands(items: readonly BookCommand[]): void {
+    this.post({
+      type: 'commands',
+      items: items.map((c) => ({ name: c.name, summary: c.summary, hands: [...c.hands] })),
+    });
   }
 
   osPerm(perm: OsPerm): void {

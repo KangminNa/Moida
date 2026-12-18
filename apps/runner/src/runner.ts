@@ -10,6 +10,8 @@ import { BrowserTabs } from './browser-tabs';
 import { ClickRunner } from './click-runner';
 import { CodeStage } from './code-stage';
 import { EngineAdapters } from './engine-adapter';
+import { HubCommandRelay } from './hub-command-relay';
+import { HubFastPick } from './hub-fast-pick';
 import { HubL2Relay } from './hub-l2-relay';
 import { IntegrationExec } from './integration-exec';
 import { IntegrationRunner } from './integration-runner';
@@ -25,7 +27,7 @@ import { PromptPack } from './prompt-pack';
 import { Redactor, RunLog } from './redactor';
 import { RunnerAbility } from './runner-ability';
 import type { RunnerConfig } from './runner-config';
-import { SandboxRoom } from './sandbox-room';
+import { RunnerGreeting } from './runner-greeting';
 import type { SandboxStage } from './sandbox-stage';
 import { SigninRun } from './signin-run';
 import { TabReader } from './tab-reader';
@@ -91,6 +93,8 @@ export class Runner {
   private readonly jobTabs: JobTabs | null;
   /** 러너의 믿는 브라우저 연결 하나 (JobTabs · 일 전용 CDP 관문, 2026-11-30) */
   private readonly host: BrowserHost | null;
+  /** 대상 컴퓨터가 있는 대화의 빠른 고르기 (T8d). claude가 있는 러너만 */
+  private fastPick: HubFastPick | null = null;
 
   constructor(private readonly config: RunnerConfig) {
     const token = config.deviceToken;
@@ -125,24 +129,7 @@ export class Runner {
   async run(): Promise<void> {
     const stop = this.stopper.signal;
     this.log.info(`러너를 시작했어요: ${this.config.serverUrl}`);
-    const swept = await SigninRun.sweep();
-    if (swept > 0) this.log.info(`지난번에 남은 로그인 폴더 ${swept}개를 지웠어요`);
-    this.log.info(this.ability.line);
-    if (this.config.concurrency > 1)
-      this.log.info(`동시에 하는 일: ${this.config.concurrency}개까지`);
-    const agent = this.config.agentUser;
-    if (this.ability.sandbox && agent) {
-      if (agent.isSelf)
-        this.log.info('AI가 러너와 같은 사용자로 돌아요 (시험용). 칸에서는 쓰지 마세요');
-      const rooms = await SandboxRoom.sweep(this.config.workDir, agent);
-      if (rooms > 0) this.log.info(`지난번에 남은 작업 자리 ${rooms}개를 지웠어요`);
-    }
-    if (this.ability.tools.length === 0 && this.ability.signinTools.length === 0)
-      this.log.info('이 컴퓨터에서 쓸 수 있는 AI CLI가 없어요. 설치한 뒤 러너를 다시 켜 주세요');
-    if (Object.keys(this.config.ownLogins).length === 0)
-      this.log.info(
-        'AI 로그인은 콘솔의 AI 메뉴에서 해요. 로그인이 없는 도구의 일은 서버가 주지 않아요',
-      );
+    await RunnerGreeting.sweep(this.config, this.ability, this.log);
     // 브라우저가 있으면 탭 읽기와, 서버 러너면 결재된 클릭(browser-tabs 패키지)을 일과 따로 돌린다.
     // 거기서 토큰이 거절되면 일의 고리도 멈추고, 일의 고리가 끝나면(멈춤 · 오류) 그것들도 끝낸다
     let tabFailure: unknown = null;
@@ -194,11 +181,18 @@ export class Runner {
             .run(stop)
             .catch(aside)
         : null;
+    // 명령 책 정리 (T8b 2026-12-18): 같은 조건 (서버 러너 · claude)
+    const commands =
+      browserUrl && this.ability.tools.includes('claude')
+        ? new HubCommandRelay(this.server, PromptPack.read(this.config.skillsDir), this.log)
+            .run(stop)
+            .catch(aside)
+        : null;
     try {
       await this.loop(stop);
     } finally {
       this.stopper.abort();
-      await Promise.all([tabs, clicks, logins, sites, l2]);
+      await Promise.all([tabs, clicks, logins, sites, l2, commands]);
       this.host?.close();
     }
     if (tabFailure instanceof AccessDenied) throw new TokenRejected(tabFailure.message);
@@ -277,7 +271,8 @@ export class Runner {
     this.hold = Promise.all([before, wait]).then(() => {});
   }
 
-  private async perform(job: Job): Promise<void> {
+  private async perform(given: Job): Promise<void> {
+    let job = given;
     const who = job.agentName ? `(${job.agentName}) ` : '';
     this.log.info(`${job.taskId}: 일을 맡았어요 ${who}${job.title}`);
     if (job.isAiSignin) {
@@ -299,6 +294,14 @@ export class Runner {
         this.log,
         this.stopper.signal,
       ).perform();
+    if (this.ability.tools.includes('claude')) {
+      // 한 번에 끝나는 짧은 동작이면 명령 하나로 끝낸다. 아니면 Moda가 생각하고 계획한다 (막힌 사정을 단락으로 받는다)
+      this.fastPick ??= new HubFastPick(this.server, PromptPack.read(this.config.skillsDir));
+      const fast = await this.fastPick.before(job, this.config.mcpUrl, this.stopper.signal);
+      if ('answer' in fast)
+        return this.server.submit(job.taskId, RunResult.done(fast.answer, this.redactor));
+      job = fast.job;
+    }
     let stage: SandboxStage | null = null;
     if (job.sandboxed) {
       // 코드 작업은 칸 안에서 셸과 함께 한다 (CodeStage). 칸이 아닌 러너는 서버가 주지 않지만 여기서도 막는다:

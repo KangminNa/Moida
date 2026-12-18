@@ -43,6 +43,8 @@ const state = {
   osPerm: null,
   /** 앱에서 맡긴 대화 (T7): {chatId, state, lines, error, message} */
   talk: null,
+  /** 할 수 있는 일 (T8c): [{name, summary, hands}] */
+  commands: [],
   confirms: new Map(),
   tab: '지금',
   tick: null,
@@ -138,6 +140,7 @@ function take(line) {
   if (msg.type === 'sessions') state.sessions = msg;
   if (msg.type === 'ready') state.ready = msg;
   if (msg.type === 'talk') state.talk = msg;
+  if (msg.type === 'commands') state.commands = Array.isArray(msg.items) ? msg.items : [];
   render();
 }
 
@@ -751,7 +754,7 @@ function render() {
   const range =
     focused?.tagName === 'TEXTAREA' ? [focused.selectionStart, focused.selectionEnd] : null;
   const confirm = [...state.confirms.values()][0] ?? null;
-  const tabs = ['지금', '세션', '권한', '되돌리기'];
+  const tabs = ['지금', '일', '세션', '권한', '되돌리기'];
   state.tick = null;
   const kids = [header(confirm)];
   const out = (state.login && state.login.state !== 'done') || state.status?.refused === 'login';
@@ -787,7 +790,9 @@ function render() {
           ? undosView()
           : state.tab === '세션'
             ? sessionsView()
-            : nowView()),
+            : state.tab === '일'
+              ? commandsView()
+              : nowView()),
     );
   }
   app.replaceChildren(...kids);

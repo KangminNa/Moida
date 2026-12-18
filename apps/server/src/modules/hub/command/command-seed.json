@@ -1,0 +1,1774 @@
+[
+  {
+    "name": "folder_list",
+    "summary": "폴더 안의 파일 · 폴더 보기",
+    "params": [
+      {
+        "name": "path",
+        "summary": "절대 경로 (~/ 가능)",
+        "required": true
+      }
+    ],
+    "hands": ["files"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["files"],
+        "folders": ["{path}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "files",
+          "verb": "list",
+          "args": {
+            "path": "{path}",
+            "depth": 1
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "folder_tree",
+    "summary": "폴더를 세 단계까지 펼쳐 보기",
+    "params": [
+      {
+        "name": "path",
+        "summary": "절대 경로 (~/ 가능)",
+        "required": true
+      }
+    ],
+    "hands": ["files"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["files"],
+        "folders": ["{path}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "files",
+          "verb": "list",
+          "args": {
+            "path": "{path}",
+            "depth": 3
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "file_info",
+    "summary": "파일 크기 · 바뀐 때 보기",
+    "params": [
+      {
+        "name": "path",
+        "summary": "절대 경로 (~/ 가능)",
+        "required": true
+      }
+    ],
+    "hands": ["files"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["files"],
+        "folders": ["{path.dir}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "files",
+          "verb": "stat",
+          "args": {
+            "path": "{path}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "file_read",
+    "summary": "글 파일 읽기",
+    "params": [
+      {
+        "name": "path",
+        "summary": "절대 경로 (~/ 가능)",
+        "required": true
+      }
+    ],
+    "hands": ["files"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["files"],
+        "folders": ["{path.dir}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "files",
+          "verb": "read",
+          "args": {
+            "path": "{path}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "file_find_name",
+    "summary": "폴더에서 이름으로 파일 찾기",
+    "params": [
+      {
+        "name": "folder",
+        "summary": "폴더 절대 경로",
+        "required": true
+      },
+      {
+        "name": "name",
+        "summary": "이름 무늬 (* ? 가능)",
+        "required": true
+      }
+    ],
+    "hands": ["files"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["files"],
+        "folders": ["{folder}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "files",
+          "verb": "find",
+          "args": {
+            "path": "{folder}",
+            "name": "{name}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "file_find_text",
+    "summary": "폴더에서 글로 파일 찾기",
+    "params": [
+      {
+        "name": "folder",
+        "summary": "폴더 절대 경로",
+        "required": true
+      },
+      {
+        "name": "text",
+        "summary": "찾을 글",
+        "required": true
+      }
+    ],
+    "hands": ["files"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["files"],
+        "folders": ["{folder}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "files",
+          "verb": "find",
+          "args": {
+            "path": "{folder}",
+            "text": "{text}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "file_write_new",
+    "summary": "새 글 파일 만들기 (있으면 멈춤)",
+    "params": [
+      {
+        "name": "path",
+        "summary": "절대 경로 (~/ 가능)",
+        "required": true
+      },
+      {
+        "name": "text",
+        "summary": "내용",
+        "required": true
+      }
+    ],
+    "hands": ["files"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["files"],
+        "folders": ["{path.dir}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "files",
+          "verb": "write",
+          "args": {
+            "path": "{path}",
+            "text": "{text}",
+            "mode": "create"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "file_replace",
+    "summary": "글 파일 내용 바꾸기 (옛 내용은 되돌리기 칸에)",
+    "params": [
+      {
+        "name": "path",
+        "summary": "절대 경로 (~/ 가능)",
+        "required": true
+      },
+      {
+        "name": "text",
+        "summary": "새 내용",
+        "required": true
+      }
+    ],
+    "hands": ["files"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["files"],
+        "folders": ["{path.dir}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "files",
+          "verb": "write",
+          "args": {
+            "path": "{path}",
+            "text": "{text}",
+            "mode": "replace"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "file_append",
+    "summary": "글 파일 끝에 덧붙이기",
+    "params": [
+      {
+        "name": "path",
+        "summary": "절대 경로 (~/ 가능)",
+        "required": true
+      },
+      {
+        "name": "text",
+        "summary": "덧붙일 내용",
+        "required": true
+      }
+    ],
+    "hands": ["files"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["files"],
+        "folders": ["{path.dir}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "files",
+          "verb": "write",
+          "args": {
+            "path": "{path}",
+            "text": "{text}",
+            "mode": "append"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "folder_make",
+    "summary": "폴더 만들기",
+    "params": [
+      {
+        "name": "path",
+        "summary": "절대 경로 (~/ 가능)",
+        "required": true
+      }
+    ],
+    "hands": ["files"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["files"],
+        "folders": ["{path.dir}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "files",
+          "verb": "mkdir",
+          "args": {
+            "path": "{path}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "file_move",
+    "summary": "파일 옮기기 · 이름 바꾸기",
+    "params": [
+      {
+        "name": "from",
+        "summary": "옮길 파일",
+        "required": true
+      },
+      {
+        "name": "to",
+        "summary": "새 경로",
+        "required": true
+      }
+    ],
+    "hands": ["files"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["files"],
+        "folders": ["{from.dir}", "{to.dir}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "files",
+          "verb": "move",
+          "args": {
+            "from": "{from}",
+            "to": "{to}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "file_send",
+    "summary": "파일 하나를 서버로 올리기 (hub_file로 본다)",
+    "params": [
+      {
+        "name": "path",
+        "summary": "절대 경로 (~/ 가능)",
+        "required": true
+      }
+    ],
+    "hands": ["files"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["files"],
+        "folders": ["{path.dir}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "files",
+          "verb": "send",
+          "args": {
+            "path": "{path}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "file_receive",
+    "summary": "hub_file_offer로 고른 파일 받기",
+    "params": [
+      {
+        "name": "transfer_id",
+        "summary": "hub_file_offer가 준 id",
+        "required": true
+      },
+      {
+        "name": "to",
+        "summary": "받을 파일 경로",
+        "required": true
+      }
+    ],
+    "hands": ["files"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["files"],
+        "folders": ["{to.dir}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "files",
+          "verb": "receive",
+          "args": {
+            "transfer_id": "{transfer_id}",
+            "to": "{to}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "git_status",
+    "summary": "저장소 상태",
+    "params": [
+      {
+        "name": "repo",
+        "summary": "저장소 폴더 절대 경로",
+        "required": true
+      }
+    ],
+    "hands": ["shell"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["shell"],
+        "folders": ["{repo}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "shell",
+          "verb": "run",
+          "args": {
+            "argv": ["git", "status", "--short", "--branch"],
+            "cwd": "{repo}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "git_log",
+    "summary": "최근 커밋 20개",
+    "params": [
+      {
+        "name": "repo",
+        "summary": "저장소 폴더 절대 경로",
+        "required": true
+      }
+    ],
+    "hands": ["shell"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["shell"],
+        "folders": ["{repo}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "shell",
+          "verb": "run",
+          "args": {
+            "argv": ["git", "log", "--oneline", "-20"],
+            "cwd": "{repo}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "git_diff",
+    "summary": "커밋하지 않은 바뀐 곳",
+    "params": [
+      {
+        "name": "repo",
+        "summary": "저장소 폴더 절대 경로",
+        "required": true
+      }
+    ],
+    "hands": ["shell"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["shell"],
+        "folders": ["{repo}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "shell",
+          "verb": "run",
+          "args": {
+            "argv": ["git", "diff"],
+            "cwd": "{repo}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "git_branch",
+    "summary": "가지 목록",
+    "params": [
+      {
+        "name": "repo",
+        "summary": "저장소 폴더 절대 경로",
+        "required": true
+      }
+    ],
+    "hands": ["shell"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["shell"],
+        "folders": ["{repo}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "shell",
+          "verb": "run",
+          "args": {
+            "argv": ["git", "branch", "-vv"],
+            "cwd": "{repo}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "git_show",
+    "summary": "커밋 하나 보기",
+    "params": [
+      {
+        "name": "repo",
+        "summary": "저장소 폴더 절대 경로",
+        "required": true
+      },
+      {
+        "name": "rev",
+        "summary": "커밋 · 가지 이름",
+        "required": true
+      }
+    ],
+    "hands": ["shell"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["shell"],
+        "folders": ["{repo}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "shell",
+          "verb": "run",
+          "args": {
+            "argv": ["git", "show", "--stat", "{rev}"],
+            "cwd": "{repo}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "git_pull",
+    "summary": "원격에서 받아 합치기",
+    "params": [
+      {
+        "name": "repo",
+        "summary": "저장소 폴더 절대 경로",
+        "required": true
+      }
+    ],
+    "hands": ["shell"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["shell"],
+        "folders": ["{repo}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "shell",
+          "verb": "run",
+          "args": {
+            "argv": ["git", "pull", "--ff-only"],
+            "cwd": "{repo}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "code_search",
+    "summary": "폴더에서 코드 찾기 (rg)",
+    "params": [
+      {
+        "name": "folder",
+        "summary": "폴더 절대 경로",
+        "required": true
+      },
+      {
+        "name": "text",
+        "summary": "찾을 글",
+        "required": true
+      }
+    ],
+    "hands": ["shell"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["shell"],
+        "folders": ["{folder}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "shell",
+          "verb": "run",
+          "args": {
+            "argv": ["rg", "-n", "--max-count", "50", "{text}"],
+            "cwd": "{folder}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "program_version",
+    "summary": "프로그램 판 보기",
+    "params": [
+      {
+        "name": "folder",
+        "summary": "폴더 절대 경로",
+        "required": true
+      },
+      {
+        "name": "program",
+        "summary": "프로그램 이름",
+        "required": true
+      }
+    ],
+    "hands": ["shell"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["shell"],
+        "folders": ["{folder}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "shell",
+          "verb": "run",
+          "args": {
+            "argv": ["{program}", "--version"],
+            "cwd": "{folder}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "program_where",
+    "summary": "프로그램이 있는 곳",
+    "params": [
+      {
+        "name": "folder",
+        "summary": "폴더 절대 경로",
+        "required": true
+      },
+      {
+        "name": "program",
+        "summary": "프로그램 이름",
+        "required": true
+      }
+    ],
+    "hands": ["shell"],
+    "systems": ["macos", "linux"],
+    "template": {
+      "scope": {
+        "hands": ["shell"],
+        "folders": ["{folder}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "shell",
+          "verb": "run",
+          "args": {
+            "argv": ["which", "{program}"],
+            "cwd": "{folder}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "program_where_win",
+    "summary": "프로그램이 있는 곳 (Windows)",
+    "params": [
+      {
+        "name": "folder",
+        "summary": "폴더 절대 경로",
+        "required": true
+      },
+      {
+        "name": "program",
+        "summary": "프로그램 이름",
+        "required": true
+      }
+    ],
+    "hands": ["shell"],
+    "systems": ["windows"],
+    "template": {
+      "scope": {
+        "hands": ["shell"],
+        "folders": ["{folder}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "shell",
+          "verb": "run",
+          "args": {
+            "argv": ["where", "{program}"],
+            "cwd": "{folder}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "shell_run",
+    "summary": "명령 하나 돌리기 (셸 문자열 아님)",
+    "params": [
+      {
+        "name": "folder",
+        "summary": "폴더 절대 경로",
+        "required": true
+      },
+      {
+        "name": "argv",
+        "summary": "글자 배열 (예: [\"npm\",\"run\",\"build\"])",
+        "required": true
+      }
+    ],
+    "hands": ["shell"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["shell"],
+        "folders": ["{folder}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "shell",
+          "verb": "run",
+          "args": {
+            "argv": "{argv}",
+            "cwd": "{folder}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "npm_install",
+    "summary": "npm 패키지 설치",
+    "params": [
+      {
+        "name": "folder",
+        "summary": "폴더 절대 경로",
+        "required": true
+      }
+    ],
+    "hands": ["shell"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["shell"],
+        "folders": ["{folder}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "shell",
+          "verb": "run",
+          "args": {
+            "argv": ["npm", "install"],
+            "cwd": "{folder}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "npm_test",
+    "summary": "npm 시험 돌리기",
+    "params": [
+      {
+        "name": "folder",
+        "summary": "폴더 절대 경로",
+        "required": true
+      }
+    ],
+    "hands": ["shell"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["shell"],
+        "folders": ["{folder}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "shell",
+          "verb": "run",
+          "args": {
+            "argv": ["npm", "test"],
+            "cwd": "{folder}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "npm_script",
+    "summary": "package.json의 스크립트 돌리기",
+    "params": [
+      {
+        "name": "folder",
+        "summary": "폴더 절대 경로",
+        "required": true
+      },
+      {
+        "name": "script",
+        "summary": "스크립트 이름",
+        "required": true
+      }
+    ],
+    "hands": ["shell"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["shell"],
+        "folders": ["{folder}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "shell",
+          "verb": "run",
+          "args": {
+            "argv": ["npm", "run", "{script}"],
+            "cwd": "{folder}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "proc_start",
+    "summary": "오래 도는 명령 띄우기 (개발 서버 등)",
+    "params": [
+      {
+        "name": "folder",
+        "summary": "폴더 절대 경로",
+        "required": true
+      },
+      {
+        "name": "argv",
+        "summary": "글자 배열",
+        "required": true
+      },
+      {
+        "name": "name",
+        "summary": "보일 이름",
+        "required": false,
+        "default": ""
+      }
+    ],
+    "hands": ["shell"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["shell"],
+        "folders": ["{folder}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "shell",
+          "verb": "start",
+          "args": {
+            "argv": "{argv}",
+            "cwd": "{folder}",
+            "name": "{name}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "proc_peek",
+    "summary": "띄운 명령의 출력 보기",
+    "params": [
+      {
+        "name": "folder",
+        "summary": "폴더 절대 경로",
+        "required": true
+      },
+      {
+        "name": "proc_id",
+        "summary": "proc_start가 준 id",
+        "required": true
+      }
+    ],
+    "hands": ["shell"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["shell"],
+        "folders": ["{folder}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "shell",
+          "verb": "peek",
+          "args": {
+            "proc_id": "{proc_id}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "proc_stop",
+    "summary": "띄운 명령 끄기",
+    "params": [
+      {
+        "name": "folder",
+        "summary": "폴더 절대 경로",
+        "required": true
+      },
+      {
+        "name": "proc_id",
+        "summary": "proc_start가 준 id",
+        "required": true
+      }
+    ],
+    "hands": ["shell"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["shell"],
+        "folders": ["{folder}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "shell",
+          "verb": "stop",
+          "args": {
+            "proc_id": "{proc_id}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "web_open",
+    "summary": "주소 열기",
+    "params": [
+      {
+        "name": "url",
+        "summary": "주소 (https://…)",
+        "required": true
+      }
+    ],
+    "hands": ["browser"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["browser"],
+        "sites": ["{url.host}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "browser",
+          "verb": "open",
+          "args": {
+            "url": "{url}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "web_read",
+    "summary": "주소를 열고 글 읽기",
+    "params": [
+      {
+        "name": "url",
+        "summary": "주소 (https://…)",
+        "required": true
+      }
+    ],
+    "hands": ["browser"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["browser"],
+        "sites": ["{url.host}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "browser",
+          "verb": "open",
+          "args": {
+            "url": "{url}"
+          }
+        },
+        {
+          "kind": "exact",
+          "hand": "browser",
+          "verb": "read"
+        }
+      ]
+    }
+  },
+  {
+    "name": "web_shot",
+    "summary": "주소를 열고 화면 찍기",
+    "params": [
+      {
+        "name": "url",
+        "summary": "주소 (https://…)",
+        "required": true
+      }
+    ],
+    "hands": ["browser"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["browser"],
+        "sites": ["{url.host}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "browser",
+          "verb": "open",
+          "args": {
+            "url": "{url}"
+          }
+        },
+        {
+          "kind": "exact",
+          "hand": "browser",
+          "verb": "shot"
+        }
+      ]
+    }
+  },
+  {
+    "name": "web_tree",
+    "summary": "주소를 열고 누를 수 있는 것 보기",
+    "params": [
+      {
+        "name": "url",
+        "summary": "주소 (https://…)",
+        "required": true
+      }
+    ],
+    "hands": ["browser"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["browser"],
+        "sites": ["{url.host}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "browser",
+          "verb": "open",
+          "args": {
+            "url": "{url}"
+          }
+        },
+        {
+          "kind": "exact",
+          "hand": "browser",
+          "verb": "tree"
+        }
+      ]
+    }
+  },
+  {
+    "name": "web_tabs",
+    "summary": "열린 탭 보기",
+    "params": [
+      {
+        "name": "site",
+        "summary": "사이트 호스트",
+        "required": true
+      }
+    ],
+    "hands": ["browser"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["browser"],
+        "sites": ["{site}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "browser",
+          "verb": "tabs"
+        }
+      ]
+    }
+  },
+  {
+    "name": "web_search_google",
+    "summary": "구글에서 찾고 결과 읽기",
+    "params": [
+      {
+        "name": "query",
+        "summary": "찾을 말",
+        "required": true
+      }
+    ],
+    "hands": ["browser"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["browser"],
+        "sites": ["www.google.com"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "browser",
+          "verb": "open",
+          "args": {
+            "url": "https://www.google.com/search?q={query.enc}"
+          }
+        },
+        {
+          "kind": "exact",
+          "hand": "browser",
+          "verb": "read"
+        }
+      ]
+    }
+  },
+  {
+    "name": "web_search_naver",
+    "summary": "네이버에서 찾고 결과 읽기",
+    "params": [
+      {
+        "name": "query",
+        "summary": "찾을 말",
+        "required": true
+      }
+    ],
+    "hands": ["browser"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["browser"],
+        "sites": ["search.naver.com"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "browser",
+          "verb": "open",
+          "args": {
+            "url": "https://search.naver.com/search.naver?query={query.enc}"
+          }
+        },
+        {
+          "kind": "exact",
+          "hand": "browser",
+          "verb": "read"
+        }
+      ]
+    }
+  },
+  {
+    "name": "web_search_youtube",
+    "summary": "유튜브에서 찾고 결과 읽기",
+    "params": [
+      {
+        "name": "query",
+        "summary": "찾을 말",
+        "required": true
+      }
+    ],
+    "hands": ["browser"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["browser"],
+        "sites": ["www.youtube.com"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "browser",
+          "verb": "open",
+          "args": {
+            "url": "https://www.youtube.com/results?search_query={query.enc}"
+          }
+        },
+        {
+          "kind": "exact",
+          "hand": "browser",
+          "verb": "read"
+        }
+      ]
+    }
+  },
+  {
+    "name": "web_maps",
+    "summary": "구글 지도에서 찾기",
+    "params": [
+      {
+        "name": "query",
+        "summary": "찾을 말",
+        "required": true
+      }
+    ],
+    "hands": ["browser"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["browser"],
+        "sites": ["www.google.com"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "browser",
+          "verb": "open",
+          "args": {
+            "url": "https://www.google.com/maps/search/{query.enc}"
+          }
+        },
+        {
+          "kind": "exact",
+          "hand": "browser",
+          "verb": "read"
+        }
+      ]
+    }
+  },
+  {
+    "name": "web_download",
+    "summary": "주소를 열고 이름으로 눌러 파일 받기",
+    "params": [
+      {
+        "name": "url",
+        "summary": "주소 (https://…)",
+        "required": true
+      },
+      {
+        "name": "target",
+        "summary": "누를 것의 글",
+        "required": true
+      },
+      {
+        "name": "to",
+        "summary": "받을 폴더",
+        "required": true
+      }
+    ],
+    "hands": ["browser", "files"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["browser", "files"],
+        "folders": ["{to}"],
+        "sites": ["{url.host}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "browser",
+          "verb": "open",
+          "args": {
+            "url": "{url}"
+          }
+        },
+        {
+          "kind": "exact",
+          "hand": "browser",
+          "verb": "download",
+          "args": {
+            "text": "{target}",
+            "to": "{to}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "web_do",
+    "summary": "주소를 열고 할 일을 화면을 보며 하기",
+    "params": [
+      {
+        "name": "url",
+        "summary": "주소 (https://…)",
+        "required": true
+      },
+      {
+        "name": "task",
+        "summary": "할 일 (500자)",
+        "required": true
+      }
+    ],
+    "hands": ["browser"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["browser"],
+        "sites": ["{url.host}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "browser",
+          "verb": "open",
+          "args": {
+            "url": "{url}"
+          }
+        },
+        {
+          "kind": "intent",
+          "text": "{task}"
+        }
+      ]
+    }
+  },
+  {
+    "name": "app_open",
+    "summary": "앱 열기 (창이 없으면 띄운다)",
+    "params": [
+      {
+        "name": "app",
+        "summary": "앱 이름 (실행 파일 이름, .exe · .app 빼고)",
+        "required": true
+      }
+    ],
+    "hands": ["desktop"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["desktop"],
+        "apps": ["{app}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "desktop",
+          "verb": "open",
+          "args": {
+            "app": "{app}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "app_windows",
+    "summary": "열린 창 목록",
+    "params": [
+      {
+        "name": "app",
+        "summary": "앱 이름 (실행 파일 이름, .exe · .app 빼고)",
+        "required": true
+      }
+    ],
+    "hands": ["desktop"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["desktop"],
+        "apps": ["{app}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "desktop",
+          "verb": "windows"
+        }
+      ]
+    }
+  },
+  {
+    "name": "app_tree",
+    "summary": "앱을 열고 누를 수 있는 것 보기",
+    "params": [
+      {
+        "name": "app",
+        "summary": "앱 이름 (실행 파일 이름, .exe · .app 빼고)",
+        "required": true
+      }
+    ],
+    "hands": ["desktop"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["desktop"],
+        "apps": ["{app}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "desktop",
+          "verb": "open",
+          "args": {
+            "app": "{app}"
+          }
+        },
+        {
+          "kind": "exact",
+          "hand": "desktop",
+          "verb": "tree"
+        }
+      ]
+    }
+  },
+  {
+    "name": "app_read",
+    "summary": "앱을 열고 글 읽기",
+    "params": [
+      {
+        "name": "app",
+        "summary": "앱 이름 (실행 파일 이름, .exe · .app 빼고)",
+        "required": true
+      }
+    ],
+    "hands": ["desktop"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["desktop"],
+        "apps": ["{app}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "desktop",
+          "verb": "open",
+          "args": {
+            "app": "{app}"
+          }
+        },
+        {
+          "kind": "exact",
+          "hand": "desktop",
+          "verb": "read"
+        }
+      ]
+    }
+  },
+  {
+    "name": "app_shot",
+    "summary": "앱을 열고 화면 찍기",
+    "params": [
+      {
+        "name": "app",
+        "summary": "앱 이름 (실행 파일 이름, .exe · .app 빼고)",
+        "required": true
+      }
+    ],
+    "hands": ["desktop"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["desktop"],
+        "apps": ["{app}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "desktop",
+          "verb": "open",
+          "args": {
+            "app": "{app}"
+          }
+        },
+        {
+          "kind": "exact",
+          "hand": "desktop",
+          "verb": "shot"
+        }
+      ]
+    }
+  },
+  {
+    "name": "app_type",
+    "summary": "앱을 열고 커서 자리에 글 치기",
+    "params": [
+      {
+        "name": "app",
+        "summary": "앱 이름 (실행 파일 이름, .exe · .app 빼고)",
+        "required": true
+      },
+      {
+        "name": "text",
+        "summary": "칠 글",
+        "required": true
+      }
+    ],
+    "hands": ["desktop"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["desktop"],
+        "apps": ["{app}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "desktop",
+          "verb": "open",
+          "args": {
+            "app": "{app}"
+          }
+        },
+        {
+          "kind": "exact",
+          "hand": "desktop",
+          "verb": "type",
+          "args": {
+            "text": "{text}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "app_key",
+    "summary": "앱을 열고 단축키 누르기",
+    "params": [
+      {
+        "name": "app",
+        "summary": "앱 이름 (실행 파일 이름, .exe · .app 빼고)",
+        "required": true
+      },
+      {
+        "name": "key",
+        "summary": "예: ctrl+s · cmd+s",
+        "required": true
+      }
+    ],
+    "hands": ["desktop"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["desktop"],
+        "apps": ["{app}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "desktop",
+          "verb": "open",
+          "args": {
+            "app": "{app}"
+          }
+        },
+        {
+          "kind": "exact",
+          "hand": "desktop",
+          "verb": "key",
+          "args": {
+            "key": "{key}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "app_press",
+    "summary": "앱을 열고 이름으로 누르기",
+    "params": [
+      {
+        "name": "app",
+        "summary": "앱 이름 (실행 파일 이름, .exe · .app 빼고)",
+        "required": true
+      },
+      {
+        "name": "target",
+        "summary": "누를 것의 이름",
+        "required": true
+      }
+    ],
+    "hands": ["desktop"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["desktop"],
+        "apps": ["{app}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "desktop",
+          "verb": "open",
+          "args": {
+            "app": "{app}"
+          }
+        },
+        {
+          "kind": "exact",
+          "hand": "desktop",
+          "verb": "press",
+          "args": {
+            "text": "{target}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "app_do",
+    "summary": "앱을 열고 할 일을 화면을 보며 하기",
+    "params": [
+      {
+        "name": "app",
+        "summary": "앱 이름 (실행 파일 이름, .exe · .app 빼고)",
+        "required": true
+      },
+      {
+        "name": "task",
+        "summary": "할 일 (500자)",
+        "required": true
+      }
+    ],
+    "hands": ["desktop"],
+    "systems": [],
+    "template": {
+      "scope": {
+        "hands": ["desktop"],
+        "apps": ["{app}"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "desktop",
+          "verb": "open",
+          "args": {
+            "app": "{app}"
+          }
+        },
+        {
+          "kind": "intent",
+          "text": "{task}"
+        }
+      ]
+    }
+  },
+  {
+    "name": "notepad_write",
+    "summary": "메모장을 열고 글 쓰기",
+    "params": [
+      {
+        "name": "text",
+        "summary": "쓸 글",
+        "required": true
+      }
+    ],
+    "hands": ["desktop"],
+    "systems": ["windows"],
+    "template": {
+      "scope": {
+        "hands": ["desktop"],
+        "apps": ["notepad"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "desktop",
+          "verb": "open",
+          "args": {
+            "app": "notepad"
+          }
+        },
+        {
+          "kind": "exact",
+          "hand": "desktop",
+          "verb": "type",
+          "args": {
+            "text": "{text}"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "name": "notes_write",
+    "summary": "메모 앱에 새 메모 쓰기",
+    "params": [
+      {
+        "name": "text",
+        "summary": "쓸 글",
+        "required": true
+      }
+    ],
+    "hands": ["desktop"],
+    "systems": ["macos"],
+    "template": {
+      "scope": {
+        "hands": ["desktop"],
+        "apps": ["notes"]
+      },
+      "steps": [
+        {
+          "kind": "exact",
+          "hand": "desktop",
+          "verb": "open",
+          "args": {
+            "app": "notes"
+          }
+        },
+        {
+          "kind": "exact",
+          "hand": "desktop",
+          "verb": "key",
+          "args": {
+            "key": "cmd+n"
+          }
+        },
+        {
+          "kind": "exact",
+          "hand": "desktop",
+          "verb": "type",
+          "args": {
+            "text": "{text}"
+          }
+        }
+      ]
+    }
+  }
+]

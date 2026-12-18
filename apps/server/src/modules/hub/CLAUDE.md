@@ -5,7 +5,7 @@
 허브 · 사람이 준 권한 · Moda가 맡긴 스크립트와 그 사건을 들고, 허브와 웹소켓 `/api/hub` 하나로 이야기한다. AI는 없다 (원칙 6).
 
 ## 소유 데이터
-스키마 `hub`: hubs(+ procs, H3b), grants, scripts, script_events(추가만), transfers(H3b)
+스키마 `hub`: hubs(+ procs, H3b), grants, scripts(+ command_name · command_revision, T8), script_events(추가만), transfers(H3b), commands · command_revisions(추가만) · command_feedback(T8)
 
 ## 데이터 묶음
 - 허브 (`computer/`): `Hub`(기기 하나 = 허브 하나, `static deviceOf`: 허브 프로필 기기만) · `HubService`(hello · state · left · pause · rename, `pushState`로 허브에 `grants`를 다시 보냄) · `HubQuery`(관리자 · Moda는 공간의 허브, 허브 앱은 자기 허브만) · `hub_list` · `api/hubs`
@@ -15,6 +15,9 @@
   - 같은 허브 · 같은 `request_id`는 처음 스크립트 (표의 유일 색인)
   - `waiting`(H3c): `queued`면 sent 그대로 `{for:'queue', ahead}`, `confirm.wait`면 `{for:'confirm', step, what, until}` + 알림 `hub.confirm`(`HubNotices`, 같은 트랜잭션), `confirm.done` · `step.start` · 끝이면 비우고 알림은 읽음
   - 사건의 data는 2KB로 줄여 남기고, 끝 결과 본문은 `HubLinks.keep`(메모리 10분 · 200개)에만
+- 명령 책 (`command/`, T8, docs/허브.md 5e장): `Command`(첫 책 `command-seed.json`은 쓰일 때 줄이 생긴다 · `revise`는 하루 5판 · 고른 판이면 쌓기만 · `count` · `pick` · `unpin` · `turn`) · `CommandTemplate` 정책(틀의 `{칸}` 펼치기) · `CommandService`(save: 끝까지 해낸 스크립트가 근거 · noteEnd · take · tidyAnswer · setState(관리자), 바뀌면 트랜잭션 뒤 `pushBooks`로 연결된 허브에 `commands`) · `CommandQuery`(book · runnable · revisions · queue · tidyOf · hubBook(s): 허브의 손 · OS에 맞는 것, 판은 sha256 앞 16자) · MCP `hub_commands` · `hub_command_run`(→ `ScriptService.runCommand`, hub_run과 같은 길) · `hub_command_save` · 서버 러너만 `hub_command_take` · `hub_command_tidy_answer` · `api/hub-commands`(관리자: 목록 · queue · `:name/revisions` · `:name/state`)
+  - 정리 큐: `Script.end`가 이벤트 `hub.script.ended`를 남기고 `CommandEndHandler`가 `noteEnd`(셈 used · failed, 큐 recovered · new_success). 웹 신호 `hub.command`(명령 · 큐 저장소)
+  - hello의 `commandsVersion`이 다르면 `HubSocket`이 책을 보낸다. 실행은 지금도 펼친 스크립트를 보낸다
 - 웹 화면용 (H1d): `HubView.now`(열린 스크립트 마지막 하나) · `ScriptSteps` 정책(사건 → 단계 줄 · 계획 단계 수) · `HubService.pauseAll`(멈추지 않은 허브를 잠가 모두 멈춤)
 - 연결 (`link/`): `HubLinks`(허브마다 연결 하나 · 보내기 · 기다리기 · 결과 기억, 이 프로세스 메모리) · `HubSocket`(연결 하나: 첫 메시지는 hello, 그 뒤 event · pause · grant.off · state를 서비스 하나씩에) · `HubMessageInput`(봉투 `{type,id,ts,data}`, 모르는 칸 거절)
   - `state.procs`(H3b)는 `Hub.noteProcs`로 `hubs.procs`에 둔다 (보내지 않으면 그대로). 끄기 `api/hubs/:id/procs/:procId/stop`은 관리자만, 허브에 `proc.stop`을 보내기만 한다 (연결 없으면 409 `offline`)
@@ -23,7 +26,7 @@
   - `HubModule.onModuleInit`이 platform `SocketGate.channel('/api/hub', 'bearer', …)`로 등록하고, 허브 프로필이 아닌 기기는 연결을 열 때 막는다 (`refused` + 4003)
 
 ## 내보내는 이벤트 / 받는 이벤트
-없음. 웹에는 변경 신호 `hub`(id = 허브 id, `Hub.SIGNAL`)를 허브 · 권한 · 스크립트 저장소의 `saveParts`가 보낸다 (H1d). 허브에 보내는 것은 트랜잭션이 끝난 뒤 `HubLinks.send`로
+`hub.script.ended`(T8, `hub.events.json`): 스크립트가 끝남 → 같은 모듈의 `CommandEndHandler`. 웹에는 변경 신호 `hub`(id = 허브 id, `Hub.SIGNAL`)를 허브 · 권한 · 스크립트 저장소의 `saveParts`가 보낸다 (H1d). 허브에 보내는 것은 트랜잭션이 끝난 뒤 `HubLinks.send`로
 
 ## 써도 되는 모듈
 platform, drive (H3b: 파일 메뉴의 파일 읽기 `DriveQuery.blobOf` · 남기기 `DriveFileService.adopt`)
