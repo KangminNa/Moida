@@ -1,5 +1,5 @@
 import { type ChildProcessWithoutNullStreams, spawn } from 'node:child_process';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { createInterface } from 'node:readline';
 import type { Hand } from './permits';
@@ -75,7 +75,7 @@ export function readAnswer(text: string): L2Answer {
 /** claude CLI 하나를 띄워 두고 턴마다 한 줄 */
 export class ClaudeL2 implements L2 {
   static readonly STEPS_MAX = 6;
-  private static readonly PROMPT = readFileSync(join(__dirname, '..', 'l2-prompt.md'), 'utf8');
+  private static readonly PROMPT = ClaudeL2.prompt();
   private child: ChildProcessWithoutNullStreams | null = null;
   private waiting: ((text: string | null) => void) | null = null;
   private queue: Promise<unknown> = Promise.resolve();
@@ -88,6 +88,15 @@ export class ClaudeL2 implements L2 {
 
   get ready(): boolean {
     return this.child !== null;
+  }
+
+  /** 지시문: 빌드한 앱은 dist/l2-prompt.md, 저장소에서는 skills의 원본. 틀 표시 앞의 설명은 뺀다 */
+  static prompt(): string {
+    const built = join(__dirname, '..', 'l2-prompt.md');
+    const source = join(__dirname, '../../../skills/moida-runner/references/prompts-hub-l2.md');
+    const text = readFileSync(existsSync(built) ? built : source, 'utf8');
+    const mark = '<!-- hub-l2 -->';
+    return text.includes(mark) ? text.slice(text.indexOf(mark) + mark.length).trim() : text;
   }
 
   start(): void {

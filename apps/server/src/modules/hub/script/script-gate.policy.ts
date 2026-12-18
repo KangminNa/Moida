@@ -26,6 +26,8 @@ export class ScriptGate {
 
   /** 한 허브에 쌓아 둘 수 있는 끝나지 않은 스크립트 수 (하나가 돌고 나머지는 줄 선다) */
   static readonly BUSY_MAX = 5;
+  /** 허브가 서버의 빠른 모델을 쓴다고 알린 이름 (T2 2026-12-18): 서버 러너가 물으러 와야 준비된 것 */
+  static readonly SERVER_L2 = 'server';
 
   static check(
     rows: HubGateRows,
@@ -33,13 +35,15 @@ export class ScriptGate {
     plan: ScriptPlanInput,
     dryRun: boolean,
     open: number,
+    serverL2 = false,
   ): void {
     for (const hand of plan.scope.hands) ScriptGate.allowHand(rows.grants, hand, plan);
     if (!online)
       throw new RuleViolation(`${rows.hub.name}가 연결되어 있지 않아요`).because('offline');
     if (rows.hub.paused)
       throw new RuleViolation(`${rows.hub.name}에서 멈춰 두었어요`).because('paused');
-    if (plan.needsL2 && !rows.hub.l2_ready)
+    const l2 = rows.hub.l2_ready && (rows.hub.l2_model !== ScriptGate.SERVER_L2 || serverL2);
+    if (plan.needsL2 && !l2)
       throw new RuleViolation(
         `${rows.hub.name}의 빠른 모델이 준비되지 않았어요. exact 단계만 쓸 수 있어요`,
       ).because('l2_unavailable');

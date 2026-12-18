@@ -149,7 +149,9 @@ export function HubDetail({
         <p className="note">
           {hub.os} · {hub.arch} · 앱 {hub.appVersion} ·{' '}
           {hub.l2Ready
-            ? `빠른 모델 ${hub.l2Model ?? ''}`.trim()
+            ? hub.l2Model === 'server'
+              ? '빠른 모델은 서버'
+              : `빠른 모델 ${hub.l2Model ?? ''}`.trim()
             : '빠른 모델 없음 (정해 준 단계만)'}
           {' · 손 '}
           {hub.hands.length ? hub.hands.map((h) => HAND_LABEL[h]).join(' · ') : '아직 없음'}

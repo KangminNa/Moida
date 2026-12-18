@@ -16,7 +16,11 @@ execFileSync(
     stdio: 'inherit',
   },
 );
-cpSync(join(root, 'l2-prompt.md'), join(dist, 'l2-prompt.md'));
+// 빠른 모델의 지시문은 서버 러너와 같은 글 (skills/moida-runner/references/prompts-hub-l2.md, T2)
+cpSync(
+  join(root, '../../skills/moida-runner/references/prompts-hub-l2.md'),
+  join(dist, 'l2-prompt.md'),
+);
 const pw = realpathSync(join(root, 'node_modules/playwright-core'));
 cpSync(pw, join(dist, 'node_modules/playwright-core'), { recursive: true, dereference: true });
 console.log('core → dist/src/main.js');

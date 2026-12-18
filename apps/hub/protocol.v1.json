@@ -124,6 +124,16 @@
           }
         }
       }
+    },
+    "l2.ask": {
+      "type": "object",
+      "required": ["ask"],
+      "additionalProperties": false,
+      "properties": {
+        "ask": {
+          "type": "object"
+        }
+      }
     }
   },
   "down": {
@@ -224,6 +234,25 @@
           "type": "string",
           "minLength": 1,
           "maxLength": 40
+        }
+      }
+    },
+    "l2.answer": {
+      "type": "object",
+      "required": ["re"],
+      "additionalProperties": false,
+      "properties": {
+        "re": {
+          "type": "string",
+          "format": "uuid"
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 8000
+        },
+        "error": {
+          "type": "string",
+          "maxLength": 300
         }
       }
     }
@@ -691,6 +720,33 @@
         "ts": "2026-12-17T09:00:00.000Z",
         "data": {
           "procId": "p1"
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
+        "type": "l2.ask",
+        "id": "0193e000-0000-7000-8000-000000000031",
+        "data": {
+          "ask": {
+            "goal": "메모 앱에 오늘 할 일 적기",
+            "task": "새 메모 단추 누르기",
+            "screen": "[button] 새 메모 [ref=d3]",
+            "verbs": ["desktop.press"],
+            "tried": []
+          }
+        }
+      }
+    },
+    {
+      "dir": "down",
+      "message": {
+        "type": "l2.answer",
+        "id": "0193e000-0000-7000-8000-000000000032",
+        "data": {
+          "re": "0193e000-0000-7000-8000-000000000031",
+          "text": "{\"steps\":[{\"hand\":\"desktop\",\"verb\":\"press\",\"args\":{\"ref\":\"d3\"}}],\"done\":true,\"stuck\":null}"
         }
       }
     }
