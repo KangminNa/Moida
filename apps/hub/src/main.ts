@@ -103,7 +103,8 @@ function run(preview: boolean): void {
   const hands = new Hands([
     new FilesHand(undefined, undo, undefined, transfers),
     shell,
-    ...(desk ? [new DesktopHand(desk)] : []),
+    // 누를 곳 표시(H4g)는 앱 창이 그린다. bridge는 아래에서 만들어지고 표시는 일할 때만 오니 늦게 묶는다
+    ...(desk ? [new DesktopHand(desk, undefined, (m) => bridge.mark(m))] : []),
   ]);
   const bridge = new AppBridge({
     thumb: () => hands.thumb(),

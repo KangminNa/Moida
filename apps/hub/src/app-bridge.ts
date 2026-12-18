@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
 import type { TalkView } from './ask/hub-talk';
 import type { BookCommand } from './command-book';
+import type { DeskMark } from './desktop/desk-aim';
 import type { OsPerm } from './desktop/desk-permit';
 import type { UndoItem } from './files/file-undo';
 import type { Confirm, ConfirmAnswer, ConfirmQuestion } from './hands';
@@ -123,6 +124,13 @@ export class AppBridge implements Confirm {
 
   run(run: RunView | null): void {
     this.post({ type: 'run', run });
+  }
+
+  /** 누를 곳 표시 (H4g): 지나가는 것이라 남기지 않는다 (다시 그려진 화면에 옛 표시가 뜨지 않게). null이면 끈다 */
+  mark(mark: DeskMark): void {
+    this.send(
+      mark ? { type: 'mark', box: { ...mark.box }, label: mark.label } : { type: 'markOff' },
+    );
   }
 
   today(items: readonly TodayItem[]): void {

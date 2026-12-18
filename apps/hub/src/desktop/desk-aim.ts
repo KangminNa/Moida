@@ -1,0 +1,78 @@
+import { HandError, type VerbContext } from '../hands';
+import type { DeskClient } from './desk-client';
+import { DEADBAND, type DeskWatch } from './desk-watch';
+
+// 누를 곳 표시 (H4g 2026-12-18, docs/허브.md 8m장). 손대기 전에 커서를 그 요소로 미끄러뜨리고(0.45초),
+// 앱이 그 요소의 상자에 테두리 · 이름표를 띄우게 한 뒤 0.6초 멈춘다. 웹(브라우저 창)이든 앱이든 같은 길이다:
+// 상자는 접근성 나무(Windows UIA 물리 px, Mac AX 포인트)에서 온다. 멈춘 사이 사람이 마우스를 움직이면 누르지 않는다
+
+/** 커서가 미끄러지는 시간 (ms) */
+export const GLIDE_MS = 450;
+/** 표시를 띄우고 누르기 전까지 멈추는 시간 (ms) */
+const HOLD_MS = 600;
+
+export interface DeskBox {
+  readonly x: number;
+  readonly y: number;
+  readonly w: number;
+  readonly h: number;
+  /** px: Windows 물리 픽셀, pt: macOS 포인트 */
+  readonly unit: 'px' | 'pt';
+}
+
+/** 앱에 보내는 표시 하나. null이면 끈다 */
+export type DeskMark = { readonly box: DeskBox; readonly label: string } | null;
+
+export class DeskAim {
+  constructor(
+    private readonly desk: DeskClient,
+    private readonly watch: DeskWatch,
+    private readonly wait: (ms: number) => Promise<unknown>,
+    private readonly marker: (mark: DeskMark) => void,
+  ) {}
+
+  /** 그 요소로 커서를 옮기고 표시한 뒤 잠깐 멈춘다. 자리를 모르면(화면 밖) 표시 없이 넘어간다 */
+  async at(ref: string, label: string, ctx: VerbContext): Promise<void> {
+    const out = (await this.desk
+      .call('act', { ref, do: 'show', ms: GLIDE_MS }, ctx.signal)
+      .catch(() => null)) as { cursor?: { x: number; y: number }; box?: unknown } | null;
+    this.watch.moved(out);
+    const box = DeskAim.box(out?.box);
+    if (!box || !out?.cursor) return;
+    this.marker({ box, label: label.slice(0, 80) });
+    await this.wait(HOLD_MS);
+    const now = (await this.desk.call('cursor', {}, ctx.signal)) as { x: number; y: number };
+    if (Math.hypot(now.x - out.cursor.x, now.y - out.cursor.y) > DEADBAND) {
+      this.off();
+      throw new HandError('human_input', '사람이 마우스를 움직였어요. 멈추고 물어요');
+    }
+  }
+
+  /** 표시하고 멈춘 뒤 손대고, 끝나면(실패해도) 표시를 끈다 */
+  async around<T>(ref: string, label: string, ctx: VerbContext, act: () => Promise<T>): Promise<T> {
+    await this.at(ref, label, ctx);
+    try {
+      return await act();
+    } finally {
+      this.off();
+    }
+  }
+
+  off(): void {
+    this.marker(null);
+  }
+
+  private static box(raw: unknown): DeskBox | null {
+    const b = raw as Partial<DeskBox> | null | undefined;
+    if (!b || ![b.x, b.y, b.w, b.h].every((n) => typeof n === 'number' && Number.isFinite(n)))
+      return null;
+    if ((b.w ?? 0) <= 0 || (b.h ?? 0) <= 0) return null;
+    return {
+      x: b.x ?? 0,
+      y: b.y ?? 0,
+      w: b.w ?? 0,
+      h: b.h ?? 0,
+      unit: b.unit === 'pt' ? 'pt' : 'px',
+    };
+  }
+}

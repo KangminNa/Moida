@@ -68,6 +68,22 @@
         "focus": false,
         "shadow": false,
         "contentProtected": true
+      },
+      {
+        "label": "mark",
+        "title": "Moda 누를 곳",
+        "url": "acting.html#mark",
+        "width": 200,
+        "height": 80,
+        "visible": false,
+        "transparent": true,
+        "decorations": false,
+        "alwaysOnTop": true,
+        "skipTaskbar": true,
+        "resizable": false,
+        "focus": false,
+        "shadow": false,
+        "contentProtected": true
       }
     ],
     "security": {
