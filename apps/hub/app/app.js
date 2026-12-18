@@ -540,19 +540,25 @@ function readyView() {
 function osPermView() {
   const p = state.osPerm;
   if (!p || (p.accessibility && p.events && p.screen)) return null;
-  const row = (name, on, what) =>
+  const row = (name, on, what, pane) =>
     h(
       'div',
       { class: 'gl' },
       h('div', { class: 'ico' }, icon('lock', 16)),
       h('div', { class: 'w' }, h('div', null, name), h('div', null, what)),
-      h('span', { class: on ? 'chip' : 'chip r' }, on ? '켜짐' : '꺼짐'),
+      on
+        ? h('span', { class: 'chip' }, '켜짐')
+        : h(
+            'button',
+            { class: 'btn', type: 'button', onclick: () => send({ type: 'osPermOpen', pane }) },
+            '설정 열기',
+          ),
     );
   return h(
     'div',
     { class: 'card grants' },
-    row('손쉬운 사용', p.accessibility && p.events, '앱 읽기 · 누르기 · 키'),
-    row('화면 기록', p.screen, '창 찍기'),
+    row('손쉬운 사용', p.accessibility && p.events, '앱 읽기 · 누르기 · 키', 'accessibility'),
+    row('화면 기록', p.screen, '창 찍기', 'screen'),
     h(
       'div',
       { class: 'gl' },
@@ -560,7 +566,12 @@ function osPermView() {
         'div',
         { class: 'w' },
         h('div', null, 'macOS 권한'),
-        h('div', null, '켠 뒤 앱을 다시 열어야 할 수 있어요'),
+        h('div', null, '목록에서 켜져 있는데도 꺼짐이면 다시 맞추기 (새 판은 다른 앱으로 보여요)'),
+      ),
+      h(
+        'button',
+        { class: 'btn', type: 'button', onclick: () => send({ type: 'osPermReset' }) },
+        '다시 맞추기',
       ),
       h(
         'button',

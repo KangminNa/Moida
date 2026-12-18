@@ -227,6 +227,8 @@ function run(preview: boolean): void {
     },
     undo: (id) => void undo.restore(id).catch(() => undos()),
     osPermAsk: () => void permit?.ask(),
+    osPermReset: () => void permit?.reset(),
+    osPermOpen: (pane) => permit?.open(pane),
     sessionsScan: () => void sessions.scan(),
     sessionsImport: () => void sessions.run().catch(() => sessions.scan()),
     ask: (text) => void talk.send(text),

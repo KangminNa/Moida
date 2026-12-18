@@ -18,7 +18,7 @@ import type { ProcInfo } from './shell/shell-procs';
 //             ready{desktop, l2}(준비 카드, T4) · talk{chatId, state, lines, error, message}(Moda에게 맡기기, T7) ·
 //             commands{items[{name, summary, hands}]}(할 수 있는 일, T8c)
 //   앱 → core: confirm{id, ok} · pause{paused} · grantOff{grantId} · stop{scriptId} · watch{open} · quit · login{site} · logout ·
-//             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · sessionsScan · sessionsImport(T6) ·
+//             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · osPermReset(권한 다시 맞추기) · osPermOpen{pane} · sessionsScan · sessionsImport(T6) ·
 //             ask{text}(1000자까지) · askNew(T7)
 // 되돌리기(H3b)는 이 화면에서만: 서버 · 웹에는 길이 없다
 // 로그인(H1b): 열쇠가 없으면 core는 꺼지지 않고 login{state: 'needed'}로 기다린다. 앱이 login{site}를 보내면 브라우저로 승인받는다
@@ -40,6 +40,10 @@ export interface AppCommands {
   undo(id: string): void;
   /** macOS 권한의 묻는 창 띄우기 (사람이 누를 때만, H4b) */
   osPermAsk(): void;
+  /** 켰는데도 꺼짐일 때: 이 앱의 권한 기록을 지우고 다시 묻기 */
+  osPermReset(): void;
+  /** 시스템 설정의 손쉬운 사용 · 화면 기록 칸 열기 */
+  osPermOpen(pane: 'accessibility' | 'screen'): void;
   /** 이 컴퓨터의 세션 파일을 다시 찾기 (T6) */
   sessionsScan(): void;
   /** 아직 보내지 않은 세션을 서버로 가져오기 (사람이 누를 때만, T6) */
@@ -232,6 +236,10 @@ export class AppBridge implements Confirm {
     if (msg.type === 'procStop' && procId) commands.procStop(procId);
     if (msg.type === 'undo' && id) commands.undo(id);
     if (msg.type === 'osPermAsk') commands.osPermAsk();
+    if (msg.type === 'osPermReset') commands.osPermReset();
+    const pane = str('pane');
+    if (msg.type === 'osPermOpen' && (pane === 'accessibility' || pane === 'screen'))
+      commands.osPermOpen(pane);
     if (msg.type === 'sessionsScan') commands.sessionsScan();
     if (msg.type === 'sessionsImport') commands.sessionsImport();
     const text = str('text');
