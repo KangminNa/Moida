@@ -1,6 +1,6 @@
 [package]
 name = "moida-hub"
-version = "0.1.0"
+version = "0.1.1"
 description = "Moida 허브 앱 껍데기: 트레이 O.D · 창 하나 · core(Node) 띄우기 (docs/허브.md 8h장)"
 edition = "2021"
 license = "AGPL-3.0-only"
