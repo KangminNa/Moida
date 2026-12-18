@@ -105,6 +105,10 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   'GET /api/hubs/:id': 403,
   'GET /api/hubs/:id/scripts': 403,
   'GET /api/hub-scripts/:id': 403,
+  // 명령 책 (T8): 관리자만
+  'GET /api/hub-commands': 403,
+  'GET /api/hub-commands/queue': 403,
+  'GET /api/hub-commands/:name/revisions': 403,
   // 허브 앱의 파일 받기 (H3b): 허브 프로필의 기기 토큰만. 방문자 · 다른 기기는 403
   'GET /api/hub/transfers/:id': 403,
   'GET /api/link-preview': 400,
