@@ -1,151 +1,9 @@
-/* 콘솔 첫 화면 · 대화 머리 · 프로젝트로 열기 카드 (2026-12-09 첫 화면 개편). 색 · 모서리 · 그림자는 globals.css의 토큰만 */
-
-.home {
-  width: 100%;
-  max-width: 880px;
-  margin: 0 auto;
-  padding: 16px 16px calc(var(--dock-room) + 16px);
-  box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
-  gap: 32px;
-}
-
-.home-top {
-  display: flex;
-  justify-content: flex-end;
-}
-
-.home-pill {
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: var(--raised);
-  color: var(--fg);
-  font-size: 0.85rem;
-  font-weight: 700;
-  text-decoration: none;
-}
-
-.home-pill.on {
-  background: var(--accent-soft);
-  color: var(--accent-ink);
-}
-
-/* 검색창 첫 화면 (2026-12-12, 사용자 "구글처럼"): 화면 위쪽 가운데에 이름과 둥근 검색창 하나 */
-.home-hero {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 16px;
-  min-height: 56vh;
-  text-align: center;
-}
-
-.home-word {
-  display: inline-flex;
-  align-items: center;
-  gap: 14px;
-  margin: 0 0 8px;
-  font-size: 3.25rem;
-  font-weight: 900;
-  letter-spacing: -0.04em;
-}
-
-.home-hero .moda-face.work {
-  animation: home-bob 2.4s ease-in-out infinite;
-}
-
-@keyframes home-bob {
-  0%,
-  100% {
-    transform: translateY(0);
-  }
-  50% {
-    transform: translateY(-6px);
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .home-hero .moda-face.work {
-    animation: none;
-  }
-}
-
-/* Moda가 지금 하는 일 한 줄 (2026-12-10): 누르면 그 대화 */
-.home-now {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  max-width: min(520px, 100%);
-  padding: 6px 12px;
-  border-radius: 999px;
-  background: var(--subtle);
-  color: var(--fg);
-  font-size: 0.875rem;
-  text-decoration: none;
-}
-
-.home-now small {
-  color: var(--muted);
-}
-
-.home-search {
-  position: relative;
-  width: 100%;
-  max-width: 640px;
-  text-align: left;
-}
+/* 대화 목록 · 대화 머리 · 프로젝트로 열기 카드 (2026-12-09 첫 화면 개편). 색 · 모서리 · 그림자는 globals.css의 토큰만 */
 
 .home-composer .chat-compose {
   position: static;
   padding: 0;
   background: none;
-}
-
-/* 한 줄 막대: 돋보기 · 글 · 도구가 한 줄. 테두리 없이 칠한 면과 그림자 */
-.home-search .chat-box {
-  flex-direction: row;
-  align-items: center;
-  gap: 4px;
-  padding: 6px 8px 6px 18px;
-  border-radius: 999px;
-  box-shadow: var(--float-1);
-}
-
-.home-search .chat-box:hover,
-.home-search .chat-box:focus-within {
-  box-shadow: var(--float-2);
-}
-
-.home-search .chat-box > .menu-ico {
-  flex: none;
-  color: var(--muted);
-}
-
-.home-search .chat-box-input {
-  flex: 1;
-  min-width: 0;
-  padding: 8px 6px;
-  font-size: 1.0625rem;
-  field-sizing: content;
-  max-height: 160px;
-}
-
-.home-search .round-button:not(.send) {
-  background: transparent;
-}
-
-/* 찾은 것이 펼쳐지면 막대 아래를 펴서 이어 붙인다 */
-.home-search.open .chat-box {
-  border-radius: 28px 28px 0 0;
-  box-shadow: var(--float-2);
-}
-
-.home-hint {
-  margin: 0;
-  color: var(--faint);
-  font-size: 0.85rem;
 }
 
 .home-section {
@@ -432,24 +290,13 @@
   }
 }
 
-/* 첫 화면의 찾기 칸 (2026-12-12): 검색창 아래로 펼쳐 아래 것을 덮는다. 종류마다 묶어 보인다 */
+/* 내 것 찾기 (2026-12-12, C2부터 ⌘K 고르기 안): 종류마다 묶어 보인다 */
 .home-find {
-  position: absolute;
-  top: 100%;
-  left: 0;
-  right: 0;
-  z-index: 5;
-  max-height: min(60vh, 520px);
-  overflow-y: auto;
   display: flex;
   flex-direction: column;
   gap: 12px;
-  padding: 12px 12px 16px;
+  padding-top: 12px;
   border-top: 1px solid var(--line);
-  border-radius: 0 0 28px 28px;
-  background: var(--bg);
-  box-shadow: var(--float-2);
-  clip-path: inset(0 -40px -40px -40px);
 }
 
 .home-find-go {

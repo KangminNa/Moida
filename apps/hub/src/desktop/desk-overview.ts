@@ -104,8 +104,19 @@ export class DeskOverview {
     };
   }
 
+  /** 앱 띄우기 (url이면 그 브라우저로 그 주소, H4f). 못 띄우면 비슷한 앱 이름을 싣는다 */
+  async launch(app: string, url: string | null, ctx: VerbContext): Promise<void> {
+    await this.desk
+      .call('launch', url ? { app, url } : { app }, ctx.signal)
+      .catch(async (error) => {
+        if (error instanceof HandError && error.code === 'not_found')
+          throw new HandError('not_found', await this.suggest(app, ctx));
+        throw error;
+      });
+  }
+
   /** open{app}이 못 띄운 이름: 비슷한 설치된 앱의 이름을 오류에 싣는다 (Moda가 골라 다시 연다) */
-  async suggest(app: string, ctx: VerbContext): Promise<string> {
+  private async suggest(app: string, ctx: VerbContext): Promise<string> {
     const out = (await this.desk.call('apps', { q: app }, ctx.signal).catch(() => null)) as {
       apps?: { name: string; app: string }[];
     } | null;

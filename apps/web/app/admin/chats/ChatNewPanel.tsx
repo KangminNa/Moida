@@ -28,7 +28,10 @@ export function ChatNewPanel({
   placeholder,
   onTyped,
   lead,
+  target,
 }: {
+  /** 일할 컴퓨터 (작업 화면 C2): "server"나 허브 id. 없으면 서버가 정한 기본 */
+  target?: string;
   /** 첫 화면처럼 얼굴 · 인사를 바깥이 그리면 입력만 (2026-12-09 첫 화면) */
   bare?: boolean;
   placeholder?: string;
@@ -96,6 +99,7 @@ export function ChatNewPanel({
         requestId: requestId.current,
         ...body,
         projectId,
+        ...(target ? { target } : {}),
       }),
     );
     if (!reply?.ok) return;

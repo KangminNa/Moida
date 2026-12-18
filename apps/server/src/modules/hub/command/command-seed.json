@@ -996,21 +996,29 @@
         "name": "url",
         "summary": "주소 (https://…)",
         "required": true
+      },
+      {
+        "name": "browser",
+        "summary": "브라우저 앱 (Windows chrome · msedge, macOS Google Chrome · Safari)",
+        "required": false,
+        "default": "chrome"
       }
     ],
-    "hands": ["browser"],
+    "hands": ["desktop"],
     "systems": [],
     "template": {
       "scope": {
-        "hands": ["browser"],
-        "sites": ["{url.host}"]
+        "hands": ["desktop"],
+        "sites": ["{url.host}"],
+        "apps": ["{browser}"]
       },
       "steps": [
         {
           "kind": "exact",
-          "hand": "browser",
+          "hand": "desktop",
           "verb": "open",
           "args": {
+            "app": "{browser}",
             "url": "{url}"
           }
         }
@@ -1025,27 +1033,35 @@
         "name": "url",
         "summary": "주소 (https://…)",
         "required": true
+      },
+      {
+        "name": "browser",
+        "summary": "브라우저 앱 (Windows chrome · msedge, macOS Google Chrome · Safari)",
+        "required": false,
+        "default": "chrome"
       }
     ],
-    "hands": ["browser"],
+    "hands": ["desktop"],
     "systems": [],
     "template": {
       "scope": {
-        "hands": ["browser"],
-        "sites": ["{url.host}"]
+        "hands": ["desktop"],
+        "sites": ["{url.host}"],
+        "apps": ["{browser}"]
       },
       "steps": [
         {
           "kind": "exact",
-          "hand": "browser",
+          "hand": "desktop",
           "verb": "open",
           "args": {
+            "app": "{browser}",
             "url": "{url}"
           }
         },
         {
           "kind": "exact",
-          "hand": "browser",
+          "hand": "desktop",
           "verb": "read"
         }
       ]
@@ -1059,27 +1075,35 @@
         "name": "url",
         "summary": "주소 (https://…)",
         "required": true
+      },
+      {
+        "name": "browser",
+        "summary": "브라우저 앱 (Windows chrome · msedge, macOS Google Chrome · Safari)",
+        "required": false,
+        "default": "chrome"
       }
     ],
-    "hands": ["browser"],
+    "hands": ["desktop"],
     "systems": [],
     "template": {
       "scope": {
-        "hands": ["browser"],
-        "sites": ["{url.host}"]
+        "hands": ["desktop"],
+        "sites": ["{url.host}"],
+        "apps": ["{browser}"]
       },
       "steps": [
         {
           "kind": "exact",
-          "hand": "browser",
+          "hand": "desktop",
           "verb": "open",
           "args": {
+            "app": "{browser}",
             "url": "{url}"
           }
         },
         {
           "kind": "exact",
-          "hand": "browser",
+          "hand": "desktop",
           "verb": "shot"
         }
       ]
@@ -1093,54 +1117,36 @@
         "name": "url",
         "summary": "주소 (https://…)",
         "required": true
+      },
+      {
+        "name": "browser",
+        "summary": "브라우저 앱 (Windows chrome · msedge, macOS Google Chrome · Safari)",
+        "required": false,
+        "default": "chrome"
       }
     ],
-    "hands": ["browser"],
+    "hands": ["desktop"],
     "systems": [],
     "template": {
       "scope": {
-        "hands": ["browser"],
-        "sites": ["{url.host}"]
+        "hands": ["desktop"],
+        "sites": ["{url.host}"],
+        "apps": ["{browser}"]
       },
       "steps": [
         {
           "kind": "exact",
-          "hand": "browser",
+          "hand": "desktop",
           "verb": "open",
           "args": {
+            "app": "{browser}",
             "url": "{url}"
           }
         },
         {
           "kind": "exact",
-          "hand": "browser",
+          "hand": "desktop",
           "verb": "tree"
-        }
-      ]
-    }
-  },
-  {
-    "name": "web_tabs",
-    "summary": "열린 탭 보기",
-    "params": [
-      {
-        "name": "site",
-        "summary": "사이트 호스트",
-        "required": true
-      }
-    ],
-    "hands": ["browser"],
-    "systems": [],
-    "template": {
-      "scope": {
-        "hands": ["browser"],
-        "sites": ["{site}"]
-      },
-      "steps": [
-        {
-          "kind": "exact",
-          "hand": "browser",
-          "verb": "tabs"
         }
       ]
     }
@@ -1153,27 +1159,35 @@
         "name": "query",
         "summary": "찾을 말",
         "required": true
+      },
+      {
+        "name": "browser",
+        "summary": "브라우저 앱 (Windows chrome · msedge, macOS Google Chrome · Safari)",
+        "required": false,
+        "default": "chrome"
       }
     ],
-    "hands": ["browser"],
+    "hands": ["desktop"],
     "systems": [],
     "template": {
       "scope": {
-        "hands": ["browser"],
-        "sites": ["www.google.com"]
+        "hands": ["desktop"],
+        "sites": ["www.google.com"],
+        "apps": ["{browser}"]
       },
       "steps": [
         {
           "kind": "exact",
-          "hand": "browser",
+          "hand": "desktop",
           "verb": "open",
           "args": {
+            "app": "{browser}",
             "url": "https://www.google.com/search?q={query.enc}"
           }
         },
         {
           "kind": "exact",
-          "hand": "browser",
+          "hand": "desktop",
           "verb": "read"
         }
       ]
@@ -1187,27 +1201,35 @@
         "name": "query",
         "summary": "찾을 말",
         "required": true
+      },
+      {
+        "name": "browser",
+        "summary": "브라우저 앱 (Windows chrome · msedge, macOS Google Chrome · Safari)",
+        "required": false,
+        "default": "chrome"
       }
     ],
-    "hands": ["browser"],
+    "hands": ["desktop"],
     "systems": [],
     "template": {
       "scope": {
-        "hands": ["browser"],
-        "sites": ["search.naver.com"]
+        "hands": ["desktop"],
+        "sites": ["search.naver.com"],
+        "apps": ["{browser}"]
       },
       "steps": [
         {
           "kind": "exact",
-          "hand": "browser",
+          "hand": "desktop",
           "verb": "open",
           "args": {
+            "app": "{browser}",
             "url": "https://search.naver.com/search.naver?query={query.enc}"
           }
         },
         {
           "kind": "exact",
-          "hand": "browser",
+          "hand": "desktop",
           "verb": "read"
         }
       ]
@@ -1221,27 +1243,35 @@
         "name": "query",
         "summary": "찾을 말",
         "required": true
+      },
+      {
+        "name": "browser",
+        "summary": "브라우저 앱 (Windows chrome · msedge, macOS Google Chrome · Safari)",
+        "required": false,
+        "default": "chrome"
       }
     ],
-    "hands": ["browser"],
+    "hands": ["desktop"],
     "systems": [],
     "template": {
       "scope": {
-        "hands": ["browser"],
-        "sites": ["www.youtube.com"]
+        "hands": ["desktop"],
+        "sites": ["www.youtube.com"],
+        "apps": ["{browser}"]
       },
       "steps": [
         {
           "kind": "exact",
-          "hand": "browser",
+          "hand": "desktop",
           "verb": "open",
           "args": {
+            "app": "{browser}",
             "url": "https://www.youtube.com/results?search_query={query.enc}"
           }
         },
         {
           "kind": "exact",
-          "hand": "browser",
+          "hand": "desktop",
           "verb": "read"
         }
       ]
@@ -1255,77 +1285,36 @@
         "name": "query",
         "summary": "찾을 말",
         "required": true
+      },
+      {
+        "name": "browser",
+        "summary": "브라우저 앱 (Windows chrome · msedge, macOS Google Chrome · Safari)",
+        "required": false,
+        "default": "chrome"
       }
     ],
-    "hands": ["browser"],
+    "hands": ["desktop"],
     "systems": [],
     "template": {
       "scope": {
-        "hands": ["browser"],
-        "sites": ["www.google.com"]
+        "hands": ["desktop"],
+        "sites": ["www.google.com"],
+        "apps": ["{browser}"]
       },
       "steps": [
         {
           "kind": "exact",
-          "hand": "browser",
+          "hand": "desktop",
           "verb": "open",
           "args": {
+            "app": "{browser}",
             "url": "https://www.google.com/maps/search/{query.enc}"
           }
         },
         {
           "kind": "exact",
-          "hand": "browser",
+          "hand": "desktop",
           "verb": "read"
-        }
-      ]
-    }
-  },
-  {
-    "name": "web_download",
-    "summary": "주소를 열고 이름으로 눌러 파일 받기",
-    "params": [
-      {
-        "name": "url",
-        "summary": "주소 (https://…)",
-        "required": true
-      },
-      {
-        "name": "target",
-        "summary": "누를 것의 글",
-        "required": true
-      },
-      {
-        "name": "to",
-        "summary": "받을 폴더",
-        "required": true
-      }
-    ],
-    "hands": ["browser", "files"],
-    "systems": [],
-    "template": {
-      "scope": {
-        "hands": ["browser", "files"],
-        "folders": ["{to}"],
-        "sites": ["{url.host}"]
-      },
-      "steps": [
-        {
-          "kind": "exact",
-          "hand": "browser",
-          "verb": "open",
-          "args": {
-            "url": "{url}"
-          }
-        },
-        {
-          "kind": "exact",
-          "hand": "browser",
-          "verb": "download",
-          "args": {
-            "text": "{target}",
-            "to": "{to}"
-          }
         }
       ]
     }
@@ -1343,21 +1332,29 @@
         "name": "task",
         "summary": "할 일 (500자)",
         "required": true
+      },
+      {
+        "name": "browser",
+        "summary": "브라우저 앱 (Windows chrome · msedge, macOS Google Chrome · Safari)",
+        "required": false,
+        "default": "chrome"
       }
     ],
-    "hands": ["browser"],
+    "hands": ["desktop"],
     "systems": [],
     "template": {
       "scope": {
-        "hands": ["browser"],
-        "sites": ["{url.host}"]
+        "hands": ["desktop"],
+        "sites": ["{url.host}"],
+        "apps": ["{browser}"]
       },
       "steps": [
         {
           "kind": "exact",
-          "hand": "browser",
+          "hand": "desktop",
           "verb": "open",
           "args": {
+            "app": "{browser}",
             "url": "{url}"
           }
         },

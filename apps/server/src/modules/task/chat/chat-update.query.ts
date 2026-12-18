@@ -202,6 +202,10 @@ export class ChatUpdateQuery extends BaseQuery {
           WHEN last.status = ANY(${ChatUpdateQuery.OPEN as string[]}::text[]) THEN 'working'
           WHEN last.status = ANY(${[Task.FAILED, Task.CANCELLED]}::text[]) THEN 'failed'
           ELSE 'done' END AS state,
+        -- 목록의 마지막 한 줄 (C2): 끝난 회차면 답(없으면 오류), 아니면 보낸 말, 맡기 전이면 그 말. 빈칸을 하나로, 120자
+        left(regexp_replace(btrim(coalesce(nullif(last.result->>'text', ''),
+          nullif(last.result->>'error', ''), last.instruction, c.pending)), '[[:space:]]+', ' ', 'g'), 120) AS last_text,
+        coalesce(last.finished_at, last.created_at, c.updated_at) AS last_at,
         (WITH RECURSIVE tree AS (
            SELECT t.id, t.status FROM task.tasks t
            WHERE t.space_id = c.space_id AND t.request_id = ANY(

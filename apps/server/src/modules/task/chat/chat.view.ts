@@ -59,7 +59,14 @@ export type ChatUpdateLine = ChatUpdateRow & { agent: string | null };
  * 상태판의 대화 한 줄: 상대 이름(맡기 전이면 null), 상태(SQL이 정한다: 맡기 전 routing · asking, 맡은 뒤 마지막 회차로
  * working · waiting_approval · done · failed), 지금 도는 작업 수 (마지막 회차와 그 덧붙인 말의 답 아래 전부)
  */
-export type ChatBoardRow = ChatRow & { partner: string | null; state: string; active: number };
+export type ChatBoardRow = ChatRow & {
+  partner: string | null;
+  state: string;
+  active: number;
+  /** 마지막 회차의 답 · 보낸 말 (400자, C2) */
+  last_text: string | null;
+  last_at: Date;
+};
 /** 이 대화에서 시작해 아직 끝나지 않은 작업 하나 (팀이 동시에 일하는 칸, 2026-11-15) */
 export type ChatTeamRow = Pick<ChatTurnTaskRow, 'id' | 'agent_id' | 'title' | 'status' | 'kind'> &
   Pick<ChatTurnTaskRow, 'parent_id' | 'wait_reason' | 'wait_until' | 'created_at' | 'version'> &
@@ -153,6 +160,8 @@ export class ChatListView {
         state: r.state,
         active: Number(r.active),
         tokens: this.tokens.get(r.id) ?? 0,
+        /** 세션 줄의 마지막 한 줄 (C2 2026-12-18): 첫 줄 120자, 그때 */
+        last: r.last_text ? { text: r.last_text, at: r.last_at.toISOString() } : null,
       })),
     };
   }

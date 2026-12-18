@@ -18,7 +18,6 @@ export interface HubGateRows {
 export class ScriptGate {
   /** 손마다 범위의 어느 칸이 대상인가 */
   private static readonly TARGETS = {
-    browser: 'sites',
     files: 'folders',
     shell: 'folders',
     desktop: 'apps',
@@ -88,7 +87,8 @@ export class ScriptGate {
       ).because('permission');
   }
 
-  /** 권한의 대상이 범위의 대상을 덮는가: 사이트는 같은 호스트나 그 하위, 폴더는 같은 폴더나 그 안, 앱은 같은 이름 */
+  /** 권한의 대상이 범위의 대상을 덮는가: 폴더는 같은 폴더나 그 안, 앱은 같은 이름.
+   * 사이트(scope.sites)는 권한이 아니라 범위라 허브가 브라우저 창의 지금 주소로 본다 (H4f) */
   private static covers(hand: string, granted: string, wanted: string): boolean {
     let target: string;
     try {
@@ -96,7 +96,6 @@ export class ScriptGate {
     } catch {
       return false;
     }
-    if (hand === 'browser') return target === granted || target.endsWith(`.${granted}`);
     if (hand === 'desktop') return target.toLowerCase() === granted.toLowerCase();
     return target === granted || target.startsWith(granted === '/' ? '/' : `${granted}/`);
   }

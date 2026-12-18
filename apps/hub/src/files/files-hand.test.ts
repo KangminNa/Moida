@@ -43,6 +43,7 @@ function setup(mode: Mode = 'write') {
   const ctx: VerbContext = {
     scriptId: 'script-test',
     signal: new AbortController().signal,
+    site: () => true,
     allows: (t, m = 'read', hand = 'files') => permits.deny(scope, hand, t, m) === null,
     ask: async () => false,
   };

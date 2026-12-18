@@ -42,40 +42,39 @@ after(() => {
 
 describe('허브 권한 (api/hubs/:id/grants, api/hub-grants)', () => {
   test('방문자 · write 기기는 주지 못한다', async () => {
-    assert.equal((await grant({ hand: 'browser', mode: 'read' }, TestUser.visitor)).status, 403);
+    assert.equal((await grant({ hand: 'desktop', mode: 'read' }, TestUser.visitor)).status, 403);
     const writer = await api.writeDevice(owner, 'grant-writer');
     const res = await api.request(
       'POST',
       `/api/hubs/${hubId}/grants`,
       TestUser.visitor,
-      { hand: 'browser', mode: 'read' },
+      { hand: 'desktop', mode: 'read' },
       { authorization: `Bearer ${writer}` },
     );
     assert.equal(res.status, 403);
   });
 
-  test('사이트는 호스트로, 폴더는 절대 경로로. 틀린 대상은 422', async () => {
-    const view = ok(
-      await grant({ hand: 'browser', target: 'https://Mail.Google.com/inbox', mode: 'write' }),
-      201,
-    );
+  test('앱은 이름으로, 폴더는 절대 경로로. 틀린 대상 · 없앤 browser 손은 422 (H4f)', async () => {
+    const view = ok(await grant({ hand: 'desktop', target: ' chrome ', mode: 'write' }), 201);
     const pushed = await hub.next('grants');
     assert.deepEqual(
       pushed.data.grants.map((g: Json) => [g.hand, g.target, g.mode]),
-      [['browser', 'mail.google.com', 'write']],
+      [['desktop', 'chrome', 'write']],
     );
     assert.equal(view.grants.length, 1);
     ok(await grant({ hand: 'files', target: '/Users/me/문서/', mode: 'read' }), 201);
     await hub.next('grants');
     assert.equal((await grant({ hand: 'files', target: '../etc', mode: 'read' })).status, 422);
-    assert.equal((await grant({ hand: 'browser', target: 'localhost', mode: 'read' })).status, 422);
+    const old = await grant({ hand: 'browser', target: 'mail.google.com', mode: 'read' });
+    assert.equal(old.status, 422);
+    assert.match(JSON.stringify(old.json()), /desktop/);
     assert.equal((await grant({ hand: 'mouse', mode: 'read' })).status, 422);
   });
 
   test('같은 손 · 대상을 다시 주면 하나만 남는다', async () => {
-    const view = ok(await grant({ hand: 'browser', target: 'mail.google.com', mode: 'read' }), 201);
+    const view = ok(await grant({ hand: 'desktop', target: 'chrome', mode: 'read' }), 201);
     await hub.next('grants');
-    const mails = view.grants.filter((g: Json) => g.target === 'mail.google.com');
+    const mails = view.grants.filter((g: Json) => g.target === 'chrome');
     assert.deepEqual(
       mails.map((g: Json) => g.mode),
       ['read'],

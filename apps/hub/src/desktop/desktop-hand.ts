@@ -1,4 +1,5 @@
 import { type Condition, type HandDriver, HandError, type Verb, type VerbContext } from '../hands';
+import { DeskBrowser } from './desk-browser';
 import type { DeskClient } from './desk-client';
 import { DeskEffect } from './desk-effect';
 import { DeskOverview } from './desk-overview';
@@ -10,7 +11,8 @@ import { DeskWatch, type DeskWindow } from './desk-watch';
 // 손은 "지금 창" 하나에 붙는다: open{app}이나 window{index | id}로 고른다. 대상(권한)은 그 창의 앱 이름이다.
 // 붙기 전에 screen(화면 전체 · 모든 창 · 가상 데스크톱) · apps(설치된 앱) · desktop(옮겨 가기)으로 둘러본다 (H4e, desk-overview.ts).
 // 보이는 손 (H4e): 누르기 · 글 · 고르기 앞에 커서가 그 자리로 미끄러지고, 누르기는 진짜 클릭이다 (가려졌으면 접근성 동작).
-// 막는 앱(터미널 · 브라우저 · 비밀번호 관리자 · 시스템 설정 · Moida)은 열지 않는다(secure).
+// 막는 앱(터미널 · 비밀번호 관리자 · 시스템 설정 · 원격 데스크톱 · Moida)은 열지 않는다(secure).
+// 브라우저도 이 손으로 다룬다 (H4f): open{app, url}로 사이트를 열고, 쓰기 전에 창의 지금 주소가 scope.sites 안인지 본다
 // 쓰기 전에 사람이 손댔는지 본다: 커서가 허브가 둔 자리에서 12px 넘게 움직였거나 다른 창이 앞에 오면 human_input.
 // 위험한 이름의 단추 · 고르는 값 · Enter · 지우기 · 닫기 키는 그 컴퓨터의 사람에게 묻는다.
 // 화면에서 읽은 글(tree · read)은 그 앱이 보여 준 자료다. 결과에 그렇다고 적어 보낸다 (H4c).
@@ -37,6 +39,7 @@ export class DesktopHand implements HandDriver {
   private readonly effect: DeskEffect;
   private readonly watch: DeskWatch;
   private readonly overview: DeskOverview;
+  private readonly browser: DeskBrowser;
   private current: DeskWindow | null = null;
   private lastThumb: Uint8Array | null = null;
 
@@ -46,7 +49,8 @@ export class DesktopHand implements HandDriver {
   ) {
     this.watch = new DeskWatch(desk);
     this.overview = new DeskOverview(desk);
-    this.target = new DeskTarget(desk);
+    this.browser = new DeskBrowser(desk);
+    this.target = new DeskTarget(desk, wait);
     this.effect = new DeskEffect(desk, this.target, wait);
     const tree = this.target.tree;
     const here = () => this.current?.app ?? null;
@@ -66,6 +70,7 @@ export class DesktopHand implements HandDriver {
       confirm: () => false,
       run: async (args, ctx) => {
         const w = await this.watch.guard(this.need(), ctx);
+        await this.browser.guard(w, ctx);
         const out = await run(w, args, ctx);
         await this.watch.mark(ctx);
         return out;
@@ -241,7 +246,8 @@ export class DesktopHand implements HandDriver {
   async glance(signal: AbortSignal): Promise<string> {
     const w = this.current;
     if (!w) return '앱을 아직 열지 않았어요 (desktop.open { app })';
-    const head = `${w.app} · ${w.title}`;
+    const url = await this.browser.url(w, signal);
+    const head = `${w.app} · ${w.title}${url ? ` · ${url}` : ''}`;
     const thumb = await this.desk
       .call('thumb', { window: w.window }, signal)
       .then((t) => Buffer.from(String((t as { gray?: unknown }).gray ?? ''), 'base64'))
@@ -272,24 +278,21 @@ export class DesktopHand implements HandDriver {
     this.watch.clear();
   }
 
-  /** 앱의 창을 앞으로 (없으면 띄워서 기다린다) */
+  /** 앱의 창을 앞으로 (없으면 띄워서 기다린다). url이면 그 브라우저로 그 사이트를 새 탭에 연다 (H4f) */
   private async open(args: Args, ctx: VerbContext): Promise<unknown> {
     const app = DeskPolicy.app(args.app);
     if (!app) throw new HandError('out_of_scope', '앱 이름만 열어요 (글자 · 숫자 · 공백 · _ -)');
     if (DeskPolicy.blocked(app))
-      throw new HandError(
-        'secure',
-        `${app}은 데스크톱 손으로 다루지 않아요 (터미널은 shell, 브라우저는 browser 손)`,
-      );
+      throw new HandError('secure', `${app}은 데스크톱 손으로 다루지 않아요 (터미널은 shell 손)`);
+    const url = DeskBrowser.openUrl(app, args.url, ctx);
     let list = await this.watch.windows(app, ctx);
-    if (list.length === 0) {
-      await this.desk.call('launch', { app }, ctx.signal).catch(async (error) => {
-        if (error instanceof HandError && error.code === 'not_found')
-          throw new HandError('not_found', await this.overview.suggest(app, ctx));
-        throw error;
-      });
-      for (let waited = 0; list.length === 0 && waited < LAUNCH_MS; waited += 250) {
+    if (list.length === 0 || url) {
+      // 이미 떠 있던 브라우저는 새 탭을 앞 창에 연다: 잠깐 기다려 앞 창을 다시 본다
+      const settle = list.length > 0 ? 750 : 0;
+      await this.overview.launch(app, url, ctx);
+      for (let waited = 0; waited < LAUNCH_MS && (list.length === 0 || waited < settle); ) {
         await this.wait(250);
+        waited += 250;
         if (ctx.signal.aborted) throw ctx.signal.reason;
         list = await this.watch.windows(app, ctx);
       }
@@ -313,10 +316,11 @@ export class DesktopHand implements HandDriver {
       throw new HandError('secure', `${pick.app}은 다루지 않아요`);
     if (!ctx.allows(pick.app)) throw new HandError('out_of_scope', `${pick.app}은 범위 밖이에요`);
     await this.desk.call('focus', { window: pick.window }, ctx.signal);
-    this.current = { window: pick.window, app: pick.app, title: pick.title };
+    this.current = { window: pick.window, app: pick.app, title: pick.title, bundle: pick.bundle };
     this.target.clear();
     await this.watch.mark(ctx);
-    return { app: pick.app, title: pick.title };
+    const url = await this.browser.url(pick, ctx.signal);
+    return { app: pick.app, title: pick.title, ...(url ? { url } : {}) };
   }
 
   private need(): DeskWindow {

@@ -51,8 +51,11 @@ export function ChatThreadPanel({
   id: string;
   /** 휴지통으로 보낸 뒤: 옆 칸이면 칸만 닫는다 (없으면 대화 첫 화면으로) */
   onGone?: () => void;
-  /** 새 회차를 보내기 직전에 메시지를 고친다 (브라우저 창의 이 화면 참조, B3). 덧붙인 말에는 쓰지 않는다 */
-  prepare?: (body: ChatMessageBody) => Promise<ChatMessageBody | null>;
+  /**
+   * 보내기 직전에 메시지를 고친다. null이면 보내지 않는다. fresh는 새 회차인가 (브라우저 창의 이 화면 참조 B3는 새 회차에만,
+   * 작업 화면의 빗금 명령 C2는 늘)
+   */
+  prepare?: (body: ChatMessageBody, fresh: boolean) => Promise<ChatMessageBody | null>;
   /** 입력 칸 위의 칩 줄 (Moda 화면의 프로젝트 칩, U4a) */
   chips?: ReactNode;
 }) {
@@ -118,7 +121,7 @@ export function ChatThreadPanel({
 
   async function send(typed: ChatMessageBody): Promise<boolean> {
     // 참조는 새 회차에만 (일하는 중의 덧붙인 말은 서버가 422)
-    const body = prepare && refsEnabled ? await prepare(typed) : typed;
+    const body = prepare ? await prepare(typed, refsEnabled) : typed;
     if (!body) return false;
     const reply = await sending.run(
       'send',

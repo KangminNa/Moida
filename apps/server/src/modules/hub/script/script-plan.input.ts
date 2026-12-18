@@ -22,8 +22,9 @@ class ScriptScope {
     const hands = f.optionalTextList('hands', HUB_HAND.length, 20) ?? [];
     if (hands.length === 0) f.reject('hands', '손을 하나 이상 골라야 해요');
     for (const hand of hands)
-      if (!(HUB_HAND as readonly string[]).includes(hand))
-        f.reject('hands', `${HUB_HAND.join(' · ')} 중에서 골라요`);
+      if (hand === ScriptPlanInput.OLD_BROWSER) f.reject('hands', ScriptPlanInput.BROWSER_MOVED);
+      else if (!(HUB_HAND as readonly string[]).includes(hand))
+        f.reject('hands', `${ScriptPlanInput.HANDS.join(' · ')} 중에서 골라요`);
     return new ScriptScope(
       hands,
       f.optionalTextList('sites', ScriptPlanInput.TARGETS_MAX, 253) ?? [],
@@ -76,6 +77,12 @@ export class ScriptPlanInput extends BaseRequest {
   private static readonly CONDITION = ['text', 'url', 'path', 'event'] as const;
   /** jsonb로 둘 스크립트 전체의 한도 (스크립트는 계획이지 내용이 아니다) */
   private static readonly BYTES_MAX = 32 * 1024;
+  /** 없앤 손 (H4f 2026-12-18): 표의 값 목록에는 남아 있지만 새 스크립트 · 권한 · 명령에는 받지 않는다 */
+  static readonly OLD_BROWSER = 'browser';
+  static readonly BROWSER_MOVED =
+    'browser 손은 없어요. 브라우저도 desktop 손으로 다뤄요: open { app: "chrome", url }, 사이트 범위는 scope.sites';
+  /** 지금 쓰는 손 */
+  static readonly HANDS = HUB_HAND.filter((h) => h !== ScriptPlanInput.OLD_BROWSER);
 
   private constructor(
     readonly goal: string,

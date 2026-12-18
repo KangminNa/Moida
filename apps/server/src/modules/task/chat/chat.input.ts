@@ -51,8 +51,18 @@ function areaOf(raw: Readonly<Record<string, unknown>>): ScreenArea | null | fal
   return { x: round(ax), y: round(ay), w: round(aw), h: round(ah) };
 }
 
+/** 일할 컴퓨터: "server"면 null(이 서버), 허브 id(UUID)면 그 id, 주지 않으면 undefined (T3 · C2) */
+function targetOf(f: RequestFields, given: string | null): string | null | undefined {
+  if (given === null) return undefined;
+  if (given === 'server') return null;
+  if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(given))
+    return given.toLowerCase();
+  f.reject('target', '"server"나 컴퓨터 id여야 해요');
+  return undefined;
+}
+
 /**
- * POST /api/chats { requestId, message, goal?, project?, deliver?, refs?, projectId? }. 대화와 첫 메시지를 함께. 같은 requestId는 처음 만든 대화.
+ * POST /api/chats { requestId, message, goal?, project?, deliver?, refs?, projectId?, target? }. 대화와 첫 메시지를 함께. 같은 requestId는 처음 만든 대화.
  * 상대는 늘 대표 (O-2): 예전 화면이 보내는 agentId는 읽지 않는다.
  * projectId: 대화의 프로젝트 (docs/운영.md 13.2, 열 때만).
  */
@@ -67,6 +77,8 @@ export class CreateChatInput extends BaseRequest {
     readonly deliver: string | null,
     readonly refs: readonly RefPick[],
     readonly projectId: string | null,
+    /** 일할 컴퓨터 (C2): "server" · 허브 id. 주지 않으면 이 서버 */
+    readonly target: string | null | undefined,
   ) {
     super();
   }
@@ -84,6 +96,7 @@ export class CreateChatInput extends BaseRequest {
           f.optionalText('deliver', 20),
           refsOf(f, body),
           body.projectId === undefined || body.projectId === null ? null : f.uuid('projectId'),
+          targetOf(f, f.optionalText('target', 36)),
         ),
     );
   }
@@ -196,19 +209,9 @@ export class TuneChatInput extends BaseRequest {
           f.optionalText('model', 80),
           f.optionalText('effort', 20),
           TuneChatInput.stopOf(f, f.optionalText('stop_mode', 20)),
-          TuneChatInput.targetOf(f, f.optionalText('target', 36)),
+          targetOf(f, f.optionalText('target', 36)),
         ),
     );
-  }
-
-  /** 일할 컴퓨터: "server" 또는 허브 id (UUID) */
-  private static targetOf(f: RequestFields, given: string | null): string | null | undefined {
-    if (given === null) return undefined;
-    if (given === 'server') return null;
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(given))
-      return given.toLowerCase();
-    f.reject('target', '"server"나 컴퓨터 id여야 해요');
-    return undefined;
   }
 
   /** 멈춤 기준은 값 목록 중 하나 (표의 CHECK와 같다) */

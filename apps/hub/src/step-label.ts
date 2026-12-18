@@ -67,7 +67,8 @@ export class StepLabel {
     const name = StepLabel.target(args);
     const typed = StepLabel.target({ name: args.name });
     const label: Record<string, string> = {
-      open: `${typeof args.app === 'string' ? args.app.trim().slice(0, 40) : '앱'} 열기`,
+      // 브라우저로 사이트를 열면 호스트만 (H4f)
+      open: `${StepLabel.host(args.url) ?? (typeof args.app === 'string' ? args.app.trim().slice(0, 40) : '앱')} 열기`,
       windows: '창 보기',
       window: typeof args.index === 'number' ? `${args.index + 1}번 창으로` : '창 바꾸기',
       tree: '화면 읽기',

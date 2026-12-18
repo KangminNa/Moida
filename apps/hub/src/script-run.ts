@@ -2,7 +2,7 @@ import type { ActingLock } from './acting-lock';
 import { ConfirmWait } from './confirm-wait';
 import { type Confirm, DANGEROUS, HandError, type HandFailCode, type Hands, modeOf } from './hands';
 import type { ExactStep, L2 } from './l2';
-import type { Denial, Permits } from './permits';
+import { type Denial, Permits } from './permits';
 import { RepeatGuard } from './repeat-guard';
 import { brief, type Emit, type EndStatus, type ScriptSpec, type StepSpec } from './script';
 import { StepLabel } from './step-label';
@@ -57,15 +57,10 @@ class RunEnd extends Error {
   }
 }
 
+/** 다시 해 보거나 L2에게 넘길 손의 실패 (나머지는 묻거나 끝낸다) */
+const RETRY = new Set(['not_found', 'ambiguous', 'stale_target', 'timeout', 'error']);
+
 export class ScriptRun {
-  /** 다시 해 보거나 L2에게 넘길 손의 실패 (나머지는 묻거나 끝낸다) */
-  private static readonly RETRY: ReadonlySet<string> = new Set([
-    'not_found',
-    'ambiguous',
-    'stale_target',
-    'timeout',
-    'error',
-  ]);
   private readonly abort = new AbortController();
   private steps: StepSpec[];
   private readonly outputs: unknown[] = [];
@@ -171,6 +166,10 @@ export class ScriptRun {
         throw new RunEnd('failed', '그 컴퓨터에서 확인하지 않았어요 (자리에 없었어요)');
       if (error.code === 'out_of_scope' || error.code === 'no_grant' || error.code === 'no_hand')
         throw new RunEnd('failed', `권한이 없어요: ${error.message}`);
+      // l2_turns 0 (hub_look · hub_act): Moda가 화면을 보며 직접 끌고 가는 짧은 스크립트라 묻지 않고 바로 끝낸다.
+      // 물은 채로 두면 허브가 그 스크립트에 묶여 Moda의 다음 hub_look이 줄에 선다
+      if (this.script.limits.l2_turns === 0)
+        throw new RunEnd('failed', `${error.code}: ${error.message}`);
       await this.escalate(i, error.message);
     }
   }
@@ -180,17 +179,19 @@ export class ScriptRun {
     if (this.dryRun) return this.rehearse(step);
     const tries = this.script.limits.retries + 1;
     let failed = `${step.hand}.${step.verb} 뒤 기대(${JSON.stringify(step.expect)})가 맞지 않아요`;
+    let code: StepFail['code'] = 'expect';
     for (let t = 0; t < tries; t++) {
       try {
         await this.act(step, t > 0);
       } catch (error) {
-        if (!(error instanceof StepFail) || !ScriptRun.RETRY.has(error.code)) throw error;
+        if (!(error instanceof StepFail) || !RETRY.has(error.code)) throw error;
         failed = `${step.hand}.${step.verb}: ${error.code} ${error.message}`;
+        code = error.code;
         continue;
       }
       if (!step.expect || (await this.matches(step.expect))) return;
     }
-    if (!this.deps.l2.ready) throw new StepFail('expect', failed);
+    if (!this.deps.l2.ready || this.script.limits.l2_turns === 0) throw new StepFail(code, failed);
     await this.intent(i, failed, step.expect);
   }
 
@@ -226,7 +227,7 @@ export class ScriptRun {
           await this.act(s);
         } catch (error) {
           // 다시 해 볼 만한 손의 실패는 L2에게 알려 다음 턴에 고치게 한다
-          if (!(error instanceof StepFail) || !ScriptRun.RETRY.has(error.code)) throw error;
+          if (!(error instanceof StepFail) || !RETRY.has(error.code)) throw error;
           tried.push(`→ 실패 ${error.code}: ${error.message.slice(0, 200)}`);
           break;
         }
@@ -273,6 +274,7 @@ export class ScriptRun {
         scriptId: this.id,
         allows: (to, mode = 'read', hand = step.hand) =>
           this.deps.permits().deny(this.script.scope, hand, to, mode) === null,
+        site: (url) => Permits.siteIn(this.script.scope, url),
         ask: (what) => ask(what.slice(0, 200)),
       });
       this.live();

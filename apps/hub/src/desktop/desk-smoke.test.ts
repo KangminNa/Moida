@@ -18,6 +18,7 @@ function ctx(asked: string[]): VerbContext {
   return {
     signal: new AbortController().signal,
     scriptId: 'smoke',
+    site: () => true,
     allows: () => true,
     ask: async (summary) => {
       asked.push(summary);

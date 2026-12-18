@@ -37,6 +37,7 @@ function setup(client: TransferClient | null) {
   const ctx: VerbContext = {
     scriptId: 'script-1',
     signal: new AbortController().signal,
+    site: () => true,
     allows: (t, m = 'read', hand = 'files') => permits.deny(scope, hand, t, m) === null,
     ask: async () => false,
   };

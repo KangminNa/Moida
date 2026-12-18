@@ -183,7 +183,9 @@ export function ModaThread({
             <ChatThreadPanel
               key={current}
               id={current}
-              prepare={prepare}
+              prepare={
+                prepare && ((body, fresh) => (fresh ? prepare(body) : Promise.resolve(body)))
+              }
               onGone={() => (key ? pickProject(key) : pickNew())}
               chips={chips}
             />

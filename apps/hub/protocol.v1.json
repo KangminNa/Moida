@@ -296,6 +296,7 @@
   },
   "$defs": {
     "hand": {
+      "$comment": "browser는 옛 값이다 (H4f 2026-12-18): 브라우저도 desktop 손으로 다루고, 허브는 browser 단계에 no_hand로 답한다",
       "enum": ["browser", "files", "shell", "desktop"]
     },
     "l2": {
@@ -679,8 +680,8 @@
           "grants": [
             {
               "id": "0193e000-0000-7000-8000-0000000000bb",
-              "hand": "browser",
-              "target": "mail.google.com",
+              "hand": "desktop",
+              "target": "chrome",
               "mode": "read",
               "localOff": false,
               "createdAt": "2026-12-17T09:00:00.000Z"
@@ -701,21 +702,19 @@
           "script": {
             "goal": "받은 편지 읽기",
             "scope": {
-              "hands": ["browser"],
+              "hands": ["desktop"],
               "sites": ["mail.google.com"],
-              "apps": [],
+              "apps": ["chrome"],
               "folders": []
             },
             "steps": [
               {
                 "kind": "exact",
-                "hand": "browser",
+                "hand": "desktop",
                 "verb": "open",
                 "args": {
+                  "app": "chrome",
                   "url": "https://mail.google.com"
-                },
-                "expect": {
-                  "url": "mail.google.com"
                 }
               },
               {

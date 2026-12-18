@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { ActingLock } from './acting-lock';
-import { type Confirm, type HandDriver, Hands, NO_CONFIRM } from './hands';
+import { type Confirm, type HandDriver, HandError, Hands, NO_CONFIRM } from './hands';
 import { type L2, type L2Answer, NO_L2 } from './l2';
 import { type Grant, Permits } from './permits';
 import type { ScriptSpec, StepSpec } from './script';
@@ -35,6 +35,15 @@ class FakeBrowser implements HandDriver {
         this.ran.push(`click ${a.ref}`);
         if (a.go) this.url = String(a.go);
         return undefined;
+      },
+    },
+    find: {
+      mode: 'read' as const,
+      target: () => 'https://mail.example.com',
+      confirm: () => false,
+      run: async () => {
+        this.ran.push('find');
+        throw new HandError('not_found', '찾지 못했어요: 보내기');
       },
     },
     send: {
@@ -84,6 +93,7 @@ function setup(
     seconds?: number;
     lock?: ActingLock;
     id?: string;
+    l2Turns?: number;
   } = {},
 ) {
   const browser = new FakeBrowser();
@@ -92,7 +102,7 @@ function setup(
     goal: '메일 읽기',
     scope: { hands: ['browser'], sites: ['mail.example.com'] },
     steps,
-    limits: { seconds: opts.seconds ?? 10, retries: 1, l2_turns: 3 },
+    limits: { seconds: opts.seconds ?? 10, retries: 1, l2_turns: opts.l2Turns ?? 3 },
   };
   const permits = new Permits(false, opts.grants ?? [write('example.com')]);
   const run = new ScriptRun(opts.id ?? 's1', script, opts.dryRun ?? false, {
@@ -166,6 +176,22 @@ test('다시 해도 아니면 L2가 풀고, L2도 없으면 Moda에게 묻는다
   ]);
   assert.equal(await done, 'done');
   assert.equal(b.browser.url, 'https://mail.example.com/x');
+});
+
+test('l2_turns 0(hub_look · hub_act)이면 L2 · Moda에게 묻지 않고 손의 실패 code로 바로 끝난다', async () => {
+  const l2 = new FakeL2([]);
+  const { run, browser, events, end } = setup(
+    [{ kind: 'exact', hand: 'browser', verb: 'find', args: {} }],
+    { l2, l2Turns: 0 },
+  );
+  assert.equal(await run.run(), 'failed');
+  assert.deepEqual(browser.ran, ['find', 'find']);
+  assert.equal(l2.asked.length, 0);
+  assert.equal(
+    events.some((e) => e.kind === 'escalate'),
+    false,
+  );
+  assert.match(String(end()?.data.summary), /^not_found: .*찾지 못했어요: 보내기/);
 });
 
 test('intent 단계는 L2가 명령을 내고 core가 권한을 본다', async () => {

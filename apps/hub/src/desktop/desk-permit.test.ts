@@ -54,17 +54,12 @@ test('macOS 앱 이름 · 막는 앱 · cmd 지우기 조합', () => {
   assert.equal(DeskPolicy.app('Notes.app'), 'Notes');
   assert.equal(DeskPolicy.app('Microsoft Word'), 'Microsoft Word');
   assert.equal(DeskPolicy.app('/Applications/Notes.app'), null);
-  for (const app of [
-    'Terminal',
-    'iTerm2',
-    'Google Chrome',
-    'Safari',
-    'System Settings',
-    'Keychain Access',
-    'Moida Hub',
-  ])
+  for (const app of ['Terminal', 'iTerm2', 'System Settings', 'Keychain Access', 'Moida Hub'])
     assert.equal(DeskPolicy.blocked(app), true, app);
   assert.equal(DeskPolicy.blocked('notes'), false);
+  // 브라우저는 막지 않는다 (H4f)
+  for (const app of ['Google Chrome', 'Safari'])
+    assert.deepEqual([DeskPolicy.blocked(app), DeskPolicy.browser(app)], [false, true], app);
   assert.equal(DeskPolicy.riskyKey('cmd+backspace'), true);
   assert.equal(DeskPolicy.riskyKey('cmd+delete'), true);
   assert.equal(DeskPolicy.riskyKey('cmd+s'), false);

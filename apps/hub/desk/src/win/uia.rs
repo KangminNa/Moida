@@ -11,6 +11,7 @@ use serde_json::{json, Value};
 use windows::core::{Interface, BSTR};
 use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
+use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::*;
 
 use super::press::{click, invoke, scroll, show, tap};
@@ -97,6 +98,25 @@ impl Uia {
         self.refs = walk.refs;
         self.window = Some(hwnd);
         Ok(json!({ "nodes": nodes, "cut": cut }))
+    }
+
+    /** 브라우저 창의 지금 주소: 첫 문서 요소(Document)의 값. Chrome · Edge · Firefox가 문서의 값으로 주소를 낸다.
+     * http · https가 아니면(새 탭 · 설정 화면) null (H4f) */
+    pub fn url(&self, hwnd: HWND) -> DeskResult {
+        let url = unsafe {
+            let root = self.auto.ElementFromHandle(hwnd).map_err(fail)?;
+            let doc = VARIANT::from(UIA_DocumentControlTypeId.0);
+            let cond = self
+                .auto
+                .CreatePropertyCondition(UIA_ControlTypePropertyId, &doc)
+                .map_err(fail)?;
+            root.FindFirst(TreeScope_Descendants, &cond)
+                .ok()
+                .and_then(|el| el.GetCurrentPropertyValue(UIA_ValueValuePropertyId).ok())
+                .and_then(|v| BSTR::try_from(&v).ok())
+                .map(|b| b.to_string())
+        };
+        Ok(json!({ "url": url.filter(|u| proto::web_url(u)) }))
     }
 
     /** 지금 키보드가 가 있는 칸이 비밀 칸인가 (글을 치기 직전에 본다, 원칙 8) */
