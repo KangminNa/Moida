@@ -150,7 +150,7 @@ export function WorkPanel({ initial }: { initial: WorkTabs }) {
   const waiting = approvals.data?.approvals.length ?? 0;
 
   return (
-    <div className="work" data-view={view} data-side={side ? 'open' : 'closed'}>
+    <div className="work-screen" data-view={view} data-side={side ? 'open' : 'closed'}>
       <WorkRail
         chats={list}
         hubs={hubList}

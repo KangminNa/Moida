@@ -1,7 +1,7 @@
 /* 작업 화면 (C2 2026-12-18, 다시 그리기 같은 날, 콘솔 첫 화면): 세션 줄 · 열린 세션 · 컴퓨터 세 칸.
    독은 창 왼쪽 막대라 아래를 비우지 않는다 (폰만 --dock-room). 색 · 모서리 · 그림자는 globals.css의 토큰만 */
 
-.work {
+.work-screen {
   display: grid;
   grid-template-columns: 264px minmax(0, 1fr) 300px;
   height: 100%;
@@ -11,11 +11,11 @@
 }
 
 /* ⌘J: 오른쪽 컴퓨터 칸 접기 */
-.work[data-side="closed"] {
+.work-screen[data-side="closed"] {
   grid-template-columns: 264px minmax(0, 1fr);
 }
 
-.work[data-side="closed"] .work-pc {
+.work-screen[data-side="closed"] .work-pc {
   display: none;
 }
 
@@ -102,7 +102,7 @@
 }
 
 /* 단계 줄: 터미널처럼 ● 도구 · 결과 한 줄씩 (pi · Claude Code처럼, 다시 그리기 2026-12-18) */
-.work .chat-process {
+.work-screen .chat-process {
   padding: 0 0 0 12px;
   border: 0;
   border-left: 2px solid var(--line);
@@ -111,25 +111,25 @@
   font-size: 0.75rem;
 }
 
-.work .chat-process summary {
+.work-screen .chat-process summary {
   min-height: 28px;
 }
 
-.work .chat-process ol {
+.work-screen .chat-process ol {
   gap: 3px;
 }
 
-.work .chat-process li::before {
+.work-screen .chat-process li::before {
   content: "●";
   margin-right: 6px;
   color: var(--accent);
 }
 
-.work .chat-process li {
+.work-screen .chat-process li {
   display: block;
 }
 
-.work .chat-event {
+.work-screen .chat-event {
   font-family: var(--mono);
   font-size: 0.75rem;
 }
@@ -373,8 +373,8 @@
 
 /* 넓지 않으면 컴퓨터 칸을 접고, 폰은 한 칸씩 (아래 바꾸기) */
 @media (max-width: 1100px) {
-  .work,
-  .work[data-side="closed"] {
+  .work-screen,
+  .work-screen[data-side="closed"] {
     grid-template-columns: 240px minmax(0, 1fr);
   }
 
@@ -384,8 +384,8 @@
 }
 
 @media (max-width: 720px) {
-  .work,
-  .work[data-side="closed"] {
+  .work-screen,
+  .work-screen[data-side="closed"] {
     grid-template-columns: minmax(0, 1fr);
     padding-bottom: calc(var(--dock-room) + 44px);
   }
@@ -400,9 +400,9 @@
     display: none;
   }
 
-  .work[data-view="rail"] .work-rail,
-  .work[data-view="main"] .work-main,
-  .work[data-view="pc"] .work-pc {
+  .work-screen[data-view="rail"] .work-rail,
+  .work-screen[data-view="main"] .work-main,
+  .work-screen[data-view="pc"] .work-pc {
     display: flex;
   }
 
