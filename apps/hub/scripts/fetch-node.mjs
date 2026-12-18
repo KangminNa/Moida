@@ -49,7 +49,13 @@ try {
   const file = join(work, `${name}.${ext}`);
   writeFileSync(file, archive);
   const inside = win ? `${name}/node.exe` : `${name}/bin/node`;
-  execFileSync('tar', [win ? '-xf' : '-xzf', file, '-C', work, inside], { stdio: 'inherit' });
+  // Windows에서는 OS의 bsdtar(zip을 푼다)를 쓴다. Git Bash의 GNU tar는 zip을 못 풀고 "C:"를 원격 호스트로 읽는다
+  // (hub-v0.1.0 릴리스에서 실패, 2026-12-18)
+  const tar =
+    process.platform === 'win32'
+      ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
+      : 'tar';
+  execFileSync(tar, [win ? '-xf' : '-xzf', file, '-C', work, inside], { stdio: 'inherit' });
   const out = join(dirname(fileURLToPath(import.meta.url)), '..', 'tauri', 'binaries');
   mkdirSync(out, { recursive: true });
   const target = join(out, `moida-hub-node-${triple}${win ? '.exe' : ''}`);
