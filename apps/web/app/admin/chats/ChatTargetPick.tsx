@@ -33,7 +33,7 @@ export function ChatTargetPick({
   return (
     <>
       <select
-        className="input small"
+        className="pick"
         aria-label="일할 컴퓨터"
         title="화면 · 브라우저 · 파일 일을 할 곳"
         value={chat.targetHubId ?? 'server'}

@@ -4,9 +4,9 @@ import { Tick } from '../_ui/Tick';
 import { APPROVALS_HREF, DOCK, HOME_HREF, SETTINGS_SECTION } from './menu';
 import { NotificationBell } from './NotificationBell';
 
-// 독 (2026-11-16 떠 있는 화면, 2026-12-05 B2 아래로): 데스크톱은 화면 아래 가운데에 가로로 떠 있는 반투명 층이고
-// 자리를 차지하지 않는다 (창이 화면 끝까지, 서버 브라우저 화면 위에서는 작게 줄고 옅어진다). 폰은 아래에 붙은 막대.
-// 화면들(Moda · 프로젝트 · 승인 · 브라우저, 콘솔 U4 2026-12-07), 끝 묶음은 알림 · 설정 (폰에서는 위쪽 줄 오른쪽).
+// 독 (2026-11-16 떠 있는 화면, 2026-12-05 B2 아래로, 2026-12-18 왼쪽 막대): 데스크톱은 창 왼쪽의 세로 막대(아이콘 + 작은 이름)라
+// 입력 칸 · 대화를 가리지 않는다. 폰은 아래에 붙은 막대.
+// 화면들(대화 · 프로젝트 · 승인 · 파일 · 브라우저 · 컴퓨터), 끝 묶음은 알림 · 설정 (데스크톱은 막대 아래, 폰은 위쪽 줄 오른쪽).
 // Moda 칸의 아이콘은 Moda 얼굴(O.D)이라 폰의 아래 막대에도 보인다. 사이트 로고를 정했으면 왼쪽 끝에 로고.
 // 서버 브라우저는 K1에 독에서 뺐다가 U2(2026-12-06)에 옆 칸 단추로, U4에 다시 화면 칸이 됐다 (화면 + 오른쪽 Moda 칸).
 // 뉴스레터 · 내 작업 공간 전환은 2026-12-05에, 뉴스레터는 2026-12-06에 없앴다.
@@ -37,6 +37,7 @@ export function ConsoleDock({
           key={s.key}
           className="dock-item"
           href={s.href}
+          title={s.name}
           aria-current={here === s.key ? 'page' : undefined}
         >
           {s.href === HOME_HREF ? <ModaFace size={24} /> : <Icon name={s.icon} />}

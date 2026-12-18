@@ -11,6 +11,15 @@ export type WorkSlash =
   | { cmd: 'stop' }
   | { cmd: 'pause' };
 
+/** 입력 칸에 / 를 치면 뜨는 목록 (다시 그리기 2026-12-18): 명령 · 하는 일 */
+export const WORK_SLASH: readonly { cmd: string; label: string }[] = [
+  { cmd: 'new', label: '새 세션 (뒤에 글이면 그 글로 시작)' },
+  { cmd: 'pc', label: '일할 컴퓨터 바꾸기 (이름)' },
+  { cmd: 'model', label: '모델 등급 fast · normal · best' },
+  { cmd: 'stop', label: '지금 일 멈추기' },
+  { cmd: 'pause', label: 'Moda 잠깐 멈춤 · 다시' },
+];
+
 /** 빗금 명령 하나를 읽는다. 명령이 아니면 null */
 export function readSlash(message: string): WorkSlash | null {
   const m = /^\/([a-z]+)(?:\s+([\s\S]*))?$/.exec(message.trim());

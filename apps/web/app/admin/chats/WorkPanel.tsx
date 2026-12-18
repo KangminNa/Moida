@@ -11,13 +11,24 @@ import { ChatNewPanel } from './ChatNewPanel';
 import { ChatThreadPanel } from './ChatThreadPanel';
 import { WorkComputer } from './WorkComputer';
 import { WorkPalette } from './WorkPalette';
-import { computerName, railOrder, WorkRail } from './WorkRail';
+import { computerName, WorkRail } from './WorkRail';
 import { useWorkCommands } from './work-commands';
-import { pickComputer, readSlash } from './work-slash';
+import { type RailBy, railOrder } from './work-rail';
+import { pickComputer, readSlash, WORK_SLASH } from './work-slash';
 import { besideOf, closeTab, openTab, stepIn, type WorkTabs, writeTabs } from './work-tabs';
 import '../hubs/hubs.css';
 import './console-home.css';
 import './work.css';
+
+/** 입력 칸 아래에 늘 보이는 키 (다시 그리기 2026-12-18) */
+const KEYS: readonly (readonly [string, string])[] = [
+  ['⌘K', '세션'],
+  ['⌥N', '새 세션'],
+  ['⌥↑↓', '오가기'],
+  ['⌘\\', '나란히'],
+  ['⌘J', '컴퓨터 칸'],
+  ['/', '명령'],
+];
 
 /** 폰에서 한 번에 보이는 칸 */
 type View = 'rail' | 'main' | 'pc';
@@ -32,12 +43,15 @@ export function WorkPanel({ initial }: { initial: WorkTabs }) {
   const [tabs, setTabs] = useState(initial);
   const [palette, setPalette] = useState(false);
   const [view, setView] = useState<View>(initial.at ? 'main' : 'rail');
+  /** 세션 줄을 묶는 기준 · 오른쪽 컴퓨터 칸을 펼쳤는가 (⌘J) */
+  const [by, setBy] = useState<RailBy>('state');
+  const [side, setSide] = useState(true);
   /** 새 세션의 컴퓨터 ("server"나 허브 id) */
   const [newTarget, setNewTarget] = useState('server');
   const starting = useAction();
   const hubList = hubs.data?.hubs ?? [];
   const list = chats.data?.chats ?? null;
-  const order = railOrder(list ?? []).map((c) => c.id);
+  const order = railOrder(list ?? [], by, hubList).map((c) => c.id);
   const current = list?.find((c) => c.id === tabs.at) ?? null;
   const beside = besideOf(tabs);
 
@@ -100,6 +114,9 @@ export function WorkPanel({ initial }: { initial: WorkTabs }) {
       } else if (mod && e.key === '\\') {
         e.preventDefault();
         setTabs((t) => ({ ...t, split: !t.split }));
+      } else if (mod && e.key.toLowerCase() === 'j') {
+        e.preventDefault();
+        setSide((v) => !v);
       }
     }
     window.addEventListener('keydown', keys);
@@ -133,12 +150,14 @@ export function WorkPanel({ initial }: { initial: WorkTabs }) {
   const waiting = approvals.data?.approvals.length ?? 0;
 
   return (
-    <div className="work" data-view={view}>
+    <div className="work" data-view={view} data-side={side ? 'open' : 'closed'}>
       <WorkRail
         chats={list}
         hubs={hubList}
         at={tabs.at}
         open={tabs.open}
+        by={by}
+        onBy={setBy}
         onPick={pick}
         onNew={() => fresh('', current?.targetHubId ?? newTarget)}
       />
@@ -198,6 +217,7 @@ export function WorkPanel({ initial }: { initial: WorkTabs }) {
                   <ChatThreadPanel
                     id={id}
                     onGone={() => setTabs((t) => closeTab(t, id))}
+                    slash={WORK_SLASH}
                     prepare={commands.prepareFor(
                       id,
                       list?.find((c) => c.id === id)?.targetHubId ?? 'server',
@@ -215,6 +235,7 @@ export function WorkPanel({ initial }: { initial: WorkTabs }) {
               <ChatNewPanel
                 bare
                 target={newTarget}
+                slash={WORK_SLASH.filter((c) => c.cmd === 'new' || c.cmd === 'pc')}
                 placeholder="무엇을 할까요? (Enter로 시작)"
                 prepare={prepareNew}
                 onStarted={pick}
@@ -222,6 +243,13 @@ export function WorkPanel({ initial }: { initial: WorkTabs }) {
             </div>
           )}
         </div>
+        <p className="work-keys" aria-label="키">
+          {KEYS.map(([k, what]) => (
+            <span key={k}>
+              <kbd>{k}</kbd> {what}
+            </span>
+          ))}
+        </p>
       </main>
       <WorkComputer chat={current} hubs={hubList} reload={hubs.reload} />
       <nav className="work-switch" aria-label="칸 바꾸기">
