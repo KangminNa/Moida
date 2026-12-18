@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { Actor, AgentActor, BaseQuery, NotFound, RuleViolation } from '../../platform';
+import {
+  type Actor,
+  AgentActor,
+  BaseQuery,
+  type ChatTarget,
+  NotFound,
+  RuleViolation,
+} from '../../platform';
 import { chats } from '../task.schema';
 import { ChatHistory, type ChatTurnRow } from './chat-history.policy';
 import type { ChatReadInput } from './chat-read.input';
@@ -36,6 +43,16 @@ export class ChatReadQuery extends BaseQuery {
       created_at: row.created_at,
     }));
     return new ChatReadView(chat, turns, to < chat.turns ? to + 1 : null);
+  }
+
+  /** 작업 토큰의 일이 속한 대화와 그 대화가 고른 컴퓨터 (T3, platform ChatTargets). 대화의 일이 아니면 null */
+  async targetOf(actor: Actor): Promise<ChatTarget | null> {
+    if (!(actor instanceof AgentActor)) return null;
+    const agent = AgentActor.require(actor);
+    const chatId = await this.chatOfTask(agent.spaceId, agent.taskId);
+    if (chatId === null) return null;
+    const chat = await this.row(chats, { space_id: agent.spaceId, id: chatId });
+    return chat ? { chatId, hubId: chat.target_hub_id ?? null } : null;
   }
 
   /** 일의 맨 위 작업이 가리키는 대화 (대화의 일이 아니면 null) */

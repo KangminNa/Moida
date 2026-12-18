@@ -1,4 +1,4 @@
-import { RuleViolation } from '../../platform';
+import { type ChatTarget, RuleViolation } from '../../platform';
 import { HubGrant } from '../grant/hub-grant';
 import type { GrantRow, HubRow } from '../hub.tables';
 import type { ScriptPlanInput } from './script-plan.input';
@@ -28,6 +28,24 @@ export class ScriptGate {
   static readonly BUSY_MAX = 5;
   /** 허브가 서버의 빠른 모델을 쓴다고 알린 이름 (T2 2026-12-18): 서버 러너가 물으러 와야 준비된 것 */
   static readonly SERVER_L2 = 'server';
+
+  /**
+   * 맡길 허브 (T3 2026-12-18, docs/허브.md 5b장). 대화가 컴퓨터를 골랐으면 hub_id를 비워도 그 컴퓨터, 다른 컴퓨터는 other_hub.
+   * 대화가 이 서버거나 대화의 일이 아니면 hub_id를 적어야 한다 (no_hub)
+   */
+  static pick(asked: string | null, chat: ChatTarget | null): string {
+    const chosen = chat?.hubId ?? null;
+    if (chosen !== null && asked !== null && asked !== chosen)
+      throw new RuleViolation(
+        '이 대화는 관리자가 고른 컴퓨터에서만 해요. hub_id를 비우거나 그 컴퓨터로 적어요',
+      ).because('other_hub');
+    const hubId = asked ?? chosen;
+    if (hubId === null)
+      throw new RuleViolation(
+        '이 대화는 이 서버에서 해요. 컴퓨터에 맡기려면 hub_list로 고른 hub_id를 적어요',
+      ).because('no_hub');
+    return hubId;
+  }
 
   static check(
     rows: HubGateRows,

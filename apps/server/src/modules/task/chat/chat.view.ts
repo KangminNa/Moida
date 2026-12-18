@@ -122,6 +122,8 @@ export class ChatView {
       /** 대화의 모델 · 생각 강도 (2026-11-15 B). null이면 상대 에이전트의 설정 */
       model: r.model ?? null,
       effort: r.effort ?? null,
+      /** 일할 컴퓨터 (T3 2026-12-18): 허브 id. null이면 이 서버 */
+      targetHubId: r.target_hub_id ?? null,
       /** 멈춤 기준 (L3): all 판단마다 · confirm 확인 필요 판단만 · end 끝에서만 */
       stopMode: r.stop_mode,
       /** 고정한 때 (Moida 2 S6). null이면 고정하지 않은 대화 */

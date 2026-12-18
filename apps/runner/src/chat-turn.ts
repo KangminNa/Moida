@@ -28,6 +28,8 @@ export class ChatTurn {
     private readonly team: readonly (readonly [string, string, string])[] = [],
     /** 이미 정해진 이번 회차의 받을 것 (레시피 · 다시 맡긴 회차, payload.chat.deliver). 없으면 대표가 정한다 (O-3) */
     readonly deliver: string | null = null,
+    /** 관리자가 고른 일할 컴퓨터 (payload.chat.targetHubId, T3 2026-12-18). 이 서버면 null */
+    readonly targetHubId: string | null = null,
   ) {}
 
   /** 대화의 회차가 아니면 null. updates: next_jobs의 chat_updates (없을 수 있다) */
@@ -48,6 +50,7 @@ export class ChatTurn {
         (u) => [u.text('kind'), u.text('agent'), u.text('text')] as const,
       ),
       chat.text('deliver') || null,
+      chat.text('targetHubId') || null,
     );
   }
 
@@ -70,6 +73,7 @@ export class ChatTurn {
       const lines = this.team.map(([kind, agent, text]) => `- [${kind}] ${agent || '-'}: ${text}`);
       parts.push(prompts.fill('chat-team', { lines: lines.join('\n') }));
     }
+    if (this.targetHubId) parts.push(prompts.fill('chat-hub', { hub: this.targetHubId }));
     return parts.join('\n\n');
   }
 }

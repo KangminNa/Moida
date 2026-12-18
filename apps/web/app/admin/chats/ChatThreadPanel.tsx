@@ -26,6 +26,7 @@ import { ChatHead } from './ChatHead';
 import { ChatMore } from './ChatMore';
 import { ChatPauseButton } from './ChatPauseButton';
 import { ChatRuntimeForm } from './ChatRuntimeForm';
+import { ChatTargetPick } from './ChatTargetPick';
 import { ChatTeamPanel } from './ChatTeamPanel';
 import { ChatTurns } from './ChatTurns';
 import { useFollowBottom } from './chat-scroll';
@@ -237,6 +238,7 @@ export function ChatThreadPanel({
             </button>
           )}
           <ChatPauseButton detail={d} onChanged={detail.reload} />
+          <ChatTargetPick chat={d.chat} onChanged={detail.reload} />
           <ChatBudget percent={d.usage.budget} />
           <ChatMore>
             {d.usage.tokens > 0 && (

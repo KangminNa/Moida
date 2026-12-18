@@ -208,6 +208,7 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
             ...(fix ? { fix: true, ...(fixBy ? { fixBy } : {}) } : {}),
             ...(note ? { note } : {}),
             ...(deliver ? { deliver } : {}),
+            ...(this.row.target_hub_id ? { targetHubId: this.row.target_hub_id } : {}),
           },
           ...refs.payload,
           ...(extra.plan ? { plan: extra.plan } : {}),
@@ -216,6 +217,12 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
       },
       now,
     );
+  }
+
+  /** 일할 컴퓨터 (T3 2026-12-18): null이면 이 서버. 허브가 있는지는 hub_run이 본다 (모듈 사이라 여기서 묻지 않는다) */
+  aimAt(hubId: string | null, now: Date): void {
+    this.put('target_hub_id', hubId);
+    this.touch(now);
   }
 
   /**

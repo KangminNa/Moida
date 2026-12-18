@@ -585,6 +585,35 @@ describe('대화 입력창 (2026-11-15 B): 참조 · 모델', () => {
       }),
     );
   });
+
+  test('대화의 대상 컴퓨터 (T3): 허브 id를 고르고 "server"로 되돌린다, 다른 글자는 400, 방문자는 403', async () => {
+    const chat = ok(await open('맥에서 할 일'), 201);
+    const hubId = randomUUID();
+    const aimed = ok(
+      await api.request('PATCH', `/api/chats/${chat.id}`, owner, {
+        version: chat.version,
+        target: hubId,
+      }),
+    );
+    assert.equal(aimed.targetHubId, hubId);
+    const bad = await api.request('PATCH', `/api/chats/${chat.id}`, owner, {
+      version: aimed.version,
+      target: 'my-mac',
+    });
+    assert.equal(bad.status, 400, bad.text);
+    const back = ok(
+      await api.request('PATCH', `/api/chats/${chat.id}`, owner, {
+        version: aimed.version,
+        target: 'server',
+      }),
+    );
+    assert.equal(back.targetHubId, null);
+    const visitor = await api.request('PATCH', `/api/chats/${chat.id}`, TestUser.visitor, {
+      version: back.version,
+      target: hubId,
+    });
+    assert.equal(visitor.status, 403);
+  });
 });
 
 describe('내 컴퓨터의 AI 도구가 서버 팀에 맡기기 (MCP ask_agent · agent_updates, 기기 권한 delegate)', () => {

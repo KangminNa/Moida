@@ -21,6 +21,7 @@ import { SecretRotation } from './base/secret-rotation';
 import { SensitivePolicy } from './base/sensitive-policy';
 import { SocketGate } from './base/socket-gate';
 import { CapabilityRegistry } from './capability/capability-registry';
+import { ChatTargets } from './directory/chat-targets';
 import { Credentials } from './directory/credentials';
 import { ProjectRepos } from './directory/project-repos';
 import { FailedEvent } from './failed-event/failed-event';
@@ -83,6 +84,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     PluginSources,
     Credentials,
     ProjectRepos,
+    ChatTargets,
     Database,
     BlobStore,
     BlobSweepJob,
@@ -160,6 +162,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     PluginSources,
     Credentials,
     ProjectRepos,
+    ChatTargets,
     ArchiveQuery,
     ArchiveRestoreService,
     LibraryQuery,

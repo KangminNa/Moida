@@ -8,10 +8,10 @@ import { ScriptPlanInput, ScriptSteps } from './script-plan.input';
 /** 기다리는 시간의 한도 (초). 더 길면 pending으로 돌려주고 hub_status로 다시 본다 */
 const WAIT_MAX = 120;
 
-/** hub_run { hub_id, request_id, script, dry_run?, wait_seconds? } */
+/** hub_run { hub_id?, request_id, script, dry_run?, wait_seconds? }: hub_id를 비우면 대화가 고른 컴퓨터 (T3) */
 export class HubRunInput extends BaseRequest {
   private constructor(
-    readonly hubId: string,
+    readonly hubId: string | null,
     readonly requestId: string,
     readonly plan: ScriptPlanInput,
     readonly dryRun: boolean,
@@ -25,7 +25,7 @@ export class HubRunInput extends BaseRequest {
       raw,
       (f) =>
         new HubRunInput(
-          f.uuid('hub_id'),
+          f.optionalText('hub_id', 36) === null ? null : f.uuid('hub_id'),
           f.requestId('request_id'),
           ScriptPlanInput.parse(f.nested('script')),
           f.optionalBoolean('dry_run'),

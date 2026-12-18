@@ -64,7 +64,7 @@ export class HubRunTool extends BaseTool {
       dry_run: { type: 'boolean' },
       wait_seconds: WAIT,
     },
-    required: ['hub_id', 'request_id', 'script'],
+    required: ['request_id', 'script'],
   };
 
   constructor(private readonly service: ScriptService) {
