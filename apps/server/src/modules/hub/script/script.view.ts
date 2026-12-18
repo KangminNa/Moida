@@ -1,7 +1,8 @@
 import type { ScriptEventRow, ScriptRow } from '../hub.tables';
 
 // 스크립트의 읽기 모양 (Moda의 hub_run · hub_status, 관리자 화면). 웹이 `import type`으로 가져온다.
-// result는 표가 아니라 서버 메모리의 끝 결과다 (10분, 화면 · 파일 내용일 수 있어 DB에 쓰지 않는다)
+// result는 표가 아니라 서버 메모리의 끝 결과다 (10분, 화면 · 파일 내용일 수 있어 DB에 쓰지 않는다).
+// 끝 결과의 그림(outputs[].image, H4e)은 글에서 빼 "[그림 n]"으로 두고 MCP 그림으로 붙인다 (images)
 
 /** 스크립트 하나 */
 export class ScriptView {
@@ -32,8 +33,31 @@ export class ScriptView {
       createdAt: r.created_at.toISOString(),
       startedAt: r.started_at?.toISOString() ?? null,
       endedAt: r.ended_at?.toISOString() ?? null,
-      result: this.result,
+      result: ScriptView.pictures(this.result).text,
     };
+  }
+
+  /** 끝 결과의 그림 (MCP가 글 뒤에 image로 붙인다) */
+  images(): { data: string; mimeType: string }[] {
+    return ScriptView.pictures(this.result).images;
+  }
+
+  /** outputs[]의 { type: 'image/…', image: base64 }를 그림으로 떼어 낸다 */
+  private static pictures(result: unknown): {
+    text: unknown;
+    images: { data: string; mimeType: string }[];
+  } {
+    const images: { data: string; mimeType: string }[] = [];
+    const outputs = (result as { outputs?: unknown } | null)?.outputs;
+    if (!Array.isArray(outputs)) return { text: result, images };
+    const text = outputs.map((o) => {
+      const out = o as Record<string, unknown> | null;
+      if (typeof out?.image !== 'string' || typeof out.type !== 'string') return o;
+      if (!out.type.startsWith('image/')) return o;
+      images.push({ data: out.image, mimeType: out.type });
+      return { ...out, image: `[그림 ${images.length}]` };
+    });
+    return { text: { ...(result as object), outputs: text }, images };
   }
 }
 

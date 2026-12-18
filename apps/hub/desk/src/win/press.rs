@@ -45,6 +45,30 @@ pub(super) unsafe fn click(el: &IUIAutomationElement) -> DeskResult {
     Ok(json!({ "cursor": { "x": p.x, "y": p.y } }))
 }
 
+/** 보이는 손 (H4e): 요소 가운데로 커서를 미끄러뜨리기만 한다 (글 · 고르기 앞) */
+pub(super) unsafe fn show(el: &IUIAutomationElement, ms: i64) -> DeskResult {
+    let p = center(el)?;
+    input::glide(p.x, p.y, ms);
+    Ok(json!({ "cursor": { "x": p.x, "y": p.y } }))
+}
+
+/** 보이는 손 (H4e): 미끄러져 가서 그 자리가 이 요소의 것이면 진짜로 누르고, 가려졌거나 자리가 없으면 패턴으로 누른다 */
+pub(super) unsafe fn tap(el: &IUIAutomationElement, ms: i64) -> DeskResult {
+    let Ok(p) = center(el) else {
+        return invoke(el);
+    };
+    input::glide(p.x, p.y, ms);
+    if uncovered(el, p).is_ok() {
+        input::click()?;
+        return Ok(json!({ "cursor": { "x": p.x, "y": p.y }, "clicked": true }));
+    }
+    let mut out = invoke(el)?;
+    let mut now = POINT::default();
+    let _ = GetCursorPos(&mut now);
+    out["cursor"] = json!({ "x": now.x, "y": now.y });
+    Ok(out)
+}
+
 /** 굴리기: 스크롤 패턴이 있으면 그것으로, 없으면 그 요소 위에서 휠 */
 pub(super) unsafe fn scroll(el: &IUIAutomationElement, dy: i64) -> DeskResult {
     let scrollable = pattern::<IUIAutomationScrollPattern>(el, UIA_ScrollPatternId)

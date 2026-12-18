@@ -1,6 +1,6 @@
 // Moida 허브 앱 껍데기 (H1b, docs/허브.md 8h장).
 // 하는 일: 트레이 O.D · 창 하나(app/) · core(함께 실은 Node + core/src/main.js) 띄우기 · 둘 사이 줄 나르기,
-// 그리고 작업 중 표시(테두리 + 알약, T4)와 콘솔 창(서버의 웹 콘솔, T4).
+// 그리고 작업 중 표시(테두리 + 알약, T4) · 커서 고리(H4e)와 콘솔 창(서버의 웹 콘솔, T4).
 // 판단은 core와 서버에 있다. 여기서 읽는 JSON 칸은 type(confirm · login이면 창을 띄움, run이면 작업 중 표시)과 status의 web뿐이다.
 // 웹뷰는 hub_send(core에 한 줄) · hub_open(http(s) 주소 열기) · hub_console(콘솔 창)만 부른다. 프로그램 실행 · 파일 · 셸 권한은 웹뷰에 없다.
 // 콘솔 창은 서버의 페이지라 어느 capability에도 넣지 않는다: 그 페이지는 위 명령도 부르지 못한다.
@@ -36,6 +36,8 @@ struct Core {
     quitting: AtomicBool,
     /** 작업 중 표시가 떠 있나 (run이 올 때마다 다시 놓지 않게) */
     acting: AtomicBool,
+    /** 커서 고리가 커서를 따라가는 중인가 (따라가는 스레드는 하나만) */
+    following: AtomicBool,
 }
 
 impl Core {
@@ -128,6 +130,10 @@ fn spawn(app: &AppHandle) -> Result<Child, String> {
 
 /** 작업 중 알약의 크기 (논리 픽셀, tauri.conf.json과 같게) */
 const PILL_W: f64 = 340.0;
+/** 커서 고리 창(280x56)에서 고리 가운데의 자리 (점) */
+const RING_AT: f64 = 28.0;
+/** 커서 고리가 자리를 다시 잡는 사이 */
+const RING_TICK: Duration = Duration::from_millis(16);
 const PILL_TOP: f64 = 14.0;
 
 /** 작업 중 표시 (T4): Moda의 스크립트가 도는 동안 화면 가장자리 테두리 + 위 가운데 알약. 화면 찍기에는 안 찍힌다(contentProtected) */
@@ -144,11 +150,17 @@ fn acting(app: &AppHandle, core: &Core, on: bool) {
             "Moida 허브"
         }));
     }
+    let ring = app.get_webview_window("ring");
     if !on {
-        for w in [border, pill].into_iter().flatten() {
+        for w in [border, pill, ring].into_iter().flatten() {
             let _ = w.hide();
         }
         return;
+    }
+    if let Some(ring) = ring {
+        let _ = ring.set_ignore_cursor_events(true);
+        let _ = ring.show();
+        follow(app.clone(), ring);
     }
     let Some(border) = border else { return };
     if let Ok(Some(m)) = border.primary_monitor() {
@@ -166,6 +178,27 @@ fn acting(app: &AppHandle, core: &Core, on: bool) {
     if let Some(pill) = pill {
         let _ = pill.show();
     }
+}
+
+/** 커서 고리 (H4e): Moda가 일하는 동안 커서를 따라다니며 지금 단계를 보여 준다. 마우스는 지나가고, 화면 찍기에 안 찍힌다 */
+fn follow(app: AppHandle, ring: tauri::WebviewWindow) {
+    let core = app.state::<Arc<Core>>().inner().clone();
+    if core.following.swap(true, Ordering::SeqCst) {
+        return;
+    }
+    thread::spawn(move || {
+        while core.acting.load(Ordering::SeqCst) {
+            if let Ok(at) = app.cursor_position() {
+                let off = RING_AT * ring.scale_factor().unwrap_or(1.0);
+                let _ = ring.set_position(PhysicalPosition::new(
+                    (at.x - off).round() as i32,
+                    (at.y - off).round() as i32,
+                ));
+            }
+            thread::sleep(RING_TICK);
+        }
+        core.following.store(false, Ordering::SeqCst);
+    });
 }
 
 /** 콘솔 창 (T4): 서버의 웹 콘솔(이 컴퓨터 화면)을 앱 안의 창으로. 로그인은 그 창의 쿠키로 따로 */

@@ -13,7 +13,7 @@ use windows::Win32::Foundation::HWND;
 use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::UI::Accessibility::*;
 
-use super::press::{click, invoke, scroll};
+use super::press::{click, invoke, scroll, show, tap};
 use super::walk::Walk;
 use super::window;
 use crate::proto::{self, DeskError, DeskResult};
@@ -168,6 +168,8 @@ impl Uia {
                 }
                 "choose" => self.choose(&el, proto::text(args, "value")?),
                 "click" => click(&el),
+                "show" => show(&el, proto::number(args, "ms", 450)),
+                "tap" => tap(&el, proto::number(args, "ms", 450)),
                 "scroll" => scroll(&el, proto::number(args, "value", 600)),
                 _ => Err(DeskError::new(
                     "error",

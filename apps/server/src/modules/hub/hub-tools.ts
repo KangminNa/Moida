@@ -11,6 +11,7 @@ import { HubListTool } from './computer/hub-list.tool';
 import texts from './hub.tools.ko.json';
 import { HubL2AnswerTool, HubL2TakeTool } from './l2/hub-l2.tool';
 import { HubReplyTool, HubRunTool, HubStatusTool, HubStopTool } from './script/script.tool';
+import { HubActTool, HubLookTool } from './script/script-look.tool';
 import { HubFileKeepTool, HubFileOfferTool, HubFileTool } from './transfer/hub-transfer.tool';
 
 // hub가 여는 MCP 도구 목록 (H1). 새 도구는 여기에만 더한다 (mcp 모듈은 모으기만 한다)
@@ -33,6 +34,8 @@ export class HubTools {
     HubCommandSaveTool,
     HubCommandTakeTool,
     HubCommandTidyAnswerTool,
+    HubLookTool,
+    HubActTool,
   ];
 
   readonly tools: readonly BaseTool[];
@@ -55,6 +58,8 @@ export class HubTools {
     commandSave: HubCommandSaveTool,
     commandTake: HubCommandTakeTool,
     commandTidy: HubCommandTidyAnswerTool,
+    look: HubLookTool,
+    act: HubActTool,
   ) {
     this.tools = [
       list,
@@ -72,6 +77,8 @@ export class HubTools {
       commandSave,
       commandTake,
       commandTidy,
+      look,
+      act,
     ];
   }
 }

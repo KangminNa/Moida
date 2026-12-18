@@ -165,3 +165,28 @@ pub(super) fn scroll(el: &CFType, dy: i64) -> DeskResult {
     let now = input::cursor();
     Ok(json!({ "cursor": { "x": now.x.round() as i64, "y": now.y.round() as i64 } }))
 }
+
+/** 보이는 손 (H4e): 요소 가운데로 커서를 미끄러뜨리기만 한다 (글 · 고르기 앞) */
+pub(super) fn show(el: &CFType, ms: i64) -> DeskResult {
+    let at = frame(el)
+        .ok_or_else(|| DeskError::new("not_found", "요소의 자리를 모르겠어요"))?
+        .center();
+    input::glide(at, ms)?;
+    Ok(json!({ "cursor": { "x": at.x.round() as i64, "y": at.y.round() as i64 } }))
+}
+
+/** 보이는 손 (H4e): 미끄러져 가서 그 자리가 이 요소의 것이면 진짜로 누르고, 가려졌거나 자리가 없으면 AX 동작으로 누른다 */
+pub(super) fn tap(el: &CFType, ms: i64) -> DeskResult {
+    let Some(at) = frame(el).map(|f| f.center()) else {
+        return invoke(el);
+    };
+    input::glide(at, ms)?;
+    let cursor = json!({ "x": at.x.round() as i64, "y": at.y.round() as i64 });
+    if guard::uncovered(el, at).is_ok() {
+        input::click(at)?;
+        return Ok(json!({ "cursor": cursor, "clicked": true }));
+    }
+    let mut out = invoke(el)?;
+    out["cursor"] = cursor;
+    Ok(out)
+}

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "ring",
+  "description": "커서 고리(H4e)가 쓰는 것: core 소식 듣기만 (지금 단계 이름). 아무것도 보내지 않는다",
+  "windows": ["ring"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

@@ -47,7 +47,10 @@ fn grab(window: u32, fit: Option<CGSize>) -> Result<(Vec<u8>, u32, u32), DeskErr
             "화면 기록 권한이 없어요. 허브 앱에서 권한을 켜 주세요",
         ));
     }
-    let png = screencapture(window)?;
+    let png = screencapture(
+        &["-o".into(), "-l".into(), window.to_string()],
+        &window.to_string(),
+    )?;
     let (pixels, w, h) = decode(&png, fit)?;
     if picture::blank(&pixels) {
         return Err(DeskError::new(
@@ -58,16 +61,16 @@ fn grab(window: u32, fit: Option<CGSize>) -> Result<(Vec<u8>, u32, u32), DeskErr
     Ok((pixels, w, h))
 }
 
-/** 나만 읽는 임시 폴더에 찍고 읽은 뒤 지운다 */
-fn screencapture(window: u32) -> Result<Vec<u8>, DeskError> {
+/** 나만 읽는 임시 폴더에 찍고 읽은 뒤 지운다. how: 창(-o -l id) · 화면(-D n) */
+pub(super) fn screencapture(how: &[String], name: &str) -> Result<Vec<u8>, DeskError> {
     let dir = std::env::temp_dir().join(format!("moida-desk-{}", std::process::id()));
     let _ = std::fs::DirBuilder::new().mode(0o700).create(&dir);
     let _ = std::fs::set_permissions(&dir, std::fs::Permissions::from_mode(0o700));
-    let file: PathBuf = dir.join(format!("{window}.png"));
+    let file: PathBuf = dir.join(format!("{name}.png"));
     let _ = std::fs::remove_file(&file);
     let mut child = std::process::Command::new("/usr/sbin/screencapture")
-        .args(["-x", "-o", "-t", "png", "-l"])
-        .arg(window.to_string())
+        .args(["-x", "-t", "png"])
+        .args(how)
         .arg(&file)
         .spawn()
         .map_err(|e| DeskError::new("error", format!("screencapture를 띄우지 못했어요: {e}")))?;
@@ -98,7 +101,7 @@ fn screencapture(window: u32) -> Result<Vec<u8>, DeskError> {
 }
 
 /** PNG → BGRA (ImageIO · 비트맵 문맥). fit(창의 점 크기)보다 훨씬 크게 찍혔으면 그 크기로 줄여 그린다 */
-fn decode(png: &[u8], fit: Option<CGSize>) -> Result<(Vec<u8>, u32, u32), DeskError> {
+pub(super) fn decode(png: &[u8], fit: Option<CGSize>) -> Result<(Vec<u8>, u32, u32), DeskError> {
     let fail = || DeskError::new("error", "창 그림을 읽지 못했어요");
     let data = CFData::from_buffer(png);
     unsafe {

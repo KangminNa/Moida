@@ -8,6 +8,7 @@ mod ffi;
 mod guard;
 mod input;
 mod press;
+mod screen;
 mod tree;
 
 use std::collections::HashMap;
@@ -115,13 +116,22 @@ impl MacDesk {
         out
     }
 
+    /** 창들 (앞에서 뒤로). 다른 Space · 내려 둔 창도 나오고 here(지금 Space에 떠 있나) · rect가 붙는다 (H4e) */
     fn windows(&mut self, app: Option<&str>) -> Vec<Value> {
-        let all = self.list(false);
-        let front = all.first().map(|w| w.number);
+        let here: Vec<u32> = self.list(false).iter().map(|w| w.number).collect();
+        let front = here.first().copied();
         let want = app.map(str::to_lowercase);
+        let max = if app.is_some() { 50 } else { 80 };
+        let mut all = self.list(true);
+        // 지금 Space의 창을 앞에 (CGWindowList의 차례는 앞에서 뒤로)
+        all.sort_by_key(|w| {
+            here.iter()
+                .position(|n| *n == w.number)
+                .unwrap_or(usize::MAX)
+        });
         all.into_iter()
             .filter(|w| want.as_deref().is_none_or(|a| a == w.app))
-            .take(50)
+            .take(max)
             .map(|w| {
                 // 화면 기록 권한이 없으면 창 제목이 비어 온다: 손쉬운 사용으로 읽는다
                 let title = if w.title.is_empty() {
@@ -129,12 +139,21 @@ impl MacDesk {
                 } else {
                     w.title.clone()
                 };
+                let on = here.contains(&w.number);
                 json!({
                     "window": w.number.to_string(),
                     "app": w.app,
                     "title": proto::cut(&title, 200),
                     "front": Some(w.number) == front,
                     "bundle": w.bundle,
+                    "here": on,
+                    "desktop": if on { Some(1) } else { None },
+                    "rect": {
+                        "x": w.bounds.origin.x.round() as i64,
+                        "y": w.bounds.origin.y.round() as i64,
+                        "w": w.bounds.size.width.round() as i64,
+                        "h": w.bounds.size.height.round() as i64,
+                    },
                 })
             })
             .collect()
@@ -173,6 +192,9 @@ impl MacDesk {
     /** 앱을 앞으로 하고 그 창을 올린다. 읽어 보아 앞에 왔는지 돌려준다 */
     fn focus(&mut self, w: &Win) -> DeskResult {
         ax::trusted()?;
+        if !self.list(false).iter().any(|f| f.number == w.number) {
+            screen::reach(w);
+        }
         self.ax.raise(w);
         std::thread::sleep(std::time::Duration::from_millis(150));
         let front = self.list(false).first().map(|f| f.number) == Some(w.number);
@@ -194,6 +216,20 @@ impl Desk for MacDesk {
                 self.focus(&w)
             }
             "launch" => launch(proto::text(args, "app")?),
+            "desktops" => Ok(json!({
+                "desktops": [{ "n": 1, "name": "지금 Space", "current": true }],
+                "current": 1,
+                "numbered": false,
+            })),
+            "desktop_go" => screen::space_go(args),
+            "monitors" => Ok(json!({ "monitors": screen::monitors_json() })),
+            "screen" => {
+                let on = self.list(false);
+                screen::screen(args, &on)
+            }
+            "apps" => Ok(
+                json!({ "apps": screen::apps_json(args.get("q").and_then(Value::as_str).unwrap_or("")) }),
+            ),
             "tree" => {
                 let w = self.window(args)?;
                 let max = proto::number(args, "max", 400).clamp(1, 2000) as usize;
@@ -295,7 +331,22 @@ fn launch(app: &str) -> DeskResult {
         .output()
         .map(|o| o.status.success())
         .unwrap_or(false);
-    if !ok {
+    if ok {
+        return Ok(json!({}));
+    }
+    // 실행 파일 이름이 묶음 이름과 다른 앱 (H4e): 설치된 앱에서 찾아 그 묶음을 연다
+    let want = app.to_lowercase();
+    let found = screen::installed()
+        .into_iter()
+        .find(|a| a.app == want || a.name.to_lowercase() == want);
+    let opened = found.is_some_and(|a| {
+        std::process::Command::new("/usr/bin/open")
+            .arg(&a.path)
+            .output()
+            .map(|o| o.status.success())
+            .unwrap_or(false)
+    });
+    if !opened {
         return Err(DeskError::new(
             "not_found",
             format!("{app}를 띄우지 못했어요"),
