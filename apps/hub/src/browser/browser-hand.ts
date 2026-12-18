@@ -31,6 +31,8 @@ export class BrowserHand implements HandDriver {
   readonly verbs: Readonly<Record<string, Verb>>;
   private readonly tree = new BrowserTree();
   private lastGlance = '';
+  /** 이번 스크립트에서 일하는 탭을 앞으로 가져왔는가 (스크립트마다 한 번) */
+  private fronted = false;
 
   constructor(
     private readonly session: BrowserSession,
@@ -218,6 +220,7 @@ export class BrowserHand implements HandDriver {
   settle(): void {
     this.session.release();
     this.lastGlance = '';
+    this.fronted = false;
   }
 
   /** 범위를 지키며 지금 탭에서. Playwright의 시간 초과는 timeout으로 */
@@ -226,7 +229,15 @@ export class BrowserHand implements HandDriver {
       .guarded(
         (host) => ctx.allows(host),
         ctx.signal,
-        async () => work(await this.session.page()),
+        async () => {
+          const page = await this.session.page();
+          if (!this.fronted) {
+            // 사람이 보는 창이 일하는 탭을 따라오게. 스크립트의 첫 동작에서 한 번만
+            this.fronted = true;
+            await page.bringToFront().catch(() => undefined);
+          }
+          return work(page);
+        },
       )
       .catch((error: Error) => {
         if (error instanceof HandError || ctx.signal.aborted) throw error;
