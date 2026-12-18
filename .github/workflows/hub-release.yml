@@ -5,6 +5,8 @@ name: 허브 앱 릴리스
 on:
   push:
     tags: ['hub-v*']
+  # 태그 없이 손으로 돌리면 설치 파일만 만들어 Actions 결과물(artifact)로 남기고 릴리스는 만들지 않는다 (태그 전에 확인)
+  workflow_dispatch:
 
 permissions:
   contents: write
@@ -32,6 +34,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - name: 태그와 판이 같은지
+        if: github.ref_type == 'tag'
         run: |
           tag="${GITHUB_REF_NAME#hub-v}"
           pkg=$(node -p "require('./apps/hub/package.json').version")
@@ -87,10 +90,23 @@ jobs:
           projectPath: apps/hub
           tauriScript: pnpm tauri
           args: --target ${{ matrix.target }}
-          tagName: ${{ github.ref_name }}
+          tagName: ${{ github.ref_type == 'tag' && github.ref_name || '' }}
           releaseName: Moida 허브 ${{ github.ref_name }}
           releaseBody: |
             Moida 허브 앱. 설치한 뒤 트레이의 O.D를 눌러 서버 주소로 로그인한다.
             서명하지 않은 판이면: macOS는 앱을 우클릭 → 열기, Windows는 "추가 정보" → "실행".
           releaseDraft: true
           prerelease: false
+      - name: 설치 파일 남기기 (태그 없이 돌릴 때)
+        if: github.ref_type != 'tag'
+        uses: actions/upload-artifact@v4
+        with:
+          name: moida-hub-${{ matrix.target }}
+          path: |
+            apps/hub/tauri/target/${{ matrix.target }}/release/bundle/**/*.exe
+            apps/hub/tauri/target/${{ matrix.target }}/release/bundle/**/*.msi
+            apps/hub/tauri/target/${{ matrix.target }}/release/bundle/**/*.dmg
+            apps/hub/tauri/target/${{ matrix.target }}/release/bundle/**/*.deb
+            apps/hub/tauri/target/${{ matrix.target }}/release/bundle/**/*.AppImage
+          if-no-files-found: error
+          retention-days: 7
