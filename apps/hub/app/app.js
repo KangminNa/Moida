@@ -13,6 +13,7 @@ const ICONS = {
   desktop: '<rect x="3.5" y="4.5" width="17" height="11.5" rx="2"/><path d="M9 19.5h6M12 16v3.5"/>',
   out: '<path d="M13.5 4.5h6v6M19.5 4.5l-8 8M17.5 13.5v4a2 2 0 0 1-2 2h-9a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h4"/>',
   check: '<path d="M5.5 12.5l4 4 9-9"/>',
+  chat: '<path d="M5 5.5h14a1.5 1.5 0 0 1 1.5 1.5v8.5a1.5 1.5 0 0 1-1.5 1.5H10l-4.5 3.5V17H5a1.5 1.5 0 0 1-1.5-1.5V7A1.5 1.5 0 0 1 5 5.5z"/>',
   x: '<path d="M7 7l10 10M17 7L7 17"/>',
   pause: '<path d="M9 6.5v11M15 6.5v11"/>',
   stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
@@ -34,6 +35,8 @@ const state = {
   /** 오래 도는 명령 · 되돌릴 사본 (H3b) */
   procs: [],
   undos: [],
+  /** 이 컴퓨터의 세션 (T6): {tools, recent, busy, last} */
+  sessions: null,
   /** macOS의 OS 권한 (H4b): {accessibility, events, screen} */
   osPerm: null,
   confirms: new Map(),
@@ -128,6 +131,7 @@ function take(line) {
   if (msg.type === 'procs') state.procs = Array.isArray(msg.items) ? msg.items : [];
   if (msg.type === 'undos') state.undos = Array.isArray(msg.items) ? msg.items : [];
   if (msg.type === 'osPerm') state.osPerm = msg;
+  if (msg.type === 'sessions') state.sessions = msg;
   render();
 }
 
@@ -608,10 +612,93 @@ function undosView() {
   ];
 }
 
+/** 이 컴퓨터의 Claude Code · Codex 세션 (T6). 가져오기는 사람이 누를 때만 */
+function sessionsView() {
+  const s = state.sessions;
+  const mb = (n) => `${(n / 1_048_576).toFixed(1)}MB`;
+  const time = (at) => {
+    const d = new Date(at);
+    return Number.isNaN(d.getTime()) ? '' : `${d.getMonth() + 1}/${d.getDate()}`;
+  };
+  const tools = (s?.tools ?? []).map((t) =>
+    h(
+      'div',
+      { class: 'gl' },
+      h('div', { class: 'ico' }, icon('chat', 16)),
+      h(
+        'div',
+        { class: 'w' },
+        h('div', null, t.label),
+        h('div', null, t.files ? `${t.files}개 · ${mb(t.bytes)}` : '세션 없음'),
+      ),
+      h('span', { class: t.due ? 'chip' : 'chip r' }, t.due ? `새로 ${t.due}` : '모두 보냄'),
+    ),
+  );
+  const recent = (s?.recent ?? []).map((r) =>
+    h(
+      'div',
+      { class: 'gl' },
+      h(
+        'div',
+        { class: 'w' },
+        h('div', null, r.name),
+        h(
+          'div',
+          null,
+          `${r.tool === 'codex' ? 'Codex' : 'Claude Code'} · ${time(r.at)} · ${mb(r.bytes)}`,
+        ),
+      ),
+      h('span', { class: r.sent ? 'chip r' : 'chip' }, r.sent ? '보냄' : '새로'),
+    ),
+  );
+  const due = (s?.tools ?? []).reduce((n, t) => n + t.due, 0);
+  const last = s?.last;
+  const note = s?.busy
+    ? `가져오는 중 ${s.busy.done}/${s.busy.total}`
+    : last?.stopped
+      ? `멈춤: ${last.stopped}`
+      : last
+        ? `새로 ${last.sent} · 그대로 ${last.same}${last.failed ? ` · 실패 ${last.failed}` : ''}`
+        : '내용은 서버로만 가고 이 앱에는 남지 않아요';
+  return [
+    h(
+      'div',
+      { class: 'body' },
+      h(
+        'div',
+        { class: 'card grants' },
+        tools.length ? tools : h('div', { class: 'empty' }, '찾는 중'),
+      ),
+      recent.length > 0 && h('div', { class: 'lab' }, '최근 세션'),
+      recent.length > 0 && h('div', { class: 'card grants' }, recent),
+      h('div', { class: 'hint' }, icon('lock', 14), note),
+    ),
+    h(
+      'div',
+      { class: 'ft' },
+      h(
+        'button',
+        { class: 'btn soft', type: 'button', onclick: () => send({ type: 'sessionsScan' }) },
+        '다시 찾기',
+      ),
+      h(
+        'button',
+        {
+          class: 'btn accent',
+          type: 'button',
+          disabled: !due || Boolean(s?.busy),
+          onclick: () => send({ type: 'sessionsImport' }),
+        },
+        s?.busy ? '가져오는 중' : due ? `서버로 가져오기 (${due})` : '모두 보냄',
+      ),
+    ),
+  ];
+}
+
 function render() {
   const app = document.getElementById('app');
   const confirm = [...state.confirms.values()][0] ?? null;
-  const tabs = ['지금', '권한', '되돌리기'];
+  const tabs = ['지금', '세션', '권한', '되돌리기'];
   state.tick = null;
   const kids = [header(confirm)];
   const out = (state.login && state.login.state !== 'done') || state.status?.refused === 'login';
@@ -641,7 +728,13 @@ function render() {
       ),
     );
     kids.push(
-      ...(state.tab === '권한' ? grantsView() : state.tab === '되돌리기' ? undosView() : nowView()),
+      ...(state.tab === '권한'
+        ? grantsView()
+        : state.tab === '되돌리기'
+          ? undosView()
+          : state.tab === '세션'
+            ? sessionsView()
+            : nowView()),
     );
   }
   app.replaceChildren(...kids);

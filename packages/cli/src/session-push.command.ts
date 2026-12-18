@@ -1,13 +1,12 @@
 import { homedir, hostname } from 'node:os';
 import { join } from 'node:path';
+import { PushedFiles, SessionUploader, UploadFailed } from '@moida/transcript';
 import { DeviceKind, type DeviceLogin } from './device-login';
 import { DeviceState } from './device-setup';
 import { MoidaHome } from './moida-home';
 import { DeviceGone, MoidaMcp } from './moida-mcp';
 import { MoidaSite } from './moida-site';
-import { PushedFiles } from './pushed-files';
 import { type SessionFile, SessionFiles } from './session-files';
-import { SessionUploader, UploadFailed } from './session-uploader';
 import { CliError, type Terminal } from './terminal';
 
 /** 세션 기기의 상태 (moida status) */
