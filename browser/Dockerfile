@@ -15,16 +15,20 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # 화면 · 관리 · 한글: Xvfb(가상 화면) · supervisor(죽으면 다시 띄움) · python3(조종 중계 · 상태 검사) · 시간대 · 한국어 로케일 · 글꼴
 RUN apt-get update \
   && apt-get install -y --no-install-recommends \
-       ca-certificates curl gnupg xvfb supervisor python3 tzdata locales \
+       ca-certificates xvfb supervisor python3 tzdata locales \
        fonts-noto-cjk fonts-noto-color-emoji fonts-liberation \
   && sed -i 's/^# *ko_KR.UTF-8/ko_KR.UTF-8/' /etc/locale.gen && locale-gen \
   && ln -sf /usr/share/zoneinfo/Asia/Seoul /etc/localtime && echo Asia/Seoul > /etc/timezone \
   && rm -rf /var/lib/apt/lists/*
 
-# Google Chrome: Google의 공식 apt 저장소 (서명 키로 확인). 이 기계의 아키텍처(amd64 · arm64) 판을 받는다
-RUN curl -fsSL https://dl.google.com/linux/linux_signing_key.pub \
-     | gpg --dearmor -o /usr/share/keyrings/google-chrome.gpg \
-  && echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/google-chrome.gpg] https://dl.google.com/linux/chrome/deb/ stable main" \
+# Google Chrome: Google의 공식 apt 저장소. 이 기계의 아키텍처(amd64 · arm64) 판을 받는다.
+# 서명 키는 저장소 파일(browser/google-chrome-signing-key.pub, 2026-12-18)이고 apt가 signed-by로 Release 서명을 확인한다.
+# 그래서 저장소 주소가 http여도 바꿔치기한 패키지는 깔리지 않는다 (Debian 기본 저장소와 같은 방식). 회사망처럼 https 내려받기가
+# 막히거나 가로채이는 곳에서도 빌드되게 키를 내려받지 않고, 주소도 http로 둔다.
+# 주 키 지문 EB4C 1BFD 4F04 2F6D DDCC EC91 7721 F63B D38B 4796. Google은 서명 부키를 해마다 더하므로(이 파일의 마지막 부키는 2029-03까지)
+# 빌드가 "NO_PUBKEY"로 깨지면 https://dl.google.com/linux/linux_signing_key.pub 를 다시 받아 이 파일을 바꾼다
+COPY browser/google-chrome-signing-key.pub /usr/share/keyrings/google-chrome.asc
+RUN echo "deb [arch=$(dpkg --print-architecture) signed-by=/usr/share/keyrings/google-chrome.asc] http://dl.google.com/linux/chrome/deb/ stable main" \
      > /etc/apt/sources.list.d/google-chrome.list \
   && apt-get update \
   && apt-get install -y --no-install-recommends google-chrome-stable \
