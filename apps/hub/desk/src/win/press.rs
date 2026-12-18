@@ -45,11 +45,16 @@ pub(super) unsafe fn click(el: &IUIAutomationElement) -> DeskResult {
     Ok(json!({ "cursor": { "x": p.x, "y": p.y } }))
 }
 
-/** 보이는 손 (H4e): 요소 가운데로 커서를 미끄러뜨리기만 한다 (글 · 고르기 앞) */
+/** 보이는 손 (H4e): 요소 가운데로 커서를 미끄러뜨리기만 한다 (글 · 고르기 · 누르기 앞).
+ * 누를 곳 표시(H4g)를 그리게 요소의 상자(물리 px)도 돌려준다 */
 pub(super) unsafe fn show(el: &IUIAutomationElement, ms: i64) -> DeskResult {
     let p = center(el)?;
+    let r = el.CurrentBoundingRectangle().map_err(fail)?;
     input::glide(p.x, p.y, ms);
-    Ok(json!({ "cursor": { "x": p.x, "y": p.y } }))
+    Ok(json!({
+        "cursor": { "x": p.x, "y": p.y },
+        "box": { "x": r.left, "y": r.top, "w": r.right - r.left, "h": r.bottom - r.top, "unit": "px" }
+    }))
 }
 
 /** 보이는 손 (H4e): 미끄러져 가서 그 자리가 이 요소의 것이면 진짜로 누르고, 가려졌거나 자리가 없으면 패턴으로 누른다 */

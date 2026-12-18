@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "mark",
+  "description": "누를 곳 표시(H4g)가 쓰는 것: core 소식 듣기만 (요소 이름표). 아무것도 보내지 않는다",
+  "windows": ["mark"],
+  "permissions": ["core:event:allow-listen", "core:event:allow-unlisten"]
+}

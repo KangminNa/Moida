@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HandError, type VerbContext } from '../hands';
+import type { DeskMark } from './desk-aim';
 import { type DeskClient, DeskProcess } from './desk-client';
 import { DeskPolicy } from './desk-policy';
 import { DeskTree } from './desk-tree';
@@ -18,6 +19,8 @@ class FakeDesk implements DeskClient {
   launched = false;
   /** set 뒤에 손가락이 다시 읽어 주는 값 (null이면 주지 않는다) */
   setReads: string | null = null;
+  /** show가 돌려주는 요소 테두리 (H4g, null이면 주지 않는다) */
+  box: Record<string, unknown> | null = null;
   /** act를 받은 뒤에 일어나는 일 (화면이 바뀜 · 창이 닫힘) */
   onAct: (() => void) | null = null;
   onKeys: (() => void) | null = null;
@@ -140,6 +143,7 @@ class FakeDesk implements DeskClient {
         return {};
       case 'act':
         this.onAct?.();
+        if (args.do === 'show' && this.box) return { cursor: this.cursor, box: this.box };
         return args.do === 'set' && this.setReads !== null ? { value: this.setReads } : {};
       case 'thumb':
         return { gray: Buffer.alloc(96 * 60, 10).toString('base64') };
@@ -180,13 +184,18 @@ const code = (error: unknown) => (error instanceof HandError ? error.code : Stri
 
 function setup() {
   const desk = new FakeDesk();
-  const hand = new DesktopHand(desk, async () => {});
+  const marks: DeskMark[] = [];
+  const hand = new DesktopHand(
+    desk,
+    async () => {},
+    (m) => marks.push(m),
+  );
   const run = (verb: string, args: Args = {}, c = ctx()) => {
     const v = hand.verbs[verb];
     assert.ok(v, verb);
     return v.run(args, c);
   };
-  return { desk, hand, run };
+  return { desk, hand, run, marks };
 }
 
 test('open: 있는 창을 앞으로, 없으면 띄워서 기다린다 · 대상은 앱 이름', async () => {
@@ -234,13 +243,14 @@ test('press: 이름으로 찾아 invoke, 위험한 이름은 묻고 거절이면
   const { desk, run } = setup();
   await run('open', { app: 'notepad' });
   await run('press', { role: 'button', name: '저장' });
-  assert.deepEqual(desk.did('act').at(-1), { ref: 'd3', do: 'tap', ms: 450 });
+  assert.deepEqual(desk.did('act').at(-1), { ref: 'd3', do: 'tap', ms: 0 });
 
   const asked: string[] = [];
   const error = await run('press', { text: '삭제' }, ctx(false, asked)).catch((e) => e);
   assert.equal(code(error), 'declined');
   assert.deepEqual(asked, ['"삭제" 누르기']);
-  assert.equal(desk.did('act').length, 1);
+  // 보이기(show) + 누르기(tap) 둘뿐: 거절한 누르기는 손대지 않는다
+  assert.equal(desk.did('act').length, 2);
   assert.equal(code(await run('press', { text: '닫기' }).catch((e) => e)), 'not_found');
 });
 
@@ -525,7 +535,7 @@ test('나무: 상태 · 안의 글로 이름 · id · 떠 있는 메뉴 · 다 �
   assert.equal(lines[13], '  - menuitem "새로 만들기" [ref=d13]');
   assert.match(lines.at(-1) ?? '', /다 읽지 못했어요/);
   await run('press', { role: 'listitem', name: '첫 줄' });
-  assert.deepEqual(desk.did('act').at(-1), { ref: 'd10', do: 'tap', ms: 450 });
+  assert.deepEqual(desk.did('act').at(-1), { ref: 'd10', do: 'tap', ms: 0 });
 });
 
 test('같은 요소: 하나뿐이면 역할 · 이름, 여럿이면 key까지 (H4d)', async () => {
@@ -722,4 +732,41 @@ test('브라우저도 데스크톱 손으로: open{url} · 쓰기 전 지금 사
   // sites가 비면 브라우저 전체
   const pressed = await run('press', { role: 'button', name: '저장' }, ctx(true, [], ['chrome']));
   assert.equal((pressed as { pressed?: string }).pressed, '저장');
+});
+
+test('누를 곳 표시: 미끄러진 뒤 테두리 · 이름표를 띄우고 누른 뒤 끈다 (H4g)', async () => {
+  const { desk, run, marks } = setup();
+  desk.box = { x: 10, y: 20, w: 80, h: 30, unit: 'px' };
+  await run('open', { app: 'notepad' });
+  await run('press', { role: 'button', name: '저장' });
+  assert.deepEqual(
+    desk.did('act').map((a) => a.do),
+    ['show', 'tap'],
+  );
+  assert.deepEqual(marks, [
+    { box: { x: 10, y: 20, w: 80, h: 30, unit: 'px' }, label: 'button "저장"' },
+    null,
+  ]);
+});
+
+test('누를 곳 표시: 멈춘 사이 사람이 마우스를 움직이면 누르지 않는다 (H4g)', async () => {
+  const { desk, run, marks } = setup();
+  desk.box = { x: 10, y: 20, w: 80, h: 30, unit: 'pt' };
+  await run('open', { app: 'notepad' });
+  let shown = false;
+  desk.onAct = () => {
+    shown = true;
+  };
+  const real = desk.call.bind(desk);
+  desk.call = async (op: string, args: Args) => {
+    if (op === 'cursor' && shown) return { x: 400, y: 400 };
+    return real(op, args);
+  };
+  const error = await run('press', { role: 'button', name: '저장' }).catch((e: Error) => e);
+  assert.equal(code(error), 'human_input');
+  assert.deepEqual(
+    desk.did('act').map((a) => a.do),
+    ['show'],
+  );
+  assert.equal(marks.at(-1), null);
 });

@@ -96,6 +96,48 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
 }
+/* 누를 곳 표시 (H4g): 위 26px 줄에 이름표, 그 아래가 요소 둘레 6px 여백의 테두리 (main.rs의 MARK_*와 같게) */
+.mark {
+  position: fixed;
+  inset: 0;
+}
+.mark .tag {
+  position: absolute;
+  left: 0;
+  top: 0;
+  max-width: 100%;
+  height: 22px;
+  padding: 0 8px;
+  border-radius: 6px;
+  background: var(--accent);
+  color: #fff;
+  font-size: 0.75rem;
+  font-weight: 600;
+  line-height: 22px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  box-sizing: border-box;
+}
+.mark .box {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 26px;
+  bottom: 0;
+  border: 3px solid var(--accent);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 18%, transparent);
+  box-sizing: border-box;
+  animation: land 0.25s ease-out;
+}
+@keyframes land {
+  from {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
 @keyframes pulse {
   50% {
     transform: scale(0.82);
@@ -103,7 +145,8 @@ body {
 }
 @media (prefers-reduced-motion: reduce) {
   .border,
-  .ring .dot {
+  .ring .dot,
+  .mark .box {
     animation: none;
   }
 }

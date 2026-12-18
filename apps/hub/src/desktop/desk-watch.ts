@@ -14,7 +14,7 @@ export interface DeskWindow {
 }
 
 /** 사람이 마우스를 움직였다고 보는 거리 (px) */
-const DEADBAND = 12;
+export const DEADBAND = 12;
 
 export class DeskWatch {
   private cursor: { x: number; y: number } | null = null;

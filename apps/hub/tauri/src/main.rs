@@ -10,7 +10,7 @@ use std::fs::{self, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
 use std::process::{Child, ChildStdin, Command, Stdio};
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::thread;
 use std::time::{Duration, Instant};
@@ -18,8 +18,8 @@ use std::time::{Duration, Instant};
 use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{
-    AppHandle, Emitter, Manager, PhysicalPosition, PhysicalSize, RunEvent, State, WebviewUrl,
-    WebviewWindowBuilder, WindowEvent,
+    AppHandle, Emitter, LogicalPosition, LogicalSize, Manager, PhysicalPosition, PhysicalSize,
+    RunEvent, State, WebviewUrl, WebviewWindowBuilder, WindowEvent,
 };
 use tauri_plugin_opener::OpenerExt;
 
@@ -38,6 +38,8 @@ struct Core {
     acting: AtomicBool,
     /** 커서 고리가 커서를 따라가는 중인가 (따라가는 스레드는 하나만) */
     following: AtomicBool,
+    /** 누를 곳 표시(H4g)의 차례. 새 표시가 오면 늘어, 옛 표시의 끄기 타이머가 새 것을 끄지 않게 한다 */
+    marks: AtomicU64,
 }
 
 impl Core {
@@ -135,6 +137,11 @@ const RING_AT: f64 = 28.0;
 /** 커서 고리가 자리를 다시 잡는 사이 */
 const RING_TICK: Duration = Duration::from_millis(16);
 const PILL_TOP: f64 = 14.0;
+/** 누를 곳 표시(H4g): 요소 둘레의 여백 · 위 이름표 줄의 높이 (논리 픽셀, acting.css와 같게) */
+const MARK_PAD: f64 = 6.0;
+const MARK_LABEL: f64 = 26.0;
+/** 누를 곳 표시가 저절로 꺼지는 때 (core가 끄기를 보내기 전에 멈췄을 때도) */
+const MARK_HOLD: Duration = Duration::from_millis(1500);
 
 /** 작업 중 표시 (T4): Moda의 스크립트가 도는 동안 화면 가장자리 테두리 + 위 가운데 알약. 화면 찍기에는 안 찍힌다(contentProtected) */
 fn acting(app: &AppHandle, core: &Core, on: bool) {
@@ -152,7 +159,8 @@ fn acting(app: &AppHandle, core: &Core, on: bool) {
     }
     let ring = app.get_webview_window("ring");
     if !on {
-        for w in [border, pill, ring].into_iter().flatten() {
+        let marker = app.get_webview_window("mark");
+        for w in [border, pill, ring, marker].into_iter().flatten() {
             let _ = w.hide();
         }
         return;
@@ -201,6 +209,59 @@ fn follow(app: AppHandle, ring: tauri::WebviewWindow) {
     });
 }
 
+/** 누를 곳 표시 (H4g): core가 준 요소 상자(Windows 물리 px, Mac 포인트)에 테두리와 이름표 창을 겹친다.
+ * 마우스는 지나가고 화면 찍기에 안 찍힌다. 이름표 글은 창이 그린다(textContent). 1.5초가 지나거나 markOff면 끈다 */
+fn mark(app: &AppHandle, core: &Core, v: &serde_json::Value) {
+    let Some(win) = app.get_webview_window("mark") else {
+        return;
+    };
+    let n = |k: &str| v.get("box").and_then(|b| b.get(k)).and_then(|x| x.as_f64());
+    let (Some(x), Some(y), Some(w), Some(h)) = (n("x"), n("y"), n("w"), n("h")) else {
+        return;
+    };
+    if w <= 0.0 || h <= 0.0 || w > 20000.0 || h > 20000.0 {
+        return;
+    }
+    let (left, top) = (MARK_PAD, MARK_PAD + MARK_LABEL);
+    let pt = v
+        .get("box")
+        .and_then(|b| b.get("unit"))
+        .and_then(|u| u.as_str())
+        == Some("pt");
+    if pt {
+        let _ = win.set_position(LogicalPosition::new(x - left, y - top));
+        let _ = win.set_size(LogicalSize::new(w + left * 2.0, h + top + MARK_PAD));
+    } else {
+        let s = win.scale_factor().unwrap_or(1.0);
+        let _ = win.set_position(PhysicalPosition::new(
+            (x - left * s).round() as i32,
+            (y - top * s).round() as i32,
+        ));
+        let _ = win.set_size(PhysicalSize::new(
+            (w + left * 2.0 * s).round() as u32,
+            (h + (top + MARK_PAD) * s).round() as u32,
+        ));
+    }
+    let _ = win.set_ignore_cursor_events(true);
+    let _ = win.show();
+    let turn = core.marks.fetch_add(1, Ordering::SeqCst) + 1;
+    let app = app.clone();
+    thread::spawn(move || {
+        thread::sleep(MARK_HOLD);
+        let core = app.state::<Arc<Core>>();
+        if core.marks.load(Ordering::SeqCst) == turn {
+            mark_off(&app, &core);
+        }
+    });
+}
+
+fn mark_off(app: &AppHandle, core: &Core) {
+    core.marks.fetch_add(1, Ordering::SeqCst);
+    if let Some(win) = app.get_webview_window("mark") {
+        let _ = win.hide();
+    }
+}
+
 /** 콘솔 창 (T4): 서버의 웹 콘솔(이 컴퓨터 화면)을 앱 안의 창으로. 로그인은 그 창의 쿠키로 따로 */
 fn console(app: &AppHandle, core: &Core) -> Result<(), String> {
     let url = core
@@ -236,6 +297,8 @@ fn on_line(app: &AppHandle, core: &Core, line: &str) {
         Some("confirm") => show(app),
         Some("login") if v.get("state").and_then(|s| s.as_str()) == Some("needed") => show(app),
         Some("run") => acting(app, core, v.get("run").is_some_and(|r| r.is_object())),
+        Some("mark") => mark(app, core, &v),
+        Some("markOff") => mark_off(app, core),
         Some("status") => {
             let web = v.get("web").and_then(|w| w.as_str()).filter(|w| is_web(w));
             *core.web.lock().unwrap() = web.map(str::to_string);

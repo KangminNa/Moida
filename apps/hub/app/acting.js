@@ -5,7 +5,20 @@ const root = document.getElementById('acting');
 const mode = location.hash.slice(1);
 let run = null;
 
+let label = '';
+
 function draw() {
+  if (mode === 'mark') {
+    // 누를 곳 표시 (H4g): 창 전체가 요소 둘레의 테두리, 위 줄에 요소 이름표
+    root.className = 'mark';
+    const tag = document.createElement('span');
+    tag.className = 'tag';
+    tag.textContent = label;
+    const box = document.createElement('span');
+    box.className = 'box';
+    root.replaceChildren(tag, box);
+    return;
+  }
   if (mode === 'ring') {
     // 커서 고리 (H4e): 고리 하나와 지금 단계 이름
     root.className = 'ring';
@@ -47,12 +60,18 @@ function send(msg) {
   window.__TAURI__?.core?.invoke('hub_send', { line: JSON.stringify(msg) });
 }
 
-if (mode === 'pill' || mode === 'ring') {
+if (mode === 'pill' || mode === 'ring' || mode === 'mark') {
   window.__TAURI__?.event?.listen('hub', (e) => {
     let msg;
     try {
       msg = JSON.parse(String(e.payload));
     } catch {
+      return;
+    }
+    if (mode === 'mark') {
+      if (msg.type !== 'mark') return;
+      label = typeof msg.label === 'string' ? msg.label.slice(0, 80) : '';
+      draw();
       return;
     }
     if (msg.type !== 'run') return;
