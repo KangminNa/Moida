@@ -83,6 +83,7 @@ export function WorkRail({
         <section key={g.key} className="work-group">
           <h2>
             {g.name} <small>{g.rows.length}</small>
+            {first && g.key === first && <span className="work-chip">이 컴퓨터</span>}
           </h2>
           <ul>
             {g.rows.map((c) => (
