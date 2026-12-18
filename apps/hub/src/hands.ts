@@ -142,6 +142,8 @@ export const DANGEROUS_NAME =
 
 export class Hands {
   private readonly drivers = new Map<Hand, HandDriver>();
+  /** 이번 스크립트에서 마지막으로 움직인 손. 앱 화면의 그림은 이 손의 것 */
+  private acting: Hand | null = null;
 
   constructor(drivers: readonly HandDriver[] = []) {
     for (const d of drivers) this.drivers.set(d.name, d);
@@ -156,8 +158,17 @@ export class Hands {
     return this.drivers.get(hand) ?? null;
   }
 
+  /** 동작 하나. 돌리면 그 손이 지금 움직이는 손이 된다 (thumb) */
   verb(hand: Hand, verb: string): Verb | null {
-    return this.drivers.get(hand)?.verbs[verb] ?? null;
+    const v = this.drivers.get(hand)?.verbs[verb];
+    if (!v) return null;
+    return {
+      ...v,
+      run: (args, ctx) => {
+        this.acting = hand;
+        return v.run(args, ctx);
+      },
+    };
   }
 
   /** L2에게 보일 쓸 수 있는 동작 목록 (손.동작) */
@@ -181,8 +192,11 @@ export class Hands {
     return false;
   }
 
-  /** 앱 화면에 보일 지금 화면: 그림을 낼 수 있는 첫 손 */
+  /** 앱 화면에 보일 지금 화면: 지금 움직이는 손의 그림. 그 손이 그림을 못 내면(파일 · 셸) 없음.
+   *  아직 움직인 손이 없으면 그림을 낼 수 있는 첫 손 */
   async thumb(): Promise<string | null> {
+    const acting = this.acting ? this.drivers.get(this.acting) : null;
+    if (acting) return (await acting.thumb?.().catch(() => null)) ?? null;
     for (const d of this.drivers.values()) {
       const image = await d.thumb?.().catch(() => null);
       if (image) return image;
@@ -192,6 +206,7 @@ export class Hands {
 
   /** 스크립트가 끝났다 */
   settle(): void {
+    this.acting = null;
     for (const d of this.drivers.values()) d.settle?.();
   }
 
