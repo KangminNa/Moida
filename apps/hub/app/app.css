@@ -542,3 +542,62 @@ button:focus-visible,
 .btn:disabled {
   opacity: 0.55;
 }
+/* 앱에서 맡기기 (T7) */
+.talk {
+  margin-top: 12px;
+}
+.talk-lines {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 10px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.talk-line {
+  font-size: 13px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  word-break: break-word;
+  color: var(--ink);
+}
+.talk-line.me {
+  align-self: flex-end;
+  max-width: 85%;
+  padding: 6px 10px;
+  border-radius: 12px;
+  background: var(--fill);
+}
+.talk-line.progress {
+  font-size: 12px;
+  color: var(--faint);
+}
+.talk-line.question {
+  font-weight: 600;
+}
+.talk-line.failed {
+  color: var(--danger);
+}
+.talk-in {
+  width: 100%;
+  margin-top: 8px;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--fill);
+  color: var(--ink);
+  font: inherit;
+  resize: none;
+}
+.talk-in:focus {
+  outline: 2px solid var(--accent);
+}
+.talk-ft {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 8px;
+}
+.talk-ft .btn {
+  white-space: nowrap;
+}

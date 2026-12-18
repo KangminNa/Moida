@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
+import type { TalkView } from './ask/hub-talk';
 import type { OsPerm } from './desktop/desk-permit';
 import type { UndoItem } from './files/file-undo';
 import type { Confirm, ConfirmAnswer, ConfirmQuestion } from './hands';
@@ -12,9 +13,10 @@ import type { ProcInfo } from './shell/shell-procs';
 // 배포판은 Tauri가 core를 옆 프로세스로 띄워 표준 입출력으로, 개발은 `preview`가 127.0.0.1의 작은 서버로 (AppPreview).
 //   core → 앱: status · grants · run · today · confirm · confirmDone · login{state, site, error} · procs{items} · undos{items} ·
 //             osPerm{accessibility, events, screen}(macOS, H4b) · sessions{tools, recent, busy, last}(T6) ·
-//             ready{browser, desktop, l2}(준비 카드, T4)
+//             ready{browser, desktop, l2}(준비 카드, T4) · talk{chatId, state, lines, error, message}(Moda에게 맡기기, T7)
 //   앱 → core: confirm{id, ok} · pause{paused} · grantOff{grantId} · stop{scriptId} · watch{open} · quit · login{site} · logout ·
-//             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · sessionsScan · sessionsImport(T6)
+//             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · sessionsScan · sessionsImport(T6) ·
+//             ask{text}(1000자까지) · askNew(T7)
 // 되돌리기(H3b)는 이 화면에서만: 서버 · 웹에는 길이 없다
 // 로그인(H1b): 열쇠가 없으면 core는 꺼지지 않고 login{state: 'needed'}로 기다린다. 앱이 login{site}를 보내면 브라우저로 승인받는다
 // 확인은 그 컴퓨터 화면에서 사람이 누른 것만 받는다. 답이 없으면 시간이 지나 막는다 (원칙 7)
@@ -39,6 +41,10 @@ export interface AppCommands {
   sessionsScan(): void;
   /** 아직 보내지 않은 세션을 서버로 가져오기 (사람이 누를 때만, T6) */
   sessionsImport(): void;
+  /** 입력창의 말을 Moda에게 (T7). 대화가 있으면 이어서 */
+  ask(text: string): void;
+  /** 새 대화로 시작 (T7) */
+  askNew(): void;
 }
 
 /** 이 컴퓨터의 준비 (T4): 브라우저를 찾았나 · 데스크톱 손가락이 있나 · 빠른 모델은 어디서 (이 컴퓨터 · 서버 · 없음) */
@@ -134,6 +140,10 @@ export class AppBridge implements Confirm {
     this.post({ type: 'ready', ...r });
   }
 
+  talk(view: TalkView): void {
+    this.post({ type: 'talk', ...view });
+  }
+
   sessions(view: SessionsView): void {
     this.post({ type: 'sessions', ...view });
   }
@@ -207,6 +217,9 @@ export class AppBridge implements Confirm {
     if (msg.type === 'osPermAsk') commands.osPermAsk();
     if (msg.type === 'sessionsScan') commands.sessionsScan();
     if (msg.type === 'sessionsImport') commands.sessionsImport();
+    const text = str('text');
+    if (msg.type === 'ask' && text) commands.ask(text);
+    if (msg.type === 'askNew') commands.askNew();
   }
 
   private settle(id: string, ok: ConfirmAnswer): void {

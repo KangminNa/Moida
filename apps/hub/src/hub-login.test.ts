@@ -12,7 +12,7 @@ import { HubLogin, LoginError } from './hub-login';
 let server: Server;
 let site = '';
 /** 가짜 서버가 줄 권한 (옛 서버를 흉내 내려면 바꾼다) */
-let scope = 'hub sessions';
+let scope = 'hub sessions delegate';
 let refreshCount = 0;
 let refreshRefused = false;
 
@@ -91,7 +91,16 @@ test('받은 권한이 허브 모양이 아니면 버린다', async () => {
     /모르는 버전/,
   );
   assert.equal(login.read(), null);
+  scope = 'hub sessions write';
+  await assert.rejects(
+    login.login(site, '내 맥', () => {}),
+    /모르는 버전/,
+  );
+  // 옛 서버(T7 전)의 허브 권한도 받는다
   scope = 'hub sessions';
+  await login.login(site, '내 맥', () => {});
+  assert.notEqual(login.read(), null);
+  scope = 'hub sessions delegate';
 });
 
 test('열쇠가 없으면 LoginError', async () => {

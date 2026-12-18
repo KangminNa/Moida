@@ -4,6 +4,7 @@ import type { GrantRow, HubRow, ScriptRow } from '../hub.tables';
 import { HubLinks } from '../link/hub-links';
 import { Script } from '../script/script';
 import type { HubGateRows } from '../script/script-gate.policy';
+import { Hub } from './hub';
 import { HubListView, HubView } from './hub.view';
 
 // 허브 읽기 (H1 2026-12-17). 관리자와 Moda(작업 토큰)는 공간의 허브를, 허브 앱은 자기 허브만 읽는다
@@ -32,6 +33,14 @@ export class HubQuery extends BaseQuery {
     const row = await this.rowOf(actor, hubId);
     const [grants, now] = await Promise.all([this.liveGrants([row.id]), this.nowOf([row.id])]);
     return this.viewOf(row, grants, now);
+  }
+
+  /** 허브 앱 기기의 자기 허브 id (T7: 앱에서 연 대화의 대상 컴퓨터). 아직 hello 전이면 null */
+  async ownId(actor: Actor): Promise<string | null> {
+    const deviceId = Hub.deviceOf(actor);
+    const [row] = await this.sql<Pick<HubRow, 'id'>[]>`
+      SELECT id FROM hub.hubs WHERE space_id = ${actor.requireSpace()} AND device_id = ${deviceId}`;
+    return row?.id ?? null;
   }
 
   /** 맡기기 전에 볼 허브와 살아 있는 권한 (ScriptService) */

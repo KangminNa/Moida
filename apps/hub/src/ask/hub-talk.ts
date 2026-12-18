@@ -1,0 +1,217 @@
+import { randomUUID } from 'node:crypto';
+import type { PushCaller } from '@moida/transcript';
+
+// 허브 앱에서 바로 시키기 (T7 2026-12-18, docs/허브.md 8d장).
+// 앱 입력창의 말을 서버의 Moda에게 맡기고(MCP ask_agent), 그 대화의 소식을 긴 기다림으로 이어 받는다(agent_updates).
+// 허브가 연 대화는 서버가 이 컴퓨터를 대상으로 정한다. 승인은 웹(콘솔 창)에서만. 대화는 메모리에 하나
+
+export type TalkState =
+  | 'idle'
+  | 'sending'
+  | 'working'
+  | 'question'
+  | 'approval'
+  | 'done'
+  | 'failed';
+export type TalkError = 'no_login' | 'offline' | 'refused' | 'too_long';
+
+export interface TalkLine {
+  readonly kind: 'me' | 'progress' | 'question' | 'final' | 'failed';
+  readonly text: string;
+  readonly at: string;
+}
+
+export interface TalkView {
+  readonly chatId: string | null;
+  readonly state: TalkState;
+  readonly lines: readonly TalkLine[];
+  readonly error: TalkError | null;
+  /** 거절의 까닭 한 줄 (refused) */
+  readonly message: string | null;
+}
+
+interface News {
+  n: number;
+  chat_id: string;
+  kind: string;
+  text: string;
+  created_at: string;
+}
+
+interface Board {
+  chat_id: string;
+  state: string;
+}
+
+export class HubTalk {
+  static readonly TEXT_MAX = 1000;
+  static readonly LINES_MAX = 20;
+  private static readonly WAIT_SECONDS = 25;
+  private static readonly RETRY_MS = 5000;
+  /** 소식의 종류 → 화면의 줄. 없는 종류(덧붙인 말 · 맡김 · 검토 · 하위 끝남)는 싣지 않는다 */
+  private static readonly SHOWN: Readonly<Record<string, TalkLine['kind']>> = {
+    progress: 'progress',
+    decision: 'progress',
+    assumption: 'progress',
+    question: 'question',
+    reply: 'final',
+    final: 'final',
+    failed: 'failed',
+  };
+  /** 상태판의 state → 화면의 상태 */
+  private static readonly STATES: Readonly<Record<string, TalkState>> = {
+    asking: 'working',
+    working: 'working',
+    waiting_approval: 'approval',
+    failed: 'failed',
+    done: 'done',
+  };
+
+  private chatId: string | null = null;
+  private state: TalkState = 'idle';
+  private lines: TalkLine[] = [];
+  private error: TalkError | null = null;
+  private message: string | null = null;
+  private cursor: number | null = null;
+  /** 지금 따라가는 대화 (바뀌면 이전 고리는 멈춘다) */
+  private following: string | null = null;
+
+  constructor(
+    private readonly caller: PushCaller,
+    private readonly loggedIn: () => boolean,
+    private readonly changed: (view: TalkView) => void,
+    private readonly sleep: (ms: number) => Promise<void> = (ms) =>
+      new Promise((done) => setTimeout(done, ms)),
+  ) {}
+
+  view(): TalkView {
+    return {
+      chatId: this.chatId,
+      state: this.state,
+      lines: this.lines,
+      error: this.error,
+      message: this.message,
+    };
+  }
+
+  /** 입력창의 말: 대화가 있으면 이어서(질문의 답 · 덧붙인 말), 없으면 새 대화 */
+  async send(raw: string): Promise<void> {
+    const text = raw.trim();
+    if (!text || this.state === 'sending') return;
+    if (text.length > HubTalk.TEXT_MAX) return this.fail('too_long');
+    if (!this.loggedIn()) return this.fail('no_login');
+    const before = this.state;
+    this.state = 'sending';
+    this.error = null;
+    this.message = null;
+    this.push({ kind: 'me', text, at: new Date().toISOString() });
+    let reply: Awaited<ReturnType<PushCaller['call']>>;
+    try {
+      reply = await this.caller.call('ask_agent', {
+        request_id: randomUUID(),
+        message: text,
+        ...(this.chatId ? { chat_id: this.chatId } : {}),
+        wait_seconds: 0,
+      });
+    } catch {
+      this.state = before;
+      return this.fail('offline');
+    }
+    if ('refused' in reply) {
+      this.state = before;
+      this.message = reply.refused.message || null;
+      return this.fail('refused');
+    }
+    const id = String(reply.value.id ?? '');
+    if (id && id !== this.chatId) {
+      this.chatId = id;
+      this.cursor = null;
+    }
+    this.state = 'working';
+    this.emit();
+    void this.follow();
+  }
+
+  /** 새 대화로 시작 (보내는 중이 아니면) */
+  reset(): void {
+    if (this.state === 'sending') return;
+    this.chatId = null;
+    this.following = null;
+    this.cursor = null;
+    this.lines = [];
+    this.state = 'idle';
+    this.error = null;
+    this.message = null;
+    this.emit();
+  }
+
+  /** 로그아웃: 따라가기를 멈추고 비운다 */
+  stop(): void {
+    this.reset();
+  }
+
+  /** 대화가 끝날 때까지(done · failed) 소식을 이어 받는다. 대화마다 고리 하나 */
+  private async follow(): Promise<void> {
+    const chatId = this.chatId;
+    if (!chatId || this.following === chatId) return;
+    this.following = chatId;
+    while (this.following === chatId) {
+      let reply: Awaited<ReturnType<PushCaller['call']>>;
+      try {
+        reply = await this.caller.call('agent_updates', {
+          chat_id: chatId,
+          ...(this.cursor === null ? {} : { after: this.cursor }),
+          wait_seconds: HubTalk.WAIT_SECONDS,
+        });
+      } catch {
+        if (this.following !== chatId) return;
+        this.fail('offline');
+        await this.sleep(HubTalk.RETRY_MS);
+        continue;
+      }
+      if (this.following !== chatId) return;
+      if ('refused' in reply) {
+        this.message = reply.refused.message || null;
+        this.following = null;
+        return this.fail('refused');
+      }
+      if (this.take(chatId, reply.value)) {
+        this.following = null;
+        return;
+      }
+    }
+  }
+
+  /** 받은 소식 · 상태판을 싣는다. 끝났으면 true */
+  private take(chatId: string, value: Record<string, unknown>): boolean {
+    const news = (Array.isArray(value.news) ? value.news : []) as News[];
+    for (const n of news) {
+      if (n.chat_id !== chatId) continue;
+      const kind = HubTalk.SHOWN[n.kind];
+      if (kind) this.push({ kind, text: n.text, at: n.created_at });
+    }
+    if (typeof value.cursor === 'number') this.cursor = value.cursor;
+    const board = ((Array.isArray(value.board) ? value.board : []) as Board[]).find(
+      (b) => b.chat_id === chatId,
+    );
+    const last = this.lines.at(-1);
+    const state = board ? (HubTalk.STATES[board.state] ?? 'working') : this.state;
+    this.state = state === 'working' && last?.kind === 'question' ? 'question' : state;
+    this.error = null;
+    this.emit();
+    return this.state === 'done' || this.state === 'failed';
+  }
+
+  private push(line: TalkLine): void {
+    this.lines = [...this.lines, line].slice(-HubTalk.LINES_MAX);
+  }
+
+  private fail(error: TalkError): void {
+    this.error = error;
+    this.emit();
+  }
+
+  private emit(): void {
+    this.changed(this.view());
+  }
+}

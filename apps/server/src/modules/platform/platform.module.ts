@@ -23,6 +23,7 @@ import { SocketGate } from './base/socket-gate';
 import { CapabilityRegistry } from './capability/capability-registry';
 import { ChatTargets } from './directory/chat-targets';
 import { Credentials } from './directory/credentials';
+import { HubDevices } from './directory/hub-devices';
 import { ProjectRepos } from './directory/project-repos';
 import { FailedEvent } from './failed-event/failed-event';
 import { FailedEventController } from './failed-event/failed-event.api';
@@ -85,6 +86,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     Credentials,
     ProjectRepos,
     ChatTargets,
+    HubDevices,
     Database,
     BlobStore,
     BlobSweepJob,
@@ -163,6 +165,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     Credentials,
     ProjectRepos,
     ChatTargets,
+    HubDevices,
     ArchiveQuery,
     ArchiveRestoreService,
     LibraryQuery,

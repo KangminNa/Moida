@@ -14,6 +14,7 @@ const FILES: Readonly<Record<string, string>> = {
   '/': 'index.html',
   '/app.css': 'app.css',
   '/app.js': 'app.js',
+  '/talk.js': 'talk.js',
 };
 const TYPES: Readonly<Record<string, string>> = {
   html: 'text/html; charset=utf-8',

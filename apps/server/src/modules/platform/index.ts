@@ -88,6 +88,7 @@ export { type CapabilityDoor, CapabilityGate } from './capability/capability-gat
 export { CapabilityRegistry } from './capability/capability-registry';
 export { type ChatTarget, ChatTargets } from './directory/chat-targets';
 export { Credentials } from './directory/credentials';
+export { HubDevices } from './directory/hub-devices';
 export {
   type ProjectHere,
   type ProjectLinked,

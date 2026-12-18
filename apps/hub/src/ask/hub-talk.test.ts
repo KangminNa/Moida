@@ -1,0 +1,151 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import type { PushCaller, PushReply } from '@moida/transcript';
+import { HubTalk, type TalkView } from './hub-talk';
+
+// 허브 앱에서 바로 시키기 (T7): 가짜 서버(ask_agent · agent_updates 흉내)로 보내기 · 소식 따라가기 · 질문 · 끝 · 오류.
+// 서버 쪽(허브 기기의 권한 · 대화의 대상 컴퓨터)은 서버 시험 testing/hub-ask.api.test.ts가 본다
+
+type Args = Record<string, unknown>;
+
+/** 부른 도구를 적고, 차례로 준비한 답을 준다 */
+class FakeServer implements PushCaller {
+  readonly calls: { tool: string; args: Args }[] = [];
+  readonly updates: (PushReply | Error)[] = [];
+  ask: PushReply | Error = { value: { id: 'chat-1' } };
+
+  async call(tool: string, args: Args): Promise<PushReply> {
+    this.calls.push({ tool, args });
+    const next = tool === 'ask_agent' ? this.ask : (this.updates.shift() ?? done('chat-1'));
+    if (next instanceof Error) throw next;
+    return next;
+  }
+}
+
+const news = (n: number, kind: string, text: string) => ({
+  n,
+  chat_id: 'chat-1',
+  kind,
+  text,
+  created_at: '2026-12-18T10:00:00.000Z',
+});
+const updates = (state: string, items: object[], cursor = items.length) => ({
+  value: { news: items, cursor, board: [{ chat_id: 'chat-1', state }] },
+});
+const done = (_chat: string) => updates('done', []);
+
+function talkWith(server: FakeServer, loggedIn = true) {
+  const seen: TalkView[] = [];
+  const talk = new HubTalk(
+    server,
+    () => loggedIn,
+    (v) => seen.push(v),
+    async () => {},
+  );
+  return { talk, seen, last: () => seen.at(-1) as TalkView };
+}
+
+/** 따라가기 고리가 끝날 때까지 */
+async function settle(): Promise<void> {
+  for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+}
+
+test('보내면 새 대화를 열고, 소식을 커서로 이어 받아 끝에서 멈춘다', async () => {
+  const server = new FakeServer();
+  server.updates.push(
+    updates('working', [news(1, 'progress', '폴더를 읽는 중'), news(2, 'appended', '덧')]),
+    updates('done', [news(3, 'final', 'PDF 12개를 날짜별로 옮겼어요')], 3),
+  );
+  const { talk, last } = talkWith(server);
+  await talk.send('  다운로드 폴더 정리해줘  ');
+  await settle();
+
+  const ask = server.calls[0];
+  assert.equal(ask?.tool, 'ask_agent');
+  assert.equal(ask?.args.message, '다운로드 폴더 정리해줘');
+  assert.equal(ask?.args.chat_id, undefined, '새 대화');
+  const follows = server.calls.filter((c) => c.tool === 'agent_updates');
+  assert.equal(follows.length, 2, '끝나면 더 묻지 않는다');
+  assert.equal(follows[0]?.args.after, undefined);
+  assert.equal(follows[1]?.args.after, 2, '두 번째는 받은 커서 뒤부터');
+  assert.equal(follows[0]?.args.wait_seconds, 25);
+
+  const view = last();
+  assert.equal(view.chatId, 'chat-1');
+  assert.equal(view.state, 'done');
+  assert.deepEqual(
+    view.lines.map((l) => [l.kind, l.text]),
+    [
+      ['me', '다운로드 폴더 정리해줘'],
+      ['progress', '폴더를 읽는 중'],
+      ['final', 'PDF 12개를 날짜별로 옮겼어요'],
+    ],
+    '덧붙인 말(appended)은 싣지 않는다',
+  );
+});
+
+test('Moda가 물으면 question, 답은 같은 대화로 이어 보낸다. 승인을 기다리면 approval', async () => {
+  const server = new FakeServer();
+  server.updates.push(updates('working', [news(1, 'question', '하위 폴더도 옮길까요?')]));
+  server.updates.push(updates('waiting_approval', [], 1));
+  server.updates.push(updates('done', [news(2, 'final', '옮겼어요')], 2));
+  const { talk, last, seen } = talkWith(server);
+  await talk.send('정리해줘');
+  await settle();
+  assert.ok(seen.some((v) => v.state === 'question'));
+  assert.ok(seen.some((v) => v.state === 'approval'));
+  assert.equal(last().state, 'done');
+
+  server.updates.push(updates('done', [news(3, 'final', '하위 폴더도 옮겼어요')], 3));
+  await talk.send('응 하위도');
+  await settle();
+  const asks = server.calls.filter((c) => c.tool === 'ask_agent');
+  assert.equal(asks[1]?.args.chat_id, 'chat-1', '같은 대화에 이어서');
+  assert.equal(last().lines.at(-1)?.text, '하위 폴더도 옮겼어요');
+});
+
+test('오류: 로그인 전 · 너무 긴 말은 보내지 않고, 거절은 까닭과 함께, 끊기면 offline 뒤 다시 따라간다', async () => {
+  const server = new FakeServer();
+  const out = talkWith(server, false);
+  await out.talk.send('정리해줘');
+  assert.equal(out.last().error, 'no_login');
+  assert.equal(server.calls.length, 0);
+
+  const { talk, last } = talkWith(server);
+  await talk.send('가'.repeat(HubTalk.TEXT_MAX + 1));
+  assert.equal(last().error, 'too_long');
+  assert.equal(server.calls.length, 0);
+
+  server.ask = { refused: { code: 'forbidden', message: 'delegate 권한이 없어요' } };
+  await talk.send('정리해줘');
+  assert.deepEqual(
+    [last().error, last().message, last().state],
+    ['refused', 'delegate 권한이 없어요', 'idle'],
+  );
+
+  server.ask = { value: { id: 'chat-1' } };
+  server.updates.push(new Error('끊김'), updates('done', [news(1, 'final', '끝')]));
+  const seen: TalkView[] = [];
+  const again = new HubTalk(
+    server,
+    () => true,
+    (v) => seen.push(v),
+    async () => {},
+  );
+  await again.send('정리해줘');
+  await settle();
+  assert.ok(seen.some((v) => v.error === 'offline'));
+  assert.deepEqual([seen.at(-1)?.state, seen.at(-1)?.error], ['done', null]);
+});
+
+test('새 대화로 시작하면 비우고, 다음 말은 chat_id 없이 보낸다', async () => {
+  const server = new FakeServer();
+  const { talk, last } = talkWith(server);
+  await talk.send('하나');
+  await settle();
+  talk.reset();
+  assert.deepEqual([last().chatId, last().state, last().lines.length], [null, 'idle', 0]);
+  await talk.send('둘');
+  const asks = server.calls.filter((c) => c.tool === 'ask_agent');
+  assert.equal(asks[1]?.args.chat_id, undefined);
+});
