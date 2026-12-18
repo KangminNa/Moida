@@ -38,7 +38,8 @@ export const systemBrowser: OpenBrowser = (url) => {
     process.platform === 'darwin'
       ? ['open', [url]]
       : process.platform === 'win32'
-        ? ['cmd', ['/c', 'start', '', url]]
+        ? // cmd /c start는 주소의 &를 명령 구분자로 읽어 client_id 앞에서 잘랐다 (2026-12-18)
+          ['rundll32', ['url.dll,FileProtocolHandler', url]]
         : ['xdg-open', [url]];
   try {
     spawn(cmd, args, { stdio: 'ignore', detached: true })
