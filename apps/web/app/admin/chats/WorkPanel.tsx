@@ -243,7 +243,7 @@ export function WorkPanel({ initial }: { initial: WorkTabs }) {
             </div>
           )}
         </div>
-        <p className="work-keys" aria-label="키">
+        <p className="work-keys">
           {KEYS.map(([k, what]) => (
             <span key={k}>
               <kbd>{k}</kbd> {what}
