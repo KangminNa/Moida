@@ -94,6 +94,7 @@ function setup(
     lock?: ActingLock;
     id?: string;
     l2Turns?: number;
+    preview?: boolean;
   } = {},
 ) {
   const browser = new FakeBrowser();
@@ -114,6 +115,7 @@ function setup(
     permits: () => permits,
     emit: (kind, data, result) => events.push({ kind, data: { ...data }, result }),
     expectMs: 0,
+    ...(opts.preview ? { preview: () => true } : {}),
   });
   const end = () => events.find((e) => e.kind === 'script.end');
   return { browser, events, run, end };
@@ -379,4 +381,28 @@ test('손을 대는 스크립트는 줄을 서고(queued), 미리 보기와 멈�
   assert.equal(await first, 'done');
   assert.equal(await secondEnd, 'done');
   assert.equal(lock.waiting, 0);
+});
+
+test('미리 보기 모드(H4h): 읽기는 하고 쓰기는 하지 않은 채 previewed로 남긴다', async () => {
+  const shown: string[] = [];
+  const { run, browser, end } = setup(
+    [
+      { kind: 'exact', hand: 'browser', verb: 'open', args: { url: 'https://mail.example.com' } },
+      { kind: 'exact', hand: 'browser', verb: 'click', args: { ref: 'e1' } },
+      { kind: 'exact', hand: 'browser', verb: 'send' },
+    ],
+    { preview: true },
+  );
+  (browser.verbs.click as { show?: unknown }).show = async (a: Record<string, unknown>) =>
+    shown.push(String(a.ref));
+  assert.equal(await run.run(), 'done');
+  assert.deepEqual(browser.ran, ['open https://mail.example.com'], '쓰기 · 보내기는 하지 않는다');
+  assert.deepEqual(shown, ['e1'], '표시할 수 있는 동작은 대상을 표시한다');
+  assert.deepEqual(end()?.result, {
+    outputs: [{ title: 'ok' }],
+    previewed: [
+      { hand: 'browser', verb: 'click', target: 'https://mail.example.com' },
+      { hand: 'browser', verb: 'send', target: 'https://mail.example.com' },
+    ],
+  });
 });

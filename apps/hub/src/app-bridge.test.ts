@@ -39,8 +39,10 @@ function commands(log: string[]): AppCommands {
     osPermOpen: (pane) => log.push(`osPermOpen:${pane}`),
     sessionsScan: () => log.push('sessionsScan'),
     sessionsImport: () => log.push('sessionsImport'),
-    ask: (text) => log.push(`ask:${text}`),
+    ask: (text, redirect) => log.push(`ask:${text}${redirect ? ':redirect' : ''}`),
     askNew: () => log.push('askNew'),
+    halt: (reason) => log.push(`halt:${reason}`),
+    preview: (on) => log.push(`preview:${on}`),
     console: () => log.push('console'),
   };
 }
@@ -101,7 +103,12 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
   bridge.receive('{"type":"ask","text":"이 폴더 정리해줘"}', c);
   bridge.receive('{"type":"ask","text":""}', c);
   bridge.receive('{"type":"ask"}', c);
+  bridge.receive('{"type":"ask","text":"표만 먼저","redirect":true}', c);
   bridge.receive('{"type":"askNew"}', c);
+  bridge.receive('{"type":"halt"}', c);
+  bridge.receive('{"type":"halt","reason":"tray"}', c);
+  bridge.receive('{"type":"preview","on":true}', c);
+  bridge.receive('{"type":"preview","on":"yes"}', c);
   bridge.receive('{"type":"console"}', c);
   assert.deepEqual(log, [
     'login:https://moida.test',
@@ -112,7 +119,11 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
     'sessionsScan',
     'sessionsImport',
     'ask:이 폴더 정리해줘',
+    'ask:표만 먼저:redirect',
     'askNew',
+    'halt:hotkey',
+    'halt:tray',
+    'preview:true',
     'console',
   ]);
 

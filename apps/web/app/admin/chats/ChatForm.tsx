@@ -54,6 +54,7 @@ export function ChatForm({
   refsEnabled = false,
   onUpload = null,
   onSubmit,
+  onRedirect = null,
   initialMessage = '',
   initialRefs = [],
   placeholder,
@@ -75,6 +76,8 @@ export function ChatForm({
   /** 파일을 올려 결과물 참조로 (패널이 올린다) */
   onUpload?: ((file: File) => Promise<RefChoice | null>) | null;
   onSubmit: (body: ChatMessageBody) => void;
+  /** ⌥Enter (H4h): 일하는 중이면 하던 일을 멈추고 이 말로 바꾼다. null이면 ⌥Enter도 보통 보내기 */
+  onRedirect?: ((body: ChatMessageBody) => void) | null;
   /** 처음 채워 둘 글 · 참조 (새 대화의 "대화로 맡기기", 2026-11-28) */
   initialMessage?: string;
   initialRefs?: readonly RefChoice[];
@@ -104,7 +107,7 @@ export function ChatForm({
   const slashes = typing === undefined ? [] : slash.filter((c) => c.cmd.startsWith(typing));
 
   /** fresh: 작업 화면([data-slash] 안)의 ⌘Enter는 새 세션으로 보낸다 (C2, 빗금 명령 /new로 바꿔 보낸다) */
-  function send(e?: FormEvent, fresh = false) {
+  function send(e?: FormEvent, fresh = false, redirect = false) {
     e?.preventDefault();
     const typed = message.trim();
     const text = fresh && typed ? `/new ${typed}` : typed;
@@ -114,6 +117,7 @@ export function ChatForm({
         ? { kind: 'url', url: r.url ?? '', browser: r.browser }
         : { kind: r.kind, id: r.id },
     );
+    if (redirect && onRedirect) return onRedirect({ message: text });
     onSubmit(refsEnabled && body.length > 0 ? { message: text, refs: body } : { message: text });
   }
 
@@ -126,7 +130,11 @@ export function ChatForm({
     if (e.key === '@' && refsEnabled && /(^|\s)$/.test(message)) setPicking(true);
     if (e.key !== 'Enter' || e.shiftKey || e.nativeEvent.isComposing) return;
     e.preventDefault();
-    send(undefined, (e.metaKey || e.ctrlKey) && e.currentTarget.closest('[data-slash]') !== null);
+    send(
+      undefined,
+      (e.metaKey || e.ctrlKey) && e.currentTarget.closest('[data-slash]') !== null,
+      e.altKey,
+    );
   }
 
   function pick(ref: RefChoice) {

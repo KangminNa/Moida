@@ -88,6 +88,16 @@ export class ChatController {
     return (await this.service.send(actor, SendChatInput.from(id, body))).view();
   }
 
+  /** 도는 회차를 멈추고 지시를 바꾼다 (H4h). 끝난 대화면 보통 메시지처럼 새 회차 */
+  @Post(':id/redirect')
+  async redirect(
+    @CurrentActor() actor: Actor,
+    @Param('id') id: string,
+    @Body() body: unknown,
+  ): Promise<ChatView> {
+    return (await this.service.send(actor, SendChatInput.from(id, body, true))).view();
+  }
+
   /** 대화의 모델 · 생각 강도 (2026-11-15 B). 비우면 상대 에이전트의 설정 */
   @Patch(':id')
   async tune(

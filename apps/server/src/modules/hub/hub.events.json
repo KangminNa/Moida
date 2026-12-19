@@ -1,5 +1,8 @@
 {
   "topics": {
+    "hub.computer.halted": {
+      "fields": ["hubId", "reason"]
+    },
     "hub.script.ended": {
       "fields": ["scriptId", "hubId", "status", "taskId", "command", "revision"]
     }

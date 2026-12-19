@@ -28,8 +28,10 @@ const commands: AppCommands = {
   osPermOpen: () => {},
   sessionsScan: () => log.push('sessionsScan'),
   sessionsImport: () => log.push('sessionsImport'),
-  ask: (text) => log.push(`ask:${text}`),
+  ask: (text, redirect) => log.push(`ask:${text}${redirect ? ':redirect' : ''}`),
   askNew: () => log.push('askNew'),
+  halt: (reason) => log.push(`halt:${reason}`),
+  preview: (on) => log.push(`preview:${on}`),
   console: () => log.push('console'),
 };
 const GRANT = '0193e000-0000-7000-8000-0000000000a1';

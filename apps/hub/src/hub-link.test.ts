@@ -164,10 +164,12 @@ test('그 컴퓨터의 멈춤 · 권한 끄기를 서버에 알린다', () => {
   link.pause(true);
   link.grantOff(grantId);
   link.grantOff('0193e000-0000-7000-8000-0000000000ff');
+  assert.equal(link.halt('hotkey'), 0, '도는 스크립트가 없어도 서버에는 알린다');
   assert.deepEqual(
     socket.sent.slice(1).map((m) => m.type),
-    ['pause', 'grant.off'],
+    ['pause', 'grant.off', 'halt'],
   );
+  assert.deepEqual(socket.sent.at(-1)?.data, { reason: 'hotkey' });
 });
 
 test('토큰 함수는 연결할 때마다 묻고, 로그인이 거절되면 다시 붙지 않는다', async () => {

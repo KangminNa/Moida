@@ -94,8 +94,11 @@ export class HubTalk {
     };
   }
 
-  /** 입력창의 말: 대화가 있으면 이어서(질문의 답 · 덧붙인 말), 없으면 새 대화 */
-  async send(raw: string): Promise<void> {
+  /**
+   * 입력창의 말: 대화가 있으면 이어서(질문의 답 · 덧붙인 말), 없으면 새 대화.
+   * redirect(H4h)면 하던 차례를 멈추고 이 말로 새 차례를 연다 (대화가 있을 때만)
+   */
+  async send(raw: string, redirect = false): Promise<void> {
     const text = raw.trim();
     if (!text || this.state === 'sending') return;
     if (text.length > HubTalk.TEXT_MAX) return this.fail('too_long');
@@ -111,6 +114,7 @@ export class HubTalk {
         request_id: randomUUID(),
         message: text,
         ...(this.chatId ? { chat_id: this.chatId } : {}),
+        ...(this.chatId && redirect ? { redirect: true } : {}),
         wait_seconds: 0,
       });
     } catch {

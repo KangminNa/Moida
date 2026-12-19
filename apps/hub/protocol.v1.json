@@ -102,6 +102,16 @@
         }
       }
     },
+    "halt": {
+      "type": "object",
+      "required": ["reason"],
+      "additionalProperties": false,
+      "properties": {
+        "reason": {
+          "enum": ["hotkey", "tray"]
+        }
+      }
+    },
     "grant.off": {
       "type": "object",
       "required": ["grantId"],
@@ -617,6 +627,16 @@
     {
       "dir": "up",
       "message": {
+        "type": "halt",
+        "id": "0193e000-0000-7000-8000-000000000004",
+        "data": {
+          "reason": "hotkey"
+        }
+      }
+    },
+    {
+      "dir": "up",
+      "message": {
         "type": "grant.off",
         "id": "0193e000-0000-7000-8000-000000000005",
         "data": {
@@ -855,6 +875,17 @@
     }
   ],
   "invalid": [
+    {
+      "dir": "up",
+      "why": "모르는 멈춤 까닭",
+      "message": {
+        "type": "halt",
+        "id": "0193e000-0000-7000-8000-000000000004",
+        "data": {
+          "reason": "mouse"
+        }
+      }
+    },
     {
       "dir": "up",
       "why": "모르는 봉투 칸",

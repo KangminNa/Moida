@@ -4,6 +4,7 @@ import { HubLinks } from '../link/hub-links';
 import { Hub } from './hub';
 import type {
   HelloInput,
+  HubHaltInput,
   HubPauseInput,
   HubProcStopInput,
   HubRenameInput,
@@ -63,6 +64,11 @@ export class HubService extends EntityService<Hub> {
       await this.ownHub(actor, req.hubId, (h) => h.pause(req.paused, new Date()));
     else await this.edit(actor, req.hubId, (h) => h.pause(req.paused, new Date()));
     return this.pushState(actor, req.hubId);
+  }
+
+  /** 멈춤 단축키 (허브 앱만, H4h): 이 컴퓨터를 향한 대화를 멈추게 알린다 (hub.computer.halted) */
+  async halt(actor: Actor, req: HubHaltInput): Promise<void> {
+    await this.ownHub(actor, req.hubId, (h) => h.halt(req.reason, new Date()));
   }
 
   /** 모두 멈추기 (웹, 관리자만). 멈추지 않은 허브를 한 번에 멈추고 연결된 허브에 알린다. 다시 켜기는 하나씩 */

@@ -152,7 +152,10 @@ export class ArrangeChatInput extends BaseRequest {
   }
 }
 
-/** POST /api/chats/:id/messages { requestId, version, message, refs? }. 같은 requestId는 한 번만 보낸다 */
+/**
+ * POST /api/chats/:id/messages { requestId, version, message, refs? }. 같은 requestId는 한 번만 보낸다.
+ * POST /api/chats/:id/redirect { requestId, version, message }: 도는 회차를 멈추고 이 말로 지시를 바꾼다 (H4h, 끝난 대화면 새 회차)
+ */
 export class SendChatInput extends BaseRequest {
   private constructor(
     readonly id: string,
@@ -161,11 +164,12 @@ export class SendChatInput extends BaseRequest {
     readonly message: string,
     /** 이번 회차의 참조 (일하는 중에는 받지 않는다) */
     readonly refs: readonly RefPick[],
+    readonly redirect: boolean,
   ) {
     super();
   }
 
-  static from(id: string, raw: unknown): SendChatInput {
+  static from(id: string, raw: unknown, redirect = false): SendChatInput {
     const body = (raw ?? {}) as Record<string, unknown>;
     return BaseRequest.read(
       { ...(raw as object), id },
@@ -175,7 +179,8 @@ export class SendChatInput extends BaseRequest {
           f.requestId(),
           f.version(),
           f.text('message', Chat.MESSAGE_MAX),
-          refsOf(f, body),
+          redirect ? [] : refsOf(f, body),
+          redirect,
         ),
     );
   }
@@ -234,7 +239,7 @@ export class ChatIdInput extends BaseRequest {
 }
 
 /**
- * MCP ask_agent { request_id, message, chat_id?, goal?, project?, deliver? }: 기기가 서버 팀(대표)에 메시지를 보낸다.
+ * MCP ask_agent { request_id, message, chat_id?, goal?, project?, deliver?, redirect? }: 기기가 서버 팀(대표)에 메시지를 보낸다.
  * chat_id가 없으면 새 대화(goal · project), 있으면 그 기기가 연 대화에 이어서. 예전 스킬이 보내는 agent · choice는 읽지 않는다
  */
 export class AskAgentInput extends BaseRequest {
@@ -248,6 +253,8 @@ export class AskAgentInput extends BaseRequest {
     readonly deliver: string | null,
     /** 보낸 뒤 답을 기다릴 초 (0~25, 2026-11-27). 0이면 기다리지 않는다 */
     readonly waitSeconds: number,
+    /** 도는 회차를 멈추고 이 말로 지시를 바꾼다 (H4h). 새 대화면 뜻 없음 */
+    readonly redirect: boolean,
   ) {
     super();
   }
@@ -267,6 +274,7 @@ export class AskAgentInput extends BaseRequest {
           f.optionalText('project', 400),
           f.optionalText('deliver', 20),
           f.optionalInteger('wait_seconds', 0, AskAgentInput.WAIT_MAX) ?? 0,
+          f.optionalBoolean('redirect'),
         ),
     );
   }

@@ -4,6 +4,7 @@ import type { Confirm, Hands } from './hands';
 import { LoginError } from './hub-login';
 import type { L2 } from './l2';
 import { type Grant, type Hand, Permits } from './permits';
+import type { PreviewMode } from './preview-mode';
 import { type Envelope, Protocol, ProtocolError, type UpType } from './protocol';
 import type { RunObserver } from './run-board';
 import type { ScriptSpec, StepSpec } from './script';
@@ -51,6 +52,8 @@ export interface HubLinkOptions {
   readonly procs?: ShellProcs;
   /** 명령 책 (T8c): hello에 판을 싣고, 서버의 commands로 바꾼다 */
   readonly book?: CommandBook;
+  /** 이 컴퓨터의 미리 보기 모드 (H4h) */
+  readonly preview?: PreviewMode;
 }
 
 export interface HubStatus {
@@ -140,6 +143,17 @@ export class HubLink {
   pause(paused: boolean): void {
     if (paused) for (const run of this.runs.values()) run.stop('그 컴퓨터에서 멈췄어요');
     this.send('pause', { paused });
+  }
+
+  /**
+   * 멈춤 단축키 · 트레이의 멈추기 (H4h 2026-12-19): 도는 스크립트를 모두 멈추고 서버에 알린다.
+   * 서버는 이 컴퓨터를 향한 대화의 도는 일을 거둔다. 허브를 멈춤 상태로 두지는 않는다 (다음 일은 받는다)
+   */
+  halt(reason: 'hotkey' | 'tray'): number {
+    const stopped = this.runs.size;
+    for (const run of this.runs.values()) run.stop('그 컴퓨터에서 멈췄어요');
+    this.send('halt', { reason });
+    return stopped;
   }
 
   /** 그 컴퓨터의 사람이 스크립트 하나를 멈춘다 (앱 화면의 멈추기) */
@@ -265,6 +279,7 @@ export class HubLink {
       confirmMs: this.options.confirm.waitMs,
       lock: this.lock,
       permits: () => this.permits,
+      preview: () => this.options.preview?.on ?? false,
       emit: (kind, data, result) => {
         const event = {
           scriptId: id,
@@ -273,6 +288,7 @@ export class HubLink {
           ...(result === undefined ? {} : { result: HubLink.capped(result) }),
         };
         if (kind === 'script.end') this.remember(id, event);
+        if (kind === 'script.end') this.options.preview?.skipped(HubLink.previewed(result));
         this.options.observer?.event(id, kind, data);
         this.send('event', event);
       },
@@ -323,6 +339,12 @@ export class HubLink {
 
   private notify(): void {
     this.options.onStatus?.(this.status);
+  }
+
+  /** 결과의 previewed 수 (미리 보기 모드에서 넘긴 쓰기 동작) */
+  static previewed(result: unknown): number {
+    const list = (result as { previewed?: unknown } | undefined)?.previewed;
+    return Array.isArray(list) ? list.length : 0;
   }
 
   /** 결과 본문은 128KB까지 (서버 한도). 넘으면 잘렸다고만 */

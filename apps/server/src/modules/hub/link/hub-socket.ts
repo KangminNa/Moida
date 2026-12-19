@@ -1,7 +1,7 @@
 import { Logger } from '@nestjs/common';
 import { DomainError, type SocketChannel, type SocketLink } from '../../platform';
 import type { CommandQuery } from '../command/command.query';
-import { HelloInput, HubPauseInput, HubStateInput } from '../computer/hub.input';
+import { HelloInput, HubHaltInput, HubPauseInput, HubStateInput } from '../computer/hub.input';
 import type { HubService } from '../computer/hub.service';
 import { GrantIdInput } from '../grant/hub-grant.input';
 import type { HubGrantService } from '../grant/hub-grant.service';
@@ -23,7 +23,7 @@ export interface HubSocketServices {
 }
 
 // 허브 앱의 웹소켓 연결 하나 (H1 2026-12-17, docs/허브.md 4장). 진입 계층: 메시지 하나 → Input → 서비스 메서드 하나.
-// 첫 메시지는 hello여야 한다. 그 뒤 event · pause · grant.off · state · l2.ask(서버의 빠른 모델, T2). 잘못된 메시지는 error로 답하고 연결은 둔다
+// 첫 메시지는 hello여야 한다. 그 뒤 event · pause · halt(멈춤 단축키, H4h) · grant.off · state · l2.ask(서버의 빠른 모델, T2). 잘못된 메시지는 error로 답하고 연결은 둔다
 export class HubSocket implements SocketChannel {
   private readonly log = new Logger('허브');
   private hubId: string | null = null;
@@ -89,6 +89,8 @@ export class HubSocket implements SocketChannel {
       case 'pause':
         await hubs.pause(actor, HubPauseInput.from(hubId, msg.data));
         return;
+      case 'halt':
+        return hubs.halt(actor, HubHaltInput.from(hubId, msg.data));
       case 'grant.off':
         await grants.localOff(actor, hubId, GrantIdInput.fromHub(msg.data));
         return;

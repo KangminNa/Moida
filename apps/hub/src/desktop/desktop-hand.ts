@@ -78,6 +78,10 @@ export class DesktopHand implements HandDriver {
         await this.watch.mark(ctx);
         return out;
       },
+      // 미리 보기 (H4h): 대상이 있으면 커서를 옮겨 표시만 하고 누르지 않는다 (글 · 값은 대상 찾기에 쓰지 않는다)
+      show: async ({ text: _t, value: _v, ...where }, ctx) =>
+        DeskTarget.has(where) &&
+        this.aim.show(await this.target.pick(this.need(), where, ctx.signal), ctx),
     });
     const whole = (run: (args: Args, ctx: VerbContext) => Promise<unknown>): Verb => ({
       mode: 'read',

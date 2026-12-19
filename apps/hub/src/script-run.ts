@@ -1,10 +1,11 @@
 import type { ActingLock } from './acting-lock';
 import { ConfirmWait } from './confirm-wait';
-import { type Confirm, DANGEROUS, HandError, type HandFailCode, type Hands, modeOf } from './hands';
+import { type Confirm, DANGEROUS, HandError, type Hands, modeOf } from './hands';
 import type { ExactStep, L2 } from './l2';
-import { type Denial, Permits } from './permits';
+import { Permits } from './permits';
 import { RepeatGuard } from './repeat-guard';
 import { brief, type Emit, type EndStatus, type ScriptSpec, type StepSpec } from './script';
+import { Rehearsal, StepFail } from './script-rehearsal';
 import { StepLabel } from './step-label';
 
 // 스크립트 하나를 돈다 (docs/허브.md 1 · 2 · 5 · 6장). exact 단계는 모델 없이(L1) 바로 하고 expect를 OS 상태로 본다.
@@ -27,24 +28,8 @@ export interface RunDeps {
   readonly lock?: ActingLock;
   /** 확인 창이 기다리는 시간 (confirm.wait의 until) */
   readonly confirmMs?: number;
-}
-
-/** 단계 하나의 실패. code는 step.fail의 code */
-class StepFail extends Error {
-  constructor(
-    readonly code:
-      | Denial
-      | HandFailCode
-      | 'unknown_verb'
-      | 'expect'
-      | 'error'
-      | 'stuck'
-      | 'repeat'
-      | 'unconfirmed',
-    message: string,
-  ) {
-    super(message);
-  }
+  /** 이 컴퓨터의 미리 보기 모드 (H4h): 켜져 있으면 쓰기 동작은 대상만 표시하고 하지 않는다 */
+  readonly preview?: () => boolean;
 }
 
 /** 스크립트를 끝내는 것 (멈춤 · 시간 · 권한) */
@@ -64,7 +49,8 @@ export class ScriptRun {
   private readonly abort = new AbortController();
   private steps: StepSpec[];
   private readonly outputs: unknown[] = [];
-  private readonly plan: unknown[] = [];
+  /** dryRun의 plan과 미리 보기 모드의 previewed */
+  private readonly rehearsal: Rehearsal;
   private l2Turns = 0;
   private readonly repeats = new RepeatGuard();
   /** 지금 도는 단계 (confirm.wait의 step) */
@@ -81,6 +67,7 @@ export class ScriptRun {
   ) {
     this.steps = [...script.steps];
     this.confirms = new ConfirmWait(deps.confirm, deps.emit, deps.confirmMs);
+    this.rehearsal = new Rehearsal(id, script.scope, deps);
   }
 
   get asking(): boolean {
@@ -128,7 +115,9 @@ export class ScriptRun {
       clearTimeout(timer);
       this.deps.hands.settle();
     }
-    const result = this.dryRun ? { plan: this.plan } : { outputs: this.outputs };
+    const result = this.dryRun
+      ? { plan: this.rehearsal.plan }
+      : { outputs: this.outputs, ...this.rehearsal.skipped() };
     this.deps.emit('script.end', { status, summary }, result);
     return status;
   }
@@ -176,7 +165,7 @@ export class ScriptRun {
 
   /** exact: 해 보고, expect가 맞지 않으면 retries만큼 다시, 그다음 L2 */
   private async exact(i: number, step: Extract<StepSpec, { kind: 'exact' }>): Promise<void> {
-    if (this.dryRun) return this.rehearse(step);
+    if (this.dryRun) return this.rehearsal.rehearse(step);
     const tries = this.script.limits.retries + 1;
     let failed = `${step.hand}.${step.verb} 뒤 기대(${JSON.stringify(step.expect)})가 맞지 않아요`;
     let code: StepFail['code'] = 'expect';
@@ -198,7 +187,7 @@ export class ScriptRun {
   /** intent (또는 막힌 exact): L2가 명령을 내고 core가 한다 */
   private async intent(i: number, task: string, expect: StepSpec['expect']): Promise<void> {
     if (this.dryRun) {
-      this.plan.push({ intent: task });
+      this.rehearsal.plan.push({ intent: task });
       return;
     }
     const tried: string[] = [];
@@ -254,6 +243,10 @@ export class ScriptRun {
         'repeat',
         `같은 동작(${step.hand}.${step.verb})을 ${RepeatGuard.LIMIT}번 연달아 하려 해요`,
       );
+    if (mode !== 'read' && this.deps.preview?.()) {
+      await this.rehearsal.preview(step, verb, args, target, this.abort.signal);
+      return this.live();
+    }
     this.confirms.reset();
     const ask = async (what: string): Promise<boolean> => {
       const q = { hand: step.hand, verb: step.verb, what, target, goal: this.script.goal };
@@ -291,26 +284,6 @@ export class ScriptRun {
       }
       throw new StepFail('error', (error as Error).message);
     }
-  }
-
-  /** 미리 보기: 손을 대지 않고 동작 · 대상 · 권한(read로 본다) · 확인 여부만 */
-  private rehearse(step: Extract<StepSpec, { kind: 'exact' }>): void {
-    const verb = this.deps.hands.verb(step.hand, step.verb);
-    if (!verb) throw new StepFail('unknown_verb', `${step.hand}.${step.verb}는 없는 동작이에요`);
-    const args = step.args ?? {};
-    const target = verb.target(args);
-    const denial = this.deps.permits().deny(this.script.scope, step.hand, target, 'read');
-    if (denial) throw new StepFail(denial, `${step.hand} ${target ?? '(전체)'} read`);
-    const mode = modeOf(verb, args);
-    const writeDenial = this.deps.permits().deny(this.script.scope, step.hand, target, mode);
-    this.plan.push({
-      hand: step.hand,
-      verb: step.verb,
-      target,
-      mode,
-      allowed: writeDenial === null,
-      confirm: verb.confirm(args) || DANGEROUS.test(step.verb),
-    });
   }
 
   /** Moda에게 묻고 답(이어 할 단계)을 기다린다. 멈추면 RunEnd */

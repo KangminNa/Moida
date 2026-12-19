@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import { DomainError } from '../../platform';
-import { HelloInput, HubPauseInput, HubStateInput } from '../computer/hub.input';
+import { HelloInput, HubHaltInput, HubPauseInput, HubStateInput } from '../computer/hub.input';
 import { GrantIdInput } from '../grant/hub-grant.input';
 import { HubL2AskInput } from '../l2/hub-l2.input';
 import { ScriptEventInput } from '../script/script.input';
@@ -29,6 +29,7 @@ function read(raw: Record<string, unknown>): void {
   if (msg.type === 'hello') HelloInput.from(msg.data);
   if (msg.type === 'event') ScriptEventInput.from(msg.data);
   if (msg.type === 'pause') HubPauseInput.from(HUB, msg.data);
+  if (msg.type === 'halt') HubHaltInput.from(HUB, msg.data);
   if (msg.type === 'grant.off') GrantIdInput.fromHub(msg.data);
   if (msg.type === 'state') HubStateInput.from(msg.data);
   if (msg.type === 'l2.ask') HubL2AskInput.from(msg.data);
