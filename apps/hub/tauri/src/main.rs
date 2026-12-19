@@ -6,6 +6,8 @@
 // 콘솔 창은 서버의 페이지라 어느 capability에도 넣지 않는다: 그 페이지는 위 명령도 부르지 못한다.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod keys;
+
 use std::fs::{self, OpenOptions};
 use std::io::{BufRead, BufReader, Write};
 use std::path::PathBuf;
@@ -25,6 +27,15 @@ use tauri_plugin_opener::OpenerExt;
 
 /** 화면이 core에 보내는 한 줄의 한도 */
 const MAX_LINE: usize = 4096;
+/** 트레이 메뉴에 보이는 단축키 (keys.rs와 같다) */
+#[cfg(target_os = "macos")]
+const HALT_ACCEL: &str = "Cmd+Shift+.";
+#[cfg(not(target_os = "macos"))]
+const HALT_ACCEL: &str = "Ctrl+Shift+.";
+#[cfg(target_os = "macos")]
+const BAR_ACCEL: &str = "Alt+Cmd+Space";
+#[cfg(not(target_os = "macos"))]
+const BAR_ACCEL: &str = "Ctrl+Alt+Space";
 /** core 기록 파일이 이보다 크면 hub.log.1로 밀어낸다 */
 const MAX_LOG: u64 = 1024 * 1024;
 
@@ -42,6 +53,8 @@ struct Core {
     marks: AtomicU64,
     /** 이번 실행에서 콘솔을 한 번 열었나 (서버에 붙으면 앱의 첫 화면이 콘솔이다, 5f) */
     opened: AtomicBool,
+    /** 전역 단축키를 잡지 못했나 (H4h, 앱 화면에 알린다) */
+    keys_failed: AtomicBool,
 }
 
 impl Core {
@@ -321,6 +334,7 @@ fn on_line(app: &AppHandle, core: &Core, line: &str) {
         Some("run") => acting(app, core, v.get("run").is_some_and(|r| r.is_object())),
         Some("mark") => mark(app, core, &v),
         Some("markOff") => mark_off(app, core),
+        Some("halted") => keys::halted(app, app.state::<Arc<Core>>().inner().clone()),
         Some("console") => {
             // 1회용 입장권이 든 주소: 콘솔 창만 연다 (화면 웹뷰는 무시한다)
             if let Some(url) = v.get("url").and_then(|u| u.as_str()) {
@@ -420,9 +434,13 @@ fn quit(app: &AppHandle, core: Arc<Core>) {
 }
 
 #[tauri::command]
-fn hub_send(line: String, core: State<'_, Arc<Core>>) -> Result<(), String> {
+fn hub_send(line: String, app: AppHandle, core: State<'_, Arc<Core>>) -> Result<(), String> {
     if line.len() > MAX_LINE || line.contains('\n') || line.contains('\r') {
         return Err("받지 않는 줄".into());
+    }
+    // 화면이 새로 그려지면(hello) 단축키를 못 잡은 것도 다시 알린다
+    if line == r#"{"type":"hello"}"# {
+        keys::announce(&app, &core);
     }
     core.write(&line)
 }
@@ -445,10 +463,17 @@ fn hub_console(app: AppHandle, core: State<'_, Arc<Core>>) -> Result<(), String>
 fn tray(app: &AppHandle) -> tauri::Result<()> {
     let web = MenuItem::with_id(app, "web", "Moida 콘솔", true, None::<&str>)?;
     let open = MenuItem::with_id(app, "open", "이 컴퓨터 상태", true, None::<&str>)?;
+    // 멈추기 (H4h): 단축키를 잡지 못해도 여기서 같은 일을 한다
+    let halt = MenuItem::with_id(app, "halt", "멈추기", true, Some(HALT_ACCEL))?;
+    let bar = MenuItem::with_id(app, "bar", "Moda에게 맡기기", true, Some(BAR_ACCEL))?;
     let logout = MenuItem::with_id(app, "logout", "로그아웃", true, None::<&str>)?;
     let quit_item = MenuItem::with_id(app, "quit", "종료", true, None::<&str>)?;
     let line = PredefinedMenuItem::separator(app)?;
-    let menu = Menu::with_items(app, &[&web, &open, &line, &logout, &quit_item])?;
+    let gap = PredefinedMenuItem::separator(app)?;
+    let menu = Menu::with_items(
+        app,
+        &[&web, &open, &gap, &bar, &halt, &line, &logout, &quit_item],
+    )?;
     let builder = TrayIconBuilder::with_id("main");
     // macOS는 메뉴 막대 색을 따르는 검은 O.D, 나머지는 어두운 바탕 앱 아이콘 (어두운 작업 표시줄에서도 보이게)
     #[cfg(target_os = "macos")]
@@ -463,6 +488,8 @@ fn tray(app: &AppHandle) -> tauri::Result<()> {
             let core = app.state::<Arc<Core>>().inner().clone();
             match event.id.as_ref() {
                 "open" => show(app),
+                "halt" => keys::halt(&core, "tray"),
+                "bar" => keys::toggle_bar(app),
                 "web" => front(app, &core),
                 "logout" => {
                     let _ = core.write(r#"{"type":"logout"}"#);
@@ -496,10 +523,12 @@ fn main() {
             front(app, &core);
         }))
         .plugin(tauri_plugin_opener::init())
+        .plugin(keys::plugin())
         .manage(core.clone())
         .invoke_handler(tauri::generate_handler![hub_send, hub_open, hub_console])
         .setup(move |app| {
             tray(app.handle())?;
+            keys::register(app.handle(), &core);
             supervise(app.handle().clone(), core.clone());
             Ok(())
         })

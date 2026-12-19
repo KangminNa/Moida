@@ -149,3 +149,16 @@ test('새 대화로 시작하면 비우고, 다음 말은 chat_id 없이 보낸�
   const asks = server.calls.filter((c) => c.tool === 'ask_agent');
   assert.equal(asks[1]?.args.chat_id, undefined);
 });
+
+test('바꾸기(H4h): 대화가 있을 때만 redirect를 싣는다', async () => {
+  const server = new FakeServer();
+  const { talk } = talkWith(server);
+  await talk.send('처음 말', true);
+  await settle();
+  await talk.send('표만 먼저', true);
+  await settle();
+  const asks = server.calls.filter((c) => c.tool === 'ask_agent');
+  assert.equal(asks[0]?.args.redirect, undefined, '새 대화에는 바꿀 차례가 없다');
+  assert.equal(asks[1]?.args.redirect, true);
+  assert.equal(asks[1]?.args.chat_id, 'chat-1');
+});

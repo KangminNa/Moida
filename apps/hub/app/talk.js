@@ -24,12 +24,15 @@ function talkView() {
   const t = state.talk;
   const lines = Array.isArray(t?.lines) ? t.lines : [];
   const busy = t?.state === 'sending';
-  const go = () => {
+  // ⌥Enter (H4h): 하는 중이면 하던 일을 멈추고 이 말로 바꾼다. 아니면 그냥 보내기
+  const go = (redirect = false) => {
     const text = talkInput.value.trim();
     if (!text || state.talk?.state === 'sending') return;
-    send({ type: 'ask', text });
+    const working = state.talk?.chatId && state.talk?.state === 'working';
+    send(redirect && working ? { type: 'ask', text, redirect: true } : { type: 'ask', text });
     talkInput.value = '';
   };
+  const pv = state.preview;
   talkInput ??= h('textarea', {
     class: 'field talk-in',
     rows: 2,
@@ -37,7 +40,7 @@ function talkView() {
     onkeydown: (e) => {
       if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) {
         e.preventDefault();
-        go();
+        go(e.altKey);
       }
     },
   });
@@ -62,11 +65,50 @@ function talkView() {
         lines.map((l) => h('div', { class: `talk-line ${l.kind}` }, String(l.text ?? ''))),
       ),
     error && h('div', { class: 'note bad' }, error),
-    h('div', { class: 'note' }, '비밀번호 · 키는 넣지 마세요. 승인은 콘솔에서 해요'),
+    pv.on &&
+      pv.skipped > 0 &&
+      h(
+        'div',
+        { class: 'talk-preview' },
+        h('span', null, `미리 본 동작 ${pv.skipped}개`),
+        h(
+          'button',
+          {
+            class: 'btn accent',
+            type: 'button',
+            disabled: busy || !t?.chatId,
+            // 미리 보기를 끄고 같은 대화에 다시 시킨다
+            onclick: () => {
+              send({ type: 'preview', on: false });
+              send({ type: 'ask', text: '미리 본 대로 해 줘' });
+            },
+          },
+          '이대로 하기',
+        ),
+      ),
+    h(
+      'div',
+      { class: 'note' },
+      t?.state === 'working'
+        ? 'Enter는 덧붙이기, ⌥Enter는 하던 일을 멈추고 이 말로 바꾸기'
+        : '비밀번호 · 키는 넣지 마세요. 승인은 콘솔에서 해요',
+    ),
     input,
     h(
       'div',
       { class: 'talk-ft' },
+      h(
+        'button',
+        {
+          class: pv.on ? 'chip on talk-pv' : 'chip talk-pv',
+          type: 'button',
+          role: 'switch',
+          'aria-checked': pv.on ? 'true' : 'false',
+          title: '켜면 쓰기를 하지 않고 누를 곳만 보여 줘요',
+          onclick: () => send({ type: 'preview', on: !pv.on }),
+        },
+        pv.on ? '미리 보기 켜짐' : '미리 보기',
+      ),
       t?.chatId &&
         h(
           'button',
@@ -84,7 +126,11 @@ function talkView() {
           { class: 'btn soft', type: 'button', onclick: openWeb, disabled: !state.status?.web },
           '승인 보기',
         ),
-      h('button', { class: 'btn accent', type: 'button', disabled: busy, onclick: go }, '보내기'),
+      h(
+        'button',
+        { class: 'btn accent', type: 'button', disabled: busy, onclick: () => go() },
+        '보내기',
+      ),
     ),
   );
 }

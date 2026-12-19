@@ -31,6 +31,7 @@ export class AskAgentTool extends BaseTool {
       project: { type: 'string', maxLength: 400 },
       deliver: { type: 'string', enum: ['html', 'browser', 'code'] },
       wait_seconds: { type: 'integer', minimum: 0, maximum: AskAgentInput.WAIT_MAX },
+      redirect: { type: 'boolean' },
     },
     required: ['request_id', 'message'],
   };

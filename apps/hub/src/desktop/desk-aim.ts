@@ -1,5 +1,6 @@
 import { HandError, type VerbContext } from '../hands';
 import type { DeskClient } from './desk-client';
+import { type DeskNode, DeskTree } from './desk-tree';
 import { DEADBAND, type DeskWatch } from './desk-watch';
 
 // 누를 곳 표시 (H4g 2026-12-18, docs/허브.md 8m장). 손대기 전에 커서를 그 요소로 미끄러뜨리고(0.45초),
@@ -56,6 +57,11 @@ export class DeskAim {
     } finally {
       this.off();
     }
+  }
+
+  /** 미리 보기 (H4h): 표시하고 멈춘 뒤 손대지 않고 끈다 */
+  async show(node: DeskNode, ctx: VerbContext): Promise<void> {
+    await this.around(node.ref, DeskTree.identity(node), ctx, async () => {});
   }
 
   off(): void {

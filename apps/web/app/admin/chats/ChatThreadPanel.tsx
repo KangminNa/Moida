@@ -107,16 +107,24 @@ export function ChatThreadPanel({
   const { partner } = d;
   const blocked = partner?.paused ? 'Moda를 멈췄어요. 설정 › AI에서 다시 시작해요' : null;
   const hint =
-    d.state === 'working' ? '일하는 중. 보내면 덧붙인 말이 되고 짧게 답해요 (회차마다 5개)' : null;
+    d.state === 'working'
+      ? '일하는 중. Enter는 덧붙이기(회차마다 5개), ⌥Enter는 하던 일을 멈추고 이 말로 바꾸기'
+      : null;
 
-  async function send(typed: ChatMessageBody): Promise<boolean> {
+  /** redirect (H4h): 하던 회차를 멈추고 이 말로 새 회차를 연다. 참조는 싣지 않는다 */
+  async function send(typed: ChatMessageBody, redirect = false): Promise<boolean> {
     // 참조는 새 회차에만 (일하는 중의 덧붙인 말은 서버가 422)
-    const body = prepare ? await prepare(typed, refsEnabled) : typed;
+    const body = redirect
+      ? { message: typed.message }
+      : prepare
+        ? await prepare(typed, refsEnabled)
+        : typed;
     if (!body) return false;
+    const path = redirect ? 'redirect' : 'messages';
     const reply = await sending.run(
       'send',
       () =>
-        api<Chat>('POST', `/api/chats/${id}/messages`, {
+        api<Chat>('POST', `/api/chats/${id}/${path}`, {
           requestId: requestId.current,
           version: d?.chat.version,
           ...body,
@@ -241,6 +249,7 @@ export function ChatThreadPanel({
           refsEnabled={refsEnabled}
           onUpload={uploading.upload}
           onSubmit={send}
+          onRedirect={d.state === 'working' ? (body) => send(body, true) : null}
           slash={slash}
           tools={
             <>

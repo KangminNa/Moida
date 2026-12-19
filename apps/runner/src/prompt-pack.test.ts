@@ -135,6 +135,7 @@ describe('PromptPack', () => {
       'chat-appended',
       'chat-team',
       'chat-hub',
+      'chat-redirect',
       'target',
       'revision',
       'subtasks',

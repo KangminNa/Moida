@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>Moda에게 맡기기</title>
+<link rel="stylesheet" href="bar.css">
+<script src="bar.js" defer></script>
+</head>
+<body>
+<!-- 떠 있는 입력 바 (H4h, docs/허브.md 5g장). ⌥⌘Space · Ctrl+Alt+Space로 뜨고 Esc로 숨는다.
+     입력 한 줄 + 상태 한 줄, 답은 세 줄까지. 승인은 웹 콘솔에서만 -->
+<main id="bar">
+  <div class="row">
+    <span class="od" aria-hidden="true">O<b>.</b>D</span>
+    <input id="text" type="text" maxlength="1000" autocomplete="off" spellcheck="false"
+      aria-label="Moda에게 맡길 일" placeholder="Moda에게 맡길 일">
+  </div>
+  <p id="state" class="state"></p>
+  <ol id="lines" class="lines"></ol>
+</main>
+</body>
+</html>

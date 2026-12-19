@@ -46,6 +46,10 @@ const state = {
   talk: null,
   /** 할 수 있는 일 (T8c): [{name, summary, hands}] */
   commands: [],
+  /** 미리 보기 (H4h): 쓰기를 하지 않고 누를 곳만 보여 준다. skipped는 미리 본 동작 수 */
+  preview: { on: false, skipped: 0 },
+  /** 멈춤 단축키를 잡지 못했으면 true (H4h) */
+  keysFailed: false,
   confirms: new Map(),
   tab: '지금',
   tick: null,
@@ -142,6 +146,9 @@ function take(line) {
   if (msg.type === 'ready') state.ready = msg;
   if (msg.type === 'talk') state.talk = msg;
   if (msg.type === 'commands') state.commands = Array.isArray(msg.items) ? msg.items : [];
+  if (msg.type === 'preview')
+    state.preview = { on: msg.on === true, skipped: Number(msg.skipped) || 0 };
+  if (msg.type === 'keys') state.keysFailed = msg.ok === false;
   // 콘솔 입장권 주소 (5f): 앱 껍데기에서는 Rust가 콘솔 창으로 열고, 개발 화면에서만 여기서 새 탭으로
   if (msg.type === 'console' && !window.__TAURI__?.core) openUrl(msg.url);
   render();
@@ -446,6 +453,9 @@ function nowView() {
             ),
           ),
         ),
+      // 멈춤 단축키를 잡지 못했으면 (H4h) 트레이로 멈추는 길을 알린다
+      state.keysFailed &&
+        h('div', { class: 'note bad' }, '단축키를 잡지 못했어요 · 트레이에서 멈추세요'),
       // 앱에서 맡기기 (T7): 로그인하면 늘 보인다
       state.login?.state === 'done' && talkView(),
       // 일하는 중에는 창을 짧게: 손 · 준비는 쉴 때만

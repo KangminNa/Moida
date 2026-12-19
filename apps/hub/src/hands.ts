@@ -27,6 +27,8 @@ export interface Verb {
   describe?(args: Readonly<Record<string, unknown>>): string;
   /** 실행. 결과는 사건에 2KB로 줄여 실린다. 못 하면 HandError(까닭) */
   run(args: Readonly<Record<string, unknown>>, ctx: VerbContext): Promise<unknown>;
+  /** 미리 보기 모드(H4h): 손대지 않고 대상만 화면에 표시한다. 없으면 표시 없이 건너뛴다 */
+  show?(args: Readonly<Record<string, unknown>>, ctx: VerbContext): Promise<unknown>;
 }
 
 /** 동작 하나를 돌리는 동안 손이 core에 묻는 것 */

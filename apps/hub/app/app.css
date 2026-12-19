@@ -609,3 +609,31 @@ button:focus-visible,
 .talk-ft .btn {
   white-space: nowrap;
 }
+/* 미리 보기 스위치 · 미리 본 동작 줄 (H4h) */
+.talk-pv {
+  margin-right: auto;
+  border: 0;
+  cursor: pointer;
+  font: inherit;
+  font-size: 12px;
+  padding: 6px 10px;
+  background: var(--fill);
+  color: var(--muted);
+}
+.talk-pv.on {
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+}
+.talk-preview {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--accent-ink);
+  font-size: 13px;
+  font-weight: 600;
+}

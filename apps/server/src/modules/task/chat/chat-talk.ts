@@ -8,9 +8,10 @@ import { Chat } from './chat';
 import { ChatRepository } from './chat.repository';
 import { ChatHistory } from './chat-history.policy';
 import { ChatUpdates } from './chat-update.policy';
+import { ChatWithdraw } from './chat-withdraw';
 
-/** 대화에 보내는 말 하나: 같은 requestId는 한 번만 */
-type Said = { requestId: string; message: string; refs: TaskRefs };
+/** 대화에 보내는 말 하나: 같은 requestId는 한 번만. redirect면 도는 회차를 멈추고 이 말로 지시를 바꾼다 (H4h) */
+type Said = { requestId: string; message: string; refs: TaskRefs; redirect?: boolean };
 
 /**
  * 대화에 말하기 한 번을 부르는 쪽의 트랜잭션에서 (AgentEdit과 같은 방식).
@@ -21,6 +22,9 @@ export class ChatTalk {
   private static readonly APPEND = 'chat_append';
   /** 참조는 새 회차에만 (덧붙인 말은 회차가 아니다) */
   private static readonly REFS_WAIT = '일하는 중에는 참조를 넣지 못해요. 답이 온 뒤에 보내요';
+  /** 지시 바꾸기가 잇달아 몇 번까지 (맴도는 바꾸기를 막는다, H4h) */
+  static readonly REDIRECT_RUN = 5;
+  private static readonly REDIRECT_LOOP = '지시를 잇달아 5번 바꿨어요. 멈추고 새로 보내요';
 
   constructor(private readonly tx: Sql) {}
 
@@ -58,7 +62,7 @@ export class ChatTalk {
     by: string,
     chat: Chat,
     agent: Agent,
-    { requestId, message, refs }: Said,
+    { requestId, message, refs, redirect }: Said,
     now: Date,
     deviceId: string | null,
     version?: number,
@@ -71,6 +75,11 @@ export class ChatTalk {
     if (version !== undefined) chat.assertVersion(version);
     const current = previous.at(-1);
     const tasks = new TaskRepository(this.tx);
+    if (redirect && current && ChatHistory.waiting(current))
+      return {
+        chat: await this.redirect(chat, agent, requestId, message, deviceId, now),
+        appended: false,
+      };
     if (current && ChatHistory.waiting(current)) {
       if (!refs.empty) throw new RuleViolation(ChatTalk.REFS_WAIT);
       const appended = await chats.countUpdates(current.id, [ChatUpdates.APPENDED]);
@@ -93,5 +102,40 @@ export class ChatTalk {
     await chats.save(chat);
     await tasks.insertOnce(task);
     return { chat, appended: false };
+  }
+
+  /**
+   * 도는 회차를 멈추고(관리자의 멈춤과 같은 거두기) 새 회차를 연다. 새 회차는 바꾼 회차를 안다 (payload.chat.redirect):
+   * 러너가 "앞에서 한 일은 두고 바뀐 지시로 잇기"를 지시문에 넣는다. 잇달아 REDIRECT_RUN번까지
+   */
+  private async redirect(
+    chat: Chat,
+    agent: Agent,
+    requestId: string,
+    message: string,
+    deviceId: string | null,
+    now: Date,
+  ): Promise<Chat> {
+    const chats = new ChatRepository(this.tx);
+    await new ChatWithdraw(this.tx).openWork(
+      chat.spaceId,
+      chat.id,
+      { approvals: 'pending', card: true },
+      now,
+    );
+    const previous = await chats.previousTurns(chat, chat.spaceId);
+    if (ChatHistory.redirectRun(previous) >= ChatTalk.REDIRECT_RUN)
+      throw new RuleViolation(ChatTalk.REDIRECT_LOOP);
+    const current = previous.at(-1);
+    const redirect = current
+      ? {
+          turn: ChatHistory.turnOf(current),
+          before: ChatHistory.firstLine(current.instruction, ChatHistory.REDIRECT_BEFORE),
+        }
+      : undefined;
+    const task = chat.send(agent, requestId, message, previous, now, { deviceId, redirect });
+    await chats.save(chat);
+    await new TaskRepository(this.tx).insertOnce(task);
+    return chat;
   }
 }

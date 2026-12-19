@@ -6,6 +6,8 @@ const mode = location.hash.slice(1);
 let run = null;
 
 let label = '';
+/** 멈춤 단축키 · 트레이로 멈췄을 때 (H4h): 2초 동안 "멈췄어요" */
+let halted = null;
 
 function draw() {
   if (mode === 'mark') {
@@ -45,6 +47,11 @@ function draw() {
   const step = document.createElement('span');
   step.className = 'step';
   const now = run?.steps?.find((s) => s.state === 'now') ?? null;
+  if (halted !== null) {
+    step.textContent = halted > 0 ? `멈췄어요 · ${halted}개` : '멈췄어요';
+    root.replaceChildren(od, step);
+    return;
+  }
   step.textContent = `Moda 작업 중${now ? ` · ${now.label}` : run?.goal ? ` · ${run.goal}` : ''}`;
   const stop = document.createElement('button');
   stop.type = 'button';
@@ -72,6 +79,15 @@ if (mode === 'pill' || mode === 'ring' || mode === 'mark') {
       if (msg.type !== 'mark') return;
       label = typeof msg.label === 'string' ? msg.label.slice(0, 80) : '';
       draw();
+      return;
+    }
+    if (msg.type === 'halted') {
+      halted = Number(msg.stopped) || 0;
+      draw();
+      setTimeout(() => {
+        halted = null;
+        draw();
+      }, 2000);
       return;
     }
     if (msg.type !== 'run') return;

@@ -17,6 +17,7 @@ import { Hands } from './hands';
 import { HubLink } from './hub-link';
 import { HubLogin } from './hub-login';
 import { ClaudeL2, type L2, NO_L2 } from './l2';
+import { PreviewMode } from './preview-mode';
 import { RunBoard } from './run-board';
 import { PreferLocalL2, ServerL2 } from './server-l2';
 import { HubMcp } from './sessions/hub-mcp';
@@ -118,6 +119,8 @@ function run(preview: boolean): void {
     thumb: () => hands.thumb(),
     web: (id) => `${(server ?? '').replace(/\/+$/, '')}/admin?pc=${id}`,
   });
+  const previewMode = new PreviewMode((on, skipped) => bridge.preview(on, skipped));
+  previewMode.set(false);
   const board = new RunBoard({
     thumb: () => hands.thumb(),
     changed: (what) => (what === 'run' ? bridge.run(board.run) : bridge.today(board.today)),
@@ -187,6 +190,7 @@ function run(preview: boolean): void {
       procs: shell.procs,
       onL2Answer: (re, body) => serverL2.answered(re, body),
       book,
+      preview: previewMode,
     });
     serverL2.attach(link);
     bridge.login('done', site);
@@ -240,7 +244,14 @@ function run(preview: boolean): void {
     osPermOpen: (pane) => permit?.open(pane),
     sessionsScan: () => void sessions.scan(),
     sessionsImport: () => void sessions.run().catch(() => sessions.scan()),
-    ask: (text) => void talk.send(text),
+    ask: (text, redirect) => void talk.send(text, redirect),
+    // 멈춤 단축키 (H4h): 스크립트 · 오래 도는 명령을 멈추고 서버에 알린다 (서버는 이 컴퓨터를 향한 대화의 차례를 멈춘다)
+    halt: (reason) => {
+      const stopped = (link?.halt(reason) ?? 0) + shell.procs.list().length;
+      shell.procs.stopAll();
+      bridge.halted(stopped);
+    },
+    preview: (on) => previewMode.set(on),
     askNew: () => talk.reset(),
     console: () => {
       void entry.url().then((url) => {

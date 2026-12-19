@@ -5,7 +5,15 @@ import { BaseRequest, type RequestFields } from '../../platform';
 
 /** 봉투 */
 export class HubMessageInput extends BaseRequest {
-  static readonly TYPES = ['hello', 'event', 'pause', 'grant.off', 'state', 'l2.ask'] as const;
+  static readonly TYPES = [
+    'hello',
+    'event',
+    'pause',
+    'halt',
+    'grant.off',
+    'state',
+    'l2.ask',
+  ] as const;
   private static readonly KEYS = ['type', 'id', 'ts', 'data'];
 
   private constructor(

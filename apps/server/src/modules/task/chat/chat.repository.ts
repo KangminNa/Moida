@@ -141,6 +141,21 @@ export class ChatRepository extends TableRepository<ChatRow, Chat> {
     return Boolean(row?.busy);
   }
 
+  /**
+   * 그 컴퓨터를 향한 대화 가운데 끝나지 않은 일이 있는 것 (허브의 멈춤 단축키, H4h 2026-12-19).
+   * 맨 위 작업(회차 · 덧붙인 말의 답 · 검토)만 본다: 그 아래는 ChatWithdraw가 함께 거둔다
+   */
+  async openAimedAt(spaceId: string, hubId: string): Promise<readonly string[]> {
+    const rows = await this.sql<{ id: string }[]>`
+      SELECT c.id FROM task.chats c
+      WHERE c.space_id = ${spaceId} AND c.target_hub_id = ${hubId} AND c.deleted_at IS NULL
+        AND EXISTS (SELECT 1 FROM task.tasks t
+          WHERE t.space_id = c.space_id AND t.request_id LIKE ${ChatRequest.TURN_PREFIX} || c.id || ':%'
+            AND t.status IN (${Task.QUEUED}, ${Task.RUNNING}, ${Task.WAITING}))
+      ORDER BY c.id`;
+    return rows.map((r) => r.id);
+  }
+
   /** 지금 회차의 맨 위 작업(상태 · 지시 · 결과)과 그 회차의 검토 작업 · 대표 확인 작업 (2026-11-29 전달 전 검토) */
   async turnState(chat: Chat): Promise<ChatTurnStateRow> {
     const turn = ChatRequest.turn(chat.id, chat.turns);

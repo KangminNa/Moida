@@ -30,6 +30,8 @@ export class ChatTurn {
     readonly deliver: string | null = null,
     /** 관리자가 고른 일할 컴퓨터 (payload.chat.targetHubId, T3 2026-12-18). 이 서버면 null */
     readonly targetHubId: string | null = null,
+    /** 관리자가 도는 회차를 멈추고 지시를 바꿨으면 그 회차와 앞 지시 (payload.chat.redirect, H4h 2026-12-19) */
+    private readonly redirect: { turn: number; before: string } | null = null,
   ) {}
 
   /** 대화의 회차가 아니면 null. updates: next_jobs의 chat_updates (없을 수 있다) */
@@ -51,6 +53,12 @@ export class ChatTurn {
       ),
       chat.text('deliver') || null,
       chat.text('targetHubId') || null,
+      chat.child('redirect').number('turn') > 0
+        ? {
+            turn: chat.child('redirect').number('turn'),
+            before: chat.child('redirect').text('before'),
+          }
+        : null,
     );
   }
 
@@ -74,6 +82,7 @@ export class ChatTurn {
       parts.push(prompts.fill('chat-team', { lines: lines.join('\n') }));
     }
     if (this.targetHubId) parts.push(prompts.fill('chat-hub', { hub: this.targetHubId }));
+    if (this.redirect) parts.push(prompts.fill('chat-redirect', this.redirect));
     return parts.join('\n\n');
   }
 }

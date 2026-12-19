@@ -2,6 +2,7 @@ import {
   Actor,
   BaseEntity,
   type ColumnRules,
+  DomainEvent,
   Forbidden,
   RuleViolation,
   TableEntity,
@@ -95,6 +96,17 @@ export class Hub extends TableEntity<HubRow, HubNew> {
     if (this.row.paused === paused) return;
     this.put('paused', paused);
     this.put('updated_at', now);
+  }
+
+  /**
+   * 그 컴퓨터의 사람이 멈춤 단축키를 눌렀다 (H4h 2026-12-19, docs/허브.md 5g): 허브는 제 스크립트 · 셸을 이미 멈췄고,
+   * 이 컴퓨터를 향한 대화의 도는 일은 task가 이벤트를 받아 멈춘다
+   */
+  halt(reason: string, now: Date): void {
+    this.record(
+      new DomainEvent('hub.computer.halted', 1, this.row.space_id, { hubId: this.id, reason }),
+    );
+    this.seen(now);
   }
 
   rename(name: string, now: Date): void {

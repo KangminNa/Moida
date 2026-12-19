@@ -133,6 +133,28 @@ export class HubPauseInput extends BaseRequest {
   }
 }
 
+/** 허브의 halt { reason } (H4h 2026-12-19): 그 컴퓨터의 사람이 멈춤 단축키 · 트레이로 멈췄다 */
+export class HubHaltInput extends BaseRequest {
+  static readonly REASONS = ['hotkey', 'tray'] as const;
+
+  private constructor(
+    readonly hubId: string,
+    readonly reason: string,
+  ) {
+    super();
+  }
+
+  static from(hubId: string, raw: unknown): HubHaltInput {
+    return BaseRequest.read(raw, (f) => {
+      HubMessageInput.only(f, raw, ['reason']);
+      const reason = f.text('reason', 20);
+      if (reason && !HubHaltInput.REASONS.some((r) => r === reason))
+        f.reject('reason', `${HubHaltInput.REASONS.join(' · ')} 중 하나여야 해요`);
+      return new HubHaltInput(hubId, reason);
+    });
+  }
+}
+
 /** PATCH api/hubs/:id { name } */
 export class HubRenameInput extends BaseRequest {
   private constructor(

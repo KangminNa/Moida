@@ -23,3 +23,15 @@ test('이 서버 대화에는 단락이 없다', () => {
   assert.equal(turn?.targetHubId, null);
   assert.doesNotMatch(turn?.part(pack) ?? '', /일할 컴퓨터/);
 });
+
+// 지시 바꾸기 (H4h 2026-12-19): 바꾼 회차는 앞 지시를 알고 "앞에서 한 일은 두고 잇기" 단락이 붙는다
+test('지시를 바꾼 회차에는 바뀐 지시 단락', () => {
+  const chat = { chatId: 'c1', turn: 3, redirect: { turn: 2, before: '엑셀 정리' } };
+  const text = ChatTurn.from(Json.of({ chat }))?.part(pack) ?? '';
+  assert.match(text, /# 관리자가 지시를 바꿨어요/);
+  assert.match(text, /2회차\(지시: 엑셀 정리\)/);
+  assert.doesNotMatch(
+    ChatTurn.from(Json.of({ chat: { chatId: 'c1', turn: 1 } }))?.part(pack) ?? '',
+    /지시를 바꿨어요/,
+  );
+});

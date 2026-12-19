@@ -16,10 +16,10 @@ import type { ProcInfo } from './shell/shell-procs';
 //   core → 앱: status · grants · run · today · confirm · confirmDone · login{state, site, error} · procs{items} · undos{items} ·
 //             osPerm{accessibility, events, screen}(macOS, H4b) · sessions{tools, recent, busy, last}(T6) ·
 //             ready{desktop, l2}(준비 카드, T4) · talk{chatId, state, lines, error, message}(Moda에게 맡기기, T7) ·
-//             commands{items[{name, summary, hands}]}(할 수 있는 일, T8c)
+//             commands{items[{name, summary, hands}]}(할 수 있는 일, T8c) · preview{on, skipped}(미리 보기 모드, H4h) · halted{stopped}(H4h)
 //   앱 → core: confirm{id, ok} · pause{paused} · grantOff{grantId} · stop{scriptId} · watch{open} · quit · login{site} · logout ·
 //             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · osPermReset(권한 다시 맞추기) · osPermOpen{pane} · sessionsScan · sessionsImport(T6) ·
-//             ask{text}(1000자까지) · askNew(T7)
+//             ask{text, redirect?}(1000자까지, redirect는 H4h) · askNew(T7) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h)
 // 되돌리기(H3b)는 이 화면에서만: 서버 · 웹에는 길이 없다
 // 로그인(H1b): 열쇠가 없으면 core는 꺼지지 않고 login{state: 'needed'}로 기다린다. 앱이 login{site}를 보내면 브라우저로 승인받는다
 // 확인은 그 컴퓨터 화면에서 사람이 누른 것만 받는다. 답이 없으면 시간이 지나 막는다 (원칙 7)
@@ -48,8 +48,12 @@ export interface AppCommands {
   sessionsScan(): void;
   /** 아직 보내지 않은 세션을 서버로 가져오기 (사람이 누를 때만, T6) */
   sessionsImport(): void;
-  /** 입력창의 말을 Moda에게 (T7). 대화가 있으면 이어서 */
-  ask(text: string): void;
+  /** 입력창의 말을 Moda에게 (T7). 대화가 있으면 이어서, redirect면 하던 차례를 바꿔서 (H4h) */
+  ask(text: string, redirect: boolean): void;
+  /** 멈춤 단축키 · 트레이의 멈추기 (H4h): 이 컴퓨터의 스크립트 · 셸을 멈추고 서버에 알린다 */
+  halt(reason: 'hotkey' | 'tray'): void;
+  /** 미리 보기 모드 켜기 · 끄기 (H4h) */
+  preview(on: boolean): void;
   /** 새 대화로 시작 (T7) */
   askNew(): void;
   /** 웹 콘솔을 로그인한 채로 열 주소를 만들어 달라 (5f). 답은 consoleAt */
@@ -176,6 +180,16 @@ export class AppBridge implements Confirm {
     });
   }
 
+  /** 미리 보기 모드 (H4h). skipped는 켠 뒤 하지 않고 넘긴 쓰기 동작의 수 */
+  preview(on: boolean, skipped: number): void {
+    this.post({ type: 'preview', on, skipped });
+  }
+
+  /** 멈춤 단축키를 누른 뒤 (H4h): 지나가는 알림이라 남기지 않는다 */
+  halted(stopped: number): void {
+    this.send({ type: 'halted', stopped });
+  }
+
   osPerm(perm: OsPerm): void {
     this.post({ type: 'osPerm', ...perm });
   }
@@ -250,7 +264,10 @@ export class AppBridge implements Confirm {
     if (msg.type === 'sessionsScan') commands.sessionsScan();
     if (msg.type === 'sessionsImport') commands.sessionsImport();
     const text = str('text');
-    if (msg.type === 'ask' && text) commands.ask(text);
+    if (msg.type === 'ask' && text) commands.ask(text, msg.redirect === true);
+    if (msg.type === 'halt') commands.halt(msg.reason === 'tray' ? 'tray' : 'hotkey');
+    const on = bool('on');
+    if (msg.type === 'preview' && on !== null) commands.preview(on);
     if (msg.type === 'askNew') commands.askNew();
     if (msg.type === 'console') commands.console();
   }

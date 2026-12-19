@@ -21,6 +21,8 @@ export type ChatTurnExtra = {
   refs?: TaskRefs;
   /** 고치는 회차가 물려받는 앞 회차의 설계 (payload.plan, 2026-12-08 설계 먼저) */
   plan?: unknown;
+  /** 관리자가 도는 회차를 멈추고 지시를 바꾼 회차 (H4h 2026-12-19): 바꾼 회차와 그 지시의 앞부분 */
+  redirect?: { turn: number; before: string };
 };
 
 // 회차 작업에 싣는 이전 대화 (payload.chat.history). 러너가 "이전 대화 (자료)"로 그린다.
@@ -32,6 +34,20 @@ export class ChatHistory {
   static firstLine(text: string, max: number): string {
     const line = text.trim().split('\n')[0]?.trim() ?? '';
     return (line || '대화').slice(0, max);
+  }
+
+  /** 지시를 바꾼 회차가 싣는 앞 지시의 길이 (H4h) */
+  static readonly REDIRECT_BEFORE = 200;
+
+  /** 끝에서부터 잇달아 지시를 바꾼 회차 수 (payload.chat.redirect가 있는 회차, H4h) */
+  static redirectRun(turns: readonly ChatTurnRow[]): number {
+    let run = 0;
+    for (let i = turns.length - 1; i >= 0; i--) {
+      const chat = (turns[i]?.payload as { chat?: { redirect?: unknown } } | null)?.chat;
+      if (!chat?.redirect) break;
+      run++;
+    }
+    return run;
   }
 
   /** 말 · 답을 다 싣는 마지막 회차 수 (S1c 2026-12-16, docs/세션.md 7장) */

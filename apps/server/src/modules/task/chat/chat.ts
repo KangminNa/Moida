@@ -209,6 +209,7 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
             ...(note ? { note } : {}),
             ...(deliver ? { deliver } : {}),
             ...(this.row.target_hub_id ? { targetHubId: this.row.target_hub_id } : {}),
+            ...(extra.redirect ? { redirect: extra.redirect } : {}),
           },
           ...refs.payload,
           ...(extra.plan ? { plan: extra.plan } : {}),

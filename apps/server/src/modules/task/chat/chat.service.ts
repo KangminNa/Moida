@@ -99,7 +99,7 @@ export class ChatService extends BaseService {
       const seen = chat.agentId === null ? undefined : req.version; // 맡으면(partnerOf) 판이 오른다
       const talk = new ChatTalk(tx);
       const lead = await talk.partnerOf(chat, now, req.version);
-      const text = { requestId: req.requestId, message: req.message, refs };
+      const text = { requestId: req.requestId, message: req.message, refs, redirect: req.redirect };
       return (await talk.talk(actor.id ?? spaceId, chat, lead, text, now, null, seen)).chat;
     });
   }
@@ -148,7 +148,8 @@ export class ChatService extends BaseService {
       chat.assertSender(deviceId);
       const talk = new ChatTalk(tx);
       const lead = await talk.partnerOf(chat, now);
-      const text = { requestId: req.requestId, message: req.message, refs: TaskRefs.of(null) };
+      const { requestId, message, redirect } = req;
+      const text = { requestId, message, refs: TaskRefs.of(null), redirect };
       return (await talk.talk(deviceId, chat, lead, text, now, deviceId)).chat;
     });
   }
@@ -206,6 +207,20 @@ export class ChatService extends BaseService {
       );
       return chat;
     });
+  }
+
+  /**
+   * 그 컴퓨터의 사람이 멈춤 단축키를 눌렀다 (이벤트 hub.computer.halted, H4h): 그 컴퓨터를 향한 대화의 도는 일을 관리자의 멈춤처럼 거둔다.
+   * 대화마다 트랜잭션 하나 (두 번 불려도 거둘 것이 없으면 그대로)
+   */
+  async haltAimedAt(spaceId: string, hubId: string): Promise<void> {
+    const ids = await this.transaction((tx) => new ChatRepository(tx).openAimedAt(spaceId, hubId));
+    for (const id of ids)
+      await this.transaction(async (tx) => {
+        await new ChatRepository(tx).lock(spaceId, id);
+        const how = { approvals: 'pending', card: true } as const;
+        await new ChatWithdraw(tx).openWork(spaceId, id, how, new Date());
+      });
   }
 
   /**
