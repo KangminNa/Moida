@@ -107,6 +107,7 @@ impl Desk for WinDesk {
             }
             "thumb" => capture::thumb(window(args)?),
             "cursor" => cursor(),
+            "idle" => input::idle(),
             _ => Err(DeskError::new("error", format!("모르는 동작이에요: {op}"))),
         }
     }

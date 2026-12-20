@@ -114,12 +114,18 @@ function run(preview: boolean): void {
   const deskPath =
     process.platform === 'win32' || process.platform === 'darwin' ? DeskProcess.find() : null;
   const desk = deskPath ? new DeskProcess(deskPath) : null;
+  // 누를 곳 표시(H4g)는 앱 창이 그린다. bridge는 아래에서 만들어지고 표시는 일할 때만 오니 늦게 묶는다
+  const desktop = desk ? new DesktopHand(desk, undefined, (m) => bridge.mark(m)) : null;
   const hands = new Hands([
     new FilesHand(undefined, undo, undefined, transfers),
     shell,
-    // 누를 곳 표시(H4g)는 앱 창이 그린다. bridge는 아래에서 만들어지고 표시는 일할 때만 오니 늦게 묶는다
-    ...(desk ? [new DesktopHand(desk, undefined, (m) => bridge.mark(m))] : []),
+    ...(desktop ? [desktop] : []),
   ]);
+  // 배경 창 모드 (5i): 사람이 쓰는 중인지 15초마다 보고, 바뀌면 서버에 (Moda가 hub_list의 inUse로 본다)
+  if (desktop)
+    setInterval(() => {
+      void desktop.quiet.humanIdle().then((s) => s !== null && link?.noteIdle(s));
+    }, 15_000).unref();
   const bridge = new AppBridge({
     thumb: () => hands.thumb(),
     web: (id) => `${(server ?? '').replace(/\/+$/, '')}/admin?pc=${id}`,

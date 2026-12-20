@@ -57,6 +57,7 @@ export class HubRunTool extends BaseTool {
               l2_turns: { type: 'integer', minimum: 0, maximum: 60 },
             },
           },
+          background: { type: 'string', enum: [...ScriptPlanInput.BACKGROUNDS] },
         },
         required: ['goal', 'scope', 'steps'],
       },

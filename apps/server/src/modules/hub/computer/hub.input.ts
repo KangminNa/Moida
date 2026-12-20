@@ -56,8 +56,8 @@ export interface HubProc {
 }
 
 /**
- * 허브의 state { l2: { ready, model }, procs? } (L2가 뜨거나 내려갈 때, 오래 도는 명령이 생기거나 끝날 때).
- * procs가 없으면 그대로 둔다 (옛 허브 앱)
+ * 허브의 state { l2: { ready, model }, procs?, user_idle_s? } (L2가 뜨거나 내려갈 때, 오래 도는 명령이 생기거나 끝날 때,
+ * 그 컴퓨터의 사람이 쓰는 중인지가 바뀔 때). procs가 없으면 그대로 둔다 (옛 허브 앱). user_idle_s는 표가 아니라 HubLinks에 (5i)
  */
 export class HubStateInput extends BaseRequest {
   static readonly PROCS_MAX = 10;
@@ -66,13 +66,15 @@ export class HubStateInput extends BaseRequest {
     readonly ready: boolean,
     readonly model: string | null,
     readonly procs: readonly HubProc[] | null,
+    /** 그 컴퓨터의 사람이 마지막으로 마우스 · 키보드를 만진 뒤 지난 초. 안 보내면 null */
+    readonly userIdleS: number | null,
   ) {
     super();
   }
 
   static from(raw: unknown): HubStateInput {
     return BaseRequest.read(raw, (f) => {
-      HubMessageInput.only(f, raw, ['l2', 'procs']);
+      HubMessageInput.only(f, raw, ['l2', 'procs', 'user_idle_s']);
       const l2 = f.nested('l2');
       const sent = typeof raw === 'object' && raw !== null && 'procs' in raw;
       const procs = f.optionalNestedList('procs', HubStateInput.PROCS_MAX).map((p, i) => {
@@ -93,6 +95,7 @@ export class HubStateInput extends BaseRequest {
         l2.boolean('ready'),
         l2.optionalText('model', 80),
         sent ? procs : null,
+        f.optionalInteger('user_idle_s', 0, 2_000_000_000),
       );
     });
   }

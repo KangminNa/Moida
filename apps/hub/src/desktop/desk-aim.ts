@@ -49,8 +49,15 @@ export class DeskAim {
     }
   }
 
-  /** 표시하고 멈춘 뒤 손대고, 끝나면(실패해도) 표시를 끈다 */
-  async around<T>(ref: string, label: string, ctx: VerbContext, act: () => Promise<T>): Promise<T> {
+  /** 표시하고 멈춘 뒤 손대고, 끝나면(실패해도) 표시를 끈다. 배경 창 모드(quiet)면 표시 없이 바로 */
+  async around<T>(
+    ref: string,
+    label: string,
+    ctx: VerbContext,
+    act: () => Promise<T>,
+    quiet = false,
+  ): Promise<T> {
+    if (quiet) return act();
     await this.at(ref, label, ctx);
     try {
       return await act();

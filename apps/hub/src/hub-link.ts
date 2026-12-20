@@ -1,5 +1,6 @@
 import { ActingLock } from './acting-lock';
 import type { BookCommand, CommandBook } from './command-book';
+import { DeskQuiet } from './desktop/desk-quiet';
 import type { Confirm, Hands } from './hands';
 import { LoginError } from './hub-login';
 import type { L2 } from './l2';
@@ -84,6 +85,8 @@ export class HubLink {
   private closing = false;
   private backoff = 1000;
   private readonly runs = new Map<string, ScriptRun>();
+  /** 그 컴퓨터의 사람이 쉰 초 (모르면 null) */
+  private userIdle: number | null = null;
   /** 손을 대는 스크립트는 한 번에 하나 (H3c) */
   private readonly lock = new ActingLock();
   /**
@@ -172,7 +175,16 @@ export class HubLink {
     this.send('state', {
       l2: { ready: this.options.l2.ready, model: this.options.l2.model },
       ...(procs ? { procs: procs.list().slice(0, 10) } : {}),
+      ...(this.userIdle !== null ? { user_idle_s: this.userIdle } : {}),
     });
+  }
+
+  /** 그 컴퓨터의 사람이 쉰 초 (배경 창 모드, 5i). 쓰는 중 · 아님이 바뀔 때만 서버에 알린다 */
+  noteIdle(seconds: number): void {
+    const was = this.userIdle;
+    this.userIdle = seconds;
+    const inUse = (s: number) => s < DeskQuiet.IN_USE_S;
+    if (was === null || inUse(was) !== inUse(seconds)) this.l2Changed();
   }
 
   /** 서버의 빠른 모델에게 묻는다 (T2). 보낸 봉투의 id, 연결이 없으면 null */

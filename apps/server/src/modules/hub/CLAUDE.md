@@ -22,6 +22,7 @@
   - hello의 `commandsVersion`이 다르면 `HubSocket`이 책을 보낸다. 실행은 지금도 펼친 스크립트를 보낸다
 - 웹 화면용 (H1d): `HubView.now`(열린 스크립트 마지막 하나) · `ScriptSteps` 정책(사건 → 단계 줄 · 계획 단계 수) · `HubService.pauseAll`(멈추지 않은 허브를 잠가 모두 멈춤)
 - 연결 (`link/`): `HubLinks`(허브마다 연결 하나 · 보내기 · 기다리기 · 결과 기억, 이 프로세스 메모리) · `HubSocket`(연결 하나: 첫 메시지는 hello, 그 뒤 event · pause · grant.off · state를 서비스 하나씩에) · `HubMessageInput`(봉투 `{type,id,ts,data}`, 모르는 칸 거절)
+  - `state.user_idle_s`(배경 창 모드 5i)는 표가 아니라 `HubLinks.noteIdle`(메모리, 끊기면 지움)에 두고 `HubView.inUse`(60초 안)로 보인다. 스크립트의 `background`는 `ScriptPlanInput`이 모양만 보고 그대로 허브에 넘긴다
   - `state.procs`(H3b)는 `Hub.noteProcs`로 `hubs.procs`에 둔다 (보내지 않으면 그대로). 끄기 `api/hubs/:id/procs/:procId/stop`은 관리자만, 허브에 `proc.stop`을 보내기만 한다 (연결 없으면 409 `offline`)
 - 파일 주고받기 (`transfer/`, H3b): `HubTransfer`(up · down, 100MB `TooLarge`, 7일 `assertLive`, 이름 다듬기) · `HubTransferService`(receive: 그 허브의 끝나지 않은 스크립트를 흘려 받기 전 · 뒤 두 번 보고 platform `BlobStore.saveStream`, offer: drive의 파일을 내려보낼 것으로, keep: drive `DriveFileService.adopt`) · `HubTransferQuery`(허브는 자기 down만 받고, Moda는 up만 읽는다) · `api/hub/transfers`(허브 기기 토큰, `ActorGuard`의 `/mcp` 밖 예외) · MCP `hub_file` · `hub_file_keep` · `hub_file_offer`
   - 파일 저장소의 해시는 `registerUse('hub.transfers.blob_hash')`로 7일 안의 것만 지킨다

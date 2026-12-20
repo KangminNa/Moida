@@ -137,6 +137,11 @@
           "items": {
             "$ref": "#/$defs/proc"
           }
+        },
+        "user_idle_s": {
+          "$comment": "그 컴퓨터의 사람이 마지막으로 마우스 · 키보드를 만진 뒤 지난 초 (허브가 낸 입력은 빼고). 60초를 넘나들 때 보낸다 (배경 창 모드, 5i)",
+          "type": "integer",
+          "minimum": 0
         }
       }
     },
@@ -193,6 +198,10 @@
         },
         "dryRun": {
           "type": "boolean"
+        },
+        "background": {
+          "$comment": "배경 창 모드 (docs/허브.md 5i): on이면 창을 앞으로 가져오지 않고 접근성 동작으로만, auto(없을 때도)는 사람이 1분 안에 손댔으면 on",
+          "enum": ["auto", "on", "off"]
         }
       }
     },

@@ -3,6 +3,7 @@ import { Actor, BaseTool } from '../../platform';
 import { ScriptService } from './script.service';
 import type { ScriptView } from './script.view';
 import { HubActInput, HubLookInput } from './script-look.input';
+import { ScriptPlanInput } from './script-plan.input';
 
 // 보고 → 생각하고 → 하기 (H4e 2026-12-18, docs/허브.md 8k장). Moda(작업 토큰)만. 설명 · 칸 설명은 hub.tools.ko.json.
 // 끝 결과의 그림(화면 · 창)은 MCP 그림으로 붙는다 (ScriptView.images)
@@ -51,6 +52,7 @@ export class HubActTool extends BaseTool {
       },
       apps: { type: 'array', items: { type: 'string', maxLength: 100 }, maxItems: 20 },
       look: { type: 'string', enum: ['screen', 'window', 'none'] },
+      background: { type: 'string', enum: [...ScriptPlanInput.BACKGROUNDS] },
       monitor: MONITOR,
       wait_seconds: { type: 'integer', minimum: 0, maximum: 120 },
     },

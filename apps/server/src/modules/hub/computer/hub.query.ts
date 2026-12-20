@@ -80,6 +80,7 @@ export class HubQuery extends BaseQuery {
       grants.filter((g) => g.hub_id === row.id),
       this.links.online(row.id),
       now.find((s) => s.hub_id === row.id) ?? null,
+      this.links.inUse(row.id),
     );
   }
 }

@@ -94,8 +94,11 @@ export class HubSocket implements SocketChannel {
       case 'grant.off':
         await grants.localOff(actor, hubId, GrantIdInput.fromHub(msg.data));
         return;
-      case 'state':
-        return hubs.state(actor, hubId, HubStateInput.from(msg.data));
+      case 'state': {
+        const state = HubStateInput.from(msg.data);
+        if (state.userIdleS !== null) this.services.links.noteIdle(hubId, state.userIdleS);
+        return hubs.state(actor, hubId, state);
+      }
       case 'l2.ask':
         return this.services.l2.ask(hubId, msg.id, HubL2AskInput.from(msg.data));
       case 'hello':

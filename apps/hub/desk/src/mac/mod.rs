@@ -258,6 +258,7 @@ impl Desk for MacDesk {
                 capture::shot(w.number, w.bounds, max)
             }
             "thumb" => capture::thumb(self.window(args)?.number),
+            "idle" => Ok(json!({ "idle_s": input::idle() })),
             "cursor" => {
                 let p = input::cursor();
                 Ok(json!({ "x": p.x.round() as i64, "y": p.y.round() as i64 }))

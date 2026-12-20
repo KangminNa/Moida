@@ -122,7 +122,13 @@ impl Ax {
         if enabled.and_then(|e| ffi::flag(&e)) == Some(false) {
             return Err(DeskError::new("not_found", "꺼진(눌 수 없는) 요소예요"));
         }
+        // 배경 창 모드(quiet): 마우스 · 키보드 · 앞 창이 있어야 하는 동작은 needs_front
+        let quiet = args.get("quiet").and_then(Value::as_bool).unwrap_or(false);
+        if quiet && matches!(what, "focus" | "click" | "show" | "scroll") {
+            return Err(needs_front());
+        }
         match what {
+            "invoke" | "tap" if quiet => invoke_quiet(&el),
             "invoke" => invoke(&el),
             "toggle" => press(&el),
             "select" => set(&el, "AXSelected", yes())
@@ -139,9 +145,9 @@ impl Ax {
                         "비밀 칸이에요. 그 컴퓨터에서 사람이 넣어야 해요",
                     ));
                 }
-                fill(&el, proto::text(args, "value")?)
+                fill(&el, proto::text(args, "value")?, quiet)
             }
-            "choose" => choose(&el, proto::text(args, "value")?),
+            "choose" => choose(&el, proto::text(args, "value")?, quiet),
             "click" => click(&el),
             "show" => show(&el, proto::number(args, "ms", 450)),
             "tap" => tap(&el, proto::number(args, "ms", 450)),
@@ -308,4 +314,24 @@ pub(super) fn invoke(el: &CFType) -> DeskResult {
         }
     }
     click(el)
+}
+
+/** 배경 창 모드의 누르기: AX 동작만. 마우스가 있어야 하면 needs_front */
+pub(super) fn invoke_quiet(el: &CFType) -> DeskResult {
+    for action in ["AXPress", "AXConfirm", "AXPick", "AXOpen"] {
+        match perform(el, action) {
+            Ok(()) => return Ok(json!({})),
+            Err(ffi::AX_ERR_INVALID) => return Err(fail(ffi::AX_ERR_INVALID)),
+            Err(_) => {}
+        }
+    }
+    Err(needs_front())
+}
+
+/** 배경 창 모드에서 마우스 · 키보드가 있어야 하는 동작 */
+pub(super) fn needs_front() -> DeskError {
+    DeskError::new(
+        "needs_front",
+        "이 요소는 마우스 · 키보드로만 다뤄요. 창을 앞으로 가져와야 해요 (배경 창 모드)",
+    )
 }

@@ -185,4 +185,36 @@ describe('hub_look · hub_act', () => {
     });
     assert.equal(many.ok, false);
   });
+
+  test('배경 창 모드: background를 스크립트에 싣고, 사람이 쓰는 중인지는 hub_list의 inUse (5i)', async () => {
+    const before = (await call('hub_list', {})).body;
+    const mine = () => (before.hubs as Json[]).find((h) => h.id === hubId);
+    assert.equal(mine()?.inUse, null);
+    hub.send('state', { l2: { ready: false }, user_idle_s: 4 });
+    let seen: Json | undefined;
+    for (let i = 0; i < 20 && seen?.inUse !== true; i++) {
+      await new Promise((r) => setTimeout(r, 50));
+      seen = ((await call('hub_list', {})).body.hubs as Json[]).find((h) => h.id === hubId);
+    }
+    assert.equal(seen?.inUse, true);
+
+    const acting = call('hub_act', {
+      hub_id: hubId,
+      request_id: randomUUID(),
+      why: '뒤에서 저장',
+      background: 'on',
+      steps: [{ verb: 'press', args: { role: 'button', name: '저장' } }],
+    });
+    const script = await finish({ outputs: [] });
+    assert.equal(script.script.background, 'on');
+    assert.ok((await acting).ok);
+    const wrong = await call('hub_act', {
+      hub_id: hubId,
+      request_id: randomUUID(),
+      why: '틀린 값',
+      background: 'maybe',
+      steps: [{ verb: 'tree' }],
+    });
+    assert.equal(wrong.ok, false);
+  });
 });

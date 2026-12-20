@@ -14,7 +14,7 @@ use windows::Win32::System::Com::{CoCreateInstance, CLSCTX_INPROC_SERVER};
 use windows::Win32::System::Variant::VARIANT;
 use windows::Win32::UI::Accessibility::*;
 
-use super::press::{click, invoke, scroll, show, tap};
+use super::press::{click, invoke, needs_front, scroll, show, tap};
 use super::walk::Walk;
 use super::window;
 use crate::proto::{self, DeskError, DeskResult};
@@ -130,8 +130,9 @@ impl Uia {
         }
     }
 
-    /** ref 하나에 동작 하나 */
+    /** ref 하나에 동작 하나. quiet(배경 창 모드)면 마우스 · 포커스를 건드리는 동작은 needs_front */
     pub fn act(&mut self, r#ref: &str, what: &str, args: &Value) -> DeskResult {
+        let quiet = args.get("quiet").and_then(Value::as_bool).unwrap_or(false);
         let el =
             self.refs.get(r#ref).cloned().ok_or_else(|| {
                 DeskError::new("stale_target", format!("{ref}는 지난 나무에 없어요"))
@@ -141,8 +142,11 @@ impl Uia {
             if !el.CurrentIsEnabled().map_err(fail)?.as_bool() {
                 return Err(DeskError::new("not_found", "꺼진(눌 수 없는) 요소예요"));
             }
+            if quiet && matches!(what, "focus" | "click" | "show") {
+                return Err(needs_front());
+            }
             match what {
-                "invoke" => invoke(&el),
+                "invoke" => invoke(&el, quiet),
                 "toggle" => pattern::<IUIAutomationTogglePattern>(&el, UIA_TogglePatternId)?
                     .Toggle()
                     .map_err(fail)
@@ -186,11 +190,12 @@ impl Uia {
                         _ => json!({}),
                     })
                 }
-                "choose" => self.choose(&el, proto::text(args, "value")?),
+                "choose" => self.choose(&el, proto::text(args, "value")?, quiet),
                 "click" => click(&el),
                 "show" => show(&el, proto::number(args, "ms", 450)),
+                "tap" if quiet => invoke(&el, true),
                 "tap" => tap(&el, proto::number(args, "ms", 450)),
-                "scroll" => scroll(&el, proto::number(args, "value", 600)),
+                "scroll" => scroll(&el, proto::number(args, "value", 600), quiet),
                 _ => Err(DeskError::new(
                     "error",
                     format!("모르는 동작이에요: {what}"),
@@ -201,19 +206,19 @@ impl Uia {
 
     /** 펼쳐서 이름이 value인 항목을 고른다 (콤보 상자 · 목록).
      * 그 아래에 없으면 그 앱이 창 밖에 띄운 목록에서 찾는다 (새 앱의 콤보 상자는 목록을 따로 띄운다) */
-    unsafe fn choose(&self, el: &IUIAutomationElement, value: &str) -> DeskResult {
+    unsafe fn choose(&self, el: &IUIAutomationElement, value: &str, quiet: bool) -> DeskResult {
         let fold =
             pattern::<IUIAutomationExpandCollapsePattern>(el, UIA_ExpandCollapsePatternId).ok();
         if let Some(p) = &fold {
             let _ = p.Expand();
             std::thread::sleep(std::time::Duration::from_millis(150));
         }
-        let mut found = self.pick(el, value, false)?;
+        let mut found = self.pick(el, value, false, quiet)?;
         if !found {
             let popups = self.window.map(window::popups).unwrap_or_default();
             for popup in popups.into_iter().take(POPUPS) {
                 if let Ok(root) = self.auto.ElementFromHandle(popup) {
-                    found = self.pick(&root, value, true)?;
+                    found = self.pick(&root, value, true, quiet)?;
                     if found {
                         break;
                     }
@@ -238,6 +243,7 @@ impl Uia {
         root: &IUIAutomationElement,
         value: &str,
         with_root: bool,
+        quiet: bool,
     ) -> Result<bool, DeskError> {
         let mut stack = vec![(root.clone(), 0usize)];
         let mut seen = 0;
@@ -252,7 +258,7 @@ impl Uia {
                 {
                     item.Select().map_err(fail)?;
                 } else {
-                    invoke(&node)?;
+                    invoke(&node, quiet)?;
                 }
                 return Ok(true);
             }

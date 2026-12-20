@@ -29,6 +29,8 @@ class FakeDesk implements DeskClient {
   cut = false;
   /** 브라우저 창의 지금 주소 (H4f) */
   url: string | null = 'https://login.ecount.com/ECERP';
+  /** OS가 본 마지막 입력 뒤 지난 초 (null이면 손가락이 모른다, 5i) */
+  idle: number | null = null;
   windows: { window: string; app: string; title: string; bundle?: string }[] = [
     { window: '11', app: 'notepad', title: '제목 없음 - 메모장' },
   ];
@@ -135,6 +137,8 @@ class FakeDesk implements DeskClient {
         return this.windows.find((w) => w.window === this.front) ?? null;
       case 'cursor':
         return { ...this.cursor };
+      case 'idle':
+        return this.idle === null ? {} : { idle_s: this.idle };
       case 'tree':
         if (this.closed) throw new HandError('stale_target', '창이 닫혔어요');
         return { nodes: this.nodes, cut: this.cut };
@@ -166,8 +170,10 @@ function ctx(
   asked: string[] = [],
   apps = ['notepad', 'calculatorapp', 'chrome'],
   sites: string[] = [],
+  background?: 'auto' | 'on' | 'off',
 ): VerbContext {
   return {
+    ...(background ? { background } : {}),
     site: (url) =>
       sites.length === 0 || (!!url && sites.some((s) => new URL(url).hostname.endsWith(s))),
     scriptId: 'script-test',
@@ -769,4 +775,83 @@ test('누를 곳 표시: 멈춘 사이 사람이 마우스를 움직이면 누�
     ['show'],
   );
   assert.equal(marks.at(-1), null);
+});
+
+test('배경 창 모드: 앞으로 가져오지 않고 보이는 손 없이 접근성 동작만 (5i)', async () => {
+  const { desk, run, marks } = setup();
+  desk.box = { x: 1, y: 2, w: 3, h: 4, unit: 'px' };
+  const quiet = ctx(true, [], undefined, [], 'on');
+  desk.front = '99';
+  assert.deepEqual(await run('open', { app: 'notepad' }, quiet), {
+    app: 'notepad',
+    title: '제목 없음 - 메모장',
+  });
+  assert.equal(desk.did('focus').length, 0);
+  assert.equal(desk.front, '99');
+  // 사람이 마우스를 움직이고 다른 창을 써도 멈추지 않는다
+  desk.cursor = { x: 500, y: 500 };
+  await run('press', { text: '저장' }, quiet);
+  assert.deepEqual(desk.did('act').at(-1), { ref: 'd3', do: 'tap', ms: 0, quiet: true });
+  assert.equal(desk.did('act').filter((a) => a.do === 'show').length, 0);
+  assert.deepEqual(marks, []);
+  await run('type', { role: 'textbox', name: '본문', text: '새 글' }, quiet);
+  assert.deepEqual(desk.did('act').at(-1), { ref: 'd2', do: 'set', value: '새 글' });
+  await run('scroll', { dy: 100 }, quiet);
+  assert.equal(desk.did('act').at(-1)?.quiet, true);
+  assert.equal(desk.did('focus').length, 0);
+});
+
+test('배경 창 모드: 대상 없는 글 · 키 · Enter · 데스크톱 옮기기는 needs_front (5i)', async () => {
+  const { desk, run } = setup();
+  const quiet = ctx(true, [], undefined, [], 'on');
+  await run('open', { app: 'notepad' }, quiet);
+  const fails = [
+    await run('type', { text: '안녕' }, quiet).catch((e) => e),
+    await run('type', { role: 'textbox', name: '본문', text: '안녕', submit: true }, quiet).catch(
+      (e) => e,
+    ),
+    await run('type', { text: '저장', role: 'button', name: '저장' }, quiet).catch((e) => e),
+    await run('key', { key: 'ctrl+s' }, quiet).catch((e) => e),
+    await run('desktop', { n: 2 }, quiet).catch((e) => e),
+  ];
+  assert.deepEqual(fails.map(code), Array(5).fill('needs_front'));
+  assert.equal(desk.did('text').length + desk.did('keys').length, 0);
+});
+
+test('배경 창 모드: 새로 띄운 앱이 앞을 가져가면 쓰던 창을 다시 앞으로 (5i)', async () => {
+  const { desk, run } = setup();
+  desk.windows.push({ window: '33', app: 'kakaotalk', title: '카카오톡' });
+  desk.front = '33';
+  await run('open', { app: 'calculatorapp' }, ctx(true, [], undefined, [], 'on'));
+  assert.equal(desk.launched, true);
+  assert.deepEqual(desk.did('focus'), [{ window: '33' }]);
+});
+
+test('배경 창 모드 auto: 사람이 1분 안에 손댔으면 배경, 허브의 입력은 사람으로 치지 않는다 (5i)', async () => {
+  const busy = setup();
+  busy.desk.idle = 3;
+  await busy.run('open', { app: 'notepad' });
+  assert.equal(busy.desk.did('focus').length, 0);
+
+  const away = setup();
+  away.desk.idle = 600;
+  await away.run('open', { app: 'notepad' });
+  assert.deepEqual(away.desk.did('focus'), [{ window: '11' }]);
+  // 허브가 방금 키를 냈다: OS의 쉰 초가 허브의 입력과 맞으면 사람이 아니다
+  await away.run('key', { key: 'ctrl+s' });
+  away.desk.idle = 0;
+  assert.equal(await away.hand.quiet.humanIdle(), 60);
+  away.desk.idle = null;
+  assert.equal(await away.hand.quiet.humanIdle(), null);
+});
+
+test('배경 창 모드 off: 사람이 쓰는 중이어도 앞으로 가져온다 · 한 스크립트 안에서는 처음 정한 대로 (5i)', async () => {
+  const { desk, run } = setup();
+  desk.idle = 1;
+  await run('open', { app: 'notepad' }, ctx(true, [], undefined, [], 'off'));
+  assert.deepEqual(desk.did('focus'), [{ window: '11' }]);
+  desk.idle = 900;
+  // 같은 스크립트(script-test)는 처음 정한 off 그대로
+  await run('key', { key: 'ctrl+s' });
+  assert.equal(desk.did('keys').length, 1);
 });

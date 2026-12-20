@@ -6,7 +6,7 @@ use core_foundation::boolean::CFBoolean;
 use core_foundation::string::CFString;
 use serde_json::json;
 
-use super::ax::{attr, done, fail, frame, invoke, perform, set, yes};
+use super::ax::{attr, done, fail, frame, invoke, invoke_quiet, needs_front, perform, set, yes};
 use super::{ffi, guard, input};
 use crate::proto::{self, DeskError, DeskResult};
 
@@ -30,7 +30,7 @@ pub(super) fn open_or_close(el: &CFType, open: bool) -> DeskResult {
 }
 
 /** 펼쳐서 그 아래의 이름이 value인 항목을 누른다 (팝업 단추 · 콤보 상자 · 목록) */
-pub(super) fn choose(el: &CFType, value: &str) -> DeskResult {
+pub(super) fn choose(el: &CFType, value: &str, quiet: bool) -> DeskResult {
     let _ = perform(el, "AXShowMenu").or_else(|_| perform(el, "AXPress"));
     std::thread::sleep(std::time::Duration::from_millis(200));
     let mut stack = vec![(el.clone(), 0usize)];
@@ -51,7 +51,11 @@ pub(super) fn choose(el: &CFType, value: &str) -> DeskResult {
             if set(&node, "AXSelected", yes()).is_ok() {
                 return Ok(json!({}));
             }
-            return invoke(&node);
+            return if quiet {
+                invoke_quiet(&node)
+            } else {
+                invoke(&node)
+            };
         }
         if depth < 6 {
             let children = attr(&node, "AXChildren")
@@ -67,7 +71,11 @@ pub(super) fn choose(el: &CFType, value: &str) -> DeskResult {
             );
         }
     }
-    let _ = input::keys("escape");
+    if quiet {
+        let _ = perform(el, "AXCancel");
+    } else {
+        let _ = input::keys("escape");
+    }
     Err(DeskError::new(
         "not_found",
         format!("'{}' 항목을 찾지 못했어요", proto::cut(value, 40)),
@@ -79,8 +87,12 @@ const VALUE_MAX: usize = 8000;
 
 /** 글 칸의 내용을 value로 바꾸고, 다시 읽은 값을 돌려준다 (앱이 받지 않았거나 고쳐 썼으면 core가 알린다).
  * 웹 화면(AXWebArea) 안의 칸은 AXValue를 넣어도 페이지의 스크립트가 모르므로 모두 골라 키보드로 친다 */
-pub(super) fn fill(el: &CFType, value: &str) -> DeskResult {
-    let focused = set(el, "AXFocused", yes()).is_ok();
+pub(super) fn fill(el: &CFType, value: &str, quiet: bool) -> DeskResult {
+    // 웹 칸은 키보드로 치므로 배경 창 모드에서는 못 한다
+    if quiet && in_web(el) {
+        return Err(needs_front());
+    }
+    let focused = !quiet && set(el, "AXFocused", yes()).is_ok();
     if in_web(el) {
         std::thread::sleep(std::time::Duration::from_millis(60));
         let here = attr(el, "AXFocused")

@@ -141,6 +141,7 @@ extern "C" {
     pub fn CGPreflightPostEventAccess() -> bool;
     pub fn CGRequestPostEventAccess() -> bool;
     pub fn CGEventSourceCreate(state: i32) -> CGEventSourceRef;
+    pub fn CGEventSourceSecondsSinceLastEventType(state: i32, kind: u32) -> f64;
     pub fn CGEventCreate(source: CGEventSourceRef) -> CGEventRef;
     pub fn CGEventGetLocation(event: CGEventRef) -> CGPoint;
     pub fn CGEventCreateKeyboardEvent(source: CGEventSourceRef, key: u16, down: bool)
