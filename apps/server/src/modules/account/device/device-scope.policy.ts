@@ -11,12 +11,12 @@ export class DeviceScopes {
    * 요청하지 않은 연결만 고른다. 화면은 업무용을 먼저 골라 둔다.
    *   record: 기록만 (페이지 보관 · 공개 읽기, 지금까지의 기본)
    *   work: 업무용 (+ 비공개 읽기 · 초안 쓰기 · 대표에게 맡기기 · 승인 대기 보기)
-   *   all: 전부 (업무용과 같다. 세션 정리는 2026-12-09에 없앴다). 일 빌리기(run)는 러너만이라 어느 묶음에도 없다
+   *   all: 전부 (업무용 + 지난 세션 읽기 memory, B1 2026-12-20). 일 빌리기(run)는 러너만이라 어느 묶음에도 없다
    */
   static readonly PRESETS: Readonly<Record<string, DeviceRow['scopes']>> = {
     record: [Actor.UPLOAD, Actor.READ_PUBLIC],
     work: [Actor.UPLOAD, Actor.READ_ALL, Actor.WRITE, Actor.DELEGATE, Actor.INBOX],
-    all: [Actor.UPLOAD, Actor.READ_ALL, Actor.WRITE, Actor.DELEGATE, Actor.INBOX],
+    all: [Actor.UPLOAD, Actor.READ_ALL, Actor.WRITE, Actor.DELEGATE, Actor.INBOX, Actor.MEMORY],
   };
   /**
    * 앱이 승인 요청의 scope에 이름 하나를 실어 고르는 기기 모양 (이름 → 권한). 섞어 요청하지 못한다 (AuthorizationPolicy).

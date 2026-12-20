@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { createInterface } from 'node:readline';
+import type { Tool } from '@moida/transcript';
 import type { TalkView } from './ask/hub-talk';
 import type { BookCommand } from './command-book';
 import type { DeskMark } from './desktop/desk-aim';
@@ -8,17 +9,17 @@ import type { UndoItem } from './files/file-undo';
 import type { Confirm, ConfirmAnswer, ConfirmQuestion } from './hands';
 import type { HubStatus } from './hub-link';
 import type { RunView, TodayItem } from './run-board';
-import type { SessionsView } from './sessions/session-import';
+import type { SessionsScreen } from './sessions/session-auto';
 import type { ProcInfo } from './shell/shell-procs';
 
 // 앱 화면(apps/hub/app)과 core 사이 (docs/허브.md 8d장). 메시지는 JSON 한 줄씩이고 통로는 둘이다:
 // 배포판은 Tauri가 core를 옆 프로세스로 띄워 표준 입출력으로, 개발은 `preview`가 127.0.0.1의 작은 서버로 (AppPreview).
 //   core → 앱: status · grants · run · today · confirm · confirmDone · login{state, site, error} · procs{items} · undos{items} ·
-//             osPerm{accessibility, events, screen}(macOS, H4b) · sessions{tools, recent, busy, last}(T6) ·
+//             osPerm{accessibility, events, screen}(macOS, H4b) · sessions{tools, recent, busy, last, auto}(T6 · B1) ·
 //             ready{desktop, l2}(준비 카드, T4) · talk{chatId, state, lines, error, message}(Moda에게 맡기기, T7) ·
 //             commands{items[{name, summary, hands}]}(할 수 있는 일, T8c) · preview{on, skipped}(미리 보기 모드, H4h) · halted{stopped}(H4h)
 //   앱 → core: confirm{id, ok} · pause{paused} · grantOff{grantId} · stop{scriptId} · watch{open} · quit · login{site} · logout ·
-//             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · osPermReset(권한 다시 맞추기) · osPermOpen{pane} · sessionsScan · sessionsImport(T6) ·
+//             procStop{procId} · undo{id} · osPermAsk(macOS 권한 켜기, H4b) · osPermReset(권한 다시 맞추기) · osPermOpen{pane} · sessionsScan · sessionsImport(T6) · sessionsAuto{on, from?, tools?}(B1) ·
 //             ask{text, redirect?}(1000자까지, redirect는 H4h) · askNew(T7) · halt{reason?}(멈춤 단축키 · 트레이, H4h) · preview{on}(H4h)
 // 되돌리기(H3b)는 이 화면에서만: 서버 · 웹에는 길이 없다
 // 로그인(H1b): 열쇠가 없으면 core는 꺼지지 않고 login{state: 'needed'}로 기다린다. 앱이 login{site}를 보내면 브라우저로 승인받는다
@@ -48,6 +49,8 @@ export interface AppCommands {
   sessionsScan(): void;
   /** 아직 보내지 않은 세션을 서버로 가져오기 (사람이 누를 때만, T6) */
   sessionsImport(): void;
+  /** 세션 저절로 모으기 켜기 · 끄기 · 도구 고르기 (B1). from은 처음 켤 때 지금부터 · 전부 */
+  sessionsAuto(on: boolean, from: 'now' | 'all' | null, tools: Tool[] | null): void;
   /** 입력창의 말을 Moda에게 (T7). 대화가 있으면 이어서, redirect면 하던 차례를 바꿔서 (H4h) */
   ask(text: string, redirect: boolean): void;
   /** 멈춤 단축키 · 트레이의 멈추기 (H4h): 이 컴퓨터의 스크립트 · 셸을 멈추고 서버에 알린다 */
@@ -168,7 +171,7 @@ export class AppBridge implements Confirm {
     this.post({ type: 'talk', ...view });
   }
 
-  sessions(view: SessionsView): void {
+  sessions(view: SessionsScreen): void {
     this.post({ type: 'sessions', ...view });
   }
 
@@ -245,6 +248,7 @@ export class AppBridge implements Confirm {
     const open = bool('open');
     const site = str('site');
     const procId = str('procId');
+    const on = bool('on');
     if (msg.type === 'confirm' && id) this.settle(id, msg.ok === true);
     if (msg.type === 'pause' && paused !== null) commands.pause(paused);
     if (msg.type === 'grantOff' && grantId) commands.grantOff(grantId);
@@ -263,10 +267,16 @@ export class AppBridge implements Confirm {
       commands.osPermOpen(pane);
     if (msg.type === 'sessionsScan') commands.sessionsScan();
     if (msg.type === 'sessionsImport') commands.sessionsImport();
+    if (msg.type === 'sessionsAuto' && on !== null) {
+      const from = msg.from === 'now' || msg.from === 'all' ? msg.from : null;
+      const tools = Array.isArray(msg.tools)
+        ? msg.tools.filter((t): t is Tool => t === 'claude_code' || t === 'codex')
+        : null;
+      commands.sessionsAuto(on, from, tools);
+    }
     const text = str('text');
     if (msg.type === 'ask' && text) commands.ask(text, msg.redirect === true);
     if (msg.type === 'halt') commands.halt(msg.reason === 'tray' ? 'tray' : 'hotkey');
-    const on = bool('on');
     if (msg.type === 'preview' && on !== null) commands.preview(on);
     if (msg.type === 'askNew') commands.askNew();
     if (msg.type === 'console') commands.console();

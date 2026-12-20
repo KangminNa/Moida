@@ -12,7 +12,7 @@
     }
   },
   "session_find": {
-    "description": "내 세션(내 컴퓨터의 Claude Code · Codex 세션과 Moda의 지난 세션)을 찾는다. 앞 대화 · 지난 작업에서 정한 것 · 막힌 곳이 필요할 때 먼저 부른다. query는 제목 · 폴더 · 브랜치 · 줄 본문에서 찾고, signal로 거절 · 훅 막음 · 실패가 있던 세션만 고른다. 최근 것부터 10개까지. 세션마다 card(첫 · 마지막 사람 말, 마지막 compact 요약의 앞, 바꾼 파일, 이어 읽을 자리 resumeSeq)로 고른다. 찾은 세션은 session_outline으로 목차를 보고 session_read로 필요한 줄만 읽는다.",
+    "description": "내 세션(내 컴퓨터의 Claude Code · Codex 세션과 Moda의 지난 세션)을 찾는다. 앞 대화 · 지난 작업에서 정한 것 · 막힌 곳이 필요할 때 먼저 부른다. query는 제목 · 폴더 · 브랜치 · 줄 본문에서 찾고, signal로 거절 · 훅 막음 · 실패가 있던 세션만 고른다. 최근 것부터 10개까지. 세션마다 card(첫 · 마지막 사람 말, 마지막 compact 요약의 앞, 바꾼 파일, 이어 읽을 자리 resumeSeq)로 고른다. 찾은 세션은 session_outline으로 목차를 보고 session_read로 필요한 줄만 읽는다. 관리자가 기기 메뉴에서 \"지난 세션 읽기\"를 켠 AI 도구도 부를 수 있다.",
     "input": {
       "query": "찾을 글 (200자까지, 그대로 들어 있는 것)",
       "tool": "세션을 만든 도구 (claude_code · codex)",

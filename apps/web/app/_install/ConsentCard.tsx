@@ -20,7 +20,7 @@ const PRESET_LABELS: Readonly<Record<string, readonly [string, string]>> = {
     '업무용',
     'Moda에게 맡기기 · 결과 · 결과물 · 승인 대기 보기 · 비공개 읽기 · 비공개 글 쓰기',
   ],
-  all: ['전부', '업무용과 같음'],
+  all: ['전부', '업무용 + 지난 세션 읽기'],
 };
 
 export function ConsentCard({

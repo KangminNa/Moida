@@ -24,6 +24,7 @@ import { PreviewMode } from './preview-mode';
 import { RunBoard } from './run-board';
 import { PreferLocalL2, ServerL2 } from './server-l2';
 import { HubMcp } from './sessions/hub-mcp';
+import { SessionAuto } from './sessions/session-auto';
 import { SessionImport } from './sessions/session-import';
 import { ShellHand } from './shell/shell-hand';
 import { HubTransfers } from './transfers';
@@ -98,7 +99,15 @@ function run(preview: boolean): void {
     new SessionFiles(),
     () => pushed,
     mcp,
-    (view) => bridge.sessions(view),
+    (view) => bridge.sessions({ ...view, auto: auto.view() }),
+  );
+  // 세션 저절로 모으기 (B1): 켜 두면 붙어 있는 동안 5분마다 바뀐 세션만 (설정은 이 컴퓨터에 하나)
+  const auto = new SessionAuto(
+    join(hubHome, 'hub-sessions-auto.json'),
+    sessions,
+    () => token !== null && pushed !== null,
+    () => bridge.sessions({ ...sessions.view(), auto: auto.view() }),
+    join(hubHome, 'sessions-pushed.json'),
   );
   // 앱에서 Moda에게 바로 맡기기 (T7): 이 컴퓨터를 대상으로 한 대화를 열고 소식을 길게 기다려 받는다
   const talk = new HubTalk(
@@ -185,6 +194,7 @@ function run(preview: boolean): void {
     const mark = createHash('sha256').update(`${site}\0${device}`).digest('hex').slice(0, 12);
     pushed = new PushedFiles(hubHome, `hub-sessions-${mark}.json`);
     sessions.scan();
+    auto.kick();
     const book = new CommandBook(join(hubHome, `commands-${mark}.json`), (b) =>
       bridge.commands(b.commands),
     );
@@ -265,6 +275,7 @@ function run(preview: boolean): void {
       server = null;
       token = null;
       pushed = null;
+      auto.halt();
       talk.stop();
       login.forget();
       bridge.login('needed');
@@ -280,6 +291,7 @@ function run(preview: boolean): void {
     osPermOpen: (pane) => permit?.open(pane),
     sessionsScan: () => void sessions.scan(),
     sessionsImport: () => void sessions.run().catch(() => sessions.scan()),
+    sessionsAuto: (on, from, tools) => auto.set(on, from, tools),
     ask: (text, redirect) => void talk.send(text, redirect),
     // 멈춤 단축키 (H4h): 스크립트 · 오래 도는 명령을 멈추고 서버에 알린다 (서버는 이 컴퓨터를 향한 대화의 차례를 멈춘다)
     halt: (reason) => {

@@ -17,6 +17,7 @@ const ICONS = {
   x: '<path d="M7 7l10 10M17 7L7 17"/>',
   pause: '<path d="M9 6.5v11M15 6.5v11"/>',
   stop: '<rect x="7" y="7" width="10" height="10" rx="2"/>',
+  sync: '<path d="M19.5 12a7.5 7.5 0 0 1-12.8 5.3M4.5 12a7.5 7.5 0 0 1 12.8-5.3"/><path d="M17.5 3.5v3.3h-3.3M6.5 20.5v-3.3h3.3"/>',
   lock: '<rect x="5" y="10.5" width="14" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/>',
 };
 /** 손 (브라우저는 H4f부터 화면 손이 다룬다) */
@@ -40,6 +41,8 @@ const state = {
   ready: null,
   /** 이 컴퓨터의 세션 (T6): {tools, recent, busy, last} */
   sessions: null,
+  /** 저절로 모으기를 처음 켤 때 범위(지금부터 · 전부)를 고르는 중 (B1) */
+  autoPick: false,
   /** macOS의 OS 권한 (H4b): {accessibility, events, screen} */
   osPerm: null,
   /** 앱에서 맡긴 대화 (T7): {chatId, state, lines, error, message} */
@@ -513,7 +516,7 @@ function nowView() {
 /** 준비 카드 (T4): 이 컴퓨터에서 Moda가 쓸 수 있는 것. 모두 갖춰졌으면 한 줄만 */
 function readyView() {
   const r = state.ready;
-  if (!r) return null;
+  if (!r) return autoAskView();
   const l2 = { local: '이 컴퓨터의 claude', server: '서버가 대신', none: '없음 · 정한 단계만' }[
     r.l2
   ];
@@ -526,14 +529,14 @@ function readyView() {
     ],
     ['shell', '빠른 모델', l2 ?? '확인 중', r.l2 !== 'none'],
   ];
+  const ask = autoAskView();
   if (rows.every((x) => x[3]))
-    return h(
-      'div',
-      { class: 'hint' },
-      icon('check', 14),
-      '준비됨: 화면 손(브라우저 포함) · 빠른 모델',
+    return (
+      ask ??
+      h('div', { class: 'hint' }, icon('check', 14), '준비됨: 화면 손(브라우저 포함) · 빠른 모델')
     );
   return [
+    ask,
     h('div', { class: 'lab' }, '준비'),
     h(
       'div',
@@ -694,6 +697,156 @@ function undosView() {
   ];
 }
 
+/** 준비 카드의 한 번 묻기 (B1): 저절로 모으기를 아직 묻지 않았을 때만 */
+function autoAskView() {
+  const a = state.sessions?.auto;
+  if (!a || a.on || a.asked) return null;
+  return h(
+    'div',
+    { class: 'card grants' },
+    h(
+      'div',
+      { class: 'gl' },
+      h('div', { class: 'ico' }, icon('sync', 16)),
+      h(
+        'div',
+        { class: 'w' },
+        h('div', null, '세션을 저절로 모을까요?'),
+        h('div', null, '5분마다 바뀐 세션을 서버로 보내요'),
+      ),
+    ),
+    h(
+      'div',
+      { class: 'row-ft' },
+      h(
+        'button',
+        {
+          class: 'btn soft',
+          type: 'button',
+          onclick: () => send({ type: 'sessionsAuto', on: false }),
+        },
+        '나중에',
+      ),
+      h(
+        'button',
+        {
+          class: 'btn accent',
+          type: 'button',
+          onclick: () => send({ type: 'sessionsAuto', on: true, from: 'now' }),
+        },
+        '지금부터 켜기',
+      ),
+    ),
+  );
+}
+
+/** 세션 저절로 모으기 (B1): 켜기 줄, 처음 켤 때 범위 고르기, 도구 칩 */
+function autoView() {
+  const a = state.sessions?.auto;
+  if (!a) return null;
+  const ago = (at) => {
+    const min = Math.round((Date.now() - new Date(at).getTime()) / 60_000);
+    return min < 1 ? '방금' : min < 60 ? `${min}분 전` : `${Math.round(min / 60)}시간 전`;
+  };
+  const what = !a.on
+    ? '켜면 5분마다 바뀐 세션만 보내요'
+    : a.last?.stopped
+      ? `멈춤: ${a.last.stopped}`
+      : a.last
+        ? `마지막 ${ago(a.last.at)} · 새로 ${a.last.sent}${a.last.failed ? ` · 실패 ${a.last.failed}` : ''}`
+        : a.nextAt
+          ? '곧 첫 차례'
+          : '서버에 붙으면 시작해요';
+  const pick = (from) => {
+    state.autoPick = false;
+    send({ type: 'sessionsAuto', on: true, from });
+  };
+  const old = (state.sessions?.tools ?? []).reduce((n, t) => n + t.due, 0);
+  const toggle = (tool) => {
+    const tools = a.tools.includes(tool) ? a.tools.filter((t) => t !== tool) : [...a.tools, tool];
+    if (tools.length) send({ type: 'sessionsAuto', on: true, tools });
+  };
+  return h(
+    'div',
+    { class: 'card grants' },
+    h(
+      'div',
+      { class: 'gl' },
+      h('div', { class: 'ico' }, icon('sync', 16)),
+      h('div', { class: 'w' }, h('div', null, '저절로 모으기'), h('div', null, what)),
+      h('button', {
+        class: 'tg',
+        type: 'button',
+        role: 'switch',
+        'aria-checked': a.on ? 'true' : 'false',
+        'aria-label': a.on ? '저절로 모으기 끄기' : '저절로 모으기 켜기',
+        onclick: () => {
+          if (a.on) send({ type: 'sessionsAuto', on: false });
+          else {
+            state.autoPick = !state.autoPick;
+            render();
+          }
+        },
+      }),
+    ),
+    !a.on &&
+      state.autoPick &&
+      h(
+        'div',
+        { class: 'gl' },
+        h(
+          'div',
+          { class: 'w' },
+          h('div', null, '범위'),
+          h('div', null, old ? `옛 세션 ${old}개` : '옛 세션 없음'),
+        ),
+        h('button', { class: 'btn soft', type: 'button', onclick: () => pick('all') }, '전부'),
+        h(
+          'button',
+          { class: 'btn accent', type: 'button', onclick: () => pick('now') },
+          '지금부터',
+        ),
+      ),
+    a.on &&
+      h(
+        'div',
+        { class: 'gl' },
+        h(
+          'div',
+          { class: 'w' },
+          h('div', null, '모을 도구'),
+          h('div', null, '하나는 켜 둬야 해요'),
+        ),
+        [
+          ['claude_code', 'Claude Code'],
+          ['codex', 'Codex'],
+        ].map(([tool, label]) =>
+          h(
+            'button',
+            {
+              class: a.tools.includes(tool) ? 'chip' : 'chip r',
+              type: 'button',
+              'aria-pressed': a.tools.includes(tool) ? 'true' : 'false',
+              onclick: () => toggle(tool),
+            },
+            label,
+          ),
+        ),
+      ),
+    a.cliToo &&
+      h(
+        'div',
+        { class: 'gl' },
+        h(
+          'div',
+          { class: 'w' },
+          h('div', null, 'CLI로도 보낸 적이 있어요'),
+          h('div', null, '같은 세션이 둘이 될 수 있어요. 한쪽으로만 보내요'),
+        ),
+      ),
+  );
+}
+
 /** 이 컴퓨터의 Claude Code · Codex 세션 (T6). 가져오기는 사람이 누를 때만 */
 function sessionsView() {
   const s = state.sessions;
@@ -750,6 +903,8 @@ function sessionsView() {
     h(
       'div',
       { class: 'body' },
+      autoView(),
+      h('div', { class: 'lab' }, '이 컴퓨터의 세션'),
       h(
         'div',
         { class: 'card grants' },

@@ -242,6 +242,23 @@ describe('Moda 세션 · 당겨 읽기', () => {
     assert.match(missing.body.text, /세션/);
   });
 
+  test('지난 세션 읽기(memory) 기기: 세 도구를 읽는다, 없으면 못 읽는다 (B1)', async () => {
+    const reader = await device('B1 지난 세션 읽기', ['memory']);
+    const found = await tool(reader, 'session_find', { query: '포트' });
+    assert.equal(found.ok, true, found.body.text);
+    const [hit] = found.body.sessions as Json[];
+    assert.ok(hit);
+    const outline = await tool(reader, 'session_outline', { session_id: hit.id });
+    assert.equal(outline.ok, true, outline.body.text);
+    const read = await tool(reader, 'session_read', { session_id: hit.id, from: 'resume' });
+    assert.equal(read.ok, true, read.body.text);
+    assert.ok((read.body.lines as Json[]).length > 0);
+    const push = await tool(reader, 'session_push', chunk(`${randomUUID()}.jsonl`, ''));
+    assert.equal(push.ok, false, 'memory는 넣지 못한다');
+    const chat = await tool(reader, 'chat_read', { from_turn: 1 });
+    assert.equal(chat.ok, false, 'memory는 대화를 읽지 못한다');
+  });
+
   test('규칙 카드 · 이어 읽기: 마지막 compact 요약과 그 뒤 (S1d)', async () => {
     const id = randomUUID();
     const compact = JSON.stringify({

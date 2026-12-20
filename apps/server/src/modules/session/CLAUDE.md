@@ -17,7 +17,7 @@
   - 정리본 줄의 글은 `SensitivePolicy`로 비밀값을 지운 뒤 넣는다. 같은 `source_ref`는 한 번만
   - 바깥 제목(S1e): `title`은 `Session.name`이 `given_title`에 둔다(파서가 건드리지 않아 다시 파싱해도 남는다). `data`가 비면 원본 자리는 그대로 제목만 (조각 저장 없음)
   - 부모(하위 에이전트 · 포크)는 같은 기기 · 도구에서 `source_id`로 찾고, 부모가 늦게 오면 `adoptChildren`이 잇는다
-- 당겨 읽기 (`read/`, S1c): `SessionReadQuery`(`find` · `outline` · `read`) · MCP `session_find` · `session_outline` · `session_read`(작업 토큰 `Actor.AGENT`만, `AgentActor.require`의 공간). `lines`만 읽는다. 찾기의 LIKE는 `\ % _`를 이스케이프한다
+- 당겨 읽기 (`read/`, S1c): `SessionReadQuery`(`find` · `outline` · `read`) · MCP `session_find` · `session_outline` · `session_read`(작업 토큰 `Actor.AGENT`, 또는 `Actor.MEMORY` 기기(B1, 2026-12-20: 사람의 AI 도구. 자기 공간, `spaceOf`). `chat_read`는 작업 토큰만). `lines`만 읽는다. 찾기의 LIKE는 `\ % _`를 이스케이프한다
   - 제목은 `coalesce(given_title, title)`, 찾기의 LIKE도 둘 다 (S1e)
   - 주인의 화면 API (S1f, `session-read.api.ts`): `GET api/sessions`(30개씩, 기기 거르기, 커서 `SessionFindInput.cursorAfter`) · `:id` · `:id/lines`, 도구와 같은 Query. 공간은 `SessionReadQuery.spaceOf`(작업 토큰 또는 주인, 방문자 · 기기 403)
   - 규칙 카드(S1d): `cardOf`가 첫 · 마지막 사람 말, 마지막 compact 요약의 앞, 바꾼 파일, `resumeSeq`(마지막 compact 요약 줄)를 줄에서 바로 뽑는다(색인 `lines_marks`). `session_read`의 `from: "resume"`은 그 자리부터

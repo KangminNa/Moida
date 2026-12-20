@@ -36,6 +36,13 @@ export interface ImportTally {
   readonly stopped: string | null;
 }
 
+/** 가져올 범위 (저절로 모으기, B1). 비우면 전부 */
+export interface ImportRange {
+  /** 이 때(ISO) 뒤에 바뀐 파일만 */
+  readonly since?: string | null;
+  readonly tools?: readonly Tool[];
+}
+
 export interface SessionsView {
   readonly tools: readonly SessionToolCount[];
   readonly recent: readonly SessionRow[];
@@ -70,14 +77,23 @@ export class SessionImport {
     return this.post();
   }
 
-  /** 아직 보내지 않았거나 바뀐 세션을 모두 보낸다. 이미 도는 중이면 그대로 */
-  async run(): Promise<ImportTally | null> {
+  /**
+   * 아직 보내지 않았거나 바뀐 세션을 모두 보낸다. 이미 도는 중이면 그대로.
+   * 저절로 모으기(B1)는 범위를 준다: since보다 오래 바뀌지 않은 파일 · tools 밖의 도구는 건너뛴다
+   */
+  async run(range: ImportRange = {}): Promise<ImportTally | null> {
     const pushed = this.pushed();
     if (this.busy || !pushed) return null;
     this.scan();
     const titles = this.titleOf;
-    const due = this.found.filter((f) => !pushed.same(f, titles(f)));
-    const same = this.found.length - due.length;
+    const since = range.since ? new Date(range.since).getTime() : null;
+    const inRange = this.found.filter(
+      (f) =>
+        (!range.tools || range.tools.includes(f.tool)) &&
+        (since === null || f.mtime.getTime() >= since),
+    );
+    const due = inRange.filter((f) => !pushed.same(f, titles(f)));
+    const same = inRange.length - due.length;
     const uploader = new SessionUploader(this.caller, pushed, () => {});
     const busy = { done: 0, total: due.length };
     this.busy = busy;
