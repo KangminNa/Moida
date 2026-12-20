@@ -1,6 +1,7 @@
 import type { BrowsePlan } from './browser-mcp';
 import { ChatTurn } from './chat-turn';
 import { CliRuntime } from './cli-runtime';
+import type { ExternalMcp } from './external-mcp';
 import { JobHere } from './job-here';
 import { JobLineage } from './job-lineage';
 import { type JobNote, JobNotes } from './job-notes';
@@ -139,7 +140,8 @@ export class Job {
     readonly notes: readonly JobNote[] = [],
   ) {}
 
-  static from(raw: Json): Job {
+  /** extra: 러너가 더 붙이는 도구 (앱의 로컬 MCP, M3) */
+  static from(raw: Json, extra: readonly ExternalMcp[] = []): Job {
     const task = raw.child('task');
     const agent = raw.child('agent');
     const target = raw.child('target');
@@ -167,7 +169,11 @@ export class Job {
       raw.field('skill_package') ? SkillPackage.from(raw.child('skill_package')) : null,
       ChatTurn.from(payload, raw.field('chat_updates') ? raw.child('chat_updates') : null),
       raw.field('prompt_package') ? SkillPackage.from(raw.child('prompt_package')) : null,
-      CliRuntime.from(agent, JobRoute.from(payload)?.skipsConnectors ? [] : raw.list('tools')),
+      CliRuntime.from(
+        agent,
+        JobRoute.from(payload)?.skipsConnectors ? [] : raw.list('tools'),
+        extra,
+      ),
       JobRefs.from(payload),
       JobLineage.from(raw.child('run')),
       raw.optionalText('deliver'),

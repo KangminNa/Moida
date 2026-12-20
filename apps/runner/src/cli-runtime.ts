@@ -22,13 +22,17 @@ export class CliRuntime {
   ) {}
 
   /** next_jobs의 agent · tools 칸에서. 옛 서버면 칸이 없어 기본값. 웹 검색은 늘 CLI 내장 검색이다 (2026-12-05) */
-  static from(agent: Json = Json.of({}), tools: readonly Json[] = []): CliRuntime {
+  static from(
+    agent: Json = Json.of({}),
+    tools: readonly Json[] = [],
+    extra: readonly ExternalMcp[] = [],
+  ): CliRuntime {
     const model = agent.text('model');
     const effort = agent.text('effort');
     return new CliRuntime(
       CliRuntime.MODEL.test(model) ? model : '',
       CliRuntime.EFFORT.test(effort) ? effort : '',
-      ExternalMcp.list(tools),
+      [...ExternalMcp.list(tools), ...extra],
     );
   }
 

@@ -83,8 +83,8 @@ export class ScriptIdInput extends BaseRequest {
 
 /** 허브의 event { scriptId, kind, data?, result? }. result는 script.end에서만 (서버 메모리에 10분) */
 export class ScriptEventInput extends BaseRequest {
-  /** 허브가 알리는 사건 (reply · stop은 서버가 적는다) */
-  private static readonly FROM_HUB = SCRIPT_EVENT_KIND.filter((k) => k !== 'reply' && k !== 'stop');
+  /** 허브가 알리는 사건 (stop은 서버가 적는다. reply는 로컬 스크립트의 답만, M3: 엔티티가 본다) */
+  private static readonly FROM_HUB = SCRIPT_EVENT_KIND.filter((k) => k !== 'stop');
   /** 결과 본문의 한도 (JSON 글자 수) */
   private static readonly RESULT_MAX = 128 * 1024;
 
@@ -112,6 +112,33 @@ export class ScriptEventInput extends BaseRequest {
         known ?? 'step.start',
         f.optionalRecord('data'),
         result,
+      );
+    });
+  }
+}
+
+/**
+ * 허브의 script.local { id, taskId, script, dryRun } (M3 2026-12-20, docs/허브.md 5j): 앱의 로컬 MCP(pc_*)로 앱이 먼저 돌린
+ * 스크립트의 기록. 모양은 hub_run의 script와 같은 규칙으로 본다 (어긋나면 앱이 그 스크립트를 멈춘다)
+ */
+export class ScriptLocalInput extends BaseRequest {
+  private constructor(
+    readonly scriptId: string,
+    readonly taskId: string,
+    readonly plan: ScriptPlanInput,
+    readonly dryRun: boolean,
+  ) {
+    super();
+  }
+
+  static from(raw: unknown): ScriptLocalInput {
+    return BaseRequest.read(raw, (f) => {
+      HubMessageInput.only(f, raw, ['id', 'taskId', 'script', 'dryRun']);
+      return new ScriptLocalInput(
+        f.uuid('id'),
+        f.uuid('taskId'),
+        ScriptPlanInput.parse(f.nested('script')),
+        f.optionalBoolean('dryRun'),
       );
     });
   }

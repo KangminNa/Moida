@@ -138,6 +138,9 @@ export type ScriptEventNew = Partial<ScriptEventRow> & Pick<ScriptEventRow, 'scr
 /** hub.scripts.status (값 목록 CHECK) */
 export const SCRIPT_STATUS = ['sent', 'running', 'escalated', 'done', 'failed', 'stopped'] as const;
 export type ScriptStatus = (typeof SCRIPT_STATUS)[number];
+/** hub.scripts.origin (값 목록 CHECK) */
+export const SCRIPT_ORIGIN = ['server', 'local'] as const;
+export type ScriptOrigin = (typeof SCRIPT_ORIGIN)[number];
 /** hub.scripts */
 export interface ScriptRow {
   id: string;
@@ -160,6 +163,7 @@ export interface ScriptRow {
   waiting: unknown | null;
   command_name: string | null;
   command_revision: number | null;
+  origin: ScriptOrigin;
 }
 export type ScriptNew = Partial<ScriptRow> & Pick<ScriptRow, 'id' | 'space_id' | 'hub_id' | 'request_id' | 'goal' | 'script'>;
 

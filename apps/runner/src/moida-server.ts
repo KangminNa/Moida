@@ -2,6 +2,7 @@ import { AiLogin } from './ai-login';
 import { ApprovedClick, BrowseJob } from './browse-job';
 import type { AskedApproval } from './browse-login';
 import type { HeldButton, PressResult } from './browser-page';
+import type { ExternalMcp } from './external-mcp';
 import { HubCommandCalls } from './hub-command-calls';
 import { HubL2Calls } from './hub-l2-calls';
 import { Job } from './job';
@@ -64,7 +65,11 @@ export class MoidaServer {
   /** 명령 책의 큐 (T8b, 서버 러너만) */
   readonly hubCommands: HubCommandCalls;
 
-  constructor(private readonly mcp: McpClient) {
+  constructor(
+    private readonly mcp: McpClient,
+    /** 일마다 더 붙일 도구 (Moida 앱 안의 러너: 앱의 로컬 MCP, M3). 없으면 서버가 보낸 것만 */
+    private readonly extra: ((taskId: string) => ExternalMcp | null) | null = null,
+  ) {
     this.siteTools = new SiteToolCalls(mcp);
     this.logins = new LoginCalls(mcp);
     this.presses = new PressCalls(mcp);
@@ -85,7 +90,10 @@ export class MoidaServer {
     const body = await this.mcp.call('next_jobs', args, waitSeconds * 1000, stop);
     // concurrency: 관리자가 러너 메뉴에서 정한 동시에 하는 일의 수 (없으면 띄울 때의 값, 2026-11-20)
     return {
-      jobs: body.list('jobs').map((job) => Job.from(job)),
+      jobs: body.list('jobs').map((job) => {
+        const pc = this.extra?.(job.child('task').text('id')) ?? null;
+        return Job.from(job, pc ? [pc] : []);
+      }),
       concurrency: body.optionalNumber('concurrency'),
     };
   }

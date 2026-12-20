@@ -32,7 +32,11 @@ async function main(): Promise<void> {
   while (!stopper.signal.aborted) {
     const token = config.deviceToken ?? (await pairing?.token(stopper.signal)) ?? null;
     if (token === null) return;
-    current = new Runner(config.withToken(token), feed ? () => feed.current : null);
+    current = new Runner(
+      config.withToken(token),
+      feed ? () => feed.current : null,
+      feed ? (taskId) => feed.pcFor(taskId) : null,
+    );
     try {
       await current.run();
       return;

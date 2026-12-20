@@ -19,7 +19,15 @@ export type DownType =
   | 'l2.answer'
   | 'commands';
 /** 허브 → 서버 메시지 종류 */
-export type UpType = 'hello' | 'event' | 'pause' | 'halt' | 'grant.off' | 'state' | 'l2.ask';
+export type UpType =
+  | 'hello'
+  | 'event'
+  | 'pause'
+  | 'halt'
+  | 'grant.off'
+  | 'state'
+  | 'l2.ask'
+  | 'script.local';
 
 export interface Envelope<T extends string = string> {
   readonly type: T;

@@ -50,6 +50,44 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
     );
   }
 
+  /**
+   * 앱의 로컬 MCP(pc_*)로 앱이 먼저 돌린 스크립트 (M3 2026-12-20, docs/허브.md 5j). id는 앱이 만든 UUIDv7이고
+   * 같은 id를 다시 받으면 처음 것 (request_id = local:<id>). 기록만 받는다: 서버가 허브에 보내지 않는다
+   */
+  static local(
+    spaceId: string,
+    hubId: string,
+    id: string,
+    taskId: string,
+    goal: string,
+    plan: Readonly<Record<string, unknown>>,
+    dryRun: boolean,
+    now: Date,
+  ): Script {
+    return new Script(
+      {
+        id,
+        space_id: spaceId,
+        hub_id: hubId,
+        task_id: taskId,
+        request_id: Script.localRequest(id),
+        goal,
+        script: plan,
+        dry_run: dryRun,
+        origin: 'local',
+        command_name: null,
+        command_revision: null,
+        created_at: now,
+      },
+      true,
+    );
+  }
+
+  /** 로컬 스크립트의 request_id (같은 id를 두 번 받지 않는다) */
+  static localRequest(id: string): string {
+    return `local:${id}`;
+  }
+
   static restore(row: ScriptRow): Script {
     return new Script(row);
   }
@@ -58,9 +96,21 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
     return Script.OPEN.includes(this.row.status);
   }
 
-  /** 허브에 다시 보낼 모양 (연결될 때마다 끝나지 않은 것을 다시 보낸다. 허브는 id마다 한 번만 돈다) */
+  /**
+   * 허브에 다시 보낼 모양 (연결될 때마다 끝나지 않은 것을 다시 보낸다. 허브는 id마다 한 번만 돈다).
+   * 로컬 스크립트는 local: 앱이 그 스크립트를 쥐고 있지 않으면(다시 켜졌으면) 새로 돌리지 않고 끝을 알린다
+   */
   message(): Readonly<Record<string, unknown>> {
-    return { id: this.id, script: this.row.script, dryRun: this.row.dry_run };
+    return {
+      id: this.id,
+      script: this.row.script,
+      dryRun: this.row.dry_run,
+      ...(this.isLocal ? { local: true } : {}),
+    };
+  }
+
+  get isLocal(): boolean {
+    return this.row.origin === 'local';
   }
 
   get hubId(): string {
@@ -81,8 +131,13 @@ export class Script extends TableEntity<ScriptRow, ScriptNew> {
    */
   note(kind: ScriptEventKind, data: Readonly<Record<string, unknown>>, now: Date): boolean {
     if (!this.isOpen) return false;
-    if (kind === 'reply' || kind === 'stop')
+    if (kind === 'stop' || (kind === 'reply' && !this.isLocal))
       throw new RuleViolation(`${kind}는 허브가 알리는 사건이 아니에요`);
+    if (kind === 'reply') {
+      // 로컬 스크립트의 답 (M3): Moda가 앱의 pc_reply로 답했다. 서버를 거치지 않았으니 앱이 알린다
+      this.reply(Script.count(data.steps), now);
+      return true;
+    }
     if (kind === 'queued') {
       // 앞의 스크립트가 끝나기를 기다린다 (허브마다 하나씩 돈다, H3c): 아직 sent 그대로
       this.put('waiting', { for: 'queue', ahead: Script.count(data.ahead) });

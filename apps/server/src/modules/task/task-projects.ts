@@ -47,6 +47,10 @@ export class TaskProjects implements OnModuleInit {
         link.link(sql, spaceId, projectId, repoId, replace),
     });
     // 대화의 대상 컴퓨터 (T3 2026-12-18): hub_run이 작업 토큰의 대화가 고른 컴퓨터를 묻는다. 프로젝트의 here처럼 "지금 자리"
-    this.targets.register({ of: (actor) => this.chatRead.targetOf(actor) });
+    // 앱의 로컬 MCP 기록(M3)을 받기 전에 hub가 그 일이 도는 곳을 묻는다
+    this.targets.register({
+      of: (actor) => this.chatRead.targetOf(actor),
+      hostOf: (spaceId, taskId) => this.chatRead.hostOf(spaceId, taskId),
+    });
   }
 }

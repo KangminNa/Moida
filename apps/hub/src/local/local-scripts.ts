@@ -1,0 +1,208 @@
+import { randomBytes } from 'node:crypto';
+import type { HubRuns } from '../hub-runs';
+import type { Permits } from '../permits';
+import type { UpType } from '../protocol';
+import type { RunEventKind, ScriptSpec, StepSpec } from '../script';
+
+// 앱의 로컬 MCP(pc_*)가 돌린 스크립트들 (M3, docs/허브.md 5j). 앱이 id를 만들고 먼저 돌리며,
+// 기록(script.local → 사건)은 서버에 올린다 (서버가 원본, 끊기면 LocalOutbox에 쌓였다가 다시 붙으면).
+// 여기는 pc_status · pc_reply가 읽는 앱 메모리의 상태다: 일(task)마다 자기 스크립트만 보인다. 끝난 것까지 200개
+
+/** pc_* 도구가 돌려주는 거절 */
+export class LocalRefusal extends Error {
+  constructor(
+    readonly code: string,
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
+type Status = 'running' | 'escalated' | 'done' | 'failed' | 'stopped';
+
+interface LocalRecord {
+  readonly id: string;
+  readonly taskId: string;
+  readonly goal: string;
+  readonly dryRun: boolean;
+  readonly createdAt: string;
+  status: Status;
+  escalation: Readonly<Record<string, unknown>> | null;
+  waiting: Readonly<Record<string, unknown>> | null;
+  summary: string | null;
+  result: unknown;
+  l2Turns: number;
+  endedAt: string | null;
+  /** 서버가 기록을 받지 않은 까닭 (error code) */
+  refused: string | null;
+}
+
+export class LocalScripts {
+  static readonly MAX = 200;
+  private readonly records = new Map<string, LocalRecord>();
+  /** 일 id + request_id → 스크립트 id (같은 요청은 처음 것) */
+  private readonly requests = new Map<string, string>();
+  /** 보낸 script.local의 봉투 id → 스크립트 id (서버의 error re) */
+  private readonly pending = new Map<string, string>();
+  private readonly waiters = new Map<string, Set<() => void>>();
+
+  constructor(
+    private readonly runs: HubRuns,
+    /** 마지막으로 받은 권한 (끊겨도 둔다). 받은 적 없으면 null */
+    private readonly permits: () => Permits | null,
+  ) {}
+
+  /** 돌린다. 같은 일의 같은 request_id면 처음 스크립트 id */
+  run(taskId: string, script: ScriptSpec, dryRun: boolean, requestId: string | null): string {
+    const key = requestId === null ? null : `${taskId}:${requestId}`;
+    const same = key === null ? undefined : this.requests.get(key);
+    if (same && this.records.has(same)) return same;
+    const permits = this.permits();
+    if (permits === null)
+      throw new LocalRefusal(
+        'offline',
+        '서버에서 권한을 받은 적이 없어요. 앱이 서버에 붙은 뒤에 다시',
+      );
+    if (permits.paused) throw new LocalRefusal('paused', '이 컴퓨터가 멈춰 있어요');
+    if (this.runs.outbox.full)
+      throw new LocalRefusal('offline_full', '서버와 끊긴 채 기록이 너무 많이 쌓였어요');
+    const id = LocalScripts.uuidv7();
+    const record: LocalRecord = {
+      id,
+      taskId,
+      goal: script.goal,
+      dryRun,
+      createdAt: new Date().toISOString(),
+      status: 'running',
+      escalation: null,
+      waiting: null,
+      summary: null,
+      result: null,
+      l2Turns: 0,
+      endedAt: null,
+      refused: null,
+    };
+    this.keep(record);
+    if (key !== null) this.requests.set(key, id);
+    this.runs.outbox.push('script.local', { id, taskId, script, ...(dryRun ? { dryRun } : {}) });
+    this.runs.start(id, script, dryRun, {
+      local: { watch: (kind, data, result) => this.note(record, kind, data, result) },
+      permits: () => this.permits() ?? permits,
+    });
+    return id;
+  }
+
+  /** 스크립트 하나 (그 일의 것만) */
+  get(taskId: string, id: string): Readonly<LocalRecord> {
+    const record = this.records.get(id);
+    if (!record || record.taskId !== taskId)
+      throw new LocalRefusal('not_found', '이 일이 돌린 스크립트가 아니에요');
+    return record;
+  }
+
+  /** 물었거나(escalated) 끝날 때까지, 길어야 ms만큼 기다린다 */
+  async wait(taskId: string, id: string, ms: number): Promise<Readonly<LocalRecord>> {
+    const record = this.get(taskId, id);
+    if (record.status !== 'running' || ms <= 0) return record;
+    await new Promise<void>((resolve) => {
+      const set = this.waiters.get(id) ?? new Set();
+      const done = () => {
+        clearTimeout(timer);
+        set.delete(done);
+        resolve();
+      };
+      const timer = setTimeout(done, ms);
+      set.add(done);
+      this.waiters.set(id, set);
+    });
+    return record;
+  }
+
+  /** Moda의 답: 물은 자리부터 이 단계들로 */
+  reply(taskId: string, id: string, steps: readonly StepSpec[]): void {
+    const record = this.get(taskId, id) as LocalRecord;
+    if (record.status !== 'escalated')
+      throw new LocalRefusal('not_escalated', 'Moda에게 물은 스크립트에만 답할 수 있어요');
+    record.status = 'running';
+    record.escalation = null;
+    this.runs.outbox.push('event', { scriptId: id, kind: 'reply', data: { steps: steps.length } });
+    this.runs.reply(id, steps);
+  }
+
+  stop(taskId: string, id: string): void {
+    this.get(taskId, id);
+    this.runs.stop(id, 'Moda가 멈췄어요');
+  }
+
+  /** 봉투를 보냈다 (HubRuns가 알린다) */
+  sent(type: UpType, data: Readonly<Record<string, unknown>>, msgId: string): void {
+    if (type !== 'script.local') return;
+    this.pending.set(msgId, data.id as string);
+    if (this.pending.size > LocalScripts.MAX)
+      this.pending.delete(this.pending.keys().next().value as string);
+  }
+
+  /** 서버가 메시지를 받지 않았다: 그 메시지가 로컬 스크립트의 기록이면 스크립트를 멈춘다 (기록 없이 돌지 않는다) */
+  refused(msgId: string, code: string, message: string): void {
+    const id = this.pending.get(msgId);
+    if (id === undefined) return;
+    this.pending.delete(msgId);
+    const record = this.records.get(id);
+    if (record) record.refused = code;
+    this.runs.stop(id, `서버가 기록을 받지 않았어요 (${code}${message ? `: ${message}` : ''})`);
+  }
+
+  private note(
+    record: LocalRecord,
+    kind: RunEventKind,
+    data: Readonly<Record<string, unknown>>,
+    result?: unknown,
+  ): void {
+    if (kind === 'step.start' || kind === 'confirm.done') record.waiting = null;
+    if (kind === 'queued') record.waiting = { for: 'queue', ahead: data.ahead ?? 0 };
+    if (kind === 'confirm.wait') record.waiting = { for: 'confirm', ...data };
+    if (kind === 'l2.turn') record.l2Turns += 1;
+    if (kind === 'escalate') {
+      record.status = 'escalated';
+      record.escalation = data;
+      this.wake(record.id);
+    }
+    if (kind === 'script.end') {
+      const status = data.status;
+      record.status = status === 'done' || status === 'stopped' ? status : 'failed';
+      record.summary = typeof data.summary === 'string' ? data.summary : null;
+      record.result = result ?? null;
+      record.escalation = null;
+      record.waiting = null;
+      record.endedAt = new Date().toISOString();
+      this.wake(record.id);
+    }
+  }
+
+  private wake(id: string): void {
+    for (const done of [...(this.waiters.get(id) ?? [])]) done();
+    this.waiters.delete(id);
+  }
+
+  private keep(record: LocalRecord): void {
+    this.records.set(record.id, record);
+    if (this.records.size <= LocalScripts.MAX) return;
+    // 가장 오래된 끝난 것부터 버린다 (도는 것은 둔다)
+    for (const [id, r] of this.records) {
+      if (r.status === 'running' || r.status === 'escalated') continue;
+      this.records.delete(id);
+      for (const [key, value] of this.requests) if (value === id) this.requests.delete(key);
+      return;
+    }
+  }
+
+  /** UUIDv7: 앞 48비트가 밀리초 (서버의 id와 같은 차례) */
+  static uuidv7(now = Date.now()): string {
+    const b = randomBytes(16);
+    b.writeUIntBE(now, 0, 6);
+    b[6] = ((b[6] ?? 0) & 0x0f) | 0x70;
+    b[8] = ((b[8] ?? 0) & 0x3f) | 0x80;
+    const h = b.toString('hex');
+    return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20)}`;
+  }
+}

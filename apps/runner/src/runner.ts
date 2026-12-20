@@ -10,6 +10,7 @@ import { BrowserTabs } from './browser-tabs';
 import { ClickRunner } from './click-runner';
 import { CodeStage } from './code-stage';
 import { EngineAdapters } from './engine-adapter';
+import type { ExternalMcp } from './external-mcp';
 import { HubCommandRelay } from './hub-command-relay';
 import { HubFastPick } from './hub-fast-pick';
 import { HubL2Relay } from './hub-l2-relay';
@@ -93,16 +94,20 @@ export class Runner {
   /** 대상 컴퓨터가 있는 대화의 빠른 고르기 (T8d). claude가 있는 러너만 */
   private fastPick: HubFastPick | null = null;
 
-  /** tokenOf: 바뀌는 기기 토큰 (Moida 앱 안의 러너, TokenFeed). 없으면 config의 토큰 그대로 */
+  /**
+   * tokenOf: 바뀌는 기기 토큰 (Moida 앱 안의 러너, TokenFeed). 없으면 config의 토큰 그대로.
+   * pcFor: 일마다 붙일 앱의 로컬 MCP (M3). 앱 밖의 러너는 null
+   */
   constructor(
     private readonly config: RunnerConfig,
     tokenOf: (() => string) | null = null,
+    pcFor: ((taskId: string) => ExternalMcp | null) | null = null,
   ) {
     const token = config.deviceToken;
     if (!token) throw new RunnerHalted('기기 토큰 없이 러너를 시작할 수 없어요');
     this.redactor = new Redactor([token, ...Object.values(config.ownLogins)]);
     this.log = new RunLog(this.redactor);
-    this.server = new MoidaServer(new McpClient(config.mcpUrl, tokenOf ?? token));
+    this.server = new MoidaServer(new McpClient(config.mcpUrl, tokenOf ?? token), pcFor);
     this.logins = new AiLogins(this.server, config.ownLogins, EngineAdapters.ownMethodOf);
     this.ability = RunnerAbility.detect(config);
     this.pages = config.browserUrl ? new BrowserPages(config.browserUrl) : null;

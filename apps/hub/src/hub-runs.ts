@@ -1,0 +1,211 @@
+import { ActingLock } from './acting-lock';
+import type { Confirm, Hands } from './hands';
+import type { L2 } from './l2';
+import type { Permits } from './permits';
+import type { PreviewMode } from './preview-mode';
+import type { UpType } from './protocol';
+import type { RunObserver } from './run-board';
+import type { Emit, ScriptSpec, StepSpec } from './script';
+import { ScriptRun } from './script-run';
+
+/** 스크립트를 돌리는 데 쓰는 것 (HubLink가 준다) */
+export interface RunsDeps {
+  readonly hands: Hands;
+  readonly l2: L2;
+  readonly confirm: Confirm;
+  readonly permits: () => Permits;
+  readonly preview?: PreviewMode;
+  readonly observer?: RunObserver;
+  /** 서버에 보낸다. 연결이 없으면(또는 hello 전) null */
+  readonly send: (type: UpType, data: Readonly<Record<string, unknown>>) => string | null;
+  /** 도는 수가 바뀌었다 (앱 화면) */
+  readonly notify: () => void;
+}
+
+/**
+ * 앱의 로컬 스크립트(M3)의 메시지 줄: 서버와 끊겨 있어도 손은 돌고, 기록(script.local · 사건)은 여기 쌓였다가
+ * 다시 붙으면(welcome) 차례대로 올린다. 서버가 원본이라 버리지 않는다. 한도를 넘으면 새 로컬 스크립트를 막는다 (offline_full)
+ */
+export class LocalOutbox {
+  static readonly MAX = 1000;
+  private readonly queue: { type: UpType; data: Readonly<Record<string, unknown>> }[] = [];
+
+  constructor(
+    private readonly send: RunsDeps['send'],
+    /** 보낸 script.local의 봉투 id (서버가 error의 re로 거절을 알린다) */
+    private readonly sent: (
+      type: UpType,
+      data: Readonly<Record<string, unknown>>,
+      id: string,
+    ) => void,
+  ) {}
+
+  get full(): boolean {
+    return this.queue.length >= LocalOutbox.MAX;
+  }
+
+  get size(): number {
+    return this.queue.length;
+  }
+
+  /** 앞에 쌓인 것이 없으면 바로 보내고, 아니면 줄 끝에 (차례를 지킨다) */
+  push(type: UpType, data: Readonly<Record<string, unknown>>): void {
+    if (this.queue.length === 0 && this.deliver(type, data)) return;
+    this.queue.push({ type, data });
+  }
+
+  /** 다시 붙었다: 쌓인 것을 차례대로. 보낸 수 */
+  flush(): number {
+    let n = 0;
+    while (this.queue.length > 0) {
+      const head = this.queue[0];
+      if (!head || !this.deliver(head.type, head.data)) break;
+      this.queue.shift();
+      n += 1;
+    }
+    return n;
+  }
+
+  private deliver(type: UpType, data: Readonly<Record<string, unknown>>): boolean {
+    const id = this.send(type, data);
+    if (id !== null) this.sent(type, data, id);
+    return id !== null;
+  }
+}
+
+/** 스크립트 하나를 돌리는 방식: 서버가 보낸 것 · 앱의 로컬 MCP로 앱이 먼저 돌린 것(M3) */
+export interface StartOptions {
+  /** 로컬 스크립트: 사건을 LocalOutbox로, 끝까지 watch에 알린다 */
+  readonly local?: { readonly watch: Emit };
+  /** 이 스크립트가 보는 권한 (로컬 스크립트는 끊겨도 마지막으로 받은 권한) */
+  readonly permits?: () => Permits;
+}
+
+// 이 컴퓨터에서 도는 스크립트들 (HubLink에서 나눔, M3 2026-12-20). 스크립트는 id마다 한 번만 돈다.
+// 손을 대는 스크립트는 한 번에 하나(ActingLock, 서버 것 · 로컬 것 함께). 끝난 것의 마지막 script.end는 200개까지 기억해
+// 끊긴 사이 끝나 서버가 다시 보내면 돌리지 않고 그 끝을 다시 알린다
+export class HubRuns {
+  private readonly runs = new Map<string, ScriptRun>();
+  private readonly ended = new Map<string, Readonly<Record<string, unknown>>>();
+  private readonly lock = new ActingLock();
+  /** 로컬 스크립트들 (M3). 서버가 다시 보내도 새로 돌리지 않는다 */
+  private readonly locals = new Set<string>();
+  readonly outbox: LocalOutbox;
+
+  constructor(
+    private readonly deps: RunsDeps,
+    sent: (type: UpType, data: Readonly<Record<string, unknown>>, id: string) => void = () => {},
+  ) {
+    this.outbox = new LocalOutbox(deps.send, sent);
+  }
+
+  get size(): number {
+    return this.runs.size;
+  }
+
+  has(id: string): boolean {
+    return this.runs.has(id);
+  }
+
+  stopAll(summary: string): void {
+    for (const run of this.runs.values()) run.stop(summary);
+  }
+
+  stop(id: string, summary: string): void {
+    this.runs.get(id)?.stop(summary);
+  }
+
+  /** Moda의 답: 물은 자리부터 이 단계들로 */
+  reply(id: string, steps: readonly StepSpec[]): boolean {
+    const run = this.runs.get(id);
+    if (!run) return false;
+    this.deps.observer?.replied(id, steps);
+    run.reply(steps);
+    return true;
+  }
+
+  /**
+   * 서버가 보낸 스크립트. local이면(다시 붙어 서버가 다시 보낸 로컬 스크립트) 앱이 쥐고 있을 때만 그대로 두고,
+   * 쥐고 있지 않으면(앱이 다시 켜졌다) 새로 돌리지 않고 끝을 알린다: 기다리던 Moda가 없다
+   */
+  fromServer(id: string, script: ScriptSpec, dryRun: boolean, local: boolean): void {
+    if (local && !this.runs.has(id) && !this.ended.has(id)) {
+      this.deps.send('event', {
+        scriptId: id,
+        kind: 'script.end',
+        data: { status: 'failed', summary: '앱이 다시 켜져 이어 하지 않았어요' },
+        result: { outputs: [] },
+      });
+      return;
+    }
+    this.start(id, script, dryRun);
+  }
+
+  /** 돌린다. 이미 돌거나 끝난 id면 그대로 (끝났으면 그 끝을 다시 알린다) */
+  start(id: string, script: ScriptSpec, dryRun: boolean, opts: StartOptions = {}): void {
+    if (this.runs.has(id)) return;
+    const end = this.ended.get(id);
+    if (end) {
+      if (!this.locals.has(id)) this.deps.send('event', end);
+      return;
+    }
+    const local = opts.local ?? null;
+    if (local) this.locals.add(id);
+    const deps = this.deps;
+    const run = new ScriptRun(id, script, dryRun, {
+      hands: deps.hands,
+      l2: deps.l2,
+      confirm: deps.confirm,
+      confirmMs: deps.confirm.waitMs,
+      lock: this.lock,
+      permits: opts.permits ?? deps.permits,
+      preview: () => deps.preview?.on ?? false,
+      emit: (kind, data, result) => {
+        const event = {
+          scriptId: id,
+          kind,
+          ...(Object.keys(data).length ? { data } : {}),
+          ...(result === undefined ? {} : { result: HubRuns.capped(result) }),
+        };
+        if (kind === 'script.end') this.remember(id, event);
+        if (kind === 'script.end') deps.preview?.skipped(HubRuns.previewed(result));
+        deps.observer?.event(id, kind, data);
+        if (local) {
+          this.outbox.push('event', event);
+          local.watch(kind, data, result);
+        } else deps.send('event', event);
+      },
+    });
+    this.runs.set(id, run);
+    deps.observer?.started(id, script, dryRun);
+    deps.notify();
+    run
+      .run()
+      .catch((error: Error) => console.warn(`허브: 스크립트가 멈췄어요 (${error.message})`))
+      .finally(() => {
+        this.runs.delete(id);
+        deps.notify();
+      });
+  }
+
+  private remember(id: string, end: Readonly<Record<string, unknown>>): void {
+    this.ended.set(id, end);
+    if (this.ended.size > 200) {
+      const oldest = this.ended.keys().next().value as string;
+      this.ended.delete(oldest);
+      this.locals.delete(oldest);
+    }
+  }
+
+  /** 결과의 previewed 수 (미리 보기 모드에서 넘긴 쓰기 동작) */
+  static previewed(result: unknown): number {
+    const list = (result as { previewed?: unknown } | undefined)?.previewed;
+    return Array.isArray(list) ? list.length : 0;
+  }
+
+  /** 결과 본문은 128KB까지 (서버 한도). 넘으면 잘렸다고만 */
+  static capped(result: unknown): unknown {
+    const text = JSON.stringify(result) ?? 'null';
+    return text.length <= 128 * 1024 ? result : { truncated: true, bytes: text.length };
+  }
+}

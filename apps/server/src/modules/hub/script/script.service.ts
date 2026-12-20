@@ -1,5 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { Actor, ChatTargets, Database, EntityService, Forbidden, type Sql } from '../../platform';
+import {
+  Actor,
+  ChatTargets,
+  Database,
+  EntityService,
+  Forbidden,
+  RuleViolation,
+  type Sql,
+} from '../../platform';
 import type { CommandRunInput } from '../command/command.input';
 import { CommandQuery } from '../command/command.query';
 import { CommandTemplate } from '../command/command-template.policy';
@@ -13,6 +21,7 @@ import type {
   HubRunInput,
   ScriptEventInput,
   ScriptIdInput,
+  ScriptLocalInput,
   ScriptReplyInput,
 } from './script.input';
 import { ScriptQuery } from './script.query';
@@ -155,6 +164,35 @@ export class ScriptService extends EntityService<Script> {
     if (req.kind === 'script.end' && req.result !== null)
       this.links.keep(req.scriptId, req.result, Date.now());
     if (req.kind === 'escalate' || req.kind === 'script.end') this.links.settle(req.scriptId);
+  }
+
+  /**
+   * 앱의 로컬 MCP로 앱이 먼저 돌린 스크립트의 기록 (M3 2026-12-20, docs/허브.md 5j). 그 허브 앱만, 그 앱 러너가 쥔 열린 일만
+   * (runs_on = 이 허브). 같은 id는 한 번만 받는다. 허브에 보내지 않는다 (앱이 이미 돌린다). 거절하면 앱이 그 스크립트를 멈춘다
+   */
+  async local(actor: Actor, hubId: string, req: ScriptLocalInput): Promise<void> {
+    Hub.deviceOf(actor);
+    const spaceId = actor.requireSpace();
+    const host = await this.targets.hostOf(spaceId, req.taskId);
+    if (!host?.open || host.runsOn !== hubId)
+      throw new RuleViolation('이 앱의 러너가 쥔 일이 아니에요').because('not_my_task');
+    await this.transaction(async (tx) => {
+      const scripts = this.store(tx);
+      if (await scripts.findRequest(hubId, Script.localRequest(req.scriptId))) return;
+      const plan = req.plan;
+      await scripts.save(
+        Script.local(
+          spaceId,
+          hubId,
+          req.scriptId,
+          req.taskId,
+          plan.goal,
+          plan.toJSON(),
+          req.dryRun,
+          new Date(),
+        ),
+      );
+    });
   }
 
   /** 허브가 다시 붙었을 때: 끝나지 않은 스크립트를 다시 보낸다 (허브는 id마다 한 번만 돈다) */
