@@ -637,3 +637,20 @@ button:focus-visible,
   font-size: 13px;
   font-weight: 600;
 }
+button.chip {
+  border: 0;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+}
+button.chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.row-ft {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 0 2px 12px;
+}

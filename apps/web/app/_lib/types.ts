@@ -29,5 +29,6 @@ export const SCOPE_LABELS: Record<string, string> = {
   news: '소식 읽기',
   inbox: '승인 · 질문 보기',
   sessions: '세션 올리기',
+  memory: '지난 세션 읽기',
   hub: '허브 앱 (스크립트 받기)',
 };

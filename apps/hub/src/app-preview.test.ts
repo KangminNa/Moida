@@ -28,6 +28,7 @@ const commands: AppCommands = {
   osPermOpen: () => {},
   sessionsScan: () => log.push('sessionsScan'),
   sessionsImport: () => log.push('sessionsImport'),
+  sessionsAuto: () => log.push('sessionsAuto'),
   ask: (text, redirect) => log.push(`ask:${text}${redirect ? ':redirect' : ''}`),
   askNew: () => log.push('askNew'),
   halt: (reason) => log.push(`halt:${reason}`),

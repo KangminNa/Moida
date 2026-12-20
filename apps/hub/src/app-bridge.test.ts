@@ -39,6 +39,8 @@ function commands(log: string[]): AppCommands {
     osPermOpen: (pane) => log.push(`osPermOpen:${pane}`),
     sessionsScan: () => log.push('sessionsScan'),
     sessionsImport: () => log.push('sessionsImport'),
+    sessionsAuto: (on, from, tools) =>
+      log.push(`sessionsAuto:${on}:${from}:${tools?.join('+') ?? '-'}`),
     ask: (text, redirect) => log.push(`ask:${text}${redirect ? ':redirect' : ''}`),
     askNew: () => log.push('askNew'),
     halt: (reason) => log.push(`halt:${reason}`),
@@ -100,6 +102,10 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
   bridge.receive('{"type":"osPermOpen","pane":"/etc"}', c);
   bridge.receive('{"type":"sessionsScan"}', c);
   bridge.receive('{"type":"sessionsImport"}', c);
+  bridge.receive('{"type":"sessionsAuto","on":true,"from":"now"}', c);
+  bridge.receive('{"type":"sessionsAuto","on":true,"tools":["codex","cursor"]}', c);
+  bridge.receive('{"type":"sessionsAuto","on":false,"from":"later"}', c);
+  bridge.receive('{"type":"sessionsAuto"}', c);
   bridge.receive('{"type":"ask","text":"이 폴더 정리해줘"}', c);
   bridge.receive('{"type":"ask","text":""}', c);
   bridge.receive('{"type":"ask"}', c);
@@ -118,6 +124,9 @@ test('로그인: 서버 주소는 http(s) · 300자까지만, 상태는 새 화�
     'osPermOpen:screen',
     'sessionsScan',
     'sessionsImport',
+    'sessionsAuto:true:now:-',
+    'sessionsAuto:true:null:codex',
+    'sessionsAuto:false:null:-',
     'ask:이 폴더 정리해줘',
     'ask:표만 먼저:redirect',
     'askNew',

@@ -14,7 +14,7 @@ import {
 } from './session-read.view';
 
 // 당겨 읽기 (S1c 2026-12-16, docs/세션.md 7장): Moda(작업 토큰)가 공간의 세션을 찾고 · 목차를 보고 · 줄 범위를 읽는다.
-// 주인의 세션 화면(S1f)도 같은 읽기를 쓴다 (spaceOf: 작업 토큰 또는 주인).
+// 주인의 세션 화면(S1f)도 같은 읽기를 쓴다 (spaceOf: 작업 토큰 · 주인 · memory 기기(B1)).
 // 정리본 줄(lines)만 읽는다. 원본은 열지 않는다. 비밀값은 넣을 때 이미 지웠다
 @Injectable()
 export class SessionReadQuery extends BaseQuery {
@@ -153,6 +153,8 @@ export class SessionReadQuery extends BaseQuery {
   /** 읽을 공간: 작업 토큰(Moda)이면 그 공간, 아니면 주인만 */
   static spaceOf(actor: Actor): string {
     if (actor instanceof AgentActor) return AgentActor.require(actor).spaceId;
+    // 기억 읽기 기기 (B1): 관리자가 memory를 켠 내 AI 도구. 그 기기의 공간만
+    if (actor.kind === 'device' && actor.can(Actor.MEMORY)) return actor.requireSpace();
     actor.assertOwner();
     return actor.requireSpace();
   }

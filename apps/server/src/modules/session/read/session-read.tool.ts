@@ -5,13 +5,14 @@ import { SessionFindInput, SessionOutlineInput, SessionReadInput } from './sessi
 import { SessionReadQuery } from './session-read.query';
 import type { SessionFindView, SessionLinesView, SessionOutlineView } from './session-read.view';
 
-// 당겨 읽기 MCP 도구 (S1c). 설명 · 칸 설명은 session.tools.ko.json에. Moda(작업 토큰)만, 읽기만
+// 당겨 읽기 MCP 도구 (S1c). 설명 · 칸 설명은 session.tools.ko.json에. 읽기만.
+// Moda(작업 토큰)와 memory 권한을 켠 기기(내 AI 도구, B1)가 부른다
 
 /** session_find: 공간의 세션 찾기 (제목 · 폴더 · 브랜치 · 줄 본문, 신호로 거르기) */
 @Injectable()
 export class SessionFindTool extends BaseTool {
   readonly name = 'session_find';
-  readonly scope = Actor.AGENT;
+  readonly scope = Actor.MEMORY;
   readonly readOnly = true;
   readonly inputSchema = {
     properties: {
@@ -51,7 +52,7 @@ export class SessionFindTool extends BaseTool {
 @Injectable()
 export class SessionOutlineTool extends BaseTool {
   readonly name = 'session_outline';
-  readonly scope = Actor.AGENT;
+  readonly scope = Actor.MEMORY;
   readonly readOnly = true;
   readonly inputSchema = {
     properties: { session_id: { type: 'string', format: 'uuid' } },
@@ -71,7 +72,7 @@ export class SessionOutlineTool extends BaseTool {
 @Injectable()
 export class SessionReadTool extends BaseTool {
   readonly name = 'session_read';
-  readonly scope = Actor.AGENT;
+  readonly scope = Actor.MEMORY;
   readonly readOnly = true;
   readonly inputSchema = {
     properties: {

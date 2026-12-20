@@ -225,7 +225,7 @@ describe('승인 요청', () => {
       presets: [
         { name: 'record', scopes: ['upload', 'read_public'] },
         { name: 'work', scopes: ['upload', 'read_all', 'write', 'delegate', 'inbox'] },
-        { name: 'all', scopes: ['upload', 'read_all', 'write', 'delegate', 'inbox'] },
+        { name: 'all', scopes: ['upload', 'read_all', 'write', 'delegate', 'inbox', 'memory'] },
       ],
     });
     // 승인할 때 묶음을 고른다 (2026-11-27). 모르는 이름은 400, run은 어느 묶음에도 없다
