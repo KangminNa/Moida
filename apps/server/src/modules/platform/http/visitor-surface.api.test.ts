@@ -105,7 +105,9 @@ const VISITOR_GET: Readonly<Record<string, number>> = {
   // 허브 (H1): 관리자 · Moda만
   'GET /api/hubs': 403,
   'GET /api/hubs/:id': 403,
+  'GET /api/hubs/:id/folders': 403,
   'GET /api/hubs/:id/scripts': 403,
+  'GET /api/hubs/:id/sessions': 403,
   'GET /api/hub-scripts/:id': 403,
   // 명령 책 (T8): 관리자만
   'GET /api/hub-commands': 403,
