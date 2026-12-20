@@ -17,7 +17,9 @@ export type DownType =
   | 'proc.stop'
   | 'error'
   | 'l2.answer'
-  | 'commands';
+  | 'commands'
+  | 'sessions.set'
+  | 'sessions.import';
 /** 허브 → 서버 메시지 종류 */
 export type UpType =
   | 'hello'
@@ -27,7 +29,8 @@ export type UpType =
   | 'grant.off'
   | 'state'
   | 'l2.ask'
-  | 'script.local';
+  | 'script.local'
+  | 'sessions.state';
 
 export interface Envelope<T extends string = string> {
   readonly type: T;

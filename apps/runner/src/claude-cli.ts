@@ -124,7 +124,7 @@ export class ClaudeCli implements AiTool {
       runToken === null
         ? null
         : ClaudeCli.mcpConfig(this.mcpUrl, runToken, this.browser, this.tools, this.devtools),
-      ClaudeCli.settings(process.env.HOME),
+      ClaudeCli.settings(process.env.HOME, job.workDir),
       job.skill,
       this.skillsDir,
       room,
@@ -197,9 +197,14 @@ export class ClaudeCli implements AiTool {
    * 작업 폴더 밖 읽기는 물어도 답할 사람이 없어 어차피 거절되지만, deny는 묻지도 않고 권한 모드가 바뀌어도 남는다.
    * HOME은 빈 임시 폴더로 바꾸므로 `~`가 아니라 절대 경로로 적는다. 앞의 //가 절대 경로라는 표시다.
    */
-  static settings(ownerHome: string | undefined): string {
+  static settings(ownerHome: string | undefined, folder: string | null = null): string {
     const home = ownerHome?.replace(/\/+$/, '');
-    const deny = home ? ClaudeCli.FILE_TOOLS.map((tool) => `${tool}(/${home}/**)`) : [];
+    // 홈 아래의 작업 폴더(L1, 앱 안의 러너)면 홈 전체 대신 숨김 폴더(.ssh · .aws · AI 도구의 자격) · Library만 막는다
+    const inHome = home && folder !== null && folder.startsWith(`${home}/`);
+    const places = inHome ? [`/${home}/.*/**`, `/${home}/Library/**`] : [`/${home}/**`];
+    const deny = home
+      ? ClaudeCli.FILE_TOOLS.flatMap((tool) => places.map((p) => `${tool}(${p})`))
+      : [];
     return JSON.stringify({
       permissions: { deny },
       // 쓰는 모델 (2026-11-19, Fable은 쓰지 않음): 서버 · 러너가 먼저 거절하고, 그래도 들어오면 CLI가 허락된 가장 새 모델로 바꾼다
@@ -244,8 +249,8 @@ export class ClaudeCli implements AiTool {
       ...(this.shell ? ClaudeCli.CODE_TOOLS : []),
       ...(this.web ? [ClaudeCli.WEB_TOOL] : []),
       ...this.disallowed(),
-      // 코드 러너 칸의 결과물 폴더는 저장소(작업 폴더) 밖이라 따로 열어 준다. 값을 여럿 받는 옵션이라 다음 옵션 앞에 둔다
-      ...(workspace.outputsStage === null ? [] : ['--add-dir', workspace.outputsDir]),
+      // 코드 러너 칸 · 사람 폴더(L1)의 결과물 폴더는 작업 폴더 밖이라 따로 열어 준다. 값을 여럿 받는 옵션이라 다음 옵션 앞에 둔다
+      ...(workspace.outputsApart ? ['--add-dir', workspace.outputsDir] : []),
       ...(workspace.inputsDir === null ? [] : ['--add-dir', workspace.inputsDir]),
       '--permission-mode',
       'acceptEdits',

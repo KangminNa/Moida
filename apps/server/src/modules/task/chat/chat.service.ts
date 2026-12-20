@@ -31,6 +31,7 @@ import type {
   TuneChatInput,
 } from './chat.input';
 import { ChatRepository } from './chat.repository';
+import { ChatFolderQuery } from './chat-folder.query';
 import { ChatHistory } from './chat-history.policy';
 import { ChatProject } from './chat-project.policy';
 import { ChatResult } from './chat-result.policy';
@@ -56,6 +57,7 @@ export class ChatService extends BaseService {
     private readonly updates: ChatUpdateQuery,
     private readonly projects: ProjectQuery,
     private readonly hubDevices: HubDevices,
+    private readonly folders: ChatFolderQuery,
   ) {
     super(db);
   }
@@ -67,6 +69,7 @@ export class ChatService extends BaseService {
     const refs = await this.refsOf(actor, req.refs);
     // 대화의 프로젝트 (docs/운영.md 13.2): 고른 것은 이 공간의 보관하지 않은 프로젝트여야 한다
     if (req.projectId !== null) await this.projects.assertLive(actor, req.projectId);
+    const workDir = await this.folders.checked(actor, req.target ?? null, req.workDir);
     const now = new Date();
     return this.transaction(async (tx) => {
       const before = await new ChatRepository(tx).findByRequest(spaceId, req.requestId);
@@ -80,6 +83,7 @@ export class ChatService extends BaseService {
         project_id: req.projectId,
         target_hub_id: req.target ?? null,
       });
+      chat.aimAt(undefined, workDir, now);
       return new ChatTalk(tx).open(chat, now);
     });
   }
@@ -166,8 +170,14 @@ export class ChatService extends BaseService {
       const agent = await new AgentRepository(tx).load(spaceId, chat.partnerId);
       chat.tune(req.model, req.effort, agent.tool, new Date());
       if (req.stopMode !== null) chat.stopAt(req.stopMode);
+      const hubId = req.targetHub === undefined ? chat.view().toJSON().targetHubId : req.targetHub;
+      // 작업 폴더 (L1): 고른 컴퓨터의 파일 쓰기 권한이 덮어야 한다
+      const workDir =
+        req.workDir === undefined
+          ? undefined
+          : await this.folders.checked(actor, hubId, req.workDir);
+      chat.aimAt(req.targetHub, workDir, new Date());
       if (req.targetHub !== undefined) {
-        chat.aimAt(req.targetHub, new Date());
         // 기다리는 일도 함께 옮긴다 (M2: 꺼진 컴퓨터의 일을 서버로)
         const tasks = new TaskRepository(tx);
         for (const task of await tasks.lockOpenInChat(spaceId, chat.id))

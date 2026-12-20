@@ -103,7 +103,7 @@ export class JobRun {
       // 단계가 더한 것(브라우저 작업이 도는 곳)이 AI CLI의 설정(mcp.json)에 실린다
       const job = await this.recorder.begin(stage?.aiJob(prompts) ?? this.job);
       const place = await this.tool.open(job, stage?.workspaceRoom ?? null, this.recorder.kept);
-      workspace = place;
+      workspace = place.workIn(job.workDir);
       await place.handOver();
       JobWorkspace.logSkill(this.job, this.config.skillsDir, this.log);
       // 사진을 받는 동안에도 보고 고리를 돌린다 (임대 · 취소). 사진은 덤이라 받지 못해도 이어 간다
@@ -150,8 +150,8 @@ export class JobRun {
   /** 시작도 하지 않고 끝낼 일 */
   private refusal(): RunEnding | null {
     if (this.stop.aborted) return RunEnding.release(JobRun.STOPPING);
-    // 모르는 엔진 · 쓰지 않는 모델(Fable, 2026-11-19)
-    const error = EngineAdapters.refusal(this.job.tool) ?? this.job.runtime.refusal;
+    // 모르는 엔진 · 쓰지 않는 모델(Fable, 2026-11-19) · 권한이 없어진 작업 폴더(L1)
+    const error = EngineAdapters.refusal(this.job.tool) ?? this.job.refusalOn(this.config);
     return error === null ? null : RunEnding.submit(error, RunResult.failed(error, this.redactor));
   }
 

@@ -210,6 +210,7 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
             ...(note ? { note } : {}),
             ...(deliver ? { deliver } : {}),
             ...(this.row.target_hub_id ? { targetHubId: this.row.target_hub_id } : {}),
+            ...(this.row.work_dir ? { workDir: this.row.work_dir } : {}),
             ...(extra.redirect ? { redirect: extra.redirect } : {}),
           },
           ...refs.payload,
@@ -221,9 +222,16 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
     );
   }
 
-  /** 일할 컴퓨터 (T3 2026-12-18): null이면 이 서버. 허브가 있는지는 hub_run이 본다 (모듈 사이라 여기서 묻지 않는다) */
-  aimAt(hubId: string | null, now: Date): void {
-    this.put('target_hub_id', hubId);
+  /**
+   * 일할 컴퓨터 (T3 2026-12-18)와 작업 폴더 (L1 2026-12-20). undefined는 그대로, hubId null이면 이 서버.
+   * 폴더는 그 컴퓨터의 것이라 컴퓨터를 바꾸면 비운다. 허브 · 권한은 hub의 표라 ChatFolderQuery가 먼저 본다
+   */
+  aimAt(hubId: string | null | undefined, workDir: string | null | undefined, now: Date): void {
+    if (hubId !== undefined && hubId !== (this.row.target_hub_id ?? null)) {
+      this.put('target_hub_id', hubId);
+      this.put('work_dir', null);
+    }
+    if (workDir !== undefined) this.put('work_dir', workDir);
     this.touch(now);
   }
 

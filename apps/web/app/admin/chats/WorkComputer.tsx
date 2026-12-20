@@ -1,20 +1,26 @@
 'use client';
 
 import Link from 'next/link';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useEffect, useState } from 'react';
 import { hubLine } from '../../_hub/labels';
 import type { Hub } from '../../_hub/types';
 import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { CHAT_STATE } from '../../_task/labels';
 import type { ChatSummary } from '../../_task/types';
+import { HubGrants } from '../hubs/HubGrants';
 import { HubNow } from '../hubs/HubNow';
 import { HubProcs } from '../hubs/HubProcs';
 import { HubScripts } from '../hubs/HubScripts';
+import { HubSessions } from '../hubs/HubSessions';
 import { BROWSER_HREF, HUBS_HREF } from '../menu';
+import { folderName } from './ChatFolderPick';
 
-/** 허브 칸의 탭 (다시 그리기 2026-12-18): 지금 하는 일 · 맡긴 스크립트 기록 · 오래 도는 명령 */
-const TABS = { now: '지금', log: '기록', shell: '셸' } as const;
+/** 허브 칸의 탭 (다시 그리기 2026-12-18, L1 2026-12-20): 지금 하는 일 · 맡긴 스크립트 기록 · 오래 도는 명령 · 세션 모으기 · 권한.
+ *  ⌘(Ctrl) 1~5로 바꾼다 */
+const TABS = { now: '지금', log: '기록', shell: '셸', sessions: '세션', grants: '권한' } as const;
+type Tab = keyof typeof TABS;
+const TAB_KEYS = Object.keys(TABS) as Tab[];
 
 // 작업 화면의 오른쪽 컴퓨터 칸 (C2 2026-12-18): 보고 있는 세션이 일하는 컴퓨터. ⌘J로 접고 편다.
 // 허브면 탭 셋: 지금(켜짐 · 지금 하는 단계 HubNow · 확인 기다림 · 멈추기) · 기록(맡긴 스크립트) · 셸(오래 도는 명령).
@@ -33,7 +39,18 @@ export function WorkComputer({
   fallback?: string | null;
 }) {
   const action = useAction();
-  const [tab, setTab] = useState<keyof typeof TABS>('now');
+  const [tab, setTab] = useState<Tab>('now');
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!(e.metaKey || e.ctrlKey) || e.altKey || e.shiftKey) return;
+      const k = TAB_KEYS[Number(e.key) - 1];
+      if (!k) return;
+      e.preventDefault();
+      setTab(k);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const hubId = chat ? chat.targetHubId : fallback;
   if (!chat && !hubs.some((h) => h.id === fallback))
     return (
@@ -75,10 +92,15 @@ export function WorkComputer({
     });
   };
 
-  const panes: Record<keyof typeof TABS, ReactNode> = {
+  const panes: Record<Tab, ReactNode> = {
     now: (
       <>
         <p className="note">{hubLine(hub)}</p>
+        {chat?.workDir && (
+          <p className="note" title={chat.workDir}>
+            작업 폴더 · {folderName(chat.workDir)}
+          </p>
+        )}
         {hub.online ? <HubNow hub={hub} /> : <p className="note rows-empty">꺼져 있어요</p>}
         {hub.now && (
           <button
@@ -99,6 +121,8 @@ export function WorkComputer({
       ) : (
         <p className="note rows-empty">도는 명령 없음</p>
       ),
+    sessions: <HubSessions hubId={hub.id} action={action} />,
+    grants: <HubGrants hub={hub} action={action} reload={reload} />,
   };
 
   return (
@@ -111,13 +135,14 @@ export function WorkComputer({
         <Link href={`${HUBS_HREF}?hub=${hub.id}`}>{hub.name}</Link>
       </h2>
       <div className="work-pc-tabs" role="tablist" aria-label="컴퓨터 칸">
-        {(Object.keys(TABS) as (keyof typeof TABS)[]).map((k) => (
+        {TAB_KEYS.map((k, i) => (
           <button
             key={k}
             type="button"
             role="tab"
             aria-selected={tab === k}
             className={tab === k ? 'on' : undefined}
+            title={`⌘${i + 1}`}
             onClick={() => setTab(k)}
           >
             {TABS[k]}

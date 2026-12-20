@@ -50,7 +50,12 @@ test('러너를 서버 주소 · 표준 입력 토큰 · 실은 스킬로 띄우
   assert.equal(seen[0]?.env.MOIDA_SKILLS_DIR, '/app/skills');
   assert.equal(seen[0]?.env.MOIDA_RUNNER_TOKEN, undefined, '토큰은 환경 변수로 주지 않는다');
   await tick();
-  assert.deepEqual(children[0]?.written, ['token tok-1\n']);
+  assert.deepEqual(children[0]?.written, ['folders []\n', 'token tok-1\n']);
+  // 작업 폴더의 쓰기 권한 (L1): 바뀔 때만 다시 보낸다
+  runner.useFolders(['/Users/me/code']);
+  runner.useFolders(['/Users/me/code']);
+  await tick();
+  assert.deepEqual(children[0]?.written.slice(2), ['folders ["/Users/me/code"]\n']);
   children[0]?.stdout.write('러너를 시작했어요\n');
   await tick();
   assert.deepEqual(logs, ['러너를 시작했어요']);

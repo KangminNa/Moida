@@ -5,6 +5,7 @@ import { HubLink, type Socket } from './hub-link';
 import { LoginError } from './hub-login';
 import { NO_L2 } from './l2';
 import { Protocol } from './protocol';
+import type { SessionOrders } from './sessions/session-state';
 
 // 가짜 소켓으로 서버 쪽을 흉내 낸다. 허브가 보내는 것은 모두 protocol.v1에 맞아야 한다
 
@@ -46,9 +47,10 @@ class FakeSocket implements Socket {
 const HUB = '0193e000-0000-7000-8000-0000000000cc';
 const SCRIPT = '0193e000-0000-7000-8000-0000000000aa';
 
-function setup() {
+function setup(sessions?: SessionOrders) {
   const sockets: FakeSocket[] = [];
   const link = new HubLink({
+    sessions,
     server: 'https://moida.example.com/',
     token: 'tok',
     identity: { name: '노트북', os: 'linux', arch: 'x64', appVersion: '0.1.0' },
@@ -205,4 +207,47 @@ test('토큰 함수는 연결할 때마다 묻고, 로그인이 거절되면 다
   assert.equal(sockets.length, 1);
   assert.equal(link.status.refused, 'login');
   assert.equal(statuses.at(-1), 'login');
+});
+
+test('세션 탭: 상태를 프로토콜 모양으로 보내고 다시 붙으면 다시, 웹의 켜기 · 가져오기를 넘긴다 (L1)', () => {
+  const orders: unknown[] = [];
+  const { link, socket, sockets } = setup({
+    set: (on, from, tools) => orders.push(['set', on, from, tools]),
+    importNow: () => orders.push(['import']),
+  });
+  const recent = Array.from({ length: 25 }, (_, i) => ({
+    tool: 'claude_code' as const,
+    name: `세션 ${i}`,
+    bytes: 10,
+    at: '2026-12-20T00:00:00Z',
+    sent: i % 2 === 0,
+  }));
+  link.sessionsState({
+    tools: [{ tool: 'claude_code', label: 'Claude Code', files: 25, bytes: 250, due: 3 }],
+    recent,
+    busy: null,
+    last: { at: '2026-12-20T00:00:00Z', sent: 2, same: 1, failed: 0, stopped: null },
+    auto: {
+      on: true,
+      since: null,
+      tools: ['claude_code'],
+      asked: true,
+      nextAt: '2026-12-20T00:05:00Z',
+      last: null,
+      cliToo: false,
+    },
+  });
+  const sent = socket.sent.at(-1) as { type: string; data: Record<string, unknown> };
+  assert.equal(sent?.type, 'sessions.state');
+  assert.equal((sent.data.recent as unknown[]).length, 20);
+  assert.equal('asked' in (sent.data.auto as object), false, '앱 화면만의 칸은 싣지 않는다');
+  socket.close();
+  link.connect();
+  const again = sockets.at(-1) as FakeSocket;
+  again.open();
+  again.deliver('welcome', { hubId: HUB });
+  assert.equal(again.sent.at(-1)?.type, 'sessions.state');
+  again.deliver('sessions.set', { on: true, from: 'now', tools: null });
+  again.deliver('sessions.import', {});
+  assert.deepEqual(orders, [['set', true, 'now', null], ['import']]);
 });

@@ -7,6 +7,7 @@ const TIERS = ['fast', 'normal', 'best'] as const;
 export type WorkSlash =
   | { cmd: 'new'; text: string }
   | { cmd: 'pc'; name: string }
+  | { cmd: 'cd'; path: string | null }
   | { cmd: 'model'; tier: (typeof TIERS)[number] | null }
   | { cmd: 'stop' }
   | { cmd: 'pause' };
@@ -15,6 +16,7 @@ export type WorkSlash =
 export const WORK_SLASH: readonly { cmd: string; label: string }[] = [
   { cmd: 'new', label: '새 세션 (뒤에 글이면 그 글로 시작)' },
   { cmd: 'pc', label: '일할 컴퓨터 바꾸기 (이름)' },
+  { cmd: 'cd', label: '작업 폴더 바꾸기 (경로, - 면 빼기)' },
   { cmd: 'model', label: '모델 등급 fast · normal · best' },
   { cmd: 'stop', label: '지금 일 멈추기' },
   { cmd: 'pause', label: 'Moda 잠깐 멈춤 · 다시' },
@@ -30,6 +32,10 @@ export function readSlash(message: string): WorkSlash | null {
       return { cmd: 'new', text: rest };
     case 'pc':
       return { cmd: 'pc', name: rest };
+    case 'cd':
+      // 경로는 그대로 서버에 (다듬기 · 권한은 서버가 본다). - 면 폴더를 뺀다, 비면 명령이 아니다
+      if (!rest) return null;
+      return { cmd: 'cd', path: rest === '-' ? null : rest };
     case 'model': {
       const tier = TIERS.find((t) => t === rest.toLowerCase());
       return { cmd: 'model', tier: tier ?? null };

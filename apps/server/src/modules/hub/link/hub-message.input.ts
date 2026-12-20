@@ -14,6 +14,7 @@ export class HubMessageInput extends BaseRequest {
     'state',
     'l2.ask',
     'script.local',
+    'sessions.state',
   ] as const;
   private static readonly KEYS = ['type', 'id', 'ts', 'data'];
 

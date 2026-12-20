@@ -138,7 +138,18 @@ export class Job {
     readonly delegated = false,
     /** 지시문에 더할 payload의 단락 (JobNotes: 계획 · 앞 단계의 결과 · 대표의 답 · 이 일의 방법) */
     readonly notes: readonly JobNote[] = [],
+    /** 작업 폴더 (L1, payload.chat.workDir · 나눈 일은 payload.workDir): 그 컴퓨터의 사람 폴더에서 일한다. 없으면 null */
+    readonly workDir: string | null = null,
   ) {}
+
+  /**
+   * 이 러너가 하지 못하는 까닭: 엔진 설정, 쓰기 권한이 없는 작업 폴더(L1). folderOk가 없는 러너(앱 밖)는 작업 폴더의 일을 하지 않는다
+   */
+  refusalOn(config: { readonly folderOk: ((path: string) => boolean) | null }): string | null {
+    if (this.runtime.refusal !== null) return this.runtime.refusal;
+    if (this.workDir === null || config.folderOk?.(this.workDir)) return null;
+    return `작업 폴더 ${this.workDir}에 쓰기 권한이 없어요 (work_dir_not_granted). 컴퓨터 › 권한에서 파일 쓰기를 주세요`;
+  }
 
   /** extra: 러너가 더 붙이는 도구 (앱의 로컬 MCP, M3) */
   static from(raw: Json, extra: readonly ExternalMcp[] = []): Job {
@@ -181,6 +192,7 @@ export class Job {
       raw.optionalText('wake'),
       Boolean(payload.optionalText('delegatedBy')),
       JobNotes.from(payload, raw),
+      payload.child('chat').optionalText('workDir') ?? payload.optionalText('workDir'),
     );
   }
 
@@ -246,6 +258,7 @@ export class Job {
       this.wake,
       this.delegated,
       this.notes,
+      this.workDir,
     );
   }
 

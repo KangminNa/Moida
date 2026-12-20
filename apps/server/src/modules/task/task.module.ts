@@ -28,6 +28,8 @@ import { ChatController } from './chat/chat.api';
 import { ChatCardHandler } from './chat/chat-card.handler';
 import { ChatContinueHandler } from './chat/chat-continue.handler';
 import { ChatFindQuery } from './chat/chat-find.query';
+import { ChatFolderController } from './chat/chat-folder.api';
+import { ChatFolderQuery } from './chat/chat-folder.query';
 import { ChatHaltHandler } from './chat/chat-halt.handler';
 import { ChatReadQuery } from './chat/chat-read.query';
 import { ChatResultHandler } from './chat/chat-result.handler';
@@ -103,6 +105,7 @@ import { LinkPreviewController } from './web/link-preview.api';
   providers: [
     OutputFindQuery,
     ChatFindQuery,
+    ChatFolderQuery,
     ChatReadQuery,
     TaskNotices,
     TaskSettings,
@@ -203,6 +206,7 @@ import { LinkPreviewController } from './web/link-preview.api';
     ...TaskHooks.CONTROLLERS,
     ...TaskOutputs.CONTROLLERS,
     ChatController,
+    ChatFolderController,
     ExternalToolController,
     ExternalToolOAuthController,
     ApiConnectorController,

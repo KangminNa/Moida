@@ -20,11 +20,12 @@ import { ClaudeL2, type L2, NO_L2 } from './l2';
 import { PcMcp } from './local/pc-mcp';
 import { PcTools } from './local/pc-tools';
 import { ModaRunner } from './moda-runner';
+import { Permits } from './permits';
 import { PreviewMode } from './preview-mode';
 import { RunBoard } from './run-board';
 import { PreferLocalL2, ServerL2 } from './server-l2';
 import { HubMcp } from './sessions/hub-mcp';
-import { SessionAuto } from './sessions/session-auto';
+import { SessionAuto, type SessionsScreen } from './sessions/session-auto';
 import { SessionImport } from './sessions/session-import';
 import { ShellHand } from './shell/shell-hand';
 import { HubTransfers } from './transfers';
@@ -95,18 +96,23 @@ function run(preview: boolean): void {
     () => server,
     () => (token ? token() : Promise.reject(new Error('로그인 전이에요'))),
   );
+  // 세션 탭은 앱 화면과 서버(웹의 컴퓨터 칸, L1) 둘에
+  const showSessions = (screen: SessionsScreen): void => {
+    bridge.sessions(screen);
+    link?.sessionsState(screen);
+  };
   const sessions = new SessionImport(
     new SessionFiles(),
     () => pushed,
     mcp,
-    (view) => bridge.sessions({ ...view, auto: auto.view() }),
+    (view) => showSessions({ ...view, auto: auto.view() }),
   );
   // 세션 저절로 모으기 (B1): 켜 두면 붙어 있는 동안 5분마다 바뀐 세션만 (설정은 이 컴퓨터에 하나)
   const auto = new SessionAuto(
     join(hubHome, 'hub-sessions-auto.json'),
     sessions,
     () => token !== null && pushed !== null,
-    () => bridge.sessions({ ...sessions.view(), auto: auto.view() }),
+    () => showSessions({ ...sessions.view(), auto: auto.view() }),
     join(hubHome, 'sessions-pushed.json'),
   );
   // 앱에서 Moda에게 바로 맡기기 (T7): 이 컴퓨터를 대상으로 한 대화를 열고 소식을 길게 기다려 받는다
@@ -209,6 +215,7 @@ function run(preview: boolean): void {
       onStatus: (status) => {
         hubId = status.hubId;
         bridge.status(status);
+        moda?.useFolders(Permits.writableFolders(status.paused, status.grants));
         ready();
       },
       observer: board,
@@ -216,9 +223,14 @@ function run(preview: boolean): void {
       onL2Answer: (re, body) => serverL2.answered(re, body),
       book,
       preview: previewMode,
+      sessions: {
+        set: (on, from, tools) => auto.set(on, from, tools),
+        importNow: () => void sessions.run().catch(() => sessions.scan()),
+      },
     });
     serverL2.attach(link);
     bridge.login('done', site);
+    link.sessionsState({ ...sessions.view(), auto: auto.view() });
     link.connect();
     moda?.stop();
     const keyOf = token;

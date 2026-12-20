@@ -74,7 +74,17 @@ export class RunnerConfig {
      * MOIDA_BROWSER_DOWNLOADS_AT(Chromium이 쓰는 같은 폴더의 경로, 비우면 같은 경로). 없으면 사이트 일의 내려받기를 막는다
      */
     readonly browserDownloads: DownloadPlace | null = null,
+    /**
+     * 작업 폴더에 쓸 수 있는가 (L1, Moida 앱 안의 러너만): 앱이 알린 그 컴퓨터의 파일 쓰기 권한으로 본다 (TokenFeed).
+     * 앱 밖의 러너는 null이라 작업 폴더를 받은 일을 하지 않는다
+     */
+    readonly folderOk: ((path: string) => boolean) | null = null,
   ) {}
+
+  /** 앱 안의 러너: 작업 폴더 권한을 묻는 곳을 붙인다 */
+  withFolders(folderOk: (path: string) => boolean): RunnerConfig {
+    return Object.assign(Object.create(RunnerConfig.prototype) as RunnerConfig, this, { folderOk });
+  }
 
   /** uid: 이 프로세스의 사용자 (시험이 바꿔 끼운다) */
   static fromEnv(
@@ -126,6 +136,7 @@ export class RunnerConfig {
       this.lineagesDir,
       this.egressAllowFile,
       this.browserDownloads,
+      this.folderOk,
     );
   }
 

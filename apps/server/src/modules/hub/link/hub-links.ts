@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { BaseEntity, type SocketLink } from '../../platform';
+import type { HubSessionsState } from '../sessions/hub-sessions.view';
 
 /** 기억해 둔 결과 하나 */
 type KeptResult = { readonly value: unknown; readonly until: number };
@@ -22,6 +23,8 @@ export class HubLinks {
   private readonly idle = new Map<string, number>();
   /** 이보다 짧게 쉬었으면 사람이 쓰는 중 */
   static readonly IN_USE_S = 60;
+  /** 허브마다 앱의 세션 탭 마지막 상태 (sessions.state, L1 5k). 앱이 원본이라 끊기면 버린다 */
+  private readonly sessions = new Map<string, { state: HubSessionsState; at: Date }>();
 
   /** 허브 연결을 놓는다. 같은 허브의 옛 연결은 닫는다 */
   /** 서버가 보내는 메시지 하나의 모양 {type, id, ts, data} (protocol.v1) */
@@ -40,6 +43,17 @@ export class HubLinks {
     if (this.links.get(hubId) !== link) return;
     this.links.delete(hubId);
     this.idle.delete(hubId);
+    this.sessions.delete(hubId);
+  }
+
+  /** 앱이 알린 세션 탭 상태 */
+  noteSessions(hubId: string, state: HubSessionsState, at: Date): void {
+    this.sessions.set(hubId, { state, at });
+  }
+
+  /** 마지막 세션 탭 상태. 연결이 없거나 아직 알리지 않았으면 null */
+  sessionsOf(hubId: string): { state: HubSessionsState; at: Date } | null {
+    return this.sessions.get(hubId) ?? null;
   }
 
   /** 허브가 알린 쉰 초. 허브는 쓰는 중 · 아님이 바뀔 때 다시 보낸다 */

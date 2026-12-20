@@ -31,3 +31,10 @@ test('/pc 이름으로 컴퓨터 고르기: 서버 · 같은 이름 · 앞이 �
   assert.equal(pickComputer('집', hubs), undefined);
   assert.equal(pickComputer('', hubs), undefined);
 });
+
+test('/cd 경로로 작업 폴더 (L1): 경로는 그대로, - 면 빼기, 빈 것은 명령이 아니다', () => {
+  assert.deepEqual(readSlash('/cd /Users/me/code/app'), { cmd: 'cd', path: '/Users/me/code/app' });
+  assert.deepEqual(readSlash('/cd C:\\work\\site'), { cmd: 'cd', path: 'C:\\work\\site' });
+  assert.deepEqual(readSlash('/cd -'), { cmd: 'cd', path: null });
+  assert.equal(readSlash('/cd'), null);
+});

@@ -40,3 +40,30 @@ test('앱의 로컬 MCP 줄 (M3): 이 컴퓨터 주소 · 비밀만 받고, 일�
   assert.equal(TokenFeed.localOf(`local http://evil.example:1/mcp ${secret}`), null);
   assert.equal(TokenFeed.localOf('local http://127.0.0.1:1/mcp short'), null);
 });
+
+test('작업 폴더 권한 줄 (L1): 쓰기 권한 폴더 안의 있는 폴더만, 다른 모양은 버린다', async () => {
+  const { mkdtempSync, mkdirSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const home = mkdtempSync(join(tmpdir(), 'moida-folders-'));
+  mkdirSync(join(home, 'code', 'app'), { recursive: true });
+  const input = new PassThrough();
+  const waiting = TokenFeed.read(input);
+  input.write('token t1\n');
+  const feed = await waiting;
+  assert.ok(feed);
+  assert.equal(feed.folderOk(join(home, 'code', 'app')), false, '줄이 오기 전에는 막는다');
+  input.write(`folders ${JSON.stringify([`${join(home, 'code')}/`])}\n`);
+  await new Promise((r) => setImmediate(r));
+  assert.equal(feed.folderOk(join(home, 'code', 'app')), true);
+  assert.equal(feed.folderOk(join(home, 'code', 'none')), false, '없는 폴더');
+  assert.equal(feed.folderOk(`${join(home, 'code')}-x`), false, '이름이 이어진 다른 폴더');
+  input.write('folders [1]\n');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(feed.folderOk(join(home, 'code', 'app')), true, '틀린 줄은 앞 값을 지우지 않는다');
+  input.write('folders []\n');
+  await new Promise((r) => setImmediate(r));
+  assert.equal(feed.folderOk(join(home, 'code', 'app')), false, '권한을 거두면 막는다');
+  assert.ok(TokenFeed.covers(['C:/Users/Me'], 'c:\\users\\me\\code'), 'Windows 경로');
+  assert.ok(TokenFeed.covers([''], '/anything'), '빈 글자는 모든 폴더');
+});

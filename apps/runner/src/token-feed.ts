@@ -1,3 +1,4 @@
+import { statSync } from 'node:fs';
 import { createInterface } from 'node:readline';
 import type { Readable } from 'node:stream';
 import { ExternalMcp } from './external-mcp';
@@ -6,9 +7,11 @@ import { ExternalMcp } from './external-mcp';
 // 앱(허브 core)이 표준 입력으로 "token <값>" 줄을 보내고, 바뀔 때마다 다시 보낸다. 러너는 부를 때마다 마지막 값을 쓴다.
 // 토큰을 파일 · 환경 변수에 남기지 않는다 (환경 변수는 자식 AI CLI에 물려진다).
 // 앱의 로컬 MCP(M3, docs/허브.md 5j)도 같은 길로: "local <주소> <비밀>" 줄. 앱이 켤 때마다 새 포트 · 비밀이다
+// 작업 폴더(L1, docs/허브.md 5k)의 권한도: "folders <JSON 글자 목록>" 줄. 파일 쓰기 권한의 폴더들이고 바뀔 때마다 다시 온다
 export class TokenFeed {
   private value = '';
   private pc: { url: string; secret: string } | null = null;
+  private writable: readonly string[] = [];
 
   private constructor() {}
 
@@ -20,6 +23,8 @@ export class TokenFeed {
       lines.on('line', (line) => {
         const local = TokenFeed.localOf(line);
         if (local !== null) feed.pc = local;
+        const folders = TokenFeed.foldersOf(line);
+        if (folders !== null) feed.writable = folders;
         const token = TokenFeed.tokenOf(line);
         if (token === null) return;
         const first = feed.value === '';
@@ -44,6 +49,43 @@ export class TokenFeed {
       line.trim(),
     );
     return match?.[1] && match[2] ? { url: match[1], secret: match[2] } : null;
+  }
+
+  /** "folders ["/Users/me/code"]" 줄의 폴더들 (빈 글자는 모든 폴더). 다른 줄 · 틀린 모양은 null */
+  static foldersOf(line: string): string[] | null {
+    const match = /^folders (\[.*\])$/.exec(line.trim());
+    if (!match?.[1]) return null;
+    try {
+      const list: unknown = JSON.parse(match[1]);
+      if (!Array.isArray(list) || !list.every((one) => typeof one === 'string')) return null;
+      return list.map(TokenFeed.pathOf);
+    } catch {
+      return null;
+    }
+  }
+
+  /** 앱의 Permits.covers와 같은 규칙: 빈 글자는 모두, 아니면 같거나 그 아래 */
+  static covers(granted: readonly string[], path: string): boolean {
+    const want = TokenFeed.pathOf(path);
+    return granted
+      .map(TokenFeed.pathOf)
+      .some((g) => g === '' || want === g || want.startsWith(g === '/' ? '/' : `${g}/`));
+  }
+
+  /** 서버의 HubFolders.normalize와 같게: \ → /, 끝 / 빼기. 드라이브 글자 경로는 대소문자를 가리지 않는다 */
+  private static pathOf(raw: string): string {
+    const path = raw.replaceAll('\\', '/').replace(/\/+$/, '') || (raw === '' ? '' : '/');
+    return /^[A-Za-z]:(\/|$)/.test(path) ? path.toLowerCase() : path;
+  }
+
+  /** 작업 폴더에서 일해도 되는가: 쓰기 권한 안이고 지금 있는 폴더 */
+  folderOk(path: string): boolean {
+    if (!TokenFeed.covers(this.writable, path)) return false;
+    try {
+      return statSync(path).isDirectory();
+    } catch {
+      return false;
+    }
   }
 
   get current(): string {

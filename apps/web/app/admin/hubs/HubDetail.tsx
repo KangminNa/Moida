@@ -1,12 +1,12 @@
 'use client';
 
 import { useState } from 'react';
-import { grantLabel, HAND_LABEL, MODE_LABEL } from '../../_hub/labels';
-import type { Hub, HubGrant } from '../../_hub/types';
+import { HAND_LABEL } from '../../_hub/labels';
+import type { Hub } from '../../_hub/types';
 import { api } from '../../_lib/client-api';
 import { ago } from '../../_lib/time-ago';
 import type { Action } from '../../_lib/use-action';
-import { GrantForm } from './GrantForm';
+import { HubGrants } from './HubGrants';
 import { HubNow } from './HubNow';
 import { HubProcs } from './HubProcs';
 import { HubScripts } from './HubScripts';
@@ -21,7 +21,6 @@ export function HubDetail({
   action: Action;
   reload: () => unknown;
 }) {
-  const [granting, setGranting] = useState(false);
   const [naming, setNaming] = useState<string | null>(null);
   const busy = action.busy?.startsWith(hub.id) === true;
 
@@ -37,29 +36,6 @@ export function HubDetail({
       { done: `${hub.name} ${hub.paused ? '다시 켬' : '멈춤'}`, reload },
     );
   };
-
-  const grant = (body: { hand: HubGrant['hand']; target: string; mode: HubGrant['mode'] }) =>
-    action.run(`${hub.id}:grant`, () => api('POST', `/api/hubs/${hub.id}/grants`, body), {
-      done: `${HAND_LABEL[body.hand]} 권한을 줬어요`,
-      reload: () => {
-        setGranting(false);
-        return reload();
-      },
-    });
-
-  const revoke = (g: HubGrant) => {
-    if (!window.confirm(`${grantLabel(g)} 권한을 거둘까요? 다시 쓰려면 새로 줘야 해요`)) return;
-    void action.run(`${hub.id}:${g.id}`, () => api('POST', `/api/hub-grants/${g.id}/revoke`), {
-      done: '권한을 거뒀어요',
-      reload,
-    });
-  };
-
-  const restore = (g: HubGrant) =>
-    action.run(`${hub.id}:${g.id}`, () => api('POST', `/api/hub-grants/${g.id}/restore`), {
-      done: '권한을 다시 켰어요',
-      reload,
-    });
 
   const rename = (name: string) =>
     action.run(`${hub.id}:name`, () => api('PATCH', `/api/hubs/${hub.id}`, { name }), {
@@ -90,55 +66,7 @@ export function HubDetail({
       <HubNow hub={hub} />
       <HubProcs hub={hub} action={action} reload={reload} />
 
-      <div className="row hub-head">
-        <h3>권한</h3>
-        <button
-          type="button"
-          className={granting ? 'ghost small' : 'cta small'}
-          onClick={() => setGranting(!granting)}
-        >
-          {granting ? '닫기' : '권한 주기'}
-        </button>
-      </div>
-      {granting && <GrantForm id={hub.id} busy={busy} onSubmit={(body) => void grant(body)} />}
-      {hub.grants.length === 0 ? (
-        <p className="note rows-empty">준 권한 없음 · Moda는 이 컴퓨터에서 아무것도 못 해요</p>
-      ) : (
-        <ul className="list hub-grants" aria-label={`${hub.name} 권한`}>
-          {hub.grants.map((g) => (
-            <li key={g.id} className="row">
-              <span className="item-main">{grantLabel(g)}</span>
-              {g.localOff ? (
-                <>
-                  <span className="pill off" title="그 컴퓨터에서 껐어요">
-                    컴퓨터에서 끔
-                  </span>
-                  <button
-                    type="button"
-                    className="ghost small"
-                    disabled={busy}
-                    onClick={() => void restore(g)}
-                  >
-                    다시 켜기
-                  </button>
-                </>
-              ) : (
-                <span className={g.mode === 'write' ? 'pill on' : 'pill'}>
-                  {MODE_LABEL[g.mode]}
-                </span>
-              )}
-              <button
-                type="button"
-                className="ghost small"
-                disabled={busy}
-                onClick={() => revoke(g)}
-              >
-                거두기
-              </button>
-            </li>
-          ))}
-        </ul>
-      )}
+      <HubGrants hub={hub} action={action} reload={reload} />
 
       <details className="hub-more">
         <summary>최근 일</summary>

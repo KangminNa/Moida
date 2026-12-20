@@ -1,0 +1,60 @@
+import { Injectable } from '@nestjs/common';
+import type { Actor } from '../base/actor';
+import { RuleViolation } from '../base/errors';
+
+/** 그 컴퓨터에서 사람이 준 파일 권한 하나. path가 ''이면 파일 손 전체 */
+export interface HubFolder {
+  path: string;
+  mode: 'read' | 'write';
+}
+
+/** 허브를 가진 모듈(hub)이 주는 창구 */
+export interface HubFolderDesk {
+  /** 그 허브의 살아 있는 파일 권한 (거두거나 그 컴퓨터에서 끈 것 빼고). 없는 허브면 NotFound */
+  granted(actor: Actor, hubId: string): Promise<HubFolder[]>;
+}
+
+// 작업 폴더 (L1 2026-12-20, docs/허브.md 5k장): 대화가 고른 컴퓨터의 폴더 하나에서 앱 안의 Moda가 일한다.
+// 대화는 task, 권한은 hub의 표라 hub가 창구를 한 번 등록한다 (HubDevices와 같은 방향. platform은 권한이 무엇인지 모른다)
+@Injectable()
+export class HubFolders {
+  private desk: HubFolderDesk | null = null;
+
+  register(desk: HubFolderDesk): void {
+    if (this.desk) throw new Error('허브 폴더 창구는 한 곳만 등록해요');
+    this.desk = desk;
+  }
+
+  granted(actor: Actor, hubId: string): Promise<HubFolder[]> {
+    if (!this.desk) throw new Error('허브 폴더 창구를 등록한 모듈이 없어요');
+    return this.desk.granted(actor, hubId);
+  }
+
+  /** 폴더 경로를 권한의 대상과 같은 모양으로: 절대 경로, \ → /, 끝 / 없이, .. 없이, 500자까지 */
+  static normalize(raw: string): string {
+    const path = raw.trim().replace(/\\/g, '/').replace(/\/+$/, '');
+    if (!/^(\/|[A-Za-z]:\/)/.test(`${path}/`) || path.split('/').includes('..'))
+      throw new RuleViolation('폴더는 절대 경로여야 해요 (.. 없이)').because('work_dir_invalid');
+    if (path.length > 500)
+      throw new RuleViolation('폴더 경로는 500자까지예요').because('work_dir_invalid');
+    return path === '' ? '/' : path;
+  }
+
+  /** 권한 하나가 그 폴더를 덮는가 (앱의 Permits.covers와 같은 규칙) */
+  static covers(granted: string, path: string): boolean {
+    if (granted === '') return true;
+    if (granted === '/') return path.startsWith('/');
+    return path === granted || path.startsWith(`${granted}/`);
+  }
+
+  /** 그 폴더를 덮는 가장 센 권한. 없으면 null */
+  static modeOf(folders: readonly HubFolder[], path: string): HubFolder['mode'] | null {
+    let mode: HubFolder['mode'] | null = null;
+    for (const f of folders) {
+      if (!HubFolders.covers(f.path, path)) continue;
+      if (f.mode === 'write') return 'write';
+      mode = 'read';
+    }
+    return mode;
+  }
+}

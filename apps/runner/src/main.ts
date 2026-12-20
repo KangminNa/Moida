@@ -32,8 +32,9 @@ async function main(): Promise<void> {
   while (!stopper.signal.aborted) {
     const token = config.deviceToken ?? (await pairing?.token(stopper.signal)) ?? null;
     if (token === null) return;
+    const tokened = config.withToken(token);
     current = new Runner(
-      config.withToken(token),
+      feed ? tokened.withFolders((path) => feed.folderOk(path)) : tokened,
       feed ? () => feed.current : null,
       feed ? (taskId) => feed.pcFor(taskId) : null,
     );

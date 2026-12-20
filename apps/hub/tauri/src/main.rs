@@ -313,13 +313,58 @@ fn open_console(app: &AppHandle, url: &str) -> Result<(), String> {
         let _ = w.set_focus();
         return Ok(());
     }
-    WebviewWindowBuilder::new(app, "console", WebviewUrl::External(url))
+    // 큰 작업 창 (L1 2026-12-20): 960×640 아래로 줄지 않고, 지난 크기 · 자리를 기억한다
+    let mut builder = WebviewWindowBuilder::new(app, "console", WebviewUrl::External(url))
         .title("Moida")
-        .inner_size(1200.0, 820.0)
-        .min_inner_size(480.0, 560.0)
-        .build()
-        .map(|_| ())
-        .map_err(|e| e.to_string())
+        .inner_size(1280.0, 860.0)
+        .min_inner_size(960.0, 640.0);
+    match console_bounds(app) {
+        Some([x, y, w, h]) => builder = builder.position(x, y).inner_size(w, h),
+        None => builder = builder.center(),
+    }
+    builder.build().map(|_| ()).map_err(|e| e.to_string())
+}
+
+/** 지난 콘솔 창의 자리 · 크기 (논리 단위 [x, y, 너비, 높이]). 지금 붙은 화면 밖이면 버린다 */
+fn console_bounds(app: &AppHandle) -> Option<[f64; 4]> {
+    let text = fs::read_to_string(hub_home(app).join("console-window.json")).ok()?;
+    let v: serde_json::Value = serde_json::from_str(&text).ok()?;
+    let n = |k: &str| v.get(k).and_then(|x| x.as_f64());
+    let b = [
+        n("x")?,
+        n("y")?,
+        n("width")?.max(960.0),
+        n("height")?.max(640.0),
+    ];
+    let seen = app.available_monitors().ok()?.into_iter().any(|m| {
+        let s = m.scale_factor();
+        let (p, z) = (m.position(), m.size());
+        let (mx, my) = (p.x as f64 / s, p.y as f64 / s);
+        b[0] + 80.0 > mx
+            && b[0] < mx + z.width as f64 / s
+            && b[1] + 40.0 > my
+            && b[1] < my + z.height as f64 / s
+    });
+    seen.then_some(b)
+}
+
+/** 콘솔 창을 닫을 때 · 끝낼 때 자리 · 크기를 남긴다 */
+fn keep_console_bounds(window: &tauri::Window) {
+    let s = window.scale_factor().unwrap_or(1.0);
+    let (Ok(p), Ok(z)) = (window.outer_position(), window.inner_size()) else {
+        return;
+    };
+    if window.is_minimized().unwrap_or(false) || window.is_maximized().unwrap_or(false) {
+        return;
+    }
+    let json = serde_json::json!({
+        "x": p.x as f64 / s, "y": p.y as f64 / s,
+        "width": z.width as f64 / s, "height": z.height as f64 / s,
+    });
+    let _ = fs::write(
+        hub_home(window.app_handle()).join("console-window.json"),
+        json.to_string(),
+    );
 }
 
 /** core의 한 줄: 화면에 그대로 넘기고, 사람이 봐야 하는 때만 창을 띄운다 */
@@ -535,6 +580,9 @@ fn main() {
         .on_window_event(|window, event| {
             // 창을 닫아도 트레이에 남는다. 끝내기는 트레이의 "종료"
             if let WindowEvent::CloseRequested { api, .. } = event {
+                if window.label() == "console" {
+                    keep_console_bounds(window);
+                }
                 api.prevent_close();
                 let _ = window.hide();
             }
@@ -550,6 +598,13 @@ fn main() {
             return;
         }
         if let RunEvent::ExitRequested { api, code, .. } = event {
+            // 끝낼 때 열린 콘솔 창의 자리 · 크기를 남긴다
+            if let Some(w) = app
+                .get_webview_window("console")
+                .filter(|w| w.is_visible().unwrap_or(false))
+            {
+                keep_console_bounds(&w.as_ref().window());
+            }
             // 창이 모두 숨어도 끝내지 않는다. 종료(app.exit)만 끝낸다
             if code.is_none() && !app.state::<Arc<Core>>().quitting.load(Ordering::SeqCst) {
                 api.prevent_exit();

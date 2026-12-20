@@ -1,3 +1,4 @@
+import type { Tool } from '@moida/transcript';
 import type { BookCommand, CommandBook } from './command-book';
 import { DeskQuiet } from './desktop/desk-quiet';
 import type { Confirm, Hands } from './hands';
@@ -10,6 +11,8 @@ import type { PreviewMode } from './preview-mode';
 import { type Envelope, Protocol, ProtocolError, type UpType } from './protocol';
 import type { RunObserver } from './run-board';
 import type { ScriptSpec, StepSpec } from './script';
+import type { SessionsScreen } from './sessions/session-auto';
+import { type SessionOrders, SessionState } from './sessions/session-state';
 import type { ShellProcs } from './shell/shell-procs';
 
 // 서버와의 연결 하나 (docs/허브.md 4장). wss://<서버>/api/hub에 기기 토큰으로 붙어 hello를 보내고,
@@ -55,6 +58,8 @@ export interface HubLinkOptions {
   readonly book?: CommandBook;
   /** 이 컴퓨터의 미리 보기 모드 (H4h) */
   readonly preview?: PreviewMode;
+  /** 웹의 세션 탭에서 누른 것 (L1: sessions.set · sessions.import) */
+  readonly sessions?: SessionOrders;
 }
 
 export interface HubStatus {
@@ -81,6 +86,7 @@ export class HubLink {
   private socket: Socket | null = null;
   private hubId: string | null = null;
   private permits = Permits.none();
+  private sessionsLast: Readonly<Record<string, unknown>> | null = null;
   /** 마지막으로 받은 권한: 끊겨도 둔다 (로컬 스크립트는 서버 없이도 돈다, M3). 받은 적 없으면 null */
   private known: Permits | null = null;
   private refused: string | null = null;
@@ -154,6 +160,12 @@ export class HubLink {
     this.closing = true;
     this.runs.stopAll('허브를 껐어요');
     this.socket?.close(1000);
+  }
+
+  /** 앱의 세션 탭을 서버에도 (L1): 웹의 세션 탭이 본다. 다시 붙을 때 마지막 것을 다시 보낸다 */
+  sessionsState(screen: SessionsScreen): void {
+    this.sessionsLast = SessionState.of(screen);
+    this.send('sessions.state', this.sessionsLast);
   }
 
   /** 그 컴퓨터의 사람이 멈춤 · 풀기 (트레이). 멈추면 도는 스크립트도 멈춘다 */
@@ -258,6 +270,7 @@ export class HubLink {
         if (this.options.procs) this.procsChanged();
         // 끊긴 사이 쌓인 로컬 스크립트의 기록을 차례대로
         this.runs.outbox.flush();
+        if (this.sessionsLast) this.send('sessions.state', this.sessionsLast);
         break;
       case 'grants':
         this.permits = new Permits(d.paused as boolean, d.grants as Grant[]);
@@ -291,6 +304,16 @@ export class HubLink {
         return;
       case 'l2.answer':
         this.options.onL2Answer?.(d.re as string, d);
+        return;
+      case 'sessions.set':
+        this.options.sessions?.set(
+          d.on as boolean,
+          d.from as 'now' | 'all' | null,
+          d.tools as Tool[] | null,
+        );
+        return;
+      case 'sessions.import':
+        this.options.sessions?.importNow();
         return;
       case 'error':
         console.warn(`허브: 서버가 메시지를 받지 않았어요 (${d.code as string})`);

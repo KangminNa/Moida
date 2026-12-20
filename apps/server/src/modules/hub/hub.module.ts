@@ -1,6 +1,13 @@
 import { Module, type OnModuleInit } from '@nestjs/common';
 import { DriveModule } from '../drive';
-import { BlobStore, CoreWorkers, EventCatalog, HubDevices, SocketGate } from '../platform';
+import {
+  BlobStore,
+  CoreWorkers,
+  EventCatalog,
+  HubDevices,
+  HubFolders,
+  SocketGate,
+} from '../platform';
 import { CommandController } from './command/command.api';
 import { CommandQuery } from './command/command.query';
 import { CommandService } from './command/command.service';
@@ -21,6 +28,9 @@ import { HubSocket } from './link/hub-socket';
 import { ScriptController } from './script/script.api';
 import { ScriptQuery } from './script/script.query';
 import { ScriptService } from './script/script.service';
+import { HubSessionsController } from './sessions/hub-sessions.api';
+import { HubSessionsQuery } from './sessions/hub-sessions.query';
+import { HubSessionsService } from './sessions/hub-sessions.service';
 import { HubTransferController } from './transfer/hub-transfer.api';
 import { HubTransferQuery } from './transfer/hub-transfer.query';
 import { HubTransferService } from './transfer/hub-transfer.service';
@@ -35,11 +45,14 @@ import { HubTransferService } from './transfer/hub-transfer.service';
     ScriptController,
     HubTransferController,
     CommandController,
+    HubSessionsController,
   ],
   providers: [
     HubLinks,
     HubL2Board,
     HubL2Service,
+    HubSessionsService,
+    HubSessionsQuery,
     HubNotices,
     HubQuery,
     HubService,
@@ -69,10 +82,12 @@ export class HubModule implements OnModuleInit {
     private readonly transfers: HubTransferQuery,
     private readonly l2: HubL2Service,
     private readonly devices: HubDevices,
+    private readonly folders: HubFolders,
     private readonly query: HubQuery,
     private readonly workers: CoreWorkers,
     private readonly commandEnd: CommandEndHandler,
     private readonly commands: CommandQuery,
+    private readonly sessions: HubSessionsService,
   ) {}
 
   onModuleInit(): void {
@@ -85,6 +100,8 @@ export class HubModule implements OnModuleInit {
     );
     // 허브 앱에서 바로 시키기 (T7): 허브 기기가 연 대화의 대상 컴퓨터
     this.devices.register({ hubOf: (actor) => this.query.ownId(actor) });
+    // 작업 폴더 (L1): 대화가 고른 폴더를 그 컴퓨터의 파일 권한이 덮는지
+    this.folders.register({ granted: (actor, hubId) => this.query.folders(actor, hubId) });
     const services = {
       hubs: this.hubs,
       grants: this.grants,
@@ -92,6 +109,7 @@ export class HubModule implements OnModuleInit {
       links: this.links,
       l2: this.l2,
       commands: this.commands,
+      sessions: this.sessions,
     };
     this.sockets.channel(HubModule.PATH, 'bearer', async (link) => {
       Hub.deviceOf(link.actor);

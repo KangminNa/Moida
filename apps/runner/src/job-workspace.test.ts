@@ -52,6 +52,61 @@ describe('일의 자리', () => {
     assert.equal(existsSync(workspace.mcpConfigPath), false);
   });
 
+  test('작업 폴더(L1): AI는 사람 폴더에서 돌고 설정 · 결과물은 그 밖에, 지울 때 사람 폴더는 남긴다', async () => {
+    const folder = mkdtempSync(join(tmpdir(), 'moida-folder-'));
+    writeFileSync(join(folder, 'README.md'), '내 파일');
+    const workspace = (await open()).workIn(folder);
+    assert.equal(workspace.workDir, folder);
+    assert.ok(workspace.inFolder && workspace.outputsApart);
+    assert.ok(!workspace.mcpConfigPath.startsWith(folder), 'mcp.json은 사람 폴더 밖');
+    assert.ok(!workspace.outputsDir.startsWith(folder), '결과물 폴더도 밖');
+    assert.equal((await open()).workIn(null).inFolder, false, '작업 폴더가 없으면 그대로');
+    await workspace.remove();
+    assert.equal(readFileSync(join(folder, 'README.md'), 'utf8'), '내 파일');
+    assert.equal(existsSync(workspace.mcpConfigPath), false);
+    rmSync(folder, { recursive: true });
+  });
+
+  test('작업 폴더의 일은 권한을 묻는 곳이 쓰기를 허락할 때만 한다 (work_dir_not_granted)', () => {
+    const at = (workDir: string | null) =>
+      new Job(
+        't',
+        'general',
+        '제목',
+        '지시',
+        null,
+        null,
+        null,
+        'Moda',
+        'lead',
+        'claude',
+        null,
+        null,
+        [],
+        [],
+        0,
+        null,
+        null,
+        null,
+        null,
+        null,
+        null,
+        undefined,
+        undefined,
+        null,
+        null,
+        false,
+        null,
+        false,
+        [],
+        workDir,
+      );
+    assert.equal(at(null).refusalOn({ folderOk: null }), null);
+    assert.match(at('/Users/me/code').refusalOn({ folderOk: null }) ?? '', /work_dir_not_granted/);
+    assert.match(at('/Users/me/code').refusalOn({ folderOk: () => false }) ?? '', /쓰기 권한/);
+    assert.equal(at('/Users/me/code').refusalOn({ folderOk: () => true }), null);
+  });
+
   test('스킬이 있으면 설정 폴더에 넣고 하위 에이전트와 숨김 파일은 뺀다', async () => {
     const workspace = await open('moida-newsletter');
     assert.equal(workspace.skillReady, true);
@@ -86,6 +141,10 @@ describe('AI CLI 부르기', () => {
       'Edit(//Users/owner/**)',
     ]);
     assert.deepEqual(JSON.parse(ClaudeCli.settings(undefined)).permissions.deny, []);
+    // 홈 아래 작업 폴더(L1)는 홈 전체 대신 숨김 폴더 · Library만 막는다
+    const folder = JSON.parse(ClaudeCli.settings('/Users/owner', '/Users/owner/code/app'));
+    assert.ok(folder.permissions.deny.includes('Read(//Users/owner/.*/**)'));
+    assert.ok(!folder.permissions.deny.includes('Read(//Users/owner/**)'));
     // Fable은 쓰지 않는다 (2026-11-19): 서버 · 러너가 먼저 거르고, CLI 안에서 고르는 모델도 이 셋으로
     assert.deepEqual(settings.availableModels, ['opus', 'sonnet', 'haiku']);
     const config = JSON.parse(ClaudeCli.mcpConfig('https://blog/mcp', 'run-token'));

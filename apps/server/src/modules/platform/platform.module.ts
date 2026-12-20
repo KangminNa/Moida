@@ -24,6 +24,7 @@ import { CapabilityRegistry } from './capability/capability-registry';
 import { ChatTargets } from './directory/chat-targets';
 import { Credentials } from './directory/credentials';
 import { HubDevices } from './directory/hub-devices';
+import { HubFolders } from './directory/hub-folders';
 import { ProjectRepos } from './directory/project-repos';
 import { FailedEvent } from './failed-event/failed-event';
 import { FailedEventController } from './failed-event/failed-event.api';
@@ -87,6 +88,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     ProjectRepos,
     ChatTargets,
     HubDevices,
+    HubFolders,
     Database,
     BlobStore,
     BlobSweepJob,
@@ -166,6 +168,7 @@ import { OutboxWorker } from './worker/outbox-worker';
     ProjectRepos,
     ChatTargets,
     HubDevices,
+    HubFolders,
     ArchiveQuery,
     ArchiveRestoreService,
     LibraryQuery,

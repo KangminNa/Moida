@@ -61,8 +61,15 @@ function targetOf(f: RequestFields, given: string | null): string | null | undef
   return undefined;
 }
 
+/** 작업 폴더 (L1): 주지 않으면 undefined, null · 빈 글이면 null(폴더 없음), 글자면 그 경로 (다듬기는 서비스가 HubFolders로) */
+function workDirOf(f: RequestFields, body: Record<string, unknown>): string | null | undefined {
+  if (body.workDir === undefined) return undefined;
+  if (body.workDir === null) return null;
+  return f.optionalText('workDir', 600);
+}
+
 /**
- * POST /api/chats { requestId, message, goal?, project?, deliver?, refs?, projectId?, target? }. 대화와 첫 메시지를 함께. 같은 requestId는 처음 만든 대화.
+ * POST /api/chats { requestId, message, goal?, project?, deliver?, refs?, projectId?, target?, workDir? }. 대화와 첫 메시지를 함께. 같은 requestId는 처음 만든 대화.
  * 상대는 늘 대표 (O-2): 예전 화면이 보내는 agentId는 읽지 않는다.
  * projectId: 대화의 프로젝트 (docs/운영.md 13.2, 열 때만).
  */
@@ -79,6 +86,8 @@ export class CreateChatInput extends BaseRequest {
     readonly projectId: string | null,
     /** 일할 컴퓨터 (C2): "server" · 허브 id. 주지 않으면 이 서버 */
     readonly target: string | null | undefined,
+    /** 작업 폴더 (L1): 대상 컴퓨터의 절대 경로. 주지 않거나 비우면 없음 */
+    readonly workDir: string | null,
   ) {
     super();
   }
@@ -97,6 +106,7 @@ export class CreateChatInput extends BaseRequest {
           refsOf(f, body),
           body.projectId === undefined || body.projectId === null ? null : f.uuid('projectId'),
           targetOf(f, f.optionalText('target', 36)),
+          workDirOf(f, body) ?? null,
         ),
     );
   }
@@ -187,7 +197,7 @@ export class SendChatInput extends BaseRequest {
 }
 
 /**
- * PATCH /api/chats/:id { version, model, effort, stop_mode?, target? }: 대화의 모델 · 생각 강도 (2026-11-15 B). 비우면(null · 빈 글)
+ * PATCH /api/chats/:id { version, model, effort, stop_mode?, target?, workDir? }: 대화의 모델 · 생각 강도 (2026-11-15 B). 비우면(null · 빈 글)
  * 대표의 설정. stop_mode는 멈춤 기준 (L3: all · confirm · end). target은 일할 컴퓨터 (T3): "server"면 이 서버, 아니면 허브 id.
  * stop_mode · target은 주지 않으면 그대로
  */
@@ -200,11 +210,14 @@ export class TuneChatInput extends BaseRequest {
     readonly stopMode: ChatStopMode | null,
     /** undefined면 그대로, null이면 이 서버, 글자면 그 허브 */
     readonly targetHub: string | null | undefined,
+    /** 작업 폴더 (L1): undefined면 그대로(컴퓨터를 바꾸면 비움), null이면 없음 */
+    readonly workDir: string | null | undefined,
   ) {
     super();
   }
 
   static from(id: string, raw: unknown): TuneChatInput {
+    const body = (raw ?? {}) as Record<string, unknown>;
     return BaseRequest.read(
       { ...(raw as object), id },
       (f) =>
@@ -215,6 +228,7 @@ export class TuneChatInput extends BaseRequest {
           f.optionalText('effort', 20),
           TuneChatInput.stopOf(f, f.optionalText('stop_mode', 20)),
           targetOf(f, f.optionalText('target', 36)),
+          workDirOf(f, body),
         ),
     );
   }
