@@ -51,12 +51,12 @@ export class Runner {
   private static readonly WAIT_SECONDS = 25;
   private static readonly BACKOFF_FIRST_MS = 1_000;
   private static readonly BACKOFF_MAX_MS = 60_000;
-  /** 일을 빌린 뒤에 토큰을 받지 못했을 때. 돌려준 일이 바로 다시 빌려지므로 쉬지 않으면 빌리고 돌려주기를 되풀이한다 */
+  /**
+   * 일을 빌린 뒤에 토큰을 받지 못했을 때 · 브라우저 작업을 빌렸는데 브라우저에 닿지 못했을 때 (간격이 같다).
+   * 돌려준 일이 바로 다시 빌려지므로 쉬지 않으면 빌리고 돌려주기를 되풀이한다
+   */
   private static readonly LOGIN_WAIT_FIRST_MS = 5_000;
   private static readonly LOGIN_WAIT_MAX_MS = 120_000;
-  /** 브라우저 작업을 빌렸는데 브라우저에 닿지 못했을 때. 돌려준 일이 바로 다시 오므로 쉬어야 한다 */
-  private static readonly BROWSER_WAIT_FIRST_MS = 5_000;
-  private static readonly BROWSER_WAIT_MAX_MS = 120_000;
   /** 코드 작업을 빌렸는데 저장소에 닿지 못했을 때. 돌려준 일이 바로 다시 오므로 쉬어야 한다 */
   private static readonly REPO_WAIT_FIRST_MS = 10_000;
   private static readonly REPO_WAIT_MAX_MS = 300_000;
@@ -76,10 +76,7 @@ export class Runner {
   private readonly backoff = new Backoff(Runner.BACKOFF_FIRST_MS, Runner.BACKOFF_MAX_MS);
   /** next_jobs가 되는 동안에도 늘어나야 해서 backoff와 따로 센다 */
   private readonly loginWait = new Backoff(Runner.LOGIN_WAIT_FIRST_MS, Runner.LOGIN_WAIT_MAX_MS);
-  private readonly browserWait = new Backoff(
-    Runner.BROWSER_WAIT_FIRST_MS,
-    Runner.BROWSER_WAIT_MAX_MS,
-  );
+  private readonly browserWait = new Backoff(Runner.LOGIN_WAIT_FIRST_MS, Runner.LOGIN_WAIT_MAX_MS);
   private readonly repoWait = new Backoff(Runner.REPO_WAIT_FIRST_MS, Runner.REPO_WAIT_MAX_MS);
   private readonly redactor: Redactor;
   private readonly log: RunLog;
@@ -96,12 +93,16 @@ export class Runner {
   /** 대상 컴퓨터가 있는 대화의 빠른 고르기 (T8d). claude가 있는 러너만 */
   private fastPick: HubFastPick | null = null;
 
-  constructor(private readonly config: RunnerConfig) {
+  /** tokenOf: 바뀌는 기기 토큰 (Moida 앱 안의 러너, TokenFeed). 없으면 config의 토큰 그대로 */
+  constructor(
+    private readonly config: RunnerConfig,
+    tokenOf: (() => string) | null = null,
+  ) {
     const token = config.deviceToken;
     if (!token) throw new RunnerHalted('기기 토큰 없이 러너를 시작할 수 없어요');
     this.redactor = new Redactor([token, ...Object.values(config.ownLogins)]);
     this.log = new RunLog(this.redactor);
-    this.server = new MoidaServer(new McpClient(config.mcpUrl, token));
+    this.server = new MoidaServer(new McpClient(config.mcpUrl, tokenOf ?? token));
     this.logins = new AiLogins(this.server, config.ownLogins, EngineAdapters.ownMethodOf);
     this.ability = RunnerAbility.detect(config);
     this.pages = config.browserUrl ? new BrowserPages(config.browserUrl) : null;

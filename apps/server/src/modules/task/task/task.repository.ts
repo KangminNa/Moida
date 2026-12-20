@@ -66,6 +66,11 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
       sandbox: boolean;
       /** 멈춘 대화의 일 (빌려주지 않는다, ChatPauseRepository.heldTaskIds) */
       held: readonly string[];
+      /**
+       * Moida 앱 러너의 컴퓨터(허브 id, M2 2026-12-20). 있으면 그 컴퓨터에서 도는 일(runs_on)만.
+       * 없으면(서버 러너 · 칸) 서버의 일과, 대상 컴퓨터에 Moda를 돌릴 앱 러너(일 받기 · 엔진 있음)가 없는 일 (옛 앱 · CLI 없음)
+       */
+      runsOn?: string | null;
     },
   ): Promise<readonly Task[]> {
     const { ready, able, work } = pool;
@@ -83,6 +88,7 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
         ${tools.localMcp ? this.sql`` : this.sql`AND NOT (kind = ${Task.TOOL_CHECK} AND coalesce(payload->>'local', '') = 'true')`}
         AND (kind = ANY(${Task.SANDBOXED as string[]}::text[])) = ${tools.sandbox}
         AND id <> ALL(${[...tools.held]}::uuid[])
+        ${this.onComputer(tools.runsOn ?? null)}
       ORDER BY priority DESC, id
       LIMIT ${limit}
       FOR UPDATE SKIP LOCKED`;
@@ -103,6 +109,13 @@ export class TaskRepository extends TableRepository<TaskRow, Task> {
       status: [Task.RUNNING, Task.WAITING],
     });
     return rows.filter((t) => t.holdsCode);
+  }
+
+  /** 일이 도는 컴퓨터로 거른다 (M2, TaskKinds.runsOnOf). 앱 러너가 끊겨도 일은 기다린다: 서버로 옮기는 것은 사람이 (대화의 target) */
+  private onComputer(hubId: string | null) {
+    if (hubId !== null) return this.sql`AND runs_on = ${hubId}`;
+    return this.sql`AND (runs_on IS NULL OR NOT EXISTS (SELECT 1 FROM task.runners r WHERE
+      r.space_id = task.tasks.space_id AND r.hub_id = task.tasks.runs_on AND r.accepting AND cardinality(r.engines) > 0))`;
   }
 
   /** 에이전트 없는 일의 종류 하나를 payload의 도구로 거른다 */

@@ -33,6 +33,7 @@ function task(more: Partial<TaskRow> = {}): TaskRow {
     created_at: NOW,
     finished_at: null,
     parent_id: null,
+    runs_on: null,
     depth: 0,
     wait_reason: null,
     rounds: 0,

@@ -110,12 +110,17 @@ export function WorkRail({
                     {by === 'state' && (
                       <span
                         className={
-                          c.targetHubId && confirming.has(c.targetHubId)
+                          (c.targetHubId && confirming.has(c.targetHubId)) ||
+                          c.computerModa === 'off'
                             ? 'work-chip wait'
                             : 'work-chip'
                         }
+                        title={
+                          c.computerModa === 'off' ? '이 컴퓨터의 Moda가 꺼져 있어요' : undefined
+                        }
                       >
                         {computerName(c.targetHubId, hubs)}
+                        {c.computerModa === 'off' ? ' · 꺼짐' : ''}
                       </span>
                     )}
                     <small className="clamp-1">{c.last?.text ?? ''}</small>

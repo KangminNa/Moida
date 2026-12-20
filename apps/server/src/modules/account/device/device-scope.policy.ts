@@ -27,6 +27,7 @@ export class DeviceScopes {
    *     (공개 앱의 새 버전은 관리자가 확인해야 보인다)
    *   sessions: 세션 올리기 기기 (moida session …, S1e, docs/세션.md). 세션 파일을 올리기만 한다
    *   hub: 허브 앱 (H1, docs/허브.md). 웹소켓 /api/hub로 Moda의 스크립트를 받고, 그 컴퓨터의 세션을 올리고(T6), 앱에서 Moda에게 맡긴다(T7).
+   *     앱 안의 러너로 그 컴퓨터를 대상으로 한 대화의 일을 빌린다(run, M2 2026-12-20, lockNext의 runs_on).
    *     주인이 바꾸지 못한다 (Device.edit, DB CHECK devices_hub_only)
    *   runner(내 컴퓨터 러너)는 2026-12-16에 지웠다: 내 컴퓨터는 허브 앱이 맡는다
    */
@@ -35,7 +36,7 @@ export class DeviceScopes {
     extension: [Actor.UPLOAD, Actor.DELEGATE, Actor.INBOX],
     deploy: [Actor.WRITE],
     sessions: [Actor.SESSIONS],
-    hub: [Actor.HUB, Actor.SESSIONS, Actor.DELEGATE],
+    hub: [Actor.HUB, Actor.SESSIONS, Actor.DELEGATE, Actor.RUN],
   };
 
   /** 앱이 요청한 기기 모양이 있으면 그 권한, 없으면 관리자가 고른 묶음(PRESETS), 그것도 없으면 기본 권한 */

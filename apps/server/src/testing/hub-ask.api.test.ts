@@ -131,7 +131,7 @@ describe('허브 앱에서 Moda에게 맡기기 (T7)', () => {
     const { devices } = ok(await api.get('/api/devices', owner));
     const mine = (devices as Json[]).find((d) => d.name === 'ask 노트북');
     assert.ok(mine);
-    assert.deepEqual([...(mine.scopes as string[])].sort(), ['delegate', 'hub', 'sessions']);
+    assert.deepEqual([...(mine.scopes as string[])].sort(), ['delegate', 'hub', 'run', 'sessions']);
     assert.equal((await api.get('/api/devices', TestUser.visitor)).status, 403);
   });
 });

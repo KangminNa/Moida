@@ -3,13 +3,20 @@ import { Redactor, RunLog } from './redactor';
 import { Runner, RunnerHalted, TokenRejected } from './runner';
 import { ConfigProblem, RunnerConfig } from './runner-config';
 import { ServerPairing } from './server-pairing';
+import { TokenFeed } from './token-feed';
 
 // 러너 진입점. 사용법은 .env.example, 설계는 docs/객체설계.md 13장.
 // 기기 토큰이 있으면 그 토큰으로 돈다. 서버 러너(토큰 없이 연결 값 파일)는 연결 값으로 토큰을 받고,
 // 토큰이 거절되면(주인이 끊음, 다른 러너가 다시 연결함) 다시 받아 이어 간다.
 async function main(): Promise<void> {
   LegacyEnv.adopt(process.env);
-  const config = RunnerConfig.fromEnv(process.env);
+  // Moida 앱 안의 러너 (M2): 앱이 표준 입력으로 바뀌는 기기 토큰을 보낸다
+  const feed =
+    process.env.MOIDA_RUNNER_TOKEN_STDIN === '1' ? await TokenFeed.read(process.stdin) : null;
+  if (process.env.MOIDA_RUNNER_TOKEN_STDIN === '1' && feed === null) return;
+  const config = RunnerConfig.fromEnv(
+    feed ? { ...process.env, MOIDA_RUNNER_TOKEN: feed.current } : process.env,
+  );
   const stopper = new AbortController();
   let current: Runner | null = null;
   for (const signal of ['SIGINT', 'SIGTERM'] as const)
@@ -25,7 +32,7 @@ async function main(): Promise<void> {
   while (!stopper.signal.aborted) {
     const token = config.deviceToken ?? (await pairing?.token(stopper.signal)) ?? null;
     if (token === null) return;
-    current = new Runner(config.withToken(token));
+    current = new Runner(config.withToken(token), feed ? () => feed.current : null);
     try {
       await current.run();
       return;

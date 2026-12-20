@@ -30,7 +30,8 @@ export class McpClient {
 
   constructor(
     private readonly url: string,
-    private readonly token: string,
+    /** 기기 · 작업 토큰. Moida 앱 안의 러너는 바뀌는 토큰을 부를 때마다 읽는다 (TokenFeed) */
+    private readonly token: string | (() => string),
   ) {}
 
   /**
@@ -66,7 +67,7 @@ export class McpClient {
         headers: {
           'content-type': 'application/json',
           accept: 'application/json, text/event-stream',
-          authorization: `Bearer ${this.token}`,
+          authorization: `Bearer ${typeof this.token === 'string' ? this.token : this.token()}`,
         },
         body: JSON.stringify({
           jsonrpc: '2.0',

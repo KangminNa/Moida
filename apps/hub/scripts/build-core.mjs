@@ -39,4 +39,19 @@ writeFileSync(
   join(dist, 'node_modules/@moida/transcript/package.json'),
   `${JSON.stringify({ name: '@moida/transcript', private: true, main: 'dist/index.js' }, null, 2)}\n`,
 );
-console.log('core → dist/src/main.js');
+// 앱 안의 Moda (M2, docs/허브.md 5h): 러너를 dist/runner로, 러너 스킬을 dist/skills로 싣는다 (ModaRunner.bundled).
+// 러너는 node: 모듈만 쓴다. 서버 브라우저 · 코드 칸의 일은 서버에서만 돌아 @playwright/mcp · axe-core는 싣지 않는다
+const runner = join(root, '../runner');
+execFileSync(
+  process.execPath,
+  [
+    join(root, 'node_modules/typescript/bin/tsc'),
+    '-p',
+    'tsconfig.build.json',
+    '--outDir',
+    join(dist, 'runner'),
+  ],
+  { cwd: runner, stdio: 'inherit' },
+);
+cpSync(join(root, '../../skills'), join(dist, 'skills'), { recursive: true });
+console.log('core → dist/src/main.js, 러너 → dist/runner/main.js');

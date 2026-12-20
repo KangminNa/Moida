@@ -73,6 +73,15 @@ export class TaskKinds {
   }
 
   /** 일 종류의 이름인가 (스킬의 moida-kinds · 제안의 roles를 거를 때) */
+  /**
+   * 일이 도는 컴퓨터 (M2 2026-12-20, docs/허브.md 5h): 대화의 대상 컴퓨터(허브 id)가 있으면 그 컴퓨터의 Moida 앱 러너가 빌린다.
+   * 일반 일(general)만: 코드 칸 · 서버 브라우저 · 에이전트 없는 일은 늘 서버에서 돈다. null이면 서버 러너.
+   * 막 만든 엔티티는 표 기본값 칸이 비어(undefined) 올 수 있어 null로 맞춘다 (드라이버가 undefined를 받지 않는다)
+   */
+  static runsOnOf(kind: string, hubId: string | null | undefined): string | null {
+    return kind === 'general' ? (hubId ?? null) : null;
+  }
+
   static has(name: string): boolean {
     return (TaskKinds.NAMES as readonly string[]).includes(name);
   }

@@ -253,7 +253,7 @@ export function ChatThreadPanel({
           slash={slash}
           tools={
             <>
-              <ChatTargetPick chat={d.chat} onChanged={detail.reload} />
+              <ChatTargetPick chat={d.chat} moda={d.computerModa} onChanged={detail.reload} />
               {tool && (
                 <ChatPicks tool={tool} chat={d.chat} busy={tuning.busy !== null} onSubmit={tune} />
               )}

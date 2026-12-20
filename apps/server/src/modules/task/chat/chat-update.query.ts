@@ -206,6 +206,11 @@ export class ChatUpdateQuery extends BaseQuery {
         left(regexp_replace(btrim(coalesce(nullif(last.result->>'text', ''),
           nullif(last.result->>'error', ''), last.instruction, c.pending)), '[[:space:]]+', ' ', 'g'), 120) AS last_text,
         coalesce(last.finished_at, last.created_at, c.updated_at) AS last_at,
+        -- 대상 컴퓨터의 Moda (M2): 그 컴퓨터의 앱 러너가 2분 안에 닿았으면 on, 아니면 off. 앱 러너가 없으면 서버가 해서 null
+        (SELECT CASE WHEN r.last_seen_at > now() - interval '2 minutes' THEN 'on' ELSE 'off' END
+         FROM task.runners r
+         WHERE r.space_id = c.space_id AND r.hub_id = c.target_hub_id AND r.accepting AND cardinality(r.engines) > 0
+         ORDER BY r.last_seen_at DESC LIMIT 1) AS computer_moda,
         (WITH RECURSIVE tree AS (
            SELECT t.id, t.status FROM task.tasks t
            WHERE t.space_id = c.space_id AND t.request_id = ANY(

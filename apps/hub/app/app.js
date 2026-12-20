@@ -206,7 +206,7 @@ function loginView() {
           'div',
           { class: 'note' },
           waiting
-            ? '열린 브라우저에서 이 컴퓨터를 허브로 승인해 주세요'
+            ? '열린 브라우저에서 이 컴퓨터를 승인해 주세요'
             : '서버 주소를 넣으면 브라우저가 열려요',
         ),
         input,
@@ -260,7 +260,7 @@ function header(confirm) {
     h(
       'div',
       { class: 'who' },
-      h('div', { class: 'name' }, s?.name ?? 'Moida 허브'),
+      h('div', { class: 'name' }, s?.name ?? 'Moida'),
       h('div', { class: 'sub' }, h('span', { class: `dot ${dot}` }), line),
     ),
     s?.web
