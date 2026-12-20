@@ -12,8 +12,9 @@ use super::input;
 use super::uia::{done, fail, pattern};
 use crate::proto::{DeskError, DeskResult};
 
-/** 누르기: Invoke → Toggle → 고르기 → 펼치기 → 기본 동작 → 마우스 */
-pub(super) unsafe fn invoke(el: &IUIAutomationElement) -> DeskResult {
+/** 누르기: Invoke → Toggle → 고르기 → 펼치기 → 기본 동작 → 마우스.
+ * quiet(배경 창 모드)면 마우스로 넘어가지 않고 needs_front로 답한다 */
+pub(super) unsafe fn invoke(el: &IUIAutomationElement, quiet: bool) -> DeskResult {
     if let Ok(p) = pattern::<IUIAutomationInvokePattern>(el, UIA_InvokePatternId) {
         return p.Invoke().map_err(fail).map(done);
     }
@@ -33,7 +34,18 @@ pub(super) unsafe fn invoke(el: &IUIAutomationElement) -> DeskResult {
             return Ok(json!({}));
         }
     }
+    if quiet {
+        return Err(needs_front());
+    }
     click(el)
+}
+
+/** 배경 창 모드에서 마우스 · 키보드가 있어야 하는 동작 */
+pub(super) fn needs_front() -> DeskError {
+    DeskError::new(
+        "needs_front",
+        "이 요소는 마우스로만 눌러요. 창을 앞으로 가져와야 해요 (배경 창 모드)",
+    )
 }
 
 /** 요소 가운데에 마우스를 두고 누른다. 커서가 움직이므로 그 자리를 돌려준다 (core의 사람 손 감지) */
@@ -60,22 +72,22 @@ pub(super) unsafe fn show(el: &IUIAutomationElement, ms: i64) -> DeskResult {
 /** 보이는 손 (H4e): 미끄러져 가서 그 자리가 이 요소의 것이면 진짜로 누르고, 가려졌거나 자리가 없으면 패턴으로 누른다 */
 pub(super) unsafe fn tap(el: &IUIAutomationElement, ms: i64) -> DeskResult {
     let Ok(p) = center(el) else {
-        return invoke(el);
+        return invoke(el, false);
     };
     input::glide(p.x, p.y, ms);
     if uncovered(el, p).is_ok() {
         input::click()?;
         return Ok(json!({ "cursor": { "x": p.x, "y": p.y }, "clicked": true }));
     }
-    let mut out = invoke(el)?;
+    let mut out = invoke(el, false)?;
     let mut now = POINT::default();
     let _ = GetCursorPos(&mut now);
     out["cursor"] = json!({ "x": now.x, "y": now.y });
     Ok(out)
 }
 
-/** 굴리기: 스크롤 패턴이 있으면 그것으로, 없으면 그 요소 위에서 휠 */
-pub(super) unsafe fn scroll(el: &IUIAutomationElement, dy: i64) -> DeskResult {
+/** 굴리기: 스크롤 패턴이 있으면 그것으로, 없으면 그 요소 위에서 휠 (quiet면 휠 없이 needs_front) */
+pub(super) unsafe fn scroll(el: &IUIAutomationElement, dy: i64, quiet: bool) -> DeskResult {
     let scrollable = pattern::<IUIAutomationScrollPattern>(el, UIA_ScrollPatternId)
         .ok()
         .filter(|p| {
@@ -93,6 +105,9 @@ pub(super) unsafe fn scroll(el: &IUIAutomationElement, dy: i64) -> DeskResult {
             .Scroll(ScrollAmount_NoAmount, amount)
             .map_err(fail)
             .map(done);
+    }
+    if quiet {
+        return Err(needs_front());
     }
     let p = center(el)?;
     uncovered(el, p)?;

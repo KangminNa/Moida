@@ -21,6 +21,12 @@ test('봉투를 만들 때 모양이 틀리면 보내지 않는다', () => {
   assert.match(msg.id, /^[0-9a-f-]{36}$/);
   assert.throws(() => Protocol.up('pause', { paused: 'yes' }), ProtocolError);
   assert.throws(() => Protocol.up('state', { l2: { ready: true }, extra: 1 }), ProtocolError);
+  // 배경 창 모드 (5i): 사람이 쉰 초
+  assert.equal(Protocol.up('state', { l2: { ready: true }, user_idle_s: 12 }).type, 'state');
+  assert.throws(
+    () => Protocol.up('state', { l2: { ready: true }, user_idle_s: -1 }),
+    ProtocolError,
+  );
 });
 
 test('서버의 refused는 봉투가 아니어도 읽는다', () => {

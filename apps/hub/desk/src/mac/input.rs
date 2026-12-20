@@ -160,6 +160,17 @@ pub fn text(text: &str) -> DeskResult {
     Ok(json!({}))
 }
 
+/** 사람(또는 이 손가락)이 마지막으로 키보드 · 마우스를 쓴 지 몇 초 (배경 창 모드의 auto).
+ * 상태 0 = 모든 세션의 입력을 합친 것, 종류 !0 = 모든 입력 */
+pub fn idle() -> u64 {
+    let s = unsafe { ffi::CGEventSourceSecondsSinceLastEventType(0, !0u32) };
+    if s.is_finite() && s > 0.0 {
+        s as u64
+    } else {
+        0
+    }
+}
+
 /** 지금 커서 자리 (화면의 점) */
 pub fn cursor() -> CGPoint {
     unsafe {

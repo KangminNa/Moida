@@ -32,6 +32,7 @@ const CODES: ReadonlySet<HandFailCode> = new Set([
   'no_hand',
   'too_large',
   'os_permission',
+  'needs_front',
 ]);
 
 interface Pending {

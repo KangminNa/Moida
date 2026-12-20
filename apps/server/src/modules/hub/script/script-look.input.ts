@@ -65,11 +65,18 @@ export class HubActInput extends BaseRequest {
             scope: { hands: ['desktop'], apps },
             steps: [...steps, ...end],
             limits: { seconds: 60, retries: 0, l2_turns: 0 },
+            ...HubActInput.backgroundOf(f),
           },
           wait_seconds: f.optionalInteger('wait_seconds', 0, WAIT_MAX) ?? 60,
         }),
       );
     });
+  }
+
+  /** background를 적었으면 스크립트에 그대로 (모양은 ScriptPlanInput이 본다) */
+  private static backgroundOf(f: RequestFields): Record<string, string> {
+    const asked = f.optionalText('background', 4);
+    return asked === null ? {} : { background: asked };
   }
 
   /** 끝에 붙이는 보기 단계 (화면 전체 또는 지금 창) */

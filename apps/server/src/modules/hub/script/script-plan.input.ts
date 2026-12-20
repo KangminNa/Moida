@@ -5,7 +5,9 @@ import { HUB_HAND } from '../hub.tables';
 // 서버는 스크립트를 그대로 jsonb로 두고 허브에 넘긴다. 화면 · 파일 내용은 들어 있지 않다 (Moda가 쓴 계획일 뿐)
 //
 //   { goal, scope: { hands, sites?, apps?, folders? }, steps: Step[], success?: Condition,
-//     limits?: { seconds, retries, l2_turns } }
+//     limits?: { seconds, retries, l2_turns }, background?: 'auto' | 'on' | 'off' }
+//   background(배경 창 모드, docs/허브.md 5i): on이면 창을 앞으로 가져오지 않고 접근성 동작으로만 한다.
+//   auto(기본)는 그 컴퓨터의 사람이 1분 안에 손댔으면 on. 마우스 · 키보드로만 되는 동작은 needs_front로 멈춘다
 //   Step = { kind: 'exact', hand, verb, args?, expect? } | { kind: 'intent', text, expect? }
 //   Condition = { text?, url?, path?, event? }
 
@@ -83,6 +85,8 @@ export class ScriptPlanInput extends BaseRequest {
     'browser 손은 없어요. 브라우저도 desktop 손으로 다뤄요: open { app: "chrome", url }, 사이트 범위는 scope.sites';
   /** 지금 쓰는 손 */
   static readonly HANDS = HUB_HAND.filter((h) => h !== ScriptPlanInput.OLD_BROWSER);
+  /** 배경 창 모드 (docs/허브.md 5i) */
+  static readonly BACKGROUNDS = ['auto', 'on', 'off'] as const;
 
   private constructor(
     readonly goal: string,
@@ -101,6 +105,7 @@ export class ScriptPlanInput extends BaseRequest {
     const { written, needsL2 } = ScriptSteps.read(f, 'steps', scope.hands);
     const success = ScriptPlanInput.condition(f, 'success');
     const limits = Object.keys(f.optionalRecord('limits')).length > 0 ? f.nested('limits') : null;
+    const background = ScriptPlanInput.backgroundOf(f);
     const body = {
       goal,
       scope: {
@@ -116,10 +121,20 @@ export class ScriptPlanInput extends BaseRequest {
         retries: limits?.optionalInteger('retries', 0, 5) ?? 1,
         l2_turns: limits?.optionalInteger('l2_turns', 0, 60) ?? 20,
       },
+      ...(background ? { background } : {}),
     };
     if (JSON.stringify(body).length > ScriptPlanInput.BYTES_MAX)
       f.reject('steps', `스크립트는 ${ScriptPlanInput.BYTES_MAX / 1024}KB까지예요`);
     return new ScriptPlanInput(goal, scope, needsL2, body);
+  }
+
+  /** 적지 않으면 null (허브가 auto로 다룬다) */
+  private static backgroundOf(f: RequestFields): string | null {
+    const asked = f.optionalText('background', 4);
+    if (asked === null) return null;
+    if (!(ScriptPlanInput.BACKGROUNDS as readonly string[]).includes(asked))
+      f.reject('background', 'auto · on · off 중 하나예요');
+    return asked;
   }
 
   /** 명령의 틀을 펼친 것 (T8): 모양은 Moda가 쓴 스크립트와 같은 규칙으로 본다 */

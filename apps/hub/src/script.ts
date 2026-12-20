@@ -30,6 +30,8 @@ export interface ScriptSpec {
     readonly retries: number;
     readonly l2_turns: number;
   };
+  /** 배경 창 모드 (docs/허브.md 5i). 없으면 auto */
+  readonly background?: 'auto' | 'on' | 'off';
 }
 
 /** 스크립트가 끝난 모습 (script.end의 data.status) */

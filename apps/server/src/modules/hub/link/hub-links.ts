@@ -18,6 +18,10 @@ export class HubLinks {
   private readonly links = new Map<string, SocketLink>();
   private readonly waiters = new Map<string, Set<() => void>>();
   private readonly results = new Map<string, KeptResult>();
+  /** 허브마다 그 컴퓨터의 사람이 손대지 않은 초 (마지막 state, 배경 창 모드 5i) */
+  private readonly idle = new Map<string, number>();
+  /** 이보다 짧게 쉬었으면 사람이 쓰는 중 */
+  static readonly IN_USE_S = 60;
 
   /** 허브 연결을 놓는다. 같은 허브의 옛 연결은 닫는다 */
   /** 서버가 보내는 메시지 하나의 모양 {type, id, ts, data} (protocol.v1) */
@@ -33,7 +37,21 @@ export class HubLinks {
 
   /** 끊긴 연결을 뺀다 (그 사이 새 연결이 왔으면 그대로) */
   detach(hubId: string, link: SocketLink): void {
-    if (this.links.get(hubId) === link) this.links.delete(hubId);
+    if (this.links.get(hubId) !== link) return;
+    this.links.delete(hubId);
+    this.idle.delete(hubId);
+  }
+
+  /** 허브가 알린 쉰 초. 허브는 쓰는 중 · 아님이 바뀔 때 다시 보낸다 */
+  noteIdle(hubId: string, seconds: number): void {
+    this.idle.set(hubId, seconds);
+  }
+
+  /** 그 컴퓨터의 사람이 쓰는 중인가. 연결이 없거나 알리지 않는 허브는 null */
+  inUse(hubId: string): boolean | null {
+    if (!this.links.has(hubId)) return null;
+    const seconds = this.idle.get(hubId);
+    return seconds === undefined ? null : seconds < HubLinks.IN_USE_S;
   }
 
   online(hubId: string): boolean {

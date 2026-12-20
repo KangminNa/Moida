@@ -269,6 +269,7 @@ export class ScriptRun {
           this.deps.permits().deny(this.script.scope, hand, to, mode) === null,
         site: (url) => Permits.siteIn(this.script.scope, url),
         ask: (what) => ask(what.slice(0, 200)),
+        background: this.script.background ?? 'auto',
       });
       this.live();
       if (out !== undefined) this.outputs.push(out);

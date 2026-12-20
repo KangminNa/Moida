@@ -24,8 +24,14 @@ export class DeskWatch {
 
   constructor(private readonly desk: DeskClient) {}
 
-  /** 쓰기 전: 사람이 손댔는지 (커서 · 앞 창) */
-  async guard(w: DeskWindow, ctx: VerbContext): Promise<DeskWindow> {
+  /** 쓰기 전: 사람이 손댔는지 (커서 · 앞 창). 배경 창 모드(quiet)는 사람이 쓰는 중이라 보지 않는다 */
+  async guard(w: DeskWindow, ctx: VerbContext, quiet = false): Promise<DeskWindow> {
+    if (!quiet) await this.human(ctx);
+    this.before = new Set((await this.windows(w.app, ctx)).map((x) => x.window));
+    return w;
+  }
+
+  private async human(ctx: VerbContext): Promise<void> {
     if (this.cursor) {
       const now = (await this.desk.call('cursor', {}, ctx.signal)) as { x: number; y: number };
       if (Math.hypot(now.x - this.cursor.x, now.y - this.cursor.y) > DEADBAND)
@@ -37,8 +43,6 @@ export class DeskWatch {
         'human_input',
         `다른 창(${front?.app ?? '없음'})이 앞에 왔어요. 멈추고 물어요`,
       );
-    this.before = new Set((await this.windows(w.app, ctx)).map((x) => x.window));
-    return w;
   }
 
   /** 허브가 손댄 뒤의 커서 · 앞 창을 적어 둔다 */

@@ -11,6 +11,8 @@ export class HubView {
     private readonly online: boolean,
     /** 지금 하는 일: 끝나지 않은 가장 최근 스크립트 */
     private readonly now: Readonly<ScriptRow> | null,
+    /** 그 컴퓨터의 사람이 1분 안에 손댔는가 (메모리, 모르면 null, 5i) */
+    private readonly inUse: boolean | null,
   ) {}
 
   toJSON() {
@@ -27,6 +29,8 @@ export class HubView {
       l2Model: r.l2_model,
       paused: r.paused,
       online: this.online,
+      /** 사람이 쓰는 중이면 데스크톱 일은 배경 창 모드로 (docs/허브.md 5i) */
+      inUse: this.inUse,
       lastSeenAt: r.last_seen_at?.toISOString() ?? null,
       version: r.version,
       /** 허브에서 도는 오래 도는 명령 (shell.start, H3b). 멈추기는 POST api/hubs/:id/procs/:procId/stop */

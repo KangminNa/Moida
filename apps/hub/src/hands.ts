@@ -49,6 +49,8 @@ export interface VerbContext {
   site(url: string | null): boolean;
   /** 실행 중에야 알게 된 위험(단추 이름 · 폼 제출)을 그 컴퓨터의 사람에게 묻는다. 거절이면 false */
   ask(summary: string): Promise<boolean>;
+  /** 배경 창 모드 (스크립트의 background, 없으면 auto, docs/허브.md 5i) */
+  readonly background?: 'auto' | 'on' | 'off';
 }
 
 /**
@@ -59,7 +61,8 @@ export interface VerbContext {
  * 올리기 · 내려받기 · 오래 도는 명령(H3b): expired(서버의 파일이 지났거나 일이 끝남) · hash_mismatch(받은 파일이 깨짐) ·
  * proc_limit(오래 도는 명령이 이미 셋) · no_proc(그런 명령이 없음)
  * 데스크톱(H4): human_input(사람이 마우스를 움직이거나 다른 창을 앞으로 가져왔다. 멈추고 Moda에게 묻는다) ·
- * os_permission(macOS의 손쉬운 사용 · 화면 기록 권한이 꺼져 있다. 그 컴퓨터의 사람이 허브 앱에서 켠다, H4b)
+ * os_permission(macOS의 손쉬운 사용 · 화면 기록 권한이 꺼져 있다. 그 컴퓨터의 사람이 허브 앱에서 켠다, H4b) ·
+ * needs_front(배경 창 모드에서 창을 앞으로 가져와야만 되는 동작. 다시 하지 말고 Moda가 사람에게 묻는다, 5i)
  */
 export type HandFailCode =
   | 'not_found'
@@ -80,7 +83,8 @@ export type HandFailCode =
   | 'proc_limit'
   | 'no_proc'
   | 'human_input'
-  | 'os_permission';
+  | 'os_permission'
+  | 'needs_front';
 
 export class HandError extends Error {
   /** output: 못 했어도 결과에 남길 것 (셸의 종료 코드 · 출력) */
