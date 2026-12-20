@@ -89,6 +89,7 @@ export { CapabilityRegistry } from './capability/capability-registry';
 export { type ChatTarget, ChatTargets, type TaskHost } from './directory/chat-targets';
 export { Credentials } from './directory/credentials';
 export { HubDevices } from './directory/hub-devices';
+export { type HubFolder, HubFolders } from './directory/hub-folders';
 export {
   type ProjectHere,
   type ProjectLinked,

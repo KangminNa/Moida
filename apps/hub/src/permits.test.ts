@@ -64,3 +64,14 @@ test('멈춰 있으면 무엇도 못 한다', () => {
   assert.equal(p.deny({ hands: ['browser'] }, 'browser', 'a.com', 'read'), 'paused');
   assert.equal(Permits.none().deny({ hands: ['browser'] }, 'browser', 'a.com', 'read'), 'paused');
 });
+
+test('작업 폴더의 쓰기 권한 (L1): 켜 둔 파일 쓰기 권한의 폴더만, 멈춰 있으면 없다', () => {
+  const grants: Grant[] = [
+    { id: 'a', hand: 'files', target: '/Users/me/code', mode: 'write', localOff: false },
+    { id: 'b', hand: 'files', target: '/Users/me/docs', mode: 'read', localOff: false },
+    { id: 'c', hand: 'files', target: '/Users/me/off', mode: 'write', localOff: true },
+    { id: 'd', hand: 'shell', target: '', mode: 'write', localOff: false },
+  ];
+  assert.deepEqual(Permits.writableFolders(false, grants), ['/Users/me/code']);
+  assert.deepEqual(Permits.writableFolders(true, grants), []);
+});

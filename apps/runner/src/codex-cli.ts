@@ -232,6 +232,8 @@ export class CodexCli implements AiTool {
       this.shell ? 'danger-full-access' : 'workspace-write',
       '--cd',
       workspace.workDir,
+      // 사람 폴더(L1)에서 돌면 결과물 폴더는 그 밖이라 쓰기를 열어 준다
+      ...(workspace.inFolder ? ['--add-dir', workspace.outputsDir] : []),
       '-',
     ];
   }

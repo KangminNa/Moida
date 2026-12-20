@@ -5,6 +5,7 @@ import type { Hub } from '../../_hub/types';
 import { ago } from '../../_lib/time-ago';
 import type { ChatSummary } from '../../_task/types';
 import { Icon } from '../../_ui/Icon';
+import { folderName } from './ChatFolderPick';
 import { isWaiting, type RailBy, railFind, railGroups } from './work-rail';
 
 /** 세션의 컴퓨터 이름 (없는 허브면 "없는 컴퓨터") */
@@ -120,7 +121,13 @@ export function WorkRail({
                         }
                       >
                         {computerName(c.targetHubId, hubs)}
+                        {c.workDir ? ` · ${folderName(c.workDir)}` : ''}
                         {c.computerModa === 'off' ? ' · 꺼짐' : ''}
+                      </span>
+                    )}
+                    {by === 'pc' && c.workDir && (
+                      <span className="work-chip" title={c.workDir}>
+                        {folderName(c.workDir)}
                       </span>
                     )}
                     <small className="clamp-1">{c.last?.text ?? ''}</small>

@@ -13,6 +13,7 @@ import type { Chat, ChatDetail, ChatNews } from '../../_task/types';
 import { ChatAskPanel } from './ChatAskPanel';
 import { useChatTasks } from './ChatBrowser';
 import { changeMessage, type Decision } from './ChatDecisions';
+import { ChatFolderPick } from './ChatFolderPick';
 import { ChatForm, type ChatMessageBody, type SlashItem } from './ChatForm';
 import { ChatPicks } from './ChatPicks';
 import { ChatTargetPick } from './ChatTargetPick';
@@ -254,6 +255,7 @@ export function ChatThreadPanel({
           tools={
             <>
               <ChatTargetPick chat={d.chat} moda={d.computerModa} onChanged={detail.reload} />
+              <ChatFolderPick chat={d.chat} onChanged={detail.reload} />
               {tool && (
                 <ChatPicks tool={tool} chat={d.chat} busy={tuning.busy !== null} onSubmit={tune} />
               )}

@@ -195,6 +195,8 @@ export class DelegationPolicy {
         ...DelegationPolicy.stepOf(parent, order),
         // 검증받기 (L2): 끝나면 SubtaskService가 검증 일을 연다 (SubtaskVerify)
         ...(order.verify ? { verify: true } : {}),
+        // 작업 폴더 (L1): 같은 컴퓨터에서 도는 나눈 일도 대화의 폴더에서
+        ...DelegationPolicy.workDirOf(parent, TaskKinds.runsOnOf(kind, parent.runs_on)),
         // 고른 모델 · 낮춘 모델: JobView가 팀원의 설정 대신 보내고, 이 일이 다시 맡기면 그 상한이 된다
         ...(model || engine
           ? { runtime: { ...(model ? { model } : {}), ...(engine ? { tool: engine } : {}) } }
@@ -206,6 +208,14 @@ export class DelegationPolicy {
       parent_id: parent.id,
       depth: parent.depth + 1,
     };
+  }
+
+  /** 위 작업의 작업 폴더 (회차는 payload.chat.workDir, 나눈 일은 payload.workDir). 다른 곳에서 돌면 없음 */
+  private static workDirOf(parent: TaskRow, runsOn: string | null): { workDir?: string } {
+    if (runsOn === null || runsOn !== parent.runs_on) return {};
+    const payload = (parent.payload ?? {}) as { workDir?: unknown; chat?: { workDir?: unknown } };
+    const dir = payload.chat?.workDir ?? payload.workDir;
+    return typeof dir === 'string' && dir !== '' ? { workDir: dir } : {};
   }
 
   /** 하위 작업이 가리킨 설계의 단계 (payload.step). 설계 밖이면 없음 */

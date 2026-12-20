@@ -220,6 +220,7 @@ export const chats = taskSchema.table('chats', {
   pinned_at: timestamp('pinned_at', { withTimezone: true }),
   project_id: uuid('project_id'),
   target_hub_id: uuid('target_hub_id'),
+  work_dir: text('work_dir'),
 });
 
 /** task.decision_outcomes */

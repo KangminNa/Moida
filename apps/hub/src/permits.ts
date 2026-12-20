@@ -52,6 +52,14 @@ export class Permits {
     return this.grants;
   }
 
+  /** 파일 쓰기 권한의 폴더들 (L1: 앱 안의 Moda가 작업 폴더에서 일해도 되는지). 멈춰 있으면 없다 */
+  static writableFolders(paused: boolean, grants: readonly Grant[]): string[] {
+    if (paused) return [];
+    return grants
+      .filter((g) => g.hand === 'files' && g.mode === 'write' && !g.localOff)
+      .map((g) => g.target);
+  }
+
   /** 이 컴퓨터에서 끈 권한 (사람이 허브 화면에서 끔 → grant.off) */
   has(grantId: string): boolean {
     return this.grants.some((g) => g.id === grantId);

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { Actor, BaseQuery, Database, Forbidden, NotFound } from '../../platform';
+import { Actor, BaseQuery, Database, Forbidden, type HubFolder, NotFound } from '../../platform';
 import type { GrantRow, HubRow, ScriptRow } from '../hub.tables';
 import { HubLinks } from '../link/hub-links';
 import { Script } from '../script/script';
@@ -47,6 +47,14 @@ export class HubQuery extends BaseQuery {
   async gateOf(actor: Actor, hubId: string): Promise<HubGateRows> {
     const hub = await this.rowOf(actor, hubId);
     return { hub, grants: await this.liveGrants([hub.id]) };
+  }
+
+  /** 그 허브의 살아 있는 파일 권한 (L1 작업 폴더, platform HubFolders). 그 컴퓨터에서 끈 것은 뺀다 */
+  async folders(actor: Actor, hubId: string): Promise<HubFolder[]> {
+    const { grants } = await this.gateOf(actor, hubId);
+    return grants
+      .filter((g) => g.hand === 'files' && g.local_off_at === null)
+      .map((g) => ({ path: g.target, mode: g.mode }));
   }
 
   private async rowOf(actor: Actor, hubId: string): Promise<HubRow> {

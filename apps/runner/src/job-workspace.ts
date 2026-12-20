@@ -35,6 +35,9 @@ export class JobWorkspace {
     private readonly place: LineagePlace | null = null,
   ) {}
 
+  /** 작업 폴더 (L1): 사람이 고른 그 컴퓨터의 폴더. 있으면 AI CLI가 그 자리에서 돈다. 지우지 않는다 */
+  private folder: string | null = null;
+
   /**
    * mcpConfig: mcp.json에 쓸 글, 없으면 MCP 없이. settings: config/settings.json에 쓸 글, 없으면 쓰지 않는다 (Claude만 쓴다).
    * skill이 없거나 폴더에 없으면 스킬 없이 만든다. 도구마다 다른 설정은 도구가 config/에 더 쓴다 (CodexCli)
@@ -81,7 +84,29 @@ export class JobWorkspace {
   }
 
   get workDir(): string {
-    return this.room ? this.room.workDir : join(this.root, 'work');
+    if (this.room) return this.room.workDir;
+    return this.folder ?? join(this.root, 'work');
+  }
+
+  /**
+   * 사람의 폴더에서 일한다 (L1, Moida 앱 안의 러너만). 설정 · mcp.json · 스킬 · 결과물 폴더는 그대로 자리(root)에 두어
+   * 사람 폴더에 아무것도 쓰지 않는다. 코드 러너 칸의 일은 받지 않는다
+   */
+  workIn(folder: string | null): this {
+    if (folder === null) return this;
+    if (this.room) throw new Error('코드 러너 칸의 일은 작업 폴더를 쓰지 않아요');
+    this.folder = folder;
+    return this;
+  }
+
+  /** 사람 폴더에서 도는가 (L1) */
+  get inFolder(): boolean {
+    return this.folder !== null;
+  }
+
+  /** 결과물 폴더가 작업 폴더 밖인가 (코드 러너 칸 · 사람 폴더): CLI에 따로 열어 준다 */
+  get outputsApart(): boolean {
+    return this.room !== null || this.folder !== null;
   }
 
   /** AI가 결과물을 두는 폴더. 코드 러너 칸이면 저장소 밖의 자리 폴더 */

@@ -62,6 +62,19 @@ export function useWorkCommands({
         });
         return null;
       }
+      if (slash.cmd === 'cd') {
+        if (!d.chat.targetHubId) {
+          notify('작업 폴더는 컴퓨터를 고른 세션에서만 써요 · /pc 이름');
+          return null;
+        }
+        const name = slash.path?.split(/[\\/]/).filter(Boolean).pop();
+        await action.run(
+          'cd',
+          () => api('PATCH', `/api/chats/${id}`, { version, workDir: slash.path }),
+          { done: name ? `${name} 폴더에서 해요` : '폴더를 뺐어요', reload, conflict: STALE },
+        );
+        return null;
+      }
       if (slash.cmd === 'model') {
         if (!slash.tier) {
           notify('/model fast · normal · best');

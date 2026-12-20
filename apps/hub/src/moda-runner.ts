@@ -32,6 +32,8 @@ export class ModaRunner {
   private stopped = true;
   /** 앱의 로컬 MCP (M3): 띄울 때마다 표준 입력으로 "local <주소> <비밀>" */
   private localLine: string | null = null;
+  /** 작업 폴더의 쓰기 권한 (L1): "folders <JSON>" 줄. 바뀔 때만 다시 보낸다 */
+  private foldersLine = 'folders []\n';
 
   constructor(
     private readonly files: RunnerFiles | null,
@@ -54,6 +56,14 @@ export class ModaRunner {
   useLocal(url: string, secret: string): void {
     this.localLine = `local ${url} ${secret}\n`;
     this.child?.stdin?.write(this.localLine);
+  }
+
+  /** 파일 쓰기 권한의 폴더들을 러너에 건넨다 (L1, docs/허브.md 5k): 러너가 작업 폴더의 일을 할지 본다 */
+  useFolders(folders: readonly string[]): void {
+    const line = `folders ${JSON.stringify(folders)}\n`;
+    if (line === this.foldersLine) return;
+    this.foldersLine = line;
+    this.child?.stdin?.write(line);
   }
 
   get running(): boolean {
@@ -93,6 +103,7 @@ export class ModaRunner {
     child.stdout?.on('data', relay);
     child.stderr?.on('data', relay);
     if (this.localLine) child.stdin?.write(this.localLine);
+    child.stdin?.write(this.foldersLine);
     child.on('exit', (code) => {
       if (this.child !== child) return;
       this.child = null;
