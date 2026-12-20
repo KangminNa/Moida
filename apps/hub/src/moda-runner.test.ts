@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import { EventEmitter } from 'node:events';
+import { PassThrough } from 'node:stream';
+import { test } from 'node:test';
+import { ModaRunner, type RunnerSpawn } from './moda-runner';
+
+class FakeChild extends EventEmitter {
+  readonly stdin = new PassThrough();
+  readonly stdout = new PassThrough();
+  readonly stderr = new PassThrough();
+  readonly written: string[] = [];
+  killed: string | null = null;
+  constructor() {
+    super();
+    this.stdin.on('data', (b: Buffer) => this.written.push(b.toString()));
+  }
+  kill(signal: string): boolean {
+    this.killed = signal;
+    return true;
+  }
+}
+
+const tick = () => new Promise((r) => setImmediate(r));
+
+test('러너를 서버 주소 · 표준 입력 토큰 · 실은 스킬로 띄우고, 출력은 로그로 돌린다', async () => {
+  const children: FakeChild[] = [];
+  const seen: { args: readonly string[]; env: NodeJS.ProcessEnv }[] = [];
+  const launch: RunnerSpawn = (_node, args, env) => {
+    const child = new FakeChild();
+    children.push(child);
+    seen.push({ args, env });
+    return child as unknown as ReturnType<RunnerSpawn>;
+  };
+  const logs: string[] = [];
+  const runner = new ModaRunner(
+    { main: '/app/runner/main.js', skills: '/app/skills' },
+    'https://moida.example',
+    () => Promise.resolve('tok-1'),
+    (line) => logs.push(line),
+    launch,
+    '/app/node',
+  );
+  runner.start();
+  runner.start();
+  await tick();
+  assert.equal(children.length, 1, '두 번 켜도 하나');
+  assert.deepEqual(seen[0]?.args, ['/app/runner/main.js']);
+  assert.equal(seen[0]?.env.MOIDA_RUNNER_URL, 'https://moida.example');
+  assert.equal(seen[0]?.env.MOIDA_RUNNER_TOKEN_STDIN, '1');
+  assert.equal(seen[0]?.env.MOIDA_SKILLS_DIR, '/app/skills');
+  assert.equal(seen[0]?.env.MOIDA_RUNNER_TOKEN, undefined, '토큰은 환경 변수로 주지 않는다');
+  await tick();
+  assert.deepEqual(children[0]?.written, ['token tok-1\n']);
+  children[0]?.stdout.write('러너를 시작했어요\n');
+  await tick();
+  assert.deepEqual(logs, ['러너를 시작했어요']);
+  runner.stop();
+  assert.equal(children[0]?.killed, 'SIGTERM');
+  assert.equal(runner.running, false);
+});
+
+test('앱에 러너가 실려 있지 않으면(개발 빌드) 띄우지 않는다', () => {
+  let launched = 0;
+  const runner = new ModaRunner(
+    null,
+    'https://x',
+    () => Promise.resolve('t'),
+    () => {},
+    () => {
+      launched += 1;
+      return new FakeChild() as unknown as ReturnType<RunnerSpawn>;
+    },
+  );
+  runner.start();
+  assert.equal(launched, 0);
+  assert.equal(ModaRunner.bundled('/nowhere/dist/src'), null);
+});
+
+test('러너가 끝나면 다시 띄운다. 멈춘 뒤에는 띄우지 않는다', async (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] });
+  const children: FakeChild[] = [];
+  const runner = new ModaRunner(
+    { main: 'm', skills: 's' },
+    'https://x',
+    () => Promise.resolve('t'),
+    () => {},
+    () => {
+      const child = new FakeChild();
+      children.push(child);
+      return child as unknown as ReturnType<RunnerSpawn>;
+    },
+  );
+  runner.start();
+  children[0]?.emit('exit', 1);
+  assert.equal(runner.running, false);
+  t.mock.timers.tick(5_000);
+  assert.equal(children.length, 2, '5초 뒤 다시');
+  runner.stop();
+  children[1]?.emit('exit', 0);
+  t.mock.timers.tick(60_000);
+  assert.equal(children.length, 2);
+});

@@ -427,6 +427,7 @@ export const runners = taskSchema.table('runners', {
   browser: boolean('browser').notNull(),
   concurrency: smallint('concurrency'),
   engines: text('engines').array().notNull(),
+  hub_id: uuid('hub_id'),
 });
 
 /** task.schedules */
@@ -635,6 +636,7 @@ export const tasks = taskSchema.table('tasks', {
   rounds: integer('rounds').notNull(),
   wait_until: timestamp('wait_until', { withTimezone: true }),
   deleted_at: timestamp('deleted_at', { withTimezone: true }),
+  runs_on: uuid('runs_on'),
 });
 
 /** task.verdicts */

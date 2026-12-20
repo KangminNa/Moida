@@ -550,6 +550,7 @@ export interface RunnerRow {
   browser: boolean;
   concurrency: number | null;
   engines: readonly string[];
+  hub_id: string | null;
 }
 export type RunnerNew = Partial<RunnerRow> & Pick<RunnerRow, 'id' | 'space_id' | 'device_id'>;
 
@@ -823,6 +824,7 @@ export interface TaskRow {
   rounds: number;
   wait_until: Date | null;
   deleted_at: Date | null;
+  runs_on: string | null;
 }
 export type TaskNew = Partial<TaskRow> & Pick<TaskRow, 'id' | 'space_id' | 'kind' | 'title'>;
 

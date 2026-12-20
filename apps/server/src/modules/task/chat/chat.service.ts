@@ -166,7 +166,13 @@ export class ChatService extends BaseService {
       const agent = await new AgentRepository(tx).load(spaceId, chat.partnerId);
       chat.tune(req.model, req.effort, agent.tool, new Date());
       if (req.stopMode !== null) chat.stopAt(req.stopMode);
-      if (req.targetHub !== undefined) chat.aimAt(req.targetHub, new Date());
+      if (req.targetHub !== undefined) {
+        chat.aimAt(req.targetHub, new Date());
+        // 기다리는 일도 함께 옮긴다 (M2: 꺼진 컴퓨터의 일을 서버로)
+        const tasks = new TaskRepository(tx);
+        for (const task of await tasks.lockOpenInChat(spaceId, chat.id))
+          if (task.runOn(req.targetHub)) await tasks.save(task);
+      }
       await chats.save(chat);
       return chat;
     });

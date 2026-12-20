@@ -9,6 +9,7 @@ import {
 import type { Agent } from '../agent/agent';
 import { AgentRuntime } from '../agent/agent-runtime.policy';
 import { Task } from '../task/task';
+import { TaskKinds } from '../task/task-kinds';
 import { TaskRefs } from '../task/task-refs.policy';
 import type { ChatNew, ChatRow, ChatUpdateKind, ChatUpdateNew, TaskNew } from '../task.tables';
 import { ChatView } from './chat.view';
@@ -412,7 +413,11 @@ export class Chat extends TableEntity<ChatRow, ChatNew> {
 
   /** 대화의 일 하나 (회차 · 덧붙인 말의 답 · 검토): 관리자가 기다리는 일이라 대기열에서 먼저 (ChatRequest.PRIORITY) */
   private task(requestId: string, fields: Omit<TaskNew, 'id' | 'space_id' | 'kind'>, now: Date) {
-    const order = { kind: Task.GENERAL, priority: ChatRequest.PRIORITY };
+    const order = {
+      kind: Task.GENERAL,
+      priority: ChatRequest.PRIORITY,
+      runs_on: TaskKinds.runsOnOf(Task.GENERAL, this.row.target_hub_id),
+    };
     return Task.open(this.row.space_id, requestId, { ...fields, ...order }, now);
   }
 }

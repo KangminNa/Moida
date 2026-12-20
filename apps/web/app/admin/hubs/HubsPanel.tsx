@@ -46,8 +46,8 @@ export function HubsPanel({ picked }: { picked: string | null }) {
       <div className="panel">
         <b>연결된 컴퓨터 없음</b>
         <p className="note">
-          컴퓨터에 Moida 허브 앱을 깔고 이 서버 주소로 로그인하면 여기 보여요. 권한은 여기서
-          컴퓨터마다 줘요
+          컴퓨터에 Moida 앱을 깔고 이 서버 주소로 로그인하면 여기 보여요. 권한은 여기서 컴퓨터마다
+          줘요
         </p>
       </div>
     );

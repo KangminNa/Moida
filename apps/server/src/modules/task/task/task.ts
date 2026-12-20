@@ -108,31 +108,24 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
   /**
    * 새 작업. 담당·입력·시도·임대·위임 칸은 표에 기본값이 있어도 규칙이 저장 전에 읽어서 적어 둔다.
    */
-  static open(
-    spaceId: string,
-    requestId: string,
-    fields: Omit<TaskNew, 'id' | 'space_id'>,
-    now: Date,
-  ): Task {
-    const task = new Task(
-      {
-        agent_id: null,
-        payload: {},
-        attempts: 0,
-        lease_until: null,
-        leased_by: null,
-        depth: 0,
-        wait_reason: null,
-        rounds: 0,
-        ...fields,
-        id: BaseEntity.newId(),
-        space_id: spaceId,
-        request_id: requestId,
-        status: Task.QUEUED,
-        created_at: now,
-      },
-      true,
-    );
+  static open(spaceId: string, requestId: string, fields: TaskFields, now: Date): Task {
+    const row: TaskNew = {
+      agent_id: null,
+      payload: {},
+      attempts: 0,
+      lease_until: null,
+      leased_by: null,
+      depth: 0,
+      wait_reason: null,
+      rounds: 0,
+      ...fields,
+      id: BaseEntity.newId(),
+      space_id: spaceId,
+      request_id: requestId,
+      status: Task.QUEUED,
+      created_at: now,
+    };
+    const task = new Task(row, true);
     task.announce();
     return task;
   }
@@ -464,6 +457,17 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
     this.log(Task.LOG_ERROR, error, 0, now);
   }
 
+  /**
+   * 대화를 다른 컴퓨터로 옮긴다 (M2): 아직 아무도 빌리지 않은 일만 따라간다. 도는 일은 그 컴퓨터에서 끝까지 간다.
+   * 바뀌었으면 true
+   */
+  runOn(hubId: string | null): boolean {
+    const next = TaskKinds.runsOnOf(this.row.kind, hubId);
+    if (this.row.status !== Task.QUEUED || next === this.row.runs_on) return false;
+    this.put('runs_on', next);
+    return true;
+  }
+
   /** 주인이 멈춘다. 임대를 쥔 러너는 다음 보고의 응답으로 안다 */
   cancel(now: Date): void {
     this.move([Task.QUEUED, Task.RUNNING, Task.WAITING], Task.CANCELLED);
@@ -702,3 +706,6 @@ export class Task extends TableEntity<TaskRow, TaskNew> {
     );
   }
 }
+
+/** 만들 때 받는 칸 (id · 공간은 서버가 정한다) */
+type TaskFields = Omit<TaskNew, 'id' | 'space_id'>;

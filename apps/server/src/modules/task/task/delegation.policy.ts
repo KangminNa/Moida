@@ -201,6 +201,8 @@ export class DelegationPolicy {
           : {}),
       },
       priority: parent.priority,
+      // 위 작업이 컴퓨터에서 돌면 나눈 일반 일도 같은 컴퓨터에서 (M2)
+      runs_on: TaskKinds.runsOnOf(kind, parent.runs_on),
       parent_id: parent.id,
       depth: parent.depth + 1,
     };

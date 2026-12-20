@@ -66,6 +66,8 @@ export type ChatBoardRow = ChatRow & {
   /** 마지막 회차의 답 · 보낸 말 (400자, C2) */
   last_text: string | null;
   last_at: Date;
+  /** 대상 컴퓨터의 Moida 앱 러너 (M2): on · off, 앱 러너가 없으면(서버가 함) null */
+  computer_moda: 'on' | 'off' | null;
 };
 /** 이 대화에서 시작해 아직 끝나지 않은 작업 하나 (팀이 동시에 일하는 칸, 2026-11-15) */
 export type ChatTeamRow = Pick<ChatTurnTaskRow, 'id' | 'agent_id' | 'title' | 'status' | 'kind'> &
@@ -162,6 +164,11 @@ export class ChatListView {
         tokens: this.tokens.get(r.id) ?? 0,
         /** 세션 줄의 마지막 한 줄 (C2 2026-12-18): 첫 줄 120자, 그때 */
         last: r.last_text ? { text: r.last_text, at: r.last_at.toISOString() } : null,
+        /**
+         * 대상 컴퓨터에서 도는 Moda (M2 2026-12-20): on 켜져 있음 · off 꺼짐(일이 기다린다, 서버로 옮기기),
+         * null이면 이 서버의 Moda가 한다 (대상이 없거나 그 컴퓨터의 앱에 Moda가 없음)
+         */
+        computerModa: r.computer_moda ?? null,
       })),
     };
   }
@@ -263,10 +270,8 @@ function checksOf(result: unknown) {
 type Check = { name: string; ok: boolean; how: string; retried: boolean };
 
 /** 카드에 실린 승인의 무엇을 · 승인하면 · 반려하면 · 왜 (ApprovalBrief, 2026-12-14). 승인 id → 줄 */
-export type ChatCardLines = ReadonlyMap<
-  string,
-  { what: string; onApprove: string; onReject: string; why: string | null }
->;
+type CardLine = { what: string; onApprove: string; onReject: string; why: string | null };
+export type ChatCardLines = ReadonlyMap<string, CardLine>;
 
 /**
  * 기다리는 결과 카드 (2차 2단계): 실린 결재(동작)와 결과물, 받을 것의 검사, 검토자 짝의 의견.
@@ -382,6 +387,8 @@ export class ChatDetailView {
       /** routing · asking · working · waiting_approval · done · failed, 지금 도는 작업 수 */
       state: this.board?.state ?? 'done',
       active: Number(this.board?.active ?? 0),
+      /** 대상 컴퓨터의 Moda (M2): on · off(일이 기다린다, 서버로 옮기기) · null(서버가 한다) */
+      computerModa: this.board?.computer_moda ?? null,
       /** 최근 소식 (오래된 것부터): 과정 · 덧붙인 말 · O-2 전 대화의 질문 · 맡음 (기록) */
       news: this.news.map((r) => ({
         n: Number(r.n),

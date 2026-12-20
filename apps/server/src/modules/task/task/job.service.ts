@@ -5,6 +5,7 @@ import {
   ChangeStream,
   Database,
   Forbidden,
+  HubDevices,
   Idempotency,
   type Sql,
   ValueList,
@@ -52,6 +53,7 @@ export class JobService extends BaseService {
   constructor(
     db: Database,
     private readonly changes: ChangeStream,
+    private readonly hubDevices: HubDevices,
     private readonly repoSkills: RepoSkillGateway,
     private readonly context: JobContextQuery,
   ) {
@@ -66,6 +68,8 @@ export class JobService extends BaseService {
     actor.assertCan(Actor.RUN);
     const [spaceId, runnerId, sandbox] = JobService.runnerAt(actor);
     const deadline = Date.now() + req.waitSeconds * 1000;
+    // Moida 앱의 러너면 그 컴퓨터(허브): 그 컴퓨터를 대상으로 한 대화의 일만 빌린다 (M2, lockNext의 runsOn)
+    const hubId = await this.hubDevices.hubOf(actor);
     for (;;) {
       const runner = await this.transaction((tx) =>
         new RunnerRepository(tx).seen(
@@ -74,6 +78,7 @@ export class JobService extends BaseService {
           new Date(),
           sandbox,
           JobService.serverBrowser(actor, req),
+          hubId,
         ),
       );
       const jobs = runner.accepting ? await this.lease(actor, runner, req) : [];
@@ -183,6 +188,7 @@ export class JobService extends BaseService {
         browser: JobService.serverBrowser(actor, req),
         sandbox,
         held: paused,
+        runsOn: runner.hub_id,
       });
       const busy = [...running];
       const skills = new SkillRepository(tx);

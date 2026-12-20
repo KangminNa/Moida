@@ -17,6 +17,7 @@ import { Hands } from './hands';
 import { HubLink } from './hub-link';
 import { HubLogin } from './hub-login';
 import { ClaudeL2, type L2, NO_L2 } from './l2';
+import { ModaRunner } from './moda-runner';
 import { PreviewMode } from './preview-mode';
 import { RunBoard } from './run-board';
 import { PreferLocalL2, ServerL2 } from './server-l2';
@@ -39,6 +40,8 @@ import { HubTransfers } from './transfers';
 // 파일 올리기 · 받기는 HTTP로 (H3b, HubTransfers). 오래 도는 명령은 앱을 끄면 모두 끈다
 // 명령 책 (T8c): 서버가 이 허브에 맞는 것만 내려보내고 commands-<서버 · 기기>.json에 둔다. 앱은 할 수 있는 일로 보인다
 // 세션 가져오기 (T6): 이 컴퓨터의 Claude Code · Codex 세션을 앱의 세션 탭에서 사람이 누르면 서버로 (SessionImport)
+// 앱 안의 Moda (M2): 로그인하면 함께 실은 러너를 띄워 이 컴퓨터를 대상으로 한 대화를 이 컴퓨터의 AI CLI로 한다 (ModaRunner).
+//   MOIDA_HUB_MODA=off면 띄우지 않는다 (그 대화는 서버의 Moda가 한다)
 
 const name = (process.env.MOIDA_HUB_NAME ?? hostname()).slice(0, 80);
 const hubHome = process.env.MOIDA_HUB_HOME ?? join(homedir(), '.moida');
@@ -72,6 +75,8 @@ function run(preview: boolean): void {
   let server: string | null = null;
   let loggingIn = false;
   let token: (() => Promise<string>) | null = null;
+  let moda: ModaRunner | null = null;
+  const modaFiles = process.env.MOIDA_HUB_MODA === 'off' ? null : ModaRunner.bundled(__dirname);
   const undo = new FileUndo();
   void undo.prune();
   const transfers = new HubTransfers(
@@ -195,6 +200,10 @@ function run(preview: boolean): void {
     serverL2.attach(link);
     bridge.login('done', site);
     link.connect();
+    moda?.stop();
+    const keyOf = token;
+    moda = new ModaRunner(modaFiles, site, keyOf, (line) => console.error(`[moda] ${line}`));
+    moda.start();
   };
   const commands: AppCommands = {
     pause: (paused) => link?.pause(paused),
@@ -202,6 +211,7 @@ function run(preview: boolean): void {
     stop: (scriptId) => link?.stopRun(scriptId),
     watch: (open) => board.watch(open),
     quit: () => {
+      moda?.stop();
       permit?.stop();
       shell.procs.stopAll();
       desk?.close();
@@ -224,6 +234,8 @@ function run(preview: boolean): void {
         });
     },
     logout: () => {
+      moda?.stop();
+      moda = null;
       link?.close();
       link = null;
       server = null;

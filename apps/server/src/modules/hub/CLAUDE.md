@@ -34,6 +34,7 @@
 platform, drive (H3b: 파일 메뉴의 파일 읽기 `DriveQuery.blobOf` · 남기기 `DriveFileService.adopt`)
 
 ## 지켜야 할 것
+- 화면 이름은 "Moida 앱"(M1 2026-12-20). 앱 안 러너는 허브 기기 토큰(`run`)으로 task의 `next_jobs`를 부르고, task는 platform `HubDevices.hubOf`로 허브를 안다. hub는 task를 모른다 (docs/허브.md 5h)
 - 허브에 보내기 · 기다리기는 트랜잭션 밖에서 (원칙: 트랜잭션은 짧게)
 - 확인(보내기 · 지우기 · 결제)은 허브의 그 컴퓨터 화면에서 사람만 푼다. 서버 · MCP에 푸는 길을 만들지 않는다
 - 권한은 사람(관리자)만 준다. Moda가 권한을 주거나 넓히는 도구를 만들지 않는다 (원칙 7)
