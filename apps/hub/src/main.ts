@@ -17,6 +17,8 @@ import { Hands } from './hands';
 import { HubLink } from './hub-link';
 import { HubLogin } from './hub-login';
 import { ClaudeL2, type L2, NO_L2 } from './l2';
+import { PcMcp } from './local/pc-mcp';
+import { PcTools } from './local/pc-tools';
 import { ModaRunner } from './moda-runner';
 import { PreviewMode } from './preview-mode';
 import { RunBoard } from './run-board';
@@ -76,6 +78,8 @@ function run(preview: boolean): void {
   let loggingIn = false;
   let token: (() => Promise<string>) | null = null;
   let moda: ModaRunner | null = null;
+  /** 앱의 로컬 MCP (M3): 앱 안 러너의 Moda가 이 컴퓨터의 손을 서버를 거치지 않고 부른다 */
+  let pc: PcMcp | null = null;
   const modaFiles = process.env.MOIDA_HUB_MODA === 'off' ? null : ModaRunner.bundled(__dirname);
   const undo = new FileUndo();
   void undo.prune();
@@ -209,6 +213,17 @@ function run(preview: boolean): void {
     moda?.stop();
     const keyOf = token;
     moda = new ModaRunner(modaFiles, site, keyOf, (line) => console.error(`[moda] ${line}`));
+    void pc?.stop();
+    pc = null;
+    if (modaFiles) {
+      const mcp = new PcMcp(new PcTools(link.local));
+      const runner = moda;
+      pc = mcp;
+      mcp.start().then(
+        (url) => runner.useLocal(url, mcp.secret),
+        (error: Error) => console.error(`앱 MCP를 열지 못했어요 (${error.message})`),
+      );
+    }
     moda.start();
   };
   const commands: AppCommands = {
@@ -218,6 +233,7 @@ function run(preview: boolean): void {
     watch: (open) => board.watch(open),
     quit: () => {
       moda?.stop();
+      void pc?.stop();
       permit?.stop();
       shell.procs.stopAll();
       desk?.close();
@@ -242,6 +258,8 @@ function run(preview: boolean): void {
     logout: () => {
       moda?.stop();
       moda = null;
+      void pc?.stop();
+      pc = null;
       link?.close();
       link = null;
       server = null;

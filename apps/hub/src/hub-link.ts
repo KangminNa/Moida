@@ -1,15 +1,15 @@
-import { ActingLock } from './acting-lock';
 import type { BookCommand, CommandBook } from './command-book';
 import { DeskQuiet } from './desktop/desk-quiet';
 import type { Confirm, Hands } from './hands';
 import { LoginError } from './hub-login';
+import { HubRuns } from './hub-runs';
 import type { L2 } from './l2';
+import { LocalScripts } from './local/local-scripts';
 import { type Grant, type Hand, Permits } from './permits';
 import type { PreviewMode } from './preview-mode';
 import { type Envelope, Protocol, ProtocolError, type UpType } from './protocol';
 import type { RunObserver } from './run-board';
 import type { ScriptSpec, StepSpec } from './script';
-import { ScriptRun } from './script-run';
 import type { ShellProcs } from './shell/shell-procs';
 
 // 서버와의 연결 하나 (docs/허브.md 4장). wss://<서버>/api/hub에 기기 토큰으로 붙어 hello를 보내고,
@@ -81,21 +81,35 @@ export class HubLink {
   private socket: Socket | null = null;
   private hubId: string | null = null;
   private permits = Permits.none();
+  /** 마지막으로 받은 권한: 끊겨도 둔다 (로컬 스크립트는 서버 없이도 돈다, M3). 받은 적 없으면 null */
+  private known: Permits | null = null;
   private refused: string | null = null;
   private closing = false;
   private backoff = 1000;
-  private readonly runs = new Map<string, ScriptRun>();
   /** 그 컴퓨터의 사람이 쉰 초 (모르면 null) */
   private userIdle: number | null = null;
-  /** 손을 대는 스크립트는 한 번에 하나 (H3c) */
-  private readonly lock = new ActingLock();
-  /**
-   * 끝난 스크립트의 마지막 script.end (200개). 끊긴 사이에 끝나 서버가 모르면, 다시 붙어 서버가 다시 보낼 때
-   * 돌리지 않고 이 끝을 다시 알린다 (스크립트는 id마다 한 번만 돈다)
-   */
-  private readonly ended = new Map<string, Readonly<Record<string, unknown>>>();
+  /** 도는 스크립트들 (서버 것 · 로컬 것) */
+  private readonly runs: HubRuns;
+  /** 앱의 로컬 MCP(pc_*)가 돌린 스크립트들 (M3) */
+  readonly local: LocalScripts;
 
-  constructor(private readonly options: HubLinkOptions) {}
+  constructor(private readonly options: HubLinkOptions) {
+    this.runs = new HubRuns(
+      {
+        hands: options.hands,
+        l2: options.l2,
+        confirm: options.confirm,
+        permits: () => this.permits,
+        preview: options.preview,
+        observer: options.observer,
+        // hello 앞에 다른 메시지를 보내면 서버가 연결을 닫는다: welcome 뒤에만
+        send: (type, data) => (this.hubId === null ? null : this.send(type, data)),
+        notify: () => this.notify(),
+      },
+      (type, data, id) => this.local.sent(type, data, id),
+    );
+    this.local = new LocalScripts(this.runs, () => this.known);
+  }
 
   connect(): void {
     this.closing = false;
@@ -138,13 +152,15 @@ export class HubLink {
 
   close(): void {
     this.closing = true;
-    for (const run of this.runs.values()) run.stop('허브를 껐어요');
+    this.runs.stopAll('허브를 껐어요');
     this.socket?.close(1000);
   }
 
   /** 그 컴퓨터의 사람이 멈춤 · 풀기 (트레이). 멈추면 도는 스크립트도 멈춘다 */
   pause(paused: boolean): void {
-    if (paused) for (const run of this.runs.values()) run.stop('그 컴퓨터에서 멈췄어요');
+    if (paused) this.runs.stopAll('그 컴퓨터에서 멈췄어요');
+    // 끊겨 있어도 이 컴퓨터의 멈춤은 바로 (서버가 grants로 다시 맞춘다)
+    if (this.known) this.known = new Permits(paused, this.known.list);
     this.send('pause', { paused });
   }
 
@@ -154,14 +170,14 @@ export class HubLink {
    */
   halt(reason: 'hotkey' | 'tray'): number {
     const stopped = this.runs.size;
-    for (const run of this.runs.values()) run.stop('그 컴퓨터에서 멈췄어요');
+    this.runs.stopAll('그 컴퓨터에서 멈췄어요');
     this.send('halt', { reason });
     return stopped;
   }
 
   /** 그 컴퓨터의 사람이 스크립트 하나를 멈춘다 (앱 화면의 멈추기) */
   stopRun(scriptId: string): void {
-    this.runs.get(scriptId)?.stop('그 컴퓨터에서 멈췄어요');
+    this.runs.stop(scriptId, '그 컴퓨터에서 멈췄어요');
   }
 
   /** 그 컴퓨터에서 권한 하나 끄기 */
@@ -240,21 +256,27 @@ export class HubLink {
         this.refused = null;
         // 다시 붙으면 서버의 목록을 지금 것으로 맞춘다 (끊긴 사이 끝난 명령)
         if (this.options.procs) this.procsChanged();
+        // 끊긴 사이 쌓인 로컬 스크립트의 기록을 차례대로
+        this.runs.outbox.flush();
         break;
       case 'grants':
         this.permits = new Permits(d.paused as boolean, d.grants as Grant[]);
-        if (this.permits.paused) for (const run of this.runs.values()) run.stop('멈춰 있어요');
+        this.known = this.permits;
+        if (this.permits.paused) this.runs.stopAll('멈춰 있어요');
         break;
       case 'script':
-        this.start(d.id as string, d.script as ScriptSpec, d.dryRun as boolean);
+        this.runs.fromServer(
+          d.id as string,
+          d.script as ScriptSpec,
+          d.dryRun as boolean,
+          d.local === true,
+        );
         break;
       case 'reply':
-        if (!this.runs.has(d.id as string)) break;
-        this.options.observer?.replied(d.id as string, d.steps as StepSpec[]);
-        this.runs.get(d.id as string)?.reply(d.steps as StepSpec[]);
+        this.runs.reply(d.id as string, d.steps as StepSpec[]);
         break;
       case 'stop':
-        this.runs.get(d.id as string)?.stop('Moda나 관리자가 멈췄어요');
+        this.runs.stop(d.id as string, 'Moda나 관리자가 멈췄어요');
         break;
       case 'proc.stop':
         try {
@@ -272,54 +294,11 @@ export class HubLink {
         return;
       case 'error':
         console.warn(`허브: 서버가 메시지를 받지 않았어요 (${d.code as string})`);
+        if (typeof d.re === 'string')
+          this.local.refused(d.re, d.code as string, (d.message as string) ?? '');
         break;
     }
     this.notify();
-  }
-
-  private start(id: string, script: ScriptSpec, dryRun: boolean): void {
-    if (this.runs.has(id)) return;
-    const end = this.ended.get(id);
-    if (end) {
-      this.send('event', end);
-      return;
-    }
-    const run = new ScriptRun(id, script, dryRun, {
-      hands: this.options.hands,
-      l2: this.options.l2,
-      confirm: this.options.confirm,
-      confirmMs: this.options.confirm.waitMs,
-      lock: this.lock,
-      permits: () => this.permits,
-      preview: () => this.options.preview?.on ?? false,
-      emit: (kind, data, result) => {
-        const event = {
-          scriptId: id,
-          kind,
-          ...(Object.keys(data).length ? { data } : {}),
-          ...(result === undefined ? {} : { result: HubLink.capped(result) }),
-        };
-        if (kind === 'script.end') this.remember(id, event);
-        if (kind === 'script.end') this.options.preview?.skipped(HubLink.previewed(result));
-        this.options.observer?.event(id, kind, data);
-        this.send('event', event);
-      },
-    });
-    this.runs.set(id, run);
-    this.options.observer?.started(id, script, dryRun);
-    this.notify();
-    run
-      .run()
-      .catch((error: Error) => console.warn(`허브: 스크립트가 멈췄어요 (${error.message})`))
-      .finally(() => {
-        this.runs.delete(id);
-        this.notify();
-      });
-  }
-
-  private remember(id: string, end: Readonly<Record<string, unknown>>): void {
-    this.ended.set(id, end);
-    if (this.ended.size > 200) this.ended.delete(this.ended.keys().next().value as string);
   }
 
   private send(type: UpType, data: Readonly<Record<string, unknown>>): string | null {
@@ -351,17 +330,5 @@ export class HubLink {
 
   private notify(): void {
     this.options.onStatus?.(this.status);
-  }
-
-  /** 결과의 previewed 수 (미리 보기 모드에서 넘긴 쓰기 동작) */
-  static previewed(result: unknown): number {
-    const list = (result as { previewed?: unknown } | undefined)?.previewed;
-    return Array.isArray(list) ? list.length : 0;
-  }
-
-  /** 결과 본문은 128KB까지 (서버 한도). 넘으면 잘렸다고만 */
-  static capped(result: unknown): unknown {
-    const text = JSON.stringify(result) ?? 'null';
-    return text.length <= 128 * 1024 ? result : { truncated: true, bytes: text.length };
   }
 }

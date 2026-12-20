@@ -49,6 +49,23 @@ export class ExternalMcp {
     });
   }
 
+  /**
+   * Moida 앱의 로컬 MCP (M3 2026-12-20, docs/허브.md 5j): 앱 안의 러너가 그 컴퓨터를 대상으로 한 일에만 붙인다 (x-pc).
+   * 이 컴퓨터의 127.0.0.1이라 https가 아니다. 머리글: 앱이 켤 때 만든 비밀 · 어느 일인지 (앱이 서버 기록에 싣는다)
+   */
+  static pc(url: string, secret: string, taskId: string): ExternalMcp {
+    return new ExternalMcp(
+      'pc',
+      url,
+      { Authorization: `Bearer ${secret}`, 'X-Moida-Task': taskId },
+      [
+        'pc_look — 이 컴퓨터의 화면 전체 · 모든 창 보기 (hub_look과 같음, 서버를 거치지 않아 빠르다)',
+        'pc_act — 데스크톱 손으로 몇 단계 하고 바뀐 화면 받기 (hub_act와 같음)',
+        'pc_run · pc_status · pc_reply · pc_stop — 스크립트 (hub_run · hub_status · hub_reply · hub_stop과 같음)',
+      ],
+    );
+  }
+
   /** CLI 설정의 MCP 서버 이름 */
   get server(): string {
     return `${ExternalMcp.PREFIX}${this.name}`;

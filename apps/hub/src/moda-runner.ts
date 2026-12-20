@@ -30,6 +30,8 @@ export class ModaRunner {
   private retry: NodeJS.Timeout | null = null;
   private failures = 0;
   private stopped = true;
+  /** 앱의 로컬 MCP (M3): 띄울 때마다 표준 입력으로 "local <주소> <비밀>" */
+  private localLine: string | null = null;
 
   constructor(
     private readonly files: RunnerFiles | null,
@@ -46,6 +48,12 @@ export class ModaRunner {
     const main = join(coreDir, '../runner/main.js');
     const skills = join(coreDir, '../skills');
     return existsSync(main) && existsSync(skills) ? { main, skills } : null;
+  }
+
+  /** 앱의 로컬 MCP 주소 · 비밀을 러너에 건넨다 (지금 도는 러너와 다음에 띄울 러너 모두) */
+  useLocal(url: string, secret: string): void {
+    this.localLine = `local ${url} ${secret}\n`;
+    this.child?.stdin?.write(this.localLine);
   }
 
   get running(): boolean {
@@ -84,6 +92,7 @@ export class ModaRunner {
     };
     child.stdout?.on('data', relay);
     child.stderr?.on('data', relay);
+    if (this.localLine) child.stdin?.write(this.localLine);
     child.on('exit', (code) => {
       if (this.child !== child) return;
       this.child = null;

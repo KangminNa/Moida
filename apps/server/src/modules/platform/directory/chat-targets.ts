@@ -7,10 +7,18 @@ export interface ChatTarget {
   hubId: string | null;
 }
 
+/** 일 하나가 도는 곳 (M3): 아직 끝나지 않았는가, 어느 컴퓨터의 앱 러너가 쥐었는가(null이면 서버 러너) */
+export interface TaskHost {
+  open: boolean;
+  runsOn: string | null;
+}
+
 /** 대화를 가진 모듈(task)이 주는 창구 */
 export interface ChatTargetDesk {
   /** 부른 사람(작업 토큰)의 일이 속한 대화. 작업 토큰이 아니거나 대화의 일이 아니면 null */
   of(actor: Actor): Promise<ChatTarget | null>;
+  /** 그 공간의 일 하나가 도는 곳. 없는 일이면 null */
+  hostOf(spaceId: string, taskId: string): Promise<TaskHost | null>;
 }
 
 // 대화의 대상 컴퓨터 (T3 2026-12-18, docs/허브.md 5b장): 관리자가 대화마다 "이 서버" 또는 연결된 컴퓨터 하나를 고른다.
@@ -28,5 +36,13 @@ export class ChatTargets {
   of(actor: Actor): Promise<ChatTarget | null> {
     if (!this.desk) throw new Error('대화 대상 창구를 등록한 모듈이 없어요');
     return this.desk.of(actor);
+  }
+
+  /**
+   * 앱의 로컬 MCP로 돈 스크립트(M3, docs/허브.md 5j)를 받기 전에 hub가 묻는다: 그 일이 아직 열려 있고 그 컴퓨터의 앱 러너가 쥐었는가
+   */
+  hostOf(spaceId: string, taskId: string): Promise<TaskHost | null> {
+    if (!this.desk) throw new Error('대화 대상 창구를 등록한 모듈이 없어요');
+    return this.desk.hostOf(spaceId, taskId);
   }
 }

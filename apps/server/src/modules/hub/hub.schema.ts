@@ -2,7 +2,7 @@
 // 조건 규칙(platform/base의 TableQuery)이 쓰는 Drizzle 표: 표 이름 · 칸 · 행 타입. 칸 이름은 DB 그대로다.
 // drizzle-orm을 직접 가져오는 곳은 이 생성 파일들과 platform/base뿐이다 (모듈 경계 검사).
 import { bigint, boolean, integer, jsonb, pgSchema, text, timestamp, uuid } from 'drizzle-orm/pg-core';
-import type { CommandCreatedBy, CommandFeedbackKind, CommandFeedbackState, CommandHand, CommandRevisionBy, CommandSystem, GrantHand, GrantMode, HubHand, HubOs, ScriptEventKind, ScriptStatus, TransferDirection } from './hub.tables';
+import type { CommandCreatedBy, CommandFeedbackKind, CommandFeedbackState, CommandHand, CommandRevisionBy, CommandSystem, GrantHand, GrantMode, HubHand, HubOs, ScriptEventKind, ScriptOrigin, ScriptStatus, TransferDirection } from './hub.tables';
 
 const hubSchema = pgSchema('hub');
 
@@ -122,6 +122,7 @@ export const scripts = hubSchema.table('scripts', {
   waiting: jsonb('waiting'),
   command_name: text('command_name'),
   command_revision: integer('command_revision'),
+  origin: text('origin').$type<ScriptOrigin>().notNull(),
 });
 
 /** hub.transfers */

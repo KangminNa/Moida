@@ -139,4 +139,60 @@ describe('앱 안의 Moda (M2)', () => {
       old.close();
     }
   });
+
+  test('앱의 로컬 MCP 기록(M3): 그 앱 러너가 쥔 일만 받고, 답 · 끝을 남기며, 다시 붙으면 local로 다시 보낸다', async () => {
+    const chatId = await ask('화면 한 번 봐줘');
+    const job = await leased(hubToken, chatId);
+    assert.ok(job, '앱 러너가 빌린다');
+    const taskId = String(job.task.id);
+    const plan = {
+      goal: '화면 보기',
+      scope: { hands: ['desktop'], sites: [], apps: [], folders: [] },
+      steps: [{ kind: 'exact', hand: 'desktop', verb: 'screen', args: {} }],
+      limits: { seconds: 30, retries: 0, l2_turns: 0 },
+    };
+    // 다른 일(없는 일)이면 not_my_task
+    hub.send('script.local', { id: randomUUID(), taskId: randomUUID(), script: plan });
+    const refused = await hub.next('error');
+    assert.equal(refused.data.reason, 'not_my_task');
+
+    const id = randomUUID();
+    hub.send('script.local', { id, taskId, script: plan, dryRun: false });
+    hub.send('script.local', { id, taskId, script: plan, dryRun: false });
+    hub.send('event', { scriptId: id, kind: 'step.start', data: { step: 0 } });
+    hub.send('event', { scriptId: id, kind: 'escalate', data: { step: 0, reason: 'x' } });
+    hub.send('event', { scriptId: id, kind: 'reply', data: { steps: 2 } });
+    let detail: Json = {};
+    for (let i = 0; i < 50; i++) {
+      const res = await api.get(`/api/hub-scripts/${id}`, owner);
+      detail = res.status === 200 ? res.json() : { events: [] };
+      if (detail.events.some((e: Json) => e.kind === 'reply')) break;
+      await new Promise((wake) => setTimeout(wake, 50));
+    }
+    assert.equal(detail.origin, 'local');
+    assert.equal(detail.status, 'running', '답을 받으면 다시 running');
+    assert.deepEqual(
+      detail.events.map((e: Json) => e.kind),
+      ['step.start', 'escalate', 'reply'],
+      '같은 id는 한 번만 받는다',
+    );
+
+    // 다시 붙으면 끝나지 않은 로컬 스크립트는 local로 온다 (앱이 쥐고 있지 않으면 끝을 알린다)
+    hub.close();
+    hub = await TestHub.ready(api, hubToken, { name: 'Moda 노트북' });
+    const again = await hub.next('script');
+    assert.equal(again.data.id, id);
+    assert.equal(again.data.local, true);
+    hub.send('event', {
+      scriptId: id,
+      kind: 'script.end',
+      data: { status: 'failed', summary: '앱이 다시 켜져 이어 하지 않았어요' },
+    });
+    for (let i = 0; i < 50; i++) {
+      detail = ok(await api.get(`/api/hub-scripts/${id}`, owner));
+      if (detail.status !== 'running') break;
+      await new Promise((wake) => setTimeout(wake, 50));
+    }
+    assert.equal(detail.status, 'failed');
+  });
 });

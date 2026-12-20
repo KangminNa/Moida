@@ -24,6 +24,8 @@ export class ScriptView {
       /** 명령 책의 명령을 펼친 스크립트면 그 이름 · 판 (T8) */
       command:
         r.command_name === null ? null : { name: r.command_name, revision: r.command_revision },
+      /** server(Moda가 hub_*로 서버를 거쳐) · local(앱 안의 Moda가 앱의 로컬 MCP pc_*로 바로, M3) */
+      origin: r.origin,
       summary: r.result_summary,
       escalation: r.escalation,
       /** 지금 기다리는 것 (H3c): { for: 'queue', ahead }(앞 스크립트가 끝나기를) · { for: 'confirm', step, what, until }(그 컴퓨터 앞의 사람이 확인하기를). 없으면 null */

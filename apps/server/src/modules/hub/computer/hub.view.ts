@@ -47,6 +47,8 @@ export class HubView {
         /** sent · running · escalated(Moda에게 묻는 중) */
         status: this.now.status,
         dryRun: this.now.dry_run,
+        /** server · local(앱 안의 Moda가 pc_*로 바로, M3) */
+        origin: this.now.origin,
         waiting: this.now.waiting,
         startedAt: this.now.started_at?.toISOString() ?? null,
       },

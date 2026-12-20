@@ -35,6 +35,11 @@ export function HubScripts({ hubId, action }: { hubId: string; action: Action })
           <div className="row">
             <b>{s.goal}</b>
             {s.dryRun && <span className="pill">미리 보기</span>}
+            {s.origin === 'local' && (
+              <span className="pill" title="앱 안의 Moda가 서버를 거치지 않고 돌렸어요">
+                앱에서 바로
+              </span>
+            )}
             <span className={s.status === 'failed' ? 'pill strong' : 'pill'}>
               {waitingLabel(s.waiting) ?? SCRIPT_STATUS_LABEL[s.status]}
             </span>

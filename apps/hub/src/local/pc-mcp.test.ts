@@ -1,0 +1,216 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { Hands, NO_CONFIRM } from '../hands';
+import { HubLink, type Socket } from '../hub-link';
+import { NO_L2 } from '../l2';
+import { Protocol } from '../protocol';
+import { PcMcp } from './pc-mcp';
+import { PcTools } from './pc-tools';
+
+// 앱의 로컬 MCP (M3): 루프백 · 비밀 · 일 id를 보고, 스크립트는 앱이 먼저 돌리며 기록은 서버에 (끊기면 쌓았다가)
+
+class FakeSocket implements Socket {
+  readyState = 0;
+  sent: { id: string; type: string; data: Record<string, unknown> }[] = [];
+  private readonly on: Record<string, ((e: { data: unknown }) => void)[]> = {};
+  addEventListener(type: string, fn: (e: { data: unknown }) => void): void {
+    this.on[type] = [...(this.on[type] ?? []), fn];
+  }
+  send(text: string): void {
+    const msg = JSON.parse(text);
+    assert.deepEqual(Protocol.problems('up', msg), []);
+    this.sent.push(msg);
+  }
+  close(): void {
+    this.readyState = 3;
+    for (const fn of this.on.close ?? []) fn({ data: null });
+  }
+  open(): void {
+    this.readyState = 1;
+    for (const fn of this.on.open ?? []) fn({ data: null });
+  }
+  deliver(type: string, data: Record<string, unknown>): void {
+    const msg = { type, id: crypto.randomUUID(), ts: new Date().toISOString(), data };
+    for (const fn of this.on.message ?? []) fn({ data: JSON.stringify(msg) });
+  }
+}
+
+const HUB = '0193e000-0000-7000-8000-0000000000cc';
+const TASK = '0193e000-0000-7000-8000-0000000000dd';
+const OTHER = '0193e000-0000-7000-8000-0000000000ee';
+const GRANT = {
+  id: '0193e000-0000-7000-8000-0000000000ff',
+  hand: 'shell',
+  target: '',
+  mode: 'write',
+  localOff: false,
+};
+const SCRIPT = {
+  goal: '없는 손으로',
+  scope: { hands: ['shell'], folders: ['/tmp'] },
+  steps: [{ kind: 'exact', hand: 'shell', verb: 'run', args: { command: 'ls' } }],
+  limits: { seconds: 5, retries: 0, l2_turns: 1 },
+};
+
+async function setup(opts: { welcome?: boolean } = {}) {
+  const sockets: FakeSocket[] = [];
+  const link = new HubLink({
+    server: 'https://moida.example.com',
+    token: 'tok',
+    identity: { name: '노트북', os: 'linux', arch: 'x64', appVersion: '0.1.0' },
+    hands: new Hands(),
+    l2: NO_L2,
+    confirm: NO_CONFIRM,
+    socket: () => {
+      const s = new FakeSocket();
+      sockets.push(s);
+      return s;
+    },
+  });
+  link.connect();
+  const socket = sockets[0] as FakeSocket;
+  socket.open();
+  if (opts.welcome !== false) {
+    socket.deliver('welcome', { hubId: HUB });
+    socket.deliver('grants', { paused: false, grants: [GRANT] });
+  }
+  const mcp = new PcMcp(new PcTools(link.local));
+  const url = await mcp.start();
+  let n = 0;
+  const call = async (
+    method: string,
+    params: object,
+    headers: Record<string, string> = {},
+  ): Promise<{ status: number; body: Record<string, unknown> | null }> => {
+    const res = await fetch(url, {
+      method: 'POST',
+      headers: {
+        authorization: `Bearer ${mcp.secret}`,
+        'content-type': 'application/json',
+        'x-moida-task': TASK,
+        ...headers,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: ++n, method, params }),
+    });
+    const text = await res.text();
+    return { status: res.status, body: text ? JSON.parse(text) : null };
+  };
+  /** 도구 하나를 부르고 첫 글(JSON)을 읽는다 */
+  const tool = async (name: string, args: object, task = TASK) => {
+    const { body } = await call('tools/call', { name, arguments: args }, { 'x-moida-task': task });
+    const result = body?.result as { content: { text: string }[]; isError?: boolean };
+    return { ...JSON.parse(result.content[0]?.text ?? '{}'), isError: result.isError === true };
+  };
+  return { link, socket, sockets, mcp, url, call, tool };
+}
+
+test('비밀 · Origin · 일 id가 맞아야 부른다', async (t) => {
+  const { mcp, url, call } = await setup();
+  t.after(() => mcp.stop());
+  assert.match(url, /^http:\/\/127\.0\.0\.1:\d+\/mcp$/);
+  assert.equal((await call('tools/list', {}, { authorization: 'Bearer wrong' })).status, 401);
+  assert.equal((await call('tools/list', {}, { origin: 'https://evil.example' })).status, 403);
+  const init = await call('initialize', { protocolVersion: '2025-06-18' });
+  assert.equal(
+    ((init.body as { result: unknown }).result as { protocolVersion: string }).protocolVersion,
+    '2025-06-18',
+  );
+  const list = await call('tools/list', {});
+  const names = (
+    (list.body as { result: unknown }).result as { tools: { name: string }[] }
+  ).tools.map((t) => t.name);
+  assert.deepEqual(names, ['pc_look', 'pc_act', 'pc_run', 'pc_status', 'pc_reply', 'pc_stop']);
+  const noTask = await call(
+    'tools/call',
+    { name: 'pc_look', arguments: {} },
+    { 'x-moida-task': '' },
+  );
+  assert.equal(((noTask.body as { error: unknown }).error as { code: number }).code, -32602);
+  assert.equal((await call('notifications/initialized', {})).status, 202);
+});
+
+test('pc_run은 앱이 먼저 돌리고 기록(script.local → 사건)을 서버에 올린다. 다른 일은 보지 못한다', async (t) => {
+  const { mcp, socket, tool } = await setup();
+  t.after(() => mcp.stop());
+  const bad = await tool('pc_run', { script: { ...SCRIPT, scope: { hands: ['browser'] } } });
+  assert.equal(bad.isError, true);
+  assert.equal(bad.code, 'invalid');
+  const run = await tool('pc_run', { request_id: 'r1', script: SCRIPT, wait_seconds: 2 });
+  assert.equal(run.origin, 'local');
+  assert.equal(run.status, 'escalated');
+  const local = socket.sent.find((m) => m.type === 'script.local');
+  assert.equal(local?.data.id, run.id);
+  assert.equal(local?.data.taskId, TASK);
+  const kinds = socket.sent.filter((m) => m.type === 'event').map((m) => m.data.kind);
+  assert.ok(kinds.includes('escalate'));
+  // 같은 request_id는 처음 스크립트
+  assert.equal((await tool('pc_run', { request_id: 'r1', script: SCRIPT })).id, run.id);
+  // 다른 일의 것은 없는 것
+  const other = await tool('pc_status', { script_id: run.id }, OTHER);
+  assert.equal(other.code, 'not_found');
+  const replied = await tool('pc_reply', {
+    script_id: run.id,
+    steps: [{ kind: 'exact', hand: 'shell', verb: 'run', args: { command: 'pwd' } }],
+    wait_seconds: 2,
+  });
+  assert.equal(replied.status, 'escalated');
+  const reply = socket.sent.find((m) => m.type === 'event' && m.data.kind === 'reply');
+  assert.deepEqual(reply?.data.data, { steps: 1 });
+  const stopped = await tool('pc_stop', { script_id: run.id });
+  assert.ok(['stopped', 'escalated'].includes(stopped.status));
+  const end = await tool('pc_status', { script_id: run.id, wait_seconds: 2 });
+  assert.equal(end.status, 'stopped');
+});
+
+test('서버가 기록을 받지 않으면(error re) 그 스크립트를 멈춘다', async (t) => {
+  const { mcp, socket, tool } = await setup();
+  t.after(() => mcp.stop());
+  const run = await tool('pc_run', { script: SCRIPT, wait_seconds: 1 });
+  const local = socket.sent.find((m) => m.type === 'script.local');
+  socket.deliver('error', {
+    re: local?.id,
+    code: 'not_my_task',
+    message: '이 앱의 러너가 쥔 일이 아니에요',
+  });
+  const end = await tool('pc_status', { script_id: run.id, wait_seconds: 2 });
+  assert.equal(end.status, 'stopped');
+  assert.equal(end.refused, 'not_my_task');
+});
+
+test('권한을 받은 적이 없으면 offline, 끊긴 뒤에는 돌리고 기록은 다시 붙으면 올린다', async (t) => {
+  const fresh = await setup({ welcome: false });
+  t.after(() => fresh.mcp.stop());
+  assert.equal((await fresh.tool('pc_look', {})).code, 'offline');
+
+  const { mcp, socket, sockets, tool, link } = await setup();
+  t.after(() => {
+    link.close();
+    return mcp.stop();
+  });
+  socket.close();
+  const run = await tool('pc_run', { script: SCRIPT, wait_seconds: 1 });
+  assert.equal(run.status, 'escalated');
+  await new Promise((r) => setTimeout(r, 1100));
+  const again = sockets[1] as FakeSocket;
+  again.open();
+  assert.equal(again.sent.filter((m) => m.type !== 'hello').length, 0);
+  again.deliver('welcome', { hubId: HUB });
+  const types = again.sent.map((m) => (m.type === 'event' ? `event:${m.data.kind}` : m.type));
+  assert.equal(types[0], 'hello');
+  assert.equal(types[1], 'script.local');
+  assert.ok(types.includes('event:escalate'));
+});
+
+test('앱이 쥐지 않은 로컬 스크립트를 서버가 다시 보내면 돌리지 않고 끝을 알린다', async (t) => {
+  const { mcp, socket } = await setup();
+  t.after(() => mcp.stop());
+  const id = '0193e000-0000-7000-8000-0000000000ab';
+  socket.deliver('script', { id, dryRun: false, local: true, script: SCRIPT });
+  const end = socket.sent.find((m) => m.type === 'event' && m.data.scriptId === id);
+  assert.equal(end?.data.kind, 'script.end');
+  assert.deepEqual(end?.data.data, {
+    status: 'failed',
+    summary: '앱이 다시 켜져 이어 하지 않았어요',
+  });
+  assert.equal(socket.sent.filter((m) => m.data.kind === 'step.start').length, 0);
+});

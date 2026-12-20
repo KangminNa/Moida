@@ -13,6 +13,7 @@ export class HubMessageInput extends BaseRequest {
     'grant.off',
     'state',
     'l2.ask',
+    'script.local',
   ] as const;
   private static readonly KEYS = ['type', 'id', 'ts', 'data'];
 
