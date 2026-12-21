@@ -84,6 +84,7 @@ function Body({ stats }: { stats: SessionPlanStats }) {
             <span className="plan-stats-num">{pct(s.share)}</span>
             <small className="note">
               넣음 {s.placed} · 읽힘 {s.read}
+              {s.dropped > 0 && ` · 뺌 ${s.dropped}`}
             </small>
           </li>
         ))}

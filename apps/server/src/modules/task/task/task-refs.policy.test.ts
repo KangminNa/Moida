@@ -64,7 +64,21 @@ describe('참조 확인', () => {
   });
 
   test('없거나 종류가 다른 참조, 10개 넘는 참조는 RuleViolation', () => {
-    assert.throws(() => TaskRefs.resolve([pick('session', WIKI)], FOUND), RuleViolation);
+    assert.throws(() => TaskRefs.resolve([pick('scrap', WIKI)], FOUND), RuleViolation);
+    // 지난 세션 (C4a)은 보관함에 없어도 모양만 보고 싣는다. 한 메시지에 3개까지
+    const session = TaskRefs.resolve([{ ...pick('session', WIKI), n: 2, title: '로그인' }], []);
+    assert.deepEqual(
+      [session.lines[0]?.kind, session.lines[0]?.n, session.lines[0]?.private],
+      ['session', 2, true],
+    );
+    assert.throws(
+      () =>
+        TaskRefs.resolve(
+          Array.from({ length: 4 }, () => pick('session', WIKI)),
+          [],
+        ),
+      RuleViolation,
+    );
     assert.throws(
       () =>
         TaskRefs.resolve(

@@ -6,7 +6,7 @@
 러너가 넣는 Moda 세션과 당겨 읽기 도구는 S1c(2026-12-16), 규칙 카드 · 이어 읽기는 S1d(같은 날, AI 요약은 만들지 않는다), CLI 옮기기 `moida session push` · Codex 제목은 S1e, 주인의 화면 API · 백업 zip · 원본 다시 잠그기는 S1f.
 
 ## 소유 데이터
-스키마 `session`: sessions, raw_chunks(추가만, 서버 키 교체의 `blob_hash`만 바꿀 수 있다), lines(원본에서 다시 만드는 사본), unknowns, turns · turn_targets(회차 · 대상, C1: 줄에서 다시 만드는 사본, 백업 zip에 없음), plans · uses(계획 · 본 구간, C2: 추가만, 백업 zip에 없음). `turns.terms`(회차 사람 말의 낱말, C3a, `PARSE_REV` 3)
+스키마 `session`: sessions, raw_chunks(추가만, 서버 키 교체의 `blob_hash`만 바꿀 수 있다), lines(원본에서 다시 만드는 사본), unknowns, turns · turn_targets(회차 · 대상, C1: 줄에서 다시 만드는 사본, 백업 zip에 없음), plans · uses(계획 · 본 구간, C2: 추가만, 백업 zip에 없음), plan_marks(계획 칩 고치기, C4a: 추가만, 백업 zip에 없음). `turns.terms`(회차 사람 말의 낱말, C3a, `PARSE_REV` 3)
 
 ## 데이터 묶음
 - 받기 (`push/`): `Session`(엔티티, 파일 하나 = 세션 하나) · `SessionPushService` · MCP `session_push`(`Actor.SESSIONS` 기기, 또는 `Actor.RUN` 러너 + `task_id`).
@@ -29,6 +29,7 @@
   - 넓히기(`SessionPlanQuery.widen`): 위 60개 씨앗에서 한 걸음 퍼져 닿은 회차를 더하고(`via` spread · `link`), 나중에 고친 회차가 있는 씨앗은 −2와 `stale_by`
   - 묶기(C3b, `SessionPackQuery.pack`): `PlanPack`(`@moida/transcript`)이 칸(now · decided · similar · ref)과 단계(raw · summary · card)를 정해 `for`(chat · code · browser) · `budget`의 글자 예산 안에 묶음 글을 만든다. 원문 발췌는 위 8회차의 줄(사람 말 · 마지막 답 · `files_changed`)에서. 묶음에 든 회차(level 있음)만 `uses`(via prompt)로 남긴다(`SessionPlan.promptUses`)
   - 배우기(C3c): `SessionLearnQuery`가 같은 `for`의 최근 계획(`plans.signals.pack.for`) · 그 뒤 같은 일의 `uses`(via read)로 칸마다 읽힌 비율을 세어 `PlanLearn.shares`로 몫을 고친다(`sharesOf`, 성적 `GET api/sessions/plan-stats` 주인만). `SessionLexiconQuery`가 `turns.terms` × `turn_targets`의 lift로 말 → 대상 사전(`expand`, 무게 0.5 · 까닭 `사전:`). 둘 다 표에 두지 않는다. df는 `SessionEdgeQuery.dfOf`
+  - 고치기(C4a, `mark/`): `SessionMarkService.mark`가 주인의 빼기 · 늘 넣기 · 되돌리기를 `plan_marks`에 넣는다(그 대화의 계획 · 읽기에 나온 세션만, `assertMarkable`). API `POST api/sessions/plan-marks`(`SessionMarkController`, `uses`의 `marks`). `SessionMarkQuery.steerOf`가 입력의 `pins`(사람이 @로 넣은 세션, 러너가 넘김)와 대화의 표시를 합쳐 계획에 건다: 빼기는 점수 뒤에 거르고 핀은 `pinTurns`로 회차를 정해 `via: "pin"`으로 맨 위. 배우기 · 사전은 `SessionMarkQuery.drops`로 뺀 것을 센다. 후보 찾기는 `SessionHitQuery`
   - 관계(`SessionLinkQuery.relatedOf`): 같은 간선의 세션 쪽 합. 까닭 `parent` · `chat` · `read` · 대상 열쇠 · `ask:…`. `session_outline`의 `related`(위 5개)
 - 다시 파싱 (`SessionReparseService`): 시작할 때 `parse_rev < SessionParsePolicy.REV`인 세션을 원본에서 다시 만든다. 원본 열기는 트랜잭션 밖, 갈아 끼우기는 잠근 뒤 `raw_bytes`가 그대로일 때만
 - 백업 zip (`archive/`, S1f): `SessionArchiveQuery`가 `session/sessions.json`(`space_id` · `parse_state` 빼고)과 `session/raw/<id>.jsonl`(조각을 차례로 열어 잠그지 않은 바이트, 크기 `raw_bytes`)을 낸다. `SessionRestore`(`ArchiveTableSet`)는 원본 길이를 보고 256KB 조각으로 다시 잠가 넣고 세션은 `parse_rev 0` · 줄 0: 정리본은 다음 시작의 다시 파싱이 만든다

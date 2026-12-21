@@ -91,6 +91,8 @@ function refsOf(raw: unknown) {
     browser: r.browser === true,
     /** 사진인 결과물 (화면이 작은 사진으로 그린다) */
     image: r.image === true,
+    /** 지난 세션(C4a)의 회차. 없으면 세션 전체 */
+    ...(typeof r.n === 'number' ? { n: r.n } : {}),
   }));
 }
 
@@ -218,7 +220,7 @@ export class ChatTurnView {
       /** 대표가 맡기 전에 물은 목표 확인 질문 (2026-11-20, MCP ask_brief). 묻지 않았으면 null. 답은 다음 회차의 메시지다 */
       brief: turnPartOf<{ stake?: string; questions: BriefQuestion[] }>(chat?.brief, 'questions'),
       /** 대표가 낸 디자인 시안 (P4, MCP offer_drafts). 내지 않았으면 null. 고른 시안이 다음 회차의 메시지다 */
-      drafts: turnPartOf<TurnDrafts>(chat?.drafts, 'drafts'),
+      drafts: turnPartOf<{ drafts: TurnDraft[] }>(chat?.drafts, 'drafts'),
       /** 대표가 물은 프로젝트로 열기 (2026-12-09, MCP project_offer). 묻지 않았으면 null. 여는 것은 관리자 */
       projectOffer: turnPartOf<ProjectOffer>(chat?.projectOffer, 'lanes'),
       outputs: this.outputs
@@ -254,7 +256,6 @@ type BriefQuestion = { text: string; why: string; choices: string[]; suggested: 
 /** 시안 하나: 결과물 · 찍은 그림 (옛 Penpot 시안은 결과물이 null) */
 type TurnDraft = Record<'name' | 'title' | 'note', string> &
   Record<'outputId' | 'desktop' | 'phone', string | null>;
-type TurnDrafts = { drafts: TurnDraft[] };
 /** 프로젝트로 열기 제안의 작업 줄 (turn-project-offer.policy.ts와 같은 모양) */
 type ProjectOffer = { lanes: { kind: string; note: string }[] };
 

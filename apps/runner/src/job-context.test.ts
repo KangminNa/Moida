@@ -72,6 +72,21 @@ describe('JobContext', () => {
     assert.doesNotMatch(given.prompt(REPO_PROMPTS, true), /지난 세션에서 고른 구간/);
   });
 
+  test('사람이 @로 넣은 세션은 pins로 함께 보낸다 (C4a)', async () => {
+    asked.length = 0;
+    answer = () => ({ planId: 'p2', text: '## 지금 잇는 것' });
+    const S = '0190a000-0000-7000-8000-00000000000a';
+    const given = job({
+      chat: { chatId: 'c1', turn: 3 },
+      refs: [
+        { kind: 'session', id: S, title: '로그인 고치기', private: true, n: 4 },
+        { kind: 'session', id: '0190a000-0000-7000-8000-00000000000b', title: '', private: true },
+      ],
+    });
+    await JobContext.before(given, url, stop);
+    assert.deepEqual(asked[0]?.args.pins, [`${S}#4`, '0190a000-0000-7000-8000-00000000000b']);
+  });
+
   test('고른 것이 없거나 서버가 실패하면 그대로', async () => {
     answer = () => ({ planId: null, text: '' });
     const given = job({ chat: { chatId: 'c1', turn: 1 } });

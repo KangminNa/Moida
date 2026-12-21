@@ -26,9 +26,10 @@ export class SessionPlanService extends BaseService {
 
   async plan(actor: Actor, req: SessionPlanInput): Promise<SessionPlanView> {
     const started = Date.now();
-    const view = await this.plans.plan(actor, req);
-    if (!(actor instanceof AgentActor)) return view;
-    const who = await this.whoOf(actor);
+    // 대화의 고치기(C4a)는 작업 토큰의 맨 위 대화에서. 사람의 AI 도구 · 주인 화면은 입력의 pins만
+    const who = actor instanceof AgentActor ? await this.whoOf(actor) : null;
+    const view = await this.plans.plan(actor, req, who?.chatId ?? null);
+    if (!who) return view;
     const answer = view.toJSON();
     const plan = SessionPlan.open(
       who,

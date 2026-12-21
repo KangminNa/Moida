@@ -95,3 +95,17 @@ test('사전: 함께 나온 회차 · 세션 · lift의 아래를 넘는 짝만,
   assert.equal(PlanLearn.why(got[0] as never), '사전: 결제 → file:d.ts');
   assert.deepEqual(PlanLearn.lexicon([], 0), []);
 });
+
+test('사람이 뺀 것 (C4a): 칸의 비율이 내려가고, 많이 뺀 짝은 사전에서 빠진다', () => {
+  assert.ok(
+    PlanLearn.rate({ placed: 10, read: 5, dropped: 4 }) < PlanLearn.rate({ placed: 10, read: 5 }),
+  );
+  const got = PlanLearn.lexicon(
+    [pair({ both: 4, dropped: 3 }), pair({ target: 'file:ok.ts', both: 4, dropped: 2 })],
+    100,
+  );
+  assert.deepEqual(
+    got.map((l) => l.target),
+    ['file:ok.ts'],
+  );
+});

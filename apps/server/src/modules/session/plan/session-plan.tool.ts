@@ -35,6 +35,11 @@ export class SessionPlanTool extends BaseTool {
       limit: { type: 'integer', minimum: 1, maximum: SessionPlanInput.LIMIT_MAX },
       for: { type: 'string', enum: SessionPlanInput.FOR },
       budget: { type: 'integer', minimum: PlanPack.MIN, maximum: PlanPack.MAX },
+      pins: {
+        type: 'array',
+        items: { type: 'string', minLength: 36, maxLength: 50 },
+        maxItems: SessionPlanInput.PINS_MAX,
+      },
     },
     required: ['request'],
   };
