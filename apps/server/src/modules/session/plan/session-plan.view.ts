@@ -29,6 +29,18 @@ export type PlanSignals = {
   targets: string[];
   window: { since: Date; until: Date } | null;
   cwd: string | null;
+  /** 말 → 대상 사전으로 더한 대상 (C3c, "사전: 결제 → file:src/pay.ts") */
+  lexicon: string[];
+};
+
+/** 칸 이름 (C3b) */
+type Section = 'now' | 'decided' | 'similar' | 'ref';
+/** 묶음의 일 종류 · 예산 · 몫 (C3c: 배운 몫이면 learned) */
+export type PlanPackRow = {
+  for: string;
+  budget: number;
+  shares: Record<Section, number>;
+  learned: boolean;
 };
 
 export class SessionPlanView {
@@ -39,8 +51,8 @@ export class SessionPlanView {
     private readonly more: number,
     /** 러너가 지시문에 붙이는 묶음 글 (칸 · 예산, C3b). 비면 빈 글 (러너가 건너뛴다) */
     private readonly text: string,
-    /** 일 종류 · 글자 예산 */
-    private readonly pack: { for: string; budget: number },
+    /** 일 종류 · 글자 예산 · 칸 몫 */
+    private readonly pack: PlanPackRow,
     /** 기록한 계획 (작업 토큰만). 사람의 AI 도구 · 기록 안 함이면 null */
     private readonly planId: string | null = null,
   ) {}
@@ -75,6 +87,39 @@ export class SessionPlanView {
       more: this.more,
       pack: this.pack,
       text: this.text,
+    };
+  }
+}
+
+/** 계획 성적 (C3c, GET api/sessions/plan-stats): 칸마다 넣음 · 읽힘 · 비율 · 기본 몫 · 지금 몫, 놓친 읽기, 사전 */
+export type PlanStatsRow = {
+  kind: string;
+  plans: number;
+  learned: boolean;
+  sections: {
+    section: Section;
+    placed: number;
+    read: number;
+    rate: number;
+    base: number;
+    share: number;
+  }[];
+  reads: { total: number; missed: number; outside: number };
+  lexicon: { word: string; target: string; lift: number; both: number }[];
+};
+
+export class SessionPlanStatsView {
+  constructor(private readonly row: PlanStatsRow) {}
+
+  toJSON() {
+    const r = this.row;
+    return {
+      for: r.kind,
+      plans: r.plans,
+      learned: r.learned,
+      sections: r.sections.map((s) => ({ ...s, rate: Math.round(s.rate * 100) / 100 })),
+      reads: r.reads,
+      lexicon: r.lexicon,
     };
   }
 }

@@ -118,6 +118,26 @@ export class SessionEdgeQuery extends BaseQuery {
   }
 
   /** 같은 대화에서 함께 읽힌 세션 · 그 대화의 Moda 세션 (대화 수, 2까지) */
+  /** 대상마다 그 대상을 쓴 세션 수 (IDF의 df) */
+  static async dfOf(
+    sql: BaseQuery['sql'],
+    spaceId: string,
+    hits: readonly { kind: string; key: string }[],
+  ): Promise<Map<string, number>> {
+    const pairs = [...new Map(hits.map((h) => [`${h.kind}:${h.key}`, h])).values()];
+    if (pairs.length === 0) return new Map();
+    const rows = await sql<{ kind: string; key: string; df: number }[]>`
+      SELECT tt.kind, tt.key, count(DISTINCT t.session_id)::int AS df
+        FROM session.turn_targets tt
+        JOIN session.turns t ON t.id = tt.turn_id
+        JOIN session.sessions s ON s.id = t.session_id
+        JOIN unnest(${pairs.map((p) => p.kind)}::text[], ${pairs.map((p) => p.key)}::text[]) AS q(kind, key)
+          ON tt.kind = q.kind AND tt.key = q.key
+       WHERE s.space_id = ${spaceId}
+       GROUP BY tt.kind, tt.key`;
+    return new Map(rows.map((r) => [`${r.kind}:${r.key}`, r.df]));
+  }
+
   private static async reads(sql: BaseQuery['sql'], spaceId: string, ids: readonly string[]) {
     const rows = await sql<{ a: string; b: string; chats: number }[]>`
       WITH chats AS (

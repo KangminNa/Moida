@@ -7,6 +7,7 @@ import {
   PlanQuestionReader,
   PlanSurvey,
   readerFor,
+  SurveyLexicon,
   SurveyPack,
   TurnState,
   type TurnStateKind,
@@ -162,6 +163,12 @@ export class SessionPlanSurveyCommand {
       );
       if (a.missed.length) say(`  놓친 정답: ${a.missed.join(' · ')}`);
       const pk = report.questions[i]?.pack;
+      const lx = report.questions[i]?.lexicon;
+      if (lx?.lexicon.length) {
+        const pairs = lx.lexicon.map((l) => `${l.word} → ${l.target}`).join(' · ');
+        const reach = lx.reached.length ? `   놓친 정답에 닿음: ${lx.reached.join(' · ')}` : '';
+        say(`  사전: ${pairs}${reach}`);
+      }
       if (pk) {
         const c = pk.sections;
         const at = pk.expect
@@ -203,6 +210,7 @@ export class SessionPlanSurveyCommand {
       }
     for (const k of Object.keys(kinds)) kinds[k] = (kinds[k] ?? 0) / Math.max(1, total);
     const count = survey.sessions.length;
+    const lexicon = new SurveyLexicon(survey.sessions);
     const mean = SessionPlanSurveyCommand.mean;
     const states = SessionPlanSurveyCommand.states(survey);
     const share: Partial<Record<TurnStateKind, number>> = {};
@@ -231,6 +239,8 @@ export class SessionPlanSurveyCommand {
         more: a.more,
         /** 서버와 같은 묶기(C3b, 대화 예산) */
         pack: questions[i] ? SurveyPack.of(a.picks, questions[i], PlanPack.BUDGET.chat) : null,
+        /** 말 → 대상 사전(C3c)과, 놓친 정답 가운데 사전이 닿는 것 */
+        lexicon: questions[i] ? lexicon.of(questions[i], a.missed) : null,
         picks: a.picks.map((p) => ({
           session: p.session.sourceId ?? p.session.key,
           title: p.session.title,

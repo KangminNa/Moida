@@ -1,4 +1,4 @@
-import { type PackExcerpt, type PackPick, PlanPack } from '@moida/transcript';
+import { type PackExcerpt, type PackPick, type PackSection, PlanPack } from '@moida/transcript';
 import { Injectable } from '@nestjs/common';
 import { BaseQuery } from '../../platform';
 import type { PlanPickRow } from './session-plan.view';
@@ -19,6 +19,7 @@ export class SessionPackQuery extends BaseQuery {
     sql: BaseQuery['sql'],
     picks: readonly PlanPickRow[],
     budget: number,
+    shares: Readonly<Record<PackSection, number>> = PlanPack.SHARE,
   ): Promise<{ picks: PlanPickRow[]; text: string }> {
     const excerpts = await SessionPackQuery.excerpts(
       sql,
@@ -40,7 +41,7 @@ export class SessionPackQuery extends BaseQuery {
       staleBy: p.stale_by && { sessionId: p.stale_by.session_id, n: p.stale_by.n },
       excerpt: excerpts.get(SessionPackQuery.key(p)) ?? null,
     }));
-    const { text, placed } = PlanPack.pack(items, budget);
+    const { text, placed } = PlanPack.pack(items, budget, shares);
     const level = new Map(placed.map((x) => [x.index, x.level]));
     return {
       picks: picks.map((p, i) => ({

@@ -107,3 +107,19 @@ export class SessionUsesInput extends BaseRequest {
     return BaseRequest.read(query, (f) => new SessionUsesInput(f.uuid('chat_id')));
   }
 }
+
+/** GET api/sessions/plan-stats?for=chat (C3c): 일 종류마다의 계획 성적 */
+export class SessionPlanStatsInput extends BaseRequest {
+  private constructor(readonly kind: PackFor) {
+    super();
+  }
+
+  static fromQuery(query: unknown): SessionPlanStatsInput {
+    return BaseRequest.read(query, (f) => {
+      const kind = (f.optionalText('for', 20) ?? 'chat') as PackFor;
+      if (!SessionPlanInput.FOR.includes(kind))
+        f.reject('for', `${SessionPlanInput.FOR.join(' · ')} 중 하나예요`);
+      return new SessionPlanStatsInput(kind);
+    });
+  }
+}

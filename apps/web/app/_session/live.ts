@@ -2,7 +2,14 @@
 
 import { type ApiReply, api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
-import type { SessionLines, SessionList, SessionOutline, SessionTrail, SessionUses } from './types';
+import type {
+  SessionLines,
+  SessionList,
+  SessionOutline,
+  SessionPlanStats,
+  SessionTrail,
+  SessionUses,
+} from './types';
 
 // 세션 화면의 읽기 (S1f). 세션에는 변경 신호가 없어 처음과 다시 읽기에만 읽는다 (topics null)
 
@@ -64,6 +71,15 @@ export function useChatSessionUses(chatId: string, stamp: string) {
   return useLiveValue(
     `session-uses:${chatId}:${stamp}`,
     () => api<SessionUses>('GET', `/api/sessions/uses?chat_id=${chatId}`),
+    null,
+  );
+}
+
+/** 계획 성적 (C3c): 일 종류(chat · code · browser)마다 */
+export function usePlanStats(kind: string) {
+  return useLiveValue(
+    `session-plan-stats:${kind}`,
+    () => api<SessionPlanStats>('GET', `/api/sessions/plan-stats?for=${kind}`),
     null,
   );
 }

@@ -30,7 +30,13 @@ export class SessionPlanService extends BaseService {
     if (!(actor instanceof AgentActor)) return view;
     const who = await this.whoOf(actor);
     const answer = view.toJSON();
-    const plan = SessionPlan.open(who, req.request, answer, Date.now() - started, new Date());
+    const plan = SessionPlan.open(
+      who,
+      req.request,
+      { signals: { ...answer.signals, pack: answer.pack }, picks: answer.picks },
+      Date.now() - started,
+      new Date(),
+    );
     await this.transaction((tx) => new SessionPlanRepository(tx).add(plan));
     return view.recorded(plan.id);
   }
