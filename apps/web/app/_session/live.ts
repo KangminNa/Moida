@@ -2,7 +2,7 @@
 
 import { type ApiReply, api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
-import type { SessionLines, SessionList, SessionOutline } from './types';
+import type { SessionLines, SessionList, SessionOutline, SessionTrail } from './types';
 
 // 세션 화면의 읽기 (S1f). 세션에는 변경 신호가 없어 처음과 다시 읽기에만 읽는다 (topics null)
 
@@ -40,6 +40,18 @@ export function useSessionLines(id: string, from: number | 'resume') {
   return useLiveValue(
     `session-lines:${id}:${q}`,
     () => api<SessionLines>('GET', `/api/sessions/${id}/lines?${q}`),
+    null,
+  );
+}
+
+/** 대상 하나("file:a.ts")의 이력: 세션을 가로질러 회차마다 (C1). target이 null이면 읽지 않는다 */
+export function useSessionTrail(target: string | null) {
+  return useLiveValue(
+    `session-trail:${target ?? ''}`,
+    async (): Promise<ApiReply<SessionTrail>> =>
+      target === null
+        ? { ok: true, data: { target: '', events: [] } }
+        : api<SessionTrail>('GET', `/api/sessions/trail?target=${encodeURIComponent(target)}`),
     null,
   );
 }

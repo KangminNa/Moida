@@ -1,10 +1,59 @@
-import { BaseRequest } from '../../platform';
-import { LINE_KIND, LINE_ROLE, SESSION_ORIGIN, SESSION_TOOL } from '../session.tables';
+import { BaseRequest, type RequestFields } from '../../platform';
+import {
+  LINE_KIND,
+  LINE_ROLE,
+  SESSION_ORIGIN,
+  SESSION_TOOL,
+  TURN_TARGET_KIND,
+  TURN_TARGET_VERB,
+  type TurnTargetKind,
+  type TurnTargetVerb,
+} from '../session.tables';
 
 // 당겨 읽기 도구의 입력 모양 (S1c, docs/세션.md 7장). Moda가 카드로 찾고 → 목차로 좁히고 → 줄 범위만 읽는다
 
+/** 대상 하나 "kind:key" (C1). 파일은 끝부분만 줘도 맞는다 (`file:turns.ts` → `packages/…/turns.ts`) */
+export class SessionTarget {
+  static readonly MAX = 500;
+  /** 칸 설명 · 오류에 쓰는 모양 */
+  static readonly FORMAT = `${TURN_TARGET_KIND.join(' | ')}:<열쇠>`;
+
+  private constructor(
+    readonly kind: TurnTargetKind,
+    readonly key: string,
+  ) {}
+
+  /** 모양이 틀리면 null (Input이 f.reject로 400) */
+  static parse(raw: string): SessionTarget | null {
+    const at = raw.indexOf(':');
+    if (at < 1) return null;
+    const kind = raw.slice(0, at).trim();
+    const key = raw
+      .slice(at + 1)
+      .trim()
+      .toLowerCase();
+    if (!(TURN_TARGET_KIND as readonly string[]).includes(kind) || !key) return null;
+    return new SessionTarget(kind as TurnTargetKind, key);
+  }
+
+  /** 파일의 끝부분 맞추기 (앞에 /가 붙은 것) */
+  get suffix(): string | null {
+    return this.kind === 'file' && !this.key.startsWith('/')
+      ? `%/${this.key.replace(/[\\%_]/g, (c) => `\\${c}`)}`
+      : null;
+  }
+}
+
+const targetOf = (f: RequestFields, name: string): SessionTarget | null => {
+  const raw = f.optionalText(name, SessionTarget.MAX + 20);
+  if (raw === null) return null;
+  const target = SessionTarget.parse(raw);
+  if (!target) f.reject(name, SessionTarget.FORMAT);
+  return target;
+};
+
 /**
- * session_find { query?, tool?, origin?, signal?, chat_id?, cwd?, since?, limit? }
+ * session_find { query?, target?, tool?, origin?, signal?, chat_id?, cwd?, since?, limit? }
  * 주인의 목록 (S1f): GET api/sessions?q=&tool=&origin=&device=&cursor= (30개씩, cursor는 앞 쪽 응답의 next 그대로)
  */
 export class SessionFindInput extends BaseRequest {
@@ -27,6 +76,8 @@ export class SessionFindInput extends BaseRequest {
     readonly deviceId: string | null = null,
     /** 이 자리(마지막 때 · id)보다 앞선 것부터 (화면의 다음 쪽) */
     readonly before: readonly [Date, string] | null = null,
+    /** 이 대상에 손댄 회차가 있는 세션만 (C1) */
+    readonly target: SessionTarget | null = null,
   ) {
     super();
   }
@@ -60,6 +111,7 @@ export class SessionFindInput extends BaseRequest {
         SessionFindInput.PAGE,
         f.optionalText('device', 36) === null ? null : f.uuid('device'),
         match?.[1] && match[2] ? [new Date(match[1]), match[2]] : null,
+        targetOf(f, 'target'),
       );
     });
   }
@@ -84,6 +136,9 @@ export class SessionFindInput extends BaseRequest {
         f.optionalText('cwd', 500),
         f.optionalDate('since'),
         f.optionalInteger('limit', 1, SessionFindInput.LIMIT_MAX) ?? SessionFindInput.LIMIT_MAX,
+        null,
+        null,
+        targetOf(f, 'target'),
       );
     });
   }
@@ -155,6 +210,49 @@ export class SessionReadInput extends BaseRequest {
       if (roles?.some((r) => !(LINE_ROLE as readonly string[]).includes(r)))
         f.reject('roles', LINE_ROLE.join(' · '));
       return new SessionReadInput(f.uuid('session_id'), from, to, roles);
+    });
+  }
+}
+
+/**
+ * session_trail { target, verb?, since?, limit? } (C1): 대상 하나의 이력, 세션을 가로질러 회차마다.
+ * 주인은 GET api/sessions/trail?target=&verb=&since=
+ */
+export class SessionTrailInput extends BaseRequest {
+  static readonly LIMIT_MAX = 50;
+
+  private constructor(
+    readonly target: SessionTarget,
+    readonly verb: TurnTargetVerb | null,
+    readonly since: Date | null,
+    readonly limit: number,
+  ) {
+    super();
+  }
+
+  static fromQuery(query: unknown): SessionTrailInput {
+    const q = (query ?? {}) as Record<string, unknown>;
+    return SessionTrailInput.fromTool({
+      target: q.target,
+      verb: q.verb,
+      since: q.since,
+      limit: typeof q.limit === 'string' && /^\d{1,3}$/.test(q.limit) ? Number(q.limit) : q.limit,
+    });
+  }
+
+  static fromTool(raw: unknown): SessionTrailInput {
+    return BaseRequest.read(raw, (f) => {
+      const target = targetOf(f, 'target');
+      if (target === null) f.reject('target', SessionTarget.FORMAT);
+      const verb = f.optionalText('verb', 20);
+      if (verb !== null && !(TURN_TARGET_VERB as readonly string[]).includes(verb))
+        f.reject('verb', TURN_TARGET_VERB.join(' · '));
+      return new SessionTrailInput(
+        target as SessionTarget,
+        verb as TurnTargetVerb | null,
+        f.optionalDate('since'),
+        f.optionalInteger('limit', 1, SessionTrailInput.LIMIT_MAX) ?? 20,
+      );
     });
   }
 }

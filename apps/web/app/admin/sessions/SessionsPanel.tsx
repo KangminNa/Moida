@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useRef } from 'react';
 import { useDevices } from '../../_account/live';
 import { ago } from '../../_lib/time-ago';
-import { SESSION_FILTERS, SIGNAL_KIND, sessionSource } from '../../_session/labels';
+import { SESSION_FILTERS, SIGNAL_KIND, sessionSource, TARGET_QUERY } from '../../_session/labels';
 import { useSessionList } from '../../_session/live';
 import type { SessionItem } from '../../_session/types';
 
@@ -37,7 +37,9 @@ export function SessionsPanel({
   device: string | null;
 }) {
   const pages = useRef(1);
-  const query = queryOf({ q, tool, origin, device });
+  // "file:a.ts" · "site:github.com"처럼 쓰면 그 대상에 손댄 회차가 있는 세션만 (C1)
+  const target = TARGET_QUERY.test(q.trim()) ? q.trim() : null;
+  const query = queryOf({ q: target ? null : q, target, tool, origin, device });
   const list = useSessionList(query, () => pages.current);
   const devices = useDevices();
   const deviceName = (id: string | null) =>
@@ -53,7 +55,7 @@ export function SessionsPanel({
           type="search"
           name="q"
           defaultValue={q}
-          placeholder="제목 · 폴더 · 브랜치 · 말"
+          placeholder="제목 · 폴더 · 말, 또는 file:a.ts · site:github.com"
           aria-label="세션 찾기"
           maxLength={200}
         />
@@ -141,13 +143,19 @@ function SessionRow({ session: s, device }: { session: SessionItem; device: stri
           {s.lastAt && ` · ${ago(String(s.lastAt))}`} · 줄 {s.lineCount}
           {where && ` · ${where}`}
         </small>
-        {s.hits.length > 0
-          ? s.hits.map((h) => (
-              <small key={h.seq} className="note">
-                {h.seq}. {h.text}
+        {s.turns.length > 0
+          ? s.turns.map((t) => (
+              <small key={t.n} className="note">
+                {t.n}회차. {t.ask ?? '첫 사람 말 앞'}
               </small>
             ))
-          : s.card.lastAsk && <small className="note">마지막 말: {s.card.lastAsk}</small>}
+          : s.hits.length > 0
+            ? s.hits.map((h) => (
+                <small key={h.seq} className="note">
+                  {h.seq}. {h.text}
+                </small>
+              ))
+            : s.card.lastAsk && <small className="note">마지막 말: {s.card.lastAsk}</small>}
       </div>
       {signals.length > 0 && (
         <span className="chips">

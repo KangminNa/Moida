@@ -6,6 +6,8 @@ import {
   PlanQuestionReader,
   PlanSurvey,
   readerFor,
+  TurnState,
+  type TurnStateKind,
 } from '@moida/transcript';
 import { SessionFiles } from './session-files';
 import { CliError, type Terminal } from './terminal';
@@ -14,7 +16,7 @@ export interface PlanSurveyOptions {
   questions: string | null;
   tool: string | null;
   since: string | null;
-  gaps: string | null;
+  turns: string | null;
   top: string | null;
   self: string | null;
   now: string | null;
@@ -23,6 +25,7 @@ export interface PlanSurveyOptions {
 
 // moida session plan-survey: context 계획 C0 조사 (docs/세션.md 10장). 이 컴퓨터의 세션 파일로
 // ⓪ 질문 읽기 → ② 후보 찾기 → ③ 점수 · 상한을 돌려, 무엇을 볼지 맞게 고르는지 잰다. AI 없음.
+// 단위는 회차(C1)이고, 회차마다 다음 질문으로 한 판정(TurnState)의 분포와 표본(--turns)을 보인다.
 // 고른 세션의 제목 · 맞은 대상이 화면에 나오지만 어디로도 보내지 않는다 (사람이 정답을 붙이려고 본다).
 export class SessionPlanSurveyCommand {
   constructor(
@@ -31,7 +34,7 @@ export class SessionPlanSurveyCommand {
   ) {}
 
   async run(opts: PlanSurveyOptions): Promise<void> {
-    const gaps = SessionPlanSurveyCommand.numbers(opts.gaps ?? '5,15,30,60', '--gap');
+    const sample = SessionPlanSurveyCommand.numbers(opts.turns ?? '0', '--turns')[0] ?? 0;
     const top = SessionPlanSurveyCommand.numbers(opts.top ?? '20', '--top')[0] ?? 20;
     const self = SessionPlanSurveyCommand.numbers(opts.self ?? '50', '--self')[0] ?? 50;
     const now = opts.now ? Date.parse(opts.now) : Date.now();
@@ -44,7 +47,7 @@ export class SessionPlanSurveyCommand {
       this.terminal.say('세션 파일이 없어요 (~/.claude/projects · ~/.codex/sessions)');
       return;
     }
-    const survey = new PlanSurvey(gaps, { top, perSession: 3 });
+    const survey = new PlanSurvey({ top, perSession: 3 });
     const readStarted = performance.now();
     for (const file of found) {
       const reader = readerFor(file.tool);
@@ -57,23 +60,46 @@ export class SessionPlanSurveyCommand {
       survey.add(file.key, file.tool, reader.session, lines);
     }
     const readMs = performance.now() - readStarted;
-    const rows = gaps.map((gap) => {
-      const answers = questions.map((q) => survey.ask(q, gap, now));
-      return { gap, answers, self: self > 0 ? survey.selfCheck(self, gap, now) : null };
-    });
-    const report = SessionPlanSurveyCommand.report(survey, rows, questions, readMs);
+    const answers = questions.map((q) => survey.ask(q, now));
+    const checked = self > 0 ? survey.selfCheck(self, now) : null;
+    const report = SessionPlanSurveyCommand.report(survey, answers, checked, questions, readMs);
     if (opts.json) {
       this.terminal.say(JSON.stringify(report, null, 2));
       return;
     }
-    this.print(report, rows, questions, gaps.includes(15) ? 15 : (gaps[0] ?? 15));
+    this.print(report, answers, questions, SessionPlanSurveyCommand.sample(survey, sample));
+  }
+
+  /** 회차마다 다음 회차로 한 판정 (마지막 회차는 미정) */
+  static states(survey: PlanSurvey) {
+    return survey.sessions.flatMap((s) =>
+      s.turns.map((turn, i) => ({
+        session: s,
+        turn,
+        ...TurnState.of(turn, s.turns[i + 1] ?? null),
+        next: s.turns[i + 1]?.ask ?? null,
+      })),
+    );
+  }
+
+  /** 사람이 판정을 눈으로 확인할 표본: 판정마다 고루 */
+  private static sample(survey: PlanSurvey, n: number) {
+    if (n <= 0) return [];
+    const all = SessionPlanSurveyCommand.states(survey).filter((s) => s.turn.ask !== null);
+    const kinds: TurnStateKind[] = ['resolved', 'unresolved', 'continued', 'moved', 'open'];
+    const per = Math.max(1, Math.ceil(n / kinds.length));
+    return kinds.flatMap((k) => {
+      const of = all.filter((s) => s.state === k);
+      const step = Math.max(1, Math.floor(of.length / per));
+      return of.filter((_, i) => i % step === 0).slice(0, per);
+    });
   }
 
   private print(
     report: ReturnType<typeof SessionPlanSurveyCommand.report>,
-    rows: { gap: number; answers: PlanAnswer[] }[],
+    answers: PlanAnswer[],
     questions: PlanQuestion[],
-    detailGap: number,
+    sample: ReturnType<typeof SessionPlanSurveyCommand.states>,
   ): void {
     const say = (line = '') => this.terminal.say(line);
     const s = report.sessions;
@@ -86,22 +112,30 @@ export class SessionPlanSurveyCommand {
       }`,
     );
     say(`대상이 없는 세션 ${pct(s.noTargets)}`);
-    say();
-    say('빈 시간  구간 수  손 recall@N  정밀도  대상으로 top5  제목으로 top5  찾기 ms');
-    for (const g of report.gaps)
-      say(
-        `${pad(`${g.gap}분`, 7)} ${pad(n(g.spans), 8)} ${pad(fix(g.recall), 12)} ${pad(fix(g.precision), 7)} ${pad(fix(g.self?.byTarget ?? null), 14)} ${pad(fix(g.self?.byAsk ?? null), 14)} ${fix(g.ms, 1)}`,
-      );
-    const row = rows.find((r) => r.gap === detailGap);
-    if (!row || questions.length === 0) {
+    const t = report.turns;
+    say(
+      `회차 ${n(t.count)} · 판정: ${STATE_ORDER.map((k) => `${STATE_NAME[k]} ${pct(t.states[k] ?? 0)}`).join(' · ')}`,
+    );
+    say(
+      `손 recall ${fix(report.recall)} · 정밀도 ${fix(report.precision)} · 대상으로 top5 ${fix(report.self?.byTarget ?? null)} · 제목으로 top5 ${fix(report.self?.byAsk ?? null)} · 찾기 ${fix(report.ms, 1)}ms`,
+    );
+    if (sample.length) {
       say();
-      say('질문 파일을 주면 질문마다 고른 구간이 나와요 (moida session plan-survey <질문.json>)');
+      say('판정 표본 (질문 ⇒ 다음 질문 · 판정 · 까닭)');
+      for (const x of sample)
+        say(
+          `  [${STATE_NAME[x.state]}] ${clip(x.turn.ask, 40)} ⇒ ${clip(x.next, 30)} · ${x.why}${x.overlap === null ? '' : ` · 겹침 ${fix(x.overlap)}`}`,
+        );
+    }
+    if (questions.length === 0) {
+      say();
+      say('질문 파일을 주면 질문마다 고른 회차가 나와요 (moida session plan-survey <질문.json>)');
       return;
     }
     say();
-    say(`질문마다 (빈 시간 ${detailGap}분)`);
+    say('질문마다');
     questions.forEach((q, i) => {
-      const a = row.answers[i];
+      const a = answers[i];
       if (!a) return;
       const sessions = new Set(a.picks.map((p) => p.session)).size;
       say();
@@ -112,17 +146,17 @@ export class SessionPlanSurveyCommand {
       const graded =
         a.recall === null ? '정답 없음' : `정답 ${fix(a.recall)} · 정밀도 ${fix(a.precision)}`;
       say(
-        `  고른 구간 ${a.picks.length} (세션 ${sessions}) · 그 밖 ${a.more} · ${graded} · ${fix(a.ms, 1)}ms`,
+        `  고른 회차 ${a.picks.length} (세션 ${sessions}) · 그 밖 ${a.more} · ${graded} · ${fix(a.ms, 1)}ms`,
       );
       if (a.missed.length) say(`  놓친 정답: ${a.missed.join(' · ')}`);
       a.picks.slice(0, 5).forEach((p, j) => {
-        const when = p.span.startAt ? p.span.startAt.slice(5, 16).replace('T', ' ') : '시각 없음';
+        const when = p.turn.startAt ? p.turn.startAt.slice(5, 16).replace('T', ' ') : '시각 없음';
         const why = [
           ...p.why.targets,
           ...Object.entries(p.why.terms).map(([t, c]) => `${t} ${c}`),
         ].join(' · ');
         say(
-          `   ${j + 1}. ${when}  ${(p.span.ask ?? p.session.title).slice(0, 40)}  [${p.session.sourceId?.slice(0, 8) ?? p.session.key.slice(0, 20)}]  ${fix(p.score, 1)}  ${why}`,
+          `   ${j + 1}. ${when}  ${(p.turn.ask ?? p.session.title).slice(0, 40)}  [${p.session.sourceId?.slice(0, 8) ?? p.session.key.slice(0, 20)}]  ${fix(p.score, 1)}  ${why}`,
         );
       });
     });
@@ -132,11 +166,8 @@ export class SessionPlanSurveyCommand {
 
   static report(
     survey: PlanSurvey,
-    rows: {
-      gap: number;
-      answers: PlanAnswer[];
-      self: ReturnType<PlanSurvey['selfCheck']> | null;
-    }[],
+    answers: PlanAnswer[],
+    self: ReturnType<PlanSurvey['selfCheck']> | null,
     questions: PlanQuestion[],
     readMs: number,
   ) {
@@ -153,6 +184,9 @@ export class SessionPlanSurveyCommand {
       const v = xs.filter((x): x is number => x !== null);
       return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
     };
+    const states = SessionPlanSurveyCommand.states(survey);
+    const share: Partial<Record<TurnStateKind, number>> = {};
+    for (const x of states) share[x.state] = (share[x.state] ?? 0) + 1 / Math.max(1, states.length);
     return {
       readMs,
       sessions: {
@@ -162,29 +196,27 @@ export class SessionPlanSurveyCommand {
         noTargets:
           survey.sessions.filter((s) => s.targets.length === 0).length / Math.max(1, count),
       },
-      gaps: rows.map((r) => ({
-        gap: r.gap,
-        spans: survey.sessions.reduce((sum, s) => sum + (s.spans.get(r.gap)?.spans.length ?? 0), 0),
-        recall: mean(r.answers.map((a) => a.recall)),
-        precision: mean(r.answers.map((a) => a.precision)),
-        ms: mean(r.answers.map((a) => a.ms)),
-        self: r.self,
-        questions: r.answers.map((a, i) => ({
-          q: questions[i]?.text,
-          recall: a.recall,
-          precision: a.precision,
-          missed: a.missed,
-          more: a.more,
-          picks: a.picks.map((p) => ({
-            session: p.session.sourceId ?? p.session.key,
-            title: p.session.title,
-            ask: p.span.ask,
-            from: p.span.from,
-            to: p.span.to,
-            startAt: p.span.startAt,
-            score: Math.round(p.score * 100) / 100,
-            why: p.why,
-          })),
+      turns: { count: states.length, states: share },
+      recall: mean(answers.map((a) => a.recall)),
+      precision: mean(answers.map((a) => a.precision)),
+      ms: mean(answers.map((a) => a.ms)),
+      self,
+      questions: answers.map((a, i) => ({
+        q: questions[i]?.text,
+        recall: a.recall,
+        precision: a.precision,
+        missed: a.missed,
+        more: a.more,
+        picks: a.picks.map((p) => ({
+          session: p.session.sourceId ?? p.session.key,
+          title: p.session.title,
+          n: p.turn.n,
+          ask: p.turn.ask,
+          from: p.turn.from,
+          to: p.turn.to,
+          startAt: p.turn.startAt,
+          score: Math.round(p.score * 100) / 100,
+          why: p.why,
         })),
       })),
     };
@@ -218,4 +250,13 @@ const n = (value: number) => value.toLocaleString('en-US');
 const sec = (ms: number) => `${(ms / 1000).toFixed(1)}초`;
 const pct = (v: number) => `${Math.round(v * 100)}%`;
 const fix = (v: number | null, digits = 2) => (v === null ? '-' : v.toFixed(digits));
-const pad = (s: string, width: number) => s.padEnd(width);
+const clip = (s: string | null, max: number) =>
+  !s ? '-' : s.length <= max ? s : `${s.slice(0, max - 1)}…`;
+const STATE_ORDER: TurnStateKind[] = ['resolved', 'moved', 'continued', 'unresolved', 'open'];
+const STATE_NAME: Record<TurnStateKind, string> = {
+  resolved: '해결',
+  moved: '넘어감',
+  continued: '이어감',
+  unresolved: '미해결',
+  open: '미정',
+};

@@ -1,11 +1,19 @@
-import { TableRepository } from '../../platform';
-import { lines, rawChunks, sessions } from '../session.schema';
-import type { RawChunkRow, SessionRow, SessionTool } from '../session.tables';
+import type { Turn } from '@moida/transcript';
+import { BaseEntity, TableRepository } from '../../platform';
+import { lines, rawChunks, sessions, turnTargets } from '../session.schema';
+import type {
+  RawChunkRow,
+  SessionRow,
+  SessionTool,
+  TurnRow,
+  TurnTargetRow,
+} from '../session.tables';
 import { Session } from './session';
 import type { ParsedLine } from './session-parse.policy';
 
 // session.sessions ↔ Session (S1b). 딸린 표 셋은 세션 줄의 잠금 안에서 함께 쓴다:
 // 원본 조각(raw_chunks, 추가만) · 정리본 줄(lines, 자리 source_ref로 겹치지 않게) · 모르는 줄 종류의 셈(unknowns)
+// · 회차와 그 대상(turns · turn_targets, C1. 정리본처럼 다시 만드는 사본)
 export class SessionRepository extends TableRepository<SessionRow, Session> {
   protected readonly table = sessions;
   protected readonly noun = '세션';
@@ -107,10 +115,80 @@ export class SessionRepository extends TableRepository<SessionRow, Session> {
       );
   }
 
-  /** 다시 파싱: 정리본 줄 · 모르는 줄 셈을 비운다 (원본은 그대로) */
+  /** 다시 파싱: 정리본 줄 · 회차 · 모르는 줄 셈을 비운다 (원본은 그대로) */
   async clearParsed(sessionId: string): Promise<void> {
+    await this.sql`DELETE FROM session.turns WHERE session_id = ${sessionId}`;
     await this.sql`DELETE FROM session.lines WHERE session_id = ${sessionId}`;
     await this.sql`DELETE FROM session.unknowns WHERE session_id = ${sessionId}`;
+  }
+
+  /** 열린 마지막 회차 (대상 포함). 회차가 없으면 null */
+  async openTurn(sessionId: string): Promise<Turn | null> {
+    const [row] = await this.sql<TurnRow[]>`
+      SELECT * FROM session.turns WHERE session_id = ${sessionId} ORDER BY n DESC LIMIT 1`;
+    if (!row) return null;
+    const targets = await this.sql<TurnTargetRow[]>`
+      SELECT * FROM session.turn_targets WHERE turn_id = ${row.id} ORDER BY first_seq, kind, key, verb`;
+    return {
+      n: row.n,
+      from: row.seq_from,
+      to: row.seq_to,
+      startAt: row.start_at?.toISOString() ?? null,
+      endAt: row.end_at?.toISOString() ?? null,
+      ask: row.ask,
+      decision: row.decision,
+      errors: row.errors,
+      endedFailed: row.ended_failed,
+      interrupted: row.interrupted,
+      targets: targets.map((t) => ({
+        kind: t.kind,
+        key: t.key,
+        verb: t.verb,
+        weight: t.weight,
+        hits: t.hits,
+        failed: t.failed,
+        firstSeq: t.first_seq,
+      })),
+    };
+  }
+
+  /** 바뀐 회차를 넣거나 고친다. 회차의 대상은 통째로 바꾼다 (열린 회차는 모든 대상을 들고 온다) */
+  async saveTurns(sessionId: string, turns: readonly Turn[]): Promise<void> {
+    for (const turn of turns) {
+      const values = {
+        seq_from: turn.from,
+        seq_to: turn.to,
+        start_at: turn.startAt ? new Date(turn.startAt) : null,
+        end_at: turn.endAt ? new Date(turn.endAt) : null,
+        ask: turn.ask,
+        decision: turn.decision,
+        errors: turn.errors,
+        ended_failed: turn.endedFailed,
+        interrupted: turn.interrupted,
+      };
+      const [row] = await this.sql<{ id: string }[]>`
+        INSERT INTO session.turns ${this.sql({ id: BaseEntity.newId(), session_id: sessionId, n: turn.n, ...values } as never)}
+        ON CONFLICT (session_id, n) DO UPDATE SET ${this.sql(values as never)}
+        RETURNING id`;
+      if (!row) throw new Error('회차를 넣지 못했어요');
+      await this.sql`DELETE FROM session.turn_targets WHERE turn_id = ${row.id}`;
+      const targets = turn.targets.filter((t) => t.key.length <= 500);
+      for (let i = 0; i < targets.length; i += 500)
+        await this.insertRows(
+          turnTargets,
+          targets.slice(i, i + 500).map((t) => ({
+            turn_id: row.id,
+            session_id: sessionId,
+            kind: t.kind,
+            key: t.key,
+            verb: t.verb,
+            weight: Math.max(1, t.weight),
+            hits: t.hits,
+            failed: t.failed,
+            first_seq: t.firstSeq,
+          })),
+        );
+    }
   }
 
   async addUnknown(sessionId: string, unknown: Readonly<Record<string, number>>): Promise<void> {

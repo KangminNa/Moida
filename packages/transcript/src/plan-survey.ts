@@ -1,12 +1,12 @@
 import type { Line, SessionMeta, Tool } from './line';
 import { type PlanQuestion, PlanQuestionReader, type QuestionTarget } from './plan-question';
-import { type Span, SpanSplitter } from './spans';
 import { type Target, TargetExtractor } from './targets';
+import { type Turn, TurnSplitter } from './turns';
 
 // context 계획 C0 조사 (docs/세션.md 10장): ② 후보 찾기 → ③ 점수 · 상한을 메모리에서 돌려 기준값을 잰다.
 // 서버의 SQL(대상 색인 · pg_bigm grep · 기간)을 흉내 낸다. AI는 없다.
 //   점수 = 대상 일치 5 (질문 낱말이 대상 열쇠에 들면 3) + Σ log(1 + 낱말 나온 수) + 최근성 2·½^(일/14)
-//        + 같은 cwd 2 + 사람 말 있는 구간 1. 기간이 있으면 그 밖의 구간은 뺀다.
+//        + 같은 cwd 2 + 사람 말 있는 회차 1. 기간이 있으면 그 밖의 회차는 뺀다. 단위는 회차 (C1, 사람 말 하나 ~ 다음 사람 말 앞)
 
 export interface PlanSession {
   key: string;
@@ -16,12 +16,14 @@ export interface PlanSession {
   cwd: string | null;
   lines: string[];
   targets: Target[];
-  spans: Map<number, { spans: Span[]; spanOf: Int32Array }>;
+  turns: Turn[];
+  /** 줄마다 든 회차의 번호 (0부터) */
+  turnOf: Int32Array;
 }
 
 export interface Pick {
   session: PlanSession;
-  span: Span;
+  turn: Turn;
   score: number;
   /** 고른 까닭: 맞은 대상 · 낱말 수 */
   why: { targets: string[]; terms: Record<string, number> };
@@ -48,23 +50,16 @@ const DAY = 86_400_000;
 export class PlanSurvey {
   readonly sessions: PlanSession[] = [];
 
-  constructor(
-    private readonly gaps: readonly number[],
-    private readonly limits: PlanLimits = { top: 20, perSession: 3 },
-  ) {}
+  constructor(private readonly limits: PlanLimits = { top: 20, perSession: 3 }) {}
 
   add(key: string, tool: Tool, meta: SessionMeta, lines: readonly Line[]): void {
     const targets = TargetExtractor.from(lines, meta);
     const firstAsk = lines.find((l) => l.role === 'user' && l.kind === null)?.text ?? '';
-    const spans = new Map<number, { spans: Span[]; spanOf: Int32Array }>();
-    for (const gap of this.gaps) {
-      const list = new SpanSplitter(gap).split(lines, targets);
-      const spanOf = new Int32Array(lines.length);
-      list.forEach((s, i) => {
-        spanOf.fill(i, s.from - 1, s.to);
-      });
-      spans.set(gap, { spans: list, spanOf });
-    }
+    const turns = TurnSplitter.continue(null, lines, targets, 1);
+    const turnOf = new Int32Array(lines.length);
+    turns.forEach((t, i) => {
+      turnOf.fill(i, t.from - 1, t.to);
+    });
     this.sessions.push({
       key,
       tool,
@@ -73,14 +68,15 @@ export class PlanSurvey {
       cwd: meta.cwd,
       lines: lines.map((l) => l.text.toLowerCase()),
       targets,
-      spans,
+      turns,
+      turnOf,
     });
   }
 
-  ask(question: PlanQuestion, gap: number, now: number): PlanAnswer {
+  ask(question: PlanQuestion, now: number): PlanAnswer {
     const started = performance.now();
     const all: Pick[] = [];
-    for (const session of this.sessions) all.push(...this.score(session, question, gap, now));
+    for (const session of this.sessions) all.push(...this.score(session, question, now));
     all.sort((a, b) => b.score - a.score);
     const per = new Map<PlanSession, number>();
     const picks: Pick[] = [];
@@ -94,28 +90,26 @@ export class PlanSurvey {
     return { picks, more: all.length - picks.length, ms, ...PlanSurvey.grade(question, picks) };
   }
 
-  /** 한 세션의 구간마다 점수. 증거가 없는 구간은 후보가 아니다 (기간 질문은 기간 안이면 후보) */
-  private score(session: PlanSession, q: PlanQuestion, gap: number, now: number): Pick[] {
-    const cut = session.spans.get(gap);
-    if (!cut) return [];
-    const termHits = cut.spans.map(() => ({}) as Record<string, number>);
+  /** 한 세션의 회차마다 점수. 증거가 없는 회차는 후보가 아니다 (기간 질문은 기간 안이면 후보) */
+  private score(session: PlanSession, q: PlanQuestion, now: number): Pick[] {
+    const termHits = session.turns.map(() => ({}) as Record<string, number>);
     for (const term of q.terms) {
       const t = term.toLowerCase();
       session.lines.forEach((text, i) => {
         const n = PlanSurvey.count(text, t);
         if (!n) return;
-        const hits = termHits[cut.spanOf[i] ?? 0];
+        const hits = termHits[session.turnOf[i] ?? 0];
         if (hits) hits[term] = (hits[term] ?? 0) + n;
       });
     }
     const sameCwd = !!q.cwd && session.cwd === q.cwd;
     const out: Pick[] = [];
-    cut.spans.forEach((span, i) => {
-      const end = span.endAt ? Date.parse(span.endAt) : Number.NaN;
-      const start = span.startAt ? Date.parse(span.startAt) : end;
+    session.turns.forEach((turn, i) => {
+      const end = turn.endAt ? Date.parse(turn.endAt) : Number.NaN;
+      const start = turn.startAt ? Date.parse(turn.startAt) : end;
       if (q.window && (Number.isNaN(end) || end < q.window.since || start >= q.window.until))
         return;
-      const matched = PlanSurvey.matchTargets(span, q);
+      const matched = PlanSurvey.matchTargets(turn, q);
       const terms = termHits[i] ?? {};
       const termScore = Object.values(terms).reduce((s, n) => s + Math.log(1 + n), 0);
       if (!matched.score && !termScore && !q.window) return;
@@ -125,19 +119,21 @@ export class PlanSurvey {
         termScore +
         2 * 0.5 ** (age / 14) +
         (sameCwd ? 2 : 0) +
-        (span.asks > 0 ? 1 : 0) +
-        (q.window ? Math.log(1 + span.asks) : 0);
-      out.push({ session, span, score, why: { targets: matched.keys, terms } });
+        (turn.ask !== null ? 1 : 0);
+      out.push({ session, turn, score, why: { targets: matched.keys, terms } });
     });
     return out;
   }
 
-  /** 질문의 대상이 구간의 대상과 맞는가: 같은 열쇠 · 파일 끝 이름 · 호스트 5, 질문 낱말이 열쇠에 들면 3 */
-  static matchTargets(span: Span, q: PlanQuestion): { score: number; keys: string[] } {
+  /** 질문의 대상이 회차의 대상과 맞는가: 같은 열쇠 · 파일 끝 이름 · 호스트 5, 질문 낱말이 열쇠에 들면 3 */
+  static matchTargets(
+    turn: { targets: Turn['targets'] },
+    q: PlanQuestion,
+  ): { score: number; keys: string[] } {
     const keys = new Set<string>();
     let score = 0;
     for (const want of q.targets) {
-      const hit = span.targets.find((t) => PlanSurvey.same(t, want));
+      const hit = turn.targets.find((t) => PlanSurvey.same(t, want));
       if (hit) {
         score += 5;
         keys.add(`${hit.kind} ${hit.key}`);
@@ -146,7 +142,7 @@ export class PlanSurvey {
     for (const term of q.terms) {
       const t = term.toLowerCase();
       if (t.length < 4) continue;
-      const hit = span.targets.find((x) => x.kind !== 'command' && x.key.includes(t));
+      const hit = turn.targets.find((x) => x.kind !== 'command' && x.key.includes(t));
       if (hit && !keys.has(`${hit.kind} ${hit.key}`)) {
         score += 3;
         keys.add(`${hit.kind} ${hit.key}`);
@@ -155,7 +151,7 @@ export class PlanSurvey {
     return { score, keys: [...keys] };
   }
 
-  private static same(t: Target, want: QuestionTarget): boolean {
+  private static same(t: { kind: Target['kind']; key: string }, want: QuestionTarget): boolean {
     if (want.kind && want.kind !== t.kind) return false;
     const w = want.key.toLowerCase();
     const k = t.key.toLowerCase();
@@ -203,11 +199,7 @@ export class PlanSurvey {
    * 저절로 만든 질문: 세션 n개를 고루 골라 그 세션의 대상(명령 빼고 위 2개) · 첫 사람 말의 낱말로 묻고,
    * 그 세션이 위 5개 세션 안에 드는지 본다. 대상 색인과 낱말 찾기를 따로 잰다
    */
-  selfCheck(
-    n: number,
-    gap: number,
-    now: number,
-  ): { byTarget: number; byAsk: number; asked: number } {
+  selfCheck(n: number, now: number): { byTarget: number; byAsk: number; asked: number } {
     const pool = this.sessions.filter((s) => s.lines.length > 0);
     const step = Math.max(1, Math.floor(pool.length / Math.max(1, n)));
     let byTarget = 0;
@@ -218,10 +210,9 @@ export class PlanSurvey {
       if (!s) continue;
       asked++;
       const top = PlanSurvey.topTargets(s.targets, 2).map((t) => `${t.kind}:${t.key}`);
-      if (top.length && this.rankOf(s, { q: s.title, targets: top }, gap, now, true) < 5)
-        byTarget++;
+      if (top.length && this.rankOf(s, { q: s.title, targets: top }, now, true) < 5) byTarget++;
       const words = PlanQuestionReader.words(s.title).slice(0, 6);
-      if (words.length && this.rankOf(s, { q: words.join(' ') }, gap, now, false) < 5) byAsk++;
+      if (words.length && this.rankOf(s, { q: words.join(' ') }, now, false) < 5) byAsk++;
     }
     return { byTarget: asked ? byTarget / asked : 0, byAsk: asked ? byAsk / asked : 0, asked };
   }
@@ -229,7 +220,6 @@ export class PlanSurvey {
   private rankOf(
     s: PlanSession,
     input: { q: string; targets?: string[] },
-    gap: number,
     now: number,
     targetsOnly: boolean,
   ): number {
@@ -237,8 +227,7 @@ export class PlanSurvey {
     if (targetsOnly) q.terms = [];
     q.window = null;
     const order: PlanSession[] = [];
-    for (const p of this.ask(q, gap, now).picks)
-      if (!order.includes(p.session)) order.push(p.session);
+    for (const p of this.ask(q, now).picks) if (!order.includes(p.session)) order.push(p.session);
     const at = order.indexOf(s);
     return at < 0 ? Number.POSITIVE_INFINITY : at;
   }

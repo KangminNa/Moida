@@ -17,7 +17,7 @@ export const LIMIT = {
 
 // Claude Code가 사람 말 칸에 끼워 넣는 글. 사람이 쓴 말이 아니다 (claude-mem · codeg가 지우는 목록과 같다)
 const INJECTED =
-  /<(system-reminder|command-name|command-message|command-args|local-command-stdout|local-command-stderr|local-command-caveat|task-notification|user-prompt-submit-hook)\b[^>]*>[\s\S]*?<\/\1>/g;
+  /<(system-reminder|command-name|command-message|command-args|local-command-stdout|local-command-stderr|local-command-caveat|task-notification|user-prompt-submit-hook|fork-boilerplate)\b[^>]*>[\s\S]*?<\/\1>/g;
 
 // Codex가 사람 말로 넣는 지시문 · 환경 메시지. 이것으로 시작하면 줄 전체가 사람 말이 아니다
 const CODEX_INJECTED = [
@@ -31,7 +31,11 @@ const CODEX_INJECTED = [
 
 export const TextShape = {
   stripInjected(text: string): string {
-    return text.replace(INJECTED, '').trim();
+    // 하위 에이전트(포크)의 틀 글 뒤 "Your directive:"는 떼고 지시만 남긴다
+    return text
+      .replace(INJECTED, '')
+      .trim()
+      .replace(/^Your directive:\s*/, '');
   },
 
   isCodexInjected(text: string): boolean {

@@ -180,7 +180,9 @@ export class CodexReader extends Reader {
     }
     if (kind === 'function_call' || kind === 'custom_tool_call') {
       const input = kind === 'function_call' ? CodexReader.json(p.arguments) : p.input;
-      this.call(p, str(p.name) ?? 'tool', TextShape.target(input), at);
+      const name = str(p.name) ?? 'tool';
+      const files = name === 'apply_patch' ? CodexReader.patchFiles(input) : [];
+      this.call(p, name, files.length > 0 ? files.join(' ') : TextShape.target(input), at);
       return;
     }
     if (kind === 'local_shell_call') {
@@ -230,7 +232,19 @@ export class CodexReader extends Reader {
       const head = TextShape.firstLine(text, 120);
       const what = `${call.name} 실패${head ? `: ${head}` : ''}`;
       this.signal('tool_error', what, at, `${id}:error`, call.name);
-    }
+    } else if (call.name === 'apply_patch' && call.target && !call.target.startsWith('***'))
+      call.target.split(' ').forEach((file, i) => {
+        this.signal('files_changed', `apply_patch ${file}`, at, `${id}:file:${i}`, call.name);
+      });
+  }
+
+  /** apply_patch 입력의 파일 (`*** Update File: <경로>` · Add · Delete), 차례대로 한 번씩 */
+  static patchFiles(input: unknown): string[] {
+    const text = typeof input === 'string' ? input : (str(rec(input)?.input) ?? '');
+    const files: string[] = [];
+    for (const m of text.matchAll(/^\*\*\* (?:Update|Add|Delete) File: (\S+)\s*$/gm))
+      if (m[1] && !files.includes(m[1])) files.push(m[1]);
+    return files.slice(0, 20);
   }
 
   private static json(text: unknown): unknown {

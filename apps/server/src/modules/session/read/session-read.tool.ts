@@ -1,9 +1,21 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
-import { LINE_ROLE, SESSION_ORIGIN, SESSION_TOOL } from '../session.tables';
-import { SessionFindInput, SessionOutlineInput, SessionReadInput } from './session-read.input';
+import { LINE_ROLE, SESSION_ORIGIN, SESSION_TOOL, TURN_TARGET_VERB } from '../session.tables';
+import {
+  SessionFindInput,
+  SessionOutlineInput,
+  SessionReadInput,
+  SessionTarget,
+  SessionTrailInput,
+} from './session-read.input';
 import { SessionReadQuery } from './session-read.query';
-import type { SessionFindView, SessionLinesView, SessionOutlineView } from './session-read.view';
+import type {
+  SessionFindView,
+  SessionLinesView,
+  SessionOutlineView,
+  SessionTrailView,
+} from './session-read.view';
+import { SessionTurnQuery } from './session-turn.query';
 
 // 당겨 읽기 MCP 도구 (S1c). 설명 · 칸 설명은 session.tools.ko.json에. 읽기만.
 // Moda(작업 토큰)와 memory 권한을 켠 기기(내 AI 도구, B1)가 부른다
@@ -17,6 +29,7 @@ export class SessionFindTool extends BaseTool {
   readonly inputSchema = {
     properties: {
       query: { type: 'string', minLength: 1, maxLength: SessionFindInput.QUERY_MAX },
+      target: { type: 'string', minLength: 3, maxLength: SessionTarget.MAX + 20 },
       tool: { type: 'string', enum: [...SESSION_TOOL] },
       origin: { type: 'string', enum: [...SESSION_ORIGIN] },
       signal: {
@@ -91,5 +104,30 @@ export class SessionReadTool extends BaseTool {
 
   handle(actor: Actor, raw: unknown): Promise<SessionLinesView> {
     return this.query.read(actor, SessionReadInput.fromTool(raw));
+  }
+}
+
+/** session_trail: 대상 하나(사이트 · 저장소 · 파일 · 명령 · PR · 앱)의 이력, 세션을 가로질러 회차마다 (C1) */
+@Injectable()
+export class SessionTrailTool extends BaseTool {
+  readonly name = 'session_trail';
+  readonly scope = Actor.MEMORY;
+  readonly readOnly = true;
+  readonly inputSchema = {
+    properties: {
+      target: { type: 'string', minLength: 3, maxLength: SessionTarget.MAX + 20 },
+      verb: { type: 'string', enum: [...TURN_TARGET_VERB] },
+      since: { type: 'string', format: 'date-time' },
+      limit: { type: 'integer', minimum: 1, maximum: SessionTrailInput.LIMIT_MAX },
+    },
+    required: ['target'],
+  };
+
+  constructor(private readonly query: SessionTurnQuery) {
+    super();
+  }
+
+  handle(actor: Actor, raw: unknown): Promise<SessionTrailView> {
+    return this.query.trail(actor, SessionTrailInput.fromTool(raw));
   }
 }

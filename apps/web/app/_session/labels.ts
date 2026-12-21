@@ -52,3 +52,25 @@ export const PARENT_KIND: Record<string, string> = {
   fork: '갈래',
   clear: '이어서',
 };
+
+/** 회차의 판정 (C1, 서버 TurnState): 다음 질문으로 정한 추정 */
+export const TURN_STATE: Record<string, string> = {
+  resolved: '해결',
+  unresolved: '미해결',
+  continued: '이어감',
+  moved: '넘어감',
+  open: '진행 중',
+};
+
+/** 대상에 한 일 */
+export const TARGET_VERB: Record<string, string> = {
+  read: '읽음',
+  write: '씀',
+  run: '돌림',
+  fetch: '가져옴',
+  call: '부름',
+  say: '말함',
+};
+
+/** 찾기 칸의 글이 대상("file:a.ts")인가: 그러면 target으로 찾는다 */
+export const TARGET_QUERY = /^(site|repo|file|command|pr|app):\S/;

@@ -73,6 +73,43 @@ export interface SessionRow {
 }
 export type SessionNew = Partial<SessionRow> & Pick<SessionRow, 'id' | 'space_id' | 'device_id' | 'tool' | 'file_key' | 'parse_rev'>;
 
+/** session.turn_targets.kind (값 목록 CHECK) */
+export const TURN_TARGET_KIND = ['site', 'repo', 'file', 'command', 'pr', 'app'] as const;
+export type TurnTargetKind = (typeof TURN_TARGET_KIND)[number];
+/** session.turn_targets.verb (값 목록 CHECK) */
+export const TURN_TARGET_VERB = ['read', 'write', 'run', 'fetch', 'call', 'say'] as const;
+export type TurnTargetVerb = (typeof TURN_TARGET_VERB)[number];
+/** session.turn_targets */
+export interface TurnTargetRow {
+  turn_id: string;
+  session_id: string;
+  kind: TurnTargetKind;
+  key: string;
+  verb: TurnTargetVerb;
+  weight: number;
+  hits: number;
+  failed: number;
+  first_seq: number;
+}
+export type TurnTargetNew = Partial<TurnTargetRow> & Pick<TurnTargetRow, 'turn_id' | 'session_id' | 'kind' | 'key' | 'verb' | 'weight' | 'hits' | 'first_seq'>;
+
+/** session.turns */
+export interface TurnRow {
+  id: string;
+  session_id: string;
+  n: number;
+  seq_from: number;
+  seq_to: number;
+  start_at: Date | null;
+  end_at: Date | null;
+  ask: string | null;
+  decision: string | null;
+  errors: number;
+  ended_failed: boolean;
+  interrupted: boolean;
+}
+export type TurnNew = Partial<TurnRow> & Pick<TurnRow, 'id' | 'session_id' | 'n' | 'seq_from' | 'seq_to'>;
+
 /** session.unknowns */
 export interface UnknownRow {
   session_id: string;

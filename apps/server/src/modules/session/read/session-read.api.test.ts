@@ -259,6 +259,86 @@ describe('Moda 세션 · 당겨 읽기', () => {
     assert.equal(chat.ok, false, 'memory는 대화를 읽지 못한다');
   });
 
+  test('회차 · 대상: outline의 turns, find target, session_trail (C1)', async () => {
+    const sid = randomUUID();
+    const rec = (uuid: string, type: 'user' | 'assistant', content: unknown) =>
+      JSON.stringify({
+        sessionId: sid,
+        cwd: '/srv/moda',
+        type,
+        uuid,
+        timestamp: '2026-12-17T00:00:01Z',
+        message: { role: type, content },
+      });
+    const data = [
+      rec('t1', 'user', 'judge.ts의 판정을 고쳐 줘'),
+      rec('t2', 'assistant', [
+        {
+          type: 'tool_use',
+          id: 'w1',
+          name: 'Edit',
+          input: { file_path: '/srv/moda/src/judge.ts' },
+        },
+      ]),
+      rec('t3', 'user', [{ type: 'tool_result', tool_use_id: 'w1', content: '고쳤어요' }]),
+      rec('t4', 'assistant', [{ type: 'text', text: '판정을 고쳤어요' }]),
+      rec('t5', 'user', '진행'),
+    ]
+      .map((l) => `${l}\n`)
+      .join('');
+    const pushed = await tool(pusher, 'session_push', chunk(`${randomUUID()}.jsonl`, data));
+    assert.equal(pushed.ok, true, pushed.body.text);
+    const id = String(pushed.body.sessionId);
+    const reader = await device('C1 지난 세션 읽기', ['memory']);
+
+    const outline = await tool(reader, 'session_outline', { session_id: id });
+    assert.equal(outline.ok, true, outline.body.text);
+    const turns = outline.body.turns as Json[];
+    assert.deepEqual(
+      turns.map((t) => [t.n, t.ask, t.state, t.why]),
+      [
+        [1, 'judge.ts의 판정을 고쳐 줘', 'resolved', '다음 말이 승인'],
+        [2, '진행', 'open', '마지막 회차'],
+      ],
+    );
+    assert.deepEqual(turns[0]?.targets, [
+      { kind: 'file', key: 'src/judge.ts', verbs: ['write'], failed: 0 },
+    ]);
+    assert.deepEqual([turns[0]?.from, turns[0]?.to, turns[0]?.decision], [1, 3, '판정을 고쳤어요']);
+
+    const found = await tool(reader, 'session_find', { target: 'file:judge.ts' });
+    assert.equal(found.ok, true, found.body.text);
+    const hit = (found.body.sessions as Json[]).find((x) => x.id === id);
+    assert.deepEqual(
+      hit?.turns.map((t: Json) => [t.n, t.ask]),
+      [[1, 'judge.ts의 판정을 고쳐 줘']],
+    );
+    const none = await tool(reader, 'session_find', { target: 'file:없는파일.ts' });
+    assert.equal((none.body.sessions as Json[]).length, 0);
+    const bad = await tool(reader, 'session_find', { target: 'judge.ts' });
+    assert.equal(bad.ok, false);
+
+    const trail = await tool(reader, 'session_trail', { target: 'file:src/judge.ts' });
+    assert.equal(trail.ok, true, trail.body.text);
+    assert.equal(trail.body.target, 'file:src/judge.ts');
+    const [event] = trail.body.events as Json[];
+    assert.deepEqual(
+      [event?.sessionId, event?.n, event?.verbs, event?.failed, event?.state],
+      [id, 1, ['write'], false, 'resolved'],
+    );
+    const reads = await tool(reader, 'session_trail', { target: 'file:judge.ts', verb: 'read' });
+    assert.equal((reads.body.events as Json[]).length, 0);
+
+    const web = ok(await api.get('/api/sessions/trail?target=file%3Ajudge.ts', owner));
+    assert.equal((web.events as Json[])[0]?.sessionId, id);
+    assert.equal((await api.get('/api/sessions/trail?target=judge.ts', owner)).status, 400);
+    const list = ok(await api.get('/api/sessions?target=file%3Ajudge.ts', owner));
+    assert.deepEqual(
+      (list.sessions as Json[]).map((x) => x.id),
+      [id],
+    );
+  });
+
   test('규칙 카드 · 이어 읽기: 마지막 compact 요약과 그 뒤 (S1d)', async () => {
     const id = randomUUID();
     const compact = JSON.stringify({

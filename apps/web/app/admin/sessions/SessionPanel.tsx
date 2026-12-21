@@ -6,6 +6,7 @@ import { ago } from '../../_lib/time-ago';
 import { LINE_ROLE, PARENT_KIND, SIGNAL_KIND, sessionSource } from '../../_session/labels';
 import { useSessionLines, useSessionOutline } from '../../_session/live';
 import type { SessionItem, SessionOutline } from '../../_session/types';
+import { SessionTurns } from './SessionTurns';
 
 // 세션 하나 (S1f): 규칙 카드 · 부모와 하위 세션 · 목차 · 줄 200개씩. 처음 열면 이어 읽을 자리(마지막 compact 요약)부터.
 // 정리본 줄만 보인다 (비밀값은 넣을 때 지웠다). 원본 내려받기 · 지우기는 없다
@@ -33,10 +34,11 @@ export function SessionPanel({ id }: { id: string }) {
         <h1>{head.title ?? head.card.firstAsk ?? '제목 없음'}</h1>
       </header>
       <SessionCard session={head} subs={outline.data.children} />
+      <SessionTurns sessionId={id} turns={outline.data.turns} onRead={setFrom} />
       {outline.data.marks.length > 0 && (
         <details className="session-marks">
           <summary>
-            목차 {outline.data.marks.length}
+            줄 목차 {outline.data.marks.length}
             {outline.data.more && '+'}
           </summary>
           <ul className="list">

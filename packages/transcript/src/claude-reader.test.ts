@@ -212,3 +212,19 @@ test('결과 없이 끝난 도구 호출도 파일 끝에서 줄이 된다. 긴 
   assert.match(lines[0]?.text ?? '', /자 줄임/);
   assert.equal(lines[1]?.text, 'Bash sleep 100');
 });
+
+test('하위 에이전트(포크)의 틀 글은 떼고 지시만 말과 제목으로', () => {
+  const { reader, lines } = read([
+    user('1', [
+      {
+        type: 'text',
+        text: '<fork-boilerplate>\nYou are a worker fork.\n</fork-boilerplate>\n\nYour directive: 웹 몫만 고쳐라',
+      },
+    ]),
+  ]);
+  assert.deepEqual(
+    lines.map((l) => l.text),
+    ['웹 몫만 고쳐라'],
+  );
+  assert.equal(reader.session.title, '웹 몫만 고쳐라');
+});

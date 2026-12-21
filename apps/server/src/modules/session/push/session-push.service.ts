@@ -19,6 +19,7 @@ import { SessionPushView } from './session.view';
 import { SessionParsePolicy } from './session-parse.policy';
 import type { SessionPushInput } from './session-push.input';
 import { SessionRaw } from './session-raw';
+import { SessionTurnPolicy } from './session-turn.policy';
 
 // 세션 받기 (S1b, docs/세션.md 4장): 기기가 세션 파일의 원본을 바이트 자리로 이어 올린다.
 // 트랜잭션 밖에서 원본 조각을 줄이고 잠가 파일 저장소에 두고, 트랜잭션 안에서 세션 줄을 잠근 채
@@ -94,6 +95,14 @@ export class SessionPushService extends BaseService {
           text: this.sensitive.scrub(SessionPushService.SECTION, line.text)[0],
         }));
         await repo.addLines(session.id, session.lineCount, clean);
+        // 파서 상태가 세션 정보를 들고 이어 와 meta.cwd는 앞 조각의 것도 담는다
+        const turns = SessionTurnPolicy.next(
+          await repo.openTurn(session.id),
+          clean,
+          parsed.meta.cwd,
+          session.lineCount + 1,
+        );
+        await repo.saveTurns(session.id, turns);
         await repo.addUnknown(session.id, parsed.unknown);
         session.advance(input.toByte, clean.length, parsed.state, parsed.meta, now);
         if (parsed.meta.parent)

@@ -1,7 +1,12 @@
 import { Injectable } from '@nestjs/common';
 import type { BaseTool, ToolTextBody } from '../platform';
 import { SessionPushTool } from './push/session-push.tool';
-import { SessionFindTool, SessionOutlineTool, SessionReadTool } from './read/session-read.tool';
+import {
+  SessionFindTool,
+  SessionOutlineTool,
+  SessionReadTool,
+  SessionTrailTool,
+} from './read/session-read.tool';
 import texts from './session.tools.ko.json';
 
 // session이 여는 MCP 도구 목록 (S1b 넣기, S1c 당겨 읽기). 새 도구는 여기에만 더한다 (mcp 모듈은 모으기만 한다)
@@ -13,6 +18,7 @@ export class SessionTools {
     SessionFindTool,
     SessionOutlineTool,
     SessionReadTool,
+    SessionTrailTool,
   ];
 
   readonly tools: readonly BaseTool[];
@@ -24,7 +30,8 @@ export class SessionTools {
     find: SessionFindTool,
     outline: SessionOutlineTool,
     read: SessionReadTool,
+    trail: SessionTrailTool,
   ) {
-    this.tools = [push, find, outline, read];
+    this.tools = [push, find, outline, read, trail];
   }
 }
