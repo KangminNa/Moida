@@ -1,6 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { accessSync, constants } from 'node:fs';
-import { delimiter, join } from 'node:path';
+import { CliCommand } from './cli-command';
 import { EngineAdapters } from './engine-adapter';
 import type { RunnerConfig } from './runner-config';
 import { SigninTerminal } from './signin-terminal';
@@ -40,7 +39,7 @@ export class RunnerAbility {
     config: RunnerConfig,
     env: Readonly<Record<string, string | undefined>> = process.env,
   ): RunnerAbility {
-    const has = (bin: string) => RunnerAbility.installed(bin, env.PATH ?? '');
+    const has = (bin: string) => CliCommand.find(bin, env) !== null;
     // 러너가 아는 엔진 가운데 설치된 것 (엔진 목록의 순서)
     const clis = EngineAdapters.list().filter((engine) => has(config.binOf(engine)));
     const names = clis.map((engine) => engine.name);
@@ -66,9 +65,12 @@ export class RunnerAbility {
 
   /** CLI의 버전 (--version의 첫 줄). 실행하지 못하면 null */
   static versionOf(bin: string, env: Readonly<Record<string, string | undefined>>): string | null {
+    const cli = CliCommand.find(bin, env);
+    if (cli === null) return null;
     try {
-      const out = execFileSync(bin, ['--version'], {
-        env: { PATH: env.PATH ?? '', HOME: env.HOME ?? '' },
+      const out = execFileSync(cli.bin, cli.args(['--version']), {
+        env: { ...CliCommand.systemEnv(env), PATH: cli.pathFor(env.PATH), HOME: env.HOME ?? '' },
+        windowsHide: true,
         stdio: ['ignore', 'pipe', 'ignore'],
         timeout: RunnerAbility.VERSION_MS,
       });
@@ -113,22 +115,9 @@ export class RunnerAbility {
     return this.slot !== null;
   }
 
-  /** 실행할 수 있는 파일인가. 경로가 없으면 PATH에서 찾는다 */
+  /** 실행할 수 있는 파일인가. 경로가 없으면 PATH에서 찾는다 (Windows는 .exe · npm .cmd 심) */
   static installed(bin: string, path: string): boolean {
-    const candidates = bin.includes('/')
-      ? [bin]
-      : path
-          .split(delimiter)
-          .filter(Boolean)
-          .map((dir) => join(dir, bin));
-    return candidates.some((file) => {
-      try {
-        accessSync(file, constants.X_OK);
-        return true;
-      } catch {
-        return false;
-      }
-    });
+    return CliCommand.find(bin, { PATH: path }) !== null;
   }
 
   /** 러너 로그의 한 줄 */

@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { AiLogin } from './ai-login';
 import { ClaudeCli } from './claude-cli';
+import { CliCommand } from './cli-command';
 
 // claude -p 한 번 (도구 없음 · 세션 남기지 않음). 서버 러너가 서버 대신 짧게 생각할 때 쓴다:
 // 허브의 빠른 모델(T2, hub-l2) · 명령 책 정리(T8b, hub-command-tidy). 지시문은 moida-runner의 틀, 물음은 표준 입력으로.
@@ -21,7 +22,10 @@ export class ClaudeOnce {
   }
 
   think(system: string, ask: string, login: AiLogin, stop: AbortSignal): Promise<string> {
-    const env: Record<string, string> = { ...ClaudeCli.HEADLESS_ENV };
+    const env: Record<string, string> = {
+      ...CliCommand.systemEnv(process.env),
+      ...ClaudeCli.HEADLESS_ENV,
+    };
     for (const name of ClaudeCli.PASSED_ENV) {
       const value = process.env[name];
       if (value !== undefined) env[name] = value;
@@ -42,9 +46,11 @@ export class ClaudeOnce {
       'text',
     ];
     return new Promise((resolve, reject) => {
-      const child = spawn(this.bin, args, {
+      const cli = CliCommand.find(this.bin);
+      const child = spawn(cli?.bin ?? this.bin, cli ? cli.args(args) : args, {
         cwd: this.home,
-        env,
+        env: cli ? { ...env, PATH: cli.pathFor(env.PATH) } : env,
+        windowsHide: true,
         stdio: ['pipe', 'pipe', 'ignore'],
       });
       let out = '';

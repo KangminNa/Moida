@@ -3,6 +3,7 @@ import type { AiStream, AiTool } from './ai-tool';
 import { BrowserMcp } from './browser-mcp';
 import { ClaudeSignin } from './claude-signin';
 import { ClaudeStream } from './claude-stream';
+import { CliCommand } from './cli-command';
 import { CliRuntime } from './cli-runtime';
 import { DevtoolsMcp } from './devtools-mcp';
 import type { EngineAdapter } from './engine-adapter';
@@ -287,6 +288,7 @@ export class ClaudeCli implements AiTool {
       return value === undefined ? [] : [[name, value] as const];
     });
     return {
+      ...CliCommand.systemEnv(parent),
       ...Object.fromEntries(passed),
       ...ClaudeCli.HEADLESS_ENV,
       HOME: workspace.homeDir,

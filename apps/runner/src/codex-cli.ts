@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { AiProcess } from './ai-process';
 import type { AiStream, AiTool } from './ai-tool';
 import { BrowserMcp } from './browser-mcp';
+import { CliCommand } from './cli-command';
 import { CliRuntime } from './cli-runtime';
 import { CodexSignin } from './codex-signin';
 import { CodexStream } from './codex-stream';
@@ -248,6 +249,7 @@ export class CodexCli implements AiTool {
       return value === undefined ? [] : [[name, value] as const];
     });
     return {
+      ...CliCommand.systemEnv(parent),
       ...Object.fromEntries(passed),
       HOME: workspace.homeDir,
       ...(workspace.tmpDir === null ? {} : { TMPDIR: workspace.tmpDir }),

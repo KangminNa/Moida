@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createInterface } from 'node:readline';
 import type { AgentUser } from './agent-user';
+import { CliCommand } from './cli-command';
 
 /** AI CLI가 끝난 모습 */
 export class ChildExit {
@@ -10,6 +11,14 @@ export class ChildExit {
     /** 실행 자체를 못 함 (파일이 없음 등) */
     readonly spawnError: string | null,
   ) {}
+
+  /** 실행하지 못한 까닭. ENOENT는 이 컴퓨터에서 CLI를 찾지 못한 것 (깔지 않았거나, 깐 뒤 앱을 다시 켜지 않음) */
+  static spawnFailure(error: string, bin: string): string {
+    const why = error.includes('ENOENT')
+      ? `이 컴퓨터에서 ${bin}을 찾지 못했어요. 설치한 뒤 Moida 앱을 다시 켜 주세요 (${error})`
+      : error;
+    return `AI CLI를 실행하지 못했어요: ${why}`;
+  }
 }
 
 // AI CLI 프로세스 하나. 터미널의 Ctrl-C가 곧바로 닿지 않고 손자까지 함께 끝낼 수 있게 자기 프로세스 그룹에서 띄운다.
@@ -19,6 +28,7 @@ export class AiProcess {
   /** 끝난 뒤 손자가 출력을 쥐고 있어도 이만큼만 기다린다 */
   private static readonly DRAIN_MS = 2_000;
   private static readonly STDERR_MAX = 2_000;
+  private static readonly WINDOWS = process.platform === 'win32';
 
   /** 끝나고 출력을 다 읽은 뒤 풀린다 */
   readonly exited: Promise<ChildExit>;
@@ -36,11 +46,19 @@ export class AiProcess {
     user: AgentUser | null = null,
   ) {
     // agent로 띄울 때는 /에서 사용자를 바꾼 뒤 agent가 cwd로 옮긴다 (AgentUser.launch: 러너는 agent의 폴더에 들어가지 못한다)
-    const run = user ? user.launch(bin, args, cwd) : { bin, args: [...args], options: { cwd } };
+    // 내 사용자로 띄울 때는 이름을 실제 명령으로 바꾼다 (Windows의 .cmd 심, GUI 앱의 짧은 PATH. CliCommand)
+    const cli = user ? null : CliCommand.find(bin, { ...process.env, ...env });
+    const run = user
+      ? user.launch(bin, args, cwd)
+      : cli
+        ? { bin: cli.bin, args: cli.args(args), options: { cwd } }
+        : { bin, args: [...args], options: { cwd } };
     const child = spawn(run.bin, run.args, {
       ...run.options,
-      env,
-      detached: true,
+      env: cli ? { ...env, PATH: cli.pathFor(env.PATH) } : env,
+      // Windows에는 프로세스 그룹이 없다: 따로 떼면 콘솔 창만 생긴다. 끝낼 때는 taskkill /T로 나무째
+      detached: !AiProcess.WINDOWS,
+      windowsHide: true,
       stdio: ['pipe', 'pipe', 'pipe'],
     });
     this.pid = child.pid;
@@ -88,6 +106,13 @@ export class AiProcess {
   /** 이미 끝났으면 조용히 넘어간다 */
   private signal(name: NodeJS.Signals): void {
     if (this.pid === undefined) return;
+    if (AiProcess.WINDOWS) {
+      spawn('taskkill', ['/pid', String(this.pid), '/T', '/F'], {
+        stdio: 'ignore',
+        windowsHide: true,
+      }).on('error', () => {});
+      return;
+    }
     try {
       process.kill(-this.pid, name);
     } catch {

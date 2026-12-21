@@ -1,5 +1,5 @@
 import type { AiLogin } from './ai-login';
-import type { AiProcess, ChildExit } from './ai-process';
+import { type AiProcess, ChildExit } from './ai-process';
 import type { AiStream, AiTool } from './ai-tool';
 import { Backoff, pause } from './backoff';
 import { CredentialWriteBack } from './credential-write-back';
@@ -202,7 +202,7 @@ export class JobRun {
     const exit = await child.exited;
     this.reporter.finishStream(stream);
     if (exit.spawnError !== null) {
-      await this.conclude(RunEnding.release(`AI CLI를 실행하지 못했어요: ${exit.spawnError}`));
+      await this.conclude(RunEnding.release(ChildExit.spawnFailure(exit.spawnError, tool.bin)));
       throw new CliUnavailable(`AI CLI를 실행하지 못했어요 (${tool.bin})`);
     }
     await this.credentials.write(tool, place, (send) => this.persist(send));
