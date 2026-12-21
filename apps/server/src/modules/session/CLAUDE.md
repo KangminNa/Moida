@@ -6,7 +6,7 @@
 러너가 넣는 Moda 세션과 당겨 읽기 도구는 S1c(2026-12-16), 규칙 카드 · 이어 읽기는 S1d(같은 날, AI 요약은 만들지 않는다), CLI 옮기기 `moida session push` · Codex 제목은 S1e, 주인의 화면 API · 백업 zip · 원본 다시 잠그기는 S1f.
 
 ## 소유 데이터
-스키마 `session`: sessions, raw_chunks(추가만, 서버 키 교체의 `blob_hash`만 바꿀 수 있다), lines(원본에서 다시 만드는 사본), unknowns, turns · turn_targets(회차 · 대상, C1: 줄에서 다시 만드는 사본, 백업 zip에 없음), plans · uses(계획 · 본 구간, C2: 추가만, 백업 zip에 없음)
+스키마 `session`: sessions, raw_chunks(추가만, 서버 키 교체의 `blob_hash`만 바꿀 수 있다), lines(원본에서 다시 만드는 사본), unknowns, turns · turn_targets(회차 · 대상, C1: 줄에서 다시 만드는 사본, 백업 zip에 없음), plans · uses(계획 · 본 구간, C2: 추가만, 백업 zip에 없음). `turns.terms`(회차 사람 말의 낱말, C3a, `PARSE_REV` 3)
 
 ## 데이터 묶음
 - 받기 (`push/`): `Session`(엔티티, 파일 하나 = 세션 하나) · `SessionPushService` · MCP `session_push`(`Actor.SESSIONS` 기기, 또는 `Actor.RUN` 러너 + `task_id`).
@@ -25,7 +25,10 @@
   - 규칙 카드(S1d): `cardOf`가 첫 · 마지막 사람 말, 마지막 compact 요약의 앞, 바꾼 파일, `resumeSeq`(마지막 compact 요약 줄)를 줄에서 바로 뽑는다(색인 `lines_marks`). `session_read`의 `from: "resume"`은 그 자리부터
 - 계획 · 관계 (`plan/`, C2 2026-12-21): `SessionPlanQuery.plan`이 대상(`turn_targets`) · 낱말(줄 LIKE) · 기간으로 후보 400개를 모아 `PlanScore`(`@moida/transcript`)로 위 20개 · 세션마다 3개를 고르고 묶음 글(`SessionPlanView.text`, 3000자)을 만든다. MCP `session_plan` · `session_related`, API `GET api/sessions/:id/related` · `uses`(`SessionPlanController`를 `SessionReadController` 앞에 둔다: `uses`가 `:id`에 잡히지 않게). 권한은 `session_find`와 같다
   - 기록: 작업 토큰(`AgentActor`)일 때만 `SessionPlanService`가 짧은 트랜잭션에서 `session.plans` · `uses`(via prompt)를 넣는다. 대화는 task의 `TaskQuery.chatOfRun`. `session_read`도 같은 서비스를 거쳐 읽은 구간을 `uses`(via read)로 남긴다. 주인의 화면 읽기는 남기지 않는다
-  - 관계(`SessionLinkQuery.relatedOf`): 같은 대화에서 함께 읽힌 세션(대화마다 2) + 드문 대상 공유(df ≤ 50, 무게 × IDF). 표에 두지 않고 읽을 때 셈한다. `session_outline`의 `related`(위 5개)
+  - 간선(C3a, `SessionEdgeQuery`): `bySession`이 부모·자식 · 같은 대화 · 함께 읽힘(대화마다 2) · 드문 대상 공유(df ≤ 50, 무게 × IDF) · 비슷한 질문(`turns.terms`의 드문 낱말 둘 이상, `PlanSpread.rareWord`)을 세션 사이로, `around`가 씨앗 회차에서 나가는 간선과 나중에 고침(같은 드문 file · repo · PR을 더 늦게 쓴 회차)을 준다. 무게 · 퍼짐 식은 `PlanSpread`(`@moida/transcript`). 표에 두지 않고 읽을 때 셈한다
+  - 넓히기(`SessionPlanQuery.widen`): 위 60개 씨앗에서 한 걸음 퍼져 닿은 회차를 더하고(`via` spread · `link`), 나중에 고친 회차가 있는 씨앗은 −2와 `stale_by`
+  - 묶기(C3b, `SessionPackQuery.pack`): `PlanPack`(`@moida/transcript`)이 칸(now · decided · similar · ref)과 단계(raw · summary · card)를 정해 `for`(chat · code · browser) · `budget`의 글자 예산 안에 묶음 글을 만든다. 원문 발췌는 위 8회차의 줄(사람 말 · 마지막 답 · `files_changed`)에서. 묶음에 든 회차(level 있음)만 `uses`(via prompt)로 남긴다(`SessionPlan.promptUses`)
+  - 관계(`SessionLinkQuery.relatedOf`): 같은 간선의 세션 쪽 합. 까닭 `parent` · `chat` · `read` · 대상 열쇠 · `ask:…`. `session_outline`의 `related`(위 5개)
 - 다시 파싱 (`SessionReparseService`): 시작할 때 `parse_rev < SessionParsePolicy.REV`인 세션을 원본에서 다시 만든다. 원본 열기는 트랜잭션 밖, 갈아 끼우기는 잠근 뒤 `raw_bytes`가 그대로일 때만
 - 백업 zip (`archive/`, S1f): `SessionArchiveQuery`가 `session/sessions.json`(`space_id` · `parse_state` 빼고)과 `session/raw/<id>.jsonl`(조각을 차례로 열어 잠그지 않은 바이트, 크기 `raw_bytes`)을 낸다. `SessionRestore`(`ArchiveTableSet`)는 원본 길이를 보고 256KB 조각으로 다시 잠가 넣고 세션은 `parse_rev 0` · 줄 0: 정리본은 다음 시작의 다시 파싱이 만든다
 - 원본 다시 잠그기 (`SessionResealService.resealRaw`, S1f): `SecretRotation`의 `session.raw_chunks`. 조각마다 트랜잭션 밖에서 `SecretBox.resealBytes` → 새 파일 저장 → 짧은 트랜잭션에서 `blob_hash`만 바꾼다(`rekeyChunk`, 앞 해시가 그대로일 때만). 트리거 `raw_chunks_guard`가 그 UPDATE만 받는다

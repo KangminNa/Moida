@@ -62,7 +62,7 @@ describe('JobContext', () => {
     assert.notEqual(out, given);
     assert.deepEqual(asked[0], {
       name: 'session_plan',
-      args: { request: '시간 로그 정리해줘', cwd: '/home/me/app' },
+      args: { request: '시간 로그 정리해줘', for: 'chat', cwd: '/home/me/app' },
       auth: 'Bearer run-token',
     });
     const prompt = out.prompt(REPO_PROMPTS, true);

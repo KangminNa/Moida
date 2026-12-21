@@ -68,16 +68,21 @@ async function lease(token: string, chat: string): Promise<Json> {
 }
 
 /** 회차 둘짜리 세션 하나: 첫 회차에 file을 고치고 말에 word를 남기며, 다음 말이 승인 */
-async function pushSession(file: string, word: string): Promise<string> {
-  const sid = randomUUID();
+async function pushSession(
+  file: string,
+  word: string,
+  opts: { sid?: string; at?: string; extra?: Json } = {},
+): Promise<string> {
+  const sid = opts.sid ?? randomUUID();
   const rec = (uuid: string, type: 'user' | 'assistant', content: unknown) =>
     JSON.stringify({
       sessionId: sid,
       cwd: '/srv/plan',
       type,
       uuid,
-      timestamp: '2026-12-10T00:00:01Z',
+      timestamp: opts.at ?? '2026-12-10T00:00:01Z',
       message: { role: type, content },
+      ...opts.extra,
     });
   const data = [
     rec('p1', 'user', `${word} 고쳐 줘`),
@@ -224,6 +229,98 @@ describe('context 계획 (C2)', () => {
     const web = ok(await api.get(`/api/sessions/${rareId}/related`, owner));
     assert.equal(web.sessionId, rareId);
     assert.equal((await api.get(`/api/sessions/${randomUUID()}/related`, owner)).status, 404);
+  });
+
+  test('관계로 넓히기 (C3a): 부모 · 나중에 고침 · 비슷한 질문', async () => {
+    // 부모 세션의 말로 찾으면 하위 에이전트 세션이 퍼져 들어온다
+    const parentSid = randomUUID();
+    const parent = await pushSession(`parent${u}.ts`, `kiwi${u}`, { sid: parentSid });
+    const child = await pushSession(`child${u}.ts`, '하위 분석', {
+      sid: parentSid,
+      extra: { isSidechain: true, agentId: `c${u}` },
+    });
+    const fam = await tool(reader, 'session_plan', { request: '그거', terms: [`kiwi${u}`] });
+    assert.equal(fam.ok, true, fam.body.text);
+    const famPicks = fam.body.picks as Json[];
+    assert.equal(famPicks[0]?.sessionId, parent);
+    assert.equal(famPicks[0]?.via, 'direct');
+    const kid = famPicks.find((p) => p.sessionId === child);
+    assert.equal(kid?.via, 'spread', JSON.stringify(famPicks));
+    assert.deepEqual([kid?.link?.sessionId, kid?.link?.edge], [parent, 'parent']);
+    assert.ok(((kid?.why ?? []) as string[]).some((w) => w.startsWith('부모·자식 세션')));
+
+    // 같은 드문 파일을 나중에 다시 고친 회차가 있으면 옛 회차는 깎이고 나중 회차가 들어온다
+    const old = await pushSession(`late${u}.ts`, `mango${u}`, { at: '2026-12-01T00:00:00Z' });
+    const newer = await pushSession(`late${u}.ts`, '다시 손봄', { at: '2026-12-15T00:00:00Z' });
+    const late = await tool(reader, 'session_plan', { request: '그거', terms: [`mango${u}`] });
+    const latePicks = late.body.picks as Json[];
+    const was = latePicks.find((p) => p.sessionId === old);
+    assert.deepEqual(was?.staleBy, { sessionId: newer, n: 1 }, JSON.stringify(latePicks));
+    assert.ok(
+      ((was?.why ?? []) as string[]).some((w) => w.startsWith(`나중에 바뀜 file:src/late${u}`)),
+    );
+    const now = latePicks.find((p) => p.sessionId === newer);
+    assert.deepEqual([now?.via, now?.link?.edge], ['spread', 'later']);
+    assert.match(String(late.body.text), /나중에 바뀜 → session_id=/);
+    assert.deepEqual([was?.section, was?.level], ['ref', 'card']);
+    assert.equal(now?.section, 'now');
+
+    // 드문 낱말을 둘 이상 함께 가진 질문은 비슷한 질문으로 잇는다
+    const a = await pushSession(`aa${u}.ts`, `plum${u} pear${u} fig${u} 설계`);
+    const b = await pushSession(`bb${u}.ts`, `plum${u} pear${u} 정리`);
+    const ask = await tool(reader, 'session_plan', { request: '그거', terms: [`fig${u}`] });
+    const askPicks = ask.body.picks as Json[];
+    assert.equal(askPicks[0]?.sessionId, a);
+    assert.equal(askPicks.find((p) => p.sessionId === b)?.link?.edge, 'ask');
+    const rel = await tool(reader, 'session_related', { session_id: a });
+    const twin = (rel.body.related as Json[]).find((r) => r.sessionId === b);
+    assert.ok(
+      twin?.reasons.some((r: string) => r.startsWith('ask:')),
+      JSON.stringify(twin),
+    );
+    const kin = await tool(reader, 'session_related', { session_id: parent });
+    const kinRow = (kin.body.related as Json[]).find((r) => r.sessionId === child);
+    assert.ok(kinRow?.reasons.includes('parent'), JSON.stringify(kin.body.related));
+  });
+
+  test('칸 · 분량으로 묶기 (C3b): 칸 머리, 원문 발췌, 일 종류 예산, 예산 밖은 기록하지 않음', async () => {
+    const plan = await tool(reader, 'session_plan', { request: `${rare} 이어서` });
+    assert.equal(plan.ok, true, plan.body.text);
+    assert.deepEqual(plan.body.pack, { for: 'chat', budget: 3000 });
+    const text = String(plan.body.text);
+    assert.ok(text.length <= 3000);
+    assert.match(text, /^## (지금 잇는 것|정한 것|비슷한 것|참고)$/m);
+    const picks = plan.body.picks as Json[];
+    assert.ok(picks.every((p) => ['now', 'decided', 'similar', 'ref'].includes(p.section)));
+    assert.equal(picks[0]?.level, 'raw', JSON.stringify(picks[0]));
+    assert.match(text, /물음\(원문\): 드문 파일/);
+    assert.match(text, /마지막 답: 드문 파일/);
+    const code = await tool(reader, 'session_plan', { request: `${rare} 이어서`, for: 'code' });
+    assert.deepEqual(code.body.pack, { for: 'code', budget: 5000 });
+
+    const before = (
+      ok(await api.get(`/api/sessions/uses?chat_id=${chatId}`, owner)).uses as Json[]
+    ).filter((x) => x.via === 'prompt').length;
+    const tight = await tool(runToken, 'session_plan', {
+      request: '그거',
+      terms: ['파일'],
+      budget: 500,
+    });
+    assert.equal(tight.ok, true, tight.body.text);
+    assert.ok(String(tight.body.text).length <= 500);
+    const tightPicks = tight.body.picks as Json[];
+    const placed = tightPicks.filter((p) => p.level !== null).length;
+    assert.ok(
+      placed > 0 && placed < tightPicks.length,
+      JSON.stringify(tightPicks.map((p) => p.level)),
+    );
+    const after = (
+      ok(await api.get(`/api/sessions/uses?chat_id=${chatId}`, owner)).uses as Json[]
+    ).filter((x) => x.via === 'prompt').length;
+    assert.equal(after - before, placed, '묶음 글에 든 회차만 지시문 회차로 남긴다');
+
+    const bad = await tool(reader, 'session_plan', { request: 'x', for: 'mail' });
+    assert.equal(bad.ok, false);
   });
 
   test('권한 · 모양', async () => {

@@ -1,7 +1,8 @@
-import { PlanScore, type TargetKind } from '@moida/transcript';
+import { PlanSpread } from '@moida/transcript';
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, NotFound } from '../../platform';
 import { SessionReadQuery } from '../read/session-read.query';
+import { type SessionEdge, SessionEdgeQuery } from './session-edge.query';
 import type { SessionRelatedInput, SessionUsesInput } from './session-plan.input';
 import {
   type PlanLogRow,
@@ -11,14 +12,11 @@ import {
   type UseLogRow,
 } from './session-plan.view';
 
-// 세션 사이의 관계 (context 계획 C2, docs/세션.md 10장). 표에 두지 않고 읽을 때 셈한다:
-//   read   : 같은 대화에서 함께 읽힌 세션 · 그 대화의 Moda 세션 (session.uses의 read, 대화마다 2)
-//   target : 겹친 대상의 IDF 합 (command ×0.3). 흔한 대상은 0에 가깝다
+// 세션 사이의 관계 (context 계획 C2 · C3a, docs/세션.md 10장). 표에 두지 않고 읽을 때 셈한다 (SessionEdgeQuery):
+//   parent · chat · read(함께 읽힘, 대화 수 2까지) · target(겹친 드문 대상의 IDF 합) · ask(질문 윤곽 겹침)
+//   점수 = Σ PlanSpread.WEIGHT[종류] × 세기
 @Injectable()
 export class SessionLinkQuery extends BaseQuery {
-  /** 대상 무게를 셀 때 흔한 대상은 건너뛴다 (그 대상을 쓴 세션 수) */
-  private static readonly DF_MAX = 50;
-  private static readonly READ_WEIGHT = 2;
   private static readonly REASONS = 5;
 
   async related(actor: Actor, req: SessionRelatedInput): Promise<SessionRelatedView> {
@@ -47,6 +45,13 @@ export class SessionLinkQuery extends BaseQuery {
     return new SessionUsesView(plans, uses);
   }
 
+  /** 까닭: parent · chat · read, 겹친 대상("file:a.ts"), 비슷한 질문("ask:배포 · 캐시") */
+  private static reasonsOf(e: SessionEdge): string[] {
+    if (e.kind === 'target') return e.keys;
+    if (e.kind === 'ask') return [`ask:${e.keys.slice(0, 3).join(' · ')}`];
+    return [e.kind];
+  }
+
   /** 이어진 세션 (점수 순). 목차(outline)도 위 5개를 싣는다 */
   static async relatedOf(
     sql: BaseQuery['sql'],
@@ -55,57 +60,17 @@ export class SessionLinkQuery extends BaseQuery {
     limit: number,
   ): Promise<RelatedRow[]> {
     const score = new Map<string, { score: number; reasons: string[] }>();
-    const add = (id: string, value: number, reason: string) => {
-      const cur = score.get(id) ?? { score: 0, reasons: [] };
-      cur.score += value;
-      if (!cur.reasons.includes(reason)) cur.reasons.push(reason);
-      score.set(id, cur);
-    };
-
-    // read: 이 세션을 읽은 대화(또는 이 세션이 Moda 세션인 대화)에서 읽힌 세션 · 그 대화의 Moda 세션
-    const reads = await sql<{ session_id: string; chats: number }[]>`
-      WITH chats AS (
-        SELECT DISTINCT chat_id FROM session.uses
-         WHERE space_id = ${spaceId} AND session_id = ${sessionId} AND via = 'read' AND chat_id IS NOT NULL
-        UNION
-        SELECT chat_id FROM session.sessions
-         WHERE space_id = ${spaceId} AND id = ${sessionId} AND origin = 'moda' AND chat_id IS NOT NULL)
-      SELECT x.session_id, count(DISTINCT x.chat_id)::int AS chats FROM (
-        SELECT u.session_id, u.chat_id FROM session.uses u JOIN chats c ON c.chat_id = u.chat_id
-         WHERE u.space_id = ${spaceId} AND u.via = 'read'
-        UNION ALL
-        SELECT s.id, s.chat_id FROM session.sessions s JOIN chats c ON c.chat_id = s.chat_id
-         WHERE s.space_id = ${spaceId} AND s.origin = 'moda') x
-       WHERE x.session_id <> ${sessionId}
-       GROUP BY x.session_id`;
-    for (const r of reads) add(r.session_id, SessionLinkQuery.READ_WEIGHT * r.chats, 'read');
-
-    // target: 겹친 드문 대상
     const [count] = await sql<{ n: number }[]>`
       SELECT count(DISTINCT t.session_id)::int AS n
         FROM session.turns t JOIN session.sessions s ON s.id = t.session_id WHERE s.space_id = ${spaceId}`;
-    const shared = await sql<{ session_id: string; kind: TargetKind; key: string; df: number }[]>`
-      WITH mine AS (
-        SELECT DISTINCT tt.kind, tt.key FROM session.turn_targets tt
-          JOIN session.turns t ON t.id = tt.turn_id WHERE t.session_id = ${sessionId} LIMIT 300),
-      df AS (
-        SELECT m.kind, m.key, count(DISTINCT t.session_id)::int AS df FROM mine m
-          JOIN session.turn_targets tt ON tt.kind = m.kind AND tt.key = m.key
-          JOIN session.turns t ON t.id = tt.turn_id
-          JOIN session.sessions s ON s.id = t.session_id
-         WHERE s.space_id = ${spaceId}
-         GROUP BY m.kind, m.key HAVING count(DISTINCT t.session_id) <= ${SessionLinkQuery.DF_MAX})
-      SELECT DISTINCT t.session_id, d.kind, d.key, d.df FROM df d
-        JOIN session.turn_targets tt ON tt.kind = d.kind AND tt.key = d.key
-        JOIN session.turns t ON t.id = tt.turn_id
-        JOIN session.sessions s ON s.id = t.session_id
-       WHERE s.space_id = ${spaceId} AND t.session_id <> ${sessionId}`;
-    for (const r of shared)
-      add(
-        r.session_id,
-        PlanScore.weightOf(r.kind) * PlanScore.idf(count?.n ?? 0, r.df),
-        `${r.kind}:${r.key}`,
-      );
+    for (const e of await SessionEdgeQuery.bySession(sql, spaceId, [sessionId], count?.n ?? 0)) {
+      if (e.b === sessionId) continue;
+      const cur = score.get(e.b) ?? { score: 0, reasons: [] };
+      cur.score += PlanSpread.WEIGHT[e.kind] * e.strength;
+      for (const reason of SessionLinkQuery.reasonsOf(e))
+        if (!cur.reasons.includes(reason)) cur.reasons.push(reason);
+      score.set(e.b, cur);
+    }
 
     const top = [...score.entries()].sort((a, b) => b[1].score - a[1].score).slice(0, limit);
     if (top.length === 0) return [];

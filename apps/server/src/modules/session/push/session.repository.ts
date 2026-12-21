@@ -1,4 +1,4 @@
-import type { Turn } from '@moida/transcript';
+import { PlanSpread, type Turn } from '@moida/transcript';
 import { BaseEntity, TableRepository } from '../../platform';
 import { lines, rawChunks, sessions, turnTargets } from '../session.schema';
 import type {
@@ -165,6 +165,7 @@ export class SessionRepository extends TableRepository<SessionRow, Session> {
         errors: turn.errors,
         ended_failed: turn.endedFailed,
         interrupted: turn.interrupted,
+        terms: PlanSpread.termsOf(turn.ask),
       };
       const [row] = await this.sql<{ id: string }[]>`
         INSERT INTO session.turns ${this.sql({ id: BaseEntity.newId(), session_id: sessionId, n: turn.n, ...values } as never)}

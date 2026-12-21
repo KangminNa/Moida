@@ -1,16 +1,26 @@
 import { readFileSync } from 'node:fs';
 import {
   type PlanAnswer,
+  PlanPack,
   type PlanQuestion,
   type PlanQuestionInput,
   PlanQuestionReader,
   PlanSurvey,
   readerFor,
+  SurveyPack,
   TurnState,
   type TurnStateKind,
 } from '@moida/transcript';
 import { SessionFiles } from './session-files';
 import { CliError, type Terminal } from './terminal';
+
+const SECTION = {
+  now: '지금 잇는 것',
+  decided: '정한 것',
+  similar: '비슷한 것',
+  ref: '참고',
+} as const;
+const LEVEL = { raw: '원문', summary: '요약', card: '한 줄' } as const;
 
 export interface PlanSurveyOptions {
   questions: string | null;
@@ -61,8 +71,10 @@ export class SessionPlanSurveyCommand {
     }
     const readMs = performance.now() - readStarted;
     const answers = questions.map((q) => survey.ask(q, now));
+    const before = questions.map((q) => survey.ask(q, now, false));
     const checked = self > 0 ? survey.selfCheck(self, now) : null;
     const report = SessionPlanSurveyCommand.report(survey, answers, checked, questions, readMs);
+    report.recallBefore = SessionPlanSurveyCommand.mean(before.map((a) => a.recall));
     if (opts.json) {
       this.terminal.say(JSON.stringify(report, null, 2));
       return;
@@ -117,7 +129,7 @@ export class SessionPlanSurveyCommand {
       `회차 ${n(t.count)} · 판정: ${STATE_ORDER.map((k) => `${STATE_NAME[k]} ${pct(t.states[k] ?? 0)}`).join(' · ')}`,
     );
     say(
-      `손 recall ${fix(report.recall)} · 정밀도 ${fix(report.precision)} · 대상으로 top5 ${fix(report.self?.byTarget ?? null)} · 제목으로 top5 ${fix(report.self?.byAsk ?? null)} · 찾기 ${fix(report.ms, 1)}ms`,
+      `손 recall ${fix(report.recallBefore)} → 넓힌 뒤 ${fix(report.recall)} · 정밀도 ${fix(report.precision)} · 대상으로 top5 ${fix(report.self?.byTarget ?? null)} · 제목으로 top5 ${fix(report.self?.byAsk ?? null)} · 찾기 ${fix(report.ms, 1)}ms`,
     );
     if (sample.length) {
       say();
@@ -149,11 +161,22 @@ export class SessionPlanSurveyCommand {
         `  고른 회차 ${a.picks.length} (세션 ${sessions}) · 그 밖 ${a.more} · ${graded} · ${fix(a.ms, 1)}ms`,
       );
       if (a.missed.length) say(`  놓친 정답: ${a.missed.join(' · ')}`);
+      const pk = report.questions[i]?.pack;
+      if (pk) {
+        const c = pk.sections;
+        const at = pk.expect
+          ? ` · 정답은 ${SECTION[pk.expect.section]}(${LEVEL[pk.expect.level]})`
+          : '';
+        say(
+          `  묶음 ${pk.chars}자 · 지금 ${c.now} · 정한 것 ${c.decided} · 비슷한 것 ${c.similar} · 참고 ${c.ref}${at}`,
+        );
+      }
       a.picks.slice(0, 5).forEach((p, j) => {
         const when = p.turn.startAt ? p.turn.startAt.slice(5, 16).replace('T', ' ') : '시각 없음';
         const why = [
           ...p.why.targets,
           ...Object.entries(p.why.terms).map(([t, c]) => `${t} ${c}`),
+          ...(p.why.extra ?? []),
         ].join(' · ');
         say(
           `   ${j + 1}. ${when}  ${(p.turn.ask ?? p.session.title).slice(0, 40)}  [${p.session.sourceId?.slice(0, 8) ?? p.session.key.slice(0, 20)}]  ${fix(p.score, 1)}  ${why}`,
@@ -180,10 +203,7 @@ export class SessionPlanSurveyCommand {
       }
     for (const k of Object.keys(kinds)) kinds[k] = (kinds[k] ?? 0) / Math.max(1, total);
     const count = survey.sessions.length;
-    const mean = (xs: (number | null)[]) => {
-      const v = xs.filter((x): x is number => x !== null);
-      return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
-    };
+    const mean = SessionPlanSurveyCommand.mean;
     const states = SessionPlanSurveyCommand.states(survey);
     const share: Partial<Record<TurnStateKind, number>> = {};
     for (const x of states) share[x.state] = (share[x.state] ?? 0) + 1 / Math.max(1, states.length);
@@ -198,6 +218,8 @@ export class SessionPlanSurveyCommand {
       },
       turns: { count: states.length, states: share },
       recall: mean(answers.map((a) => a.recall)),
+      /** 관계로 넓히기(C3a) 전의 recall */
+      recallBefore: null as number | null,
       precision: mean(answers.map((a) => a.precision)),
       ms: mean(answers.map((a) => a.ms)),
       self,
@@ -207,6 +229,8 @@ export class SessionPlanSurveyCommand {
         precision: a.precision,
         missed: a.missed,
         more: a.more,
+        /** 서버와 같은 묶기(C3b, 대화 예산) */
+        pack: questions[i] ? SurveyPack.of(a.picks, questions[i], PlanPack.BUDGET.chat) : null,
         picks: a.picks.map((p) => ({
           session: p.session.sourceId ?? p.session.key,
           title: p.session.title,
@@ -220,6 +244,11 @@ export class SessionPlanSurveyCommand {
         })),
       })),
     };
+  }
+
+  static mean(xs: (number | null)[]): number | null {
+    const v = xs.filter((x): x is number => x !== null);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
   }
 
   static load(path: string): PlanQuestionInput[] {

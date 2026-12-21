@@ -10,19 +10,31 @@ export { Survey } from './survey';
 
 /**
  * 파서의 판. 정리본 줄을 만드는 규칙이 바뀌면 올린다: 서버가 옛 판으로 만든 세션의 정리본을 원본에서 다시 만든다
+ * (2: 회차 · 대상 C1, 3: 회차 질문의 낱말 turns.terms C3a)
  */
-export const PARSE_REV = 2;
+export const PARSE_REV = 3;
 
 export function readerFor(tool: Tool): Reader {
   return tool === 'codex' ? new CodexReader() : new ClaudeReader();
 }
+export {
+  type PackExcerpt,
+  type PackFor,
+  type PackLevel,
+  type PackPick,
+  type PackSection,
+  type Placed,
+  PlanPack,
+} from './plan-pack';
 export {
   type PlanQuestion,
   type PlanQuestionInput,
   PlanQuestionReader,
 } from './plan-question';
 export { PlanScore, type Scored, type ScoreFacts, type ScoreTarget } from './plan-score';
+export { type EdgeKind, PlanSpread, type Spread, type SpreadEdge } from './plan-spread';
 export { type Pick, type PlanAnswer, type PlanSession, PlanSurvey } from './plan-survey';
+export { SurveyPack, type SurveyPacked } from './plan-survey-pack';
 export { type Pushed, PushedFiles } from './pushed-files';
 export { type SessionFile, SessionFiles } from './session-files';
 export { type PushCaller, type PushReply, SessionUploader, UploadFailed } from './session-uploader';
