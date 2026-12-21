@@ -16,6 +16,14 @@ export const PARSE_REV = 1;
 export function readerFor(tool: Tool): Reader {
   return tool === 'codex' ? new CodexReader() : new ClaudeReader();
 }
+export {
+  type PlanQuestion,
+  type PlanQuestionInput,
+  PlanQuestionReader,
+} from './plan-question';
+export { type Pick, type PlanAnswer, type PlanSession, PlanSurvey } from './plan-survey';
 export { type Pushed, PushedFiles } from './pushed-files';
 export { type SessionFile, SessionFiles } from './session-files';
 export { type PushCaller, type PushReply, SessionUploader, UploadFailed } from './session-uploader';
+export { type Span, SpanSplitter } from './spans';
+export { type Target, TargetExtractor, type TargetKind } from './targets';
