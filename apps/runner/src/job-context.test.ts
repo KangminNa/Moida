@@ -1,0 +1,101 @@
+import assert from 'node:assert/strict';
+import { createServer, type Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { after, before, describe, test } from 'node:test';
+import { Job } from './job';
+import { JobContext } from './job-context';
+import { Json } from './json';
+import { REPO_PROMPTS } from './testing/repo-prompts';
+
+// 미리 계획 (C2): 새 대화 회차면 CLI 앞에서 session_plan을 한 번 부르고 묶음 글을 지시문에 붙인다.
+// 답글 · 대화 아닌 일은 부르지 않고, 늦거나 실패하거나 비면 그대로 둔다
+const job = (payload: object, instruction = '시간 로그 정리해줘'): Job =>
+  Job.from(
+    Json.of({
+      task: { id: 'task-1', kind: 'general', title: '대화', payload },
+      instruction,
+      agent: { name: 'Moda', role: '', tool: 'claude' },
+      run_token: 'run-token',
+    }),
+  );
+
+describe('JobContext', () => {
+  let server: Server;
+  let url = '';
+  let answer: () => object | null = () => ({ text: '' });
+  const asked: { name: string; args: Record<string, unknown>; auth: string }[] = [];
+
+  before(async () => {
+    server = createServer((req, res) => {
+      let body = '';
+      req.on('data', (c) => {
+        body += c;
+      });
+      req.on('end', () => {
+        const { id, params } = JSON.parse(body);
+        asked.push({
+          name: params.name,
+          args: params.arguments,
+          auth: req.headers.authorization ?? '',
+        });
+        const content = answer();
+        if (content === null) return; // 답하지 않는다 (2초 마감)
+        res.setHeader('content-type', 'application/json');
+        res.end(JSON.stringify({ jsonrpc: '2.0', id, result: { structuredContent: content } }));
+      });
+    });
+    await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+    url = `http://127.0.0.1:${(server.address() as AddressInfo).port}/mcp`;
+  });
+  after(async () => {
+    server.closeAllConnections();
+    await new Promise((done) => server.close(done));
+  });
+
+  const stop = new AbortController().signal;
+
+  test('새 회차면 작업 토큰으로 session_plan을 부르고 묶음을 지시문에 붙인다', async () => {
+    asked.length = 0;
+    answer = () => ({ planId: 'p1', text: '- 시간 로그 · 회차 3 session_id=s1 from=10 to=40' });
+    const given = job({ chat: { chatId: 'c1', turn: 2, workDir: '/home/me/app' } });
+    const out = await JobContext.before(given, url, stop);
+    assert.notEqual(out, given);
+    assert.deepEqual(asked[0], {
+      name: 'session_plan',
+      args: { request: '시간 로그 정리해줘', cwd: '/home/me/app' },
+      auth: 'Bearer run-token',
+    });
+    const prompt = out.prompt(REPO_PROMPTS, true);
+    assert.match(prompt, /# 지난 세션에서 고른 구간/);
+    assert.match(prompt, /session_id=s1 from=10 to=40/);
+    assert.match(prompt, /지금 할 일이 아닙니다/);
+    assert.doesNotMatch(given.prompt(REPO_PROMPTS, true), /지난 세션에서 고른 구간/);
+  });
+
+  test('고른 것이 없거나 서버가 실패하면 그대로', async () => {
+    answer = () => ({ planId: null, text: '' });
+    const given = job({ chat: { chatId: 'c1', turn: 1 } });
+    assert.equal(await JobContext.before(given, url, stop), given);
+    assert.equal(await JobContext.before(given, 'http://127.0.0.1:1/mcp', stop), given);
+  });
+
+  test('2초 안에 답이 없으면 기다리지 않고 그대로', async () => {
+    answer = () => null;
+    const given = job({ chat: { chatId: 'c1', turn: 1 } });
+    const started = Date.now();
+    assert.equal(await JobContext.before(given, url, stop), given);
+    assert.ok(Date.now() - started < JobContext.WAIT_MS + 1000);
+  });
+
+  test('답글 · 대화 아닌 일 · 빈 말은 부르지 않는다', async () => {
+    asked.length = 0;
+    answer = () => ({ text: '고름' });
+    for (const given of [
+      job({ chat: { chatId: 'c1', turn: 1, reply: true } }),
+      job({}),
+      job({ chat: { chatId: 'c1', turn: 1 } }, '  '),
+    ])
+      assert.equal(await JobContext.before(given, url, stop), given);
+    assert.equal(asked.length, 0);
+  });
+});

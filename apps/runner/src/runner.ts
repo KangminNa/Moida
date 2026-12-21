@@ -17,6 +17,7 @@ import { HubL2Relay } from './hub-l2-relay';
 import { IntegrationExec } from './integration-exec';
 import { IntegrationRunner } from './integration-runner';
 import type { Job } from './job';
+import { JobContext } from './job-context';
 import { JobPool } from './job-pool';
 import { CliUnavailable, JobRun } from './job-run';
 import { JobTabs } from './job-tabs';
@@ -279,8 +280,7 @@ export class Runner {
 
   private async perform(given: Job): Promise<void> {
     let job = given;
-    const who = job.agentName ? `(${job.agentName}) ` : '';
-    this.log.info(`${job.taskId}: 일을 맡았어요 ${who}${job.title}`);
+    this.log.info(`${job.taskId}: 일을 맡았어요 ${job.heading}`);
     if (job.isAiSignin) {
       const signin = new SigninRun(
         job,
@@ -344,7 +344,7 @@ export class Runner {
     }
     const login = await this.logins.forJob(job);
     await new JobRun(
-      job,
+      await JobContext.before(job, this.config.mcpUrl, this.stopper.signal),
       login,
       this.server,
       this.config,

@@ -21,6 +21,7 @@ export {
   type PlanQuestionInput,
   PlanQuestionReader,
 } from './plan-question';
+export { PlanScore, type Scored, type ScoreFacts, type ScoreTarget } from './plan-score';
 export { type Pick, type PlanAnswer, type PlanSession, PlanSurvey } from './plan-survey';
 export { type Pushed, PushedFiles } from './pushed-files';
 export { type SessionFile, SessionFiles } from './session-files';

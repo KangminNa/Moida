@@ -216,6 +216,19 @@ export class Job {
     return this.copy(this.instruction, this.browse, this.brief, lineage);
   }
 
+  /** 단락 하나를 더한 같은 일 (JobContext: 지난 세션에서 고른 회차, C2) */
+  /** 기록 줄에 쓰는 이름: (에이전트) 제목 */
+  get heading(): string {
+    return `${this.agentName ? `(${this.agentName}) ` : ''}${this.title}`;
+  }
+
+  withNote(note: JobNote): Job {
+    return this.copy(this.instruction, this.browse, this.brief, this.lineage, null, [
+      ...this.notes,
+      note,
+    ]);
+  }
+
   /** 받은 대화의 사진을 참조에 실은 같은 일 (JobPhotos, 대화에 사진 넣기 ②-b) */
   withPhotos(received: RefPhotos): Job {
     return this.copy(this.instruction, this.browse, this.brief, this.lineage, received);
@@ -227,6 +240,7 @@ export class Job {
     brief: string | null,
     lineage = this.lineage,
     photos: RefPhotos | null = null,
+    notes = this.notes,
   ): Job {
     return new Job(
       this.taskId,
@@ -257,7 +271,7 @@ export class Job {
       this.lead,
       this.wake,
       this.delegated,
-      this.notes,
+      notes,
       this.workDir,
     );
   }

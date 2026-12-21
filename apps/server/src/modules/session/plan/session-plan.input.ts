@@ -1,0 +1,98 @@
+import { BaseRequest } from '../../platform';
+import { SessionTarget } from '../read/session-read.input';
+
+// context 계획 C2의 입력 (docs/세션.md 10장). 러너가 본 작업 앞에서, Moda가 일하는 중에 부른다
+
+/**
+ * session_plan { request, terms?, targets?, since?, until?, cwd?, limit? }
+ * request는 사람의 말 그대로 (길면 앞 500자만 남긴다: 러너가 자르지 않아도 되게)
+ */
+export class SessionPlanInput extends BaseRequest {
+  static readonly REQUEST_MAX = 500;
+  static readonly LIMIT_MAX = 20;
+  /** Moda가 늘린 낱말 · 대상 (① 해석) */
+  static readonly TERMS_MAX = 12;
+
+  private constructor(
+    readonly request: string,
+    readonly terms: readonly string[],
+    readonly targets: readonly SessionTarget[],
+    readonly since: Date | null,
+    readonly until: Date | null,
+    readonly cwd: string | null,
+    readonly limit: number,
+  ) {
+    super();
+  }
+
+  static fromTool(raw: unknown): SessionPlanInput {
+    return BaseRequest.read(raw, (f) => {
+      const request = f.text('request', 4000).trim();
+      if (!request) f.reject('request', '필수 문자열이에요');
+      const terms = (f.optionalTextList('terms', SessionPlanInput.TERMS_MAX, 80) ?? [])
+        .map((t) => t.trim())
+        .filter(Boolean);
+      const targets = (
+        f.optionalTextList('targets', SessionPlanInput.TERMS_MAX, SessionTarget.MAX + 20) ?? []
+      ).map((raw) => {
+        const target = SessionTarget.parse(raw);
+        if (!target) f.reject('targets', SessionTarget.FORMAT);
+        return target as SessionTarget;
+      });
+      const since = f.optionalDate('since');
+      const until = f.optionalDate('until');
+      if (since && until && until <= since) f.reject('until', 'since보다 뒤여야 해요');
+      return new SessionPlanInput(
+        request.slice(0, SessionPlanInput.REQUEST_MAX),
+        terms,
+        targets,
+        since,
+        until,
+        f.optionalText('cwd', 500),
+        f.optionalInteger('limit', 1, SessionPlanInput.LIMIT_MAX) ?? SessionPlanInput.LIMIT_MAX,
+      );
+    });
+  }
+}
+
+/** session_related { session_id, limit? } · GET api/sessions/:id/related */
+export class SessionRelatedInput extends BaseRequest {
+  static readonly LIMIT_MAX = 10;
+
+  private constructor(
+    readonly sessionId: string,
+    readonly limit: number,
+  ) {
+    super();
+  }
+
+  static fromTool(raw: unknown): SessionRelatedInput {
+    return BaseRequest.read(
+      raw,
+      (f) =>
+        new SessionRelatedInput(
+          f.uuid('session_id'),
+          f.optionalInteger('limit', 1, SessionRelatedInput.LIMIT_MAX) ??
+            SessionRelatedInput.LIMIT_MAX,
+        ),
+    );
+  }
+
+  static fromParam(id: unknown): SessionRelatedInput {
+    return BaseRequest.read(
+      { session_id: id },
+      (f) => new SessionRelatedInput(f.uuid('session_id'), SessionRelatedInput.LIMIT_MAX),
+    );
+  }
+}
+
+/** GET api/sessions/uses?chat_id= : 대화 하나에서 Moda가 고른 것 · 읽은 것 */
+export class SessionUsesInput extends BaseRequest {
+  private constructor(readonly chatId: string) {
+    super();
+  }
+
+  static fromQuery(query: unknown): SessionUsesInput {
+    return BaseRequest.read(query, (f) => new SessionUsesInput(f.uuid('chat_id')));
+  }
+}

@@ -5,6 +5,7 @@ import { useMe } from '../../_account/live';
 import { api } from '../../_lib/client-api';
 import { useAction } from '../../_lib/use-action';
 import { useLive, useLiveValue } from '../../_lib/use-live';
+import { useChatSessionUses } from '../../_session/live';
 import { CardSettled, type Settled, settledOf } from '../../_task/CardSettled';
 import { ChatCardForm } from '../../_task/ChatCardForm';
 import { useChatLive } from '../../_task/chat-live';
@@ -83,6 +84,11 @@ export function ChatThreadPanel({
   const d = detail.data;
   // 실시간 보기 (2026-12-10): 일하는 동안만 연다
   const live = useChatLive(id, RUNNING.includes(d?.state ?? ''));
+  // 본 지난 세션 (C2): 회차가 늘거나 끝날 때 다시 읽는다
+  const seen = useChatSessionUses(
+    id,
+    `${d?.turns.length ?? 0}:${d?.turns.at(-1)?.finishedAt ?? ''}`,
+  );
   // 새 회차 · 답 · 카드 · 쓰는 중인 답이 오면 맨 아래로. 위로 올려 읽는 중이면 "새 메시지"만 띄운다
   const follow = useFollowBottom(
     [
@@ -224,6 +230,7 @@ export function ChatThreadPanel({
           onChangeDecision={changeDecision}
           best={d.card?.gate?.best ?? null}
           live={live}
+          seen={seen.data?.uses}
         />
         {waking.problem && <p className="error">{waking.problem}</p>}
         {cancelling.problem && <p className="error">{cancelling.problem}</p>}

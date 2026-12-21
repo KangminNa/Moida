@@ -1,0 +1,81 @@
+import { BaseEntity } from '../../platform';
+import type { PlanNew, UseNew } from '../session.tables';
+
+/** 기록할 고른 회차 (SessionPlanView.toJSON의 picks와 같은 모양) */
+type PickedSpan = { sessionId: string; from: number; to: number };
+
+// context 계획 하나의 기록 (C2, docs/세션.md 10장). 작업 토큰이 부른 session_plan만 남긴다: 무엇을 골랐는지(plans)와
+// 지시문에 붙인 회차(uses via prompt). Moda가 session_read로 읽은 구간은 readUse가 한 줄(via read)로 만든다. 둘 다 추가만
+export class SessionPlan extends BaseEntity {
+  private constructor(
+    private readonly plan: PlanNew,
+    private readonly spans: readonly PickedSpan[],
+  ) {
+    super(plan.id, 1);
+  }
+
+  static open(
+    who: { spaceId: string; taskId: string; chatId: string | null },
+    request: string,
+    answer: { signals: unknown; picks: readonly PickedSpan[] },
+    ms: number,
+    now: Date,
+  ): SessionPlan {
+    return new SessionPlan(
+      {
+        id: SessionPlan.newId(),
+        space_id: who.spaceId,
+        task_id: who.taskId,
+        chat_id: who.chatId,
+        request,
+        signals: answer.signals,
+        picks: answer.picks,
+        ms: Math.max(0, Math.round(ms)),
+        created_at: now,
+      },
+      answer.picks,
+    );
+  }
+
+  /** session_read 한 번이 읽은 구간 (빈 답이면 null: 남길 것이 없다) */
+  static readUse(
+    who: { spaceId: string; taskId: string; chatId: string | null },
+    sessionId: string,
+    span: { from: number; to: number } | null,
+    now: Date,
+  ): UseNew | null {
+    if (span === null) return null;
+    return {
+      id: SessionPlan.newId(),
+      space_id: who.spaceId,
+      plan_id: null,
+      task_id: who.taskId,
+      chat_id: who.chatId,
+      session_id: sessionId,
+      seq_from: span.from,
+      seq_to: span.to,
+      via: 'read',
+      at: now,
+    };
+  }
+
+  get row(): PlanNew {
+    return this.plan;
+  }
+
+  /** 지시문에 붙인 회차마다 한 줄 */
+  get promptUses(): UseNew[] {
+    return this.spans.map((s) => ({
+      id: SessionPlan.newId(),
+      space_id: this.plan.space_id,
+      plan_id: this.plan.id,
+      task_id: this.plan.task_id,
+      chat_id: this.plan.chat_id ?? null,
+      session_id: s.sessionId,
+      seq_from: s.from,
+      seq_to: s.to,
+      via: 'prompt',
+      at: this.plan.created_at,
+    }));
+  }
+}

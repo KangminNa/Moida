@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import type { BaseTool, ToolTextBody } from '../platform';
+import { SessionPlanTool, SessionRelatedTool } from './plan/session-plan.tool';
 import { SessionPushTool } from './push/session-push.tool';
 import {
   SessionFindTool,
@@ -19,6 +20,8 @@ export class SessionTools {
     SessionOutlineTool,
     SessionReadTool,
     SessionTrailTool,
+    SessionPlanTool,
+    SessionRelatedTool,
   ];
 
   readonly tools: readonly BaseTool[];
@@ -31,7 +34,9 @@ export class SessionTools {
     outline: SessionOutlineTool,
     read: SessionReadTool,
     trail: SessionTrailTool,
+    plan: SessionPlanTool,
+    related: SessionRelatedTool,
   ) {
-    this.tools = [push, find, outline, read, trail];
+    this.tools = [push, find, outline, read, trail, plan, related];
   }
 }

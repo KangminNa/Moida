@@ -213,16 +213,30 @@ export class TaskQuery extends BaseQuery {
     if (!row) throw new NotFound('작업을 찾을 수 없어요');
     if (!RunLineage.keeps(row.kind)) throw new RuleViolation('세션을 남기지 않는 일이에요');
     await this.runOf(actor, taskId);
+    const chatId = await this.rootChat(actor.spaceId, taskId);
+    return { id: row.id, chat_id: chatId };
+  }
+
+  /**
+   * 작업 토큰이 도는 일의 맨 위 대화 (context 계획 C2 2026-12-21): session 모듈이 Moda가 고른 것 · 읽은 것을
+   * 대화에 묶어 남길 때 묻는다. 대화에서 온 일이 아니면 null. 작업 토큰이 아니면 403
+   */
+  async chatOfRun(actor: Actor): Promise<string | null> {
+    const agent = AgentActor.require(actor);
+    return this.rootChat(agent.spaceId, agent.taskId);
+  }
+
+  private async rootChat(spaceId: string, taskId: string): Promise<string | null> {
     const [root] = await this.sql<{ chat_id: string | null }[]>`
       WITH RECURSIVE up AS (
-        SELECT id, parent_id, 0 AS step FROM task.tasks WHERE space_id = ${actor.spaceId} AND id = ${taskId}
+        SELECT id, parent_id, 0 AS step FROM task.tasks WHERE space_id = ${spaceId} AND id = ${taskId}
         UNION ALL
         SELECT t.id, t.parent_id, up.step + 1 FROM task.tasks t JOIN up ON t.id = up.parent_id
         WHERE up.step < 10
       )
       SELECT root.payload->'chat'->>'chatId' AS chat_id FROM task.tasks root
       WHERE root.id = (SELECT id FROM up ORDER BY step DESC LIMIT 1)`;
-    return { id: row.id, chat_id: root?.chat_id ?? null };
+    return root?.chat_id ?? null;
   }
 
   /** 이 러너가 임대를 쥔 작업. 진행 중이 아니거나 · 다른 러너의 것이거나 · 임대가 끝났으면 RuleViolation */

@@ -1,5 +1,6 @@
 'use client';
 
+import type { SessionUses } from '../../_session/types';
 import { ApprovalDetail } from '../../_task/ApprovalDetail';
 import { actionLabel, DELIVER_LABELS, when } from '../../_task/labels';
 import type { ChatNews, ChatTurn, ChatTurnUsage, LiveTask } from '../../_task/types';
@@ -7,6 +8,7 @@ import { ChatDecisions, type Decision, decisionOf } from './ChatDecisions';
 import { ChatLiveDraft } from './ChatLiveDraft';
 import { ChatOutputs } from './ChatOutputs';
 import { RefChips } from './ChatRefs';
+import { ChatSeen } from './ChatSeen';
 import { fixLine, Process, Reply, Rounds, Status } from './ChatTurnParts';
 import { LinkCards } from './LinkCards';
 import { ModaHead } from './ModaHead';
@@ -52,7 +54,10 @@ export function ChatTurns({
   onChangeDecision,
   best = null,
   live = [],
+  seen = [],
 }: {
+  /** 이 대화가 본 지난 세션의 구간 (C2). 회차마다 그 사이의 것만 칩으로 */
+  seen?: SessionUses['uses'];
   /** 실시간 보기 (2026-12-10): 마지막 회차에서 도는 일마다 쓰는 중인 답 · 생각 · 하는 일 */
   live?: readonly LiveTask[];
   /** 검토 루프가 고른 회차 (결과 카드의 gate.best). 마지막 묶음은 그 회차의 답을 보인다 */
@@ -123,6 +128,7 @@ export function ChatTurns({
               text={t.fix ? (t.note ?? fixLine(t.message)) : t.message}
             />
             <RefChips refs={t.refs} />
+            <ChatSeen uses={seen} from={t.createdAt} until={next} />
             {i === 0 && <Before items={before} me={me} />}
             {within
               .filter((n) => n.kind === 'appended' || n.kind === 'reply')

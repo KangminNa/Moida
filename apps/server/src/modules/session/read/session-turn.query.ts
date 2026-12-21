@@ -1,4 +1,4 @@
-import { TurnState } from '@moida/transcript';
+import { TurnState, type TurnStateKind } from '@moida/transcript';
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery } from '../../platform';
 import type { TurnRow, TurnTargetKind } from '../session.tables';
@@ -36,7 +36,8 @@ export class SessionTurnQuery extends BaseQuery {
        GROUP BY t.id, s.id
        ORDER BY coalesce(t.start_at, t.end_at) DESC NULLS LAST, t.id DESC
        LIMIT ${req.limit}`;
-    const facts = await this.factsOf(
+    const facts = await SessionTurnQuery.factsOf(
+      this.sql,
       rows.flatMap((r) => [[r.session_id, r.n] as const, [r.session_id, r.n + 1] as const]),
     );
     const at = (id: string, n: number) =>
@@ -77,9 +78,31 @@ export class SessionTurnQuery extends BaseQuery {
       ${suffix === null ? sql`` : sql`OR tt.key LIKE ${suffix}`})`;
   }
 
-  private async factsOf(keys: readonly (readonly [string, number])[]): Promise<Facts[]> {
+  /** 회차마다 판정 (열쇠 "세션 id:n"). 다음 회차까지 읽어 견준다 (context 계획 C2의 점수) */
+  static async statesOf(
+    sql: BaseQuery['sql'],
+    keys: readonly (readonly [string, number])[],
+  ): Promise<Map<string, TurnStateKind>> {
+    const facts = await SessionTurnQuery.factsOf(
+      sql,
+      keys.flatMap(([id, n]) => [[id, n] as const, [id, n + 1] as const]),
+    );
+    const at = (id: string, n: number) =>
+      facts.find((f) => f.session_id === id && f.n === n) ?? null;
+    const out = new Map<string, TurnStateKind>();
+    for (const [id, n] of keys) {
+      const self = at(id, n);
+      if (self) out.set(`${id}:${n}`, SessionTurnQuery.stateOf(self, at(id, n + 1)).state);
+    }
+    return out;
+  }
+
+  private static async factsOf(
+    sql: BaseQuery['sql'],
+    keys: readonly (readonly [string, number])[],
+  ): Promise<Facts[]> {
     if (keys.length === 0) return [];
-    return this.sql<Facts[]>`
+    return sql<Facts[]>`
       SELECT t.session_id, t.n, t.ask, t.ended_failed, t.interrupted,
              coalesce((SELECT jsonb_agg(jsonb_build_object('kind', x.kind, 'key', x.key)) FROM (
                SELECT kind, key FROM session.turn_targets WHERE turn_id = t.id
