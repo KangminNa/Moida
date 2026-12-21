@@ -1,16 +1,31 @@
-import { PlanQuestionReader, PlanScore, PlanSpread, type ScoreTarget } from '@moida/transcript';
+import {
+  PlanLearn,
+  PlanQuestionReader,
+  PlanScore,
+  PlanSpread,
+  type ScoreTarget,
+} from '@moida/transcript';
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery } from '../../platform';
 import { SessionReadQuery } from '../read/session-read.query';
 import { SessionTurnQuery } from '../read/session-turn.query';
 import type { TurnRow, TurnTargetKind } from '../session.tables';
 import { SessionEdgeQuery } from './session-edge.query';
+import { SessionLearnQuery } from './session-learn.query';
+import { SessionLexiconQuery } from './session-lexicon.query';
 import { SessionPackQuery } from './session-pack.query';
 import type { SessionPlanInput } from './session-plan.input';
 import { type PlanPickRow, type PlanSignals, SessionPlanView } from './session-plan.view';
 
-/** 맞은 대상 한 줄 (회차 · 종류 · 열쇠 · 질문과 같은 열쇠인지) */
-type TargetHit = { turn_id: string; kind: TurnTargetKind; key: string; exact: boolean };
+/** 맞은 대상 한 줄 (회차 · 종류 · 열쇠 · 질문과 같은 열쇠인지). 사전으로 더한 대상은 무게 · 까닭 (C3c) */
+type TargetHit = {
+  turn_id: string;
+  kind: TurnTargetKind;
+  key: string;
+  exact: boolean;
+  weight?: number;
+  lex?: string;
+};
 /** 회차의 사실 + 세션 제목 · cwd */
 type CandidateRow = Pick<
   TurnRow,
@@ -54,27 +69,50 @@ export class SessionPlanQuery extends BaseQuery {
       ...question.targets.map((t) => ({ kind: t.kind, key: t.key.toLowerCase() })),
     ].filter((t, i, all) => all.findIndex((o) => o.kind === t.kind && o.key === t.key) === i);
     const terms = [...new Set([...req.terms, ...question.terms])].slice(0, SessionPlanQuery.WORDS);
+    const named = targets.map((t) => (t.kind ? `${t.kind}:${t.key}` : t.key));
+    const lexicon = await SessionLexiconQuery.expand(
+      this.sql,
+      spaceId,
+      PlanSpread.termsOf(req.request),
+      new Set(named),
+    );
     const signals: PlanSignals = {
       terms,
-      targets: targets.map((t) => (t.kind ? `${t.kind}:${t.key}` : t.key)),
+      targets: named,
       window,
       cwd: req.cwd,
+      lexicon: lexicon.map(PlanLearn.why),
     };
 
     const hits = await this.targetHits(spaceId, targets, terms, window);
+    for (const l of lexicon) {
+      const [kind, ...key] = l.target.split(':');
+      const got = await this.targetHits(
+        spaceId,
+        [{ kind: kind as TurnTargetKind, key: key.join(':') }],
+        [],
+        window,
+      );
+      hits.push(...got.map((h) => ({ ...h, weight: PlanLearn.WEIGHT, lex: PlanLearn.why(l) })));
+    }
     const words = await this.wordHits(spaceId, terms, window);
     const rough = new Map<string, number>();
-    for (const h of hits) rough.set(h.turn_id, (rough.get(h.turn_id) ?? 0) + (h.exact ? 5 : 3));
+    for (const h of hits)
+      rough.set(h.turn_id, (rough.get(h.turn_id) ?? 0) + (h.exact ? 5 : 3) * (h.weight ?? 1));
     for (const w of words) rough.set(w.turn_id, (rough.get(w.turn_id) ?? 0) + Math.log(1 + w.n));
     let ids = [...rough.entries()]
       .sort((a, b) => b[1] - a[1])
       .slice(0, SessionPlanQuery.CANDIDATES)
       .map(([id]) => id);
     if (ids.length === 0 && window) ids = await this.inWindow(spaceId, window);
-    const pack = { for: req.kind, budget: req.budget };
+    const pack = {
+      for: req.kind,
+      budget: req.budget,
+      ...(await SessionLearnQuery.sharesOf(this.sql, spaceId, req.kind)),
+    };
     if (ids.length === 0) return new SessionPlanView(signals, [], 0, '', pack);
 
-    const df = await this.dfOf(spaceId, hits);
+    const df = await SessionEdgeQuery.dfOf(this.sql, spaceId, hits);
     const [count] = await this.sql<{ n: number }[]>`
       SELECT count(DISTINCT t.session_id)::int AS n
         FROM session.turns t JOIN session.sessions s ON s.id = t.session_id
@@ -86,6 +124,7 @@ export class SessionPlanQuery extends BaseQuery {
       this.sql,
       capped.picks.map((p) => ({ ...p, section: 'ref' as const, level: null })),
       req.budget,
+      pack.shares,
     );
     return new SessionPlanView(signals, picks, capped.more, text, pack);
   }
@@ -104,11 +143,20 @@ export class SessionPlanQuery extends BaseQuery {
     );
     return rows.map((r) => {
       const best = new Map<string, ScoreTarget>();
+      const lex = new Set<string>();
       for (const h of ctx.hits.filter((x) => x.turn_id === r.id)) {
         const id = `${h.kind}:${h.key}`;
         const prev = best.get(id);
-        if (!prev || (h.exact && !prev.exact))
-          best.set(id, { kind: h.kind, key: h.key, df: ctx.df.get(id) ?? 1, exact: h.exact });
+        const w = h.weight ?? 1;
+        if (!prev || (prev.weight ?? 1) < w || ((prev.weight ?? 1) === w && h.exact && !prev.exact))
+          best.set(id, {
+            kind: h.kind,
+            key: h.key,
+            df: ctx.df.get(id) ?? 1,
+            exact: h.exact,
+            weight: h.weight,
+          });
+        if (h.lex) lex.add(h.lex);
       }
       const termCounts: Record<string, number> = {};
       for (const w of ctx.words) if (w.turn_id === r.id) termCounts[w.term] = w.n;
@@ -125,6 +173,7 @@ export class SessionPlanQuery extends BaseQuery {
         ctx.sessions,
         ctx.now,
       );
+      why.push(...lex);
       return {
         turn_id: r.id,
         session_id: r.session_id,
@@ -257,22 +306,6 @@ export class SessionPlanQuery extends BaseQuery {
        WHERE s.space_id = ${spaceId} ${this.windowOf(window)}
        ORDER BY coalesce(t.end_at, t.start_at) DESC NULLS LAST LIMIT 60`;
     return rows.map((r) => r.id);
-  }
-
-  /** 대상마다 그 대상을 쓴 세션 수 (IDF의 df) */
-  private async dfOf(spaceId: string, hits: readonly TargetHit[]): Promise<Map<string, number>> {
-    const pairs = [...new Map(hits.map((h) => [`${h.kind}:${h.key}`, h])).values()];
-    if (pairs.length === 0) return new Map();
-    const rows = await this.sql<{ kind: string; key: string; df: number }[]>`
-      SELECT tt.kind, tt.key, count(DISTINCT t.session_id)::int AS df
-        FROM session.turn_targets tt
-        JOIN session.turns t ON t.id = tt.turn_id
-        JOIN session.sessions s ON s.id = t.session_id
-        JOIN unnest(${pairs.map((p) => p.kind)}::text[], ${pairs.map((p) => p.key)}::text[]) AS q(kind, key)
-          ON tt.kind = q.kind AND tt.key = q.key
-       WHERE s.space_id = ${spaceId}
-       GROUP BY tt.kind, tt.key`;
-    return new Map(rows.map((r) => [`${r.kind}:${r.key}`, r.df]));
   }
 
   /** 회차가 기간에 걸치는지 (별칭 t) */

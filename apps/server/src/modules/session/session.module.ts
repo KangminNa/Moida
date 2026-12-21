@@ -2,6 +2,7 @@ import { Logger, Module, type OnApplicationBootstrap, type OnModuleInit } from '
 import { BlobStore, SecretRotation, SystemActor } from '../platform';
 import { TaskModule } from '../task';
 import { SessionArchiveQuery } from './archive/session-archive.query';
+import { SessionLearnQuery } from './plan/session-learn.query';
 import { SessionLinkQuery } from './plan/session-link.query';
 import { SessionPlanController } from './plan/session-plan.api';
 import { SessionPlanQuery } from './plan/session-plan.query';
@@ -30,6 +31,7 @@ import { SessionTools } from './session-tools';
     SessionTurnQuery,
     SessionPlanQuery,
     SessionLinkQuery,
+    SessionLearnQuery,
     SessionPlanService,
     SessionTools,
     ...SessionTools.PROVIDERS,

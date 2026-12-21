@@ -1,6 +1,6 @@
 # 지시문 틀: 지난 세션에서 고른 구간
 
-context 계획 C2 · C3a · C3b (docs/세션.md 10장). 러너가 대화 일을 시작하기 전에 session_plan으로 고른 회차를 붙인다. 문법과 쓰는 순서는 prompts.md의 첫 설명.
+context 계획 C2 · C3a · C3b · C3c (docs/세션.md 10장). 러너가 대화 일을 시작하기 전에 session_plan으로 고른 회차를 붙인다. 문법과 쓰는 순서는 prompts.md의 첫 설명.
 
 <!-- context -->
 # 지난 세션에서 고른 구간

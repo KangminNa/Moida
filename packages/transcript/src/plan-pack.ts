@@ -80,8 +80,12 @@ export class PlanPack {
     return p.via === 'spread' ? 'similar' : 'ref';
   }
 
-  /** 예산 안의 묶음 글과 넣은 회차. 고른 것이 없으면 빈 글 */
-  static pack(picks: readonly PackPick[], budget: number): { text: string; placed: Placed[] } {
+  /** 예산 안의 묶음 글과 넣은 회차. 고른 것이 없으면 빈 글. 몫은 기본 또는 배운 몫(C3c, PlanLearn.shares) */
+  static pack(
+    picks: readonly PackPick[],
+    budget: number,
+    shares: Readonly<Record<PackSection, number>> = PlanPack.SHARE,
+  ): { text: string; placed: Placed[] } {
     const groups = new Map<PackSection, number[]>(PlanPack.ORDER.map((s) => [s, []]));
     for (const [i, p] of picks.entries()) groups.get(PlanPack.sectionOf(p))?.push(i);
     const parts: string[] = [];
@@ -89,7 +93,7 @@ export class PlanPack {
     let carry = 0;
     let raws = 0;
     for (const section of PlanPack.ORDER) {
-      let room = carry + PlanPack.SHARE[section] * budget;
+      let room = carry + shares[section] * budget;
       const blocks: string[] = [];
       for (const index of groups.get(section) ?? []) {
         const p = picks[index] as PackPick;

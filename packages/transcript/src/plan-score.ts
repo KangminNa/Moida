@@ -14,6 +14,8 @@ export interface ScoreTarget {
   df: number;
   /** 질문의 대상과 같은 열쇠(true) · 질문 낱말이 열쇠에 든 것(false) */
   exact: boolean;
+  /** 대상의 무게 (사전으로 더한 대상은 PlanLearn.WEIGHT, C3c). 없으면 1 */
+  weight?: number;
 }
 
 /** 회차 하나의 사실 (표에서 읽은 것 · 메모리에서 센 것) */
@@ -58,7 +60,7 @@ export class PlanScore {
     const why: string[] = [];
     let score = 0;
     for (const t of facts.targets) {
-      const w = PlanScore.weightOf(t.kind) * PlanScore.idf(sessions, t.df);
+      const w = PlanScore.weightOf(t.kind) * PlanScore.idf(sessions, t.df) * (t.weight ?? 1);
       score += (t.exact ? 5 : 3) * w;
       why.push(`${t.kind}:${t.key} ×${w.toFixed(1)}`);
     }

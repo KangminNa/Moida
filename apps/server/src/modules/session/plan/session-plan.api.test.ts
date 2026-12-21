@@ -286,7 +286,7 @@ describe('context 계획 (C2)', () => {
   test('칸 · 분량으로 묶기 (C3b): 칸 머리, 원문 발췌, 일 종류 예산, 예산 밖은 기록하지 않음', async () => {
     const plan = await tool(reader, 'session_plan', { request: `${rare} 이어서` });
     assert.equal(plan.ok, true, plan.body.text);
-    assert.deepEqual(plan.body.pack, { for: 'chat', budget: 3000 });
+    assert.deepEqual([plan.body.pack.for, plan.body.pack.budget], ['chat', 3000]);
     const text = String(plan.body.text);
     assert.ok(text.length <= 3000);
     assert.match(text, /^## (지금 잇는 것|정한 것|비슷한 것|참고)$/m);
@@ -296,7 +296,7 @@ describe('context 계획 (C2)', () => {
     assert.match(text, /물음\(원문\): 드문 파일/);
     assert.match(text, /마지막 답: 드문 파일/);
     const code = await tool(reader, 'session_plan', { request: `${rare} 이어서`, for: 'code' });
-    assert.deepEqual(code.body.pack, { for: 'code', budget: 5000 });
+    assert.deepEqual([code.body.pack.for, code.body.pack.budget], ['code', 5000]);
 
     const before = (
       ok(await api.get(`/api/sessions/uses?chat_id=${chatId}`, owner)).uses as Json[]
@@ -321,6 +321,83 @@ describe('context 계획 (C2)', () => {
 
     const bad = await tool(reader, 'session_plan', { request: 'x', for: 'mail' });
     assert.equal(bad.ok, false);
+  });
+
+  test('배우기 (C3c): 읽힌 칸의 몫이 늘고, 말 → 대상 사전으로 고른다', async () => {
+    const first = ok(await api.get('/api/sessions/plan-stats?for=chat', owner));
+    assert.equal(first.learned, false);
+    assert.deepEqual(
+      (first.sections as Json[]).map((x) => [x.section, x.base]),
+      [
+        ['now', 0.4],
+        ['decided', 0.25],
+        ['similar', 0.2],
+        ['ref', 0.15],
+      ],
+    );
+
+    // 같은 일에서 여러 번 계획하고, 한 칸의 회차를 Moda가 읽는다
+    const plans: Json[] = [];
+    for (let i = 0; i < 15; i++) {
+      const p = await tool(runToken, 'session_plan', { request: '그거', terms: ['파일'] });
+      assert.equal(p.ok, true, p.body.text);
+      plans.push(p.body);
+      const stats = ok(await api.get('/api/sessions/plan-stats?for=chat', owner));
+      if ((stats.sections as Json[]).reduce((n, x) => n + x.placed, 0) >= 40) break;
+    }
+    const placed = ((plans.at(-1)?.picks ?? []) as Json[]).filter((p) => p.level !== null);
+    const section = (placed.find((p) => p.section !== 'now') ?? placed[0])?.section as string;
+    for (const p of placed.filter((x) => x.section === section)) {
+      const r = await tool(runToken, 'session_read', {
+        session_id: p.sessionId,
+        from_seq: p.from,
+        to_seq: p.to,
+      });
+      assert.equal(r.ok, true, r.body.text);
+    }
+    const stats = ok(await api.get('/api/sessions/plan-stats?for=chat', owner));
+    assert.equal(stats.learned, true, JSON.stringify(stats.sections));
+    const row = (stats.sections as Json[]).find((x) => x.section === section) as Json;
+    assert.ok(row.read > 0 && row.share > row.base, JSON.stringify(stats.sections));
+    const sum = (stats.sections as Json[]).reduce((n, x) => n + x.share, 0);
+    assert.ok(Math.abs(sum - 1) < 0.01);
+    assert.ok(stats.plans >= plans.length);
+    assert.equal(typeof stats.reads.outside, 'number');
+
+    const next = await tool(runToken, 'session_plan', { request: '그거', terms: ['파일'] });
+    assert.equal(next.body.pack.learned, true);
+    assert.ok(next.body.pack.shares[section] > row.base);
+    const code = ok(await api.get('/api/sessions/plan-stats?for=code', owner));
+    assert.equal(code.learned, false, '일 종류마다 따로 센다');
+
+    // 사전: 낱말과 대상이 세 회차 · 세 세션에서 함께 나온다. 파일 이름 없이 낱말만으로 물어도 그 대상이 까닭에 든다
+    const kiwi = `kiwi${u}`;
+    const pay = `pay${u}.ts`;
+    for (let i = 0; i < 3; i++) await pushSession(pay, kiwi);
+    const lex = await tool(reader, 'session_plan', { request: `${kiwi} 다시 봐 줘` });
+    assert.equal(lex.ok, true, lex.body.text);
+    const entry = `사전: ${kiwi} → file:src/${pay}`;
+    assert.ok(
+      (lex.body.signals.lexicon as string[]).includes(entry),
+      JSON.stringify(lex.body.signals),
+    );
+    assert.ok(
+      (lex.body.picks as Json[]).some((p) => (p.why as string[]).includes(entry)),
+      JSON.stringify((lex.body.picks as Json[]).map((p) => p.why)),
+    );
+    const named = await tool(reader, 'session_plan', { request: `${kiwi} src/${pay} 다시 봐 줘` });
+    assert.ok(
+      !(named.body.signals.lexicon as string[]).includes(entry),
+      '질문에 이미 있는 대상은 사전으로 더하지 않는다',
+    );
+    const shown = ok(await api.get('/api/sessions/plan-stats', owner));
+    assert.ok(
+      (shown.lexicon as Json[]).some((l) => l.word === kiwi && l.target === `file:src/${pay}`),
+      JSON.stringify(shown.lexicon),
+    );
+
+    assert.equal((await api.get('/api/sessions/plan-stats')).status, 403);
+    assert.equal((await api.get('/api/sessions/plan-stats?for=mail', owner)).status, 400);
   });
 
   test('권한 · 모양', async () => {
