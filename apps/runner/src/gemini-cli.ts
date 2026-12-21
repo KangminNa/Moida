@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { AiProcess } from './ai-process';
 import type { AiStream, AiTool } from './ai-tool';
 import { BrowserMcp } from './browser-mcp';
+import { CliCommand } from './cli-command';
 import type { EngineAdapter } from './engine-adapter';
 import type { ExternalMcp } from './external-mcp';
 import { GeminiStream } from './gemini-stream';
@@ -169,6 +170,7 @@ export class GeminiCli implements AiTool {
       return value === undefined ? [] : [[name, value] as const];
     });
     return {
+      ...CliCommand.systemEnv(parent),
       ...Object.fromEntries(passed),
       HOME: workspace.homeDir,
       ...(workspace.tmpDir === null ? {} : { TMPDIR: workspace.tmpDir }),
