@@ -1,6 +1,8 @@
 import type { Line, SessionMeta, Tool } from './line';
 import { type PlanQuestion, PlanQuestionReader, type QuestionTarget } from './plan-question';
 import { PlanScore, type ScoreTarget } from './plan-score';
+import { PlanSpread } from './plan-spread';
+import { SurveySpread } from './plan-survey-spread';
 import { type Target, TargetExtractor } from './targets';
 import { type Turn, TurnSplitter, TurnState, type TurnStateKind } from './turns';
 
@@ -13,6 +15,8 @@ export interface PlanSession {
   key: string;
   tool: Tool;
   sourceId: string | null;
+  /** 부모 세션(하위 에이전트 · 포크)의 source id */
+  parentSourceId: string | null;
   title: string;
   cwd: string | null;
   lines: string[];
@@ -22,6 +26,8 @@ export interface PlanSession {
   turnOf: Int32Array;
   /** 회차마다 판정 (읽을 때 셈, C1) */
   states: TurnStateKind[];
+  /** 회차마다 질문의 낱말 (서버의 turns.terms, C3a) */
+  terms: string[][];
 }
 
 export interface Pick {
@@ -29,8 +35,8 @@ export interface Pick {
   sessionKey: string;
   turn: Turn;
   score: number;
-  /** 고른 까닭: 맞은 대상 · 낱말 수 */
-  why: { targets: string[]; terms: Record<string, number> };
+  /** 고른 까닭: 맞은 대상 · 낱말 수 · 관계로 넓힌 것 (C3a) */
+  why: { targets: string[]; terms: Record<string, number>; extra?: string[] };
 }
 
 export interface PlanAnswer {
@@ -53,6 +59,8 @@ export class PlanSurvey {
   readonly sessions: PlanSession[] = [];
   /** 대상(kind:key)마다 그 대상을 쓴 세션 수 (IDF의 df). 세션을 더하면 다시 센다 */
   private df: Map<string, number> | null = null;
+  /** 관계로 넓히기의 색인 (세션을 더하면 다시 만든다) */
+  private spreader: SurveySpread | null = null;
 
   constructor(
     private readonly limits: PlanLimits = { top: PlanScore.TOP, perSession: PlanScore.PER_SESSION },
@@ -67,10 +75,12 @@ export class PlanSurvey {
       turnOf.fill(i, t.from - 1, t.to);
     });
     this.df = null;
+    this.spreader = null;
     this.sessions.push({
       key,
       tool,
       sourceId: meta.sourceId,
+      parentSourceId: meta.parent?.sourceId ?? null,
       title: (meta.title ?? firstAsk).replace(/\s+/g, ' ').slice(0, 80) || key,
       cwd: meta.cwd,
       lines: lines.map((l) => l.text.toLowerCase()),
@@ -78,13 +88,19 @@ export class PlanSurvey {
       turns,
       turnOf,
       states: turns.map((t, i) => TurnState.of(t, turns[i + 1] ?? null).state),
+      terms: turns.map((t) => PlanSpread.termsOf(t.ask)),
     });
   }
 
-  ask(question: PlanQuestion, now: number): PlanAnswer {
+  /** spread가 false면 관계로 넓히기(C3a) 전의 C2 고르기 (견주기용) */
+  ask(question: PlanQuestion, now: number, spread = true): PlanAnswer {
     const started = performance.now();
-    const all: Pick[] = [];
+    let all: Pick[] = [];
     for (const session of this.sessions) all.push(...this.score(session, question, now));
+    if (spread) {
+      this.spreader ??= new SurveySpread(this.sessions, this.dfMap());
+      all = this.spreader.apply(all, question, now);
+    }
     const { picks, more } = PlanScore.cap(all, this.limits.top, this.limits.perSession);
     const ms = performance.now() - started;
     return { picks, more, ms, ...PlanSurvey.grade(question, picks) };

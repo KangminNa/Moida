@@ -1,9 +1,10 @@
-import { PlanQuestionReader, PlanScore, type ScoreTarget } from '@moida/transcript';
+import { PlanQuestionReader, PlanScore, PlanSpread, type ScoreTarget } from '@moida/transcript';
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery } from '../../platform';
 import { SessionReadQuery } from '../read/session-read.query';
 import { SessionTurnQuery } from '../read/session-turn.query';
 import type { TurnRow, TurnTargetKind } from '../session.tables';
+import { SessionEdgeQuery } from './session-edge.query';
 import type { SessionPlanInput } from './session-plan.input';
 import { type PlanPickRow, type PlanSignals, SessionPlanView } from './session-plan.view';
 
@@ -14,9 +15,22 @@ type CandidateRow = Pick<
   TurnRow,
   'id' | 'session_id' | 'n' | 'seq_from' | 'seq_to' | 'start_at' | 'end_at' | 'ask' | 'decision'
 > & { title: string | null; cwd: string | null };
+/** 점수를 매긴 회차 (회차 id와 세션 열쇠를 함께) */
+type Scored = PlanPickRow & { turn_id: string; sessionKey: string };
+/** 한 번의 계획에서 함께 쓰는 것 */
+type Ctx = {
+  spaceId: string;
+  req: SessionPlanInput;
+  now: number;
+  hits: TargetHit[];
+  words: { turn_id: string; term: string; n: number }[];
+  df: Map<string, number>;
+  sessions: number;
+  window: PlanSignals['window'];
+};
 
-// context 계획 C2의 고르기 (docs/세션.md 10장). AI 없이: ⓪ 질문의 신호 → ② 후보 회차(대상 · 낱말 · 기간) → ③ 점수(PlanScore,
-// CLI의 plan-survey와 같은 식) → 위 20개 · 세션마다 3개. 기록은 하지 않는다 (SessionPlanService가 작업 토큰일 때만)
+// context 계획 C2 · C3a의 고르기 (docs/세션.md 10장). AI 없이: ⓪ 질문의 신호 → ② 후보 회차(대상 · 낱말 · 기간) → ③ 점수(PlanScore,
+// CLI의 plan-survey와 같은 식) → 관계로 한 걸음 넓히기(PlanSpread, C3a) → 위 20개 · 세션마다 3개. 기록은 하지 않는다 (SessionPlanService가 작업 토큰일 때만)
 @Injectable()
 export class SessionPlanQuery extends BaseQuery {
   /** 낱말 · 대상마다 후보 수, 점수를 매길 회차 수 */
@@ -58,32 +72,39 @@ export class SessionPlanQuery extends BaseQuery {
     if (ids.length === 0 && window) ids = await this.inWindow(spaceId, window);
     if (ids.length === 0) return new SessionPlanView(signals, [], 0);
 
-    const rows = await this.sql<CandidateRow[]>`
-      SELECT t.id, t.session_id, t.n, t.seq_from, t.seq_to, t.start_at, t.end_at, t.ask, t.decision,
-             coalesce(s.given_title, s.title) AS title, s.cwd
-        FROM session.turns t JOIN session.sessions s ON s.id = t.session_id
-       WHERE s.space_id = ${spaceId} AND t.id = ANY(${ids}::uuid[])`;
-    const states = await SessionTurnQuery.statesOf(
-      this.sql,
-      rows.map((r) => [r.session_id, r.n] as const),
-    );
     const df = await this.dfOf(spaceId, hits);
     const [count] = await this.sql<{ n: number }[]>`
       SELECT count(DISTINCT t.session_id)::int AS n
         FROM session.turns t JOIN session.sessions s ON s.id = t.session_id
        WHERE s.space_id = ${spaceId}`;
+    const ctx: Ctx = { spaceId, req, now, hits, words, df, sessions: count?.n ?? 0, window };
+    const scored = await this.widen(ctx, await this.scoreTurns(ctx, ids));
+    const { picks, more } = PlanScore.cap(scored, req.limit);
+    return new SessionPlanView(signals, picks, more);
+  }
 
-    const scored = rows.map((r) => {
-      const mine = hits.filter((h) => h.turn_id === r.id);
+  /** 회차들의 기본 점수 (PlanScore, C2). 기간이 있으면 그 밖의 회차는 뺀다 */
+  private async scoreTurns(ctx: Ctx, ids: readonly string[]): Promise<Scored[]> {
+    if (ids.length === 0) return [];
+    const rows = await this.sql<CandidateRow[]>`
+      SELECT t.id, t.session_id, t.n, t.seq_from, t.seq_to, t.start_at, t.end_at, t.ask, t.decision,
+             coalesce(s.given_title, s.title) AS title, s.cwd
+        FROM session.turns t JOIN session.sessions s ON s.id = t.session_id
+       WHERE s.space_id = ${ctx.spaceId} AND t.id = ANY(${ids}::uuid[]) ${this.windowOf(ctx.window)}`;
+    const states = await SessionTurnQuery.statesOf(
+      this.sql,
+      rows.map((r) => [r.session_id, r.n] as const),
+    );
+    return rows.map((r) => {
       const best = new Map<string, ScoreTarget>();
-      for (const h of mine) {
+      for (const h of ctx.hits.filter((x) => x.turn_id === r.id)) {
         const id = `${h.kind}:${h.key}`;
         const prev = best.get(id);
         if (!prev || (h.exact && !prev.exact))
-          best.set(id, { kind: h.kind, key: h.key, df: df.get(id) ?? 1, exact: h.exact });
+          best.set(id, { kind: h.kind, key: h.key, df: ctx.df.get(id) ?? 1, exact: h.exact });
       }
       const termCounts: Record<string, number> = {};
-      for (const w of words) if (w.turn_id === r.id) termCounts[w.term] = w.n;
+      for (const w of ctx.words) if (w.turn_id === r.id) termCounts[w.term] = w.n;
       const state = states.get(`${r.session_id}:${r.n}`) ?? null;
       const at = r.end_at ?? r.start_at;
       const { score, why } = PlanScore.of(
@@ -91,13 +112,14 @@ export class SessionPlanQuery extends BaseQuery {
           targets: [...best.values()],
           terms: termCounts,
           endAt: at ? at.getTime() : null,
-          sameCwd: req.cwd !== null && r.cwd !== null && r.cwd === req.cwd,
+          sameCwd: ctx.req.cwd !== null && r.cwd !== null && r.cwd === ctx.req.cwd,
           state,
         },
-        count?.n ?? 0,
-        now,
+        ctx.sessions,
+        ctx.now,
       );
-      const pick: PlanPickRow & { sessionKey: string } = {
+      return {
+        turn_id: r.id,
         session_id: r.session_id,
         sessionKey: r.session_id,
         n: r.n,
@@ -110,11 +132,53 @@ export class SessionPlanQuery extends BaseQuery {
         state,
         score,
         why,
+        via: 'direct' as const,
+        link: null,
+        stale_by: null,
       };
-      return pick;
     });
-    const { picks, more } = PlanScore.cap(scored, req.limit);
-    return new SessionPlanView(signals, picks, more);
+  }
+
+  /**
+   * C3a 관계로 넓히기: 위 SEEDS개 씨앗에서 한 걸음 (SessionEdgeQuery), 닿은 회차에 β · 무게 · 세기 · 씨앗 점수의
+   * 가장 큰 것을 더하고, 같은 드문 대상을 나중 회차가 다시 쓴 씨앗은 감점한다 (PlanSpread)
+   */
+  private async widen(ctx: Ctx, scored: Scored[]): Promise<Scored[]> {
+    if (scored.length === 0) return scored;
+    const seeds = [...scored].sort((a, b) => b.score - a.score).slice(0, PlanSpread.SEEDS);
+    const { edges, stale } = await SessionEdgeQuery.around(
+      this.sql,
+      ctx.spaceId,
+      seeds.map((p) => ({ turnId: p.turn_id, sessionId: p.session_id, score: p.score })),
+      ctx.sessions,
+    );
+    const spread = PlanSpread.spread(new Map(scored.map((p) => [p.turn_id, p.score])), edges);
+    const known = new Set(scored.map((p) => p.turn_id));
+    const added = (
+      await this.scoreTurns(
+        ctx,
+        [...spread.keys()].filter((id) => !known.has(id)),
+      )
+    ).map((p) => ({ ...p, via: 'spread' as const }));
+    const all = new Map([...scored, ...added].map((p) => [p.turn_id, p]));
+    for (const [to, s] of spread) {
+      const p = all.get(to);
+      const seed = all.get(s.from);
+      if (!p || !seed) continue;
+      p.score += s.add;
+      p.why = [...p.why, PlanSpread.why(s)];
+      p.link ??= { session_id: seed.session_id, n: seed.n, kind: s.kind };
+    }
+    for (const [from, label] of stale) {
+      const p = all.get(from);
+      if (!p) continue;
+      const later = edges.find((e) => e.kind === 'later' && e.from === from);
+      const to = later ? all.get(later.to) : undefined;
+      p.score -= PlanSpread.STALE;
+      p.why = [...p.why, PlanSpread.staleWhy(label)];
+      p.stale_by = to ? { session_id: to.session_id, n: to.n } : null;
+    }
+    return [...all.values()];
   }
 
   /** 대상으로 맞은 회차: 질문의 대상(같은 열쇠 · 파일 끝 · 사이트 아래)과, 질문 낱말이 든 열쇠(명령 빼고) */

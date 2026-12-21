@@ -99,6 +99,7 @@ export const turns = sessionSchema.table('turns', {
   errors: integer('errors').notNull(),
   ended_failed: boolean('ended_failed').notNull(),
   interrupted: boolean('interrupted').notNull(),
+  terms: text('terms').array().notNull(),
 });
 
 /** session.unknowns */

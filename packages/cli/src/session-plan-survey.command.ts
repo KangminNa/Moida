@@ -61,8 +61,10 @@ export class SessionPlanSurveyCommand {
     }
     const readMs = performance.now() - readStarted;
     const answers = questions.map((q) => survey.ask(q, now));
+    const before = questions.map((q) => survey.ask(q, now, false));
     const checked = self > 0 ? survey.selfCheck(self, now) : null;
     const report = SessionPlanSurveyCommand.report(survey, answers, checked, questions, readMs);
+    report.recallBefore = SessionPlanSurveyCommand.mean(before.map((a) => a.recall));
     if (opts.json) {
       this.terminal.say(JSON.stringify(report, null, 2));
       return;
@@ -117,7 +119,7 @@ export class SessionPlanSurveyCommand {
       `회차 ${n(t.count)} · 판정: ${STATE_ORDER.map((k) => `${STATE_NAME[k]} ${pct(t.states[k] ?? 0)}`).join(' · ')}`,
     );
     say(
-      `손 recall ${fix(report.recall)} · 정밀도 ${fix(report.precision)} · 대상으로 top5 ${fix(report.self?.byTarget ?? null)} · 제목으로 top5 ${fix(report.self?.byAsk ?? null)} · 찾기 ${fix(report.ms, 1)}ms`,
+      `손 recall ${fix(report.recallBefore)} → 넓힌 뒤 ${fix(report.recall)} · 정밀도 ${fix(report.precision)} · 대상으로 top5 ${fix(report.self?.byTarget ?? null)} · 제목으로 top5 ${fix(report.self?.byAsk ?? null)} · 찾기 ${fix(report.ms, 1)}ms`,
     );
     if (sample.length) {
       say();
@@ -154,6 +156,7 @@ export class SessionPlanSurveyCommand {
         const why = [
           ...p.why.targets,
           ...Object.entries(p.why.terms).map(([t, c]) => `${t} ${c}`),
+          ...(p.why.extra ?? []),
         ].join(' · ');
         say(
           `   ${j + 1}. ${when}  ${(p.turn.ask ?? p.session.title).slice(0, 40)}  [${p.session.sourceId?.slice(0, 8) ?? p.session.key.slice(0, 20)}]  ${fix(p.score, 1)}  ${why}`,
@@ -180,10 +183,7 @@ export class SessionPlanSurveyCommand {
       }
     for (const k of Object.keys(kinds)) kinds[k] = (kinds[k] ?? 0) / Math.max(1, total);
     const count = survey.sessions.length;
-    const mean = (xs: (number | null)[]) => {
-      const v = xs.filter((x): x is number => x !== null);
-      return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
-    };
+    const mean = SessionPlanSurveyCommand.mean;
     const states = SessionPlanSurveyCommand.states(survey);
     const share: Partial<Record<TurnStateKind, number>> = {};
     for (const x of states) share[x.state] = (share[x.state] ?? 0) + 1 / Math.max(1, states.length);
@@ -198,6 +198,8 @@ export class SessionPlanSurveyCommand {
       },
       turns: { count: states.length, states: share },
       recall: mean(answers.map((a) => a.recall)),
+      /** 관계로 넓히기(C3a) 전의 recall */
+      recallBefore: null as number | null,
       precision: mean(answers.map((a) => a.precision)),
       ms: mean(answers.map((a) => a.ms)),
       self,
@@ -220,6 +222,11 @@ export class SessionPlanSurveyCommand {
         })),
       })),
     };
+  }
+
+  static mean(xs: (number | null)[]): number | null {
+    const v = xs.filter((x): x is number => x !== null);
+    return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
   }
 
   static load(path: string): PlanQuestionInput[] {

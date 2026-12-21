@@ -34,9 +34,16 @@ export function SessionLinks({ related }: { related: SessionOutline['related'] }
   );
 }
 
-/** 'read' → 함께 읽음, 'file:a.ts' → a.ts */
+const KIND: Record<string, string> = {
+  read: '함께 읽음',
+  parent: '부모·자식',
+  chat: '같은 대화',
+};
+
+/** 'read' → 함께 읽음, 'ask:환불 · 정산' → 비슷한 질문 환불 · 정산, 'file:a.ts' → a.ts */
 function reasonLabel(why: string): string {
-  if (why === 'read') return '함께 읽음';
+  if (KIND[why]) return KIND[why];
+  if (why.startsWith('ask:')) return `비슷한 질문 ${why.slice(4)}`;
   const at = why.indexOf(':');
   return at < 0 ? why : why.slice(at + 1);
 }

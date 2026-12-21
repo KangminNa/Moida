@@ -121,6 +121,7 @@ export interface TurnRow {
   errors: number;
   ended_failed: boolean;
   interrupted: boolean;
+  terms: readonly string[];
 }
 export type TurnNew = Partial<TurnRow> & Pick<TurnRow, 'id' | 'session_id' | 'n' | 'seq_from' | 'seq_to'>;
 
