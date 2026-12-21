@@ -1,0 +1,221 @@
+import { readFileSync } from 'node:fs';
+import {
+  type PlanAnswer,
+  type PlanQuestion,
+  type PlanQuestionInput,
+  PlanQuestionReader,
+  PlanSurvey,
+  readerFor,
+} from '@moida/transcript';
+import { SessionFiles } from './session-files';
+import { CliError, type Terminal } from './terminal';
+
+export interface PlanSurveyOptions {
+  questions: string | null;
+  tool: string | null;
+  since: string | null;
+  gaps: string | null;
+  top: string | null;
+  self: string | null;
+  now: string | null;
+  json: boolean;
+}
+
+// moida session plan-survey: context 계획 C0 조사 (docs/세션.md 10장). 이 컴퓨터의 세션 파일로
+// ⓪ 질문 읽기 → ② 후보 찾기 → ③ 점수 · 상한을 돌려, 무엇을 볼지 맞게 고르는지 잰다. AI 없음.
+// 고른 세션의 제목 · 맞은 대상이 화면에 나오지만 어디로도 보내지 않는다 (사람이 정답을 붙이려고 본다).
+export class SessionPlanSurveyCommand {
+  constructor(
+    private readonly terminal: Terminal,
+    private readonly files = new SessionFiles(),
+  ) {}
+
+  async run(opts: PlanSurveyOptions): Promise<void> {
+    const gaps = SessionPlanSurveyCommand.numbers(opts.gaps ?? '5,15,30,60', '--gap');
+    const top = SessionPlanSurveyCommand.numbers(opts.top ?? '20', '--top')[0] ?? 20;
+    const self = SessionPlanSurveyCommand.numbers(opts.self ?? '50', '--self')[0] ?? 50;
+    const now = opts.now ? Date.parse(opts.now) : Date.now();
+    if (Number.isNaN(now)) throw new CliError('--now는 날짜예요 (예: 2026-12-21T18:00)');
+    const inputs = opts.questions ? SessionPlanSurveyCommand.load(opts.questions) : [];
+    const questions = inputs.map((q) => PlanQuestionReader.read(q, now));
+    const { tool, since } = SessionFiles.pick(opts.tool, opts.since);
+    const found = this.files.find(tool, since);
+    if (found.length === 0) {
+      this.terminal.say('세션 파일이 없어요 (~/.claude/projects · ~/.codex/sessions)');
+      return;
+    }
+    const survey = new PlanSurvey(gaps, { top, perSession: 3 });
+    const readStarted = performance.now();
+    for (const file of found) {
+      const reader = readerFor(file.tool);
+      const lines = [];
+      for await (const text of SessionFiles.lines(file)) {
+        reader.feedText(text);
+        lines.push(...reader.take());
+      }
+      lines.push(...reader.finish());
+      survey.add(file.key, file.tool, reader.session, lines);
+    }
+    const readMs = performance.now() - readStarted;
+    const rows = gaps.map((gap) => {
+      const answers = questions.map((q) => survey.ask(q, gap, now));
+      return { gap, answers, self: self > 0 ? survey.selfCheck(self, gap, now) : null };
+    });
+    const report = SessionPlanSurveyCommand.report(survey, rows, questions, readMs);
+    if (opts.json) {
+      this.terminal.say(JSON.stringify(report, null, 2));
+      return;
+    }
+    this.print(report, rows, questions, gaps.includes(15) ? 15 : (gaps[0] ?? 15));
+  }
+
+  private print(
+    report: ReturnType<typeof SessionPlanSurveyCommand.report>,
+    rows: { gap: number; answers: PlanAnswer[] }[],
+    questions: PlanQuestion[],
+    detailGap: number,
+  ): void {
+    const say = (line = '') => this.terminal.say(line);
+    const s = report.sessions;
+    say(`세션 ${s.count}개 · 줄 ${n(s.lines)} · 읽기 ${sec(report.readMs)}`);
+    say(
+      `대상 종류: ${
+        Object.entries(s.kinds)
+          .map(([k, v]) => `${k} ${pct(v)}`)
+          .join(' · ') || '없음'
+      }`,
+    );
+    say(`대상이 없는 세션 ${pct(s.noTargets)}`);
+    say();
+    say('빈 시간  구간 수  손 recall@N  정밀도  대상으로 top5  제목으로 top5  찾기 ms');
+    for (const g of report.gaps)
+      say(
+        `${pad(`${g.gap}분`, 7)} ${pad(n(g.spans), 8)} ${pad(fix(g.recall), 12)} ${pad(fix(g.precision), 7)} ${pad(fix(g.self?.byTarget ?? null), 14)} ${pad(fix(g.self?.byAsk ?? null), 14)} ${fix(g.ms, 1)}`,
+      );
+    const row = rows.find((r) => r.gap === detailGap);
+    if (!row || questions.length === 0) {
+      say();
+      say('질문 파일을 주면 질문마다 고른 구간이 나와요 (moida session plan-survey <질문.json>)');
+      return;
+    }
+    say();
+    say(`질문마다 (빈 시간 ${detailGap}분)`);
+    questions.forEach((q, i) => {
+      const a = row.answers[i];
+      if (!a) return;
+      const sessions = new Set(a.picks.map((p) => p.session)).size;
+      say();
+      say(`[${i + 1}] ${q.text}${q.axis ? `  (${q.axis})` : ''}`);
+      say(
+        `  낱말: ${q.terms.join(' · ') || '-'}   대상: ${q.targets.map((t) => t.key).join(' · ') || '-'}${q.window ? '   기간 있음' : ''}`,
+      );
+      const graded =
+        a.recall === null ? '정답 없음' : `정답 ${fix(a.recall)} · 정밀도 ${fix(a.precision)}`;
+      say(
+        `  고른 구간 ${a.picks.length} (세션 ${sessions}) · 그 밖 ${a.more} · ${graded} · ${fix(a.ms, 1)}ms`,
+      );
+      if (a.missed.length) say(`  놓친 정답: ${a.missed.join(' · ')}`);
+      a.picks.slice(0, 5).forEach((p, j) => {
+        const when = p.span.startAt ? p.span.startAt.slice(5, 16).replace('T', ' ') : '시각 없음';
+        const why = [
+          ...p.why.targets,
+          ...Object.entries(p.why.terms).map(([t, c]) => `${t} ${c}`),
+        ].join(' · ');
+        say(
+          `   ${j + 1}. ${when}  ${(p.span.ask ?? p.session.title).slice(0, 40)}  [${p.session.sourceId?.slice(0, 8) ?? p.session.key.slice(0, 20)}]  ${fix(p.score, 1)}  ${why}`,
+        );
+      });
+    });
+    say();
+    say('결과는 이 화면에만 있어요. 정답(expect)을 붙여 다시 돌리면 recall이 나와요');
+  }
+
+  static report(
+    survey: PlanSurvey,
+    rows: {
+      gap: number;
+      answers: PlanAnswer[];
+      self: ReturnType<PlanSurvey['selfCheck']> | null;
+    }[],
+    questions: PlanQuestion[],
+    readMs: number,
+  ) {
+    const kinds: Record<string, number> = {};
+    let total = 0;
+    for (const s of survey.sessions)
+      for (const t of s.targets) {
+        kinds[t.kind] = (kinds[t.kind] ?? 0) + 1;
+        total++;
+      }
+    for (const k of Object.keys(kinds)) kinds[k] = (kinds[k] ?? 0) / Math.max(1, total);
+    const count = survey.sessions.length;
+    const mean = (xs: (number | null)[]) => {
+      const v = xs.filter((x): x is number => x !== null);
+      return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null;
+    };
+    return {
+      readMs,
+      sessions: {
+        count,
+        lines: survey.sessions.reduce((sum, s) => sum + s.lines.length, 0),
+        kinds,
+        noTargets:
+          survey.sessions.filter((s) => s.targets.length === 0).length / Math.max(1, count),
+      },
+      gaps: rows.map((r) => ({
+        gap: r.gap,
+        spans: survey.sessions.reduce((sum, s) => sum + (s.spans.get(r.gap)?.spans.length ?? 0), 0),
+        recall: mean(r.answers.map((a) => a.recall)),
+        precision: mean(r.answers.map((a) => a.precision)),
+        ms: mean(r.answers.map((a) => a.ms)),
+        self: r.self,
+        questions: r.answers.map((a, i) => ({
+          q: questions[i]?.text,
+          recall: a.recall,
+          precision: a.precision,
+          missed: a.missed,
+          more: a.more,
+          picks: a.picks.map((p) => ({
+            session: p.session.sourceId ?? p.session.key,
+            title: p.session.title,
+            ask: p.span.ask,
+            from: p.span.from,
+            to: p.span.to,
+            startAt: p.span.startAt,
+            score: Math.round(p.score * 100) / 100,
+            why: p.why,
+          })),
+        })),
+      })),
+    };
+  }
+
+  static load(path: string): PlanQuestionInput[] {
+    let value: unknown;
+    try {
+      value = JSON.parse(readFileSync(path, 'utf8'));
+    } catch (error) {
+      throw new CliError(`질문 파일을 읽지 못했어요: ${(error as Error).message}`);
+    }
+    if (!Array.isArray(value) || value.length === 0)
+      throw new CliError('질문 파일은 [{ "q": "…" }] 모양의 배열이에요');
+    value.forEach((v, i) => {
+      if (!v || typeof v !== 'object' || typeof (v as PlanQuestionInput).q !== 'string')
+        throw new CliError(`질문 ${i + 1}에 q(질문 글)가 없어요`);
+    });
+    return value as PlanQuestionInput[];
+  }
+
+  static numbers(raw: string, name: string): number[] {
+    const values = raw.split(',').map((v) => Number(v.trim()));
+    if (!values.length || values.some((v) => !Number.isInteger(v) || v < 0 || v > 10_000))
+      throw new CliError(`${name}는 0 이상의 정수예요 (여럿은 쉼표로)`);
+    return values;
+  }
+}
+
+const n = (value: number) => value.toLocaleString('en-US');
+const sec = (ms: number) => `${(ms / 1000).toFixed(1)}초`;
+const pct = (v: number) => `${Math.round(v * 100)}%`;
+const fix = (v: number | null, digits = 2) => (v === null ? '-' : v.toFixed(digits));
+const pad = (s: string, width: number) => s.padEnd(width);
