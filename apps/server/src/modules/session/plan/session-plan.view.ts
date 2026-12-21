@@ -1,4 +1,4 @@
-import type { TurnRow, UseVia } from '../session.tables';
+import type { PlanMarkRow, TurnRow, UseVia } from '../session.tables';
 
 // context 계획 C2 · C3a · C3b의 답 (docs/세션.md 10장). 고른 회차 · 까닭 · 칸 · 단계와, 러너가 지시문에 그대로 붙이는 묶음 글
 
@@ -12,8 +12,8 @@ export type PlanPickRow = Pick<
   state: string | null;
   score: number;
   why: string[];
-  /** 질문과 바로 맞음(direct) · 관계로만 닿음(spread, C3a) */
-  via: 'direct' | 'spread';
+  /** 질문과 바로 맞음(direct) · 관계로만 닿음(spread, C3a) · 사람이 넣음(pin, C4a) */
+  via: 'direct' | 'spread' | 'pin';
   /** 퍼짐을 준 씨앗 회차와 관계 (C3a) */
   link: { session_id: string; n: number; kind: string } | null;
   /** 같은 드문 대상을 나중에 다시 쓴 회차 (C3a) */
@@ -31,6 +31,9 @@ export type PlanSignals = {
   cwd: string | null;
   /** 말 → 대상 사전으로 더한 대상 (C3c, "사전: 결제 → file:src/pay.ts") */
   lexicon: string[];
+  /** 사람이 넣은 것 · 뺀 것 (C4a, "<session_id>" 또는 "<session_id>#<n>") */
+  pins: string[];
+  drops: string[];
 };
 
 /** 칸 이름 (C3b) */
@@ -100,6 +103,8 @@ export type PlanStatsRow = {
     section: Section;
     placed: number;
     read: number;
+    /** 넣었는데 사람이 뺀 회차 (C4a) */
+    dropped: number;
     rate: number;
     base: number;
     share: number;
@@ -164,11 +169,16 @@ export type UseLogRow = {
   via: UseVia;
   at: Date;
 };
+/** 대화에 지금 걸린 고치기 (C4a, SessionMarkQuery.ofChat) */
+export type MarkLogRow = Pick<PlanMarkRow, 'session_id' | 'n' | 'mark' | 'created_at'> & {
+  title: string | null;
+};
 
 export class SessionUsesView {
   constructor(
     private readonly plans: readonly PlanLogRow[],
     private readonly uses: readonly UseLogRow[],
+    private readonly marks: readonly MarkLogRow[],
   ) {}
 
   toJSON() {
@@ -177,7 +187,8 @@ export class SessionUsesView {
         id: p.id,
         at: p.created_at,
         request: p.request,
-        picks: p.picks,
+        // 계획 때 SessionPlanView.toJSON의 picks를 그대로 남겼다 (session-plan.ts)
+        picks: p.picks as ReturnType<SessionPlanView['toJSON']>['picks'],
       })),
       uses: this.uses.map((u) => ({
         sessionId: u.session_id,
@@ -186,6 +197,13 @@ export class SessionUsesView {
         to: u.seq_to,
         via: u.via,
         at: u.at,
+      })),
+      marks: this.marks.map((m) => ({
+        sessionId: m.session_id,
+        n: m.n,
+        title: m.title,
+        mark: m.mark as 'drop' | 'pin',
+        at: m.created_at,
       })),
     };
   }

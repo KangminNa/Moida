@@ -1,6 +1,7 @@
 import { PlanSpread } from '@moida/transcript';
 import { Injectable } from '@nestjs/common';
 import { type Actor, BaseQuery, NotFound } from '../../platform';
+import { SessionMarkQuery } from '../mark/session-mark.query';
 import { SessionReadQuery } from '../read/session-read.query';
 import { type SessionEdge, SessionEdgeQuery } from './session-edge.query';
 import type { SessionRelatedInput, SessionUsesInput } from './session-plan.input';
@@ -30,7 +31,7 @@ export class SessionLinkQuery extends BaseQuery {
     );
   }
 
-  /** 대화 하나에서 Moda가 고른 계획 · 본 구간 (주인의 화면: 대화 아래 "본 세션") */
+  /** 대화 하나에서 Moda가 고른 계획 · 본 구간 · 사람의 고치기 (주인의 화면: 대화 아래 계획 칩, C4a) */
   async uses(actor: Actor, req: SessionUsesInput): Promise<SessionUsesView> {
     const spaceId = SessionReadQuery.spaceOf(actor);
     const plans = await this.sql<PlanLogRow[]>`
@@ -42,7 +43,11 @@ export class SessionLinkQuery extends BaseQuery {
         FROM session.uses u JOIN session.sessions s ON s.id = u.session_id
        WHERE u.space_id = ${spaceId} AND u.chat_id = ${req.chatId}
        ORDER BY u.at DESC LIMIT 200`;
-    return new SessionUsesView(plans, uses);
+    return new SessionUsesView(
+      plans,
+      uses,
+      await SessionMarkQuery.ofChat(this.sql, spaceId, req.chatId),
+    );
   }
 
   /** 까닭: parent · chat · read, 겹친 대상("file:a.ts"), 비슷한 질문("ask:배포 · 캐시") */

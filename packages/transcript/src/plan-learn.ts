@@ -6,6 +6,8 @@ import { type PackSection, PlanPack } from './plan-pack';
 export interface SectionCount {
   placed: number;
   read: number;
+  /** 넣었는데 사람이 뺀 회차 (C4a): 한 번 더 넣고 안 읽힌 것으로 친다 */
+  dropped?: number;
 }
 
 /** 말 하나와 대상 하나가 함께 나온 셈 (회차 수) */
@@ -22,6 +24,8 @@ export interface PairCount {
   target_turns: number;
   /** 계획 뒤에 읽힌 회차에서 온 짝 (2배로 친다) */
   read: number;
+  /** 사람이 뺀 회차에서 온 짝 (C4a): 함께 나온 수의 절반을 넘으면 사전에 두지 않는다 */
+  dropped?: number;
 }
 
 export interface Lexeme {
@@ -47,9 +51,9 @@ export class PlanLearn {
   /** 사전으로 더한 대상의 무게 (사람이 쓴 대상은 1) */
   static readonly WEIGHT = 0.5;
 
-  /** 읽힌 비율 (평활: 넣은 것이 없으면 1/2) */
+  /** 읽힌 비율 (평활: 넣은 것이 없으면 1/2). 사람이 뺀 회차는 넣은 수에 한 번 더 (C4a) */
   static rate(c: SectionCount): number {
-    return (c.read + 1) / (c.placed + 2);
+    return (c.read + 1) / (c.placed + (c.dropped ?? 0) + 2);
   }
 
   /** 배운 몫: 표본이 모자라면 기본 그대로. 칸마다 기본 × (비율 / 평균 비율)을 0.5~2배로 묶고 합을 1로 */
@@ -81,10 +85,11 @@ export class PlanLearn {
     return both / p.word_turns / (p.target_turns / turns);
   }
 
-  /** 사전: 조건을 넘는 짝을 lift 차례로, 낱말마다 3 · 모두 max(계획은 5) */
+  /** 사전: 조건을 넘는 짝을 lift 차례로, 낱말마다 3 · 모두 max(계획은 5). 사람이 많이 뺀 짝은 뺀다 (C4a) */
   static lexicon(pairs: readonly PairCount[], turns: number, max = PlanLearn.MAX): Lexeme[] {
     const ok = pairs
       .filter((p) => p.both >= PlanLearn.PAIR_MIN && p.sessions >= PlanLearn.PAIR_SESSIONS)
+      .filter((p) => (p.dropped ?? 0) * 2 <= p.both)
       .map((p) => ({
         word: p.word,
         target: p.target,

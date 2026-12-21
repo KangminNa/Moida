@@ -1,6 +1,7 @@
 import { type Lexeme, type PairCount, PlanLearn } from '@moida/transcript';
 import { Injectable } from '@nestjs/common';
 import { BaseQuery } from '../../platform';
+import { SessionMarkQuery } from '../mark/session-mark.query';
 
 // context 계획 C3c의 말 → 대상 사전 (docs/세션.md 10장). 지난 회차의 사람 말 낱말(turns.terms)과 그 회차가 닿은 대상(turn_targets)이
 // 함께 나온 수로 lift를 셈한다 (PlanLearn, 표에 두지 않고 읽을 때). 계획 뒤에 Moda가 읽은 회차에서 온 짝은 2배로 친다
@@ -54,8 +55,8 @@ export class SessionLexiconQuery extends BaseQuery {
       SELECT count(*)::int AS n FROM session.turns t JOIN session.sessions s ON s.id = t.session_id
        WHERE s.space_id = ${spaceId}`;
     const pairs = await sql<PairCount[]>`
-      WITH wt AS (
-        SELECT w.word, t.id AS turn_id, t.session_id, t.seq_from, t.seq_to
+      WITH dm AS (${SessionMarkQuery.drops(sql, spaceId)}), wt AS (
+        SELECT w.word, t.id AS turn_id, t.session_id, t.n, t.seq_from, t.seq_to
           FROM session.turns t
           JOIN session.sessions s ON s.id = t.session_id
          CROSS JOIN LATERAL unnest(t.terms) AS w(word)
@@ -69,7 +70,10 @@ export class SessionLexiconQuery extends BaseQuery {
                count(DISTINCT wt.turn_id) FILTER (WHERE EXISTS (
                  SELECT 1 FROM session.uses u
                   WHERE u.space_id = ${spaceId} AND u.via = 'read' AND u.session_id = wt.session_id
-                    AND u.seq_from <= wt.seq_to AND u.seq_to >= wt.seq_from))::int AS n_read
+                    AND u.seq_from <= wt.seq_to AND u.seq_to >= wt.seq_from))::int AS n_read,
+               count(DISTINCT wt.turn_id) FILTER (WHERE EXISTS (
+                 SELECT 1 FROM dm WHERE dm.session_id = wt.session_id
+                    AND (dm.n IS NULL OR dm.n = wt.n)))::int AS n_dropped
           FROM wt JOIN session.turn_targets tt ON tt.turn_id = wt.turn_id
          WHERE tt.kind <> 'command'
          GROUP BY wt.word, tt.kind, tt.key
@@ -85,7 +89,8 @@ export class SessionLexiconQuery extends BaseQuery {
          GROUP BY tt.kind, tt.key
       )
       SELECT pr.word, pr.kind || ':' || pr.key AS target, pr.n_both AS both, pr.n_sessions AS sessions,
-             wc.n AS word_turns, tc.n AS target_turns, pr.n_read AS read
+             wc.n AS word_turns, tc.n AS target_turns, pr.n_read AS read,
+             pr.n_dropped AS dropped
         FROM pr JOIN wc ON wc.word = pr.word JOIN tc ON tc.kind = pr.kind AND tc.key = pr.key`;
     return { pairs, turns: count?.n ?? 0 };
   }

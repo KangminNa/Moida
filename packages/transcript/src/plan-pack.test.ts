@@ -81,3 +81,20 @@ test('예산: 작으면 요약 · 카드로 내려가고 넘지 않는다, 남�
   assert.equal(PlanPack.budgetOf('code'), 5000);
   assert.equal(PlanPack.budgetOf('chat', 99999), 8000);
 });
+
+test('사람이 넣은 회차 (C4a): 지금 칸 맨 위에 적어도 요약, 예산이 작아도 빠지지 않는다', () => {
+  const long = '길게 '.repeat(80);
+  const many = Array.from({ length: 10 }, (_, i) =>
+    pick(i + 1, { state: 'moved', ask: long, decision: long }),
+  );
+  const pinned = pick(99, { via: 'pin', state: 'resolved', ask: long, decision: long });
+  const got = PlanPack.pack([...many, pinned], 500);
+  assert.equal(PlanPack.sectionOf(pinned), 'now');
+  assert.ok(got.text.startsWith('## 지금 잇는 것\n- 세션 99'));
+  assert.deepEqual(got.placed[0], { index: 10, section: 'now', level: 'summary' });
+  const roomy = PlanPack.pack(
+    [pick(1, { via: 'pin', excerpt: { ask: '원문', answer: '답', files: [] } })],
+    3000,
+  );
+  assert.equal(roomy.placed[0]?.level, 'raw');
+});

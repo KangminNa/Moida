@@ -13,6 +13,7 @@ import {
 import { Icon } from '../../_ui/Icon';
 import { RefChips, type RefChoice, RefPicker } from './ChatRefs';
 import { PHOTO_TYPES, pickPhotos } from './chat-photos';
+import { SESSION_REFS_MAX } from './SessionRefPanel';
 
 /** 메시지 한 개의 길이 (서버 Chat.MESSAGE_MAX) */
 const MESSAGE_MAX = 8000;
@@ -28,6 +29,8 @@ export type ChatMessageBody = {
   refs?: (
     | { kind: string; id: string | null }
     | { kind: 'url'; url: string; browser: boolean }
+    // 지난 세션 (C4a): 회차(n)가 없으면 세션 전체. title은 칩에 보인 제목
+    | { kind: 'session'; id: string; n?: number; title: string }
     // 이 화면 (B3, 2026-12-05): 브라우저 창이 보낼 때 붙인다. area는 가리킨 영역 (0~1 비율, U4b)
     | {
         kind: 'screen';
@@ -115,7 +118,9 @@ export function ChatForm({
     const body: ChatMessageBody['refs'] = refs.map((r) =>
       r.kind === 'url'
         ? { kind: 'url', url: r.url ?? '', browser: r.browser }
-        : { kind: r.kind, id: r.id },
+        : r.kind === 'session'
+          ? { kind: 'session', id: r.id ?? '', ...(r.n ? { n: r.n } : {}), title: r.title }
+          : { kind: r.kind, id: r.id },
     );
     if (redirect && onRedirect) return onRedirect({ message: text });
     onSubmit(refsEnabled && body.length > 0 ? { message: text, refs: body } : { message: text });
@@ -140,7 +145,11 @@ export function ChatForm({
   function pick(ref: RefChoice) {
     setRefs((before) =>
       before.length >= REFS_MAX ||
-      before.some((r) => r.kind === ref.kind && (r.id ?? r.url) === (ref.id ?? ref.url))
+      (ref.kind === 'session' &&
+        before.filter((r) => r.kind === 'session').length >= SESSION_REFS_MAX) ||
+      before.some(
+        (r) => r.kind === ref.kind && (r.id ?? r.url) === (ref.id ?? ref.url) && r.n === ref.n,
+      )
         ? before
         : [...before, ref],
     );

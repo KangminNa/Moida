@@ -170,6 +170,7 @@ export const REF_KINDS: Record<string, string> = {
   output: '결과물',
   link: '스크랩',
   url: '주소',
+  session: '세션',
 };
 
 /** ISO 요일 (월 1 ~ 일 7)의 이름 */

@@ -25,13 +25,24 @@ function refsOf(f: RequestFields, body: Record<string, unknown>): readonly RefPi
       if (area === false) r.reject('area', 'x · y · w · h가 0~1 안의 영역이어야 해요');
       return { kind, id: r.uuid('siteId'), url, browser: true, tab, area: area || null };
     }
+    if (kind === TaskRefs.SESSION) {
+      // 지난 세션 (C4a): 세션 id와 회차(없으면 세션 전체), 칩에 보인 제목
+      return {
+        kind,
+        id: r.uuid('id'),
+        url: null,
+        browser: false,
+        n: r.optionalInteger('n', 1, 2_147_483_647),
+        title: (r.optionalText('title', 200) ?? '').trim(),
+      };
+    }
     if (kind === TaskRefs.URL) {
       const url = r.text('url', 2000);
       if (url && !/^https?:\/\//i.test(url)) r.reject('url', 'http · https 주소예요');
       return { kind, id: null, url, browser: raw[i]?.browser === true };
     }
     if (kind && !TaskRefs.KINDS.includes(kind))
-      r.reject('kind', `${TaskRefs.KINDS.join(' · ')} · url · screen 중 하나예요`);
+      r.reject('kind', `${TaskRefs.KINDS.join(' · ')} · url · screen · session 중 하나예요`);
     return { kind, id: r.uuid('id'), url: null, browser: false };
   });
 }

@@ -87,6 +87,24 @@ describe('참조 읽기', () => {
   });
 });
 
+describe('세션 참조 (C4a)', () => {
+  const S = '0190a000-0000-7000-8000-00000000000a';
+  test('회차가 있으면 id#n, 틀린 회차는 버리고 세션 전체로', () => {
+    const got = refs([
+      { kind: 'session', id: S, title: '로그인 고치기', private: true, n: 4 },
+      { kind: 'session', id: S, title: '', private: true, n: -1 },
+      { kind: 'scrap', id: SCRAP, title: '메모' },
+    ]);
+    assert.deepEqual(got.pins, [`${S}#4`, S]);
+    const text = got.brief(PACK);
+    assert.match(
+      text,
+      /로그인 고치기 \(비공개\): 관리자가 넣은 지난 세션 \(id [0-9a-f-]+ · 4회차\)/,
+    );
+    assert.match(text, /session_outline · session_read/);
+  });
+});
+
 describe('사진 (대화에 사진 넣기 ②-b)', () => {
   test('서버가 image로 표시한 결과물만 사진이고, 한 번에 4장까지', () => {
     const photo = (n: number) => ({

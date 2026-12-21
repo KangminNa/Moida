@@ -6569,23 +6569,123 @@ label.ghost.disabled {
   margin: 0;
 }
 
-/* 회차가 본 지난 세션 (C2): 회차 말 아래 칩 하나, 펼치면 구간마다 칩. 붙이기만 한 구간은 옅게 */
-.chat-seen {
+/* 회차의 계획 칩 (C2 · C4a): 회차 말 아래 칩 하나, 펼치면 칸마다 고른 회차. 점은 넣은 단계, ⋯은 빼기 · 늘 넣기 */
+.chat-plan {
   margin: 4px 0;
 }
 
-.chat-seen summary {
+.chat-plan summary {
   list-style: none;
   cursor: pointer;
   width: fit-content;
 }
 
-.chat-seen summary::-webkit-details-marker {
+.chat-plan summary::-webkit-details-marker {
   display: none;
 }
 
-.chat-seen .chips {
-  margin: 6px 0 0;
+.chat-plan-section {
+  margin: 8px 0 0;
+}
+
+.chat-plan-section h4 {
+  margin: 0 0 2px;
+  font-weight: 500;
+}
+
+.chat-plan-section ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chat-plan-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  font-size: 0.8125rem;
+}
+
+.chat-plan-row a {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--fg);
+}
+
+.chat-plan-row.outside a,
+.chat-plan-row.dropped a {
+  color: var(--faint);
+}
+
+.chat-plan-row.dropped a {
+  text-decoration: line-through;
+}
+
+/* 넣은 단계: 원문은 찬 점, 요약은 반, 한 줄은 테두리, 예산 밖은 옅은 테두리 */
+.plan-level {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1.5px var(--muted);
+}
+
+.plan-level.raw {
+  background: var(--muted);
+}
+
+.plan-level.summary {
+  background: linear-gradient(90deg, var(--muted) 50%, transparent 50%);
+}
+
+.plan-level.none {
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}
+
+.plan-more {
+  width: 28px;
+  height: 28px;
+  margin-left: auto;
+}
+
+.plan-menu {
+  position: absolute;
+  top: 100%;
+  right: 0;
+  z-index: 5;
+  display: grid;
+  min-width: 160px;
+  padding: 6px;
+  border-radius: 10px;
+  background: var(--surface);
+  box-shadow: var(--float-2);
+}
+
+.plan-menu button {
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--fg);
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.plan-menu button:hover {
+  background: var(--hover);
+}
+
+.plan-menu p {
+  margin: 4px 10px 2px;
+}
+
+.chat-plan .chips {
+  margin: 4px 0 0;
   padding: 0;
   list-style: none;
 }

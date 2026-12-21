@@ -5,6 +5,7 @@ import { REF_KINDS } from '../../_task/labels';
 import type { ChatRef } from '../../_task/types';
 import { PhotoThumbs } from './PhotoThumbs';
 import { RefSearchPanel } from './RefSearchPanel';
+import { SessionRefPanel } from './SessionRefPanel';
 
 /** 보낼 참조 하나 (서버가 비공개 여부를 정한다) */
 export type RefChoice = Omit<ChatRef, 'private'>;
@@ -47,7 +48,10 @@ function Chips({
       {chips.map(({ r, at }) => (
         <li key={`${r.kind}:${r.id ?? r.url}`} className="pill chip">
           <span>{REF_KINDS[r.kind] ?? r.kind}</span>
-          <span className="clamp-1">{r.title || r.url}</span>
+          <span className="clamp-1">
+            {r.title || r.url || '제목 없음'}
+            {r.n ? ` · ${r.n}회차` : ''}
+          </span>
           {r.private && <span>· 비공개</span>}
           {r.browser && <span>· 서버 브라우저</span>}
           {onRemove && (
@@ -66,7 +70,7 @@ function Chips({
   );
 }
 
-// 참조 넣기 칸 (2026-11-15 B, + · @): 보관함에서 찾기, 주소 넣기, 파일 올리기 (올린 파일은 결과물이 된다).
+// 참조 넣기 칸 (2026-11-15 B, + · @): 보관함에서 찾기, 지난 세션 고르기(C4a), 주소 넣기, 파일 올리기 (올린 파일은 결과물이 된다).
 // 파일을 올리는 동작은 패널이 돌린다 (onUpload): 폼과 이 칸은 API를 부르지 않는다
 export function RefPicker({
   onPick,
@@ -78,7 +82,7 @@ export function RefPicker({
   onUpload: ((file: File) => Promise<RefChoice | null>) | null;
   onClose: () => void;
 }) {
-  const [tab, setTab] = useState<'library' | 'url'>('library');
+  const [tab, setTab] = useState<'library' | 'session' | 'url'>('library');
   const [url, setUrl] = useState('');
   const [uploading, setUploading] = useState(false);
   const goodUrl = /^https?:\/\/\S+$/i.test(url.trim());
@@ -105,6 +109,13 @@ export function RefPicker({
         </button>
         <button
           type="button"
+          className={tab === 'session' ? 'ghost small on' : 'ghost small'}
+          onClick={() => setTab('session')}
+        >
+          세션
+        </button>
+        <button
+          type="button"
           className={tab === 'url' ? 'ghost small on' : 'ghost small'}
           onClick={() => setTab('url')}
         >
@@ -123,6 +134,8 @@ export function RefPicker({
       </div>
       {tab === 'library' ? (
         <RefSearchPanel onPick={onPick} />
+      ) : tab === 'session' ? (
+        <SessionRefPanel onPick={onPick} />
       ) : (
         <div className="stack">
           <input

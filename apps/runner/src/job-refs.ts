@@ -43,6 +43,8 @@ class JobRef {
     readonly image: boolean,
     /** kind screen만: 관리자가 끌어 가리킨 영역의 글 (화면 비율, 콘솔 U4b). 없으면 null */
     readonly area: string | null = null,
+    /** kind session만: 사람이 고른 회차 (없으면 세션 전체, C4a) */
+    readonly n: number | null = null,
   ) {}
 
   /** 가리킨 영역 → "왼쪽 10% · 위 25% · 폭 50% · 높이 12%". 모양이 틀리면 null (좌표만 온다, 그림은 없다) */
@@ -70,7 +72,20 @@ class JobRef {
       url,
       kind === 'output' && id !== null && raw.flag('image'),
       kind === 'screen' ? JobRef.areaOf(raw) : null,
+      kind === 'session' ? JobRef.turnOf(raw) : null,
     );
+  }
+
+  /** 세션 참조의 회차 (1 이상의 정수). 없거나 틀리면 null */
+  private static turnOf(raw: Json): number | null {
+    const n = raw.optionalNumber('n');
+    return n !== null && Number.isInteger(n) && n > 0 ? n : null;
+  }
+
+  /** session_plan의 pins 한 칸: "<id>" 또는 "<id>#<회차>" */
+  get pin(): string | null {
+    if (this.kind !== 'session' || this.id === null) return null;
+    return this.n === null ? this.id : `${this.id}#${this.n}`;
   }
 
   /**
@@ -91,6 +106,9 @@ class JobRef {
       area: this.area ?? '',
       // 주소는 read_url로만 읽는다. 옛 대화의 "서버 브라우저로 열 주소"(browser: true)는 둘러보기와 함께 없앴다 (2026-12-06 B4)
       read: kind !== 'screen' && this.url !== null,
+      // 사람이 @로 넣은 세션 (C4a): 묶음 맨 위에 실리고, 더 보려면 session_read로
+      session: kind === 'session' && this.id !== null,
+      turn: this.n === null ? '' : String(this.n),
       ...photo,
     });
   }
@@ -98,7 +116,7 @@ class JobRef {
 
 // 관리자가 대화에 넣은 참조 (2026-11-15 B, payload.refs): 결과물 · 스크랩 · 페이지 · 주소 · 화면.
 // 디자인 파일(Penpot) 참조는 2026-12-16에 작업장과 함께 지웠다.
-// 위키 · 세션 참조는 vault와 함께 없앴다 (2026-12-09). 주소는 AI가 read_url로 읽는다.
+// 위키 참조는 vault와 함께 없앴다 (2026-12-09). 세션 참조는 C4a(2026-12-21)에 session 모듈의 세션으로 다시 생겼다. 주소는 AI가 read_url로 읽는다.
 // 결과물 파일은 이름만 보인다 (사진은 아래)
 // (비공개 참조는 위임으로 셸 있는 담당에게 넘기지 못한다: 서버의 TaskRefs.handOn).
 // 사진(image)은 칸 밖의 일이 work/photos/에 받아 AI CLI가 직접 본다 (JobPhotos, 대화에 사진 넣기 ②-b).
@@ -124,6 +142,11 @@ export class JobRefs {
 
   get empty(): boolean {
     return this.refs.length === 0;
+  }
+
+  /** 사람이 넣은 세션: session_plan의 pins (3개까지, 서버의 TaskRefs.SESSIONS_MAX와 같다) */
+  get pins(): string[] {
+    return this.refs.flatMap((r) => (r.pin ? [r.pin] : [])).slice(0, 3);
   }
 
   /** 받아 둘 결과물 (id) */

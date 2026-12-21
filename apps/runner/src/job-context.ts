@@ -24,6 +24,7 @@ export class JobContext implements JobNote {
           request: job.instruction.slice(0, 4000),
           for: JobContext.kindOf(job),
           ...(job.workDir ? { cwd: job.workDir } : {}),
+          ...(job.refs.pins.length ? { pins: job.refs.pins } : {}),
         },
         0,
         signal,

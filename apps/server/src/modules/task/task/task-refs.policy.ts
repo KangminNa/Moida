@@ -17,6 +17,8 @@ export type TaskRef = {
   tab?: string;
   /** kind screen만: 관리자가 끌어 가리킨 영역 (콘솔 U4b, 2026-12-07). 없으면 null */
   area?: ScreenArea | null;
+  /** kind session만: 집은 회차 (C4a). 없으면 세션 전체 */
+  n?: number | null;
 };
 
 /** 화면에서 가리킨 영역: 화면 크기에 대한 비율 0~1 (자른 그림은 AI에게 가지 않는다, 원칙 8) */
@@ -30,6 +32,9 @@ export type RefPick = {
   browser: boolean;
   tab?: string;
   area?: ScreenArea | null;
+  /** kind session만: 회차 번호 · 사람이 본 제목 (C4a) */
+  n?: number | null;
+  title?: string;
 };
 
 /** 보관함이 알려 준 줄 (LibraryQuery.describe): 무엇인지, 공개 범위, 바깥 주소(읽은 글 · 공개 페이지) */
@@ -41,7 +46,7 @@ export type RefFound = {
   url: string | null;
 };
 
-// 대화에 넣은 참조 (2026-11-15 B, 기획서 결정): 글 · 페이지 · 결과물 · 스크랩, 그리고 주소 (위키 · 세션은 2026-12-09에 없앴다).
+// 대화에 넣은 참조 (2026-11-15 B, 기획서 결정): 글 · 페이지 · 결과물 · 스크랩, 그리고 주소 (위키 · 세션은 2026-12-09에 없앴고, 지난 세션은 C4a에 계획의 핀으로 다시 넣었다).
 // 회차마다 고른 것만 그 작업의 토큰에 읽기 허락(Actor.mayRead)으로 봉인한다 (만들기 재료와 같은 길). 내용을 지시문에 복사하지 않는다.
 // 비공개 참조도 어느 에이전트에게나 넘긴다 (2026-11-21, 사용자 결정 "비공개도 그냥 읽어": 모두 같은 에이전트).
 // 위임은 위 작업의 참조 가운데서만 고른다 (AI가 허락을 만들 수 없다)
@@ -57,6 +62,12 @@ export class TaskRefs {
    * url은 그 탭의 주소. 보관함의 것이 아니라 읽기 허락이 없고, 브라우저 담당에게 넘기면 그 사이트 일이 그 탭에서 이어 한다
    */
   static readonly SCREEN = 'screen';
+  /**
+   * 지난 세션 (C4a, docs/세션.md 10장): 관리자가 입력의 @로 넣은 세션 · 회차. 러너가 session_plan의 pins로 넘겨
+   * 묶음 글의 맨 위에 넣는다. session 모듈의 것이라 여기서는 모양만 본다 (없는 세션은 계획이 건너뛴다)
+   */
+  static readonly SESSION = 'session';
+  static readonly SESSIONS_MAX = 3;
   /** 공개로 보는 값 (보관함 줄의 visibility: 페이지는 public, 글은 published) */
   private static readonly PUBLIC: readonly string[] = ['public', 'published'];
 
@@ -80,6 +91,8 @@ export class TaskRefs {
     if (picks.length > TaskRefs.MAX) throw new RuleViolation(`참조는 ${TaskRefs.MAX}개까지예요`);
     if (picks.filter((p) => p.kind === TaskRefs.SCREEN).length > 1)
       throw new RuleViolation('이 화면은 한 메시지에 하나예요');
+    if (picks.filter((p) => p.kind === TaskRefs.SESSION).length > TaskRefs.SESSIONS_MAX)
+      throw new RuleViolation(`세션은 한 메시지에 ${TaskRefs.SESSIONS_MAX}개까지예요`);
     const lines = picks.map((p): TaskRef => {
       if (p.kind === TaskRefs.SCREEN)
         return {
@@ -92,6 +105,17 @@ export class TaskRefs {
           image: false,
           tab: p.tab ?? '',
           area: p.area ?? null,
+        };
+      if (p.kind === TaskRefs.SESSION)
+        return {
+          kind: p.kind,
+          id: p.id,
+          title: p.title ?? '',
+          private: true,
+          url: null,
+          browser: false,
+          image: false,
+          n: p.n ?? null,
         };
       if (p.kind === TaskRefs.URL)
         return {
@@ -197,7 +221,7 @@ export class TaskRefs {
 
   /** 보관함 밖의 참조 (읽기 허락 없음): 주소 · 이 화면 · 이 파일 */
   private static outside(kind: string): boolean {
-    return kind === TaskRefs.URL || kind === TaskRefs.SCREEN;
+    return kind === TaskRefs.URL || kind === TaskRefs.SCREEN || kind === TaskRefs.SESSION;
   }
 
   private static hostOf(url: string): string {
@@ -209,6 +233,6 @@ export class TaskRefs {
   }
 
   private static key(line: TaskRef): string {
-    return `${line.kind}:${line.id ?? line.url}`;
+    return `${line.kind}:${line.id ?? line.url}${line.n ? `#${line.n}` : ''}`;
   }
 }

@@ -230,7 +230,8 @@ export function ChatThreadPanel({
           onChangeDecision={changeDecision}
           best={d.card?.gate?.best ?? null}
           live={live}
-          seen={seen.data?.uses}
+          plan={seen.data}
+          onPlanChanged={seen.reload}
         />
         {waking.problem && <p className="error">{waking.problem}</p>}
         {cancelling.problem && <p className="error">{cancelling.problem}</p>}

@@ -29,7 +29,8 @@ export interface PackPick {
   ask: string | null;
   decision: string | null;
   why: readonly string[];
-  via: 'direct' | 'spread';
+  /** 질문과 바로 맞음 · 관계로만 닿음(C3a) · 사람이 넣음(C4a: 입력의 @ · 칩의 늘 넣기) */
+  via: 'direct' | 'spread' | 'pin';
   /** 퍼짐을 준 관계 (C3a의 link.kind) */
   edge: string | null;
   staleBy: { sessionId: string; n: number } | null;
@@ -65,6 +66,9 @@ export class PlanPack {
     similar: '## 비슷한 것',
     ref: '## 참고',
   };
+  /** 사람이 넣은 회차는 몇 개까지, 예산의 몇 할까지 먼저 떼는지 (C4a) */
+  static readonly PINS = 3;
+  static readonly PIN_SHARE = 0.5;
   /** 원문 발췌는 몇 회차까지, 한 칸의 글자 */
   static readonly RAW_MAX = 4;
   private static readonly RAW_CUT = 300;
@@ -72,29 +76,57 @@ export class PlanPack {
   private static readonly FILES = 5;
   private static readonly OPEN = new Set(['open', 'unresolved', 'continued']);
 
-  /** 칸: 나중에 바뀐 것은 참고, 안 끝났거나 나중에 고친 회차는 지금, 해결 + 결론은 정한 것, 관계로 닿은 것은 비슷한 것 */
+  /** 칸: 사람이 넣은 것은 지금, 나중에 바뀐 것은 참고, 안 끝났거나 나중에 고친 회차는 지금, 해결 + 결론은 정한 것, 관계로 닿은 것은 비슷한 것 */
   static sectionOf(p: PackPick): PackSection {
+    if (p.via === 'pin') return 'now';
     if (p.staleBy) return 'ref';
     if (PlanPack.OPEN.has(p.state ?? 'open') || p.edge === 'later') return 'now';
     if (p.state === 'resolved' && p.decision) return 'decided';
     return p.via === 'spread' ? 'similar' : 'ref';
   }
 
-  /** 예산 안의 묶음 글과 넣은 회차. 고른 것이 없으면 빈 글. 몫은 기본 또는 배운 몫(C3c, PlanLearn.shares) */
+  /**
+   * 예산 안의 묶음 글과 넣은 회차. 고른 것이 없으면 빈 글. 몫은 기본 또는 배운 몫(C3c, PlanLearn.shares).
+   * 사람이 넣은 회차(via pin, C4a)는 먼저 지금 칸 맨 위에 적어도 요약으로 넣고(예산의 절반까지는 원문도), 남은 예산을 칸에 나눈다
+   */
   static pack(
     picks: readonly PackPick[],
     budget: number,
     shares: Readonly<Record<PackSection, number>> = PlanPack.SHARE,
   ): { text: string; placed: Placed[] } {
     const groups = new Map<PackSection, number[]>(PlanPack.ORDER.map((s) => [s, []]));
-    for (const [i, p] of picks.entries()) groups.get(PlanPack.sectionOf(p))?.push(i);
-    const parts: string[] = [];
+    const pins: number[] = [];
+    for (const [i, p] of picks.entries()) {
+      if (p.via === 'pin' && pins.length < PlanPack.PINS) pins.push(i);
+      else groups.get(PlanPack.sectionOf(p))?.push(i);
+    }
+    const blocksOf = new Map<PackSection, string[]>(PlanPack.ORDER.map((s) => [s, []]));
     const placed: Placed[] = [];
-    let carry = 0;
     let raws = 0;
+    let used = pins.length > 0 ? PlanPack.HEAD.now.length + 1 : 0;
+    for (const index of pins) {
+      const p = picks[index] as PackPick;
+      const levels = PlanPack.levelsOf(p, raws).filter((l) => l !== 'card');
+      let block = PlanPack.block(p, 'summary');
+      let level: PackLevel = 'summary';
+      for (const l of levels) {
+        const b = PlanPack.block(p, l);
+        if (used + b.length + 1 <= budget * PlanPack.PIN_SHARE) {
+          block = b;
+          level = l;
+          break;
+        }
+      }
+      blocksOf.get('now')?.push(block);
+      placed.push({ index, section: 'now', level });
+      used += block.length + 1;
+      if (level === 'raw') raws++;
+    }
+    const rest = Math.max(0, budget - used);
+    let carry = 0;
     for (const section of PlanPack.ORDER) {
-      let room = carry + shares[section] * budget;
-      const blocks: string[] = [];
+      let room = carry + shares[section] * rest;
+      const blocks = blocksOf.get(section) as string[];
       for (const index of groups.get(section) ?? []) {
         const p = picks[index] as PackPick;
         const head = blocks.length === 0 ? PlanPack.HEAD[section].length + 1 : 0;
@@ -108,9 +140,12 @@ export class PlanPack {
           break;
         }
       }
-      if (blocks.length > 0) parts.push([PlanPack.HEAD[section], ...blocks].join('\n'));
       carry = Math.max(0, room);
     }
+    const parts = PlanPack.ORDER.flatMap((section) => {
+      const blocks = blocksOf.get(section) ?? [];
+      return blocks.length > 0 ? [[PlanPack.HEAD[section], ...blocks].join('\n')] : [];
+    });
     return { text: parts.join('\n'), placed };
   }
 
