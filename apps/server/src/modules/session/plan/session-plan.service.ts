@@ -1,0 +1,55 @@
+import { Injectable } from '@nestjs/common';
+import { type Actor, AgentActor, BaseService, Database } from '../../platform';
+import { TaskQuery } from '../../task';
+import type { SessionReadInput } from '../read/session-read.input';
+import { SessionReadQuery } from '../read/session-read.query';
+import type { SessionLinesView } from '../read/session-read.view';
+import { SessionPlan } from './session-plan';
+import type { SessionPlanInput } from './session-plan.input';
+import { SessionPlanQuery } from './session-plan.query';
+import { SessionPlanRepository } from './session-plan.repository';
+import type { SessionPlanView } from './session-plan.view';
+
+// context 계획 C2의 기록 (docs/세션.md 10장). 고르기 · 읽기는 Query가 트랜잭션 밖에서 하고, 작업 토큰(Moda)일 때만
+// 짧은 트랜잭션에서 무엇을 골랐는지 · 읽었는지를 남긴다. 대화는 입력이 아니라 작업 토큰의 맨 위 일에서 (TaskQuery.chatOfRun).
+// 사람의 AI 도구(memory 기기) · 주인의 화면은 남기지 않는다
+@Injectable()
+export class SessionPlanService extends BaseService {
+  constructor(
+    db: Database,
+    private readonly plans: SessionPlanQuery,
+    private readonly reads: SessionReadQuery,
+    private readonly tasks: TaskQuery,
+  ) {
+    super(db);
+  }
+
+  async plan(actor: Actor, req: SessionPlanInput): Promise<SessionPlanView> {
+    const started = Date.now();
+    const view = await this.plans.plan(actor, req);
+    if (!(actor instanceof AgentActor)) return view;
+    const who = await this.whoOf(actor);
+    const answer = view.toJSON();
+    const plan = SessionPlan.open(who, req.request, answer, Date.now() - started, new Date());
+    await this.transaction((tx) => new SessionPlanRepository(tx).add(plan));
+    return view.recorded(plan.id);
+  }
+
+  /** session_read: 작업 토큰이면 읽은 구간을 한 줄 남긴다 */
+  async read(actor: Actor, req: SessionReadInput): Promise<SessionLinesView> {
+    const view = await this.reads.read(actor, req);
+    if (!(actor instanceof AgentActor)) return view;
+    const use = SessionPlan.readUse(await this.whoOf(actor), req.sessionId, view.span, new Date());
+    if (use) await this.transaction((tx) => new SessionPlanRepository(tx).addUse(use));
+    return view;
+  }
+
+  private async whoOf(actor: AgentActor) {
+    const agent = AgentActor.require(actor);
+    return {
+      spaceId: agent.spaceId,
+      taskId: agent.taskId,
+      chatId: await this.tasks.chatOfRun(actor),
+    };
+  }
+}

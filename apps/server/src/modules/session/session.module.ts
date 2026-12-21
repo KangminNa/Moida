@@ -2,6 +2,10 @@ import { Logger, Module, type OnApplicationBootstrap, type OnModuleInit } from '
 import { BlobStore, SecretRotation, SystemActor } from '../platform';
 import { TaskModule } from '../task';
 import { SessionArchiveQuery } from './archive/session-archive.query';
+import { SessionLinkQuery } from './plan/session-link.query';
+import { SessionPlanController } from './plan/session-plan.api';
+import { SessionPlanQuery } from './plan/session-plan.query';
+import { SessionPlanService } from './plan/session-plan.service';
 import { SessionQuery } from './push/session.query';
 import { SessionPushService } from './push/session-push.service';
 import { SessionReparseService } from './push/session-reparse.service';
@@ -15,7 +19,7 @@ import { SessionTools } from './session-tools';
 // 원본은 바이트 자리로 이어 붙이기만 하고(잠가서 파일 저장소에), 정리본은 서버가 원본에서 만든다 (파서 @moida/transcript)
 @Module({
   imports: [TaskModule],
-  controllers: [SessionReadController],
+  controllers: [SessionPlanController, SessionReadController],
   providers: [
     SessionQuery,
     SessionPushService,
@@ -24,6 +28,9 @@ import { SessionTools } from './session-tools';
     SessionArchiveQuery,
     SessionReadQuery,
     SessionTurnQuery,
+    SessionPlanQuery,
+    SessionLinkQuery,
+    SessionPlanService,
     SessionTools,
     ...SessionTools.PROVIDERS,
   ],

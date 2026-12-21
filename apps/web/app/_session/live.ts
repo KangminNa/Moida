@@ -2,7 +2,7 @@
 
 import { type ApiReply, api } from '../_lib/client-api';
 import { useLiveValue } from '../_lib/use-live';
-import type { SessionLines, SessionList, SessionOutline, SessionTrail } from './types';
+import type { SessionLines, SessionList, SessionOutline, SessionTrail, SessionUses } from './types';
 
 // 세션 화면의 읽기 (S1f). 세션에는 변경 신호가 없어 처음과 다시 읽기에만 읽는다 (topics null)
 
@@ -52,6 +52,18 @@ export function useSessionTrail(target: string | null) {
       target === null
         ? { ok: true, data: { target: '', events: [] } }
         : api<SessionTrail>('GET', `/api/sessions/trail?target=${encodeURIComponent(target)}`),
+    null,
+  );
+}
+
+/**
+ * 대화 하나가 본 세션 (C2): 시작 전 계획이 붙인 회차(prompt) · Moda가 읽은 회차(read).
+ * 세션에는 변경 신호가 없어 stamp(회차 수 · 마지막 끝난 때)가 바뀔 때 다시 읽는다
+ */
+export function useChatSessionUses(chatId: string, stamp: string) {
+  return useLiveValue(
+    `session-uses:${chatId}:${stamp}`,
+    () => api<SessionUses>('GET', `/api/sessions/uses?chat_id=${chatId}`),
     null,
   );
 }

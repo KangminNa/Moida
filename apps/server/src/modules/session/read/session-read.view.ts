@@ -52,6 +52,14 @@ export type TurnOutlineRow = Pick<
   'n' | 'seq_from' | 'seq_to' | 'start_at' | 'end_at' | 'ask' | 'decision' | 'errors'
 > & { targets: TurnTargetSum[]; state: string; why: string };
 
+/** 목차에 싣는 이어진 세션 (C2) */
+type RelatedHeadRow = {
+  session_id: string;
+  title: string | null;
+  last_at: Date | null;
+  reasons: string[];
+};
+
 /** 대상 이력의 한 줄 (C1): 그 대상에 손댄 회차 하나 */
 export type TrailEventRow = Pick<TurnRow, 'session_id' | 'n' | 'ask'> & {
   at: Date | null;
@@ -103,6 +111,8 @@ export class SessionOutlineView {
     private readonly marks: readonly Pick<LineRow, 'seq' | 'at' | 'role' | 'kind' | 'text'>[],
     private readonly more: boolean,
     private readonly turns: readonly TurnOutlineRow[] = [],
+    /** 이어진 세션 (C2, 위 5개) */
+    private readonly related: readonly RelatedHeadRow[] = [],
   ) {}
 
   toJSON() {
@@ -130,6 +140,12 @@ export class SessionOutlineView {
         state: t.state,
         why: t.why,
         targets: t.targets.slice(0, 5),
+      })),
+      related: this.related.map((r) => ({
+        sessionId: r.session_id,
+        title: r.title,
+        lastAt: r.last_at,
+        reasons: r.reasons,
       })),
     };
   }
@@ -170,6 +186,13 @@ export class SessionLinesView {
     >[],
     private readonly nextSeq: number | null,
   ) {}
+
+  /** 읽은 줄의 범위 (C2의 본 기록). 줄이 없으면 null */
+  get span(): { from: number; to: number } | null {
+    const first = this.lines[0];
+    const last = this.lines[this.lines.length - 1];
+    return first && last ? { from: first.seq, to: last.seq } : null;
+  }
 
   toJSON() {
     return {

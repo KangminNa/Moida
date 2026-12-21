@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
+import { SessionPlanService } from '../plan/session-plan.service';
 import { LINE_ROLE, SESSION_ORIGIN, SESSION_TOOL, TURN_TARGET_VERB } from '../session.tables';
 import {
   SessionFindInput,
@@ -98,12 +99,13 @@ export class SessionReadTool extends BaseTool {
     required: ['session_id'],
   };
 
-  constructor(private readonly query: SessionReadQuery) {
+  constructor(private readonly service: SessionPlanService) {
     super();
   }
 
+  /** 작업 토큰이면 읽은 구간을 남긴다 (C2의 본 기록) */
   handle(actor: Actor, raw: unknown): Promise<SessionLinesView> {
-    return this.query.read(actor, SessionReadInput.fromTool(raw));
+    return this.service.read(actor, SessionReadInput.fromTool(raw));
   }
 }
 

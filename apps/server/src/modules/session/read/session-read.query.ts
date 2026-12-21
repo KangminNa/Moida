@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { Actor, AgentActor, BaseQuery, NotFound } from '../../platform';
+import { SessionLinkQuery } from '../plan/session-link.query';
 import type { LineRow, SessionRow } from '../session.tables';
 import {
   SessionFindInput,
@@ -31,6 +32,8 @@ export class SessionReadQuery extends BaseQuery {
   private static readonly ASK_TEXT = 200;
   private static readonly SUMMARY_TEXT = 300;
   private static readonly FILES = 5;
+  /** 목차의 이어진 세션 수 (C2) */
+  private static readonly RELATED = 5;
 
   async find(actor: Actor, req: SessionFindInput): Promise<SessionFindView> {
     const spaceId = SessionReadQuery.spaceOf(actor);
@@ -124,6 +127,7 @@ export class SessionReadQuery extends BaseQuery {
       marks.slice(0, SessionReadQuery.MARKS),
       marks.length > SessionReadQuery.MARKS,
       await SessionTurnQuery.turnsOf(this.sql, req.sessionId),
+      await SessionLinkQuery.relatedOf(this.sql, spaceId, req.sessionId, SessionReadQuery.RELATED),
     );
   }
 
@@ -227,7 +231,7 @@ export class SessionReadQuery extends BaseQuery {
       WHERE session_id = ${sessionId} AND role = 'summary'), 1)`;
   }
 
-  private static escape(text: string): string {
+  static escape(text: string): string {
     return text.replace(/[\\%_]/g, (c) => `\\${c}`);
   }
 }

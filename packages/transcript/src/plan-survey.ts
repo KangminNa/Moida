@@ -1,12 +1,13 @@
 import type { Line, SessionMeta, Tool } from './line';
 import { type PlanQuestion, PlanQuestionReader, type QuestionTarget } from './plan-question';
+import { PlanScore, type ScoreTarget } from './plan-score';
 import { type Target, TargetExtractor } from './targets';
-import { type Turn, TurnSplitter } from './turns';
+import { type Turn, TurnSplitter, TurnState, type TurnStateKind } from './turns';
 
 // context 계획 C0 조사 (docs/세션.md 10장): ② 후보 찾기 → ③ 점수 · 상한을 메모리에서 돌려 기준값을 잰다.
 // 서버의 SQL(대상 색인 · pg_bigm grep · 기간)을 흉내 낸다. AI는 없다.
-//   점수 = 대상 일치 5 (질문 낱말이 대상 열쇠에 들면 3) + Σ log(1 + 낱말 나온 수) + 최근성 2·½^(일/14)
-//        + 같은 cwd 2 + 사람 말 있는 회차 1. 기간이 있으면 그 밖의 회차는 뺀다. 단위는 회차 (C1, 사람 말 하나 ~ 다음 사람 말 앞)
+//   점수는 서버의 session_plan과 같은 PlanScore (C2: 대상 × 종류 무게 × IDF + 낱말 + 최근 + 같은 cwd + 해결됨).
+//   기간이 있으면 그 밖의 회차는 뺀다. 단위는 회차 (C1, 사람 말 하나 ~ 다음 사람 말 앞)
 
 export interface PlanSession {
   key: string;
@@ -19,10 +20,13 @@ export interface PlanSession {
   turns: Turn[];
   /** 줄마다 든 회차의 번호 (0부터) */
   turnOf: Int32Array;
+  /** 회차마다 판정 (읽을 때 셈, C1) */
+  states: TurnStateKind[];
 }
 
 export interface Pick {
   session: PlanSession;
+  sessionKey: string;
   turn: Turn;
   score: number;
   /** 고른 까닭: 맞은 대상 · 낱말 수 */
@@ -45,12 +49,14 @@ export interface PlanLimits {
   perSession: number;
 }
 
-const DAY = 86_400_000;
-
 export class PlanSurvey {
   readonly sessions: PlanSession[] = [];
+  /** 대상(kind:key)마다 그 대상을 쓴 세션 수 (IDF의 df). 세션을 더하면 다시 센다 */
+  private df: Map<string, number> | null = null;
 
-  constructor(private readonly limits: PlanLimits = { top: 20, perSession: 3 }) {}
+  constructor(
+    private readonly limits: PlanLimits = { top: PlanScore.TOP, perSession: PlanScore.PER_SESSION },
+  ) {}
 
   add(key: string, tool: Tool, meta: SessionMeta, lines: readonly Line[]): void {
     const targets = TargetExtractor.from(lines, meta);
@@ -60,6 +66,7 @@ export class PlanSurvey {
     turns.forEach((t, i) => {
       turnOf.fill(i, t.from - 1, t.to);
     });
+    this.df = null;
     this.sessions.push({
       key,
       tool,
@@ -70,6 +77,7 @@ export class PlanSurvey {
       targets,
       turns,
       turnOf,
+      states: turns.map((t, i) => TurnState.of(t, turns[i + 1] ?? null).state),
     });
   }
 
@@ -77,17 +85,9 @@ export class PlanSurvey {
     const started = performance.now();
     const all: Pick[] = [];
     for (const session of this.sessions) all.push(...this.score(session, question, now));
-    all.sort((a, b) => b.score - a.score);
-    const per = new Map<PlanSession, number>();
-    const picks: Pick[] = [];
-    for (const p of all) {
-      const n = per.get(p.session) ?? 0;
-      if (n >= this.limits.perSession || picks.length >= this.limits.top) continue;
-      per.set(p.session, n + 1);
-      picks.push(p);
-    }
+    const { picks, more } = PlanScore.cap(all, this.limits.top, this.limits.perSession);
     const ms = performance.now() - started;
-    return { picks, more: all.length - picks.length, ms, ...PlanSurvey.grade(question, picks) };
+    return { picks, more, ms, ...PlanSurvey.grade(question, picks) };
   }
 
   /** 한 세션의 회차마다 점수. 증거가 없는 회차는 후보가 아니다 (기간 질문은 기간 안이면 후보) */
@@ -103,6 +103,7 @@ export class PlanSurvey {
       });
     }
     const sameCwd = !!q.cwd && session.cwd === q.cwd;
+    const df = this.dfMap();
     const out: Pick[] = [];
     session.turns.forEach((turn, i) => {
       const end = turn.endAt ? Date.parse(turn.endAt) : Number.NaN;
@@ -111,31 +112,55 @@ export class PlanSurvey {
         return;
       const matched = PlanSurvey.matchTargets(turn, q);
       const terms = termHits[i] ?? {};
-      const termScore = Object.values(terms).reduce((s, n) => s + Math.log(1 + n), 0);
-      if (!matched.score && !termScore && !q.window) return;
-      const age = Number.isNaN(end) ? 365 : Math.max(0, (now - end) / DAY);
-      const score =
-        matched.score +
-        termScore +
-        2 * 0.5 ** (age / 14) +
-        (sameCwd ? 2 : 0) +
-        (turn.ask !== null ? 1 : 0);
-      out.push({ session, turn, score, why: { targets: matched.keys, terms } });
+      if (!matched.hits.length && !Object.keys(terms).length && !q.window) return;
+      const targets: ScoreTarget[] = matched.hits.map((h) => ({
+        ...h,
+        df: df.get(`${h.kind}:${h.key}`) ?? 1,
+      }));
+      const { score } = PlanScore.of(
+        {
+          targets,
+          terms,
+          endAt: Number.isNaN(end) ? null : end,
+          sameCwd,
+          state: session.states[i] ?? null,
+        },
+        this.sessions.length,
+        now,
+      );
+      out.push({
+        session,
+        sessionKey: session.key,
+        turn,
+        score,
+        why: { targets: matched.keys, terms },
+      });
     });
     return out;
   }
 
-  /** 질문의 대상이 회차의 대상과 맞는가: 같은 열쇠 · 파일 끝 이름 · 호스트 5, 질문 낱말이 열쇠에 들면 3 */
+  private dfMap(): Map<string, number> {
+    if (this.df) return this.df;
+    const df = new Map<string, number>();
+    for (const s of this.sessions) {
+      for (const id of new Set(s.targets.map((t) => `${t.kind}:${t.key}`)))
+        df.set(id, (df.get(id) ?? 0) + 1);
+    }
+    this.df = df;
+    return df;
+  }
+
+  /** 질문의 대상이 회차의 대상과 맞는가: 같은 열쇠 · 파일 끝 이름 · 호스트(exact), 질문 낱말이 열쇠에 들면 exact 아님 */
   static matchTargets(
     turn: { targets: Turn['targets'] },
     q: PlanQuestion,
-  ): { score: number; keys: string[] } {
+  ): { hits: Omit<ScoreTarget, 'df'>[]; keys: string[] } {
     const keys = new Set<string>();
-    let score = 0;
+    const hits: Omit<ScoreTarget, 'df'>[] = [];
     for (const want of q.targets) {
       const hit = turn.targets.find((t) => PlanSurvey.same(t, want));
-      if (hit) {
-        score += 5;
+      if (hit && !keys.has(`${hit.kind} ${hit.key}`)) {
+        hits.push({ kind: hit.kind, key: hit.key, exact: true });
         keys.add(`${hit.kind} ${hit.key}`);
       }
     }
@@ -144,11 +169,11 @@ export class PlanSurvey {
       if (t.length < 4) continue;
       const hit = turn.targets.find((x) => x.kind !== 'command' && x.key.includes(t));
       if (hit && !keys.has(`${hit.kind} ${hit.key}`)) {
-        score += 3;
+        hits.push({ kind: hit.kind, key: hit.key, exact: false });
         keys.add(`${hit.kind} ${hit.key}`);
       }
     }
-    return { score, keys: [...keys] };
+    return { hits, keys: [...keys] };
   }
 
   private static same(t: { kind: Target['kind']; key: string }, want: QuestionTarget): boolean {

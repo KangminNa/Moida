@@ -22,6 +22,20 @@ export interface LineRow {
 }
 export type LineNew = Partial<LineRow> & Pick<LineRow, 'session_id' | 'seq' | 'role' | 'kind' | 'text' | 'source_ref'>;
 
+/** session.plans */
+export interface PlanRow {
+  id: string;
+  space_id: string;
+  task_id: string;
+  chat_id: string | null;
+  request: string;
+  signals: unknown;
+  picks: unknown;
+  ms: number;
+  created_at: Date;
+}
+export type PlanNew = Partial<PlanRow> & Pick<PlanRow, 'id' | 'space_id' | 'task_id' | 'request' | 'signals' | 'picks' | 'ms' | 'created_at'>;
+
 /** session.raw_chunks */
 export interface RawChunkRow {
   session_id: string;
@@ -117,3 +131,21 @@ export interface UnknownRow {
   count: number;
 }
 export type UnknownNew = Partial<UnknownRow> & Pick<UnknownRow, 'session_id' | 'type' | 'count'>;
+
+/** session.uses.via (값 목록 CHECK) */
+export const USE_VIA = ['prompt', 'read'] as const;
+export type UseVia = (typeof USE_VIA)[number];
+/** session.uses */
+export interface UseRow {
+  id: string;
+  space_id: string;
+  plan_id: string | null;
+  task_id: string;
+  chat_id: string | null;
+  session_id: string;
+  seq_from: number;
+  seq_to: number;
+  via: UseVia;
+  at: Date;
+}
+export type UseNew = Partial<UseRow> & Pick<UseRow, 'id' | 'space_id' | 'task_id' | 'session_id' | 'seq_from' | 'seq_to' | 'via' | 'at'>;

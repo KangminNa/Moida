@@ -1,3 +1,4 @@
+import type { SessionUsesView } from '../../../server/src/modules/session/plan/session-plan.view';
 import type {
   SessionFindView,
   SessionLinesView,
@@ -13,3 +14,6 @@ export type SessionOutline = ReturnType<SessionOutlineView['toJSON']>;
 export type SessionLines = ReturnType<SessionLinesView['toJSON']>;
 export type SessionTurn = SessionOutline['turns'][number];
 export type SessionTrail = ReturnType<SessionTrailView['toJSON']>;
+// C2: 대화 하나가 본 세션 (계획 · 쓰임), 세션 하나와 이어진 세션
+export type SessionUses = ReturnType<SessionUsesView['toJSON']>;
+export type SessionUse = SessionUses['uses'][number];
