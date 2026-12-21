@@ -2,7 +2,7 @@ import { BaseEntity } from '../../platform';
 import type { PlanNew, UseNew } from '../session.tables';
 
 /** 기록할 고른 회차 (SessionPlanView.toJSON의 picks와 같은 모양) */
-type PickedSpan = { sessionId: string; from: number; to: number };
+type PickedSpan = { sessionId: string; from: number; to: number; level: string | null };
 
 // context 계획 하나의 기록 (C2, docs/세션.md 10장). 작업 토큰이 부른 session_plan만 남긴다: 무엇을 골랐는지(plans)와
 // 지시문에 붙인 회차(uses via prompt). Moda가 session_read로 읽은 구간은 readUse가 한 줄(via read)로 만든다. 둘 다 추가만
@@ -63,19 +63,21 @@ export class SessionPlan extends BaseEntity {
     return this.plan;
   }
 
-  /** 지시문에 붙인 회차마다 한 줄 */
+  /** 지시문(묶음 글)에 들어간 회차마다 한 줄. 예산 밖으로 빠진 회차(level null)는 남기지 않는다 (C3b) */
   get promptUses(): UseNew[] {
-    return this.spans.map((s) => ({
-      id: SessionPlan.newId(),
-      space_id: this.plan.space_id,
-      plan_id: this.plan.id,
-      task_id: this.plan.task_id,
-      chat_id: this.plan.chat_id ?? null,
-      session_id: s.sessionId,
-      seq_from: s.from,
-      seq_to: s.to,
-      via: 'prompt',
-      at: this.plan.created_at,
-    }));
+    return this.spans
+      .filter((s) => s.level !== null)
+      .map((s) => ({
+        id: SessionPlan.newId(),
+        space_id: this.plan.space_id,
+        plan_id: this.plan.id,
+        task_id: this.plan.task_id,
+        chat_id: this.plan.chat_id ?? null,
+        session_id: s.sessionId,
+        seq_from: s.from,
+        seq_to: s.to,
+        via: 'prompt',
+        at: this.plan.created_at,
+      }));
   }
 }

@@ -18,6 +18,15 @@ export function readerFor(tool: Tool): Reader {
   return tool === 'codex' ? new CodexReader() : new ClaudeReader();
 }
 export {
+  type PackExcerpt,
+  type PackFor,
+  type PackLevel,
+  type PackPick,
+  type PackSection,
+  type Placed,
+  PlanPack,
+} from './plan-pack';
+export {
   type PlanQuestion,
   type PlanQuestionInput,
   PlanQuestionReader,
@@ -25,6 +34,7 @@ export {
 export { PlanScore, type Scored, type ScoreFacts, type ScoreTarget } from './plan-score';
 export { type EdgeKind, PlanSpread, type Spread, type SpreadEdge } from './plan-spread';
 export { type Pick, type PlanAnswer, type PlanSession, PlanSurvey } from './plan-survey';
+export { SurveyPack, type SurveyPacked } from './plan-survey-pack';
 export { type Pushed, PushedFiles } from './pushed-files';
 export { type SessionFile, SessionFiles } from './session-files';
 export { type PushCaller, type PushReply, SessionUploader, UploadFailed } from './session-uploader';

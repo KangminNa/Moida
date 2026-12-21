@@ -5,6 +5,7 @@ import { SessionReadQuery } from '../read/session-read.query';
 import { SessionTurnQuery } from '../read/session-turn.query';
 import type { TurnRow, TurnTargetKind } from '../session.tables';
 import { SessionEdgeQuery } from './session-edge.query';
+import { SessionPackQuery } from './session-pack.query';
 import type { SessionPlanInput } from './session-plan.input';
 import { type PlanPickRow, type PlanSignals, SessionPlanView } from './session-plan.view';
 
@@ -16,7 +17,7 @@ type CandidateRow = Pick<
   'id' | 'session_id' | 'n' | 'seq_from' | 'seq_to' | 'start_at' | 'end_at' | 'ask' | 'decision'
 > & { title: string | null; cwd: string | null };
 /** 점수를 매긴 회차 (회차 id와 세션 열쇠를 함께) */
-type Scored = PlanPickRow & { turn_id: string; sessionKey: string };
+type Scored = Omit<PlanPickRow, 'section' | 'level'> & { turn_id: string; sessionKey: string };
 /** 한 번의 계획에서 함께 쓰는 것 */
 type Ctx = {
   spaceId: string;
@@ -29,8 +30,8 @@ type Ctx = {
   window: PlanSignals['window'];
 };
 
-// context 계획 C2 · C3a의 고르기 (docs/세션.md 10장). AI 없이: ⓪ 질문의 신호 → ② 후보 회차(대상 · 낱말 · 기간) → ③ 점수(PlanScore,
-// CLI의 plan-survey와 같은 식) → 관계로 한 걸음 넓히기(PlanSpread, C3a) → 위 20개 · 세션마다 3개. 기록은 하지 않는다 (SessionPlanService가 작업 토큰일 때만)
+// context 계획 C2 · C3a · C3b의 고르기 (docs/세션.md 10장). AI 없이: ⓪ 질문의 신호 → ② 후보 회차(대상 · 낱말 · 기간) → ③ 점수(PlanScore,
+// CLI의 plan-survey와 같은 식) → 관계로 한 걸음 넓히기(PlanSpread, C3a) → 위 20개 · 세션마다 3개 → 칸 · 예산으로 묶기(SessionPackQuery, C3b). 기록은 하지 않는다 (SessionPlanService가 작업 토큰일 때만)
 @Injectable()
 export class SessionPlanQuery extends BaseQuery {
   /** 낱말 · 대상마다 후보 수, 점수를 매길 회차 수 */
@@ -70,7 +71,8 @@ export class SessionPlanQuery extends BaseQuery {
       .slice(0, SessionPlanQuery.CANDIDATES)
       .map(([id]) => id);
     if (ids.length === 0 && window) ids = await this.inWindow(spaceId, window);
-    if (ids.length === 0) return new SessionPlanView(signals, [], 0);
+    const pack = { for: req.kind, budget: req.budget };
+    if (ids.length === 0) return new SessionPlanView(signals, [], 0, '', pack);
 
     const df = await this.dfOf(spaceId, hits);
     const [count] = await this.sql<{ n: number }[]>`
@@ -79,8 +81,13 @@ export class SessionPlanQuery extends BaseQuery {
        WHERE s.space_id = ${spaceId}`;
     const ctx: Ctx = { spaceId, req, now, hits, words, df, sessions: count?.n ?? 0, window };
     const scored = await this.widen(ctx, await this.scoreTurns(ctx, ids));
-    const { picks, more } = PlanScore.cap(scored, req.limit);
-    return new SessionPlanView(signals, picks, more);
+    const capped = PlanScore.cap(scored, req.limit);
+    const { picks, text } = await SessionPackQuery.pack(
+      this.sql,
+      capped.picks.map((p) => ({ ...p, section: 'ref' as const, level: null })),
+      req.budget,
+    );
+    return new SessionPlanView(signals, picks, capped.more, text, pack);
   }
 
   /** 회차들의 기본 점수 (PlanScore, C2). 기간이 있으면 그 밖의 회차는 뺀다 */

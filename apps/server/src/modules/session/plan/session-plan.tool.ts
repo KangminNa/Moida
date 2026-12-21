@@ -1,3 +1,4 @@
+import { PlanPack } from '@moida/transcript';
 import { Injectable } from '@nestjs/common';
 import { Actor, BaseTool } from '../../platform';
 import { SessionTarget } from '../read/session-read.input';
@@ -32,6 +33,8 @@ export class SessionPlanTool extends BaseTool {
       until: { type: 'string', format: 'date-time' },
       cwd: { type: 'string', minLength: 1, maxLength: 500 },
       limit: { type: 'integer', minimum: 1, maximum: SessionPlanInput.LIMIT_MAX },
+      for: { type: 'string', enum: SessionPlanInput.FOR },
+      budget: { type: 'integer', minimum: PlanPack.MIN, maximum: PlanPack.MAX },
     },
     required: ['request'],
   };

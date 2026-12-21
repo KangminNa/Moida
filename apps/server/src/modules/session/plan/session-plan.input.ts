@@ -1,10 +1,12 @@
+import { type PackFor, PlanPack } from '@moida/transcript';
 import { BaseRequest } from '../../platform';
 import { SessionTarget } from '../read/session-read.input';
 
 // context 계획 C2의 입력 (docs/세션.md 10장). 러너가 본 작업 앞에서, Moda가 일하는 중에 부른다
 
 /**
- * session_plan { request, terms?, targets?, since?, until?, cwd?, limit? }
+ * session_plan { request, terms?, targets?, since?, until?, cwd?, limit?, for?, budget? }
+ * for · budget(C3b): 묶음 글의 일 종류와 글자 예산 (기본은 일 종류마다, PlanPack.BUDGET)
  * request는 사람의 말 그대로 (길면 앞 500자만 남긴다: 러너가 자르지 않아도 되게)
  */
 export class SessionPlanInput extends BaseRequest {
@@ -21,9 +23,13 @@ export class SessionPlanInput extends BaseRequest {
     readonly until: Date | null,
     readonly cwd: string | null,
     readonly limit: number,
+    readonly kind: PackFor,
+    readonly budget: number,
   ) {
     super();
   }
+
+  static readonly FOR = Object.keys(PlanPack.BUDGET) as PackFor[];
 
   static fromTool(raw: unknown): SessionPlanInput {
     return BaseRequest.read(raw, (f) => {
@@ -42,6 +48,9 @@ export class SessionPlanInput extends BaseRequest {
       const since = f.optionalDate('since');
       const until = f.optionalDate('until');
       if (since && until && until <= since) f.reject('until', 'since보다 뒤여야 해요');
+      const kind = (f.optionalText('for', 20) ?? 'chat') as PackFor;
+      if (!SessionPlanInput.FOR.includes(kind))
+        f.reject('for', `${SessionPlanInput.FOR.join(' · ')} 중 하나예요`);
       return new SessionPlanInput(
         request.slice(0, SessionPlanInput.REQUEST_MAX),
         terms,
@@ -50,6 +59,8 @@ export class SessionPlanInput extends BaseRequest {
         until,
         f.optionalText('cwd', 500),
         f.optionalInteger('limit', 1, SessionPlanInput.LIMIT_MAX) ?? SessionPlanInput.LIMIT_MAX,
+        kind,
+        PlanPack.budgetOf(kind, f.optionalInteger('budget', PlanPack.MIN, PlanPack.MAX)),
       );
     });
   }

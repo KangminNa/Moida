@@ -1,6 +1,6 @@
 import type { TurnRow, UseVia } from '../session.tables';
 
-// context 계획 C2 · C3a의 답 (docs/세션.md 10장). 고른 회차 · 그 까닭과, 러너가 지시문에 그대로 붙이는 묶음 글
+// context 계획 C2 · C3a · C3b의 답 (docs/세션.md 10장). 고른 회차 · 까닭 · 칸 · 단계와, 러너가 지시문에 그대로 붙이는 묶음 글
 
 /** 고른 회차 하나: 회차의 사실 + 세션 제목 + 읽을 때 정한 판정 · 점수 */
 export type PlanPickRow = Pick<
@@ -18,6 +18,9 @@ export type PlanPickRow = Pick<
   link: { session_id: string; n: number; kind: string } | null;
   /** 같은 드문 대상을 나중에 다시 쓴 회차 (C3a) */
   stale_by: { session_id: string; n: number } | null;
+  /** 묶음의 칸 · 단계 (C3b). 예산 밖으로 빠졌으면 level null */
+  section: 'now' | 'decided' | 'similar' | 'ref';
+  level: 'raw' | 'summary' | 'card' | null;
 };
 
 /** ⓪ 신호: 질문에서 읽은 것과 Moda가 늘린 것 */
@@ -29,22 +32,22 @@ export type PlanSignals = {
 };
 
 export class SessionPlanView {
-  /** 묶음 글의 끝 (러너가 지시문에 붙이는 길이) */
-  static readonly TEXT_MAX = 3000;
-  private static readonly CUT = 160;
-
   constructor(
     private readonly signals: PlanSignals,
     private readonly picks: readonly PlanPickRow[],
     /** 점수는 있었지만 잘린 회차 수 */
     private readonly more: number,
+    /** 러너가 지시문에 붙이는 묶음 글 (칸 · 예산, C3b). 비면 빈 글 (러너가 건너뛴다) */
+    private readonly text: string,
+    /** 일 종류 · 글자 예산 */
+    private readonly pack: { for: string; budget: number },
     /** 기록한 계획 (작업 토큰만). 사람의 AI 도구 · 기록 안 함이면 null */
     private readonly planId: string | null = null,
   ) {}
 
   /** 기록한 뒤의 같은 답 */
   recorded(planId: string): SessionPlanView {
-    return new SessionPlanView(this.signals, this.picks, this.more, planId);
+    return new SessionPlanView(this.signals, this.picks, this.more, this.text, this.pack, planId);
   }
 
   toJSON() {
@@ -66,39 +69,13 @@ export class SessionPlanView {
         via: p.via,
         link: p.link && { sessionId: p.link.session_id, n: p.link.n, edge: p.link.kind },
         staleBy: p.stale_by && { sessionId: p.stale_by.session_id, n: p.stale_by.n },
+        section: p.section,
+        level: p.level,
       })),
       more: this.more,
-      text: this.text(),
+      pack: this.pack,
+      text: this.text,
     };
-  }
-
-  /** 지시문에 붙이는 묶음: 회차마다 한 덩이, 3000자까지. 비면 빈 글 (러너가 건너뛴다) */
-  private text(): string {
-    if (this.picks.length === 0) return '';
-    const cut = (s: string | null) => {
-      const one = (s ?? '').replace(/\s+/g, ' ').trim();
-      return one.length > SessionPlanView.CUT ? `${one.slice(0, SessionPlanView.CUT)}…` : one;
-    };
-    const out: string[] = [];
-    let size = 0;
-    for (const p of this.picks) {
-      const day = p.at ? p.at.toISOString().slice(0, 10) : '날짜 모름';
-      const block = [
-        `- ${cut(p.title) || '제목 없음'} · 회차 ${p.n} (${day}, ${p.state ?? 'open'}) session_id=${p.session_id} from=${p.seq_from}`,
-        p.ask ? `  물음: ${cut(p.ask)}` : null,
-        p.decision ? `  결론: ${cut(p.decision)}` : null,
-        p.stale_by
-          ? `  나중에 바뀜 → session_id=${p.stale_by.session_id} 회차 ${p.stale_by.n}`
-          : null,
-        `  까닭: ${p.why.join(', ')}`,
-      ]
-        .filter(Boolean)
-        .join('\n');
-      if (size + block.length + 1 > SessionPlanView.TEXT_MAX) break;
-      out.push(block);
-      size += block.length + 1;
-    }
-    return out.join('\n');
   }
 }
 

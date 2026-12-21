@@ -27,6 +27,7 @@
   - 기록: 작업 토큰(`AgentActor`)일 때만 `SessionPlanService`가 짧은 트랜잭션에서 `session.plans` · `uses`(via prompt)를 넣는다. 대화는 task의 `TaskQuery.chatOfRun`. `session_read`도 같은 서비스를 거쳐 읽은 구간을 `uses`(via read)로 남긴다. 주인의 화면 읽기는 남기지 않는다
   - 간선(C3a, `SessionEdgeQuery`): `bySession`이 부모·자식 · 같은 대화 · 함께 읽힘(대화마다 2) · 드문 대상 공유(df ≤ 50, 무게 × IDF) · 비슷한 질문(`turns.terms`의 드문 낱말 둘 이상, `PlanSpread.rareWord`)을 세션 사이로, `around`가 씨앗 회차에서 나가는 간선과 나중에 고침(같은 드문 file · repo · PR을 더 늦게 쓴 회차)을 준다. 무게 · 퍼짐 식은 `PlanSpread`(`@moida/transcript`). 표에 두지 않고 읽을 때 셈한다
   - 넓히기(`SessionPlanQuery.widen`): 위 60개 씨앗에서 한 걸음 퍼져 닿은 회차를 더하고(`via` spread · `link`), 나중에 고친 회차가 있는 씨앗은 −2와 `stale_by`
+  - 묶기(C3b, `SessionPackQuery.pack`): `PlanPack`(`@moida/transcript`)이 칸(now · decided · similar · ref)과 단계(raw · summary · card)를 정해 `for`(chat · code · browser) · `budget`의 글자 예산 안에 묶음 글을 만든다. 원문 발췌는 위 8회차의 줄(사람 말 · 마지막 답 · `files_changed`)에서. 묶음에 든 회차(level 있음)만 `uses`(via prompt)로 남긴다(`SessionPlan.promptUses`)
   - 관계(`SessionLinkQuery.relatedOf`): 같은 간선의 세션 쪽 합. 까닭 `parent` · `chat` · `read` · 대상 열쇠 · `ask:…`. `session_outline`의 `related`(위 5개)
 - 다시 파싱 (`SessionReparseService`): 시작할 때 `parse_rev < SessionParsePolicy.REV`인 세션을 원본에서 다시 만든다. 원본 열기는 트랜잭션 밖, 갈아 끼우기는 잠근 뒤 `raw_bytes`가 그대로일 때만
 - 백업 zip (`archive/`, S1f): `SessionArchiveQuery`가 `session/sessions.json`(`space_id` · `parse_state` 빼고)과 `session/raw/<id>.jsonl`(조각을 차례로 열어 잠그지 않은 바이트, 크기 `raw_bytes`)을 낸다. `SessionRestore`(`ArchiveTableSet`)는 원본 길이를 보고 256KB 조각으로 다시 잠가 넣고 세션은 `parse_rev 0` · 줄 0: 정리본은 다음 시작의 다시 파싱이 만든다

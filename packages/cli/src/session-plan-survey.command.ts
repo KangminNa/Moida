@@ -1,16 +1,26 @@
 import { readFileSync } from 'node:fs';
 import {
   type PlanAnswer,
+  PlanPack,
   type PlanQuestion,
   type PlanQuestionInput,
   PlanQuestionReader,
   PlanSurvey,
   readerFor,
+  SurveyPack,
   TurnState,
   type TurnStateKind,
 } from '@moida/transcript';
 import { SessionFiles } from './session-files';
 import { CliError, type Terminal } from './terminal';
+
+const SECTION = {
+  now: '지금 잇는 것',
+  decided: '정한 것',
+  similar: '비슷한 것',
+  ref: '참고',
+} as const;
+const LEVEL = { raw: '원문', summary: '요약', card: '한 줄' } as const;
 
 export interface PlanSurveyOptions {
   questions: string | null;
@@ -151,6 +161,16 @@ export class SessionPlanSurveyCommand {
         `  고른 회차 ${a.picks.length} (세션 ${sessions}) · 그 밖 ${a.more} · ${graded} · ${fix(a.ms, 1)}ms`,
       );
       if (a.missed.length) say(`  놓친 정답: ${a.missed.join(' · ')}`);
+      const pk = report.questions[i]?.pack;
+      if (pk) {
+        const c = pk.sections;
+        const at = pk.expect
+          ? ` · 정답은 ${SECTION[pk.expect.section]}(${LEVEL[pk.expect.level]})`
+          : '';
+        say(
+          `  묶음 ${pk.chars}자 · 지금 ${c.now} · 정한 것 ${c.decided} · 비슷한 것 ${c.similar} · 참고 ${c.ref}${at}`,
+        );
+      }
       a.picks.slice(0, 5).forEach((p, j) => {
         const when = p.turn.startAt ? p.turn.startAt.slice(5, 16).replace('T', ' ') : '시각 없음';
         const why = [
@@ -209,6 +229,8 @@ export class SessionPlanSurveyCommand {
         precision: a.precision,
         missed: a.missed,
         more: a.more,
+        /** 서버와 같은 묶기(C3b, 대화 예산) */
+        pack: questions[i] ? SurveyPack.of(a.picks, questions[i], PlanPack.BUDGET.chat) : null,
         picks: a.picks.map((p) => ({
           session: p.session.sourceId ?? p.session.key,
           title: p.session.title,
